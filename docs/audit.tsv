@@ -18,7 +18,6 @@ Code8002EE1C.c	open
 Code80090940.c	open		
 Code800B1AA8.c	open		
 Code800B1D3C.c	open		
-Code800B7210.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
@@ -27,6 +26,7 @@ CourseInfo.c	done	1e497408	claude-review
 DepthField.c	done	d474e65a	claude-review
 DiscCheck.c	open		
 DiscError.c	open		
+DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	open		
 DynamicRenderingBuffer.c	open		
 EASB.c	open		

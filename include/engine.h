@@ -651,7 +651,7 @@ void* File_ReadFileToHeap(const char* filename, u32* fileLength, int align);
 #define SCREEN_WIDTH  512
 #define SCREEN_HEIGHT 448
 
-void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu);  // LLDisp_Gc.c: reset the console
+void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu); // LLDisp_Gc.c: reset the console
                                         //       (OSResetSystem's arguments) unless a memory card is busy
 void Displ_FrameStart(void);            // LLDisp_Gc.c: start a frame, viewport on the whole frame
 void Displ_FrameEnd(void);              // LLDisp_Gc.c: end the frame, copy it to the image buffer
@@ -1856,11 +1856,8 @@ void Input_vStopAllVibration(void);                     // GoRenderCtx_Gc.c: eve
 void Aud_ExitSession(s32 n);                // GameAudio.c
 int  Gaud_InitOnce(void);              // GameAudio.c: start-up, through Gaud_ReInit; returns 1
 void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitters and the queued sound
-u8   DiscError_WaitForDrive(void);      // Code800B7210.c: show the disc-error screen while the drive
-                                        // reports a problem; 1: it was shown
-void fn_800B7684(u8 b);
-void fn_800B768C(u8 b);
-void fn_800B7694(u8 b);
+u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
+                                        // drive reports a problem; 1: it was shown
 
 // char.c: sets bits of the player's character's uCharFlags.
 void Character_AlignShotWithTarget(int nPlayer, u8 a, u8 b);
