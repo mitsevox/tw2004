@@ -560,7 +560,7 @@ void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup) {
 // The data (after a 0x10-byte header) is the bank's first 8 bytes, then four sections: the
 // textures, the palette rows, the pixels and the palette colours. With n -2 the bank keeps
 // pointing into the data; otherwise it copies the pixels and colours and sets up the GX objects.
-// n is added to every level's and every palette's nUnread.
+// n is added to every level's and every palette's nUnreadVRAMAddress.
 static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     int k;
     TexBankHeader* pHead;

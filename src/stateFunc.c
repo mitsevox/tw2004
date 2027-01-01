@@ -1118,7 +1118,7 @@ static void STATEFUNC_GreenMorphInit(int nPlayer) {
 // State 9: the putt-line view. Pops when neither button 46 nor 48 is held and the view's vViewScale[1]
 // is 1.0. For a human outside a replay, before the swing starts, the caddie updates and
 // button 6 re-plans: the game's 0x264 callback (with gpGame+0x284) or a putt aims at the pin,
-// anything else re-chooses a target; then Shot_Prepare, the break line, animation 5.
+// anything else re-chooses a target; then Shot_Prepare, the break line, CHARANIM_ADDRESS.
 static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
     if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2E, 1))) {
         if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x30, 1))) {
@@ -1327,9 +1327,9 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
 
 // State 13: holed out, the golfer reacts. On the first frame the view gets the remove-ball choice
 // (GM_ChooseRemoveBallState) and the post-shot animation choice; with gpGame+0x294 (not on script
-// cameras 1/4) the reaction animation 9 plays or camera 16 is cut to. When the remove-ball choice
+// cameras 1/4) CHARANIM_REACTION plays or camera 16 is cut to. When the remove-ball choice
 // is set and the camera is not 16, flag bit 2 is set and it is state 17 (fade to remove ball).
-// While animation 9 plays, camera 16 is taken once the animation allows, and the reaction shot
+// While CHARANIM_REACTION plays, camera 16 is taken once the animation allows, and the reaction shot
 // lines up.
 static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
@@ -1408,7 +1408,7 @@ static void STATEFUNC_ShowYardageInit(int nPlayer) {
 const Vec4    lbl_80183620 = {0.0f, 0.0f, 0.0f, 0.5f};
 
 // State 14: the ball has come to rest, not holed. First frame: the post-shot animation choice to
-// the view, the reaction (animation 9 or camera 15) and a rumble tick. Camera 15 once the animation
+// the view, the reaction (CHARANIM_REACTION or camera 15) and a rumble tick. Camera 15 once the animation
 // allows; the reaction shot lines up. Then, unless GUI_CheckMessageQue: without
 // GUI_IsPostShotUIAnimating, once the fade has completed an OOB ball is replaced (low-IQ penalty)
 // and the golfer's turn ends; before that, when the reaction animation is far enough along, it is
@@ -1584,7 +1584,7 @@ static void STATEFUNC_TapInInit(int nPlayer) {
     ViewController_GetIndexedViewController(gPlayers[nPlayer].nView[0])->bFlagOut = 1;
 }
 
-// State 16: a shot the game plays for the player. With animation 11 running and camera 12 set
+// State 16: a shot the game plays for the player. With CHARANIM_TAP_IN running and camera 12 set
 // (not on script cameras 1, 3, 4), at the ball-hit event (2; at once if there is none) the launch
 // is made with the controller set to the CPU for the call (so no error), then it is state 12.
 static void STATEFUNC_TapInUpdate(int nPlayer) {
@@ -1643,7 +1643,7 @@ static void STATEFUNC_FadeToRemoveBallUpdate(int nPlayer) {
 static void STATEFUNC_FadeToRemoveBallExit(int nPlayer) {
 }
 
-// State 18: holed out. The ball goes to the pin, the lie becomes LIE_INCUP_e, animation 12.
+// State 18: holed out. The ball goes to the pin, the lie becomes LIE_INCUP_e, CHARANIM_REMOVE_BALL.
 static void STATEFUNC_RemoveBallInit(int nPlayer) {
     Ball* pBall       = &gPlayers[nPlayer].ball;
     Ball* pBallBefore = &gPlayers[nPlayer].ballBefore;
@@ -1662,13 +1662,13 @@ static void STATEFUNC_RemoveBallInit(int nPlayer) {
     CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REMOVE_BALL);
 }
 
-// State 18, holed out: animation 12, the golfer picks the ball out of the cup and tosses it.
+// State 18, holed out: CHARANIM_REMOVE_BALL, the golfer picks the ball out of the cup and tosses it.
 // While the ball is in the hand it follows the hand bone (kept at least a real ball's radius,
 // 0.84 in, above the ground). From the animation's event 4 it follows the hand, and at event 3
 // (after 4) it is thrown: a real launch of the kept ball along the hand's motion, at 0.5 x 60 x 60
 // x FRAME_RATE x (yards moved / 1760) - the hand's speed in miles per hour, halved. Then the thrown
 // ball is stepped 20 ticks a frame and the live ball follows it. Camera 16 (with a fade in) once
-// animation 12 runs.
+// CHARANIM_REMOVE_BALL runs.
 static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};

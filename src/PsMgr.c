@@ -8,7 +8,7 @@
 #include "lighting.h"
 #include "rain.h"
 
-static void fn_800A27FC(f32 fLight1, f32 fLight2);
+static void fn_800A27FC(f32 fAmbient, f32 fDirectional);
 static void fn_800A29B4(TStreamData* pObject);
 
 void* gPsMgrEffects[PS_NUM_KINDS];
@@ -18,17 +18,17 @@ PsMgrState* gpPsMgrState = &gPsMgrState;
 
 PsMgrState gPsMgrState;
 
-// Scales the color of the hole's ambient lights by fDir and of its directional lights by fPoint,
+// Scales the color of the hole's ambient lights by fAmbient and of its directional lights by fDirectional,
 // then hands the lights to the light sets again.
-static void fn_800A27FC(f32 fDir, f32 fPoint) {
+static void fn_800A27FC(f32 fAmbient, f32 fDirectional) {
     int i;
 
     for (i = 0; i < Ter_GetTGD()->lights.nLights; i++) {
         if (Ter_GetTGD()->lights.aLight[i].nType == 1) {
-            LLMath_Scale(fDir, Ter_GetTGD()->lights.aLight[i].vColor,
+            LLMath_Scale(fAmbient, Ter_GetTGD()->lights.aLight[i].vColor,
                         Ter_GetTGD()->lights.aLight[i].vColor);
         } else if (Ter_GetTGD()->lights.aLight[i].nType == 2) {
-            LLMath_Scale(fPoint, Ter_GetTGD()->lights.aLight[i].vColor,
+            LLMath_Scale(fDirectional, Ter_GetTGD()->lights.aLight[i].vColor,
                         Ter_GetTGD()->lights.aLight[i].vColor);
         }
     }

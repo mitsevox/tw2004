@@ -19,7 +19,7 @@ typedef struct DynTexLoadInfoT {
                                 //       pixels left in the texture file
     s32   hFile;                // 0x04  the texture file, below 0: none
     s32   nTexFileBase;         // 0x08  where the textures' pixels start in it
-    s32   n5C;                  // 0x0C  Character.nUnreadPaletteBase; the loader does not use it
+    s32   nUnreadPaletteBase;   // 0x0C  0 without palettes; not read
     struct DynTexGroupT* pDynTex;   // 0x10  the group they are loaded into
 } DynTexLoadInfoT;
 LAYOUT_ASSERT(DynTexLoadInfoT, 0x14);
@@ -124,8 +124,8 @@ void DynTex_InitModule(int nReadBufferSize);
 void DynTex_CloseModule(void);
 
 // Makes an empty group with room for iMaxTextures textures and iTextureBufferSize bytes of pixels and
-// palettes. nLoadOffset, nNumBlocks and nUnread go into its TexBank.
-DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int nLoadOffset, int nNumBlocks,
+// palettes. nVRAMOffset, nNumBlocks and nUnread go into its TexBank.
+DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int nVRAMOffset, int nNumBlocks,
                             int nUnread);
 void DynTex_Free(DynTexGroupT* pDynTex);
 void DynTex_Copy(DynTexGroupT* pSrcTex, DynTexGroupT* pDestTex);    // pDestTex becomes a copy

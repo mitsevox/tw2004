@@ -1,8 +1,8 @@
 // SkinMorph.c: the morph targets of a skin, such as the golfer's body shape the character sliders
-// set (CharSliders.c). A target moves some vertices of some of the skin's channels by offsets; the
+// set (CharSliders.c). A target moves some vertices of some of the skin's meshes by offsets; the
 // skin keeps a weight per target (Skin.pMorph, SkinMorphState) and, per view, a bit per target
 // whose weight changed. Each frame SkinMorph_Update blends a view's changed targets into that
-// view's copies of the morphed channels (hwsOverride_Gc.c's override table and memory block), in a
+// view's copies of the morphed meshes (hwsOverride_Gc.c's override table and memory block), in a
 // work area of 16.16 fixed-point vertices. SkinBurn.c blends them in for good
 // (SkinMorph_CreateBlended).
 
@@ -360,7 +360,7 @@ void SkinMorph_SetTargetWeight(Skin* pSkin, int nMorph, f32 fWeight) {
     }
 }
 
-// Blends the morph targets that changed for view nView into the skin's morphed channels (that view's
+// Blends the morph targets that changed for view nView into the skin's morphed meshes (that view's
 // override table and memory block, Skin.apOverride and apMemBlock), then clears the view's changed
 // bits. SKN_PoseCharacter calls it each frame.
 void SkinMorph_Update(Skin* pSkin, int nView) {
@@ -387,8 +387,8 @@ void SkinMorph_Update(Skin* pSkin, int nView) {
 }
 
 // Blends every morph target, at its current weight, into a new override table and memory block for
-// the skin's morphed channels (MEMTYPE_HIGH), and gives both: NULL and NULL without a morph state
-// or morphed channels. SkinBurn_BurnSkin burns them into the skin; SkinMorph_FreeBlended frees them.
+// the skin's morphed meshes (MEMTYPE_HIGH), and gives both: NULL and NULL without a morph state
+// or morphed meshes. SkinBurn_BurnSkin burns them into the skin; SkinMorph_FreeBlended frees them.
 void SkinMorph_CreateBlended(Skin* pSkin, HwsMemBlock** ppBlock, HwsOverrideTable** ppTable) {
     HwsMemBlock* pBlock;
     HwsOverrideTable* pTable;

@@ -176,7 +176,7 @@ typedef struct GrassManager {
     f32          aSwayOffsets[16][4]; // 0x230  16 offsets along the line at fSwayAngle: fSwayAmplitude times
                                       //        the sine of 16 steps of a turn from fSwayPhase
     u8           unk330[0x348 - 0x330];
-    // 0x348..0x370: the block Grass_DrawBuffers hands to SD_SetShaderTypeParameters (row 17) once
+    // 0x348..0x370: the block Grass_DrawBuffers hands to SD_SetShaderTypeParameters (SD_TYPE_GRASS) once
     // per buffer and pass.
     f32          fUnreadDrawParam; // 0x348  fUnreadDrawSetting
     f32          fDrawX;        // 0x34C  the buffer's fX

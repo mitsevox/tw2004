@@ -306,7 +306,7 @@ static s32 SkinPart_GetNumPartOptions(Skin* pSkin, int nPart, int nVariant) {
 
 // Picks a part's variant (-1, none, when out of range) in copy 3, or in all four copies when
 // SkinPart_GetChangeAllCopies, then also setting Skin.uFlags bit 1 so SkinPart_UpdateMarks redoes
-// the drawn channels. A chosen variant's links then set the options of the parts they name
+// the drawn meshes. A chosen variant's links then set the options of the parts they name
 // (SkinPart_ApplyVariantLink).
 void SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant) {
     SkinDesc* pDesc;
@@ -661,7 +661,7 @@ s32 SkinPart_GetMaxOptionsSize(Skin* pSkin) {
     return nBytes;
 }
 
-// The aMeshBits bit for the channel iterator's index n: n itself (pSkin is unused).
+// The aMeshBits bit for the mesh iterator's index n: n itself (pSkin is unused).
 static s32 SkinPart_GetMeshBit(Skin* pSkin, s32 n) {
     return n;
 }
@@ -1348,7 +1348,7 @@ SkinMesh* SkinIter_GetMesh(SkinIter* pIter) {
 }
 
 // The current entry's index in the description table the iterator walks (SkinDesc.pMeshes for a
-// channel).
+// mesh).
 s32 SkinIter_GetIndex(SkinIter* pIter) {
     return pIter->nCur;
 }

@@ -118,7 +118,7 @@ LAYOUT_ASSERT(SkinMesh, 0x10);
 // A drawing pass of a draw entry: how many of the meshes each draw lists are this pass's.
 typedef struct SkinPass {
     s8   nUnread;               // 0x0
-    s8   nMeshes;               // 0x1  how many of the geom's channels each of its draws uses
+    s8   nMeshes;               // 0x1  how many of the draw entry's meshes each of its draws uses
 } SkinPass;
 
 // The passes a draw entry is drawn in, one material each.
@@ -329,7 +329,7 @@ typedef struct SkinMorphState {
                                 //      SkinMorph_UpdateAllTargets sets every bit, SkinMorph_Update clears one
 } SkinMorphState;
 
-// SkinMorph.c's work area (gpSkinMorphWork): blends a geom's morph targets into one of two vertex
+// SkinMorph.c's work area (gpSkinMorphWork): blends a draw entry's morph targets into one of two vertex
 // buffers.
 typedef struct SkinMorphVert {
     s32  vPosition[4];          // 0x00  16.16 fixed point
@@ -338,14 +338,14 @@ typedef struct SkinMorphVert {
 LAYOUT_ASSERT(SkinMorphVert, 0x20);
 
 typedef struct SkinMorphWork {
-    SkinMorphVert aVerts[0x800];    // 0x00000  the channel being blended (SkinMorph_UnpackVerts unpacks it)
+    SkinMorphVert aVerts[0x800];    // 0x00000  the mesh being blended (SkinMorph_UnpackVerts unpacks it)
     u8   unk10000[0x18];
-    u16  nVerts;                // 0x10018  vertices in the channel being blended (SkinMorph_LoadMesh)
+    u16  nVerts;                // 0x10018  vertices in the mesh being blended (SkinMorph_LoadMesh)
     u8   unk1001A[0x10020 - 0x1001A];
     void* pCurTarget;           // 0x10020  the target SkinMorph_AddCurrentTarget adds
     void* pNextTarget;          // 0x10024  the one SkinMorph_SetNextTarget set;
                                 //          SkinMorph_SwapTargets swaps the two
-    SkinMesh* apTargets[64]; // 0x10028  the target channels SkinMorph_PickTargets picks
+    SkinMesh* apTargets[64];    // 0x10028  the target meshes SkinMorph_PickTargets picks
     f32  aTargetWeights[64];    // 0x10128  and their weights
     SkinDesc* pDesc;            // 0x10228
     s32  nMorphs;               // 0x1022C  } SkinMorphState's (SkinMorph_SetWorkWeights)
@@ -580,7 +580,7 @@ typedef struct SkinOptionIter {
 // and each entry's new number.
 typedef struct HwsBurn {
     SkinDesc* pDesc;            // 0x00
-    HwsOverrideTable* pOverride; // 0x04  channel data used instead of the description's
+    HwsOverrideTable* pOverride; // 0x04  mesh data used instead of the description's
                                  //       (HwsBurn_SetOverrideTable)
     s32  nParts;                // 0x08  pDesc->nParts
     s32* aVariant;              // 0x0C  per part: its variant, -1 all (HwsBurn_SetPartVariant)
@@ -616,7 +616,7 @@ typedef struct HwsBurn {
 } HwsBurn;
 LAYOUT_ASSERT(HwsBurn, 0x84);
 
-// What the channel iterators start from: a description and an entry of it, a SkinDesc.pOptions entry
+// What the mesh iterators start from: a description and an entry of it, a SkinDesc.pOptions entry
 // (an option; SkinOptionMeshIter_Init, SkinEntryIter_Init) or a SkinDesc.pDrawEntries entry
 // (SkinMeshIter_Init).
 typedef struct SkinIterArgs {
@@ -681,7 +681,8 @@ typedef struct CharPool {
 LAYOUT_ASSERT(CharPool, 0x3C);
 
 extern f32        gCharCoveringNormal[4];      // } the two ground normals Character_GetTerrainHeightAndNormal
-extern f32        gCharSupportingNormal[4];      // } reads (the pNormalHigh / pNormalLow of Ter_GetEnclosingGroundData)
+extern f32        gCharSupportingNormal[4];      // } reads (the coveringNormal / supportingNormal of
+                                               //   Ter_GetEnclosingGroundData)
 extern CharPool   gCharDynTexPool;
 extern Character* gCharacters[5];     // the characters made so far (Character_Add)
 extern s32        gNumCharacters;         // how many
@@ -773,7 +774,7 @@ void  SkinPart_DropSetVariantTextures(Skin* pSkin, int nSet, int nVariant, int n
                                       struct DynTexGroupT* pTex);
 u8    SkinPart_GetChangeAllCopies(void);
 
-// SkinPart.c, as SkinBurn.c uses it: the part count, a part's variant and option, the channel
+// SkinPart.c, as SkinBurn.c uses it: the part count, a part's variant and option, the mesh
 // iterator and an entry's copy.
 s32   SkinPart_GetNumParts(Skin* pSkin);
 s32   SkinPart_GetPartVariant(Skin* pSkin, int nPart, int nCopy);

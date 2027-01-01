@@ -22,7 +22,7 @@ static void fn_80045F38(BufferPoolBlock* pBlock);
 BufferPoolBlock* lbl_80281D98;      // the block holding the display list
 
 // Startup (the game's startup, GO_vInitModules): takes a free pool block and records into it the
-// display list that hands GX the renderer's state, after setting that state's b4 to 1.
+// display list that hands GX the renderer's state, after setting that state's bDepthWrite to 1.
 void fn_80045D18(void) {
     lbl_80281D98 = fn_80045E80();
     DS_vEnableZBufferUpdate(1);

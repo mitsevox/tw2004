@@ -15,12 +15,6 @@
 UISColorVectorT* gpUITextColourAdd;
 UISColorVectorT* gpUITextColourMul;
 
-// UFont.c's text state setters.
-void FO_vSetCurrentAddMode(s32 nMode);  // FO_ADD_*
-void UFont_SetFont(s32 nFont);
-void fn_80012B6C(f32 f);
-void fn_80012B9C(f32 fX, f32 fY);
-
 void UIText_SetFontShadowColour(f32* pColor);
 void UIText_SetFontShadowOffset(f32 fX, f32 fY);
 void UIText_SetFontAlignPoint(f32 fX, f32 fY);

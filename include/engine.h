@@ -1478,7 +1478,7 @@ void Resources_UpdateOldResourceTime(TStreamData* pRes);
 // ---- fonts -----------------------------------------------------------------------------------
 
 f32  fn_80012C30(char* sz);             // UFont.c: a string's width
-void FO_vSetCurrentTextMode(s32 uMode); // UFont.c: 1/2: the alignment of the next strings
+void FO_vSetCurrentTextMode(s32 uMode); // FO_TEXT_*: how the next strings are drawn
 
 // A stop of a text color gradient (FO_CalcGradientColor).
 typedef struct UFontStop {

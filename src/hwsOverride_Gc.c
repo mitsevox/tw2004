@@ -1,6 +1,6 @@
-// hwsOverride_Gc.c: per-channel overrides of a skin's channels on the GameCube renderer: a table with a
-// pointer per channel of a SkinDesc, filled from a block of memory sized for the channels that take one
-// (flag 0x100000). Skin.c and SkinMorph.c use them.
+// hwsOverride_Gc.c: per-mesh overrides of a skin's meshes on the GameCube renderer: a table with a
+// pointer per mesh of a SkinDesc, filled from a block of memory sized for the meshes that take one
+// (SKINMESH_OVERRIDE). Skin.c and SkinMorph.c use them.
 
 #include "engine.h"
 #include "platform.h"
@@ -8,7 +8,7 @@
 
 static s32 HwsOverrideTable_GetNumMeshes(SkinDesc* pDesc);
 
-// The memory the channels of pDesc with flag 0x100000 need together.
+// The memory the meshes of pDesc with SKINMESH_OVERRIDE need together.
 static s32 HwsMemBlock_CalcSize(SkinDesc* pDesc) {
     s32 nSize = 0;
     int i;
@@ -21,7 +21,7 @@ static s32 HwsMemBlock_CalcSize(SkinDesc* pDesc) {
     return nSize;
 }
 
-// A memory block of nSize bytes (0: what pDesc's overridden channels need).
+// A memory block of nSize bytes (0: what pDesc's overridden meshes need).
 static HwsMemBlock* HwsMemBlock_Create(SkinDesc* pDesc, s32 nSize, int nMode) {
     HwsMemBlock* pBlock;
 
@@ -69,7 +69,7 @@ static s32 HwsOverrideTable_GetNumMeshes(SkinDesc* pDesc) {
     return pDesc->nOverrideMeshes;
 }
 
-// An override table for nMeshes channels (0: all of pDesc's), every entry empty.
+// An override table for nMeshes meshes (0: all of pDesc's), every entry empty.
 static HwsOverrideTable* HwsOverrideTable_Create(SkinDesc* pDesc, s32 nMeshes, int nMode) {
     HwsOverrideTable* pTable;
     s32 n = nMeshes;
@@ -102,7 +102,7 @@ void HwsOverrideTable_Destroy(HwsOverrideTable* pTable) {
     }
 }
 
-// Channel i's override: its memory from pBlock (kept from before when bKeep is set).
+// Mesh i's override: its memory from pBlock (kept from before when bKeep is set).
 void* HwsOverrideTable_AllocMesh(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int i, u8 bKeep) {
     void* p;
 

@@ -42,7 +42,7 @@ void DynTex_CloseModule(void) {
 
 // The group's texture bank is registered with the texture group manager, so its textures are found
 // by name like any other.
-DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int nLoadOffset, int nNumBlocks,
+DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int nVRAMOffset, int nNumBlocks,
                             int nUnread) {
     s32 nBytes;
     DynTexGroupT* pDynTex;
@@ -68,7 +68,7 @@ DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int nLoadO
     pTextureGroup->bUnread = 0;
     pDynTex->nTextureGroupSlot = TG_iAddTextureGroup(pDynTex->pTextureGroup);
     pDynTex->pTextureGroup->nUnread = nUnread;
-    pDynTex->pTextureGroup->nVRAMOffset = nLoadOffset;
+    pDynTex->pTextureGroup->nVRAMOffset = nVRAMOffset;
     pDynTex->pTextureGroup->nUnreadNumBlocks = nNumBlocks;
     return pDynTex;
 }

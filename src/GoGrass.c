@@ -541,7 +541,7 @@ static void Grass_EndRender(void) {
 
 // Draws the visible buffers in two passes (GrassParams.nSet: which shell set): the camera's direction,
 // flattened and normalised, picks each set's vertex run (aSetRuns) and opacity (aSetAlphas); each
-// buffer's x, z goes to the grass shader (SD_SetShaderTypeParameters row 17, the GrassParams at
+// buffer's x, z goes to the grass shader (SD_SetShaderTypeParameters, the GrassParams at
 // fUnreadDrawParam), then the buffer is drawn.
 static void Grass_DrawBuffers(void) {
     f32 vDir[4];

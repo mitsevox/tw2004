@@ -66,7 +66,7 @@ static void SkinBurn_RenumberMeshEntries(Skin* pSkin, HwsBurn* pBurn) {
     pSkin->pModel->nMeshEntries = nKept;
 }
 
-// Renumbers the matrix of each vertex of a channel (SkinVert.nMatrix) with gBurnNewMtxBits (pSkin
+// Renumbers the matrix of each vertex of a mesh (SkinVert.nMatrix) with gBurnNewMtxBits (pSkin
 // is unused).
 static void SkinBurn_RenumberMeshBits(Skin* pSkin, SkinMesh* pMesh) {
     SkinVert* pBit = pMesh->pData;
@@ -294,8 +294,8 @@ static void SkinBurn_PackModel(Skin* pSkin) {
     Circular_MemFreeFunc(pOld);
 }
 
-// Brings the skin's model in line with pBurn's burnt description: renumbers and packs its matrix
-// lists, drops the matrices no option uses, and packs it into one allocation.
+// Brings the skin's model in line with pBurn's burnt description: renumbers and packs its mesh
+// entries, drops the matrices no option uses, and packs it into one allocation.
 static void SkinBurn_BurnModel(Skin* pSkin, HwsBurn* pBurn) {
     SkinBurn_RenumberMeshEntries(pSkin, pBurn);
     SkinBurn_DropUnusedMatrices(pSkin);

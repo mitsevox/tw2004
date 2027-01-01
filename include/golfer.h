@@ -320,8 +320,8 @@ typedef struct Player {
                                 //        player's tee set (GM_InitBallsToTee; speed golf's re-tees)
     f32  fDistance;             // 0xA54  to the target
     f32  fDistance2;            // 0xA58
-    f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the stick is
-                                 //        held (target.c)
+    f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the D-pad
+                                 //        is held (target.c)
     f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
                                  //        it is at its limit
     f32  distanceToPin;         // 0xA64

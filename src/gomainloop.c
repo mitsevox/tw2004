@@ -91,8 +91,9 @@ static f32 gomainloop_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// How hard it rains: 0.25 to 1, but up to 1.5 in the middle of a long spell of changing weather
-// (only meaningful while Weather_IsRaining).
+// How hard it rains: 0.25 to 1 when picked at random, up to 1.5 in the middle of a long spell of
+// changing weather, or the amount a challenge or a replay forces (only meaningful while
+// Weather_IsRaining).
 f32 Weather_GetRainStrength(void) {
     return gpWeatherMgr->fStrength;
 }

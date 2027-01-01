@@ -251,7 +251,7 @@ void fn_80012C54_SetWordWrap(s32 v) {
     pCtx->bWordWrap = v;
 }
 
-// Sets how the next strings are drawn (1/2: the alignment).
+// Sets how the next strings are drawn (FO_TEXT_*).
 void FO_vSetCurrentTextMode(s32 uMode) {
     FO_SFontPacket* pCtx;
 

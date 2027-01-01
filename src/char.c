@@ -2006,13 +2006,13 @@ static void Character_CalculateClipPoints(Character* pChar) {
 }
 
 // Tests the character against the current camera. Only for the active player of the current view
-// (nPlayer 1000: any character); for another player both answers are 2 (out of view). nClipResult
+// (nPlayer 1000: any character); for another player both answers are CLIP_OUT_OF_VIEW. nClipResult
 // is LLObj_ClipSphere's answer for its bounding sphere (vSphereCentre, fSphereRadius) and
-// nShadowClipResult the same for a 3-unit sphere (its shadow); each is 2 as well past its distance
-// along the lens (Character_ComputeMaxVisableDistance, Character_ComputeMaxVisableShadowDistance;
-// halved in split screen). fNearestCamDist keeps the nearest bone 1 has been to the camera;
-// fNearFade is 1 up close, fading to 0 between 6 and 15 units deep (scaled by the lens's field of
-// view).
+// nShadowClipResult the same for a 3-unit sphere (its shadow); each is CLIP_OUT_OF_VIEW as well
+// past its distance along the lens (Character_ComputeMaxVisableDistance,
+// Character_ComputeMaxVisableShadowDistance; halved in split screen). fNearestCamDist keeps the
+// nearest bone 1 has been to the camera; fNearFade is 1 up close, fading to 0 between 6 and 15
+// units deep (scaled by the lens's field of view).
 void Character_ClipTest(Character* pChar, int nPlayer) {
     f32 (*pMat)[4];
     f32 fDistInViewSpace;
@@ -2064,9 +2064,10 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
 
 // Each frame before drawing: every character loses bit 0x1000 of uCharFlags, and one with bit 2
 // (the flagstick, GoDynObj.c) gets bit 1 (hidden) while the current view has the flag out. Then
-// every character whose body or shadow is in view (nClipResult or nShadowClipResult not 2), that is
-// not the player CameraController_GetClippedGolfer names, has none of bits 0x1000, 0x40 and 1 of
-// uCharFlags and is not posed yet (bPosed 0) gets its skins posed on its model (SKN_PoseCharacter).
+// every character whose body or shadow is in view (nClipResult or nShadowClipResult not
+// CLIP_OUT_OF_VIEW), that is not the player CameraController_GetClippedGolfer names, has none of
+// bits 0x1000, 0x40 and 1 of uCharFlags and is not posed yet (bPosed 0) gets its skins posed on its
+// model (SKN_PoseCharacter).
 void Character_PreRenderAll(void) {
     int i;
     int iPlayer2Clip;
@@ -2097,10 +2098,10 @@ void Character_PreRenderAll(void) {
     }
 }
 
-// Draws every character (SKN_DrawCharacter with uFlags) that is in view (nClipResult not 2), is not
-// the player CameraController_GetClippedGolfer names, is neither hidden (bit 1 of uCharFlags) nor
-// without its textures (bit 0x40), and, when uFlags has bit 4, is a golfer.
-// CharacterRender_RenderSetup first; nothing when no character is made.
+// Draws every character (SKN_DrawCharacter with uFlags) that is in view (nClipResult not
+// CLIP_OUT_OF_VIEW), is not the player CameraController_GetClippedGolfer names, is neither hidden
+// (bit 1 of uCharFlags) nor without its textures (bit 0x40), and, when uFlags has bit 4, is a
+// golfer. CharacterRender_RenderSetup first; nothing when no character is made.
 void Character_RenderAll(u32 uFlags) {
     int i;
     int iPlayer2Clip;
@@ -2803,7 +2804,7 @@ void Character_UnregisterGolferStreamClient(void) {
 
 // Draws the shadow of every skeletal object (a character with no player, nPlayer 1000, from a
 // 'SKLO' object, such as the flag) that is not hidden (uCharFlags bits 0x01 and 0x40) and whose
-// shadow is in view (nShadowClipResult not 2): into the shadow texture
+// shadow is in view (nShadowClipResult not CLIP_OUT_OF_VIEW): into the shadow texture
 // (Shadow_DrawGolferIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
 // single view only.
 void SkeletalObject_RenderShadowsAll(void) {

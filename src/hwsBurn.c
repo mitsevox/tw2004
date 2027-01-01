@@ -1,6 +1,6 @@
 // hwsBurn.c: the renderer's side of burning a golfer's skin (SkinBurn.c's SkinBurn_BurnSkin drives
 // it). A burn (HwsBurn_Create) is told which variant and option each part keeps, which morph targets
-// to drop and which blended channels replace the description's; HwsBurn_Burn then marks everything
+// to drop and which blended meshes replace the description's; HwsBurn_Burn then marks everything
 // those choices use (the Mark steps) and HwsBurn_BuildDesc copies only that into one new skin
 // description in a single block, every table renumbered, so the chosen look is baked into fixed render
 // data.
@@ -160,14 +160,14 @@ void HwsBurn_SetPartOption(HwsBurn* pBurn, int nPart, s32 nOption) {
     pBurn->aOption[nPart] = nOption;
 }
 
-// Sets the channel table whose channels are copied in place of the description's (SkinBurn_BurnSkin
-// passes the morph-blended channels from SkinMorph_CreateBlended); NULL: none.
+// Sets the override table whose meshes are copied in place of the description's (SkinBurn_BurnSkin
+// passes the morph-blended meshes from SkinMorph_CreateBlended); NULL: none.
 void HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pOverride) {
     pBurn->pOverride = pOverride;
 }
 
-// Drops morph target n from the burn: its entry is not marked, so its channels are not kept
-// (SkinBurn_BurnSkin drops the targets it blends into the channels).
+// Drops morph target n from the burn: its entry is not marked, so its meshes are not kept
+// (SkinBurn_BurnSkin drops the targets it blends into the meshes).
 void HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n) {
     pBurn->aDropTarget[n] = 1;
 }
@@ -423,8 +423,8 @@ static s32 HwsBurn_ListMeshes(HwsBurn* pBurn, s32 nAlign) {
     return nBytes;
 }
 
-// Copies the kept channels (HwsBurn_ListMeshes) to pBase + *pOffset, then each one's data after them:
-// the override table's when it has that channel (the blended one), else the description's. NULL when
+// Copies the kept meshes (HwsBurn_ListMeshes) to pBase + *pOffset, then each one's data after them:
+// the override table's when it has that mesh (the blended one), else the description's. NULL when
 // none are kept.
 static SkinMesh* HwsBurn_CopyMeshes(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;

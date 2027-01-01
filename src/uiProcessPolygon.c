@@ -195,9 +195,9 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     if (aColour[0][3] != 0.0f || aColour[1][3] != 0.0f || aColour[2][3] != 0.0f
         || aColour[3][3] != 0.0f) {
         if (pQuad->nTable == -1) {
-            PR_vAddPrimsToDisplayList(0xA0, &aOut[0].x, aColour[0], NULL, 4);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], NULL, 4);
         } else {
-            PR_vAddPrimsToDisplayList(0xA0, &aOut[0].x, aColour[0], aUV[0], 4);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], aUV[0], 4);
         }
     }
 }
