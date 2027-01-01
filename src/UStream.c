@@ -495,8 +495,7 @@ static void Stream_ParseBufs(void) {
     if (fillBuffers(1) == NULL) return;
     if (gnCurStream == -1) return;
     while ((bp = gpCurList) != NULL) {
-        // fake match: a volatile signed read of uPos reloads it at the loop's top
-        while (*(volatile s32*)&bp->uPos < USTREAM_BUFFER_SIZE) {
+        while (*(s32*)&bp->uPos < USTREAM_BUFFER_SIZE) {
             cp = (StreamChunk*)&((u8*)bp->aData)[bp->uPos];
             uTag = cp->uTag;
             theSize = cp->uLength;
@@ -731,8 +730,7 @@ u8 Stream_Progress(void) {
     Data = gpQueueHead;
     if (Data == NULL) {
         if (gnCurStream == -1) return 0;
-        gs = &gStreams[gnCurStream];
-        (void)*(volatile StrmCB*)gs;   // fake match: sequence pointer evaluation before Gaud_Cycle
+        gs = &gStreams[*(int*)&gnCurStream];
         Gaud_Cycle();
         if (gs->bEOF && !gbReadPending && gReadyRing[gReadyRingTail] == NULL && gpCurList == NULL
             && gpUsedList == NULL) {
