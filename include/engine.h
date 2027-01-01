@@ -1895,7 +1895,7 @@ void Emotion_SetAnimationType(int nPlayer, int nResult);
 void Emotion_SetPredictedAnimationType(int nPlayer, int nResult);
 void fn_8006ACF8(int nPlayer, int a);
 void Emotion_UpdatePlayerEmotion(int nPlayer);
-void fn_8006B2C4(int nPlayer, u8 bBefore);   // the shot's outcome from the ball (bBefore: ballBefore)
+void fn_8006B2C4(int nPlayer, u8 bBefore);   // the shot's outcome from the ball (bBefore: estimatedBall)
 void fn_8006BAA8(int nPlayer);
 int  fn_8006AA70(int nPlayer);
 int  fn_8006AA84(int nPlayer);

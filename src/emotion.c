@@ -31,11 +31,11 @@ int fn_8006AA9C(int nPlayer) {
 // Records how a shot turned out. The mode is asked about the shot with the hole's stroke count
 // one lower; if it says so and the ball is in the cup, the outcome becomes 2.
 void Emotion_SetAnimationType(int nPlayer, int nResult) {
-    gPlayers[nPlayer].nStrokes[gpGame->nCurHole]--;
+    gPlayers[nPlayer].strokes[gpGame->nCurHole]--;
     if (gpGame->pfnIsPuttForWin(nPlayer) && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) {
         nResult = 2;
     }
-    gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
+    gPlayers[nPlayer].strokes[gpGame->nCurHole]++;
     gPlayerEmotions[nPlayer].nAnimationType = nResult;
 
     switch (nResult) {
@@ -304,7 +304,7 @@ void fn_8006B2C4(int nPlayer, u8 bBefore) {
         return;
     }
     if (bBefore) {
-        pBall = &gPlayers[nPlayer].ballBefore;
+        pBall = &gPlayers[nPlayer].estimatedBall;
     } else {
         pBall = &gPlayers[nPlayer].ball;
     }
@@ -603,15 +603,15 @@ void fn_8006BB5C(int nPlayer) {
 }
 
 // With bBefore, whether one more stroke reaches the hole's stroke limit (GM_IsShotOverLimit), unless the
-// ball is already in the cup; without it, the player's bShotLimitExceeded.
+// ball is already in the cup; without it, the player's shotLimitExceeded.
 static u8 fn_8006BDC8(int nPlayer, u8 bBefore) {
     if (bBefore) {
-        if (gPlayers[nPlayer].ballBefore.nLie != LIE_INCUP_e) {
-            return GM_IsShotOverLimit(nPlayer, gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1) != 0;
+        if (gPlayers[nPlayer].estimatedBall.nLie != LIE_INCUP_e) {
+            return GM_IsShotOverLimit(nPlayer, gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1) != 0;
         }
         return 0;
     }
-    return gPlayers[nPlayer].bShotLimitExceeded != 0;
+    return gPlayers[nPlayer].shotLimitExceeded != 0;
 }
 
 // a - b into out (three floats)

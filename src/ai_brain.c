@@ -37,17 +37,17 @@ static void AI_SetShotModifiers(int nPlayer) {
     }
     nPar     = GM_GetCurrentHolePar();
     nHole    = Game_CurHoleIndex();
-    nLevel   = p->nOBCount;
-    nStrokes = p->nStrokes[nHole];
+    nLevel   = p->OBCount;
+    nStrokes = p->strokes[nHole];
     if (nLevel != 0) {
         p->modStats[ATTR_POWER]         = nLevel * 25;
-        p->modStats[ATTR_IQ]            = p->nOBCount * 25;
-        p->modStats[ATTR_AGGRESSION]    = p->nOBCount * -25;
-        p->modStats[ATTR_BALL_STRIKING] = p->nOBCount * 25;
-        p->modStats[ATTR_APPROACH]      = p->nOBCount * 25;
-        p->modStats[ATTR_PUTTING]       = p->nOBCount * 25;
-        p->modStats[ATTR_RECOVERY]      = p->nOBCount * 25;
-        p->modStats[ATTR_LUCK]          = p->nOBCount * 25;
+        p->modStats[ATTR_IQ]            = p->OBCount * 25;
+        p->modStats[ATTR_AGGRESSION]    = p->OBCount * -25;
+        p->modStats[ATTR_BALL_STRIKING] = p->OBCount * 25;
+        p->modStats[ATTR_APPROACH]      = p->OBCount * 25;
+        p->modStats[ATTR_PUTTING]       = p->OBCount * 25;
+        p->modStats[ATTR_RECOVERY]      = p->OBCount * 25;
+        p->modStats[ATTR_LUCK]          = p->OBCount * 25;
     } else if (nStrokes >= nPar + 2) {
         int n = nStrokes - (nPar + 1);
         p->modStats[ATTR_POWER]         = n * 20;
@@ -68,7 +68,7 @@ static void AI_SetShotModifiers(int nPlayer) {
         p->modStats[ATTR_RECOVERY]      = 10;
         p->modStats[ATTR_LUCK]          = 10;
     } else if (GM_GetModeType() == GM_Laddered_mode) {
-        int nLead = gPlayers[1].nHolesWon - gPlayers[0].nHolesWon;
+        int nLead = gPlayers[1].matchwins - gPlayers[0].matchwins;
         p->modStats[ATTR_POWER] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
         if (nLead > 0) {
             p->modStats[ATTR_IQ]            = nLead * -5;
@@ -175,8 +175,8 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
     EXPERT_SetClubDirection(nPlayer, p->clubDirection);
     EXPERT_SetStrokeDirection(nPlayer, p->strokeDirection);
     if (bNotify) {
-        Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].club);
-        Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
+        Character_SelectGameClub(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].club);
+        Character_SelectGameShotType(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].type);
     }
 }
 

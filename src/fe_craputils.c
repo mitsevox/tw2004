@@ -129,15 +129,15 @@ u8 UserInfo_GetUserFlag(SaveProfile* pProfile, int nBit) {
 
 // 1 when golfer nGolfer can be played with save profile nProfile: one below
 // FIRST_CREATED_GOLFER that the profile has unlocked (aGolferUnlocked), or any golfer whose
-// gGolferTable entry has bAvailable 1.
+// gGolferTable entry has available 1.
 u8 UserInfo_IsGolferAvailable(int nProfile, int nGolfer) {
     if (nGolfer < FIRST_CREATED_GOLFER) {
         if (gpSaveData[nProfile].aGolferUnlocked[nGolfer]) {
             return 1;
         }
-        return (s8)gGolferTable[nGolfer].bAvailable == 1;
+        return (s8)gGolferTable[nGolfer].available == 1;
     }
-    return (s8)gGolferTable[nGolfer].bAvailable == 1;
+    return (s8)gGolferTable[nGolfer].available == 1;
 }
 
 // Unlocks course nCourse (0..20) for save profile nProfile (aCourseUnlocked) and triggers event

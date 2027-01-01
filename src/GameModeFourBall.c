@@ -64,8 +64,8 @@ static u8 GameModeFourBall_TeamDone(int nTeam) {
         b = 1;
     }
     bDone = 0;
-    if ((Player_IsHoled(a) && gPlayers[a].nStrokes[nHole] <= gPlayers[b].nStrokes[nHole] + 1) ||
-        (Player_IsHoled(b) && gPlayers[b].nStrokes[nHole] <= gPlayers[a].nStrokes[nHole] + 1)) {
+    if ((Player_IsHoled(a) && gPlayers[a].strokes[nHole] <= gPlayers[b].strokes[nHole] + 1) ||
+        (Player_IsHoled(b) && gPlayers[b].strokes[nHole] <= gPlayers[a].strokes[nHole] + 1)) {
         bDone = 1;
     }
     return bDone;
@@ -126,22 +126,22 @@ static int GameModeFourBall_TeamBestPossibleScore(int nTeam) {
     int nBest;
     a = FourBall_TeamFirst(nTeam);
     b = FourBall_TeamSecond(nTeam);
-    if (gPlayers[a].nStrokes[nHole] + 1 < 9) {
-        n = gPlayers[a].nStrokes[nHole] + 1;
+    if (gPlayers[a].strokes[nHole] + 1 < 9) {
+        n = gPlayers[a].strokes[nHole] + 1;
     } else {
         n = 9;
     }
-    nBest = n <= gPlayers[b].nStrokes[nHole] + 1 ? n : gPlayers[b].nStrokes[nHole] + 1;
+    nBest = n <= gPlayers[b].strokes[nHole] + 1 ? n : gPlayers[b].strokes[nHole] + 1;
     if (Player_IsHoled(a)) {
-        nBest = nBest <= gPlayers[a].nStrokes[nHole] ? nBest : gPlayers[a].nStrokes[nHole];
+        nBest = nBest <= gPlayers[a].strokes[nHole] ? nBest : gPlayers[a].strokes[nHole];
     }
     if (Player_IsHoled(b)) {
-        nBest = nBest <= gPlayers[b].nStrokes[nHole] ? nBest : gPlayers[b].nStrokes[nHole];
+        nBest = nBest <= gPlayers[b].strokes[nHole] ? nBest : gPlayers[b].strokes[nHole];
     }
     return nBest;
 }
 
-// Holes won by team nTeam: nHolesWon of its first player (0 or 2), where GameModeFourBall_EndHole
+// Holes won by team nTeam: matchwins of its first player (0 or 2), where GameModeFourBall_EndHole
 // books them. The current hole index is read and not used.
 static int GameModeFourBall_TeamMatchWins(int nTeam) {
     int nHole = Game_CurHoleIndex();
@@ -150,7 +150,7 @@ static int GameModeFourBall_TeamMatchWins(int nTeam) {
     if (nTeam == 0) {
         a = 0;
     }
-    return gPlayers[a].nHolesWon;
+    return gPlayers[a].matchwins;
 }
 
 // The next shot (pfnSetupNextGolfer): the golfer the mode's honors pick (pfnGetHonors, nobody
@@ -169,7 +169,7 @@ static void GameModeFourBall_SetupNextGolfer(void) {
 }
 
 // Who plays next after nPlayer (pfnGetHonors); PLAYER_NONE for nobody. On the tee: the team that won
-// the last decided hole (nModePoints on player 0 or 2; a halved hole keeps the order) goes first, and within
+// the last decided hole (modepoints on player 0 or 2; a halved hole keeps the order) goes first, and within
 // that team the player with fewer strokes on the last selected hole (a tie keeps their order; the
 // other pair is not reordered); the first in that order who is not nPlayer, is on the tee and whose
 // team is not done (GameModeFourBall_TeamDone). Otherwise the player farthest from the pin among
@@ -195,9 +195,9 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
     pOrder = aOrder;
     for (h = 0; h < Game_CurHoleIndex(); h++) {
         if (gpGame->bHoleSelected[h]) {
-            if (gPlayers[0].nModePoints[h] != 0) {
+            if (gPlayers[0].modepoints[h] != 0) {
                 w = 0;
-            } else if (gPlayers[2].nModePoints[h] != 0) {
+            } else if (gPlayers[2].modepoints[h] != 0) {
                 w = 1;
             } else {
                 w = nLead;
@@ -211,7 +211,7 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
                 aOrder[1] = aOrder[3];
                 aOrder[3] = t;
             }
-            if (gPlayers[aOrder[1]].nStrokes[h] < gPlayers[pOrder[0]].nStrokes[h]) {
+            if (gPlayers[aOrder[1]].strokes[h] < gPlayers[pOrder[0]].strokes[h]) {
                 t = aOrder[0];
                 aOrder[0] = aOrder[1];
                 aOrder[1] = t;
@@ -320,17 +320,17 @@ static u8 GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck) {
 #define CLEAR_ROUNDS(P)                             \
     for (i = 0; i < gNumPlayersSetUp; i++) {        \
         for (h = 0; h < 18; h++) {                  \
-            P(i)->nStrokes[h] = 0;                  \
-            P(i)->nPutts[h] = 0;                    \
-            P(i)->nModePoints[h] = 0;               \
-            P(i)->nSkinsWon[h] = 0;                      \
+            P(i)->strokes[h] = 0;                  \
+            P(i)->putts[h] = 0;                    \
+            P(i)->modepoints[h] = 0;               \
+            P(i)->skinwin[h] = 0;                      \
             P(i)->timetaken[h] = 0;                      \
-            P(i)->bGreenInReg[h] = 0;                      \
-            P(i)->bFairwayHit[h] = 0;                      \
+            P(i)->gir[h] = 0;                      \
+            P(i)->fairways[h] = 0;                      \
         }                                           \
         P(i)->playoffrelscore = 0;                             \
-        P(i)->nLongestDrive = 0;                             \
-        P(i)->nLongestPutt = 0;                             \
+        P(i)->longestdrive = 0;                             \
+        P(i)->longestputt = 0;                             \
         P(i)->roundEventFlag = 0;                             \
     }
 
@@ -406,7 +406,7 @@ static u8 GameModeFourBall_GoToPlayoff(u8 bCheck) {
 
 // The hole is over (pfnEndHole): when a team conceded the other wins it (team 0's concession
 // checked first); else a done team whose best possible score the other cannot match wins it. The
-// winner gets nModePoints 1 on the hole and one more nHolesWon, both on its first player (0 or 2);
+// winner gets modepoints 1 on the hole and one more matchwins, both on its first player (0 or 2);
 // a halved hole changes nothing.
 static void GameModeFourBall_EndHole(void) {
     int nWinner = -1;
@@ -424,12 +424,12 @@ static void GameModeFourBall_EndHole(void) {
     }
     switch (nWinner) {
     case 0:
-        gPlayers[0].nModePoints[nHole] = 1;
-        gPlayers[0].nHolesWon++;
+        gPlayers[0].modepoints[nHole] = 1;
+        gPlayers[0].matchwins++;
         return;
     case 1:
-        gPlayers[2].nModePoints[nHole] = 1;
-        gPlayers[2].nHolesWon++;
+        gPlayers[2].modepoints[nHole] = 1;
+        gPlayers[2].matchwins++;
         return;
     }
 }
@@ -460,11 +460,11 @@ static void GameModeFourBall_EndGame(void) {
         if (GameModeFourBall_TeamMatchWins(0) > GameModeFourBall_TeamMatchWins(1)) {
             nWinner = 0;
             nLoser = 1;
-            nMargin = gPlayers[0].nHolesWon - gPlayers[2].nHolesWon;
+            nMargin = gPlayers[0].matchwins - gPlayers[2].matchwins;
         } else {
             nWinner = 1;
             nLoser = 0;
-            nMargin = gPlayers[2].nHolesWon - gPlayers[0].nHolesWon;
+            nMargin = gPlayers[2].matchwins - gPlayers[0].matchwins;
         }
         nMoney = GM_Earnings_GetStrokeWinningsTeam(nWinner, nLoser, nMargin, &nPrize);
         if (Team_IsAllHuman(nWinner)) {
@@ -474,8 +474,8 @@ static void GameModeFourBall_EndGame(void) {
             }
             for (k = 0, i = nFirst; k < 2; k++, i++) {
                 p = PLAYER(i);
-                if (gpSaveData[p->nIndex].bActive && nMoney) {
-                    GUI_QueueMessage(0, 0x6B, nPrize, p->nIndex);
+                if (gpSaveData[p->PlayerID].bActive && nMoney) {
+                    GUI_QueueMessage(0, 0x6B, nPrize, p->PlayerID);
                     GM_Earnings_AwardMoney(i, nMoney, 0);
                     p->money.matchPlayMoneyThisCourse += nMoney;
                 }

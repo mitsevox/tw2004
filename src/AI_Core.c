@@ -263,7 +263,7 @@ void AI_ChooseTarget(int nPlayer) {
             if (Player_IsCPU(nPlayer)) {
                 // A golfer with a low IQ thinks itself better than it is, by up to 40 points, or 10
                 // after a penalty stroke.
-                if (pPlayer->bPenaltyShot) {
+                if (pPlayer->lastShotOB) {
                     nSkill += (s8)(10.0f * (powf(fOverconfidence, 2.0f) / 100.0f) / 100.0f);
                     if (nSkill > 100) {
                         nSkill = 100;

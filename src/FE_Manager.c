@@ -269,7 +269,7 @@ void FE_PlayIntroMovies(void) {
 void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay) {
     Mem_cpy(&gReplayData, pReplay, sizeof(REPLAY_MOMENT_t));
     GM_SetModeType(GM_Replay_mode);
-    Session_SetGolfer(gReplayData.player.golfer.nIndex, 0);
+    Session_SetGolfer(gReplayData.player.data.ID, 0);
     GM_SetCurrentCourse(gReplayData.nCourse);
 }
 
@@ -332,14 +332,14 @@ static void FE_CloseManager(void) {
         if (nGolfer >= FIRST_CREATED_GOLFER) {
             gSession.nGolfer[i] = nGolfer;      // stored back unchanged
             for (j = 0; j < NUM_ATTRS; j++) {
-                aAttr[j] = gGolferTable[nGolfer].attr[j];
-                aAttrAlt[j] = gGolferTable[nGolfer].attrAlt[j];
+                aAttr[j] = gGolferTable[nGolfer].baseStats[j];
+                aAttrAlt[j] = gGolferTable[nGolfer].crapStats[j];
             }
-            Mem_cpy(&gGolferTable[gSession.nGolfer[i]], &gpSaveData[i].createdGolfer, sizeof(GolferRecord));
+            Mem_cpy(&gGolferTable[gSession.nGolfer[i]], &gpSaveData[i].createdGolfer, sizeof(GolferData_t));
             for (j = 0; j < NUM_ATTRS; j++) {
                 if (FE_IsHiddenAttribute(j)) {
-                    gGolferTable[gSession.nGolfer[i]].attr[j] = aAttr[j];
-                    gGolferTable[gSession.nGolfer[i]].attrAlt[j] = aAttrAlt[j];
+                    gGolferTable[gSession.nGolfer[i]].baseStats[j] = aAttr[j];
+                    gGolferTable[gSession.nGolfer[i]].crapStats[j] = aAttrAlt[j];
                 }
             }
         }
@@ -408,7 +408,7 @@ void FE_SwapBackupRows(int a, int b) {
 
 // Golfer nGolfer's record: its golfer-table entry, or for a created golfer (FIRST_CREATED_GOLFER
 // and up) the created golfer of the profile the menus work on (FE_GetCurrentProfile).
-GolferRecord* FE_spGetGolfer(int nGolfer) {
+GolferData_t* FE_spGetGolfer(int nGolfer) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     if (nGolfer < FIRST_CREATED_GOLFER) {
         return &gGolferTable[nGolfer];
@@ -831,7 +831,7 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
     int nTierB;
     if (FE_CrAP_IsCrAPDBLoaded()) {
         for (i = 0; i < NUM_ATTRS; i++) {
-            pProfile->createdGolfer.tier[i] = 0;
+            pProfile->createdGolfer.modLevel[i] = 0;
         }
         for (nSlot = 0; nSlot < 53; nSlot++) {
             nAsset = FE_CrAP_GetEquippedAsset(nSlot);
@@ -840,11 +840,11 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
                 nAttrB = FE_CrAP_GetPartAttributeUpgrade2ByAssetID(nAsset);
                 nTierA = FE_CrAP_GetPartAttributeModifier1ByAssetID(nAsset);
                 nTierB = FE_CrAP_GetPartAttributeModifier2ByAssetID(nAsset);
-                if (nAttrA >= 0 && pProfile->createdGolfer.tier[nAttrA] < nTierA) {
-                    pProfile->createdGolfer.tier[nAttrA] = nTierA;
+                if (nAttrA >= 0 && pProfile->createdGolfer.modLevel[nAttrA] < nTierA) {
+                    pProfile->createdGolfer.modLevel[nAttrA] = nTierA;
                 }
-                if (nAttrB >= 0 && pProfile->createdGolfer.tier[nAttrB] < nTierB) {
-                    pProfile->createdGolfer.tier[nAttrB] = nTierB;
+                if (nAttrB >= 0 && pProfile->createdGolfer.modLevel[nAttrB] < nTierB) {
+                    pProfile->createdGolfer.modLevel[nAttrB] = nTierB;
                 }
             }
         }
@@ -1316,13 +1316,13 @@ void FE_vExitUI(void) {
         } else if (gFEState.aLoaded[i]) {
             gpSaveData[i].bActive = 1;
             if (gSession.nGolfer[i] >= FIRST_CREATED_GOLFER) {
-                gSession.uBag[i] = gpSaveData[i].createdGolfer.uBagMask;
+                gSession.uBag[i] = gpSaveData[i].createdGolfer.clubAvailable;
             }
         } else if (gSession.nController[i] == CONTROLLER_CPU) {
             gpSaveData[i].bActive = 0;
         } else if (!gFEState.aLoaded[i]) {
             gpSaveData[i].bActive = 1;
-            gSession.uBag[i] = gGolferTable[gSession.nGolfer[i]].uBagMask;
+            gSession.uBag[i] = gGolferTable[gSession.nGolfer[i]].clubAvailable;
         }
         if (i > gSession.nNumPlayers - 1) {
             gpSaveData[i].bActive = 0;

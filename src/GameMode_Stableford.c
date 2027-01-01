@@ -42,8 +42,8 @@ void GameModeStableford_Init(void) {
 // A player is done with the hole once holed out, or after par + 1 strokes: the next one could only
 // make a double bogey, which scores no better than giving up. Nothing in the game ever cuts a player.
 static u8 GameModeStableford_PlayerDoneHole(int plr) {
-    if (!Player_IsHoled(plr) && !gPlayers[plr].bPlayerCut &&
-        gPlayers[plr].nStrokes[Game_CurHoleIndex()] < GM_GetCurrentHolePar() + 1) {
+    if (!Player_IsHoled(plr) && !gPlayers[plr].playercut &&
+        gPlayers[plr].strokes[Game_CurHoleIndex()] < GM_GetCurrentHolePar() + 1) {
         return 0;
     }
     return 1;
@@ -93,14 +93,14 @@ static s32 GameModeStableford_GetHonors(int ignore) {
     f32 dist;
     for (j = 0; j < Game_CurHoleIndex(); j++) {
         if (gpGame->bHoleSelected[j]) {
-            lowest = gPlayers[0].nStrokes[j];
+            lowest = gPlayers[0].strokes[j];
             highest = lowest;
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                if (gPlayers[(u32)i].nStrokes[j] < lowest) {
-                    lowest = gPlayers[(u32)i].nStrokes[j];
+                if (gPlayers[(u32)i].strokes[j] < lowest) {
+                    lowest = gPlayers[(u32)i].strokes[j];
                 }
-                if (gPlayers[(u32)i].nStrokes[j] > highest) {
-                    highest = gPlayers[(u32)i].nStrokes[j];
+                if (gPlayers[(u32)i].strokes[j] > highest) {
+                    highest = gPlayers[(u32)i].strokes[j];
                 }
             }
             slot = 0;
@@ -204,11 +204,11 @@ static void GameModeStableford_EndHole(void) {
     par = GM_GetCurrentHolePar();
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (!Player_IsHoled(i)) {
-            gPlayers[(u32)i].nStrokes[currHole] = par + 2;
+            gPlayers[(u32)i].strokes[currHole] = par + 2;
         }
-        delta = gPlayers[(u32)i].nStrokes[currHole] - par;
+        delta = gPlayers[(u32)i].strokes[currHole] - par;
         delta = (delta < -3) ? -3 : ((delta > 2) ? 2 : delta);
-        gPlayers[(u32)i].nModePoints[currHole] = stablefordPointTable[delta + 3];
+        gPlayers[(u32)i].modepoints[currHole] = stablefordPointTable[delta + 3];
     }
 }
 
@@ -258,7 +258,7 @@ static void GameModeStableford_EndGame(void) {
                         nPointsBehind = 5;
                     }
                     baseearned = gEarningsTable.aStrokePrize[highest].nBase;
-                    userID = PLAYER(i)->nIndex;
+                    userID = PLAYER(i)->PlayerID;
                     totalearned = baseearned +
                                   gEarningsTable.aStrokePrize[highest].nPerStroke * nPointsBehind;
                     if (gpSaveData[userID].bActive) {

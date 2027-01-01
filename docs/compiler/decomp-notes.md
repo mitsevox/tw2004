@@ -493,7 +493,7 @@ The fixes that come up most often. Each points to its full entry below.
   `*(u32*)((u8*)arr + i * sizeof(u32))` is not needed (GameMode_Battle.c, the two club-setup loops).
 - **[verified] `addi r0, rOff, 0x1E4; lwzx r0, rBase, r0`** (the field offset added to the player
   offset, then an indexed load from a base that already holds `gPlayers + h*4`) comes from an
-  unsigned player index: `gPlayers[(u32)i].nModePoints[h]` (GameModeMatch `fn_800E9F90`, found by
+  unsigned player index: `gPlayers[(u32)i].modepoints[h]` (GameModeMatch `fn_800E9F90`, found by
   the permuter as `i & 0xFFFFFFFFu`).
 - **[verified] GetHonors shape (all four match modes):** one variable for "best" and "other",
   the pin read as `pCourse->pin[nHole].x` (not through a pointer), and the ball through the

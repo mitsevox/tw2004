@@ -365,11 +365,11 @@ static u8 DynObj_bDrawBall(int nPlayer) {
 // (animation tag 3) or when picking it up (tag 4).
 static u8 DynObj_bDrawShadow(int nPlayer) {
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_PRE_SHOT
-        && Character_IsTagSet(gPlayers[nPlayer].pChar, 3)) {
+        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 3)) {
         return 0;
     }
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL
-        && Character_IsTagSet(gPlayers[nPlayer].pChar, 4)) {
+        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 4)) {
         return 0;
     }
     if (!DynObj_bAltShotDrawBall(nPlayer)) {
@@ -626,8 +626,8 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
             fTurn *= fT / 36.0f;
             Vec3_Scale(fTurn, gPlayers[i].ball.vSpin, vSpin);
             Quat_BuildFromVector(vSpin, qTurn);
-            Quat_Multiply(gPlayers[i].vOrient, qTurn, qOrient);
-            Quat_Copy(qOrient, gPlayers[i].vOrient);
+            Quat_Multiply(gPlayers[i].ballRot, qTurn, qOrient);
+            Quat_Copy(qOrient, gPlayers[i].ballRot);
             Quat_QuatToMatrix(qOrient, pBall->mRotation);
             if (pLogoA != NULL) {
                 Quat_QuatToMatrix(qOrient, pLogoA->mRotation);
@@ -636,12 +636,12 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
                 Quat_QuatToMatrix(qOrient, pLogoB->mRotation);
             }
         } else {
-            Quat_QuatToMatrix(gPlayers[i].vOrient, pBall->mRotation);
+            Quat_QuatToMatrix(gPlayers[i].ballRot, pBall->mRotation);
             if (pLogoA != NULL) {
-                Quat_QuatToMatrix(gPlayers[i].vOrient, pLogoA->mRotation);
+                Quat_QuatToMatrix(gPlayers[i].ballRot, pLogoA->mRotation);
             }
             if (pLogoB != NULL) {
-                Quat_QuatToMatrix(gPlayers[i].vOrient, pLogoB->mRotation);
+                Quat_QuatToMatrix(gPlayers[i].ballRot, pLogoB->mRotation);
             }
         }
         fDist = LLMath_SquareDistanceBetween3(Camera_GetCurrentLens()->mViewToWorld[3],
@@ -680,18 +680,18 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
         }
         pBall->mScale[0][0] = gGolfBallScale;
         pBall->mScale[1][1] = gGolfBallScale
-                / ViewController_GetCameraControl(gPlayers[i].nView[0])->vViewScale[1];
+                / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
         pBall->mScale[2][2] = gGolfBallScale;
         if (pLogoA != NULL) {
             pLogoA->mScale[0][0] = gGolfBallScale;
             pLogoA->mScale[1][1] = gGolfBallScale
-                    / ViewController_GetCameraControl(gPlayers[i].nView[0])->vViewScale[1];
+                    / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
             pLogoA->mScale[2][2] = gGolfBallScale;
         }
         if (pLogoB != NULL) {
             pLogoB->mScale[0][0] = gGolfBallScale;
             pLogoB->mScale[1][1] = gGolfBallScale
-                    / ViewController_GetCameraControl(gPlayers[i].nView[0])->vViewScale[1];
+                    / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
             pLogoB->mScale[2][2] = gGolfBallScale;
         }
         LLMath_CopyVec(gPlayers[i].ball.vPos, pBall->mObjToWorld[3]);

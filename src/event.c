@@ -276,7 +276,7 @@ static void EVENT_NextStance(int nPlayer, int nEvent, void* pData, int nArg) {
 static void EVENT_RotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 19)) {
         Target_RotateRight(nPlayer);
-        GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
+        GR_ResetGreenGrid(gPlayers[nPlayer].viewControllerID[0]);
     }
 }
 
@@ -285,7 +285,7 @@ static void EVENT_RotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
 static void EVENT_RotateLeft(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 18)) {
         Target_RotateLeft(nPlayer);
-        GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
+        GR_ResetGreenGrid(gPlayers[nPlayer].viewControllerID[0]);
     }
 }
 
@@ -305,25 +305,25 @@ static void EVENT_MoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg)
     }
 }
 
-// Event 23 (placing the ball): the placement cursor's sideways move input (fMomentumX, not the
+// Event 23 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum, not the
 // turn despite the event's name) ramps toward -1 (PlaceBall_MoveRight).
 static void EVENT_PlaceBallRotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveRight(nPlayer);
 }
 
-// Event 22 (placing the ball): the placement cursor's sideways move input (fMomentumX, not the
+// Event 22 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum, not the
 // turn despite the event's name) ramps toward +1 (PlaceBall_MoveLeft).
 static void EVENT_PlaceBallRotateLeft(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveLeft(nPlayer);
 }
 
-// Event 24 (placing the ball): the placement cursor's move input (fMomentumZ) ramps toward +1
+// Event 24 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps toward +1
 // (PlaceBall_MoveForward).
 static void EVENT_PlaceBallMoveTargetForward(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveForward(nPlayer);
 }
 
-// Event 25 (placing the ball): the placement cursor's move input (fMomentumZ) ramps toward -1
+// Event 25 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps toward -1
 // (PlaceBall_MoveBack).
 static void EVENT_PlaceBallMoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveBack(nPlayer);
@@ -346,9 +346,10 @@ static void EVENT_Idle(int nPlayer, int nEvent, void* pData, int nArg) {
 // function ignores.
 static void EVENT_TopOfArc(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1 && !Lessons_OnEvent(nPlayer, 28)) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 1, nPlayer);
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 1,
+                                   nPlayer);
         fn_8006ACF8(nPlayer, 3);
-        CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_IGNORED);
+        CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_IGNORED);
     }
 }
 
@@ -368,7 +369,8 @@ static void EVENT_FirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
         if (!Lessons_OnEvent(nPlayer, 29)) {
             SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_FIRST_BOUNCE);
         }
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 3, nPlayer);
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 3,
+                                   nPlayer);
         fn_8006ACF8(nPlayer, 2);
         if (Player_IsController8(nPlayer)) {
             EVENT_FirstBounceController8(nPlayer);
@@ -387,7 +389,8 @@ static void EVENT_FirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
 // view. Nothing fires the event.
 static void EVENT_NonFirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 30, nPlayer);
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   30, nPlayer);
     }
 }
 
@@ -395,7 +398,8 @@ static void EVENT_NonFirstBounce(int nPlayer, int nEvent, void* pData, int nArg)
 // camera event 31 for the player's view, the spin window closed and the boost display hidden.
 static void EVENT_LastBounceForSpinna(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 31, nPlayer);
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   31, nPlayer);
         SW_vCloseSpinWindow(nPlayer);
         SW_vSetDisplayBoostUI(nPlayer, 0);
     }
@@ -423,7 +427,8 @@ static void EVENT_BallStop(int nPlayer, int nEvent, void* pData, int nArg) {
 // the player's view, emotion event 4, Gaud_BallInCup and a commentary situation event.
 static void EVENT_InHole(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 8, nPlayer);
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 8,
+                                   nPlayer);
         fn_8006ACF8(nPlayer, 4);
         Gaud_BallInCup(nPlayer);
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_IN_HOLE);
@@ -435,7 +440,8 @@ static void EVENT_InHole(int nPlayer, int nEvent, void* pData, int nArg) {
 // a commentary situation event.
 static void EVENT_OutOfBounds(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1 && !Lessons_OnEvent(nPlayer, 34)) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 6, nPlayer);
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 6,
+                                   nPlayer);
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BALL_STOP);
     }
 }
@@ -462,7 +468,7 @@ static void EVENT_CollisionPin(int nPlayer, int nEvent, void* pData, int nArg) {
     Collision(nPlayer, nEvent, pData, nArg);
 }
 
-// Event 73 (Ball.c: the look-ahead ball, Player.ballBefore, first lands): queues a commentary
+// Event 73 (Ball.c: the look-ahead ball, Player.estimatedBall, first lands): queues a commentary
 // situation event.
 static void EVENT_EstimatedBallFirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE);
@@ -504,7 +510,7 @@ static void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int
             break;
         }
         if (nAnim >= 0) {
-            CharacterState_SetMorphState(gPlayers[nPlayer].pChar, nAnim);
+            CharacterState_SetMorphState(gPlayers[nPlayer].pCharacterAnim, nAnim);
         }
         if (nA == 0) {
             switch (nB) {
@@ -625,13 +631,14 @@ static void EVENT_SpecialSwingEnded(int nPlayer, int nEvent, void* pData, int nA
     }
 }
 
-// Event 60 (GameMode.c: the look-ahead ball, Player.ballBefore, has been worked out): queues
+// Event 60 (GameMode.c: the look-ahead ball, Player.estimatedBall, has been worked out): queues
 // a commentary situation event, and when that ball ends in the cup, camera event 11 for the
 // player's view.
 static void EVENT_BallPredictionDone(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BALL_PREDICTION_DONE);
-    if (gPlayers[nPlayer].ballBefore.nLie == LIE_INCUP_e) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 11, nPlayer);
+    if (gPlayers[nPlayer].estimatedBall.nLie == LIE_INCUP_e) {
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   11, nPlayer);
     }
 }
 
@@ -815,14 +822,15 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
 // The landings, events 35..38 (EVENT_Collision the ground, EVENT_CollisionObject a course object,
 // EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1): camera
 // event 7 for the player's view, Gaud_BallBounce, the surface's collision effect (fn_800A3348),
-// emotion event 1; on an object that object's nTargetPose (Ter_SetObjectHit) and Player.bHitObject
-// set; on the flagstick Player.bHitPin set and Gaud_BallHitPole; a commentary situation event
+// emotion event 1; on an object that object's nTargetPose (Ter_SetObjectHit) and Player.hitObstacle
+// set; on the flagstick Player.hitFlag set and Gaud_BallHitPole; a commentary situation event
 // for a tree, one for an object or a tree, one for the flagstick; then the game mode's landing hook
 // (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
 // (AI_SimAbort).
 static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 7, nPlayer);
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 7,
+                                   nPlayer);
         Gaud_BallBounce(nPlayer);
         fn_800A3348(pData, nPlayer);
         fn_8006ACF8(nPlayer, 1);
@@ -831,11 +839,11 @@ static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
                         gPlayers[nPlayer].ball.pHitObject->nObjList);
         }
         if (nEvent == 38) {
-            gPlayers[nPlayer].bHitPin = 1;
+            gPlayers[nPlayer].hitFlag = 1;
             Gaud_BallHitPole(nPlayer);
         }
         if (nEvent == 36) {
-            gPlayers[nPlayer].bHitObject = 1;
+            gPlayers[nPlayer].hitObstacle = 1;
         }
         if (nEvent == 37) {
             SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_HIT_TREE);

@@ -687,7 +687,7 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             fIKTransitionTime = 0.5f;
         }
         for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-            if (gPlayers[i].pChar == pChar) {
+            if (gPlayers[i].pCharacterAnim == pChar) {
                 EVENT_Trigger(i, 0xB, NULL, 0);
                 break;
             }

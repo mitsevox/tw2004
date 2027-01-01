@@ -125,14 +125,14 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     int   i;
     u8    bOnScreen;
 
-    pCamera = ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]);
+    pCamera = ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]);
     aMarkerQuad[0][0] = 2.0f * gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[0][1] = 2.0f * gTargetMarkers[nPlayer].fSize
-            / ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[1];
+            / ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0])->vViewScale[1];
     aMarkerQuad[0][2] = -gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[1][0] = 2.0f * gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[1][1] = 2.0f * gTargetMarkers[nPlayer].fSize
-            / ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[1];
+            / ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0])->vViewScale[1];
     aMarkerQuad[1][2] = gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[2][0] = 0.0f;
     aMarkerQuad[2][1] = 0.0f;
@@ -162,7 +162,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
         aShadowQuad[3][1] -= 1.0f / 9.0f;
     }
 
-    pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
+    pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     pCamPos = CameraController_GetCameraOrigin(pView);
     pLook = CameraController_GetCameraLookPoint(pView);
     fCamDist = LLMath_DistanceBetween3(pCamPos, vPos);
@@ -388,7 +388,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     bMoved = 0;
     Vec3Copy(gPlayers[nPlayer].targetPos, vSaved);
     fZoom = Camera_GetLensFovScale(
-            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
+            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])));
 
     // the turn eases off towards 0
     if (gPlayers[nPlayer].rotationTargetMomentum < 0.0f) {
@@ -408,7 +408,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
             fTurn = PI / 360.0f * gPlayers[nPlayer].rotationTargetMomentum;
         }
-        LLMath_Subtract3(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vOrigin,
+        LLMath_Subtract3(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0])->vOrigin,
                     gPlayers[nPlayer].Pos, vToCamera);
         vToCamera[1] = 0.0f;
         fCameraDist = 0.05f * (f32)Math_Sqrt(LLMath_LengthSquared3(vToCamera));
@@ -504,8 +504,8 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
                 }
             }
             gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
-            Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].club);
-            Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
+            Character_SelectGameClub(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].club);
+            Character_SelectGameShotType(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].type);
             Character_AlignShotWithTarget(nPlayer, 0, 1);
             fn_80062C38();
             GUI_UpdateWindUIData();
@@ -587,19 +587,19 @@ static u8 PlaceBall_IsValidDropLocation(f32* pPos) {
 void PlaceBall_Set(int nPlayer, f32* pPos) {
     f32 fHeight;
 
-    gPlayers[nPlayer].vPlacement[0] = pPos[0];
-    gPlayers[nPlayer].vPlacement[2] = pPos[2];
-    fHeight = CamScript_GuessBestPlayableHeight(gPlayers[nPlayer].vPlacement, NULL);
+    gPlayers[nPlayer].BPtargetPos[0] = pPos[0];
+    gPlayers[nPlayer].BPtargetPos[2] = pPos[2];
+    fHeight = CamScript_GuessBestPlayableHeight(gPlayers[nPlayer].BPtargetPos, NULL);
     if (TER_NO_GROUND != fHeight) {
-        gPlayers[nPlayer].vPlacement[1] = 0.001f + fHeight;
+        gPlayers[nPlayer].BPtargetPos[1] = 0.001f + fHeight;
     }
 }
 
-// Stops the aim point and flags whether the ball can be placed at vPlacement.
+// Stops the aim point and flags whether the ball can be placed at BPtargetPos.
 void PlaceBall_ResetMomentums(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
     gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
-    if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].vPlacement)) {
+    if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].BPtargetPos)) {
         gPlayers[nPlayer].BPtargetFlags |= BPTARGET_CAN_PLACE;
     } else {
         gPlayers[nPlayer].BPtargetFlags &= ~BPTARGET_CAN_PLACE;
@@ -626,12 +626,12 @@ TNetwork* PlaceBall_GetPlaceBallNetwork(void) {
     return gpPlaceBallNetwork;
 }
 
-// Moves the placement point, each frame while the ball is being placed: fMomentumX and fMomentumZ
-// (its push, -1..1) ease off by 0.05 and move it, scaled by fSpeed and by the surface under it (slow
-// in sand and rough, fast on a cart path; always 1 in practice); fMomentumTurn turns the heading
-// fPlaceHeading. A spot outside the placement outline is retried turned 15, 30 .. 90 degrees either
-// way; with none inside, it stops. Then flags whether the ball can be placed there. Returns 0 only
-// when it was stopped.
+// Moves the placement point, each frame while the ball is being placed: BPXdistanceTargetMomentum and
+// BPZdistanceTargetMomentum (its push, -1..1) ease off by 0.05 and move it, scaled by fSpeed and by the
+// surface under it (slow in sand and rough, fast on a cart path; always 1 in practice);
+// BProtationTargetMomentum turns the heading BProtation. A spot outside the placement outline is
+// retried turned 15, 30 .. 90 degrees either way; with none inside, it stops. Then flags whether the
+// ball can be placed there. Returns 0 only when it was stopped.
 u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
     const TGD_MaterialInfo* pSurface;
     f32          vPos[3];
@@ -651,7 +651,7 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
 
     if (GM_GetModeType() != GM_Practice_mode) {
         pSurface = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse,
-                                                  gPlayers[nPlayer].vPlacement);
+                                                  gPlayers[nPlayer].BPtargetPos);
         switch (pSurface != NULL ? pSurface->lieID : SURFCLASS_NONE_e) {
         case SURFCLASS_TEE_e:
         case SURFCLASS_FAIRWAY_e:
@@ -702,75 +702,75 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
     fStep *= fSpeed;
     fStep *= fGround;
 
-    if (gPlayers[nPlayer].fMomentumX < 0.0f) {
-        gPlayers[nPlayer].fMomentumX += 0.05f;
-        if (gPlayers[nPlayer].fMomentumX > 0.0f) {
-            gPlayers[nPlayer].fMomentumX = 0.0f;
+    if (gPlayers[nPlayer].BPXdistanceTargetMomentum < 0.0f) {
+        gPlayers[nPlayer].BPXdistanceTargetMomentum += 0.05f;
+        if (gPlayers[nPlayer].BPXdistanceTargetMomentum > 0.0f) {
+            gPlayers[nPlayer].BPXdistanceTargetMomentum = 0.0f;
         }
-    } else if (gPlayers[nPlayer].fMomentumX > 0.0f) {
-        gPlayers[nPlayer].fMomentumX -= 0.05f;
-        if (gPlayers[nPlayer].fMomentumX < 0.0f) {
-            gPlayers[nPlayer].fMomentumX = 0.0f;
+    } else if (gPlayers[nPlayer].BPXdistanceTargetMomentum > 0.0f) {
+        gPlayers[nPlayer].BPXdistanceTargetMomentum -= 0.05f;
+        if (gPlayers[nPlayer].BPXdistanceTargetMomentum < 0.0f) {
+            gPlayers[nPlayer].BPXdistanceTargetMomentum = 0.0f;
         }
     }
-    fX = fStep * gPlayers[nPlayer].fMomentumX;
+    fX = fStep * gPlayers[nPlayer].BPXdistanceTargetMomentum;
     gPlayers[nPlayer].vMoveStep[0] = fX;
 
-    if (gPlayers[nPlayer].fMomentumZ < 0.0f) {
-        gPlayers[nPlayer].fMomentumZ += 0.05f;
-        if (gPlayers[nPlayer].fMomentumZ > 0.0f) {
-            gPlayers[nPlayer].fMomentumZ = 0.0f;
+    if (gPlayers[nPlayer].BPZdistanceTargetMomentum < 0.0f) {
+        gPlayers[nPlayer].BPZdistanceTargetMomentum += 0.05f;
+        if (gPlayers[nPlayer].BPZdistanceTargetMomentum > 0.0f) {
+            gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
         }
-    } else if (gPlayers[nPlayer].fMomentumZ > 0.0f) {
-        gPlayers[nPlayer].fMomentumZ -= 0.05f;
-        if (gPlayers[nPlayer].fMomentumZ < 0.0f) {
-            gPlayers[nPlayer].fMomentumZ = 0.0f;
+    } else if (gPlayers[nPlayer].BPZdistanceTargetMomentum > 0.0f) {
+        gPlayers[nPlayer].BPZdistanceTargetMomentum -= 0.05f;
+        if (gPlayers[nPlayer].BPZdistanceTargetMomentum < 0.0f) {
+            gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
         }
     }
-    fZ = fStep * gPlayers[nPlayer].fMomentumZ;
+    fZ = fStep * gPlayers[nPlayer].BPZdistanceTargetMomentum;
     bMoved = 1;
     gPlayers[nPlayer].vMoveStep[2] = fZ;
 
-    if (gPlayers[nPlayer].fMomentumTurn < 0.0f) {
-        gPlayers[nPlayer].fMomentumTurn += 0.05f;
-        if (gPlayers[nPlayer].fMomentumTurn > 0.0f) {
-            gPlayers[nPlayer].fMomentumTurn = 0.0f;
+    if (gPlayers[nPlayer].BProtationTargetMomentum < 0.0f) {
+        gPlayers[nPlayer].BProtationTargetMomentum += 0.05f;
+        if (gPlayers[nPlayer].BProtationTargetMomentum > 0.0f) {
+            gPlayers[nPlayer].BProtationTargetMomentum = 0.0f;
         }
-    } else if (gPlayers[nPlayer].fMomentumTurn > 0.0f) {
-        gPlayers[nPlayer].fMomentumTurn -= 0.05f;
-        if (gPlayers[nPlayer].fMomentumTurn < 0.0f) {
-            gPlayers[nPlayer].fMomentumTurn = 0.0f;
+    } else if (gPlayers[nPlayer].BProtationTargetMomentum > 0.0f) {
+        gPlayers[nPlayer].BProtationTargetMomentum -= 0.05f;
+        if (gPlayers[nPlayer].BProtationTargetMomentum < 0.0f) {
+            gPlayers[nPlayer].BProtationTargetMomentum = 0.0f;
         }
     }
-    if (0.0f != gPlayers[nPlayer].fMomentumTurn) {
-        fTurn = 2.0f * (fTicks * (PI / 180.0f * gPlayers[nPlayer].fMomentumTurn));
-        gPlayers[nPlayer].fPlaceHeading += fTurn;
-        if (gPlayers[nPlayer].fPlaceHeading < -PI) {
-            gPlayers[nPlayer].fPlaceHeading += 2.0f * PI;
-        } else if (gPlayers[nPlayer].fPlaceHeading > PI) {
-            gPlayers[nPlayer].fPlaceHeading -= 2.0f * PI;
+    if (0.0f != gPlayers[nPlayer].BProtationTargetMomentum) {
+        fTurn = 2.0f * (fTicks * (PI / 180.0f * gPlayers[nPlayer].BProtationTargetMomentum));
+        gPlayers[nPlayer].BProtation += fTurn;
+        if (gPlayers[nPlayer].BProtation < -PI) {
+            gPlayers[nPlayer].BProtation += 2.0f * PI;
+        } else if (gPlayers[nPlayer].BProtation > PI) {
+            gPlayers[nPlayer].BProtation -= 2.0f * PI;
         }
         bMoved = 1;
     }
 
     if (bMoved) {
-        fHeading = gPlayers[nPlayer].fPlaceHeading;
+        fHeading = gPlayers[nPlayer].BProtation;
         fSin = sinf(fHeading);
         fCos = cosf(fHeading);
-        fBaseX = gPlayers[nPlayer].vPlacement[0];
-        fBaseZ = gPlayers[nPlayer].vPlacement[2];
+        fBaseX = gPlayers[nPlayer].BPtargetPos[0];
+        fBaseZ = gPlayers[nPlayer].BPtargetPos[2];
         vPos[0] = fZ * -fSin + fBaseX + fX * fCos;
         vPos[2] = fZ * fCos + fBaseZ + fX * fSin;
         if (PlaceBall_CheckInBounds(vPos)) {
         place:
-            gPlayers[nPlayer].vPlacement[0] = vPos[0];
-            gPlayers[nPlayer].vPlacement[2] = vPos[2];
-            PlaceBall_Set(nPlayer, gPlayers[nPlayer].vPlacement);
+            gPlayers[nPlayer].BPtargetPos[0] = vPos[0];
+            gPlayers[nPlayer].BPtargetPos[2] = vPos[2];
+            PlaceBall_Set(nPlayer, gPlayers[nPlayer].BPtargetPos);
         } else {
             // outside: try the step turned further and further either way
             for (fAngle = 15.0f; fAngle <= 90.0f; fAngle += 15.0f) {
                 fTurn = PI / 180.0f * fAngle;
-                fHeading = fTurn + gPlayers[nPlayer].fPlaceHeading;
+                fHeading = fTurn + gPlayers[nPlayer].BProtation;
                 if (fHeading > PI) {
                     fHeading -= 2.0f * PI;
                 }
@@ -779,10 +779,10 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
                 vPos[0] = fZ * -fSin + fBaseX + fX * fCos;
                 vPos[2] = fZ * fCos + fBaseZ + fX * fSin;
                 if (PlaceBall_CheckInBounds(vPos)) {
-                    gPlayers[nPlayer].fMomentumZ = 0.0f;
+                    gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
                     goto place;  // fake match: the placing code is shared by a jump into it
                 }
-                fHeading = gPlayers[nPlayer].fPlaceHeading - fTurn;
+                fHeading = gPlayers[nPlayer].BProtation - fTurn;
                 if (fHeading < -PI) {
                     fHeading += 2.0f * PI;
                 }
@@ -791,17 +791,17 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
                 vPos[0] = fZ * -fSin + fBaseX + fX * fCos;
                 vPos[2] = fZ * fCos + fBaseZ + fX * fSin;
                 if (PlaceBall_CheckInBounds(vPos)) {
-                    gPlayers[nPlayer].fMomentumZ = 0.0f;
+                    gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
                     goto place;  // fake match: the same
                 }
             }
             bMoved = 0;
-            gPlayers[nPlayer].fMomentumX = 0.0f;
-            gPlayers[nPlayer].fMomentumZ = 0.0f;
-            gPlayers[nPlayer].fMomentumTurn = 0.0f;
+            gPlayers[nPlayer].BPXdistanceTargetMomentum = 0.0f;
+            gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
+            gPlayers[nPlayer].BProtationTargetMomentum = 0.0f;
         }
     }
-    if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].vPlacement)) {
+    if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].BPtargetPos)) {
         gPlayers[nPlayer].BPtargetFlags |= BPTARGET_CAN_PLACE;
     } else {
         gPlayers[nPlayer].BPtargetFlags &= ~BPTARGET_CAN_PLACE;
@@ -809,56 +809,57 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
     return bMoved;
 }
 
-// The D-pad is held up: the placement point's forward push (fMomentumZ) builds up towards 1.
+// The D-pad is held up: the placement point's forward push (BPZdistanceTargetMomentum) builds up towards 1.
 // This and the next three do nothing while nRunDelay is -1.
 void PlaceBall_MoveForward(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (1000.0f == gPlayers[nPlayer].fMomentumZ) return;
-    if (-1000.0f == gPlayers[nPlayer].fMomentumZ) {
-        gPlayers[nPlayer].fMomentumZ = 0.0f;
+    if (1000.0f == gPlayers[nPlayer].BPZdistanceTargetMomentum) return;
+    if (-1000.0f == gPlayers[nPlayer].BPZdistanceTargetMomentum) {
+        gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].fMomentumZ += 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fMomentumZ > 1.0f) {
-        gPlayers[nPlayer].fMomentumZ = 1.0f;
+    gPlayers[nPlayer].BPZdistanceTargetMomentum += 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].BPZdistanceTargetMomentum > 1.0f) {
+        gPlayers[nPlayer].BPZdistanceTargetMomentum = 1.0f;
     }
 }
 
 // The D-pad is held down: the placement point's forward push builds up towards -1.
 void PlaceBall_MoveBack(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (-1000.0f == gPlayers[nPlayer].fMomentumZ) return;
-    if (1000.0f == gPlayers[nPlayer].fMomentumZ) {
-        gPlayers[nPlayer].fMomentumZ = 0.0f;
+    if (-1000.0f == gPlayers[nPlayer].BPZdistanceTargetMomentum) return;
+    if (1000.0f == gPlayers[nPlayer].BPZdistanceTargetMomentum) {
+        gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].fMomentumZ -= 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fMomentumZ < -1.0f) {
-        gPlayers[nPlayer].fMomentumZ = -1.0f;
+    gPlayers[nPlayer].BPZdistanceTargetMomentum -= 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].BPZdistanceTargetMomentum < -1.0f) {
+        gPlayers[nPlayer].BPZdistanceTargetMomentum = -1.0f;
     }
 }
 
-// The D-pad is held left: the placement point's sideways push (fMomentumX) builds up towards 1.
+// The D-pad is held left: the placement point's sideways push (BPXdistanceTargetMomentum) builds up
+// towards 1.
 void PlaceBall_MoveLeft(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (1000.0f == gPlayers[nPlayer].fMomentumX) return;
-    if (-1000.0f == gPlayers[nPlayer].fMomentumX) {
-        gPlayers[nPlayer].fMomentumX = 0.0f;
+    if (1000.0f == gPlayers[nPlayer].BPXdistanceTargetMomentum) return;
+    if (-1000.0f == gPlayers[nPlayer].BPXdistanceTargetMomentum) {
+        gPlayers[nPlayer].BPXdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].fMomentumX += 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fMomentumX > 1.0f) {
-        gPlayers[nPlayer].fMomentumX = 1.0f;
+    gPlayers[nPlayer].BPXdistanceTargetMomentum += 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].BPXdistanceTargetMomentum > 1.0f) {
+        gPlayers[nPlayer].BPXdistanceTargetMomentum = 1.0f;
     }
 }
 
 // The D-pad is held right: the placement point's sideways push builds up towards -1.
 void PlaceBall_MoveRight(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (-1000.0f == gPlayers[nPlayer].fMomentumX) return;
-    if (1000.0f == gPlayers[nPlayer].fMomentumX) {
-        gPlayers[nPlayer].fMomentumX = 0.0f;
+    if (-1000.0f == gPlayers[nPlayer].BPXdistanceTargetMomentum) return;
+    if (1000.0f == gPlayers[nPlayer].BPXdistanceTargetMomentum) {
+        gPlayers[nPlayer].BPXdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].fMomentumX -= 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fMomentumX < -1.0f) {
-        gPlayers[nPlayer].fMomentumX = -1.0f;
+    gPlayers[nPlayer].BPXdistanceTargetMomentum -= 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].BPXdistanceTargetMomentum < -1.0f) {
+        gPlayers[nPlayer].BPXdistanceTargetMomentum = -1.0f;
     }
 }
 
@@ -926,7 +927,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     u8    bBall;
 
     bBall = 0;
-    pCamera = ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]);
+    pCamera = ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]);
     aMarkerQuad[0][0] = 0.0f;
     aMarkerQuad[0][1] = gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[0][2] = -gTargetMarkers[nPlayer].fSize;
@@ -961,12 +962,12 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
         bBall = 1;
     }
 
-    LLMath_CopyVec(gPlayers[nPlayer].vPlacement, vPos);
+    LLMath_CopyVec(gPlayers[nPlayer].BPtargetPos, vPos);
     if (bBall) {
         LLMath_Subtract(vPos, gPlayers[nPlayer].ball.vPos, vBallDir);
         fBallDist = Math_Sqrt(vBallDir[0] * vBallDir[0] + vBallDir[2] * vBallDir[2]);
     } else {
-        LLMath_Subtract(vPos, gPlayers[nPlayer].vTeePos, vTeeDir);
+        LLMath_Subtract(vPos, gPlayers[nPlayer].TeePosn, vTeeDir);
         fTeeDist = Math_Sqrt(vTeeDir[0] * vTeeDir[0] + vTeeDir[2] * vTeeDir[2]);
     }
     LLMath_Subtract(vPos, gpGame->pPinPos, vHoleDir);
@@ -974,7 +975,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     bInBounds = Ter_PointInOOBNetwork(vPos);
 
     // the marker faces the camera: turned about y by the camera's heading
-    pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
+    pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     pCamPos = CameraController_GetCameraOrigin(pView);
     pLook = CameraController_GetCameraLookPoint(pView);
     LLMath_DistanceBetween3(pCamPos, vPos);
@@ -1112,15 +1113,15 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     }
 }
 
-// Sets up placing the ball: fPlaceHeading, the heading from the pin to the placement point less a
+// Sets up placing the ball: BProtation, the heading from the pin to the placement point less a
 // quarter turn, and the marker's usual settings.
 void PlaceBall_SetupTarget(int nPlayer) {
     f32 vDir[4];
 
-    LLMath_Subtract(gPlayers[nPlayer].vPlacement, gpGame->pPinPos, vDir);
+    LLMath_Subtract(gPlayers[nPlayer].BPtargetPos, gpGame->pPinPos, vDir);
     vDir[1] = 0.0f;
     LLMath_Normalize(vDir, vDir);
-    gPlayers[nPlayer].fPlaceHeading = atan2f(vDir[2], vDir[0]) - PI / 2.0f;
+    gPlayers[nPlayer].BProtation = atan2f(vDir[2], vDir[0]) - PI / 2.0f;
     gTargetMarkers[nPlayer].fBobSpeed = 0.01f;
     gTargetMarkers[nPlayer].fBob = 0.0f;
     gTargetMarkers[nPlayer].fPulseStep = 0.04f;

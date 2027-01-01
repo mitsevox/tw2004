@@ -46,7 +46,7 @@ The code does this, and the effect can happen in play.
 | Earnings.c GM_Earnings_CheckEagleEveryPar5 | with bPreview the table of par 5s has no case for course 10 (items 27 to 30), so the eagle that completes the set is not predicted when it is made there |
 | GameMode11.c Lessons_PlaceBall | `gLessonNum != 1 \|\| gLessonNum != 8 \|\| ...` is always true (&& was surely meant): the ball is dropped (Physics_DropBall) in every lesson, the four tested ones (1, 8, 9 and 11) too |
 | GameMode11.c Lessons_JudgeShot | the cases go 1 to 5 and 7 to 11 with an 80 where 6 should be: lesson 6's try is never judged, so every try passes |
-| GameMode8.c SpeedGolfMatch_EndHole | when player 1 wins a hole, the mark goes in player 0's nModePoints: in-game messages 24 and 182 give the hole to player 0 (nHolesWon, which decides the match, is right) |
+| GameMode8.c SpeedGolfMatch_EndHole | when player 1 wins a hole, the mark goes in player 0's modepoints: in-game messages 24 and 182 give the hole to player 0 (matchwins, which decides the match, is right) |
 | GameMode8.c SpeedGolf_GroundDistance | subtracts pB from itself and never reads pA, so every distance is 0: mode 7's events 17 to 20 (a long holed putt or shot, a long shot stopping by the pin) are never given |
 | GameMode_Skins.c GameModeSkins_EndGame | a ladder event played as Skins and lost still calls GameMode4_WinEvent (LadderedMode.c), which marks the event's award and unlocks its golfer and reward; only the base prize is left out. GameMode4_EndGame calls it only on a win |
 | GameUI.c GUI_CheckMessageQue, queue 4 | the item's second and third values are read at queue 3's count, which is 0 there, so from the entry before the queue (queue 5's last, 0 unless ten items were queued): the golfer-unlocked message (27) gets profile 0 whichever profile unlocked the golfer |
@@ -152,7 +152,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | SitDevStateVector.c SitDev_CompareConditions | gSitDevValueIsSigned has 88 entries (SitDevSignedValues.c) but a test can name values up to 95: values 88..95 (the fairway, green, rough and wind options, the tee set, the Battle club, the PGA rank band, the cup bevel flag) read past it into uiArc.c's switch table, whose bytes there are all nonzero, so they compare as signed. Those values are all small and non-negative, so this only changes a greater or less test whose argument is 0x8000 or more | the situation scripts: any test of values 88..95 by operator 3 or 4 with such an argument |
 | target.c TARGET_RenderBallTarget | the aim marker's pulse is moved on by gTargetMarkers[i].fPulseStep with i left at 4 by the loop above, not by the player's own: marker 4's step is the same 0.04 as any shot's but a putt's or a chip's | whether a fifth player ever putts or chips (TARGET_SetupTarget would set marker 4's step to 0 and stop everyone's pulse) |
 | target.c PlaceBall_NetworkLoadCallback | lists the placement outline's nodes in gPlaceBallNodes (85) with no check | the largest placement network ('Cnet' type NETWORK_TYPE_PLACE_BALL) in the course files |
-| GoGolfCam.c GolfCamera_ChooseReactionCam | tests ball.nSurface >= 0 but reads gSurfaceTypes[ballBefore.nSurface] | whether ballBefore.nSurface can be negative while ball.nSurface is not |
+| GoGolfCam.c GolfCamera_ChooseReactionCam | tests ball.nSurface >= 0 but reads gSurfaceTypes[estimatedBall.nSurface] | whether estimatedBall.nSurface can be negative while ball.nSurface is not |
 | GoDynamicCam.c DynamicCam_MatchPlayer | the shot's golfer bits are tested in uGolfersLow for ids up to 32, so id 32 shifts 1 by 32 (undefined in C; the PowerPC's slw gives 0): a shot never fits golfer 32, and uGolfersHigh's bit 0 is never tested | whether the CrAP screen ever shows golfer 32 (gGolferTable has NUM_GOLFERS, 34, ids 0..33), and the shots' uGolfersHigh bit 0 |
 | GoDynamicCam.c ChooseSequence / ChoosePreFlightSequence | `uRand % (int)(1000 * fTotal)` divides by zero if the weights add up to under 0.001 | the camera data |
 | GoDynamicCam.c DynamicCam_ChoosePairedSequenceOrCamera | while the GameBreaker letterbox is up, `sprintf("LB%s")` puts a clip name (Clip.name, 0x20 bytes) into copyAnimName[0x18]: a name of 22 or more characters writes past it on the stack | the longest clip name in the animation data |
@@ -286,7 +286,7 @@ AnimStream_AssignSlots / StartRead (streaming is never on: AnimStream_Init clear
 HwsBurn_CopySetOptions round-up (no effect on behaviour); GM_ShowPostShotAnimation's NULL test (pSurf
 cannot be NULL there);
 PlayNow_GameFinished bCheck (only caller passes 0); Earnings gpSaveData by player number
-(Player.nIndex always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
+(Player.PlayerID always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
 redundant tests); event.c PracticeSwing 21 / PrevClub 13 / TopOfArc 13 (no visible effect);
 GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and
 GUI_SPUD_NO_STAT (never shown, nothing breaks); GameModeSkillZoneHorse_HoleFinished u8 cast;

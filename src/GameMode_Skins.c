@@ -1,5 +1,5 @@
 // GameMode_Skins.c: game mode 2, Skins. The lowest score on a hole, alone, wins its skin: the
-// hole's money with everything carried over (nSkinsWon, totalled in nSkinsTotal); a tie carries the
+// hole's money with everything carried over (skinwin, totalled in skinwins); a tie carries the
 // skin over to the next hole. When the last hole's skin is carried over, a sudden-death playoff
 // follows on random holes until one is won. Humans are paid their skins at the end; a ladder event
 // (LadderedMode.c) played as Skins is won by the most skins money. The file ends with three
@@ -72,7 +72,7 @@ static void GameModeSkins_SetupNextGolfer(void) {
 
 // Who plays after nPlayer in Skins (pfnGetHonors; nPlayer PLAYER_NONE leaves nobody out); PLAYER_NONE
 // when nobody does. Only a player who can still win the hole (fewer strokes than the best holed
-// score) is picked. On the tee: a player who won a skin (nSkinsWon), latest hole first, then anyone
+// score) is picked. On the tee: a player who won a skin (skinwin), latest hole first, then anyone
 // on the tee; otherwise the player farthest from the pin, off the green first.
 static s32 GameModeSkins_GetHonors(int nPlayer) {
     int i;
@@ -87,28 +87,28 @@ static s32 GameModeSkins_GetHonors(int nPlayer) {
     f32 d;
     nLow = 999;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] < nLow) {
-            nLow = PLAYER(i)->nStrokes[Game_CurHoleIndex()];
+        if (Player_IsHoled(i) && PLAYER(i)->strokes[Game_CurHoleIndex()] < nLow) {
+            nLow = PLAYER(i)->strokes[Game_CurHoleIndex()];
         }
     }
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
         if (gpGame->bHoleSelected[h]) {
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                if (i != nPlayer && Player_OnTee(i) && gPlayers[(u32)i].nSkinsWon[h] != 0 &&
-                    PLAYER(i)->nStrokes[Game_CurHoleIndex()] < nLow) {
+                if (i != nPlayer && Player_OnTee(i) && gPlayers[(u32)i].skinwin[h] != 0 &&
+                    PLAYER(i)->strokes[Game_CurHoleIndex()] < nLow) {
                     return i;
                 }
             }
         }
     }
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != nPlayer && Player_OnTee(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] < nLow) {
+        if (i != nPlayer && Player_OnTee(i) && PLAYER(i)->strokes[Game_CurHoleIndex()] < nLow) {
             return i;
         }
     }
     nBest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != nPlayer && !Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] < nLow) {
+        if (i != nPlayer && !Player_IsHoled(i) && PLAYER(i)->strokes[Game_CurHoleIndex()] < nLow) {
             nBest = i;
             break;
         }
@@ -122,7 +122,7 @@ static s32 GameModeSkins_GetHonors(int nPlayer) {
     nBest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i != nPlayer && !Player_IsHoled(i) && PLAYER(i)->ball.nLie != LIE_GREEN_e &&
-            PLAYER(i)->nStrokes[Game_CurHoleIndex()] < nLow) {
+            PLAYER(i)->strokes[Game_CurHoleIndex()] < nLow) {
             dx = PLAYER(i)->ball.vPos[0] - pCourse->pin[nPinSet].x;
             dz = PLAYER(i)->ball.vPos[2] - pCourse->pin[nPinSet].z;
             d = Math_Sqrt(dx * dx + dz * dz);
@@ -136,7 +136,7 @@ static s32 GameModeSkins_GetHonors(int nPlayer) {
         fBest = 0.0f;
         nBest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != nPlayer && !Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] < nLow) {
+            if (i != nPlayer && !Player_IsHoled(i) && PLAYER(i)->strokes[Game_CurHoleIndex()] < nLow) {
                 dx = PLAYER(i)->ball.vPos[0] - pCourse->pin[nPinSet].x;
                 dz = PLAYER(i)->ball.vPos[2] - pCourse->pin[nPinSet].z;
                 d = Math_Sqrt(dx * dx + dz * dz);
@@ -163,14 +163,14 @@ static u8 GameModeSkins_HoleFinished(int nPlayer, u8 bCheck) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (Player_IsHoled(i)) {
             if (nBest == PLAYER_NONE ||
-                nBest != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                            gPlayers[nBest].nStrokes[Game_CurHoleIndex()]) {
+                nBest != PLAYER_NONE && PLAYER(i)->strokes[Game_CurHoleIndex()] <
+                                            gPlayers[nBest].strokes[Game_CurHoleIndex()]) {
                 nBest = i;
             }
             if (nBest != i &&
                 (nSecond == PLAYER_NONE ||
-                 nSecond != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                               gPlayers[nSecond].nStrokes[Game_CurHoleIndex()])) {
+                 nSecond != PLAYER_NONE && PLAYER(i)->strokes[Game_CurHoleIndex()] <
+                                               gPlayers[nSecond].strokes[Game_CurHoleIndex()])) {
                 nSecond = i;
             }
         }
@@ -179,18 +179,18 @@ static u8 GameModeSkins_HoleFinished(int nPlayer, u8 bCheck) {
         return 0;
     }
     if (nSecond == PLAYER_NONE ||
-        nSecond != PLAYER_NONE && gPlayers[nSecond].nStrokes[Game_CurHoleIndex()] >
-                                      gPlayers[nBest].nStrokes[Game_CurHoleIndex()]) {
+        nSecond != PLAYER_NONE && gPlayers[nSecond].strokes[Game_CurHoleIndex()] >
+                                      gPlayers[nBest].strokes[Game_CurHoleIndex()]) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (!Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] + 1 <=
-                                      gPlayers[nBest].nStrokes[Game_CurHoleIndex()]) {
+            if (!Player_IsHoled(i) && PLAYER(i)->strokes[Game_CurHoleIndex()] + 1 <=
+                                      gPlayers[nBest].strokes[Game_CurHoleIndex()]) {
                 return 0;
             }
         }
     } else {
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (!Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] + 1 <
-                                      gPlayers[nBest].nStrokes[Game_CurHoleIndex()]) {
+            if (!Player_IsHoled(i) && PLAYER(i)->strokes[Game_CurHoleIndex()] + 1 <
+                                      gPlayers[nBest].strokes[Game_CurHoleIndex()]) {
                 return 0;
             }
         }
@@ -227,15 +227,15 @@ static u8 GameModeSkins_GameFinished(u8 bCheck) {
         // Every player's scores are cleared for the new playoff hole.
         for (i = 0; i < gNumPlayersSetUp; i++) {
             for (h = 0; h < 18; h++) {
-                // fake match: one chained assignment (stored right to left, so nStrokes first, as in
+                // fake match: one chained assignment (stored right to left, so strokes first, as in
                 // GameModeSkins_GoToPlayoff) for the original register order
-                gPlayers[i].bFairwayHit[h] = gPlayers[i].bGreenInReg[h] = gPlayers[i].timetaken[h]
-                        = gPlayers[i].nSkinsWon[h] =
-                    gPlayers[i].nModePoints[h] = gPlayers[i].nPutts[h] = gPlayers[i].nStrokes[h] = 0;
+                gPlayers[i].fairways[h] = gPlayers[i].gir[h] = gPlayers[i].timetaken[h]
+                        = gPlayers[i].skinwin[h] =
+                    gPlayers[i].modepoints[h] = gPlayers[i].putts[h] = gPlayers[i].strokes[h] = 0;
             }
             gPlayers[i].playoffrelscore = 0;
-            gPlayers[i].nLongestDrive = 0;
-            gPlayers[i].nLongestPutt = 0;
+            gPlayers[i].longestdrive = 0;
+            gPlayers[i].longestputt = 0;
             gPlayers[i].roundEventFlag = 0;
         }
         GUI_GolfersTiedUIMessage();
@@ -267,7 +267,7 @@ static u8 GameModeSkins_GoToPlayoff(u8 bCheck) {
         }
     }
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nSkinsWon[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->skinwin[Game_CurHoleIndex()] != 0) {
             return 0;
         }
     }
@@ -292,17 +292,17 @@ static u8 GameModeSkins_GoToPlayoff(u8 bCheck) {
     // Every player's scores are cleared for the playoff.
     for (i = 0; i < gNumPlayersSetUp; i++) {
         for (h = 0; h < 18; h++) {
-            PLAYER(i)->nStrokes[h] = 0;
-            PLAYER(i)->nPutts[h] = 0;
-            PLAYER(i)->nModePoints[h] = 0;
-            PLAYER(i)->nSkinsWon[h] = 0;
+            PLAYER(i)->strokes[h] = 0;
+            PLAYER(i)->putts[h] = 0;
+            PLAYER(i)->modepoints[h] = 0;
+            PLAYER(i)->skinwin[h] = 0;
             PLAYER(i)->timetaken[h] = 0;
-            PLAYER(i)->bGreenInReg[h] = 0;
-            PLAYER(i)->bFairwayHit[h] = 0;
+            PLAYER(i)->gir[h] = 0;
+            PLAYER(i)->fairways[h] = 0;
         }
         PLAYER(i)->playoffrelscore = 0;
-        PLAYER(i)->nLongestDrive = 0;
-        PLAYER(i)->nLongestPutt = 0;
+        PLAYER(i)->longestdrive = 0;
+        PLAYER(i)->longestputt = 0;
         PLAYER(i)->roundEventFlag = 0;
     }
     gpGame->bInPlayoff = 1;
@@ -312,8 +312,8 @@ static u8 GameModeSkins_GoToPlayoff(u8 bCheck) {
 }
 
 // Mode 2's end of hole (pfnEndHole). The lowest holed score alone wins the skin: the hole's value
-// with everything carried over (GameModeSkins_CurrentHoleValue) in its nSkinsWon and its
-// nSkinsTotal total, the hole marked won and the skins at stake added to its nHolesWon; the
+// with everything carried over (GameModeSkins_CurrentHoleValue) in its skinwin and its
+// skinwins total, the hole marked won and the skins at stake added to its matchwins; the
 // carry-over starts again. A tie carries the skin over (outside the playoff the hole's value at the
 // players' best earnings rating, and one more skin).
 static void GameModeSkins_EndHole(void) {
@@ -324,37 +324,37 @@ static void GameModeSkins_EndHole(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (Player_IsHoled(i)) {
             if (nBest == PLAYER_NONE ||
-                nBest != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                            gPlayers[nBest].nStrokes[Game_CurHoleIndex()]) {
+                nBest != PLAYER_NONE && PLAYER(i)->strokes[Game_CurHoleIndex()] <
+                                            gPlayers[nBest].strokes[Game_CurHoleIndex()]) {
                 nBest = i;
             }
             if (nBest != i &&
                 (nSecond == PLAYER_NONE ||
-                 nSecond != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                               gPlayers[nSecond].nStrokes[Game_CurHoleIndex()])) {
+                 nSecond != PLAYER_NONE && PLAYER(i)->strokes[Game_CurHoleIndex()] <
+                                               gPlayers[nSecond].strokes[Game_CurHoleIndex()])) {
                 nSecond = i;
             }
         }
     }
-    if (nSecond != PLAYER_NONE && gPlayers[nBest].nStrokes[Game_CurHoleIndex()] ==
-                                      gPlayers[nSecond].nStrokes[Game_CurHoleIndex()]) {
+    if (nSecond != PLAYER_NONE && gPlayers[nBest].strokes[Game_CurHoleIndex()] ==
+                                      gPlayers[nSecond].strokes[Game_CurHoleIndex()]) {
         if (!gpGame->bInPlayoff) {
             gSkinsCarryOver += GM_Earnings_GetSkinsHoleValue(GM_GetHighestRatedGolfer(), Game_CurHoleIndex());
             gSkinsNumCarryOver++;
         }
     } else {
         n = GameModeSkins_CurrentHoleValue();
-        gPlayers[nBest].nSkinsWon[Game_CurHoleIndex()] = n;
-        gPlayers[nBest].nSkinsTotal += gPlayers[nBest].nSkinsWon[Game_CurHoleIndex()];
-        gPlayers[nBest].nModePoints[Game_CurHoleIndex()] = 1;
-        gPlayers[nBest].nHolesWon += GameModeSkins_CurrentHoleNumberSkins();
+        gPlayers[nBest].skinwin[Game_CurHoleIndex()] = n;
+        gPlayers[nBest].skinwins += gPlayers[nBest].skinwin[Game_CurHoleIndex()];
+        gPlayers[nBest].modepoints[Game_CurHoleIndex()] = 1;
+        gPlayers[nBest].matchwins += GameModeSkins_CurrentHoleNumberSkins();
         gSkinsCarryOver = 0;
         gSkinsNumCarryOver = 0;
     }
 }
 
 // Mode 2's end of game (pfnEndGame), outside a Play Now challenge unless it is a ladder event: each
-// human player with an active profile is paid their skins money (nSkinsTotal), booked in
+// human player with an active profile is paid their skins money (skinwins), booked in
 // money.skinsMoneyThisCourse, with a message (0x6C) when it is not 0; the first such winner counts
 // a game won for the EA Sports Bio. In a ladder event, player 0 with more skins money than every
 // other player wins it (GameMode4_WinSkinsEvent).
@@ -366,24 +366,24 @@ static void GameModeSkins_EndGame(void) {
     if (!PlayNow_IsChallengeRunning() || GameMode4_IsEventRunning()) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (!Player_IsCPU(i)) {
-                nProfile = PLAYER(i)->nIndex;
+                nProfile = PLAYER(i)->PlayerID;
                 if (gpSaveData[nProfile].bActive) {
-                    if (PLAYER(i)->nSkinsTotal != 0) {
+                    if (PLAYER(i)->skinwins != 0) {
                         if (bFirst) {
                             EASBio_IncrementGamesWon(1);
                             bFirst = 0;
                         }
-                        GUI_QueueMessage(0, 0x6C, PLAYER(i)->nSkinsTotal, nProfile);
+                        GUI_QueueMessage(0, 0x6C, PLAYER(i)->skinwins, nProfile);
                     }
-                    GM_Earnings_AwardMoney(i, PLAYER(i)->nSkinsTotal, 0);
-                    PLAYER(i)->money.skinsMoneyThisCourse += PLAYER(i)->nSkinsTotal;
+                    GM_Earnings_AwardMoney(i, PLAYER(i)->skinwins, 0);
+                    PLAYER(i)->money.skinsMoneyThisCourse += PLAYER(i)->skinwins;
                 }
             }
         }
         if (GameMode4_IsEventRunning()) {
             bWon = 1;
             for (i = 1; i < gNumPlayersSetUp; i++) {
-                if (gPlayers[0].nSkinsTotal <= gPlayers[i].nSkinsTotal) {
+                if (gPlayers[0].skinwins <= gPlayers[i].skinwins) {
                     bWon = 0;
                 }
             }

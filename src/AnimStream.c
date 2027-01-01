@@ -266,14 +266,14 @@ static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, i
     char szPath[256];
 
     uFlags = 0;
-    pLib = gPlayers[nPlayer].pChar->pLib;
+    pLib = gPlayers[nPlayer].pCharacterAnim->pLib;
     AnimLib_Find(pLib, AnimStream_GetGroup(nIndex), nStyle, nClub, 0, &nCount, &uFlags, NULL, &nFirst);
     if (nCount < 2) return 0;
     gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext++;
     if (gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext >= nCount) {
         gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext = 0;
     }
-    pChar = gPlayers[nPlayer].pChar;
+    pChar = gPlayers[nPlayer].pCharacterAnim;
     nFirst += gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext;
     pRec = &pChar->pRecords[nFirst];
     AnimStream_GetFilePath((pRec->uFlags >> 1) & 1, pChar->nSlot, nPlayer, szPath);
@@ -604,9 +604,9 @@ void AnimStream_SizeSlotClips(int nSlot) {
 
     if (gpAnimStream->bOn == 0) return;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if (nSlot == -1 || nSlot == gPlayers[i].pChar->nSlot) {
-            AnimStream_SizePlayerClips(i, AnimLib_GetCharOverlay(gPlayers[i].pChar),
-                                       AnimLib_GetCharSlotLib(gPlayers[i].pChar));
+        if (nSlot == -1 || nSlot == gPlayers[i].pCharacterAnim->nSlot) {
+            AnimStream_SizePlayerClips(i, AnimLib_GetCharOverlay(gPlayers[i].pCharacterAnim),
+                                       AnimLib_GetCharSlotLib(gPlayers[i].pCharacterAnim));
         }
     }
 }
@@ -644,7 +644,7 @@ void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub) {
         nUseStyle = 0;
     }
     AnimStream_MarkClips(nPlayer, gpAnimStream->players[nPlayer].nSlot, nGroup, nClub, nUseStyle);
-    Character_ClearKeyFrameBuffers(gPlayers[nPlayer].pChar);
+    Character_ClearKeyFrameBuffers(gPlayers[nPlayer].pCharacterAnim);
     return pData;
 }
 
@@ -660,7 +660,7 @@ void AnimStream_RandomizeClips(void) {
 
     if (gpAnimStream->bOn != 0) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            pChar = gPlayers[i].pChar;
+            pChar = gPlayers[i].pCharacterAnim;
             for (nIndex = 0; nIndex < 2; nIndex++) {
                 for (nStyle = 0; nStyle < 8; nStyle++) {
                     for (nClub = 0; nClub < 6; nClub++) {
@@ -700,7 +700,7 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
 
     uFlags = 0;
     if (gpAnimStream->bOn == 0) return;
-    pChar = gPlayers[nPlayer].pChar;
+    pChar = gPlayers[nPlayer].pCharacterAnim;
     nAnimSlot = pChar->nSlot;
     pRecords = pChar->pRecords;
     nSlot = gpAnimStream->players[nPlayer].nSlot;
@@ -785,7 +785,7 @@ void AnimStream_ReadFirstClips(void) {
     if (gpAnimStream->bOn == 0) return;
     for (nPlayer = 0; nPlayer < gSession.nNumPlayers && nPlayer < 2; nPlayer++) {
         gpAnimStream->players[nPlayer].nSlot = nPlayer;
-        pChar = gPlayers[nPlayer].pChar;
+        pChar = gPlayers[nPlayer].pCharacterAnim;
         pLib = pChar->pLib;
         pRecords = pChar->pRecords;
         AnimStream_GetFilePath(0, pChar->nSlot, nPlayer, szPath);
@@ -844,7 +844,7 @@ static void AnimStream_ReadSharedClips(int nSlot) {
     gpAnimStream->hFile = File_Open(szPath);
     uFileSize = File_GetLength(gpAnimStream->hFile);
     for (nPlayer = 0; nPlayer < gSession.nNumPlayers && nPlayer < 2; nPlayer++) {
-        pChar = gPlayers[nPlayer].pChar;
+        pChar = gPlayers[nPlayer].pCharacterAnim;
         if (nSlot != pChar->nSlot) continue;
         pLib = pChar->pLib;
         pRecords = pChar->pRecords;
@@ -913,9 +913,10 @@ static int AnimStream_FindSlotPlayer(int nId) {
 // is; for that player, only while the golfer is not playing it.
 static u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip) {
     if (gCurrentPlayer != nPlayer) return 1;
-    if (SKABlender_HasClip(&gPlayers[nPlayer].pChar->blend, pClip)) return 0;
-    if (SKABlender_HasMtaLib(&gPlayers[nPlayer].pChar->morphBlend, pClip->pMtaLib)) return 0;
-    if (gPlayers[nPlayer].pChar->pReactionClip == pClip || gPlayers[nPlayer].pChar->pTapInClip
+    if (SKABlender_HasClip(&gPlayers[nPlayer].pCharacterAnim->blend, pClip)) return 0;
+    if (SKABlender_HasMtaLib(&gPlayers[nPlayer].pCharacterAnim->morphBlend, pClip->pMtaLib)) return 0;
+    if (gPlayers[nPlayer].pCharacterAnim->pReactionClip == pClip
+        || gPlayers[nPlayer].pCharacterAnim->pTapInClip
         == pClip) return 0;
     return 1;
 }

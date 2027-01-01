@@ -32,7 +32,7 @@ enum SitDevEventType {
     SITDEV_EVENT_HIT_OBJECT = 16,          // the ball hits a course object or a tree
     SITDEV_EVENT_IDLE_10_SECONDS = 18,     // every 10 seconds of play but each 60th
     SITDEV_EVENT_IDLE_60_SECONDS = 19,     // every 60 seconds of play
-    SITDEV_EVENT_BALL_PREDICTION_DONE = 20,    // the look-ahead ball (Player.ballBefore) worked out
+    SITDEV_EVENT_BALL_PREDICTION_DONE = 20,    // the look-ahead ball (Player.estimatedBall) worked out
     SITDEV_EVENT_HIT_PIN = 21,
     SITDEV_EVENT_LEADERBOARD = 22,         // the leaderboard is shown
     SITDEV_EVENT_UNLOCKED_CHARACTER = 23,
@@ -60,7 +60,7 @@ enum SitDevValue {
     SITDEV_VALUE_GAME_MODE_BIT = 54,       // the game mode as one bit, so a test can cover several modes; 0
                                            // for a mode without one (SitDev_TranslateGameMode)
     SITDEV_VALUE_PREDICTED_HIT_CLASS = 64, // the class of what the look-ahead ball hit
-    SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's ballBefore
+    SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's estimatedBall
                                            // copy is in (SitDev_GetCommentaryZones)
     SITDEV_VALUE_PGA_RANK = 94,            // the player's place in the tour event: 0 the top 3, 1 the top 10,
                                            // 2 the top 25, 3 below; 0 in other modes (SitDev_GetPGARank)

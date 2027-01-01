@@ -212,7 +212,7 @@ static void Lessons_StartGamePreData(void) {
     gSession.options.nWind = WIND_CALM;
     Session_SetNumberOfPlayers(1);
     Session_SetGolfer(GOLFER_SUPERTIGER_e, 0);
-    gPlayers[0].nController = CONTROLLER_CPU;
+    gPlayers[0].Controller = CONTROLLER_CPU;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gLessonContinueChosen = 0;
     gLessonQuitChosen = 0;
@@ -355,7 +355,7 @@ static void Lessons_PlaceBall(void) {
         }
         LLMath_CopyVec(gLessons[n].vPos, gPlayers[0].Pos);
     }
-    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].vPreShot);
+    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].PreShotBallPos);
     LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].ball.vPos);
     Physics_InitBall(&gPlayers[0].ball, gPlayers[0].Pos, 0);
     if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
@@ -370,10 +370,10 @@ static void Lessons_PlaceBall(void) {
     gPlayers[0].modStats[7] = 0;
     gPlayers[0].modStats[11] = 0;
     gPlayers[0].swing.nState = 0;
-    if (gPlayers[0].nController != CONTROLLER_CPU) {
-        gLessonController = gPlayers[0].nController;
+    if (gPlayers[0].Controller != CONTROLLER_CPU) {
+        gLessonController = gPlayers[0].Controller;
     }
-    gPlayers[0].nController = CONTROLLER_CPU;
+    gPlayers[0].Controller = CONTROLLER_CPU;
 }
 
 // The shape the lesson sets, any (AI_SHOT_SHAPE_MAX) outside mode 11.
@@ -455,21 +455,21 @@ static void Lessons_StartTry(void) {
     GUI_ShowLessonText(-1);
     Lessons_SetHintPhase(0);
     Lessons_PlaceBall();
-    gPlayers[0].nController = gLessonController;
+    gPlayers[0].Controller = gLessonController;
     GOLFERSTATE_Switch(GS_PRE_SHOT, 0);
     if (gLessonStep == 8 || gLessonStep == 9 || gLessonStep == 10 || gLessonStep == 11) {
-        CharacterState_ResetSKAState(gPlayers[0].pChar);
+        CharacterState_ResetSKAState(gPlayers[0].pCharacterAnim);
     }
     if (gLessonNum == 7) {
         AI_DefaultTarget(0);
         Shot_Prepare(0, 1);
-        BreakLine_Reset(gPlayers[0].nView[0]);
-        GR_ResetGreenGrid(gPlayers[0].nView[0]);
+        BreakLine_Reset(gPlayers[0].viewControllerID[0]);
+        GR_ResetGreenGrid(gPlayers[0].viewControllerID[0]);
         Character_AlignShotWithTarget(0, 1, 1);
-        CharacterState_ResetSKAState(gPlayers[0].pChar);
+        CharacterState_ResetSKAState(gPlayers[0].pCharacterAnim);
         SW_vInitSwing(0);
         if (gLessonStep != 8 && gLessonStep != 9 && gLessonStep != 10 && gLessonStep != 11) {
-            CharacterState_SetSKAState(gPlayers[0].pChar, CHARANIM_PRESHOT);
+            CharacterState_SetSKAState(gPlayers[0].pCharacterAnim, CHARANIM_PRESHOT);
         }
     }
     gLessonSpinUsed = 0;
@@ -493,11 +493,11 @@ static void Lessons_AfterReplan(int nPlayer) {
     Shot_Prepare(0, 1);
     gPlayers[0].type = nShotKind;
     gPlayers[0].club = nClub;
-    BreakLine_Reset(gPlayers[0].nView[0]);
-    GR_ResetGreenGrid(gPlayers[0].nView[0]);
+    BreakLine_Reset(gPlayers[0].viewControllerID[0]);
+    GR_ResetGreenGrid(gPlayers[0].viewControllerID[0]);
     Character_AlignShotWithTarget(0, 1, 1);
-    CharacterState_ResetSKAState(gPlayers[0].pChar);
-    CharacterState_SetSKAState(gPlayers[0].pChar, CHARANIM_ADDRESS);
+    CharacterState_ResetSKAState(gPlayers[0].pCharacterAnim);
+    CharacterState_SetSKAState(gPlayers[0].pCharacterAnim, CHARANIM_ADDRESS);
     fn_80062C38();
 }
 
@@ -579,7 +579,7 @@ static void Lessons_Update(void) {
     }
     switch (gLessonStep) {
     case 0:
-        if (Input_ReadControlPad(gPlayers[0].nController) & Input_uiMap(0, 0)) {
+        if (Input_ReadControlPad(gPlayers[0].Controller) & Input_uiMap(0, 0)) {
             gLessonStep = gLessonNextStep;
         }
         break;
@@ -591,12 +591,14 @@ static void Lessons_Update(void) {
             if (gLessonNextStep == 13) {
                 gLessonStep = 18;
                 gLessonNextStep = 13;
-                CameraController_FadeOut(ViewController_GetCameraControl(gPlayers[0].nView[0]), 0.25f, v);
+                CameraController_FadeOut(ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]),
+                                         0.25f, v);
             }
         }
         break;
     case 18:
-        if (CameraController_IsFadeOutDone(ViewController_GetCameraControl(gPlayers[0].nView[0]))) {
+        if (CameraController_IsFadeOutDone(
+                ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]))) {
             gLessonStep = gLessonNextStep;
         }
         break;
@@ -743,8 +745,8 @@ static void Lessons_Update(void) {
             Lessons_HighlightHudItem(8, 0);
             if (gPlayers[0].swing.nState == 2 || gPlayers[0].swing.nState == 3 ||
                 (gPlayers[0].swing.nState == 1 &&
-                 ((gLessonNum == 5 && gPlayers[0].pChar->fBackswing > 0.45f) ||
-                  (gLessonNum != 5 && gPlayers[0].pChar->fBackswing > 0.75f)))) {
+                 ((gLessonNum == 5 && gPlayers[0].pCharacterAnim->fBackswing > 0.45f) ||
+                  (gLessonNum != 5 && gPlayers[0].pCharacterAnim->fBackswing > 0.75f)))) {
                 Lessons_ShowSwingHint(1, gLessonDownswingHint);
                 GUI_ShowLessonText(gLessonPanel);
                 Lessons_SetHintPhase(2);
@@ -870,8 +872,9 @@ static void Lessons_Update(void) {
         }
         // falls through
     case 19:
-        if (CameraController_IsFadeOutDone(ViewController_GetCameraControl(gPlayers[0].nView[0]))) {
-            nView = gPlayers[0].nView[0];
+        if (CameraController_IsFadeOutDone(
+                ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]))) {
+            nView = gPlayers[0].viewControllerID[0];
             CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 18, 0, nView);
             if (gLessonNum == 12) {
                 gLessonNextStep = 13;
@@ -1116,11 +1119,11 @@ void Lessons_ChooseContinue(void) {
 // A CPU player in a lesson is always lucky, except in lessons 5, 8, 9 and 11; in lesson 7 only while
 // player 0 is the CPU.
 u8 Lessons_IsLucky(int nPlayer) {
-    if (gLessonNum == 7 && gPlayers[0].nController != CONTROLLER_CPU) {
+    if (gLessonNum == 7 && gPlayers[0].Controller != CONTROLLER_CPU) {
         return 0;
     }
     if (GM_GetModeType() == GM_Lessons_mode && gLessonNum != 5 && gLessonNum != 11 && gLessonNum != 8 &&
-        gLessonNum != 9 && gPlayers[nPlayer].nController == CONTROLLER_CPU) {
+        gLessonNum != 9 && gPlayers[nPlayer].Controller == CONTROLLER_CPU) {
         return 1;
     }
     return 0;
@@ -1160,7 +1163,7 @@ void Lessons_PauseMenuClosed(void) {
 // first controller.
 void Lessons_StartFromMenu(void) {
     Lessons_StartGamePreData();
-    gPlayers[0].nController = 0;
+    gPlayers[0].Controller = 0;
 }
 
 // Front-end message 43: which swing hint phase shows: 0 none, 1 the backswing, 2 the downswing, 3

@@ -254,13 +254,13 @@ void GM_SetModeType(int nMode) {
 
 // Clears one player's record of one hole: strokes, putts, points and the rest.
 void GM_ClearPlayerHoleData(int nPlayer, int nHole) {
-    gPlayers[nPlayer].nStrokes[nHole] = 0;
-    gPlayers[nPlayer].nPutts[nHole] = 0;
-    gPlayers[nPlayer].nModePoints[nHole] = 0;
-    gPlayers[nPlayer].nSkinsWon[nHole] = 0;
+    gPlayers[nPlayer].strokes[nHole] = 0;
+    gPlayers[nPlayer].putts[nHole] = 0;
+    gPlayers[nPlayer].modepoints[nHole] = 0;
+    gPlayers[nPlayer].skinwin[nHole] = 0;
     gPlayers[nPlayer].timetaken[nHole] = 0;
-    gPlayers[nPlayer].bGreenInReg[nHole] = 0;
-    gPlayers[nPlayer].bFairwayHit[nHole] = 0;
+    gPlayers[nPlayer].gir[nHole] = 0;
+    gPlayers[nPlayer].fairways[nHole] = 0;
     gpGame->bHoleCompleted[nPlayer][nHole] = 0;
     gPlayers[nPlayer].nHolePoints[nHole] = 0;
     gPlayers[nPlayer].nHoleHits[nHole] = 0;
@@ -278,14 +278,14 @@ void GM_ClearDataForNewGame(void) {
         }
         p = PLAYER(i);
         for (j = 0; j < 4; j++) {
-            p->nRoundScore[j] = 0;
+            p->roundscore[j] = 0;
         }
-        p->bPlayerCut = 0;
-        p->nHolesWon = 0;
-        p->nSkinsTotal = 0;
+        p->playercut = 0;
+        p->matchwins = 0;
+        p->skinwins = 0;
         p->playoffrelscore = 0;
-        p->nLongestDrive = 0;
-        p->nLongestPutt = 0;
+        p->longestdrive = 0;
+        p->longestputt = 0;
         p->roundEventFlag = 0;
         p->nSGPoints = 3000;
         p->nSGFlags = 0;
@@ -294,8 +294,8 @@ void GM_ClearDataForNewGame(void) {
             p->nSGHoleScore[j] = 0;
         }
         GM_ClearGameBonusStats(i);
-        if (gpSaveData[p->nIndex].bActive != 0) {
-            gpSaveData[p->nIndex].bChanged = 0;
+        if (gpSaveData[p->PlayerID].bActive != 0) {
+            gpSaveData[p->PlayerID].bChanged = 0;
         }
     }
     for (i = 0; i < 18; i++) {
@@ -469,7 +469,7 @@ int GM_GetPlayerRoundStrokes(int nPlayer) {
     int i;
     int n = 0;
     for (i = 0; i < 18; i++) {
-        n += gPlayers[nPlayer].nStrokes[i];
+        n += gPlayers[nPlayer].strokes[i];
     }
     return n;
 }
@@ -488,7 +488,7 @@ int GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent) {
     for (i = 0; i < nEnd; i++) {
         if (gpGame->bHoleSelected[i]) {
             nPar += GM_GetHoleIndexPar(i);
-            nStrokes += gPlayers[nPlayer].nStrokes[i];
+            nStrokes += gPlayers[nPlayer].strokes[i];
         }
     }
     return nStrokes - nPar;
@@ -524,12 +524,12 @@ int GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles) {
     } else if (GM_GetModeType() == GM_Stableford_mode) {
         n = 0;
         for (i = 0; i < nHoles; i++) {
-            n += gPlayers[nPlayer].nModePoints[i];
+            n += gPlayers[nPlayer].modepoints[i];
         }
     } else {
         n = 0;
         for (i = 0; i < nHoles; i++) {
-            n += gPlayers[nPlayer].nStrokes[i];
+            n += gPlayers[nPlayer].strokes[i];
         }
     }
     return n;
@@ -767,7 +767,7 @@ u8 GM_CanPlayerTakeMulligan(int nPlayer) {
     if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
         return 0;
     }
-    if (Game_GetMulliganRule() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[nPlayer].bMulliganUsed) {
+    if (Game_GetMulliganRule() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[nPlayer].mulligan) {
         return 0;
     }
     return 1;
@@ -777,7 +777,7 @@ u8 GM_CanPlayerTakeMulligan(int nPlayer) {
 void GM_ClearMulliganCounters(void) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        PLAYER(i)->bMulliganUsed = 0;
+        PLAYER(i)->mulligan = 0;
     }
 }
 
@@ -932,7 +932,7 @@ s32 GM_GetSecondHonors(void) {
 }
 
 // Puts every set-up player's ball on their tee set's tee at the start of a hole (and on a restart):
-// lie 0, the physics ball reset, the before-shot copy (ballBefore) and the Pos/vTeePos positions at
+// lie 0, the physics ball reset, the before-shot copy (estimatedBall) and the Pos/TeePosn positions at
 // the tee, the golfer waiting (GS_WAIT) and the low-IQ penalty cleared.
 void GM_InitBallsToTee(void) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
@@ -940,11 +940,11 @@ void GM_InitBallsToTee(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         gPlayers[i].ball.nLie = 0;
         Physics_InitBall(&gPlayers[i].ball, &pCourse->tee[gSession.nTeeSet[i]].x, i);
-        Mem_cpy(&gPlayers[i].ballBefore, &gPlayers[i].ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[i].estimatedBall, &gPlayers[i].ball, sizeof(Ball));
         LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].Pos);
-        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].vTeePos);
+        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].TeePosn);
         GOLFERSTATE_Set(GS_WAIT, (u8)i);
-        gPlayers[i].bPenaltyShot = 0;
+        gPlayers[i].lastShotOB = 0;
     }
 }
 

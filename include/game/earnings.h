@@ -240,8 +240,8 @@ u8   HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName
 // gpGame->nCurHoleNum pick (MC.c sets both to reach aSkillZoneRecords and aLongDriveRecords, and
 // passes nPlayer PLAYER_NONE). Earnings.c tests for 2 or 4, a new best.
 int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
-void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags bHitObject..bBunkerThisShot
-void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (bBunkerThisHole..
+void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags hitObstacle..hitSandThisShot
+void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (hitSandThisHole..
                                            // madeittogreen)
 void GM_ClearGameBonusStats(int nPlayer);  // clear the player's money breakdown for the round
 u8   Earnings_IsTourAwardEarned(int nPlayer, int nAward);

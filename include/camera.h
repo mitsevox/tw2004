@@ -638,7 +638,7 @@ LAYOUT_ASSERT(View, 0x26C);
 #define VIEWCONTROLLER_NO_PLAYER 5      // nPlayer from ViewController_Init until a player is set:
                                         // one past the five player slots
 
-// One of the views on screen (gViewControllers, 0x288 bytes each; Player.nView[] indexes them):
+// One of the views on screen (gViewControllers, 0x288 bytes each; Player.viewControllerID[] indexes them):
 // the render context it draws with, the view's camera controller, the player it follows.
 typedef struct ViewController_t {
     void*    pRenderContext;    // 0x000  (ViewController_GetRenderContext)
@@ -1164,8 +1164,8 @@ u8     CamScript_DoesScriptTrackGolfer(CamShot* script);
 // vLastBallPos follows the ball).
 void   DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot* script, int ePlayerID,
                                         f32* position, u8 set);
-// 0 in the front end (GAMESTATE_FE_RUN), else Character_IsLeftHanded of the player's golfer (Player.pChar)
-// as a flag; the shot is not read.
+// 0 in the front end (GAMESTATE_FE_RUN), else Character_IsLeftHanded of the player's golfer
+// (Player.pCharacterAnim) as a flag; the shot is not read.
 u8     CameraScript_FlipCameraForLefty(int nPlayer, CamShot* pShot);
 
 // ---- the camera scripts (gocamscripts.c) ----------------------------------------

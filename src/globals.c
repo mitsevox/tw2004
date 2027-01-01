@@ -157,12 +157,12 @@ void Session_SetCharacterStyle(void) {
     for (i = 0; i < pSession->nNumPlayers; i++) {
         int nGolfer;
 
-        spin = gGolferTable[pSession->nGolfer[i]].attr[ATTR_SPIN];
+        spin = gGolferTable[pSession->nGolfer[i]].baseStats[ATTR_SPIN];
         gSession.aCharacterStyles[i].nUnread = 0;
         for (j = 0; j < NUM_STYLE_NAMES; j++) {
             SKA_PackName(&gSession.aCharacterStyles[i].aUnreadNames[j], "");
         }
-        gSession.aCharacterStyles[i].nBallLogo = gGolferTable[pSession->nGolfer[i]].nBallLogo;
+        gSession.aCharacterStyles[i].nBallLogo = gGolferTable[pSession->nGolfer[i]].ballID;
         nGolfer = pSession->nGolfer[i];
         if (nGolfer >= FIRST_CREATED_GOLFER) {
             for (j = 0; j < NUM_STYLE_NAMES; j++) {

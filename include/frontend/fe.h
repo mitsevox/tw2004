@@ -557,7 +557,7 @@ void FE_BackupAllProfiles(void);
 void FE_BackupProfileClaimRow(int nSlot);
 void FE_BackupProfile(int nSlot);
 void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (pProfileBackups)
-GolferRecord* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
+GolferData_t* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
 void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
 void FE_vOpenONCE(void);

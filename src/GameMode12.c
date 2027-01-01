@@ -98,9 +98,9 @@ static void GameMode12_BallLanded(int nPlayer) {
         nHits = GameMode12_CountSurfaceHits(nPlayer, gGameMode12Surface);
         if (!GameMode12_IsSurfaceUsedUp(&nPoints, nHits)) {
             RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
-                    ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+                    ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
                     gPlayers[nPlayer].ball.vPrev, &fScreenX, &fScreenY, NULL);
-            RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+            RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
                                       &fScreenX, &fScreenY);
             if (nMultiplier > gPlayers[nPlayer].shotmultiplier) {
                 gPlayers[nPlayer].shotmultiplier = nMultiplier;
@@ -190,10 +190,10 @@ static void GameMode12_EndHole(void) {
     int i;
     f32 fScoreScale;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] == 1) {
+        if (PLAYER(i)->strokes[Game_CurHoleIndex()] == 1) {
             fScoreScale = 32.0f;
         } else {
-            switch (PLAYER(i)->nStrokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar()) {
+            switch (PLAYER(i)->strokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar()) {
             case -3:
                 fScoreScale = 16.0f;
                 break;
@@ -222,7 +222,7 @@ static void GameMode12_EndHole(void) {
         }
         PLAYER(i)->nHolePoints[Game_CurHoleIndex()] =
                 fScoreScale * PLAYER(i)->nHolePoints[Game_CurHoleIndex()];
-        GUI_QueueMessage(0, 0x73, PLAYER(i)->nHolePoints[Game_CurHoleIndex()], PLAYER(i)->nIndex);
+        GUI_QueueMessage(0, 0x73, PLAYER(i)->nHolePoints[Game_CurHoleIndex()], PLAYER(i)->PlayerID);
     }
 }
 
@@ -240,9 +240,9 @@ static void GameMode12_EndGame(void) {
                     nMoney += PLAYER(i)->nHolePoints[nHole];
                 }
             }
-            if (gpSaveData[PLAYER(i)->nIndex].bActive) {
+            if (gpSaveData[PLAYER(i)->PlayerID].bActive) {
                 if (nMoney) {
-                    GUI_QueueMessage(0, 0x6A, nMoney, PLAYER(i)->nIndex);
+                    GUI_QueueMessage(0, 0x6A, nMoney, PLAYER(i)->PlayerID);
                 }
                 GM_Earnings_AwardMoney(i, nMoney, NULL);
             }

@@ -56,9 +56,9 @@ static u8 GameModeBestBall_TeamDone(int teamNum) {
     }
     bDone = 0;
     if ((Player_IsHoled(plr1) &&
-         gPlayers[plr1].nStrokes[currHole] <= gPlayers[plr2].nStrokes[currHole] + 1) ||
+         gPlayers[plr1].strokes[currHole] <= gPlayers[plr2].strokes[currHole] + 1) ||
         (Player_IsHoled(plr2) &&
-         gPlayers[plr2].nStrokes[currHole] <= gPlayers[plr1].nStrokes[currHole] + 1)) {
+         gPlayers[plr2].strokes[currHole] <= gPlayers[plr1].strokes[currHole] + 1)) {
         bDone = 1;
     }
     return bDone;
@@ -126,13 +126,13 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
     pTeeHonors = currentTeeHonors;
     for (j = 0; j < Game_CurHoleIndex(); j++) {
         if (gpGame->bHoleSelected[j]) {
-            team0Score = gPlayers[1].nStrokes[j];
-            if (gPlayers[0].nStrokes[j] <= team0Score) {
-                team0Score = gPlayers[0].nStrokes[j];
+            team0Score = gPlayers[1].strokes[j];
+            if (gPlayers[0].strokes[j] <= team0Score) {
+                team0Score = gPlayers[0].strokes[j];
             }
-            team1Score = gPlayers[3].nStrokes[j];
-            if (gPlayers[2].nStrokes[j] <= team1Score) {
-                team1Score = gPlayers[2].nStrokes[j];
+            team1Score = gPlayers[3].strokes[j];
+            if (gPlayers[2].strokes[j] <= team1Score) {
+                team1Score = gPlayers[2].strokes[j];
             }
             if (team0Score < team1Score) {
                 nextTeamTeeFirstHonors = 0;
@@ -151,12 +151,12 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
                 currentTeeHonors[3] = swap;
             }
             swap = currentTeeHonors[0];
-            if (gPlayers[swap].nStrokes[j] > gPlayers[pTeeHonors[1]].nStrokes[j]) {
+            if (gPlayers[swap].strokes[j] > gPlayers[pTeeHonors[1]].strokes[j]) {
                 currentTeeHonors[0] = currentTeeHonors[1];
                 currentTeeHonors[1] = swap;
             }
             swap = currentTeeHonors[2];
-            if (gPlayers[swap].nStrokes[j] > gPlayers[pTeeHonors[3]].nStrokes[j]) {
+            if (gPlayers[swap].strokes[j] > gPlayers[pTeeHonors[3]].strokes[j]) {
                 currentTeeHonors[2] = currentTeeHonors[3];
                 currentTeeHonors[3] = swap;
             }
@@ -164,7 +164,7 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
     }
     for (j = 0; j < gNumPlayersSetUp; j++) {
         if (ignore != currentTeeHonors[j] && Player_OnTee(currentTeeHonors[j]) &&
-            !gPlayers[currentTeeHonors[j]].bPlayerCut &&
+            !gPlayers[currentTeeHonors[j]].playercut &&
             !GameModeBestBall_TeamDone(GameModeBestBall_GetPlayerTeam(currentTeeHonors[j]))) {
             return currentTeeHonors[j];
         }
@@ -174,7 +174,7 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
     farthestDist = 0.0f;
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->bPlayerCut &&
+        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut &&
             !GameModeBestBall_TeamDone(GameModeBestBall_GetPlayerTeam(i)) &&
             PLAYER(i)->ball.nLie != LIE_GREEN_e) {
             x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
@@ -190,7 +190,7 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
         farthestDist = 0.0f;
         furthest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->bPlayerCut &&
+            if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut &&
                 !GameModeBestBall_TeamDone(GameModeBestBall_GetPlayerTeam(i))) {
                 x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
                 y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
@@ -244,29 +244,29 @@ static void GameModeBestBall_EndHole(void) {
     int currHole = Game_CurHoleIndex();
     if (Player_IsHoled(0)) {
         if (Player_IsHoled(1)) {
-            if (gPlayers[0].nStrokes[currHole] < gPlayers[1].nStrokes[currHole]) {
-                gPlayers[1].nStrokes[currHole] = 9;
+            if (gPlayers[0].strokes[currHole] < gPlayers[1].strokes[currHole]) {
+                gPlayers[1].strokes[currHole] = 9;
             } else {
-                gPlayers[0].nStrokes[currHole] = 9;
+                gPlayers[0].strokes[currHole] = 9;
             }
         } else {
-            gPlayers[1].nStrokes[currHole] = 9;
+            gPlayers[1].strokes[currHole] = 9;
         }
     } else {
-        gPlayers[0].nStrokes[currHole] = 9;
+        gPlayers[0].strokes[currHole] = 9;
     }
     if (Player_IsHoled(2)) {
         if (Player_IsHoled(3)) {
-            if (gPlayers[2].nStrokes[currHole] < gPlayers[3].nStrokes[currHole]) {
-                gPlayers[3].nStrokes[currHole] = 9;
+            if (gPlayers[2].strokes[currHole] < gPlayers[3].strokes[currHole]) {
+                gPlayers[3].strokes[currHole] = 9;
             } else {
-                gPlayers[2].nStrokes[currHole] = 9;
+                gPlayers[2].strokes[currHole] = 9;
             }
         } else {
-            gPlayers[3].nStrokes[currHole] = 9;
+            gPlayers[3].strokes[currHole] = 9;
         }
     } else {
-        gPlayers[2].nStrokes[currHole] = 9;
+        gPlayers[2].strokes[currHole] = 9;
     }
 }
 
@@ -329,7 +329,7 @@ static void GameModeBestBall_EndGame(void) {
                         totalearned /= 2;
                         for (i = 0; i < 2; i++) {
                             player = plr1 + i;
-                            userID = PLAYER(player)->nIndex;
+                            userID = PLAYER(player)->PlayerID;
                             if (gpSaveData[userID].bActive) {
                                 EASBio_SetCurrentGameWon(1);
                                 if (playerscore) {
@@ -347,11 +347,11 @@ static void GameModeBestBall_EndGame(void) {
 
 // The team's score on a hole: the better of the player's and the partner's strokes.
 int GM_BestBallMode_GetTeamHoleScore(int PlayerID, int holeNum) {
-    if (gPlayers[PlayerID].nStrokes[holeNum] <=
-        gPlayers[GameModeBestBall_GetPartner(PlayerID)].nStrokes[holeNum]) {
-        return gPlayers[PlayerID].nStrokes[holeNum];
+    if (gPlayers[PlayerID].strokes[holeNum] <=
+        gPlayers[GameModeBestBall_GetPartner(PlayerID)].strokes[holeNum]) {
+        return gPlayers[PlayerID].strokes[holeNum];
     }
-    return gPlayers[GameModeBestBall_GetPartner(PlayerID)].nStrokes[holeNum];
+    return gPlayers[GameModeBestBall_GetPartner(PlayerID)].strokes[holeNum];
 }
 
 // The team's score against par over the holes before the current one and, with bIncludeCurrentHole,

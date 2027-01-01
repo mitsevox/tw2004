@@ -1026,7 +1026,7 @@ u8   GameModeStroke_GoToPlayoff(u8 predict);
 // GetHonors' tee-order sort (GameMode_Stroke.c, GameMode_Stableford.c): appends nPlayer to aList
 // (*pnCount entries) if their score on hole nHole is nScore.
 static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, int nHole, s32 nScore) {
-    if (gPlayers[nPlayer].nStrokes[nHole] == nScore) {
+    if (gPlayers[nPlayer].strokes[nHole] == nScore) {
         aList[*pnCount] = nPlayer;
         (*pnCount)++;
     }

@@ -85,7 +85,7 @@ void GameMode4_CloseFE(void) {
 // counts its aLadderAward flags). The money rating (GM_GetGolferMoneyRating) and two front-end
 // messages read it.
 int GameMode4_GetNumEventsWon(void) {
-    return UserInfo_GetNumLadderEventsWon(gPlayers[0].nIndex);
+    return UserInfo_GetNumLadderEventsWon(gPlayers[0].PlayerID);
 }
 
 // Event nEvent's opponent, a golfer id (34 = none: GameMode4_WinEvent then unlocks nobody).
@@ -278,13 +278,13 @@ static void GameMode4_EndGame(void) {
     int nProfile;
     int nEvent;
     s32 nPrize;
-    if (gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
-        nMargin = gPlayers[0].nHolesWon - gPlayers[1].nHolesWon;
+    if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
+        nMargin = gPlayers[0].matchwins - gPlayers[1].matchwins;
         if (nMargin > 5) {
             nMargin = 5;
         }
         nMoney = GM_Earnings_GetLadderWinnings(0, 1, nMargin, &nPrize);
-        nProfile = gPlayers[0].nIndex;
+        nProfile = gPlayers[0].PlayerID;
         if (gpSaveData[nProfile].bActive) {
             EASBio_SetCurrentGameWon(1);
             GUI_QueueMessage(0, 0x6E, nPrize, nProfile);
@@ -306,7 +306,7 @@ void GameMode4_WinSkinsEvent(void) {
     s32 nPrize;
     int nMoney = GM_Earnings_GetLadderWinnings(0, 1, 0, &nPrize);
     if (nMoney != 0) {
-        int nIndex = gPlayers[0].nIndex;
+        int nIndex = gPlayers[0].PlayerID;
         if (gpSaveData[nIndex].bActive) {
             GUI_QueueMessage(0, 0x6E, nPrize, nIndex);
             GM_Earnings_AwardMoney(0, nMoney, NULL);
@@ -350,7 +350,7 @@ static void GameMode4_QueueRegionFinalMessage(void) {
 // is newly given, pays gEarningsTable.nLadderDone with its message and books it in
 // money.trophyBallMoneyThisCourse; a region final queues message 20 + nEvent / 4 (queue 5).
 void GameMode4_WinEvent(void) {
-    int nProfile = gPlayers[0].nIndex;
+    int nProfile = gPlayers[0].PlayerID;
     int nEvent;
     u8 bLast;
     if (gpSaveData[nProfile].bActive) {

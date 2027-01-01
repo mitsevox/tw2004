@@ -1601,7 +1601,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
                     if (bFound) break;
                     pSlot = &gLibSlots[k];
                     for (o = 0; o < pSlot->nOverlays; o++) {
-                        if (pSlot->overlays[o].pChar == gPlayers[p].pChar) {
+                        if (pSlot->overlays[o].pChar == gPlayers[p].pCharacterAnim) {
                             bFound = 1;
                             break;
                         }

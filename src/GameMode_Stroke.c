@@ -70,10 +70,10 @@ s32 GameModeStroke_GetHonors(int ignore) {
     f32 dist;
     for (j = 0; j < Game_CurHoleIndex(); j++) {
         if (gpGame->bHoleSelected[j]) {
-            lowest = gPlayers[0].nStrokes[j];
+            lowest = gPlayers[0].strokes[j];
             highest = lowest;
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                score = gPlayers[(u32)i].nStrokes[j];
+                score = gPlayers[(u32)i].strokes[j];
                 if (score < lowest) {
                     lowest = score;
                 }
@@ -94,13 +94,13 @@ s32 GameModeStroke_GetHonors(int ignore) {
     }
     for (j = 0; j < gNumPlayersSetUp; j++) {
         if (ignore != currentTeeHonors[j] && Player_OnTee(currentTeeHonors[j]) &&
-            !gPlayers[currentTeeHonors[j]].bPlayerCut) {
+            !gPlayers[currentTeeHonors[j]].playercut) {
             return currentTeeHonors[j];
         }
     }
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->bPlayerCut) {
+        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut) {
             furthest = i;
             break;
         }
@@ -113,7 +113,7 @@ s32 GameModeStroke_GetHonors(int ignore) {
     farthestDist = 0.0f;
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->bPlayerCut &&
+        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut &&
             PLAYER(i)->ball.nLie != LIE_GREEN_e) {
             x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
             y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
@@ -128,7 +128,7 @@ s32 GameModeStroke_GetHonors(int ignore) {
         farthestDist = 0.0f;
         furthest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->bPlayerCut) {
+            if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut) {
                 x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
                 y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
@@ -145,11 +145,11 @@ s32 GameModeStroke_GetHonors(int ignore) {
     return furthest;
 }
 
-// The hole is over once everyone has holed out; nothing in the game ever cuts a player (bPlayerCut).
+// The hole is over once everyone has holed out; nothing in the game ever cuts a player (playercut).
 u8 GameModeStroke_HoleFinished(int PlayerID, u8 predict) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (!Player_IsHoled(i) && !PLAYER(i)->bPlayerCut) {
+        if (!Player_IsHoled(i) && !PLAYER(i)->playercut) {
             return 0;
         }
     }
@@ -219,7 +219,7 @@ static void GameModeStroke_EndGame(void) {
                     }
                     baseearned = gEarningsTable.aStrokePrize[highest].nBase;
                     totalearned = baseearned + gEarningsTable.aStrokePrize[highest].nPerStroke * strokesAhead;
-                    userID = PLAYER(i)->nIndex;
+                    userID = PLAYER(i)->PlayerID;
                     if (gpSaveData[userID].bActive) {
                         if (bFirstWinner) {
                             EASBio_IncrementGamesWon(1);

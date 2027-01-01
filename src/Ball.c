@@ -425,7 +425,7 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
 
 // A landing: a player's ball fires 0x25 on part of a tree, then 0x26 on the flagstick
 // (SURFACE_FLAGSTICK), 0x24 on an object, 0x23 on the ground; a look-ahead ball's first landing
-// (Player.ballBefore) tells its player (0x49).
+// (Player.estimatedBall) tells its player (0x49).
 #define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                 \
     if ((pBall)->nPlayer >= 0) {                                                                   \
         if ((pSurface)->flags & MATERIAL_TREE) {                                                   \
@@ -441,7 +441,7 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
     } else if ((pBall)->nCollideCount == 0) {                                                                \
         int nOwner;                                                                                \
         for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                    \
-            if ((pBall) == &PLAYER(nOwner)->ballBefore) break;                                     \
+            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                     \
         }                                                                                          \
         EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
     }

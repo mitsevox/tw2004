@@ -295,7 +295,7 @@ void GO_vInitFE(void) {
     StreamManagerFrontend_StreamFiles();
     StreamManagerFrontend_UnregisterStreamClients();
     Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
-    nView = gPlayers[0].nView[0];
+    nView = gPlayers[0].viewControllerID[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_FRONT_END, 0, nView);
     STATEMAIN_Set(MAINSTATE_FRONTEND);
     GOLFERSTATE_Set(GS_NONE, 0);
@@ -494,7 +494,7 @@ void GO_vInitStartup(void) {
     Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
     GO_CreateScreenCopy(0, 0, 0, RENDERSURFACE_FORMAT_16BIT);
     PostFx_Init();
-    nView = gPlayers[0].nView[0];
+    nView = gPlayers[0].viewControllerID[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, 0, nView);
     FE_LogoDesign_InitModule();
     DiscCheck_LoadFileLists();
@@ -637,10 +637,10 @@ static void GO_vRenderInGame(void) {
         }
         // hide this view's golfer while the view is drawn
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pChar->uCharFlags |= 1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags |= 1;
         }
         for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
-            Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
+            Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
         }
         SkeletalObject_ClipTestAll();
         if (viewport < 2) {
@@ -652,12 +652,12 @@ static void GO_vRenderInGame(void) {
         // the shadow of each golfer whose shadow is in view and who is neither asleep (0x40) nor hidden (1)
         if (!gSession.bLowDetail && viewport < 2) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
-                Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
-                if (Character_GetShadowClipResult(gPlayers[playerNum].pChar) != CLIP_OUT_OF_VIEW
+                Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
+                if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 1)) {
-                    Shadow_DrawGolferIntoTexture(gPlayers[playerNum].pChar, 0, 0);
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    Shadow_DrawGolferIntoTexture(gPlayers[playerNum].pCharacterAnim, 0, 0);
                 }
             }
         }
@@ -668,12 +668,12 @@ static void GO_vRenderInGame(void) {
         }
         if (!gSession.bLowDetail && viewport < 2) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
-                Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
-                if (Character_GetShadowClipResult(gPlayers[playerNum].pChar) != CLIP_OUT_OF_VIEW
+                Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
+                if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 1)) {
-                    Shadow_DrawOnGround(gPlayers[playerNum].pChar, 0, 0);
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, 0, 0);
                 }
             }
             if (!gSession.nSplitScreen) {
@@ -688,7 +688,7 @@ static void GO_vRenderInGame(void) {
             SW_vUIRender3D(ViewController_GetActivePlayerNumber(viewport));
         }
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pChar->uCharFlags &= ~1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags &= ~1;
         }
         if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
             Grass_Render();

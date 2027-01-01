@@ -188,7 +188,7 @@ static void FE_CharMgrInit(void) {
         }
     }
     gpCrAPState->pShown = &gpCrAPState->aGolfer[0];
-    gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+    gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
     gpCrAPState->pLoadingGolfer = &gpCrAPState->aGolfer[0];
     gpCrAPState->nUnreadLoads = 0;
     FE_StreamInitStateMgr();
@@ -226,10 +226,10 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     if (gpCrAPState->pShown->nGolferId != nGolfer) {
         if (gpCrAPState->pShown->pNext->nGolferId == nGolfer) {
             gpCrAPState->pShown = gpCrAPState->pShown->pNext;
-            gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+            gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
         } else if (gpCrAPState->pShown->pPrev->nGolferId == nGolfer) {
             gpCrAPState->pShown = gpCrAPState->pShown->pPrev;
-            gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+            gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
         } else {
             gpCrAPState->pShown->nGolferId = nGolfer;
             gpCrAPState->pShown->bLoaded = 0;
@@ -800,10 +800,10 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->pShown->pNext->bLoaded) {
             if (gpCrAPState->pShown->nGolferId != gpCrAPState->pShown->pNext->nGolferId) {
                 gpCrAPState->pShown = gpCrAPState->pShown->pNext;
-                gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+                gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
             } else {
                 gpCrAPState->pShown = gpCrAPState->pShown->pPrev;
-                gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+                gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
             }
             if (gpCrAPState->nScreenKind == 0 || gpCrAPState->nScreenKind == 2) {
                 gSession.nGolfer[0] = gpCrAPState->pShown->nGolferId;
@@ -849,7 +849,7 @@ void FE_vUpdateGolferAll(void) {
         } else {
             FEObj_UploadBallLogoTexture(
                     DynObj_GetGolfBallLogoTextureName(
-                            gGolferTable[gpCrAPState->pShown->nGolferId].nBallLogo));
+                            gGolferTable[gpCrAPState->pShown->nGolferId].ballID));
         }
         gpCrAPState->bRefreshGolfer = 0;
         Character_ExecuteTextureSwapFE(pChar);

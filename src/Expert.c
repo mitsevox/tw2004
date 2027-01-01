@@ -65,15 +65,15 @@ u8 EXPERT_ClubAvailable(int nPlayer, int club, int type) {
         || GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         return gClubsForShotType[type][club];
     }
-    if (Controller_IsCPU(pPlayer->nController)) {
+    if (Controller_IsCPU(pPlayer->Controller)) {
         if ((pPlayer->ball.nLie == LIE_SAND_HIGH_e || pPlayer->ball.nLie == LIE_SAND_MEDIUM_e
              || pPlayer->ball.nLie == LIE_SAND_DEEP_e)
             && club < CLUB_1IRON_e) {
             return 0;
         }
     }
-    if (gPlayers[nPlayer].golfer.uBagMask != 0) {
-        u32 uBagMask = gPlayers[nPlayer].golfer.uBagMask;
+    if (gPlayers[nPlayer].data.clubAvailable != 0) {
+        u32 uBagMask = gPlayers[nPlayer].data.clubAvailable;
 
         return gClubsForShotType[type][club] && ((1 << club) & uBagMask);
     }
@@ -128,7 +128,7 @@ int EXPERT_FindAnyClub(int nPlayer, int type) {
         int j;
 
         for (j = 0; j < CLUB_MAX_e; j++) {
-            if ((1 << j) & gPlayers[nPlayer].golfer.uBagMask) return j;
+            if ((1 << j) & gPlayers[nPlayer].data.clubAvailable) return j;
         }
         i = CLUB_PUTTER_e;
     }
@@ -203,16 +203,16 @@ int EXPERT_ChooseShotType(int nPlayer, f32 distance) {
         distance /= Physics_GetLiePowerPercentage(&pPlayer->ball);
         if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
             return_value = SHOT_TYPE_PUTT_e;
-        } else if ((pPlayer->golfer.uBagMask & (1 << CLUB_SANDWEDGE_e)) && distance < 15.0f
+        } else if ((pPlayer->data.clubAvailable & (1 << CLUB_SANDWEDGE_e)) && distance < 15.0f
                    && EXPERT_IsPointOnGreen(nPlayer, 5.0f) && EXPERT_IsChipShotAvailable(nPlayer)) {
             return_value = SHOT_TYPE_CHIP_e;
-        } else if ((pPlayer->golfer.uBagMask & (1 << CLUB_LOBWEDGE_e)) && distance < 20.0f) {
+        } else if ((pPlayer->data.clubAvailable & (1 << CLUB_LOBWEDGE_e)) && distance < 20.0f) {
             return_value = SHOT_TYPE_PITCH_e;
-        } else if ((pPlayer->golfer.uBagMask & (1 << CLUB_SANDWEDGE_e)) && distance < 35.0f) {
+        } else if ((pPlayer->data.clubAvailable & (1 << CLUB_SANDWEDGE_e)) && distance < 35.0f) {
             return_value = SHOT_TYPE_PITCH_e;
-        } else if ((pPlayer->golfer.uBagMask & (1 << CLUB_APPROACHWEDGE_e)) && distance < 50.0f) {
+        } else if ((pPlayer->data.clubAvailable & (1 << CLUB_APPROACHWEDGE_e)) && distance < 50.0f) {
             return_value = SHOT_TYPE_PITCH_e;
-        } else if ((pPlayer->golfer.uBagMask & (1 << CLUB_PITCHINGWEDGE_e)) && distance < 65.0f) {
+        } else if ((pPlayer->data.clubAvailable & (1 << CLUB_PITCHINGWEDGE_e)) && distance < 65.0f) {
             return_value = SHOT_TYPE_PITCH_e;
         }
         return return_value;
@@ -280,7 +280,7 @@ int EXPERT_ChooseClub(int nPlayer, int type, f32 distance, u8 longest) {
     } else {
         return_value = EXPERT_FindAnyClub(nPlayer, type);
         if (GM_GetModeType() == GM_SpeedGolfMatch_mode || GM_GetModeType() == GM_SpeedGolfPoints_mode
-            || GM_GetModeType() == GM_SpeedGolf_mode || Controller_IsCPU(pPlayer->nController)) {
+            || GM_GetModeType() == GM_SpeedGolf_mode || Controller_IsCPU(pPlayer->Controller)) {
             distance /= Physics_GetLiePowerPercentage(&pPlayer->ball);
         }
         for (i = 0; i < CLUB_MAX_e; i++) {
@@ -416,7 +416,7 @@ void EXPERT_SetAIStrokeDirection(int nPlayer, f32* vec) {
 void EXPERT_SetStrokeDirection(int nPlayer, f32* normal) {
     Player* pPlayer = &gPlayers[nPlayer];
 
-    if (Controller_IsCPU(pPlayer->nController)) {
+    if (Controller_IsCPU(pPlayer->Controller)) {
         EXPERT_SetAIStrokeDirection(nPlayer, normal);
     } else {
         normal[0] = 0.0f;
@@ -456,7 +456,7 @@ void EXPERT_AdjustTargetForClub(int nPlayer) {
         pPlayer->targetPos[2] = pPlayer->Pos[2] + fDZ;
         AICore_SetTarget(nPlayer, pPlayer->targetPos);
     } else if (pPlayer->targetDistance < distance) {
-        if (Controller_IsCPU(pPlayer->nController)) return;
+        if (Controller_IsCPU(pPlayer->Controller)) return;
         if (pPlayer->club == CLUB_PUTTER_e) return;
         if (pPlayer->type == SHOT_TYPE_CHIP_e) return;
         sinp = sinf(pPlayer->direction);
@@ -516,7 +516,7 @@ u8 EXPERT_Perfect(int nPlayer) {
         return 0;
     }
     uOdds = gLuckOdds[nPlayer];
-    if (GM_GetModeType() == GM_Laddered_mode && gPlayers[1].nHolesWon - gPlayers[0].nHolesWon > 4) {
+    if (GM_GetModeType() == GM_Laddered_mode && gPlayers[1].matchwins - gPlayers[0].matchwins > 4) {
         uOdds >>= 1;
     } else if (HoleContest_IsHoleInOneHole()) {
         uOdds >>= 1;

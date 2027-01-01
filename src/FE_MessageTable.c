@@ -1193,12 +1193,12 @@ static void GM_vSetHoleSet(MsgArg* pArgs, MsgArg* pResult) {
     GM_SelectHoleSet((u8)pArgs[0].i);
 }
 
-// Front-end message 15: attribute pArgs[1] of golfer pArgs[0] (GolferRecord.attr; a created
+// Front-end message 15: attribute pArgs[1] of golfer pArgs[0] (GolferData_t.baseStats; a created
 // golfer's from the current profile, FE_spGetGolfer).
 static void GM_vGetGolferAttribute(MsgArg* pArgs, MsgArg* pResult) {
-    GolferRecord* pRecord = FE_spGetGolfer(pArgs[0].i);
+    GolferData_t* pRecord = FE_spGetGolfer(pArgs[0].i);
 
-    pResult->i = pRecord->attr[pArgs[1].i];
+    pResult->i = pRecord->baseStats[pArgs[1].i];
 }
 
 // Front-end message 16: golfer pArgs[0]'s full name (GetGolferName) into the string pArgs[1].
@@ -1211,14 +1211,14 @@ static void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult) {
 // nickname.
 static void GetGolferName(int nGolfer, char* szName) {
     int bNick;
-    GolferRecord* pRecord;
+    GolferData_t* pRecord;
 
     pRecord = FE_spGetGolfer(nGolfer);
-    bNick = strcmp(pRecord->szNick, "NA") != 0 && strlen(pRecord->szNick) > 1 && nGolfer != 18;
+    bNick = strcmp(pRecord->nname, "NA") != 0 && strlen(pRecord->nname) > 1 && nGolfer != 18;
     if (bNick != 0) {
-        sprintf(szName, "%s \"%s\" %s", pRecord->szFirst, pRecord->szNick, pRecord->szLast);
+        sprintf(szName, "%s \"%s\" %s", pRecord->fname, pRecord->nname, pRecord->lname);
     } else {
-        sprintf(szName, "%s %s", pRecord->szFirst, pRecord->szLast);
+        sprintf(szName, "%s %s", pRecord->fname, pRecord->lname);
     }
 }
 
@@ -1346,7 +1346,7 @@ static void GM_vSetCharState(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 28: golfer pArgs[0]'s last name into the string pResult (a created golfer's
 // from the current profile, FE_spGetGolfer).
 static void GM_vGetGolferLastName(MsgArg* pArgs, MsgArg* pResult) {
-    strcpy(((MsgString*)pResult->p)->pStr, FE_spGetGolfer(pArgs[0].i)->szLast);
+    strcpy(((MsgString*)pResult->p)->pStr, FE_spGetGolfer(pArgs[0].i)->lname);
 }
 
 // Front-end message 29: profile name pArgs[3] (0..3) of the save on the memory card in port
@@ -1510,9 +1510,9 @@ static void GM_vSetTeeSet(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 42: 1 when save profile pArgs[0] holds a created golfer
-// (createdGolfer.bAvailable).
+// (createdGolfer.available).
 static void GM_vProfileHasCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
-    if ((s8)gpSaveData[pArgs[0].i].createdGolfer.bAvailable != 0) {
+    if ((s8)gpSaveData[pArgs[0].i].createdGolfer.available != 0) {
         pResult->i = 1;
         return;
     }
@@ -1540,10 +1540,10 @@ static void GM_vGetCreatedGolferIndex(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage45_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 47: golfer pArgs[0]'s bAvailable (a created golfer's from the current profile,
+// Front-end message 47: golfer pArgs[0]'s available (a created golfer's from the current profile,
 // FE_spGetGolfer).
 static void GM_vIsGolferAvailable(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (s8)FE_spGetGolfer(pArgs[0].i)->bAvailable;
+    pResult->i = (s8)FE_spGetGolfer(pArgs[0].i)->available;
 }
 
 // Front-end message 48: whether controller pArgs[0] is plugged in (gUIState.abPluggedIn); 9
@@ -1809,10 +1809,10 @@ static void GM_vSelectFirstChallengeOfGroup(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage64_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 65: golfer pArgs[0]'s nModelID (a created golfer's from the current profile,
+// Front-end message 65: golfer pArgs[0]'s modelID (a created golfer's from the current profile,
 // FE_spGetGolfer).
 static void GM_vGetGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = FE_spGetGolfer(pArgs[0].i)->nModelID;
+    pResult->i = FE_spGetGolfer(pArgs[0].i)->modelID;
 }
 
 // Front-end message 66: the bonus a won ladder event pays (GameMode4_SetEventBonus: not 0 doubles
@@ -1883,17 +1883,17 @@ static void GM_vGetBioLines(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 69: gives the created golfer being edited model pArgs[1]: the current profile's
-// createdGolfer.nModelID; the player of the profile slot being worked on (gpFEProfile->nSlot)
+// createdGolfer.modelID; the player of the profile slot being worked on (gpFEProfile->nSlot)
 // plays that slot's created golfer (FIRST_CREATED_GOLFER + slot), whose gGolferTable record gets
 // the model too. pArgs[0] is not read.
 static void GM_vSaveGolferModel(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int nSlot = gpFEProfile->nSlot;
 
-    pProfile->createdGolfer.nModelID = pArgs[1].i;
+    pProfile->createdGolfer.modelID = pArgs[1].i;
     // fake match: reads nSlot again rather than using the local
     gSession.nGolfer[nSlot] = (u8)(gpFEProfile->nSlot + FIRST_CREATED_GOLFER);
-    gGolferTable[gSession.nGolfer[nSlot]].nModelID = pProfile->createdGolfer.nModelID;
+    gGolferTable[gSession.nGolfer[nSlot]].modelID = pProfile->createdGolfer.modelID;
 }
 
 // Front-end message 70: the second string of slot pArgs[0]'s profile, the one stored at szName + 10
@@ -2027,7 +2027,7 @@ static void GM_vFEMessage77_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 78: whether golfer pArgs[1] can be picked: 1 when it is unlocked (in any of the
 // five save profiles, loaded or not, or by a cheat code in gpPasswordUnlocks) or is a created golfer
-// (FIRST_CREATED_GOLFER on), 0 when it is locked, -1 when its gGolferTable record's bAvailable is
+// (FIRST_CREATED_GOLFER on), 0 when it is locked, -1 when its gGolferTable record's available is
 // -1 (not in the game); always 1 while GM_vSetAllGolfersPickable's flag (gpFEProfile->bAllGolfersPickable) is
 // set. pArgs[0] is not read. It also sets uiProcessPolygon.c's gFELockedGolferShade to 0 (answer
 // not 0) or 0.2 (locked); no code reads that value. For a created golfer (30..33) the unlock tests read past
@@ -2037,7 +2037,7 @@ static void GM_vIsGolferUnlocked(MsgArg* pArgs, MsgArg* pResult) {
 
     if (gpFEProfile->bAllGolfersPickable != 0) {
         pResult->i = 1;
-    } else if ((s8)gGolferTable[pArgs[1].i].bAvailable != -1) {
+    } else if ((s8)gGolferTable[pArgs[1].i].available != -1) {
         pResult->i = 0;
         if (pArgs[1].i >= FIRST_CREATED_GOLFER) {
             pResult->i = 1;
@@ -2127,7 +2127,7 @@ static void GM_vSetProfileCash(MsgArg* pArgs, MsgArg* pResult) {
     pProfile->nCurrentCash = pArgs[1].i;
 }
 
-// Front-end message 84: sets attribute pArgs[1] (GolferRecord.attr) of the current profile's
+// Front-end message 84: sets attribute pArgs[1] (GolferData_t.baseStats) of the current profile's
 // created golfer to pArgs[2]. pArgs[0] is not read.
 static void GM_vSetCreatedGolferAttribute(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile;
@@ -2135,7 +2135,7 @@ static void GM_vSetCreatedGolferAttribute(MsgArg* pArgs, MsgArg* pResult) {
 
     nAttr = pArgs[1].i;
     pProfile = FE_GetCurrentProfile();
-    pProfile->createdGolfer.attr[nAttr] = pArgs[2].i;
+    pProfile->createdGolfer.baseStats[nAttr] = pArgs[2].i;
 }
 
 // Front-end message 85: queues a movie of kind 2 (FE_movieGetFreeEntry) and stops the music
@@ -2160,15 +2160,15 @@ static void GM_vCharStream(MsgArg* pArgs, MsgArg* pResult) {
     u8 abFree[NUM_SHIRTS] = {1, 1, 1, 1};
     int i;
     u32 n;
-    GolferRecord* pMine;
-    GolferRecord* pOther;
+    GolferData_t* pMine;
+    GolferData_t* pOther;
 
     FE_GetCurrentProfile();
     FE_setupStreaming(pArgs[0].i, pArgs[1].i, pArgs[2].i);
     for (i = 0; i <= gpFEProfile->nSlot; i++) {
         pMine = FE_spGetGolfer(gSession.nGolfer[gpFEProfile->nSlot]);
         pOther = FE_spGetGolfer(gSession.nGolfer[i]);
-        if (pMine->nModelID == pOther->nModelID) {
+        if (pMine->modelID == pOther->modelID) {
             abFree[gSession.aCharacterStyles[i].nShirt] = 0;
         }
     }
@@ -2400,13 +2400,13 @@ static void GM_vNextShirt(MsgArg* pArgs, MsgArg* pResult) {
     u8 abFree[NUM_SHIRTS] = {1, 1, 1, 1};
     int i;
     s8 nStart;
-    GolferRecord* pMine;
-    GolferRecord* pOther;
+    GolferData_t* pMine;
+    GolferData_t* pOther;
 
     for (i = 0; i <= gpFEProfile->nSlot; i++) {
         pMine = FE_spGetGolfer(gSession.nGolfer[gpFEProfile->nSlot]);
         pOther = FE_spGetGolfer(gSession.nGolfer[i]);
-        if (pMine->nModelID == pOther->nModelID) {
+        if (pMine->modelID == pOther->modelID) {
             abFree[gSession.aCharacterStyles[i].nShirt] = 0;
         }
     }
@@ -2476,16 +2476,17 @@ static void GM_vFEMessage124_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 125: whether club pArgs[1] is in the bag of the golfer player pArgs[0] plays
-// (GolferRecord.uBagMask; a created golfer's from the current profile, FE_spGetGolfer): answers the
+// (GolferData_t.clubAvailable; a created golfer's from the current profile, FE_spGetGolfer): answers the
 // club's bit (1 << pArgs[1]) when it is, 0 when not. The player's bag (gSession.uBag) is also set
 // to the golfer's.
 static void GM_vGetGolferClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
-    GolferRecord* pRecord = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
+    GolferData_t* pRecord = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
     s32 n = pArgs[1].i;
 
-    n = pRecord->uBagMask & (1 << n);   // fake match: one local for the club and the result (register order)
+    // fake match: one local for the club and the result (register order)
+    n = pRecord->clubAvailable & (1 << n);
     pResult->i = n;
-    gSession.uBag[pArgs[0].i] = pRecord->uBagMask;
+    gSession.uBag[pArgs[0].i] = pRecord->clubAvailable;
 }
 
 // Front-end message 126: empty.
@@ -2494,9 +2495,9 @@ static void GM_vFEMessage126_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 127: puts club pArgs[1] into player pArgs[0]'s bag (gSession.uBag) or takes it
 // out, except in the demo set-up (SESSION_DEMO_SETUP). For a created golfer, or any golfer in game
-// mode 4 (the ladder), the golfer's record (uBagMask) keeps the new bag.
+// mode 4 (the ladder), the golfer's record (clubAvailable) keeps the new bag.
 static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
-    GolferRecord* pRecord;
+    GolferData_t* pRecord;
     s32 nClub;
 
     pRecord = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
@@ -2505,7 +2506,7 @@ static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
         gSession.uBag[pArgs[0].i] ^= 1 << nClub;
         if (gSession.nGolfer[pArgs[0].i] >= FIRST_CREATED_GOLFER || GM_GetModeType() == GM_Laddered_mode) {
             GM_GetModeType();   // called again, the result not used
-            pRecord->uBagMask = gSession.uBag[pArgs[0].i];
+            pRecord->clubAvailable = gSession.uBag[pArgs[0].i];
         }
     }
 }
@@ -2621,10 +2622,10 @@ static void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
     if (pResult->i != 0) {
         if (gFEState.aLoaded[0] == 1) {
             Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
-        } else if (gReplayData.player.golfer.nIndex >= FIRST_CREATED_GOLFER) {
+        } else if (gReplayData.player.data.ID >= FIRST_CREATED_GOLFER) {
             Session_SetGolfer(GOLFER_WOODS_e, 0);
         } else {
-            Session_SetGolfer(gReplayData.player.golfer.nIndex, 0);
+            Session_SetGolfer(gReplayData.player.data.ID, 0);
         }
         GM_SetCurrentCourse(gReplayData.nCourse);
         gpFEProfile->bAwardReplay = 0;
@@ -2947,9 +2948,9 @@ static void GM_vFEMessage166_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 286: the created golfer of the profile being worked on (gpFEProfile) gets
-// model pArgs[1] (GolferRecord.nModelID); pArgs[0] is not read.
+// model pArgs[1] (GolferData_t.modelID); pArgs[0] is not read.
 static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
-    gpFEProfile->profile.createdGolfer.nModelID = pArgs[1].i;
+    gpFEProfile->profile.createdGolfer.modelID = pArgs[1].i;
 }
 
 // Front-end message 167: copies the profile being worked on (gpFEProfile) into save slot pArgs[0],
@@ -3281,7 +3282,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     }
     strcpy(szOld, gpSaveData[nSlot].szName);
     strcpy(gpSaveData[nSlot].szName, gpFEProfile->profile.szName);
-    memcpy(&gpSaveData[nSlot].createdGolfer, &gpFEProfile->profile.createdGolfer, sizeof(GolferRecord));
+    memcpy(&gpSaveData[nSlot].createdGolfer, &gpFEProfile->profile.createdGolfer, sizeof(GolferData_t));
     memcpy(gpSaveData[nSlot].aUnread, gpFEProfile->profile.aUnread, 0x5500 - 0x54C0);
     memcpy(&gpSaveData[nSlot].choices, &gpFEProfile->profile.choices, 0xB634 - 0x5500);
     if (!gFEState.aLoaded[nSlot]) {
@@ -3296,7 +3297,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     FE_BackupProfileClaimRow(nSlot);
 
     for (k = 0; k < 5; k++) {
-        strcpy(gpSaveData[pArgs[0].i].aReplay[k].player.golfer.szLast, gpSaveData[nSlot].szName);
+        strcpy(gpSaveData[pArgs[0].i].aReplay[k].player.data.lname, gpSaveData[nSlot].szName);
     }
     for (j = 0; j < 8; j++) {
         for (k = 0; k < 5; k++) {
@@ -3478,7 +3479,7 @@ static void GM_vGetReplayHole(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 196: the last name of the saved replay's golfer (gReplayData.player) into the
 // string pArgs[0].
 static void GM_vGetReplayGolferLastName(MsgArg* pArgs, MsgArg* pResult) {
-    strcpy(((MsgString*)pArgs[0].p)->pStr, gReplayData.player.golfer.szLast);
+    strcpy(((MsgString*)pArgs[0].p)->pStr, gReplayData.player.data.lname);
 }
 
 // Front-end message 197: the money golfer pArgs[0] is worth in the current game mode. Modes 0 and 1:
@@ -3519,10 +3520,10 @@ static void GM_vGetChallengeMedal(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].aMedal[pArgs[1].i];
 }
 
-// Front-end message 200: the model id (GolferRecord.nModelID) of save slot pArgs[0]'s created
+// Front-end message 200: the model id (GolferData_t.modelID) of save slot pArgs[0]'s created
 // golfer.
 static void GM_vGetCreatedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gpSaveData[pArgs[0].i].createdGolfer.nModelID;
+    pResult->i = gpSaveData[pArgs[0].i].createdGolfer.modelID;
 }
 
 // Front-end message 201: looks at the memory card in port pArgs[0], slot pArgs[1] once so its noted
@@ -3533,7 +3534,7 @@ static void GM_vMCCheckCard(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 202: whether golfer pArgs[1] can be picked without any profile's unlocks: -1
-// when the golfer is not available at all (gGolferTable's bAvailable is -1), else 1 when he is a
+// when the golfer is not available at all (gGolferTable's available is -1), else 1 when he is a
 // created golfer, one of the 16 golfers of gStartUnlockedGolfers or unlocked by a cheat code
 // (gpPasswordUnlocks), 0 when locked. gFELockedGolferShade is set to 0.2 for a locked golfer,
 // else 0. Message 78 makes the same test with the save profiles' unlocks instead of the list (and
@@ -3541,7 +3542,7 @@ static void GM_vMCCheckCard(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
-    if ((s8)gGolferTable[pArgs[1].i].bAvailable != -1) {
+    if ((s8)gGolferTable[pArgs[1].i].available != -1) {
         pResult->i = 0;
         if (pArgs[1].i >= FIRST_CREATED_GOLFER) {
             pResult->i = 1;
@@ -4419,12 +4420,12 @@ static void GM_vGetCreatedGolferBallAndGlove(MsgArg* pArgs, MsgArg* pResult) {
 // and approach (the lower of the two decides), putting, spin, recovery. Message 269 lists the
 // levels newly reached.
 static void GM_vGetCreatedGolferAttributeLevels(MsgArg* pArgs, MsgArg* pResult) {
-    s8 nPower = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_POWER];
-    s8 nStriking = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_BALL_STRIKING];
-    s8 nApproach = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_APPROACH];
-    s8 nPutting = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_PUTTING];
-    s8 nSpin = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_SPIN];
-    s8 nRecovery = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_RECOVERY];
+    s8 nPower = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_POWER];
+    s8 nStriking = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_BALL_STRIKING];
+    s8 nApproach = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_APPROACH];
+    s8 nPutting = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_PUTTING];
+    s8 nSpin = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_SPIN];
+    s8 nRecovery = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_RECOVERY];
 
     *(s32*)pArgs[1].p = (gpSaveData[pArgs[0].i].nTourCardLevel == 6) ? 4
                       : (nPower >= 75)                                ? 3
@@ -4467,12 +4468,12 @@ static void GM_vBuildAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
     f32 fPutting = pArgs[4].f;
     f32 fSpin = pArgs[5].f;
     f32 fRecovery = pArgs[6].f;
-    s8 nPower = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_POWER];
-    s8 nStriking = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_BALL_STRIKING];
-    s8 nApproach = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_APPROACH];
-    s8 nPutting = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_PUTTING];
-    s8 nSpin = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_SPIN];
-    s8 nRecovery = gpSaveData[pArgs[0].i].createdGolfer.attr[ATTR_RECOVERY];
+    s8 nPower = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_POWER];
+    s8 nStriking = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_BALL_STRIKING];
+    s8 nApproach = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_APPROACH];
+    s8 nPutting = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_PUTTING];
+    s8 nSpin = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_SPIN];
+    s8 nRecovery = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_RECOVERY];
 
     gpFEProfile->nNumAttributeLevelUps = 0;
     for (i = 0; i < 15; i++) {
@@ -4957,8 +4958,8 @@ static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     s32  nLook;
     s32  i;
     s32  h;
-    GolferRecord* pRecord;
-    GolferRecord* pOther;
+    GolferData_t* pRecord;
+    GolferData_t* pOther;
 
     for (i = 0; i < nOpponents; i++) {
         nGolfer = PlayNow_GetOpponent(nChallenge, i);
@@ -4995,7 +4996,7 @@ static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     pRecord = FE_spGetGolfer(gSession.nGolfer[gpFEProfile->nSlot]);
     for (i = 0; i < nOpponents; i++) {
         pOther = FE_spGetGolfer(PlayNow_GetOpponent(nChallenge, i));
-        if (pRecord->nModelID == pOther->nModelID) {
+        if (pRecord->modelID == pOther->modelID) {
             nLook = gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt + 1;
             if (nLook == NUM_SHIRTS) {
                 nLook = 0;
@@ -5124,16 +5125,16 @@ static void GM_vFEMessage340_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 341: gives player pArgs[0] its golfer's clubs (gSession.uBag, a bit per club):
-// a created golfer's own bag (GolferRecord.uBagMask), any other golfer the default bag 0x02A7FC44.
+// a created golfer's own bag (GolferData_t.clubAvailable), any other golfer the default bag 0x02A7FC44.
 static void GM_vSetPlayerBag(MsgArg* pArgs, MsgArg* pResult) {
     s32 nPlayer = pArgs[0].i;
-    GolferRecord* pRecord = FE_spGetGolfer(gSession.nGolfer[nPlayer]);
+    GolferData_t* pRecord = FE_spGetGolfer(gSession.nGolfer[nPlayer]);
 
     if (gSession.nGolfer[nPlayer] < FIRST_CREATED_GOLFER) {
         gSession.uBag[nPlayer] = 0x02A7FC44;
         return;
     }
-    gSession.uBag[nPlayer] = pRecord->uBagMask;
+    gSession.uBag[nPlayer] = pRecord->clubAvailable;
 }
 
 // Front-end message 342: empties profile pArgs[0]'s saved custom round pArgs[1]: every hole none

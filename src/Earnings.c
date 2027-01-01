@@ -198,7 +198,7 @@ void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney
     if (nPlayer >= NUM_PLAYER_SLOTS || nPlayer == CADDIE_SLOT) return;
     if (Player_IsCPU(nPlayer)) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (nProfile >= NUM_PLAYER_SLOTS || nProfile == CADDIE_SLOT) return;
     if (gpSaveData[nProfile].bActive != 1) return;
     if (pMoney != NULL) {
@@ -390,9 +390,9 @@ int GM_GetHighestRatedGolfer(void) {
 int GM_Earnings_RateGolfer(int nPlayer) {
     int nRating;
 
-    nRating = UserInfo_GetNumLadderEventsWon(gPlayers[nPlayer].nIndex);
+    nRating = UserInfo_GetNumLadderEventsWon(gPlayers[nPlayer].PlayerID);
     if (Player_IsCPU(nPlayer)) {
-        return gPlayers[nPlayer].golfer.nEarningsRating;
+        return gPlayers[nPlayer].data.earningsRating;
     }
     return GM_Earnings_CapRating(nRating);
 }
@@ -409,7 +409,7 @@ static int GM_Earnings_CapRating(int nRating) {
     return n;
 }
 
-// The earnings rating of golfer nGolfer (gGolferTable's nEarningsRating). The created golfers (from
+// The earnings rating of golfer nGolfer (gGolferTable's earningsRating). The created golfers (from
 // FIRST_CREATED_GOLFER) get player 0's profile's ladder wins, at most 25, as a human does in
 // GM_Earnings_RateGolfer. The front end's message table reads prize rows with it.
 int GM_GetGolferMoneyRating(int nGolfer) {
@@ -419,7 +419,7 @@ int GM_GetGolferMoneyRating(int nGolfer) {
     if (nGolfer >= FIRST_CREATED_GOLFER) {
         return GM_Earnings_CapRating(nRating);
     }
-    return gGolferTable[nGolfer].nEarningsRating;
+    return gGolferTable[nGolfer].earningsRating;
 }
 
 // What a skin is worth on round hole nHole (0..17) at earnings rating nRating (the Skins mode
@@ -449,7 +449,7 @@ void GM_Earnings_PayShotGoals(int nPlayer) {
     if (GM_GetModeType() == GM_Replay_mode) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
     gpGame->pfnCheckShotAwards(nPlayer);
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
     if (Player_IsCPU(nPlayer)) return;
     HighScoreRecords_GetEndOfShotRecord(nPlayer, &gPlayers[nPlayer].ball, 1, 0, 0);
@@ -506,7 +506,7 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
 
     if (GM_GetModeType() == GM_Replay_mode) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
     if (Player_IsCPU(nPlayer)) return;
     HighScoreRecords_GetEndOfHoleRecord(nPlayer, &gPlayers[nPlayer].ball, 1, 0, 0);
@@ -582,7 +582,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
     nLevel = 0;
     if (GM_IsSpeedGolfMode()) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
     if (Player_IsCPU(nPlayer)) return;
     if (!bRoundOver) {
@@ -743,12 +743,12 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
         if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 3)
             && gPlayers[nPlayer].madeittogreen) continue;
         if (!bNoBall && Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 4)
-            && !gPlayers[nPlayer].bHitObject) continue;
+            && !gPlayers[nPlayer].hitObstacle) continue;
         if (!bNoBall && Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 5)
-            && !gPlayers[nPlayer].bHitPin) continue;
+            && !gPlayers[nPlayer].hitFlag) continue;
         // Flag 6: the hole's first stroke.
         if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 6) &&
-            nAdj + 1 != gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]) continue;
+            nAdj + 1 != gPlayers[nPlayer].strokes[Game_CurHoleIndex()]) continue;
         if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 7)
             && GameAnalysis_CountTotalGIRs(nPlayer, 0) < nAdj
             + 18) continue;
@@ -871,12 +871,12 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
 
     for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].nStrokes[i] = 999;
-        gPlayers[nPlayer].nPutts[i] = 999;
+        gPlayers[nPlayer].strokes[i] = 999;
+        gPlayers[nPlayer].putts[i] = 999;
     }
     if (bPreview) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
-        gPlayers[nPlayer].nPutts[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].putts[Game_CurHoleIndex()]++;
     }
 
     for (i = 0; i < NUM_PUTT_GOALS; i++) {
@@ -901,35 +901,35 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
         if (!bPreview && Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 2)
             && !GameAnalysis_GetFairwayDrive(nPlayer)) continue;
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 4) &&
-            !gPlayers[nPlayer].bBunkerThisHole && !gPlayers[nPlayer].hitWaterThisHole) continue;
+            !gPlayers[nPlayer].hitSandThisHole && !gPlayers[nPlayer].hitWaterThisHole) continue;
         if (!bPreview && Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 5) &&
-            !gPlayers[nPlayer].bHitPin) continue;
+            !gPlayers[nPlayer].hitFlag) continue;
         if (gEarningsTable.aPuttGoal[i].nMaxPutts != 0 &&
-            gEarningsTable.aPuttGoal[i].nMaxPutts < gPlayers[nPlayer].nPutts[Game_CurHoleIndex()]) continue;
+            gEarningsTable.aPuttGoal[i].nMaxPutts < gPlayers[nPlayer].putts[Game_CurHoleIndex()]) continue;
         // The score on the hole: 2 triple bogey or better, 3 double bogey, 4 bogey, 5 par or better,
         // 6 birdie, 7 eagle and 8 albatross (not with a hole in one), 9 a hole in one.
         if (gEarningsTable.aPuttGoal[i].nScore == 2 &&
-            gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] > GM_GetCurrentHolePar() + 3) continue;
+            gPlayers[nPlayer].strokes[Game_CurHoleIndex()] > GM_GetCurrentHolePar() + 3) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 3 &&
-            gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() + 2) continue;
+            gPlayers[nPlayer].strokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() + 2) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 4 &&
-            gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() + 1) continue;
+            gPlayers[nPlayer].strokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() + 1) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 5 &&
-            gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] > GM_GetCurrentHolePar()) continue;
+            gPlayers[nPlayer].strokes[Game_CurHoleIndex()] > GM_GetCurrentHolePar()) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 6 &&
-            gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() - 1) continue;
+            gPlayers[nPlayer].strokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() - 1) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 7 &&
-            (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 ||
-             gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() - 2)) continue;
+            (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] == 1 ||
+             gPlayers[nPlayer].strokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() - 2)) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 8 &&
-            (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 ||
-             gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() - 3)) continue;
+            (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] == 1 ||
+             gPlayers[nPlayer].strokes[Game_CurHoleIndex()] != GM_GetCurrentHolePar() - 3)) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 9 &&
-            gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] > 1) continue;
+            gPlayers[nPlayer].strokes[Game_CurHoleIndex()] > 1) continue;
         // Flag 6: a hole in one, and the round's second (GameAnalysis_CountHoleScoresOrBetter below
         // -3 counts holes in one).
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 6) &&
-            (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] > 1
+            (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] > 1
              || GameAnalysis_CountHoleScoresOrBetter(nPlayer, -5) < 2)) continue;
         if (gEarningsTable.aPuttGoal[i].nAward >= 23 && gEarningsTable.aPuttGoal[i].nAward <= 38 &&
             (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aPuttGoal[i].nAward))) continue;
@@ -1010,12 +1010,12 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     }
 
     for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].nStrokes[i] = 0;
-        gPlayers[nPlayer].nPutts[i] = 0;
+        gPlayers[nPlayer].strokes[i] = 0;
+        gPlayers[nPlayer].putts[i] = 0;
     }
     if (bPreview) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]--;
-        gPlayers[nPlayer].nPutts[Game_CurHoleIndex()]--;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]--;
+        gPlayers[nPlayer].putts[Game_CurHoleIndex()]--;
     }
 }
 
@@ -1048,12 +1048,12 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
 
     for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].nStrokes[i] = 999;
-        gPlayers[nPlayer].nPutts[i] = 999;
+        gPlayers[nPlayer].strokes[i] = 999;
+        gPlayers[nPlayer].putts[i] = 999;
     }
     if (bPreview) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
-        gPlayers[nPlayer].nPutts[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].putts[Game_CurHoleIndex()]++;
     }
     nNeed = 0;                  // fake match: the flag is worked out in an int first
     if (!bRoundOver && (!GM_FullRoundOfGolf() || Game_CurHoleIndex() != 17)) {
@@ -1205,12 +1205,12 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     }
 
     for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].nStrokes[i] = 0;
-        gPlayers[nPlayer].nPutts[i] = 0;
+        gPlayers[nPlayer].strokes[i] = 0;
+        gPlayers[nPlayer].putts[i] = 0;
     }
     if (bPreview) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]--;
-        gPlayers[nPlayer].nPutts[Game_CurHoleIndex()]--;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]--;
+        gPlayers[nPlayer].putts[Game_CurHoleIndex()]--;
     }
 }
 
@@ -1228,7 +1228,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     int nHave;
     int nItem;
 
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (!gpSaveData[nProfile].bActive) return 0;
     if (!bPreview) {
         bAll = 1;
@@ -1240,7 +1240,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
         return bAll;
     }
     if (GM_GetHolePar(Game_GetCourse(), Game_GetCurHoleNum()) == 5 &&
-        gPlayers[nPlayer].nStrokes[Game_GetCurHoleNum()]
+        gPlayers[nPlayer].strokes[Game_GetCurHoleNum()]
                 <= GM_GetHolePar(gpGame->nCurCourse, Game_GetCurHoleNum()) - 2) {
         nHave = 0;
         for (i = 0; i < 71; i++) {
@@ -1416,7 +1416,7 @@ static u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
     u8 bAll;
     PlayerNumber_t nProfile;
 
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     pProfile = &gpSaveData[nProfile];
     if (!bPreview) {
@@ -1447,7 +1447,7 @@ static u8 GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview) {
     u8 bAny;
     PlayerNumber_t nProfile;
 
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     pProfile = &gpSaveData[nProfile];
     if (!bPreview) {
@@ -1622,8 +1622,8 @@ int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTr
 
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     fMult = 1.0f;
-    if (gpSaveData[gPlayers[nPlayer].nIndex].bActive != 0) {
-        switch (gpSaveData[gPlayers[nPlayer].nIndex].nTourCardLevel) {
+    if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 0) {
+        switch (gpSaveData[gPlayers[nPlayer].PlayerID].nTourCardLevel) {
         case 0:
         case 1:
             fMult = (f32)gEarningsTable.aMult[EARN_MULT_TOUR +0] / 100.0f;
@@ -1661,7 +1661,7 @@ int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTr
 static u8 GM_Earnings_AwardShotBonusToUser(int nPlayer) {
     if (Player_IsCPU(nPlayer)) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    if (gpSaveData[gPlayers[nPlayer].nIndex].bActive != 1) return 0;
+    if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     return 1;
 }
 
@@ -1676,7 +1676,7 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
 
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (GM_Earnings_AwardThisTrophyBallToUser(nPlayer, nAward)) {
-        nProfile = gPlayers[nPlayer].nIndex;
+        nProfile = gPlayers[nPlayer].PlayerID;
         if (gpSaveData[nProfile].bActive != 1) return 0;
         GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nProfile].aAward[nAward]);
         gpSaveData[nProfile].bChanged = 1;
@@ -1721,8 +1721,8 @@ static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (nAward == 39) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
-    if (gpSaveData[gPlayers[nPlayer].nIndex].bActive != 1) return 0;
-    return gpSaveData[gPlayers[nPlayer].nIndex].aAward[nAward].bWon != 1;
+    if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
+    return gpSaveData[gPlayers[nPlayer].PlayerID].aAward[nAward].bWon != 1;
 }
 
 // Mark pAward won with today's date (CalDate_GetToday). Returns 1 when it was not won before; 0,
@@ -1730,7 +1730,7 @@ static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
 u8 GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
-    if (gpSaveData[gPlayers[nPlayer].nIndex].bActive != 1) return 0;
+    if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     if (pAward->bWon) return 0;
     pAward->bWon = 1;
     pAward->nDate = CalDate_GetToday();
@@ -1768,7 +1768,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         == GM_LongDriveRace_mode) return 0;
     if (gpGame->bRandom18) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     if (gFEState.aLoaded[nProfile] == 0) {
         sprintf(szName, "User %d", nProfile + 1);
@@ -1776,14 +1776,14 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         strcpy(szName, gpSaveData[nProfile].szName);
     }
     if (bCountStroke) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]++;
     }
     fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
     fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
     if (pBall->pCourse == NULL) {
         if (bCountStroke) {
-            gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]--;
+            gPlayers[nPlayer].strokes[Game_CurHoleIndex()]--;
         }
         return 0;
     }
@@ -1799,7 +1799,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         }
     }
     if (bCountStroke) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]--;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]--;
     }
     return gNumRecordHits;
 }
@@ -1825,7 +1825,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         == GM_LongDriveRace_mode) return 0;
     if (gpGame->bRandom18) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     if (gFEState.aLoaded[nProfile] == 0) {
         sprintf(szName, "User %d", nProfile + 1);
@@ -1833,7 +1833,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         strcpy(szName, gpSaveData[nProfile].szName);
     }
     if (bCountStroke) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]++;
     }
     fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
     fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
@@ -1847,7 +1847,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         }
     }
     if (bCountStroke) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]--;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]--;
     }
     return gNumRecordHits;
 }
@@ -1876,7 +1876,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     if (gFEState.aLoaded[nProfile] == 0) {
         sprintf(szName, "User %d", nProfile + 1);
@@ -1908,7 +1908,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     }
     if (gpGame->bRandom18) return 0;
     if (bCountStroke) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]++;
     }
     nValue = GM_GetPlayerRoundStrokes(nPlayer);
     if (HighScoreRecords_CheckRecordGameSetting(0)) {
@@ -1939,7 +1939,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     }
     nValue = 0;
     for (i = 0; i < 18; i++) {
-        if (gPlayers[nPlayer].nStrokes[i] <= GM_GetHoleIndexPar(i) - 1) {
+        if (gPlayers[nPlayer].strokes[i] <= GM_GetHoleIndexPar(i) - 1) {
             nValue++;
         }
     }
@@ -1953,7 +1953,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     }
     nEagles = 0;
     for (i = 0; i < 18; i++) {
-        if (gPlayers[nPlayer].nStrokes[i] < GM_GetHoleIndexPar(i) - 1) {
+        if (gPlayers[nPlayer].strokes[i] < GM_GetHoleIndexPar(i) - 1) {
             nEagles++;
         }
     }
@@ -1967,7 +1967,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     }
     nPutts = 0;
     for (i = 0; i < 18; i++) {
-        nPutts += gPlayers[nPlayer].nPutts[i];
+        nPutts += gPlayers[nPlayer].putts[i];
     }
     if (HighScoreRecords_CheckRecordGameSetting(4)) {
         nResult = HighScoreRecords_CheckRecord(4, nPutts, bSave, szName, nPlayer);
@@ -1978,7 +1978,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         }
     }
     if (bCountStroke) {
-        gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]--;
+        gPlayers[nPlayer].strokes[Game_CurHoleIndex()]--;
     }
     return gNumRecordHits;
 }
@@ -2221,7 +2221,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
         }
     }
     if (nPlayer != PLAYER_NONE) {
-        nProfile = gPlayers[nPlayer].nIndex;
+        nProfile = gPlayers[nPlayer].PlayerID;
         if (nResult != 0 && (u8)bSave) {
             if (gpSaveData[nProfile].bActive) {
                 gpSaveData[nProfile].bChanged = 1;
@@ -2231,19 +2231,19 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
     return nResult;
 }
 
-// Clear the player's per-shot bonus flags (bHitObject..bBunkerThisShot), before each shot (the
+// Clear the player's per-shot bonus flags (hitObstacle..hitSandThisShot), before each shot (the
 // place-ball and pre-shot states).
 void GM_ClearShotBonusStats(int nPlayer) {
-    gPlayers[nPlayer].bHitObject = 0;
-    gPlayers[nPlayer].bHitPin = 0;
-    gPlayers[nPlayer].bBunkerThisShot = 0;
+    gPlayers[nPlayer].hitObstacle = 0;
+    gPlayers[nPlayer].hitFlag = 0;
+    gPlayers[nPlayer].hitSandThisShot = 0;
     gPlayers[nPlayer].hitWaterThisShot = 0;
 }
 
-// Clear the flags GM_RecordBonusShotStats keeps over a hole (bBunkerThisHole..madeittogreen), when a
+// Clear the flags GM_RecordBonusShotStats keeps over a hole (hitSandThisHole..madeittogreen), when a
 // hole starts (GM_InitForHole).
 void GM_ClearHoleBonusStats(int nPlayer) {
-    gPlayers[nPlayer].bBunkerThisHole = 0;
+    gPlayers[nPlayer].hitSandThisHole = 0;
     gPlayers[nPlayer].hitWaterThisHole = 0;
     gPlayers[nPlayer].madeittogreen = 0;
 }
@@ -2313,10 +2313,10 @@ u8 HighScoreRecords_CheckRecordGameSetting(int nKind) {
 
 // After a shot that stayed in bounds (GM_PlayerTookShot), when gpGame->bRecordShotStats allows it and
 // mulligans are off: the shot's statistics. A drive (the first stroke of a par 4 or 5, off the tee
-// box) can be the round's longest (Player.nLongestDrive) and the profile's (nLongestDrive), in yards,
+// box) can be the round's longest (Player.longestdrive) and the profile's (nLongestDrive), in yards,
 // and is counted in the profile (nDrives drives, nDriveDistance their yards). The first stroke's
-// length goes in driveDist; bFairwayHit marks a fairway hit (that first stroke on a par 4 or 5
-// finished on the fairway, the green or in the hole), bGreenInReg a green in regulation (on the green
+// length goes in driveDist; fairways marks a fairway hit (that first stroke on a par 4 or 5
+// finished on the fairway, the green or in the hole), gir a green in regulation (on the green
 // or in the hole, not on the green, in par - 2 strokes or fewer). A holed putt (club 25) can be the
 // round's and the profile's longest (both nLongestPutt): 3 x Player.distanceToPin, in feet.
 void GM_RecordIndividualShotStats(int nPlayer) {
@@ -2341,12 +2341,12 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
     nLie = pBall->nLie;
-    nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
     pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, gPlayers[nPlayer].Pos);
-    nProfile = gPlayers[nPlayer].nIndex;
+    nProfile = gPlayers[nPlayer].PlayerID;
     if ((nPar == 4 || nPar == 5) && nStrokes == 1 && nClass == SURFCLASS_TEE_e) {
-        if (fDist > gPlayers[nPlayer].nLongestDrive) {
-            gPlayers[nPlayer].nLongestDrive = fDist;
+        if (fDist > gPlayers[nPlayer].longestdrive) {
+            gPlayers[nPlayer].longestdrive = fDist;
         }
         if (gpSaveData[nProfile].bActive && fDist > gpSaveData[nProfile].nLongestDrive) {
             gpSaveData[nProfile].nLongestDrive = fDist;
@@ -2358,12 +2358,12 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     }
     if ((nPar == 4 || nPar == 5) && nStrokes == 1 &&
         (nLie == LIE_FAIRWAY_e || nLie == LIE_GREEN_e || nLie == LIE_INCUP_e)) {
-        gPlayers[nPlayer].bFairwayHit[Game_CurHoleIndex()] = 1;
+        gPlayers[nPlayer].fairways[Game_CurHoleIndex()] = 1;
     }
     if (pSurface != NULL && pSurface->lieID != SURFCLASS_GREEN_e
         && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
         nStrokes <= nPar - 2) {
-        gPlayers[nPlayer].bGreenInReg[Game_CurHoleIndex()] = 1;
+        gPlayers[nPlayer].gir[Game_CurHoleIndex()] = 1;
     }
     if (gpSaveData[nProfile].bActive && (nPar == 4 || nPar == 5) && nStrokes == 1
         && nClass == SURFCLASS_TEE_e) {
@@ -2373,8 +2373,8 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     }
     if (GM_CheckForBallInHole(nPlayer) && gPlayers[nPlayer].club == 25) {
         nPutt = 3.0f * gPlayers[nPlayer].distanceToPin;
-        if (nPutt > gPlayers[nPlayer].nLongestPutt) {
-            gPlayers[nPlayer].nLongestPutt = nPutt;
+        if (nPutt > gPlayers[nPlayer].longestputt) {
+            gPlayers[nPlayer].longestputt = nPutt;
         }
         if (gpSaveData[nProfile].bActive && nPutt > gpSaveData[nProfile].nLongestPutt) {
             gpSaveData[nProfile].nLongestPutt = nPutt;
@@ -2383,7 +2383,7 @@ void GM_RecordIndividualShotStats(int nPlayer) {
 }
 
 // After every shot (GM_PlayerTookShot calls it last), unless mulligans are on: the shot's bonus flags
-// carry into the hole's. bBunkerThisShot sets bBunkerThisHole; hitWaterThisShot sets hitWaterThisHole
+// carry into the hole's. hitSandThisShot sets hitSandThisHole; hitWaterThisShot sets hitWaterThisHole
 // and bit 1 of roundEventFlag; a ball on the green or in the hole sets madeittogreen; bit 0 of
 // roundEventFlag is set when that happened on the hole's first stroke of a par 4 or more (the green
 // driven).
@@ -2394,8 +2394,8 @@ void GM_RecordBonusShotStats(int nPlayer) {
 
     if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
         nLie = gPlayers[nPlayer].ball.nLie;
-        if (gPlayers[nPlayer].bBunkerThisShot) {
-            gPlayers[nPlayer].bBunkerThisHole = 1;
+        if (gPlayers[nPlayer].hitSandThisShot) {
+            gPlayers[nPlayer].hitSandThisHole = 1;
         }
         if (gPlayers[nPlayer].hitWaterThisShot) {
             gPlayers[nPlayer].hitWaterThisHole = 1;
@@ -2404,7 +2404,7 @@ void GM_RecordBonusShotStats(int nPlayer) {
         if (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) {
             gPlayers[nPlayer].madeittogreen = 1;
         }
-        nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+        nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
         nPar = GM_GetCurrentHolePar();
         if (nStrokes == 1 && nPar >= 4 && gPlayers[nPlayer].madeittogreen) {
             gPlayers[nPlayer].roundEventFlag |= 1;
@@ -2415,7 +2415,7 @@ void GM_RecordBonusShotStats(int nPlayer) {
 // The player's hole is over (holed, or picked up at the stroke limit; GM_PlayerTookShot): it is marked
 // in gpGame->bHoleCompleted and, when gpGame->bRecordHoleStats allows it, no challenge runs and
 // mulligans are off, added to the profile's statistics: fairways (par 4 and 5 holes nFairways, hit
-// nFairwaysHit: bFairwayHit), greens in regulation (nHoles, hit nGreensHit: bGreenInReg), putts (holes
+// nFairwaysHit: fairways), greens in regulation (nHoles, hit nGreensHit: gir), putts (holes
 // with fewer than 10: nPuttHoles, their putts nPutts) and the score against par (nHolesInOne hole in
 // one, nAlbatrosses albatross, nEagles eagle, nBirdies birdie, nPars par, nBogeys bogey, nDoubleBogeys
 // worse). An eagle or better on a par 5 is marked, with the date, in the profile's par-5 table
@@ -2451,7 +2451,7 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
             dx = pPos[0] - gPlayers[nPlayer].Pos[0];
             dz = pPos[2] - gPlayers[nPlayer].Pos[2];
             Math_Sqrt(dx * dx + dz * dz);
-            nProfile = gPlayers[nPlayer].nIndex;
+            nProfile = gPlayers[nPlayer].PlayerID;
             nPar = GM_GetCurrentHolePar();
             if (gpSaveData[nProfile].bActive) {
                 gpSaveData[nProfile].bChanged = 1;
@@ -2459,25 +2459,25 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
                 return;
             }
             if (nPar == 4 || nPar == 5) {
-                if (gPlayers[nPlayer].bFairwayHit[Game_CurHoleIndex()]) {
+                if (gPlayers[nPlayer].fairways[Game_CurHoleIndex()]) {
                     gpSaveData[nProfile].nFairways++;
                     gpSaveData[nProfile].nFairwaysHit++;
                 } else {
                     gpSaveData[nProfile].nFairways++;
                 }
             }
-            if (gPlayers[nPlayer].bGreenInReg[Game_CurHoleIndex()]) {
+            if (gPlayers[nPlayer].gir[Game_CurHoleIndex()]) {
                 gpSaveData[nProfile].nHoles++;
                 gpSaveData[nProfile].nGreensHit++;
             } else {
                 gpSaveData[nProfile].nHoles++;
             }
-            if (gPlayers[nPlayer].nPutts[Game_CurHoleIndex()] < 10) {
+            if (gPlayers[nPlayer].putts[Game_CurHoleIndex()] < 10) {
                 gpSaveData[nProfile].nPuttHoles++;
-                gpSaveData[nProfile].nPutts += gPlayers[nPlayer].nPutts[Game_CurHoleIndex()];
+                gpSaveData[nProfile].nPutts += gPlayers[nPlayer].putts[Game_CurHoleIndex()];
             }
-            nDiff = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar();
-            if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1) {
+            nDiff = gPlayers[nPlayer].strokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar();
+            if (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] == 1) {
                 gpSaveData[nProfile].nHolesInOne++;
             } else if (nDiff == -3) {
                 gpSaveData[nProfile].nAlbatrosses++;
@@ -2493,7 +2493,7 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
                 gpSaveData[nProfile].nDoubleBogeys++;
             }
             if (gpSaveData[nProfile].bActive && nPar == 5 &&
-                gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] <= 3) {
+                gPlayers[nPlayer].strokes[Game_CurHoleIndex()] <= 3) {
                 nMarked = GM_ConvertCourseAndHoleToPar5EagleIndex(gpGame->nCurCourse, Game_GetCurHoleNum());
                 RTClock_GetCurrentTime(&nMonth, &nDay, &nYear, &nHour, &nMinute, &nSecond, &nMsec);
                 nDate = FE_DateToInt(nMonth, nDay, nYear);
@@ -2524,7 +2524,7 @@ void GM_RecordIndividualRoundStats(int nPlayer) {
             return;
         }
         if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
-            nProfile = gPlayers[nPlayer].nIndex;
+            nProfile = gPlayers[nPlayer].PlayerID;
             if (gpSaveData[nProfile].bActive) {
                 if (GM_FullRoundOfGolf()) {
                     gpSaveData[nProfile].nRounds++;
@@ -2566,7 +2566,7 @@ s32 Earnings_GetHoleAwardId(s32 i) {
 }
 
 // Whether the player has earned PGA TOUR award nAward (23..38; any other gives 0), with mulligans
-// off and an active profile. nPlayer indexes gpSaveData directly (not through Player.nIndex) and is
+// off and an active profile. nPlayer indexes gpSaveData directly (not through Player.PlayerID) and is
 // passed on as the player too. The season awards need the season over (the last round of the last
 // event) and 15 or more events played: 24 a top 25 in every event played, 25 leading 15 of the 28
 // tour statistics, 26 leading the par 3, 4 and 5 birdie statistics, 27 over 4.25 birdies a round,

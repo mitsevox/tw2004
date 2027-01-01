@@ -58,7 +58,7 @@ static int GameModeMatch_GetTeeHonors(int ignore) {
     for (j = Game_CurHoleIndex() - 1; j >= 0; j--) {
         if (gpGame->bHoleSelected[j]) {
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                if (i != ignore && gPlayers[(u32)i].nModePoints[j] != 0) {
+                if (i != ignore && gPlayers[(u32)i].modepoints[j] != 0) {
                     return i;
                 }
             }
@@ -147,17 +147,17 @@ u8 GameModeMatch_HoleFinished(int PlayerID, u8 predict) {
         return 1;
     }
     if (Player_IsHoled(0) && (!gbTestingHoleEnd || PlayerID != 0)) {
-        if (gPlayers[0].nStrokes[Game_CurHoleIndex()] <= gPlayers[1].nStrokes[Game_CurHoleIndex()]) {
+        if (gPlayers[0].strokes[Game_CurHoleIndex()] <= gPlayers[1].strokes[Game_CurHoleIndex()]) {
             if (!predict) {
-                gPlayers[1].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[1].strokes[Game_CurHoleIndex()]++;
             }
             return 1;
         }
     }
     if (Player_IsHoled(1) && (!gbTestingHoleEnd || PlayerID != 1)) {
-        if (gPlayers[1].nStrokes[Game_CurHoleIndex()] <= gPlayers[0].nStrokes[Game_CurHoleIndex()]) {
+        if (gPlayers[1].strokes[Game_CurHoleIndex()] <= gPlayers[0].strokes[Game_CurHoleIndex()]) {
             if (!predict) {
-                gPlayers[0].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[0].strokes[Game_CurHoleIndex()]++;
             }
             return 1;
         }
@@ -169,19 +169,19 @@ u8 GameModeMatch_HoleFinished(int PlayerID, u8 predict) {
         }
     }
     if (Player_IsHoled(0) && (!gbTestingHoleEnd || PlayerID != 0) &&
-        gPlayers[0].nHolesWon == gPlayers[1].nHolesWon + holecount) {
-        if (gPlayers[0].nStrokes[Game_CurHoleIndex()] <= gPlayers[1].nStrokes[Game_CurHoleIndex()] + 1) {
+        gPlayers[0].matchwins == gPlayers[1].matchwins + holecount) {
+        if (gPlayers[0].strokes[Game_CurHoleIndex()] <= gPlayers[1].strokes[Game_CurHoleIndex()] + 1) {
             if (!predict) {
-                gPlayers[1].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[1].strokes[Game_CurHoleIndex()]++;
             }
             return 1;
         }
     }
     if (Player_IsHoled(1) && (!gbTestingHoleEnd || PlayerID != 1) &&
-        gPlayers[1].nHolesWon == gPlayers[0].nHolesWon + holecount) {
-        if (gPlayers[1].nStrokes[Game_CurHoleIndex()] <= gPlayers[0].nStrokes[Game_CurHoleIndex()] + 1) {
+        gPlayers[1].matchwins == gPlayers[0].matchwins + holecount) {
+        if (gPlayers[1].strokes[Game_CurHoleIndex()] <= gPlayers[0].strokes[Game_CurHoleIndex()] + 1) {
             if (!predict) {
-                gPlayers[0].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[0].strokes[Game_CurHoleIndex()]++;
             }
             return 1;
         }
@@ -197,7 +197,7 @@ u8 GameModeMatch_GameFinished(u8 predict) {
     int j;
     int i;
     if (gpGame->bInPlayoff) {
-        if (gPlayers[0].nHolesWon != gPlayers[1].nHolesWon) {
+        if (gPlayers[0].matchwins != gPlayers[1].matchwins) {
             return 1;
         }
         if (!predict) {
@@ -206,17 +206,17 @@ u8 GameModeMatch_GameFinished(u8 predict) {
             // Every player's round starts again; the holes won stay, and stay level.
             for (i = 0; i < gNumPlayersSetUp; i++) {
                 for (j = 0; j < 18; j++) {
-                    gPlayers[i].nStrokes[j] = 0;
-                    gPlayers[i].nPutts[j] = 0;
-                    gPlayers[i].nModePoints[j] = 0;
-                    gPlayers[i].nSkinsWon[j] = 0;
+                    gPlayers[i].strokes[j] = 0;
+                    gPlayers[i].putts[j] = 0;
+                    gPlayers[i].modepoints[j] = 0;
+                    gPlayers[i].skinwin[j] = 0;
                     gPlayers[i].timetaken[j] = 0;
-                    gPlayers[i].bGreenInReg[j] = 0;
-                    gPlayers[i].bFairwayHit[j] = 0;
+                    gPlayers[i].gir[j] = 0;
+                    gPlayers[i].fairways[j] = 0;
                 }
                 gPlayers[i].playoffrelscore = 0;
-                gPlayers[i].nLongestDrive = 0;
-                gPlayers[i].nLongestPutt = 0;
+                gPlayers[i].longestdrive = 0;
+                gPlayers[i].longestputt = 0;
                 gPlayers[i].roundEventFlag = 0;
             }
             GUI_GolfersTiedUIMessage();
@@ -231,8 +231,8 @@ u8 GameModeMatch_GameFinished(u8 predict) {
         if (holecount == 0) {
             return !GameModeMatch_GoToPlayoff(predict);
         }
-        if (gPlayers[1].nHolesWon + holecount < gPlayers[0].nHolesWon ||
-            gPlayers[0].nHolesWon + holecount < gPlayers[1].nHolesWon) {
+        if (gPlayers[1].matchwins + holecount < gPlayers[0].matchwins ||
+            gPlayers[0].matchwins + holecount < gPlayers[1].matchwins) {
             return 1;
         }
     }
@@ -249,7 +249,7 @@ u8 GameModeMatch_GoToPlayoff(u8 predict) {
             return 0;
         }
     }
-    if (gPlayers[0].nHolesWon == gPlayers[1].nHolesWon) {
+    if (gPlayers[0].matchwins == gPlayers[1].matchwins) {
         if (predict) {
             return 1;
         }
@@ -267,17 +267,17 @@ u8 GameModeMatch_GoToPlayoff(u8 predict) {
         // Every player's round starts again; the holes won stay, and stay level.
         for (i = 0; i < gNumPlayersSetUp; i++) {
             for (j = 0; j < 18; j++) {
-                PLAYER(i)->nStrokes[j] = 0;
-                PLAYER(i)->nPutts[j] = 0;
-                PLAYER(i)->nModePoints[j] = 0;
-                PLAYER(i)->nSkinsWon[j] = 0;
+                PLAYER(i)->strokes[j] = 0;
+                PLAYER(i)->putts[j] = 0;
+                PLAYER(i)->modepoints[j] = 0;
+                PLAYER(i)->skinwin[j] = 0;
                 PLAYER(i)->timetaken[j] = 0;
-                PLAYER(i)->bGreenInReg[j] = 0;
-                PLAYER(i)->bFairwayHit[j] = 0;
+                PLAYER(i)->gir[j] = 0;
+                PLAYER(i)->fairways[j] = 0;
             }
             PLAYER(i)->playoffrelscore = 0;
-            PLAYER(i)->nLongestDrive = 0;
-            PLAYER(i)->nLongestPutt = 0;
+            PLAYER(i)->longestdrive = 0;
+            PLAYER(i)->longestputt = 0;
             PLAYER(i)->roundEventFlag = 0;
         }
         gpGame->bInPlayoff = 1;
@@ -289,17 +289,17 @@ u8 GameModeMatch_GoToPlayoff(u8 predict) {
 }
 
 // Scores the hole: the player who holed out in fewer strokes wins it, and a tie halves it. In this
-// mode nModePoints marks a hole won.
+// mode modepoints marks a hole won.
 void GameModeMatch_EndHole(void) {
     if (Player_IsHoled(0) &&
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] < gPlayers[1].nStrokes[Game_CurHoleIndex()]) {
-        gPlayers[0].nModePoints[Game_CurHoleIndex()] = 1;
-        gPlayers[0].nHolesWon++;
+        gPlayers[0].strokes[Game_CurHoleIndex()] < gPlayers[1].strokes[Game_CurHoleIndex()]) {
+        gPlayers[0].modepoints[Game_CurHoleIndex()] = 1;
+        gPlayers[0].matchwins++;
     }
     if (Player_IsHoled(1) &&
-        gPlayers[1].nStrokes[Game_CurHoleIndex()] < gPlayers[0].nStrokes[Game_CurHoleIndex()]) {
-        gPlayers[1].nModePoints[Game_CurHoleIndex()] = 1;
-        gPlayers[1].nHolesWon++;
+        gPlayers[1].strokes[Game_CurHoleIndex()] < gPlayers[0].strokes[Game_CurHoleIndex()]) {
+        gPlayers[1].modepoints[Game_CurHoleIndex()] = 1;
+        gPlayers[1].matchwins++;
     }
 }
 
@@ -320,18 +320,18 @@ static void GameModeMatch_EndGame(void) {
         default:
             return;
         }
-        if (gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
-            pointsAhead = gPlayers[0].nHolesWon - gPlayers[1].nHolesWon;
+        if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
+            pointsAhead = gPlayers[0].matchwins - gPlayers[1].matchwins;
             winner = 0;
             loser = 1;
         } else {
-            pointsAhead = gPlayers[1].nHolesWon - gPlayers[0].nHolesWon;
+            pointsAhead = gPlayers[1].matchwins - gPlayers[0].matchwins;
             winner = 1;
             loser = 0;
         }
         totalearned = GM_Earnings_GetStrokeWinnings(winner, loser, pointsAhead, &baseearned);
         if (!Player_IsCPU(winner)) {
-            userID = gPlayers[winner].nIndex;
+            userID = gPlayers[winner].PlayerID;
             if (gpSaveData[userID].bActive) {
                 EASBio_SetCurrentGameWon(1);
                 if (totalearned) {

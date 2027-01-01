@@ -130,7 +130,7 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
     int n;
     u8 bFirst = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->strokes[Game_CurHoleIndex()] != 0) {
             bFirst = 0;
         }
     }

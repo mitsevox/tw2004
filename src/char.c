@@ -1411,7 +1411,7 @@ static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     SKA_PackName(&uGlove, "Glove");
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, &uGlove, 1);
     if (gCharTexStreamedPlayer >= 0) {
-        Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pChar, gCharTexStreamedPlayer);
+        Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pCharacterAnim, gCharTexStreamedPlayer);
     }
     DynTex_BeginAsyncLoading(pModel);
 }
@@ -1512,11 +1512,11 @@ static void CharacterTex_PreHoleInit(void) {
     gCharTexStreamedPlayer = -1;
     if (gSession.nNumPlayers > 2) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            CharacterTex_PreReleasePoolEntries(gPlayers[i].pChar);
-            CharacterTex_ReleasePoolEntries(gPlayers[i].pChar);
+            CharacterTex_PreReleasePoolEntries(gPlayers[i].pCharacterAnim);
+            CharacterTex_ReleasePoolEntries(gPlayers[i].pCharacterAnim);
         }
         i = gpGame->pfnGetHonors(PLAYER_NONE);
-        pChar = gPlayers[i].pChar;
+        pChar = gPlayers[i].pCharacterAnim;
         CharacterTex_TakePoolEntries(pChar);
         Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                         Character_EndLoadTexturesCallbackIG);
@@ -1538,16 +1538,17 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
     Character* pQueued;
 
     if (gSession.nNumPlayers > 2) {
-        gPlayers[nPlayer].pChar->uCharFlags &= ~0x40;
+        gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~0x40;
         DL_vWaitForEndOfDrawing();
-        pChar = gPlayers[nPlayer].pChar;
+        pChar = gPlayers[nPlayer].pCharacterAnim;
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            if (i != nPlayer && gPlayers[i].pChar->apDynTex[gPlayers[i].pChar->nCurDynTex] != NULL &&
-                gPlayers[i].pChar != gCharDynTexPool.pLoadingChar) {
-                CharacterTex_PreReleasePoolEntries(gPlayers[i].pChar);
-                CharacterTex_ReleasePoolEntries(gPlayers[i].pChar);
-                gPlayers[i].pChar->bTexLoaded = 0;
-                gPlayers[i].pChar->uCharFlags |= 0x40;
+            if (i != nPlayer && gPlayers[i].pCharacterAnim->apDynTex[gPlayers[i].pCharacterAnim->nCurDynTex]
+                != NULL &&
+                gPlayers[i].pCharacterAnim != gCharDynTexPool.pLoadingChar) {
+                CharacterTex_PreReleasePoolEntries(gPlayers[i].pCharacterAnim);
+                CharacterTex_ReleasePoolEntries(gPlayers[i].pCharacterAnim);
+                gPlayers[i].pCharacterAnim->bTexLoaded = 0;
+                gPlayers[i].pCharacterAnim->uCharFlags |= 0x40;
             }
         }
         if (!pChar->bTexLoaded) {
@@ -1570,7 +1571,7 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
         }
         i = GM_GetSecondHonors();
         if (i < gSession.nNumPlayers) {
-            pChar = gPlayers[i].pChar;
+            pChar = gPlayers[i].pCharacterAnim;
             if (!pChar->bTexLoaded && pChar != gCharDynTexPool.pLoadingChar) {
                 DynTex_WaitEndOfTextureLoad();
                 CharacterTex_TakePoolEntries(pChar);
@@ -1637,10 +1638,10 @@ void Character_ReopenTextureFiles(void) {
     Character* pChar;
 
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        File_Close(gPlayers[i].pChar->hFile);
+        File_Close(gPlayers[i].pCharacterAnim->hFile);
     }
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        pChar = gPlayers[i].pChar;
+        pChar = gPlayers[i].pCharacterAnim;
         sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
         pChar->hFile = File_Open(pChar->szTexFile);
     }
@@ -1659,7 +1660,7 @@ void Character_PostInit(void) {
     CharacterSkin_PostInit();
     if (gSession.nNumPlayers <= 2) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            pChar = gPlayers[i].pChar;
+            pChar = gPlayers[i].pCharacterAnim;
             CharacterTex_TakePoolEntries(pChar);
             Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                             Character_EndLoadTexturesCallbackIG);
@@ -2416,7 +2417,7 @@ void Character_FreeFEGolfers(void) {
 
 // The model id of the player's golfer.
 int Character_GetGolferModelID(int nPlayer) {
-    return gGolferTable[gSession.nGolfer[nPlayer]].nModelID;
+    return gGolferTable[gSession.nGolfer[nPlayer]].modelID;
 }
 
 // Whether the player's golfer is a created one (golfer table slots FIRST_CREATED_GOLFER on).
@@ -2463,7 +2464,7 @@ static void Character_SelectShotType(Character* pChar, int nShotType) {
 // (Character_AlignShotWithTarget with both flags).
 void Character_InitNewClubAndShotType(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
-    Character* pChar = pPlayer->pChar;
+    Character* pChar = pPlayer->pCharacterAnim;
     int nPrevShotKind = pChar->nShotKind;
     int nPrevClub;
 
@@ -2527,7 +2528,7 @@ void Character_SetEmotion(Character* pChar, int nStyle) {
 // bInitIK (bit 8, set or cleared) has it also take its stance and leg IK; bResetPos (bit 0x200,
 // only set) has the ground under its feet sampled again.
 void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK) {
-    Character* pChar = gPlayers[nPlayer].pChar;
+    Character* pChar = gPlayers[nPlayer].pCharacterAnim;
     pChar->uCharFlags |= 4;
     if (bInitIK) {
         pChar->uCharFlags |= 8;
@@ -2934,7 +2935,7 @@ void Character_UpdateClothesIG(void) {
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateIG[i]) {
             DL_vWaitForEndOfDrawing();
-            pChar = gPlayers[i].pChar;
+            pChar = gPlayers[i].pCharacterAnim;
             Character_SetClubsAndClothes(pChar, i);
             Character_CopySkinChoices1To0(pChar);
             for (j = 0; j < pChar->nSkins; j++) {
@@ -2987,7 +2988,7 @@ static void Character_ResetBlenders(Character* pChar) {
 // (gCharTexStreamedPlayer), it is also flagged to be dressed again
 // (Character_RequestClothesUpdateIG).
 void Character_PrepareForRendering(int nPlayer) {
-    gPlayers[nPlayer].pChar->uCharFlags &= ~0x40;
+    gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~0x40;
     CharacterSkin_LoadOnlyPlayer(nPlayer);
     CharacterTex_StartStreamingPlayers(nPlayer);
     if (!gSession.nSplitScreen && gCharTexStreamedPlayer != nPlayer) {
@@ -3273,7 +3274,7 @@ void Character_ResetTimeScalesOnCombo(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (SpeedGolf_IsStartXYHeld(i)) {
-            SKATime_SetTimeScale(gPlayers[i].pChar->anim, 1.0f);
+            SKATime_SetTimeScale(gPlayers[i].pCharacterAnim->anim, 1.0f);
         }
     }
 }

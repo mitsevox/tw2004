@@ -74,7 +74,7 @@ u8 ComicCam_UpdateComicCam(View* pView, int nPlayer, f32 fFrameTime) {
     VM_SViewport* pRect;
     ComicPanel* pPanel = &gpComicCam->aPanel[gpComicCam->nPanel];
 
-    pRect = RC_spGetRenderCtxViewport(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]));
+    pRect = RC_spGetRenderCtxViewport(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]));
     if (gSession.nPaused != 0) {
         gpComicCam->nBackdropFrames = -2;
     }
@@ -202,13 +202,15 @@ static u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
 
     switch (pPanel->nEndKind) {
     case 0:
-        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pChar, 1) < gPlayers[nPlayer].pChar->fAnimTime);
+        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 1)
+                    < gPlayers[nPlayer].pCharacterAnim->fAnimTime);
         if (!bBefore) {
             return 1;
         }
         return 0;
     case 1:
-        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->fAnimTime);
+        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 2)
+                    < gPlayers[nPlayer].pCharacterAnim->fAnimTime);
         if (!bBefore) {
             return 1;
         }
@@ -413,7 +415,8 @@ static u8 ComicCam_IsComicCamOver(VM_SViewport* pRect, int nPlayer) {
     case 0:
         return gpComicCam->bDone != 0;
     case 1:
-        if (0.5f + Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->fAnimTime) {
+        if (0.5f + Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 2)
+            < gPlayers[nPlayer].pCharacterAnim->fAnimTime) {
             if (0.0f == pRect->fLeft && 0.0f == pRect->fTop && 1.0f == pRect->fWidth
                 && 1.0f == pRect->fHeight) {
                 return 1;
@@ -480,8 +483,8 @@ static void ComicCam_CheckForCameraSwitch(View* pView, int nPlayer) {
 // Has the comic camera's golfer passed animation tag 2 (the ball hit)? GameEffects_AdjustTimeRate
 // asks.
 u8 ComicCam_HasBallBeenHit(void) {
-    u8 bBefore = !(Character_GetTagTime(gPlayers[gpComicCam->nPlayer].pChar, 2) <
-                   gPlayers[gpComicCam->nPlayer].pChar->fAnimTime);
+    u8 bBefore = !(Character_GetTagTime(gPlayers[gpComicCam->nPlayer].pCharacterAnim, 2) <
+                   gPlayers[gpComicCam->nPlayer].pCharacterAnim->fAnimTime);
 
     if (!bBefore) {
         return 1;

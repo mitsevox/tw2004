@@ -416,7 +416,7 @@ void StaticCam_GetFlybyInformation(CameraScriptSettings_t* settings, int nRoute,
     StaticCam_SetupFlybyCameraPointers(pCurCamera, &pPrevCamera, &pNextCamera, &pNextNextCamera);
     LLMath_CopyVec(position, origPos);
     *fov = CA_fGetCameraFieldOfView(
-        RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[ePlayerID].nView[0])));
+        RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])));
     if (0.0f == idealDist) {
         CamScript_SplineCamerasByPositionAndLook(pPrevCamera->vPos, pCurCamera->vPos, pNextCamera->vPos,
                                                  pNextNextCamera->vPos, pPrevCamera->vLook, pCurCamera->vLook,

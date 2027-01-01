@@ -107,18 +107,18 @@ static int GameModeAlternateShot_TeamBestPossibleScore(int nTeam) {
     if (nTeam == 0) {
         a = 0;
     }
-    if (gPlayers[a].nStrokes[nHole] + 1 < 9) {
-        n = gPlayers[a].nStrokes[nHole] + 1;
+    if (gPlayers[a].strokes[nHole] + 1 < 9) {
+        n = gPlayers[a].strokes[nHole] + 1;
     } else {
         n = 9;
     }
     if (Player_IsHoled(a)) {
-        n = n <= gPlayers[a].nStrokes[nHole] ? n : gPlayers[a].nStrokes[nHole];
+        n = n <= gPlayers[a].strokes[nHole] ? n : gPlayers[a].strokes[nHole];
     }
     return n;
 }
 
-// The holes team nTeam has won in the match: both partners' nHolesWon
+// The holes team nTeam has won in the match: both partners' matchwins
 // (GameModeAlternateShot_EndHole credits the first).
 static int GameModeAlternateShot_TeamMatchWins(int nTeam) {
     int nHole = Game_CurHoleIndex();
@@ -132,7 +132,7 @@ static int GameModeAlternateShot_TeamMatchWins(int nTeam) {
     if (nTeam == 0) {
         b = 1;
     }
-    return gPlayers[a].nHolesWon + gPlayers[b].nHolesWon;
+    return gPlayers[a].matchwins + gPlayers[b].matchwins;
 }
 
 // Whoever plays next (the mode's honors) gets ready, the others wait.
@@ -171,8 +171,8 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
     nLead = 0;
     for (h = 0; h < Game_CurHoleIndex(); h++) {
         if (gpGame->bHoleSelected[h]) {
-            int a = gPlayers[0].nModePoints[h] + gPlayers[1].nModePoints[h];
-            int b = gPlayers[2].nModePoints[h] + gPlayers[3].nModePoints[h];
+            int a = gPlayers[0].modepoints[h] + gPlayers[1].modepoints[h];
+            int b = gPlayers[2].modepoints[h] + gPlayers[3].modepoints[h];
             if (a > b) {
                 w = 0;
             } else if (b > a) {
@@ -243,9 +243,9 @@ static void GameModeAlternateShot_EndGolferTurn(int nPlayer) {
     int nPartner = GameModeAlternateShot_GetPartner(nPlayer);
     int nTeam;
     Mem_cpy(&gPlayers[nPartner].ball, &gPlayers[nPlayer].ball, sizeof(Ball));
-    gPlayers[nPartner].bPenaltyShot = gPlayers[nPlayer].bPenaltyShot;
+    gPlayers[nPartner].lastShotOB = gPlayers[nPlayer].lastShotOB;
     gPlayers[nPartner].ball.nPlayer = nPartner;
-    gPlayers[nPartner].nStrokes[Game_CurHoleIndex()] = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    gPlayers[nPartner].strokes[Game_CurHoleIndex()] = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
     nTeam = GetGamePlayerTeam(nPlayer);
     gAltShotTeamHonors[nTeam] = 1 - gAltShotTeamHonors[nTeam];
 }
@@ -300,17 +300,17 @@ static u8 GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck) {
 #define CLEAR_ROUNDS(P)                             \
     for (i = 0; i < gNumPlayersSetUp; i++) {        \
         for (h = 0; h < 18; h++) {                  \
-            P(i)->nStrokes[h] = 0;                  \
-            P(i)->nPutts[h] = 0;                    \
-            P(i)->nModePoints[h] = 0;               \
-            P(i)->nSkinsWon[h] = 0;                      \
+            P(i)->strokes[h] = 0;                  \
+            P(i)->putts[h] = 0;                    \
+            P(i)->modepoints[h] = 0;               \
+            P(i)->skinwin[h] = 0;                      \
             P(i)->timetaken[h] = 0;                      \
-            P(i)->bGreenInReg[h] = 0;                      \
-            P(i)->bFairwayHit[h] = 0;                      \
+            P(i)->gir[h] = 0;                      \
+            P(i)->fairways[h] = 0;                      \
         }                                           \
         P(i)->playoffrelscore = 0;                             \
-        P(i)->nLongestDrive = 0;                             \
-        P(i)->nLongestPutt = 0;                             \
+        P(i)->longestdrive = 0;                             \
+        P(i)->longestputt = 0;                             \
         P(i)->roundEventFlag = 0;                             \
     }
 
@@ -385,20 +385,20 @@ static u8 GameModeAlternateShot_GoToPlayoff(u8 bCheck) {
 }
 
 // The hole is scored: a team that holed out with a better score than the other can still make wins
-// it (nModePoints and nHolesWon on its first player, 0 or 2). Then both teams' turn flags are set
+// it (modepoints and matchwins on its first player, 0 or 2). Then both teams' turn flags are set
 // from this hole's number: after an odd-numbered hole (1, 3, ...) the second partners (1 and 3) tee
 // off next, after an even-numbered one the first partners (0 and 2).
 static void GameModeAlternateShot_EndHole(void) {
     int nHole = Game_CurHoleIndex();
     if (GameModeAlternateShot_TeamDone(0) &&
         GameModeAlternateShot_TeamBestPossibleScore(0) < GameModeAlternateShot_TeamBestPossibleScore(1)) {
-        gPlayers[0].nModePoints[nHole] = 1;
-        gPlayers[0].nHolesWon++;
+        gPlayers[0].modepoints[nHole] = 1;
+        gPlayers[0].matchwins++;
     }
     if (GameModeAlternateShot_TeamDone(1) &&
         GameModeAlternateShot_TeamBestPossibleScore(1) < GameModeAlternateShot_TeamBestPossibleScore(0)) {
-        gPlayers[2].nModePoints[nHole] = 1;
-        gPlayers[2].nHolesWon++;
+        gPlayers[2].modepoints[nHole] = 1;
+        gPlayers[2].matchwins++;
     }
     gAltShotTeamHonors[0] = gAltShotTeamHonors[1] = 1 - (nHole & 1);
 }
@@ -429,11 +429,11 @@ static void GameModeAlternateShot_EndGame(void) {
         if (GameModeAlternateShot_TeamMatchWins(0) > GameModeAlternateShot_TeamMatchWins(1)) {
             nWinner = 0;
             nLoser = 1;
-            nMargin = gPlayers[0].nHolesWon - gPlayers[2].nHolesWon;
+            nMargin = gPlayers[0].matchwins - gPlayers[2].matchwins;
         } else {
             nWinner = 1;
             nLoser = 0;
-            nMargin = gPlayers[2].nHolesWon - gPlayers[0].nHolesWon;
+            nMargin = gPlayers[2].matchwins - gPlayers[0].matchwins;
         }
         nMoney = GM_Earnings_GetStrokeWinningsTeam(nWinner, nLoser, nMargin, &nPrize);
         if (Team_IsAllHuman(nWinner)) {
@@ -443,7 +443,7 @@ static void GameModeAlternateShot_EndGame(void) {
             }
             for (k = 0, i = nFirst; k < 2; k++, i++) {
                 p = PLAYER(i);
-                nProfile = p->nIndex;
+                nProfile = p->PlayerID;
                 if (gpSaveData[nProfile].bActive) {
                     EASBio_SetCurrentGameWon(1);
                     if (nMoney) {

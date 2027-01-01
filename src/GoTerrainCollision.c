@@ -508,7 +508,7 @@ u8 Ter_CheckObjectAndHazardObstruction(f32* position, f32 obstructionDistance, u
 // around the ball are searched, 8 points a ring (only the first of them from SURFCLASS_WATER_e),
 // for a drop (a preferred one with bUsePreferredLies) on the ball's surface class, else a nearer
 // spot (see docs/game/ea-bugs.md). Returns 0 when the spot is where the shot started (x, z), or,
-// with bRevertToTee and the shot played from the tee (Pos at vTeePos), when it is within 50
+// with bRevertToTee and the shot played from the tee (Pos at TeePosn), when it is within 50
 // yards of the tee.
 u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee, f32* dropPosition) {
     f32 angle;
@@ -594,8 +594,8 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
     }
 done:
     if (pPlayer->ball.vStart[0] == dropPosition[0] && pPlayer->ball.vStart[2] == dropPosition[2]) return 0;
-    if (bRevertToTee && pPlayer->vTeePos[0] == pPlayer->Pos[0] && pPlayer->vTeePos[2] == pPlayer->Pos[2]
-        && LLMath_SquareDistanceBetween3(dropPosition, pPlayer->vTeePos) < 2500.0f) {
+    if (bRevertToTee && pPlayer->TeePosn[0] == pPlayer->Pos[0] && pPlayer->TeePosn[2] == pPlayer->Pos[2]
+        && LLMath_SquareDistanceBetween3(dropPosition, pPlayer->TeePosn) < 2500.0f) {
         return 0;
     }
     return 1;
@@ -1428,7 +1428,7 @@ u8 Ter_CheckForPinCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fP
     const f32 pinRadiusSqr = 0.00077160494f;    // (1 inch)^2 in square yards
 
     if (playerID < 0) return 0;
-    if (ViewController_GetIndexedViewController(gPlayers[playerID].nView[0])->bFlagOut) return 0;
+    if (ViewController_GetIndexedViewController(gPlayers[playerID].viewControllerID[0])->bFlagOut) return 0;
     // the segment relative to the pin
     vFrom[0] = fPoint0[0] - pTerrainData->pin[Game_CurrentPinSet()].x;
     vFrom[1] = fPoint0[1] - pTerrainData->pin[Game_CurrentPinSet()].y;

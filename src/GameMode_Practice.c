@@ -132,7 +132,8 @@ static void GameModePractice_EndTurnEndHoleNotGame(int PlayerID) {
 static void GameModePractice_InitCamera(void) {
     f32 fadeColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     GOLFERSTATE_Set(GS_PLACE_BALL, 0);
-    CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[0].nView[0]), 0.5f, fadeColor);
+    CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]), 0.5f,
+                            fadeColor);
 }
 
 // Each frame while the ball is being placed (STATEFUNC_PlaceBallUpdate): the main stick moves the
@@ -140,25 +141,25 @@ static void GameModePractice_InitCamera(void) {
 // (96 to 160) to about 1 or -1 at full tilt. In the dead zone the last value stays, for
 // PlaceBall_UpdateMomentums to ease back to 0.
 void GameModePractice_ReadPlaceBallSticks(int nPlayer) {
-    Controller_StickInfo* pStickInfo = Input_sGetStickInfo(gPlayers[nPlayer].nController);
+    Controller_StickInfo* pStickInfo = Input_sGetStickInfo(gPlayers[nPlayer].Controller);
     if (pStickInfo) {
         if (pStickInfo->nStickY < 96.0f) {
-            gPlayers[nPlayer].fMomentumZ = (96.0f - pStickInfo->nStickY) / 96.0f;
+            gPlayers[nPlayer].BPZdistanceTargetMomentum = (96.0f - pStickInfo->nStickY) / 96.0f;
         }
         if (pStickInfo->nStickY > 160.0f) {
-            gPlayers[nPlayer].fMomentumZ = (160.0f - pStickInfo->nStickY) / 96.0f;
+            gPlayers[nPlayer].BPZdistanceTargetMomentum = (160.0f - pStickInfo->nStickY) / 96.0f;
         }
         if (pStickInfo->nStickX < 96.0f) {
-            gPlayers[nPlayer].fMomentumX = (96.0f - pStickInfo->nStickX) / 96.0f;
+            gPlayers[nPlayer].BPXdistanceTargetMomentum = (96.0f - pStickInfo->nStickX) / 96.0f;
         }
         if (pStickInfo->nStickX > 160.0f) {
-            gPlayers[nPlayer].fMomentumX = (160.0f - pStickInfo->nStickX) / 96.0f;
+            gPlayers[nPlayer].BPXdistanceTargetMomentum = (160.0f - pStickInfo->nStickX) / 96.0f;
         }
         if (pStickInfo->nSubStickX < 96.0f) {
-            gPlayers[nPlayer].fMomentumTurn = -(96.0f - pStickInfo->nSubStickX) / 96.0f;
+            gPlayers[nPlayer].BProtationTargetMomentum = -(96.0f - pStickInfo->nSubStickX) / 96.0f;
         }
         if (pStickInfo->nSubStickX > 160.0f) {
-            gPlayers[nPlayer].fMomentumTurn = -(160.0f - pStickInfo->nSubStickX) / 96.0f;
+            gPlayers[nPlayer].BProtationTargetMomentum = -(160.0f - pStickInfo->nSubStickX) / 96.0f;
         }
     }
 }

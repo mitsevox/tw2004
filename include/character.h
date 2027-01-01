@@ -1,5 +1,5 @@
 // character.h: the golfer's character object, the animated golfer on screen, its skeleton and
-// animation state, and the functions that take one. Player.pChar points at the player's.
+// animation state, and the functions that take one. Player.pCharacterAnim points at the player's.
 
 #ifndef CHARACTER_H
 #define CHARACTER_H

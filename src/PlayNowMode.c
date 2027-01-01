@@ -218,8 +218,8 @@ void PlayNow_StartChallenge(void) {
     gPlayNowSavedOptionC = gSession.options.nWeather;
     gPlayNowSavedWind = gSession.options.nWind;
     GM_ClearDataForNewGame();
-    if (gpSaveData[gPlayers[0].nIndex].bActive) {
-        gpSaveData[gPlayers[0].nIndex].bChanged = 1;
+    if (gpSaveData[gPlayers[0].PlayerID].bActive) {
+        gpSaveData[gPlayers[0].PlayerID].bChanged = 1;
     }
     GM_SetModeType(gChallengeList[gCurChallenge].nMode);
     gPlayNowChallengeRunning = 1;
@@ -294,13 +294,13 @@ void PlayNow_StartChallenge(void) {
     switch (gChallengeList[gCurChallenge].nTargetKind) {
     case 0:
         for (h = 0; h < Game_CurHoleIndex(); h++) {
-            gPlayers[0].nStrokes[h] = 0;
+            gPlayers[0].strokes[h] = 0;
         }
         break;
     case 1:
         if (gChallengeList[gCurChallenge].nType == 0) {
             for (h = 0; h < Game_CurHoleIndex(); h++) {
-                gPlayers[0].nStrokes[h] = 0;
+                gPlayers[0].strokes[h] = 0;
             }
             nPar = 0;
             nHoles = 0;
@@ -308,22 +308,22 @@ void PlayNow_StartChallenge(void) {
         } else {
             nSum0 = 0;
             for (h = 0; h < Game_CurHoleIndex(); h++) {
-                gPlayers[0].nStrokes[h] = GM_GetHoleIndexPar(h);
-                nSum0 += gPlayers[0].nStrokes[h];
+                gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
+                nSum0 += gPlayers[0].strokes[h];
             }
             nDiff = gChallengeList[gCurChallenge].nTargetBase - nSum0;
             while (nDiff != 0) {
                 h = Misc_RandFunc(RANDOM_GAME) % (Game_CurHoleIndex() + 1);
                 if (nDiff < 0) {
-                    if (gPlayers[0].nStrokes[h] > GM_GetHoleIndexPar(h) - 1) {
-                        gPlayers[0].nStrokes[h]--;
+                    if (gPlayers[0].strokes[h] > GM_GetHoleIndexPar(h) - 1) {
+                        gPlayers[0].strokes[h]--;
                     }
-                } else if (gPlayers[0].nStrokes[h] < GM_GetHoleIndexPar(h) + 1) {
-                    gPlayers[0].nStrokes[h]++;
+                } else if (gPlayers[0].strokes[h] < GM_GetHoleIndexPar(h) + 1) {
+                    gPlayers[0].strokes[h]++;
                 }
                 nSum = 0;
                 for (h = 0; h < Game_CurHoleIndex(); h++) {
-                    nSum += gPlayers[0].nStrokes[h];
+                    nSum += gPlayers[0].strokes[h];
                 }
                 nDiff = gChallengeList[gCurChallenge].nTargetBase - nSum;
             }
@@ -332,7 +332,7 @@ void PlayNow_StartChallenge(void) {
     case 2:
         if (gChallengeList[gCurChallenge].nType == 0) {
             for (h = 0; h < Game_CurHoleIndex(); h++) {
-                gPlayers[0].nStrokes[h] = 0;
+                gPlayers[0].strokes[h] = 0;
             }
             nPar = 0;
             nHoles = 1;
@@ -340,22 +340,22 @@ void PlayNow_StartChallenge(void) {
         } else {
             nSum0 = 0;
             for (h = 0; h < Game_CurHoleIndex(); h++) {
-                gPlayers[0].nStrokes[h] = GM_GetHoleIndexPar(h);
-                nSum0 += gPlayers[0].nStrokes[h];
+                gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
+                nSum0 += gPlayers[0].strokes[h];
             }
             nDiff = gChallengeList[gCurChallenge].nTargetBase;
             while (nDiff != 0) {
                 h = Misc_RandFunc(RANDOM_GAME) % (Game_CurHoleIndex() + 1);
                 if (nDiff < 0) {
-                    if (gPlayers[0].nStrokes[h] > GM_GetHoleIndexPar(h) - 1) {
-                        gPlayers[0].nStrokes[h]--;
+                    if (gPlayers[0].strokes[h] > GM_GetHoleIndexPar(h) - 1) {
+                        gPlayers[0].strokes[h]--;
                     }
-                } else if (gPlayers[0].nStrokes[h] < GM_GetHoleIndexPar(h) + 1) {
-                    gPlayers[0].nStrokes[h]++;
+                } else if (gPlayers[0].strokes[h] < GM_GetHoleIndexPar(h) + 1) {
+                    gPlayers[0].strokes[h]++;
                 }
                 nSum = 0;
                 for (h = 0; h < Game_CurHoleIndex(); h++) {
-                    nSum += gPlayers[0].nStrokes[h];
+                    nSum += gPlayers[0].strokes[h];
                 }
                 nDiff = gChallengeList[gCurChallenge].nTargetBase - (nSum - nSum0);
             }
@@ -363,17 +363,17 @@ void PlayNow_StartChallenge(void) {
         break;
     case 3:
         for (h = 0; h < Game_CurHoleIndex(); h++) {
-            gPlayers[0].nStrokes[h] = GM_GetHoleIndexPar(h) - 1;
+            gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h) - 1;
         }
         break;
     case 4:
         for (h = 0; h < Game_CurHoleIndex(); h++) {
-            gPlayers[0].nStrokes[h] = GM_GetHoleIndexPar(h);
+            gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
         }
         break;
     case 5:
         for (h = 0; h < Game_CurHoleIndex(); h++) {
-            gPlayers[0].nStrokes[h] = GM_GetHoleIndexPar(h) + 1;
+            gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h) + 1;
         }
         break;
     case 7:
@@ -382,40 +382,40 @@ void PlayNow_StartChallenge(void) {
             while (nDiff != 0) {
                 h = Misc_RandFunc(RANDOM_GAME) % (Game_CurHoleIndex() + 1);
                 if (nDiff < 0) {
-                    if (gPlayers[0].nModePoints[h] == 0 && gPlayers[1].nModePoints[h] == 0) {
+                    if (gPlayers[0].modepoints[h] == 0 && gPlayers[1].modepoints[h] == 0) {
                         nDiff++;
-                        gPlayers[1].nModePoints[h] = 1;
-                        gPlayers[1].nHolesWon++;
+                        gPlayers[1].modepoints[h] = 1;
+                        gPlayers[1].matchwins++;
                     }
-                } else if (gPlayers[0].nModePoints[h] == 0 && gPlayers[1].nModePoints[h] == 0) {
+                } else if (gPlayers[0].modepoints[h] == 0 && gPlayers[1].modepoints[h] == 0) {
                     nDiff--;
-                    gPlayers[0].nModePoints[h] = 1;
-                    gPlayers[0].nHolesWon++;
+                    gPlayers[0].modepoints[h] = 1;
+                    gPlayers[0].matchwins++;
                 }
             }
         }
         if (gpGame->nScoringType == GM_SCORING_STROKES) {
             nSum0 = 0;
             for (h = 0; h < Game_CurHoleIndex(); h++) {
-                gPlayers[0].nStrokes[h] = GM_GetHoleIndexPar(h);
-                nSum0 += gPlayers[0].nStrokes[h];
+                gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
+                nSum0 += gPlayers[0].strokes[h];
                 for (i = 1; i < gNumPlayersSetUp; i++) {
-                    gPlayers[(u32)i].nStrokes[h] = GM_GetHoleIndexPar(h);
+                    gPlayers[(u32)i].strokes[h] = GM_GetHoleIndexPar(h);
                 }
             }
             nDiff = gChallengeList[gCurChallenge].nTargetBase;
             while (nDiff != 0) {
                 i = Misc_RandFunc(RANDOM_GAME) % (Game_CurHoleIndex() + 1);
                 if (nDiff < 0) {
-                    if (gPlayers[0].nStrokes[i] > GM_GetHoleIndexPar(i) - 1) {
-                        gPlayers[0].nStrokes[i]--;
+                    if (gPlayers[0].strokes[i] > GM_GetHoleIndexPar(i) - 1) {
+                        gPlayers[0].strokes[i]--;
                     }
-                } else if (gPlayers[0].nStrokes[i] < GM_GetHoleIndexPar(i) + 1) {
-                    gPlayers[0].nStrokes[i]++;
+                } else if (gPlayers[0].strokes[i] < GM_GetHoleIndexPar(i) + 1) {
+                    gPlayers[0].strokes[i]++;
                 }
                 nSum = 0;
                 for (h = 0; h < Game_CurHoleIndex(); h++) {
-                    nSum += gPlayers[0].nStrokes[h];
+                    nSum += gPlayers[0].strokes[h];
                 }
                 nDiff = gChallengeList[gCurChallenge].nTargetBase - (nSum - nSum0);
             }
@@ -424,23 +424,23 @@ void PlayNow_StartChallenge(void) {
     }
     switch (gChallengeList[gCurChallenge].nHoleKind) {
     case 0:
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] = 0;
+        gPlayers[0].strokes[Game_CurHoleIndex()] = 0;
         break;
     case 1:
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] = gChallengeList[gCurChallenge].nHoleExtra;
+        gPlayers[0].strokes[Game_CurHoleIndex()] = gChallengeList[gCurChallenge].nHoleExtra;
         break;
     case 2:
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] = gChallengeList[gCurChallenge].nHoleExtra
+        gPlayers[0].strokes[Game_CurHoleIndex()] = gChallengeList[gCurChallenge].nHoleExtra
                 + GM_GetCurrentHolePar();
         break;
     case 3:
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] = GM_GetCurrentHolePar() - 1;
+        gPlayers[0].strokes[Game_CurHoleIndex()] = GM_GetCurrentHolePar() - 1;
         break;
     case 4:
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] = GM_GetCurrentHolePar();
+        gPlayers[0].strokes[Game_CurHoleIndex()] = GM_GetCurrentHolePar();
         break;
     case 5:
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] = GM_GetCurrentHolePar() + 1;
+        gPlayers[0].strokes[Game_CurHoleIndex()] = GM_GetCurrentHolePar() + 1;
         break;
     }
     if (gChallengeList[gCurChallenge].bForceWeather) {
@@ -508,7 +508,7 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
         nStrokes = 0;
         for (h = 0; h < 18; h++) {
             if (gpGame->bHoleSelected[h]) {
-                nStrokes += gPlayers[0].nStrokes[h];
+                nStrokes += gPlayers[0].strokes[h];
                 gPlayNowGroupPar += GM_GetHoleIndexPar(h);
                 gPlayNowGroupHoles++;
                 gPlayNowGroupTime += gPlayers[0].timetaken[h];
@@ -540,7 +540,7 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
 
 // The current challenge's hole setup (PlayNow_HoleStart): with bPlaceBall, player 0's ball starts
 // at the challenge's spot (gPlayNowBallSpots), dropped to the ground; a nonzero nClubBits replaces
-// player 0's bag (uBagMask): bag bit 25 always, challenge bit 0 gives bag bit 0, bits 1..14 bag
+// player 0's bag (clubAvailable): bag bit 25 always, challenge bit 0 gives bag bit 0, bits 1..14 bag
 // bits 6..19, bit 15 bag bit 21 and bit 16 bag bit 23; with bForceWeather the weather amount
 // fWeatherAmount is forced (PlayNow_ForceWeather).
 static void PlayNow_ApplyChallengeSetup(void) {
@@ -555,57 +555,57 @@ static void PlayNow_ApplyChallengeSetup(void) {
         LLMath_CopyVec(v, gPlayers[0].Pos);
     }
     if (gChallengeList[gCurChallenge].nClubBits) {
-        gPlayers[0].golfer.uBagMask = 0x2000000;
+        gPlayers[0].data.clubAvailable = 0x2000000;
         if (gChallengeList[gCurChallenge].nClubBits & 1) {
-            gPlayers[0].golfer.uBagMask |= 0x1;
+            gPlayers[0].data.clubAvailable |= 0x1;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 2) {
-            gPlayers[0].golfer.uBagMask |= 0x40;
+            gPlayers[0].data.clubAvailable |= 0x40;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 4) {
-            gPlayers[0].golfer.uBagMask |= 0x80;
+            gPlayers[0].data.clubAvailable |= 0x80;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 8) {
-            gPlayers[0].golfer.uBagMask |= 0x100;
+            gPlayers[0].data.clubAvailable |= 0x100;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x10) {
-            gPlayers[0].golfer.uBagMask |= 0x200;
+            gPlayers[0].data.clubAvailable |= 0x200;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x20) {
-            gPlayers[0].golfer.uBagMask |= 0x400;
+            gPlayers[0].data.clubAvailable |= 0x400;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x40) {
-            gPlayers[0].golfer.uBagMask |= 0x800;
+            gPlayers[0].data.clubAvailable |= 0x800;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x80) {
-            gPlayers[0].golfer.uBagMask |= 0x1000;
+            gPlayers[0].data.clubAvailable |= 0x1000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x100) {
-            gPlayers[0].golfer.uBagMask |= 0x2000;
+            gPlayers[0].data.clubAvailable |= 0x2000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x200) {
-            gPlayers[0].golfer.uBagMask |= 0x4000;
+            gPlayers[0].data.clubAvailable |= 0x4000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x400) {
-            gPlayers[0].golfer.uBagMask |= 0x8000;
+            gPlayers[0].data.clubAvailable |= 0x8000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x800) {
-            gPlayers[0].golfer.uBagMask |= 0x10000;
+            gPlayers[0].data.clubAvailable |= 0x10000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x1000) {
-            gPlayers[0].golfer.uBagMask |= 0x20000;
+            gPlayers[0].data.clubAvailable |= 0x20000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x2000) {
-            gPlayers[0].golfer.uBagMask |= 0x40000;
+            gPlayers[0].data.clubAvailable |= 0x40000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x4000) {
-            gPlayers[0].golfer.uBagMask |= 0x80000;
+            gPlayers[0].data.clubAvailable |= 0x80000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x8000) {
-            gPlayers[0].golfer.uBagMask |= 0x200000;
+            gPlayers[0].data.clubAvailable |= 0x200000;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x10000) {
-            gPlayers[0].golfer.uBagMask |= 0x800000;
+            gPlayers[0].data.clubAvailable |= 0x800000;
         }
     }
     if (gChallengeList[gCurChallenge].bForceWeather) {
@@ -646,9 +646,9 @@ static void PlayNow_EndGame(void) {
     if (!GM_Currently_RealtimeMode()) {
         nMedal = PlayNow_GetMedal();
         if (!GameMode4_IsEventRunning() && nMedal != 3) {
-            if (nMedal < gpSaveData[gPlayers[0].nIndex].aMedal[PlayNow_GetCurrentGroup()]) {
-                gpSaveData[gPlayers[0].nIndex].aMedal[PlayNow_GetCurrentGroup()] = nMedal;
-                gpSaveData[gPlayers[0].nIndex].aMedalDate[PlayNow_GetCurrentGroup()] = CalDate_GetToday();
+            if (nMedal < gpSaveData[gPlayers[0].PlayerID].aMedal[PlayNow_GetCurrentGroup()]) {
+                gpSaveData[gPlayers[0].PlayerID].aMedal[PlayNow_GetCurrentGroup()] = nMedal;
+                gpSaveData[gPlayers[0].PlayerID].aMedalDate[PlayNow_GetCurrentGroup()] = CalDate_GetToday();
             }
             switch (nMedal) {
             case 0:
@@ -662,7 +662,7 @@ static void PlayNow_EndGame(void) {
                 break;
             }
             PlayNow_QueueMedalMessage(nMedal);
-            nProfile = gPlayers[0].nIndex;
+            nProfile = gPlayers[0].PlayerID;
             if (gpSaveData[nProfile].bActive) {
                 nMoney = GM_Earnings_ComputeTOURCardModifiers(nReward, 0, (CourseMoneyTracking*)aOut);
                 if (nMoney) {
@@ -804,19 +804,19 @@ int PlayNow_GetMedal(void) {
                     if (PlayNow_GetCalendarFlag()) {
                         if (gpGame->bInPlayoff) {
                             nPlayoff = 2;
-                            if (gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
+                            if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
                                 nPlayoff = 1;
                             }
                             return nPlayoff;
                         }
-                        if (gPlayers[0].nHolesWon - gPlayers[1].nHolesWon >= nMark) {
+                        if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
                             return m;
                         }
                     } else if (gpGame->bInPlayoff) {
-                        if (nMark == 0 && gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
+                        if (nMark == 0 && gPlayers[0].matchwins > gPlayers[1].matchwins) {
                             return m;
                         }
-                    } else if (gPlayers[0].nHolesWon - gPlayers[1].nHolesWon >= nMark) {
+                    } else if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
                         return m;
                     }
                 }
@@ -825,7 +825,7 @@ int PlayNow_GetMedal(void) {
                         nSum = 0;
                         for (i = 0; i < 18; i++) {
                             if (gpGame->bHoleSelected[i]) {
-                                nSum += gPlayers[1].nStrokes[i];
+                                nSum += gPlayers[1].strokes[i];
                             }
                         }
                     }
@@ -837,7 +837,7 @@ int PlayNow_GetMedal(void) {
             case 8:
                 bBest = 1;
                 for (i = 1; i < gNumPlayersSetUp; i++) {
-                    if (gPlayers[0].nSkinsTotal <= PLAYER(i)->nSkinsTotal) {
+                    if (gPlayers[0].skinwins <= PLAYER(i)->skinwins) {
                         bBest = 0;
                     }
                 }
@@ -853,7 +853,7 @@ int PlayNow_GetMedal(void) {
             }
             break;
         case 1:
-            nStrokes = gPlayers[0].nStrokes[Game_CurHoleIndex()];
+            nStrokes = gPlayers[0].strokes[Game_CurHoleIndex()];
             nPar = GM_GetCurrentHolePar();
             switch (nRule) {
             case 1:
@@ -887,10 +887,10 @@ int PlayNow_GetMedal(void) {
                 }
                 break;
             case 7:
-                if (gpGame->bInPlayoff && gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
+                if (gpGame->bInPlayoff && gPlayers[0].matchwins > gPlayers[1].matchwins) {
                     return 2;
                 }
-                if (gPlayers[0].nHolesWon - gPlayers[1].nHolesWon >= nMark) {
+                if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
                     return m;
                 }
                 break;
@@ -978,7 +978,7 @@ int PlayNow_GetScoreToTarget(void) {
         if (gpGame->bInPlayoff) {
             return 0;
         }
-        return gPlayers[0].nHolesWon - gPlayers[1].nHolesWon;
+        return gPlayers[0].matchwins - gPlayers[1].matchwins;
     }
     if (GM_GetModeType() == GM_SpeedGolf_mode) {
         nScore = 0;
@@ -1011,13 +1011,13 @@ int PlayNow_GetScoreToTarget(void) {
         }
         for (h = 0; h < k + Game_CurHoleIndex(); h++) {
             if (gpGame->bHoleSelected[h]) {
-                nScore += gPlayers[0].nStrokes[h];
+                nScore += gPlayers[0].strokes[h];
             }
         }
     } else {
         for (h = 0; h < 18; h++) {
             if (gpGame->bHoleSelected[h] || gChallengeList[gCurChallenge].nTargetKind == 1) {
-                nScore += gPlayers[0].nStrokes[h];
+                nScore += gPlayers[0].strokes[h];
             }
         }
     }
@@ -1084,7 +1084,7 @@ static int PlayNow_GetChallengeTarget(int i) {
             }
             for (h = 0; h < k + Game_CurHoleIndex(); h++) {
                 if (gpGame->bHoleSelected[h]) {
-                    nTarget += gPlayers[1].nStrokes[h];
+                    nTarget += gPlayers[1].strokes[h];
                 }
             }
             break;

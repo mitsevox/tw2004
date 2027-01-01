@@ -21,8 +21,8 @@ u8  gCaddieActive;
 u8  gCaddieDone;
 u8  gNumPlayersSetUp;
 
-GolferRecord gGolferTable[34];
-GolferRecord gCurGolferRecord;
+GolferData_t gGolferTable[34];
+GolferData_t gCurGolferRecord;
 Player       gPlayers[NUM_PLAYER_SLOTS];
 
 static void Golfer_OnStatsLoaded(TStreamData* pObject);
@@ -45,7 +45,7 @@ void Caddie_Start(int nPlayer) {
         return;
     }
     Mem_cpy(&gPlayers[CADDIE_SLOT], &gPlayers[nPlayer], sizeof(Player));
-    gPlayers[CADDIE_SLOT].nController = CONTROLLER_CPU;
+    gPlayers[CADDIE_SLOT].Controller = CONTROLLER_CPU;
     AI_DefaultTarget(CADDIE_SLOT);
     gPlayers[CADDIE_SLOT].nRehearseState = 2;
     gCaddieDone   = 0;
@@ -179,20 +179,20 @@ static void Golfer_OnStatsLoaded(TStreamData* pObject) {
 static void Golfer_TableSetup(void) {
     int i, k;
     gNumPlayersSetUp = 0;
-    if ((s8)gCurGolferRecord.bAvailable != 0) {
-        Mem_cpy(&gGolferTable[FIRST_CREATED_GOLFER], &gCurGolferRecord, sizeof(GolferRecord));
+    if ((s8)gCurGolferRecord.available != 0) {
+        Mem_cpy(&gGolferTable[FIRST_CREATED_GOLFER], &gCurGolferRecord, sizeof(GolferData_t));
     }
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < NUM_GOLFERS; i++) {
             for (k = 0; k < NUM_ATTRS; k++) {
-                gGolferTable[i].attr[k] = 105;
+                gGolferTable[i].baseStats[k] = 105;
             }
-            gGolferTable[i].uBagMask = 0x02A7FC44;
+            gGolferTable[i].clubAvailable = 0x02A7FC44;
         }
     }
 }
 
-// A player's attribute. Base = the record value (attrAlt for a CPU pro in game mode 4 or with
+// A player's attribute. Base = the record value (crapStats for a CPU pro in game mode 4 or with
 // SESSION_ALT_ATTRIBUTES) plus the tier bonus; modifiers are the per-player adjustments; total,
 // both.
 s8 Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
@@ -200,12 +200,12 @@ s8 Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
     s8 nBase;
 
     if (nMode == ATTR_BASE || nMode == ATTR_TOTAL) {
-        if (Controller_IsCPU(pPlayer->nController) && pPlayer->golfer.nIndex < FIRST_CREATED_GOLFER &&
+        if (Controller_IsCPU(pPlayer->Controller) && pPlayer->data.ID < FIRST_CREATED_GOLFER &&
             (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & SESSION_ALT_ATTRIBUTES))) {
-            nBase = (s8)pPlayer->golfer.attrAlt[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]);
+            nBase = (s8)pPlayer->data.crapStats[nAttr] + Golfer_TierBonus(pPlayer->data.modLevel[nAttr]);
             nValue = nBase;
         } else {
-            nBase = (s8)pPlayer->golfer.attr[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]);
+            nBase = (s8)pPlayer->data.baseStats[nAttr] + Golfer_TierBonus(pPlayer->data.modLevel[nAttr]);
             nValue = nBase;
         }
     }
@@ -241,17 +241,17 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     Player* p = &gPlayers[nPlayer];
     s32     i;
 
-    p->nIndex = nPlayer;
-    Mem_cpy(&p->golfer, &gGolferTable[nGolfer], sizeof(GolferRecord));
-    p->golfer.nIndex = nGolfer;
+    p->PlayerID = nPlayer;
+    Mem_cpy(&p->data, &gGolferTable[nGolfer], sizeof(GolferData_t));
+    p->data.ID = nGolfer;
     if (gSession.uFlags & SESSION_FULL_BAGS) {
         uBag |= BAG_ALL;
     }
     if (uBag != 0) {
-        p->golfer.uBagMask = uBag;
+        p->data.clubAvailable = uBag;
     }
-    if (p->golfer.uBagMask == 0) {
-        p->golfer.uBagMask = BAG_DEFAULT;
+    if (p->data.clubAvailable == 0) {
+        p->data.clubAvailable = BAG_DEFAULT;
     }
     for (i = 0; i < NUM_ATTRS; i++) {
         p->modStats[i] = 0;
@@ -270,62 +270,62 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     p->targetPos[1]  = 0.0f;
     p->targetPos[2]  = 0.0f;
     p->targetPos[3]  = 0.0f;
-    Quat_IdentifyForMul(p->vOrient);
-    p->nController = nController;
-    p->bMulliganUsed = 0;
+    Quat_IdentifyForMul(p->ballRot);
+    p->Controller = nController;
+    p->mulligan = 0;
     if (gSession.nSplitScreen) {
         if (bRightSide == 0) {
             if (!ViewController_IsActive(0)) {
                 ViewController_Init(0, 0.0f, 0.0f, 0.5f, 1.0f);
             }
-            p->nView[0] = 0;
-            p->nView[1] = 0;
-            ViewController_SetActivePlayerNumber(p->nView[0], nPlayer);
-            ViewController_SetActivePlayerNumber(p->nView[1], nPlayer);
+            p->viewControllerID[0] = 0;
+            p->viewControllerID[1] = 0;
+            ViewController_SetActivePlayerNumber(p->viewControllerID[0], nPlayer);
+            ViewController_SetActivePlayerNumber(p->viewControllerID[1], nPlayer);
         } else if (bRightSide == 1) {
             if (!ViewController_IsActive(1)) {
                 ViewController_Init(1, 0.5f, 0.0f, 0.5f, 1.0f);
             }
-            p->nView[0] = 1;
-            p->nView[1] = 1;
-            ViewController_SetActivePlayerNumber(p->nView[0], nPlayer);
-            ViewController_SetActivePlayerNumber(p->nView[1], nPlayer);
+            p->viewControllerID[0] = 1;
+            p->viewControllerID[1] = 1;
+            ViewController_SetActivePlayerNumber(p->viewControllerID[0], nPlayer);
+            ViewController_SetActivePlayerNumber(p->viewControllerID[1], nPlayer);
         }
     } else {
         if (!ViewController_IsActive(0)) {
             ViewController_Init(0, 0.0f, 0.0f, 1.0f, 1.0f);
         }
-        p->nView[0] = 0;
-        ViewController_SetActivePlayerNumber(p->nView[0], nPlayer);
+        p->viewControllerID[0] = 0;
+        ViewController_SetActivePlayerNumber(p->viewControllerID[0], nPlayer);
         if (gSession.nGameType == GAMESTATE_IG_SETUP) {
             int nView;
             if (!ViewController_IsActive(2)) {
                 ViewController_Init(2, 0.0f, 0.0f, 1.0f, 1.0f);
             }
-            p->nView[1] = 2;
-            ViewController_SetActivePlayerNumber(p->nView[1], nPlayer);
-            nView = p->nView[1];
+            p->viewControllerID[1] = 2;
+            ViewController_SetActivePlayerNumber(p->viewControllerID[1], nPlayer);
+            nView = p->viewControllerID[1];
             CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, nPlayer,
                                           nView);
         } else {
-            p->nView[1] = 0;
-            ViewController_SetActivePlayerNumber(p->nView[1], nPlayer);
+            p->viewControllerID[1] = 0;
+            ViewController_SetActivePlayerNumber(p->viewControllerID[1], nPlayer);
         }
     }
-    p->pChar = gViewSlots[nPlayer].pChar;
-    if (p->pChar != NULL) {
-        p->pChar->nPlayer = nPlayer;
+    p->pCharacterAnim = gViewSlots[nPlayer].pChar;
+    if (p->pCharacterAnim != NULL) {
+        p->pCharacterAnim->nPlayer = nPlayer;
         if (gSession.nSplitScreen == 2) {
-            p->pChar->nUnreadPlayerOrder = gNumPlayersSetUp * 2;
+            p->pCharacterAnim->nUnreadPlayerOrder = gNumPlayersSetUp * 2;
         }
     }
     p->tcsInitialized = 0;
-    p->bPenaltyShot = 0;
-    p->nOBCount     = 0;
+    p->lastShotOB = 0;
+    p->OBCount      = 0;
     p->delayTime         = 0.0f;
-    p->bShotLimitExceeded = 0;
-    p->bPlanReady       = 0;
-    p->bRehearsalDone       = 0;
+    p->shotLimitExceeded = 0;
+    p->tapInCheat       = 0;
+    p->tapInFound           = 0;
     p->replayFlags = 0;
     gNumPlayersSetUp++;
 }
@@ -334,7 +334,7 @@ void Players_Reset(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         GOLFERSTATE_Kill(i);
-        PLAYER(i)->pChar = NULL;
+        PLAYER(i)->pCharacterAnim = NULL;
     }
     gNumPlayersSetUp = 0;
 }
@@ -361,7 +361,7 @@ u8 Player_IsHoledNotState23(int nPlayer) {
 // ---- small accessors ------------------------------------------------------------------------
 
 u8 Player_IsCPU(int nPlayer) {
-    return gPlayers[nPlayer].nController == CONTROLLER_CPU;
+    return gPlayers[nPlayer].Controller == CONTROLLER_CPU;
 }
 
 // Team 0 is players 0 and 1, team 1 players 2 and 3.
@@ -372,7 +372,7 @@ u8 Team_IsAllCPU(int nTeam) {
         nFirst = 0;
     }
     for (i = 0; i < 2; i++) {
-        if (gPlayers[nFirst + i].nController != CONTROLLER_CPU) return 0;
+        if (gPlayers[nFirst + i].Controller != CONTROLLER_CPU) return 0;
     }
     return 1;
 }
@@ -384,7 +384,7 @@ u8 Team_IsAllHuman(int nTeam) {
         nFirst = 0;
     }
     for (i = 0; i < 2; i++) {
-        if (gPlayers[nFirst + i].nController == CONTROLLER_CPU) return 0;
+        if (gPlayers[nFirst + i].Controller == CONTROLLER_CPU) return 0;
     }
     return 1;
 }
@@ -394,12 +394,12 @@ u8 Controller_IsCPU(int nController) {
 }
 
 u8 Player_IsController8(int nPlayer) {
-    return gPlayers[nPlayer].nController == 8;
+    return gPlayers[nPlayer].Controller == 8;
 }
 
 // Controllers 0..7 are pads; 8 is something else; 9 is the CPU.
 u8 fn_8002E868_HasPad(int nPlayer) {
-    if (gPlayers[nPlayer].nController <= 7) return 1;
+    if (gPlayers[nPlayer].Controller <= 7) return 1;
     return 0;
 }
 
@@ -408,7 +408,7 @@ u8 fn_8002E898_IsPad(int nController) {
 }
 
 u8 PLR_IsHumanPlayer(int nPlayer) {
-    if (gPlayers[nPlayer].nController <= 8) return 1;
+    if (gPlayers[nPlayer].Controller <= 8) return 1;
     return 0;
 }
 
@@ -421,8 +421,8 @@ u8 Bag_AddClub(int nPlayer, int nBit) {
     Player* p = &gPlayers[nPlayer];
     u32     uBit = 1 << nBit;
     u8      bAdded = 0;
-    if (!(p->golfer.uBagMask & uBit)) {
-        p->golfer.uBagMask |= uBit;
+    if (!(p->data.clubAvailable & uBit)) {
+        p->data.clubAvailable |= uBit;
         bAdded = 1;
     }
     return bAdded;
@@ -432,8 +432,8 @@ u8 Bag_RemoveClub(int nPlayer, int nBit) {
     Player* p = &gPlayers[nPlayer];
     u32     uBit = 1 << nBit;
     u8      bRemoved = 0;
-    if (p->golfer.uBagMask & uBit) {
-        p->golfer.uBagMask &= ~uBit;
+    if (p->data.clubAvailable & uBit) {
+        p->data.clubAvailable &= ~uBit;
         bRemoved = 1;
     }
     return bRemoved;
@@ -443,7 +443,7 @@ u8 Bag_HasClub(int nPlayer, int nBit) {
     Player* p = &gPlayers[nPlayer];
     u32     uBit = 1 << nBit;
     u8      bHas = 0;
-    if (p->golfer.uBagMask & uBit) {
+    if (p->data.clubAvailable & uBit) {
         bHas = 1;
     }
     return bHas;
@@ -454,7 +454,7 @@ int Bag_CountClubs(int nPlayer) {
     int     nCount = 0;
     int     i;
     for (i = 0; i < CLUB_MAX_e; i++) {
-        if (p->golfer.uBagMask & (1 << i)) {
+        if (p->data.clubAvailable & (1 << i)) {
             nCount++;
         }
     }
@@ -477,7 +477,7 @@ static int Golfer_TierBonus(int nTier) {
 int Golfer_FindById(int nId) {
     int i;
     for (i = 0; i < NUM_GOLFERS; i++) {
-        if (nId == gGolferTable[i].nModelID) return i;
+        if (nId == gGolferTable[i].modelID) return i;
     }
     return -1;
 }
