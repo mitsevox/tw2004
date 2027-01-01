@@ -1,99 +1,95 @@
-// GoShaderObjectCommon_TexAnimManager_Gc.c: the texture animation manager (engine.h's
-// TexAnimManager), scrolling textures on course objects. Each animation owns a 2x4 texture matrix;
-// every frame the matrices are moved along by the clock and handed to GX as its texture matrix
-// array.
+// GoShaderObjectCommon_TexAnimManager_Gc.c: the manager of the shader objects' texture animations,
+// which scroll the textures of model parts. Each animation has a texture matrix, moved along with the
+// frame count; the parts' display lists load it by its index.
 
 #include "game_types.h"
 #include "engine.h"
 #include "gx.h"
 #include "core/startup.h"
 
-f32 lbl_80281EC4;                   // the frame count the clock was last set from
-TexAnimManager* gpTexAnimManager;   // the manager
+static f32 gTexAnimLastUpdateFrame;         // the frame count TexAnim_Update last moved the matrices for
+static TexAnimManager* gpTexAnimManager;
 
-// Make the manager, empty.
 void TexAnim_Init(void) {
-    TexAnimManager* pMgr;
-
-    pMgr = Circular_MemAllocFunc(sizeof(TexAnimManager), MEMTYPE_LOW, 32,
-                                 "GoShaderObjectCommon_TexAnimManager_Gc.c", 100);
-    gpTexAnimManager = pMgr;
-    Mem_set(pMgr, 0, sizeof(TexAnimManager));
+    gpTexAnimManager = Circular_MemAllocFunc(sizeof(TexAnimManager), MEMTYPE_LOW, 32,
+                                             "GoShaderObjectCommon_TexAnimManager_Gc.c", 100);
+    Mem_set(gpTexAnimManager, 0, sizeof(TexAnimManager));
 }
 
-// Free the manager.
 void TexAnim_Shutdown(void) {
     Circular_MemFreeFunc(gpTexAnimManager);
-    gpTexAnimManager = 0;
+    gpTexAnimManager = NULL;
 }
 
-// Point GX's texture matrix array at the animations' matrices.
-void fn_80076BF0(void) {
-    GXSetArray(23, gpTexAnimManager->aMtx, 32);
+// Point GX at the animations' matrices, for the display lists that load one by its index.
+void TexAnim_SetMatrixArray(void) {
+    GXSetArray(GX_TEX_MTX_ARRAY, gpTexAnimManager->aMatrices, sizeof(gpTexAnimManager->aMatrices[0]));
 }
 
-// Set the clock from the frame count and move every animation's matrix: the fraction of rate times
-// clock, snapped to fScale steps.
+// Set the clock from the frame count and scroll every animation to it, in whole steps. Nothing when
+// the frame count has not changed.
 void TexAnim_Update(f32 fFrame) {
     TexAnim* pAnim;
     int i;
-    f32 fU;
-    f32 fV;
+    f32 fScrollU;
+    f32 fScrollV;
     f32 fStepU;
     f32 fStepV;
-    f32 fScale;
+    f32 fSteps;
     f32 fTime;
 
-    if (fFrame != lbl_80281EC4) {
-        lbl_80281EC4 = fFrame;
+    if (fFrame != gTexAnimLastUpdateFrame) {
+        gTexAnimLastUpdateFrame = fFrame;
         fTime = fFrame;
-        fTime *= 0.00001f;      // fake match: a copy, then the multiply, keeps fFrame first in fmuls
+        fTime *= 0.00001f;
         gpTexAnimManager->fTime = fTime;
         for (i = 0; i < gpTexAnimManager->nAnims; i++) {
             pAnim = &gpTexAnimManager->aAnims[i];
-            fU = pAnim->fU * fTime;
-            fV = pAnim->fV * fTime;
-            fStepU = fU - (s32)fU;
-            fStepV = fV - (s32)fV;
-            fScale = pAnim->fScale;
-            fStepU = fStepU * fScale;
-            fStepV = fStepV * fScale;
-            gpTexAnimManager->aMtx[i][0][3] = (s32)fStepU * pAnim->fInv;
-            gpTexAnimManager->aMtx[i][1][3] = (s32)fStepV * pAnim->fInv;
+            fScrollU = pAnim->fSpeedU * fTime;
+            fScrollV = pAnim->fSpeedV * fTime;
+            fStepU = fScrollU - (s32)fScrollU;      // whole repeats look the same: only the fraction counts
+            fStepV = fScrollV - (s32)fScrollV;
+            fSteps = pAnim->fSteps;
+            fStepU = fStepU * fSteps;
+            fStepV = fStepV * fSteps;
+            gpTexAnimManager->aMatrices[i][0][3] = (s32)fStepU * pAnim->fStepSize;
+            gpTexAnimManager->aMatrices[i][1][3] = (s32)fStepV * pAnim->fStepSize;
         }
-        DCStoreRange(gpTexAnimManager->aMtx, gpTexAnimManager->nAnims * sizeof(gpTexAnimManager->aMtx[0]));
+        DCStoreRange(gpTexAnimManager->aMatrices,
+                     gpTexAnimManager->nAnims * sizeof(gpTexAnimManager->aMatrices[0]));
     }
 }
 
-// The animation with these values: an existing one, or a new one with an unmoved matrix.
-u16 fn_80076D68(f32 fU, f32 fV, f32 fScale, f32 fInv) {
+// The index of the animation with these values, added when there is none yet: parts that scroll alike
+// share one.
+u16 TexAnim_FindOrAdd(f32 fSpeedU, f32 fSpeedV, f32 fSteps, f32 fStepSize) {
     int i;
     TexAnimManager* pMgr = gpTexAnimManager;
     TexAnim* pAnim;
 
     for (i = 0; i < pMgr->nAnims; i++) {
         pAnim = &pMgr->aAnims[i];
-        if (pAnim->fU == fU && pAnim->fV == fV && pAnim->fScale == fScale && pAnim->fInv == fInv) {
+        if (pAnim->fSpeedU == fSpeedU && pAnim->fSpeedV == fSpeedV && pAnim->fSteps == fSteps
+            && pAnim->fStepSize == fStepSize) {
             return i;
         }
     }
     pAnim = &pMgr->aAnims[i];
-    pAnim->fU = fU;
-    pAnim->fV = fV;
-    pAnim->fScale = fScale;
-    pAnim->fInv = fInv;
+    pAnim->fSpeedU = fSpeedU;
+    pAnim->fSpeedV = fSpeedV;
+    pAnim->fSteps = fSteps;
+    pAnim->fStepSize = fStepSize;
     gpTexAnimManager->nAnims++;
-    gpTexAnimManager->aMtx[i][0][0] = 1.0f;
-    gpTexAnimManager->aMtx[i][1][1] = 1.0f;
+    gpTexAnimManager->aMatrices[i][0][0] = 1.0f;
+    gpTexAnimManager->aMatrices[i][1][1] = 1.0f;
     return i;
 }
 
-// The clock.
 f32 TexAnim_GetTime(void) {
     return gpTexAnimManager->fTime;
 }
 
-// Forget every animation.
+// Forget every animation and set the clock back to 0.
 void TexAnim_RemoveAll(void) {
     if (gpTexAnimManager != NULL) {
         gpTexAnimManager->nAnims = 0;

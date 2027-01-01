@@ -128,7 +128,7 @@ static void BreakLine_Render(int nView) {
     f32 fX;
     int i;
 
-    if (gSession.options.aOnOffOptions[2]) {
+    if (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
         LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].vTarget);
         RenderState_SetCameraMatrices();
         RenderState_SetBlendFactors(4, 5);
@@ -225,12 +225,12 @@ static void BreakLine_Render(int nView) {
             desc.fill.pDraws = NULL;
             desc.fill.pIndices = aIndex;
             desc.fill.pPos = gpBreakLine->aVert[nView][0];
-            desc.fill.pColour = gpBreakLine->aColor[nView][0];
+            desc.fill.pColor = gpBreakLine->aColor[nView][0];
             desc.fill.pTexCoord = gpBreakLine->aUV[nView][0];
-            desc.anim.fU = gpBreakLine->fScrollU;
-            desc.anim.fV = gpBreakLine->fScrollV;
-            desc.anim.fScale = gpBreakLine->fScrollSteps;
-            desc.anim.fInv = 1.0f / gpBreakLine->fScrollSteps;
+            desc.anim.fSpeedU = gpBreakLine->fScrollU;
+            desc.anim.fSpeedV = gpBreakLine->fScrollV;
+            desc.anim.fSteps = gpBreakLine->fScrollSteps;
+            desc.anim.fStepSize = 1.0f / gpBreakLine->fScrollSteps;
             nFrame = gSession.nFrameCount;
             SD_SetShaderTypeParameters(SD_TYPE_PRELIT_UV_ANIMATION, &nFrame);
             SD_FillShaderObject(&gpBreakLine->aMesh[nView], &desc, 1);

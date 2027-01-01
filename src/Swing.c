@@ -990,7 +990,7 @@ void SW_vUIRender2D(int nPlayer) {
 }
 
 // Each frame (gomainloop), draw the club's trail when the trail option is on (session option
-// aOnOffOptions[7]): during the backswing (animation 6, texture "clubback") or downswing (7, "clubdown"),
+// OPTION_SWING_TRAIL): during the backswing (animation 6, texture "clubback") or downswing (7, "clubdown"),
 // with at least two recorded positions and the clip result not 2, a ribbon from the grip through
 // the recorded club-head positions (SW_vUIUpdateBlurBuffer) in the trail colour, fading along its
 // length, blended and without depth writes. A CPU's trail is drawn only in lessons 8 and 9 of the
@@ -1027,7 +1027,7 @@ void SW_vUIRender3D(int nPlayer) {
     {
         if ((pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) &&
             Character_GetClipResult(pObj) != CLIP_OUT_OF_VIEW &&
-            pSw->nNumInBlurQueue >= 2 && gSession.options.aOnOffOptions[7] != 0) {
+            pSw->nNumInBlurQueue >= 2 && gSession.options.aOptionFlags[OPTION_SWING_TRAIL] != 0) {
             LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], vGrip);
             nBlue = 255.0f * pSw->fBlueColor;
             nRed = 255.0f * pSw->fRedColor;
@@ -1077,7 +1077,7 @@ void SW_vUIRender3D(int nPlayer) {
             mesh.pDraws    = &draw;
             mesh.pIndices  = idx;
             mesh.pPos      = gpSwing->pTrailVertices[nView];
-            mesh.pColour   = gpSwing->pTrailColors[nView];
+            mesh.pColor    = gpSwing->pTrailColors[nView];
             mesh.pTexCoord = gpSwing->pTrailTexCoords[nView];
             SD_FillShaderObject(&gpSwing->mesh[nView], &mesh, 1);
             SD_DrawShaderObject(&gpSwing->mesh[nView]);
@@ -1152,8 +1152,7 @@ void SW_vImpact(int nPlayer) {
     p = &gPlayers[nPlayer];
     if (GM_GetModeType() == GM_Replay_mode) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        // all but the last 4 of the swing data's 0x634 bytes
-        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
+        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, sizeof(gPlayers[0].swing));
     } else if (gSession.bReplay == 0) {
         Luck_TakePerfectShot(nPlayer);
         REPLAY_Save(nPlayer);
@@ -1397,7 +1396,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
         pOut[2] = fDY;
         pOut[3] = 0.0f;
     }
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;

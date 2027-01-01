@@ -94,10 +94,10 @@ static void GM_vMCIsMultitapPluggedIn(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMCfunction(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMCSaveOptions(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMCLoadOptions(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vSetOptionFlags1And2(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vSetMenuOnlyOptions(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetCommentaryOption(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetTapinsOption(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vGetOptionFlags1And2(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vGetMenuOnlyOptions(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetCommentaryOption(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetTapinsOption(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult);
@@ -559,10 +559,10 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[53] = GM_vMCfunction;
     gFEMessageHandlers[54] = GM_vMCSaveOptions;
     gFEMessageHandlers[537] = GM_vMCLoadOptions;
-    gFEMessageHandlers[55] = GM_vSetOptionFlags1And2;
+    gFEMessageHandlers[55] = GM_vSetMenuOnlyOptions;
     gFEMessageHandlers[56] = GM_vSetCommentaryOption;
     gFEMessageHandlers[57] = GM_vSetTapinsOption;
-    gFEMessageHandlers[58] = GM_vGetOptionFlags1And2;
+    gFEMessageHandlers[58] = GM_vGetMenuOnlyOptions;
     gFEMessageHandlers[59] = GM_vGetCommentaryOption;
     gFEMessageHandlers[60] = GM_vGetTapinsOption;
     gFEMessageHandlers[61] = GM_vGetStringWidth;
@@ -993,7 +993,7 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[573] = LadderMenu_GetNodePos;
     gFEMessageHandlers[575] = LadderMenu_GetEventText;
     gFEMessageHandlers[576] = LadderMenu_MoveCursor;
-    gFEMessageHandlers[579] = LadderMenu_GetNodeEventN0;
+    gFEMessageHandlers[579] = LadderMenu_GetNodeMenuOnlyValue;
     gFEMessageHandlers[580] = LadderMenu_GetFirstAndCursorNodePos;
     gFEMessageHandlers[592] = GM_vGbaStartLink;
     gFEMessageHandlers[593] = GM_vGbaTakeCash;
@@ -1071,9 +1071,9 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[686] = GM_vMCIsWrongDevice;
     gFEMessageHandlers[691] = LadderMenu_GetNodeState;
     gFEMessageHandlers[692] = GM_vSetLongDriveOptions;
-    gFEMessageHandlers[693] = Calendar_IsSherwoodTargetEntered;
-    gFEMessageHandlers[694] = Calendar_SetPlayNowFlag;
-    gFEMessageHandlers[695] = Calendar_GetPlayNowFlag;
+    gFEMessageHandlers[693] = FE_IsSherwoodTargetEntered;
+    gFEMessageHandlers[694] = FE_SetPlayNowCalendarFlag;
+    gFEMessageHandlers[695] = FE_GetPlayNowCalendarFlag;
     gFEMessageHandlers[696] = GM_vTrophyRoomGetStatus;
     gFEMessageHandlers[697] = PGASponsor_PickStartingSponsor;
     gFEMessageHandlers[698] = PGASponsor_CollectItems;
@@ -1143,10 +1143,10 @@ static void GM_vSetGameMode(MsgArg* pArgs, MsgArg* pResult) {
     GM_SetSplitScreenForMode();
 }
 
-// Front-end message 7: pArgs[0] players (Session_SetNumPlayers), then split screen as the game mode
+// Front-end message 7: pArgs[0] players (Session_SetNumberOfPlayers), then split screen as the game mode
 // has it (GM_SetSplitScreenForMode).
 static void GM_vSetNumPlayers(MsgArg* pArgs, MsgArg* pResult) {
-    Session_SetNumPlayers((u8)pArgs[0].i);
+    Session_SetNumberOfPlayers((u8)pArgs[0].i);
     GM_SetSplitScreenForMode();
 }
 
@@ -1228,7 +1228,7 @@ static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 18: a custom round (gpGame->bCustomRound) of four holes: course 8's hole 17,
 // course 5's hole 4, course 17's hole 2 and course 18's hole 9, the rest unselected. With both demo
-// session flags (0x4000 and 0x8000) set instead: commentary off (options.aSoundLevels[4] 0) and all 18
+// session flags (0x4000 and 0x8000) set instead: commentary off (options.nCommentaryVolume 0) and all 18
 // slots course 0's hole 18.
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     s32 i;
@@ -1248,8 +1248,8 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bHoleSelected[1] = 1;
     gpGame->bHoleSelected[2] = 1;
     gpGame->bHoleSelected[3] = 1;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
-        gSession.options.aSoundLevels[4] = 0;
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
+        gSession.options.nCommentaryVolume = 0;
         for (i = 0; i < 18; i++) {
             gpGame->nHoleCourse[i] = 0;
             gpGame->nHoleNum[i] = 17;
@@ -1259,9 +1259,9 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bCustomRound = 1;
 }
 
-// Front-end message 19: 1 when session flag 0x4000 (the demo set-up) is set.
+// Front-end message 19: 1 in the demo set-up.
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (gSession.uFlags >> 14) & 1;
+    pResult->i = (gSession.uFlags & SESSION_DEMO_SETUP) != 0;
 }
 
 // Front-end message 20: player pArgs[0] plays golfer pArgs[1] (Session_SetGolfer). In Play Now
@@ -1285,8 +1285,8 @@ static void GM_vSetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
     s32 nController;
 
     nController = pArgs[1].i;
-    if (nController == -1 || nController == 9) {
-        gSession.nController[pArgs[0].i] = 9;
+    if (nController == -1 || nController == CONTROLLER_CPU) {
+        gSession.nController[pArgs[0].i] = CONTROLLER_CPU;
         return;
     }
     gSession.nController[pArgs[0].i] = nController;
@@ -1494,7 +1494,7 @@ static void GM_vMCFormatCard(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vSetTeeSet(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         switch (pArgs[1].i) {
         case 1:
             gSession.nTeeSet[i] = 2;
@@ -1519,10 +1519,10 @@ static void GM_vProfileHasCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 39: 30, the golfer number of the first created golfer (FIRST_CREATED_GOLFER;
-// 0..29 are the table golfers).
+// Front-end message 39: the golfer number of the first created golfer (the ones below it are the
+// table golfers).
 static void GM_vGetFirstCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = 30;
+    pResult->i = FIRST_CREATED_GOLFER;
 }
 
 // Front-end message 43: always answers 1.
@@ -1530,10 +1530,10 @@ static void GM_vFEMessage43_Return1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Front-end message 44: the golfer number of created golfer pArgs[0]: pArgs[0] + 30
-// (FIRST_CREATED_GOLFER).
+// Front-end message 44: the golfer number of created golfer pArgs[0]: pArgs[0] +
+// FIRST_CREATED_GOLFER.
 static void GM_vGetCreatedGolferIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = pArgs[0].i + 30;
+    pResult->i = pArgs[0].i + FIRST_CREATED_GOLFER;
 }
 
 // Front-end message 45: empty.
@@ -1652,52 +1652,52 @@ static void GM_vMCLoadOptions(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = n;
 }
 
-// Front-end message 55: two on/off options, options.aOptionFlags[1] from pArgs[0] and aOptionFlags[2]
+// Front-end message 55: two on/off options, options.bMenuOnlyOption1 from pArgs[0] and bMenuOnlyOption2
 // from pArgs[1]: the menus send 1 for on and 2 for off; other values change nothing.
-// GM_vGetOptionFlags1And2 reads them back; no other code reads them.
-static void GM_vSetOptionFlags1And2(MsgArg* pArgs, MsgArg* pResult) {
+// GM_vGetMenuOnlyOptions reads them back; no other code reads them.
+static void GM_vSetMenuOnlyOptions(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOptionFlags[1] = 1;
+        gSession.options.bMenuOnlyOption1 = 1;
         break;
     case 2:
-        gSession.options.aOptionFlags[1] = 0;
+        gSession.options.bMenuOnlyOption1 = 0;
         break;
     }
     switch (pArgs[1].i) {
     case 1:
-        gSession.options.aOptionFlags[2] = 1;
+        gSession.options.bMenuOnlyOption2 = 1;
         return;
     case 2:
-        gSession.options.aOptionFlags[2] = 0;
+        gSession.options.bMenuOnlyOption2 = 0;
         return;
     }
 }
 
-// Front-end message 56: the commentary volume (options.aSoundLevels[4], 0..5) from the menu's choice
+// Front-end message 56: the commentary volume (options.nCommentaryVolume, 0..5) from the menu's choice
 // pArgs[0]: 1 gives 5, 2..6 give 0..4; the mixer gets 0.2 times the level (Gaud_SetCommentLevel).
 static void GM_vSetCommentaryOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aSoundLevels[4] = 5;
+        gSession.options.nCommentaryVolume = 5;
         break;
     case 2:
-        gSession.options.aSoundLevels[4] = 0;
+        gSession.options.nCommentaryVolume = 0;
         break;
     case 3:
-        gSession.options.aSoundLevels[4] = 1;
+        gSession.options.nCommentaryVolume = 1;
         break;
     case 4:
-        gSession.options.aSoundLevels[4] = 2;
+        gSession.options.nCommentaryVolume = 2;
         break;
     case 5:
-        gSession.options.aSoundLevels[4] = 3;
+        gSession.options.nCommentaryVolume = 3;
         break;
     case 6:
-        gSession.options.aSoundLevels[4] = 4;
+        gSession.options.nCommentaryVolume = 4;
         break;
     }
-    Gaud_SetCommentLevel(0.2f * (s8)gSession.options.aSoundLevels[4]);
+    Gaud_SetCommentLevel(0.2f * (s8)gSession.options.nCommentaryVolume);
 }
 
 // Front-end message 57: the gimmes option (options.bGimmes; tap-ins) from the menu's choice
@@ -1713,11 +1713,11 @@ static void GM_vSetTapinsOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 58: the two on/off options GM_vSetOptionFlags1And2 sets, options.aOptionFlags[1]
-// into the int pArgs[0] points to and aOptionFlags[2] into pArgs[1]'s: 1 when on, 2 when off (another
+// Front-end message 58: the two on/off options GM_vSetMenuOnlyOptions sets, options.bMenuOnlyOption1
+// into the int pArgs[0] points to and bMenuOnlyOption2 into pArgs[1]'s: 1 when on, 2 when off (another
 // stored value leaves the int as it was).
-static void GM_vGetOptionFlags1And2(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOptionFlags[1]) {
+static void GM_vGetMenuOnlyOptions(MsgArg* pArgs, MsgArg* pResult) {
+    switch (gSession.options.bMenuOnlyOption1) {
     case 1:
         *(s32*)pArgs[0].p = 1;
         break;
@@ -1725,7 +1725,7 @@ static void GM_vGetOptionFlags1And2(MsgArg* pArgs, MsgArg* pResult) {
         *(s32*)pArgs[0].p = 2;
         break;
     }
-    switch (gSession.options.aOptionFlags[2]) {
+    switch (gSession.options.bMenuOnlyOption2) {
     case 1:
         *(s32*)pArgs[1].p = 1;
         return;
@@ -1735,11 +1735,11 @@ static void GM_vGetOptionFlags1And2(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 59: the commentary volume (options.aSoundLevels[4]) as the menu's choice
+// Front-end message 59: the commentary volume (options.nCommentaryVolume) as the menu's choice
 // GM_vSetCommentaryOption takes: level 5 answers 1, levels 0..4 answer 2..6; any other level leaves
 // pResult unset.
 static void GM_vGetCommentaryOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch ((s8)gSession.options.aSoundLevels[4]) {
+    switch ((s8)gSession.options.nCommentaryVolume) {
     case 0:
         pResult->i = 2;
         return;
@@ -1777,7 +1777,7 @@ static void GM_vGetTapinsOption(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 61: the width of string pArgs[0] in font slot 4 (fn_80012C30,
 // UFont_GetStringWidth), times 512, as a float.
 static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = 512.0f * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Front-end message 62: the space a profile save (save kind 1, the MC_SaveUser set of gMCFileTypeOps)
@@ -2089,13 +2089,13 @@ static void GM_vFEMessage80_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage322_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 81: the golfer number of created golfer pArgs[0] (pArgs[0] + 30,
-// FIRST_CREATED_GOLFER) when pArgs[1] is 0; golfer 0 when pArgs[1] is not 0.
+// Front-end message 81: the golfer number of created golfer pArgs[0] (pArgs[0] +
+// FIRST_CREATED_GOLFER) when pArgs[1] is 0; Tiger Woods when pArgs[1] is not 0.
 static void GM_vGetCreatedGolferIndexOr0(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[1].i != 0) {
-        pResult->i = 0;
+        pResult->i = GOLFER_WOODS_e;
     } else {
-        pResult->i = pArgs[0].i + 30;
+        pResult->i = pArgs[0].i + FIRST_CREATED_GOLFER;
     }
 }
 
@@ -2152,12 +2152,12 @@ static void GM_vQueueMovieKind2(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 86: shows golfer pArgs[0] (FE_setupStreaming, with pArgs[1] and pArgs[2] as its
 // other two golfers), then picks a shirt for the player of the profile slot being worked on
-// (gpFEProfile->nSlot), unless it is slot 0: of the four shirts (PlayerProfile.nShirt, 0..3;
+// (gpFEProfile->nSlot), unless it is slot 0: of the four shirts (TCharacterStyle.nShirt, 0..3;
 // Character_SetClubsAndClothes dresses "shirt<n>"), the first that no player 0..nSlot (itself
-// included) whose golfer has the same model wears. Then Session_SetupProfiles. Nothing changes when
+// included) whose golfer has the same model wears. Then Session_SetCharacterStyle. Nothing changes when
 // all four are taken.
 static void GM_vCharStream(MsgArg* pArgs, MsgArg* pResult) {
-    u8 abFree[4] = {1, 1, 1, 1};
+    u8 abFree[NUM_SHIRTS] = {1, 1, 1, 1};
     int i;
     u32 n;
     GolferRecord* pMine;
@@ -2169,16 +2169,16 @@ static void GM_vCharStream(MsgArg* pArgs, MsgArg* pResult) {
         pMine = FE_spGetGolfer(gSession.nGolfer[gpFEProfile->nSlot]);
         pOther = FE_spGetGolfer(gSession.nGolfer[i]);
         if (pMine->nModelID == pOther->nModelID) {
-            abFree[gSession.aProfile[i].nShirt] = 0;
+            abFree[gSession.aCharacterStyles[i].nShirt] = 0;
         }
     }
-    for (n = 0; n < 4; n++) {
+    for (n = 0; n < NUM_SHIRTS; n++) {
         if (abFree[n] && gpFEProfile->nSlot > 0) {
-            gSession.aProfile[gpFEProfile->nSlot].nShirt = n;
+            gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt = n;
             break;
         }
     }
-    Session_SetupProfiles();
+    Session_SetCharacterStyle();
 }
 
 // Front-end message 87: the split-screen setting (gSession.nSplitScreen: 0 one view, else split, 2
@@ -2393,11 +2393,11 @@ static void GM_vGetProfileDoubleBogeys(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 118: gives the player of the profile slot being worked on (gpFEProfile->nSlot)
-// the next shirt (PlayerProfile.nShirt, 0..3, wrapping) that no player 0..nSlot (itself included)
+// the next shirt (TCharacterStyle.nShirt, 0..3, wrapping) that no player 0..nSlot (itself included)
 // whose golfer has the same model wears, as GM_vCharStream does; it stops where it started when all
 // four are taken. Then the golfer shown is dressed again (Character_RequestClothesUpdateFE).
 static void GM_vNextShirt(MsgArg* pArgs, MsgArg* pResult) {
-    u8 abFree[4] = {1, 1, 1, 1};
+    u8 abFree[NUM_SHIRTS] = {1, 1, 1, 1};
     int i;
     s8 nStart;
     GolferRecord* pMine;
@@ -2407,20 +2407,20 @@ static void GM_vNextShirt(MsgArg* pArgs, MsgArg* pResult) {
         pMine = FE_spGetGolfer(gSession.nGolfer[gpFEProfile->nSlot]);
         pOther = FE_spGetGolfer(gSession.nGolfer[i]);
         if (pMine->nModelID == pOther->nModelID) {
-            abFree[gSession.aProfile[i].nShirt] = 0;
+            abFree[gSession.aCharacterStyles[i].nShirt] = 0;
         }
     }
-    nStart = gSession.aProfile[gpFEProfile->nSlot].nShirt;
-    gSession.aProfile[gpFEProfile->nSlot].nShirt++;
-    if (gSession.aProfile[gpFEProfile->nSlot].nShirt > 3) {
-        gSession.aProfile[gpFEProfile->nSlot].nShirt = 0;
+    nStart = gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt;
+    gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt++;
+    if (gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt > NUM_SHIRTS - 1) {
+        gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt = 0;
     }
-    while (!abFree[gSession.aProfile[gpFEProfile->nSlot].nShirt]) {
-        gSession.aProfile[gpFEProfile->nSlot].nShirt++;
-        if (gSession.aProfile[gpFEProfile->nSlot].nShirt > 3) {
-            gSession.aProfile[gpFEProfile->nSlot].nShirt = 0;
+    while (!abFree[gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt]) {
+        gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt++;
+        if (gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt > NUM_SHIRTS - 1) {
+            gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt = 0;
         }
-        if (gSession.aProfile[gpFEProfile->nSlot].nShirt == nStart) break;
+        if (gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt == nStart) break;
     }
     Character_RequestClothesUpdateFE(gpCrAPState->pShown->nIndex);
 }
@@ -2501,7 +2501,7 @@ static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
 
     pRecord = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
     nClub = pArgs[1].i;
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         gSession.uBag[pArgs[0].i] ^= 1 << nClub;
         if (gSession.nGolfer[pArgs[0].i] >= FIRST_CREATED_GOLFER || GM_GetModeType() == GM_Laddered_mode) {
             GM_GetModeType();   // called again, the result not used
@@ -2515,36 +2515,36 @@ static void GM_vFEMessage305_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 128: the wind option (options.nWind) from the menu's choice pArgs[0]: 1..4 give
-// 0..3 (calm to gusty); other values change nothing.
+// the WIND_e 0..3; other values change nothing.
 static void GM_vSetWindOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.nWind = 0;
+        gSession.options.nWind = WIND_CALM;
         return;
     case 2:
-        gSession.options.nWind = 1;
+        gSession.options.nWind = WIND_LIGHT;
         return;
     case 3:
-        gSession.options.nWind = 2;
+        gSession.options.nWind = WIND_MODERATE;
         return;
     case 4:
-        gSession.options.nWind = 3;
+        gSession.options.nWind = WIND_STRONG;
         return;
     }
 }
 
-// Front-end message 129: the vibration option (options.aOptionFlags[0]) from the menu's choice
-// pArgs[0]: 1 on, 2 off (fn_8002EBA4 stores it and sets all four pads' rumble); other values change
+// Front-end message 129: the vibration option (options.bVibration) from the menu's choice
+// pArgs[0]: 1 on, 2 off (Session_SetVibration stores it and sets all four pads' rumble); other values change
 // nothing.
 static void GM_vSetVibration(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        fn_8002EBA4((u8*)&gSession.options, 1);
-        gSession.options.aOptionFlags[0] = 1;
+        Session_SetVibration(&gSession.options, 1);
+        gSession.options.bVibration = 1;
         return;
     case 2:
-        fn_8002EBA4((u8*)&gSession.options, 0);
-        gSession.options.aOptionFlags[0] = 0;
+        Session_SetVibration(&gSession.options, 0);
+        gSession.options.bVibration = 0;
         return;
     }
 }
@@ -2622,7 +2622,7 @@ static void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
         if (gFEState.aLoaded[0] == 1) {
             Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
         } else if (gReplayData.player.golfer.nIndex >= FIRST_CREATED_GOLFER) {
-            Session_SetGolfer(0, 0);
+            Session_SetGolfer(GOLFER_WOODS_e, 0);
         } else {
             Session_SetGolfer(gReplayData.player.golfer.nIndex, 0);
         }
@@ -2726,7 +2726,7 @@ static void GM_vSetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 151: answers 60 in the demo set-up (session flag 0x4000), else 30. Nothing in
 // the code says what the menus use the number for.
 static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 60;
         return;
     }
@@ -2790,63 +2790,63 @@ static void GM_vMCIsReplaySaved(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = BitArray_TestBit(state.aReplayUsed, uBit);
 }
 
-// Front-end message 159: the music volume (options.aSoundLevels[1], 0..5) from the menu's choice
+// Front-end message 159: the music volume (options.nMusicVolume, 0..5) from the menu's choice
 // pArgs[0]: 1 gives 5, 2..6 give 0..4; the mixer gets 0.2 times the level (Gaud_SetMusicLevel).
 static void GM_vSetMusicVolumeOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aSoundLevels[1] = 5;
+        gSession.options.nMusicVolume = 5;
         break;
     case 2:
-        gSession.options.aSoundLevels[1] = 0;
+        gSession.options.nMusicVolume = 0;
         break;
     case 3:
-        gSession.options.aSoundLevels[1] = 1;
+        gSession.options.nMusicVolume = 1;
         break;
     case 4:
-        gSession.options.aSoundLevels[1] = 2;
+        gSession.options.nMusicVolume = 2;
         break;
     case 5:
-        gSession.options.aSoundLevels[1] = 3;
+        gSession.options.nMusicVolume = 3;
         break;
     case 6:
-        gSession.options.aSoundLevels[1] = 4;
+        gSession.options.nMusicVolume = 4;
         break;
     }
-    Gaud_SetMusicLevel(0.2f * (s8)gSession.options.aSoundLevels[1]);
+    Gaud_SetMusicLevel(0.2f * (s8)gSession.options.nMusicVolume);
 }
 
-// Front-end message 160: the sound effects volume (options.aSoundLevels[0], 0..5) from the menu's
+// Front-end message 160: the sound effects volume (options.nSfxVolume, 0..5) from the menu's
 // choice pArgs[0]: 1 gives 5, 2..6 give 0..4; the mixer gets 0.2 times the level (Gaud_SetSfxLevel).
 static void GM_vSetSFXOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aSoundLevels[0] = 5;
+        gSession.options.nSfxVolume = 5;
         break;
     case 2:
-        gSession.options.aSoundLevels[0] = 0;
+        gSession.options.nSfxVolume = 0;
         break;
     case 3:
-        gSession.options.aSoundLevels[0] = 1;
+        gSession.options.nSfxVolume = 1;
         break;
     case 4:
-        gSession.options.aSoundLevels[0] = 2;
+        gSession.options.nSfxVolume = 2;
         break;
     case 5:
-        gSession.options.aSoundLevels[0] = 3;
+        gSession.options.nSfxVolume = 3;
         break;
     case 6:
-        gSession.options.aSoundLevels[0] = 4;
+        gSession.options.nSfxVolume = 4;
         break;
     }
-    Gaud_SetSfxLevel(0.2f * (s8)gSession.options.aSoundLevels[0]);
+    Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
 }
 
-// Front-end message 161: the music volume (options.aSoundLevels[1]) as the menu's choice,
+// Front-end message 161: the music volume (options.nMusicVolume) as the menu's choice,
 // GM_vSetMusicVolumeOption's inverse: 5 gives 1, 0..4 give 2..6; another value leaves pResult
 // unset.
 static void GM_vGetMusicVolumeOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch ((s8)gSession.options.aSoundLevels[1]) {
+    switch ((s8)gSession.options.nMusicVolume) {
     case 5:
         pResult->i = 1;
         return;
@@ -2868,10 +2868,10 @@ static void GM_vGetMusicVolumeOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 162: the sound effects volume (options.aSoundLevels[0]) as the menu's choice,
+// Front-end message 162: the sound effects volume (options.nSfxVolume) as the menu's choice,
 // GM_vSetSFXOption's inverse: 5 gives 1, 0..4 give 2..6; another value leaves pResult unset.
 static void GM_vGetSFXOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch ((s8)gSession.options.aSoundLevels[0]) {
+    switch ((s8)gSession.options.nSfxVolume) {
     case 5:
         pResult->i = 1;
         return;
@@ -2911,28 +2911,28 @@ static void GM_vGetWeatherOption(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 164: the wind option (options.nWind) as the menu's choice, GM_vSetWindOption's
-// inverse: 0..3 (calm to gusty) give 1..4; 4 and up (no wind) leave pResult unset.
+// inverse: the WIND_e 0..3 give 1..4; 4 and up (no wind) leave pResult unset.
 static void GM_vGetWindOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nWind) {
-    case 0:
+    case WIND_CALM:
         pResult->i = 1;
         return;
-    case 1:
+    case WIND_LIGHT:
         pResult->i = 2;
         return;
-    case 2:
+    case WIND_MODERATE:
         pResult->i = 3;
         return;
-    case 3:
+    case WIND_STRONG:
         pResult->i = 4;
         return;
     }
 }
 
-// Front-end message 165: the vibration option (options.aOptionFlags[0]) as the menu's choice,
+// Front-end message 165: the vibration option (options.bVibration) as the menu's choice,
 // GM_vSetVibration's inverse: on gives 1, off gives 2.
 static void GM_vGetVibration(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOptionFlags[0]) {
+    switch (gSession.options.bVibration) {
     case 1:
         pResult->i = 1;
         return;
@@ -2959,7 +2959,7 @@ static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
 
-    if (!(gSession.uFlags & 0x4000) || gFEState.aLoaded[nSlot] == 0) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.aLoaded[nSlot] == 0) {
         Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
         gpSaveData[nSlot].bActive = 1;
         if (gpSaveData[nSlot].nTourCardLevel == 0 && gFEState.bTourCardWithheld == 0) {
@@ -3096,7 +3096,7 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[5].p = 0;
     *(s32*)pArgs[6].p = 0;
     *(f32*)pArgs[7].p = GM_GetGameProgress(&gpSaveData[nProfile]);
-    for (i = 0; i < 30; i++) {
+    for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
         if (gpSaveData[nProfile].aGolferUnlocked[i]) {
             nGolfers++;
         }
@@ -3490,8 +3490,8 @@ static void GM_vGetGolferPrize(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (GM_GetModeType()) {
     case GM_Laddered_mode:
-        if (nEvent >= 25) {
-            pResult->i = gEarningsTable.aLadderPrize[24].nBase;
+        if (nEvent >= LADDER_NUM_EVENTS) {
+            pResult->i = gEarningsTable.aLadderPrize[LADDER_WORLD_FINAL_EVENT].nBase;
             return;
         }
         pResult->i = gEarningsTable.aLadderPrize[gLadderMap.nEvent].nBase;
@@ -3835,7 +3835,7 @@ static void GM_vGetPlayerIsCPU(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 231: game option nMenuOnlyOption from the menu's choice pArgs[0]: 1, 2, 3 give 0,
 // 1, 2; another choice changes nothing. Message 243 reads it back; no other code reads it
-// (Options_SetDefaults sets it to 0).
+// (Session_SetDefaultOptions sets it to 0).
 static void GM_vSetOptionN14(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
@@ -3857,13 +3857,13 @@ static void GM_vSetOptionN14(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vSetGreenSpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.nGreenSpeed = 0;
+        gSession.options.nGreenSpeed = GREEN_SPEED_SLOW;
         break;
     case 2:
-        gSession.options.nGreenSpeed = 1;
+        gSession.options.nGreenSpeed = GREEN_SPEED_MEDIUM;
         break;
     case 3:
-        gSession.options.nGreenSpeed = 2;
+        gSession.options.nGreenSpeed = GREEN_SPEED_FAST;
         break;
     }
     Physics_SetGreenSpeedByType(gSession.options.nGreenSpeed);
@@ -3876,13 +3876,13 @@ static void GM_vSetGreenSpeedOption(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vSetFairwaySpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.nFairwaySpeed = 0;
+        gSession.options.nFairwaySpeed = FAIRWAY_SPEED_SLOW;
         break;
     case 2:
-        gSession.options.nFairwaySpeed = 1;
+        gSession.options.nFairwaySpeed = FAIRWAY_SPEED_MEDIUM;
         break;
     case 3:
-        gSession.options.nFairwaySpeed = 2;
+        gSession.options.nFairwaySpeed = FAIRWAY_SPEED_FAST;
         break;
     }
     Physics_SetFairwaySpeedByType(gSession.options.nFairwaySpeed);
@@ -3902,113 +3902,113 @@ static void GM_vSetGreenGridOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 233: the caddie tips option (options.aOnOffOptions[0]; CTIP_ShowCaddieTip shows no
+// Front-end message 233: the caddie tips option (OPTION_CADDIE_TIPS; CTIP_ShowCaddieTip shows no
 // tip while it is off) from the menu's choice pArgs[0]: 1 on, 2 off; another choice changes nothing.
 // Message 245 reads it back.
 static void GM_vSetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[0] = 1;
+        gSession.options.aOptionFlags[OPTION_CADDIE_TIPS] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[0] = 0;
+        gSession.options.aOptionFlags[OPTION_CADDIE_TIPS] = 0;
         return;
     }
 }
 
-// Front-end message 722: the putting tip option (options.aOnOffOptions[1]; the round's UI asks it with
+// Front-end message 722: the putting tip option (OPTION_PUTTING_TIP; the round's UI asks it with
 // IG_vShow_Putting_Tip) from the menu's choice pArgs[0]: 1 on, 2 off; another choice changes
 // nothing. Message 721 reads it back.
 static void GM_vSetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[1] = 1;
+        gSession.options.aOptionFlags[OPTION_PUTTING_TIP] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[1] = 0;
+        gSession.options.aOptionFlags[OPTION_PUTTING_TIP] = 0;
         return;
     }
 }
 
-// Front-end message 234: the break line option (options.aOnOffOptions[2]; GoBreakLine.c draws the
+// Front-end message 234: the break line option (OPTION_BREAK_LINE; GoBreakLine.c draws the
 // putt's break line only while it is on) from the menu's choice pArgs[0]: 1 on, 2 off; another choice
 // changes nothing. Message 246 reads it back.
 static void GM_vSetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[2] = 1;
+        gSession.options.aOptionFlags[OPTION_BREAK_LINE] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[2] = 0;
+        gSession.options.aOptionFlags[OPTION_BREAK_LINE] = 0;
         return;
     }
 }
 
-// Front-end message 235: on/off game option aOnOffOptions[3] from the menu's choice pArgs[0]: 1 on, 2
+// Front-end message 235: on/off game option OPTION_MENU_ONLY_3 from the menu's choice pArgs[0]: 1 on, 2
 // off; another choice changes nothing. Only message 247 reads it back; the game never tests it.
 static void GM_vSetOnOffOption3(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[3] = 1;
+        gSession.options.aOptionFlags[OPTION_MENU_ONLY_3] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[3] = 0;
+        gSession.options.aOptionFlags[OPTION_MENU_ONLY_3] = 0;
         return;
     }
 }
 
-// Front-end message 236: on/off game option aOnOffOptions[4] from the menu's choice pArgs[0]: 1 on, 2
+// Front-end message 236: on/off game option OPTION_MENU_ONLY_4 from the menu's choice pArgs[0]: 1 on, 2
 // off; another choice changes nothing. Message 248 reads it back, and the round's menu as option 6 of
 // GM_vGetOption; the game itself never tests it.
 static void GM_vSetOnOffOption4(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[4] = 1;
+        gSession.options.aOptionFlags[OPTION_MENU_ONLY_4] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[4] = 0;
+        gSession.options.aOptionFlags[OPTION_MENU_ONLY_4] = 0;
         return;
     }
 }
 
-// Front-end message 237: on/off game option aOnOffOptions[5] from the menu's choice pArgs[0]: 1 on, 2
+// Front-end message 237: on/off game option OPTION_MENU_ONLY_5 from the menu's choice pArgs[0]: 1 on, 2
 // off; another choice changes nothing. Only message 249 reads it back; the game never tests it.
 static void GM_vSetOnOffOption5(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[5] = 1;
+        gSession.options.aOptionFlags[OPTION_MENU_ONLY_5] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[5] = 0;
+        gSession.options.aOptionFlags[OPTION_MENU_ONLY_5] = 0;
         return;
     }
 }
 
-// Front-end message 238: on/off game option aOnOffOptions[6] from the menu's choice pArgs[0]: 1 on, 2
-// off; another choice changes nothing. Message 250 reads it back, the round's menu as option 5 of
-// GM_vGetOption; while it is off and the wind option is on (nWind 1 or more),
-// CharacterState_UpdateSKAState plays clip group 16 for the golfer whose ball is on the tee.
+// Front-end message 238: on/off game option OPTION_NO_WINDY_TEE_PRESHOT from the menu's choice
+// pArgs[0]: 1 on, 2 off; another choice changes nothing. Message 250 reads it back, the round's menu as
+// option 5 of GM_vGetOption; while it is off and the wind option is above calm,
+// CharacterState_UpdateSKAState plays IGSKA_TEE_PRESHOT for the golfer whose ball is on the tee.
 static void GM_vSetOnOffOption6(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[6] = 1;
+        gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[6] = 0;
+        gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT] = 0;
         return;
     }
 }
 
-// Front-end message 239: the swing aid option (options.aOnOffOptions[7]: Swing.c draws the club's
+// Front-end message 239: the swing aid option (OPTION_SWING_TRAIL: Swing.c draws the club's
 // trail on the backswing and downswing only while it is on) from the menu's choice pArgs[0]: 1 on, 2
 // off; another choice changes nothing. Message 251 reads it back.
 static void GM_vSetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[7] = 1;
+        gSession.options.aOptionFlags[OPTION_SWING_TRAIL] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[7] = 0;
+        gSession.options.aOptionFlags[OPTION_SWING_TRAIL] = 0;
         return;
     }
 }
@@ -4041,29 +4041,29 @@ static void GM_vSetSpinControlOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 242: level option aSoundLevels[2] (0..5, default 5) from the menu's choice
+// Front-end message 242: level option nMenuOnlyLevel (0..5, default 5) from the menu's choice
 // pArgs[0]: 1 gives 5, 2..6 give 0..4, as the commentary volume's (GM_vSetCommentaryOption); another
 // choice changes nothing. Unlike the effects, music and commentary levels it goes to no mixer: only
 // message 254 reads it back.
 static void GM_vSetOptionLevel2(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aSoundLevels[2] = 5;
+        gSession.options.nMenuOnlyLevel = 5;
         return;
     case 2:
-        gSession.options.aSoundLevels[2] = 0;
+        gSession.options.nMenuOnlyLevel = 0;
         return;
     case 3:
-        gSession.options.aSoundLevels[2] = 1;
+        gSession.options.nMenuOnlyLevel = 1;
         return;
     case 4:
-        gSession.options.aSoundLevels[2] = 2;
+        gSession.options.nMenuOnlyLevel = 2;
         return;
     case 5:
-        gSession.options.aSoundLevels[2] = 3;
+        gSession.options.nMenuOnlyLevel = 3;
         return;
     case 6:
-        gSession.options.aSoundLevels[2] = 4;
+        gSession.options.nMenuOnlyLevel = 4;
         return;
     }
 }
@@ -4088,13 +4088,13 @@ static void GM_vGetOptionN14(MsgArg* pArgs, MsgArg* pResult) {
 // answer 1, 2, 3 (another value leaves pResult alone). GM_vSetGreenSpeedOption sets it.
 static void GM_vGetGreenSpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nGreenSpeed) {
-    case 0:
+    case GREEN_SPEED_SLOW:
         pResult->i = 1;
         return;
-    case 1:
+    case GREEN_SPEED_MEDIUM:
         pResult->i = 2;
         return;
-    case 2:
+    case GREEN_SPEED_FAST:
         pResult->i = 3;
         return;
     }
@@ -4104,13 +4104,13 @@ static void GM_vGetGreenSpeedOption(MsgArg* pArgs, MsgArg* pResult) {
 // 1, 2 answer 1, 2, 3 (another value leaves pResult alone). GM_vSetFairwaySpeedOption sets it.
 static void GM_vGetFairwaySpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nFairwaySpeed) {
-    case 0:
+    case FAIRWAY_SPEED_SLOW:
         pResult->i = 1;
         return;
-    case 1:
+    case FAIRWAY_SPEED_MEDIUM:
         pResult->i = 2;
         return;
-    case 2:
+    case FAIRWAY_SPEED_FAST:
         pResult->i = 3;
         return;
     }
@@ -4129,10 +4129,10 @@ static void GM_vGetGreenGridOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 245: the caddie tips option (options.aOnOffOptions[0]) as the menu's choice: 1 on,
+// Front-end message 245: the caddie tips option (OPTION_CADDIE_TIPS) as the menu's choice: 1 on,
 // 2 off (another value leaves pResult alone). GM_vSetCaddieTipsOption sets it.
 static void GM_vGetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[0]) {
+    switch (gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4142,10 +4142,10 @@ static void GM_vGetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 721: the putting tip option (options.aOnOffOptions[1]) as the menu's choice: 1 on,
+// Front-end message 721: the putting tip option (OPTION_PUTTING_TIP) as the menu's choice: 1 on,
 // 2 off (another value leaves pResult alone). GM_vSetPuttingTipOption sets it.
 static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[1]) {
+    switch (gSession.options.aOptionFlags[OPTION_PUTTING_TIP]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4155,10 +4155,10 @@ static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 246: the break line option (options.aOnOffOptions[2]) as the menu's choice: 1 on,
+// Front-end message 246: the break line option (OPTION_BREAK_LINE) as the menu's choice: 1 on,
 // 2 off (another value leaves pResult alone). GM_vSetBreakLineOption sets it.
 static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[2]) {
+    switch (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4168,10 +4168,10 @@ static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 247: on/off game option aOnOffOptions[3] as the menu's choice: 1 on, 2 off
+// Front-end message 247: on/off game option OPTION_MENU_ONLY_3 as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption3 sets it.
 static void GM_vGetOnOffOption3(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[3]) {
+    switch (gSession.options.aOptionFlags[OPTION_MENU_ONLY_3]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4181,10 +4181,10 @@ static void GM_vGetOnOffOption3(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 248: on/off game option aOnOffOptions[4] as the menu's choice: 1 on, 2 off
+// Front-end message 248: on/off game option OPTION_MENU_ONLY_4 as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption4 sets it.
 static void GM_vGetOnOffOption4(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[4]) {
+    switch (gSession.options.aOptionFlags[OPTION_MENU_ONLY_4]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4194,10 +4194,10 @@ static void GM_vGetOnOffOption4(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 249: on/off game option aOnOffOptions[5] as the menu's choice: 1 on, 2 off
+// Front-end message 249: on/off game option OPTION_MENU_ONLY_5 as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption5 sets it.
 static void GM_vGetOnOffOption5(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[5]) {
+    switch (gSession.options.aOptionFlags[OPTION_MENU_ONLY_5]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4207,10 +4207,10 @@ static void GM_vGetOnOffOption5(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 250: on/off game option aOnOffOptions[6] as the menu's choice: 1 on, 2 off
+// Front-end message 250: on/off game option OPTION_NO_WINDY_TEE_PRESHOT as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption6 sets it.
 static void GM_vGetOnOffOption6(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[6]) {
+    switch (gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4220,10 +4220,10 @@ static void GM_vGetOnOffOption6(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 251: the swing aid option (options.aOnOffOptions[7], the swing trail) as the menu's
+// Front-end message 251: the swing aid option (OPTION_SWING_TRAIL, the swing trail) as the menu's
 // choice: 1 on, 2 off (another value leaves pResult alone). GM_vSetSwingAidOption sets it.
 static void GM_vGetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[7]) {
+    switch (gSession.options.aOptionFlags[OPTION_SWING_TRAIL]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4259,10 +4259,10 @@ static void GM_vGetSpinControlOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 254: level option aSoundLevels[2] as the menu's choice: level 5 answers 1, levels
+// Front-end message 254: level option nMenuOnlyLevel as the menu's choice: level 5 answers 1, levels
 // 0..4 answer 2..6 (another value leaves pResult alone). GM_vSetOptionLevel2 sets it.
 static void GM_vGetOptionLevel2(MsgArg* pArgs, MsgArg* pResult) {
-    switch ((s8)gSession.options.aSoundLevels[2]) {
+    switch ((s8)gSession.options.nMenuOnlyLevel) {
     case 5:
         pResult->i = 1;
         return;
@@ -4356,13 +4356,13 @@ static void GM_vBackupProfileClaimRow(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vSetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.nRough = 0;
+        gSession.options.nRough = ROUGH_LENGTH_SHORT;
         break;
     case 2:
-        gSession.options.nRough = 1;
+        gSession.options.nRough = ROUGH_LENGTH_MEDIUM;
         break;
     case 3:
-        gSession.options.nRough = 2;
+        gSession.options.nRough = ROUGH_LENGTH_LONG;
         break;
     }
     Physics_SetRoughLengthByType(gSession.options.nRough);
@@ -4372,13 +4372,13 @@ static void GM_vSetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
 // 2, 3 (another value leaves pResult alone). GM_vSetRoughOption sets it.
 static void GM_vGetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nRough) {
-    case 0:
+    case ROUGH_LENGTH_SHORT:
         pResult->i = 1;
         return;
-    case 1:
+    case ROUGH_LENGTH_MEDIUM:
         pResult->i = 2;
         return;
-    case 2:
+    case ROUGH_LENGTH_LONG:
         pResult->i = 3;
         return;
     }
@@ -4389,7 +4389,7 @@ static void GM_vFEMessage263_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 264: save slot pArgs[0]'s created golfer's ball type (nGolferBallType) from
-// pArgs[4] and its glove variant (nGolferGlove, which the session's PlayerProfile.nGlove gets) from
+// pArgs[4] and its glove variant (nGolferGlove, which the session's TCharacterStyle.nGlove gets) from
 // pArgs[5]; a value below 0 keeps the old one. pArgs[1..3] are not read. Message 265 reads them
 // back.
 static void GM_vSetCreatedGolferBallAndGlove(MsgArg* pArgs, MsgArg* pResult) {
@@ -4679,10 +4679,10 @@ static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[6].p = 0;
 }
 
-// Front-end message 281: ends the menus' main loop: gSession.nExitMode 2, which gomainloop.c
+// Front-end message 281: ends the menus' main loop: EXITMODE_RESET, which gomainloop.c
 // GO_vSwitchGameMode checks each frame (the round's IG_vEndGameLoop is the same).
 static void GM_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.nExitMode = 2;
+    gSession.nExitMode = EXITMODE_RESET;
 }
 
 // Front-end message 282: course pArgs[0]'s name (gCourseNames: "Pebble Beach", ...), copied into
@@ -4816,12 +4816,12 @@ static void GM_vSetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 311: whether EA Trax track pArgs[1] is on in music row pArgs[0]
-// (gSession.options.abTrackOn), and the track's two lines of text: the strings pArgs[2] and
-// pArgs[3] are pointed at its szArtist and its song name (uiEATrax.c's gEATraxSongs).
+// (gSession.options.abTrackOn), and the track's names: the strings pArgs[2] and pArgs[3] are pointed
+// at its artist and title (gEATraxSongs).
 static void GM_vGetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i];
     ((MsgString*)pArgs[2].p)->pStr = gEATraxSongs[pArgs[1].i].szArtist;
-    ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szSong;
+    ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szTitle;
 }
 
 // Front-end message 315: picks player slot pArgs[0] as the one whose saved custom round the menus
@@ -4869,7 +4869,7 @@ void GM_vMCDeleteSave(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < NUM_MUSIC_ROWS; i++) {
         switch (gSession.options.abRowOn[i]) {
         case 1:
             *(s32*)pArgs[i].p = 1;
@@ -4890,7 +4890,7 @@ static void GM_vGetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < NUM_MUSIC_ROWS; i++) {
         switch (pArgs[i].i) {
         case 1:
             gSession.options.abRowOn[i] = 1;
@@ -4945,7 +4945,7 @@ static void GM_vIsCourseChoiceUnlocked(MsgArg* pArgs, MsgArg* pResult) {
 // (GameMode4_GetCurrentEventHoles: 1 all 18, 2 the front nine, 3 the back nine; each hole's skin
 // from gEarningsTable.aSkins at the opponent's money rating). Then each opponent playing the same
 // golfer model as the player's own golfer gets the look after the player's
-// (gSession.aProfile[].nShirt, 0..3, wrapping).
+// (gSession.aCharacterStyles[].nShirt, 0..3, wrapping).
 static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     int  nChallenge = GameMode4_GetCurrentEvent() - 1;
     s32  nOpponents = PlayNow_GetNumOpponents(nChallenge);
@@ -4995,11 +4995,11 @@ static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     for (i = 0; i < nOpponents; i++) {
         pOther = FE_spGetGolfer(PlayNow_GetOpponent(nChallenge, i));
         if (pRecord->nModelID == pOther->nModelID) {
-            nLook = gSession.aProfile[gpFEProfile->nSlot].nShirt + 1;
-            if (nLook == 4) {
+            nLook = gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt + 1;
+            if (nLook == NUM_SHIRTS) {
                 nLook = 0;
             }
-            gSession.aProfile[i + 1].nShirt = nLook;
+            gSession.aCharacterStyles[i + 1].nShirt = nLook;
         }
     }
 }
@@ -5034,12 +5034,12 @@ static void GM_vFEMessage328_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 329: player pArgs[0] plays the created golfer of the same slot (its
-// gSession.nGolfer becomes FIRST_CREATED_GOLFER, 30, plus the player's number).
+// gSession.nGolfer becomes FIRST_CREATED_GOLFER plus the player's number).
 static void GM_vSetPlayerCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
     s32 n;
 
     n = pArgs[0].i;
-    gSession.nGolfer[n] = (u8)(n + 30);
+    gSession.nGolfer[n] = (u8)(n + FIRST_CREATED_GOLFER);
 }
 
 // Front-end message 330: player slots 0..3 lose their backup rows (gFEState.aBackup -1; slot
@@ -5088,12 +5088,12 @@ static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 337: for the card in port pArgs[0], slot pArgs[1] (connected for the look), the
-// new files a save of the game needs (fn_8009D3DC: 1 when the save file or its backup is not on the
-// card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40 when the
-// file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
+// new files a save of the game needs (MC_GetSaveFilesNeeded: 1 when the save file or its backup is
+// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40
+// when the file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[2].p = fn_8009D3DC(pArgs[0].i, pArgs[1].i);
+    *(s32*)pArgs[2].p = MC_GetSaveFilesNeeded(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, 0);
     MC_Disconnect();
 }
@@ -5348,7 +5348,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
                     Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
                 }
             } else {
-                Session_SetGolfer(0, 0);
+                Session_SetGolfer(GOLFER_WOODS_e, 0);
             }
         }
         Lessons_StartFromMenu();
@@ -5361,7 +5361,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
                     Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
                 }
             } else {
-                Session_SetGolfer(0, 0);
+                Session_SetGolfer(GOLFER_WOODS_e, 0);
             }
         }
         PlayNow_StartChallenge();
@@ -6079,9 +6079,9 @@ static void GM_vEASBioCheck(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 761: the space the game's save and the EA Sports Bio need together on the card
-// in port pArgs[0], slot pArgs[1] (fn_8009D390).
+// in port pArgs[0], slot pArgs[1] (MC_GetTotalBlocksNeeded).
 static void GM_vMCGetBlocksNeeded(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_8009D390(pArgs[0].i, pArgs[1].i);
+    pResult->i = MC_GetTotalBlocksNeeded(pArgs[0].i, pArgs[1].i);
 }
 
 // Front-end message 762: empty.

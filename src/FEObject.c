@@ -1,6 +1,5 @@
-// FEObject.c: the ball the Create-A-Player menu golfer holds: its 'TEO ' models and the 'BALF' bank of
-// ball logos as they stream in, the logo put on it, and its drawing in his hand (FEgolferanim.c
-// calls it). GoDynObj.c does the same for the ball in play.
+// FEObject.c: the ball the Create-A-Player menu's golfer holds: its 'TEO ' models and the 'BALF' bank
+// of ball logos as they stream in, the logo put on it, and its drawing in the golfer's hand.
 
 #include "engine.h"
 #include "dynobj.h"
@@ -14,23 +13,27 @@ TObject* gpFEObjBallModel;          // the ball
 TObject* gpFEObjBallLogoModel;      // } its logo, drawn only while the ball has one
 TObject* gpFEObjBallLogoSideModel;  // }
 TexBank* gpFEObjBallTexBank;        // the 'BALF' bank of ball logos (FEObj_LoadBallTexfromStream)
-void* gpFEObjUnusedMem;             // FEObj_CloseModule frees it when set; nothing sets it
-f32 gFEObjBallOffsetY;             // } where the ball sits from the ball bone; nothing sets these two,
-f32 gFEObjBallOffsetX;             // }   so they stay 0
+void* gpFEObjUnsetMem;              // always NULL, so FEObj_CloseModule never frees it
+
+// A fixed position for the ball. FEObj_ObjectRender starts from it, but the ball bone's position
+// replaces it before the ball is drawn.
+f32 gFEObjBallPositionY;
+f32 gFEObjBallPositionX;
 
 u8 gbFEObjLogoShown = 1;            // the ball has a logo: its two logo models are drawn
 
-f32 gFEObjBallOffsetZ = -2.0f;     // where the ball sits from the ball bone
-f32 gFEObjBallScaleX = 1.0f;       // }
-f32 gFEObjBallScaleY = 1.0f;       // } the ball's scale on each axis
-f32 gFEObjBallScaleZ = 1.0f;       // }
-char gszFEObjBallTexName[] = "logoea";   // the logo models' texture, which the chosen logo is copied over
+f32 gFEObjBallPositionZ = -2.0f;
+f32 gFEObjBallScaleX = 1.0f;        // } the ball's scale on each axis
+f32 gFEObjBallScaleY = 1.0f;        // }
+f32 gFEObjBallScaleZ = 1.0f;        // }
+char gszFEObjDefaultBallTexName[] = "logoea";   // the logo models' texture, which the chosen logo is
+                                                // copied over
 
 static void FEObj_LoadBallTexfromStream(TStreamData* pStream);
 static void FETEO_LoadDatfromStream(TStreamData* pStream);
 static void FETEO_FreeDat(TStreamData* pStream);
 
-// Takes the ball's streamed objects while the front end's stream is read: its 'TEO ' models and its
+// Takes the ball's streamed objects while the front end's files are read: its 'TEO ' models and its
 // 'BALF' logos.
 void FEObj_RegisterStreamClients(void) {
     Stream_RegisterLoadChunkCallback('TEO ', FETEO_LoadDatfromStream);
@@ -73,7 +76,7 @@ void FEObj_InitModule(void) {
     gpFEObjBallLogoModel = NULL;
     gpFEObjBallLogoSideModel = NULL;
     gpFEObjBallTexBank = NULL;
-    gpFEObjUnusedMem = NULL;
+    gpFEObjUnsetMem = NULL;
     gbFEObjLogoShown = 1;
 }
 
@@ -96,9 +99,9 @@ void FEObj_CloseModule(void) {
         Circular_MemFreeFunc(gpFEObjBallTexBank);
         gpFEObjBallTexBank = NULL;
     }
-    if (gpFEObjUnusedMem != NULL) {
-        Circular_MemFreeFunc(gpFEObjUnusedMem);
-        gpFEObjUnusedMem = NULL;
+    if (gpFEObjUnsetMem != NULL) {
+        Circular_MemFreeFunc(gpFEObjUnsetMem);
+        gpFEObjUnsetMem = NULL;
     }
 }
 
@@ -126,9 +129,9 @@ void FEObj_InitForRender(void) {
     }
 }
 
-// Draws one of the ball's objects at objLoc as the Create-A-Player camera sees it, turned by rotMat
-// (the golfer's ball bone) and scaled by scaleMat. Its matrices are put back after, so the next frame
-// starts from the same ones.
+// Draws one of the ball's objects at objLoc, turned by rotMat (the golfer's ball bone) and scaled by
+// scaleMat, then moved by the Create-A-Player display's model matrix. The object's own matrices are
+// put back after, so each frame starts from the same ones.
 static void FEObj_RotateAndRenderBallPart(TObject* pObj, f32 (*rotMat)[4], f32 (*scaleMat)[4], f32* objLoc) {
     f32 tempMatRot[4][4];
     f32 tempMatScale[4][4];
@@ -150,18 +153,18 @@ static void FEObj_RotateAndRenderBallPart(TObject* pObj, f32 (*rotMat)[4], f32 (
     LLMath_CopyMat44(tempMatComposed, pObj->mObjToWorld);
 }
 
-// Draws the ball in the Create-A-Player golfer's hand while he holds one, to the screen (no caller
-// sets bTarget, which would draw it into a 384 x 528 picture). The logo models are drawn over it
-// while the ball has a logo.
-void FEObj_ObjectRender(u8 bTarget) {
+// Draws the ball in the Create-A-Player golfer's hand while the golfer's animation has one there, and
+// the logo models over it while the ball has a logo. Every caller passes 0 for bOffscreen, so
+// it is never drawn into the 384 x 528 off-screen surface.
+void FEObj_ObjectRender(u8 bOffscreen) {
     f32 objLoc[4];
     f32 scaleMat[4][4];
     f32 (*rotMat)[4];
 
     if (Character_IsHoldingBall(gpCrAPState->pShown->pChar)) {
-        objLoc[0] = gFEObjBallOffsetX;
-        objLoc[1] = gFEObjBallOffsetY;
-        objLoc[2] = gFEObjBallOffsetZ;
+        objLoc[0] = gFEObjBallPositionX;
+        objLoc[1] = gFEObjBallPositionY;
+        objLoc[2] = gFEObjBallPositionZ;
         objLoc[3] = 1.0f;
         Character_GetBonePos(gpCrAPState->pShown->pChar, SKEL_BONE_GBALL1, objLoc);
         rotMat = Character_GetBoneMatrix(gpCrAPState->pShown->pChar, SKEL_BONE_GBALL1);
@@ -169,13 +172,15 @@ void FEObj_ObjectRender(u8 bTarget) {
         scaleMat[0][0] = gFEObjBallScaleX;
         scaleMat[1][1] = gFEObjBallScaleY;
         scaleMat[2][2] = gFEObjBallScaleZ;
-        if (bTarget) {
-            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL, 1);
+        if (bOffscreen) {
+            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL,
+                                         RENDERSURFACE_FORMAT_32BIT);
         } else {
-            RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALL, 1);
+            RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT,
+                                         gDispFrameCount & 1, DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(1);
         RenderState_Flush();
@@ -191,7 +196,8 @@ void FEObj_ObjectRender(u8 bTarget) {
             }
         }
         RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
-        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+        RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                     DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }
@@ -199,14 +205,14 @@ void FEObj_ObjectRender(u8 bTarget) {
 
 // Puts the logo texture texName of the 'BALF' bank on the ball: its pixels are copied over the logo
 // models' own texture, and those models are shown. NULL takes the logo off. Nothing changes when the
-// bank or the logo is not there.
-void FEObj_UploadBallLogoTexture(char* texName) {
-    u64       uLogo;
-    u64       uSlot;
-    TexBank*  pSlotBank;
-    TexEntry* pSlot;
-    TexEntry* pLogo;
-    int       nLogo;
+// bank, the logo or the models' texture is not there.
+void FEObj_UploadBallLogoTexture(const char* texName) {
+    u64       ballTexID;
+    u64       defaultBallTexID;
+    TexBank*  pDefaultBank;
+    TexEntry* pDefaultTex;
+    TexEntry* pBallTex;
+    int       ballTexNum;
     int       i;
 
     if (gpFEObjBallTexBank == NULL) {
@@ -216,21 +222,21 @@ void FEObj_UploadBallLogoTexture(char* texName) {
         gbFEObjLogoShown = 0;
         return;
     }
-    SKA_PackName(&uLogo, texName);
-    SKA_PackName(&uSlot, gszFEObjBallTexName);
-    TG_iFindTextureGroupAndTexture(uSlot, &pSlotBank, &pSlot);
-    if (pSlotBank == NULL || pSlot == NULL) {
+    SKA_PackName(&ballTexID, texName);
+    SKA_PackName(&defaultBallTexID, gszFEObjDefaultBallTexName);
+    TG_iFindTextureGroupAndTexture(defaultBallTexID, &pDefaultBank, &pDefaultTex);
+    if (pDefaultBank == NULL || pDefaultTex == NULL) {
         return;
     }
-    nLogo = TX_uiFindTextureIndexFromID(gpFEObjBallTexBank, uLogo);
-    if (nLogo == (int)TX_NO_TEXTURE_INDEX) {
+    ballTexNum = TX_uiFindTextureIndexFromID(gpFEObjBallTexBank, ballTexID);
+    if (ballTexNum == TX_NO_TEXTURE_INDEX) {
         return;
     }
     gbFEObjLogoShown = 1;
-    pLogo = &gpFEObjBallTexBank->pTextures[nLogo];
-    for (i = 0; i < pLogo->nMips; i++) {
-        Mem_cpy(pSlotBank->pPixels + pSlot->aMips[i].uPixels,
-                gpFEObjBallTexBank->pPixels + pLogo->aMips[i].uPixels,
-                pLogo->aMips[i].nQuadWords * 16);
+    pBallTex = &gpFEObjBallTexBank->pTextures[ballTexNum];
+    for (i = 0; i < pBallTex->nMips; i++) {
+        Mem_cpy(pDefaultBank->pPixels + pDefaultTex->aMips[i].uPixels,
+                gpFEObjBallTexBank->pPixels + pBallTex->aMips[i].uPixels,
+                pBallTex->aMips[i].nQuadWords * 16);
     }
 }

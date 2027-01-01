@@ -257,7 +257,7 @@ void FE_PlayLadderMovie(void) {
 // button skips it (FE_IsMovieSkipPressed).
 void FE_PlayIntroMovies(void) {
     char szPath[64];
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         FE_MakeMoviePath("intro", szPath);
         LLVideo_PlayFile(szPath, FE_IsMovieSkipPressed, 0, 0);
     }
@@ -434,11 +434,12 @@ int FE_GetCurrUserID(void) {
 }
 
 // Whether golfer nGolfer is one of the 16 licensed golfers (ids 0, 1, 3, 4, 5, 7, 10, 11, 13, 14,
-// 18, 21, 22, 23, 24 and 28). Session_SetupProfiles gives them ball type 0 and the other golfers a
+// 18, 21, 22, 23, 24 and 28). Session_SetCharacterStyle gives them ball type 0 and the other golfers a
 // ball picked from their spin.
 u8 FE_bIsLicensedGolfer(int n) {
-    if (n == 0 || n == 1 || n == 3 || n == 4 || n == 5 || n == 7 || n == 10 || n == 11 || n == 13 ||
-        n == 14 || n == 18 || n == 21 || n == 22 || n == 23 || n == 24 || n == 28) {
+    if (n == GOLFER_WOODS_e || n == GOLFER_SUPERTIGER_e || n == 3 || n == 4 || n == 5 || n == 7 ||
+        n == 10 || n == 11 || n == 13 || n == 14 || n == 18 ||
+        n == 21 || n == 22 || n == 23 || n == 24 || n == 28) {
         return 1;
     }
     return 0;
@@ -594,7 +595,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
     s16 n;
     u8 bLocked;
     int i;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return 0;
     }
     nKind = FE_CrAP_GetPartGMLockIDByAssetNum(nAsset);
@@ -1220,13 +1221,13 @@ int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 n
     int nPick;
     FE_CrAP_GetNumEntriesInCrAPDB();
     if ((int)(Misc_RandFunc(RANDOM_GAME) % 100) + 1 <= nChance) {
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_DEMO_SETUP) {
             FE_CrAP_TurnOnPart(nPart, b, 0);
             return 0;
         }
         return -1;
     }
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, b);
         if (nCount != 0) {
             nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
@@ -1304,7 +1305,7 @@ void FE_vExitUI(void) {
                 Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
             }
         } else {
-            Session_SetGolfer(0, 0);
+            Session_SetGolfer(GOLFER_WOODS_e, 0);
         }
     }
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {

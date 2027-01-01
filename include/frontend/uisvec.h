@@ -1,8 +1,8 @@
 #ifndef FRONTEND_UISVEC_H
 #define FRONTEND_UISVEC_H
 
-// The UI Studio's four-float values (uistudio.h includes this), in a file of their own so the menu
-// UI's elements (uiText.c) can use them without the rest of uistudio.h.
+// The UI Studio's four-float color values, and the add and multiply values that screen controls are
+// drawn with.
 
 #include "game_types.h"
 

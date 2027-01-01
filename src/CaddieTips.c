@@ -124,13 +124,13 @@ static u8 CTIP_CheckSandLieTrigger(int nPlayer) {
 // The downhill tip's test (tip 15, two short versions): the target is more than 17 feet below the
 // ball (world units are yards).
 static u8 CTIP_CheckDownhillLieTrigger(int nPlayer) {
-    return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) < -17.0f;
+    return 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]) < -17.0f;
 }
 
 // The uphill tip's test (tip 17, two short versions): the target is more than 17 feet above the
 // ball.
 static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
-    return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) > 17.0f;
+    return 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]) > 17.0f;
 }
 
 // The weather tip's test (tip 19, three short versions): it rains on this hole. nPlayer is not read.
@@ -203,7 +203,7 @@ static inline u32 SwingTips_Pick(u32 nCount) {
 }
 
 // The caddie tips as a swing starts (STATEFUNC_SwingInit): only when the tips option is on (options
-// aOnOffOptions[0]), session flag 0x4000 is clear, the shot is not a putt, the player's save profile is
+// OPTION_CADDIE_TIPS), session flag 0x4000 is clear, the shot is not a putt, the player's save profile is
 // active and every controller in use is plugged in. Each test that passes shows its tip: the full
 // tip the first time for this profile (unless bCaddieTipsOff is set; the profile's aTipSeen flag is
 // then set), else a random one of its short versions. After a full tip the round's UI is hidden
@@ -216,10 +216,10 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     int nProfile;
 
     bControllerIsPulled = 0;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return;
     }
-    if (!gSession.options.aOnOffOptions[0]) {
+    if (!gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {
         return;
     }
     if (gPlayers[nPlayer].nShotKind == 0) {

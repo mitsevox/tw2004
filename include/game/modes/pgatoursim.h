@@ -9,6 +9,7 @@
 // The tour statistics, in the order of every per-statistic table. The first 28 are worked out from
 // one golfer's counts; the last three add up rankings in the others.
 typedef enum GM_Pga_StatTypes_t {
+    GM_PGA_STAT_NONE = -1,
     GM_PGA_STAT_DRIVING = 0,
     GM_PGA_STAT_FAIRWAYS = 1,
     GM_PGA_STAT_GIR = 2,
@@ -44,6 +45,12 @@ typedef enum GM_Pga_StatTypes_t {
     GM_PGA_STAT_BALLSTRIKING = 30,
     GM_PGA_STAT_COUNT = 31
 } GM_Pga_StatTypes_t;
+
+// What the statistics screen shows in a statistic's played column: tournaments or rounds.
+typedef enum GM_Pga_StatView {
+    GM_PGA_STATVIEW_EVENTS = 0,
+    GM_PGA_STATVIEW_ROUNDS = 1
+} GM_Pga_StatView;
 
 // A tour pro (0x68 bytes): the 'PGST' stream object's data.
 typedef struct PgaPro {
@@ -102,7 +109,7 @@ LAYOUT_ASSERT(PgaStatRanking, 0x1324);
 extern PgaStatRanking gPgaStatRankings[GM_PGA_STAT_COUNT];
 
 // What the statistic sort comparisons read (they get only two golfer ids): the statistic being
-// ranked and the player whose profile holds the counts. nStat is -1 outside a sort.
+// ranked and the player whose profile holds the counts. nStat is GM_PGA_STAT_NONE outside a sort.
 typedef struct PgaStatSort {
     s32  nStat;                 // 0x0
     s32  nPlayer;               // 0x4
@@ -118,8 +125,8 @@ extern PgaScoreSort gPgaScoreSort;
 extern u8 (*gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT])(PgaStatCounts* pCounts, f32* pfValue);
 // Per statistic: its sort comparison, StatRankDecreasing (higher is better) or StatRankIncreasing (lower).
 extern s32 (*gPgaStatCompares[GM_PGA_STAT_COUNT])(const void* pA, const void* pB);
-// Per statistic: GM_PgaTourSim_GetStatView
-extern s32 gPgaStatViews[GM_PGA_STAT_COUNT];
+// Per statistic: whether the statistics screen shows tournaments or rounds played beside it.
+extern GM_Pga_StatView gPgaStatViews[GM_PGA_STAT_COUNT];
 extern s32 gPgaStatDecimals[32];  // per statistic: the decimal places GM_PgaTourSim_GetStatValString prints
 extern u8  gbStatsDirty;          // the statistics need working out again
 extern u8  gbScoresDirty;         // the score ranking needs sorting again
@@ -174,25 +181,59 @@ f32   GM_PgaTourSim_GetStatValueFromGolferID(int nPlayer, int nGolfer, GM_Pga_St
 // No golfer beats its value
 u8    GM_PgaTourSim_IsLeaderForStat(int nPlayer, int nGolfer, GM_Pga_StatTypes_t nStat);
 s32   GM_PgaTourSim_GetGolferIDFromStatRow(int nPlayer, GM_Pga_StatTypes_t nStat, int nRow);
-s32   GM_PgaTourSim_GetStatView(GM_Pga_StatTypes_t nStat);
+GM_Pga_StatView GM_PgaTourSim_GetStatView(GM_Pga_StatTypes_t nStat);
 s32   GM_PgaTourSim_GetNEventsFromGolferID(int nPlayer, int nGolfer);  // the golfer's tournaments this season
 s32   GM_PgaTourSim_GetNRoundsFromGolferID(int nPlayer, int nGolfer);  // the golfer's rounds this season
 
 // ---- fe_stats.c: the tour statistics screen ----
 
 // How a statistic's value is printed.
-typedef enum StatsUnits {
+typedef enum StatsUnits_t {
     UNITS_NONE = 0,
     UNITS_MONEY = 1,
     UNITS_YARDS = 2,
     UNITS_PERCENT = 3
-} StatsUnits;
+} StatsUnits_t;
 
-#define FE_STATS_NUM_CATEGORIES 29      // the screen's rows, one per category
+// The screen's rows, one per category.
+typedef enum StatsCategory {
+    FE_STATS_SEASON_MONEY = 0,
+    FE_STATS_CAREER_MONEY = 1,
+    FE_STATS_ALL_AROUND = 2,
+    FE_STATS_ROUNDS = 3,
+    FE_STATS_SCORING = 4,
+    FE_STATS_TOTAL_DRIVING = 5,
+    FE_STATS_LONGEST_DRIVE = 6,
+    FE_STATS_DRIVING_DISTANCE = 7,
+    FE_STATS_DRIVING_ACCURACY = 8,
+    FE_STATS_BALL_STRIKING = 9,
+    FE_STATS_GIR = 10,
+    FE_STATS_PUTTS_PER_ROUND = 11,
+    FE_STATS_PUTTING = 12,
+    FE_STATS_SAND_SAVES = 13,
+    FE_STATS_SCRAMBLING = 14,
+    FE_STATS_BOUNCE_BACK = 15,
+    FE_STATS_CONSECUTIVE_CUTS = 16,
+    FE_STATS_TOTAL_EAGLES = 17,
+    FE_STATS_HOLES_PER_EAGLE = 18,
+    FE_STATS_TOTAL_BIRDIES = 19,
+    FE_STATS_BIRDIE_AVERAGE = 20,
+    FE_STATS_PAR3_BIRDIES = 21,
+    FE_STATS_PAR4_BIRDIES = 22,
+    FE_STATS_PAR5_BIRDIES = 23,
+    FE_STATS_BIRDIE_CONVERSION = 24,
+    FE_STATS_PAR_BREAKERS = 25,
+    FE_STATS_PAR3_PERFORMANCE = 26,
+    FE_STATS_PAR4_PERFORMANCE = 27,
+    FE_STATS_PAR5_PERFORMANCE = 28,
+    FE_STATS_NUM_CATEGORIES = 29
+} StatsCategory;
 
-extern char* gStatsCategoryTitle[FE_STATS_NUM_CATEGORIES];     // per category: its title
-extern s32 gStatsCategoryStat[FE_STATS_NUM_CATEGORIES];       // per category: its statistic, -1 none yet
-extern StatsUnits gStatsCategoryUnits[FE_STATS_NUM_CATEGORIES];    // per category: its units
-extern s32 gStatsActiveCategory;        // the category the leader board shows
+#define FE_STATS_USER_ROW (-1)          // the leader board row that asks for the player's own line
+
+extern char* gStatsCategoryTitles[FE_STATS_NUM_CATEGORIES];                 // per category: its title
+extern GM_Pga_StatTypes_t gStatsCategoryStats[FE_STATS_NUM_CATEGORIES];     // per category: its statistic
+extern StatsUnits_t gStatsCategoryUnits[FE_STATS_NUM_CATEGORIES];           // per category: its value's units
+extern s32 gStatsActiveCategory;        // the category the leader board shows (StatsCategory)
 
 #endif

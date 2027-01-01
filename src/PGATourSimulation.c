@@ -47,8 +47,8 @@ static void PlayPGAAwardVideo(int nMovie, int nNumRandom);
 static void PGATourSimulation_LoadPGSTFromStream(TStreamData* pObject);
 
 // The statistic and the player the statistic sort comparisons read, set around each ranking's qsort
-// (nStat -1 outside one).
-PgaStatSort gPgaStatSort = { -1, 0 };
+// (nStat GM_PGA_STAT_NONE outside one).
+PgaStatSort gPgaStatSort = { GM_PGA_STAT_NONE, 0 };
 // The player whose profile the score sort comparisons read, set around the score order's qsorts.
 PgaScoreSort gPgaScoreSort = { 0 };
 u8 gbStatsDirty = 1;            // the statistics need working out again (CalcAllStatsIfDirty)
@@ -651,9 +651,9 @@ u8 GM_PgaTourSim_IsLeaderForStat(int nPlayer, int nGolfer, GM_Pga_StatTypes_t nS
     return 1;
 }
 
-// The statistic's view (gPgaStatViews): the statistics screen shows each golfer's tournaments
-// played for 0 and rounds played for 1.
-s32 GM_PgaTourSim_GetStatView(GM_Pga_StatTypes_t nStat) {
+// Whether the statistics screen shows each golfer's tournaments or rounds played beside the
+// statistic.
+GM_Pga_StatView GM_PgaTourSim_GetStatView(GM_Pga_StatTypes_t nStat) {
     return gPgaStatViews[nStat];
 }
 
@@ -1428,7 +1428,7 @@ static void CalcRankingsForStat(int nPlayer, GM_Pga_StatTypes_t nStat) {
     gPgaStatSort.nPlayer = nPlayer;
     gPgaStatSort.nStat = nStat;
     qsort(pRanking->aGolfer, PGA_NUM_GOLFERS, sizeof(pRanking->aGolfer[0]), gPgaStatCompares[nStat]);
-    gPgaStatSort.nStat = -1;
+    gPgaStatSort.nStat = GM_PGA_STAT_NONE;
     gPgaStatSort.nPlayer = 0;
     sprintf(szPrev, "");
     nRank = 0;
@@ -1972,10 +1972,17 @@ s32 (*gPgaStatCompares[GM_PGA_STAT_COUNT])(const void* pA, const void* pB) = {
     StatRankDecreasing, StatRankDecreasing, StatRankDecreasing, StatRankIncreasing, StatRankIncreasing,
     StatRankIncreasing,
 };
-// Per statistic: its view (GM_PgaTourSim_GetStatView). The statistics screen's played column shows
-// the golfer's tournaments for 0 and rounds for 1.
-s32 gPgaStatViews[GM_PGA_STAT_COUNT] = {
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1,
+// Per statistic: whether the statistics screen's played column shows the golfer's tournaments or
+// rounds.
+GM_Pga_StatView gPgaStatViews[GM_PGA_STAT_COUNT] = {
+    GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS,
+    GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS,
+    GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS,
+    GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS,
+    GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS,
+    GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_ROUNDS, GM_PGA_STATVIEW_EVENTS,
+    GM_PGA_STATVIEW_EVENTS, GM_PGA_STATVIEW_EVENTS, GM_PGA_STATVIEW_EVENTS, GM_PGA_STATVIEW_EVENTS,
+    GM_PGA_STATVIEW_EVENTS, GM_PGA_STATVIEW_EVENTS, GM_PGA_STATVIEW_ROUNDS,
 };
 // Per statistic: the decimal places GM_PgaTourSim_GetStatValString prints (one entry more than
 // there are statistics).

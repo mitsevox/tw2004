@@ -63,10 +63,10 @@ void Weather_Shutdown_Empty(void) {
 void Weather_StartForHole(void) {
     u32 uSeed;
 
-    if (gSession.nSplitScreen || (gSession.uFlags & 0x4000)) {
+    if (gSession.nSplitScreen || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         gpWeatherMgr->uFlags |= WEATHER_CLEAR;
     } else {
-        if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f && gSession.options.nWind != 0) {
+        if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f && gSession.options.nWind != WIND_CALM) {
             if (Game_GetCourse() == 0 || Game_GetCourse() == 1 || Game_GetCourse() == 2 ||
                 Game_GetCourse() == 6) {
                 gpWeatherMgr->uFlags |= WEATHER_WINDY;

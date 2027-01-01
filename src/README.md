@@ -89,10 +89,10 @@ The outer loop moves between start-up screens, the front end and rounds (`gSessi
 | Main.c | T7 | `main()`, with the boot-time init list it calls first and the shutdown list it calls last |
 | GoEntry.c | EA | the outer loop over `gSession.nGameType` |
 | GoSignature.c | T6 | the start-up check for the disc's signature file `Signat.sig` (linked late, before SkinBurn.c) |
-| Code8002EE1C.c | ph | the session (`Session_Init`, players, golfers, options) |
+| globals.c | T7 | the session: its start values, the default options, the players' golfers and styles |
 | gomainloop.c | T6 | the main loop: every system's start-up and shut-down, the frame update, the render passes |
-| GoHoleLoader.c | ph | the hole loader: streams a hole's files in and sets the systems up for it |
-| BootCourse.c | ours | the demo rounds (`DEMO_Start`: four fixed set-ups) and a 120-second idle timer `GoEntry.c` tests |
+| GoHoleLoader.c | T7 | the hole loader: streams a hole's files in and sets the systems up for it |
+| Demo.c | T7 | the demo round the menus start (`DEMO_Start`: four fixed set-ups) and the two-minute count of the E3 show demo, which nothing turns on |
 | ScreenClear.c | ours | darkens the screen with a black full-screen quad over 1, 2 or 30 frames as the start-up state ends |
 
 ### Core services
@@ -141,27 +141,27 @@ files in [Characters](#characters).
 | GoRenderCtx_Gc.c | EA | the render camera (lens, frame buffer, screen rectangle, matrices) and screen state |
 | LLDisSt_Gc.c | ours (after TW06 `lldisst_xbox.c`) | the display state: depth, blending, fog, matrices and texture, sent to the GPU when they change; a pool of display-list buffers |
 | LLPrims_Gc.c | ours (after TW06 `llprims_xbox.c`) | the 2D view (viewport, screen size, scale) and the primitives drawn in it |
-| GxUtil.c | ours | a 256x224 copy of the screen as a texture, rectangle alpha clear, texture object set-up |
-| GoRenderSurface.c | EA | five off-screen render surfaces |
+| GxUtil.c | ours | the alpha mask (a half-size copy of the screen's alpha), rectangle alpha clear, texture object set-up |
+| GoRenderSurface.c | EA | the render surfaces: the screen's and the screen copy's buffer |
 | GoTerrain.c | EA | the terrain renderer: the hole's ground and objects in draw lists by distance and LOD; animated trees, crowd, flag |
 | GoPostFx.c | EA | screen effects over each view: fade, blur, focus (vignette), dimming, and the copy of the screen they use |
 | DepthField.c | T6 | depth-of-field blur |
 | UObject3D.c | EA | a model from a stream object; a recorded display list of renderer state |
 | GoFrameBuf.c | EA | a frame buffer's size and scale |
 | GoLighting.c | EA | the scene's lights: a pool of 25, loaded into GX (four directional lights and an ambient one) |
-| GoFog.c | ph | the distance fog, blended by the camera's heading |
+| GoFog.c | T6 | the distance fog, blended by the camera's heading |
 | GoCamera.c | EA | a render camera's lens: field of view, position, target, matrices |
 | GoViewport.c | EA | a viewport (13 floats) |
-| GoLightFogEnv.c | T7 | the hole's lighting environments (`LF_*`) |
-| goballfx.c | T6 | four sets of five lights, and the ball's ground marker |
-| GoObjShadow.c | ours | object shadows drawn with the "shadow" texture (called from GoDynObj.c) |
+| GoLightFogEnv.c | T7 | the light-fog environments: a fog and five lights each, filled from the hole's data (`LF_*`) |
+| goballfx.c | T6 | the ball markers: a quad in each player's color, on the ground under the ball |
+| GoBallShadow.c | T7 | the balls' shadows: a gray quad with the "shadow" texture on the ground under each ball |
 | SunFlr_Gc.c | EA | the sun flare's GameCube part: depth around the sun, how much is visible |
 | GlowMgr.c | T7 | the glows' set-up, shut-down, per-view update and drawing, for gomainloop.c |
 | SunFlr.c | T7 | the sun flare: its description tables, set-up, each view's update (nothing draws it) |
-| Code8009B340.c | ph | a list of glows that grow, fade out and are freed; nothing adds one |
+| SFXGlow.c | T05 | a list of glows that change size, fade and are freed; nothing adds one |
 | GoGreenGrid.c | EA | the grid drawn over the putting green |
 | shadow.c | EA | the golfer's shadow, drawn into a 256x256 texture with its own camera |
-| Code800BA940.c | ph | the glows around each view's ball |
+| BallGlow.c | T6 | the glows round each view's ball in speed golf |
 | GoBreakLine.c | EA | the putt's break line on the green |
 | LLDynTex.c | EA | textures rewritten while shown (golfer models, user logos), streamed in from the character file |
 | GoGrass.c | EA | the grass: its stream handler, parameters, a 256x256 grass texture drawn with its own camera |
@@ -174,7 +174,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | File | Name | What it is |
 |---|---|---|
 | weather.c | T6 | the hole's weather: rolls per-course choices and starts/stops effects, the rain among them (PsMgr.c) |
-| GoShaderObjectContainer_OBFData_Gc.c | EA | copies a shader object's chunks into GPU-ready buffers *(last function's file unverified)* |
+| GoShaderObjectContainer_OBFData_Gc.c | EA | a model's vertex arrays, copied from its file's chunks; the static hooks of the prelit textured type *(the last three functions' file unverified)* |
 | GoShaderObject_PrelitTextured_Gc.c | ours (after TW06) | its dynamic hooks: a prelit, textured mesh on a dynamic rendering buffer |
 | DynamicRenderingBuffer.c | ours | vertices a shader object rewrites each frame (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified)* |
 | GoShaderObject_PrelitRGBAUVAnimation_Gc.c | ours (after TW06) | its static hooks: a display list whose texture scrolls *(last function's file unverified: the split from the next file follows TW06's file per shader type, not this game's data)* |
@@ -183,7 +183,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObjectCommon_ShaderObjectsData_Gc.c | EA | builds the display lists that draw shader objects |
 | GoShaderObjectCommon_TexAnimManager_Gc.c | EA | scrolling-texture matrices |
 | GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
-| GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the list of morph animations *(last function's file unverified)* |
+| GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
 | UFstPart.c | EA | particle emitters |
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
@@ -255,7 +255,7 @@ ball placement, and the golfer state engine that steps each player through a sho
 | Code8002BBB0.c | ph | the AI's targets (`AI_Targets*`), aim and distance nudges |
 | Code8002C984.c | ph | the club tables: which club suits a shot kind, longer/shorter club, aim angle |
 | Golfer.c | ours | the golfers' luck odds (`Luck_*`, `Golfer_IsLucky`) |
-| Code8002DB80.c | ph | the caddie's putt tip, the golfer table, players, bags and options |
+| Code8002DB80.c | ph | the caddie's putt tip, the golfer table, players and bags |
 | Swing.c | EA | the stick swing: phases, miss, power, attributes; club trail, boost display |
 | StateGolfer.c | T7 | the golfer state engine: each player's state stack (`GOLFERSTATE_*`) |
 | statemain.c | T7 | the main state machine (`STATEMAIN_*`): front end or in-game; in-game runs `GOLFERSTATE_Update` |
@@ -276,6 +276,7 @@ choice, and the golfer's streamed textures and clothes.
 | char.c | EA | the character object: built from `'CHR '`, animation, bones, ground placement, leg IK, textures and clothes |
 | char_tex_manager.c | T6 | `#include`d into char.c: puts the user logos on a golfer's model |
 | mtalib.c | EA | the morph animation libraries: the `'MAL '` banks, setting a pose's morph weights; the bone names |
+| SKA.c | EA | a function that frees a clip; nothing reaches it in play |
 | ska_shared.c | T6 | decoding clip frames into bone rotations, blending; loading a clip from disc |
 | skalib.c | EA | the animation library: SAL libraries and BNK clip banks in three slots, clip choice |
 | Skeleton.c | EA | the skeleton: IK chains and weights, per-bone factors |
@@ -310,7 +311,7 @@ these files and the game modes sit together (0x800D9E14-0x80102AC8).
 | GameRound.c | ours | the round set-up: a game mode's callbacks, holes, stroke limit, mixed-course rounds |
 | GameUI.c | ours | the in-round display flow: HUD messages, end-of-hole and end-of-round screens |
 | GameMessages.c | ours | the game's messages to the front end (a message id plus values) |
-| GameAnalysis.c | T6 | round statistics per player; a tip quoting one |
+| SpudUI.c | T7 | the HUD's special statistic display: which statistic to show, and the numbers per player |
 
 ### Game modes
 
@@ -319,15 +320,15 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 
 | Mode | File | Name | What it is |
 |---|---|---|---|
-| 0 | GameModeStroke.c | T6 | stroke play (modes 9, 12..17, 22, 23 reuse some of its callbacks) |
-| 1 | GameModeMatch.c | T6 | match play with sudden-death playoff |
+| 0 | GameMode_Stroke.c | T6 | stroke play (modes 9, 12..17, 22, 23 reuse some of its callbacks) |
+| 1 | GameMode_Match.c | T6 | match play with sudden-death playoff |
 | 2 | GameMode_Skins.c | T6/T7 | skins |
 | 4 | LadderedMode.c | T05 | the 25-event ladder's matches |
 | 5 | PlayNowMode.c | T03/T05 | the Play Now challenges: 83 (`'PLY '`); also run by mode 24 |
-| 6, 7 | GameMode6.c, GameMode7.c | ours | two-player modes on GameMode8.c's code |
+| 6, 7 | GameMode6.c, GameMode7.c | ours | two-player speed golf, at match play (6) and on event points (7); their setup, on GameMode8.c's code |
 | 8 | GameMode8.c | ours | speed golf (time plus 3 per stroke) |
-| 9 | GameMode_Practice.c | T7 | practice: chosen holes, the ball placed by hand before every shot |
-| 10 | GameModeReplay.c | T6 | replaying a saved shot; the target games' target list |
+| 9 | GameMode_Practice.c | T7 | practice: chosen holes, the ball placed by hand for each new shot |
+| 10 | GameMode_Replay.c | T7 | replaying a saved shot |
 | 11 | GameMode11.c | ours | the lessons |
 | 12 | GameMode12.c | ours | stroke play with points for special surfaces |
 | 13..17 | GameMode_SkillZoneBase.c | T7 | the code the target games share |
@@ -336,14 +337,14 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 15 | GameMode_SkillZoneHorse.c | T7 | HORSE on the targets |
 | 16 | GameMode_SkillZoneTarget.c | T7 | 20 balls at the targets in any order |
 | 17 | GameMode_SkillZoneTargetToTarget.c | T7 | the targets in order with 5 balls |
-| 18 | GameModeStableford.c | T6 | modified Stableford |
-| 19 | GameModeBestBall.c | T6 | two-against-two best ball stroke play |
+| 18 | GameMode_Stableford.c | T6 | modified Stableford |
+| 19 | GameMode_BestBall.c | T6 | two-against-two best ball stroke play |
 | 20 | GameModeFourBall.c | T6 | two-against-two best ball match play |
 | 21 | GameModeAlternateShot.c | T6 | two-against-two alternate shot |
 | 22 | GameMode22.c | ours | long-drive contest; also the trophy case's text |
 | 23 | GameModeDriverPGATour.c | T6 | the PGA TOUR season (see [Career](#career)) |
 | 24 | GameModeDriverRTE.c | T6 | real-time events on the calendar (see [Career](#career)) |
-| 25 | GameModeBattle.c | T6 | two-player match play; the hole's winner takes a club |
+| 25 | GameMode_Battle.c | T7 | two-player match play; the hole's winner takes a club |
 | 26 | GameMode26.c | ours | two-player long-drive contest |
 
 Link order in the block: AlternateShot, Battle, BestBall, FourBall, Match, 5, 9, DriverPGATour,
@@ -403,12 +404,12 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | FEgolferanim.c | EA | the golfer animated on the menu screens |
 | uiLoadFile.c | EA | loads the menu UI's files |
 | uiProcessInterface.c | EA | runs the UI: controllers, commands, fades, number formatting |
-| Code80090940.c | ph | pictures of the movie entries in the UI file table |
+| uiPicture.c | ours | decodes and frees the pictures in the UI file's picture table *(both ends unverified)* |
 | uiProcessPolygon.c | T7 | the UI's polygon element, the loading screen and its progress bar, the start-up movies |
 | uiText.c | ours | a UI text element |
-| uiTransform.c | EA | the UI's transform stack |
+| uiTransform.c | EA | the UI's transform stack *(first function's file unverified)* |
 | uiObject.c | T7 | 3D objects the in-round UI draws: the power boost and spin display |
-| Code800B1D3C.c | ph | the start-up UI commands (23 slots): card checks, built-in sounds, the disc change |
+| StartupMessages.c | ours | the start-up screens' messages (23 slots): card checks, built-in sounds, the disc change |
 | uiEATrax.c | T03/T7 | the EA Trax music display (song names sliding in) |
 | FEObject.c | T7 | the ball models and logo on the Create-A-Player golfer (`'TEO '`, `'BALF'`) |
 | uiArc.c | ours | a UI arc or circle element |
@@ -505,5 +506,5 @@ The `Common/` and `NGC/` files are built with SN ProDG (GCC 2.95), unoptimised, 
 | File | Name | What it is |
 |---|---|---|
 | DiscError.c | ours | the disc-error screens, drawn straight into the frame buffer with an 8x8 font |
-| Code800B7210.c | ph | split off DiscError.c: the messages, drawing one for a drive status, the per-frame drive check |
+| DiscErrorMessages.c | ours | the disc-error messages, drawing the one for a drive status, the wait until the drive is fine |
 | DiscCheck.c | ours | which disc is in the drive; disc changes; course files per disc |

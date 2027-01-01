@@ -114,7 +114,7 @@ static void GameModeSkillZoneTimed_StartGamePreData(void) {
     gTimedSavedWeather = gSession.options.nWeather;
     gTimedSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_CALM;
 }
 
 // Never a playoff: returns 0.
@@ -124,7 +124,7 @@ static u8 GameModeSkillZoneTimed_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has time
-// (timetaken); 5 when there is none.
+// (timetaken); PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
     int i;
     int n;
@@ -147,7 +147,7 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
             return n;
         }
     }
-    return 5;
+    return PLAYER_NONE;
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): message 18 (PlayNow_SendMessage18); the ball goes back
@@ -453,7 +453,7 @@ static void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* p
     *pPoints = 0;
     *pTime = 0;
     *pBalls = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
             *pPoints = gEarningsTable.aMini[i].nTimedPoints;
             *pTime = gEarningsTable.aMini[i].nTimeOrMeter;

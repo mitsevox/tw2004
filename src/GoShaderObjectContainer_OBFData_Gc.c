@@ -1,5 +1,6 @@
-// GoShaderObjectContainer_OBFData_Gc.c: loads and frees a model's vertex arrays (obfdata.h), and
-// the static hooks of the prelit textured shader object type.
+// GoShaderObjectContainer_OBFData_Gc.c: copies a model's vertex arrays (obfdata.h) out of its file's
+// chunks and frees them, and the static hooks of SD_TYPE_PRELIT_TEXTURED, model parts drawn from a
+// display list.
 
 #include "obfdata.h"
 #include "shaderdata.h"
@@ -82,7 +83,8 @@ void SD_vShaderObject_PrelitTextured_Static_Close(StaticShaderObject* pObj) {
     ShaderData_CloseDisplayList(&pObj->anim);
 }
 
-// Draw the object's display list, with its positions when the list sets none.
+// Draws the object's display list, first pointing GX at the positions of its first frame when the
+// list sets no position array.
 void SD_vShaderObject_PrelitTextured_Static_Render(StaticShaderObject* pObj) {
     if (pObj->anim.bNoPosArray != 0) {
         GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);

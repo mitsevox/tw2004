@@ -69,8 +69,8 @@ u8  gbEndOfHolePending;
 u8  gbUnreadUIFlag;
 
 // Clears every display flag, queue count and pending message at the start of a hole
-// (GM_InitForHole) and when it restarts (GM_RestartHole); also clears GameMessages' gTipShown
-// flags (GUI_ClearShownTips) and sends UI message 31 (GUI_SendMessage31).
+// (GM_InitForHole) and when it restarts (GM_RestartHole); also lets the HUD's statistics
+// be shown again (GUI_ClearSpecialHUDCounters) and sends UI message 31 (GUI_SendMessage31).
 void GUI_Init(void) {
     gbPauseMenuOpen = 0;
     gPostShotUIAnimating[0] = 0;
@@ -110,7 +110,7 @@ void GUI_Init(void) {
     gbCaddieTipWindowClosed = 0;
     gbMessageQueueHeld = 0;
     gbUnreadUIFlag = 0;
-    GUI_ClearShownTips();
+    GUI_ClearSpecialHUDCounters();
     GUI_SendMessage31();
 }
 
@@ -298,7 +298,7 @@ void GUI_PauseMenuClosed(void) {
             }
             Gaud_StopComment();
         }
-        if ((s8)gSession.options.aSoundLevels[4] == 0) {
+        if ((s8)gSession.options.nCommentaryVolume == 0) {
             Gaud_StopComment();
         }
     }

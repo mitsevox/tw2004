@@ -61,8 +61,8 @@ void Wind_SetPhysicsWind(int nDir, f32 fSpeed) {
 
 // The hole's wind: the one authored in the course table; none when the wind is off; or, when the
 // hole has none authored (direction 0 and speed 0), one rolled from the wind setting
-// (gSession.options.nWind 0..3). On Royal Birkdale and St Andrews (courses 6 and 15) the setting is
-// raised to 2 (from 0 or 1) or 3 (from 2 or 3), except on the ladder's (mode 4) first event
+// (gSession.options.nWind, a WIND_e). On Royal Birkdale and St Andrews (courses 6 and 15) the setting is
+// raised to WIND_MODERATE (from a lower one) or WIND_STRONG, except on the ladder's (mode 4) first event
 // (GameMode4_GetCurrentEvent 0). Speed by setting: 0..6, 2..12, 5..20 or 12..31; direction one of
 // eight at random.
 void Wind_InitForHole(void) {
@@ -77,25 +77,25 @@ void Wind_InitForHole(void) {
         case 6:
         case 15:
             if (GM_GetModeType() != GM_Laddered_mode || GameMode4_GetCurrentEvent() > 0) {
-                if (n < 2) {
-                    n = 2;
+                if (n < WIND_MODERATE) {
+                    n = WIND_MODERATE;
                 } else {
-                    n = 3;
+                    n = WIND_STRONG;
                 }
             }
             break;
         }
         switch (n) {
-        case 0:
+        case WIND_CALM:
             fSpeed = Misc_RandFunc(RANDOM_GAME) % 7;
             break;
-        case 1:
+        case WIND_LIGHT:
             fSpeed = 2.0f + Misc_RandFunc(RANDOM_GAME) % 11;
             break;
-        case 2:
+        case WIND_MODERATE:
             fSpeed = 5.0f + Misc_RandFunc(RANDOM_GAME) % 16;
             break;
-        case 3:
+        case WIND_STRONG:
             fSpeed = 12.0f + Misc_RandFunc(RANDOM_GAME) % 20;
             break;
         }

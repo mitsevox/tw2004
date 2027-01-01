@@ -626,7 +626,7 @@ void SKA_SwapClip(u8* p) {
     BYTESWAP_SWAPDATA(&pSrc, p, nBytes, 4);
 }
 
-// Takes the clip at pData rounded up to align bytes (pUnreadLoadedAt keeps pData), byte-swaps it in place and
+// Takes the clip at pData rounded up to align bytes (pMemory keeps pData), byte-swaps it in place and
 // lays it out with its frame data in memory (SKA_DistributePointers with no ARAM address). Returns
 // the clip; *iSize gets its nBytes when iSize is not NULL. skalib.c and AnimStream.c run it on clips
 // just read from disc.
@@ -642,7 +642,7 @@ Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
     }
     pSKA = (Clip*)(pData + iOffset);
     SKA_SwapHeader((Clip*)(pData + iOffset));  // fake match: the sum passed again, not pSKA (register order)
-    pSKA->pUnreadLoadedAt = pData;
+    pSKA->pMemory = pData;
     pData = (u8*)pSKA + sizeof(Clip);
     if (pSKA->nEvents != 0) {
         pSKA->pEvents = (ClipEvent*)pData;
@@ -691,7 +691,7 @@ Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
 Clip* SKA_PatchMemory(Clip* pClip, u32 uAram) {
     u8* p = (u8*)pClip + sizeof(Clip);
 
-    pClip->pUnreadLoadedAt = pClip;
+    pClip->pMemory = pClip;
     if (pClip->nEvents != 0) {
         pClip->pEvents = (ClipEvent*)p;
         p += pClip->nEvents * sizeof(ClipEvent);

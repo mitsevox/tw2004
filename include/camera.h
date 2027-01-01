@@ -11,9 +11,9 @@
 typedef struct CamLens {
     s32  nType;                 // 0x00  0: a perspective camera, else flat (LLObj_Gc.c)
     f32  mViewToWorld[4][4];    // 0x04  camera to world space (shadow.c fn_800B3484 hands it on as a
-                                //       matrix): [2] is the view direction (goballfx.c
-                                //       LF_fComputeAngleToLight takes its angle to a light), [3]
-                                //       the camera's position (GameMode8 measures the ball's
+                                //       matrix): [2] is the view direction (GoLightFogEnv.c
+                                //       LI_fComputeAngleBetweenLightAndCamera takes its angle to a
+                                //       light), [3] the camera's position (GameMode8 measures the ball's
                                 //       distance to it); the green zoom-to-aim camera copies [0]
                                 //       to View.vSide
     f32  mWorldToView[4][4];    // 0x44  world to camera space, the inverse of mViewToWorld
@@ -113,8 +113,8 @@ typedef enum CameraTracking_e {
     CAMPOINT_GOLFER_HEAD = 6,   // the golfer's head (bone 10)
     CAMPOINT_GOLFER_HEAD_LAGGED = 7,    // look-at only: the same, trailed
     CAMPOINT_GOLFER_CHEST = 8,  // camera only: the golfer's chest (bone 7)
-    CAMPOINT_AIM = 9,           // the aim: Player.vTarget2 for the camera, Player.vTargetCopy (trailed,
-                                // CameraScript_LagAimMarker) for the look-at
+    CAMPOINT_AIM = 9,           // the aim: Player.originalTargetPos for the camera, Player.bouncePos
+                                // (trailed, CameraScript_LagAimMarker) for the look-at
     CAMPOINT_PIN = 10,          // the pin
     CAMPOINT_TEE = 11,          // the player's tee
     CAMPOINT_LANDING = 12,      // camera only: where the shot should land (the script's vLandingEstimate)
@@ -221,7 +221,7 @@ typedef struct CamShot {
     f32  fHeightOffset;         // 0x80  added to the camera's height (DynamicCam_AddHeightOffset)
     f32  fUnread;               // 0x84  only ever set to 0
     f32  fDepthOfField;         // 0x88  CamScript_RunScript hands it (plus
-                                //       GameEffects_DepthOfFieldChange of it) to fn_800457B8
+                                //       GameEffects_DepthOfFieldChange of it) to DF_SetAmount
     f32  fBlur;                 // 0x8C  } CamScript_RunScript passes both to PostFx_SetBlur when either
     f32  fScreenShake;          // 0x90  } is above 0, fBlur as the blur amount (the argument the golf
                                 //       cameras pass fZoomBlur in)

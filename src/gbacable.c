@@ -657,7 +657,7 @@ void Gba_StepPorts(s32 nCmd, s32 nArg) {
                     Gaud_Cycle();
                     DiscError_WaitForDrive();
                     nErr = GBAGetStatus(nChan, pStatus);
-                } while (nErr != 0 && OSGetTick() - uStart < GBA_TICKS_PER_MS * 800);
+                } while (nErr != 0 && OSGetTick() - uStart < OS_TICKS_PER_MS * 800);
                 if (nErr == 0) {
                     pCh->nStep = 1;
                     Gba_SetState(2);
@@ -736,7 +736,7 @@ static void Gba_ReadPads(void) {
                         Gaud_Cycle();
                         DiscError_WaitForDrive();
                         *pType = SIProbe(nChan);
-                    } while (*pType != 0x40000 && OSGetTick() - uStart < GBA_TICKS_PER_MS * 800);
+                    } while (*pType != 0x40000 && OSGetTick() - uStart < OS_TICKS_PER_MS * 800);
                 } else if (nChan != gGbaPortInUse) {
                     pCh->uProbe = SIProbe(nChan);
                 }
@@ -766,7 +766,7 @@ void Gba_Init(void) {
 
 // One poll of the link with no request: reads the pads (Gba_ReadPads) and steps the ports
 // (Gba_StepPorts(0, 0)). It also watches the reset button: while it is held gGbaResetPressed is
-// set, and the first poll after it is let go resets the console (OSResetSystem(0, 1, 0)). Called by
+// set, and the first poll after it is let go restarts the game (OSResetSystem). Called by
 // Gba_UpdateLinkState and, inside wait loops, gomainloop.c's GO_vMinimalMainLoop.
 void Gba_PollLink(void) {
     Gba_ReadPads();
@@ -776,7 +776,7 @@ void Gba_PollLink(void) {
         return;
     }
     if ((s32) gGbaResetPressed != 0) {
-        OSResetSystem(0, 1, 0);
+        OSResetSystem(OS_RESET_RESTART, 1, 0);
     }
 }
 
@@ -1015,7 +1015,7 @@ void Gba_UpdateLinkState(void) {
         } else {
             gGbaSearchDelayFrames--;
         }
-        if (OSGetTick() - gGbaSearchStartTick > GBA_TICKS_PER_MS * 4000) {
+        if (OSGetTick() - gGbaSearchStartTick > OS_TICKS_PER_MS * 4000) {
             Gba_SetState(0x11);
         }
     } else if (Gba_GetState() == 2) {
