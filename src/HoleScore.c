@@ -581,8 +581,8 @@ s32 GameAnalysis_GetPotentialHoleResult(int nPlayer) {
 }
 
 // The distance from the pin, along the ground, of where the player's ball lies now.
-f32 GameAnalysis_GetCurrentDistanceToPin(int nPlayer) {
-    return GameAnalysis_GetPositionDistanceToPin(gPlayers[nPlayer].ball.vPos);
+f32 GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID) {
+    return GameAnalysis_GetPositionDistanceToPin(gPlayers[playerID].ball.vPos);
 }
 
 // The distance from the pin, along the ground, of where the shot started (Ball.vStart).

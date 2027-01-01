@@ -2358,8 +2358,7 @@ static void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = EXITMODE_RESET;
 }
 
-// Command 150: how close the hole contest winner's ball is (HoleContest_GetWinnerShotKind: 1 in the
-// cup, 2 within a foot of the pin, else 0).
+// Command 150: how close the hole contest winner's ball is to the pin (HOLECONTEST_SHOT_*).
 static void IG_vHoleContest_GetWinnerShotKind(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = HoleContest_GetWinnerShotKind();
 }

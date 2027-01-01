@@ -300,7 +300,7 @@ int  GM_CurrentCourseTotalPar4andPar5Holes(void);
 
 // ---- the game manager ------------------------------------------------------------------------
 
-f32  GameAnalysis_GetCurrentDistanceToPin(int nPlayer); // the ball's distance from the pin (yards)
+f32  GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID); // from the ball, in yards
 f32  GameAnalysis_GetCurrentBallFlightDistance(int nPlayer); // the shot's length
 int  GameAnalysis_IsPuttFor(int nPlayer); // HoleScore.c
 u8   GameAnalysis_IsPuttForLead(int nPlayer); // gpGame->pfnIsPuttForLead: holing this ball takes the lead
@@ -390,20 +390,28 @@ s32  GM_GetNumHolesRemainingInRound(void);                 // GameUICommands.c: 
 void IG_InitGameMessages(void);
 u8   OnlineGolf_bIsOnlineGame(void);
 
-// GameHoleContests.c: the longest-drive, closest-to-the-pin and hole-in-one contests
-u8   HoleContest_IsLongestDriveHole(void);                 // the longest drive is played on this hole
-u8   HoleContest_IsClosestToPinHole(void);                 // closest to the pin is played on this hole
-u8   HoleContest_IsHoleInOneHole(void);                 // the hole-in-one prize is on this hole
-u8   HoleContest_IsCurrentPlayerOnTee(void);                 // the player whose turn it is is on the tee
-u8   HoleContest_IsReadyToDecide(void);                 // every player has teed off on the contest hole
-void HoleContest_InitForHole(void);
-void HoleContest_PlayerTookShot(int nPlayer);
-void HoleContest_PayWinner(void);                 // pay the contest's winner
-char* HoleContest_GetPlaceName(int nPlace);
-s32   HoleContest_GetPlaceDistance(int nPlace);
+// GameHoleContests.c: the longest drive, closest to the pin and hole in one contests
+
+// HoleContest_GetWinnerShotKind's answers. In-game message 150 hands them to the UI.
+enum {
+    HOLECONTEST_SHOT_OTHER    = 0,
+    HOLECONTEST_SHOT_HOLED    = 1,
+    HOLECONTEST_SHOT_NEAR_PIN = 2,  // within a foot
+};
+
+u8    HoleContest_IsLongestDriveHole(void);
+u8    HoleContest_IsClosestToPinHole(void);
+u8    HoleContest_IsHoleInOneHole(void);
+u8    HoleContest_IsCurrentPlayerOnTee(void);
+u8    HoleContest_IsReadyToDecide(void);
+void  HoleContest_InitForHole(void);
+void  HoleContest_PlayerTookShot(int nPlayer);
+void  HoleContest_PayWinner(void);
+char* HoleContest_GetPlaceName(int nPlace);         // nPlace counts from 0
+s32   HoleContest_GetPlaceDistance(int nPlace);     // yards or feet, by the contest; -1: no result
 u8    HoleContest_IsWonThisRound(void);
 s32   HoleContest_WasEverWon(void);
-s32   HoleContest_GetWinnerShotKind(void);
+s32   HoleContest_GetWinnerShotKind(void);          // HOLECONTEST_SHOT_*
 
 // GameEffects.c: slow motion, the GameBreaker (letterbox), the heartbeat rumble.
 
