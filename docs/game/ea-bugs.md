@@ -233,6 +233,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | GoGolfCam.c GolfCamera_UpdateSuperZoomCamera | script.pShot is tested for NULL, then script.pShot->pPrev is read without a test | whether the super zoom can run with no current shot |
 | animblender.c SKABlender_AddBlenderData | with *ppNode NULL it reads nFormat through NULL, sets up a node over the caller's 4-byte slot (0x2C bytes) and then stores pNew through NULL | no caller found passes an empty slot |
 | uiObject.c UI_Obj_RenderBoostUI | after the spin model is drawn, the saved mRotation goes back into mScale and the saved mScale into mRotation, so the two change places every frame it is drawn | whether the model's two matrices ever differ |
+| UIStudio.c UISUpdateVisibility | passes &pTarget, not pTarget, to _DetermineVisibility, so the target is never found and the visibility never changes | whether a screen script uses the visibility opcode |
 
 Checked and not bugs
 --------------------

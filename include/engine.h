@@ -1563,7 +1563,7 @@ void UFont_ResetContext(void);
 void UFont_LoadFont(u32 uSlot, void* pData, s32 bFlag);
 void UFont_FreeFont(int nSlot);
 void UFont_SetFont(s32 nFont);
-void FO_vSetCurrentAddMode(s32 nMode);
+void FO_vSetCurrentAddMode(s32 nMode);  // 1: strings are drawn at once, 0: queued
 s32  FO_eGetCurrentAddMode(void);
 void UFont_DrawQueue(void);
 void fn_80012B2C(f32 x0, f32 x1);

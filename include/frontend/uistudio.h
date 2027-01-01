@@ -4,11 +4,7 @@
 // EA's UI Studio library: the runtime the menu screens are built on. It keeps the loaded screens, a
 // stack of pending events, and "rate functions" that move a screen variable towards a target
 // over a set time. The front end reaches it through FrontEnd.pHandler (game/frontend.h).
-//
-// Type, field and tag names are EA's, from Madden NFL 2003's STABS of the same library
-// (references/madden2003-ps2: every struct has the same size and offsets). Field types
-// are ours where EA's differ only in sign (EA: Uint32 counts), and where noted. The comments in
-// the UIS sources call a control (UISControlT) a node.
+// The comments in the UIS sources call a control (UISControlT) a node.
 
 #include "game_types.h"
 #include "platform.h"
@@ -82,8 +78,7 @@ enum {
     UIS_ACTION_MULTIPLY_BLUE = 39,
 };
 
-// The script interpreter's opcodes (EA's file: UISStack.c). TW2004 adds 0x79-0x7E, which have no
-// names here.
+// The script interpreter's opcodes (UISStack.c). 0x79-0x7E have no names here.
 typedef enum {
     UIS_NOOP = 1,
     UIS_LOAD_SCREEN = 2,
@@ -225,7 +220,7 @@ typedef union UISParam_t {
     s32* piValue;
     UISStringT* strAddr;
     UISArrayT* pArray;
-    u32 u;                          // ours: the word read unsigned
+    u32 u;                          // the word read unsigned
 } UISParamT;
 
 typedef struct UISVector_t {
@@ -234,22 +229,20 @@ typedef struct UISVector_t {
     f32 z;                          // 0x08
 } UISVectorT;
 
-// The callbacks the game hands the studio (uiProcessInterface.c sets them). Parameters come from
-// the studio's calls, or where noted from the game's own callback.
-// The game's UI_RunGameMessage (Madden 2003's UISCallbackMessageFnc): command nCmd of screen
-// (nGroup, nScreen) with nParams arguments; the arguments' and the answer's addresses as words.
+// The callbacks the game hands the studio (uiProcessInterface.c sets them).
+// The game's UI_RunGameMessage: command nCmd of screen (nGroup, nScreen) with nParams arguments;
+// the arguments' and the answer's addresses as words.
 typedef void UISMessageFncT(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr, s32 nResultAddr);
 // Returns the screen's UI file, still unfixed (the game's UI_ResLoad, which ignores the group).
 typedef void* UISResLoadFncT(u16 uGroup, u16 uScreen);
 typedef void UISResUnloadFncT(u16 uGroup, u16 uScreen, void* pData);
 typedef void UISTransformFncT(int nOp, void* pDesc);            // the game's UITransform_HandleOp
-// Never set by TW2004; STABS keep no parameter list.
+// Never set.
 typedef UISVectorT UISLocalizeFncT();
 typedef void UISScreenActivatedFncT(u16 uGroup, u16 uScreen);
 typedef void UISScreenDrawDebugFncT(u16 uGroup, u16 uScreen, s32 n);
-// The table at UISInfoT.Plugins (Madden 2003's _BlankProcess(pObjData, ProcessID, nParam, pParam,
-// pReturn)): pVar is the handler's variable in the screen file, nMsg the message, then nParams
-// arguments at pParams and the answer's address as a word.
+// The table at UISInfoT.Plugins: pVar is the handler's variable in the screen file, nMsg the
+// message, then nParams arguments at pParams and the answer's address as a word.
 typedef void UISPluginFncT(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
 
 typedef struct UISPlugin_t {
@@ -263,7 +256,7 @@ typedef struct UISMap_t {
     u16 EventID;                    // 0x02: the event it handles; 0xFFFF: a link to control nNode
     union {
         u8* pFnc;                   //       the script it runs (UISExecuteFnc starts the interpreter on it)
-        u32 nNode;                  //       ours: the linked control (EA has pFnc only)
+        u32 nNode;                  //       the linked control
     };                              // 0x04
 } UISMapT;
 
@@ -283,7 +276,7 @@ LAYOUT_ASSERT(UISTransformT, 0x54);
 // while it draws the control's children; a rate function drives one of the floats
 // (UISGetActionPtrValue picks it).
 typedef struct UISControlInfo_t {
-    void* IsVisible;                // 0x00: EA: Uint32. The control or layer that owns it
+    void* IsVisible;                // 0x00: the control or layer that owns it
                                     //       (_DetermineVisibility records it); _ParseObjects draws
                                     //       only controls whose info has one
     u32 IsEnabled;                  // 0x04: _ParseMaps hands it back; UISFindSiblingEnableControl looks
@@ -300,9 +293,9 @@ typedef struct UISObj_t {
     u16 PluginIndex;                // 0x00: index into UISInfoT.Plugins; 0xFFFF: a link to control nNode
     s16 bInitialized;               // 0x02: whether the handler has run (_ParseInitialize)
     union {
-        u32* pData;                 //       EA: void*. The handler's variable, as an offset into the
+        u32* pData;                 //       the handler's variable, as an offset into the
                                     //       screen file
-        u32 nNode;                  //       ours: the linked control
+        u32 nNode;                  //       the linked control
     };                              // 0x04
 } UISObjT;
 LAYOUT_ASSERT(UISObjT, 8);
@@ -310,8 +303,7 @@ LAYOUT_ASSERT(UISObjT, 8);
 // A layer of objects in a control. It starts like a control: _DetermineVisibility looks for an
 // info pointer in both.
 typedef struct UISLayer_t {
-    UISControlInfoT* pLayerInfo;    // 0x00: EA: UISLayerInfoT* ({ Uint32 IsVisible; }), read here as
-                                    //       the control info's first word; a layer whose info has
+    UISControlInfoT* pLayerInfo;    // 0x00: only its IsVisible is read; a layer whose info has
                                     //       no owner is skipped
     u32 NumObjs;                    // 0x04
     UISObjT* Objs;                  // 0x08
@@ -365,7 +357,7 @@ typedef struct UISThreadGroupInfoMessage_t {
 typedef struct UISThreadGroupInfoActivate_t {
     s16 iDir;                       // 0x00: an ID
     s16 iProcessed;                 // 0x02: a done flag
-    s32* pTableEntry;               // 0x04: EA: UISControlListT* (a count, a word, then file offsets)
+    s32* pTableEntry;               // 0x04: a count, a word, then file offsets
     UISControlInfoT* pControlInfo;  // 0x08
     u16 ScreenID;                   // 0x0C
     u16 GroupID;                    // 0x0E
@@ -393,8 +385,8 @@ typedef union {
     UISThreadGroupInfoGenericT GenericInfo;
 } UISThreadGroupInfoT;
 
-// A thread action on the studio's stack (0x24 bytes; ours: EA writes it word by word). Its type
-// is the stack's top word; its arguments lie below it, the first one lowest.
+// A thread action on the studio's stack (0x24 bytes). Its type is the stack's top word; its
+// arguments lie below it, the first one lowest.
 typedef struct UISEvent {
     s32 nArgs;                      // 0x00
     UISThreadGroupInfoT data;       // 0x04
@@ -436,7 +428,7 @@ LAYOUT_ASSERT(UISRateFncT, 0x34);
 // start). It is also where the script interpreter (UISStackProcess) is in a screen's script:
 // UISExecuteFnc pushes a call's words on it and hands it to the interpreter as its frame.
 typedef struct UISStackInfo_t {
-    s32* pStackStart;               // 0x00: EA: UISParamT*, as the other four. The start
+    s32* pStackStart;               // 0x00: the start
     s32* pStackCurrent;             // 0x04
     s32* pStackEnd;                 // 0x08: the end
     s32* pStack;                    // 0x0C: the value stack's top, the next free word
@@ -510,7 +502,6 @@ LAYOUT_ASSERT(UISInfoT, 0xBC);
 
 // UISActionProcess.c
 void UISProcessThreadAction(UISInfoT* pInfo, u8 bControlEventsOnly);
-s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrameThreadInfo);
 s32 UISThreadProcessHints(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
 void UISAddThreadAction(s16 GroupID, s16 ScreenID, UISInfoT* pInfo, UISThreadActionT Action,
                         UISThreadGroupInfoT* pInputThreadInfo, s32 nParms, const s32* pParms);
@@ -547,10 +538,8 @@ void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void
 void UISGetActiveScreen(UISInfoT* pInfo, u16* pGroupID, u16* pScreenID);
 void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
 u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal);
-u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal);
 s32 UISLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams, s32* pParams);
 u8 UISSetGlobalScript(UISInfoT* pInfo, UISScrDataT* pGlobalScriptData);
-s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 nParams, s32* pParams);
 s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 ParentGroupID, u16 ParentScreenID,
                           u8 nParams, s32* pParams);
 void UISRegisterPluginFnc(UISInfoT* pInfo, s32 PluginIndex, UISPluginFncT* pPluginFnc);
@@ -563,18 +552,10 @@ void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u
              u32 RateStackSize, u32 MSPerTick);
 u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals, u32 StackSize,
                   u32 RateStackSize);
-s32 PatchScrData(UISScrDataT* pNewBase);
-void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed);
 // Sends event EventID to node idxControl of a screen and the nodes it links to; *bIsControlActive
 // gets the node's UISControlInfoT.IsEnabled.
 s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 Channel,
                u32 EventID, s32 nParam, s32* pParam, u8* bIsControlActive);
-void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID);
-void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u32 idxControl);
-void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, s32 uChangeType,
-                      void* pChange, u8 bFirstPass);
-s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 contextType, void* pContext);
-void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID);
 
 // UISUtils.c
 void UISProcessHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam);
@@ -583,8 +564,6 @@ void UISMoveScreenDrawPosition(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 i
 UISControlInfoT* UISFindSiblingEnableControl(UISScreenT* pScreen, UISControlInfoT* pControlInfo);
 void UISStringFormat(u32 pScrData, UISStringT* pString, UISStringT* pFormatStr, s32 nParam,
                      const UISParamT* pParam);
-// The studio's printf: %c %s %d %i %u %f %x %X %p, with '-', '0', a width and a precision.
-s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, const UISParamT* pParam);
 void UISSetColorAdditive(f32 r, f32 g, f32 b, f32 a);
 void UISSetColorMultipler(f32 r, f32 g, f32 b, f32 a);
 // Returns a pointer to the float of pControlInfo that Action (a rate function's
@@ -594,9 +573,8 @@ f32* UISGetActionPtrValue(s32 Action, UISControlInfoT* pControlInfo);
 s32 UISExecuteFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo,
                   UISStackInfoT* pStackInfo, u8* pcEvent, s32 nParam, s32* pParam, u32 nAppend,
                   const s32* pAppend, u8 bUseChannel, s32 Channel, s32* pReturn);
-// A node's handler scripts for an event, by kind (0x4000, plain with an ID, 0x8000); NULL for none.
+// A node's handler scripts for an event, by kind (plain with an ID, 0x8000); NULL for none.
 // The event is a u32 (callers pass it unmasked; each function masks it to 16 bits).
-u8* _UISFindHintPC(UISControlT* pControl, u32 HintID);
 u8* UISFindSubControlEventPC(UISControlT* pControl, u16 idxControl, u32 EventID);
 u8* UISFindEventPC(UISControlT* pControl, u32 EventID);
 u16 UISFindScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
