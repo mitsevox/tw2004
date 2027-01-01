@@ -27,7 +27,7 @@ CourseInfo.c	done	1e497408	claude-review
 DepthField.c	open		
 DiscCheck.c	open		
 DiscError.c	open		
-DiscErrorMessages.c	open		
+DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	open		
 DynamicRenderingBuffer.c	open		
 EASB.c	open		

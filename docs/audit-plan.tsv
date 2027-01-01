@@ -248,7 +248,7 @@ order	area	file	task	scope	state
 245	Save data	EASBStorage.c	whole-file review	the whole file	open
 246	Disc	DiscCheck.c	pass	the whole file	open
 247	Disc	DiscError.c	pass	the whole file	open
-248	Disc	DiscErrorMessages.c	pass	the whole file	open
+248	Disc	DiscErrorMessages.c	pass	the whole file	done
 249	Movies	maddeca.c	pass	the whole file	open
 250	Movies	madidct.c	pass	the whole file	open
 251	Movies	LLVideo.c	pass	the whole file	open
