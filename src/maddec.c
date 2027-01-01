@@ -8,7 +8,7 @@
 // bit buffer.
 //
 // MAD_ReadLittleEndian and MAD_FixedMul, at the end, serve all three files: maddeca.c's
-// MAD_DiscardBitsVlc reads through the first, madidct.c's passes multiply with the second.
+// discardbits reads through the first, madidct.c's passes multiply with the second.
 
 #include "engine.h"
 #include "dynobj.h"
@@ -159,15 +159,15 @@ static void madinit(void) {
     }
 
     // the first 9 bits: the escape and end-of-block prefixes, and where longer codes continue
-    madvlctbl1[0] = 0xF;
+    madvlctbl1[0] = MAD_PREFIX_TABLE2;
     for (i = 1; i < 8; i++) {
-        madvlctbl1[i] = 0x1F;
+        madvlctbl1[i] = MAD_PREFIX_TABLE3;
     }
     for (i = 8; i < 16; i++) {
-        madvlctbl1[i] = 0x2F;
+        madvlctbl1[i] = MAD_PREFIX_ESCAPE;
     }
     for (i = 0; i < 128; i++) {
-        madvlctbl1[256 + i] = 0x3F;
+        madvlctbl1[256 + i] = MAD_PREFIX_END_OF_BLOCK;
     }
 
     for (i = 1; i < 95; i++) {
@@ -177,7 +177,7 @@ static void madinit(void) {
         if (nCode & 0xFC00) {
             // up to 9 bits: every 9-bit index that starts with the code
             nIndex = nCode >> 7;
-            nCount = 1 << (9 - nLen);
+            nCount = 1 << (MAD_TABLE1_MAX_LENGTH - nLen);
             uEntry = fn_800B769C_Read(MAD_ENTRY(nLen, nValue));
             for (j = 0; j < nCount; j++) {
                 madvlctbl1[nIndex + j] = uEntry;
@@ -244,12 +244,13 @@ static void discardbits(int bits) {
 // and a reference block's level change with it.
 static s32 getdelta(void) {
     s32 nCode = madvlctbl4[madshiftreg >> 26];
-    discardbits(nCode & 0xFF);
-    return nCode >> 22;
+    discardbits(MAD_ENTRY_LENGTH(nCode));
+    return MAD_ENTRY_LEVEL(nCode);
 }
 
 // Fills an 8x8 block (rows stride words apart) with the DC value idctinput[0]: what the inverse DCT
-// gives a block whose only coefficient is the DC one (madvlcdecode returned 1), without running it.
+// gives a block whose only coefficient is the DC one (madvlcdecode returned MAD_DC_ONLY), without
+// running it.
 static void dcblock(s32* dest, int stride) {
     int i;
 
@@ -405,7 +406,7 @@ void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* des
         src_cr += nOffset;
     }
     if (!(uPattern & 1)) {
-        if (madvlcdecode() == 1) {
+        if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[0], 16);
         } else {
             idctcompute(&gMadLumaBlock[0], 16);
@@ -415,7 +416,7 @@ void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* des
         getluma(src_y, width, &gMadLumaBlock[0], nAdd);
     }
     if (!(uPattern & 2)) {
-        if (madvlcdecode() == 1) {
+        if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[8], 16);
         } else {
             idctcompute(&gMadLumaBlock[8], 16);
@@ -425,7 +426,7 @@ void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* des
         getluma(src_y + 8, width, &gMadLumaBlock[8], nAdd);
     }
     if (!(uPattern & 4)) {
-        if (madvlcdecode() == 1) {
+        if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[128], 16);
         } else {
             idctcompute(&gMadLumaBlock[128], 16);
@@ -435,7 +436,7 @@ void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* des
         getluma(src_y + width * 8, width, &gMadLumaBlock[128], nAdd);
     }
     if (!(uPattern & 8)) {
-        if (madvlcdecode() == 1) {
+        if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[136], 16);
         } else {
             idctcompute(&gMadLumaBlock[136], 16);
@@ -445,7 +446,7 @@ void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* des
         getluma(src_y + width * 8 + 8, width, &gMadLumaBlock[136], nAdd);
     }
     if (!(uPattern & 0x10)) {
-        if (madvlcdecode() == 1) {
+        if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(gMadChromaBlocks[0], 8);
         } else {
             idctcompute(gMadChromaBlocks[0], 8);
@@ -455,7 +456,7 @@ void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* des
         getchroma(src_cb, nHalf, gMadChromaBlocks[0], nAdd);
     }
     if (!(uPattern & 0x20)) {
-        if (madvlcdecode() == 1) {
+        if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(gMadChromaBlocks[1], 8);
         } else {
             idctcompute(gMadChromaBlocks[1], 8);

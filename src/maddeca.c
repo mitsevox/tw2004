@@ -1,15 +1,11 @@
-// maddeca.c: the MAD decoder's coefficient decoder. It reads one block's run and level codes from
-// maddec.c's bit buffer through that file's code tables (madvlctbl1..3, built by madinit) and writes
-// the block, dequantized (madquant), into idctinput for madidct.c's inverse DCT.
+// maddeca.c: the coefficient decoder of EA's MAD pictures and movies: reads one 8x8 block's run and
+// level codes from the coded data (maddec.c's bit buffer and code tables) and writes the block,
+// dequantized, into idctinput for the inverse DCT (madidct.c).
 
-#include "engine.h"
-#include "dynobj.h"
-#include "character.h"
-#include "camera.h"
-#include "terrain.h"
 #include "llpict.h"
 
-// the scan order of a block's coefficients (the zigzag, transposed): scan position -> index
+// The zigzag order a block's coefficients are coded in: scan position -> index in idctinput, which
+// holds the block by columns (1 apart: the next vertical frequency, 8 apart: the next horizontal one).
 const s32 gMadScanOrder[64] = {
     0,  8,  1,  2,  9,  16, 24, 17, 10, 3,  4,  11, 18, 25, 32, 40,
     33, 26, 19, 12, 5,  6,  13, 20, 27, 34, 41, 48, 56, 49, 42, 35,
@@ -17,10 +13,10 @@ const s32 gMadScanOrder[64] = {
     23, 31, 38, 45, 52, 59, 60, 53, 46, 39, 47, 54, 61, 62, 55, 63,
 };
 
-// The same as discardbits: madvlcdecode's own copy.
-static void MAD_DiscardBitsVlc(int nBits) {
-    madshiftreg <<= nBits;
-    madbitcount -= nBits;
+// Drops the bit buffer's first `bits` bits; with under 16 left, adds the next 16 of the coded data.
+static void discardbits(int bits) {
+    madshiftreg <<= bits;
+    madbitcount -= bits;
     if (madbitcount < 16) {
         madshiftreg |= MAD_ReadLittleEndian(maddataptr, 2) << (16 - madbitcount);
         madbitcount += 16;
@@ -28,57 +24,58 @@ static void MAD_DiscardBitsVlc(int nBits) {
     }
 }
 
-// Decode one block's coefficients into idctinput, dequantized, in natural order. The result
-// is one past the last coefficient's scan position: 1 when there is only the DC one.
+// Decodes the next block into idctinput, dequantized (madquant): the DC coefficient as 8 plain bits,
+// then the others as codes, each a run of zeros to skip and the level after it, up to the
+// end-of-block code. Returns how many coefficients the block has in scan order, counting the skipped
+// zeros, through the last one coded: MAD_DC_ONLY when there is only the DC one.
 int madvlcdecode(void) {
-    u32 uCode;
+    u32 uEntry;
     int nLen;
-    int n;
+    int nCoefs;
     int i;
     int nDC;
-    s32* p;
+    s32* pCoef;
 
     nDC = (s32)madshiftreg >> 24;
     idctinput[0] = nDC * madquant[0];
-    MAD_DiscardBitsVlc(8);
-    // fake match: the 63 words cleared three per pass; a loop of single stores unrolls 9-way, not
-    // EA's 21 stores x 3
-    p = &idctinput[1];
+    discardbits(8);
+    pCoef = &idctinput[1];
     for (i = 0; i < 21; i++) {
-        p[0] = 0;
-        p[1] = 0;
-        p[2] = 0;
-        p += 3;
+        *pCoef++ = 0;
+        *pCoef++ = 0;
+        *pCoef++ = 0;
     }
-    n = 1;
+    nCoefs = 1;
     while (1) {
-        uCode = madvlctbl1[madshiftreg >> 23];
-        nLen = uCode & 0xFF;
-        if (nLen > 9) {
-            if (!(nLen & 0x20)) {
-                if (!(nLen & 0x10)) {
-                    MAD_DiscardBitsVlc(9);
-                    uCode = madvlctbl2[madshiftreg >> 24];
-                    nLen = uCode & 0xFF;
+        uEntry = madvlctbl1[madshiftreg >> 23];
+        nLen = MAD_ENTRY_LENGTH(uEntry);
+        if (nLen > MAD_TABLE1_MAX_LENGTH) {
+            if (!(nLen & MAD_PREFIX_NO_TABLE)) {
+                if (!(nLen & MAD_PREFIX_SECOND)) {
+                    // nine zero bits, then a code in madvlctbl2
+                    discardbits(9);
+                    uEntry = madvlctbl2[madshiftreg >> 24];
+                    nLen = MAD_ENTRY_LENGTH(uEntry);
                 } else {
-                    MAD_DiscardBitsVlc(6);
-                    uCode = madvlctbl3[madshiftreg >> 24];
-                    nLen = uCode & 0xFF;
+                    // six zero bits, then a code in madvlctbl3
+                    discardbits(6);
+                    uEntry = madvlctbl3[madshiftreg >> 24];
+                    nLen = MAD_ENTRY_LENGTH(uEntry);
                 }
-            } else if (!(nLen & 0x10)) {
-                // escape: the run and level follow as they are
-                MAD_DiscardBitsVlc(6);
-                uCode = madshiftreg;
+            } else if (!(nLen & MAD_PREFIX_SECOND)) {
+                // escape: the next 16 bits are the level and run themselves, placed as in an entry
+                discardbits(6);
+                uEntry = madshiftreg;
                 nLen = 16;
             } else {
                 // end of block
-                MAD_DiscardBitsVlc(2);
-                return n;
+                discardbits(2);
+                return nCoefs;
             }
         }
-        MAD_DiscardBitsVlc(nLen);
-        n += (uCode >> 16) & 0x3F;
-        i = gMadScanOrder[n++];
-        idctinput[i] = ((s32)uCode >> 22) * madquant[i];
+        discardbits(nLen);
+        nCoefs += MAD_ENTRY_RUN(uEntry);
+        i = gMadScanOrder[nCoefs++];
+        idctinput[i] = MAD_ENTRY_LEVEL(uEntry) * madquant[i];
     }
 }
