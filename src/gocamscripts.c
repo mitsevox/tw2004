@@ -61,7 +61,7 @@ static void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut);
 static f32  CameraScript_GetSmoothTimeParam(CameraScriptSettings_t* pScript);
 static u8   GameEffects_IsDoubleTimeOn(void);
 static u8   CamScript_IngoreCameraCollisionSurface(int n);
-static u8   CamScript_PlayableSurface(TGD_MaterialInfo* pSurface);
+static u8   CamScript_PlayableSurface(const TGD_MaterialInfo* pSurface);
 static f32  CamScript_GetFlybyCamRate(CamShot* pShot, f32 fA, f32 fB, f32 fTime);
 static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSub, int nPlayer, f32* pPrev,
                                        f32 fTime);
@@ -1847,7 +1847,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
     f32 vLand[4];
     f32 vUp[4];
     f32 vTarget[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     Ball* pBall;
     TGD_TerrainInfo* pCourse;
@@ -2681,9 +2681,9 @@ static void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut) {
 // say) starts a region whose top counts unless a standing surface is found below it.
 // SURFACE_CAMERA_PASSES and, on hole 3 of Skillz, anything above 10 are passed over; there a
 // region's lower standing surface wins.
-f32 CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface) {
+f32 CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurface) {
     f32 vPos[4];
-    TGD_MaterialInfo* aSurfaces[20];
+    const TGD_MaterialInfo* aSurfaces[20];
     f32 aHeights[20];
     u8 bRegion = 0;
     int nLower = -1;
@@ -2768,7 +2768,7 @@ f32 CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface) {
 
 // The surface is ground the camera stands on: SURFCLASS_TEE_e to SURFCLASS_CUP_e but
 // SURFCLASS_OFF_LIMITS_e and SURFCLASS_OTHER_e, and SURFCLASS_CUP_GREEN_e.
-static u8 CamScript_PlayableSurface(TGD_MaterialInfo* pSurface) {
+static u8 CamScript_PlayableSurface(const TGD_MaterialInfo* pSurface) {
     u32 nClass;
 
     if (pSurface == NULL) {
@@ -2833,7 +2833,7 @@ u8 CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u
                              u8* pbRaised, f32 fClearance) {
     f32 vHit[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* aSurfaces[20];
+    const TGD_MaterialInfo* aSurfaces[20];
     f32 aHeights[20];
     TGD_ObjectInstanceInfo* pObj;
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
@@ -2980,7 +2980,7 @@ u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot, Came
     f32 vSub[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     f32 vGolfer[4];
     TGD_ObjectInstanceInfo* pObj;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
 
     if (pCourse == NULL) return 0;
     Mem_cpy(&shot, pShot, sizeof(CamShot));

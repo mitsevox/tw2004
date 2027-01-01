@@ -300,8 +300,8 @@ static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32*
     f32 vPos[4];
     f32 fSupportingHeight;
     f32 fCoveringHeight;
-    TGD_MaterialInfo* pSupportingSurface;
-    TGD_MaterialInfo* pCoveringSurface;
+    const TGD_MaterialInfo* pSupportingSurface;
+    const TGD_MaterialInfo* pCoveringSurface;
     TGD_TerrainInfo* pCourse;
 
     if (pChar != NULL) {
@@ -687,8 +687,8 @@ void Character_PlaceFeetOnGround(Character* pChar) {
     f32 fH;
     f32 fSupportingHeight;
     f32 fCoveringHeight;
-    TGD_MaterialInfo* pSupportingSurface;
-    TGD_MaterialInfo* pCoveringSurface;
+    const TGD_MaterialInfo* pSupportingSurface;
+    const TGD_MaterialInfo* pCoveringSurface;
     f32 vSupportingNormal[4];
     f32 vCoveringNormal[4];
 

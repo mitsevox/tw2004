@@ -212,7 +212,7 @@ static void Aud_MicExitSession(void) {
 }
 
 // Gives listener nIndex reverb preset nValue, passing it on to hlaudmic.c (Mic_SetRvbPreset) only when
-// it changes. Gaud_InitHole uses preset 17 on course 7's hole index 2.
+// it changes. Gaud_InitHole uses preset 17 on hole 3 of Skillz.
 static void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue) {
     if (lbl_80282024[nIndex] != nValue) {
         lbl_80282024[nIndex] = nValue;
@@ -1075,13 +1075,13 @@ void Gaud_SwingBallHit(u8 nPlayer) {
 // The ball lands or bounces (event.c's events 35 to 38): the impact sound of the surface it hit
 // (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
 // at most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one.
-// On course 7's hole index 2 a surface with a swing sound plays that instead, under emitter 4, at
+// On hole 3 of Skillz a surface with a swing sound plays that instead, under emitter 4, at
 // up to twice the volume. In the long-drive modes (22, 26) GameMode26.c's GameMode26_BallBounceSound is told.
 // Always ends the top-of-arc build-up.
 void Gaud_BallBounce(u8 nPlayer) {
     Player* pPlayer;
     GameAudioView* pView;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     u64 tNow;
     f32 fElapsed;
     f32 fSpeed;

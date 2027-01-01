@@ -75,7 +75,7 @@ static void AI_TargetsLoad(TNetwork* netPtr) {
 // Fill in everything that follows from a target: the landing surface, the target height, the
 // distance, and (for a human) a snap to the club's reach when it is just under.
 void fn_8002BDEC_SetTarget(int nPlayer, f32* pTarget) {
-    TGD_MaterialInfo* pSurface = NULL;
+    const TGD_MaterialInfo* pSurface = NULL;
     f32          fHeight;
     f32          fDX, fDZ;
     int          nType;

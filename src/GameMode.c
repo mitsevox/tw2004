@@ -368,7 +368,8 @@ void GM_PlayerAddStroke(int nPlayer) {
 u8 GM_CheckForBallOOB(int nPlayer) {
     Ball*        pBall = &gPlayers[nPlayer].ball;
     u8           bOut  = GM_IsBallOOB(nPlayer, pBall);
-    TGD_MaterialInfo* pSurf = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, pBall->vPos);
+    const TGD_MaterialInfo* pSurf =
+        Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, pBall->vPos);
     u8           bDrop;
 
     if (pSurf == NULL) {
@@ -666,13 +667,13 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     f32          vNormB[4];
     f32          vFlat[4];
     f32          vTee[4];
-    TGD_MaterialInfo* pSurfA;
-    TGD_MaterialInfo* pSurfB;
+    const TGD_MaterialInfo* pSurfA;
+    const TGD_MaterialInfo* pSurfB;
     f32          fHighA;
     f32          fHighB;
     int          nResult;
     TGD_TerrainInfo*  pCourse;
-    TGD_MaterialInfo* pSurf;
+    const TGD_MaterialInfo* pSurf;
     f32          fHigh;
     f32          fLen;
     f32          fSlope;

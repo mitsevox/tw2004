@@ -566,7 +566,7 @@ void Target_MoveBack(int nPlayer) {
 // ball (not water or the cup) and slopes less than 30 degrees; then the tee box always, else a valid
 // drop surface or a spot with no object or hazard near it.
 static u8 PlaceBall_IsValidDropLocation(f32* pPos) {
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32          vNormal[4];
 
     Ter_GetSupportingGroundData(Ter_GetTGD(), pPos, &pSurface, vNormal);
@@ -632,7 +632,7 @@ TNetwork* PlaceBall_GetPlaceBallNetwork(void) {
 // way; with none inside, it stops. Then flags whether the ball can be placed there. Returns 0 only
 // when it was stopped.
 u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32          vPos[3];
     f32          fTicks;
     f32          fStep;

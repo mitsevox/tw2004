@@ -402,7 +402,8 @@ static void fn_8006B6D0(int nPlayer) {
 
 // Reaction 2: from the surface class under the ball.
 static void fn_8006B6F0(int nPlayer) {
-    TGD_MaterialInfo* pSurface = Ter_GetSupportingGroundMaterial(Ter_GetTGD(), gPlayers[nPlayer].ball.vPos);
+    const TGD_MaterialInfo* pSurface =
+        Ter_GetSupportingGroundMaterial(Ter_GetTGD(), gPlayers[nPlayer].ball.vPos);
 
     if (pSurface == NULL) {
         gPlayerEmotions[nPlayer].nEmotionType = 4;

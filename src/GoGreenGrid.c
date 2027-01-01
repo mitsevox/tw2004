@@ -191,7 +191,7 @@ void GR_UpdateGreenGrid(int nView) {
     s32 nViewCopy;
     f32 vPoint[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     int nSteps = 0;
     f32 fAcross;
     f32 fAlong;

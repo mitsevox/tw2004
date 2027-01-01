@@ -392,8 +392,8 @@ void GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer) {
     f32 v[4];
     f32 vNormalHigh[4];
     f32 vNormalLow[4];
-    TGD_MaterialInfo* pSurfaceLow;
-    TGD_MaterialInfo* pSurfaceHigh;
+    const TGD_MaterialInfo* pSurfaceLow;
+    const TGD_MaterialInfo* pSurfaceHigh;
     f32 fLow;
     f32 fHigh;
     CamShot* pShot;
@@ -723,9 +723,9 @@ void GolfCamera_ProcessPlaceBallCamera(View* pView, int nPlayer) {
     f32 v[4];
     f32 vHit[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurfaceAt;
+    const TGD_MaterialInfo* pSurfaceAt;
     f32 fAbove;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     f32* pCam;
     f32* pSub;
@@ -886,7 +886,7 @@ void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
     f32 fAbove;
     f32* pCam;
     f32* pSub;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     u32 nClass;
     f32 fUp;
     f32 fBack;
@@ -2880,7 +2880,7 @@ static u8 GolfCamera_SteepSlopeCamCheckSlope(View* pView, int nPlayer, f32 fUp, 
 static u8 GolfCamera_SteepSlopeCamCheckCollision(View* pView, int nPlayer) {
     f32 vHit[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     return Ter_CheckForGroundCollision(gPlayers[nPlayer].ball.pCourse, pView->vOrigin,
                                        gPlayers[nPlayer].vTarget,
@@ -2932,7 +2932,7 @@ static void GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer) {
     f32 vDir[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     f32 vHit[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     int nMax;
     int nTries;

@@ -2329,7 +2329,7 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     int nLie;
     int nStrokes;
     int nProfile;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     int nPutt;
 
     if (!gpGame->bRecordShotStats) return;

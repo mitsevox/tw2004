@@ -788,7 +788,7 @@ u32 GameAnalysis_GetInitialStartingLie(int nPlayer) {
 // under par or better (bUnder: more than three); without bAnyLie, the ball must also be on the
 // green or in the cup and two under par (bUnder: more).
 u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     int nPar;
     int nStrokes;
     int nLie;

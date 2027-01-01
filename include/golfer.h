@@ -325,7 +325,7 @@ typedef struct Player {
     f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
                                  //        it is at its limit
     f32  distanceToPin;         // 0xA64
-    s32  nSurface;              // 0xA68  surface type under the target, -1 none, 16 on the cup
+    s32  nSurface;              // 0xA68  surface type under the target, -1 none, SURFACE_GREEN on the cup
     f32  vPlacement[4];         // 0xA6C  where the ball may be placed (swing state 22)
     // The ball placement point (swing state 22; speed golf's runner): stick inputs, -1..1, eased
     // back to 0 by 0.05 a frame (PlaceBall_UpdateMomentums, target.c), and its heading.

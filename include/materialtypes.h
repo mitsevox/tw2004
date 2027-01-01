@@ -1,5 +1,5 @@
-// materialtypes.h: the TGD_MaterialInfo row, kept apart from ball.h so that MaterialTypes.c, which
-// defines the const table, need not see ball.h's non-const extern of it. ball.h includes this file.
+// materialtypes.h: the course's ground surfaces (MaterialTypes.c): the surface table gSurfaceTypes, its
+// rows' fields and flags, and the rows the code knows by number. ball.h includes this file.
 
 #ifndef MATERIALTYPES_H
 #define MATERIALTYPES_H
@@ -23,10 +23,10 @@ typedef enum SurfaceClass_t {
     SURFCLASS_CARTPATH_e = 8,
     SURFCLASS_OFF_LIMITS_e = 9,     // ground the camera keeps off as it does SURFCLASS_OTHER_e
                                     // (CamScript_PlayableSurface); a LIE_MISC_e lie. 46 of its 48
-                                    // rows let no ball lie and carry penalty bit 0x2, so
+                                    // rows lack MATERIAL_BALL_CAN_LIE and have MATERIAL_PENALTY, so
                                     // GM_CheckForBallOOB takes the ball off with a penalty stroke;
-                                    // row 132 (0x8) takes it off without one, row 149 (0x8D) lets
-                                    // it lie
+                                    // row 132 has neither flag and takes it off without one;
+                                    // SURFACE_CAMERA_PASSES has MATERIAL_BALL_CAN_LIE
     SURFCLASS_OTHER_e = 10,         // any other ground a ball may stop on (LIE_MISC_e); no drops on
                                     // it, the camera keeps off it, and the cameras assume it when
                                     // the look-ahead ball found no surface
@@ -90,7 +90,7 @@ LAYOUT_ASSERT(TGD_MaterialInfo, 0x44);
 
 #define NUM_SURFACE_TYPES 156   // rows in gSurfaceTypes
 
-// The surfaces the code knows by number (rows of gSurfaceTypes). The course data uses them all.
+// The surfaces the code knows by number (rows of gSurfaceTypes).
 enum {
     SURFACE_OBJECT = 13,            // given to a ball that hits a world object (DynObj_FindBallHit)
     SURFACE_FAIRWAY = 14,           // also the ground the chip distances were measured on
@@ -103,8 +103,8 @@ enum {
     SURFACE_SAND_MEDIUM = 36,       // }
     SURFACE_WATER_1 = 41,           // water that a fast, flat ball skips off, as SURFACE_WATER_2 and
                                     // SURFACE_WATER_OOB
-    SURFACE_TEE = 45,               // where a new ball starts; the ground the full shots' distances
-                                    // were measured on
+    SURFACE_TEE = 45,               // where a new ball starts; the ground every shot kind's distances
+                                    // but the chips' were measured on
     SURFACE_WATER_2 = 47,           // costs points in the long-drive contests, as SURFACE_WATER_OOB
     SURFACE_FLAGSTICK = 90,         // what Ter_CheckForPinCollision gives a ball that hits the stick:
                                     // it fires EVENT_CollisionPin, and a ball in the air loses its
@@ -131,14 +131,16 @@ enum {
     SURFACE_TARGET_LAST = SURFACE_TARGET5_RING_4,
     SURFACE_ROUGH_KEEPS_ROW = 145,  // rough that is always LIE_ROUGH_e, with no roll
     SURFACE_SAND_KEEPS_ROW = 146,   // the one row of SURFCLASS_SAND_KEEPS_ROW_e
-    SURFACE_CAMERA_PASSES = 149,    // never ground for the camera to stand on; on hole 3 of Skillz it
-                                    // flies through it too
+    SURFACE_CAMERA_PASSES = 149,    // CamScript_GuessBestPlayableHeight passes over it when there are other
+                                    // layers of ground; on hole 3 of Skillz, and only there, the
+                                    // camera's path may go through it
     SURFACE_ROUGH_OWN_LIE = 151,    // rough that the situation scripts and the HUD give a lie of its own
     SURFACE_FAIRWAY_BONUS = 155     // a long-drive contest's drive that ends on it scores 20% more
 };
 
 // ---- MaterialTypes.c ------------------------------------------------------------------------
 
+extern const TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES];  // every kind of ground
 extern const f32 gRealBallRadiusInches;         // 0.84: a real golf ball's
 extern const f32 gRealBallRadiusInchesSquared;  // 0.7056
 

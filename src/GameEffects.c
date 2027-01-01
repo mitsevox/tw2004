@@ -321,7 +321,7 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
     int nPar;
     int nStrokes;
     TGD_TerrainInfo* pCourse;
-    void* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32 fDist;
     pCourse = Ter_GetTGD();
     if (!pCourse) {

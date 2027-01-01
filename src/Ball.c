@@ -19,7 +19,7 @@
 #define CUP_DIAMETER 0.10717f         // 3.86 in (a real cup is 4.25)
 
 static void   Physics_StopBall(Ball* pBall);
-static void   Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface);
+static void   Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface);
 static void   Physics_QuickSimulate(Ball* pBall, f32 fTicks);
 static void   Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
 static u8     Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
@@ -378,7 +378,7 @@ static void   Physics_ForceBallInHole(Ball* pBall);
 static void   Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
 
 static u8     Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal);
-static u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
+static u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
                                        TGD_ObjectInstanceInfo* pObj,
                                        f32* pFrac, f32 fTicks);
 static u8     Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks);
@@ -589,7 +589,7 @@ static inline f32 ClubRow_Dist(const ClubRow* pRow, int i) {
 // there is no ground). 1.1 beyond the row, 1 with no row, 0 without a ball.
 f32 Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub) {
     s32          nSurface;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     const ClubRow* pRow;
     f32          vNormal[4];
     f32          fBase, fAdj, fFrac, fPower;
@@ -711,7 +711,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     f32          fSin, fCos;
     f32          fSinF, fCosF;
     f32          fSinS, fCosS;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32          fSpeed, fSlope, fSide, fMax, fLaunch, fKeep, fSpin;
     int          nLie;
 
@@ -1062,9 +1062,9 @@ static inline int Ball_Owner(Ball* pBall) {
 // the other source either (or it is more than 1 in above the ball), the ball may coast on for
 // up to two ticks on SURFACE_NO_GROUND as if on flat ground - unless GM_IsBallOOB says
 // otherwise - and is a hazard after that. Returns 0 for a hazard.
-static u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNormal) {
-    TGD_MaterialInfo* pSurface;
-    TGD_MaterialInfo* pSurface2;
+static u8 Physics_GetSurfaceInfo(Ball* pBall, const TGD_MaterialInfo** ppSurface, f32* pNormal) {
+    const TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface2;
     f32          vNormal[4];
     f32          vNormal2[4];
     f32          fDrop;
@@ -1120,7 +1120,7 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
     f32          vTmp[4];
     f32          vDir[4];
     f32          vSpinAdd[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32          fPull, fDot, fFric;
     if (!Physics_GetSurfaceInfo(pBall, &pSurface, vNormal)) return;
     pBall->nSurface = MaterialTypes_getMaterialID(pSurface);
@@ -1466,7 +1466,7 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
     f32          vFrom[4];
     f32          vTo[4];
     TGD_ObjectInstanceInfo* pObj;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     if (pBall->pCourse == NULL) return 0;
     Vec3Copy(pBall->vPrev, vFrom);
     vFrom[1] -= BALL_RADIUS;
@@ -1499,7 +1499,7 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
     pBall->pHitSurface = pSurface;
     pBall->pHitObject = pObj;
     BALL_LANDING_EVENTS(pBall, pSurface, pObj);
-    Physics_HandleCollision(pBall, vNormal, pSurface);
+    Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
     if (pSurface->restitution >= 0.0f) {
         Vec3Copy(pBall->vPos, pBall->vPrev);
         LLMath_AddScale3(pBall->vPos, pBall->vVel, 9.25925906e-06f, pBall->vPos);
@@ -1522,8 +1522,8 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
 // Then a random lie quality (+0x70), +-(Misc_RandFuncf - LUCK/200, not below 0) x impactV_Modifier.
 // The cases share code through gotos: a roll can move a lie up a level (thick rough to rough; plugged
 // to 7 to clean).
-static void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
-    TGD_MaterialInfo* pLie;
+static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
+    const TGD_MaterialInfo* pLie;
     u32          uLuck;
     u32          r;
     int          nLuck;
@@ -1692,7 +1692,7 @@ static inline f32 Ball_SpinKeep(Ball* pBall) {
 // is given back for the part of the tick not flown. First bounce of a shot in flight: event 0x1D,
 // and the spin stick's input becomes the ball's spin (backspin x (1.9 - green setting), side x
 // (1.95 - green setting)), turned to the direction of travel; event 0x1F.
-static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
+static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
                                    TGD_ObjectInstanceInfo* pObj, f32* pFrac, f32 fTicks) {
     f32 vSpin[4];
     f32 fSin, fCos;
@@ -1834,7 +1834,7 @@ static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     f32          vTo[4];
     DynObj*      pObj;
     f32          fFrac;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     Vec3Copy(pBall->vPrev, vFrom);
     vFrom[1] -= BALL_RADIUS;
     Vec3Copy(pBall->vPos, vTo);
@@ -1847,7 +1847,7 @@ static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
         pBall->pHitActor = pObj;
         EVENT_Trigger(pBall->nPlayer, 0x27, pBall, !gSimulating);
     }
-    Physics_HandleCollision(pBall, vNormal, pSurface);
+    Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
     return 1;
 }
 
@@ -1899,7 +1899,7 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
 // (Physics_FixBallHeight) and given the lie of the surface under it or, with no surface at all, it
 // is a hazard.
 static void Physics_StopBall(Ball* pBall) {
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     if (pBall->bHoled) {
         pBall->nState    = 1;
         pBall->nLie      = LIE_INCUP_e;
@@ -1941,7 +1941,7 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     f32          vFrom[4];
     f32          vTo[4];
     f32          fFrac;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     u8           bOut;
     int          nIndex;
@@ -1972,7 +1972,7 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
         pBall->vSpin[1] = 0.0f;
         pBall->vSpin[2] = 0.0f;
     }
-    fImpact = Physics_HandleCollision(pBall, vNormal, pSurface);
+    fImpact = Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
     if (pSurface->lieID == SURFCLASS_SAND_e && !pBall->bGotFirstSandPos) {
         pBall->bGotFirstSandPos       = 1;
         pBall->fFirstSandVMag = Math_Sqrt(fImpact);
@@ -2117,7 +2117,7 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
     f32          vDown[4];
     f32          vDir[4];
     f32          vAxis[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32          fSin, fCos;
     f32          fA, fB;
     f32          fTurn, fZ, fX, fLen, fAngle, fK, fV, fRough;
@@ -2249,8 +2249,8 @@ static f32 Physics_GetBallAltitude(Ball* pBall) {
     f32          vPin[4];
     f32          fHeight;
     f32          fHeight2;
-    TGD_MaterialInfo* pSurface;
-    TGD_MaterialInfo* pSurface2;
+    const TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface2;
     if (pBall->nState != 2) return 0.0f;
     Ter_GetEnclosingGroundData(pBall->pCourse, pBall->vPos, &fHeight, &pSurface, vNormal, &fHeight2,
                                &pSurface2, vNormal2);
@@ -2381,7 +2381,7 @@ void Physics_TimedSimulation(Ball* pBall, f32 fSeconds, f32 fTick) {
 // on it (radius + 0.05 in), placed, with the lie of the surface there and fLieModifier halved.
 u8 Physics_DropBall(Ball* pBall, f32* pPos) {
     f32          v[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32          fGround;
     Vec3Copy(pPos, v);
     v[1] += INCHES(2.0f);

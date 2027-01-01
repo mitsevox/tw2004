@@ -731,7 +731,7 @@ static void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
 static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
     int nOther;
     f32 fDist;
-    TGD_MaterialInfo* pSurf;
+    const TGD_MaterialInfo* pSurf;
     int nStrokes;               // read and never used
     int nOtherStrokes;          // read and never used
     f32 fX;

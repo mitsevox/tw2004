@@ -128,7 +128,7 @@ u8 AI_GreenTowardPin(int nPlayer, f32 fDist) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     f32         vDir[4];
     f32         fHeight;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
 
     vDir[0] = pCourse->pin[nPinSet].x - gPlayers[nPlayer].ball.vPos[0];
     vDir[1] = 0.0f;
