@@ -1,6 +1,6 @@
-// GameMode_SkillZoneTarget.c: game mode 16, a target game for one player: 20 balls to hit the hole's
-// targets in any order. A target scores up to 4 times. Once every target has been hit, each further
-// hit scores a prize instead.
+// GameMode_SkillZoneTarget.c: game mode 16, a target game: 20 balls to hit the hole's targets in any order.
+// A target scores up to 4 times. The hit that completes the set, and each scoring hit after it, earns a
+// prize instead of the target's points.
 
 #include "golfer.h"
 #include "ball.h"
@@ -10,7 +10,7 @@
 
 // The player's weather and wind options, put back when the game ends.
 s32 gTargetSavedWeather = WEATHER_OPTION_MODE_CLEAR;
-s32 gTargetShotPoints;              // what the last shot scored
+s32 gTargetShotPoints;              // what the last shot scored, leaving out the all-targets prize
 s32 gTargetBonusMultiplier;         // the points multiplier from the bonus objects this shot has hit
 s32 gTargetSavedWind;
 
@@ -140,7 +140,7 @@ static void GameModeSkillZoneTarget_EndGolferTurn(int PlayerID) {
 }
 
 // Scores a finished shot by the surface its ball ended on. A target counts as hit only short of the drive
-// line; past it, the shot is a drive and scores only if it is the player's longest.
+// line; a ball on a target past the line is a drive, and scores only if it is the player's longest.
 static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
     s32 collisionSurfaceID;
     s8 greenIndex;
@@ -169,7 +169,7 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
         } else {
             gPlayers[PlayerID].greensHit[greenIndex]++;
             gPlayers[PlayerID].totalTargetsHit++;
-            // Every target has been hit: the prize, now and on every hit from here on.
+            // Every target has now been hit: the prize, on this hit and on each later one that still counts.
             if (gSkillZoneNumCups == GameModeSkillZoneBase_CountGreensHit(PlayerID)) {
                 gTargetShotPoints = GameModeSkillZoneBase_GetHitAllTargetsBonus();
                 gTargetShotPoints =
