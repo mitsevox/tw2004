@@ -9,7 +9,7 @@
 #include "frontend/fe.h"
 #include "game/frontend.h"
 
-void UI_FreeEntryPicture(int nEntry);
+static void UI_FreeEntryPicture(int nEntry);
 
 // Make the picture of entry nEntry of the UI file's picture table (the table of kind-2 entries,
 // uiProcessInterface.c UI_ResolveFileEntries notes it): bring the menus' data back from ARAM if
@@ -33,7 +33,7 @@ void UI_MarkEntryPictureForFree(int nEntry) {
 }
 
 // Free the picture of entry nEntry of the UI file's picture table, if it has one.
-void UI_FreeEntryPicture(int nEntry) {
+static void UI_FreeEntryPicture(int nEntry) {
     UIFileEntry* pEntry = gpFrontEnd->pFile->p8->apTables[gUIState.nPictureTable]->apEntries[nEntry];
 
     if (pEntry->p8 != NULL) {

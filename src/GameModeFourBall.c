@@ -12,18 +12,18 @@
 #include "game.h"
 #include "game/save.h"
 
-u8   GameModeFourBall_TeamDone(int nTeam);
-u8   GameModeFourBall_TeamConceded(int nTeam);
-int  GameModeFourBall_TeamBestPossibleScore(int nTeam);
-int  GameModeFourBall_TeamMatchWins(int nTeam);
-void GameModeFourBall_SetupNextGolfer(void);
-s32  GameModeFourBall_GetHonors(int nPlayer);
-int  GameModeFourBall_GetPlayerTeam(int nPlayer);
-u8   GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeFourBall_GameFinished(u8 bCheck);
-u8   GameModeFourBall_GoToPlayoff(u8 bCheck);
-void GameModeFourBall_EndHole(void);
-void GameModeFourBall_EndGame(void);
+static u8   GameModeFourBall_TeamDone(int nTeam);
+static u8   GameModeFourBall_TeamConceded(int nTeam);
+static int  GameModeFourBall_TeamBestPossibleScore(int nTeam);
+static int  GameModeFourBall_TeamMatchWins(int nTeam);
+static void GameModeFourBall_SetupNextGolfer(void);
+static s32  GameModeFourBall_GetHonors(int nPlayer);
+static int  GameModeFourBall_GetPlayerTeam(int nPlayer);
+static u8   GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModeFourBall_GameFinished(u8 bCheck);
+static u8   GameModeFourBall_GoToPlayoff(u8 bCheck);
+static void GameModeFourBall_EndHole(void);
+static void GameModeFourBall_EndGame(void);
 
 // Game mode 20's setup (GM_SetModeType): this file's callbacks; CPU players may concede
 // (bAIConcedes), holes won, no mulligans, nMaxGolfers and nMinGolfers 4 as in the other team modes,
@@ -50,7 +50,7 @@ void GameModeFourBall_Init(void) {
 // Whether team nTeam (0: players 0 and 1; 1: players 2 and 3) is done on the current hole: one
 // partner has holed out in no more strokes than the other has so far plus one, so the other can no
 // longer beat it. The same body as GameModeBestBall_TeamDone.
-u8 GameModeFourBall_TeamDone(int nTeam) {
+static u8 GameModeFourBall_TeamDone(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int a;
     int bDone;
@@ -73,7 +73,7 @@ u8 GameModeFourBall_TeamDone(int nTeam) {
 
 // Whether team nTeam has conceded the current hole: both partners' balls are in the cup
 // (Player_IsHoled) with the golfer state GS_CONCEDED (Player_IsHoledNotState23 false).
-u8 GameModeFourBall_TeamConceded(int nTeam) {
+static u8 GameModeFourBall_TeamConceded(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int bConceded;
     int b;
@@ -118,7 +118,7 @@ static inline const int FourBall_TeamSecond(int nTeam) {
 // The best score team nTeam can still make on the current hole, at most 9: the lower of each
 // partner's strokes so far plus one (holing the next shot) and a holed partner's strokes.
 // GameModeFourBall_HoleFinished and GameModeFourBall_EndHole compare the two teams' with it.
-int GameModeFourBall_TeamBestPossibleScore(int nTeam) {
+static int GameModeFourBall_TeamBestPossibleScore(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int a;
     int n;
@@ -143,7 +143,7 @@ int GameModeFourBall_TeamBestPossibleScore(int nTeam) {
 
 // Holes won by team nTeam: nHolesWon of its first player (0 or 2), where GameModeFourBall_EndHole
 // books them. The current hole index is read and not used.
-int GameModeFourBall_TeamMatchWins(int nTeam) {
+static int GameModeFourBall_TeamMatchWins(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int a;
     a = 2;
@@ -156,7 +156,7 @@ int GameModeFourBall_TeamMatchWins(int nTeam) {
 // The next shot (pfnSetupNextGolfer): the golfer the mode's honors pick (pfnGetHonors(5), nobody
 // left out) becomes the player whose turn it is (lbl_80282278) and gets ready (GS_PRE_SHOT); the
 // others wait (GS_WAIT). GameModeBestBall_SetupNextGolfer without its split-screen path.
-void GameModeFourBall_SetupNextGolfer(void) {
+static void GameModeFourBall_SetupNextGolfer(void) {
     int i;
     lbl_80282278 = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -175,7 +175,7 @@ void GameModeFourBall_SetupNextGolfer(void) {
 // team is not done (GameModeFourBall_TeamDone). Otherwise the player farthest from the pin among
 // those off the green, then among all, leaving out nPlayer, holed-out players and done teams; 5
 // when that is nPlayer.
-s32 GameModeFourBall_GetHonors(int nPlayer) {
+static s32 GameModeFourBall_GetHonors(int nPlayer) {
     s32 aOrder[4] = {0, 1, 2, 3};  // the tee order before anyone has won a hole
     s32* pOrder;        // fake match: the within-team compare reads aOrder through a pointer
     int w;
@@ -264,7 +264,7 @@ s32 GameModeFourBall_GetHonors(int nPlayer) {
 }
 
 // The team of player nPlayer: 0 for players 0 and 1, 1 for 2 and 3.
-int GameModeFourBall_GetPlayerTeam(int nPlayer) {
+static int GameModeFourBall_GetPlayerTeam(int nPlayer) {
     return nPlayer / 2;
 }
 
@@ -273,7 +273,7 @@ int GameModeFourBall_GetPlayerTeam(int nPlayer) {
 // best tie it while the done team is dormie (ahead by as many holes as are left, this one
 // included). While gbTestingHoleEnd is set, a done team's own player (nPlayer) does not end it these
 // last two ways.
-u8 GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck) {
     int nLeft;
     int h;
     if (GameModeFourBall_TeamDone(0) && GameModeFourBall_TeamDone(1)) {
@@ -339,7 +339,7 @@ u8 GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck) {
 // (GM_Pick_PlayOffHole), every player's round is cleared and the tie message queued. Outside it:
 // after the last selected hole, over unless GameModeFourBall_GoToPlayoff starts a playoff; before
 // it, over once a team leads by more holes than are left.
-u8 GameModeFourBall_GameFinished(u8 bCheck) {
+static u8 GameModeFourBall_GameFinished(u8 bCheck) {
     int nLeft;
     int h;
     int i;
@@ -376,7 +376,7 @@ u8 GameModeFourBall_GameFinished(u8 bCheck) {
 // (bPlayoffFullRound), GM_Pick_PlayOffHole picks the hole, every player's round is cleared,
 // bInPlayoff is set, the playoff hole counted and the tie message queued. Returns 1 when there is
 // (or, asked, would be) a playoff.
-u8 GameModeFourBall_GoToPlayoff(u8 bCheck) {
+static u8 GameModeFourBall_GoToPlayoff(u8 bCheck) {
     int h;
     int i;
     for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
@@ -408,7 +408,7 @@ u8 GameModeFourBall_GoToPlayoff(u8 bCheck) {
 // checked first); else a done team whose best possible score the other cannot match wins it. The
 // winner gets nModePoints 1 on the hole and one more nHolesWon, both on its first player (0 or 2);
 // a halved hole changes nothing.
-void GameModeFourBall_EndHole(void) {
+static void GameModeFourBall_EndHole(void) {
     int nWinner = -1;
     int nHole = Game_CurHoleIndex();
     if (GameModeFourBall_TeamConceded(0)) {
@@ -440,7 +440,7 @@ void GameModeFourBall_EndHole(void) {
 // an all-CPU team and without mulligans) go to each of them with an active profile: the prize
 // message (0x6B, with the average base prize) queued, the money paid (GM_Earnings_AwardMoney) and
 // added to money.n14. Unlike GameModeMatch_EndGame no EA SPORTS Bio win is counted.
-void GameModeFourBall_EndGame(void) {
+static void GameModeFourBall_EndGame(void) {
     int nPrize;
     Player* p;
     int nLoser;

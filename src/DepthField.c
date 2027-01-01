@@ -7,9 +7,9 @@
 #include "terrain.h"
 #include "charstate.h"
 
-void DF_vDrawBufferToScreen(int n);
-void fn_80045880(int n);
-void fn_800458B4(void);
+static void DF_vDrawBufferToScreen(int n);
+static void fn_80045880(int n);
+static void fn_800458B4(void);
 
 GxTexture lbl_801D51C8[2];
 GxTexture lbl_801D5198;
@@ -100,13 +100,13 @@ void fn_80045848(int n) {
     }
 }
 
-void fn_80045880(int n) {
+static void fn_80045880(int n) {
     fn_800458B4();
     DF_vDrawBufferToScreen(n);
 }
 
 // Copies the 512 x 448 screen into the 256 x 224 screen-copy texture.
-void fn_800458B4(void) {
+static void fn_800458B4(void) {
     GXSetTexCopySrc(0, 0, 512, 448);
     GXSetTexCopyDst(256, 224, 4, 1);
     GXCopyTex(fn_8002A624(), 0);
@@ -121,7 +121,7 @@ static inline f32 DF_Clamp(f64 f, f32 fLo, f32 fHi) {
 
 // Draws the screen copy back over the camera's rectangle five times in layer n's colour, each
 // pass shifted less than the one before (alternately left and right) and fainter.
-void DF_vDrawBufferToScreen(int n) {
+static void DF_vDrawBufferToScreen(int n) {
     int i;
     int j;
     int bOdd;

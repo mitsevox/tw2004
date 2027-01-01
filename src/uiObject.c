@@ -31,10 +31,10 @@ TexEntry*  gpUIObjRingTexture;          // "ring": the boost rings
 TexBank*   gpUIObjTexBank;              // the bank of the three textures
 f32        gUIObjLightRed;              // the light's red (0: nothing writes it)
 
-void UI_Obj_InitForRender(void);
-void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens);
-void UI_Obj_DrawSpinModel(void);
-void UI_Obj_DrawMesh(UObjMesh* pMesh);
+static void UI_Obj_InitForRender(void);
+static void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens);
+static void UI_Obj_DrawSpinModel(void);
+static void UI_Obj_DrawMesh(UObjMesh* pMesh);
 
 f32 gUIObjLightGreen = 0.05f;           // the light's green
 f32 gUIObjLightBlue = 0.476f;           // the light's blue
@@ -99,7 +99,7 @@ void UI_Obj_CloseModule(void) {
 
 // Make the spin display's model from its 'TEO ' model object (id 10003), unless it is made already.
 // A 'TEO ' object's uHandlerData holds its model (DynObj_LoadTeoModel keeps it there).
-void UI_Obj_InitForRender(void) {
+static void UI_Obj_InitForRender(void) {
     if (gpUIObjModel == NULL) {
         gpUIObjModel = Object_Create((UObjModel*)Resources_Get('TEO ', 10003)->uHandlerData);
     }
@@ -362,7 +362,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
 // Draw the spin display's model: its light in the display's colour (gUIObjLightRed,
 // gUIObjLightGreen, gUIObjLightBlue), constant alpha 255 times gUIObjAlpha, the model's own matrix
 // (mObjToWorld) as the transform, then the mesh of its first level of detail (UI_Obj_DrawMesh).
-void UI_Obj_DrawSpinModel(void) {
+static void UI_Obj_DrawSpinModel(void) {
     gUIObjLights.apLight[0]->u.dir.vColor[0] = gUIObjLightRed;
     gUIObjLights.apLight[0]->u.dir.vColor[1] = gUIObjLightGreen;
     gUIObjLights.apLight[0]->u.dir.vColor[2] = gUIObjLightBlue;
@@ -383,12 +383,12 @@ void UI_Obj_DrawSpinModel(void) {
 }
 
 // Make pLens the current render context's lens (GoRenderCtx_Gc.c RC_vSetRenderCtxCamera).
-void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens) {
+static void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens) {
     RC_vSetRenderCtxCamera(*gppCurrentRenderCtx, pLens);
 }
 
 // Draw the mesh's current part, if it is used (UObject.c's Object_DrawMesh again).
-void UI_Obj_DrawMesh(UObjMesh* pMesh) {
+static void UI_Obj_DrawMesh(UObjMesh* pMesh) {
     if (pMesh->abPartUsed[pMesh->nDrawPart] != 0) {
         ObjPart_Draw(&pMesh->pParts[pMesh->nDrawPart]);
     }

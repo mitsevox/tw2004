@@ -19,17 +19,17 @@ u8  gRTEEventRunning;                   // 1 while an event runs (GM_Currently_R
 s32 gRTESavedWind;                      // gSession.options.nWind saved while an event runs
 RTEData gRTEs;
 
-void GameModeDriverRTE_Locale_LoadRTEcFromStream(TStreamData* pObject);
-void GameModeDriverRTE_LoadRTEsFromStream(TStreamData* pObject);
-s32 GameModeDriverRTE_GetEventDays(s32 i);
-void GM_RealtimeMode_SelectEvent(s32 nId, s32 nRound);
+static void GameModeDriverRTE_Locale_LoadRTEcFromStream(TStreamData* pObject);
+static void GameModeDriverRTE_LoadRTEsFromStream(TStreamData* pObject);
+static s32 GameModeDriverRTE_GetEventDays(s32 i);
+static void GM_RealtimeMode_SelectEvent(s32 nId, s32 nRound);
 
-void  GameModeDriverRTE_Locale_LoadRTEnFromStream(TStreamData* pObject);
-void  GameModeDriverRTE_Shutdown(void);
-void  GameModeDriverRTE_EndGame(void);
-s32   GM_RealtimeMode_GetNEventsWon(void);
-u8    GameModeDriverRTE_GetEventByDateMDY(s32 nMonth, s32 nDay, s32 nYear, s32* pId, s32* pRound);
-s32   GameModeDriverRTE_GetYearIndex(void);
+static void  GameModeDriverRTE_Locale_LoadRTEnFromStream(TStreamData* pObject);
+static void  GameModeDriverRTE_Shutdown(void);
+static void  GameModeDriverRTE_EndGame(void);
+static s32   GM_RealtimeMode_GetNEventsWon(void);
+static u8    GameModeDriverRTE_GetEventByDateMDY(s32 nMonth, s32 nDay, s32 nYear, s32* pId, s32* pRound);
+static s32   GameModeDriverRTE_GetYearIndex(void);
 
 // Game mode 24 (real-time events) starts, from GameRound's mode switch:
 // match play's golfer order, honors, hole, game-over and playoff rules (GameModeMatch) with this
@@ -67,19 +67,19 @@ void GameModeDriverRTE_UnregisterStreamClients(void) {
 }
 
 // The 'RTEc' stream object: the 118 calendar entries, copied into gRTEs.aEvent.
-void GameModeDriverRTE_Locale_LoadRTEcFromStream(TStreamData* pObject) {
+static void GameModeDriverRTE_Locale_LoadRTEcFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gRTEs.aEvent), gRTEs.aEvent);
 }
 
 // The 'RTEs' stream object: the events' 111 challenges, copied into gRTEs.aChallenge.
-void GameModeDriverRTE_LoadRTEsFromStream(TStreamData* pObject) {
+static void GameModeDriverRTE_LoadRTEsFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gRTEs.aChallenge), gRTEs.aChallenge);
 }
 
 // The 'RTEn' stream object: the events' names and descriptions (the string table RTEvent.nName and
 // nDesc index), copied into a new 16-byte aligned block at gRTEs.pNames; the stream's copy is
 // freed. An empty object leaves pNames as it was.
-void GameModeDriverRTE_Locale_LoadRTEnFromStream(TStreamData* pObject) {
+static void GameModeDriverRTE_Locale_LoadRTEnFromStream(TStreamData* pObject) {
     void* pData;
     u32 nSize = Stream_StreamLoadVariableSize(pObject, &pData);
     if (nSize) {
@@ -93,7 +93,7 @@ void GameModeDriverRTE_Locale_LoadRTEnFromStream(TStreamData* pObject) {
 // shutdown when one was saved, nMaxGolfers and nMinGolfers back to 1, the options nWeather and wind that
 // GameModeDriverRTE_StartEvent changed put back, and the event is no longer running
 // (GM_Currently_RealtimeMode).
-void GameModeDriverRTE_Shutdown(void) {
+static void GameModeDriverRTE_Shutdown(void) {
     if (gRTEChallengeShutdown) {
         gRTEChallengeShutdown();
     }
@@ -150,7 +150,7 @@ u8 GM_Currently_RealtimeMode(void) {
 
 // How many of the 75 real-time event awards profile 0 has won (SaveProfile.aRTEAward); 0 before the
 // first win (GameModeDriverRTE_QueueWinMessages).
-s32 GM_RealtimeMode_GetNEventsWon(void) {
+static s32 GM_RealtimeMode_GetNEventsWon(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
     SaveProfile* p = &gpSaveData[nPlayer];
     s32 n = 0;
@@ -167,7 +167,7 @@ s32 GM_RealtimeMode_GetNEventsWon(void) {
 // marked won: message 0 for the player's first win (no award won yet); a message of its own for
 // some events (by the selected event's index: 0xD..0x19, or 5); when neither applies, one of 2, 3,
 // 4 or 7 at random.
-void GameModeDriverRTE_QueueWinMessages(void) {
+static void GameModeDriverRTE_QueueWinMessages(void) {
     u8 bFirst = 0;
     u8 bSaid;
     if (!GM_RealtimeMode_GetNEventsWon()) {
@@ -249,7 +249,7 @@ void GameModeDriverRTE_QueueWinMessages(void) {
 // challenge's best-medal reward (GameModeDriverRTE_GetPurse's amount, whatever the medal), the
 // money message (queue 0, 0x6F) and GameModeDriverRTE_QueueWinMessages go up, and profile 0's award
 // for the event is marked won with today's date (GM_Earnings_GiveAwardToUser).
-void GameModeDriverRTE_EndGame(void) {
+static void GameModeDriverRTE_EndGame(void) {
     s32 nReward;
     gRTEChallengeEndGame();
     if (PlayNow_GetMedal() != 3) {
@@ -262,7 +262,7 @@ void GameModeDriverRTE_EndGame(void) {
 }
 
 // Today's date from the clock.
-void GameModeDriverRTE_GetCurrentDate(s32* pMonth, s32* pDay, s32* pYear) {
+static void GameModeDriverRTE_GetCurrentDate(s32* pMonth, s32* pDay, s32* pYear) {
     s32 nMonth;
     s32 nDay;
     s32 nYear;
@@ -309,14 +309,14 @@ u8 GameModeDriverRTE_GetEventByDate(u16 nDate, s32* pId, s32* pRound) {
 }
 
 // GameModeDriverRTE_GetEventByDate for a month, day and year.
-u8 GameModeDriverRTE_GetEventByDateMDY(s32 nMonth, s32 nDay, s32 nYear, s32* pId, s32* pRound) {
+static u8 GameModeDriverRTE_GetEventByDateMDY(s32 nMonth, s32 nDay, s32 nYear, s32* pId, s32* pRound) {
     u16 nDate;
     CalDate_SetMDY(&nDate, nMonth, nDay, nYear);
     return GameModeDriverRTE_GetEventByDate(nDate, pId, pRound);
 }
 
 // How many days event i lasts: always one.
-s32 GameModeDriverRTE_GetEventDays(s32 i) {
+static s32 GameModeDriverRTE_GetEventDays(s32 i) {
     return 1;
 }
 
@@ -328,7 +328,7 @@ s32 GM_RealtimeMode_GetSelectedEvent(s32* pRound) {
 }
 
 // Event nId, on its day nRound, becomes the selected one (GameModeDriverRTE_StartEvent plays it).
-void GM_RealtimeMode_SelectEvent(s32 nId, s32 nRound) {
+static void GM_RealtimeMode_SelectEvent(s32 nId, s32 nRound) {
     gRTESelectedDay = nRound;
     gRTESelectedEvent = nId;
 }
@@ -380,7 +380,7 @@ s32 GameModeDriverRTE_GetPurse(s32 i) {
 
 // The clock's year as an index into RTEvent.aDate: 0 for 2003 up to 9 for 2012, and 0 for any year
 // outside that range.
-s32 GameModeDriverRTE_GetYearIndex(void) {
+static s32 GameModeDriverRTE_GetYearIndex(void) {
     s32 nYear;
     s32 nUnused;
     s32 bOk;

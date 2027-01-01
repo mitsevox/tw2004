@@ -24,21 +24,21 @@ f32 SD_gavGrassSway[16][4];     // the 16 sway offsets of the upper vertices, ta
 
 SD_SShaderTypeData_Grass_Static* SD_gpGrassTypeData = &SD_gGrassTypeData;
 
-void GrassPacket_vAddVerts(GrassWord* pVerts, int nVerts);
-s32 GrassPacket_iEndPacket(void);
-void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f32 fAt);
-void GrassPacket_vFlushRow(void);
-void GrassPacket_vAddVert(f32* pPos, int nInRow);
-void GrassPacket_GetRowPoint(f32 (*aPoints)[3], u8* aFlags, f32* pOut, u16 nIndex, u8 nStep, u8* pFlag,
-                             int bAlongX, f32 fAt);
-void GrassPacket_vBeginPacket(GrassWord** ppStart);
-GrassWord* GrassPacket_pGetNextAvailableVertSlot(void);
-void GrassPacket_vSetNewRow(void);
-void GrassPacket_vSetBuffer(GrassWord* pBuffer, int nVerts);
-void GrassShader_GXEnd(void);
-void GrassShader_GXTexCoord2f32(f32 fS, f32 fT);
-void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA);
-void GrassShader_GXPosition3f32(f32 fX, f32 fY, f32 fZ);
+static void GrassPacket_vAddVerts(GrassWord* pVerts, int nVerts);
+static s32 GrassPacket_iEndPacket(void);
+static void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f32 fAt);
+static void GrassPacket_vFlushRow(void);
+static void GrassPacket_vAddVert(f32* pPos, int nInRow);
+static void GrassPacket_GetRowPoint(f32 (*aPoints)[3], u8* aFlags, f32* pOut, u16 nIndex, u8 nStep, u8* pFlag,
+                                    int bAlongX, f32 fAt);
+static void GrassPacket_vBeginPacket(GrassWord** ppStart);
+static GrassWord* GrassPacket_pGetNextAvailableVertSlot(void);
+static void GrassPacket_vSetNewRow(void);
+static void GrassPacket_vSetBuffer(GrassWord* pBuffer, int nVerts);
+static void GrassShader_GXEnd(void);
+static void GrassShader_GXTexCoord2f32(f32 fS, f32 fT);
+static void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA);
+static void GrassShader_GXPosition3f32(f32 fX, f32 fY, f32 fZ);
 
 // fake match: puts 1.0f first in the constant pool, where EA's file has it (a stripped function
 // used it). Unused, so the linker strips it.
@@ -277,20 +277,20 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
 }
 
 // Copies nVerts ready-made vertices into the packet.
-void GrassPacket_vAddVerts(GrassWord* pVerts, int nVerts) {
+static void GrassPacket_vAddVerts(GrassWord* pVerts, int nVerts) {
     Mem_cpy(SD_gpGrassTypeData->pCur, pVerts, nVerts * 16);
     SD_gpGrassTypeData->pCur += nVerts * 4;
 }
 
 // The packet ends: its vertex count.
-s32 GrassPacket_iEndPacket(void) {
+static s32 GrassPacket_iEndPacket(void) {
     return (SD_gpGrassTypeData->pCur - SD_gpGrassTypeData->pBase) / 4;
 }
 
 // The point on the segment pA-pB at fAt along x (bAlongZ clear) or along z: y is interpolated, the
 // other axis taken from pA. A segment with no length there gives pA itself.
 // SD_vShaderObject_Grass_Static_Init clips a row's end vertices to the tile with it.
-void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f32 fAt) {
+static void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f32 fAt) {
     f32 fFrom;
     f32 fTo;
     f32 fT;
@@ -320,7 +320,7 @@ void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f32 fAt) 
 }
 
 // The current row ends: its first vertex records how many vertices it has.
-void GrassPacket_vFlushRow(void) {
+static void GrassPacket_vFlushRow(void) {
     GrassWord* pCur = SD_gpGrassTypeData->pCur;
     if (pCur != SD_gpGrassTypeData->pBase) {
         GrassWord* pRow = SD_gpGrassTypeData->pRow;
@@ -329,7 +329,7 @@ void GrassPacket_vFlushRow(void) {
 }
 
 // One vertex at pPos; nInRow 0 starts a new row (closing the one before).
-void GrassPacket_vAddVert(f32* pPos, int nInRow) {
+static void GrassPacket_vAddVert(f32* pPos, int nInRow) {
     GrassWord* pVert = SD_gpGrassTypeData->pCur;
     if (nInRow == 0) {
         SD_gpGrassTypeData->pRow[3].b[2] = (SD_gpGrassTypeData->pCur - SD_gpGrassTypeData->pRow) / 4;
@@ -349,8 +349,8 @@ void GrassPacket_vAddVert(f32* pPos, int nInRow) {
 // (bAlongX clear) or along x, and in *pFlag that point's triangle flag: aFlags[nIndex] & 2 for a
 // step of 0, & 4 otherwise. A nonzero flag makes SD_vShaderObject_Grass_Static_Init switch its
 // strip side.
-void GrassPacket_GetRowPoint(f32 (*aPoints)[3], u8* aFlags, f32* pOut, u16 nIndex, u8 nStep, u8* pFlag,
-                             int bAlongX, f32 fAt) {
+static void GrassPacket_GetRowPoint(f32 (*aPoints)[3], u8* aFlags, f32* pOut, u16 nIndex, u8 nStep, u8* pFlag,
+                                    int bAlongX, f32 fAt) {
     u16 nOther = 1 + nIndex + nStep;
     f32 fT;
     f32 fLen;
@@ -388,19 +388,19 @@ void GrassPacket_GetRowPoint(f32 (*aPoints)[3], u8* aFlags, f32* pOut, u16 nInde
     }
 }
 
-GrassWord* GrassPacket_pGetNextAvailableVertSlot(void) {
+static GrassWord* GrassPacket_pGetNextAvailableVertSlot(void) {
     return SD_gpGrassTypeData->pCur;
 }
 
 // A new row of vertices starts at the next free vertex.
-void GrassPacket_vSetNewRow(void) {
+static void GrassPacket_vSetNewRow(void) {
     GrassWord* pCur = SD_gpGrassTypeData->pCur;
     SD_gpGrassTypeData->pRow = pCur;
     SD_gpGrassTypeData->p35C = pCur;
 }
 
 // A packet starts at the next 64-byte boundary; *ppStart gets its first vertex.
-void GrassPacket_vBeginPacket(GrassWord** ppStart) {
+static void GrassPacket_vBeginPacket(GrassWord** ppStart) {
     while ((u32)SD_gpGrassTypeData->pCur & 0x3F) {
         SD_gpGrassTypeData->pCur++;
     }
@@ -410,7 +410,7 @@ void GrassPacket_vBeginPacket(GrassWord** ppStart) {
 }
 
 // The packets are built into pBuffer, which holds nVerts vertices.
-void GrassPacket_vSetBuffer(GrassWord* pBuffer, int nVerts) {
+static void GrassPacket_vSetBuffer(GrassWord* pBuffer, int nVerts) {
     SD_gpGrassTypeData->pCur = pBuffer;
     SD_gpGrassTypeData->pBase = pBuffer;
     SD_gpGrassTypeData->pEnd = SD_gpGrassTypeData->pBase + nVerts * 4;
@@ -557,17 +557,17 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
 }
 
 // The GX primitive's end: nothing to do.
-void GrassShader_GXEnd(void) {
+static void GrassShader_GXEnd(void) {
 }
 
 // A texture coordinate (s, t) to the graphics FIFO.
-void GrassShader_GXTexCoord2f32(f32 fS, f32 fT) {
+static void GrassShader_GXTexCoord2f32(f32 fS, f32 fT) {
     *(f32*)0xCC008000 = fS;
     *(f32*)0xCC008000 = fT;
 }
 
 // A colour (r, g, b, a) to the graphics FIFO.
-void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA) {
+static void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA) {
     *(volatile u8*)0xCC008000 = nR;
     *(volatile u8*)0xCC008000 = nG;
     *(volatile u8*)0xCC008000 = nB;
@@ -575,7 +575,7 @@ void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA) {
 }
 
 // A position (x, y, z) to the graphics FIFO.
-void GrassShader_GXPosition3f32(f32 fX, f32 fY, f32 fZ) {
+static void GrassShader_GXPosition3f32(f32 fX, f32 fY, f32 fZ) {
     *(f32*)0xCC008000 = fX;
     *(f32*)0xCC008000 = fY;
     *(f32*)0xCC008000 = fZ;

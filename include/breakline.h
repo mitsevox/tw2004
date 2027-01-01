@@ -54,7 +54,6 @@ LAYOUT_ASSERT(BreakLine, 0xAB40);
 extern BreakLine* gpBreakLine;
 extern u8 gbBreakLineOn;        // the line is on
 
-void BreakLine_Render(int nView);
 void BreakLine_GetClosestPointToCupPos(int nView, f32* pOut);
 void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide);
 

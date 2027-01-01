@@ -29,24 +29,24 @@ s32 gCaptureSavedWind;          // options.nWind from before the game (StartGame
                                 //   it back)
 s32 gCaptureRingPoints[6] = {500, 400, 300, 200, 100, 0};  // a claim's points by its ring (5: none)
 
-void  GameModeSkillZoneCapture_Shutdown(void);
-void  GameModeSkillZoneCapture_StartGamePreData(void);
-u8    GameModeSkillZoneCapture_GoToPlayoff(u8 bCheck);
-s32   GameModeSkillZoneCapture_GetHonors(int nPlayer);
-void  GameModeSkillZoneCapture_EndGolferTurn(int nPlayer);
-void  GameModeSkillZoneCapture_CheckShotAwards(int nPlayer);
-void  GameModeSkillZoneCapture_SetupNextGolfer(void);
-void  GameModeSkillZoneCapture_LoadHole(void);
-void  GameModeSkillZoneCapture_RestartHole(void);
-void  GameModeSkillZoneCapture_ClearPerHoleData(void);
-void  GameModeSkillZoneCapture_UpdateSwingUI(int nPlayer);
-u8    GameModeSkillZoneCapture_GameFinished(u8 bCheck);
-void  GameModeSkillZoneCapture_BallOOB(int nPlayer);
-u8    GameModeSkillZoneCapture_HoleFinished(int nPlayer, u8 bCheck);
-void  GameModeSkillZoneCapture_ComputePlayerScore(void);
-void  GameModeSkillZoneCapture_HitBall(int nPlayer);
-void  GameModeSkillZoneCapture_EndGame(void);
-s32   GameModeSkillZoneCapture_GreenType(int nPlayer, int nTarget);
+static void  GameModeSkillZoneCapture_Shutdown(void);
+static void  GameModeSkillZoneCapture_StartGamePreData(void);
+static u8    GameModeSkillZoneCapture_GoToPlayoff(u8 bCheck);
+static s32   GameModeSkillZoneCapture_GetHonors(int nPlayer);
+static void  GameModeSkillZoneCapture_EndGolferTurn(int nPlayer);
+static void  GameModeSkillZoneCapture_CheckShotAwards(int nPlayer);
+static void  GameModeSkillZoneCapture_SetupNextGolfer(void);
+static void  GameModeSkillZoneCapture_LoadHole(void);
+static void  GameModeSkillZoneCapture_RestartHole(void);
+static void  GameModeSkillZoneCapture_ClearPerHoleData(void);
+static void  GameModeSkillZoneCapture_UpdateSwingUI(int nPlayer);
+static u8    GameModeSkillZoneCapture_GameFinished(u8 bCheck);
+static void  GameModeSkillZoneCapture_BallOOB(int nPlayer);
+static u8    GameModeSkillZoneCapture_HoleFinished(int nPlayer, u8 bCheck);
+static void  GameModeSkillZoneCapture_ComputePlayerScore(void);
+static void  GameModeSkillZoneCapture_HitBall(int nPlayer);
+static void  GameModeSkillZoneCapture_EndGame(void);
+static s32   GameModeSkillZoneCapture_GreenType(int nPlayer, int nTarget);
 
 // Game mode 14's setup (pfnInit, from GM_SetModeType): its hooks (the target-list ones from
 // GameMode_SkillZoneBase.c), nMaxGolfers and nMinGolfers 2 (two players, as GameModeBattle sets
@@ -102,7 +102,7 @@ void GameModeSkillZoneCapture_Init(void) {
 }
 
 // Puts back the two options StartGamePreData changed for the game: options.nWeather and the wind.
-void GameModeSkillZoneCapture_Shutdown(void) {
+static void GameModeSkillZoneCapture_Shutdown(void) {
     gSession.options.nWeather = gCaptureSavedWeather;
     gSession.options.nWind = gCaptureSavedWind;
 }
@@ -110,7 +110,7 @@ void GameModeSkillZoneCapture_Shutdown(void) {
 // As a round starts (pfnStartGamePreData, GM_InitModule_PreDataStream): saves options.nWeather and
 // the wind setting (Shutdown puts them back), sets them to 4 and 0 (no wind), and picks the first
 // golfer, player 0 or 1 at random (gCaptureFirstGolfer).
-void GameModeSkillZoneCapture_StartGamePreData(void) {
+static void GameModeSkillZoneCapture_StartGamePreData(void) {
     gCaptureSavedWeather = gSession.options.nWeather;
     gCaptureSavedWind = gSession.options.nWind;
     gSession.options.nWeather = 4;
@@ -118,14 +118,14 @@ void GameModeSkillZoneCapture_StartGamePreData(void) {
     gCaptureFirstGolfer = Misc_RandFunc(RANDOM_GAME) & 1;
 }
 
-u8 GameModeSkillZoneCapture_GoToPlayoff(u8 bCheck) {
+static u8 GameModeSkillZoneCapture_GoToPlayoff(u8 bCheck) {
     return 0;
 }
 
 // Who plays next (pfnGetHonors): the random first golfer (gCaptureFirstGolfer) while nobody has a
 // stroke on the hole; after that the next player in turn after the current golfer (lbl_80282278)
 // who is not nPlayer; 5 when there is none.
-s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
+static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     int i;
     int n;
     u8 bFirst = 1;
@@ -153,7 +153,7 @@ s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
 // replays on, gReplayData.bF10, the replay's saved ball is copied back instead) and the shots taken
 // (nBalls) are counted.
-void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
+static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
     if (gReplayData.bF10) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
     } else {
@@ -176,7 +176,7 @@ void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
 // points float up at the surface (message 0x33; text 0xD3 for a plain claim) and the ring or
 // bullseye sound plays, with the bullseye and shot-multiplier (nDBC) ball effects. A comment fits
 // each case.
-void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
+static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
     s32 nSurface;
     int nTarget;
     s32 nRing;
@@ -290,7 +290,7 @@ void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
 // (GameModeSkillZoneCapture_SetShotClock) and, before their first shot, their target set up
 // (SetCup_AlignGolfer); if they hold 3 or more targets fewer than the other player, a comment
 // (0x4A/0x4C for player 0, 0x4B/0x4D for player 1) plays.
-void GameModeSkillZoneCapture_SetupNextGolfer(void) {
+static void GameModeSkillZoneCapture_SetupNextGolfer(void) {
     int i;
     s32 n0;
     s32 n1;
@@ -328,21 +328,21 @@ void GameModeSkillZoneCapture_SetupNextGolfer(void) {
 
 // Hole start (pfnLoadHole): the targets sorted nearest the tee first (SortCupsByDistanceFromTee),
 // then ClearPerHoleData.
-void GameModeSkillZoneCapture_LoadHole(void) {
+static void GameModeSkillZoneCapture_LoadHole(void) {
     GameModeSkillZoneBase_SortCupsByDistanceFromTee();
     GameModeSkillZoneCapture_ClearPerHoleData();
 }
 
 // The hole restarts (pfnRestartHole, GM_RestartHole): every claim cleared (ClearPerHoleData) and
 // player 0 given the default aim.
-void GameModeSkillZoneCapture_RestartHole(void) {
+static void GameModeSkillZoneCapture_RestartHole(void) {
     GameModeSkillZoneCapture_ClearPerHoleData();
     AI_DefaultTarget(0);
 }
 
 // The shared per-hole clear (GameModeSkillZoneBase_ClearPerHoleData), then all 40 targets unclaimed
 // (gCaptureClaims: ring and holder 5).
-void GameModeSkillZoneCapture_ClearPerHoleData(void) {
+static void GameModeSkillZoneCapture_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
     for (i = 0; i < 40; i++) {
@@ -353,25 +353,25 @@ void GameModeSkillZoneCapture_ClearPerHoleData(void) {
 
 // Every frame of the swing state (pfnSwingUpdate): once the swing has begun (SwingData.nState not
 // SW_IDLE_SWING), UI message 0x36 (no value) is sent.
-void GameModeSkillZoneCapture_UpdateSwingUI(int nPlayer) {
+static void GameModeSkillZoneCapture_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != 0) {
         GameMsg_Send(0x36);
     }
 }
 
 // The game is over once its one hole is: always 1.
-u8 GameModeSkillZoneCapture_GameFinished(u8 bCheck) {
+static u8 GameModeSkillZoneCapture_GameFinished(u8 bCheck) {
     return 1;
 }
 
 // The ball went out of bounds (pfnBallOOB): the shot is scored as usual (CheckShotAwards).
-void GameModeSkillZoneCapture_BallOOB(int nPlayer) {
+static void GameModeSkillZoneCapture_BallOOB(int nPlayer) {
     GameModeSkillZoneCapture_CheckShotAwards(nPlayer);
 }
 
 // The hole (and so the game) is over once a player holds 5 targets (GetTotalTargetsHit); nPlayer
 // and bCheck are not used.
-u8 GameModeSkillZoneCapture_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeSkillZoneCapture_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (GameModeSkillZoneCapture_GetTotalTargetsHit(i) >= 5) {
@@ -443,7 +443,7 @@ s32 GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int nTarget) {
 // Every player's winnings (nSkillZonePoints) recomputed: the sum over the targets they hold of the
 // claim's points (GetMadeMoneyFromIndex), times the hole's target factor (ScaleTargetPoints), with
 // the earnings bonus and TOUR card modifiers.
-void GameModeSkillZoneCapture_ComputePlayerScore(void) {
+static void GameModeSkillZoneCapture_ComputePlayerScore(void) {
     int i;
     s32 n;
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -466,7 +466,7 @@ s32 GameModeSkillZoneCapture_GetShotEarned(s32 nPlayer) {
 }
 
 // The ball was hit (pfnHitBall): the shot clock is switched off (-1) and its ticking stopped.
-void GameModeSkillZoneCapture_HitBall(int nPlayer) {
+static void GameModeSkillZoneCapture_HitBall(int nPlayer) {
     GameModeSkillZoneCapture_SetShotClock(-1);
     Gaud_StopShotClock();
 }
@@ -484,7 +484,7 @@ void GameModeSkillZoneCapture_ShotClockOut(void) {
 // End of the game (pfnEndGame): the player holding 5 targets wins (EASBio_SetCurrentGameWon) and is
 // paid their winnings (nSkillZonePoints, GM_Earnings_AwardMoney); a player with fewer loses theirs
 // (nSkillZonePoints 0), and comment 0x48 plays if one ends with none.
-void GameModeSkillZoneCapture_EndGame(void) {
+static void GameModeSkillZoneCapture_EndGame(void) {
     int i;
     s32 nMsg = -1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -505,7 +505,7 @@ void GameModeSkillZoneCapture_EndGame(void) {
 
 // Which marker model target nTarget shows (pfnGreenType, GoDynObj.c): 1 once claimed with a
 // bullseye (locked), 2 player 0's, 3 player 1's, 0 free; nPlayer is not used.
-s32 GameModeSkillZoneCapture_GreenType(int nPlayer, int nTarget) {
+static s32 GameModeSkillZoneCapture_GreenType(int nPlayer, int nTarget) {
     if (gCaptureClaims[nTarget].nRing == 0) {
         return 1;
     }

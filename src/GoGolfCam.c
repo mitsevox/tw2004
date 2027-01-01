@@ -22,26 +22,27 @@
 #include "grassshader.h"
 #include "unsorted/cull.h"
 
-void     GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut);
-void     GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void     GolfCam_Vec3Negate(f32* pA, f32* pOut);
-f32      GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent);
-void     GolfCamera_ChooseReactionCam(View* pView, int nPlayer, int a);
-void     GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer);
-void     GolfCamera_CreateReplayCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
-void     GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut);
-int      GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 fMax);
-CamShot* GolfCamera_GetAlternateSwingCamera(int nFirst, int nPlayer);
-void     GolfCamera_UpdateSwingSlowMoCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
-f32      GolfCamera_GetTimeToNextShot(View* pView);
-f32      GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
-f32      GolfCamera_UpdateSuperZoomCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
-u8       GameEffects_IsPredictedGameBreakerOn(void);
-u8       GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pSub, f32* pAim, f32* pCam);
-u8       GolfCamera_ChooseImpactMatrixCam(View* pView, int nPlayer);
-u8       GolfCamera_ChooseSuperZoomCam(View* pView, int nPlayer);
-void     GolfCamera_CreateMatrixCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer);
-void     GolfCamera_CreateSuperZoomCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer);
+static void     GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void     GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void     GolfCam_Vec3Negate(f32* pA, f32* pOut);
+static f32      GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent);
+static void     GolfCamera_ChooseReactionCam(View* pView, int nPlayer, int a);
+static void     GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer);
+static void     GolfCamera_CreateReplayCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
+static void     GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut);
+static int      GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 fMax);
+static CamShot* GolfCamera_GetAlternateSwingCamera(int nFirst, int nPlayer);
+static void     GolfCamera_UpdateSwingSlowMoCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
+static f32      GolfCamera_GetTimeToNextShot(View* pView);
+static f32      GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
+static f32      GolfCamera_UpdateSuperZoomCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
+static u8       GameEffects_IsPredictedGameBreakerOn(void);
+static u8       GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pSub, f32* pAim,
+                                                     f32* pCam);
+static u8       GolfCamera_ChooseImpactMatrixCam(View* pView, int nPlayer);
+static u8       GolfCamera_ChooseSuperZoomCam(View* pView, int nPlayer);
+static void     GolfCamera_CreateMatrixCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer);
+static void     GolfCamera_CreateSuperZoomCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer);
 
 // .bss and .sbss (one object each, so the reverse-order rule does not come into it).
 f32 gSteepSlopeCamLastTarget[4];    // the target the steep-slope camera last worked for
@@ -2673,7 +2674,7 @@ void GolfCamera_ProcessGolferBoneCamera(View* pView, int nPlayer) {
 // for the lens, closer in when the ball is near the target (fZoomToAimNearRange). When pCam is out
 // of bounds it is pulled in to the boundary, or mirrored through the ball (returns 1). pCam never
 // ends up past pAim.
-u8 GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pSub, f32* pAim, f32* pCam) {
+static u8 GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pSub, f32* pAim, f32* pCam) {
     f32 vTarget[4];
     f32 vDir[4];
     f32 vOff[4];
@@ -2767,7 +2768,7 @@ u8 GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pSub, f32
 
 // Is the special swing camera (View.nSpecialSwingType) one of the matrix camera kinds 1, 6 and 10?
 // The ball-flight camera then starts the matrix camera at impact.
-u8 GolfCamera_ChooseImpactMatrixCam(View* pView, int nPlayer) {
+static u8 GolfCamera_ChooseImpactMatrixCam(View* pView, int nPlayer) {
     CameraController_GetCameraOrigin(pView);
     if (pView->nSpecialSwingType == 1) {
         return 1;
@@ -2822,7 +2823,7 @@ u8 GolfCamera_ChooseShutterCam(View* pView, int nPlayer) {
 
 // Is the special swing camera (View.nSpecialSwingType) the super zoom, kind 13 or 14 (13 zooms in
 // from the camera's own side)? The ball-flight camera then starts it at impact.
-u8 GolfCamera_ChooseSuperZoomCam(View* pView, int nPlayer) {
+static u8 GolfCamera_ChooseSuperZoomCam(View* pView, int nPlayer) {
     if (pView->nSpecialSwingType == 13) {
         return 1;
     }
@@ -2838,7 +2839,7 @@ int GolfCamera_NumCompletedReplayCams(View* pView) {
 // Is the player's target steep from the ball: the slope |dy / dx| (the height change over the x
 // difference alone, not the flat distance) at least fUp when the target is higher, fDown when it is
 // lower. 0 when the x difference is under 1e-6.
-u8 GolfCamera_SteepSlopeCamCheckSlope(View* pView, int nPlayer, f32 fUp, f32 fDown) {
+static u8 GolfCamera_SteepSlopeCamCheckSlope(View* pView, int nPlayer, f32 fUp, f32 fDown) {
     f32 dx = gPlayers[nPlayer].vTarget[0] - gPlayers[nPlayer].ball.vPos[0];
     f32 dy = gPlayers[nPlayer].vTarget[1] - gPlayers[nPlayer].ball.vPos[1];
     f32 fSlope;
@@ -2860,7 +2861,7 @@ u8 GolfCamera_SteepSlopeCamCheckSlope(View* pView, int nPlayer, f32 fUp, f32 fDo
 
 // Does the ground (Ter_CheckForGroundCollision) lie between the view's camera position (vOrigin) and the
 // player's target?
-u8 GolfCamera_SteepSlopeCamCheckCollision(View* pView, int nPlayer) {
+static u8 GolfCamera_SteepSlopeCamCheckCollision(View* pView, int nPlayer) {
     f32 vHit[4];
     f32 vNormal[4];
     TGD_MaterialInfo* pSurface;
@@ -2903,7 +2904,7 @@ u8 GolfCamera_NeedSteepSlopeCam(View* pView, int nPlayer) {
 // nSteepSlopeMaxTries tries (at least 2; fewer when the target has not moved). The view moves
 // there, looking at the target, no faster than the tuning allows, and not steeper than
 // GolfCamera_ClampLookAngle allows.
-void GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer) {
+static void GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer) {
     f32 vTarget[4];
     f32 vOldCam[4];
     f32 vOldSub[4];
@@ -3002,7 +3003,7 @@ void GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer) {
 // The point pTo as seen from pFrom, but with the direction turned back towards the horizontal when
 // it is steeper than the tuning's fMaxPitchUp (going up) or fMaxPitchDown (going down); into pOut.
 // Nothing is written when the direction is within the limits.
-void GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut) {
+static void GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut) {
     f32 vQuat[4];
     f32 vAxis[4];
     f32 vFlat[4];
@@ -3059,7 +3060,7 @@ void GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut) {
 }
 
 // Move pOut from pFrom towards pTo by at most fMax; nonzero if it had to stop short.
-int GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 fMax) {
+static int GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 fMax) {
     int bClamped = 0;
     f32 v[4];
     f32 vStep[4];
@@ -3077,7 +3078,7 @@ int GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 fMax) {
 }
 
 // The first of shots 0x1C + n .. 0x21 the player's camera plan has (none in modes 6, 7 and 8).
-CamShot* GolfCamera_GetAlternateSwingCamera(int nFirst, int nPlayer) {
+static CamShot* GolfCamera_GetAlternateSwingCamera(int nFirst, int nPlayer) {
     int i;
     CamShot* pShot;
     if (GM_GetModeType() != GM_SpeedGolfMatch_mode && GM_GetModeType() != GM_SpeedGolfPoints_mode
@@ -3132,7 +3133,7 @@ void GolfCamera_vSwitchToNextAlternateSwingCamera(View* pView, int nPlayer) {
 // plan instead, if it has one). The lens zooms to the view's field of view less the letterbox's
 // change. Swing camera kind 6 starts on the far side; kinds other than 1 and 6 hold the first shot
 // twice as long, with blend mode 7.
-void GolfCamera_CreateMatrixCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer) {
+static void GolfCamera_CreateMatrixCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer) {
     f32 v[4];
     f32 vFrom[4];
     char szName[] = "MATRIX CAM";
@@ -3267,7 +3268,7 @@ void GolfCamera_CreateMatrixCamera(View* pView, f32* pFrom, f32* pTo, int nPlaye
 // (script.fInterpTime the tuning's fReturnBlendTime). Returns the time to run the script by: with
 // the tuning's fMatrixStepTime set, that once every that many seconds and 0 in between, else one frame
 // (FRAME_TIME); 0 while paused.
-f32 GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int nPlayer) {
+static f32 GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int nPlayer) {
     f32 fTime = 0.0f;
     CamShot* pShot;
     if (gSession.nPaused == 0) {
@@ -3316,7 +3317,7 @@ f32 GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int nPlayer
 // the second has the view's field of view less the letterbox's change (stored in the tuning's
 // fSuperZoomEndFov). Both keep the current shot (pPrev) to go back to; the screen effect
 // PostFx_SetBlur starts with the tuning's fSuperZoomShake and fSuperZoomBlur.
-void GolfCamera_CreateSuperZoomCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer) {
+static void GolfCamera_CreateSuperZoomCamera(View* pView, f32* pFrom, f32* pTo, int nPlayer) {
     f32 v[4];
     f32 vFrom[4];
     char szName[] = "SUPER ZOOM";
@@ -3407,7 +3408,7 @@ void GolfCamera_CreateSuperZoomCamera(View* pView, f32* pFrom, f32* pTo, int nPl
 // queue the shot from before (the current shot's pPrev) as a hand-made shot; while a next shot is
 // pending, ease the two super-zoom shots' lens (fFovStart/fFovEnd) from the tuning's
 // fSuperZoomStartFov to fSuperZoomEndFov. Returns one frame (FRAME_TIME), 0 paused.
-f32 GolfCamera_UpdateSuperZoomCamera(View* pView, f32* pCam, f32* pSub, int nPlayer) {
+static f32 GolfCamera_UpdateSuperZoomCamera(View* pView, f32* pCam, f32* pSub, int nPlayer) {
     f32 fTime = 0.0f;
     CamShot* pShot;
     sCameraTuningVars* pTune;
@@ -3485,7 +3486,7 @@ void GolfCamera_PickNextSwingReplayCam(View* pView, int nPlayer) {
 // hide the golfer; after that, back to the shot it started from (kept in shot19C.pPrev). Swing camera
 // kinds 15 and 16 cut to a shot of kind 0x22 instead and turn the slow-motion swing camera on
 // (bSlowMoSwingCam). The callers pass the view's position and aim, but it fetches them again.
-void GolfCamera_CreateReplayCamera(View* pView, f32* pViewCam, f32* pViewSub, int nPlayer) {
+static void GolfCamera_CreateReplayCamera(View* pView, f32* pViewCam, f32* pViewSub, int nPlayer) {
     CamShot* pShot;
     f32* pCam;
     f32* pSub;
@@ -3522,7 +3523,7 @@ void GolfCamera_CreateReplayCamera(View* pView, f32* pViewCam, f32* pViewSub, in
 // The replay swing camera's clock follows the swing (GolfCamera_ProcessReplaySwingCamera): fCamTime
 // is the share 0..1 from the swing's start (animation tag 0) to the top of the backswing (tag 1),
 // with script.f10C 0, then from the top to the ball hit (tag 2), with f10C 1.
-void GolfCamera_UpdateSwingSlowMoCamera(View* pView, f32* pCam, f32* pSub, int nPlayer) {
+static void GolfCamera_UpdateSwingSlowMoCamera(View* pView, f32* pCam, f32* pSub, int nPlayer) {
     f32 fEnd;
     f32 fStart;
     f32 fTop;
@@ -3589,7 +3590,7 @@ void GolfCamera_UnZoomGreenCamera(View* pView, int nPlayer) {
 // kind asked for (script.nRequestedEvent), else 5, and the sequence becomes the view's p74. The
 // camera cuts to the shot with the blend the sequence gives. a is not used (TW07's takes two
 // arguments).
-void GolfCamera_ChooseReactionCam(View* pView, int nPlayer, int a) {
+static void GolfCamera_ChooseReactionCam(View* pView, int nPlayer, int a) {
     f32* pCam = CameraController_GetCameraOrigin(pView);
     f32* pSub = CameraController_GetCameraLookPoint(pView);
     f32 v[4];
@@ -3968,7 +3969,7 @@ void GolfCamera_DisableSlowMoSingCam(void) {
 }
 
 // Clear bHeartBeatCam (the heart beat camera is beating), if the shared state exists.
-void GolfCamera_DisableHeartBeatCam(void) {
+static void GolfCamera_DisableHeartBeatCam(void) {
     if (gGolfCamState != NULL) {
         gGolfCamState->bHeartBeatCam = 0;
     }
@@ -4001,7 +4002,7 @@ u8 GolfCamera_IsThereACameraGoingToBeTimeTriggered(View* pView, int nPlayer) {
 
 // Does the pre-shot sequence (p74) have a shot of the kind queued in script.nTriggerKind (CAMEVENT_NONE
 // means none)?
-u8 GolfCamera_IsThereAPostPreShotCamera(View* pView, int nPlayer) {
+static u8 GolfCamera_IsThereAPostPreShotCamera(View* pView, int nPlayer) {
     if (pView->script.nTriggerKind != CAMEVENT_NONE && pView->p74 != NULL
         && DynamicCam_ChooseScriptInSequence(pView->p74, pView->script.nTriggerKind, NULL, NULL, NULL, NULL,
                                              NULL, nPlayer) != NULL) {
@@ -4192,7 +4193,7 @@ u8 GolfCamera_IsZoomCamDone(View* pView, int nPlayer) {
 
 // The time left before the camera script moves on to its next shot (script.fInterpTime less fCamTime); 0
 // with no next shot queued.
-f32 GolfCamera_GetTimeToNextShot(View* pView) {
+static f32 GolfCamera_GetTimeToNextShot(View* pView) {
     if (pView->script.pNextShot == NULL) {
         return 0.0f;
     }
@@ -4201,7 +4202,7 @@ f32 GolfCamera_GetTimeToNextShot(View* pView) {
 
 // Adds two vectors (three floats) into pOut.
 #ifdef __MWERKS__
-asm void GolfCam_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void GolfCam_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -4215,7 +4216,7 @@ asm void GolfCam_Vec3Add(register f32* pA, register f32* pB, register f32* pOut)
 }
 #else
 // port: untested, the plain-C version for compilers without paired singles.
-void GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut) {
+static void GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut) {
     pOut[0] = pB[0] + pA[0];
     pOut[1] = pB[1] + pA[1];
     pOut[2] = pB[2] + pA[2];
@@ -4224,7 +4225,7 @@ void GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut) {
 
 // Subtracts pB from pA (three floats) into pOut.
 #ifdef __MWERKS__
-asm void GolfCam_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void GolfCam_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -4238,7 +4239,7 @@ asm void GolfCam_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut)
 }
 #else
 // port: untested, the plain-C version for compilers without paired singles.
-void GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
+static void GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
     pOut[0] = pA[0] - pB[0];
     pOut[1] = pA[1] - pB[1];
     pOut[2] = pA[2] - pB[2];
@@ -4247,7 +4248,7 @@ void GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
 
 // Negates a vector (three floats) into pOut.
 #ifdef __MWERKS__
-asm void GolfCam_Vec3Negate(register f32* pA, register f32* pOut) {
+static asm void GolfCam_Vec3Negate(register f32* pA, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -4259,7 +4260,7 @@ asm void GolfCam_Vec3Negate(register f32* pA, register f32* pOut) {
 }
 #else
 // port: untested, the plain-C version for compilers without paired singles.
-void GolfCam_Vec3Negate(f32* pA, f32* pOut) {
+static void GolfCam_Vec3Negate(f32* pA, f32* pOut) {
     pOut[0] = -pA[0];
     pOut[1] = -pA[1];
     pOut[2] = -pA[2];
@@ -4267,7 +4268,7 @@ void GolfCam_Vec3Negate(f32* pA, f32* pOut) {
 #endif
 
 // An animation event's time in the character's blend tree (0 without a character).
-f32 GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent) {
+static f32 GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent) {
     if (pChar == NULL) {
         return 0.0f;
     }
@@ -4276,7 +4277,7 @@ f32 GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent) {
 
 // GameEffects.h's inline (TW07), out of line here: a GameBreaker is on and it is a predicted one
 // (GB_PREDICTED). The ball-flight camera asks.
-u8 GameEffects_IsPredictedGameBreakerOn(void) {
+static u8 GameEffects_IsPredictedGameBreakerOn(void) {
     int bOn = 0;
     if (gGameEffects.bGameBreaker && gGameEffects.nGBType == GB_PREDICTED) {
         bOn = 1;

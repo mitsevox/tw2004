@@ -415,10 +415,6 @@ extern s32 lbl_802816EC;             // } FE_CrAP_RestoreLastRemovedAsset runs (
 // Per part: the name of its "All ..." entry that lists every category ("All Headwear"), or ""
 extern char lbl_801932C8[CRAP_NUM_PARTS][32];
 
-// The asset nAsset takes its attributes from (itself, or for lock kind 28 the asset its nLock
-// names)
-int  sGetLinkedAssetID(int nAsset);
-CrAPAsset* sGetLinkedAsset(CrAPAsset* pAsset);                 // the same, by asset
 u8   FE_CrAP_GetTriggerAnims(void);                            // the database's b14
 void FE_CrAP_RegisterStreamClients(void);
 void FE_CrAP_UnRegisterStreamClients(void);
@@ -673,8 +669,6 @@ LogoRecord* FE_LogoDesign_GetCurrentLogo(void);           // the logo being edit
 s16* FE_LogoDesign_GetClut(void);                         // the palette
 // A pixel's colour index, and its colour as FE_LogoDesign_GetClutEntry gives it
 int  FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32* pA);
-// Copy pixels: bToTexture 0 from a texture into the logo, 1 from the logo into one.
-void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight);
 // The logo's pixels as a texture (in gLogoTexturePixels).
 u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogo, int nWidth, int nHeight);
 void FE_LogoDesign_OpenOnce(void);

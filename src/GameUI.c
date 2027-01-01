@@ -9,7 +9,7 @@
 #include "game/modes/mode26.h"
 #include "core/gameaudio.h"
 
-void  GUI_UpdateAllUIData(void);
+static void  GUI_UpdateAllUIData(void);
 
 // The display queues' items (GUI_QueueMessage).
 UIQueueItem lbl_802030BC[UI_QUEUE_LEN];
@@ -200,7 +200,7 @@ u8 GUI_UIVisible(int nPlayer) {
 }
 
 // Refreshes every HUD readout; the show functions call it before a HUD comes up.
-void GUI_UpdateAllUIData(void) {
+static void GUI_UpdateAllUIData(void) {
     GUI_UpdateUIData4();
     GUI_UpdateUIData6();
     fn_80062C38();

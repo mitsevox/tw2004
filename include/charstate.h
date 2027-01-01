@@ -839,7 +839,6 @@ u8    BitArray_Intersects(u32* aA, u32* aB, u32 nBits);  // two bit arrays share
 
 // 4-vectors (the quaternion copy, Quat_Copy, is in character.h).
 void  Vec4_CopyPoint(f32* pSrc, f32* pDst);  // a point to a 4-vector with w = 1
-f32   Vec4_Dot(f32* pA, f32* pB);      // dot product
 
 // DynChain.c
 void      fn_80113E60(void);

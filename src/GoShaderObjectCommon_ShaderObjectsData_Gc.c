@@ -36,20 +36,20 @@ static inline u16 fn_80074628_Read(u16* p, int i) {
     return p[i];
 }
 
-int fn_80073878(TexBank* pBank, TexEntry* pTex);
-void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2);
-u16* fn_80074628(u16* p, u16* pEnd);
-u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst);
-u16* fn_80074BE0(u16* p, u16* pEnd);
-u16* fn_80074CEC(u16* p, u16* pEnd);
-u16* fn_80074CF4(u16* p, u16* pEnd);
-void fn_80075250(u16 nIndex);
-void fn_8007525C(u16 nIndex);
-void fn_80075268(u16 nIndex);
-void fn_80075274(u16 nIndex);
+static int fn_80073878(TexBank* pBank, TexEntry* pTex);
+static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2);
+static u16* fn_80074628(u16* p, u16* pEnd);
+static u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst);
+static u16* fn_80074BE0(u16* p, u16* pEnd);
+static u16* fn_80074CEC(u16* p, u16* pEnd);
+static u16* fn_80074CF4(u16* p, u16* pEnd);
+static void fn_80075250(u16 nIndex);
+static void fn_8007525C(u16 nIndex);
+static void fn_80075268(u16 nIndex);
+static void fn_80075274(u16 nIndex);
 
 // Another texture in pTex's bank with the same u0 as pTex: its index, or -1.
-int fn_80073878(TexBank* pBank, TexEntry* pTex) {
+static int fn_80073878(TexBank* pBank, TexEntry* pTex) {
     int i;
     for (i = 0; i < pBank->n2; i++) {
         if (pBank->pTextures[i].u0 == pTex->u0 && pTex != &pBank->pTextures[i]) return i;
@@ -213,7 +213,7 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
 // object (b47 bit 0), loaded as texture map 2. With no textures, or a first texture that has a
 // second object, one untextured stage draws the vertex colour, its alpha from the vertex colour
 // or, while *lbl_80280DC8 is set, from the constant colour.
-void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2) {
+static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2) {
     TexGXObj* pObj;
     TexGXObj* pObj2;
 
@@ -290,7 +290,7 @@ void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex
 // the list has but a layout leaves out gets index 0. Layouts 1 and 2 carry a morph offset (three
 // s8s packed in two u16s), recorded for the vertex (layout 2 only when one of them is above 2).
 // Every command handler takes the commands' end (pEnd), which this one does not use.
-u16* fn_80074628(u16* p, u16* pEnd) {
+static u16* fn_80074628(u16* p, u16* pEnd) {
     u16 auDelta[2];
     u16 ePrim;
     u16 eLayout;
@@ -465,7 +465,7 @@ u16* fn_80074628(u16* p, u16* pEnd) {
 // A command of the display list: a texture by its 64-bit id (four u16s, high first), with
 // bSecond a second one; both found (TG_iFindTextureGroupAndTexture) set up the texture stages
 // (fn_800740F4 for two, fn_800738DC for one, which also gets *pbFirst). A NULL p sets up no texture.
-u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst) {
+static u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst) {
     u64 uId;
     u64 uId2;
     TexBank* pBank;
@@ -512,7 +512,7 @@ u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst) {
 // A command of the display list: three s16s make a texture matrix (fn_80076D68), loaded as
 // texture matrix 0x39 (the first two: 0 for none, else 0.5 + 10000 / n; the third: a scale,
 // made positive, and its inverse).
-u16* fn_80074BE0(u16* p, u16* pEnd) {
+static u16* fn_80074BE0(u16* p, u16* pEnd) {
     f32 fU;
     f32 fV;
     f32 fScale;
@@ -539,13 +539,13 @@ u16* fn_80074BE0(u16* p, u16* pEnd) {
 }
 
 // A command of the display list with one u16 argument, which the list skips.
-u16* fn_80074CEC(u16* p, u16* pEnd) {
+static u16* fn_80074CEC(u16* p, u16* pEnd) {
     return p + 1;
 }
 
 // A command of the display list: the blend mode (0 none, 1 alpha blend, 2 source times alpha
 // replacing what is drawn there, 3 subtract).
-u16* fn_80074CF4(u16* p, u16* pEnd) {
+static u16* fn_80074CF4(u16* p, u16* pEnd) {
     switch (*p++) {
     case 0:
         GXSetBlendMode(0, 4, 5, 0);
@@ -713,18 +713,18 @@ void ShaderData_CloseDisplayList(MorphAnim* pAnim) {
 
 // Write a vertex's texture coordinate, colour, normal and position index to GX's FIFO (the GX
 // index writes).
-void fn_80075250(u16 nIndex) {
+static void fn_80075250(u16 nIndex) {
     *(volatile u16*)0xCC008000 = nIndex;
 }
 
-void fn_8007525C(u16 nIndex) {
+static void fn_8007525C(u16 nIndex) {
     *(volatile u16*)0xCC008000 = nIndex;
 }
 
-void fn_80075268(u16 nIndex) {
+static void fn_80075268(u16 nIndex) {
     *(volatile u16*)0xCC008000 = nIndex;
 }
 
-void fn_80075274(u16 nIndex) {
+static void fn_80075274(u16 nIndex) {
     *(volatile u16*)0xCC008000 = nIndex;
 }

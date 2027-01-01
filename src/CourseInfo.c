@@ -53,7 +53,7 @@ s32 GM_GetHoleIndexHandicap(int holeindex) {
 }
 
 // The hole's length in yards from tee 0..3; 0 for any other tee.
-s32 GM_GetHoleTeeDistance(int course, int hole, int tee) {
+static s32 GM_GetHoleTeeDistance(int course, int hole, int tee) {
     switch (tee) {
     case 0:
         return gCourseInfo[course].aHoles[hole].nYardsTee0;

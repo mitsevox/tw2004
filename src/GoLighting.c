@@ -12,9 +12,9 @@
 GoLighting lbl_801D6F58;
 GoLighting* lbl_802811D8 = &lbl_801D6F58;
 
-void    fn_8006E460(LightGroup* pGroup);
-GoLight* fn_8006EFB8(void);
-void    fn_8006F080(GoLight* pLight);
+static void    fn_8006E460(LightGroup* pGroup);
+static GoLight* fn_8006EFB8(void);
+static void    fn_8006F080(GoLight* pLight);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80283900), before the white below and the 128.0f and 0.0f fn_8006E2A4 uses first; its
@@ -83,7 +83,7 @@ void fn_8006E424(void) {
 // Scales the loaded colours by the group's v18[0] (white without a group) into aPointColour2 and
 // vAmbient2, point light 0 by v28 times v18[0] instead; the unused point lights get
 // vec4flt_Zero's vector.
-void fn_8006E460(LightGroup* pGroup) {
+static void fn_8006E460(LightGroup* pGroup) {
     f32 vScale[4];
     s32 n;
     f32* pColour = lbl_802811D8->aPointColour[0];
@@ -155,7 +155,7 @@ void fn_8006E62C(LightGroup* pGroup) {
 }
 
 // Builds pMtx from three rotations: by fA (in the x-z plane) times fB (y-z), then fC (x-y).
-void LI_vEulerAnglesRYP(f32 (*pMtx)[4], f32 fA, f32 fB, f32 fC) {
+static void LI_vEulerAnglesRYP(f32 (*pMtx)[4], f32 fA, f32 fB, f32 fC) {
     f32 mA[4][4];
     f32 mB[4][4];
     f32 mC[4][4];
@@ -390,7 +390,7 @@ void fn_8006EDC0(LightGroup* pGroup) {
 }
 
 // Takes a light from the pool (its type 0).
-GoLight* fn_8006EFB8(void) {
+static GoLight* fn_8006EFB8(void) {
     GoLight* pLight = lbl_802811D8->pFree;
 
     if (pLight == pLight->pNext) {
@@ -420,7 +420,7 @@ GoLight* fn_8006EFB8(void) {
 }
 
 // Gives a light back to the pool.
-void fn_8006F080(GoLight* pLight) {
+static void fn_8006F080(GoLight* pLight) {
     if (pLight == pLight->pNext) {
         lbl_802811D8->pUsed = NULL;
     } else {

@@ -12,8 +12,15 @@ TListDbl gTrkPerfLists[2];             // the tracks in use: [0] in start order,
 AudTrack* gTrkPerfs;                    // the 32 tracks (Trk_InitModule)
 TPool gTrkPerfPool;                     // the free ones
 
+static void Trk_Start(AudTrack* pTrack);
+static void Trk_Stop(AudTrack* pTrack);
+static u8 Trk_Tick(AudTrack* pTrack);
+static void Trk_Render(AudTrack* pTrack);
+static void Seq_SelectVariation(AudTrack* pTrack, u8 n);
+static u8 Mas_IsChanMuted(u8 nCurve);
+
 // Sets a placed track's voices: volume, pan and doppler pitch from the sound's place.
-void TrkRender3D(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
+static void TrkRender3D(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
     AudVoiceParams params;
     AudVoice** ppVoice;
     AudVoice** ppEnd;
@@ -41,7 +48,7 @@ void TrkRender3D(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
 
 // Sets a track's voices when the sound is not placed: a mono track in the centre, a stereo one's
 // channels left and right in turn.
-void TrkRenderStereo(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
+static void TrkRenderStereo(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
     AudVoiceParams params;
     AudVoice** ppVoice;
     AudVoice** ppEnd;
@@ -74,7 +81,7 @@ void TrkRenderStereo(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
 // Puts a placed (3D) track into the sorted track list, on fDistAttn, its distance attenuation,
 // loudest first: before the first quieter track, else at the end. Trk_AllocPerf steals from the quiet
 // end.
-void InsertSortWorldPerf(AudTrack* pTrack) {
+static void InsertSortWorldPerf(AudTrack* pTrack) {
     AudTrack* pAt;
     TListDbl* pList;
 
@@ -352,7 +359,7 @@ void Trk_UpdatePerf(AudSource* pSource, AudTrack* pTrack, AudTrackTmpl* pTmpl, u
 
 // Starts a track: clears its pending voice settings, then starts it as a sequenced (Seq_Start) or a
 // streamed (Stm_Start) track.
-void Trk_Start(AudTrack* pTrack) {
+static void Trk_Start(AudTrack* pTrack) {
     pTrack->params.flags.n = 0;
     if (!(pTrack->pTmpl->uFlags & AUDTRACKTMPL_STREAMED)) {
         Seq_Start(pTrack);
@@ -364,7 +371,7 @@ void Trk_Start(AudTrack* pTrack) {
 // Stops a track: a filling or playing one (state 4 and up) lets its voices end, any other is marked
 // stopped (state 2); it leaves its source, and its sequencer (Seq_Stop) or stream (Stm_Stop) is
 // stopped. Trk_Cycle frees it once its tick reports it stopped.
-void Trk_Stop(AudTrack* pTrack) {
+static void Trk_Stop(AudTrack* pTrack) {
     if (pTrack->nState > 3) {
         Trk_StopAllVoices(pTrack, 0);
     } else {
@@ -420,7 +427,7 @@ void Trk_StopAllVoices(AudTrack* pTrack, int bNow) {
 // Advances a track by one frame: its pitch (fPitch) by its pitch ramp (fPitchRamp), then its
 // sequencer (Seq_Tick) or stream (Stm_Tick). Returns 0 once it has stopped, for Trk_Cycle to free
 // it.
-u8 Trk_Tick(AudTrack* pTrack) {
+static u8 Trk_Tick(AudTrack* pTrack) {
     pTrack->fPitch += pTrack->fPitchRamp;
     return !(pTrack->pTmpl->uFlags & AUDTRACKTMPL_STREAMED) ? Seq_Tick(pTrack) : Stm_Tick(pTrack);
 }
@@ -444,7 +451,7 @@ void Trk_SetVariationRange(AudTrack* pTrack, u8 n) {
 // Once a frame after its tick: the track's volume (fVolume) times its submix's (Mas_GetSubmix of
 // the play list's or bank's curve) goes with the track to TrkRender3D for placed (sorted) tracks or
 // TrkRenderStereo for the others, which set each voice. Nothing for a template without data.
-void Trk_Render(AudTrack* pTrack) {
+static void Trk_Render(AudTrack* pTrack) {
     AudSource* pSource;
     AudPlayList* pList;
     f32 fCurve;
@@ -484,7 +491,7 @@ void Trk_VoiceEndCB(AudVoice* pVoice, int nReason) {
 }
 
 // Sets a sequenced track's variation (u.seq.nVariation).
-void Seq_SelectVariation(AudTrack* pTrack, u8 n) {
+static void Seq_SelectVariation(AudTrack* pTrack, u8 n) {
     pTrack->u.seq.nVariation = n;
 }
 
@@ -497,6 +504,6 @@ f32 Mas_GetSubmix(u8 nCurve) {
 }
 
 // Whether submix nCurve is muted (its bit in HLAudMaster.c's mute mask).
-u8 Mas_IsChanMuted(u8 nCurve) {
+static u8 Mas_IsChanMuted(u8 nCurve) {
     return (gMasMuteMask & (1 << nCurve)) != 0;
 }

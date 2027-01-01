@@ -13,9 +13,10 @@
 u8 gbBreakLineOn;            // a line was started (BreakLine_Reset); BreakLine_Update steps it
 BreakLine* gpBreakLine;      // the line's state, allocated by BreakLine_InitModule
 
-void BreakLine_Vec3Add(f32* pA, f32* pB, f32* pOut);
-void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void BreakLine_Render(int nView);
+static void BreakLine_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802843F8), before the 27.0f BreakLine_InitModule uses first; its body is unknown.
@@ -110,7 +111,7 @@ void BreakLine_Update(int nView) {
 // Draws view nView's line, first growing it by one step: while the ball copy rolls, step it, lay
 // the next pair of vertices across its path, fade the line's alpha from fAB30 at the ball to fAB34
 // at the end, and trigger events 0x28 / 0x29 when it stops or starts to move away from the pin.
-void BreakLine_Render(int nView) {
+static void BreakLine_Render(int nView) {
     f32 vAxis[4] = {0.0f, 0.0f, 1.0f, 0.0f};
     int nPlayer = ViewController_GetActivePlayerNumber(nView);
     PrelitUVFill desc;
@@ -405,7 +406,7 @@ void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide) {
 }
 
 // a + b into out (three floats)
-asm void BreakLine_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void BreakLine_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -419,7 +420,7 @@ asm void BreakLine_Vec3Add(register f32* pA, register f32* pB, register f32* pOu
 }
 
 // a - b into out (four floats)
-asm void BreakLine_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void BreakLine_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -433,7 +434,7 @@ asm void BreakLine_Vec4Sub(register f32* pA, register f32* pB, register f32* pOu
 }
 
 // a - b into out (three floats)
-asm void BreakLine_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void BreakLine_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

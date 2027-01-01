@@ -36,18 +36,18 @@ UIButtonEvent gUIButtonEvents[UI_NUM_BUTTON_EVENTS] = {
 };
 s8 gSavedCrAPHidden = -1;      // gpCrAPState->bHidden put aside while hint 0x34 is up (-1: none)
 
-void UI_CloseInterface(FrontEnd* pFE);
-void UI_ResolveFileEntries(FrontEnd* pFE);
-TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
-void UI_SetTextLineSpacing(f32 fSpacing);
-void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg);
-void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);
-void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-void UI_BlankProcess3(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-void UI_BlankProcess4(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+static void UI_CloseInterface(FrontEnd* pFE);
+static void UI_ResolveFileEntries(FrontEnd* pFE);
+static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
+static void UI_SetTextLineSpacing(f32 fSpacing);
+static void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg);
+static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);
+static void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+static void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+static void UI_BlankProcess3(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+static void UI_BlankProcess4(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+static void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+static void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
 
 // Whether the UI has shut down after its exit fade (gbUIClosed, set by UI_UpdateInterface);
 // gomainloop's main loop stops on it.
@@ -57,7 +57,7 @@ u8 UI_IsClosed(void) {
 
 // Relocate n offsets: add uBase to n words, nStride words apart (UI_RelocateFile turns the UI
 // file's offsets into pointers with it).
-void UI_RelocateOffsets(u32* p, uptr uBase, int nStride, u32 n) {
+static void UI_RelocateOffsets(u32* p, uptr uBase, int nStride, u32 n) {
     u32 i;
 
     for (i = 0; i < n; i++) {
@@ -77,7 +77,7 @@ static inline void* fn_8008F488_Read(void* p) {
 // Turn the UI file's offsets into pointers: its pair list and table list, both words of every pair,
 // the table pointers and each table's entry pointers (the entries' own fields are done later by
 // UI_FindColorTable and UI_ResolveFileEntries).
-void UI_RelocateFile(FrontEnd* pFE) {
+static void UI_RelocateFile(FrontEnd* pFE) {
     u32 i;
     uptr uBase = (uptr)pFE->pFile;
 
@@ -96,7 +96,8 @@ void UI_RelocateFile(FrontEnd* pFE) {
 // through the start-up handlers (Startup_RunGameMessage), the menus (3) through FE_RunGameMessage, a round (4
 // to 8) through IG_RunGameMessage; other game types drop it. The group, screen and argument count
 // are not used.
-void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr, s32 nResultAddr) {
+static void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr,
+                              s32 nResultAddr) {
     // the studio passes the addresses of the command's values and answer as 32-bit words
     if (gSession.nGameType == GAMESTATE_STARTUP) {
         Startup_RunGameMessage(nCmd, (MsgArg*)nArgsAddr, (MsgArg*)nResultAddr);
@@ -110,7 +111,7 @@ void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgs
 
 // The studio's UISResLoadFncT: screen uScreen's data from the UI file's pairs (0 past the end). The
 // group is ignored.
-void* UI_ResLoad(u16 uGroup, u16 uScreen) {
+static void* UI_ResLoad(u16 uGroup, u16 uScreen) {
     UIFilePair* pPair;
 
     if (uScreen >= gpFrontEnd->pFile->p4->nCount) {
@@ -121,7 +122,7 @@ void* UI_ResLoad(u16 uGroup, u16 uScreen) {
 }
 
 // The studio's UISResUnloadFncT: nothing to do, the screens' data stays in the UI file.
-void UI_ResUnload(u16 uGroup, u16 uScreen, void* pData) {
+static void UI_ResUnload(u16 uGroup, u16 uScreen, void* pData) {
 }
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
@@ -203,7 +204,7 @@ void UI_SetControllerEnabled(s32 n, s32 b) {
 // or 3), and in the menus any held button sends hint 0x22; in play each such controller is also
 // reported present (GUI_OnControllerPresent), and holding Input_uiMap(0x20, 1)'s
 // button over 10 frames sends GUI_SendButtonHeld.
-void UI_ReadControllers(void) {
+static void UI_ReadControllers(void) {
     f32 fOne;
     s32 aArgs[1];
     u32 aButtons[8];            // fake match: 4 are used; the stack frame holds 8
@@ -365,7 +366,7 @@ void UI_UpdateInterface(u32 uEvent) {
 // Find the UI file's colour table, the table whose first entry is of kind 0x10 (the last, if
 // several): keep it in pFE->p14 (the colours uiText.c draws text in) and turn its entries' p8
 // offsets into pointers; with none, p14 is NULL.
-void UI_FindColorTable(FrontEnd* pFE) {
+static void UI_FindColorTable(FrontEnd* pFE) {
     uptr uBase = (uptr)pFE->pFile;
     UIColorTable* pTable;
     u8 bFound = 0;
@@ -395,7 +396,7 @@ void UI_FindColorTable(FrontEnd* pFE) {
 // in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. Kind 2, while the
 // picture list (pFE->pC) is loaded: the picture record of the same name (p4), its decoded picture
 // (p8) cleared, and gUIState.nPictureTable notes that table.
-void UI_ResolveFileEntries(FrontEnd* pFE) {
+static void UI_ResolveFileEntries(FrontEnd* pFE) {
     u32 k;
     UIColorTable* pTable;
     UIFileEntry* pEntry;
@@ -523,7 +524,7 @@ FrontEnd* UI_OpenInterface(char* szSet) {
 // picture list back from ARAM and frees it (UI_RestoreMenuPictures, UI_FreeMenuPictures). Then the
 // studio is shut down, the fonts, picture list, texture banks and UI file are freed, and the studio
 // and the front end with them; gpFrontEnd is NULL after.
-void UI_CloseInterface(FrontEnd* pFE) {
+static void UI_CloseInterface(FrontEnd* pFE) {
     int i;
 
     UI_FreeAllEntryPictures();
@@ -669,12 +670,12 @@ void UI_GetMoneyString(int nValue, char* szOut) {
 
 // The studio's runtime-error callback (UISRuntimeErrorFncT, UI_OpenInterface): the retail game
 // prints nothing.
-void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg) {
+static void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg) {
 }
 
 // The studio's screen debug-draw callback (UISScreenDrawDebugFncT, UI_OpenInterface): nothing to
 // do.
-void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n) {
+static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n) {
 }
 
 // Resolve the open UI file's entries again (UI_ResolveFileEntries on gpFrontEnd), once UI_RestoreMenuPictures
@@ -684,33 +685,33 @@ void UI_RefreshFileEntries(void) {
 }
 
 // The studio's plugin 1 (UISPluginFncT, UI_OpenInterface): empty.
-void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
 // The studio's plugin 2 (UISPluginFncT, UI_OpenInterface): empty.
-void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
 // The studio's plugin 3 (UISPluginFncT, UI_OpenInterface): empty.
-void UI_BlankProcess3(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess3(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
 // The studio's plugin 4 (UISPluginFncT, UI_OpenInterface): empty.
-void UI_BlankProcess4(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess4(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
 // The studio's plugin 5 (UISPluginFncT, UI_OpenInterface): empty.
-void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
 // The studio's plugin 6 (UISPluginFncT, UI_OpenInterface): empty.
-void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
 // Set the current text context's line spacing (UFontContext.fLineSpacing): word-wrapped lines are
 // that many times the font's height apart (LLFont.c fn_80011D0C); 1 is normal, UI_DrawInterface
 // draws the UI at 0.85.
-void UI_SetTextLineSpacing(f32 fSpacing) {
+static void UI_SetTextLineSpacing(f32 fSpacing) {
     UFontContext* pCtx;
     pCtx = FO_spGetCurrentPacket();
     pCtx->fLineSpacing = fSpacing;
@@ -719,7 +720,7 @@ void UI_SetTextLineSpacing(f32 fSpacing) {
 // The texture in pBank whose name hashes to uHash. A name not in the bank gives index 0x80000000,
 // which TX_spGetTextureGroupTextureFromIndex's 32-bit multiply by the entry size wraps to the
 // bank's first texture.
-TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash) {
+static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash) {
     int nTex = TX_uiFindTextureIndexFromID(pBank, uHash);
 
     return TX_spGetTextureGroupTextureFromIndex(pBank, nTex);

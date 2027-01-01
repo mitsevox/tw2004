@@ -12,18 +12,18 @@
 #include "game/modes/pgatoursim.h"
 #include "sitdev.h"
 
-u8    GM_IsRoundForcedOver(int nPlayer);
-void  GM_EndOfGolferTurn_HoleFinished(int nPlayer);
-void  GM_EndOfGolferTurn_GameFinished(int nPlayer);
-void  GM_HoleFinished_GameNotFinished(int nPlayer);
-u8    GM_CheckForAIConcede(int nPlayer);
+static u8    GM_IsRoundForcedOver(int nPlayer);
+static void  GM_EndOfGolferTurn_HoleFinished(int nPlayer);
+static void  GM_EndOfGolferTurn_GameFinished(int nPlayer);
+static void  GM_HoleFinished_GameNotFinished(int nPlayer);
+static u8    GM_CheckForAIConcede(int nPlayer);
 
-void  GM_CheckBallForUIHints(int nPlayer);
+static void  GM_CheckBallForUIHints(int nPlayer);
 
-u8    GM_bIsZoomButtonPressed(int nPlayer);
-u8    GM_bIsElevatorCamButtonPressed(int nPlayer);
-u8    GM_bIsAltSwingButtonPressed(int nPlayer);
-u8    GM_bIsMidholeFlybyButtonPressed(int nPlayer);
+static u8    GM_bIsZoomButtonPressed(int nPlayer);
+static u8    GM_bIsElevatorCamButtonPressed(int nPlayer);
+static u8    GM_bIsAltSwingButtonPressed(int nPlayer);
+static u8    GM_bIsMidholeFlybyButtonPressed(int nPlayer);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802845C0), before every constant the functions below use first (only the progress
@@ -231,7 +231,7 @@ void GM_EndOfGolferTurn(int nPlayer) {
 // (bInPlayoff), each player's round goals are paid out (GM_Earnings_PayRoundGoals) and the round
 // counted in the profile (GM_RecordIndividualRoundStats). Then GM_EndOfGolferTurn_GameFinished when
 // the mode says the game is over (or GM_IsRoundForcedOver), else GM_HoleFinished_GameNotFinished.
-void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
+static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
     int i;
     EVENT_Trigger(nPlayer, 1, 0, -1);
     gpGame->pfnEndHole();
@@ -255,7 +255,7 @@ void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
 // is shown when the mode has scorecards (b275; bHuman 1 unless b274 is set outside a GameMode5
 // challenge), the golfer waits and the view goes to camera mode 17; otherwise gSession.bEndLoop is
 // set, which ends the round.
-void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
+static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
     int i;
     int nView;
     EVENT_Trigger(nPlayer, 5, 0, -1);
@@ -290,7 +290,7 @@ void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
 // between-holes scorecard when the mode has scorecards (b275) and none is up (bHuman as in
 // GM_EndOfGolferTurn_GameFinished), the golfer waits, the view goes to camera mode 17 and the HUD's
 // toggles are hidden.
-void GM_HoleFinished_GameNotFinished(int nPlayer) {
+static void GM_HoleFinished_GameNotFinished(int nPlayer) {
     int nView;
     gpGame->pfnEndTurnEndHoleNotGame(nPlayer);
     if (gpGame->b275 && !GUI_ScoreCardUp()) {
@@ -310,7 +310,7 @@ void GM_HoleFinished_GameNotFinished(int nPlayer) {
 // in a row (nOBCount above 2); otherwise yes when one of the players before it in the order is on
 // the green while it is not and it has already taken more than 3 strokes more than them on this
 // hole.
-u8 GM_CheckForAIConcede(int nPlayer) {
+static u8 GM_CheckForAIConcede(int nPlayer) {
     u8  bConcede = 0;
     int i;
     if (Player_IsCPU(nPlayer)) {
@@ -418,7 +418,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
 
 // The score message after holing out: a hole in one (4), or strokes against par from albatross (-3,
 // message 5) to triple bogey (+3, message 11), else message 12 with the difference.
-void GM_CheckBallForUIHints(int nPlayer) {
+static void GM_CheckBallForUIHints(int nPlayer) {
     int nDiff;
     if (gPlayers[nPlayer].nStrokes[gpGame->nCurHole] == 1) {
         GUI_StartPostShotUI(4, nPlayer, 0.0f);
@@ -439,7 +439,7 @@ void GM_CheckBallForUIHints(int nPlayer) {
 
 // With the mode's yardage display on (bShowYardage): post-shot message 1 with how far the ball
 // went, measured flat from where the player stood to address it (vBall).
-void GM_ShowYardage(int nPlayer) {
+static void GM_ShowYardage(int nPlayer) {
     if (gpGame->bShowYardage) {
         Player* p = &gPlayers[nPlayer];
         f32     dx;
@@ -1265,7 +1265,7 @@ void GM_SetupCustomHoleSelection(void) {
 // Whether button 8 was tapped: released after 2 to 5 frames of holding (the count is kept by
 // GM_bIsZoomButtonPressed), which asks for the mid-hole flyover; only when the mode has one
 // (bDoMidholeFlyBy). A tap resets the count.
-u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
+static u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
     if (!gpGame->bDoMidholeFlyBy) {
         return 0;
     }
@@ -1287,7 +1287,7 @@ u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
 // Whether button 8 has been held for the zoom camera: a press starts the player's count (n144),
 // each frame it stays held adds the frames that passed (FRAME_RATE a second, rounded), and at 6 the
 // count resets and the answer is yes.
-u8 GM_bIsZoomButtonPressed(int nPlayer) {
+static u8 GM_bIsZoomButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(8, 0))
         && gpGame->n144[nPlayer] == 0) {
         gpGame->n144[nPlayer]++;
@@ -1308,7 +1308,7 @@ u8 GM_bIsZoomButtonPressed(int nPlayer) {
 // Whether button 47 was tapped: released after 2 to 19 frames of holding (the count n158 is kept by
 // GM_bIsElevatorCamButtonPressed), which switches to the next alternate swing camera. A tap resets
 // the count.
-u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
+static u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 0)) ||
         (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 1))) {
         return 0;
@@ -1326,7 +1326,7 @@ u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
 
 // Whether button 47 has been held for the elevator camera: counted as in GM_bIsZoomButtonPressed
 // (in n158), yes at 20 frames.
-u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
+static u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 0))
         && gpGame->n158[nPlayer] == 0) {
         gpGame->n158[nPlayer]++;
@@ -1487,7 +1487,7 @@ void GM_SetNeedToBuildPlayoffHoleList(u8 v) {
 // Always 0. When set, GM_EndOfGolferTurn treats the hole as finished and
 // GM_EndOfGolferTurn_HoleFinished skips the last-hole payouts and ends the game, whatever the mode
 // says.
-u8 GM_IsRoundForcedOver(int nPlayer) {
+static u8 GM_IsRoundForcedOver(int nPlayer) {
     return 0;
 }
 

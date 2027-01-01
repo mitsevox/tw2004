@@ -9,8 +9,8 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-void AI_TargetsLoad(TNetwork* netPtr);
-void fn_8002C8B4(void);
+static void AI_TargetsLoad(TNetwork* netPtr);
+static void fn_8002C8B4(void);
 
 // ---- the aim point table --------------------------------------------------------------------------
 // Loaded from a course chunk: s16, s16 count, count x AITargetDef (0x30 each), then count x 8 bytes
@@ -41,7 +41,7 @@ void fn_8002BC6C(void) {
     fn_8002C8B4();
 }
 
-void AI_TargetsLoad(TNetwork* netPtr) {
+static void AI_TargetsLoad(TNetwork* netPtr) {
     int          i, k;
     AITargetDef* pDef;
     u8*          pReq;
@@ -336,7 +336,7 @@ void AI_ChooseTarget(int nPlayer) {
 }
 
 // Empty.
-void fn_8002C8B4(void) {
+static void fn_8002C8B4(void) {
 }
 
 // The current hole's pin position, 0..3: which of TGD_TerrainInfo.pin it uses.

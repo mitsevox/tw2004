@@ -20,14 +20,14 @@ u32 gKernelOverflowSlotMask;              // bit n: gKernelOverflowSlots[n] is t
 MemPoolPtr gKernelSmallObjectPool;         // 400-byte nodes
 MemPoolPtr gKernelLargeObjectPool;         // 528-byte nodes
 
-DynObj* Kernel_CreateObject(DynObjSetup* pSetup);
+static DynObj* Kernel_CreateObject(DynObjSetup* pSetup);
 
-void Kernel_FreeObjectMem(void* p);
-void Kernel_DownloadActors(TStreamData* pObject);
+static void Kernel_FreeObjectMem(void* p);
+static void Kernel_DownloadActors(TStreamData* pObject);
 
 // Memory for an object of nSize bytes: a node of the small or the large pool while one is free,
 // else from the heap.
-void* Kernel_AllocObjectMem(int nSize) {
+static void* Kernel_AllocObjectMem(int nSize) {
     if (nSize < 400 && gKernelSmallObjectPool->nFree != 0) {
         return AllocPoolMem(gKernelSmallObjectPool);
     }
@@ -38,7 +38,7 @@ void* Kernel_AllocObjectMem(int nSize) {
 }
 
 // Gives an object's memory back to the pool it came from, or to the heap.
-void Kernel_FreeObjectMem(void* p) {
+static void Kernel_FreeObjectMem(void* p) {
     if ((u8*)p > (u8*)gKernelSmallObjectPool && (u8*)p < gKernelSmallObjectPool->pEnd) {
         ReturnPoolMem(gKernelSmallObjectPool, p);
     } else if ((u8*)p > (u8*)gKernelLargeObjectPool && (u8*)p < gKernelLargeObjectPool->pEnd) {
@@ -54,7 +54,7 @@ void Kernel_FreeObjectMem(void* p) {
 // (fn_8009943C), 8 is dropped, 9 is a sound (Gaud_ActorDownloadCallback), 10 the Play Now ball
 // spot. Any other type becomes a dynamic object: its 'aRSL' resource list is resolved into model
 // references, its handler found by type (DynObj_GetTypeHandler), and the stream object is freed.
-void Kernel_DownloadActors(TStreamData* pObject) {
+static void Kernel_DownloadActors(TStreamData* pObject) {
     DynObjSetup setup;
     TChunkR* pChunk;
     int i;
@@ -189,7 +189,7 @@ void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2) {
 
 // Links the new object in at the end of the kernel's list (its pNext cleared); Kernel_CreateObject
 // calls it.
-void Kernel_AppendObject(DynObj* pObj) {
+static void Kernel_AppendObject(DynObj* pObj) {
     if (gKernelLastObject != NULL) {
         gKernelLastObject->pNext = pObj;
         gKernelLastObject = pObj;
@@ -202,7 +202,7 @@ void Kernel_AppendObject(DynObj* pObj) {
 
 // A new object: its handler gives its size (DYNOBJ_MSG_SIZE), then sets it up (DYNOBJ_MSG_INIT),
 // and it gets the next id and goes at the end of the list. NULL when there was no memory.
-DynObj* Kernel_CreateObject(DynObjSetup* pSetup) {
+static DynObj* Kernel_CreateObject(DynObjSetup* pSetup) {
     DynObj* pObj = Kernel_AllocObjectMem(pSetup->pfnHandler(DYNOBJ_MSG_SIZE, NULL, NULL, NULL));
 
     if (pObj == NULL) {
@@ -273,7 +273,7 @@ void Kernel_ReleaseObject(DynObj* pObj) {
 }
 
 // Takes a free entry of gKernelOverflowSlots for the object and the pair (a, b). 0 when all 16 are taken.
-int Kernel_PostPairToOverflowSlot(DynObj* pObj, int a, int b) {
+static int Kernel_PostPairToOverflowSlot(DynObj* pObj, int a, int b) {
     DynObjSlot* pSlot;
     u32 uBit;
 
@@ -297,7 +297,7 @@ int Kernel_PostPairToOverflowSlot(DynObj* pObj, int a, int b) {
 
 // Records the pair (a, b) on the object, in its first free pair; when all four are taken and
 // bOverflow is set, in gKernelOverflowSlots instead. 0 when it could not be recorded.
-int Kernel_PostPairToObject(DynObj* pObj, int a, int b, int bOverflow) {
+static int Kernel_PostPairToObject(DynObj* pObj, int a, int b, int bOverflow) {
     int i = 0;
 
     do {

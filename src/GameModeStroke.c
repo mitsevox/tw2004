@@ -7,7 +7,7 @@
 #include "game/save.h"
 #include "game/earnings.h"
 
-void GameModeStroke_EndGame(void);
+static void GameModeStroke_EndGame(void);
 
 // Game mode 0's setup: installs stroke play's callbacks (no end-hole callback;
 // GameModeStroke_GoToPlayoff gives no playoff), one mulligan per player per nine (GM_MULLIGANS_ONE_PER_NINE),
@@ -178,7 +178,7 @@ u8 GameModeStroke_GoToPlayoff(u8 bCheck) {
 // (GM_Earnings_RateGolfer): its base prize plus its per-stroke prize for the margin, up to 5
 // strokes (gEarningsTable.aStrokePrize). The first such human has a game counted as won
 // (EASBio_IncrementGamesWon); a nonzero base prize is announced (GUI message 0x6A).
-void GameModeStroke_EndGame(void) {
+static void GameModeStroke_EndGame(void) {
     int i;
     int j;
     int nScore;

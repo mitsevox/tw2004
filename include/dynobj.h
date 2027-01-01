@@ -243,11 +243,8 @@ typedef struct UObjModel {
 } UObjModel;
 LAYOUT_ASSERT(UObjModel, 0x7C);     // UObject3D.c fn_80045D80 allocates 0x7C bytes
 
-// UObject3D.c: a model made from its stream data, and the mesh-tree readers it uses.
+// UObject3D.c: a model made from its stream data.
 UObjModel* fn_80045D80(u8* pData);
-int        fn_80045F50(UObjMesh* pMesh);            // how many child meshes pMesh has
-UObjMesh*  fn_80045F5C(UObjMesh* pMesh, int i);     // pMesh's child mesh i
-UObjMesh*  fn_80045F6C(UObjModelRoot* pRoot);       // pRoot->pMesh
 void       fn_80045D18(void);
 void       fn_80045D5C(void);
 UObjModelRoot* fn_800073B4(u8* pData, int n);       // builds a model's mesh tree from stream data
@@ -532,7 +529,6 @@ int  DynObj_GetGolfBallLogoIndex(const char* szName);   // the index of the name
 // UKernel.c
 DynObj* Kernel_GetFirstObject(void);                                 // the first object
 DynObj* Kernel_FindObjectById(int nId);                               // the object with this id, or NULL
-void Kernel_AppendObject(DynObj* pObj);                             // adds it at the end of the list
 s32  Kernel_CreateObjectId(DynObjSetup* pSetup);                      // a new object's id, -2 when none
 void Kernel_SweepDeadObjects(void);                                     // sweeps out the objects given up
 void Kernel_ReleaseObject(DynObj* pObj);

@@ -12,7 +12,7 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-void Luck_ResetAllOdds(void);
+static void Luck_ResetAllOdds(void);
 
 s8 gLuckOdds[8] = {12, 12, 12, 12, 12}; // lucky-shot odds, "1 in n", per player slot
                                         // (slot 4: the caddie's copy; 5-7 never used)
@@ -26,7 +26,7 @@ void Luck_InitIG(void) {
 
 // Every player's lucky-shot odds back to 1 in 12, all five player slots (slot 4 is the caddie's
 // copy).
-void Luck_ResetAllOdds(void) {
+static void Luck_ResetAllOdds(void) {
     int i;
     for (i = 0; i < 5; i++) {
         Luck_ResetOdds((u8)i);

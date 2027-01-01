@@ -14,12 +14,12 @@
 #include "golfer.h"
 #include "morphanim.h"
 
-int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
-int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
-f32  SKABlender_GetStartTime(SKABlendNode* pNode);
-f32  SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd);
-int  SKABlender_NumSKAsInBlender(SKABlendNode* pNode);
-f32  SKATime_CalcStep(TSKATime* pPlayer, f32 fT);
+static int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
+static int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
+static f32  SKABlender_GetStartTime(SKABlendNode* pNode);
+static f32  SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd);
+static int  SKABlender_NumSKAsInBlender(SKABlendNode* pNode);
+static f32  SKATime_CalcStep(TSKATime* pPlayer, f32 fT);
 
 // The pools (AnimBlender_InitModule), defined here last address first (CodeWarrior lays out .sbss
 // in reverse).
@@ -274,7 +274,7 @@ void SKABlender_AddBlenderData(Character* pChar, SKABlendNode* pNew, SKABlendNod
 // Returns how many channels (clips) the tree under pNode plays, as SKABlender_NumSKAsInBlender
 // does, and points *pppOldest at the child slot of the one that ends first (left alone when it
 // already points at one that ends earlier).
-int SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest) {
+static int SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest) {
     int i = 0;
     int nSources = 0;
     SKABlendNode* pChild;
@@ -425,7 +425,7 @@ void SKABlender_Update(Character* pChar, SKABlendNode* pNode, CharModel* pModel,
 }
 
 // Which of pNode's children play at fTime: -1 neither, 0 or 1 that one, 2 both.
-int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
+static int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
     SKABlendNode* pChild;
     int i = 0;
     int nChannel = -1;
@@ -447,7 +447,7 @@ int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
 }
 
 // The earliest start of pNode's children (0 without children).
-f32 SKABlender_GetStartTime(SKABlendNode* pNode) {
+static f32 SKABlender_GetStartTime(SKABlendNode* pNode) {
     f32 fStart = 1073741824.0f;
     int bFound = 0;
     SKABlendNode* pChild;
@@ -488,7 +488,7 @@ f32 SKABlender_GetEndTime(SKABlendNode* pNode) {
 // and pB, from the later start to the earlier end: from 0 to 1 when pA starts later (it fades in),
 // from 1 to 0 when pB does. With bOut, across the gap from the earlier end to the later start
 // instead. When one node lies inside the other, the weight w is folded to abs(2w - 1).
-f32 SKABlender_CalcBlendWeight(SKABlendNode* pA, SKABlendNode* pB, u8 bOut, f32 fTime) {
+static f32 SKABlender_CalcBlendWeight(SKABlendNode* pA, SKABlendNode* pB, u8 bOut, f32 fTime) {
     f32 fStart;
     f32 fEnd;
     int nLater;
@@ -757,7 +757,7 @@ void SKATime_SetTime(u8* pAnim, f32 fTime) {
 }
 
 // A time that may be a code: -10000 is the end, -20000 now, -30000 the start.
-f32 SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd) {
+static f32 SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd) {
     if (-10000.0f == fTime) return fEnd;
     if (-20000.0f == fTime) return fNow;
     if (-30000.0f == fTime) return fStart;
@@ -824,7 +824,7 @@ u8 SKABlender_IsNotSingleSKA(SKABlendNode* pNode) {
 }
 
 // How many channels (clips) the tree under pNode plays.
-int SKABlender_NumSKAsInBlender(SKABlendNode* pNode) {
+static int SKABlender_NumSKAsInBlender(SKABlendNode* pNode) {
     int i = 0;
     int nNumBlends = 0;
     SKABlendNode* pChild;
@@ -913,7 +913,7 @@ void SKABlender_ClearMorph(SKABlendNode* pNode, s32 nMorph) {
 // (uFlags bit 3) or out (bit 4), the step is also scaled by fEase / fEaseTime, fEase climbing by
 // the step to fEaseTime (then bit 3 clears) or falling by it to fEaseFloor (at 0, bit 4 gives way
 // to the hold bit 0).
-f32 SKATime_CalcStep(TSKATime* pPlayer, f32 fT) {
+static f32 SKATime_CalcStep(TSKATime* pPlayer, f32 fT) {
     f32 fStep = fT * pPlayer->fTimeScale;
 
     if (pPlayer->uFlags & 8) {

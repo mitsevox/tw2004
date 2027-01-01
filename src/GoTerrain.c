@@ -20,57 +20,56 @@
 #include "dynobj.h"
 #include "unsorted/cull.h"
 
-void  Ter_BeginRender(void);
-void  Ter_RenderView(void* pHoleData, int nView);
-void  Ter_BuildPatchLists(void* pHoleData);
-void  Ter_FillPatchReference(UObjMesh* pNode, s32 eClipMethod, s32 iRenderPass, Ter_PatchReference* pPatch,
-                  f32 fDistance);
-void  Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject);
-void  Ter_SortObjects(void);
-void  Ter_UpdateLODPlanes(void);
-void  Ter_SelectObjectLODs(void);
-u8    Ter_IsLODDataLoaded(void);
-void  Ter_BuildObjectDrawLists(void);
-u8    Ter_IsBallStoppedInModel(UObjMesh* pModel);
-void  Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel, f32 fAlpha,
-                  f32 fMipmapBias, f32 fDistanceSquared, s32 iObject, s32 eClipMethod, u8 bUseFog,
-                  u8 bSetsPrimField);
-void  Ter_DrawPatchPass(int nRenderPass);
-void  Ter_DrawFarClipPatches(void);
-void  Ter_DrawObjects(void);
-void  Ter_DrawPanoramaList(void* pHoleData, u32 nList);
+static void  Ter_BeginRender(void);
+static void  Ter_RenderView(void* pHoleData, int nView);
+static void  Ter_BuildPatchLists(void* pHoleData);
+static void  Ter_FillPatchReference(UObjMesh* pNode, s32 eClipMethod, s32 iRenderPass,
+                                    Ter_PatchReference* pPatch, f32 fDistance);
+static void  Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject);
+static void  Ter_SortObjects(void);
+static void  Ter_UpdateLODPlanes(void);
+static void  Ter_SelectObjectLODs(void);
+static u8    Ter_IsLODDataLoaded(void);
+static void  Ter_BuildObjectDrawLists(void);
+static u8    Ter_IsBallStoppedInModel(UObjMesh* pModel);
+static void  Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel,
+                               f32 fAlpha, f32 fMipmapBias, f32 fDistanceSquared, s32 iObject,
+                               s32 eClipMethod, u8 bUseFog, u8 bSetsPrimField);
+static void  Ter_DrawPatchPass(int nRenderPass);
+static void  Ter_DrawFarClipPatches(void);
+static void  Ter_DrawObjects(void);
+static void  Ter_DrawPanoramaList(void* pHoleData, u32 nList);
 void  LLMath_Subtract3(f32* pA, f32* pB, f32* pOut);
-s32   Ter_CompareObjectDistance(const void* pA, const void* pB);
-void  Ter_SetZWrite(int n);
-void  RenderState_ChangeDrawFlags(u32 uClear, u32 uSet);
-void  Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStep, s32 a, s32 b, s32 c, s32 d);
-void  Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32 n18, s32 n20, u8* pbFirst,
-                          u8 b1,
-                  u8 b2, f32 fNear, f32 fFar);
-void  Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag);
-void  Ter_LODLoadCallback(TStreamData* pObject);
-void  Ter_HoleDataLoadCallback(TStreamData* pObject);
-void  Ter_CourseLoadCallback(TStreamData* pObject);
-void  Ter_SetCourseMipmapBias(int n);
-void  Ter_DrawMeshCurrentPart(UObjMesh* pMesh);
-void  Ter_ResetObjectRenderState(void);
-f32*  Ter_GetMeshBounds(UObjMesh* pMesh);
-u8    Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce);
-void  LF_SetCurrentDefaultLights(void);
-void  Ter_DrawGrassPatches(int nRenderPass);
-void  Ter_DrawGrassPatchesPass3(void);
-void  Ter_BuildGrassPatchList(void* pUnused);
-void  LLMath_Subtract(f32* pA, f32* pB, f32* pOut);
+static s32   Ter_CompareObjectDistance(const void* pA, const void* pB);
+static void  Ter_SetZWrite(int n);
+static void  RenderState_ChangeDrawFlags(u32 uClear, u32 uSet);
+static void  Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStep, s32 a, s32 b, s32 c, s32 d);
+static void  Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32 n18, s32 n20,
+                                 u8* pbFirst, u8 b1, u8 b2, f32 fNear, f32 fFar);
+static void  Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag);
+static void  Ter_LODLoadCallback(TStreamData* pObject);
+static void  Ter_HoleDataLoadCallback(TStreamData* pObject);
+static void  Ter_CourseLoadCallback(TStreamData* pObject);
+static void  Ter_SetCourseMipmapBias(int n);
+static void  Ter_DrawMeshCurrentPart(UObjMesh* pMesh);
+static void  Ter_ResetObjectRenderState(void);
+static f32*  Ter_GetMeshBounds(UObjMesh* pMesh);
+static u8    Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce);
+static void  LF_SetCurrentDefaultLights(void);
+static void  Ter_DrawGrassPatches(int nRenderPass);
+static void  Ter_DrawGrassPatchesPass3(void);
+static void  Ter_BuildGrassPatchList(void* pUnused);
+static void  LLMath_Subtract(f32* pA, f32* pB, f32* pOut);
 
-UObjMesh* Ter_GetMeshNext(UObjMesh* pNode);
-f32       Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh);
-f32*      Ter_GetMeshBoundingSphere(UObjMesh* pNode);
-s32       Ter_GetMeshFlags(UObjMesh* pNode, s32 n);
-UObjMesh* Ter_GetMeshChild(UObjMesh* pNode, s32 n);
-s32       Ter_GetMeshChildCount(UObjMesh* pNode);
-UObjMesh* Ter_GetHoleModelRoot(u8* pHoleData);
-UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround);
-s32       Ter_GetMeshDrawFlags(UObjMesh* pMesh);
+static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode);
+static f32       Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh);
+static f32*      Ter_GetMeshBoundingSphere(UObjMesh* pNode);
+static s32       Ter_GetMeshFlags(UObjMesh* pNode, s32 n);
+static UObjMesh* Ter_GetMeshChild(UObjMesh* pNode, s32 n);
+static s32       Ter_GetMeshChildCount(UObjMesh* pNode);
+static UObjMesh* Ter_GetHoleModelRoot(u8* pHoleData);
+static UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround);
+static s32       Ter_GetMeshDrawFlags(UObjMesh* pMesh);
 
 Ter_TerrainRendererMgr gTerRenderer;   // the terrain renderer's state
 s32 gTerLowBitCounts[5][32];        // [n][k]: how many of k's lowest n bits are set
@@ -258,7 +257,7 @@ void Ter_vUnregisterStreamClients(void) {
 
 // Puts the render state back after drawing terrain: constant alpha off, alpha test on (greater
 // or equal, reference 128), depth test less or equal with writes on.
-void Ter_EndRender(void) {
+static void Ter_EndRender(void) {
     RenderState_SetConstantAlphaOn(0);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 128);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -268,7 +267,7 @@ void Ter_EndRender(void) {
 
 // Sets the renderer up for the terrain, then hands rows 4 and 5 of lbl_80188E88 the frame count,
 // row 4 with four waves between 0 and 1 whose cycles are 1591.2 x (5.5 + i) / 1000 seconds.
-void Ter_BeginRender(void) {
+static void Ter_BeginRender(void) {
     TerWaveData wave;
     u32 nFrame;
     int i;
@@ -316,7 +315,7 @@ static f32 GoTerrain_StrippedFn3(f32 x) {
 // Draws the terrain in view nView: takes the camera's position and look direction, the flat
 // distance to the nearest ball, the followed player's distance to the pin and the smaller half
 // field of view's tangent, then builds the lists and draws them pass by pass.
-void Ter_RenderView(void* pHoleData, int nView) {
+static void Ter_RenderView(void* pHoleData, int nView) {
     int i;
     CamLens* pLens;
     f32 vToPin[4];
@@ -383,7 +382,7 @@ void Ter_RenderView(void* pHoleData, int nView) {
 // data that is used with the current pin position (or with any) and is not off screen, fills its
 // Ter_PatchReference (Ter_FillPatchReference) and objects (Ter_AddPatchObjects) and chains it into
 // the lists its n1C bits ask for. In object test mode the whole object tree goes in as one patch.
-void Ter_BuildPatchLists(void* pHoleData) {
+static void Ter_BuildPatchLists(void* pHoleData) {
     Ter_PatchReference* pPatch;
     s32 nCount;
     s32 iRenderPass;
@@ -486,8 +485,8 @@ void Ter_BuildPatchLists(void* pHoleData) {
 }
 
 // Fills pPatch from a patch's node: its ground is node 0, its objects come with a second node.
-void Ter_FillPatchReference(UObjMesh* pNode, s32 eClipMethod, s32 iRenderPass, Ter_PatchReference* pPatch,
-                 f32 fDistance) {
+static void Ter_FillPatchReference(UObjMesh* pNode, s32 eClipMethod, s32 iRenderPass,
+                                   Ter_PatchReference* pPatch, f32 fDistance) {
     s32 nNodes;
 
     pPatch->fDistance = fDistance;
@@ -515,7 +514,7 @@ void Ter_FillPatchReference(UObjMesh* pNode, s32 eClipMethod, s32 iRenderPass, T
 // farther from the pin than the ball is (every other one when nearer); and of those, tee markers
 // (word 1 bits 0x1, 0x2, 0x4: tee sets 0-2) not of the player's tee set, and all of them once the
 // ball is off the tee (Ball.nLie).
-void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
+static void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
     f32 v48[4];
     s32 iObject;
     UObjMesh* pLOD1;
@@ -690,7 +689,7 @@ void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
 }
 
 // Sorts pObjectSortList by distance, except when gSession.b11 is set.
-void Ter_SortObjects(void) {
+static void Ter_SortObjects(void) {
     if (gSession.b11 == 0) {
         qsort(gTerRenderer.pObjectSortList, gTerRenderer.iTotalSortObjects, sizeof(Ter_ObjectReference),
               Ter_CompareObjectDistance);
@@ -698,7 +697,7 @@ void Ter_SortObjects(void) {
 }
 
 // Ter_SortObjects's comparison: nearest first.
-s32 Ter_CompareObjectDistance(const void* pA, const void* pB) {
+static s32 Ter_CompareObjectDistance(const void* pA, const void* pB) {
     f32 fA = ((const Ter_ObjectReference*)pA)->fDistanceSquared;
     f32 fB = ((const Ter_ObjectReference*)pB)->fDistanceSquared;
 
@@ -709,7 +708,7 @@ s32 Ter_CompareObjectDistance(const void* pA, const void* pB) {
 
 // Sets this frame's LOD planes (Ter_SetLODPlanes with the LOD steps gTerLOD0Steps ..
 // gTerLOD2OverlapSteps) and the object cull distance, (fFOVScale x fDistanceCullYardsBase) squared.
-void Ter_UpdateLODPlanes(void) {
+static void Ter_UpdateLODPlanes(void) {
     Ter_SetLODPlanes(gTerRenderer.LODPlanes, gTerLODStepSize, gTerLOD0Steps, gTerLOD1Steps,
                      gTerLOD1OverlapSteps, gTerLOD2OverlapSteps);
     gTerRenderer.fDistanceCullFrameYardsSquared =
@@ -720,7 +719,7 @@ void Ter_UpdateLODPlanes(void) {
 
 // The three levels of detail's ranges, in steps of fStep: LOD 0 from 0 to (a x fFOVScale + 1)
 // steps, LOD 1 from c steps before that end to b steps after, LOD 2 from d steps before that on.
-void Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStep, s32 a, s32 b, s32 c, s32 d) {
+static void Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStep, s32 a, s32 b, s32 c, s32 d) {
     s32 n = (f32)a * gTerRenderer.fFOVScale;
 
     pPlanes[0].fBegin = 0.0f;
@@ -734,7 +733,7 @@ void Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStep, s32 a, s32 b, s32 c, s32
 // Turns the 'tLOD' chunk's distances a and b into Ter_SetLODPlanes's step counts, with step s =
 // gTerLODStepSize and overlaps c = gTerLOD1OverlapSteps, d = gTerLOD2OverlapSteps: *pA = ((a + c x
 // s) / s - 1) / fFOVScale, *pB = c + (b + d x s - (a + c x s)) / s (integer divisions).
-void Ter_LODStepsFromDistances(s32* pA, s32* pB, s32 a, s32 b) {
+static void Ter_LODStepsFromDistances(s32* pA, s32* pB, s32 a, s32 b) {
     // fake match: the (s32) and (int) casts of gTerLODStepSize are two conversions (the original
     // stores the one fctiwz result twice); the same cast everywhere shares one.
     s32 n = a + gTerLOD1OverlapSteps * (s32)gTerLODStepSize;
@@ -758,7 +757,7 @@ static f32 GoTerrain_StrippedFn4(f32 x) {
 // word 3) ask for it always get level 0, and the others never get level 0 when
 // CameraController_IsFlybyDone is 0 for the view.
 // Unless gSession.b11 is set, an object between two planes fades from one level into the next.
-void Ter_SelectObjectLODs(void) {
+static void Ter_SelectObjectLODs(void) {
     Ter_LODPlane* pPlanes = gTerRenderer.LODPlanes;
     f32 fT;
     f32 fAlpha;
@@ -855,7 +854,7 @@ void Ter_SelectObjectLODs(void) {
 }
 
 // Whether the 'tLOD' chunk has been loaded.
-u8 Ter_IsLODDataLoaded(void) {
+static u8 Ter_IsLODDataLoaded(void) {
     return gTerLODDataNear != -1;
 }
 
@@ -864,7 +863,7 @@ u8 Ter_IsLODDataLoaded(void) {
 // stay solid, faded in over the near range (pNearbyObjectList), and their fading level into
 // pTranslucentObjectList. Crowd objects (bit 0x20 of word 0, or 0x10 or 0x20 of word 3; not when
 // CameraController_IsFlybyDone is 0 for the view) use the crowd's fade distances.
-void Ter_BuildObjectDrawLists(void) {
+static void Ter_BuildObjectDrawLists(void) {
     UObjMesh* pModel;
     s32 uFlags0;
     s32 i;
@@ -973,7 +972,7 @@ void Ter_BuildObjectDrawLists(void) {
 
 // Whether a ball has settled inside pModel's bounding sphere: a ball that has left where its shot
 // started, has hit something (nCollideCount) and moves slower than 10.
-u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
+static u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
     f32* pSphere = Ter_GetMeshBoundingSphere(pModel);
     f32 fRadiusSq = pSphere[3] * pSphere[3];
     int i;
@@ -991,9 +990,9 @@ u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
 // Adds a draw of pModel to a draw list: fills pDraw and counts it in *pCount. A model whose flags
 // (bytes 0 and 3) ask for it is skipped in modes 6-8 (GM_IsSpeedGolfMode); one with bits 0 and 1 of byte 0
 // is otherwise drawn as its node chosen by the object's state (n18).
-void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel, f32 fAlpha,
-                 f32 fMipmapBias, f32 fDistanceSquared, s32 iObject, s32 eClipMethod, u8 bUseFog,
-                 u8 bSetsPrimField) {
+static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel,
+                              f32 fAlpha, f32 fMipmapBias, f32 fDistanceSquared, s32 iObject,
+                              s32 eClipMethod, u8 bUseFog, u8 bSetsPrimField) {
     s32 uFlags0;
     s32 uFlags3;
 
@@ -1026,7 +1025,7 @@ void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObj
 // drawn in, 0..2) one clip method at a time, then the deferred items with the terrain's filters.
 // fake match: the (u32) casts on the clip index; with a signed index the compiler walks one pointer
 // through the lists instead of keeping the list base and a byte offset apart as EA's code does.
-void Ter_DrawPatchPass(int nRenderPass) {
+static void Ter_DrawPatchPass(int nRenderPass) {
     u8 bFirst = 1;
     u8 bAny;
     int nList;
@@ -1094,7 +1093,7 @@ void Ter_DrawPatchPass(int nRenderPass) {
 
 // Turns z writes on or off, only while the terrain manages them (boManageZUpdate), and remembers
 // the setting in gTerLastZWrite (Ter_SetObjectRenderState compares against it).
-void Ter_SetZWrite(int n) {
+static void Ter_SetZWrite(int n) {
     if (gTerRenderer.boManageZUpdate) {
         DS_vEnableZBufferUpdate(n);
         gTerLastZWrite = n;
@@ -1105,7 +1104,7 @@ void Ter_SetZWrite(int n) {
 // writes; the lens's far clip distance (0xAC) is raised by 25 while the renderer is set up, then
 // put back. In split screen, patches with bit 0x8 of n1C are left out.
 // fake match: the (u32) casts on the clip index, as in Ter_DrawPatchPass.
-void Ter_DrawFarClipPatches(void) {
+static void Ter_DrawFarClipPatches(void) {
     u8 bFirst = 1;
     u8 bAny;
     int nClip;
@@ -1168,7 +1167,7 @@ void Ter_DrawFarClipPatches(void) {
 
 // Draws the opaque object list, then the translucent one (objects fading between two levels of
 // detail) if it has any, both with the object filters; alpha test back to reference 128.
-void Ter_DrawObjects(void) {
+static void Ter_DrawObjects(void) {
     Ter_DrawObjectList(gTerRenderer.pOpaqueObjectList, gTerRenderer.iOpaqueObjects,
                        gTerRenderer.eObjectFilterMin,
                 gTerRenderer.eObjectFilterMag);
@@ -1244,9 +1243,8 @@ void Ter_DrawPostDrawObjects(void) {
 // CameraController_IsFlybyDone is 0 for the view, one with ground bit 0x80 is left out. *pbFirst
 // tracks a renderer state switched by fFar; b2 keeps it, the bit 0x10 deferred mesh and the raised
 // mesh out. b1 is not read.
-void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32 n18, s32 n20, u8* pbFirst,
-                         u8 b1,
-                 u8 b2, f32 fNear, f32 fFar) {
+static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32 n18, s32 n20,
+                                u8* pbFirst, u8 b1, u8 b2, f32 fNear, f32 fFar) {
     f32 mRaise[4][4];
     u8 bFirst;
     s32 uFlags2;
@@ -1359,7 +1357,7 @@ static inline void Ter_FlagBits(u32 uFlags) {
 // bit 0x1 hand their f4 to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without bit
 // 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not at
 // all from the squared distance fTreeDampingDistance on). The filters are not read.
-void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
+static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
     f32 fWave2;
     f32 fWave3;
     Ter_ObjectDrawData* pDraw;
@@ -1461,7 +1459,7 @@ void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s
 
 // Forgets the last object's z write and alpha (gTerLastZWrite, gTerLastObjectAlpha), so that
 // Ter_SetObjectRenderState sets the next object up in full.
-void Ter_ResetObjectRenderState(void) {
+static void Ter_ResetObjectRenderState(void) {
     gTerLastZWrite = -1;
     gTerLastObjectAlpha = -1.0f;
 }
@@ -1469,7 +1467,7 @@ void Ter_ResetObjectRenderState(void) {
 // Sets the renderer up for an object's draw, unless its alpha and z writes are those of the last one
 // (gTerLastObjectAlpha, gTerLastZWrite) and bForce is clear; returns whether it did. An opaque object gets
 // the mesh's own blend flags and z writes, a faded one draws with its alpha.
-u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
+static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
     f32 fAlpha = pDraw->fAlpha;
     s32 nRef;
     u32 uFlags;
@@ -1839,7 +1837,7 @@ void Ter_AnimateObjects(void) {
 // on, as panorama items: each object that is not off screen, except (list 0) objects 0-1 or 2-3 by
 // lbl_802811F0's flag 0x2, (list 2) the last gTerPanoramaList2HiddenCount, and in split screen
 // those with flag 8.
-void Ter_DrawPanoramaList(void* pHoleData, u32 nList) {
+static void Ter_DrawPanoramaList(void* pHoleData, u32 nList) {
     UObjMesh* pRoot;
     UObjMesh* pList;
     UObjMesh* pMesh;
@@ -1901,7 +1899,7 @@ void Ter_DrawPanoramaList(void* pHoleData, u32 nList) {
 
 // The 'tLOD' chunk arrived: two values, made whole numbers and, when the second is the larger and
 // both are at least gTerLOD1OverlapSteps x gTerLODStepSize, turned into gTerLOD0Steps and gTerLOD1Steps.
-void Ter_LODLoadCallback(TStreamData* pObject) {
+static void Ter_LODLoadCallback(TStreamData* pObject) {
     TerLODData* pData = (TerLODData*)pObject->pData;
     s32 nRem;
 
@@ -1930,7 +1928,7 @@ void Ter_LODLoadCallback(TStreamData* pObject) {
 
 // The 'ter ' chunk arrived: keeps it (pCurrentHoleDataStreamData) and its hole data
 // (pCurrentHoleData, from fn_800073B4) for drawing.
-void Ter_HoleDataLoadCallback(TStreamData* pObject) {
+static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
     gTerRenderer.pCurrentHoleDataStreamData = pObject;
     gTerRenderer.pCurrentHoleData = fn_800073B4(pObject->pData, 0);
 }
@@ -1941,7 +1939,7 @@ void Ter_HoleDataLoadCallback(TStreamData* pObject) {
 // defaults). The light vector gSession.f5B3C..f5B48 is the hole's own (v60) when it has one, else
 // the glows' vector; it is raised to at least its distance across the ground and made at least 2000
 // long.
-void Ter_CourseLoadCallback(TStreamData* pObject) {
+static void Ter_CourseLoadCallback(TStreamData* pObject) {
     f32 v18[4];
     f32 v8[4];
     int i;
@@ -2032,7 +2030,7 @@ void Ter_CourseLoadCallback(TStreamData* pObject) {
 
 // Sets the three levels of detail's object mipmap biases (fDefaultObjectMipmapBias) from course n's
 // row of gTerCourseMipmapBias.
-void Ter_SetCourseMipmapBias(int n) {
+static void Ter_SetCourseMipmapBias(int n) {
     gTerRenderer.fDefaultObjectMipmapBias[0] = gTerCourseMipmapBias[n][0];
     gTerRenderer.fDefaultObjectMipmapBias[1] = gTerCourseMipmapBias[n][1];
     gTerRenderer.fDefaultObjectMipmapBias[2] = gTerCourseMipmapBias[n][2];
@@ -2210,7 +2208,7 @@ void Ter_RenderGrass(void) {
 // and 2); then alpha test back on and z writes on. Ter_RenderGrass calls it with 0.
 // fake match: the one-pass loop over the passes (as in Ter_DrawPostDrawPatches) keeps the pass bit
 // in a register for the `and.` test of bit 0.
-void Ter_DrawGrassPatches(int nRenderPass) {
+static void Ter_DrawGrassPatches(int nRenderPass) {
     u8 bFirst = 1;
     int i;
     Ter_PatchReference* pPatch;
@@ -2254,7 +2252,7 @@ void Ter_DrawGrassPatches(int nRenderPass) {
 // Draws the grass list's patches in list 0x80 of n1C as pass 3 with z writes off, from the end of
 // the list, one clip method at a time; then alpha test and z writes back on. Ter_RenderGrass calls
 // it after Ter_DrawGrassPatches.
-void Ter_DrawGrassPatchesPass3(void) {
+static void Ter_DrawGrassPatchesPass3(void) {
     u8 bFirst = 1;
     int i;
     s32 nClip;
@@ -2295,7 +2293,7 @@ void Ter_DrawGrassPatchesPass3(void) {
 // mesh (Ter_GetGroundDrawMesh) has flag 8 in flag byte 3, and whose drawn mesh is not off screen
 // (clip method 3), is copied to xpGrassPatchList with that clip method and its distance from the
 // camera less its radius (at least 0).
-void Ter_BuildGrassPatchList(void* pUnused) {
+static void Ter_BuildGrassPatchList(void* pUnused) {
     Ter_PatchReference* pPatch;
     void* pCamera;
     Ter_PatchReference* pGrass;
@@ -2399,7 +2397,7 @@ void RenderState_SetConstantAlpha(u8 b) {
 
 // Clears the draw flags uClear, then sets uSet (uDrawFlags: 0x10 textured, 0x20 fog, 0x40 blended),
 // applied with the next RenderState_Apply.
-void RenderState_ChangeDrawFlags(u32 uClear, u32 uSet) {
+static void RenderState_ChangeDrawFlags(u32 uClear, u32 uSet) {
     gRenderState.uDrawFlags &= ~uClear;
     gRenderState.uDrawFlags |= uSet;
     gRenderState.uChanged |= 0x20;
@@ -2416,9 +2414,9 @@ f32 Ter_GetTimeInCycle(u32 n, f32 fPeriod) {
     return FRAME_TIME * (f32)(n % (u32)(FRAME_RATE * (0.5f / FRAME_RATE + fPeriod)));
 }
 
-void LF_ApplyFogToRenderState(void);
-void LF_UpdateFogColourForCamera();
-void LF_SetFogSettings(FG_SFogEnvironment* pSettings);
+static void LF_ApplyFogToRenderState(void);
+static void LF_UpdateFogColourForCamera();
+static void LF_SetFogSettings(FG_SFogEnvironment* pSettings);
 
 // Gives the current render camera the model matrix pMtx (NULL: the identity).
 void RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]) {
@@ -2473,13 +2471,13 @@ void LF_ResetCurrentFogSettings(void) {
 
 // Gives the current light set's light group the default lights (fn_8006EDC0).
 // Ter_CourseLoadCallback calls it for set 3.
-void LF_SetCurrentDefaultLights(void) {
+static void LF_SetCurrentDefaultLights(void) {
     fn_8006EDC0(&LF_spGetCurrentLightFogEnvironment()->group);
 }
 
 // Hands the renderer the blended fog: its colour, a start at 0.375 x its distance and an end at
 // 4.15 x (its distance + 10).
-void LF_ApplyFogToRenderState(void) {
+static void LF_ApplyFogToRenderState(void) {
     RenderState_SetFogColour(gpFogEnvironment->vCurrent[0], gpFogEnvironment->vCurrent[1],
                              gpFogEnvironment->vCurrent[2]);
     RenderState_SetFogStart(0.375f * gpFogEnvironment->vCurrent[3]);
@@ -2488,14 +2486,14 @@ void LF_ApplyFogToRenderState(void) {
 
 // Blends the fog colour for the current camera's heading (FG_vBlendFogForCamera). The current render context
 // it fetches first is not used.
-void LF_UpdateFogColourForCamera(void) {
+static void LF_UpdateFogColourForCamera(void) {
     RC_spGetCurrentRenderCtx();
     FG_vBlendFogForCamera();
 }
 
 // Takes a copy of the fog settings (colours round the compass, turn, fog distance) that the fog
 // colour and distances are made from (gpFogEnvironment).
-void LF_SetFogSettings(FG_SFogEnvironment* pSettings) {
+static void LF_SetFogSettings(FG_SFogEnvironment* pSettings) {
     Mem_cpy(gpFogEnvironment, pSettings, sizeof(FG_SFogEnvironment));
 }
 
@@ -2514,7 +2512,7 @@ asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut
 }
 
 // a - b into out, four floats.
-asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -2534,43 +2532,43 @@ void Camera_SetLensFarClip(u8* p, f32 v) {
 }
 
 // The next mesh after pNode among its parent's children (p14).
-UObjMesh* Ter_GetMeshNext(UObjMesh* pNode) {
+static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode) {
     return pNode->p14;
 }
 
 // The node's bounding sphere: centre (v58), then radius (f64).
-f32* Ter_GetMeshBoundingSphere(UObjMesh* pNode) {
+static f32* Ter_GetMeshBoundingSphere(UObjMesh* pNode) {
     return pNode->pInfo->v58;
 }
 
 // A flag byte of the node (aFlags); this file reads bytes 0-3.
-s32 Ter_GetMeshFlags(UObjMesh* pNode, s32 n) {
+static s32 Ter_GetMeshFlags(UObjMesh* pNode, s32 n) {
     return pNode->pInfo->aFlags[n];
 }
 
-UObjMesh* Ter_GetMeshChild(UObjMesh* pNode, s32 n) {
+static UObjMesh* Ter_GetMeshChild(UObjMesh* pNode, s32 n) {
     return pNode->ppChildren[n];
 }
 
 // How many nodes the node holds.
-s32 Ter_GetMeshChildCount(UObjMesh* pNode) {
+static s32 Ter_GetMeshChildCount(UObjMesh* pNode) {
     return pNode->pInfo->n0;
 }
 
 // The root of the hole data's model tree (the pointer at offset 0xEC of the hole data, whose layout
 // is not described): its ppChildren[1] holds a mesh per patch.
-UObjMesh* Ter_GetHoleModelRoot(u8* pHoleData) {
+static UObjMesh* Ter_GetHoleModelRoot(u8* pHoleData) {
     return *(UObjMesh**)(pHoleData + 0xEC);
 }
 
 // A terrain object's bounds (pInfo->a68): its centre [0..2], a radius [3] and a height [7].
-f32* Ter_GetMeshBounds(UObjMesh* pMesh) {
+static f32* Ter_GetMeshBounds(UObjMesh* pMesh) {
     return pMesh->pInfo->a68;
 }
 
 // Draws the mesh's part nDrawPart, when that part is in use (ObjPart_Draw), as Object_DrawMesh
 // does.
-void Ter_DrawMeshCurrentPart(UObjMesh* pMesh) {
+static void Ter_DrawMeshCurrentPart(UObjMesh* pMesh) {
     if (pMesh->abPartUsed[pMesh->nDrawPart] != 0) {
         ObjPart_Draw(&pMesh->pParts[pMesh->nDrawPart]);
     }
@@ -2578,18 +2576,18 @@ void Ter_DrawMeshCurrentPart(UObjMesh* pMesh) {
 
 // A terrain object's draw flag byte (pInfo->b8B): bit 1, drawn without z writes
 // (Ter_SetObjectRenderState).
-s32 Ter_GetMeshDrawFlags(UObjMesh* pMesh) {
+static s32 Ter_GetMeshDrawFlags(UObjMesh* pMesh) {
     return pMesh->pInfo->b8B;
 }
 
 // What a terrain object's mipmap bias is scaled by (pInfo->f54).
-f32 Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh) {
+static f32 Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh) {
     return pMesh->pInfo->f54;
 }
 
 // The mesh drawn for a patch's ground (pC): Ter_BuildGrassPatchList tests its flags and bounds for
 // the grass list.
-UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround) {
+static UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround) {
     return pGround->pC;
 }
 

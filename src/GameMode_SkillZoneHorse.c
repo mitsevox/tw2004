@@ -26,26 +26,26 @@ u8  gHorseLastShotExceeded;     // the last shot took the lead with a closer rin
 s32 gHorseSavedWind;            // options.nWind from before the game (StartGamePreData; Shutdown puts
                                 //   it back)
 
-void  GameModeSkillZoneHorse_Shutdown(void);
-void  GameModeSkillZoneHorse_StartGamePreData(void);
-u8    GameModeSkillZoneHorse_GoToPlayoff(u8 bCheck);
-s32   GameModeSkillZoneHorse_GetHonors(int nPlayer);
-void  GameModeSkillZoneHorse_EndGolferTurn(int nPlayer);
-void  GameModeSkillZoneHorse_CheckShotAwards(int nPlayer);
-void  GameModeSkillZoneHorse_SetupNextGolfer(void);
-void  GameModeSkillZoneHorse_LoadHole(void);
-void  GameModeSkillZoneHorse_RestartHole(void);
-void  GameModeSkillZoneHorse_ClearPerHoleData(void);
-void  GameModeSkillZoneHorse_UpdateSwingUI(int nPlayer);
-u8    GameModeSkillZoneHorse_GameFinished(u8 bCheck);
-void  GameModeSkillZoneHorse_BallOOB(int nPlayer);
-s32   GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck);
-u8    GameModeSkillZoneHorse_PickPrevTarget(int nPlayer);
-u8    GameModeSkillZoneHorse_PickTarget(int nPlayer);
-void  GameModeSkillZoneHorse_HitBall(int nPlayer);
-void  GameModeSkillZoneHorse_EndGame(void);
-void  GameModeSkillZoneHorse_GetIDScore(s32 nSurface, s32* pPoints);
-s32   GameModeSkillZoneHorse_GreenType(int nPlayer, int nTarget);
+static void  GameModeSkillZoneHorse_Shutdown(void);
+static void  GameModeSkillZoneHorse_StartGamePreData(void);
+static u8    GameModeSkillZoneHorse_GoToPlayoff(u8 bCheck);
+static s32   GameModeSkillZoneHorse_GetHonors(int nPlayer);
+static void  GameModeSkillZoneHorse_EndGolferTurn(int nPlayer);
+static void  GameModeSkillZoneHorse_CheckShotAwards(int nPlayer);
+static void  GameModeSkillZoneHorse_SetupNextGolfer(void);
+static void  GameModeSkillZoneHorse_LoadHole(void);
+static void  GameModeSkillZoneHorse_RestartHole(void);
+static void  GameModeSkillZoneHorse_ClearPerHoleData(void);
+static void  GameModeSkillZoneHorse_UpdateSwingUI(int nPlayer);
+static u8    GameModeSkillZoneHorse_GameFinished(u8 bCheck);
+static void  GameModeSkillZoneHorse_BallOOB(int nPlayer);
+static s32   GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck);
+static u8    GameModeSkillZoneHorse_PickPrevTarget(int nPlayer);
+static u8    GameModeSkillZoneHorse_PickTarget(int nPlayer);
+static void  GameModeSkillZoneHorse_HitBall(int nPlayer);
+static void  GameModeSkillZoneHorse_EndGame(void);
+static void  GameModeSkillZoneHorse_GetIDScore(s32 nSurface, s32* pPoints);
+static s32   GameModeSkillZoneHorse_GreenType(int nPlayer, int nTarget);
 
 // Game mode 15's setup (pfnInit, from GM_SetModeType): its hooks, nMaxGolfers and nMinGolfers 2
 // (two players, as GameModeBattle sets them), no wind, no gimmes, no mulligans, b28D set (the
@@ -101,28 +101,28 @@ void GameModeSkillZoneHorse_Init(void) {
 }
 
 // Puts back the two options StartGamePreData changed for the game: options.nWeather and the wind.
-void GameModeSkillZoneHorse_Shutdown(void) {
+static void GameModeSkillZoneHorse_Shutdown(void) {
     gSession.options.nWeather = gHorseSavedWeather;
     gSession.options.nWind = gHorseSavedWind;
 }
 
 // As a round starts (pfnStartGamePreData, GM_InitModule_PreDataStream): saves options.nWeather and
 // the wind setting (Shutdown puts them back) and sets them to 4 and 0, no wind.
-void GameModeSkillZoneHorse_StartGamePreData(void) {
+static void GameModeSkillZoneHorse_StartGamePreData(void) {
     gHorseSavedWeather = gSession.options.nWeather;
     gHorseSavedWind = gSession.options.nWind;
     gSession.options.nWeather = 4;
     gSession.options.nWind = 0;
 }
 
-u8 GameModeSkillZoneHorse_GoToPlayoff(u8 bCheck) {
+static u8 GameModeSkillZoneHorse_GoToPlayoff(u8 bCheck) {
     return 0;
 }
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (lbl_80282278) who is not nPlayer and is still in
 // (fewer than 5 letters, nHorseLetters); 5 when there is none.
-s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
+static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
     int i;
     int n;
     u8 bFirst = 1;
@@ -150,7 +150,7 @@ s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
 // replays on, gReplayData.bF10, the replay's saved ball is copied back instead) and the shots taken
 // (nBalls) are counted.
-void GameModeSkillZoneHorse_EndGolferTurn(int nPlayer) {
+static void GameModeSkillZoneHorse_EndGolferTurn(int nPlayer) {
     if (gReplayData.bF10) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
     } else {
@@ -174,7 +174,7 @@ void GameModeSkillZoneHorse_EndGolferTurn(int nPlayer) {
 // ring (a comment per ring). A shot off the targets takes a letter and ends the lead when there is
 // one (text 0xCE, a comment per letter count 1..5); without one it does nothing. Rings, bullseyes
 // and the shot multiplier (nDBC) play their sounds and ball effects.
-void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
+static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
     s32 nSurface;
     s8 nTarget;
     s32 nRing;
@@ -365,7 +365,7 @@ void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
 // unmatched and the lead ends (comment 0x23 or 0x24). While there is a leader the golfer is aimed
 // at the leader's target (Player.nTarget, SetCup_AlignGolfer); with none, only before their first
 // shot, at their own target.
-void GameModeSkillZoneHorse_SetupNextGolfer(void) {
+static void GameModeSkillZoneHorse_SetupNextGolfer(void) {
     int i;
     gHorseShotClockOut = 0;
     GameModeSkillZoneBase_ClearPerShotData();
@@ -393,21 +393,21 @@ void GameModeSkillZoneHorse_SetupNextGolfer(void) {
 
 // Hole start (pfnLoadHole): the targets sorted nearest the tee first (SortCupsByDistanceFromTee),
 // then ClearPerHoleData.
-void GameModeSkillZoneHorse_LoadHole(void) {
+static void GameModeSkillZoneHorse_LoadHole(void) {
     GameModeSkillZoneBase_SortCupsByDistanceFromTee();
     GameModeSkillZoneHorse_ClearPerHoleData();
 }
 
 // The hole restarts (pfnRestartHole, GM_RestartHole): the lead cleared (ClearPerHoleData) and
 // player 0 given the default aim.
-void GameModeSkillZoneHorse_RestartHole(void) {
+static void GameModeSkillZoneHorse_RestartHole(void) {
     GameModeSkillZoneHorse_ClearPerHoleData();
     AI_DefaultTarget(0);
 }
 
 // The shared per-hole clear (GameModeSkillZoneBase_ClearPerHoleData), then no leader: gHorseLeader
 // and gHorseLeaderRing 5, gHorseLeaderTarget 0, gHorseLastShotExceeded clear.
-void GameModeSkillZoneHorse_ClearPerHoleData(void) {
+static void GameModeSkillZoneHorse_ClearPerHoleData(void) {
     GameModeSkillZoneBase_ClearPerHoleData();
     gHorseLeader = 5;
     gHorseLeaderRing = 5;
@@ -417,25 +417,25 @@ void GameModeSkillZoneHorse_ClearPerHoleData(void) {
 
 // Every frame of the swing state (pfnSwingUpdate): once the swing has begun (SwingData.nState not
 // SW_IDLE_SWING), UI message 0x36 (no value) is sent.
-void GameModeSkillZoneHorse_UpdateSwingUI(int nPlayer) {
+static void GameModeSkillZoneHorse_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != 0) {
         GameMsg_Send(0x36);
     }
 }
 
 // The game is over once its one hole is: always 1.
-u8 GameModeSkillZoneHorse_GameFinished(u8 bCheck) {
+static u8 GameModeSkillZoneHorse_GameFinished(u8 bCheck) {
     return 1;
 }
 
 // The ball went out of bounds (pfnBallOOB): the shot is scored as usual (CheckShotAwards).
-void GameModeSkillZoneHorse_BallOOB(int nPlayer) {
+static void GameModeSkillZoneHorse_BallOOB(int nPlayer) {
     GameModeSkillZoneHorse_CheckShotAwards(nPlayer);
 }
 
 // The hole (and so the game) is over once at most one player is still in (fewer than 5 letters,
 // nHorseLetters): 1, else 0. nPlayer and bCheck are not used.
-s32 GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck) {
+static s32 GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     s32 n = 0;
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -449,7 +449,7 @@ s32 GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck) {
 // Aim at the previous target (pfnPickPrevTarget, a re-plan), only without a leader
 // (GameModeSkillZoneBase_PickPrevTarget); with one, the player's target (the leader's) is set
 // again. Always 1.
-u8 GameModeSkillZoneHorse_PickPrevTarget(int nPlayer) {
+static u8 GameModeSkillZoneHorse_PickPrevTarget(int nPlayer) {
     if (gHorseLeader == 5) {
         GameModeSkillZoneBase_PickPrevTarget(nPlayer);
     } else {
@@ -461,7 +461,7 @@ u8 GameModeSkillZoneHorse_PickPrevTarget(int nPlayer) {
 // Aim at the next target (pfnPickTarget, a re-plan), only without a leader
 // (GameModeSkillZoneBase_PickTarget); with one, the player's target (the leader's) is set again.
 // Always 1.
-u8 GameModeSkillZoneHorse_PickTarget(int nPlayer) {
+static u8 GameModeSkillZoneHorse_PickTarget(int nPlayer) {
     if (gHorseLeader == 5) {
         GameModeSkillZoneBase_PickTarget(nPlayer);
     } else {
@@ -481,7 +481,7 @@ s8 GameModeSkillZoneHorse_GetCurrentLeaderRing(void) {
 
 // The ball was hit (pfnHitBall): the shot clock is switched off (-1), its ticking stopped and
 // gHorseLastShotExceeded cleared.
-void GameModeSkillZoneHorse_HitBall(int nPlayer) {
+static void GameModeSkillZoneHorse_HitBall(int nPlayer) {
     GameModeSkillZoneCapture_SetShotClock(-1);
     Gaud_StopShotClock();
     gHorseLastShotExceeded = 0;
@@ -512,7 +512,7 @@ void GameModeSkillZoneHorse_ShotClockOut(void) {
 // End of the game (pfnEndGame): the game counts as won in the bio (EASBio_SetCurrentGameWon); each
 // player still in (fewer than 5 letters) is paid their winnings (nSkillZonePoints,
 // GM_Earnings_AwardMoney), the others lose theirs (nSkillZonePoints 0).
-void GameModeSkillZoneHorse_EndGame(void) {
+static void GameModeSkillZoneHorse_EndGame(void) {
     int i;
     EASBio_SetCurrentGameWon(1);
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -526,7 +526,7 @@ void GameModeSkillZoneHorse_EndGame(void) {
 
 // The points for landing on surface nSurface: the n10 of its gEarningsTable.aMini row (the last of
 // the 20 rows with that id), 0 when no row has it.
-void GameModeSkillZoneHorse_GetIDScore(s32 nSurface, s32* pPoints) {
+static void GameModeSkillZoneHorse_GetIDScore(s32 nSurface, s32* pPoints) {
     int i;
     *pPoints = 0;
     for (i = 0; i < 20; i++) {
@@ -544,7 +544,7 @@ s32 GameModeSkillZoneHorse_GetLastShotExceeded(void) {
 
 // Which marker model target nTarget shows (pfnGreenType, GoDynObj.c): with a leader, 1 for every
 // target but the leader's; 0 for the leader's and for all when there is none. nPlayer is not used.
-s32 GameModeSkillZoneHorse_GreenType(int nPlayer, int nTarget) {
+static s32 GameModeSkillZoneHorse_GreenType(int nPlayer, int nTarget) {
     if (gHorseLeader == 5 || nTarget == gHorseLeaderTarget) {
         return 0;
     }

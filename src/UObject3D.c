@@ -6,15 +6,18 @@
 #include "dynobj.h"
 #include "core/startup.h"
 
-void fn_80045E3C(int a);
-void fn_80045E40(BufferPoolBlock* pBlock);
-void fn_80045E60(BufferPoolBlock* pBlock);
-BufferPoolBlock* fn_80045E80(void);
-void fn_80045EA0(BufferPoolBlock* pBlock);
-void fn_80045EC0(BufferPoolBlock* pBlock);
-void fn_80045F14(BufferPoolBlock* pBlock);
-BufferPoolBlock* fn_80045F18(void);
-void fn_80045F38(BufferPoolBlock* pBlock);
+static int UObjMesh_GetNumChildren(UObjMesh* pMesh);
+static UObjMesh* UObjMesh_GetChild(UObjMesh* pMesh, int i);
+static UObjMesh* UObjModelRoot_GetMesh(UObjModelRoot* pRoot);
+static void fn_80045E3C(int a);
+static void fn_80045E40(BufferPoolBlock* pBlock);
+static void fn_80045E60(BufferPoolBlock* pBlock);
+static BufferPoolBlock* fn_80045E80(void);
+static void fn_80045EA0(BufferPoolBlock* pBlock);
+static void fn_80045EC0(BufferPoolBlock* pBlock);
+static void fn_80045F14(BufferPoolBlock* pBlock);
+static BufferPoolBlock* fn_80045F18(void);
+static void fn_80045F38(BufferPoolBlock* pBlock);
 
 BufferPoolBlock* lbl_80281D98;      // the block holding the display list
 
@@ -43,11 +46,11 @@ UObjModel* fn_80045D80(u8* pData) {
 
     pModel = Circular_MemAllocFunc(sizeof(UObjModel), MEMTYPE_LOW, 0x80, "UObject3D.c", 506);
     pModel->p10 = fn_800073B4(pData, 0);
-    pGroup = fn_80045F5C(fn_80045F6C(pModel->p10), 0);
-    nLods = fn_80045F50(pGroup);
+    pGroup = UObjMesh_GetChild(UObjModelRoot_GetMesh(pModel->p10), 0);
+    nLods = UObjMesh_GetNumChildren(pGroup);
     for (i = 0; i < 3; i++) {
         if (nLods > i) {
-            pModel->apLod[i] = fn_80045F5C(pGroup, i);
+            pModel->apLod[i] = UObjMesh_GetChild(pGroup, i);
         } else {
             pModel->apLod[i] = NULL;
         }
@@ -57,29 +60,29 @@ UObjModel* fn_80045D80(u8* pData) {
 }
 
 // fn_80045D18 passes 0; the GameCube version does nothing here.
-void fn_80045E3C(int a) {
+static void fn_80045E3C(int a) {
 }
 
-void fn_80045E40(BufferPoolBlock* pBlock) {
+static void fn_80045E40(BufferPoolBlock* pBlock) {
     fn_80045EC0(pBlock);
 }
 
-void fn_80045E60(BufferPoolBlock* pBlock) {
+static void fn_80045E60(BufferPoolBlock* pBlock) {
     fn_80045F14(pBlock);
 }
 
-BufferPoolBlock* fn_80045E80(void) {
+static BufferPoolBlock* fn_80045E80(void) {
     return fn_80045F18();
 }
 
-void fn_80045EA0(BufferPoolBlock* pBlock) {
+static void fn_80045EA0(BufferPoolBlock* pBlock) {
     fn_80045F38(pBlock);
 }
 
 // Records RenderState_Apply's GX commands (the renderer state groups that changed) as a display list in
 // the block,
 // and keeps the list's size in u1000, which also marks the block as in use.
-void fn_80045EC0(BufferPoolBlock* pBlock) {
+static void fn_80045EC0(BufferPoolBlock* pBlock) {
     DCInvalidateRange(pBlock->unk0, sizeof(pBlock->unk0));
     GXBeginDisplayList(pBlock->unk0, sizeof(pBlock->unk0));
     RenderState_Apply();
@@ -87,28 +90,31 @@ void fn_80045EC0(BufferPoolBlock* pBlock) {
     DCFlushRange(pBlock->unk0, pBlock->u1000);
 }
 
-void fn_80045F14(BufferPoolBlock* pBlock) {
+static void fn_80045F14(BufferPoolBlock* pBlock) {
 }
 
-BufferPoolBlock* fn_80045F18(void) {
+static BufferPoolBlock* fn_80045F18(void) {
     return BufferPool_GetFreeBlock();
 }
 
 // Frees the block: a zero size marks it unused.
-void fn_80045F38(BufferPoolBlock* pBlock) {
+static void fn_80045F38(BufferPoolBlock* pBlock) {
     if (pBlock->u1000 != 0) {
         pBlock->u1000 = 0;
     }
 }
 
-int fn_80045F50(UObjMesh* pMesh) {
+// How many child meshes pMesh has.
+static int UObjMesh_GetNumChildren(UObjMesh* pMesh) {
     return pMesh->pInfo->n0;
 }
 
-UObjMesh* fn_80045F5C(UObjMesh* pMesh, int i) {
+// pMesh's child mesh i.
+static UObjMesh* UObjMesh_GetChild(UObjMesh* pMesh, int i) {
     return pMesh->ppChildren[i];
 }
 
-UObjMesh* fn_80045F6C(UObjModelRoot* pRoot) {
+// The root's mesh.
+static UObjMesh* UObjModelRoot_GetMesh(UObjModelRoot* pRoot) {
     return pRoot->pMesh;
 }

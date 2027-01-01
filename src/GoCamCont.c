@@ -10,12 +10,12 @@
 #include "unsorted/cull.h"
 #include "core/gameaudio.h"
 
-u8   CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin);
-u8   CameraController_HideGolfer(int nPlayer, int nView);
-void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount);
-void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void CameraController_ShakeCamera(View* pView);
-void CameraController_ComputeCurrentSideVector(View* pView);
+static u8   CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin);
+static u8   CameraController_HideGolfer(int nPlayer, int nView);
+static void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount);
+static void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void CameraController_ShakeCamera(View* pView);
+static void CameraController_ComputeCurrentSideVector(View* pView);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802836E8), before the 0.0f CameraController_InitOneCamera uses first; its body is unknown.
@@ -348,7 +348,7 @@ static f32 GoCamCont_StrippedFn2(f32 x) {
 }
 
 // pPos is on the player's screen, at least fMargin in from every edge.
-u8 CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin) {
+static u8 CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin) {
     f32 fX;
     f32 fY;
     f32 fZ;
@@ -402,7 +402,7 @@ int CameraController_GetClippedShadow(void) {
 // the golfer (bShowGolfer 0) and neither does the next shot it blends to (unless interp type 5), or the
 // camera is in mode 15 or 16 and GolfCamera_IsGolferDoneAnimating holds; with no shot, only in the
 // green camera (CAMMODE_GREEN).
-u8 CameraController_HideGolfer(int nPlayer, int nView) {
+static u8 CameraController_HideGolfer(int nPlayer, int nView) {
     View* pView;
 
     if (gPlayers[nPlayer].nView[0] == nView && ViewController_GetActivePlayerNumber(nView) == nPlayer) {
@@ -658,7 +658,7 @@ void CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut) {
 
 // The view's side vector vSide: square to its flat look direction (vOrigin to vLookPoint) and
 // turned about that direction by the script's roll fRoll (0 without a shot).
-void CameraController_ComputeCurrentSideVector(View* pView) {
+static void CameraController_ComputeCurrentSideVector(View* pView) {
     f32 vDir[4];
     f32 vUp[4] = {0.0f, 1.0f, 0.0f, 0.0f};
     f32 vSide[4];
@@ -684,7 +684,7 @@ void CameraController_ComputeCurrentSideVector(View* pView) {
 
 // Shakes the camera: moves its position a random amount, up to half the shake strength (the
 // script's fShakeAmount, CameraController_SetShakeAmount) each way.
-void CameraController_ShakeCamera(View* pView) {
+static void CameraController_ShakeCamera(View* pView) {
     pView->vOrigin[0] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
     pView->vOrigin[1] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
     pView->vOrigin[2] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
@@ -692,7 +692,7 @@ void CameraController_ShakeCamera(View* pView) {
 
 // Starts a camera shake lasting fTime (the script's fShakeTime, counted down by
 // CameraController_Idle) at strength fAmount (fShakeAmount).
-void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount) {
+static void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount) {
     pView->script.fShakeTime = fTime;
     pView->script.fShakeAmount = fAmount;
 }
@@ -746,7 +746,7 @@ u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32*
 }
 
 // a - b into out, three floats; the same helper as Ball.c's Ball_Vec3Sub.
-asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

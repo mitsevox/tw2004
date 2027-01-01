@@ -24,17 +24,17 @@ u8  lbl_80281B8D;                      // copy the frame's colour, not only its 
 u8  lbl_80281B8C;                      // cleared when a frame ends, set when the viewport is set
 s32 lbl_80281B88;
 
-void fn_80006A98(void);
-void fn_80006B4C(void);
-void fn_800073A8(void);
+static void fn_80006A98(void);
+static void fn_80006B4C(void);
+static void fn_800073A8(void);
 
-void fn_800067E4(GXRenderModeObj* pMode);
-void fn_80006DD0(void);
-void fn_80006DF4(void);
-void fn_80006E78(u32 nRetrace);
-void fn_80006EC8(void);
-void fn_80007160(void);
-void fn_80007264(f32* pGamma);
+static void fn_800067E4(GXRenderModeObj* pMode);
+static void fn_80006DD0(void);
+static void fn_80006DF4(void);
+static void fn_80006E78(u32 nRetrace);
+static void fn_80006EC8(void);
+static void fn_80007160(void);
+static void fn_80007264(f32* pGamma);
 
 // Resets the console with OSResetSystem's arguments, unless a memory card is busy. With
 // bOnRelease, only once the reset button has been pressed and let go again.
@@ -66,7 +66,7 @@ void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu) {
 
 // Picks the video mode: pMode if given, else the interlaced mode for the console's TV format,
 // 512 pixels wide with 16 lines of overscan.
-void fn_800067E4(GXRenderModeObj* pMode) {
+static void fn_800067E4(GXRenderModeObj* pMode) {
     if (pMode != NULL) {
         lbl_801A2464 = *pMode;
         return;
@@ -91,7 +91,7 @@ void fn_800067E4(GXRenderModeObj* pMode) {
 
 // Takes the image buffer from the bottom of the arena (both buffer slots share it: YUV, two bytes a
 // pixel, rows rounded up to 16 pixels) and gives it to the disc-error screens.
-void fn_80006A98(void) {
+static void fn_80006A98(void) {
     void* pLo;
     u32 uSize;
     u32 uArg;
@@ -113,7 +113,7 @@ void fn_80006A98(void) {
 
 // Starts GX: its FIFO from the arena, sixteen 32 KB texture cache regions, the viewport, the frame
 // copy for the video mode, and the pixel format (16 bits with anti-aliasing, else 24).
-void fn_80006B4C(void) {
+static void fn_80006B4C(void) {
     GXColor cClear = {0, 0, 0, 0};
     f32 aGamma[4] = {1.0f, 1.0f, 1.0f, 0.0f};
     void* pLo;
@@ -152,7 +152,7 @@ void fn_80006B4C(void) {
 }
 
 // Clears the frame sync: no break points queued, the GPU not waited on.
-void fn_80006DD0(void) {
+static void fn_80006DD0(void) {
     lbl_801A2350.bBusy = 0;
     lbl_801A2350.nPending = 0;
     lbl_801A2350.nNext = 0;
@@ -161,7 +161,7 @@ void fn_80006DD0(void) {
 }
 
 // Moves the GPU on to the next queued break point, or lets it run and ends the wait.
-void fn_80006DF4(void) {
+static void fn_80006DF4(void) {
     void* pBreak;
 
     if (lbl_801A2350.nPending) {
@@ -178,7 +178,7 @@ void fn_80006DF4(void) {
 }
 
 // VI's post-retrace callback: after a break point was hit, move on to the next one.
-void fn_80006E78(u32 nRetrace) {        // nRetrace: VI's retrace count, unused
+static void fn_80006E78(u32 nRetrace) {        // nRetrace: VI's retrace count, unused
     if (lbl_801A2350.bBreak) {
         lbl_801A2350.n11++;
         fn_80006DF4();
@@ -187,7 +187,7 @@ void fn_80006E78(u32 nRetrace) {        // nRetrace: VI's retrace count, unused
 }
 
 // GX's break-point callback.
-void fn_80006EC8(void) {
+static void fn_80006EC8(void) {
     lbl_801A2350.bBreak = 1;
 }
 
@@ -244,7 +244,7 @@ void fn_800070DC(void) {
 }
 
 // Clears an image buffer to black (YUV 16, 128), through its uncached address.
-void fn_800070F4(void* pBuf) {
+static void fn_800070F4(void* pBuf) {
     u32* p;
     u32 n;
 
@@ -255,7 +255,7 @@ void fn_800070F4(void* pBuf) {
 }
 
 // Clears both image buffers to black, then copies the frame (EFB) into each.
-void fn_80007160(void) {
+static void fn_80007160(void) {
     fn_800070F4(lbl_80281BA4[0]);
     if (lbl_80281BA4[0] != lbl_80281BA4[1]) {
         fn_800070F4(lbl_80281BA4[1]);
@@ -303,7 +303,7 @@ void Displ_EndFrameEmpty(void) {
 
 // Picks the frame copy's gamma from the average of three values: 1.0 below 1.7, 1.7 up to 2.2,
 // else 2.2 (GX's gamma 0, 1, 2).
-void fn_80007264(f32* pGamma) {
+static void fn_80007264(f32* pGamma) {
     int eGamma;
     f32 fAvg;
 
@@ -350,6 +350,6 @@ void Displ_DisableInterrupts(void) {
 }
 
 // Resets the FIFO high-water mark (fn_800124CC raises it).
-void fn_800073A8(void) {
+static void fn_800073A8(void) {
     lbl_80281B9C = 0;
 }

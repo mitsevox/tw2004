@@ -29,14 +29,14 @@ u8   gHoleContestDecided;           // the contest on this hole is decided (Hole
 u8   gHoleContestWon;               // a contest has a winner this round (HoleContest_RankResults), or
                                     // the hole in one was made
 
-u8   HoleContest_RoundHasContests(void);
-void HoleContest_DrawHoles(void);
-void HoleContest_RankResults(void);
+static u8   HoleContest_RoundHasContests(void);
+static void HoleContest_DrawHoles(void);
+static void HoleContest_RankResults(void);
 
 // A new round of hole contests (HoleContest_InitForHole on the round's first hole): no contest
 // holes and nothing won yet; when the round has contests (HoleContest_RoundHasContests) the holes
 // are drawn (HoleContest_DrawHoles).
-void HoleContest_NewRound(void) {
+static void HoleContest_NewRound(void) {
     gHoleContestLongestDriveHole = -1;
     gHoleContestClosestToPinHole = -1;
     gHoleContestHoleInOneHole = -1;
@@ -50,7 +50,7 @@ void HoleContest_NewRound(void) {
 // Whether this round has hole contests: no mulligans, more than one player, a full round of golf,
 // gSession.bDemo clear, no Play Now challenge running (PlayNow_IsChallengeRunning) or calendar flag
 // (PlayNow_GetCalendarFlag), and game mode 0 (stroke play), 1 (match play) or 2 (skins).
-u8 HoleContest_RoundHasContests(void) {
+static u8 HoleContest_RoundHasContests(void) {
     if (gpGame->nMulligans != GM_MULLIGANS_NONE) return 0;
     if (gSession.nNumPlayers == 1) return 0;
     if (!GM_FullRoundOfGolf()) return 0;
@@ -68,7 +68,7 @@ u8 HoleContest_RoundHasContests(void) {
 // longest drive on a par 4 or 5 whose course data allows it (GM_GetHoleIndexDrivingSideGame);
 // closest to the pin on a par 3; and one round in five (20 in 100) the hole-in-one prize on
 // another par 3. A contest with no hole that fits gets -1.
-void HoleContest_DrawHoles(void) {
+static void HoleContest_DrawHoles(void) {
     u8 bFound;
     int i;
 
@@ -257,7 +257,7 @@ void HoleContest_PlayerTookShot(int nPlayer) {
 // hole-in-one prize hole.
 // fake match: the (u32) casts on the player index; with a signed index the compiler walks one
 // pointer instead of keeping the array start and the offset apart (see GoTerrain Ter_DrawPatchPass).
-void HoleContest_RankResults(void) {
+static void HoleContest_RankResults(void) {
     s32 aRank[5];               // per player: the place in the table, -1 not placed yet
     char szName[32];
     int nRank;

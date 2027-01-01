@@ -12,14 +12,14 @@
 PictFile* (*gpfnMadRead)(void* pArg);   // reads the movie's next MAD file (MAD_SetReadCallback)
 void* gpMadReadArg;             // what the read function is given
 
-u32 MAD_GetFileKind(PictFile* pFile);
-void MAD_FreeFile(PictFile* pFile);
-void MAD_AddFrameToList(PictFrame** apList, PictFrame* pFrame);
-PictFile* MAD_ReadNextFile(MadDecoder* p);
-PictFrame* MAD_TakeReferenceFrame(MadDecoder* p);
-PictFrame* MAD_TakeFrameFromList(PictFrame** apList);
-PictFrame* MAD_TakeOutputFrame(MadDecoder* p);
-void MAD_RemoveFrameFromLists(MadDecoder* p, PictFrame* pFrame);
+static u32 MAD_GetFileKind(PictFile* pFile);
+static void MAD_FreeFile(PictFile* pFile);
+static void MAD_AddFrameToList(PictFrame** apList, PictFrame* pFrame);
+static PictFile* MAD_ReadNextFile(MadDecoder* p);
+static PictFrame* MAD_TakeReferenceFrame(MadDecoder* p);
+static PictFrame* MAD_TakeFrameFromList(PictFrame** apList);
+static PictFrame* MAD_TakeOutputFrame(MadDecoder* p);
+static void MAD_RemoveFrameFromLists(MadDecoder* p, PictFrame* pFrame);
 
 // Sets the function (and the argument it is given) that MAD_ReadNextFile takes the movie's MAD
 // files from; LLPict_Gc.c's movie set-up passes it on (Pict_OpenMovie).
@@ -30,7 +30,7 @@ void MAD_SetReadCallback(PictFile* (*pfnRead)(void* pArg), void* pArg) {
 
 // Allocates frame pFrame's pixels for an nWidth x nHeight picture: the Y plane and the quarter-size
 // U and V planes after it (3/2 bytes a pixel), with no references yet.
-void MAD_AllocFrame(PictFrame* pFrame, int nWidth, int nHeight) {
+static void MAD_AllocFrame(PictFrame* pFrame, int nWidth, int nHeight) {
     pFrame->nRefs = 0;
     pFrame->pPixels = Circular_MemAllocFunc((u32)(nHeight * nWidth * 3) >> 1, MEMTYPE_HIGH, 32,
                                             "rcmp_mad_codec.c", 79);
@@ -40,7 +40,7 @@ void MAD_AllocFrame(PictFrame* pFrame, int nWidth, int nHeight) {
 
 // Frees frame pFrame's pixels, when it has any (the frame itself belongs to the decoder's block of
 // six).
-void MAD_FreeFrame(PictFrame* pFrame) {
+static void MAD_FreeFrame(PictFrame* pFrame) {
     if (pFrame->pPixels != NULL) {
         Circular_MemFreeFunc(pFrame->pPixels);
         pFrame->pPixels = NULL;
@@ -87,7 +87,7 @@ void MAD_CloseDecoder(MadDecoder* p) {
 // (pLast). A 'MADk' or 'MADm' frame becomes the new reference (the old one is released); a 'MADe'
 // frame is only handed out. NULL when there is no free frame, no reference for a coded frame, or
 // the kind is unknown.
-PictFrame* MAD_DecodeFrame(MadDecoder* p, PictFile* pFile) {
+static PictFrame* MAD_DecodeFrame(MadDecoder* p, PictFile* pFile) {
     PictFrame* pFrame;
     u8* pRefY;
     u8* pRefU;
@@ -154,7 +154,7 @@ PictFrame* MAD_DecodeFrame(MadDecoder* p, PictFile* pFile) {
 }
 
 // The file's kind ('MADk', 'MADm' or 'MADe'); no file counts as a key frame.
-u32 MAD_GetFileKind(PictFile* pFile) {
+static u32 MAD_GetFileKind(PictFile* pFile) {
     if (pFile != NULL) {
         return pFile->uMagic;
     }
@@ -196,7 +196,7 @@ PictFrame* MAD_GetNextFrame(MadDecoder* p, PictFile* pFile) {
     return pOut;
 }
 
-void MAD_FreeFile(PictFile* pFile) {
+static void MAD_FreeFile(PictFile* pFile) {
     if (pFile != NULL) {
         Circular_MemFreeFunc(pFile);
     }
@@ -204,7 +204,7 @@ void MAD_FreeFile(PictFile* pFile) {
 
 // Puts pFrame in the first empty slot of a six-slot frame list (the decoder's apFree or apUsed);
 // nothing when the list is full.
-void MAD_AddFrameToList(PictFrame** apList, PictFrame* pFrame) {
+static void MAD_AddFrameToList(PictFrame** apList, PictFrame* pFrame) {
     int i;
 
     for (i = 0; i < 6; i++) {
@@ -218,7 +218,7 @@ void MAD_AddFrameToList(PictFrame** apList, PictFrame* pFrame) {
 // The next MAD file from the read function (MAD_SetReadCallback), NULL when there is none; its rate
 // (uRate), width and height are swapped to big-endian and the decoder's file count goes up. The end
 // count (nEnd) is never set.
-PictFile* MAD_ReadNextFile(MadDecoder* p) {
+static PictFile* MAD_ReadNextFile(MadDecoder* p) {
     PictFile* pFile = gpfnMadRead(gpMadReadArg);
 
     if (pFile == NULL) {
@@ -243,7 +243,7 @@ PictFile* MAD_ReadNextFile(MadDecoder* p) {
 // A free frame moved to the used list with 2 references: one for whoever the frame is handed to,
 // one for its time as the reference frame (MAD_DecodeFrame, for 'MADk' and 'MADm'). NULL when none
 // is free.
-PictFrame* MAD_TakeReferenceFrame(MadDecoder* p) {
+static PictFrame* MAD_TakeReferenceFrame(MadDecoder* p) {
     PictFrame* pFrame = MAD_TakeFrameFromList(p->apFree);
 
     if (pFrame == NULL) {
@@ -255,7 +255,7 @@ PictFrame* MAD_TakeReferenceFrame(MadDecoder* p) {
 }
 
 // Takes the first frame out of a six-slot frame list; NULL when the list is empty.
-PictFrame* MAD_TakeFrameFromList(PictFrame** apList) {
+static PictFrame* MAD_TakeFrameFromList(PictFrame** apList) {
     PictFrame* pFrame;
     int i;
 
@@ -271,7 +271,7 @@ PictFrame* MAD_TakeFrameFromList(PictFrame** apList) {
 
 // A free frame moved to the used list with 1 reference, for a 'MADe' frame that is handed out and
 // never becomes the reference (MAD_DecodeFrame). NULL when none is free.
-PictFrame* MAD_TakeOutputFrame(MadDecoder* p) {
+static PictFrame* MAD_TakeOutputFrame(MadDecoder* p) {
     PictFrame* pFrame = MAD_TakeFrameFromList(p->apFree);
 
     if (pFrame == NULL) {
@@ -293,7 +293,7 @@ void MAD_ReleaseFrame(MadDecoder* p, PictFrame* pFrame) {
 }
 
 // Take pFrame out of both lists.
-void MAD_RemoveFrameFromLists(MadDecoder* p, PictFrame* pFrame) {
+static void MAD_RemoveFrameFromLists(MadDecoder* p, PictFrame* pFrame) {
     int i;
 
     for (i = 0; i < 6; i++) {

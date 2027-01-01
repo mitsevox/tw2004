@@ -30,13 +30,13 @@ SwapField gSitDevResponseSwap[4] = {
 SitDevHeader* gpSitDevScripts;    // the loaded scripts' header; NULL until the first load and
                                    // again after SitDev_vCloseModule
 
-void SitDev_BeginLoadScripts(void);
+static void SitDev_BeginLoadScripts(void);
 
 // ---- scripts -------------------------------------------------------------------------------
 
-void SitDev_SwapHeader(void);
-void SitDev_BindHeader(SitDevHeader* pScripts);
-void SitDev_SwapTables(void);
+static void SitDev_SwapHeader(void);
+static void SitDev_BindHeader(SitDevHeader* pScripts);
+static void SitDev_SwapTables(void);
 
 // The hole stream's 'sscr' object handler (SitDev_vRegisterStreamClients). Keeps the object
 // (SitDevData.pCC, freed at round end); the first time, takes its data as the scripts' header
@@ -58,13 +58,13 @@ void SitDev_LoadScripts(TStreamData* pObject) {
 }
 
 // Empty; SitDev_LoadScripts calls it first.
-void SitDev_BeginLoadScripts(void) {
+static void SitDev_BeginLoadScripts(void) {
 }
 
 // Turns the header's four table offsets (from the header's start) into pointers: the situations
 // (pSituations), the actions (pActions), the responses (pResponses) and the names (pNames, 16 bytes
 // each, state value 86).
-void SitDev_BindHeader(SitDevHeader* pScripts) {
+static void SitDev_BindHeader(SitDevHeader* pScripts) {
     pScripts->pSituations = (SitDevSituation*)((u8*)pScripts->pSituations + (uptr)pScripts);
     pScripts->pActions = (SitDevAction*)((u8*)pScripts->pActions + (uptr)pScripts);
     pScripts->pResponses = (SitDevResponse*)((u8*)pScripts->pResponses + (uptr)pScripts);
@@ -72,7 +72,7 @@ void SitDev_BindHeader(SitDevHeader* pScripts) {
 }
 
 // Byte-swaps the scripts' header (nine words, layout gSitDevHeaderSwap) in place.
-void SitDev_SwapHeader(void) {
+static void SitDev_SwapHeader(void) {
     void* pSrc = gpSitDevScripts;
     void* pDst = gpSitDevScripts;
     ByteSwap_Records(&pSrc, &pDst, gSitDevHeaderSwap, 9, 1);
@@ -82,7 +82,7 @@ void SitDev_SwapHeader(void) {
 // responses (pResponses) by their layouts (gSitDevSituationSwap, gSitDevActionSwap,
 // gSitDevResponseSwap), and the pNames block. Then stores each situation's and response's b2
 // halfword back as its two bit-fields (the low 11 bits and the top 5).
-void SitDev_SwapTables(void) {
+static void SitDev_SwapTables(void) {
     void* pSrc;
     void* pDst;
     SitDevSituation* pEntry;

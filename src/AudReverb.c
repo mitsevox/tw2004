@@ -11,9 +11,9 @@
 #include "core/audcontainers.h"
 #include "core/audtrack.h"
 
-void* Rvb_FxAlloc(u32 uSize);
-void Rvb_FxFree(void* p);
-void Rvb_SetMode(s8 nMode);
+static void* Rvb_FxAlloc(u32 uSize);
+static void Rvb_FxFree(void* p);
+static void Rvb_SetMode(s8 nMode);
 
 #define RVB_FX_MEMORY_SIZE      0x20000 // the effect memory: 128 KB
 #define RVB_FX_MEMORY_ALIGN     4       // every block's alignment in the effect memory
@@ -34,18 +34,18 @@ u8* gRvbFxMemory;                       // the effect memory's 128 KB buffer
 
 // The effects library's allocator hook (AXFXSetHooks): uSize bytes of the effect memory, which
 // Rvb_SetMode starts over at each change.
-void* Rvb_FxAlloc(u32 uSize) {
+static void* Rvb_FxAlloc(u32 uSize) {
     return AudMemStack_AllocTop(&gRvbMemStack, uSize);
 }
 
 // The effects library's free hook: empty, as the effect memory is never freed piecemeal.
-void Rvb_FxFree(void* p) {
+static void Rvb_FxFree(void* p) {
 }
 
 // Switches the aux A effect to nMode: 1 the delay, 0 the 2.5 s reverb, 2 the 4 s reverb. Nothing
 // when it is already in nMode; otherwise the effect memory starts over and the new effect is set up
 // and installed (only if its set-up succeeded) with interrupts off.
-void Rvb_SetMode(s8 nMode) {
+static void Rvb_SetMode(s8 nMode) {
     AXFX_REVERBHI* pReverb;
     int bEnabled;
     int bOk;

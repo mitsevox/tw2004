@@ -24,23 +24,23 @@
 #include "game/modes/ladder.h"
 
 // This file's functions.
-void FE_CharBios_FreeStreamMemory(void);
-void FE_Manager_FreeStreamMemory(void);
-void FE_CharBios_LoadBIOfromStream(TStreamData* pObject);
-void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath);
-void FE_MakeBioMoviePath(char* pName, char* pPath);
-void FE_PreMovieSetup(void);
-void FE_PostMovieSetup(void);
-void FE_InitManager(void);
-void FE_CloseManager(void);
-void FE_CrAP_UpdateSaleInfo(int a, int b);
-u8   FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset);
-u8   FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset);
-u8   FE_CrAP_IsCrazyHat(CrAPAsset* pAsset);
-u8   FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset);
-void FE_MoveBackupsToARAM(void);
-void FE_RestoreBackupsFromARAM(void);
-u8   FE_IsHiddenAttribute(int nAttr);
+static void FE_CharBios_FreeStreamMemory(void);
+static void FE_Manager_FreeStreamMemory(void);
+static void FE_CharBios_LoadBIOfromStream(TStreamData* pObject);
+static void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath);
+static void FE_MakeBioMoviePath(char* pName, char* pPath);
+static void FE_PreMovieSetup(void);
+static void FE_PostMovieSetup(void);
+static void FE_InitManager(void);
+static void FE_CloseManager(void);
+static void FE_CrAP_UpdateSaleInfo(int a, int b);
+static u8   FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset);
+static u8   FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset);
+static u8   FE_CrAP_IsCrazyHat(CrAPAsset* pAsset);
+static u8   FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset);
+static void FE_MoveBackupsToARAM(void);
+static void FE_RestoreBackupsFromARAM(void);
+static u8   FE_IsHiddenAttribute(int nAttr);
 
 FEState gFEState;               // the front end's state: player slots, backup rows, the movie queue
 FEProfile* gpFEProfile;         // the profile the menus work on (FE_InitManager .. FE_CloseManager)
@@ -89,7 +89,7 @@ void FE_vOpenONCE(void) {
 
 // Frees the golfers' bios (gpFEBios, the copy FE_CharBios_LoadBIOfromStream made), if there are
 // any.
-void FE_CharBios_FreeStreamMemory(void) {
+static void FE_CharBios_FreeStreamMemory(void) {
     if (gpFEBios != NULL) {
         Circular_MemFreeFunc(gpFEBios);
         gpFEBios = NULL;
@@ -97,7 +97,7 @@ void FE_CharBios_FreeStreamMemory(void) {
 }
 
 // Empty. Called only by FE_CloseManager, right after FE_CharBios_FreeStreamMemory.
-void FE_Manager_FreeStreamMemory(void) {
+static void FE_Manager_FreeStreamMemory(void) {
 }
 
 // Has the stream loader hand 'BIO ' objects (the golfers' bios) to FE_CharBios_LoadBIOfromStream.
@@ -120,7 +120,7 @@ void FE_CharBios_UnRegisterStreamClients(void) {
 
 // The 'BIO ' stream object's handler: copies its data (the golfers' bios, FEBio records) into a new
 // block, gpFEBios, and frees the object.
-void FE_CharBios_LoadBIOfromStream(TStreamData* pObject) {
+static void FE_CharBios_LoadBIOfromStream(TStreamData* pObject) {
     gpFEBios = Circular_MemAllocFunc(pObject->uSize, MEMTYPE_LOW, 32, "FE_Manager.c", 285);
     Mem_cpy(gpFEBios, pObject->pData, pObject->uSize);
     Circular_MemFreeFunc(pObject);
@@ -145,7 +145,7 @@ void FE_MakeMoviePath(char* pName, char* pPath) {
 }
 
 // A movie's path in a subfolder of the movies folder: "data/movies/<dir>/<name>.NGC".
-void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath) {
+static void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath) {
     sprintf(pPath, "data/movies/%s/%s.%s", pDir, pName, "NGC");
 }
 
@@ -155,7 +155,7 @@ void FE_MakeCameoMoviePath(char* pName, char* pPath) {
 }
 
 // A golfer's bio movie's path: "data/movies/bios/<name>.NGC" (FE_movieFade, for "bio<nn>").
-void FE_MakeBioMoviePath(char* pName, char* pPath) {
+static void FE_MakeBioMoviePath(char* pName, char* pPath) {
     FE_MakeMoviePathWithSubDir(pName, "bios", pPath);
 }
 
@@ -222,7 +222,7 @@ void FE_movieFade(void) {
 // Makes room before a movie plays (FE_movieFade): the menu golfers' streaming is stopped
 // (FE_StreamSetNextState(1), interrupted, waited for), the golfer cache cleared, and the pixel data
 // of the menus' texture banks freed (UI_FreeTxf2BankPixels).
-void FE_PreMovieSetup(void) {
+static void FE_PreMovieSetup(void) {
     FE_StreamSetNextState(1);
     FE_StreamInterruptState();
     FE_StreamWaitForState(1);
@@ -233,7 +233,7 @@ void FE_PreMovieSetup(void) {
 
 // After a movie (FE_movieFade): UI_RestoreAfterMovie (empty) and the menu golfers' textures set up again
 // (FE_InitGolferTextures).
-void FE_PostMovieSetup(void) {
+static void FE_PostMovieSetup(void) {
     UI_RestoreAfterMovie();
     FE_InitGolferTextures();
 }
@@ -295,7 +295,7 @@ void FE_vCloseModule(void) {
 // Allocates the profile the menus work on (gpFEProfile), cleared: slot 0, the slot's own profile
 // (not the working copy), n1 -1; clears every gUITxf2BankState entry and gUILoadingScreen
 // (bRunning, its picture); keeps the hashes of the logo textures "__LogoSquare" and "__LogoRect".
-void FE_InitManager(void) {
+static void FE_InitManager(void) {
     int i;
     gpFEProfile = Circular_MemAllocFunc(sizeof(FEProfile), MEMTYPE_LOW, 16, "FE_Manager.c", 1035);
     Mem_set(gpFEProfile, 0, sizeof(FEProfile));
@@ -321,7 +321,7 @@ void FE_InitManager(void) {
 // created golfer (gpSaveData[i].createdGolfer) copied over its golfer-table entry, keeping the
 // table's hidden attributes (FE_IsHiddenAttribute: aggression, IQ, speed) in both attribute
 // blocks. Then the bios (FE_CharBios_FreeStreamMemory) and the menus' profile (gpFEProfile) are freed.
-void FE_CloseManager(void) {
+static void FE_CloseManager(void) {
     int i;
     int j;
     int nGolfer;
@@ -478,7 +478,7 @@ int FE_GetSaleIDFromSaleCategory(int n) {
 // current profile (FE_CrAP_IsItemLocked) and have a level above 0. They go in gpFEProfile's
 // aSalePart, aSaleEntry and aSaleChoice (-1: none). The draws come from RANDOM_GAME, seeded with the
 // date; after them it is seeded from the clock (a new gSession.nSeed).
-void FE_CrAP_UpdateSaleInfo(int a, int b) {
+static void FE_CrAP_UpdateSaleInfo(int a, int b) {
     int aFound[3000];
     int aKinds[88];         // fake match: 4 are used; 88 gives the original's stack frame
     s32 nMonth;
@@ -851,7 +851,7 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
 }
 
 // Only part 10 (the face) has undesirable choices: scars, tattoos, acne, old age and make-up.
-u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
     switch (nPart) {
     case 10:
         if (stricmp(pAsset->szName, "Cheek Scar & Tat") == 0) {
@@ -930,7 +930,7 @@ void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 nPart, int nChance) {
 
 // The asset is named one of eight bright colours (White, Bright Red, Orange, Pink, Yellow, Green,
 // Purple, Blue).
-u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -962,7 +962,7 @@ u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
 }
 
 // Anything worn on the head but a plain hat (one worn backwards counts) or a visor.
-u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -977,7 +977,7 @@ u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
 }
 
 // The same test as FE_CrAP_IsCrazyHairColor.
-u8 FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -1351,7 +1351,7 @@ void FE_vExitUI(void) {
 
 // Moves the profile backups (gFEState.p658) out to ARAM (allocated once, kept in gFEBackupAramAddr)
 // and frees their main memory; nothing when they are not in main memory (FE_vCloseModule).
-void FE_MoveBackupsToARAM(void) {
+static void FE_MoveBackupsToARAM(void) {
     if (gFEState.p658 != NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
         if (gFEBackupAramAddr == 0) {
@@ -1366,7 +1366,7 @@ void FE_MoveBackupsToARAM(void) {
 // Gives the profile backups (gFEState.p658) main memory again, cleared, and copies them back from
 // ARAM if they were there, freeing the ARAM (FE_vInitModule). Nothing when they are already in main
 // memory.
-void FE_RestoreBackupsFromARAM(void) {
+static void FE_RestoreBackupsFromARAM(void) {
     if (gFEState.p658 == NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
         gFEState.p658 = Circular_MemAllocFunc(gFEBackupSize, MEMTYPE_LOW, 32, "FE_Manager.c", 2778);
@@ -1381,7 +1381,7 @@ void FE_RestoreBackupsFromARAM(void) {
 
 // Whether attribute nAttr is one of the hidden ones (ATTR_AGGRESSION, ATTR_IQ, ATTR_SPEED), which
 // FE_CloseManager keeps from the golfer table when it copies a created golfer in.
-u8 FE_IsHiddenAttribute(int nAttr) {
+static u8 FE_IsHiddenAttribute(int nAttr) {
     int bHidden = 0;
     if (nAttr == ATTR_AGGRESSION || nAttr == ATTR_IQ || nAttr == ATTR_SPEED) {
         bHidden = 1;
