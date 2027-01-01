@@ -798,7 +798,7 @@ typedef struct RenderState {
     s32  uSurfaceWrites;        // 0x0F4  }
     s32  nSurfacePixelFormat;   // 0x0F8  }
     s32  nClipMode;             // 0x0FC  GX_CLIP_*; GX_CLIP_ENABLE at reset
-    TexBank*  pTexBank;         // 0x100  } the texture of the next draw 
+    TexBank*  pTexBank;         // 0x100  } the texture of the next draw
     TexEntry* pTexEntry;        // 0x104  } (RenderState_SetBankTexture)
     struct GxTexture* pTexture; // 0x108  or this texture (RenderState_SetTexture)
     struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture): a

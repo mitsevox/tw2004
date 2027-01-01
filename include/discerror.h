@@ -38,7 +38,7 @@ extern u16*       gpDiscErrorFrameBuffer;  // the frame buffer
 extern u32        gDiscErrorFrameBufferSize; // its size in bytes
 
 void DiscError_Init(s32 nWidth, s32 nHeight, u32 uSize);  // set the frame buffer's size, measure the font
-void DiscError_SetFrameBuffer(void* pFrameBuffer);                  // set the frame buffer to draw into
+void DiscError_SetFrameBuffer(void* pFrameBuffer);     // set the frame buffer to draw into
 void DiscError_StoreFrameBuffer(void);                 // write the drawn screen back from the CPU cache
 void DiscError_DrawFrame(int nLines);                  // the box, nLines text rows high
 // Line nLine (from 1) of a message of nLines, centered on the screen; the lines are

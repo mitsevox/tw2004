@@ -421,7 +421,7 @@ void GxUtil_StopAlphaMask(void);
 u8   GxUtil_IsAlphaMaskOn(void);
 void GxUtil_SetAlphaMaskStage(u8 bConstantAlpha);
 
-// DepthField.c's textures: the half-size screen copy, and the two full-size image buffers (nothing
+// DepthField.c's textures: the half-size screen copy, and two of the full-size image buffer (nothing
 // draws with these two).
 extern GxTexture gDFScreenCopyTex;
 extern GxTexture gDFBufferTextures[2];
