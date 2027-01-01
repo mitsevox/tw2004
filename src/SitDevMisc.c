@@ -22,7 +22,7 @@ u8    gSitDevCupBevelFlag;      // the watched ball has lain on SURFACE_CUP_BEVE
 Ball* gSitDevBallThatWasHit;    // the watched ball, NULL for none
 u32   gSitDevBallHitTime;       // gSession.nFrameCount when it was struck
 
-s32 gSitDevPredictedEmotionSet[NUM_PLAYER_SLOTS]; // per player: response kind 13 set the predicted one
+s32 gSitDevPredictedEmotionSet[NUM_PLAYER_SLOTS]; // per player: response kind 13 set his predicted emotion
 s32 gSitDevEmotionSet[NUM_PLAYER_SLOTS]; // per player: 1 when response kind 12 set the shot's emotion
 
 // ---- the watched ball ----------------------------------------------------------------------

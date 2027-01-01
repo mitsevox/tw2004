@@ -2479,7 +2479,7 @@ void Character_InitNewClubAndShotType(int nPlayer) {
 }
 
 // Per shot kind, the clip key Character_SelectGameShotType sets with it.
-s32 gShotKindClipKeys[8] = { 8, 0, 6, 3, 2, 1, 10, 4 };
+s32 gShotKindClipKeys[SHOT_TYPES_MAX_e] = { 8, 0, 6, 3, 2, 1, 10, 4 };
 
 // Per club class, where the golfer stands from the ball (Character_SetupForShot): x back along
 // its root's x axis, y up, z back along its z axis (that offset turned round for a left-hander).

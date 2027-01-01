@@ -689,7 +689,8 @@ extern CharPool   gCharDynTexPool;
 extern Character* gCharacters[5];     // the characters made so far (Character_Add)
 extern s32        gNumCharacters;         // how many
 extern s32        gCharTexStreamedPlayer;         // the player Character_PrepareForRendering last marked (-1 at start)
-extern s32        gShotKindClipKeys[8];      // the clip key for each shot kind (Character_SelectGameShotType)
+extern s32        gShotKindClipKeys[SHOT_TYPES_MAX_e]; // the clip key for each shot kind
+                                            // (Character_SelectGameShotType)
 extern s32        gMaxBlendClips;         // set to 6 (4 in split screen) by Character_InitIG, 3 by Character_InitFE
 extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet makes of the 'CLB ' object: one, or one per
                                         // view in split screen (Character.pClubSet;

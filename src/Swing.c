@@ -172,16 +172,16 @@ f32 gSwingAttributeTable[3][27] = {
 
 // per shot kind, the weight of the stick's sideways offset in a putt's clubface
 // (SW_vGetClubDirection; only the putt's 0.03 is read)
-f32 gPuttXScale[8] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
+f32 gPuttXScale[SHOT_TYPES_MAX_e] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
 
 // per shot kind, the weight of the stick's sideways travel in the miss
 // (SW_vCalculateMishitAngle): 0.03 for a putt, 0.2 otherwise
-f32 gSwingXScale[8] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
+f32 gSwingXScale[SHOT_TYPES_MAX_e] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
 
 // per shot kind, seconds the backswing animation takes with the stick fully back
 // (SW_vStateBackSwing scales its time by the animation's backswing length over this): drive
 // 0.85, chip 0.5, pitch 0.8; other kinds are not read
-f32 gBackswingTime[8] = {0.0f, 0.85f, 0.5f, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f};
+f32 gBackswingTime[SHOT_TYPES_MAX_e] = {0.0f, 0.85f, 0.5f, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f};
 
 // the power boost display's colour per level (RGB; the fourth value is not read):
 // grey for levels 1..3, then redder, plain (half-bright) red from level 6 (uiObject.c

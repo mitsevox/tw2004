@@ -33,13 +33,13 @@ static u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower,
 // Physics_GetShotData's scaling, angles are in degrees.
 
 // Per shot kind: launch speed x, launch angle +, spin x.
-const f32 gKindSpeed[8] = {
+const f32 gKindSpeed[SHOT_TYPES_MAX_e] = {
     1.0f, 1.148f, 0.5f, 0.58f, 1.15f, 0.4f, 0.85f, 0.4f
 };
-const f32 gKindLoft[8] = {
+const f32 gKindLoft[SHOT_TYPES_MAX_e] = {
     0.0f, 0.0f, DEG(-4.0f), DEG(10.0f), DEG(-6.0f), DEG(17.0f), DEG(4.0f), DEG(26.0f)
 };
-const f32 gKindSpin[8] = {
+const f32 gKindSpin[SHOT_TYPES_MAX_e] = {
     1.0f, 1.0f, 1.0f, 1.0f, 1.5f, 0.01f, 1.0f, 1.0f
 };
 
@@ -1333,7 +1333,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         fRest = 0.5f;
     }
     if (fRest < 0.0f) {
-        if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == 4 ||
+        if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == CADDIE_SLOT ||
               (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect))) {
             fK = 1.0f - 2.0f * Misc_RandFuncf(RANDOM_GAME);
             fK -= 0.005f * Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
@@ -1700,7 +1700,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_Mat
     int nA, nB;
     f32 fPrev, fNow, fBack, fAngle, fS, fC;
     if (pSurface->nClass == SURFCLASS_TREE_e) {
-        if (gSimulating || gNoRandomRolls || pBall->nPlayer == 4 ||
+        if (gSimulating || gNoRandomRolls || pBall->nPlayer == CADDIE_SLOT ||
             (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
             r = 0;
         } else {

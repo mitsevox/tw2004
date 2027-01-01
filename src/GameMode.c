@@ -655,7 +655,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
 // started on surface 45. Where the animation would leave the golfer: never with no ground there,
 // out of bounds, on a surface without uFlags bit 0, in water, or on a slope steeper than
 // 0.1 with the ground more than 0.2 below the ball. In the demo of Pebble Beach's 18th
-// (SESSION_DEMO_PEBBLE_18) only when holed, from a shot off SURFACE_GREEN, or for outcomes 1 and 2.
+// (SESSION_DEMO_PEBBLE_18) only when holed, started on SURFACE_GREEN, or for outcomes 1 and 2.
 // Then: with bPlanReady only for outcome 2; always when GameEffects_IsGameBreakerOn says so or
 // animation 9 is playing; in a replay, when the character has a reaction (pReactionClip). Otherwise
 // by the outcome (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after

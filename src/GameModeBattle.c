@@ -11,8 +11,9 @@
 
 u32 gBattleStartBagMask[NUM_PLAYER_SLOTS]; // per player: the bag (golfer.uBagMask) at the round's start
 s32 gBattleStartClubCount[NUM_PLAYER_SLOTS]; // per player: how many clubs that bag held
-s32 gBattleClubLostThisHole[NUM_PLAYER_SLOTS] = {26, 26, 26, 26, 26}; // per player: the club taken after the
-                                                       // last hole (26 = none)
+s32 gBattleClubLostThisHole[NUM_PLAYER_SLOTS] = { // per player: the club taken
+    CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e       // after the last hole (CLUB_MAX_e: none)
+};
 s32 gBattleHoleWinner = 5;              // the player who won the last hole (5 = nobody)
 u8  gBattleShowClubAddRemove;           // the end of the hole offers the winner a club
 
@@ -78,7 +79,7 @@ static u8 GameModeBattle_GameFinished(u8 bCheck) {
 // nModePoints for it, one more nHolesWon, and they become the hole's winner (gBattleHoleWinner; 5
 // when the hole is halved). A won hole lets the winner take a club (gBattleShowClubAddRemove)
 // unless the match is now over. The clubs lost on the hole before are forgotten
-// (gBattleClubLostThisHole back to 26).
+// (gBattleClubLostThisHole back to CLUB_MAX_e).
 static void GameModeBattle_EndHole(void) {
     gBattleShowClubAddRemove = 0;
     gBattleHoleWinner = 5;
@@ -99,11 +100,11 @@ static void GameModeBattle_EndHole(void) {
     if (GameModeBattle_GameFinished(1)) {
         gBattleShowClubAddRemove = 0;
     }
-    gBattleClubLostThisHole[0] = 26;
-    gBattleClubLostThisHole[1] = 26;
-    gBattleClubLostThisHole[2] = 26;
-    gBattleClubLostThisHole[3] = 26;
-    gBattleClubLostThisHole[4] = 26;
+    gBattleClubLostThisHole[0] = CLUB_MAX_e;
+    gBattleClubLostThisHole[1] = CLUB_MAX_e;
+    gBattleClubLostThisHole[2] = CLUB_MAX_e;
+    gBattleClubLostThisHole[3] = CLUB_MAX_e;
+    gBattleClubLostThisHole[4] = CLUB_MAX_e;
 }
 
 // pfnEndGame, after a full round that is not a Play Now challenge: the winner is the player whose
@@ -174,7 +175,7 @@ static u8 GameModeBattle_ClubIsRequired(int nClub) {
 int GameModeBattle_NumRemovableClubsLeft(int nPlayer) {
     int i;
     int n = 0;
-    for (i = 0; i < 26; i++) {
+    for (i = 0; i < CLUB_MAX_e; i++) {
         if (Bag_HasClub(nPlayer, i) && !GameModeBattle_ClubIsRequired(i)) {
             n++;
         }
@@ -239,7 +240,7 @@ int GameModeBattle_CanAddClub(int nPlayer, int nClub) {
     return bCan;
 }
 
-// The club taken from nPlayer after the last hole (26 = none; GameModeBattle_EndHole clears it when
+// The club taken from nPlayer after the last hole (CLUB_MAX_e: none; GameModeBattle_EndHole clears it when
 // the next hole ends). The situation state (SitDevStateVector.c, value 93) reads it.
 s32 GameModeBattle_GetClubLostOnLastHole(int nPlayer) {
     return gBattleClubLostThisHole[nPlayer];
