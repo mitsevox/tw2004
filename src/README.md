@@ -49,11 +49,11 @@ see [Game modes](#game-modes).
 | Generated units | `AXComp.c` and `DSPCode.c` (SDK data) and the game's asset fragments are generated from your own `main.dol` at build time (`tools/build/gendata.py`), never committed (`docs/workflow.md` "Units generated from main.dol") |
 | *(... unverified)* | a file boundary that nothing proves: the functions there went to the neighbour the evidence favours, and the commit that moved them gives the evidence for and against (`docs/audit-process.md`, "Folds and other code moves") |
 
-In the file tables, **Name** says where the file name comes from: **EA** EA's own name in this binary (an assert or file string); **T6** / **T7** EA's file
-name in Tiger Woods 2006 / 2007, whose functions match these; **T03** / **T05** a source path in
-Tiger Woods 2003 / 2005 (EA's file string there); **M03** Madden NFL 2003's debug
-symbols; **ours** a name we chose for what the file does; **ph** a placeholder named after its
-address (`CodeXXXXXXXX.c`), its original file unknown.
+In the file tables, **Name** says where the file name comes from: **EA** EA's own name in this
+binary (an assert or file string); **T6** / **T7** EA's file name in Tiger Woods 2006 / 2007, whose
+functions match these; **T03** / **T05** a source path in Tiger Woods 2003 / 2005 (EA's file string
+there); **M03** Madden NFL 2003's debug symbols; **ours** a name we chose for what the file does;
+**ph** a placeholder named after its address (`CodeXXXXXXXX.c`), its original file unknown.
 Files are listed in link order (address order) within each group.
 
 ## Subsystems

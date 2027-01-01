@@ -603,8 +603,7 @@ void UI_ShowDemoLoadingScreen(void) {
     RenderState_Flush();
 }
 
-// Called by GoEntry.c each time the menus start (game type 3), before the intro movie; empty in
-// this build.
+// Called by GoEntry.c each time the menus start (game type 3), before the intro movie; empty.
 void UI_OnFrontEndStart(void) {
 }
 

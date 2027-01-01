@@ -444,8 +444,7 @@ u8 PGATour_IsSimulationNecessary(void) {
 
 // ---- the real-time events ---------------------------------------------------------------------
 
-// Sets the real-time events calendar driver up when the calendar screen switches to it: empty in
-// this build.
+// Sets the real-time events calendar driver up when the calendar screen switches to it: empty.
 void RealTime_Init(void) {
 }
 

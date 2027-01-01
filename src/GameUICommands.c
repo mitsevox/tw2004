@@ -3002,8 +3002,8 @@ void IG_vPGATour_EndofHole_message(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 208: sets (pArgs[0] nonzero) or clears the HUD flag GUI_SetUnreadFlag keeps; nothing in
-// this build reads it.
+// Command 208: sets (pArgs[0] nonzero) or clears the HUD flag GUI_SetUnreadFlag keeps; nothing
+// reads it.
 void IG_vKeypopEnabled(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 0) {
         GUI_SetUnreadFlag(0);
@@ -3092,7 +3092,7 @@ s32 GM_GetNumHolesRemainingInRound(void) {
 void OnlineGolf_OnEndOfGame(int a, int b) {
 }
 
-// Whether this is an online game: always 0, this build has no online play. When set, its
+// Whether this is an online game: always 0: there is no online play. When set, its
 // callers skip the mid-hole flyby, keep the pad from advancing the post-shot HUD, fix the ball
 // simulation's time budget and stop the demo timer.
 u8 OnlineGolf_bIsOnlineGame(void) {

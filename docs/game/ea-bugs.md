@@ -29,7 +29,6 @@ The code does this, and the effect can happen in play.
 | gocamscripts.c CamScript_CircleCameras | fA8 (the roll) blends by fT (0..2) instead of fShare: the roll runs on to twice the difference and snaps back when the blend ends |
 | maddec.c madinit | `for (i = -256; i < 255; ...)` never writes gMadClamp[255] (.bss zero): a block value of +255 becomes pixel 0 (black) while +128..+254 become 255 |
 | GoTerrain.c Ter_vCloseModule | Circular_MemFreeFunc(pCourse) frees the 'tgd ' chunk's pData, which UStream.c loadStreamChunk sets past the stream object's header: Circular_MemFreeFunc reads the two words before it as block start and size, so it frees the wrong range (Ter_UnloadHole frees pCourseStreamData, the right pointer); harmless only if Ter_UnloadHole ran first |
-| hlaudsession.c Ses_AllocBankHdr | for a memory other than 0 or 1 the function reaches its end without returning a value (UStream.c passes only 0 or 1) |
 | hlaudemitter.c Emi_UpdInstance / Doppler3D | the new nearest distance is stored in fDist before Doppler3D measures how much nearer the sound came since the last frame, so the change is always 0 and the doppler pitch always 1 |
 | LLRTClock.c RTClock_GetDateTimeString | "AM" goes with clock hours 1 to 12 and "PM" with hours 0 and 13 to 23, so the hour after noon shows as "12:MM AM" and the hour after midnight as "12:MM PM": on the real-time events calendar's "Today:" line, and in front-end message 544's text (FE_GetDateTimeIfClockEarly, written only when the clock's year is before 2003 and its month before October) |
 | GoTerrainCollision.c Ter_SearchForDropLocation | the ring search keeps the nearest spot of another surface class by testing the ring's radius against dropPositionDistance, which starts as the squared distance from the ball to the starting spot (gBallDropSpot or gBallPreferredLieSpot): a ring spot at least d and under d² yards from the ball (d, the starting spot's distance, over 1) replaces the nearer starting spot |
@@ -205,6 +204,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | shadow.c fn_800B2DB0 | writes a fourth coordinate after each three-float vertex; the last one lands one float past aPos | nothing in play: the word after aPos in the stack frame is unused |
 | startUp.c AudAram_AllocStreamBuffer | with all eight stream buffers taken it answers the address of their end, not the 0 Voc_Alloc tests for: a ninth streamed voice would load its sound into the ARAM after them | whether more than eight streamed voices ever play at once |
 | startUp.c Startup_GetCurrentCardStatus | its last test indexes gStartupCardStatus by the port twice: for port 1 it reads the word past the table | nothing in play: the test also needs Startup_AreAllSlotsEmpty, which has already answered 0 |
+| hlaudsession.c Ses_AllocBankHdr | for a memory other than 0 or 1 the function reaches its end without returning a value; UStream.c passes it the chunk's id, any but 2 (the stream file's header) | whether any 'SONO' header chunk on the disc has an id other than 0, 1 or 2 |
 
 Checked and not bugs
 --------------------

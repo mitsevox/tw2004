@@ -150,7 +150,7 @@ void GUI_SetControllerPulled(int nController) {
 // controller message goes (GUI_SendMessage31) and the pause ends: gSession.nPaused 2 (paused for
 // the controllers) is lifted - the game's counter restarted, the pause-menu flag cleared, a GameBreaker
 // resumed, the save images parked (fn_8009EF98) - and any other value becomes 1, the pause menu's
-// pause. In this build nothing marks a controller pulled (GUI_DetectControllerPull is empty).
+// pause. Nothing marks a controller pulled (GUI_DetectControllerPull is empty).
 void GUI_OnControllerPresent(int nController) {
     int i;
     u8* p;

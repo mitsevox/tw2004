@@ -638,8 +638,8 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
     OSRestoreInterrupts(bEnabled);
 }
 
-// Called by Voc_Cycle for each voice it frees (with the hardware voice and a flag, which this build
-// does not take); empty.
+// Called by Voc_Cycle for each voice it frees (with the hardware voice and a flag, which it does
+// not take); empty.
 void HwVoice_OnVoiceFreed(void) {
 }
 

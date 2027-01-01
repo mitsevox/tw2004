@@ -156,7 +156,7 @@ Data and types
   `PLAYER(i)` or a local pointer is needed instead.
 - A table gets a `typedef struct` for one row, in the header of the system that owns it.
 - Every shared struct with a proven size gets `LAYOUT_ASSERT(Type, size)` after its definition
-  (`platform.h`; checked only in the GameCube build).
+  (`platform.h`).
 - **A helper used by several files** is defined once, in the header where EA kept it, not copied
   per file.
 
