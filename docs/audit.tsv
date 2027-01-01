@@ -236,7 +236,7 @@ maddec.c	open
 maddeca.c	done	b4f61878	claude-review
 madidct.c	done	f9d97c21	claude-review
 mtalib.c	done	a75d7ec7	claude-review
-rcmp_mad_codec.c	open		
+rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	open		
 ska_shared.c	open		
 skalib.c	open		
