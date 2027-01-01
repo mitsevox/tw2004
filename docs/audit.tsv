@@ -164,7 +164,7 @@ SitDevFile.c	done	a0fae2f2	claude-review
 SitDevMisc.c	done	26204c58	claude-review
 SitDevSignedValues.c	done	78bf4509	claude-review
 SitDevStateVector.c	open		
-SitDevTrigger.c	open		
+SitDevTrigger.c	done	116014fd	claude-review
 Skeleton.c	open		
 Skin.c	open		
 SkinBurn.c	done	d5de21af	claude-review
