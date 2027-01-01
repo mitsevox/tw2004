@@ -212,7 +212,7 @@ char_skin.c	done	57a8c291	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	open		
 event.c	open		
-fe_craputils.c	open		
+fe_craputils.c	done	9b39ea5d	claude-review
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
 globals.c	done	f2c298ad	claude-review

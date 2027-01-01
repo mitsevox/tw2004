@@ -356,7 +356,7 @@ order	area	file	task	scope	state
 349	Front end and UI	uiText.c	pass	the whole file	done
 350	Front end and UI	PasswordManager.c	pass	the whole file	open
 351	Front end and UI	uiLoadFile.c	pass	the whole file	done
-352	Front end and UI	fe_craputils.c	pass	the whole file	open
+352	Front end and UI	fe_craputils.c	pass	the whole file	done
 353	Front end and UI	GameUICommands.c	chunk 1/4	IG_RunGameMessage .. GM_vClosePauseMenu	open
 354	Front end and UI	GameUICommands.c	chunk 2/4	GM_vPauseGame .. GM_vConcede_Hole	open
 355	Front end and UI	GameUICommands.c	chunk 3/4	GM_vReportCaddieTipWindow .. GM_vGetHoleContestWon	open
