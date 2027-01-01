@@ -75,7 +75,7 @@ u8 Golfer_IsLucky(int nPlayer) {
         uOdds >>= 1;
     }
     if (nPlayer >= 0 && nPlayer <= 3) {
-        int nLuck = (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_LUCK, ATTR_TOTAL);
+        int nLuck = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_LUCK, ATTR_TOTAL);
         nLuck = nLuck < 0 ? 0 : (nLuck > 110 ? 110 : nLuck);
         uOdds -= uOdds * (nLuck >> 1) / 100;
         if (uOdds < 1) {

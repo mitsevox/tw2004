@@ -188,15 +188,15 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
             }
         }
         // the attributes as signed bytes
-        _SetStateVecAndCondition(pValues, 68, (s16)(s8)Golfer_GetAttribute(pPlayer, 0, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 69, (s16)(s8)Golfer_GetAttribute(pPlayer, 1, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 70, (s16)(s8)Golfer_GetAttribute(pPlayer, 3, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 71, (s16)(s8)Golfer_GetAttribute(pPlayer, 4, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 72, (s16)(s8)Golfer_GetAttribute(pPlayer, 5, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 73, (s16)(s8)Golfer_GetAttribute(pPlayer, 6, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 74, (s16)(s8)Golfer_GetAttribute(pPlayer, 7, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 77, (s16)(s8)Golfer_GetAttribute(pPlayer, 10, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 78, (s16)(s8)Golfer_GetAttribute(pPlayer, 11, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 68, (s16)Golfer_GetAttribute(pPlayer, 0, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 69, (s16)Golfer_GetAttribute(pPlayer, 1, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 70, (s16)Golfer_GetAttribute(pPlayer, 3, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 71, (s16)Golfer_GetAttribute(pPlayer, 4, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 72, (s16)Golfer_GetAttribute(pPlayer, 5, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 73, (s16)Golfer_GetAttribute(pPlayer, 6, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 74, (s16)Golfer_GetAttribute(pPlayer, 7, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 77, (s16)Golfer_GetAttribute(pPlayer, 10, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 78, (s16)Golfer_GetAttribute(pPlayer, 11, 2), pSetBits);
         _SetStateVecAndCondition(pValues, 93, GameModeBattle_GetClubLostOnLastHole(nPlayer), pSetBits);
     case 3:
     case 4:

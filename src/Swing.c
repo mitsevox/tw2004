@@ -101,9 +101,6 @@ enum {
                t * (gSwingAttributeTable[2][rowS] - gSwingAttributeTable[1][rowS]);                  \
     }
 
-// Golfer_GetAttribute's answer taken as a signed byte.
-#define GOLFER_GET_ATTRIBUTE_S8(p, nAttr, nMode) \
-    (((s8 (*)(Player*, int, int))Golfer_GetAttribute)(p, nAttr, nMode))
 
 extern f32           __float_max[];              // FLT_MAX
 
@@ -224,12 +221,12 @@ void SW_vInitModule(void) {
     int i;
     gpSwing->fUnread2 = 40.0f;
     gpSwing->nUnread = 1;
-    gpSwing->fPutting      = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_PUTTING, ATTR_BASE);
-    gpSwing->fBallStriking = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_BALL_STRIKING, ATTR_BASE);
-    gpSwing->fApproach     = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_APPROACH, ATTR_BASE);
-    gpSwing->fRecovery     = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_RECOVERY, ATTR_BASE);
-    gpSwing->fSpin         = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_SPIN, ATTR_BASE);
-    gpSwing->fPower        = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_POWER, ATTR_BASE);
+    gpSwing->fPutting      = Golfer_GetAttribute(&gPlayers[0], ATTR_PUTTING, ATTR_BASE);
+    gpSwing->fBallStriking = Golfer_GetAttribute(&gPlayers[0], ATTR_BALL_STRIKING, ATTR_BASE);
+    gpSwing->fApproach     = Golfer_GetAttribute(&gPlayers[0], ATTR_APPROACH, ATTR_BASE);
+    gpSwing->fRecovery     = Golfer_GetAttribute(&gPlayers[0], ATTR_RECOVERY, ATTR_BASE);
+    gpSwing->fSpin         = Golfer_GetAttribute(&gPlayers[0], ATTR_SPIN, ATTR_BASE);
+    gpSwing->fPower        = Golfer_GetAttribute(&gPlayers[0], ATTR_POWER, ATTR_BASE);
     gpSwing->fDownSwingRed = gpSwing->fDownSwingGreen = gpSwing->fDownSwingBlue = 0.5f;
     gpSwing->fDownSwingAlpha = 0.05f;
     gpSwing->fBackSwingAlpha = 0.5f;
@@ -1304,7 +1301,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
         fPower     = SW_fPowerBoostAdjustment(nPlayer, *pPower);
         nRowScale  = ROW_RECOVERY_PWR + 1;
         nRowThresh = ROW_RECOVERY_PWR;
-        nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+        nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
         break;
     default:
         if (gPlayers[nPlayer].ball.nLie == 6 || gPlayers[nPlayer].ball.nLie == 7 ||
@@ -1312,11 +1309,11 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
             gPlayers[nPlayer].ball.nLie == 4) {
             nRowScale  = ROW_RECOVERY_PWR + 1;
             nRowThresh = ROW_RECOVERY_PWR;
-            nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
         } else {
             nRowScale  = ROW_DRIVING_PWR + 1;
             nRowThresh = ROW_DRIVING_PWR;
-            nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
+            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
         }
         fPower = *pPower;
         fPower *= AI_PowerScale(nPlayer);
@@ -1587,9 +1584,9 @@ void SW_vClearBoosts(int nPlayer) {
 // levels 1..8) times a scale from the POWER BOOST attribute's base value (0.005 at 0, 0.01 at 100,
 // 0.011 at 110; per-player modifiers do not count). Level 0 adds nothing.
 static f32 SW_fPowerBoostAdjustment(int nPlayer, f32 fPower) {
-    int nAttr  = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_POWER_BOOST, ATTR_BASE);
-    int nLevel = gPlayers[nPlayer].swing.nPowerBoost;
-    s8  nBoost = nAttr;
+    int nLevel;
+    int nBoost = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_POWER_BOOST, ATTR_BASE);
+    nLevel = gPlayers[nPlayer].swing.nPowerBoost;
     if (nLevel > 0) {
         f32 fScale = TABLE_AT(ROW_BOOST, nBoost);
         f32 fAdd   = fScale * (f32)gBoostSteps[nLevel - 1];
@@ -1663,8 +1660,8 @@ static void SW_vUpdateSpinControl(int nPlayer) {
     }
 }
 // How much spin the SPIN attribute allows: 0.15 at 0, 0.6 at 100, 1.0 at 110.
-f32 SW_GetSpinScale(int nSpin) {
-    return TABLE_AT(ROW_SPIN, (s8)nSpin);
+f32 SW_GetSpinScale(s8 nSpin) {
+    return TABLE_AT(ROW_SPIN, nSpin);
 }
 
 // Turns the spin input into the shot's spin: each stick axis (-1..1 from centre) times the amount
@@ -1674,7 +1671,7 @@ f32 SW_GetSpinScale(int nSpin) {
 static void SW_vCalculateSpinFactor(int nPlayer) {
     SwingData* pSw = &gPlayers[nPlayer].swing;
     f32        fInv = 1.0f / 128.0f;
-    int        nSpin;
+    s8         nSpin;
     f32        fScale;
     if (gSession.bReplay) return;
     if (pSw->nSpinBoost == 0) {
@@ -1715,13 +1712,13 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
         gPlayers[nPlayer].ball.nLie == 4) {
         nRowScale  = ROW_RECOVERY + 1;
         nRowThresh = ROW_RECOVERY;
-        nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+        nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
     } else {
         switch (gPlayers[nPlayer].nShotKind) {
         case SHOT_TYPE_PUTT_e:
             nRowScale  = ROW_PUTTING + 1;
             nRowThresh = ROW_PUTTING;
-            nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
+            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
             if (gPlayers[nPlayer].fDistance < 2.0f) {
                 gPlayers[nPlayer].swing.fMishitAngle = 0.0f;
                 return;
@@ -1730,46 +1727,46 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
         case SHOT_TYPE_CHIP_e:
             nRowScale  = ROW_APPROACH_B + 1;
             nRowThresh = ROW_APPROACH_B;
-            nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
             break;
         case SHOT_TYPE_PITCH_e:
             nRowScale  = ROW_APPROACH_A + 1;
             nRowThresh = ROW_APPROACH_A;
-            nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
             break;
         case 5:
         case 6:
         case 7:
             nRowScale  = ROW_RECOVERY + 1;
             nRowThresh = ROW_RECOVERY;
-            nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
             break;
         default:
             switch (gPlayers[nPlayer].nClub) {
             case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8:
                 nRowScale  = ROW_DRIVING + 1;
                 nRowThresh = ROW_DRIVING;
-                nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
+                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
                 break;
             case 9: case 10: case 11: case 12:
                 nRowScale  = ROW_STRIKING_A + 1;
                 nRowThresh = ROW_STRIKING_A;
-                nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             case 13: case 14: case 15: case 16:
                 nRowScale  = ROW_STRIKING_B + 1;
                 nRowThresh = ROW_STRIKING_B;
-                nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24:
                 nRowScale  = ROW_STRIKING_C + 1;
                 nRowThresh = ROW_STRIKING_C;
-                nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             default:
                 nRowScale  = ROW_STRIKING_C + 1;
                 nRowThresh = ROW_STRIKING_C;
-                nAttr      = GOLFER_GET_ATTRIBUTE_S8(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             }
             break;
@@ -1793,19 +1790,19 @@ static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
     f32 fScale;
     switch (gPlayers[nPlayer].nShotKind) {
     case SHOT_TYPE_PUTT_e:
-        nAttr = (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
+        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
         break;
     case SHOT_TYPE_CHIP_e:
     case SHOT_TYPE_PITCH_e:
-        nAttr = (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
         break;
     case 5:
     case 6:
     case 7:
-        nAttr = (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
         break;
     default:
-        nAttr = (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
         break;
     }
     fScale = TABLE_AT(ROW_RUMBLE, nAttr);

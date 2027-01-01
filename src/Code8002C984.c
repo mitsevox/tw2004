@@ -200,7 +200,7 @@ f32 AI_MaxDistance(int nPlayer, int nKind, int nClub) {
         Player* p = &gPlayers[nPlayer];
         fMax = Physics_EstimateShotDistance100(nKind, nClub);
         if (nKind == SHOT_TYPE_DRIVE_e || nKind == 7 || nKind == 4 || nKind == 6) {
-            f32 fPower = (f32)(s8)Golfer_GetAttribute(p, ATTR_POWER, ATTR_TOTAL);
+            f32 fPower = (f32)Golfer_GetAttribute(p, ATTR_POWER, ATTR_TOTAL);
             if (fPower < 100.0f) {
                 f32 fRange = fMax - gClubPowerStep[nClub] - gClubDistAtPower0[nClub];
                 fMax = gClubDistAtPower0[nClub] + fRange * fPower / 100.0f;

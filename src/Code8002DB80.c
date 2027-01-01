@@ -196,20 +196,22 @@ static void Golfer_TableSetup(void) {
 
 // A player's attribute. Base = the record value (attrAlt for a CPU pro in game mode 4 or with
 // session flag 2) plus the tier bonus; modifiers are the per-player adjustments; total, both.
-int Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
-    int nValue = 0;
+s8 Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
+    s8 nValue = 0;
+    s8 nBase;
+
     if (nMode == ATTR_BASE || nMode == ATTR_TOTAL) {
-        // fake match: the (s8) casts on the s8 record values keep the original's extsb before the add
         if (Controller_IsCPU(pPlayer->nController) && pPlayer->golfer.nIndex < FIRST_CREATED_GOLFER &&
             (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & 2))) {
-            nValue =
-                (s8)((s8)pPlayer->golfer.attrAlt[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]));
+            nBase = (s8)pPlayer->golfer.attrAlt[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]);
+            nValue = nBase;
         } else {
-            nValue = (s8)((s8)pPlayer->golfer.attr[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]));
+            nBase = (s8)pPlayer->golfer.attr[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]);
+            nValue = nBase;
         }
     }
     if (nMode == ATTR_MODIFIERS || nMode == ATTR_TOTAL) {
-        nValue += pPlayer->attrMod[nAttr];
+        nValue += (s8)pPlayer->attrMod[nAttr];
     }
     return nValue;
 }

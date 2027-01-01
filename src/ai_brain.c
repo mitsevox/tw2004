@@ -102,9 +102,9 @@ static void AI_SetShotModifiers(int nPlayer) {
 
 // Keep base + modifiers inside [10, cap]: 110 for power, IQ and aggression, 100 for the rest.
 #define CLAMP_ATTR(pPlayer, nAttr, nCap)                                                       \
-    if ((s8)Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) > (nCap)) {                        \
+    if (Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) > (nCap)) {                            \
         (pPlayer)->attrMod[nAttr] = (nCap) - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);   \
-    } else if ((s8)Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) < 10) {                     \
+    } else if (Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) < 10) {                         \
         (pPlayer)->attrMod[nAttr] = 10 - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);       \
     }
 
@@ -368,7 +368,7 @@ void AI_ApplyError(int nPlayer) {
     f32 fDist2;
     f32 fSin;
     f32 fRand;
-    int nSpin;
+    s8 nSpin;
     int nAttr;
 
     p->swing.fForwardSpin = 0.0f;
@@ -378,7 +378,7 @@ void AI_ApplyError(int nPlayer) {
 
     nAttr = Shot_GoverningAttribute(nPlayer, p->nClub, p->ball.nLie, p->nShotKind);
     if (nAttr == ATTR_PUTTING) {
-        fSkill    = (f32)(s8)Golfer_GetAttribute(p, ATTR_PUTTING, ATTR_TOTAL);
+        fSkill    = (f32)Golfer_GetAttribute(p, ATTR_PUTTING, ATTR_TOTAL);
         nSpin     = 0;
         fMaxAngle = DEG(8.0f);
         fDist1    = 20.0f;
@@ -388,7 +388,7 @@ void AI_ApplyError(int nPlayer) {
             fMaxAngle *= 0.5f;
         }
     } else if (nAttr == ATTR_RECOVERY) {
-        fSkill = (f32)(s8)Golfer_GetAttribute(p, ATTR_RECOVERY, ATTR_TOTAL);
+        fSkill = (f32)Golfer_GetAttribute(p, ATTR_RECOVERY, ATTR_TOTAL);
         nSpin  = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
         if (p->fDistance > 200.0f) {
             fMaxAngle = DEG(2.5f); fDist1 = 6.25f; fDist2 = 2.5f;
@@ -398,7 +398,7 @@ void AI_ApplyError(int nPlayer) {
             fMaxAngle = DEG(10.0f); fDist1 = 25.0f; fDist2 = 10.0f;
         }
     } else if (nAttr == ATTR_BALL_STRIKING) {
-        fSkill    = (f32)(s8)Golfer_GetAttribute(p, ATTR_BALL_STRIKING, ATTR_TOTAL);
+        fSkill    = (f32)Golfer_GetAttribute(p, ATTR_BALL_STRIKING, ATTR_TOTAL);
         nSpin     = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
         fMaxAngle = DEG(2.75f);
         fDist1    = 4.5f;
@@ -408,7 +408,7 @@ void AI_ApplyError(int nPlayer) {
             fDist2    *= 2.0f;
         }
     } else {
-        fSkill = (f32)(s8)Golfer_GetAttribute(p, ATTR_APPROACH, ATTR_TOTAL);
+        fSkill = (f32)Golfer_GetAttribute(p, ATTR_APPROACH, ATTR_TOTAL);
         nSpin  = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
         if (p->fDistance > 100.0f) {
             fMaxAngle = DEG(3.75f); fDist1 = 7.5f; fDist2 = 5.25f;

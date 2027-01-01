@@ -923,7 +923,7 @@ int  Lessons_GetShotKind(void);                 // shot kind override, 8 = none
 int  Lessons_GetClub(int nPlayer);          // club override, 26 = none
 int  Game_GetCurHoleNum(void);
 u8   Lessons_AllowCPUSpin(void);
-f32  SW_GetSpinScale(int nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
+f32  SW_GetSpinScale(s8 nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
 f32  SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer);       // the swing's fNonPowerShotPower (Swing.c)
 void SW_KillVibration(int nPlayer);      // stops the pad rumble (Swing.c)
 void SW_vClearBoosts(int nPlayer);  // Swing.c
@@ -978,7 +978,7 @@ void Caddie_Stop(void);
 void Caddie_Update(int nPlayer);
 void Luck_TakePerfectShot(int nPlayer);
 void Caddie_ApplyTip(int nPlayer);
-int  Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode);
+s8   Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode);
 u8   fn_8002E8E4(int nController);  // Golfer.c
 f32  SW_vGetHookSlice(int nPlayer);          // Swing.c
 f32  SW_vGetMishitAngle(int nPlayer);          // Swing.c

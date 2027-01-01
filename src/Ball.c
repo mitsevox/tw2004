@@ -1335,7 +1335,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == 4 ||
               (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].bPerfect))) {
             fK = 1.0f - 2.0f * Misc_RandFuncf(RANDOM_GAME);
-            fK -= 0.005f * (s8)Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
+            fK -= 0.005f * Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
             if (fK < -1.0f) {
                 fK = -1.0f;
             }
@@ -1531,7 +1531,7 @@ static void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
     pBall->nSurface = MaterialTypes_getMaterialID(pSurface);
     uLuck = 0;
     if (pBall->nPlayer >= 0 && pBall->nPlayer <= 3) {
-        nLuck = (s8)Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
+        nLuck = Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
         if (nLuck < 0) {
             uLuck = 0;
         } else {

@@ -196,26 +196,20 @@ void AI_ChooseTarget(int nPlayer) {
     s8          nCand;
     int         nClub;
     f32         fDumb;         // (100 - IQ): the overconfidence term
-    int         nIQ;
+    s8          nIQ;
     f32         fDist2;
-    int         nSkill;
+    s8          nSkill;
     int         nAttr;
     f32         fDist;
     f32         fBestDist2;
     Player*     p;
     AITarget*   t;
-    // fake match: the untyped alias preserves the original target-table register order.
-    void*       pTargets;
     int         nKind;
     TGD_TerrainInfo* pCourse;
     s8          nZone;
-    // fake match: widened attribute locals reproduce the original hoisted cast order.
-    long long   nPower;
-    // fake match: keep the narrow power value separate for register allocation.
-    int         powerByte;
+    s8          nPower;
     int         nPinSet;
-    // fake match: like nPower, widen storage only to match the original cast scheduling.
-    long long   nAggr;
+    s8          nAggr;
     f32         fDX, fDZ;
 
     nPinSet = Game_CurrentPinSet();
@@ -229,13 +223,11 @@ void AI_ChooseTarget(int nPlayer) {
         AI_DefaultTarget(nPlayer);
         return;
     }
-    // fake match: keep the zone's target-table base separate to match register allocation.
-    pTargets   = gAITargets;
     nBest      = -1;
     fBestDist2 = 100000000.0f;
-    if (((AITarget*)pTargets)[nZone].pDef != NULL) {
+    if (gAITargets[nZone].pDef != NULL) {
         for (k = 0; k < NUM_AI_LINKS; k++) {
-            nCand = (s8)((AITarget*)pTargets)[nZone].pDef->nLinks[k];
+            nCand = gAITargets[nZone].pDef->nLinks[k];
             t = &gAITargets[nCand];
             if (nCand == -1) continue;
             if (!t->bEnabled) continue;
@@ -244,7 +236,7 @@ void AI_ChooseTarget(int nPlayer) {
             fDist2 = fDX * fDX + fDZ * fDZ;
             if (t->nTeeSet != -1 && t->nTeeSet != gSession.nTeeSet[nPlayer]) continue;
             if (t->nPinSet != -1 && t->nPinSet != nPinSet) continue;
-            fDumb = 100.0f - (f32)(s8)nIQ;
+            fDumb = 100.0f - (f32)nIQ;
             if (nBest == -1 && t->bPriority) {
                 fBestDist2 = fDist2;
                 nBest      = nCand;
@@ -262,24 +254,23 @@ void AI_ChooseTarget(int nPlayer) {
             if (Player_IsCPU(nPlayer)) {
                 // Low IQ makes the golfer think it is better than it is.
                 if (p->bPenaltyShot) {
-                    nSkill += (int)(10.0f * (powf(fDumb, 2.0f) / 100.0f) / 100.0f);
-                    if ((s8)nSkill > 100) {
+                    nSkill += (s8)(10.0f * (powf(fDumb, 2.0f) / 100.0f) / 100.0f);
+                    if (nSkill > 100) {
                         nSkill = 100;
                     }
                 } else {
-                    nSkill += (int)(40.0f * (powf(fDumb, 2.0f) / 100.0f) / 100.0f);
-                    if ((s8)nSkill > 100) {
+                    nSkill += (s8)(40.0f * (powf(fDumb, 2.0f) / 100.0f) / 100.0f);
+                    if (nSkill > 100) {
                         nSkill = 100;
                     }
                 }
             }
-            if (t->nSkillReq < 0 && (s8)nSkill > __abs(t->nSkillReq)) continue;
-            if ((s8)nSkill < t->nSkillReq) continue;
-            if (t->nAggrReq < 0 && (s8)nAggr > __abs(t->nAggrReq)) continue;
-            if ((s8)nAggr < t->nAggrReq) continue;
-            powerByte = (s8)nPower;
-            if (t->nPowerReq < 0 && powerByte > __abs(t->nPowerReq)) continue;
-            if ((s8)nPower < t->nPowerReq) continue;
+            if (t->nSkillReq < 0 && nSkill > __abs(t->nSkillReq)) continue;
+            if (nSkill < t->nSkillReq) continue;
+            if (t->nAggrReq < 0 && nAggr > __abs(t->nAggrReq)) continue;
+            if (nAggr < t->nAggrReq) continue;
+            if (t->nPowerReq < 0 && nPower > __abs(t->nPowerReq)) continue;
+            if (nPower < t->nPowerReq) continue;
             if (fDist > AI_MaxDistance(nPlayer, nKind, AI_FirstUsableClub(nPlayer, nKind))) continue;
 
             if (nBest == -1) {

@@ -1061,7 +1061,7 @@ static void SpeedGolf_UpdateCpuRun(Player* p) {
     }
     fLow = gSpeedGolfPaceMin;
     if (p->fRunPace < (gSpeedGolfPaceMax - fLow) *
-                      (0.5f * (0.01f * (s8)Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL))) + fLow) {
+                      (0.5f * (0.01f * Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL))) + fLow) {
         p->fRunPace += gSpeedGolfPaceBoost;
     }
 }
@@ -1337,7 +1337,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
             gPlayers[nPlayer].fRunPace = gSpeedGolfPaceMax;
         }
         fDist = gPlayers[nPlayer].fRunPace;
-        fDist *= 0.01f * (s8)Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL);
+        fDist *= 0.01f * Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL);
         PlaceBall_UpdateMomentums(nPlayer, fDist);
         pBall = &p->ball;
         pTarget = p->vPlacement;
