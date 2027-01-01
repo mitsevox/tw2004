@@ -18,10 +18,10 @@ static void Gaud_StartPlaylist2Comment(int nSound, int a);
 
 // ---- running a script's actions ------------------------------------------------------------
 
-static u8   SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent);
-static u8   SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent);
-static u8   SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u8 nEvent);
-static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent);
+static u8   SitDev_InvokeCommentaryBank(Action* pAction, u8 nEvent);
+static u8   SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent);
+static u8   SitDev_SuppressAction(Action* pAction, int nFile, int nPlayer, u8 nEvent);
+static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent);
 
 // Runs a matched situation's actions for the player (up to four, to the first 0xFFF0): each fires
 // by its percent chance unless SitDev_SuppressAction holds it back, a sound action through
@@ -29,9 +29,9 @@ static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent);
 // script file (nFileIndex in its source). Afterwards, when the prediction flags were set for this
 // run (gSitDevPredictionPending) and the last action tried played nothing, the prediction counts as
 // not voiced (gSitDevPredictionVoiced cleared); gSitDevPredictionPending is cleared either way.
-void SitDev_InvokeMultipleActions(SitDevSituation* pEntry, int nFile, int nPlayer, u8 nEvent) {
+void SitDev_InvokeMultipleActions(Situation* pEntry, int nFile, int nPlayer, u8 nEvent) {
     int i;
-    SitDevAction* pAction;
+    Action* pAction;
     u8 bPlayed = 0;
     for (i = 0; i < 4; i++) {
         if (pEntry->aActions[i] == 0xFFF0) break;
@@ -57,7 +57,7 @@ void SitDev_InvokeMultipleActions(SitDevSituation* pEntry, int nFile, int nPlaye
 // holds commentary back (GameEffects_SkipOtherCommentary) the drawn line is not played; at
 // situation event 8 it is kept for the end of a scripted GameBreaker that fails. Returns whether it
 // played.
-static u8 SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent) {
+static u8 SitDev_InvokeCommentaryBank(Action* pAction, u8 nEvent) {
     u32 nLeft;
     int nCount;
     u32 nSound;
@@ -85,10 +85,10 @@ static u8 SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent) {
 // kind with one response plays it unless it is the last line played; a kind with more draws one at
 // random, skipping those already drawn (bit 15; when every one is, the marks are cleared) and stepping
 // one on past the last line played, and marks it drawn. Returns whether anything played.
-static u8 SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent) {
+static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
     s32 anCount[14];
     s32 aaIndex[14][50];
-    SitDevResponse* pDo;
+    Response* pDo;
     int nKind;
     int nPick;
     int nStart;
@@ -169,7 +169,7 @@ static u8 SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent) {
 // (PlayNow_IsChallengeRunning; file 22 only for a ball not on lie 0). Situation events 20 and 31
 // while a GameBreaker is up, except script file 2. Commentary actions (kinds 1 and 2) during a
 // replay, in modes 6 to 8, when GM_Currently_SkillZoneMode says so, and in mode 11.
-static u8 SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u8 nEvent) {
+static u8 SitDev_SuppressAction(Action* pAction, int nFile, int nPlayer, u8 nEvent) {
     int nMode = GM_GetModeType();
     if (nFile == 22 || nFile == 21) {
         if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nRegionalRound) return 1;
@@ -195,7 +195,7 @@ static u8 SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u
 // commentary back; 4 a GameBreaker for a player whose controller is 8 or lower (fn_8002E8B4): in
 // flight for argument 0, else scripted with it; 12 and 13 set the player's shot emotion (fn_8006AAB4)
 // or its predicted emotion (fn_8006ACE0) and note that the scripts did.
-static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent) {
+static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent) {
     int bNot30;
     int nArg;
     switch (pDo->nKind) {

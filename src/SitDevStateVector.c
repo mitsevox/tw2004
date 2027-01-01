@@ -14,13 +14,13 @@
 u32 gSitDevPredictedHitClass;   // at situation event 29 (the look-ahead ball's first bounce): the
                                 // class of what that ball hit (state value 64)
 
-static u8 SitDev_CompareConditions(SitDevSituation* pEntry, int nTest, SitDevData* pData, int nValue);
+static u8 SitDev_CompareConditions(Situation* pEntry, int nTest, SitDevData* pData, int nValue);
 
 // Whether every condition of a situation holds for the player: for each state value n whose bit is
-// set in auTests, in order, the situation's next test compares value n (SitDev_CompareConditions).
+// set in aTestBits, in order, the situation's next test compares value n (SitDev_CompareConditions).
 // Value 86 is special: its argument picks one of the 16-byte names at pNames, which must be the
 // golfer's last animation clip (Character.szLastClip).
-u8 SitDev_ConditionsMatch(SitDevSituation* pEntry, SitDevData* pData, int nPlayer) {
+u8 SitDev_ConditionsMatch(Situation* pEntry, SitDevData* pData, int nPlayer) {
     int nWord;
     int nBit;
     int nTest = 0;
@@ -28,10 +28,10 @@ u8 SitDev_ConditionsMatch(SitDevSituation* pEntry, SitDevData* pData, int nPlaye
     u8 bTrue;
     for (nWord = 0; nWord < 3; nWord++) {
         for (nBit = 0; nBit < 32; nBit++, nValue++) {
-            if (pEntry->auTests[nWord] & (1 << nBit)) {
+            if (pEntry->aTestBits[nWord] & (1 << nBit)) {
                 if (nValue == 86) {
                     bTrue = strcmp(gPlayers[nPlayer].pChar->szLastClip,
-                                   (char*)gpSitDevScripts->pNames + pEntry->aArg[nTest++] * 16) == 0;
+                                   (char*)gpSitDevScripts->pNames + pEntry->aArguments[nTest++] * 16) == 0;
                 } else {
                     bTrue = SitDev_CompareConditions(pEntry, nTest++, pData, nValue);
                 }
@@ -42,39 +42,39 @@ u8 SitDev_ConditionsMatch(SitDevSituation* pEntry, SitDevData* pData, int nPlaye
     return 1;
 }
 
-// Test nTest of the situation against state value nValue, by the test's operator (aOp): 0 always
+// Test nTest of the situation against state value nValue, by the test's operator (aOperators): 0 always
 // true, 1 equal to the argument, 2 not equal, 3 the value greater, 4 the value less, 5 any bit in
 // common. Values gSitDevValueIsSigned marks are compared as signed 16-bit. An unknown operator fails.
-static u8 SitDev_CompareConditions(SitDevSituation* pEntry, int nTest, SitDevData* pData, int nValue) {
+static u8 SitDev_CompareConditions(Situation* pEntry, int nTest, SitDevData* pData, int nValue) {
     if (gSitDevValueIsSigned[nValue]) {
-        switch (pEntry->aOp[nTest]) {
+        switch (pEntry->aOperators[nTest]) {
         case 0:
             return 1;
         case 1:
-            return pEntry->aArg[nTest] == pData->aValue[nValue];
+            return pEntry->aArguments[nTest] == pData->aValue[nValue];
         case 2:
-            return pEntry->aArg[nTest] != pData->aValue[nValue];
+            return pEntry->aArguments[nTest] != pData->aValue[nValue];
         case 3:
-            return (s16)pData->aValue[nValue] > (s16)pEntry->aArg[nTest];
+            return (s16)pData->aValue[nValue] > (s16)pEntry->aArguments[nTest];
         case 4:
-            return (s16)pData->aValue[nValue] < (s16)pEntry->aArg[nTest];
+            return (s16)pData->aValue[nValue] < (s16)pEntry->aArguments[nTest];
         case 5:
-            return (pEntry->aArg[nTest] & pData->aValue[nValue]) != 0;
+            return (pEntry->aArguments[nTest] & pData->aValue[nValue]) != 0;
         }
     } else {
-        switch (pEntry->aOp[nTest]) {
+        switch (pEntry->aOperators[nTest]) {
         case 0:
             return 1;
         case 1:
-            return pEntry->aArg[nTest] == pData->aValue[nValue];
+            return pEntry->aArguments[nTest] == pData->aValue[nValue];
         case 2:
-            return pEntry->aArg[nTest] != pData->aValue[nValue];
+            return pEntry->aArguments[nTest] != pData->aValue[nValue];
         case 3:
-            return pData->aValue[nValue] > pEntry->aArg[nTest];
+            return pData->aValue[nValue] > pEntry->aArguments[nTest];
         case 4:
-            return pData->aValue[nValue] < pEntry->aArg[nTest];
+            return pData->aValue[nValue] < pEntry->aArguments[nTest];
         case 5:
-            return (pEntry->aArg[nTest] & pData->aValue[nValue]) != 0;
+            return (pEntry->aArguments[nTest] & pData->aValue[nValue]) != 0;
         }
     }
     return 0;

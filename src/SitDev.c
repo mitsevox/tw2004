@@ -83,7 +83,7 @@ void SitDev_vUnregisterStreamClients(void) {
 // look-ahead ball.
 void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent) {
     int nWho;
-    SitDevEvent* pEvent;
+    SitDev_EventQueueEntry* pEvent;
     int i;
     f32 vDiff[3];
     int nInches;
@@ -161,9 +161,9 @@ void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent) {
 void SitDev_ProcessEventQueue(void) {
     int i;
     int j;
-    SitDevSituation* pEntry;
+    Situation* pEntry;
     int nEmotionPlayer;
-    SitDevEvent* pEvent;
+    SitDev_EventQueueEntry* pEvent;
     SitDevData* pData;
     u8 bFound;
     u8 nEvent;
@@ -196,7 +196,7 @@ void SitDev_ProcessEventQueue(void) {
                 (pEntry->nGroup == 0 || !gpSitDevData->pGroupFlags[pEntry->nGroup])) {
                 gpSitDevData->pGroupFlags[pEntry->nGroup] = 1;
                 nEvent = gpSitDevData->aEvents[j].nEvent;
-                if (nEvent == 29 && (pEntry->auTests[2] & 1)) {
+                if (nEvent == 29 && (pEntry->aTestBits[2] & 1)) {
                     gSitDevPredictionVoiced = 1;
                     gSitDevPredictionPending = 1;
                 }

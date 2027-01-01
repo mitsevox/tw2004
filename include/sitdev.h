@@ -5,7 +5,6 @@
 #define SITDEV_H
 
 #include "engine.h"
-#include "endian.h"
 #include "ball.h"
 
 #define SITDEV_NUM_VALUES 96
@@ -18,17 +17,18 @@ enum SitDevValue {
 
 // An event queued for the scripts (SitDev_QueueEvent adds them, SitDev_ProcessEventQueue runs and
 // clears them).
-typedef struct SitDevEvent {
+typedef struct SitDev_EventQueueEntry {
     s32   nPlayer;              // 0x00
     u8    nEvent;               // 0x04  event.c's event number
     u8    unk5[3];
-} SitDevEvent;
+} SitDev_EventQueueEntry;
+LAYOUT_ASSERT(SitDev_EventQueueEntry, 0x8);
 
 // The block gpSitDevData points at (gSitDevData, 0x140 bytes).
 typedef struct SitDevData {
     u16   aValue[SITDEV_NUM_VALUES];            // 0x000  set through _SetStateVecAndCondition
     u32   aSetBits[SITDEV_NUM_VALUES / 32];     // 0x0C0  bit n: aValue[n] has been set
-    void* pScriptObject;                        // 0x0CC  the last 'sscr' object loaded (the first one's data
+    TStreamData* pScriptObject;                 // 0x0CC  the last 'sscr' object loaded (the first one's data
                                                 //        is gpSitDevScripts); freed by SitDev_vCloseModule
     void* pOptionalBuffer;                      // 0x0D0  freed by SitDev_vCloseModule when set; nothing sets
                                                 //        it
@@ -39,9 +39,9 @@ typedef struct SitDevData {
                                                 //        SitDev_vCloseModule
     u8    abPlayed[14];                         // 0x0D8  per kind of action: one has played already
     u8    unkE6[2];
-    struct SitDevResponse* pLastResponse;       // 0x0E8  the last line played
+    struct Response* pLastResponse;             // 0x0E8  the last line played
                                                 //        (SitDev_TriggerResponse kind 1)
-    SitDevEvent aEvents[10];                    // 0x0EC  this frame's events, nEvents of them
+    SitDev_EventQueueEntry aEvents[10];         // 0x0EC  this frame's events, nEvents of them
     s32   nEvents;                              // 0x13C  cleared with the block by SitDev_vInitModule
 } SitDevData;
 LAYOUT_ASSERT(SitDevData, 0x140);
@@ -59,25 +59,25 @@ typedef union SitDevBits {
     } s;
 } SitDevBits;
 
-// A situation: an entry of the scripts' first table (SitDevHeader.pSituations, 0x30 bytes), tried
-// by SitDev_ProcessEventQueue. Its conditions (SitDev_ConditionsMatch): for each bit n set in
-// auTests, in order, test k compares SitDevData.aValue[n] with aArg[k] by aOp[k].
-typedef struct SitDevSituation {
+// A situation: an entry of the scripts' first table (SitDevHeader.pSituations), tried by
+// SitDev_ProcessEventQueue. Its conditions (SitDev_ConditionsMatch): for each bit n set in
+// aTestBits, in order, test k compares SitDevData.aValue[n] with aArguments[k] by aOperators[k].
+typedef struct Situation {
     u8         nGroup;          // 0x00  its group, whose situations run once (its
                                 //       SitDevData.pGroupFlags byte); 0: none
     u8         nEvent;          // 0x01  the queued event it waits for; 0: any
     SitDevBits source;          // 0x02  source.s.nFileIndex: its script file
-    u32        auTests[SITDEV_NUM_VALUES / 32];   // 0x04
-    u8         aOp[8];          // 0x10  0 always true, 1 value == argument, 2 !=, 3 value >
+    u32        aTestBits[SITDEV_NUM_VALUES / 32];   // 0x04
+    u8         aOperators[8];   // 0x10  0 always true, 1 value == argument, 2 !=, 3 value >
                                 //       argument, 4 value < argument, 5 a bit in common
-    u16        aArg[8];         // 0x18
+    u16        aArguments[8];   // 0x18
     u16        aActions[4];     // 0x28  SitDevHeader.pActions entries to try
                                 //       (SitDev_InvokeMultipleActions), 0xFFF0 ends
-} SitDevSituation;
+} Situation;
+LAYOUT_ASSERT(Situation, 0x30);
 
-// An action: an entry of the scripts' second table (SitDevHeader.pActions, 0x68 bytes): what a
-// situation does.
-typedef struct SitDevAction {
+// An action: an entry of the scripts' second table (SitDevHeader.pActions): what a situation does.
+typedef struct Action {
     u8         nKind;           // 0x00  its SitDevData.abPlayed byte; kinds 1 and 2 are commentary
     u8         nChance;         // 0x01  percent
     u8         unk2;
@@ -86,39 +86,37 @@ typedef struct SitDevAction {
                                 //       lists (SitDev_InvokeAction)
     u16        aList[50];       // 0x04  a deck (SitDev_NumEntries..
                                 //       SitDev_ChooseRandomResponseNoRepeat); 0xFFF0 ends
-} SitDevAction;
+} Action;
+LAYOUT_ASSERT(Action, 0x68);
 
-// A response: an entry of the scripts' third table (SitDevHeader.pResponses, 8 bytes): one thing to
-// do.
-typedef struct SitDevResponse {
+// A response: an entry of the scripts' third table (SitDevHeader.pResponses): one thing to do.
+typedef struct Response {
     u8         nKind;           // 0x00  SitDev_TriggerResponse's switch; also its
                                 //       SitDevData.abPlayed byte
     u8         unk1;
     SitDevBits source;          // 0x02  source.s.nFileIndex: its script file
-    u32        nArgument;       // 0x04  what to do it with: a sound, a music number, ...
-} SitDevResponse;
+    u32        nArgument;       // 0x04  what to do it with: a commentary line, a crowd reaction,
+                                //       a GameBreaker, an emotion
+} Response;
+LAYOUT_ASSERT(Response, 0x8);
 
 // The situation scripts' header (gpSitDevScripts): the data of the first 'sscr' stream object
-// (SitDev_LoadScripts). SitDev_BindHeader turns the offsets at 0x14..0x20 into pointers.
+// (SitDev_LoadScripts). In the chunk the four table pointers are offsets from the header's start;
+// BindHeader makes them pointers.
 typedef struct SitDevHeader {
     u32              nSituations;   // 0x00  entries at pSituations
     u32              nActions;      // 0x04  entries at pActions
     u32              nResponses;    // 0x08  entries at pResponses
     u32              nNameWords;    // 0x0C  words at pNames (four per name)
     u32              nGroups;       // 0x10  situation groups: bytes in SitDevData.pGroupFlags
-    SitDevSituation* pSituations;   // 0x14
-    SitDevAction*    pActions;      // 0x18  (SitDev_InvokeMultipleActions)
-    SitDevResponse*  pResponses;    // 0x1C
+    Situation*       pSituations;   // 0x14
+    Action*          pActions;      // 0x18
+    Response*        pResponses;    // 0x1C
     u8*              pNames;        // 0x20  16-byte names (state value 86: an animation clip's)
 } SitDevHeader;
+LAYOUT_ASSERT(SitDevHeader, 0x24);
 
 extern SitDevHeader* gpSitDevScripts;  // NULL until the scripts are loaded
-
-// The byte-swap layouts of the header, a situation, an action and a response (ByteSwap_Records).
-extern SwapField gSitDevHeaderSwap[9];
-extern SwapField gSitDevSituationSwap[7];
-extern SwapField gSitDevActionSwap[5];
-extern SwapField gSitDevResponseSwap[4];
 
 // What follows a commentary zone's outline, right after its last node (SitDev_GetCommentaryZones).
 typedef struct TCommentaryNetworkParam {
@@ -158,11 +156,11 @@ void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent);    // event.c's handlers 
 
 // SitDevStateVector.c
 void SitDev_SetupStateVector(int nPlayer, u8 nKind);
-u8   SitDev_ConditionsMatch(SitDevSituation* pEntry, SitDevData* pData, int nPlayer);
+u8   SitDev_ConditionsMatch(Situation* pEntry, SitDevData* pData, int nPlayer);
 void SitDev_SetupClubCondition(int nValue);
 u8   GM_IsPuttForWin(int nPlayer);
 // SitDevTrigger.c
-void SitDev_InvokeMultipleActions(SitDevSituation* pEntry, int nFile, int nPlayer, u8 nEvent);
+void SitDev_InvokeMultipleActions(Situation* pEntry, int nFile, int nPlayer, u8 nEvent);
 // SitDevMisc.c
 void SitDev_ClearCupBevelFlag(void);
 void SitDev_ClearEmotionStates(void);
@@ -178,7 +176,7 @@ u32  SitDev_ChooseRandomResponseNoRepeat(u16* pList, int nCount, int nLeft, u32 
 int  SitDev_GetPGARank(int nPlayer);
 u16  SitDev_TranslateGameMode(int nMode);
 // SitDevFile.c
-void SitDev_LoadScripts(TStreamData* pObject);  // the 'sscr' stream handler
+void SitDev_LoadScripts(TStreamData* pStream);  // the 'sscr' stream handler
 // SitDevCommentaryZones.c
 void SitDev_NetworkLoadCallback(TNetwork* netPtr);        // the loader for commentary-zone networks
 u32  SitDev_GetCommentaryZones(f32* location);
