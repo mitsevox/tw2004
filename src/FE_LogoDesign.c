@@ -174,7 +174,7 @@ void FE_LogoDesign_UploadCustomLogo(void) {
     }
 }
 
-// Copies the palette of the texture "__LogoSquare" (its bank's n24 bytes) into the logo editor's
+// Copies the palette of the texture "__LogoSquare" (its bank's nColorsSize bytes) into the logo editor's
 // palette, once: nothing when it is already loaded, and nothing (to be tried again at the next
 // FE_LogoDesign_InitModule) when the texture is not there.
 static void FE_LogoDesign_LoadClut(void) {
@@ -185,7 +185,7 @@ static void FE_LogoDesign_LoadClut(void) {
         FEtm_FindTexture("__LogoSquare", &pBank, &pTex);
         if (pTex != NULL) {
             pPalette = FE_LogoDesign_GetClut();
-            Mem_cpy(pPalette, pBank->p20 + pBank->pC[pTex->nPalette].uColors, pBank->n24);
+            Mem_cpy(pPalette, pBank->pColors + pBank->pPalettes[pTex->nPalette].uColors, pBank->nColorsSize);
             gbLogoClutLoaded = 1;
         }
     }

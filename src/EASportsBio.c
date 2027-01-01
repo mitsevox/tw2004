@@ -1,6 +1,6 @@
 // EASportsBio.c: the game's side of the EA Sports Bio, EA's cross-game player profile. It starts the
 // library with this game's name, turns the memory-card screens' requests into library calls (EASB.c),
-// and reports level-ups and accomplishments to the front end. Its state is the manager lbl_80281988.
+// and reports level-ups and accomplishments to the front end. Its state is the manager gpEASBioMgr.
 
 #include "engine.h"
 #include "core/memcard.h"
@@ -23,35 +23,35 @@ s32 EASB_gErrorMap[35] = {
     -43, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18,
 };
 
-EASBInitParams lbl_80261040;
+EASBInitParams gEASBioInitParams;
 EASBioMgr lbl_80261028;
-u8 lbl_8028257D;
-u8 lbl_8028257C;
-s32 lbl_80282578;
-s32 lbl_80282574;
-s32 lbl_80282570;
-s32 lbl_8028256C;
-u8 lbl_8028256A;
-u8 lbl_80282569;
-u8 lbl_80282568;
+u8 gbEASBioSendGames;
+u8 gbEASBioSendAccomplishments;
+s32 gEASBioFirstGame;
+s32 gEASBioFirstAccomplishment;
+s32 gEASBioSelectedGame;
+s32 gEASBioUnreadListArg;
+u8 gbEASBioSendSummary;
+u8 gbEASBioSendGameDetails;
+u8 gbEASBioSortByImportance;
 
-EASBioMgr* lbl_80281988 = &lbl_80261028;
-s32 lbl_8028198C = 15;
-s32 lbl_80281990 = 15;
-char lbl_80281994[4] = "";
+EASBioMgr* gpEASBioMgr = &lbl_80261028;
+s32 gEASBioSummaryCountdown = 15;
+s32 gEASBioGameDetailsCountdown = 15;
+char gszEASBioEmptyLine[4] = "";
 
 // Starts the Bio library once, under this game's name, with the memory-card glue from TibExt.c.
 void EASBio_InitOnce(void) {
-    lbl_80261040.szProductName = lbl_80195308;
-    lbl_80261040.szGamesPlayedType = lbl_80195324;
-    lbl_80261040.pCallbacks = SFIO_spGetCallbacks();
-    lbl_80261040.uHeapID = 0;
-    lbl_80261040.uGamesPlayedTypeLanguage = 'en';
+    gEASBioInitParams.szProductName = lbl_80195308;
+    gEASBioInitParams.szGamesPlayedType = lbl_80195324;
+    gEASBioInitParams.pCallbacks = SFIO_spGetCallbacks();
+    gEASBioInitParams.uHeapID = 0;
+    gEASBioInitParams.uGamesPlayedTypeLanguage = 'en';
     Circular_SetCurrentMemType(MEMTYPE_SYSTEM);
-    fn_8012D394(&lbl_80261040);
+    fn_8012D394(&gEASBioInitParams);
     Circular_SetCurrentMemType(MEMTYPE_LOW);
-    lbl_80281988->bNewAccomplishment = 0;
-    lbl_80281988->bBioLoaded = 0;
+    gpEASBioMgr->bNewAccomplishment = 0;
+    gpEASBioMgr->bBioLoaded = 0;
     fn_8012DAB8(2);
     EASBio_SetCurrentRewardMessage(EASBio_eReward_None);
 }
@@ -87,24 +87,24 @@ static s32 EASBio_WaitForAsyncProcessToComplete(void) {
 
 // Copies the 'EASI' icon into the manager's buffer.
 static void fn_80124B10(TStreamData* pObject) {
-    Mem_cpy(lbl_80281988->pIcon, pObject->pData, pObject->uSize);
+    Mem_cpy(gpEASBioMgr->pIcon, pObject->pData, pObject->uSize);
     Circular_MemFreeFunc(pObject);
 }
 
 // Sets up the manager for the front end: no pictures yet, room for the icon, nothing pending.
 void fn_80124B54(void) {
-    lbl_80281988->pCurrentGameImage = NULL;
-    lbl_80281988->pOurGameImage = NULL;
-    lbl_80281988->pIcon = Circular_MemAllocFunc(0x2000, MEMTYPE_LOW, 32, "EASportsBio.c", 454);
-    lbl_8028257D = 0;
-    lbl_8028257C = 0;
-    lbl_80282578 = 0;
-    lbl_80282574 = 0;
-    lbl_80282570 = 0;
-    lbl_8028256C = 0;
-    lbl_8028256A = 0;
-    lbl_80282569 = 0;
-    lbl_80282568 = 1;
+    gpEASBioMgr->pCurrentGameImage = NULL;
+    gpEASBioMgr->pOurGameImage = NULL;
+    gpEASBioMgr->pIcon = Circular_MemAllocFunc(0x2000, MEMTYPE_LOW, 32, "EASportsBio.c", 454);
+    gbEASBioSendGames = 0;
+    gbEASBioSendAccomplishments = 0;
+    gEASBioFirstGame = 0;
+    gEASBioFirstAccomplishment = 0;
+    gEASBioSelectedGame = 0;
+    gEASBioUnreadListArg = 0;
+    gbEASBioSendSummary = 0;
+    gbEASBioSendGameDetails = 0;
+    gbEASBioSortByImportance = 1;
     EASBio_SetGamePlayState(0);
 }
 
@@ -155,28 +155,28 @@ void fn_80124C10(void) {
 
     uWantLanguage = 'en';
     uLanguage = 'en';
-    if (lbl_8028257D) {
+    if (gbEASBioSendGames) {
         fn_8012DE90(&nProducts);
         FE_SendHintInt(0xAD, nProducts);
         fn_8012DF4C(&uBioLevel, &fProgress);
-        for (i = lbl_80282578, n = 0; i < nProducts; n++, i++) {
+        for (i = gEASBioFirstGame, n = 0; i < nProducts; n++, i++) {
             fn_8012E1E0(i, &uLevel);
             bUnlocked = uBioLevel >= uLevel;
             fn_8012DFDC(i, szName, sizeof(szName));
             FE_SendHintIntStringInt(0xAC, n, szName, bUnlocked);
         }
         for (i = nProducts; i < 11; i++) {
-            FE_SendHintIntStringInt(0xAC, i, lbl_80281994, 0);
+            FE_SendHintIntStringInt(0xAC, i, gszEASBioEmptyLine, 0);
         }
-        lbl_8028257D = 0;
+        gbEASBioSendGames = 0;
     }
-    if (lbl_8028257C) {
+    if (gbEASBioSendAccomplishments) {
         nCount = 0;
-        bByTime = lbl_80282568 == 0;
-        fn_8012E670(lbl_80282570, bByTime, &nCount);
+        bByTime = gbEASBioSortByImportance == 0;
+        fn_8012E670(gEASBioSelectedGame, bByTime, &nCount);
         FE_SendHintInt(0xAF, nCount);
-        for (i = lbl_80282574, n = 0; i < nCount; i++) {
-            if (fn_8012E434(lbl_80282570, i, bByTime, szWide, EASB_ACCOMPLISHMENT_NAME_SIZE, &uTime,
+        for (i = gEASBioFirstAccomplishment, n = 0; i < nCount; i++) {
+            if (fn_8012E434(gEASBioSelectedGame, i, bByTime, szWide, EASB_ACCOMPLISHMENT_NAME_SIZE, &uTime,
                             &uWantLanguage, 1, &uLanguage) == EASB_ERROR_NONE) {
                 MC_ConvertWideCharToChar(szWide, szAccomplishment, 0x3F);
                 FE_SendHintIntString(0xAE, n, szAccomplishment);
@@ -184,11 +184,11 @@ void fn_80124C10(void) {
             }
         }
         for (; n < 10; n++) {
-            FE_SendHintIntString(0xAE, n, lbl_80281994);
+            FE_SendHintIntString(0xAE, n, gszEASBioEmptyLine);
         }
-        lbl_8028257C = 0;
+        gbEASBioSendAccomplishments = 0;
     }
-    if (lbl_8028256A && lbl_8028198C-- <= 0) {
+    if (gbEASBioSendSummary && gEASBioSummaryCountdown-- <= 0) {
         nPlayed = 0;
         nDays = 0;
         nHours = 0;
@@ -202,9 +202,9 @@ void fn_80124C10(void) {
         fn_8012E820(uTimeA + uTimeB, (u16*)&nDays, &nHours, &nMinutes, &nSeconds);
         fn_8012DE90(&nProducts);
         FE_SendHint7Args(0xB1, uBioLevel, nProducts, nDays, nHours, nMinutes, nSeconds, uBioLevel);
-        lbl_8028198C = 15;
+        gEASBioSummaryCountdown = 15;
     }
-    if (lbl_80282569 && lbl_80281990-- <= 0) {
+    if (gbEASBioSendGameDetails && gEASBioGameDetailsCountdown-- <= 0) {
         nDays = 0;
         nHours = 0;
         nMinutes = 0;
@@ -216,42 +216,42 @@ void fn_80124C10(void) {
         nYear = 0;
         uUnused = 0;
         fProgress = 0.0f;
-        fn_8012DFDC(lbl_80282570, szName, sizeof(szName));
+        fn_8012DFDC(gEASBioSelectedGame, szName, sizeof(szName));
         FE_SendHintString(szName, 0xB3);
-        fn_8012E25C(lbl_80282570, &uTimeA);
-        fn_8012E2D4(lbl_80282570, &uTimeB);
+        fn_8012E25C(gEASBioSelectedGame, &uTimeA);
+        fn_8012E2D4(gEASBioSelectedGame, &uTimeB);
         fn_8012E820(uTimeA + uTimeB, (u16*)&nDays, &nHours, &nMinutes, &nSeconds);
-        fn_8012E16C(lbl_80282570, &uTime);
+        fn_8012E16C(gEASBioSelectedGame, &uTime);
         // the time of day is not shown: all three go to one unused word
         fn_8012E8A8(uTime, &nYear, &nMonth, &nDay, (u8*)&uUnused, (u8*)&uUnused, (u8*)&uUnused);
-        fn_8012E34C(lbl_80282570, (u32*)&nPlayed);
-        fn_8012E3C0(lbl_80282570, (u32*)&nWon);
+        fn_8012E34C(gEASBioSelectedGame, (u32*)&nPlayed);
+        fn_8012E3C0(gEASBioSelectedGame, (u32*)&nWon);
         if (nPlayed == 0) {
             nPercent = 0;
         } else {
             nPercent = 100.0f * nWon / nPlayed;
         }
-        fn_8012E1E0(lbl_80282570, &uGameLevel);
-        fn_8012E084(lbl_80282570, szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE, &uWantLanguage, 1,
+        fn_8012E1E0(gEASBioSelectedGame, &uGameLevel);
+        fn_8012E084(gEASBioSelectedGame, szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE, &uWantLanguage, 1,
                     &uLanguage);
         MC_ConvertWideCharToChar(szGamesPlayedType, szGamesPlayed, 0x3F);
         FE_SendHintString(szGamesPlayed, 0xBF);
         FE_SendHintString(szName, 0xB3);
         FE_SendHint10Args(0xB2, nDays, nHours, nMinutes, nSeconds, nMonth, nDay, nYear, nPlayed, nPercent,
                     uGameLevel);
-        lbl_80281990 = 15;
+        gEASBioGameDetailsCountdown = 15;
     }
 }
 
 void fn_801250C0(void) {
-    if (lbl_80281988->pCurrentGameImage != NULL) {
-        Circular_MemFreeFunc(lbl_80281988->pCurrentGameImage);
+    if (gpEASBioMgr->pCurrentGameImage != NULL) {
+        Circular_MemFreeFunc(gpEASBioMgr->pCurrentGameImage);
     }
-    if (lbl_80281988->pOurGameImage != NULL) {
-        Circular_MemFreeFunc(lbl_80281988->pOurGameImage);
+    if (gpEASBioMgr->pOurGameImage != NULL) {
+        Circular_MemFreeFunc(gpEASBioMgr->pOurGameImage);
     }
-    if (lbl_80281988->pIcon != NULL) {
-        Circular_MemFreeFunc(lbl_80281988->pIcon);
+    if (gpEASBioMgr->pIcon != NULL) {
+        Circular_MemFreeFunc(gpEASBioMgr->pIcon);
     }
 }
 
@@ -296,7 +296,7 @@ s32 fn_801251EC(s32* pArgs) {
     nPort = pArgs[0];
     nError = fn_80125354(nPort, nSlot);
     if (nError != 0) return nError;
-    eError = fn_8012D794(lbl_80281988->pOurGameImage);
+    eError = fn_8012D794(gpEASBioMgr->pOurGameImage);
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     fn_801253F0(nPort, nSlot);
@@ -312,7 +312,7 @@ s32 fn_80125280(s32 nPort, s32 nSlot) {
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     if (nError != 0) return nError;
-    lbl_80281988->bBioLoaded = 0;
+    gpEASBioMgr->bBioLoaded = 0;
     return 0;
 }
 
@@ -324,7 +324,7 @@ s32 fn_801252D0(s32 nPort, s32 nSlot) {
     nMount = MC_MountCard(0, 0);
     MC_UnmountCard(0, 0);
     if (nMount == -25) return -25;
-    eError = fn_8012D5E4(lbl_80281988->pIcon, lbl_80281988->pOurGameImage);
+    eError = fn_8012D5E4(gpEASBioMgr->pIcon, gpEASBioMgr->pOurGameImage);
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     return nError & ((-nError | nError) >> 31);
@@ -343,9 +343,9 @@ s32 fn_80125354(s32 arg0, s32 arg1) {
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     if (nError != 0) return nError;
-    if (!lbl_80281988->bBioLoaded) {
-        fn_8012D9B4(&lbl_80281988->uCurLevel);
-        lbl_80281988->bBioLoaded = 1;
+    if (!gpEASBioMgr->bBioLoaded) {
+        fn_8012D9B4(&gpEASBioMgr->uCurLevel);
+        gpEASBioMgr->bBioLoaded = 1;
     }
     return 0;
 }
@@ -426,38 +426,38 @@ s32 fn_801255F8(void) {
 }
 
 void fn_80125600(s32 a0, s32 a1) {
-    lbl_80282578 = a0;
-    lbl_8028257D = 1;
-    lbl_80282570 = a1;
-    fn_8012E818(a1, lbl_80281988->pCurrentGameImage);
-    fn_80125520(lbl_80282570);
+    gEASBioFirstGame = a0;
+    gbEASBioSendGames = 1;
+    gEASBioSelectedGame = a1;
+    fn_8012E818(a1, gpEASBioMgr->pCurrentGameImage);
+    fn_80125520(gEASBioSelectedGame);
 }
 
 void fn_80125648(s32 p0, s32 p1, s32 p2) {
-    lbl_8028257C = 1;
-    lbl_80282574 = p0;
-    lbl_8028256C = p1;
-    lbl_80282568 = (u32)(-p2 | p2) >> 31;
+    gbEASBioSendAccomplishments = 1;
+    gEASBioFirstAccomplishment = p0;
+    gEASBioUnreadListArg = p1;
+    gbEASBioSortByImportance = (u32)(-p2 | p2) >> 31;
 }
 
 void fn_8012566C(s32 p0) {
-    lbl_8028256A = (u32)(-p0 | p0) >> 31;
+    gbEASBioSendSummary = (u32)(-p0 | p0) >> 31;
 }
 
 void fn_80125680(s32 p0) {
-    lbl_80282569 = (u32)(-p0 | p0) >> 31;
+    gbEASBioSendGameDetails = (u32)(-p0 | p0) >> 31;
 }
 
 u8 EASBio_IsBioLoaded(void) {
-    return lbl_80281988->bBioLoaded;
+    return gpEASBioMgr->bBioLoaded;
 }
 
 void EASBio_SetCurrentRewardMessage(s32 eReward) {
-    lbl_80281988->eCurrentRewardMessage = eReward;
+    gpEASBioMgr->eCurrentRewardMessage = eReward;
 }
 
 s32 EASBio_GetCurrentRewardMessage(void) {
-    return lbl_80281988->eCurrentRewardMessage;
+    return gpEASBioMgr->eCurrentRewardMessage;
 }
 
 // Which reward message to show: a new accomplishment, a level-up (which replaces it), or a
@@ -469,16 +469,16 @@ EASBio_eReward fn_801256B8(void) {
 
     eReward = EASBio_eReward_None;
     if (!EASBio_IsBioLoaded()) return EASBio_eReward_None;
-    if (lbl_80281988->bNewAccomplishment) {
-        lbl_80281988->bNewAccomplishment = 0;
+    if (gpEASBioMgr->bNewAccomplishment) {
+        gpEASBioMgr->bNewAccomplishment = 0;
         eReward = EASBio_eReward_NewAccomplishment;
     }
     if (fn_8012D9B4(&uLevel) != EASB_ERROR_NONE) return eReward;
     if (fn_8012DA38(&uNextLevel) != EASB_ERROR_NONE) return eReward;
-    if (uLevel > lbl_80281988->uCurLevel || uLevel >= uNextLevel) {
-        lbl_80281988->uCurLevel = uLevel;
+    if (uLevel > gpEASBioMgr->uCurLevel || uLevel >= uNextLevel) {
+        gpEASBioMgr->uCurLevel = uLevel;
         eReward = EASBio_eReward_LeveledUp;
-        if (uNextLevel == EASB_MAX_LEVEL + 1 || lbl_80281988->uCurLevel < uNextLevel) {
+        if (uNextLevel == EASB_MAX_LEVEL + 1 || gpEASBioMgr->uCurLevel < uNextLevel) {
             return EASBio_eReward_LeveledUp;
         }
         if (fn_801257A0()) {
@@ -522,7 +522,7 @@ void EASBio_SetAccomplishment(const char* szName, s32 arg1) {
     if (EASBio_IsBioLoaded()) {
         fn_800A27BC(szName, szWide, 0x3F);
         if (fn_8012DD24(szWide, arg1, 'en') == EASB_ERROR_NONE) {
-            lbl_80281988->bNewAccomplishment = 1;
+            gpEASBioMgr->bNewAccomplishment = 1;
         }
     }
 }
@@ -536,11 +536,11 @@ s32 fn_801258E8(void) {
 }
 
 void EASBio_SetCurrentGameWon(u8 bWon) {
-    lbl_80281988->bGameWon = bWon;
+    gpEASBioMgr->bGameWon = bWon;
 }
 
 u8 EASBio_IsCurrentGameWon(void) {
-    return lbl_80281988->bGameWon;
+    return gpEASBioMgr->bGameWon;
 }
 
 // The Bio's level, or 0 when no Bio is loaded.
@@ -548,7 +548,7 @@ s32 fn_80125928(void) {
     u16 uLevel = 0;
     f32 fProgress = 0.0f;
 
-    if (lbl_80281988->bBioLoaded) {
+    if (gpEASBioMgr->bBioLoaded) {
         fn_8012DF4C(&uLevel, &fProgress);
         return uLevel;
     }

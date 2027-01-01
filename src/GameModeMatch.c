@@ -42,13 +42,13 @@ void GameModeMatch_Init(void) {
 }
 
 // Match play's next turn (pfnSetupNextGolfer, once every golfer waits): the player pfnGetHonors(5)
-// picks becomes the player whose turn it is (lbl_80282278) and goes to the pre-shot state; the
+// picks becomes the player whose turn it is (gCurrentPlayer) and goes to the pre-shot state; the
 // other waits. Modes 4 and 25 and the real-time events use it too.
 void GameModeMatch_SetupNextGolfer(void) {
     int i;
-    lbl_80282278 = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i == lbl_80282278) {
+        if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
         } else {
             GOLFERSTATE_Set(GS_WAIT, i);
@@ -209,14 +209,14 @@ u8 GameModeMatch_HoleFinished(int nPlayer, u8 bCheck) {
             P(i)->nPutts[h] = 0;                    \
             P(i)->nModePoints[h] = 0;               \
             P(i)->nSkinsWon[h] = 0;                      \
-            P(i)->n290[h] = 0;                      \
+            P(i)->timetaken[h] = 0;                      \
             P(i)->bGreenInReg[h] = 0;                      \
             P(i)->bFairwayHit[h] = 0;                      \
         }                                           \
-        P(i)->n2D8 = 0;                             \
+        P(i)->playoffrelscore = 0;                             \
         P(i)->nLongestDrive = 0;                             \
         P(i)->nLongestPutt = 0;                             \
-        P(i)->n308 = 0;                             \
+        P(i)->roundEventFlag = 0;                             \
     }
 
 // Mode 1's game-over test (pfnGameFinished). In the playoff: over once the players have won
@@ -311,7 +311,8 @@ void GameModeMatch_EndHole(void) {
 // challenge: the player with more holes won (player 1 when level) wins by the difference. A human
 // winner with an active profile counts a game won for the EA Sports Bio and, when
 // GM_Earnings_GetStrokeWinnings gives money, has the prize message (0x6B) queued, the money paid
-// and booked (the prize added to money.n14, money.n10 set to money.n24 minus the prize).
+// and booked (the prize added to money.matchPlayMoneyThisCourse, money.marginBonusMoneyThisCourse set to
+// money.totalMoneyThisCourse minus the prize).
 static void GameModeMatch_EndGame(void) {
     int nPrize;
     int nWinner;
@@ -343,8 +344,9 @@ static void GameModeMatch_EndGame(void) {
                 if (nMoney) {
                     GUI_QueueMessage(0, 0x6B, nPrize, nProfile);
                     GM_Earnings_AwardMoney(nWinner, nMoney, 0);
-                    gPlayers[nWinner].money.n14 += nPrize;
-                    gPlayers[nWinner].money.n10 = gPlayers[nWinner].money.n24 - nPrize;
+                    gPlayers[nWinner].money.matchPlayMoneyThisCourse += nPrize;
+                    gPlayers[nWinner].money.marginBonusMoneyThisCourse
+                            = gPlayers[nWinner].money.totalMoneyThisCourse - nPrize;
                 }
             }
         }

@@ -27,18 +27,18 @@ static s32 fn_800A270C(MCCardPos* pPos);
 static s32 fn_800A2668(MCCardPos* pPos);
 static s32 fn_800A2740(MCCardPos* pPos);
 
-u32 lbl_8018C7C8[4] = {0x98, 0xA0, 0, 0xB0};
+u32 gDynRenderGXPrimitives[4] = {0x98, 0xA0, 0, 0xB0};
 
-MCOpSet lbl_8018C7D8[4] = {
+MCOpSet gMCFileTypeOps[4] = {
     {{MC_SaveOptions, MC_LoadOptions, (MCOp)fn_800A1758, fn_800A2630, MC_MemoryRequiredForOptions}},
     {{MC_SaveUser, (MCOp)MC_LoadUser, MC_GetNumUser, fn_800A26A0, fn_800A270C}},
     {{MC_SaveReplay, MC_LoadReplay, fn_800A09EC, fn_800A2668, fn_800A2740}},
     {{(MCOp)fn_801251EC, NULL, (MCOp)fn_80125118, (MCOp)fn_8012555C, (MCOp)fn_801255C4}},
 };
 
-MCCardState lbl_801F1510[MC_NUM_PORTS][MC_NUM_SLOTS];
-u32 lbl_801F1110[256];
-u32 lbl_801F1100[4];
+MCCardState gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
+u32 gMCCRCTable[256];
+u32 gMCUnreadEATitlesFound[4];
 
 // At boot: no created golfer yet; try MC_LoadLastUser on each card, and at the first that succeeds mark
 // player slot 0's profile loaded and return 1.
@@ -93,11 +93,12 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
             }
         }
     }
-    // fake match: the recB and recC loops walk a SaveRecords* view one RecordEntry at a time, so
-    // pRow->recB[0][0][0] is pRecords->recB[nHole][j2][k2] and pRow3->recC[0][0][0] is
-    // pRecords->recC[nHole3][j3][k3]. Written with indexes (as the first loop), the frontend's
-    // pointer temps take their registers before the counters, and each k loop starts li, add
-    // (EA: add, li; the copy into the walked pointer makes that block scheduled).
+    // fake match: the aSkillZoneRecords and aLongDriveRecords loops walk a SaveRecords* view one
+    // RecordEntry at a time, so pRow->aSkillZoneRecords[0][0][0] is
+    // pRecords->aSkillZoneRecords[nHole][j2][k2] and pRow3->aLongDriveRecords[0][0][0] is
+    // pRecords->aLongDriveRecords[nHole3][j3][k3]. Written with indexes (as the first loop), the
+    // frontend's pointer temps take their registers before the counters, and each k loop starts li,
+    // add (EA: add, li; the copy into the walked pointer makes that block scheduled).
     gpGame->nMode = GM_SkillZoneTarget_mode;
     for (nHole = 0; nHole < 3; nHole++) {
         gpGame->nCurHoleNum = nHole;
@@ -105,11 +106,11 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
         for (j2 = 0; j2 < 3; j2++) {
             pRow = (SaveRecords*)((RecordEntry*)pHole + (u32)j2 * 5);
             for (k2 = 0; k2 < 5; k2++, pRow = (SaveRecords*)((RecordEntry*)pRow + 1)) {
-                if (!HighScoreRecords_SkillZoneRecordExist(j2, pRow->recB[0][0][0].nValue,
-                                                           pRow->recB[0][0][0].szName,
+                if (!HighScoreRecords_SkillZoneRecordExist(j2, pRow->aSkillZoneRecords[0][0][0].nValue,
+                                                           pRow->aSkillZoneRecords[0][0][0].szName,
                                  nHole)) {
-                    HighScoreRecords_CheckRecord(j2, pRow->recB[0][0][0].nValue, 1,
-                                                 pRow->recB[0][0][0].szName, 5);
+                    HighScoreRecords_CheckRecord(j2, pRow->aSkillZoneRecords[0][0][0].nValue, 1,
+                                                 pRow->aSkillZoneRecords[0][0][0].szName, 5);
                 }
             }
         }
@@ -121,11 +122,11 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
         for (j3 = 0; j3 < 2; j3++) {
             pRow3 = (SaveRecords*)((RecordEntry*)pHole3 + (u32)j3 * 5);
             for (k3 = 0; k3 < 5; k3++, pRow3 = (SaveRecords*)((RecordEntry*)pRow3 + 1)) {
-                if (!HighScoreRecords_LongDriveRecordExist(j3, pRow3->recC[0][0][0].nValue,
-                                                           pRow3->recC[0][0][0].szName,
+                if (!HighScoreRecords_LongDriveRecordExist(j3, pRow3->aLongDriveRecords[0][0][0].nValue,
+                                                           pRow3->aLongDriveRecords[0][0][0].szName,
                                  nHole3)) {
-                    HighScoreRecords_CheckRecord(j3, pRow3->recC[0][0][0].nValue, 1,
-                                                 pRow3->recC[0][0][0].szName,
+                    HighScoreRecords_CheckRecord(j3, pRow3->aLongDriveRecords[0][0][0].nValue, 1,
+                                                 pRow3->aLongDriveRecords[0][0][0].szName,
                                 5);
                 }
             }
@@ -163,15 +164,15 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
                         args[1].i = nSlot;
                         UISDoHint(gpFrontEnd->pHandler, 0x85, 2, (s32*)args);
                     }
-                    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FDC, MC_BUFFER_SIZE);
+                    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE);
                     if (nResult == 0) {
-                        if (MC_SaveGameIsValid(lbl_80281FDC, &lbl_80281FDC->trailer)) {
+                        if (MC_SaveGameIsValid(gpMCWriteImage, &gpMCWriteImage->trailer)) {
                             bFound = 1;
                         } else {
-                            lbl_80281FDC->uFlags = 0;
+                            gpMCWriteImage->uFlags = 0;
                         }
                     } else if (nResult == MC_ERR_BADDATA) {
-                        lbl_80281FDC->uFlags = 0;
+                        gpMCWriteImage->uFlags = 0;
                     }
                 }
             }
@@ -182,13 +183,13 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
     }
     if (bFound) {
         fn_8009F02C();
-        Mem_cpy(lbl_80281FDC, lbl_80281FE8, MC_BUFFER_SIZE);
-        if (lbl_80281FDC->uFlags & MC_SAVE_OPTIONS) {
-            Mem_cpy(&gSession.options, &lbl_80281FDC->options, sizeof(GameOptions));
-            fn_8002EBA4((u8*)&gSession.options, gSession.options.a7[0]);
+        Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
+        if (gpMCWriteImage->uFlags & MC_SAVE_OPTIONS) {
+            Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GameOptions));
+            fn_8002EBA4((u8*)&gSession.options, gSession.options.aOptionFlags[0]);
         }
-        if (lbl_80281FDC->uFlags & MC_SAVE_RECORDS) {
-            MC_MergeRecords(&lbl_80281FDC->records);
+        if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
+            MC_MergeRecords(&gpMCWriteImage->records);
         }
         fn_8009EF98();
     } else if (gpFrontEnd != NULL) {
@@ -217,33 +218,33 @@ s32 MC_LoadOptions(MCCardPos* pPos) {
     if (nResult != 0) return nResult;
     nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
     if (nResult != 0) {
-        nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE8, MC_BUFFER_SIZE);
+        nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE);
         if (nResult == 0) {
-            if (MC_SaveGameIsValid(lbl_80281FE8, &lbl_80281FE8->trailer)) {
+            if (MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) {
                 bLoaded = 1;
-                Mem_cpy(lbl_80281FDC, lbl_80281FE8, MC_BUFFER_SIZE);
+                Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
             } else {
-                lbl_80281FDC->uFlags = 0;
+                gpMCWriteImage->uFlags = 0;
             }
         } else if (nResult == MC_ERR_BADDATA) {
-            lbl_80281FDC->uFlags = 0;
+            gpMCWriteImage->uFlags = 0;
         }
     }
     if (nMount == 0) {
         MC_UnmountCard(nPort, nSlot);
     }
     if (bLoaded) {
-        if (lbl_80281FDC->uFlags & MC_SAVE_4D0C0) {
-            lbl_80281FF8 = lbl_80281FDC->n4D0C0;
+        if (gpMCWriteImage->uFlags & MC_SAVE_LAST_PROFILE) {
+            gMCLastSavedProfile = gpMCWriteImage->nLastSavedProfile;
         } else {
-            lbl_80281FF8 = 0;
+            gMCLastSavedProfile = 0;
         }
-        if (lbl_80281FDC->uFlags & MC_SAVE_OPTIONS) {
-            Mem_cpy(&gSession.options, &lbl_80281FDC->options, sizeof(GameOptions));
-            fn_8002EBA4((u8*)&gSession.options, gSession.options.a7[0]);
+        if (gpMCWriteImage->uFlags & MC_SAVE_OPTIONS) {
+            Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GameOptions));
+            fn_8002EBA4((u8*)&gSession.options, gSession.options.aOptionFlags[0]);
         }
-        if (lbl_80281FDC->uFlags & MC_SAVE_RECORDS) {
-            MC_MergeRecords(&lbl_80281FDC->records);
+        if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
+            MC_MergeRecords(&gpMCWriteImage->records);
         }
     }
     return nResult;
@@ -264,53 +265,55 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        if (lbl_801F1510[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
+        if (gMCCards[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
             return MC_ERR_INSSPACE;
         }
         nResult = MC_CreateDirectory(nPort, nSlot, MC_DIR_NAME, 0);
         if (nResult != 0) return nResult;
         MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-        fn_8009E544(lbl_80281FDC->szGameName, lbl_80281FDC->szComment, lbl_80281FDC->aIcon,
-                    lbl_80281FDC->aBanner);
-        lbl_80281FDC->uFlags = 0;
-        lbl_80281FDC->uFlags |= MC_SAVE_OPTIONS;
-        lbl_80281FDC->uFlags |= MC_SAVE_RECORDS;
-        Mem_cpy(&lbl_80281FDC->options, &gSession.options, sizeof(GameOptions));
-        Mem_cpy(&lbl_80281FDC->records, gSession.aCourseRecord, sizeof(SaveRecords));
-        lbl_80281FDC->trailer.aMagic[0] = '@';
-        lbl_80281FDC->trailer.aMagic[1] = 'B';
-        lbl_80281FDC->trailer.aMagic[2] = 'E';
-        lbl_80281FDC->trailer.uChecksum = MC_ComputeSaveGameCheckSum(lbl_80281FDC, &lbl_80281FDC->trailer);
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FDC, MC_BUFFER_SIZE, NULL);
+        fn_8009E544(gpMCWriteImage->szGameName, gpMCWriteImage->szComment, gpMCWriteImage->aIcon,
+                    gpMCWriteImage->aBanner);
+        gpMCWriteImage->uFlags = 0;
+        gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
+        gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
+        Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+        Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
+        gpMCWriteImage->trailer.aMagic[0] = '@';
+        gpMCWriteImage->trailer.aMagic[1] = 'B';
+        gpMCWriteImage->trailer.aMagic[2] = 'E';
+        gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage,
+                &gpMCWriteImage->trailer);
+        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, NULL);
         if (nResult != 0) {
             MC_DeleteDirectory(nPort, nSlot, MC_DIR_NAME);
             return nResult;
         }
     } else {
-        if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE8, MC_BUFFER_SIZE) != 0) {
-            lbl_80281FE8->uFlags = 0;
+        if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
+            gpMCReadImage->uFlags = 0;
             if (nMount == 0) {
                 MC_UnmountCard(nPort, nSlot);
             }
             return MC_ERR_BADDATA;
         }
-        if (!MC_SaveGameIsValid(lbl_80281FE8, &lbl_80281FE8->trailer)) {
-            lbl_80281FE8->uFlags = 0;
+        if (!MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) {
+            gpMCReadImage->uFlags = 0;
             if (nMount == 0) {
                 MC_UnmountCard(nPort, nSlot);
             }
             return MC_ERR_BADDATA;
         }
-        Mem_cpy(lbl_80281FDC, lbl_80281FE8, MC_BUFFER_SIZE);
-        lbl_80281FDC->uFlags |= MC_SAVE_OPTIONS;
-        lbl_80281FDC->uFlags |= MC_SAVE_RECORDS;
-        Mem_cpy(&lbl_80281FDC->options, &gSession.options, sizeof(GameOptions));
-        Mem_cpy(&lbl_80281FDC->records, gSession.aCourseRecord, sizeof(SaveRecords));
-        lbl_80281FDC->trailer.aMagic[0] = '@';
-        lbl_80281FDC->trailer.aMagic[1] = 'B';
-        lbl_80281FDC->trailer.aMagic[2] = 'E';
-        lbl_80281FDC->trailer.uChecksum = MC_ComputeSaveGameCheckSum(lbl_80281FDC, &lbl_80281FDC->trailer);
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FDC, MC_BUFFER_SIZE,
+        Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
+        gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
+        gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
+        Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+        Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
+        gpMCWriteImage->trailer.aMagic[0] = '@';
+        gpMCWriteImage->trailer.aMagic[1] = 'B';
+        gpMCWriteImage->trailer.aMagic[2] = 'E';
+        gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage,
+                &gpMCWriteImage->trailer);
+        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE,
                               MC_BACKUP_NAME);
         if (nResult != 0) return nResult;
     }
@@ -320,7 +323,7 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
     return 0;
 }
 
-// Load replay pPos->n8 of the save on the card into gReplayData: -16 when the save has none there.
+// Load replay pPos->nIndex of the save on the card into gReplayData: -16 when the save has none there.
 s32 MC_LoadReplay(MCCardPos* pPos) {
     s32 nMount;
     s32 nResult;
@@ -330,7 +333,7 @@ s32 MC_LoadReplay(MCCardPos* pPos) {
 
     nSlot = pPos->nSlot;
     nPort = pPos->nPort;
-    nReplay = pPos->n8;
+    nReplay = pPos->nIndex;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
     nResult = MC_CheckCardReady(nPort, nSlot);
@@ -342,12 +345,12 @@ s32 MC_LoadReplay(MCCardPos* pPos) {
         }
         return nResult;
     }
-    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FEC, MC_BUFFER_SIZE);
+    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE);
     if (nResult == 0) {
-        if (!MC_SaveGameIsValid(lbl_80281FEC, &lbl_80281FEC->trailer)) {
+        if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
             nResult = MC_ERR_BADDATA;
-        } else if (lbl_80281FEC->uFlags & MC_SAVE_REPLAY(nReplay)) {
-            Mem_cpy(&gReplayData, &lbl_80281FEC->aReplay[nReplay], sizeof(Replay));
+        } else if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(nReplay)) {
+            Mem_cpy(&gReplayData, &gpMCReplayReadImage->aReplay[nReplay], sizeof(Replay));
             nResult = 0;
         } else {
             nResult = -16;
@@ -359,8 +362,8 @@ s32 MC_LoadReplay(MCCardPos* pPos) {
     return nResult;
 }
 
-// Save gReplayData as replay pPos->n8 of the save on the card (-1: the first free one; -17 when none
-// is). With no save file on the card, one is made first (MC_SaveOptions).
+// Save gReplayData as replay pPos->nIndex of the save on the card (-1: the first free one; -17 when
+// none is). With no save file on the card, one is made first (MC_SaveOptions).
 s32 MC_SaveReplay(MCCardPos* pPos) {
     s32 nMount;
     s32 nResult;
@@ -373,7 +376,7 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
 
     nSlot = pPos->nSlot;
     nPort = pPos->nPort;
-    nReplay = pPos->n8;
+    nReplay = pPos->nIndex;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
     nResult = MC_CheckCardReady(nPort, nSlot);
@@ -381,26 +384,26 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
     bNewFile = 0;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
         bNewFile = 1;
-        if (lbl_801F1510[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
+        if (gMCCards[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
             return MC_ERR_INSSPACE;
         }
         nResult = MC_SaveOptions(pPos);
         if (nResult != 0) return nResult;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FEC, MC_BUFFER_SIZE) != 0) {
-        lbl_80281FEC->uFlags = 0;
+    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
+        gpMCReplayReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FEC, &lbl_80281FEC->trailer)) {
-        lbl_80281FEC->uFlags = 0;
+    if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
+        gpMCReplayReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    Mem_cpy(lbl_80281FE0, lbl_80281FEC, MC_BUFFER_SIZE);
+    Mem_cpy(gpMCReplayWriteImage, gpMCReplayReadImage, MC_BUFFER_SIZE);
     if (nReplay == -1) {
         i = 0;
         bFree = 0;
         while (i < NUM_SAVE_REPLAYS && !bFree) {
-            if (!(lbl_80281FE0->uFlags & MC_SAVE_REPLAY(i))) {
+            if (!(gpMCReplayWriteImage->uFlags & MC_SAVE_REPLAY(i))) {
                 bFree = 1;
             } else {
                 i++;
@@ -409,16 +412,17 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
         if (i == NUM_SAVE_REPLAYS) return -17;
         nReplay = i;
     }
-    Mem_cpy(&lbl_80281FE0->aReplay[nReplay], &gReplayData, sizeof(Replay));
-    lbl_80281FE0->uFlags |= MC_SAVE_REPLAY(nReplay);
-    lbl_80281FE0->trailer.aMagic[0] = '@';
-    lbl_80281FE0->trailer.aMagic[1] = 'B';
-    lbl_80281FE0->trailer.aMagic[2] = 'E';
-    lbl_80281FE0->trailer.uChecksum = MC_ComputeSaveGameCheckSum(lbl_80281FE0, &lbl_80281FE0->trailer);
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(Replay));
+    gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
+    gpMCReplayWriteImage->trailer.aMagic[0] = '@';
+    gpMCReplayWriteImage->trailer.aMagic[1] = 'B';
+    gpMCReplayWriteImage->trailer.aMagic[2] = 'E';
+    gpMCReplayWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCReplayWriteImage,
+            &gpMCReplayWriteImage->trailer);
     if (bNewFile) {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE0, MC_BUFFER_SIZE, NULL);
+        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE, NULL);
     } else {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE0, MC_BUFFER_SIZE,
+        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE,
                               MC_BACKUP_NAME);
     }
     if (nMount == 0) {
@@ -445,21 +449,21 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
         }
         return -16;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FEC, MC_BUFFER_SIZE) != 0) {
-        lbl_80281FEC->uFlags = 0;
+    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
+        gpMCReplayReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FEC, &lbl_80281FEC->trailer)) {
-        lbl_80281FEC->uFlags = 0;
+    if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
+        gpMCReplayReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    Mem_cpy(lbl_80281FE0, lbl_80281FEC, MC_BUFFER_SIZE);
-    lbl_80281FE0->uFlags &= ~MC_SAVE_REPLAY(nReplay);
+    Mem_cpy(gpMCReplayWriteImage, gpMCReplayReadImage, MC_BUFFER_SIZE);
+    gpMCReplayWriteImage->uFlags &= ~MC_SAVE_REPLAY(nReplay);
     if (nReplay == -1) {
         i = 0;
         bFree = 0;
         while (i < NUM_SAVE_REPLAYS && !bFree) {
-            if (!(lbl_80281FEC->uFlags & MC_SAVE_REPLAY(i))) {
+            if (!(gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(i))) {
                 bFree = 1;
             } else {
                 i++;
@@ -468,13 +472,14 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
         if (i == NUM_SAVE_REPLAYS) return -17;
         nReplay = i;
     }
-    Mem_cpy(&lbl_80281FE0->aReplay[nReplay], &gReplayData, sizeof(Replay));
-    lbl_80281FE0->uFlags |= MC_SAVE_REPLAY(nReplay);
-    lbl_80281FE0->trailer.aMagic[0] = '@';
-    lbl_80281FE0->trailer.aMagic[1] = 'B';
-    lbl_80281FE0->trailer.aMagic[2] = 'E';
-    lbl_80281FE0->trailer.uChecksum = MC_ComputeSaveGameCheckSum(lbl_80281FE0, &lbl_80281FE0->trailer);
-    nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE0, MC_BUFFER_SIZE, MC_BACKUP_NAME);
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(Replay));
+    gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
+    gpMCReplayWriteImage->trailer.aMagic[0] = '@';
+    gpMCReplayWriteImage->trailer.aMagic[1] = 'B';
+    gpMCReplayWriteImage->trailer.aMagic[2] = 'E';
+    gpMCReplayWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCReplayWriteImage,
+            &gpMCReplayWriteImage->trailer);
+    nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
     if (nMount == 0) {
         MC_UnmountCard(nPort, nSlot);
     }
@@ -504,20 +509,20 @@ static void MC_RefreshMCReplayInfo(s32 nPort, s32 nSlot) {
         }
         return;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FEC, MC_BUFFER_SIZE) != 0) {
+    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
         return;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FEC, &lbl_80281FEC->trailer)) {
+    if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
         return;
     }
     for (i = 0; i < NUM_SAVE_REPLAYS; i++) {
-        if (lbl_80281FEC->uFlags & MC_SAVE_REPLAY(i)) {
+        if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(i)) {
             BitArray_SetBit(pState->aReplayUsed, i);
         }
     }
@@ -591,7 +596,7 @@ static s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szNam
     return -36;
 }
 
-// Load the profile named pPos->szC from the save on the card into profile pPos->pos.n8, and the
+// Load the profile named pPos->szName from the save on the card into profile pPos->pos.nIndex, and the
 // save's records into the game. A save marked "@BD" gets the profile's CrAP info reset and its
 // created golfer's model set to 7 (as MC_LoadLastUser).
 s32 MC_LoadUser(MCCardPosStr* pPos) {
@@ -606,8 +611,8 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
 
     nSlot = pPos->pos.nSlot;
     nPort = pPos->pos.nPort;
-    nProfile = pPos->pos.n8;
-    szName = pPos->szC;
+    nProfile = pPos->pos.nIndex;
+    szName = pPos->szName;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
     nResult = MC_CheckCardReady(nPort, nSlot);
@@ -624,7 +629,7 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
         }
         return nResult;
     }
-    nRead = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE4, MC_BUFFER_SIZE);
+    nRead = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE);
     if (nRead == MC_ERR_BADDATA) return MC_ERR_BADDATA;
     if (nRead != 0) {
         if (nMount == 0) {
@@ -632,20 +637,20 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
         }
         return -15;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FE4, &lbl_80281FE4->trailer)) {
+    if (!MC_SaveGameIsValid(gpMCUserReadImage, &gpMCUserReadImage->trailer)) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
         return MC_ERR_BADDATA;
     }
-    Mem_cpy(lbl_80281FD8, lbl_80281FE4, MC_BUFFER_SIZE);
-    nFound = MC_FindUserInSaveGame(nPort, nSlot, szName, lbl_80281FD8);
+    Mem_cpy(gpMCUserWriteImage, gpMCUserReadImage, MC_BUFFER_SIZE);
+    nFound = MC_FindUserInSaveGame(nPort, nSlot, szName, gpMCUserWriteImage);
     if (nFound < 0) return nFound;
-    if (lbl_80281FD8->uFlags & MC_SAVE_RECORDS) {
-        MC_MergeRecords(&lbl_80281FD8->records);
+    if (gpMCUserWriteImage->uFlags & MC_SAVE_RECORDS) {
+        MC_MergeRecords(&gpMCUserWriteImage->records);
     }
-    Mem_cpy(&gpSaveData[nProfile], &lbl_80281FD8->aProfile[nFound], sizeof(SaveProfile));
-    if (lbl_80281FE4->trailer.aMagic[2] != 'E') {
+    Mem_cpy(&gpSaveData[nProfile], &gpMCUserWriteImage->aProfile[nFound], sizeof(SaveProfile));
+    if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
         FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
         gpSaveData[nProfile].createdGolfer.nModelID = 7;
     }
@@ -655,9 +660,9 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
     return nRead;
 }
 
-// Save profile pPos->n8 (gpSaveData) to the card, over the saved profile of the same name or into a
+// Save profile pPos->nIndex (gpSaveData) to the card, over the saved profile of the same name or into a
 // free slot, with the options and the records; the save then remembers it as the last one saved
-// (n4D0C0). With no save file on the card, one is made first (MC_SaveOptions).
+// (nLastSavedProfile). With no save file on the card, one is made first (MC_SaveOptions).
 s32 MC_SaveUser(MCCardPos* pPos) {
     s32 nProfile;
     s32 nMount;
@@ -668,7 +673,7 @@ s32 MC_SaveUser(MCCardPos* pPos) {
 
     nSlot = pPos->nSlot;
     nPort = pPos->nPort;
-    nProfile = pPos->n8;
+    nProfile = pPos->nIndex;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
     nResult = MC_CheckCardReady(nPort, nSlot);
@@ -676,39 +681,39 @@ s32 MC_SaveUser(MCCardPos* pPos) {
     bNewFile = 0;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
         bNewFile = 1;
-        if (lbl_801F1510[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
+        if (gMCCards[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
             return MC_ERR_INSSPACE;
         }
         nResult = MC_SaveOptions(pPos);
         if (nResult != 0) return nResult;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE8, MC_BUFFER_SIZE) != 0) {
-        lbl_80281FE8->uFlags = 0;
+    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
+        gpMCReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FE8, &lbl_80281FE8->trailer)) {
-        lbl_80281FE8->uFlags = 0;
+    if (!MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) {
+        gpMCReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    Mem_cpy(lbl_80281FDC, lbl_80281FE8, MC_BUFFER_SIZE);
-    lbl_80281FDC->uFlags |= MC_SAVE_OPTIONS;
-    lbl_80281FDC->uFlags |= MC_SAVE_RECORDS;
-    Mem_cpy(&lbl_80281FDC->options, &gSession.options, sizeof(GameOptions));
-    Mem_cpy(&lbl_80281FDC->records, gSession.aCourseRecord, sizeof(SaveRecords));
-    nResult = MC_GetNextUserIndexInSaveGame(nPort, nSlot, gpSaveData[nProfile].szName, lbl_80281FDC);
+    Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
+    gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
+    gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
+    Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+    Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
+    nResult = MC_GetNextUserIndexInSaveGame(nPort, nSlot, gpSaveData[nProfile].szName, gpMCWriteImage);
     if (nResult < 0) return nResult;
-    lbl_80281FDC->uFlags |= MC_SAVE_PROFILE(nResult);
-    Mem_cpy(&lbl_80281FDC->aProfile[nResult], &gpSaveData[nProfile], sizeof(SaveProfile));
-    lbl_80281FDC->n4D0C0 = nResult;
-    lbl_80281FDC->uFlags |= MC_SAVE_4D0C0;
-    lbl_80281FDC->trailer.aMagic[0] = '@';
-    lbl_80281FDC->trailer.aMagic[1] = 'B';
-    lbl_80281FDC->trailer.aMagic[2] = 'E';
-    lbl_80281FDC->trailer.uChecksum = MC_ComputeSaveGameCheckSum(lbl_80281FDC, &lbl_80281FDC->trailer);
+    gpMCWriteImage->uFlags |= MC_SAVE_PROFILE(nResult);
+    Mem_cpy(&gpMCWriteImage->aProfile[nResult], &gpSaveData[nProfile], sizeof(SaveProfile));
+    gpMCWriteImage->nLastSavedProfile = nResult;
+    gpMCWriteImage->uFlags |= MC_SAVE_LAST_PROFILE;
+    gpMCWriteImage->trailer.aMagic[0] = '@';
+    gpMCWriteImage->trailer.aMagic[1] = 'B';
+    gpMCWriteImage->trailer.aMagic[2] = 'E';
+    gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage, &gpMCWriteImage->trailer);
     if (bNewFile) {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FDC, MC_BUFFER_SIZE, NULL);
+        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, NULL);
     } else {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FDC, MC_BUFFER_SIZE,
+        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE,
                               MC_BACKUP_NAME);
     }
     if (nMount == 0) {
@@ -718,7 +723,7 @@ s32 MC_SaveUser(MCCardPos* pPos) {
 }
 
 // Save profile nProfile (gpSaveData) over the saved profile named szName, with the options and the
-// records; the save then remembers it as the last one saved (n4D0C0).
+// records; the save then remembers it as the last one saved (nLastSavedProfile).
 s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
     s32 nMount;
     s32 nResult;
@@ -734,40 +739,40 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
         }
         return -15;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE8, MC_BUFFER_SIZE) != 0) {
-        lbl_80281FE8->uFlags = 0;
+    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
+        gpMCReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FE8, &lbl_80281FE8->trailer)) {
-        lbl_80281FE8->uFlags = 0;
+    if (!MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) {
+        gpMCReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
-    Mem_cpy(lbl_80281FDC, lbl_80281FE8, MC_BUFFER_SIZE);
-    nFound = MC_FindUserInSaveGame(nPort, nSlot, szName, lbl_80281FDC);
+    Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
+    nFound = MC_FindUserInSaveGame(nPort, nSlot, szName, gpMCWriteImage);
     if (nFound < 0) return nFound;
-    lbl_80281FD8->uFlags &= ~MC_SAVE_PROFILE(nFound);
-    lbl_80281FD8->uFlags |= MC_SAVE_PROFILE(nFound);
-    Mem_cpy(&lbl_80281FD8->aProfile[nFound], &gpSaveData[nProfile], sizeof(SaveProfile));
-    lbl_80281FDC->n4D0C0 = nFound;
-    lbl_80281FDC->uFlags |= MC_SAVE_4D0C0;
-    lbl_80281FDC->uFlags |= MC_SAVE_OPTIONS;
-    lbl_80281FDC->uFlags |= MC_SAVE_RECORDS;
-    Mem_cpy(&lbl_80281FDC->options, &gSession.options, sizeof(GameOptions));
-    Mem_cpy(&lbl_80281FDC->records, gSession.aCourseRecord, sizeof(SaveRecords));
-    lbl_80281FDC->trailer.aMagic[0] = '@';
-    lbl_80281FDC->trailer.aMagic[1] = 'B';
-    lbl_80281FDC->trailer.aMagic[2] = 'E';
-    lbl_80281FDC->trailer.uChecksum = MC_ComputeSaveGameCheckSum(lbl_80281FDC, &lbl_80281FDC->trailer);
-    nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FDC, MC_BUFFER_SIZE, MC_BACKUP_NAME);
+    gpMCUserWriteImage->uFlags &= ~MC_SAVE_PROFILE(nFound);
+    gpMCUserWriteImage->uFlags |= MC_SAVE_PROFILE(nFound);
+    Mem_cpy(&gpMCUserWriteImage->aProfile[nFound], &gpSaveData[nProfile], sizeof(SaveProfile));
+    gpMCWriteImage->nLastSavedProfile = nFound;
+    gpMCWriteImage->uFlags |= MC_SAVE_LAST_PROFILE;
+    gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
+    gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
+    Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+    Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
+    gpMCWriteImage->trailer.aMagic[0] = '@';
+    gpMCWriteImage->trailer.aMagic[1] = 'B';
+    gpMCWriteImage->trailer.aMagic[2] = 'E';
+    gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage, &gpMCWriteImage->trailer);
+    nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
     if (nMount == 0) {
         MC_UnmountCard(nPort, nSlot);
     }
     return nResult;
 }
 
-// Load the save on the card and take the profile it was last saved from (n4D0C0) into profile
-// nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets its
-// CrAP info reset and its created golfer's model set to 7.
+// Load the save on the card and take the profile it was last saved from (nLastSavedProfile) into
+// profile nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets
+// its CrAP info reset and its created golfer's model set to 7.
 static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     s32 nMount;
     s32 nResult;
@@ -778,20 +783,20 @@ static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     if (nResult != 0) return nResult;
     nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
     if (nResult == 0) {
-        nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE8, MC_BUFFER_SIZE);
+        nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE);
         if (nResult != 0) {
             return (nResult == MC_ERR_BADDATA) ? MC_ERR_BADDATA : -15;
         }
-        if (!MC_SaveGameIsValid(lbl_80281FE8, &lbl_80281FE8->trailer)) return MC_ERR_BADDATA;
-        Mem_cpy(lbl_80281FDC, lbl_80281FE8, MC_BUFFER_SIZE);
-        if (!(lbl_80281FDC->uFlags & MC_SAVE_4D0C0)) return -15;
-        if (!(lbl_80281FDC->uFlags & MC_SAVE_PROFILE(lbl_80281FDC->n4D0C0))) return -15;
-        if (lbl_80281FDC->uFlags & MC_SAVE_RECORDS) {
-            MC_MergeRecords(&lbl_80281FDC->records);
+        if (!MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) return MC_ERR_BADDATA;
+        Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
+        if (!(gpMCWriteImage->uFlags & MC_SAVE_LAST_PROFILE)) return -15;
+        if (!(gpMCWriteImage->uFlags & MC_SAVE_PROFILE(gpMCWriteImage->nLastSavedProfile))) return -15;
+        if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
+            MC_MergeRecords(&gpMCWriteImage->records);
         }
-        Mem_cpy(&gpSaveData[nProfile], &lbl_80281FDC->aProfile[lbl_80281FDC->n4D0C0],
+        Mem_cpy(&gpSaveData[nProfile], &gpMCWriteImage->aProfile[gpMCWriteImage->nLastSavedProfile],
                 sizeof(SaveProfile));
-        if (lbl_80281FE4->trailer.aMagic[2] != 'E') {
+        if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
             FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
             gpSaveData[nProfile].createdGolfer.nModelID = 7;
         }
@@ -825,22 +830,22 @@ s32 MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName) {
         }
         return nResult;
     }
-    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE4, MC_BUFFER_SIZE);
+    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE);
     if (nResult != 0) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
         return nResult;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FE4, &lbl_80281FE4->trailer)) {
+    if (!MC_SaveGameIsValid(gpMCUserReadImage, &gpMCUserReadImage->trailer)) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
         return MC_ERR_BADDATA;
     }
-    Mem_cpy(lbl_80281FD8, lbl_80281FE4, MC_BUFFER_SIZE);
-    if (lbl_80281FD8->uFlags & MC_SAVE_PROFILE(nProfile)) {
-        strncpy(szName, lbl_80281FD8->aProfile[nProfile].szName, 0x1D);
+    Mem_cpy(gpMCUserWriteImage, gpMCUserReadImage, MC_BUFFER_SIZE);
+    if (gpMCUserWriteImage->uFlags & MC_SAVE_PROFILE(nProfile)) {
+        strncpy(szName, gpMCUserWriteImage->aProfile[nProfile].szName, 0x1D);
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
@@ -852,7 +857,7 @@ s32 MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName) {
     return -15;
 }
 
-// Whether the card at pPos holds the save file (one of the file functions in lbl_8018C7D8).
+// Whether the card at pPos holds the save file (one of the file functions in gMCFileTypeOps).
 static int fn_800A1758(MCCardPos* pPos) {
     return fn_800A2248(pPos->nPort, pPos->nSlot) == 0;
 }
@@ -884,23 +889,23 @@ static void MC_RefreshMCUserInfo(s32 nPort, s32 nSlot) {
         }
         return;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE4, MC_BUFFER_SIZE) != 0) {
+    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE) != 0) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
         return;
     }
-    if (!MC_SaveGameIsValid(lbl_80281FE4, &lbl_80281FE4->trailer)) {
+    if (!MC_SaveGameIsValid(gpMCUserReadImage, &gpMCUserReadImage->trailer)) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
         return;
     }
-    Mem_cpy(lbl_80281FD8, lbl_80281FE4, MC_BUFFER_SIZE);
+    Mem_cpy(gpMCUserWriteImage, gpMCUserReadImage, MC_BUFFER_SIZE);
     for (i = 0; i < NUM_SAVE_PROFILES; i++) {
-        if (lbl_80281FD8->uFlags & MC_SAVE_PROFILE(i)) {
+        if (gpMCUserWriteImage->uFlags & MC_SAVE_PROFILE(i)) {
             BitArray_SetBit(pState->aNameUsed, i);
-            strncpy(pState->aszName[i], lbl_80281FD8->aProfile[i].szName, 0x1D);
+            strncpy(pState->aszName[i], gpMCUserWriteImage->aProfile[i].szName, 0x1D);
         }
     }
     if (nMount == 0) {
@@ -1002,12 +1007,12 @@ static s32 MC_CountTitles(char* p) {
 // Free the 'eagm' list.
 void MC_FreeEAGameList(void) {
     int i;
-    if (lbl_80281FF0 != NULL) {
-        for (i = 0; i < lbl_80281FF4; i++) {
-            Circular_MemFreeFunc(lbl_80281FF0[i].p4);
+    if (gpMCEATitles != NULL) {
+        for (i = 0; i < gMCNumEATitles; i++) {
+            Circular_MemFreeFunc(gpMCEATitles[i].pSlusNumbers);
         }
-        Circular_MemFreeFunc(lbl_80281FF0);
-        lbl_80281FF0 = NULL;
+        Circular_MemFreeFunc(gpMCEATitles);
+        gpMCEATitles = NULL;
     }
 }
 
@@ -1049,37 +1054,39 @@ void MC_LoadEAGameListfromStream(TStreamData* pObject) {
     int j;
     s32 nLen;
 
-    if (lbl_80281FF0 != NULL) {
+    if (gpMCEATitles != NULL) {
         Circular_MemFreeFunc(pObject);
         return;
     }
     p = (char*)pObject->pData;
-    lbl_80281FF4 = MC_CountTitles(p);
-    if (lbl_80281FF4 == 0) {
+    gMCNumEATitles = MC_CountTitles(p);
+    if (gMCNumEATitles == 0) {
         Circular_MemFreeFunc(pObject);
         return;
     }
-    lbl_80281FF0 = Circular_MemAllocFunc(lbl_80281FF4 * sizeof(MCEagmEntry), MEMTYPE_LOW, 0x10, "MC.c", 3336);
-    for (i = 0; i < lbl_80281FF4; i++) {
-        lbl_80281FF0[i].n8 = MC_CountSlusNumbers(p);
-        lbl_80281FF0[i].p4 = Circular_MemAllocFunc(lbl_80281FF0[i].n8 * 16, MEMTYPE_LOW, 0x10, "MC.c", 3349);
-        for (j = 0; j < lbl_80281FF0[i].n8 + 1; j++) {
+    gpMCEATitles = Circular_MemAllocFunc(gMCNumEATitles * sizeof(MCEagmEntry), MEMTYPE_LOW, 0x10, "MC.c",
+                                         3336);
+    for (i = 0; i < gMCNumEATitles; i++) {
+        gpMCEATitles[i].nNumSlusNumbers = MC_CountSlusNumbers(p);
+        gpMCEATitles[i].pSlusNumbers = Circular_MemAllocFunc(gpMCEATitles[i].nNumSlusNumbers * 16,
+                MEMTYPE_LOW, 0x10, "MC.c", 3349);
+        for (j = 0; j < gpMCEATitles[i].nNumSlusNumbers + 1; j++) {
             p = MC_SkipToNextLine(p);
         }
     }
     p = (char*)pObject->pData;
-    for (i = 0; i < lbl_80281FF4; i++) {
-        lbl_80281FF0[i].b0 = 0;
+    for (i = 0; i < gMCNumEATitles; i++) {
+        gpMCEATitles[i].bFound = 0;
         nLen = MC_StringLength(p);
-        strncpy(lbl_80281FF0[i].szName, p, nLen);
-        lbl_80281FF0[i].szName[nLen] = 0;
-        MC_CleanGameString(lbl_80281FF0[i].szName);
+        strncpy(gpMCEATitles[i].szName, p, nLen);
+        gpMCEATitles[i].szName[nLen] = 0;
+        MC_CleanGameString(gpMCEATitles[i].szName);
         p = MC_SkipToNextLine(p);
-        for (j = 0; j < lbl_80281FF0[i].n8; j++) {
+        for (j = 0; j < gpMCEATitles[i].nNumSlusNumbers; j++) {
             nLen = MC_StringLength(p);
-            strncpy(lbl_80281FF0[i].p4 + j * 16, p, nLen);
-            (lbl_80281FF0[i].p4 + j * 16)[nLen] = 0;
-            MC_CleanGameString(lbl_80281FF0[i].p4 + j * 16);
+            strncpy(gpMCEATitles[i].pSlusNumbers + j * 16, p, nLen);
+            (gpMCEATitles[i].pSlusNumbers + j * 16)[nLen] = 0;
+            MC_CleanGameString(gpMCEATitles[i].pSlusNumbers + j * 16);
             p = MC_SkipToNextLine(p);
         }
     }
@@ -1087,16 +1094,16 @@ void MC_LoadEAGameListfromStream(TStreamData* pObject) {
 }
 
 // Find the first 'eagm' entry holding a name that szGameCode starts with: mark it and set its bit
-// in lbl_801F1100.
+// in gMCUnreadEATitlesFound.
 void MC_RecordEATitleByName(const char* szGameCode) {
     int i;
     int j;
-    for (i = 0; i < lbl_80281FF4; i++) {
-        for (j = 0; j < lbl_80281FF0[i].n8; j++) {
-            if (strncmp(lbl_80281FF0[i].p4 + j * 16, szGameCode,
-                        strlen(lbl_80281FF0[i].p4 + j * 16)) == 0) {
-                lbl_80281FF0[i].b0 = 1;
-                BitArray_SetBit(lbl_801F1100, i);
+    for (i = 0; i < gMCNumEATitles; i++) {
+        for (j = 0; j < gpMCEATitles[i].nNumSlusNumbers; j++) {
+            if (strncmp(gpMCEATitles[i].pSlusNumbers + j * 16, szGameCode,
+                        strlen(gpMCEATitles[i].pSlusNumbers + j * 16)) == 0) {
+                gpMCEATitles[i].bFound = 1;
+                BitArray_SetBit(gMCUnreadEATitlesFound, i);
                 return;
             }
         }
@@ -1106,10 +1113,10 @@ void MC_RecordEATitleByName(const char* szGameCode) {
 // How many 'eagm' entries are marked.
 s32 MC_TalleyEATitlesFound(void) {
     s32 nMarked = 0;
-    MCEagmEntry* pEntry = lbl_80281FF0;
+    MCEagmEntry* pEntry = gpMCEATitles;
     int i;
-    for (i = 0; i < lbl_80281FF4; i++) {
-        if (pEntry->b0) {
+    for (i = 0; i < gMCNumEATitles; i++) {
+        if (pEntry->bFound) {
             nMarked++;
         }
         pEntry++;
@@ -1123,25 +1130,25 @@ void fn_800A2064(void) {
     int nPort;
     int nSlot;
     fn_800A19F4();
-    if (lbl_80281FDC == NULL) {
-        lbl_80281FDC = NULL;
-        lbl_80281FD8 = NULL;
-        lbl_80281FE0 = NULL;
+    if (gpMCWriteImage == NULL) {
+        gpMCWriteImage = NULL;
+        gpMCUserWriteImage = NULL;
+        gpMCReplayWriteImage = NULL;
     }
-    if (lbl_80281FD8 == NULL) {
-        lbl_80281FD8 = lbl_80281FDC;
+    if (gpMCUserWriteImage == NULL) {
+        gpMCUserWriteImage = gpMCWriteImage;
     }
-    if (lbl_80281FE0 == NULL) {
-        lbl_80281FE0 = lbl_80281FDC;
+    if (gpMCReplayWriteImage == NULL) {
+        gpMCReplayWriteImage = gpMCWriteImage;
     }
     MC_FillCRCTable();
     CARDInit();
     for (nPort = 0; nPort < MC_NUM_PORTS; nPort++) {
         for (nSlot = 0; nSlot < 2; nSlot++) {
-            lbl_801F1510[nPort][nSlot].b94 = 0;
+            gMCCards[nPort][nSlot].bFormatIOError = 0;
         }
     }
-    BitArray_ClearArray(lbl_801F1100, 0x80);
+    BitArray_ClearArray(gMCUnreadEATitlesFound, 0x80);
 }
 
 // Format the card. A card that is broken or has the wrong encoding can still be formatted.
@@ -1237,7 +1244,7 @@ static u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer) {
     u32 uSaved = pTrailer->uChecksum;
     pTrailer->uChecksum = 0;
     for (i = 0; i < nLen; i++) {
-        uCrc = (uCrc >> 8) ^ lbl_801F1110[(uCrc ^ *p++) & 0xFF];
+        uCrc = (uCrc >> 8) ^ gMCCRCTable[(uCrc ^ *p++) & 0xFF];
     }
     pTrailer->uChecksum = uSaved;
     return uCrc ^ 0xFFFFFFFF;
@@ -1259,23 +1266,23 @@ static void MC_FillCRCTable(void) {
                 uCrc >>= 1;
             }
         }
-        lbl_801F1110[i] = uCrc;
+        gMCCRCTable[i] = uCrc;
     }
 }
 
 u8 MC_EASaveExists(s32 nEntry) {
-    return lbl_80281FF0[nEntry].b0;
+    return gpMCEATitles[nEntry].bFound;
 }
 
 char* MC_GetEASaveName(s32 nEntry) {
-    return lbl_80281FF0[nEntry].szName;
+    return gpMCEATitles[nEntry].szName;
 }
 
 s32 MC_GetNumEATitles(void) {
-    return lbl_80281FF4;
+    return gMCNumEATitles;
 }
 
-// Op 3 of this file's lbl_8018C7D8, one per save kind (fn_800A2630 options, fn_800A26A0 user,
+// Op 3 of this file's gMCFileTypeOps, one per save kind (fn_800A2630 options, fn_800A26A0 user,
 // fn_800A2668 replay), all three the same test: whether the save file on the card is bad data
 // (MC_ERR_BADDATA from fn_8009EE28, which mounts the card and checks the file and its backup).
 static s32 fn_800A2630(MCCardPos* pPos) {
@@ -1290,7 +1297,7 @@ static s32 fn_800A26A0(MCCardPos* pPos) {
     return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
-// Op 4 of this file's lbl_8018C7D8, one per save kind: the blocks save kind 0 (options), 1 (user)
+// Op 4 of this file's gMCFileTypeOps, one per save kind: the blocks save kind 0 (options), 1 (user)
 // or 2 (replay) needs on the card (MC_BlocksNeededForSave's last argument);
 // MC_CallActionFnMemoryRequired hands it to startUp.c.
 static s32 MC_MemoryRequiredForOptions(MCCardPos* pPos) {
@@ -1330,5 +1337,5 @@ void fn_800A27BC(const char* szSrc, u16* szDst, s32 nMax) {
 }
 
 s32 fn_800A27F4(void) {
-    return lbl_80281FF8;
+    return gMCLastSavedProfile;
 }

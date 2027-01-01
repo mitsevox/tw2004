@@ -717,16 +717,16 @@ void fn_8010BCFC(u64 uId, void* p, s32 n) {
     lbl_80282488->aUses[lbl_80282488->n96C].n8 = n;
     lbl_80282488->aUses[lbl_80282488->n96C].nC = -1;
     lbl_80282488->n96C++;
-    if (lbl_80282488->aUses[lbl_80282488->n96C - 1].pTex->b47 & 1) {
+    if (lbl_80282488->aUses[lbl_80282488->n96C - 1].pTex->uFlags & 1) {
         lbl_80282488->aUses[lbl_80282488->n96C].pTex =
             TX_spGetTextureGroupTextureFromIndex(*lbl_80282488->p8, nTex + 1);
         lbl_80282488->aUses[lbl_80282488->n96C].p4 = p;
         lbl_80282488->aUses[lbl_80282488->n96C].n8 = n;
         lbl_80282488->aUses[lbl_80282488->n96C].nC = -1;
         // The pair is kept only when it has the same name.
-        if ((lbl_80282488->aUses[lbl_80282488->n96C - 1].pTex->b47 & 1) &&
-            lbl_80282488->aUses[lbl_80282488->n96C - 1].pTex->u0 ==
-                lbl_80282488->aUses[lbl_80282488->n96C].pTex->u0) {
+        if ((lbl_80282488->aUses[lbl_80282488->n96C - 1].pTex->uFlags & 1) &&
+            lbl_80282488->aUses[lbl_80282488->n96C - 1].pTex->uName ==
+                lbl_80282488->aUses[lbl_80282488->n96C].pTex->uName) {
             lbl_80282488->n96C++;
         }
     }
@@ -856,7 +856,7 @@ u8 fn_8010BFE0(void) {
                 lbl_80282488->n984 = 0;
                 pPal = NULL;
                 if (pEntry->nPalette != -1) {
-                    pPal = &(*lbl_80282488->p8)->pC[pEntry->nPalette];
+                    pPal = &(*lbl_80282488->p8)->pPalettes[pEntry->nPalette];
                 }
                 lbl_80282488->aUses[lbl_80282488->n970].nC =
                     fn_8010B338(DYNTEX_CHAR(lbl_80282488->pA88->ppBank)->pDynTex, (DynTexObj*)pEntry,

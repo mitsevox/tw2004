@@ -21,9 +21,10 @@ static void GameModeReplay_EndGame(void);
 
 f32 gSkillZoneCups[40][4];              // the target games' targets (x, y, z, w = 1)
 
-// Mode 10's setup (GM_SetModeType): this file's callbacks; the flags b273, b276 (re-plan as the
-// swing begins), b27B, b27C, b27D, bDoFlyBy, bDoMidholeFlyBy (the mid-hole flyover) and
-// bAllowCaddieTips cleared; one player, no mulligans, no split screen, and hole 0 of the round made current.
+// Mode 10's setup (GM_SetModeType): this file's callbacks; the flags bPayRoundGoals,
+// bAIPreshotSetup (re-plan as the swing begins), bRecordShotStats, bRecordHoleStats,
+// bRecordGameStats, bDoFlyBy, bDoMidholeFlyBy (the mid-hole flyover) and bAllowCaddieTips cleared;
+// one player, no mulligans, no split screen, and hole 0 of the round made current.
 void GameModeReplay_Init(void) {
     gpGame->pfnInit = GameModeReplay_Init;
     gpGame->pfnSetupNextGolfer = GameModeReplay_SetupNextGolfer;
@@ -33,11 +34,11 @@ void GameModeReplay_Init(void) {
     gpGame->pfnEndGame = GameModeReplay_EndGame;
     gpGame->pfnLoadHole = GameModeReplay_LoadHole;
     gpGame->pfnRestartHole = GameModeReplay_RestartHole;
-    gpGame->b273 = 0;
-    gpGame->b276 = 0;
-    gpGame->b27B = 0;
-    gpGame->b27C = 0;
-    gpGame->b27D = 0;
+    gpGame->bPayRoundGoals = 0;
+    gpGame->bAIPreshotSetup = 0;
+    gpGame->bRecordShotStats = 0;
+    gpGame->bRecordHoleStats = 0;
+    gpGame->bRecordGameStats = 0;
     gpGame->bDoFlyBy = 0;
     gpGame->bDoMidholeFlyBy = 0;
     gpGame->bAllowCaddieTips = 0;
@@ -52,13 +53,13 @@ void GameModeReplay_Init(void) {
 }
 
 // Mode 10's hole start (pfnLoadHole): the saved wind (direction and speed) and the saved course
-// settings nF1A, nF1C (the fairway setting) and nF1E go back in (Physics_SetGreenSpeedByType,
-// Physics_SetFairwaySpeedByType, Physics_SetRoughLengthByType).
+// settings nGreenSpeed, nFairwaySpeed (the fairway setting) and nRough go back in
+// (Physics_SetGreenSpeedByType, Physics_SetFairwaySpeedByType, Physics_SetRoughLengthByType).
 static void GameModeReplay_LoadHole(void) {
     Wind_SetPhysicsWind(gReplayData.nWindDir, gReplayData.nWindSpeed);
-    Physics_SetGreenSpeedByType(gReplayData.nF1A);
-    Physics_SetFairwaySpeedByType(gReplayData.nF1C);
-    Physics_SetRoughLengthByType(gReplayData.nF1E);
+    Physics_SetGreenSpeedByType(gReplayData.nGreenSpeed);
+    Physics_SetFairwaySpeedByType(gReplayData.nFairwaySpeed);
+    Physics_SetRoughLengthByType(gReplayData.nRough);
 }
 
 // Mode 10's hole restart (pfnRestartHole): the saved weather is forced again
@@ -141,9 +142,9 @@ static void GameModeReplay_SetupNextGolfer(void) {
     Character_SelectGameClub(gPlayers[0].pChar, gPlayers[0].nClub);
     Character_SelectGameShotType(gPlayers[0].pChar, gPlayers[0].nShotKind);
     gPlayers[0].swing.bUIInit = 0;
-    fF08 = gReplayData.fF08;
+    fF08 = gReplayData.fForwardSpin;
     gSession.bReplay = 0;
-    fF0C = gReplayData.fF0C;
+    fF0C = gReplayData.fSideSpin;
     nSeed = gReplayData.nSeed;
     nWindDir = gReplayData.nWindDir;
     nWindSpeed = gReplayData.nWindSpeed;
@@ -151,8 +152,8 @@ static void GameModeReplay_SetupNextGolfer(void) {
     nF14 = gReplayData.nWeatherAmount;
     REPLAY_Save(0);
     gSession.bReplay = 1;
-    gReplayData.fF08 = fF08;
-    gReplayData.fF0C = fF0C;
+    gReplayData.fForwardSpin = fF08;
+    gReplayData.fSideSpin = fF0C;
     gSession.nSeed = nSeed;
     gReplayData.nSeed = nSeed;
     gReplayData.nWindDir = nWindDir;

@@ -257,7 +257,7 @@ static void GetRankText(int nRank, char* sz) {
 // the text becomes the player's place in it (GetRankText of
 // GM_PgaTourSim_GetScoreRankFromEntrantID). *pCellColor: 4 the current tournament, 5 a past
 // tournament the profile won, 2 other past days (today too once the season is over), 3 days to
-// come. Returns the tournament's calendar icon (GameModeDriverPGATour_GetTextureID, its n10) on its
+// come. Returns the tournament's calendar icon (GameModeDriverPGATour_GetTextureID) on its
 // last day, else -1. A day without a tournament gets empty text, *pCellState 0 and -1.
 static s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
     s32 nId;
@@ -293,7 +293,7 @@ static s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellStat
         }
         if (bSelected) {
             *pCellColor = 4;
-        } else if (FE_GetCurrentProfile()->aC8[nId].award.bWon &&
+        } else if (FE_GetCurrentProfile()->aTourWins[nId].award.bWon &&
                    (nDate < CalendarState.nToday ||
                     (CalendarState.bSeasonOver && nDate == CalendarState.nToday))) {
             *pCellColor = 5;

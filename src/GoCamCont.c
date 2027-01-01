@@ -25,7 +25,8 @@ static f32 GoCamCont_StrippedFn(f32 x) {
 
 // Sets a view's camera controller up: no camera mode (25), no camera sequences or shots, the
 // script's clocks, fade, flags, positions and shake cleared, vViewScale 1, the script's
-// vLastBallPos (0, 0, 0, 1), and the script's recording shot pRecordShot pointed at the view's own shot19C.
+// vLastBallPos (0, 0, 0, 1), and the script's recording shot pRecordShot pointed at the view's own
+// customShot.
 void CameraController_InitOneCamera(View* pView) {
     int i;
 
@@ -48,12 +49,12 @@ void CameraController_InitOneCamera(View* pView) {
     pView->script.bBlendPending = 0;
     pView->script.bFairwayFix = 0;
     pView->script.bNoGround = 0;
-    pView->script.pRecordShot = &pView->shot19C;
+    pView->script.pRecordShot = &pView->customShot;
     pView->script.fShakeTime = 0.0f;
-    pView->p78 = NULL;
-    pView->p7C = NULL;
-    pView->p80 = NULL;
-    pView->p74 = NULL;
+    pView->pSavedSequence = NULL;
+    pView->pSwingSequence = NULL;
+    pView->pSwingShot = NULL;
+    pView->pSequence = NULL;
     pView->nSpecialSwingType = 0;
     pView->bFade = 0;
     for (i = 0; i < 4; i++) {
@@ -71,12 +72,13 @@ void CameraController_InitOneCamera(View* pView) {
     pView->script.vLastBallPos[3] = 1.0f;
 }
 
-// Forgets the view's camera sequences (p74, p78, p7C) and shot p80, and clears bSkipFancyPreshotCams.
+// Forgets the view's camera sequences (pSequence, pSavedSequence, pSwingSequence) and shot pSwingShot,
+// and clears bSkipFancyPreshotCams.
 void CameraController_ResetCameraState(View* pView) {
-    pView->p78 = NULL;
-    pView->p7C = NULL;
-    pView->p80 = NULL;
-    pView->p74 = NULL;
+    pView->pSavedSequence = NULL;
+    pView->pSwingSequence = NULL;
+    pView->pSwingShot = NULL;
+    pView->pSequence = NULL;
     pView->bSkipFancyPreshotCams = 0;
 }
 
@@ -84,7 +86,7 @@ void CameraController_ResetCameraState(View* pView) {
 // camera, only runs the colour fade, a finished fade-out staying held); on the golfer's animation
 // events 5..14 (not on the CrAP screen, game type 3) starts a camera shake (the tuning's
 // fSwingShakeTime long, fSwingShakeAmount strong) with its sound (Gaud_CameraShake); shakes the
-// camera while the shake lasts; keeps the side vector v20 nonzero
+// camera while the shake lasts; keeps the side vector vSide nonzero
 // (CameraController_ComputeCurrentSideVector, else (1, 0, 0)) and runs the view's fade clock fFade.
 void CameraController_Idle(View* pView, int nPlayer) {
     int i;
@@ -325,7 +327,7 @@ void CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind) {
     }
     pView->script.fCamTime = 0.0f;
     pView->script.pShot = pShot;
-    CamScript_RunScript(nPlayer, pPos, pAt, &pView->script, &pView->shot19C, 0, 0.0f);
+    CamScript_RunScript(nPlayer, pPos, pAt, &pView->script, &pView->customShot, 0, 0.0f);
 }
 
 // The player's target is on screen, 0.1 in from the edges.
@@ -435,11 +437,11 @@ void CameraController_CheckForEvents(View* pView, int nPlayer) {
     }
 }
 
-// Called by the terrain drawing (GoTerrain.c) when view nView's camera touches the bounds of an
-// object centred at pBounds. While the ball is in flight (GS_SIMULATE, with gpGame->b289 set), with
-// no next shot and a current shot not of kind 3 at least 0.5 into it, a camera moving towards the
-// object (flat, no faster than the tuning's fCollideMaxMove) while heading and looking towards it
-// (cosines at least fCollideMinMoveCos and fCollideMinLookCos) goes back on the fairway
+// Called by the terrain drawing (GoTerrain.c) when view nView's camera touches the bounds of an object
+// centred at pBounds. While the ball is in flight (GS_SIMULATE, with gpGame->bAllowCameraCollision
+// set), with no next shot and a current shot not of kind 3 at least 0.5 into it, a camera moving
+// towards the object (flat, no faster than the tuning's fCollideMaxMove) while heading and looking
+// towards it (cosines at least fCollideMinMoveCos and fCollideMinLookCos) goes back on the fairway
 // (CamScript_PutBackOnFairway).
 void CameraController_CameraCollision(int nView, f32* pBounds) {
     View* pView = ViewController_GetCameraControl(nView);
@@ -457,7 +459,7 @@ void CameraController_CameraCollision(int nView, f32* pBounds) {
     if (pView == NULL) {
         return;
     }
-    if (!gpGame->b289) {
+    if (!gpGame->bAllowCameraCollision) {
         return;
     }
     pPos = CameraController_GetCameraOrigin(pView);
@@ -477,9 +479,9 @@ void CameraController_CameraCollision(int nView, f32* pBounds) {
     vObj[0] = pBounds[0];
     vObj[1] = 0.0f;
     vObj[2] = pBounds[2];
-    vMove[0] = pView->script.v60[0];
+    vMove[0] = pView->script.vCamMove[0];
     vMove[1] = 0.0f;
-    vMove[2] = pView->script.v60[2];
+    vMove[2] = pView->script.vCamMove[2];
     fSpeed = Math_Sqrt(LLMath_LengthSquared3(vMove));
     CameraController_Vec3Sub(vObj, pPos, vToObj);
     vToObj[1] = 0.0f;
@@ -505,7 +507,7 @@ void CameraController_CameraCollision(int nView, f32* pBounds) {
     if (fMoveCos < gpCamTuning->fCollideMinMoveCos || fLookCos < gpCamTuning->fCollideMinLookCos) {
         return;
     }
-    CamScript_PutBackOnFairway(&pView->script, pPos, pAt, nPlayer, &pView->shot19C, pPos);
+    CamScript_PutBackOnFairway(&pView->script, pPos, pAt, nPlayer, &pView->customShot, pPos);
 }
 
 // Colour fade CAMFADE_IN (CamScript_Fade): the colour pVec over the view, its alpha falling from pVec[3]
@@ -559,7 +561,7 @@ void CameraController_HoldFadeColor(View* pView, f32* pVec) {
 // Posts camera event nKind to the view: it becomes the view's requested event
 // (CameraScriptSettings_t.nRequestedEvent). Without a club (25) only events 0, 5, 8, 11 and
 // CAMEVENT_PRESHOT_TIMED are taken. Event 12 first holds the current camera (recorded into
-// shot19C) for 0.3 while the view fades to grey (alpha 0.5), then goes on to a kind-12 shot chosen
+// customShot) for 0.3 while the view fades to grey (alpha 0.5), then goes on to a kind-12 shot chosen
 // for the player; event 7 becomes 10 when the ball lies in water. While event 12
 // waits only 5, 8 and 10 replace it; 6 is never taken; 2 and 3 do not replace 7, nor 7 them.
 void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
@@ -578,9 +580,10 @@ void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
     if (nKind == 12 && pView->script.nRequestedEvent != 12) {
         pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_GAMEBREAKER_HIT, NULL);
         if (pShot != NULL) {
-            CameraScript_RecordCurrentCam(&pView->shot19C, pPos, pAt, nPlayer, &pView->script, 0);
-            pView->shot19C.pNext = pShot;
-            CameraScript_InterpToNewScript(&pView->script, &pView->shot19C, nPlayer, pPos, pAt, CAMINTERP_CUT,
+            CameraScript_RecordCurrentCam(&pView->customShot, pPos, pAt, nPlayer, &pView->script, 0);
+            pView->customShot.pNext = pShot;
+            CameraScript_InterpToNewScript(&pView->script, &pView->customShot, nPlayer, pPos, pAt,
+                                           CAMINTERP_CUT,
                                            0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
             pView->script.nInterpType = CAMINTERP_CUT;
             pView->script.fInterpTime = 0.3f;

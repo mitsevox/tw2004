@@ -41,11 +41,11 @@ typedef struct Video {
     PictStream stream;                  // 0x000  the decoder and its current frame (LLPict_Gc.c)
     VideoQueue queue;                   // 0x008
     u8         unk1014[4];
-    VideoChunk* p1018;                  // 0x1018 a chunk given back when the movie stops; only ever
+    VideoChunk* pHeldChunk;             // 0x1018 a chunk given back when the movie stops; only ever
                                         //        set to NULL
     int        nSlot;                   // 0x101C its slot in gpVideoSlots, -1 when it has none
     u8         bRunning;                // 0x1020 set while the movie runs: chunks are queued
-    u8         b1021;                   // 0x1021 set: LLVideo_UpdateAll skips the movie (only ever
+    u8         bPaused;                 // 0x1021 set: LLVideo_UpdateAll skips the movie (only ever
                                         //        cleared)
     u8         bEnded;                  // 0x1022 the movie is over: the queue ran dry (bStarved) or
                                         //        the decoder reached its end (LLVideo_HasEnded)
@@ -55,7 +55,7 @@ typedef struct Video {
     f32        fFrameTime;              // 0x10A0 seconds per frame: 1.0f / the frame rate
     int        nFrame;                  // 0x10A4 frames decoded; -1 before the first
     u8         bFirstFrame;             // 0x10A8 set once the first frame has been decoded
-    u8         pad10A9[7];
+    u8         unk10A9[7];
 } Video;
 LAYOUT_ASSERT(Video, 0x10B0);
 
@@ -63,10 +63,10 @@ LAYOUT_ASSERT(Video, 0x10B0);
 #define NUM_VIDEO_SLOTS 8
 typedef struct VideoSlots {
     Video* apVideo[NUM_VIDEO_SLOTS];    // 0x00  LLVideo_SetSlot puts a movie in a slot
-    int    n20;                         // 0x20  FO_eGetCurrentAddMode()'s value while a movie shows
+    int    nSavedAddMode;               // 0x20  FO_eGetCurrentAddMode()'s value while a movie shows
                                         //       (LLVideo_SetupRender saves it, LLVideo_RestoreRender puts it
                                         //       back)
-    u8     pad24[4];
+    u8     unk24[4];
 } VideoSlots;
 LAYOUT_ASSERT(VideoSlots, 0x28);
 extern VideoSlots* gpVideoSlots;

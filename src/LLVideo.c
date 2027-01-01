@@ -294,9 +294,9 @@ static void LLVideo_Stop(Video* pVideo) {
     if (pVideo->bRunning) {
         Aud_ExitMovie();
         pVideo->bRunning = 0;
-        if (pVideo->p1018 != NULL) {
-            LLVideo_ChunkReleaseBuffer(pVideo->p1018);
-            pVideo->p1018 = NULL;
+        if (pVideo->pHeldChunk != NULL) {
+            LLVideo_ChunkReleaseBuffer(pVideo->pHeldChunk);
+            pVideo->pHeldChunk = NULL;
         }
         while (!LLVideo_QueueIsEmpty(&pVideo->queue)) {
             LLVideo_ChunkReleaseBuffer(LLVideo_QueueRemove(&pVideo->queue));
@@ -314,9 +314,9 @@ static void LLVideo_Start(Video* pVideo) {
     } while (Gaud_GetStreamingStatus());
     Aud_InitMovie();
     LLVideo_QueueReset(&pVideo->queue);
-    pVideo->p1018 = NULL;
+    pVideo->pHeldChunk = NULL;
     pVideo->bRunning = 1;
-    pVideo->b1021 = 0;
+    pVideo->bPaused = 0;
     pVideo->nFrame = -1;
     pVideo->bEnded = 0;
     pVideo->bStarved = 0;
@@ -344,7 +344,7 @@ static void LLVideo_UpdateAll(void) {
     Aud_CycleMovie();
     for (i = 0; i < NUM_VIDEO_SLOTS; i++) {
         pVideo = gpVideoSlots->apVideo[i];
-        if (pVideo != NULL && pVideo->bRunning && !pVideo->b1021 && LLVideo_IsFrameDue(pVideo)) {
+        if (pVideo != NULL && pVideo->bRunning && !pVideo->bPaused && LLVideo_IsFrameDue(pVideo)) {
             LLVideo_SetLastFrameTime(pVideo);
             if (pVideo->bStarved || Pict_IsMovieAtEnd(&pVideo->pict, &pVideo->stream)) {
                 pVideo->bEnded = 1;
@@ -382,9 +382,9 @@ static void LLVideo_EndPlayback(void) {
     Displ_WaitFrameEmpty();
 }
 
-// Sets the renderer up for full-screen movie frames: a 512 x 448 render surface, textured draws
-// with no depth writes or test and no alpha test, the scissor and view over the whole screen, no
-// colour. Saves the font add mode (gVideoSlots.n20) and sets add mode 1, fn_80012B2C(1, 1) and text
+// Sets the renderer up for full-screen movie frames: a 512 x 448 render surface, textured draws with
+// no depth writes or test and no alpha test, the scissor and view over the whole screen, no colour.
+// Saves the font add mode (gVideoSlots.nSavedAddMode) and sets add mode 1, fn_80012B2C(1, 1) and text
 // colour 10 on the current font packet. LLVideo_RestoreRender puts it back.
 static void LLVideo_SetupRender(void) {
     DL_vWaitForEndOfDrawing();
@@ -397,7 +397,7 @@ static void LLVideo_SetupRender(void) {
     fn_80016B54(512, 448, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_SetColor(NULL);
-    gpVideoSlots->n20 = FO_eGetCurrentAddMode();
+    gpVideoSlots->nSavedAddMode = FO_eGetCurrentAddMode();
     FO_vSetCurrentAddMode(1);
     fn_80012B2C(1.0f, 1.0f);
     FO_vSetCurrentColor(10);
@@ -410,7 +410,7 @@ static void LLVideo_RestoreRender(void) {
     DL_vWaitForEndOfDrawing();
     Displ_FrameStart();
     fn_80012B2C(1.0f, 1.0f);
-    FO_vSetCurrentAddMode(gpVideoSlots->n20);
+    FO_vSetCurrentAddMode(gpVideoSlots->nSavedAddMode);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);

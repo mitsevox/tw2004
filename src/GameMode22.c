@@ -8,7 +8,7 @@
 // ends up and how far it went (GameMode22_ScoreShot, using the long-drive sounds of GameAudio's
 // Gaud_LongDriveUi_*); once every player has taken the same number of drives, at least the set
 // count, the highest score wins 5000 (a tie plays on). The long-drive records are kept per hole and
-// per variant (Session.recC; GameMode22_GetHoleRecordIndex, GameMode22_GetVariant).
+// per variant (Session.aLongDriveRecords; GameMode22_GetHoleRecordIndex, GameMode22_GetVariant).
 
 #include "golfer.h"
 #include "ball.h"
@@ -89,7 +89,7 @@ void TrophyRoom_GetTourTrophyText(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 607: how many of the 118 real-time events start in month pArgs[0] (0-based) and have
-// their profile flag (a104D0) set.
+// their profile flag (aRTETrophyFlags) set.
 void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile;
     s32 nMonth;
@@ -105,7 +105,7 @@ void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult) {
     for (i = 0; i < 118; i++) {
         nDate = GM_RealtimeMode_GetStartDate(i);
         CalDate_GetMDY(&nDate, &nEventMonth, &nDay, &nDay);
-        if (nEventMonth == nMonth && pProfile->a104D0[i]) {
+        if (nEventMonth == nMonth && pProfile->aRTETrophyFlags[i]) {
             nCount++;
         }
     }
@@ -237,16 +237,16 @@ void GameMode22_Init(void) {
     gpGame->bAllowHoleRestart = 1;
     gpGame->bDoFlyBy = 0;
     gpGame->bDoMidholeFlyBy = 0;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
     gpGame->bAllowGameBreakers = 0;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->bAllowSpeedSlowButtons = 1;
-    gpGame->b287 = 1;
+    gpGame->bAllowReplays = 1;
     gpGame->bAllowEnvironmentSounds = 0;
-    gpGame->b289 = 0;
-    gpGame->b28A = 0;
+    gpGame->bAllowCameraCollision = 0;
+    gpGame->bAllowSpecialSwings = 0;
     gpGame->bBumpObstructions = 0;
     gpGame->bShowYardage = 0;
     gpGame->nPreShotAnimationsMode = GM_ANIMS_OFF;
@@ -323,11 +323,11 @@ static void GameMode22_UpdateFrame(void) {
             GUI_SendLongDriveVariant(2);
             break;
         }
-        GameMode22_ShowDrivesLeft(lbl_80282278);
+        GameMode22_ShowDrivesLeft(gCurrentPlayer);
         gGameMode22ShowIntro = 0;
     }
     if (gGameMode22LengthCheckFrames-- <= 0) {
-        nLength = GameAnalysis_GetCurrentBallFlightDistance(lbl_80282278);
+        nLength = GameAnalysis_GetCurrentBallFlightDistance(gCurrentPlayer);
         GameMsg_Send2Ints(0x4D, 0, nLength);
         if (nLength != 0 && nLength != gGameMode22LastLength) {
             if (gGameMode22LengthSoundOn == 0) {
@@ -360,7 +360,7 @@ static s32 GameMode22_GoToPlayoff(void) {
 }
 
 // Who drives next (pfnGetHonors): player 0 until someone has driven (nDrivesTaken), then the next
-// player after the current one (lbl_80282278) that is not nPlayer; 5 when there is none.
+// player after the current one (gCurrentPlayer) that is not nPlayer; 5 when there is none.
 static s32 GameMode22_GetHonors(int nPlayer) {
     u8 bNone = 1;
     s32 nNext;
@@ -374,7 +374,7 @@ static s32 GameMode22_GetHonors(int nPlayer) {
     if (bNone) {
         return 0;
     }
-    nNext = lbl_80282278;
+    nNext = gCurrentPlayer;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         nNext++;
         if (nNext >= gSession.nNumPlayers) {
@@ -759,7 +759,7 @@ static void GameMode22_ClearPlayerStats(void) {
         PLAYER(i)->nPenaltyDrives = 0;
         GUI_UpdateLongDriveScore(i, PLAYER(i)->nDriveScore, 0, 0, 0, 0, 0, 0.0f);
     }
-    lbl_80282278 = 5;
+    gCurrentPlayer = 5;
     GameMode22_AfterClearStats();
 }
 
@@ -815,11 +815,11 @@ u8 GameMode22_IsShowingWinner(void) {
 // The current player's drives left (nDrives less his nDrivesTaken), as text in message 90
 // (GUI_SendLongDriveText). nPlayer is not read: every caller passes one.
 static void GameMode22_ShowDrivesLeft(int nPlayer) {
-    sprintf(gGameMode22DrivesLeftText, "%d", gGameMode22.nDrives - gPlayers[lbl_80282278].nDrivesTaken);
+    sprintf(gGameMode22DrivesLeftText, "%d", gGameMode22.nDrives - gPlayers[gCurrentPlayer].nDrivesTaken);
     GUI_SendLongDriveText(gGameMode22DrivesLeftText);
 }
 
-// The long-drive record slot (Session.recC's first index) of hole number nHole: holes 6, 7, 5, 3
+// The long-drive record slot (Session.aLongDriveRecords's first index) of hole number nHole: holes 6, 7, 5, 3
 // and 4 are slots 0 to 4; any other hole slot 0.
 s32 GameMode22_GetHoleRecordIndex(s32 nHole) {
     switch (nHole) {

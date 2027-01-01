@@ -81,9 +81,8 @@ typedef struct GolferRecord {
     char szFirst[32];           // 0x002
     char szLast[32];            // 0x022
     char szNick[32];            // 0x042
-    s8   nOutfit;               // 0x062  the outfit (copied to PlayerProfile.nOutfit);
-                                //        FEgolferanim.c passes it to
-                                //       DynObj_GetGolfBallLogoTextureName as a ball index
+    s8   nBallLogo;             // 0x062  the logo on the golfer's ball (gGolfBallLogoTextureNames), copied to
+                                //        PlayerProfile
     s8   nEarningsRating;       // 0x063  0..25, what beating this golfer pays (Earnings.c)
     u8   unk64[4];              // 0x064
     s8   attr[NUM_ATTRS];       // 0x068  block A
@@ -159,8 +158,8 @@ typedef struct SwingData {
     f32  fTimeSwingTop;         // 0x004  animation times, from the clip's marks 1, 0, 2
     f32  fTimeSwingStart;       // 0x008
     f32  fTimeBallHit;          // 0x00C
-    f32  f10;                   // 0x010
-    f32  f14;                   // 0x014
+    f32  fClubOffScale;         // 0x010  how far the club is twisted, easing toward fClubOffTargetScale
+    f32  fClubOffTargetScale;   // 0x014  the twist the stick asks for, -0.5..0.5
     s32  nBackSwingX;           // 0x018  (0x3EC) stick at the top of the backswing
     s32  nBackSwingY;           // 0x01C  (0x3F0)
     s32  nFollowThroughX;       // 0x020  (0x3F4) stick at impact
@@ -222,7 +221,8 @@ typedef struct SwingData {
     u8   unk625[3];
     f32  fTargetTurnAngle;      // 0x628
     f32  fCurrentTurnAngle;     // 0x62C
-    u8   unk630;                // 0x630  (0xA04) cleared by Player_SetGolfer
+    u8   tcsInitialized;        // 0x630  (0xA04) the swing has been set up (SW_vInitSwing); cleared as the
+                                //        swing state ends
     u8   unk631[3];
 } SwingData;
 LAYOUT_ASSERT(SwingData, 0x634);
@@ -230,22 +230,23 @@ LAYOUT_ASSERT(SwingData, 0x634);
 // Money by kind (0x40 bytes): how a payout was made up (Earnings.c fills it in), and a player's
 // totals (Player.money), which GM_Earnings_AwardMoney adds it to field by field.
 typedef struct CourseMoneyTracking {
-    s32  n0;                    // 0x00  the payout
-    s32  n4;                    // 0x04  a PGA TOUR tournament's prize money (GameModeDriverPGATour)
-    s32  n8;                    // 0x08  bonuses won (GameMode5 EndGame)
-    s32  nC;                    // 0x0C  a ladder event's prize (GameMode4 EndGame)
-    s32  n10;                   // 0x10  n24 minus the last match prize (GameModeMatch EndGame)
-    s32  n14;                   // 0x14  a total the match modes add their prize (or money) to
-    s32  n18;                   // 0x18  skins money won (GameMode2 EndGame)
-    s32  n1C;                   // 0x1C  match money won (GameMode8 EndGame)
+    s32  totalBonusMoneyThisCourse; // 0x00  the payouts that came with a breakdown
+    s32  tournMoneyThisCourse;  // 0x04  a PGA TOUR tournament's prize money (GameModeDriverPGATour)
+    s32  trophyBallMoneyThisCourse; // 0x08  money paid with trophy balls
+    s32  worldTourPurseMoneyThisCourse; // 0x0C  a ladder event's prize (LadderedMode.c)
+    s32  marginBonusMoneyThisCourse; // 0x10  a ladder event's bonus per hole won by; a match win sets
+                                     //       it to totalMoneyThisCourse minus the match prize
+    s32  matchPlayMoneyThisCourse; // 0x14  the match modes add their prize (or money) to it
+    s32  skinsMoneyThisCourse;  // 0x18  GameMode_Skins.c adds the skins won
+    s32  specialsMoneyThisCourse; // 0x1C  speed golf money won (GameMode8.c)
     s32  nBase;                 // 0x20  the points, rounded to $25
-    s32  n24;                   // 0x24  the payout
+    s32  totalMoneyThisCourse;  // 0x24  every payout (GM_Earnings_AwardMoney)
     s32  nCourse;               // 0x28  what the course multiplier added
-    s32  n2C;                   // 0x2C  what the multiplier for the hole's pin set added
+    s32  pinModMoneyThisCourse; // 0x2C  what the multiplier for the hole's pin set added
     s32  nTee;                  // 0x30  what the tee multiplier added
     s32  nTourCard;             // 0x34  what the TOUR card level added
-    s32  n38;                   // 0x38
-    s32  n3C;                   // 0x3C
+    s32  sideGamesMoneyThisCourse; // 0x38  hole contests won (GameHoleContests.c)
+    s32  wagerMoneyThisCourse;  // 0x3C  what GM_Earnings_AwardDoubleMoney paid
 } CourseMoneyTracking;
 
 // A player in the current round (human or CPU). 0xEF8 bytes.
@@ -264,8 +265,9 @@ typedef struct Player {
     s32  nRoundScore[4];        // 0x27C
     u8   bPlayerCut;            // 0x28C
     u8   unk28D[3];
-    s32  n290[18];              // 0x290  per hole
-    s32  n2D8;                  // 0x2D8
+    s32  timetaken[18];         // 0x290  per hole; mode 13 keeps the time the player has left here, in frames
+    s32  playoffrelscore;       // 0x2D8  the score to par over the playoff
+                                //        (GM_GetGolferRelativeCumulativeScore)
     s32  nLongestDrive;         // 0x2DC  the round's longest drive, in yards
                                 //        (GM_RecordIndividualShotStats)
     s32  nLongestPutt;          // 0x2E0  the round's longest holed putt, in feet
@@ -273,18 +275,19 @@ typedef struct Player {
                                 //        the green, or the hole)
     u8   bGreenInReg[18];       // 0x2F6  per hole: a green in regulation (on it in par - 2 strokes
                                 //        or fewer)
-    s32  n308;                  // 0x308
+    s32  roundEventFlag;        // 0x308  this round: 0x1 drove the green of a par 4 or longer, 0x2 hit water
+                                //        (GM_RecordBonusShotStats)
     u8   bHitObject;            // 0x30C  the shot hit a course object (event 36, Collision);
                                 //        the start of the block GameModeReplay restores from a
                                 //        replay
     u8   bHitPin;               // 0x30D  the shot hit the flagstick (event 38, Collision)
-    u8   b30E;                  // 0x30E  a replaced ball must be dropped (GM_ReplaceOOBBall)
+    u8   hitWaterThisShot;      // 0x30E  the ball touched water on this shot (PsBallFx.c)
     u8   bBunkerThisShot;       // 0x30F  the ball touched a bunker (SURFCLASS_SAND_e, PsBallFx.c)
     u8   bBunkerThisHole;       // 0x310  set from bBunkerThisShot after a shot
                                 //        (GM_RecordBonusShotStats), cleared by GM_ClearHoleBonusStats;
                                 //        the tour's bunker stats
-    u8   b311;                  // 0x311  set after a shot with b30E (GM_RecordBonusShotStats)
-    u8   b312;                  // 0x312  set when a shot finished on the green or in the hole
+    u8   hitWaterThisHole;      // 0x311  set after a shot with hitWaterThisShot (GM_RecordBonusShotStats)
+    u8   madeittogreen;         // 0x312  set when a shot finished on the green or in the hole
                                 //        (GM_RecordBonusShotStats)
     u8   unk313;
     CourseMoneyTracking money;  // 0x314  the round's money by kind (GM_Earnings_AwardMoney)
@@ -317,10 +320,12 @@ typedef struct Player {
                                 //        player's tee set (GM_InitBallsToTee; speed golf's re-tees)
     f32  fDistance;             // 0xA54  to the target
     f32  fDistance2;            // 0xA58
-    f32  fA5C;                  // 0xA5C  } placing the ball (state 22): how fast the spot moves along x and
-    f32  fA60;                  // 0xA60  } z, -1..1, built up while the stick is held (target.c)
-    f32  fA64;                 // 0xA64  a distance, set when a swing state 16 begins
-    s32  nSurface;              // 0xA68  surface type under the target, -1 none, 16 water
+    f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the stick is
+                                 //        held (target.c)
+    f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
+                                 //        it is at its limit
+    f32  distanceToPin;         // 0xA64
+    s32  nSurface;              // 0xA68  surface type under the target, -1 none, 16 on the cup
     f32  vPlacement[4];         // 0xA6C  where the ball may be placed (swing state 22)
     // The ball placement point (swing state 22; speed golf's runner): stick inputs, -1..1, eased
     // back to 0 by 0.05 a frame (PlaceBall_UpdateMomentums, target.c), and its heading.
@@ -328,15 +333,17 @@ typedef struct Player {
     f32  fMomentumX;            // 0xA80  moves the point sideways
     f32  fMomentumZ;            // 0xA84  moves it forward
     f32  fPlaceHeading;         // 0xA88  radians (speed golf: the run's heading)
-    f32  fA8C;                  // 0xA8C  pad stick y, -1..1 (GameMode8 SpeedGolf_ReadSticks)
+    f32  BProtationX;           // 0xA8C  speed golf: the C stick's y, -1..1, which tilts the run's camera
+                                //        (SpeedGolf_ReadSticks)
     Ball ball;                  // 0xA90  the player's ball
     f32  vOrient[4];            // 0xB4C  a quaternion, identity at setup
     Ball ballBefore;            // 0xB5C  a copy of the ball: as it lay before the shot, then the look-ahead
                                 //        copy launched with it (STATEFUNC_SimulateInit)
     Character* pChar;           // 0xC18  the golfer on screen
     f32  fThinkTime;            // 0xC1C  seconds a CPU has spent in state 2
-    f32  fC20;                  // 0xC20
-    s32  nC24;                  // 0xC24  added to PgaStatCounts.nDriveDistance at the end of a hole
+    f32  delayTime;             // 0xC20  seconds in the swing state without a button or a swing; starts again
+                                //        at 10
+    s32  driveDist;             // 0xC24  added to PgaStatCounts.nDriveDistance at the end of a hole
                                 //        (GameModeDriverPGATour_EndHole)
     u8   bMulliganUsed;         // 0xC28  the one mulligan of a one-per-player mode is used
                                 //        (GM_PlayerTakeMulligan)
@@ -352,39 +359,42 @@ typedef struct Player {
     u8   bUsedMulliganThisHole; // 0xC2F  a mulligan was taken on this hole
     s32  nRehearseState;        // 0xC30  AI_RehearseShot state machine
     u8   unkC34[4];
-    s32  nC38;                  // 0xC38  a frame countdown (speed golf)
+    s32  nRunDelay;             // 0xC38  speed golf: frames left before the player may run, -1 when over
+                                //        (SpeedGolf_TickRunDelay)
     s32  nSGFlags;              // 0xC3C  speed golf's state bits (GameMode8.c: the countdown, the
                                 //        run, drive measured, tips, out / won)
     s32  nRunStartLie;          // 0xC40  the ball's lie as the run starts (SpeedGolf_RunInit);
                                 //        never read
     s32  nSGPoints;             // 0xC44  speed golf mode 7: 3000 at the start of a round; 0 loses
                                 //        (the winner gets 6000)
-    u64  uC48;                  // 0xC48  speed golf: the events' flags (SGEvent), 64 bits
+    u64  uSGEventFlags;         // 0xC48  speed golf: the events' flags (SGEvent), 64 bits
     f32  fDriveLength;          // 0xC50  speed golf: the tee shot's length from the tee (vTeePos),
                                 //        then the replay's longer drive
-    s32  nC54;                  // 0xC54  a frame countdown (speed golf's run to the ball)
+    s32  nSGTimer;              // 0xC54  speed golf: a frame countdown (the start, the run to the ball, the
+                                //        end of a hole)
     s32  nUISlot;               // 0xC58  the player's slot in the front end's in-round messages;
                                 //        speed golf sets 2 for player 0, 3 for player 1
-    s32  nC5C;                  // 0xC5C
-    s32  nC60;                  // 0xC60  speed golf: strokes when the player holed out
-    s32  nC64;                  // 0xC64  speed golf: strokes when the ball reached the green
-    f32  fC68;                  // 0xC68  speed golf: the ball's distance from gpGame->pPinPos then
+    s32  nSGPointsTimer;        // 0xC5C  speed golf: frames until the next 5 points pass to this player, who
+                                //        has holed out, from the other, who has not
+    s32  nSGHoleOutStrokes;     // 0xC60  speed golf: strokes when the player holed out
+    s32  nSGGreenStrokes;       // 0xC64  speed golf: strokes when the ball reached the green
+    f32  fSGPinDistance;        // 0xC68  speed golf: the ball's distance from gpGame->pPinPos then
     s32  nSGHoleScore[18];      // 0xC6C  speed golf, per hole: mode 7 the points after it, modes 6
                                 //        and 8 seconds plus 3 a stroke (SpeedGolf_SetHoleTime)
-    f32  fCB4;                  // 0xCB4  speed golf: raised by a button, falls every frame
-    s32  nCB8;                  // 0xCB8  speed golf: cleared by that button
-    f32  vCBC[3];               // 0xCBC  a vector (the run's velocity?): the first-person camera's step is
-                                //        three times the length of its x and z
+    f32  fRunPace;              // 0xCB4  speed golf: raised by a button, falls every frame
+    s32  nRunPaceIdleFrames;    // 0xCB8  speed golf: frames since that button was last pressed
+    f32  vMoveStep[3];          // 0xCBC  the placement point's or the runner's last step, in x and z
+                                //        (target.c): the first-person camera's step is three times its length
     u8   unkCC8[0xCD0 - 0xCC8];
     // Mode 12 and the target games (modes 13..17, GameMode_SkillZoneBase.c): cleared per shot
     // (GameModeSkillZoneBase_ClearPerShotData) or per hole (ClearPerHoleData).
     s32  nShotSurfaceCount;     // 0xCD0  the surfaces this shot scored on, in aShotSurfaces
     s32  aShotSurfaces[20];     // 0xCD4  (mode 12 counts a surface's repeats)
-    s32  nD24;                  // 0xD24  mode 12: a bonus meter, 0..100
+    s32  nBonusMeter;           // 0xD24  mode 12: a bonus meter, 0..100
     s32  nHolePoints[18];       // 0xD28  mode 12: the points per hole (the shots' nShotPoints)
     s32  nHoleHits[18];         // 0xD70  scoring landings per hole (modes 12..17)
     s32  nShotPoints;           // 0xDB8  mode 12: this shot's points (points x hits x multiplier)
-    s32  nDBC;                  // 0xDBC  the shot's multiplier in the target games (1, 2, 3 or 5)
+    s32  shotmultiplier;        // 0xDBC  the shot's multiplier in the target games (1, 2, 3 or 5)
     s32  nBalls;                // 0xDC0  shots taken (modes 13..16; the game stops at 20), or balls
                                 //        left (mode 17: 5 to start, plus the extra balls earned)
     s32  aSkillZoneStats[5];    // 0xDC4  [0] shots with a multiplier, [1] extra balls earned
@@ -402,9 +412,9 @@ typedef struct Player {
     s32  nBestHitStreak;        // 0xE8C  the longest run of target hits
     s32  nHitStreak;            // 0xE90  the current run (a miss ends it)
     s32  nSteals;               // 0xE94  mode 14: hits on a target another player held
-    s32  nE98;                  // 0xE98  shots in a row without a multiplier
+    s32  lastbonuscounter;      // 0xE98  shots in a row without a multiplier
     s8   nNextTarget;           // 0xE9C  the next target to hit, in order (GameMode17)
-    s8   bE9D;                  // 0xE9D
+    s8   timerOut;              // 0xE9D  mode 13: the player's time has run out
     u8   bAllTargetsHit;        // 0xE9E  the hit-every-target prize was paid (its commentary
                                 //        plays once)
     u8   unkE9F;
@@ -425,21 +435,23 @@ typedef struct Player {
     s32  nSandDrives;           // 0xED4  kind 3: in sand (-50)
     s32  nSurfacePenaltyDrives; // 0xED8  kind 4: on surface 0x2F or 0x68 (-100)
     s32  nPenaltyDrives;        // 0xEDC  kind 5: a penalty shot (-100)
-    u8   bEE0;                  // 0xEE0
+    u8   shotClockExpired;      // 0xEE0  the shot clock of an online game ran out (GM_PlayerTookShot);
+                                //        nothing sets it
     u8   unkEE1[3];
-    s32  nEE4;                  // 0xEE4  2 or 3 picks a message after a shot (GM_PlayerTookShot)
+    s32  shotClockExpiredCount; // 0xEE4  2 or 3 picks a message after a shot (GM_PlayerTookShot); nothing
+                                //        sets it
     u32  uFlags;                // 0xEE8  0x1 a scripted reaction, 0x2 set as the ball is taken out
                                 //        of the hole (GS_FADE_TO_REMOVE_BALL), 0x4 the early
                                 //        reaction has played, 0x8 a tap-in (STATEFUNC_TapInInit)
-    f32  fEEC;                  // 0xEEC  distance to the pin when the early reaction started
+    f32  timedReactionDist;     // 0xEEC  distance to the pin when the early reaction started
                                 //        (GM_SimulateBallMovement)
-    u32  uFlagsEF0;             // 0xEF0  0x1: the ball can be placed at vPlacement
-                                //        (PlaceBall_ResetMomentums); 0x2: target is over water
+    u32  uTargetFlags;          // 0xEF0  0x1: the ball can be placed at vPlacement
+                                //        (PlaceBall_ResetMomentums); 0x2: the target is on the cup
     u8   unkEF4[0xEF8 - 0xEF4];
 } Player;
 LAYOUT_ASSERT(Player, 0xEF8);
 
-// An all-time record: the value and who holds it (gSession.recA/B/C).
+// A record: the value and who holds it (gSession.aAllTimeRecords, aSkillZoneRecords, aLongDriveRecords).
 typedef struct RecordEntry {
     s32  nValue;                // 0x00
     char szName[16];            // 0x04
@@ -448,15 +460,15 @@ typedef struct RecordEntry {
 // The round / session state at gSession (0x5BD0 bytes).
 // The game options (Session.options, 0x88 bytes).
 typedef struct GameOptions {
-    s8   a0[5];                 // 0x00  levels 0..5 from the menus (the mixer gets 0.2 x level):
+    s8   aSoundLevels[5];       // 0x00  levels 0..5 from the menus (the mixer gets 0.2 x level):
                                 //       [0] effects (Gaud_SetSfxLevel), [1] music
                                 //       (Gaud_SetMusicLevel), [2] a level no mixer gets: only the
                                 //       menus set and read it (GM_vSetOptionLevel2), [3] 1, never
                                 //       changed, [4] commentary (Gaud_SetCommentLevel; 4 while the
                                 //       lessons run)
     u8   bGimmes;               // 0x05  (gSession + 0xE7D) the Gimmes option, default on
-    u8   bSkipCameras;          // 0x06  (gSession + 0xE7E) camera states end at once (inferred)
-    u8   a7[5];                 // 0x07  [0] vibration, set on every controller whenever the
+    u8   bSkipCameras;          // 0x06  (gSession + 0xE7E) camera states end at once
+    u8   aOptionFlags[5];       // 0x07  [0] vibration, set on every controller whenever the
                                 //       options are set or loaded; [1] and [2] on/off options
                                 //       (default on) only the menus set and read ([1] also the
                                 //       round's menu)
@@ -465,14 +477,14 @@ typedef struct GameOptions {
                                 //       hole, 2 a pick kept for several holes, 3 weather bit 1; the
                                 //       menu sets 0, 2 or 3, several modes 4 while they run
     s32  nWind;                 // 0x10  0..3 calm..gusty, 4+ none
-    s32  n14;                   // 0x14  0..2; only the menus set and read it (messages 231, 243)
+    s32  nMenuOnlyOption;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
     s32  nGreenSpeed;           // 0x18  0..2 (default 1), applied by Physics_SetGreenSpeedByType
                                 //       (gGreenSpeedSetting)
     s32  nRough;                // 0x1C  0..2 (default 1), applied by Physics_SetRoughLengthByType
                                 //       (gRoughSetting)
     s32  nFairwaySpeed;         // 0x20  0..2, applied by Physics_SetFairwaySpeedByType (gFairwaySetting); the
                                 //       defaults leave it alone
-    u8   a24[8];                // 0x24  on/off options, default on: [0] caddie tips (CaddieTips.c),
+    u8   aOnOffOptions[8];      // 0x24  on/off options, default on: [0] caddie tips (CaddieTips.c),
                                 //       [1] the putting tip, [2] the putt's break line
                                 //       (GoBreakLine.c), [3] and [5] only the menus read, [4] only
                                 //       the menus and the round's menu, [6] while off with wind
@@ -484,9 +496,9 @@ typedef struct GameOptions {
                                 //       (StartBackgroundMusic; front-end messages 310, 311)
     u8   abRowOn[4];            // 0x7A  per music row: it is on (Gaud_SetStreamingContext picks
                                 //       the row by game mode)
-    u8   b7E;                  // 0x7E
+    u8   bEATraxOption;         // 0x7E  } only the EA Trax menu messages set and read them
     u8   unk7F;
-    s32  n80;                   // 0x80
+    s32  nEATraxOption;         // 0x80  } (GM_vSetEATraxOptions)
     u8   bPuttingGrid;          // 0x84  the green grid shows with the putter (GoGreenGrid.c); the
                                 //       lessons turn it on for lessons 7..9
 } GameOptions;
@@ -497,21 +509,22 @@ typedef struct PlayerProfile {
     s8   nShirt;                // 0x00  0..3: the shirt worn, "shirt<n>" (none for 0;
                                 //       Character_SetClubsAndClothes); stepped on for another
                                 //       player on the same golfer (GameMode5, the menus)
-    u8   n1;                    // 0x01  cleared by Session_Init and the golfer setup
+    u8   nUnread;               // 0x01  cleared by Session_Init and the golfer setup
     s8   nGlove;                // 0x02  the glove worn, "glove<n>" (none for 0 or less): a created
                                 //       golfer's SaveProfile.nGolferGlove, else 0
     u8   unk3[5];
     u64  aNames[6];             // 0x08  names, each packed into 64 bits (SKA_PackName)
-    u8   nOutfit;               // 0x38  the golfer record's nOutfit, or the created golfer's
+    u8   nBallLogo;             // 0x38  the logo on the golfer's ball: the golfer record's, or the created
+                                //       golfer's
     u8   nBallType;             // 0x39  0..3, from the SPIN attribute for a pro
     u8   unk3A[6];
 } PlayerProfile;
 LAYOUT_ASSERT(PlayerProfile, 0x40);
 
 // A course's records (the 'rcrd' stream block, Session_OnRecordsLoaded; 0x320 bytes per course).
-// Like the all-time records (recA): 8 kinds, the top 5 of each (HighScoreRecords_RecordExist reads them).
-// GameEffects compares kind 0's best with a player's strokes + 1, and kind 2's with three times
-// Player.fA64.
+// Like the all-time records (aAllTimeRecords): 8 kinds, the top 5 of each
+// (HighScoreRecords_RecordExist reads them). GameEffects compares kind 0's best with a player's
+// strokes + 1, and kind 2's with three times Player.distanceToPin.
 typedef struct CourseRecord {
     RecordEntry aRecord[8][5];  // 0x000
 } CourseRecord;
@@ -549,10 +562,12 @@ typedef struct Session {
                                 //        menus fade out): no GameBreakers, hole contests, EASBio
                                 //        wins or end-of-game scorecard
     u8   unk9[3];
-    s32  nC;                    // 0x00C
+    s32  nExitMode;             // 0x00C  how the main loop was left (GO_bMainLoopDone): 0 normally, 2 to
+                                //        reset, 3 into a Play Now challenge
     u8   nSplitScreen;          // 0x010  0 single view, else split screen (2 = side by side); no
                                 //        luck, no caddie
-    u8   b11;                   // 0x011  cleared by Session_Init
+    u8   bLowDetail;            // 0x011  split screen on a low-detail hole: no shadows or grass, and objects
+                                //        are not sorted (gomainloop.c)
     u8   bEndLoop;              // 0x012  ends the main loop of a round (game type 6) or the
                                 //        start-up (1): GO_bMainLoopDone (gomainloop.c) checks and clears
                                 //        it; set at the end of a game, by the end-of-round screen,
@@ -562,25 +577,27 @@ typedef struct Session {
                                 //        for a pulled controller, until every pulled one is back
                                 //        (GUI_OnControllerPresent); GameUICommands.c tests 3 too
     f32  fFrameTime;            // 0x018  seconds per frame
-    f32  f1C;                   // 0x01C
-    s32  n20;                   // 0x020
+    f32  fSecondTimer;          // 0x01C  adds up frame times to raise an event each second (gomainloop.c)
+    s32  nFrameCount16ths;      // 0x020  nFrameCount in sixteenths of a frame
     s32  nFrameCount;           // 0x024  frames counted; GameRound turns a difference of it into seconds
-    s32  n28;                   // 0x028
+    s32  nRoundsStarted;        // 0x028  one more each time a round is set up
     s32  nNumPlayers;           // 0x02C
     s32  nController[5];        // 0x030  per player (slot 4 is the caddie / lucky-shot copy)
     s32  nGolfer[5];            // 0x044  golfer index per player
     s32  nTeeSet[5];            // 0x058
     u32  uBag[5];               // 0x06C  per player, 0 = the record's own
     u8   unk80[0xD28 - 0x80];
-    u8   aD28[5];               // 0xD28  per index, set by Character_RequestClothesUpdateIG
-    u8   aD2D[5];               // 0xD2D  per index, set by Character_RequestClothesUpdateFE
+    u8   bClothesUpdateIG[5];   // 0xD28  } per player: the golfer is to be dressed again, in a round or on
+    u8   bClothesUpdateFE[5];   // 0xD2D  } the menus (char.c)
     u8   unkD32[0xD38 - 0xD32];
     PlayerProfile aProfile[5];  // 0x0D38
     GameOptions options;        // 0x0E78
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0F00  per course
-    RecordEntry recA[8][5];     // 0x50A0  all-time records: 8 kinds, top 5 each
-    RecordEntry recB[3][3][5];  // 0x53C0  3 x 3 kinds, top 5 each
-    RecordEntry recC[5][2][5];  // 0x5744  5 x 2 kinds, top 5 each
+    RecordEntry aAllTimeRecords[8][5]; // 0x50A0  8 kinds, top 5 each
+    RecordEntry aSkillZoneRecords[3][3][5]; // 0x53C0  the target games' (modes 16, 17 and 13), per hole, top
+                                            //         5 each
+    RecordEntry aLongDriveRecords[5][2][5]; // 0x5744  the long-drive contests', per hole and variant, top 5
+                                            //         each
     u32  nSeed;                 // 0x5B2C
     char* szHoleFileOverride;   // 0x5B30  while bHoleFileOverride is set: the file
                                 //         StreamManagerHole_StreamFiles streams for every hole instead
@@ -590,10 +607,10 @@ typedef struct Session {
                                 //         gpGame->nPinSet[] at the start of a round
     u8   bStrokeLimit;          // 0x5B39  the stroke-limit option (GameRound.c), on by default
     u8   unk5B3A[2];
-    f32  f5B3C;                 // 0x5B3C
-    f32  f5B40;                 // 0x5B40  150
-    f32  f5B44;                 // 0x5B44  -400
-    f32  f5B48;                 // 0x5B48  1
+    f32  fShadowLightX;         // 0x5B3C  } the position of the light shadows are cast from
+    f32  fShadowLightY;         // 0x5B40  }   (shadow.c, GoObjShadow.c); set per hole by
+    f32  fShadowLightZ;         // 0x5B44  }   Ter_CourseLoadCallback
+    f32  fUnreadShadowLightW;   // 0x5B48  set to 1
     u8   unk5B4C[0x5BD0 - 0x5B4C];
 } Session;
 LAYOUT_ASSERT(Session, 0x5BD0);
@@ -677,14 +694,15 @@ typedef struct GameState {
     u8   unkD6[2];
     s32  nPlayoffHoles;         // 0x0D8  playoff holes started
     s32  nCurrentRound;         // 0x0DC  the tour event's current round, from 0 (GameModeDriverPGATour)
-    s32  nE0;                   // 0x0E0  the event's round count (1 outside a tour event)
+    s32  nNumRoundsToPlay;      // 0x0E0  the event's round count (1 outside a tour event)
     s32  nPinSet[18];           // 0x0E4  per hole: which of its four pin positions (TGD_TerrainInfo.pin)
                                 //        is used
-    s32  n12C;                  // 0x12C
+    s32  nLastUpdateFrame;      // 0x12C  gSession.nFrameCount at the last GM_Update (GM_GetElapsedHoleTime)
     f32* pPinPos;               // 0x130  the current hole's pin (GoTerrainCollision.c sets it);
                                 //        speed golf measures the ball's distance to it
-    u8   b134;                  // 0x134  cleared at the start of a hole
-    u8   b135;                  // 0x135  set by GM_SetNeedToBuildPlayoffHoleList
+    u8   bNextHoleSet;          // 0x134  the next hole is already chosen (PlayNowMode.c): GUI_PauseMenuClosed
+                                //        loads it instead of stepping on; cleared at the start of a hole
+    u8   bNeedToBuildPlayoffHoleList; // 0x135
     // The holes are not one course's 1..18 when any of these four is set (GM_SetCurrentCourse):
     u8   bCustomRound;          // 0x136  a custom round (nSaveSlot, nSaveCourse)
     u8   bRandom18;             // 0x137  "Random 18" (course 23, GM_BuildRandom18)
@@ -694,9 +712,10 @@ typedef struct GameState {
     u8   unk13A[2];
     s32  nSaveSlot;             // 0x13C  the save slot (0x10600 bytes each) of a custom round
     s32  nSaveCourse;           // 0x140  the custom round in it (0x70 bytes each)
-    s32  n144[5];               // 0x144  per player, cleared at the start of a hole
-    s32  n158[5];               // 0x158  per player, cleared at the start of a hole
-    u8   b16C[5][18];           // 0x16C  per player and hole, cleared with the hole's score
+    s32  nFlybyButtonCounter[5]; // 0x144  per player: flyover button hold in frames, cleared at the start of
+                                 //        a hole
+    s32  nAltCameraCounter[5];  // 0x158  per player: the same for the alternate-camera button
+    u8   bHoleCompleted[5][18]; // 0x16C  per player and hole, cleared with the hole's score
     u8   unk1C6[0x1C8 - 0x1C6];
     // The mode's callbacks (0x1C8..0x26C). GM_SetModeType sets them all to defaults (mostly empty
     // stubs), then the mode's own setup replaces the ones it needs.
@@ -768,40 +787,40 @@ typedef struct GameState {
     s32  (*pfnGreenType)(int a, int nTarget);   // 0x26C  a target's state for its marker
                                 //        (GoDynObj.c, GameMode14)
     u8   bShowYardage;          // 0x270  show how far each shot went
-    u8   b271;                  // 0x271
+    u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at 10 strokes
-    u8   b273;                  // 0x273
-    u8   b274;                  // 0x274
-    u8   b275;                  // 0x275
-    u8   b276;                  // 0x276  re-plan the shot as the swing begins
-    u8   b277;                  // 0x277
+    u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
+    u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
+    u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)
+    u8   bAIPreshotSetup;       // 0x276  re-plan the shot as the swing begins
+    u8   bCharacterPreshotReset; // 0x277  the golfer is reset before the shot (stateFunc.c)
     u8   bGimmesAllowed;        // 0x278  this mode allows gimmes
     u8   bAllowHoleRestart;     // 0x279  the hole may be restarted (GM_RestartHole)
     u8   bAIConcedes;           // 0x27A  a CPU may concede the hole (GM_CheckForAIConcede)
-    u8   b27B;                  // 0x27B
-    u8   b27C;                  // 0x27C
-    u8   b27D;                  // 0x27D
-    u8   b27E;                  // 0x27E
+    u8   bRecordShotStats;      // 0x27B  } a shot, a hole and a game count in the profile's
+    u8   bRecordHoleStats;      // 0x27C  } statistics (Earnings.c)
+    u8   bRecordGameStats;      // 0x27D  }
+    u8   bAutoSetupNextGolfer;  // 0x27E  GM_Update starts the next turn by itself, unless a scorecard is up
     u8   bDoFlyBy;              // 0x27F  the flyover plays as a hole starts or restarts
     u8   bDoMidholeFlyBy;       // 0x280  the mid-hole flyover button works
                                 //        (GM_bIsMidholeFlybyButtonPressed)
     u8   bAllowCaddieTips;      // 0x281  a human's swing may open with a caddie tip, or a hole
                                 //        contest's intro (STATEFUNC_SwingInit)
-    u8   b282;                  // 0x282
-    u8   b283;                  // 0x283  the special swing cameras may be used
-    u8   b284;                  // 0x284  the re-plan button works
+    u8   bHideUIOnSwing;        // 0x282  the HUD is hidden as the swing starts
+    u8   bAllow3ShotCam;        // 0x283  the special swing cameras may be used
+    u8   bAllowShotReset;       // 0x284  the re-plan button works
     u8   bAllowGameBreakers;    // 0x285  the mode allows GameBreakers (GameEffects.c)
     u8   bAllowSpeedSlowButtons;    // 0x286  buttons speed up or slow down the ball's flight
                                 //        (GameEffects_SetDoubleTime, GameEffects_SetHalfTime)
-    u8   b287;                  // 0x287  in-flight replays are allowed
+    u8   bAllowReplays;         // 0x287  in-flight replays are allowed
     u8   bAllowEnvironmentSounds;   // 0x288  the course's wind, trees, rain and ambience sound
                                 //        (GameAudio.c)
-    u8   b289;                  // 0x289
-    u8   b28A;                  // 0x28A
+    u8   bAllowCameraCollision; // 0x289  the camera keeps clear of the scenery (GoCamCont.c)
+    u8   bAllowSpecialSwings;   // 0x28A  GolfCamera_ChooseSpecialSwing may pick a special swing camera
     u8   bNoWind;               // 0x28B  wind off
     u8   bBumpObstructions;     // 0x28C  move a ball resting against an obstruction
-    u8   b28D;                  // 0x28D
-    u8   b28E;                  // 0x28E  set when the game finishes
+    u8   bTargetCycling;        // 0x28D  the re-plan button steps through the targets
+    u8   bUnreadGameFinished;   // 0x28E  set when the game finishes
     u8   unk28F;
     s32  nPreShotAnimationsMode;    // 0x290  GM_AllowAnimationsTypes_t: the golfer's pre-shot
                                 //        animation (GM_DoPreshotAnimation); not GM_ANIMS_OFF: the shot
@@ -865,25 +884,25 @@ extern f32          lbl_801887CC[4];    // RGBA: the placement text where the ba
 extern f32          lbl_801887DC[4];    // RGBA: the placement text where it can't
 extern f32          lbl_801887EC[4];    // RGBA: the placement marker
 
-// A player's emotion state (0x24 bytes, one per player at lbl_801D5F78): what the golfer feels
+// A player's emotion state (0x24 bytes, one per player at gPlayerEmotions): what the golfer feels
 // about the last shot, which picks his reaction.
 typedef struct PlayerEmotion {
-    s32  n0;                    // 0x00  0 or 1 from the shot's outcome (fn_8006AAB4), 2 on the green
-    s32  n4;                    // 0x04  0..3 from the shot's outcome
-    s32  n8;                    // 0x08  the shot's outcome as reported
-    s32  nC;                    // 0x0C  n0, n4 and n8 kept after the shot
-    s32  n10;                   // 0x10
-    s32  n14;                   // 0x14  how the shot turned out (0..4, 8+; fn_8006AA9C)
-    s32  n18;                   // 0x18  0..3, the reaction to play (fn_8006B250)
-    u8   b1C;                   // 0x1C
-    u8   b1D;                   // 0x1D
-    u8   b1E;                   // 0x1E  read once, then cleared (fn_8006BAD8)
-    u8   b1F;                   // 0x1F
-    s32  n20;                   // 0x20  -1 = none
+    s32  nEmotionType;          // 0x00  0 or 1 from the shot's outcome (fn_8006AAB4), 2 on the green
+    s32  nEmotionStrength;      // 0x04  0..3 from the shot's outcome
+    s32  nAnimationType;        // 0x08  the reaction animation for the shot's outcome
+    s32  nPredictedType;        // 0x0C  } the same three as predicted while the ball is moving
+    s32  nPredictedStrength;    // 0x10  }
+    s32  nPredictedAnimationType; // 0x14  } (read by fn_8006AA9C)
+    s32  nBallEvent;            // 0x18  the last ball event, 0..5; 0..3 pick the emotion update (fn_8006B250)
+    u8   bSuspenseActive;       // 0x1C  a putt is rolling near the cup: the suspense meter runs (fn_8006BB5C)
+    u8   bPuttOffLine;          // 0x1D  the putt no longer heads for the hole, which stops the meter
+    u8   bSuspenseChanged;      // 0x1E  nSuspenseBand has changed; read once, then cleared (fn_8006BAD8)
+    u8   bTopOfArcBuildup;      // 0x1F  the top-of-arc sound's build-up is playing (Gaud_InitTopOfArcBuildup)
+    s32  nSuspenseBand;         // 0x20  0..3 by the distance to the cup, -1 none
 } PlayerEmotion;
 LAYOUT_ASSERT(PlayerEmotion, 0x24);
 
-extern PlayerEmotion lbl_801D5F78[5];   // per player
+extern PlayerEmotion gPlayerEmotions[5]; // per player
 
 extern GolferRecord gGolferTable[34];   // STATS_GC.BIN as loaded
 extern GolferRecord gCurGolferRecord;   // the created golfer being edited
@@ -903,7 +922,7 @@ extern f32          gClubPowerStep[CLUB_MAX_e];      // reach gained per POWER p
 
 GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
 int  Golfer_FindById(int nId);          // the gGolferTable row with that nModelID, -1 none
-void fn_8002EBA4(u8* pObj, u8 nValue);  // set byte 7 of the options (a7[0]) and apply it (Golfer.c)
+void fn_8002EBA4(u8* pObj, u8 nValue);  // set the vibration option and apply it (Golfer.c)
 int  Lessons_GetShotKind(void);                 // shot kind override, 8 = none
 int  Lessons_GetClub(int nPlayer);          // club override, 26 = none
 int  Game_GetCurHoleNum(void);

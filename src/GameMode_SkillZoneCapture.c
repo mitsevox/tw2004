@@ -50,7 +50,7 @@ static s32   GameModeSkillZoneCapture_GreenType(int nPlayer, int nTarget);
 
 // Game mode 14's setup (pfnInit, from GM_SetModeType): its hooks (the target-list ones from
 // GameMode_SkillZoneBase.c), nMaxGolfers and nMinGolfers 2 (two players, as GameModeBattle sets
-// them), no wind, no gimmes, no mulligans, b28D set (the re-plan button picks the next target), the
+// them), no wind, no gimmes, no mulligans, bTargetCycling set (the re-plan button picks the next target), the
 // current hole 0, pin set 0 and the target list emptied (the hole's targets fill it as they load).
 void GameModeSkillZoneCapture_Init(void) {
     gpGame->pfnInit = GameModeSkillZoneCapture_Init;
@@ -72,22 +72,22 @@ void GameModeSkillZoneCapture_Init(void) {
     gpGame->pfnHitBall = GameModeSkillZoneCapture_HitBall;
     gpGame->pfnEndGame = GameModeSkillZoneCapture_EndGame;
     gpGame->pfnGreenType = GameModeSkillZoneCapture_GreenType;
-    gpGame->b276 = 0;
+    gpGame->bAIPreshotSetup = 0;
     gpGame->bGimmesAllowed = 0;
     gpGame->bDoMidholeFlyBy = 0;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
     gpGame->bAllowGameBreakers = 0;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->bAllowSpeedSlowButtons = 1;
-    gpGame->b287 = 0;
+    gpGame->bAllowReplays = 0;
     gpGame->bAllowEnvironmentSounds = 0;
-    gpGame->b289 = 0;
-    gpGame->b28A = 0;
+    gpGame->bAllowCameraCollision = 0;
+    gpGame->bAllowSpecialSwings = 0;
     gpGame->bNoWind = 1;
     gpGame->bBumpObstructions = 0;
-    gpGame->b28D = 1;
+    gpGame->bTargetCycling = 1;
     gpGame->nScoringType = GM_SCORING_STROKES;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gpGame->nMinGolfers = 2;
@@ -123,7 +123,7 @@ static u8 GameModeSkillZoneCapture_GoToPlayoff(u8 bCheck) {
 }
 
 // Who plays next (pfnGetHonors): the random first golfer (gCaptureFirstGolfer) while nobody has a
-// stroke on the hole; after that the next player in turn after the current golfer (lbl_80282278)
+// stroke on the hole; after that the next player in turn after the current golfer (gCurrentPlayer)
 // who is not nPlayer; 5 when there is none.
 static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     int i;
@@ -137,7 +137,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     if (bFirst) {
         return gCaptureFirstGolfer;
     }
-    n = lbl_80282278;
+    n = gCurrentPlayer;
     for (i = 0; i < 5; i++) {
         n++;
         if (n >= gNumPlayersSetUp) {
@@ -151,10 +151,10 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
-// replays on, gReplayData.bF10, the replay's saved ball is copied back instead) and the shots taken
+// replays on, gReplayData.bShotSaved, the replay's saved ball is copied back instead) and the shots taken
 // (nBalls) are counted.
 static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
-    if (gReplayData.bF10) {
+    if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
     } else {
         Physics_InitBall(&gPlayers[nPlayer].ball,
@@ -174,7 +174,7 @@ static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
 // points (GetMadeMoneyFromIndex, the hole's target factor, the earnings modifiers) go to
 // gCaptureShotPoints and everyone's totals are recomputed (ComputePlayerScore). Outside replays the
 // points float up at the surface (message 0x33; text 0xD3 for a plain claim) and the ring or
-// bullseye sound plays, with the bullseye and shot-multiplier (nDBC) ball effects. A comment fits
+// bullseye sound plays, with the bullseye and shot-multiplier (shotmultiplier) ball effects. A comment fits
 // each case.
 static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
     s32 nSurface;
@@ -264,13 +264,13 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
                         Gaud_BullsEye();
                         pBall = &gPlayers[nPlayer].ball;
                         fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
-                        nMult = gPlayers[nPlayer].nDBC;
+                        nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
                             fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
                         }
                     } else {
                         Gaud_ScoreInRing();
-                        nMult = gPlayers[nPlayer].nDBC;
+                        nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
                             fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
                         }
@@ -475,7 +475,7 @@ static void GameModeSkillZoneCapture_HitBall(int nPlayer) {
 // golfer goes to GS_SIMULATE, the toggle UI hides, the ticking stops and gCaptureShotClockOut is
 // set, so CheckShotAwards claims nothing and shows text 0xD1.
 void GameModeSkillZoneCapture_ShotClockOut(void) {
-    GOLFERSTATE_Switch(GS_SIMULATE, lbl_80282278);
+    GOLFERSTATE_Switch(GS_SIMULATE, gCurrentPlayer);
     GUI_HideAllToggleUI();
     Gaud_StopShotClock();
     gCaptureShotClockOut = 1;

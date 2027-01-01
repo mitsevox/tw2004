@@ -37,7 +37,7 @@ char* gPlayNowText;                     // the 'PLYs' text block (group names an
 s32 gPlayNowGroupStrokes;               // strokes
 s32 gPlayNowGroupPar;                   // par of the holes played
 s32 gPlayNowGroupHoles;                 // holes played
-s32 gPlayNowGroupTime;                  // Player.n290 summed: speed golf's hole times
+s32 gPlayNowGroupTime;                  // Player.timetaken summed: speed golf's hole times
 u8 gPlayNowRestarting;                  // a restart is pending (PlayNow_Restart .. PlayNow_HoleOver)
 u8 gPlayNowCalendarFlag;                // set by the calendar screen (PlayNow_GetCalendarFlag)
 u8 gPlayNowChallengeRunning;            // PlayNow_IsChallengeRunning
@@ -462,20 +462,20 @@ void PlayNow_StartChallenge(void) {
 }
 
 // Mode 5's hole start (pfnLoadHole, from GM_InitForHole): the between-holes scorecard is turned on
-// (b275), the played mode's own hole start runs, then the challenge's ball spot, bag and weather go
-// in (PlayNow_ApplyChallengeSetup).
+// (bDisplayScorecard), the played mode's own hole start runs, then the challenge's ball spot, bag
+// and weather go in (PlayNow_ApplyChallengeSetup).
 static void PlayNow_HoleStart(void) {
-    gpGame->b275 = 1;
+    gpGame->bDisplayScorecard = 1;
     gPlayNowModeHoleStart();
     PlayNow_ApplyChallengeSetup();
 }
 
 // Mode 5's game-over test (pfnGameFinished; bCheck 1 only asks). Never over while a restart is
 // pending. When the played mode says its game is over, the round's selected holes are added to the
-// group totals (strokes, par, hole count, time n290), the hole set goes back to 0, and if a later
+// group totals (strokes, par, hole count, time timetaken), the hole set goes back to 0, and if a later
 // challenge in the list has the same group, the game is not over: with bCheck that is all,
 // otherwise that challenge becomes current and starts (in a real-time event as mode 24 through
-// GameModeDriverRTE_StartNextChallenge, else as mode 5 through PlayNow_StartChallenge) and b134 is
+// GameModeDriverRTE_StartNextChallenge, else as mode 5 through PlayNow_StartChallenge) and bNextHoleSet is
 // set. 1 only after the group's last challenge. The totals are added even when bCheck only asks.
 static u8 PlayNow_GameFinished(u8 bCheck) {
     int h;
@@ -491,7 +491,7 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
                 nStrokes += gPlayers[0].nStrokes[h];
                 gPlayNowGroupPar += GM_GetHoleIndexPar(h);
                 gPlayNowGroupHoles++;
-                gPlayNowGroupTime += gPlayers[0].n290[h];
+                gPlayNowGroupTime += gPlayers[0].timetaken[h];
             }
         }
         gPlayNowGroupStrokes += nStrokes;
@@ -509,7 +509,7 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
                     GM_SetModeType(GM_PlayNow_mode);
                     PlayNow_StartChallenge();
                 }
-                gpGame->b134 = 1;
+                gpGame->bNextHoleSet = 1;
                 return 0;
             }
         }
@@ -613,9 +613,9 @@ static void PlayNow_QueueMedalMessage(int nMedal) {
 // queued; for an active profile the medal's reward goes through
 // GM_Earnings_ComputeTOURCardModifiers, its payout message (0x6F, 0x70, 0x71 by medal) is queued
 // when it is not 0, and it is paid. Then two trophy balls, each paid (message, money, and counted
-// in money.n8) only when newly given: 0x1C when the calendar flag is set and award 0x1C is earned
-// (a best medal, Earnings.c), and 0xC once the profile has a medal in every group
-// (PlayNow_HasAllMedals).
+// in money.trophyBallMoneyThisCourse) only when newly given: 0x1C when the calendar flag is set and
+// award 0x1C is earned (a best medal, Earnings.c), and 0xC once the profile has a medal in every
+// group (PlayNow_HasAllMedals).
 static void PlayNow_EndGame(void) {
     s32 aOut[18];               // the payout's breakdown, handed on as a CourseMoneyTracking
     int nReward;
@@ -661,14 +661,14 @@ static void PlayNow_EndGame(void) {
                 GM_Earnings_AwardMoney(0, nMoney, (CourseMoneyTracking*)aOut);
                 if (PlayNow_GetCalendarFlag() && Earnings_IsTourAwardEarned(0, 0x1C)
                     && GM_Earnings_AwardTrophyBall(0, 0x1C)) {
-                    GUI_QueueMessage(6, 0x1C, gEarningsTable.nA24, nProfile);
-                    GM_Earnings_AwardMoney(0, gEarningsTable.nA24, 0);
-                    gPlayers[0].money.n8 += gEarningsTable.nA24;
+                    GUI_QueueMessage(6, 0x1C, gEarningsTable.nCalendarMedalPrize, nProfile);
+                    GM_Earnings_AwardMoney(0, gEarningsTable.nCalendarMedalPrize, 0);
+                    gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nCalendarMedalPrize;
                 }
                 if (PlayNow_HasAllMedals(nProfile) && GM_Earnings_AwardTrophyBall(0, 0xC)) {
-                    GUI_QueueMessage(2, 0xC, gEarningsTable.n9E4, nProfile);
-                    GM_Earnings_AwardMoney(0, gEarningsTable.n9E4, 0);
-                    gPlayers[0].money.n8 += gEarningsTable.n9E4;
+                    GUI_QueueMessage(2, 0xC, gEarningsTable.nAllMedalsPrize, nProfile);
+                    GM_Earnings_AwardMoney(0, gEarningsTable.nAllMedalsPrize, 0);
+                    gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nAllMedalsPrize;
                 }
             }
         }
@@ -706,7 +706,7 @@ u8 PlayNow_IsChallengeRunning(void) {
 // The medal the current challenge has earned: the first of 0 (best), 1, 2 whose rule
 // (aMedal[m].nRule; 0 never passes) holds against its mark, else 3 (none). With nScoring 0 the
 // group's totals so far are judged: 1 strokes plus nTargetBase at most the mark; 2 strokes over par
-// at most the mark; 3/4/5 birdie, par or bogey golf over the holes played; 6 the total time (n290)
+// at most the mark; 3/4/5 birdie, par or bogey golf over the holes played; 6 the total time (timetaken)
 // under the mark; 7 in match scoring (gpGame->nScoringType GM_SCORING_HOLES_WON) a margin of holes
 // won of at least the mark (with the calendar flag a playoff gives 1 if player 0 has won more
 // holes, else 2; without it a playoff counts only for mark 0 and a lead), in stroke scoring player
@@ -942,7 +942,7 @@ void PlayNow_OnPause(void) {
 }
 
 // The number shown against the challenge's target. In match play (mode 1) the margin of holes won
-// (0 in a playoff); speed golf (8) the total time (n290) of the selected holes; skins (2) the
+// (0 in a playoff); speed golf (8) the total time (timetaken) of the selected holes; skins (2) the
 // playoff holes (nPlayoffHoles); a skill zone game the points (nSkillZonePoints). Otherwise the
 // group's strokes so far (not for target kind 1) plus this round's (in stroke play, mode 0, with
 // target kind 7 the holes before the current one, and the current one once the scorecard is up;
@@ -964,7 +964,7 @@ int PlayNow_GetScoreToTarget(void) {
         nScore = 0;
         for (h = 0; h < 18; h++) {
             if (gpGame->bHoleSelected[h]) {
-                nScore += gPlayers[0].n290[h];
+                nScore += gPlayers[0].timetaken[h];
             }
         }
         return nScore;
@@ -1208,13 +1208,13 @@ void PlayNow_ClearIntroPending(void) {
 
 // The challenge restarts (the restart command, after GM_RestartHole): a restart is flagged
 // (gPlayNowRestarting: the hole counts as finished and the game as not, until PlayNow_HoleOver),
-// b134 is set, the current challenge goes back to the selected one (the group's first), the
+// bNextHoleSet is set, the current challenge goes back to the selected one (the group's first), the
 // golfer's turn is ended, the mode's hole-restart hook runs, UI message flag 2 is set, the new-game
 // data is cleared and the challenge starts again (in a real-time event through
 // GameModeDriverRTE_StartEvent, else PlayNow_StartChallenge); then Character_PreHoleInit.
 void PlayNow_Restart(void) {
     gPlayNowRestarting = 1;
-    gpGame->b134 = 1;
+    gpGame->bNextHoleSet = 1;
     gCurChallenge = gPlayNowSelectedChallenge;
     GM_EndOfGolferTurn(0);
     gpGame->pfnRestartHole();
@@ -1239,12 +1239,12 @@ static u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck) {
 
 // Mode 5's hook for a hole that is over while the game goes on (pfnEndTurnEndHoleNotGame): after a
 // restart the end-of-hole screen is flagged pending (GUI_SetEndOfHolePending) and the restart flag
-// and b275 (the between-holes scorecard) are cleared; otherwise the played mode's own hook runs.
+// and bDisplayScorecard (the between-holes scorecard) are cleared; otherwise the played mode's own hook runs.
 static void PlayNow_HoleOver(int nPlayer) {
     if (gPlayNowRestarting) {
         GUI_SetEndOfHolePending();
         gPlayNowRestarting = 0;
-        gpGame->b275 = 0;
+        gpGame->bDisplayScorecard = 0;
         return;
     }
     gPlayNowModeHoleOver(nPlayer);
@@ -1293,8 +1293,8 @@ u8 PlayNow_GetCalendarFlag(void) {
 // amount. A challenge with bForceWeather passes its fWeatherAmount (PlayNow_ApplyChallengeSetup); a
 // replay passes its saved amount (GameModeReplay.c).
 void PlayNow_ForceWeather(f32 fAmount) {
-    lbl_802811F0->b1C = 1;
-    lbl_802811F0->f18 = fAmount;
+    lbl_802811F0->bForced = 1;
+    lbl_802811F0->fAmount = fAmount;
 }
 
 // Sends game message 18 with player nPlayer. The timed modes send it when a player's turn or time

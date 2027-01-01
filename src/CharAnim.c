@@ -36,7 +36,7 @@ char* Lessons_GetAnimName(void);                                    // GameMode1
 // SKALIB_InitModule clears [0]); it lies between LLTime.c's .bss and GoShaderObject_Glows_Gc.c's, and of
 // the units between them this is the one from skalib.c's source directory (TW06/TW07
 // golf/animation) and the one with a stripped function (below).
-u8 lbl_801D9908[0xC8];
+u8 gAnimLibClearedBuffer[0xC8];
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80283CD8), before the 0.0f CharacterState_ResetMorphState uses first; its body is unknown.
@@ -111,7 +111,7 @@ void CharacterState_ResetMorphState(Character* pChar, u8 bReset) {
     }
     if (gSession.nGameType == GAMESTATE_FE_RUN && pChar->pSliderDefs != NULL) {
         CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                      FE_GetCurrentProfile()->choices.a9B4,
+                                                      FE_GetCurrentProfile()->choices.aSliders,
                     &pChar->morphBlend);
     }
 }
@@ -127,19 +127,19 @@ void CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime) {
 // Work out a clip's blend window aBlend (EA's TSKABlendInfo): [0] and [1] its start and end in the
 // clip, [2] its event 2 (ball hit) time (fFrom -70000 only, else [1]), [3] and [4] the start and
 // end on the player's clock, [5] fOffset. fFrom and fTo may be markers: -40000 and -50000 take the
-// clip's pD8 last and first key times, -90000 (fFrom) CharacterState_GetLastSKAStateID, -70000
+// clip's pBlendClip last and first key times, -90000 (fFrom) CharacterState_GetLastSKAStateID, -70000
 // (fFrom) afSwingTop[1], first cutting the body's tree off at its time (SKABlender_ClampT1); other
-// negatives take 0 and the clip's length (f18). fStart -10000 starts the window at the tree's end.
+// negatives take 0 and the clip's length (fDuration). fStart -10000 starts the window at the tree's end.
 // With aPrev, the window starts with the previous one and is scaled so its span up to event 2
 // matches the previous one's. The result is the window's length on the clock.
 f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* aBlend, f32 fFrom, f32 fTo,
                                 f32 fStart, f32 fOffset) {
     aBlend[2] = -1.0f;
-    if (pClip->pD8 != NULL) {
+    if (pClip->pBlendClip != NULL) {
         if (-40000.0f == fFrom) {
-            aBlend[0] = pClip->pD8->f0C;
+            aBlend[0] = pClip->pBlendClip->fEndTime;
         } else if (-50000.0f == fFrom) {
-            aBlend[0] = pClip->pD8->f08;
+            aBlend[0] = pClip->pBlendClip->fStartTime;
         } else if (-90000.0f == fFrom) {
             aBlend[0] = CharacterState_GetLastSKAStateID(pChar);
         } else if (-70000.0f == fFrom) {
@@ -150,18 +150,18 @@ f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* 
             aBlend[0] = 0.0f;
         }
         if (-40000.0f == fTo) {
-            aBlend[1] = pClip->pD8->f0C;
+            aBlend[1] = pClip->pBlendClip->fEndTime;
         } else if (-50000.0f == fTo) {
-            aBlend[1] = pClip->pD8->f08;
+            aBlend[1] = pClip->pBlendClip->fStartTime;
         } else if (fTo < 0.0f) {
-            aBlend[1] = pClip->f18;
+            aBlend[1] = pClip->fDuration;
         }
     } else {
         if (fFrom < 0.0f) {
             aBlend[0] = 0.0f;
         }
         if (fTo < 0.0f) {
-            aBlend[1] = pClip->f18;
+            aBlend[1] = pClip->fDuration;
         }
     }
     if (aBlend[2] < 0.0f) {
@@ -240,12 +240,12 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
             m[2][3] = 0.0f;
             m[3][3] = 1.0f;
             LLMath_CopyMat34(m, pChar->pModel->pMatrices[0]);
-            Quat_BuildFromMatrix(m, pChar->pModel->pBones->q0C);
+            Quat_BuildFromMatrix(m, pChar->pModel->pBones->qLocalRot);
             pChar->uCharFlags |= 0x8000;
         }
         strcpy(pChar->szLastClip, pClip->name);
         EVENT_Trigger(pChar->nPlayer, 0x48, NULL, nGroup);
-        if (pClip->pD8 != NULL) {
+        if (pClip->pBlendClip != NULL) {
             pChar->pBlend = pClip;
         } else {
             pChar->pBlend = NULL;
@@ -258,9 +258,9 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
         pChar->fAnimTime = 0.0f;
         SKABlendData_Shutdown(&pNode, 0);
         SKABlendData_Init(&pNode, 1, pNode->nFormat, pfnBlend, bFreeASAP);
-        fn_801141F8(pChar->pModel->pF0, pChar->pModel);
-        fn_801141F8(pChar->pModel->pF4, pChar->pModel);
-        fn_801141F8(pChar->pModel->pF8, pChar->pModel);
+        fn_801141F8(pChar->pModel->pPonytailChain, pChar->pModel);
+        fn_801141F8(pChar->pModel->pRightChestChain, pChar->pModel);
+        fn_801141F8(pChar->pModel->pLeftChestChain, pChar->pModel);
     }
     if (-20000.0f == fStart) {
         fStart = pChar->fAnimTime;
@@ -272,7 +272,7 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
     SKABlendData_Init(&pNew, 0, pNode->nFormat, pfnBlend, bFreeASAP);
     SKAChannel_SetChannel(&pChar->blend, pNew, pClip, 1.0f);
     SKABlender_AddBlenderData(pChar, pNew, &pNode, aBlend, pfnBlend, bFreeASAP);
-    ((TSKATime*)pChar->anim)->n00 = 0;
+    ((TSKATime*)pChar->anim)->nUnread1 = 0;
     pChar->nPlays = 1;
     pChar->fAnimStart = pNode->fStart;
     pChar->fAnimEnd = pNode->fEnd;
@@ -322,7 +322,7 @@ void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset,
         fFrom = 0.0f;
     }
     if (fTo < 0.0f) {
-        fTo = pLib->f1C;
+        fTo = pLib->fDuration;
     }
     pNew = NULL;
     SKABlendData_Init(&pNew, 0, pNode->nFormat, pfnBlend, bFreeASAP);
@@ -333,7 +333,7 @@ void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset,
     aBlend[1] = fTo;
     aBlend[4] = fStart + (fTo - fFrom);
     SKABlender_AddBlenderData(pChar, pNew, &pNode, aBlend, pfnBlend, bFreeASAP);
-    pChar->morphAnim.n00 = 0;
+    pChar->morphAnim.nUnread1 = 0;
     pChar->morphAnim.nPlays = 1;
     pChar->morphAnim.fStart = pNode->fStart;
     pChar->morphAnim.fEnd = pNode->fEnd;
@@ -351,7 +351,7 @@ void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset,
     pChar->pMorphLib = pLib;
     if (gSession.nGameType == GAMESTATE_FE_RUN && pChar->pSliderDefs != NULL) {
         CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                      FE_GetCurrentProfile()->choices.a9B4,
+                                                      FE_GetCurrentProfile()->choices.aSliders,
                     &pChar->morphBlend);
     }
 }
@@ -500,7 +500,7 @@ void CharacterState_SetTapInState(Character* pChar) {
 // The body's state change (EA's CharacterAnimStateE: nTargetState the target, nCurState the current
 // state). Once the player's time reaches the queued transition (nTransitionState at
 // fTransitionTime) that becomes the target; while a change is waiting (uSKAFlags bit 0) the
-// target's clip group plays: 1 group 1 (16 on the tee with options nWind >= 1 and a24[6] off, or 1
+// target's clip group plays: 1 group 1 (16 on the tee with options nWind >= 1 and aOnOffOptions[6] off, or 1
 // in 10 with club 0-5; slot 0 only), 2 the clip playing jumps to its end (or start), 3 group 8, 4
 // group 7, 5 the idle (CharacterState_UpdateFidgetState), 6 the backswing and 7 the downswing
 // (group 0), 8 no new clip (flag 0x40, event 0xB), 9 the reaction (group 5, or 10 for reaction
@@ -528,7 +528,7 @@ void CharacterState_UpdateSKAState(Character* pChar) {
     switch (pChar->nTargetState) {
     case 1:
         nGroup = 1;
-        if (gPlayers[pChar->nPlayer].ball.nLie == 0 && gSession.options.a24[6] == 0 &&
+        if (gPlayers[pChar->nPlayer].ball.nLie == 0 && gSession.options.aOnOffOptions[6] == 0 &&
             gSession.options.nWind >= 1 && pChar->nSlot == ANIM_SLOT_MALE) {
             nGroup = 16;
         } else if (gPlayers[pChar->nPlayer].ball.nLie == 0 && gPlayers[pChar->nPlayer].nClub >= 0 &&
@@ -832,11 +832,11 @@ skip:
     pChar->uMorphFlags &= ~1;
 }
 
-// EA's name, though it returns a time: halfway between pBlend's last key time (pD8's f0C) and its
+// EA's name, though it returns a time: halfway between pBlend's last key time (pBlendClip's fEndTime) and its
 // event 2 (the ball hit). SKABlend_CalculateBlendInfo starts a window there for fFrom -90000.
 f32 CharacterState_GetLastSKAStateID(Character* pChar) {
     f32 fTime  = SKA_GetTagTime(pChar->pBlend, 2);
-    f32 fStart = pChar->pBlend->pD8->f0C;
+    f32 fStart = pChar->pBlend->pBlendClip->fEndTime;
     fTime = (fTime - fStart) / 2.0f + fStart;
     return fTime;
 }

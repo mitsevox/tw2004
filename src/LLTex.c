@@ -7,68 +7,69 @@
 
 static void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx);
 
-// fake match: EA's .sbss has 4 zero bytes before lbl_80281C68 and before lbl_80281C80, which one
-// object does not make (the u8s pack after the words); aligned(8) stands in for them.
-static u8 lbl_80281C80 __attribute__((aligned(8)));
-int* lbl_80281C78;
-int* lbl_80281C74;
-int* lbl_80281C70;
-int* lbl_80281C6C;
-u8 lbl_80281C68 __attribute__((aligned(8)));
-LLTexItemList* lbl_80281C60;
-int lbl_801A3438[8];
+// fake match: EA's .sbss has 4 zero bytes before gbRPNDisabled and before gbConstantAlphaActive, which
+// one object does not make (the u8s pack after the words); aligned(8) stands in for them.
+static u8 gbConstantAlphaActive __attribute__((aligned(8)));
+int* gpRPNExtraVars;
+int* gpRPNVarsTimes5;
+int* gpRPNLookupTable;
+int* gpRPNVars;
+u8 gbRPNDisabled __attribute__((aligned(8)));
+ObjCounterList* gpObjCounterList;
+int gRPNStack[8];
 
-u8* lbl_80280DC8 = &lbl_80281C80;
+u8* gpConstantAlphaActive = &gbConstantAlphaActive;
 
 // Builds a bank from a 'txf ' object's data, into pInto or, when it is NULL, a new allocation.
 static TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
 
-// A DynObj is going: every item whose def has its id counts one fewer (n1A).
+// A DynObj is going: every item whose def has its id counts one fewer (nLive).
 void fn_8000E830(DynObj* pObj) {
-    LLTexItem** ppItem;
-    LLTexItemState* pState;
+    ObjCounter** ppItem;
+    ObjCounterState* pState;
     int n;
     int nId;
 
-    if (lbl_80281C60 != NULL) {
-        ppItem = (LLTexItem**)(lbl_80281C60 + 1);
+    if (gpObjCounterList != NULL) {
+        ppItem = (ObjCounter**)(gpObjCounterList + 1);
         nId = pObj->nActorId;
-        for (n = lbl_80281C60->nItems; n > 0; n--) {
-            pState = (*ppItem++)->p4;
-            if (pState->p2C->n0 == nId) {
-                pState->n1A--;
+        for (n = gpObjCounterList->nItems; n > 0; n--) {
+            pState = (*ppItem++)->pState;
+            if (pState->pDef->nActorId == nId) {
+                pState->nLive--;
             }
         }
     }
 }
 
-// Message 0x46 turns n16 bit 0 on (bOn 0) or off, clearing u10; message 0x47 counts one of n16's
-// two 4-bit counters up (bits 8-11 when bOn, else 12-15) while n1A is below n14 and n18 is set.
-static void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
-    LLTexItemState* pState = pItem->p4;
+// Message 0x46 turns uFlags bit 0 on (bOn 0) or off, clearing uUnread; message 0x47 counts one of
+// uFlags's two 4-bit counters up (bits 8-11 when bOn, else 12-15) while nLive is below nMaxLive and
+// bStepAllowed is set.
+static void fn_8000E884(ObjCounter* pItem, int nMsg, int bOn) {
+    ObjCounterState* pState = pItem->pState;
     int n;
 
     switch (nMsg) {
     case 0x46:
         if (bOn) {
-            if (pState->n16 & 1) {
-                pState->n16 &= ~1;
-                pState->u10 = 0;
+            if (pState->uFlags & 1) {
+                pState->uFlags &= ~1;
+                pState->uUnread = 0;
             }
         } else {
-            pState->n16 |= 1;
+            pState->uFlags |= 1;
         }
         break;
     case 0x47:
-        if (pState->n1A < pState->n14 && pState->n18 != 0) {
+        if (pState->nLive < pState->nMaxLive && pState->bStepAllowed != 0) {
             if (bOn) {
-                n = (pState->n16 >> 8) & 0xF;
-                pState->n16 &= 0xF0FF;
-                pState->n16 |= (n + 1) << 8;
+                n = (pState->uFlags >> 8) & 0xF;
+                pState->uFlags &= 0xF0FF;
+                pState->uFlags |= (n + 1) << 8;
             } else {
-                n = (pState->n16 >> 12) & 0xF;
-                pState->n16 &= 0xFFF;
-                pState->n16 |= (n + 1) << 12;
+                n = (pState->uFlags >> 12) & 0xF;
+                pState->uFlags &= 0xFFF;
+                pState->uFlags |= (n + 1) << 12;
             }
         }
         break;
@@ -77,35 +78,35 @@ static void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
 
 // Sends a message to the first item whose def has this id.
 static void fn_8000E948(int nId, int nMsg, int bOn) {
-    LLTexItem** ppItem = (LLTexItem**)(lbl_80281C60 + 1);
-    LLTexItem* pItem;
+    ObjCounter** ppItem = (ObjCounter**)(gpObjCounterList + 1);
+    ObjCounter* pItem;
     int n;
 
-    for (n = lbl_80281C60->nItems; n > 0; n--) {
+    for (n = gpObjCounterList->nItems; n > 0; n--) {
         pItem = *ppItem++;
-        if (pItem->p4->p2C->n0 == nId) {
+        if (pItem->pState->pDef->nActorId == nId) {
             fn_8000E884(pItem, nMsg, bOn);
             return;
         }
     }
 }
 
-// Sends a message to every item whose def's n18 is this id.
+// Sends a message to every item whose def's nGroup is this id.
 static void fn_8000E9A8(int nId, int nMsg, int bOn) {
-    LLTexItem** ppItem = (LLTexItem**)(lbl_80281C60 + 1);
-    LLTexItem* pItem;
+    ObjCounter** ppItem = (ObjCounter**)(gpObjCounterList + 1);
+    ObjCounter* pItem;
     int n;
 
-    for (n = lbl_80281C60->nItems; n > 0; n--) {
+    for (n = gpObjCounterList->nItems; n > 0; n--) {
         pItem = *ppItem++;
-        if (pItem->p4->p2C->n18 == nId) {
+        if (pItem->pState->pDef->nGroup == nId) {
             fn_8000E884(pItem, nMsg, bOn);
         }
     }
 }
 
 // Runs a byte-code script on a value stack and returns what is left on top (1 for an empty
-// script, 0 while lbl_80281C68 stops scripts). nPush, when not negative, starts on the stack
+// script, 0 while gbRPNDisabled stops scripts). nPush, when not negative, starts on the stack
 // above a 1. An opcode with bit 7 set pushes its low 7 bits; opcodes 9 and up pop one operand (a,
 // the top), 0x1D and up a second (b), 0x38 and up a third (c). Every opcode that makes a value
 // pushes it.
@@ -122,13 +123,13 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
     if ((s8)*pCode == 0) {
         return 1;
     }
-    if (lbl_80281C68) {
+    if (gbRPNDisabled) {
         return 0;
     }
-    lbl_801A3438[0] = 1;
+    gRPNStack[0] = 1;
     nSp = 1;
     if (nPush >= 0) {
-        lbl_801A3438[1] = nPush;
+        gRPNStack[1] = nPush;
         nSp = 2;
     }
     do {
@@ -137,11 +138,11 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
             a = nOp & 0x7F;
         } else {
             if (nOp >= 9) {
-                a = lbl_801A3438[--nSp];
+                a = gRPNStack[--nSp];
                 if (nOp >= 0x1D) {
-                    b = lbl_801A3438[--nSp];
+                    b = gRPNStack[--nSp];
                     if (nOp >= 0x38) {
-                        c = lbl_801A3438[--nSp];
+                        c = gRPNStack[--nSp];
                     }
                 }
             }
@@ -171,88 +172,88 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
                 pCode += *pCode;
                 continue;
             case 16:
-                a = lbl_80281C6C[a];
+                a = gpRPNVars[a];
                 break;
             case 17:
                 // entries from 7 on hold addresses (also in case 30)
-                a = *(int*)lbl_80281C6C[a + 7];
+                a = *(int*)gpRPNVars[a + 7];
                 break;
             case 18:
-                a = lbl_80281C74[a] / 5;
+                a = gpRPNVarsTimes5[a] / 5;
                 break;
             case 19:
-                a = lbl_80281C78[a];
+                a = gpRPNExtraVars[a];
                 break;
             case 29:
-                lbl_80281C6C[a] = b;
+                gpRPNVars[a] = b;
                 continue;
             case 30:
-                *(int*)lbl_80281C6C[a + 7] = b;
+                *(int*)gpRPNVars[a + 7] = b;
                 continue;
             case 31:
-                lbl_80281C74[a] = b * 5;
+                gpRPNVarsTimes5[a] = b * 5;
                 continue;
             case 32:
-                lbl_80281C78[a] = b;
+                gpRPNExtraVars[a] = b;
                 continue;
             // The steps below change the entry itself, also for the entries from 7 on that hold
             // addresses, and leave the index on the stack.
             case 21:
-                lbl_80281C6C[a]++;
+                gpRPNVars[a]++;
                 break;
             case 22:
-                lbl_80281C6C[a + 7]++;
+                gpRPNVars[a + 7]++;
                 break;
             case 23:
-                lbl_80281C74[a] += 5;
+                gpRPNVarsTimes5[a] += 5;
                 break;
             case 24:
-                lbl_80281C78[a]++;
+                gpRPNExtraVars[a]++;
                 break;
             case 25:
-                lbl_80281C6C[a]--;
+                gpRPNVars[a]--;
                 break;
             case 26:
-                lbl_80281C6C[a + 7]--;
+                gpRPNVars[a + 7]--;
                 break;
             case 27:
-                lbl_80281C74[a] -= 5;
+                gpRPNVarsTimes5[a] -= 5;
                 break;
             case 28:
-                lbl_80281C78[a]--;
+                gpRPNExtraVars[a]--;
                 break;
             case 48:
-                lbl_80281C6C[a] += b;
+                gpRPNVars[a] += b;
                 break;
             case 49:
-                lbl_80281C6C[a + 7] += b;
+                gpRPNVars[a + 7] += b;
                 break;
             case 50:
-                lbl_80281C74[a] += b * 5;
+                gpRPNVarsTimes5[a] += b * 5;
                 break;
             case 51:
-                lbl_80281C78[a] += b;
+                gpRPNExtraVars[a] += b;
                 break;
             case 52:
-                lbl_80281C6C[a] -= b;
+                gpRPNVars[a] -= b;
                 break;
             case 53:
-                lbl_80281C6C[a + 7] -= b;
+                gpRPNVars[a + 7] -= b;
                 break;
             case 54:
-                lbl_80281C74[a] -= b * 5;
+                gpRPNVarsTimes5[a] -= b * 5;
                 break;
             case 55:
-                lbl_80281C78[a] -= b;
+                gpRPNExtraVars[a] -= b;
                 break;
             case 9:
                 a = a == 0;
                 break;
             case 11:
-                // a random number below -a, or entry a of the 32 in lbl_80281C70
+                // a random number below -a, or entry a of the 32 in gpRPNLookupTable
                 if (a >= 0) {
                     a %= 32;
-                    a = lbl_80281C70[a];
+                    a = gpRPNLookupTable[a];
                 } else {
                     int nSign;
 
@@ -353,15 +354,15 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
                 continue;
             }
         }
-        lbl_801A3438[nSp++] = a;
+        gRPNStack[nSp++] = a;
     } while ((s8)*pCode != 0);
-    return lbl_801A3438[--nSp];
+    return gRPNStack[--nSp];
 }
 
 // Resets the constant-alpha flag, TEV stages 0-2's constant alpha selector (0x1C) and texture
 // coordinates 0-2 (from texture coordinate 0 through matrix 0x3C).
 void fn_8000F060(void) {
-    *lbl_80280DC8 = 0;
+    *gpConstantAlphaActive = 0;
     GXSetTevKAlphaSel(0, 0x1C);
     GXSetTevKAlphaSel(1, 0x1C);
     GXSetTevKAlphaSel(2, 0x1C);
@@ -374,8 +375,8 @@ void fn_8000F0E8(void) {
 }
 
 // Set up the texture stages for one of a bank's textures, after the stage fn_8002A3AC sets up when
-// fn_8002A3A4 says so. A texture with a second GX object (b47 bit 0) gets two stages; a palettized
-// one (b40 9) loads its palette. With no bank, one untextured stage draws the vertex colour.
+// fn_8002A3A4 says so. A texture with a second GX object (uFlags bit 0) gets two stages; a palettized
+// one (nFormat 9) loads its palette. With no bank, one untextured stage draws the vertex colour.
 void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
     // The second texture's map and stage, or a palettized texture's. fake match: s32, so the copy
     // of the int nStage keeps its own register.
@@ -388,21 +389,21 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
         nStage = 1;
     }
     if (pBank != NULL) {
-        pObj = (GXTexObj*)&pBank->p10[pTex->n3E];
-        if (pTex->b47 & 1) {
+        pObj = (GXTexObj*)&pBank->pGXObjs[pTex->nGXObj];
+        if (pTex->uFlags & 1) {
             GXSetNumTexGens(nStage + 1);
             GXSetTevOrder(nStage, nStage, nStage, 4);
             nMap = nStage + 1;
             GXSetTevOrder(nMap, nStage, nMap, 4);
             if (pTex->nPalette != -1) {
-                GXLoadTlut((GXTlutObj*)&pBank->p14[pTex->n3E], nStage);
+                GXLoadTlut((GXTlutObj*)&pBank->pGXTluts[pTex->nGXObj], nStage);
             }
             GXLoadTexObj(pObj, nStage);
             GXLoadTexObj((GXTexObj*)((TexGXObj*)pObj + 1), nMap);
             GXSetNumTevStages(nStage + 2);
-            if (*lbl_80280DC8) {
+            if (*gpConstantAlphaActive) {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 0, 6, 7);
@@ -419,7 +420,7 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 GXSetTevAlphaOp(nMap, 0xE, 0, 1, 1, 0);
             } else {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 0, 6, 7);
@@ -437,14 +438,14 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
             }
             return;
         }
-        if (pTex->b40 == 0 || pTex->b40 == 1) {
+        if (pTex->nFormat == 0 || pTex->nFormat == 1) {
             GXSetNumTexGens(nStage + 1);
             GXSetTevOrder(nStage, nStage, nStage, 4);
             GXLoadTexObj(pObj, nStage);
             GXSetNumTevStages(nStage + 1);
-            if (*lbl_80280DC8) {
+            if (*gpConstantAlphaActive) {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     return;
                 }
                 GXSetTevColorIn(nStage, 0xF, 0xA, 0xC, 0xF);
@@ -453,7 +454,7 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 GXSetTevAlphaOp(nStage, 0, 0, 1, 1, 0);
             } else {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     return;
                 }
                 GXSetTevColorIn(nStage, 0xF, 0xA, 0xC, 0xF);
@@ -461,18 +462,18 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 GXSetTevAlphaIn(nStage, 7, 4, 5, 7);
                 GXSetTevAlphaOp(nStage, 0, 0, 1, 1, 0);
             }
-        } else if (pTex->b40 == 9) {
+        } else if (pTex->nFormat == 9) {
             GXSetNumTexGens(nStage + 1);
             nMap = nStage;
             GXSetTevOrder(nStage, nStage, nStage, 4);
             if (pTex->nPalette != -1) {
-                GXLoadTlut((GXTlutObj*)&pBank->p14[pTex->n3E], nStage);
+                GXLoadTlut((GXTlutObj*)&pBank->pGXTluts[pTex->nGXObj], nStage);
             }
             GXLoadTexObj(pObj, nMap);
             GXSetNumTevStages(nStage + 1);
-            if (*lbl_80280DC8) {
+            if (*gpConstantAlphaActive) {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     GXSetTevColorIn(nMap, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nMap, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nMap, 7, 4, 0, 7);
@@ -485,7 +486,7 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 }
             } else {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     GXSetTevColorIn(nMap, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nMap, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nMap, 7, 4, 0, 7);
@@ -502,9 +503,9 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
             GXSetTevOrder(nStage, nStage, nStage, 4);
             GXLoadTexObj(pObj, nStage);
             GXSetNumTevStages(nStage + 1);
-            if (*lbl_80280DC8) {
+            if (*gpConstantAlphaActive) {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 4, 0, 7);
@@ -517,7 +518,7 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 }
             } else {
                 if (fn_8002A3A4()) {
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 4, 0, 7);
@@ -532,7 +533,7 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
         }
         return;
     }
-    if (*lbl_80280DC8) {
+    if (*gpConstantAlphaActive) {
         GXSetTevColorIn(nStage, 0xF, 0xF, 0xF, 0xA);
         GXSetTevColorOp(nStage, 0, 0, 0, 1, 0);
         GXSetTevAlphaIn(nStage, 7, 7, 7, 6);
@@ -558,7 +559,7 @@ void fn_8000FBAC(s32 n) {
 // The data (after a 0x10-byte header) is the bank's first 8 bytes, then four sections: the
 // textures, the palette rows, the pixels and the palette colours. With n -2 the bank keeps
 // pointing into the data; otherwise it copies the pixels and colours and sets up the GX objects.
-// n is added to every level's n8 and every palette's n6.
+// n is added to every level's nUnreadVRAMAddress and every palette's nUnreadVRAMAddress.
 static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     int k;
     TexBankHeader* pHead;
@@ -576,64 +577,67 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     // `((T*)p)++` gives the T at p and moves p past it
     p += 0x10;
     pHead = ((TexBankHeader*)p)++;
-    nSize = sizeof(TexBank) + pHead->n2 * sizeof(TexEntry) + pHead->n4 * sizeof(TexPalette);
-    nSize += pHead->n2 * sizeof(TexGXObj) + pHead->n4 * sizeof(TexGXTlut);
+    nSize = sizeof(TexBank) + pHead->nTextures * sizeof(TexEntry) + pHead->nPalettes * sizeof(TexPalette);
+    nSize += pHead->nTextures * sizeof(TexGXObj) + pHead->nPalettes * sizeof(TexGXTlut);
     if (pInto != NULL) {
         pBank = pInto;
     } else {
         pBank = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 0x10, "LLTex.c", 0x717);
         pInto = pBank;
     }
-    // the bank's first 8 bytes (its counts n2 and n4) as the data has them
+    // the bank's first 8 bytes (its counts nTextures and nPalettes) as the data has them
     *(TexBankHeader*)pBank = *pHead;
     pTables = (u8*)(pInto + 1);
     pBank->pTextures = (TexEntry*)pTables;
-    pTables += pBank->n2 * sizeof(TexEntry);
-    pBank->pC = (TexPalette*)pTables;
-    pTables += pBank->n4 * sizeof(TexPalette);
-    pBank->p10 = (TexGXObj*)pTables;
-    pTables += pBank->n2 * sizeof(TexGXObj);
-    pBank->p14 = (TexGXTlut*)pTables;
+    pTables += pBank->nTextures * sizeof(TexEntry);
+    pBank->pPalettes = (TexPalette*)pTables;
+    pTables += pBank->nPalettes * sizeof(TexPalette);
+    pBank->pGXObjs = (TexGXObj*)pTables;
+    pTables += pBank->nTextures * sizeof(TexGXObj);
+    pBank->pGXTluts = (TexGXTlut*)pTables;
 
     pSection = ((TexSection*)p)++;
-    Mem_cpy(pBank->pTextures, p, pBank->n2 * sizeof(TexEntry));
+    Mem_cpy(pBank->pTextures, p, pBank->nTextures * sizeof(TexEntry));
     p += pSection->nSize;
     pSection = ((TexSection*)p)++;
-    Mem_cpy(pBank->pC, p, pBank->n4 * sizeof(TexPalette));
+    Mem_cpy(pBank->pPalettes, p, pBank->nPalettes * sizeof(TexPalette));
     p += pSection->nSize;
     pPixels = ((TexSection*)p)++;
     if (n != -2) {
         pBank->pPixels = Circular_MemAllocFunc(pPixels->nSize, MEMTYPE_LOW, 0x20, "LLTex.c", 0x77A);
-        pBank->n1C = pPixels->nSize;
+        pBank->nUnreadPixelSize = pPixels->nSize;
         Mem_cpy(pBank->pPixels, p, pPixels->nSize);
     } else {
         pBank->pPixels = p;
     }
-    pBank->n28 = n;
-    pBank->b2C = 0;
+    pBank->nVRAMOffset = n;
+    pBank->bUnread = 0;
     if (n == -1) {
-        pBank->b2D = 1;
+        pBank->bNoFree = 1;
     } else {
-        pBank->b2D = 0;
+        pBank->bNoFree = 0;
     }
 
-    for (i = 0; i < pBank->n2; i++) {
+    for (i = 0; i < pBank->nTextures; i++) {
         pTex = &pBank->pTextures[i];
-        for (j = 0; j < pTex->n41; j++) {
-            pTex->aMips[j].n8 += (s16)pBank->n28;
+        for (j = 0; j < pTex->nMips; j++) {
+            pTex->aMips[j].nUnreadVRAMAddress += (s16)pBank->nVRAMOffset;
         }
         if (n != -2) {
             if (pTex->nPalette == -1) {
-                GXInitTexObj((GXTexObj*)&pBank->p10[pTex->n3E], pBank->pPixels + pTex->aMips[0].uPixels,
-                             pTex->nWidth, pTex->nHeight, pTex->b40, (pTex->b46 & 1) ? 0 : 1,
-                             (pTex->b46 & 2) ? 0 : 1, pTex->n41 > 1 ? 1 : 0);
+                GXInitTexObj((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels
+                             + pTex->aMips[0].uPixels,
+                             pTex->nWidth, pTex->nHeight, pTex->nFormat, (pTex->uWrapFlags & 1) ? 0 : 1,
+                             (pTex->uWrapFlags & 2) ? 0 : 1, pTex->nMips > 1 ? 1 : 0);
             } else {
-                GXInitTexObjCI((GXTexObj*)&pBank->p10[pTex->n3E], pBank->pPixels + pTex->aMips[0].uPixels,
-                               pTex->nWidth, pTex->nHeight, pTex->b40, (pTex->b46 & 1) ? 0 : 1,
-                               (pTex->b46 & 2) ? 0 : 1, 0, 0);
+                GXInitTexObjCI((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels
+                               + pTex->aMips[0].uPixels,
+                               pTex->nWidth, pTex->nHeight, pTex->nFormat, (pTex->uWrapFlags & 1) ? 0 : 1,
+                               (pTex->uWrapFlags & 2) ? 0 : 1, 0, 0);
             }
-            if (pTex->n41 > 1) {
-                GXInitTexObjLOD((GXTexObj*)&pBank->p10[pTex->n3E], 5, 1, 0.0f, pTex->n41 - 1.0f, -2.0f,
+            if (pTex->nMips > 1) {
+                GXInitTexObjLOD((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], 5, 1, 0.0f, pTex->nMips - 1.0f,
+                                -2.0f,
                                 0, 0, 0);
             }
         }
@@ -643,27 +647,27 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     pSection = ((TexSection*)p)++;
     if (pSection->nSize > 0) {
         if (n != -2) {
-            pBank->p20 = Circular_MemAllocFunc(pSection->nSize, MEMTYPE_LOW, 0x20, "LLTex.c", 0x7FB);
-            pBank->n24 = pSection->nSize;
-            Mem_cpy(pBank->p20, p, pSection->nSize);
+            pBank->pColors = Circular_MemAllocFunc(pSection->nSize, MEMTYPE_LOW, 0x20, "LLTex.c", 0x7FB);
+            pBank->nColorsSize = pSection->nSize;
+            Mem_cpy(pBank->pColors, p, pSection->nSize);
         } else {
-            pBank->p20 = p;
+            pBank->pColors = p;
         }
     } else {
-        pBank->p20 = NULL;
+        pBank->pColors = NULL;
     }
-    if (pBank->n24 == 0x200) {
-        pColors = pBank->p20;
+    if (pBank->nColorsSize == 0x200) {
+        pColors = pBank->pColors;
     } else {
         pColors = p;
     }
 
-    for (k = 0; k < pBank->n4; k++) {
-        pPalette = &pBank->pC[k];
-        pPalette->n6 += (s16)pBank->n28;
+    for (k = 0; k < pBank->nPalettes; k++) {
+        pPalette = &pBank->pPalettes[k];
+        pPalette->nUnreadVRAMAddress += (s16)pBank->nVRAMOffset;
         if (n != -2) {
             // every row is set up into the bank's first GX palette object
-            GXInitTlutObj((GXTlutObj*)pBank->p14, pColors + pPalette->uColors, pPalette->nFormat,
+            GXInitTlutObj((GXTlutObj*)pBank->pGXTluts, pColors + pPalette->uColors, pPalette->nFormat,
                           pPalette->nEntries);
         }
     }
@@ -672,13 +676,13 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
 
 // Frees a bank's pixel and palette data, unless they are not its own.
 void TX_vFreeTextureDataInTextureGroup(TexBank* pBank) {
-    if (pBank->pPixels != NULL && pBank->b2D != 1) {
+    if (pBank->pPixels != NULL && pBank->bNoFree != 1) {
         Circular_MemFreeFunc(pBank->pPixels);
         pBank->pPixels = NULL;
     }
-    if (pBank->p20 != NULL && pBank->p20 != pBank->pPixels && pBank->b2D != 1) {
-        Circular_MemFreeFunc(pBank->p20);
-        pBank->p20 = NULL;
+    if (pBank->pColors != NULL && pBank->pColors != pBank->pPixels && pBank->bNoFree != 1) {
+        Circular_MemFreeFunc(pBank->pColors);
+        pBank->pColors = NULL;
     }
 }
 
@@ -693,8 +697,8 @@ int TX_uiFindTextureIndexFromID(TexBank* pBank, u64 uHash) {
     u32 i;
     u64 uEntryHash;
 
-    for (i = 0; i < pBank->n2; i++) {
-        uEntryHash = pBank->pTextures[i].u0;
+    for (i = 0; i < pBank->nTextures; i++) {
+        uEntryHash = pBank->pTextures[i].uName;
         if (uEntryHash == uHash) return i;
     }
     return TX_NO_TEXTURE_INDEX;
@@ -704,11 +708,11 @@ void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* 
                  int nNumPalettes) {
     Mem_set(pBank, 0, sizeof(TexBank));
     pBank->pTextures = p8;
-    pBank->pC = pC;
-    pBank->p10 = p10;
-    pBank->p14 = p14;
-    pBank->n2 = nNumTex;
-    pBank->n4 = nNumPalettes;
+    pBank->pPalettes = pC;
+    pBank->pGXObjs = p10;
+    pBank->pGXTluts = p14;
+    pBank->nTextures = nNumTex;
+    pBank->nPalettes = nNumPalettes;
 }
 
 static void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx) {

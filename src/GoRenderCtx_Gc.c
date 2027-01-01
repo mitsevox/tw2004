@@ -122,9 +122,9 @@ void RC_vClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
         DS_vEnableZBufferUpdate(0);
     }
     if (!(uFlags & 2)) {
-        RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 2, 1);
+        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 2, 1);
     } else {
-        RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 1, 1);
+        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 1, 1);
     }
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -137,7 +137,7 @@ void RC_vClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
     RenderState_Flush();
 }
 
@@ -470,7 +470,7 @@ f32 Math_Tan(f32 x0) {
 }
 
 // fake match: EA's table starts 8-aligned after the 17-byte "GoRenderCtx_Gc.c" (as TibExt.c's
-// lbl_80194758 after "TibExt.c"); plain u32 data is only 4-aligned. The table and the functions
+// gTibExtCardErrorMap after "TibExt.c"); plain u32 data is only 4-aligned. The table and the functions
 // from Input_vSelectControlSet on are EA's LLInput.c (TW07), another file, which would explain it.
 // The pads' button masks, one row per control set (gnInputControlSet; only row 0 in this build),
 // indexed by button: Input_uiMap reads them.

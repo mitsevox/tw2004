@@ -26,7 +26,7 @@ typedef struct DynTexJob {
 LAYOUT_ASSERT(DynTexJob, 0x14);
 
 // A texture of *DynTexState.p8's bank that a skin uses (0x10 bytes): fn_8010BCFC adds them, two for
-// a texture paired with the next one (TexEntry.b47 bit 0).
+// a texture paired with the next one (TexEntry.uFlags bit 0).
 typedef struct DynTexUse {
     struct TexEntry* pTex;      // 0x0
     void* p4;                   // 0x4  } fn_8010BCFC's p and n

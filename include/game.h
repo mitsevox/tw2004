@@ -12,7 +12,7 @@
 
 // ---- the round -------------------------------------------------------------------------------
 
-extern s32 lbl_80282278;                // the player whose turn it is
+extern s32 gCurrentPlayer;              // the player whose turn it is
 extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); modes 6, 7, 8,
                                         // 22 and 26 put it back as they start
 
@@ -28,18 +28,19 @@ extern char* gCourseNames[NUM_COURSES]; // each course's name ("Pebble Beach", .
 typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
     SaveRecords records;        // 0x10600  the session's record tables
-    s32  aQueueCount[12];       // 0x1522C  the UI queues' counts, lbl_802822B8 down to lbl_80282288
-                                //          (GameUI.c; lbl_802822A4 is not kept)
-    u8   b1525C;                // 0x1525C  set by REPLAY_RecordStart, cleared by REPLAY_RecordStop
+    s32  aQueueCount[12];       // 0x1522C  the UI queues' counts, gNumRecordMessages down to
+                                //          gNumLadderMessages (GameUI.c; gDeferredPostShotMessage is not
+                                //          kept)
+    u8   bUnreadRecording;      // 0x1525C  set by REPLAY_RecordStart, cleared by REPLAY_RecordStop
                                 //          (not in a replay)
     u8   unk1525D[3];
 } ReplayBuffer;
 LAYOUT_ASSERT(ReplayBuffer, 0x15260);
 
-extern ReplayBuffer* lbl_80281E48;
+extern ReplayBuffer* gpReplayBuffer;
 
 // gomainloop.c
-extern u8    lbl_80281B8E;              // the reset button was pressed (OSGetResetButtonState)
+extern u8    gbResetButtonPressed;      // the reset button was pressed (OSGetResetButtonState)
 extern u8    lbl_80281E50;              // set after a create-a-player frame, cleared otherwise
 extern void*       lbl_80281E54;        // the render camera made from the three below (RC_spCreateRenderCtx)
 extern void*       lbl_80281E58;        // } made by VM_spCreateViewport,
@@ -49,7 +50,7 @@ extern void*       lbl_80281E60;        // }   and CA_spCreateCamera when a game
 // Replay.c
 void REPLAY_InitModule(void);                 // make the replay buffer
 void REPLAY_CloseModule(void);                 // free it
-void REPLAY_Init(void);                 // in-flight replays off (gReplayData.bF10)
+void REPLAY_Init(void);                 // no shot saved (gReplayData.bShotSaved)
 void REPLAY_ResetController(int nPlayer, int nController);
 void REPLAY_SaveSpin(int nPlayer, f32 fForwardSpin, f32 fSideSpin);
 void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin);
@@ -147,29 +148,29 @@ void fn_80062B84(int a);
 void fn_80062E00(void);
 void fn_80062E20(void);
 
-// What lbl_802811F0 points to (fn_8006F608 clears it). GameMode5's PlayNow_ForceWeather sets f18
-// and flags it in b1C; SitDevStateVector.c tests the flags.
-typedef struct Unk802811F0 {
+// What lbl_802811F0 points to (fn_8006F608 clears it). GameMode5's PlayNow_ForceWeather sets fAmount
+// and flags it in bForced; SitDevStateVector.c tests the flags.
+typedef struct WeatherState {
     u32 uFlags;                 // 0x00  bit 0x2: Weather_IsRaining
-    u32 u04;                    // 0x04  bit 0x2: SitDev_WeatherEffectWasOn
-    s32 n08;                    // 0x08
-    s32 n0C;                    // 0x0C
-    s32 n10;                    // 0x10
-    u8  b14;                    // 0x14  1 after fn_8006F608
+    u32 uPreviousFlags;         // 0x04  the last hole's uFlags (bit 0x2: SitDev_WeatherEffectWasOn)
+    s32 nChoice;                // 0x08  the WeatherChoice last rolled, a bit number of uFlags
+    s32 nDuration;              // 0x0C  how many holes it lasts
+    s32 nHolesPlayed;           // 0x10  and how many it has lasted so far
+    u8  bNewRound;              // 0x14  no weather has been rolled since the round began
     u8  unk15[3];
-    f32 f18;                    // 0x18
-    u8  b1C;                    // 0x1C
-} Unk802811F0;
-extern Unk802811F0 lbl_801D7100;        // lbl_802811F0's initial value points here
-extern Unk802811F0* lbl_802811F0;
+    f32 fAmount;                // 0x18  how strong the weather is, 0.1..1
+    u8  bForced;                // 0x1C  the next hole gets rain at fAmount (PlayNow_ForceWeather)
+} WeatherState;
+extern WeatherState lbl_801D7100;        // lbl_802811F0's initial value points here
+extern WeatherState* lbl_802811F0;
 
 // lbl_80188900: five choices per course (fn_8006F650). A roll picks choice n with chance fShare
 // (setting bit n of lbl_802811F0->uFlags); in game option mode 2 it then lasts nMin..nMax calls.
-typedef struct Unk80188900 {
+typedef struct WeatherChoice {
     f32 fShare;                 // 0x0
     s32 nMin;                   // 0x4
     s32 nMax;                   // 0x8
-} Unk80188900;
+} WeatherChoice;
 
 u8   Weather_IsRaining(void);           // lbl_802811F0's flag 0x2
 
@@ -178,7 +179,7 @@ u8   Weather_IsRaining(void);           // lbl_802811F0's flag 0x2
 #define NUM_COURSE_DATA 21              // courses in the 'CRI ' table (course numbers 0..20)
 #define NUM_COMPILATION_COURSES 7       // rows of the 'CMPS' table (CompilationCourseType_t)
 
-extern Unk80188900 lbl_80188900[NUM_COURSE_DATA][5];   // (above)
+extern WeatherChoice lbl_80188900[NUM_COURSE_DATA][5];   // (above)
 
 // One hole of the course table (0x38 bytes).
 typedef struct HoleData {
@@ -391,7 +392,7 @@ typedef struct GameEffects {
     u8   unkA[2];
     f32  fSpeedyTime;           // 0x0C  seconds left of it
     u8   bDoubleTime;           // 0x10  double speed: twice the physics ticks (gocamscripts.c)
-    u8   bHalfTime;             // 0x11  half speed: half the ticks, the slow frames counted in n28
+    u8   bHalfTime;             // 0x11  half speed: half the ticks, the slow frames counted in nSlowFrames
     u8   bGameBreaker;          // 0x12  the letterbox is up
     u8   unk13;
     s32  nGBType;               // 0x14  how it started (GameBreakerType_e)
@@ -402,9 +403,10 @@ typedef struct GameEffects {
     u8   unk1A[2];
     f32  fGBTime;               // 0x1C  seconds the letterbox has been opening (or left closing)
     u8   unk20[4];
-    f32  f24;                   // 0x24
-    s32  n28;                   // 0x28  frames at the slow rate
-    s32  n2C;                   // 0x2C  every n2C-th of them the ball moves
+    f32  fPreHitTime;           // 0x24  a scripted GameBreaker: seconds spent waiting for the ball to be hit,
+                                //       which run down again (from 0.8 at most) once it is
+    s32  nSlowFrames;           // 0x28  frames at the slow rate
+    s32  nSlowFrameInterval;    // 0x2C  the ball moves on every so many of them (2)
     s32  nPlayer;               // 0x30  whose shot
     u8   unk34[8];
     u8   bSpinWindowDone;       // 0x3C
@@ -569,73 +571,73 @@ void GUI_SetEndOfGamePending(void);
 void GUI_PostShotUIStart(int i);
 void GUI_PostShotUIFinished(int i);
 void GUI_ShowSwingTip(u8 a, int b);
-void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its lbl_80202B88 mark
+void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its gControllerPulled mark
 
 // The display state (GameUI.c's data; GameMessages.c and GameAnalysis.c use some of it). Twelve
 // queues of display items, each with its count; the pump shows the newest item of the first
 // non-empty queue.
 typedef struct UIQueueItem {
-    s32  n0;                    // 0x0  three values whose meaning depends on the queue
-    s32  n4;                    // 0x4
-    s32  n8;                    // 0x8
+    s32  nMessage;              // 0x0  what to show; the numbers depend on the queue
+    s32  nValue;                // 0x4  the money, the record place or a variant
+    s32  nProfile;              // 0x8  the save profile it is for
 } UIQueueItem;
 
 #define UI_QUEUE_LEN 10         // items a display queue holds
 
-extern UIQueueItem lbl_80203044[UI_QUEUE_LEN];  // queue 0 (count lbl_802822B4)
-extern UIQueueItem lbl_802030BC[UI_QUEUE_LEN];  // queue 1 (lbl_802822B8)
-extern UIQueueItem lbl_80202FCC[UI_QUEUE_LEN];  // queue 2 (lbl_802822B0)
-extern UIQueueItem lbl_80202F54[UI_QUEUE_LEN];  // queue 3 (lbl_802822AC)
-extern UIQueueItem lbl_80202EDC[UI_QUEUE_LEN];  // queue 4 (lbl_802822A8)
-extern UIQueueItem lbl_80202E64[UI_QUEUE_LEN];  // queue 5 (lbl_802822A0), no duplicates
-extern UIQueueItem lbl_80202DEC[UI_QUEUE_LEN];  // queue 6 (lbl_8028229C)
-extern UIQueueItem lbl_80202D74[UI_QUEUE_LEN];  // queue 7 (lbl_80282298)
-extern UIQueueItem lbl_80202CFC[UI_QUEUE_LEN];  // queue 8 (lbl_80282294)
-extern UIQueueItem lbl_80202C84[UI_QUEUE_LEN];  // queue 9 (lbl_80282290)
-extern UIQueueItem lbl_80202C0C[UI_QUEUE_LEN];  // queue 10 (lbl_8028228C)
-extern UIQueueItem lbl_80202B94[UI_QUEUE_LEN];  // queue 11 (lbl_80282288)
-extern u8          lbl_80202B88[9];             // per controller: pulled out (GameMessages.c)
+extern UIQueueItem gPrizeMessages[UI_QUEUE_LEN]; // queue 0 (count gNumPrizeMessages)
+extern UIQueueItem gRecordMessages[UI_QUEUE_LEN]; // queue 1 (gNumRecordMessages)
+extern UIQueueItem gTrophyMessages[UI_QUEUE_LEN]; // queue 2 (gNumTrophyMessages)
+extern UIQueueItem gUnlockMessages[UI_QUEUE_LEN]; // queue 3 (gNumUnlockMessages)
+extern UIQueueItem gGolferUnlockMessages[UI_QUEUE_LEN]; // queue 4 (gNumGolferUnlockMessages)
+extern UIQueueItem gUnshownMessages[UI_QUEUE_LEN]; // queue 5 (gNumUnshownMessages), no duplicates
+extern UIQueueItem gTourAwardMessages[UI_QUEUE_LEN]; // queue 6 (gNumTourAwardMessages)
+extern UIQueueItem gMedalMessages[UI_QUEUE_LEN]; // queue 7 (gNumMedalMessages)
+extern UIQueueItem gQueue8Messages[UI_QUEUE_LEN]; // queue 8 (gNumQueue8Messages)
+extern UIQueueItem gQueue9Messages[UI_QUEUE_LEN]; // queue 9 (gNumQueue9Messages)
+extern UIQueueItem gEventWonMessages[UI_QUEUE_LEN]; // queue 10 (gNumEventWonMessages)
+extern UIQueueItem gLadderMessages[UI_QUEUE_LEN]; // queue 11 (gNumLadderMessages)
+extern u8          gControllerPulled[9];        // per controller: pulled out (GameMessages.c)
 extern u8          gTipShown[14];            // the tips already shown (GameMessages.c, GameAnalysis.c)
 
-extern u8  lbl_80282280;
-extern u8  lbl_80282281;                    // a next hole is pending (end-of-hole screen)
-extern u8  lbl_80282282;                    // the round's end is pending (end-of-round screen)
-extern s32 lbl_80282284;
-extern s32 lbl_80282288;
-extern s32 lbl_8028228C;
-extern s32 lbl_80282290;
-extern s32 lbl_80282294;
-extern s32 lbl_80282298;
-extern s32 lbl_8028229C;
-extern s32 lbl_802822A0;
-extern s32 lbl_802822A4;
-extern s32 lbl_802822A8;
-extern s32 lbl_802822AC;
-extern s32 lbl_802822B0;
-extern s32 lbl_802822B4;
-extern s32 lbl_802822B8;
-extern u8  lbl_802822BC;
-extern u8  lbl_802822BD;
-extern u8  lbl_802822BE;
-extern u8  lbl_802822BF;
-extern u8  lbl_802822C0;
-extern u8  lbl_802822C1;
-extern u8  lbl_802822C2;
-extern u8  lbl_802822C3;
-extern u8  lbl_802822C4;
-extern u32 lbl_802822C8;                    // frame counts when the HUDs last changed
-extern u32 lbl_802822CC;
-extern u32 lbl_802822D0;
-extern u8  lbl_802822D4;
-extern u8  lbl_802822D5;
-extern u8  lbl_802822D6;
-extern u8  lbl_802822D7;                    // the HUD on screen 3 (split screen, player 2)
-extern u8  lbl_802822D8;                    // the HUD on screen 2 (split screen, player 1)
-extern u8  lbl_802822D9;                    // the HUD on the single screen
-extern u8  lbl_802822DA;
-extern u8  lbl_802822DB;
-extern u8  lbl_802822DC[3];
-extern u8  lbl_802822DF;
+extern u8  gbUnreadUIFlag;
+extern u8  gbEndOfHolePending;              // a next hole is pending (end-of-hole screen)
+extern u8  gbEndOfGamePending;              // the round's end is pending (end-of-round screen)
+extern s32 gUnreadUICount;
+extern s32 gNumLadderMessages;
+extern s32 gNumEventWonMessages;
+extern s32 gNumQueue9Messages;
+extern s32 gNumQueue8Messages;
+extern s32 gNumMedalMessages;
+extern s32 gNumTourAwardMessages;
+extern s32 gNumUnshownMessages;
+extern s32 gDeferredPostShotMessage;
+extern s32 gNumGolferUnlockMessages;
+extern s32 gNumUnlockMessages;
+extern s32 gNumTrophyMessages;
+extern s32 gNumPrizeMessages;
+extern s32 gNumRecordMessages;
+extern u8  gbMessageQueueHeld;
+extern u8  gbCaddieTipWindowClosed;
+extern u8  gbCaddieTipWindowOpen;
+extern u8  gbUIMessage83Deferred;
+extern u8  gbUIMessage80Deferred;
+extern u8  gbHumanEndOfGameCardDeferred;
+extern u8  gbEndOfGameCardDeferred;
+extern u8  gbHumanEndOfHoleCardDeferred;
+extern u8  gbEndOfHoleCardDeferred;
+extern u32 gUnreadPlayer2HudToggleFrame;    // frame counts when the HUDs last changed
+extern u32 gUnreadPlayer1HudToggleFrame;
+extern u32 gUnreadFullScreenHudToggleFrame;
+extern u8  gbUnreadHudFlag1;
+extern u8  gbUnreadHudFlag2;
+extern u8  gbUnreadHudFlag3;
+extern u8  gbPlayer2HudVisible;             // the HUD on screen 3 (split screen, player 2)
+extern u8  gbPlayer1HudVisible;             // the HUD on screen 2 (split screen, player 1)
+extern u8  gbFullScreenHudVisible;          // the HUD on the single screen
+extern u8  gbAwardUIAnimating;
+extern u8  gbPostShotUIRequested;
+extern u8  gPostShotUIAnimating[3];
+extern u8  gbPauseMenuOpen;
 
 // GameMessages.c
 void GUI_ShowChallengeIntro(int nGroup);

@@ -165,9 +165,9 @@ typedef struct BallGlowState {
     u8   unk30[0x38 - 0x30];
     BallGlow aGlow[2][2];       // 0x38
     u8   aRGBA[2][2][4];        // 0x78  aColour and the fade, as bytes
-    f32  f88;                   // 0x88
-    f32  f8C;                   // 0x8C
-    f32  f90;                   // 0x90
+    f32  fUnread1;              // 0x88  } 0.1, 0.2 and 0.1 from fn_800BA940; not read
+    f32  fUnread2;              // 0x8C  }
+    f32  fUnread3;              // 0x90  }
     f32  fMaxSize;              // 0x94
     f32  fFadeSize;             // 0x98
     f32  fGrowth;               // 0x9C  per frame
@@ -176,7 +176,7 @@ typedef struct BallGlowState {
 } BallGlowState;
 LAYOUT_ASSERT(BallGlowState, 0xA8);
 
-extern BallGlowState* lbl_80281518;
+extern BallGlowState* gpBallGlowState;
 
 // Queues a glow at pPos (Code8009AA28.c); nothing when the queue is full.
 void fn_8009B260(f32* pPos, u32 uColorA, u32 uColorB, u8 n25, u8 n24, u8 n26, f32 f18, f32 f1C,

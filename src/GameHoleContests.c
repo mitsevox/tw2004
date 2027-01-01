@@ -147,10 +147,10 @@ u8 HoleContest_IsHoleInOneHole(void) {
     return Game_CurHoleIndex() == gHoleContestHoleInOneHole;
 }
 
-// Whether the player whose turn it is (lbl_80282278) has not played a stroke on the current hole
+// Whether the player whose turn it is (gCurrentPlayer) has not played a stroke on the current hole
 // yet, so is on the tee (STATEFUNC_SwingInit shows a contest's intro only then).
 u8 HoleContest_IsCurrentPlayerOnTee(void) {
-    return gPlayers[lbl_80282278].nStrokes[Game_CurHoleIndex()] == 0;
+    return gPlayers[gCurrentPlayer].nStrokes[Game_CurHoleIndex()] == 0;
 }
 
 // Whether the contest on the current hole can be decided: a longest-drive or closest-to-the-pin
@@ -208,7 +208,7 @@ void HoleContest_InitForHole(void) {
 // hole a first stroke onto the green records its distance from the pin in feet (3 x
 // GameAnalysis_GetCurrentDistanceToPin), holed 0; both then re-rank (HoleContest_RankResults). On
 // the hole-in-one prize hole a holed first stroke wins $100,000 (message 0x74 for an active
-// profile) and marks a contest won. A mulligan's shot (bC2F) does not count.
+// profile) and marks a contest won. A mulligan's shot (bUsedMulliganThisHole) does not count.
 void HoleContest_PlayerTookShot(int nPlayer) {
     CourseMoneyTracking money;
     s32 nIndex;
@@ -237,9 +237,9 @@ void HoleContest_PlayerTookShot(int nPlayer) {
             gHoleContestWon = 1;
             gHoleContestEverWon = 1;
             Mem_set(&money, 0, sizeof(money));
-            money.n24 = 100000;
-            money.n0 = 100000;
-            money.n38 = 100000;
+            money.totalMoneyThisCourse = 100000;
+            money.totalBonusMoneyThisCourse = 100000;
+            money.sideGamesMoneyThisCourse = 100000;
             GM_Earnings_AwardMoney(nPlayer, 100000, &money);
             nIndex = gPlayers[nPlayer].nIndex;
             if (gpSaveData[nIndex].bActive) {
@@ -433,9 +433,9 @@ void HoleContest_PayWinner(void) {
     if (gHoleContestWinner == 5) return;
     if (!gHoleContestWon) return;
     Mem_set(&money, 0, sizeof(money));
-    money.n24 = 2500;
-    money.n0 = 2500;
-    money.n38 = 2500;
+    money.totalMoneyThisCourse = 2500;
+    money.totalBonusMoneyThisCourse = 2500;
+    money.sideGamesMoneyThisCourse = 2500;
     GM_Earnings_AwardMoney(gHoleContestWinner, 2500, &money);
 }
 

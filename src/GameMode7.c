@@ -9,10 +9,11 @@
 // (GameMode8.c) with mode 7's own hole and game end (SpeedGolfPoints_*), the every-frame update
 // (SpeedGolf_Update) and SpeedGolfPoints_ClearStartFlags each frame of the swing (pfnSwingUpdate);
 // the golfer states go in through SpeedGolf_StartGamePreData. No stroke limit, gimmes or mulligans;
-// b271, b273, b277, bAllowHoleRestart, b27E to b283, b285, bAllowSpeedSlowButtons,
-// bAllowEnvironmentSounds and the pre- and post-shot animations off; nMinGolfers and nMaxGolfers
-// 2, nScoringType GM_SCORING_STROKES (points, not holes won, in SpeedGolf_EndGame), nCurrentRound
-// 0; split screen from gSplitScreen; two players; the event log starts again.
+// bBallHitToggleUI, bPayRoundGoals, bCharacterPreshotReset, bAllowHoleRestart, bAutoSetupNextGolfer to
+// bAllow3ShotCam, bAllowGameBreakers, bAllowSpeedSlowButtons, bAllowEnvironmentSounds and the pre- and
+// post-shot animations off; nMinGolfers and nMaxGolfers 2, nScoringType GM_SCORING_STROKES (points, not
+// holes won, in SpeedGolf_EndGame), nCurrentRound 0; split screen from gSplitScreen; two players; the
+// event log starts again.
 void SpeedGolfPoints_Init(void) {
     gpGame->pfnInit = SpeedGolfPoints_Init;
     gpGame->pfnShutdown = SpeedGolf_Shutdown;
@@ -30,18 +31,18 @@ void SpeedGolfPoints_Init(void) {
     gpGame->pfnRenderBallTarget = SpeedGolf_RenderBallTarget;
     gpGame->pfnCheckControllerPulled = SpeedGolf_CheckControllerPulled;
     gpGame->pfnSetTimer = SpeedGolf_SetHoleTime;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bStrokeLimit = 0;
-    gpGame->b273 = 0;
-    gpGame->b277 = 0;
+    gpGame->bPayRoundGoals = 0;
+    gpGame->bCharacterPreshotReset = 0;
     gpGame->bGimmesAllowed = 0;
     gpGame->bAllowHoleRestart = 0;
-    gpGame->b27E = 0;
+    gpGame->bAutoSetupNextGolfer = 0;
     gpGame->bDoFlyBy = 0;
     gpGame->bDoMidholeFlyBy = 0;
     gpGame->bAllowCaddieTips = 0;
-    gpGame->b282 = 0;
-    gpGame->b283 = 0;
+    gpGame->bHideUIOnSwing = 0;
+    gpGame->bAllow3ShotCam = 0;
     gpGame->bAllowGameBreakers = 0;
     gpGame->bAllowSpeedSlowButtons = 0;
     gpGame->bAllowEnvironmentSounds = 0;

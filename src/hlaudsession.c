@@ -158,11 +158,11 @@ void Ses_ProcessArticulationData(u32 uMemory) {
         pBank = gSesBank1;
     }
     pSounds = (u8*)&pBank->apSounds[pBank->nSounds];
-    pData = pSounds + pBank->n2C + pBank->nGroups * 4;
-    pSampleData = pData + pBank->n14;
+    pData = pSounds + pBank->nSoundDataSize + pBank->nGroups * 4;
+    pSampleData = pData + pBank->nTrackDataSize;
     // the offsets are stored in the pointer fields
     pBank->ppGroups = (AudGroup**)((u8*)pBank + (uptr)pBank->ppGroups);
-    pBank->pSamples = (AudSample*)(pSampleData + pBank->n24);
+    pBank->pSamples = (AudSample*)(pSampleData + pBank->nSamplesOffset);
     for (nGroup = 0; nGroup < pBank->nGroups; nGroup++) {
         pGroup = (AudGroup*)(pData + (uptr)pBank->ppGroups[nGroup]);
         for (j = 0; j < pGroup->nEntries; j++) {
@@ -204,7 +204,7 @@ u32 Ses_AllocSampleAram(u32 uSize, u32 uMemory) {
 }
 
 // Bank uMemory's samples are in ARAM (UStream.c): moves each sample's start, end and loop addresses
-// (4-bit units, so plus uAram * 2) into the bank's ARAM block; a sample that does not loop (uC 0)
+// (4-bit units, so plus uAram * 2) into the bank's ARAM block; a sample that does not loop (bLoop 0)
 // gets 0x8002 as its loop address. Sets bit 0x08 (bank 0) or 0x20 (bank 1) of gSesFlags, also
 // when the bank has no ARAM block.
 void Ses_ProcessSampleData(u32 uMemory) {
@@ -229,12 +229,12 @@ void Ses_ProcessSampleData(u32 uMemory) {
         return;
     }
     for (i = 0; i < pBank->nSamples; pSample++, i++) {
-        pSample->u0 += pBank->uAram * 2;
-        pSample->u4 += pBank->uAram * 2;
-        if (pSample->uC != 0) {
-            pSample->u8 += pBank->uAram * 2;
+        pSample->uStart += pBank->uAram * 2;
+        pSample->uEnd += pBank->uAram * 2;
+        if (pSample->bLoop != 0) {
+            pSample->uLoop += pBank->uAram * 2;
         } else {
-            pSample->u8 = 0x8002;
+            pSample->uLoop = 0x8002;
         }
     }
     if (bBank0) {

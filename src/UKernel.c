@@ -15,7 +15,7 @@ DynObjSlot gKernelOverflowSlots[32];      // pairs that did not fit on their obj
 
 DynObj* gKernelFirstObject;               // the object list's head
 DynObj* gKernelLastObject;                // and its tail
-s32 gKernelLastObjectId;                  // the last id given out (DynObj.n134)
+s32 gKernelLastObjectId;                  // the last id given out (DynObj.nId)
 u32 gKernelOverflowSlotMask;              // bit n: gKernelOverflowSlots[n] is taken
 MemPoolPtr gKernelSmallObjectPool;         // 400-byte nodes
 MemPoolPtr gKernelLargeObjectPool;         // 528-byte nodes
@@ -126,12 +126,12 @@ DynObj* Kernel_GetFirstObject(void) {
     return gKernelFirstObject;
 }
 
-// The dynamic object whose id (n134, given by Kernel_CreateObject) is nId; NULL when none has it.
+// The dynamic object whose id (nId, given by Kernel_CreateObject) is nId; NULL when none has it.
 DynObj* Kernel_FindObjectById(int nId) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->n134 == nId) {
+        if (pObj->nId == nId) {
             return pObj;
         }
     }
@@ -145,7 +145,7 @@ void Kernel_CloseModule(void) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->n134 != 0) {
+        if (pObj->nId != 0) {
             pObj->uFlags |= 0x10000000;
             Kernel_ReleaseObject(pObj);
         }
@@ -163,7 +163,7 @@ void Kernel_RemoveAllObjects(void) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->n134 != 0) {
+        if (pObj->nId != 0) {
             pObj->uFlags |= 0x10000000;
             Kernel_ReleaseObject(pObj);
         }
@@ -181,7 +181,7 @@ void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->n134 > 0) {
+        if (pObj->nId > 0) {
             pObj->pfnHandler(nMsg, pObj, pArg, pArg2);
         }
     }
@@ -209,7 +209,7 @@ static DynObj* Kernel_CreateObject(DynObjSetup* pSetup) {
         return NULL;
     }
     pObj->pfnHandler = pSetup->pfnHandler;
-    pObj->n134 = ++gKernelLastObjectId;
+    pObj->nId = ++gKernelLastObjectId;
     pObj->pfnHandler(DYNOBJ_MSG_INIT, pObj, pSetup, NULL);
     Kernel_AppendObject(pObj);
     return pObj;
@@ -220,7 +220,7 @@ s32 Kernel_CreateObjectId(DynObjSetup* pSetup) {
     DynObj* pObj = Kernel_CreateObject(pSetup);
 
     if (pObj != NULL) {
-        return pObj->n134;
+        return pObj->nId;
     }
     return -2;
 }
@@ -237,8 +237,8 @@ void Kernel_SweepDeadObjects(void) {
     while (pNext != NULL) {
         pObj = pNext;
         pNext = pNext->pNext;
-        if (pObj->n134 <= 0) {
-            if (pObj->n134 == -1) {
+        if (pObj->nId <= 0) {
+            if (pObj->nId == -1) {
                 if (pObj->uFlags & 0x40000000) {
                     fn_8000E830(pObj);
                 }
@@ -253,7 +253,7 @@ void Kernel_SweepDeadObjects(void) {
                 }
                 Kernel_FreeObjectMem(pObj);
             } else {
-                pObj->n134 = -1;
+                pObj->nId = -1;
             }
         } else {
             pPrev = pObj;
@@ -261,14 +261,14 @@ void Kernel_SweepDeadObjects(void) {
     }
 }
 
-// Marks the object for removal: its id n134 becomes 0 (Kernel_SweepDeadObjects frees it later),
+// Marks the object for removal: its id nId becomes 0 (Kernel_SweepDeadObjects frees it later),
 // first running its pReleaseScript (RPN_RunScript) unless that is NULL or flag 0x20000000 is set.
 void Kernel_ReleaseObject(DynObj* pObj) {
-    if (pObj->n134 != 0) {
+    if (pObj->nId != 0) {
         if (!(pObj->uFlags & 0x20000000) && pObj->pReleaseScript != NULL) {
             RPN_RunScript(pObj->pReleaseScript, !(pObj->uFlags & 0x10000000), -1, pObj);
         }
-        pObj->n134 = 0;
+        pObj->nId = 0;
     }
 }
 
@@ -290,8 +290,8 @@ static int Kernel_PostPairToOverflowSlot(DynObj* pObj, int a, int b) {
     pSlot->pair.nFirst = a;
     gKernelOverflowSlotMask |= uBit;
     pSlot->pair.nSecond = b;
-    pSlot->nId = pObj->n134;
-    pSlot->n2 = 600;
+    pSlot->nId = pObj->nId;
+    pSlot->nUnread = 600;
     return 1;
 }
 
@@ -313,7 +313,7 @@ static int Kernel_PostPairToObject(DynObj* pObj, int a, int b, int bOverflow) {
     return 0;
 }
 
-// Stores (a, b) on every object with an id (n134 not 0) whose nActorId (the actor chunk's id) is
+// Stores (a, b) on every object with an id (nId not 0) whose nActorId (the actor chunk's id) is
 // nActorId; nothing when a is 126. The actor byte-code's opcode 56 (RPN_RunScript).
 void Kernel_PostPairByActorId(int nActorId, int a, int b) {
     DynObj* pObj;
@@ -323,32 +323,32 @@ void Kernel_PostPairByActorId(int nActorId, int a, int b) {
         return;
     default:
         for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-            if (pObj->nActorId == nActorId && pObj->n134 != 0) {
+            if (pObj->nActorId == nActorId && pObj->nId != 0) {
                 Kernel_PostPairToObject(pObj, a, b, 1);
             }
         }
     }
 }
 
-// Stores (a, b) on every object with an id (n134 not 0) whose nGroup (set from its definition's
+// Stores (a, b) on every object with an id (nId not 0) whose nGroup (set from its definition's
 // nGroup) is nGroup; no 126 test. The actor byte-code's opcode 57.
 void Kernel_PostPairByGroup(int nGroup, int a, int b) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->nGroup == nGroup && pObj->n134 != 0) {
+        if (pObj->nGroup == nGroup && pObj->nId != 0) {
             Kernel_PostPairToObject(pObj, a, b, 1);
         }
     }
 }
 
-// Stores (a, b) on every object with an id (n134 not 0) whose DynObj.nKey is nKey (every object's
+// Stores (a, b) on every object with an id (nId not 0) whose DynObj.nKey is nKey (every object's
 // is 0). The actor byte-code's opcode 58.
 void Kernel_PostPairByKey(int nKey, int a, int b) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->nKey == nKey && pObj->n134 != 0) {
+        if (pObj->nKey == nKey && pObj->nId != 0) {
             Kernel_PostPairToObject(pObj, a, b, 1);
         }
     }
@@ -428,9 +428,9 @@ void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup) {
         nFlags |= TOBJECT_UNREAD_40;
     }
     if (pModel != NULL) {
-        pModel->pModel->fRadius = pModel->pModel->apLod[0]->pInfo->f64;
+        pModel->pModel->fRadius = pModel->pModel->apLod[0]->pInfo->fRadius;
         Object_Init(&pObj->obj, pModel->pModel, nFlags);
-        Vec3Copy(pObj->obj.pModel->apLod[0]->pInfo->v58, pObj->obj.pModel->v2C);
+        Vec3Copy(pObj->obj.pModel->apLod[0]->pInfo->vCenter, pObj->obj.pModel->vUnreadCenter);
     } else {
         Object_Init(&pObj->obj, NULL, nFlags);
     }

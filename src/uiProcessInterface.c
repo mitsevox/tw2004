@@ -66,7 +66,7 @@ static void UI_RelocateOffsets(u32* p, uptr uBase, int nStride, u32 n) {
     }
 }
 
-// fake match: MWCC evaluates p8->nCount before p8->apTables unless apTables is evaluated in a
+// fake match: MWCC evaluates pTables->nCount before pTables->apTables unless apTables is evaluated in a
 // boolean condition first
 static inline void* fn_8008F488_Read(void* p) {
     if (!p && !p) {
@@ -81,13 +81,14 @@ static void UI_RelocateFile(FrontEnd* pFE) {
     u32 i;
     uptr uBase = (uptr)pFE->pFile;
 
-    pFE->pFile->p4 = (UIFilePairs*)((uptr)pFE->pFile->p4 + uBase);
-    pFE->pFile->p8 = (UIFileTables*)((uptr)pFE->pFile->p8 + uBase);
-    UI_RelocateOffsets((u32*)pFE->pFile->p4->aPairs, uBase, 1, pFE->pFile->p4->nCount * 2);
-    UI_RelocateOffsets((u32*)fn_8008F488_Read(pFE->pFile->p8->apTables), uBase, 1, pFE->pFile->p8->nCount);
-    for (i = 0; i < pFE->pFile->p8->nCount; i++) {
-        UI_RelocateOffsets((u32*)pFE->pFile->p8->apTables[i]->apEntries, uBase, 1,
-                           pFE->pFile->p8->apTables[i]->nCount);
+    pFE->pFile->pScreens = (UIFilePairs*)((uptr)pFE->pFile->pScreens + uBase);
+    pFE->pFile->pTables = (UIFileTables*)((uptr)pFE->pFile->pTables + uBase);
+    UI_RelocateOffsets((u32*)pFE->pFile->pScreens->aPairs, uBase, 1, pFE->pFile->pScreens->nCount * 2);
+    UI_RelocateOffsets((u32*)fn_8008F488_Read(pFE->pFile->pTables->apTables), uBase, 1,
+                       pFE->pFile->pTables->nCount);
+    for (i = 0; i < pFE->pFile->pTables->nCount; i++) {
+        UI_RelocateOffsets((u32*)pFE->pFile->pTables->apTables[i]->apEntries, uBase, 1,
+                           pFE->pFile->pTables->apTables[i]->nCount);
     }
 }
 
@@ -114,11 +115,11 @@ static void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s3
 static void* UI_ResLoad(u16 uGroup, u16 uScreen) {
     UIFilePair* pPair;
 
-    if (uScreen >= gpFrontEnd->pFile->p4->nCount) {
+    if (uScreen >= gpFrontEnd->pFile->pScreens->nCount) {
         return NULL;
     }
-    pPair = &gpFrontEnd->pFile->p4->aPairs[uScreen];
-    return pPair->p4;
+    pPair = &gpFrontEnd->pFile->pScreens->aPairs[uScreen];
+    return pPair->pScreenData;
 }
 
 // The studio's UISResUnloadFncT: nothing to do, the screens' data stays in the UI file.
@@ -363,9 +364,9 @@ void UI_UpdateInterface(u32 uEvent) {
     }
 }
 
-// Find the UI file's colour table, the table whose first entry is of kind 0x10 (the last, if
-// several): keep it in pFE->p14 (the colours uiText.c draws text in) and turn its entries' p8
-// offsets into pointers; with none, p14 is NULL.
+// Find the UI file's colour table, the table whose first entry is of kind 0x10 (the last, if several):
+// keep it in pFE->pColorTable (the colours uiText.c draws text in) and turn its entries' pColorOrPict
+// offsets into pointers; with none, pColorTable is NULL.
 static void UI_FindColorTable(FrontEnd* pFE) {
     uptr uBase = (uptr)pFE->pFile;
     UIColorTable* pTable;
@@ -373,29 +374,31 @@ static void UI_FindColorTable(FrontEnd* pFE) {
     int nTables;
     int i;
 
-    nTables = pFE->pFile->p8->nCount;
+    nTables = pFE->pFile->pTables->nCount;
     for (i = 0; i < nTables; i++) {
-        pTable = pFE->pFile->p8->apTables[i];
+        pTable = pFE->pFile->pTables->apTables[i];
 
         // fake match: the original tests the count unsigned here (cmplwi), signed below
-        if ((u32)pTable->nCount != 0 && pTable->apEntries[0]->u0 == 0x10) {
-            pFE->p14 = pTable;
+        if ((u32)pTable->nCount != 0 && pTable->apEntries[0]->uFlags == 0x10) {
+            pFE->pColorTable = pTable;
             bFound = 1;
         }
     }
     if (bFound) {
-        for (i = 0; i < pFE->p14->nCount; i++) {
-            pFE->p14->apEntries[i]->p8 = (u8*)((uptr)pFE->p14->apEntries[i]->p8 + uBase);
+        for (i = 0; i < pFE->pColorTable->nCount; i++) {
+            pFE->pColorTable->apEntries[i]->pColorOrPict = (u8*)(
+                    (uptr)pFE->pColorTable->apEntries[i]->pColorOrPict + uBase);
         }
     } else {
-        pFE->p14 = NULL;
+        pFE->pColorTable = NULL;
     }
 }
 
-// Resolve the UI file's entries by name. Kind 1, outside the menus: the texture of that name (p4)
-// in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. Kind 2, while the
-// picture list (pFE->pC) is loaded: the picture record of the same name (p4), its decoded picture
-// (p8) cleared, and gUIState.nPictureTable notes that table.
+// Resolve the UI file's entries by name. Kind 1, outside the menus: the texture of that name
+// (pResource) in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. Kind 2,
+// while the picture list (pFE->pPictureList) is loaded: the picture record of the same name
+// (pResource), its decoded picture (pColorOrPict) cleared, and gUIState.nPictureTable notes that
+// table.
 static void UI_ResolveFileEntries(FrontEnd* pFE) {
     u32 k;
     UIColorTable* pTable;
@@ -406,25 +409,26 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
     u32 i;
     u32 j;
 
-    for (i = 0; i < pFE->pFile->p8->nCount; i++) {
-        pTable = pFE->pFile->p8->apTables[i];
+    for (i = 0; i < pFE->pFile->pTables->nCount; i++) {
+        pTable = pFE->pFile->pTables->apTables[i];
         for (j = 0; j < pTable->nCount; j++) {
             pEntry = pTable->apEntries[j];
-            szName = pEntry->szC;
-            if (pEntry->u0 == 1) {
+            szName = pEntry->szName;
+            if (pEntry->uFlags == 1) {
                 if (gSession.nGameType != GAMESTATE_FE_RUN) {
                     uHash = FEtm_PackName(szName);
                     nBank = UI_GetTextureBankIndex(szName);
                     if (nBank != -1) {
-                        pEntry->p4 = UI_FindTexture(gpFrontEnd->p8->ap4[nBank], uHash);
+                        pEntry->pResource = UI_FindTexture(gpFrontEnd->pTextureBanks->apTextureBanks[nBank],
+                                                           uHash);
                     }
                 }
-            } else if (pEntry->u0 == 2 && pFE->pC != NULL) {
+            } else if (pEntry->uFlags == 2 && pFE->pPictureList != NULL) {
                 gUIState.nPictureTable = i;
-                for (k = 0; k < pFE->pC->nCount; k++) {
-                    if (strcmp(pEntry->szC, pFE->pC->apNames[k]) == 0) {
-                        pEntry->p4 = pFE->pC->apNames[k];
-                        pEntry->p8 = NULL;
+                for (k = 0; k < pFE->pPictureList->nCount; k++) {
+                    if (strcmp(pEntry->szName, pFE->pPictureList->apNames[k]) == 0) {
+                        pEntry->pResource = pFE->pPictureList->apNames[k];
+                        pEntry->pColorOrPict = NULL;
                         break;
                     }
                 }
@@ -433,9 +437,9 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
     }
 }
 
-// The texture bank (an index into gpFrontEnd->p8->ap4) a UI texture name is in: a name starting
-// "tu" is in bank 1 while a lesson runs and in none (-1) otherwise; every other name, and every
-// name in start-up (game type 1), is in bank 0.
+// The texture bank (an index into gpFrontEnd->pTextureBanks->apTextureBanks) a UI texture name is in:
+// a name starting "tu" is in bank 1 while a lesson runs and in none (-1) otherwise; every other name,
+// and every name in start-up (game type 1), is in bank 0.
 int UI_GetTextureBankIndex(const char* szName) {
     if (gSession.nGameType == GAMESTATE_STARTUP) return 0;
     if (szName[0] == 't' && szName[1] == 'u') {
@@ -462,11 +466,11 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     gbUIClosed = 0;
     UI_SetInterfaceName(szSet);
     gpFrontEnd = Circular_MemAllocFunc(sizeof(FrontEnd), MEMTYPE_LOW, 16, "uiProcessInterface.c", 904);
-    gpFrontEnd->f18 = 0.0f;
+    gpFrontEnd->fDrawDepth = 0.0f;
     gpFrontEnd->pFile = UI_GetFileData(szSet);
-    gpFrontEnd->p8 = UI_GetTextureBanks(szSet);
-    gpFrontEnd->pC = UI_GetPictureList(szSet);
-    gpFrontEnd->p10 = UI_GetFonts(szSet);
+    gpFrontEnd->pTextureBanks = UI_GetTextureBanks(szSet);
+    gpFrontEnd->pPictureList = UI_GetPictureList(szSet);
+    gpFrontEnd->pFonts = UI_GetFonts(szSet);
     UITransform_Init();
     gUIState.abAssigned[0] = 0;
     gUIState.abAssigned[1] = 0;
@@ -495,9 +499,9 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     UISRegisterTransformFncs(gpFrontEnd->pHandler, (UISTransformFncT*)UITransform_HandleOp);
     UISRegisterMessageFnc(gpFrontEnd->pHandler, UI_RunGameMessage);
     // fake match: the original compares the count signed here (cmpw), unsigned in UI_ResLoad
-    for (i = 0; i < (s32)gpFrontEnd->pFile->p4->nCount; i++) {
-        if (strcmp(gpFrontEnd->pFile->p4->aPairs[i].p0, "GlobalScript") == 0) {
-            UISSetGlobalScript(gpFrontEnd->pHandler, gpFrontEnd->pFile->p4->aPairs[i].p4);
+    for (i = 0; i < (s32)gpFrontEnd->pFile->pScreens->nCount; i++) {
+        if (strcmp(gpFrontEnd->pFile->pScreens->aPairs[i].pName, "GlobalScript") == 0) {
+            UISSetGlobalScript(gpFrontEnd->pHandler, gpFrontEnd->pFile->pScreens->aPairs[i].pScreenData);
             break;
         }
     }
@@ -517,24 +521,25 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     return gpFrontEnd;
 }
 
-// Shut the UI pFE down. First the movie entries' pictures are freed (UI_FreeAllEntryPictures);
-// leaving start-up with no nC plays the start-up movies and legal screen (UI_PlayStartUpMovies); leaving the
-// menus sets b0 and clears b1 of every gUITxf2BankState entry whose gUITxf2BankMarkOnExit word is
-// set, clears gbUIFirstMenuDraw (set, then cleared by UI_ClearFirstMenuDraw), and brings the
-// picture list back from ARAM and frees it (UI_RestoreMenuPictures, UI_FreeMenuPictures). Then the
-// studio is shut down, the fonts, picture list, texture banks and UI file are freed, and the studio
-// and the front end with them; gpFrontEnd is NULL after.
+// Shut the UI pFE down. First the movie entries' pictures are freed (UI_FreeAllEntryPictures); leaving
+// start-up with no nExitMode plays the start-up movies and legal screen (UI_PlayStartUpMovies);
+// leaving the menus sets bUnreadMarkedOnExit and clears bUnread of every gUITxf2BankState entry whose
+// gUITxf2BankMarkOnExit word is set, clears gbUIFirstMenuDraw (set, then cleared by
+// UI_ClearFirstMenuDraw), and brings the picture list back from ARAM and frees it
+// (UI_RestoreMenuPictures, UI_FreeMenuPictures). Then the studio is shut down, the fonts, picture
+// list, texture banks and UI file are freed, and the studio and the front end with them; gpFrontEnd is
+// NULL after.
 static void UI_CloseInterface(FrontEnd* pFE) {
     int i;
 
     UI_FreeAllEntryPictures();
-    if (gSession.nGameType == GAMESTATE_STARTUP && gSession.nC == 0) {
+    if (gSession.nGameType == GAMESTATE_STARTUP && gSession.nExitMode == 0) {
         UI_PlayStartUpMovies();
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
         for (i = 0; i < FETM_NUM_BANKS; i++) {
             if (gUITxf2BankMarkOnExit[i] != 0) {
-                gUITxf2BankState[i].b0 = 1;
-                gUITxf2BankState[i].b1 = 0;
+                gUITxf2BankState[i].bUnreadMarkedOnExit = 1;
+                gUITxf2BankState[i].bUnread = 0;
             }
         }
         gbUIFirstMenuDraw = 1;
@@ -543,9 +548,9 @@ static void UI_CloseInterface(FrontEnd* pFE) {
         UI_FreeMenuPictures();
     }
     UISShutdown(gpFrontEnd->pHandler);
-    UI_FreeFonts(pFE->p10);
-    UI_FreePictureList(pFE->pC);
-    UI_FreeTextureBanks(pFE->p8);
+    UI_FreeFonts(pFE->pFonts);
+    UI_FreePictureList(pFE->pPictureList);
+    UI_FreeTextureBanks(pFE->pTextureBanks);
     UI_FreeFileData(pFE->pFile);
     Circular_MemFreeFunc(gpFrontEnd->pHandler);
     Circular_MemFreeFunc(gpFrontEnd);
@@ -570,7 +575,7 @@ void UI_vInitModule(void) {
         gUIState.abAssigned[i] = 0;
         gUIState.abInputEnabled[i] = 1;
     }
-    gUIState.b48 = 0;
+    gUIState.bUnread = 0;
     UI_EATraxReset();
     GameMsg_ClearPending();
 }

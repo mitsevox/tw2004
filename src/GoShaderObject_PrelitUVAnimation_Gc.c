@@ -322,7 +322,7 @@ void fn_800717E8(int nRow) {
 
 // ---- sweep code (not yet cleaned up) ----
 
-// Zero the copy of lbl_80281B88 (fn_800718E4).
+// Zero the copy of gDispFrameCount (fn_800718E4).
 void fn_80071828(void) {
     s32* pnField = fn_80071854();
 
@@ -332,7 +332,7 @@ void fn_80071828(void) {
 void fn_80071850(void) {
 }
 
-// Where the copy of lbl_80281B88 is kept.
+// Where the copy of gDispFrameCount is kept.
 s32* fn_80071854(void) {
     return lbl_802811F8;
 }
@@ -359,11 +359,11 @@ void fn_800718C4(void) {
     fn_800718E4();
 }
 
-// Copy lbl_80281B88 (displayed-frame count; bit 0 is the video field) into fn_80071854's slot.
+// Copy gDispFrameCount (displayed-frame count; bit 0 is the video field) into fn_80071854's slot.
 void fn_800718E4(void) {
     s32* pnField = fn_80071854();
 
-    *pnField = lbl_80281B88;
+    *pnField = gDispFrameCount;
 }
 
 void fn_8007190C(void) {

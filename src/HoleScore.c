@@ -263,7 +263,7 @@ u8 GameAnalysis_IsPredictedBallTrophy(int nPlayer) {
 // keeps in reach, as bits, each only while goals of its kind count
 // (HighScoreRecords_CheckRecordGameSetting) and, but for kinds 1 and 2, outside a playoff: 0x1 on
 // the last hole, the round would beat kind 0's with the tap-in; 0x2 the ball is on the tee; 0x4 on
-// the green or fringe, a putt of 3 x fA64 beats kind 2's; 0x8 off the green two under par or
+// the green or fringe, a putt of 3 x distanceToPin beats kind 2's; 0x8 off the green two under par or
 // better, one more of GameAnalysis_CountTotalGIRs beats kind 3's; 0x10 on the last hole, the
 // round's putts (one more on the green or fringe) beat kind 4's; 0x20 on the tee of a par 4 or 5,
 // one more of GameAnalysis_CountTotalFairways beats kind 5's; 0x40 and 0x80 two under / one under
@@ -290,7 +290,8 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
     }
     if (HighScoreRecords_CheckRecordGameSetting(2)
         && (pBall->nLie == LIE_GREEN_e || pBall->nLie == LIE_FRINGE_e) &&
-        3.0f * gPlayers[nPlayer].fA64 > gSession.aCourseRecord[Game_GetCourse()].aRecord[2][0].nValue) {
+        3.0f * gPlayers[nPlayer].distanceToPin
+                > gSession.aCourseRecord[Game_GetCourse()].aRecord[2][0].nValue) {
         uFlags |= 0x4;
     }
     if (HighScoreRecords_CheckRecordGameSetting(3) && !gpGame->bInPlayoff && pBall->nLie != LIE_GREEN_e
@@ -627,7 +628,7 @@ static f32 GameAnalysis_GetPositionDistanceToPin(f32* pPos) {
 }
 
 // The round's holes the player finished one under par or better, counting back from the current
-// hole (with bCurrent) or the one before; with bOnlyFlagged, only holes whose gpGame->b16C entry is
+// hole (with bCurrent) or the one before; with bOnlyFlagged, only holes whose gpGame->bHoleCompleted entry is
 // 1.
 int GameAnalysis_NumBirdiesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlagged) {
     int nCount = 0;
@@ -640,7 +641,7 @@ int GameAnalysis_NumBirdiesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlag
     for (; i >= 0; i--) {
         if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].nStrokes[i] > 0 &&
             gPlayers[nPlayer].nStrokes[i] <= GM_GetHoleIndexPar(i) - 1 &&
-            (gpGame->b16C[nPlayer][i] == 1 || !bOnlyFlagged)) {
+            (gpGame->bHoleCompleted[nPlayer][i] == 1 || !bOnlyFlagged)) {
             nCount++;
         }
     }
@@ -659,7 +660,7 @@ int GameAnalysis_NumEaglesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlagg
     for (; i >= 0; i--) {
         if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].nStrokes[i] > 0 &&
             gPlayers[nPlayer].nStrokes[i] <= GM_GetHoleIndexPar(i) - 2 &&
-            (gpGame->b16C[nPlayer][i] == 1 || !bOnlyFlagged)) {
+            (gpGame->bHoleCompleted[nPlayer][i] == 1 || !bOnlyFlagged)) {
             nCount++;
         }
     }
@@ -925,14 +926,14 @@ int GameAnalysis_CountStreakFairways(int nPlayer) {
     return nBest;
 }
 
-// The round's holes with bGreenInReg set; with bOnlyFlagged, only holes whose gpGame->b16C entry is
+// The round's holes with bGreenInReg set; with bOnlyFlagged, only holes whose gpGame->bHoleCompleted entry is
 // 1.
 int GameAnalysis_CountTotalGIRs(int nPlayer, u8 bOnlyFlagged) {
     int nCount = 0;
     int i;
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].bGreenInReg[i] &&
-            (gpGame->b16C[nPlayer][i] == 1 || !bOnlyFlagged)) {
+            (gpGame->bHoleCompleted[nPlayer][i] == 1 || !bOnlyFlagged)) {
             nCount++;
         }
     }
