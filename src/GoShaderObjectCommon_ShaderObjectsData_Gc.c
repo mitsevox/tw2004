@@ -31,7 +31,7 @@ static inline int AbsAddXor(int v) {
 }
 
 // fake match: fn_80074628 reads the command's layout through this, which moves it to r31 as in
-// the original (read straight from p[1] it lands in r27). No evidence EA had such an accessor.
+// the original (read straight from p[1] it lands in r27).
 static inline u16 fn_80074628_Read(u16* p, int i) {
     return p[i];
 }

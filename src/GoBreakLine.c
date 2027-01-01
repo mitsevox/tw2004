@@ -19,7 +19,7 @@ static void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 static void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802843F8), before the 27.0f BreakLine_InitModule uses first; its body is unknown.
+// 1.0f, before the 27.0f BreakLine_InitModule uses first; its body is unknown.
 static f32 GoBreakLine_StrippedFn(f32 x) {
     return x + 1.0f;
 }

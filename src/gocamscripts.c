@@ -67,7 +67,7 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSu
                                        f32 fTime);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802830A8), before the constants CamScript_RunScript uses first; its body is unknown.
+// 1.0f, before the constants CamScript_RunScript uses first; its body is unknown.
 static f32 gocamscripts_StrippedFn(f32 x) {
     return x + 1.0f;
 }

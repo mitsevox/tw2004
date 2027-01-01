@@ -25,7 +25,7 @@ TexBank*  gpGreenGridTexBank;   // the "gridpt" texture's bank
 TexEntry* gpGreenGridTex;       // and the texture
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283EC8), before the 0.0f GR_vInit uses first; its body is unknown.
+// 1.0f, before the 0.0f GR_vInit uses first; its body is unknown.
 static f32 GoGreenGrid_StrippedFn(f32 x) {
     return x + 1.0f;
 }

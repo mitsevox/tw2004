@@ -100,7 +100,7 @@ static void SitDev_SwapTables(void) {
         ByteSwap_Records(&pSrc, &pDst, gSitDevActionSwap, 5, gpSitDevScripts->nActions);
     }
     if (gpSitDevScripts->nResponses != 0) {
-        // fake match: pEntry8 carries the source pointer here (permuter find): it gives the i / pEntry8
+        // fake match: pEntry8 carries the source pointer here: it gives the i / pEntry8
         // registers of the second loop below
         pEntry8 = gpSitDevScripts->pResponses;
         pSrc = pEntry8;

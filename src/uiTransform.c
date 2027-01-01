@@ -19,7 +19,7 @@ static void UITransform_RotateZ(UITransform* p, f32 fAngle);
 static void         UITransform_Apply(UITransformDesc* p);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f and then 0.0f (0x80283C20), before the constants the functions below use first; its body is
+// 1.0f and then 0.0f, before the constants the functions below use first; its body is
 // unknown.
 static void uiTransform_StrippedFn(f32* p) {
     p[0] = 1.0f;

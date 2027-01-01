@@ -725,7 +725,7 @@ static void GM_vGetPlayerCurrentLieAngle(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283B10), before the 2 pi GM_vGetPlayerWindDirection uses first; its body is unknown.
+// 1.0f, before the 2 pi GM_vGetPlayerWindDirection uses first; its body is unknown.
 static f32 GameUICommands_StrippedFn(f32 x) {
     return x + 1.0f;
 }

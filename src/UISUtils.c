@@ -8,7 +8,8 @@ static void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pSt
                         u32 HINT, s32 nParam, s32* pParam);
 static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precision);
 
-// .bss, reverse address order
+// What the controls' colours are multiplied by and have added (UISSetColorMultipler,
+// UISSetColorAdditive).
 UISColorVectorT _MultiplerColorFactor;
 UISColorVectorT _AdditiveColorFactor;
 

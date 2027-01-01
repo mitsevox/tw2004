@@ -17,7 +17,7 @@ static GoLight* fn_8006EFB8(void);
 static void    fn_8006F080(GoLight* pLight);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283900), before the white below and the 128.0f and 0.0f LI_vInitModule uses first; its
+// 1.0f, before the white below and the 128.0f and 0.0f LI_vInitModule uses first; its
 // body is unknown, this one only reproduces the order.
 static f32 GoLighting_StrippedFn(void) {
     return 1.0f;

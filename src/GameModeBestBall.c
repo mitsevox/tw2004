@@ -338,8 +338,8 @@ static void GameModeBestBall_EndGame(void) {
                         nSum += gEarningsTable.aStrokePrize[nRating2].nBase;
                         nMoney = nSum + gEarningsTable.aStrokePrize[nRating1].nPerStroke * nMargin;
                         nMoney += gEarningsTable.aStrokePrize[nRating2].nPerStroke * nMargin;
-                        // fake match: nOurs (dead here) holds the base prize; TW07 has its own
-                        // baseearned local, but a separate local puts it in another register
+                        // fake match: nOurs (dead here) holds the base prize; a separate local puts
+                        // it in another register
                         nOurs = nSum / 2;
                         nMoney /= 2;
                         for (i = 0; i < 2; i++) {
