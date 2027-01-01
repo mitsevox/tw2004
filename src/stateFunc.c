@@ -208,7 +208,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
     Mem_cpy(&gPlayers[nPlayer].estimatedBall, pBall, sizeof(Ball));
     gPlayers[nPlayer].distanceToPin = GameAnalysis_GetInitialDistanceToPin(nPlayer);
     EVENT_Trigger(nPlayer, 3, 0, -1);
-    if (gSession.nGameType != GAMESTATE_IG_SHUTDOWN && Player_IsCPU(nPlayer)) {
+    if (gSession.nGameType != GAMESTATE_IG_SHUTDOWN && PLR_IsAIPlayer(nPlayer)) {
         GUI_ToggleUI(nPlayer, 1);
     }
     if (GM_DoPreshotAnimation(nPlayer) != 0) {
@@ -298,7 +298,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
     } else if (gPlayers[nPlayer].ball.nState != 0) {
         Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos);
     }
-    if (!Player_IsCPU(nPlayer)) {
+    if (!PLR_IsAIPlayer(nPlayer)) {
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0))
             && !Lessons_IsRunning()) {
             GolfCamera_SetSkipFancyPreshotCams(pV, 1);
@@ -375,10 +375,10 @@ static void STATEFUNC_PreShotExit(int nPlayer) {
 static void STATEFUNC_ShotSetupInit(int nPlayer) {
     s32   nView;
     Ball* pBall;
-    if (Player_IsCPU(nPlayer) && gpGame->nPreShotAnimationsMode != GM_ANIMS_OFF) {
+    if (PLR_IsAIPlayer(nPlayer) && gpGame->nPreShotAnimationsMode != GM_ANIMS_OFF) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0, nPlayer, nView);
-    } else if (Player_IsCPU(nPlayer)) {
+    } else if (PLR_IsAIPlayer(nPlayer)) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0xC, nPlayer, nView);
     }
@@ -422,11 +422,11 @@ static void STATEFUNC_ShotSetupUpdate(int nPlayer) {
     f32     fMin;
 
     pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
-    if (!Player_IsCPU(nPlayer)) {
+    if (!PLR_IsAIPlayer(nPlayer)) {
         GOLFERSTATE_Switch(GS_SWING, nPlayer);
         return;
     }
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         gPlayers[nPlayer].timer += gSession.fFrameTime;
         bDone = AI_RehearseShot(nPlayer, NULL, 0, CPU_TOLERANCE);
         fMin  = 1.0f;
@@ -462,7 +462,7 @@ static void STATEFUNC_ShotSetupUpdate(int nPlayer) {
 
 static void STATEFUNC_ShotSetupExit(int nPlayer) {
     if (gSession.nGameType != GAMESTATE_IG_SHUTDOWN && gPlayers[nPlayer].ball.nLie != LIE_INCUP_e
-        && !Player_IsCPU(nPlayer)) {
+        && !PLR_IsAIPlayer(nPlayer)) {
         GUI_ToggleUI(nPlayer, 1);
     }
 }
@@ -479,7 +479,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     Ball* pOwnBall;
     int   i;
 
-    if (pV->nCurCamera == 0 && Player_IsCPU(nPlayer) && GM_GetModeType() != GM_Lessons_mode) {
+    if (pV->nCurCamera == 0 && PLR_IsAIPlayer(nPlayer) && GM_GetModeType() != GM_Lessons_mode) {
         CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);
     }
     CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
@@ -503,7 +503,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     Emotion_UpdatePlayerEmotion(nPlayer);
     fn_8006ACF8(nPlayer, 5);
     gPlayers[nPlayer].delayTime = 0.0f;
-    if (gPlayers[nPlayer].usedMulligan == 0 && gpGame->bAllowCaddieTips != 0 && !Player_IsCPU(nPlayer)) {
+    if (gPlayers[nPlayer].usedMulligan == 0 && gpGame->bAllowCaddieTips != 0 && !PLR_IsAIPlayer(nPlayer)) {
         if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsLongestDriveHole()) {
             GUI_ShowHoleContestIntro(0);
             GUI_ToggleUI(nPlayer, 0);
@@ -520,7 +520,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
             CTIP_ShowCaddieTip(nPlayer);
         }
     }
-    if (gPlayers[nPlayer].usedMulligan == 0 && !Player_IsCPU(nPlayer) && PlayNow_IsChallengeRunning()
+    if (gPlayers[nPlayer].usedMulligan == 0 && !PLR_IsAIPlayer(nPlayer) && PlayNow_IsChallengeRunning()
         && PlayNow_IsIntroPending()) {
         if (GM_Currently_RealtimeMode()) {
             GUI_ShowRealtimeEventIntro(PlayNow_GetCurrentGroup());
@@ -531,7 +531,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
         GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         PlayNow_ClearIntroPending();
     }
-    Caddie_Start(nPlayer);
+    AICore_CreatePhantom(nPlayer);
     fn_80062C5C();
     if (gPlayers[nPlayer].ball.nLie == 0) {
         DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 1);
@@ -557,7 +557,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
 // swing phase past 0, wraps at 10 s). When the ball is hit: GM_BallHit, RANDOM_PRESENTATION is
 // reseeded from the session seed, the view told, and it is state 11 (the swing animation) on a
 // special camera (with gpGame+0x283) - or state 12 straight away. Otherwise, for a human outside a
-// replay before the swing starts: the caddie updates; button 6 re-plans the shot (the 0x264 hook
+// replay before the swing starts: the phantom takes a step; button 6 re-plans the shot (the 0x264 hook
 // or a putt uses AI_DefaultTarget, else AI_ChooseTarget) with the break line and HUD redone;
 // button 5 on a putt pushes the reverse-putt camera (state 7); else GM_CheckForShotChanges.
 static void STATEFUNC_SwingUpdate(int nPlayer) {
@@ -608,10 +608,10 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
         }
         return;
     }
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.bReplay != 0) return;
     if (gPlayers[nPlayer].swing.nState != 0) return;
-    Caddie_Update(nPlayer);
+    AICore_PhantomThink(nPlayer);
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(6, 0)) {
         if (gpGame->bAllowShotReset != 0) {
             if (gpGame->pfnPickPrevTarget(nPlayer)) {
@@ -798,11 +798,11 @@ static void STATEFUNC_ZoomInit(int nPlayer) {
     lbl_80281E11 = 1;
 }
 
-// State 3: held while button 8 is down (the caddie keeps updating). Buttons 9/10, 30 and 11..14
+// State 3: held while button 8 is down (the phantom keeps working). Buttons 9/10, 30 and 11..14
 // fire events 0xD/0xE, 0xF and 0x12..0x15; once GolfCamera_IsZoomCamDone reports (flag from the
 // enter) message 0x67 is posted, once.
 static void STATEFUNC_ZoomUpdate(int nPlayer) {
-    Caddie_Update(nPlayer);
+    AICore_PhantomThink(nPlayer);
     if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(8, 1))) {
         GOLFERSTATE_Pop(nPlayer);
     } else {
@@ -870,10 +870,10 @@ static void STATEFUNC_ElevatorInit(int nPlayer) {
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 3, nPlayer, nView);
 }
 
-// State 4: held while button 7 is down (the caddie keeps updating). Buttons 9/10 and 11..14 fire
+// State 4: held while button 7 is down (the phantom keeps working). Buttons 9/10 and 11..14 fire
 // events 0xD/0xE and 0x12..0x15.
 static void STATEFUNC_ElevatorUpdate(int nPlayer) {
-    Caddie_Update(nPlayer);
+    AICore_PhantomThink(nPlayer);
     if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(7, 1))) {
         GOLFERSTATE_Pop(nPlayer);
     } else {
@@ -942,7 +942,7 @@ static void STATEFUNC_GreenExit(int nPlayer) {
     GUI_ToggleUI(nPlayer, 1);
 }
 
-// State 6: the putt preview. The caddie's solved shot is taken, the player is made a CPU for
+// State 6: the putt preview. The phantom's shot is taken, the player is made a CPU for
 // one call so SW_vImpact fires it clean (no error), and the launched ball is
 // kept in estimatedBall as nobody's ball - the ghost that draws the preview. Everything the
 // player had (shot block, ball, controller) is put back afterwards.
@@ -958,11 +958,11 @@ static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
                                    gPlayers[nPlayer].viewControllerID[0]);
     pShot =(u8*)&gPlayers[nPlayer].club;
     Mem_cpy(shotSaved, pShot, PLAYER_SPAN_SIZE(club, savedShotType));
-    Caddie_ApplyTip(nPlayer);
+    AICore_PhantomGiveItToMeNow(nPlayer);
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&ballSaved, pBall, sizeof(Ball));
     nController  = gPlayers[nPlayer].Controller;
-    gPlayers[nPlayer].Controller = CONTROLLER_CPU;
+    gPlayers[nPlayer].Controller = PLR_CONTROLLER_AI_e;
     SW_vImpact(nPlayer);
     gPlayers[nPlayer].Controller = nController;
     Mem_cpy(&gPlayers[nPlayer].estimatedBall, pBall, sizeof(Ball));
@@ -984,8 +984,8 @@ static void STATEFUNC_GreenWatchRollUpdate(int nPlayer) {
     int         nSteps;
     int         i;
 
-    Caddie_Update(nPlayer);
-    if (!Player_IsCPU(nPlayer)) {
+    AICore_PhantomThink(nPlayer);
+    if (!PLR_IsAIPlayer(nPlayer)) {
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0)) {
             GOLFERSTATE_Pop(nPlayer);
             return;
@@ -1058,7 +1058,7 @@ static void STATEFUNC_GreenReversePuttInit(int nPlayer) {
 }
 
 static void STATEFUNC_GreenReversePuttUpdate(int nPlayer) {
-    if (!Player_IsCPU(nPlayer)
+    if (!PLR_IsAIPlayer(nPlayer)
         && !(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(5, 1))) {
         GOLFERSTATE_Pop(nPlayer);
     } else {
@@ -1133,7 +1133,7 @@ static void STATEFUNC_GreenMorphInit(int nPlayer) {
 }
 
 // State 9: the putt-line view. Pops when neither button 46 nor 48 is held and the view's vViewScale[1]
-// is 1.0. For a human outside a replay, before the swing starts, the caddie updates and
+// is 1.0. For a human outside a replay, before the swing starts, the phantom takes a step and
 // button 6 re-plans: the game's 0x264 callback (with gpGame+0x284) or a putt aims at the pin,
 // anything else re-chooses a target; then Shot_Prepare, the break line, CHARANIM_ADDRESS.
 static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
@@ -1146,10 +1146,10 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             }
         }
     }
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.bReplay != 0) return;
     if (gPlayers[nPlayer].swing.nState != 0) return;
-    Caddie_Update(nPlayer);
+    AICore_PhantomThink(nPlayer);
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(6, 0)) {
         if (gpGame->bAllowShotReset != 0) {
             if (gpGame->pfnPickPrevTarget(nPlayer)) {
@@ -1264,7 +1264,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
     SW_vUpdateSwing(nPlayer);
     fn_8006BB5C(nPlayer);
     if (gpGame->bAllowSpeedSlowButtons != 0 && !GameEffects_IsGameBreakerOn()) {
-        if (Player_IsCPU(nPlayer)) {
+        if (PLR_IsAIPlayer(nPlayer)) {
             if (Input_AnyPadPressed(Input_uiMap(0x16, 1))) {
                 bA = 1;
             } else if (Input_AnyPadPressed(Input_uiMap(0x17, 1))) {
@@ -1286,7 +1286,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
         }
         GameEffects_SetHalfTime(bB, nPlayer);
     }
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.nSplitScreen != 0) return;
     if (GUI_IsPausedOrPostShotUIAnimating(nPlayer)) return;
     if (Lessons_IsRunning()) return;
@@ -1494,7 +1494,7 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         }
         return;
     }
-    if (!Player_IsCPU(nPlayer) && gSession.nSplitScreen == 0) {
+    if (!PLR_IsAIPlayer(nPlayer) && gSession.nSplitScreen == 0) {
         if (gSession.bReplay == 0) {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x19, 0)) {
                 if (!GM_PlayerTakeMulligan(nPlayer)) return;
@@ -1519,7 +1519,7 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0)) {
             GUI_AdvancePostShotUI(nPlayer);
         }
-    } else if (!Player_IsCPU(nPlayer)) {
+    } else if (!PLR_IsAIPlayer(nPlayer)) {
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0)) {
             GUI_AdvancePostShotUI(nPlayer);
         }
@@ -1566,7 +1566,7 @@ static void STATEFUNC_FadeToTapInUpdate(int nPlayer) {
     Physics_SetSimFullCup(1);
     if (gPlayers[nPlayer].tapInFound == 0) {
         int  nController = gPlayers[nPlayer].Controller;
-        gPlayers[nPlayer].Controller = CONTROLLER_CPU;
+        gPlayers[nPlayer].Controller = PLR_CONTROLLER_AI_e;
         Vec3Copy(gPlayers[nPlayer].Pos, vSaved);
         Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
         gPlayers[nPlayer].tapInFound = AI_RehearseShot(nPlayer, NULL, 1, CPU_TOLERANCE);
@@ -1630,7 +1630,7 @@ static void STATEFUNC_TapInUpdate(int nPlayer) {
         if (!fn_80062BB0(pChar, 2)) return;
         fn_80062B98(pChar, 2);
         nController  = gPlayers[nPlayer].Controller;
-        gPlayers[nPlayer].Controller = CONTROLLER_CPU;
+        gPlayers[nPlayer].Controller = PLR_CONTROLLER_AI_e;
         SW_vImpact(nPlayer);
         gPlayers[nPlayer].Controller = nController;
         Gaud_SwingBallHit((u8)nPlayer);
@@ -1638,7 +1638,7 @@ static void STATEFUNC_TapInUpdate(int nPlayer) {
         GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
     } else {
         nController  = gPlayers[nPlayer].Controller;
-        gPlayers[nPlayer].Controller = CONTROLLER_CPU;
+        gPlayers[nPlayer].Controller = PLR_CONTROLLER_AI_e;
         SW_vImpact(nPlayer);
         gPlayers[nPlayer].Controller = nController;
         Gaud_SwingBallHit((u8)nPlayer);
@@ -1925,7 +1925,7 @@ static void STATEFUNC_MidHoleFlyByUpdate(int nPlayer) {
     if (CameraController_IsFlybyDone(
             ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]))) {
         bDone = 1;
-    } else if (!Player_IsCPU(nPlayer)) {
+    } else if (!PLR_IsAIPlayer(nPlayer)) {
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0)) {
             bDone = 1;
             Gaud_StopComment();

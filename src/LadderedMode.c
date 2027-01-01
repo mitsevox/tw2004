@@ -247,7 +247,7 @@ void GameMode4_StartEvent(void) {
             gpGame->nMinGolfers = 2;
             Session_SetNumberOfPlayers(2);
             Session_SetGolfer(gLadderEvents[nEvent].nGolfer, 1);
-            gSession.nController[1] = CONTROLLER_CPU;
+            gSession.nController[1] = PLR_CONTROLLER_AI_e;
             GM_SetCurrentCourse(gLadderEvents[nEvent].nCourse);
             GM_SelectHoleSet(gLadderEvents[nEvent].nHoles);
             nPins = gLadderEvents[nEvent].nPins;

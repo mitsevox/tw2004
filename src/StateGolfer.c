@@ -61,7 +61,7 @@ void GOLFERSTATE_CloseONCE(void) {
 }
 
 // Pops all of one player's golfer states, top first, running each one's exit callback; the stack is
-// left empty. Players_Reset does it for each of the session's players.
+// left empty. PLR_DeleteAll does it for each of the session's players.
 void GOLFERSTATE_Kill(int PlayerID) {
     s8*          pTop;
     GolferStack* pStack = &gGolferStacks[PlayerID];

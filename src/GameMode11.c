@@ -212,7 +212,7 @@ static void Lessons_StartGamePreData(void) {
     gSession.options.nWind = WIND_CALM;
     Session_SetNumberOfPlayers(1);
     Session_SetGolfer(GOLFER_SUPERTIGER_e, 0);
-    gPlayers[0].Controller = CONTROLLER_CPU;
+    gPlayers[0].Controller = PLR_CONTROLLER_AI_e;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gLessonContinueChosen = 0;
     gLessonQuitChosen = 0;
@@ -361,19 +361,19 @@ static void Lessons_PlaceBall(void) {
     if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
         Physics_DropBall(&gPlayers[0].ball, gPlayers[0].Pos);
     }
-    gPlayers[0].modStats[0] = 0;
-    gPlayers[0].modStats[8] = 0;
-    gPlayers[0].modStats[2] = 0;
-    gPlayers[0].modStats[3] = 0;
-    gPlayers[0].modStats[5] = 0;
-    gPlayers[0].modStats[6] = 0;
-    gPlayers[0].modStats[7] = 0;
-    gPlayers[0].modStats[11] = 0;
+    gPlayers[0].modStats[ATTR_POWER] = 0;
+    gPlayers[0].modStats[ATTR_IQ] = 0;
+    gPlayers[0].modStats[ATTR_AGGRESSION] = 0;
+    gPlayers[0].modStats[ATTR_BALL_STRIKING] = 0;
+    gPlayers[0].modStats[ATTR_APPROACH] = 0;
+    gPlayers[0].modStats[ATTR_PUTTING] = 0;
+    gPlayers[0].modStats[ATTR_RECOVERY] = 0;
+    gPlayers[0].modStats[ATTR_LUCK] = 0;
     gPlayers[0].swing.nState = 0;
-    if (gPlayers[0].Controller != CONTROLLER_CPU) {
+    if (gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
         gLessonController = gPlayers[0].Controller;
     }
-    gPlayers[0].Controller = CONTROLLER_CPU;
+    gPlayers[0].Controller = PLR_CONTROLLER_AI_e;
 }
 
 // The shape the lesson sets, any (AI_SHOT_SHAPE_MAX) outside mode 11.
@@ -1119,11 +1119,11 @@ void Lessons_ChooseContinue(void) {
 // A CPU player in a lesson is always lucky, except in lessons 5, 8, 9 and 11; in lesson 7 only while
 // player 0 is the CPU.
 u8 Lessons_IsLucky(int nPlayer) {
-    if (gLessonNum == 7 && gPlayers[0].Controller != CONTROLLER_CPU) {
+    if (gLessonNum == 7 && gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
         return 0;
     }
     if (GM_GetModeType() == GM_Lessons_mode && gLessonNum != 5 && gLessonNum != 11 && gLessonNum != 8 &&
-        gLessonNum != 9 && gPlayers[nPlayer].Controller == CONTROLLER_CPU) {
+        gLessonNum != 9 && gPlayers[nPlayer].Controller == PLR_CONTROLLER_AI_e) {
         return 1;
     }
     return 0;
@@ -1163,7 +1163,7 @@ void Lessons_PauseMenuClosed(void) {
 // first controller.
 void Lessons_StartFromMenu(void) {
     Lessons_StartGamePreData();
-    gPlayers[0].Controller = 0;
+    gPlayers[0].Controller = PLR_CONTROLLER_1a_e;
 }
 
 // Front-end message 43: which swing hint phase shows: 0 none, 1 the backswing, 2 the downswing, 3

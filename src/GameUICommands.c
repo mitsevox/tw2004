@@ -489,7 +489,7 @@ static u8 IG_IsControllerInPlay(int nController) {
     }
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (((s8)GOLFERSTATE_GetCurrentState(i) != GS_WAIT || GM_GetModeType() == GM_SpeedGolfPoints_mode) &&
-            (nController == PLAYER(i)->Controller || Player_IsCPU(i))) {
+            (nController == PLAYER(i)->Controller || PLR_IsAIPlayer(i))) {
             return 1;
         }
     }
@@ -971,7 +971,7 @@ static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetLiePercentage(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 100.0f *
                  (0.01f * (gPlayers[pArgs[0].i].ball.fLieModifier *
-                           Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL)) +
+                           PLR_GetStat(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL)) +
                   gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV);
 }
 
@@ -1013,7 +1013,7 @@ static void GM_vGetCurrentSkinNum(MsgArg* pArgs, MsgArg* pResult) {
 // (impactV_Modifier) times (100 - RECOVERY).
 static void GM_vGetLieModifier(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV_Modifier *
-                 (100.0f - Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
+                 (100.0f - PLR_GetStat(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
 }
 
 // Message 41: player pArgs[0]'s score, as the mode counts it: in Stableford (18)
@@ -1132,7 +1132,7 @@ static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 54: whether player pArgs[0] is a CPU (1 or 0).
 static void GM_vIsGolferCPU(MsgArg* pArgs, MsgArg* pResult) {
-    if (Player_IsCPU(pArgs[0].i)) {
+    if (PLR_IsAIPlayer(pArgs[0].i)) {
         pResult->i = 1;
         return;
     }
@@ -1598,7 +1598,7 @@ static void GM_vLessonsContinue(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseContinue();
 }
 
-// Who controls the player (CONTROLLER_CPU for the AI).
+// Who controls the player (PLR_CONTROLLER_AI_e for the AI).
 static void GM_vGetGolferController(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].Controller;
 }
@@ -2529,12 +2529,12 @@ static void GM_vIGMessage175_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 176: how many clubs player pArgs[0] has in the bag.
 static void GM_vGetNumberClubs(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = Bag_CountClubs(pArgs[0].i);
+    pResult->i = PLR_CountClubs(pArgs[0].i);
 }
 
 // Command 177: whether club pArgs[1] is in player pArgs[0]'s bag.
 static void GM_vGetClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
-    if (Bag_HasClub(pArgs[0].i, pArgs[1].i)) {
+    if (PLR_HasClub(pArgs[0].i, pArgs[1].i)) {
         pResult->i = 1;
         return;
     }

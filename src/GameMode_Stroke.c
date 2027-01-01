@@ -93,14 +93,14 @@ s32 GameModeStroke_GetHonors(int ignore) {
         }
     }
     for (j = 0; j < gNumPlayersSetUp; j++) {
-        if (ignore != currentTeeHonors[j] && Player_OnTee(currentTeeHonors[j]) &&
+        if (ignore != currentTeeHonors[j] && PLR_OnTee(currentTeeHonors[j]) &&
             !gPlayers[currentTeeHonors[j]].playercut) {
             return currentTeeHonors[j];
         }
     }
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut) {
+        if (i != ignore && !PLR_HoledOut(i) && !PLAYER(i)->playercut) {
             furthest = i;
             break;
         }
@@ -113,7 +113,7 @@ s32 GameModeStroke_GetHonors(int ignore) {
     farthestDist = 0.0f;
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut &&
+        if (i != ignore && !PLR_HoledOut(i) && !PLAYER(i)->playercut &&
             PLAYER(i)->ball.nLie != LIE_GREEN_e) {
             x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
             y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
@@ -128,7 +128,7 @@ s32 GameModeStroke_GetHonors(int ignore) {
         farthestDist = 0.0f;
         furthest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != ignore && !Player_IsHoled(i) && !PLAYER(i)->playercut) {
+            if (i != ignore && !PLR_HoledOut(i) && !PLAYER(i)->playercut) {
                 x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
                 y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
@@ -149,7 +149,7 @@ s32 GameModeStroke_GetHonors(int ignore) {
 u8 GameModeStroke_HoleFinished(int PlayerID, u8 predict) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (!Player_IsHoled(i) && !PLAYER(i)->playercut) {
+        if (!PLR_HoledOut(i) && !PLAYER(i)->playercut) {
             return 0;
         }
     }
@@ -198,11 +198,11 @@ static void GameModeStroke_EndGame(void) {
             return;
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (!Player_IsCPU(i)) {
+            if (!PLR_IsAIPlayer(i)) {
                 highest = -1;
                 playerscore = GM_GetPlayerRoundScore(i);
                 for (j = 0; j < gNumPlayersSetUp; j++) {
-                    if (i != j && Player_IsCPU(j)) {
+                    if (i != j && PLR_IsAIPlayer(j)) {
                         cpuscore = GM_GetPlayerRoundScore(j);
                         if (playerscore < cpuscore) {
                             rank = GM_Earnings_RateGolfer(j);

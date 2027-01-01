@@ -31,7 +31,7 @@ void REPLAY_Save(int nPlayer) {
     s32 nWeather;
 
     if (gSession.bReplay) return;
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         gReplayData.bShotSaved = 0;
         return;
     }
@@ -83,7 +83,7 @@ void REPLAY_Save(int nPlayer) {
     gReplayData.bShotSaved = 1;
 }
 
-// Gives the saved player this controller. Called after a tap-in, which is struck with CONTROLLER_CPU set
+// Gives the saved player this controller. Called after a tap-in, which is struck with PLR_CONTROLLER_AI_e set
 // and so leaves no shot saved: in play this does nothing.
 void REPLAY_ResetController(int nPlayer, int controller) {
     if (gReplayData.bShotSaved) {

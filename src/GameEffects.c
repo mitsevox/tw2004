@@ -81,7 +81,7 @@ void GameEffects_ResetGameEffectSettings(void) {
     gGameEffects.bBallHit = 0;
     gGameEffects.bPostGBLine = 0;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if (fn_8002E898_IsPad(gSession.nController[i])) {
+        if (PLR_IsLocalHumanController(gSession.nController[i])) {
             Input_vStopVibration(gSession.nController[i]);
         }
     }
@@ -207,7 +207,7 @@ void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason) {
         gSession.bReplay || gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
-    if (gGameEffects.bGameBreaker != 1 && !Player_IsCPU(nPlayer)) {
+    if (gGameEffects.bGameBreaker != 1 && !PLR_IsAIPlayer(nPlayer)) {
         if (nReason == 12) {
             if (GM_GetPlayerRoundStrokes(nPlayer) + 1
                 >= gSession.aCourseRecord[Game_GetCourse()].aRecord[0][0].nValue) {
@@ -387,7 +387,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
         gSession.bReplay || gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
-    if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && !Player_IsCPU(nPlayer) &&
+    if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && !PLR_IsAIPlayer(nPlayer) &&
         gGameEffects.bGameBreaker != 1) {
         GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].estimatedBall.vPos, v);
         v[1] = 0.0f;
@@ -524,7 +524,7 @@ static void GameEffects_RenderPredictedGB(void) {
     GameEffects_Vec3Sub(gPlayers[pGE->nPlayer].ball.vPos, gPlayers[pGE->nPlayer].estimatedBall.vPos, v);
     v[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(v));
-    if (!Player_IsCPU(gGameEffects.nPlayer)) {
+    if (!PLR_IsAIPlayer(gGameEffects.nPlayer)) {
         if (gPlayers[gGameEffects.nPlayer].type == SHOT_TYPE_PUTT_e) {
             if (fDist < 2.0f && !gGameEffects.bClosing) {
                 GameEffects_SetHalfTime(1, gGameEffects.nPlayer);
@@ -706,7 +706,7 @@ void GameEffects_UpdateGameEffects(int nPlayer) {
     if (gGameEffects.bRumble) {
         if (++gGameEffects.nRumbleFrames == 5) {
             gGameEffects.bRumble = 0;
-            if (fn_8002E898_IsPad(nController)) {
+            if (PLR_IsLocalHumanController(nController)) {
                 Input_vVibrateWave(nController, 0);
             }
         }
@@ -722,7 +722,7 @@ void GameEffects_VibrateControllerForHeartbeat(int nPlayer) {
         gGameEffects.nHeartbeats++;
         nController = gPlayers[nPlayer].Controller;
         if (!gGameEffects.bRumble) {
-            if (fn_8002E898_IsPad(nController)) {
+            if (PLR_IsLocalHumanController(nController)) {
                 Input_vVibrateWave(nController, 0xFF);
             }
             gGameEffects.bRumble = 1;

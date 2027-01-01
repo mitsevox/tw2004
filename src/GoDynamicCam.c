@@ -1265,7 +1265,7 @@ CameraSequence_t* DynamicCam_ChooseSequence(int ePlayerID, int startLie, int end
     scriptsFound = 0;
     currentScript = 0;
     defaultSeq = -1;
-    if (Player_OnTee(ePlayerID)) {
+    if (PLR_OnTee(ePlayerID)) {
         cameraStartLie = CAMLIE_TEE;
     } else {
         cameraStartLie = DynamicCam_BallLieToCameraLie(startLie, ePlayerID);
@@ -1355,7 +1355,7 @@ CameraSequence_t* DynamicCam_ChoosePreFlightSequence(int ePlayerID, int startLie
     scriptsFound = 0;
     currentScript = 0;
     defaultSeq = -1;
-    if (Player_OnTee(ePlayerID)) {
+    if (PLR_OnTee(ePlayerID)) {
         cameraStartLie = CAMLIE_TEE;
     } else {
         cameraStartLie = DynamicCam_BallLieToCameraLie(startLie, ePlayerID);
@@ -1644,14 +1644,14 @@ static u8 DynamicCam_MatchSeqShot(CameraSequence_t* seq, int ePlayerID, u8 allow
 }
 
 // The sequence suits who is playing, by its nPlayerType (CamSeqPlayerType): the replay
-// (gSession.bReplay) and whether ePlayerID is a CPU player (Player_IsCPU).
+// (gSession.bReplay) and whether ePlayerID is a CPU player (PLR_IsAIPlayer).
 static u8 DynamicCam_MatchPlayerType(CameraSequence_t* seq, int ePlayerID) {
     switch (seq->nPlayerType) {
     case CAMPLAYER_HUMAN:
-        if (!gSession.bReplay && !Player_IsCPU(ePlayerID)) return 1;
+        if (!gSession.bReplay && !PLR_IsAIPlayer(ePlayerID)) return 1;
         return 0;
     case CAMPLAYER_CPU:
-        if (!gSession.bReplay && Player_IsCPU(ePlayerID)) return 1;
+        if (!gSession.bReplay && PLR_IsAIPlayer(ePlayerID)) return 1;
         return 0;
     case CAMPLAYER_LIVE:
         if (gSession.bReplay) return 0;
@@ -1659,7 +1659,7 @@ static u8 DynamicCam_MatchPlayerType(CameraSequence_t* seq, int ePlayerID) {
     case CAMPLAYER_REPLAY:
         return gSession.bReplay != 0;
     case CAMPLAYER_REPLAY_OR_CPU:
-        if (gSession.bReplay || Player_IsCPU(ePlayerID)) return 1;
+        if (gSession.bReplay || PLR_IsAIPlayer(ePlayerID)) return 1;
         return 0;
     default:
         return 0;

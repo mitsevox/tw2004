@@ -82,7 +82,7 @@ static u8 GameModePractice_HoleFinished(int PlayerID, u8 predict) {
         return 1;
     }
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (!Player_IsHoled(i)) {
+        if (!PLR_HoledOut(i)) {
             return 0;
         }
     }

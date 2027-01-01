@@ -112,7 +112,7 @@ static void  SW_vGetClubDirection(int nPlayer, f32* pOut);
 static f32   SW_vCalculateMishitAngle(int nPlayer);
 static void  SW_vGetStrokeDirection(int nPlayer, f32* pOut);
 static f32   Math_Atan(f32 fTan);                     // atanf
-static void  SW_vImpactForController8(int nPlayer);
+static void  SW_vImpactForOnline(int nPlayer);
 static void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // a - b
 static void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // a + b
 static void  SW_vUIInit(int nPlayer);
@@ -221,12 +221,12 @@ void SW_vInitModule(void) {
     int i;
     gpSwing->fUnread2 = 40.0f;
     gpSwing->nUnread = 1;
-    gpSwing->fPutting      = Golfer_GetAttribute(&gPlayers[0], ATTR_PUTTING, ATTR_BASE);
-    gpSwing->fBallStriking = Golfer_GetAttribute(&gPlayers[0], ATTR_BALL_STRIKING, ATTR_BASE);
-    gpSwing->fApproach     = Golfer_GetAttribute(&gPlayers[0], ATTR_APPROACH, ATTR_BASE);
-    gpSwing->fRecovery     = Golfer_GetAttribute(&gPlayers[0], ATTR_RECOVERY, ATTR_BASE);
-    gpSwing->fSpin         = Golfer_GetAttribute(&gPlayers[0], ATTR_SPIN, ATTR_BASE);
-    gpSwing->fPower        = Golfer_GetAttribute(&gPlayers[0], ATTR_POWER, ATTR_BASE);
+    gpSwing->fPutting      = PLR_GetStat(&gPlayers[0], ATTR_PUTTING, ATTR_BASE);
+    gpSwing->fBallStriking = PLR_GetStat(&gPlayers[0], ATTR_BALL_STRIKING, ATTR_BASE);
+    gpSwing->fApproach     = PLR_GetStat(&gPlayers[0], ATTR_APPROACH, ATTR_BASE);
+    gpSwing->fRecovery     = PLR_GetStat(&gPlayers[0], ATTR_RECOVERY, ATTR_BASE);
+    gpSwing->fSpin         = PLR_GetStat(&gPlayers[0], ATTR_SPIN, ATTR_BASE);
+    gpSwing->fPower        = PLR_GetStat(&gPlayers[0], ATTR_POWER, ATTR_BASE);
     gpSwing->fDownSwingRed = gpSwing->fDownSwingGreen = gpSwing->fDownSwingBlue = 0.5f;
     gpSwing->fDownSwingAlpha = 0.05f;
     gpSwing->fBackSwingAlpha = 0.5f;
@@ -406,7 +406,7 @@ static u8 SW_vStateIdleSwing(int nPlayer) {
     u8*     pPad;
     u8      bCStick, bMain;     // each stick's y pulled back past 160 (pad bytes 1 and 3)
 
-    if (Controller_IsCPU(nController) || GM_GetModeType() == GM_Replay_mode) {
+    if (PLR_IsAIController(nController) || GM_GetModeType() == GM_Replay_mode) {
         gPlayers[nPlayer].swing.nState = 1;
         SW_vStateInitBackSwing(nPlayer);
         pChar->uFlags &= ~SKATIME_HELD;
@@ -482,7 +482,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         pObj->fBackswing = 0.0f;
     }
     fAnimTime = pObj->fAnimTime;
-    if (Controller_IsCPU(nController) || GM_GetModeType() == GM_Replay_mode) {
+    if (PLR_IsAIController(nController) || GM_GetModeType() == GM_Replay_mode) {
         f32 fFrac;
         EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
         if (Lessons_IsShortBackswingLesson()) {
@@ -700,7 +700,7 @@ static u8 SW_vStateDownSwing(int nPlayer) {
     if (pObj->pModel->pSkel != NULL) {
         pObj->pModel->pSkel->nShoulderFrames = 4;
     }
-    if (!Controller_IsCPU(nController) && GM_GetModeType() != GM_Replay_mode) {
+    if (!PLR_IsAIController(nController) && GM_GetModeType() != GM_Replay_mode) {
         int nDX, nDY;
         f32 fDist2;
         pPad   = SW_vGetStickInfo(nPlayer, nController);
@@ -720,10 +720,10 @@ static u8 SW_vStateDownSwing(int nPlayer) {
         SKEL_RelaxIK(pObj->pModel->pSkel);
         gPlayers[nPlayer].swing.nState = 5;
         SW_vImpact(nPlayer);
-        if (!Controller_IsCPU(nController) && gSession.bReplay == 0) {
+        if (!PLR_IsAIController(nController) && gSession.bReplay == 0) {
             gPlayers[nPlayer].swing.bCanSpin = 1;
         }
-        if (fn_8002E898_IsPad(nController) && gSession.bReplay == 0) {
+        if (PLR_IsLocalHumanController(nController) && gSession.bReplay == 0) {
             SW_vAdjustVibrationFromAttribute(nPlayer);
         }
         if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
@@ -735,9 +735,9 @@ static u8 SW_vStateDownSwing(int nPlayer) {
 }
 
 // Stop a player's rumble: the buzz and wave motors off, bVibrating and the countdown cleared.
-// Nothing for a player without a pad (controllers 0..7).
+// Nothing for a CPU or an online player.
 void SW_KillVibration(int nPlayer) {
-    if (fn_8002E868_HasPad(nPlayer)) {
+    if (PLR_IsLocalHumanPlayer(nPlayer)) {
         // fake match: an empty test, for the address of nVibrateCount before the calls
         if (gPlayers[nPlayer].swing.nVibrateCount) {
         } else {
@@ -751,7 +751,7 @@ void SW_KillVibration(int nPlayer) {
 
 // Count the mis-hit rumble down and stop it when it runs out.
 void SW_UpdateVibration(int nPlayer) {
-    if (fn_8002E868_HasPad(nPlayer)) {
+    if (PLR_IsLocalHumanPlayer(nPlayer)) {
         if (gPlayers[nPlayer].swing.bVibrating) {
             if (gPlayers[nPlayer].swing.nVibrateCount <= 0) {
                 SW_KillVibration(nPlayer);
@@ -776,7 +776,7 @@ static u8 SW_vStateThroughSwing(int nPlayer) {
 static u8 SW_vStatePostSwing(int nPlayer) {
     int nController = gPlayers[nPlayer].Controller;
     u8* pPad;
-    if (Player_IsCPU(nPlayer) || gSession.bReplay != 0) {
+    if (PLR_IsAIPlayer(nPlayer) || gSession.bReplay != 0) {
         return 0;
     }
     pPad = SW_vGetStickInfo(nPlayer, nController);
@@ -906,7 +906,7 @@ void SW_vUIUpdateIK(int nPlayer) {
     f32        vPos[3];
     f32        fT;
 
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         if (GM_GetModeType() != GM_Lessons_mode) return;
         if (GM_GetCurrentLesson() != 8) {
             switch (GM_GetCurrentLesson()) {
@@ -925,7 +925,7 @@ void SW_vUIUpdateIK(int nPlayer) {
     }
     if (pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) {
         pSw = &gPlayers[nPlayer].swing;
-        if (GM_GetModeType() == GM_Lessons_mode && Player_IsCPU(nPlayer)) {
+        if (GM_GetModeType() == GM_Lessons_mode && PLR_IsAIPlayer(nPlayer)) {
             if (GM_GetCurrentLesson() == 8) {
                 nStickX = 0;
             } else {
@@ -1011,7 +1011,7 @@ void SW_vUIRender3D(int nPlayer) {
     pObj  = gPlayers[nPlayer].pCharacterAnim;
     nView = gPlayers[nPlayer].viewControllerID[0];
     nGrip = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         if (GM_GetModeType() != GM_Lessons_mode) return;
         if (GM_GetCurrentLesson() != 8) {
             switch (GM_GetCurrentLesson()) {
@@ -1135,7 +1135,7 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
 
 // The ball is struck (from the downswing, a replayed swing, a tap-in or the green-watch roll). In
 // the replay mode (10) the recorded random seed and the first player's recorded swing data are
-// restored; otherwise a live shot runs Luck_TakePerfectShot and REPLAY_Save, a replayed one
+// restored; otherwise a live shot runs AICore_PhantomImpartKnowledge and REPLAY_Save, a replayed one
 // REPLAY_Play. Then the face vector (the first launch block), the mis-hit angle (zero for a CPU or
 // a perfect shot), the power (SW_vCalculateShotPower) and forgiveness; a putt from under 2.0
 // (targetDistance) goes dead straight. The second launch block follows, and the aim (the player's aim
@@ -1152,7 +1152,7 @@ void SW_vImpact(int nPlayer) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
         Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, sizeof(gPlayers[0].swing));
     } else if (gSession.bReplay == 0) {
-        Luck_TakePerfectShot(nPlayer);
+        AICore_PhantomImpartKnowledge(nPlayer);
         REPLAY_Save(nPlayer);
     } else {
         REPLAY_Play(nPlayer);
@@ -1162,7 +1162,7 @@ void SW_vImpact(int nPlayer) {
     nKind       = p->type;
     pBall       = &p->ball;
     SW_vGetClubDirection(nPlayer, gPlayers[nPlayer].clubDirection);
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
+    if (PLR_IsAIPlayer(nPlayer) || gPlayers[nPlayer].perfect) {
         gPlayers[nPlayer].swing.fMishitAngle = 0.0f;
     } else {
         gPlayers[nPlayer].swing.fMishitAngle = SW_vCalculateMishitAngle(nPlayer);
@@ -1177,8 +1177,8 @@ void SW_vImpact(int nPlayer) {
     }
     SW_vGetStrokeDirection(nPlayer, gPlayers[nPlayer].strokeDirection);
     gPlayers[nPlayer].swing.fHookSlice = gPlayers[nPlayer].clubDirection[0];
-    if (Player_IsController8(nPlayer)) {
-        SW_vImpactForController8(nPlayer);
+    if (PLR_IsOnlinePlayer(nPlayer)) {
+        SW_vImpactForOnline(nPlayer);
         nStance = p->stance;
         nClub       = p->club;
         nKind       = p->type;
@@ -1209,7 +1209,7 @@ void SW_vImpact(int nPlayer) {
 static void SW_vSetSwingStrength(int nPlayer) {
     f32  fPower = gPlayers[nPlayer].pCharacterAnim->fBackswing;
     f32  fPenalty;
-    if (!Player_IsCPU(nPlayer)) {
+    if (!PLR_IsAIPlayer(nPlayer)) {
         fPower = (f32)Math_Sqrt(fPower);
     }
     if (1.0f - fPower < 0.03f) {
@@ -1249,7 +1249,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
     int     nKind;
     f32     fThresh, fScale;
 
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
+    if (PLR_IsAIPlayer(nPlayer) || gPlayers[nPlayer].perfect) {
         fPower = gPlayers[nPlayer].strength;
         fPower *= EXPERT_StrengthMultiplier(nPlayer);
         if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e &&
@@ -1275,7 +1275,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
             *pPower = 1.0f;
         }
         fPower = *pPower * Physics_EstimatePuttPower(fDist);
-        Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
+        PLR_GetStat(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
         if (fPower < 0.1f) {
             fPower = 0.1f;
         }
@@ -1291,7 +1291,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
             f = *pPower;
         }
         fPower = SW_fPowerBoostAdjustment(nPlayer, f);
-        Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+        PLR_GetStat(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
         if (fPower < 0.1f) {
             fPower = 0.1f;
         }
@@ -1303,7 +1303,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
         fPower     = SW_fPowerBoostAdjustment(nPlayer, *pPower);
         nRowScale  = ROW_RECOVERY_PWR + 1;
         nRowThresh = ROW_RECOVERY_PWR;
-        nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+        nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
         break;
     default:
         if (gPlayers[nPlayer].ball.nLie == 6 || gPlayers[nPlayer].ball.nLie == 7 ||
@@ -1311,11 +1311,11 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
             gPlayers[nPlayer].ball.nLie == 4) {
             nRowScale  = ROW_RECOVERY_PWR + 1;
             nRowThresh = ROW_RECOVERY_PWR;
-            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
         } else {
             nRowScale  = ROW_DRIVING_PWR + 1;
             nRowThresh = ROW_DRIVING_PWR;
-            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
+            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
         }
         fPower = *pPower;
         fPower *= EXPERT_StrengthMultiplier(nPlayer);
@@ -1356,7 +1356,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
     f32     fTopY, fTopX, fCentreX, fDY;
     f32     fAngle, fSin, fCos, fK;
 
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
+    if (PLR_IsAIPlayer(nPlayer) || gPlayers[nPlayer].perfect) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;
@@ -1409,7 +1409,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
 // CPU or a perfect shot the planned shape's direction (EXPERT_SetAIStrokeDirection), for a human
 // straight, (0, 0, 1).
 static void SW_vGetStrokeDirection(int nPlayer, f32* pOut) {
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
+    if (PLR_IsAIPlayer(nPlayer) || gPlayers[nPlayer].perfect) {
         EXPERT_SetAIStrokeDirection(nPlayer, pOut);
     } else {
         pOut[0] = 0.0f;
@@ -1548,7 +1548,7 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
     int  nX, nY;
     f32  fMag;
 
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.options.bBoostEnabled == 0) return;
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
     nY   = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
@@ -1587,7 +1587,7 @@ void SW_vClearBoosts(int nPlayer) {
 // 0.011 at 110; per-player modifiers do not count). Level 0 adds nothing.
 static f32 SW_fPowerBoostAdjustment(int nPlayer, f32 fPower) {
     int nLevel;
-    int nBoost = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_POWER_BOOST, ATTR_BASE);
+    int nBoost = PLR_GetStat(&gPlayers[nPlayer], ATTR_POWER_BOOST, ATTR_BASE);
     nLevel = gPlayers[nPlayer].swing.nPowerBoost;
     if (nLevel > 0) {
         f32 fScale = TABLE_AT(ROW_BOOST, nBoost);
@@ -1641,7 +1641,7 @@ void SW_vCloseSpinWindow(int nPlayer) {
 static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
     int     nX, nY;
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.options.bSpinEnabled == 0) return;
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
     if (!(uButtons & Input_uiMap(0x20, 0))) return;
@@ -1681,7 +1681,7 @@ static void SW_vCalculateSpinFactor(int nPlayer) {
         pSw->fSideSpin = 0.0f;
         return;
     }
-    nSpin       = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_SPIN, ATTR_TOTAL);
+    nSpin       = PLR_GetStat(&gPlayers[nPlayer], ATTR_SPIN, ATTR_TOTAL);
     {
         f32 fX = (f32)(pSw->nSpinCtrlX - 128) * fInv;
         f32 fY = (f32)(pSw->nSpinCtrlY - 128) * fInv;
@@ -1701,7 +1701,7 @@ static void SW_vCalculateSpinFactor(int nPlayer) {
 // and BALL STRIKING (three rows by club) for the rest. A putt from under 2 units loses its miss
 // entirely. CPU and perfect shots are left alone.
 static void SW_vAdjustMishitFromAttribute(int nPlayer) {
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (gPlayers[nPlayer].perfect) return;
     {
     f32  fError = gPlayers[nPlayer].swing.fMishitAngle;
@@ -1714,13 +1714,13 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
         gPlayers[nPlayer].ball.nLie == 4) {
         nRowScale  = ROW_RECOVERY + 1;
         nRowThresh = ROW_RECOVERY;
-        nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+        nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
     } else {
         switch (gPlayers[nPlayer].type) {
         case SHOT_TYPE_PUTT_e:
             nRowScale  = ROW_PUTTING + 1;
             nRowThresh = ROW_PUTTING;
-            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
+            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
             if (gPlayers[nPlayer].targetDistance < 2.0f) {
                 gPlayers[nPlayer].swing.fMishitAngle = 0.0f;
                 return;
@@ -1729,46 +1729,46 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
         case SHOT_TYPE_CHIP_e:
             nRowScale  = ROW_APPROACH_B + 1;
             nRowThresh = ROW_APPROACH_B;
-            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
             break;
         case SHOT_TYPE_PITCH_e:
             nRowScale  = ROW_APPROACH_A + 1;
             nRowThresh = ROW_APPROACH_A;
-            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
             break;
         case SHOT_TYPE_FLOP_e:
         case SHOT_TYPE_UNUSED1_e:
         case SHOT_TYPE_UNUSED2_e:
             nRowScale  = ROW_RECOVERY + 1;
             nRowThresh = ROW_RECOVERY;
-            nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
             break;
         default:
             switch (gPlayers[nPlayer].club) {
             case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8:
                 nRowScale  = ROW_DRIVING + 1;
                 nRowThresh = ROW_DRIVING;
-                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
+                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
                 break;
             case 9: case 10: case 11: case 12:
                 nRowScale  = ROW_STRIKING_A + 1;
                 nRowThresh = ROW_STRIKING_A;
-                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             case 13: case 14: case 15: case 16:
                 nRowScale  = ROW_STRIKING_B + 1;
                 nRowThresh = ROW_STRIKING_B;
-                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24:
                 nRowScale  = ROW_STRIKING_C + 1;
                 nRowThresh = ROW_STRIKING_C;
-                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             default:
                 nRowScale  = ROW_STRIKING_C + 1;
                 nRowThresh = ROW_STRIKING_C;
-                nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             }
             break;
@@ -1793,19 +1793,19 @@ static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
     f32 fScale;
     switch (gPlayers[nPlayer].type) {
     case SHOT_TYPE_PUTT_e:
-        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
+        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
         break;
     case SHOT_TYPE_CHIP_e:
     case SHOT_TYPE_PITCH_e:
-        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
         break;
     case SHOT_TYPE_FLOP_e:
     case SHOT_TYPE_UNUSED1_e:
     case SHOT_TYPE_UNUSED2_e:
-        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
         break;
     default:
-        nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
         break;
     }
     fScale = TABLE_AT(ROW_RUMBLE, nAttr);
@@ -1923,8 +1923,7 @@ static f32 Math_Atan(f32 fTan) {
     return atan(fTan);
 }
 
-// Empty. SW_vImpact calls it only for a player on controller 8 (neither a pad nor the
-// CPU) and re-reads the player's club, trajectory and shot kind after it, so it presumably once set
-// them.
-static void SW_vImpactForController8(int nPlayer) {
+// Empty. SW_vImpact calls it only for an online player and re-reads the player's club, trajectory
+// and shot kind after it, so it presumably once set them.
+static void SW_vImpactForOnline(int nPlayer) {
 }

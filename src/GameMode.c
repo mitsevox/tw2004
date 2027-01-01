@@ -191,14 +191,14 @@ void GM_InitForHole(void) {
     }
 }
 
-// The end of a golfer's turn: the caddie stops, the mode is told (pfnEndGolferTurn), the golfer's
+// The end of a golfer's turn: the phantom stops, the mode is told (pfnEndGolferTurn), the golfer's
 // character sleeps, event 4, the button prompts hidden. When the mode says the hole is finished (or
 // GM_IsRoundForcedOver) it goes on to GM_EndOfGolferTurn_HoleFinished. Otherwise the golfer waits
 // (GS_WAIT): in speed golf (modes 6-8) only once holed, in mode 26 always, and when the mode lets
 // CPUs concede a CPU that GM_CheckForAIConcede picks concedes the hole instead.
 void GM_EndOfGolferTurn(int nPlayer) {
     u8 bWait;
-    Caddie_Stop();
+    AICore_ReleasePhantom();
     gpGame->pfnEndGolferTurn(nPlayer);
     Character_Sleep(gPlayers[nPlayer].pCharacterAnim);
     EVENT_Trigger(nPlayer, 4, 0, -1);
@@ -209,7 +209,7 @@ void GM_EndOfGolferTurn(int nPlayer) {
     }
     bWait = 0;
     if (GM_IsSpeedGolfMode()) {
-        if (Player_IsHoled(nPlayer)) {
+        if (PLR_HoledOut(nPlayer)) {
             bWait = 1;
         }
     } else if (GM_GetModeType() == GM_LongDriveRace_mode) {
@@ -315,7 +315,7 @@ static void GM_HoleFinished_GameNotFinished(int nPlayer) {
 static u8 GM_CheckForAIConcede(int nPlayer) {
     u8  bConcede = 0;
     int i;
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         if (gPlayers[nPlayer].ball.nLie != LIE_INCUP_e) {
             if (gPlayers[nPlayer].OBCount > 2) {
                 bConcede = 1;
@@ -498,7 +498,7 @@ void GM_PlayerTookShot(int nPlayer) {
     if (GM_CanPlayerTakeMulligan(nPlayer) && !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
         GUI_ToggleMulligan(1);
     }
-    if (!Player_IsCPU(nPlayer) && gSession.nSplitScreen == 0 && gpGame->bAllowReplays
+    if (!PLR_IsAIPlayer(nPlayer) && gSession.nSplitScreen == 0 && gpGame->bAllowReplays
         && gReplayData.bShotSaved) {
         GUI_ToggleReplay(1);
     }
@@ -956,7 +956,7 @@ void GM_MovePlayerToBall(int nPlayer) {
 // events 0x12-0x15; any of that, or the target's momentum moving, updates the golfer's emotion.
 void GM_CheckForShotChanges(int nPlayer) {
     u8 bChanged = 0;
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return;
     }
     if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_GREEN_MORPH) {
@@ -1087,7 +1087,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0))) {
             GUI_AdvancePostShotUI(nPlayer);
         }
-    } else if (Player_IsCPU(nPlayer) && !OnlineGolf_bIsOnlineGame()
+    } else if (PLR_IsAIPlayer(nPlayer) && !OnlineGolf_bIsOnlineGame()
                && Input_AnyPadPressed(Input_uiMap(0, 0))) {
         GUI_AdvancePostShotUI(nPlayer);
     }

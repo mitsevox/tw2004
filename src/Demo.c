@@ -43,11 +43,11 @@ void DEMO_Start(void) {
     gSession.nPaused = 0;
     gSession.nNumPlayers = 2;
     GM_SetModeType(GM_Stroke_mode);
-    gSession.nController[0] = CONTROLLER_CPU;
+    gSession.nController[0] = PLR_CONTROLLER_AI_e;
     gSession.nGolfer[0] = gDemoFirstGolfers[gDemoNextSetup];
     gSession.nTeeSet[0] = 2;
     gSession.aCharacterStyles[0].nShirt = 0;
-    gSession.nController[1] = CONTROLLER_CPU;
+    gSession.nController[1] = PLR_CONTROLLER_AI_e;
     gSession.nGolfer[1] = gDemoSecondGolfers[gDemoNextSetup];
     gSession.nTeeSet[1] = 2;
     gSession.aCharacterStyles[0].nShirt = 0;
@@ -65,7 +65,7 @@ void DEMO_Start(void) {
     gpGame->nPinSet[Game_CurHoleIndex()] = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         gSession.nNumPlayers = 1;
-        gSession.nController[0] = CONTROLLER_CPU;
+        gSession.nController[0] = PLR_CONTROLLER_AI_e;
         gSession.nTeeSet[0] = 2;
         gSession.aCharacterStyles[0].nShirt = 0;
         switch (gDemoNextSetup) {

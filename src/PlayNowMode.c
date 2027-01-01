@@ -251,7 +251,7 @@ void PlayNow_StartChallenge(void) {
     Session_SetNumberOfPlayers(gChallengeList[gCurChallenge].nOpponents + 1);
     if (gChallengeList[gCurChallenge].nOpponents > 0) {
         Session_SetGolfer(gChallengeList[gCurChallenge].aOpponent[0], 1);
-        gSession.nController[1] = CONTROLLER_CPU;
+        gSession.nController[1] = PLR_CONTROLLER_AI_e;
         gSession.nTeeSet[1] = gChallengeList[gCurChallenge].nTeeSet;
         gNumPlayersSetUp = 2;
         if (gSession.nGolfer[0] == gSession.nGolfer[1] &&
@@ -264,7 +264,7 @@ void PlayNow_StartChallenge(void) {
     }
     if (gChallengeList[gCurChallenge].nOpponents > 1) {
         Session_SetGolfer(gChallengeList[gCurChallenge].aOpponent[1], 2);
-        gSession.nController[2] = CONTROLLER_CPU;
+        gSession.nController[2] = PLR_CONTROLLER_AI_e;
         gSession.nTeeSet[2] = gChallengeList[gCurChallenge].nTeeSet;
         gNumPlayersSetUp = 3;
         if (gSession.nGolfer[0] == gSession.nGolfer[2] &&
@@ -277,7 +277,7 @@ void PlayNow_StartChallenge(void) {
     }
     if (gChallengeList[gCurChallenge].nOpponents > 2) {
         Session_SetGolfer(gChallengeList[gCurChallenge].aOpponent[2], 3);
-        gSession.nController[3] = CONTROLLER_CPU;
+        gSession.nController[3] = PLR_CONTROLLER_AI_e;
         gSession.nTeeSet[3] = gChallengeList[gCurChallenge].nTeeSet;
         gNumPlayersSetUp = 4;
         if (gSession.nGolfer[0] == gSession.nGolfer[3] &&

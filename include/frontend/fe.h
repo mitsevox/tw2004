@@ -31,7 +31,7 @@ LAYOUT_ASSERT(FEMovie, 0x108);
 typedef struct FEState {
     u8  aLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
     u8  aCPU[NUM_PLAYER_SLOTS]; // 0x005  per player slot: a CPU player (FE_vExitUI gives it
-                                //        CONTROLLER_CPU and no profile)
+                                //        PLR_CONTROLLER_AI_e and no profile)
     s8  aBackup[NUM_PLAYER_SLOTS]; // 0x00A  per player slot: its row in pProfileBackups (-1: none)
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by

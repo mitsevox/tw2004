@@ -3027,7 +3027,7 @@ u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot, Came
 u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, int nPlayer) {
     if (!CamScript_DoesScriptTrackGolfer(pShot)) return 0;
     if (gPlayers[nPlayer].club == 25) return 0;
-    if (Player_IsCPU(nPlayer)) return 1;
+    if (PLR_IsAIPlayer(nPlayer)) return 1;
     if (pScript->pShot != NULL && !CamScript_DoesScriptTrackBall(pScript->pShot)) return 1;
     if (GameEffects_IsDoubleTimeOn()) return 1;
     if (gPlayers[nPlayer].ball.fHeight < 5.0f && gPlayers[nPlayer].ball.vVel[1] < 0.0f) return 1;

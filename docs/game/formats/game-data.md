@@ -39,8 +39,9 @@ u16 header (0), then 34 records of 320 bytes (record i at `2 + i*320`):
     0x07E u8  misc[15]          0..4 each (all 0 for the created golfers); flags at 0x08D..
     0x096 u8  ?[8]
     0x09E u8  swapped[0xA8]     21 eight-byte values stored LITTLE-endian: the 'stat' handler
-                                (`Golfer_OnStatsLoaded`) byte-swaps them in place in 8-byte units
-                                (`Golfer_TableByteSwap`). Meaning unknown - f64s or u64s.
+                                (`GolferStats_StreamCallback`) byte-swaps them in place in 8-byte units
+                                (`GolferStats_ByteSwapClubNames`). The name codes of the golfer's clubs
+                                (`GolferData_t.aClubs` to the end).
 
 **Character files.** `Character_GetGolferModelID(player)` returns the byte at `gGolferTable + golfer*0x140 + 1`
 (the byte before each record's name, i.e. the last byte of the previous record in the file), and
@@ -97,16 +98,16 @@ the accessor below with indices 0,1,3,4,5,6,7,10,11 in this order, which fixes t
 
 In memory the whole file sits at `gGolferTable` (`0x801CB300`, 34 x 0x140), so a record's
 fields are at file offset + 2: block A at record+0x68, block B at +0x74, and the 0..4 bytes at
-+0x80 are per-attribute equipment tiers (`Golfer_TierBonus` clamps them to +0..+4 points).
-`gCurGolferRecord` (`0x801CB1C0`) is the created golfer being edited; `Golfer_TableSetup`
-copies it into slot 30 and, when a debug flag is set, writes 105 into all twelve attributes of
++0x80 are per-attribute equipment tiers (`GolferStats_GetBonusStatForModLevel` clamps them to +0..+4 points).
+`gCurGolferRecord` (`0x801CB1C0`) would hold a created golfer, but no code fills it; `GolferStats_PostLoad`
+would copy it into slot 30. When a debug flag is set, it writes 105 into all twelve attributes of
 every golfer (the "105%" string on the attribute screen is that cap).
 
-**The accessor.** `Golfer_GetAttribute(pPlayer, k, mode)` (`0x8002E15C`) returns for attribute k:
+**The accessor.** `PLR_GetStat(pPlayer, k, mode)` (`0x8002E15C`) returns for attribute k:
 
     mode 0  base:  block B[k] if (pPlayer->field_A08 == 9 && golfer index < 30 &&
                                   (GM_GetModeType() == GM_Laddered_mode || debug bit)) else block A[k];
-                   plus Golfer_TierBonus(tier[k])
+                   plus GolferStats_GetBonusStatForModLevel(tier[k])
     mode 1  modifiers only: the byte at pPlayer+0x148+k
     mode 2  both (the screen's "attributes / modifiers / total")
 

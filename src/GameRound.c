@@ -761,7 +761,7 @@ u8 GM_IsShotOverLimit(int nPlayer, int nStrokes) {
 // Whether a player may take a mulligan: humans only, the mode allows them, and in the
 // one-per-nine rule not already used.
 u8 GM_CanPlayerTakeMulligan(int nPlayer) {
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
     if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
@@ -956,7 +956,7 @@ void GM_SetupGolfer_IfAllWaiting(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) != GS_WAIT) {
             bBusy = 1;
-        } else if (gSession.nSplitScreen && !Player_IsHoled(i)) {
+        } else if (gSession.nSplitScreen && !PLR_HoledOut(i)) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
             bBusy = 1;
         }
@@ -1068,7 +1068,7 @@ void GM_SetupDefaultProfile(void) {
             bAny = 1;
         }
     }
-    if (!bAny && !Player_IsCPU(0)) {
+    if (!bAny && !PLR_IsAIPlayer(0)) {
         SaveProfile_InitSlot(0);
     }
 }

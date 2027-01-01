@@ -177,7 +177,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 41, GameAnalysis_CountTotalFairways(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 42, GameAnalysis_CountTotalGIRs(nPlayer, 0), pSetBits);
         _SetStateVecAndCondition(pValues, 6, pPlayer->pCharacterAnim->nSlot, pSetBits);
-        _SetStateVecAndCondition(pValues, 13, fn_8002E8E4(pPlayer->Controller), pSetBits);
+        _SetStateVecAndCondition(pValues, 13, PLR_IsHumanController(pPlayer->Controller), pSetBits);
         _SetStateVecAndCondition(pValues, 84, gSession.nGolfer[nPlayer] >= FIRST_CREATED_GOLFER, pSetBits);
         _SetStateVecAndCondition(pValues, 61, gSession.nGolfer[nPlayer], pSetBits);
         if (gSession.nNumPlayers == 2) {
@@ -189,15 +189,18 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
             }
         }
         // the attributes as signed bytes
-        _SetStateVecAndCondition(pValues, 68, (s16)Golfer_GetAttribute(pPlayer, 0, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 69, (s16)Golfer_GetAttribute(pPlayer, 1, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 70, (s16)Golfer_GetAttribute(pPlayer, 3, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 71, (s16)Golfer_GetAttribute(pPlayer, 4, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 72, (s16)Golfer_GetAttribute(pPlayer, 5, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 73, (s16)Golfer_GetAttribute(pPlayer, 6, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 74, (s16)Golfer_GetAttribute(pPlayer, 7, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 77, (s16)Golfer_GetAttribute(pPlayer, 10, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 78, (s16)Golfer_GetAttribute(pPlayer, 11, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 68, (s16)PLR_GetStat(pPlayer, ATTR_POWER, ATTR_TOTAL), pSetBits);
+        _SetStateVecAndCondition(pValues, 69, (s16)PLR_GetStat(pPlayer, ATTR_POWER_BOOST, ATTR_TOTAL),
+                                 pSetBits);
+        _SetStateVecAndCondition(pValues, 70, (s16)PLR_GetStat(pPlayer, ATTR_BALL_STRIKING, ATTR_TOTAL),
+                                 pSetBits);
+        _SetStateVecAndCondition(pValues, 71, (s16)PLR_GetStat(pPlayer, ATTR_DRIVING_ACCURACY, ATTR_TOTAL),
+                                 pSetBits);
+        _SetStateVecAndCondition(pValues, 72, (s16)PLR_GetStat(pPlayer, ATTR_APPROACH, ATTR_TOTAL), pSetBits);
+        _SetStateVecAndCondition(pValues, 73, (s16)PLR_GetStat(pPlayer, ATTR_PUTTING, ATTR_TOTAL), pSetBits);
+        _SetStateVecAndCondition(pValues, 74, (s16)PLR_GetStat(pPlayer, ATTR_RECOVERY, ATTR_TOTAL), pSetBits);
+        _SetStateVecAndCondition(pValues, 77, (s16)PLR_GetStat(pPlayer, ATTR_SPIN, ATTR_TOTAL), pSetBits);
+        _SetStateVecAndCondition(pValues, 78, (s16)PLR_GetStat(pPlayer, ATTR_LUCK, ATTR_TOTAL), pSetBits);
         _SetStateVecAndCondition(pValues, 93, GameModeBattle_GetClubLostOnLastHole(nPlayer), pSetBits);
     case SITDEV_EVENT_SHOT_SETUP:
     case SITDEV_EVENT_PRACTICE_SWING:

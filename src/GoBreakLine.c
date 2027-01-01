@@ -99,7 +99,7 @@ void BreakLine_Update(int nView) {
     fDist *= 36.0f;                     // yards to inches
     if (fDist <= 1.0f &&
         gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.nState == 0 &&
-        gPlayers[nPlayer].targetDistance < 75.0f && !Player_IsCPU(nPlayer) && gbBreakLineOn) {
+        gPlayers[nPlayer].targetDistance < 75.0f && !PLR_IsAIPlayer(nPlayer) && gbBreakLineOn) {
         if (!gpBreakLine->abSkip[nView]) {
             BreakLine_Render(nView);
             return;
@@ -336,13 +336,13 @@ void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide) {
         *pSide = 0.0f;
         return;
     }
-    nTip = Caddie_GetTip(nPlayer, vTip);
-    if (nTip == 0) {
+    nTip = AICore_PhantomPuttMe(nPlayer, vTip);
+    if (nTip == PUTT_TIP_NONE) {
         *pLong = -999.0f;
         *pSide = -999.0f;
         return;
     }
-    if (nTip == 2) {
+    if (nTip == PUTT_TIP_GAVE_UP) {
         *pLong = 999.0f;
         *pSide = 999.0f;
         return;

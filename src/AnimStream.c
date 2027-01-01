@@ -77,7 +77,7 @@ void AnimStream_Init(void) {
     }
     gpAnimStream->bOn = 1;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        if (gSession.nController[i] == 8) {
+        if (gSession.nController[i] == PLR_CONTROLLER_ONLINE_e) {
             gpAnimStream->bOn = 0;
         }
     }

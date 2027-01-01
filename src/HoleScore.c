@@ -230,7 +230,7 @@ u8 GameAnalysis_IsPuttForWin(int nPlayer) {
 // HighScoreRecords_GetEndOfShotRecord or, when that ball ends in the cup, by
 // HighScoreRecords_GetEndOfHoleRecord. 0 for a CPU player.
 u8 GameAnalysis_IsPredictedBallRecord(int nPlayer) {
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
     if (HighScoreRecords_GetEndOfShotRecord(nPlayer, &gPlayers[nPlayer].estimatedBall, 0, 1, 1) != 0) {
@@ -246,7 +246,7 @@ u8 GameAnalysis_IsPredictedBallRecord(int nPlayer) {
 // As GameAnalysis_IsPredictedBallRecord, for the earnings awards: Earnings_CheckShotAwards or, when
 // Player.estimatedBall ends in the cup, Earnings_CheckPuttAwards. 0 for a CPU player.
 u8 GameAnalysis_IsPredictedBallTrophy(int nPlayer) {
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
     if (Earnings_CheckShotAwards(nPlayer, &gPlayers[nPlayer].estimatedBall, 1) != 0) {
@@ -276,7 +276,7 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
     int i;
     Ball* pBall = &pPlayer->ball;
 
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
     if (HighScoreRecords_CheckRecordGameSetting(0) && !gpGame->bInPlayoff && Game_CurHoleIndex() == 17) {

@@ -946,7 +946,7 @@ void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
                 gSpeedGolfRunCamRumble[nPlayer]++;
             }
             if ((gSpeedGolfRunCamRumble[nPlayer] >= 2 || gSpeedGolfRunCamRumble[nPlayer] < 0)
-                && !Player_IsCPU(nPlayer)) {
+                && !PLR_IsAIPlayer(nPlayer)) {
                 Input_vVibrateBuzz(gPlayers[nPlayer].Controller, 0);
             }
             if (nClass != SURFCLASS_WATER_e) {
@@ -961,13 +961,13 @@ void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
                 }
                 if (gSpeedGolfRunCamBob[nPlayer] < 8.0f) {
                     pCam[1] += gSpeedGolfRunCamBob[nPlayer] / 16.0f;
-                    if (gSpeedGolfRunCamBob[nPlayer] < 3.0f && !Player_IsCPU(nPlayer)) {
+                    if (gSpeedGolfRunCamBob[nPlayer] < 3.0f && !PLR_IsAIPlayer(nPlayer)) {
                         gSpeedGolfRunCamRumble[nPlayer] = -1;
                     }
                 } else {
                     pCam[1] += 0.5f - (gSpeedGolfRunCamBob[nPlayer] - 8.0f) / 16.0f;
                     if (gSpeedGolfRunCamBob[nPlayer] > 14.0f && fStep > 0.1f
-                        && gSpeedGolfRunCamRumble[nPlayer] == -1 && !Player_IsCPU(nPlayer)) {
+                        && gSpeedGolfRunCamRumble[nPlayer] == -1 && !PLR_IsAIPlayer(nPlayer)) {
                         Input_vVibrateBuzz(gPlayers[nPlayer].Controller, 1);
                         gSpeedGolfRunCamRumble[nPlayer] = 0;
                     }
@@ -1541,7 +1541,7 @@ void GolfCamera_InitSwingCamera(View* pView, int nPlayer) {
             pView->nAlternateSwing = 0;
             pView->pSwingShot = pShot;
         }
-        if (!Player_IsCPU(nPlayer)) {
+        if (!PLR_IsAIPlayer(nPlayer)) {
             f32 fRise = gPlayers[nPlayer].targetPos[1] - gPlayers[nPlayer].Pos[1];
             if (fRise > 10.0f) {
                 pShot = GolfCamera_GetAlternateSwingCamera(4, nPlayer);
@@ -2095,7 +2095,7 @@ void GolfCamera_ProcessBallFlightCamera(View* pView, int nPlayer) {
         && ((!gGolfCamState->bGameBreakerCamPicked && GameEffects_IsPredictedGameBreakerOn())
             || ((pView->script.pShot == NULL || pView->script.fCamTime > pView->script.pShot->fLength)
                 && (pView->script.pNextShot == NULL || pView->pSwingShot != pView->script.pShot)))) {
-        if (gSession.bReplay || Player_IsCPU(nPlayer)) {
+        if (gSession.bReplay || PLR_IsAIPlayer(nPlayer)) {
             if (gPlayers[nPlayer].club == 25) {
                 pShot = StaticCam_ChooseScript(nPlayer, STATICCAM_EVENT_PUTT, 0, pView->script.pShot);
             } else if (gPlayers[nPlayer].ball.nState == 2) {
@@ -3780,7 +3780,7 @@ void GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer) {
         bSwingCam = 0;
     } else if (gPlayers[nPlayer].type != SHOT_TYPE_DRIVE_e) {
         bSwingCam = 0;
-    } else if (!CameraScript_IsDefaultSwingCam(pView->script.pShot, nPlayer, pCam) && Player_IsCPU(nPlayer)
+    } else if (!CameraScript_IsDefaultSwingCam(pView->script.pShot, nPlayer, pCam) && PLR_IsAIPlayer(nPlayer)
                && (gGolfCamState->nNextSpecialSwing[nPlayer] == 1
                    || gGolfCamState->nNextSpecialSwing[nPlayer] == 6
                    || gGolfCamState->nNextSpecialSwing[nPlayer] == 10

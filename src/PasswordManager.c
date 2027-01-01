@@ -409,7 +409,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 }
 
 // The created golfer of a new profile: available, model 0, last name "NoName", nickname "NA", the
-// bag 0x02A7FC44 and every attribute 10 (105 in the demo set-up, SESSION_DEMO_SETUP).
+// bag BAG_STANDARD and every attribute 10 (ATTR_DEMO_SETUP in the demo set-up).
 static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     int i;
 
@@ -419,11 +419,11 @@ static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     strcpy(pProfile->createdGolfer.lname, "NoName");
     strcpy(pProfile->createdGolfer.fname, "");
     strcpy(pProfile->createdGolfer.nname, "NA");
-    pProfile->createdGolfer.clubAvailable = 0x02A7FC44;
+    pProfile->createdGolfer.clubAvailable = BAG_STANDARD;
     for (i = 0; i < NUM_ATTRS; i++) {
         pProfile->createdGolfer.baseStats[i] = 10;
         if (gSession.uFlags & SESSION_DEMO_SETUP) {
-            pProfile->createdGolfer.baseStats[i] = 105;
+            pProfile->createdGolfer.baseStats[i] = ATTR_DEMO_SETUP;
         }
     }
 }

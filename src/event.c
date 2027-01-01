@@ -17,9 +17,9 @@ u32 gEventIdleSeconds;                      // seconds counted by EVENT_Idle (ev
 
 static void NextShotType(int nPlayer);
 static void EVENT_FirstBounceDefault(int nPlayer);
-static void EVENT_FirstBounceController8(int nPlayer);
+static void EVENT_FirstBounceOnline(int nPlayer);
 static void EVENT_BallStopDefault(int nPlayer);
-static void EVENT_BallStopController8(int nPlayer);
+static void EVENT_BallStopOnline(int nPlayer);
 static int  GameEffects_GetCurrentTriggerType(void);
 
 // At the start of a round (GO_vInitIG): zeroes the count of seconds EVENT_Idle (event 26) keeps.
@@ -355,7 +355,7 @@ static void EVENT_TopOfArc(int nPlayer, int nEvent, void* pData, int nArg) {
 
 // Event 29 (Ball.c: the ball's first bounce), only for the real ball (nArg 1): a commentary situation
 // event unless a lesson blocks it, camera event 3 for the player's view, emotion event 2
-// (fn_8006ACF8), then EVENT_FirstBounceController8 for a player on controller 8,
+// (fn_8006ACF8), then EVENT_FirstBounceOnline for an online player,
 // EVENT_FirstBounceDefault otherwise (both empty), and the spin asked for with the stick
 // (SW_vGetCurrentSpin) goes onto the ball (Physics_SetSpin), saved to the replay first unless a replay
 // is playing.
@@ -372,8 +372,8 @@ static void EVENT_FirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 3,
                                    nPlayer);
         fn_8006ACF8(nPlayer, 2);
-        if (Player_IsController8(nPlayer)) {
-            EVENT_FirstBounceController8(nPlayer);
+        if (PLR_IsOnlinePlayer(nPlayer)) {
+            EVENT_FirstBounceOnline(nPlayer);
         } else {
             EVENT_FirstBounceDefault(nPlayer);
         }
@@ -407,7 +407,7 @@ static void EVENT_LastBounceForSpinna(int nPlayer, int nEvent, void* pData, int 
 
 // Event 32 (Ball.c: the ball comes to rest), only for the real ball (nArg 1): Gaud_BallStopped,
 // a commentary situation event unless a lesson takes the event (a lesson judges the shot here),
-// then EVENT_BallStopController8 for a player on controller 8, EVENT_BallStopDefault otherwise
+// then EVENT_BallStopOnline for an online player, EVENT_BallStopDefault otherwise
 // (both empty).
 static void EVENT_BallStop(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
@@ -415,8 +415,8 @@ static void EVENT_BallStop(int nPlayer, int nEvent, void* pData, int nArg) {
         if (!Lessons_OnEvent(nPlayer, 32)) {
             SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BALL_STOP);
         }
-        if (Player_IsController8(nPlayer)) {
-            EVENT_BallStopController8(nPlayer);
+        if (PLR_IsOnlinePlayer(nPlayer)) {
+            EVENT_BallStopOnline(nPlayer);
         } else {
             EVENT_BallStopDefault(nPlayer);
         }
@@ -956,23 +956,20 @@ void GUI_ClubSelected(void) {
     GameMsg_Send(58);
 }
 
-// Empty. EVENT_FirstBounce calls it for a player not on controller 8
-// (EVENT_FirstBounceController8 otherwise).
+// Empty. EVENT_FirstBounce calls it for a player who is not online.
 static void EVENT_FirstBounceDefault(int nPlayer) {
 }
 
-// Empty. EVENT_FirstBounce calls it for a player on controller 8
-// (Player_IsController8).
-static void EVENT_FirstBounceController8(int nPlayer) {
+// Empty. EVENT_FirstBounce calls it for an online player.
+static void EVENT_FirstBounceOnline(int nPlayer) {
 }
 
-// Empty. EVENT_BallStop calls it for a player not on controller 8
-// (EVENT_BallStopController8 otherwise).
+// Empty. EVENT_BallStop calls it for a player who is not online.
 static void EVENT_BallStopDefault(int nPlayer) {
 }
 
-// Empty. EVENT_BallStop calls it for a player on controller 8 (Player_IsController8).
-static void EVENT_BallStopController8(int nPlayer) {
+// Empty. EVENT_BallStop calls it for an online player.
+static void EVENT_BallStopOnline(int nPlayer) {
 }
 
 // The reason the running GameBreaker started: the lowest of bits 0..23 set in gGameEffects.uFlags

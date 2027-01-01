@@ -65,7 +65,7 @@ u8 EXPERT_ClubAvailable(int nPlayer, int club, int type) {
         || GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         return gClubsForShotType[type][club];
     }
-    if (Controller_IsCPU(pPlayer->Controller)) {
+    if (PLR_IsAIController(pPlayer->Controller)) {
         if ((pPlayer->ball.nLie == LIE_SAND_HIGH_e || pPlayer->ball.nLie == LIE_SAND_MEDIUM_e
              || pPlayer->ball.nLie == LIE_SAND_DEEP_e)
             && club < CLUB_1IRON_e) {
@@ -236,7 +236,7 @@ f32 EXPERT_PlrClubDistance(int nPlayer, int type, int club) {
         return_value = Physics_EstimateShotDistance100(type, club);
         if (type == SHOT_TYPE_DRIVE_e || type == SHOT_TYPE_UNUSED2_e || type == SHOT_TYPE_PUNCH_e
             || type == SHOT_TYPE_UNUSED1_e) {
-            f32 power = (f32)Golfer_GetAttribute(pPlayer, ATTR_POWER, ATTR_TOTAL);
+            f32 power = (f32)PLR_GetStat(pPlayer, ATTR_POWER, ATTR_TOTAL);
 
             if (power < 100.0f) {
                 f32 diff = return_value - gClubDistPerPower[club] - gClubMinDist[club];
@@ -280,7 +280,7 @@ int EXPERT_ChooseClub(int nPlayer, int type, f32 distance, u8 longest) {
     } else {
         return_value = EXPERT_FindAnyClub(nPlayer, type);
         if (GM_GetModeType() == GM_SpeedGolfMatch_mode || GM_GetModeType() == GM_SpeedGolfPoints_mode
-            || GM_GetModeType() == GM_SpeedGolf_mode || Controller_IsCPU(pPlayer->Controller)) {
+            || GM_GetModeType() == GM_SpeedGolf_mode || PLR_IsAIController(pPlayer->Controller)) {
             distance /= Physics_GetLiePowerPercentage(&pPlayer->ball);
         }
         for (i = 0; i < CLUB_MAX_e; i++) {
@@ -416,7 +416,7 @@ void EXPERT_SetAIStrokeDirection(int nPlayer, f32* vec) {
 void EXPERT_SetStrokeDirection(int nPlayer, f32* normal) {
     Player* pPlayer = &gPlayers[nPlayer];
 
-    if (Controller_IsCPU(pPlayer->Controller)) {
+    if (PLR_IsAIController(pPlayer->Controller)) {
         EXPERT_SetAIStrokeDirection(nPlayer, normal);
     } else {
         normal[0] = 0.0f;
@@ -456,7 +456,7 @@ void EXPERT_AdjustTargetForClub(int nPlayer) {
         pPlayer->targetPos[2] = pPlayer->Pos[2] + fDZ;
         AICore_SetTarget(nPlayer, pPlayer->targetPos);
     } else if (pPlayer->targetDistance < distance) {
-        if (Controller_IsCPU(pPlayer->Controller)) return;
+        if (PLR_IsAIController(pPlayer->Controller)) return;
         if (pPlayer->club == CLUB_PUTTER_e) return;
         if (pPlayer->type == SHOT_TYPE_CHIP_e) return;
         sinp = sinf(pPlayer->direction);
@@ -512,7 +512,7 @@ u8 EXPERT_Perfect(int nPlayer) {
     if (Lessons_IsLucky(nPlayer)) {
         return 1;
     }
-    if (Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
+    if (PLR_IsAIPlayer(nPlayer) || gSession.nSplitScreen) {
         return 0;
     }
     uOdds = gLuckOdds[nPlayer];
@@ -522,7 +522,7 @@ u8 EXPERT_Perfect(int nPlayer) {
         uOdds >>= 1;
     }
     if (nPlayer >= PLR_1_e && nPlayer <= PLR_4_e) {
-        int nLuck = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_LUCK, ATTR_TOTAL);
+        int nLuck = PLR_GetStat(&gPlayers[nPlayer], ATTR_LUCK, ATTR_TOTAL);
 
         nLuck = nLuck < 0 ? 0 : (nLuck > 110 ? 110 : nLuck);
         uOdds -= uOdds * (nLuck >> 1) / 100;

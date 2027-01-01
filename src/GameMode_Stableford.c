@@ -42,7 +42,7 @@ void GameModeStableford_Init(void) {
 // A player is done with the hole once holed out, or after par + 1 strokes: the next one could only
 // make a double bogey, which scores no better than giving up. Nothing in the game ever cuts a player.
 static u8 GameModeStableford_PlayerDoneHole(int plr) {
-    if (!Player_IsHoled(plr) && !gPlayers[plr].playercut &&
+    if (!PLR_HoledOut(plr) && !gPlayers[plr].playercut &&
         gPlayers[plr].strokes[Game_CurHoleIndex()] < GM_GetCurrentHolePar() + 1) {
         return 0;
     }
@@ -115,7 +115,7 @@ static s32 GameModeStableford_GetHonors(int ignore) {
         }
     }
     for (j = 0; j < gNumPlayersSetUp; j++) {
-        if (ignore != currentTeeHonors[j] && Player_OnTee(currentTeeHonors[j]) &&
+        if (ignore != currentTeeHonors[j] && PLR_OnTee(currentTeeHonors[j]) &&
             !GameModeStableford_PlayerDoneHole(currentTeeHonors[j])) {
             return currentTeeHonors[j];
         }
@@ -203,7 +203,7 @@ static void GameModeStableford_EndHole(void) {
     currHole = Game_CurHoleIndex();
     par = GM_GetCurrentHolePar();
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (!Player_IsHoled(i)) {
+        if (!PLR_HoledOut(i)) {
             gPlayers[(u32)i].strokes[currHole] = par + 2;
         }
         delta = gPlayers[(u32)i].strokes[currHole] - par;
@@ -238,11 +238,11 @@ static void GameModeStableford_EndGame(void) {
             return;
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (!Player_IsCPU(i)) {
+            if (!PLR_IsAIPlayer(i)) {
                 highest = -1;
                 playerscore = GM_GetPlayerRoundScore(i);
                 for (j = 0; j < gNumPlayersSetUp; j++) {
-                    if (i != j && Player_IsCPU(j)) {
+                    if (i != j && PLR_IsAIPlayer(j)) {
                         cpuscore = GM_GetPlayerRoundScore(j);
                         if (playerscore < cpuscore) {
                             rank = GM_Earnings_RateGolfer(j);

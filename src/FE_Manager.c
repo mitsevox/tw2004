@@ -1310,7 +1310,7 @@ void FE_vExitUI(void) {
     }
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
         if (gFEState.aCPU[i]) {
-            gSession.nController[i] = CONTROLLER_CPU;
+            gSession.nController[i] = PLR_CONTROLLER_AI_e;
             gSession.uBag[i] = 0;
             gpSaveData[i].bActive = 0;
         } else if (gFEState.aLoaded[i]) {
@@ -1318,7 +1318,7 @@ void FE_vExitUI(void) {
             if (gSession.nGolfer[i] >= FIRST_CREATED_GOLFER) {
                 gSession.uBag[i] = gpSaveData[i].createdGolfer.clubAvailable;
             }
-        } else if (gSession.nController[i] == CONTROLLER_CPU) {
+        } else if (gSession.nController[i] == PLR_CONTROLLER_AI_e) {
             gpSaveData[i].bActive = 0;
         } else if (!gFEState.aLoaded[i]) {
             gpSaveData[i].bActive = 1;

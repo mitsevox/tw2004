@@ -235,7 +235,7 @@ static void GameMode12_EndGame(void) {
     if (GM_FullRoundOfGolf()) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             nMoney = 0;
-            if (!Player_IsCPU(i)) {
+            if (!PLR_IsAIPlayer(i)) {
                 for (nHole = 0; nHole < 18; nHole++) {
                     nMoney += PLAYER(i)->nHolePoints[nHole];
                 }

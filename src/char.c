@@ -3184,7 +3184,7 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
         return;
     }
     if (pChoices == NULL) {
-        nGolfer = Golfer_FindById(pChar->nGolferId);
+        nGolfer = GolferStats_GetStatIndexFromModelID(pChar->nGolferId);
         if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == 7) {
             nGolfer = 7;
         }

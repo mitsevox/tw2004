@@ -63,7 +63,7 @@ static u8 GameModeAlternateShot_TeamDone(int nTeam) {
         b = 1;
     }
     bDone = 0;
-    if (Player_IsHoled(a) || Player_IsHoled(b)) {
+    if (PLR_HoledOut(a) || PLR_HoledOut(b)) {
         bDone = 1;
     }
     return bDone;
@@ -112,7 +112,7 @@ static int GameModeAlternateShot_TeamBestPossibleScore(int nTeam) {
     } else {
         n = 9;
     }
-    if (Player_IsHoled(a)) {
+    if (PLR_HoledOut(a)) {
         n = n <= gPlayers[a].strokes[nHole] ? n : gPlayers[a].strokes[nHole];
     }
     return n;
@@ -194,7 +194,7 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
     // fake match: the tee-order loop reuses the hole counter h; a counter of its own gets another
     // register (h, t or w all match)
     for (h = 0; h < gNumPlayersSetUp; h++) {
-        if (nPlayer != aOrder[h] && Player_OnTee(aOrder[h]) && GameModeAlternateShot_PlayerHasTeamHonors(aOrder[h]) &&
+        if (nPlayer != aOrder[h] && PLR_OnTee(aOrder[h]) && GameModeAlternateShot_PlayerHasTeamHonors(aOrder[h]) &&
             !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(aOrder[h]))) {
             return aOrder[h];
         }
@@ -204,7 +204,7 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
     fBest = 0.0f;
     nBest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != nPlayer && !Player_IsHoled(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
+        if (i != nPlayer && !PLR_HoledOut(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
             !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(i)) && PLAYER(i)->ball.nLie != LIE_GREEN_e) {
             dx = PLAYER(i)->ball.vPos[0] - pCourse->pin[nPinSet].x;
             dz = PLAYER(i)->ball.vPos[2] - pCourse->pin[nPinSet].z;
@@ -219,7 +219,7 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
         fBest = 0.0f;
         nBest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != nPlayer && !Player_IsHoled(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
+            if (i != nPlayer && !PLR_HoledOut(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
                 !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(i))) {
                 dx = PLAYER(i)->ball.vPos[0] - pCourse->pin[nPinSet].x;
                 dz = PLAYER(i)->ball.vPos[2] - pCourse->pin[nPinSet].z;
@@ -436,7 +436,7 @@ static void GameModeAlternateShot_EndGame(void) {
             nMargin = gPlayers[2].matchwins - gPlayers[0].matchwins;
         }
         nMoney = GM_Earnings_GetStrokeWinningsTeam(nWinner, nLoser, nMargin, &nPrize);
-        if (Team_IsAllHuman(nWinner)) {
+        if (PLR_IsHumanTeam(nWinner)) {
             nFirst = 2;
             if (nWinner == 0) {
                 nFirst = 0;

@@ -708,7 +708,7 @@ typedef enum CharMorphState {
 // named here directly.
 typedef struct Character {
     s32   nIndex;               // 0x000  its entry in gCharacters (Character_Add)
-    s32   nPlayer;              // 0x004  the player it belongs to (Player_SetGolfer); 1000 for the
+    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer); 1000 for the
                                 //        characters SkeletalObject_FindObject finds by id
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from (SkeletalObject_StreamCallback);
                                 //        SkeletalObject_FindObject finds it by this
@@ -863,7 +863,7 @@ typedef struct Character {
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
     struct CharSkinSet* pClubSet; // 0x16D8  its clubs: six club skins, one per club class (SkinPart.c)
     s32   nUnreadPlayerOrder;   // 0x16DC  twice the players set up so far, in split screen 2
-                                //         (Player_SetGolfer); not read
+                                //         (PLR_CreatePlayer); not read
     s32   nStyle;               // 0x16E0  the animation style (Character_SetEmotion); at -1
                                 //         CharacterState_AddSKABlendData does nothing
     f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
@@ -911,7 +911,7 @@ typedef struct Character {
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
                                                 // body skin its render data; nothing sets it
 
-// The players' characters (gViewSlots): Player_SetGolfer takes the player's from here.
+// The players' characters (gViewSlots): PLR_CreatePlayer takes the player's from here.
 typedef struct ViewSlot {
     void*      unk0;            // 0x0
     Character* pChar;           // 0x4

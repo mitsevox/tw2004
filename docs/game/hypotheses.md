@@ -35,7 +35,7 @@ power) is what makes the tip miss.
 **Result:** **a search with a budget, exactly as refined.** The tip is the
 CPU's shot rehearsal (`AI_RehearseShot`) run on a copy of you in player slot 4: the real ball
 physics, randomness off, 0.2 s of ball time per frame (twelve real ticks), aim moved 45% of the
-miss each round until the simulated ball *stops within 1.8 in of the pin*. `Caddie_GetTip` gives up after 600 frames -
+miss each round until the simulated ball *stops within 1.8 in of the pin*. `AICore_PhantomPuttMe` gives up after 600 frames -
 ten seconds - and that is "unavailable". Systematic, not random: it solves for stopping at the
 hole rather than dropping, assuming a perfect stroke.
 
@@ -129,14 +129,14 @@ POWER BOOST, DRIVING ACCURACY, BALL STRIKING, APPROACH, PUTTING, RECOVERY, SPIN,
 menu adds three hidden ones, **AGGRESSION, IQ, SPEED**, and the attribute screen's own reads
 confirm the column order. Every golfer record has all twelve, including the created golfers.
 
-All reads go through one accessor, `Golfer_GetAttribute(pPlayer, k, mode)`, and the 87 call
+All reads go through one accessor, `PLR_GetStat(pPlayer, k, mode)`, and the 87 call
 sites are mapped in [`formats/game-data.md`](formats/game-data.md). What that map says so far:
 
 - **AGGRESSION and IQ are read by exactly two functions** (`0x8002AA74`, `0x8002C2DC`), which
   also sample POWER / STRIKING / APPROACH / PUTTING / RECOVERY twice each. `Swing.c` never
   reads them. That is the AI's shot logic or nothing is; reading it settles hypothesis 2 too.
 - **The pros have a second attribute block**, used instead of the first when the player is
-  CPU-controlled (`Player_IsCPU`, `field_A08 == 9`, the same test the AI code gates on) and the
+  CPU-controlled (`PLR_IsAIPlayer`, `field_A08 == 9`, the same test the AI code gates on) and the
   game mode is 4. It is flatter and mostly lower. So in that mode a CPU pro plays with different
   numbers than the same pro played by a human.
 - LUCK is read in three places outside the swing (two in the `UKernel.c` region), consistent
@@ -168,7 +168,7 @@ path back and its path through, with a random +-15 (of +-128) added to both x sa
 up to ~1.7 degrees of wobble on a full shot, ~0.25 on a putt, before forgiveness. The one
 random term in the human swing; not attribute-scaled.
 
-**Update (the lucky event itself, `Luck_TakePerfectShot` in C):** the "lucky event" is not a
+**Update (the lucky event itself, `AICore_PhantomImpartKnowledge` in C):** the "lucky event" is not a
 bounce. When the roll succeeds the game runs the CPU's shot rehearsal on a copy of you, aimed
 at the pin, while you set up; at launch, if your club is within two of the rehearsed one, the
 shot kind matches and your aim is within 5 degrees, **your shot is replaced by the rehearsed

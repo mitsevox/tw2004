@@ -953,7 +953,7 @@ config.libs = [
             Object(Matching, "ai_brain.c"),
             Object(Matching, "AI_Core.c"),
             Object(Matching, "Expert.c"),
-            Object(Matching, "Code8002DB80.c"),
+            Object(Matching, "GamePlayer.c"),
             Object(Matching, "globals.c"),
             Object(Matching, "GoRenderSurface.c"),
             Object(Matching, "LLPict_Gc.c"),

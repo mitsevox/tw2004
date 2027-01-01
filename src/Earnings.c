@@ -195,11 +195,11 @@ s32 GM_Earnings_TournamentPayout(int nTotal, int n, int nRow) {
 void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney) {
     int nProfile;
 
-    if (nPlayer >= NUM_PLAYER_SLOTS || nPlayer == CADDIE_SLOT) return;
-    if (Player_IsCPU(nPlayer)) return;
+    if (nPlayer >= NUM_PLAYER_SLOTS || nPlayer == PHANTOM_SLOT) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
     nProfile = gPlayers[nPlayer].PlayerID;
-    if (nProfile >= NUM_PLAYER_SLOTS || nProfile == CADDIE_SLOT) return;
+    if (nProfile >= NUM_PLAYER_SLOTS || nProfile == PHANTOM_SLOT) return;
     if (gpSaveData[nProfile].bActive != 1) return;
     if (pMoney != NULL) {
         gPlayers[nPlayer].money.nBase += pMoney->nBase;
@@ -227,7 +227,7 @@ int GM_Earnings_GetStrokeWinnings(int nWinner, int nLoser, int nMargin, int* pPr
     int nRating;
 
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    if (Player_IsCPU(nWinner) || !Player_IsCPU(nLoser)) return 0;
+    if (PLR_IsAIPlayer(nWinner) || !PLR_IsAIPlayer(nLoser)) return 0;
     nRating = GM_Earnings_RateGolfer(nLoser);
     if (nMargin > 5) {
         nMargin = 5;
@@ -253,7 +253,7 @@ int GM_Earnings_GetStrokeWinningsTeam(int nWinner, int nLoser, int nMargin, int*
     int nTotal;
 
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    if (Team_IsAllCPU(nWinner) || !Team_IsAllCPU(nLoser)) return 0;
+    if (PLR_IsAITeam(nWinner) || !PLR_IsAITeam(nLoser)) return 0;
     if (nLoser == 0) {
         nFirst = 0;
         nSecond = 1;
@@ -391,7 +391,7 @@ int GM_Earnings_RateGolfer(int nPlayer) {
     int nRating;
 
     nRating = UserInfo_GetNumLadderEventsWon(gPlayers[nPlayer].PlayerID);
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return gPlayers[nPlayer].data.earningsRating;
     }
     return GM_Earnings_CapRating(nRating);
@@ -451,7 +451,7 @@ void GM_Earnings_PayShotGoals(int nPlayer) {
     gpGame->pfnCheckShotAwards(nPlayer);
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     HighScoreRecords_GetEndOfShotRecord(nPlayer, &gPlayers[nPlayer].ball, 1, 0, 0);
     for (i = 0; i < gNumRecordHits; i++) {
         nKind = gShotRecordResults[i];
@@ -508,7 +508,7 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     HighScoreRecords_GetEndOfHoleRecord(nPlayer, &gPlayers[nPlayer].ball, 1, 0, 0);
     for (i = 0; i < gNumRecordHits; i++) {
         nKind = gPuttRecordResults[i];
@@ -584,7 +584,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (!bRoundOver) {
         HighScoreRecords_GetEndOfGameRecord(nPlayer, 1, 0, 0);
         for (i = 0; i < gNumRecordHits; i++) {
@@ -692,7 +692,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
     gNumPrizes = 0;
     gNumAwards = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return;
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Lessons_IsRunning()) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
@@ -865,7 +865,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     gNumPrizes = 0;
     gNumAwards = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return;
-    if (Player_IsCPU(nPlayer)) return;
+    if (PLR_IsAIPlayer(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
@@ -1659,7 +1659,7 @@ int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTr
 // off. The shot, putt and hole goal checks (GM_Earnings_CheckShotGoals, GM_Earnings_CheckPuttGoals,
 // GM_Earnings_CheckHoleGoals) stop without it.
 static u8 GM_Earnings_AwardShotBonusToUser(int nPlayer) {
-    if (Player_IsCPU(nPlayer)) return 0;
+    if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     return 1;
@@ -1720,7 +1720,7 @@ s32 Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b) {
 static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (nAward == 39) return 0;
-    if (Player_IsCPU(nPlayer)) return 0;
+    if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     return gpSaveData[gPlayers[nPlayer].PlayerID].aAward[nAward].bWon != 1;
 }
@@ -1729,7 +1729,7 @@ static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
 // with nothing changed, for a CPU player, a player without an active profile or with mulligans on.
 u8 GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    if (Player_IsCPU(nPlayer)) return 0;
+    if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     if (pAward->bWon) return 0;
     pAward->bWon = 1;
@@ -1762,7 +1762,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
 
     gNumRecordHits = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
-    if (Player_IsCPU(nPlayer)) return 0;
+    if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
         == GM_LongDriveRace_mode) return 0;
@@ -1819,7 +1819,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
 
     gNumRecordHits = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
-    if (Player_IsCPU(nPlayer)) return 0;
+    if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
         == GM_LongDriveRace_mode) return 0;
@@ -1873,7 +1873,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
 
     gNumRecordHits = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
-    if (Player_IsCPU(nPlayer)) return 0;
+    if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     nProfile = gPlayers[nPlayer].PlayerID;

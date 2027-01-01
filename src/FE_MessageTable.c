@@ -1279,14 +1279,14 @@ static void GM_vGetNumPlayers(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.nNumPlayers;
 }
 
-// Front-end message 22: player pArgs[0] uses controller pArgs[1]. -1 and 9 give 9 (CONTROLLER_CPU);
+// Front-end message 22: player pArgs[0] uses controller pArgs[1]. -1 stands for the CPU;
 // a real controller is also marked in gUIState.abAssigned.
 static void GM_vSetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
     s32 nController;
 
     nController = pArgs[1].i;
-    if (nController == -1 || nController == CONTROLLER_CPU) {
-        gSession.nController[pArgs[0].i] = CONTROLLER_CPU;
+    if (nController == -1 || nController == PLR_CONTROLLER_AI_e) {
+        gSession.nController[pArgs[0].i] = PLR_CONTROLLER_AI_e;
         return;
     }
     gSession.nController[pArgs[0].i] = nController;
@@ -1546,13 +1546,13 @@ static void GM_vIsGolferAvailable(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (s8)FE_spGetGolfer(pArgs[0].i)->available;
 }
 
-// Front-end message 48: whether controller pArgs[0] is plugged in (gUIState.abPluggedIn); 9
-// (CONTROLLER_CPU) always answers 1.
+// Front-end message 48: whether controller pArgs[0] is plugged in (gUIState.abPluggedIn). The
+// CPU's always is.
 static void GM_vIsControllerPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
     s32 n;
 
     n = pArgs[0].i;
-    if (n == 9) {
+    if (n == PLR_CONTROLLER_AI_e) {
         pResult->i = 1;
         return;
     }
@@ -3399,8 +3399,8 @@ static void GM_vIsCharacterHidden(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpCrAPState->bHidden;
 }
 
-// Front-end message 190: the controller player pArgs[0] uses (gSession.nController; 9 is
-// CONTROLLER_CPU), as GM_vSetPlayerController sets it.
+// Front-end message 190: the controller player pArgs[0] uses (gSession.nController, a
+// PlayerCtrl_t), as GM_vSetPlayerController sets it.
 static void GM_vGetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.nController[pArgs[0].i];
 }
@@ -3823,7 +3823,7 @@ retry:
 }
 
 // Front-end message 229: player slot pArgs[0] is a CPU player (pArgs[1] nonzero) or not
-// (gFEState.aCPU; the players' setup, FE_vExitUI, gives a CPU player CONTROLLER_CPU and no
+// (gFEState.aCPU; the players' setup, FE_vExitUI, gives a CPU player PLR_CONTROLLER_AI_e and no
 // profile). Message 230 reads it back.
 static void GM_vSetPlayerIsCPU(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aCPU[pArgs[0].i] = pArgs[1].i;
@@ -5125,13 +5125,13 @@ static void GM_vFEMessage340_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 341: gives player pArgs[0] its golfer's clubs (gSession.uBag, a bit per club):
-// a created golfer's own bag (GolferData_t.clubAvailable), any other golfer the default bag 0x02A7FC44.
+// a created golfer's own bag (GolferData_t.clubAvailable), any other golfer BAG_STANDARD.
 static void GM_vSetPlayerBag(MsgArg* pArgs, MsgArg* pResult) {
     s32 nPlayer = pArgs[0].i;
     GolferData_t* pRecord = FE_spGetGolfer(gSession.nGolfer[nPlayer]);
 
     if (gSession.nGolfer[nPlayer] < FIRST_CREATED_GOLFER) {
-        gSession.uBag[nPlayer] = 0x02A7FC44;
+        gSession.uBag[nPlayer] = BAG_STANDARD;
         return;
     }
     gSession.uBag[nPlayer] = pRecord->clubAvailable;

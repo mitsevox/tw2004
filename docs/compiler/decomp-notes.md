@@ -155,8 +155,8 @@ The fixes that come up most often. Each points to its full entry below.
 
 - **[verified] Two tests on players n and n + 1 can be a two-pass loop.** When the second
   address is `off + 0xEF8` added to the first, the source was `for (i = 0; i < 2; i++)` with an
-  `s32 i` (unrolled); `int i` recomputes `(n + 1) * 0xEF8` (91.5%). Golfer `Team_IsAllCPU`,
-  `Team_IsAllHuman`: 78.95% -> 100.
+  `s32 i` (unrolled); `int i` recomputes `(n + 1) * 0xEF8` (91.5%). Golfer `PLR_IsAITeam`,
+  `PLR_IsHumanTeam`: 78.95% -> 100.
 - **[verified] CodeWarrior -O4,p loop shapes.** A byte/halfword copy loop written as
   `while (n > 7) { eight explicit copies through temporaries; p += 8; n -= 8; }` followed by
   `while (n--) *d++ = *s++;` comes out as: count = n >> 3 into `mtctr`, the block unrolled 2x with
@@ -173,7 +173,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Runs of identical stores are unrolled loops.** CW at -O4 fully unrolls small
   constant-count loops (10 link checks, 12 attribute stores, 19 flag bytes - the last as 18
   stores plus a one-iteration remainder loop) and unrolls a 34-iteration loop by two. Writing
-  the loop, not the stores, is what matches (`AI_TargetsLoad`, `Golfer_TableSetup` exact).
+  the loop, not the stores, is what matches (`AI_TargetsLoad`, `GolferStats_PostLoad` exact).
 - **[verified] `while (i < N) a[i++] = v;` and `for` unroll differently.** Clearing an 18-entry
   array (GameMode2 `fn_800F8B08`), the `while (h < 18)` form unrolls by 9 and the `for` form by
   6; count the stores per iteration to tell which one EA wrote. Likewise a five-player reset in GameMode16
@@ -478,7 +478,7 @@ The fixes that come up most often. Each points to its full entry below.
   for (...; p++)` gives `addi r0, r3, gTable@l; mr r31, r0` for the pointer; `gTable[i].x` in the
   loop body (CW strength-reduces it to the same walking pointer) gives the original's direct
   `addi r31, r3, gTable@l`. Two functions went 93/95 -> 100 (`AI_TargetsClear`,
-  `Golfer_TableByteSwap`). A local set at the top of each iteration, `pSlot = &gTable[i];`, is
+  `GolferStats_ByteSwapClubNames`). A local set at the top of each iteration, `pSlot = &gTable[i];`, is
   as good as indexing and gives the same direct `addi` (skalib `AnimLib_FreeCopies`, 96.0 -> 100;
   fully indexed was worse there).
 - **[verified] A loop over the players with a separate base and offset register** (`addi rB,
@@ -717,7 +717,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
   store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, BallGlow BallGlow_Draw). Check before
   adding parameters.
-- **[verified] A caller's `extsb` on a result means the callee returns `s8`** (Caddie_GetTip); a `u16`
+- **[verified] A caller's `extsb` on a result means the callee returns `s8`** (AICore_PhantomPuttMe); a `u16`
   parameter fed `(s16)(s8)f()` gives `extsb; clrlwi 16`.
 - **[verified] `static const` locals for constant struct arguments** load just before each call where
   initialised locals load at entry; pass a global struct field by value directly, not through a local
@@ -812,9 +812,9 @@ The fixes that come up most often. Each points to its full entry below.
   with the extra value when the case is there.
 
 - **[verified] A byte test compiled `cmplwi; beq body; b end` is the last term of an or-chain of
-  early exits**, not a switch: `if (a && b || Player_IsCPU(n) || gSession.nSplitScreen) return;`.
+  early exits**, not a switch: `if (a && b || PLR_IsAIPlayer(n) || gSession.nSplitScreen) return;`.
   A `(u32)` switch gives the branch shape with `cmpwi`; the or-chain gives the original's
-  `cmplwi` (Golfer `Caddie_Update` 99.03% -> 100, `Caddie_Start` 97.86% -> 100).
+  `cmplwi` (Golfer `AICore_PhantomThink` 99.03% -> 100, `AICore_CreatePhantom` 97.86% -> 100).
 - **[verified] An explicit `case 1: break;` leaves a second unconditional branch after the
   dispatch** (`b end; b end`); `default:` in any position does not (GameMode8 `SpeedGolf_RunUpdate`).
 - **[verified] Loop early exits: `for (...) { if (a[h] != 1) break; n++; }`** gives the
@@ -1195,7 +1195,7 @@ Which lever first, by symptom (each has its entry below):
   neighbours, ties to the last in vreg order) and coalesced (phantom) neighbours.
 - **[verified] After a spill, a copy blocked from coalescing in pass 1 can coalesce in pass 2 and
   become a permanent extra neighbour**: Golfer AI_ChooseTarget, a separate local for the governing
-  attribute (`nA = EXPERT_AccuracyType(..); nSkill = Golfer_GetAttribute(p, nA, ..)`), 18 wrong
+  attribute (`nA = EXPERT_AccuracyType(..); nSkill = PLR_GetStat(p, nA, ..)`), 18 wrong
   registers -> 9, 98.66 -> 99.56.
 - **[verified] Locals declared after a crowded variable leave the graph first and lower its
   remaining-neighbour count**: CameraScript_LagAimMarker's fMin had 33 (limit 31 for FPRs); the

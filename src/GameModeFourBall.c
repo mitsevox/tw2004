@@ -64,15 +64,15 @@ static u8 GameModeFourBall_TeamDone(int nTeam) {
         b = 1;
     }
     bDone = 0;
-    if ((Player_IsHoled(a) && gPlayers[a].strokes[nHole] <= gPlayers[b].strokes[nHole] + 1) ||
-        (Player_IsHoled(b) && gPlayers[b].strokes[nHole] <= gPlayers[a].strokes[nHole] + 1)) {
+    if ((PLR_HoledOut(a) && gPlayers[a].strokes[nHole] <= gPlayers[b].strokes[nHole] + 1) ||
+        (PLR_HoledOut(b) && gPlayers[b].strokes[nHole] <= gPlayers[a].strokes[nHole] + 1)) {
         bDone = 1;
     }
     return bDone;
 }
 
 // Whether team nTeam has conceded the current hole: both partners' balls are in the cup
-// (Player_IsHoled) with the golfer state GS_CONCEDED (Player_IsHoledNotState23 false).
+// (PLR_HoledOut) with the golfer state GS_CONCEDED (PLR_HoledOutNotConceded false).
 static u8 GameModeFourBall_TeamConceded(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int bConceded;
@@ -87,8 +87,8 @@ static u8 GameModeFourBall_TeamConceded(int nTeam) {
         b = 1;
     }
     bConceded = 0;
-    if (Player_IsHoled(a) && !Player_IsHoledNotState23(a) &&
-        Player_IsHoled(b) && !Player_IsHoledNotState23(b)) {
+    if (PLR_HoledOut(a) && !PLR_HoledOutNotConceded(a) &&
+        PLR_HoledOut(b) && !PLR_HoledOutNotConceded(b)) {
         bConceded = 1;
     }
     return bConceded;
@@ -132,10 +132,10 @@ static int GameModeFourBall_TeamBestPossibleScore(int nTeam) {
         n = 9;
     }
     nBest = n <= gPlayers[b].strokes[nHole] + 1 ? n : gPlayers[b].strokes[nHole] + 1;
-    if (Player_IsHoled(a)) {
+    if (PLR_HoledOut(a)) {
         nBest = nBest <= gPlayers[a].strokes[nHole] ? nBest : gPlayers[a].strokes[nHole];
     }
-    if (Player_IsHoled(b)) {
+    if (PLR_HoledOut(b)) {
         nBest = nBest <= gPlayers[b].strokes[nHole] ? nBest : gPlayers[b].strokes[nHole];
     }
     return nBest;
@@ -219,7 +219,7 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
         }
     }
     for (j = 0; j < gNumPlayersSetUp; j++) {
-        if (nPlayer != aOrder[j] && Player_OnTee(aOrder[j]) &&
+        if (nPlayer != aOrder[j] && PLR_OnTee(aOrder[j]) &&
             !GameModeFourBall_TeamDone(GameModeFourBall_GetPlayerTeam(aOrder[j]))) {
             return aOrder[j];
         }
@@ -229,7 +229,7 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
     fBest = 0.0f;
     nBest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != nPlayer && !Player_IsHoled(i) &&
+        if (i != nPlayer && !PLR_HoledOut(i) &&
             !GameModeFourBall_TeamDone(GameModeFourBall_GetPlayerTeam(i)) &&
             PLAYER(i)->ball.nLie != LIE_GREEN_e) {
             dx = PLAYER(i)->ball.vPos[0] - pCourse->pin[nPinSet].x;
@@ -245,7 +245,7 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
         fBest = 0.0f;
         nBest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != nPlayer && !Player_IsHoled(i) &&
+            if (i != nPlayer && !PLR_HoledOut(i) &&
                 !GameModeFourBall_TeamDone(GameModeFourBall_GetPlayerTeam(i))) {
                 dx = PLAYER(i)->ball.vPos[0] - pCourse->pin[nPinSet].x;
                 dz = PLAYER(i)->ball.vPos[2] - pCourse->pin[nPinSet].z;
@@ -467,7 +467,7 @@ static void GameModeFourBall_EndGame(void) {
             nMargin = gPlayers[2].matchwins - gPlayers[0].matchwins;
         }
         nMoney = GM_Earnings_GetStrokeWinningsTeam(nWinner, nLoser, nMargin, &nPrize);
-        if (Team_IsAllHuman(nWinner)) {
+        if (PLR_IsHumanTeam(nWinner)) {
             nFirst = 2;
             if (nWinner == 0) {
                 nFirst = 0;

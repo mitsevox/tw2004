@@ -291,7 +291,7 @@ static void HoleContest_RankResults(void) {
                 }
             }
             if (nBest != PLAYER_NONE) {
-                if (Player_IsCPU(nBest)) {
+                if (PLR_IsAIPlayer(nBest)) {
                     if (strcmp(gPlayers[nBest].data.nname, "NA") != 0) {
                         strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].data.nname);
                     } else {
@@ -316,7 +316,7 @@ static void HoleContest_RankResults(void) {
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (gHoleContestPlayerResult[(u32)i] == -1.0f) {
-                if (Player_IsCPU(i)) {
+                if (PLR_IsAIPlayer(i)) {
                     if (strcmp(gPlayers[(u32)i].data.nname, "NA") != 0) {
                         strcpy(gHoleContestPlaceName[nRank], gPlayers[(u32)i].data.nname);
                     } else {
@@ -349,7 +349,7 @@ static void HoleContest_RankResults(void) {
                 }
             }
             if (nBest != PLAYER_NONE) {
-                if (Player_IsCPU(nBest)) {
+                if (PLR_IsAIPlayer(nBest)) {
                     if (strcmp(gPlayers[nBest].data.nname, "NA") != 0) {
                         strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].data.nname);
                     } else {
@@ -374,7 +374,7 @@ static void HoleContest_RankResults(void) {
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (gHoleContestPlayerResult[(u32)i] == -1.0f) {
-                if (Player_IsCPU(i)) {
+                if (PLR_IsAIPlayer(i)) {
                     if (strcmp(gPlayers[(u32)i].data.nname, "NA") != 0) {
                         strcpy(gHoleContestPlaceName[nRank], gPlayers[(u32)i].data.nname);
                     } else {

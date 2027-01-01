@@ -30,13 +30,49 @@ enum {
     NUM_ATTRS
 };
 
-#define ATTR_BASE      0    // Golfer_GetAttribute modes: the golfer's own value plus equipment
+#define ATTR_BASE      0    // PLR_GetStat types: the golfer's own value plus equipment
 #define ATTR_MODIFIERS 1    // the per-player modifier only
 #define ATTR_TOTAL     2    // both
 
+#define ATTR_DEMO_SETUP 105 // every attribute of every golfer with SESSION_DEMO_SETUP
+
 #define NUM_GOLFERS          34   // records in gGolferTable
 #define FIRST_CREATED_GOLFER 30   // table slots 30..33 are the created golfers
-#define CONTROLLER_CPU       9
+
+// Who controls a player (Player.Controller, GAME_GLOBALS_t.nController).
+typedef enum PlayerCtrl_t {
+    PLR_CONTROLLER_1a_e = 0,    // the console's four controller ports
+    PLR_CONTROLLER_1b_e = 1,
+    PLR_CONTROLLER_1c_e = 2,
+    PLR_CONTROLLER_1d_e = 3,
+    PLR_CONTROLLER_2a_e = 4,
+    PLR_CONTROLLER_2b_e = 5,
+    PLR_CONTROLLER_2c_e = 6,
+    PLR_CONTROLLER_2d_e = 7,
+    PLR_CONTROLLER_NUM_LOCAL_CONTROLLERS = 8,
+    PLR_CONTROLLER_ONLINE_e = 8,
+    PLR_CONTROLLER_AI_e = 9     // the CPU
+} PlayerCtrl_t;
+
+// The half of a split screen a player gets (PLR_CreatePlayer).
+typedef enum ViewPlacement_t {
+    VIEW_PLACEMENT_LEFT = 0,
+    VIEW_PLACEMENT_RIGHT = 1
+} ViewPlacement_t;
+
+// What AICore_PhantomPuttMe has to say about a putt.
+typedef enum PuttTip {
+    PUTT_TIP_NONE = 0,          // no tip for this shot, or not yet
+    PUTT_TIP_READY = 1,
+    PUTT_TIP_GAVE_UP = 2
+} PuttTip;
+
+// Bags (GolferData_t.clubAvailable, GAME_GLOBALS_t.uBag): a bit per club (CLUB_).
+#define BAG_ALL       ((1 << CLUB_MAX_e) - 1)
+#define BAG_STANDARD  0x02A7FC44    // 14 clubs: a driver, the 3-wood, the 2- to 9-irons, the pitching,
+                                    // sand and lob wedges, the putter
+#define BAG_NO_PUTTER 0x01FFFC7F    // every club but the 5- and 7-woods, the 1-iron and the putter
+
 // A CPU shot's shape, from the authored aim point. The rehearsal compensates each one when it
 // fails: the curves by turning the aim 1 or 2 degrees, the trajectories by 5 yards of distance.
 // High/low pick gTrajLoft's +5 / -5 degrees (EXPERT_ChooseStance).
@@ -82,7 +118,7 @@ typedef struct ClubLook {
 // once a row is copied into a player.
 typedef struct GolferData_t {
     u8   ID;                    // 0x000
-    u8   modelID;               // 0x001  Golfer_FindById searches on it
+    u8   modelID;               // 0x001  GolferStats_GetStatIndexFromModelID searches on it
     char fname[32];             // 0x002
     char lname[32];             // 0x022
     char nname[32];             // 0x042
@@ -94,7 +130,7 @@ typedef struct GolferData_t {
     s8   crapStats[NUM_ATTRS];  // 0x074  block B: used for CPU pros in game mode 4
     s8   modLevel[NUM_ATTRS];   // 0x080  equipment tiers 0..4, one per attribute
     u8   stance[2];             // 0x08C  unused
-    u8   available;             // 0x08E  non-zero in gCurGolferRecord when there is one
+    u8   available;             // 0x08E  answered to the menus (GM_vIsGolferAvailable)
     u8   unk8F;                 // 0x08F
     u32  clubAvailable;         // 0x090  bit n set = club n is in the bag
     u8   unk94[4];
@@ -318,7 +354,7 @@ typedef struct Player {
     u8   tcsInitialized;        // 0xA04  the swing has been set up (SW_vInitSwing); cleared as the
                                 //        swing state ends
     u8   unkA05[3];
-    s32  Controller;            // 0xA08  CONTROLLER_CPU for the AI
+    s32  Controller;            // 0xA08  PlayerCtrl_t
     s32  viewControllerID[2];   // 0xA0C  the views (ViewController_t) the player uses
     f32  targetPos[4];          // 0xA14
     f32  bouncePos[4];          // 0xA24  where the shot is planned to come down: targetPos as last
@@ -626,7 +662,7 @@ typedef enum ExitMode {
 // GAME_GLOBALS_t.uFlags bits. SESSION_DEMO_SETUP is the E3 show demo: play stops after two minutes without a
 // button press (a demo round: after two minutes, or at any button), and a round that ran out of time is
 // followed by a demo round (DEMO_Start, with one CPU golfer).
-// Set up, it also gives the one player controller 9, everyone 105 in every attribute and clear weather, and
+// Set up, it also makes the one player a CPU, gives everyone 105 in every attribute and clear weather, and
 // it takes away the earnings and the caddie's tips. No code sets any of the bits.
 #define SESSION_START_IN_ROUND    0x1     // the boot goes straight into a round, past the menus
 #define SESSION_ALT_ATTRIBUTES    0x2     // CPU pros use their crapStats ratings in every mode
@@ -651,7 +687,7 @@ typedef struct GAME_GLOBALS_t {
     u8   unk9[3];
     s32  nExitMode;             // 0x00C  how the main loop was left (ExitMode)
     u8   nSplitScreen;          // 0x010  0 single view, else split screen (2 = side by side); no
-                                //        luck, no caddie
+                                //        luck, no phantom
     u8   bLowDetail;            // 0x011  split screen on a low-detail hole: no shadows or grass, and objects
                                 //        are not sorted (gomainloop.c)
     u8   bEndLoop;              // 0x012  ends the main loop of a round (game type 6) or the
@@ -1001,8 +1037,8 @@ LAYOUT_ASSERT(PlayerEmotion, 0x24);
 
 extern PlayerEmotion gPlayerEmotions[NUM_PLAYER_SLOTS]; // per player
 
-extern GolferData_t gGolferTable[34];   // STATS_GC.BIN as loaded
-extern GolferData_t gCurGolferRecord;   // the created golfer being edited
+extern GolferData_t gGolferTable[NUM_GOLFERS];   // STATS_GC.BIN as loaded
+extern GolferData_t gCurGolferRecord;   // never filled; GolferStats_PostLoad
 extern Player       gPlayers[NUM_PLAYER_SLOTS];
 extern u8           gNumPlayersSetUp;   // the players set up for the round
 
@@ -1016,7 +1052,7 @@ extern GAME_GLOBALS_t gSession;
 extern GameState*   gpGame;
 
 GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
-int  Golfer_FindById(int nId);          // the gGolferTable row with that modelID, -1 none
+int  GolferStats_GetStatIndexFromModelID(int modelID); // the gGolferTable row with that modelID, -1 none
 int  Lessons_GetShotKind(void);                 // shot kind override, SHOT_TYPES_MAX_e = none
 int  Lessons_GetClub(int nPlayer);          // club override, CLUB_MAX_e = none
 int  Game_GetCurHoleNum(void);
@@ -1041,15 +1077,15 @@ u8   EXPERT_Perfect(int nPlayer);
 void EXPERT_Init(void);
 void EXPERT_ResetBlingBling(int nPlayer);
 void EXPERT_UpdateBlingBling(void);
-s8   Caddie_GetTip(int nPlayer, f32* pOut);     // 0 no tip, 1 the aim point in pOut, 2 gave up
-u8   Player_IsCPU(int nPlayer);
-u8   Controller_IsCPU(int nController);
-u8   fn_8002E868_HasPad(int nPlayer);
-u8   fn_8002E898_IsPad(int nController);
-u8   Player_IsController8(int nPlayer);
-u8   Player_OnTee(int nPlayer);
-u8   Player_IsHoled(int nPlayer);
-u8   Team_IsAllHuman(int nTeam);        // team 0 is players 0 and 1, team 1 players 2 and 3
+s8   AICore_PhantomPuttMe(int PlayerID, f32* vec);   // a PuttTip
+u8   PLR_IsAIPlayer(int PlayerID);
+u8   PLR_IsAIController(int controller);
+u8   PLR_IsLocalHumanPlayer(int PlayerID);
+u8   PLR_IsLocalHumanController(int controller);
+u8   PLR_IsOnlinePlayer(int PlayerID);
+u8   PLR_OnTee(int PlayerID);
+u8   PLR_HoledOut(int PlayerID);
+u8   PLR_IsHumanTeam(int teamID);       // team 0 is players 0 and 1, team 1 players 2 and 3
 void AICore_SetTarget(int nPlayer, f32* target);
 u8   EXPERT_IsPointOnGreen(int nPlayer, f32 distance);
 u8   AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance);
@@ -1072,13 +1108,13 @@ void AI_InitForHole(void);
 f32  EXPERT_StrengthMultiplier(int nPlayer);
 void EXPERT_SetAIStrokeDirection(int nPlayer, f32* vec);
 void EXPERT_ResetTargetToTargetLocation(int nPlayer);
-void Caddie_Start(int nPlayer);
-void Caddie_Stop(void);
-void Caddie_Update(int nPlayer);
-void Luck_TakePerfectShot(int nPlayer);
-void Caddie_ApplyTip(int nPlayer);
-s8   Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode);
-u8   fn_8002E8E4(int nController);
+void AICore_CreatePhantom(int PlayerID);
+void AICore_ReleasePhantom(void);
+void AICore_PhantomThink(int PlayerID);
+void AICore_PhantomImpartKnowledge(int PlayerID);
+void AICore_PhantomGiveItToMeNow(int PlayerID);
+s8   PLR_GetStat(Player* pPlayer, int stat, int type);
+u8   PLR_IsHumanController(int controller);
 f32  SW_vGetHookSlice(int nPlayer);          // Swing.c
 f32  SW_vGetMishitAngle(int nPlayer);          // Swing.c
 int  SW_fGetBoostMagnitude(int nPlayer);          // Swing.c
@@ -1096,20 +1132,20 @@ void SW_vImpact(int nPlayer);
 void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
 void SW_vCloseSpinWindow(int nPlayer);
 f32  Vec4_LengthSqClamped(f32* pV);
-u8   Player_IsHoledNotState23(int nPlayer);
-u8   Team_IsAllCPU(int nTeam);
-u8   PLR_IsHumanPlayer(int nPlayer);
-u8   Bag_AddClub(int nPlayer, int nBit);
-u8   Bag_RemoveClub(int nPlayer, int nBit);
-u8   Bag_HasClub(int nPlayer, int nBit);
-int  Bag_CountClubs(int nPlayer);
-void Golfer_RegisterStatsHandler(void);
-void Golfer_UnregisterStatsHandler(void);
-void Players_OpenOnce_Empty(void);
-void Players_CloseOnce_Empty(void);
-void Players_SetupAll(void);
-void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide);
-void Players_Reset(void);
+u8   PLR_HoledOutNotConceded(int PlayerID);
+u8   PLR_IsAITeam(int teamID);
+u8   PLR_IsHumanPlayer(int PlayerID);
+u8   PLR_AddClub(int PlayerID, int club);
+u8   PLR_RemoveClub(int PlayerID, int club);
+u8   PLR_HasClub(int PlayerID, int club);
+int  PLR_CountClubs(int PlayerID);
+void GolferStats_RegisterStreamClients(void);
+void GolferStats_UnRegisterStreamClients(void);
+void PLR_OpenONCE_Empty(void);
+void PLR_CloseONCE_Empty(void);
+void PLR_CreateAll(void);
+void PLR_CreatePlayer(int plrID, int who, int Controller, u32 clubSelection, int where);
+void PLR_DeleteAll(void);
 
 // globals.c: the session
 void Session_RegisterStreamClients(void);   // the courses' records ('rcrd')

@@ -286,7 +286,7 @@ void StreamManagerStartup_StreamFiles(void) {
 // table, Play Now's challenges, the prize table, the ladder's events, the PGA Tour season's and
 // the real-time events' data.
 void StreamManagerGlobals_RegisterStreamClients(void) {
-    Golfer_RegisterStatsHandler();
+    GolferStats_RegisterStreamClients();
     Session_RegisterStreamClients();
     UI_vEATraxRegisterStreamClients();
     GM_CourseInfo_RegisterStreamClients();
@@ -299,7 +299,7 @@ void StreamManagerGlobals_RegisterStreamClients(void) {
 }
 
 void StreamManagerGlobals_UnregisterStreamClients(void) {
-    Golfer_UnregisterStatsHandler();
+    GolferStats_UnRegisterStreamClients();
     Session_UnRegisterStreamClients();
     UI_vEATraxUnRegisterStreamClients();
     GM_CourseInfo_UnRegisterStreamClients();

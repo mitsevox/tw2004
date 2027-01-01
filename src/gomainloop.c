@@ -133,7 +133,7 @@ void GO_vLoadGlobals(void) {
 // Once, as the game boots.
 void GO_vOpenONCE(void) {
     Circular_InitBuffer();
-    Players_OpenOnce_Empty();
+    PLR_OpenONCE_Empty();
     FE_vOpenONCE();
     CA_vInitOnce();
     Physics_InitOnce();
@@ -154,7 +154,7 @@ void GO_vCloseONCE(void) {
     GOLFERSTATE_CloseONCE();
     CA_vCloseOnce();
     UserManager_CloseOnce();
-    Players_CloseOnce_Empty();
+    PLR_CloseONCE_Empty();
     FE_LogoDesign_CloseOnce();
 }
 
@@ -294,7 +294,7 @@ void GO_vInitFE(void) {
     FEObj_InitModule();
     StreamManagerFrontend_StreamFiles();
     StreamManagerFrontend_UnregisterStreamClients();
-    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
+    PLR_CreatePlayer(PLR_1_e, GOLFER_WOODS_e, PLR_CONTROLLER_1a_e, 0, VIEW_PLACEMENT_LEFT);
     nView = gPlayers[0].viewControllerID[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_FRONT_END, 0, nView);
     STATEMAIN_Set(MAINSTATE_FRONTEND);
@@ -321,7 +321,7 @@ void GO_vCloseFE(void) {
     CameraTuning_Close();
     Character_CloseFE();
     Character_FreeFEGolfers();
-    Players_Reset();
+    PLR_DeleteAll();
     TI_sStopCounter(TI_COUNTER_FRONTEND);
     FE_CrAP_CloseModule();
     DynTex_CloseModule();
@@ -380,7 +380,7 @@ void GO_vInitIG(void) {
     AI_TargetsInit();
     UI_Obj_InitModule();
     ViewController_ResetAll();
-    Players_SetupAll();
+    PLR_CreateAll();
     GM_InitModule_PostDataStream();
     Character_PostInit();
     if (!gSession.nSplitScreen) {
@@ -434,7 +434,7 @@ void GO_vCloseIG(void) {
     }
     SitDev_vCloseModule();
     GO_CloseGameType_Empty(0);
-    Players_Reset();
+    PLR_DeleteAll();
     GR_vClose();
     BS_vClose();
     MC_DeInit();
@@ -491,7 +491,7 @@ void GO_vInitStartup(void) {
     StreamManagerStartup_RegisterStreamClients();
     StreamManagerStartup_StreamFiles();
     StreamManagerStartup_UnregisterStreamClients();
-    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
+    PLR_CreatePlayer(PLR_1_e, GOLFER_WOODS_e, PLR_CONTROLLER_1a_e, 0, VIEW_PLACEMENT_LEFT);
     GO_CreateScreenCopy(0, 0, 0, RENDERSURFACE_FORMAT_16BIT);
     PostFx_Init();
     nView = gPlayers[0].viewControllerID[0];

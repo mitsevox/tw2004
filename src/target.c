@@ -67,7 +67,7 @@ void TARGET_RenderMarker(int nPlayer) {
         PlaceBall_RenderBallTarget(nPlayer);
         return;
     }
-    if (nState != GS_WAIT && !Player_IsCPU(nPlayer) && !GUI_IsPauseMenuOpen()
+    if (nState != GS_WAIT && !PLR_IsAIPlayer(nPlayer) && !GUI_IsPauseMenuOpen()
         && !GUI_IsCaddieTipWindowOpen()
         && (nState == GS_SHOT_SETUP || nState == GS_ZOOM || nState == GS_ELEVATOR
             || nState == GS_KNEE_CAM || nState == GS_SWING || nState == GS_GREEN_MORPH)

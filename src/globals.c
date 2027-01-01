@@ -129,7 +129,7 @@ void Session_OpenONCE(void) {
     gSession.nPinSet = PIN_SET_NONE;
     gSession.bStrokeLimit = 1;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        gSession.nController[i] = CONTROLLER_CPU;
+        gSession.nController[i] = PLR_CONTROLLER_AI_e;
         gSession.nGolfer[i] = GOLFER_WOODS_e;
         gSession.nTeeSet[i] = 2;
         gSession.uBag[i] = 0;

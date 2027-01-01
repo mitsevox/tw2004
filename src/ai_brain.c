@@ -102,10 +102,10 @@ static void AI_SetShotModifiers(int nPlayer) {
 
 // Keep base + modifiers inside [10, cap]: 110 for power, IQ and aggression, 100 for the rest.
 #define CLAMP_ATTR(pPlayer, nAttr, nCap)                                                       \
-    if (Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) > (nCap)) {                            \
-        (pPlayer)->modStats[nAttr] = (nCap) - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);   \
-    } else if (Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) < 10) {                         \
-        (pPlayer)->modStats[nAttr] = 10 - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);       \
+    if (PLR_GetStat(pPlayer, nAttr, ATTR_TOTAL) > (nCap)) {                            \
+        (pPlayer)->modStats[nAttr] = (nCap) - PLR_GetStat(pPlayer, nAttr, ATTR_BASE);   \
+    } else if (PLR_GetStat(pPlayer, nAttr, ATTR_TOTAL) < 10) {                         \
+        (pPlayer)->modStats[nAttr] = 10 - PLR_GetStat(pPlayer, nAttr, ATTR_BASE);       \
     }
 
 static void Golfer_ClampModifiers(Player* pPlayer) {
@@ -123,11 +123,11 @@ static void Golfer_ClampModifiers(Player* pPlayer) {
 // Plan the next shot: a CPU sets its modifiers, everyone picks a target, Shot_Prepare fills in
 // the rest, the rehearsal is reset, and the luck roll decides whether this shot is perfect.
 void Shot_Plan(int nPlayer, u8 bNotify) {
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         AI_SetShotModifiers(nPlayer);
     }
     AI_ChooseTarget(nPlayer);
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         fn_8002B020_OnTargetChosen(nPlayer);
     }
     Shot_Prepare(nPlayer, bNotify);
@@ -150,13 +150,13 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
     }
     p->type = EXPERT_ChooseShotType(nPlayer, p->targetDistance);
     p->savedShotType = p->type;
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         fRise = gPlayers[nPlayer].targetPos[1] - gPlayers[nPlayer].Pos[1];
     } else {
         fRise = 0.0f;
     }
     fDist = p->targetDistance;
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         p->club = EXPERT_ChooseClub(nPlayer, p->type, fDist, 1);
         if (fRise < -30.0f) {
         } else if (fRise < 30.0f) {
@@ -166,7 +166,7 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
         p->club = EXPERT_ChooseClub(nPlayer, p->type, fDist, 0);
     }
     EXPERT_AdjustTargetForClub(nPlayer);
-    if (!Player_IsCPU(nPlayer)) {
+    if (!PLR_IsAIPlayer(nPlayer)) {
         LLMath_CopyVec(p->targetPos, p->originalTargetPos);
         AICore_SetTarget(nPlayer, p->targetPos);
     }
@@ -379,7 +379,7 @@ void AI_ApplyError(int nPlayer) {
 
     nAttr = EXPERT_AccuracyType(nPlayer, p->club, p->ball.nLie, p->type);
     if (nAttr == ATTR_PUTTING) {
-        fSkill    = (f32)Golfer_GetAttribute(p, ATTR_PUTTING, ATTR_TOTAL);
+        fSkill    = (f32)PLR_GetStat(p, ATTR_PUTTING, ATTR_TOTAL);
         nSpin     = 0;
         fMaxAngle = DEG(8.0f);
         fDist1    = 20.0f;
@@ -389,8 +389,8 @@ void AI_ApplyError(int nPlayer) {
             fMaxAngle *= 0.5f;
         }
     } else if (nAttr == ATTR_RECOVERY) {
-        fSkill = (f32)Golfer_GetAttribute(p, ATTR_RECOVERY, ATTR_TOTAL);
-        nSpin  = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
+        fSkill = (f32)PLR_GetStat(p, ATTR_RECOVERY, ATTR_TOTAL);
+        nSpin  = PLR_GetStat(p, ATTR_SPIN, ATTR_TOTAL);
         if (p->targetDistance > 200.0f) {
             fMaxAngle = DEG(2.5f); fDist1 = 6.25f; fDist2 = 2.5f;
         } else if (p->targetDistance > 100.0f) {
@@ -399,8 +399,8 @@ void AI_ApplyError(int nPlayer) {
             fMaxAngle = DEG(10.0f); fDist1 = 25.0f; fDist2 = 10.0f;
         }
     } else if (nAttr == ATTR_BALL_STRIKING) {
-        fSkill    = (f32)Golfer_GetAttribute(p, ATTR_BALL_STRIKING, ATTR_TOTAL);
-        nSpin     = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
+        fSkill    = (f32)PLR_GetStat(p, ATTR_BALL_STRIKING, ATTR_TOTAL);
+        nSpin     = PLR_GetStat(p, ATTR_SPIN, ATTR_TOTAL);
         fMaxAngle = DEG(2.75f);
         fDist1    = 4.5f;
         fDist2    = 1.0f;
@@ -409,8 +409,8 @@ void AI_ApplyError(int nPlayer) {
             fDist2    *= 2.0f;
         }
     } else {
-        fSkill = (f32)Golfer_GetAttribute(p, ATTR_APPROACH, ATTR_TOTAL);
-        nSpin  = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
+        fSkill = (f32)PLR_GetStat(p, ATTR_APPROACH, ATTR_TOTAL);
+        nSpin  = PLR_GetStat(p, ATTR_SPIN, ATTR_TOTAL);
         if (p->targetDistance > 100.0f) {
             fMaxAngle = DEG(3.75f); fDist1 = 7.5f; fDist2 = 5.25f;
         } else if (p->targetDistance > 50.0f) {

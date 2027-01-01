@@ -71,9 +71,9 @@ static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
 
     fPower = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV +
                        0.01f * (gPlayers[nPlayer].ball.fLieModifier *
-                                Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
+                                PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
     fSpread = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV_Modifier *
-              (100.0f - Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
+              (100.0f - PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
     return fPower + fSpread < 75.0f;
 }
 
