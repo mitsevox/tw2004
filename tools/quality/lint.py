@@ -433,6 +433,7 @@ def compile_units(units):
     -> [(file name, line, 'compile-error', message)]"""
     import subprocess
     ninja = (ROOT / 'build.ninja').read_text(encoding='utf-8', errors='replace')
+    ninja = re.sub(r'\$\n *', '', ninja)        # a long path is wrapped onto the next line
 
     def target(u):
         return NINJA_SEP.join(['build', 'GW4E69-rev0', 'src', '%s.o' % u.replace('/', NINJA_SEP)])
