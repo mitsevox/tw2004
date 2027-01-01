@@ -10,7 +10,7 @@
 #include "game/modes/mode26.h"
 #include "pad.h"
 
-static u8   MA_IsHoleQueued(void);
+static u8   HoleLoader_IsHoleQueued(void);
 static void MA_OnLoadLaterHole_Empty(void);
 
 // The game's outer loop: each pass runs the current game type's step and moves nGameType on to the
@@ -118,7 +118,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Character_ExitHole();
             HoleLoader_CloseCurrentHole();
             EXPERT_UpdateBlingBling();
-            if (MA_IsHoleQueued() && gSession.nExitMode == EXITMODE_NORMAL) {
+            if (HoleLoader_IsHoleQueued() && gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_IG_LOAD_HOLE;
             } else {
                 gSession.nGameType = GAMESTATE_IG_SHUTDOWN;
@@ -153,8 +153,8 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             // centers again and resets the console to its own menu. Only EXITMODE_RESET leads here, so
             // the restart of the game at the end is never reached.
             Displ_WaitForBreakPoint();
-            Displ_PrepareForReset();
-            while (!Displ_IsReadyForReset()) {
+            Displ_StopDiscAndAudio();
+            while (!Displ_IsDiscAndAudioStopped()) {
             }
             GXDrawDone();
             VISetPostRetraceCallback(NULL);
@@ -190,7 +190,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
 }
 
 // Whether a hole is waiting to be loaded (HoleLoader_QueueNextHole asks for it).
-static u8 MA_IsHoleQueued(void) {
+static u8 HoleLoader_IsHoleQueued(void) {
     return gpHoleLoader->bHoleQueued;
 }
 

@@ -12,7 +12,7 @@
 GXRenderModeObj lbl_801A2464;          // the video mode
 GXTexRegion lbl_801A2364[16];          // the texture cache, in 32 KB regions
 volatile DispSync gDispSync;          // volatile: the GX and VI callbacks change it
-u8  lbl_80281BAC;                      // set once Displ_PrepareForReset has stopped the disc and the audio
+u8  lbl_80281BAC;                      // set once Displ_StopDiscAndAudio has stopped the disc and the audio
 void* gDispImageBuffers[2];
 struct GXFifoObj* gpGXFifo;
 u32 gGXFifoPeak;
@@ -322,15 +322,15 @@ s32 Displ_GetDepthBits(void) {
 }
 
 // Before a reset: stops the disc and silences the streamed audio, then sets the flag
-// Displ_IsReadyForReset answers.
-void Displ_PrepareForReset(void) {
+// Displ_IsDiscAndAudioStopped answers.
+void Displ_StopDiscAndAudio(void) {
     DVDCancelAll();
     AISetStreamVolLeft(0);
     AISetStreamVolRight(0);
     lbl_80281BAC = 1;
 }
 
-u8 Displ_IsReadyForReset(void) {
+u8 Displ_IsDiscAndAudioStopped(void) {
     return lbl_80281BAC;
 }
 

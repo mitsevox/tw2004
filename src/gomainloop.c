@@ -56,7 +56,7 @@ static void GO_vRenderInGame(void);
 static void GO_vRenderStartup(void);
 static void GO_vRenderFE(void);
 static void GO_SetUIDrawDepth(f32 fDepth);
-static u8   GO_IsHoleQueued(void);
+static u8   HoleLoader_IsHoleQueued(void);
 static void GO_SwapAllBuffers_Empty(int nField);
 static void GO_InitModules_Empty(void);
 static void GO_CloseModules_Empty(void);
@@ -526,7 +526,7 @@ static u8 GO_vSwitchGameMode(void) {
         && (gSession.bEndLoop || gSession.nExitMode == EXITMODE_RESET)) {
         return_value = 1;
         gSession.bEndLoop = 0;
-    } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && GO_IsHoleQueued()) {
+    } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && HoleLoader_IsHoleQueued()) {
         return_value = 1;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && !gSession.bDemo
                && (gSession.uFlags & SESSION_DEMO_SETUP)) {
@@ -919,7 +919,7 @@ static void GO_SetUIDrawDepth(f32 fDepth) {
     }
 }
 
-static u8 GO_IsHoleQueued(void) {
+static u8 HoleLoader_IsHoleQueued(void) {
     return gpHoleLoader->bHoleQueued;
 }
 
