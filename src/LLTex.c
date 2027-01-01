@@ -1,6 +1,5 @@
-// LLTex.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): texture banks, made
-// from the 'txf ' objects of the stream files, and the byte-code scripts that drive the texture
-// items (RPN_RunScript).
+// LLTex.c: texture banks, made from the 'txf ' objects of the stream files, and the byte-code
+// scripts that drive the texture items (RPN_RunScript).
 
 #include "engine.h"
 #include "gx.h"
@@ -8,10 +7,8 @@
 
 void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx);
 
-// .sbss and .bss, defined in reverse address order (CodeWarrior lays them out last-defined-first).
 // fake match: EA's .sbss has 4 zero bytes before lbl_80281C68 and before lbl_80281C80, which one
-// object does not make (the u8s pack after the words); aligned(8) stands in for them. They look
-// like object boundaries: this unit may be two or three of EA's files.
+// object does not make (the u8s pack after the words); aligned(8) stands in for them.
 static u8 lbl_80281C80 __attribute__((aligned(8)));
 int* lbl_80281C78;
 int* lbl_80281C74;
@@ -177,7 +174,7 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
                 a = lbl_80281C6C[a];
                 break;
             case 17:
-                // port: entries from 7 on hold 32-bit addresses (also in case 30)
+                // entries from 7 on hold addresses (also in case 30)
                 a = *(int*)lbl_80281C6C[a + 7];
                 break;
             case 18:
@@ -261,7 +258,7 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
 
                     b = (int)Misc_RandFunc(RANDOM_GAME);
                     nSign = b >> 31;
-                    b = (nSign + b) ^ nSign;   // EA's abs
+                    b = (nSign + b) ^ nSign;   // abs(b)
                     a = b % -a;
                 }
                 break;
@@ -576,9 +573,7 @@ TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     TexBank* pBank;
     int j;
 
-    // port: `((T*)p)++` (a cast used as an lvalue) is a CodeWarrior extension, not ISO C; it means
-    //       `x = (T*)p; p += sizeof(T);`. Written the plain way, the compiler folds every step into
-    //       offsets from the parameter instead of keeping the cursor.
+    // `((T*)p)++` gives the T at p and moves p past it
     p += 0x10;
     pHead = ((TexBankHeader*)p)++;
     nSize = sizeof(TexBank) + pHead->n2 * sizeof(TexEntry) + pHead->n4 * sizeof(TexPalette);

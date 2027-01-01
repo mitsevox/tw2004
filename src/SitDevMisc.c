@@ -1,9 +1,8 @@
-// SitDevMisc.c (EA's name: TW06's and TW07's Golf\SitDev\SitDevMisc.c; TW07 has these functions
-// in this order): the commentary scripts' odds and ends. The struck ball they watch
-// (SitDev_SetBallHitTime at the hit; each frame SitDev_ThrowBallHitDelayedEvent raises event 75
-// 48 frames in and notes the cup bevel), the emotion flags response kinds 12 and 13 set, drawing
-// from a response list without repeats, and two values the scripts test (the tour event place
-// band, the game mode bit). Own unit; its .sbss is padded to 8 at 0x80282201..0x80282208.
+// SitDevMisc.c: the commentary scripts' odds and ends. The struck ball they watch
+// (SitDev_SetBallHitTime at the hit; each frame SitDev_ThrowBallHitDelayedEvent raises event 75 48
+// frames in and notes the cup bevel), the emotion flags response kinds 12 and 13 set, drawing from
+// a response list without repeats, and two values the scripts test (the tour event place band, the
+// game mode bit).
 
 #include "game_types.h"
 #include "engine.h"
@@ -19,11 +18,9 @@ s32 gSitDevGameModeBits[28] = {
     -1, 0,
 };
 
-// Defined here, last address first (CodeWarrior lays out .sbss in reverse).
-u8    gSitDevCupBevelFlag;      // 0x80282200  the watched ball has lain on surface 105 (the cup
-                                //             bevel) this shot
-Ball* gSitDevBallThatWasHit;    // 0x802821FC  the watched ball, NULL for none
-u32   gSitDevBallHitTime;       // 0x802821F8  gSession.nFrameCount when it was struck
+u8    gSitDevCupBevelFlag;      // the watched ball has lain on surface 105 (the cup bevel) this shot
+Ball* gSitDevBallThatWasHit;    // the watched ball, NULL for none
+u32   gSitDevBallHitTime;       // gSession.nFrameCount when it was struck
 
 s32 gSitDevPredictedEmotionSet[5];  // per player: 1 when response kind 13 set the predicted emotion
 s32 gSitDevEmotionSet[5];           // per player: 1 when response kind 12 set the shot's emotion
@@ -33,7 +30,7 @@ s32 gSitDevEmotionSet[5];           // per player: 1 when response kind 12 set t
 void SitDev_ClearCupBevelFlag(void);
 
 // A mulligan (GM_PlayerTakeMulligan): clears the cup bevel flag (SitDev_ClearCupBevelFlag), so the
-// retaken shot can queue situation event 34 again. TW07's is empty.
+// retaken shot can queue situation event 34 again.
 void SitDev_OnMulligan(void) {
     SitDev_ClearCupBevelFlag();
 }

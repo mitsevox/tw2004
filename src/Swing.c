@@ -1,13 +1,11 @@
-// Swing.c (EA's name: its file string at 0x8028118C, in SW_vInitModule's allocations; TW07 keeps
-// it as Golf/AI/Swing.c, SW_ prefix): the stick swing. Its states (gSwingPhaseFns, by
-// SwingData.nState: waiting for the backswing, the backswing, holding at the top, the downswing,
-// after impact); the impact (SW_vImpact: clubface and stroke direction, the miss, the power, then
-// Physics_ShotImpact); what the golfer's attributes do to the miss, the power, the rumble and the
-// spin (gSwingAttributeTable); the power boost and spin inputs; the club trail and IK drawn during
-// the swing. The last functions are out-of-line copies of small header helpers
-// (Character_GetTagTime, Vec_Add, RenderState_SetBankTexture, Math_Atan ...). The golfer state
-// engine lives in StateGolfer.c and stateFunc.c. CodeWarrior GC/2.5, -O4,p. The formulas and tables
-// are written up in docs/game/gameplay.md.
+// Swing.c: the stick swing. Its states (gSwingPhaseFns, by SwingData.nState: waiting for the
+// backswing, the backswing, holding at the top, the downswing, after impact); the impact
+// (SW_vImpact: clubface and stroke direction, the miss, the power, then Physics_ShotImpact); what
+// the golfer's attributes do to the miss, the power, the rumble and the spin
+// (gSwingAttributeTable); the power boost and spin inputs; the club trail and IK drawn during the
+// swing. The last functions are small helpers (Character_GetTagTime, Vec_Add,
+// RenderState_SetBankTexture, Math_Atan ...). The golfer state engine lives in StateGolfer.c and
+// stateFunc.c.
 
 #include "golfer.h"
 #include "ball.h"
@@ -100,9 +98,7 @@ enum {
                t * (gSwingAttributeTable[2][rowS] - gSwingAttributeTable[1][rowS]);                  \
     }
 
-// port: at these calls the original sign-extends Golfer_GetAttribute's result as if it returned s8,
-//       while its definition in Golfer.c returns an int; the cast reproduces that. Calling through
-//       the mismatched type is undefined in standard C: a port writes (s8)Golfer_GetAttribute(...).
+// Golfer_GetAttribute's answer taken as a signed byte.
 #define GOLFER_GET_ATTRIBUTE_S8(p, nAttr, nMode) \
     (((s8 (*)(Player*, int, int))Golfer_GetAttribute)(p, nAttr, nMode))
 
@@ -156,17 +152,17 @@ u8    SW_vStateCancelSwing(int nPlayer);
 // The swing module's data; always reached through gpSwing.
 SwingState gSwingState;
 
-// 0x80183578  per club, how far its clubface can turn, out of 26: 0 puts it at gpSwing->fCurveMin,
+// per club, how far its clubface can turn, out of 26: 0 puts it at gpSwing->fCurveMin,
 // 26 would put it at fCurveMax (SW_fCalculateSliceAmount)
 const s32 gClubCurve[CLUB_MAX_e] = {
     0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16, 16, 16, 17
 };
 
-SwingState* gpSwing = &gSwingState;               // 0x80281188
+SwingState* gpSwing = &gSwingState;
 
-s32 gBoostSteps[8] = {1, 2, 4, 6, 9, 12, 16, 20};  // 0x80188148  power boost per level: 1 2 4 6 9 12 16 20
+s32 gBoostSteps[8] = {1, 2, 4, 6, 9, 12, 16, 20};  // power boost per level
 
-// 0x80188168  values that follow a golfer attribute, one column per ROW_ (threshold and scale
+// values that follow a golfer attribute, one column per ROW_ (threshold and scale
 // pairs for the miss and the power lost to it, then the power boost, rumble and spin scales); the
 // three rows are the value at attribute 0 / 100 / 110 (TABLE_AT, TABLE_PAIR interpolate)
 f32 gSwingAttributeTable[3][27] = {
@@ -181,20 +177,20 @@ f32 gSwingAttributeTable[3][27] = {
      0.5235f, 0.1f, 0.5235f, 0.1f, 3.14f, 0.0f, 0.011f, 30.0f, 1.0f},
 };
 
-// 0x801882AC  per shot kind, the weight of the stick's sideways offset in a putt's clubface
+// per shot kind, the weight of the stick's sideways offset in a putt's clubface
 // (SW_vGetClubDirection; only the putt's 0.03 is read)
 f32 gPuttXScale[8] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
 
-// 0x801882CC  per shot kind, the weight of the stick's sideways travel in the miss
+// per shot kind, the weight of the stick's sideways travel in the miss
 // (SW_vCalculateMishitAngle): 0.03 for a putt, 0.2 otherwise
 f32 gSwingXScale[8] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
 
-// 0x801882EC  per shot kind, seconds the backswing animation takes with the stick fully back
+// per shot kind, seconds the backswing animation takes with the stick fully back
 // (SW_vStateBackSwing scales its time by the animation's backswing length over this): drive
 // 0.85, chip 0.5, pitch 0.8; other kinds are not read
 f32 gBackswingTime[8] = {0.0f, 0.85f, 0.5f, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f};
 
-// 0x8018830C  the power boost display's colour per level (RGB; the fourth value is not read):
+// the power boost display's colour per level (RGB; the fourth value is not read):
 // grey for levels 1..3, then redder, plain (half-bright) red from level 6 (uiObject.c
 // UI_Obj_RenderBoostUI)
 f32 gBoostLevelColours[8][4] = {
@@ -1155,7 +1151,7 @@ void SW_vImpact(int nPlayer) {
     p = &gPlayers[nPlayer];
     if (GM_GetModeType() == GM_Replay_mode) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        // port: 0x630 of the swing data's 0x634 bytes (it holds no pointers)
+        // all but the last 4 of the swing data's 0x634 bytes
         Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
     } else if (gSession.bReplay == 0) {
         Luck_TakePerfectShot(nPlayer);
@@ -1348,11 +1344,11 @@ f32 SW_vGetShotPower(int nPlayer) {
     return gPlayers[nPlayer].swing.fShotPower;
 }
 
-// The clubface direction at impact (Player.vLaunchA, TW06 clubDirection), a unit vector in pOut: x
-// sideways, z along the aim line. Square (0, 0, 1) for a CPU, a perfect shot, a stick that ended
-// level with its calibrated centre, or with session flags 0x4000 and 0x8000 both set. On a full
-// shot the stick's angle at the top of the backswing (atan of its sideways over its vertical offset
-// from the calibrated centre) is kept in fControllerSliceAngle and turned into a face angle a by
+// The clubface direction at impact (Player.vLaunchA), a unit vector in pOut: x sideways, z along
+// the aim line. Square (0, 0, 1) for a CPU, a perfect shot, a stick that ended level with its
+// calibrated centre, or with session flags 0x4000 and 0x8000 both set. On a full shot the stick's
+// angle at the top of the backswing (atan of its sideways over its vertical offset from the
+// calibrated centre) is kept in fControllerSliceAngle and turned into a face angle a by
 // SW_fCalculateSliceAmount: (-sin a, 0, cos a). On a putt fControllerSliceAngle is 0 and the
 // sideways part is the stick's sideways offset times how far toward that edge it went times
 // gPuttXScale (0.03).
@@ -1409,9 +1405,9 @@ void SW_vGetClubDirection(int nPlayer, f32* pOut) {
     LLMath_Normalize(pOut, pOut);
 }
 
-// The swing path direction at impact (Player.vLaunchB, TW06 strokeDirection), which carries the
-// shot's shape: for a CPU or a perfect shot the planned shape's direction (fn_8002D560_ShapeDir),
-// for a human straight, (0, 0, 1).
+// The swing path direction at impact (Player.vLaunchB), which carries the shot's shape: for a CPU
+// or a perfect shot the planned shape's direction (fn_8002D560_ShapeDir), for a human straight, (0,
+// 0, 1).
 void SW_vGetStrokeDirection(int nPlayer, f32* pOut) {
     if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].bPerfect) {
         fn_8002D560_ShapeDir(nPlayer, pOut);
@@ -1602,9 +1598,8 @@ f32 SW_fPowerBoostAdjustment(int nPlayer, f32 fPower) {
     return fPower;
 }
 
-// The spin asked for: fSideSpin into *pfSide, fForwardSpin into *pfForward (EA's parameter
-// names). In a replay both are first read back from the recording into the swing data
-// (REPLAY_GetSpin).
+// The spin asked for: fSideSpin into *pfSide, fForwardSpin into *pfForward. In a replay both are
+// first read back from the recording into the swing data (REPLAY_GetSpin).
 void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward) {
     if (gSession.bReplay) {
         REPLAY_GetSpin(nPlayer, &gPlayers[nPlayer].swing.fForwardSpin, &gPlayers[nPlayer].swing.fSideSpin);
@@ -1832,8 +1827,8 @@ int SW_fGetSpinMagnitude(int nPlayer) {
     return gPlayers[nPlayer].swing.nSpinBoost;
 }
 
-// The time a SKA tag (a timed event of the character's clip, by id: aTags[uEvent].fTime) comes;
-// TW07's char.h inline, out of line here. Read by the swing, the cameras and the golfer states.
+// The time a SKA tag (a timed event of the character's clip, by id: aTags[uEvent].fTime) comes.
+// Read by the swing, the cameras and the golfer states.
 f32 Character_GetTagTime(Character* pChar, u64 uEvent) {
     return pChar->aTags[(int)uEvent].fTime;
 }
@@ -1874,7 +1869,6 @@ void Character_Set1634(Character* pObj, f32 f) {
 }
 
 // Paired-single vector add over four floats (the fourth is carried along).
-#ifdef __MWERKS__
 asm void Vec_Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -1887,18 +1881,8 @@ asm void Vec_Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Vec_Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-    pOut[3] = pB[3] + pA[3];
-}
-#endif
 
 // Paired-single vector subtract over four floats: pOut = pA - pB.
-#ifdef __MWERKS__
 asm void Vec_Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -1911,15 +1895,6 @@ asm void Vec_Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Vec_Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
 // A 4-float vector's squared length, at most FLT_MAX (__float_max).
 f32 Vec4_LengthSqClamped(f32* pV) {

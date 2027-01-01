@@ -1,9 +1,7 @@
-// MC_Gc.c (EA's name, from its asserts; also in EA's 2002 source tree): the GameCube memory card
-// layer under MC.c: mounting, checking and formatting the cards and reading and writing the save
-// file through the CARD library, turning its results into the game's error codes, and keeping
-// what it learns about each card in lbl_801F1510 (include/core/memcard.h).
-//
-// port: a PC build replaces this file with file I/O.
+// MC_Gc.c: the GameCube memory card layer under MC.c: mounting, checking and formatting the cards
+// and reading and writing the save file through the CARD library, turning its results into the
+// game's error codes, and keeping what it learns about each card in lbl_801F1510
+// (include/core/memcard.h).
 //
 // The CARD library calls take the port through an int copy, nChan (and fn_8009E280 its file
 // number, nFileNo). The copies do nothing, but EA's code evidently had them: the int-to-long copy
@@ -39,8 +37,6 @@ u8    lbl_801E7100[0xA000];
 CARDStat lbl_801E3B6C[127];
 CARDFileInfo lbl_801E3180[127];
 
-// This file's .sbss (core/memcard.h, frontend/fe.h), in reverse address order as the compiler
-// lays it out.
 u8    lbl_80282008[MC_NUM_PORTS];
 s32   lbl_80282000[MC_NUM_PORTS];
 s32   lbl_80281FFC;
@@ -53,8 +49,7 @@ SaveImage* lbl_80281FE4;
 SaveImage* lbl_80281FE0;
 SaveImage* lbl_80281FDC;
 SaveImage* lbl_80281FD8;
-u8    lbl_80281FD0[8];                  // 8 bytes in the original (the next object is at +8); only
-                                        // [0] and [1] are used
+u8    lbl_80281FD0[8];                  // only [0] and [1] are used
 s32   lbl_80281FCC;
 s32   lbl_80281FC8;
 u32   lbl_80281FC4;
@@ -254,7 +249,7 @@ s32 MC_CardProbe(s32 nPort, s32 nSlot) {
 
 // The space a save of kind nKind needs: 40 when its file is not on the card yet (the EA Sports
 // Bio's own size for kind 3), else 0; 40 also when there is no card. Mounts the card for the look
-// if needed. The EA bug of fn_8009D50C is here too.
+// if needed.
 s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
@@ -314,7 +309,6 @@ s32 fn_8009D390(s32 nPort, s32 nSlot) {
 
 // How many new files a save of the game needs: 1 when the save file or its backup is not on the
 // card yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
-// The EA bug of fn_8009D50C is here too.
 s32 fn_8009D3DC(s32 nPort, s32 nSlot) {
     u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
@@ -331,8 +325,6 @@ s32 fn_8009D3DC(s32 nPort, s32 nSlot) {
 // How many new files a save of the EA Sports Bio needs on the card: 1 when there is no "EASB" file
 // yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
 s32 fn_8009D50C(s32 nPort, s32 nSlot) {
-    // EA bug: the flags are read before the test for port and slot -1, which reads 0x130 bytes
-    // before the table.
     u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     if (nPort == -1 && nSlot == -1) return 1;
@@ -375,7 +367,6 @@ s32 fn_8009D6CC(s32 nPort, s32 nSlot) {
 }
 
 // The detach callback given to CARDMountAsync: the card was pulled out, so it is no longer mounted.
-// port: GameCube only.
 void fn_8009D728(s32 nPort, s32 nResult) {
     if (nResult == CARD_RESULT_NOCARD) {
         lbl_801F1510[nPort][0].uFlags &= ~MC_CARD_MOUNTED;
@@ -934,7 +925,7 @@ void MC_OnBusy(s32 nPort, s32 nSlot) {
 // game code; return how many are marked. Mounts the card for the look if needed.
 s32 MC_NumEASaveGames(s32 nPort, s32 nSlot) {
     CARDStat stat;
-    char szGameCode[5];     // size unknown (at most 8)
+    char szGameCode[5];
     s32 nMount;
     int i;
     s32 nResult;
@@ -1205,11 +1196,9 @@ s32 MC_CloseFile(s32 nFile) {
     return 0;
 }
 
-// MC_FindFiles's qsort order, meant as newest first by the entries' time stamps (see the EA bug).
+// MC_FindFiles's qsort order. It reads the time stamps through the addresses of its two parameters,
+// not through the entries they point to, so the order does not follow the entries' times.
 s32 fn_8009F4D8(const void* pA, const void* pB) {
-    // EA bug: the time stamps are read through the addresses of the two parameters, not through
-    // the entries they point to, so this compares whatever is on the stack there and the order is
-    // arbitrary. A port should read ((const CARDStat*)pA)->time.
     u32 uTimeA = ((const CARDStat*)&pA)->time;
     u32 uTimeB = ((const CARDStat*)&pB)->time;
     if (uTimeA > uTimeB) return -1;
@@ -1277,7 +1266,6 @@ s32 MC_CheckCardReady(s32 nPort, s32 nSlot) {
 }
 
 // Vertex format 2: position (x, y, z floats), colour (RGBA8) and a texture coordinate (s, t floats).
-// port: GameCube only.
 void fn_8009F780(void) {
     GXSetVtxAttrFmt(2, GX_VA_POS, 1, 4, 0);
     GXSetVtxAttrFmt(2, 11, 1, 5, 0);
@@ -1293,8 +1281,7 @@ u8 MC_IsMultitapPluggedIn(int nPort) {
     return lbl_80282008[nPort];
 }
 
-// Copies the card's noted state (MCCardState) into pState. EA's MC_GetMC returns the struct by
-// value; pState is where that value goes.
+// Copies the card's noted state (MCCardState) into pState.
 void MC_GetMC(MCCardState* pState, int nPort, int nSlot) {
     *pState = lbl_801F1510[nPort][nSlot];
 }

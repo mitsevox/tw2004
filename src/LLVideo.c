@@ -1,9 +1,8 @@
-// LLVideo.c (EA's name, from its asserts; also in EA's 2002 source tree and TW06): the movie player
-// (the intro, the credits, the golfers' bios), full screen at up to 33 frames a second. The stream
-// loader hands it the movie's MPG2 chunks, which wait in a queue (llvideo.h) until the MAD decoder
-// reads them as whole files (LLVideo_ReadNextFile); LLPict_Gc.c turns each frame into a picture.
-// After the player come four small setters other files use too: the scissor, the picture to draw,
-// a picture quad's texture coordinates and the text colour (TW07 has that one in UFont.c).
+// LLVideo.c: the movie player (the intro, the credits, the golfers' bios), full screen at up to 33
+// frames a second. The stream loader hands it the movie's MPG2 chunks, which wait in a queue
+// (llvideo.h) until the MAD decoder reads them as whole files (LLVideo_ReadNextFile); LLPict_Gc.c
+// turns each frame into a picture. After the player come four small setters other files use too:
+// the scissor, the picture to draw, a picture quad's texture coordinates and the text colour.
 
 #include "game_types.h"
 #include "ustream.h"
@@ -109,7 +108,7 @@ VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue) {
 // chunks taken so far are given back (the file is lost), bStarved is set and NULL is returned.
 PictFile* LLVideo_ReadNextFile(void* pArg) {
     Video* pVideo = pArg;
-    VideoChunk* apChunk[32];            // size unknown: the stack frame has room for 33
+    VideoChunk* apChunk[32];
     u8* pData;
     int i;
     u8* pDst;
@@ -216,7 +215,7 @@ void LLVideo_DarkenScreen(int nFlags) {
         RenderView_FrameEmpty();
         Displ_FrameStart();
         RC_vApplyRenderCtxToRenderState(RC_spGetCurrentRenderCtx());
-        // the original tests bBit0 here although both branches make the same call
+        // both branches set the same scissor
         if (bBit0) {
             RenderState_SetScissor(0, 0, 512, 448);
         } else {
@@ -352,9 +351,9 @@ void LLVideo_SetLastFrameTime(Video* pVideo) {
 // due takes the decoder's next frame into its picture (Pict_NextMovieFrame, Pict_CopyMovieFrame;
 // the first frame also sizes the picture and starts the movie's sound, Aud_StartMovie). A movie
 // whose read found the queue dry (bStarved) is stopped and marked ended at its next due frame. The
-// end test beside it (Pict_IsMovieAtEnd) always answers 0 (MAD_ReadNextFile's EA bug,
-// rcmp_mad_codec.c), so a movie ends only when it is starved: normally once the stream has delivered
-// the whole file, but also mid-movie if the disc falls behind the decoder.
+// end test beside it (Pict_IsMovieAtEnd) always answers 0 (rcmp_mad_codec.c's MAD_ReadNextFile
+// never sets the end count), so a movie ends only when it is starved: normally once the stream has
+// delivered the whole file, but also mid-movie if the disc falls behind the decoder.
 void LLVideo_UpdateAll(void) {
     Video* pVideo;
     s32 i;
@@ -553,8 +552,7 @@ u8 LLVideo_HasEnded(Video* pVideo) {
 
 // Sets the renderer's scissor rectangle in 512 x 448 screen pixels: left, top, then right and
 // bottom, both edges inclusive (gRenderState.nScissorLeft..nScissorBottom, changed bit 0x200;
-// Code80015470.c passes GXSetScissor right - left + 1). Other files' prototypes still call the
-// right and bottom edges nWidth and nHeight.
+// Code80015470.c passes GXSetScissor right - left + 1).
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom) {
     gRenderState.nScissorLeft = nLeft;
     gRenderState.nScissorTop = nTop;
@@ -585,8 +583,7 @@ void RenderView_MakePictUV(f32* pUV, LLPict* pPict) {
 }
 
 // Sets the colour the next strings are drawn in: an index into LLFont.c's colour table
-// (lbl_80186A80), 0x12 for the current packet's own RGB (u5C). TW07's name; in TW07 it lives in
-// UFont.c.
+// (lbl_80186A80), 0x12 for the current packet's own RGB (u5C).
 void FO_vSetCurrentColor(s32 nColor) {
     UFontContext* pCtx;
     pCtx = FO_spGetCurrentPacket();

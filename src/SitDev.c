@@ -1,11 +1,10 @@
-// SitDev.c (EA's name: TW07's Golf\SitDev\SitDev.c has these functions in this order): the core
-// of the commentary scripts ("situation development"). The state block every SitDev file reaches
-// through gpSitDevData, set up at round start and freed at round end, the loaders of a hole's
-// commentary zones and scripts, and the queue of events the situation scripts (SitDevFile.c loads
-// them) react to: event.c's handlers queue each moment of a shot (SitDev_QueueEvent), and
-// SitDev_ProcessEventQueue runs every script whose event came up, then empties the queue. It ends
-// with _SetStateVecAndCondition, which stores each state value the scripts test (TW07 has it as an
-// inline in SitDevStateVector.h), and a vector subtract.
+// SitDev.c: the core of the commentary scripts ("situation development"). The state block every
+// SitDev file reaches through gpSitDevData, set up at round start and freed at round end, the
+// loaders of a hole's commentary zones and scripts, and the queue of events the situation scripts
+// (SitDevFile.c loads them) react to: event.c's handlers queue each moment of a shot
+// (SitDev_QueueEvent), and SitDev_ProcessEventQueue runs every script whose event came up, then
+// empties the queue. It ends with _SetStateVecAndCondition, which stores each state value the
+// scripts test, and a vector subtract.
 
 #include "game_types.h"
 #include "engine.h"
@@ -21,7 +20,6 @@ SitDevData* gpSitDevData = &gSitDevData;    // every SitDev file reaches it thro
 
 void SitDev_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
-// .sbss, defined in reverse address order
 u8 gSitDevBreaklinePassedCupQueued;    // situation event 26 (the putt's break line passed the cup)
                                        // has been queued since the last event 2 or 3
 u8 gSitDevPredictionPending;    // set as a situation for event 29 (the look-ahead ball's first
@@ -221,7 +219,6 @@ void _SetStateVecAndCondition(u16* pValues, int nIndex, u16 uValue, u32* pSetBit
 }
 
 // Three floats: pOut gets pA minus pB.
-#ifdef __MWERKS__
 asm void SitDev_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -234,11 +231,3 @@ asm void SitDev_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) 
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void SitDev_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif

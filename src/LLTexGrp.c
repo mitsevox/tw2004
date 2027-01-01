@@ -1,6 +1,6 @@
-// LLTexGrp.c (EA's name, from its asserts; also in EA's 2002 source tree): the list of loaded
-// texture banks. Each 'txf ' stream object becomes a bank in a free slot of the list, and a
-// texture is found by its name's hash in every bank of the list (TG_iFindTextureGroupAndTexture).
+// LLTexGrp.c: the list of loaded texture banks. Each 'txf ' stream object becomes a bank in a free
+// slot of the list, and a texture is found by its name's hash in every bank of the list
+// (TG_iFindTextureGroupAndTexture).
 
 #include "engine.h"
 
