@@ -543,7 +543,7 @@ void UISIdleProcess(UISInfoT* pInfo, u32 uEvent);
 void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks);
 void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Channel, u32 Message,
                               s32 nParam, void* pParam, u8 AllScreens);
-void UISProcessEvent(UISInfoT* pInfo, u32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens);
+void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens);
 void UISGetActiveScreen(UISInfoT* pInfo, u16* pGroupID, u16* pScreenID);
 void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
 u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal);
