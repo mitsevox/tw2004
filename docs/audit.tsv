@@ -76,7 +76,7 @@ GameUI.c	open
 GameUICommands.c	open		
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
-GoAnimalActors.c	open		
+GoAnimalActors.c	done	d9298a1c	claude-review
 GoBallShadow.c	done	69337c97	claude-review
 GoBreakLine.c	done	ed994340	claude-review
 GoCamCont.c	open		

@@ -53,7 +53,7 @@ order	area	file	task	scope	state
 50	The course	GoTerrainCollision.c	whole-file review	the whole file	done
 51	The course	GoDynObjBase.c	pass	the whole file	done
 52	The course	UKernel.c	pass	the whole file	done
-53	The course	GoAnimalActors.c	pass	the whole file	open
+53	The course	GoAnimalActors.c	pass	the whole file	done
 54	The course	GoDynObj.c	chunk 1/2	DynObj_LoadTeoModel .. DynObj_DrawGolfBalls	open
 55	The course	GoDynObj.c	chunk 2/2	DynObj_GetBallPixels .. DynObj_CloseModule_Empty	open
 56	The course	GoDynObj.c	whole-file review	the whole file	open
