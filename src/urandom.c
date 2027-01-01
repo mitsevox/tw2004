@@ -11,9 +11,7 @@ u32 gPMRandSeed;                        // Misc_PMRand's state, set to the seed 
 f32 gRandomKeptNormal;                  // the second value of Misc_RandFuncg's last pair
 u8  gbRandomNormalKept;                 // gRandomKeptNormal is still to be handed out
 
-#pragma explicit_zero_data on           // fake match: keeps the all-zero vector in .data
 f32 gVec4Zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-#pragma explicit_zero_data reset
 
 static s32 Misc_PMRand(void);
 static s32 Misc_CreateRandomSeed_Internal(void);
