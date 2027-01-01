@@ -480,7 +480,7 @@ void Trk_Check(TTrack* pTmpl) {
 // A voice's end callback (streamed voices take it directly, sequenced ones through VoiceEndCB): the
 // voice leaves its track, and a stopping track (state 3) whose last voice has ended is stopped
 // (state 2).
-void Trk_VoiceEndCB(TVoice* pVoice, int nReason) {
+void Trk_VoiceEndCB(TVoice* pVoice, EVocEndReason reason) {
     TPerf* pTrack;
 
     pTrack = pVoice->pUser;

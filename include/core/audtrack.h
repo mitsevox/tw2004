@@ -5,62 +5,89 @@
 #define CORE_AUDTRACK_H
 
 #include "core/audcontainers.h"
+#include "core/startup.h"
+
+// A voice's volume and pans.
+typedef struct TVocVolumes {
+    s16  nVolume;               // 0x0    0..0x3FFF
+    u8   nUnreadPan;            // 0x2    0x40, the center
+    u8   nUnreadSPan;           // 0x3    0x7F
+} TVocVolumes;
+
+// A voice's flags. A request (TVocAlloc) sets the ones it wants, and Voc_Alloc copies them all.
+typedef union TVocFlags {
+    struct {
+        u8 bHalf : 1;           // 0x0    which half of its ARAM buffer the next stream block fills
+        u8 bNoReverb : 1;       //        Voc_Render starts it with aux A (reverb) off: streams, movies,
+                                //        and notes of sounds with EMITTER_NO_REVERB or tracks with
+                                //        TRACK_NO_REVERB
+        u8 bSkipRender : 1;     //        just taken over from another sound: Voc_Render skips its next
+                                //        settings (and clears it)
+        u8 bStream : 1;         //        it has an ARAM stream buffer of its own, uAram
+        u8 bUnreadListBit2 : 1; //        bit 2 of the play list's number
+        u8 bUnreadMovie : 1;    //        set for a movie's voices (Mov_Init)
+        u8 bLoops : 1;          //        its tone loops: VoiceEndCB keeps the channel's note to play
+                                //        again when the voice is stolen (set for a movie's voices too)
+        u8 bStart : 1;          //        set up (Voc_Start, Voc_StartStream), started by Voc_Render
+        u8 bStopped : 1;        // 0x1    Voc_Stop has released it
+        u8 bHeld : 1;           //        a stream voice Voc_PauseAll left paused; Stm_Tick resumes
+                                //        it once the drive is fine
+        u8 unk0 : 6;
+    } b;
+    u16 n;                      //        all of them
+} TVocFlags;
+
+// How hard a voice is to steal for a new sound (Voc_Alloc). Each level in use has its list
+// (TVoCore.aLists).
+enum {
+    VOC_STEAL_FREE   = -1,      // it is free, in no list
+    VOC_STEAL_FIRST  = 0,       // notes that do not loop, and any voice that is ending
+    VOC_STEAL_SECOND = 1,       // notes that loop
+    VOC_STEAL_NEVER  = 2,       // streams, movies, and the track OnKeyOn singles out
+    VOC_NUM_STEAL_LEVELS = 3
+};
+
+// Why a voice calls back to the track it plays for.
+typedef enum EVocEndReason {
+    VOC_END_DONE   = 0,         // it has ended
+    VOC_END_STOLEN = 1          // another sound is taking it
+} EVocEndReason;
 
 // A voice of the sound engine (hlaudvoice.c's), wrapping one of startUp.c's hardware voices.
 typedef struct TVoice {
     TListDblLink link;          // 0x0    in one of its pool's lists (TVoCore.aLists)
     u16  nHwVoice;              // 0x8    the startUp.c voice it plays on
-    union {
-        struct {
-            u8 bHalf : 1;       // 0xA    which half of its ARAM buffer the next stream block fills
-            u8 bNoReverb : 1;   //        Voc_Render starts it with aux A (reverb) off
-            u8 bSkipRender : 1; //        stolen: Voc_Render skips its next settings (and clears it)
-            u8 bStream : 1;     //        it owns uAram, given back when it stops (Voc_Delete)
-            u8 unkA_3 : 2;      //        the request's bUnreadListBit2 and bUnreadMovie
-            u8 bLoops : 1;      //        its tone loops: VoiceEndCB keeps the channel's note to play
-                                //        again when the voice is stolen
-            u8 bStart : 1;      //        set up (Voc_Start, Voc_StartStream), started by Voc_Render
-            u8 bStopped : 1;    // 0xB    Voc_Stop has stopped it and taken it off its list
-            u8 bHeld : 1;       //        a stream voice Voc_PauseAll left paused; Stm_Tick resumes
-                                //        it once the drive is fine
-            u8 unkB : 6;
-        } b;
-        u16 n;                  //        the request's flags (Voc_Alloc); cleared as a whole when
-                                //        the voice is freed (Voc_Cycle)
-    } flags;                    // 0xA
-    u32  uRate;                 // 0xC    its playback rate (Voc_Start, Voc_StartStream); Voc_Render
-                                //        sends it times the track's pitch
-    s32  nStealLevel;           // 0x10   the request's, and the pool list it is on (0 once it is
-                                //        ending): a request with a higher one can steal it
+    TVocFlags flags;            // 0xA
+    u32  uRate;                 // 0xC    its playback rate, 16.16 fixed point; Voc_Render sends it
+                                //        times the track's pitch
+    s32  nStealLevel;           // 0x10   VOC_STEAL_*: the request's, VOC_STEAL_FIRST once it is ending
     u8   nVolume;               // 0x14   its own volume (0-127; TrkRender3D scales it by 128)
-    s8   nEndDelay;             // 0x15   frames left before Voc_Cycle checks whether it has ended
+    s8   nEndDelay;             // 0x15   frames on list VOC_STEAL_FIRST before Voc_Cycle checks
+                                //        whether it has ended
     u8   unk16[0x18 - 0x16];
-    struct TTone* pTone;   // 0x18   the tone a sequenced track plays on it
-    void (*pfnCallback)(struct TVoice* pVoice, int nReason);  // 0x1C   the request's
+    struct TTone* pTone;        // 0x18   the tone a sequenced track plays on it
+    void (*pfnCallback)(struct TVoice* pv, EVocEndReason reason);  // 0x1C   the request's
     void* pUser;                // 0x20   the request's (the track)
     s32  nIndex;                // 0x24   the request's (the track's channel)
-    u32  uAram;                 // 0x28   its ARAM buffer: a stream's (two halves of 0x7F00 bytes) or a
+    u32  uAram;                 // 0x28   its ARAM buffer: a stream's (ARAM_STREAM_BUFFER_SIZE bytes) or a
                                 //        movie's (a ring of MOVIE_NUM_BLOCKS blocks)
-    u32  uPlayPos;              // 0x2C   where it is playing in that buffer, in bytes
+    u32  uPlayPos;              // 0x2C   where a stream is playing, an ARAM address
     u8   unk30[0x3E - 0x30];
     u8   nUnread;               // 0x3E   cleared when the voice is taken (Voc_Alloc)
     u8   unk3F;
 } TVoice;
 LAYOUT_ASSERT(TVoice, 0x40);
 
-#define AUD_NUM_VOICES 50
+#define AUD_NUM_VOICES NUM_VOICES   // one per hardware voice
+#define VOC_NUM_SPARE  8            // with no more free voices than this, Voc_Alloc steals one
 
 // The sound engine's voices (gVocCores, a single pool).
 typedef struct TVoCore {
-    TVoice aVoices[AUD_NUM_VOICES];   // 0x000
-    TListDbl aLists[3];                 // 0xC80  the voices in use, by their nStealLevel
-    TPool    free;                      // 0xCA4  the free voices
+    TVoice   aVoices[AUD_NUM_VOICES];           // 0x000
+    TListDbl aLists[VOC_NUM_STEAL_LEVELS];      // 0xC80  the voices in use, by their nStealLevel
+    TPool    free;                              // 0xCA4  the free voices
 } TVoCore;
 LAYOUT_ASSERT(TVoCore, 0xCAC);
-
-extern TVoCore gVocCores[1];
-extern u8  gVocInUse;       // the voices in use, counted by Voc_Cycle
-extern s32 gVocPauseOrder;  // flipped by each pause: the order Voc_PauseAll goes through
 
 // Settings for a voice; the flags say which fields are set. Voc_Render sets them on a voice;
 // a sequenced track's events change its own copy (TPerf 0x30), handed to Voc_Start with each
@@ -71,18 +98,17 @@ typedef struct TVocMod {
     u8   nPan;                  // 0x6    0 left, 0x40 centre, 0x7F right
     u8   nSPan;                 // 0x7    the surround pan: 64 + 64 times the source's fPanDepth for a placed
                                 //        track, 0x7F for any other and for a movie
-    u8   anAdsr[2];             // 0x8    envelope values for the tone: [0] attack, [1] decay
+    u8   aAdsr[2];              // 0x8    envelope values for the tone: [0] attack, [1] decay
                                 //        (event 10, OnModADSRVol)
     u8   unkA[0xC - 0xA];
-    u16  nStartOffset;          // 0xC    where the note starts (event 11, OnModStartOffset); not
-                                //        read
+    u16  nUnreadStartOffset;    // 0xC    where the note starts (event 11, OnModStartOffset)
     union {
         struct {
             u8 bVolume : 1;     //        nVolume, nPan and nSPan are set
             u8 bPitch : 1;      //        fPitch is set
-            u8 bAttack : 1;     //        anAdsr[0] is set (the last one set)
-            u8 bDecay : 1;      //        anAdsr[1] is set (the last one set)
-            u8 bStartOffset : 1; //       nStartOffset is set
+            u8 bAttack : 1;     //        aAdsr[0] is set (the last one set)
+            u8 bDecay : 1;      //        aAdsr[1] is set (the last one set)
+            u8 bUnreadStartOffset : 1; // nUnreadStartOffset is set
             u8 unk0 : 3;
         } b;
         u8 n;                   //        cleared as a whole first
@@ -93,27 +119,12 @@ LAYOUT_ASSERT(TVocMod, 0x10);
 
 // What Voc_Alloc is asked for when a track or a movie's sound takes a voice.
 typedef struct TVocAlloc {
-    s16  nPriority;             // 0x0    a sequenced note asks with its volume
-    u8   nUnreadPan;            // 0x2    set to 0x40, the center
-    u8   nUnreadSPan;           // 0x3    set to 0x7F
-    s32  nStealLevel;           // 0x4    how hard the voice is to steal (0-2; becomes
-                                //        TVoice.nStealLevel)
-    union {
-        struct {
-            u16 unk15 : 1;
-            u16 bNoReverb : 1;  //        aux A (reverb) off: streams, movies, and notes of sounds
-                                //        with EMITTER_NO_REVERB or templates with
-                                //        TRACK_NO_REVERB
-            u16 unk13 : 1;
-            u16 bStream : 1;    //        Voc_Alloc gives the voice an ARAM stream buffer
-            u16 bUnreadListBit2 : 1; //   bit 2 of the play list's number
-            u16 bUnreadMovie : 1; //      set for a movie's voices (Mov_Init)
-            u16 bLoops : 1;     //        the tone loops (set for a movie's voices too)
-            u16 unk0 : 9;
-        } b;
-        u16 n;                  //        cleared as a whole first; copied into TVoice.flags
-    } flags;                    // 0x8
-    void (*pfnCallback)(struct TVoice* pVoice, int nReason);  // 0xC   called when the voice ends
+    TVocVolumes vols;           // 0x0    the volume the sound will play at: only quieter voices are
+                                //        stolen for it
+    s32  nStealLevel;           // 0x4    VOC_STEAL_*
+    TVocFlags flags;            // 0x8
+    void (*pfnCallback)(struct TVoice* pv, EVocEndReason reason);  // 0xC   called when the voice
+                                //        ends or is stolen; NULL: none
     void* pUser;                // 0x10   the track
     s32  nIndex;                // 0x14   the track's channel
 } TVocAlloc;
@@ -161,11 +172,11 @@ typedef union AudTrackStmFlags {
 
 // A tone of an instrument (0x14 bytes).
 typedef struct TTone {
-    struct SoundHeader* pHeader;    // 0x0    the sample it plays (startup.h); on disc an offset into
-                                //        the bank's sample table
+    SoundHeader* pHeader;       // 0x0    the sample it plays; on disc an offset into the bank's sample
+                                //        table
     u32  uMinRate;              // 0x4    } Voc_Start picks the voice's rate at random between the two
     u32  uMaxRate;              // 0x8    }
-    struct VoiceEnvelope* pEnv; // 0xC    its volume envelope (startup.h)
+    VoiceEnvelope env;          // 0xC    its volume envelope
     s32  uFlags;                // 0x10   bit 0: it loops
 } TTone;
 LAYOUT_ASSERT(TTone, 0x14);
@@ -260,8 +271,7 @@ typedef struct TSesHdr {
     u32  uAram;                 // 0x4    its samples' ARAM block (Ses_AllocSampleAram), 0: none
     u8   unk8[0xC - 0x8];
     u32  nSamples;              // 0xC
-    struct SoundHeader* pSamples;   // 0x10   the sample table (startup.h), set by
-                                //        Ses_ProcessArticulationData
+    SoundHeader* pSamples;      // 0x10   the sample table, set by Ses_ProcessArticulationData
     u32  nInstrDataSize;        // 0x14   the size of the data the tracks' TTrack.data point into
     u32  nInstrs;               // 0x18
     TInstr** ppInstrs;          // 0x1C   its instruments; on disc the table's offset from the bank,
@@ -277,7 +287,7 @@ typedef struct TSesHdr {
 // A streamed track's own fields (TPerf 0x64), cleared by ResetStreamPerf.
 typedef struct AudTrackStm {
     TStmPlayListEntry* pStream;         // 0x64   the stream playing
-    u8*  pBuffer;               // 0x68   the read buffer: a StmBlock per channel (startup.h)
+    u8*  pBuffer;               // 0x68   the read buffer: a StmBlock per channel
     u32  uBufferSize;           // 0x6C
     u32  uReadPos;              // 0x70   the next read's position in the stream
     u32  uRead;                 // 0x74   bytes read in all
@@ -599,7 +609,7 @@ void Trk_Step(TPerf* pTrack, u8 n, u8 bCheck);
 void Trk_SelectVariation(TPerf* pTrack, u8 n);
 void Trk_SetVariationRange(TPerf* pTrack, u8 n);
 void Trk_Check(TTrack* pTmpl);
-void Trk_VoiceEndCB(TVoice* pVoice, int nReason);
+void Trk_VoiceEndCB(TVoice* pVoice, EVocEndReason reason);
 f32  Mas_GetSubmix(u8 nCurve);
 
 // hlaudtrackseq.c
@@ -625,19 +635,19 @@ void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList);
 void Stm_SetStream(TPerf* pTrack, u16 nStream, int nMode);
 
 // hlaudvoice.c
+u8   Voc_InitModule(void);
 u8   Voc_InitSession(void);
 void Voc_ExitSession(void);
-TVoice* Voc_Alloc(TVocAlloc* pRequest);
-void Voc_Start(TVoice* pVoice, TVocMod* pParams, u8 nVolume, f32 fPitch);
-void Voc_StartStream(TVoice* pVoice, u32 uLen, u32 nRate, u8 bLoud);
-void Voc_Render(TVoice* pVoice, TVocMod* pParams);
-void Voc_Pause(TVoice* pVoice, u8 bPause);
-void Voc_Stop(TVoice* pVoice);    // let it end
-void Voc_Delete(TVoice* pVoice);  // stop it now
-u8   Voc_CheckStreamHalfDone(TVoice* pVoice, u32* puPos);
-u8   Voc_InitModule(void);
+TVoice* Voc_Alloc(TVocAlloc* pvocalloc);
+void Voc_Start(TVoice* pv, TVocMod* pmod, f32 initRateFactor, u8 velocity);
+void Voc_StartStream(TVoice* pv, u32 uLen, u32 nRate, u8 bSlowRelease);
+void Voc_Render(TVoice* pv, TVocMod* pmod);
+void Voc_Pause(TVoice* pv, u8 on);
+void Voc_Stop(TVoice* pv);          // let it fade out; its track is told when it has ended
+void Voc_Delete(TVoice* pv);        // the same, but its track has done with it
 void Voc_Cycle(void);
-void Voc_PauseAll(u8 bPause, u8 bStreams);
+void Voc_PauseAll(u8 on, u8 spinupDelay);
+u8   Voc_CheckStreamHalfDone(TVoice* pv, u32* puDoneHalf);
 
 // hlaudemitterpool.c
 u8   Aud_EmiInitOnce(void);         // always 1

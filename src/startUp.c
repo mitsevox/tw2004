@@ -90,7 +90,7 @@ KEEP_UNUSED u32 lbl_80282114;
 // The sound's ARAM heap (AudAram_InitModule).
 u8     gbAudAramZeroDone;       // set when the silent block's DMA is done
 void*  gpAudAramHeapRecords;    // the heap's bookkeeping: its ARAMHeap and its ARAMBlock records
-u32    gAudAramStreamBuffers;   // the ARAM address of the eight 0xFE00-byte stream buffers
+u32    gAudAramStreamBuffers;   // the ARAM address of the eight stream buffers
 void*  gpAudAramZeroBuffer;     // the zeroes DMA'd into the silent block, freed once it is done
 u32    gAudAramZeroBlock;       // the silent block's ARAM address
 u32    gAudAramBase;            // the heap's ARAM address
@@ -489,12 +489,12 @@ static s16 HwVoice_VolumeToDb(s16 nVolume) {
     return nDb;
 }
 
-// Set a voice's pan (mode 2; hlaudvoice.c also sends mode 3, which does nothing here). bPlaying is
+// Set a voice's pan; the surround pan (HWVOICE_SPAN) is not passed on. bPlaying is
 // not used: the caller passes it to every voice setter.
 void HwVoice_SetPan(u16 nVoice, u8 nPan, int nMode, int bPlaying) {
     Voice* p = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
-    if (nMode == 2) {
+    if (nMode == HWVOICE_PAN) {
         p->flags.b.bSetPan = 1;
         p->nPan = nPan;
     }
@@ -680,7 +680,7 @@ static void AudAram_ZeroBlockDone(u32 n) {
 
 // Aud_InitOnce's step for the sound's ARAM: take ARAM_HEAP_SIZE bytes for its heap, put a silent
 // block of ARAM_ZERO_SIZE bytes at the start (DMA'd from a zeroed buffer; AudAram_ZeroBlockDone),
-// then the eight 0xFE00-byte stream buffers (AudAram_AllocStreamBuffer). Returns 1.
+// then the eight stream buffers (AudAram_AllocStreamBuffer). Returns 1.
 u8 AudAram_InitModule(void) {
     gAudAramBase = GoARAM_Alloc(ARAM_HEAP_SIZE);
     gpAudAramHeapRecords = AudMem_Alloc(sizeof(ARAMHeap) + ARAM_HEAP_NUM_BLOCKS * sizeof(ARAMBlock));
@@ -722,13 +722,13 @@ void AudAram_Free(u32 uAddr) {
     GoARAM_HeapFree(gpAudAramHeap, uAddr);
 }
 
-// Take the first free one of the eight 0xFE00-byte stream buffers (Voc_Alloc, for a streamed
+// Take the first free one of the eight stream buffers (Voc_Alloc, for a streamed
 // voice); returns its ARAM address.
 u32 AudAram_AllocStreamBuffer(void) {
     u32 uAddr;
     u32 uBit = 1;
     for (uAddr = gAudAramStreamBuffers; uAddr < gAudAramStreamBuffers + ARAM_STREAM_BUFFERS_SIZE;
-         uAddr += 0xFE00) {
+         uAddr += ARAM_STREAM_BUFFER_SIZE) {
         if (!(gAudAramStreamBufferMask & uBit)) {
             gAudAramStreamBufferMask |= uBit;
             gnAudAramStreamBuffersUsed++;
@@ -743,7 +743,7 @@ u32 AudAram_AllocStreamBuffer(void) {
 // Give a stream buffer (AudAram_AllocStreamBuffer) back.
 void AudAram_FreeStreamBuffer(u32 uAddr) {
     u32 uBit = uAddr - gAudAramStreamBuffers;
-    uBit /= 0xFE00;
+    uBit /= ARAM_STREAM_BUFFER_SIZE;
     uBit = 1 << uBit;
     gAudAramStreamBufferMask &= ~uBit;
     gnAudAramStreamBuffersUsed--;

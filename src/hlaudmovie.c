@@ -30,9 +30,9 @@ u8 Mov_InitModule(void) {
 void Mov_Init(void) {
     TVocAlloc request;
 
-    request.nPriority = 0x3FFF;
+    request.vols.nVolume = 0x3FFF;
     request.flags.n = 0;
-    request.nStealLevel = 2;
+    request.nStealLevel = VOC_STEAL_NEVER;
     request.flags.b.bNoReverb = 1;
     request.flags.b.bUnreadMovie = 1;
     request.flags.b.bLoops = 1;

@@ -57,16 +57,16 @@ static void AutoSelectVariation(TPerf* pTrack) {
 }
 
 // The sequenced voices' end callback (OnKeyOn's): Trk_VoiceEndCB first, then the channel forgets
-// its note, unless the voice was stolen (nReason 1, from Voc_Alloc) while playing a looping tone
+// its note, unless the voice was stolen (VOC_END_STOLEN, from Voc_Alloc) while playing a looping tone
 // (bLoops, the request's loop flag): CheckForStolenLoopers plays that note again.
-static void VoiceEndCB(TVoice* pVoice, int nReason) {
+static void VoiceEndCB(TVoice* pVoice, EVocEndReason reason) {
     TPerf* pTrack;
     u8 nChannel;
 
     pTrack = pVoice->pUser;
     nChannel = pVoice->nIndex;
-    Trk_VoiceEndCB(pVoice, nReason);
-    if (nReason != 1 || !pVoice->flags.b.bLoops) {
+    Trk_VoiceEndCB(pVoice, reason);
+    if (reason != VOC_END_STOLEN || !pVoice->flags.b.bLoops) {
         pTrack->u.seq.apEvents[nChannel] = NULL;
     }
 }
@@ -123,10 +123,10 @@ static void OnEnd(TTrackCmd* pEvent, TPerf* pTrack) {
 // Event 2, a note: tone nIndex of the instrument at velocity nValue, its volume nValue << 7 through the
 // track's distance attenuation (fDistAttn) and the instrument's submix; nothing when that is 0. From the
 // channel after the last note's, it takes the first channel that is free (no voice, and no stolen
-// looping note waiting to be played again) or whose voice has a lower steal level or is ending (level
-// 0), deleting that voice; none, no note. Looping tones ask for steal level 1, others 0; outside
-// the front end, sound 1's track 0 asks 2. The voice starts with the track's pending settings (pitch 1
-// unless one is set), which are then cleared.
+// looping note waiting to be played again) or whose voice is easier to steal than the new one will be
+// or is ending, deleting that voice; none, no note. Looping tones are harder to steal; outside the
+// front end, sound 1's track 0 is never stolen. The voice starts with the track's pending settings
+// (pitch 1 unless one is set), which are then cleared.
 static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
     TTrack* pTmpl = pTrack->pTmpl;
     f32 fAttn;
@@ -147,15 +147,15 @@ static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
     if (nVolume == 0) return;
     if (pTone == NULL) return;
     nChannel = pTrack->u.seq.nNextChannel;
-    request.nStealLevel = bLoops != 0;
+    request.nStealLevel = bLoops ? VOC_STEAL_SECOND : VOC_STEAL_FIRST;
     if (!Ses_IsFrontEndSession() && pTrack->pSource->nSound == 1 && pTrack->nChannel == 0) {
-        request.nStealLevel = 2;
+        request.nStealLevel = VOC_STEAL_NEVER;
     }
     for (i = 0; i < pTmpl->nChannels;) {
         pVoice = pTrack->apVoices[nChannel];
         if (pVoice == NULL) {
             if (pTrack->u.seq.apEvents[nChannel] == NULL) break;
-        } else if (request.nStealLevel > pVoice->nStealLevel || pVoice->nStealLevel == 0) {
+        } else if (request.nStealLevel > pVoice->nStealLevel || pVoice->nStealLevel == VOC_STEAL_FIRST) {
             Voc_Delete(pVoice);
             pTrack->u.seq.apEvents[nChannel] = NULL;
             pTrack->apVoices[nChannel] = NULL;
@@ -178,16 +178,16 @@ static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
     request.flags.b.bNoReverb = (pTrack->pSource->pSound->uFlags & EMITTER_NO_REVERB)
                                 || (pTrack->pTmpl->uFlags & TRACK_NO_REVERB);
     request.flags.b.bLoops = bLoops;
-    request.nPriority = nVolume;
-    request.nUnreadPan = 0x40;
-    request.nUnreadSPan = 0x7F;
+    request.vols.nVolume = nVolume;
+    request.vols.nUnreadPan = 0x40;
+    request.vols.nUnreadSPan = 0x7F;
     pVoice = Voc_Alloc(&request);
     if (pVoice == NULL) return;
     pVoice->pTone = pTone;
     if (pParams->flags.b.bPitch) {
         f = pParams->fPitch;
     }
-    Voc_Start(pVoice, pParams, pEvent->nValue, f);
+    Voc_Start(pVoice, pParams, f, pEvent->nValue);
     pTrack->nVoices++;
     pTrack->apVoices[nChannel] = pVoice;
     pTrack->u.seq.apEvents[nChannel] = pEvent;
@@ -311,21 +311,21 @@ static void OnModPitch(TTrackCmd* pEvent, TPerf* pTrack) {
     pTrack->params.flags.b.bPitch = 1;
 }
 
-// Event 10: the next note's envelope value anAdsr[nIndex] (nIndex 0 attack, 1 decay) = nValue; bAttack
+// Event 10: the next note's envelope value aAdsr[nIndex] (nIndex 0 attack, 1 decay) = nValue; bAttack
 // or bDecay says which was set.
 static void OnModADSRVol(TTrackCmd* pEvent, TPerf* pTrack) {
     u8 n;
 
     n = pEvent->nIndex;
-    pTrack->params.anAdsr[n] = pEvent->nValue;
+    pTrack->params.aAdsr[n] = pEvent->nValue;
     pTrack->params.flags.b.bAttack = n == 0;
     pTrack->params.flags.b.bDecay = n == 1;
 }
 
 // Event 11: the next note's start offset (nStartOffset) = nValue.
 static void OnModStartOffset(TTrackCmd* pEvent, TPerf* pTrack) {
-    pTrack->params.nStartOffset = pEvent->nValue;
-    pTrack->params.flags.b.bStartOffset = 1;
+    pTrack->params.nUnreadStartOffset = pEvent->nValue;
+    pTrack->params.flags.b.bUnreadStartOffset = 1;
 }
 
 // Event 12: empty.

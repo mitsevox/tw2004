@@ -203,7 +203,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] The order of a for-loop's increments sets the order of the `addi`s** (hlaudmovie
   Ses_ProcessSampleData, hlaudemitter Emi_UpdInstance).
 - **[verified] Set every loop cursor and end pointer as plain statements at the head of the loop**, in the
-  original's order; an end pointer can double as the backward cursor (hlaudvoice Voc_ResetModule 78 -> 100).
+  original's order; an end pointer can double as the backward cursor (hlaudvoice ResetModule 78 -> 100).
 - **[verified] A counted skip loop written counting down** gives CW's ctr loop with no index register
   (Grass_Gc Static_Render 92.5 -> 96.5).
 - **[verified] Constants and a string address loaded into saved registers at entry, before any call:**

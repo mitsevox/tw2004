@@ -39,19 +39,19 @@ static u8 CheckQueue(TPerf* pTrack) {
     return bChanged;
 }
 
-// The buffer is primed: starts each channel's voice looping over its whole ARAM buffer (0xFE00
-// bytes, both halves) at the play list's sample rate, with the short release for volume curve 15,
+// The buffer is primed: starts each channel's voice looping over its whole ARAM buffer
+// (both halves) at the play list's sample rate, with the slow release for volume curve 15,
 // and marks the track playing (state 6). The submix volume it works out first is not used.
 static void StartStreamVoices(TPerf* pTrack) {
     TStmPlayList* pList;
-    u8 bLoud;
+    u8 bSlowRelease;
     u8 i;
 
     pList = pTrack->pTmpl->data.pPlayList;
     audfrac_Mul(pTrack->fVolume, Mas_GetSubmix(pList->nSubmix));
-    bLoud = pList->nSubmix == 15;
+    bSlowRelease = pList->nSubmix == 15;
     for (i = 0; i < pList->nChannels; i++) {
-        Voc_StartStream(pTrack->apVoices[i], 0xFE00, pList->nSampleRate, bLoud);
+        Voc_StartStream(pTrack->apVoices[i], ARAM_STREAM_BUFFER_SIZE, pList->nSampleRate, bSlowRelease);
     }
     pTrack->nState = 6;
 }
@@ -154,9 +154,9 @@ static void Stm_SendBlockToVoices(TPerf* pTrack, void (*pfnDone)(u32 bLast), u32
     while (i < (nChannels = pList->nChannels)) {
         pVoice = pTrack->apVoices[i];
         if ((!bSkipEmpty || pVoice != NULL) && pVoice != NULL) {
-            uAram = pVoice->uAram + pVoice->flags.b.bHalf * 0x7F00;
+            uAram = pVoice->uAram + pVoice->flags.b.bHalf * STMBLOCK_DATA_SIZE;
             HwVoice_SetStreamDecoder(pVoice->nHwVoice, (StmBlock*)pSrc, 0x8000, pVoice->flags.b.bHalf);
-            AudDma_ToAram(uAram, pSrc + 0x100, 0x7F00, pfnDone, i == nChannels - 1);
+            AudDma_ToAram(uAram, pSrc + 0x100, STMBLOCK_DATA_SIZE, pfnDone, i == nChannels - 1);
             pSrc += uStep;
             pVoice->flags.b.bHalf ^= 1;
         }
@@ -237,7 +237,7 @@ static void Stm_ReadDoneCB(void* pDst, int nBytes, TPerf* pTrack, u8 nId) {
     Stm_SendBlockToVoices(pTrack, Stm_BlockDmaDoneCB, 0x8000, 1);
 }
 
-// Primes a streamed track (Stm_Start): takes a voice per channel (steal level 2, the stream flags,
+// Primes a streamed track (Stm_Start): takes a voice per channel (never stolen, the stream flags,
 // Trk_VoiceEndCB), gives the track a new read id (never 0), clears its counts, marks it filling
 // (state 4) and queues the read of the stream's first half-buffer per channel. Nothing without a
 // play list or stream, or when it is primed already (state 5); when a voice cannot be had it stops
@@ -254,8 +254,8 @@ static void PrimeStreamer(TPerf* pTrack) {
     if (pList == NULL || pTrack->nState == 5) return;
     if (pTrack->u.stm.pStream == NULL) return;
     request.flags.n = 0;
-    request.nPriority = 0x3FFF;
-    request.nStealLevel = 2;
+    request.vols.nVolume = 0x3FFF;
+    request.nStealLevel = VOC_STEAL_NEVER;
     request.pfnCallback = Trk_VoiceEndCB;
     request.flags.b.bNoReverb = 1;
     i = 0;
@@ -384,7 +384,7 @@ u8 Stm_Tick(TPerf* pTrack) {
     }
     switch (pTrack->nState) {
     case 4:
-        uFull = pList->nChannels * 0x7F00;
+        uFull = pList->nChannels * STMBLOCK_DATA_SIZE;
         uFull = pTrack->u.stm.uLength <= uFull ? pTrack->u.stm.uLength : uFull;
         if (pTrack->u.stm.uFilled != 0 && pTrack->u.stm.uFilled >= uFull) {
             if (pTrack->u.stm.flags.b.bHold) {
@@ -406,14 +406,14 @@ u8 Stm_Tick(TPerf* pTrack) {
         if (uOld != 0) {
             pTrack->u.stm.uPlayed += (*ppVoice)->uPlayPos - uOld;
             if ((*ppVoice)->uPlayPos < uOld) {
-                pTrack->u.stm.uPlayed += 0xFE00;
+                pTrack->u.stm.uPlayed += ARAM_STREAM_BUFFER_SIZE;
             }
         }
         if (bFeed) break;
         uThreshold = pTrack->u.stm.uFilled >> 15;
         uThreshold /= pList->nChannels;
         bBehind = 0;
-        if (pTrack->u.stm.uPlayed > uThreshold * 0x7F00 - 0xCB3) {
+        if (pTrack->u.stm.uPlayed > uThreshold * STMBLOCK_DATA_SIZE - 0xCB3) {
             bBehind = 1;
         }
         if (bBehind) {
