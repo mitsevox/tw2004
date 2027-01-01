@@ -470,7 +470,7 @@ static void GameModeDriverPGATour_CommitUserRoundStatCounts(s32 nPlayer) {
 // who missed the cut has the rest of the tournament simulated (SimCurrentTournament), and after the
 // last round the tournament ends (AdvanceEvent).
 void GameModeDriverPGATour_CheckAdvanceTournament(s32 nPlayer) {
-    if (GM_PgaTourSim_DidUserQuit()) {
+    if (GM_PgaTourSim_DidUserQuit(nPlayer)) {
         GM_PgaTourSim_ResetHoleScores(nPlayer);
         if (gpSaveData[nPlayer].tour.nRound == 0) {
             GM_PgaTourSim_ResetTournament(nPlayer);

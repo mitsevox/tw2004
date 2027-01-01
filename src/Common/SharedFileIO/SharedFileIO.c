@@ -2,6 +2,7 @@
 // file on the memory card, a step at a time.
 
 #include "Common/SharedFileIO.h"
+#include "Common/TibExtMem.h"
 
 SFIOData* _SFIO_pData = NULL;
 // Dispatch tables: the continuation table is indexed by eState, the error-validation
@@ -18,8 +19,6 @@ static u32 SFIOGetHeaderSize(void);
 static int SFIONumDevicesInMask(u16 uDeviceMask);
 static int SFIOFirstDeviceFromMask(u16 uDeviceMask);
 static int SFIOLastDeviceFromMask(u16 uDeviceMask);
-extern void* TibExtMemAlloc(void* pAllocator, u32 uSize, u32 uAlign, const char* pFile, int uLine);
-extern void  TibExtMemFree(void* pAllocator, void* p, u32 uSize, u32 uAlign);
 
 // Returned by fn_8016D0A8: a BMP file header ("BM"), 128 x 128 pixels, 8-bit, 256 colours.
 static const u32 gSFIODefaultDescriptor[14] = {
@@ -987,9 +986,6 @@ static u32 SFIOGetHeaderSize(void) {
 }
 
 // Dispatch tables. Two states (1/2 and 4/5) are handled by the platform layer directly.
-extern int fn_80171E94(int eError, int* pProcess, int* pResult);
-extern int fn_801727C8(int eError, int* pProcess, int* pResult);
-
 int (*gSFIOContinueTable[14])(int eError, int* pProcess, int* pResult) = {
     fn_8016EA60_ContinueIdle,   // 0  idle
     fn_80171E94,                    // 1

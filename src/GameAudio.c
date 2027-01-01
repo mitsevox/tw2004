@@ -36,7 +36,7 @@ static void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n);
 static void Gaud_InitSlowMo(u8 nPlayer, u8 n);
 static u8   GetAmbientStreamRange(s32 nCourse, int n);
 static u8   Gaud_ReInit(void);
-static void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, u8 a, u16 b, s32 c);
+static void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, int a, int b, s32 c);
 static u8   Gaud_GetAmbientStmStatus(void);
 static void Gaud_InitWindSound(int n);
 static void Gaud_InitTreeSound(int n);
@@ -1745,9 +1745,8 @@ void Gaud_PlayUISound(s32 n) {
 }
 
 // The long-drive contests' sounds: script 0 plays variation range n on track nTrack of emitter 5,
-// script 1 steps track 0 of emitter 6 to n. Callers also pass a loop flag and a pan, which it
-// ignores.
-void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n) {
+// script 1 steps track 0 of emitter 6 to n. bLoop and nPan are not read.
+void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan) {
     switch (nKind) {
     case 0:
         Aud_EmiAliasSetTrackVarRange(5, nTrack, n);
@@ -1759,9 +1758,9 @@ void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n) {
     }
 }
 
-// Stops what Gaud_LongDriveUi_Play started with script 0; script 1 has nothing to stop. Callers
-// also pass the range, which it ignores.
-void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack) {
+// Stops what Gaud_LongDriveUi_Play started with script 0; script 1 has nothing to stop. n
+// (the range) is not read.
+void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n) {
     switch (nKind) {
     case 0:
         Aud_EmiAliasSetTrackStatus(5, nTrack, 0);
@@ -1777,7 +1776,7 @@ s32 Gaud_RewardCommentaryIsPlaying(void) {
 
 // Plays track b of music play list a on the music emitter (track 0, streamed) and shows the song's
 // names; only while music is what streams (gGameAudioStreamContext 1).
-void Gaud_StartMusic(u8 a, u16 b) {
+void Gaud_StartMusic(int a, int b) {
     if (gGameAudioStreamContext == 1) {
         Aud_EmiSetTrackStream(lbl_80281418, 0, a, b, 2);
         Aud_EmiSetTrackStatus(lbl_80281418, 0, 1);
@@ -1823,7 +1822,7 @@ void Gaud_StartComment(int nKind, int nMsg, int a) {
             lbl_8028204C = a;
             return;
         }
-        ((void (*)(u8, u8, int, int, s32))Aud_EmiSetTrackStream)(lbl_80281419, 0, nKind, nMsg, a);
+        Aud_EmiSetTrackStream(lbl_80281419, 0, nKind, nMsg, a);
         Aud_EmiSetTrackStatus(lbl_80281419, 0, 1);
     }
 }
@@ -1900,8 +1899,8 @@ void Gaud_RestartMusic(void) {
 // Picks what a streamed track of instance nId plays: play list a, stream b, play mode c, packed
 // into the track's controller value (mode in the top byte, list in the next, stream in the low 16
 // bits) for hlaudemitter.c to hand to the streamer.
-static void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, u8 a, u16 b, s32 c) {
-    Aud_EmiSetControllerInt(nId, nTrack, (c << 24) | (a << 16) | b);
+static void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, int a, int b, s32 c) {
+    Aud_EmiSetControllerInt(nId, nTrack, (c << 24) | ((u8)a << 16) | (u16)b);
 }
 
 // Sets up a movie's sound when LLVideo.c starts one: its two voices and their ARAM blocks
@@ -1937,7 +1936,7 @@ void Aud_PlayBuiltInSound(u8 nSound) {
 s32 Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused) {
     Aud_EmiInitSession();
     Aud_MicInitSession(nListeners);
-    ((u8 (*)(u8, u8, u8, int))Ses_Init)(a, b, nListeners, 0);
+    Ses_Init(a, b, nListeners, 0);
     return 1;
 }
 
@@ -1946,7 +1945,7 @@ s32 Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused) {
 void Aud_ExitSession(s32 n) {
     Aud_EmiExitSession();
     Aud_MicExitSession();
-    ((void (*)(s32))Ses_Exit)(n);
+    Ses_Exit(n);
 }
 
 // Turns reverb on (bOn 1) or off for track nTrack of sound nSound's template, so for every instance

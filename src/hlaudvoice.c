@@ -85,8 +85,7 @@ AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
         }
         for (; pList < pListEnd; pList++) {
             for (pCand = (AudVoice*)pList->pHead; pCand != NULL; pCand = (AudVoice*)pCand->link.pNext) {
-                // HwVoice_GetVolume ignores the second argument
-                nVolume = ((s16 (*)(u16, int))HwVoice_GetVolume)(pCand->nHwVoice, 0);
+                nVolume = HwVoice_GetVolume(pCand->nHwVoice, 0);
                 if (VoicePowerCompare(pRequest, &nVolume)) {
                     pVoice = pCand;
                     break;
@@ -301,8 +300,7 @@ void Voc_Cycle(void) {
                 if (HwVoice_IsFree(pVoice->nHwVoice)) {
                     UList_DeleteAt(&pPool->aLists[0], &pVoice->link);
                     UPool_Free(&pPool->free, (TListSglLink*)pVoice);
-                    // HwVoice_OnVoiceFreed is empty and ignores its arguments
-                    ((void (*)(u16, int))HwVoice_OnVoiceFreed)(pVoice->nHwVoice, pVoice->flags.b.bLoops != 0);
+                    HwVoice_OnVoiceFreed(pVoice->nHwVoice, pVoice->flags.b.bLoops != 0);
                     if (pVoice->flags.b.bStream) {
                         pVoice->flags.b.bHalf = 0;
                         if (pVoice->uAram != 0) {

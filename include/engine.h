@@ -1752,8 +1752,8 @@ void Gaud_ScoreInRing(void);
 void Gaud_TargetClosedOut(void);
 void Gaud_InitCrowdReactionSound(int nMusic, int a);
 void Gaud_OnScoreCard(u8 a, u8 b);
-void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n);     // GameAudio.c: start a track
-void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack);            // GameAudio.c: stop it
+void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
+void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
 void Gaud_StartComment(int nKind, int nMsg, int a);
 void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);

@@ -447,8 +447,8 @@ void HwVoice_SetSound(u16 nVoice, SoundHeader* pHdr) {
     OSRestoreInterrupts(bEnabled);
 }
 
-// A voice's volume as last set (0..0x3FFF, HwVoice_SetVolume).
-s16 HwVoice_GetVolume(u16 nVoice) {
+// A voice's volume as last set (0..0x3FFF, HwVoice_SetVolume). nUnused is not read.
+s16 HwVoice_GetVolume(u16 nVoice, int nUnused) {
     return gpHwVoices[nVoice].nVolume;
 }
 
@@ -608,9 +608,8 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
     OSRestoreInterrupts(bEnabled);
 }
 
-// Called by Voc_Cycle for each voice it frees (with the hardware voice and a flag, which it does
-// not take); empty.
-void HwVoice_OnVoiceFreed(void) {
+// Called by Voc_Cycle for each voice it frees, with its hardware voice and whether it looped; empty.
+void HwVoice_OnVoiceFreed(u16 nVoice, int bLoops) {
 }
 
 // Once a frame, from Aud_EmiCycle after Voc_Cycle; empty.

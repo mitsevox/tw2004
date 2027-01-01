@@ -53,9 +53,9 @@ static void Ses_ResetModule(void) {
 
 // Ends a sound session (Aud_ExitSession): the master, voice, track, emitter, listener and reverb
 // session steps (most empty), then startUp.c's: the boot DMA buffer freed if still
-// held (AudAram_ExitSession) and every hardware voice stopped (HwVoice_ExitSession). The subsession
-// id the caller passes is not read.
-void Ses_Exit(void) {
+// held (AudAram_ExitSession) and every hardware voice stopped (HwVoice_ExitSession).
+// nSubsession is not read.
+void Ses_Exit(s32 nSubsession) {
     Mas_ExitSession();
     Voc_ExitSession();
     Trk_ExitSession();
@@ -72,8 +72,9 @@ void Ses_Exit(void) {
 // dropped (its ARAM block and header freed); then startUp.c's, the reverb's, listeners',
 // emitters', tracks', voices' and master's session steps run in turn, each only if the one before
 // succeeded. When they all succeed, nSubsession 0 drops bank 0 as well and clears the loaded bits,
-// and bit 0x01 of gSesFlags (set up) is set. Returns 0 when a step failed, else 1.
-u8 Ses_Init(u8 nSession, u8 nSubsession, u8 nListeners) {
+// and bit 0x01 of gSesFlags (set up) is set. nUnused is not read. Returns 0 when a step failed,
+// else 1.
+u8 Ses_Init(u8 nSession, u8 nSubsession, u8 nListeners, int nUnused) {
     u8 bOk;
 
     gSesSession = nSession;

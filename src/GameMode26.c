@@ -153,11 +153,11 @@ static void GameMode26_UpdateFrame(void) {
             GameMsg_Send2Ints(0x4D, i, nLength);
             if (nLength != 0 && nLength != *(s32*)((u8*)gGameMode26LastLength + i * sizeof(s32))) {
                 if (*(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) == 0) {
-                    ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 1, 0, 1, (i != 0) ? 1 : -1);
+                    Gaud_LongDriveUi_Play(0, 1, 0, 1, (i != 0) ? 1 : -1);
                     *(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) = 1;
                 }
             } else if (*(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) != 0) {
-                ((void (*)(s32, int, int))Gaud_LongDriveUi_Stop)(0, 1, 0);
+                Gaud_LongDriveUi_Stop(0, 1, 0);
                 *(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) = 0;
             }
             *(s32*)((u8*)gGameMode26LastLength + i * sizeof(s32)) = nLength;
@@ -351,9 +351,9 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         break;
     case 4:
         if (Game_GetCurHoleNum() == 4) {
-            ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 2, 0, 0);
+            Gaud_LongDriveUi_Play(1, 0, 2, 0, 0);
         } else {
-            ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 1, 0, 0);
+            Gaud_LongDriveUi_Play(1, 0, 1, 0, 0);
         }
         ADD_MSG(0x1E);
         nPoints = -100;
@@ -412,15 +412,15 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
 
     // A track the first time the score reaches 1200, 800 and 400.
     if (!gGameMode26Reached1200[nPlayer] && gPlayers[nPlayer].nDriveScore >= 1200) {
-        ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 2, 0, (nPlayer != 0) ? 1 : -1);
+        Gaud_LongDriveUi_Play(0, 0, 2, 0, (nPlayer != 0) ? 1 : -1);
         gGameMode26Reached1200[nPlayer] = 1;
     }
     if (!gGameMode26Reached800[nPlayer] && gPlayers[nPlayer].nDriveScore >= 800) {
-        ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 3, 0, (nPlayer != 0) ? 1 : -1);
+        Gaud_LongDriveUi_Play(0, 0, 3, 0, (nPlayer != 0) ? 1 : -1);
         gGameMode26Reached800[nPlayer] = 1;
     }
     if (!gGameMode26Reached400[nPlayer] && gPlayers[nPlayer].nDriveScore >= 400) {
-        ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 4, 0, (nPlayer != 0) ? 1 : -1);
+        Gaud_LongDriveUi_Play(0, 0, 4, 0, (nPlayer != 0) ? 1 : -1);
         gGameMode26Reached400[nPlayer] = 1;
     }
 
@@ -435,7 +435,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
             GameMsg_Send2Ints(0x4C, nLength, nPlayer);
-            ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 0, 0, 0);
+            Gaud_LongDriveUi_Play(0, 0, 0, 0, 0);
         }
     }
 
@@ -548,7 +548,7 @@ void GameMode26_BallBounceSound(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
     if (pPlayer->ball.nSurface == 155) {
-        ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 0, 0, 0);
+        Gaud_LongDriveUi_Play(1, 0, 0, 0, 0);
     }
 }
 

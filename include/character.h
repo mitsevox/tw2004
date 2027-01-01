@@ -1282,7 +1282,7 @@ void    MtaLib_Link(MtaLib* pLib);                  // mtalib.c: link a library 
                                                     // game's byte order
 
 MalBank* MtaLib_GetBank(int nBank);
-void*    MtaLib_GetRandom(MalBank* pBank, int nGroup, int n);
+void*    MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnNum, int n);
 void     MtaLib_Free(void* pItem);
 
 void Character_PreHoleInit(void);

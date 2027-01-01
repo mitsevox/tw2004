@@ -185,8 +185,7 @@ void* Character_GetRandomMtaLib(Character* pChar, int nGroup, int n) {
     MalBank* pBank;
 
     if ((pBank = MtaLib_GetBank(pChar->nSlot)) != NULL) {
-        // only pBank and nGroup matter: MtaLib_GetRandom does nothing with the rest
-        pItem = ((void* (*)(MalBank*, int, int*, int))MtaLib_GetRandom)(pBank, nGroup, &nNum, n);
+        pItem = MtaLib_GetRandom(pBank, nGroup, &nNum, n);
     }
     return pItem;
 }
@@ -1238,8 +1237,7 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
     fn_800100B0(&pChar->texBank, pChar->pTexEntries, pChar->pPalettes, pChar->pGXObjs, pChar->pGXTluts,
                 pChar->nTexEntries, pChar->nPalettes);
     pChar->pBank = &pChar->texBank;
-    ((void (*)(Skin*, TexBank*, int, int))SkinPart_InitTextures)(pChar->pSkin, &pChar->texBank, 0xBF600,
-            0xCDA);
+    SkinPart_InitTextures(pChar->pSkin, &pChar->texBank, 0xBF600, 0xCDA);
     sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
     pChar->hFile = File_Open(pChar->szTexFile);
 }
@@ -2105,7 +2103,7 @@ void Character_RenderAll(u32 uFlags) {
     int iPlayer2Clip;
 
     if (gNumCharacters != 0) {
-        CharacterRender_RenderSetup();
+        CharacterRender_RenderSetup(uFlags);
         for (i = 0; i < gNumCharacters; i++) {
             iPlayer2Clip = CameraController_GetClippedGolfer();
             if (Character_GetClipResult(gCharacters[i]) != 2 && iPlayer2Clip != gCharacters[i]->nPlayer &&

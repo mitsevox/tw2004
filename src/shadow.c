@@ -346,8 +346,7 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
     fn_800B281C();
     RenderState_SetScissor(1, 1, p->nWidth - 1, p->nHeight - 1);
     RenderState_Flush();
-    // CharacterRender_RenderSetup ignores the argument
-    ((void (*)(int))CharacterRender_RenderSetup)(2);
+    CharacterRender_RenderSetup(2);
     SKN_DrawCharacter(pChar, 2);
     fn_800B2470();
     fn_80016B54(0x200, 0x1C0, 1.0f, 1.0f);

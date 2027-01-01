@@ -7,6 +7,7 @@
 // the session at TagFile_End.
 
 #include "Common/TagFile.h"
+#include "Common/TibExtMem.h"
 
 #define TAG_BUFFERSIZE 12
 #define TAG_ERROR_NONE 0
@@ -69,10 +70,6 @@ typedef struct {
 static TagFileData* _TagFile_pData;
 // fake match: never used, fills the file's .sbss to 8 bytes
 static u32 _TagFile_uUnused;
-
-// Host memory functions.
-extern void* TibExtMemAlloc(void* pAllocator, u32 uSize, u32 uAlign, const char* pFile, int uLine);
-extern void  TibExtMemFree(void* pAllocator, void* p, u32 uSize, u32 uAlign);
 
 // Error re-basing --------------------------------------------------------------------------
 

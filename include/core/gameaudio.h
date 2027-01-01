@@ -45,7 +45,7 @@ typedef struct GameAudioSource {
 // Called from other files: music by the menus (FE_MessageTable.c GM_vControlMusic); startUp.c's sound.
 void Gaud_SetStreamingContext(void);                 // picks music or ambience and records it in
                                                      // gGameAudioStreamContext
-void Gaud_StartMusic(u8 a, u16 b);
+void Gaud_StartMusic(int a, int b);
 u8   Gaud_GetMusicStatus(void);
 void Gaud_RestartMusic(void);
 void Aud_PlayBuiltInSound(u8 nSound);
