@@ -140,8 +140,8 @@ files in [Characters](#characters).
 | GoRenderCtx_Gc.c | EA | the render camera (lens, frame buffer, screen rectangle, matrices) and screen state |
 | LLDisSt_Gc.c | ours (after TW06 `lldisst_xbox.c`) | the display state: depth, blending, fog, matrices and texture, sent to the GPU when they change; a pool of display-list buffers |
 | LLPrims_Gc.c | ours (after TW06 `llprims_xbox.c`) | the 2D view (viewport, screen size, scale) and the primitives drawn in it |
-| GxUtil.c | ours | a 256x224 copy of the screen as a texture, rectangle alpha clear, texture object set-up |
-| GoRenderSurface.c | EA | five off-screen render surfaces |
+| GxUtil.c | ours | the alpha mask (a half-size copy of the screen's alpha), rectangle alpha clear, texture object set-up |
+| GoRenderSurface.c | EA | the render surfaces: the screen's and the screen copy's buffer |
 | GoTerrain.c | EA | the terrain renderer: the hole's ground and objects in draw lists by distance and LOD; animated trees, crowd, flag |
 | GoPostFx.c | EA | screen effects over each view: fade, blur, focus (vignette), dimming, and the copy of the screen they use |
 | DepthField.c | T6 | depth-of-field blur |

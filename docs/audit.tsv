@@ -25,7 +25,7 @@ Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
 Common/TagFile/TagFile.c	open		
 CourseInfo.c	done	1e497408	claude-review
-DepthField.c	open		
+DepthField.c	done	d474e65a	claude-review
 DiscCheck.c	open		
 DiscError.c	open		
 DynChain.c	open		
@@ -104,7 +104,7 @@ GoLightFogEnv.c	done	f7d1a45a	claude-review
 GoLighting.c	open		
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
-GoRenderSurface.c	open		
+GoRenderSurface.c	done	4906e192	claude-review
 GoShaderObjectCommon_MorphAnimManager_Gc.c	open		
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
 GoShaderObjectCommon_TexAnimManager_Gc.c	open		
@@ -124,7 +124,7 @@ GoTerrainCollision.c	done	889ca522	claude-review
 GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review
 Golfer.c	open		
-GxUtil.c	open		
+GxUtil.c	done	271e0b79	claude-review
 HLAudMaster.c	done	b381299d	claude-review
 HoleScore.c	open		
 LLDisSt_Gc.c	open		

@@ -172,7 +172,7 @@ void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings
                             ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])), fFov);
         }
         f88 = pScript->pShot->fDepthOfField;
-        fn_800457B8(nPlayer, f88 + GameEffects_DepthOfFieldChange(f88));
+        DF_SetAmount(nPlayer, f88 + GameEffects_DepthOfFieldChange(f88));
         f8C = pScript->pShot->fBlur;
         f90 = pScript->pShot->fScreenShake;
         if (f8C > 0.0f || f90 > 0.0f) {
@@ -671,7 +671,7 @@ void CamScript_Fade(CameraScriptSettings_t* pScript, f32 fTime) {
 
 // Interp type 0: the camera and the point it looks at move on straight lines from the current shot's
 // to the next one's, by CameraScript_GetSmoothTimeParam's share; the field of view (fFovStart), the
-// depth of field (fDepthOfField, DepthField.c fn_800457B8), the blur (fBlur and fScreenShake,
+// depth of field (fDepthOfField, DepthField.c DF_SetAmount), the blur (fBlur and fScreenShake,
 // GoPostFx.c PostFx_SetBlur) and the roll (fRoll, into the script's fRoll) blend the same.
 static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
                                   f32* pPrev, f32 fTime) {
@@ -707,7 +707,7 @@ static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScrip
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
@@ -778,7 +778,7 @@ static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pS
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
@@ -836,7 +836,7 @@ static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
@@ -922,7 +922,7 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
@@ -986,7 +986,7 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
@@ -1064,7 +1064,7 @@ static void CamScript_SplineCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
@@ -1116,7 +1116,7 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
@@ -1176,7 +1176,7 @@ static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     }
     f = fShare * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
     f += GameEffects_DepthOfFieldChange(f);
-    fn_800457B8(nPlayer, f);
+    DF_SetAmount(nPlayer, f);
     f = fShare * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
     f90 = fShare * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
