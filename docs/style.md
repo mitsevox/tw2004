@@ -58,7 +58,7 @@ One thing has one word everywhere: a hole is always `Hole`, a golfer's shot alwa
 | ...a string | `gsz` | `gszStreamFemaleSacFile` |
 | ...a function pointer | `gpfn` | `gpfnMadRead` |
 | Struct, union, enum type | PascalCase, no suffix or `T` prefix | `ClubLook`, `GolferState` |
-| Enum value, define | `SYSTEM_THING`, no `_e` | `GS_PRE_SHOT`, `SKINDESC14_UNTEXTURED` |
+| Enum value, define | `SYSTEM_THING`, no `_e` | `GS_PRE_SHOT`, `SKINMATERIALENTRY_UNTEXTURED` |
 | Table size, capacity | `SYSTEM_NUM_THINGS`, `SYSTEM_MAX_THINGS` | `GOLFERSTATE_NUM_STACKS` |
 
 - **Functions.** `System` is the prefix the file's other functions use (`Ter`, `Character`, `GM`);
@@ -119,8 +119,8 @@ One thing has one word everywhere: a hole is always `Hole`, a golfer's shot alwa
   them. Plain arithmetic constants stay numbers, and so does an ID whose meaning lives only in the
   game's data (a sound or text index).
 - **Flags:** a field of bits is `uFlags` (`uXxxFlags` when a struct has several). Its bits are
-  defines next to the struct, named for the struct: `SKINDESC14_UNTEXTURED`
-  for `SkinDesc14.uFlags`.
+  defines next to the struct, named for the struct: `SKINMATERIALENTRY_UNTEXTURED`
+  for `SkinMaterialEntry.uFlags`.
 - **Macros** are for real abstractions (`PLAYER(i)`, a table's row count), next to what they
   describe. Not for shortening a name.
 

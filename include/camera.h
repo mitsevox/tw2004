@@ -911,8 +911,8 @@ typedef struct GolfCamState {
     s32     nFlyByRoute;        // 0x060  the fly-by route (StaticCam_GetFlyByCam)
     f32     fHeartBeatSlowMo;   // 0x064  camera 7's slow-motion rate while bHeartBeatCam is set
     f32     fUnread;            // 0x068
-    CamShot customShotA;        // 0x06C  } the tutorial wait's two hand-made shots (camera 18)
-    CamShot customShotB;        // 0x12C  }
+    CamShot customShotA;        // 0x06C  } shots filled in by code: the tutorial wait's two (camera 18),
+    CamShot customShotB;        // 0x12C  }   and the matrix and super zoom cameras'
     s32     nNextSpecialSwing[5]; // 0x1EC  per player: the next swing camera kind (View.nSpecialSwingType) to
                                   //        use, 1..11 in turn
 } GolfCamState;

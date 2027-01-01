@@ -13,9 +13,6 @@
 #include "game/modes/mode26.h"
 #include "trax.h"
 
-// hlaudemitterpool.c: an emitter instance for sound nSound, in emitter nKind's group (-1: none), a its
-// nPosType (1: its position is sent every frame), b its nPosMode (0: placed in camera space); the
-// callback hears its tracks' reports (Aud_EmiTrkCB). 0xFF when all 256 are in use.
 void Gaud_ExitSlowMo(u8 nPlayer);
 void Gaud_ExitWindSound(void);
 void Gaud_ExitTreeSound(void);

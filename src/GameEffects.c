@@ -87,7 +87,7 @@ void GameEffects_ResetGameEffectSettings(void) {
     }
 }
 
-// The time effects off: double time, half time, super slow motion, the timed double speed (b9) and
+// The time effects off: double time, half time, super slow motion, the timed double speed (bSpeedyTime) and
 // the half-time frame count nSlowFrames. Returns the effects state (its callers,
 // GameEffects_ResetGameEffectSettings and STATEFUNC_ReplaySwingInit, ignore it).
 GameEffects* GameEffects_ResetGameEffectTimeSettings(void) {

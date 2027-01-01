@@ -232,10 +232,10 @@ LAYOUT_ASSERT(SwingData, 0x634);
 typedef struct CourseMoneyTracking {
     s32  totalBonusMoneyThisCourse; // 0x00  the payouts that came with a breakdown
     s32  tournMoneyThisCourse;  // 0x04  a PGA TOUR tournament's prize money (GameModeDriverPGATour)
-    s32  trophyBallMoneyThisCourse; // 0x08  money paid with trophy balls (PlayNowMode.c, Earnings.c)
+    s32  trophyBallMoneyThisCourse; // 0x08  money paid with trophy balls
     s32  worldTourPurseMoneyThisCourse; // 0x0C  a ladder event's prize (LadderedMode.c)
-    s32  marginBonusMoneyThisCourse; // 0x10  totalMoneyThisCourse minus the last match prize
-                                     //       (GameModeMatch.c)
+    s32  marginBonusMoneyThisCourse; // 0x10  a ladder event's bonus per hole won by; a match win sets
+                                     //       it to totalMoneyThisCourse minus the match prize
     s32  matchPlayMoneyThisCourse; // 0x14  the match modes add their prize (or money) to it
     s32  skinsMoneyThisCourse;  // 0x18  GameMode_Skins.c adds the skins won
     s32  specialsMoneyThisCourse; // 0x1C  speed golf money won (GameMode8.c)
@@ -374,8 +374,8 @@ typedef struct Player {
                                 //        end of a hole)
     s32  nUISlot;               // 0xC58  the player's slot in the front end's in-round messages;
                                 //        speed golf sets 2 for player 0, 3 for player 1
-    s32  nSGPointsTimer;        // 0xC5C  speed golf: frames until the next points are lost, while the other
-                                //        player has holed out
+    s32  nSGPointsTimer;        // 0xC5C  speed golf: frames until the next 5 points pass to this player, who
+                                //        has holed out, from the other, who has not
     s32  nSGHoleOutStrokes;     // 0xC60  speed golf: strokes when the player holed out
     s32  nSGGreenStrokes;       // 0xC64  speed golf: strokes when the ball reached the green
     f32  fSGPinDistance;        // 0xC68  speed golf: the ball's distance from gpGame->pPinPos then
@@ -712,7 +712,7 @@ typedef struct GameState {
     u8   unk13A[2];
     s32  nSaveSlot;             // 0x13C  the save slot (0x10600 bytes each) of a custom round
     s32  nSaveCourse;           // 0x140  the custom round in it (0x70 bytes each)
-    s32  nFlybyButtonCounter[5]; // 0x144  per player: presses of the flyover button, cleared at the start of
+    s32  nFlybyButtonCounter[5]; // 0x144  per player: flyover button hold in frames, cleared at the start of
                                  //        a hole
     s32  nAltCameraCounter[5];  // 0x158  per player: the same for the alternate-camera button
     u8   bHoleCompleted[5][18]; // 0x16C  per player and hole, cleared with the hole's score
@@ -787,7 +787,7 @@ typedef struct GameState {
     s32  (*pfnGreenType)(int a, int nTarget);   // 0x26C  a target's state for its marker
                                 //        (GoDynObj.c, GameMode14)
     u8   bShowYardage;          // 0x270  show how far each shot went
-    u8   bBallHitToggleUI;      // 0x271  the HUD is toggled when the ball is hit
+    u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at 10 strokes
     u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)

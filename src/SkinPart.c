@@ -907,7 +907,7 @@ void SkinPart_ApplyVariantLink(Skin* pSkin, int nPart, int nVariant, int nLink) 
 
 // Starts drawing the skin's parts for view nView (Skin.c: then SkinPart_DrawPart for each part and
 // SkinPart_EndDraw): once the skin has its render data (SKIN_HAS_RENDER_DATA) and a description,
-// flushes the render state with clipping on and the camera's matrices, resets the skin renderer
+// flushes the render state with clipping off and the camera's matrices, resets the skin renderer
 // (hwsRender_Gc.c) and hands it the description and the view's channel overrides (apOverride[nView]).
 void SkinPart_BeginDraw(Skin* pSkin, int nView) {
     if (pSkin->pModel->pDesc != NULL && (pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
