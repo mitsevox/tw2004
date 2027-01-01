@@ -565,7 +565,7 @@ u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals
                   u32 RateStackSize);
 s32 PatchScrData(UISScrDataT* pNewBase);
 void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed);
-// Sends event Channel to node idxControl of a screen and the nodes it links to; *bIsControlActive
+// Sends event EventID to node idxControl of a screen and the nodes it links to; *bIsControlActive
 // gets the node's UISControlInfoT.IsEnabled.
 s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 Channel,
                u32 EventID, s32 nParam, s32* pParam, u8* bIsControlActive);
@@ -601,9 +601,8 @@ u8* UISFindSubControlEventPC(UISControlT* pControl, u16 idxControl, u32 EventID)
 u8* UISFindEventPC(UISControlT* pControl, u32 EventID);
 u16 UISFindScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
 
-// Sends event Channel to the current screen, or to every screen when AllScreens is set; Message -8
-// skips a screen being unloaded. UISProcessInternalEvents's body, which UIStudio.c has pasted in
-// twice (the pasted copies keep this block layout, with the loop set-up after the loop).
+// Sends Message to the current screen, or to every screen when AllScreens is set; Message -8 skips a
+// screen being unloaded (UISProcessInternalEvents's body).
 static inline void UIStudio_Send(UISInfoT* pInfo, UISStackInfoT* pStackInfo, u32 Channel, s32 Message,
                                  s32 nParam, void* pParam, u8 AllScreens) {
     u32 idxScreen;
@@ -621,7 +620,6 @@ static inline void UIStudio_Send(UISInfoT* pInfo, UISStackInfoT* pStackInfo, u32
     }
     for (; idxScreen < numScreens; idxScreen++) {
         pScreen = &pInfo->Screens[idxScreen];
-        // fake match: the original compares unsigned
         if ((u32)Message != -8 || pScreen->bWaitingToBeUnloaded != 1) {
             bProcess = 0;
             _ParseMaps(pInfo, pScreen, pStackInfo, 0, Channel, Message, nParam, pParam, &bProcess);

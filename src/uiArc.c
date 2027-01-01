@@ -156,7 +156,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     fStep = (fEnd - fStart) / pArc->nSegments;
     for (i = 0; i < pArc->nSegments;) {
         if (i == 0) {
-            fB[0] = fG[0] = fR[0] = 0.0f;
+            fB[0] = fG[0] = fR[0] = 0.0f;  // fake match: dead stores
             if (pArc->uFlags & 0x20) {
                 fA[0] = colorA.a * ((f32)(pArc->nSegments - i) / pArc->nSegments);
                 fA[0] += colorB.a * ((f32)i / pArc->nSegments);

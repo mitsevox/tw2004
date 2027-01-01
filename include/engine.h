@@ -1429,7 +1429,7 @@ typedef struct UFontContext {
     f32   fB8;                    // 0xB8
     f32   fBC;                    // 0xBC
     f32   fC0;                    // 0xC0
-    s32   nC4;                    // 0xC4  the shadow's nA4 (n9C bit 0x10000: drawn first, moved by fCC, fD0)
+    s32   nC4;                    // 0xC4  the shadow's nA4 (FO_TEXT_SHADOW; moved by fCC, fD0)
     GXColor uC8;                  // 0xC8  the shadow's u5C
     f32   fCC;                    // 0xCC
     f32   fD0;                    // 0xD0

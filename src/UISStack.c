@@ -281,7 +281,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             *(f32*)&pStack[-2] = pStack[-2];
             break;
         case UIS_ADDR_D:  // the address of a global: the word already is one
-            pStack[-1] = (s32)(s32*)pStack[-1];
+            pStack[-1] = (s32)(s32*)pStack[-1];  // fake match: stores the word back unchanged
             break;
         case UIS_GET_D:  // load through a pointer
             pStack[-1] = *(s32*)pStack[-1];
@@ -1114,7 +1114,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         case UIS_FILL_ARRAY_S:  // fill an array with a value
         case UIS_FILL_ARRAY_D:
         case UIS_FILL_ARRAY_D_THIS: {
-            int i2;  // an int: EA's loop guards compare it with the s32 bound
+            int i2;
             s32* pArr;
             s32 nDims;
             s32 nMul;

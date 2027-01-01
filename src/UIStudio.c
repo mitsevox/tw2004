@@ -258,10 +258,10 @@ void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 Fnc
     }
 }
 
-// Sends event Channel to node idxControl and, first, to the nodes it links to. A node takes events only
-// while its info has IsEnabled and CanHandleMessages set, except the studio's own events (EventID -2
-// to -5 and -8 to -11). A linked node that answers with 1 gets the handler this node has for it.
-// Returns 2 as soon as a handler returns 2.
+// Sends controller Channel's event EventID to node idxControl and, first, to the nodes it links to. A
+// node takes events only while its info has IsEnabled and CanHandleMessages set, except the studio's
+// own events (EventID -2 to -5 and -8 to -11). A linked node that answers with 1 gets the handler this
+// node has for it. Returns 2 as soon as a handler returns 2.
 s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 Channel,
                u32 EventID, s32 nParam, s32* pParam, u8* bIsControlActive) {
     s32 uEventLoop;

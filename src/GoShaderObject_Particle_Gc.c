@@ -120,8 +120,8 @@ static void fn_800950CC(f32 s, f32 t);
 static void fn_800950DC(int r, int g, int b, int a);
 static void fn_800950F4(f32 x, f32 y, f32 z);
 
-// A colour channel, 0..1, as the vertex colour's byte.
-static inline u8 Particle_ColourByte(f32 fChannel) {
+// A color channel, 0..1, as the vertex color's byte.
+static inline u8 Particle_GetColorByte(f32 fChannel) {
     return 255.0f * fChannel;
 }
 
@@ -180,13 +180,13 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
             fSize = pShape->fSizeChangeRate * t + pVerts->fInitialSize;
             fSize = MIN(fSize, pShape->fMaxSize);
             fRed = MAX(pShape->vColorRate[0] * t + pShape->vStartColor[0], pShape->vMinColor[0]);
-            nRed = Particle_ColourByte((fRed < pShape->vMinColor[0]) ? pShape->vMinColor[0]
+            nRed = Particle_GetColorByte((fRed < pShape->vMinColor[0]) ? pShape->vMinColor[0]
                                        : (fRed > pShape->vMaxColor[0]) ? pShape->vMaxColor[0] : fRed);
             fGreen = MAX(pShape->vColorRate[1] * t + pShape->vStartColor[1], pShape->vMinColor[1]);
-            nGreen = Particle_ColourByte((fGreen < pShape->vMinColor[1]) ? pShape->vMinColor[1]
+            nGreen = Particle_GetColorByte((fGreen < pShape->vMinColor[1]) ? pShape->vMinColor[1]
                                        : (fGreen > pShape->vMaxColor[1]) ? pShape->vMaxColor[1] : fGreen);
             fBlue = MAX(pShape->vColorRate[2] * t + pShape->vStartColor[2], pShape->vMinColor[2]);
-            nBlue = Particle_ColourByte((fBlue < pShape->vMinColor[2]) ? pShape->vMinColor[2]
+            nBlue = Particle_GetColorByte((fBlue < pShape->vMinColor[2]) ? pShape->vMinColor[2]
                                        : (fBlue > pShape->vMaxColor[2]) ? pShape->vMaxColor[2] : fBlue);
             fAlpha = MAX(pShape->vColorRate[3] * t + pShape->vStartColor[3], pShape->vMinColor[3]);
             uAlpha = 128.0f * ((fAlpha < pShape->vMinColor[3]) ? pShape->vMinColor[3]

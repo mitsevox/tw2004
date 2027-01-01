@@ -299,9 +299,9 @@ static inline f32 fn_8001144C_Read(f32 fValue) {
 }
 
 // Draws sz (NULL: pCtx->szText) in pFont with pCtx's settings, one textured quad a glyph. uA8 set:
-// word-wrap it through fn_80011D0C, which calls back here a line at a time. n9C bit 0x10000
-// draws a shadow first (colour nC4/uC8, moved by fCC, fD0). The low byte of n9C aligns the text
-// across (1: right, 2: centre, 4: by fBC), bits 8-10 down (by fC0 for 0x400); fB8 turns it.
+// word-wrap it through fn_80011D0C, which calls back here a line at a time. n9C's FO_TEXT_SHADOW
+// draws a shadow first (colour nC4/uC8, moved by fCC, fD0). Its other
+// FO_ETextFlags align the text across and down; fB8 turns it.
 void fn_8001144C(LLFont* pFont, UFontContext* pCtx, char* sz) {
     f32 fX1;
     f32 fY1;
@@ -355,7 +355,7 @@ void fn_8001144C(LLFont* pFont, UFontContext* pCtx, char* sz) {
         lbl_80281C88 = 0;
         return;
     }
-    if (pCtx->n9C & 0x10000) {
+    if (pCtx->n9C & FO_TEXT_SHADOW) {
         // The shadow: the same text in the shadow's colour, moved, without a shadow of its own.
         uSavedColor = pCtx->u5C;
         nSavedFont = pCtx->nA4;
@@ -365,13 +365,13 @@ void fn_8001144C(LLFont* pFont, UFontContext* pCtx, char* sz) {
         pCtx->u5C = pCtx->uC8;
         pCtx->f70 = pCtx->f70 + pCtx->fCC;
         pCtx->f74 = pCtx->f74 + pCtx->fD0;
-        pCtx->n9C &= ~0x10000;
+        pCtx->n9C &= ~FO_TEXT_SHADOW;
         fn_8001144C(pFont, pCtx, sz);
         pCtx->nA4 = nSavedFont;
         pCtx->u5C = uSavedColor;
         pCtx->f70 = fSavedX;
         pCtx->f74 = fSavedY;
-        pCtx->n9C |= 0x10000;
+        pCtx->n9C |= FO_TEXT_SHADOW;
     }
     if (sz != NULL) {
         p = sz;
@@ -388,20 +388,20 @@ void fn_8001144C(LLFont* pFont, UFontContext* pCtx, char* sz) {
     if (pCtx->n9C & 0xFF) {
         fWidth = fn_80011C90(pFont, pCtx, p);
         bMeasured = 1;
-        if (pCtx->n9C & 1) {
+        if (pCtx->n9C & FO_TEXT_RIGHT) {
             fAlignX = 1.0f;
-        } else if (pCtx->n9C & 2) {
+        } else if (pCtx->n9C & FO_TEXT_CENTER_X) {
             fAlignX = 0.5f;
-        } else if (pCtx->n9C & 4) {
+        } else if (pCtx->n9C & FO_TEXT_ALIGN_POINT_X) {
             fAlignX = pCtx->fBC;
         }
     }
     if (pCtx->n9C & 0xFF00) {
-        if (pCtx->n9C & 0x100) {
+        if (pCtx->n9C & FO_TEXT_BOTTOM) {
             fAlignY = 1.0f;
-        } else if (pCtx->n9C & 0x200) {
+        } else if (pCtx->n9C & FO_TEXT_CENTER_Y) {
             fAlignY = 0.5f;
-        } else if (pCtx->n9C & 0x400) {
+        } else if (pCtx->n9C & FO_TEXT_ALIGN_POINT_Y) {
             fAlignY = pCtx->fC0;
         }
     }

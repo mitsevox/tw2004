@@ -450,7 +450,7 @@ static void GameMode22_DecideWinner(void) {
                 bTie = 1;
             }
             nWinner = i;
-            nBest = *(s32*)pScore;
+            nBest = *(s32*)pScore;  // fake match: reload
         }
     }
     // fake match: a dead 64-bit OR that leaves nWinner unchanged keeps pPlayer live through the loop

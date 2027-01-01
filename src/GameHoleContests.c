@@ -447,6 +447,7 @@ s32 HoleContest_GetWinnerShotKind(void) {
             gPlayers[gHoleContestWinner].bPlanReady == 0) {
             return 1;
         }
+        // fake match: reload
         if (3.0f * GameAnalysis_GetCurrentDistanceToPin(*(s32*)&gHoleContestWinner) < 1.0f) {
             return 2;
         }

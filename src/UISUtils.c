@@ -153,7 +153,7 @@ u8* _UISFindHintPC(UISControlT* pControl, u32 HintID) {
 s32 UISExecuteFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo,
                   UISStackInfoT* pStackInfo, u8* pcEvent, s32 nParam, s32* pParam, u32 nAppend,
                   const s32* pAppend, u8 bUseChannel, s32 Channel, s32* pReturn) {
-    UISStackInfoT* pStackCopy = (UISStackInfoT*)(void*)pStackInfo;
+    UISStackInfoT* pStackCopy = (UISStackInfoT*)(void*)pStackInfo;  // fake match: a redundant copy
     s32* pStackBase;
     u32 idxParam;
     s32 rVal;

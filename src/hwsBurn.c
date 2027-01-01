@@ -173,8 +173,8 @@ void HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n) {
     pBurn->aDroppedMorphs[n] = 1;
 }
 
-// An iterator in pIter over the meshes of pArgs's SkinDesc.pGeoms entry.
-static inline SkinIter* SkinMeshIter_Begin(SkinChannelIter* pIter, SkinIterArgs* pArgs) {
+// An iterator in pIter over the channels of pArgs's SkinDesc.pGeoms entry.
+static inline SkinIter* SkinChannelIter_Begin(SkinChannelIter* pIter, SkinIterArgs* pArgs) {
     return fn_80113910((u8*)pIter, pArgs);
 }
 
@@ -199,7 +199,7 @@ static void HwsBurn_MarkEntry(HwsBurn* pBurn, int n) {
     BitArray_SetBit(pBurn->aKeptGeomBits, n);
     args.pDesc = pBurn->pDesc;
     args.nEntry = n;
-    pIter = SkinMeshIter_Begin(&iterBuf, &args);
+    pIter = SkinChannelIter_Begin(&iterBuf, &args);
     while (SkinIter_IsValid(pIter)) {
         BitArray_SetBit(pBurn->aKeptChannelBits, SkinIter_GetIndex(pIter));
         SkinIter_Next(pIter);

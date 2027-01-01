@@ -432,7 +432,7 @@ static void StartBackgroundMusic(void) {
     int nCount = 0;
 
     if (gGameAudioStreamContext == 1) {
-        // the number of tracks switched on, which nothing reads
+        // fake match: counts the tracks switched on, which nothing reads
         for (i = 0; i < 19; i++) {
             if (gSession.options.abTrackOn[lbl_8028142C][i]) {
                 nCount++;

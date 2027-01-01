@@ -112,7 +112,7 @@ s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrame
     UISScreenT* pScreen;
 
     // fake match: pLocalThreadInfo goes through u64 and back (the value is unchanged)
-    pLocalThreadInfo =(s32*)(u32)((u64)(s64)((u64)(u32)pLocalThreadInfo << 32) >> 32);
+    pLocalThreadInfo = (s32*)(u32)((u64)(s64)((u64)(u32)pLocalThreadInfo << 32) >> 32);
     Action = pLocalThreadInfo[0];
     GroupID = pLocalThreadInfo[-1];
     ScreenID = pLocalThreadInfo[-2];

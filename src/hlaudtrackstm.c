@@ -180,7 +180,7 @@ static void Stm_SilenceDmaDoneCB(u32 bLast) {
 // Run by ProcessAudStreamReadQueue for Stm_QueueSilence's request: clears one chunk of the buffer
 // and DMAs it (silence) into the free half of every voice.
 static void Stm_SendSilenceToVoices(AudTrack* pTrack) {
-    AudTrack* pCopy = (AudTrack*)(void*)pTrack;
+    AudTrack* pCopy = (AudTrack*)(void*)pTrack;  // fake match: a redundant copy
 
     Mem_set(pCopy->u.stm.pBuffer, 0, sizeof(StmBlock));
     Stm_SendBlockToVoices(pCopy, Stm_SilenceDmaDoneCB, 0, 0);

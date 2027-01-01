@@ -665,7 +665,7 @@ static void Character_SetPreferedPos(Character* pChar) {
     }
 }
 
-// The position of a model's bone.
+// A bone's position relative to its parent bone; the root bone's is in the world.
 static inline f32* CharModel_GetBonePos(CharModel* pModel, int nBone) {
     return pModel->pBones[nBone].vLocalPos;
 }
@@ -1297,7 +1297,7 @@ void Character_AddTextureLoadRequest(Character* pChar, void (*pfnBegin)(Characte
 // (Character_CopySkinChoices3To2): the name codes the choices do not use and the ones they need go
 // to its dynamic textures (SkinPart_DropUnusedTextures, SkinPart_QueueMissingTextures).
 void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
-    Character* pChar = (Character*)(void*)pArg;
+    Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     void* pModel = pChar->apDynTex[pChar->nCurDynTex];
 
     FE_SetTextureSwapDue(0);
@@ -1329,7 +1329,7 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     int i;
     int j;
     Skin* pSkin;
-    Character* pChar = (Character*)(void*)pArg;
+    Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     void* pModel;
 
     FE_SetTextureSwapState(1);
@@ -1393,7 +1393,7 @@ void Character_EndSwapTexturesCallbackFE(Character* pChar) {
 // textures the name codes the skins' newest choices need (SkinPart_QueueMissingTextures, given the
 // "Glove" part's id); the last marked player (gCharTexStreamedPlayer) is dressed again.
 static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
-    Character* pChar = (Character*)(void*)pArg;
+    Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     u64 uGlove;
     void* pModel;
 

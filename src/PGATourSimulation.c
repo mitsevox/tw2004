@@ -1317,7 +1317,7 @@ static void CalcAllStatsIfDirty(int nPlayer) {
     }
 }
 
-// The score order: every entrant sorted by score (TournamentRankIncreasing; lbl_80281848 tells it
+// The score order: every entrant sorted by score (TournamentRankIncreasing; gPgaScoreSort tells it
 // the player), then each given its place, entrants on the same score sharing it. A score counts the
 // holes each entrant has finished; a cut entrant counts as the worst score, the winner as the best,
 // so after a playoff the winner has first place alone.
@@ -1874,7 +1874,7 @@ static s32 StatRankDecreasing(const void* pA, const void* pB) {
 
 // The score sort comparisons (gPgaScoreSort.nPlayer is the player). Lower scores first, then by name.
 
-// The score sort of CalcScoreRankings (qsort over entrant numbers; lbl_80281848 gives the player):
+// The score sort of CalcScoreRankings (qsort over entrant numbers; gPgaScoreSort gives the player):
 // lower score to par first, counting the holes each entrant has finished; a cut entrant sorts as
 // the worst score, the winner as the best; the same score goes by the golfer's name.
 static s32 TournamentRankIncreasing(const void* pA, const void* pB) {
