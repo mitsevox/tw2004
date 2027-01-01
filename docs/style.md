@@ -96,7 +96,7 @@ One thing has one word everywhere: a hole is always `Hole`, a golfer's shot alwa
 
   `a` is an array of anything, with a plural name (`aClubs`, `aVerts`); never `an`, `af` or `ab`.
   Only one other kind of array exists: one value per hole, player or view, indexed by it, which
-  takes the value's own letter and a singular or plural name, as it reads best
+  takes the value's own letter; a new one gets a singular name
   (`nStrokes[nHole]`, `bFairwayHit[nHole]`). Vectors, matrices, quaternions and strings are one
   value, not arrays; an array of them is an array (`aPositions`).
 
