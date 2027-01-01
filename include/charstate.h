@@ -326,8 +326,8 @@ LAYOUT_ASSERT(SkinModel, 0x140);  // SkinBurn_PackModel copies it whole
 typedef struct SkinMorphState {
     s32  nMorphs;               // 0x0  its morph targets
     f32* aWeights;              // 0x4  how much each is blended in
-    u32* aChanged[2];           // 0x8  per view: a bit per target, set when its weight changed since the
-                                //      view's last blend
+    u32* aChanged[2];           // 0x8  per view: a bit per target, set when its weight changes and by
+                                //      SkinMorph_UpdateAllTargets, cleared by the view's blend
 } SkinMorphState;
 LAYOUT_ASSERT(SkinMorphState, 0x10);
 
@@ -338,16 +338,19 @@ typedef struct SkinMorphVert {
 } SkinMorphVert;
 LAYOUT_ASSERT(SkinMorphVert, 0x20);
 
+#define SKINMORPH_MAX_VERTS    0x800   // vertices in a morphed channel
+#define SKINMORPH_MAX_TARGETS  64      // morph targets added to one channel
+
 // The area SkinMorph.c blends a skin's morph targets in, a channel at a time.
 typedef struct SkinMorphWork {
-    SkinMorphVert aVerts[0x800];    // 0x00000  the vertices of the channel being blended
+    SkinMorphVert aVerts[SKINMORPH_MAX_VERTS];  // 0x00000  the vertices of the channel being blended
     u8   unk10000[0x18];
     u16  nVerts;                // 0x10018  how many it has
     u8   unk1001A[0x10020 - 0x1001A];
     void* pCurTarget;           // 0x10020  the data of the target to add now
     void* pNextTarget;          // 0x10024  and of the one after it
-    SkinChannel* apTargets[64]; // 0x10028  the targets' channels to add to the channel being blended
-    f32  aTargetWeights[64];    // 0x10128  and their weights
+    SkinChannel* apTargets[SKINMORPH_MAX_TARGETS];  // 0x10028  the targets' channels to add to it
+    f32  aTargetWeights[SKINMORPH_MAX_TARGETS];     // 0x10128  and their weights
     SkinDesc* pDesc;            // 0x10228  the skin's description
     s32  nMorphs;               // 0x1022C  entries in aWeights
     f32* aWeights;              // 0x10230  the skin's weights (SkinMorphState.aWeights)

@@ -59,7 +59,7 @@ static void SkinMorph_AddTarget(SkinMorphWork* pWork, void* pTarget, u32 nVerts,
     s16* pPos = pTarget;
     int nNormalsSize = nVerts * 4;
     s8* pNrm = (s8*)(pPos + nVerts * 4);
-    s16* pIndex = (s16*)(nNormalsSize + (int)pNrm);
+    s16* pIndex = (s16*)(nNormalsSize + (uptr)pNrm);
     SkinMorphVert* pVert;
     u32 i;
 
@@ -262,8 +262,8 @@ s32 SkinMorph_GetNumTargets(SkinDesc* pDesc) {
     return nMax;
 }
 
-// Whether a geom needs blending for the view: one of its morph targets changed since the view's last
-// blend and moves at least one vertex.
+// Whether a geom needs blending for the view: one of its morph targets is marked changed for the
+// view and moves at least one vertex.
 static u8 SkinMorph_GeomNeedsBlend(Skin* pSkin, int nView, int nGeom) {
     SkinDesc* pDesc;
     SkinGeom* pGeom;
@@ -423,7 +423,7 @@ void SkinMorph_Destroy(Skin* pSkin) {
     }
 }
 
-// The bytes blended copies of all the skin's morphed channels take; 0 without a skin or description.
+// The bytes blended copies of all the skin's morphed channels take.
 s32 SkinMorph_GetBlendSize(Skin* pSkin) {
     SkinDesc* pDesc;
     SkinChannel* pChannel;

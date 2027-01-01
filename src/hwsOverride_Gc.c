@@ -6,7 +6,8 @@
 #include "platform.h"
 #include "charstate.h"
 
-// The bytes all of the description's replaceable channels (SKINCHANNEL_OVERRIDE) take together.
+// The bytes all of the description's replaceable channels (SKINCHANNEL_OVERRIDE) take together. Never
+// runs: every caller of HwsMemBlock_Create gives it a size.
 static s32 HwsMemBlock_CalcSize(SkinDesc* pDesc) {
     s32 nSize = 0;
     int i;
@@ -19,8 +20,8 @@ static s32 HwsMemBlock_CalcSize(SkinDesc* pDesc) {
     return nSize;
 }
 
-// A memory block with room for nSize bytes, or with 0 for all of the description's replaceable
-// channels; NULL when it has none.
+// A memory block with room for nSize bytes. No caller passes 0, which would ask for the size of all the
+// description's replaceable channels.
 static HwsMemBlock* HwsMemBlock_Create(SkinDesc* pDesc, s32 nSize, TTypeAcces nMemType) {
     HwsMemBlock* pBlock;
 
@@ -51,7 +52,7 @@ void HwsMemBlock_Destroy(HwsMemBlock* pBlock) {
     }
 }
 
-// Cuts the next nSize bytes from the block; NULL when it has fewer left.
+// Cuts the next nSize bytes from the block.
 static void* HwsMemBlock_Alloc(HwsMemBlock* pBlock, s32 nSize) {
     s32 nUsed = pBlock->nUsed;
     void* pData = NULL;
@@ -68,8 +69,8 @@ static s32 HwsOverrideTable_GetNumChannels(SkinDesc* pDesc) {
     return pDesc->nOverrideChannels;
 }
 
-// An override table for the description's first nChannels channels, or with 0 for all up to its last
-// replaceable one, with every entry empty; NULL when it has none.
+// An override table for the description's channels up to its last replaceable one, every entry empty;
+// NULL when it has none. Every caller passes 0 for nChannels; another number would be used instead.
 static HwsOverrideTable* HwsOverrideTable_Create(SkinDesc* pDesc, s32 nChannels, TTypeAcces nMemType) {
     HwsOverrideTable* pTable;
     s32 nEntries = nChannels;
@@ -103,10 +104,8 @@ void HwsOverrideTable_Destroy(HwsOverrideTable* pTable) {
     }
 }
 
-// Replaces a channel's data with memory from the block, as big as the channel's own and not filled
-// in, and gives its address; with bKeep, a channel already replaced keeps what it has. NULL without a
-// block or for a channel the table doesn't reach. A block without room leaves the channel not
-// replaced (NULL).
+// Replaces a channel's data with memory from the block, as big as the channel's own and not filled in,
+// and gives its address. A channel already replaced keeps what it has (the one caller sets bKeep).
 void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int nChannel, u8 bKeep) {
     void* pData;
 
@@ -121,7 +120,7 @@ void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTabl
     return pData;
 }
 
-// Replaces a channel's data with pData; nothing for a channel the table doesn't reach.
+// Replaces a channel's data with pData.
 void HwsOverrideTable_SetChannel(HwsOverrideTable* pTable, int nChannel, void* pData) {
     if (nChannel < pTable->nChannels) {
         pTable->apChannelData[nChannel] = pData;
