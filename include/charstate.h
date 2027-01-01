@@ -105,7 +105,7 @@ LAYOUT_ASSERT(SkinChannel, 0x10);
 #define SKINCHANNEL_POSITIONS      0x10     // nItems SkinVerts, then nItems normals (four s8 each)
 #define SKINCHANNEL_TEXCOORDS      0x40     // nItems pairs of s16, after the positions and normals
 #define SKINCHANNEL_VERTEX_NUMBERS 0x1000   // a morph target's vertices, each with its vertex number
-#define SKINCHANNEL_OVERRIDE       0x100000 // morphed: an override table can replace its data
+#define SKINCHANNEL_OVERRIDE       0x100000 // an override table can replace its data
 #define SKINCHANNEL_MATRICES       0x200000 // matrices (f32 [4][4])
 #define SKINCHANNEL_OWN_DATA       0x400000 // the channel owns pData:
                                             // SKN_FreeDescChannelData frees it, and
@@ -402,23 +402,25 @@ LAYOUT_ASSERT(Skin, 0x10E4);    // SKN_Create allocates and clears one
 #define SKIN_HAS_RENDER_DATA  2     // it has what posing and drawing it needs: SKN_AllocRenderData
                                     // sets it, SKN_FreeRenderData clears it
 
-// hwsOverride_Gc.c: a block of memory handed out in pieces (HwsMemBlock_Alloc), sized for
-// a SkinDesc's SKINCHANNEL_OVERRIDE channels (HwsMemBlock_Create).
+// hwsOverride_Gc.c: a block of memory handed out in pieces from its start (HwsMemBlock_Alloc), for the
+// data that replaces a skin's channels.
 typedef struct HwsMemBlock {
-    s32  nSize;                 // 0x0
-    s32  nUsed;                 // 0x4
+    s32  nSize;                 // 0x0  in bytes, without this header
+    s32  nUsed;                 // 0x4  the bytes handed out
     u8*  pData;                 // 0x8  the memory, right after this header
     u8   unkC[4];
 } HwsMemBlock;
+LAYOUT_ASSERT(HwsMemBlock, 0x10);
 
-// A pointer per channel of a SkinDesc (HwsOverrideTable_Create), filled from an HwsMemBlock
-// (HwsOverrideTable_AllocChannel).
-// Skin.apOverride holds them; HwsRender_SetOverrideTable makes one the renderer's current table.
+// The data that replaces a skin description's channels, such as their morphed vertices. The renderer
+// draws with the table HwsRender_SetOverrideTable gave it, and a burn copies the one
+// HwsBurn_SetOverrideTable gave it.
 typedef struct HwsOverrideTable {
     SkinDesc* pDesc;            // 0x0
-    s32  nChannels;             // 0x4
-    void** apChannelData;       // 0x8  nChannels of them, right after this header
+    s32  nChannels;             // 0x4  entries in apChannelData: pDesc's first channels
+    void** apChannelData;       // 0x8  NULL: the channel's own data; right after this header
 } HwsOverrideTable;
+LAYOUT_ASSERT(HwsOverrideTable, 0xC);
 
 // The renderer's pointers to the data of the channels it draws from: HwsRender_DrawGeom fills them
 // for each strip (HwsRender_SetChannelDataRefs, by the channels' flags) and HwsRender_DrawStrip draws it.
@@ -436,7 +438,7 @@ typedef struct SkinChannelRefs {
 } SkinChannelRefs;
 LAYOUT_ASSERT(SkinChannelRefs, 0x24);
 
-// The renderer's channel pointers (HwsDrawState_Reset sets them up).
+// The renderer's channel pointers (HwsRender_ResetDrawState sets them up).
 typedef struct HwsDrawState {
     SkinChannelRefs aRefs[2];   // 0x00
     SkinChannelRefs* pRefs;     // 0x48  the one in use: always the first
@@ -444,7 +446,7 @@ typedef struct HwsDrawState {
     s32  nUnread;               // 0x50  cleared by HwsRender_End
 } HwsDrawState;
 
-// The GameCube renderer's state (gHwsRenderState; hwsRender_Gc.c, hwsOverride_Gc.c).
+// The GameCube skin renderer's state (hwsRender_Gc.c).
 typedef struct HwsRenderState {
     SkinDesc* pDesc;            // 0x00  the description being drawn (HwsRender_SetDesc)
     s32  nUnread1;              // 0x04  } set to 0 by HwsRender_ResetState; not read
@@ -454,7 +456,6 @@ typedef struct HwsRenderState {
 } HwsRenderState;
 LAYOUT_ASSERT(HwsRenderState, 0x64);
 
-extern HwsRenderState gHwsRenderState;
 extern f32 gHwsTexMtx[3][4];        // the texture matrix HwsRender_DrawGeom loads for a textured pass
 
 // A character's body sliders (Character.pSliderDefs, made by CharSlider_CreateDefinitionsFromMem).
@@ -851,7 +852,7 @@ void  HwsMaterial_SetupMaterial(SkinMaterialEntry* pEntry, SkinMaterial* pMateri
 void  HwsMaterial_Create(SkinDesc* pDesc);
 void  HwsMaterial_Destroy(SkinDesc* pDesc);
 
-// hwsOverride_Gc.c: a channel table and a memory block for a skin description's morphed channels.
+// hwsOverride_Gc.c: a table of replaced channels for a skin description, and memory for their data.
 HwsMemBlock* HwsMemBlock_CreateLow(SkinDesc* pDesc, s32 nSize);     // in MEMTYPE_LOW memory
 HwsMemBlock* HwsMemBlock_CreateHigh(SkinDesc* pDesc, s32 nSize);    // in MEMTYPE_HIGH memory
 void  HwsMemBlock_Destroy(HwsMemBlock* pBlock);
@@ -859,8 +860,8 @@ HwsOverrideTable* HwsOverrideTable_CreateLow(SkinDesc* pDesc, s32 nChannels);
 HwsOverrideTable* HwsOverrideTable_CreateHigh(SkinDesc* pDesc, s32 nChannels);
 void  HwsOverrideTable_Destroy(HwsOverrideTable* pTable);
 void  HwsOverrideTable_SetChannel(HwsOverrideTable* pTable, int nChannel, void* pData);
-void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int i, u8 bKeep);
-void  HwsDrawState_Reset(void);                  // the renderer's channel pointers (gHwsRenderState)
+void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int nChannel,
+                                    u8 bKeep);
 
 // hwsBurn.c: pfn is called with pSkin on each SkinDesc.pMaterialEntries entry the burn copies; HwsBurn_Burn
 // makes the burnt skin's description.
