@@ -1,5 +1,6 @@
 // GameMode_Practice.c: game mode 9, practice. One player plays the chosen holes, placing the ball by
-// hand before every shot, with any number of mulligans, and can end a hole early from the UI.
+// hand for each new shot, and can end a hole early from the UI. Mulligans are unlimited and replay the
+// shot from the same spot.
 
 #include "golfer.h"
 #include "game.h"
@@ -19,7 +20,7 @@ static void GameModePractice_EndTurnEndHoleNotGame(int PlayerID);
 static void GameModePractice_InitCamera(void);
 
 // Game mode 9, practice, starts (GM_SetModeType): this file's callbacks, with stroke play's turn order
-// and playoff (there is none). Any number of mulligans; no stroke limit, gimmes, GameBreakers, golfer
+// and, like it, no playoff. Any number of mulligans; no stroke limit, gimmes, GameBreakers, golfer
 // animations before or after the shot, or hole and round statistics in the profile. No flyover opens
 // a hole, but the button for one mid-hole works. The mode shows the scorecards itself.
 void GameModePractice_Init(void) {
@@ -134,7 +135,7 @@ static void GameModePractice_InitCamera(void) {
     CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[0].nView[0]), 0.5f, fadeColor);
 }
 
-// Every frame while the ball is being placed (STATEFUNC_PlaceBallUpdate): the main stick moves the
+// Each frame while the ball is being placed (STATEFUNC_PlaceBallUpdate): the main stick moves the
 // placement point and the C stick turns its heading. Each runs from 0 at the edge of a dead zone
 // (96 to 160) to about 1 or -1 at full tilt. In the dead zone the last value stays, for
 // PlaceBall_UpdateMomentums to ease back to 0.

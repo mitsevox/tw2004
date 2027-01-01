@@ -325,7 +325,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 5 | PlayNowMode.c | T03/T05 | the Play Now challenges: 83 (`'PLY '`); also run by mode 24 |
 | 6, 7 | GameMode6.c, GameMode7.c | ours | two-player speed golf, at match play (6) and on event points (7); their setup, on GameMode8.c's code |
 | 8 | GameMode8.c | ours | speed golf (time plus 3 per stroke) |
-| 9 | GameMode_Practice.c | T7 | practice: chosen holes, the ball placed by hand before every shot |
+| 9 | GameMode_Practice.c | T7 | practice: chosen holes, the ball placed by hand for each new shot |
 | 10 | GameMode_Replay.c | T7 | replaying a saved shot |
 | 11 | GameMode11.c | ours | the lessons |
 | 12 | GameMode12.c | ours | stroke play with points for special surfaces |
