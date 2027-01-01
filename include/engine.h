@@ -497,11 +497,16 @@ extern u8* gpConstantAlphaActive;
 void RenderState_SetConstantAlphaActive(u8 bActive);
 
 // The texture bank list (LLTexGrp.c): the banks loaded from 'txf ' stream objects, searched by
-// TG_iFindTextureGroupAndTexture.
+// TG_iFindTextureGroupAndTexture. A bank's class says what it is freed with.
+typedef enum TG_ETextureGroupClass {
+    TG_CLASS_DEFAULT,           // everything outside a hole's streaming
+    TG_CLASS_HOLE               // what streams in for a hole (HoleLoader_vLoadQueuedHole)
+} TG_ETextureGroupClass;
+
 typedef struct TexGrpSlot {
     TexBank* pBank;             // 0x0  NULL: a free slot
-    int  nClass;                // 0x4  the list's nCurrentClass when the bank came in (fn_80010608 frees by
-                                //      it)
+    TG_ETextureGroupClass nClass;   // 0x4  the list's nCurrentClass when the bank came in
+                                //      (TG_vFreeClassTextureGroups frees by it)
     int  nReferenceID;          // 0x8  -1, or the list's nCurrentReferenceID when the bank came in
 } TexGrpSlot;
 LAYOUT_ASSERT(TexGrpSlot, 0xC);
@@ -522,7 +527,7 @@ LAYOUT_ASSERT(TexGrpRec, 0x18);
 typedef struct TexGrpList {
     TexGrpSlot* pSlots;         // 0x00
     int  nNumSlots;             // 0x04  100
-    int  nCurrentClass;         // 0x08  given to each new slot
+    TG_ETextureGroupClass nCurrentClass;    // 0x08  given to each new slot
     u8   bUseRecs;              // 0x0C  set: objects are loaded as pRecs says
     u8   unkD[3];
     int  nCurrentReferenceID;   // 0x10  given to each new slot
@@ -1901,8 +1906,8 @@ void EASBio_RegisterStreamClients(void);
 void EASBio_UnregisterStreamClients(void);
 
 // LLTexGrp.c
-void fn_800106A0(int n);
-void fn_80010608(int n);
+void TG_vSetCurrentTextureGroupClass(TG_ETextureGroupClass eClass);
+void TG_vFreeClassTextureGroups(TG_ETextureGroupClass eClass);
 void TG_vRegisterStreamClients(void);
 void TG_vUnregisterStreamClients(void);
 void TG_vInitModule(void);
@@ -1911,7 +1916,7 @@ void TG_vFreeAllTextureGroups(void);
 void fn_800106AC(int n);
 void fn_800106B8(u8 b);
 // UFstPart.c
-void fn_80098C28(void);
+void FstPart_FreeAllEmitters(void);
 // UKernel.c
 void Kernel_RemoveAllObjects(void);
 
