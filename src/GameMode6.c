@@ -10,8 +10,9 @@
 // a round starts, without switching on the first hole's run tips, and there is no every-frame
 // update, so no starting a hole again from the tee. The stroke limit stays on; no gimmes,
 // mulligans, hole restart, flyovers, caddie tips, GameBreakers, flight speed buttons, course
-// sounds or golfer animations before or after the shot. Holes won are the score; two players,
-// with split screen as last chosen; the event log starts again.
+// sounds or golfer animations before or after the shot. Holes won are the score; two players; when
+// the menus start the mode they turn split screen on (GM_SetSplitScreenForMode). The event log
+// starts again.
 void SpeedGolfMatch_Init(void) {
     gpGame->pfnInit = SpeedGolfMatch_Init;
     gpGame->pfnShutdown = SpeedGolf_Shutdown;

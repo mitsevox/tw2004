@@ -762,7 +762,8 @@ typedef struct GameState {
                                 //        STATEFUNC_GreenMorphUpdate)
     u8   (*pfnRenderBallTarget)(int nPlayer);   // 0x230  nonzero: the ball target is drawn as in
                                 //        the place-ball state (target.c, GameRound.c)
-    u8   (*pfnCheckControllerPulled)(void);    // 0x234  GM_CheckControllerPulled asks it
+    u8   (*pfnCheckControllerPulled)(void);    // 0x234  nonzero: an unplugged controller may be
+                                //        checked for this frame (GM_CheckControllerPulled)
     u8   (*pfnOKToShoot)(int nPlayer);  // 0x238  nonzero (the default): the pre-shot state may
                                 //        go on to the shot setup (STATEFUNC_PreShotUpdate)
     void (*pfnBallCollision)(int nPlayer);  // 0x23C  the ball hit something (event.c, ball events
@@ -807,7 +808,8 @@ typedef struct GameState {
     u8   bAllowCaddieTips;      // 0x281  a human's swing may open with a caddie tip, or a hole
                                 //        contest's intro (STATEFUNC_SwingInit)
     u8   bHideUIOnSwing;        // 0x282  the HUD is hidden as the swing starts
-    u8   bAllow3ShotCam;        // 0x283  the special swing cameras may be used
+    u8   bAllow3ShotCam;        // 0x283  a hit may go to the swing's slow-motion replay
+                                //        (STATEFUNC_SwingUpdate)
     u8   bAllowShotReset;       // 0x284  the re-plan button works
     u8   bAllowGameBreakers;    // 0x285  the mode allows GameBreakers (GameEffects.c)
     u8   bAllowSpeedSlowButtons;    // 0x286  buttons speed up or slow down the ball's flight

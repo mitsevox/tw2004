@@ -113,14 +113,14 @@ void GM_InitModule_PreDataStream(void) {
         GM_ClearDataForNewGame();
         GM_InitializeCurrentHoleToFirstSelected();
     }
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1EC))(gpGame);
+    gpGame->pfnStartGamePreData();
     GM_SetNeedToBuildPlayoffHoleList(1);
 }
 
 // Late in a round's start (GO_vInitIG, after the players are set up): calls the mode's
 // pfnStartGamePostData hook (GameModeBattle saves the golfers' bags there).
 void GM_InitModule_PostDataStream(void) {
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1F0))(gpGame);
+    gpGame->pfnStartGamePostData();
 }
 
 // A round is torn down (gomainloop): the mode's Shutdown (pfnShutdown) and the HUD (GUI_DeInit),
@@ -128,7 +128,7 @@ void GM_InitModule_PostDataStream(void) {
 // (GameModeDriverPGATour_FreeStreamMemory), the GameMode5 one (PlayNow_DeInit), the earnings' stream
 // memory (GM_Earnings_FreeStreamMemory) and the course data (GM_CourseInfo_DeInit).
 void GM_DeInitModule(void) {
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1CC))(gpGame);
+    gpGame->pfnShutdown();
     GUI_DeInit();
     GameModeDriverPGATour_FreeStreamMemory();
     PlayNow_DeInit();
