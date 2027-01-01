@@ -310,8 +310,9 @@ typedef struct Player {
                                 //        play
     u8   perfect;               // 0x3AC  no error / no forgiveness when set
     u8   unk3AD[3];
-    s32  savedShotType;         // 0x3B0  the last shot kind planned or stepped to, but not every one
-                                //        (NextShotType, event.c); never read
+    s32  savedShotType;         // 0x3B0  the shot kind last planned (Shot_Prepare) or stepped to
+                                //        (NextShotType, event.c, which leaves out putt to pitch
+                                //        and the steps near the green); only replays copy it
     f32  vBall[4];              // 0x3B4
     f32  vPreShot[4];           // 0x3C4  where the ball lay before the shot
                                 //        (GM_BumpBallForObstructions drops it back here)
@@ -324,7 +325,7 @@ typedef struct Player {
     f32  vTeePos[4];            // 0xA44  the player's tee on the current hole: the hole's tee of the
                                 //        player's tee set (GM_InitBallsToTee; speed golf's re-tees)
     f32  fDistance;             // 0xA54  to the target
-    f32  fDistanceCopy;         // 0xA58  a copy of fDistance, which the aim marker shows (target.c)
+    f32  bounceDistance;        // 0xA58  a copy of fDistance, which the aim marker shows (target.c)
     f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the D-pad
                                  //        is held (target.c)
     f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
@@ -557,14 +558,18 @@ typedef enum GAME_MODE_e {
 } GAME_MODE_e;
 
 typedef struct Session {
-    u32  uFlags;                // 0x000  bit 1: use the alternate attribute block everywhere;
-                                //        bit 9: every club in the bag; 0x4000 the demo set-up
-                                //        (GoEntry.c starts DEMO_Start with it): one player on
-                                //        controller 9, every attribute 105, no earnings, clear
-                                //        weather (Weather_StartForHole), caddie tips off; many tests want
-                                //        0x8000 with it
-#define SESSION_DEMO_SETUP     0x4000
-#define SESSION_DEMO_PEBBLE_18 0x8000  // with it: a demo of Pebble Beach's 18th alone
+    u32  uFlags;                // 0x000  SESSION_; no code sets any of them
+#define SESSION_START_IN_ROUND    0x1      // the boot goes straight into a round, past the menus
+#define SESSION_ALT_ATTRIBUTES    0x2      // CPU pros use their attrAlt ratings in every mode
+#define SESSION_NO_LOADING_SCREEN 0x4      // no loading screen; the boot goes into a round as well
+#define SESSION_FULL_BAGS         0x200    // every club in every bag
+#define SESSION_SKIP_STARTUP      0x400    // no start-up screens
+#define SESSION_QUIT_WAIT         0x1000   // leaving the game stops the menus' audio and waits for
+                                           // the textures being loaded
+#define SESSION_DEMO_SETUP        0x4000   // a demo (DEMO_Start): one player on controller 9, every
+                                           // attribute 105, no earnings, clear weather, no caddie tips
+#define SESSION_DEMO_PEBBLE_18    0x8000   // with it: a demo of Pebble Beach's 18th alone
+#define SESSION_DUMMY_PROFILE     0x20000  // the boot gives player 0 a profile named "Dummy"
     s32  nGameType;             // 0x004  the game's outer state (GAME_MODE_e)
     u8   bDemo;                 // 0x008  the game the menus start is the demo (set by
                                 //        FE_MessageTable.c GM_vStartDemo; DEMO_Start runs as the
@@ -591,15 +596,15 @@ typedef struct Session {
     s32  nFrameCount;           // 0x024  frames counted; GameRound turns a difference of it into seconds
     s32  nRoundsStarted;        // 0x028  one more each time a round is set up
     s32  nNumPlayers;           // 0x02C
-    s32  nController[5];        // 0x030  per player (slot 4 is the caddie / lucky-shot copy)
-    s32  nGolfer[5];            // 0x044  golfer index per player
-    s32  nTeeSet[5];            // 0x058
-    u32  uBag[5];               // 0x06C  per player, 0 = the record's own
+    s32  nController[NUM_PLAYER_SLOTS]; // 0x030  per player (slot 4 is the caddie / lucky-shot copy)
+    s32  nGolfer[NUM_PLAYER_SLOTS]; // 0x044  golfer index per player
+    s32  nTeeSet[NUM_PLAYER_SLOTS]; // 0x058
+    u32  uBag[NUM_PLAYER_SLOTS]; // 0x06C  per player, 0 = the record's own
     u8   unk80[0xD28 - 0x80];
-    u8   bClothesUpdateIG[5];   // 0xD28  } per player: the golfer is to be dressed again, in a round or on
-    u8   bClothesUpdateFE[5];   // 0xD2D  } the menus (char.c)
+    u8   bClothesUpdateIG[NUM_PLAYER_SLOTS]; // 0xD28  } per player: the golfer is to be dressed
+    u8   bClothesUpdateFE[NUM_PLAYER_SLOTS]; // 0xD2D  } again, in a round or on the menus (char.c)
     u8   unkD32[0xD38 - 0xD32];
-    PlayerProfile aProfile[5];  // 0x0D38
+    PlayerProfile aProfile[NUM_PLAYER_SLOTS]; // 0x0D38
     GameOptions options;        // 0x0E78
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0F00  per course
     RecordEntry aAllTimeRecords[8][5]; // 0x50A0  8 kinds, top 5 each
@@ -721,10 +726,10 @@ typedef struct GameState {
     u8   unk13A[2];
     s32  nSaveSlot;             // 0x13C  the save slot (0x10600 bytes each) of a custom round
     s32  nSaveCourse;           // 0x140  the custom round in it (0x70 bytes each)
-    s32  nFlybyButtonCounter[5]; // 0x144  per player: flyover button hold in frames, cleared at the start of
-                                 //        a hole
-    s32  nAltCameraCounter[5];  // 0x158  per player: the same for the alternate-camera button
-    u8   bHoleCompleted[5][18]; // 0x16C  per player and hole, cleared with the hole's score
+    s32  nFlybyButtonCounter[NUM_PLAYER_SLOTS]; // 0x144  per player: flyover button hold in frames,
+                                //        cleared at the start of a hole
+    s32  nAltCameraCounter[NUM_PLAYER_SLOTS]; // 0x158  per player: the same for the alternate-camera button
+    u8   bHoleCompleted[NUM_PLAYER_SLOTS][18]; // 0x16C  per player and hole, cleared with the hole's score
     u8   unk1C6[0x1C8 - 0x1C6];
     // The mode's callbacks (0x1C8..0x26C). GM_SetModeType sets them all to defaults (mostly empty
     // stubs), then the mode's own setup replaces the ones it needs.
@@ -853,6 +858,7 @@ typedef struct AITargetRules {
     u8   nPower;                // 0x6
     u8   unk7;
 } AITargetRules;
+LAYOUT_ASSERT(AITargetRules, 8);
 
 // An aim point (gAITargets, AI_Core.c): a spot on the hole a golfer may aim at. Its node's links are
 // the points that a golfer whose ball is nearest to this one chooses from. nSkill, nAggression and
@@ -868,6 +874,7 @@ typedef struct AITarget {
     s8   nShape;                // 0xA  ShotShape_t: the shape of the shot to it
     s8   nPower;                // 0xB
 } AITarget;
+LAYOUT_ASSERT(AITarget, 0xC);
 
 // How a player's aim marker (or, while the ball is being placed, the placement marker) is drawn:
 // the "tball" texture standing at the spot, over a shadow. Sizes are in yards. TARGET_SetupTarget
@@ -888,7 +895,7 @@ typedef struct TargetMarker {
 } TargetMarker;
 LAYOUT_ASSERT(TargetMarker, 0x2C);
 
-extern TargetMarker gTargetMarkers[5];          // per player
+extern TargetMarker gTargetMarkers[NUM_PLAYER_SLOTS]; // per player
 extern TNetwork*    gpPlaceBallNetwork;         // the outline the ball must be placed inside, NULL when
                                                 // the hole has none
 extern TexBank*     gpTargetShadowTexBank;      // } the "shadow" texture
@@ -917,11 +924,10 @@ typedef struct PlayerEmotion {
 } PlayerEmotion;
 LAYOUT_ASSERT(PlayerEmotion, 0x24);
 
-extern PlayerEmotion gPlayerEmotions[5]; // per player
+extern PlayerEmotion gPlayerEmotions[NUM_PLAYER_SLOTS]; // per player
 
 extern GolferRecord gGolferTable[34];   // STATS_GC.BIN as loaded
 extern GolferRecord gCurGolferRecord;   // the created golfer being edited
-#define NUM_PLAYER_SLOTS 5              // the four players and the caddie's copy of one (slot 4)
 extern Player       gPlayers[NUM_PLAYER_SLOTS];
 extern u8           gNumPlayersSetUp;   // the players set up for the round
 

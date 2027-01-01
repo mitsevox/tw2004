@@ -485,7 +485,7 @@ static void Lessons_StartTry(void) {
 static void Lessons_AfterReplan(int nPlayer) {
     s32 nShotKind = gPlayers[0].nShotKind;
     s32 nClub = gPlayers[0].nClub;
-    if (nShotKind == 0) {
+    if (nShotKind == SHOT_TYPE_PUTT_e) {
         AI_DefaultTarget(0);
     } else {
         AI_ChooseTarget(0);

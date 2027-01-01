@@ -283,7 +283,7 @@ void GUI_PauseMenuClosed(void) {
             EVENT_Trigger(0, 0x46, 0, -1);
             gpGame->pfnScorecardClosed();
             if (GM_GetModeType() == GM_StrokePoints_mode) {
-                for (i = 0; i < 5; i++) {
+                for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
                     GM_ClearPlayerHoleData(i, Game_CurHoleIndex());
                 }
                 HoleLoader_QueueNextHole();

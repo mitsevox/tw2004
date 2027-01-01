@@ -418,7 +418,8 @@ f32  Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub);
 f32  Physics_GetLiePowerPercentage(Ball* pBall);          // the ball's fLieModifier + its surface's
                                                           // impactV; 1 without either
 void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom);
-void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA, f32* pB);
+void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
+                        f32* pA, f32* pB);
 void Physics_InitShotData(Ball* pBall);
 int  Physics_Simulate(Ball* pBall, int nMs);
 u8   Physics_DropBall(Ball* pBall, f32* pPos);          // put the ball on the ground at a point

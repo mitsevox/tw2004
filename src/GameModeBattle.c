@@ -9,9 +9,9 @@
 #include "engine.h"
 #include "game/save.h"
 
-u32 gBattleStartBagMask[5];             // per player: the bag (golfer.uBagMask) at the round's start
-s32 gBattleStartClubCount[5];           // per player: how many clubs that bag held
-s32 gBattleClubLostThisHole[5] = {26, 26, 26, 26, 26}; // per player: the club taken after the
+u32 gBattleStartBagMask[NUM_PLAYER_SLOTS]; // per player: the bag (golfer.uBagMask) at the round's start
+s32 gBattleStartClubCount[NUM_PLAYER_SLOTS]; // per player: how many clubs that bag held
+s32 gBattleClubLostThisHole[NUM_PLAYER_SLOTS] = {26, 26, 26, 26, 26}; // per player: the club taken after the
                                                        // last hole (26 = none)
 s32 gBattleHoleWinner = 5;              // the player who won the last hole (5 = nobody)
 u8  gBattleShowClubAddRemove;           // the end of the hole offers the winner a club

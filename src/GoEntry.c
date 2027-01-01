@@ -24,21 +24,21 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
     do {
         switch (gSession.nGameType) {
         case GAMESTATE_BOOT:
-            if (gSession.uFlags & 0x400) {
+            if (gSession.uFlags & SESSION_SKIP_STARTUP) {
                 GO_vLoadGlobals();
-                if (gSession.uFlags & 5) {
+                if (gSession.uFlags & (SESSION_START_IN_ROUND | SESSION_NO_LOADING_SCREEN)) {
                     gSession.nGameType = GAMESTATE_IG_SETUP;
                 } else {
                     gSession.nGameType = GAMESTATE_FE_SETUP;
                 }
-            } else if (gSession.uFlags & 5) {
+            } else if (gSession.uFlags & (SESSION_START_IN_ROUND | SESSION_NO_LOADING_SCREEN)) {
                 GO_vLoadGlobals();
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
                 GO_vInitStartup();
                 gSession.nGameType = GAMESTATE_STARTUP;
             }
-            if (gSession.uFlags & 0x20000) {
+            if (gSession.uFlags & SESSION_DUMMY_PROFILE) {
                 SaveProfile_SetupDummy();
             }
             break;
@@ -66,7 +66,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             GO_vRunMainLoop();
             if (gSession.nExitMode == 0 && gSession.nGameType != GAMESTATE_QUIT) {
                 FE_StreamStopAllStreaming();
-                if (gSession.uFlags & 0x4000) {
+                if (gSession.uFlags & SESSION_DEMO_SETUP) {
                     GameMode26_StartEvent();
                 }
                 FEtm_StreamLoadScreen();
@@ -101,7 +101,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             gSession.nGameType = GAMESTATE_IG_PLAY_HOLE;
             break;
         case GAMESTATE_IG_PLAY_HOLE:
-            if ((gSession.uFlags & 0x4000) && gSession.bDemo) {
+            if ((gSession.uFlags & SESSION_DEMO_SETUP) && gSession.bDemo) {
                 DEMO_ResetE3DemoTiming();
             }
             GO_vRunMainLoop();
@@ -123,7 +123,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
                 gSession.nGameType = GAMESTATE_IG_SHUTDOWN;
             }
             if (gSession.nExitMode == 0 || gSession.nExitMode == 3) {
-                if ((gSession.uFlags & 0x4000) && gSession.bDemo) {
+                if ((gSession.uFlags & SESSION_DEMO_SETUP) && gSession.bDemo) {
                     UI_ShowDemoLoadingScreen();
                 } else {
                     UI_ShowLoadingScreen();
@@ -142,7 +142,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
             }
-            if ((gSession.uFlags & 0x4000) && DEMO_EnterE3AttractMode()) {
+            if ((gSession.uFlags & SESSION_DEMO_SETUP) && DEMO_EnterE3AttractMode()) {
                 DEMO_Start();
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             }

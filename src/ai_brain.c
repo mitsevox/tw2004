@@ -132,7 +132,7 @@ void Shot_Plan(int nPlayer, u8 bNotify) {
     }
     Shot_Prepare(nPlayer, bNotify);
     gPlayers[nPlayer].nRehearseState = 2;
-    gPlayers[nPlayer].perfect       = EXPERT_Perfect(nPlayer);
+    gPlayers[nPlayer].perfect = EXPERT_Perfect(nPlayer);
 }
 
 // Everything that follows from the target and the club choice: aim angle, the club for each shot
@@ -145,10 +145,10 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
 
     p->fAim = EXPERT_Aim(nPlayer);
     for (i = 0; i < SHOT_TYPES_MAX_e; i++) {
-        p->nShotKind      = i;
+        p->nShotKind = i;
         p->preferredClub[(u32)i] = EXPERT_ChooseClub(nPlayer, p->nShotKind, p->fDistance, 0);
     }
-    p->nShotKind  = EXPERT_ChooseShotType(nPlayer, p->fDistance);
+    p->nShotKind = EXPERT_ChooseShotType(nPlayer, p->fDistance);
     p->savedShotType = p->nShotKind;
     if (Player_IsCPU(nPlayer)) {
         fRise = gPlayers[nPlayer].vTarget[1] - gPlayers[nPlayer].vBall[1];
@@ -171,7 +171,7 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
         AICore_SetTarget(nPlayer, p->vTarget);
     }
     p->stance = EXPERT_ChooseStance(nPlayer);
-    p->fPower    = EXPERT_ChooseStrength(nPlayer);
+    p->fPower = EXPERT_ChooseStrength(nPlayer);
     EXPERT_SetClubDirection(nPlayer, p->clubDirection);
     EXPERT_SetStrokeDirection(nPlayer, p->strokeDirection);
     if (bNotify) {
@@ -480,7 +480,7 @@ void AI_ApplyError(int nPlayer) {
         p->fPower = EXPERT_ChooseStrength(nPlayer);
 
         // Spin in proportion to the error, scaled by the SPIN attribute. (Both clamps store +1.)
-        if ((s8)nSpin != 0 && Lessons_AllowCPUSpin()) {
+        if (nSpin != 0 && Lessons_AllowCPUSpin()) {
             f32 fScale = SW_GetSpinScale(nSpin);
             p->swing.fForwardSpin  = fDistErr / fDist1;
             p->swing.fForwardSpin *= fScale;

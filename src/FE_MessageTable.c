@@ -1227,9 +1227,9 @@ static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 18: a custom round (gpGame->bCustomRound) of four holes: course 8's hole 17,
-// course 5's hole 4, course 17's hole 2 and course 18's hole 9, the rest unselected. With both demo
-// session flags (0x4000 and 0x8000) set instead: commentary off (options.aSoundLevels[4] 0) and all 18
-// slots course 0's hole 18.
+// course 5's hole 4, course 17's hole 2 and course 18's hole 9, the rest unselected. In the demo of
+// Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18) instead: commentary off (options.aSoundLevels[4] 0)
+// and all 18 slots course 0's hole 18.
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     s32 i;
 
@@ -1248,7 +1248,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bHoleSelected[1] = 1;
     gpGame->bHoleSelected[2] = 1;
     gpGame->bHoleSelected[3] = 1;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
         gSession.options.aSoundLevels[4] = 0;
         for (i = 0; i < 18; i++) {
             gpGame->nHoleCourse[i] = 0;
@@ -1259,9 +1259,9 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bCustomRound = 1;
 }
 
-// Front-end message 19: 1 when session flag 0x4000 (the demo set-up) is set.
+// Front-end message 19: 1 in the demo set-up (SESSION_DEMO_SETUP).
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (gSession.uFlags >> 14) & 1;
+    pResult->i = (gSession.uFlags & SESSION_DEMO_SETUP) != 0;
 }
 
 // Front-end message 20: player pArgs[0] plays golfer pArgs[1] (Session_SetGolfer). In Play Now
@@ -1494,7 +1494,7 @@ static void GM_vMCFormatCard(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vSetTeeSet(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         switch (pArgs[1].i) {
         case 1:
             gSession.nTeeSet[i] = 2;
@@ -2493,7 +2493,7 @@ static void GM_vFEMessage126_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 127: puts club pArgs[1] into player pArgs[0]'s bag (gSession.uBag) or takes it
-// out, except in the demo set-up (session flag 0x4000). For a created golfer, or any golfer in game
+// out, except in the demo set-up (SESSION_DEMO_SETUP). For a created golfer, or any golfer in game
 // mode 4 (the ladder), the golfer's record (uBagMask) keeps the new bag.
 static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
     GolferRecord* pRecord;
@@ -2501,7 +2501,7 @@ static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
 
     pRecord = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
     nClub = pArgs[1].i;
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         gSession.uBag[pArgs[0].i] ^= 1 << nClub;
         if (gSession.nGolfer[pArgs[0].i] >= FIRST_CREATED_GOLFER || GM_GetModeType() == GM_Laddered_mode) {
             GM_GetModeType();   // called again, the result not used
@@ -2723,10 +2723,10 @@ static void GM_vSetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.bFirstTime = pArgs[0].i;
 }
 
-// Front-end message 151: answers 60 in the demo set-up (session flag 0x4000), else 30. Nothing in
+// Front-end message 151: answers 60 in the demo set-up (SESSION_DEMO_SETUP), else 30. Nothing in
 // the code says what the menus use the number for.
 static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 60;
         return;
     }
@@ -2953,13 +2953,14 @@ static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 167: copies the profile being worked on (gpFEProfile) into save slot pArgs[0],
-// marks it active and the slot loaded, and backs the slot up (FE_BackupProfileClaimRow); in the demo set-up
-// (session flag 0x4000) only into a slot with no profile loaded. A profile without a TOUR card
-// (level 0) gets level 1 unless gFEState.bTourCardWithheld is set (front-end message 188 sets it).
+// marks it active and the slot loaded, and backs the slot up (FE_BackupProfileClaimRow); in the
+// demo set-up (SESSION_DEMO_SETUP) only into a slot with no profile loaded. A profile without a
+// TOUR card (level 0) gets level 1 unless gFEState.bTourCardWithheld is set (front-end message 188
+// sets it).
 static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
 
-    if (!(gSession.uFlags & 0x4000) || gFEState.aLoaded[nSlot] == 0) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.aLoaded[nSlot] == 0) {
         Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
         gpSaveData[nSlot].bActive = 1;
         if (gpSaveData[nSlot].nTourCardLevel == 0 && gFEState.bTourCardWithheld == 0) {

@@ -150,9 +150,9 @@ extern TexBank*  gpBallMarkerBank; // the "marker" texture's bank (BFX_vInit)
 extern TexEntry* gpBallMarkerTex; // and the texture
 extern ShaderObject gBallMarkerMesh; // the marker's mesh object (Skin.c's SD_InitShaderObject sets it up)
 extern u8    gBallMarkerPlayerColors[6][4]; // each player's marker colour (the last two are 0)
-extern f32   gBallMarkerTexCoords[5][8]; // per player: the marker's texture coordinates
-extern u8    gBallMarkerVertColors[5][16]; // per player: its vertex colours
-extern f32   gBallMarkerVerts[5][12]; // per player: its four corners
+extern f32   gBallMarkerTexCoords[NUM_PLAYER_SLOTS][8]; // per player: the marker's texture coordinates
+extern u8    gBallMarkerVertColors[NUM_PLAYER_SLOTS][16]; // per player: its vertex colours
+extern f32   gBallMarkerVerts[NUM_PLAYER_SLOTS][12]; // per player: its four corners
 
 void BFX_vInit(void);
 void BFX_StartFrame(void);

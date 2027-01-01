@@ -136,7 +136,7 @@ static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
         return 0;
     }
     n = gCurrentPlayer;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         n++;
         if (n >= gNumPlayersSetUp) {
             n = 0;

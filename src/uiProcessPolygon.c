@@ -368,9 +368,9 @@ void UI_InitLoadingBarTilePos(void) {
 }
 
 // Load the loading bar's texture bank from FETextureMgr.c's copy of its 'txf2' object and
-// take its first texture, unless the session has flag 4.
+// take its first texture, unless SESSION_NO_LOADING_SCREEN is set.
 void UI_LoadLoadingBarTexture(void) {
-    if (gSession.uFlags & 4) return;
+    if (gSession.uFlags & SESSION_NO_LOADING_SCREEN) return;
     gUILoadingBarBankSlot = fn_800107C0(gpFEtmLoadingBarObject, NULL, 0);
     gpUILoadingBarBank = fn_800106C4(gUILoadingBarBankSlot);
     gpUILoadingBarTexture = UI_GetTexBankFirstTexture(gpUILoadingBarBank);
@@ -384,29 +384,30 @@ static void UI_DecodeLoadingPicture(void) {
     }
 }
 
-// Free the loading screen's picture UI_DecodeLoadingPicture decoded, unless the session has flag 4.
+// Free the loading screen's picture UI_DecodeLoadingPicture decoded, unless
+// SESSION_NO_LOADING_SCREEN is set.
 void UI_FreeLoadingPicture(void) {
-    if (!(gSession.uFlags & 4) && gUILoadingScreen.pPicture != NULL) {
+    if (!(gSession.uFlags & SESSION_NO_LOADING_SCREEN) && gUILoadingScreen.pPicture != NULL) {
         Pict_Free(gUILoadingScreen.pPicture);
         Pict_AfterFree();
         gUILoadingScreen.pPicture = NULL;
     }
 }
 
-// Free the loading bar's texture bank UI_LoadLoadingBarTexture loaded, unless the session has flag
-// 4.
+// Free the loading bar's texture bank UI_LoadLoadingBarTexture loaded, unless
+// SESSION_NO_LOADING_SCREEN is set.
 void UI_FreeLoadingBarTexture(void) {
-    if (gSession.uFlags & 4) return;
+    if (gSession.uFlags & SESSION_NO_LOADING_SCREEN) return;
     TG_vFreeTextureGroupID(gUILoadingBarBankSlot);
 }
 
-// Set the loading screen up (gUILoadingScreen), unless the session has flag 4 or it is running
-// already (bRunning): the clock now (TI_sRead), no bar tile shown yet (nLastTile -1), no time
-// passed; nNumPlayers the number of players when a round is being set up (game type 4), else 0; the
-// seconds per bar tile (fTileSecs, and the first tile's time fNextTile) (4.83 * nNumPlayers + 3.1)
-// / 8. Then decode the loading picture (UI_DecodeLoadingPicture).
+// Set the loading screen up (gUILoadingScreen), unless SESSION_NO_LOADING_SCREEN is set or it is
+// running already (bRunning): the clock now (TI_sRead), no bar tile shown yet (nLastTile -1), no
+// time passed; nNumPlayers the number of players when a round is being set up (game type 4), else
+// 0; the seconds per bar tile (fTileSecs, and the first tile's time fNextTile) (4.83 * nNumPlayers
+// + 3.1) / 8. Then decode the loading picture (UI_DecodeLoadingPicture).
 void UI_InitLoadingBar(void) {
-    if (!(gSession.uFlags & 4) && !gUILoadingScreen.bRunning) {
+    if (!(gSession.uFlags & SESSION_NO_LOADING_SCREEN) && !gUILoadingScreen.bRunning) {
         gUILoadingScreen.bRunning = 1;
         gUILoadingScreen.nLastTile = -1;
         gUILoadingScreen.fElapsed = 0.0f;
@@ -425,8 +426,8 @@ void UI_InitLoadingBar(void) {
 }
 
 // One step of the loading screen while something streams in (StreamManager.c calls it between
-// stream updates), unless the session has flag 4. The seconds since the last step are added to
-// fElapsed. Until fElapsed passes fNextTile the screen is redrawn only every 2 seconds
+// stream updates), unless SESSION_NO_LOADING_SCREEN is set. The seconds since the last step are
+// added to fElapsed. Until fElapsed passes fNextTile the screen is redrawn only every 2 seconds
 // (fNextRedraw); a redraw draws the loading picture over the whole screen and the bar tiles shown
 // so far (0 to nLastTile, at most 8) in one frame. When fElapsed passes fNextTile (or no tile is
 // shown yet) the next tile is shown (UI_ShowLoadingBarTile) and fNextTile moves on by fTileSecs.
@@ -436,7 +437,7 @@ void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state) {
     f32 fSecs;
     int i;
 
-    if (gSession.uFlags & 4) return;
+    if (gSession.uFlags & SESSION_NO_LOADING_SCREEN) return;
     if (state == UI_LOADSCREEN_DONE) {
         gUILoadingScreen.bRunning = 0;
     }
@@ -596,9 +597,9 @@ void UI_OnFrontEndStart(void) {
 }
 
 // The start-up movies, as the start-up UI (game type 1, nExitMode 0) shuts down (uiProcessInterface.c
-// UI_CloseInterface): "eas", then, unless the session has flag 0x4000, one of the two cameo movies
-// "tigcam01" / "tigcam02" at random (any button skips it); then the first 'LEGL' picture startUp.c
-// kept, shown for 180 frames (fading in over 30) and freed.
+// UI_CloseInterface): "eas", then, except in the demo set-up (SESSION_DEMO_SETUP), one of the two
+// cameo movies "tigcam01" / "tigcam02" at random (any button skips it); then the first 'LEGL'
+// picture startUp.c kept, shown for 180 frames (fading in over 30) and freed.
 void UI_PlayStartUpMovies(void) {
     char szPath[0x40];
     char szName[0x40];
@@ -606,7 +607,7 @@ void UI_PlayStartUpMovies(void) {
 
     FE_MakeMoviePath("eas", szPath);
     LLVideo_PlayFile(szPath, NULL, 0, 0);
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         sprintf(szName, "tigcam%02d", (s16)((Misc_RandFunc(RANDOM_GAME) & 1) + 1));
         FE_MakeCameoMoviePath(szName, szPath);
         LLVideo_PlayFile(szPath, FE_IsMovieSkipPressed, 0, 0);

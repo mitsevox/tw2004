@@ -180,7 +180,7 @@ void GM_InitForHole(void) {
     gpGame->bNextHoleSet = 0;
     gCurrentPlayer = gpGame->pfnGetHonors(5);
     EVENT_Trigger(0xFF, 0, 0, -1);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         int j;              // fake match: j only steers the register choice
         gpGame->nFlybyButtonCounter[i] = 0;
         j = i;
@@ -614,14 +614,14 @@ u8 GM_PlayerTakeMulligan(int nPlayer) {
     return 1;
 }
 
-// Whether the golfer plays his pre-shot animation. With session flags 0x4000 and 0x8000 both set,
-// only off the tee. The mode's nPreShotAnimationsMode: GM_ANIMS_OFF never; on course 18's 10th hole
-// never within 40 yards of the tee; GM_ANIMS_ON always; otherwise always off the tee, never from
-// elsewhere with a driver or wood (clubs 0-8), never with an object or hazard nearby, else 85% of
-// the time.
+// Whether the golfer plays his pre-shot animation. In the demo of Pebble Beach's 18th
+// (SESSION_DEMO_PEBBLE_18) only off the tee. The mode's nPreShotAnimationsMode: GM_ANIMS_OFF never;
+// on course 18's 10th hole never within 40 yards of the tee; GM_ANIMS_ON always; otherwise always
+// off the tee, never from elsewhere with a driver or wood (clubs 0-8), never with an object or
+// hazard nearby, else 85% of the time.
 int GM_DoPreshotAnimation(int nPlayer) {
     f32 v[4];
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
         return gPlayers[nPlayer].ball.nLie == 0;
     }
     if (gpGame->nPreShotAnimationsMode == GM_ANIMS_OFF) {
@@ -654,12 +654,12 @@ int GM_DoPreshotAnimation(int nPlayer) {
 // no, on course 18's 10th within 40 yards of the tee, or for character group 11 when the ball
 // started on surface 45. Where the animation would leave the golfer: never with no ground there,
 // out of bounds, on a surface without uFlags bit 0, in water, or on a slope steeper than
-// 0.1 with the ground more than 0.2 below the ball. With session flags 0x4000 and 0x8000 both set:
-// only when holed, from surface 16, or for outcomes 1 and 2. Then: with bPlanReady only for outcome
-// 2; always when GameEffects_IsGameBreakerOn says so or animation 9 is playing; in a replay, when
-// the character has a reaction (pReactionClip). Otherwise by the outcome (fn_8006AA9C, 0..4): after
-// a putt 80%, always, always, 70%, 90%, else 50%; after other shots 35%, always, always, 70%, 90%,
-// else 50%.
+// 0.1 with the ground more than 0.2 below the ball. In the demo of Pebble Beach's 18th
+// (SESSION_DEMO_PEBBLE_18) only when holed, from a shot off SURFACE_GREEN, or for outcomes 1 and 2.
+// Then: with bPlanReady only for outcome 2; always when GameEffects_IsGameBreakerOn says so or
+// animation 9 is playing; in a replay, when the character has a reaction (pReactionClip). Otherwise
+// by the outcome (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after
+// other shots 35%, always, always, 70%, 90%, else 50%.
 int GM_ShowPostShotAnimation(int nPlayer) {
     f32          vPos[4];
     f32          vNormA[4];
@@ -730,9 +730,9 @@ int GM_ShowPostShotAnimation(int nPlayer) {
             return 0;
         }
     }
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
-        if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e || gPlayers[nPlayer].ball.nStartSurface == 16 ||
-            nResult == 2 || nResult == 1) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+        if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e
+            || gPlayers[nPlayer].ball.nStartSurface == SURFACE_GREEN || nResult == 2 || nResult == 1) {
             return 1;
         }
         return 0;
@@ -811,7 +811,7 @@ void GM_Update(void) {
 void GM_RestartHole(void) {
     int i;
     if (gpGame->bAllowHoleRestart) {
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
             GM_ClearPlayerHoleData(i, gpGame->nCurHole);
         }
         GM_InitBallsToTee();
@@ -1089,16 +1089,16 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
     }
 }
 
-// Whether the golfer takes the ball out of the cup with the special animation. Never with session
-// flags 0x4000 and 0x8000 both set, when GM_IsValidPostShotGameType says no, or for a ball picked
-// up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
+// Whether the golfer takes the ball out of the cup with the special animation. Never in the demo of
+// Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18), when GM_IsValidPostShotGameType says no, or for a
+// ball picked up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (bPlanReady)
 // goes on (yes, after fn_8006AAB4 records the shot again). Then yes with bPlanReady; no while
 // animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a replay
 // does what the shot did the first time (REPLAYFLAG_REMOVE_BALL); otherwise one time in 10 two or
 // more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
         return 0;
     }
     if (!GM_IsValidPostShotGameType()) {

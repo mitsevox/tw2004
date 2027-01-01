@@ -63,7 +63,7 @@ void AnimStream_Init(void) {
             }
         }
     }
-    for (nPlayer = 0; nPlayer < 5; nPlayer++) {
+    for (nPlayer = 0; nPlayer < NUM_PLAYER_SLOTS; nPlayer++) {
         gpAnimStream->players[nPlayer].nSlot = -1;
         for (j = 0; j < 2; j++) {
             for (k = 0; k < 8; k++) {
@@ -76,7 +76,7 @@ void AnimStream_Init(void) {
         }
     }
     gpAnimStream->bOn = 1;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.nController[i] == 8) {
             gpAnimStream->bOn = 0;
         }

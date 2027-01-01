@@ -15,6 +15,10 @@ typedef long long          s64;
 typedef u32                uptr;
 typedef float              f32;
 typedef double             f64;
+
+#define NUM_PLAYER_SLOTS 5      // the four players and the caddie's copy of one
+#define CADDIE_SLOT      4
+
 #ifndef NULL
 #define NULL 0
 #endif

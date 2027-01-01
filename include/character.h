@@ -925,7 +925,7 @@ typedef struct ViewSlot {
     Character* pChar;           // 0x4
 } ViewSlot;
 
-extern ViewSlot gViewSlots[5];          // per player
+extern ViewSlot gViewSlots[NUM_PLAYER_SLOTS]; // per player
 
 // Club names as 64-bit ids ("IGdriver", [1] unset, "IGputter", "IGiron3", "IGiron7", "IGwedge"),
 // set by Legacy_Character_InitModule; FEgolferanim compares ids against them.
@@ -988,10 +988,10 @@ typedef struct AnimStream {
                                 //         AnimStream_EndRead); NULL: no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
     AnimStreamBuf bufs[2][2][8][6];     // 0x0008  [double buffer][group index][style][club class]
-    AnimStreamPlayer players[5];        // 0x0608
+    AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
     void* pRead;                // 0x1C9C  the read buffer
     s32   nReadSize;            // 0x1CA0
-    s32   aPlayerBytes[5];      // 0x1CA4  bytes each player's clips need
+    s32   aPlayerBytes[NUM_PLAYER_SLOTS]; // 0x1CA4  bytes each player's clips need
     s32   nBytes;               // 0x1CB8  bytes the stream uses in all
     s32   hFile;                // 0x1CBC  the open file, -1 none
     s32   nState;               // 0x1CC0  0 idle, 1 reading, 2 read (AnimStream_OnReadDone)

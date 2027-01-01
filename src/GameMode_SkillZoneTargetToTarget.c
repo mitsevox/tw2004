@@ -127,7 +127,7 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
         return 0;
     }
     nNext = gCurrentPlayer;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         nNext++;
         if (nNext >= gNumPlayersSetUp) {
             nNext = 0;
@@ -412,7 +412,7 @@ static void GameModeSkillZoneTargetToTarget_RestartHole(void) {
 static void GameModeSkillZoneTargetToTarget_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gPlayers[i].nNextTarget = 0;
         gPlayers[i].nBalls = 5;
     }

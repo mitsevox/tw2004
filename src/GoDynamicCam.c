@@ -1625,9 +1625,9 @@ static u8 DynamicCam_MatchSeqShot(CameraSequence_t* seq, int ePlayerID, u8 allow
     case CAMSHOT_FLOP:
         return type == SHOT_TYPE_FLOP_e;
     case CAMSHOT_SHOT_KIND_6:
-        return type == 6;
+        return type == SHOT_TYPE_UNUSED1_e;
     case CAMSHOT_SHOT_KIND_7:
-        return type == 7;
+        return type == SHOT_TYPE_UNUSED2_e;
     case CAMSHOT_ANY_PUTT:
         return type == SHOT_TYPE_PUTT_e;
     case CAMSHOT_ANY_DRIVE:
@@ -1949,10 +1949,10 @@ static void DynamicCam_ClampBallVelocity(f32* ballVelocity, f32* camPos, f32* ba
     }
 }
 
-// The ball's position into position. While the ball is in the cup (LIE_INCUP_e) or on surface 98 or
-// 105 (where Physics_OutOfBounds holes it), more than 0.005 below the pin and within 2 of the
-// settings' vLastBallPos (ballInCup), vLastBallPos instead. With set, vLastBallPos takes the ball's
-// position whenever it is not used. script is not read.
+// The ball's position into position. While the ball is in the cup (LIE_INCUP_e) or on SURFACE_CUP
+// or SURFACE_CUP_BEVEL (where Physics_OutOfBounds holes it), more than 0.005 below the pin and
+// within 2 of the settings' vLastBallPos (ballInCup), vLastBallPos instead. With set, vLastBallPos
+// takes the ball's position whenever it is not used. script is not read.
 void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot* script, int ePlayerID,
                                       f32* position, u8 set) {
     u8 ballInCup = 0;
@@ -2013,13 +2013,14 @@ static void DynamicCam_CalculateFlippedOffsets(CamShot* pScript, int ePlayerID, 
     }
 }
 
-// The shot's highest height maxHeight, times 10 on three holes: course 9's hole 12 and course 3's
-// holes 13 and 15 (Game_GetCourse, Game_GetCurHoleNum).
+// The shot's highest height maxHeight, times 10 on three holes: course 9's hole 12 and Black Rock
+// Cove's holes 13 and 15 (Game_GetCourse, Game_GetCurHoleNum).
 static f32 DynamicCam_fAdjustMaxHeightByHole(f32 maxHeight) {
     if (Game_GetCourse() == 9 && Game_GetCurHoleNum() == 12) {
         return 10.0f * maxHeight;
     }
-    if (Game_GetCourse() == 3 && (Game_GetCurHoleNum() == 13 || Game_GetCurHoleNum() == 15)) {
+    if (Game_GetCourse() == COURSE_BLACK_ROCK_COVE
+        && (Game_GetCurHoleNum() == 13 || Game_GetCurHoleNum() == 15)) {
         return 10.0f * maxHeight;
     }
     return maxHeight;

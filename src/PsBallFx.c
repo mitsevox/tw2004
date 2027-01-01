@@ -388,8 +388,8 @@ void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
 }
 
 // Nothing for club 25 or on ground a ball can't stop on (fBreakStrength not 0.375). Otherwise the swing
-// effect of the surface under the ball, on some lies and surfaces (a club above 8, shot kind 1
-// or 4) the player's 'TEO ' objects at the ball, and DynObj_TeeStruck on lie 0.
+// effect of the surface under the ball, on some lies and surfaces (a club above 8, a full swing or
+// a punch) the player's 'TEO ' objects at the ball, and DynObj_TeeStruck on lie 0.
 void fn_800A31E0(Ball* pBall, int nPlayer) {
     f32 vPos[4];
     f32 vNormal[4];
@@ -415,7 +415,8 @@ void fn_800A31E0(Ball* pBall, int nPlayer) {
             || pSurface->nClass == SURFCLASS_ROUGH_e ||
          pSurface->nClass == SURFCLASS_THICK_ROUGH_e) &&
         gPlayers[nPlayer].nClub > 8 &&
-        (gPlayers[nPlayer].nShotKind == 1 || gPlayers[nPlayer].nShotKind == 4)) {
+        (gPlayers[nPlayer].nShotKind == SHOT_TYPE_DRIVE_e
+         || gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUNCH_e)) {
         DynObj_ShotDivotHoleAdd(pBall->vPos, nPlayer);
         DynObj_DivotAdd(pBall->vPos, nPlayer);
     }

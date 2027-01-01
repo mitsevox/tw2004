@@ -4,7 +4,7 @@
 #include "game.h"
 #include "physics.h"
 
-PlayerEmotion gPlayerEmotions[5];
+PlayerEmotion gPlayerEmotions[NUM_PLAYER_SLOTS];
 
 static void fn_8006AE50(int nPlayer);
 static void fn_8006B0B8(int nPlayer);
@@ -71,7 +71,7 @@ void fn_8006AAB4(int nPlayer, int nResult) {
     gPlayerEmotions[nPlayer].nPredictedType = gPlayerEmotions[nPlayer].nEmotionType;
     gPlayerEmotions[nPlayer].nPredictedStrength = gPlayerEmotions[nPlayer].nEmotionStrength;
 
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)
             && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) {
         gPlayerEmotions[nPlayer].nAnimationType = 2;
         gPlayerEmotions[nPlayer].nPredictedAnimationType = 2;
@@ -236,7 +236,7 @@ static void fn_8006B0B8(int nPlayer) {
     fDist = Math_Sqrt(LLMath_LengthSquared3(vToTarget));
     gPlayerEmotions[nPlayer].nEmotionType = 2;
     switch (gPlayers[nPlayer].nShotKind) {
-    case 0:
+    case SHOT_TYPE_PUTT_e:
         if (fDist > 20.0f) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         } else if (fDist > 10.0f) {
@@ -245,7 +245,7 @@ static void fn_8006B0B8(int nPlayer) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 0;
         }
         break;
-    case 1:
+    case SHOT_TYPE_DRIVE_e:
         if (fDist > 250.0f) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         } else if (fDist > 100.0f) {
@@ -254,14 +254,14 @@ static void fn_8006B0B8(int nPlayer) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 0;
         }
         break;
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
+    case SHOT_TYPE_CHIP_e:
+    case SHOT_TYPE_PITCH_e:
+    case SHOT_TYPE_PUNCH_e:
+    case SHOT_TYPE_FLOP_e:
+    case SHOT_TYPE_UNUSED1_e:
         gPlayerEmotions[nPlayer].nEmotionStrength = 0;
         break;
-    case 7:
+    case SHOT_TYPE_UNUSED2_e:
         gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         break;
     default:

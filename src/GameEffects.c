@@ -203,8 +203,8 @@ static inline int GE_CurrentTarget(int nPlayer) {
 // gSession.bDemo set, when the mode allows no GameBreakers (gpGame->bAllowGameBreakers clear), for
 // a CPU player, or while one is up.
 void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason) {
-    if (((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) || gSession.bReplay ||
-        gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
+    if (((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) ||
+        gSession.bReplay || gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
     if (gGameEffects.bGameBreaker != 1 && !Player_IsCPU(nPlayer)) {
@@ -286,7 +286,8 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
     int nLie;
     f32 fDist;
     View* pView;
-    if ((!(gSession.uFlags & 0x4000) || !(gSession.uFlags & 0x8000)) && gGameEffects.bGameBreaker) {
+    if ((!(gSession.uFlags & SESSION_DEMO_SETUP) || !(gSession.uFlags & SESSION_DEMO_PEBBLE_18))
+        && gGameEffects.bGameBreaker) {
         if (Game_GetCourse() == 7) {
             gGameEffects.bBallHit = 1;
             return;
@@ -361,9 +362,9 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
 // A predicted GameBreaker starts while the ball flies (SitDev's actions fire it), for a human
 // (not on a tap-in), none up yet; never in the demo, a replay or split screen, with
 // gSession.bDemo set, or when the mode allows no GameBreakers (gpGame->bAllowGameBreakers clear).
-// The ball must still be at least 1 (club 25, the putter), 10 (a drive, nShotKind 1) or 5 (any
-// other shot) from the look-ahead ball across the ground, bHitPin clear and a course loaded. Half
-// and double time go off, and the player's view gets a CAMSTATE_GAMEBREAKER_FLIGHT camera sequence
+// The ball must still be at least 1 (club 25, the putter), 10 (a full swing) or 5 (any other shot)
+// from the look-ahead ball across the ground, bHitPin clear and a course loaded. Half and double
+// time go off, and the player's view gets a CAMSTATE_GAMEBREAKER_FLIGHT camera sequence
 // (DynamicCam_ChooseSequence) for the shot's length to the look-ahead ball, by the ball's lie and
 // the surface class where the look-ahead ball lies. When the shot it picks tracks the golfer (kind
 // 5, CamScript_DoesScriptTrackGolfer) on a shot that is not a putt, the golfer is set to animation
@@ -382,8 +383,8 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
     f32 f3;
     f32 v2[4];
     f32 v[4];
-    if (((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) || gSession.bReplay ||
-        gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
+    if (((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) ||
+        gSession.bReplay || gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
     if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && !Player_IsCPU(nPlayer) &&
@@ -395,7 +396,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
             if (fDist < 1.0f) {
                 return;
             }
-        } else if (gPlayers[nPlayer].nShotKind == 1) {
+        } else if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_DRIVE_e) {
             if (fDist < 10.0f) {
                 return;
             }

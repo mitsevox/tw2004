@@ -2349,7 +2349,7 @@ void Character_CloseFE(void) {
     HwsRender_FreeVertexBuffer();
 }
 
-ViewSlot gViewSlots[5] = { 0 };
+ViewSlot gViewSlots[NUM_PLAYER_SLOTS] = { 0 };
 
 // Starts the character module (GO_vInitModules, when the front end or a round starts): the animation
 // libraries, the 'MAL ' banks and the skeleton module up, the blend tree pools made, no club skin
@@ -2373,7 +2373,7 @@ void Legacy_Character_InitModule(void) {
     for (i = 0; i < CRAP_NUM_GOLFERS; i++) {
         gFEGolferChars[i] = NULL;
     }
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gViewSlots[i].pChar = NULL;
     }
     gCharTexStreamedPlayer = -1;
@@ -2905,7 +2905,7 @@ void Character_RequestClothesUpdateFE(int n) {
 void Character_UpdateClothesFE(void) {
     int i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateFE[i] && gpCrAPState->pShown != NULL && gpCrAPState->pShown->bLoaded &&
             FE_StreamGetCurrentState() != 4 && FE_IsTextureSwapDone()) {
             gSession.bClothesUpdateFE[i] = 0;
@@ -2931,7 +2931,7 @@ void Character_UpdateClothesIG(void) {
     Character* pChar;
     int i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateIG[i]) {
             DL_vWaitForEndOfDrawing();
             pChar = gPlayers[i].pChar;
@@ -3167,11 +3167,11 @@ static void Character_SwapTexPalettes(u8* pData, int nBytes) {
 
 // Dresses the character's six club skins (driver, fairway wood, putter, 3 and 7 irons, wedge: the
 // gClubPartNames classes): from pChoices when given (SkinPart_ApplyClubChoices), else from the
-// golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 while
-// gSession.uFlags has 0x4000), each class's part variant and its head, shaft and grip sets; then
+// golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 in the demo
+// set-up, SESSION_DEMO_SETUP), each class's part variant and its head, shaft and grip sets; then
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
-// menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is not
-// used; nothing without a character or its club set.
+// menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is
+// not used; nothing without a character or its club set.
 static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, SkinChoices* pChoices) {
     int nGolfer;
     u64 uName;
@@ -3184,7 +3184,7 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
     }
     if (pChoices == NULL) {
         nGolfer = Golfer_FindById(pChar->nGolferId);
-        if ((gSession.uFlags & 0x4000) && pChar->nGolferId == 7) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == 7) {
             nGolfer = 7;
         }
         if (nGolfer >= 0) {

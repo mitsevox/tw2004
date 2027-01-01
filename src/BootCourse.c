@@ -19,8 +19,8 @@ u8  lbl_80281F94;               // the timer ran out
 s32 lbl_80281F90;               // which of the four set-ups the next start uses
 
 // Saves the session and sets up a two-player game on the next of four course/hole/golfer set-ups,
-// moving on through the courses until one is on the disc. With uFlags bit 14 it is a one-player
-// game on a fixed course and hole per set-up instead, with a random pin.
+// moving on through the courses until one is on the disc. In the demo set-up (SESSION_DEMO_SETUP)
+// it is a one-player game on a fixed course and hole per set-up instead, with a random pin.
 void DEMO_Start(void) {
     int n;
     Mem_cpy(&lbl_801DB8A0, &gSession, sizeof(Session));
@@ -51,7 +51,7 @@ void DEMO_Start(void) {
         }
     }
     gpGame->nPinSet[Game_CurHoleIndex()] = 0;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         gSession.nNumPlayers = 1;
         gSession.nController[0] = 9;
         gSession.nTeeSet[0] = 2;

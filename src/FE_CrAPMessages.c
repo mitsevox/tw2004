@@ -208,8 +208,8 @@ void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Menu message 412: choice pArgs[2] under entry pArgs[1] of part pArgs[0]: its name into the string
 // pArgs[3], and its three colour ids, sponsor and level into *pArgs[4..8]. With no such choice the
-// name is "Coming Soon" in the session's 0x4000 mode, else "No Entry Found", and the five numbers
-// are 0.
+// name is "Coming Soon" in the demo set-up (SESSION_DEMO_SETUP), else "No Entry Found", and the
+// five numbers are 0.
 void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
@@ -217,7 +217,7 @@ void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
     int nChoice = pArgs[2].i;
 
     if (nChoice < 0 || nChoice >= nChoices) {
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_DEMO_SETUP) {
             strcpy(((MsgString*)pArgs[3].p)->pStr, "Coming Soon");
         } else {
             strcpy(((MsgString*)pArgs[3].p)->pStr, "No Entry Found");
@@ -399,14 +399,14 @@ void GM_vSetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 460: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is still locked for the
-// profile (FE_CrAP_IsItemLocked); never in the session's 0x4000 mode.
+// profile (FE_CrAP_IsItemLocked); never in the demo set-up (SESSION_DEMO_SETUP).
 void GM_vIsCrAPItemLocked(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
     int nChoice = pArgs[2].i;
 
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 0;
     } else {
         pResult->i = FE_CrAP_IsItemLocked(

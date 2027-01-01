@@ -2998,9 +2998,9 @@ u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot, Came
 // Passed over for a CPU player, when the current shot does not follow the ball
 // (CamScript_DoesScriptTrackBall), in double time, when the ball is coming down below 5, has
 // bLanded set or has collided, or is within 40 of the pin (GameAnalysis_GetCurrentDistanceToPin).
-// From the tee (lie 0) it is shown only for a drive (shot kind 1) at 0.9 power or more with a club
-// below 9 aimed at surface 14 on a par 4 or 5; from elsewhere only while GameBreaker is on or the
-// aim is at water (surface 16).
+// From the tee (lie 0) it is shown only for a full swing at 0.9 power or more with a club below 9
+// aimed at surface 14 on a par 4 or 5; from elsewhere only while GameBreaker is on or the aim is on
+// SURFACE_GREEN, which is what the cup counts as.
 u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, int nPlayer) {
     if (!CamScript_DoesScriptTrackGolfer(pShot)) return 0;
     if (gPlayers[nPlayer].nClub == 25) return 0;
@@ -3014,7 +3014,7 @@ u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, in
     if (gPlayers[nPlayer].ball.nLie == 0) {
         if (GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 4 && GM_GetHoleIndexPar(Game_GetCurHoleNum())
             != 5) return 1;
-        if (gPlayers[nPlayer].nShotKind != 1) return 1;
+        if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_DRIVE_e) return 1;
         if (gPlayers[nPlayer].targetedSurfaceID != 14) return 1;
         if (gPlayers[nPlayer].nClub >= 9) return 1;
         if (gPlayers[nPlayer].fPower < 0.9f) return 1;

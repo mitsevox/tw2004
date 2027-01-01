@@ -63,7 +63,7 @@ static void EVENT_RestartHole(int nPlayer, int nEvent, void* pData, int nArg) {
     do {
         SW_vClearBoosts(i);
         i++;
-    } while (i < 5);
+    } while (i < NUM_PLAYER_SLOTS);
 }
 
 // Event 3 (a player's turn begins): queues situation event 2 for the commentary scripts unless a
@@ -109,14 +109,14 @@ static void EVENT_PracticeSwing(int nPlayer, int nEvent, void* pData, int nArg) 
 }
 
 // Event 10 (Ball.c: the ball is struck), only for the real ball (nArg 1; 0 is the AI's simulated
-// ball): in the demo (session flag 0x4000) of mode 26 the demo's timer restarts
+// ball): in the demo (SESSION_DEMO_SETUP) of mode 26 the demo's timer restarts
 // (DEMO_ResetE3DemoTiming); then the mode's ball-hit hook (gpGame->pfnHitBall), the lessons (their
 // crowd sound), the swing effect at the ball (fn_800A31E0), SitDev starts watching the ball
 // (SitDev_SetBallHitTime), commentary situation event 5, and GameMode26's split-screen flag
 // (GameMode26_NoteSplitScreenShot, which ignores the player).
 static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        if (GM_GetModeType() == GM_LongDriveRace_mode && (gSession.uFlags & 0x4000)) {
+        if (GM_GetModeType() == GM_LongDriveRace_mode && (gSession.uFlags & SESSION_DEMO_SETUP)) {
             DEMO_ResetE3DemoTiming();
         }
         gpGame->pfnHitBall(nPlayer);

@@ -25,7 +25,7 @@ static void   Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
 static u8     Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
                                                s32* pSurface);
 static u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
-                                  int nTrajectory, f32* pA, f32* pB, f32* pVel, f32* pSpin);
+                                  int stance, f32* pA, f32* pB, f32* pVel, f32* pSpin);
 
 // ---- the club and shot tables -----------------------------------------------------------------
 // Shot kinds are ShotType_t (0 putt, 1 full swing, 2 chip, 3 pitch, 4 punch, 5 flop, then 6 and 7);
@@ -43,7 +43,7 @@ const f32 gKindSpin[8] = {
     1.0f, 1.0f, 1.0f, 1.0f, 1.5f, 0.01f, 1.0f, 1.0f
 };
 
-// The trajectory setting (low, normal, high) added to the launch angle.
+// Per stance (low, normal, high): the degrees added to the launch angle.
 const f32 gTrajLoft[3] = {
     DEG(-5.0f), 0.0f, DEG(5.0f)
 };
@@ -440,7 +440,7 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
         }                                                                                          \
     } else if ((pBall)->nCollideCount == 0) {                                                                \
         int nOwner;                                                                                \
-        for (nOwner = 0; nOwner < 5; nOwner++) {                                                   \
+        for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                    \
             if ((pBall) == &PLAYER(nOwner)->ballBefore) break;                                     \
         }                                                                                          \
         EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
@@ -515,49 +515,49 @@ static f32 Ball_StrippedFn(f32 x) {
 }
 
 // A club's distance row for a shot kind (1..7; clubs 0..24) in *ppRow, and in *pSurface (may be
-// NULL) the surface the table was measured on: 45, or 14 for the chip table (kind 2). Returns 0 for
-// a putt, another kind or a bad club. The third argument is not used.
+// NULL) the surface the table was measured on: 45, or 14 for the chip table. Returns 0 for a putt,
+// another kind or a bad club. The third argument is not used.
 static u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
                                            s32* pSurface) {
     if (nClub < 0 || nClub >= 25) return 0;
     switch (nKind) {
-    case 1:
+    case SHOT_TYPE_DRIVE_e:
         *ppRow = &gClubRows1[nClub];
         if (pSurface != NULL) {
             *pSurface = 45;
         }
         break;
-    case 2:
+    case SHOT_TYPE_CHIP_e:
         *ppRow = &gClubRows2[nClub];
         if (pSurface != NULL) {
             *pSurface = 14;
         }
         break;
-    case 3:
+    case SHOT_TYPE_PITCH_e:
         *ppRow = &gClubRows3[nClub];
         if (pSurface != NULL) {
             *pSurface = 45;
         }
         break;
-    case 4:
+    case SHOT_TYPE_PUNCH_e:
         *ppRow = &gClubRows4[nClub];
         if (pSurface != NULL) {
             *pSurface = 45;
         }
         break;
-    case 5:
+    case SHOT_TYPE_FLOP_e:
         *ppRow = &gClubRows5[nClub];
         if (pSurface != NULL) {
             *pSurface = 45;
         }
         break;
-    case 6:
+    case SHOT_TYPE_UNUSED1_e:
         *ppRow = &gClubRows6[nClub];
         if (pSurface != NULL) {
             *pSurface = 45;
         }
         break;
-    case 7:
+    case SHOT_TYPE_UNUSED2_e:
         *ppRow = &gClubRows7[nClub];
         if (pSurface != NULL) {
             *pSurface = 45;
@@ -677,19 +677,19 @@ static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNor
     return fAngle;
 }
 
-// The strike: club, shot kind, power, aim, trajectory and the two launch blocks become the
-// ball's velocity and spin, on the ground under the ball (no ground: 0).
+// The strike: club, shot kind, power, aim, stance and the two launch blocks become the ball's
+// velocity and spin, on the ground under the ball (no ground: 0).
 //
-// Speed: a per-club (chips: per-club chip; pitches with clubs 18..24 and kinds 5..7: fixed)
-// speed, less 0.01 per club step for kind 4, x the kind's factor x 8.33 x power.
-// A putt (kind 0 or the putter) is x 7.2 along pB, turned to the aim, laid onto the ground
-// plane, x 1.8, no spin. Anything else is x 12.83 along pB, then:
+// Speed: a per-club (chips: per-club chip; pitches with clubs 18..24, flops and the two unused
+// kinds: fixed) speed, less 0.01 per club step for a punch, x the kind's factor x 8.33 x power. A
+// putt (or the putter) is x 7.2 along pB, turned to the aim, laid onto the ground plane, x 1.8, no
+// spin. Anything else is x 12.83 along pB, then:
 // - uphill along the aim (Physics_GetFeetAngle_ForwardBackward > 0) costs speed, (max - slope) /
 // max with max = 125
 //   degrees (75 for a pitch) - 1.8 per club step + 40 x the slope, and tilts the ball up;
-// - kind 5 is tilted up another 42 degrees;
+// - a flop is tilted up another 42 degrees;
 // - the launch angle is the club's loft (chips: their own), + the kind's, - 0.8 degrees per
-//   club step for kind 4, + the trajectory's (-5, 0, +5 degrees), clamped to 0..80 degrees,
+//   club step for a punch, + the stance's (-5, 0, +5 degrees), clamped to 0..80 degrees,
 //   and turns pA into the spin axis;
 // - a sidehill lie (Physics_GetFeetAngle_RightLeft, +-44 degrees) turns that axis by 0.2 of the
 // slope - not for
@@ -700,7 +700,7 @@ static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNor
 // - spin = cross(the part of the direction off the axis, the axis turned by 0.9 of the side
 //   slope) x club spin x kind spin x 0.85 x the lie's spin / 0.84.
 // Velocity and spin are then turned to the aim.
-static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory,
+static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
                               f32* pA, f32* pB, f32* pVel, f32* pSpin) {
     f32          vNormal[4];
     f32          vDir[4];
@@ -721,19 +721,19 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         pSurface = &gSurfaceTypes[14];
     }
     switch (nKind) {
-    case 2:
+    case SHOT_TYPE_CHIP_e:
         fSpeed = gChipSpeed[nClub];
         break;
-    case 5:
+    case SHOT_TYPE_FLOP_e:
         fSpeed = 0.38f;
         break;
-    case 6:
+    case SHOT_TYPE_UNUSED1_e:
         fSpeed = 0.3f;
         break;
-    case 7:
+    case SHOT_TYPE_UNUSED2_e:
         fSpeed = 0.47f;
         break;
-    case 3:
+    case SHOT_TYPE_PITCH_e:
         switch (nClub) {
         case 18:
             fSpeed = 0.386f;
@@ -763,7 +763,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     default:
     normal:
         fSpeed = gClubSpeed[nClub];
-        if (nKind == 4) {
+        if (nKind == SHOT_TYPE_PUNCH_e) {
             fSpeed -= 0.01f * gClubStep[nClub];
         }
         break;
@@ -787,7 +787,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     Vec3Copy(pB, vDir);
     fSlope = Physics_GetFeetAngle_ForwardBackward(pBall, fAim, vNormal);
     if (fSlope > 0.0f) {
-        if (nKind == 3) {
+        if (nKind == SHOT_TYPE_PITCH_e) {
             fMax = 40.0f * fabsf(fSlope) + (75.0f - 1.8f * gClubStep[nClub]);
         } else {
             fMax = 40.0f * fabsf(fSlope) + (125.0f - 1.8f * gClubStep[nClub]);
@@ -798,25 +798,25 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         Ball_RotatePair(&vDir[2], &vDir[1], fSinF, fCosF);
     }
     Vec3_Scale(fSpeed, vDir, vDir);
-    if (nKind == 5) {
+    if (nKind == SHOT_TYPE_FLOP_e) {
         Ball_SinCos(0.7330383f, &fSin, &fCos);
         Ball_RotatePair(&vDir[2], &vDir[1], fSin, fCos);
     }
-    if (nKind == 2) {
+    if (nKind == SHOT_TYPE_CHIP_e) {
         fLaunch = gChipLoft[nClub];
     } else {
         fLaunch = gClubLoft[nClub];
     }
     fLaunch += gKindLoft[nKind];
-    if (nKind == 4) {
+    if (nKind == SHOT_TYPE_PUNCH_e) {
         fLaunch -= 0.013962634f * gClubStep[nClub];
     }
-    fLaunch += gTrajLoft[nTrajectory];
+    fLaunch += gTrajLoft[stance];
     Ball_SinCos(Ball_Clamp(fLaunch, 0.0f, 1.3962634f), &fSin, &fCos);
     Vec3Copy(pA, vAxis);
     vAxis[3] = 0.0f;
     Ball_RotatePair(&vAxis[2], &vAxis[1], fSin, fCos);
-    if (pBall->nPlayer == 4 ||
+    if (pBall->nPlayer == CADDIE_SLOT ||
         (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
         fSide = 0.0f;
     } else {
@@ -910,10 +910,11 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
     pBall->bHitTopArc      = 1;
 }
 
-// Strike the ball: Physics_GetShotData turns club, kind, power, aim, trajectory and the two launch
-// blocks into its velocity and spin (failing that it is a hazard). A putt (kind 0, or the
-// putter) starts rolling (state 3), anything else is in the air (state 2). Event 10.
-void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA, f32* pB) {
+// Strike the ball: Physics_GetShotData turns club, kind, power, aim, stance and the two launch
+// blocks into its velocity and spin (failing that it is a hazard). A putt (or the putter) starts
+// rolling (state 3), anything else is in the air (state 2). Event 10.
+void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
+                        f32* pA, f32* pB) {
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
     pBall->fTicksWithoutGround    = 0.0f;
     pBall->fLastDistFromInitShotPos    = 0.0f;
@@ -923,7 +924,7 @@ void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
     pBall->nSolidCollideCount    = 0;
     pBall->nCollideCount    = 0;
     pBall->bGotFirstSandPos  = 0;
-    if (!Physics_GetShotData(pBall, nClub, nKind, fPower, fAim, nTrajectory, pA, pB, pBall->vVel,
+    if (!Physics_GetShotData(pBall, nClub, nKind, fPower, fAim, stance, pA, pB, pBall->vVel,
                              pBall->vSpin)) {
         Physics_OutOfBounds(pBall, 1);
         return;

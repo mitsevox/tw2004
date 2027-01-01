@@ -175,7 +175,7 @@ s32 GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface) {
 void GameModeSkillZoneBase_ClearPerHoleData(void) {
     int i;
     int j;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         Player* p = PLAYER(i);
         p->nBalls = 0;
         for (j = 0; j < 5; j++) {

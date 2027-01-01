@@ -514,9 +514,10 @@ void GO_vCloseStartup(void) {
 }
 
 // Whether the main loop ends now, so that the next game type can start. gSession.nExitMode is 2 once the
-// console is to be reset. A round ends when its end was asked for or another hole is queued. With
-// session flag 0x4000 it also ends when the demo's two minutes are up, and a button starts them over; a
-// demo (bDemo) ends at any button instead. The menus end when the interface has closed.
+// console is to be reset. A round ends when its end was asked for or another hole is queued. In the
+// demo set-up (SESSION_DEMO_SETUP) it also ends when the demo's two minutes are up, and a button
+// starts them over; a demo (bDemo) ends at any button instead. The menus end when the interface has
+// closed.
 static u8 GO_vSwitchGameMode(void) {
     u8 return_value = 0;
 
@@ -526,7 +527,7 @@ static u8 GO_vSwitchGameMode(void) {
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && GO_IsHoleQueued()) {
         return_value = 1;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && !gSession.bDemo
-               && (gSession.uFlags & 0x4000)) {
+               && (gSession.uFlags & SESSION_DEMO_SETUP)) {
         if (Input_AnyPadPressed(0)) {
             DEMO_ResetE3DemoTiming();
         }
@@ -537,7 +538,7 @@ static u8 GO_vSwitchGameMode(void) {
         if (Input_AnyPadPressed(0)) {
             return_value = 1;
         }
-        if ((gSession.uFlags & 0x4000) && DEMO_IsE3DemoTimedOut()) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && DEMO_IsE3DemoTimedOut()) {
             return_value = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
@@ -886,7 +887,7 @@ void GO_vRunMainLoop(void) {
         }
         LLObj_EndFrame_Empty();
         if (gSession.nGameType == GAMESTATE_QUIT) {
-            if (gSession.uFlags & 0x1000) {
+            if (gSession.uFlags & SESSION_QUIT_WAIT) {
                 Gaud_ExitFE();
                 DynTex_WaitEndOfTextureLoad();
             }

@@ -98,7 +98,7 @@ void BreakLine_Update(int nView) {
     fDist = LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].vTarget);
     fDist *= 36.0f;                     // yards to inches
     if (fDist <= 1.0f &&
-        gPlayers[nPlayer].nShotKind == 0 && gPlayers[nPlayer].swing.nState == 0 &&
+        gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.nState == 0 &&
         gPlayers[nPlayer].fDistance < 75.0f && !Player_IsCPU(nPlayer) && gbBreakLineOn) {
         if (!gpBreakLine->abSkip[nView]) {
             BreakLine_Render(nView);
@@ -263,7 +263,7 @@ void BreakLine_Reset(int nView) {
     int nTex = 0;
 
     pPlayer = fn_800C8C70_Read(nView);
-    if (pPlayer->nShotKind == 0 && pPlayer->fDistance < 75.0f && pPlayer->fDistance > 0.0f) {
+    if (pPlayer->nShotKind == SHOT_TYPE_PUTT_e && pPlayer->fDistance < 75.0f && pPlayer->fDistance > 0.0f) {
         gpBreakLine->bGrowing[nView] = 1;
         gpBreakLine->abSkip[nView] = 1;
         gpBreakLine->anVerts[nView] = 0;
@@ -301,7 +301,7 @@ void BreakLine_Reset(int nView) {
         Physics_SetSimulating(1);
         gpBreakLine->aBall[nView].nState = 0;
         Physics_ShotImpact(&gpBreakLine->aBall[nView], pPlayer->nClub, pPlayer->nShotKind, fPower,
-                    pPlayer->fAim, 1, pPlayer->clubDirection, pPlayer->strokeDirection);
+                    pPlayer->fAim, STANCE_NORMAL, pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);
     }
 }

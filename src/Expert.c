@@ -502,8 +502,8 @@ void EXPERT_UpdateBlingBling(void) {
 // from off the green, and be on a par 3, be a pitch, or lie on the fairway within 250 yards of the
 // pin. The odds are 1 in gLuckOdds; that number halves in a ladder match that player 0 is losing by
 // five or more holes, or on the hole-in-one prize's hole, and the golfer's LUCK takes up to 55% off
-// it. A CPU never gets a lucky shot, except in most lessons, where it always does; nor does anyone in
-// split screen.
+// it. A CPU never gets a lucky shot, except in most lessons, where it always does; nor does anyone
+// in split screen. A putt never qualifies, from any lie.
 u8 EXPERT_Perfect(int nPlayer) {
     u8 bLucky = 0;
     u32 uOdds;

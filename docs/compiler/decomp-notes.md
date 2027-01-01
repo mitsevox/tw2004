@@ -1426,8 +1426,8 @@ Which lever first, by symptom (each has its entry below):
   hlaudmovie Mov_SendSoundBlock (a use of pBlock in one more branch gave it the 29th: exact).
 - **[verified] The frontend numbers its temps above every declared local**, so a local EA orders
   above a frontend temp cannot get there by declaration order; writing the expression at each use
-  (the frontend makes the temp) can. Swing SW_vImpact: pLaunchA/B locals -> `gPlayers[nPlayer].vLaunchA/B`
-  at each call, 6 -> 0.
+  (the frontend makes the temp) can. Swing SW_vImpact: pLaunchA/B locals ->
+  `gPlayers[nPlayer].clubDirection` and `.strokeDirection` at each call, 6 -> 0.
 - **[verified] Reassigning a variable elsewhere can bring back a copy the frontend folds to a
   constant**: LLTex RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
   EA's `mr r30,r31`, 98.99 -> 100.

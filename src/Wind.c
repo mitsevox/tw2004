@@ -95,7 +95,7 @@ void Wind_InitForHole(void) {
         case 2:
             fSpeed = 5.0f + Misc_RandFunc(RANDOM_GAME) % 16;
             break;
-        case 3:
+        case COURSE_BLACK_ROCK_COVE:
             fSpeed = 12.0f + Misc_RandFunc(RANDOM_GAME) % 20;
             break;
         }

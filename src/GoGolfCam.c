@@ -71,7 +71,7 @@ void GolfCamera_Init(void) {
     gGolfCamState->nFlyByRoute = 0;
     gGolfCamState->bUnread2 = 0;
     gGolfCamState->fUnread = 0.0f;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gGolfCamState->nNextSpecialSwing[i] = 1;
     }
     for (i = 0; i < 21; i++) {
@@ -866,12 +866,12 @@ void GolfCamera_InitSpeedGolfRunCamera(View* pView, int nPlayer) {
 
 // Speed golf's first-person run camera's state (camera 9), per player, and two axes
 // GolfCamera_ZoomCamGetStartAndEndVecs uses.
-f32 gSpeedGolfRunCamBob[5] = {0};                               // the step's bob, 0..16
-f32 gSpeedGolfRunCamSway[5] = {8.0f, 8.0f, 8.0f, 8.0f};         // the sideways sway, 0..16
-f32 gSpeedGolfRunCamEyeHeight[5] = {1.0f, 1.0f, 1.0f, 1.0f};    // eye height blend: 1 standing
+f32 gSpeedGolfRunCamBob[NUM_PLAYER_SLOTS] = {0};                               // the step's bob, 0..16
+f32 gSpeedGolfRunCamSway[NUM_PLAYER_SLOTS] = {8.0f, 8.0f, 8.0f, 8.0f};         // the sideways sway, 0..16
+f32 gSpeedGolfRunCamEyeHeight[NUM_PLAYER_SLOTS] = {1.0f, 1.0f, 1.0f, 1.0f};    // eye height blend: 1 standing
                                                                 //   (1.4 up), 0 in water (0.1 up)
-s32 gSpeedGolfRunCamSwaySide[5] = {0};                          // which side the sway is on
-s32 gSpeedGolfRunCamRumble[5] = {0};    // the step rumble: -1 armed for the next step, else
+s32 gSpeedGolfRunCamSwaySide[NUM_PLAYER_SLOTS] = {0};                          // which side the sway is on
+s32 gSpeedGolfRunCamRumble[NUM_PLAYER_SLOTS] = {0};    // the step rumble: -1 armed for the next step, else
                                         // frames since it started (it stops at 2)
 f32 gGolfCamAxisX[4] = {1.0f, 0.0f, 0.0f, 0.0f};                // the x axis
 f32 gGolfCamAxisZ[4] = {0.0f, 0.0f, 1.0f, 0.0f};                // the z axis
@@ -2163,7 +2163,7 @@ void GolfCamera_ProcessBallFlightCamera(View* pView, int nPlayer) {
             }
             if (!CamScript_SkipLookBackCam(&pView->script, pShot, nPlayer)) {
                 if (nA == CAMINTERP_CUT && CamScript_DoesScriptTrackGolfer(pShot)
-                    && gPlayers[nPlayer].nShotKind != 0
+                    && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e
                     && CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION) {
                     // a cut: only once the golfer is in CHARANIM_WATCH_BALL
                     if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_WATCH_BALL) {
@@ -2723,14 +2723,14 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pS
     if (vBack[0] != 0.0f || vBack[1] != 0.0f || vBack[2] != 0.0f) {
         LLMath_Normalize3(vBack, vBack);
     }
-    if (gPlayers[nPlayer].nShotKind != 0) {
+    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) {
         fBack = gpCamTuning->fZoomToAimBack;
     } else {
         fBack = gpCamTuning->fZoomToAimPuttBack;
     }
     fBack *= 1.0f / Camera_GetLensFovScale(
                         RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
-    if (fBack + gpCamTuning->fZoomToAimNearRange > fDist && gPlayers[nPlayer].nShotKind != 0) {
+    if (fBack + gpCamTuning->fZoomToAimNearRange > fDist && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) {
         if (fBack > fDist) {
             fBack = gpCamTuning->fZoomToAimNearShare * fDist;
         } else {
@@ -3722,23 +3722,24 @@ u8 GolfCamera_IsPostShotCamFinalCutDone(View* pView) {
 }
 
 // Pick the swing camera kind (View.nSpecialSwingType; 0 none) for the shot about to be hit
-// (STATEFUNC_SwingUpdate). With session flags 0x4000 and 0x8000 both set: player 0 gets kind 2 and
-// player 1 kind 11 on the tee, any other shot none. Otherwise none in split screen, in a replay, with
-// gpGame->bAllowSpecialSwings clear, off the tee with a long club (over 8), from lies 6..8, for a shot
-// kind other than 1, or for a CPU player not on the default swing camera whose next kind is 1, 6, 10
-// or 11. Else a shot powered at least the tuning's fSwingCamMinPower gets one: kind 11 above
-// fSwingCamShortClubPower with a short club; else, by chance (fSwingCamHighChance, fSwingCamMidChance
-// or fSwingCamLowChance percent above fSwingCamHighPower, fSwingCamMidPower or fSwingCamMinPower), the
-// player's next kind in turn (nNextSpecialSwing, 1..11). Kind 11 falls back to 1 (next 2) off the tee
-// or with a long club; a scripted GameBreaker (fn_8006BEA4) makes it kind 7 about half the time. A
-// kind chosen stops the pad's rumble and starts the special-shot audio.
+// (STATEFUNC_SwingUpdate). In the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18): player 0
+// gets kind 2 and player 1 kind 11 on the tee, any other shot none. Otherwise none in split screen,
+// in a replay, with gpGame->bAllowSpecialSwings clear, off the tee with a long club (over 8), from
+// lies 6..8, for any shot but a full swing, or for a CPU player not on the default swing camera
+// whose next kind is 1, 6, 10 or 11. Else a shot powered at least the tuning's fSwingCamMinPower
+// gets one: kind 11 above fSwingCamShortClubPower with a short club; else, by chance
+// (fSwingCamHighChance, fSwingCamMidChance or fSwingCamLowChance percent above fSwingCamHighPower,
+// fSwingCamMidPower or fSwingCamMinPower), the player's next kind in turn (nNextSpecialSwing,
+// 1..11). Kind 11 falls back to 1 (next 2) off the tee or with a long club; a scripted GameBreaker
+// (fn_8006BEA4) makes it kind 7 about half the time. A kind chosen stops the pad's rumble and
+// starts the special-shot audio.
 void GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer) {
     u8 bSwingCam = 0;
     int bShortClub;     // fake match: int, tested as (u8); a u8 local truncates it where it is set
     f32* pCam;
     f32 fPower;
     pCam = CameraController_GetCameraOrigin(pView);
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
         if (nPlayer == 0 && gPlayers[nPlayer].ball.nLie == 0) {
             pView->nSpecialSwingType = 2;
             SW_KillVibration(nPlayer);
@@ -3767,7 +3768,7 @@ void GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer) {
     } else if (gPlayers[nPlayer].ball.nLie == 6 || gPlayers[nPlayer].ball.nLie == 7
                || gPlayers[nPlayer].ball.nLie == 8) {
         bSwingCam = 0;
-    } else if (gPlayers[nPlayer].nShotKind != 1) {
+    } else if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_DRIVE_e) {
         bSwingCam = 0;
     } else if (!CameraScript_IsDefaultSwingCam(pView->script.pShot, nPlayer, pCam) && Player_IsCPU(nPlayer)
                && (gGolfCamState->nNextSpecialSwing[nPlayer] == 1

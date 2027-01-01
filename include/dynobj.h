@@ -507,9 +507,9 @@ LAYOUT_ASSERT(DynObj_sDivotMgr, 0x100);
 // divot hole, the pitch marks, and the models drawn without an object of their own, which
 // DynObj_InitForHole makes from the 'TEO ' objects.
 typedef struct DynObj_sDynObjMgr {
-    DynObj_sTeeMgr aTeeMgr[5];          // 0x000
-    DynObj_sDivotMgr aDivotMgr[5];      // 0x514
-    DynObj* apDivotHole[5];             // 0xA14  each player's divot hole, NULL when there is none
+    DynObj_sTeeMgr aTeeMgr[NUM_PLAYER_SLOTS]; // 0x000
+    DynObj_sDivotMgr aDivotMgr[NUM_PLAYER_SLOTS]; // 0x514
+    DynObj* apDivotHole[NUM_PLAYER_SLOTS]; // 0xA14  each player's divot hole, NULL when there is none
     DynObj* apPitchMark[10];            // 0xA28  the pitch marks, used in turn ...
     s32  nNextPitchMark;                // 0xA50  ... the next one
     TObject* pBallModel;                // 0xA54  the ball, drawn for every player

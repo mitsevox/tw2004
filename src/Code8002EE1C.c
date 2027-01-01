@@ -51,7 +51,7 @@ void Session_Init(void) {
     gSession.nNumPlayers = 1;
     gSession.nPinSet     = -1;
     gSession.bStrokeLimit = 1;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gSession.nController[i] = CONTROLLER_CPU;
         gSession.nGolfer[i]     = 0;
         gSession.nTeeSet[i]     = 2;

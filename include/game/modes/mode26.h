@@ -16,9 +16,9 @@ extern s32 gGameMode26LastLength[2];      // per player: the shot length at the 
 extern s32 gGameMode26LengthSoundOn[2];   // per player: the track GameMode26_UpdateFrame starts is playing
 extern u8  gGameMode26IntroSaid;          // set once GameMode26_UpdateFrame has started the opening comment
 extern f32 gGameMode26LongestLength;      // the longest scoring shot's length
-extern u8  gGameMode26Reached400[5];      // } per player: the track for reaching 400, 800 and 1200 points
-extern u8  gGameMode26Reached800[5];      // } has played (400, 800, 1200 in this order)
-extern u8  gGameMode26Reached1200[5];     // }
+extern u8  gGameMode26Reached400[NUM_PLAYER_SLOTS]; // } per player: the track for reaching 400,
+extern u8  gGameMode26Reached800[NUM_PLAYER_SLOTS]; // } 800 and 1200 points has played
+extern u8  gGameMode26Reached1200[NUM_PLAYER_SLOTS]; // }
 
 // GameMode26.c: the menus and GoEntry.c start an event with the target score the menus set
 void GameMode26_StartEvent(void);

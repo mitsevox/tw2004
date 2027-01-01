@@ -14,7 +14,6 @@
 // is made a CPU, aimed at the pin, and AI_RehearseShot is stepped once per frame until the
 // simulated ball stops within 0.05 of the target. 600 frames and it gives up.
 
-#define CADDIE_SLOT       4
 #define CADDIE_TOLERANCE  (0.05f * 0.05f)   // 0.05 squared
 #define CADDIE_MAX_FRAMES 599
 
@@ -25,7 +24,7 @@ u8  gNumPlayersSetUp;
 
 GolferRecord gGolferTable[34];
 GolferRecord gCurGolferRecord;
-Player       gPlayers[5];
+Player       gPlayers[NUM_PLAYER_SLOTS];
 
 static void Golfer_OnStatsLoaded(TStreamData* pObject);
 static void Golfer_TableByteSwap(void);
@@ -177,14 +176,14 @@ static void Golfer_OnStatsLoaded(TStreamData* pObject) {
 }
 
 // The table after the 'stat' file arrives: the created golfer being edited goes into slot 30
-// when it has one, and the debug "105%" flag (session bit 0x4000) maxes everyone out.
+// when it has one, and the demo set-up (SESSION_DEMO_SETUP) gives everyone 105 in every attribute.
 static void Golfer_TableSetup(void) {
     int i, k;
     gNumPlayersSetUp = 0;
     if ((s8)gCurGolferRecord.bAvailable != 0) {
         Mem_cpy(&gGolferTable[FIRST_CREATED_GOLFER], &gCurGolferRecord, sizeof(GolferRecord));
     }
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < NUM_GOLFERS; i++) {
             for (k = 0; k < NUM_ATTRS; k++) {
                 gGolferTable[i].attr[k] = 105;
@@ -195,14 +194,15 @@ static void Golfer_TableSetup(void) {
 }
 
 // A player's attribute. Base = the record value (attrAlt for a CPU pro in game mode 4 or with
-// session flag 2) plus the tier bonus; modifiers are the per-player adjustments; total, both.
+// SESSION_ALT_ATTRIBUTES) plus the tier bonus; modifiers are the per-player adjustments; total,
+// both.
 s8 Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
     s8 nValue = 0;
     s8 nBase;
 
     if (nMode == ATTR_BASE || nMode == ATTR_TOTAL) {
         if (Controller_IsCPU(pPlayer->nController) && pPlayer->golfer.nIndex < FIRST_CREATED_GOLFER &&
-            (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & 2))) {
+            (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & SESSION_ALT_ATTRIBUTES))) {
             nBase = (s8)pPlayer->golfer.attrAlt[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]);
             nValue = nBase;
         } else {
@@ -236,8 +236,8 @@ void Players_SetupAll(void) {
 }
 
 // Fill a player slot from the golfer table and set up its view(s). uBag overrides the record's
-// bag when non-zero (or everything, with session flag 0x200); an empty bag gets the default.
-// In split screen, bRightSide picks the half; otherwise view 0, plus view 2 in game type 4.
+// bag when non-zero (or everything, with SESSION_FULL_BAGS); an empty bag gets the default. In
+// split screen, bRightSide picks the half; otherwise view 0, plus view 2 in game type 4.
 void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide) {
     Player* p = &gPlayers[nPlayer];
     s32     i;
@@ -245,7 +245,7 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     p->nIndex = nPlayer;
     Mem_cpy(&p->golfer, &gGolferTable[nGolfer], sizeof(GolferRecord));
     p->golfer.nIndex = nGolfer;
-    if (gSession.uFlags & 0x200) {
+    if (gSession.uFlags & SESSION_FULL_BAGS) {
         uBag |= BAG_ALL;
     }
     if (uBag != 0) {
@@ -516,8 +516,8 @@ void fn_8002EBA4(u8* pObj, u8 nValue) {
     }
 }
 
-// The default game options. With session flag 0x4000 every EA Trax track is switched off but four
-// (abTrackOn[0][13], [0][15], [0][17] and [1][0]) and fn_8002EBA4 gets 0 instead of 1.
+// The default game options. In the demo set-up (SESSION_DEMO_SETUP) every EA Trax track is switched
+// off but four (abTrackOn[0][13], [0][15], [0][17] and [1][0]) and fn_8002EBA4 gets 0 instead of 1.
 void Options_SetDefaults(GameOptions* pOpt) {
     int i, j;
     pOpt->aSoundLevels[0]  = 4;
@@ -552,7 +552,7 @@ void Options_SetDefaults(GameOptions* pOpt) {
     pOpt->abRowOn[3] = 0;
     pOpt->bPuttingGrid = 0;
     fn_8002EBA4((u8*)pOpt, 1);
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < 4; i++) {
             for (j = 0; j < 19; j++) {
                 pOpt->abTrackOn[i][j] = 0;

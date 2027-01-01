@@ -103,7 +103,7 @@ void FEtm_StreamLoadScreen(void) {
         case 0:  nFile = 1;  break;     // Pebble Beach
         case 1:  nFile = 3;  break;     // Princeville Resort
         case 2:  nFile = 4;  break;     // TPC at Sawgrass
-        case 3:  nFile = 5;  break;     // Black Rock Cove
+        case COURSE_BLACK_ROCK_COVE: nFile = 5; break;
         case 6:  nFile = 6;  break;     // Royal Birkdale
         case 10: nFile = 7;  break;     // Spyglass Hill
         case 11: nFile = 8;  break;     // Poppy Hills

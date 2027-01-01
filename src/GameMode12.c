@@ -268,7 +268,7 @@ static void GameMode12_EndGame(void) {
 static void GameMode12_LoadHole(void) {
     int i;
     i = 0;
-    while (i < 5) {
+    while (i < NUM_PLAYER_SLOTS) {
         gPlayers[i++].nBonusMeter = 0;
     }
 }
@@ -279,7 +279,7 @@ static void GameMode12_LoadHole(void) {
 static void GameMode12_SetupNextGolfer(void) {
     int i;
     int j;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         PLAYER(i)->nShotSurfaceCount = 0;
         PLAYER(i)->shotmultiplier = 1;
         PLAYER(i)->nShotPoints = 0;

@@ -917,8 +917,8 @@ typedef struct GolfCamState {
     f32     fUnread;            // 0x068
     CamShot customShotA;        // 0x06C  } shots filled in by code: the tutorial wait's two (camera 18),
     CamShot customShotB;        // 0x12C  }   and the matrix and super zoom cameras'
-    s32     nNextSpecialSwing[5]; // 0x1EC  per player: the next swing camera kind (View.nSpecialSwingType) to
-                                  //        use, 1..11 in turn
+    s32     nNextSpecialSwing[NUM_PLAYER_SLOTS]; // 0x1EC  per player: the next swing camera kind
+                                //        (View.nSpecialSwingType) to use, 1..11 in turn
 } GolfCamState;
 
 // The golfer shown on the menu screens (FEgolferanim.c): the create-a-player (CrAP) screen's

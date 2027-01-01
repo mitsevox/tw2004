@@ -272,7 +272,7 @@ void GM_ClearDataForNewGame(void) {
     int     j;
     int     i;
     Player* p;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         for (j = 0; j < 18; j++) {
             GM_ClearPlayerHoleData(i, j);
         }
@@ -593,7 +593,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 16: return 11;
         default: return -1;
         }
-    case 3:
+    case COURSE_BLACK_ROCK_COVE:
         switch (nHole + 1) {
         case 2: return 12;
         case 9: return 13;
@@ -861,7 +861,7 @@ char* GM_GetCourseName(void) {
     case 0:  return "01_Peb";
     case 1:  return "02_Pri";
     case 2:  return "03_Saw";
-    case 3:  return "04_Vol";
+    case COURSE_BLACK_ROCK_COVE:  return "04_Vol";
     case 4:  return "22_Ant";
     case 5:  return "06_Bet";
     case 6:  return "07_Bir";
@@ -904,7 +904,7 @@ int GM_GetElapsedHoleTime(void) {
 }
 
 // Whether the player may be given a gimme: the Gimmes option is on, not split screen, not a saved
-// replay, not both session flags 0x4000 and 0x8000, the mode allows gimmes
+// replay, not the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18), the mode allows gimmes
 // (gpGame->bGimmesAllowed), the mode's pfnHoleFinished(nPlayer, 1) does not already end the hole,
 // and the ball is within half a yard (18 inches) of the pin; with more than one player the putter
 // must also be in hand. Swing state 14 asks it; yes leads to state 15 (the tap-in is planned) and
@@ -913,7 +913,7 @@ u8 Gimme_Allowed(int nPlayer) {
     if (!gSession.options.bGimmes) return 0;
     if (gSession.nSplitScreen) return 0;
     if (gSession.bReplay) return 0;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) return 0;
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) return 0;
     if (!gpGame->bGimmesAllowed) return 0;
     if (gpGame->pfnHoleFinished(nPlayer, 1)) return 0;
     if (GameAnalysis_GetCurrentDistanceToPin(nPlayer) > 0.5f) return 0;

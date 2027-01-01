@@ -1,5 +1,5 @@
-// AI_Core.c: where a golfer aims. It loads the hole's aim points (gAITargets), chooses the CPU's among
-// them, and sets, turns and lengthens a player's target.
+// AI_Core.c: where a golfer aims. It loads the hole's aim points (gAITargets), chooses a player's
+// target among them, and sets, turns and lengthens a player's target.
 
 #include "golfer.h"
 #include "endian.h"
@@ -117,7 +117,7 @@ void AICore_SetTarget(int nPlayer, f32* target) {
             gPlayers[nPlayer].fDistance = fMaxClubDistance;
         }
     }
-    gPlayers[nPlayer].fDistanceCopy = gPlayers[nPlayer].fDistance;
+    gPlayers[nPlayer].bounceDistance = gPlayers[nPlayer].fDistance;
     LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTargetCopy);
 }
 

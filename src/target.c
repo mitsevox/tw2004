@@ -8,7 +8,7 @@
 // The hole's placement outline (PlaceBall_NetworkLoadCallback) is gpPlaceBallNetwork, NULL when the
 // hole has none; its nodes are listed in gPlaceBallNodes.
 TPlaceNode gPlaceBallNodes[85];
-TargetMarker gTargetMarkers[5];
+TargetMarker gTargetMarkers[NUM_PLAYER_SLOTS];
 s32 gNumPlaceBallNodes;
 TexEntry* gpTargetBallTex;
 TexBank* gpTargetBallTexBank;
@@ -44,7 +44,7 @@ void TARGET_Init(void) {
     TG_iFindTextureGroupAndTexture(textureID, &gpTargetBallTexBank, &gpTargetBallTex);
     textureID = FEtm_PackName("shadow");
     TG_iFindTextureGroupAndTexture(textureID, &gpTargetShadowTexBank, &gpTargetShadowTex);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gTargetMarkers[i].fBobSpeed = 0.01f;
         gTargetMarkers[i].fBob = 0.0f;
         gTargetMarkers[i].fPulseStep = 0.04f;
@@ -140,7 +140,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     aMarkerQuad[3][0] = 0.0f;
     aMarkerQuad[3][1] = 0.0f;
     aMarkerQuad[3][2] = gTargetMarkers[nPlayer].fSize;
-    fDist = gPlayers[nPlayer].fDistanceCopy;
+    fDist = gPlayers[nPlayer].bounceDistance;
     fShadow = gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[0][0] = fShadow;
     aShadowQuad[0][1] = 0.0f;

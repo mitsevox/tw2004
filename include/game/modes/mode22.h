@@ -26,9 +26,9 @@ extern s32 gGameMode22LengthCheckFrames;        // frames to the next shot-lengt
 extern s32 gGameMode22ShowIntro;        // set: GameMode22_UpdateFrame shows the mode's messages once
 extern s32 gGameMode22LastLength;        // the shot length at the last check
 extern s32 gGameMode22LengthSoundOn;        // the track GameMode22_UpdateFrame starts is playing
-extern u8 gGameMode22Reached400[5];     // } per player, cleared by the mode's setup (GameMode22_Init)
-extern u8 gGameMode22Reached800[5];     // }
-extern u8 gGameMode22Reached1200[5];     // }
+extern u8 gGameMode22Reached400[NUM_PLAYER_SLOTS]; // } per player, cleared by GameMode22_Init
+extern u8 gGameMode22Reached800[NUM_PLAYER_SLOTS]; // }
+extern u8 gGameMode22Reached1200[NUM_PLAYER_SLOTS]; // }
 extern char* gTourTrophyTitles[4];  // the trophies' titles ("Rookie of the Year", "Player of the Year", ...)
 // The text GameMode22_ShowDrivesLeft prints (starts as "D"; 0xE zero bytes follow it, so likely 16 bytes).
 extern char gGameMode22DrivesLeftText[];

@@ -133,7 +133,7 @@ static void GameModeReplay_SetupNextGolfer(void) {
     LLMath_CopyVec(gReplayData.player.vTeePos, gPlayers[0].vTeePos);
     gPlayers[0].nStrokes[Game_CurHoleIndex()] = gReplayData.nStrokes;
     gPlayers[0].fDistance = gReplayData.player.fDistance;
-    gPlayers[0].fDistanceCopy = gReplayData.player.fDistanceCopy;
+    gPlayers[0].bounceDistance = gReplayData.player.bounceDistance;
     Mem_cpy(&gPlayers[0].ball, &gReplayData.player.ball, sizeof(Ball));
     Physics_InitBall(&ball, gReplayData.player.ball.vPos, 0);
     gPlayers[0].ball.pCourse = ball.pCourse;

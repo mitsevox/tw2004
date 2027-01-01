@@ -327,9 +327,10 @@ static void UpdateCrowdBuildup(void) {
 // the music volume (curve 15, option aSoundLevels[1]) and the SFX level first. In the front end (game
 // types 3 and 10) the music is sound 2 on the options' row 0; in play, sound 6 on the game mode's row
 // (1 to 3), and only with two players at most and outside replays. The music plays when its volume is
-// above 0 and its row is on (the row is not asked when gSession.bDemo is set without flag 0x4000).
-// When in-game music does not play, the course ambience (sound 8, placed at (0, 0, 12)) streams
-// instead if gpGame->bAllowEnvironmentSounds and the SFX volume is above 0; UpdateStreaming starts it.
+// above 0 and its row is on (the row is not asked when gSession.bDemo is set outside the demo
+// set-up, SESSION_DEMO_SETUP). When in-game music does not play, the course ambience (sound 8,
+// placed at (0, 0, 12)) streams instead if gpGame->bAllowEnvironmentSounds and the SFX volume is
+// above 0; UpdateStreaming starts it.
 void Gaud_SetStreamingContext(void) {
     int nMode;
     f32 fVolume;
@@ -388,7 +389,7 @@ void Gaud_SetStreamingContext(void) {
             break;
         }
     }
-    if (!bNoBreaker || (gSession.uFlags & 0x4000)) {
+    if (!bNoBreaker || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         bOn = bOn && gSession.options.abRowOn[nRow];
     }
     if (bOn) {

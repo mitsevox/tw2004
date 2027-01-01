@@ -8,9 +8,9 @@
 #include "ball.h"
 #include "charstate.h"
 
-f32       gBallMarkerVerts[5][12];
-u8        gBallMarkerVertColors[5][16];
-f32       gBallMarkerTexCoords[5][8];
+f32       gBallMarkerVerts[NUM_PLAYER_SLOTS][12];
+u8        gBallMarkerVertColors[NUM_PLAYER_SLOTS][16];
+f32       gBallMarkerTexCoords[NUM_PLAYER_SLOTS][8];
 ShaderObject gBallMarkerMesh;
 TexEntry* gpBallMarkerTex;
 TexBank*  gpBallMarkerBank;

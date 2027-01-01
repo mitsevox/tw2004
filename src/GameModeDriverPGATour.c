@@ -169,7 +169,7 @@ static void GameModeDriverPGATour_SetTournament(s32 i) {
     int h;
     s32 nTee;
     nTee = pEvent->nTeeSet;
-    for (k = 0; k < 5; k++) {
+    for (k = 0; k < NUM_PLAYER_SLOTS; k++) {
         gSession.nTeeSet[k] = nTee;
     }
     pEvent->nTeeSet = nTee;

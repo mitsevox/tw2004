@@ -139,7 +139,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
         return gCaptureFirstGolfer;
     }
     n = gCurrentPlayer;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         n++;
         if (n >= gNumPlayersSetUp) {
             n = 0;

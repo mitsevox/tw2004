@@ -68,8 +68,8 @@ enum {
     ROW_DRIVING_PWR = 8,    // distance lost to error, driving
     ROW_RECOVERY    = 10,
     ROW_RECOVERY_PWR = 12,
-    ROW_APPROACH_A  = 14,   // shot kind 3
-    ROW_APPROACH_B  = 16,   // shot kind 2
+    ROW_APPROACH_A  = 14,   // pitches
+    ROW_APPROACH_B  = 16,   // chips
     ROW_PUTTING     = 20,
     ROW_BOOST       = 24,   // single: power per boost step
     ROW_RUMBLE      = 25,   // single: rumble frames per unit of error
@@ -452,10 +452,10 @@ static inline int Swing_DeadZone(int v) {
 // 5 of the lessons mode) and then starts the downswing. A human's stick drives it: the stick's
 // distance from centre, dead-zoned (Swing_DeadZone) and capped at 100, says how far along the
 // backswing the animation should be, and the animation chases that at a rate that grows with the
-// gap (for shot kinds 1-3 scaled by the backswing's length over gBackswingTime[kind]), playing
-// backwards when it must back down (character flag 0x40, which also starts the boost's 1/12 s die
-// timer). Within 0.05 of the target it settles into the hold at the top (state 2). Each frame the
-// stick is back, its sample goes into the 25-sample ring and is the top for now, and the power
+// gap (for a full swing, chip or pitch scaled by the backswing's length over gBackswingTime[kind]),
+// playing backwards when it must back down (character flag 0x40, which also starts the boost's 1/12
+// s die timer). Within 0.05 of the target it settles into the hold at the top (state 2). Each frame
+// the stick is back, its sample goes into the 25-sample ring and is the top for now, and the power
 // (SW_vSetSwingStrength) and the boost input (SW_vCheckForSwingBoost) are updated. Once the stick
 // comes forward to 96 or less (and the backswing is at least 0.1 along), the top is the ring's
 // furthest-back sample, the downswing animation (7) starts, event 0x2F fires, and it is state 3
@@ -535,7 +535,8 @@ static u8 SW_vStateBackSwing(int nPlayer) {
             int nKind = gPlayers[nPlayer].nShotKind;
             // fake match: written as == 1 || == 2 || == 3, CW merges the first two tests into one
             // range compare; the negated form keeps three compares on the loaded kind
-            if (!(nKind != 1 && nKind != 2 && nKind != 3)) {
+            if (!(nKind != SHOT_TYPE_DRIVE_e && nKind != SHOT_TYPE_CHIP_e
+                  && nKind != SHOT_TYPE_PITCH_e)) {
                 fRange = fRange / gBackswingTime[nKind];
             } else {
                 fRange = 1.0f;
@@ -893,9 +894,9 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
 // trail's colour and alpha and twist the club with the stick (SW_vUIAdjustClub). On the backswing
 // the trail is blue with the stick left of centre and yellow right of it, more opaque the further
 // out; on the downswing it takes gpSwing's colours and fades to nothing over 1.0 of animation time
-// after the ball-hit mark, and the twist uses the stick x recorded at the top. Not for putts (shot
-// kind 0), nor when bPosed is set or the clip result is 2. A CPU only does this in lessons 8 and 9
-// of the lessons mode (11), with the stick hard left (8) or right (9).
+// after the ball-hit mark, and the twist uses the stick x recorded at the top. Not for putts, nor
+// when bPosed is set or the clip result is 2. A CPU only does this in lessons 8 and 9 of the
+// lessons mode (11), with the stick hard left (8) or right (9).
 void SW_vUIUpdateIK(int nPlayer) {
     Character*   pObj  = gPlayers[nPlayer].pChar;
     int        nBone = CharModel_GetBoneIndex(pObj->pModel, 0x53);
@@ -917,7 +918,7 @@ void SW_vUIUpdateIK(int nPlayer) {
         }
     }
     if ((pObj->nTargetState != CHARANIM_BACKSWING && pObj->nTargetState != CHARANIM_DOWNSWING) ||
-        gPlayers[nPlayer].nShotKind == 0
+        gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e
         || pObj->bPosed != 0 ||
         Character_GetClipResult(pObj) == CLIP_OUT_OF_VIEW) {
         return;
@@ -979,7 +980,7 @@ void SW_vSetDisplayBoostUI(int nPlayer, int bDisplay) {
 // GolfCamera_bIs3ScreenCamOn() flag is set.
 void SW_vUIRender2D(int nPlayer) {
     if ((gPlayers[nPlayer].swing.nPowerBoost > 0 || gPlayers[nPlayer].swing.nSpinBoost > 0) &&
-        gPlayers[nPlayer].nShotKind != 0 && gPlayers[nPlayer].swing.bDrawBoostUI != 0 &&
+        gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.bDrawBoostUI != 0 &&
         gSession.bReplay == 0 &&
         gSession.nPaused == 0 && !GolfCamera_bIs3ScreenCamOn()) {
         UI_Obj_RenderBoostUI(gPlayers[nPlayer].nView[0]);
@@ -1235,11 +1236,11 @@ static void SW_vSetSwingStrength(int nPlayer) {
 // fNonPowerShotPower is set to the boosted power less the mis-hit angle's size; then by shot kind:
 // a putt (a meter over gpSwing->fPuttFullPower counts as full) is scaled by the putt table for its
 // distance, a chip (scaled by Physics_EstimateShotPower) or a pitch gets the boost, each at least
-// 0.1. Any other shot takes the boost (all but kinds 5-7 also EXPERT_StrengthMultiplier and the tee
-// sweet spot) and then loses power to the mis-hit angle: a scaled part of it below a threshold, all
-// of it above (both from gSwingAttributeTable by the recovery rating for kinds 5-7 or a ball in the
-// rough, lies 3-4, or sand, 6-8; else by driving accuracy). The result is kept within 0.05..1.5, except on a
-// tap-in.
+// 0.1. Any other shot takes the boost (all but a flop and the two unused kinds also
+// EXPERT_StrengthMultiplier and the tee sweet spot) and then loses power to the mis-hit angle: a
+// scaled part of it below a threshold, all of it above (both from gSwingAttributeTable by the
+// recovery rating for those three or a ball in the rough, lies 3-4, or sand, 6-8; else by driving
+// accuracy). The result is kept within 0.05..1.5, except on a tap-in.
 static f32 SW_vCalculateShotPower(int nPlayer) {
     f32     fPower, fError;
     f32*    pPower;
@@ -1296,9 +1297,9 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
         }
         goto clamp;         // fake match: the shared clamp as a jump (without the gotos: 83.9%, not 84.9%)
     }
-    case 5:
-    case 6:
-    case 7:
+    case SHOT_TYPE_FLOP_e:
+    case SHOT_TYPE_UNUSED1_e:
+    case SHOT_TYPE_UNUSED2_e:
         fPower     = SW_fPowerBoostAdjustment(nPlayer, *pPower);
         nRowScale  = ROW_RECOVERY_PWR + 1;
         nRowThresh = ROW_RECOVERY_PWR;
@@ -1345,9 +1346,9 @@ f32 SW_vGetShotPower(int nPlayer) {
 
 // The clubface direction at impact (Player.clubDirection), a unit vector in pOut: x sideways, z along
 // the aim line. Square (0, 0, 1) for a CPU, a perfect shot, a stick that ended level with its
-// calibrated centre, or with session flags 0x4000 and 0x8000 both set. On a full shot the stick's
-// angle at the top of the backswing (atan of its sideways over its vertical offset from the
-// calibrated centre) is kept in fControllerSliceAngle and turned into a face angle a by
+// calibrated centre, or in the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18). On a full shot
+// the stick's angle at the top of the backswing (atan of its sideways over its vertical offset from
+// the calibrated centre) is kept in fControllerSliceAngle and turned into a face angle a by
 // SW_fCalculateSliceAmount: (-sin a, 0, cos a). On a putt fControllerSliceAngle is 0 and the
 // sideways part is the stick's sideways offset times how far toward that edge it went times
 // gPuttXScale (0.03).
@@ -1395,7 +1396,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
         pOut[2] = fDY;
         pOut[3] = 0.0f;
     }
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;
@@ -1735,9 +1736,9 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
             nRowThresh = ROW_APPROACH_A;
             nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
             break;
-        case 5:
-        case 6:
-        case 7:
+        case SHOT_TYPE_FLOP_e:
+        case SHOT_TYPE_UNUSED1_e:
+        case SHOT_TYPE_UNUSED2_e:
             nRowScale  = ROW_RECOVERY + 1;
             nRowThresh = ROW_RECOVERY;
             nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
@@ -1783,8 +1784,9 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
 
 // Rumbles the pad for a miss: nVibrateCount = |fMishitAngle| times a rate from the shot's attribute
 // (135 frames per radian at 0, 35 at 100, 30 at 110; PUTTING on a putt, APPROACH on a chip or
-// pitch, RECOVERY for shot kinds 5..7, BALL STRIKING otherwise), at most 30; any at all starts the
-// buzz and the wave (0xFF) and sets bVibrating. Called from the downswing (SW_vStateDownSwing).
+// pitch, RECOVERY for a flop or an unused kind, BALL STRIKING otherwise), at most 30; any at all
+// starts the buzz and the wave (0xFF) and sets bVibrating. Called from the downswing
+// (SW_vStateDownSwing).
 static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
     int nPad = gPlayers[nPlayer].nController;
     int nAttr;
@@ -1797,9 +1799,9 @@ static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
     case SHOT_TYPE_PITCH_e:
         nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
         break;
-    case 5:
-    case 6:
-    case 7:
+    case SHOT_TYPE_FLOP_e:
+    case SHOT_TYPE_UNUSED1_e:
+    case SHOT_TYPE_UNUSED2_e:
         nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
         break;
     default:

@@ -809,7 +809,7 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     u8 bNotReactionAnim;        // he is in none of message 27's reaction animations
     u8 bAnimAlmostDone;         // his animation has less than the camera tuning's fFadeTime left
 
-    if (pArgs[0].i >= 5) {
+    if (pArgs[0].i >= NUM_PLAYER_SLOTS) {
         pResult->i = 1;
         return;
     }
@@ -1511,7 +1511,7 @@ static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
     pos.nSlot = pArgs[1].i;
     pos.nIndex = pArgs[2].i;
     nPlayer = gCurrentPlayer;
-    if (nPlayer < 5) {
+    if (nPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[nPlayer].swing.bCanSpin = 0;
     }
     pResult->i = MC_SaveReplay(&pos);
@@ -1521,7 +1521,7 @@ static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
 // pArgs[1] (command 87; fn_800A0610's result). The spin input of the player up is switched off
 // first (swing.bCanSpin).
 static void GM_vIG_ReplaceReplay(MsgArg* pArgs, MsgArg* pResult) {
-    if (gCurrentPlayer < 5) {
+    if (gCurrentPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[gCurrentPlayer].swing.bCanSpin = 0;
     }
     pResult->i = fn_800A0610(pArgs[0].i, pArgs[1].i, pArgs[2].i);
@@ -1798,9 +1798,9 @@ static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Whether the session runs the demo set-up (gSession.uFlags 0x4000) (command 171).
+// Whether the session runs the demo set-up (SESSION_DEMO_SETUP; command 171).
 static void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 1;
         return;
     }
@@ -2254,10 +2254,10 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 
 // The name of the round's course into pArgs[1] (command 144): a custom round's saved name, "Random
 // 18", "Dream 18" or a regional round's region, else the course's name, with "Sherwood CC" for
-// course 7 (the skills course) and for hole indexes 15 and up. With the demo set-up
-// (gSession.uFlags 0x4000) a custom round shows the course's name instead.
+// course 7 (the skills course) and for hole indexes 15 and up. In the demo set-up
+// (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
-    if ((gSession.uFlags & 0x4000) && gpGame->bCustomRound != 0) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
         if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
             return;
@@ -2515,9 +2515,9 @@ static void GM_vIGMessage170_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vIGMessage172_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 173: whether gSession.uFlags has both 0x4000 (the demo set-up) and 0x8000.
+// Command 173: whether this is the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18).
 static void IG_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
         pResult->i = 1;
         return;
     }

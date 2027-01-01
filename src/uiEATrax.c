@@ -78,9 +78,9 @@ static void UI_vEATraxLoadLogoFromStream(TStreamData* pObject) {
 }
 
 // Draw the EA Trax song display (gomainloop.c, each frame), unless the screen is fading to black or
-// the session has flag 0x4000: for 240 frames after a song starts, a box that slides in from the
-// left and fades out at the end (the EA Trax logo when it is loaded, else plain light grey), with
-// the song's names in it; then the display stops.
+// this is the demo set-up (SESSION_DEMO_SETUP): for 240 frames after a song starts, a box that
+// slides in from the left and fades out at the end (the EA Trax logo when it is loaded, else plain
+// light grey), with the song's names in it; then the display stops.
 void UI_EATraxDraw(void) {
     f32 vColour[4];
     f32 aXY[8];
@@ -88,7 +88,7 @@ void UI_EATraxDraw(void) {
     TexBank* pBank;
     TexEntry* pTex;
 
-    if (gUIState.bFadeToBlack || (gSession.uFlags & 0x4000)) {
+    if (gUIState.bFadeToBlack || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         return;
     }
     if (gEATraxDisplay.bShow && gEATraxDisplay.nFrames < 240) {
