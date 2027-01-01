@@ -37,7 +37,6 @@ typedef enum LI_ELightType {
 
 struct TGD_LightingData;
 struct TGD_FoggingData;
-struct Ball;
 
 // A light (GoLighting.c's object, 0x3C bytes; a pool of 25 in GoLighting). What follows nType
 // depends on it.
@@ -172,21 +171,5 @@ void LF_vSetLightingEnvironment(struct TGD_LightingData* xpLightingData_p);
 void LF_vSetDynamicLightModifiers(void);
 void LF_vSetLightModifiers(LightParams* pParams);
 void LF_SetFoggingEnvironment(struct TGD_FoggingData* pFogging);
-
-// ---- goballfx.c's ball marker: a quad drawn on the ground under the ball ("marker" texture) ----
-
-extern u8    gbBallMarkerRestartBuffer; // set by BFX_StartFrame; BFX_vRender passes it on and clears it
-extern TexBank*  gpBallMarkerBank; // the "marker" texture's bank (BFX_vInit)
-extern TexEntry* gpBallMarkerTex; // and the texture
-extern ShaderObject gBallMarkerMesh; // the marker's mesh object (Skin.c's SD_InitShaderObject sets it up)
-extern u8    gBallMarkerPlayerColors[6][4]; // each player's marker colour (the last two are 0)
-extern f32   gBallMarkerTexCoords[5][8]; // per player: the marker's texture coordinates
-extern u8    gBallMarkerVertColors[5][16]; // per player: its vertex colours
-extern f32   gBallMarkerVerts[5][12]; // per player: its four corners
-
-void BFX_vInit(void);
-void BFX_StartFrame(void);
-void BFX_vRender(struct Ball* pBall, int nPlayer);
-void BFX_vClose(void);
 
 #endif

@@ -1205,7 +1205,7 @@ typedef struct DynRenderFill {
     const DynRenderDrawIn* pDraws;  // 0x04  NULL: one draw of all nCount indices
     u16*  pIndices;                 // 0x08
     const void* pPos;               // 0x0C
-    const void* pColour;            // 0x10
+    const void* pColor;             // 0x10
     const void* pTexCoord;          // 0x14
 } DynRenderFill;
 

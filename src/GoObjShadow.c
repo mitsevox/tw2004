@@ -88,7 +88,7 @@ void BS_vRender(Ball* pBall, int nPlayer) {
         desc.pDraws = NULL;
         desc.pIndices = aIndex;
         desc.pPos = lbl_801D97B0;
-        desc.pColour = lbl_801D97A0[0];
+        desc.pColor = lbl_801D97A0[0];
         desc.pTexCoord = lbl_801D9780;
         SD_FillShaderObject(&lbl_801D96B8[nPlayer], &desc, 1);
         SD_DrawShaderObject(&lbl_801D96B8[nPlayer]);

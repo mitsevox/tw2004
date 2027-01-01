@@ -312,7 +312,7 @@ static void SKN_DrawBoneTri(Character* pChar, int nView) {
     fill.pDraws = NULL;
     fill.pIndices = gSkinBoneTris.aIndices[nView];
     fill.pPos = gSkinBoneTris.aPositions[nView];
-    fill.pColour = gSkinBoneTris.aColors[nView];
+    fill.pColor = gSkinBoneTris.aColors[nView];
     fill.pTexCoord = gSkinBoneTris.aUVs[nView];
     RenderState_SetDrawFlags(0);
     RenderState_SetClipMode(GX_CLIP_ENABLE);

@@ -411,7 +411,7 @@ static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     desc.pDraws = NULL;
     desc.pIndices = aIndex;
     desc.pPos = aPos[0];
-    desc.pColour = aColour;
+    desc.pColor = aColour;
     desc.pTexCoord = aUV[0];
     SD_FillShaderObject(&p->aMesh[0], &desc, 1);
     SD_DrawShaderObject(&p->aMesh[0]);
@@ -548,7 +548,7 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     desc.pDraws = gpShadowStrips;
     desc.pIndices = gpShadowIndices;
     desc.pPos = gpShadowPositions;
-    desc.pColour = gpShadowColors;
+    desc.pColor = gpShadowColors;
     desc.pTexCoord = gpShadowTexCoords;
     SD_FillShaderObject(&p->aMesh[nView], &desc, 1);
     SD_DrawShaderObject(&p->aMesh[nView]);

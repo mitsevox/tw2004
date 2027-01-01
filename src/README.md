@@ -152,7 +152,7 @@ files in [Characters](#characters).
 | GoCamera.c | EA | a render camera's lens: field of view, position, target, matrices |
 | GoViewport.c | EA | a viewport (13 floats) |
 | GoLightFogEnv.c | T7 | the light-fog environments: a fog and five lights each, filled from the hole's data (`LF_*`) |
-| goballfx.c | T6 | four sets of five lights, and the ball's ground marker |
+| goballfx.c | T6 | the ball markers: a quad in each player's color, on the ground under the ball |
 | GoObjShadow.c | ours | object shadows drawn with the "shadow" texture (called from GoDynObj.c) |
 | SunFlr_Gc.c | EA | the sun flare's GameCube part: depth around the sun, how much is visible |
 | GlowMgr.c | T7 | the glows' set-up, shut-down, per-view update and drawing, for gomainloop.c |

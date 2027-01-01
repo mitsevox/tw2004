@@ -453,4 +453,10 @@ void Physics_CloseModule(void);
 // threshold fValue reaches, pointing along the ball's flight (bFlight) or the player's aim.
 void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
 
+// goballfx.c: the ball markers
+void BFX_vInit(void);
+void BFX_StartFrame(void);                              // before the frame's first marker is drawn
+void BFX_vRender(Ball* pBall, int id);                  // player id's marker, under the ball
+void BFX_vClose(void);
+
 #endif
