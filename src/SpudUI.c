@@ -6,12 +6,12 @@
 
 // A hole with this many putts or more is left out of the putting statistics: 999 is stored for a hole the
 // player gave up or ran out of strokes on.
-#define SPUD_PUTTS_NOT_COUNTED 10
+#define GUI_SPUD_PUTTS_NOT_COUNTED 10
+
+static u8 gSpecialHUDStatShown[GUI_SPUD_NUM_STATS];     // per statistic: already shown this hole
 
 static u8   GUI_SPUDStatUsableByGameMode(GM_ModeType_t mode, GUI_SpecialHudStats_t stat);
 static u8   GUI_SPUDStatInterestingData(GUI_SpecialHudStats_t stat);
-
-static u8 gSpecialHUDStatShown[GUI_SPUD_NUM_STATS];     // per statistic: already shown this hole
 
 // At the start or restart of a hole every statistic may be shown again.
 void GUI_ClearSpecialHUDCounters(void) {
@@ -121,7 +121,7 @@ static int _NumPuttsSoFarThisRound(int playerID) {
     int putts = 0;
     int i;
     for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nPutts[i] < SPUD_PUTTS_NOT_COUNTED) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nPutts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
             putts += gPlayers[playerID].nPutts[i];
         }
     }
@@ -190,7 +190,7 @@ static int _CountPuttHoles(int playerID) {
     int numCount = 0;
     int i;
     for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nPutts[i] < SPUD_PUTTS_NOT_COUNTED) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nPutts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
             numCount++;
         }
     }
@@ -222,7 +222,7 @@ f32 GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat) {
         numGIRputts = 0;
         for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
             if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].bGreenInReg[i]
-                && gPlayers[PlayerID].nPutts[i] < SPUD_PUTTS_NOT_COUNTED) {
+                && gPlayers[PlayerID].nPutts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
                 numGIRputts += gPlayers[PlayerID].nPutts[i];
             }
         }

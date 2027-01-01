@@ -115,7 +115,7 @@ static u8 GameModeSkillZoneTarget_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has
-// balls (nBalls); 5 when there is none.
+// balls (nBalls); PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
     int i;
     int nNext;
@@ -138,7 +138,7 @@ static s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
             return nNext;
         }
     }
-    return 5;
+    return PLAYER_NONE;
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight

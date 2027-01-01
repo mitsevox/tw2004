@@ -764,7 +764,7 @@ void GameMode12_ListScoredSurfaces(int nPlayer);
 int  GM_BestBallMode_GetTeamHoleScore(int PlayerID, int holeNum);   // GameMode_BestBall.c
 int  GM_BestBallMode_GetTeamRelativeScore(int PlayerID, u8 bIncludeCurrentHole);
 
-// GameMode_Match.c: match play, which the other two-player modes build on
+// GameMode_Match.c: match play; the ladder's matches, Battle and the real-time events reuse it
 extern u8  gbTestingHoleEnd;            // the hole-finished test excuses the holed side's own players
 void GameModeMatch_SetupNextGolfer(void);
 s32  GameModeMatch_GetHonors(int ignore);

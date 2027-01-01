@@ -84,6 +84,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | hlaudemitter.c Emi_UpdInstance | hands the controllers on (PreprocessControllers) only when track 0, 1 or 2's changed (`uChanged & 7`): a new controller value for track 3-7 alone waits until one of those changes too | whether any sound has a streamed track past its third, or EA meant all eight bits |
 | Earnings.c last hole | hole goals checked twice (PayHoledGoals, then PayRoundGoals): a money goal (nAward 39) with bEachHole would pay twice | the 'ERN ' table: any enabled bEachHole money goal |
 | GameMode12.c GameMode12_Init | the mode allows any number of mulligans, but GM_Earnings_PayShotGoals returns before its pfnCheckShotAwards hook when a round allows them, and GM_Earnings_AwardMoney pays nothing: no shot's points reach the hole and the round earns no money | whether the menus set the rule to none (menu message 123) before a mode 12 round |
+| GameMode_Stroke.c GameModeStroke_EndGame, GameMode_Stableford.c GameModeStableford_EndGame, GameMode_BestBall.c GameModeBestBall_EndGame | announce the prize (messages 0x6A, 0x75, 0x76 with the base prize) without testing the mulligan rule, which these modes set to one per nine; GM_Earnings_AwardMoney then pays nothing | whether the menus set the rule to none (menu message 123) before these rounds |
 | GameMode12.c GameMode12_BallLanded | writes aShotSurfaces[nShotSurfaceCount] with no test for its 20 entries: a 21st scoring landing in one shot writes over nBonusMeter | whether a shot can score 21 times: it takes at least five surfaces with points |
 | GameMode11.c Lessons_GetShape / GetClub / GetShotKind | gLessons[gLessonNum - 1] at lesson 0 or 12; no calling path found | whether Shot_Prepare can run during the closing line at lesson 12 |
 | CourseInfo.c GM_GetTotalPar | handles Random 18 (23) and Tiger's Dream 18 (22) but reads any other course from gCourseInfo, which has 21 entries: a Compilation 1..6 course (24..29) or course 21 reads past the table. GM_PgaTourSim_GetRelativeScoreFromEntrantID (PGATourSimulation.c) calls it for every course of the tournament's list, and a few lines later handles 24..29 for the current round | the tour's course list on the disc ('PGAc'): whether any tournament plays a Compilation course |
@@ -102,7 +103,9 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | FE_CrAPMessages.c GM_vGetNumCrAPSaleItemsOwned / GM_vIsCrAPItemOnSale | empty sale slots stay -1 (fn_80077C1C): owned bit (u32)-1 read ~512 MB past aAssetOwned; "on sale" for a choice that does not exist | the disc's 'CR_A' data: any sale category with fewer than 5 eligible assets |
 | FE_CrAPMessages.c GM_vIsCrAPAnimInGolferLib | reads pShown->pChar->pLib with no NULL test on pChar | whether the menu golfer can be unloaded when the message comes |
 | FE_CrAPMessages.c GM_vIsCrAPItemEquipped | 16-byte variant-name buffer where the same call elsewhere uses 64 | the longest variant name in the data |
-| GameModeFourBall.c EndGame | adds nMoney to money.matchPlayMoneyThisCourse where GameModeMatch adds nPrize | intent only |
+| GameModeFourBall.c EndGame | adds nMoney to money.matchPlayMoneyThisCourse where GameModeMatch adds baseearned | intent only |
+| GameMode_Match.c GameModeMatch_EndGame | sets money.marginBonusMoneyThisCourse to totalMoneyThisCourse - baseearned, not totalearned - baseearned: goal and contest money won earlier in the round counts as margin bonus | whether the disc's UI script shows GM_vGetWrapupData number 12 after a match |
+| GameMode_BestBall.c GM_BestBallMode_GetTeamRelativeScore | with bIncludeCurrentHole the current hole counts once PlayerID has holed out, and GM_BestBallMode_GetTeamHoleScore takes the lower stroke count even if the partner is still playing: holed in 5 with the partner on 2, the team's score for the hole is 2 (GameUICommands.c GM_vGetRelativeScore, message 41, passes 1) | whether the UI sends message 41 while the partner still has to finish |
 | FE_MessageTable.c GM_vFindGolferBio | no matching bio reads entry 29, one past FE_NUM_BIOS | whether the menus ask for a golfer without a bio |
 | FE_MessageTable.c GM_vSetProfileSecondName | an empty string makes the space-trim loop test szName[9], which can cut the name | whether a profile name can have a space as its 10th byte |
 | FE_MessageTable.c GM_vSetCustomRoundName (message 212) | copies pArgs[3] characters with no bound: 20 or more overwrite nMenuOnlyValue and the hole list | the longest name the menus pass |
@@ -245,8 +248,9 @@ cannot be NULL there); GameMode.c raw 0x1EC / 0x1F0 hook calls (EA form vs fake,
 PlayNow_GameFinished bCheck (only caller passes 0); Earnings gpSaveData by player number
 (Player.nIndex always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
 redundant tests); event.c PracticeSwing 21 / PrevClub 13 / TopOfArc 13 (no visible effect);
-GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and GUI_SPUD_NO_STAT (never shown, nothing
-breaks); GameModeSkillZoneHorse_HoleFinished u8 cast; gSpeedGolfLogCycle
+GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and
+GUI_SPUD_NO_STAT (never shown, nothing breaks); GameModeSkillZoneHorse_HoleFinished u8 cast;
+gSpeedGolfLogCycle
 (overwritten before read); GoARAM_HeapWalk and GoARAM_HeapFree reading through an empty used list
 (pUsed NULL: both heaps hold blocks from start-up on, the sound heap in the main heap and the
 silent block and stream buffers in the sound heap, startUp.c AudAram_InitModule, and none is ever

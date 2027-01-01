@@ -20,7 +20,7 @@ static u8   GameModeBestBall_GoToPlayoff(u8 predict);
 static void GameModeBestBall_EndHole(void);
 static void GameModeBestBall_EndGame(void);
 
-// Best ball's setup.
+// Best ball's setup: it always takes four golfers.
 void GameModeBestBall_Init(void) {
     gpGame->pfnInit = GameModeBestBall_Init;
     gpGame->pfnSetupNextGolfer = GameModeBestBall_SetupNextGolfer;
@@ -103,8 +103,8 @@ static void GameModeBestBall_SetupNextGolfer(void) {
 // Who plays next, never the player ignore (PLAYER_NONE leaves nobody out); PLAYER_NONE when there is
 // nobody. While anyone is on the tee, both players of the team that won the latest hole not tied go
 // first, and within a team the partner with the lower score on the last hole played. After that it is
-// the player farthest from the pin, those off the green before those on it. Players who were cut and
-// teams that are done with the hole do not play.
+// the player farthest from the pin, those off the green before those on it. Teams that are done with
+// the hole do not play.
 static s32 GameModeBestBall_GetHonors(int ignore) {
     s32 currentTeeHonors[4] = {0, 1, 2, 3};
     s32* pTeeHonors;    // fake match: the within-team compares read currentTeeHonors through a pointer
@@ -239,7 +239,7 @@ static u8 GameModeBestBall_GoToPlayoff(u8 predict) {
 }
 
 // Scores the hole: on each team the ball that does not count, the worse one or one not holed, gets 9
-// strokes. Of two equal balls, or when neither was holed, it is the first player's.
+// strokes. Of two equal balls it is the first player's.
 static void GameModeBestBall_EndHole(void) {
     int currHole = Game_CurHoleIndex();
     if (Player_IsHoled(0)) {
@@ -272,8 +272,8 @@ static void GameModeBestBall_EndHole(void) {
 
 // Pays a human team that beat a CPU team over a full round, outside a Play Now challenge. Each
 // partner with an active profile wins the average of the two CPU golfers' prizes: a base amount plus
-// so much for each stroke of the margin, up to 5. Each partner's round score is already the team's,
-// so adding the two counts the margin double.
+// so much for each stroke of the margin, up to 5. The money is paid only when the round allows no
+// mulligans.
 static void GameModeBestBall_EndGame(void) {
     int i;
     int plr1;
@@ -283,7 +283,7 @@ static void GameModeBestBall_EndGame(void) {
     int rank1;
     int rank2;
     s32 playerscore;
-    int plr4;
+    int nCPUPartner;
     int totalearned;
     int plr3;
     int player;
@@ -311,15 +311,15 @@ static void GameModeBestBall_EndGame(void) {
                     playerscore = GM_GetPlayerRoundScore(plr1);
                     playerscore += GM_GetPlayerRoundScore(plr1 + 1);
                     cpuscore = GM_GetPlayerRoundScore(plr3);
-                    plr4 = plr3 + 1;
-                    cpuscore += GM_GetPlayerRoundScore(plr4);
+                    nCPUPartner = plr3 + 1;
+                    cpuscore += GM_GetPlayerRoundScore(nCPUPartner);
                     if (playerscore < cpuscore) {
                         strokesAhead = cpuscore - playerscore;
                         if (strokesAhead > 5) {
                             strokesAhead = 5;
                         }
                         rank1 = GM_Earnings_RateGolfer(plr3);
-                        rank2 = GM_Earnings_RateGolfer(plr4);
+                        rank2 = GM_Earnings_RateGolfer(nCPUPartner);
                         baseearned = gEarningsTable.aStrokePrize[rank1].nBase;
                         baseearned += gEarningsTable.aStrokePrize[rank2].nBase;
                         totalearned = baseearned +

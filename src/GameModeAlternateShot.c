@@ -69,7 +69,7 @@ static u8 GameModeAlternateShot_TeamDone(int nTeam) {
     return bDone;
 }
 
-// The partner of player 0..3 (0 and 1, 2 and 3); 5 (nobody) for any other number.
+// The partner of player 0..3 (0 and 1, 2 and 3); PLAYER_NONE for any other number.
 static int GameModeAlternateShot_GetPartner(int nPlayer) {
     switch (nPlayer) {
     case 0:
@@ -81,7 +81,7 @@ static int GameModeAlternateShot_GetPartner(int nPlayer) {
     case 3:
         return 2;
     default:
-        return 5;
+        return PLAYER_NONE;
     }
 }
 
@@ -148,8 +148,8 @@ static void GameModeAlternateShot_SetupNextGolfer(void) {
     }
 }
 
-// Who plays next, never nPlayer (5 = nobody). On the tee: the tee order starts 0, 1, 2, 3 and the
-// teams swap places whenever a hole is won by the team not leading the order (a halved hole changes
+// Who plays next, never nPlayer; PLAYER_NONE for nobody. On the tee: the tee order starts 0, 1, 2, 3
+// and the teams swap places whenever a hole is won by the team not leading the order (a halved hole changes
 // nothing); the first player in it who is on the tee, whose turn it is on the team
 // (GameModeAlternateShot_PlayerHasTeamHonors) and whose team has not holed out. Otherwise, of the
 // players whose turn it is on a team still playing, the one farthest from the pin (flat distance)
@@ -202,7 +202,7 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
     pCourse = Ter_GetTGD();
     nPinSet = Game_CurrentPinSet();
     fBest = 0.0f;
-    nBest = 5;
+    nBest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i != nPlayer && !Player_IsHoled(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
             !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(i)) && PLAYER(i)->ball.nLie != LIE_GREEN_e) {
@@ -215,9 +215,9 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
             }
         }
     }
-    if (nBest == 5) {
+    if (nBest == PLAYER_NONE) {
         fBest = 0.0f;
-        nBest = 5;
+        nBest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i != nPlayer && !Player_IsHoled(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
                 !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(i))) {
@@ -232,7 +232,7 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
         }
     }
     if (nBest == nPlayer) {
-        return 5;
+        return PLAYER_NONE;
     }
     return nBest;
 }

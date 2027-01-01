@@ -1,6 +1,6 @@
 // GameMode_Stroke.c: game mode 0, stroke play for up to four players. The lowest score on the last
 // hole played has the honor, the farthest from the pin plays next, and a human who beats CPU
-// golfers wins the best one's prize. Several other modes reuse its callbacks.
+// golfers can win the best one's prize. Several other modes reuse its callbacks.
 
 #include "golfer.h"
 #include "game.h"
@@ -9,7 +9,8 @@
 
 static void GameModeStroke_EndGame(void);
 
-// Stroke play's setup. It leaves pfnEndHole at its empty default: nothing is scored hole by hole.
+// Stroke play's setup. It leaves pfnEndHole at its empty default: nothing happens at the end of a
+// hole.
 void GameModeStroke_Init(void) {
     gpGame->pfnInit = GameModeStroke_Init;
     gpGame->pfnSetupNextGolfer = GameModeStroke_SetupNextGolfer;
@@ -50,7 +51,7 @@ void GameModeStroke_SetupNextGolfer(void) {
 // Who plays next, never the player ignore (PLAYER_NONE leaves nobody out); PLAYER_NONE when there is
 // nobody. While anyone is on the tee, the lowest score on the last hole played goes first, and a tie
 // keeps the order of the hole before. After that it is the player farthest from the pin, those off
-// the green before those on it. Players who were cut do not play.
+// the green before those on it.
 s32 GameModeStroke_GetHonors(int ignore) {
     s32 currentTeeHonors[4] = {0, 1, 2, 3};
     s32 nextTeeHonors[4];
@@ -144,7 +145,7 @@ s32 GameModeStroke_GetHonors(int ignore) {
     return furthest;
 }
 
-// The hole is over once everyone who was not cut has holed out.
+// The hole is over once everyone has holed out; nothing in the game ever cuts a player (bPlayerCut).
 u8 GameModeStroke_HoleFinished(int PlayerID, u8 predict) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -172,9 +173,10 @@ u8 GameModeStroke_GoToPlayoff(u8 predict) {
 }
 
 // Pays the winners of a full round, outside a Play Now challenge. Each human with an active profile
-// who beat at least one CPU golfer wins the prize of the best-rated golfer beaten: a base amount
-// plus so much for each stroke of the margin, up to 5. However many humans win, one game is counted
-// as won.
+// who beat at least one CPU golfer wins the prize of the best-rated one beaten: a base amount plus
+// so much for each stroke of the margin, up to 5. The win counts and its message shows the base
+// amount either way, but the money is paid only when the round allows no mulligans. However many
+// humans win, one game is counted as won.
 static void GameModeStroke_EndGame(void) {
     int i;
     int j;

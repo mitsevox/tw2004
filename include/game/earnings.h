@@ -11,10 +11,11 @@
 
 #define NUM_EARNINGS_RATINGS 26  // GM_Earnings_CapRating caps a rating at 25
 
-// Beating a CPU golfer of one rating in stroke play (GM_Earnings_GetStrokeWinnings).
+// Beating a CPU golfer of one rating: in stroke play, Stableford and best ball, and in match play
+// (GM_Earnings_GetStrokeWinnings).
 typedef struct StrokePrize {
     s32  nBase;                 // 0x0  the prize for a win
-    s32  nPerStroke;            // 0x4  and for each stroke of the margin, up to 5
+    s32  nPerStroke;            // 0x4  and for each stroke, point or hole of the margin, up to 5
 } StrokePrize;
 
 // A skin's value at one rating (GM_Earnings_GetSkinsHoleValue).
@@ -237,7 +238,7 @@ u8   HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName
 u8   HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, int k);
 // Offer nValue and szName to record kind nKind of the table that the game mode and
 // gpGame->nCurHoleNum pick (MC.c sets both to reach aSkillZoneRecords and aLongDriveRecords, and
-// passes nPlayer 5). Earnings.c tests for 2 or 4, a new best.
+// passes nPlayer PLAYER_NONE). Earnings.c tests for 2 or 4, a new best.
 int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
 void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags bHitObject..bBunkerThisShot
 void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (bBunkerThisHole..
