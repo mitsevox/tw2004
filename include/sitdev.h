@@ -11,7 +11,8 @@
 
 // The entries of Situation.aActions and Action.aList.
 #define SITDEV_LIST_END    0xFFF0   // no entry here: the list has ended
-#define SITDEV_ENTRY_DRAWN 0x8000   // an Action.aList entry already drawn, until the whole list has been
+#define SITDEV_ENTRY_DRAWN 0x8000   // an Action.aList entry already drawn. The marks go once every entry
+                                    // of the list (sounds) or of its kind (responses) is drawn
 #define SITDEV_ENTRY_MASK  0x7FFF   // the entry without that mark
 
 // The situation events (SitDev_QueueEvent's nEvent, Situation.nEvent).
@@ -45,7 +46,8 @@ enum SitDevEventType {
     SITDEV_EVENT_BALL_HIT_DELAYED = 31,    // 48 frames after the hit, the ball still moving
     SITDEV_EVENT_NEW_ANIMATION = 32,       // the golfer starts a clip of group 5
     SITDEV_EVENT_SHOT_OVER = 33,           // the golfer reacts: the ball is holed or has come to rest
-    SITDEV_EVENT_CUP_BEVEL = 34            // the ball lies on the cup's bevel, first time this shot
+    SITDEV_EVENT_CUP_BEVEL = 34            // the cup's bevel is under the struck ball, even in flight, for
+                                           // the first time this shot
 };
 
 // The state values the scripts test (SitDevData.aValues).
@@ -55,12 +57,15 @@ enum SitDevValue {
                                            // ball at that ball's own events
     SITDEV_VALUE_BALL_DISTANCE_2 = 19,     // the same: a situation tests each value once, so two
                                            // values let it test a range
-    SITDEV_VALUE_GAME_MODE_BIT = 54,       // SitDev_TranslateGameMode
+    SITDEV_VALUE_GAME_MODE_BIT = 54,       // the game mode as one bit, so a test can cover several modes; 0
+                                           // for a mode without one (SitDev_TranslateGameMode)
     SITDEV_VALUE_PREDICTED_HIT_CLASS = 64, // the class of what the look-ahead ball hit
     SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's ballBefore
                                            // copy is in (SitDev_GetCommentaryZones)
-    SITDEV_VALUE_PGA_RANK = 94,            // SitDev_GetPGARank
-    SITDEV_VALUE_CUP_BEVEL = 95            // SitDev_GetCupBevelFlag
+    SITDEV_VALUE_PGA_RANK = 94,            // the player's place in the tour event: 0 the top 3, 1 the top 10,
+                                           // 2 the top 25, 3 below; 0 in other modes (SitDev_GetPGARank)
+    SITDEV_VALUE_CUP_BEVEL = 95            // whether the cup's bevel has been under the struck ball this
+                                           // shot (SitDev_GetCupBevelFlag)
 };
 
 // An event queued for the scripts (SitDev_QueueEvent adds them, SitDev_ProcessEventQueue runs and

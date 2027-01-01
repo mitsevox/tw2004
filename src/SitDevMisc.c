@@ -8,7 +8,7 @@
 #include "sitdev.h"
 #include "game/modes/pgatoursim.h"
 
-static u8    gbSitDevTouchedCupBevel;   // the watched ball has lain on the cup's bevel this shot
+static u8    gbSitDevBallOverCupBevel;  // the cup's bevel has been under the watched ball this shot
 static Ball* gpSitDevBallThatWasHit;    // the watched ball, NULL for none
 static u32   gSitDevBallHitTime;        // gSession.nFrameCount when it was struck
 
@@ -28,16 +28,16 @@ void SitDev_ClearBallThatWasHit(void) {
 }
 
 u8 SitDev_GetCupBevelFlag(void) {
-    return gbSitDevTouchedCupBevel;
+    return gbSitDevBallOverCupBevel;
 }
 
 void SitDev_ClearCupBevelFlag(void) {
-    gbSitDevTouchedCupBevel = 0;
+    gbSitDevBallOverCupBevel = 0;
 }
 
 // Each frame of play, for the watched ball: triggers EVENT_BALL_HIT_DELAYED 48 frames after the
-// hit if the ball is flying or rolling then, and queues a situation event the first time it lies
-// on the cup's bevel.
+// hit if the ball is flying or rolling then, and queues a situation event the first time the cup's
+// bevel is under the ball, even while it flies.
 void SitDev_ThrowBallHitDelayedEvent(void) {
     if (gpSitDevBallThatWasHit == NULL) return;
     switch (gpSitDevBallThatWasHit->nState) {
@@ -49,9 +49,9 @@ void SitDev_ThrowBallHitDelayedEvent(void) {
         }
         break;
     }
-    if (gpSitDevBallThatWasHit->nSurface == SURFACE_CUP_BEVEL && !gbSitDevTouchedCupBevel) {
+    if (gpSitDevBallThatWasHit->nSurface == SURFACE_CUP_BEVEL && !gbSitDevBallOverCupBevel) {
         SitDev_QueueEvent(gpSitDevBallThatWasHit->nPlayer, 0, SITDEV_EVENT_CUP_BEVEL);
-        gbSitDevTouchedCupBevel = 1;
+        gbSitDevBallOverCupBevel = 1;
     }
 }
 
@@ -78,7 +78,7 @@ u8 SitDev_PredictedEmotionAvailable(int PlayerID) {
 
 // ---- drawing without repeats ---------------------------------------------------------------
 
-// The list is used as a deck: a drawn entry is marked SITDEV_ENTRY_DRAWN, and an unused one holds
+// The list is used as a deck: a drawn entry is marked SITDEV_ENTRY_DRAWN, and an empty slot holds
 // SITDEV_LIST_END.
 
 // How many of the list's iMaxNumEntries entries are in use.
@@ -119,7 +119,7 @@ int SitDev_NumEntriesUnused(u16* pArray, int numChoices) {
 // returns it without the mark; random_num itself when there are not that many. numUnused is not read.
 u32 SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numUnused, u32 random_num) {
     int i;
-    u32 index = 0;
+    int index = 0;
     for (i = 0; i < numChoices; i++) {
         if (!(*responses & SITDEV_ENTRY_DRAWN)) {
             if (random_num == index) {
