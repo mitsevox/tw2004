@@ -1,6 +1,6 @@
 // SitDevFile.c: loading the situation scripts, the hole stream's 'sscr' chunk: a header
 // (SitDevHeader) and its tables of situations, actions, responses and names. The chunk is
-// little-endian, so the first load byte-swaps the header and the tables in place.
+// little-endian, so the first load byte-swaps the header and every table but the names in place.
 
 #include "game_types.h"
 #include "endian.h"
