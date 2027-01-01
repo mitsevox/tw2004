@@ -223,7 +223,7 @@ hlaudemitter.c	done	6e08fca1b823	claude-review
 hlaudemitterpool.c	open		
 hlaudmic.c	done	b1dd4c3b	claude-review
 hlaudmovie.c	done	04715458	claude-review
-hlaudsession.c	open		
+hlaudsession.c	done	d962878a	claude-review
 hlaudtrack.c	open		
 hlaudtrackseq.c	open		
 hlaudtrackstm.c	open		
