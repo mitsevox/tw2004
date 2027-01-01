@@ -1283,7 +1283,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 15; break;
                 }
                 break;
-            case 6:
+            case COURSE_ROYAL_BIRKDALE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 6: nItem = 16; break;
                 case 15: nItem = 17; break;
@@ -1323,7 +1323,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 15: nItem = 38; break;
                 }
                 break;
-            case 15:
+            case COURSE_SAINTANDREWS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 5: nItem = 39; break;
                 case 14: nItem = 40; break;
@@ -1567,7 +1567,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case 1:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +2];
         break;
-    case 6:
+    case COURSE_ROYAL_BIRKDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +3];
         break;
     case 10:
@@ -1579,7 +1579,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case 13:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +6];
         break;
-    case 15:
+    case COURSE_SAINTANDREWS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +7];
         break;
     case 14:

@@ -114,7 +114,7 @@ static void GameModeSkillZoneTimed_StartGamePreData(void) {
     gTimedSavedWeather = gSession.options.nWeather;
     gTimedSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_OPTION_CALM;
 }
 
 // Never a playoff: returns 0.

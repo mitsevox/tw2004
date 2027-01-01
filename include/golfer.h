@@ -473,7 +473,7 @@ typedef struct GameOptions {
                                 //       (default on) only the menus set and read ([1] also the
                                 //       round's menu)
     s32  nWeather;              // 0x0C  the weather option (WEATHER_OPTION_*, game.h)
-    s32  nWind;                 // 0x10  0..3 calm..gusty, 4+ none
+    s32  nWind;                 // 0x10  the wind option (WIND_e, game.h)
     s32  nMenuOnlyOption;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
     s32  nGreenSpeed;           // 0x18  0..2 (default 1), applied by Physics_SetGreenSpeedByType
                                 //       (gGreenSpeedSetting)

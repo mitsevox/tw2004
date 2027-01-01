@@ -209,7 +209,7 @@ static void Lessons_StartGamePreData(void) {
     gLessonSavedOptionC = gSession.options.nWeather;
     gLessonSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_OPTION_CALM;
     Session_SetNumPlayers(1);
     Session_SetGolfer(1, 0);
     gPlayers[0].nController = CONTROLLER_CPU;

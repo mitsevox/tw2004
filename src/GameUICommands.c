@@ -734,7 +734,7 @@ static f32 GameUICommands_StrippedFn(f32 x) {
 // turn).
 static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
     f32 fAim = gPlayers[pArgs[0].i].fAim;
-    f32 vWind[3];
+    f32 vWind[4];
     f32 fAngle;
 
     Wind_GetPhysicsWindVelocity(vWind);

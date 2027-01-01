@@ -174,6 +174,14 @@ enum {
     WEATHER_OPTION_MODE_CLEAR = 4   // clear, set by game modes while they run
 };
 
+// The wind option (options.nWind): the range a hole's speed is rolled from (Wind_InitForHole), in mph.
+typedef enum WIND_e {
+    WIND_OPTION_CALM = 0,           // 0..6
+    WIND_OPTION_LIGHT = 1,          // 2..12
+    WIND_OPTION_MODERATE = 2,       // 5..20
+    WIND_OPTION_STRONG = 3          // 12..31
+} WIND_e;
+
 typedef struct WE_sWeatherMgr {
     u32 uFlags;                 // 0x00  WEATHER_*
     u32 uLastHoleFlags;         // 0x04  the last hole's uFlags
@@ -211,7 +219,7 @@ typedef struct HoleData {
     s32  nYardsTee2;            // 0x0C  down to tee 0
     s32  nYardsTee1;            // 0x10
     s32  nYardsTee0;            // 0x14
-    s32  nWindDir;              // 0x18  the hole's own wind direction, 0..7 (gWindDirs); when it and
+    s32  nWindDir;              // 0x18  the hole's own wind direction, 0..7 (gWindDirections); when it and
                                 //       fWindSpeed are both 0 the hole has none and one is rolled
     u8   unk1C[0x2C - 0x1C];
     f32  fWindSpeed;            // 0x2C  the hole's own wind speed

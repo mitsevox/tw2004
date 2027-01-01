@@ -514,7 +514,7 @@ void CharacterState_UpdateSKAState(Character* pChar) {
     case CHARANIM_PRESHOT:
         nGroup = IGSKA_PRESHOT;
         if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e && gSession.options.aOnOffOptions[6] == 0 &&
-            gSession.options.nWind >= 1 && pChar->nSlot == ANIM_SLOT_MALE) {
+            gSession.options.nWind >= WIND_OPTION_LIGHT && pChar->nSlot == ANIM_SLOT_MALE) {
             nGroup = IGSKA_TEE_PRESHOT;
         } else if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e &&
                    gPlayers[pChar->nPlayer].nClub >= CLUB_DRIVER1_e &&

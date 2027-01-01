@@ -200,7 +200,7 @@ void GameModeDriverPGATour_PrepareForTeeOff(void) {
     gPgaSavedWeather = gSession.options.nWeather;
     gPgaSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_OPTION_CALM;
     gbPgaTourRoundActive = 1;
     gPgaPlayoffHole = 16;
     gPgaWinInfo.bPlaced = 0;

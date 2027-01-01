@@ -75,7 +75,7 @@ s32 GM_GetCurrentHoleTeeDistance(int tee) {
     return GM_GetHoleTeeDistance(Game_GetCourse(), Game_GetCurHoleNum(), tee);
 }
 
-// The current hole's own wind direction (0..7, gWindDirs); with a speed of 0 as well, the hole has
+// The current hole's own wind direction (0..7, gWindDirections); with a speed of 0 as well, the hole has
 // none and Wind_InitForHole rolls one.
 int GM_GetCurrentHolePrevailingWindDir(void) {
     return gCourseInfo[Game_GetCourse()].aHoles[Game_GetCurHoleNum()].nWindDir;

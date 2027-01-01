@@ -2120,7 +2120,7 @@ u8 Ter_PinLoadCallback(TStreamData* pObject) {
 // The flag follows the wind: it turns to face it and plays "flagcalm" below 5, "flagbrzy" below
 // 13, else "flagwind".
 void Ter_UpdateFlagForWind(void) {
-    f32 vWind[3];
+    f32 vWind[4];
     f32 fSpeed = Wind_GetPhysicsWindVelocity(vWind);
     Character* pFlag = SkeletalObject_FindObject(100);
 

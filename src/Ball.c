@@ -1513,7 +1513,7 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
 //   Tee box, fairway: lie 1.  Green, green at the cup: lie 9.  Fringe: lie 10.  Both waters:
 //   lie 13.  Cart path: lie 11.
 //   Rough: surface 145 is lie 4; else a coin flip, forced good when (r & 127) < LUCK/2 -
-//     good: lie 3 / surface 27 (never on course 6); bad: lie 4 / surface 28.
+//     good: lie 3 / surface 27 (never at Royal Birkdale); bad: lie 4 / surface 28.
 //   Thick rough: (r & 127) < LUCK/4 + 16 gives the rough treatment instead of lie 5 / surface 26.
 //   Both sands: lie 6 (clean, surface 35), 7 (surface 36) or 8 (plugged, surface 34),
 //     from where and how hard it landed and three LUCK rolls; SURFCLASS_SAND_KEEPS_ROW_e keeps 146.
@@ -1567,7 +1567,7 @@ static void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
         // fake match: a one-case switch gives the original's beq/b pair on the low bit
         switch (r & 1) {
         case 0:
-            if (gpGame != NULL && Game_GetCourse() != 6) {
+            if (gpGame != NULL && Game_GetCourse() != COURSE_ROYAL_BIRKDALE) {
                 pBall->nLie     = LIE_ROUGH_HIGH_e;
                 pBall->nSurface = 27;
                 break;
@@ -2496,15 +2496,15 @@ void Physics_SetWetScaleByType(int n) {
     gTurfSpeed = n;
 }
 
-// The green speed setting (options.nGreenSpeed, 0..2, else 0); courses 6 and 15 take it one lower,
-// not below 1.
+// The green speed setting (options.nGreenSpeed, 0..2, else 0); Royal Birkdale and St Andrews take
+// it one lower, not below 1.
 void Physics_SetGreenSpeedByType(int n) {
     if (n < 0 || n >= 3) {
         n = 0;
     }
     switch (Game_GetCourse()) {
-    case 6:
-    case 15:
+    case COURSE_ROYAL_BIRKDALE:
+    case COURSE_SAINTANDREWS:
         if (n > 1) {
             n--;
         }
@@ -2531,15 +2531,15 @@ int Physics_GetFairwaySpeedType(void) {
     return gFairwaySetting;
 }
 
-// The rough setting (options.nRough, 0..2, else 1); courses 6 and 15 take it one higher, not
-// above 2.
+// The rough setting (options.nRough, 0..2, else 1); Royal Birkdale and St Andrews take it one
+// higher, not above 2.
 void Physics_SetRoughLengthByType(int n) {
     if (n < 0 || n >= 3) {
         n = 1;
     }
     switch (Game_GetCourse()) {
-    case 6:
-    case 15:
+    case COURSE_ROYAL_BIRKDALE:
+    case COURSE_SAINTANDREWS:
         if (n < 2) {
             n++;
         }

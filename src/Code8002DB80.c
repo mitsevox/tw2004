@@ -528,7 +528,7 @@ void Options_SetDefaults(GameOptions* pOpt) {
     pOpt->bGimmes  = 1;
     pOpt->bSkipCameras = 0;
     pOpt->nWeather = WEATHER_OPTION_CHANGING;
-    pOpt->nWind    = 0;
+    pOpt->nWind    = WIND_OPTION_CALM;
     pOpt->nMenuOnlyOption      = 0;
     pOpt->nGreenSpeed = 1;
     pOpt->nRough   = 1;

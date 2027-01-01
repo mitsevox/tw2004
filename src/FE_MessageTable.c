@@ -2515,20 +2515,20 @@ static void GM_vFEMessage305_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 128: the wind option (options.nWind) from the menu's choice pArgs[0]: 1..4 give
-// 0..3 (calm to gusty); other values change nothing.
+// calm to strong; other values change nothing.
 static void GM_vSetWindOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.nWind = 0;
+        gSession.options.nWind = WIND_OPTION_CALM;
         return;
     case 2:
-        gSession.options.nWind = 1;
+        gSession.options.nWind = WIND_OPTION_LIGHT;
         return;
     case 3:
-        gSession.options.nWind = 2;
+        gSession.options.nWind = WIND_OPTION_MODERATE;
         return;
     case 4:
-        gSession.options.nWind = 3;
+        gSession.options.nWind = WIND_OPTION_STRONG;
         return;
     }
 }
@@ -2911,19 +2911,19 @@ static void GM_vGetWeatherOption(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 164: the wind option (options.nWind) as the menu's choice, GM_vSetWindOption's
-// inverse: 0..3 (calm to gusty) give 1..4; 4 and up (no wind) leave pResult unset.
+// inverse: calm to strong give 1..4; any other value leaves pResult unset.
 static void GM_vGetWindOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nWind) {
-    case 0:
+    case WIND_OPTION_CALM:
         pResult->i = 1;
         return;
-    case 1:
+    case WIND_OPTION_LIGHT:
         pResult->i = 2;
         return;
-    case 2:
+    case WIND_OPTION_MODERATE:
         pResult->i = 3;
         return;
-    case 3:
+    case WIND_OPTION_STRONG:
         pResult->i = 4;
         return;
     }
@@ -3986,7 +3986,7 @@ static void GM_vSetOnOffOption5(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 238: on/off game option aOnOffOptions[6] from the menu's choice pArgs[0]: 1 on, 2
 // off; another choice changes nothing. Message 250 reads it back, the round's menu as option 5 of
-// GM_vGetOption; while it is off and the wind option is on (nWind 1 or more),
+// GM_vGetOption; while it is off and the wind option is above calm,
 // CharacterState_UpdateSKAState plays clip group 16 for the golfer whose ball is on the tee.
 static void GM_vSetOnOffOption6(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {

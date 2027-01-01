@@ -56,19 +56,20 @@ void Weather_Init(void) {
 void Weather_Shutdown_Empty(void) {
 }
 
-// Picks the hole's weather and starts it. Split screen is always clear. A wind over 6 makes courses
-// 0, 1, 2 and 6 windy as well. Rain that a game mode forced comes first, then the weather option;
-// course 4's 18th hole takes no weather from it. How hard it rains is random, or while the weather
-// changes over several holes builds up to the middle of the spell and dies down again.
+// Picks the hole's weather and starts it. Split screen is always clear. A wind over 6 mph makes
+// courses 0, 1 and 2 and Royal Birkdale windy as well, unless the wind option is calm. Rain that a
+// game mode forced comes first, then the weather option; course 4's 18th hole takes no weather from
+// it. How hard it rains is random, or while the weather changes over several holes builds up to the
+// middle of the spell and dies down again.
 void Weather_StartForHole(void) {
     u32 uSeed;
 
     if (gSession.nSplitScreen || (gSession.uFlags & 0x4000)) {
         gpWeatherMgr->uFlags |= WEATHER_CLEAR;
     } else {
-        if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f && gSession.options.nWind != 0) {
+        if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f && gSession.options.nWind != WIND_OPTION_CALM) {
             if (Game_GetCourse() == 0 || Game_GetCourse() == 1 || Game_GetCourse() == 2 ||
-                Game_GetCourse() == 6) {
+                Game_GetCourse() == COURSE_ROYAL_BIRKDALE) {
                 gpWeatherMgr->uFlags |= WEATHER_WINDY;
             }
         }

@@ -228,7 +228,7 @@ void GameMode4_StartEvent(void) {
     gLadderSavedWeather = gSession.options.nWeather;
     gLadderSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_OPTION_CALM;
     gLadderEventRunning = 1;
     nEvent = GameMode4_GetCurrentEvent();
     gLadderOpponent = gLadderEvents[nEvent].nGolfer;

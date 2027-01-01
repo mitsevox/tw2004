@@ -113,7 +113,7 @@ static void GameModeSkillZoneHorse_StartGamePreData(void) {
     gHorseSavedWeather = gSession.options.nWeather;
     gHorseSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_OPTION_CALM;
 }
 
 static u8 GameModeSkillZoneHorse_GoToPlayoff(u8 bCheck) {

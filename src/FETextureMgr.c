@@ -104,12 +104,12 @@ void FEtm_StreamLoadScreen(void) {
         case 1:  nFile = 3;  break;     // Princeville Resort
         case 2:  nFile = 4;  break;     // TPC at Sawgrass
         case 3:  nFile = 5;  break;     // Black Rock Cove
-        case 6:  nFile = 6;  break;     // Royal Birkdale
+        case COURSE_ROYAL_BIRKDALE: nFile = 6; break;
         case 10: nFile = 7;  break;     // Spyglass Hill
         case 11: nFile = 8;  break;     // Poppy Hills
         case 12: nFile = 9;  break;     // The Highlands
         case 13: nFile = 10; break;     // TPC of Scottsdale
-        case 15: nFile = 11; break;     // St Andrews
+        case COURSE_SAINTANDREWS: nFile = 11; break;
         case 14: nFile = 12; break;     // Torrey Pines
         case 9:  nFile = 13; break;     // The Predator
         case 4:  nFile = 20; break;     // Penguin Falls

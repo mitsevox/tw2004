@@ -56,7 +56,7 @@ void GameModeReplay_Init(void) {
 // settings nGreenSpeed, nFairwaySpeed (the fairway setting) and nRough go back in
 // (Physics_SetGreenSpeedByType, Physics_SetFairwaySpeedByType, Physics_SetRoughLengthByType).
 static void GameModeReplay_LoadHole(void) {
-    Wind_SetPhysicsWind(gReplayData.nWindDir, gReplayData.nWindSpeed);
+    Wind_SetPhysicsWind(gReplayData.nWindSpeed, gReplayData.nWindDir);
     Physics_SetGreenSpeedByType(gReplayData.nGreenSpeed);
     Physics_SetFairwaySpeedByType(gReplayData.nFairwaySpeed);
     Physics_SetRoughLengthByType(gReplayData.nRough);

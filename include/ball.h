@@ -428,15 +428,15 @@ void Physics_SetWetScaleByType(int n);                  // how wet the turf is: 
 void Physics_SetGreenSpeedByType(int n);
 void Physics_SetFairwaySpeedByType(int n);
 void Physics_SetRoughLengthByType(int n);
-void Wind_SetPhysicsWind(int nDir, f32 fSpeed);
-f32  Wind_GetPhysicsWindVelocity(f32* pOut);               // the wind's speed; its vector (direction x speed)
-                                                           // into pOut
+void Wind_SetPhysicsWind(f32 velocity, int direction);    // velocity: the speed, mph
+f32  Wind_GetPhysicsWindVelocity(f32* windVector);         // the wind's speed; its velocity (four floats)
+                                                           // into windVector unless that is NULL
 void Wind_InitForHole(void);
 void Wind_vInitModule(void);
 void Wind_vCloseModule(void);
-int  Wind_GetPhysicsDirection(void);
+int  Wind_GetPhysicsDirection(void);                       // 0..7
 f32  Wind_GetPhysicsSpeed(void);
-void Wind_GetDirection(f32* pOut);
+void Wind_GetDirection(f32* dir);                          // a unit vector, four floats
 void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos);   // turns the pair (*pA, *pB) by an angle
 void Physics_SetSpin(Ball* pBall, f32 fX, f32 fY);
 int  Physics_GetGreenSpeedType(void);

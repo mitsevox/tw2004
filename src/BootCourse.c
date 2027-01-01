@@ -8,7 +8,7 @@
 #include "engine.h"
 
 // Per start (lbl_80281F90 cycles 0..3): the course, the hole, and the two players' golfers.
-const s32 lbl_80183A98[4] = {5, 17, 19, 15};
+const s32 lbl_80183A98[4] = {5, 17, 19, COURSE_SAINTANDREWS};
 const s32 lbl_80183AA8[4] = {17, 17, 17, 17};
 const s32 lbl_80183AB8[4] = {0, 12, 9, 1};
 const s32 lbl_80183AC8[4] = {4, 15, 27, 7};
