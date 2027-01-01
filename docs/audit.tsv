@@ -105,7 +105,7 @@ GoObjShadow.c	open
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
 GoRenderSurface.c	open		
-GoShaderObjectCommon_MorphAnimManager_Gc.c	open		
+GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
 GoShaderObjectCommon_TexAnimManager_Gc.c	open		
 GoShaderObjectContainer_OBFData_Gc.c	open		
@@ -160,7 +160,7 @@ PsBallFx.c	open
 PsMgr.c	open		
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	open		
-SKA.c	open		
+SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
