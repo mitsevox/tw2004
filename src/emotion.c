@@ -30,7 +30,7 @@ int fn_8006AA9C(int nPlayer) {
 
 // Records how a shot turned out. The mode is asked about the shot with the hole's stroke count
 // one lower; if it says so and the ball is in the cup, the outcome becomes 2.
-void fn_8006AAB4(int nPlayer, int nResult) {
+void Emotion_SetAnimationType(int nPlayer, int nResult) {
     gPlayers[nPlayer].nStrokes[gpGame->nCurHole]--;
     if (gpGame->pfnIsPuttForWin(nPlayer) && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) {
         nResult = 2;
@@ -82,7 +82,7 @@ void fn_8006AAB4(int nPlayer, int nResult) {
     }
 }
 
-void fn_8006ACE0(int nPlayer, int nResult) {
+void Emotion_SetPredictedAnimationType(int nPlayer, int nResult) {
     gPlayerEmotions[nPlayer].nPredictedAnimationType = nResult;
 }
 

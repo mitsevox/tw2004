@@ -1023,14 +1023,14 @@ void GM_CheckForShotChanges(int nPlayer) {
     }
 }
 
-// Every frame after a holed ball (and a conceded one) until the turn ends. After a tap-in the
-// turn ends once the view has faded out (colour fade held, state 4). While a UI message is queued
+// Every frame after a holed ball (and a conceded one) until the turn ends. After a tap-in the turn
+// ends once the view has faded out (colour fade held, state 4). While a UI message is queued
 // nothing else happens. With no post-shot display holding the player: faded out ends the turn; not
-// fading starts a fade to half black. While one holds, a human (fn_8002E8B4) on one screen may take
-// a mulligan (button 25; not in a replay or after a tap-in) or watch the replay (button
+// fading starts a fade to half black. While one holds, a human (PLR_IsHumanPlayer) on one screen
+// may take a mulligan (button 25; not in a replay or after a tap-in) or watch the replay (button
 // 24, when one was recorded, the mode allows it, the hole was not conceded and the UI flag
-// GUI_IsAwardUIAnimating reads is clear), and button 0 moves the display on (in split screen too); for a CPU,
-// button 0 on any pad does.
+// GUI_IsAwardUIAnimating reads is clear), and button 0 moves the display on (in split screen too);
+// for a CPU, button 0 on any pad does.
 void GM_DoPostShotInHoleUI(int nPlayer) {
     View* pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     f32   vOffset[4] = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -1056,7 +1056,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
         CameraController_FadeOut(pView, gpCamTuning->fFadeTime, vOffset);
         return;
     }
-    if (fn_8002E8B4(nPlayer) && gSession.nSplitScreen == 0) {
+    if (PLR_IsHumanPlayer(nPlayer) && gSession.nSplitScreen == 0) {
         if (gSession.bReplay == 0
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x19, 0)) &&
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
@@ -1079,7 +1079,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             && !OnlineGolf_bIsOnlineGame()) {
             GUI_AdvancePostShotUI(nPlayer);
         }
-    } else if (fn_8002E8B4(nPlayer)) {
+    } else if (PLR_IsHumanPlayer(nPlayer)) {
         if (!OnlineGolf_bIsOnlineGame()
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0, 0))) {
             GUI_AdvancePostShotUI(nPlayer);
@@ -1094,10 +1094,10 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 // Pebble Beach's 18th (SESSION_DEMO_STAGED), when GM_IsValidPostShotGameType says no, or for a
 // ball picked up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (bPlanReady)
-// goes on (yes, after fn_8006AAB4 records the shot again). Then yes with bPlanReady; no while
-// animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a replay
-// does what the shot did the first time (REPLAYFLAG_REMOVE_BALL); otherwise one time in 10 two or
-// more under par, else one in 4.
+// goes on (yes, after Emotion_SetAnimationType records the shot again). Then yes with bPlanReady;
+// no while animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green;
+// a replay does what the shot did the first time (REPLAYFLAG_REMOVE_BALL); otherwise one time in 10
+// two or more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         return 0;
@@ -1113,7 +1113,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
         if (!gpGame->pfnIsPuttForWin(nPlayer)) {
             gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
             if (gPlayers[nPlayer].bPlanReady) {
-                fn_8006AAB4(nPlayer, 1);
+                Emotion_SetAnimationType(nPlayer, 1);
                 return 1;
             }
             return 0;

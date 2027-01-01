@@ -463,7 +463,7 @@ void GameEffects_EndGameBreaker(int nPlayer) {
         case GB_PREDICTED:
             EVENT_Trigger(gGameEffects.nPlayer, 0x40, 0, -1);
             if (gGameEffects.bPostGBLine) {
-                Gaud_StartRegularComment(gGameEffects.nPostGBLine, 0);
+                Gaud_StartRegularComment(gGameEffects.nPostGBLine, COMMENT_PLAY_NEXT);
                 gGameEffects.bPostGBLine = 0;
             }
             Gaud_InitCrowdReactionSound(3, 1);
@@ -472,13 +472,13 @@ void GameEffects_EndGameBreaker(int nPlayer) {
             EVENT_Trigger(gGameEffects.nPlayer, 0x3E, 0, -1);
             if (GameEffects_ScriptedGBDidIt(&gPlayers[gGameEffects.nPlayer].ball, gGameEffects.nPlayer, 0)) {
                 if (gGameEffects.bPostGBLine) {
-                    Gaud_StartRegularComment(gGameEffects.nPostGBLine, 0);
+                    Gaud_StartRegularComment(gGameEffects.nPostGBLine, COMMENT_PLAY_NEXT);
                     gGameEffects.bPostGBLine = 0;
                 }
                 Gaud_InitCrowdReactionSound(3, 1);
             } else {
                 if (gGameEffects.bPostGBNegLine) {
-                    Gaud_StartRegularComment(gGameEffects.nPostGBNegLine, 0);
+                    Gaud_StartRegularComment(gGameEffects.nPostGBNegLine, COMMENT_PLAY_NEXT);
                 }
                 Gaud_InitCrowdReactionSound(gGameEffects.nPostGBCrowdLevel, 1);
                 gGameEffects.bPostGBCrowdLevel = 0;

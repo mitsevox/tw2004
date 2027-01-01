@@ -1318,10 +1318,10 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Mem_cpy(&gPlayers[nPlayer].ballBefore, &gPlayers[nPlayer].ball, sizeof(Ball));
     Emotion_UpdatePlayerEmotion(nPlayer);
-    SitDev_QueueEvent(nPlayer, 0, 0x21);
+    SitDev_QueueEvent(nPlayer, 0, SITDEV_EVENT_SHOT_OVER);
     lbl_80281E12 = 1;
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
-        fn_8006AAB4(nPlayer, 2);
+        Emotion_SetAnimationType(nPlayer, 2);
     }
 }
 
@@ -1401,7 +1401,7 @@ static void STATEFUNC_ShowYardageInit(int nPlayer) {
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Mem_cpy(&gPlayers[nPlayer].ballBefore, &gPlayers[nPlayer].ball, sizeof(Ball));
     Emotion_UpdatePlayerEmotion(nPlayer);
-    SitDev_QueueEvent(nPlayer, 0, 0x21);
+    SitDev_QueueEvent(nPlayer, 0, SITDEV_EVENT_SHOT_OVER);
     lbl_80281E13 = 1;
 }
 

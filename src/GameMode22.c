@@ -697,20 +697,20 @@ static void GameMode22_ScoreShot(int nPlayer) {
         nMsgs = 0;
         if (nPlayer > 1) {
             if (nPlayer == gGameMode22.nWinner) {
-                GameMode26_StartComment(2, 0);
+                GameMode26_StartComment(2, COMMENT_PLAY_NEXT);
             } else {
-                GameMode26_StartComment(1, 0);
+                GameMode26_StartComment(1, COMMENT_PLAY_NEXT);
             }
         } else if (gGameMode22.nWinner == 0) {
-            GameMode26_StartComment(3, 0);
+            GameMode26_StartComment(3, COMMENT_PLAY_NEXT);
         } else if (gGameMode22.nWinner == 1) {
-            GameMode26_StartComment(4, 0);
+            GameMode26_StartComment(4, COMMENT_PLAY_NEXT);
         } else {
-            GameMode26_StartComment(1, 0);
+            GameMode26_StartComment(1, COMMENT_PLAY_NEXT);
         }
     }
     if (nMsgs > 0 && gGameMode22.nWinner == PLAYER_NONE) {
-        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], 0);
+        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], COMMENT_PLAY_NEXT);
     }
 }
 

@@ -168,7 +168,7 @@ static void GameMode26_UpdateFrame(void) {
         gGameMode26WinnerCountdown--;
     }
     if (!gGameMode26IntroSaid) {
-        GameMode26_StartComment(0, 0);
+        GameMode26_StartComment(0, COMMENT_PLAY_NEXT);
         gGameMode26IntroSaid = 1;
     }
 }
@@ -446,17 +446,17 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         nMsgs = 0;
         nPick = Misc_RandFunc(RANDOM_PRESENTATION) % 3;
         if (nPick == 0) {
-            GameMode26_StartComment(1, 0);
+            GameMode26_StartComment(1, COMMENT_PLAY_NEXT);
         } else if (nPick == 1) {
-            GameMode26_StartComment(2, 0);
+            GameMode26_StartComment(2, COMMENT_PLAY_NEXT);
         } else if (nPlayer == 0) {
-            GameMode26_StartComment(3, 0);
+            GameMode26_StartComment(3, COMMENT_PLAY_NEXT);
         } else {
-            GameMode26_StartComment(4, 0);
+            GameMode26_StartComment(4, COMMENT_PLAY_NEXT);
         }
     }
     if (nMsgs > 0 && gGameMode26Winner == PLAYER_NONE) {
-        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], 0);
+        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], COMMENT_PLAY_NEXT);
     }
 }
 
@@ -554,8 +554,8 @@ void GameMode26_BallBounceSound(int nPlayer) {
     }
 }
 
-// Plays line nLine of commentary playlist 8, the long-drive contests' lines (Gaud_StartComment; a
-// is passed on, 0 from every caller). GameMode22_ScoreShot uses it too.
+// Plays line nLine of commentary playlist 8, the long-drive contests' lines; a is its play mode
+// (TCommentPlayMode). GameMode22_ScoreShot uses it too.
 void GameMode26_StartComment(s32 nLine, s32 a) {
     Gaud_StartComment(8, nLine, a);
 }

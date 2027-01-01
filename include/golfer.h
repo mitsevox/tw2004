@@ -983,7 +983,8 @@ extern f32          gPlaceBallMarkerColor[4];   // RGBA: the placement marker's 
 // A player's emotion state (0x24 bytes, one per player at gPlayerEmotions): what the golfer feels
 // about the last shot, which picks his reaction.
 typedef struct PlayerEmotion {
-    s32  nEmotionType;          // 0x00  0 or 1 from the shot's outcome (fn_8006AAB4), 2 on the green
+    s32  nEmotionType;          // 0x00  0 or 1 from the shot's outcome (Emotion_SetAnimationType), 2 on the
+                                //       green
     s32  nEmotionStrength;      // 0x04  0..3 from the shot's outcome
     s32  nAnimationType;        // 0x08  the reaction animation for the shot's outcome
     s32  nPredictedType;        // 0x0C  } the same three as predicted while the ball is moving
@@ -1097,7 +1098,7 @@ void SW_vCloseSpinWindow(int nPlayer);
 f32  Vec4_LengthSqClamped(f32* pV);
 u8   Player_IsHoledNotState23(int nPlayer);
 u8   Team_IsAllCPU(int nTeam);
-u8   fn_8002E8B4(int nPlayer);
+u8   PLR_IsHumanPlayer(int nPlayer);
 u8   Bag_AddClub(int nPlayer, int nBit);
 u8   Bag_RemoveClub(int nPlayer, int nBit);
 u8   Bag_HasClub(int nPlayer, int nBit);

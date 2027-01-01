@@ -589,14 +589,14 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
 static void SpeedGolf_CountdownUpdate(int nPlayer) {
     gPlayers[nPlayer].nSGTimer--;
     if (gPlayers[nPlayer].nSGTimer == 59 && nPlayer == 0) {
-        SpeedGolf_StartComment(0x27, 2);
+        SpeedGolf_StartComment(0x27, COMMENT_PLAY_NOW);
     }
     if (gPlayers[nPlayer].nSGTimer <= 0) {
         if (gPlayers[nPlayer].nSGFlags & 2) {
             if (nPlayer == 0) {
                 SpeedGolf_ShowGo();
                 GameModeSkillZoneTimed_SetHudClock(2);
-                SpeedGolf_StartComment(0x26, 2);
+                SpeedGolf_StartComment(0x26, COMMENT_PLAY_NOW);
                 EVENT_Trigger(nPlayer, 0x45, 0, 0);
             }
             gPlayers[nPlayer].nSGTimer = 44;
@@ -648,7 +648,7 @@ static void SpeedGolf_PlayEventComment(int nEvent) {
     if (nEvent >= 37 || nSound == 0xFFFF) {
         return;
     }
-    SpeedGolf_StartComment(nSound, 1);
+    SpeedGolf_StartComment(nSound, COMMENT_PLAY_IF_IDLE);
 }
 
 // Mode 7's scoring: player nPlayer gets event nEvent (gSpeedGolfEvents): its flag is or'd into
