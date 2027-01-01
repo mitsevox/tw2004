@@ -345,7 +345,7 @@ order	area	file	task	scope	state
 340	EA UI Studio library	UISStack.c	chunk 1/1	_UISPatchFncPC .. UISStackProcess	open
 341	EA UI Studio library	UISStack.c	whole-file review	the whole file	open
 342	Front end and UI	uiTransform.c	pass	the whole file	done
-343	Front end and UI	FEObject.c	pass	the whole file	open
+343	Front end and UI	FEObject.c	pass	the whole file	done
 344	Front end and UI	uiObject.c	pass	the whole file	open
 345	Front end and UI	uiPicture.c	pass	the whole file	done
 346	Front end and UI	StartupMessages.c	pass	the whole file	done
