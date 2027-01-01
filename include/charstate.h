@@ -117,11 +117,12 @@ LAYOUT_ASSERT(SkinChannel, 0x10);
 #define SKINCHANNEL_SKIN_MATRICES  (SKINCHANNEL_OVERRIDE | SKINCHANNEL_MATRICES)
                                             // it stands for the skin's matrices
 
-// A drawing pass of a geom: how many of the channels each draw lists are this pass's.
+// A drawing pass of a geom.
 typedef struct SkinPass {
     s8   nUnread;               // 0x0
-    s8   nChannels;             // 0x1  how many of a draw's channels this pass uses
+    s8   nChannels;             // 0x1  how many channels it draws from
 } SkinPass;
+LAYOUT_ASSERT(SkinPass, 2);
 
 // The passes a geom is drawn in, one material each.
 typedef struct SkinPassList {
@@ -446,6 +447,7 @@ typedef struct HwsDrawState {
     SkinChannelRefs* pOtherRefs;    // 0x4C  the second; not read
     s32  nUnread;               // 0x50  cleared by HwsRender_End
 } HwsDrawState;
+LAYOUT_ASSERT(HwsDrawState, 0x54);
 
 // The GameCube skin renderer's state (hwsRender_Gc.c).
 typedef struct HwsRenderState {
@@ -456,8 +458,6 @@ typedef struct HwsRenderState {
     HwsDrawState draw;          // 0x10
 } HwsRenderState;
 LAYOUT_ASSERT(HwsRenderState, 0x64);
-
-extern f32 gHwsTexMtx[3][4];        // the texture matrix HwsRender_DrawGeom loads for a textured pass
 
 // The sliders of CharSliders.c. A slider's value runs 0..1. It scales bones and weights the skin's
 // morph targets, each over a range of the value.
@@ -562,15 +562,16 @@ typedef struct SkinIter {
                                 //      gSkinOptionChannelIterFuncs
     u8   bValid;                // 0x4  0: past the end
     u8   unk5[3];
-    SkinChannel* pCur;          // 0x8  the channel it is at (a SkinGeom with gSkinGeomIterFuncs)
+    void* pCur;                 // 0x8  the SkinChannel it is at (the SkinGeom with gSkinGeomIterFuncs)
     s32  nCur;                  // 0xC  and its number
 } SkinIter;
+LAYOUT_ASSERT(SkinIter, 0x10);
 
-// Goes over the channels of a geom's first draw, in every pass (SkinChannelIter_Init).
+// Goes over the channels a geom lists (SkinChannelIter_Init).
 typedef struct SkinChannelIter {
     SkinIter iter;              // 0x00
     SkinDesc* pDesc;            // 0x10
-    SkinGeom* pEntry;           // 0x14
+    SkinGeom* pGeom;            // 0x14
     s32  nCount;                // 0x18  the channels of its passes added up (1 without a pass list)
     s32  nStep;                 // 0x1C  -1 before the first step
 } SkinChannelIter;
@@ -587,6 +588,7 @@ typedef struct SkinOptionIter {
                                 //       it goes over geoms)
     SkinChannelIter channelIter;    // 0x20  what pChannelIter points at
 } SkinOptionIter;
+LAYOUT_ASSERT(SkinOptionIter, 0x40);
 
 // hwsBurn.c's state for one SkinDesc (HwsBurn_Create makes it, HwsBurn_Destroy frees it): what the
 // burnt description keeps of each of its arrays, as a bit per entry, a list of the kept entries
@@ -636,6 +638,7 @@ typedef struct SkinIterArgs {
     SkinDesc* pDesc;            // 0x0
     s32  nEntry;                // 0x4
 } SkinIterArgs;
+LAYOUT_ASSERT(SkinIterArgs, 8);
 
 // An entry of the lists SkinPart_ListChosenTextures and SkinPart_ListAllTextures build: each name code once.
 typedef struct SkinListEntry {
@@ -815,7 +818,7 @@ u8    HwsRender_IsGrassAllowed(void);           // may the grass be drawn with t
 u8    HwsRender_IsMorphAnimAllowed(void);       // and the morph animations
 void  HwsRender_InitHole(void);
 void  HwsRender_ShutdownHole(void);
-void  HwsRender_AllocVertexBuffer(int bSplitScreen);
+void  HwsRender_AllocVertexBuffer(int bLarge);
 void  HwsRender_FreeVertexBuffer(void);
 void  HwsRender_Begin(int nUnused);             // around drawing a skin, with the next three
 void  HwsRender_End(void);

@@ -590,7 +590,7 @@ void SkinPart_FreeChoices(Skin* pSkin) {
 // The bytes option n (a SkinDesc.pOptions entry) needs for its channels with SKINCHANNEL_SKIN_MATRICES
 // (SkinChannel.nSize added up).
 static s32 SkinPart_GetOptionSize(SkinDesc* pDesc, int n) {
-    u8 aBuf[0x48];
+    SkinOptionIter iterBuf;
     SkinIterArgs args;
     SkinIter* pIter;
     SkinChannel* pChannel;
@@ -598,7 +598,7 @@ static s32 SkinPart_GetOptionSize(SkinDesc* pDesc, int n) {
 
     args.pDesc = pDesc;
     args.nEntry = n;
-    pIter = SkinOptionChannelIter_Init(aBuf, &args);
+    pIter = SkinOptionChannelIter_Init(&iterBuf, &args);
     nBytes = 0;
     for (; SkinIter_IsValid(pIter); SkinIter_Next(pIter)) {
         pChannel = SkinIter_GetChannel(pIter);
@@ -684,7 +684,7 @@ static void SkinPart_MarkChannelMatrices(Skin* pSkin, SkinChannel* pChannel) {
 // aMatrixListBits) and, for its channels with SKINCHANNEL_VERTICES and SKINCHANNEL_POSITIONS, their
 // matrices in aMatrixBits. Nothing for n out of range.
 static void SkinPart_MarkOption(Skin* pSkin, int n) {
-    u8 aBuf[0x38];              // the iterator's work space
+    SkinOptionIter iterBuf;
     SkinIterArgs args;
     SkinChannel* pChannel;
     SkinIter* pIter;
@@ -694,7 +694,7 @@ static void SkinPart_MarkOption(Skin* pSkin, int n) {
     if (n < 0 || n >= pDesc->nOptions) return;
     args.nEntry = n;
     args.pDesc = pDesc;
-    for (pIter = SkinOptionChannelIter_Init(aBuf, &args); SkinIter_IsValid(pIter); SkinIter_Next(pIter)) {
+    for (pIter = SkinOptionChannelIter_Init(&iterBuf, &args); SkinIter_IsValid(pIter); SkinIter_Next(pIter)) {
         pChannel = SkinIter_GetChannel(pIter);
         if ((pChannel->uFlags & SKINCHANNEL_SKIN_MATRICES) == SKINCHANNEL_SKIN_MATRICES) {
             n = SkinPart_GetMatrixListBit(pSkin, SkinIter_GetIndex(pIter));
