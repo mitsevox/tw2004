@@ -228,8 +228,8 @@ order	area	file	task	scope	state
 225	Save data	gbacable.c	chunk 2/2	fn_80123E34_Read .. Gba_UpdateLinkState	open
 226	Save data	gbacable.c	whole-file review	the whole file	open
 227	Save data	Common/Checksum/ChecksumCRC32.c	pass	the whole file	done
-228	Save data	TibExt.c	pass	the whole file	open
-228	Save data	SharedFileIOCallbacks.c	pass	the whole file	open
+228	Save data	TibExt.c	pass	the whole file	done
+228	Save data	SharedFileIOCallbacks.c	pass	the whole file	done
 229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	open
 230	Save data	EASB.c	pass	the whole file	open
 231	Save data	Common/TagFile/TagFile.c	pass	the whole file	open
