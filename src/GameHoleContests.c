@@ -23,22 +23,22 @@ f32  gHoleContestPlayerResult[NUM_PLAYER_SLOTS];
 s32  gHoleContestPlaceDistance[NUM_PLAYER_SLOTS];
 char gHoleContestPlaceName[NUM_PLAYER_SLOTS][14];
 
-s32  gHoleContestEverWon;               // like gHoleContestWon, but never cleared
+s32  gbHoleContestEverWon;              // like gbHoleContestWon, but never cleared
 PlayerNumber_t gHoleContestWinner;      // first place so far, or PLAYER_NONE
-u8   gHoleContestDecided;               // everyone has teed off on this hole's contest
-u8   gHoleContestWon;                   // since the contests were drawn: a contest had a first place, or
+u8   gbHoleContestDecided;              // everyone has teed off on this hole's contest
+u8   gbHoleContestWon;                  // since the contests were drawn: a contest had a first place, or
                                         // the hole in one was made
 
 static u8   HoleContest_RoundHasContests(void);
 static void HoleContest_DrawHoles(void);
 static void HoleContest_RankResults(void);
 
-static void HoleContest_NewRound(void) {
+static void HoleContest_InitForRound(void) {
     gHoleContestLongestDriveHole = -1;
     gHoleContestClosestToPinHole = -1;
     gHoleContestHoleInOneHole = -1;
-    gHoleContestWon = 0;
-    gHoleContestDecided = 0;
+    gbHoleContestWon = 0;
+    gbHoleContestDecided = 0;
     if (HoleContest_RoundHasContests()) {
         HoleContest_DrawHoles();
     }
@@ -146,7 +146,7 @@ u8 HoleContest_IsReadyToDecide(void) {
     u8 bDone;
 
     if (!HoleContest_IsLongestDriveHole() && !HoleContest_IsClosestToPinHole()) return 0;
-    if (gHoleContestDecided) return 0;
+    if (gbHoleContestDecided) return 0;
     bDone = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] == 0) {
@@ -172,10 +172,10 @@ void HoleContest_InitForHole(void) {
         strcpy(gHoleContestPlaceName[j], "");
         gHoleContestPlaceDistance[j] = 0;
     }
-    gHoleContestDecided = 0;
+    gbHoleContestDecided = 0;
     gHoleContestWinner = PLAYER_NONE;
     if (GM_OnFirstSelectedHole()) {
-        HoleContest_NewRound();
+        HoleContest_InitForRound();
     }
 }
 
@@ -206,8 +206,8 @@ void HoleContest_PlayerTookShot(int nPlayer) {
     if (HoleContest_IsHoleInOneHole()) {
         if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 && GM_CheckForBallInHole(nPlayer) &&
             !gPlayers[nPlayer].bUsedMulliganThisHole) {
-            gHoleContestWon = 1;
-            gHoleContestEverWon = 1;
+            gbHoleContestWon = 1;
+            gbHoleContestEverWon = 1;
             Mem_set(&money, 0, sizeof(money));
             money.totalMoneyThisCourse = HOLECONTEST_HOLE_IN_ONE_PRIZE;
             money.totalBonusMoneyThisCourse = HOLECONTEST_HOLE_IN_ONE_PRIZE;
@@ -222,7 +222,8 @@ void HoleContest_PlayerTookShot(int nPlayer) {
 }
 
 // Fills the result table, best first, with the players who have no result after the rest. A CPU golfer goes
-// by nickname, or by last name when it has none; a human by profile name.
+// by nickname, or by last name when it has none; a human by profile name, or "User n" with no profile
+// loaded.
 static void HoleContest_RankResults(void) {
     s32 nPlayerPlace[NUM_PLAYER_SLOTS];     // -1 until the player is in the table
     char szName[32];
@@ -359,8 +360,8 @@ static void HoleContest_RankResults(void) {
         }
     }
     if (gHoleContestWinner != PLAYER_NONE) {
-        gHoleContestWon = 1;
-        gHoleContestEverWon = 1;
+        gbHoleContestWon = 1;
+        gbHoleContestEverWon = 1;
     }
 }
 
@@ -373,20 +374,20 @@ s32 HoleContest_GetPlaceDistance(int nPlace) {
 }
 
 u8 HoleContest_IsWonThisRound(void) {
-    return gHoleContestWon;
+    return gbHoleContestWon;
 }
 
-s32 HoleContest_WasEverWon(void) {
-    return gHoleContestEverWon;
+s32 HoleContest_HasBeenWon(void) {
+    return gbHoleContestEverWon;
 }
 
 // Closes the hole's contest and pays its winner, if it has one.
 void HoleContest_PayWinner(void) {
     CourseMoneyTracking money;
 
-    gHoleContestDecided = 1;
+    gbHoleContestDecided = 1;
     if (gHoleContestWinner == PLAYER_NONE) return;
-    if (!gHoleContestWon) return;
+    if (!gbHoleContestWon) return;
     Mem_set(&money, 0, sizeof(money));
     money.totalMoneyThisCourse = HOLECONTEST_PRIZE;
     money.totalBonusMoneyThisCourse = HOLECONTEST_PRIZE;
@@ -396,7 +397,7 @@ void HoleContest_PayWinner(void) {
 
 // Goes by where the winner's ball is now. A ball in the hole by a gimme counts as near the pin.
 s32 HoleContest_GetWinnerShotKind(void) {
-    if (gHoleContestWon) {
+    if (gbHoleContestWon) {
         if (gPlayers[gHoleContestWinner].ball.nLie == LIE_INCUP_e
             && !gPlayers[gHoleContestWinner].bPlanReady) {
             return HOLECONTEST_SHOT_HOLED;

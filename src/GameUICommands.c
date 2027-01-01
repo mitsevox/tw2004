@@ -2153,7 +2153,7 @@ static void GM_vIGMessage133_Return7(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Whether a hole contest was won, picked by pArgs[0] (command 134): 0 this round
-// (HoleContest_IsWonThisRound), 1 at any time since the game started (HoleContest_WasEverWon).
+// (HoleContest_IsWonThisRound), 1 at any time since the game started (HoleContest_HasBeenWon).
 // Another pArgs[0] leaves *pResult alone.
 static void GM_vGetHoleContestWon(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
@@ -2165,7 +2165,7 @@ static void GM_vGetHoleContestWon(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     case 1:
-        pResult->i = HoleContest_WasEverWon();
+        pResult->i = HoleContest_HasBeenWon();
         return;
     }
 }

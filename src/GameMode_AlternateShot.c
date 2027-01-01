@@ -379,8 +379,8 @@ static u8 GameModeAlternateShot_GoToPlayoff(u8 predict) {
 }
 
 // Scores the hole: the team that holed out in fewer strokes wins it, and a tie halves it. In this mode
-// nModePoints marks a hole won. The next tee shot is the second partner's after an odd-numbered hole
-// of the round (the 1st, 3rd...) and the first partner's after an even one.
+// nModePoints marks a hole won. The next tee shot goes by this hole's place among the 18, whichever of
+// them are played: the second partner's after the 1st, 3rd ... 17th, the first partner's after the others.
 static void GameModeAlternateShot_EndHole(void) {
     int currHole = Game_CurHoleIndex();
     if (GameModeAlternateShot_TeamDone(0) &&

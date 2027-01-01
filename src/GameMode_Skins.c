@@ -216,7 +216,7 @@ static u8 GameModeSkins_GameFinished(u8 predict) {
             GM_SetCurrentHole(Misc_RandFunc(RANDOM_GAME) % 18);
         }
         gpGame->bHoleSelected[Game_CurHoleIndex()] = 1;
-        // Every player's round starts again; the money won (nSkinsTotal) stays.
+        // Every player's scores are cleared; the money won (nSkinsTotal) stays.
         for (i = 0; i < gNumPlayersSetUp; i++) {
             for (j = 0; j < 18; j++) {
                 gPlayers[i].bFairwayHit[j] = gPlayers[i].bGreenInReg[j] = gPlayers[i].timetaken[j] =
@@ -277,7 +277,7 @@ static u8 GameModeSkins_GoToPlayoff(u8 predict) {
         GM_SetCurrentHole(Misc_RandFunc(RANDOM_GAME) % 18);
     }
     gpGame->bHoleSelected[Game_CurHoleIndex()] = 1;
-    // Every player's round starts again; the money won (nSkinsTotal) stays.
+    // Every player's scores are cleared; the money won (nSkinsTotal) stays.
     for (i = 0; i < gNumPlayersSetUp; i++) {
         for (j = 0; j < 18; j++) {
             PLAYER(i)->nStrokes[j] = 0;
@@ -338,9 +338,8 @@ static void GameModeSkins_EndHole(void) {
 }
 
 // Pays each human with an active profile the money of the skins they won, outside a Play Now challenge
-// that is not a ladder event. The message comes either way, but the money is paid only when the round
-// allows no mulligans. However many humans won skins, one game is counted as won. Player 0 also wins a
-// ladder event's prize for more skins money than every other player.
+// that is not a ladder event. However many humans won skins, one game is counted as won. Player 0 also
+// wins a ladder event's prize for more skins money than every other player.
 static void GameModeSkins_EndGame(void) {
     int i;
     int userID;
