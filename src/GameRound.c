@@ -299,7 +299,7 @@ void GM_ClearDataForNewGame(void) {
         }
     }
     for (i = 0; i < 18; i++) {
-        if (gSession.nPinSet == -1) {
+        if (gSession.nPinSet == PIN_SET_NONE) {
             gpGame->nPinSet[i] = 0;
         } else {
             gpGame->nPinSet[i] = gSession.nPinSet;

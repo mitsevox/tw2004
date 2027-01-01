@@ -146,7 +146,7 @@ typedef struct SaveImage {
     u8   aBanner[0x1800];       // 0x00040  from the 'MCB ' object
     u8   aIcon[0x800];          // 0x01840  from the 'MCI ' object
     u32  uFlags;                // 0x02040  MC_SAVE_* below
-    GameOptions options;        // 0x02044  gSession.options
+    GAME_OPTIONS_t options;     // 0x02044  gSession.options
     SaveRecords records;        // 0x020CC
     Replay aReplay[NUM_SAVE_REPLAYS];           // 0x06CF8  saved shots (gReplayData)
     SaveProfile aProfile[NUM_SAVE_PROFILES];    // 0x0B8C0

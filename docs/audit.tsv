@@ -13,7 +13,6 @@ CharSliders.c	open
 Code8002BBB0.c	open		
 Code8002C984.c	open		
 Code8002DB80.c	open		
-Code8002EE1C.c	open		
 Code80090940.c	open		
 Code8009B340.c	open		
 Code800B1AA8.c	open		
@@ -215,6 +214,7 @@ event.c	open
 fe_craputils.c	open		
 fe_stats.c	open		
 gbacable.c	open		
+globals.c	open		
 goballfx.c	open		
 gocamscripts.c	open		
 gomainloop.c	open		

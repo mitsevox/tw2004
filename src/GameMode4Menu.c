@@ -67,7 +67,7 @@ void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult) {
 
     sprintf(szStop, "%s / Tour Stop %d", gLadderRegionNames[nRegion], nStop);
     nGolfer = GameMode4_GetEventOpponent(gLadderMap.nEvent);
-    if (nGolfer <= 29) {
+    if (nGolfer <= FIRST_CREATED_GOLFER - 1) {
         LadderMenu_GetOpponentName(nGolfer, szOpponent);
     }
     nCourse = GameMode4_GetEventCourse(gLadderMap.nEvent);

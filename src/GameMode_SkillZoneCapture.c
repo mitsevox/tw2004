@@ -115,7 +115,7 @@ static void GameModeSkillZoneCapture_StartGamePreData(void) {
     gCaptureSavedWeather = gSession.options.nWeather;
     gCaptureSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_CALM;
     gCaptureFirstGolfer = Misc_RandFunc(RANDOM_GAME) & 1;
 }
 

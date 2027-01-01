@@ -73,7 +73,6 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (ma
 int  Game_GetCourse(void);
 int  Game_CurHoleIndex(void);           // 0..17 in the round (Golfer.c)
 int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (Golfer.c)
-void Session_SetNumPlayers(int n);      // Golfer.c
 
 // ---- the golfer state engine (StateGolfer.c) ----------------------------------------------------
 // Each player has a stack of golfer states (GolferState); the top one is the player's current

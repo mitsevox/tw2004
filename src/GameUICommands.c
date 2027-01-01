@@ -1260,14 +1260,14 @@ static void GM_vGetTipStat(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // One game option for the in-round menu, picked by pArgs[0] (command 71): 0 vibration
-// (options.aOptionFlags[0], which fn_8002EBA4 sets), 1 gimmes, 2 the effects level, 3 the commentary
-// level in the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.aOptionFlags[1], 5
-// aOnOffOptions[6], 6 aOnOffOptions[4], 7 the music level, 8 aOnOffOptions[1]. The on/off options
-// answer 0 or 1; another pArgs[0] leaves *pResult alone.
+// (options.bVibration, which Session_SetVibration sets), 1 gimmes, 2 the effects level, 3 the commentary
+// level in the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.bMenuOnlyOption1, 5
+// OPTION_NO_WINDY_TEE_PRESHOT, 6 OPTION_MENU_ONLY_4, 7 the music level, 8 OPTION_PUTTING_TIP. The
+// on/off options answer 0 or 1; another pArgs[0] leaves *pResult alone.
 static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
-        if (gSession.options.aOptionFlags[0] != 0) {
+        if (gSession.options.bVibration != 0) {
             pResult->i = 1;
             return;
         }
@@ -1281,10 +1281,10 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     case 2:
-        pResult->i = (s8)gSession.options.aSoundLevels[0];
+        pResult->i = (s8)gSession.options.nSfxVolume;
         return;
     case 3:
-        switch ((s8)gSession.options.aSoundLevels[4]) {
+        switch ((s8)gSession.options.nCommentaryVolume) {
         case 0:
             pResult->i = 2;
             return;
@@ -1306,31 +1306,31 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
         }
         break;
     case 4:
-        if (gSession.options.aOptionFlags[1] != 0) {
+        if (gSession.options.bMenuOnlyOption1 != 0) {
             pResult->i = 1;
             return;
         }
         pResult->i = 0;
         return;
     case 5:
-        if (gSession.options.aOnOffOptions[6] != 0) {
+        if (gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT] != 0) {
             pResult->i = 1;
             return;
         }
         pResult->i = 0;
         return;
     case 6:
-        if (gSession.options.aOnOffOptions[4] != 0) {
+        if (gSession.options.aOptionFlags[OPTION_MENU_ONLY_4] != 0) {
             pResult->i = 1;
             return;
         }
         pResult->i = 0;
         return;
     case 7:
-        pResult->i = (s8)gSession.options.aSoundLevels[1];
+        pResult->i = (s8)gSession.options.nMusicVolume;
         return;
     case 8:
-        if (gSession.options.aOnOffOptions[1] != 0) {
+        if (gSession.options.aOptionFlags[OPTION_PUTTING_TIP] != 0) {
             pResult->i = 1;
             return;
         }
@@ -1340,18 +1340,18 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Sets one game option from the in-round menu: pArgs[0] picks it, pArgs[1] is the value (command 72).
-// 0 vibration (fn_8002EBA4: on for all four controllers or off), 1 gimmes, 2 the effects level (and
+// 0 vibration (Session_SetVibration: on for all four controllers or off), 1 gimmes, 2 the effects level (and
 // the mixer, 0.2 x level), 3 the commentary level from the menu's 1..6 (1 is level 5, 2..6 are levels
-// 0..4; the mixer is set even for another value), 4 options.aOptionFlags[1], 5 the music level (stored
+// 0..4; the mixer is set even for another value), 4 options.bMenuOnlyOption1, 5 the music level (stored
 // only: the music volume is not set here). Past 4 the numbering is not GM_vGetOption's.
 static void GM_vSetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
         if (pArgs[1].i != 0) {
-            fn_8002EBA4((u8*)&gSession.options, 1);
+            Session_SetVibration(&gSession.options, 1);
             return;
         }
-        fn_8002EBA4((u8*)&gSession.options, 0);
+        Session_SetVibration(&gSession.options, 0);
         return;
     case 1:
         if (pArgs[1].i != 0) {
@@ -1361,41 +1361,41 @@ static void GM_vSetOption(MsgArg* pArgs, MsgArg* pResult) {
         gSession.options.bGimmes = 0;
         return;
     case 2:
-        gSession.options.aSoundLevels[0] = pArgs[1].i;
-        Gaud_SetSfxLevel(0.2f * (s8)gSession.options.aSoundLevels[0]);
+        gSession.options.nSfxVolume = pArgs[1].i;
+        Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
         return;
     case 3:
         switch (pArgs[1].i) {
         case 1:
-            gSession.options.aSoundLevels[4] = 5;
+            gSession.options.nCommentaryVolume = 5;
             break;
         case 2:
-            gSession.options.aSoundLevels[4] = 0;
+            gSession.options.nCommentaryVolume = 0;
             break;
         case 3:
-            gSession.options.aSoundLevels[4] = 1;
+            gSession.options.nCommentaryVolume = 1;
             break;
         case 4:
-            gSession.options.aSoundLevels[4] = 2;
+            gSession.options.nCommentaryVolume = 2;
             break;
         case 5:
-            gSession.options.aSoundLevels[4] = 3;
+            gSession.options.nCommentaryVolume = 3;
             break;
         case 6:
-            gSession.options.aSoundLevels[4] = 4;
+            gSession.options.nCommentaryVolume = 4;
             break;
         }
-        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.aSoundLevels[4]);
+        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.nCommentaryVolume);
         return;
     case 4:
         if (pArgs[1].i != 0) {
-            gSession.options.aOptionFlags[1] = 1;
+            gSession.options.bMenuOnlyOption1 = 1;
             return;
         }
-        gSession.options.aOptionFlags[1] = 0;
+        gSession.options.bMenuOnlyOption1 = 0;
         return;
     case 5:
-        gSession.options.aSoundLevels[1] = pArgs[1].i;
+        gSession.options.nMusicVolume = pArgs[1].i;
         return;
     }
 }
@@ -2860,10 +2860,10 @@ static void IG_vGetLocalUserIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 199: whether the putting tip is shown: on/off game option aOnOffOptions[1], which the menus
+// Command 199: whether the putting tip is shown: on/off game option OPTION_PUTTING_TIP, which the menus
 // set (FE_MessageTable.c GM_vSetPuttingTipOption).
 static void IG_vShow_Putting_Tip(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.options.aOnOffOptions[1] != 0) {
+    if (gSession.options.aOptionFlags[OPTION_PUTTING_TIP] != 0) {
         pResult->i = 1;
         return;
     }

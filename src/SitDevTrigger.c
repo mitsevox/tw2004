@@ -188,7 +188,7 @@ static u8 SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u
 }
 
 // Does one response, by its kind: 1 a line of regular commentary when commentary is on (options
-// aSoundLevels[4]): played unless the GameBreaker holds commentary back, and remembered as the last
+// nCommentaryVolume): played unless the GameBreaker holds commentary back, and remembered as the last
 // line (pLastResponse) either way; 11 a line of playlist 2 (play mode 0 for player 0, else 2) when
 // commentary is on and not held back; 10 a line kept for a GameBreaker that works, when commentary is
 // on; 7 a crowd reaction (Gaud_InitCrowdReactionSound), kept for the GameBreaker's end while it holds
@@ -200,7 +200,7 @@ static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent) 
     int nArg;
     switch (pDo->nKind) {
     case 1:
-        if (gSession.options.aSoundLevels[4]) {
+        if (gSession.options.nCommentaryVolume) {
             bNot30 = nEvent != 30;
             if (!GameEffects_SkipOtherCommentary()) {
                 Gaud_StartRegularComment((u16)pDo->nArgument, bNot30);
@@ -209,7 +209,7 @@ static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent) 
         }
         break;
     case 11:
-        if (gSession.options.aSoundLevels[4] && !GameEffects_SkipOtherCommentary()) {
+        if (gSession.options.nCommentaryVolume && !GameEffects_SkipOtherCommentary()) {
             u16 uSound = pDo->nArgument;
             nArg = 2;
             if (nPlayer == 0) {
@@ -219,7 +219,7 @@ static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent) 
         }
         break;
     case 10:
-        if (gSession.options.aSoundLevels[4]) {
+        if (gSession.options.nCommentaryVolume) {
             GameEffects_SetPostGBCommentary(pDo->nArgument);
         }
         break;

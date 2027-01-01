@@ -92,8 +92,8 @@ static void DynObj_LoadBallLogos(TStreamData* pObject) {
 
     pBank = TX_spDownloadData(pObject, NULL, -2);
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
-            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aProfile[i].nBallLogo]);
+        if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
+            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aCharacterStyles[i].nBallLogo]);
             SKA_PackName(&uSlot, gGolfBallLogoSlotNames[i]);
             TG_iFindTextureGroupAndTexture(uSlot, &pSlotBank, &pSlot);
             nLogo = TX_uiFindTextureIndexFromID(pBank, uLogo);
@@ -609,7 +609,7 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
         if (!DynObj_bDrawBall(i)) {
             continue;
         }
-        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
+        if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
             pLogoA = gpDynObjState->apBallLogoModel[i];
             pLogoB = gpDynObjState->apBallLogoSideModel[i];
         } else {

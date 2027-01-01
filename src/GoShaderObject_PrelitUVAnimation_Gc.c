@@ -299,7 +299,7 @@ static void SD_Shutdown_Empty(void) {
 // Starts the shader types: all of them for a round of golf, else only those
 // gSDShaderObjectTypeAlwaysInit marks.
 static void SD_InitShaderObjectTypes(void) {
-    Session* pSession = &gSession;
+    GAME_GLOBALS_t* pSession = &gSession;
     u8* pbAlways = gSDShaderObjectTypeAlwaysInit;
     int i;
 
@@ -313,7 +313,7 @@ static void SD_InitShaderObjectTypes(void) {
 
 // Shuts down the types SD_InitShaderObjectTypes started.
 static void SD_ShutdownShaderObjectTypes(void) {
-    Session* pSession = &gSession;
+    GAME_GLOBALS_t* pSession = &gSession;
     u8* pbAlways = gSDShaderObjectTypeAlwaysInit;
     int i;
 

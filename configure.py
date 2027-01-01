@@ -955,7 +955,7 @@ config.libs = [
             Object(Matching, "Code8002C984.c"),
             Object(Matching, "Golfer.c"),
             Object(Matching, "Code8002DB80.c"),
-            Object(Matching, "Code8002EE1C.c"),
+            Object(Matching, "globals.c"),
             Object(Matching, "GoRenderSurface.c"),
             Object(Matching, "LLPict_Gc.c"),
             Object(Matching, "GoTerrain.c"),

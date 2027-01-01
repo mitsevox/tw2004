@@ -1,5 +1,4 @@
-// Code8002DB80.c: the caddie's putt tip, the lucky shot, the golfer table, the players, bags and
-// options.
+// Code8002DB80.c: the caddie's putt tip, the lucky shot, the golfer table, the players and bags.
 
 #include "golfer.h"
 #include "endian.h"
@@ -490,79 +489,4 @@ static void Golfer_TableByteSwap(void) {
         pSrc = (u8*)&gGolferTable[i] + 0x98;
         BYTESWAP_SWAPDATA(&pSrc, (u8*)&gGolferTable[i] + 0x98, 0xA8, 8);
     }
-}
-
-// The 'rcrd' handler: the courses' records into the session.
-static void Session_OnRecordsLoaded(TStreamData* pObject) {
-    Mem_cpy(gSession.aCourseRecord, pObject->pData, pObject->uSize);
-    Circular_MemFreeFunc(pObject);
-}
-
-void Session_RegisterRecordsHandler(void) {
-    Stream_RegisterLoadChunkCallback('rcrd', Session_OnRecordsLoaded);
-}
-
-void Session_UnregisterRecordsHandler(void) {
-    Stream_UnregisterLoadChunkCallback('rcrd');
-}
-
-void fn_8002EBA4(u8* pObj, u8 nValue) {
-    int i;
-    pObj[7] = nValue;
-    for (i = 0; i < INPUT_NUM_PADS; i++) {
-        Input_vSetVibrationStatus(i, pObj[7]);
-    }
-}
-
-// The default game options. With session flag 0x4000 every EA Trax track is switched off but four
-// (abTrackOn[0][13], [0][15], [0][17] and [1][0]) and fn_8002EBA4 gets 0 instead of 1.
-void Options_SetDefaults(GameOptions* pOpt) {
-    int i, j;
-    pOpt->aSoundLevels[0]  = 4;
-    pOpt->aSoundLevels[1]  = 4;
-    pOpt->aSoundLevels[2]  = 5;
-    pOpt->aSoundLevels[3]  = 1;
-    pOpt->aSoundLevels[4]  = 4;
-    pOpt->aOptionFlags[1]    = 1;
-    pOpt->aOptionFlags[2]    = 1;
-    pOpt->bGimmes  = 1;
-    pOpt->bSkipCameras = 0;
-    pOpt->nWeather = WEATHER_OPTION_CHANGING;
-    pOpt->nWind    = 0;
-    pOpt->nMenuOnlyOption      = 0;
-    pOpt->nGreenSpeed = 1;
-    pOpt->nRough   = 1;
-    for (i = 0; i < 8; i++) {
-        pOpt->aOnOffOptions[i] = 1;
-    }
-    pOpt->bBoostEnabled = 1;
-    pOpt->bSpinEnabled  = 1;
-    pOpt->bEATraxOption = 0;
-    pOpt->nEATraxOption = 1;
-    for (i = 0; i < 4; i++) {
-        for (j = 0; j < 19; j++) {
-            pOpt->abTrackOn[i][j] = 1;
-        }
-    }
-    pOpt->abRowOn[0] = 1;
-    pOpt->abRowOn[1] = 0;
-    pOpt->abRowOn[2] = 1;
-    pOpt->abRowOn[3] = 0;
-    pOpt->bPuttingGrid = 0;
-    fn_8002EBA4((u8*)pOpt, 1);
-    if (gSession.uFlags & 0x4000) {
-        for (i = 0; i < 4; i++) {
-            for (j = 0; j < 19; j++) {
-                pOpt->abTrackOn[i][j] = 0;
-            }
-        }
-        pOpt->abRowOn[0]  = 1;
-        pOpt->abTrackOn[0][13] = 1;
-        pOpt->abTrackOn[0][15] = 1;
-        pOpt->abTrackOn[0][17] = 1;
-        pOpt->abTrackOn[1][0]  = 1;
-        fn_8002EBA4((u8*)pOpt, 0);
-    }
-    Physics_SetGreenSpeedByType(pOpt->nGreenSpeed);
-    Physics_SetRoughLengthByType(pOpt->nRough);
 }

@@ -298,7 +298,7 @@ void GUI_PauseMenuClosed(void) {
             }
             Gaud_StopComment();
         }
-        if ((s8)gSession.options.aSoundLevels[4] == 0) {
+        if ((s8)gSession.options.nCommentaryVolume == 0) {
             Gaud_StopComment();
         }
     }

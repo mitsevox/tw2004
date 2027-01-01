@@ -177,7 +177,7 @@ void SpeedGolf_Init(void) {
     gpGame->nCurrentRound = 0;
     gpGame->nScoringType = GM_SCORING_HOLES_WON;
     gSession.nSplitScreen = gSplitScreen;
-    Session_SetNumPlayers(1);
+    Session_SetNumberOfPlayers(1);
 }
 
 // The pfnShutdown of modes 6, 7 and 8 (the mode ends): golfer state 12 gets the normal ball-flight

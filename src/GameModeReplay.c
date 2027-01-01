@@ -85,11 +85,11 @@ static void GameModeReplay_StartGamePreData(void) {
     GM_SetCurrentCourse(gReplayData.nCourse);
     GM_SelectHoleSet(0);
     GM_SelectSingleHole(gReplayData.nHole);
-    Session_SetNumPlayers(1);
+    Session_SetNumberOfPlayers(1);
     gSession.bReplay = 1;
     // fake match: a no-op cast of &gSession; written plainly the address is scheduled
     // differently (96.9%)
-    ((Session*)&gSession)->options.nWeather = gReplayData.nWeather;
+    ((GAME_GLOBALS_t*)&gSession)->options.nWeather = gReplayData.nWeather;
     if (gReplayData.nWeather == WEATHER_OPTION_RAIN) {
         PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
     }

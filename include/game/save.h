@@ -265,7 +265,7 @@ typedef struct SaveProfile {
     u8   bActive;               // 0x00000  1: the slot holds a profile; payouts are scaled and
                                 //          awards given only then
     char szName[0x1C - 0x1];    // 0x00001  the profile's name, compared with the record holders'
-    u8   aGolferUnlocked[30];   // 0x0001C  per golfer (UserInfo_UnlockGolfer sets,
+    u8   aGolferUnlocked[FIRST_CREATED_GOLFER];   // 0x0001C  per golfer (UserInfo_UnlockGolfer sets,
                                 //          UserInfo_IsGolferAvailable tests)
     u8   aCourseUnlocked[23];   // 0x0003A  per course
     u8   aRewardUnlocked[0x64 - 0x51];  // 0x00051  per reward (UserInfo_UnlockReward sets); the
@@ -347,13 +347,14 @@ typedef struct SaveProfile {
                                 //          from FIRST_CREATED_GOLFER on are read here)
     u8   aUnread[0x54C2 - 0x54C0]; // 0x054C0
     // The created golfer kept in this slot (golfer FIRST_CREATED_GOLFER + the slot), copied into
-    // the session's PlayerProfile by Session_SetupProfiles (Code8002EE1C.c).
-    s8   nGolferGlove;          // 0x054C2  -> PlayerProfile.nGlove (front-end messages 264, 265)
+    // the session's TCharacterStyle by Session_SetCharacterStyle (globals.c).
+    s8   nGolferGlove;          // 0x054C2  -> TCharacterStyle.nGlove (front-end messages 264, 265)
     u8   unk54C3[5];
-    u64  aGolferNames[6];       // 0x054C8  -> PlayerProfile.aNames
-    s8   nGolferBallLogo;       // 0x054F8  -> PlayerProfile.nBallLogo; FE_CrAP_TryBallSwappingAsset stores a
-                                //          ball's index there (DynObj_GetGolfBallLogoIndex, -1: none)
-    u8   nGolferBallType;       // 0x054F9  -> PlayerProfile.nBallType
+    u64  aGolferNames[NUM_STYLE_NAMES];  // 0x054C8  -> TCharacterStyle.aUnreadNames
+    s8   nGolferBallLogo;       // 0x054F8  -> TCharacterStyle.nBallLogo; FE_CrAP_TryBallSwappingAsset
+                                //          stores a ball's index there (DynObj_GetGolfBallLogoIndex,
+                                //          -1: none)
+    u8   nGolferBallType;       // 0x054F9  -> TCharacterStyle.nUnreadBallType
     u8   unk54FA[0x5500 - 0x54FA];
     // The created golfer's look: the body's parts and sets (FE_CrAP_SaveBodySkinChoices), its six
     // other skins' (FE_CrAP_SaveClubSkinChoices), its sliders and its logos. char.c hands it to the
@@ -400,9 +401,9 @@ LAYOUT_ASSERT(SaveProfile, 0x10600);
 // to aLongDriveRecords (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
 typedef struct SaveRecords {
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0000
-    RecordEntry aAllTimeRecords[8][5];      // 0x41A0
-    RecordEntry aSkillZoneRecords[3][3][5]; // 0x44C0
-    RecordEntry aLongDriveRecords[5][2][5]; // 0x4844
+    GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x41A0
+    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x44C0
+    GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x4844
 } SaveRecords;
 LAYOUT_ASSERT(SaveRecords, 0x4C2C);
 

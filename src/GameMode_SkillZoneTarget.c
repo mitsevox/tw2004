@@ -105,7 +105,7 @@ static void GameModeSkillZoneTarget_StartGamePreData(void) {
     gTargetSavedWeather = gSession.options.nWeather;
     gTargetSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_CALM;
 }
 
 // Never a playoff: returns 0.

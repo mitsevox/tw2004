@@ -223,23 +223,23 @@ void PlayNow_StartChallenge(void) {
             gpGame->nPinSet[h] = gSession.nPinSet;
         }
     } else {
-        gSession.nPinSet = -1;
+        gSession.nPinSet = PIN_SET_NONE;
         for (h = 0; h < 18; h++) {
             gpGame->nPinSet[h] = 0;
         }
     }
     gNumPlayersSetUp = 1;
-    Session_SetNumPlayers(gChallengeList[gCurChallenge].nOpponents + 1);
+    Session_SetNumberOfPlayers(gChallengeList[gCurChallenge].nOpponents + 1);
     if (gChallengeList[gCurChallenge].nOpponents > 0) {
         Session_SetGolfer(gChallengeList[gCurChallenge].aOpponent[0], 1);
         gSession.nController[1] = CONTROLLER_CPU;
         gSession.nTeeSet[1] = gChallengeList[gCurChallenge].nTeeSet;
         gNumPlayersSetUp = 2;
         if (gSession.nGolfer[0] == gSession.nGolfer[1] &&
-            gSession.aProfile[0].nShirt == gSession.aProfile[1].nShirt) {
-            gSession.aProfile[1].nShirt++;
-            if (gSession.aProfile[1].nShirt >= 4) {
-                gSession.aProfile[1].nShirt = 0;
+            gSession.aCharacterStyles[0].nShirt == gSession.aCharacterStyles[1].nShirt) {
+            gSession.aCharacterStyles[1].nShirt++;
+            if (gSession.aCharacterStyles[1].nShirt >= NUM_SHIRTS) {
+                gSession.aCharacterStyles[1].nShirt = 0;
             }
         }
     }
@@ -249,10 +249,10 @@ void PlayNow_StartChallenge(void) {
         gSession.nTeeSet[2] = gChallengeList[gCurChallenge].nTeeSet;
         gNumPlayersSetUp = 3;
         if (gSession.nGolfer[0] == gSession.nGolfer[2] &&
-            gSession.aProfile[0].nShirt == gSession.aProfile[2].nShirt) {
-            gSession.aProfile[2].nShirt++;
-            if (gSession.aProfile[2].nShirt >= 4) {
-                gSession.aProfile[2].nShirt = 0;
+            gSession.aCharacterStyles[0].nShirt == gSession.aCharacterStyles[2].nShirt) {
+            gSession.aCharacterStyles[2].nShirt++;
+            if (gSession.aCharacterStyles[2].nShirt >= NUM_SHIRTS) {
+                gSession.aCharacterStyles[2].nShirt = 0;
             }
         }
     }
@@ -262,10 +262,10 @@ void PlayNow_StartChallenge(void) {
         gSession.nTeeSet[3] = gChallengeList[gCurChallenge].nTeeSet;
         gNumPlayersSetUp = 4;
         if (gSession.nGolfer[0] == gSession.nGolfer[3] &&
-            gSession.aProfile[0].nShirt == gSession.aProfile[3].nShirt) {
-            gSession.aProfile[3].nShirt++;
-            if (gSession.aProfile[3].nShirt >= 4) {
-                gSession.aProfile[3].nShirt = 0;
+            gSession.aCharacterStyles[0].nShirt == gSession.aCharacterStyles[3].nShirt) {
+            gSession.aCharacterStyles[3].nShirt++;
+            if (gSession.aCharacterStyles[3].nShirt >= NUM_SHIRTS) {
+                gSession.aCharacterStyles[3].nShirt = 0;
             }
         }
     }

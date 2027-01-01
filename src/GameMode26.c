@@ -54,7 +54,7 @@ static u8   GameMode26_GetWinner(s32* pnWinner);
 // Game mode 26's setup (GM_SetModeType): its callbacks; no gimmes, mulligans, stroke limit,
 // GameBreakers (bAllowGameBreakers), flight speed buttons or in-flight replays
 // (bAllowSpeedSlowButtons, bAllowReplays), yardage or bumped obstructions; two players
-// (Session_SetNumPlayers), split screen as chosen (gSplitScreen; GM_SetSplitScreenForMode turns it
+// (Session_SetNumberOfPlayers), split screen as chosen (gSplitScreen; GM_SetSplitScreenForMode turns it
 // on for this mode). No longest drive yet, the 120-frame winner countdown and the intro comment
 // reset, and the per-player score sounds (400 / 800 / 1200) cleared. The winner is not reset here
 // (GameMode26_StartEvent, GameMode26_RestartHole).
@@ -105,7 +105,7 @@ void GameMode26_Init(void) {
     gGameMode26LongestPlayer = 5;
     gGameMode26WinnerCountdown = 120;
     gGameMode26IntroSaid = 0;
-    Session_SetNumPlayers(2);
+    Session_SetNumberOfPlayers(2);
     for (i = 0; i < 5; i++) {
         gGameMode26Reached1200[i] = 0;
         gGameMode26Reached800[i] = 0;
@@ -119,11 +119,11 @@ static void GameMode26_Shutdown(void) {
 
 // Starts a mode-26 event: from the menus (FE_MessageTable.c GM_vStartEventCheckDisc, as GameMode22_StartEvent
 // for mode 22) and, with session flag 0x4000, from GoEntry.c as the front end starts again. Both
-// players on tee set 0, options.nFairwaySpeed off, and no winner (gGameMode26Winner 5).
+// players on tee set 0, slow fairways, and no winner (gGameMode26Winner 5).
 void GameMode26_StartEvent(void) {
     gSession.nTeeSet[0] = 0;
     gSession.nTeeSet[1] = 0;
-    gSession.options.nFairwaySpeed = 0;
+    gSession.options.nFairwaySpeed = FAIRWAY_SPEED_SLOW;
     gGameMode26Winner = 5;
 }
 

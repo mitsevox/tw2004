@@ -1886,8 +1886,8 @@ void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                       
 void Gaud_StartComment(int nKind, int nMsg, int a);
 void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);
-void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x entries 0, 4
-void Gaud_SetCommentLevel(f32 f);                // } and 1 of options.aSoundLevels (FE_MessageTable.c)
+void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the
+void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_MessageTable.c)
 void Gaud_SetMusicLevel(f32 f);                // }
 void LLMath_CopyVec3(const f32* pSrc, f32* pDst); // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int nSound, int a);      // SitDevTrigger.c: Gaud_StartComment(0, nSound, a)

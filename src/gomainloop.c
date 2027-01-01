@@ -181,7 +181,7 @@ static void GO_vInitModules(void) {
     TG_vInitModule();
     TI_vInitModule();
     Legacy_Character_InitModule();
-    Session_StartRealTimeCounter();
+    Session_Init();
     uSeed = Misc_CreateRandomSeed();
     gSession.nSeed = uSeed;
     Misc_InitModule(uSeed);
@@ -293,7 +293,7 @@ void GO_vInitFE(void) {
     FEObj_InitModule();
     StreamManagerFrontend_StreamFiles();
     StreamManagerFrontend_UnregisterStreamClients();
-    Player_SetGolfer(0, 0, 0, 0, 0);
+    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
     nView = gPlayers[0].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_FRONT_END, 0, nView);
     STATEMAIN_Set(MAINSTATE_FRONTEND);
@@ -346,7 +346,7 @@ void GO_vInitIG(void) {
     DynTex_InitModule(0x6000);
     Shadow_Init(0);
     UI_vInitModule();
-    Session_SetupProfiles();
+    Session_SetCharacterStyle();
     Character_InitIG();
     Physics_InitModule();
     gpGOCamera = CA_spCreateCamera();
@@ -490,7 +490,7 @@ void GO_vInitStartup(void) {
     StreamManagerStartup_RegisterStreamClients();
     StreamManagerStartup_StreamFiles();
     StreamManagerStartup_UnregisterStreamClients();
-    Player_SetGolfer(0, 0, 0, 0, 0);
+    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
     GO_CreateScreenCopy(0, 0, 0, 4);
     PostFx_Init();
     nView = gPlayers[0].nView[0];

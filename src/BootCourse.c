@@ -13,7 +13,7 @@ const s32 lbl_80183AA8[4] = {17, 17, 17, 17};
 const s32 lbl_80183AB8[4] = {0, 12, 9, 1};
 const s32 lbl_80183AC8[4] = {4, 15, 27, 7};
 
-Session lbl_801DB8A0;           // the session as it was before DEMO_Start changed it
+GAME_GLOBALS_t lbl_801DB8A0;           // the session as it was before DEMO_Start changed it
 f32 lbl_80281F98;               // seconds counted
 u8  lbl_80281F94;               // the timer ran out
 s32 lbl_80281F90;               // which of the four set-ups the next start uses
@@ -23,7 +23,7 @@ s32 lbl_80281F90;               // which of the four set-ups the next start uses
 // game on a fixed course and hole per set-up instead, with a random pin.
 void DEMO_Start(void) {
     int n;
-    Mem_cpy(&lbl_801DB8A0, &gSession, sizeof(Session));
+    Mem_cpy(&lbl_801DB8A0, &gSession, sizeof(GAME_GLOBALS_t));
     gSession.bDemo = 1;
     gSession.nSplitScreen = 0;
     gSession.bEndLoop = 0;
@@ -34,11 +34,11 @@ void DEMO_Start(void) {
     gSession.nController[0] = 9;
     gSession.nGolfer[0] = lbl_80183AB8[lbl_80281F90];
     gSession.nTeeSet[0] = 2;
-    gSession.aProfile[0].nShirt = 0;
+    gSession.aCharacterStyles[0].nShirt = 0;
     gSession.nController[1] = 9;
     gSession.nGolfer[1] = lbl_80183AC8[lbl_80281F90];
     gSession.nTeeSet[1] = 2;
-    gSession.aProfile[0].nShirt = 0;
+    gSession.aCharacterStyles[0].nShirt = 0;
     gSession.options.nWeather = WEATHER_OPTION_CLEAR;
     GM_SetCurrentCourse(lbl_80183A98[lbl_80281F90]);
     GM_SelectHoleSet(0);
@@ -55,11 +55,11 @@ void DEMO_Start(void) {
         gSession.nNumPlayers = 1;
         gSession.nController[0] = 9;
         gSession.nTeeSet[0] = 2;
-        gSession.aProfile[0].nShirt = 0;
+        gSession.aCharacterStyles[0].nShirt = 0;
         switch (lbl_80281F90) {
         case 0:
         case 1:
-            gSession.nGolfer[0] = 1;
+            gSession.nGolfer[0] = GOLFER_SUPERTIGER_e;
             break;
         case 2:
             gSession.nGolfer[0] = 7;
@@ -68,7 +68,7 @@ void DEMO_Start(void) {
             gSession.nGolfer[0] = 29;
             break;
         default:
-            gSession.nGolfer[0] = 1;
+            gSession.nGolfer[0] = GOLFER_SUPERTIGER_e;
             break;
         }
         GM_SelectHoleSet(0);
@@ -122,7 +122,7 @@ void DEMO_Restore(void) {
     s32 n28;
     if (gSession.bDemo != 0) {
         n28 = gSession.nRoundsStarted;
-        Mem_cpy(&gSession, &lbl_801DB8A0, sizeof(Session));
+        Mem_cpy(&gSession, &lbl_801DB8A0, sizeof(GAME_GLOBALS_t));
         gSession.nRoundsStarted = n28;
     }
 }

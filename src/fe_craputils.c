@@ -127,10 +127,11 @@ u8 UserInfo_GetUserFlag(SaveProfile* pProfile, int nBit) {
     return BitArray_TestBit(pProfile->aUserFlags, nBit);
 }
 
-// 1 when golfer nGolfer can be played with save profile nProfile: one of the first 30 that the
-// profile has unlocked (aGolferUnlocked), or any golfer whose gGolferTable entry has bAvailable 1.
+// 1 when golfer nGolfer can be played with save profile nProfile: one below
+// FIRST_CREATED_GOLFER that the profile has unlocked (aGolferUnlocked), or any golfer whose
+// gGolferTable entry has bAvailable 1.
 u8 UserInfo_IsGolferAvailable(int nProfile, int nGolfer) {
-    if (nGolfer < 30) {
+    if (nGolfer < FIRST_CREATED_GOLFER) {
         if (gpSaveData[nProfile].aGolferUnlocked[nGolfer]) {
             return 1;
         }
