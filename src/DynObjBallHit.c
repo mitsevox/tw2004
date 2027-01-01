@@ -8,7 +8,7 @@
 static void   DynObj_Vec3Add(f32* pA, f32* pB, f32* pOut);
 static void   DynObj_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
-// Whether the ball can hit the object; every object can.
+// A further check on an object the ball is already in; it always answers yes.
 static u32 DynObj_CanBallHit(TObject* pObj, f32* pPos) {
     return 1;
 }

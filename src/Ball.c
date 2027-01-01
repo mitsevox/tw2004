@@ -1787,10 +1787,12 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
 
 // Whether the ball really hit the object DynObj_FindBallHit found: always, unless it is an animal
 // (DYNOBJ_TYPE_ANIMAL). An animal is missed while it still spins, when its bounding sphere's radius is
-// under 1 in, when pHit is further from the ball along the ground than the radius and 2 ft allow
-// (their squares added), and when the ball is more than 8 in from its center along z.
-// A hit pushes the ball out along z (normal +-z) to 8 in from the center, and a real ball sets the
-// animal spinning, faster the further off center and the harder it hit.
+// under 1 in, when the ball is more than 8 in from its center along z, and when the level distance
+// from pHit to the ball, squared, is not under the radius squared plus 2 ft squared.
+// For a hit animal it sets the hit point and normal (Physics_ProcessCollision moves the ball to that
+// point): the ball's own x and y, and along z 8 in from the center on the side away from the ball, the
+// normal pointing along z to the ball's side. A real ball also sets the animal spinning, faster the
+// further off center and the harder it hit.
 static u8 Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal) {
     DynObjAnimal* pAnimal = (DynObjAnimal*)pObj;
     f32 vCenter[4];
@@ -1824,9 +1826,10 @@ static u8 Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNor
     return 1;
 }
 
-// Did the ball hit a dynamic object between last tick and this one? DynObj_FindBallHit sweeps the
-// path, Physics_CheckAnimalHit and Physics_ProcessCollision decide; then event 0x27 and the bounce
-// off it as SURFACE_OBJECT. Returns 1 on a hit.
+// Did the ball hit a dynamic object this tick? DynObj_FindBallHit finds the object the ball is now in
+// (the one nearest where it was last tick, if several), Physics_CheckAnimalHit and
+// Physics_ProcessCollision decide; then event 0x27 and the bounce off it as SURFACE_OBJECT. Returns 1
+// on a hit.
 static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     f32          vHit[4];
     f32          vNormal[4];
