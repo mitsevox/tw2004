@@ -160,7 +160,7 @@ SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
-SitDevFile.c	open		
+SitDevFile.c	done	a0fae2f2	claude-review
 SitDevMisc.c	open		
 SitDevSignedValues.c	done	78bf4509	claude-review
 SitDevStateVector.c	open		

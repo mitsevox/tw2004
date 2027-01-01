@@ -214,7 +214,7 @@ order	area	file	task	scope	state
 211	Career	FE_Calendar.c	pass	the whole file	open
 212	Situation scripts and commentary	SitDevSignedValues.c	pass	the whole file	done
 213	Situation scripts and commentary	SitDevCommentaryZones.c	pass	the whole file	done
-214	Situation scripts and commentary	SitDevFile.c	pass	the whole file	open
+214	Situation scripts and commentary	SitDevFile.c	pass	the whole file	done
 215	Situation scripts and commentary	SitDevTrigger.c	pass	the whole file	open
 216	Situation scripts and commentary	SitDevMisc.c	pass	the whole file	open
 217	Situation scripts and commentary	event.c	chunk 1/2	EVENT_InitForGame .. EVENT_BallHitDelayed	open
