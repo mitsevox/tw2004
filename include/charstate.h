@@ -873,10 +873,8 @@ void  HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pOverride);
 void  HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n);
 SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 
-// SkinBurn.c: burns a skin (aParts and aList each end with -1).
-void  SkinBurn_BurnSkin(Skin* pSkin, s32* aParts, s32* aList);
-void  SkinBurn_CheckSignatureFile(void);
-extern s32* gBurnNewMtxBits;               // the new number of each matrix (SkinBurn_RenumberChannelMatrices)
+// SkinBurn.c: shrinks a skin to the look chosen for it.
+void  SkinBurn_BurnSkin(Skin* pSkin, s32* aAllVariantParts, s32* aKeptMorphs);
 
 // Bit n of a bit array of 32-bit words: test, set, clear.
 void  BitArray_FillArray(u32* aBits, u32 nBits);  // sets every bit of a bit array

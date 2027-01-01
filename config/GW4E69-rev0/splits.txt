@@ -1472,10 +1472,14 @@ GameMode22.c:
 	.sbss       start:0x80282580 end:0x802825A8
 	.sdata2     start:0x80284B28 end:0x80284B38
 
-SkinBurn.c:
-	.text       start:0x801270F0 end:0x80127D84
-	.data       start:0x80195500 end:0x80195520
+GoSignature.c:
+	.text       start:0x801270F0 end:0x80127140
+	.data       start:0x80195500 end:0x80195510
 	.sdata      start:0x802819A8 end:0x802819B0
+
+SkinBurn.c:
+	.text       start:0x80127140 end:0x80127D84
+	.data       start:0x80195510 end:0x80195520
 	.sbss       start:0x802825A8 end:0x802825B0
 	.sdata2     start:0x80284B38 end:0x80284B40
 
