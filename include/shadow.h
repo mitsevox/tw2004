@@ -53,7 +53,7 @@ extern u8*   gpShadowColors;    // the colours, four bytes a vertex
 extern f32*  gpShadowPositions; // the positions, three a vertex
 
 void Shadow_SetStrength(f32 f); // how dark the shadows are, 0..1
-void fn_800B26DC(void);
+void Shadow_InitTexture(void);
 void Shadow_Init(u8 bHigh);
 void Shadow_StartFrame(void);
 void Shadow_Shutdown(void);

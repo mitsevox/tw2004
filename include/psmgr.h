@@ -128,7 +128,7 @@ typedef struct PsBallFxState {
     f32* apPositions[1];        // 0x28  } freed by PsBallFx_CloseModule; PsBallFx_InitModule allocates 0x960,
     f32* apTexCoords[1];        // 0x2C  } 0x640 and 0x320 bytes: 200 vertices' positions (x, y, z),
     u8*  apColors[1];           // 0x30  } texture corners (0,0) (1,0) (0,1) (1,1) of 50 quads, colours
-    s32  aNextVerts[1];         // 0x34  } the next vertex (ring of 200); cleared by fn_800A2E68
+    s32  aNextVerts[1];         // 0x34  } the next vertex (ring of 200); cleared by PsBallFx_InitForHole
     s32  aNextIndices[1];       // 0x38  } the next index (ring of 600)
     s32  aOldestVerts[1];       // 0x3C  } the oldest vertex once the ring is full
     s32  aFirstIndices[1];      // 0x40  } the first index drawn
@@ -136,7 +136,8 @@ typedef struct PsBallFxState {
     TexBank*  pBank;            // 0x48  the "sandtrl" texture's bank (PsBallFx_InitModule)
     TexEntry* pTex;             // 0x4C  and the texture
     u16* apIndices[1];          // 0x50  the indices; freed by PsBallFx_CloseModule (0x4B0 bytes)
-    f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by fn_800A2E68
+    f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by
+                                //       PsBallFx_InitForHole
     f32  aLastDirections[1][4]; // 0x64  the direction it last went
     PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.nView[0]); fn_800A2FFC
     PsEmitter* pGrassSprinkleEmitter[(0x88 - 0x7C) / 4];    // 0x7C  one per view (Player.nView[0])
@@ -150,7 +151,7 @@ typedef struct PsBallFxEmit {
 } PsBallFxEmit;
 extern PsBallFxEmit gPsBallFxEffectEmitters[14][5];
 
-// Two vectors per course for emitters 0, 6 and 14 (fn_800A2E68); gPsBallFxWallabyCreekSandColors
+// Two vectors per course for emitters 0, 6 and 14 (PsBallFx_InitForHole); gPsBallFxWallabyCreekSandColors
 // replaces them on course 18 in some modes.
 extern f32 gPsBallFxSandColors[21][2][4];  // 21: NUM_COURSE_DATA (game.h)
 extern f32 gPsBallFxWallabyCreekSandColors[2][4];
@@ -172,7 +173,7 @@ void FstPart_DrawAll(struct Camera* pCamera);
 void fn_800A3D6C(f32* pPos, int nPlayer);
 void fn_800A3DF4(int nPlayer);
 
-void fn_800A2E68(void);
+void PsBallFx_InitForHole(void);
 void PsBallFx_InitModule(void);
 void PsBallFx_CloseModule(void);
 void fn_800A2FFC(int nPlayer, int bOn);
