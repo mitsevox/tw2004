@@ -68,7 +68,7 @@ GameModeFourBall.c	open
 GameModeMatch.c	open		
 GameModeReplay.c	open		
 GameModeStableford.c	open		
-GameModeStroke.c	open		
+GameMode_Stroke.c	open		
 GameMode_Practice.c	open		
 GameMode_SkillZoneBase.c	open		
 GameMode_SkillZoneCapture.c	open		

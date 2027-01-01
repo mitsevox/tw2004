@@ -60,7 +60,7 @@ static void GameModeSkins_StartGamePreData(void) {
 // every other player waits (19).
 static void GameModeSkins_SetupNextGolfer(void) {
     int i;
-    gCurrentPlayer = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);

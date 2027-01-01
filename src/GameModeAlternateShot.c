@@ -138,7 +138,7 @@ static int GameModeAlternateShot_TeamMatchWins(int nTeam) {
 // Whoever plays next (the mode's honors) gets ready, the others wait.
 static void GameModeAlternateShot_SetupNextGolfer(void) {
     int i;
-    gCurrentPlayer = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);

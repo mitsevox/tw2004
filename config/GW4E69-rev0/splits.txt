@@ -1260,7 +1260,7 @@ GameMode12.c:
 	.sbss       start:0x802823D8 end:0x802823E0
 	.sdata2     start:0x802847A8 end:0x802847E0
 
-GameModeStroke.c:
+GameMode_Stroke.c:
 	.text       start:0x800FF700 end:0x800FFF34
 	.rodata     start:0x80184DF0 end:0x80184E00
 	.sdata2     start:0x802847E0 end:0x802847E8

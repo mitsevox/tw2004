@@ -1104,7 +1104,7 @@ config.libs = [
             Object(Matching, "GameMode8.c"),
             Object(Matching, "GameModeStableford.c"),
             Object(Matching, "GameMode12.c"),
-            Object(Matching, "GameModeStroke.c"),
+            Object(Matching, "GameMode_Stroke.c"),
             Object(Matching, "GameMode11.c"),
             Object(Matching, "LadderedMode.c"),
             Object(Matching, "SitDevSignedValues.c"),

@@ -111,7 +111,7 @@ static s32 GameModeStableford_GetHonors(int nPlayer) {
             n = 0;
             for (nScore = nLow; nScore <= nHigh; nScore++) {
                 for (k = 0; k < gNumPlayersSetUp; k++) {
-                    AddIfScore(aSorted, &n, aOrder[k], h, nScore);
+                    GM_AddPlayerIfScore(aSorted, &n, aOrder[k], h, nScore);
                 }
             }
             for (i = 0; i < gNumPlayersSetUp; i++) {

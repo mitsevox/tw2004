@@ -739,7 +739,7 @@ void SpeedGolfPoints_Init(void);                 // mode 7
 void SpeedGolf_Init(void);                 // mode 8
 void GameModeStableford_Init(void);                 // mode 18 (GameModeStableford.c)
 void GameMode12_Init(void);                 // mode 12 (GameMode12.c)
-void GameModeStroke_Init(void);                 // mode 0 (GameModeStroke.c)
+void GameModeStroke_Init(void);                 // mode 0 (GameMode_Stroke.c)
 void Lessons_Init(void);                 // mode 11 (GameMode11.c)
 void GameMode4_Init(void);                 // mode 4 (LadderedMode.c)
 
@@ -966,16 +966,16 @@ void SpeedGolf_GetPrizeScores(s32* pLimit1000, s32* pLimit2500, s32* pLimit5000)
 s32  SpeedGolf_GetWinner(s32* pMoney);
 s32  SpeedGolf_GetRoundScore(char* szPlayer, s32* pSeconds, s32* pStrokes, s32* pScore);
 
-// GameModeStroke.c: stroke play (mode 0)
+// GameMode_Stroke.c: stroke play (mode 0)
 void GameModeStroke_SetupNextGolfer(void);
-s32  GameModeStroke_GetHonors(int nPlayer);          // who plays next (5: nobody)
-u8   GameModeStroke_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeStroke_GameFinished(u8 bCheck);
-u8   GameModeStroke_GoToPlayoff(u8 bCheck);            // stroke play has none
+s32  GameModeStroke_GetHonors(int ignore);
+u8   GameModeStroke_HoleFinished(int PlayerID, u8 predict);
+u8   GameModeStroke_GameFinished(u8 predict);
+u8   GameModeStroke_GoToPlayoff(u8 predict);
 
-// GetHonors' tee-order sort (GameModeStroke.c, GameModeStableford.c): appends nPlayer to aList
+// GetHonors' tee-order sort (GameMode_Stroke.c, GameModeStableford.c): appends nPlayer to aList
 // (*pnCount entries) if their score on hole nHole is nScore.
-static inline void AddIfScore(s32* aList, int* pnCount, int nPlayer, int nHole, s32 nScore) {
+static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, int nHole, s32 nScore) {
     if (gPlayers[nPlayer].nStrokes[nHole] == nScore) {
         aList[*pnCount] = nPlayer;
         (*pnCount)++;

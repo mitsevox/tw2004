@@ -318,7 +318,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 
 | Mode | File | Name | What it is |
 |---|---|---|---|
-| 0 | GameModeStroke.c | T6 | stroke play (modes 9, 12..17, 22, 23 reuse some of its callbacks) |
+| 0 | GameMode_Stroke.c | T6 | stroke play (modes 9, 12..17, 22, 23 reuse some of its callbacks) |
 | 1 | GameModeMatch.c | T6 | match play with sudden-death playoff |
 | 2 | GameMode_Skins.c | T6/T7 | skins |
 | 4 | LadderedMode.c | T05 | the 25-event ladder's matches |

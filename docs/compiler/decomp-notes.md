@@ -901,7 +901,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] An inline helper that reads a global itself, rather than being passed it,
   changes register choice** (GameMode11 `Lessons_Update`'s hint helper).
 - **[verified] An inline helper that takes a value by pointer changes register choice.** The
-  GetHonors sort append matched only as `static inline void AddIfScore(s32* aList, int* pnCount,
+  GetHonors sort append matched only as `static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount,
   ...) { if (...) { aList[*pnCount] = nPlayer; (*pnCount)++; } }` (Stableford `fn_800FE3FC`,
   Stroke `fn_800FF894`, 99.6% -> 100). GameMode12's used-up check likewise needed `s32* pPoints`
   copied into a local inside the helper. By value, or a plain append helper, stays at 99.6%.

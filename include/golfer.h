@@ -720,11 +720,12 @@ typedef struct GameState {
     void (*pfnShutdown)(void);  // 0x1CC  the mode ends
     void (*pfnSetupNextGolfer)(void);   // 0x1D0  the next turn: whose shot it is, once every golfer
                                 //        waits (GM_SetupGolfer_IfAllWaiting)
-    s32  (*pfnGetHonors)(int nPlayer);  // 0x1D4  who plays after nPlayer (5 = nobody)
-    u8   (*pfnHoleFinished)(int nPlayer, u8 bCheck);   // 0x1D8  the hole is over; bCheck 1 only asks
-                                //        (Gimme_Allowed)
-    u8   (*pfnGameFinished)(u8 bCheck);     // 0x1DC  the game is over
-    u8   (*pfnGoToPlayoff)(u8 bCheck);      // 0x1E0  whether a playoff starts; nothing in the game
+    s32  (*pfnGetHonors)(int ignore);   // 0x1D4  who plays next, leaving out player ignore
+                                //        (PLAYER_NONE: nobody left out, or nobody to play)
+    u8   (*pfnHoleFinished)(int PlayerID, u8 predict);  // 0x1D8  the hole is over; predict 1 only
+                                //        asks (Gimme_Allowed)
+    u8   (*pfnGameFinished)(u8 predict);    // 0x1DC  the game is over
+    u8   (*pfnGoToPlayoff)(u8 predict);     // 0x1E0  whether a playoff starts; nothing in the game
                                 //        calls the slot
     void (*pfnLoadHole)(void);  // 0x1E4  a hole starts (GM_InitForHole)
     void (*pfnEndHole)(void);   // 0x1E8  hole finished
@@ -907,6 +908,8 @@ extern u8           gNumPlayersSetUp;   // the players set up for the round (Gol
 
 // Player i by byte offset.
 #define PLAYER(i) ((Player*)((u8*)gPlayers + (i) * sizeof(Player)))
+#define PLAYER_NONE 5       // nobody, where a player number is expected (gpGame->pfnGetHonors)
+
 extern Session      gSession;
 extern GameState*   gpGame;
 

@@ -178,7 +178,7 @@ void GM_InitForHole(void) {
         GM_ClearHoleBonusStats(i);
     }
     gpGame->bNextHoleSet = 0;
-    gCurrentPlayer = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
     EVENT_Trigger(0xFF, 0, 0, -1);
     for (i = 0; i < 5; i++) {
         int j;              // fake match: j only steers the register choice
@@ -780,10 +780,10 @@ u8 GM_ShowPostShotCrowdFlyby(void) {
     return 0;
 }
 
-// Starts the hole's flyover: the mode's first player (GetHonors with 5, nobody before) is pushed
+// Starts the hole's flyover: the mode's first player (pfnGetHonors, nobody left out) is pushed
 // into the flyover state (GS_INITIAL_FLY_BY) and becomes the active player of their view.
 void GM_FlyByMode_Init(void) {
-    int n = gpGame->pfnGetHonors(5);
+    int n = gpGame->pfnGetHonors(PLAYER_NONE);
     GOLFERSTATE_Push(GS_INITIAL_FLY_BY, n);
     ViewController_SetActivePlayerNumber(gPlayers[n].nView[0], n);
 }

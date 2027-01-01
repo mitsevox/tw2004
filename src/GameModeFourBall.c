@@ -158,7 +158,7 @@ static int GameModeFourBall_TeamMatchWins(int nTeam) {
 // others wait (GS_WAIT). GameModeBestBall_SetupNextGolfer without its split-screen path.
 static void GameModeFourBall_SetupNextGolfer(void) {
     int i;
-    gCurrentPlayer = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
