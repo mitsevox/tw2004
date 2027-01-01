@@ -138,9 +138,9 @@ int GameModeAlternateShot_TeamMatchWins(int nTeam) {
 // Whoever plays next (the mode's honors) gets ready, the others wait.
 void GameModeAlternateShot_SetupNextGolfer(void) {
     int i;
-    lbl_80282278 = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i == lbl_80282278) {
+        if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
         } else {
             GOLFERSTATE_Set(GS_WAIT, i);
@@ -304,14 +304,14 @@ u8 GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck) {
             P(i)->nPutts[h] = 0;                    \
             P(i)->nModePoints[h] = 0;               \
             P(i)->nSkinsWon[h] = 0;                      \
-            P(i)->n290[h] = 0;                      \
+            P(i)->timetaken[h] = 0;                      \
             P(i)->bGreenInReg[h] = 0;                      \
             P(i)->bFairwayHit[h] = 0;                      \
         }                                           \
-        P(i)->n2D8 = 0;                             \
+        P(i)->playoffrelscore = 0;                             \
         P(i)->nLongestDrive = 0;                             \
         P(i)->nLongestPutt = 0;                             \
-        P(i)->n308 = 0;                             \
+        P(i)->roundEventFlag = 0;                             \
     }
 
 // Whether the match is over. In a playoff (gpGame->bInPlayoff): over once one team has won more
@@ -407,7 +407,7 @@ void GameModeAlternateShot_EndHole(void) {
 // 1 on a tie) wins by the difference in holes won. If both its players are human, each of them with
 // an active profile counts the game as won (EASBio) and, when the team's winnings
 // (GM_Earnings_GetStrokeWinningsTeam) are not 0, gets the prize message (queue 0, 0x6B), the money
-// (GM_Earnings_AwardMoney) and the money added to money.n14.
+// (GM_Earnings_AwardMoney) and the money added to money.matchPlayMoneyThisCourse.
 void GameModeAlternateShot_EndGame(void) {
     int nPrize;
     Player* p;
@@ -449,7 +449,7 @@ void GameModeAlternateShot_EndGame(void) {
                     if (nMoney) {
                         GUI_QueueMessage(0, 0x6B, nPrize, nProfile);
                         GM_Earnings_AwardMoney(i, nMoney, 0);
-                        p->money.n14 += nMoney;
+                        p->money.matchPlayMoneyThisCourse += nMoney;
                     }
                 }
             }

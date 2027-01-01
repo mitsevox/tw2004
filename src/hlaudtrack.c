@@ -21,7 +21,7 @@ void TrkRender3D(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
     f32 fPitch;
 
     ppVoice = pTrack->apVoices;
-    ppEnd = &pTrack->apVoices[pTrack->pTmpl->n2];
+    ppEnd = &pTrack->apVoices[pTrack->pTmpl->nChannels];
     fVolume = audfrac_Mul(pTrack->fDistAttn, fVolume);
     fPitch = audfrac_Mul(pSource->fPitch, pTrack->fPitch);
     params.flags.n = 0;
@@ -33,7 +33,7 @@ void TrkRender3D(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
         if (pVoice != NULL) {
             params.nVolume = audfrac_Mul(fVolume, pVoice->nVolume << 7);
             params.nPan = 64.0f * pSource->fPan + 64.0f;
-            params.n7 = 64.0f * pSource->fPanDepth + 64.0f;
+            params.nSPan = 64.0f * pSource->fPanDepth + 64.0f;
             Voc_Render(pVoice, &params);
         }
     }
@@ -50,7 +50,7 @@ void TrkRenderStereo(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
     s8 bRight;
     u8 nChannels;
 
-    nChannels = pTrack->pTmpl->n2;
+    nChannels = pTrack->pTmpl->nChannels;
     params.flags.n = 0;
     ppVoice = pTrack->apVoices;
     ppEnd = &pTrack->apVoices[nChannels];
@@ -64,7 +64,7 @@ void TrkRenderStereo(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
         if (pVoice != NULL) {
             params.nVolume = audfrac_Mul(pVoice->nVolume << 7, fVolume);
             params.nPan = bMono ? 0x40 : bRight ? 0x7F : 0;
-            params.n7 = 0x7F;
+            params.nSPan = 0x7F;
             Voc_Render(pVoice, &params);
         }
         bRight ^= 1;
@@ -173,7 +173,7 @@ void Trk_Cycle(void) {
                     pTrack->bits.b.bTicked = 1;
                 }
             } else if (!(gSesFlags & 0x40) ||
-                       (pTmpl->data.pPlayList->n3 == 0 && pTrack->pSource->nSound != 8)) {
+                       (pTmpl->data.pPlayList->nSubmix == 0 && pTrack->pSource->nSound != 8)) {
                 if (Trk_Tick(pTrack)) {
                     Trk_Render(pTrack);
                 } else {
@@ -223,7 +223,7 @@ AudTrack* Trk_AllocPerf(AudSource* pSource, AudTrackTmpl* pTmpl, u8 nChannel, f3
     pTrack->pTmpl = pTmpl;
     pTrack->pSource = pSource;
     pSource->apTracks[nChannel] = pTrack;
-    pTrack->f40 = pTmpl->fC;
+    pTrack->fUnread = pTmpl->fUnread;
     pTrack->fVolume = 1.0f;
     pTrack->fDistAttn = fDistAttn;
     pTrack->fPitch = 1.0f;
@@ -233,7 +233,7 @@ AudTrack* Trk_AllocPerf(AudSource* pSource, AudTrackTmpl* pTmpl, u8 nChannel, f3
     pTrack->nVoices = 0;
     pTrack->bits.n = 0;
     pTrack->bits.b.bSorted = bSorted;
-    pTrack->bits.b.b5 = pSource->nSound >= 0;
+    pTrack->bits.b.bUnreadBank0 = pSource->nSound >= 0;
     pTrack->params.flags.n = 0;
     Mem_set(pTrack->apVoices, 0, sizeof(pTrack->apVoices));
     if (bSorted == 0) {
@@ -275,7 +275,7 @@ s32 Trk_FreePerf(AudTrack* pTrack) {
         Stm_Exit(pTrack);
     }
     if (pTmpl->uFlags & AUDTRACKTMPL_CB_ON_FREE) {
-        Emi_TrackCallback(pSource, pTmpl->n6, AUD_TRKCB_FREED);
+        Emi_TrackCallback(pSource, pTmpl->nTrack, AUD_TRKCB_FREED);
     }
     pTrack->pTmpl = NULL;
     pTrack->nState = 0;
@@ -389,7 +389,7 @@ void Trk_StopAllVoices(AudTrack* pTrack, int bNow) {
     u8 bNone;
 
     ppVoice = pTrack->apVoices;
-    ppEnd = &pTrack->apVoices[pTrack->pTmpl->n2];
+    ppEnd = &pTrack->apVoices[pTrack->pTmpl->nChannels];
     if (bNow == 1) {
         for (; ppVoice < ppEnd; ppVoice++) {
             if (*ppVoice != NULL) {
@@ -453,7 +453,7 @@ void Trk_Render(AudTrack* pTrack) {
     pSource = pTrack->pSource;
     pList = pTrack->pTmpl->data.pPlayList;
     if (pList == NULL) return;
-    fCurve = Mas_GetSubmix(pList->n3);
+    fCurve = Mas_GetSubmix(pList->nSubmix);
     fVolume = audfrac_Mul(pTrack->fVolume, fCurve);
     if (pTrack->bits.b.bSorted == 1) {
         TrkRender3D(pSource, pTrack, fVolume);

@@ -161,7 +161,7 @@ void FE_CrAPBall_DrawObject(TObject* pObj, f32 (*mBone)[4], f32 (*mScale)[4], f3
     Object_UpdateO2WComposed33(pObj);
     LLMath_CopyVec(pPos, pObj->mObjToWorld[3]);
     pObj->mObjToWorld[3][3] = 1.0f;
-    LLMath_mat44fltMultiplyList(gpCrAPState->mC0, pObj->mObjToWorld, pObj->mObjToWorld, 4);
+    LLMath_mat44fltMultiplyList(gpCrAPState->mModel, pObj->mObjToWorld, pObj->mObjToWorld, 4);
     LLMath_IdentifyMat(pObj->mRotation);
     Object_Draw(pObj);
     LLMath_CopyMat44(m0, pObj->mRotation);
@@ -193,7 +193,7 @@ void FE_CrAPBall_Render(u8 bTarget) {
         if (bTarget) {
             RenderState_SetRenderSurface(1, 0x180, 0x210, 0, 1, 1);
         } else {
-            RenderState_SetRenderSurface(0, 0x200, 0x1C0, lbl_80281B88 & 1, 1, 1);
+            RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, 1, 1);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_SetBlendFactors(4, 5);
@@ -212,7 +212,7 @@ void FE_CrAPBall_Render(u8 bTarget) {
             }
         }
         RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
-        RenderState_SetRenderSurface(0, 0x200, 0x1C0, lbl_80281B88 & 1, 8, 1);
+        RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, 8, 1);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }
@@ -249,9 +249,9 @@ void FE_CrAPBall_SetLogo(char* szBall) {
     }
     gbCrAPBallLogoShown = 1;
     pLogo = &gpCrAPBallLogoBank->pTextures[nLogo];
-    for (i = 0; i < pLogo->n41; i++) {
+    for (i = 0; i < pLogo->nMips; i++) {
         Mem_cpy(pSlotBank->pPixels + pSlot->aMips[i].uPixels, gpCrAPBallLogoBank->pPixels
                 + pLogo->aMips[i].uPixels,
-                pLogo->aMips[i].nC * 16);
+                pLogo->aMips[i].nQuadWords * 16);
     }
 }

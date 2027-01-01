@@ -15,16 +15,16 @@
 // record in the picture list (p4, a UIPictureData). The polygon element (uiProcessPolygon.c) reads
 // u0 as flags: 1 a texture (p4 its data), 2 a picture (p8 its decoded LLPict, Code80090940.c).
 typedef struct UIFileEntry {
-    u32  u0;                    // 0x0
-    void* p4;                   // 0x4
-    u8*  p8;                    // 0x8
-    char szC[4];                // 0xC  its name (UI_GetTextureBankIndex reads it)
+    u32  uFlags;                // 0x0
+    void* pResource;            // 0x4
+    u8*  pColorOrPict;          // 0x8
+    char szName[4];             // 0xC  its name (UI_GetTextureBankIndex reads it)
 } UIFileEntry;
 
-// A picture entry's record in the picture list (UIFileEntry.p4): uSize bytes of a picture file at
+// A picture entry's record in the picture list (UIFileEntry.pResource): uSize bytes of a picture file at
 // aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
 typedef struct UIPictureData {
-    u8   unk0[0x1C];
+    u8   szName[0x1C];
     u32  uSize;                 // 0x1C
     u8   aData[1];              // 0x20  uSize of them
 } UIPictureData;
@@ -36,8 +36,8 @@ typedef struct UIColorTable {
 
 // A pair in the UI file's first list. UI_ResLoad hands p4 to the studio as a screen's data.
 typedef struct UIFilePair {
-    void* p0;                   // 0x0
-    void* p4;                   // 0x4
+    void* pName;                // 0x0
+    void* pScreenData;          // 0x4
 } UIFilePair;
 
 typedef struct UIFilePairs {
@@ -54,12 +54,12 @@ typedef struct UIFileTables {
 // The menu UI's file (the 'DATS' object uiLoadFile.c keeps). Its lists hold offsets from the
 // file's start until UI_RelocateFile adds the file's address to them.
 typedef struct UIFile {
-    u32  u0;                    // 0x0
-    UIFilePairs*  p4;           // 0x4  its pairs
-    UIFileTables* p8;           // 0x8  its tables
+    u32  unk0;                  // 0x0
+    UIFilePairs*  pScreens;     // 0x4  its pairs
+    UIFileTables* pTables;      // 0x8  its tables
 } UIFile;
 
-// The picture list at FrontEnd.pC ('GRPS' / 'MPCS', UI_GetPictureList): a count, then pointers to
+// The picture list at FrontEnd.pPictureList ('GRPS' / 'MPCS', UI_GetPictureList): a count, then pointers to
 // records (UIPictureData) that each start with a name; UI_ResolveFileEntries gives a UI file entry
 // of kind 2 the record of its name.
 typedef struct UINamedList {
@@ -70,12 +70,12 @@ typedef struct UINamedList {
 typedef struct FrontEnd {
     UIFile* pFile;              // 0x0
     void* pHandler;             // 0x4  where GameMessages.c sends its messages (UISProcessHint)
-    struct UILoaded* p8;        // 0x8  the texture banks UI_FreeTextureBanks frees (UI_CloseInterface)
-    UINamedList* pC;            // 0xC  the picture list (UI_GetPictureList); uiLoadFile.c
+    struct UILoaded* pTextureBanks; // 0x8  the texture banks UI_FreeTextureBanks frees (UI_CloseInterface)
+    UINamedList* pPictureList;  // 0xC  the picture list (UI_GetPictureList); uiLoadFile.c
                                 //      frees it (UI_FreeMenuPictures)
-    u32*  p10;                  // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
-    UIColorTable* p14;          // 0x14  the colours UIText.n8 picks from (uiText.c), NULL: none
-    f32   f18;                  // 0x18  set to 1 when a round starts (gomainloop fn_8006DC20)
+    u32*  pFonts;               // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
+    UIColorTable* pColorTable;  // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
+    f32   fDrawDepth;           // 0x18  set to 1 when a round starts (gomainloop fn_8006DC20)
 } FrontEnd;
 
 extern FrontEnd* gpFrontEnd;
@@ -97,8 +97,8 @@ extern s8 gSavedCrAPHidden;         // CrAPState.bHidden put aside while UI_Read
 // by UI_FreeTextureBanks.
 #define UI_NUM_LOADED 5
 typedef struct UILoaded {
-    s32   nCount;               // 0x0  how many ap4 holds
-    void* ap4[UI_NUM_LOADED];   // 0x4  from TX_spDownloadData (UI_StreamLoadTextures)
+    s32   nCount;               // 0x0  how many apTextureBanks holds
+    void* apTextureBanks[UI_NUM_LOADED]; // 0x4  from TX_spDownloadData (UI_StreamLoadTextures)
 } UILoaded;
 LAYOUT_ASSERT(UILoaded, 0x18);
 
@@ -146,7 +146,7 @@ typedef union MsgArg {
 
 // A string value: the message holds a pointer to this.
 typedef struct MsgString {
-    s32   n0;
+    s32   unk0;
     s32   nLen;
     char* pStr;
 } MsgString;
@@ -164,18 +164,18 @@ void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE
 // A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour colorA
 // to colorB.
 typedef struct UIArc {
-    s16  n0;                    // 0x00  } passed to uiProcessPolygon.c's UI_LoadEntryPicture and
-    s16  n2;                    // 0x02  } UI_ReleaseEntryPicture (-1: none)
+    s16  nEntry;                // 0x00  } passed to uiProcessPolygon.c's UI_LoadEntryPicture and
+    s16  nTable;                // 0x02  } UI_ReleaseEntryPicture (-1: none)
     u8   unk4[4];
-    u16  u8;                    // 0x08
+    u16  nBankOffset;           // 0x08
     u16  uFlags;                // 0x0A
     u16  nSegments;             // 0x0C  message 8
     u16  nQuarterTurns;         // 0x0E  message 11: a rotation in degrees, as quarter turns 0..3
     GXColor colorA;             // 0x10  message 6 (UIArc_Draw copies it whole)
     GXColor colorB;             // 0x14  message 7
-    f32  v18[2];                // 0x18  message 5
-    f32  v20[2];                // 0x20  message 1
-    f32  v28[2];                // 0x28  message 2
+    f32  vTexOffset[2];         // 0x18  message 5
+    f32  vInnerRadii[2];        // 0x20  message 1
+    f32  vOuterRadii[2];        // 0x28  message 2
     f32  fStart;                // 0x30  message 3: degrees
     f32  fEnd;                  // 0x34  message 4: degrees
 } UIArc;
@@ -185,20 +185,21 @@ typedef struct UIArc {
 typedef struct UIText {
     s32  nText;                 // 0x00  messages 3 and 4: its string (a MsgString), as an offset
                                 //       from the element
-    s16  n4;                    // 0x04  its font (UFont_SetFont)
+    s16  nFont;                 // 0x04  its font (UFont_SetFont)
     u8   unk6[2];
-    s16  n8;                    // 0x08  message 8, low half: an entry of the colour table, -1: aColor
-    s16  nA;                    // 0x0A  message 8, high half
-    s16  nFlags;                // 0x0C  bits 0/1: message 5; 0x10: a shadow; 0x100/0x200: f30/f34
-    s16  nE;                    // 0x0E  messages 16 and 17
+    s16  nColor;                // 0x08  message 8, low half: an entry of the colour table, -1: aColor
+    s16  nUnreadColorHigh;      // 0x0A  message 8, high half
+    s16  nFlags;                // 0x0C  bits 0/1: message 5; 0x10: a shadow; 0x100/0x200:
+                                //       fBoxWidth/fBoxHeight
+    s16  nMenuValue;            // 0x0E  messages 16 and 17
     u8   aColor[4];             // 0x10  message 0: red, green, blue, alpha
     u8   aShadowColor[4];       // 0x14  message 1
-    f32  v18[3];                // 0x18  message 6
-    f32  f24;                   // 0x24  } passed to UIText_SetFontShadowOffset when it has a shadow
-    f32  f28;                   // 0x28  }
+    f32  vPosition[3];          // 0x18  message 6
+    f32  fShadowX;              // 0x24  } passed to UIText_SetFontShadowOffset when it has a shadow
+    f32  fShadowY;              // 0x28  }
     u8   unk2C[4];
-    f32  f30;                   // 0x30  messages 18 and 20, as an int
-    f32  f34;                   // 0x34  messages 19 and 21, as an int
+    f32  fBoxWidth;             // 0x30  messages 18 and 20, as an int
+    f32  fBoxHeight;            // 0x34  messages 19 and 21, as an int
 } UIText;
 
 // The menu UI's commands go to one of these, by the session's game type (uiProcessInterface.c's
@@ -233,24 +234,24 @@ extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's
 
 // Four floats a UI element passes down its transform stack, copied as one struct; uiProcessPolygon.c's
 // UIPoly_Draw scales its quad's colours by them / 511.
-typedef struct UIWords4 {
+typedef struct UIColorScale {
     f32 a[4];
-} UIWords4;
+} UIColorScale;
 
 // One level of the menu UI's transform stack (uiTransform.c). A pushed element's transform is
 // multiplied into the matrix; the other fields keep running totals of what was applied.
 typedef struct UITransform {
     f32      m[4][4];           // 0x00  row 3 is the translation
-    UIWords4 w40;               // 0x40  copied from the element (UITransformDesc.w34)
-    f32      f50[3];            // 0x50  the element's f44[0..2] / 511
-    f32      f5C;               // 0x5C  sum of the elements' f44[3] / 511
-    f32      f60;               // 0x60  sum of the third rotations, radians
-    f32      f64;               // 0x64  sum of the pivots' x
-    f32      f68;               // 0x68  sum of the pivots' y
-    f32      f6C;               // 0x6C  product of the scales' x
-    f32      f70;               // 0x70  product of the scales' y
-    f32      f74;               // 0x74  sum of the moves' x
-    f32      f78;               // 0x78  sum of the moves' y
+    UIColorScale colorScale;        // 0x40  copied from the element (UITransformDesc.colorScale)
+    f32      vColorAdd[3];      // 0x50  the element's vColorAdd[0..2] / 511
+    f32      fAlphaAdd;         // 0x5C  sum of the elements' vColorAdd[3] / 511
+    f32      fAngle;            // 0x60  sum of the third rotations, radians
+    f32      fPivotX;           // 0x64  sum of the pivots' x
+    f32      fPivotY;           // 0x68  sum of the pivots' y
+    f32      fScaleX;           // 0x6C  product of the scales' x
+    f32      fScaleY;           // 0x70  product of the scales' y
+    f32      fUnreadMoveX;      // 0x74  sum of the moves' x
+    f32      fUnreadMoveY;      // 0x78  sum of the moves' y
 } UITransform;
 LAYOUT_ASSERT(UITransform, 0x7C);
 
@@ -268,9 +269,9 @@ typedef struct UITransformDesc {
     f32      vPivot[3];         // 0x0C  moved to before rotating and scaling, and back after
     f32      vRotate[3];        // 0x18  degrees, one per axis
     f32      vScale[3];         // 0x24
-    s32      n30;               // 0x30  cleared by op 3
-    UIWords4 w34;               // 0x34
-    f32      f44[4];            // 0x44  divided by 511 when pushed
+    s32      nUnread;           // 0x30  cleared by op 3
+    UIColorScale colorScale;        // 0x34
+    f32      vColorAdd[4];      // 0x44  divided by 511 when pushed
 } UITransformDesc;
 
 UITransform* UITransform_GetCurrent(void);         // the current level (uiTransform.c)

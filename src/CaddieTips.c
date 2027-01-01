@@ -85,18 +85,19 @@ u8 CTIP_CheckWithWindTrigger(int nPlayer) {
 }
 
 // The penalty lie tip's test (tip 8, three short versions): the lie keeps too little of the shot's
-// power. The share the surface under the ball keeps (TGD_MaterialInfo.f00, plus the ball's fLieModifier
-// times the golfer's recovery / 100), in percent, plus the lie's random spread (TGD_MaterialInfo.f04
+// power. The share the surface under the ball keeps (TGD_MaterialInfo.impactV, plus the ball's fLieModifier
+// times the golfer's recovery / 100), in percent, plus the lie's random spread
+// (TGD_MaterialInfo.impactV_Modifier
 // times 100 less the recovery) is under 75.
 u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
     f32 fQuality;
     f32 fSpread;
 
-    fQuality = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].f00 +
+    fQuality = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV +
                          0.01f * (gPlayers[nPlayer].ball.fLieModifier *
                                   (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
-    // the surface's f04, times 100 less the recovery
-    fSpread = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].f04 *
+    // the surface's impactV_Modifier, times 100 less the recovery
+    fSpread = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV_Modifier *
               (100.0f - (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
     return fQuality + fSpread < 75.0f;
 }
@@ -206,7 +207,7 @@ static inline u32 SwingTips_Pick(u32 nCount) {
 }
 
 // The caddie tips as a swing starts (STATEFUNC_SwingInit): only when the tips option is on (options
-// a24[0]), session flag 0x4000 is clear, the shot is not a putt, the player's save profile is
+// aOnOffOptions[0]), session flag 0x4000 is clear, the shot is not a putt, the player's save profile is
 // active and every controller in use is plugged in. Each test that passes shows its tip: the full
 // tip the first time for this profile (unless bCaddieTipsOff is set; the profile's aTipSeen flag is
 // then set), else a random one of its short versions. After a full tip the round's UI is hidden
@@ -222,7 +223,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     if (gSession.uFlags & 0x4000) {
         return;
     }
-    if (!gSession.options.a24[0]) {
+    if (!gSession.options.aOnOffOptions[0]) {
         return;
     }
     if (gPlayers[nPlayer].nShotKind == 0) {

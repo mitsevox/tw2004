@@ -169,7 +169,8 @@ s32 GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface) {
 
 // Clears all five players' target-game state for a new hole: shots taken (nBalls), the counters
 // aSkillZoneStats, the winnings (nSkillZonePoints), the longest drive (nSkillZoneLongestDrive),
-// bullseyes (nBullseyes), nHorseLetters..nE98, the flags bE9D and bAllTargetsHit, and each target's
+// bullseyes (nBullseyes), nHorseLetters..lastbonuscounter, the flags timerOut and bAllTargetsHit, and each
+// target's
 // hit count (nTargetHits); each player is aimed at target 0 (SetCup). Then ClearPerShotData.
 void GameModeSkillZoneBase_ClearPerHoleData(void) {
     int i;
@@ -187,8 +188,8 @@ void GameModeSkillZoneBase_ClearPerHoleData(void) {
         p->nBestHitStreak = 0;
         p->nHitStreak = 0;
         p->nSteals = 0;
-        p->nE98 = 0;
-        p->bE9D = 0;
+        p->lastbonuscounter = 0;
+        p->timerOut = 0;
         p->bAllTargetsHit = 0;
         for (j = 0; j < 40; j++) {
             p->nTargetHits[j] = 0;
@@ -198,7 +199,7 @@ void GameModeSkillZoneBase_ClearPerHoleData(void) {
     GameModeSkillZoneBase_ClearPerShotData();
 }
 
-// For each player in the game: the shot's multiplier back to 1 (nDBC), the list of surfaces the
+// For each player in the game: the shot's multiplier back to 1 (shotmultiplier), the list of surfaces the
 // shot scored on emptied (nShotSurfaceCount and its 20 entries aShotSurfaces), and nShotPoints
 // cleared. Each target mode's SetupNextGolfer calls it before every shot.
 void GameModeSkillZoneBase_ClearPerShotData(void) {
@@ -206,7 +207,7 @@ void GameModeSkillZoneBase_ClearPerShotData(void) {
     int j;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         PLAYER(i)->nShotSurfaceCount = 0;
-        PLAYER(i)->nDBC = 1;
+        PLAYER(i)->shotmultiplier = 1;
         PLAYER(i)->nShotPoints = 0;
         for (j = 0; j < 20; j++) {
             PLAYER(i)->aShotSurfaces[j] = 0;
@@ -227,35 +228,36 @@ s32 GameModeSkillZoneBase_CountGreensHit(int nPlayer) {
 }
 
 // Before a shot (SetupNextGolfer of modes 13 and 16): unless FirstShot says to skip it, a random
-// multiplier for the shot (nDBC, which ClearPerShotData set to 1): x5 on a roll of 0..5, x3 on
+// multiplier for the shot (shotmultiplier, which ClearPerShotData set to 1): x5 on a roll of 0..5, x3 on
 // 6..10, x2 on 11..20, the roll taken from 0..99, or from 0..19 (so a multiplier is certain) once
-// 10 shots in a row had none (nE98, the count this keeps). A multiplier plays Gaud_MultiplierBonus
+// 10 shots in a row had none (lastbonuscounter, the count this keeps). A multiplier plays
+// Gaud_MultiplierBonus
 // and comment 0x3A, 0x3B or 0x3D.
 void GameModeSkillZoneBase_SetupBonusBall(int nPlayer) {
     s32 nMsg = -1;
     s32 r;
     if (!GameModeSkillZoneBase_FirstShot(nPlayer)) {
-        if (gPlayers[nPlayer].nE98 >= 10) {
+        if (gPlayers[nPlayer].lastbonuscounter >= 10) {
             r = Misc_RandFunc(RANDOM_GAME) % 20;
         } else {
             r = Misc_RandFunc(RANDOM_GAME) % 100;
         }
         if (r <= 5) {
-            gPlayers[nPlayer].nDBC = 5;
+            gPlayers[nPlayer].shotmultiplier = 5;
         } else if (r <= 10) {
-            gPlayers[nPlayer].nDBC = 3;
+            gPlayers[nPlayer].shotmultiplier = 3;
         } else if (r <= 20) {
-            gPlayers[nPlayer].nDBC = 2;
+            gPlayers[nPlayer].shotmultiplier = 2;
         }
     }
-    if (gPlayers[nPlayer].nDBC > 1) {
-        gPlayers[nPlayer].nE98 = 0;
+    if (gPlayers[nPlayer].shotmultiplier > 1) {
+        gPlayers[nPlayer].lastbonuscounter = 0;
     } else {
-        gPlayers[nPlayer].nE98++;
+        gPlayers[nPlayer].lastbonuscounter++;
     }
-    if (gPlayers[nPlayer].nDBC > 1) {
+    if (gPlayers[nPlayer].shotmultiplier > 1) {
         Gaud_MultiplierBonus();
-        switch (gPlayers[nPlayer].nDBC) {
+        switch (gPlayers[nPlayer].shotmultiplier) {
         case 2:
             nMsg = 0x3A;
             break;
@@ -340,19 +342,20 @@ s32 GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer) {
 }
 
 // The prize for hitting every target: the gEarningsTable.aMini row with id 999, its mode 13 column
-// (n4), mode 16's (n8) or mode 17's (nC); 0 in other modes or without such a row.
+// (nTimedPoints), mode 16's (nTargetPoints) or mode 17's (nTargetToTargetPoints); 0 in other modes or without
+// such a row.
 s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     int i;
     for (i = 0; i < 20; i++) {
         if (gEarningsTable.aMini[i].nId == 999) {
             if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
-                return gEarningsTable.aMini[i].n4;
+                return gEarningsTable.aMini[i].nTimedPoints;
             }
             if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
-                return gEarningsTable.aMini[i].n8;
+                return gEarningsTable.aMini[i].nTargetPoints;
             }
             if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
-                return gEarningsTable.aMini[i].nC;
+                return gEarningsTable.aMini[i].nTargetToTargetPoints;
             }
         }
     }

@@ -208,7 +208,7 @@ void PasswordManager_SetDefaults(void) {
         gpPasswordUnlocks->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {
-        gpPasswordUnlocks->aC8[i].award.bWon = 0;
+        gpPasswordUnlocks->aTourWins[i].award.bWon = 0;
     }
     for (i = 0; i < 16; i++) {
         gpPasswordUnlocks->aTourAward[i].bWon = 0;
@@ -226,7 +226,7 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 29; i++) {
         gpPasswordUnlocks->aMedal[i] = 3;
     }
-    gpPasswordUnlocks->n5168 = 3;
+    gpPasswordUnlocks->nUnreadMedal = 3;
 
     gpPasswordUnlocks->nHolesInOne = 0;
     gpPasswordUnlocks->nAlbatrosses = 0;
@@ -315,7 +315,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     pProfile->aRewardUnlocked[0] = 1;
 
     pProfile->nTotalCash = 0;
-    pProfile->n68 = 0;
+    pProfile->nUnread = 0;
     if (PasswordManager_IsPasswordEntered(0)) {
         pProfile->nCurrentCash = 1000000000;
     } else {
@@ -344,7 +344,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
         pProfile->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {
-        pProfile->aC8[i].award.bWon = 0;
+        pProfile->aTourWins[i].award.bWon = 0;
     }
     for (i = 0; i < 16; i++) {
         pProfile->aTourAward[i].bWon = 0;
@@ -363,7 +363,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 29; i++) {
         pProfile->aMedal[i] = 3;
     }
-    pProfile->n5168 = 3;
+    pProfile->nUnreadMedal = 3;
 
     pProfile->nHolesInOne = 0;
     pProfile->nAlbatrosses = 0;
@@ -383,7 +383,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 
     for (i = 0; i < NUM_SAVED_ROUNDS; i++) {
         pProfile->aSavedRound[i].bInUse = 0;
-        pProfile->aSavedRound[i].n15 = 1;
+        pProfile->aSavedRound[i].nMenuOnlyValue = 1;
         for (j = 0; j < 18; j++) {
             pProfile->aSavedRound[i].nHoleNum[j] = -1;
             pProfile->aSavedRound[i].nCourse[j] = 0;
@@ -391,14 +391,14 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     }
 
     SaveProfile_InitCreatedGolfer(pProfile);
-    pProfile->unk54C0[0] = 0;
-    pProfile->unk54C0[1] = 0;
+    pProfile->aUnread[0] = 0;
+    pProfile->aUnread[1] = 0;
     pProfile->nGolferGlove = 0;
     for (i = 0; i < 6; i++) {
         SKA_PackName(&pProfile->aGolferNames[i], "");
     }
     pProfile->nGolferBallType = 0;
-    pProfile->nGolferOutfit = -1;
+    pProfile->nGolferBallLogo = -1;
     GM_PgaTourSim_ClearAllSeasons(&pProfile->tour);
     BitArray_ClearArray(pProfile->aUserFlags, 2);
     FE_CrAP_InitCrAPInfo(pProfile);

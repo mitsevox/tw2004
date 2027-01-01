@@ -48,18 +48,18 @@ void fn_8007525C(u16 nIndex);
 void fn_80075268(u16 nIndex);
 void fn_80075274(u16 nIndex);
 
-// Another texture in pTex's bank with the same u0 as pTex: its index, or -1.
+// Another texture in pTex's bank with the same uName as pTex: its index, or -1.
 int fn_80073878(TexBank* pBank, TexEntry* pTex) {
     int i;
-    for (i = 0; i < pBank->n2; i++) {
-        if (pBank->pTextures[i].u0 == pTex->u0 && pTex != &pBank->pTextures[i]) return i;
+    for (i = 0; i < pBank->nTextures; i++) {
+        if (pBank->pTextures[i].uName == pTex->uName && pTex != &pBank->pTextures[i]) return i;
     }
     return -1;
 }
 
 // Set up the texture stages for one texture (NULL pBank: none), skipped when it is the texture
-// already set up. bFirst forgets what was set up. A texture with a pair (b47 bit 0) loads both,
-// in the order its b40 says; b40 9 is palettized (its palette loaded, alpha-tested and blended),
+// already set up. bFirst forgets what was set up. A texture with a pair (uFlags bit 0) loads both,
+// in the order its nFormat says; nFormat 9 is palettized (its palette loaded, alpha-tested and blended),
 // 0 and 1 and the others each have their own stage setup. A texture outside its bank decodes its
 // name, which nothing uses, and draws untextured.
 void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
@@ -78,19 +78,19 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
         lbl_80281EAC = pBank;
         lbl_80281EA8 = pTex;
         if (pBank != NULL) {
-            if (pTex->n3E >= pBank->n2) {
-                SKA_UnpackSwappedName(&pTex->u0, szName);
+            if (pTex->nGXObj >= pBank->nTextures) {
+                SKA_UnpackSwappedName(&pTex->uName, szName);
             } else {
-                pObj = &pBank->p10[pTex->n3E];
-                if (pTex->b47 & 1) {
+                pObj = &pBank->pGXObjs[pTex->nGXObj];
+                if (pTex->uFlags & 1) {
                     nPair = fn_80073878(pBank, pTex);
                     if (nPair != -1) {
-                        if (pTex->b40 == 0) {
+                        if (pTex->nFormat == 0) {
                             GXLoadTexObj((GXTexObj*)pObj, 1);
-                            GXLoadTexObj((GXTexObj*)&pBank->p10[nPair], 0);
+                            GXLoadTexObj((GXTexObj*)&pBank->pGXObjs[nPair], 0);
                         } else {
                             GXLoadTexObj((GXTexObj*)pObj, 0);
-                            GXLoadTexObj((GXTexObj*)&pBank->p10[nPair], 1);
+                            GXLoadTexObj((GXTexObj*)&pBank->pGXObjs[nPair], 1);
                         }
                         if (!lbl_80281EB2) {
                             lbl_80281EB2 = 1;
@@ -100,7 +100,7 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
                             GXSetNumTevStages(2);
                             GXSetTevOrder(0, 0, 0, 4);
                             GXSetTevOrder(1, 0, 1, 4);
-                            if (*lbl_80280DC8) {
+                            if (*gpConstantAlphaActive) {
                                 GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
                                 GXSetTevColorOp(0, 0, 0, 1, 1, 0);
                                 GXSetTevAlphaIn(0, 7, 6, 6, 7);
@@ -122,7 +122,7 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
                         }
                     }
                 } else {
-                    if (pTex->b40 == 0 || pTex->b40 == 1) {
+                    if (pTex->nFormat == 0 || pTex->nFormat == 1) {
                         GXLoadTexObj((GXTexObj*)pObj, 0);
                         if (!lbl_80281EB1 || !lbl_80281EB0) {
                             lbl_80281EB2 = 0;
@@ -131,7 +131,7 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
                             GXSetNumTexGens(1);
                             GXSetTevOrder(0, 0, 0, 4);
                             GXSetNumTevStages(1);
-                            if (*lbl_80280DC8) {
+                            if (*gpConstantAlphaActive) {
                                 GXSetTevColorIn(0, 0xF, 0xA, 0xC, 0xF);
                                 GXSetTevColorOp(0, 0, 0, 1, 1, 0);
                                 GXSetTevAlphaIn(0, 7, 4, 6, 7);
@@ -143,9 +143,9 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
                                 GXSetTevAlphaOp(0, 0, 0, 1, 1, 0);
                             }
                         }
-                    } else if (pTex->b40 == 9) {
+                    } else if (pTex->nFormat == 9) {
                         if (pTex->nPalette != -1) {
-                            GXLoadTlut((GXTlutObj*)&pBank->p14[pTex->n3E], 0);
+                            GXLoadTlut((GXTlutObj*)&pBank->pGXTluts[pTex->nGXObj], 0);
                         }
                         GXLoadTexObj((GXTexObj*)pObj, lbl_80281EA4);
                         if (!lbl_80281EB2) {
@@ -172,7 +172,7 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
                             GXSetNumTexGens(1);
                             GXSetTevOrder(0, 0, 0, 4);
                             GXSetNumTevStages(1);
-                            if (*lbl_80280DC8) {
+                            if (*gpConstantAlphaActive) {
                                 GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
                                 GXSetTevColorOp(0, 0, 0, 1, 1, 0);
                                 GXSetTevAlphaIn(0, 7, 4, 6, 7);
@@ -192,7 +192,7 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
             GXSetNumTexGens(0);
             GXSetNumTevStages(1);
             GXSetTevOrder(0, 0xFF, 0xFF, 4);
-            if (*lbl_80280DC8) {
+            if (*gpConstantAlphaActive) {
                 GXSetTevColorIn(0, 0xF, 0xF, 0xF, 0xA);
                 GXSetTevColorOp(0, 0, 0, 0, 1, 0);
                 GXSetTevAlphaIn(0, 7, 7, 7, 6);
@@ -210,17 +210,17 @@ void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
 }
 
 // Set up the texture stages for two textures: three stages, or four when pTex2 has a second GX
-// object (b47 bit 0), loaded as texture map 2. With no textures, or a first texture that has a
+// object (uFlags bit 0), loaded as texture map 2. With no textures, or a first texture that has a
 // second object, one untextured stage draws the vertex colour, its alpha from the vertex colour
-// or, while *lbl_80280DC8 is set, from the constant colour.
+// or, while *gpConstantAlphaActive is set, from the constant colour.
 void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2) {
     TexGXObj* pObj;
     TexGXObj* pObj2;
 
-    if (pBank != NULL && pBank2 != NULL && !(pTex->b47 & 1)) {
-        pObj = &pBank->p10[pTex->n3E];
-        pObj2 = &pBank2->p10[pTex2->n3E];
-        if (!(pTex2->b47 & 1)) {
+    if (pBank != NULL && pBank2 != NULL && !(pTex->uFlags & 1)) {
+        pObj = &pBank->pGXObjs[pTex->nGXObj];
+        pObj2 = &pBank2->pGXObjs[pTex2->nGXObj];
+        if (!(pTex2->uFlags & 1)) {
             GXLoadTexObj((GXTexObj*)pObj, 0);
             GXLoadTexObj((GXTexObj*)pObj2, 1);
             GXSetNumTexGens(2);
@@ -271,7 +271,7 @@ void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex
         GXSetNumTexGens(0);
         GXSetNumTevStages(1);
         GXSetTevOrder(0, 0xFF, 0xFF, 4);
-        if (*lbl_80280DC8) {
+        if (*gpConstantAlphaActive) {
             GXSetTevColorIn(0, 0xF, 0xF, 0xF, 0xA);
             GXSetTevColorOp(0, 0, 0, 0, 1, 0);
             GXSetTevAlphaIn(0, 7, 7, 7, 6);
@@ -596,9 +596,9 @@ void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim*
     GXResetWriteGatherPipe();
     bArrays = 0;
     GXClearVtxDesc();
-    if (eType != 1 && eType != 3 && eType != 10 && pArrays->p14 != NULL) {
+    if (eType != 1 && eType != 3 && eType != 10 && pArrays->pTexCoords != NULL) {
         GXSetVtxDesc(13, 3);
-        GXSetArray(13, pArrays->p14, 4);
+        GXSetArray(13, pArrays->pTexCoords, 4);
         bArrays = 1;
         lbl_80281EB3 = 1;
     }
@@ -609,15 +609,15 @@ void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim*
         }
         bArrays = 1;
     }
-    if (eType != 10 && pArrays->p18 != NULL) {
+    if (eType != 10 && pArrays->pColors != NULL) {
         GXSetVtxDesc(11, 3);
-        GXSetArray(11, pArrays->p18, 4);
+        GXSetArray(11, pArrays->pColors, 4);
         bArrays = 1;
         lbl_80281EB5 = 1;
     }
-    if (eType != 10 && pArrays->p1C != NULL) {
+    if (eType != 10 && pArrays->pNormals != NULL) {
         GXSetVtxDesc(10, 3);
-        GXSetArray(10, pArrays->p1C, 12);
+        GXSetArray(10, pArrays->pNormals, 12);
         bArrays = 1;
         lbl_80281EB4 = 1;
     }
@@ -659,7 +659,7 @@ void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim*
                 if (bFirst) {
                     GXSetVtxDesc(14, 3);
                     GXSetTexCoordGen2(1, 1, 5, 0x3C, 0, 0x7D);
-                    GXSetArray(14, pArrays->p14, 4);
+                    GXSetArray(14, pArrays->pTexCoords, 4);
                     GXInvalidateVtxCache();
                 }
                 p = fn_80074A24(p, pEnd, 1, &bFirst);

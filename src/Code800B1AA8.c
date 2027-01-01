@@ -18,10 +18,10 @@ u32 DynObj_CanBallHit(TObject* pObj, f32* pPos) {
 void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius) {
     UObjMesh* pMesh = pObj->obj.pModel->apLod[0];
     if (pCenter != NULL) {
-        DynObj_Vec3Add(pObj->obj.mObjToWorld[3], pMesh->pInfo->v58, pCenter);
+        DynObj_Vec3Add(pObj->obj.mObjToWorld[3], pMesh->pInfo->vCenter, pCenter);
     }
     if (pRadius != NULL) {
-        *pRadius = pMesh->pInfo->f64;
+        *pRadius = pMesh->pInfo->fRadius;
     }
 }
 

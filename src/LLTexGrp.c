@@ -45,8 +45,8 @@ void fn_80010180(TStreamData* pObject) {
                 bMore = 1;
                 pRec = &lbl_80280DD8->pRecs[nRec];
                 pRec->bUsed = 1;
-                nC = pRec->nC;
-                bSkip = pRec->b0;
+                nC = pRec->nVRAMOffset;
+                bSkip = pRec->bSkip;
             } else {
                 bSkip = 1;
             }
@@ -55,7 +55,7 @@ void fn_80010180(TStreamData* pObject) {
             nSlot = fn_800106F0(TX_spDownloadData(pObject, NULL, nC));
             if (pRec != NULL) {
                 pRec->nSlot = nSlot;
-                fn_800106D8(nSlot, pRec->n8);
+                fn_800106D8(nSlot, pRec->nReferenceID);
             }
         }
     } while (bMore);
@@ -84,7 +84,8 @@ int TG_iFindTextureGroupAndTexture(u64 uHash, TexBank** ppBank, TexEntry** ppTex
     aSlots = lbl_80280DD8->pSlots;
     for (pSlot = aSlots; i < lbl_80280DD8->nNumSlots; pSlot++, i++) {
         if (pSlot->pBank == NULL) continue;
-        if (lbl_80280DD8->b14 && lbl_80280DD8->n10 != pSlot->n8) continue;
+        if (lbl_80280DD8->bUseReferenceIDs && lbl_80280DD8->nCurrentReferenceID
+            != pSlot->nReferenceID) continue;
         nTex = TX_uiFindTextureIndexFromID(pSlot->pBank, uHash);
         if (nTex != TX_NO_TEXTURE_INDEX) break;
     }
@@ -107,11 +108,11 @@ void fn_800103C0(void) {
                               "LLTexGrp.c", 859);
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
         lbl_80280DD8->pSlots[i].pBank = NULL;
-        lbl_80280DD8->pSlots[i].n8 = -1;
-        lbl_80280DD8->pSlots[i].n4 = lbl_80280DD8->n8;
+        lbl_80280DD8->pSlots[i].nReferenceID = -1;
+        lbl_80280DD8->pSlots[i].nClass = lbl_80280DD8->nCurrentClass;
     }
-    lbl_80280DD8->n8 = 0;
-    lbl_80280DD8->n10 = -1;
+    lbl_80280DD8->nCurrentClass = 0;
+    lbl_80280DD8->nCurrentReferenceID = -1;
     fn_800106B8(0);
     fn_80010754(0);
     lbl_80280DD8->nNumRecs = 0;
@@ -157,7 +158,7 @@ void fn_80010608(int n) {
     int i;
 
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
-        if (lbl_80280DD8->pSlots[i].pBank != NULL && n == lbl_80280DD8->pSlots[i].n4) {
+        if (lbl_80280DD8->pSlots[i].pBank != NULL && n == lbl_80280DD8->pSlots[i].nClass) {
             fn_80010028(lbl_80280DD8->pSlots[i].pBank);
             lbl_80280DD8->pSlots[i].pBank = NULL;
         }
@@ -165,15 +166,15 @@ void fn_80010608(int n) {
 }
 
 void fn_800106A0(int n) {
-    lbl_80280DD8->n8 = n;
+    lbl_80280DD8->nCurrentClass = n;
 }
 
 void fn_800106AC(int n) {
-    lbl_80280DD8->n10 = n;
+    lbl_80280DD8->nCurrentReferenceID = n;
 }
 
 void fn_800106B8(u8 b) {
-    lbl_80280DD8->b14 = b;
+    lbl_80280DD8->bUseReferenceIDs = b;
 }
 
 TexBank* fn_800106C4(int nSlot) {
@@ -181,7 +182,7 @@ TexBank* fn_800106C4(int nSlot) {
 }
 
 void fn_800106D8(int nSlot, int n) {
-    lbl_80280DD8->pSlots[nSlot].n8 = n;
+    lbl_80280DD8->pSlots[nSlot].nReferenceID = n;
 }
 
 // Puts a bank in the last free slot; returns the slot.
@@ -190,8 +191,8 @@ int fn_800106F0(TexBank* pBank) {
 
     nSlot = fn_8001013C();
     lbl_80280DD8->pSlots[nSlot].pBank = pBank;
-    lbl_80280DD8->pSlots[nSlot].n8 = lbl_80280DD8->n10;
-    lbl_80280DD8->pSlots[nSlot].n4 = lbl_80280DD8->n8;
+    lbl_80280DD8->pSlots[nSlot].nReferenceID = lbl_80280DD8->nCurrentReferenceID;
+    lbl_80280DD8->pSlots[nSlot].nClass = lbl_80280DD8->nCurrentClass;
     return nSlot;
 }
 

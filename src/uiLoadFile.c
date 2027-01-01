@@ -39,7 +39,7 @@ void UI_ResetLoadedFiles(void) {
     gUITextureBanks.nCount = 0;
     gpUIFileData = NULL;
     for (i = 0; i < UI_NUM_LOADED; i++) {
-        gUITextureBanks.ap4[i] = NULL;
+        gUITextureBanks.apTextureBanks[i] = NULL;
     }
     gpUIFonts = 0;
     gpUIPictureList = 0;
@@ -100,7 +100,7 @@ void UI_StreamLoadFile(TStreamData* pObject) {
 // (nothing checks the count); the stream object is freed either way.
 void UI_StreamLoadTextures(TStreamData* pObject) {
     if (UI_TestTextureGroupChkRef((int)pObject->uId % 100000)) {
-        gUITextureBanks.ap4[gUITextureBanks.nCount] = TX_spDownloadData(pObject, NULL, 0);
+        gUITextureBanks.apTextureBanks[gUITextureBanks.nCount] = TX_spDownloadData(pObject, NULL, 0);
         gUITextureBanks.nCount++;
     }
     Circular_MemFreeFunc(pObject);
@@ -199,10 +199,10 @@ void UI_FreeTextureBanks(UILoaded* pLoaded) {
     int i;
 
     for (i = 0; i < UI_NUM_LOADED; i++) {
-        if (pLoaded->ap4[i] != NULL) {
-            fn_80010028(pLoaded->ap4[i]);
+        if (pLoaded->apTextureBanks[i] != NULL) {
+            fn_80010028(pLoaded->apTextureBanks[i]);
         }
-        pLoaded->ap4[i] = NULL;
+        pLoaded->apTextureBanks[i] = NULL;
     }
 }
 
@@ -245,27 +245,28 @@ u8 UI_TestTextureGroupChkRef(int nKind) {
 }
 
 // Free the menus' picture data if the front end has it: the movie entries' decoded pictures
-// (UI_FreeAllEntryPictures) and the picture list (FrontEnd.pC, NULL after); UI_RestoreMenuPictures brings it
+// (UI_FreeAllEntryPictures) and the picture list (FrontEnd.pPictureList, NULL after); UI_RestoreMenuPictures
+// brings it
 // back from ARAM. FEgolferanim.c's FE_vUpdateGolferAll and UI_CloseInterface call it.
 void UI_FreeMenuPictures(void) {
-    if (gpFrontEnd->pC != NULL) {
+    if (gpFrontEnd->pPictureList != NULL) {
         UI_FreeAllEntryPictures();
-        UI_FreePictureList(gpFrontEnd->pC);
-        gpFrontEnd->pC = NULL;
+        UI_FreePictureList(gpFrontEnd->pPictureList);
+        gpFrontEnd->pPictureList = NULL;
     }
 }
 
 // If the front end has no picture list, bring the menus' copy back from ARAM (gUIPicturesAram),
-// relocate it, hand it to the front end (FrontEnd.pC) and resolve the UI file's entries again
+// relocate it, hand it to the front end (FrontEnd.pPictureList) and resolve the UI file's entries again
 // (UI_RefreshFileEntries). Code80090940.c calls it before decoding a movie entry's picture.
 void UI_RestoreMenuPictures(void) {
     UINamedList* pData;
 
-    if (gpFrontEnd->pC == NULL) {
+    if (gpFrontEnd->pPictureList == NULL) {
         pData = Circular_MemAllocFunc(gUIPicturesAramSize, MEMTYPE_HIGH, 32, "uiLoadFile.c", 585);
         GoARAM_WaitTransfer(GoARAM_CopyFromAram(pData, gUIPicturesAram, gUIPicturesAramSize));
         UI_RelocatePictureList(pData);
-        gpFrontEnd->pC = gpUIPictureList;
+        gpFrontEnd->pPictureList = gpUIPictureList;
         UI_RefreshFileEntries();
     }
 }

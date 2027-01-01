@@ -82,7 +82,7 @@ void fn_8002BDEC_SetTarget(int nPlayer, f32* pTarget) {
 
     LLMath_CopyVec(pTarget, gPlayers[nPlayer].vTarget);
     fHeight = CamScript_GuessBestPlayableHeight(gPlayers[nPlayer].vTarget, &pSurface);
-    gPlayers[nPlayer].uFlagsEF0 &= ~2;
+    gPlayers[nPlayer].uTargetFlags &= ~2;
     if (pSurface != NULL) {
         nType = pSurface - gSurfaceTypes;
         if (nType == 98 || nType == 105) {
@@ -90,7 +90,7 @@ void fn_8002BDEC_SetTarget(int nPlayer, f32* pTarget) {
             // instead and flag it.
             fHeight = Ter_GetTGD()->pin[Game_CurrentPinSet()].y;
             gPlayers[nPlayer].nSurface = 16;
-            gPlayers[nPlayer].uFlagsEF0 |= 2;
+            gPlayers[nPlayer].uTargetFlags |= 2;
         } else {
             gPlayers[nPlayer].nSurface = nType;
         }

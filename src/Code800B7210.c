@@ -29,10 +29,10 @@ const char* lbl_80190F6C[15] = {
     "Tiger Woods PGA TOUR (R) 2004 Game Disc 2",
 };
 
-const char** lbl_802814D8 = lbl_80190F6C;
+const char** gppDiscErrorMessages = lbl_80190F6C;
 
-u32  lbl_802821A4;
-u8   lbl_802821A0;
+u32  gDiscChangedTick;
+u8   gbDiscJustChanged;
 
 // Draw the message for the drive status nStatus.
 void fn_800B7210(s32 nStatus) {
@@ -42,44 +42,44 @@ void fn_800B7210(s32 nStatus) {
     switch (nStatus) {
     case 5:  // DVD_STATE_COVER_OPEN
         fn_800B6FCC(6);
-        fn_800B70E8(1, 3, 6, lbl_802814D8[0]);
-        fn_800B70E8(2, 3, 6, lbl_802814D8[1]);
-        fn_800B70E8(3, 3, 6, lbl_802814D8[2]);
+        fn_800B70E8(1, 3, 6, gppDiscErrorMessages[0]);
+        fn_800B70E8(2, 3, 6, gppDiscErrorMessages[1]);
+        fn_800B70E8(3, 3, 6, gppDiscErrorMessages[2]);
         break;
     case 4:  // DVD_STATE_NO_DISK
         fn_800B6FCC(6);
-        fn_800B70E8(1, 2, 6, lbl_802814D8[3]);
+        fn_800B70E8(1, 2, 6, gppDiscErrorMessages[3]);
         if (fn_80110468() == 0) {
-            fn_800B70E8(2, 2, 6, lbl_802814D8[4]);
+            fn_800B70E8(2, 2, 6, gppDiscErrorMessages[4]);
         } else {
-            fn_800B70E8(2, 2, 6, lbl_802814D8[14]);
+            fn_800B70E8(2, 2, 6, gppDiscErrorMessages[14]);
         }
         break;
     case 6:  // DVD_STATE_WRONG_DISK
         fn_800B6FCC(6);
-        fn_800B70E8(1, 2, 4, lbl_802814D8[3]);
+        fn_800B70E8(1, 2, 4, gppDiscErrorMessages[3]);
         if (fn_80110468() == 0) {
-            fn_800B70E8(2, 2, 4, lbl_802814D8[4]);
+            fn_800B70E8(2, 2, 4, gppDiscErrorMessages[4]);
         } else {
-            fn_800B70E8(2, 2, 4, lbl_802814D8[14]);
+            fn_800B70E8(2, 2, 4, gppDiscErrorMessages[14]);
         }
         break;
     case 11:  // DVD_STATE_RETRY
         fn_800B6FCC(6);
-        fn_800B70E8(1, 4, 6, lbl_802814D8[5]);
-        fn_800B70E8(2, 4, 6, lbl_802814D8[6]);
-        fn_800B70E8(3, 4, 6, lbl_802814D8[7]);
-        fn_800B70E8(4, 4, 6, lbl_802814D8[8]);
+        fn_800B70E8(1, 4, 6, gppDiscErrorMessages[5]);
+        fn_800B70E8(2, 4, 6, gppDiscErrorMessages[6]);
+        fn_800B70E8(3, 4, 6, gppDiscErrorMessages[7]);
+        fn_800B70E8(4, 4, 6, gppDiscErrorMessages[8]);
         break;
     case -1:  // DVD_STATE_FATAL_ERROR
         fn_800B6FCC(6);
-        fn_800B70E8(1, 4, 6, lbl_802814D8[9]);
-        fn_800B70E8(2, 4, 6, lbl_802814D8[10]);
-        fn_800B70E8(3, 4, 6, lbl_802814D8[7]);
-        fn_800B70E8(4, 4, 6, lbl_802814D8[11]);
+        fn_800B70E8(1, 4, 6, gppDiscErrorMessages[9]);
+        fn_800B70E8(2, 4, 6, gppDiscErrorMessages[10]);
+        fn_800B70E8(3, 4, 6, gppDiscErrorMessages[7]);
+        fn_800B70E8(4, 4, 6, gppDiscErrorMessages[11]);
         break;
     default:
-        sprintf(szText, "%s %d", lbl_802814D8[12], nStatus);
+        sprintf(szText, "%s %d", gppDiscErrorMessages[12], nStatus);
         fn_800B6FCC(6);
         fn_800B70E8(1, 1, 6, szText);
         break;
@@ -98,8 +98,8 @@ u8 DiscError_WaitForDrive(void) {
     bShown = 0;
     nStatus = 0;
     // 8 seconds: the bus clock (at 0x800000F8) / 4 is the timer's rate
-    if (lbl_802821A0 && OSGetTick() - lbl_802821A4 > *(u32*)0x800000F8 / 4 / 1000 * 8000) {
-        lbl_802821A0 = 0;
+    if (gbDiscJustChanged && OSGetTick() - gDiscChangedTick > *(u32*)0x800000F8 / 4 / 1000 * 8000) {
+        gbDiscJustChanged = 0;
     }
     for (;;) {
         Input_vUpdate();
@@ -112,7 +112,7 @@ u8 DiscError_WaitForDrive(void) {
             if (nStatus != -1) {
                 fn_800066E4(1, 1, 1, 0);
             }
-        } else if (lbl_802821A0) {
+        } else if (gbDiscJustChanged) {
             if (nStatus != -1) {
                 fn_800066E4(1, 1, 1, 0);
             }
@@ -120,8 +120,8 @@ u8 DiscError_WaitForDrive(void) {
             fn_800066E4(1, 0, 1, 0);
         }
         if ((nLast == 5 && nStatus != 5) || nStatus == 6) {
-            lbl_802821A4 = OSGetTick();
-            lbl_802821A0 = 1;
+            gDiscChangedTick = OSGetTick();
+            gbDiscJustChanged = 1;
         }
         if ((u32)nStatus <= 1 || nStatus == 7) {
             break;
@@ -142,13 +142,13 @@ u8 DiscError_WaitForDrive(void) {
 }
 
 void fn_800B7684(u8 b) {
-    lbl_802814D0 = b;
+    gbDiscErrorFillBackground = b;
 }
 
 void fn_800B768C(u8 b) {
-    lbl_802814D1 = b;
+    gbDiscErrorFixedWidth = b;
 }
 
 void fn_800B7694(u8 b) {
-    lbl_802814D2 = b;
+    gbDiscErrorCellPositions = b;
 }

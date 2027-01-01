@@ -24,14 +24,15 @@ static f32 GoBreakLine_StrippedFn(f32 x) {
 }
 
 // Allocates the break line's state (gpBreakLine) at start-up and sets its fade from alpha 27 at
-// the ball (fAB30) to 0 at the end (fAB34), with fAB38 20 and fAB3C 0.009, which nothing in this
+// the ball (fStartAlpha) to 0 at the end (fEndAlpha), with fUnread2 20 and fUnread3 0.009, which nothing in
+// this
 // file reads.
 void BreakLine_InitModule(void) {
     gpBreakLine = Circular_MemAllocFunc(sizeof(BreakLine), MEMTYPE_LOW, 16, "GoBreakLine.c", 93);
-    gpBreakLine->fAB30 = 27.0f;
-    gpBreakLine->fAB34 = 0.0f;
-    gpBreakLine->fAB38 = 20.0f;
-    gpBreakLine->fAB3C = 0.009f;
+    gpBreakLine->fStartAlpha = 27.0f;
+    gpBreakLine->fEndAlpha = 0.0f;
+    gpBreakLine->fUnread2 = 20.0f;
+    gpBreakLine->fUnread3 = 0.009f;
 }
 
 // Frees the break line's state (BreakLine_InitModule's allocation).
@@ -47,14 +48,14 @@ void BreakLine_InitForHole(void) {
     s32 desc[2];
     u64 uHash;
 
-    gpBreakLine->fAAE0 = 0.02f;
-    gpBreakLine->fAAE4 = 4.0f;
-    gpBreakLine->nAAEC = 5;
-    gpBreakLine->fAB0C = 0.01f;
-    gpBreakLine->fAB10 = -800.0f;
-    gpBreakLine->fAB14 = 0.0f;
-    gpBreakLine->fAB18 = 100.0f;
-    gpBreakLine->fAB1C = 0.024f;
+    gpBreakLine->fSimSeconds = 0.02f;
+    gpBreakLine->fSimTick = 4.0f;
+    gpBreakLine->nPointsPerTexture = 5;
+    gpBreakLine->fUnread1 = 0.01f;
+    gpBreakLine->fScrollU = -800.0f;
+    gpBreakLine->fScrollV = 0.0f;
+    gpBreakLine->fScrollSteps = 100.0f;
+    gpBreakLine->fHalfWidth = 0.024f;
     gpBreakLine->anColor[0] = 0x80;
     gpBreakLine->anColor[1] = 0x80;
     gpBreakLine->anColor[2] = 0x80;
@@ -108,7 +109,7 @@ void BreakLine_Update(int nView) {
 }
 
 // Draws view nView's line, first growing it by one step: while the ball copy rolls, step it, lay
-// the next pair of vertices across its path, fade the line's alpha from fAB30 at the ball to fAB34
+// the next pair of vertices across its path, fade the line's alpha from fStartAlpha at the ball to fEndAlpha
 // at the end, and trigger events 0x28 / 0x29 when it stops or starts to move away from the pin.
 void BreakLine_Render(int nView) {
     f32 vAxis[4] = {0.0f, 0.0f, 1.0f, 0.0f};
@@ -127,7 +128,7 @@ void BreakLine_Render(int nView) {
     f32 fX;
     int i;
 
-    if (gSession.options.a24[2]) {
+    if (gSession.options.aOnOffOptions[2]) {
         LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].vTarget);
         RenderState_SetCameraMatrices();
         RenderState_SetBlendFactors(4, 5);
@@ -138,21 +139,21 @@ void BreakLine_Render(int nView) {
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
         fDist = LLMath_DistanceBetween3(gpBreakLine->aBall[nView].vPos, gpBreakLine->vPin);
-        if (gpBreakLine->abA91C[nView]) {
+        if (gpBreakLine->bGrowing[nView]) {
             if ((gpBreakLine->aBall[nView].nState == 2 || gpBreakLine->aBall[nView].nState == 3 ||
                  gpBreakLine->aBall[nView].nState == 4) && fDist > 0.001f) {
                 Physics_SetSimulating(1);
-                Physics_TimedSimulation(&gpBreakLine->aBall[nView], gpBreakLine->fAAE0,
-                                        gpBreakLine->fAAE4);
+                Physics_TimedSimulation(&gpBreakLine->aBall[nView], gpBreakLine->fSimSeconds,
+                                        gpBreakLine->fSimTick);
                 Physics_SetSimulating(0);
                 fDist = LLMath_SquareDistanceBetween3(gpBreakLine->aBall[nView].vPos,
                                     &gpBreakLine->aBall[nView].pCourse->pin[Game_CurrentPinSet()].x);
-                if (fDist < gpBreakLine->afAAD4[nView]) {
-                    gpBreakLine->afAAD4[nView] = fDist;
-                    LLMath_CopyVec(gpBreakLine->aBall[nView].vPos, gpBreakLine->aViewPoint[nView]);
-                } else if (!gpBreakLine->abAADC[nView]) {
+                if (fDist < gpBreakLine->fClosestDistanceSquared[nView]) {
+                    gpBreakLine->fClosestDistanceSquared[nView] = fDist;
+                    LLMath_CopyVec(gpBreakLine->aBall[nView].vPos, gpBreakLine->aClosestPoints[nView]);
+                } else if (!gpBreakLine->bPassedCup[nView]) {
                     EVENT_Trigger(nPlayer, 0x29, gpBreakLine->aBall[nView].vPrev, 0);
-                    gpBreakLine->abAADC[nView] = 1;
+                    gpBreakLine->bPassedCup[nView] = 1;
                 }
                 // The ball's heading on the ground, as an angle about y from the z axis.
                 BreakLine_Vec4Sub(gpBreakLine->aBall[nView].vPos, gpBreakLine->aBall[nView].vPrev, vDir);
@@ -178,40 +179,40 @@ void BreakLine_Render(int nView) {
                 BreakLine_Vec3Add(gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] + 1],
                             gpBreakLine->aBall[nView].vPos,
                             gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] + 1]);
-                fAlpha = gpBreakLine->fAB30;
+                fAlpha = gpBreakLine->fStartAlpha;
                 if (fAlpha < 0.0f) {
                     fAlpha = 0.0f;
                 }
                 if (gpBreakLine->anVerts[nView] != 0) {
                     for (i = 0; i <= gpBreakLine->anVerts[nView]; i += 2) {
                         gpBreakLine->aColor[nView][i][3] = fAlpha - (f32)i *
-                            ((fAlpha - gpBreakLine->fAB34) / (f32)gpBreakLine->anVerts[nView]);
+                            ((fAlpha - gpBreakLine->fEndAlpha) / (f32)gpBreakLine->anVerts[nView]);
                         gpBreakLine->aColor[nView][i + 1][3] = fAlpha - (f32)i *
-                            ((fAlpha - gpBreakLine->fAB34) / (f32)gpBreakLine->anVerts[nView]);
+                            ((fAlpha - gpBreakLine->fEndAlpha) / (f32)gpBreakLine->anVerts[nView]);
                     }
                 }
                 gpBreakLine->anVerts[nView] += 2;
-                gpBreakLine->anAAF0[nView]++;
-                if (gpBreakLine->anAAF0[nView] == gpBreakLine->nAAEC + 1) {
+                gpBreakLine->nTexturePoint[nView]++;
+                if (gpBreakLine->nTexturePoint[nView] == gpBreakLine->nPointsPerTexture + 1) {
                     Vec3Copy(gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] - 2],
                              gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView]]);
                     Vec3Copy(gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] - 1],
                              gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] + 1]);
                     gpBreakLine->anVerts[nView] += 2;
                 }
-                if (gpBreakLine->anAAF0[nView] > gpBreakLine->nAAEC) {
-                    gpBreakLine->anAAF0[nView] = 1;
+                if (gpBreakLine->nTexturePoint[nView] > gpBreakLine->nPointsPerTexture) {
+                    gpBreakLine->nTexturePoint[nView] = 1;
                 }
                 if ((!gSession.nSplitScreen && gpBreakLine->anVerts[nView] + 2 >= 900) ||
                     (gSession.nSplitScreen && gpBreakLine->anVerts[nView] + 2) >= 450) {
-                    gpBreakLine->abA91C[nView] = 0;
+                    gpBreakLine->bGrowing[nView] = 0;
                 }
             } else {
                 EVENT_Trigger(nPlayer, 0x28, gpBreakLine->aBall[nView].vPos, 0);
-                gpBreakLine->abA91C[nView] = 0;
-                if (!gpBreakLine->abAADC[nView]) {
+                gpBreakLine->bGrowing[nView] = 0;
+                if (!gpBreakLine->bPassedCup[nView]) {
                     EVENT_Trigger(nPlayer, 0x29, gpBreakLine->aBall[nView].vPos, 0);
-                    gpBreakLine->abAADC[nView] = 1;
+                    gpBreakLine->bPassedCup[nView] = 1;
                 }
             }
         }
@@ -226,10 +227,10 @@ void BreakLine_Render(int nView) {
             desc.fill.pPos = gpBreakLine->aVert[nView][0];
             desc.fill.pColour = gpBreakLine->aColor[nView][0];
             desc.fill.pTexCoord = gpBreakLine->aUV[nView][0];
-            desc.anim.fU = gpBreakLine->fAB10;
-            desc.anim.fV = gpBreakLine->fAB14;
-            desc.anim.fScale = gpBreakLine->fAB18;
-            desc.anim.fInv = 1.0f / gpBreakLine->fAB18;
+            desc.anim.fU = gpBreakLine->fScrollU;
+            desc.anim.fV = gpBreakLine->fScrollV;
+            desc.anim.fScale = gpBreakLine->fScrollSteps;
+            desc.anim.fInv = 1.0f / gpBreakLine->fScrollSteps;
             nFrame = gSession.nFrameCount;
             SD_SetShaderTypeParameters(5, &nFrame);
             SD_FillShaderObject(&gpBreakLine->aMesh[nView], &desc, 1);
@@ -244,7 +245,7 @@ void BreakLine_Render(int nView) {
 // Copies view nView's point of the line closest to the cup into pOut: where the rolling ball copy
 // came nearest the pin (BreakLine_Render keeps it), the ball's start until the line moves.
 void BreakLine_GetClosestPointToCupPos(int nView, f32* pOut) {
-    LLMath_CopyVec(gpBreakLine->aViewPoint[nView], pOut);
+    LLMath_CopyVec(gpBreakLine->aClosestPoints[nView], pOut);
 }
 
 // fake match: EA reads the player through an inline; written in place, pPlayer is allocated r29, not r31
@@ -263,23 +264,23 @@ void BreakLine_Reset(int nView) {
 
     pPlayer = fn_800C8C70_Read(nView);
     if (pPlayer->nShotKind == 0 && pPlayer->fDistance < 75.0f && pPlayer->fDistance > 0.0f) {
-        gpBreakLine->abA91C[nView] = 1;
+        gpBreakLine->bGrowing[nView] = 1;
         gpBreakLine->abSkip[nView] = 1;
         gpBreakLine->anVerts[nView] = 0;
         gbBreakLineOn = 1;
         Mem_cpy(&gpBreakLine->aBall[nView], &pPlayer->ball, sizeof(Ball));
-        LLMath_CopyVec(gpBreakLine->aBall[nView].vPos, gpBreakLine->aViewPoint[nView]);
-        gpBreakLine->afAAD4[nView] = 1000000.0f;
-        gpBreakLine->abAADC[nView] = 0;
+        LLMath_CopyVec(gpBreakLine->aBall[nView].vPos, gpBreakLine->aClosestPoints[nView]);
+        gpBreakLine->fClosestDistanceSquared[nView] = 1000000.0f;
+        gpBreakLine->bPassedCup[nView] = 0;
         fPower = Physics_EstimatePuttPower(pPlayer->fDistance);
-        gpBreakLine->anAAF0[nView] = 0;
+        gpBreakLine->nTexturePoint[nView] = 0;
         for (i = 0; i < BREAKLINE_POINTS; i++) {
             gpBreakLine->aVert[nView][i * 2][0] = 0.0f;
             gpBreakLine->aVert[nView][i * 2][1] = 0.0f;
-            gpBreakLine->aVert[nView][i * 2][2] = gpBreakLine->fAB1C;
+            gpBreakLine->aVert[nView][i * 2][2] = gpBreakLine->fHalfWidth;
             gpBreakLine->aVert[nView][i * 2 + 1][0] = 0.0f;
             gpBreakLine->aVert[nView][i * 2 + 1][1] = 0.0f;
-            gpBreakLine->aVert[nView][i * 2 + 1][2] = -gpBreakLine->fAB1C;
+            gpBreakLine->aVert[nView][i * 2 + 1][2] = -gpBreakLine->fHalfWidth;
             gpBreakLine->aColor[nView][i * 2][0] = gpBreakLine->anColor[0];
             gpBreakLine->aColor[nView][i * 2][1] = gpBreakLine->anColor[1];
             gpBreakLine->aColor[nView][i * 2][2] = gpBreakLine->anColor[2];
@@ -288,12 +289,12 @@ void BreakLine_Reset(int nView) {
             gpBreakLine->aColor[nView][i * 2 + 1][1] = gpBreakLine->anColor[1];
             gpBreakLine->aColor[nView][i * 2 + 1][2] = gpBreakLine->anColor[2];
             gpBreakLine->aColor[nView][i * 2 + 1][3] = gpBreakLine->anColor[3];
-            gpBreakLine->aUV[nView][i * 2][0] = (f32)nTex / (f32)gpBreakLine->nAAEC;
+            gpBreakLine->aUV[nView][i * 2][0] = (f32)nTex / (f32)gpBreakLine->nPointsPerTexture;
             gpBreakLine->aUV[nView][i * 2][1] = 0.0f;
-            gpBreakLine->aUV[nView][i * 2 + 1][0] = (f32)nTex / (f32)gpBreakLine->nAAEC;
+            gpBreakLine->aUV[nView][i * 2 + 1][0] = (f32)nTex / (f32)gpBreakLine->nPointsPerTexture;
             gpBreakLine->aUV[nView][i * 2 + 1][1] = 1.0f;
             nTex++;
-            if (nTex > gpBreakLine->nAAEC) {
+            if (nTex > gpBreakLine->nPointsPerTexture) {
                 nTex = 0;
             }
         }

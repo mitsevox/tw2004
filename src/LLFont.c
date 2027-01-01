@@ -122,7 +122,7 @@ LLFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
         break;
     }
     pFont->nPalette = nPalette;
-    pFont->u464 = pState->a00[nPalette];
+    pFont->u464 = pState->aUnreadPaletteWords[nPalette];
 
     // The glyph records: 12 bytes each from version 200, 11 before.
     pData = pBytes + pFile->uGlyphs;
@@ -832,7 +832,7 @@ void fn_800124A8(void) {
     fn_800124CC();
 }
 
-// Raises lbl_80281B9C to the FIFO's current fill if that is more.
+// Raises gGXFifoMaxCount to the FIFO's current fill if that is more.
 void fn_800124CC(void) {
     u32 uCount;
     u8 bOverHigh;
@@ -841,8 +841,8 @@ void fn_800124CC(void) {
     u8 bGpRead;
     u8 bWrapped;
 
-    GXGetFifoStatus(lbl_80281BA0, &bOverHigh, &bUnderLow, &uCount, &bCpuWrite, &bGpRead, &bWrapped);
-    lbl_80281B9C = (lbl_80281B9C <= uCount) ? uCount : lbl_80281B9C;
+    GXGetFifoStatus(gpGXFifo, &bOverHigh, &bUnderLow, &uCount, &bCpuWrite, &bGpRead, &bWrapped);
+    gGXFifoMaxCount = (gGXFifoMaxCount <= uCount) ? uCount : gGXFifoMaxCount;
 }
 
 void fn_80012520(u32 ePrim, u32 eFormat, u16 nVerts) {

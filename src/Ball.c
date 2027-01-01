@@ -595,12 +595,12 @@ f32 Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub) {
     int          i;
     if (pBall == NULL) return 0.0f;
     if (!Physics_GetShotTableAndSurfaceID(nKind, nClub, 0, &pRow, &nSurface)) return 1.0f;
-    fBase = gSurfaceTypes[nSurface].f00;
+    fBase = gSurfaceTypes[nSurface].impactV;
     if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal) < -60000.0f ||
-        0.375f != pSurface->f1C) {
+        0.375f != pSurface->fBreakStrength) {
         pSurface = &gSurfaceTypes[14];
     }
-    fAdj = fBase - pSurface->f00;
+    fAdj = fBase - pSurface->impactV;
     for (i = 1; i < 12; i++) {
         if (fDist <= ClubRow_Dist(pRow, i)) {
             fFrac = (fDist - ClubRow_Dist(pRow, i - 1)) / (ClubRow_Dist(pRow, i) - ClubRow_Dist(pRow, i - 1));
@@ -618,7 +618,7 @@ f32 Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub) {
 // random lie quality (fLieModifier, from Physics_SetLie); 1 without a ball or a surface.
 f32 Physics_GetLiePowerPercentage(Ball* pBall) {
     if (pBall != NULL && pBall->nSurface >= 0) {
-        return pBall->fLieModifier + gSurfaceTypes[pBall->nSurface].f00;
+        return pBall->fLieModifier + gSurfaceTypes[pBall->nSurface].impactV;
     }
     return 1.0f;
 }
@@ -715,7 +715,7 @@ u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, 
     int          nLie;
 
     if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal) < -60000.0f) return 0;
-    if (0.375f != pSurface->f1C) {
+    if (0.375f != pSurface->fBreakStrength) {
         pSurface = &gSurfaceTypes[14];
     }
     switch (nKind) {
@@ -855,8 +855,8 @@ u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, 
         fSpin = 0.7f;
         break;
     default:
-        fKeep = pSurface->f00;
-        fSpin = pSurface->f08;
+        fKeep = pSurface->impactV;
+        fSpin = pSurface->fLaunchSpinScale;
         break;
     }
     fKeep += pBall->fLieModifier;
@@ -894,8 +894,8 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
     pBall->vSpin[0] = 0.0f;
     pBall->vSpin[1] = 0.0f;
     pBall->vSpin[2] = 0.0f;
-    pBall->f3C      = 0.0f;
-    pBall->fAC      = 0.0f;
+    pBall->fUnreadSpinW      = 0.0f;
+    pBall->fTicksWithoutGround      = 0.0f;
     pBall->fLastDistFromInitShotPos      = 0.0f;
     pBall->fTimeSinceLastCheck      = 0.0f;
     pBall->fSpinY   = 0.0f;
@@ -913,7 +913,7 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
 // putter) starts rolling (state 3), anything else is in the air (state 2). Event 10.
 void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA, f32* pB) {
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
-    pBall->fAC    = 0.0f;
+    pBall->fTicksWithoutGround    = 0.0f;
     pBall->fLastDistFromInitShotPos    = 0.0f;
     pBall->fTimeSinceLastCheck    = 0.0f;
     pBall->fSpinY = 0.0f;
@@ -1077,18 +1077,20 @@ u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNorma
         }
         if (gBallGroundHeight2 < -60000.0f || fDrop > 0.028f) {
             nPlayer = Ball_Owner(pBall);
-            if (gBallGroundHeight2 < -60000.0f && pBall->fAC < 2.0f && !GM_IsBallOOB(nPlayer, pBall)) {
+            if (gBallGroundHeight2 < -60000.0f && pBall->fTicksWithoutGround < 2.0f
+                && !GM_IsBallOOB(nPlayer, pBall)) {
                 if (pBall->nSurface < 0 || pBall->nSurface < 156) {
                     pBall->nSurface = 109;
                 }
                 pSurface = &gSurfaceTypes[pBall->nSurface];
                 gBallGroundHeight = pBall->vPrev[1] - BALL_RADIUS - 0.0013888889f;
-                pBall->fAC += 1.0f;
+                pBall->fTicksWithoutGround += 1.0f;
                 vNormal[0] = 0.0f;
                 vNormal[1] = 1.0f;
                 vNormal[2] = 0.0f;
                 vNormal[3] = 0.0f;
-                goto check;  // fake match: past the fAC reset, as in the original (if/else: 97.5%)
+                goto check;  // fake match: past the fTicksWithoutGround reset, as in the original (if/else:
+                             // 97.5%)
             }
             Physics_OutOfBounds(pBall, 1);
             return 0;
@@ -1096,9 +1098,9 @@ u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNorma
         pSurface = pSurface2;
         Vec3Copy(vNormal2, vNormal);
     }
-    pBall->fAC = 0.0f;
+    pBall->fTicksWithoutGround = 0.0f;
 check:
-    if (0.375f != pSurface->f1C) {
+    if (0.375f != pSurface->fBreakStrength) {
         pSurface = &gSurfaceTypes[14];
     }
     *ppSurface = pSurface;
@@ -1122,7 +1124,7 @@ void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
     if (!Physics_GetSurfaceInfo(pBall, &pSurface, vNormal)) return;
     pBall->nSurface = MaterialTypes_getMaterialID(pSurface);
     LLMath_Normalize3(vNormal, vNormal);
-    fPull = 1.0f - pSurface->f14;
+    fPull = 1.0f - pSurface->fSkidSlopeDamping;
     if (pSurface->nClass == SURFCLASS_GREEN_e) {
         fPull *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
     }
@@ -1143,7 +1145,7 @@ void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
     LLMath_AddScale3(pBall->vVel, vNormal, -LLMath_DotProduct3(pBall->vVel, vNormal), vTmp);
     LLMath_Normalize3(vTmp, vDir);
     Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), vDir, pBall->vVel);
-    fFric = 1.5f * (pSurface->f18 * (-0.107170001f * vNormal[1]));
+    fFric = 1.5f * (pSurface->fSkidFriction * (-0.107170001f * vNormal[1]));
     if (pSurface->nClass == SURFCLASS_GREEN_e) {
         fFric *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
     }
@@ -1261,7 +1263,7 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
               + (pNormal[2] * fD) * (pNormal[2] * fD);
     LLMath_AddScale3(pNormal, pBall->vVel, 1.0f / fSpeed, vBent);
     Ball_Vec3Negate(vBent, vBent);
-    fA = fabsf(fD) / pSurface->f24;
+    fA = fabsf(fD) / pSurface->terminalVy;
     if (pSurface->nClass == SURFCLASS_GREEN_e) {
         fA *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
     }
@@ -1275,7 +1277,7 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
         || pSurface->nClass == SURFCLASS_FAIRWAY_e) {
         fA *= 2.0f - (1.4f * (gTurfSpeedMul[gTurfSpeed] - 1.0f) + 1.0f);
     }
-    fC = pSurface->f28;
+    fC = pSurface->fBaseSoftness;
     if (pSurface->nClass == SURFCLASS_ROUGH_e) {
         fC *= 0.667f;
     }
@@ -1344,7 +1346,7 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
         pBall->nSolidCollideCount++;
     }
     if (fSpeed > 8.80000019f && fRest >= 0.0f) {
-        fM = 1.0f - 1.20000005f * ((fSpeed - 8.80000019f) / pSurface->f24);
+        fM = 1.0f - 1.20000005f * ((fSpeed - 8.80000019f) / pSurface->terminalVy);
     } else {
         fM = 1.0f;
     }
@@ -1353,8 +1355,8 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
         if (pSurface->nClass == SURFCLASS_FRINGE_e || pSurface->nClass == SURFCLASS_FAIRWAY_e
             || pSurface->nClass == SURFCLASS_GREEN_e
             || pSurface->nClass == SURFCLASS_ROUGH_e) {
-            if (pSurface->f24 <= 80.0f && fSpeed < pSurface->f24) {
-                fBounce -= ((0.150000006f * fRest) * (pSurface->f24 - fSpeed)) / pSurface->f24;
+            if (pSurface->terminalVy <= 80.0f && fSpeed < pSurface->terminalVy) {
+                fBounce -= ((0.150000006f * fRest) * (pSurface->terminalVy - fSpeed)) / pSurface->terminalVy;
             }
             if (pSurface->nClass == SURFCLASS_GREEN_e || pSurface->nClass == SURFCLASS_FRINGE_e
                 || pSurface->nClass == SURFCLASS_FAIRWAY_e) {
@@ -1367,14 +1369,14 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
     vSlip[1] = 1.62f * (fBounce * pBall->vVel[1]);
     vSlip[2] = 0.462857157f * (pBall->vVel[2] - 0.839999974f * pBall->vSpin[0]);
     fLen = Math_Sqrt(vSlip[0] * vSlip[0] + vSlip[2] * vSlip[2]);
-    fGrip = pSurface->f10 * fabsf(vSlip[1]);
+    fGrip = pSurface->grip * fabsf(vSlip[1]);
     fGrip *= 0.3f;
     if (pSurface->nClass == SURFCLASS_FRINGE_e || pSurface->nClass == SURFCLASS_GREEN_e
         || pSurface->nClass == SURFCLASS_FAIRWAY_e) {
         fGrip *= gTurfSpeedMul[gTurfSpeed];
     }
     if (fGrip < fLen && fLen != 0.0f) {
-        fN = pSurface->f10;
+        fN = pSurface->grip;
         fN *= 0.3f;
         if (pSurface->nClass == SURFCLASS_GREEN_e || pSurface->nClass == SURFCLASS_FRINGE_e
             || pSurface->nClass == SURFCLASS_FAIRWAY_e) {
@@ -1409,7 +1411,7 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
             (f32)Math_Sqrt((pBall->vPos[0] - pBall->vStart[0]) * (pBall->vPos[0] - pBall->vStart[0]) +
                              (pBall->vPos[2] - pBall->vStart[2]) * (pBall->vPos[2] - pBall->vStart[2]))
                 > 63.0f) {
-            fQ = 13.333333f * (0.3f * pSurface->f10);
+            fQ = 13.333333f * (0.3f * pSurface->grip);
             if (pBall->fSpinX || pBall->fSpinY) {
                 fQ *= 0.1f;
             } else if (-0.839999974f * (pBall->vVel[0] * pBall->vSpin[2])
@@ -1442,8 +1444,8 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
     if (pSurface != NULL && pSurface->fRestitution >= 0.0f &&
         (pSurface->nClass == SURFCLASS_FRINGE_e || pSurface->nClass == SURFCLASS_GREEN_e
             || pSurface->nClass == SURFCLASS_FAIRWAY_e) &&
-        pSurface->f24 <= 80.0f && fSpeed < pSurface->f24) {
-        pBall->vVel[1] *= 1.0f - 0.349999994f * ((pSurface->f24 - fSpeed) / pSurface->f24);
+        pSurface->terminalVy <= 80.0f && fSpeed < pSurface->terminalVy) {
+        pBall->vVel[1] *= 1.0f - 0.349999994f * ((pSurface->terminalVy - fSpeed) / pSurface->terminalVy);
     }
     if (bFlip) {
         Ball_Vec3Negate(pNormal, pNormal);
@@ -1485,7 +1487,7 @@ u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
         }
     }
     if (pSurface == NULL) return 0;
-    if (0.375f != pSurface->f1C) {
+    if (0.375f != pSurface->fBreakStrength) {
         pSurface = &gSurfaceTypes[14];
     }
     LLMath_Normalize3(vNormal, vNormal);
@@ -1654,7 +1656,7 @@ void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
     pBall->fLieModifier = 0.0f;
     if (pBall->nSurface >= 0 && pBall->nSurface < 156) {
         pLie = &gSurfaceTypes[pBall->nSurface];
-        if (pLie->f04) {
+        if (pLie->impactV_Modifier) {
             if (gSimulating || gNoRandomRolls) {
                 f = 0.0f;
                 rSign = 0;
@@ -1664,7 +1666,7 @@ void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
                 if (f < 0.0f) {
                     f = 0.0f;
                 }
-                f *= pLie->f04;
+                f *= pLie->impactV_Modifier;
             }
             if (rSign & 1) {
                 f = -f;
@@ -1909,7 +1911,7 @@ void Physics_StopBall(Ball* pBall) {
         Physics_OutOfBounds(pBall, 1);
         return;
     }
-    if (0.375f != pSurface->f1C) {
+    if (0.375f != pSurface->fBreakStrength) {
         pSurface = &gSurfaceTypes[14];
     }
     pBall->nState = 1;
@@ -1952,7 +1954,7 @@ u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
         return 0;
     }
     if (pSurface == NULL) return 0;
-    if (0.375f != pSurface->f1C) {
+    if (0.375f != pSurface->fBreakStrength) {
         pSurface = &gSurfaceTypes[14];
     }
     if ((pSurface->uFlags & 0x10) && pSurface->fRestitution < 0.0f && bOut <= 1) return 0;
@@ -2134,7 +2136,7 @@ void Physics_BallRolling(Ball* pBall, f32 fTicks) {
         fK = fabsf(fZ * vDir[0] + fX * vDir[2]) / fLen;
         fX *= fK;
         fZ *= fK;
-        fLen = pSurface->f1C * (f32)Math_Sqrt(fZ * fZ + fX * fX);
+        fLen = pSurface->fBreakStrength * (f32)Math_Sqrt(fZ * fZ + fX * fX);
         if (pSurface->nClass == SURFCLASS_GREEN_e) {
             fLen *= 0.6f;
         }
@@ -2180,7 +2182,7 @@ void Physics_BallRolling(Ball* pBall, f32 fTicks) {
     if (!gSimulating || gSimFullCup) {
         Physics_ApplySuperSucka(pBall, fTicks);
     }
-    fRough = pSurface->f20;
+    fRough = pSurface->fRollingFriction;
     if (vNormal[1] < 0.866f) {
         fRough *= 0.5f * vNormal[1];
         if (fRough > 0.14f) {
@@ -2417,11 +2419,11 @@ u8 Physics_SetBallPosition(Ball* pBall, f32* pPos) {
     pBall->vVel[0] = 0.0f;
     pBall->vVel[1] = 0.0f;
     pBall->vVel[2] = 0.0f;
-    pBall->f2C     = 0.0f;
+    pBall->fUnreadVelocityW     = 0.0f;
     pBall->vSpin[0] = 0.0f;
     pBall->vSpin[1] = 0.0f;
     pBall->vSpin[2] = 0.0f;
-    pBall->f3C     = 0.0f;
+    pBall->fUnreadSpinW     = 0.0f;
     pBall->fSpeed  = 0.0f;
     pBall->nSolidCollideCount     = 0;
     pBall->nCollideCount     = 0;
@@ -2453,11 +2455,11 @@ u8 Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer) {
     pBall->vSpin[0]      = 0.0f;
     pBall->vSpin[1]      = 0.0f;
     pBall->vSpin[2]      = 0.0f;
-    pBall->f3C           = 0.0f;
+    pBall->fUnreadSpinW           = 0.0f;
     pBall->vVel[0]       = 0.0f;
     pBall->vVel[1]       = 0.0f;
     pBall->vVel[2]       = 0.0f;
-    pBall->f2C           = 0.0f;
+    pBall->fUnreadVelocityW           = 0.0f;
     pBall->pCourse = Ter_GetTGD();
     if (pBall->pCourse == NULL) return 1;
     pBall->vPos[1] += 0.053444445f;

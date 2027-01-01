@@ -314,13 +314,13 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     if (p->pChar != NULL) {
         p->pChar->nPlayer = nPlayer;
         if (gSession.nSplitScreen == 2) {
-            p->pChar->n16DC = gNumPlayersSetUp * 2;
+            p->pChar->nUnreadPlayerOrder = gNumPlayersSetUp * 2;
         }
     }
-    p->swing.unk630 = 0;
+    p->swing.tcsInitialized = 0;
     p->bPenaltyShot = 0;
     p->nOBCount     = 0;
-    p->fC20         = 0.0f;
+    p->delayTime         = 0.0f;
     p->bShotLimitExceeded = 0;
     p->bPlanReady       = 0;
     p->bRehearsalDone       = 0;
@@ -517,27 +517,27 @@ void fn_8002EBA4(u8* pObj, u8 nValue) {
 // (abTrackOn[0][13], [0][15], [0][17] and [1][0]) and fn_8002EBA4 gets 0 instead of 1.
 void Options_SetDefaults(GameOptions* pOpt) {
     int i, j;
-    pOpt->a0[0]  = 4;
-    pOpt->a0[1]  = 4;
-    pOpt->a0[2]  = 5;
-    pOpt->a0[3]  = 1;
-    pOpt->a0[4]  = 4;
-    pOpt->a7[1]    = 1;
-    pOpt->a7[2]    = 1;
+    pOpt->aSoundLevels[0]  = 4;
+    pOpt->aSoundLevels[1]  = 4;
+    pOpt->aSoundLevels[2]  = 5;
+    pOpt->aSoundLevels[3]  = 1;
+    pOpt->aSoundLevels[4]  = 4;
+    pOpt->aOptionFlags[1]    = 1;
+    pOpt->aOptionFlags[2]    = 1;
     pOpt->bGimmes  = 1;
     pOpt->bSkipCameras = 0;
     pOpt->nWeather = 2;
     pOpt->nWind    = 0;
-    pOpt->n14      = 0;
+    pOpt->nMenuOnlyOption      = 0;
     pOpt->nGreenSpeed = 1;
     pOpt->nRough   = 1;
     for (i = 0; i < 8; i++) {
-        pOpt->a24[i] = 1;
+        pOpt->aOnOffOptions[i] = 1;
     }
     pOpt->bBoostEnabled = 1;
     pOpt->bSpinEnabled  = 1;
-    pOpt->b7E = 0;
-    pOpt->n80 = 1;
+    pOpt->bEATraxOption = 0;
+    pOpt->nEATraxOption = 1;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 19; j++) {
             pOpt->abTrackOn[i][j] = 1;

@@ -277,7 +277,7 @@ u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClu
     nFirst += gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext;
     pRec = &pChar->pRecords[nFirst];
     AnimStream_GetFilePath((pRec->uFlags >> 1) & 1, pChar->nSlot, nPlayer, szPath);
-    uOffset = pRec->n20;
+    uOffset = pRec->nFileOffset;
     gpAnimStream->hFile = File_Open(szPath);
     gpAnimStream->nState = 1;
     gpAnimStream->nReadPlayer = nPlayer;
@@ -479,8 +479,9 @@ void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib) {
                     for (k = 0; k < pLeaf->nCount; k++) {
                         pRec = &pOverlay->pRecords[*pIndex];
                         pRec->uFlags |= 4;
-                        nSize = pRec->n18;
-                        if (pRec->n18 > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
+                        nSize = pRec->nFileBytes;
+                        if (pRec->nFileBytes
+                            > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
                             if (nSize % 0x800 != 0) {
                                 nSize += 0x800 - nSize % 0x800;
                             }
@@ -532,8 +533,8 @@ void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int nLast, 
                 for (k = 0; k < pLeaf->nCount; k++) {
                     pRec = &pLib->pRecords[*pIndex];
                     pRec->uFlags |= 4;
-                    nSize = pRec->n18;
-                    if (pRec->n18 > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
+                    nSize = pRec->nFileBytes;
+                    if (pRec->nFileBytes > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
                         if (nSize % 0x800 != 0) {
                             nSize += 0x800 - nSize % 0x800;
                         }
@@ -720,7 +721,7 @@ void AnimStream_ReadPlayerClips(int nPlayer) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].nSize,
-                                        pRecords[nFirst].n20);
+                                        pRecords[nFirst].nFileOffset);
                             gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData =
                                 SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData, NULL, 16);
                             gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext = 0;
@@ -749,7 +750,7 @@ void AnimStream_ReadPlayerClips(int nPlayer) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].nSize,
-                                        pRecords[nFirst].n20);
+                                        pRecords[nFirst].nFileOffset);
                             gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData =
                                 SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData, NULL, 16);
                             gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext = 0;
@@ -802,7 +803,7 @@ void AnimStream_ReadFirstClips(void) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].nSize,
-                                            pRecords[nFirst].n20);
+                                            pRecords[nFirst].nFileOffset);
                                 gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData =
                                     SKA_LoadFromMem(gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData,
                                                     NULL, 16);
@@ -860,7 +861,7 @@ void AnimStream_ReadSharedClips(int nSlot) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].nSize,
-                                            pRec->n20);
+                                            pRec->nFileOffset);
                                 gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData =
                                     SKA_LoadFromMem(gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData,
                                                     NULL, 16);
@@ -911,7 +912,7 @@ int AnimStream_FindSlotPlayer(int nId) {
 // Whether a streamed clip may be replaced: always for players other than the one whose turn it
 // is; for that player, only while the golfer is not playing it.
 u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip) {
-    if (lbl_80282278 != nPlayer) return 1;
+    if (gCurrentPlayer != nPlayer) return 1;
     if (SKABlender_HasClip(&gPlayers[nPlayer].pChar->blend, pClip)) return 0;
     if (SKABlender_HasMtaLib(&gPlayers[nPlayer].pChar->morphBlend, pClip->pMtaLib)) return 0;
     if (gPlayers[nPlayer].pChar->pReactionClip == pClip || gPlayers[nPlayer].pChar->pTapInClip

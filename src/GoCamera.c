@@ -19,10 +19,10 @@ void CA_vInitOnce(void) {
 void CA_vCloseOnce(void) {
 }
 
-// Works out the lens's fB0 from its field of view: tan(fov / 2) over tan(30 degrees), so 1 at the
+// Works out the lens's fFovScale from its field of view: tan(fov / 2) over tan(30 degrees), so 1 at the
 // default 60 degrees.
 void CA_vUpdateInternalFieldOfViewData(CamLens* pLens) {
-    pLens->fB0 = Math_Tan(0.5f * pLens->fFov) / 0.57735026f;
+    pLens->fFovScale = Math_Tan(0.5f * pLens->fFov) / 0.57735026f;
 }
 
 // A new lens (0xBC bytes) with CA_vSetDefaultCamera's settings.
@@ -198,7 +198,7 @@ void CA_vSetCameraNearFarZ(CamLens* pLens, f32 fA8, f32 fAC) {
 }
 
 void CA_vSetCameraNearZ(CamLens* pLens, f32 fA8) {
-    pLens->fA8 = fA8;
+    pLens->fNearZ = fA8;
 }
 
 // 0: a perspective lens; anything else: flat (fFlatWidth x fFlatHeight).

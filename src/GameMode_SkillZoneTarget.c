@@ -41,7 +41,8 @@ void  GameModeSkillZoneTarget_CollisionActor(int nPlayer, int nId);
 void  GameModeSkillZoneTarget_EndGame(void);
 
 // Game mode 16's setup (pfnInit, from GM_SetModeType): its hooks (the target list ones from
-// GameMode_SkillZoneBase.c), no wind, no gimmes, no mulligans, no GameBreakers (b285), b28D set (the re-plan
+// GameMode_SkillZoneBase.c), no wind, no gimmes, no mulligans, no GameBreakers (b285), bTargetCycling set
+// (the re-plan
 // button picks the next target), pin set 0, the target list emptied (the hole's targets fill it as
 // they load) and the current hole 0.
 void GameModeSkillZoneTarget_Init(void) {
@@ -64,22 +65,22 @@ void GameModeSkillZoneTarget_Init(void) {
     gpGame->pfnGreenType = GameModeSkillZoneTarget_GreenType;
     gpGame->pfnCollisionActor = GameModeSkillZoneTarget_CollisionActor;
     gpGame->pfnEndGame = GameModeSkillZoneTarget_EndGame;
-    gpGame->b276 = 0;
+    gpGame->bAIPreshotSetup = 0;
     gpGame->bGimmesAllowed = 0;
     gpGame->bDoMidholeFlyBy = 0;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
     gpGame->bAllowGameBreakers = 0;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->bAllowSpeedSlowButtons = 1;
-    gpGame->b287 = 0;
+    gpGame->bAllowReplays = 0;
     gpGame->bAllowEnvironmentSounds = 0;
-    gpGame->b289 = 0;
-    gpGame->b28A = 0;
+    gpGame->bAllowCameraCollision = 0;
+    gpGame->bAllowSpecialSwings = 0;
     gpGame->bNoWind = 1;
     gpGame->bBumpObstructions = 0;
-    gpGame->b28D = 1;
+    gpGame->bTargetCycling = 1;
     gpGame->nScoringType = GM_SCORING_STROKES;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gpGame->nMinGolfers = 1;
@@ -113,7 +114,7 @@ u8 GameModeSkillZoneTarget_GoToPlayoff(u8 bCheck) {
 }
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
-// next player in turn after the current golfer (lbl_80282278) who is not nPlayer and still has
+// next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has
 // balls (nBalls); 5 when there is none.
 s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
     int i;
@@ -127,7 +128,7 @@ s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
     if (bFirst) {
         return 0;
     }
-    nNext = lbl_80282278;
+    nNext = gCurrentPlayer;
     for (i = 0; i < 5; i++) {
         nNext++;
         if (nNext >= gNumPlayersSetUp) {
@@ -141,17 +142,17 @@ s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
-// replays on, gReplayData.bF10, the replay's saved ball is copied back instead); one ball fewer
-// left (nBalls), and aSkillZoneStats[0] counts the shot when it had a multiplier (nDBC).
+// replays on, gReplayData.bShotSaved, the replay's saved ball is copied back instead); one ball fewer
+// left (nBalls), and aSkillZoneStats[0] counts the shot when it had a multiplier (shotmultiplier).
 void GameModeSkillZoneTarget_EndGolferTurn(int nPlayer) {
-    if (gReplayData.bF10) {
+    if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
     } else {
         Physics_InitBall(&gPlayers[nPlayer].ball,
                     &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
     }
     gPlayers[nPlayer].nBalls--;
-    if (gPlayers[nPlayer].nDBC > 1) {
+    if (gPlayers[nPlayer].shotmultiplier > 1) {
         gPlayers[nPlayer].aSkillZoneStats[0]++;
     }
 }
@@ -166,7 +167,7 @@ void GameModeSkillZoneTarget_EndGolferTurn(int nPlayer) {
 // is counted (nBullseyes) and plays the bullseye sound and ball effect; a multiplier plays its own
 // effect; the comment is the multiplier's or the ring's. A target surface past the drive line is a
 // drive: a new longest one (nSkillZoneLongestDrive) pays as a surface, any other nothing. Points
-// are multiplied by the shot multiplier (nDBC) and the bonus multiplier (gTargetBonusMultiplier,
+// are multiplied by the shot multiplier (shotmultiplier) and the bonus multiplier (gTargetBonusMultiplier,
 // raised by CollisionActor), then the earnings modifiers; a loss (comment 0 or 0x4E) never takes
 // the winnings (nSkillZonePoints) below 0. The result goes to the HUD (message 0x33) unless in a
 // replay.
@@ -219,19 +220,19 @@ void GameModeSkillZoneTarget_CheckShotAwards(int nPlayer) {
                 Gaud_BullsEye();
                 pBall = &gPlayers[nPlayer].ball;
                 fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
-                nMult = gPlayers[nPlayer].nDBC;
+                nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
                     fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
                 }
             } else {
                 Gaud_ScoreInRing();
-                nMult = gPlayers[nPlayer].nDBC;
+                nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
                     fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
                 }
             }
             if (nMsg == -1) {
-                switch (gPlayers[nPlayer].nDBC) {
+                switch (gPlayers[nPlayer].shotmultiplier) {
                 case 2:
                     nMsg = 0x32;
                     break;
@@ -303,7 +304,7 @@ void GameModeSkillZoneTarget_CheckShotAwards(int nPlayer) {
     }
     if (gTargetShotPoints != 0) {
         if (gTargetShotPoints > 0) {
-            gTargetShotPoints = (f32)gTargetShotPoints * gPlayers[nPlayer].nDBC;
+            gTargetShotPoints = (f32)gTargetShotPoints * gPlayers[nPlayer].shotmultiplier;
             gTargetShotPoints = (f32)(gTargetShotPoints * gTargetBonusMultiplier);
             gTargetShotPoints = GM_Earnings_ComputeBonusModifiers(gTargetShotPoints, nPlayer, 1, 1, 1, 0);
             gTargetShotPoints = GM_Earnings_ComputeTOURCardModifiers(gTargetShotPoints, nPlayer, 0);
@@ -414,14 +415,14 @@ u8 GameModeSkillZoneTarget_HoleFinished(int nPlayer, u8 bCheck) {
     return 1;
 }
 
-// The points of the gEarningsTable.aMini row for surface nSurface, from mode 16's column (n8); 0
+// The points of the gEarningsTable.aMini row for surface nSurface, from mode 16's column (nTargetPoints); 0
 // when there is none (the last matching of the 20 rows wins).
 void GameModeSkillZoneTarget_GetIDScore(s32 nSurface, s32* pPoints) {
     int i;
     *pPoints = 0;
     for (i = 0; i < 20; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
-            *pPoints = gEarningsTable.aMini[i].n8;
+            *pPoints = gEarningsTable.aMini[i].nTargetPoints;
         }
     }
 }

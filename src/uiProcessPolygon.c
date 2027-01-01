@@ -109,9 +109,9 @@ void UIPoly_Draw(FEQuad* pQuad) {
     gpUIPolyColourAdd = &UISGetColorAdditive()->r;
     bTint = 1;
     if (pQuad->nTable != -1) {
-        pEntry = gpFrontEnd->pFile->p8->apTables[pQuad->nTable]->apEntries[pQuad->nEntry];
-        szName = pEntry->szC;
-        if (pEntry->u0 & 1) {
+        pEntry = gpFrontEnd->pFile->pTables->apTables[pQuad->nTable]->apEntries[pQuad->nEntry];
+        szName = pEntry->szName;
+        if (pEntry->uFlags & 1) {
             if (gSession.nGameType == GAMESTATE_FE_RUN) {
                 pBank = gFEtmBanks[pQuad->nEntry];
                 pTex = UI_GetTexBankFirstTexture(pBank);
@@ -119,13 +119,14 @@ void UIPoly_Draw(FEQuad* pQuad) {
             } else {
                 // the texture bank by the entry's name (UI_GetTextureBankIndex: -1, 0 or 1)
                 nBank = UI_GetTextureBankIndex(szName);
-                RenderState_SetBankTexture(gpFrontEnd->p8->ap4[nBank], pEntry->p4);
+                RenderState_SetBankTexture(gpFrontEnd->pTextureBanks->apTextureBanks[nBank],
+                                           pEntry->pResource);
             }
             if (!(pQuad->nFlags & 1)) {
                 bTint = 0;
             }
-        } else if (pEntry->u0 & 2) {
-            pPict = (LLPict*)pEntry->p8;
+        } else if (pEntry->uFlags & 2) {
+            pPict = (LLPict*)pEntry->pColorOrPict;
             RenderState_SetPicture(pPict);
         }
         RenderState_SetDrawFlags(0x50);
@@ -133,33 +134,33 @@ void UIPoly_Draw(FEQuad* pQuad) {
         RenderState_SetDrawFlags(0x40);
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    vScale[0] = (1.0f / 511.0f) * pColour->w40.a[0];
-    vScale[1] = (1.0f / 511.0f) * pColour->w40.a[1];
-    vScale[2] = (1.0f / 511.0f) * pColour->w40.a[2];
-    vScale[3] = (1.0f / 511.0f) * pColour->w40.a[3];
-    vAdd[0] = pAdd->f50[0];
-    vAdd[1] = pAdd->f50[1];
-    vAdd[2] = pAdd->f50[2];
-    vAdd[3] = pAdd->f5C;
+    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.a[0];
+    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.a[1];
+    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.a[2];
+    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a[3];
+    vAdd[0] = pAdd->vColorAdd[0];
+    vAdd[1] = pAdd->vColorAdd[1];
+    vAdd[2] = pAdd->vColorAdd[2];
+    vAdd[3] = pAdd->fAlphaAdd;
     nColour = pQuad->nColour;
-    if (gpFrontEnd->p14 != NULL && nColour < (s16)gpFrontEnd->p14->nCount && nColour != -1) {
+    if (gpFrontEnd->pColorTable != NULL && nColour < (s16)gpFrontEnd->pColorTable->nCount && nColour != -1) {
         // the table's colours are alpha, blue, green, red
-        pQuad->aVtx[0].auColour[3] = gpFrontEnd->p14->apEntries[nColour]->p8[0];
-        pQuad->aVtx[1].auColour[3] = gpFrontEnd->p14->apEntries[nColour]->p8[0];
-        pQuad->aVtx[2].auColour[3] = gpFrontEnd->p14->apEntries[nColour]->p8[0];
-        pQuad->aVtx[3].auColour[3] = gpFrontEnd->p14->apEntries[nColour]->p8[0];
-        pQuad->aVtx[0].auColour[2] = gpFrontEnd->p14->apEntries[nColour]->p8[1];
-        pQuad->aVtx[1].auColour[2] = gpFrontEnd->p14->apEntries[nColour]->p8[1];
-        pQuad->aVtx[2].auColour[2] = gpFrontEnd->p14->apEntries[nColour]->p8[1];
-        pQuad->aVtx[3].auColour[2] = gpFrontEnd->p14->apEntries[nColour]->p8[1];
-        pQuad->aVtx[0].auColour[1] = gpFrontEnd->p14->apEntries[nColour]->p8[2];
-        pQuad->aVtx[1].auColour[1] = gpFrontEnd->p14->apEntries[nColour]->p8[2];
-        pQuad->aVtx[2].auColour[1] = gpFrontEnd->p14->apEntries[nColour]->p8[2];
-        pQuad->aVtx[3].auColour[1] = gpFrontEnd->p14->apEntries[nColour]->p8[2];
-        pQuad->aVtx[0].auColour[0] = gpFrontEnd->p14->apEntries[nColour]->p8[3];
-        pQuad->aVtx[1].auColour[0] = gpFrontEnd->p14->apEntries[nColour]->p8[3];
-        pQuad->aVtx[2].auColour[0] = gpFrontEnd->p14->apEntries[nColour]->p8[3];
-        pQuad->aVtx[3].auColour[0] = gpFrontEnd->p14->apEntries[nColour]->p8[3];
+        pQuad->aVtx[0].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[1].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[2].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[3].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[0].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[1].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[2].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[3].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[0].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[1].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[2].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[3].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[0].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[1].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[2].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[3].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
     }
     UIPoly_TintVertex(&pQuad->aVtx[0], &aVtx[0], bTint);
     UIPoly_TintVertex(&pQuad->aVtx[1], &aVtx[1], bTint);
@@ -169,7 +170,7 @@ void UIPoly_Draw(FEQuad* pQuad) {
     UIPoly_UnpackVertex(&aVtx[1], &aPos[1].x, aUV[1], aColour[1], vScale, vAdd);
     UIPoly_UnpackVertex(&aVtx[2], &aPos[2].x, aUV[2], aColour[2], vScale, vAdd);
     UIPoly_UnpackVertex(&aVtx[3], &aPos[3].x, aUV[3], aColour[3], vScale, vAdd);
-    if (pQuad->nTable != -1 && (pEntry->u0 & 2)) {
+    if (pQuad->nTable != -1 && (pEntry->uFlags & 2)) {
         // a picture fills only part of its texture
         UI_GetPictureUVScale(vPictUV, pPict);
         aUV[0][0] *= vPictUV[0];
@@ -228,7 +229,7 @@ void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnus
     u32 uFlags;
 
     if (nTable == -1) return;
-    uFlags = gpFrontEnd->pFile->p8->apTables[nTable]->apEntries[nEntry]->u0;
+    uFlags = gpFrontEnd->pFile->pTables->apTables[nTable]->apEntries[nEntry]->uFlags;
     if (!(uFlags & 1) && (uFlags & 2)) {
         UI_DecodeEntryPicture(nEntry);
     }
@@ -248,7 +249,7 @@ void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nU
     u32 uFlags;
 
     if (nTable == -1) return;
-    uFlags = gpFrontEnd->pFile->p8->apTables[nTable]->apEntries[nEntry]->u0;
+    uFlags = gpFrontEnd->pFile->pTables->apTables[nTable]->apEntries[nEntry]->uFlags;
     if (!(uFlags & 1) && (uFlags & 2)) {
         DL_vWaitForEndOfDrawing();
         UI_MarkEntryPictureForFree(nEntry);
@@ -266,14 +267,14 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
 
     switch (nMsg) {
     case -1:
-        UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nA, 0, 0);
+        UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
     case -2:
         // UIPoly_Draw uses only the first argument
         ((void (*)(FEQuad*, int, int))UIPoly_Draw)(pQuad, 0, 0);
         break;
     case -3:
-        UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nA, 0, 0);
+        UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
     case 0:
         pQuad->aVtx[pArgs[0].n].fX = pArgs[1].f;
@@ -411,7 +412,7 @@ void UI_InitLoadingBar(void) {
         gUILoadingScreen.nLastTile = -1;
         gUILoadingScreen.fElapsed = 0.0f;
         gUILoadingScreen.uLastTime = TI_sRead();
-        gUILoadingScreen.n0 = 0;
+        gUILoadingScreen.nUnread = 0;
         if (gSession.nGameType == GAMESTATE_IG_SETUP) {
             gUILoadingScreen.nNumPlayers = gSession.nNumPlayers;
         } else {
@@ -574,15 +575,15 @@ void UI_ShowDemoLoadingScreen(void) {
     UIFileEntry* pEntry;
     UIPictureData* pData;
 
-    pEntry = gpFrontEnd->pFile->p8->apTables[gUIState.nPictureTable]->apEntries[0];
-    pData = pEntry->p4;
-    pEntry->p8 = (u8*)Pict_CreateFromMemory(pData->aData, pData->uSize);
-    pPict = (LLPict*)pEntry->p8;
+    pEntry = gpFrontEnd->pFile->pTables->apTables[gUIState.nPictureTable]->apEntries[0];
+    pData = pEntry->pResource;
+    pEntry->pColorOrPict = (u8*)Pict_CreateFromMemory(pData->aData, pData->uSize);
+    pPict = (LLPict*)pEntry->pColorOrPict;
     RenderState_SetPicture(pPict);
     UI_ShowPictureFadingIn(pPict, 30, 1.0f / 30.0f);
     DL_vWaitForEndOfDrawing();
-    Pict_Free((LLPict*)pEntry->p8);
-    pEntry->p8 = NULL;
+    Pict_Free((LLPict*)pEntry->pColorOrPict);
+    pEntry->pColorOrPict = NULL;
     Pict_AfterFree();
     for (; i < 600; i++) {
         Displ_WaitFrameEmpty();
@@ -690,11 +691,11 @@ void UI_FreeTxf2BankPixels(void) {
 void UI_RestoreAfterMovie(void) {
 }
 
-// The depth the menu UI's polygons and arcs are drawn at: the front end's f18 (set to 1 when a
+// The depth the menu UI's polygons and arcs are drawn at: the front end's fDrawDepth (set to 1 when a
 // round starts), 0 without a front end.
 f32 UI_GetDrawDepth(void) {
     if (gpFrontEnd != NULL) {
-        return gpFrontEnd->f18;
+        return gpFrontEnd->fDrawDepth;
     }
     return 0.0f;
 }

@@ -25,9 +25,9 @@ typedef struct GreenGrid {
     s32  anRows[2];             // 0x0EC  points along, per view
     f32  fCellW;                // 0x0F4  spacing across
     f32  fCellD;                // 0x0F8  spacing along
-    f32  fFC;                   // 0x0FC
-    f32  f100;                  // 0x100  0.125, scales the frame count for the texture scroll
-    s32  b104;                  // 0x104  1; picks RenderState_SetDrawFlags(0x70) over 0x60
+    f32  fCellTexLength;        // 0x0FC
+    f32  fScrollSpeed;          // 0x100  0.125, scales the frame count for the texture scroll
+    s32  bTextured;             // 0x104  1; picks RenderState_SetDrawFlags(0x70) over 0x60
     s32  anColor[4];            // 0x108  the vertex colour bytes, in order (0x80, 0x80, 0x40, 0x41)
 } GreenGrid;
 LAYOUT_ASSERT(GreenGrid, 0x118);

@@ -48,9 +48,9 @@ void LF_vSetLightingEnvironment(TGD_LightingData* pLighting) {
     }
     pLight = pEnv->group.apLight[4];
     pLight->nType = 1;
-    LLMath_Scale(0.5f, pDir->vColor, pLight->u.dir.vColor);
-    pLight->u.dir.f10 = 1.0f;
-    pLight->u.dir.fC = 1.0f;
+    LLMath_Scale(0.5f, pDir->vColor, pLight->u.ambient.vColor);
+    pLight->u.ambient.fIntensity = 1.0f;
+    pLight->u.ambient.fScale = 1.0f;
 
     bAddOne = 0;
     if (pLighting->aLight[0].nType == 1) {
@@ -59,12 +59,12 @@ void LF_vSetLightingEnvironment(TGD_LightingData* pLighting) {
     pDesc = bAddOne ? &pLighting->aLight[1] : &pLighting->aLight[0];
     pLight = pEnv->group.apLight[0];
     pLight->nType = 2;
-    LLMath_Scale(0.5f, pDesc->vColor, pLight->u.point.vColor);
-    LLMath_CopyVec(pDesc->vPos, pLight->u.point.vPos);
-    pLight->u.point.fC = 1.0f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_Scale(0.5f, pDesc->vColor, pLight->u.directional.vColor);
+    LLMath_CopyVec(pDesc->vDirection, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 1.0f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 
     bAddOne = 0;
     for (i = 0; i < 2; i++) {
@@ -75,12 +75,12 @@ void LF_vSetLightingEnvironment(TGD_LightingData* pLighting) {
     pDesc = bAddOne ? &pLighting->aLight[2] : &pLighting->aLight[1];
     pLight = pEnv->group.apLight[1];
     pLight->nType = 2;
-    LLMath_Scale(0.5f, pDesc->vColor, pLight->u.point.vColor);
-    LLMath_CopyVec(pDesc->vPos, pLight->u.point.vPos);
-    pLight->u.point.fC = 1.0f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_Scale(0.5f, pDesc->vColor, pLight->u.directional.vColor);
+    LLMath_CopyVec(pDesc->vDirection, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 1.0f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 
     bAddOne = 0;
     for (i = 0; i < 3; i++) {
@@ -91,21 +91,21 @@ void LF_vSetLightingEnvironment(TGD_LightingData* pLighting) {
     pDesc = bAddOne ? &pLighting->aLight[3] : &pLighting->aLight[2];
     pLight = pEnv->group.apLight[2];
     pLight->nType = 2;
-    LLMath_Scale(0.5f, pDesc->vColor, pLight->u.point.vColor);
-    LLMath_CopyVec(pDesc->vPos, pLight->u.point.vPos);
-    pLight->u.point.fC = 1.0f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_Scale(0.5f, pDesc->vColor, pLight->u.directional.vColor);
+    LLMath_CopyVec(pDesc->vDirection, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 1.0f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 
     pLight = pEnv->group.apLight[3];
     pLight->nType = 2;
-    LLMath_Scale(0.5f, pLighting->aLight[3].vColor, pLight->u.point.vColor);
-    LLMath_CopyVec(pLighting->aLight[3].vPos, pLight->u.point.vPos);
-    pLight->u.point.fC = 1.0f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_Scale(0.5f, pLighting->aLight[3].vColor, pLight->u.directional.vColor);
+    LLMath_CopyVec(pLighting->aLight[3].vDirection, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 1.0f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 }
 
 void LF_vSetDynamicLightModifiers(void) {
@@ -117,25 +117,25 @@ void LF_vSetLightModifiers(LightParams* pParams) {
     LF_SLightFogEnvironment* pEnv;
     GoLight* pLight;
     pEnv = LF_spGetCurrentLightFogEnvironment();
-    Vec3Copy(pParams->v0, pEnv->group.v28);
+    Vec3Copy(pParams->vKeyLightColor, pEnv->group.vKeyLightColor);
     pLight = pEnv->group.apLight[4];
-    pLight->u.dir.f10 = pParams->f10;
+    pLight->u.ambient.fIntensity = pParams->fAmbientIntensity;
     pLight = pEnv->group.apLight[0];
-    pLight->u.point.fC = pParams->f20;
-    pLight->u.point.f10 = pParams->f24;
-    pLight->u.point.f14 = pParams->f24;
+    pLight->u.directional.fIntensity = pParams->fKeyIntensity;
+    pLight->u.directional.fUnread1 = pParams->fUnreadKeySetting;
+    pLight->u.directional.fUnread2 = pParams->fUnreadKeySetting;
     pLight = pEnv->group.apLight[1];
-    pLight->u.point.fC = pParams->f1C;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
+    pLight->u.directional.fIntensity = pParams->fFillLeftIntensity;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
     pLight = pEnv->group.apLight[2];
-    pLight->u.point.fC = pParams->f18;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
+    pLight->u.directional.fIntensity = pParams->fFillRightIntensity;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
     pLight = pEnv->group.apLight[3];
-    pLight->u.point.fC = pParams->f14;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
+    pLight->u.directional.fIntensity = pParams->fBounceIntensity;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
 }
 
 void LF_vSetFoggingEnvironment(TGD_FoggingData* pFogging) {
@@ -163,5 +163,5 @@ f32 LF_fComputeAngleBetweenLightAndCamera(s32 nLight, CamLens* pLens) {
 }
 
 f32 LF_fComputeAngleToLight(GoLight* pLight, CamLens* pLens) {
-    return acosf(LLMath_DotProduct3(pLens->mViewToWorld[2], pLight->u.point.vPos));
+    return acosf(LLMath_DotProduct3(pLens->mViewToWorld[2], pLight->u.directional.vDirection));
 }

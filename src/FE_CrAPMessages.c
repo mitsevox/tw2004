@@ -78,7 +78,7 @@ void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     int nSlider = pArgs[0].i;
     Character* pChar;
 
-    pChoices->a9B4[nSlider] = pArgs[1].i;
+    pChoices->aSliders[nSlider] = pArgs[1].i;
     if (gpCrAPState->pShown == NULL) {
         return;
     }
@@ -87,7 +87,7 @@ void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                  pChoices->a9B4, &pChar->morphBlend);
+                                                  pChoices->aSliders, &pChar->morphBlend);
     FE_CrAP_TurnOnPart(18, 0, nSlider);
 }
 
@@ -188,11 +188,11 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.a9B4, read
+// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders, read
 // signed).
 void GM_vGetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    pResult->i = (s8)pProfile->choices.a9B4[pArgs[0].i];
+    pResult->i = (s8)pProfile->choices.aSliders[pArgs[0].i];
 }
 
 // Menu message 410: how many different choices entry pArgs[1] of part pArgs[0] offers, assets of
@@ -1325,10 +1325,10 @@ void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 739: the profile slot (0..52, -1: none) choice pArgs[2] under entry pArgs[1] of part
-// pArgs[0] goes into when worn (the asset's n2E). No range check: a missing choice reads the record
+// pArgs[0] goes into when worn (the asset's itemSlot). No range check: a missing choice reads the record
 // before the first asset.
 void GM_vGetCrAPItemSlot(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = FE_CrAP_GetAssetFromAssetIndex(FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i))->n2E;
+    pResult->i = FE_CrAP_GetAssetFromAssetIndex(FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i))->itemSlot;
 }
 
 // Menu message 740: undo the last asset put on the created golfer

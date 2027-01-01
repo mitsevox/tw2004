@@ -56,7 +56,7 @@ s32  GameModeDriverPGATour_GetNumEventsWon(void);
 // Game mode 23's setup (pfnInit, from GM_SetModeType): stroke play's golfer order, honors and
 // hole-finished rules with the tour's own hooks (round start and end, hole start and end, game over
 // and playoff, the lead and putt-for-lead / putt-for-win answers); no mulligans, nMaxGolfers and
-// nMinGolfers 1, round 0 of 1 (nCurrentRound, nE0) and no split screen.
+// nMinGolfers 1, round 0 of 1 (nCurrentRound, nNumRoundsToPlay) and no split screen.
 void GameModeDriverPGATour_Init(void) {
     gpGame->pfnInit = GameModeDriverPGATour_Init;
     gpGame->pfnShutdown = GameModeDriverPGATour_Shutdown;
@@ -74,13 +74,13 @@ void GameModeDriverPGATour_Init(void) {
     gpGame->pfnGetCurrentLead = GameModeDriverPGATour_GetCurrentLead;
     gpGame->pfnGetPotentialLead = GameModeDriverPGATour_GetPotentialLead;
     gpGame->pfnGetPotentialHoleResult = GameModeDriverPGATour_GetPotentialHoleResult;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->nScoringType = GM_SCORING_STROKES;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gpGame->nMaxGolfers = 1;
     gpGame->nMinGolfers = 1;
     gpGame->nCurrentRound = 0;
-    gpGame->nE0 = 1;
+    gpGame->nNumRoundsToPlay = 1;
     gSession.nSplitScreen = 0;
 }
 
@@ -149,10 +149,10 @@ void GameModeDriverPGATour_Shutdown(void) {
 }
 
 // pfnStartGamePreData, as a round starts (GM_InitModule_PreDataStream): the round count
-// (gpGame->nE0) comes from the current tournament's format.
+// (gpGame->nNumRoundsToPlay) comes from the current tournament's format.
 void GameModeDriverPGATour_StartGamePreData(void) {
     s32 nTourEvent = gPgaData.aTournament[gpSaveData->tour.nEvent].nTourEvent - 1;
-    gpGame->nE0 = gPgaData.aTourEvent[nTourEvent].nRounds;
+    gpGame->nNumRoundsToPlay = gPgaData.aTourEvent[nTourEvent].nRounds;
 }
 
 // Sets up tournament format i (an index into gPgaData.aTourEvent) for the current round: all five
@@ -207,7 +207,7 @@ void GameModeDriverPGATour_PrepareForTeeOff(void) {
         gSession.nNumPlayers = 1;
         gpGame->nCurrentRound = gpSaveData[nPlayer].tour.nRound;
         nFormat = gPgaData.aTournament[nEvent].nTourEvent - 1;
-        gpGame->nE0 = gPgaData.aTourEvent[nFormat].nRounds;
+        gpGame->nNumRoundsToPlay = gPgaData.aTourEvent[nFormat].nRounds;
         GameModeDriverPGATour_SetTournament(gPgaData.aTournament[nEvent].nTourEvent - 1);
         GM_PgaTourSim_SetUserQuit(0, 0);
         GM_PgaTourSim_SimRound(0, &gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent],
@@ -364,7 +364,7 @@ void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
 
 // The last round is over: the winner is settled (GM_PgaTourSim_SimTournamentWinner). If the player
 // finished first, the movies are queued (PlayEndOfGameMovies) and, the first time this tournament
-// is won, the win is recorded in the profile (aC8: the date, the score and the tournament's first
+// is won, the win is recorded in the profile (aTourWins: the date, the score and the tournament's first
 // prize aPrize[bracket][1]). The player's leaderboard winnings, if any, are paid
 // (GM_Earnings_AwardMoney) and added to gPlayers[].money.n4.
 void GameModeDriverPGATour_EndTournament(int nPlayer) {
@@ -375,15 +375,17 @@ void GameModeDriverPGATour_EndTournament(int nPlayer) {
     if (GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0) == 1) {
         GameModeDriverPGATour_PlayEndOfGameMovies();
         if (GM_Earnings_GiveAwardToUser(nPlayer,
-                                        &gpSaveData[nPlayer].aC8[gpSaveData[nPlayer].tour.nEvent].award)) {
-            gpSaveData[nPlayer].aC8[gpSaveData[nPlayer].tour.nEvent].nScore = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, 0, 1);
-            gpSaveData[nPlayer].aC8[gpSaveData[nPlayer].tour.nEvent].n6 = p->aPrize[nBracket][1];
+                                        &gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].award)) {
+            gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nScore
+                    = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, 0, 1);
+            gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nPrizeThousands
+                    = p->aPrize[nBracket][1];
         }
     }
     nMoney = GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(nPlayer, 0);
     if (nMoney) {
         GM_Earnings_AwardMoney(0, nMoney, NULL);
-        gPlayers[nPlayer].money.n4 += nMoney;
+        gPlayers[nPlayer].money.tournMoneyThisCourse += nMoney;
     }
 }
 
@@ -637,7 +639,7 @@ void GameModeDriverPGATour_EndHole(void) {
     }
     if (GM_GetHoleIndexCountsForDrivingStat(nHole)) {
         pRound->nDrives++;
-        pRound->nDriveDistance += p->nC24;
+        pRound->nDriveDistance += p->driveDist;
     }
     pRound->nLongestDrive =
         pRound->nLongestDrive <= (u16)p->nLongestDrive ? (u16)p->nLongestDrive : pRound->nLongestDrive;
@@ -670,7 +672,7 @@ u8 GameModeDriverPGATour_GameFinished(u8 bCheck) {
             return 0;
         }
     }
-    if (gpGame->nCurrentRound + 1 >= gpGame->nE0) {
+    if (gpGame->nCurrentRound + 1 >= gpGame->nNumRoundsToPlay) {
         GM_PgaTourSim_InitPlayoff(0);
         return GameModeDriverPGATour_GoToPlayoff(bCheck) == 0;
     }
@@ -1028,13 +1030,13 @@ s32 GameModeDriverPGATour_GetChampScore(s32 i) {
     return gpSaveData->tour.aEvent[i].nChampScore;
 }
 
-// How many of the 31 tournaments profile 0 has won: its awards (aC8[].award), so each tournament
+// How many of the 31 tournaments profile 0 has won: its awards (aTourWins[].award), so each tournament
 // counts once however often it was won. The player's prize bracket is worked out from it.
 s32 GameModeDriverPGATour_GetNumEventsWon(void) {
     s32 n = 0;
     s32 i;
     for (i = 0; i < 31; i++) {
-        if (gpSaveData->aC8[i].award.bWon == 1) {
+        if (gpSaveData->aTourWins[i].award.bWon == 1) {
             n++;
         }
     }

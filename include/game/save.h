@@ -143,7 +143,7 @@ typedef struct SavedRound {
     u8   bInUse;                // 0x00  the custom round is in use (GM_vSetSavedRoundInUse,
                                 //       GM_vIsCustomRoundUsed); cleared by the setup
     char szName[0x14];          // 0x01  the round's name, shown as its course (GameUICommands.c)
-    s8   n15;                   // 0x15  set to 1 by the setup; menu messages set and read it
+    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; menu messages set and read it
                                 //       (read signed: GM_vGetCustomRoundN15)
     s8   nHoleNum[18];          // 0x16  -1 = none
     s32  nCourse[18];           // 0x28
@@ -157,7 +157,7 @@ typedef struct TourWin {
     Award award;                // 0x0  won, and the day (GM_Earnings_GiveAwardToUser)
     u16  nScore;                // 0x4  the player's score (GM_PgaTourSim_GetTotalScoreFromEntrantID,
                                 //      as SeasonEvent.nUserScore)
-    u16  n6;                    // 0x6  the tournament's aPrize[bracket][1] (thousands of dollars:
+    u16  nPrizeThousands;       // 0x6  the tournament's aPrize[bracket][1] (thousands of dollars:
                                 //      PGATourWins_GetDetails reads it unsigned)
 } TourWin;
 
@@ -220,7 +220,7 @@ typedef struct SkinChoices {
     SkinChoice aSets[116];      // 0x254  the body's, per set
     SkinChoice aSkinParts[6][10];   // 0x5F4  the six skins' of CharSkinSet
     SkinChoice aSkinSets[6][10];    // 0x7D4
-    u8   a9B4[26];              // 0x9B4  the 26 sliders (CharSlider_UpdateCharacterBasedOnSliderValues;
+    u8   aSliders[26];          // 0x9B4  the 26 sliders (CharSlider_UpdateCharacterBasedOnSliderValues;
                                 //        a menu message reads slider n signed); set to 50 each when
                                 //        FE_CrAP_InitCrAPInfo clears
                                 //        the profile's 0x5500..0xB634 (FE_CrAP_ResetSliders)
@@ -242,18 +242,18 @@ typedef struct Replay {
     s16    nHole;               // 0xF04
     s8     nTeeSet;             // 0xF06
     s8     nPinSet;             // 0xF07  the session's pin set when the shot was saved
-    f32    fF08;                // 0xF08
-    f32    fF0C;                // 0xF0C
-    u8     bF10;                // 0xF10  in-flight replays are on (GameMode.c)
+    f32    fForwardSpin;        // 0xF08
+    f32    fSideSpin;           // 0xF0C
+    u8     bShotSaved;          // 0xF10  in-flight replays are on (GameMode.c)
     u8     unkF11;
     s16    nWeather;            // 0xF12  the weather option (option 2, changing, saved as 3 or 4)
     s16    nWeatherAmount;      // 0xF14  the weather amount x 100; forced (PlayNow_ForceWeather)
                                 //        for options 1..3 (GameModeReplay.c)
     s16    nWindDir;            // 0xF16
     s16    nWindSpeed;          // 0xF18
-    s16    nF1A;                // 0xF1A  -> Physics_SetGreenSpeedByType
-    s16    nF1C;                // 0xF1C  -> Physics_SetFairwaySpeedByType
-    s16    nF1E;                // 0xF1E  -> Physics_SetRoughLengthByType
+    s16    nGreenSpeed;         // 0xF1A  -> Physics_SetGreenSpeedByType
+    s16    nFairwaySpeed;       // 0xF1C  -> Physics_SetFairwaySpeedByType
+    s16    nRough;              // 0xF1E  -> Physics_SetRoughLengthByType
     s16    nStrokes;            // 0xF20  strokes on the hole before the shot
 } Replay;
 LAYOUT_ASSERT(Replay, 0xF28);
@@ -274,7 +274,7 @@ typedef struct SaveProfile {
                                 //          (GM_Earnings_AwardMoney), nothing taken off; a course
                                 //          unlocks when it reaches the course's price
                                 //          (GM_Earnings_CheckUnlockCourses)
-    s32  n68;                   // 0x00068  cleared by the profile setup (SaveProfile_InitNew)
+    s32  nUnread;               // 0x00068  cleared by the profile setup (SaveProfile_InitNew)
     s32  nCurrentCash;          // 0x0006C  the money to spend: every payout and a sponsorship's
                                 //          start cash are added, the menus set it (the pro shop)
     u8   bChanged;              // 0x00070  set when a statistic, an award or money changes or a
@@ -305,7 +305,7 @@ typedef struct SaveProfile {
     s32  nPars;                 // 0x000BC
     s32  nBogeys;               // 0x000C0  1 over
     s32  nDoubleBogeys;         // 0x000C4  2 or more over
-    TourWin aC8[31];           // 0x000C8  one per PGA TOUR tournament
+    TourWin aTourWins[31];     // 0x000C8  one per PGA TOUR tournament
     Award aTourAward[16];       // 0x001C0  the won ones count for GM_GetBonusProgress. 0..11: Player
                                 //          of the Month, per month (the tour's month money leader,
                                 //          nMonthWinnings; FE_PGATourMessages.c
@@ -327,13 +327,13 @@ typedef struct SaveProfile {
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from GM_Earnings_PayRoundGoals; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)
-    u8   a5004[71];             // 0x05004  per par-5 hole 0..70 (GM_ConvertCourseAndHoleToPar5EagleIndex):
+    u8   bPar5Eagled[71];       // 0x05004  per par-5 hole 0..70 (GM_ConvertCourseAndHoleToPar5EagleIndex):
                                 //          1 once the profile has eagled it (Earnings.c);
                                 //          UserInfo_GetPar5EagleStat's kind 0
     u8   unk504B;
-    s32  a504C[71];             // 0x0504C  the same holes: the date of that eagle (packed by FE_DateToInt);
+    s32  nPar5EagleDate[71];    // 0x0504C  the same holes: the date of that eagle (packed by FE_DateToInt);
                                 //          UserInfo_GetPar5EagleStat's kind 1
-    s32  n5168;                 // 0x05168  set to 3 with the medals by the profile setup
+    s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
     s32  aMedal[29];           // 0x0516C  the best medal per challenge group (0 best, 3 none)
     u8   unk51E0[4];
     u16  aMedalDate[29];        // 0x051E4  the day each was earned (CalDate_GetToday)
@@ -345,13 +345,13 @@ typedef struct SaveProfile {
     SavedRound aSavedRound[NUM_SAVED_ROUNDS];   // 0x05230
     GolferRecord createdGolfer; // 0x05380  the created golfer's record (FE_spGetGolfer: golfers
                                 //          from FIRST_CREATED_GOLFER on are read here)
-    u8   unk54C0[0x54C2 - 0x54C0];
+    u8   aUnread[0x54C2 - 0x54C0];
     // The created golfer kept in this slot (golfer FIRST_CREATED_GOLFER + the slot), copied into
     // the session's PlayerProfile by Session_SetupProfiles (Code8002EE1C.c).
     s8   nGolferGlove;          // 0x054C2  -> PlayerProfile.nGlove (front-end messages 264, 265)
     u8   unk54C3[5];
     u64  aGolferNames[6];       // 0x054C8  -> PlayerProfile.aNames
-    s8   nGolferOutfit;         // 0x054F8  -> PlayerProfile.nOutfit; FE_CrAP_TryBallSwappingAsset
+    s8   nGolferBallLogo;       // 0x054F8  -> PlayerProfile.nBallLogo; FE_CrAP_TryBallSwappingAsset
                                 //          stores a ball's index there
                                 //       (DynObj_GetGolfBallLogoIndex, -1: none)
     u8   nGolferBallType;       // 0x054F9  -> PlayerProfile.nBallType
@@ -364,7 +364,7 @@ typedef struct SaveProfile {
     s8   nDateMonth;            // 0x0AF7C  } a date, set and read by menu messages packed as
     s8   nDateDay;              // 0x0AF7D  } FE_DateToInt packs it (FE_CrAPMessages.c
     s16  nDateYear;             // 0x0AF7E  } GM_vSetCrAPGolferInfo, GM_vGetCrAPGolferInfo)
-    s32  aAF80[53];             // 0x0AF80  per slot: a Create-A-Player asset (FE_CrAPDB.c
+    s32  aEquippedAssets[53];   // 0x0AF80  per slot: a Create-A-Player asset (FE_CrAPDB.c
                                 //          FE_CrAP_GetEquippedAsset), -1 for none; an asset's n2E is its slot
     // Four bit arrays with a bit per Create-A-Player asset (BitArray_TestBit tests a bit).
     u32  aAssetLocked[94];      // 0x0B054  the asset was locked (FE_CrAP_IsItemLocked) when last checked
@@ -376,7 +376,7 @@ typedef struct SaveProfile {
     u32  aAssetMarkedNew[94];   // 0x0B4BC  a new one the menus marked (GM_vMarkNewCrAPItem);
                                 //          GM_vClearMarkedNewCrAPItems clears both bits
     TourSeason tour;            // 0x0B634
-    u8   a104D0[118];           // 0x104D0  per real-time event, by the ids of
+    u8   aRTETrophyFlags[118];  // 0x104D0  per real-time event, by the ids of
                                 //          GM_RealtimeMode_GetStartDate (0..117):
                                 //          TrophyRoom_CountEventsInMonth counts the nonzero ones in
                                 //          a month
@@ -387,9 +387,9 @@ typedef struct SaveProfile {
     SponsorSlot aSponsor[11];   // 0x1054C  the sponsorship slots; cleared by the profile setup;
                                 //          FE_CrAP_IsItemLocked's lock kinds 10 (a sponsor signed) and 11
                                 //          (so many slots signed) read them
-    u8   a10578[4];             // 0x10578  par-5 holes 71..74, as a5004: eagled
+    u8   bPar5EagledExtra[4];   // 0x10578  par-5 holes 71..74, as bPar5Eagled: eagled
                                 //          (UserInfo_GetPar5EagleStat's kind 0)
-    s32  a1057C[4];             // 0x1057C  and their eagle dates, as a504C (kind 1)
+    s32  nPar5EagleDateExtra[4]; // 0x1057C  and their eagle dates, as nPar5EagleDate (kind 1)
     u8   unk1058C[0x10600 - 0x1058C];
 } SaveProfile;
 LAYOUT_ASSERT(SaveProfile, 0x10600);
@@ -397,12 +397,12 @@ LAYOUT_ASSERT(SaveProfile, 0x10600);
 #define SAVE_NUM_SLOTS 5        // gpSaveData's profiles, one per player slot
 
 // The session's record tables as the save file keeps them: a copy of gSession from aCourseRecord
-// to recC (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
+// to aLongDriveRecords (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
 typedef struct SaveRecords {
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0000
-    RecordEntry recA[8][5];     // 0x41A0
-    RecordEntry recB[3][3][5];  // 0x44C0
-    RecordEntry recC[5][2][5];  // 0x4844
+    RecordEntry aAllTimeRecords[8][5]; // 0x41A0
+    RecordEntry aSkillZoneRecords[3][3][5]; // 0x44C0
+    RecordEntry aLongDriveRecords[5][2][5]; // 0x4844
 } SaveRecords;
 LAYOUT_ASSERT(SaveRecords, 0x4C2C);
 
@@ -464,8 +464,9 @@ u8   FE_CrAP_IsCustomAnimationSelected(SaveProfile* pProfile, int nKind, char* p
 void FE_SetStartingSponsor(s16 n);            // sign gStartingSponsor with sponsor n
 int  FE_GetStartingSponsor(void);             // gStartingSponsor's sponsor
 
-// par-5 eagle record i: kind 0 whether that hole is eagled (a5004/a10578), kind 1 the eagle's date
-// (a504C/a1057C); -1 for another kind.
+// par-5 eagle record i: kind 0 whether that hole is eagled (bPar5Eagled/bPar5EagledExtra), kind 1 the eagle's
+// date
+// (nPar5EagleDate/nPar5EagleDateExtra); -1 for another kind.
 int  UserInfo_GetPar5EagleStat(SaveProfile* pProfile, int nKind, int i);
 void UserInfo_SetPar5EagleStat(SaveProfile* pProfile, int nKind, int i, int nValue);  // and set it
 

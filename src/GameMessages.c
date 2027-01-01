@@ -28,14 +28,14 @@ u8  gTipShown[14];          // per statistic tip: already shown this hole (GUI_Q
 // (GUI_IsCaddieTipWindowOpen).
 void GUI_ShowChallengeIntro(int nGroup) {
     GameMsg_SendInt(48, nGroup);
-    lbl_802822BE = 1;
+    gbCaddieTipWindowOpen = 1;
 }
 
 // The same intro for a real-time event (mode 24): message 97 with the challenge's group, in the
 // caddie tip window, holding the swing.
 void GUI_ShowRealtimeEventIntro(int nGroup) {
     GameMsg_SendInt(97, nGroup);
-    lbl_802822BE = 1;
+    gbCaddieTipWindowOpen = 1;
 }
 
 // Opens a hole contest's intro in the caddie tip window (message 57): nContest 0 the longest drive,
@@ -44,14 +44,14 @@ void GUI_ShowRealtimeEventIntro(int nGroup) {
 // (GUI_IsCaddieTipWindowOpen).
 void GUI_ShowHoleContestIntro(int nContest) {
     GameMsg_SendInt(57, nContest);
-    lbl_802822BE = 1;
+    gbCaddieTipWindowOpen = 1;
 }
 
 // The UI reports the caddie tip window open (menu command 74 with an argument other than 1, after
 // it hides the HUD and the target info): the swing is held (GUI_IsCaddieTipWindowOpen).
 // GUI_ShowSwingTip's full tip and the intro popups set the same flag.
 void GUI_CaddieTipWindowIsOpen(void) {
-    lbl_802822BE = 1;
+    gbCaddieTipWindowOpen = 1;
 }
 
 // Whether the caddie tip window is up: while it is, STATEFUNC_SwingUpdate skips the swing and the
@@ -60,26 +60,26 @@ void GUI_CaddieTipWindowIsOpen(void) {
 // single-screen one even in split screen) and the current player's target info (message 0x1E
 // through fn_80062C80), and returns 1 once more.
 u8 GUI_IsCaddieTipWindowOpen(void) {
-    if (lbl_802822BD) {
+    if (gbCaddieTipWindowClosed) {
         GUI_ShowToggleFullScreenUI(1);
-        fn_80062C80(gPlayers[lbl_80282278].nUISlot, 1);
-        lbl_802822BD = 0;
+        fn_80062C80(gPlayers[gCurrentPlayer].nUISlot, 1);
+        gbCaddieTipWindowClosed = 0;
         return 1;
     }
-    return lbl_802822BE;
+    return gbCaddieTipWindowOpen;
 }
 
 // The UI reports the caddie tip window closed (menu command 74 with 1): the hold ends, and the next
 // GUI_IsCaddieTipWindowOpen brings the HUD and the target info back.
 void GUI_CaddieTipWindowClosed(void) {
-    lbl_802822BE = 0;
-    lbl_802822BD = 1;
+    gbCaddieTipWindowOpen = 0;
+    gbCaddieTipWindowClosed = 1;
 }
 
 // Whether the end-of-round scorecard is up (the flag GUI_EndOfGameScorecard and
 // GUI_SetEndOfGamePending set; GUI_PauseMenuClosed ends the round on it and clears it).
 u8 GUI_IsEndGameUiShowing(void) {
-    return lbl_80282282;
+    return gbEndOfGamePending;
 }
 
 // Places the target info box (message 0x18): x and y on a 512 x 416 screen (TARGET_RenderBallTarget
@@ -129,10 +129,10 @@ void GUI_ShowLessonText(int nText) {
 void GUI_DetectControllerPull(void) {
 }
 
-// Marks controller nController as pulled out (lbl_80202B88: nine slots, 0..3 used), for
+// Marks controller nController as pulled out (gControllerPulled: nine slots, 0..3 used), for
 // GUI_OnControllerPresent to clear when it is back.
 void GUI_SetControllerPulled(int nController) {
-    lbl_80202B88[nController] = 1;
+    gControllerPulled[nController] = 1;
 }
 
 // Controller nController is plugged in: uiProcessInterface's input loop calls it every frame for
@@ -145,11 +145,11 @@ void GUI_SetControllerPulled(int nController) {
 void GUI_OnControllerPresent(int nController) {
     int i;
     u8* p;
-    if (lbl_80202B88[nController]) {
+    if (gControllerPulled[nController]) {
         if (nController >= 0) {
-            lbl_80202B88[nController] = 0;
+            gControllerPulled[nController] = 0;
         }
-        for (i = 0, p = lbl_80202B88; i < 9; i++, p++) {
+        for (i = 0, p = gControllerPulled; i < 9; i++, p++) {
             if (*p) {
                 GUI_SetControllerPulled(i);
                 return;
@@ -160,7 +160,7 @@ void GUI_OnControllerPresent(int nController) {
             if (!TI_bCounterIsRunning(TI_COUNTER_GAME)) {
                 TI_vStartCounter(TI_COUNTER_GAME);
             }
-            lbl_802822DF = 0;
+            gbPauseMenuOpen = 0;
             GameEffects_Pause(0);
             fn_8009EF98();
             gSession.nPaused = 0;
@@ -172,15 +172,15 @@ void GUI_OnControllerPresent(int nController) {
 
 // Clears every controller-pulled mark (all nine slots), when the in-game code starts (GO_vInitIG).
 void GUI_ClearControllersPulled(void) {
-    lbl_80202B88[0] = 0;
-    lbl_80202B88[1] = 0;
-    lbl_80202B88[2] = 0;
-    lbl_80202B88[3] = 0;
-    lbl_80202B88[4] = 0;
-    lbl_80202B88[5] = 0;
-    lbl_80202B88[6] = 0;
-    lbl_80202B88[7] = 0;
-    lbl_80202B88[8] = 0;
+    gControllerPulled[0] = 0;
+    gControllerPulled[1] = 0;
+    gControllerPulled[2] = 0;
+    gControllerPulled[3] = 0;
+    gControllerPulled[4] = 0;
+    gControllerPulled[5] = 0;
+    gControllerPulled[6] = 0;
+    gControllerPulled[7] = 0;
+    gControllerPulled[8] = 0;
 }
 
 // Whether a trophy or record message waits for the HUD: a trophy ball award (display queue 2) or a
@@ -188,12 +188,12 @@ void GUI_ClearControllersPulled(void) {
 // results). GameEffects' GameEffects_ScriptedGBDidIt reads it.
 u8 GUI_AreTrophysOrRecordsQueued(void) {
     int i;
-    if (lbl_802822B0 > 0 || lbl_8028229C > 0) {
+    if (gNumTrophyMessages > 0 || gNumTourAwardMessages > 0) {
         return 1;
     }
-    if (lbl_802822B8 > 0) {
-        for (i = 0; i < lbl_802822B8; i++) {
-            if (lbl_802030BC[i].n0 < 10) {
+    if (gNumRecordMessages > 0) {
+        for (i = 0; i < gNumRecordMessages; i++) {
+            if (gRecordMessages[i].nMessage < 10) {
                 return 1;
             }
         }
@@ -204,21 +204,21 @@ u8 GUI_AreTrophysOrRecordsQueued(void) {
 // Set by the UI (menu command 145, bHeld 0 or 1): while set, GUI_CheckMessageQue shows nothing and
 // reports the HUD busy. GUI_Init clears it.
 void GUI_SetMessageQueHeld(u8 bHeld) {
-    lbl_802822BC = bHeld;
+    gbMessageQueueHeld = bHeld;
 }
 
 // The UI reports an award display starting (menu command 162, after it hides the HUD prompts):
 // GUI_IsAwardUIAnimating is set until a post-shot display starts or finishes (GUI_PostShotUIStart,
 // GUI_PostShotUIFinished) or GUI_Init.
 void GUI_StartAwardUI(void) {
-    lbl_802822DA = 1;
+    gbAwardUIAnimating = 1;
 }
 
 // Whether an award display is running (GUI_StartAwardUI): while it is, no mulligan is taken
 // (GM_PlayerTakeMulligan) and the replay button is ignored (the show-yardage and simulate states,
 // GM_DoPostShotInHoleUI).
 u8 GUI_IsAwardUIAnimating(void) {
-    return lbl_802822DA;
+    return gbAwardUIAnimating;
 }
 
 // The UI reports the scorecard up (menu command 163): the game's sounds go off as for the scorecard
@@ -228,9 +228,9 @@ void GUI_MuteForScoreCard(void) {
 }
 
 // Set by the UI (menu command 208, b 0 or 1) and cleared by GUI_Init; nothing reads
-// the flag (lbl_80282280).
+// the flag (gbUnreadUIFlag).
 void GUI_SetUnreadFlag(u8 b) {
-    lbl_80282280 = b;
+    gbUnreadUIFlag = b;
 }
 
 // Sends front-end message nMsg with three int values.

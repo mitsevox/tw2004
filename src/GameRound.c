@@ -22,7 +22,7 @@ void  GM_BuildRegionalRound(int nCourse);
 GameState  lbl_802028F0;                    // the game state (reached through gpGame)
 GameState* gpGame = &lbl_802028F0;
 u8   gSplitScreen;
-s32  lbl_80282278;
+s32  gCurrentPlayer;
 char lbl_80282270[8];                       // the hole name
 
 void  GM_DefaultNoOp(void);
@@ -92,38 +92,38 @@ void GM_SetModeType(int nMode) {
     gpGame->nSaveSlot = 5;
     gpGame->nSaveCourse = 0;
     gpGame->bShowYardage = 1;
-    gpGame->b271 = 1;
+    gpGame->bBallHitToggleUI = 1;
     gpGame->bStrokeLimit = 1;
-    gpGame->b273 = 1;
-    gpGame->b274 = 1;
-    gpGame->b275 = 1;
-    gpGame->b276 = 1;
-    gpGame->b277 = 1;
+    gpGame->bPayRoundGoals = 1;
+    gpGame->bDefaultScorecard = 1;
+    gpGame->bDisplayScorecard = 1;
+    gpGame->bAIPreshotSetup = 1;
+    gpGame->bCharacterPreshotReset = 1;
     gpGame->bGimmesAllowed = 1;
     gpGame->bAllowHoleRestart = 1;
     gpGame->bAIConcedes = 0;
-    gpGame->b27B = 1;
-    gpGame->b27C = 1;
-    gpGame->b27D = 1;
-    gpGame->b27E = 1;
+    gpGame->bRecordShotStats = 1;
+    gpGame->bRecordHoleStats = 1;
+    gpGame->bRecordGameStats = 1;
+    gpGame->bAutoSetupNextGolfer = 1;
     gpGame->bDoFlyBy = 1;
     gpGame->bDoMidholeFlyBy = 1;
     gpGame->bAllowCaddieTips = 1;
-    gpGame->b282 = 1;
-    gpGame->b283 = 1;
-    gpGame->b284 = 1;
+    gpGame->bHideUIOnSwing = 1;
+    gpGame->bAllow3ShotCam = 1;
+    gpGame->bAllowShotReset = 1;
     gpGame->bAllowGameBreakers = 1;
     gpGame->bAllowSpeedSlowButtons = 1;
-    gpGame->b287 = 1;
+    gpGame->bAllowReplays = 1;
     gpGame->bAllowEnvironmentSounds = 1;
-    gpGame->b289 = 1;
-    gpGame->b28A = 1;
+    gpGame->bAllowCameraCollision = 1;
+    gpGame->bAllowSpecialSwings = 1;
     gpGame->bNoWind = 0;
     gpGame->bBumpObstructions = 1;
-    gpGame->b28D = 0;
+    gpGame->bTargetCycling = 0;
     gpGame->nPreShotAnimationsMode = GM_ANIMS_SOME;
     gpGame->nPostShotAnimationsMode = GM_ANIMS_ON;
-    gpGame->b28E = 0;
+    gpGame->bUnreadGameFinished = 0;
     gpGame->pfnInit = GM_DefaultNoOp;
     gpGame->pfnShutdown = GM_DefaultNoOp;
     gpGame->pfnSetupNextGolfer = GM_DefaultNoOp;
@@ -166,7 +166,7 @@ void GM_SetModeType(int nMode) {
     gpGame->pfnCollisionActor = GM_DefaultBonusCollected;
     gpGame->pfnGreenType = GM_DefaultTargetState;
     gpGame->pfnPreShotInit = GM_DefaultNoOpPlayer;
-    lbl_80282278 = 0;
+    gCurrentPlayer = 0;
     switch (GM_GetModeType()) {
     case GM_Stroke_mode:
         GameModeStroke_Init();
@@ -258,10 +258,10 @@ void GM_ClearPlayerHoleData(int nPlayer, int nHole) {
     gPlayers[nPlayer].nPutts[nHole] = 0;
     gPlayers[nPlayer].nModePoints[nHole] = 0;
     gPlayers[nPlayer].nSkinsWon[nHole] = 0;
-    gPlayers[nPlayer].n290[nHole] = 0;
+    gPlayers[nPlayer].timetaken[nHole] = 0;
     gPlayers[nPlayer].bGreenInReg[nHole] = 0;
     gPlayers[nPlayer].bFairwayHit[nHole] = 0;
-    gpGame->b16C[nPlayer][nHole] = 0;
+    gpGame->bHoleCompleted[nPlayer][nHole] = 0;
     gPlayers[nPlayer].nHolePoints[nHole] = 0;
     gPlayers[nPlayer].nHoleHits[nHole] = 0;
 }
@@ -283,13 +283,13 @@ void GM_ClearDataForNewGame(void) {
         p->bPlayerCut = 0;
         p->nHolesWon = 0;
         p->nSkinsTotal = 0;
-        p->n2D8 = 0;
+        p->playoffrelscore = 0;
         p->nLongestDrive = 0;
         p->nLongestPutt = 0;
-        p->n308 = 0;
+        p->roundEventFlag = 0;
         p->nSGPoints = 3000;
         p->nSGFlags = 0;
-        p->uC48 = 0;
+        p->uSGEventFlags = 0;
         for (j = 0; j < 18; j++) {
             p->nSGHoleScore[j] = 0;
         }
@@ -306,7 +306,7 @@ void GM_ClearDataForNewGame(void) {
         }
     }
     GM_ClearMulliganCounters();
-    gpGame->nE0 = 1;
+    gpGame->nNumRoundsToPlay = 1;
     gpGame->bPlayoffFullRound = 0;
 }
 
@@ -495,17 +495,17 @@ int GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent) {
 }
 
 // The score against par shown for a player: the PGA TOUR simulation's while a tour event runs
-// (GM_Currently_PgaTourMode), n2D8 in a playoff (gpGame->bInPlayoff), else
+// (GM_Currently_PgaTourMode), playoffrelscore in a playoff (gpGame->bInPlayoff), else
 // GM_GetGolferRelativeCurrentScore while the event's round number (gpGame->nCurrentRound) is below its round
-// count (nE0), and 0 after the last round.
+// count (nNumRoundsToPlay), and 0 after the last round.
 int GM_GetGolferRelativeCumulativeScore(int nPlayer, u8 bCurrent) {
     if (GM_Currently_PgaTourMode()) {
         return GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, 0, bCurrent);
     }
     if (gpGame->bInPlayoff) {
-        return gPlayers[nPlayer].n2D8;
+        return gPlayers[nPlayer].playoffrelscore;
     }
-    if (gpGame->nCurrentRound < gpGame->nE0) {
+    if (gpGame->nCurrentRound < gpGame->nNumRoundsToPlay) {
         return GM_GetGolferRelativeCurrentScore(nPlayer, bCurrent);
     }
     return 0;
@@ -897,10 +897,10 @@ u8 GM_IsValidPostShotGameType(void) {
     return gpGame->nPostShotAnimationsMode != GM_ANIMS_OFF;
 }
 
-// Seconds since the session's frame count was stored in gpGame->n12C (by GM_Update in game type
+// Seconds since the session's frame count was stored in gpGame->nLastUpdateFrame (by GM_Update in game type
 // 6, and by GM_RestartHole).
 int GM_GetElapsedHoleTime(void) {
-    return (1.0f / FRAME_RATE) * (f32)(u32)(gSession.nFrameCount - gpGame->n12C);
+    return (1.0f / FRAME_RATE) * (f32)(u32)(gSession.nFrameCount - gpGame->nLastUpdateFrame);
 }
 
 // Whether the player may be given a gimme: the Gimmes option is on, not split screen, not a saved
@@ -1379,9 +1379,9 @@ void GM_DefaultNoOp(void) {
 }
 
 // Whether GM_Pick_PlayOffHole still has to save the round's hole selection as the playoff holes
-// (gpGame->b135).
+// (gpGame->bNeedToBuildPlayoffHoleList).
 u8 GM_GetNeedToBuildPlayoffHoleList(void) {
-    return gpGame->b135;
+    return gpGame->bNeedToBuildPlayoffHoleList;
 }
 
 // Sends UI message 31 (no values): from GUI_Init at the start of a hole, and when the last

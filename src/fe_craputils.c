@@ -27,7 +27,8 @@ void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile) {
     // slots and the four asset bit arrays
     memset(&pProfile->choices, 0,
            sizeof(pProfile->choices) + sizeof(pProfile->nDateMonth) + sizeof(pProfile->nDateDay) +
-               sizeof(pProfile->nDateYear) + sizeof(pProfile->aAF80) + 4 * sizeof(pProfile->aAssetLocked));
+               sizeof(pProfile->nDateYear) + sizeof(pProfile->aEquippedAssets) + 4
+                       * sizeof(pProfile->aAssetLocked));
     memset(pProfile->choices.aParts, -1, sizeof(pProfile->choices.aParts));
     memset(pProfile->choices.aSets, -1, sizeof(pProfile->choices.aSets));
     FE_CrAP_ResetSliders(pProfile);
@@ -41,7 +42,7 @@ void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile) {
 // level-0 asset (FE_CrAP_GetPartLevelFromAssetIndex) and cleared otherwise, aAssetNew and
 // aAssetMarkedNew are cleared, and aAssetLocked is set as FE_CrAP_IsItemLocked answers with the asset's own
 // gender made current (the current gender is put back after). Then the five user logos' bSaved are
-// cleared and the 53 asset slots (aAF80) emptied (-1).
+// cleared and the 53 asset slots (aEquippedAssets) emptied (-1).
 void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
     s8 nOffered;
     s32 nAssets;
@@ -70,39 +71,39 @@ void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
             pProfile->choices.aLogo[i].bSaved = 0;
         }
         for (i = 0; i < 53; i++) {
-            pProfile->aAF80[i] = -1;
+            pProfile->aEquippedAssets[i] = -1;
         }
     }
 }
 
-// Puts the created golfer's 26 sliders (choices.a9B4) at 50, the middle.
+// Puts the created golfer's 26 sliders (choices.aSliders) at 50, the middle.
 void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
-    pProfile->choices.a9B4[0] = 50;
-    pProfile->choices.a9B4[1] = 50;
-    pProfile->choices.a9B4[2] = 50;
-    pProfile->choices.a9B4[3] = 50;
-    pProfile->choices.a9B4[4] = 50;
-    pProfile->choices.a9B4[5] = 50;
-    pProfile->choices.a9B4[6] = 50;
-    pProfile->choices.a9B4[7] = 50;
-    pProfile->choices.a9B4[8] = 50;
-    pProfile->choices.a9B4[9] = 50;
-    pProfile->choices.a9B4[10] = 50;
-    pProfile->choices.a9B4[11] = 50;
-    pProfile->choices.a9B4[12] = 50;
-    pProfile->choices.a9B4[13] = 50;
-    pProfile->choices.a9B4[14] = 50;
-    pProfile->choices.a9B4[15] = 50;
-    pProfile->choices.a9B4[16] = 50;
-    pProfile->choices.a9B4[17] = 50;
-    pProfile->choices.a9B4[18] = 50;
-    pProfile->choices.a9B4[19] = 50;
-    pProfile->choices.a9B4[20] = 50;
-    pProfile->choices.a9B4[21] = 50;
-    pProfile->choices.a9B4[22] = 50;
-    pProfile->choices.a9B4[23] = 50;
-    pProfile->choices.a9B4[25] = 50;
-    pProfile->choices.a9B4[24] = 50;
+    pProfile->choices.aSliders[0] = 50;
+    pProfile->choices.aSliders[1] = 50;
+    pProfile->choices.aSliders[2] = 50;
+    pProfile->choices.aSliders[3] = 50;
+    pProfile->choices.aSliders[4] = 50;
+    pProfile->choices.aSliders[5] = 50;
+    pProfile->choices.aSliders[6] = 50;
+    pProfile->choices.aSliders[7] = 50;
+    pProfile->choices.aSliders[8] = 50;
+    pProfile->choices.aSliders[9] = 50;
+    pProfile->choices.aSliders[10] = 50;
+    pProfile->choices.aSliders[11] = 50;
+    pProfile->choices.aSliders[12] = 50;
+    pProfile->choices.aSliders[13] = 50;
+    pProfile->choices.aSliders[14] = 50;
+    pProfile->choices.aSliders[15] = 50;
+    pProfile->choices.aSliders[16] = 50;
+    pProfile->choices.aSliders[17] = 50;
+    pProfile->choices.aSliders[18] = 50;
+    pProfile->choices.aSliders[19] = 50;
+    pProfile->choices.aSliders[20] = 50;
+    pProfile->choices.aSliders[21] = 50;
+    pProfile->choices.aSliders[22] = 50;
+    pProfile->choices.aSliders[23] = 50;
+    pProfile->choices.aSliders[25] = 50;
+    pProfile->choices.aSliders[24] = 50;
 }
 
 // Unlocks golfer nGolfer (0..29) for save profile nProfile (aGolferUnlocked) and triggers event
@@ -309,44 +310,45 @@ int FE_GetStartingSponsor(void) {
 
 // Par-5 eagle record i (GM_ConvertCourseAndHoleToPar5EagleIndex, 0..74) of the profile: kind 0
 // whether the hole has been eagled, kind 1 the date of that eagle (packed by FE_DateToInt); -1 for
-// another kind. Records 0..70 are kept in a5004/a504C, 71..74 in a10578/a1057C.
+// another kind. Records 0..70 are kept in bPar5Eagled/nPar5EagleDate, 71..74 in
+// bPar5EagledExtra/nPar5EagleDateExtra.
 int UserInfo_GetPar5EagleStat(SaveProfile* pProfile, int nKind, int i) {
     u8 bFirst = i < 71;
 
     switch (nKind) {
     case 0:
         if (bFirst) {
-            return pProfile->a5004[i];
+            return pProfile->bPar5Eagled[i];
         }
-        return pProfile->a10578[i - 71];
+        return pProfile->bPar5EagledExtra[i - 71];
     case 1:
         if (bFirst) {
-            return pProfile->a504C[i];
+            return pProfile->nPar5EagleDate[i];
         }
-        return pProfile->a1057C[i - 71];
+        return pProfile->nPar5EagleDateExtra[i - 71];
     }
     return -1;
 }
 
 // Sets par-5 eagle record i of the profile to nValue: kind 0 the eagled flag (stored as a byte),
-// kind 1 the eagle's date; another kind is ignored. Records 0..70 go to a5004/a504C, 71..74 to
-// a10578/a1057C.
+// kind 1 the eagle's date; another kind is ignored. Records 0..70 go to bPar5Eagled/nPar5EagleDate, 71..74 to
+// bPar5EagledExtra/nPar5EagleDateExtra.
 void UserInfo_SetPar5EagleStat(SaveProfile* pProfile, int nKind, int i, int nValue) {
     u8 bFirst = i < 71;
 
     switch (nKind) {
     case 0:
         if (bFirst) {
-            pProfile->a5004[i] = nValue;
+            pProfile->bPar5Eagled[i] = nValue;
         } else {
-            pProfile->a10578[i - 71] = nValue;
+            pProfile->bPar5EagledExtra[i - 71] = nValue;
         }
         break;
     case 1:
         if (bFirst) {
-            pProfile->a504C[i] = nValue;
+            pProfile->nPar5EagleDate[i] = nValue;
         } else {
-            pProfile->a1057C[i - 71] = nValue;
+            pProfile->nPar5EagleDateExtra[i - 71] = nValue;
         }
         break;
     }

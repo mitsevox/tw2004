@@ -121,7 +121,7 @@ AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
         pVoice->pUser = pRequest->pUser;
         pVoice->nIndex = pRequest->nIndex;
         pVoice->flags.n = pRequest->flags.n;
-        pVoice->n3E = 0;
+        pVoice->nUnread = 0;
         pVoice->flags.b.bHalf = 0;
         if (bStolen) {
             pVoice->flags.b.bSkipRender = 1;
@@ -148,7 +148,7 @@ u8 VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority) {
     return pRequest->nPriority > *pPriority;
 }
 
-// Sets a sequenced voice up to play its tone: the rate is picked at random between the tone's u4
+// Sets a sequenced voice up to play its tone: the rate is picked at random between the tone's uMinRate
 // and u8, times fPitch; its volume is nVolume (0-127). A params anAdsr flagged by bAttack / bDecay
 // changes the tone's attack / decay, for every voice that plays the tone. Voc_Render starts it.
 void Voc_Start(AudVoice* pVoice, AudVoiceParams* pParams, u8 nVolume, f32 fPitch) {
@@ -156,7 +156,7 @@ void Voc_Start(AudVoice* pVoice, AudVoiceParams* pParams, u8 nVolume, f32 fPitch
     AudSeqTone* pTone = pVoice->pTone;
     VoiceEnvelope* pEnv = pTone->pEnv;
     VoiceEnvelope** ppEnv = &pEnv;  // fake match: the original keeps &pEnv in a register
-    u32 uRate = pTone->u4 + Aud_RandomBelow(pTone->u8 - pTone->u4);
+    u32 uRate = pTone->uMinRate + Aud_RandomBelow(pTone->uMaxRate - pTone->uMinRate);
 
     if (pParams->flags.n != 0) {
         if (pParams->flags.b.bAttack) {
@@ -232,7 +232,7 @@ void Voc_Render(AudVoice* pVoice, AudVoiceParams* pParams) {
         if (pParams->flags.b.bVolume) {
             HwVoice_SetVolume(nHwVoice, pParams->nVolume, 0, bPlaying);
             HwVoice_SetPan(nHwVoice, pParams->nPan, 2, bPlaying);
-            HwVoice_SetPan(nHwVoice, pParams->n7, 3, bPlaying);
+            HwVoice_SetPan(nHwVoice, pParams->nSPan, 3, bPlaying);
         }
         if (pParams->flags.b.bPitch) {
             uRate = audfrac_MulU(pVoice->uRate, pParams->fPitch);

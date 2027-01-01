@@ -1,17 +1,17 @@
 // EASB.c: the public calls of the EA Sports Bio library (the ones EASportsBio.c makes) and their
-// helpers. Most first check the library's state (lbl_802825B8) and the card session
+// helpers. Most first check the library's state (gpEASBState) and the card session
 // (EASB_CheckState); file operations go to EASBStorage.c.
 
 #include "core/easb.h"
 #include "platform.h"
 
-EASBState* lbl_802825B8;
+EASBState* gpEASBState;
 
 // Checks that the library is running with a valid product, and that the Bio file is open or
 // closed as the call needs (EASB_NEED_*).
 EASBErrorE EASB_CheckState(s32 nNeed) {
-    if (lbl_802825B8 == NULL) return EASB_ERROR_NOT_INITIALIZED;
-    if (lbl_802825B8->product.bValid == 0) return EASB_ERROR_INVALID_PRODUCT;
+    if (gpEASBState == NULL) return EASB_ERROR_NOT_INITIALIZED;
+    if (gpEASBState->product.bValid == 0) return EASB_ERROR_INVALID_PRODUCT;
     if (fn_8012C83C() == 1 && !fn_8012C848()) return EASB_ERROR_UNKNOWN;
     if (nNeed == EASB_NEED_FILE && !fn_8012C83C()) return EASB_ERROR_NOFILE;
     if (nNeed == EASB_NEED_NO_FILE && fn_8012C83C() == 1) return EASB_ERROR_FILE_OPEN;
@@ -25,16 +25,16 @@ EASBErrorE fn_8012CD8C(void) {
     u8 j;
 
     eError = EASB_ERROR_NONE;
-    if (lbl_802825B8->pProductBuffer != NULL) return EASB_ERROR_PRODUCT_ALREADY_LOADED;
-    lbl_802825B8->pProductBuffer = TibExtMemAlloc(lbl_802825B8->uHeapID, EASB_PRODUCT_BUFFER_SIZE, 4);
-    if (lbl_802825B8->pProductBuffer == NULL) {
+    if (gpEASBState->pProductBuffer != NULL) return EASB_ERROR_PRODUCT_ALREADY_LOADED;
+    gpEASBState->pProductBuffer = TibExtMemAlloc(gpEASBState->uHeapID, EASB_PRODUCT_BUFFER_SIZE, 4);
+    if (gpEASBState->pProductBuffer == NULL) {
         eError = EASB_ERROR_OUT_OF_MEMORY;
     }
     if (eError == EASB_ERROR_NONE) {
         for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-            lbl_802825B8->pProductBuffer[i].bValid = 0;
+            gpEASBState->pProductBuffer[i].bValid = 0;
             for (j = 0; j < EASB_MAX_ACCOMPLISHMENTS; j++) {
-                lbl_802825B8->pProductBuffer[i].aAccomplishments[j].bValid = 0;
+                gpEASBState->pProductBuffer[i].aAccomplishments[j].bValid = 0;
             }
         }
     }
@@ -43,10 +43,10 @@ EASBErrorE fn_8012CD8C(void) {
 
 // Frees the product buffer.
 EASBErrorE fn_8012CF00(void) {
-    if (lbl_802825B8->pProductBuffer == NULL) return EASB_ERROR_PRODUCT_NOT_LOADED;
-    TibExtMemFree(lbl_802825B8->uHeapID, lbl_802825B8->pProductBuffer, EASB_PRODUCT_BUFFER_SIZE, 4);
-    lbl_802825B8->pProductBuffer = NULL;
-    lbl_802825B8->b11D0 = EASB_PRODUCT_NONE;
+    if (gpEASBState->pProductBuffer == NULL) return EASB_ERROR_PRODUCT_NOT_LOADED;
+    TibExtMemFree(gpEASBState->uHeapID, gpEASBState->pProductBuffer, EASB_PRODUCT_BUFFER_SIZE, 4);
+    gpEASBState->pProductBuffer = NULL;
+    gpEASBState->nProductSlot = EASB_PRODUCT_NONE;
     return EASB_ERROR_NONE;
 }
 
@@ -60,12 +60,12 @@ EASBErrorE fn_8012CF64(void) {
     eError = fn_8012C854(&nSlot);
     if (eError == EASB_ERROR_NONE) {
         if (nSlot == EASB_PRODUCT_NONE) return eError;
-        memcpy(&lbl_802825B8->pProductBuffer[nSlot], &lbl_802825B8->product, sizeof(EASBProduct));
-        fn_80128624(lbl_802825B8->pProductBuffer, EASB_MAX_PRODUCTS);
-        lbl_802825B8->b11D0 = EASB_PRODUCT_NONE;
+        memcpy(&gpEASBState->pProductBuffer[nSlot], &gpEASBState->product, sizeof(EASBProduct));
+        fn_80128624(gpEASBState->pProductBuffer, EASB_MAX_PRODUCTS);
+        gpEASBState->nProductSlot = EASB_PRODUCT_NONE;
         for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-            if (fn_80128CA0(lbl_802825B8->pProductBuffer[i].szName, lbl_802825B8->product.szName, 1) == 0) {
-                lbl_802825B8->b11D0 = i;
+            if (fn_80128CA0(gpEASBState->pProductBuffer[i].szName, gpEASBState->product.szName, 1) == 0) {
+                gpEASBState->nProductSlot = i;
                 break;
             }
         }
@@ -79,34 +79,34 @@ EASBErrorE fn_8012D030(void) {
     u32 nImage;
 
     nImage = EASB_PRODUCT_NONE;
-    if (lbl_802825B8->b11D0 != EASB_PRODUCT_NONE) {
-        nImage = lbl_802825B8->pProductBuffer[lbl_802825B8->b11D0].b1167;
+    if (gpEASBState->nProductSlot != EASB_PRODUCT_NONE) {
+        nImage = gpEASBState->pProductBuffer[gpEASBState->nProductSlot].nImageSlot;
     }
     if (nImage != EASB_PRODUCT_NONE) {
-        memcpy(lbl_802825B8->pImageBuffer[nImage].aColorTable, lbl_802825B8->pImage->aColorTable,
-               sizeof(lbl_802825B8->pImage->aColorTable));
-        memcpy(lbl_802825B8->pImageBuffer[nImage].aData, lbl_802825B8->pImage->aData,
-               sizeof(lbl_802825B8->pImage->aData));
-        lbl_802825B8->pImageBuffer[nImage].bLoaded = 1;
+        memcpy(gpEASBState->pImageBuffer[nImage].aColorTable, gpEASBState->pImage->aColorTable,
+               sizeof(gpEASBState->pImage->aColorTable));
+        memcpy(gpEASBState->pImageBuffer[nImage].aData, gpEASBState->pImage->aData,
+               sizeof(gpEASBState->pImage->aData));
+        gpEASBState->pImageBuffer[nImage].bLoaded = 1;
     }
     return EASB_ERROR_NONE;
 }
 
 // After operation 0 (create): the product buffer holds only this game's record, image slot 0 its picture.
 EASBErrorE fn_8012D0D4(void) {
-    lbl_802825B8->product.b1167 = 0;
-    if (lbl_802825B8->pProductBuffer != NULL) {
-        memset(lbl_802825B8->pProductBuffer, 0, EASB_PRODUCT_BUFFER_SIZE);
-        memcpy(lbl_802825B8->pProductBuffer, &lbl_802825B8->product, sizeof(EASBProduct));
-        lbl_802825B8->b11D0 = 0;
+    gpEASBState->product.nImageSlot = 0;
+    if (gpEASBState->pProductBuffer != NULL) {
+        memset(gpEASBState->pProductBuffer, 0, EASB_PRODUCT_BUFFER_SIZE);
+        memcpy(gpEASBState->pProductBuffer, &gpEASBState->product, sizeof(EASBProduct));
+        gpEASBState->nProductSlot = 0;
     }
-    if (lbl_802825B8->pImageBuffer != NULL) {
-        memset(lbl_802825B8->pImageBuffer, 0, 0);
-        memcpy(lbl_802825B8->pImageBuffer->aColorTable, lbl_802825B8->pImage->aColorTable,
-               sizeof(lbl_802825B8->pImage->aColorTable));
-        memcpy(lbl_802825B8->pImageBuffer->aData, lbl_802825B8->pImage->aData,
-               sizeof(lbl_802825B8->pImage->aData));
-        lbl_802825B8->pImageBuffer->bLoaded = 1;
+    if (gpEASBState->pImageBuffer != NULL) {
+        memset(gpEASBState->pImageBuffer, 0, 0);
+        memcpy(gpEASBState->pImageBuffer->aColorTable, gpEASBState->pImage->aColorTable,
+               sizeof(gpEASBState->pImage->aColorTable));
+        memcpy(gpEASBState->pImageBuffer->aData, gpEASBState->pImage->aData,
+               sizeof(gpEASBState->pImage->aData));
+        gpEASBState->pImageBuffer->bLoaded = 1;
     }
     return EASB_ERROR_NONE;
 }
@@ -125,18 +125,22 @@ EASBErrorE fn_8012D1A0(void) {
     } else {
         uNow = TibExtCurrentTimeGet();
         uStamp = fn_80128BC4(uNow);
-        if (lbl_802825B8->uLastTime <= uNow) {
-            uElapsed = uNow - lbl_802825B8->uLastTime;
-            if (lbl_802825B8->b11E0) {
-                lbl_802825B8->totals.u0 = EASB_AddSaturated(lbl_802825B8->totals.u0, uElapsed);
-                lbl_802825B8->product.u50 = EASB_AddSaturated(lbl_802825B8->product.u50, uElapsed);
+        if (gpEASBState->uLastTime <= uNow) {
+            uElapsed = uNow - gpEASBState->uLastTime;
+            if (gpEASBState->bInGamePlay) {
+                gpEASBState->totals.nGamePlaySeconds = EASB_AddSaturated(
+                        gpEASBState->totals.nGamePlaySeconds, uElapsed);
+                gpEASBState->product.nGamePlaySeconds = EASB_AddSaturated(
+                        gpEASBState->product.nGamePlaySeconds, uElapsed);
             } else {
-                lbl_802825B8->totals.u4 = EASB_AddSaturated(lbl_802825B8->totals.u4, uElapsed);
-                lbl_802825B8->product.u54 = EASB_AddSaturated(lbl_802825B8->product.u54, uElapsed);
+                gpEASBState->totals.nOtherSeconds = EASB_AddSaturated(gpEASBState->totals.nOtherSeconds,
+                        uElapsed);
+                gpEASBState->product.nOtherSeconds = EASB_AddSaturated(gpEASBState->product.nOtherSeconds,
+                        uElapsed);
             }
-            lbl_802825B8->uLastTime = uNow;
+            gpEASBState->uLastTime = uNow;
         }
-        lbl_802825B8->product.uTime = uStamp;
+        gpEASBState->product.uTime = uStamp;
         return eError;
     }
 }
@@ -151,19 +155,19 @@ EASBErrorE fn_8012D290(u8 nProduct, EASBProduct** ppProduct) {
     if (nProduct == EASB_PRODUCT_NONE) {
         eError = EASB_ERROR_PRODUCT_NOT_LOADED;
     } else if (nProduct == EASB_PRODUCT_OURS) {
-        *ppProduct = &lbl_802825B8->product;
-    } else if (lbl_802825B8->pProductBuffer == NULL) {
+        *ppProduct = &gpEASBState->product;
+    } else if (gpEASBState->pProductBuffer == NULL) {
         eError = EASB_ERROR_PRODUCT_NOT_LOADED;
     } else if (nProduct >= EASB_MAX_PRODUCTS) {
         eError = EASB_ERROR_PRODUCT_NOT_LOADED;
-    } else if (lbl_802825B8->b11D0 == EASB_PRODUCT_NONE) {
+    } else if (gpEASBState->nProductSlot == EASB_PRODUCT_NONE) {
         eError = EASB_ERROR_PRODUCT_NOT_LOADED;
-    } else if (fn_80127F88(&lbl_802825B8->pProductBuffer[nProduct]) != EASB_ERROR_NONE) {
+    } else if (fn_80127F88(&gpEASBState->pProductBuffer[nProduct]) != EASB_ERROR_NONE) {
         eError = EASB_ERROR_INVALID_PRODUCT;
-    } else if (lbl_802825B8->b11D0 == nProduct) {
-        *ppProduct = &lbl_802825B8->product;
+    } else if (gpEASBState->nProductSlot == nProduct) {
+        *ppProduct = &gpEASBState->product;
     } else {
-        *ppProduct = &lbl_802825B8->pProductBuffer[nProduct];
+        *ppProduct = &gpEASBState->pProductBuffer[nProduct];
     }
     return eError;
 }
@@ -175,37 +179,37 @@ EASBErrorE fn_8012D394(EASBInitParams* pParams) {
     u32 uNow;
     u8 i;
 
-    if (lbl_802825B8 != NULL) return EASB_ERROR_INITIALIZED;
+    if (gpEASBState != NULL) return EASB_ERROR_INITIALIZED;
     eError = fn_801283B0(pParams);
     if (eError != EASB_ERROR_NONE) return eError;
     uNow = TibExtCurrentTimeGet();
     eError = fn_8012BD0C(pParams->uHeapID, pParams->pCallbacks);
     if (eError != EASB_ERROR_NONE) return eError;
-    lbl_802825B8 = TibExtMemAlloc(pParams->uHeapID, sizeof(EASBState), 4);
-    if (lbl_802825B8 == NULL) {
+    gpEASBState = TibExtMemAlloc(pParams->uHeapID, sizeof(EASBState), 4);
+    if (gpEASBState == NULL) {
         eError = EASB_ERROR_OUT_OF_MEMORY;
     }
     if (eError == EASB_ERROR_NONE) {
-        memset(lbl_802825B8, 0, sizeof(EASBState));
-        lbl_802825B8->uHeapID = pParams->uHeapID;
-        fn_80128BF8(lbl_802825B8->szProductName, pParams->szProductName, sizeof(lbl_802825B8->szProductName));
-        fn_80128C4C(lbl_802825B8->szGamesPlayedType, pParams->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE);
-        lbl_802825B8->uGamesPlayedTypeLanguage = pParams->uGamesPlayedTypeLanguage;
-        fn_80128EC0(lbl_802825B8->szProductName);
-        fn_80128F04(lbl_802825B8->szGamesPlayedType, lbl_802825B8->uGamesPlayedTypeLanguage);
-        lbl_802825B8->product.bValid = 0;
-        lbl_802825B8->b11D0 = EASB_PRODUCT_NONE;
+        memset(gpEASBState, 0, sizeof(EASBState));
+        gpEASBState->uHeapID = pParams->uHeapID;
+        fn_80128BF8(gpEASBState->szProductName, pParams->szProductName, sizeof(gpEASBState->szProductName));
+        fn_80128C4C(gpEASBState->szGamesPlayedType, pParams->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE);
+        gpEASBState->uGamesPlayedTypeLanguage = pParams->uGamesPlayedTypeLanguage;
+        fn_80128EC0(gpEASBState->szProductName);
+        fn_80128F04(gpEASBState->szGamesPlayedType, gpEASBState->uGamesPlayedTypeLanguage);
+        gpEASBState->product.bValid = 0;
+        gpEASBState->nProductSlot = EASB_PRODUCT_NONE;
         for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
-            lbl_802825B8->product.aAccomplishments[i].u86 = 0;
-            lbl_802825B8->product.aAccomplishments[i].bValid = 0;
-            memset(lbl_802825B8->product.aAccomplishments[i].szName, 0,
-                   sizeof(lbl_802825B8->product.aAccomplishments[i].szName));
+            gpEASBState->product.aAccomplishments[i].nImportance = 0;
+            gpEASBState->product.aAccomplishments[i].bValid = 0;
+            memset(gpEASBState->product.aAccomplishments[i].szName, 0,
+                   sizeof(gpEASBState->product.aAccomplishments[i].szName));
         }
-        lbl_802825B8->uLastTime = uNow;
-        lbl_802825B8->b11E0 = 0;
-        fn_80128488(&lbl_802825B8->product, 1, lbl_802825B8->szProductName, lbl_802825B8->szGamesPlayedType,
-                    lbl_802825B8->uGamesPlayedTypeLanguage);
-        fn_80128528(&lbl_802825B8->totals, &lbl_802825B8->product);
+        gpEASBState->uLastTime = uNow;
+        gpEASBState->bInGamePlay = 0;
+        fn_80128488(&gpEASBState->product, 1, gpEASBState->szProductName, gpEASBState->szGamesPlayedType,
+                    gpEASBState->uGamesPlayedTypeLanguage);
+        fn_80128528(&gpEASBState->totals, &gpEASBState->product);
     }
     if (eError != EASB_ERROR_NONE) {
         fn_8012BE74();
@@ -222,7 +226,7 @@ EASBErrorE fn_8012D560(void) {
     } else {
         eError = fn_8012D1A0();
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012C5F8(&lbl_802825B8->totals,&lbl_802825B8->product, lbl_802825B8->szProductName);
+            eError = fn_8012C5F8(&gpEASBState->totals,&gpEASBState->product, gpEASBState->szProductName);
         }
         return eError;
     }
@@ -247,12 +251,12 @@ EASBErrorE fn_8012D5E4(void* pIcon, EASBImage* pImage) {
     if (pImage != NULL) return EASB_ERROR_IMAGE_NOT_SUPPORTED;
     eError = EASB_CheckState(EASB_NEED_NO_FILE);
     if (eError != EASB_ERROR_NONE) return eError;
-    eError = fn_80128200(pIcon, lbl_802825B8->uHeapID);
+    eError = fn_80128200(pIcon, gpEASBState->uHeapID);
     if (eError != EASB_ERROR_NONE) return eError;
-    lbl_802825B8->pImage = pImage;
+    gpEASBState->pImage = pImage;
     eError = fn_8012D1A0();
     if (eError == EASB_ERROR_NONE) {
-        eError = fn_8012C6D4(&lbl_802825B8->totals, &lbl_802825B8->product, -1, pIcon, pImage);
+        eError = fn_8012C6D4(&gpEASBState->totals, &gpEASBState->product, -1, pIcon, pImage);
     }
     return eError;
 }
@@ -278,7 +282,7 @@ EASBErrorE fn_8012D6C8(void) {
     } else {
         eError = fn_8012CD8C();
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012C774(lbl_802825B8->pProductBuffer);
+            eError = fn_8012C774(gpEASBState->pProductBuffer);
         }
         return eError;
     }
@@ -314,7 +318,7 @@ EASBErrorE fn_8012D794(void* pImage) {
     } else {
         eError = fn_8012D1A0();
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012C7BC(&lbl_802825B8->totals,&lbl_802825B8->product, pImage);
+            eError = fn_8012C7BC(&gpEASBState->totals,&gpEASBState->product, pImage);
         }
         return eError;
     }
@@ -360,8 +364,8 @@ EASBErrorE fn_8012D8C4(u32 uCount) {
     if (eError != EASB_ERROR_NONE) {
         return eError;
     } else {
-        lbl_802825B8->product.u58 = EASB_AddSaturated(lbl_802825B8->product.u58, uCount);
-        lbl_802825B8->totals.u8 = EASB_AddSaturated(lbl_802825B8->totals.u8, uCount);
+        gpEASBState->product.nGamesPlayed = EASB_AddSaturated(gpEASBState->product.nGamesPlayed, uCount);
+        gpEASBState->totals.nGamesPlayed = EASB_AddSaturated(gpEASBState->totals.nGamesPlayed, uCount);
         return eError;
     }
 }
@@ -374,8 +378,8 @@ EASBErrorE fn_8012D93C(u32 uCount) {
     if (eError != EASB_ERROR_NONE) {
         return eError;
     } else {
-        lbl_802825B8->product.u5C = EASB_AddSaturated(lbl_802825B8->product.u5C, uCount);
-        lbl_802825B8->totals.uC = EASB_AddSaturated(lbl_802825B8->totals.uC, uCount);
+        gpEASBState->product.nGamesWon = EASB_AddSaturated(gpEASBState->product.nGamesWon, uCount);
+        gpEASBState->totals.nGamesWon = EASB_AddSaturated(gpEASBState->totals.nGamesWon, uCount);
         return eError;
     }
 }
@@ -395,7 +399,7 @@ EASBErrorE fn_8012D9B4(u16* puLevel) {
         eError = fn_8012DF4C(&uLevel, &fProgress);
     }
     if (eError == EASB_ERROR_NONE) {
-        eError = fn_801291A8(uLevel, pProduct->u1160, puLevel);
+        eError = fn_801291A8(uLevel, pProduct->nStartLevel, puLevel);
     }
     return eError;
 }
@@ -411,7 +415,7 @@ EASBErrorE fn_8012DA38(u16* puNextLevel) {
     if (eError != EASB_ERROR_NONE) return eError;
     eError = fn_8012D290(EASB_PRODUCT_OURS, &pProduct);
     if (eError == EASB_ERROR_NONE) {
-        uLevel = pProduct->uLevel;
+        uLevel = pProduct->nNextLevel;
         if (uLevel > EASB_MAX_LEVEL && uLevel != EASB_MAX_LEVEL + 1) return EASB_ERROR_INVALID_LEVEL;
         *puNextLevel = uLevel;
     }
@@ -426,19 +430,19 @@ EASBErrorE fn_8012DAB8(u16 uLevel) {
     if (eError != EASB_ERROR_NONE) {
         return eError;
     } else {
-        if (uLevel <= lbl_802825B8->product.uLevel) {
+        if (uLevel <= gpEASBState->product.nNextLevel) {
             eError = EASB_ERROR_INVALID_LEVEL;
         } else if (uLevel > EASB_MAX_LEVEL && uLevel != EASB_MAX_LEVEL + 1) {
             eError = EASB_ERROR_INVALID_LEVEL;
         } else {
-            lbl_802825B8->product.uLevel = uLevel;
+            gpEASBState->product.nNextLevel = uLevel;
         }
         return eError;
     }
 }
 
 // Adds an accomplishment to this game's record, in the first free entry. With none free, the
-// entries and the new one are sorted (by u86, then all but the first five by time) and the one
+// entries and the new one are sorted (by nImportance, then all but the first five by time) and the one
 // that comes last is replaced, unless that is the new one.
 EASBErrorE fn_8012DB30(const u16* szName, u32 uValue, u16 uLanguage, u32 uTime) {
     EASBAccomplishment newAccomplishment;
@@ -458,20 +462,20 @@ EASBErrorE fn_8012DB30(const u16* szName, u32 uValue, u16 uLanguage, u32 uTime) 
     uTime = fn_80128BC4(uTime);
     memset(&newAccomplishment, 0, sizeof(newAccomplishment));
     newAccomplishment.uTime = uTime;
-    newAccomplishment.u86 = uValue;
+    newAccomplishment.nImportance = uValue;
     newAccomplishment.bValid = 1;
     newAccomplishment.uLanguage = uLanguage;
     fn_80128C4C(newAccomplishment.szName, szName, EASB_ACCOMPLISHMENT_NAME_SIZE);
     fn_80128F04(newAccomplishment.szName, uLanguage);
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
-        if (lbl_802825B8->product.aAccomplishments[i].bValid == 0) {
-            pSlot = &lbl_802825B8->product.aAccomplishments[i];
+        if (gpEASBState->product.aAccomplishments[i].bValid == 0) {
+            pSlot = &gpEASBState->product.aAccomplishments[i];
             break;
         }
     }
     if (pSlot == NULL) {
         for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
-            apList[i] = &lbl_802825B8->product.aAccomplishments[i];
+            apList[i] = &gpEASBState->product.aAccomplishments[i];
         }
         apList[EASB_MAX_ACCOMPLISHMENTS] = &newAccomplishment;
         fn_8012872C(apList, EASB_MAX_ACCOMPLISHMENTS + 1, 0);
@@ -500,9 +504,9 @@ EASBErrorE fn_8012DD7C(u8 bFlag) {
     if (eError != EASB_ERROR_NONE) {
         return eError;
     } else {
-        if (bFlag != lbl_802825B8->b11E0) {
+        if (bFlag != gpEASBState->bInGamePlay) {
             eError = fn_8012D1A0();
-            lbl_802825B8->b11E0 = bFlag;
+            gpEASBState->bInGamePlay = bFlag;
         }
         return eError;
     }
@@ -516,7 +520,7 @@ EASBErrorE fn_8012DDE0(u32* pOut) {
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
     eResult = fn_8012D1A0();
-    *pOut = lbl_802825B8->totals.u0;
+    *pOut = gpEASBState->totals.nGamePlaySeconds;
     return eResult;
 }
 
@@ -528,7 +532,7 @@ EASBErrorE fn_8012DE38(u32* pOut) {
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
     eResult = fn_8012D1A0();
-    *pOut = lbl_802825B8->totals.u4;
+    *pOut = gpEASBState->totals.nOtherSeconds;
     return eResult;
 }
 
@@ -540,10 +544,10 @@ EASBErrorE fn_8012DE90(u8* pnProducts) {
     if (pnProducts == NULL) return EASB_ERROR_NULL_PARAMETERS;
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
-    if (lbl_802825B8->pProductBuffer == NULL) return EASB_ERROR_PRODUCT_NOT_LOADED;
+    if (gpEASBState->pProductBuffer == NULL) return EASB_ERROR_PRODUCT_NOT_LOADED;
     *pnProducts = 0;
     for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-        if (fn_80127F88(&lbl_802825B8->pProductBuffer[i]) == EASB_ERROR_NONE) {
+        if (fn_80127F88(&gpEASBState->pProductBuffer[i]) == EASB_ERROR_NONE) {
             (*pnProducts)++;
         }
     }
@@ -561,7 +565,7 @@ EASBErrorE fn_8012DF4C(u16* puLevel, f32* pfProgress) {
     *pfProgress = 0.0f;
     eError = fn_8012D1A0();
     if (eError != EASB_ERROR_NONE) return eError;
-    return fn_80128FD4(&lbl_802825B8->totals,puLevel, pfProgress);
+    return fn_80128FD4(&gpEASBState->totals,puLevel, pfProgress);
 }
 
 // Copies a game's name.
@@ -635,12 +639,12 @@ EASBErrorE fn_8012E1E0(u8 nProduct, u16* puLevel) {
     if (eError != EASB_ERROR_NONE) return eError;
     eError = fn_8012D290(nProduct, &pProduct);
     if (eError == EASB_ERROR_NONE) {
-        eError = fn_80129218(pProduct->uLevel, pProduct->u1160, puLevel);
+        eError = fn_80129218(pProduct->nNextLevel, pProduct->nStartLevel, puLevel);
     }
     return eError;
 }
 
-// A game's play time while b11E0 is set (the tick first brings this game's own up to date).
+// A game's play time while bInGamePlay is set (the tick first brings this game's own up to date).
 EASBErrorE fn_8012E25C(u8 nProduct, u32* pOut) {
     EASBProduct* pProduct;
     EASBErrorE eError;
@@ -651,12 +655,12 @@ EASBErrorE fn_8012E25C(u8 nProduct, u32* pOut) {
     eError = fn_8012D290(nProduct, &pProduct);
     if (eError == EASB_ERROR_NONE) {
         eError = fn_8012D1A0();
-        *pOut = pProduct->u50;
+        *pOut = pProduct->nGamePlaySeconds;
     }
     return eError;
 }
 
-// A game's play time while b11E0 is clear (the tick first brings this game's own up to date).
+// A game's play time while bInGamePlay is clear (the tick first brings this game's own up to date).
 EASBErrorE fn_8012E2D4(u8 nProduct, u32* pOut) {
     EASBProduct* pProduct;
     EASBErrorE eError;
@@ -667,7 +671,7 @@ EASBErrorE fn_8012E2D4(u8 nProduct, u32* pOut) {
     eError = fn_8012D290(nProduct, &pProduct);
     if (eError == EASB_ERROR_NONE) {
         eError = fn_8012D1A0();
-        *pOut = pProduct->u54;
+        *pOut = pProduct->nOtherSeconds;
     }
     return eError;
 }
@@ -682,7 +686,7 @@ EASBErrorE fn_8012E34C(u8 nProduct, u32* pOut) {
     if (eError != EASB_ERROR_NONE) return eError;
     eError = fn_8012D290(nProduct, &pProduct);
     if (eError == EASB_ERROR_NONE) {
-        *pOut = pProduct->u58;
+        *pOut = pProduct->nGamesPlayed;
     }
     return eError;
 }
@@ -697,7 +701,7 @@ EASBErrorE fn_8012E3C0(u8 nProduct, u32* pOut) {
     if (eError != EASB_ERROR_NONE) return eError;
     eError = fn_8012D290(nProduct, &pProduct);
     if (eError == EASB_ERROR_NONE) {
-        *pOut = pProduct->u5C;
+        *pOut = pProduct->nGamesWon;
     }
     return eError;
 }
@@ -728,7 +732,7 @@ EASBErrorE fn_8012E434(u8 nProduct, u8 nIndex, s32 nSort, u16* szName, u32 uLeng
     fn_8012872C(apList, EASB_MAX_ACCOMPLISHMENTS, nSort);
     if (!apList[nIndex]->bValid) {
         eError = EASB_ERROR_INVALID_ACCOMPLISHMENT;
-    } else if (apList[nIndex]->uTime > EASB_TIME_LAST || apList[nIndex]->u86 > 250) {
+    } else if (apList[nIndex]->uTime > EASB_TIME_LAST || apList[nIndex]->nImportance > 250) {
         eError = EASB_ERROR_INVALID_ACCOMPLISHMENT;
     } else if (!fn_801281B4(apList[nIndex]->uLanguage, aLanguages, nLanguages)) {
         eError = EASB_ERROR_INVALID_LANGUAGE;

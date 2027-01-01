@@ -46,7 +46,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             UI_OpenInterface("startup");
             fn_8006D8E8();
             fn_8006CFC8();
-            if (gSession.nC == 0) {
+            if (gSession.nExitMode == 0) {
                 gSession.nGameType = GAMESTATE_FE_SETUP;
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
@@ -64,7 +64,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Gaud_StartFEMusic(gFEState.bFirstTime);
             UI_OpenInterface("frontend");
             fn_8006D8E8();
-            if (gSession.nC == 0 && gSession.nGameType != GAMESTATE_QUIT) {
+            if (gSession.nExitMode == 0 && gSession.nGameType != GAMESTATE_QUIT) {
                 FE_StreamStopAllStreaming();
                 if (gSession.uFlags & 0x4000) {
                     GameMode26_StartEvent();
@@ -75,14 +75,14 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             fn_8006CB2C();
             if (gSession.nGameType == GAMESTATE_QUIT) {
                 bQuit = 1;
-            } else if (gSession.nC == 0) {
+            } else if (gSession.nExitMode == 0) {
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
             }
             break;
         case GAMESTATE_IG_SETUP:
-            gSession.n28++;
+            gSession.nRoundsStarted++;
             GO_vInitIG();
             gSession.nGameType = GAMESTATE_IG_LOAD_HOLE;
             break;
@@ -117,12 +117,12 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Character_ExitHole();
             HoleLoader_CloseCurrentHole();
             Luck_TightenOdds();
-            if (fn_80008820() && gSession.nC == 0) {
+            if (fn_80008820() && gSession.nExitMode == 0) {
                 gSession.nGameType = GAMESTATE_IG_LOAD_HOLE;
             } else {
                 gSession.nGameType = GAMESTATE_IG_SHUTDOWN;
             }
-            if (gSession.nC == 0 || gSession.nC == 3) {
+            if (gSession.nExitMode == 0 || gSession.nExitMode == 3) {
                 if ((gSession.uFlags & 0x4000) && gSession.bDemo) {
                     UI_ShowDemoLoadingScreen();
                 } else {
@@ -135,9 +135,9 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             break;
         case GAMESTATE_IG_SHUTDOWN:
             fn_8006CDC4();
-            if (gSession.nC == 0) {
+            if (gSession.nExitMode == 0) {
                 gSession.nGameType = GAMESTATE_FE_SETUP;
-            } else if (gSession.nC == 3) {
+            } else if (gSession.nExitMode == 3) {
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
@@ -149,7 +149,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             break;
         case GAMESTATE_RESET:
             // Reset: wait for the display to finish, black the screen for two frames,
-            // recalibrate all four pads and restart (nC 2: a hot reset to the menu).
+            // recalibrate all four pads and restart (nExitMode 2: a hot reset to the menu).
             fn_800070DC();
             fn_800072E8();
             while (!fn_80007320()) {
@@ -166,7 +166,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             PADRecalibrate(0x40000000);
             PADRecalibrate(0x20000000);
             PADRecalibrate(0x10000000);
-            if (gSession.nC == 2) {
+            if (gSession.nExitMode == 2) {
                 OSResetSystem(1, 0, 1);
                 return;
             }

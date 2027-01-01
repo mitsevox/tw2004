@@ -85,7 +85,7 @@ void DynRenderBuffer_Draw(DynRenderBuffer* pBuf, u32 nStart, u16 nCount, int nPr
     GXSetVtxDesc(GX_VA_POS, 3);                        // 16-bit indices
     GXSetVtxDesc(11, 3);
     GXSetVtxDesc(13, 3);
-    fn_80012520(lbl_8018C7C8[nPrim], 2, nCount);
+    fn_80012520(gDynRenderGXPrimitives[nPrim], 2, nCount);
     for (i = nStart; i < nStart + nCount; i++) {
         fn_80070B68(pBuf->pIndices[i]);
         fn_80070B5C(pBuf->pIndices[i]);

@@ -31,7 +31,7 @@ GameEffects gGameEffects;   // the effects state (game.h; GameManager, GoGolfCam
         gGameEffects.bClosing = 0;                                                                    \
         gGameEffects.bGameBreaker = 1;                                                                \
         gGameEffects.fGBTime = 0.0f;                                                                  \
-        gGameEffects.f24 = 0.0f;                                                                      \
+        gGameEffects.fPreHitTime = 0.0f;                                                              \
         gGameEffects.bBallHit = 0;                                                                    \
         gGameEffects.nGBType = GB_SCRIPTED;                                                           \
         gGameEffects.nPlayer = (nWho);                                                                \
@@ -42,14 +42,14 @@ GameEffects gGameEffects;   // the effects state (game.h; GameManager, GoGolfCam
     }
 
 // Once, as the game starts (GO_vInitIG): double time (b10), half time (b11), super slow motion and
-// the timed double speed (b9) off, the half-time frame count n28 cleared, no GameBreaker, not
+// the timed double speed (b9) off, the half-time frame count nSlowFrames cleared, no GameBreaker, not
 // paused, no rumble or heartbeats, and f54 (a menu command sets it, GameUICommands.c) back to 1.
 void GameEffects_InitGameEffectSettings(void) {
     gGameEffects.bDoubleTime = 0;
     gGameEffects.bHalfTime = 0;
     gGameEffects.bSlowMo = 0;
     gGameEffects.bSpeedyTime = 0;
-    gGameEffects.n28 = 0;
+    gGameEffects.nSlowFrames = 0;
     gGameEffects.bGameBreaker = 0;
     gGameEffects.bBallHit = 0;
     gGameEffects.bPaused = 0;
@@ -88,14 +88,14 @@ void GameEffects_ResetGameEffectSettings(void) {
 }
 
 // The time effects off: double time, half time, super slow motion, the timed double speed (b9) and
-// the half-time frame count n28. Returns the effects state (its callers,
+// the half-time frame count nSlowFrames. Returns the effects state (its callers,
 // GameEffects_ResetGameEffectSettings and STATEFUNC_ReplaySwingInit, ignore it).
 GameEffects* GameEffects_ResetGameEffectTimeSettings(void) {
     gGameEffects.bDoubleTime = 0;
     gGameEffects.bHalfTime = 0;
     gGameEffects.bSlowMo = 0;
     gGameEffects.bSpeedyTime = 0;
-    gGameEffects.n28 = 0;
+    gGameEffects.nSlowFrames = 0;
     return &gGameEffects;
 }
 
@@ -106,7 +106,7 @@ GameEffects* GameEffects_ResetGameEffectTimeSettings(void) {
 // 1), then scaled: to 3/4 while the golf cameras' bComicCam is set (GolfCamera_bIs3ScreenCamOn) and the
 // golfer has not passed animation tag 2 (ComicCam_HasBallBeenHit); else doubled while the timed
 // double speed runs (b9, until fC counts down below 0); else doubled with double time and halved
-// with half time (counting n28). Super slow motion then multiplies it by fSlowMo.
+// with half time (counting nSlowFrames). Super slow motion then multiplies it by fSlowMo.
 f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
     f32 fTicks = 1.0f;
     f32 fBest = 10000.0f;
@@ -152,7 +152,7 @@ f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
         }
         if (gGameEffects.bHalfTime) {
             fTicks *= 0.5f;
-            gGameEffects.n28++;
+            gGameEffects.nSlowFrames++;
         }
     }
     if (gGameEffects.bSlowMo) {
@@ -198,7 +198,7 @@ static inline int GE_CurrentTarget(int nPlayer) {
 
 // A scripted GameBreaker starts for nPlayer, for reason nReason (SitDev's actions fire it; the
 // reason is kept as bit 1 << nReason in uFlags), with event 0x3D. Reason 12 only while the round
-// can still beat the course record (record kind 0), reason 15 only when 3 * Player.fA64 beats
+// can still beat the course record (record kind 0), reason 15 only when 3 * Player.distanceToPin beats
 // record kind 2's best, any other reason always. Never in the demo, a replay or split screen, with
 // gSession.bDemo set, when the mode allows no GameBreakers (gpGame->bAllowGameBreakers clear), for
 // a CPU player, or while one is up.
@@ -213,7 +213,7 @@ void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason) {
                 >= gSession.aCourseRecord[Game_GetCourse()].aRecord[0][0].nValue) {
                 return;
             }
-        } else if (nReason == 15 && !(3.0f * gPlayers[nPlayer].fA64 >
+        } else if (nReason == 15 && !(3.0f * gPlayers[nPlayer].distanceToPin >
                                       gSession.aCourseRecord[Game_GetCourse()].aRecord[2][0].nValue)) {
             return;
         }
@@ -280,7 +280,7 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
 // and double time off, and the player's view gets a CAMSTATE_GAMEBREAKER_HIT camera sequence
 // (DynamicCam_ChooseSequence, from the lie the ball is hit from) for the shot's full distance
 // (AI_MaxDistance times the lie's power times the swing's power). bBallHit is set, which starts the
-// letterbox (GameEffects_RenderScriptedGB), and f24 is held to 0.8 at most. On course 7 there is no
+// letterbox (GameEffects_RenderScriptedGB), and fPreHitTime is held to 0.8 at most. On course 7 there is no
 // camera, only bBallHit.
 void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
     int nLie;
@@ -298,11 +298,12 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
         GameEffects_SetHalfTime(0, nPlayer);
         GameEffects_SetDoubleTime(0, nPlayer);
         pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
-        pView->p74 = DynamicCam_ChooseSequence(nPlayer, nLie, SURFCLASS_GREEN_e, CAMSTATE_GAMEBREAKER_HIT, 1,
+        pView->pSequence = DynamicCam_ChooseSequence(nPlayer, nLie, SURFCLASS_GREEN_e,
+                                                     CAMSTATE_GAMEBREAKER_HIT, 1,
                                                fDist);
         gGameEffects.bBallHit = 1;
-        if (gGameEffects.f24 > 0.8f) {
-            gGameEffects.f24 = 0.8f;
+        if (gGameEffects.fPreHitTime > 0.8f) {
+            gGameEffects.fPreHitTime = 0.8f;
         }
     }
 }
@@ -413,7 +414,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
             gGameEffects.bClosing = 0;
             gGameEffects.bGameBreaker = 1;
             gGameEffects.fGBTime = 0.0f;
-            gGameEffects.f24 = 0.0f;
+            gGameEffects.fPreHitTime = 0.0f;
             gGameEffects.nGBType = GB_PREDICTED;
             gGameEffects.nPlayer = nPlayer;
             gGameEffects.bPaused = 0;
@@ -434,9 +435,9 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
                         }
                     }
                 }
-                pView->p74 = pSeq;
+                pView->pSequence = pSeq;
                 pView->script.nRequestedEvent = 0;
-                pView->script.nC8 = CAMEVENT_NONE;
+                pView->script.nHandledEvent = CAMEVENT_NONE;
             }
             EVENT_Trigger(nPlayer, 0x3F, 0, -1);
         }
@@ -547,16 +548,16 @@ void GameEffects_RenderPredictedGB(void) {
     }
 }
 
-// Each frame of a scripted GameBreaker: f24 counts up until bBallHit is set (the ball is hit,
+// Each frame of a scripted GameBreaker: fPreHitTime counts up until bBallHit is set (the ball is hit,
 // GameEffects_ScriptedGameBreakerBallHitTrigger), then down. From bBallHit on the letterbox is drawn
 // (growing to 0.15 of the screen over 0.8 s) and fGBTime advances, or runs down while closing until
 // the GameBreaker is over.
 void GameEffects_RenderScriptedGB(void) {
     f32 fHeight;
     if (gGameEffects.bBallHit) {
-        gGameEffects.f24 -= gSession.fFrameTime;
+        gGameEffects.fPreHitTime -= gSession.fFrameTime;
     } else {
-        gGameEffects.f24 += gSession.fFrameTime;
+        gGameEffects.fPreHitTime += gSession.fFrameTime;
     }
     if (gGameEffects.bBallHit) {
         if (gGameEffects.fGBTime < 0.8f) {

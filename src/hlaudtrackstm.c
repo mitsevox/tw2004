@@ -48,10 +48,10 @@ void StartStreamVoices(AudTrack* pTrack) {
     u8 i;
 
     pList = pTrack->pTmpl->data.pPlayList;
-    audfrac_Mul(pTrack->fVolume, Mas_GetSubmix(pList->n3));
-    bLoud = pList->n3 == 15;
+    audfrac_Mul(pTrack->fVolume, Mas_GetSubmix(pList->nSubmix));
+    bLoud = pList->nSubmix == 15;
     for (i = 0; i < pList->nChannels; i++) {
-        Voc_StartStream(pTrack->apVoices[i], 0xFE00, pList->n4, bLoud);
+        Voc_StartStream(pTrack->apVoices[i], 0xFE00, pList->nSampleRate, bLoud);
     }
     pTrack->nState = 6;
 }
@@ -263,7 +263,7 @@ void PrimeStreamer(AudTrack* pTrack) {
     i = 0;
     request.pUser = pTrack;
     request.flags.b.bStream = 1;
-    request.flags.b.b11 = (pList->nId >> 2) & 1;
+    request.flags.b.bUnreadListBit2 = (pList->nId >> 2) & 1;
     for (; i < pList->nChannels; i++) {
         request.nIndex = i;
         pVoice = Voc_Alloc(&request);
@@ -506,7 +506,7 @@ void Stm_SetPlayList(AudTrack* pTrack, u8 nPlayList) {
             pTmpl->data.pPlayList = pList;
             pTrack->u.stm.pBuffer = pBuffer;
             pTrack->u.stm.uBufferSize = uSize;
-            pTmpl->n2 = pList->nChannels;
+            pTmpl->nChannels = pList->nChannels;
         }
     }
     AudLock_Unlock("Stm_SetPlayList");

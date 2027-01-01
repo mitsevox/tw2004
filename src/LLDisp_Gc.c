@@ -11,18 +11,18 @@
 
 GXRenderModeObj lbl_801A2464;          // the video mode
 GXTexRegion lbl_801A2364[16];          // the texture cache, in 32 KB regions
-volatile DispSync lbl_801A2350;       // volatile: the GX and VI callbacks change it
+volatile DispSync gDispSync;          // volatile: the GX and VI callbacks change it
 u8  lbl_80281BAC;                      // set once fn_800072E8 has stopped the disc and the audio
-void* lbl_80281BA4[2];
-struct GXFifoObj* lbl_80281BA0;
-u32 lbl_80281B9C;
+void* gDispImageBuffers[2];
+struct GXFifoObj* gpGXFifo;
+u32 gGXFifoMaxCount;
 u32 lbl_80281B98;                      // bits per pixel of the frame: 16 or 24
 void* lbl_80281B94;                    // GX's command FIFO memory
 u32 lbl_80281B90;                      // one image buffer's size in bytes
-u8  lbl_80281B8E;
+u8  gbResetButtonPressed;
 u8  lbl_80281B8D;                      // copy the frame's colour, not only its alpha
 u8  lbl_80281B8C;                      // cleared when a frame ends, set when the viewport is set
-s32 lbl_80281B88;
+s32 gDispFrameCount;
 
 void fn_80006A98(void);
 void fn_80006B4C(void);
@@ -41,10 +41,10 @@ void fn_80007264(f32* pGamma);
 void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu) {
     if (CARDGetResultCode(0) == -1 || CARDGetResultCode(1) == -1) return;
     if (bOnRelease) {
-        if (lbl_80281B8E) {
+        if (gbResetButtonPressed) {
             if (OSGetResetButtonState()) return;
         } else {
-            lbl_80281B8E = OSGetResetButtonState();
+            gbResetButtonPressed = OSGetResetButtonState();
             return;
         }
     }
@@ -99,16 +99,16 @@ void fn_80006A98(void) {
     pLo = OSGetArenaLo();
     OSGetArenaHi();
     uSize = (u16)((lbl_801A2464.fbWidth + 15) & ~15) * lbl_801A2464.xfbHeight * 2;
-    lbl_80281BA4[0] = (void*)(((uptr)pLo + 31) & ~31);
-    lbl_80281BA4[1] = lbl_80281BA4[0];
-    lbl_801A2350.n11 = 0;
-    lbl_801A2350.n12 = 0;
-    lbl_801A2350.nBuf = 0;
+    gDispImageBuffers[0] = (void*)(((uptr)pLo + 31) & ~31);
+    gDispImageBuffers[1] = gDispImageBuffers[0];
+    gDispSync.nFramesDrawn = 0;
+    gDispSync.nFramesStarted = 0;
+    gDispSync.nBuf = 0;
     // fake match: uArg, a copy of uSize for the call, gives EA's mr r30 after the size's store
     uArg = lbl_80281B90 = uSize;
-    OSSetArenaLo((void*)(((uptr)lbl_80281BA4[1] + uSize + 31) & ~31));
+    OSSetArenaLo((void*)(((uptr)gDispImageBuffers[1] + uSize + 31) & ~31));
     fn_800B694C(lbl_801A2464.fbWidth, lbl_801A2464.xfbHeight, uArg);
-    fn_800B6C0C(lbl_80281BA4[0]);
+    fn_800B6C0C(gDispImageBuffers[0]);
 }
 
 // Starts GX: its FIFO from the arena, sixteen 32 KB texture cache regions, the viewport, the frame
@@ -123,7 +123,7 @@ void fn_80006B4C(void) {
     OSGetArenaHi();
     lbl_80281B94 = (void*)(((uptr)pLo + 31) & ~31);
     OSSetArenaLo((void*)(((uptr)lbl_80281B94 + 0x64000 + 31) & ~31));
-    lbl_80281BA0 = GXInit(lbl_80281B94, 0x64000);
+    gpGXFifo = GXInit(lbl_80281B94, 0x64000);
     for (i = 0; i < 16; i++) {
         GXInitTexCacheRegion(&lbl_801A2364[i], 0, i * 0x8000, 0, 0x80000 + i * 0x8000, 0);
     }
@@ -147,48 +147,48 @@ void fn_80006B4C(void) {
         GXSetPixelFmt(1, 1);
         lbl_80281B98 = 24;
     }
-    GXCopyDisp(lbl_80281BA4[lbl_801A2350.nBuf], 1);
+    GXCopyDisp(gDispImageBuffers[gDispSync.nBuf], 1);
     fn_80007264(aGamma);
 }
 
 // Clears the frame sync: no break points queued, the GPU not waited on.
 void fn_80006DD0(void) {
-    lbl_801A2350.bBusy = 0;
-    lbl_801A2350.nPending = 0;
-    lbl_801A2350.nNext = 0;
-    lbl_801A2350.b0D = 0;
-    lbl_801A2350.bBreak = 0;
+    gDispSync.bBusy = 0;
+    gDispSync.nPending = 0;
+    gDispSync.nNext = 0;
+    gDispSync.nUnread = 0;
+    gDispSync.bBreak = 0;
 }
 
 // Moves the GPU on to the next queued break point, or lets it run and ends the wait.
 void fn_80006DF4(void) {
     void* pBreak;
 
-    if (lbl_801A2350.nPending) {
-        pBreak = lbl_801A2350.aBreakPt[lbl_801A2350.nNext++];
-        lbl_801A2350.nPending--;
-        if (lbl_801A2350.nNext == 3) {
-            lbl_801A2350.nNext = 0;
+    if (gDispSync.nPending) {
+        pBreak = gDispSync.aBreakPt[gDispSync.nNext++];
+        gDispSync.nPending--;
+        if (gDispSync.nNext == 3) {
+            gDispSync.nNext = 0;
         }
         GXEnableBreakPt(pBreak);
         return;
     }
     GXDisableBreakPt();
-    lbl_801A2350.bBusy = 0;
+    gDispSync.bBusy = 0;
 }
 
 // VI's post-retrace callback: after a break point was hit, move on to the next one.
 void fn_80006E78(u32 nRetrace) {        // nRetrace: VI's retrace count, unused
-    if (lbl_801A2350.bBreak) {
-        lbl_801A2350.n11++;
+    if (gDispSync.bBreak) {
+        gDispSync.nFramesDrawn++;
         fn_80006DF4();
-        lbl_801A2350.bBreak = 0;
+        gDispSync.bBreak = 0;
     }
 }
 
 // GX's break-point callback.
 void fn_80006EC8(void) {
-    lbl_801A2350.bBreak = 1;
+    gDispSync.bBreak = 1;
 }
 
 // Starts a frame (the flag Displ_FrameEnd checks) and sets the viewport to the whole frame, jittered
@@ -197,8 +197,8 @@ void Displ_FrameStart(void) {
     lbl_80281B8C = 1;
     if (lbl_801A2464.field_rendering) {
         GXSetViewportJitter(0.0f, 0.0f, lbl_801A2464.fbWidth, lbl_801A2464.efbHeight, 0.0f, 1.0f,
-                            ((lbl_801A2350.n12 - lbl_801A2350.n11) & 1) ^ VIGetNextField());
-        lbl_801A2350.n12++;
+                            ((gDispSync.nFramesStarted - gDispSync.nFramesDrawn) & 1) ^ VIGetNextField());
+        gDispSync.nFramesStarted++;
     } else {
         GXSetViewport(0.0f, 0.0f, lbl_801A2464.fbWidth, lbl_801A2464.efbHeight, 0.0f, 1.0f);
     }
@@ -213,13 +213,13 @@ void Displ_FrameEnd(void) {
 
     if (fn_80007258()) {
         lbl_80281B8C = 0;
-        while (lbl_801A2350.bBusy) {
+        while (gDispSync.bBusy) {
         }
         GXSetDrawDone();
         GXFlush();
         GXGetFifoPtrs(GXGetCPUFifo(), &pRead, &pWrite);
         Displ_DisableInterrupts();
-        lbl_801A2350.bBusy = 1;
+        gDispSync.bBusy = 1;
         GXEnableBreakPt(pWrite);
         Displ_RestoreInterrupts();
         fn_800392D0();
@@ -230,16 +230,16 @@ void Displ_FrameEnd(void) {
         } else {
             GXSetColorUpdate(0);
         }
-        GXCopyDisp(lbl_80281BA4[lbl_801A2350.nBuf], 1);
+        GXCopyDisp(gDispImageBuffers[gDispSync.nBuf], 1);
         GXSetColorUpdate(1);
         GXSetAlphaUpdate(0);
-        lbl_80281B88++;
+        gDispFrameCount++;
     }
 }
 
 // Waits until the GPU has drawn up to the last break point.
 void fn_800070DC(void) {
-    while (lbl_801A2350.bBusy) {
+    while (gDispSync.bBusy) {
     }
 }
 
@@ -256,12 +256,12 @@ void fn_800070F4(void* pBuf) {
 
 // Clears both image buffers to black, then copies the frame (EFB) into each.
 void fn_80007160(void) {
-    fn_800070F4(lbl_80281BA4[0]);
-    if (lbl_80281BA4[0] != lbl_80281BA4[1]) {
-        fn_800070F4(lbl_80281BA4[1]);
+    fn_800070F4(gDispImageBuffers[0]);
+    if (gDispImageBuffers[0] != gDispImageBuffers[1]) {
+        fn_800070F4(gDispImageBuffers[1]);
     }
-    GXCopyDisp(lbl_80281BA4[0], 1);
-    GXCopyDisp(lbl_80281BA4[1], 1);
+    GXCopyDisp(gDispImageBuffers[0], 1);
+    GXCopyDisp(gDispImageBuffers[1], 1);
 }
 
 // Starts the display: the video mode, the image buffer, GX, the frame sync and its callbacks;
@@ -275,7 +275,7 @@ s32 Displ_OpenOnce(void) {
     fn_80006DD0();
     VISetPostRetraceCallback(fn_80006E78);
     GXSetBreakPtCallback(fn_80006EC8);
-    VISetNextFrameBuffer(lbl_80281BA4[0]);
+    VISetNextFrameBuffer(gDispImageBuffers[0]);
     VIWaitForRetrace();
     if (lbl_801A2464.viTVmode & 1) {
         VIWaitForRetrace();
@@ -351,5 +351,5 @@ void Displ_DisableInterrupts(void) {
 
 // Resets the FIFO high-water mark (fn_800124CC raises it).
 void fn_800073A8(void) {
-    lbl_80281B9C = 0;
+    gGXFifoMaxCount = 0;
 }

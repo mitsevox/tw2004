@@ -42,8 +42,8 @@ UObjModel* fn_80045D80(u8* pData) {
     int i;
 
     pModel = Circular_MemAllocFunc(sizeof(UObjModel), MEMTYPE_LOW, 0x80, "UObject3D.c", 506);
-    pModel->p10 = fn_800073B4(pData, 0);
-    pGroup = fn_80045F5C(fn_80045F6C(pModel->p10), 0);
+    pModel->pRoot = fn_800073B4(pData, 0);
+    pGroup = fn_80045F5C(fn_80045F6C(pModel->pRoot), 0);
     nLods = fn_80045F50(pGroup);
     for (i = 0; i < 3; i++) {
         if (nLods > i) {
@@ -78,13 +78,13 @@ void fn_80045EA0(BufferPoolBlock* pBlock) {
 
 // Records RenderState_Apply's GX commands (the renderer state groups that changed) as a display list in
 // the block,
-// and keeps the list's size in u1000, which also marks the block as in use.
+// and keeps the list's size in uSize, which also marks the block as in use.
 void fn_80045EC0(BufferPoolBlock* pBlock) {
-    DCInvalidateRange(pBlock->unk0, sizeof(pBlock->unk0));
-    GXBeginDisplayList(pBlock->unk0, sizeof(pBlock->unk0));
+    DCInvalidateRange(pBlock->aData, sizeof(pBlock->aData));
+    GXBeginDisplayList(pBlock->aData, sizeof(pBlock->aData));
     RenderState_Apply();
-    pBlock->u1000 = GXEndDisplayList();
-    DCFlushRange(pBlock->unk0, pBlock->u1000);
+    pBlock->uSize = GXEndDisplayList();
+    DCFlushRange(pBlock->aData, pBlock->uSize);
 }
 
 void fn_80045F14(BufferPoolBlock* pBlock) {
@@ -96,13 +96,13 @@ BufferPoolBlock* fn_80045F18(void) {
 
 // Frees the block: a zero size marks it unused.
 void fn_80045F38(BufferPoolBlock* pBlock) {
-    if (pBlock->u1000 != 0) {
-        pBlock->u1000 = 0;
+    if (pBlock->uSize != 0) {
+        pBlock->uSize = 0;
     }
 }
 
 int fn_80045F50(UObjMesh* pMesh) {
-    return pMesh->pInfo->n0;
+    return pMesh->pInfo->nChildren;
 }
 
 UObjMesh* fn_80045F5C(UObjMesh* pMesh, int i) {

@@ -111,7 +111,7 @@ void GameModeBattle_EndHole(void) {
 // more holes won (margin the difference; a tie goes to player 1, margin 0). A human winner with an
 // active profile has the game counted as won (EASBio_SetCurrentGameWon) and, when
 // GM_Earnings_GetStrokeWinnings pays anything, gets the money (GUI message 0x6B with the base
-// prize, GM_Earnings_AwardMoney, and money.n14).
+// prize, GM_Earnings_AwardMoney, and money.matchPlayMoneyThisCourse).
 void GameModeBattle_EndGame(void) {
     int nPrize;
     int nWinner;
@@ -153,7 +153,7 @@ void GameModeBattle_EndGame(void) {
                 if (nMoney) {
                     GUI_QueueMessage(0, 0x6B, nPrize, nProfile);
                     GM_Earnings_AwardMoney(nWinner, nMoney, 0);
-                    gPlayers[nWinner].money.n14 += nMoney;
+                    gPlayers[nWinner].money.matchPlayMoneyThisCourse += nMoney;
                 }
             }
         }

@@ -1,6 +1,6 @@
 // MC_Gc.c: the GameCube memory card layer under MC.c: mounting, checking and formatting the cards
 // and reading and writing the save file through the CARD library, turning its results into the
-// game's error codes, and keeping what it learns about each card in lbl_801F1510
+// game's error codes, and keeping what it learns about each card in gMCCards
 // (include/core/memcard.h).
 //
 // The CARD library calls take the port through an int copy, nChan (and fn_8009E280 its file
@@ -23,93 +23,94 @@ s32  fn_8009EECC(s32 nPort, s32 nSlot, const char* pName);
 s32  fn_8009EF68(s32 nPort, s32 nSlot);
 s32  fn_8009F4D8(const void* pA, const void* pB);
 
-void* lbl_802813D0 = lbl_801E7100;
-u8    lbl_802813D4 = 1;
-s32   lbl_802813D8 = -1;
+void* gpMCCardWorkArea = gMCCardWorkArea;
+u8    gbMCUnreadSeekFromStart = 1;
+s32   gMCCurrentFile = -1;
 
-u8    lbl_801E7100[0xA000];
-CARDStat lbl_801E3B6C[127];
-CARDFileInfo lbl_801E3180[127];
+u8    gMCCardWorkArea[0xA000];
+CARDStat gMCFoundFiles[127];
+CARDFileInfo gMCOpenFiles[127];
 
-u8    lbl_80282008[MC_NUM_PORTS];
-s32   lbl_80282000[MC_NUM_PORTS];
-s32   lbl_80281FFC;
-s32   lbl_80281FF8;
-s32   lbl_80281FF4;
-MCEagmEntry* lbl_80281FF0;
-SaveImage* lbl_80281FEC;
-SaveImage* lbl_80281FE8;
-SaveImage* lbl_80281FE4;
-SaveImage* lbl_80281FE0;
-SaveImage* lbl_80281FDC;
-SaveImage* lbl_80281FD8;
-u8    lbl_80281FD0[8];                  // only [0] and [1] are used
-s32   lbl_80281FCC;
-s32   lbl_80281FC8;
-u32   lbl_80281FC4;
-u32   lbl_80281FC0;
-TStreamData* lbl_80281FBC;
-TStreamData* lbl_80281FB8;
-s32   lbl_80281FB4;
-s32   lbl_80281FB0;
+u8    gbMCMultitapPluggedIn[MC_NUM_PORTS];
+s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS];
+s32   gMCCurrentFileType;
+s32   gMCLastSavedProfile;
+s32   gMCNumEATitles;
+MCEagmEntry* gpMCEATitles;
+SaveImage* gpMCReplayReadImage;
+SaveImage* gpMCReadImage;
+SaveImage* gpMCUserReadImage;
+SaveImage* gpMCReplayWriteImage;
+SaveImage* gpMCWriteImage;
+SaveImage* gpMCUserWriteImage;
+u8    gbMCCardIOError[8];               // only [0] and [1] are used
+s32   gMCEASBFile;
+s32   gMCFilePosition;
+u32   gMCSaveAramAddress;
+u32   gMCSaveAramSize;
+TStreamData* gpMCBannerObject;
+TStreamData* gpMCIconObject;
+s32   gMCUnreadOperationSize;
+s32   gMCNumFoundFiles;
 
-// Before a mount, read, write, delete or format: note the operation's size (lbl_80281FB4) and the
+// Before a mount, read, write, delete or format: note the operation's size (gMCUnreadOperationSize) and the
 // CARD library's transfer count so far (nXferStart).
 void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
-    lbl_801F1510[nPort][nSlot].nXferStart = CARDGetXferredBytes(nPort);
-    lbl_80281FB4 = nSize;
+    gMCCards[nPort][nSlot].nXferStart = CARDGetXferredBytes(nPort);
+    gMCUnreadOperationSize = nSize;
 }
 
 // Park the save file images: take the ARAM once, allocate both images, then let fn_8009EF98 copy
 // the first to ARAM and free both.
 void fn_8009CC00(void) {
-    lbl_80281FC0 = MC_BUFFER_SIZE + 0x20;
-    if (lbl_80281FC4 == 0) {
-        lbl_80281FC4 = GoARAM_Alloc(MC_BUFFER_SIZE + 0x20);
+    gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
+    if (gMCSaveAramAddress == 0) {
+        gMCSaveAramAddress = GoARAM_Alloc(MC_BUFFER_SIZE + 0x20);
     }
-    lbl_80281FE8 = Circular_MemAllocFunc(MC_BUFFER_SIZE, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 129);
-    lbl_80281FE4 = lbl_80281FE8;
-    lbl_80281FEC = lbl_80281FE8;
-    lbl_80281FDC = Circular_MemAllocFunc(MC_BUFFER_SIZE, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 133);
-    lbl_80281FD8 = lbl_80281FDC;
-    lbl_80281FE0 = lbl_80281FDC;
+    gpMCReadImage = Circular_MemAllocFunc(MC_BUFFER_SIZE, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 129);
+    gpMCUserReadImage = gpMCReadImage;
+    gpMCReplayReadImage = gpMCReadImage;
+    gpMCWriteImage = Circular_MemAllocFunc(MC_BUFFER_SIZE, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 133);
+    gpMCUserWriteImage = gpMCWriteImage;
+    gpMCReplayWriteImage = gpMCWriteImage;
     fn_8009EF98();
 }
 
 // Free the icon and banner objects, MC.c's 'eagm' list (MC_FreeEAGameList), the first image and the
 // ARAM. The second image is not freed.
 void fn_8009CC88(void) {
-    if (lbl_80281FB8 != NULL) {
-        Circular_MemFreeFunc(lbl_80281FB8);
-        lbl_80281FB8 = NULL;
+    if (gpMCIconObject != NULL) {
+        Circular_MemFreeFunc(gpMCIconObject);
+        gpMCIconObject = NULL;
     }
-    if (lbl_80281FBC != NULL) {
-        Circular_MemFreeFunc(lbl_80281FBC);
-        lbl_80281FBC = NULL;
+    if (gpMCBannerObject != NULL) {
+        Circular_MemFreeFunc(gpMCBannerObject);
+        gpMCBannerObject = NULL;
     }
     MC_FreeEAGameList();
-    if (lbl_80281FE8 != NULL) {
-        Circular_MemFreeFunc(lbl_80281FE8);
-        lbl_80281FEC = NULL;
-        lbl_80281FE4 = NULL;
-        lbl_80281FE8 = NULL;
+    if (gpMCReadImage != NULL) {
+        Circular_MemFreeFunc(gpMCReadImage);
+        gpMCReplayReadImage = NULL;
+        gpMCUserReadImage = NULL;
+        gpMCReadImage = NULL;
     }
-    if (lbl_80281FC4 != 0) {
-        GoARAM_Free(lbl_80281FC4);
-        lbl_80281FC4 = 0;
+    if (gMCSaveAramAddress != 0) {
+        GoARAM_Free(gMCSaveAramAddress);
+        gMCSaveAramAddress = 0;
     }
 }
 
-// Reset: lbl_80282008 0 and lbl_80282000 1 for both ports, no I/O error noted (lbl_80281FD0); then
+// Reset: gbMCMultitapPluggedIn 0 and gMCUnreadSlotsPerPort 1 for both ports, no I/O error noted
+// (gbMCCardIOError); then
 // mount slot 0 of each port once and unmount it again, which notes what is in it.
 void MC_Connect(void) {
     int i;
-    lbl_80282008[0] = 0;
-    lbl_80282008[1] = 0;
-    lbl_80282000[0] = 1;
-    lbl_80282000[1] = 1;
-    lbl_80281FD0[0] = 0;
-    lbl_80281FD0[1] = 0;
+    gbMCMultitapPluggedIn[0] = 0;
+    gbMCMultitapPluggedIn[1] = 0;
+    gMCUnreadSlotsPerPort[0] = 1;
+    gMCUnreadSlotsPerPort[1] = 1;
+    gbMCCardIOError[0] = 0;
+    gbMCCardIOError[1] = 0;
     for (i = 0; i < MC_NUM_PORTS; i++) {
         fn_8009DCEC(i, 0);
     }
@@ -140,7 +141,7 @@ s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* pNewName
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
@@ -151,7 +152,7 @@ s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* pNewName
     case CARD_RESULT_NAMETOOLONG:
         return MC_ERR_NAMETOOLONG;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -173,14 +174,14 @@ s32 MC_CardOpen(int nPort, s32 nSlot, const char* pName, CARDFileInfo* pFile) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nChan][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nChan][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_BROKEN:
-        lbl_801F1510[nChan][nSlot].uFlags |= MC_CARD_BROKEN;
+        gMCCards[nChan][nSlot].uFlags |= MC_CARD_BROKEN;
         return MC_ERR_BROKEN;
     default:
         return MC_ERR_UNKNOWN;
@@ -201,7 +202,7 @@ s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     default:
         return MC_ERR_UNKNOWN;
@@ -215,9 +216,9 @@ s32 MC_CardProbe(s32 nPort, s32 nSlot) {
     s32 nMemSize;
     s32 nSectorSize;
     s32 nResult;
-    lbl_801F1510[nPort][nSlot].nSectorSize = 0;
-    lbl_801F1510[nPort][nSlot].nMemSize = 0;
-    lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_PRESENT;
+    gMCCards[nPort][nSlot].nSectorSize = 0;
+    gMCCards[nPort][nSlot].nMemSize = 0;
+    gMCCards[nPort][nSlot].uFlags |= MC_CARD_PRESENT;
     do {
         Gaud_Cycle();
         nResult = CARDProbeEx(nPort, &nMemSize, &nSectorSize);
@@ -227,16 +228,16 @@ s32 MC_CardProbe(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_WRONGDEVICE:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_WRONGDEVICE;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_WRONGDEVICE;
         return MC_ERR_WRONGDEVICE;
     default:
         return MC_ERR_UNKNOWN;
     case CARD_RESULT_READY:
-        lbl_801F1510[nPort][nSlot].nSectorSize = nSectorSize;
-        lbl_801F1510[nPort][nSlot].nMemSize = nMemSize;
+        gMCCards[nPort][nSlot].nSectorSize = nSectorSize;
+        gMCCards[nPort][nSlot].nMemSize = nMemSize;
         return 0;
     }
 }
@@ -245,7 +246,7 @@ s32 MC_CardProbe(s32 nPort, s32 nSlot) {
 // Bio's own size for kind 3), else 0; 40 also when there is no card. Mounts the card for the look
 // if needed.
 s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
-    u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
+    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     s32 nResult;
     if (nPort == -1 && nSlot == -1) return 40;
@@ -304,7 +305,7 @@ s32 fn_8009D390(s32 nPort, s32 nSlot) {
 // How many new files a save of the game needs: 1 when the save file or its backup is not on the
 // card yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
 s32 fn_8009D3DC(s32 nPort, s32 nSlot) {
-    u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
+    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     if (nPort == -1 && nSlot == -1) return 1;
     if (!(uFlags & MC_CARD_PRESENT)) return 1;
@@ -319,7 +320,7 @@ s32 fn_8009D3DC(s32 nPort, s32 nSlot) {
 // How many new files a save of the EA Sports Bio needs on the card: 1 when there is no "EASB" file
 // yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
 s32 fn_8009D50C(s32 nPort, s32 nSlot) {
-    u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
+    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     if (nPort == -1 && nSlot == -1) return 1;
     if (!(uFlags & MC_CARD_PRESENT)) return 1;
@@ -363,7 +364,7 @@ s32 fn_8009D6CC(s32 nPort, s32 nSlot) {
 // The detach callback given to CARDMountAsync: the card was pulled out, so it is no longer mounted.
 void fn_8009D728(s32 nPort, s32 nResult) {
     if (nResult == CARD_RESULT_NOCARD) {
-        lbl_801F1510[nPort][0].uFlags &= ~MC_CARD_MOUNTED;
+        gMCCards[nPort][0].uFlags &= ~MC_CARD_MOUNTED;
     }
 }
 
@@ -379,22 +380,22 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     u32 bWasMounted = 0;
     u8 b94;
     s32 nResult;
-    if (lbl_80281FD0[nPort] != 0) return MC_ERR_IOERROR;
+    if (gbMCCardIOError[nPort] != 0) return MC_ERR_IOERROR;
     nChan = nPort;
-    b94 = lbl_801F1510[nPort][nSlot].b94;
-    lbl_801F1510[nPort][nSlot].b94 = 0;
+    b94 = gMCCards[nPort][nSlot].bFormatIOError;
+    gMCCards[nPort][nSlot].bFormatIOError = 0;
     nResult = MC_CardProbe(nChan, nSlot);
     if (nResult != 0) return nResult;
-    if (lbl_801F1510[nPort][nSlot].uFlags & MC_CARD_MOUNTED) {
+    if (gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED) {
         nResult = MC_UnmountCard(nPort, nSlot);
         if (nResult != 0) return nResult;
         bWasMounted = 1;
     }
     fn_8009CB9C(nPort, nSlot, 0xA000);
-    lbl_801F1510[nPort][nSlot].nFreeBlocks = 0;
-    lbl_801F1510[nPort][nSlot].uFlags = 0;
-    lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_PRESENT | MC_CARD_FORMATTED;
-    CARDMountAsync(nChan, lbl_802813D0, fn_8009D728, NULL);
+    gMCCards[nPort][nSlot].nFreeBlocks = 0;
+    gMCCards[nPort][nSlot].uFlags = 0;
+    gMCCards[nPort][nSlot].uFlags |= MC_CARD_PRESENT | MC_CARD_FORMATTED;
+    CARDMountAsync(nChan, gpMCCardWorkArea, fn_8009D728, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
@@ -404,18 +405,18 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_WRONGDEVICE:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_WRONGDEVICE;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_WRONGDEVICE;
         return MC_ERR_WRONGDEVICE;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     case CARD_RESULT_ENCODING:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
         return MC_ERR_ENCODING;
     default:
         return MC_ERR_UNKNOWN;
@@ -433,20 +434,20 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     case CARD_RESULT_ENCODING:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
         return MC_ERR_ENCODING;
     case CARD_RESULT_BROKEN:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_BROKEN;
-        lbl_801F1510[nPort][nSlot].b94 = b94;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_BROKEN;
+        gMCCards[nPort][nSlot].bFormatIOError = b94;
         return MC_ERR_BROKEN;
     default:
         return MC_ERR_UNKNOWN;
@@ -457,11 +458,11 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_READY:
         if (uEncoding != 0) {
-            lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
+            gMCCards[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
         }
         break;
     case CARD_RESULT_WRONGDEVICE:
@@ -472,23 +473,23 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_BROKEN:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_BROKEN;
-        lbl_801F1510[nPort][nSlot].b94 = b94;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_BROKEN;
+        gMCCards[nPort][nSlot].bFormatIOError = b94;
         return MC_ERR_BROKEN;
     case CARD_RESULT_READY:
         // the free bytes in whole sectors, rounded up
-        lbl_801F1510[nPort][nSlot].nFreeBlocks = (lbl_801F1510[nPort][nSlot].nSectorSize - 1 + nFreeBytes)
-                                               / lbl_801F1510[nPort][nSlot].nSectorSize;
-        lbl_801F1510[nPort][nSlot].nFreeFiles = nFreeFiles;
+        gMCCards[nPort][nSlot].nFreeBlocks = (gMCCards[nPort][nSlot].nSectorSize - 1 + nFreeBytes)
+                                               / gMCCards[nPort][nSlot].nSectorSize;
+        gMCCards[nPort][nSlot].nFreeFiles = nFreeFiles;
         break;
     default:
         return MC_ERR_UNKNOWN;
     }
     MC_OnBusy(nPort, nSlot);
-    lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
+    gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
     fn_8009F02C();
     return bWasMounted ? MC_ERR_MOUNTED : 0;
 }
@@ -497,8 +498,8 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
 s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
-    if (lbl_801F1510[nPort][nSlot].uFlags & MC_CARD_MOUNTED) {
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_MOUNTED;
+    if (gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED) {
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_MOUNTED;
         nChan = nPort;
         do {
             Gaud_Cycle();
@@ -509,7 +510,7 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
         case CARD_RESULT_FATAL_ERROR:
             return MC_ERR_FATAL;
         case CARD_RESULT_NOCARD:
-            lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+            gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
             return MC_ERR_NOCARD;
         case CARD_RESULT_READY:
             break;
@@ -521,7 +522,7 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
     return 0;
 }
 
-// Note a mount's result: an I/O error marks the card damaged (lbl_80281FD0).
+// Note a mount's result: an I/O error marks the card damaged (gbMCCardIOError).
 void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult) {
     fn_8009DCE8();
     switch (nResult) {
@@ -543,7 +544,7 @@ void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult) {
     case MC_ERR_NOCARD:
         break;
     case MC_ERR_IOERROR:
-        lbl_80281FD0[nPort] = 1;
+        gbMCCardIOError[nPort] = 1;
         break;
     }
 }
@@ -573,7 +574,7 @@ s32 MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen) {
     CARDStat stat;
     int nChan;
     s32 nResult;
-    if (lbl_80281FD0[nPort] != 0) return MC_ERR_IOERROR;
+    if (gbMCCardIOError[nPort] != 0) return MC_ERR_IOERROR;
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     nResult = MC_CardProbe(nPort, nSlot);
@@ -594,7 +595,7 @@ s32 MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen) {
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
         MC_CardClose(nPort, nSlot, &file);
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         MC_CardClose(nPort, nSlot, &file);
@@ -634,7 +635,7 @@ s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDFileInfo
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_EXIST:
         return MC_ERR_EXIST;
@@ -645,7 +646,7 @@ s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDFileInfo
     case CARD_RESULT_NAMETOOLONG:
         return MC_ERR_NAMETOOLONG;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -668,14 +669,14 @@ s32 fn_8009E130(s32 nPort, s32 nSlot, CARDFileInfo* pFile, const void* pBuf, s32
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     case CARD_RESULT_LIMIT:
         return MC_ERR_LIMIT;
@@ -702,7 +703,7 @@ s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nChan][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nChan][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
@@ -728,14 +729,14 @@ s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -771,10 +772,10 @@ void fn_8009E544(char* pGameName, char* pComment, u8* pIcon, u8* pBanner) {
     strcpy(pGameName, "Tiger Woods PGA Tour 2004");
     strcpy(pComment, "Users and Options");
     if (pIcon != NULL) {
-        memcpy(pIcon, lbl_80281FB8->pData, lbl_80281FB8->uSize);
+        memcpy(pIcon, gpMCIconObject->pData, gpMCIconObject->uSize);
     }
     if (pBanner != NULL) {
-        memcpy(pBanner, lbl_80281FBC->pData, lbl_80281FBC->uSize);
+        memcpy(pBanner, gpMCBannerObject->pData, gpMCBannerObject->uSize);
     }
 }
 
@@ -816,7 +817,7 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
     int nChan;
     s32 nResult;
     if (pName == NULL) return 0;
-    if (lbl_80281FD0[nPort] != 0) return MC_ERR_IOERROR;
+    if (gbMCCardIOError[nPort] != 0) return MC_ERR_IOERROR;
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     nChan = nPort;
@@ -824,7 +825,7 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
     if (nResult != 0) return nResult;
     fn_8009CB9C(nPort, nSlot, 0x54000);
     if (strcmp("EASB", pName) == 0) {
-        CARDFastDeleteAsync(nChan, lbl_80281FCC, NULL);
+        CARDFastDeleteAsync(nChan, gMCEASBFile, NULL);
     } else {
         CARDDeleteAsync(nChan, pName, NULL);
     }
@@ -837,14 +838,14 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -857,13 +858,13 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
 s32 fn_8009E918(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
-    if (!(lbl_801F1510[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return -4;
-    if (!(lbl_801F1510[nPort][nSlot].uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
+    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return -4;
+    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
     nChan = nPort;
     nResult = MC_CardProbe(nChan, nSlot);
     if (nResult != 0) return nResult;
-    lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
-    fn_8009CB9C(nPort, nSlot, lbl_801F1510[nPort][nSlot].nMemSize + 0xA000);
+    gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
+    fn_8009CB9C(nPort, nSlot, gMCCards[nPort][nSlot].nMemSize + 0xA000);
     CARDFormatAsync(nChan, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
@@ -874,14 +875,14 @@ s32 fn_8009E918(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        lbl_801F1510[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_IOERROR:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
-        lbl_801F1510[nPort][nSlot].b94 = 1;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[nPort][nSlot].bFormatIOError = 1;
         return MC_ERR_IOERROR;
     case CARD_RESULT_READY:
-        lbl_801F1510[nPort][nSlot].uFlags |= MC_CARD_FORMATTED;
+        gMCCards[nPort][nSlot].uFlags |= MC_CARD_FORMATTED;
         break;
     default:
         return MC_ERR_UNKNOWN;
@@ -904,11 +905,11 @@ void MC_UnRegisterStreamClients(void) {
 }
 
 void fn_8009EB30(TStreamData* pObject) {
-    lbl_80281FB8 = pObject;
+    gpMCIconObject = pObject;
 }
 
 void fn_8009EB38(TStreamData* pObject) {
-    lbl_80281FBC = pObject;
+    gpMCBannerObject = pObject;
 }
 
 // Called while waiting for the CARD library.
@@ -1012,9 +1013,9 @@ s32 fn_8009EE28(s32 nPort, s32 nSlot) {
 s32 fn_8009EECC(s32 nPort, s32 nSlot, const char* pName) {
     s32 nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
     if (nResult == 0) {
-        nResult = MC_LoadFile(nPort, nSlot, pName, lbl_80281FE8, MC_BUFFER_SIZE);
+        nResult = MC_LoadFile(nPort, nSlot, pName, gpMCReadImage, MC_BUFFER_SIZE);
         if (nResult == 0) {
-            if (MC_SaveGameIsValid(lbl_80281FE8, &lbl_80281FE8->trailer)) return 0;
+            if (MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) return 0;
             return MC_ERR_BADDATA;
         }
     }
@@ -1027,115 +1028,115 @@ s32 fn_8009EF68(s32 nPort, s32 nSlot) {
 }
 
 u32 fn_8009EF90(void) {
-    return lbl_80281FC0;
+    return gMCSaveAramSize;
 }
 
 // Park the save file images: copy the first to ARAM, then give the memory back. In game type 6
 // the images are skalib's two lent clip bank areas, which get their own contents back from ARAM.
 void fn_8009EF98(void) {
-    if (lbl_80281FE8 != NULL) {
-        lbl_80281FC0 = MC_BUFFER_SIZE + 0x20;
-        GoARAM_WaitTransfer(GoARAM_CopyToAram(lbl_80281FE8, lbl_80281FC4, lbl_80281FC0));
+    if (gpMCReadImage != NULL) {
+        gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
+        GoARAM_WaitTransfer(GoARAM_CopyToAram(gpMCReadImage, gMCSaveAramAddress, gMCSaveAramSize));
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
             Skalib_ReclaimBankMemory(0);
             Skalib_ReclaimBankMemory(1);
         } else {
-            Circular_MemFreeFunc(lbl_80281FE8);
-            Circular_MemFreeFunc(lbl_80281FDC);
+            Circular_MemFreeFunc(gpMCReadImage);
+            Circular_MemFreeFunc(gpMCWriteImage);
         }
-        lbl_80281FE8 = NULL;
-        lbl_80281FEC = NULL;
-        lbl_80281FE4 = NULL;
-        lbl_80281FDC = NULL;
-        lbl_80281FE0 = NULL;
-        lbl_80281FD8 = NULL;
+        gpMCReadImage = NULL;
+        gpMCReplayReadImage = NULL;
+        gpMCUserReadImage = NULL;
+        gpMCWriteImage = NULL;
+        gpMCReplayWriteImage = NULL;
+        gpMCUserWriteImage = NULL;
     }
 }
 
 // Bring the save file images back: take the memory (skalib's lent clip bank areas in game type 6, whose
 // contents go to ARAM meanwhile) and copy the first image back from ARAM.
 void fn_8009F02C(void) {
-    if (lbl_80281FE8 == NULL) {
+    if (gpMCReadImage == NULL) {
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-            lbl_80281FE8 = lbl_80281FEC = lbl_80281FE4 = (SaveImage*)Skalib_LendBankMemory(0);
-            lbl_80281FDC = lbl_80281FE0 = lbl_80281FD8 = (SaveImage*)Skalib_LendBankMemory(1);
+            gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage = (SaveImage*)Skalib_LendBankMemory(0);
+            gpMCWriteImage = gpMCReplayWriteImage = gpMCUserWriteImage = (SaveImage*)Skalib_LendBankMemory(1);
         } else {
-            lbl_80281FE8 = lbl_80281FEC = lbl_80281FE4 =
-                Circular_MemAllocFunc(lbl_80281FC0, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 2805);
-            lbl_80281FDC = lbl_80281FE0 = lbl_80281FD8 =
-                Circular_MemAllocFunc(lbl_80281FC0, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 2810);
+            gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage =
+                Circular_MemAllocFunc(gMCSaveAramSize, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 2805);
+            gpMCWriteImage = gpMCReplayWriteImage = gpMCUserWriteImage =
+                Circular_MemAllocFunc(gMCSaveAramSize, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 2810);
         }
-        GoARAM_WaitTransfer(GoARAM_CopyFromAram(lbl_80281FE8, lbl_80281FC4, lbl_80281FC0));
+        GoARAM_WaitTransfer(GoARAM_CopyFromAram(gpMCReadImage, gMCSaveAramAddress, gMCSaveAramSize));
     }
 }
 
 // List the files on the card whose names hold pPattern, sorted by fn_8009F4D8: copy up to nMax
 // names into apName and the number found into pnFound. The last one found is noted as the file to
-// open (lbl_802813D8, lbl_80281FCC). nSlot is not used.
+// open (gMCCurrentFile, gMCEASBFile). nSlot is not used.
 s32 MC_FindFiles(s32 nPort, s32 nSlot, const char* pPattern, char** apName, s32 nMax, s32* pnFound) {
     CARDStat stat;
     int nChan = nPort;
     int i;
-    lbl_80281FB0 = 0;
+    gMCNumFoundFiles = 0;
     for (i = 0; i < 127; i++) {
         if (CARDGetStatus(nChan, i, &stat) == CARD_RESULT_READY &&
             strstr(stat.fileName, pPattern) != NULL) {
-            memcpy(&lbl_801E3B6C[lbl_80281FB0], &stat, sizeof(CARDStat));
-            lbl_802813D8 = i;
-            lbl_80281FB0++;
-            lbl_80281FCC = i;
+            memcpy(&gMCFoundFiles[gMCNumFoundFiles], &stat, sizeof(CARDStat));
+            gMCCurrentFile = i;
+            gMCNumFoundFiles++;
+            gMCEASBFile = i;
         }
     }
-    qsort(lbl_801E3B6C, lbl_80281FB0, sizeof(CARDStat), fn_8009F4D8);
-    for (i = 0; i < lbl_80281FB0 && i < nMax; i++) {
-        strcpy(apName[i], lbl_801E3B6C[i].fileName);
+    qsort(gMCFoundFiles, gMCNumFoundFiles, sizeof(CARDStat), fn_8009F4D8);
+    for (i = 0; i < gMCNumFoundFiles && i < nMax; i++) {
+        strcpy(apName[i], gMCFoundFiles[i].fileName);
     }
-    *pnFound = lbl_80281FB0;
-    lbl_80281FB0 = 0;
+    *pnFound = gMCNumFoundFiles;
+    gMCNumFoundFiles = 0;
     return 0;
 }
 
-// Read nLen bytes of open file nFile into pBuf at the file position (lbl_80281FC8) and move the
+// Read nLen bytes of open file nFile into pBuf at the file position (gMCFilePosition) and move the
 // position on; CARDRead's result is ignored. arg3 is not used (TibExt's SFIO_vReadCallback passes 0).
 s32 MC_ReadFile(s32 nFile, void* pBuf, s32 nLen, s32 arg3) {
-    CARDRead(&lbl_801E3180[nFile], pBuf, nLen, lbl_80281FC8);
-    lbl_80281FC8 += nLen;
+    CARDRead(&gMCOpenFiles[nFile], pBuf, nLen, gMCFilePosition);
+    gMCFilePosition += nLen;
     return 0;
 }
 
-// Write nLen bytes from pBuf to open file nFile on port 0 at the file position (lbl_80281FC8) and
+// Write nLen bytes from pBuf to open file nFile on port 0 at the file position (gMCFilePosition) and
 // move the position on. An I/O error marks the card in port 0 damaged; any other result clears that
 // and gives 0.
 s32 MC_WriteFile(s32 nFile, void* pBuf, s32 nLen) {
-    s32 nResult = fn_8009E130(0, 0, &lbl_801E3180[nFile], pBuf, nLen, lbl_80281FC8);
-    lbl_80281FC8 += nLen;
+    s32 nResult = fn_8009E130(0, 0, &gMCOpenFiles[nFile], pBuf, nLen, gMCFilePosition);
+    gMCFilePosition += nLen;
     if (nResult == MC_ERR_IOERROR) {
-        lbl_80281FD0[0] = 1;
+        gbMCCardIOError[0] = 1;
         return MC_ERR_IOERROR;
     }
-    lbl_80281FD0[0] = 0;
+    gbMCCardIOError[0] = 0;
     return 0;
 }
 
-// Move the file position (lbl_80281FC8) to nOffset, from the start or from where it is. An nOffset
+// Move the file position (gMCFilePosition) to nOffset, from the start or from where it is. An nOffset
 // above 0x76000, or below 0 from the start, gives MC_ERR_BADDATA and puts the position back at the
 // start. nFile is not used.
 s32 MC_SeekFile(s32 nFile, s32 nOffset, u8 bFromStart) {
     if (bFromStart) {
         if (nOffset < 0) {
-            lbl_80281FC8 = 0;
+            gMCFilePosition = 0;
             return MC_ERR_BADDATA;
         }
         if (nOffset > 0x76000) {
-            lbl_80281FC8 = 0;
+            gMCFilePosition = 0;
             return MC_ERR_BADDATA;
         }
     } else if (nOffset > 0x76000) {
-        lbl_80281FC8 = 0;
+        gMCFilePosition = 0;
         return MC_ERR_BADDATA;
     }
-    lbl_80281FC8 = bFromStart ? nOffset : lbl_80281FC8 + nOffset;
-    lbl_802813D4 = bFromStart;
+    gMCFilePosition = bFromStart ? nOffset : gMCFilePosition + nOffset;
+    gbMCUnreadSeekFromStart = bFromStart;
     return 0;
 }
 
@@ -1164,29 +1165,29 @@ s32 MC_GetNumFreeEntries(s32 nPort, s32 nSlot, const char* pName, s32* pnFreeFil
     return 0;
 }
 
-// Open the file MC_FindFiles or MC_CreateDirectory noted last (lbl_802813D8) and start at its beginning.
+// Open the file MC_FindFiles or MC_CreateDirectory noted last (gMCCurrentFile) and start at its beginning.
 // pName "EASB" also hands it to the EA Sports Bio's code (fn_8012CCCC). uFlags is not used.
 s32 MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile) {
     CARDFileInfo file;
     s32 nResult;
-    lbl_80281FC8 = 0;
-    if (lbl_802813D8 == -1) return MC_ERR_NOFILE;
-    nResult = CARDFastOpen(nPort, lbl_802813D8, &file);
+    gMCFilePosition = 0;
+    if (gMCCurrentFile == -1) return MC_ERR_NOFILE;
+    nResult = CARDFastOpen(nPort, gMCCurrentFile, &file);
     if (nResult != 0) return nResult;
-    memcpy(&lbl_801E3180[file.fileNo], &file, sizeof(CARDFileInfo));
+    memcpy(&gMCOpenFiles[file.fileNo], &file, sizeof(CARDFileInfo));
     *pnFile = file.fileNo;
     if (strcmp("EASB", pName) == 0) {
         fn_8012CCCC(file.fileNo);
-        lbl_80281FCC = file.fileNo;
+        gMCEASBFile = file.fileNo;
     }
     return 0;
 }
 
 // Close open file nFile.
 s32 MC_CloseFile(s32 nFile) {
-    if (lbl_802813D8 == -1) return MC_ERR_NOFILE;
-    CARDClose(&lbl_801E3180[nFile]);
-    lbl_802813D8 = -1;
+    if (gMCCurrentFile == -1) return MC_ERR_NOFILE;
+    CARDClose(&gMCOpenFiles[nFile]);
+    gMCCurrentFile = -1;
     return 0;
 }
 
@@ -1200,7 +1201,7 @@ s32 fn_8009F4D8(const void* pA, const void* pB) {
 }
 
 // Create pName with nLen bytes (only the EA Sports Bio's "EASB"), set its attribute bit 0x40 and
-// note it as the file to open (lbl_802813D8). An I/O error marks the card damaged.
+// note it as the file to open (gMCCurrentFile). An I/O error marks the card damaged.
 s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
     CARDFileInfo file;
     u8 uAttr;
@@ -1210,9 +1211,9 @@ s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
         CARDGetAttributes(nPort, file.fileNo, &uAttr);
         uAttr |= 0x40;
         CARDSetAttributes(nPort, file.fileNo, uAttr);
-        lbl_802813D8 = file.fileNo;
+        gMCCurrentFile = file.fileNo;
         if (nResult == MC_ERR_IOERROR) {
-            lbl_80281FD0[nPort] = 1;
+            gbMCCardIOError[nPort] = 1;
         }
         return nResult;
     }
@@ -1245,14 +1246,14 @@ s32 fn_8009F6A0(s32 nPort, s32 nSlot) {
 
 // Whether the card in this port had an I/O error.
 s32 fn_8009F728(int nPort) {
-    return lbl_80281FD0[nPort];
+    return gbMCCardIOError[nPort];
 }
 
 // 0 when the card can be used for files (present, formatted and mounted), read from the flags
 // already noted without asking the card; else -4 (no card), -1 (not formatted) or
 // MC_ERR_NOTMOUNTED.
 s32 MC_CheckCardReady(s32 nPort, s32 nSlot) {
-    u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
+    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     if (!(uFlags & MC_CARD_PRESENT)) return -4;
     if (!(uFlags & MC_CARD_FORMATTED)) return -1;
     if (!(uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
@@ -1269,17 +1270,17 @@ void fn_8009F780(void) {
 void fn_8009F7E4(void) {
 }
 
-// Whether a multitap is plugged into the port (lbl_80282008); MC_Connect sets it to 0 for both
+// Whether a multitap is plugged into the port (gbMCMultitapPluggedIn); MC_Connect sets it to 0 for both
 // ports.
 u8 MC_IsMultitapPluggedIn(int nPort) {
-    return lbl_80282008[nPort];
+    return gbMCMultitapPluggedIn[nPort];
 }
 
 // Copies the card's noted state (MCCardState) into pState.
 void MC_GetMC(MCCardState* pState, int nPort, int nSlot) {
-    *pState = lbl_801F1510[nPort][nSlot];
+    *pState = gMCCards[nPort][nSlot];
 }
 
 MCCardState* MC_pGetMC(s32 nPort, s32 nSlot) {
-    return &lbl_801F1510[nPort][nSlot];
+    return &gMCCards[nPort][nSlot];
 }

@@ -28,11 +28,11 @@ typedef struct SitDevEvent {
 typedef struct SitDevData {
     u16   aValue[SITDEV_NUM_VALUES];            // 0x000  set through _SetStateVecAndCondition
     u32   aSetBits[SITDEV_NUM_VALUES / 32];     // 0x0C0  bit n: aValue[n] has been set
-    void* pCC;                                  // 0x0CC  the last 'sscr' object loaded (the
+    void* pScriptObject;                        // 0x0CC  the last 'sscr' object loaded (the
                                                 //        first one's data is gpSitDevScripts);
                                                 //        freed by
                                                 //        SitDev_vCloseModule
-    void* pD0;                                  // 0x0D0  freed by SitDev_vCloseModule when set
+    void* pOptionalBuffer;                      // 0x0D0  freed by SitDev_vCloseModule when set
     u8*   pGroupFlags;                          // 0x0D4  a byte per situation group (nGroups): 1
                                                 //        once the group has run; allocated by
                                                 //        SitDev_LoadScripts, cleared by
@@ -40,10 +40,10 @@ typedef struct SitDevData {
                                                 //        SitDev_vCloseModule
     u8    abPlayed[14];                         // 0x0D8  per kind of action: one has played already
     u8    unkE6[2];
-    struct SitDevResponse* pE8;                 // 0x0E8  the last line played
+    struct SitDevResponse* pLastResponse;       // 0x0E8  the last line played
                                                 //        (SitDev_TriggerResponse kind 1)
-    SitDevEvent aEvents[10];                    // 0x0EC  this frame's events, n13C of them
-    s32   n13C;                                 // 0x13C  cleared with the block by SitDev_vInitModule
+    SitDevEvent aEvents[10];                    // 0x0EC  this frame's events, nEvents of them
+    s32   nEvents;                              // 0x13C  cleared with the block by SitDev_vInitModule
 } SitDevData;
 LAYOUT_ASSERT(SitDevData, 0x140);
 
@@ -55,7 +55,7 @@ extern SitDevData* gpSitDevData;    // points at gSitDevData
 typedef union SitDevBits {
     u16 uRaw;
     struct {
-        u16 n11 : 11;           // bits 15..5
+        u16 nUnread : 11;       // bits 15..5
         u16 nFileIndex : 5;     // bits 4..0: the script file the entry comes from
     } s;
 } SitDevBits;
@@ -67,7 +67,7 @@ typedef struct SitDevSituation {
     u8         nGroup;          // 0x00  its group, whose situations run once (its
                                 //       SitDevData.pGroupFlags byte); 0: none
     u8         nEvent;          // 0x01  the queued event it waits for; 0: any
-    SitDevBits b2;              // 0x02  b2.s.nFileIndex: its script file
+    SitDevBits source;          // 0x02  source.s.nFileIndex: its script file
     u32        auTests[SITDEV_NUM_VALUES / 32];   // 0x04
     u8         aOp[8];          // 0x10  0 always true, 1 value == argument, 2 !=, 3 value >
                                 //       argument, 4 value < argument, 5 a bit in common
@@ -95,8 +95,8 @@ typedef struct SitDevResponse {
     u8         nKind;           // 0x00  SitDev_TriggerResponse's switch; also its
                                 //       SitDevData.abPlayed byte
     u8         unk1;
-    SitDevBits b2;              // 0x02
-    u32        n4;              // 0x04  its argument (a sound, a music, ...)
+    SitDevBits source;          // 0x02
+    u32        nArgument;       // 0x04  its argument (a sound, a music, ...)
 } SitDevResponse;
 
 // The situation scripts' header (gpSitDevScripts): the data of the first 'sscr' stream object

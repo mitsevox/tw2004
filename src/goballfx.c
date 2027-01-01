@@ -8,28 +8,28 @@
 #include "ball.h"
 #include "charstate.h"
 
-f32       lbl_801D95C8[5][12];
-u8        lbl_801D9578[5][16];
-f32       lbl_801D94D8[5][8];
-ShaderObject lbl_801D94B0;
-TexEntry* lbl_80281F48;
-TexBank*  lbl_80281F44;
-u8        lbl_80281F40;
+f32       gBallMarkerVerts[5][12];
+u8        gBallMarkerVertColors[5][16];
+f32       gBallMarkerTexCoords[5][8];
+ShaderObject gBallMarkerMesh;
+TexEntry* gpBallMarkerTex;
+TexBank*  gpBallMarkerBank;
+u8        gbBallMarkerRestartBuffer;
 
-u8 lbl_80189CB0[6][4] = {
+u8 gBallMarkerPlayerColors[6][4] = {
     {0x32, 0x80, 0x32, 0x80}, {0x80, 0x32, 0x32, 0x80}, {0x80, 0x80, 0x32, 0x80}, {0x32, 0x80, 0x80, 0x80},
 };
 
 void BFX_vInit(void) {
     s32 desc[2];
-    TG_iFindTextureGroupAndTexture(FEtm_PackName("marker"), &lbl_80281F44, &lbl_80281F48);
+    TG_iFindTextureGroupAndTexture(FEtm_PackName("marker"), &gpBallMarkerBank, &gpBallMarkerTex);
     desc[0] = 0x10;
     desc[1] = 4;
-    SD_InitShaderObject(&lbl_801D94B0, 0, desc);
+    SD_InitShaderObject(&gBallMarkerMesh, 0, desc);
 }
 
 void fn_80093AD4(void) {
-    lbl_80281F40 = 1;
+    gbBallMarkerRestartBuffer = 1;
 }
 
 // Draws the player's ball marker: a quad 0.04 across in the player's colour, just above the ground
@@ -42,10 +42,10 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
     f32 fSize;
     fGround = Ter_GetSupportingWorldHeight(Ter_GetTGD(), pBall->vPos);
     if (-65536.125f != fGround) {
-        RenderState_SetBankTexture(lbl_80281F44, lbl_80281F48);
+        RenderState_SetBankTexture(gpBallMarkerBank, gpBallMarkerTex);
         RenderState_SetCameraMatrices();
         RenderState_SetBlendFactors(4, 5);
-        pPos = lbl_801D95C8[nPlayer];
+        pPos = gBallMarkerVerts[nPlayer];
         fSize = 0.02f;
         pPos[0] = pBall->vPos[0] - fSize;
         pPos[1] = 0.01f + fGround;
@@ -59,10 +59,10 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         pPos[9] = pBall->vPos[0] + fSize;
         pPos[10] = 0.01f + fGround;
         pPos[11] = pBall->vPos[2] + fSize;
-        lbl_801D9578[nPlayer][0] = lbl_80189CB0[nPlayer][0];
-        lbl_801D9578[nPlayer][1] = lbl_80189CB0[nPlayer][1];
-        lbl_801D9578[nPlayer][2] = lbl_80189CB0[nPlayer][2];
-        lbl_801D9578[nPlayer][3] = lbl_80189CB0[nPlayer][3];
+        gBallMarkerVertColors[nPlayer][0] = gBallMarkerPlayerColors[nPlayer][0];
+        gBallMarkerVertColors[nPlayer][1] = gBallMarkerPlayerColors[nPlayer][1];
+        gBallMarkerVertColors[nPlayer][2] = gBallMarkerPlayerColors[nPlayer][2];
+        gBallMarkerVertColors[nPlayer][3] = gBallMarkerPlayerColors[nPlayer][3];
         // fake match: these three assignments leave pPos unchanged: each ORs a value into the high
         // word of a 64-bit copy of pPos and keeps the low word. Only the sign extensions (srawi)
         // of that dead high word survive to register allocation, and they are deleted after it:
@@ -70,32 +70,32 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         // nPlayer * 4 and the sign word of (s64)nPlayer live past the UV row setup (blue in r8,
         // nPlayer * 32 in r10), and the third's (s64)nPlayer makes that sign word a late-coloured
         // frontend temp (r9 in the original, where nothing else uses r9).
-        pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(s32)lbl_801D9578[nPlayer] >> 32 |
-                                               (u64)(u32)lbl_801D94D8[nPlayer]) << 32));
+        pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(s32)gBallMarkerVertColors[nPlayer] >> 32 |
+                                               (u64)(u32)gBallMarkerTexCoords[nPlayer]) << 32));
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(nPlayer * 4 | (s32)((s64)nPlayer >> 32)) >> 32 |
                                                (u64)(u32)nPlayer) << 32));
-        lbl_801D9578[nPlayer][4] = lbl_80189CB0[nPlayer][0];
-        lbl_801D9578[nPlayer][5] = lbl_80189CB0[nPlayer][1];
-        lbl_801D9578[nPlayer][6] = lbl_80189CB0[nPlayer][2];
-        lbl_801D9578[nPlayer][7] = lbl_80189CB0[nPlayer][3];
-        lbl_801D9578[nPlayer][8] = lbl_80189CB0[nPlayer][0];
-        lbl_801D9578[nPlayer][9] = lbl_80189CB0[nPlayer][1];
-        lbl_801D9578[nPlayer][10] = lbl_80189CB0[nPlayer][2];
-        lbl_801D9578[nPlayer][11] = lbl_80189CB0[nPlayer][3];
-        lbl_801D9578[nPlayer][12] = lbl_80189CB0[nPlayer][0];
-        lbl_801D9578[nPlayer][13] = lbl_80189CB0[nPlayer][1];
-        lbl_801D9578[nPlayer][14] = lbl_80189CB0[nPlayer][2];
-        lbl_801D9578[nPlayer][15] = lbl_80189CB0[nPlayer][3];
-        lbl_801D94D8[nPlayer][0] = 0.0f;
+        gBallMarkerVertColors[nPlayer][4] = gBallMarkerPlayerColors[nPlayer][0];
+        gBallMarkerVertColors[nPlayer][5] = gBallMarkerPlayerColors[nPlayer][1];
+        gBallMarkerVertColors[nPlayer][6] = gBallMarkerPlayerColors[nPlayer][2];
+        gBallMarkerVertColors[nPlayer][7] = gBallMarkerPlayerColors[nPlayer][3];
+        gBallMarkerVertColors[nPlayer][8] = gBallMarkerPlayerColors[nPlayer][0];
+        gBallMarkerVertColors[nPlayer][9] = gBallMarkerPlayerColors[nPlayer][1];
+        gBallMarkerVertColors[nPlayer][10] = gBallMarkerPlayerColors[nPlayer][2];
+        gBallMarkerVertColors[nPlayer][11] = gBallMarkerPlayerColors[nPlayer][3];
+        gBallMarkerVertColors[nPlayer][12] = gBallMarkerPlayerColors[nPlayer][0];
+        gBallMarkerVertColors[nPlayer][13] = gBallMarkerPlayerColors[nPlayer][1];
+        gBallMarkerVertColors[nPlayer][14] = gBallMarkerPlayerColors[nPlayer][2];
+        gBallMarkerVertColors[nPlayer][15] = gBallMarkerPlayerColors[nPlayer][3];
+        gBallMarkerTexCoords[nPlayer][0] = 0.0f;
         // fake match: pPos unchanged (see above).
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)nPlayer >> 32 | (u64)(u32)nPlayer) << 32));
-        lbl_801D94D8[nPlayer][1] = 0.0f;
-        lbl_801D94D8[nPlayer][2] = 0.0f;
-        lbl_801D94D8[nPlayer][3] = 1.0f;
-        lbl_801D94D8[nPlayer][4] = 1.0f;
-        lbl_801D94D8[nPlayer][5] = 0.0f;
-        lbl_801D94D8[nPlayer][6] = 1.0f;
-        lbl_801D94D8[nPlayer][7] = 1.0f;
+        gBallMarkerTexCoords[nPlayer][1] = 0.0f;
+        gBallMarkerTexCoords[nPlayer][2] = 0.0f;
+        gBallMarkerTexCoords[nPlayer][3] = 1.0f;
+        gBallMarkerTexCoords[nPlayer][4] = 1.0f;
+        gBallMarkerTexCoords[nPlayer][5] = 0.0f;
+        gBallMarkerTexCoords[nPlayer][6] = 1.0f;
+        gBallMarkerTexCoords[nPlayer][7] = 1.0f;
         RenderState_SetDrawFlags(0x70);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
@@ -104,14 +104,14 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         desc.pDraws = NULL;
         desc.pIndices = aIndex;
         desc.pPos = pPos;
-        desc.pColour = lbl_801D9578[nPlayer];
-        desc.pTexCoord = lbl_801D94D8[nPlayer];
-        SD_FillShaderObject(&lbl_801D94B0, &desc, lbl_80281F40);
-        SD_DrawShaderObject(&lbl_801D94B0);
-        lbl_80281F40 = 0;
+        desc.pColour = gBallMarkerVertColors[nPlayer];
+        desc.pTexCoord = gBallMarkerTexCoords[nPlayer];
+        SD_FillShaderObject(&gBallMarkerMesh, &desc, gbBallMarkerRestartBuffer);
+        SD_DrawShaderObject(&gBallMarkerMesh);
+        gbBallMarkerRestartBuffer = 0;
     }
 }
 
 void fn_80093D14(void) {
-    SD_FreeShaderObject(&lbl_801D94B0);
+    SD_FreeShaderObject(&gBallMarkerMesh);
 }

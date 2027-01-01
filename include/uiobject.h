@@ -10,10 +10,10 @@
 // One object's settings (gUIObjSettings: two of them, 0x38 bytes each; UI_Obj_RenderBoostUI picks one by
 // its argument), filled with constants by UI_Obj_InitModule.
 typedef struct UIObjSettings {
-    f32  a0[10];                // 0x00  [0..2] the position, [5] its tilt (UI_Obj_RenderBoostUI sets it
+    f32  aPlacementSettings[10]; // 0x00  [0..2] the position, [5] its tilt (UI_Obj_RenderBoostUI sets it
                                 //       from the spin asked for), [6] its scale, [9] its roll,
                                 //       0..2 pi
-    f32  a28[4];                // 0x28  object 0: the rings' largest size, the size they start
+    f32  aBoostRingSettings[4]; // 0x28  object 0: the rings' largest size, the size they start
                                 //       fading at, their growth per frame; [3] also fills
                                 //       gUIObjBoostRingSize (UI_Obj_ResetBoostRings)
 } UIObjSettings;

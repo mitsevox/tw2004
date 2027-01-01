@@ -43,7 +43,7 @@ void ComicCam_StartComicCam(int nKind, View* pView, int nPlayer) {
     CamShot* pShot;
 
     for (i = 0; i < 10; i++) {
-        gpComicCam->a24[i] = gpComicCam->a4C[i] = -1.0f;
+        gpComicCam->aFadeTimesLeft[i] = gpComicCam->aFadeTimes[i] = -1.0f;
     }
     switch (nKind) {
     case 0:
@@ -56,7 +56,7 @@ void ComicCam_StartComicCam(int nKind, View* pView, int nPlayer) {
         break;
     }
     gpComicCam->bScreenFrozen = 0;
-    gpComicCam->n8 = 0;
+    gpComicCam->nBackdropFrames = 0;
     gpComicCam->nKind = nKind;
     gpComicCam->bDone = 0;
     gpComicCam->nPlayer = nPlayer;
@@ -76,26 +76,26 @@ u8 ComicCam_UpdateComicCam(View* pView, int nPlayer, f32 fFrameTime) {
 
     pRect = RC_spGetRenderCtxViewport(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]));
     if (gSession.nPaused != 0) {
-        gpComicCam->n8 = -2;
+        gpComicCam->nBackdropFrames = -2;
     }
-    if (gpComicCam->n8 < 2) {
+    if (gpComicCam->nBackdropFrames < 2) {
         ComicCam_SetViewportToSize(pRect, 0.0f, 0.0f, 1.0f, 1.0f);
         fn_80038624(aColour);
         if (gSession.nPaused == 0) {
             ComicCam_SetViewportToSize(pRect, pPanel->fTop, pPanel->fLeft, pPanel->fWidth, pPanel->fHeight);
         }
-        gpComicCam->n8 = gpComicCam->n8 + 1;
+        gpComicCam->nBackdropFrames = gpComicCam->nBackdropFrames + 1;
     }
     if (gpComicCam->bScreenFrozen && gSession.nPaused == 0) {
-        gpComicCam->n10++;
+        gpComicCam->nFrozenFrames++;
         ComicCam_PerformFadeOuts(pPanel, pRect, fFrameTime);
-        if (gpComicCam->n10 > 2) {
+        if (gpComicCam->nFrozenFrames > 2) {
             gpComicCam->bScreenFrozen = 0;
             ComicCam_SetViewportToSize(pRect, pPanel->fTop, pPanel->fLeft, pPanel->fWidth, pPanel->fHeight);
             ComicCam_CheckForCameraSwitch(pView, nPlayer);
         }
     } else if (gpComicCam->bScreenFrozen && gSession.nPaused != 0) {
-        gpComicCam->n10 = -2;
+        gpComicCam->nFrozenFrames = -2;
     }
     if (!gpComicCam->bScreenFrozen) {
         ComicCam_ModeSpecificUpdate(pPanel, pRect, nPlayer, fFrameTime);
@@ -103,13 +103,13 @@ u8 ComicCam_UpdateComicCam(View* pView, int nPlayer, f32 fFrameTime) {
         ComicCam_PerformFadeOuts(pPanel, pRect, fFrameTime);
         gpComicCam->fTime = gpComicCam->fTime + fFrameTime;
         if (ComicCam_IsFrameOver(pPanel, nPlayer)) {
-            gpComicCam->a4C[gpComicCam->nPanel] = pPanel->fTime;
-            gpComicCam->a24[gpComicCam->nPanel] = pPanel->fTime;
+            gpComicCam->aFadeTimes[gpComicCam->nPanel] = pPanel->fFadeTime;
+            gpComicCam->aFadeTimesLeft[gpComicCam->nPanel] = pPanel->fFadeTime;
             if (pPanel->nNext >= 0) {
                 gpComicCam->bScreenFrozen = 1;
                 gpComicCam->nPanel = pPanel->nNext;
                 gpComicCam->fTime = 0.0f;
-                gpComicCam->n10 = 0;
+                gpComicCam->nFrozenFrames = 0;
                 gpComicCam->nShown = gpComicCam->nShown + 1;
             } else {
                 gpComicCam->bDone = 1;
@@ -194,13 +194,13 @@ static void ComicCam_ModeSpecificUpdate(ComicPanel* pPanel, VM_SViewport* pRect,
     }
 }
 
-// Has the panel run its course? By the panel's end condition n0: 0 once the golfer passes animation
-// tag 1 (the top of the backswing), 1 once past tag 2 (the ball hit), 2 once the panel's time f4 is
+// Has the panel run its course? By the panel's end condition nEndKind: 0 once the golfer passes animation
+// tag 1 (the top of the backswing), 1 once past tag 2 (the ball hit), 2 once the panel's time fEndTime is
 // up.
 u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
     u8 bBefore;
 
-    switch (pPanel->n0) {
+    switch (pPanel->nEndKind) {
     case 0:
         bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pChar, 1) < gPlayers[nPlayer].pChar->fAnimTime);
         if (!bBefore) {
@@ -214,7 +214,7 @@ u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
         }
         return 0;
     case 2:
-        return gpComicCam->fTime >= pPanel->f4;
+        return gpComicCam->fTime >= pPanel->fEndTime;
     default:
         return 0;
     }
@@ -239,15 +239,15 @@ static void ComicCam_PerformFadeOuts(ComicPanel* pPanel, VM_SViewport* pRect, f3
     fHeight = pRect->fHeight;
     fWidth = pRect->fWidth;
     for (i = 0; i < 10; i++) {
-        if (gpComicCam->a24[i] > 0.0f) {
+        if (gpComicCam->aFadeTimesLeft[i] > 0.0f) {
             ComicCam_SetViewportToSize(pRect, gpComicCam->aPanel[i].fTop, gpComicCam->aPanel[i].fLeft,
                         gpComicCam->aPanel[i].fWidth, gpComicCam->aPanel[i].fHeight);
-            aColour[3] = 0.5f * (1.0f - gpComicCam->a24[i] / gpComicCam->a4C[i]);
+            aColour[3] = 0.5f * (1.0f - gpComicCam->aFadeTimesLeft[i] / gpComicCam->aFadeTimes[i]);
             aColour[3] = aColour[3] < 0.0f ? 0.0f : (aColour[3] > 0.5f ? 0.5f : aColour[3]);
-            gpComicCam->a24[i] = gpComicCam->a24[i] - fFrameTime;
+            gpComicCam->aFadeTimesLeft[i] = gpComicCam->aFadeTimesLeft[i] - fFrameTime;
             fn_80038624(aColour);
-            if (gpComicCam->bScreenFrozen && gpComicCam->a24[i] <= 0.0f) {
-                gpComicCam->a24[i] += fFrameTime;
+            if (gpComicCam->bScreenFrozen && gpComicCam->aFadeTimesLeft[i] <= 0.0f) {
+                gpComicCam->aFadeTimesLeft[i] += fFrameTime;
             }
         }
     }
@@ -272,30 +272,30 @@ void ComicCam_Init3ScreenMode(void) {
     gpComicCam->aPanel[0].fLeft = 0.03f;
     gpComicCam->aPanel[0].fWidth = 0.28f;
     gpComicCam->aPanel[0].fHeight = 0.7f;
-    gpComicCam->aPanel[0].n0 = 0;
-    gpComicCam->aPanel[0].f1C = 0.5f;
-    gpComicCam->aPanel[0].n24 = 0;
+    gpComicCam->aPanel[0].nEndKind = 0;
+    gpComicCam->aPanel[0].fUnread = 0.5f;
+    gpComicCam->aPanel[0].nUnread = 0;
     gpComicCam->aPanel[0].nNext = 1;
-    gpComicCam->aPanel[0].fTime = -1.0f;
+    gpComicCam->aPanel[0].fFadeTime = -1.0f;
     gpComicCam->aPanel[1].fTop = 0.15f;
     gpComicCam->aPanel[1].fLeft = 0.36f;
     gpComicCam->aPanel[1].fWidth = 0.28f;
     gpComicCam->aPanel[1].fHeight = 0.7f;
-    gpComicCam->aPanel[1].f1C = 0.1f;
-    gpComicCam->aPanel[1].n0 = 1;
-    gpComicCam->aPanel[1].n24 = 0;
+    gpComicCam->aPanel[1].fUnread = 0.1f;
+    gpComicCam->aPanel[1].nEndKind = 1;
+    gpComicCam->aPanel[1].nUnread = 0;
     gpComicCam->aPanel[1].nNext = 2;
-    gpComicCam->aPanel[1].fTime = -1.0f;
+    gpComicCam->aPanel[1].fFadeTime = -1.0f;
     gpComicCam->aPanel[2].fTop = 0.15f;
     gpComicCam->aPanel[2].fLeft = 0.69f;
     gpComicCam->aPanel[2].fWidth = 0.28f;
     gpComicCam->aPanel[2].fHeight = 0.7f;
-    gpComicCam->aPanel[2].n0 = 2;
-    gpComicCam->aPanel[2].f4 = 1.0f;
-    gpComicCam->aPanel[2].f1C = 0.2f;
-    gpComicCam->aPanel[2].n24 = 0;
+    gpComicCam->aPanel[2].nEndKind = 2;
+    gpComicCam->aPanel[2].fEndTime = 1.0f;
+    gpComicCam->aPanel[2].fUnread = 0.2f;
+    gpComicCam->aPanel[2].nUnread = 0;
     gpComicCam->aPanel[2].nNext = -1;
-    gpComicCam->aPanel[2].fTime = -1.0f;
+    gpComicCam->aPanel[2].fFadeTime = -1.0f;
     gpComicCam->nPanel = 0;
     gpComicCam->fTime = 0.0f;
     gpComicCam->nShown = 0;
@@ -318,83 +318,83 @@ void ComicCam_Init9ScreenRapidMode(void) {
     gpComicCam->aPanel[aOrder[nOrder][0]].fLeft = 0.03f;
     gpComicCam->aPanel[aOrder[nOrder][0]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][0]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][0]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][0]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][0]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][0]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][0]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][0]].nUnread = 1;
     gpComicCam->aPanel[0].nNext = 1;
-    gpComicCam->aPanel[aOrder[nOrder][0]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][0]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][1]].fTop = 0.03f;
     gpComicCam->aPanel[aOrder[nOrder][1]].fLeft = 0.36f;
     gpComicCam->aPanel[aOrder[nOrder][1]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][1]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][1]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][1]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][1]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][1]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][1]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][1]].nUnread = 1;
     gpComicCam->aPanel[1].nNext = 2;
-    gpComicCam->aPanel[aOrder[nOrder][1]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][1]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][2]].fTop = 0.03f;
     gpComicCam->aPanel[aOrder[nOrder][2]].fLeft = 0.69f;
     gpComicCam->aPanel[aOrder[nOrder][2]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][2]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][2]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][2]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][2]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][2]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][2]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][2]].nUnread = 1;
     gpComicCam->aPanel[2].nNext = 3;
-    gpComicCam->aPanel[aOrder[nOrder][2]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][2]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][3]].fTop = 0.36f;
     gpComicCam->aPanel[aOrder[nOrder][3]].fLeft = 0.03f;
     gpComicCam->aPanel[aOrder[nOrder][3]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][3]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][3]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][3]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][3]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][3]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][3]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][3]].nUnread = 1;
     gpComicCam->aPanel[3].nNext = 4;
-    gpComicCam->aPanel[aOrder[nOrder][3]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][3]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][4]].fTop = 0.36f;
     gpComicCam->aPanel[aOrder[nOrder][4]].fLeft = 0.36f;
     gpComicCam->aPanel[aOrder[nOrder][4]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][4]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][4]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][4]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][4]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][4]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][4]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][4]].nUnread = 1;
     gpComicCam->aPanel[4].nNext = 5;
-    gpComicCam->aPanel[aOrder[nOrder][4]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][4]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][5]].fTop = 0.36f;
     gpComicCam->aPanel[aOrder[nOrder][5]].fLeft = 0.69f;
     gpComicCam->aPanel[aOrder[nOrder][5]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][5]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][5]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][5]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][5]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][5]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][5]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][5]].nUnread = 1;
     gpComicCam->aPanel[5].nNext = 6;
-    gpComicCam->aPanel[aOrder[nOrder][5]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][5]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][6]].fTop = 0.69f;
     gpComicCam->aPanel[aOrder[nOrder][6]].fLeft = 0.03f;
     gpComicCam->aPanel[aOrder[nOrder][6]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][6]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][6]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][6]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][6]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][6]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][6]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][6]].nUnread = 1;
     gpComicCam->aPanel[6].nNext = 7;
-    gpComicCam->aPanel[aOrder[nOrder][6]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][6]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][7]].fTop = 0.69f;
     gpComicCam->aPanel[aOrder[nOrder][7]].fLeft = 0.36f;
     gpComicCam->aPanel[aOrder[nOrder][7]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][7]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][7]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][7]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][7]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][7]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][7]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][7]].nUnread = 1;
     gpComicCam->aPanel[7].nNext = 8;
-    gpComicCam->aPanel[aOrder[nOrder][7]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][7]].fFadeTime = 2.0f;
     gpComicCam->aPanel[aOrder[nOrder][8]].fTop = 0.69f;
     gpComicCam->aPanel[aOrder[nOrder][8]].fLeft = 0.69f;
     gpComicCam->aPanel[aOrder[nOrder][8]].fWidth = 0.28f;
     gpComicCam->aPanel[aOrder[nOrder][8]].fHeight = 0.28f;
-    gpComicCam->aPanel[aOrder[nOrder][8]].n0 = 2;
-    gpComicCam->aPanel[aOrder[nOrder][8]].f4 = 3.0f / FRAME_RATE;
-    gpComicCam->aPanel[aOrder[nOrder][8]].n24 = 1;
+    gpComicCam->aPanel[aOrder[nOrder][8]].nEndKind = 2;
+    gpComicCam->aPanel[aOrder[nOrder][8]].fEndTime = 3.0f / FRAME_RATE;
+    gpComicCam->aPanel[aOrder[nOrder][8]].nUnread = 1;
     gpComicCam->aPanel[8].nNext = 0;
-    gpComicCam->aPanel[aOrder[nOrder][8]].fTime = 2.0f;
+    gpComicCam->aPanel[aOrder[nOrder][8]].fFadeTime = 2.0f;
     gpComicCam->nPanel = 0;
     gpComicCam->fTime = 0.0f;
     gpComicCam->nShown = 0;

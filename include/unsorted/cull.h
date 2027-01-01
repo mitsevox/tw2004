@@ -19,7 +19,7 @@ typedef struct {
 } Sphere;
 
 typedef struct {
-    /* 0x00 */ char pad0[0x58];
+    /* 0x00 */ char unk0[0x58];
     /* 0x58 */ Sphere bounds;
 } RenderObjData;
 

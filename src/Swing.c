@@ -24,35 +24,35 @@ typedef struct SwingState {
     TexEntry* pTBall;           // 0x00C  texture "tball"
     u8   unk10[0x44 - 0x10];
     ShaderObject mesh[2];       // 0x044  the trail mesh, per view
-    f32* p94[2];               // 0x094  the trail's vertex positions, per view
-    u8*  p9C[2];               // 0x09C  its vertex colours (RGBA)
-    f32* pA4[2];               // 0x0A4  its texture coordinates
+    f32* pTrailVertices[2];    // 0x094  the trail's vertex positions, per view
+    u8*  pTrailColors[2];      // 0x09C  its vertex colours (RGBA)
+    f32* pTrailTexCoords[2];   // 0x0A4  its texture coordinates
     f32  fCurveMin;             // 0x0AC  a club's shaping range, by gClubCurve
     f32  fCurveMax;             // 0x0B0
-    f32  fB4;                   // 0x0B4
+    f32  fUnread1;              // 0x0B4
     f32  fKnot1Y;               // 0x0B8  } the backswing-angle response curve: two knots
     f32  fKnot1X;               // 0x0BC  0.4
     f32  fKnot2Y;               // 0x0C0
     f32  fKnot2X;               // 0x0C4  0.6
     f32  fTeeBonus;             // 0x0C8  0.1
-    f32  fCC;                   // 0x0CC  40
-    s32  nD0;                   // 0x0D0  1
+    f32  fUnread2;              // 0x0CC  40
+    s32  nUnread;               // 0x0D0  1
     f32  fPutting;              // 0x0D4  player 1's golfer ratings, as floats
     f32  fBallStriking;         // 0x0D8
     f32  fApproach;             // 0x0DC
     f32  fRecovery;             // 0x0E0
     f32  fSpin;                 // 0x0E4
     f32  fPower;                // 0x0E8
-    f32  fEC;                   // 0x0EC  0.5
-    f32  fF0;                   // 0x0F0  0.5
-    f32  fF4;                   // 0x0F4  0.5
-    f32  fF8;                   // 0x0F8  0.05
-    f32  fFC;                   // 0x0FC  0.5
-    f32  f100;                  // 0x100  0.02395
-    f32  f104;                  // 0x104  0.00161
-    f32  f108;                  // 0x108  0.95
-    f32  f10C;                  // 0x10C  0.95
-    f32  f110;                  // 0x110  0.01
+    f32  fDownSwingRed;         // 0x0EC  0.5
+    f32  fDownSwingGreen;       // 0x0F0  0.5
+    f32  fDownSwingBlue;        // 0x0F4  0.5
+    f32  fDownSwingAlpha;       // 0x0F8  0.05
+    f32  fBackSwingAlpha;       // 0x0FC  0.5
+    f32  fUnread3;              // 0x100  0.02395
+    f32  fUnread4;              // 0x104  0.00161
+    f32  fUnread5;              // 0x108  0.95
+    f32  fUnread6;              // 0x10C  0.95
+    f32  fUnread7;              // 0x110  0.01
     f32  fMaxError;             // 0x114  the meter's largest miss, radians
     f32  fPuttFullPower;        // 0x118  0.75: a putt meter over this counts as full
     u8   unk11C[0x128 - 0x11C];
@@ -217,26 +217,26 @@ static f32 Swing_StrippedFn(f32 x) {
 void SW_vInitModule(void) {
     s32 desc[2];
     int i;
-    gpSwing->fCC = 40.0f;
-    gpSwing->nD0 = 1;
+    gpSwing->fUnread2 = 40.0f;
+    gpSwing->nUnread = 1;
     gpSwing->fPutting      = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_PUTTING, ATTR_BASE);
     gpSwing->fBallStriking = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_BALL_STRIKING, ATTR_BASE);
     gpSwing->fApproach     = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_APPROACH, ATTR_BASE);
     gpSwing->fRecovery     = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_RECOVERY, ATTR_BASE);
     gpSwing->fSpin         = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_SPIN, ATTR_BASE);
     gpSwing->fPower        = (s8)Golfer_GetAttribute(&gPlayers[0], ATTR_POWER, ATTR_BASE);
-    gpSwing->fEC = gpSwing->fF0 = gpSwing->fF4 = 0.5f;
-    gpSwing->fF8 = 0.05f;
-    gpSwing->fFC = 0.5f;
-    gpSwing->f104 = 0.00161f;
-    gpSwing->f100 = 0.02395f;
-    gpSwing->f108 = 0.95f;
-    gpSwing->f10C = 0.95f;
-    gpSwing->f110 = 0.01f;
+    gpSwing->fDownSwingRed = gpSwing->fDownSwingGreen = gpSwing->fDownSwingBlue = 0.5f;
+    gpSwing->fDownSwingAlpha = 0.05f;
+    gpSwing->fBackSwingAlpha = 0.5f;
+    gpSwing->fUnread4 = 0.00161f;
+    gpSwing->fUnread3 = 0.02395f;
+    gpSwing->fUnread5 = 0.95f;
+    gpSwing->fUnread6 = 0.95f;
+    gpSwing->fUnread7 = 0.01f;
     gpSwing->fMaxError = 1.5f;
     gpSwing->fCurveMin = 0.13f;
     gpSwing->fCurveMax = 0.4f;
-    gpSwing->fB4 = 0.143f;
+    gpSwing->fUnread1 = 0.143f;
     gpSwing->fKnot1Y = 0.22f;
     gpSwing->fKnot1X = 0.4f;
     gpSwing->fKnot2Y = 0.22f;
@@ -256,9 +256,9 @@ void SW_vInitModule(void) {
         gPlayers[i].swing.fAlpha = 0.0f;
     }
     for (i = 0; i < 2; i++) {
-        gpSwing->p94[i] = Circular_MemAllocFunc(0x138, MEMTYPE_LOW, 0x10, "Swing.c", 555);
-        gpSwing->p9C[i] = Circular_MemAllocFunc(0x68, MEMTYPE_LOW, 0x10, "Swing.c", 556);
-        gpSwing->pA4[i] = Circular_MemAllocFunc(0xD0, MEMTYPE_LOW, 0x10, "Swing.c", 557);
+        gpSwing->pTrailVertices[i] = Circular_MemAllocFunc(0x138, MEMTYPE_LOW, 0x10, "Swing.c", 555);
+        gpSwing->pTrailColors[i] = Circular_MemAllocFunc(0x68, MEMTYPE_LOW, 0x10, "Swing.c", 556);
+        gpSwing->pTrailTexCoords[i] = Circular_MemAllocFunc(0xD0, MEMTYPE_LOW, 0x10, "Swing.c", 557);
     }
 }
 
@@ -269,9 +269,9 @@ void SW_vCloseModule(void) {
     SD_FreeShaderObject(&gpSwing->mesh[0]);
     SD_FreeShaderObject(&gpSwing->mesh[1]);
     for (i = 0; i < 2; i++) {
-        Circular_MemFreeFunc(gpSwing->p94[i]);
-        Circular_MemFreeFunc(gpSwing->p9C[i]);
-        Circular_MemFreeFunc(gpSwing->pA4[i]);
+        Circular_MemFreeFunc(gpSwing->pTrailVertices[i]);
+        Circular_MemFreeFunc(gpSwing->pTrailColors[i]);
+        Circular_MemFreeFunc(gpSwing->pTrailTexCoords[i]);
     }
 }
 
@@ -337,7 +337,8 @@ u8 SW_vUpdateSwing(int nPlayer) {
 
 // Reset a player's swing to state 0 (waiting for the backswing): the sticks' rest positions centred
 // (128), character animation 5 asked for, rumble stopped, boosts cleared, the spin stick centred,
-// the turn angles and the club twist smoothing (f10, f14) zeroed, and the boost display reset.
+// the turn angles and the club twist smoothing (fClubOffScale, fClubOffTargetScale) zeroed, and the boost
+// display reset.
 // Called as the golfer steps up (STATEFUNC_SwingInit, STATEFUNC_ShotSetupInit) and by the lessons
 // mode.
 void SW_vInitSwing(int nPlayer) {
@@ -351,8 +352,8 @@ void SW_vInitSwing(int nPlayer) {
     gPlayers[nPlayer].swing.nSpinCtrlY = 0x80;
     gPlayers[nPlayer].swing.fTargetTurnAngle = 0.0f;
     gPlayers[nPlayer].swing.fCurrentTurnAngle = 0.0f;
-    gPlayers[nPlayer].swing.f10 = 0.0f;
-    gPlayers[nPlayer].swing.f14 = 0.0f;
+    gPlayers[nPlayer].swing.fClubOffScale = 0.0f;
+    gPlayers[nPlayer].swing.fClubOffTargetScale = 0.0f;
     UI_Obj_ResetBoostRings(nPlayer);
 }
 
@@ -370,8 +371,8 @@ void SW_vStateInitBackSwing(int nPlayer) {
     pSw->nState = 1;
     fn_80095744(pChar, 6);
     CharacterState_UpdateSKAState(pChar);
-    pSw->f10 = 0.0f;
-    pSw->f14 = 0.0f;
+    pSw->fClubOffScale = 0.0f;
+    pSw->fClubOffTargetScale = 0.0f;
     pSw->fTimeSwingStart = Character_GetTagTime(pChar, 0);
     pSw->fTimeSwingTop = Character_GetTagTime(pChar, 1);
     pSw->fTimeBallHit = Character_GetTagTime(pChar, 2);
@@ -475,7 +476,7 @@ u8 SW_vStateBackSwing(int nPlayer) {
         pObj->pModel->pSkel->nShoulderFrames = 4;
     }
     if (pObj->pBlend != NULL) {
-        pObj->fBackswing = pObj->pBlend->fCC;
+        pObj->fBackswing = pObj->pBlend->fBlendClipFraction;
     } else {
         pObj->fBackswing = 0.0f;
     }
@@ -492,7 +493,8 @@ u8 SW_vStateBackSwing(int nPlayer) {
             SKATime_SetTimeScale(pObj->anim, 1.0f);
             fn_80095744(pObj, 7);
             if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
-                            pObj->pBlend->pD8->f08 + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
+                            pObj->pBlend->pBlendClip->fStartTime
+                                    + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
                 pSw->fTimeBallHit = pObj->fAnimTime + (pObj->pBlend->pEvents[2].fTime - pObj->afSwingTop[1])
                                   + pObj->afSwingTop[3];
             }
@@ -575,7 +577,7 @@ u8 SW_vStateBackSwing(int nPlayer) {
         SKATime_SetTimeScale(pObj->anim, 1.0f);
         fn_80095744(pObj, 7);
         if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
-                        pObj->pBlend->pD8->f08 + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
+                        pObj->pBlend->pBlendClip->fStartTime + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
             pSw->fTimeBallHit = pObj->fAnimTime + (pObj->pBlend->pEvents[2].fTime - pObj->afSwingTop[1])
                               + pObj->afSwingTop[3];
         }
@@ -936,24 +938,25 @@ void SW_vUIUpdateIK(int nPlayer) {
                 pSw->fRedColor = 0.0f;
                 pSw->fGreenColor = 0.0f;
                 pSw->fBlueColor = 0.5f;
-                pSw->fAlpha = gpSwing->fFC * (f32)(pSw->nCalibrateX - nStickX) / (f32)pSw->nCalibrateX;
+                pSw->fAlpha = gpSwing->fBackSwingAlpha * (f32)(pSw->nCalibrateX - nStickX)
+                        / (f32)pSw->nCalibrateX;
             } else {
                 pSw->fRedColor = 0.5f;
                 pSw->fGreenColor = 0.5f;
                 pSw->fBlueColor = 0.0f;
-                pSw->fAlpha = gpSwing->fFC * (f32)(nStickX - pSw->nCalibrateX) /
+                pSw->fAlpha = gpSwing->fBackSwingAlpha * (f32)(nStickX - pSw->nCalibrateX) /
                               (f32)(0xFF - pSw->nCalibrateX);
             }
             SW_vUIAdjustClub(pObj, pSw, nStickX);
         } else if (pObj->nTargetState == 7) {
-            pSw->fBlueColor = gpSwing->fF4;
-            pSw->fGreenColor = gpSwing->fF0;
-            pSw->fRedColor = gpSwing->fEC;
+            pSw->fBlueColor = gpSwing->fDownSwingBlue;
+            pSw->fGreenColor = gpSwing->fDownSwingGreen;
+            pSw->fRedColor = gpSwing->fDownSwingRed;
             fT = pObj->fAnimTime - pSw->fTimeBallHit;
             if (fT >= 0.0f && fT <= 1.0f) {
-                pSw->fAlpha = gpSwing->fF8 * (1.0f - fT);
+                pSw->fAlpha = gpSwing->fDownSwingAlpha * (1.0f - fT);
             } else if (fT < 0.0f) {
-                pSw->fAlpha = gpSwing->fF8;
+                pSw->fAlpha = gpSwing->fDownSwingAlpha;
             } else {
                 pSw->fAlpha = 0.0f;
             }
@@ -981,7 +984,7 @@ void SW_vUIRender2D(int nPlayer) {
 }
 
 // Each frame (gomainloop), draw the club's trail when the trail option is on (session option
-// a24[7]): during the backswing (animation 6, texture "clubback") or downswing (7, "clubdown"),
+// aOnOffOptions[7]): during the backswing (animation 6, texture "clubback") or downswing (7, "clubdown"),
 // with at least two recorded positions and the clip result not 2, a ribbon from the grip through
 // the recorded club-head positions (SW_vUIUpdateBlurBuffer) in the trail colour, fading along its
 // length, blended and without depth writes. A CPU's trail is drawn only in lessons 8 and 9 of the
@@ -1017,32 +1020,32 @@ void SW_vUIRender3D(int nPlayer) {
     }
     {
         if ((pObj->nTargetState == 6 || pObj->nTargetState == 7) && Character_GetClipResult(pObj) != 2 &&
-            pSw->nNumInBlurQueue >= 2 && gSession.options.a24[7] != 0) {
+            pSw->nNumInBlurQueue >= 2 && gSession.options.aOnOffOptions[7] != 0) {
             LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], vGrip);
             nBlue = 255.0f * pSw->fBlueColor;
             nRed = 255.0f * pSw->fRedColor;
             nGreen = 255.0f * pSw->fGreenColor;
-            Vec3Copy(vGrip, gpSwing->p94[nView]);
-            gpSwing->p94[nView][0] = vGrip[0];
-            gpSwing->p94[nView][1] = vGrip[1];
-            gpSwing->p94[nView][2] = vGrip[2];
-            gpSwing->pA4[nView][0] = 1.0f;
-            gpSwing->pA4[nView][1] = 1.0f;
-            gpSwing->p9C[nView][0] = 0x80;
-            gpSwing->p9C[nView][1] = 0x80;
-            gpSwing->p9C[nView][2] = 0x80;
-            gpSwing->p9C[nView][3] = 128.0f * pSw->fAlpha * (1.0f / pSw->nNumInBlurQueue);
+            Vec3Copy(vGrip, gpSwing->pTrailVertices[nView]);
+            gpSwing->pTrailVertices[nView][0] = vGrip[0];
+            gpSwing->pTrailVertices[nView][1] = vGrip[1];
+            gpSwing->pTrailVertices[nView][2] = vGrip[2];
+            gpSwing->pTrailTexCoords[nView][0] = 1.0f;
+            gpSwing->pTrailTexCoords[nView][1] = 1.0f;
+            gpSwing->pTrailColors[nView][0] = 0x80;
+            gpSwing->pTrailColors[nView][1] = 0x80;
+            gpSwing->pTrailColors[nView][2] = 0x80;
+            gpSwing->pTrailColors[nView][3] = 128.0f * pSw->fAlpha * (1.0f / pSw->nNumInBlurQueue);
             idx[0] = 0;
             for (i = 0; i < pSw->nNumInBlurQueue; i++) {
-                gpSwing->p94[nView][i * 3 + 3] = pSw->prevClub[i].vClubPos[0];
-                gpSwing->p94[nView][i * 3 + 4] = pSw->prevClub[i].vClubPos[1];
-                gpSwing->p94[nView][i * 3 + 5] = pSw->prevClub[i].vClubPos[2];
-                gpSwing->pA4[nView][i * 2 + 2] = 0.0f;
-                gpSwing->pA4[nView][i * 2 + 3] = 1.0f - 0.2f * i / pSw->nNumInBlurQueue;
-                gpSwing->p9C[nView][i * 4 + 4] = nRed;    // vertex colour R
-                gpSwing->p9C[nView][i * 4 + 5] = nGreen;  // G
-                gpSwing->p9C[nView][i * 4 + 6] = nBlue;   // B
-                gpSwing->p9C[nView][i * 4 + 7] =
+                gpSwing->pTrailVertices[nView][i * 3 + 3] = pSw->prevClub[i].vClubPos[0];
+                gpSwing->pTrailVertices[nView][i * 3 + 4] = pSw->prevClub[i].vClubPos[1];
+                gpSwing->pTrailVertices[nView][i * 3 + 5] = pSw->prevClub[i].vClubPos[2];
+                gpSwing->pTrailTexCoords[nView][i * 2 + 2] = 0.0f;
+                gpSwing->pTrailTexCoords[nView][i * 2 + 3] = 1.0f - 0.2f * i / pSw->nNumInBlurQueue;
+                gpSwing->pTrailColors[nView][i * 4 + 4] = nRed;    // vertex colour R
+                gpSwing->pTrailColors[nView][i * 4 + 5] = nGreen;  // G
+                gpSwing->pTrailColors[nView][i * 4 + 6] = nBlue;   // B
+                gpSwing->pTrailColors[nView][i * 4 + 7] =
                     128.0f * pSw->fAlpha * (1.0f - (f32)i / pSw->nNumInBlurQueue);
                 idx[i + 1] = i + 1;
             }
@@ -1066,9 +1069,9 @@ void SW_vUIRender3D(int nPlayer) {
             mesh.nVerts    = pSw->nNumInBlurQueue + 1;
             mesh.pDraws    = &draw;
             mesh.pIndices  = idx;
-            mesh.pPos      = gpSwing->p94[nView];
-            mesh.pColour   = gpSwing->p9C[nView];
-            mesh.pTexCoord = gpSwing->pA4[nView];
+            mesh.pPos      = gpSwing->pTrailVertices[nView];
+            mesh.pColour   = gpSwing->pTrailColors[nView];
+            mesh.pTexCoord = gpSwing->pTrailTexCoords[nView];
             SD_FillShaderObject(&gpSwing->mesh[nView], &mesh, 1);
             SD_DrawShaderObject(&gpSwing->mesh[nView]);
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
@@ -1110,12 +1113,12 @@ void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
             fAmount = 1.0f;
         }
     }
-    pSw->f14 = (f32)nStickX / 255.0f - 0.5f;
-    fDelta = pSw->f14 - pSw->f10;
+    pSw->fClubOffTargetScale = (f32)nStickX / 255.0f - 0.5f;
+    fDelta = pSw->fClubOffTargetScale - pSw->fClubOffScale;
     fRate = fabsf(fDelta);
     fRate = (fRate < 0.5f) ? 0.5f : ((fRate > 1.0f) ? 1.0f : fRate);
-    pSw->f10 = 0.33333334f * (fDelta * fRate) + pSw->f10;
-    fAmount = 0.75f * fAmount * pSw->f10;
+    pSw->fClubOffScale = 0.33333334f * (fDelta * fRate) + pSw->fClubOffScale;
+    fAmount = 0.75f * fAmount * pSw->fClubOffScale;
     if (Character_IsLeftHanded(pObj)) {
         fAmount = -fAmount;
     }
@@ -1824,12 +1827,12 @@ f32 Character_GetTagTime(Character* pChar, u64 uEvent) {
     return pChar->aTags[(int)uEvent].fTime;
 }
 
-// Sets Character.f162C (nothing without a character). Its only caller, the backswing
+// Sets Character.fUnread1 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 1.4 x Character_GetBackswing at the top of the swing;
 // Character_Create starts it at 1.0. No code reads it.
 void Character_Set162C(Character* pObj, f32 f) {
     if (pObj != NULL) {
-        pObj->f162C = f;
+        pObj->fUnread1 = f;
     }
 }
 
@@ -1841,21 +1844,21 @@ f32 Character_GetBackswing(Character* pObj) {
     return pObj->fBackswing;
 }
 
-// Sets Character.f1630 (nothing without a character). Its only caller, the backswing
+// Sets Character.fUnread2 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.5.
 // No code reads it.
 void Character_Set1630(Character* pObj, f32 f) {
     if (pObj != NULL) {
-        pObj->f1630 = f;
+        pObj->fUnread2 = f;
     }
 }
 
-// Sets Character.f1634 (nothing without a character). Its only caller, the backswing
+// Sets Character.fUnread3 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.2.
 // No code reads it.
 void Character_Set1634(Character* pObj, f32 f) {
     if (pObj != NULL) {
-        pObj->f1634 = f;
+        pObj->fUnread3 = f;
     }
 }
 

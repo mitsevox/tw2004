@@ -67,7 +67,7 @@ void fn_8009A3F4(s32 nView) {
     int nSunX;
     f32 v[4];
     int nSunY;
-    int iPart = (lbl_80281B88 + 3) % 4; // fake match: early initializer fixes the register order
+    int iPart = (gDispFrameCount + 3) % 4; // fake match: early initializer fixes the register order
     int nLeft;
     int nTop;
     SunFlrPart* pPart;
@@ -246,7 +246,7 @@ f32 fn_8009A754(s32 nView, SunFlrView* pView) {
     u32 uColour;
 
     fSum = 0.0f;
-    pPart = &pView->aPart[lbl_80281B88 % 4];
+    pPart = &pView->aPart[gDispFrameCount % 4];
     pImage = pPart->p1C;
     for (y = 0; y < pPart->n14; y++) {
         for (x = 0; x < pPart->n10; x++) {

@@ -11,10 +11,10 @@
 // A shader object's vertex arrays (its callers pass the pointer at their object + 0x24).
 typedef struct ShaderVtxArrays {
     f32* apPos[5];              // 0x00  the positions (three f32s a vertex): ShaderCmds.nFrame picks
-                                //       one; at most five, as p14 follows
-    s16* p14;                   // 0x14  the texture coordinates (two s16s a vertex)
-    GXColor* p18;               // 0x18  the colours
-    f32* p1C;                   // 0x1C  the normals (three f32s a vertex)
+                                //       one; at most five, as pTexCoords follows
+    s16* pTexCoords;            // 0x14  the texture coordinates (two s16s a vertex)
+    GXColor* pColors;           // 0x18  the colours
+    f32* pNormals;              // 0x1C  the normals (three f32s a vertex)
 } ShaderVtxArrays;
 
 // A shader object's drawing commands: u16s, each command a code and its arguments

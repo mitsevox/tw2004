@@ -25,7 +25,8 @@ u8   GameModeSkins_GoToPlayoff(u8 bCheck);
 void GameModeSkins_EndHole(void);
 void GameModeSkins_EndGame(void);
 
-// Mode 2's setup (GM_SetModeType): this file's callbacks, b274 cleared, CPU players may concede, no
+// Mode 2's setup (GM_SetModeType): this file's callbacks, bDefaultScorecard cleared, CPU players may concede,
+// no
 // mulligans, no split screen, and nothing carried over.
 void GameModeSkins_Init(void) {
     gpGame->pfnInit = GameModeSkins_Init;
@@ -37,7 +38,7 @@ void GameModeSkins_Init(void) {
     gpGame->pfnEndHole = GameModeSkins_EndHole;
     gpGame->pfnStartGamePreData = GameModeSkins_StartGamePreData;
     gpGame->pfnEndGame = GameModeSkins_EndGame;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->bAIConcedes = 1;
     gpGame->nScoringType = GM_SCORING_SKINS;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
@@ -56,13 +57,13 @@ void GameModeSkins_StartGamePreData(void) {
 }
 
 // Mode 2's next turn (pfnSetupNextGolfer, once every golfer waits): the player pfnGetHonors(5)
-// picks becomes the player whose turn it is (lbl_80282278) and goes to the pre-shot state (1);
+// picks becomes the player whose turn it is (gCurrentPlayer) and goes to the pre-shot state (1);
 // every other player waits (19).
 void GameModeSkins_SetupNextGolfer(void) {
     int i;
-    lbl_80282278 = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i == lbl_80282278) {
+        if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
         } else {
             GOLFERSTATE_Set(GS_WAIT, i);
@@ -225,14 +226,14 @@ u8 GameModeSkins_GameFinished(u8 bCheck) {
             for (h = 0; h < 18; h++) {
                 // fake match: one chained assignment (stored right to left, so nStrokes first, as in
                 // GameModeSkins_GoToPlayoff) for the original register order
-                gPlayers[i].bFairwayHit[h] = gPlayers[i].bGreenInReg[h] = gPlayers[i].n290[h]
+                gPlayers[i].bFairwayHit[h] = gPlayers[i].bGreenInReg[h] = gPlayers[i].timetaken[h]
                         = gPlayers[i].nSkinsWon[h] =
                     gPlayers[i].nModePoints[h] = gPlayers[i].nPutts[h] = gPlayers[i].nStrokes[h] = 0;
             }
-            gPlayers[i].n2D8 = 0;
+            gPlayers[i].playoffrelscore = 0;
             gPlayers[i].nLongestDrive = 0;
             gPlayers[i].nLongestPutt = 0;
-            gPlayers[i].n308 = 0;
+            gPlayers[i].roundEventFlag = 0;
         }
         GUI_GolfersTiedUIMessage();
     } else {
@@ -292,14 +293,14 @@ u8 GameModeSkins_GoToPlayoff(u8 bCheck) {
             PLAYER(i)->nPutts[h] = 0;
             PLAYER(i)->nModePoints[h] = 0;
             PLAYER(i)->nSkinsWon[h] = 0;
-            PLAYER(i)->n290[h] = 0;
+            PLAYER(i)->timetaken[h] = 0;
             PLAYER(i)->bGreenInReg[h] = 0;
             PLAYER(i)->bFairwayHit[h] = 0;
         }
-        PLAYER(i)->n2D8 = 0;
+        PLAYER(i)->playoffrelscore = 0;
         PLAYER(i)->nLongestDrive = 0;
         PLAYER(i)->nLongestPutt = 0;
-        PLAYER(i)->n308 = 0;
+        PLAYER(i)->roundEventFlag = 0;
     }
     gpGame->bInPlayoff = 1;
     gpGame->nPlayoffHoles++;
@@ -347,7 +348,8 @@ void GameModeSkins_EndHole(void) {
 }
 
 // Mode 2's end of game (pfnEndGame), outside a Play Now challenge unless it is a ladder event: each
-// human player with an active profile is paid their skins money (nSkinsTotal), booked in money.n18,
+// human player with an active profile is paid their skins money (nSkinsTotal), booked in
+// money.skinsMoneyThisCourse,
 // with a message (0x6C) when it is not 0; the first such winner counts a game won for the EA Sports
 // Bio. In a ladder event, player 0 with more skins money than every other player wins it
 // (GameMode4_WinSkinsEvent).
@@ -369,7 +371,7 @@ void GameModeSkins_EndGame(void) {
                         GUI_QueueMessage(0, 0x6C, PLAYER(i)->nSkinsTotal, nProfile);
                     }
                     GM_Earnings_AwardMoney(i, PLAYER(i)->nSkinsTotal, 0);
-                    PLAYER(i)->money.n18 += PLAYER(i)->nSkinsTotal;
+                    PLAYER(i)->money.skinsMoneyThisCourse += PLAYER(i)->nSkinsTotal;
                 }
             }
         }

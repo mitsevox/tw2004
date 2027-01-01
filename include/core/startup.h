@@ -11,16 +11,16 @@
 // A hardware voice (AX): only the fields this code touches.
 typedef struct AXVPB {
     u8   unk0[0x1C];
-    u32  u1C;                   // 0x1C   which parts of the voice to send to the hardware
+    u32  sync;                  // 0x1C   which parts of the voice to send to the hardware
     u8   unk20[0x146 - 0x20];
-    u16  n146;                  // 0x146  nonzero while the voice plays
+    u16  state;                 // 0x146  nonzero while the voice plays
     u8   unk148[0x1A6 - 0x148];
-    u16  n1A6;                  // 0x1A6  Voice 0x08..0x53 is copied here when it starts
+    u16  loopFlag;              // 0x1A6  Voice 0x08..0x53 is copied here when it starts
     u8   unk1A8[0x1AE - 0x1A8];
-    u16  n1AE;                  // 0x1AE  } where the sound ends, in 4-bit units, as two halves
-    u16  n1B0;                  // 0x1B0  }
-    u16  n1B2;                  // 0x1B2  } where the voice is playing, in 4-bit units, as two
-    u16  n1B4;                  // 0x1B4  } halves (Voice.u14 is copied here when it starts)
+    u16  endAddressHi;          // 0x1AE  } where the sound ends, in 4-bit units, as two halves
+    u16  endAddressLo;          // 0x1B0  }
+    u16  currentAddressHi;      // 0x1B2  } where the voice is playing, in 4-bit units, as two
+    u16  currentAddressLo;      // 0x1B4  } halves (Voice.uStart is copied here when it starts)
 } AXVPB;
 
 int    OSDisableInterrupts(void);       // returns whether interrupts were on
@@ -77,22 +77,22 @@ typedef struct VoiceFlags {
                                 //      (HwVoice_StartOrRelease), 3 playing, 6 released
                                 //      (HwVoice_StartOrRelease)
     u32  nEnvStage  : 2;        //      the envelope's stage: 0 attack, 1 decay, 2 sustain, 3 release
-    u32  bSetInput  : 1;        //      n58 changed
+    u32  bSetInput  : 1;        //      nVolumeDb changed
     u32  bSetPan    : 1;        //      nPan changed
     u32  bSetSPan   : 1;        //      nSPan changed
-    u32  bSetSrc    : 1;        // 0x5  u40 changed
+    u32  bSetSrc    : 1;        // 0x5  uRate changed
     u32  bSetAuxA   : 1;        //      nAuxA changed
-    u32  bSetAdpcm  : 1;        //      a18..n3E changed
-    u32  bSetLoop   : 1;        //      n50..n54 changed
+    u32  bSetAdpcm  : 1;        //      aCoefficients..nYn2 changed
+    u32  bSetLoop   : 1;        //      nLoopPredScale..nLoopYn2 changed
     u32  bStart     : 1;        //      start playing (HwVoice_StartOrRelease)
     u32  bRelease   : 1;        //      go to the envelope's release (HwVoice_StartOrRelease)
-    u32  n5_03      : 2;        //      passes left before a pause mutes, then stops, the voice
+    u32  nPausePasses      : 2; //      passes left before a pause mutes, then stops, the voice
     u32  bResume    : 1;        // 0x6  undo a pause (HwVoice_Pause)
-    u32  b6_40      : 1;
-    u32  b6_20      : 1;        //      aux A (reverb) on
-    u32  b6_10      : 1;
+    u32  bStreamed      : 1;
+    u32  bAuxA      : 1;        //      aux A (reverb) on
+    u32  bAdpcmSet      : 1;
     u32  bLost      : 1;        //      the hardware took the voice away (HwVoice_DroppedCallback)
-    u32  n6_7F8     : 8;        //      passes to wait before asking for it back
+    u32  nReacquireDelay     : 8; //      passes to wait before asking for it back
     u32  unk7       : 3;
 } VoiceFlags;
 
@@ -101,7 +101,7 @@ typedef union VoiceFlagWord {
     VoiceFlags b;
 } VoiceFlagWord;
 
-// A voice's volume envelope (the word at 0x60). The level (n64, 0..0xFFFF) climbs by
+// A voice's volume envelope (the word at 0x60). The level (nEnvLevel, 0..0xFFFF) climbs by
 // nAttack * 16 each pass to full, falls by nDecay * 0x1000 to nSustain * 0x1000 + 0xFFF, and after
 // a release falls by nRelease * 16 to silence (HwVoice_MixerCallback).
 typedef struct VoiceEnvelope {
@@ -114,15 +114,15 @@ typedef struct VoiceEnvelope {
 // A sound's header (0x38 bytes): where its data sits in ARAM (in 4-bit units) and its ADPCM
 // decoder state, as HwVoice_SetSound copies it into a voice.
 typedef struct SoundHeader {
-    u32  uStart;                // 0x00  -> Voice.u14: where it starts playing
-    u32  uEnd;                  // 0x04  -> Voice.u10: its last 4-bit unit
-    u32  uLoop;                 // 0x08  -> Voice.uC: where it loops back to
-    u32  bLoop;                 // 0x0C  -> Voice.n8: it loops
-    u32  a10[8];                // 0x10  -> Voice.a18
-    u16  n30;                   // 0x30  -> Voice.n3A
-    u16  n32;                   // 0x32  -> Voice.n50
-    u16  n34;                   // 0x34  -> Voice.n52
-    u16  n36;                   // 0x36  -> Voice.n54
+    u32  uStart;                // 0x00  -> Voice.uStart: where it starts playing
+    u32  uEnd;                  // 0x04  -> Voice.uEnd: its last 4-bit unit
+    u32  uLoop;                 // 0x08  -> Voice.uLoop: where it loops back to
+    u32  bLoop;                 // 0x0C  -> Voice.bLoop: it loops
+    u32  aCoefficients[8];      // 0x10  -> Voice.aCoefficients
+    u16  nPredScale;            // 0x30  -> Voice.nPredScale
+    u16  nLoopPredScale;        // 0x32  -> Voice.nLoopPredScale
+    u16  nLoopYn1;              // 0x34  -> Voice.nLoopYn1
+    u16  nLoopYn2;              // 0x36  -> Voice.nLoopYn2
 } SoundHeader;
 LAYOUT_ASSERT(SoundHeader, 0x38);
 
@@ -131,30 +131,30 @@ LAYOUT_ASSERT(SoundHeader, 0x38);
 typedef struct Voice {
     AXVPB*        pVpb;         // 0x00
     VoiceFlagWord flags;        // 0x04
-    u16           n8;           // 0x08
-    u16           nA;           // 0x0A
-    u32           uC;           // 0x0C
-    u32           u10;          // 0x10
-    u32           u14;          // 0x14  the start, in 4-bit units (HwVoice_GetPlayPos halves it)
-    u32           a18[8];       // 0x18  the ADPCM decoder's coefficients (copied word by word)
-    u16           n38;          // 0x38
-    u16           n3A;          // 0x3A  the first ADPCM frame's header (predictor and scale)
-    u16           n3C;          // 0x3C
-    u16           n3E;          // 0x3E
-    u32           u40;          // 0x40
+    u16           bLoop;        // 0x08
+    u16           nFormat;      // 0x0A
+    u32           uLoop;        // 0x0C
+    u32           uEnd;         // 0x10
+    u32           uStart;       // 0x14  the start, in 4-bit units (HwVoice_GetPlayPos halves it)
+    u32           aCoefficients[8]; // 0x18  the ADPCM decoder's coefficients (copied word by word)
+    u16           nGain;        // 0x38
+    u16           nPredScale;   // 0x3A  the first ADPCM frame's header (predictor and scale)
+    u16           nYn1;         // 0x3C
+    u16           nYn2;         // 0x3E
+    u32           uRate;        // 0x40
     u8            unk44[0x50 - 0x44];
-    u16           n50;          // 0x50  the frame header to use when it loops
-    u16           n52;          // 0x52
-    u16           n54;          // 0x54
-    s16           n56;          // 0x56  volume, 0..0x3FFF
-    s16           n58;          // 0x58  n56 in dB x 10 (HwVoice_VolumeToDb)
+    u16           nLoopPredScale; // 0x50  the frame header to use when it loops
+    u16           nLoopYn1;     // 0x52
+    u16           nLoopYn2;     // 0x54
+    s16           nVolume;      // 0x56  volume, 0..0x3FFF
+    s16           nVolumeDb;    // 0x58  nVolume in dB x 10 (HwVoice_VolumeToDb)
     s16           nAuxA;        // 0x5A  aux A level, dB x 10
     u8            nPan;         // 0x5C  0 left .. 127 right
     u8            nSPan;        // 0x5D  surround pan
     u8            unk5E[0x60 - 0x5E];
     VoiceEnvelope env;          // 0x60
-    u16           n64;          // 0x64  the envelope's level
-    u16           n66;          // 0x66  the level the decay stops at
+    u16           nEnvLevel;    // 0x64  the envelope's level
+    u16           nEnvTarget;   // 0x66  the level the decay stops at
 } Voice;
 LAYOUT_ASSERT(Voice, 0x68);
 
@@ -162,7 +162,7 @@ LAYOUT_ASSERT(Voice, 0x68);
 // ADPCM data it DMAs into one half of the voice's ARAM buffer. The data's first byte is its first
 // frame's header (predictor and scale).
 typedef struct StmBlock {
-    u32  a0[8];                 // 0x000  -> Voice.a18
+    u32  aCoefficients[8];      // 0x000  -> Voice.aCoefficients
     u8   unk20[0x100 - 0x20];
     u8   aData[0x7F00];         // 0x100
 } StmBlock;
@@ -172,9 +172,9 @@ LAYOUT_ASSERT(StmBlock, 0x8000);
 // channel's 0x2FC0 bytes of ADPCM data.
 typedef struct MovieSoundBlock {
     u8   unk0[0x1A];
-    u16  a1A[16];               // 0x1A  the left channel's coefficients -> Voice.a18
+    u16  aCoefficientsL[16];    // 0x1A  the left channel's coefficients -> Voice.aCoefficients
     u8   unk3A[0x3C - 0x3A];
-    u16  a3C[16];               // 0x3C  the right channel's
+    u16  aCoefficientsR[16];    // 0x3C  the right channel's
     u8   unk5C[0x60 - 0x5C];
     u8   aDataL[0x2FC0];        // 0x60
     u8   aDataR[0x2FC0];        // 0x3020
@@ -217,14 +217,14 @@ typedef struct BootSound {
     void*       pData;          // 0x00  in main memory
     u32         uSize;          // 0x04
     u32         uAram;          // 0x08  where BootSound_CopyToAram put it
-    u32         uC;             // 0x0C  -> Voice.u40
+    u32         uRate;          // 0x0C  -> Voice.uRate
     SoundHeader hdr;            // 0x10  uStart and uEnd count from uAram until BootSound_CopyToAram
                                 //       rebases them
 } BootSound;
 LAYOUT_ASSERT(BootSound, 0x48);
 
-extern u8    lbl_8018F040[0x600];   // } the two sounds' ADPCM data
-extern u8    lbl_8018F640[0x858];   // }
+extern u8    gBootSoundData0[0x600]; // } the two sounds' ADPCM data
+extern u8    gBootSoundData1[0x858]; // }
 
 // ---- the memory-card status table -------------------------------------------------------------
 

@@ -215,7 +215,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     case 34:
         _SetStateVecAndCondition(pValues, 95, SitDev_GetCupBevelFlag(), pSetBits);
         _SetStateVecAndCondition(pValues, 43, pPlayer->bBunkerThisHole && !pPlayer->bMulliganUsed, pSetBits);
-        _SetStateVecAndCondition(pValues, 44, pPlayer->b311 && !pPlayer->bMulliganUsed, pSetBits);
+        _SetStateVecAndCondition(pValues, 44, pPlayer->hitWaterThisHole && !pPlayer->bMulliganUsed, pSetBits);
         _SetStateVecAndCondition(pValues, 49, GM_IsPuttForWin(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 38, GM_GetCurrentEventLead(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 51, GameAnalysis_IsPredictedBallTrophy(nPlayer), pSetBits);
@@ -232,8 +232,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 66, GameAnalysis_vGetPlayerWindDirection(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 67, GameAnalysis_GetSidehillLie(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 80, (f32)pPlayer->nLongestPutt >= 10.0f / 3.0f, pSetBits);
-        _SetStateVecAndCondition(pValues, 81, pPlayer->n308 & 2, pSetBits);
-        _SetStateVecAndCondition(pValues, 82, pPlayer->n308 & 1, pSetBits);
+        _SetStateVecAndCondition(pValues, 81, pPlayer->roundEventFlag & 2, pSetBits);
+        _SetStateVecAndCondition(pValues, 82, pPlayer->roundEventFlag & 1, pSetBits);
         _SetStateVecAndCondition(pValues, 47, GameAnalysis_IsShotForTrophyBall(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 94, SitDev_GetPGARank(nPlayer), pSetBits);
     case 5:
@@ -266,7 +266,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
                  gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].nClass : -1;
         modifyInitialLie(&nValue, pBall->nStartSurface);
         _SetStateVecAndCondition(pValues, 2, nValue, pSetBits);
-        nValue = 36.0f * pPlayer->fA64;
+        nValue = 36.0f * pPlayer->distanceToPin;
         _SetStateVecAndCondition(pValues, 3, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 4, nValue, pSetBits);
         // the class of the ground aimed at
@@ -294,7 +294,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         // the lie, in percent
         nValue = SurfaceType_IsValid(pBall->nStartSurface) ?
                  (u32)(100.0f
-                       * (pBall->fLieModifier + gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].f00)) :
+                       * (pBall->fLieModifier + gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].impactV)) :
                  100;   // fake match: reload
         _SetStateVecAndCondition(pValues, 58, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 59, nValue, pSetBits);
@@ -332,7 +332,7 @@ void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlayer) {
     if ((!Ter_PointInOOBNetwork(pBall->vPos) && !bWater) || (bNoLie && !bWater)) {
         *pClass = SURFCLASS_NOT_PLAYABLE_e;
     }
-    if (pPlayer->b30E) {
+    if (pPlayer->hitWaterThisShot) {
         *pClass = SURFCLASS_WATER_e;
     }
     if (nSurface == 151) {
@@ -371,26 +371,26 @@ int SitDev_GetWeatherChangeCondition(void) {
 }
 
 // Whether weather effect bit 1 ended with this hole: off now, on for the last hole
-// (SitDev_WeatherEffectWasOn), and b14 clear (set at round start, cleared by the first normal
+// (SitDev_WeatherEffectWasOn), and bNewRound clear (set at round start, cleared by the first normal
 // weather pick).
 u8 SitDev_WeatherEffectEnded(void) {
     int bResult = 0;
-    if (!Weather_IsRaining() && !lbl_802811F0->b14 && SitDev_WeatherEffectWasOn()) {
+    if (!Weather_IsRaining() && !lbl_802811F0->bNewRound && SitDev_WeatherEffectWasOn()) {
         bResult = 1;
     }
     return bResult;
 }
 
-// Whether weather effect bit 1 was on for the last hole (u04, the flags fn_8006FBF8 kept).
+// Whether weather effect bit 1 was on for the last hole (uPreviousFlags, the flags fn_8006FBF8 kept).
 u8 SitDev_WeatherEffectWasOn(void) {
-    return lbl_802811F0->u04 & 2;
+    return lbl_802811F0->uPreviousFlags & 2;
 }
 
 // Whether weather effect bit 1 began with this hole: on now, and off for the last hole
-// (SitDev_WeatherEffectWasOn) or b14 still set (no normal weather pick since the round began).
+// (SitDev_WeatherEffectWasOn) or bNewRound still set (no normal weather pick since the round began).
 u8 SitDev_WeatherEffectBegan(void) {
     int bResult = 0;
-    if (Weather_IsRaining() && (!SitDev_WeatherEffectWasOn() || lbl_802811F0->b14)) {
+    if (Weather_IsRaining() && (!SitDev_WeatherEffectWasOn() || lbl_802811F0->bNewRound)) {
         bResult = 1;
     }
     return bResult;

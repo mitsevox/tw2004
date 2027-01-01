@@ -63,9 +63,9 @@ void GR_vInit(void) {
     }
     gpGreenGrid->fCellW = 1.0f;
     gpGreenGrid->fCellD = 1.0f;
-    gpGreenGrid->fFC = 1.0f;
-    gpGreenGrid->f100 = 0.125f;
-    gpGreenGrid->b104 = 1;
+    gpGreenGrid->fCellTexLength = 1.0f;
+    gpGreenGrid->fScrollSpeed = 0.125f;
+    gpGreenGrid->bTextured = 1;
     gpGreenGrid->anColor[0] = 0x80;
     gpGreenGrid->anColor[1] = 0x80;
     gpGreenGrid->anColor[2] = 0x40;
@@ -308,11 +308,11 @@ void GR_BuildGridRenderData(s32 nView) {
                 gpGreenGrid->apColor[nView][gpGreenGrid->nVerts * 4 + 3] =
                     (k == nEdge) ? 0 : (u8)gpGreenGrid->anColor[3];
                 if (k == 0 && gpGreenGrid->nVerts > 0) {
-                    fU = (u32)pSession->nFrameCount * gpGreenGrid->f100 * (fPrev - fHeight);
+                    fU = (u32)pSession->nFrameCount * gpGreenGrid->fScrollSpeed * (fPrev - fHeight);
                     fU = fU - Math_Floor(fU);
                     gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 + 0] = fU;
                     gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 + 1] = 0.75f;
-                    gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 - 2] = fU + gpGreenGrid->fFC;
+                    gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 - 2] = fU + gpGreenGrid->fCellTexLength;
                     gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 - 1] = 0.75f;
                 }
                 k++;
@@ -362,7 +362,7 @@ void GR_BuildGridRenderData(s32 nView) {
                 gpGreenGrid->apColor[nView][gpGreenGrid->nVerts * 4 + 3] =
                     (k == nEdge) ? 0 : (u8)gpGreenGrid->anColor[3];
                 if (k == 0 && gpGreenGrid->nVerts > 0) {
-                    fU = (u32)pSession->nFrameCount * gpGreenGrid->f100 * (fPrev - fHeight);
+                    fU = (u32)pSession->nFrameCount * gpGreenGrid->fScrollSpeed * (fPrev - fHeight);
                     if ((s8)GOLFERSTATE_GetCurrentState(ViewController_GetActivePlayerNumber(nView))
                         == GS_ZOOM) {
                         fV = 0.75f;
@@ -372,7 +372,8 @@ void GR_BuildGridRenderData(s32 nView) {
                         fGap = 0.1875f;
                     }
                     if (gpGreenGrid->fCellW > gpGreenGrid->fCellD) {
-                        fPeriod = gpGreenGrid->fFC * (gpGreenGrid->fCellD / gpGreenGrid->fCellW) + fGap;
+                        fPeriod = gpGreenGrid->fCellTexLength * (gpGreenGrid->fCellD / gpGreenGrid->fCellW)
+                                + fGap;
                         fU = fU - fPeriod * (int)(fU / fPeriod);
                         if (fU < 0.0f) {
                             fU += fPeriod;
@@ -384,7 +385,7 @@ void GR_BuildGridRenderData(s32 nView) {
                     gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 + 0] = fU;
                     gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 + 1] = fV;
                     gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 - 2] =
-                        gpGreenGrid->fFC * (gpGreenGrid->fCellD / gpGreenGrid->fCellW) + fU;
+                        gpGreenGrid->fCellTexLength * (gpGreenGrid->fCellD / gpGreenGrid->fCellW) + fU;
                     gpGreenGrid->apUV[nView][gpGreenGrid->nVerts * 2 - 1] = fV;
                 }
                 k++;
@@ -457,7 +458,7 @@ void GR_DrawGreenGrid(int nView) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBankTexture(gpGreenGridTexBank, gpGreenGridTex);
-    if (gpGreenGrid->b104) {
+    if (gpGreenGrid->bTextured) {
         RenderState_SetDrawFlags(0x70);
     } else {
         RenderState_SetDrawFlags(0x60);

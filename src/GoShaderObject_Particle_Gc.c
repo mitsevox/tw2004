@@ -16,37 +16,37 @@ u8* lbl_80281F60;                       // the end of the last block allocated
 u32 lbl_80281F5C;                       // the most ever allocated
 u32 lbl_80281F58;                       // allocated now, headers and padding included
 
-ParticleBuffers lbl_801D97E0;
-ParticleBuffers* lbl_802813A8 = &lbl_801D97E0;
+ParticleBuffers gParticleBuffers;
+ParticleBuffers* gpParticleBuffers = &gParticleBuffers;
 
 // The particles' four buffers, two of 90000 bytes and two of 10000.
 void fn_8009414C(void) {
-    lbl_802813A8->apBuffers[0] = Circular_MemAllocFunc(90000, MEMTYPE_LOW, 32,
+    gpParticleBuffers->apBuffers[0] = Circular_MemAllocFunc(90000, MEMTYPE_LOW, 32,
                                                        "GoShaderObject_Particle_Gc.c", 109);
-    lbl_802813A8->apBuffers[1] = Circular_MemAllocFunc(90000, MEMTYPE_LOW, 32,
+    gpParticleBuffers->apBuffers[1] = Circular_MemAllocFunc(90000, MEMTYPE_LOW, 32,
                                                        "GoShaderObject_Particle_Gc.c", 111);
-    lbl_802813A8->apBuffers[2] = Circular_MemAllocFunc(10000, MEMTYPE_LOW, 32,
+    gpParticleBuffers->apBuffers[2] = Circular_MemAllocFunc(10000, MEMTYPE_LOW, 32,
                                                        "GoShaderObject_Particle_Gc.c", 113);
-    lbl_802813A8->apBuffers[3] = Circular_MemAllocFunc(10000, MEMTYPE_LOW, 32,
+    gpParticleBuffers->apBuffers[3] = Circular_MemAllocFunc(10000, MEMTYPE_LOW, 32,
                                                        "GoShaderObject_Particle_Gc.c", 115);
-    lbl_802813A8->n14 = 0;
-    lbl_802813A8->b10 = 0;
+    gpParticleBuffers->nNextParticle = 0;
+    gpParticleBuffers->nDrawBuffer = 0;
 }
 
 void fn_80094214(void) {
-    lbl_802813A8->n14 = 0;
-    lbl_802813A8->b10 = 0;
-    Circular_MemFreeFunc(lbl_802813A8->apBuffers[0]);
-    Circular_MemFreeFunc(lbl_802813A8->apBuffers[1]);
-    Circular_MemFreeFunc(lbl_802813A8->apBuffers[2]);
-    Circular_MemFreeFunc(lbl_802813A8->apBuffers[3]);
+    gpParticleBuffers->nNextParticle = 0;
+    gpParticleBuffers->nDrawBuffer = 0;
+    Circular_MemFreeFunc(gpParticleBuffers->apBuffers[0]);
+    Circular_MemFreeFunc(gpParticleBuffers->apBuffers[1]);
+    Circular_MemFreeFunc(gpParticleBuffers->apBuffers[2]);
+    Circular_MemFreeFunc(gpParticleBuffers->apBuffers[3]);
 }
 
 void fn_80094274(void) {
 }
 
 void fn_80094278(void) {
-    lbl_802813A8->b10 = 1 - lbl_802813A8->b10;
+    gpParticleBuffers->nDrawBuffer = 1 - gpParticleBuffers->nDrawBuffer;
 }
 
 // The create callback, called twice: first to allocate the system and give it the next run of
@@ -57,40 +57,42 @@ void fn_8009428C(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
     if (pCreate->bAlloc) {
         pObject->pData = Circular_MemAllocFunc(sizeof(ParticleSystem), MEMTYPE_LOW, 32,
                                                "GoShaderObject_Particle_Gc.c", 201);
-        ((ParticleSystem*)pObject->pData)->nFirst = lbl_802813A8->n14;
-        lbl_802813A8->n14 += pCreate->pParams->nCount;
+        ((ParticleSystem*)pObject->pData)->nFirst = gpParticleBuffers->nNextParticle;
+        gpParticleBuffers->nNextParticle += pCreate->pParams->nCount;
         return;
     }
     pSys = pObject->pData;
     pSys->nTexture = pCreate->pParams->nTexture;
-    TG_iFindTextureGroupAndTexture(FEtm_PackName(lbl_801F1640[pSys->nTexture]), &pSys->pBank, &pSys->pTex);
+    TG_iFindTextureGroupAndTexture(FEtm_PackName(gPsMgrTextureNames[pSys->nTexture]), &pSys->pBank,
+                                   &pSys->pTex);
     pSys->nCount = pCreate->pParams->nCount;
-    pSys->u18 = pCreate->pParams->u58;
+    pSys->uFlags = pCreate->pParams->uFlags;
     pSys->anStart[0] = 0;
     pSys->anLive[0] = 0;
     pSys->anStart[1] = 0;
     pSys->anLive[1] = 0;
-    LLMath_CopyVec(pCreate->pParams->vC0, pSys->shape.v10);
-    LLMath_CopyVec(pCreate->pParams->vD0, pSys->shape.v20);
-    LLMath_CopyVec(pCreate->pParams->vE0, pSys->shape.v30);
-    LLMath_CopyVec(pCreate->pParams->vF0, pSys->shape.v0);
-    pSys->shape.f40 = pCreate->pParams->f104;
-    pSys->shape.f44 = pCreate->pParams->f108;
-    LLMath_Scale(1.0f / 256.0f, pSys->shape.v10, pSys->shape.v10);
-    LLMath_Scale(1.0f / 256.0f, pSys->shape.v20, pSys->shape.v20);
-    LLMath_Scale(1.0f / 256.0f, pSys->shape.v30, pSys->shape.v30);
-    LLMath_Scale(1.0f / 256.0f, pSys->shape.v0, pSys->shape.v0);
-    pSys->shape.f40 = pSys->shape.f40 / 256.0f;
-    pSys->shape.f44 = pSys->shape.f44 / 256.0f;
-    pSys->shape.f48 = 1.4142f * pCreate->pParams->f118;
-    pSys->shape.f4C = 1.4142f * pCreate->pParams->f114;
-    pSys->shape.f50 = 0.25f * pCreate->pParams->f110;
-    pSys->shape.f54 = 1.0f / pCreate->pParams->f110;
-    pSys->shape.f58 = 1.0f / (2.0f * PI);
-    pSys->shape.f5C = 0.5f;
-    LLMath_AddScale(pCreate->pParams->vB0, pCreate->pParams->vA0, pCreate->pParams->f110, pSys->shape.v60);
-    LLMath_Scale(pSys->shape.f54, pSys->shape.v60, pSys->shape.v60);
-    pSys->shape.v60[3] = 0.0f;
+    LLMath_CopyVec(pCreate->pParams->vColorRate, pSys->shape.vColorRate);
+    LLMath_CopyVec(pCreate->pParams->vMinColor, pSys->shape.vMinColor);
+    LLMath_CopyVec(pCreate->pParams->vMaxColor, pSys->shape.vMaxColor);
+    LLMath_CopyVec(pCreate->pParams->vStartColor, pSys->shape.vStartColor);
+    pSys->shape.fAlphaIn0 = pCreate->pParams->fAlphaIn0;
+    pSys->shape.fAlphaInRate = pCreate->pParams->fAlphaInRate;
+    LLMath_Scale(1.0f / 256.0f, pSys->shape.vColorRate, pSys->shape.vColorRate);
+    LLMath_Scale(1.0f / 256.0f, pSys->shape.vMinColor, pSys->shape.vMinColor);
+    LLMath_Scale(1.0f / 256.0f, pSys->shape.vMaxColor, pSys->shape.vMaxColor);
+    LLMath_Scale(1.0f / 256.0f, pSys->shape.vStartColor, pSys->shape.vStartColor);
+    pSys->shape.fAlphaIn0 = pSys->shape.fAlphaIn0 / 256.0f;
+    pSys->shape.fAlphaInRate = pSys->shape.fAlphaInRate / 256.0f;
+    pSys->shape.fSizeChangeRate = 1.4142f * pCreate->pParams->fSizeChangeRate;
+    pSys->shape.fMaxSize = 1.4142f * pCreate->pParams->fMaxSize;
+    pSys->shape.fQuarterDrag = 0.25f * pCreate->pParams->fDrag;
+    pSys->shape.fInvDrag = 1.0f / pCreate->pParams->fDrag;
+    pSys->shape.fUnreadInvTwoPi = 1.0f / (2.0f * PI);
+    pSys->shape.fUnreadHalf = 0.5f;
+    LLMath_AddScale(pCreate->pParams->vAcceleration, pCreate->pParams->vWindVelocity,
+                    pCreate->pParams->fDrag, pSys->shape.vTerminalVelocity);
+    LLMath_Scale(pSys->shape.fInvDrag, pSys->shape.vTerminalVelocity, pSys->shape.vTerminalVelocity);
+    pSys->shape.vTerminalVelocity[3] = 0.0f;
     pSys->shape.aSin[0] = 2.0f * PI;
     pSys->shape.aSin[1] = -(2.0f * PI) * (2.0f * PI) * (2.0f * PI) / 6.0f;
     pSys->shape.aSin[2] = (2.0f * PI) * (2.0f * PI) * (2.0f * PI) * (2.0f * PI) * (2.0f * PI) / 120.0f;
@@ -108,8 +110,8 @@ void fn_8009428C(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
 void fn_800944F8(SD_SShaderObject_Static* pObject) {
     ParticleSystem* pSys = pObject->pData;
 
-    if (lbl_802813A8->n14 > pSys->nFirst) {
-        lbl_802813A8->n14 = pSys->nFirst;
+    if (gpParticleBuffers->nNextParticle > pSys->nFirst) {
+        gpParticleBuffers->nNextParticle = pSys->nFirst;
     }
     Circular_MemFreeFunc(pSys);
 }
@@ -140,10 +142,12 @@ static inline f32 fn_80094534_Calc(f32 x, f32 y) {
     return x;
 }
 
-// Draws n particles as camera-facing quads. Each one's position runs from v0 along v60 with time,
-// plus its own velocity's difference from v60 eased out by 1 / (1 + f50 t)^4; it is skipped when
+// Draws n particles as camera-facing quads. Each one's position runs from v0 along vTerminalVelocity with
+// time,
+// plus its own velocity's difference from vTerminalVelocity eased out by 1 / (1 + fQuarterDrag t)^4; it is
+// skipped when
 // it ends up behind the camera. Its size, colour and alpha run linearly with time within limits,
-// and it spins by f18 + f1C t turns.
+// and it spins by fInitialAngle + fRotSpeed t turns.
 void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
                  u32 n) {
     // fake match: this declaration order (found by search) sets the float register allocation
@@ -176,48 +180,50 @@ void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, 
     m[2][2] = -1.0f;
     for (i = 0; i < n; i++) {
         t = *pTimes;
-        fEase = pShape->f50 * t + 1.0f;
+        fEase = pShape->fQuarterDrag * t + 1.0f;
         fEase = fEase * fEase;
         fEase = fEase * fEase;
         // fake match: fA holds each product and each base term, and the reciprocal is written in
         // every axis (computed once): this gives the original's operand order and registers
-        fA = pVerts->vC[0] * pShape->f54;
-        fDiff = fA - pShape->v60[0] * pShape->f54;
-        fA = pShape->v60[0] * t + pVerts->v0[0];
+        fA = pVerts->vVel[0] * pShape->fInvDrag;
+        fDiff = fA - pShape->vTerminalVelocity[0] * pShape->fInvDrag;
+        fA = pShape->vTerminalVelocity[0] * t + pVerts->vPos[0];
         v.x = fA + fDiff - (1.0f / fEase) * fDiff;
-        fA = pVerts->vC[1] * pShape->f54;
-        fDiff = fA - pShape->v60[1] * pShape->f54;
-        fA = pShape->v60[1] * t + pVerts->v0[1];
+        fA = pVerts->vVel[1] * pShape->fInvDrag;
+        fDiff = fA - pShape->vTerminalVelocity[1] * pShape->fInvDrag;
+        fA = pShape->vTerminalVelocity[1] * t + pVerts->vPos[1];
         v.y = fA + fDiff - (1.0f / fEase) * fDiff;
-        fA = pVerts->vC[2] * pShape->f54;
-        fDiff = fA - pShape->v60[2] * pShape->f54;
-        fA = pShape->v60[2] * t + pVerts->v0[2];
+        fA = pVerts->vVel[2] * pShape->fInvDrag;
+        fDiff = fA - pShape->vTerminalVelocity[2] * pShape->fInvDrag;
+        fA = pShape->vTerminalVelocity[2] * t + pVerts->vPos[2];
         v.z = fA + fDiff - (1.0f / fEase) * fDiff;
         LLMath_mat44fltMultiply(pMtx, &v, &v);
         if (v.z > 0.0f) {
-            fSize = pShape->f48 * t + pVerts->f20;
-            fSize = (fSize <= pShape->f4C) ? fSize : pShape->f4C;
-            fRed = fn_80094534_Calc(fn_80094534_Read(pShape->v10[0] * t + pShape->v0[0]),
-                                    pShape->v20[0]);
-            nRed = fn_80094534_Get(255.0f * ((fRed < pShape->v20[0]) ? pShape->v20[0]
-                                             : (fRed > pShape->v30[0]) ? pShape->v30[0] : fRed));
-            fGreen = fn_80094534_Calc(fn_80094534_Read(pShape->v10[1] * t + pShape->v0[1]),
-                                      pShape->v20[1]);
-            nGreen = fn_80094534_Get(255.0f * ((fGreen < pShape->v20[1]) ? pShape->v20[1]
-                                               : (fGreen > pShape->v30[1]) ? pShape->v30[1] : fGreen));
-            fBlue = fn_80094534_Calc(fn_80094534_Read(pShape->v10[2] * t + pShape->v0[2]),
-                                     pShape->v20[2]);
-            nBlue = fn_80094534_Get(255.0f * ((fBlue < pShape->v20[2]) ? pShape->v20[2]
-                                              : (fBlue > pShape->v30[2]) ? pShape->v30[2] : fBlue));
-            fAlpha = fn_80094534_Calc(fn_80094534_Read(pShape->v10[3] * t + pShape->v0[3]),
-                                      pShape->v20[3]);
-            uAlpha = 128.0f * ((fAlpha < pShape->v20[3]) ? pShape->v20[3]
-                               : (fAlpha > pShape->v30[3]) ? pShape->v30[3] : fAlpha);
-            fFade = 128.0f * (pShape->f44 * t + pShape->f40);
+            fSize = pShape->fSizeChangeRate * t + pVerts->fInitialSize;
+            fSize = (fSize <= pShape->fMaxSize) ? fSize : pShape->fMaxSize;
+            fRed = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[0] * t + pShape->vStartColor[0]),
+                                    pShape->vMinColor[0]);
+            nRed = fn_80094534_Get(255.0f * ((fRed < pShape->vMinColor[0]) ? pShape->vMinColor[0]
+                                             : (fRed > pShape->vMaxColor[0]) ? pShape->vMaxColor[0] : fRed));
+            fGreen = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[1] * t + pShape->vStartColor[1]),
+                                      pShape->vMinColor[1]);
+            nGreen = fn_80094534_Get(255.0f * ((fGreen < pShape->vMinColor[1]) ? pShape->vMinColor[1]
+                                               : (fGreen
+                                                  > pShape->vMaxColor[1]) ? pShape->vMaxColor[1] : fGreen));
+            fBlue = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[2] * t + pShape->vStartColor[2]),
+                                     pShape->vMinColor[2]);
+            nBlue = fn_80094534_Get(255.0f * ((fBlue < pShape->vMinColor[2]) ? pShape->vMinColor[2]
+                                              : (fBlue
+                                                 > pShape->vMaxColor[2]) ? pShape->vMaxColor[2] : fBlue));
+            fAlpha = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[3] * t + pShape->vStartColor[3]),
+                                      pShape->vMinColor[3]);
+            uAlpha = 128.0f * ((fAlpha < pShape->vMinColor[3]) ? pShape->vMinColor[3]
+                               : (fAlpha > pShape->vMaxColor[3]) ? pShape->vMaxColor[3] : fAlpha);
+            fFade = 128.0f * (pShape->fAlphaInRate * t + pShape->fAlphaIn0);
             if (uAlpha <= fFade) {
                 fFade = uAlpha;
             }
-            fAngle = pVerts->f1C * t + pVerts->f18;
+            fAngle = pVerts->fRotSpeed * t + pVerts->fInitialAngle;
             fAngle = fAngle / (2.0f * PI);
             fSin = sinf(fAngle);
             fCos = cosf(fAngle);
@@ -266,7 +272,7 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
     u32 n;
 
     pSys = pObject->pData;
-    nBuf = lbl_802813A8->b10;
+    nBuf = gpParticleBuffers->nDrawBuffer;
     nLive = pSys->anLive[nBuf];
     nStart = pSys->anStart[nBuf];
     if (nLive != 0) {
@@ -275,9 +281,9 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
         DS_vEnableZBufferUpdate(0);
         RenderState_SetDrawFlags(0x70);
         RenderState_SetBankTexture(pSys->pBank, pSys->pTex);
-        if (pSys->u18 & 0x80) {
+        if (pSys->uFlags & 0x80) {
             RenderState_SetBlendFactors(4, 1);
-        } else if (pSys->u18 & 0x100) {
+        } else if (pSys->uFlags & 0x100) {
             RenderState_SetBlendFactors(1, 1);
         } else {
             RenderState_SetBlendFactors(4, 5);
@@ -290,8 +296,8 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
         GXSetVtxDesc(11, 1);
         GXSetVtxDesc(13, 1);
         GXInvalidateVtxCache();
-        pVerts = (ParticleVertex*)lbl_802813A8->apBuffers[nBuf] + pSys->nFirst + nStart;
-        pAges = (f32*)lbl_802813A8->apBuffers[nBuf + 2] + pSys->nFirst + nStart;
+        pVerts = (ParticleVertex*)gpParticleBuffers->apBuffers[nBuf] + pSys->nFirst + nStart;
+        pAges = (f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst + nStart;
         n = pSys->nCount - nStart;
         // fake match: n compared through a dead 64-bit round trip (the low word is n itself); the
         // dead sign word, deleted after allocation, moves the first scheduling pass to the
@@ -302,8 +308,8 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
         fn_80094534(pCamera->viewMtx, &pSys->shape, pVerts, pAges, n);
         n = pSys->nCount - nStart;
         if (nLive > n) {
-            pVerts = (ParticleVertex*)lbl_802813A8->apBuffers[nBuf] + pSys->nFirst;
-            pAges = (f32*)lbl_802813A8->apBuffers[nBuf + 2] + pSys->nFirst;
+            pVerts = (ParticleVertex*)gpParticleBuffers->apBuffers[nBuf] + pSys->nFirst;
+            pAges = (f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst;
             fn_80094534(pCamera->viewMtx, &pSys->shape, pVerts, pAges, nLive - n);
         }
         DS_vEnableZBufferUpdate(1);
@@ -332,14 +338,14 @@ void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 
     nDead = 0;
     pSys = pObject->pData;
-    nBuf = 1 - lbl_802813A8->b10;
+    nBuf = 1 - gpParticleBuffers->nDrawBuffer;
     nStart = pSys->anStart[nBuf];
     nLive = pSys->anLive[nBuf];
     i = nStart;
     for (n = nLive; n != 0; n--) {
-        pAge = (f32*)lbl_802813A8->apBuffers[nBuf + 2] + pSys->nFirst + i;
+        pAge = (f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst + i;
         fAge = *pAge + pMsg->u.age.fStep;
-        if (fAge > pMsg->pParams->f4) {
+        if (fAge > pMsg->pParams->fLifetime) {
             nDead++;
         } else {
             *pAge = fAge;
@@ -361,11 +367,11 @@ void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
         nEnd -= pSys->nCount;
     }
     while (i != nEnd) {
-        pAge = (f32*)lbl_802813A8->apBuffers[nOther + 2] + pSys->nFirst + i;
-        *((f32*)lbl_802813A8->apBuffers[nBuf + 2] + pSys->nFirst + i) = *pAge + pMsg->u.age.fCarried;
+        pAge = (f32*)gpParticleBuffers->apBuffers[nOther + 2] + pSys->nFirst + i;
+        *((f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst + i) = *pAge + pMsg->u.age.fCarried;
         // Copies four slots from each particle's on; the next three are other particles'
-        pSrc = (ParticleVertex*)lbl_802813A8->apBuffers[nOther] + pSys->nFirst + i;
-        pDst = (ParticleVertex*)lbl_802813A8->apBuffers[nBuf] + pSys->nFirst + i;
+        pSrc = (ParticleVertex*)gpParticleBuffers->apBuffers[nOther] + pSys->nFirst + i;
+        pDst = (ParticleVertex*)gpParticleBuffers->apBuffers[nBuf] + pSys->nFirst + i;
         pDst[0] = pSrc[0];
         pDst[1] = pSrc[1];
         pDst[2] = pSrc[2];
@@ -382,7 +388,7 @@ void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 
 // Emits pMsg's particles after the live ones of the buffer not being drawn (at most as many as
 // fit, less one). Their ages run from fAgeSpread down; unless the settings' flag 0x1000 keeps a
-// slot whose f18 is not 1024, each gets a new position and velocity through the matrix.
+// slot whose fInitialAngle is not 1024, each gets a new position and velocity through the matrix.
 void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     u32 i;
     u32 nTotal;
@@ -394,7 +400,7 @@ void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     Vec4 v;
 
     pSys = pObject->pData;
-    nBuf = 1 - lbl_802813A8->b10;
+    nBuf = 1 - gpParticleBuffers->nDrawBuffer;
     nFree = pSys->nCount - pSys->anLive[nBuf];
     if (nFree <= 1 || pMsg->u.emit.nCount == 0) {
         return;
@@ -414,23 +420,24 @@ void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
         } else {
             fAge = 0.0f;
         }
-        *((f32*)lbl_802813A8->apBuffers[nBuf + 2] + pSys->nFirst + i) = fAge;
-        pVert = (ParticleVertex*)lbl_802813A8->apBuffers[nBuf] + pSys->nFirst + i;
-        if (!(pMsg->pParams->u58 & 0x1000) || pVert->f18 == 1024.0f) {
-            fn_80098CDC(pMsg->pParams, pVert->v0, pVert->vC, &pVert->f18, &pVert->f1C, &pVert->f20);
-            pVert->f20 *= 1.4142f;
-            v.x = pVert->v0[0];
-            v.y = pVert->v0[1];
-            v.z = pVert->v0[2];
+        *((f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst + i) = fAge;
+        pVert = (ParticleVertex*)gpParticleBuffers->apBuffers[nBuf] + pSys->nFirst + i;
+        if (!(pMsg->pParams->uFlags & 0x1000) || pVert->fInitialAngle == 1024.0f) {
+            fn_80098CDC(pMsg->pParams, pVert->vPos, pVert->vVel, &pVert->fInitialAngle, &pVert->fRotSpeed,
+                        &pVert->fInitialSize);
+            pVert->fInitialSize *= 1.4142f;
+            v.x = pVert->vPos[0];
+            v.y = pVert->vPos[1];
+            v.z = pVert->vPos[2];
             v.w = 1.0f;
             LLMath_mat44fltMultiply(pMsg->u.emit.pMtx, &v, &v);
-            Vec3Copy(&v.x, pVert->v0);
-            v.x = pVert->vC[0];
-            v.y = pVert->vC[1];
-            v.z = pVert->vC[2];
+            Vec3Copy(&v.x, pVert->vPos);
+            v.x = pVert->vVel[0];
+            v.y = pVert->vVel[1];
+            v.z = pVert->vVel[2];
             v.w = 1.0f;
             LLMath_mat44fltMultiply33(pMsg->u.emit.pMtx, &v.x, &v.x);
-            Vec3Copy(&v.x, pVert->vC);
+            Vec3Copy(&v.x, pVert->vVel);
             // the next three slots get copies of it
             Mem_cpy(pVert + 1, pVert, sizeof(ParticleVertex));
             Mem_cpy(pVert + 2, pVert, 2 * sizeof(ParticleVertex));
