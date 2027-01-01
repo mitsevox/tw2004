@@ -8,7 +8,7 @@
 // ends up and how far it went (GameMode22_ScoreShot, using the long-drive sounds of GameAudio's
 // Gaud_LongDriveUi_*); once every player has taken the same number of drives, at least the set
 // count, the highest score wins 5000 (a tie plays on). The long-drive records are kept per hole and
-// per variant (Session.aLongDriveRecords; GameMode22_GetHoleRecordIndex, GameMode22_GetVariant).
+// per variant (GAME_GLOBALS_t.aLongDriveRecords; GameMode22_GetHoleRecordIndex, GameMode22_GetVariant).
 
 #include "golfer.h"
 #include "ball.h"
@@ -200,7 +200,7 @@ void TrophyRoom_GetAwardEarnedText(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 char gGameMode22DrivesLeftText[16] = "D";
-GameMode22State gGameMode22 = {0, 5, 5, 0, {0, 0, 0}, 0.0f, 5, 120};
+GameMode22State gGameMode22 = {0, 5, PLAYER_NONE, 0, {0, 0, 0}, 0.0f, PLAYER_NONE, 120};
 s32 gGameMode22LengthCheckFrames = 15;
 
 u8 gGameMode22Reached1200[NUM_PLAYER_SLOTS];
@@ -274,9 +274,9 @@ static void GameMode22_Unused1F0(void) {
 }
 
 // Starts a long-drive event from the menus (FE_MessageTable.c GM_vStartEventCheckDisc, as
-// GameModeDriverRTE_StartEvent does for mode 24): every player on tee set 0, options.nFairwaySpeed
-// off, no winner (nWinner 5, bDecided 0), no longest drive yet (fLongestDrive 0, nLongestDriver 5),
-// and the 120-frame winner countdown (nWinnerFrames) reset.
+// GameModeDriverRTE_StartEvent does for mode 24): every player on tee set 0, slow
+// fairways, no winner (nWinner PLAYER_NONE, bDecided 0), no longest drive yet (fLongestDrive 0,
+// nLongestDriver PLAYER_NONE), and the 120-frame winner countdown (nWinnerFrames) reset.
 void GameMode22_StartEvent(void) {
     s32 i;
 
@@ -284,11 +284,11 @@ void GameMode22_StartEvent(void) {
     while (i < gSession.nNumPlayers) {
         gSession.nTeeSet[i++] = 0;
     }
-    gSession.options.nFairwaySpeed = 0;
-    gGameMode22.nWinner = 5;
+    gSession.options.nFairwaySpeed = FAIRWAY_SPEED_SLOW;
+    gGameMode22.nWinner = PLAYER_NONE;
     gGameMode22.bDecided = 0;
     gGameMode22.fLongestDrive = 0.0f;
-    gGameMode22.nLongestDriver = 5;
+    gGameMode22.nLongestDriver = PLAYER_NONE;
     gGameMode22.nWinnerFrames = 120;
 }
 
@@ -309,8 +309,8 @@ static void GameMode22_EndGame(void) {
 // 1) and the drives-left text (GameMode22_ShowDrivesLeft). Every 16 frames: the current player's
 // shot length (GameAnalysis_GetCurrentBallFlightDistance) sent as message 0x4D; while it is nonzero
 // and still changing, a long-drive UI sound plays (script 0, track 1; started once), and it stops
-// once the length stops changing. After a winner is decided (nWinner not 5), the winner countdown
-// nWinnerFrames runs down.
+// once the length stops changing. After a winner is decided (nWinner not PLAYER_NONE), the winner
+// countdown nWinnerFrames runs down.
 static void GameMode22_UpdateFrame(void) {
     s32 nLength;
 
@@ -341,7 +341,7 @@ static void GameMode22_UpdateFrame(void) {
         gGameMode22LastLength = nLength;
         gGameMode22LengthCheckFrames = 15;
     }
-    if (gGameMode22.nWinner != 5) {
+    if (gGameMode22.nWinner != PLAYER_NONE) {
         gGameMode22.nWinnerFrames--;
     }
 }
@@ -360,7 +360,7 @@ static s32 GameMode22_GoToPlayoff(void) {
 }
 
 // Who drives next (pfnGetHonors): player 0 until someone has driven (nDrivesTaken), then the next
-// player after the current one (gCurrentPlayer) that is not nPlayer; 5 when there is none.
+// player after the current one (gCurrentPlayer) that is not nPlayer; PLAYER_NONE when there is none.
 static s32 GameMode22_GetHonors(int nPlayer) {
     u8 bNone = 1;
     s32 nNext;
@@ -384,7 +384,7 @@ static s32 GameMode22_GetHonors(int nPlayer) {
             return nNext;
         }
     }
-    return 5;
+    return PLAYER_NONE;
 }
 
 // The hole is over (pfnHoleFinished) once a winner is decided (GameMode22_GameFinished) and the
@@ -428,7 +428,7 @@ static void GameMode22_DecideWinner(void) {
     Player* pPlayer;
     s32 n;
     s32 i;
-    s32 nWinner = 5;
+    s32 nWinner = PLAYER_NONE;
     s32 nBest = -0x7FFFFFFF - 1;
     u8 bTie = 0;
 
@@ -446,7 +446,7 @@ static void GameMode22_DecideWinner(void) {
         pScore = &pPlayer->nDriveScore;
         if (*pScore >= nBest) {
             bTie = 0;
-            if (nBest == *pScore && nWinner != 5) {
+            if (nBest == *pScore && nWinner != PLAYER_NONE) {
                 bTie = 1;
             }
             nWinner = i;
@@ -458,7 +458,7 @@ static void GameMode22_DecideWinner(void) {
     gGameMode22.nWinner = nWinner;
     gGameMode22.bDecided = 1;
     if (bTie) {
-        gGameMode22.nWinner = 5;
+        gGameMode22.nWinner = PLAYER_NONE;
         gGameMode22.bDecided = 0;
         if (gGameMode22.nVariant == 1) {
             for (i = 0; n-- > 0; i++) {
@@ -621,7 +621,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
     if (nPoints > 0) {
         if (nLength > gGameMode22.fLongestDrive) {
             if (gGameMode22.fLongestDrive != 0.0f) {
-                if (nPlayer != gGameMode22.nLongestDriver && gGameMode22.nLongestDriver != 5) {
+                if (nPlayer != gGameMode22.nLongestDriver && gGameMode22.nLongestDriver != PLAYER_NONE) {
                     GameMsg_Send2Ints(0x4C, nLength, nPlayer);
                     ADD_MSG(0xB);
                     if (nPlayer == 0) {
@@ -693,7 +693,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
     }
 
     GameMode22_DecideWinner();
-    if (gGameMode22.nWinner != 5) {
+    if (gGameMode22.nWinner != PLAYER_NONE) {
         nMsgs = 0;
         if (nPlayer > 1) {
             if (nPlayer == gGameMode22.nWinner) {
@@ -709,7 +709,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
             GameMode26_StartComment(1, 0);
         }
     }
-    if (nMsgs > 0 && gGameMode22.nWinner == 5) {
+    if (nMsgs > 0 && gGameMode22.nWinner == PLAYER_NONE) {
         GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], 0);
     }
 }
@@ -721,16 +721,17 @@ static void GameMode22_HoleStart(void) {
 }
 
 // The hole restarts (pfnRestartHole): every player's contest values cleared, and no winner (nWinner
-// 5, bDecided 0).
+// PLAYER_NONE, bDecided 0).
 static void GameMode22_RestartHole(void) {
     GameMode22_ClearPlayerStats();
-    gGameMode22.nWinner = 5;
+    gGameMode22.nWinner = PLAYER_NONE;
     gGameMode22.bDecided = 0;
 }
 
 // Every player's contest values cleared: drives, fair drives, longest drive, score (nDriveScore),
 // average, total and the counts per kind (0xEA0..0xEDC; vBestDrivePos stays), each score sent to
-// the scoreboard (message 0x42); no current player (5); then GameMode22_AfterClearStats (empty).
+// the scoreboard (message 0x42); no current player (PLAYER_NONE); then GameMode22_AfterClearStats
+// (empty).
 static void GameMode22_ClearPlayerStats(void) {
     s32 i;
 
@@ -749,7 +750,7 @@ static void GameMode22_ClearPlayerStats(void) {
         PLAYER(i)->nPenaltyDrives = 0;
         GUI_UpdateLongDriveScore(i, PLAYER(i)->nDriveScore, 0, 0, 0, 0, 0, 0.0f);
     }
-    gCurrentPlayer = 5;
+    gCurrentPlayer = PLAYER_NONE;
     GameMode22_AfterClearStats();
 }
 
@@ -779,8 +780,8 @@ s32 GameMode22_GetVariant(void) {
     return gGameMode22.nVariant;
 }
 
-// Whether a winner is decided (bDecided); the winner (nWinner, 5 none) into *pnWinner when pnWinner
-// is not NULL.
+// Whether a winner is decided (bDecided); the winner (nWinner, PLAYER_NONE for none) into *pnWinner
+// when pnWinner is not NULL.
 static u8 GameMode22_GetWinner(s32* pnWinner) {
     if (pnWinner != NULL) {
         *pnWinner = gGameMode22.nWinner;
@@ -796,7 +797,7 @@ u8 GameMode22_IsActive(void) {
 // Whether a winner is decided and the 120-frame winner countdown (nWinnerFrames) is still running;
 // the post-shot UI keeps animating meanwhile (GUI_IsPostShotUIAnimating).
 u8 GameMode22_IsShowingWinner(void) {
-    if (gGameMode22.nWinner != 5 && gGameMode22.nWinnerFrames > 0) {
+    if (gGameMode22.nWinner != PLAYER_NONE && gGameMode22.nWinnerFrames > 0) {
         return 1;
     }
     return 0;
@@ -809,8 +810,8 @@ static void GameMode22_ShowDrivesLeft(int nPlayer) {
     GUI_SendLongDriveText(gGameMode22DrivesLeftText);
 }
 
-// The long-drive record slot (Session.aLongDriveRecords's first index) of hole number nHole: holes 6, 7, 5, 3
-// and 4 are slots 0 to 4; any other hole slot 0.
+// The long-drive record slot (GAME_GLOBALS_t.aLongDriveRecords's first index) of hole number nHole:
+// holes 6, 7, 5, 3 and 4 are slots 0 to 4; any other hole slot 0.
 s32 GameMode22_GetHoleRecordIndex(s32 nHole) {
     switch (nHole) {
     case 6:

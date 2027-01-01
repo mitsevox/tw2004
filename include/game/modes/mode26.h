@@ -8,8 +8,8 @@
 #include "platform.h"
 
 extern s32 gGameMode26TargetScore;        // the score that wins (GameMode26_SetTargetScore sets it)
-extern s32 gGameMode26Winner;             // the player who reached it (5 = nobody yet)
-extern s32 gGameMode26LongestPlayer;      // the player with the longest scoring shot (5 = nobody yet)
+extern s32 gGameMode26Winner;             // the player who reached it (PLAYER_NONE: nobody yet)
+extern s32 gGameMode26LongestPlayer;      // the player with the longest scoring shot (PLAYER_NONE: none yet)
 extern s32 gGameMode26WinnerCountdown;    // counts down every frame once there is a winner, from 120
 extern s32 gGameMode26LengthCheckFrames;  // frames to GameMode26_UpdateFrame's next length check (from 15)
 extern s32 gGameMode26LastLength[2];      // per player: the shot length at the last check

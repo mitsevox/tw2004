@@ -191,7 +191,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
     if (gPlayers[nPlayer].pChar->nMorphTargetState == CHARMORPH_NONE) {
         CharacterState_SetMorphState(gPlayers[nPlayer].pChar, CHARMORPH_RANDOM_0);
     }
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     SW_vClearBoosts(nPlayer);
     BreakLine_Reset(gPlayers[nPlayer].nView[0]);
     GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
@@ -391,7 +391,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
     gPlayers[nPlayer].ball.nState       = 0;
     GameEffects_ResetGameEffectSettings();
     SW_vInitSwing(nPlayer);
-    gPlayers[nPlayer].swing.tcsInitialized = 1;
+    gPlayers[nPlayer].tcsInitialized = 1;
     TARGET_ResetMomentums(nPlayer);
     if (gpGame->bAIPreshotSetup != 0) {
         TARGET_SetupTarget(nPlayer);
@@ -486,9 +486,9 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
     STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
     SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
-    if (gPlayers[nPlayer].swing.tcsInitialized == 0) {
+    if (gPlayers[nPlayer].tcsInitialized == 0) {
         SW_vInitSwing(nPlayer);
-        gPlayers[nPlayer].swing.tcsInitialized = 1;
+        gPlayers[nPlayer].tcsInitialized = 1;
     }
     nView = gPlayers[nPlayer].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0xC, nPlayer, nView);
@@ -650,8 +650,8 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
 }
 
 static void STATEFUNC_SwingExit(int nPlayer) {
-    if (gPlayers[nPlayer].swing.tcsInitialized != 0) {
-        gPlayers[nPlayer].swing.tcsInitialized = 0;
+    if (gPlayers[nPlayer].tcsInitialized != 0) {
+        gPlayers[nPlayer].tcsInitialized = 0;
     }
 }
 
@@ -939,7 +939,7 @@ static void STATEFUNC_GreenExit(int nPlayer) {
 // kept in ballBefore as nobody's ball - the ghost that draws the preview. Everything the
 // player had (shot block, ball, controller) is put back afterwards.
 static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
-    u8    shotSaved[0x5C];
+    u8    shotSaved[PLAYER_SPAN_SIZE(nClub, savedShotType)];
     Ball  ballSaved;
     Ball* pBall;
     u8*   pShot;
@@ -948,7 +948,7 @@ static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 5, nPlayer,
                                    gPlayers[nPlayer].nView[0]);
     pShot =(u8*)&gPlayers[nPlayer].nClub;
-    Mem_cpy(shotSaved, pShot, 0x5C);   // the shot block, nClub..unk3AD
+    Mem_cpy(shotSaved, pShot, PLAYER_SPAN_SIZE(nClub, savedShotType));
     Caddie_ApplyTip(nPlayer);
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&ballSaved, pBall, sizeof(Ball));
@@ -959,7 +959,7 @@ static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     Mem_cpy(&gPlayers[nPlayer].ballBefore, pBall, sizeof(Ball));
     gPlayers[nPlayer].ballBefore.nPlayer = -1;
     Mem_cpy(pBall, &ballSaved, sizeof(Ball));
-    Mem_cpy(pShot, shotSaved, 0x5C);
+    Mem_cpy(pShot, shotSaved, PLAYER_SPAN_SIZE(nClub, savedShotType));
     REPLAY_Save(nPlayer);
     GUI_ToggleUI(nPlayer, 0);
 }
@@ -1320,7 +1320,7 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
     Emotion_UpdatePlayerEmotion(nPlayer);
     SitDev_QueueEvent(nPlayer, 0, 0x21);
     lbl_80281E12 = 1;
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         fn_8006AAB4(nPlayer, 2);
     }
 }
@@ -1797,7 +1797,7 @@ static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     for (k = 0; k < 2; k++) {
         ViewController_SetActivePlayerNumber(gPlayers[nPlayer].nView[k], nPlayer);
     }
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     GM_MovePlayerToBall(nPlayer);
     Shot_Plan(nPlayer, 1);
     Character_PrepareForRendering(nPlayer);
@@ -1879,7 +1879,7 @@ static void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
     }
     GolfCamera_SetCameraMatrixMode(0);
     GUI_ToggleUI(nPlayer, 0);
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     GameEffects_Pause(1);
 }
 
@@ -1978,7 +1978,7 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
             ViewController_GetIndexedViewController(gPlayers[nPlayer].nView[0])->bFlagOut = 0;
         }
     }
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 8, nPlayer,
                                    gPlayers[nPlayer].nView[0]);
     LLMath_CopyVec(gPlayers[nPlayer].vBall, fTmp);

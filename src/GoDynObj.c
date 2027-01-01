@@ -92,8 +92,8 @@ static void DynObj_LoadBallLogos(TStreamData* pObject) {
 
     pBank = TX_spDownloadData(pObject, NULL, -2);
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
-            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aProfile[i].nBallLogo]);
+        if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
+            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aCharacterStyles[i].nBallLogo]);
             SKA_PackName(&uSlot, gGolfBallLogoSlotNames[i]);
             TG_iFindTextureGroupAndTexture(uSlot, &pSlotBank, &pSlot);
             nLogo = TX_uiFindTextureIndexFromID(pBank, uLogo);
@@ -294,7 +294,7 @@ void DynObj_RenderDynamicObjects(int nView) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_Flush();
@@ -395,7 +395,7 @@ void DynObj_RenderBalls(int nView) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_Flush();
@@ -609,7 +609,7 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
         if (!DynObj_bDrawBall(i)) {
             continue;
         }
-        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
+        if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
             pLogoA = gpDynObjState->apBallLogoModel[i];
             pLogoB = gpDynObjState->apBallLogoSideModel[i];
         } else {

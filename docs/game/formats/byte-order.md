@@ -49,7 +49,7 @@ Objects delivered by UStream
 | `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `AnimLib`, `ClipRecord` and `Clip` are then read in place, their offsets turned into 32-bit pointers. |
 | `BNK ` | ClipBank_OnLoaded | skalib.c | swapped later | the handler only stashes the file; `ClipBank_Install` > `ClipBank_Load` swaps it (`ClipBank_SwapHeader`, SKA_SwapClip per clip); yes: `ClipBank` is used in place, its clip offsets turned into 32-bit pointers. |
 | `stat` | Golfer_OnStatsLoaded | Code8002DB80.c | swapped: Golfer_TableByteSwap > BYTESWAP_SWAPDATA | yes: copied over `gGolferTable[34]` (`GolferRecord`); only 0x98..0x140 of each record is swapped, in 8-byte units; the u32 at 0x90 is not. A |
-| `rcrd` | Session_OnRecordsLoaded | Code8002DB80.c | none seen | yes: copied straight over `gSession.aCourseRecord`, big-endian |
+| `rcrd` | RECORDS_LoadFromStream | globals.c | none seen | yes: copied straight over `gSession.aCourseRecord`, big-endian |
 | `ter ` | Ter_HoleDataLoadCallback | GoTerrain.c | none seen | asm |
 | `tgd ` | Ter_CourseLoadCallback | GoTerrain.c | none seen | yes: the course's collision data; `Ter_InitTGD` (Ter_InitTGD, GoTerrainCollision.c) lays `TGD_TerrainInfo` (ball.h) over it and turns its offsets into pointers in place (`TER_RELOCATE`, 32-bit); `TGD_Cell`, `TGD_PolygonReference`, `TGD_ObjectInstanceInfo` and the vertex list are read in place |
 | `tLOD` | Ter_LODLoadCallback | GoTerrain.c | none seen | asm |
@@ -66,7 +66,7 @@ Objects delivered by UStream
 | `DATS`, `TXFS`, `FONS`, `GRPS`, `MPCS` | UI_StreamLoadFile, UI_StreamLoadTextures, UI_StreamLoadFonts, UI_StreamLoadPictures (two tags) | uiLoadFile.c | none seen | asm |
 | `MCI `, `MCB ` | fn_8009EB30, fn_8009EB38 | MC_Gc.c | none seen | the handlers only keep the object |
 | `eagm` | fn_800A1D4C | MC.c | none seen | asm |
-| `sfxd` | fn_800A29B4 | asm | none seen | asm |
+| `sfxd` | PsMgr_LoadTextureNamesCallback | PsMgr.c | none | plain text: the particle textures' names |
 | `LEGL` | Startup_LoadLegalPicture | startUp.c | none seen | asm |
 | `TEO ` | FETEO_LoadDatfromStream | sweep | none seen | asm (a second `TEO ` handler) |
 | `BALF` | FEObj_LoadBallTexfromStream | sweep | none seen | asm |

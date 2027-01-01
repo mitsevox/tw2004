@@ -1,20 +1,24 @@
-// uiEATrax.c: the EA Trax music display: the 'TRAX' and 'TRXT' stream objects (the song list and the
-// EA Trax logo) and, for 240 frames after a song starts, its names in a box that slides in from the
-// left and fades out.
+// uiEATrax.c: the EA Trax music display. It loads the song list and the EA Trax logo (the 'TRAX' and
+// 'TRXT' stream objects) and, when a song starts, shows its artist, title and album for a while in a box
+// that slides in from the left and fades out.
 
 #include "engine.h"
 #include "golfer.h"
 #include "terrain.h"
-#include "platform.h"
 #include "frontend/fe.h"
 #include "trax.h"
 
-TraxTrack gEATraxSongs[TRAX_NUM_TRACKS];        // the song list ('TRAX')
-TraxState gEATraxDisplay;                       // the song display now
+// How long a song is shown, in frames: the whole time, sliding in at its start, fading out at its end.
+#define TRAX_SHOW_FRAMES  240
+#define TRAX_SLIDE_FRAMES 30
+#define TRAX_FADE_FRAMES  15
+
+TraxTrack gEATraxSongs[TRAX_NUM_TRACKS];
+TraxState gEATraxDisplay;
 
 static u8 UI_EATraxIsLogoLoaded(void);
-static void UI_vEATraxLoadfromStream(TStreamData* pObject);
-static void UI_vEATraxLoadLogoFromStream(TStreamData* pObject);
+static void UI_vEATraxLoadfromStream(TStreamData* pStream);
+static void UI_vEATraxLoadLogoFromStream(TStreamData* pStream);
 static f32 UI_EATraxGetBoxHeight(void);
 static f32 UI_EATraxGetBoxWidth(void);
 static f32 UI_EATraxGetBoxTop(void);
@@ -24,8 +28,7 @@ static void UI_EATraxDrawSongNames(void);
 static f32 UI_EATraxGetTextOffsetY(void);
 static f32 UI_EATraxGetTextOffsetX(void);
 
-// Reset the EA Trax song display: hidden, song 0, no logo (-1), font 2 in game type 10, else 1.
-// uiProcessInterface.c calls it when it resets the UI.
+// Starts with no song shown and no logo, and picks the font: the menus have their own.
 void UI_EATraxReset(void) {
     gEATraxDisplay.bShow = 0;
     gEATraxDisplay.nFrames = 0;
@@ -38,8 +41,6 @@ void UI_EATraxReset(void) {
     gEATraxDisplay.nFont = 1;
 }
 
-// Free the EA Trax logo's texture slot, if it is loaded (uiProcessInterface.c calls it as the UI
-// closes).
 void UI_EATraxFreeLogo(void) {
     if (UI_EATraxIsLogoLoaded()) {
         TG_vFreeTextureGroupID(gEATraxDisplay.nLogo);
@@ -47,12 +48,10 @@ void UI_EATraxFreeLogo(void) {
     gEATraxDisplay.nLogo = -1;
 }
 
-// Whether the EA Trax logo is loaded (its texture slot, gEATraxDisplay.nLogo, is not -1).
 static u8 UI_EATraxIsLogoLoaded(void) {
-    return ((u32)((-1 - gEATraxDisplay.nLogo) | (gEATraxDisplay.nLogo + 1)) >> 31);
+    return gEATraxDisplay.nLogo != -1;
 }
 
-// Register the loaders of the 'TRAX' (the song list) and 'TRXT' (the EA Trax logo) stream objects.
 void UI_vEATraxRegisterStreamClients(void) {
     Stream_RegisterLoadChunkCallback('TRAX', UI_vEATraxLoadfromStream);
     Stream_RegisterLoadChunkCallback('TRXT', UI_vEATraxLoadLogoFromStream);
@@ -63,26 +62,23 @@ void UI_vEATraxUnRegisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('TRXT');
 }
 
-// The 'TRAX' stream object's loader: copy its song list into gEATraxSongs (19 songs), then free the
-// object.
-static void UI_vEATraxLoadfromStream(TStreamData* pObject) {
-    Mem_cpy(gEATraxSongs, pObject->pData, sizeof(gEATraxSongs));
-    Circular_MemFreeFunc(pObject);
+// The 'TRAX' loader: keeps a copy of the song list.
+static void UI_vEATraxLoadfromStream(TStreamData* pStream) {
+    Mem_cpy(gEATraxSongs, pStream->pData, sizeof(gEATraxSongs));
+    Circular_MemFreeFunc(pStream);
 }
 
-// The 'TRXT' stream object's loader: load its texture bank (the EA Trax logo) into a texture slot
-// (gEATraxDisplay.nLogo), then free the object.
-static void UI_vEATraxLoadLogoFromStream(TStreamData* pObject) {
-    gEATraxDisplay.nLogo = fn_800107C0(pObject, NULL, 0);
-    Circular_MemFreeFunc(pObject);
+// The 'TRXT' loader: the EA Trax logo's texture bank.
+static void UI_vEATraxLoadLogoFromStream(TStreamData* pStream) {
+    gEATraxDisplay.nLogo = TG_iAddTextureGroupFromStreamData(pStream, NULL, 0);
+    Circular_MemFreeFunc(pStream);
 }
 
-// Draw the EA Trax song display (gomainloop.c, each frame), unless the screen is fading to black or
-// this is the demo set-up (SESSION_DEMO_SETUP): for 240 frames after a song starts, a box that
-// slides in from the left and fades out at the end (the EA Trax logo when it is loaded, else plain
-// light grey), with the song's names in it; then the display stops.
+// Draws the song display and counts its frames: the box (the EA Trax logo when it is loaded, else plain
+// light gray) with the song's names in it, until its time is up. It waits while the screen fades to
+// black, and never shows in the demo set-up.
 void UI_EATraxDraw(void) {
-    f32 vColour[4];
+    f32 vColor[4];
     f32 aXY[8];
     f32 aUV[8];
     TexBank* pBank;
@@ -91,12 +87,12 @@ void UI_EATraxDraw(void) {
     if (gUIState.bFadeToBlack || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         return;
     }
-    if (gEATraxDisplay.bShow && gEATraxDisplay.nFrames < 240) {
+    if (gEATraxDisplay.bShow && gEATraxDisplay.nFrames < TRAX_SHOW_FRAMES) {
         if (UI_EATraxIsLogoLoaded()) {
-            pBank = fn_800106C4(gEATraxDisplay.nLogo);
+            pBank = TG_spGetTextureGroup(gEATraxDisplay.nLogo);
             pTex = UI_GetTexBankFirstTexture(pBank);
         }
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         RenderView_SetUseCurrentMatrices(0);
@@ -109,21 +105,21 @@ void UI_EATraxDraw(void) {
         }
         RenderState_Flush();
         if (UI_EATraxIsLogoLoaded()) {
-            vColour[0] = 0.5f;
-            vColour[1] = 0.5f;
-            vColour[2] = 0.5f;
-            vColour[3] = UI_EATraxFadeAlpha(0.5f);
+            vColor[0] = 0.5f;
+            vColor[1] = 0.5f;
+            vColor[2] = 0.5f;
+            vColor[3] = UI_EATraxFadeAlpha(0.5f);
         } else {
-            vColour[0] = 0.9f;
-            vColour[1] = 0.9f;
-            vColour[2] = 0.9f;
-            vColour[3] = UI_EATraxFadeAlpha(0.15f);
+            vColor[0] = 0.9f;
+            vColor[1] = 0.9f;
+            vColor[2] = 0.9f;
+            vColor[3] = UI_EATraxFadeAlpha(0.15f);
         }
-        RenderView_SetColor(vColour);
-        RenderView_MakeQuad(aXY, aUV, UI_EATraxGetBoxLeft(), UI_EATraxGetBoxTop(), UI_EATraxGetBoxLeft()
-                            + UI_EATraxGetBoxWidth(),
-                    UI_EATraxGetBoxTop() + UI_EATraxGetBoxHeight());
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, 0, aUV, 2);
+        RenderView_SetColor(vColor);
+        RenderView_MakeQuad(aXY, aUV, UI_EATraxGetBoxLeft(), UI_EATraxGetBoxTop(),
+                            UI_EATraxGetBoxLeft() + UI_EATraxGetBoxWidth(),
+                            UI_EATraxGetBoxTop() + UI_EATraxGetBoxHeight());
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, NULL, aUV, 2);
         UI_EATraxDrawSongNames();
         gEATraxDisplay.nFrames++;
         return;
@@ -132,7 +128,7 @@ void UI_EATraxDraw(void) {
     gEATraxDisplay.nFrames = 0;
 }
 
-// The box's height: 0.13, with or without the logo.
+// The box's place and size are fractions of the screen. It is the same height with and without the logo.
 static f32 UI_EATraxGetBoxHeight(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.13f;
@@ -140,7 +136,6 @@ static f32 UI_EATraxGetBoxHeight(void) {
     return 0.13f;
 }
 
-// The box's width: 0.4 with the logo, else 0.3.
 static f32 UI_EATraxGetBoxWidth(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.4f;
@@ -148,7 +143,6 @@ static f32 UI_EATraxGetBoxWidth(void) {
     return 0.3f;
 }
 
-// The box's top: 0.79 with the logo, else 0.83.
 static f32 UI_EATraxGetBoxTop(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.79f;
@@ -156,54 +150,54 @@ static f32 UI_EATraxGetBoxTop(void) {
     return 0.83f;
 }
 
-// The box's left edge: it slides in from minus its width to 0.02 over the first 30 frames.
+// The box starts just off the screen, its own width to the left, and slides in to its place.
 static f32 UI_EATraxGetBoxLeft(void) {
     if (UI_EATraxIsLogoLoaded()) {
-        if (gEATraxDisplay.nFrames <= 30) {
-            return (0.02f - -0.4f) * (gEATraxDisplay.nFrames / 30.0f) + -0.4f;
+        if (gEATraxDisplay.nFrames <= TRAX_SLIDE_FRAMES) {
+            return (0.02f - -0.4f) * (gEATraxDisplay.nFrames / (f32)TRAX_SLIDE_FRAMES) + -0.4f;
         }
         return 0.02f;
     }
-    if (gEATraxDisplay.nFrames <= 30) {
-        return (0.02f - -0.3f) * (gEATraxDisplay.nFrames / 30.0f) + -0.3f;
+    if (gEATraxDisplay.nFrames <= TRAX_SLIDE_FRAMES) {
+        return (0.02f - -0.3f) * (gEATraxDisplay.nFrames / (f32)TRAX_SLIDE_FRAMES) + -0.3f;
     }
     return 0.02f;
 }
 
-// fAlpha, faded out over the display's last 15 frames.
+// fAlpha, faded out as the display's time runs out.
 static f32 UI_EATraxFadeAlpha(f32 fAlpha) {
-    int nLeft = 240 - gEATraxDisplay.nFrames;
+    int nFramesLeft = TRAX_SHOW_FRAMES - gEATraxDisplay.nFrames;
 
-    if (nLeft <= 15) {
-        fAlpha *= nLeft / 15.0f;
+    if (nFramesLeft <= TRAX_FADE_FRAMES) {
+        fAlpha *= nFramesLeft / (f32)TRAX_FADE_FRAMES;
     }
     return fAlpha;
 }
 
-// The song's three lines (gEATraxSongs[nTrack]: szArtist, the song's name in quotes, szAlbum), one under
-// the other in the box, drawn at once in black at the box's alpha in font nFont.
+// Writes the artist, the title in quotes and the album under each other in the box, in black. The text
+// color goes back to white after it.
 static void UI_EATraxDrawSongNames(void) {
-    f32 vColour[4] = {0.0f, 0.0f, 0.0f, 0.5f};
+    f32 vColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     s8 nTrack = gEATraxDisplay.nTrack;
-    char szSong[0xA0];
+    char szQuotedTitle[0xA0];
 
-    vColour[3] = UI_EATraxFadeAlpha(0.5f);
+    vColor[3] = UI_EATraxFadeAlpha(0.5f);
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
-    fn_80012B9C(0.8f, 0.8f);
-    FO_vSetCurrentColorRGB(vColour);
+    FO_vSetCurrentScaleFactor(0.8f, 0.8f);
+    FO_vSetCurrentColorRGB(vColor);
     UFont_SetFont(gEATraxDisplay.nFont);
     UFont_DrawString(gEATraxSongs[nTrack].szArtist, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
-                UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY());
-    sprintf(szSong, "\"%s\"", gEATraxSongs[nTrack].szSong);
-    UFont_DrawString(szSong, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
-                0.029f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
+                     UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY());
+    sprintf(szQuotedTitle, "\"%s\"", gEATraxSongs[nTrack].szTitle);
+    UFont_DrawString(szQuotedTitle, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
+                     0.029f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
     UFont_DrawString(gEATraxSongs[nTrack].szAlbum, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
-                0.058f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
+                     0.058f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
     FO_vSetCurrentAddMode(FO_ADD_QUEUED);
-    FO_vSetCurrentColor(11);
+    FO_vSetCurrentColor(FO_COLOR_WHITE);
 }
 
-// The text's offset down from the box's top: 0.025.
+// The first line's place down from the box's top, the same with and without the logo.
 static f32 UI_EATraxGetTextOffsetY(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.025f;
@@ -211,8 +205,7 @@ static f32 UI_EATraxGetTextOffsetY(void) {
     return 0.025f;
 }
 
-// The text's offset right from the box's left: 0.1 with the logo (the text goes past it), else
-// 0.02.
+// The text's place right from the box's left: farther in when the box has the logo.
 static f32 UI_EATraxGetTextOffsetX(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.1f;
@@ -220,15 +213,14 @@ static f32 UI_EATraxGetTextOffsetX(void) {
     return 0.02f;
 }
 
-// Show song nTrack's names from the start (bShow 1), or stop showing them (0). GameAudio.c
-// Gaud_StartMusic shows the song it starts; LLVideo.c stops it before a movie.
+// Shows song nTrack's names from the start as it begins to play, or hides the display (bShow 0) before
+// a movie.
 void UI_EATraxShowSong(int bShow, s8 nTrack) {
     gEATraxDisplay.bShow = bShow;
     gEATraxDisplay.nTrack = nTrack;
     gEATraxDisplay.nFrames = 0;
 }
 
-// LLDisp_Gc.c's Displ_DisableInterrupts and Displ_RestoreInterrupts count how deep interrupts are
-// turned off through the pointer.
+// How many Displ_DisableInterrupts calls are open (LLDisp_Gc.c).
 s32 gInterruptsOffDepth;
 s32* gpInterruptsOffDepth = &gInterruptsOffDepth;

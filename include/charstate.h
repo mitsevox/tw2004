@@ -724,7 +724,7 @@ void  LI_LoadLightGroup(struct LightGroup* pGroup);     // the group's lights be
 
 // SKN_DrawCharacter's uFlags.
 #define SKIN_DRAW_SHADOW       2        // only the "shadow" parts
-#define SKIN_DRAW_LIGHT_SET_3  4        // lit by light set 3, not by set 0 and the course's lighting
+#define SKIN_DRAW_LIGHT_SET_3  4        // lit by LF_ENV_DEFAULT, not by the course's lighting
 
 // SKN_DrawBoneTri's triangles: per view a mesh object and three vertices' positions, texture
 // coordinates, colors and indices.

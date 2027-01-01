@@ -8,6 +8,7 @@
 #include "gx.h"
 
 #define OBFDATA_NUM_FRAMES 5    // the most position arrays (frames) a container holds
+#define OBFDATA_MAX_CHUNKS 15   // how many chunks an SD_SContainerData_OBFData_Init has room for
 
 // What a chunk's array holds (OBFChunk.nKind).
 enum {
@@ -27,22 +28,21 @@ typedef struct OBFChunk {
     u8   aData[1];              // 0x8  nElements * nElementSize bytes
 } OBFChunk;
 
-// What a container is made from: its chunks.
+// What a container is made from (SD_vContainer_OBFData_Init's pInitData): its chunks.
 typedef struct SD_SContainerData_OBFData_Init {
     s32  nChunks;               // 0x0
-    OBFChunk* apChunks[1];      // 0x4  nChunks of them
+    OBFChunk* apChunks[OBFDATA_MAX_CHUNKS]; // 0x4  nChunks of them
 } SD_SContainerData_OBFData_Init;
 
 // A container's arrays, each NULL when its file has none, and their lengths.
 typedef struct SD_SContainerData_OBFData {
-    f32* apPos[OBFDATA_NUM_FRAMES]; // 0x00  the positions (three f32s a vertex), one array a frame;
-                                //       ShaderCmds.nFrame picks the one drawn
-    s16* pTexCoords;            // 0x14  the texture coordinates (two s16s a vertex)
-    GXColor* pColors;          // 0x18
-    f32* pNormals;              // 0x1C  (three f32s a vertex)
+    f32* apPos[OBFDATA_NUM_FRAMES]; // 0x00  the positions (three f32s each), one array a frame
+    s16* pTexCoords;            // 0x14  the texture coordinates (two s16s each)
+    GXColor* pColors;           // 0x18
+    f32* pNormals;              // 0x1C  (three f32s each)
     u16  aPosCounts[OBFDATA_NUM_FRAMES]; // 0x20
     u16  nTexCoords;            // 0x2A
-    u16  nColors;              // 0x2C
+    u16  nColors;               // 0x2C
     u16  nNormals;              // 0x2E
 } SD_SContainerData_OBFData;
 LAYOUT_ASSERT(SD_SContainerData_OBFData, 0x30);

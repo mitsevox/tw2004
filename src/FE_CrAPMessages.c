@@ -555,10 +555,10 @@ void GM_vSelectLogo(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetCurrentLogoNumber(pArgs[0].i);
 }
 
-// Menu message 490: the logo editor edits a square logo (pArgs[0] 0) or a rectangular one (anything
-// else). Only the editor's shape; GM_vSetLogoShape also sets the logo's.
+// Menu message 490: the logo editor edits a square logo (pArgs[0] LOGO_SQUARE) or a rectangular one
+// (anything else). Only the editor's shape; GM_vSetLogoShape also sets the logo's.
 void GM_vSetLogoEditorShape(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 0) {
+    if (pArgs[0].i == LOGO_SQUARE) {
         FE_LogoDesign_SetCurrentLogoMode(LOGO_SQUARE);
         return;
     }
@@ -940,7 +940,7 @@ void GM_vCRAPCreatingLogo(MsgArg* pArgs, MsgArg* pResult) {
         sprintf(szName, "MyLogo %d", nLogo + 1);
         strcpy(gpFEProfile->logoCopy.szName, szName);
         gpFEProfile->logoCopy.bSaved = 0;
-        gpFEProfile->logoCopy.nShape = 0;
+        gpFEProfile->logoCopy.nShape = LOGO_SQUARE;
         memset(gpFEProfile->logoCopy.aPixels, 0x1C, sizeof(gpFEProfile->logoCopy.aPixels));
     }
     gpFEProfile->bEditingCopy = 1;

@@ -354,7 +354,8 @@ The fixes that come up most often. Each points to its full entry below.
   to every single-use mask in Swing.c (States 04/05/08/09/10 exact, 06/12/14/22 closer).
 - **[verified] Statement order among plain stores matters**: `a[i] = 1; x = 0; y = 0;` and
   `x = 0; a[i] = 1; y = 0;` give different register use (GUI_PostShotUIStart). And a call made for an
-  argument that was never used (`GUI_ClearShownTips(lbl)` vs `GUI_ClearShownTips()`) changes the code.
+  argument that was never used (`GUI_ClearSpecialHUDCounters(lbl)` vs
+  `GUI_ClearSpecialHUDCounters()`) changes the code.
 - **[verified] Chained assignment stores backwards.** `a[0] = a[1] = a[2] = 0` stores 2, 1, 0;
   the original wrote four statements in order.
 - **[verified] ...but a chain gets its zero register first.** A run of zero stores whose only
@@ -487,9 +488,9 @@ The fixes that come up most often. Each points to its full entry below.
   unsized array, other counter types) walks one pointer instead. Found with ten-line test
   functions: `GM_RestartHole` exact, `GM_ClearDataForNewGame` 85 -> 98%, `GM_GolferConcede_Hole`
   85 -> 99.6%. Not every player loop uses it (`GM_CheckForAIConcede` got worse).
-- **[verified] The PLAYER(i) byte-offset form also applies to plain arrays**: EA's loops over
-  `lbl_8020315C[i]` next to `gPlayers[i]` index both by byte offset
-  (`*(u32*)((u8*)arr + i * sizeof(u32))`); `arr[i]` walks a pointer (GameModeBattle 800C).
+- **[verified] An unsigned index gives a plain array the PLAYER(i) byte offset**: in a loop next to
+  `PLAYER(i)`, `arr[(u32)i]` indexes by byte offset where `arr[i]` walks a pointer, so
+  `*(u32*)((u8*)arr + i * sizeof(u32))` is not needed (GameMode_Battle.c, the two club-setup loops).
 - **[verified] `addi r0, rOff, 0x1E4; lwzx r0, rBase, r0`** (the field offset added to the player
   offset, then an indexed load from a base that already holds `gPlayers + h*4`) comes from an
   unsigned player index: `gPlayers[(u32)i].nModePoints[h]` (GameModeMatch `fn_800E9F90`, found by
@@ -575,10 +576,10 @@ The fixes that come up most often. Each points to its full entry below.
   to `int` or `u8` - those are no-ops the front end drops - and every GC/2.x version behaves the
   same. A cast to `u32`/`s32` on one operand of `n = n + x` also blocks the fold, which is how the
   rule was found: `s32` is `long` in `game_types.h`.) The same choice decides loop hoisting: in
-  Stableford's `fn_800FE8A8`, `int nPar` had `nPar + 2` hoisted into its own saved register before
-  the player loop (one saved register more than the original); `s32 nPar` keeps the `addi` in the
-  loop body. All 8 `int`/`s32` combinations of the other locals with `s32 nPar` are exact, all 7
-  with `int nPar` stay at 75.4%. The `long j` counter in GameMode13 `GameModeSkillZoneTimed_CheckShotAwards` is the same rule.
+  `GameModeStableford_EndHole`, `int par` had `par + 2` hoisted into its own saved register before
+  the player loop (one saved register more than the original); `s32 par` keeps the `addi` in the
+  loop body. All 8 `int`/`s32` combinations of the other locals with `s32 par` are exact, all 7
+  with `int par` stay at 75.4%. The `long j` counter in GameMode13 `GameModeSkillZoneTimed_CheckShotAwards` is the same rule.
 - **[verified] What else forces an in-place `+= const`:** the post-add value flowing into a phi
   with another definition of the same variable - a loop that decrements it, or a redefinition in
   one branch plus a use after the join. Even a *dead* decrement inside a later loop does it (the
@@ -595,12 +596,12 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Array index cast to `u32` moves the hoisting.** In the GameMode2 (Skins) honors
   loop (`fn_800F8278`), `gPlayers[(u32)i].field[h]` is what gives the original's base + h*4
   hoisted out of the loop; the plain `int` index computes it differently. The same `(u32)` index
-  matched in GameModeMatch.c and in Stableford `fn_800FE8A8`: it is EA's habit (likely from a
+  matched in GameMode_Match.c and in `GameModeStableford_EndHole`: it is EA's habit (likely from a
   macro of theirs), so it is written without a fake-match comment.
 - **[verified] Writing a float's bits through a union drops an earlier dead store; a pointer cast
   (`*(u32*)&f = ...`) keeps it.** urandom Misc_RandFuncf 88.2 -> 100.
 - **[verified] `(old & 0xFFFFFF) | (v << 24)` gives `slwi` + `rlwimi` into old; the other operand order
-  inserts v the other way** (Code8009B340 FadeGlow_Update 96.7 -> 100). A bitfield store gives `stb` instead.
+  inserts v the other way** (SFXGlow SFXGlow_Update 96.7 -> 100). A bitfield store gives `stb` instead.
 - **[verified] Test one flag bit as `(u & bit) >> n`, not `(u >> n) & 1`** (same `extrwi`, different
   epilogue order; FE_MessageTable GM_vMCIsCardPresent 99.3 -> 100).
 - **[verified] `(uptr)` casts give the same code as `(u32)` for address arithmetic**: use them, they are
@@ -703,7 +704,7 @@ The fixes that come up most often. Each points to its full entry below.
   shows no mask (Stream_Progress: callers FEgolferanim FE_StreamFunc_SkinUpdate 97.0 -> 100). The callee's own score
   does not decide it; the callers do.
 - **[verified] A call made in every branch of an if-chain is one call after it**, with the arguments
-  picked per branch (GoFog FG_vBlendFogForCamera 91.3 -> 98.75). `(f32)sqrt(...)` must be cast before
+  picked per branch (GoFog FG_BlendFogForCamera 91.3 -> 98.75). `(f32)sqrt(...)` must be cast before
   multiplying by a float constant, or the multiply is done in double.
 - **[verified] `li r3/r4` missing before a call is not a missing argument**: CW reuses a still-live
   argument register (char Character_SetClubsAndClothes).
@@ -714,7 +715,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
   fn_80129F98 94.4 -> 100, fn_8012A050 90.2 -> 100, fn_80128580 83.8 -> 100).
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
-  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, Code800BA940 BallGlow_Draw). Check before
+  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, BallGlow BallGlow_Draw). Check before
   adding parameters.
 - **[verified] A caller's `extsb` on a result means the callee returns `s8`** (Caddie_GetTip); a `u16`
   parameter fed `(s16)(s8)f()` gives `extsb; clrlwi 16`.
@@ -901,7 +902,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] An inline helper that reads a global itself, rather than being passed it,
   changes register choice** (GameMode11 `Lessons_Update`'s hint helper).
 - **[verified] An inline helper that takes a value by pointer changes register choice.** The
-  GetHonors sort append matched only as `static inline void AddIfScore(s32* aList, int* pnCount,
+  GetHonors sort append matched only as `static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount,
   ...) { if (...) { aList[*pnCount] = nPlayer; (*pnCount)++; } }` (Stableford `fn_800FE3FC`,
   Stroke `fn_800FF894`, 99.6% -> 100). GameMode12's used-up check likewise needed `s32* pPoints`
   copied into a local inside the helper. By value, or a plain append helper, stays at 99.6%.
@@ -1117,10 +1118,10 @@ The fixes that come up most often. Each points to its full entry below.
   - **A unit whose `.sdata2` constants come out in the wrong order** (every function exact, DOL fails) had a
     function EA's linker stripped. Put an unused `static <Unit>_StrippedFn` that uses the out-of-order
     constants, in EA's order, just before their first user; check with `objdump -s -j .sdata2`. `x * 1.0f`
-    is folded away and emits nothing; `x + 1.0f` works. Linked this way: Code8009B340, ScreenClear,
+    is folded away and emits nothing; `x + 1.0f` works. Linked this way: SFXGlow, ScreenClear,
     GoCamCont, GoCamera, GoLighting, CharAnim. Inlining the callee is not the cause.
   - A string literal lands in `.sdata` where its function is compiled: data defined before that function
-    comes first (GoObjShadow). `.sbss` definitions go in reverse address order.
+    comes first (GoBallShadow). `.sbss` definitions go in reverse address order.
   - A redundant `(T*)a - (T*)b` size in a `memset` is not folded to a constant and breaks the link; use a
     sum of `sizeof`s (`offsetof` is not on the game include path).
 - **[verified] Link: `.sbss` defined last-first also flips chained assignments.** With the globals in
@@ -1232,7 +1233,7 @@ Which lever first, by symptom (each has its entry below):
   `fn_8016B0F8(pStudio, (s64)*pData, (s64)nArgs, pArgs)` lifts pStudio, uScreen and p from 27 to
   29 neighbours, so they leave the graph in the second sweep and take r31/r30/r29 (rasim replay).
   The deletion rule is "not live out of the block": a srawi whose register
-  is dead at the block's end also goes (BFX_vRender: r0 before a call), and inside a loop a dead
+  is dead at the block's end also goes (the fake version of BFX_vRender: r0 before a call), and inside a loop a dead
   srawi is never deleted (GameMode22 GameMode22_DecideWinner lab tests).
 - **[verified, fake-match class] An index written as a signed 64-bit product adds an early
   instruction that leaves no trace.** `(u8*)p + (s32)n * (s64)sizeof(T)` in place of `&p[n]`
@@ -1296,7 +1297,10 @@ Which lever first, by symptom (each has its entry below):
   `srawi(a | b)` keeps both a and b live, and both go after allocation. Fake-match form (low word
   = pPos, logic unchanged): `pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(V) >> 32 |
   (u64)(u32)(P)) << 32));`. goballfx BFX_vRender 16 -> 0 aligned with three such statements
-  (placed early in block order so they issue before the UV add), 97.80 -> 100.
+  (placed early in block order so they issue before the UV add), 97.80 -> 100. The real form needed
+  none: each array indexed by the player at every use (no `pPos` local) and the four vertex colors
+  set in a `for (i = 0; i < 4; i++)` loop, which the compiler unrolls. Written out four times, the
+  same stores are 18 instructions off: try the loop before a trick.
 - **[verified, fake-match class] A 64-bit OR high word keeps a value live ACROSS blocks and leaves
   no code.** The backend has no dead-code pass for non-copies: the high word of a 64-bit op whose
   low word is used survives to allocation, and the post-RA peephole deletes it outside loops.
@@ -1371,8 +1375,8 @@ Which lever first, by symptom (each has its entry below):
   into temps (uiProcessInterface UI_ReadControllers: `pPressed = &n38; pButtons = (u32*)(void*)pPressed;
   *pButtons = 0;`, 99.94 -> 100).
 - **[verified] Frontend CSE temps are numbered in order of each expression's SECOND occurrence**
-  (the first one only records it): add a late extra use to get a late-coloured temp (goballfx
-  BFX_vRender, the third dead statement).
+  (the first one only records it): add a late extra use to get a late-coloured temp (as the
+  fake version of goballfx BFX_vRender did).
 - **[verified] A one-element local array (`f32 fR[1]`) is scalarized into a frontend temp numbered
   in order of first use**; a dead store (`fR[0] = 0`, removed) counts as a first use. That puts
   locals among the temps: uiArc UIArc_Draw, every saved FPR EA's (98.08 -> 98.26, labelled).
@@ -1636,7 +1640,7 @@ are for code built with GCC 2.95 at -O0 (SN ProDG), kept for reference.
 - The five ProDG builds in the compiler pack (3.5 - 3.9.3, all GCC 2.95.x) produce identical
   output for unoptimized code; the version cannot be identified from `-O0` functions.
 - **[verified] A near-100 function whose only difference is a branch target can be a real behaviour bug**
-  in our C (PsMgr fn_800A27FC: two calls outside their block; SitDevFile SitDev_SuppressAction: wrong `&&`/`||`
+  in our C (PsMgr_ScaleHoleLights: two calls outside their block; SitDevFile SitDev_SuppressAction: wrong `&&`/`||`
   grouping). Check branch-only mismatches before calling them register noise.
 - Other compiler versions (GC 2.0, 2.0p1, 2.6, 2.7, 1.3.2) gave output identical to 2.5 on 18 near-miss
   functions tried today: not a lever for these.

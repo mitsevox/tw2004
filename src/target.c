@@ -154,7 +154,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     aShadowQuad[3][0] = -fShadow;
     aShadowQuad[3][1] = 0.0f;
     aShadowQuad[3][2] = fShadow;
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vPos);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vPos);
     if (gPlayers[nPlayer].BPtargetFlags & BPTARGET_ON_CUP) {
         aShadowQuad[0][1] -= 1.0f / 9.0f;
         aShadowQuad[1][1] -= 1.0f / 9.0f;
@@ -312,7 +312,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();
 
-    nX = 512.0f * fX;
+    nX = SCREEN_WIDTH * fX;
     nY = 416.0f * fY;
     if (nY > 285) {
         nY = 285;

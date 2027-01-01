@@ -8,17 +8,24 @@
 #include "game_types.h"
 #include "platform.h"
 #include "gx.h"
+#include "frontend/uistudio.h"
 
-// An entry of a table in the UI file's second list; uFlags says what it is. In the color table (0x10,
-// UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For 1, a texture,
-// UI_ResolveFileEntries points pResource at the texture; for 2, a picture, at its record in the picture list
-// (a UIPictureData), and pColorOrPict is the picture once decoded (an LLPict, Code80090940.c).
+// An entry of a table in the UI file's second list; uFlags says what it is. For a color (the color
+// table, UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For a texture
+// UI_ResolveFileEntries points pResource at the texture; for a picture, at its record in the picture list
+// (a UIPictureData), and pColorOrPict is the picture once decoded (an LLPict, uiPicture.c).
 typedef struct UIFileEntry {
-    u32  uFlags;                // 0x0
+    u32  uFlags;                // 0x0  UIFILEENTRY_*
     void* pResource;            // 0x4
     u8*  pColorOrPict;          // 0x8
     char szName[4];             // 0xC  its name (UI_GetTextureBankIndex reads it)
 } UIFileEntry;
+
+// UIFileEntry.uFlags
+#define UIFILEENTRY_TEXTURE      0x1
+#define UIFILEENTRY_PICTURE      0x2
+#define UIFILEENTRY_COLOR        0x10   // in the color table
+#define UIFILEENTRY_FREE_PICTURE 0x10   // on a picture: free it at the end of the frame (uiPicture.c)
 
 // A picture entry's record in the picture list (UIFileEntry.pResource): uSize bytes of a picture file at
 // aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
@@ -28,10 +35,11 @@ typedef struct UIPictureData {
     u8   aData[1];              // 0x20  uSize of them
 } UIPictureData;
 
-typedef struct UIColorTable {
-    s32  nCount;                // 0x0  read as an s16
+// One table of the UI file's second list: the color table, a table of textures or pictures.
+typedef struct UIFileTable {
+    s32  nCount;                // 0x0
     UIFileEntry* apEntries[1];  // 0x4  nCount of them
-} UIColorTable;
+} UIFileTable;
 
 // A pair in the UI file's first list. UI_ResLoad hands pScreenData to the studio.
 typedef struct UIFilePair {
@@ -47,7 +55,7 @@ typedef struct UIFilePairs {
 // The UI file's second list: its tables, one of them the colour table (UI_FindColorTable).
 typedef struct UIFileTables {
     s32  nCount;                // 0x0
-    UIColorTable* apTables[1];  // 0x4  nCount of them
+    UIFileTable* apTables[1];   // 0x4  nCount of them
 } UIFileTables;
 
 // The menu UI's file (the 'DATS' object uiLoadFile.c keeps). Its lists hold offsets from the
@@ -59,8 +67,8 @@ typedef struct UIFile {
 } UIFile;
 
 // The picture list at FrontEnd.pPictureList ('GRPS' / 'MPCS', UI_GetPictureList): a count, then pointers to
-// records (UIPictureData) that each start with a name; UI_ResolveFileEntries gives a UI file entry
-// of kind 2 the record of its name.
+// records (UIPictureData) that each start with a name; UI_ResolveFileEntries gives a UI file's
+// picture entry the record of its name.
 typedef struct UINamedList {
     u32   nCount;               // 0x0
     char* apNames[1];           // 0x4  nCount of them
@@ -73,7 +81,7 @@ typedef struct FrontEnd {
     UINamedList* pPictureList;  // 0xC  the picture list (UI_GetPictureList); uiLoadFile.c
                                 //      frees it (UI_FreeMenuPictures)
     u32*  pFonts;               // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
-    UIColorTable* pColorTable;  // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
+    UIFileTable* pColorTable;   // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
     f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
 } FrontEnd;
 
@@ -205,12 +213,10 @@ typedef struct UIText {
 // UI_RunGameMessage): each runs the handler for message nMsg of its table.
 void FE_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // the menus (FE_MessageTable.c)
 void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // a round (GameUICommands.c)
-void Startup_RunGameMessage(int nCmd, MsgArg* pArgs, MsgArg* pResult);    // start-up (Code800B1D3C.c)
+void Startup_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // start-up (StartupMessages.c)
 void Startup_InitGameMessages(void);
 
-extern MsgHandler gStartupMessageHandlers[30];     // start-up's handlers (Startup_InitGameMessages fills
-                                                   // 0..22)
-void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c; start-up's command 22 too
+void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c; start-up's message 22 too
 
 // The round's handlers (GameUICommands.c): IG_InitGameMessages fills the table. Entries 0 and 119 stay
 // empty.
@@ -231,52 +237,44 @@ extern u8 gbPausedWithoutScoreCard;         // set by the pause handler (GameUIC
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed
                                       // tests it
 
-// Four floats a UI element passes down its transform stack, copied as one struct; uiProcessPolygon.c's
-// UIPoly_Draw scales its quad's colours by them / 511.
-typedef struct UIColorScale {
-    f32 a[4];
-} UIColorScale;
-
-// One level of the menu UI's transform stack (uiTransform.c). A pushed element's transform is
-// multiplied into the matrix; the other fields keep running totals of what was applied.
+// One level of the menu UI's transform stack (uiTransform.c): the transform of a control and of all the
+// controls it is in.
 typedef struct UITransform {
     f32      m[4][4];           // 0x00  row 3 is the translation
-    UIColorScale colorScale;    // 0x40  copied from the element (UITransformDesc.colorScale)
-    f32      vColorAdd[3];      // 0x50  the element's vColorAdd[0..2] / 511
-    f32      fAlphaAdd;         // 0x5C  sum of the elements' vColorAdd[3] / 511
-    f32      fAngle;            // 0x60  sum of the third rotations, radians
-    f32      fPivotX;           // 0x64  sum of the pivots' x
-    f32      fPivotY;           // 0x68  sum of the pivots' y
-    f32      fScaleX;           // 0x6C  product of the scales' x
-    f32      fScaleY;           // 0x70  product of the scales' y
-    f32      fUnreadMoveX;      // 0x74  sum of the moves' x
-    f32      fUnreadMoveY;      // 0x78  sum of the moves' y
+    UISColorVectorT colorScale; // 0x40  the color multiplier of the innermost control
+    f32      vColorAdd[3];      // 0x50  red, green and blue to add, of the innermost control
+    f32      fAlphaAdd;         // 0x5C  alpha to add: the controls' sum
+    f32      fAngle;            // 0x60  the turn about z, radians: the controls' sum
+    f32      fPivotX;           // 0x64  } the pivots' sum
+    f32      fPivotY;           // 0x68  }
+    f32      fScaleX;           // 0x6C  } the scales' product
+    f32      fScaleY;           // 0x70  }
+    f32      fUnreadMoveX;      // 0x74  } the moves' sum
+    f32      fUnreadMoveY;      // 0x78  }
 } UITransform;
 LAYOUT_ASSERT(UITransform, 0x7C);
 
-// The stack itself: UITransform_Init allocates it (0x3E4 bytes: eight levels), UITransform_Shutdown frees it.
+#define UITRANSFORM_MAX_LEVELS 8
+
 typedef struct UITransformStack {
     s32         nTop;           // 0x0  the current level
-    UITransform aLevel[8];      // 0x4
+    UITransform aLevels[UITRANSFORM_MAX_LEVELS];    // 0x4  level 0 is under every control
 } UITransformStack;
 LAYOUT_ASSERT(UITransformStack, 0x3E4);
 
-// A UI element's transform, as pushed onto the stack (UITransform_HandleOp, op 1): moved, then rotated and
-// scaled about a pivot.
-typedef struct UITransformDesc {
-    f32      vMove[3];          // 0x00
-    f32      vPivot[3];         // 0x0C  moved to before rotating and scaling, and back after
-    f32      vRotate[3];        // 0x18  degrees, one per axis
-    f32      vScale[3];         // 0x24
-    s32      nUnread;           // 0x30  cleared by op 3
-    UIColorScale colorScale;    // 0x34  copied to UITransform.colorScale
-    f32      vColorAdd[4];      // 0x44  divided by 511 when pushed
-} UITransformDesc;
+// The perspective view the menu UI is drawn in.
+typedef struct UIViewParams {
+    f32 fFieldOfView;           // 0x0  radians
+    f32 fTanHalfFieldOfView;    // 0x4
+    f32 fDistance;              // 0x8  from the eye to the screen, in the UI's units
+} UIViewParams;
+LAYOUT_ASSERT(UIViewParams, 0xC);
 
-UITransform* UITransform_GetCurrent(void);         // the current level (uiTransform.c)
-void UITransform_HandleOp(int nOp, UITransformDesc* p);  // uiTransform.c: the studio's transform callback
-void UITransform_Init(void);                         // uiTransform.c: allocate the stack
-f32* UITransform_GetViewParams(void);
+// uiTransform.c
+UITransform* UITransform_GetCurrent(void);
+void UITransform_ProcessActionCallback(UISTransformAction action, UISTransformT* pTransform);
+void UITransform_Init(void);
+UIViewParams* UITransform_GetViewParams(void);
 void UITransform_Shutdown(void);
 
 // The studio's message handlers the front end registers (uiProcessInterface.c UI_OpenInterface).
@@ -302,9 +300,10 @@ int UI_GetTextureBankIndex(const char* szName);
 void UI_SetControllerEnabled(s32 n, s32 b);
 void UI_RefreshFileEntries(void);
 
-// Code80090940.c: the picture entries' pictures (the polygon element, uiProcessPolygon.c).
-UIFileEntry* UI_DecodeEntryPicture(int nEntry);   // make entry nEntry's picture
-void UI_MarkEntryPictureForFree(int nEntry);           // mark entry nEntry (flag 0x10) to be freed
+// uiPicture.c: the pictures in the UI file's picture table; nEntry is an entry of it.
+UIFileEntry* UI_DecodeEntryPicture(int nEntry);
+void UI_MarkEntryPictureForFree(int nEntry);
 void UI_FreeMarkedEntryPictures(void);
+void UI_FreeAllEntryPictures(void);
 
 #endif

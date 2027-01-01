@@ -260,7 +260,7 @@ int EXPERT_ChooseClub(int nPlayer, int type, f32 distance, u8 longest) {
     f32 closest;
     f32 check;
 
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)
         && gPlayers[nPlayer].ball.nLie == LIE_TEE_e) {
         return CLUB_DRIVER3_e;
     }

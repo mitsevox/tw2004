@@ -128,7 +128,7 @@ void REPLAY_Play(int nPlayer) {
         gPlayers[nPlayer].replayFlags = oldReplayFlags;
         gPlayers[nPlayer].timedReactionDist = oldReactionDist;
         gPlayers[nPlayer].replayFlags |= REPLAYFLAG_REPLAYING;
-        gPlayers[nPlayer].swing.tcsInitialized = 0;
+        gPlayers[nPlayer].tcsInitialized = 0;
         Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(SaveRecords));
         Mem_cpy(&gpSaveData[nPlayer], &gpReplayBuffer->profile, sizeof(SaveProfile));
         gNumRecordMessages = gpReplayBuffer->nNumRecordMessages;
@@ -172,7 +172,7 @@ void REPLAY_Restore(int nPlayer) {
         gNumQueue9Messages = gpReplayBuffer->nNumQueue9Messages;
         gNumEventWonMessages = gpReplayBuffer->nNumEventWonMessages;
         gNumLadderMessages = gpReplayBuffer->nNumLadderMessages;
-        gPlayers[nPlayer].swing.tcsInitialized = 0;
+        gPlayers[nPlayer].tcsInitialized = 0;
         Ter_StopCrowdAnimation(1);
     }
 }

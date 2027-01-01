@@ -292,7 +292,7 @@ s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
 }
 
 // MC_BlocksNeededForSave's count for the game's save, plus the EA Sports Bio's (fn_801255C4).
-s32 fn_8009D390(s32 nPort, s32 nSlot) {
+s32 MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot) {
     s32 aPos[2];
     s32 nCount = 0;
     aPos[0] = nPort;
@@ -303,8 +303,9 @@ s32 fn_8009D390(s32 nPort, s32 nSlot) {
 }
 
 // How many new files a save of the game needs: 1 when the save file or its backup is not on the
-// card yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
-s32 fn_8009D3DC(s32 nPort, s32 nSlot) {
+// card yet or there is no card, else 0 (also 0 when the card cannot be read). Mounts the card for
+// the look if needed.
+s32 MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot) {
     u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     if (nPort == -1 && nSlot == -1) return 1;

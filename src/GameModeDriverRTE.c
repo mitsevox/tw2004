@@ -115,7 +115,7 @@ void GameModeDriverRTE_StartEvent(void) {
     gRTESavedOptionC = gSession.options.nWeather;
     gRTESavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_CALM;
     gRTEEventRunning = 1;
     if (gRTEs.aEvent[gRTESelectedEvent].bOff == 0) {
         if (gRTEs.aEvent[gRTESelectedEvent].nChallenge != 0) {

@@ -36,7 +36,7 @@ void AI_TargetsClear(void) {
 }
 
 // After a hole loads: nothing to do.
-void AI_TargetsInitForHole(void) {
+void AI_InitForHole(void) {
     AI_TargetsInitForHole_Empty();
 }
 
@@ -118,7 +118,7 @@ void AICore_SetTarget(int nPlayer, f32* target) {
         }
     }
     gPlayers[nPlayer].bounceDistance = gPlayers[nPlayer].fDistance;
-    LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTargetCopy);
+    LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].bouncePos);
 }
 
 // Turns the aim by fAngle radians (positive is left), keeping the target's distance.

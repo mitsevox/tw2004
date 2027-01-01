@@ -635,11 +635,12 @@ static void EVENT_BallPredictionDone(int nPlayer, int nEvent, void* pData, int n
 }
 
 // Event 61 (GameEffects.c: a GameBreaker starts): its audio (Gaud_InitGameBreaker, kind 0), and for
-// any reason but 0 (GameEffects_GetCurrentTriggerType) the caddie tip 15 + that reason (GUI_QueueTip).
+// any reason but 0 (GameEffects_GetCurrentTriggerType) the special HUD entry for that
+// reason (GUI_TriggerSpecialHUD).
 static void EVENT_ScriptedGameBreakerStarted(int nPlayer, int nEvent, void* pData, int nArg) {
     Gaud_InitGameBreaker(nPlayer, 0);
     if (GameEffects_GetCurrentTriggerType()) {
-        GUI_QueueTip((u8)(GameEffects_GetCurrentTriggerType() + 15));
+        GUI_TriggerSpecialHUD((u8)(GameEffects_GetCurrentTriggerType() + GUI_SPUD_GAMEBREAKER));
     }
 }
 

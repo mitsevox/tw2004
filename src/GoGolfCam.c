@@ -155,7 +155,7 @@ void GolfCamera_InitZoomToAimCamera(View* pView, int nPlayer) {
     f32* pSub;
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vAim);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
     Ter_GetEnclosingGroundHeight(Ter_GetTGD(), pCam, &fLow, &fHigh);
     if (fLow < -60000.0f) {
         if (!(fHigh < -60000.0f)) {
@@ -242,7 +242,7 @@ void GolfCamera_ProcessZoomToAimCamera(View* pView, int nPlayer) {
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
     Vec3Copy(pCam, vOld);
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vTarget);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
     bMirror = GolfCamera_ZoomCamGetStartAndEndVecs(pView, nPlayer, pCam, vAim, vGoal);
     pCourse = Ter_GetTGD();
     fBase = gpCamTuning->fZoomToAimSpeed;
@@ -406,7 +406,7 @@ void GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer) {
     pSub = CameraController_GetCameraLookPoint(pView);
     pCourse = Ter_GetTGD();
     if (pCourse != NULL) {
-        LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vAim);
+        LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
         Ter_GetEnclosingGroundData(Ter_GetTGD(), pCam, &fLow, &pSurfaceLow, vNormalLow, &fHigh,
                                    &pSurfaceHigh, vNormalHigh);
         if (fLow < -60000.0f) {
@@ -515,7 +515,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(View* pView, int nPlayer) {
     pSub = CameraController_GetCameraLookPoint(pView);
     bArrived = 0;
     if (gSession.nPaused == 0) {
-        LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vTarget);
+        LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
         Vec3Copy(pCam, vOld);
         GolfCamera_ZoomCamGetStartAndEndVecs(pView, nPlayer, pCam, vAim, vGoal);
         pCourse = Ter_GetTGD();
@@ -2705,7 +2705,7 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pS
     TNetwork* pNet;
     bMoved = 0;
     Ter_GetTGD();
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vTarget);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
     pBall = gPlayers[nPlayer].vBall;
     GolfCam_Vec3Sub(vTarget, pBall, vDir);
     vDir[1] = 0.0f;
@@ -3722,7 +3722,7 @@ u8 GolfCamera_IsPostShotCamFinalCutDone(View* pView) {
 }
 
 // Pick the swing camera kind (View.nSpecialSwingType; 0 none) for the shot about to be hit
-// (STATEFUNC_SwingUpdate). In the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18): player 0
+// (STATEFUNC_SwingUpdate). In the demo of Pebble Beach's 18th (SESSION_DEMO_STAGED): player 0
 // gets kind 2 and player 1 kind 11 on the tee, any other shot none. Otherwise none in split screen,
 // in a replay, with gpGame->bAllowSpecialSwings clear, off the tee with a long club (over 8), from
 // lies 6..8, for any shot but a full swing, or for a CPU player not on the default swing camera
@@ -3739,7 +3739,7 @@ void GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer) {
     f32* pCam;
     f32 fPower;
     pCam = CameraController_GetCameraOrigin(pView);
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         if (nPlayer == 0 && gPlayers[nPlayer].ball.nLie == 0) {
             pView->nSpecialSwingType = 2;
             SW_KillVibration(nPlayer);

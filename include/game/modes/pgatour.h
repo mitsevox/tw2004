@@ -26,8 +26,8 @@ typedef struct Tournament {
 // One round of a tournament's format (0xC bytes).
 typedef struct TourRound {
     s32  nCourse;               // 0x0
-    s32  nPinSet;               // 0x4  1-based: the pin position every hole uses (Session.nPinSet)
-    s32  nGreenSpeed;           // 0x8  replaces GameOptions.nGreenSpeed for the round
+    s32  nPinSet;               // 0x4  1-based: the pin position every hole uses (GAME_GLOBALS_t.nPinSet)
+    s32  nGreenSpeed;           // 0x8  replaces GAME_OPTIONS_t.nGreenSpeed for the round
                                 //      (GameModeDriverPGATour_SetTournament)
 } TourRound;
 
@@ -35,7 +35,7 @@ typedef struct TourRound {
 typedef struct TourEvent {
     s32  nRounds;               // 0x00
     TourRound aRound[4];        // 0x04
-    s32  nTeeSet;               // 0x34  every player's tee set (Session.nTeeSet)
+    s32  nTeeSet;               // 0x34  every player's tee set (GAME_GLOBALS_t.nTeeSet)
     u8   unk38[8];
     s16  aFieldLowScore[10];    // 0x40  per bracket (GameModeDriverPGATour_GetCurrentBracket): the
                                 //       simulated field's lowest four-round score, over par

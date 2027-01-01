@@ -95,14 +95,14 @@ static u8 CTIP_CheckSandLieTrigger(int nPlayer) {
 
 // The target is more than 17 feet below the ball.
 static u8 CTIP_CheckDownhillLieTrigger(int nPlayer) {
-    f32 elevft = 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]);
+    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]);
 
     return elevft < -17.0f;
 }
 
 // The target is more than 17 feet above the ball.
 static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
-    f32 elevft = 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]);
+    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]);
 
     return elevft > 17.0f;
 }
@@ -188,7 +188,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return;
     }
-    if (!gSession.options.aOnOffOptions[GAMEOPTIONS_CADDIE_TIPS]) {
+    if (!gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {
         return;
     }
     if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {

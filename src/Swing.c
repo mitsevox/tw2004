@@ -987,12 +987,12 @@ void SW_vUIRender2D(int nPlayer) {
     }
 }
 
-// Each frame (gomainloop), draw the club's trail when the swing aid option is on
-// (GAMEOPTIONS_SWING_AID): during the backswing (animation 6, texture "clubback") or downswing (7,
-// "clubdown"), with at least two recorded positions and the clip result not 2, a ribbon from the
-// grip through the recorded club-head positions (SW_vUIUpdateBlurBuffer) in the trail colour,
-// fading along its length, blended and without depth writes. A CPU's trail is drawn only in lessons
-// 8 and 9 of the lessons mode (11).
+// Each frame (gomainloop), draw the club's trail when the trail option is on (session option
+// OPTION_SWING_TRAIL): during the backswing (animation 6, texture "clubback") or downswing (7, "clubdown"),
+// with at least two recorded positions and the clip result not 2, a ribbon from the grip through
+// the recorded club-head positions (SW_vUIUpdateBlurBuffer) in the trail colour, fading along its
+// length, blended and without depth writes. A CPU's trail is drawn only in lessons 8 and 9 of the
+// lessons mode (11).
 void SW_vUIRender3D(int nPlayer) {
     u16             idx[26];
     DynRenderFill   mesh;
@@ -1025,7 +1025,7 @@ void SW_vUIRender3D(int nPlayer) {
     {
         if ((pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) &&
             Character_GetClipResult(pObj) != CLIP_OUT_OF_VIEW &&
-            pSw->nNumInBlurQueue >= 2 && gSession.options.aOnOffOptions[GAMEOPTIONS_SWING_AID] != 0) {
+            pSw->nNumInBlurQueue >= 2 && gSession.options.aOptionFlags[OPTION_SWING_TRAIL] != 0) {
             LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], vGrip);
             nBlue = 255.0f * pSw->fBlueColor;
             nRed = 255.0f * pSw->fRedColor;
@@ -1075,7 +1075,7 @@ void SW_vUIRender3D(int nPlayer) {
             mesh.pDraws    = &draw;
             mesh.pIndices  = idx;
             mesh.pPos      = gpSwing->pTrailVertices[nView];
-            mesh.pColour   = gpSwing->pTrailColors[nView];
+            mesh.pColor    = gpSwing->pTrailColors[nView];
             mesh.pTexCoord = gpSwing->pTrailTexCoords[nView];
             SD_FillShaderObject(&gpSwing->mesh[nView], &mesh, 1);
             SD_DrawShaderObject(&gpSwing->mesh[nView]);
@@ -1150,8 +1150,7 @@ void SW_vImpact(int nPlayer) {
     p = &gPlayers[nPlayer];
     if (GM_GetModeType() == GM_Replay_mode) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        // all but the last 4 of the swing data's 0x634 bytes
-        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
+        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, sizeof(gPlayers[0].swing));
     } else if (gSession.bReplay == 0) {
         Luck_TakePerfectShot(nPlayer);
         REPLAY_Save(nPlayer);
@@ -1346,7 +1345,7 @@ f32 SW_vGetShotPower(int nPlayer) {
 
 // The clubface direction at impact (Player.clubDirection), a unit vector in pOut: x sideways, z along
 // the aim line. Square (0, 0, 1) for a CPU, a perfect shot, a stick that ended level with its
-// calibrated centre, or in the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18). On a full shot
+// calibrated centre, or in the demo of Pebble Beach's 18th (SESSION_DEMO_STAGED). On a full shot
 // the stick's angle at the top of the backswing (atan of its sideways over its vertical offset from
 // the calibrated centre) is kept in fControllerSliceAngle and turned into a face angle a by
 // SW_fCalculateSliceAmount: (-sin a, 0, cos a). On a putt fControllerSliceAngle is 0 and the
@@ -1396,7 +1395,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
         pOut[2] = fDY;
         pOut[3] = 0.0f;
     }
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;

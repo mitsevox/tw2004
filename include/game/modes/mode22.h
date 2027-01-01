@@ -11,11 +11,11 @@ typedef struct GameMode22State {
     s32 nVariant;               // 0x0  0 the drives' points add up, 1 only the best drive counts
                                 //      (GameMode22_SetVariant, from the menu)
     s32 nDrives;                // 0x4  drives each player gets (GameMode22_SetNumDrives)
-    s32 nWinner;                // 0x8  the winning player, 5 none yet
+    s32 nWinner;                // 0x8  the winning player, PLAYER_NONE none yet
     u8  bDecided;               // 0xC  a winner is decided (GameMode22_GetWinner)
     u8  unkD[3];
     f32 fLongestDrive;          // 0x10  the longest scoring drive so far (0 none)
-    s32 nLongestDriver;         // 0x14  whose it is (5 none)
+    s32 nLongestDriver;         // 0x14  whose it is (PLAYER_NONE none)
     s32 nWinnerFrames;          // 0x18  the winner countdown: 120 frames, run down once a winner
                                 //       is decided (GameMode22_IsShowingWinner)
 } GameMode22State;

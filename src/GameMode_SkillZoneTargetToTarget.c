@@ -103,7 +103,7 @@ static void GameModeSkillZoneTargetToTarget_StartGamePreData(void) {
     gTargetToTargetSavedWeather = gSession.options.nWeather;
     gTargetToTargetSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_CALM;
 }
 
 // Never a playoff: returns 0.
@@ -113,7 +113,7 @@ static u8 GameModeSkillZoneTargetToTarget_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has
-// balls (nBalls); 5 when there is none.
+// balls (nBalls); PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
     int i;
     int nNext;
@@ -136,7 +136,7 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
             return nNext;
         }
     }
-    return 5;
+    return PLAYER_NONE;
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
@@ -458,7 +458,7 @@ static void GameModeSkillZoneTargetToTarget_GetIDScore(s32 nSurface, s32* pPoint
     int i;
     *pPoints = 0;
     *pBalls = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
             *pPoints = gEarningsTable.aMini[i].nTargetToTargetPoints;
             *pBalls = gEarningsTable.aMini[i].nBallsOrMultiplier;

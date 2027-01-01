@@ -55,10 +55,8 @@ extern u32 gGbaInitTick;        // the tick the link code started at (Gba_Init)
 extern PADStatus gGbaPads[GBA_NUM_CHANNELS];   // the pads as Gba_ReadPads reads them
 extern const u32 gGbaPadResetBits[GBA_NUM_CHANNELS];   // each port's PADReset bit (PAD_CHANn_BIT)
 
-// Time-base ticks in a millisecond (the time base runs at a quarter of the bus clock). A GBA
-// command waits 100 ms for the GBA.
-#define GBA_TICKS_PER_MS  (*(u32*)0x800000F8 / 4 / 1000)
-#define GBA_TIMEOUT_TICKS (GBA_TICKS_PER_MS * 100)
+// A GBA command waits 100 ms for the GBA.
+#define GBA_TIMEOUT_TICKS (OS_TICKS_PER_MS * 100)
 extern s32 gGbaPortInUse;        // the port being worked on (-1: none, Gba_ClearPortInUse)
 extern u32 gGbaSearchDelayFrames;        // frames left before the link is first polled (Gba_UpdateLinkState)
 extern u32 gGbaSearchStartTick;        // OSGetTick() at link state 0; state 1 gives up 4 s after it

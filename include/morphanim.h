@@ -1,5 +1,5 @@
-// morphanim.h: GoShaderObjectCommon_MorphAnimManager_Gc.c, the list of morph animations the shader
-// objects play.
+// morphanim.h: GoShaderObjectCommon_MorphAnimManager_Gc.c, the manager of the shader objects' morph
+// animations.
 
 #ifndef MORPHANIM_H
 #define MORPHANIM_H
@@ -11,8 +11,9 @@
 typedef struct MorphAnim {
     u32  nListSize;             // 0x00  the display list's size in bytes
     void* pList;                // 0x04  the display list
-    u8   bNoPosArray;           // 0x08  1: the object's data counts more than one frame, so its list
-                                //       sets no position array and the object's render sets it
+    u8   bNoPosArray;           // 0x08  1: the object's mesh has more than one part, each with its own
+                                //       positions, so the list the parts share sets no position
+                                //       array and the object's render sets it
     u8   nIndex;                // 0x09  its slot in the manager
     u16  nVerts;                // 0x0A  how many vertices morph; 0: no morph data
     f32  fScale;                // 0x0C  how far an offset of 127 moves a vertex at weight 1
@@ -25,13 +26,13 @@ typedef struct MorphAnim {
 #define MORPHANIM_MAX_ANIMS 600
 
 // The manager.
-typedef struct MorphAnimMgr {
-    s32  nCount;                // 0x000
-    s32  nVerts;                // 0x004  the animations' morphed vertices together
+typedef struct MorphAnimManager {
+    s32  nAnims;                // 0x000
+    s32  nUnreadVerts;          // 0x004  the animations' morphed vertices together
     u32  aLastUpdateFrames[MORPHANIM_MAX_ANIMS]; // 0x008  per animation: the frame (gSession.nFrameCount) it
                                 //        was last brought up to date in
-} MorphAnimMgr;
-LAYOUT_ASSERT(MorphAnimMgr, 0x968);
+} MorphAnimManager;
+LAYOUT_ASSERT(MorphAnimManager, 0x968);
 
 void MorphAnim_Init(void);
 void MorphAnim_Shutdown(void);
@@ -40,7 +41,7 @@ u32  MorphAnim_GetLastUpdateFrame(u8 nIndex);
 void MorphAnim_Free(MorphAnim* pAnim);
 // Around the building of an object's display list, which records each vertex's offset.
 void MorphAnim_StartRecording(MorphAnim* pAnim);
-void MorphAnim_RecordVertex(MorphAnim* pAnim, u16 nVert, s8* pDelta);
+void MorphAnim_RecordVertex(MorphAnim* pAnim, u16 nVert, s8* pOffset);
 void MorphAnim_StopRecording(MorphAnim* pAnim);
 void MorphAnim_Update(MorphAnim* pAnim, f32 fWeight);
 

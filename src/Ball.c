@@ -347,18 +347,18 @@ const ClubRow gClubRows7[25] = {
 };
 
 // The ground's pace by course setting: x gTurfSpeed's (0.6 .. 1.4) on the fairway, green and
-// fringe, then the green speed (options +0x18) on the green, the fairway's (gFairwaySetting) on the
-// fairway and the rough's (options +0x1C) on the rough.
+// fringe, then the green's (gGreenSpeedSetting) on the green, the fairway's (gFairwaySetting) on the
+// fairway and the rough's (gRoughSetting) on the rough.
 const f32 gTurfSpeedMul[5] = {
     0.6f, 0.8f, 1.0f, 1.2f, 1.4f
 };
-const f32 gGreenSpeedMul[3] = {
+const f32 gGreenSpeedMul[GREEN_SPEED_NUM] = {
     1.0f, 1.1f, 1.2f
 };
-const f32 gFairwaySpeedMul[3] = {
+const f32 gFairwaySpeedMul[FAIRWAY_SPEED_NUM] = {
     1.0f, 1.1f, 1.2f
 };
-const f32 gRoughMul[3] = {
+const f32 gRoughMul[ROUGH_LENGTH_NUM] = {
     1.3f, 1.0f, 0.7f
 };
 static void   Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
@@ -393,8 +393,8 @@ static u8     Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
 
 // 0..4, default 2; rain sets 1 (light) or 0 (heavy): the putt table and friction
 s32 gTurfSpeed = 2;
-// options +0x1C (ROUGH LENGTH?), 0..2: SURFCLASS_ROUGH_e friction x 0.7, 1, 1.3
-s32 gRoughSetting = 1;
+// a ROUGH_LENGTHS_e: SURFCLASS_ROUGH_e friction x 0.7, 1, 1.3
+s32 gRoughSetting = ROUGH_LENGTH_MEDIUM;
 // Per player 0..3: the ball's last position over ground Ter_CheckForDropLocation calls a preferred
 // lie, and its last position on a good drop spot (Physics_Simulate, each step; both also set at a
 // strike, a drop and a new ball). A drop (GoTerrainCollision.c, GameMode8.c) goes back to one.
@@ -403,8 +403,8 @@ f32 gBallDropSpot[4][4];
 u8  gBallGroundValid;                     // the two ground heights below are current
 f32 gBallGroundHeight;                    // ground height under the ball
 f32 gBallGroundHeight2;                   // the other ground height (Ter_GetEnclosingGroundData)
-s32 gFairwaySetting;                      // 0..2: fairway friction x 1.0 / 0.9 / 0.8
-// options +0x18 (GREEN SPEED?), 0..2: green friction x 1, 0.9, 0.8
+s32 gFairwaySetting;                      // a FAIRWAY_SPEEDS_e: fairway friction x 1, 0.9, 0.8
+// a GREEN_SPEEDS_e: green friction x 1, 0.9, 0.8
 s32 gGreenSpeedSetting;
 u8  gNoRandomRolls;                       // lie, bounce and tree rolls come out 0 (the lessons)
 u8  gSimFullCup;                          // a sim that still gets the cup pull and near-cup gravity
@@ -2497,16 +2497,16 @@ void Physics_SetWetScaleByType(int n) {
     gTurfSpeed = n;
 }
 
-// The green speed setting (options.nGreenSpeed, 0..2, else 0); courses 6 and 15 take it one lower,
-// not below 1.
+// The green speed setting (options.nGreenSpeed; slow for a value that is no GREEN_SPEEDS_e). Courses 6
+// and 15 play fast greens as medium.
 void Physics_SetGreenSpeedByType(int n) {
-    if (n < 0 || n >= 3) {
-        n = 0;
+    if (n < GREEN_SPEED_SLOW || n >= GREEN_SPEED_NUM) {
+        n = GREEN_SPEED_SLOW;
     }
     switch (Game_GetCourse()) {
     case 6:
     case 15:
-        if (n > 1) {
+        if (n > GREEN_SPEED_MEDIUM) {
             n--;
         }
         break;
@@ -2519,10 +2519,10 @@ int Physics_GetGreenSpeedType(void) {
     return gGreenSpeedSetting;
 }
 
-// The fairway speed setting (options.nFairwaySpeed, 0..2, else 0).
+// The fairway speed setting (options.nFairwaySpeed; slow for a value that is no FAIRWAY_SPEEDS_e).
 void Physics_SetFairwaySpeedByType(int n) {
-    if (n < 0 || n >= 3) {
-        n = 0;
+    if (n < FAIRWAY_SPEED_SLOW || n >= FAIRWAY_SPEED_NUM) {
+        n = FAIRWAY_SPEED_SLOW;
     }
     gFairwaySetting = n;
 }
@@ -2532,16 +2532,16 @@ int Physics_GetFairwaySpeedType(void) {
     return gFairwaySetting;
 }
 
-// The rough setting (options.nRough, 0..2, else 1); courses 6 and 15 take it one higher, not
-// above 2.
+// The rough setting (options.nRough; medium for a value that is no ROUGH_LENGTHS_e). Courses 6 and 15
+// play it one longer, up to long.
 void Physics_SetRoughLengthByType(int n) {
-    if (n < 0 || n >= 3) {
-        n = 1;
+    if (n < ROUGH_LENGTH_SHORT || n >= ROUGH_LENGTH_NUM) {
+        n = ROUGH_LENGTH_MEDIUM;
     }
     switch (Game_GetCourse()) {
     case 6:
     case 15:
-        if (n < 2) {
+        if (n < ROUGH_LENGTH_LONG) {
             n++;
         }
         break;
@@ -2554,11 +2554,11 @@ int Physics_GetRoughLengthType(void) {
     return gRoughSetting;
 }
 
-// Once at start-up: the green and fairway speed settings 0, the rough setting 1.
+// Once at start-up: slow greens and fairways, medium rough.
 void Physics_InitOnce(void) {
-    gGreenSpeedSetting = 0;
-    gFairwaySetting = 0;
-    gRoughSetting = 1;
+    gGreenSpeedSetting = GREEN_SPEED_SLOW;
+    gFairwaySetting = FAIRWAY_SPEED_SLOW;
+    gRoughSetting = ROUGH_LENGTH_MEDIUM;
 }
 
 // At each round's start: the turf back to dry (gTurfSpeed 2), the ground-height cache marked stale

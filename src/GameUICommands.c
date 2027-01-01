@@ -1243,31 +1243,29 @@ static void GM_vGetPlayNowScoreToTarget(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetScoreToTarget();
 }
 
-// Queues the statistic tip GameAnalysis_PickTip picks for the HUD (command 69); nothing when it
-// picks none (14).
+// Shows a statistic worth showing on the HUD, if there is one (command 69).
 static void GM_vShowAnalysisTip(MsgArg* pArgs, MsgArg* pResult) {
-    int nTip = GameAnalysis_PickTip();
+    int nStat = GUI_ChooseARelevantStatForSPUD();
 
-    if (nTip != 14) {
-        GUI_QueueTip(nTip);
+    if (nStat != GUI_SPUD_NONE) {
+        GUI_TriggerSpecialHUD(nStat);
     }
 }
 
-// Player pArgs[0]'s statistic pArgs[1] for the tips, as a float (command 70):
-// GameAnalysis_GetTipStat's fairways, greens in regulation, putts, pars, birdies and the like.
+// Player pArgs[0]'s number for statistic pArgs[1] (GUI_SpecialHudStats_t), as a float (command 70).
 static void GM_vGetTipStat(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = GameAnalysis_GetTipStat(pArgs[0].i, pArgs[1].i);
+    pResult->f = GUI_GetSPUDStat(pArgs[0].i, pArgs[1].i);
 }
 
 // One game option for the in-round menu, picked by pArgs[0] (command 71): 0 vibration
-// (options.aOptionFlags[0], which fn_8002EBA4 sets), 1 gimmes, 2 the effects level, 3 the commentary
-// level in the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.aOptionFlags[1], 5
-// GAMEOPTIONS_USUAL_TEE_PRESHOT, 6 GAMEOPTIONS_MENU_ONLY_4, 7 the music level, 8 the putting tip. The
+// (options.bVibration, which Session_SetVibration sets), 1 gimmes, 2 the effects level, 3 the commentary
+// level in the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.bMenuOnlyOption1, 5
+// OPTION_NO_WINDY_TEE_PRESHOT, 6 OPTION_MENU_ONLY_4, 7 the music level, 8 OPTION_PUTTING_TIP. The
 // on/off options answer 0 or 1; another pArgs[0] leaves *pResult alone.
 static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
-        if (gSession.options.aOptionFlags[0] != 0) {
+        if (gSession.options.bVibration != 0) {
             pResult->i = 1;
             return;
         }
@@ -1281,10 +1279,10 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     case 2:
-        pResult->i = (s8)gSession.options.aSoundLevels[0];
+        pResult->i = (s8)gSession.options.nSfxVolume;
         return;
     case 3:
-        switch ((s8)gSession.options.aSoundLevels[4]) {
+        switch ((s8)gSession.options.nCommentaryVolume) {
         case 0:
             pResult->i = 2;
             return;
@@ -1306,31 +1304,31 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
         }
         break;
     case 4:
-        if (gSession.options.aOptionFlags[1] != 0) {
+        if (gSession.options.bMenuOnlyOption1 != 0) {
             pResult->i = 1;
             return;
         }
         pResult->i = 0;
         return;
     case 5:
-        if (gSession.options.aOnOffOptions[GAMEOPTIONS_USUAL_TEE_PRESHOT] != 0) {
+        if (gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT] != 0) {
             pResult->i = 1;
             return;
         }
         pResult->i = 0;
         return;
     case 6:
-        if (gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_4] != 0) {
+        if (gSession.options.aOptionFlags[OPTION_MENU_ONLY_4] != 0) {
             pResult->i = 1;
             return;
         }
         pResult->i = 0;
         return;
     case 7:
-        pResult->i = (s8)gSession.options.aSoundLevels[1];
+        pResult->i = (s8)gSession.options.nMusicVolume;
         return;
     case 8:
-        if (gSession.options.aOnOffOptions[GAMEOPTIONS_PUTTING_TIP] != 0) {
+        if (gSession.options.aOptionFlags[OPTION_PUTTING_TIP] != 0) {
             pResult->i = 1;
             return;
         }
@@ -1340,18 +1338,18 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Sets one game option from the in-round menu: pArgs[0] picks it, pArgs[1] is the value (command 72).
-// 0 vibration (fn_8002EBA4: on for all four controllers or off), 1 gimmes, 2 the effects level (and
+// 0 vibration (Session_SetVibration: on for all four controllers or off), 1 gimmes, 2 the effects level (and
 // the mixer, 0.2 x level), 3 the commentary level from the menu's 1..6 (1 is level 5, 2..6 are levels
-// 0..4; the mixer is set even for another value), 4 options.aOptionFlags[1], 5 the music level (stored
+// 0..4; the mixer is set even for another value), 4 options.bMenuOnlyOption1, 5 the music level (stored
 // only: the music volume is not set here). Past 4 the numbering is not GM_vGetOption's.
 static void GM_vSetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
         if (pArgs[1].i != 0) {
-            fn_8002EBA4((u8*)&gSession.options, 1);
+            Session_SetVibration(&gSession.options, 1);
             return;
         }
-        fn_8002EBA4((u8*)&gSession.options, 0);
+        Session_SetVibration(&gSession.options, 0);
         return;
     case 1:
         if (pArgs[1].i != 0) {
@@ -1361,41 +1359,41 @@ static void GM_vSetOption(MsgArg* pArgs, MsgArg* pResult) {
         gSession.options.bGimmes = 0;
         return;
     case 2:
-        gSession.options.aSoundLevels[0] = pArgs[1].i;
-        Gaud_SetSfxLevel(0.2f * (s8)gSession.options.aSoundLevels[0]);
+        gSession.options.nSfxVolume = pArgs[1].i;
+        Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
         return;
     case 3:
         switch (pArgs[1].i) {
         case 1:
-            gSession.options.aSoundLevels[4] = 5;
+            gSession.options.nCommentaryVolume = 5;
             break;
         case 2:
-            gSession.options.aSoundLevels[4] = 0;
+            gSession.options.nCommentaryVolume = 0;
             break;
         case 3:
-            gSession.options.aSoundLevels[4] = 1;
+            gSession.options.nCommentaryVolume = 1;
             break;
         case 4:
-            gSession.options.aSoundLevels[4] = 2;
+            gSession.options.nCommentaryVolume = 2;
             break;
         case 5:
-            gSession.options.aSoundLevels[4] = 3;
+            gSession.options.nCommentaryVolume = 3;
             break;
         case 6:
-            gSession.options.aSoundLevels[4] = 4;
+            gSession.options.nCommentaryVolume = 4;
             break;
         }
-        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.aSoundLevels[4]);
+        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.nCommentaryVolume);
         return;
     case 4:
         if (pArgs[1].i != 0) {
-            gSession.options.aOptionFlags[1] = 1;
+            gSession.options.bMenuOnlyOption1 = 1;
             return;
         }
-        gSession.options.aOptionFlags[1] = 0;
+        gSession.options.bMenuOnlyOption1 = 0;
         return;
     case 5:
-        gSession.options.aSoundLevels[1] = pArgs[1].i;
+        gSession.options.nMusicVolume = pArgs[1].i;
         return;
     }
 }
@@ -1788,7 +1786,7 @@ static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // A player's number for the target modes, picked by pArgs[1] (command 118): 0 his scoring shots on
-// the current hole (Player.nHoleHits, counted by modes 12, 13, 14 and 17). Another pArgs[1] leaves
+// the current hole (Player.nHoleHits, counted by modes 12, 13, 14, 16 and 17). Another pArgs[1] leaves
 // *pResult alone.
 static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
@@ -2353,10 +2351,10 @@ static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Command 149: ends the main loop: gSession.nExitMode 2, which GO_vSwitchGameMode (gomainloop.c) checks
+// Command 149: ends the main loop: EXITMODE_RESET, which GO_vSwitchGameMode (gomainloop.c) checks
 // each frame.
 static void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.nExitMode = 2;
+    gSession.nExitMode = EXITMODE_RESET;
 }
 
 // Command 150: how close the hole contest winner's ball is (HoleContest_GetWinnerShotKind: 1 in the
@@ -2515,9 +2513,9 @@ static void GM_vIGMessage170_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vIGMessage172_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 173: whether this is the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18).
+// Command 173: whether the session runs the staged one-hole demo.
 static void IG_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         pResult->i = 1;
         return;
     }
@@ -2659,11 +2657,10 @@ static void IG_vBattle_GetNumClubsStart(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetNumberStartingClubs(pArgs[0].i);
 }
 
-// Command 188, Battle mode: whether player pArgs[0] may take club pArgs[1]: one he started with and
-// no longer has (GameModeBattle_CanAddClub).
+// Command 188, Battle mode: whether player pArgs[0] may put back club pArgs[1]
+// (GameModeBattle_CanAddClub).
 static void IG_vBattle_GetClubAddable(MsgArg* pArgs, MsgArg* pResult) {
-    // the caller tests only the low byte of the result
-    if ((u8)GameModeBattle_CanAddClub(pArgs[0].i, pArgs[1].i) != 0) {
+    if (GameModeBattle_CanAddClub(pArgs[0].i, pArgs[1].i)) {
         pResult->i = 1;
         return;
     }
@@ -2852,7 +2849,7 @@ static void IG_vRewardCommentaryIsPlaying(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 196: the width of string pArgs[0] (UFont.c fn_80012C30) times 512, as a float.
 static void IG_vGetStringSize(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = 512.0f * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Command 198: the local user's player index: always 0.
@@ -2860,9 +2857,10 @@ static void IG_vGetLocalUserIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 199: whether the putting tip is shown: an option the menus set (GM_vSetPuttingTipOption).
+// Command 199: whether the putting tip is shown: on/off game option OPTION_PUTTING_TIP, which the menus
+// set (FE_MessageTable.c GM_vSetPuttingTipOption).
 static void IG_vShow_Putting_Tip(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.options.aOnOffOptions[GAMEOPTIONS_PUTTING_TIP] != 0) {
+    if (gSession.options.aOptionFlags[OPTION_PUTTING_TIP] != 0) {
         pResult->i = 1;
         return;
     }
@@ -2898,7 +2896,8 @@ static void IG_vBattleGolf_ShowClubUI(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 205, Battle mode: the winner of the last hole (GameModeBattle_GetHoleWinner; 5 nobody).
+// Command 205, Battle mode: the winner of the last hole (GameModeBattle_GetHoleWinner;
+// PLAYER_NONE: nobody).
 static void IG_vBattleGolf_GetHoleWinner(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetHoleWinner();
 }

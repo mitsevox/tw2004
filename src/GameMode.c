@@ -113,14 +113,14 @@ void GM_InitModule_PreDataStream(void) {
         GM_ClearDataForNewGame();
         GM_InitializeCurrentHoleToFirstSelected();
     }
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1EC))(gpGame);
+    gpGame->pfnStartGamePreData();
     GM_SetNeedToBuildPlayoffHoleList(1);
 }
 
 // Late in a round's start (GO_vInitIG, after the players are set up): calls the mode's
 // pfnStartGamePostData hook (GameModeBattle saves the golfers' bags there).
 void GM_InitModule_PostDataStream(void) {
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1F0))(gpGame);
+    gpGame->pfnStartGamePostData();
 }
 
 // A round is torn down (gomainloop): the mode's Shutdown (pfnShutdown) and the HUD (GUI_DeInit),
@@ -128,7 +128,7 @@ void GM_InitModule_PostDataStream(void) {
 // (GameModeDriverPGATour_FreeStreamMemory), the GameMode5 one (PlayNow_DeInit), the earnings' stream
 // memory (GM_Earnings_FreeStreamMemory) and the course data (GM_CourseInfo_DeInit).
 void GM_DeInitModule(void) {
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1CC))(gpGame);
+    gpGame->pfnShutdown();
     GUI_DeInit();
     GameModeDriverPGATour_FreeStreamMemory();
     PlayNow_DeInit();
@@ -178,7 +178,7 @@ void GM_InitForHole(void) {
         GM_ClearHoleBonusStats(i);
     }
     gpGame->bNextHoleSet = 0;
-    gCurrentPlayer = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
     EVENT_Trigger(0xFF, 0, 0, -1);
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         int j;              // fake match: j only steers the register choice
@@ -615,13 +615,13 @@ u8 GM_PlayerTakeMulligan(int nPlayer) {
 }
 
 // Whether the golfer plays his pre-shot animation. In the demo of Pebble Beach's 18th
-// (SESSION_DEMO_PEBBLE_18) only off the tee. The mode's nPreShotAnimationsMode: GM_ANIMS_OFF never;
+// (SESSION_DEMO_STAGED) only off the tee. The mode's nPreShotAnimationsMode: GM_ANIMS_OFF never;
 // on course 18's 10th hole never within 40 yards of the tee; GM_ANIMS_ON always; otherwise always
 // off the tee, never from elsewhere with a driver or wood (clubs 0-8), never with an object or
 // hazard nearby, else 85% of the time.
 int GM_DoPreshotAnimation(int nPlayer) {
     f32 v[4];
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         return gPlayers[nPlayer].ball.nLie == 0;
     }
     if (gpGame->nPreShotAnimationsMode == GM_ANIMS_OFF) {
@@ -655,7 +655,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
 // started on surface 45. Where the animation would leave the golfer: never with no ground there,
 // out of bounds, on a surface without uFlags bit 0, in water, or on a slope steeper than
 // 0.1 with the ground more than 0.2 below the ball. In the demo of Pebble Beach's 18th
-// (SESSION_DEMO_PEBBLE_18) only when holed, started on SURFACE_GREEN, or for outcomes 1 and 2.
+// (SESSION_DEMO_STAGED) only when holed, started on SURFACE_GREEN, or for outcomes 1 and 2.
 // Then: with bPlanReady only for outcome 2; always when GameEffects_IsGameBreakerOn says so or
 // animation 9 is playing; in a replay, when the character has a reaction (pReactionClip). Otherwise
 // by the outcome (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after
@@ -730,7 +730,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
             return 0;
         }
     }
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e
             || gPlayers[nPlayer].ball.nStartSurface == SURFACE_GREEN || nResult == 2 || nResult == 1) {
             return 1;
@@ -780,10 +780,10 @@ u8 GM_ShowPostShotCrowdFlyby(void) {
     return 0;
 }
 
-// Starts the hole's flyover: the mode's first player (GetHonors with 5, nobody before) is pushed
+// Starts the hole's flyover: the mode's first player (pfnGetHonors, nobody left out) is pushed
 // into the flyover state (GS_INITIAL_FLY_BY) and becomes the active player of their view.
 void GM_FlyByMode_Init(void) {
-    int n = gpGame->pfnGetHonors(5);
+    int n = gpGame->pfnGetHonors(PLAYER_NONE);
     GOLFERSTATE_Push(GS_INITIAL_FLY_BY, n);
     ViewController_SetActivePlayerNumber(gPlayers[n].nView[0], n);
 }
@@ -1090,7 +1090,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 }
 
 // Whether the golfer takes the ball out of the cup with the special animation. Never in the demo of
-// Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18), when GM_IsValidPostShotGameType says no, or for a
+// Pebble Beach's 18th (SESSION_DEMO_STAGED), when GM_IsValidPostShotGameType says no, or for a
 // ball picked up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (bPlanReady)
 // goes on (yes, after fn_8006AAB4 records the shot again). Then yes with bPlanReady; no while
@@ -1098,7 +1098,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 // does what the shot did the first time (REPLAYFLAG_REMOVE_BALL); otherwise one time in 10 two or
 // more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         return 0;
     }
     if (!GM_IsValidPostShotGameType()) {

@@ -1,6 +1,6 @@
-// GoFog.c: the distance fog. The fog has a colour and distance for four directions; each frame the
-// two the camera faces are blended into the fog the renderer draws with, so the haze can change
-// colour and depth as the camera turns.
+// GoFog.c: the distance fog. A fog has a color and distance for four directions a quarter turn
+// apart; the two either side of the camera's heading are blended into the fog drawn with, so the
+// haze can change color and depth as the camera turns.
 
 #include "game_types.h"
 #include "engine.h"
@@ -11,29 +11,29 @@ FG_SFogEnvironment* gpFogEnvironment = &gFogEnvironment;
 
 FG_SFogEnvironment gFogEnvironment;
 
-static asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut);
+static asm void LLMath_Interpolate(register f32* A, register f32* B, register f32 s, register f32* dest);
 
 // Blends the fog for the camera's heading: the heading (plus the fog's rotation) picks the two
-// directions either side of it, and the fog colour and distance are mixed between them. The colour
+// directions either side of it, and the fog color and distance are mixed between them. The color
 // comes out 0..255 for the renderer.
-void FG_vBlendFogForCamera(void) {
+void FG_BlendFogForCamera(void) {
     FG_SFogEnvironment* pFog = gpFogEnvironment;
     CamLens* pLens = Camera_GetCurrentLens();
     f32 fX;
     f32 fZ;
-    f32 fLen2;
+    f32 fLengthSquared;
     f32 fScale;
     f32 fCos;
     f32 fSin;
     f32 fAngle;
     f32* pFrom;
     f32* pTo;
-    f32 fT;
+    f32 fFraction;
 
     fZ = pLens->mViewToWorld[2][2];
     fX = pLens->mViewToWorld[2][0];
-    fLen2 = fX * fX + fZ * fZ;
-    fScale = (fLen2 == 0.0f) ? 0.0f : 1.0f / Math_Sqrtf(fLen2);
+    fLengthSquared = fX * fX + fZ * fZ;
+    fScale = (fLengthSquared == 0.0f) ? 0.0f : 1.0f / Math_Sqrtf(fLengthSquared);
     fX *= fScale;
     fZ *= fScale;
     fCos = (fX < -1.0f) ? -1.0f : (fX > 1.0f) ? 1.0f : fX;
@@ -51,69 +51,70 @@ void FG_vBlendFogForCamera(void) {
         fAngle += TWOPI;
     }
     if (fAngle >= 0.0f && fAngle < PI / 2) {
-        pFrom = pFog->aDirection[0];
-        pTo = pFog->aDirection[1];
-        fT = fAngle * (2.0f / PI);
+        pFrom = pFog->aDirections[0];
+        pTo = pFog->aDirections[1];
+        fFraction = fAngle * (2.0f / PI);
     } else if (fAngle >= PI / 2 && fAngle < PI) {
-        pFrom = pFog->aDirection[1];
-        pTo = pFog->aDirection[2];
-        fT = (fAngle - PI / 2) * (2.0f / PI);
+        pFrom = pFog->aDirections[1];
+        pTo = pFog->aDirections[2];
+        fFraction = (fAngle - PI / 2) * (2.0f / PI);
     } else if (fAngle >= PI && fAngle < 1.5f * PI) {
-        pFrom = pFog->aDirection[2];
-        pTo = pFog->aDirection[3];
-        fT = (fAngle - PI) * (2.0f / PI);
+        pFrom = pFog->aDirections[2];
+        pTo = pFog->aDirections[3];
+        fFraction = (fAngle - PI) * (2.0f / PI);
     } else {
-        pFrom = pFog->aDirection[3];
-        pTo = pFog->aDirection[0];
-        fT = (fAngle - 1.5f * PI) * (2.0f / PI);
+        pFrom = pFog->aDirections[3];
+        pTo = pFog->aDirections[0];
+        fFraction = (fAngle - 1.5f * PI) * (2.0f / PI);
     }
-    LLMath_Interpolate(pFrom, pTo, fT, pFog->vCurrent);
+    LLMath_Interpolate(pFrom, pTo, fFraction, pFog->vCurrent);
     Vec3_Scale(255.0f, pFog->vCurrent, pFog->vCurrent);
 }
 
-// The default fog: the same grey-blue in every direction, 125 yards out, no rotation.
-void FG_vSetDefaultFog(FG_SFogEnvironment* pFog) {
-    f32 aColour[4];
+// The default fog: the same gray and a distance of 125 in every direction, no rotation.
+void FG_SetDefaultFog(FG_SFogEnvironment* pFog) {
+    f32 vColor[4];
 
-    FG_vSetFogRotation(pFog, 0.0f);
-    aColour[0] = 0.38f;
-    aColour[1] = 0.41f;
-    aColour[2] = 0.41f;
-    aColour[3] = 0.0f;
-    FG_spSetFogDirection(pFog, 0, aColour, 125.0f);
-    FG_spSetFogDirection(pFog, 1, aColour, 125.0f);
-    FG_spSetFogDirection(pFog, 2, aColour, 125.0f);
-    FG_spSetFogDirection(pFog, 3, aColour, 125.0f);
+    FG_SetFogRotation(pFog, 0.0f);
+    vColor[0] = 0.38f;
+    vColor[1] = 0.41f;
+    vColor[2] = 0.41f;
+    vColor[3] = 0.0f;
+    FG_SetFogDirection(pFog, 0, vColor, 125.0f);
+    FG_SetFogDirection(pFog, 1, vColor, 125.0f);
+    FG_SetFogDirection(pFog, 2, vColor, 125.0f);
+    FG_SetFogDirection(pFog, 3, vColor, 125.0f);
 }
 
-// *pOut = *pA + (*pB - *pA) x fT (four floats).
-static asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut) {
+// Blends four floats from A to B by s (0: A, 1: B) into dest.
+static asm void LLMath_Interpolate(register f32* A, register f32* B, register f32 s, register f32* dest) {
     nofralloc
-    fmr      f4, fT
-    psq_l    f0, 0(pA), 0, 0
-    psq_l    f1, 8(pA), 0, 0
-    psq_l    f2, 0(pB), 0, 0
-    psq_l    f3, 8(pB), 0, 0
+    fmr      f4, s
+    psq_l    f0, 0(A), 0, 0
+    psq_l    f1, 8(A), 0, 0
+    psq_l    f2, 0(B), 0, 0
+    psq_l    f3, 8(B), 0, 0
     ps_sub   f2, f2, f0
     ps_sub   f3, f3, f1
     ps_madds0 f2, f2, f4, f0
     ps_madds0 f3, f3, f4, f1
-    psq_st   f2, 0(pOut), 0, 0
-    psq_st   f3, 8(pOut), 0, 0
+    psq_st   f2, 0(dest), 0, 0
+    psq_st   f3, 8(dest), 0, 0
     blr
 }
 
-f32* FG_spSetFogDirection(FG_SFogEnvironment* pFog, int nDirection, f32* pColour, f32 fDistance) {
-    f32* pDst = pFog->aDirection[nDirection];
+// Sets one direction's color and distance and returns them (a color, then the distance).
+f32* FG_SetFogDirection(FG_SFogEnvironment* pFog, int nDirection, f32* pColor, f32 fDistance) {
+    f32* pDst = pFog->aDirections[nDirection];
 
-    pDst[0] = pColour[0];
-    pDst[1] = pColour[1];
-    pDst[2] = pColour[2];
-    pDst[3] = pColour[3];
+    pDst[0] = pColor[0];
+    pDst[1] = pColor[1];
+    pDst[2] = pColor[2];
+    pDst[3] = pColor[3];
     pDst[3] = fDistance;
     return pDst;
 }
 
-void FG_vSetFogRotation(FG_SFogEnvironment* pFog, f32 fRotation) {
+void FG_SetFogRotation(FG_SFogEnvironment* pFog, f32 fRotation) {
     pFog->fRotation = fRotation;
 }

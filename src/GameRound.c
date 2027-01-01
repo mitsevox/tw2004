@@ -299,7 +299,7 @@ void GM_ClearDataForNewGame(void) {
         }
     }
     for (i = 0; i < 18; i++) {
-        if (gSession.nPinSet == -1) {
+        if (gSession.nPinSet == PIN_SET_NONE) {
             gpGame->nPinSet[i] = 0;
         } else {
             gpGame->nPinSet[i] = gSession.nPinSet;
@@ -904,7 +904,7 @@ int GM_GetElapsedHoleTime(void) {
 }
 
 // Whether the player may be given a gimme: the Gimmes option is on, not split screen, not a saved
-// replay, not the demo of Pebble Beach's 18th (SESSION_DEMO_PEBBLE_18), the mode allows gimmes
+// replay, not the demo of Pebble Beach's 18th (SESSION_DEMO_STAGED), the mode allows gimmes
 // (gpGame->bGimmesAllowed), the mode's pfnHoleFinished(nPlayer, 1) does not already end the hole,
 // and the ball is within half a yard (18 inches) of the pin; with more than one player the putter
 // must also be in hand. Swing state 14 asks it; yes leads to state 15 (the tap-in is planned) and
@@ -913,7 +913,7 @@ u8 Gimme_Allowed(int nPlayer) {
     if (!gSession.options.bGimmes) return 0;
     if (gSession.nSplitScreen) return 0;
     if (gSession.bReplay) return 0;
-    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_PEBBLE_18)) return 0;
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) return 0;
     if (!gpGame->bGimmesAllowed) return 0;
     if (gpGame->pfnHoleFinished(nPlayer, 1)) return 0;
     if (GameAnalysis_GetCurrentDistanceToPin(nPlayer) > 0.5f) return 0;
@@ -921,14 +921,14 @@ u8 Gimme_Allowed(int nPlayer) {
     return 1;
 }
 
-// The first player to play: the one the mode says plays after nobody (5).
+// The first player to play: the one the mode picks with nobody left out.
 s32 GM_GetHonors(void) {
-    return gpGame->pfnGetHonors(5);
+    return gpGame->pfnGetHonors(PLAYER_NONE);
 }
 
 // The player after the first (the mode's choice run twice).
 s32 GM_GetSecondHonors(void) {
-    return gpGame->pfnGetHonors(gpGame->pfnGetHonors(5));
+    return gpGame->pfnGetHonors(gpGame->pfnGetHonors(PLAYER_NONE));
 }
 
 // Puts every set-up player's ball on their tee set's tee at the start of a hole (and on a restart):
