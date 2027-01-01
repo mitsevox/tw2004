@@ -1093,7 +1093,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 // flags 0x4000 and 0x8000 both set, when GM_IsValidPostShotGameType says no, or for a ball picked
 // up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (bPlanReady)
-// goes on (yes, after fn_8006AAB4 records the shot again). Then yes with bPlanReady; no while
+// goes on (yes, after Emotion_SetAnimationType records the shot again). Then yes with bPlanReady; no while
 // animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a scripted answer
 // in uFlags bit 1 (with bit 0); otherwise one time in 10 two or more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
@@ -1111,7 +1111,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
         if (!gpGame->pfnIsPuttForWin(nPlayer)) {
             gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
             if (gPlayers[nPlayer].bPlanReady) {
-                fn_8006AAB4(nPlayer, 1);
+                Emotion_SetAnimationType(nPlayer, 1);
                 return 1;
             }
             return 0;

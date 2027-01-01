@@ -27,8 +27,8 @@ static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent);
 // fires by its percent chance unless SitDev_SuppressAction holds it back, a sound action through
 // SitDev_InvokeCommentaryBank, any other through SitDev_InvokeAction. nFile is the situation's
 // script file (nFileIndex in its source). Afterwards, when the prediction flags were set for this
-// run (gSitDevPredictionPending) and the last action tried played nothing, the prediction counts as
-// not voiced (gSitDevPredictionVoiced cleared); gSitDevPredictionPending is cleared either way.
+// run (gbSitDevPredictionPending) and the last action tried played nothing, the prediction counts as
+// not voiced (gbSitDevPredictionVoiced cleared); gbSitDevPredictionPending is cleared either way.
 void SitDev_InvokeMultipleActions(Situation* pEntry, int nFile, int nPlayer, u8 nEvent) {
     int i;
     Action* pAction;
@@ -45,10 +45,10 @@ void SitDev_InvokeMultipleActions(Situation* pEntry, int nFile, int nPlayer, u8 
             }
         }
     }
-    if (gSitDevPredictionPending && !bPlayed) {
-        gSitDevPredictionVoiced = 0;
+    if (gbSitDevPredictionPending && !bPlayed) {
+        gbSitDevPredictionVoiced = 0;
     }
-    gSitDevPredictionPending = 0;
+    gbSitDevPredictionPending = 0;
 }
 
 // A sound action: unless one of its kind (nKind) has played, draws a line from its list
@@ -62,18 +62,18 @@ static u8 SitDev_InvokeCommentaryBank(Action* pAction, u8 nEvent) {
     int nCount;
     u32 nSound;
     int bNot30;
-    if (gpSitDevData->abPlayed[pAction->nKind]) return 0;
+    if (gpSitDevData->aKindsPlayed[pAction->nKind]) return 0;
     nCount = SitDev_NumEntries(pAction->aList, 50);
     nLeft = SitDev_NumEntriesUnused(pAction->aList, nCount);
     nSound = SitDev_ChooseRandomResponseNoRepeat(pAction->aList, nCount, nLeft,
                                                  Misc_RandFunc(RANDOM_PRESENTATION) % nLeft);
-    bNot30 = nEvent != 30;
+    bNot30 = nEvent != SITDEV_EVENT_FLY_BY;
     if (!GameEffects_SkipOtherCommentary()) {
         Gaud_StartRegularComment(nSound, bNot30);
-        gpSitDevData->abPlayed[pAction->nKind] = 1;
+        gpSitDevData->aKindsPlayed[pAction->nKind] = 1;
         return 1;
     }
-    if (nEvent == 8) {
+    if (nEvent == SITDEV_EVENT_BALL_STOP) {
         GameEffects_SetPostGBNegativeCommentary(nSound);
     }
     return 0;
@@ -86,8 +86,8 @@ static u8 SitDev_InvokeCommentaryBank(Action* pAction, u8 nEvent) {
 // random, skipping those already drawn (bit 15; when every one is, the marks are cleared) and stepping
 // one on past the last line played, and marks it drawn. Returns whether anything played.
 static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
-    s32 anCount[14];
-    s32 aaIndex[14][50];
+    s32 anCount[SITDEV_NUM_KINDS];
+    s32 aaIndex[SITDEV_NUM_KINDS][50];
     Response* pDo;
     int nKind;
     int nPick;
@@ -99,33 +99,33 @@ static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
 
     if (pAction->aList[1] == SITDEV_LIST_END) {
         pDo = &gpSitDevScripts->pResponses[pAction->aList[0]];
-        if (pDo == gpSitDevData->pLastResponse && nEvent != 30) return 0;
-        if (gpSitDevData->abPlayed[pDo->nKind]) return 0;
+        if (pDo == gpSitDevData->pLastResponse && nEvent != SITDEV_EVENT_FLY_BY) return 0;
+        if (gpSitDevData->aKindsPlayed[pDo->nKind]) return 0;
         SitDev_TriggerResponse(pDo, nPlayer, nEvent);
-        gpSitDevData->abPlayed[pDo->nKind] = 1;
+        gpSitDevData->aKindsPlayed[pDo->nKind] = 1;
         return 1;
     }
-    for (i = 0; i < 14; i++) {
+    for (i = 0; i < SITDEV_NUM_KINDS; i++) {
         anCount[i] = 0;
     }
     // Sort the entries not played yet by kind.
     for (i = 0; i < 50; i++) {
         if (pAction->aList[i] != SITDEV_LIST_END) {
             nKind = gpSitDevScripts->pResponses[pAction->aList[i] & SITDEV_ENTRY_MASK].nKind;
-            if (!gpSitDevData->abPlayed[nKind]) {
+            if (!gpSitDevData->aKindsPlayed[nKind]) {
                 aaIndex[nKind][anCount[nKind]] = i;
                 anCount[(u32)nKind]++;      // fake match: a second spelling of the index, not CSE'd
             }
         }
     }
-    for (nKind = 0; nKind < 14; nKind++) {
+    for (nKind = 0; nKind < SITDEV_NUM_KINDS; nKind++) {
         if (anCount[nKind] == 1) {
             if (&gpSitDevScripts->pResponses[pAction->aList[aaIndex[nKind][0]]]
                 != gpSitDevData->pLastResponse) {
                 SitDev_TriggerResponse(&gpSitDevScripts->pResponses[pAction->aList[aaIndex[nKind][0]]],
                                        nPlayer, nEvent);
                 bPlayed = 1;
-                gpSitDevData->abPlayed[nKind] = 1;
+                gpSitDevData->aKindsPlayed[nKind] = 1;
             }
         } else if (anCount[nKind] > 1) {
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % anCount[nKind];
@@ -156,7 +156,7 @@ static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
                 pDo =&gpSitDevScripts->pResponses[pAction->aList[nEntry] & SITDEV_ENTRY_MASK];
             }
             SitDev_TriggerResponse(pDo, nPlayer, nEvent);
-            gpSitDevData->abPlayed[nKind] = 1;
+            gpSitDevData->aKindsPlayed[nKind] = 1;
             pAction->aList[nEntry] |= SITDEV_ENTRY_DRAWN;
             bPlayed = 1;
         }
@@ -178,7 +178,8 @@ static u8 SitDev_SuppressAction(Action* pAction, int nFile, int nPlayer, u8 nEve
             if (nFile == 22 && gPlayers[nPlayer].ball.nLie != 0) return 1;
         }
     }
-    if (gGameEffects.bGameBreaker && (nEvent == 20 || nEvent == SITDEV_EVENT_BALL_HIT_DELAYED)
+    if (gGameEffects.bGameBreaker &&
+        (nEvent == SITDEV_EVENT_BALL_PREDICTION_DONE || nEvent == SITDEV_EVENT_BALL_HIT_DELAYED)
         && nFile != 2) return 1;
     if (pAction->nKind != 1 && pAction->nKind != 2) return 0;
     if (gSession.bReplay || (u32)(nMode - GM_SpeedGolfMatch_mode) <= 2
@@ -194,15 +195,15 @@ static u8 SitDev_SuppressAction(Action* pAction, int nFile, int nPlayer, u8 nEve
 // commentary is on and not held back; 10 a line kept for a GameBreaker that works, when commentary is
 // on; 7 a crowd reaction (Gaud_InitCrowdReactionSound), kept for the GameBreaker's end while it holds
 // commentary back; 4 a GameBreaker for a player whose controller is 8 or lower (fn_8002E8B4): in
-// flight for argument 0, else scripted with it; 12 and 13 set the player's shot emotion (fn_8006AAB4)
-// or its predicted emotion (fn_8006ACE0) and note that the scripts did.
+// flight for argument 0, else scripted with it; 12 and 13 set the player's shot emotion
+// (Emotion_SetAnimationType) or its predicted emotion (fn_8006ACE0) and note that the scripts did.
 static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent) {
     int bNot30;
     int nArg;
     switch (pDo->nKind) {
     case 1:
         if (gSession.options.aSoundLevels[4]) {
-            bNot30 = nEvent != 30;
+            bNot30 = nEvent != SITDEV_EVENT_FLY_BY;
             if (!GameEffects_SkipOtherCommentary()) {
                 Gaud_StartRegularComment((u16)pDo->nArgument, bNot30);
             }
@@ -228,7 +229,7 @@ static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent) {
         if (GameEffects_SkipOtherCommentary()) {
             GameEffects_SetPostGBCrowdLevel(pDo->nArgument);
         } else {
-            Gaud_InitCrowdReactionSound(pDo->nArgument, nEvent != 5);
+            Gaud_InitCrowdReactionSound(pDo->nArgument, nEvent != SITDEV_EVENT_HIT_BALL);
         }
         break;
     case 4:
@@ -241,7 +242,7 @@ static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent) {
         }
         break;
     case 12:
-        fn_8006AAB4(nPlayer, pDo->nArgument);
+        Emotion_SetAnimationType(nPlayer, pDo->nArgument);
         gbSitDevEmotionSet[nPlayer] = 1;
         break;
     case 13:

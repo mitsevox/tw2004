@@ -11,8 +11,8 @@
 #include "game/modes/pgatoursim.h"
 #include "game/modes/pgatour.h"
 
-u32 gSitDevPredictedHitClass;   // at situation event 29 (the look-ahead ball's first bounce): the
-                                // class of what that ball hit (state value 64)
+u32 gSitDevPredictedHitClass;   // at the look-ahead ball's first bounce: the class of what that
+                                // ball hit
 
 static u8 SitDev_CompareConditions(Situation* pEntry, int nTest, SitDevData* pData, int nValue);
 
@@ -51,30 +51,30 @@ static u8 SitDev_CompareConditions(Situation* pEntry, int nTest, SitDevData* pDa
         case 0:
             return 1;
         case 1:
-            return pEntry->aArguments[nTest] == pData->aValue[nValue];
+            return pEntry->aArguments[nTest] == pData->aValues[nValue];
         case 2:
-            return pEntry->aArguments[nTest] != pData->aValue[nValue];
+            return pEntry->aArguments[nTest] != pData->aValues[nValue];
         case 3:
-            return (s16)pData->aValue[nValue] > (s16)pEntry->aArguments[nTest];
+            return (s16)pData->aValues[nValue] > (s16)pEntry->aArguments[nTest];
         case 4:
-            return (s16)pData->aValue[nValue] < (s16)pEntry->aArguments[nTest];
+            return (s16)pData->aValues[nValue] < (s16)pEntry->aArguments[nTest];
         case 5:
-            return (pEntry->aArguments[nTest] & pData->aValue[nValue]) != 0;
+            return (pEntry->aArguments[nTest] & pData->aValues[nValue]) != 0;
         }
     } else {
         switch (pEntry->aOperators[nTest]) {
         case 0:
             return 1;
         case 1:
-            return pEntry->aArguments[nTest] == pData->aValue[nValue];
+            return pEntry->aArguments[nTest] == pData->aValues[nValue];
         case 2:
-            return pEntry->aArguments[nTest] != pData->aValue[nValue];
+            return pEntry->aArguments[nTest] != pData->aValues[nValue];
         case 3:
-            return pData->aValue[nValue] > pEntry->aArguments[nTest];
+            return pData->aValues[nValue] > pEntry->aArguments[nTest];
         case 4:
-            return pData->aValue[nValue] < pEntry->aArguments[nTest];
+            return pData->aValues[nValue] < pEntry->aArguments[nTest];
         case 5:
-            return (pEntry->aArguments[nTest] & pData->aValue[nValue]) != 0;
+            return (pEntry->aArguments[nTest] & pData->aValues[nValue]) != 0;
         }
     }
     return 0;
@@ -82,7 +82,7 @@ static u8 SitDev_CompareConditions(Situation* pEntry, int nTest, SitDevData* pDa
 
 // Sets state value 5, the club, as a golfer's club is chosen (Character_SelectGameClub).
 void SitDev_SetupClubCondition(int nValue) {
-    _SetStateVecAndCondition(gpSitDevData->aValue, 5, (u16)nValue, gpSitDevData->aSetBits);
+    _SetStateVecAndCondition(gpSitDevData->aValues, 5, (u16)nValue, gpSitDevData->aSetBits);
 }
 
 // ---- the values the scripts test -----------------------------------------------------------
@@ -107,7 +107,7 @@ static inline int SurfaceType_IsValid(int n) {
 
 // Fills in the state values the scripts test, for the player at situation event nKind (the first
 // event SitDev_QueueEvent queues in a frame). Every value's set bit and the per-kind played bytes
-// (abPlayed) are cleared first. Each group of events sets its own values and falls through to the
+// (aKindsPlayed) are cleared first. Each group of events sets its own values and falls through to the
 // ones every later group needs: the round and the golfer, then the shot so far, then the ball and
 // the hole.
 void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
@@ -116,7 +116,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     Ball* pBefore = &pPlayer->ballBefore;
     int nSurface = pBall->nSurface;
     int nBeforeSurface = pBefore->nSurface;
-    u16* pValues = gpSitDevData->aValue;
+    u16* pValues = gpSitDevData->aValues;
     u32* pSetBits = gpSitDevData->aSetBits;
     u16 nRound = GM_GetCurrentRound();
     s32 nValue;
@@ -129,28 +129,28 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     for (i = 0; i < 3; i++) {
         gpSitDevData->aSetBits[i] = 0;
     }
-    for (i = 0; i < 14; i++) {
-        gpSitDevData->abPlayed[i] = 0;
+    for (i = 0; i < SITDEV_NUM_KINDS; i++) {
+        gpSitDevData->aKindsPlayed[i] = 0;
     }
-    if (nKind == 25) {
+    if (nKind == SITDEV_EVENT_PRE_SWING) {
         _SetStateVecAndCondition(pValues, 5, pPlayer->nClub, pSetBits);
     }
     switch (nKind) {
-    case 0:
-    case 1:
-    case 12:
-    case 13:
-    case 22:
-    case 23:
-    case 24:
-    case 26:
-    case 30:
+    case SITDEV_EVENT_ANY:
+    case SITDEV_EVENT_BEGIN_HOLE:
+    case SITDEV_EVENT_END_HOLE:
+    case SITDEV_EVENT_END_GAME:
+    case SITDEV_EVENT_LEADERBOARD:
+    case SITDEV_EVENT_UNLOCKED_CHARACTER:
+    case SITDEV_EVENT_UNLOCKED_COURSE:
+    case SITDEV_EVENT_BREAKLINE_PASSED_CUP:
+    case SITDEV_EVENT_FLY_BY:
         nMode = GM_GetModeType();
         _SetStateVecAndCondition(pValues, 1, (int)nMode, pSetBits);
         _SetStateVecAndCondition(pValues, SITDEV_VALUE_GAME_MODE_BIT, (int)SitDev_TranslateGameMode(nMode),
                                  pSetBits);
         _SetStateVecAndCondition(pValues, 60, GM_OnFirstSelectedHole(), pSetBits);
-        _SetStateVecAndCondition(pValues, 0, Game_GetCurHoleNum() + 1, pSetBits);
+        _SetStateVecAndCondition(pValues, SITDEV_VALUE_HOLE, Game_GetCurHoleNum() + 1, pSetBits);
         _SetStateVecAndCondition(pValues, 30, Game_GetCourse(), pSetBits);
         _SetStateVecAndCondition(pValues, 83, GameModeDriverPGATour_GetCurrentEventID() + 1, pSetBits);
         _SetStateVecAndCondition(pValues, 62, nRound + 1, pSetBits);
@@ -165,7 +165,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 90, gSession.options.nRough, pSetBits);
         _SetStateVecAndCondition(pValues, 91, gSession.nTeeSet[nPlayer], pSetBits);
         _SetStateVecAndCondition(pValues, 92, gSession.options.nWind, pSetBits);
-    case 2:
+    case SITDEV_EVENT_BEGIN_TURN:
         nValue = nRound != 0 ? pPlayer->nRoundScore[nRound - 1] : 0;
         _SetStateVecAndCondition(pValues, 14, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 33, GameAnalysis_CurrentBirdieStreak(nPlayer, 0), pSetBits);
@@ -199,18 +199,18 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 77, (s16)(s8)Golfer_GetAttribute(pPlayer, 10, 2), pSetBits);
         _SetStateVecAndCondition(pValues, 78, (s16)(s8)Golfer_GetAttribute(pPlayer, 11, 2), pSetBits);
         _SetStateVecAndCondition(pValues, 93, GameModeBattle_GetClubLostOnLastHole(nPlayer), pSetBits);
-    case 3:
-    case 4:
-    case 6:
-    case 8:
-    case 9:
-    case 18:
-    case 19:
-    case 20:
-    case 25:
-    case 28:
-    case 32:
-    case 33:
+    case SITDEV_EVENT_SHOT_SETUP:
+    case SITDEV_EVENT_PRACTICE_SWING:
+    case SITDEV_EVENT_SWING_DONE:
+    case SITDEV_EVENT_BALL_STOP:
+    case SITDEV_EVENT_IN_HOLE:
+    case SITDEV_EVENT_IDLE_10_SECONDS:
+    case SITDEV_EVENT_IDLE_60_SECONDS:
+    case SITDEV_EVENT_BALL_PREDICTION_DONE:
+    case SITDEV_EVENT_PRE_SWING:
+    case SITDEV_EVENT_FIRST_BOUNCE:
+    case SITDEV_EVENT_NEW_ANIMATION:
+    case SITDEV_EVENT_SHOT_OVER:
     case SITDEV_EVENT_CUP_BEVEL:
         _SetStateVecAndCondition(pValues, SITDEV_VALUE_CUP_BEVEL, SitDev_GetCupBevelFlag(), pSetBits);
         _SetStateVecAndCondition(pValues, 43, pPlayer->bBunkerThisHole && !pPlayer->bMulliganUsed, pSetBits);
@@ -235,13 +235,13 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 82, pPlayer->roundEventFlag & 1, pSetBits);
         _SetStateVecAndCondition(pValues, 47, GameAnalysis_IsShotForTrophyBall(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, SITDEV_VALUE_PGA_RANK, SitDev_GetPGARank(nPlayer), pSetBits);
-    case 5:
-    case 7:
+    case SITDEV_EVENT_HIT_BALL:
+    case SITDEV_EVENT_BALL_MOVING:
     case 15:
-    case 16:
-    case 21:
-    case 27:
-    case 29:
+    case SITDEV_EVENT_HIT_OBJECT:
+    case SITDEV_EVENT_HIT_PIN:
+    case SITDEV_EVENT_HIT_TREE:
+    case SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE:
     case SITDEV_EVENT_BALL_HIT_DELAYED:
         nHole = Game_CurHoleIndex();
         _SetStateVecAndCondition(pValues, 46, GameAnalysis_IsShotForRecord(nPlayer), pSetBits);
@@ -249,8 +249,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 50, GM_GetPotentialEventLead(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 53, GameAnalysis_IsPuttFor(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 10, pPlayer->nShotKind, pSetBits);
-        if (nKind == 33) {
-            gpSitDevData->aValue[53]--;
+        if (nKind == SITDEV_EVENT_SHOT_OVER) {
+            gpSitDevData->aValues[53]--;
         }
         _SetStateVecAndCondition(pValues, 56, GameAnalysis_GetPotentailRoundParScore(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 8, pPlayer->nStrokes[nHole], pSetBits);
@@ -272,8 +272,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
                  gSurfaceTypes[*(s32*)&pPlayer->nSurface].nClass : -1;  // fake match: reload
         _SetStateVecAndCondition(pValues, 15, nValue, pSetBits);
         nValue = 36.0f * GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
-        _SetStateVecAndCondition(pValues, 18, nValue, pSetBits);
-        _SetStateVecAndCondition(pValues, 19, nValue, pSetBits);
+        _SetStateVecAndCondition(pValues, SITDEV_VALUE_BALL_DISTANCE_1, nValue, pSetBits);
+        _SetStateVecAndCondition(pValues, SITDEV_VALUE_BALL_DISTANCE_2, nValue, pSetBits);
         nValue = 36.0f * GameAnalysis_GetCurrentDistanceToPin(nPlayer);
         _SetStateVecAndCondition(pValues, 20, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 21, nValue, pSetBits);
@@ -281,7 +281,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         nValue = SurfaceType_IsValid(nSurface) ? gSurfaceTypes[pBall->nSurface].nClass : -1;
         modifyFinalLie(&nValue, pBall->nSurface, pBall, pPlayer);
         _SetStateVecAndCondition(pValues, 22, nValue, pSetBits);
-        _SetStateVecAndCondition(pValues, 87, gSitDevPredictionVoiced && gSitDevPredictedHitClass != nValue,
+        _SetStateVecAndCondition(pValues, 87, gbSitDevPredictionVoiced && gSitDevPredictedHitClass != nValue,
                                  pSetBits);
         _SetStateVecAndCondition(pValues, 25, (s32)(36.0f * pBall->fClosest), pSetBits);
         _SetStateVecAndCondition(pValues, 26, (s32)(36.0f * GameAnalysis_GetEstimatedDistanceToPin(nPlayer)),
@@ -299,8 +299,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         nValue = pBall->pHitSurface == NULL ? SURFCLASS_NONE_e : pBall->pHitSurface->nClass;
         _SetStateVecAndCondition(pValues, 63, nValue, pSetBits);
         nValue = pBefore->pHitSurface == NULL ? SURFCLASS_NONE_e : pBefore->pHitSurface->nClass;
-        _SetStateVecAndCondition(pValues, 64, nValue, pSetBits);
-        if (nKind == 29) {
+        _SetStateVecAndCondition(pValues, SITDEV_VALUE_PREDICTED_HIT_CLASS, nValue, pSetBits);
+        if (nKind == SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE) {
             gSitDevPredictedHitClass = nValue;
         }
         _SetStateVecAndCondition(pValues, SITDEV_VALUE_COMMENTARY_ZONES,

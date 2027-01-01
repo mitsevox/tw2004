@@ -1860,7 +1860,7 @@ u8   PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed);   // 0 when the placeme
 void PlaceBall_SetupTarget(int nPlayer);
 
 int  fn_8006AA9C(int nPlayer);          // how the shot turned out (5: nothing to react to)
-void fn_8006AAB4(int nPlayer, int a);
+void Emotion_SetAnimationType(int nPlayer, int nResult);
 void fn_8006ACE0(int nPlayer, int nResult);
 void fn_8006ACF8(int nPlayer, int a);
 void Emotion_UpdatePlayerEmotion(int nPlayer);
