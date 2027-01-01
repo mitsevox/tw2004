@@ -224,7 +224,7 @@ hlaudemitterpool.c	done	6791c5c3	claude-review
 hlaudmic.c	done	b1dd4c3b	claude-review
 hlaudmovie.c	done	04715458	claude-review
 hlaudsession.c	done	d962878a	claude-review
-hlaudtrack.c	open		
+hlaudtrack.c	done	d2e98130	claude-review
 hlaudtrackseq.c	open		
 hlaudtrackstm.c	open		
 hlaudvoice.c	done	01b1c806	claude-review
