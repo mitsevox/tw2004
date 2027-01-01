@@ -452,11 +452,11 @@ static s32 GET_IDLE_FIDGET_COUNT(void) {
 }
 
 // Set the golfer's emotion (the style his clips are
-// picked with, Character_SetEmotion) from his player's reaction type (emotion.c, 0..9) through a
+// picked with, Character_SetEmotion) from his player's reaction type (POSTSHOTANIM_) through a
 // table, and return the type.
 static int CharacterState_UpdateGameEmotionState(Character* pChar) {
-    int aEmotion[10] = {5, 6, 7, 2, 1, 0, 3, 4, 5, 2};
-    int nType = fn_8006AA9C(pChar->nPlayer);
+    int aEmotion[POSTSHOTANIM_NUM_TYPES] = {5, 6, 7, 2, 1, 0, 3, 4, 5, 2};
+    int nType = Emotion_GetPredictedEmotionAnimationType(pChar->nPlayer);
     Character_SetEmotion(pChar, aEmotion[nType]);
     return nType;
 }
@@ -697,8 +697,8 @@ void CharacterState_UpdateSKAState(Character* pChar) {
         bFromOtherState = 0;
         nType = CharacterState_UpdateGameEmotionState(pChar);
         switch (nType) {
-        case 8:
-        case 9:
+        case POSTSHOTANIM_EARLY_GOOD:
+        case POSTSHOTANIM_EARLY_BAD:
             nGroup = IGSKA_REACTION_2;
             break;
         default:
@@ -758,8 +758,8 @@ void CharacterState_UpdateSKAState(Character* pChar) {
 // The morph player's state change, as CharacterState_UpdateSKAState does for the body. The random
 // states play a library of their 'MAL ' group, blended in over 0.5 and repeating 0.5 before its end,
 // but only during the swing and while the morph player is not playing a clip's own library; otherwise
-// the change is dropped. CHARMORPH_ENDED clears the queue; during a hole it signals event 0x2A and
-// the change stays waiting.
+// the change is dropped. CHARMORPH_ENDED clears the queue; during a hole it signals event
+// kEventID_PlayerEmotionUpdated and the change stays waiting.
 void CharacterState_UpdateMorphState(Character* pChar) {
     MtaLib* pLib;
 
@@ -773,7 +773,7 @@ void CharacterState_UpdateMorphState(Character* pChar) {
     case CHARMORPH_ENDED:
         CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-            EVENT_Trigger(pChar->nPlayer, 0x2A, NULL, -1);
+            EVENT_Trigger(pChar->nPlayer, kEventID_PlayerEmotionUpdated, NULL, -1);
             pChar->nMorphCurState = CHARMORPH_ENDED;
             return;
         }

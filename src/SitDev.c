@@ -136,8 +136,8 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
 // Each frame of play: runs the situations the queued events call for, then empties the queue. A
 // situation runs when an event it waits for is queued for the first event's player, its conditions
 // hold, and no situation of its group, if it has one, has run since the shot was set up. When the
-// search meets a shot's end and the scripts set no emotion for that player, it asks for no reaction
-// (animation type 5); a winning putt in the cup still gets the winning one.
+// search meets a shot's end and the scripts set no emotion for that player, it asks for the
+// neutral reaction; a winning putt in the cup still gets the winning one.
 void SitDev_ProcessEventQueue(void) {
     int i;
     int j;
@@ -189,7 +189,7 @@ void SitDev_ProcessEventQueue(void) {
         }
     }
     if (PlrAnimEmotionUpdate != PLAYER_NONE && gbSitDevEmotionSet[PlrAnimEmotionUpdate] == 0) {
-        Emotion_SetAnimationType(PlrAnimEmotionUpdate, 5);
+        Emotion_SetAnimationType(PlrAnimEmotionUpdate, POSTSHOTANIM_NEUTRAL);
     }
     gpSitDevData->nEvents = 0;
 }

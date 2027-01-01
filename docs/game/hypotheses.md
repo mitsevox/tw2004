@@ -401,12 +401,13 @@ special case. When the copy comes to rest:
 
 - a HUD message is queued, and **if the copy ended in the hole, the camera cuts to camera 11** (presumably the cup camera)
   - so the game knows it is going in long before it does;
-- the predicted result is classified and stored (`fn_8006B2C4`);
+- the predicted result is classified and stored (`Emotion_PostShotUpdate`);
 - then, once the *real* ball is between 2 and 5.5 yd from the pin and still getting closer (within
   0.3 yd of its closest approach so far), if the prediction was **holed with par or better, a
   50% coin flip**, or **not holed but passing within 0.2 yd (7.2 in) of the pin**, the golfer's
   reaction animation 9 plays (the "come on, get in" moment). It is decided once per shot, and
-  only for two particular outcome classes of the prediction (not yet identified).
+  only for two reactions of the prediction (POSTSHOTANIM_EARLY_GOOD and
+  POSTSHOTANIM_EARLY_BAD), which only the situation scripts choose.
 
 Not done in split screen, and a gimme skips the in-hole camera. One detail differs from the
 prediction: the look-ahead does not finish instantly. It runs alongside the real ball, a burst

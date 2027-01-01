@@ -491,6 +491,7 @@ void GameEffects_SpinWindowDone(int nPlayer);
 void GameEffects_UpdateGameEffects(int nPlayer);
 void GameEffects_VibrateControllerForHeartbeat(int nPlayer);
 u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c: the letterbox is up
+u8   GameEffects_IsScriptedMomentOn(void);          // emotion.c: a scripted GameBreaker is up
 
 // GameMode.c
 void GameEffects_SendMessage50(void);

@@ -304,7 +304,7 @@ static void ExitCrowdBuildup(void) {
 }
 
 // Once a frame (Gaud_Monitor), after a swing (lbl_80282033), in a mode with a crowd and while no
-// crowd reaction is due or held: asks emotion.c (fn_8006BAD8) how the current player's ball is
+// crowd reaction is due or held: asks Emotion_GetSuspenseMeter how the current player's ball is
 // doing near the hole. When it has the result, plays crowd reaction n + 4 (once a shot,
 // lbl_80282030); else, when the closeness n changed, raises the build-up to n - 1 (at least 0).
 static void UpdateCrowdBuildup(void) {
@@ -312,7 +312,7 @@ static void UpdateCrowdBuildup(void) {
 
     if (lbl_80282040 && lbl_80282033 && !lbl_80282030 && !lbl_8028202F && !lbl_80282032
         && lbl_80281428 == -1) {
-        if (fn_8006BAD8(gCurrentPlayer, &n)) {
+        if (Emotion_GetSuspenseMeter(gCurrentPlayer, &n)) {
             Gaud_InitCrowdReactionSound((u8)(n + 4), 1);
             lbl_80282030 = 1;
         } else if (n >= 0) {
@@ -997,7 +997,7 @@ void Gaud_SwingBallHit(u8 nPlayer) {
     nKind = GolfCamera_GetSpecialSwingType(ViewController_GetCameraControl(pPlayer->viewControllerID[0]));
     bRestore = 1;
     nMode = GM_GetModeType();
-    if (fn_8006BEA4()) {
+    if (GameEffects_IsScriptedMomentOn()) {
         Gaud_InitSlowMo(nPlayer, 0);
         bRestore = 0;
     }
@@ -1134,7 +1134,7 @@ void Gaud_BallBounce(u8 nPlayer) {
 }
 
 void Gaud_BallStopped(u8 nPlayer) {
-    fn_8006BAA8(nPlayer);
+    Emotion_ResetSuspenseMeter(nPlayer);
     ExitCrowdBuildup();
     Gaud_ExitTopOfArcBuildup();
 }
@@ -1603,8 +1603,8 @@ void Gaud_FireQuickCheer(void) {
 }
 
 // The crowd's rising anticipation as the ball in flight comes within 40 of the pin (emotion.c
-// fn_8006BB5C): tracks 4 and 5 of both crowd emitters, after stopping the crowd reaction unless
-// ball.bLanded is set. Not during the GameBreaker or in a mode without a crowd.
+// Emotion_UpdateSuspenseMeter): tracks 4 and 5 of both crowd emitters, after stopping the crowd
+// reaction unless ball.bLanded is set. Not during the GameBreaker or in a mode without a crowd.
 void Gaud_InitTopOfArcBuildup(void) {
     if (lbl_8028202F || !lbl_80282040) return;
     if (gPlayers[gCurrentPlayer].ball.bLanded == 0) {

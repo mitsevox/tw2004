@@ -309,10 +309,11 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
     }
 }
 
-// Whether the putt about to be played earns a scripted GameBreaker (emotion.c asks, fn_8006B0B8).
-// Needs a course loaded, a mode that allows GameBreakers (gpGame->bAllowGameBreakers), ground under
-// the aim point and the ball on the green; then any of: a putt that would score an eagle or better,
-// a distance to the pin (GameAnalysis_GetCurrentDistanceToPin) that makes record kind 2's list
+// Whether the putt about to be played earns a scripted GameBreaker (emotion.c asks,
+// Emotion_SwingEmotionUpdate). Needs a course loaded, a mode that allows GameBreakers
+// (gpGame->bAllowGameBreakers), ground under the aim point and the ball on the green; then any of:
+// a putt that would score an eagle or better, a distance to the pin
+// (GameAnalysis_GetCurrentDistanceToPin) that makes record kind 2's list
 // (HighScoreRecords_CheckRecord), a putt for the lead (GM_IsPuttForLead) or for the win
 // (GM_IsPuttForWin, the mode's pfnIsPuttForWin), a birdie putt when
 // GameAnalysis_NumBirdiesSoFarThisRound gives 11, or an eagle putt when

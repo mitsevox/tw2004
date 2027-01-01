@@ -1025,26 +1025,84 @@ extern f32          gPlaceBallTextColor[4];     // RGBA: the distances' color wh
 extern f32          gPlaceBallBadTextColor[4];  // RGBA: and where it can't
 extern f32          gPlaceBallMarkerColor[4];   // RGBA: the placement marker's color
 
-// A player's emotion state (0x24 bytes, one per player at gPlayerEmotions): what the golfer feels
-// about the last shot, which picks his reaction.
-typedef struct PlayerEmotion {
-    s32  nEmotionType;          // 0x00  0 or 1 from the shot's outcome (Emotion_SetAnimationType), 2 on the
-                                //       green
-    s32  nEmotionStrength;      // 0x04  0..3 from the shot's outcome
-    s32  nAnimationType;        // 0x08  the reaction animation for the shot's outcome
-    s32  nPredictedType;        // 0x0C  } the same three as predicted while the ball is moving
-    s32  nPredictedStrength;    // 0x10  }
-    s32  nPredictedAnimationType; // 0x14  } (read by fn_8006AA9C)
-    s32  nBallEvent;            // 0x18  the last ball event, 0..5; 0..3 pick the emotion update (fn_8006B250)
-    u8   bSuspenseActive;       // 0x1C  a putt is rolling near the cup: the suspense meter runs (fn_8006BB5C)
-    u8   bPuttOffLine;          // 0x1D  the putt no longer heads for the hole, which stops the meter
-    u8   bSuspenseChanged;      // 0x1E  nSuspenseBand has changed; read once, then cleared (fn_8006BAD8)
-    u8   bTopOfArcBuildup;      // 0x1F  the top-of-arc sound's build-up is playing (Gaud_InitTopOfArcBuildup)
-    s32  nSuspenseBand;         // 0x20  0..3 by the distance to the cup, -1 none
-} PlayerEmotion;
-LAYOUT_ASSERT(PlayerEmotion, 0x24);
+// What the golfer feels about the shot (EmotionStruct_t.nEmotionType).
+typedef enum PlayerEmotionType_e {
+    EMOTION_GOOD = 0,
+    EMOTION_BAD = 1,
+    EMOTION_PRE_SHOT = 2,       // from setting up the shot to the swing
+    EMOTION_UNUSED = 3,         // never set
+    EMOTION_NEUTRAL = 4
+} PlayerEmotionType_e;
 
-extern PlayerEmotion gPlayerEmotions[NUM_PLAYER_SLOTS]; // per player
+// How strongly (EmotionStruct_t.nEmotionStrength).
+typedef enum PlayerEmotionStrength_e {
+    EMOTIONSTRENGTH_LOWEST = 0,
+    EMOTIONSTRENGTH_LOW = 1,
+    EMOTIONSTRENGTH_HIGH = 2,
+    EMOTIONSTRENGTH_HIGHEST = 3
+} PlayerEmotionStrength_e;
+
+// The golfer's reaction to a shot. The situation scripts can ask for any of them; the code itself only
+// picks VERY_GOOD, BEST, VERY_BAD and NEUTRAL.
+typedef enum PlayerEmotionPostShotAnimationType_e {
+    POSTSHOTANIM_GOOD = 0,
+    POSTSHOTANIM_VERY_GOOD = 1,
+    POSTSHOTANIM_BEST = 2,      // a winning putt, a GameBreaker
+    POSTSHOTANIM_BAD = 3,
+    POSTSHOTANIM_VERY_BAD = 4,  // out of bounds, the stroke limit
+    POSTSHOTANIM_NEUTRAL = 5,
+    POSTSHOTANIM_BAD_2 = 6,
+    POSTSHOTANIM_BAD_3 = 7,
+    POSTSHOTANIM_EARLY_GOOD = 8,    // } these can start while the ball still moves near the pin
+    POSTSHOTANIM_EARLY_BAD = 9,     // } (GM_SimulateBallMovement)
+    POSTSHOTANIM_NUM_TYPES = 10
+} PlayerEmotionPostShotAnimationType_e;
+
+// What the ball did last (Emotion_PostBallEvent).
+typedef enum BallEmotionEvent_e {
+    BALLEMOTIONEVENT_HIT = 0,
+    BALLEMOTIONEVENT_COLLISION = 1,
+    BALLEMOTIONEVENT_FIRST_BOUNCE = 2,
+    BALLEMOTIONEVENT_TOP_OF_ARC = 3,
+    BALLEMOTIONEVENT_IN_HOLE = 4,
+    BALLEMOTIONEVENT_SWING_START = 5    // no ball event yet
+} BallEmotionEvent_e;
+
+#define SUSPENSE_NUM_CIRCLES 4  // the circles around the pin a rolling ball is rated by
+
+// How a player feels about the shot, the reaction to it, and the rolling ball's
+// suspense meter.
+typedef struct EmotionStruct_t {
+    s32  nEmotionType;          // 0x00  PlayerEmotionType_e
+    s32  nEmotionStrength;      // 0x04  PlayerEmotionStrength_e
+    s32  nAnimationType;        // 0x08  PlayerEmotionPostShotAnimationType_e
+    s32  nPredictedType;        // 0x0C  } the same three as predicted while the ball still moves;
+    s32  nPredictedStrength;    // 0x10  } Emotion_SetAnimationType copies the real ones here. The
+    s32  nPredictedAnimationType; // 0x14  } golfer plays this reaction
+    s32  nBallEvent;            // 0x18  BallEmotionEvent_e
+    u8   bSuspenseActive;       // 0x1C  a ball is rolling near the pin: the suspense meter runs
+    u8   bBallOffLine;          // 0x1D  it no longer heads for the pin, which stops the meter
+    u8   bSuspenseChanged;      // 0x1E  nSuspenseCircle has changed and has not been read since
+    u8   bTopOfArcBuildup;      // 0x1F  the crowd's build-up for a ball in flight near the pin has begun
+    s32  nSuspenseCircle;       // 0x20  the smallest circle around the pin it has reached, 0 the
+                                //       nearest; -1 none yet
+} EmotionStruct_t;
+LAYOUT_ASSERT(EmotionStruct_t, 0x24);
+
+extern EmotionStruct_t gPlayerEmotions[NUM_PLAYER_SLOTS];   // per player
+
+// emotion.c
+int  Emotion_GetEmotionType(int ePlayerID);
+int  Emotion_GetEmotionStrength(int ePlayerID);
+int  Emotion_GetPredictedEmotionAnimationType(int ePlayerID);   // the reaction the golfer plays
+void Emotion_SetAnimationType(int ePlayerID, int type);
+void Emotion_SetPredictedAnimationType(int ePlayerID, int type);
+void Emotion_PostBallEvent(int ePlayerID, int event);           // one of BallEmotionEvent_e
+void Emotion_UpdatePlayerEmotion(int ePlayerID);
+void Emotion_PostShotUpdate(int ePlayerID, u8 predicted);       // predicted: for the look-ahead ball
+void Emotion_ResetSuspenseMeter(int ePlayerID);
+u8   Emotion_GetSuspenseMeter(int ePlayerID, s32* pLevel);      // pLevel: 0..3, 3 the nearest; -1 none
+void Emotion_UpdateSuspenseMeter(int ePlayerID);
 
 extern GolferData_t gGolferTable[NUM_GOLFERS];   // STATS_GC.BIN as loaded
 extern GolferData_t gCurGolferRecord;   // never filled; GolferStats_PostLoad

@@ -1876,6 +1876,8 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd
+                                            // follow the emotion
     EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
 } EVENTID_e;
 typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   // event.c's table
@@ -1890,18 +1892,6 @@ void PlaceBall_Set(int nPlayer, f32* pPos);
 u8   PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed);   // 0 when the placement point was stopped
 void PlaceBall_SetupTarget(int nPlayer);
 
-int  fn_8006AA9C(int nPlayer);          // how the shot turned out (5: nothing to react to)
-void Emotion_SetAnimationType(int nPlayer, int nResult);
-void Emotion_SetPredictedAnimationType(int nPlayer, int nResult);
-void fn_8006ACF8(int nPlayer, int a);
-void Emotion_UpdatePlayerEmotion(int nPlayer);
-void fn_8006B2C4(int nPlayer, u8 bBefore);   // the shot's outcome from the ball (bBefore: estimatedBall)
-void fn_8006BAA8(int nPlayer);
-int  fn_8006AA70(int nPlayer);
-int  fn_8006AA84(int nPlayer);
-u8   fn_8006BAD8(int nPlayer, s32* pOut);
-void fn_8006BB5C(int nPlayer);
-u8   fn_8006BEA4(void);
 void GR_ResetGreenGrid(int nView);
 void fn_8009EF98(void);
 void Gaud_StopShotClock(void);

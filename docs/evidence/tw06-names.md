@@ -185,7 +185,7 @@ Functions still unnamed or named from TW06:
 | `80069330` | `fn_80069330` | `PlaceBall_Set` | medium | PS2 calls(r0,1) |
 | `800693A4` | `fn_800693A4` | `PlaceBall_ResetMomentums` | medium | PS2 nbr(r7,2) |
 | `80069428` | `fn_80069428` | `PlaceBall_CheckInBounds` | medium | PS2 nbr(r6,2) |
-| `8006ACF8` | `fn_8006ACF8` | `Emotion_PostBallEvent` | medium | PS2 nbr(r6,2) |
+| `8006ACF8` | `Emotion_PostBallEvent` | `Emotion_PostBallEvent` | medium | PS2 nbr(r6,2) |
 | `8006C300` | `fn_8006C300` | `REPLAY_Play` | medium | PS2 nbr(r4,2) |
 | `8006C4C0` | `fn_8006C4C0` | `REPLAY_Restore` | medium | PS2 nbr(r5,2) |
 | `80072ED8` | `fn_80072ED8` | `SKATime_Update` | medium | PS2 nbr2(r0,2) |
