@@ -416,7 +416,7 @@ void GR_DrawGreenGrid(int nView) {
     s32 nViewCopy;
     DynRenderDrawIn draw;
     DynRenderFill desc;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fAC;
     int nPlayer;
     s8 nState;
@@ -451,7 +451,7 @@ void GR_DrawGreenGrid(int nView) {
         }
         GR_BuildGridRenderData(nView);
         RenderState_SetCameraMatrices();
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(0);
         RenderState_SetBankTexture(gpGreenGridTexBank, gpGreenGridTex);
@@ -463,13 +463,13 @@ void GR_DrawGreenGrid(int nView) {
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
-        Camera_SetLensFarClip((u8*)pLens, 500.0f + fAC);
+        CA_vSetCameraFarZ(pLens, 500.0f + fAC);
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateCurrentRenderCtxTransformationMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
-        Camera_SetLensFarClip((u8*)pLens, fAC);
+        CA_vSetCameraFarZ(pLens, fAC);
         RenderState_Flush();
         draw.nPrim = DYNRENDER_PRIM_LINE_STRIP;
         draw.nStart = 0;

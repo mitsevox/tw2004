@@ -79,10 +79,10 @@ GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	open		
 GoBallShadow.c	done	69337c97	claude-review
-GoBreakLine.c	open		
+GoBreakLine.c	done	ed994340	claude-review
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
-GoCamera.c	open		
+GoCamera.c	done	af074ac7	claude-review
 GoComicCam.c	open		
 GoDynObj.c	open		
 GoDynObjBase.c	done	a51c9c16	claude-review
@@ -122,8 +122,8 @@ GoViewport.c	done	a131c343	claude-review
 GxUtil.c	done	271e0b79	claude-review
 HLAudMaster.c	done	b381299d	claude-review
 HoleScore.c	open		
-LLDisSt_Gc.c	open		
-LLDisp_Gc.c	open		
+LLDisSt_Gc.c	done	ed994340	claude-review
+LLDisp_Gc.c	done	ed994340	claude-review
 LLDynTex.c	open		
 LLFileIO_Gc.c	done	10f64b46	claude-review
 LLFont.c	open		
@@ -133,11 +133,11 @@ LLMem_Gc.c	done	4e15bbc0	claude-review
 LLObj_Gc.c	open		
 LLPictInt.c	done	24e66173	claude-review
 LLPict_Gc.c	open		
-LLPrims_Gc.c	open		
+LLPrims_Gc.c	done	41e843a9	claude-review
 LLRTClock.c	done	2ffe6987	claude-review
 LLRTClock_Gc.c	done	2ffe6987	claude-review
 LLTex.c	open		
-LLTexGrp.c	open		
+LLTexGrp.c	done	ed994340	claude-review
 LLTime.c	done	49974e64	claude-review
 LLVideo.c	open		
 LadderMap.c	done	8af28b75	claude-review
@@ -176,7 +176,7 @@ StartupMessages.c	done	0006c90c	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
 SunFlr.c	open		
-SunFlr_Gc.c	open		
+SunFlr_Gc.c	done	2f287aa6	claude-review
 Swing.c	open		
 TerrainGround.c	done	ff3496ef	claude-review
 TibExt.c	open		
@@ -186,7 +186,7 @@ UAudMemStack.c	done	6d2534bd	claude-review
 UAudVector.c	done	58556d0e	claude-review
 UByteSwap.c	done	f6808074	claude-review
 UCirc.c	done	f961489e	claude-review
-UFont.c	open		
+UFont.c	done	ed994340	claude-review
 UFstPart.c	open		
 UISActionProcess.c	open		
 UISError.c	open		

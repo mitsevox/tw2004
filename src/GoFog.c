@@ -18,7 +18,7 @@ static asm void LLMath_Interpolate(register f32* A, register f32* B, register f3
 // comes out 0..255 for the renderer.
 void FG_BlendFogForCamera(void) {
     FG_SFogEnvironment* pFog = gpFogEnvironment;
-    CamLens* pLens = Camera_GetCurrentLens();
+    CA_SCamera* pLens = Camera_GetCurrentLens();
     f32 fX;
     f32 fZ;
     f32 fLengthSquared;

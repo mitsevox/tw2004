@@ -87,7 +87,7 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
         pOut[1] = 0.0f;
         pOut[2] = 0.0f;
         pOut[3] = 0.0f;
-        return 0;
+        return CADDIE_AIM_NONE;
     }
     if (gCaddieFrames > CADDIE_MAX_FRAMES) {
         pOut[0] = 0.0f;
@@ -95,7 +95,7 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
         pOut[2] = 0.0f;
         pOut[3] = 0.0f;
         gCaddieDone = 1;
-        return 2;
+        return CADDIE_AIM_GAVE_UP;
     }
     LLMath_CopyVec(gPlayers[CADDIE_SLOT].targetPos, pOut);
     return (s8)gCaddieDone;

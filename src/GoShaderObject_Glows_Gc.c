@@ -327,7 +327,7 @@ void ColGlow_CloseModule(void) {
 void ColGlow_RenderAllGlowInCurrentList(void) {
     GlowDrawDesc desc;
     Camera* pCamera = RC_spGetCurrentRenderCtx();
-    CamLens* pLens = RC_spGetRenderCtxCamera(pCamera);
+    CA_SCamera* pLens = RC_spGetRenderCtxCamera(pCamera);
     f32 (*pMtx)[4];
 
     if (gpCurrentGlowList != NULL && gpCurrentGlowList->nCount > 0) {

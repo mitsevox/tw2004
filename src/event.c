@@ -30,7 +30,7 @@ void EVENT_InitForGame(void) {
 // Event 41 (GoBreakLine.c: the putt's break line passed the cup): queues a situation event for the
 // commentary scripts (SitDev_QueueEvent) unless a lesson blocks it.
 static void EVENT_BreaklinePassedCup(int nPlayer, int nEvent, void* pData, int nArg) {
-    if (!Lessons_OnEvent(nPlayer, 41)) {
+    if (!Lessons_OnEvent(nPlayer, EVENT_BREAKLINE_PASSED_CUP)) {
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BREAKLINE_PASSED_CUP);
     }
 }

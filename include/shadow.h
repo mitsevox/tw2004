@@ -16,7 +16,7 @@ typedef struct Shadow {
     u8          aLut[256][4];   // 0x000  the texture's palette: entry 0 clear, the rest the shadow's
                                 //        intensity (fn_800B2360)
     void*       pImage;         // 0x400  the texture's pixels: the screen copy's buffer
-    CamLens*    pLens;          // 0x404  } the render camera the shadow is drawn with,
+    CA_SCamera* pLens;          // 0x404  } the render camera the shadow is drawn with,
     VM_SViewport* pRect;        // 0x408  }   made from these three
     FB_SFrameBuffer* pFrameBuf; // 0x40C  }
     void*       pCamera;        // 0x410  }

@@ -26,7 +26,7 @@ typedef struct GXFifoObj {
 
 // The video mode GX and VI render with (the SDK's layout, 0x3C bytes).
 typedef struct GXRenderModeObj {
-    u32 viTVmode;               // 0x00
+    u32 viTVmode;               // 0x00  the TV format and how it scans (bit 0: VI_NON_INTERLACE)
     u16 fbWidth;                // 0x04  the frame's width in pixels
     u16 efbHeight;              // 0x06  its height
     u16 xfbHeight;              // 0x08
@@ -42,6 +42,7 @@ typedef struct GXRenderModeObj {
     u8  vfilter[7];             // 0x32
     u8  unk39[3];
 } GXRenderModeObj;
+#define VI_NON_INTERLACE 1
 extern GXRenderModeObj GXNtsc480IntDf;  // the SDK's video modes
 extern GXRenderModeObj GXPal528IntDf;
 extern GXRenderModeObj GXMpal480IntDf;
@@ -56,6 +57,18 @@ typedef struct GXTexRegion {
 #define GX_ALWAYS  7
 #define GX_AOP_AND 0
 #define GX_LEQUAL  3
+
+// The frame: its pixels (GXPixelFmt), how 16-bit depths are packed (GXZFmt16), the farthest depth, the
+// gamma it is copied out with (GXGamma), and the size of a texture cache region (GXTexCacheSize).
+#define GX_PF_RGBA6_Z24  1
+#define GX_PF_RGB565_Z16 2
+#define GX_ZC_LINEAR     0
+#define GX_ZC_NEAR       1
+#define GX_MAX_Z24       0xFFFFFF
+#define GX_GM_1_0        0
+#define GX_GM_1_7        1
+#define GX_GM_2_2        2
+#define GX_TEXCACHE_32K  0
 
 // Which faces are not drawn (GXCullMode), and whether geometry is clipped against the view
 // (GXClipMode).
@@ -408,7 +421,7 @@ void GxUtil_StopAlphaMask(void);
 u8   GxUtil_IsAlphaMaskOn(void);
 void GxUtil_SetAlphaMaskStage(u8 bConstantAlpha);
 
-// DepthField.c's textures: the half-size screen copy, and the two full-size image buffers (nothing
+// DepthField.c's textures: the half-size screen copy, and two of the full-size image buffer (nothing
 // draws with these two).
 extern GxTexture gDFScreenCopyTex;
 extern GxTexture gDFBufferTextures[2];

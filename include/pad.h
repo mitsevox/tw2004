@@ -26,7 +26,7 @@
 #define PAD_BUTTON_Y            0x0800
 #define PAD_BUTTON_START        0x1000
 
-// Pad n's bit for PADReset: PAD_CHAN0_BIT >> n.
+// Pad n's bit for PADReset and PADRecalibrate: PAD_CHAN0_BIT >> n.
 #define PAD_CHAN0_BIT           0x80000000
 #define PAD_CHAN1_BIT           0x40000000
 #define PAD_CHAN2_BIT           0x20000000

@@ -192,7 +192,7 @@ typedef struct UIArc {
 typedef struct UIText {
     s32  nText;                 // 0x00  messages 3 and 4: its string (a MsgString), as an offset
                                 //       from the element
-    s16  nFont;                 // 0x04  its font (UFont_SetFont)
+    s16  nFont;                 // 0x04  its font (FO_SetCurrentFont)
     u8   unk6[2];
     s16  nColor;                // 0x08  message 8, low half: an entry of the colour table, -1: aColor
     s16  nUnreadColorHigh;      // 0x0A  message 8, high half
