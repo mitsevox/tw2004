@@ -12,6 +12,8 @@ The code does this, and the effect can happen in play.
 | Where | What |
 |---|---|
 | GameMode_Stableford.c GameModeStableford_EndGame | stroke play's fewer-is-better prize test on Stableford points pays the losing side |
+| GameMode_BestBall.c GameModeBestBall_EndGame | adds up the round scores of both partners, but in this mode GM_GetPlayerRoundScore already gives the team's: the prize counts every stroke of the margin twice (up to its limit of 5) |
+| GameMode_BestBall.c GameModeBestBall_EndHole | the ball that does not count is given 9 strokes even when the one that counts took more (a ball at the stroke limit has 11): GM_BestBallMode_GetTeamHoleScore then gives the team 9 |
 | GameModeDriverPGATour.c GameModeDriverPGATour_SetTournament | the player's green speed option (options.nGreenSpeed) is saved but never put back after a tour round |
 | FE_CalendarPopups.c FE_GetDateTimeIfClockEarly | `nYear < 2003 && nMonth < 10` is no date cutoff (Oct-Dec of an earlier year is not "early") |
 | GameAnalysis.c GameAnalysis_GetTipStat | fairway percentage divides by all holes, par 3s too |

@@ -767,8 +767,8 @@ s32  GameMode12_GetScoredSurface(int nPlayer, int i);
 s32  GameMode12_GetScoredSurfaceHits(int nPlayer, int i);
 void GameMode12_ListScoredSurfaces(int nPlayer);
 
-int  GM_BestBallMode_GetTeamHoleScore(int nPlayer, int nHole);   // GameMode_BestBall.c
-int  GM_BestBallMode_GetTeamRelativeScore(int nPlayer, u8 bCurrent);
+int  GM_BestBallMode_GetTeamHoleScore(int PlayerID, int holeNum);   // GameMode_BestBall.c
+int  GM_BestBallMode_GetTeamRelativeScore(int PlayerID, u8 bIncludeCurrentHole);
 
 // GameMode_Match.c: match play, which the other two-player modes build on
 extern u8  gbTestingHoleEnd;            // the hole-finished test excuses the holed side's own players
