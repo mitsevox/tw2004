@@ -1639,7 +1639,7 @@ are for code built with GCC 2.95 at -O0 (SN ProDG), kept for reference.
 - The five ProDG builds in the compiler pack (3.5 - 3.9.3, all GCC 2.95.x) produce identical
   output for unoptimized code; the version cannot be identified from `-O0` functions.
 - **[verified] A near-100 function whose only difference is a branch target can be a real behaviour bug**
-  in our C (PsMgr fn_800A27FC: two calls outside their block; SitDevFile SitDev_SuppressAction: wrong `&&`/`||`
+  in our C (PsMgr_ScaleHoleLights: two calls outside their block; SitDevFile SitDev_SuppressAction: wrong `&&`/`||`
   grouping). Check branch-only mismatches before calling them register noise.
 - Other compiler versions (GC 2.0, 2.0p1, 2.6, 2.7, 1.3.2) gave output identical to 2.5 on 18 near-miss
   functions tried today: not a lever for these.
