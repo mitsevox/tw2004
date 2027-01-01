@@ -2896,7 +2896,7 @@ static void IG_vBattleGolf_ShowClubUI(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 205, Battle mode: the winner of the last hole (GameModeBattle_GetHoleWinner; 5 nobody).
+// Command 205, Battle mode: the winner of the last hole (GameModeBattle_GetHoleWinner; PLAYER_NONE nobody).
 static void IG_vBattleGolf_GetHoleWinner(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetHoleWinner();
 }

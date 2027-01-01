@@ -237,7 +237,7 @@ u8   HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName
 u8   HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, int k);
 // Offer nValue and szName to record kind nKind of the table that the game mode and
 // gpGame->nCurHoleNum pick (MC.c sets both to reach aSkillZoneRecords and aLongDriveRecords, and
-// passes nPlayer 5). Earnings.c tests for 2 or 4, a new best.
+// passes nPlayer PLAYER_NONE). Earnings.c tests for 2 or 4, a new best.
 int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
 void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags bHitObject..bBunkerThisShot
 void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (bBunkerThisHole..

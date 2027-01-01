@@ -236,10 +236,10 @@ void SpeedGolf_SetupNextGolfer(void) {
     }
 }
 
-// The pfnGetHonors of modes 6, 7 and 8: 5, nobody plays after nPlayer (the golfers all play at
-// once).
+// The pfnGetHonors of modes 6, 7 and 8: PLAYER_NONE, nobody plays after nPlayer (the golfers all
+// play at once).
 s32 SpeedGolf_GetHonors(int nPlayer) {
-    return 5;
+    return PLAYER_NONE;
 }
 
 // Mode 6's pfnHoleFinished: the hole is over as soon as either player holes out (nPlayer and bCheck

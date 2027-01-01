@@ -17,7 +17,7 @@
 // Mode 15's state; only this file uses it.
 s32 gHorseSavedWeather = WEATHER_OPTION_MODE_CLEAR; // options.nWeather before the game
                                                     //   (StartGamePreData; Shutdown restores it)
-s32 gHorseLeader;               // the player whose shot is to be matched (5 = no leader)
+s32 gHorseLeader;               // the player whose shot is to be matched (PLAYER_NONE: no leader)
 s32 gHorseLeaderRing;           // the leader's ring (0 the bullseye .. 4), read only while there is one
 s8  gHorseLeaderTarget;         // the target the leader landed on
 s32 gHorseShotPoints;           // the last shot's surface points (GetIDScore)
@@ -122,7 +122,7 @@ static u8 GameModeSkillZoneHorse_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and is still in
-// (fewer than 5 letters, nHorseLetters); 5 when there is none.
+// (fewer than 5 letters, nHorseLetters); PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
     int i;
     int n;
@@ -145,7 +145,7 @@ static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
             return n;
         }
     }
-    return 5;
+    return PLAYER_NONE;
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
@@ -218,7 +218,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                     GameMsg_Send5Ints(0x33, gHorseShotPoints, 512.0f * x, 448.0f * y, nSurface, 1);
                 }
             }
-            if (gHorseLeader != 5) {
+            if (gHorseLeader != PLAYER_NONE) {
                 if (nTarget == gHorseLeaderTarget && nRing == gHorseLeaderRing) {
                     GameMsg_Send5Ints(0x33, 0, 0, 0, nSurface, 1);
                     if (nRing == 0) {
@@ -262,7 +262,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                         }
                     }
                 } else {
-                    gHorseLeader = 5;
+                    gHorseLeader = PLAYER_NONE;
                     gPlayers[nPlayer].nHorseLetters++;
                     GameMsg_SendInt(0x38, gPlayers[nPlayer].nHorseLetters);
                     Gaud_LetterGained();
@@ -320,8 +320,8 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                     break;
                 }
             }
-        } else if (gHorseLeader != 5) {
-            gHorseLeader = 5;
+        } else if (gHorseLeader != PLAYER_NONE) {
+            gHorseLeader = PLAYER_NONE;
             gPlayers[nPlayer].nHorseLetters++;
             GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCE, 1);
             GameMsg_SendInt(0x38, gPlayers[nPlayer].nHorseLetters);
@@ -352,7 +352,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                 break;
             }
         } else {
-            gHorseLeader = 5;
+            gHorseLeader = PLAYER_NONE;
         }
     }
     if (nMsg != -1) {
@@ -376,15 +376,15 @@ static void GameModeSkillZoneHorse_SetupNextGolfer(void) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) == GS_PRE_SHOT) {
             GameModeSkillZoneCapture_SetShotClock(900);
             if (gHorseLeader == i) {
-                gHorseLeader = 5;
+                gHorseLeader = PLAYER_NONE;
                 if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                     GameModeSkillZoneBase_PlayComment(0x23, 0);
                 } else {
                     GameModeSkillZoneBase_PlayComment(0x24, 0);
                 }
             }
-            if (gHorseLeader != 5 || PLAYER(i)->nBalls == 0) {
-                if (gHorseLeader != 5) {
+            if (gHorseLeader != PLAYER_NONE || PLAYER(i)->nBalls == 0) {
+                if (gHorseLeader != PLAYER_NONE) {
                     PLAYER(i)->nTarget = gHorseLeaderTarget;
                 }
                 GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->nTarget);
@@ -408,10 +408,10 @@ static void GameModeSkillZoneHorse_RestartHole(void) {
 }
 
 // The shared per-hole clear (GameModeSkillZoneBase_ClearPerHoleData), then no leader: gHorseLeader
-// and gHorseLeaderRing 5, gHorseLeaderTarget 0, gHorseLastShotExceeded clear.
+// PLAYER_NONE, gHorseLeaderRing 5, gHorseLeaderTarget 0, gHorseLastShotExceeded clear.
 static void GameModeSkillZoneHorse_ClearPerHoleData(void) {
     GameModeSkillZoneBase_ClearPerHoleData();
-    gHorseLeader = 5;
+    gHorseLeader = PLAYER_NONE;
     gHorseLeaderRing = 5;
     gHorseLeaderTarget = 0;
     gHorseLastShotExceeded = 0;
@@ -452,7 +452,7 @@ static s32 GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck) {
 // (GameModeSkillZoneBase_PickPrevTarget); with one, the player's target (the leader's) is set
 // again. Always 1.
 static u8 GameModeSkillZoneHorse_PickPrevTarget(int nPlayer) {
-    if (gHorseLeader == 5) {
+    if (gHorseLeader == PLAYER_NONE) {
         GameModeSkillZoneBase_PickPrevTarget(nPlayer);
     } else {
         GameModeSkillZoneBase_SetCup(nPlayer, (s8)gPlayers[nPlayer].nTarget);
@@ -464,7 +464,7 @@ static u8 GameModeSkillZoneHorse_PickPrevTarget(int nPlayer) {
 // (GameModeSkillZoneBase_PickTarget); with one, the player's target (the leader's) is set again.
 // Always 1.
 static u8 GameModeSkillZoneHorse_PickTarget(int nPlayer) {
-    if (gHorseLeader == 5) {
+    if (gHorseLeader == PLAYER_NONE) {
         GameModeSkillZoneBase_PickTarget(nPlayer);
     } else {
         GameModeSkillZoneBase_SetCup(nPlayer, (s8)gPlayers[nPlayer].nTarget);
@@ -475,7 +475,7 @@ static u8 GameModeSkillZoneHorse_PickTarget(int nPlayer) {
 // The ring the leader landed in, for the HUD (UI command 21): 0 the bullseye .. 4; -1 when there is
 // no leader.
 s8 GameModeSkillZoneHorse_GetCurrentLeaderRing(void) {
-    if ((s32) gHorseLeader != 5) {
+    if ((s32) gHorseLeader != PLAYER_NONE) {
         return (s8) gHorseLeaderRing;
     }
     return -1;
@@ -499,7 +499,7 @@ void GameModeSkillZoneHorse_ShotClockOut(void) {
     GUI_HideAllToggleUI();
     Gaud_StopShotClock();
     gHorseShotClockOut = 1;
-    if (gHorseLeader != 5) {
+    if (gHorseLeader != PLAYER_NONE) {
         if (gHorseLeader == 0) {
             gPlayers[1].nHorseLetters++;
             GameMsg_SendInt(0x38, gPlayers[1].nHorseLetters);
@@ -547,7 +547,7 @@ s32 GameModeSkillZoneHorse_GetLastShotExceeded(void) {
 // Which marker model target nTarget shows (pfnGreenType, GoDynObj.c): with a leader, 1 for every
 // target but the leader's; 0 for the leader's and for all when there is none. nPlayer is not used.
 static s32 GameModeSkillZoneHorse_GreenType(int nPlayer, int nTarget) {
-    if (gHorseLeader == 5 || nTarget == gHorseLeaderTarget) {
+    if (gHorseLeader == PLAYER_NONE || nTarget == gHorseLeaderTarget) {
         return 0;
     }
     return 1;
