@@ -27,7 +27,7 @@ void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius) {
 
 // Did the ball, moving from pFrom to pTo, hit an object? Of the dynamic objects with flag 8 whose
 // bounding sphere, grown by the ball's radius (in yards), holds pTo, take the one nearest pFrom:
-// tell it (its handler, message 12, with the player number), and give the hit point on its sphere,
+// tell it (DYNOBJ_MSG_BALL_HIT, with the player number), and give the hit point on its sphere,
 // the sphere's normal there and the object (each output may be NULL). Returns whether there was
 // one.
 u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal, HitObject** ppWhat) {
@@ -66,7 +66,7 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
     }
     if (pBest != NULL) {
         // the player number goes through the handler's pointer argument
-        pBest->pfnHandler(12, pBest, (void*)nPlayer, NULL);
+        pBest->pfnHandler(DYNOBJ_MSG_BALL_HIT, pBest, (void*)nPlayer, NULL);
         DynObj_GetBoundingSphere(pBest, vCenter, &fRadius);
         DynObj_Vec3Sub(pTo, vCenter, vNormal);
         LLMath_Normalize3(vNormal, vNormal);

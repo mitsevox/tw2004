@@ -430,7 +430,7 @@ void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
         (f32)Math_Sqrt(LLMath_LengthSquared3(gPlayers[nPlayer].ball.vVel)) >= 10.0f) {
         if (gpDynObjState->apPitchMark[gpDynObjState->nNextPitchMark] == NULL) {
             def.nActorId = 0;
-            def.nType = 0;
+            def.nType = DYNOBJ_TYPE_BASE;
             def.aPos[0] = pPos[0];
             def.aPos[1] = pPos[1];
             def.aPos[2] = pPos[2];
@@ -478,7 +478,7 @@ void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
     if (gpDynObjState->apDivotHole[nPlayer] == NULL) {
         vPos[1] = 0.01f + fGround;
         def.nActorId = 0;
-        def.nType = 0;
+        def.nType = DYNOBJ_TYPE_BASE;
         def.aPos[0] = vPos[0];
         def.aPos[1] = vPos[1];
         def.aPos[2] = vPos[2];
@@ -821,7 +821,7 @@ void DynObj_DivotAdd(f32* pPos, int nPlayer) {
     pMgr->bActive = 1;
     if (!pMgr->bCreated) {
         def.nActorId = 0;
-        def.nType = 0;
+        def.nType = DYNOBJ_TYPE_BASE;
         def.aPos[0] = pMgr->vStart[0];
         def.aPos[1] = pMgr->vStart[1];
         def.aPos[2] = pMgr->vStart[2];
@@ -946,7 +946,7 @@ void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap) {
     pMgr->bStruck = 0;
     if (!pMgr->bCreated) {
         def.nActorId = 0;
-        def.nType = 0;
+        def.nType = DYNOBJ_TYPE_BASE;
         def.aPos[0] = pMgr->vStart[0];
         def.aPos[1] = pMgr->vStart[1];
         def.aPos[2] = pMgr->vStart[2];

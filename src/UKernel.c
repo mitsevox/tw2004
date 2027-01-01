@@ -226,7 +226,7 @@ s32 Kernel_CreateObjectId(DynObjSetup* pSetup) {
 }
 
 // Sweeps the list: an object that gave up its id (0) is marked -1, and one already marked is shut
-// down (message 5), taken out of the list and freed.
+// down (DYNOBJ_MSG_DESTROY), taken out of the list and freed.
 void Kernel_SweepDeadObjects(void) {
     DynObj* pNext;
     DynObj* pPrev = NULL;
@@ -242,7 +242,7 @@ void Kernel_SweepDeadObjects(void) {
                 if (pObj->uFlags & 0x40000000) {
                     fn_8000E830(pObj);
                 }
-                pObj->pfnHandler(5, pObj, NULL, NULL);
+                pObj->pfnHandler(DYNOBJ_MSG_DESTROY, pObj, NULL, NULL);
                 if (pPrev != NULL) {
                     pAfter = pPrev->pNext = pObj->pNext;
                 } else {
@@ -354,14 +354,14 @@ void Kernel_PostPairByKey(int nKey, int a, int b) {
     }
 }
 
-// Asks the first object whose nActorId is nKey for its value nWhat (message 9); 0 when there
+// Asks the first object whose nActorId is nKey for its value nWhat (DynObjValue); 0 when there
 // is none.
 int Kernel_QueryActorById(int nKey, uptr nWhat) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
         if (pObj->nActorId == nKey) {
-            return pObj->pfnHandler(9, pObj, (void*)nWhat, NULL);
+            return pObj->pfnHandler(DYNOBJ_MSG_GET_VALUE, pObj, (void*)nWhat, NULL);
         }
     }
     return 0;
@@ -441,9 +441,9 @@ void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup) {
     pObj->obj.mObjToWorld[3][1] = pDef->aPos[1];
     pObj->obj.mObjToWorld[3][2] = pDef->aPos[2];
     pObj->obj.mObjToWorld[3][3] = 1.0f;
-    pObj->aRot[0] = 0.0f;
-    pObj->aRot[1] = 0.0f;
-    pObj->aRot[2] = 0.0f;
-    pObj->aRot[3] = 1.0f;
+    pObj->vDirection[0] = 0.0f;
+    pObj->vDirection[1] = 0.0f;
+    pObj->vDirection[2] = 0.0f;
+    pObj->vDirection[3] = 1.0f;
     pObj->fValue = 0.0f;
 }

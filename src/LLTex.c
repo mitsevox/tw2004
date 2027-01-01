@@ -322,7 +322,7 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
             case 47:
                 // b 0: ask this object for its value a; b above 0: the first object with id b
                 if (b == 0) {
-                    a = pObj->pfnHandler(9, pObj, (void*)a, NULL);
+                    a = pObj->pfnHandler(DYNOBJ_MSG_GET_VALUE, pObj, (void*)a, NULL);
                 } else if (b >= 0) {
                     a = Kernel_QueryActorById(b, a);
                 }
