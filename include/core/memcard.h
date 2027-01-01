@@ -210,8 +210,8 @@ void MC_Disconnect(void);
 // The space a save of kind nKind needs (0-2 the game's save, 3 the EA Sports Bio): compared with
 // MCCardState.nFreeBlocks. arg2 is not used.
 s32  MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind);
-s32  fn_8009D390(s32 nPort, s32 nSlot);
-s32  fn_8009D3DC(s32 nPort, s32 nSlot);
+s32  MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot);
+s32  MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot);
 s32  fn_8009D50C(s32 nPort, s32 nSlot);     // new files an EA Sports Bio save needs (0 or 1)
 s32  MC_FileExists(s32 nPort, s32 nSlot, const char* pName);
 s32  MC_MountCard(s32 nPort, s32 nSlot);     // mount the card; 0, or -22 when it was mounted already

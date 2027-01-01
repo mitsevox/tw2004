@@ -152,7 +152,7 @@ static u8 Aud_InitOnce(u8 nRate) {
 }
 
 // Pauses (b 1) or resumes (b 0) all sound. b2 is the disc's spin-up delay: the disc-error check
-// (Code800B7210.c's DiscError_WaitForDrive) passes 1, this file 0; with it, resuming leaves the streamed
+// (DiscErrorMessages.c's DiscError_WaitForDrive) passes 1, this file 0; with it, resuming leaves the streamed
 // voices paused for Stm_Tick to resume once the drive is fine (Voc_PauseAll).
 void Aud_Pause(u8 b, u8 b2) {
     Ses_Pause(b, b2);
@@ -388,7 +388,7 @@ void Gaud_SetStreamingContext(void) {
             break;
         }
     }
-    if (!bNoBreaker || (gSession.uFlags & 0x4000)) {
+    if (!bNoBreaker || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         bOn = bOn && gSession.options.abRowOn[nRow];
     }
     if (bOn) {

@@ -1,4 +1,4 @@
-// trax.h: uiEATrax.c's data, the EA Trax music display.
+// trax.h: the EA Trax song list and the display of the song that starts (uiEATrax.c).
 
 #ifndef TRAX_H
 #define TRAX_H
@@ -7,22 +7,22 @@
 
 #define TRAX_NUM_TRACKS 19
 
-// A song of the 'TRAX' stream object (0x180 bytes; FE_MessageTable.c reads szArtist and szSong too).
+// A song of the 'TRAX' stream object's list. The display shows all three lines; the menus' song list
+// shows the artist and the title.
 typedef struct TraxTrack {
-    char szArtist[0x80];        // 0x000  the first line shown, above the song's name (the menus
-                                //        list it with the name, GM_vGetEATraxTrack)
-    char szSong[0x80];          // 0x080  the song's name, shown in quotes
-    char szAlbum[0x80];         // 0x100  the third line shown, below the song's name
+    char szArtist[0x80];        // 0x000
+    char szTitle[0x80];         // 0x080
+    char szAlbum[0x80];         // 0x100
 } TraxTrack;
 LAYOUT_ASSERT(TraxTrack, 0x180);
 
-// The display of the song playing (0x14 bytes).
+// The display of the song that started.
 typedef struct TraxState {
     u8   bShow;                 // 0x00
-    s32  nFrames;               // 0x04  frames shown; it goes at 240
-    s8   nTrack;                // 0x08
-    s32  nFont;                 // 0x0C  2 in game type 10, else 1
-    s32  nLogo;                 // 0x10  the 'TRXT' texture's slot (-1: none)
+    s32  nFrames;               // 0x04  frames shown so far
+    s8   nTrack;                // 0x08  the song (gEATraxSongs)
+    s32  nFont;                 // 0x0C  UFont_SetFont's: 2 in the menus, else 1
+    s32  nLogo;                 // 0x10  the EA Trax logo's texture bank slot ('TRXT'), -1: none
 } TraxState;
 LAYOUT_ASSERT(TraxState, 0x14);
 

@@ -1243,20 +1243,18 @@ static void GM_vGetPlayNowScoreToTarget(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetScoreToTarget();
 }
 
-// Queues the statistic tip GameAnalysis_PickTip picks for the HUD (command 69); nothing when it
-// picks none (14).
+// Shows a statistic worth showing on the HUD, if there is one (command 69).
 static void GM_vShowAnalysisTip(MsgArg* pArgs, MsgArg* pResult) {
-    int nTip = GameAnalysis_PickTip();
+    int nStat = GUI_ChooseARelevantStatForSPUD();
 
-    if (nTip != 14) {
-        GUI_QueueTip(nTip);
+    if (nStat != GUI_SPUD_NONE) {
+        GUI_TriggerSpecialHUD(nStat);
     }
 }
 
-// Player pArgs[0]'s statistic pArgs[1] for the tips, as a float (command 70):
-// GameAnalysis_GetTipStat's fairways, greens in regulation, putts, pars, birdies and the like.
+// Player pArgs[0]'s number for statistic pArgs[1] (GUI_SpecialHudStats_t), as a float (command 70).
 static void GM_vGetTipStat(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = GameAnalysis_GetTipStat(pArgs[0].i, pArgs[1].i);
+    pResult->f = GUI_GetSPUDStat(pArgs[0].i, pArgs[1].i);
 }
 
 // One game option for the in-round menu, picked by pArgs[0] (command 71): 0 vibration
@@ -1788,7 +1786,7 @@ static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // A player's number for the target modes, picked by pArgs[1] (command 118): 0 his scoring shots on
-// the current hole (Player.nHoleHits, counted by modes 12, 13, 14 and 17). Another pArgs[1] leaves
+// the current hole (Player.nHoleHits, counted by modes 12, 13, 14, 16 and 17). Another pArgs[1] leaves
 // *pResult alone.
 static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
@@ -1800,7 +1798,7 @@ static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
 
 // Whether the session runs the demo set-up (gSession.uFlags 0x4000) (command 171).
 static void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 1;
         return;
     }
@@ -2257,7 +2255,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 // course 7 (the skills course) and for hole indexes 15 and up. With the demo set-up
 // (gSession.uFlags 0x4000) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
-    if ((gSession.uFlags & 0x4000) && gpGame->bCustomRound != 0) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
         if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
             return;
@@ -2353,10 +2351,10 @@ static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Command 149: ends the main loop: gSession.nExitMode 2, which GO_vSwitchGameMode (gomainloop.c) checks
+// Command 149: ends the main loop: EXITMODE_RESET, which GO_vSwitchGameMode (gomainloop.c) checks
 // each frame.
 static void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.nExitMode = 2;
+    gSession.nExitMode = EXITMODE_RESET;
 }
 
 // Command 150: how close the hole contest winner's ball is (HoleContest_GetWinnerShotKind: 1 in the
@@ -2515,9 +2513,9 @@ static void GM_vIGMessage170_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vIGMessage172_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 173: whether gSession.uFlags has both 0x4000 (the demo set-up) and 0x8000.
+// Command 173: whether the session runs the staged one-hole demo.
 static void IG_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         pResult->i = 1;
         return;
     }
@@ -2659,11 +2657,10 @@ static void IG_vBattle_GetNumClubsStart(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetNumberStartingClubs(pArgs[0].i);
 }
 
-// Command 188, Battle mode: whether player pArgs[0] may take club pArgs[1]: one he started with and
-// no longer has (GameModeBattle_CanAddClub).
+// Command 188, Battle mode: whether player pArgs[0] may put back club pArgs[1]
+// (GameModeBattle_CanAddClub).
 static void IG_vBattle_GetClubAddable(MsgArg* pArgs, MsgArg* pResult) {
-    // the caller tests only the low byte of the result
-    if ((u8)GameModeBattle_CanAddClub(pArgs[0].i, pArgs[1].i) != 0) {
+    if (GameModeBattle_CanAddClub(pArgs[0].i, pArgs[1].i)) {
         pResult->i = 1;
         return;
     }
@@ -2852,7 +2849,7 @@ static void IG_vRewardCommentaryIsPlaying(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 196: the width of string pArgs[0] (UFont.c fn_80012C30) times 512, as a float.
 static void IG_vGetStringSize(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = 512.0f * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Command 198: the local user's player index: always 0.
@@ -2899,7 +2896,8 @@ static void IG_vBattleGolf_ShowClubUI(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 205, Battle mode: the winner of the last hole (GameModeBattle_GetHoleWinner; 5 nobody).
+// Command 205, Battle mode: the winner of the last hole (GameModeBattle_GetHoleWinner;
+// PLAYER_NONE: nobody).
 static void IG_vBattleGolf_GetHoleWinner(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetHoleWinner();
 }

@@ -48,7 +48,7 @@ void Session_SetVibration(GAME_OPTIONS_t* options, u8 val) {
 }
 
 // The default game options: music rows 0 and 2 on, with every EA Trax track, and vibration on. The
-// block for session flag 0x4000 never runs: Session_OpenONCE, the only caller, clears the flags first.
+// SESSION_DEMO_SETUP block never runs: Session_OpenONCE, the only caller, clears the flags first.
 void Session_SetDefaultOptions(GAME_OPTIONS_t* options) {
     int i, j;
 
@@ -84,7 +84,7 @@ void Session_SetDefaultOptions(GAME_OPTIONS_t* options) {
     options->abRowOn[3] = 0;
     options->bPuttingGrid = 0;
     Session_SetVibration(options, 1);
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < NUM_MUSIC_ROWS; i++) {
             for (j = 0; j < TRAX_NUM_TRACKS; j++) {
                 options->abTrackOn[i][j] = 0;
@@ -110,7 +110,7 @@ void Session_OpenONCE(void) {
     pSession->uFlags = 0;
     pSession->nGameType = GAMESTATE_BOOT;
     pSession->bDemo = 0;
-    pSession->nExitMode = 0;
+    pSession->nExitMode = EXITMODE_NORMAL;
     pSession->nSplitScreen = 0;
     pSession->bLowDetail = 0;
     pSession->bEndLoop = 0;

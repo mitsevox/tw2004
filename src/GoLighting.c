@@ -124,9 +124,9 @@ static void fn_8006E460(LightGroup* pGroup) {
 }
 
 // Takes nLights lights from the pool for the group.
-void fn_8006E5A8(LightGroup* pGroup, s32 nLights) {
+void LI_vInitGeneralLighting(LightGroup* pGroup, s32 nLights) {
     s32 n = nLights;
-    GoLight** ppLight = pGroup->apLight;
+    GoLight** ppLight = pGroup->apLights;
 
     pGroup->nLights = nLights;
     for (; n > 0; n--) {
@@ -144,9 +144,9 @@ void fn_8006E5A8(LightGroup* pGroup, s32 nLights) {
 }
 
 // Gives the group's lights back to the pool.
-void fn_8006E62C(LightGroup* pGroup) {
+void LI_FreeGroupLights(LightGroup* pGroup) {
     s32 n;
-    GoLight** ppLight = pGroup->apLight;
+    GoLight** ppLight = pGroup->apLights;
 
     for (n = pGroup->nLights; n > 0; n--) {
         fn_8006F080(*ppLight);
@@ -191,13 +191,13 @@ void fn_8006E7A4(LightGroup* pGroup) {
     gpLighting->nDirectionals = 0;
     if (pGroup != NULL) {
         n = pGroup->nLights;
-        ppLight = pGroup->apLight;
+        ppLight = pGroup->apLights;
         for (; n > 0; n--) {
             pLight = *ppLight++;
             switch (pLight->nType) {
-            case 0:
+            case LI_TYPE_NONE:
                 break;
-            case 1:
+            case LI_TYPE_AMBIENT:
                 bAmbient = 1;
                 gpLighting->vAmbient[0] =
                     255.0f * (pLight->u.ambient.fScale
@@ -209,7 +209,7 @@ void fn_8006E7A4(LightGroup* pGroup) {
                     255.0f * (pLight->u.ambient.fScale
                               * (pLight->u.ambient.vColor[2] * pLight->u.ambient.fIntensity));
                 break;
-            case 2:
+            case LI_TYPE_DIRECTIONAL:
                 gpLighting->aDirectionalColors[gpLighting->nDirectionals][0] =
                     255.0f * (pLight->u.directional.vColor[0] * pLight->u.directional.fIntensity);
                 gpLighting->aDirectionalColors[gpLighting->nDirectionals][1] =
@@ -326,16 +326,16 @@ void fn_8006EDC0(LightGroup* pGroup) {
     pGroup->vKeyLightColor[1] = 1.0f;
     pGroup->vKeyLightColor[2] = 1.0f;
 
-    pLight = pGroup->apLight[4];
-    pLight->nType = 1;
+    pLight = pGroup->apLights[LI_LIGHT_AMBIENT];
+    pLight->nType = LI_TYPE_AMBIENT;
     pLight->u.ambient.vColor[0] = 0.075f;
     pLight->u.ambient.vColor[1] = 0.075f;
     pLight->u.ambient.vColor[2] = 0.075f;
     pLight->u.ambient.fIntensity = 0.8f;
     pLight->u.ambient.fScale = 1.0f;
 
-    pLight = pGroup->apLight[0];
-    pLight->nType = 2;
+    pLight = pGroup->apLights[LI_LIGHT_KEY];
+    pLight->nType = LI_TYPE_DIRECTIONAL;
     pLight->u.directional.vColor[0] = 0.5f;
     pLight->u.directional.vColor[1] = 0.49f;
     pLight->u.directional.vColor[2] = 0.4f;
@@ -350,8 +350,8 @@ void fn_8006EDC0(LightGroup* pGroup) {
     pLight->u.directional.fUnread2 = 1.0f;
     pLight->u.directional.fUnread3 = 1.0f;
 
-    pLight = pGroup->apLight[1];
-    pLight->nType = 2;
+    pLight = pGroup->apLights[LI_LIGHT_FILL_LEFT];
+    pLight->nType = LI_TYPE_DIRECTIONAL;
     pLight->u.directional.vColor[0] = 0.5f;
     pLight->u.directional.vColor[1] = 0.5f;
     pLight->u.directional.vColor[2] = 0.5f;
@@ -365,8 +365,8 @@ void fn_8006EDC0(LightGroup* pGroup) {
     pLight->u.directional.fUnread2 = 1.0f;
     pLight->u.directional.fUnread3 = 1.0f;
 
-    pLight = pGroup->apLight[2];
-    pLight->nType = 2;
+    pLight = pGroup->apLights[LI_LIGHT_FILL_RIGHT];
+    pLight->nType = LI_TYPE_DIRECTIONAL;
     pLight->u.directional.vColor[0] = 0.5f;
     pLight->u.directional.vColor[1] = 0.5f;
     pLight->u.directional.vColor[2] = 0.5f;
@@ -380,8 +380,8 @@ void fn_8006EDC0(LightGroup* pGroup) {
     pLight->u.directional.fUnread2 = 1.0f;
     pLight->u.directional.fUnread3 = 1.0f;
 
-    pLight = pGroup->apLight[3];
-    pLight->nType = 2;
+    pLight = pGroup->apLights[LI_LIGHT_BOUNCE];
+    pLight->nType = LI_TYPE_DIRECTIONAL;
     pLight->u.directional.vColor[0] = 0.5f;
     pLight->u.directional.vColor[1] = 0.5f;
     pLight->u.directional.vColor[2] = 0.5f;
@@ -396,7 +396,7 @@ void fn_8006EDC0(LightGroup* pGroup) {
     pLight->u.directional.fUnread3 = 1.0f;
 }
 
-// Takes a light from the pool (its type 0).
+// Takes a light from the pool (LI_TYPE_NONE).
 static GoLight* fn_8006EFB8(void) {
     GoLight* pLight = gpLighting->pFree;
 
@@ -422,7 +422,7 @@ static GoLight* fn_8006EFB8(void) {
     }
     gpLighting->pUsed = pLight;
     gpLighting->nUsed++;
-    pLight->nType = 0;
+    pLight->nType = LI_TYPE_NONE;
     return pLight;
 }
 
@@ -452,10 +452,10 @@ static void fn_8006F080(GoLight* pLight) {
     gpLighting->nFree++;
 }
 
-void fn_8006F144(LF_SLightFogEnvironment* pSet) {
+void LI_InitLightFogEnvironment_Empty(LF_SLightFogEnvironment* pSet) {
 }
 
-void fn_8006F148(LF_SLightFogEnvironment* pSet) {
+void LI_FreeLightFogEnvironment_Empty(LF_SLightFogEnvironment* pSet) {
 }
 
 void LI_InitModules_Empty(void) {

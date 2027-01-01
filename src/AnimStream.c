@@ -183,7 +183,7 @@ void AnimStream_Update(void) {
     }
     if (gpAnimStream->pReadBuf != NULL) return;
     nFirst = GM_GetHonors();
-    if (nFirst == 5) return;
+    if (nFirst == PLAYER_NONE) return;
     if ((nStart = gpAnimStream->players[nFirst].nSlot) < 0) {
         nStart = 0;
     }
@@ -356,7 +356,7 @@ void AnimStream_AssignSlots(void) {
     if (gSession.nNumPlayers > 2) {
         nFirst = GM_GetHonors();
         nSecond = GM_GetSecondHonors();
-        if (nFirst != 5) {
+        if (nFirst != PLAYER_NONE) {
             if (gpAnimStream->players[nFirst].nSlot < 0) {
                 for (i = 0; i < 2; i++) {
                     nOther = AnimStream_FindSlotPlayer(i);
@@ -372,7 +372,7 @@ void AnimStream_AssignSlots(void) {
             }
             AnimStream_ReadPlayerClips(nFirst);
         }
-        if (nSecond != 5) {
+        if (nSecond != PLAYER_NONE) {
             if (gpAnimStream->players[nSecond].nSlot < 0) {
                 for (i = 0; i < 2; i++) {
                     nOther = AnimStream_FindSlotPlayer(i);

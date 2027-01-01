@@ -25,14 +25,14 @@ static void AI_SetShotModifiers(int nPlayer) {
     int     nPar, nHole, nStrokes;
     s8      nLevel;
     if (GM_GetModeType() == GM_Lessons_mode) {
-        p->attrMod[ATTR_POWER]         = 0;
-        p->attrMod[ATTR_IQ]            = 0;
-        p->attrMod[ATTR_AGGRESSION]    = 0;
-        p->attrMod[ATTR_BALL_STRIKING] = 0;
-        p->attrMod[ATTR_APPROACH]      = 0;
-        p->attrMod[ATTR_PUTTING]       = 0;
-        p->attrMod[ATTR_RECOVERY]      = 0;
-        p->attrMod[ATTR_LUCK]          = 0;
+        p->modStats[ATTR_POWER]         = 0;
+        p->modStats[ATTR_IQ]            = 0;
+        p->modStats[ATTR_AGGRESSION]    = 0;
+        p->modStats[ATTR_BALL_STRIKING] = 0;
+        p->modStats[ATTR_APPROACH]      = 0;
+        p->modStats[ATTR_PUTTING]       = 0;
+        p->modStats[ATTR_RECOVERY]      = 0;
+        p->modStats[ATTR_LUCK]          = 0;
         return;
     }
     nPar     = GM_GetCurrentHolePar();
@@ -40,62 +40,62 @@ static void AI_SetShotModifiers(int nPlayer) {
     nLevel   = p->nOBCount;
     nStrokes = p->nStrokes[nHole];
     if (nLevel != 0) {
-        p->attrMod[ATTR_POWER]         = nLevel * 25;
-        p->attrMod[ATTR_IQ]            = p->nOBCount * 25;
-        p->attrMod[ATTR_AGGRESSION]    = p->nOBCount * -25;
-        p->attrMod[ATTR_BALL_STRIKING] = p->nOBCount * 25;
-        p->attrMod[ATTR_APPROACH]      = p->nOBCount * 25;
-        p->attrMod[ATTR_PUTTING]       = p->nOBCount * 25;
-        p->attrMod[ATTR_RECOVERY]      = p->nOBCount * 25;
-        p->attrMod[ATTR_LUCK]          = p->nOBCount * 25;
+        p->modStats[ATTR_POWER]         = nLevel * 25;
+        p->modStats[ATTR_IQ]            = p->nOBCount * 25;
+        p->modStats[ATTR_AGGRESSION]    = p->nOBCount * -25;
+        p->modStats[ATTR_BALL_STRIKING] = p->nOBCount * 25;
+        p->modStats[ATTR_APPROACH]      = p->nOBCount * 25;
+        p->modStats[ATTR_PUTTING]       = p->nOBCount * 25;
+        p->modStats[ATTR_RECOVERY]      = p->nOBCount * 25;
+        p->modStats[ATTR_LUCK]          = p->nOBCount * 25;
     } else if (nStrokes >= nPar + 2) {
         int n = nStrokes - (nPar + 1);
-        p->attrMod[ATTR_POWER]         = n * 20;
-        p->attrMod[ATTR_IQ]            = n * 20;
-        p->attrMod[ATTR_AGGRESSION]    = n * -20;
-        p->attrMod[ATTR_BALL_STRIKING] = n * 20;
-        p->attrMod[ATTR_APPROACH]      = n * 20;
-        p->attrMod[ATTR_PUTTING]       = n * 20;
-        p->attrMod[ATTR_RECOVERY]      = n * 20;
-        p->attrMod[ATTR_LUCK]          = n * 20;
+        p->modStats[ATTR_POWER]         = n * 20;
+        p->modStats[ATTR_IQ]            = n * 20;
+        p->modStats[ATTR_AGGRESSION]    = n * -20;
+        p->modStats[ATTR_BALL_STRIKING] = n * 20;
+        p->modStats[ATTR_APPROACH]      = n * 20;
+        p->modStats[ATTR_PUTTING]       = n * 20;
+        p->modStats[ATTR_RECOVERY]      = n * 20;
+        p->modStats[ATTR_LUCK]          = n * 20;
     } else if (nStrokes >= nPar + 1) {
-        p->attrMod[ATTR_POWER]         = 10;
-        p->attrMod[ATTR_IQ]            = 10;
-        p->attrMod[ATTR_AGGRESSION]    = -10;
-        p->attrMod[ATTR_BALL_STRIKING] = 10;
-        p->attrMod[ATTR_APPROACH]      = 10;
-        p->attrMod[ATTR_PUTTING]       = 10;
-        p->attrMod[ATTR_RECOVERY]      = 10;
-        p->attrMod[ATTR_LUCK]          = 10;
+        p->modStats[ATTR_POWER]         = 10;
+        p->modStats[ATTR_IQ]            = 10;
+        p->modStats[ATTR_AGGRESSION]    = -10;
+        p->modStats[ATTR_BALL_STRIKING] = 10;
+        p->modStats[ATTR_APPROACH]      = 10;
+        p->modStats[ATTR_PUTTING]       = 10;
+        p->modStats[ATTR_RECOVERY]      = 10;
+        p->modStats[ATTR_LUCK]          = 10;
     } else if (GM_GetModeType() == GM_Laddered_mode) {
         int nLead = gPlayers[1].nHolesWon - gPlayers[0].nHolesWon;
-        p->attrMod[ATTR_POWER] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_POWER] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
         if (nLead > 0) {
-            p->attrMod[ATTR_IQ]            = nLead * -5;
-            p->attrMod[ATTR_AGGRESSION]    = nLead * -5;
-            p->attrMod[ATTR_BALL_STRIKING] = nLead * -5;
-            p->attrMod[ATTR_APPROACH]      = nLead * -5;
-            p->attrMod[ATTR_PUTTING]       = nLead * -5;
-            p->attrMod[ATTR_RECOVERY]      = nLead * -5;
-            p->attrMod[ATTR_LUCK]          = nLead * -5;
+            p->modStats[ATTR_IQ]            = nLead * -5;
+            p->modStats[ATTR_AGGRESSION]    = nLead * -5;
+            p->modStats[ATTR_BALL_STRIKING] = nLead * -5;
+            p->modStats[ATTR_APPROACH]      = nLead * -5;
+            p->modStats[ATTR_PUTTING]       = nLead * -5;
+            p->modStats[ATTR_RECOVERY]      = nLead * -5;
+            p->modStats[ATTR_LUCK]          = nLead * -5;
         } else {
-            p->attrMod[ATTR_IQ]            = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->attrMod[ATTR_AGGRESSION]    = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->attrMod[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->attrMod[ATTR_APPROACH]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->attrMod[ATTR_PUTTING]       = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->attrMod[ATTR_RECOVERY]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->attrMod[ATTR_LUCK]          = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            p->modStats[ATTR_IQ]            = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            p->modStats[ATTR_AGGRESSION]    = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            p->modStats[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            p->modStats[ATTR_APPROACH]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            p->modStats[ATTR_PUTTING]       = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            p->modStats[ATTR_RECOVERY]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            p->modStats[ATTR_LUCK]          = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
         }
     } else {
-        p->attrMod[ATTR_POWER]         = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->attrMod[ATTR_IQ]            = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->attrMod[ATTR_AGGRESSION]    = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->attrMod[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->attrMod[ATTR_APPROACH]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->attrMod[ATTR_PUTTING]       = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->attrMod[ATTR_RECOVERY]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->attrMod[ATTR_LUCK]          = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_POWER]         = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_IQ]            = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_AGGRESSION]    = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_APPROACH]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_PUTTING]       = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_RECOVERY]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        p->modStats[ATTR_LUCK]          = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
     }
     Golfer_ClampModifiers(p);
 }
@@ -103,9 +103,9 @@ static void AI_SetShotModifiers(int nPlayer) {
 // Keep base + modifiers inside [10, cap]: 110 for power, IQ and aggression, 100 for the rest.
 #define CLAMP_ATTR(pPlayer, nAttr, nCap)                                                       \
     if ((s8)Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) > (nCap)) {                        \
-        (pPlayer)->attrMod[nAttr] = (nCap) - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);   \
+        (pPlayer)->modStats[nAttr] = (nCap) - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);   \
     } else if ((s8)Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) < 10) {                     \
-        (pPlayer)->attrMod[nAttr] = 10 - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);       \
+        (pPlayer)->modStats[nAttr] = 10 - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);       \
     }
 
 static void Golfer_ClampModifiers(Player* pPlayer) {
@@ -149,7 +149,7 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
         p->nClubPerKind[(u32)i] = AI_ClubForShot(nPlayer, p->nShotKind, 0, p->fDistance);
     }
     p->nShotKind  = AI_ShotKindForDistance(nPlayer, p->fDistance);
-    p->nShotKind2 = p->nShotKind;
+    p->savedShotType = p->nShotKind;
     if (Player_IsCPU(nPlayer)) {
         fRise = gPlayers[nPlayer].vTarget[1] - gPlayers[nPlayer].vBall[1];
     } else {
@@ -167,7 +167,7 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
     }
     Shot_FitTargetToClub(nPlayer);
     if (!Player_IsCPU(nPlayer)) {
-        LLMath_CopyVec(p->vTarget, p->vTarget2);
+        LLMath_CopyVec(p->vTarget, p->originalTargetPos);
         fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
     }
     p->nTrajectory = Shot_Trajectory(nPlayer);
@@ -204,13 +204,13 @@ u8   gSimAborted;                   // raised by AI_SimAbort (the ball hit an ob
 
 // +n on every modifier the rehearsal cares about (not LUCK), aggression the other way.
 #define BUMP_MODIFIERS(p, n)                                                                       \
-    (p)->attrMod[ATTR_POWER]         += (n);                                                       \
-    (p)->attrMod[ATTR_IQ]            += (n);                                                       \
-    (p)->attrMod[ATTR_AGGRESSION]    -= (n);                                                       \
-    (p)->attrMod[ATTR_BALL_STRIKING] += (n);                                                       \
-    (p)->attrMod[ATTR_APPROACH]      += (n);                                                       \
-    (p)->attrMod[ATTR_PUTTING]       += (n);                                                       \
-    (p)->attrMod[ATTR_RECOVERY]      += (n);
+    (p)->modStats[ATTR_POWER]         += (n);                                                       \
+    (p)->modStats[ATTR_IQ]            += (n);                                                       \
+    (p)->modStats[ATTR_AGGRESSION]    -= (n);                                                       \
+    (p)->modStats[ATTR_BALL_STRIKING] += (n);                                                       \
+    (p)->modStats[ATTR_APPROACH]      += (n);                                                       \
+    (p)->modStats[ATTR_PUTTING]       += (n);                                                       \
+    (p)->modStats[ATTR_RECOVERY]      += (n);
 
 // event.c calls this when a simulated ball hits an object (event 36).
 void AI_SimAbort(void) {
@@ -290,8 +290,8 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
         if (nState == 3 || nState == 4) break;
         if (nState != 5) {
             // Landed: measure the miss from where the CPU wanted the ball.
-            fDX    = gSimBall.vPos[0] - p->vTarget2[0];
-            fDZ    = gSimBall.vPos[2] - p->vTarget2[2];
+            fDX    = gSimBall.vPos[0] - p->originalTargetPos[0];
+            fDZ    = gSimBall.vPos[2] - p->originalTargetPos[2];
             fDist2 = fDX * fDX + fDZ * fDZ;
             if (pOutDist2 != NULL) {
                 *pOutDist2 = fDist2;

@@ -1,35 +1,41 @@
-// madidct.c: the MAD decoder's inverse DCT, 16.16 fixed point: a pass over the columns of idctinput
-// (the block madvlcdecode, maddeca.c, decoded), then one over the rows into the macroblock (maddec.c).
+// madidct.c: the inverse DCT of EA's MAD pictures and movies: turns the 8x8 block of coefficients that
+// madvlcdecode (maddeca.c) left in idctinput into pixel values, for maddec.c's macroblock decoder.
+// Everything is 16.16 fixed point.
 
-#include "engine.h"
-#include "dynobj.h"
-#include "character.h"
-#include "camera.h"
-#include "terrain.h"
 #include "llpict.h"
 
-s32 idctinput[64];              // a block's coefficients, dequantized (madvlcdecode)
-s32 gMadIdctColumns[64];        // the inverse DCT's first pass (IdctColumn), read back as rows
+// The transform's constants, 16.16.
+#define MAD_COS_45                  0xB505      // 0.70711
+#define MAD_SIN_22_5                0x61F8      // 0.38268
+#define MAD_COS_MINUS_SIN_22_5      0x8A8C      // 0.54120
+#define MAD_COS_PLUS_SIN_22_5       0x14E7B     // 1.30656
 
-// The inverse DCT's first pass: eight coefficients in, a column of dest (8 apart) out.
+s32 idctinput[64];              // a block's coefficients, dequantized, by columns
+s32 gMadIdctColumns[64];        // the block once its columns are transformed, by rows
+
+// Transforms one column of the block: its eight coefficients, lowest frequency first, into eight
+// values 8 apart. The coefficients come scaled for this short form of the transform (idctprescale,
+// maddec.c, is part of the quantizer). Each output pair (0 and 7, 1 and 6, 2 and 5, 3 and 4) is the
+// sum and the difference of a part from the even coefficients and one from the odd.
 static void IdctColumn(s32* src, s32* dest) {
-    s32 t10;
-    s32 z11;
-    s32 z13;
-    s32 z5;
-    s32 t11;
-    s32 o2;
-    s32 z10;
-    s32 e0;
-    s32 e1;
-    s32 z12;
-    s32 e3;
-    s32 e2;
-    s32 t;
-    s32 s;
+    s32 nSum17;                 // coefficients 1 + 7
+    s32 nOdd1;
+    s32 nOdd2;
+    s32 nRotate;                // the product both halves of the 22.5 degree rotation share
+    s32 nEvenInner;             // what 2 and 6 add to the even parts 1 and 2
+    s32 nOdd3;
+    s32 nDiff53;                // coefficients 5 - 3
+    s32 nDiff17;                // coefficients 1 - 7
+    s32 nOdd0;
+    s32 nOddInner;              // what the sums of 1, 7 and 5, 3 add to the odd parts 1 and 2
+    s32 nEven1;
+    s32 nEven3;
+    s32 nEven2;
+    s32 nEven0;
+    s32 nEvenOuter;             // what 2 and 6 add to the even parts 0 and 3
 
     if ((src[1] | src[2] | src[3] | src[4] | src[5] | src[6] | src[7]) == 0) {
-        // only the DC coefficient: the column is flat
+        // only the lowest frequency: the column is flat
         dest[0] = src[0];
         dest[8] = src[0];
         dest[16] = src[0];
@@ -40,88 +46,97 @@ static void IdctColumn(s32* src, s32* dest) {
         dest[56] = src[0];
         return;
     }
-    z10 = src[5] - src[3];
-    z12 = src[1] - src[7];
-    z11 = src[1] + src[7];
-    z13 = src[5] + src[3];
-    t11 = z11 - z13;
-    // z13 and z5 are reused for the later sums (z13: the odd sum, then o0; z5: t12, then o1)
-    z13 = z13 + z11;
-    z5 = MAD_FixedMul(z10 + z12, 0x61F8);
-    t10 = z5 + MAD_FixedMul(z10, 0x8A8C);
-    t11 = MAD_FixedMul(t11, 0xB505);
-    z5 = MAD_FixedMul(z12, 0x14E7B) - z5;
-    z13 = z13 + z5;
-    z5 = z5 + t11;
-    o2 = t11 + t10;
-    e0 = src[0] + src[4];
-    e1 = src[0] - src[4];
-    t = MAD_FixedMul(src[2] - src[6], 0xB505);
-    e2 = e1 - t;
-    e1 = e1 + t;
-    s = src[2] + src[6] + t;
-    e3 = e0 - s;
-    e0 = e0 + s;
-    dest[0] = e0 + z13;
-    dest[8] = e1 + z5;
-    dest[16] = e2 + o2;
-    dest[24] = e3 + t10;
-    dest[32] = e3 - t10;
-    dest[40] = e2 - o2;
-    dest[48] = e1 - z5;
-    dest[56] = e0 - z13;
+
+    // the odd coefficients
+    nDiff53 = src[5] - src[3];
+    nDiff17 = src[1] - src[7];
+    nSum17 = src[1] + src[7];
+    nOdd0 = src[5] + src[3];
+    nOddInner = nSum17 - nOdd0;
+    nOdd0 += nSum17;
+    nRotate = MAD_FixedMul(nDiff53 + nDiff17, MAD_SIN_22_5);
+    nOdd3 = nRotate + MAD_FixedMul(nDiff53, MAD_COS_MINUS_SIN_22_5);
+    nOddInner = MAD_FixedMul(nOddInner, MAD_COS_45);
+    nOdd1 = MAD_FixedMul(nDiff17, MAD_COS_PLUS_SIN_22_5) - nRotate;
+    nOdd0 += nOdd1;
+    nOdd1 += nOddInner;
+    nOdd2 = nOddInner + nOdd3;
+
+    // the even coefficients
+    nEven0 = src[0] + src[4];
+    nEven1 = src[0] - src[4];
+    nEvenInner = MAD_FixedMul(src[2] - src[6], MAD_COS_45);
+    nEven2 = nEven1 - nEvenInner;
+    nEven1 += nEvenInner;
+    nEvenOuter = src[2] + src[6] + nEvenInner;
+    nEven3 = nEven0 - nEvenOuter;
+    nEven0 += nEvenOuter;
+
+    dest[0] = nEven0 + nOdd0;
+    dest[8] = nEven1 + nOdd1;
+    dest[16] = nEven2 + nOdd2;
+    dest[24] = nEven3 + nOdd3;
+    dest[32] = nEven3 - nOdd3;
+    dest[40] = nEven2 - nOdd2;
+    dest[48] = nEven1 - nOdd1;
+    dest[56] = nEven0 - nOdd0;
 }
 
-// The second pass: a row of the first pass's output into eight 16.16 values.
+// The same transform for one row of gMadIdctColumns, into eight values next to each other.
 static void IdctRow(s32* src, s32* dest) {
-    s32 t10;
-    s32 z11;
-    s32 z13;
-    s32 z5;
-    s32 t11;
-    s32 o2;
-    s32 z10;
-    s32 e0;
-    s32 e1;
-    s32 z12;
-    s32 e3;
-    s32 e2;
-    s32 t;
-    s32 s;
+    s32 nSum17;                 // the locals are IdctColumn's
+    s32 nOdd1;
+    s32 nOdd2;
+    s32 nRotate;
+    s32 nEvenInner;
+    s32 nOdd3;
+    s32 nDiff53;
+    s32 nDiff17;
+    s32 nOdd0;
+    s32 nOddInner;
+    s32 nEven1;
+    s32 nEven3;
+    s32 nEven2;
+    s32 nEven0;
+    s32 nEvenOuter;
 
-    z10 = src[5] - src[3];
-    z11 = src[1] + src[7];
-    z12 = src[1] - src[7];
-    z13 = src[5] + src[3];
-    t11 = z11 - z13;
-    // z13 and z5 reused as in IdctColumn
-    z13 = z13 + z11;
-    z5 = MAD_FixedMul(z10 + z12, 0x61F8);
-    t10 = z5 + MAD_FixedMul(z10, 0x8A8C);
-    t11 = MAD_FixedMul(t11, 0xB505);
-    z5 = MAD_FixedMul(z12, 0x14E7B) - z5;
-    z13 = z13 + z5;
-    z5 = z5 + t11;
-    o2 = t11 + t10;
-    e0 = src[0] + src[4];
-    e1 = src[0] - src[4];
-    t = MAD_FixedMul(src[2] - src[6], 0xB505);
-    e2 = e1 - t;
-    e1 = e1 + t;
-    s = src[2] + src[6] + t;
-    e3 = e0 - s;
-    e0 = e0 + s;
-    dest[0] = e0 + z13;
-    dest[1] = e1 + z5;
-    dest[2] = e2 + o2;
-    dest[3] = e3 + t10;
-    dest[4] = e3 - t10;
-    dest[5] = e2 - o2;
-    dest[6] = e1 - z5;
-    dest[7] = e0 - z13;
+    // the odd coefficients
+    nDiff53 = src[5] - src[3];
+    nSum17 = src[1] + src[7];
+    nDiff17 = src[1] - src[7];
+    nOdd0 = src[5] + src[3];
+    nOddInner = nSum17 - nOdd0;
+    nOdd0 += nSum17;
+    nRotate = MAD_FixedMul(nDiff53 + nDiff17, MAD_SIN_22_5);
+    nOdd3 = nRotate + MAD_FixedMul(nDiff53, MAD_COS_MINUS_SIN_22_5);
+    nOddInner = MAD_FixedMul(nOddInner, MAD_COS_45);
+    nOdd1 = MAD_FixedMul(nDiff17, MAD_COS_PLUS_SIN_22_5) - nRotate;
+    nOdd0 += nOdd1;
+    nOdd1 += nOddInner;
+    nOdd2 = nOddInner + nOdd3;
+
+    // the even coefficients
+    nEven0 = src[0] + src[4];
+    nEven1 = src[0] - src[4];
+    nEvenInner = MAD_FixedMul(src[2] - src[6], MAD_COS_45);
+    nEven2 = nEven1 - nEvenInner;
+    nEven1 += nEvenInner;
+    nEvenOuter = src[2] + src[6] + nEvenInner;
+    nEven3 = nEven0 - nEvenOuter;
+    nEven0 += nEvenOuter;
+
+    dest[0] = nEven0 + nOdd0;
+    dest[1] = nEven1 + nOdd1;
+    dest[2] = nEven2 + nOdd2;
+    dest[3] = nEven3 + nOdd3;
+    dest[4] = nEven3 - nOdd3;
+    dest[5] = nEven2 - nOdd2;
+    dest[6] = nEven1 - nOdd1;
+    dest[7] = nEven0 - nOdd0;
 }
 
-// The inverse DCT of idctinput into an 8x8 block (rows stride words apart).
+// The inverse DCT of the block in idctinput into an 8x8 block of 16.16 pixel values centered on 0
+// (rows stride values apart): the columns first, then the rows.
 void idctcompute(s32* dest, int stride) {
     IdctColumn(&idctinput[0], &gMadIdctColumns[0]);
     IdctColumn(&idctinput[8], &gMadIdctColumns[1]);

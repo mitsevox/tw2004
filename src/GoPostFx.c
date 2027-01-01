@@ -65,14 +65,14 @@ void PostFx_Reset(void) {
         gPostFxDimming[i] = 0.0f;
     }
     if (gSession.nGameType >= GAMESTATE_IG_SETUP && gSession.nGameType <= GAMESTATE_IG_SHUTDOWN) {
-        fn_8002A528(&gPostFxScreenTextures[0], POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, gpPostFxScreenCopy,
-                    NULL, GX_TF_RGBA8, 0, 0, 0);
-        fn_8002A528(&gPostFxScreenTextures[1], POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, gpPostFxScreenCopy,
-                    NULL, GX_TF_RGBA8, 0, 0, 0);
+        GxUtil_InitTexture(&gPostFxScreenTextures[0], POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT,
+                           gpPostFxScreenCopy, NULL, GX_TF_RGBA8, GX_TL_IA8, GX_CLAMP, GX_CLAMP);
+        GxUtil_InitTexture(&gPostFxScreenTextures[1], POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT,
+                           gpPostFxScreenCopy, NULL, GX_TF_RGBA8, GX_TL_IA8, GX_CLAMP, GX_CLAMP);
     }
-    if ((s32)fn_8002A624() != 0) {
-        fn_8002A528(&gPostFxFocusTexture, POSTFX_FOCUS_WIDTH, POSTFX_FOCUS_HEIGHT, fn_8002A624(), NULL,
-                    GX_TF_RGB565, 0, 0, 0);
+    if ((s32)GxUtil_GetScreenCopyPixels() != 0) {
+        GxUtil_InitTexture(&gPostFxFocusTexture, POSTFX_FOCUS_WIDTH, POSTFX_FOCUS_HEIGHT,
+                           GxUtil_GetScreenCopyPixels(), NULL, GX_TF_RGB565, GX_TL_IA8, GX_CLAMP, GX_CLAMP);
     }
 }
 
@@ -239,7 +239,7 @@ static void PostFx_DrawBlurAllViews(void) {
             gPostFxBlur[i].bOn = 0;
         }
     }
-    fn_8002A2FC();
+    GxUtil_StopAlphaMask();
 }
 
 // Draws the fade color of each view in use that has one, for this frame only. The current camera is
@@ -345,7 +345,7 @@ static void PostFx_DrawBlur(int nField, int nView, f32 fBlur, f32 fShake) {
     RenderState_SetConstantAlpha(255.0f * fBlur);
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    fn_8002A608(nField ? &gPostFxScreenTextures[0] : &gPostFxScreenTextures[1]);
+    RenderState_SetTexture(nField ? &gPostFxScreenTextures[0] : &gPostFxScreenTextures[1]);
     RenderView_MakeQuad(aVerts, NULL, fLeft, fTop, fRight, fBottom);
     aUVs[0] = aVerts[0];
     aUVs[1] = aVerts[1];
@@ -409,7 +409,7 @@ static void PostFx_SetUpViewForBlurring(int nField, RenderCamera* pCamera) {
 
 // Copies the screen's alpha, and has the next draws go through it.
 static void PostFx_RestoreViewForBlurring(int nField, RenderCamera* pCamera) {
-    fn_8002A164(1);
+    GxUtil_StartAlphaMask(1);
 }
 
 // Draws a color over a view as a fan from (fCenterX, fCenterY), given as fractions of the view, to
@@ -450,7 +450,7 @@ static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, 
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    fn_8002A608(&gPostFxFocusTexture);
+    RenderState_SetTexture(&gPostFxFocusTexture);
     RenderView_SetUseCurrentMatrices(0);
     RenderState_Flush();
 
@@ -586,8 +586,9 @@ static void PostFx_DrawFocusScreenCopy(int nField, RenderCamera* pCamera) {
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    fn_8002A608(nField ? &gPostFxScreenTextures[1] : &gPostFxScreenTextures[0]);
-    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 224, 0, DS_WRITE_ALL, 1);
+    RenderState_SetTexture(nField ? &gPostFxScreenTextures[1] : &gPostFxScreenTextures[0]);
+    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 224, 0, DS_WRITE_ALL,
+                                 RENDERSURFACE_FORMAT_32BIT);
     RenderView_SetScreenSize(POSTFX_FOCUS_WIDTH, POSTFX_FOCUS_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_UpdateViewport();
@@ -604,11 +605,12 @@ static void PostFx_DrawFocusScreenCopy(int nField, RenderCamera* pCamera) {
     RenderView_SetUseCurrentMatrices(0);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, aUVs, 2);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RC_ApplyViewport(pCamera);
     RenderState_Flush();
 }

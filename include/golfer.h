@@ -176,7 +176,7 @@ typedef struct SwingData {
     struct { f32 vClubPos[4]; f32 vHandPos[4]; } prevClub[25];  // 0x050  (0x424) the club's last 25
                                                                 //        positions, newest first (the trail)
     s32  nNumInBlurQueue;       // 0x370  (0x744) trail points in use, up to 25
-    u8   bUIInit;               // 0x374  unused
+    u8   bUIInit;               // 0x374  cleared for a replay, never read
     u8   bDrawBoostUI;          // 0x375  (0x749) set by SW_vSetDisplayBoostUI
     u8   unk376[2];
     s32  nCalibrateX;           // 0x378  (0x74C) stick at the start of the swing
@@ -222,11 +222,8 @@ typedef struct SwingData {
     u8   unk625[3];
     f32  fTargetTurnAngle;      // 0x628
     f32  fCurrentTurnAngle;     // 0x62C
-    u8   tcsInitialized;        // 0x630  (0xA04) the swing has been set up (SW_vInitSwing); cleared as the
-                                //        swing state ends
-    u8   unk631[3];
 } SwingData;
-LAYOUT_ASSERT(SwingData, 0x634);
+LAYOUT_ASSERT(SwingData, 0x630);
 
 // Money by kind (0x40 bytes): how a payout was made up (Earnings.c fills it in), and a player's
 // totals (Player.money), which GM_Earnings_AwardMoney adds it to field by field.
@@ -250,12 +247,14 @@ typedef struct CourseMoneyTracking {
     s32  wagerMoneyThisCourse;  // 0x3C  what GM_Earnings_AwardDoubleMoney paid
 } CourseMoneyTracking;
 
+#define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
+
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
     s32  nIndex;                // 0x000
     s32  unk4;                  // 0x004
     GolferRecord golfer;        // 0x008
-    s8   attrMod[NUM_ATTRS];    // 0x148  modifiers on top of the record
+    s8   modStats[NUM_ATTRS];   // 0x148  modifiers on top of the record
     // The player's scores and round statistics.
     s32  nStrokes[18];          // 0x154  strokes taken per hole
     s32  nPutts[18];            // 0x19C  putts per hole (GM_PlayerAddStroke)
@@ -278,9 +277,7 @@ typedef struct Player {
                                 //        or fewer)
     s32  roundEventFlag;        // 0x308  this round: 0x1 drove the green of a par 4 or longer, 0x2 hit water
                                 //        (GM_RecordBonusShotStats)
-    u8   bHitObject;            // 0x30C  the shot hit a course object (event 36, Collision);
-                                //        the start of the block GameModeReplay restores from a
-                                //        replay
+    u8   bHitObject;            // 0x30C  the shot hit a course object (event 36, Collision)
     u8   bHitPin;               // 0x30D  the shot hit the flagstick (event 38, Collision)
     u8   hitWaterThisShot;      // 0x30E  the ball touched water on this shot (PsBallFx.c)
     u8   bBunkerThisShot;       // 0x30F  the ball touched a bunker (SURFCLASS_SAND_e, PsBallFx.c)
@@ -307,20 +304,27 @@ typedef struct Player {
                                 //        play
     u8   bPerfect;              // 0x3AC  no error / no forgiveness when set
     u8   unk3AD[3];
-    s32  nShotKind2;            // 0x3B0
+    s32  savedShotType;         // 0x3B0  nShotKind as last planned (Shot_Prepare) or changed by hand
+                                //        (NextShotType, for most changes); nothing acts on it
     f32  vBall[4];              // 0x3B4
     f32  vPreShot[4];           // 0x3C4  where the ball lay before the shot
                                 //        (GM_BumpBallForObstructions drops it back here)
     SwingData swing;            // 0x3D4  the swing meter's state for this player
+    u8   tcsInitialized;        // 0xA04  the swing has been set up (SW_vInitSwing); cleared as the
+                                //        swing state ends
+    u8   unkA05[3];
     s32  nController;           // 0xA08  CONTROLLER_CPU for the AI
     s32  nView[2];              // 0xA0C  the views (ViewController_t) the player uses
     f32  vTarget[4];            // 0xA14
-    f32  vTargetCopy[4];        // 0xA24  copy of the planned target
-    f32  vTarget2[4];           // 0xA34  copy of the chosen aim point
+    f32  bouncePos[4];          // 0xA24  where the shot is planned to come down: vTarget as last
+                                //        set (fn_8002BDEC_SetTarget); drawn as the target marker
+    f32  originalTargetPos[4];  // 0xA34  the aim point as chosen; a CPU's is not moved when the
+                                //        shot is fitted to its club, and its misses are measured
+                                //        from it (ai_brain.c)
     f32  vTeePos[4];            // 0xA44  the player's tee on the current hole: the hole's tee of the
                                 //        player's tee set (GM_InitBallsToTee; speed golf's re-tees)
     f32  fDistance;             // 0xA54  to the target
-    f32  fDistance2;            // 0xA58
+    f32  bounceDistance;        // 0xA58  to bouncePos
     f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the D-pad
                                  //        is held (target.c)
     f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
@@ -390,12 +394,15 @@ typedef struct Player {
     // Mode 12 and the target games (modes 13..17, GameMode_SkillZoneBase.c): cleared per shot
     // (GameModeSkillZoneBase_ClearPerShotData) or per hole (ClearPerHoleData).
     s32  nShotSurfaceCount;     // 0xCD0  the surfaces this shot scored on, in aShotSurfaces
-    s32  aShotSurfaces[20];     // 0xCD4  (mode 12 counts a surface's repeats)
+    s32  aShotSurfaces[MAX_SHOT_SURFACES];  // 0xCD4  (mode 12 counts a surface's repeats)
     s32  nBonusMeter;           // 0xD24  mode 12: a bonus meter, 0..100
     s32  nHolePoints[18];       // 0xD28  mode 12: the points per hole (the shots' nShotPoints)
-    s32  nHoleHits[18];         // 0xD70  scoring landings per hole (modes 12..17)
+    s32  nHoleHits[18];         // 0xD70  scoring landings per hole (modes 12, 13, 14, 16
+                                //        and 17)
     s32  nShotPoints;           // 0xDB8  mode 12: this shot's points (points x hits x multiplier)
-    s32  shotmultiplier;        // 0xDBC  the shot's multiplier in the target games (1, 2, 3 or 5)
+    s32  shotmultiplier;        // 0xDBC  the shot's multiplier: 1, 2, 3 or 5 by chance in the
+                                //        target games; in mode 12 the best the shot has landed
+                                //        on, from the prize table
     s32  nBalls;                // 0xDC0  shots taken (modes 13..16; the game stops at 20), or balls
                                 //        left (mode 17: 5 to start, plus the extra balls earned)
     s32  aSkillZoneStats[5];    // 0xDC4  [0] shots with a multiplier, [1] extra balls earned
@@ -463,8 +470,6 @@ typedef struct GLOBAL_RECORD_t {
 #define NUM_SHIRTS       4      // TCharacterStyle.nShirt
 #define NUM_STYLE_NAMES  6      // TCharacterStyle.aUnreadNames
 #define NUM_MUSIC_ROWS   4      // the lists of EA Trax tracks, one per kind of game mode
-
-#define SESSION_UNREAD 0x40     // GAME_GLOBALS_t.uFlags: cleared at the boot, never set or read
 
 #define PIN_SET_NONE (-1)       // GAME_GLOBALS_t.nPinSet: none chosen, every hole uses position 0
 
@@ -602,21 +607,34 @@ typedef enum GAME_MODE_e {
     GAMESTATE_QUIT = 13         // leaves the loop
 } GAME_MODE_e;
 
+// How the main loop is left (GAME_GLOBALS_t.nExitMode), which decides the next game state.
+typedef enum ExitMode {
+    EXITMODE_NORMAL = 0,        // on to the next state
+    EXITMODE_RESET = 2,         // reset the console
+    EXITMODE_PLAY_NOW = 3       // from a round into a Play Now challenge; no code sets it
+} ExitMode;
+
+// GAME_GLOBALS_t.uFlags bits. SESSION_DEMO_SETUP is the E3 show demo: play stops after two minutes without a
+// button press (a demo round: after two minutes, or at any button), and a round that ran out of time is
+// followed by a demo round (DEMO_Start, with one CPU golfer).
+#define SESSION_UNREAD      0x40    // cleared at the boot; no code sets or tests it
+#define SESSION_DEMO_SETUP  0x4000  // no code sets it
+#define SESSION_DEMO_STAGED 0x8000  // with SESSION_DEMO_SETUP, a staged demo on one hole; no code sets it
+
 typedef struct GAME_GLOBALS_t {
     u32  uFlags;                // 0x000  bit 1: use the alternate attribute block everywhere;
-                                //        bit 9: every club in the bag; 0x4000 the demo set-up
-                                //        (GoEntry.c starts DEMO_Start with it): one player on
+                                //        bit 9: every club in the bag; SESSION_DEMO_SETUP: one player on
                                 //        controller 9, every attribute 105, no earnings, clear
-                                //        weather (Weather_StartForHole), caddie tips off; many tests want
-                                //        0x8000 with it
+                                //        weather (Weather_StartForHole), caddie tips off; with
+                                //        SESSION_DEMO_STAGED too, all 18 slots are one hole and the
+                                //        clubface is always square
     s32  nGameType;             // 0x004  the game's outer state (GAME_MODE_e)
     u8   bDemo;                 // 0x008  the game the menus start is the demo (set by
                                 //        FE_MessageTable.c GM_vStartDemo; DEMO_Start runs as the
                                 //        menus fade out): no GameBreakers, hole contests, EASBio
                                 //        wins or end-of-game scorecard
     u8   unk9[3];
-    s32  nExitMode;             // 0x00C  how the main loop was left (GO_vSwitchGameMode): 0 normally, 2 to
-                                //        reset, 3 into a Play Now challenge
+    s32  nExitMode;             // 0x00C  how the main loop was left (ExitMode)
     u8   nSplitScreen;          // 0x010  0 single view, else split screen (2 = side by side); no
                                 //        luck, no caddie
     u8   bLowDetail;            // 0x011  split screen on a low-detail hole: no shadows or grass, and objects
@@ -661,7 +679,7 @@ typedef struct GAME_GLOBALS_t {
     u8   bStrokeLimit;          // 0x5B39  the stroke-limit option (GameRound.c), on by default
     u8   unk5B3A[2];
     f32  vSunPos[4];            // 0x5B3C  the position of the light shadows are cast from (shadow.c,
-                                //         GoObjShadow.c); set per hole by Ter_CourseLoadCallback; the
+                                //         GoBallShadow.c); set per hole by Ter_CourseLoadCallback; the
                                 //         fourth is 1 and not read
     u8   unk5B4C[0x5BD0 - 0x5B4C];
 } GAME_GLOBALS_t;
@@ -775,11 +793,12 @@ typedef struct GameState {
     void (*pfnShutdown)(void);  // 0x1CC  the mode ends
     void (*pfnSetupNextGolfer)(void);   // 0x1D0  the next turn: whose shot it is, once every golfer
                                 //        waits (GM_SetupGolfer_IfAllWaiting)
-    s32  (*pfnGetHonors)(int nPlayer);  // 0x1D4  who plays after nPlayer (5 = nobody)
-    u8   (*pfnHoleFinished)(int nPlayer, u8 bCheck);   // 0x1D8  the hole is over; bCheck 1 only asks
-                                //        (Gimme_Allowed)
-    u8   (*pfnGameFinished)(u8 bCheck);     // 0x1DC  the game is over
-    u8   (*pfnGoToPlayoff)(u8 bCheck);      // 0x1E0  whether a playoff starts; nothing in the game
+    s32  (*pfnGetHonors)(int ignore);   // 0x1D4  who plays next, leaving out player ignore
+                                //        (PLAYER_NONE: nobody left out, or nobody to play)
+    u8   (*pfnHoleFinished)(int PlayerID, u8 predict);  // 0x1D8  the hole is over; predict 1 only
+                                //        asks (Gimme_Allowed)
+    u8   (*pfnGameFinished)(u8 predict);    // 0x1DC  the game is over
+    u8   (*pfnGoToPlayoff)(u8 predict);     // 0x1E0  whether a playoff starts; nothing in the game
                                 //        calls the slot
     void (*pfnLoadHole)(void);  // 0x1E4  a hole starts (GM_InitForHole)
     void (*pfnEndHole)(void);   // 0x1E8  hole finished
@@ -814,7 +833,8 @@ typedef struct GameState {
                                 //        STATEFUNC_GreenMorphUpdate)
     u8   (*pfnRenderBallTarget)(int nPlayer);   // 0x230  nonzero: the ball target is drawn as in
                                 //        the place-ball state (target.c, GameRound.c)
-    u8   (*pfnCheckControllerPulled)(void);    // 0x234  GM_CheckControllerPulled asks it
+    u8   (*pfnCheckControllerPulled)(void);    // 0x234  nonzero: an unplugged controller may be
+                                //        checked for this frame (GM_CheckControllerPulled)
     u8   (*pfnOKToShoot)(int nPlayer);  // 0x238  nonzero (the default): the pre-shot state may
                                 //        go on to the shot setup (STATEFUNC_PreShotUpdate)
     void (*pfnBallCollision)(int nPlayer);  // 0x23C  the ball hit something (event.c, ball events
@@ -859,7 +879,8 @@ typedef struct GameState {
     u8   bAllowCaddieTips;      // 0x281  a human's swing may open with a caddie tip, or a hole
                                 //        contest's intro (STATEFUNC_SwingInit)
     u8   bHideUIOnSwing;        // 0x282  the HUD is hidden as the swing starts
-    u8   bAllow3ShotCam;        // 0x283  the special swing cameras may be used
+    u8   bAllow3ShotCam;        // 0x283  a hit may go to the swing's slow-motion replay
+                                //        (STATEFUNC_SwingUpdate)
     u8   bAllowShotReset;       // 0x284  the re-plan button works
     u8   bAllowGameBreakers;    // 0x285  the mode allows GameBreakers (GameEffects.c)
     u8   bAllowSpeedSlowButtons;    // 0x286  buttons speed up or slow down the ball's flight
@@ -962,6 +983,10 @@ extern u8           gNumPlayersSetUp;   // the players set up for the round (Gol
 
 // Player i by byte offset.
 #define PLAYER(i) ((Player*)((u8*)gPlayers + (i) * sizeof(Player)))
+// The size of a Player's fields from first up to next.
+#define PLAYER_SPAN_SIZE(first, next) ((u32)&((Player*)0)->next - (u32)&((Player*)0)->first)
+#define PLAYER_NONE 5       // nobody, where a player number is expected (gpGame->pfnGetHonors)
+
 extern GAME_GLOBALS_t gSession;
 extern GameState*   gpGame;
 

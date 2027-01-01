@@ -5,6 +5,7 @@
 // Each operation here mounts the card if it is not mounted yet (MC_MountCard) and unmounts it
 // again after only in that case.
 
+#include "golfer.h"
 #include "charstate.h"
 #include "core/memcard.h"
 #include "frontend/fe.h"
@@ -88,7 +89,7 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
                                  pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, i)) {
                     HighScoreRecords_CheckRecord(j,
                                                  pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].nValue, 1,
-                                pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, 5);
+                                pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, PLAYER_NONE);
                 }
             }
         }
@@ -110,7 +111,7 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
                                                            pRow->aSkillZoneRecords[0][0][0].szName,
                                  nHole)) {
                     HighScoreRecords_CheckRecord(j2, pRow->aSkillZoneRecords[0][0][0].nValue, 1,
-                                                 pRow->aSkillZoneRecords[0][0][0].szName, 5);
+                                                 pRow->aSkillZoneRecords[0][0][0].szName, PLAYER_NONE);
                 }
             }
         }
@@ -126,8 +127,7 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
                                                            pRow3->aLongDriveRecords[0][0][0].szName,
                                  nHole3)) {
                     HighScoreRecords_CheckRecord(j3, pRow3->aLongDriveRecords[0][0][0].nValue, 1,
-                                                 pRow3->aLongDriveRecords[0][0][0].szName,
-                                5);
+                                                 pRow3->aLongDriveRecords[0][0][0].szName, PLAYER_NONE);
                 }
             }
         }

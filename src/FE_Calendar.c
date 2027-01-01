@@ -255,8 +255,8 @@ static void GetRankText(int nRank, char* sz) {
 // 1 START, 2 CONTINUE, 3 the first day of a later tournament than the current one, 4 no button (any
 // other day, and today once the season is over); on the day before today in the current tournament
 // the text becomes the player's place in it (GetRankText of
-// GM_PgaTourSim_GetScoreRankFromEntrantID). *pCellColor: 4 the current tournament, 5 a past
-// tournament the profile won, 2 other past days (today too once the season is over), 3 days to
+// GM_PgaTourSim_GetScoreRankFromEntrantID). *pCellColor: the current tournament, a past
+// tournament the profile won, other past days (today too once the season is over) or days to
 // come. Returns the tournament's calendar icon (GameModeDriverPGATour_GetTextureID) on its
 // last day, else -1. A day without a tournament gets empty text, *pCellState 0 and -1.
 static s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
@@ -292,16 +292,16 @@ static s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellStat
             GetRankText(GM_PgaTourSim_GetScoreRankFromEntrantID(FE_GetCurrUserID(), 0), sz);
         }
         if (bSelected) {
-            *pCellColor = 4;
+            *pCellColor = CALENDAR_CELLCOLOR_CURRENT_EVENT;
         } else if (FE_GetCurrentProfile()->aTourWins[nId].award.bWon &&
                    (nDate < CalendarState.nToday ||
                     (CalendarState.bSeasonOver && nDate == CalendarState.nToday))) {
-            *pCellColor = 5;
+            *pCellColor = CALENDAR_CELLCOLOR_WON_EVENT;
         } else if (nDate < CalendarState.nToday ||
                    (CalendarState.bSeasonOver && nDate == CalendarState.nToday)) {
-            *pCellColor = 2;
+            *pCellColor = CALENDAR_CELLCOLOR_PAST_EVENT;
         } else {
-            *pCellColor = 3;
+            *pCellColor = CALENDAR_CELLCOLOR_UPCOMING_EVENT;
         }
         if (nRound == GameModeDriverPGATour_GetRounds(nId) - 1) {
             return GameModeDriverPGATour_GetTextureID(nId);
@@ -639,7 +639,7 @@ static void Calendar_GetEventNameLine(u16 nDate, char* sz) {
         strcpy(sz, "No Event Scheduled");
         return;
     }
-    if (CalendarState.nDriver == 1) {
+    if (CalendarState.nDriver == CALENDAR_DRIVER_PGATOUR) {
         sprintf(sz, "Active Event: %s, Round %d", szName, nRound + 1);
         return;
     }
@@ -707,7 +707,9 @@ static u8 IsAMonthBehind(u32 nMonth, u32 nOther) {
     return b;
 }
 
-// The grid cell a date falls in, or -1 when it is not shown.
+// The grid cell worked out for a date from its month and day; the year is not compared. -1 when the
+// month is not the one shown or a neighbor of it, or a neighbor's day fails the test against the
+// grid's edge. The cell can lie past the grid's last one (34).
 s32 GetCellIndexFromDate(u16 nDate) {
     u16 nCopy;
     s32 nMonth;

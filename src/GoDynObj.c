@@ -294,7 +294,7 @@ void DynObj_RenderDynamicObjects(int nView) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_Flush();
@@ -395,7 +395,7 @@ void DynObj_RenderBalls(int nView) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_Flush();

@@ -1077,7 +1077,7 @@ void SW_vUIRender3D(int nPlayer) {
             mesh.pDraws    = &draw;
             mesh.pIndices  = idx;
             mesh.pPos      = gpSwing->pTrailVertices[nView];
-            mesh.pColour   = gpSwing->pTrailColors[nView];
+            mesh.pColor    = gpSwing->pTrailColors[nView];
             mesh.pTexCoord = gpSwing->pTrailTexCoords[nView];
             SD_FillShaderObject(&gpSwing->mesh[nView], &mesh, 1);
             SD_DrawShaderObject(&gpSwing->mesh[nView]);
@@ -1152,8 +1152,7 @@ void SW_vImpact(int nPlayer) {
     p = &gPlayers[nPlayer];
     if (GM_GetModeType() == GM_Replay_mode) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        // all but the last 4 of the swing data's 0x634 bytes
-        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
+        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, sizeof(gPlayers[0].swing));
     } else if (gSession.bReplay == 0) {
         Luck_TakePerfectShot(nPlayer);
         REPLAY_Save(nPlayer);
@@ -1397,7 +1396,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
         pOut[2] = fDY;
         pOut[3] = 0.0f;
     }
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;

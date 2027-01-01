@@ -194,13 +194,13 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
         pFont->pGlyphs[i].fU1 = fX1;
         pFont->pGlyphs[i].fV0 = fY;
         pFont->pGlyphs[i].fV1 = fY1;
-        pFont->pGlyphs[i].fAdvance = pFont->pRecs[i].nAdvance / 512.0f;
-        pFont->pGlyphs[i].fOffsetX = pFont->pRecs[i].nOffsetX / 512.0f;
-        pFont->pGlyphs[i].fOffsetY = pFont->pRecs[i].nOffsetY / 448.0f;
-        pFont->pGlyphs[i].fWidth = pFont->pRecs[i].nWidth / 512.0f;
-        pFont->pGlyphs[i].fHeight = pFont->pRecs[i].nHeight / 448.0f;
+        pFont->pGlyphs[i].fAdvance = pFont->pRecs[i].nAdvance / (f32)SCREEN_WIDTH;
+        pFont->pGlyphs[i].fOffsetX = pFont->pRecs[i].nOffsetX / (f32)SCREEN_WIDTH;
+        pFont->pGlyphs[i].fOffsetY = pFont->pRecs[i].nOffsetY / (f32)SCREEN_HEIGHT;
+        pFont->pGlyphs[i].fWidth = pFont->pRecs[i].nWidth / (f32)SCREEN_WIDTH;
+        pFont->pGlyphs[i].fHeight = pFont->pRecs[i].nHeight / (f32)SCREEN_HEIGHT;
     }
-    pFont->fLineHeight = pFile->nLineHeight / 448.0f;
+    pFont->fLineHeight = pFile->nLineHeight / (f32)SCREEN_HEIGHT;
     pFont->nUnread1 = 0;
     GXInitTexObjCI(&pFont->tex, pFont->pTexels, nRowBytes * 2, nTexHeight, GX_TF_C4, GX_CLAMP, GX_CLAMP, 0,
                    GX_TLUT0);

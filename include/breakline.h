@@ -42,9 +42,9 @@ typedef struct BreakLine {
     TexBank*  pBank;            // 0xAB04  the "brkline" texture's bank
     TexEntry* pTex;             // 0xAB08  and the texture
     f32  fUnread1;              // 0xAB0C  set to 0.01
-    f32  fScrollU;              // 0xAB10  } the texture's scrolling (TexAnim.fU, fV),
+    f32  fScrollU;              // 0xAB10  } the texture's scrolling (TexAnim.fSpeedU, fSpeedV),
     f32  fScrollV;              // 0xAB14  }
-    f32  fScrollSteps;          // 0xAB18  }   in so many steps a repeat (TexAnim.fScale)
+    f32  fScrollSteps;          // 0xAB18  }   in so many steps a repeat (TexAnim.fSteps)
     f32  fHalfWidth;            // 0xAB1C  how far to each side of the line its vertices are
     s32  anColor[4];            // 0xAB20  red, green, blue, alpha (0x80, 0x80, 0x80, 0x33)
     f32  fStartAlpha;           // 0xAB30  the line's alpha where the ball started

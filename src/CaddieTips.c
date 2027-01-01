@@ -124,13 +124,13 @@ static u8 CTIP_CheckSandLieTrigger(int nPlayer) {
 // The downhill tip's test (tip 15, two short versions): the target is more than 17 feet below the
 // ball (world units are yards).
 static u8 CTIP_CheckDownhillLieTrigger(int nPlayer) {
-    return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) < -17.0f;
+    return 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]) < -17.0f;
 }
 
 // The uphill tip's test (tip 17, two short versions): the target is more than 17 feet above the
 // ball.
 static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
-    return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) > 17.0f;
+    return 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]) > 17.0f;
 }
 
 // The weather tip's test (tip 19, three short versions): it rains on this hole. nPlayer is not read.
@@ -216,7 +216,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     int nProfile;
 
     bControllerIsPulled = 0;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return;
     }
     if (!gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {

@@ -312,7 +312,7 @@ void PsBallFx_CloseModule(void) {
 
 // Clear the sand trail's state and give emitters 0, 6 and 14 the current course's vectors (on
 // course 18, gPsBallFxWallabyCreekSandColors's when Game_GetCurHoleNum is 0, 1, 2 or 17).
-void fn_800A2E68(void) {
+void PsBallFx_InitForHole(void) {
     int i;
 
     gpPsBallFxState->aOldestVerts[0] = 0;
@@ -650,7 +650,7 @@ void PsBallFx_Draw(void) {
         fill.nVerts = gpPsBallFxState->aVertCounts[0];
         fill.pIndices = gpPsBallFxState->apIndices[0];
         fill.pPos = gpPsBallFxState->apPositions[0];
-        fill.pColour = gpPsBallFxState->apColors[0];
+        fill.pColor = gpPsBallFxState->apColors[0];
         fill.pTexCoord = gpPsBallFxState->apTexCoords[0];
         SD_FillShaderObject(&gpPsBallFxState->mesh[0], &fill, 1);
         SD_DrawShaderObject(&gpPsBallFxState->mesh[0]);

@@ -19,8 +19,8 @@ void LadderMenu_SetNodePos(MsgArg* pArgs, MsgArg* pResult) {
     f32 fX = pArgs[1].f;
     f32 fY = pArgs[2].f;
 
-    gLadderMap.aNode[nNode].fX = fX;
-    gLadderMap.aNode[nNode].fY = fY;
+    gLadderMap.aNodes[nNode].fX = fX;
+    gLadderMap.aNodes[nNode].fY = fY;
 }
 
 // FE message 573: node pArgs[0]'s x and y, into the floats pArgs[1] and pArgs[2] point to.
@@ -29,8 +29,8 @@ void LadderMenu_GetNodePos(MsgArg* pArgs, MsgArg* pResult) {
     f32* pX = (f32*)pArgs[1].p;
     f32* pY = (f32*)pArgs[2].p;
 
-    *pX = gLadderMap.aNode[nNode].fX;
-    *pY = gLadderMap.aNode[nNode].fY;
+    *pX = gLadderMap.aNodes[nNode].fX;
+    *pY = gLadderMap.aNodes[nNode].fY;
 }
 
 // The opponent's name as the ladder map shows it: the golfer's nickname in quotes when there is one
@@ -47,25 +47,25 @@ static void LadderMenu_GetOpponentName(int nGolfer, char* szOut) {
 }
 
 // FE message 575: the texts of the event under the cursor, into seven strings: "<region> / Tour
-// Stop <n>" (GameMode4_GetEventTourStop, the event's tour stop), the opponent
-// (LadderMenu_GetOpponentName; left as it was for a golfer id above 29), the course's name (left as
-// it was for an id past the last course), the event's name, its stage (gLadderStageNames), an empty
-// string, and its hole set's name (gLadderHoleSetNames; left as it was for a preset above 3).
+// Stop <n>", the opponent's name, the course's name, the event's name, its stage ("1/4" .. "World"),
+// an empty string, and its hole set's name ("All", "Front 9"...). The opponent's string is left as
+// it was when the event has none or a created golfer, the course's and the hole set's when the
+// number is past the end of their name tables.
 void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult) {
-    char* szStop = ((MsgString*)pArgs[0].p)->pStr;
+    char* szTourStop = ((MsgString*)pArgs[0].p)->pStr;
     char* szOpponent = ((MsgString*)pArgs[1].p)->pStr;
     char* szCourse = ((MsgString*)pArgs[2].p)->pStr;
     char* szName = ((MsgString*)pArgs[3].p)->pStr;
     char* szStage = ((MsgString*)pArgs[4].p)->pStr;
     char* szEmpty = ((MsgString*)pArgs[5].p)->pStr;
     char* szHoles = ((MsgString*)pArgs[6].p)->pStr;
-    int nStop = GameMode4_GetEventTourStop(gLadderMap.nEvent);
+    int nTourStop = GameMode4_GetEventTourStop(gLadderMap.nEvent);
     int nRegion = LadderMap_GetNodeRegion(gLadderMap.nNode);
     int nGolfer;
     int nCourse;
-    int nHoles;
+    int nHoleSet;
 
-    sprintf(szStop, "%s / Tour Stop %d", gLadderRegionNames[nRegion], nStop);
+    sprintf(szTourStop, "%s / Tour Stop %d", gLadderRegionNames[nRegion], nTourStop);
     nGolfer = GameMode4_GetEventOpponent(gLadderMap.nEvent);
     if (nGolfer <= FIRST_CREATED_GOLFER - 1) {
         LadderMenu_GetOpponentName(nGolfer, szOpponent);
@@ -77,40 +77,41 @@ void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult) {
     GameMode4_GetEventName(gLadderMap.nEvent, szName);
     strcpy(szStage, gLadderStageNames[LadderMap_GetEventStage(gLadderMap.nEvent)]);
     strcpy(szEmpty, "");
-    nHoles = GameMode4_GetEventHoles(gLadderMap.nEvent);
-    if (nHoles <= 3) {
-        strcpy(szHoles, gLadderHoleSetNames[nHoles]);
+    nHoleSet = GameMode4_GetEventHoles(gLadderMap.nEvent);
+    if (nHoleSet <= LADDER_NUM_HOLE_SETS - 1) {
+        strcpy(szHoles, gLadderHoleSetNames[nHoleSet]);
     }
 }
 
-// FE message 576: moves the cursor to the nearest shown node in direction pArgs[0] (0 up, 1 down, 2
-// left, 3 right), or with -1 to the node of the first event the player may play. The cursor stays
-// put when no node lies that way; either way gLadderMap.nEvent becomes its node's event. Gives the
-// new node, -1 for none.
+// FE message 576: moves the cursor to the nearest shown node in direction pArgs[0]
+// (LADDERMAP_DIR_UP to LADDERMAP_DIR_RIGHT), or for LADDERMAP_DIR_FIRST_PLAYABLE to the node of the
+// first event that is open to the player and not won yet (the World final's when there is none). The
+// cursor stays put when no node lies that way; either way gLadderMap.nEvent becomes its node's
+// event. Gives the new node, LADDERMAP_NO_NODE for none.
 void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult) {
     int nDir = pArgs[0].i;
-    u8 abCandidate[NUM_LADDER_EVENTS];
+    u8 aCandidates[LADDER_NUM_EVENTS];
     int nNode;
 
-    memset(abCandidate, 0, sizeof(abCandidate));
-    if (nDir == -1) {
-        nNode = LadderMap_GetFirstPlayableNode();
+    memset(aCandidates, 0, sizeof(aCandidates));
+    if (nDir == LADDERMAP_DIR_FIRST_PLAYABLE) {
+        nNode = LadderMap_FindFirstPlayableNode();
     } else {
-        LadderMap_MarkNodesInDirection(nDir, abCandidate);
-        LadderMap_UnmarkHiddenNodes(abCandidate);
-        nNode = LadderMap_FindNearestMarkedNode(abCandidate);
+        LadderMap_MarkNodesInDirection(nDir, aCandidates);
+        LadderMap_UnmarkHiddenNodes(aCandidates);
+        nNode = LadderMap_FindNearestMarkedNode(aCandidates);
     }
-    if (nNode != -1) {
+    if (nNode != LADDERMAP_NO_NODE) {
         gLadderMap.nNode = nNode;
     }
     gLadderMap.nEvent = gLadderNodeEvents[gLadderMap.nNode];
     pResult->i = nNode;
 }
 
-// FE message 579: nMenuOnlyValue of the event at node pArgs[0] (GameMode4_GetEventN0: the first word
-// of the event's 'TCM ' record, read nowhere else).
-void LadderMenu_GetNodeEventN0(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GameMode4_GetEventN0(gLadderNodeEvents[pArgs[0].i]);
+// FE message 579: nMenuOnlyValue of the event at node pArgs[0] (GameMode4_GetEventMenuOnlyValue:
+// the first word of the event's 'TCM ' record, read nowhere else).
+void LadderMenu_GetNodeMenuOnlyValue(MsgArg* pArgs, MsgArg* pResult) {
+    pResult->i = GameMode4_GetEventMenuOnlyValue(gLadderNodeEvents[pArgs[0].i]);
 }
 
 // FE message 580: node 0's x and y and the cursor node's x and y, into the four floats pArgs[0] to
@@ -121,10 +122,10 @@ void LadderMenu_GetFirstAndCursorNodePos(MsgArg* pArgs, MsgArg* pResult) {
     f32* pX = (f32*)pArgs[2].p;
     f32* pY = (f32*)pArgs[3].p;
 
-    *pFirstX = gLadderMap.aNode[0].fX;
-    *pFirstY = gLadderMap.aNode[0].fY;
-    *pX = gLadderMap.aNode[gLadderMap.nNode].fX;
-    *pY = gLadderMap.aNode[gLadderMap.nNode].fY;
+    *pFirstX = gLadderMap.aNodes[0].fX;
+    *pFirstY = gLadderMap.aNodes[0].fY;
+    *pX = gLadderMap.aNodes[gLadderMap.nNode].fX;
+    *pY = gLadderMap.aNodes[gLadderMap.nNode].fY;
 }
 
 // FE message 46: plays the event under the cursor. It becomes GameMode4's current event when the
@@ -142,8 +143,7 @@ void LadderMenu_GetAngleBetween(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = (180.0f / PI) * atan2f(pArgs[2].f - pArgs[0].f, -(pArgs[3].f - pArgs[1].f));
 }
 
-// FE message 691: node pArgs[0]'s state (LadderMap_GetNodeState: -1 not shown, 0 open, 1 won, 2
-// locked).
+// FE message 691: node pArgs[0]'s state (LADDERMAP_NODE_*).
 void LadderMenu_GetNodeState(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = LadderMap_GetNodeState(pArgs[0].i);
 }

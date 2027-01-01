@@ -236,7 +236,6 @@ typedef void UISMessageFncT(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 
 // Returns the screen's UI file, still unfixed (the game's UI_ResLoad, which ignores the group).
 typedef void* UISResLoadFncT(u16 uGroup, u16 uScreen);
 typedef void UISResUnloadFncT(u16 uGroup, u16 uScreen, void* pData);
-typedef void UISTransformFncT(int nOp, void* pDesc);            // the game's UITransform_HandleOp
 // Never set.
 typedef UISVectorT UISLocalizeFncT();
 typedef void UISScreenActivatedFncT(u16 uGroup, u16 uScreen);
@@ -260,6 +259,9 @@ typedef struct UISMap_t {
     };                              // 0x04
 } UISMapT;
 
+// How a control is placed and colored. The transform callback gets it with UISTransformInit as the control's
+// screen loads, UISTransformPush and UISTransformPop before and after the control is drawn, and
+// UISTransformShutdown as the screen unloads.
 typedef struct UISTransform_t {
     UISVectorT Offset;              // 0x00
     UISVectorT Pivot;               // 0x0C
@@ -270,6 +272,9 @@ typedef struct UISTransform_t {
     UISColorVectorT AdditiveFactor;   // 0x44
 } UISTransformT;
 LAYOUT_ASSERT(UISTransformT, 0x54);
+
+// The game's UITransform_ProcessActionCallback.
+typedef void UISTransformFncT(UISTransformAction action, UISTransformT* pTransform);
 
 // A control's drawing values (UIStudio.c). _ParseObjects multiplies Transform.MultiplerFactor
 // into the studio's _MultiplerColorFactor and adds Transform.AdditiveFactor to _AdditiveColorFactor

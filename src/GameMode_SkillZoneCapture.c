@@ -1,6 +1,6 @@
 // GameMode_SkillZoneCapture.c: game mode 14, the two-player capture target game, one hole. The
-// targets are up to 40 spots on the hole (the list in GameModeReplay.c; the code the target modes
-// share is GameMode_SkillZoneBase.c). A shot landing in a target's ring (0 the bullseye .. 4)
+// targets are up to 40 spots on the hole (the list and the code the target modes share are in
+// GameMode_SkillZoneBase.c). A shot landing in a target's ring (0 the bullseye .. 4)
 // claims it when that ring is closer than the one it is held with, whoever holds it; a target
 // claimed with a bullseye is locked. Taking one from the other player is a steal. The first to hold
 // 5 targets wins and is paid their points: each held target's ring points (500 for the bullseye
@@ -13,7 +13,7 @@
 #include "engine.h"
 
 // One target's claim: the ring of the claiming shot (0 the bullseye .. 4, 5 unclaimed) and who
-// holds it (0 or 1, 5 nobody).
+// holds it (0 or 1, PLAYER_NONE nobody).
 typedef struct Claim {
     s32 nRing;                  // 0x0
     s32 nOwner;                 // 0x4
@@ -125,7 +125,7 @@ static u8 GameModeSkillZoneCapture_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): the random first golfer (gCaptureFirstGolfer) while nobody has a
 // stroke on the hole; after that the next player in turn after the current golfer (gCurrentPlayer)
-// who is not nPlayer; 5 when there is none.
+// who is not nPlayer; PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     int i;
     int n;
@@ -148,7 +148,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
             return n;
         }
     }
-    return 5;
+    return PLAYER_NONE;
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
@@ -342,13 +342,13 @@ static void GameModeSkillZoneCapture_RestartHole(void) {
 }
 
 // The shared per-hole clear (GameModeSkillZoneBase_ClearPerHoleData), then all 40 targets unclaimed
-// (gCaptureClaims: ring and holder 5).
+// (gCaptureClaims: ring 5 and holder PLAYER_NONE).
 static void GameModeSkillZoneCapture_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
     for (i = 0; i < 40; i++) {
         gCaptureClaims[i].nRing = 5;
-        gCaptureClaims[i].nOwner = 5;
+        gCaptureClaims[i].nOwner = PLAYER_NONE;
     }
 }
 
@@ -389,8 +389,8 @@ static inline int CurrentTarget(int nPlayer) {
     return GameModeSkillZoneBase_GetGreenTargetted(nPlayer);
 }
 
-// Who holds the target the player is aiming at, for the HUD (UI command 14): 0 or 1, 5 nobody; -1
-// when the aim point (Player.nSurface) is not on a target.
+// Who holds the target the player is aiming at, for the HUD (UI command 14): 0 or 1, PLAYER_NONE
+// nobody; -1 when the aim point (Player.nSurface) is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer) {
     if (gPlayers[nPlayer].nSurface < 0x85 || gPlayers[nPlayer].nSurface > 0x90) {
         return -1;
@@ -420,7 +420,7 @@ int GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer) {
     return n;
 }
 
-// Who holds target nTarget, for the HUD (UI command 17): 0 or 1, 5 nobody.
+// Who holds target nTarget, for the HUD (UI command 17): 0 or 1, PLAYER_NONE nobody.
 s32 GameModeSkillZoneCapture_GetRingOwnerFromIndex(int nTarget) {
     return gCaptureClaims[nTarget].nOwner;
 }
@@ -435,7 +435,7 @@ s32 GameModeSkillZoneCapture_GetCapturedRingFromIndex(s32 nTarget) {
 // to 100 for ring 4); 0 when nobody holds it. Before the hole's target factor and the earnings
 // modifiers.
 s32 GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int nTarget) {
-    if (gCaptureClaims[nTarget].nOwner != 5) {
+    if (gCaptureClaims[nTarget].nOwner != PLAYER_NONE) {
         return gCaptureRingPoints[gCaptureClaims[nTarget].nRing];
     }
     return 0;
@@ -451,7 +451,7 @@ static void GameModeSkillZoneCapture_ComputePlayerScore(void) {
         PLAYER(i)->nSkillZonePoints = 0;
     }
     for (i = 0; i < 40; i++) {
-        if (gCaptureClaims[i].nOwner != 5) {
+        if (gCaptureClaims[i].nOwner != PLAYER_NONE) {
             n = GameModeSkillZoneCapture_GetMadeMoneyFromIndex(i);
             n = GameModeSkillZoneBase_ScaleTargetPoints(n, i);
             n = GM_Earnings_ComputeBonusModifiers(n, gCaptureClaims[i].nOwner, 1, 1, 1, 0);

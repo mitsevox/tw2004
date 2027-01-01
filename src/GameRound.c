@@ -913,7 +913,7 @@ u8 Gimme_Allowed(int nPlayer) {
     if (!gSession.options.bGimmes) return 0;
     if (gSession.nSplitScreen) return 0;
     if (gSession.bReplay) return 0;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) return 0;
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) return 0;
     if (!gpGame->bGimmesAllowed) return 0;
     if (gpGame->pfnHoleFinished(nPlayer, 1)) return 0;
     if (GameAnalysis_GetCurrentDistanceToPin(nPlayer) > 0.5f) return 0;
@@ -921,14 +921,14 @@ u8 Gimme_Allowed(int nPlayer) {
     return 1;
 }
 
-// The first player to play: the one the mode says plays after nobody (5).
+// The first player to play: the one the mode picks with nobody left out.
 s32 GM_GetHonors(void) {
-    return gpGame->pfnGetHonors(5);
+    return gpGame->pfnGetHonors(PLAYER_NONE);
 }
 
 // The player after the first (the mode's choice run twice).
 s32 GM_GetSecondHonors(void) {
-    return gpGame->pfnGetHonors(gpGame->pfnGetHonors(5));
+    return gpGame->pfnGetHonors(gpGame->pfnGetHonors(PLAYER_NONE));
 }
 
 // Puts every set-up player's ball on their tee set's tee at the start of a hole (and on a restart):

@@ -183,7 +183,7 @@ static void Golfer_TableSetup(void) {
     if ((s8)gCurGolferRecord.bAvailable != 0) {
         Mem_cpy(&gGolferTable[FIRST_CREATED_GOLFER], &gCurGolferRecord, sizeof(GolferRecord));
     }
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < NUM_GOLFERS; i++) {
             for (k = 0; k < NUM_ATTRS; k++) {
                 gGolferTable[i].attr[k] = 105;
@@ -208,7 +208,7 @@ int Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
         }
     }
     if (nMode == ATTR_MODIFIERS || nMode == ATTR_TOTAL) {
-        nValue += pPlayer->attrMod[nAttr];
+        nValue += pPlayer->modStats[nAttr];
     }
     return nValue;
 }
@@ -252,7 +252,7 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
         p->golfer.uBagMask = BAG_DEFAULT;
     }
     for (i = 0; i < NUM_ATTRS; i++) {
-        p->attrMod[i] = 0;
+        p->modStats[i] = 0;
     }
     p->nClub       = 0;
     p->fAim        = 0.0f;
@@ -317,7 +317,7 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
             p->pChar->nUnreadPlayerOrder = gNumPlayersSetUp * 2;
         }
     }
-    p->swing.tcsInitialized = 0;
+    p->tcsInitialized = 0;
     p->bPenaltyShot = 0;
     p->nOBCount     = 0;
     p->delayTime         = 0.0f;

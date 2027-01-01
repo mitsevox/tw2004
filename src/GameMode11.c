@@ -361,14 +361,14 @@ static void Lessons_PlaceBall(void) {
     if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
         Physics_DropBall(&gPlayers[0].ball, gPlayers[0].vBall);
     }
-    gPlayers[0].attrMod[0] = 0;
-    gPlayers[0].attrMod[8] = 0;
-    gPlayers[0].attrMod[2] = 0;
-    gPlayers[0].attrMod[3] = 0;
-    gPlayers[0].attrMod[5] = 0;
-    gPlayers[0].attrMod[6] = 0;
-    gPlayers[0].attrMod[7] = 0;
-    gPlayers[0].attrMod[11] = 0;
+    gPlayers[0].modStats[0] = 0;
+    gPlayers[0].modStats[8] = 0;
+    gPlayers[0].modStats[2] = 0;
+    gPlayers[0].modStats[3] = 0;
+    gPlayers[0].modStats[5] = 0;
+    gPlayers[0].modStats[6] = 0;
+    gPlayers[0].modStats[7] = 0;
+    gPlayers[0].modStats[11] = 0;
     gPlayers[0].swing.nState = 0;
     if (gPlayers[0].nController != CONTROLLER_CPU) {
         gLessonController = gPlayers[0].nController;

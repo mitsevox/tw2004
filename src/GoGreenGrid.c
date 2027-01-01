@@ -478,7 +478,7 @@ void GR_DrawGreenGrid(int nView) {
         desc.pDraws = &draw;
         desc.pIndices = gpGreenGrid->apIndex[nView];
         desc.pPos = gpGreenGrid->apVert[nView];
-        desc.pColour = gpGreenGrid->apColor[nView];
+        desc.pColor = gpGreenGrid->apColor[nView];
         desc.pTexCoord = gpGreenGrid->apUV[nView];
         SD_FillShaderObject(&gpGreenGrid->aMesh[nView], &desc, 1);
         SD_DrawShaderObject(&gpGreenGrid->aMesh[nView]);

@@ -7,6 +7,7 @@
 
 #include "game.h"
 #include "charstate.h"
+#include "lighting.h"
 #include "lldyntex.h"
 #include "shadow.h"
 #include "frontend/fe.h"
@@ -1514,7 +1515,7 @@ static void CharacterTex_PreHoleInit(void) {
             CharacterTex_PreReleasePoolEntries(gPlayers[i].pChar);
             CharacterTex_ReleasePoolEntries(gPlayers[i].pChar);
         }
-        i = gpGame->pfnGetHonors(5);
+        i = gpGame->pfnGetHonors(PLAYER_NONE);
         pChar = gPlayers[i].pChar;
         CharacterTex_TakePoolEntries(pChar);
         Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
@@ -1755,17 +1756,17 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
     // the pCourseLights entries
     BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->nCourseLights, 4, 4);
     pData += 0xC;
-    pChar->pCourseLights = Circular_MemAllocFunc(pChar->nCourseLights * sizeof(CharLightParams), MEMTYPE_LOW,
+    pChar->pCourseLights = Circular_MemAllocFunc(pChar->nCourseLights * sizeof(LightParams), MEMTYPE_LOW,
                                                  0x40, "char.c", 0xE04);
     for (i = 0; i < pChar->nCourseLights; i++) {
         BYTESWAP_SWAPDATA(&pData, (u8*)pChar->pCourseLights[i].vKeyLightColor, 0xC, 4);
         pChar->pCourseLights[i].fUnread = 1.0f;
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].aLightIntensities[0], 4, 4);
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].aLightIntensities[1], 4, 4);
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].aLightIntensities[2], 4, 4);
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].aLightIntensities[3], 4, 4);
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].aLightIntensities[4], 4, 4);
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].aLightIntensities[5], 4, 4);
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].fAmbientIntensity, 4, 4);
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].fBounceIntensity, 4, 4);
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].fFillRightIntensity, 4, 4);
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].fFillLeftIntensity, 4, 4);
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].fKeyIntensity, 4, 4);
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->pCourseLights[i].fUnreadKeySetting, 4, 4);
         pData += 0xC;
     }
 
@@ -3183,7 +3184,7 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
     }
     if (pChoices == NULL) {
         nGolfer = Golfer_FindById(pChar->nGolferId);
-        if ((gSession.uFlags & 0x4000) && pChar->nGolferId == 7) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == 7) {
             nGolfer = 7;
         }
         if (nGolfer >= 0) {
