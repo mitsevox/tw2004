@@ -1,77 +1,66 @@
-// uiLoadFile.c: loads the UI's files for uiProcessInterface.c. Registers the stream handlers for the
-// UI's objects ('DATS' the UI file, 'TXFS' texture banks, 'FONS' fonts, 'GRPS'/'MPCS' the picture
-// list), keeps what they load for UI_OpenInterface and frees it again. The menus' picture list lives
-// in ARAM between uses (UI_RestoreMenuPictures, UI_FreeMenuPictures), and the UI file can be parked
-// there while char.c borrows its buffer to load a menu golfer (UI_ParkFileInAram,
-// UI_RestoreFileFromAram).
+// uiLoadFile.c: loads the UI's files for uiProcessInterface.c (the UI file, texture banks, fonts and the
+// picture list) as their objects come in from the disc, and frees them again. The menus' picture list and,
+// while a menu golfer loads, the UI file can wait in ARAM.
 
 #include "game.h"
 #include "frontend/fe.h"
 #include "core/goaram.h"
 #include "game/frontend.h"
 
-char* gUIInterfaceName;         // the name of the UI set: "frontend", "ingame" or "startup"
-void* gpUIFileData;             // the UI file's data, copied out of its stream object
-u32*  gpUIFonts;                // the 'FONS' data: a count, then that many UIFont offsets, turned
-                                // into pointers the same way
-UINamedList* gpUIPictureList;   // the 'GRPS'/'MPCS' data: a count, then that many offsets that
-                                // UI_RelocatePictureList turns into pointers
-u8    gbUIFileInAram;           // it is in ARAM (UI_ParkFileInAram), not in main memory
-u32   gUIFileAramSize;          // the next multiple of 32 above its size
-u32   gUIFileAram;              // the UI file's ARAM address (kept after it is freed)
-u32   gUIPicturesAramSize;      // the next multiple of 32 above its size
-u32   gUIPicturesAram;          // the menus' 'GRPS'/'MPCS' data's ARAM address
+char* gszUIInterfaceName;       // the UI set: "frontend", "ingame" or "startup"
+UIFile* gpUIFileData;           // the 'DATS' data
+UIFontTable* gpUIFonts;         // the 'FONS' data
+UIPictureList* gpUIPictureList; // the 'GRPS' or 'MPCS' data
+u8    gbUIUnreadFileInAram;     // the UI file is parked in ARAM; nothing reads it
+u32   gUIFileAramSize;          // the next multiple of 32 above the UI file's size
+u32   gUIFileAram;              // the ARAM address the UI file was last parked at, 0 before the first time
+u32   gUIPicturesAramSize;      // the same for the size of the menus' picture list
+u32   gUIPicturesAram;          // the ARAM address of its copy
 
-UILoaded gUITextureBanks;       // the texture banks the 'TXFS' handler keeps (UI_StreamLoadTextures)
+UITextureBanks gUITextureBanks; // the 'TXFS' texture banks
 
-static void UI_StreamLoadFile(TStreamData* pObject);
-static void UI_StreamLoadTextures(TStreamData* pObject);
-static void UI_StreamLoadPictures(TStreamData* pObject);
-static void UI_RelocatePictureList(UINamedList* pList);
-static void UI_StreamLoadFonts(TStreamData* pObject);
-static u8 UI_TestTextureGroupChkRef(int nKind);
+static void UI_LoadFileCallback(TStreamData* pObject);
+static void UI_LoadTexturesCallback(TStreamData* pObject);
+static void UI_LoadPicturesCallback(TStreamData* pObject);
+static void UI_RelocatePictureList(UIPictureList* pList);
+static void UI_LoadFontsCallback(TStreamData* pObject);
+static u8 UI_TestTextureGroupChkRef(int id);
 
-// Start with nothing loaded (UI_vInitModule): no UI file, texture banks, fonts or picture list. The
-// ARAM copies' addresses and sizes are kept.
+// Starts with nothing loaded. What was loaded before is not freed here, and the ARAM copies are kept.
 void UI_ResetLoadedFiles(void) {
     int i;
 
     gUITextureBanks.nCount = 0;
     gpUIFileData = NULL;
-    for (i = 0; i < UI_NUM_LOADED; i++) {
+    for (i = 0; i < UI_MAX_TEXTURE_BANKS; i++) {
         gUITextureBanks.apTextureBanks[i] = NULL;
     }
-    gpUIFonts = 0;
-    gpUIPictureList = 0;
+    gpUIFonts = NULL;
+    gpUIPictureList = NULL;
 }
 
-// The UI set being opened ("startup", "frontend" or "ingame"; UI_OpenInterface); the 'GRPS'/'MPCS'
-// handler looks for "frontend".
+// Names the UI set being opened.
 void UI_SetInterfaceName(char* szSet) {
-    gUIInterfaceName = szSet;
+    gszUIInterfaceName = szSet;
 }
 
-// Pick the UI set by the game type (4, a round starting: "ingame"; 0, boot: "startup"; any other:
-// "frontend") and register the handlers of the UI's stream objects: 'DATS' the UI file, 'TXFS'
-// texture banks, 'FONS' fonts, 'GRPS' and 'MPCS' the picture list. StreamManager.c calls it
-// before the menus', a round's and start-up's files are streamed.
+// Picks the UI set by what is being set up (a round, start-up or the menus) and registers the handlers of
+// the UI's objects.
 void UI_RegisterStreamClients(void) {
     if (gSession.nGameType == GAMESTATE_IG_SETUP) {
-        gUIInterfaceName = "ingame";
+        gszUIInterfaceName = "ingame";
     } else if (gSession.nGameType == GAMESTATE_BOOT) {
-        gUIInterfaceName = "startup";
+        gszUIInterfaceName = "startup";
     } else {
-        gUIInterfaceName = "frontend";
+        gszUIInterfaceName = "frontend";
     }
-    Stream_RegisterLoadChunkCallback('DATS', UI_StreamLoadFile);
-    Stream_RegisterLoadChunkCallback('TXFS', UI_StreamLoadTextures);
-    Stream_RegisterLoadChunkCallback('FONS', UI_StreamLoadFonts);
-    Stream_RegisterLoadChunkCallback('GRPS', UI_StreamLoadPictures);
-    Stream_RegisterLoadChunkCallback('MPCS', UI_StreamLoadPictures);
+    Stream_RegisterLoadChunkCallback('DATS', UI_LoadFileCallback);
+    Stream_RegisterLoadChunkCallback('TXFS', UI_LoadTexturesCallback);
+    Stream_RegisterLoadChunkCallback('FONS', UI_LoadFontsCallback);
+    Stream_RegisterLoadChunkCallback('GRPS', UI_LoadPicturesCallback);
+    Stream_RegisterLoadChunkCallback('MPCS', UI_LoadPicturesCallback);
 }
 
-// Take the UI's stream object handlers off again ('DATS', 'TXFS', 'FONS', 'GRPS', 'MPCS';
-// StreamManager.c).
 void UI_UnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('DATS');
     Stream_UnregisterLoadChunkCallback('TXFS');
@@ -80,11 +69,10 @@ void UI_UnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('MPCS');
 }
 
-// 'DATS' handler: keep a copy of the UI file (gpUIFileData) and free the stream object. While the
-// menus are being started (game type 10) and the file has never been parked in ARAM (gUIFileAram
-// 0), its size is noted for UI_ParkFileInAram, rounded up past the next multiple of 32.
-static void UI_StreamLoadFile(TStreamData* pObject) {
-    void* pData;
+// A 'DATS' object, the UI file: keeps a copy of its data. The menus' file also has the size of its ARAM copy
+// worked out, until it has been parked there once.
+static void UI_LoadFileCallback(TStreamData* pObject) {
+    UIFile* pData;
 
     if (gUIFileAram == 0 && gSession.nGameType == GAMESTATE_FE_SETUP) {
         gUIFileAramSize = ((pObject->uSize >> 5) + 1) << 5;
@@ -95,10 +83,8 @@ static void UI_StreamLoadFile(TStreamData* pObject) {
     Circular_MemFreeFunc(pObject);
 }
 
-// 'TXFS' handler: when UI_TestTextureGroupChkRef wants the texture group's kind (its id modulo
-// 100000), build its texture bank (TX_spDownloadData) into the next of gUITextureBanks' five slots
-// (nothing checks the count); the stream object is freed either way.
-static void UI_StreamLoadTextures(TStreamData* pObject) {
+// A 'TXFS' object, a texture group: makes a texture bank of it if it is wanted.
+static void UI_LoadTexturesCallback(TStreamData* pObject) {
     if (UI_TestTextureGroupChkRef((int)pObject->uId % 100000)) {
         gUITextureBanks.apTextureBanks[gUITextureBanks.nCount] = TX_spDownloadData(pObject, NULL, 0);
         gUITextureBanks.nCount++;
@@ -106,17 +92,14 @@ static void UI_StreamLoadTextures(TStreamData* pObject) {
     Circular_MemFreeFunc(pObject);
 }
 
-u8    gbUIPicturesToAram = 1;   // the menus' 'GRPS'/'MPCS' data has not been copied to ARAM yet
+u8    gbUIPicturesToAram = 1;   // the menus' picture list has not been copied to ARAM yet
 
-// 'GRPS' and 'MPCS' handler: the picture list. In the menus ("frontend") the first copy that comes
-// in is also copied to ARAM (its ARAM space allocated once, the first time) and kept; later copies
-// are dropped, and the list stays NULL until UI_RestoreMenuPictures brings it back from ARAM.
-// Outside the menus every copy is kept. A kept copy is relocated (UI_RelocatePictureList); the
-// stream object is freed.
-static void UI_StreamLoadPictures(TStreamData* pObject) {
-    UINamedList* pData;
+// A 'GRPS' or 'MPCS' object, the picture list. Outside the menus it is kept. The first one for the menus is
+// copied to ARAM and kept too; later ones are dropped, as UI_RestoreMenuPictures can bring the copy back.
+static void UI_LoadPicturesCallback(TStreamData* pObject) {
+    UIPictureList* pData;
 
-    if (strcmp(gUIInterfaceName, "frontend") == 0) {
+    if (strcmp(gszUIInterfaceName, "frontend") == 0) {
         if (gUIPicturesAramSize == 0) {
             gUIPicturesAramSize = ((pObject->uSize >> 5) + 1) << 5;
             gUIPicturesAram = GoARAM_Alloc(gUIPicturesAramSize);
@@ -137,26 +120,23 @@ static void UI_StreamLoadPictures(TStreamData* pObject) {
     Circular_MemFreeFunc(pObject);
 }
 
-// Make pList the picture list (gpUIPictureList) and turn its record offsets into pointers.
-static void UI_RelocatePictureList(UINamedList* pList) {
+// Makes pList the picture list and turns its offsets, from its own start, into pointers.
+static void UI_RelocatePictureList(UIPictureList* pList) {
     u32 i;
-    char* pName;
+    u32 uPicture;
 
     gpUIPictureList = pList;
     for (i = 0; i < gpUIPictureList->nCount; i++) {
-        // fake match: the add goes through a local (in one expression the value and the offset
-        // come out in each other's registers)
-        pName = gpUIPictureList->apNames[i];
-        pName += (uptr)pList;
-        gpUIPictureList->apNames[i] = pName;
+        uPicture = (u32)gpUIPictureList->apPictures[i];
+        uPicture += (u32)pList;
+        gpUIPictureList->apPictures[i] = (UIPictureData*)uPicture;
     }
 }
 
-// 'FONS' handler: keep a copy of the fonts (gpUIFonts: a count, then that many UIFont offsets),
-// turn the offsets into pointers, load each font into a free font slot and note the slot in the
-// font's nSlot; the stream object is freed.
-static void UI_StreamLoadFonts(TStreamData* pObject) {
-    u32* pData;
+// A 'FONS' object, the UI's fonts: keeps a copy of its data, turns the offsets in it into pointers and loads
+// each font into a free font slot.
+static void UI_LoadFontsCallback(TStreamData* pObject) {
+    UIFontTable* pData;
     u32 i;
     int nSlot;
     u32 uFont;
@@ -164,90 +144,79 @@ static void UI_StreamLoadFonts(TStreamData* pObject) {
     pData = Circular_MemAllocFunc(pObject->uSize, MEMTYPE_LOW, 32, "uiLoadFile.c", 348);
     Mem_cpy(pData, pObject->pData, pObject->uSize);
     gpUIFonts = pData;
-    for (i = 0; i < gpUIFonts[0]; i++) {
-        uFont = gpUIFonts[1 + i];        // fake match: through a local, as in UI_RelocatePictureList
-        uFont += (uptr)pData;
-        gpUIFonts[1 + i] = uFont;
+    for (i = 0; i < gpUIFonts->nCount; i++) {
+        uFont = (u32)gpUIFonts->apFonts[i];
+        uFont += (u32)pData;
+        gpUIFonts->apFonts[i] = (UIFont*)uFont;
         nSlot = UFont_FindFreeSlot();
-        UFont_LoadFont(nSlot, &((UIFont*)gpUIFonts[1 + i])->nSlot, 0);
-        ((UIFont*)gpUIFonts[1 + i])->nSlot = nSlot;
+        UFont_LoadFont(nSlot, &gpUIFonts->apFonts[i]->nSlot, 0);
+        gpUIFonts->apFonts[i]->nSlot = nSlot;
     }
     Circular_MemFreeFunc(pObject);
 }
 
-// The UI file's data (gpUIFileData) for UI_OpenInterface. szUnused: the caller passes the UI set's name to
-// this getter and the three like it.
-void* UI_GetFileData(char* szUnused) {
+UIFile* UI_GetFileData(char* szSet) {
     return gpUIFileData;
 }
 
-// Free the UI file's data p (UI_CloseInterface) unless it is NULL.
-void UI_FreeFileData(void* p) {
-    if (p != NULL) {
-        Circular_MemFreeFunc(p);
+void UI_FreeFileData(UIFile* pFile) {
+    if (pFile != NULL) {
+        Circular_MemFreeFunc(pFile);
     }
 }
 
-// The texture banks the 'TXFS' handler kept (gUITextureBanks), for UI_OpenInterface.
-UILoaded* UI_GetTextureBanks(char* szUnused) {
+UITextureBanks* UI_GetTextureBanks(char* szSet) {
     return &gUITextureBanks;
 }
 
-// Free the texture banks the 'TXFS' handler kept and clear their slots (UI_CloseInterface); nCount
-// is left as it is until UI_ResetLoadedFiles.
-void UI_FreeTextureBanks(UILoaded* pLoaded) {
+// Frees the texture banks and empties their slots. The count stays until UI_ResetLoadedFiles.
+void UI_FreeTextureBanks(UITextureBanks* pBanks) {
     int i;
 
-    for (i = 0; i < UI_NUM_LOADED; i++) {
-        if (pLoaded->apTextureBanks[i] != NULL) {
-            TX_vFreeTextureGroup(pLoaded->apTextureBanks[i]);
+    for (i = 0; i < UI_MAX_TEXTURE_BANKS; i++) {
+        if (pBanks->apTextureBanks[i] != NULL) {
+            TX_vFreeTextureGroup(pBanks->apTextureBanks[i]);
         }
-        pLoaded->apTextureBanks[i] = NULL;
+        pBanks->apTextureBanks[i] = NULL;
     }
 }
 
-// The picture list (gpUIPictureList; NULL in the menus once it is parked in ARAM), for
-// UI_OpenInterface.
-UINamedList* UI_GetPictureList(char* szUnused) {
+// The picture list; NULL when none was kept: the menus' is kept only the first time it loads.
+UIPictureList* UI_GetPictureList(char* szSet) {
     return gpUIPictureList;
 }
 
-// Free the picture list p unless it is NULL (UI_CloseInterface, UI_FreeMenuPictures).
-void UI_FreePictureList(void* p) {
-    if (p != NULL) {
-        Circular_MemFreeFunc(p);
+void UI_FreePictureList(UIPictureList* pList) {
+    if (pList != NULL) {
+        Circular_MemFreeFunc(pList);
     }
 }
 
-// The 'FONS' fonts (gpUIFonts), for UI_OpenInterface.
-u32* UI_GetFonts(char* szUnused) {
+UIFontTable* UI_GetFonts(char* szSet) {
     return gpUIFonts;
 }
 
-// Free the fonts' slots and the 'FONS' data pTable (UI_CloseInterface); NULL: nothing to do.
-void UI_FreeFonts(u32* pTable) {
+// Frees the fonts' slots, then the fonts' data.
+void UI_FreeFonts(UIFontTable* pFonts) {
     u32 i;
 
-    if (pTable != NULL) {
-        for (i = 0; i < pTable[0]; i++) {
-            UFont_FreeFont(((UIFont*)pTable[1 + i])->nSlot);
+    if (pFonts != NULL) {
+        for (i = 0; i < pFonts->nCount; i++) {
+            UFont_FreeFont(pFonts->apFonts[i]->nSlot);
         }
-        Circular_MemFreeFunc(pTable);
+        Circular_MemFreeFunc(pFonts);
     }
 }
 
-// Whether the 'TXFS' handler keeps a texture group of kind nKind (its stream id modulo 100000):
-// kind 3 only while a lesson runs, every other kind always.
-static u8 UI_TestTextureGroupChkRef(int nKind) {
-    if (nKind == 0 || nKind == 1) return 1;
-    if (nKind == 3) return Lessons_IsRunning();
+// Whether the UI wants the texture group id: the lessons' only during a lesson, any other always.
+static u8 UI_TestTextureGroupChkRef(int id) {
+    if (id == 0 || id == 1) return 1;
+    if (id == UI_TEXTURE_GROUP_LESSONS) return Lessons_IsRunning();
     return 1;
 }
 
-// Free the menus' picture data if the front end has it: the decoded pictures
-// (UI_FreeAllEntryPictures) and the picture list (FrontEnd.pPictureList, NULL after);
-// UI_RestoreMenuPictures brings it back from ARAM. FEgolferanim.c's FE_vUpdateGolferAll and
-// UI_CloseInterface call it.
+// Frees the front end's pictures: the decoded ones and the picture list. UI_RestoreMenuPictures brings the
+// list back.
 void UI_FreeMenuPictures(void) {
     if (gpFrontEnd->pPictureList != NULL) {
         UI_FreeAllEntryPictures();
@@ -256,11 +225,10 @@ void UI_FreeMenuPictures(void) {
     }
 }
 
-// If the front end has no picture list, bring the menus' copy back from ARAM (gUIPicturesAram),
-// relocate it, hand it to the front end (FrontEnd.pPictureList) and resolve the UI file's entries again
-// (UI_RefreshFileEntries). UI_DecodeEntryPicture calls it before decoding a picture.
+// If the front end has no picture list, brings the menus' back from ARAM and points the UI file's picture
+// entries at it again. Needed before a picture is decoded.
 void UI_RestoreMenuPictures(void) {
-    UINamedList* pData;
+    UIPictureList* pData;
 
     if (gpFrontEnd->pPictureList == NULL) {
         pData = Circular_MemAllocFunc(gUIPicturesAramSize, MEMTYPE_HIGH, 32, "uiLoadFile.c", 585);
@@ -271,24 +239,22 @@ void UI_RestoreMenuPictures(void) {
     }
 }
 
-// Copy the UI file's data to ARAM (gUIFileAram) and mark it parked; the main-memory copy stays
-// allocated, and char.c's Character_GolferStreamCallbackFE borrows it (UI_GetFileBuffer) to load a
-// menu golfer until UI_RestoreFileFromAram.
+// Copies the UI file to ARAM, so that a menu golfer can be loaded into its buffer (UI_GetFileBuffer) until
+// UI_RestoreFileFromAram.
 void UI_ParkFileInAram(void) {
     gUIFileAram = GoARAM_Alloc(gUIFileAramSize);
     GoARAM_WaitTransfer(GoARAM_CopyToAram(gpUIFileData, gUIFileAram, gUIFileAramSize));
-    gbUIFileInAram = 1;
+    gbUIUnreadFileInAram = 1;
 }
 
-// The UI file's buffer (gpUIFileData), which char.c fills with a menu golfer while the file is
-// parked in ARAM (UI_ParkFileInAram).
+// The UI file's buffer, free to use while the file is parked in ARAM.
 void* UI_GetFileBuffer(void) {
     return gpUIFileData;
 }
 
-// Bring the UI file's data back from ARAM and free the ARAM (gUIFileAram keeps its old value).
+// Brings the UI file back into its buffer and frees the ARAM it was parked in.
 void UI_RestoreFileFromAram(void) {
-    gbUIFileInAram = 0;
+    gbUIUnreadFileInAram = 0;
     GoARAM_WaitTransfer(GoARAM_CopyFromAram(gpUIFileData, gUIFileAram, gUIFileAramSize));
     GoARAM_Free(gUIFileAram);
 }

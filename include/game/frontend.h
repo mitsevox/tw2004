@@ -30,7 +30,7 @@ typedef struct UIFileEntry {
 // A picture entry's record in the picture list (UIFileEntry.pResource): uSize bytes of a picture file at
 // aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
 typedef struct UIPictureData {
-    u8   szName[0x1C];
+    char szName[0x1C];
     u32  uSize;                 // 0x1C
     u8   aData[1];              // 0x20  uSize of them
 } UIPictureData;
@@ -66,21 +66,43 @@ typedef struct UIFile {
     UIFileTables* pTables;      // 0x8  the second list
 } UIFile;
 
-// The picture list at FrontEnd.pPictureList ('GRPS' / 'MPCS', UI_GetPictureList): a count, then pointers to
-// records (UIPictureData) that each start with a name; UI_ResolveFileEntries gives a UI file's
-// picture entry the record of its name.
-typedef struct UINamedList {
+// The picture list (a 'GRPS' or 'MPCS' object). UI_ResolveFileEntries gives a UI file's picture entry the
+// record of its name. The pointers are offsets from the list's start until uiLoadFile.c adds its address.
+typedef struct UIPictureList {
     u32   nCount;               // 0x0
-    char* apNames[1];           // 0x4  nCount of them
-} UINamedList;
+    UIPictureData* apPictures[1];   // 0x4  nCount of them
+} UIPictureList;
+
+// One of the UI's fonts.
+typedef struct UIFont {
+    u8  unk0[0x20];
+    s32 nSlot;                  // 0x20  the font's data starts here; once it is loaded, its first word
+                                //       holds the font slot it is in
+} UIFont;
+
+// The UI's fonts (a 'FONS' object), offsets until loaded as in the picture list.
+typedef struct UIFontTable {
+    u32     nCount;             // 0x0
+    UIFont* apFonts[1];         // 0x4  nCount of them
+} UIFontTable;
+
+// The UI's texture banks (from 'TXFS' objects).
+#define UI_MAX_TEXTURE_BANKS 5
+typedef struct UITextureBanks {
+    s32   nCount;               // 0x0
+    struct TexBank* apTextureBanks[UI_MAX_TEXTURE_BANKS];   // 0x4
+} UITextureBanks;
+LAYOUT_ASSERT(UITextureBanks, 0x18);
+
+// A 'TXFS' object's texture group: its id modulo 100000.
+#define UI_TEXTURE_GROUP_LESSONS 3      // wanted only during a lesson
 
 typedef struct FrontEnd {
     UIFile* pFile;              // 0x0
     void* pHandler;             // 0x4  where GameMessages.c sends its messages (UISProcessHint)
-    struct UILoaded* pTextureBanks; // 0x8  the texture banks UI_FreeTextureBanks frees (UI_CloseInterface)
-    UINamedList* pPictureList;  // 0xC  the picture list (UI_GetPictureList); uiLoadFile.c
-                                //      frees it (UI_FreeMenuPictures)
-    u32*  pFonts;               // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
+    UITextureBanks* pTextureBanks;  // 0x8
+    UIPictureList* pPictureList;    // 0xC  NULL while the menus' is only in ARAM
+    UIFontTable* pFonts;        // 0x10
     UIFileTable* pColorTable;   // 0x14  the colors a text or a polygon can pick from, NULL: none
     f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
 } FrontEnd;
@@ -100,46 +122,27 @@ extern s32 gUIButtonHeldFrames[8];     // per controller (0..3): frames Input_ui
 extern s8 gSavedCrAPHidden;         // CrAPState.bHidden put aside while UI_ReadControllers's lone-player UI
                                     // is up (-1: none)
 
-// What uiLoadFile.c's stream handlers loaded (gUITextureBanks): up to five objects, freed together
-// by UI_FreeTextureBanks.
-#define UI_NUM_LOADED 5
-typedef struct UILoaded {
-    s32   nCount;               // 0x0  how many apTextureBanks holds
-    void* apTextureBanks[UI_NUM_LOADED]; // 0x4  from TX_spDownloadData (UI_StreamLoadTextures)
-} UILoaded;
-LAYOUT_ASSERT(UILoaded, 0x18);
-
-extern UILoaded gUITextureBanks;
-
-// uiLoadFile.c: what the front end's shutdown (uiProcessInterface.c UI_CloseInterface) frees.
-void UI_FreeFileData(void* p);              // free p unless it is NULL
-void UI_FreeTextureBanks(UILoaded* pLoaded);    // free the texture banks the 'TXFS' handler kept
-void UI_FreePictureList(void* p);              // free p unless it is NULL
-void UI_FreeFonts(u32* pTable);          // free the fonts' slots and the 'FONS' data
-void UI_FreeMenuPictures(void);
-void UI_RestoreMenuPictures(void);
-// uiLoadFile.c: what the front end's start (uiProcessInterface.c UI_OpenInterface) takes. EA passes
-// the UI set's name to each; only UI_SetInterfaceName uses it.
-void UI_SetInterfaceName(char* szSet);
-void* UI_GetFileData(char* szUnused);          // the UI file's data
-UILoaded* UI_GetTextureBanks(char* szUnused);      // the texture banks
-UINamedList* UI_GetPictureList(char* szUnused);   // the 'GRPS'/'MPCS' data
-u32* UI_GetFonts(char* szUnused);           // the 'FONS' data
-// uiLoadFile.c: its stream handlers, registered while the front end's, the round's and the start-up
-// files stream.
-void UI_RegisterStreamClients(void);
-void UI_UnregisterStreamClients(void);
+// uiLoadFile.c
 void  UI_ResetLoadedFiles(void);
+void  UI_RegisterStreamClients(void);
+void  UI_UnregisterStreamClients(void);
+// What UI_OpenInterface takes. Each is passed the UI set's name; only UI_SetInterfaceName uses it.
+void  UI_SetInterfaceName(char* szSet);
+UIFile* UI_GetFileData(char* szSet);
+UITextureBanks* UI_GetTextureBanks(char* szSet);
+UIPictureList* UI_GetPictureList(char* szSet);
+UIFontTable* UI_GetFonts(char* szSet);
+// What UI_CloseInterface frees.
+void  UI_FreeFileData(UIFile* pFile);
+void  UI_FreeTextureBanks(UITextureBanks* pBanks);
+void  UI_FreePictureList(UIPictureList* pList);
+void  UI_FreeFonts(UIFontTable* pFonts);
+// The menus' picture list and the UI file out of the way while the menus show or load a golfer, and back.
+void  UI_FreeMenuPictures(void);
+void  UI_RestoreMenuPictures(void);
 void  UI_ParkFileInAram(void);
 void* UI_GetFileBuffer(void);
 void  UI_RestoreFileFromAram(void);
-
-// One font in the 'FONS' object (uiLoadFile.c UI_StreamLoadFonts): the font's data starts at 0x20; once
-// it is loaded into a font slot, its first word holds the slot.
-typedef struct UIFont {
-    u8  unk0[0x20];
-    s32 nSlot;                  // 0x20
-} UIFont;
 
 // Print nValue into szOut with a comma between every three digits ("1,234,567").
 void UI_GetMoneyString(int nValue, char* szOut);

@@ -426,8 +426,8 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
             } else if (pEntry->uFlags == UIFILEENTRY_PICTURE && pFE->pPictureList != NULL) {
                 gUIState.nPictureTable = i;
                 for (k = 0; k < pFE->pPictureList->nCount; k++) {
-                    if (strcmp(pEntry->szName, pFE->pPictureList->apNames[k]) == 0) {
-                        pEntry->pResource = pFE->pPictureList->apNames[k];
+                    if (strcmp(pEntry->szName, pFE->pPictureList->apPictures[k]->szName) == 0) {
+                        pEntry->pResource = pFE->pPictureList->apPictures[k];
                         pEntry->pColorOrPict = NULL;
                         break;
                     }

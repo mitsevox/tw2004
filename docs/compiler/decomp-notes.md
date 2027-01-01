@@ -402,7 +402,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A global read twice with no store in between** (once for a test, again for a call): write
   the second read as `*(volatile T*)&gGlobal` at that one use (GameHoleContests HoleContest_GetWinnerShotKind 95.3 -> 100).
 - **[verified] `a[i] = a[i] + base` with value and offset in each other's registers:** three statements
-  through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_StreamLoadFonts).
+  through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_LoadFontsCallback).
 
 ### Structs, arrays and pointers
 
