@@ -124,7 +124,8 @@ void Grass_InitModule(void) {
     gpGrassMgr->aRowOffsets[5] = 0.06f;
     gpGrassMgr->aRowOffsets[6] = 0.685f;
     gpGrassMgr->aRowOffsets[7] = 0.272f;
-    fn_8002A528(&gpGrassMgr->unreadTexture, 256, 256, fn_8002A624(), NULL, 6, 0, 0, 0);
+    GxUtil_InitTexture(&gpGrassMgr->unreadTexture, 256, 256, GxUtil_GetScreenCopyPixels(), NULL,
+                       GX_TF_RGBA8, GX_TL_IA8, GX_CLAMP, GX_CLAMP);
     gbGrassFrameSkipped = 0;
 }
 

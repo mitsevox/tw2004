@@ -36,7 +36,7 @@ void FB_vReleaseFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p) {
 
 // The whole 512 x 448 screen.
 static void FB_vSetDefaultFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p) {
-    FB_vSetFrameBuffer(spFrameBuffer_p, 0.0f, 0.0f, 512.0f, 448.0f, 1.0f, 1.0f);
+    FB_vSetFrameBuffer(spFrameBuffer_p, 0.0f, 0.0f, (f32)SCREEN_WIDTH, (f32)SCREEN_HEIGHT, 1.0f, 1.0f);
 }
 
 void FB_vSetFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p, f32 fOffsetX_p, f32 fOffsetY_p, f32 fWidth_p,

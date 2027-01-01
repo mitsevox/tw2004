@@ -133,6 +133,7 @@ typedef struct GXTexRegion {
 #define GX_TF_C8     0x9
 #define GX_TF_CMPR   0xE
 #define GX_TF_Z24X8  0x16
+#define GX_CTF_A8    0x27       // a screen copy of the alpha alone (GXCopyTex)
 #define GX_TL_IA8    0x0
 #define GX_TL_RGB5A3 0x2
 #define GX_TLUT0     0
@@ -380,8 +381,8 @@ u32  GXGetTexBufferSize(u16 nWidth, u16 nHeight, int eFormat, u8 bMipmap, u8 nMa
 
 // ---- the game's own GX helpers (GxUtil.c) ----------------------------------------------------
 
-// A texture ready to draw (0x30 bytes): GX's texture object and, for a palette (colour-index)
-// texture, its palette object. fn_8002A528 fills one in.
+// A texture ready to draw (0x30 bytes): GX's texture object and, for a palette (color-index)
+// texture, its palette object. GxUtil_InitTexture fills one in.
 typedef struct GxTexture {
     GXTexObj  tex;              // 0x00
     GXTlutObj tlut;             // 0x20  only for a palette texture
@@ -390,17 +391,21 @@ typedef struct GxTexture {
 } GxTexture;
 LAYOUT_ASSERT(GxTexture, 0x30);
 
-// Fill in pTex for an image of nWidth x nHeight; with a palette pLut, a palette texture.
-void fn_8002A528(GxTexture* pTex, int nWidth, int nHeight, void* pImage, void* pLut, int eFormat,
-                 int eLutFormat, int eWrapS, int eWrapT);
-void fn_8002A608(GxTexture* pTex);  // make pTex the texture of the next draw
-void GxUtil_ClearAlphaRect(u8 bOn, f32 x0, f32 y0, f32 x1, f32 y1);
-void fn_8002A164(int nMode);
-void fn_8002A2FC(void);             // the end of fn_8002A164's drawing
-u8   GxUtil_IsAlphaMaskOn(void);             // fn_8002A164's screen copy is being drawn with
-void GxUtil_SetAlphaMaskStage(u8 b);
-void GxUtil_InitScreenCopyTexture(void);
-void GxUtil_ShutdownScreenCopyTexture_Empty(void);
+// Fill in pTexture for an image of nWidth x nHeight; with a palette pLut, a palette texture.
+void GxUtil_InitTexture(GxTexture* pTexture, int nWidth, int nHeight, void* pImage, void* pLut, int nFormat,
+                        int nLutFormat, int nWrapS, int nWrapT);
+void RenderState_SetTexture(GxTexture* pTexture);   // make pTexture the texture of the next draw
+void* GxUtil_GetScreenCopyPixels(void);             // the screen copy's buffer (gpScreenCopy->pPixels)
+void GxUtil_ClearAlphaRect(u8 bClear, f32 fLeft, f32 fTop, f32 fRight, f32 fBottom);
+
+// The alpha mask: a half-size copy of the screen's alpha that TEV stage 0 reads. The alpha of what is
+// drawn is scaled by one minus the mask, which keeps it off the pixels where the mask is set.
+void GxUtil_InitAlphaMask(void);
+void GxUtil_ShutdownAlphaMask_Empty(void);
+void GxUtil_StartAlphaMask(int bInverted);
+void GxUtil_StopAlphaMask(void);
+u8   GxUtil_IsAlphaMaskOn(void);
+void GxUtil_SetAlphaMaskStage(u8 bConstantAlpha);
 
 // DepthField.c's textures: the half-size screen copy, and the two full-size image buffers.
 extern GxTexture gDFScreenCopyTex;

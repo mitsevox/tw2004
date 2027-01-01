@@ -269,7 +269,7 @@ void GO_vInitFE(void) {
 
     GO_vInitModules();
     GO_CreateScreenCopy(384, 528, 4, 1);
-    GxUtil_InitScreenCopyTexture();
+    GxUtil_InitAlphaMask();
     MC_Init();
     UI_vInitModule();
     FE_CrAP_InitModule();
@@ -333,7 +333,7 @@ void GO_vCloseFE(void) {
     FEObj_CloseModule();
     GameMode4_CloseFE();
     Aud_ExitSession(1);
-    GxUtil_ShutdownScreenCopyTexture_Empty();
+    GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();
     GO_vCloseModules();
 }
@@ -342,7 +342,7 @@ void GO_vCloseFE(void) {
 void GO_vInitIG(void) {
     GO_vInitModules();
     GO_CreateScreenCopy(256, 224, 2, 4);
-    GxUtil_InitScreenCopyTexture();
+    GxUtil_InitAlphaMask();
     DynTex_InitModule(0x6000);
     Shadow_Init(0);
     UI_vInitModule();
@@ -468,7 +468,7 @@ void GO_vCloseIG(void) {
     Ter_vCloseModule();
     DynTex_CloseModule();
     gSession.nSplitScreen = 0;
-    GxUtil_ShutdownScreenCopyTexture_Empty();
+    GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();
     GO_vCloseModules();
     DEMO_Restore();

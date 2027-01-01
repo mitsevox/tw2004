@@ -34,7 +34,7 @@ static f32 DepthField_StrippedFn(f32 x) {
 // Sets up the five layers (off, grey) and the textures of the image buffers and the screen copy.
 void DF_Init(void) {
     gDFUnread = 0.0f;
-    gpDFBuffer->pPixels = fn_8002A624();
+    gpDFBuffer->pPixels = GxUtil_GetScreenCopyPixels();
     gDFLayers[0].bOn = 0;
     gDFLayers[0].fMaxAlpha = 0.0f;
     gDFLayers[0].fAmount = 1.0f;
@@ -65,9 +65,12 @@ void DF_Init(void) {
     gDFLayers[4].aColour[0] = 0.5f;
     gDFLayers[4].aColour[1] = 0.5f;
     gDFLayers[4].aColour[2] = 0.5f;
-    fn_8002A528(&gDFBufferTextures[0], 512, 448, gDispImageBuffers[0], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gDFBufferTextures[1], 512, 448, gDispImageBuffers[1], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gDFScreenCopyTex, 256, 224, gpDFBuffer->pPixels, NULL, 4, 0, 0, 0);
+    GxUtil_InitTexture(&gDFBufferTextures[0], 512, 448, gDispImageBuffers[0], NULL, GX_TF_RGBA8,
+                       GX_TL_IA8, GX_CLAMP, GX_CLAMP);
+    GxUtil_InitTexture(&gDFBufferTextures[1], 512, 448, gDispImageBuffers[1], NULL, GX_TF_RGBA8,
+                       GX_TL_IA8, GX_CLAMP, GX_CLAMP);
+    GxUtil_InitTexture(&gDFScreenCopyTex, 256, 224, gpDFBuffer->pPixels, NULL, GX_TF_RGB565,
+                       GX_TL_IA8, GX_CLAMP, GX_CLAMP);
 }
 
 // Turns layer n on with an amount clamped to 0..1 (off at 0).
@@ -109,7 +112,7 @@ static void fn_80045880(int n) {
 static void fn_800458B4(void) {
     GXSetTexCopySrc(0, 0, 512, 448);
     GXSetTexCopyDst(256, 224, 4, 1);
-    GXCopyTex(fn_8002A624(), 0);
+    GXCopyTex(GxUtil_GetScreenCopyPixels(), 0);
     GXInvalidateTexAll();
 }
 
@@ -145,7 +148,7 @@ static void DF_vDrawBufferToScreen(int n) {
     fY0 = pRect->fTop;
     fX1 = fX0 + pRect->fWidth;
     fY1 = fY0 + pRect->fHeight;
-    fn_8002A608(&gDFScreenCopyTex);
+    RenderState_SetTexture(&gDFScreenCopyTex);
     RenderView_SetUseCurrentMatrices(0);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(0);

@@ -34,7 +34,7 @@ static void fn_800B2314(void) {
     Shadow* p = gpShadow;
 
     GXGetTexBufferSize(256, 256, 9, 0, 0);
-    p->pImage = fn_8002A624();
+    p->pImage = GxUtil_GetScreenCopyPixels();
 }
 
 static void fn_800B235C(void) {
@@ -78,7 +78,7 @@ static void fn_800B2470(void) {
     Shadow* p = gpShadow;
 
     GXSetTexCopySrc(0, 0, 256, 256);
-    GXSetTexCopyDst(256, 256, 0x27, 0);
+    GXSetTexCopyDst(256, 256, GX_CTF_A8, 0);
     GXCopyTex(p->pImage, 0);
     GXPixModeSync();
 }
@@ -136,8 +136,8 @@ void Shadow_Init(u8 bHigh) {
 }
 
 void fn_800B26DC(void) {
-    fn_8002A528(&gpShadow->tex, gpShadow->nWidth, gpShadow->nHeight, gpShadow->pImage,
-                gpShadow->aLut, 9, 2, 0, 0);
+    GxUtil_InitTexture(&gpShadow->tex, gpShadow->nWidth, gpShadow->nHeight, gpShadow->pImage,
+                       gpShadow->aLut, GX_TF_C8, GX_TL_RGB5A3, GX_CLAMP, GX_CLAMP);
 }
 
 void Shadow_StartFrame(void) {
@@ -398,7 +398,7 @@ static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
-    fn_8002A608(&p->tex);
+    RenderState_SetTexture(&p->tex);
     RenderState_SetCameraMatrices();
     RenderState_SetClipMode(GX_CLIP_ENABLE);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -500,7 +500,7 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
-    fn_8002A608(&p->tex);
+    RenderState_SetTexture(&p->tex);
     RenderState_Flush();
 
     fScaleX = 1.0f / (2.0f * fHalfX);

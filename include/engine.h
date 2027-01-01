@@ -642,6 +642,10 @@ void* File_ReadFileToHeap(const char* filename, u32* fileLength, int align);
 
 // ---- the renderer ----------------------------------------------------------------------------
 
+// The screen, in pixels.
+#define SCREEN_WIDTH  512
+#define SCREEN_HEIGHT 448
+
 void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu);  // LLDisp_Gc.c: reset the console
                                         //       (OSResetSystem's arguments) unless a memory card is busy
 void Displ_FrameStart(void);            // LLDisp_Gc.c: start a frame, viewport on the whole frame
@@ -780,7 +784,7 @@ typedef struct RenderState {
     s32  nClipMode;             // 0x0FC  GX_CLIP_*; GX_CLIP_ENABLE at reset
     TexBank*  pTexBank;         // 0x100  } the texture of the next draw (RenderState_SetBankTexture:
     TexEntry* pTexEntry;        // 0x104  } the swing trail's, the logo editor's)
-    struct GxTexture* pTexture; // 0x108  or this texture (fn_8002A608)
+    struct GxTexture* pTexture; // 0x108  or this texture (RenderState_SetTexture)
     struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture: a movie's)
     u32  uChanged;              // 0x110  which groups changed (DS_CHANGED_*)
     u32  uFlags;                // 0x114  DS_TEXTURE_*: which of the textures above is set
@@ -1296,11 +1300,9 @@ void RenderSurface_Select(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s3
 s32  RenderSurface_GetSize(s32 nSurface);     // the surface's buffer size, 0 if the slot is free
 void RenderSurface_Destroy(s32 nSurface);
 
-// The graphics helpers (GxUtil.c; the rest are in gx.h)
-void* fn_8002A624(void);            // the screen copy's pixels (gpScreenCopy->pPixels)
-
 // The screen copy (gScreenCopy, reached through gpScreenCopy): render surface 1, set up by gomainloop
-// GO_CreateScreenCopy for each game type; screen copies fill it (fn_8002A164, DepthField, FEgolferanim).
+// GO_CreateScreenCopy for each game type. GxUtil_StartAlphaMask, DepthField.c, FEgolferanim.c and
+// shadow.c copy what is drawn into it.
 typedef struct ScreenCopy {
     void* pPixels;              // 0x00  surface 1's buffer, NULL without a size
     s32   nWidth;               // 0x04
@@ -1328,7 +1330,7 @@ LAYOUT_ASSERT(DFLayer, 0x18);
 // What gpDFBuffer points at (gDFBuffer, 0x10 bytes).
 typedef struct DFBuffer {
     u8    unk0[8];
-    void* pPixels;              // 0x08  the screen copy's pixels (fn_8002A624)
+    void* pPixels;              // 0x08  the screen copy's pixels (GxUtil_GetScreenCopyPixels)
     u8    unkC[4];
 } DFBuffer;
 

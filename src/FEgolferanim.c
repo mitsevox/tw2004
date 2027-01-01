@@ -74,8 +74,7 @@ FEGolferState gFEStreamStates[FE_NUM_GOLFER_STATES] = {
 };
 
 GxTexture gFEBufferTextures[2];     // over gDispImageBuffers's two image buffers (FE_InitGolferTextures)
-// the golfer copied out of the frame (FE_CopyGolferToTexture; fn_8002A624's pixels), drawn faded
-// by FE_DrawGolferTexture
+// the golfer copied out of the frame (FE_CopyGolferToTexture), drawn faded by FE_DrawGolferTexture
 GxTexture gFEScreenCopyTex;
 FEGolferMachine gFEStreamStateMgr;  // the loader's state machine (FE_StreamInitStateMgr)
 
@@ -963,10 +962,10 @@ static void FE_DrawGolferTexture(void) {
     colour[3] = gpCrAPState->fAlpha;
     RenderView_SetColor(colour);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
-    fn_8002A608(&gFEScreenCopyTex);
+    RenderState_SetTexture(&gFEScreenCopyTex);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderState_Flush();
 }
 
@@ -1008,7 +1007,7 @@ static void FE_CopyGolferToTexture(void) {
     GXPixModeSync();
     GXSetTexCopySrc(128, 0, 384, 448);
     GXSetTexCopyDst(384, 448, 6, 0);           // RGBA8, no mipmap
-    GXCopyTex(fn_8002A624(), 0);
+    GXCopyTex(GxUtil_GetScreenCopyPixels(), 0);
     GXPixModeSync();
     GXInvalidateTexAll();
 }
@@ -1041,7 +1040,7 @@ static void FE_RenderGolfer(u8 bFull) {
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
         RenderState_Flush();
         if (gpCrAPState->nScreenKind == 3) {
-            RenderState_SetScissor(0, 0, 512, 448.0f * lbl_80281348);
+            RenderState_SetScissor(0, 0, SCREEN_WIDTH, (f32)SCREEN_HEIGHT * lbl_80281348);
         }
         RenderState_Flush();
         if (gpCrAPState->nRenderState == 0) {
@@ -1243,12 +1242,15 @@ void FE_vInitFECharModule(void) {
 }
 
 // Make the golfer display's textures, all 384 x 448 RGBA8: one on each of gDispImageBuffers's two
-// buffers and the screen copy (gFEScreenCopyTex, on fn_8002A624's pixels). Made again after a movie
-// (FE_Manager) and when the create-a-player screen loads (uiProcessInterface.c).
+// buffers and the screen copy (gFEScreenCopyTex). Made again after a movie (FE_Manager) and when the
+// create-a-player screen loads (uiProcessInterface.c).
 void FE_InitGolferTextures(void) {
-    fn_8002A528(&gFEBufferTextures[0], 384, 448, gDispImageBuffers[0], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gFEBufferTextures[1], 384, 448, gDispImageBuffers[1], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gFEScreenCopyTex, 384, 448, fn_8002A624(), NULL, 6, 0, 0, 0);
+    GxUtil_InitTexture(&gFEBufferTextures[0], 384, 448, gDispImageBuffers[0], NULL, GX_TF_RGBA8, GX_TL_IA8,
+                       GX_CLAMP, GX_CLAMP);
+    GxUtil_InitTexture(&gFEBufferTextures[1], 384, 448, gDispImageBuffers[1], NULL, GX_TF_RGBA8, GX_TL_IA8,
+                       GX_CLAMP, GX_CLAMP);
+    GxUtil_InitTexture(&gFEScreenCopyTex, 384, 448, GxUtil_GetScreenCopyPixels(), NULL, GX_TF_RGBA8,
+                       GX_TL_IA8, GX_CLAMP, GX_CLAMP);
 }
 
 // Register the 'LITE' stream handler (FE_lite_vStreamCallback): the golfer display's lights.

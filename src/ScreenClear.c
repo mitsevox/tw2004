@@ -53,9 +53,9 @@ void ScreenClear_DarkenScreen(u8 bFade) {
         Displ_FrameStart();
         // both cases set the same 512 x 448 area
         if (bTwoFrameMode) {
-            RenderState_SetScissor(0, 0, 512, 448);
+            RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         } else {
-            RenderState_SetScissor(0, 0, 512, 448);
+            RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
         RenderState_SetBlendFactors(4, 5);
         RenderView_SetUseCurrentMatrices(0);

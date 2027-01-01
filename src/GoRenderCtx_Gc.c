@@ -24,10 +24,6 @@ static f32  VM_fGetFrameBufferHeightOverWidth(FB_SFrameBuffer* spFrameBuffer_p);
 static f32  FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p);
 static f32  CA_fGetCameraNearZ(CamLens* spCamera_p);
 
-// The screen, in pixels.
-#define SCREEN_WIDTH  512
-#define SCREEN_HEIGHT 448
-
 // The focal length, in pixels, of a view 640 pixels wide with a 60-degree field of view. A lens's near
 // clip distance is given for this one; a longer lens moves it away in proportion.
 #define NORMAL_FOCAL_LENGTH 554.256f
