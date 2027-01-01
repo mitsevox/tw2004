@@ -277,7 +277,7 @@ void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams) {
 void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView) {
     int i;
     AudInstance* pInst;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32* pRel;
     Vec4 vRel;
 

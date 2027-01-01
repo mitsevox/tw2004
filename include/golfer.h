@@ -1041,7 +1041,11 @@ u8   EXPERT_Perfect(int nPlayer);
 void EXPERT_Init(void);
 void EXPERT_ResetBlingBling(int nPlayer);
 void EXPERT_UpdateBlingBling(void);
-s8   Caddie_GetTip(int nPlayer, f32* pOut);     // 0 no tip, 1 the aim point in pOut, 2 gave up
+// Caddie_GetTip's results.
+#define CADDIE_AIM_NONE    0            // no aim point, or not worked out yet
+#define CADDIE_AIM_READY   1            // it is in pOut
+#define CADDIE_AIM_GAVE_UP 2
+s8   Caddie_GetTip(int nPlayer, f32* pOut);
 u8   Player_IsCPU(int nPlayer);
 u8   Controller_IsCPU(int nController);
 u8   fn_8002E868_HasPad(int nPlayer);

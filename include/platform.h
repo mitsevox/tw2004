@@ -136,6 +136,10 @@ void VIConfigure(struct GXRenderModeObj* pMode);
 void VISetNextFrameBuffer(void* pBuf);
 void VISetPostRetraceCallback(void (*pCallback)(u32 nRetrace));
 u32  VIGetNextField(void);
+// The console's TV format.
+#define VI_NTSC 0
+#define VI_PAL  1
+#define VI_MPAL 2
 int  VIGetTvFormat(void);
 void VISetBlack(int bBlack);
 void VIFlush(void);

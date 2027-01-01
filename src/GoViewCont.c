@@ -9,7 +9,7 @@ ViewController_t* gpCurViewController;              // the current view's contro
 int gCurViewControllerID;                           // the current view
 
 static ViewController_t* ViewController_GetDataPtr(int iViewControllerID);
-static void Camera_SetCameraYawPitchRollAndPosition(CamLens* spCamera_p, f32* xCameraPosition_p,
+static void Camera_SetCameraYawPitchRollAndPosition(CA_SCamera* spCamera_p, f32* xCameraPosition_p,
                                                     f32* yawPitchRoll_p);
 static f32* CameraController_GetCameraViewScale(View* pCameraController);
 static f32* CameraController_GetCameraViewOffset(View* pCameraController);
@@ -48,7 +48,7 @@ int ViewController_GetCurrentViewControllerID(void) {
 // screen effects are switched off.
 void ViewController_Init(int iViewControllerID, f32 fLeft, f32 fTop, f32 fWidth, f32 fHeight) {
     ViewController_t* pViewController;
-    CamLens* pCamera;
+    CA_SCamera* pCamera;
     VM_SViewport* pViewport;
 
     pViewController = ViewController_GetDataPtr(iViewControllerID);
@@ -185,7 +185,7 @@ void VM_vSetViewportRect(VM_SViewport* spViewport_p, f32 fLeft_p, f32 fTop_p, f3
 // Points the lens from xCameraPosition_p by the angles yawPitchRoll_p ([1] the yaw, [0] the pitch,
 // [2] the roll, as mat44flt_EulerAngles takes them): no scaling, the camera-to-world matrix from the
 // angles with the position as its translation row, and its inverse as the world-to-camera matrix.
-static void Camera_SetCameraYawPitchRollAndPosition(CamLens* spCamera_p, f32* xCameraPosition_p,
+static void Camera_SetCameraYawPitchRollAndPosition(CA_SCamera* spCamera_p, f32* xCameraPosition_p,
                                                     f32* yawPitchRoll_p) {
     CA_vSetDefaultScalingVectors(spCamera_p);
     mat44flt_EulerAngles(yawPitchRoll_p[1], yawPitchRoll_p[0], yawPitchRoll_p[2], spCamera_p->mViewToWorld);
@@ -197,15 +197,15 @@ static void Camera_SetCameraYawPitchRollAndPosition(CamLens* spCamera_p, f32* xC
 }
 
 // Sets both of the lens's scaling vectors to 1: the world is not scaled.
-void CA_vSetDefaultScalingVectors(CamLens* spCamera_p) {
-    spCamera_p->aScalingVectors[0][0] = 1.0f;
-    spCamera_p->aScalingVectors[0][1] = 1.0f;
-    spCamera_p->aScalingVectors[0][2] = 1.0f;
-    spCamera_p->aScalingVectors[0][3] = 1.0f;
-    spCamera_p->aScalingVectors[1][0] = 1.0f;
-    spCamera_p->aScalingVectors[1][1] = 1.0f;
-    spCamera_p->aScalingVectors[1][2] = 1.0f;
-    spCamera_p->aScalingVectors[1][3] = 1.0f;
+void CA_vSetDefaultScalingVectors(CA_SCamera* spCamera_p) {
+    spCamera_p->vInverseScale[0] = 1.0f;
+    spCamera_p->vInverseScale[1] = 1.0f;
+    spCamera_p->vInverseScale[2] = 1.0f;
+    spCamera_p->vInverseScale[3] = 1.0f;
+    spCamera_p->vScale[0] = 1.0f;
+    spCamera_p->vScale[1] = 1.0f;
+    spCamera_p->vScale[2] = 1.0f;
+    spCamera_p->vScale[3] = 1.0f;
 }
 
 static f32* CameraController_GetCameraViewScale(View* pCameraController) {

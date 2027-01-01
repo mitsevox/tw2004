@@ -533,7 +533,7 @@ static void fn_80099B74(PsEmitter* pEmitter) {
 // Sort the emitters by their distance from pCamera's lens (fn_80099E34), then fn_80099B74 each
 // one fn_80099AE4 passes (skipping those with flag 0x80000000).
 void FstPart_DrawAll(Camera* pCamera) {
-    CamLens* pLens = RC_spGetRenderCtxCamera(pCamera);
+    CA_SCamera* pLens = RC_spGetRenderCtxCamera(pCamera);
     PsEmitter* pEmitter;
 
     gPsEmitterSortOrigin[0] = pLens->mViewToWorld[3][0];

@@ -301,14 +301,14 @@ order	area	file	task	scope	state
 294	Rendering	GoFog.c	pass	the whole file	done
 295	Rendering	LLFont.c	pass	the whole file	open
 296	Rendering	RenderAccessors.c	pass	the whole file	done
-297	Rendering	LLTexGrp.c	pass	the whole file	open
-298	Rendering	SunFlr_Gc.c	pass	the whole file	open
-299	Rendering	LLDisp_Gc.c	pass	the whole file	open
+297	Rendering	LLTexGrp.c	pass	the whole file	done
+298	Rendering	SunFlr_Gc.c	pass	the whole file	done
+299	Rendering	LLDisp_Gc.c	pass	the whole file	done
 300	Rendering	LLTex.c	pass	the whole file	open
 301	Rendering	SFXGlow.c	pass	the whole file	done
-302	Rendering	GoCamera.c	pass	the whole file	open
+302	Rendering	GoCamera.c	pass	the whole file	done
 303	Rendering	LLObj_Gc.c	pass	the whole file	open
-304	Rendering	UFont.c	pass	the whole file	open
+304	Rendering	UFont.c	pass	the whole file	done
 305	Rendering	GoLighting.c	pass	the whole file	open
 306	Rendering	UObject3D.c	pass	the whole file	done
 307	Rendering	GxUtil.c	pass	the whole file	done
@@ -317,14 +317,14 @@ order	area	file	task	scope	state
 310	Rendering	GlowMgr.c	pass	the whole file	done
 311	Rendering	BallGlow.c	pass	the whole file	done
 312	Rendering	GoLightFogEnv.c	pass	the whole file	done
-313	Rendering	LLDisSt_Gc.c	pass	the whole file	open
+313	Rendering	LLDisSt_Gc.c	pass	the whole file	done
 314	Rendering	GoBallShadow.c	pass	the whole file	done
 315	Rendering	goballfx.c	pass	the whole file	done
 316	Rendering	SunFlr.c	pass	the whole file	open
-317	Rendering	LLPrims_Gc.c	pass	the whole file	open
+317	Rendering	LLPrims_Gc.c	pass	the whole file	done
 318	Rendering	GoGreenGrid.c	pass	the whole file	open
 319	Rendering	DepthField.c	pass	the whole file	done
-320	Rendering	GoBreakLine.c	pass	the whole file	open
+320	Rendering	GoBreakLine.c	pass	the whole file	done
 321	Rendering	GoPostFx.c	pass	the whole file	open
 322	Rendering	shadow.c	pass	the whole file	open
 323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_StrippedFn .. Ter_LODStepsFromDistances	open

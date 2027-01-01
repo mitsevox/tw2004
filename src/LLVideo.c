@@ -205,13 +205,13 @@ static void LLVideo_DarkenScreen(int nFlags) {
         } else {
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         RenderView_SetUseCurrentMatrices(0);
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         RenderState_Flush();
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, NULL, 2);
         Input_vUpdate();
         Displ_FrameEnd();
         DL_vWaitForEndOfDrawing();
@@ -384,8 +384,8 @@ static void LLVideo_EndPlayback(void) {
 
 // Sets the renderer up for full-screen movie frames: a 512 x 448 render surface, textured draws with
 // no depth writes or test and no alpha test, the scissor and view over the whole screen, no colour.
-// Saves the font add mode (gVideoSlots.nSavedAddMode) and sets add mode 1, fn_80012B2C(1, 1) and text
-// colour 10 on the current font packet. LLVideo_RestoreRender puts it back.
+// Saves the font add mode (gVideoSlots.nSavedAddMode); text is now drawn at once, unsqueezed and in
+// FO_COLOR_GRAY. LLVideo_RestoreRender puts the add mode back.
 static void LLVideo_SetupRender(void) {
     DL_vWaitForEndOfDrawing();
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, 0, DS_WRITE_COLOR,
@@ -400,7 +400,7 @@ static void LLVideo_SetupRender(void) {
     RenderView_SetColor(NULL);
     gpVideoSlots->nSavedAddMode = FO_eGetCurrentAddMode();
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
-    fn_80012B2C(1.0f, 1.0f);
+    FO_SetScreenScale(1.0f, 1.0f);
     FO_vSetCurrentColor(FO_COLOR_GRAY);
 }
 
@@ -410,7 +410,7 @@ static void LLVideo_SetupRender(void) {
 static void LLVideo_RestoreRender(void) {
     DL_vWaitForEndOfDrawing();
     Displ_FrameStart();
-    fn_80012B2C(1.0f, 1.0f);
+    FO_SetScreenScale(1.0f, 1.0f);
     FO_vSetCurrentAddMode(gpVideoSlots->nSavedAddMode);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -473,7 +473,7 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
         }
         RenderState_SetPicture(&pVideo->pict);
         RenderState_Flush();
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
         while (TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), tFrame) < 1.0f / 33.0f) {
         }
         Displ_FrameEnd();
@@ -497,7 +497,7 @@ void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg),
     int nStream;
     Video* pVideo;
 
-    gbVideoFrameWasOpen = fn_80007258();
+    gbVideoFrameWasOpen = Displ_IsBetweenFrameStartAndEnd();
     if (gbVideoFrameWasOpen) {
         Displ_FrameEnd();
     }

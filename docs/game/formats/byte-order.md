@@ -39,8 +39,8 @@ Objects delivered by UStream
 | `txf2` | FEtm_vStreamCallback | asm | none seen | asm |
 | `load` | FEtm_vLoadScreenStreamCallback | asm | none seen | asm |
 | `Cnet` | Network_DownloadDataPNB | asm | none seen | asm; dispatches the course's sub-chunks to the loaders registered with `Network_RegisterLoadNetworkCallback` (below) |
-| `txf ` | fn_80010180 | asm | none seen | asm; `TXG ` texture groups, [formats/txg-textures.md](formats/txg-textures.md) |
-| `sfn ` | fn_800125BC | sweep | none seen | asm |
+| `txf ` | TG_vStreamCallback | asm | none seen | asm; `TXG ` texture groups, [formats/txg-textures.md](formats/txg-textures.md) |
+| `sfn ` | FO_LoadFontStreamCallback | sweep | none seen | asm |
 | `SAC ` | Character_LoadSacFromStream | char.c (sweep block) | swapped: AnimLib_MergeOverlay > SKA_SwapClip > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CLB ` (2) | Character_ClubStreamCallbackIG, Character_ClubStreamCallbackFE | char.c (asm) | swapped: Character_CreateClubSkinSet > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CHR ` (2) | Character_GolferStreamCallbackIG, Character_GolferStreamCallbackFE | char.c (asm) | swapped: Character_LoadTextures > BYTESWAP_SWAPDATA | little-endian on disc |

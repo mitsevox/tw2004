@@ -291,7 +291,7 @@ void DynObj_UpdateDynamicObjects(void) {
 // Draws every object (DYNOBJ_MSG_DRAW) for view nView, and in the target games
 // (GM_Currently_SkillZoneMode) the targets' 'TEO ' models.
 void DynObj_RenderDynamicObjects(int nView) {
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
@@ -392,7 +392,7 @@ static u8 DynObj_bDrawMarker(int nPlayer) {
 void DynObj_RenderBalls(int nView) {
     u8 bShadow[8];
 
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
@@ -773,7 +773,7 @@ static f32 DynObj_GetBallPixels(int nPlayer) {
     Vec4 vTop;
     Vec4 vBottom;
     Camera* pCamera;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fRadius;
 
     pCamera = RC_spGetCurrentRenderCtx();

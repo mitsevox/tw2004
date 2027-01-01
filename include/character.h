@@ -1426,7 +1426,7 @@ void SkeletalObject_ClipTestAll(void);
 void Character_UpdateClothesFE(void);
 void Character_UpdateClothesIG(void);
 void Character_ResetTimeScalesOnCombo(void);
-f32  Camera_GetLensFovScale(struct CamLens* pLens);
+f32  Camera_GetLensFovScale(struct CA_SCamera* pLens);
 
 // char_skin.c: which golfers' body skins have their render data, in a single view; and the skin's
 // steps in the characters' set-up, frame, hole exit and shutdown, which are empty.

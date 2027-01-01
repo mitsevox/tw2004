@@ -13,6 +13,7 @@
 
 #include "golfer.h"
 #include "game.h"
+#include "breakline.h"
 #include "dynobj.h"
 #include "engine.h"
 #include "game/save.h"
