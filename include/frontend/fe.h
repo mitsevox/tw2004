@@ -645,44 +645,30 @@ void FEObj_ObjectRender(u8 bOffscreen);     // the ball in the menu golfer's han
 
 // ---- the logo editor (FE_LogoDesign.c) -------------------------------------------------------
 
-// A logo (LogoRecord, game/save.h) is 8-bit colour indexes into a 256-colour palette.
-
-// The logo being edited (12 bytes, allocated by FE_LogoDesign_InitModule).
-typedef struct LogoEdit {
+// What the logo editor is working on.
+typedef struct FE_LogoDesignMgr_t {
     s32 nLogo;                  // 0x0  the user logo edited (0..4): SkinChoices.aLogo[nLogo]
-                                //      (FE_LogoDesign_GetCurrentLogo)
     s32 nShape;                 // 0x4  LOGO_SQUARE or LOGO_RECT
     u8  bDirty;                 // 0x8  changed since it was last copied into its texture
-} LogoEdit;
-LAYOUT_ASSERT(LogoEdit, 0xC);
+} FE_LogoDesignMgr_t;
+LAYOUT_ASSERT(FE_LogoDesignMgr_t, 0xC);
 
-extern LogoEdit* gpLogoEdit;
-extern s16* gpLogoClut;               // the palette: 256 colours, 1-bit alpha (the sign bit)
-                                        // and 5-5-5 RGB
-extern u8 gbLogoClutLoaded;                 // the palette has been copied from "__LogoSquare"
-
-void FE_LogoDesign_SetCurrentLogoNumber(s32 n);           // pick the logo to edit (LogoEdit.nLogo)
-s32  FE_LogoDesign_GetCurrentLogoNumber(void);            // which logo is edited
-void FE_LogoDesign_SetCurrentLogoMode(s32 nShape);        // set its shape
-// A palette colour, 0-255 each
-void FE_LogoDesign_GetClutEntry(int nColor, u32* pR, u32* pG, u32* pB, u32* pA);
-void FE_LogoDesign_RefreshLogo(void);                     // mark the logo changed
-void FE_LogoDesign_SetLogoToPremadeTexture(char* pName);  // load the logo from a texture
-void FE_LogoDesign_SetPixel(int nX, int nY, int nColor);  // set a pixel
-LogoRecord* FE_LogoDesign_GetCurrentLogo(void);           // the logo being edited
-s16* FE_LogoDesign_GetClut(void);                         // the palette
-// A pixel's colour index, and its colour as FE_LogoDesign_GetClutEntry gives it
-int  FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32* pA);
-// The logo's pixels as a texture (in gLogoTexturePixels).
-u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogo, int nWidth, int nHeight);
 void FE_LogoDesign_OpenOnce(void);
 void FE_LogoDesign_CloseOnce(void);
 void FE_LogoDesign_InitModule(void);
 void FE_LogoDesign_CloseModule(void);
+void FE_LogoDesign_SetCurrentLogoNumber(s32 num);
+s32  FE_LogoDesign_GetCurrentLogoNumber(void);
+void FE_LogoDesign_SetCurrentLogoMode(s32 mode);            // LOGO_SQUARE or LOGO_RECT
+void FE_LogoDesign_GetClutEntry(int clutEntry, u32* red, u32* green, u32* blue, u32* alpha);
+void FE_LogoDesign_RefreshLogo(void);
+void FE_LogoDesign_SetLogoToPremadeTexture(char* textureName);
+void FE_LogoDesign_SetPixel(int x, int y, int clutEntry);
 void FE_LogoDesign_UploadCustomLogo(void);
-
-extern u8 gLogoTexturePixels[64 * 64];  // a logo's pixels laid out as a texture
-                                        // (FE_LogoDesign_GetLogoAsTexture); 64 x 64 or 128 x 32
+LogoRecord* FE_LogoDesign_GetCurrentLogo(void);
+s16* FE_LogoDesign_GetClut(void);                           // LOGO_NUM_COLORS colors
+int  FE_LogoDesign_GetPixelColor(int x, int y, u32* r, u32* g, u32* b, u32* a);
+u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogoPixels, int width, int height);
 
 // ---- the career calendar's day-details popups (FE_CalendarPopups.c) ---------------------------
 
