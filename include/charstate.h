@@ -322,41 +322,39 @@ LAYOUT_ASSERT(SkinModel, 0x140);  // SkinBurn_PackModel copies it whole
 #define SKINMODEL_SWAPPED       0x40000002  // both bits: already byte-swapped (SKN_Create)
 #define SKINMODEL_FIXED_UP      0x80000000  // its offsets are pointers now (SKN_FixupModel)
 
-// What Skin.pMorph points at (SkinMorph.c): the weights of the skin's morph targets.
+// The state of a skin's morph targets (SkinMorph.c).
 typedef struct SkinMorphState {
-    s32  nMorphs;               // 0x0
-    f32* aWeights;              // 0x4  one per morph target (SkinMorph_SetTargetWeight)
-    u32* aChanged[2];           // 0x8  bit arrays of nMorphs bits, indexed like Skin.apOverride:
-                                //      SkinMorph_SetTargetWeight sets a changed target's bit in both,
-                                //      SkinMorph_UpdateAllTargets sets every bit, SkinMorph_Update clears one
+    s32  nMorphs;               // 0x0  its morph targets
+    f32* aWeights;              // 0x4  how much each is blended in
+    u32* aChanged[2];           // 0x8  per view: a bit per target, set when its weight changed since the
+                                //      view's last blend
 } SkinMorphState;
+LAYOUT_ASSERT(SkinMorphState, 0x10);
 
-// SkinMorph.c's work area (gpSkinMorphWork): blends a geom's morph targets into one of two vertex
-// buffers.
+// A vertex being blended.
 typedef struct SkinMorphVert {
     s32  vPosition[4];          // 0x00  16.16 fixed point
     s32  vNormal[4];            // 0x10  the same
 } SkinMorphVert;
 LAYOUT_ASSERT(SkinMorphVert, 0x20);
 
+// The area SkinMorph.c blends a skin's morph targets in, a channel at a time.
 typedef struct SkinMorphWork {
-    SkinMorphVert aVerts[0x800];    // 0x00000  the channel being blended (SkinMorph_UnpackVerts unpacks it)
+    SkinMorphVert aVerts[0x800];    // 0x00000  the vertices of the channel being blended
     u8   unk10000[0x18];
-    u16  nVerts;                // 0x10018  vertices in the channel being blended (SkinMorph_LoadChannel)
+    u16  nVerts;                // 0x10018  how many it has
     u8   unk1001A[0x10020 - 0x1001A];
-    void* pCurTarget;           // 0x10020  the target SkinMorph_AddCurrentTarget adds
-    void* pNextTarget;          // 0x10024  the one SkinMorph_SetNextTarget set;
-                                //          SkinMorph_SwapTargets swaps the two
-    SkinChannel* apTargets[64]; // 0x10028  the target channels SkinMorph_PickTargets picks
+    void* pCurTarget;           // 0x10020  the data of the target to add now
+    void* pNextTarget;          // 0x10024  and of the one after it
+    SkinChannel* apTargets[64]; // 0x10028  the targets' channels to add to the channel being blended
     f32  aTargetWeights[64];    // 0x10128  and their weights
-    SkinDesc* pDesc;            // 0x10228
-    s32  nMorphs;               // 0x1022C  } SkinMorphState's (SkinMorph_SetWorkWeights)
-    f32* aWeights;              // 0x10230  }
-    struct HwsMemBlock* pBlock; // 0x10234  (SkinMorph_SetWorkMemBlock)
-    struct HwsOverrideTable* pTable;    // 0x10238  (SkinMorph_SetWorkOverrideTable)
+    SkinDesc* pDesc;            // 0x10228  the skin's description
+    s32  nMorphs;               // 0x1022C  entries in aWeights
+    f32* aWeights;              // 0x10230  the skin's weights (SkinMorphState.aWeights)
+    struct HwsMemBlock* pBlock; // 0x10234  where the blended channels' memory comes from
+    struct HwsOverrideTable* pTable;    // 0x10238  where the blended channels go
 } SkinMorphWork;
-
-extern SkinMorphWork* gpSkinMorphWork;
+LAYOUT_ASSERT(SkinMorphWork, 0x1023C);
 
 // A skin (Skin.c): a character's body or one of its attachments.
 typedef struct Skin {
@@ -836,9 +834,9 @@ s32   SkinPart_GetNumSets(Skin* pSkin);
 s32   SkinPart_GetMaxOptionsSize(Skin* pSkin);
 void  SkinPart_UpdateMarks(Skin* pSkin);        // which matrices and channels the choices use
 
-// SkinMorph.c: the morph targets a skin description needs.
+// SkinMorph.c: a skin's morph targets.
 s32   SkinMorph_GetNumTargets(SkinDesc* pDesc);
-void  SkinMorph_SetTargetWeight(Skin* pSkin, int nMorph, f32 fWeight);
+void  SkinMorph_SetTargetWeight(Skin* pSkin, s32 iTarget, f32 fWeight);
 void  SkinMorph_CreateBlended(Skin* pSkin, HwsMemBlock** ppBlock, HwsOverrideTable** ppTable);
 void  SkinMorph_Create(Skin* pSkin);
 void  SkinMorph_Destroy(Skin* pSkin);
