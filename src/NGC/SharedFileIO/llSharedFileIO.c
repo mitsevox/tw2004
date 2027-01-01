@@ -147,50 +147,49 @@ char* fn_80171CB8(char* pSystemName, const char* pDirectory) {
 // Continuation for a save (states 1 and 4): probe for the file, which must not exist yet, check the
 // free space and directory entries, create and open it, write the header block, set its banner and
 // icon, close it and unmount. When searching (state 1), a failure moves on to the next device.
-// *pProcess: 1 = keep calling, 2 = finished.
-int fn_80171E94(int eError, int* pProcess, int* pResult) {
+SFIOErrorE fn_80171E94(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult) {
     char szSearchName[0x20];
-    if (pProcess == NULL) return 0x12;
-    if (pResult == NULL) return 0x12;
-    if (!(_SFIO_pData->eState == 1 || _SFIO_pData->eState == 4)) return 0x12;
-    *pProcess = 1;
+    if (pProcess == NULL) return SFIO_ERROR_INTERNAL;
+    if (pResult == NULL) return SFIO_ERROR_INTERNAL;
+    if (!(_SFIO_pData->eState == 1 || _SFIO_pData->eState == 4)) return SFIO_ERROR_INTERNAL;
+    *pProcess = SFIO_PROCESS_CONTINUE;
     switch (_SFIO_pData->eOperation) {
     case 1:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             fn_801715B8(szSearchName, &_SFIO_pDevice->desc, _SFIO_pData->Session.szName);
             _SFIO_pData->eOperation = 2;
             _SFIO_pDevice->fn.FindCallback(szSearchName, _SFIO_pData->Session.eDevice);
-        } else if (eError == 3) {
+        } else if (eError == SFIO_ERROR_NODEVICE) {
             if (_SFIO_pData->eState == 1) {
                 _SFIO_pData->Session.eDevice = SFIONextDeviceFromMask(_SFIO_pDevice->uAvailableMask, _SFIO_pData->uSearchDirection);
                 if (_SFIO_pData->Session.eDevice != SFIO_DEVICE_INVALID) {
                     _SFIO_pData->eOperation = 1;
                     _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
-                    return 0;
+                    return SFIO_ERROR_NONE;
                 }
-                *pProcess = 2;
+                *pProcess = SFIO_PROCESS_COMPLETE;
                 return SFIOGetLastError();
             } else {
-                *pProcess = 2;
+                *pProcess = SFIO_PROCESS_COMPLETE;
                 return eError;
             }
         } else {
-            *pProcess = 2;
+            *pProcess = SFIO_PROCESS_COMPLETE;
             return eError;
         }
         break;
     case 2:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             if (*pResult == 0) {
                 _SFIO_pData->eOperation = 3;
                 _SFIO_pDevice->fn.FreeSpaceCallback(_SFIO_pData->Session.eDevice);
             } else if (*pResult == 1) {
-                SFIOSetLastError(8);    // the save already exists
+                SFIOSetLastError(SFIO_ERROR_FILEALREADYEXISTS);
                 _SFIO_pData->eOperation = 0x1A;
                 _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
             } else {
-                *pProcess = 2;
-                return 0xA;
+                *pProcess = SFIO_PROCESS_COMPLETE;
+                return SFIO_ERROR_RESULTOUTOFRANGE;
             }
         } else {
             SFIOSetLastError(eError);
@@ -198,15 +197,15 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 3:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             if (*pResult < 0) {
-                *pProcess = 2;
-                return 0xA;
+                *pProcess = SFIO_PROCESS_COMPLETE;
+                return SFIO_ERROR_RESULTOUTOFRANGE;
             } else if (_SFIO_pDevice->uFileSize <= *pResult) {
                 _SFIO_pData->eOperation = 4;
                 _SFIO_pDevice->fn.FreeEntryCallback(_SFIO_pData->Session.eDevice);
             } else {
-                SFIOSetLastError(0xE);  // not enough space
+                SFIOSetLastError(SFIO_ERROR_NOTENOUGHSPACE);
                 _SFIO_pData->eOperation = 0x1A;
                 _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
             }
@@ -216,10 +215,10 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 4:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             if (*pResult < 0) {
-                *pProcess = 2;
-                return 0xA;
+                *pProcess = SFIO_PROCESS_COMPLETE;
+                return SFIO_ERROR_RESULTOUTOFRANGE;
             } else if (_SFIO_pDevice->uNumFiles <= *pResult) {
                 fn_80171744(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, &_SFIO_pDevice->desc,
                             _SFIO_pData->Session.szName);
@@ -227,7 +226,7 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
                 _SFIO_pDevice->fn.CreateCallback(_SFIO_pData->Session.szFileName, _SFIO_pDevice->uFileSize,
                                                  _SFIO_pData->Session.eDevice);
             } else {
-                SFIOSetLastError(0xE);  // no free directory entry
+                SFIOSetLastError(SFIO_ERROR_NOTENOUGHSPACE);  // no free directory entry
                 _SFIO_pData->eOperation = 0x1A;
                 _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
             }
@@ -237,7 +236,7 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 5:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             _SFIO_pData->eOperation = 6;
             _SFIO_pDevice->fn.OpenCallback("", _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice,
                                            4);
@@ -247,7 +246,7 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 6:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             _SFIO_pData->Session.uHandle = *pResult;
             _SFIO_pData->eOperation = 7;
             _SFIO_pDevice->fn.WriteCallback(_SFIO_pData->Session.uHandle, _SFIO_pDevice->desc.pHeader,
@@ -259,7 +258,7 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 7:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             _SFIO_pData->eOperation = 0x17;
             _SFIO_pDevice->fn.SetAttrCallback(_SFIO_pData->Session.uHandle, 0x44);
         } else {
@@ -268,7 +267,7 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 0x17:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             fn_80171400(_SFIO_pData->Session.uHandle, _SFIO_pData->Session.eDevice);
             _SFIO_pData->eOperation = 8;
             _SFIO_pDevice->fn.FlushCallback(_SFIO_pData->Session.uHandle);
@@ -278,7 +277,7 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 8:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             _SFIO_pData->eOperation = 9;
             _SFIO_pDevice->fn.CloseCallback(_SFIO_pData->Session.uHandle);
         } else {
@@ -287,7 +286,7 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 9:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             _SFIO_pData->eOperation = 0x1A;
             _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
         } else {
@@ -296,85 +295,85 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 0x1A:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             if (_SFIO_pData->eState == 4) {
-                *pProcess = 2;
+                *pProcess = SFIO_PROCESS_COMPLETE;
                 return SFIOGetLastError();
-            } else if (SFIOGetLastError() == 0) {
-                *pProcess = 2;
-                return 0;
+            } else if (SFIOGetLastError() == SFIO_ERROR_NONE) {
+                *pProcess = SFIO_PROCESS_COMPLETE;
+                return SFIO_ERROR_NONE;
             } else {
                 _SFIO_pData->Session.eDevice = SFIONextDeviceFromMask(_SFIO_pDevice->uAvailableMask, _SFIO_pData->uSearchDirection);
                 if (_SFIO_pData->Session.eDevice != SFIO_DEVICE_INVALID) {
                     _SFIO_pData->eOperation = 1;
                     _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
-                    return 0;
+                    return SFIO_ERROR_NONE;
                 } else {
-                    *pProcess = 2;
+                    *pProcess = SFIO_PROCESS_COMPLETE;
                     return SFIOGetLastError();
                 }
             }
         } else {
-            *pProcess = 2;
+            *pProcess = SFIO_PROCESS_COMPLETE;
             return eError;
         }
         break;
     default:
-        *pProcess = 2;
-        return 0x12;
+        *pProcess = SFIO_PROCESS_COMPLETE;
+        return SFIO_ERROR_INTERNAL;
         break;
     }
-    return 0;
+    return SFIO_ERROR_NONE;
 }
 
 // Continuation for a delete (states 2 and 5): probe for the file, which must exist, delete it
 // (GetFileCallback, DeleteCallback, DestroyCallback), then select the device again. Searching, a failure
 // tries the next device.
-int fn_801727C8(int eError, int* pProcess, int* pResult) {
+SFIOErrorE fn_801727C8(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult) {
     char szSearchName[0x20];
-    if (pProcess == NULL) return 0x12;
-    if (pResult == NULL) return 0x12;
-    if (!(_SFIO_pData->eState == 2 || _SFIO_pData->eState == 5)) return 0x12;
-    *pProcess = 1;
+    if (pProcess == NULL) return SFIO_ERROR_INTERNAL;
+    if (pResult == NULL) return SFIO_ERROR_INTERNAL;
+    if (!(_SFIO_pData->eState == 2 || _SFIO_pData->eState == 5)) return SFIO_ERROR_INTERNAL;
+    *pProcess = SFIO_PROCESS_CONTINUE;
     switch (_SFIO_pData->eOperation) {
     case 1:
-        SFIOSetLastError(0);
-        if (eError == 0) {
+        SFIOSetLastError(SFIO_ERROR_NONE);
+        if (eError == SFIO_ERROR_NONE) {
             fn_801715B8(szSearchName, &_SFIO_pDevice->desc, _SFIO_pData->Session.szName);
             _SFIO_pData->eOperation = 2;
             _SFIO_pDevice->fn.FindCallback(szSearchName, _SFIO_pData->Session.eDevice);
-        } else if (eError == 3) {
+        } else if (eError == SFIO_ERROR_NODEVICE) {
             if (_SFIO_pData->eState == 1) {
                 _SFIO_pData->Session.eDevice = SFIONextDeviceFromMask(_SFIO_pDevice->uAvailableMask, _SFIO_pData->uSearchDirection);
                 if (_SFIO_pData->Session.eDevice != SFIO_DEVICE_INVALID) {
                     _SFIO_pData->eOperation = 1;
                     _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
-                    return 0;
+                    return SFIO_ERROR_NONE;
                 }
-                *pProcess = 2;
+                *pProcess = SFIO_PROCESS_COMPLETE;
                 return SFIOGetLastError();
             } else {
-                *pProcess = 2;
+                *pProcess = SFIO_PROCESS_COMPLETE;
                 return eError;
             }
         } else {
-            *pProcess = 2;
+            *pProcess = SFIO_PROCESS_COMPLETE;
             return eError;
         }
         break;
     case 2:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             if (*pResult == 1) {
                 _SFIO_pDevice->fn.GetFileCallback(_SFIO_pData->Session.szFileName);
                 _SFIO_pData->eOperation = 0x15;
                 _SFIO_pDevice->fn.DeleteCallback(_SFIO_pData->Session.szDirName,
                                                  _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice);
             } else if (*pResult == 0) {
-                SFIOSetLastError(4);    // no such save
+                SFIOSetLastError(SFIO_ERROR_NOFILE);
                 return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);
             } else {
-                *pProcess = 2;
-                return 0xA;
+                *pProcess = SFIO_PROCESS_COMPLETE;
+                return SFIO_ERROR_RESULTOUTOFRANGE;
             }
         } else {
             SFIOSetLastError(eError);
@@ -382,55 +381,63 @@ int fn_801727C8(int eError, int* pProcess, int* pResult) {
         }
         break;
     case 0x15:
-        if (eError == 3) {
-            if (SFIOGetLastError() == 0) SFIOSetLastError(eError);
+        if (eError == SFIO_ERROR_NODEVICE) {
+            if (SFIOGetLastError() == SFIO_ERROR_NONE) {
+                SFIOSetLastError(eError);
+            }
             return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);
         } else {
-            if (eError != 4 && SFIOGetLastError() == 0) SFIOSetLastError(eError);
+            if (eError != SFIO_ERROR_NOFILE && SFIOGetLastError() == SFIO_ERROR_NONE) {
+                SFIOSetLastError(eError);
+            }
             _SFIO_pData->eOperation = 0x12;
             _SFIO_pDevice->fn.DestroyCallback(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.eDevice);
         }
         break;
     case 0x12:
-        if (eError == 0) {
-            if (SFIOGetLastError() == 0) SFIOSetLastError(eError);
+        if (eError == SFIO_ERROR_NONE) {
+            if (SFIOGetLastError() == SFIO_ERROR_NONE) {
+                SFIOSetLastError(eError);
+            }
             _SFIO_pData->eOperation = 0x1A;
             _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
         } else {
-            if (SFIOGetLastError() == 0) SFIOSetLastError(eError);
+            if (SFIOGetLastError() == SFIO_ERROR_NONE) {
+                SFIOSetLastError(eError);
+            }
             return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);
         }
         break;
     case 0x1A:
-        if (eError == 0) {
+        if (eError == SFIO_ERROR_NONE) {
             if (_SFIO_pData->eState == 5) {
-                *pProcess = 2;
+                *pProcess = SFIO_PROCESS_COMPLETE;
                 return SFIOGetLastError();
-            } else if (SFIOGetLastError() == 0) {
-                *pProcess = 2;
-                return 0;
+            } else if (SFIOGetLastError() == SFIO_ERROR_NONE) {
+                *pProcess = SFIO_PROCESS_COMPLETE;
+                return SFIO_ERROR_NONE;
             } else {
                 _SFIO_pData->Session.eDevice = SFIONextDeviceFromMask(_SFIO_pDevice->uAvailableMask, _SFIO_pData->uSearchDirection);
                 if (_SFIO_pData->Session.eDevice != SFIO_DEVICE_INVALID) {
                     _SFIO_pData->eOperation = 1;
                     _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
-                    return 0;
+                    return SFIO_ERROR_NONE;
                 } else {
-                    *pProcess = 2;
+                    *pProcess = SFIO_PROCESS_COMPLETE;
                     return SFIOGetLastError();
                 }
             }
         } else {
-            *pProcess = 2;
+            *pProcess = SFIO_PROCESS_COMPLETE;
             return eError;
         }
         break;
     default:
-        *pProcess = 2;
-        return 0x12;
+        *pProcess = SFIO_PROCESS_COMPLETE;
+        return SFIO_ERROR_INTERNAL;
         break;
     }
-    return 0;
+    return SFIO_ERROR_NONE;
 }
 
 // Any file name is valid on the GameCube.
@@ -477,10 +484,14 @@ u32 fn_80173000(void) {
 
 // Check a save descriptor: the header image must be 32-byte aligned (the card is written by DMA)
 // and exactly one block long.
-int fn_80173024(SFIODescriptor* pDescriptor) {
-    if (pDescriptor == NULL) return 0xC;
-    if ((uptr)pDescriptor->pHeader % 32 != 0) return 0xC;
-    if ((pDescriptor->uFirstPartSize + pDescriptor->uSecondPartSize) % 0x2000 != 0) return 0xC;
-    if (pDescriptor->uFirstPartSize + pDescriptor->uSecondPartSize != SFIO_HEADER_SIZE) return 0xC;
-    return 0;
+SFIOErrorE fn_80173024(SFIODescriptor* pDescriptor) {
+    if (pDescriptor == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if ((uptr)pDescriptor->pHeader % 32 != 0) return SFIO_ERROR_INVALIDPARAMETERS;
+    if ((pDescriptor->uFirstPartSize + pDescriptor->uSecondPartSize) % 0x2000 != 0) {
+        return SFIO_ERROR_INVALIDPARAMETERS;
+    }
+    if (pDescriptor->uFirstPartSize + pDescriptor->uSecondPartSize != SFIO_HEADER_SIZE) {
+        return SFIO_ERROR_INVALIDPARAMETERS;
+    }
+    return SFIO_ERROR_NONE;
 }

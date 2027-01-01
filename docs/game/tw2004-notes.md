@@ -109,7 +109,7 @@ The GCC-built block is EA's cross-platform memory-card save library, not an asse
 - `TagFile.c`: the save container (below).
 - `ChecksumCRC32.c` guards the data and the XOR cipher scrambles it.
 - The game calls in through `TibExt.c`: an assert stub, and the allocator pair `TibExtMemAlloc` /
-  `TibExtMemFree`.
+  `TibExtMemFree`; the library calls the memory card through `SharedFileIOCallbacks.c`.
 
 The library's own conventions show in its asserts: Hungarian names (`u` unsigned, `e` enum, `p`
 pointer, `b` BOOL, `s` short), `BOOL` is a byte, and `SFIO_ASSERT(cond)` expands to

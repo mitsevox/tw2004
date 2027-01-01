@@ -486,7 +486,8 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 | user.c | EA | allocates the five save profiles and the shared unlocks |
 | MC_Gc.c | EA | the GameCube memory card layer (CARD library) |
 | MC.c | EA | the game's side of the memory card: find, load, save |
-| TibExt.c | EA | glue between EA's libraries and the game: memory, clock, memory-card callbacks |
+| TibExt.c | EA | the game's memory and clock for EA's libraries |
+| SharedFileIOCallbacks.c | EA | the memory-card callbacks EA's shared file library calls |
 | gbacable.c | EA | the GBA link cable: link state and commands |
 | EASportsBio.c | EA | the game's side of EA Sports Bio |
 | EASBStorage.c | ours | the storage half of the EA Sports Bio library (may be several EA files) |

@@ -1,8 +1,7 @@
 #ifndef COMMON_SHAREDFILEIO_H
 #define COMMON_SHAREDFILEIO_H
 
-// EA shared file library (memory-card save system). Names with the SFIO prefix and Hungarian
-// notation come from assert strings in the binary; everything else is ours.
+// EA shared file library (memory-card save system).
 
 #include "game_types.h"
 #include "platform.h"
@@ -11,16 +10,53 @@ typedef u8             BOOL;   // byte-sized: SFIOIsInitialized() is truncated t
 #define TRUE  1
 #define FALSE 0
 
-enum {
+// A save device: a memory card.
+typedef enum SFIODeviceE {
+    SFIO_DEVICE_INVALID = -1,
     SFIO_DEVICE_FIRST = 0,
-    SFIO_DEVICE_LAST = 1,
-    SFIO_DEVICE_INVALID = -1
-};
+    SFIO_DEVICE_LAST = 1
+} SFIODeviceE;
 #define SFIO_DEVICE_MASK(e) ((u16)(1 << (u16)(e)))
 
-// Retail build: the assert handler is a 4-byte stub, but every call site survives.
-extern void TibExt_AssertHandler(const char* pFile, int uLine, const char* pExpr, int unused);
-#define SFIO_ASSERT(cond) { u8 bSkip = 0; if (!((cond) | bSkip)) TibExt_AssertHandler(__FILE__, __LINE__, #cond, 0); }
+// What the library's functions return, and what its callbacks leave as their error.
+typedef enum SFIOErrorE {
+    SFIO_ERROR_NONE = 0,
+    SFIO_ERROR_INITIALIZED = 1,
+    SFIO_ERROR_NOTINITIALIZED = 2,
+    SFIO_ERROR_NODEVICE = 3,
+    SFIO_ERROR_NOFILE = 4,
+    SFIO_ERROR_FILEINUSE = 5,
+    SFIO_ERROR_NOTEMPTY = 6,
+    SFIO_ERROR_OUTOFMEMORY = 7,
+    SFIO_ERROR_FILEALREADYEXISTS = 8,
+    SFIO_ERROR_INVALIDDEVICE = 9,
+    SFIO_ERROR_RESULTOUTOFRANGE = 10,
+    SFIO_ERROR_UNSUPPORTEDDEVICE = 11,
+    SFIO_ERROR_INVALIDPARAMETERS = 12,
+    SFIO_ERROR_INVALIDCALL = 13,
+    SFIO_ERROR_NOTENOUGHSPACE = 14,
+    SFIO_ERROR_DIDNOTTERMINATE = 15,
+    SFIO_ERROR_UNEXPECTEDERROR = 16,
+    SFIO_ERROR_UNKNOWN = 17,
+    SFIO_ERROR_INTERNAL = 18
+} SFIOErrorE;
+
+// Where an operation has got to.
+typedef enum SFIOProcessE {
+    SFIO_PROCESS_NONE = 0,
+    SFIO_PROCESS_CONTINUE = 1,      // call the update again
+    SFIO_PROCESS_COMPLETE = 2
+} SFIOProcessE;
+
+// What a seek's offset counts from.
+typedef enum SFIOSeekE {
+    SFIO_SEEK_SET = 0,              // the start: of the save data in SFIOSeek, of the file in the callback
+    SFIO_SEEK_CUR = 1               // the current position
+} SFIOSeekE;
+
+// The libraries' asserts, in TibExt.c: the handler does nothing.
+void TibExtDebugBreak(const char* strFile, u32 uLine, const char* strValue, const char* strComment);
+#define SFIO_ASSERT(cond) { u8 bSkip = 0; if (!((cond) | bSkip)) TibExtDebugBreak(__FILE__, __LINE__, #cond, 0); }
 
 // What the host describes a save with (SFIOSetDescriptor). On the GameCube every save file starts
 // with one card block holding the banner, icon and comment, followed by the data.
@@ -53,35 +89,39 @@ typedef struct {
                              //       size
 } SFIOData;
 
-// The 17 platform functions the host passes to SFIOInit (TibExt.c's on GameCube). Each one starts
-// an operation and returns nothing; ProcessCallback then gives the operation's error and result.
-typedef struct {
-    void (*FindCallback)(char* pSearchName, int eDevice);               // 0x04 in SFIODevice
-    void (*FreeSpaceCallback)(int eDevice);                             // 0x08  result: free space
-    void (*FreeEntryCallback)(int eDevice);                             // 0x0C  result: free entries
-    void (*MountCallback)(int eDevice);                                 // 0x10
-    void (*UnMountCallback)(int eDevice);                               // 0x14
-    void (*OpenCallback)(const char* pDirName, char* pFileName, int eDevice, u32 uFlags); // 0x18
-    void (*CloseCallback)(int uHandle);                                 // 0x1C
-    void (*CreateCallback)(char* pFileName, u32 uSize, int eDevice);    // 0x20
-    void (*DeleteCallback)(char* pDirName, char* pFileName, int eDevice); // 0x24
-    void (*DestroyCallback)(char* pDirName, int eDevice);               // 0x28
-    void (*ReadCallback)(int uHandle, void* pBuffer, u32 uSize);        // 0x2C
-    void (*WriteCallback)(int uHandle, void* pBuffer, u32 uSize);       // 0x30
-    void (*SeekCallback)(int uHandle, u32 uOffset, u32 uWhence);        // 0x34
-    void (*FlushCallback)(int uHandle);                                 // 0x38
-    void (*SetAttrCallback)(int uHandle, u32 uValue);                   // 0x3C
-    int  (*ProcessCallback)(int* pProcess, int* pResult);               // 0x40
-    void (*GetFileCallback)(char* pFileName);                           // 0x44
-} SFIOFuncTable;
+// The platform functions the game passes to SFIOInit (SharedFileIOCallbacks.c's). Each one runs an
+// operation and returns nothing; ProcessCallback then gives the operation's error and result.
+typedef struct SFIOCallbacksT {
+    void (*FindCallback)(const char* pSavename, SFIODeviceE eDevice);   // 0x00  result: 1 found, 0 not
+    void (*FreeSpaceCallback)(SFIODeviceE eDevice);                     // 0x04  result: free bytes
+    void (*FreeEntryCallback)(SFIODeviceE eDevice);                     // 0x08  result: free entries
+    void (*MountCallback)(SFIODeviceE eDevice);                         // 0x0C
+    void (*UnMountCallback)(SFIODeviceE eDevice);                       // 0x10
+    void (*OpenCallback)(const char* pPath, const char* pFilename, SFIODeviceE eDevice,
+                         u32 uMode);                                    // 0x14  result: the handle
+    void (*CloseCallback)(int iHandle);                                 // 0x18
+    void (*CreateCallback)(const char* pSavename, u32 uSize, SFIODeviceE eDevice);          // 0x1C
+    void (*DeleteCallback)(const char* pPath, const char* pFilename, SFIODeviceE eDevice);  // 0x20
+    void (*DestroyCallback)(const char* pSavename, SFIODeviceE eDevice);                    // 0x24
+    void (*ReadCallback)(int iHandle, void* pBuffer, u32 uNumBytes);    // 0x28  result: the bytes asked for
+    void (*WriteCallback)(int iHandle, void* pBuffer, u32 uNumBytes);   // 0x2C  result: the same, or 0
+    void (*SeekCallback)(int iHandle, int iOffset, SFIOSeekE eSeek);    // 0x30
+    void (*FlushCallback)(int iHandle);                                 // 0x34
+    void (*SetAttrCallback)(int iHandle, u32 uAttr);                    // 0x38
+    SFIOErrorE (*ProcessCallback)(SFIOProcessE* pProcess, int* pResult);// 0x3C
+    void (*GetFileCallback)(char* pFilename);                           // 0x40
+} SFIOCallbacksT;
+LAYOUT_ASSERT(SFIOCallbacksT, 0x44);
 
 // Platform-layer state, 0x6C bytes, allocated by SFIOInit.
 typedef struct {
     u16            uAvailableMask;   // 0x00
     u8             unk2[2];
-    SFIOFuncTable  fn;               // 0x04 .. 0x47 (17 entries)
-    void*          pContinueTable;   // 0x48  -> gSFIOContinueTable
-    void*          pValidateTable;   // 0x4C  -> gSFIOValidateTable
+    SFIOCallbacksT fn;               // 0x04
+    SFIOErrorE (**pContinueTable)(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult);
+                                     // 0x48  -> gSFIOContinueTable
+    SFIOErrorE (**pValidateTable)(SFIOErrorE eError, int uProcess, int uResult);
+                                     // 0x4C  -> gSFIOValidateTable
     SFIODescriptor desc;             // 0x50  copied in by SFIOSetDescriptor
     u32            uFileSize;        // 0x60  the save file's size on the device (fn_80172D7C)
     u32            uNumFiles;        // 0x64  directory entries a save needs (fn_80172D7C)
@@ -90,6 +130,10 @@ typedef struct {
 
 extern SFIOData*   _SFIO_pData;
 extern SFIODevice* _SFIO_pDevice;
+// Dispatch tables: the continuation table is indexed by eState, the error-validation
+// table by eOperation.
+extern SFIOErrorE (*gSFIOContinueTable[14])(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult);
+extern SFIOErrorE (*gSFIOValidateTable[30])(SFIOErrorE eError, int uProcess, int uResult);
 
 // A checksum's result: its size in bytes and where its bytes are.
 typedef struct ChecksumResult_t {
@@ -133,18 +177,18 @@ LAYOUT_ASSERT(CheckSumCRC32InfoT, 0x14);
 const ChecksumTypeT* ChecksumCRC32QueryType(void);
 
 // SharedFileIO.c: what TagFile.c calls.
-int  SFIOInit(int* pDevices, const SFIOFuncTable* pFuncs, void* pAllocator);
-int  SFIOShutdown(void);
-int  SFIOGetSessionInfo(SFIOSession* pOut);
-int  fn_8016FBB8_DeleteStart(const char* pName, int eDevice, int uSearchDirection);
-int  SFIOCreateStart(const char* pName, int eDevice, int uSearchDirection);
-int  fn_8017009C_OpenStart(const char* pName, int eDevice, int uSearchDirection);
-int  SFIOEnd(SFIOSession* pSession);
-int  SFIOSeek(SFIOSession* pSession, u32 uOffset, u32 uWhence);
-int  SFIORead(SFIOSession* pSession, void* pBuffer, u32 uSize);
-int  SFIOWrite(SFIOSession* pSession, void* pBuffer, u32 uSize);
-int  SFIOUpdate(int* pProcess, int* pResult);
-int  SFIOSetDescriptor(SFIODescriptor* pDescriptor);
+SFIOErrorE SFIOInit(int* pDevices, const SFIOCallbacksT* pFuncs, void* pAllocator);
+SFIOErrorE SFIOShutdown(void);
+SFIOErrorE SFIOGetSessionInfo(SFIOSession* pOut);
+SFIOErrorE fn_8016FBB8_DeleteStart(const char* pName, int eDevice, int uSearchDirection);
+SFIOErrorE SFIOCreateStart(const char* pName, int eDevice, int uSearchDirection);
+SFIOErrorE fn_8017009C_OpenStart(const char* pName, int eDevice, int uSearchDirection);
+SFIOErrorE SFIOEnd(SFIOSession* pSession);
+SFIOErrorE SFIOSeek(SFIOSession* pSession, u32 uOffset, SFIOSeekE eSeek);
+SFIOErrorE SFIORead(SFIOSession* pSession, void* pBuffer, u32 uSize);
+SFIOErrorE SFIOWrite(SFIOSession* pSession, void* pBuffer, u32 uSize);
+SFIOErrorE SFIOUpdate(SFIOProcessE* pProcess, int* pResult);
+SFIOErrorE SFIOSetDescriptor(SFIODescriptor* pDescriptor);
 void SFIOGetSignatureMethod(const ChecksumTypeT** ppInterface);
 
 // SharedFileIO.c: what EASBStorage.c calls.
@@ -153,26 +197,26 @@ void fn_8017124C(SFIODescriptor* pDescriptor, u32* pSize, u32* pEntries);
 
 // SharedFileIO.c: shared with the platform layer.
 BOOL SFIOIsInitialized(void);
-int  SFIOGetLastError(void);
-void SFIOSetLastError(int eError);
+SFIOErrorE SFIOGetLastError(void);
+void SFIOSetLastError(SFIOErrorE eError);
 BOOL SFIOValidateFilename(const char* pFilename);
 int  SFIONextDeviceFromMask(u16 uDeviceMask, int uDirection);
-int  fn_8016DA84_StartUnmount(int eDevice, int* pProcess);
-int  SFIOStartOp18(int* pHandle, int* pProcess);
-int  SFIOStartOp19(int* pHandle, int* pProcess);
+SFIOErrorE fn_8016DA84_StartUnmount(int eDevice, SFIOProcessE* pProcess);
+SFIOErrorE SFIOStartOp18(int* pHandle, SFIOProcessE* pProcess);
+SFIOErrorE SFIOStartOp19(int* pHandle, SFIOProcessE* pProcess);
 
 // The GameCube platform layer (NGC/SharedFileIO/llSharedFileIO.c), called by SharedFileIO.c.
 void fn_80171308(int eDevice, u8* pDeviceInfo);
 char* fn_801715B8(char* pSearchName, SFIODescriptor* pSysData, const char* pFilename);
 void fn_80171744(char* pDirName, char* pFileName, SFIODescriptor* pSysData, const char* pSharedName);
-int  fn_80171E94(int eError, int* pProcess, int* pResult);
-int  fn_801727C8(int eError, int* pProcess, int* pResult);
+SFIOErrorE fn_80171E94(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult);
+SFIOErrorE fn_801727C8(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult);
 BOOL fn_80172D54(const char* pFilename);
 void fn_80172D7C(SFIODescriptor* pData, u32* pSize, u32* pEntries);
 void llSFIOGetSignatureMethod(const ChecksumTypeT** ppInterface);
 void fn_80172FA4(BOOL bEnable);
 u32  fn_80173000(void);
-int  fn_80173024(SFIODescriptor* pDescriptor);
+SFIOErrorE fn_80173024(SFIODescriptor* pDescriptor);
 
 // TagFile.c, called by SharedFileIO.c.
 int  TagFile_SetDescriptor(SFIODescriptor* pDescriptor);

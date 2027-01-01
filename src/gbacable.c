@@ -830,32 +830,33 @@ void Gba_UnlockProfileRewards(void) {
 }
 
 // The cash to move between the GBA and the profile: nCashToMove of the port in use. With no port in
-// use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: the bytes before the array (TibExt.c's card
-// state, its file name at 0x38).
+// use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: the bytes before the array
+// (szFilename in SharedFileIOCallbacks.c's card state).
 s32 Gba_GetCashToMove(void) {
     return gGbaChannels[gGbaPortInUse].nCashToMove;
 }
 
 // Sets the cash to move (nCashToMove of the port in use). With no port in use (gGbaPortInUse -1) it
-// indexes gGbaChannels[-1]: it writes into TibExt.c's card state (its file name at 0x38).
+// indexes gGbaChannels[-1]: it writes into szFilename in SharedFileIOCallbacks.c's card
+// state.
 void Gba_SetCashToMove(s32 n) {
     gGbaChannels[gGbaPortInUse].nCashToMove = n;
 }
 
 // Zeroes the cash to move (nCashToMove of the port in use). With no port in use (gGbaPortInUse -1)
-// it indexes gGbaChannels[-1]: it writes into TibExt.c's card state.
+// it indexes gGbaChannels[-1]: it writes into SharedFileIOCallbacks.c's card state.
 static void Gba_ClearCashToMove(void) {
     gGbaChannels[gGbaPortInUse].nCashToMove = 0;
 }
 
 // The cash the GBA holds, as last read (uGbaCash of the port in use, request 0x70 or 0x90). With no
-// port in use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: TibExt.c's card state.
+// port in use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: SharedFileIOCallbacks.c's card state.
 s32 Gba_GetCashOnGba(void) {
     return gGbaChannels[gGbaPortInUse].uGbaCash;
 }
 
 // The GBA's value of the stat last sent (nGbaStat of the port in use, request 0xB0). With no port
-// in use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: TibExt.c's card state.
+// in use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: SharedFileIOCallbacks.c's card state.
 s32 Gba_GetGbaStat(void) {
     return gGbaChannels[gGbaPortInUse].nGbaStat;
 }

@@ -863,7 +863,7 @@ The fixes that come up most often. Each points to its full entry below.
   `if (gPlayers[nPlayer].nC38 <= 0) return gPlayers[nPlayer].nC38; return 1;`. Leaving the return
   out is undefined behaviour; `lint.py` reports it (`ub-missing-return`), and no unit has one.
 - **[verified] A lone `cmpwi` with no branch at the end of a void function is `if (nErr != 0) return;`.**
-  An empty `if (...) {}` is removed entirely. TibExt fn_80122834 68.8 -> 100.
+  An empty `if (...) {}` is removed entirely. SharedFileIOCallbacks SFIO_vFlushCallback 68.8 -> 100.
 - **[verified] A string copy that walks a copy of its destination returns the destination** (r3 untouched
   on every path): `char* f(dst, ...) { ...; return szDest; }` (EASBStorage fn_80128BF8 94.3 -> 100).
 - **[verified] A lone flag test before a non-void return is `if (flag) return X; return X;`** (the void
