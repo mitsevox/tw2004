@@ -219,7 +219,7 @@ void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n)
     f32 mView[4][4];
     Camera* pCamera;
     int i;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     SD_SRainSplashS* pSplash;
     int nFrame;
     int j;

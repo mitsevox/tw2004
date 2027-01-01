@@ -773,7 +773,7 @@ static f32 DynObj_GetBallPixels(int nPlayer) {
     Vec4 vTop;
     Vec4 vBottom;
     Camera* pCamera;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fRadius;
 
     pCamera = RC_spGetCurrentRenderCtx();

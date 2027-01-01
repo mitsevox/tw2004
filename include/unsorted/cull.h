@@ -1,7 +1,7 @@
 #ifndef UNSORTED_CULL_H
 #define UNSORTED_CULL_H
 
-// Types shared by the camera and visibility code. The render camera's lens is camera.h's CamLens.
+// Types shared by the camera and visibility code. The render camera's lens is camera.h's CA_SCamera.
 
 #include "camera.h"
 
@@ -23,7 +23,7 @@ typedef struct {
 // (RC_vSetRenderCtxTransformationMatrix).
 typedef struct Camera {
     f32  vClearColor[4];            // 0x000  what RC_ClearRenderCtxScreen fills the screen with
-    CamLens* pLens;                 // 0x010
+    CA_SCamera* pLens;              // 0x010
     VM_SViewport* pRect;            // 0x014  the part of the frame buffer it draws into
     FB_SFrameBuffer* pBuf;          // 0x018
     f32  mModelToWorld[4][4];       // 0x01C
@@ -87,6 +87,6 @@ int  LLObj_ClipSphere(Sphere* pSphere, Camera* pCamera, int eClipView);     // p
 int  LLObj_ClipObject(struct UObjMesh* pMesh, Camera* pCamera, int eClipView, f32 fScale);
 f32  RC_fGetRenderCtxNearZClip(Camera* spRenderCtx_p);
 f32  RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p);
-int  CA_GetCameraType(CamLens* pLens);      // 0: perspective, else flat
+int  CA_GetCameraType(CA_SCamera* pLens);   // 0: perspective, else flat
 
 #endif

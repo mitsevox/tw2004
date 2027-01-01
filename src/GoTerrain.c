@@ -318,7 +318,7 @@ static f32 GoTerrain_StrippedFn3(f32 x) {
 // field of view's tangent, then builds the lists and draws them pass by pass.
 static void Ter_RenderView(void* pHoleData, int nView) {
     int i;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 vToPin[4];
     f32 vDiff[4];
     f32 fDist;
@@ -1111,7 +1111,7 @@ static void Ter_DrawFarClipPatches(void) {
     u8 bAny;
     int nClip;
     Ter_PatchReference* pPatch;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fAC;
 
     bAny = 0;
@@ -2182,7 +2182,7 @@ UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList) {
 void Ter_RenderGrass(void) {
     int i;
     void* pHoleData = gTerRenderer.pCurrentHoleData;
-    CamLens* pLens = Camera_GetCurrentLens();
+    CA_SCamera* pLens = Camera_GetCurrentLens();
     f32 vDiff[4];
     f32 fDist;
     f32 fTan;

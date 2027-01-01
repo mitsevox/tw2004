@@ -552,7 +552,7 @@ static void Grass_DrawBuffers(void) {
     int i;
     GrassBuffer* pBuffer;
     s32 nBuffers;
-    CamLens* pLens = Camera_GetCurrentLens();
+    CA_SCamera* pLens = Camera_GetCurrentLens();
 
     nBuffers = gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList];
     LLMath_CopyVec(pLens->mViewToWorld[2], vDir);
@@ -671,7 +671,7 @@ static void Grass_BuildVisibleList(void) {
     int nZ;
     Sphere* pSphere;
     int nCull;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     GrassTile* pTile;
     s32 nOther;
     int nRadius;

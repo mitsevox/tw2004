@@ -138,7 +138,7 @@ typedef struct GrassManager {
     struct TNetwork*       apNetworks[10]; // 0x48  the grass networks
     void*        pCamera;       // 0x70  the grass's render camera, made from the three below
                                 //       (Grass_CreateTopCamera)
-    CamLens*     pLens;         // 0x74  a flat lens, 20 x 20
+    CA_SCamera*  pLens;         // 0x74  a flat lens, 20 x 20
     FB_SFrameBuffer* pFrameBuf; // 0x78  256 x 256
     VM_SViewport* pRect;        // 0x7C  its viewport
     GxTexture    unreadTexture; // 0x80  a 256 x 256 texture Grass_InitModule sets up; nothing draws with it

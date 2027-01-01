@@ -1,13 +1,13 @@
-// GoCamera.c: a render context's lens (CamLens): its projection (perspective or flat), near and far
+// GoCamera.c: a render context's lens (CA_SCamera): its projection (perspective or flat), near and far
 // clip, field of view, and where it stands and what it looks at, as a camera-to-world matrix
 // (mViewToWorld) and its inverse (mWorldToView), optionally with the world scaled around a point.
 
 #include "camera.h"
 #include "terrain.h"
 
-static void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]);
-static void CA_vSetCameraNearFarZ(CamLens* pLens, f32 fA8, f32 fAC);
-static void CA_vSetCameraNearZ(CamLens* pLens, f32 fA8);
+static void CA_vSetCameraViewToWorldMatrix(CA_SCamera* pLens, f32 (*pMtx)[4]);
+static void CA_vSetCameraNearFarZ(CA_SCamera* pLens, f32 fA8, f32 fAC);
+static void CA_vSetCameraNearZ(CA_SCamera* pLens, f32 fA8);
 static void Camera_Subtract3(f32* pA, f32* pB, f32* pOut);
 static void Camera_Invert3(f32* pA, f32* pOut);
 
@@ -21,19 +21,19 @@ void CA_vCloseOnce(void) {
 
 // Works out the lens's fFovScale from its field of view: tan(fov / 2) over tan(30 degrees), so 1 at the
 // default 60 degrees.
-void CA_vUpdateInternalFieldOfViewData(CamLens* pLens) {
+void CA_vUpdateInternalFieldOfViewData(CA_SCamera* pLens) {
     pLens->fFovScale = Math_Tan(0.5f * pLens->fFov) / 0.57735026f;
 }
 
 // A new lens (0xBC bytes) with CA_vSetDefaultCamera's settings.
-CamLens* CA_spCreateCamera(void) {
-    CamLens* pLens = Circular_MemAllocFunc(sizeof(CamLens), MEMTYPE_LOW, 16, "GoCamera.c", 152);
+CA_SCamera* CA_spCreateCamera(void) {
+    CA_SCamera* pLens = Circular_MemAllocFunc(sizeof(CA_SCamera), MEMTYPE_LOW, 16, "GoCamera.c", 152);
 
     CA_vSetDefaultCamera(pLens);
     return pLens;
 }
 
-void CA_vReleaseCamera(CamLens* pLens) {
+void CA_vReleaseCamera(CA_SCamera* pLens) {
     Circular_MemFreeFunc(pLens);
 }
 
@@ -41,7 +41,7 @@ void CA_vReleaseCamera(CamLens* pLens) {
 // 4096, 60 degrees and 20 (CA_vSetDefaultCamera's settings) right after
 // CA_vUpdateInternalFieldOfViewData's constants, before the 1.0 and 0.0
 // Camera_SetCameraPositionAndTarget uses first; its body is unknown, this one only reproduces the order.
-static void GoCamera_StrippedFn(CamLens* pLens) {
+static void GoCamera_StrippedFn(CA_SCamera* pLens) {
     CA_vSetCameraNearFarZ(pLens, 0.1f, 4096.0f);
     CA_vSetCameraFieldOfView(pLens, DEG(60.0f));
     CA_vSetCameraFlatSize(pLens, 20.0f, 20.0f);
@@ -49,7 +49,7 @@ static void GoCamera_StrippedFn(CamLens* pLens) {
 
 // Stands the lens at pPos looking at pTarget, level (its x axis flat) unless it looks almost
 // straight up or down, where it keeps the old x axis. A target closer than 0.1 keeps the old aim.
-void Camera_SetCameraPositionAndTarget(CamLens* pLens, f32* pPos, f32* pTarget) {
+void Camera_SetCameraPositionAndTarget(CA_SCamera* pLens, f32* pPos, f32* pTarget) {
     f32 vDir[4];
 
     CA_vSetDefaultScalingVectors(pLens);
@@ -75,7 +75,7 @@ void Camera_SetCameraPositionAndTarget(CamLens* pLens, f32* pPos, f32* pTarget) 
 
 // The same as Camera_SetCameraPositionAndTarget with the lens's x axis given (pSide, normalised
 // here).
-void Camera_SetCameraPositionAndTargetWithSideVector(CamLens* pLens, f32* pPos, f32* pTarget, f32* pSide) {
+void Camera_SetCameraPositionAndTargetWithSideVector(CA_SCamera* pLens, f32* pPos, f32* pTarget, f32* pSide) {
     f32 vDir[4];
 
     CA_vSetDefaultScalingVectors(pLens);
@@ -100,7 +100,7 @@ void Camera_SetCameraPositionAndTargetWithSideVector(CamLens* pLens, f32* pPos, 
 // Aims the lens like Camera_SetCameraPositionAndTarget, then scales the world by pScale around
 // pCenter: mWorldToView gets the scale, mViewToWorld its inverse (1 / pScale, kept in
 // aScalingVectors[0]).
-void Camera_SetCameraPositionAndTargetWithOffsetAndScale(CamLens* pLens, f32* pPos, f32* pTarget, f32* pCenter, f32* pScale) {
+void Camera_SetCameraPositionAndTargetWithOffsetAndScale(CA_SCamera* pLens, f32* pPos, f32* pTarget, f32* pCenter, f32* pScale) {
     f32 vDir[4];
     f32 mB[4][4];
     f32 mA[4][4];
@@ -167,7 +167,7 @@ void Camera_SetCameraPositionAndTargetWithOffsetAndScale(CamLens* pLens, f32* pP
 
 // A new lens's settings: a perspective camera, near clip 0.1 and far clip 4096, a 60-degree field
 // of view, the identity matrix, a 20 x 20 flat view.
-void CA_vSetDefaultCamera(CamLens* pLens) {
+void CA_vSetDefaultCamera(CA_SCamera* pLens) {
     CA_vSetCameraProjectionMode(pLens, 0);
     CA_vSetCameraNearFarZ(pLens, 0.1f, 4096.0f);
     CA_vSetCameraFieldOfView(pLens, DEG(60.0f));
@@ -175,13 +175,13 @@ void CA_vSetDefaultCamera(CamLens* pLens) {
     CA_vSetCameraFlatSize(pLens, 20.0f, 20.0f);
 }
 
-void CA_vSetCameraFlatSize(CamLens* pLens, f32 fB4, f32 fB8) {
+void CA_vSetCameraFlatSize(CA_SCamera* pLens, f32 fB4, f32 fB8) {
     pLens->fFlatWidth = fB4;
     pLens->fFlatHeight = fB8;
 }
 
 // Sets the lens's camera-to-world matrix (pMtx, or the identity when NULL) and its inverse.
-static void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]) {
+static void CA_vSetCameraViewToWorldMatrix(CA_SCamera* pLens, f32 (*pMtx)[4]) {
     if (pMtx == NULL) {
         LLMath_IdentifyMat(pLens->mViewToWorld);
         LLMath_IdentifyMat(pLens->mWorldToView);
@@ -192,17 +192,17 @@ static void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]) {
     CA_vSetDefaultScalingVectors(pLens);
 }
 
-static void CA_vSetCameraNearFarZ(CamLens* pLens, f32 fA8, f32 fAC) {
+static void CA_vSetCameraNearFarZ(CA_SCamera* pLens, f32 fA8, f32 fAC) {
     CA_vSetCameraNearZ(pLens, fA8);
     Camera_SetLensFarClip((u8*)pLens, fAC);
 }
 
-static void CA_vSetCameraNearZ(CamLens* pLens, f32 fA8) {
+static void CA_vSetCameraNearZ(CA_SCamera* pLens, f32 fA8) {
     pLens->fNearZ = fA8;
 }
 
 // 0: a perspective lens; anything else: flat (fFlatWidth x fFlatHeight).
-void CA_vSetCameraProjectionMode(CamLens* pLens, s32 nType) {
+void CA_vSetCameraProjectionMode(CA_SCamera* pLens, s32 nType) {
     pLens->nType = nType;
 }
 

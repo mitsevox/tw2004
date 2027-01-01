@@ -13,7 +13,7 @@ static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ);
 static void fn_800B2470(void);
 static void fn_800B281C(void);
 static void fn_800B3460(f32* pA, f32* pB, f32* pOut);
-static void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]);
+static void fn_800B3484(CA_SCamera* pLens, f32 (*pMtx)[4]);
 
 Shadow gShadow;
 
@@ -585,7 +585,7 @@ static asm void fn_800B3460(register f32* pA, register f32* pB, register f32* pO
 
 // Give a lens its world-to-camera matrix pMtx (mWorldToView) and the inverse (mViewToWorld); NULL
 // resets both to the identity.
-static void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]) {
+static void fn_800B3484(CA_SCamera* pLens, f32 (*pMtx)[4]) {
     if (pMtx == NULL) {
         LLMath_IdentifyMat(pLens->mViewToWorld);
         LLMath_IdentifyMat(pLens->mWorldToView);

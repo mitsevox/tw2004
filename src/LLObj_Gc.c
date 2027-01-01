@@ -488,11 +488,11 @@ f32 RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p) {
     return spRenderCtx_p->fFarZ;
 }
 
-CamLens* RC_spGetRenderCtxCamera(Camera* spRenderCtx_p) {
+CA_SCamera* RC_spGetRenderCtxCamera(Camera* spRenderCtx_p) {
     return spRenderCtx_p->pLens;
 }
 
-int CA_GetCameraType(CamLens* pLens) {
+int CA_GetCameraType(CA_SCamera* pLens) {
     return pLens->nType;
 }
 

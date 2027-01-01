@@ -25,7 +25,7 @@ extern TexEntry*  gpUIObjBoostTexture; // } "toball", both
 extern TexEntry*  gpUIObjBaseTexture; // }
 extern f32        gUIObjBoostRingSize[8];
 extern TObject*   gpUIObjModel; // made from the 'TEO ' object 10003
-extern CamLens*   gpUIObjLens; // the objects' lens (CA_spCreateCamera)
+extern CA_SCamera*   gpUIObjLens; // the objects' lens (CA_spCreateCamera)
 extern LightGroup gUIObjLights; // their lights
 extern f32        gUIObjLightRed; // } the light's colour (red, green, blue: UI_Obj_DrawSpinModel)
 extern f32        gUIObjLightGreen; // }   0.05

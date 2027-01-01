@@ -35,7 +35,7 @@
 
 // The render context for what covers the whole screen, whatever views are open, and its three parts:
 // made when a game type starts, released when it ends (the start-up screens leave the camera).
-static CamLens*         gpGOCamera;
+static CA_SCamera*      gpGOCamera;
 static FB_SFrameBuffer* gpGOFrameBuffer;
 static VM_SViewport*    gpGOViewport;
 static void*            gpGORenderCtx;

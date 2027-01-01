@@ -22,7 +22,7 @@ static f32  VM_fGetViewportOneOverWidthRatio(VM_SViewport* spViewport_p);
 static f32  FB_fGetFrameBufferOneOverHeightRatio(FB_SFrameBuffer* spFrameBuffer_p);
 static f32  VM_fGetFrameBufferHeightOverWidth(FB_SFrameBuffer* spFrameBuffer_p);
 static f32  FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p);
-static f32  CA_fGetCameraNearZ(CamLens* spCamera_p);
+static f32  CA_fGetCameraNearZ(CA_SCamera* spCamera_p);
 
 // The focal length, in pixels, of a view 640 pixels wide with a 60-degree field of view. A lens's near
 // clip distance is given for this one; a longer lens moves it away in proportion.
@@ -44,7 +44,7 @@ void RC_vCloseModule(void) {
 
 // Makes a render context with no model matrix and the default clear color, its screen matrices worked
 // out.
-void* RC_spCreateRenderCtx(CamLens* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,
+void* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,
                            VM_SViewport* spViewport_p) {
     Camera* spRenderCtx;
 
@@ -120,7 +120,7 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
 // Works out everything that depends on the lens, the viewport and the frame buffer: the focal length,
 // the clip distances, the slopes of the view's sides for culling, and the projection matrices.
 static void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* spRenderCtx_p) {
-    CamLens* spCamera;
+    CA_SCamera* spCamera;
     VM_SViewport* spViewport;
     FB_SFrameBuffer* spFrameBuffer;
     f32 fAspectRatio;
@@ -257,7 +257,7 @@ void RC_vSetRenderCtxFrameBuffer(Camera* spRenderCtx_p, FB_SFrameBuffer* spFrame
     spRenderCtx_p->pBuf = spFrameBuffer_p;
 }
 
-void RC_vSetRenderCtxCamera(Camera* spRenderCtx_p, CamLens* spCamera_p) {
+void RC_vSetRenderCtxCamera(Camera* spRenderCtx_p, CA_SCamera* spCamera_p) {
     spRenderCtx_p->pLens = spCamera_p;
 }
 
@@ -420,15 +420,15 @@ void RenderView_SetUseCurrentMatrices(int bUseCurrent) {
     gpRenderView->bUseCurrentMatrices = bUseCurrent;
 }
 
-f32 CA_fGetCameraFarZ(CamLens* spCamera_p) {
+f32 CA_fGetCameraFarZ(CA_SCamera* spCamera_p) {
     return spCamera_p->fFarZ;
 }
 
-static f32 CA_fGetCameraNearZ(CamLens* spCamera_p) {
+static f32 CA_fGetCameraNearZ(CA_SCamera* spCamera_p) {
     return spCamera_p->fNearZ;
 }
 
-f32 CA_fGetCameraFieldOfView(CamLens* spCamera_p) {
+f32 CA_fGetCameraFieldOfView(CA_SCamera* spCamera_p) {
     return spCamera_p->fFov;
 }
 

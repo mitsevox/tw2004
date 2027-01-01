@@ -416,7 +416,7 @@ void GR_DrawGreenGrid(int nView) {
     s32 nViewCopy;
     DynRenderDrawIn draw;
     DynRenderFill desc;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fAC;
     int nPlayer;
     s8 nState;

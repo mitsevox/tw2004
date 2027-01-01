@@ -8,7 +8,7 @@
 #include "engine.h"
 
 // A render camera's lens: what RC_spGetRenderCtxCamera returns, the pointer at the render camera's +0x10.
-typedef struct CamLens {
+typedef struct CA_SCamera {
     s32  nType;                 // 0x00  0: a perspective camera, else flat (LLObj_Gc.c)
     f32  mViewToWorld[4][4];    // 0x04  camera to world space (shadow.c fn_800B3484 hands it on as a
                                 //       matrix): [2] is the view direction (GoLightFogEnv.c
@@ -36,10 +36,10 @@ typedef struct CamLens {
                                 //       culls against them; 20 x 20 from CA_vSetDefaultCamera
                                 //       (CA_vSetCameraFlatSize sets them; GoGrass.c's top-down grass camera
                                 //       sets 20 x 20 too)
-} CamLens;
+} CA_SCamera;
 
-f32 CA_fGetCameraFieldOfView(CamLens* pLens);        // GoRenderCtx_Gc.c: the lens's field of view
-f32 CA_fGetCameraFarZ(CamLens* pLens);               // GoRenderCtx_Gc.c: its far clip distance
+f32 CA_fGetCameraFieldOfView(CA_SCamera* pLens);     // GoRenderCtx_Gc.c: the lens's field of view
+f32 CA_fGetCameraFarZ(CA_SCamera* pLens);            // GoRenderCtx_Gc.c: its far clip distance
 
 // How the camera script moves into a shot (CamShot.nInterpType, the script's nInterpType;
 // CamScript_RunScript).
@@ -1100,8 +1100,8 @@ void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
 // GoRenderCtx_Gc.c: gives the camera the model matrix pMtx (NULL: the identity).
 void   RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]);
 struct Camera;                          // unsorted/cull.h
-void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CamLens* pLens);   // GoRenderCtx_Gc.c
-CamLens* RC_spGetRenderCtxCamera(struct Camera* pCamera);                // LLObj_Gc.c
+void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CA_SCamera* pLens); // GoRenderCtx_Gc.c
+CA_SCamera* RC_spGetRenderCtxCamera(struct Camera* pCamera);             // LLObj_Gc.c
 // GoRenderCtx_Gc.c: draw with the render camera's viewport and clip distances.
 void   RC_ApplyRenderCtxToRenderState(struct Camera* pCamera);
 // RC_ClearRenderCtxScreen's uFlags.
@@ -1203,12 +1203,12 @@ u8       CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckP
                                    f32* pfGround, u8* pbRaised, f32 fClearance);
 u8       CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot,
                                                      CameraScriptSettings_t* pScript);
-void     CA_vSetCameraFieldOfView(CamLens* pLens, f32 fFov);   // sets the lens's field of view
+void     CA_vSetCameraFieldOfView(CA_SCamera* pLens, f32 fFov); // sets the lens's field of view
 u8       CamScript_DoesScriptTrackBall(CamShot* pShot);             // the shot's nLookAtKind is 0, 13..15 or
                                                                     // 23
 
 // GoCamera.c: works out the lens's fFovScale from its field of view.
-void     CA_vUpdateInternalFieldOfViewData(CamLens* pLens);
+void     CA_vUpdateInternalFieldOfViewData(CA_SCamera* pLens);
 
 // ---- the camera paths' maths (CamUtils.c) -----------------------------------------------------
 
@@ -1438,24 +1438,24 @@ f32              FB_fGetFrameBufferOffsetX(FB_SFrameBuffer* spFrameBuffer_p);
 
 void     CA_vInitOnce(void);                          // once-only set-up (empty)
 void     CA_vCloseOnce(void);                         // once-only close (empty)
-CamLens* CA_spCreateCamera(void);                     // a new lens
-void     CA_vReleaseCamera(CamLens* pLens);           // free it
-void     Camera_SetCameraPositionAndTarget(CamLens* pLens, f32* pPos, f32* pTarget); // aims the lens from
+CA_SCamera* CA_spCreateCamera(void);                  // a new lens
+void     CA_vReleaseCamera(CA_SCamera* pLens);        // free it
+void     Camera_SetCameraPositionAndTarget(CA_SCamera* pLens, f32* pPos, f32* pTarget); // aims the lens from
                                                                                      // pPos at pTarget
 // The same with the lens's side vector given.
-void     Camera_SetCameraPositionAndTargetWithSideVector(CamLens* pLens, f32* pPos, f32* pTarget,
+void     Camera_SetCameraPositionAndTargetWithSideVector(CA_SCamera* pLens, f32* pPos, f32* pTarget,
                                                          f32* pSide);
 // The same, then the world scaled by pScale around pCenter.
-void     Camera_SetCameraPositionAndTargetWithOffsetAndScale(CamLens* pLens, f32* pPos, f32* pTarget,
+void     Camera_SetCameraPositionAndTargetWithOffsetAndScale(CA_SCamera* pLens, f32* pPos, f32* pTarget,
                                                              f32* pCenter, f32* pScale);
-void     CA_vSetDefaultCamera(CamLens* pLens);
-void     CA_vSetCameraFlatSize(CamLens* pLens, f32 fB4, f32 fB8); // sets fFlatWidth, fFlatHeight
-void     CA_vSetCameraProjectionMode(CamLens* pLens, s32 nType);  // sets nType
+void     CA_vSetDefaultCamera(CA_SCamera* pLens);
+void     CA_vSetCameraFlatSize(CA_SCamera* pLens, f32 fB4, f32 fB8); // sets fFlatWidth, fFlatHeight
+void     CA_vSetCameraProjectionMode(CA_SCamera* pLens, s32 nType); // sets nType
 void     VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeightRatio); // shadow.c
-CamLens* Camera_GetCurrentLens(void);                     // char.c
+CA_SCamera* Camera_GetCurrentLens(void);                  // char.c
 
 // GoRenderCtx_Gc.c: a render camera made from a lens, a frame buffer and a viewport.
-void*    RC_spCreateRenderCtx(CamLens* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
+void*    RC_spCreateRenderCtx(CA_SCamera* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
 void     RC_vInitModule(void);                           // no current render context
 void     RC_vCloseModule(void);                          // nothing to close
 void     RC_vReleaseRenderCtx(void* pCamera);            // free it
@@ -1482,7 +1482,7 @@ void             ViewController_RestoreViewportRect(int iViewControllerID);
 FB_SFrameBuffer* RC_spGetCurrentRenderCtxFrameBuffer(void);     // the current render context's one
 void             VM_vSetViewportRect(VM_SViewport* spViewport_p, f32 fLeft_p, f32 fTop_p, f32 fWidth_p,
                                      f32 fHeight_p);            // fractions of the frame buffer
-void             CA_vSetDefaultScalingVectors(CamLens* spCamera_p);             // no scaling
+void             CA_vSetDefaultScalingVectors(CA_SCamera* spCamera_p);          // no scaling
 u8               CameraController_IsFlybyDone(View* pCameraController);
 f32*             CameraController_GetCameraLookPoint(View* pCameraController);  // View.vLookPoint
 f32*             CameraController_GetCameraOrigin(View* pCameraController);     // View.vOrigin

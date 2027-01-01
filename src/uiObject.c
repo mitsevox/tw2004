@@ -19,7 +19,7 @@ f32        gUIObjBoostRingSize[8];      // per boost level: its ring's size now
 LightGroup gUIObjLights;                // the spin model's one ambient light
 
 TObject*   gpUIObjModel;                // the spin model (TEO_SPIN_BALL)
-CamLens*   gpUIObjLens;                 // the display's own camera
+CA_SCamera*   gpUIObjLens;              // the display's own camera
 TexEntry*  gpUIObjBaseTexture;          // } "toball": the base quad
 TexEntry*  gpUIObjBoostTexture;         // } "toball" again: the quad grown by the boost level
 TexEntry*  gpUIObjRingTexture;          // "ring": the boost rings
@@ -27,7 +27,7 @@ TexBank*   gpUIObjTexBank;              // the bank of the three textures
 f32        gUIObjLightRed;              // the light's red (0: nothing writes it)
 
 static void UI_Obj_InitForRender(void);
-static void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens);
+static void UI_Obj_SetCurrentRenderCtxLens(CA_SCamera* pLens);
 static void UI_Obj_DrawSpinModel(void);
 static void UI_Obj_DrawMesh(UObjMesh* pMesh);
 
@@ -149,7 +149,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
         {0.0f, 1.0f, 1.0f, 1.0f},
     };
     f32 aRect[2][4];
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fSpinY;
     f32 fSpinX;
     f32 fY;
@@ -384,7 +384,7 @@ static void UI_Obj_DrawSpinModel(void) {
 }
 
 // Make pLens the current render context's lens (GoRenderCtx_Gc.c RC_vSetRenderCtxCamera).
-static void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens) {
+static void UI_Obj_SetCurrentRenderCtxLens(CA_SCamera* pLens) {
     RC_vSetRenderCtxCamera(*gppCurrentRenderCtx, pLens);
 }
 

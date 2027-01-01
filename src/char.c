@@ -3558,12 +3558,12 @@ static asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* p
 
 // The lens's field-of-view scale, tan(fov / 2) / tan(30 degrees) (GoCamera.c): 1 for a 60-degree
 // lens, smaller when zoomed in. Visibility and camera distances are scaled by it.
-f32 Camera_GetLensFovScale(CamLens* pLens) {
+f32 Camera_GetLensFovScale(CA_SCamera* pLens) {
     return pLens->fFovScale;
 }
 
 // The current render camera's lens.
-CamLens* Camera_GetCurrentLens(void) {
+CA_SCamera* Camera_GetCurrentLens(void) {
     return RC_spGetRenderCtxCamera(*gppCurrentRenderCtx);
 }
 
