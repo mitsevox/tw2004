@@ -177,7 +177,7 @@ void fn_800106B8(u8 b) {
     lbl_80280DD8->bUseReferenceIDs = b;
 }
 
-TexBank* fn_800106C4(int nSlot) {
+TexBank* TG_spGetTextureGroup(int nSlot) {
     return lbl_80280DD8->pSlots[nSlot].pBank;
 }
 
@@ -213,8 +213,10 @@ static int fn_80010760(u32 uId, int nAfter) {
     return -1;
 }
 
-int fn_800107C0(TStreamData* pObject, TexBank* pBank, int n) {
-    return TG_iAddTextureGroup(TX_spDownloadData(pObject, pBank, n));
+// Loads the texture bank in a stream object into a slot; returns the slot.
+int TG_iAddTextureGroupFromStreamData(TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
+                                      int iVRAMOffset_p) {
+    return TG_iAddTextureGroup(TX_spDownloadData(xpStreamData_p, pTextureGroupSrc, iVRAMOffset_p));
 }
 
 TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* pBank, int nTex) {

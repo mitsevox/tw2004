@@ -4816,12 +4816,12 @@ static void GM_vSetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 311: whether EA Trax track pArgs[1] is on in music row pArgs[0]
-// (gSession.options.abTrackOn), and the track's two lines of text: the strings pArgs[2] and
-// pArgs[3] are pointed at its szArtist and its song name (uiEATrax.c's gEATraxSongs).
+// (gSession.options.abTrackOn), and the track's names: the strings pArgs[2] and pArgs[3] are pointed
+// at its artist and title (gEATraxSongs).
 static void GM_vGetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i];
     ((MsgString*)pArgs[2].p)->pStr = gEATraxSongs[pArgs[1].i].szArtist;
-    ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szSong;
+    ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szTitle;
 }
 
 // Front-end message 315: picks player slot pArgs[0] as the one whose saved custom round the menus

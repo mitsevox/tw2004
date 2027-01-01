@@ -10,6 +10,7 @@
 #include "camera.h"
 #include "character.h"
 #include "ball.h"
+#include "trax.h"
 
 // ---- attributes -----------------------------------------------------------------------------
 
@@ -489,7 +490,7 @@ typedef struct GameOptions {
                                 //       [7] (0xEA3) the swing trail (Swing.c)
     u8   bBoostEnabled;         // 0x2C  (gSession + 0xEA4)
     u8   bSpinEnabled;          // 0x2D  (gSession + 0xEA5)
-    u8   abTrackOn[4][19];      // 0x2E  per music row, per EA Trax track: it is played
+    u8   abTrackOn[4][TRAX_NUM_TRACKS];  // 0x2E  per music row, per EA Trax track: it is played
                                 //       (StartBackgroundMusic; front-end messages 310, 311)
     u8   abRowOn[4];            // 0x7A  per music row: it is on (Gaud_SetStreamingContext picks
                                 //       the row by game mode)

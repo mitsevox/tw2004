@@ -401,7 +401,7 @@ static void LLVideo_SetupRender(void) {
     gpVideoSlots->nSavedAddMode = FO_eGetCurrentAddMode();
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
     fn_80012B2C(1.0f, 1.0f);
-    FO_vSetCurrentColor(10);
+    FO_vSetCurrentColor(FO_COLOR_GRAY);
 }
 
 // Puts the renderer back after a movie (undoes LLVideo_SetupRender): the saved font add mode, depth

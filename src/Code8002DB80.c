@@ -540,7 +540,7 @@ void Options_SetDefaults(GameOptions* pOpt) {
     pOpt->bEATraxOption = 0;
     pOpt->nEATraxOption = 1;
     for (i = 0; i < 4; i++) {
-        for (j = 0; j < 19; j++) {
+        for (j = 0; j < TRAX_NUM_TRACKS; j++) {
             pOpt->abTrackOn[i][j] = 1;
         }
     }
@@ -552,7 +552,7 @@ void Options_SetDefaults(GameOptions* pOpt) {
     fn_8002EBA4((u8*)pOpt, 1);
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < 4; i++) {
-            for (j = 0; j < 19; j++) {
+            for (j = 0; j < TRAX_NUM_TRACKS; j++) {
                 pOpt->abTrackOn[i][j] = 0;
             }
         }

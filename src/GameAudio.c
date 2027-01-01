@@ -426,20 +426,20 @@ void Gaud_SetStreamingContext(void) {
     gGameAudioStreamContext = nState;
 }
 
-// Steps to the next track switched on in the options' row lbl_8028142C (19 tracks) and plays it.
+// Steps to the next track switched on in the options' row lbl_8028142C and plays it.
 static void StartBackgroundMusic(void) {
     u8 i;
     int nCount = 0;
 
     if (gGameAudioStreamContext == 1) {
         // fake match: counts the tracks switched on, which nothing reads
-        for (i = 0; i < 19; i++) {
+        for (i = 0; i < TRAX_NUM_TRACKS; i++) {
             if (gSession.options.abTrackOn[lbl_8028142C][i]) {
                 nCount++;
             }
         }
-        for (i = 0; i < 19; i++) {
-            if (++lbl_8028142D >= 19) {
+        for (i = 0; i < TRAX_NUM_TRACKS; i++) {
+            if (++lbl_8028142D >= TRAX_NUM_TRACKS) {
                 lbl_8028142D = 0;
             }
             if (gSession.options.abTrackOn[lbl_8028142C][lbl_8028142D]) {

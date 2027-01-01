@@ -371,8 +371,8 @@ void UI_InitLoadingBarTilePos(void) {
 // take its first texture, unless the session has flag 4.
 void UI_LoadLoadingBarTexture(void) {
     if (gSession.uFlags & 4) return;
-    gUILoadingBarBankSlot = fn_800107C0(gpFEtmLoadingBarObject, NULL, 0);
-    gpUILoadingBarBank = fn_800106C4(gUILoadingBarBankSlot);
+    gUILoadingBarBankSlot = TG_iAddTextureGroupFromStreamData(gpFEtmLoadingBarObject, NULL, 0);
+    gpUILoadingBarBank = TG_spGetTextureGroup(gUILoadingBarBankSlot);
     gpUILoadingBarTexture = UI_GetTexBankFirstTexture(gpUILoadingBarBank);
 }
 

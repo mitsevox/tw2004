@@ -67,7 +67,7 @@ static void UIText_Draw(UIText* pText) {
     vPos.y = 448.0f * (pText->vPosition[1] / 448.0f);
     vPos.z = 1.0f;
     vPos.w = 1.0f;
-    fn_80012B9C(t.fScaleX, t.fScaleY);
+    FO_vSetCurrentScaleFactor(t.fScaleX, t.fScaleY);
     fn_80012B6C(m[2][2]);
     UIText_SetFontAngle(-t.fAngle);
     UIText_SetFontAlignPoint(t.fPivotX / 512.0f, t.fPivotY / 448.0f);
