@@ -180,7 +180,7 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
                 gPlayers[PlayerID].totalMoney += gTargetShotPoints;
                 GameMsg_Send5Ints(0x33, gTargetShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTargetShotPoints = 0;
-                if ((s8)gPlayers[PlayerID].allTargetsHit == 0) {
+                if (gPlayers[PlayerID].allTargetsHit == 0) {
                     gPlayers[PlayerID].allTargetsHit = 1;
                     if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                         commentID = 0x2B;

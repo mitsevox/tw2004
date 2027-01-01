@@ -408,9 +408,9 @@ typedef struct Player {
     s32  holeCollisions[18];    // 0xD70  scoring landings per hole; modes 16 and 17 count only those paid
                                 //        the prize for hitting every target
     s32  currentshotcash;       // 0xDB8  mode 12: this shot's points (points x hits x multiplier)
-    s32  shotmultiplier;        // 0xDBC  the shot's multiplier: 1, 2, 3 or 5 by chance in the
-                                //        target games; in mode 12 the best the shot has landed
-                                //        on, from the prize table
+    s32  shotmultiplier;        // 0xDBC  the shot's multiplier: 2, 3 or 5 by chance in modes
+                                //        13 and 16, else 1; in mode 12 the best the shot has
+                                //        landed on, from the prize table
     s32  ballsHit;              // 0xDC0  shots taken (modes 13, 14 and 15), or balls left (modes 16 and 17)
     s32  bonusBallsHit;         // 0xDC4  shots taken with a multiplier (modes 13 and 16)
     s32  ballsEarned;           // 0xDC8  mode 17: extra balls earned
@@ -420,7 +420,8 @@ typedef struct Player {
     s32  totalMoney;            // 0xDD8  the score, in money, never below 0; a challenge medal can ask for
                                 //        so much (PlayNowMode.c)
     s32  longestDrive;          // 0xDDC  modes 13 and 16: the longest drive
-    s32  bullsEyes;             // 0xDE0  hits on a target's center (SURFACE_TARGET*_BULLSEYE)
+    s32  bullsEyes;             // 0xDE0  hits on a target's center (SURFACE_TARGET*_BULLSEYE; not
+                                //        counted in mode 15)
     s32  greensHit[SKILLZONE_MAX_TARGETS];  // 0xDE4  hits per target
     s8   currentCup;            // 0xE84  the target the player aims at (GameModeSkillZoneBase_SetCup)
     u8   unkE85[3];
@@ -431,7 +432,7 @@ typedef struct Player {
     s32  lastbonuscounter;      // 0xE98  shots in a row without a multiplier
     s8   currentGreenIndex;     // 0xE9C  mode 17: the next target to hit, in order
     s8   timerOut;              // 0xE9D  mode 13: the player's time has run out
-    u8   allTargetsHit;         // 0xE9E  the prize for hitting every target has been paid
+    s8   allTargetsHit;         // 0xE9E  the prize for hitting every target has been paid
     u8   unkE9F;
     // The long-drive contests (modes 22 and 26): kept by GameMode22_ScoreShot and
     // GameMode26_ScoreShot, cleared (all but vBestDrivePos) by their ClearPlayerStats, read by the
@@ -870,10 +871,10 @@ typedef struct GameState {
     void (*pfnHitBall)(int nPlayer);    // 0x260  the ball was hit (EVENT_HitBall)
     u8   (*pfnPickPrevTarget)(int nPlayer); // 0x264  "aim at the pin?" for a re-plan; the target
                                 //        modes pick the previous target
-    void (*pfnCollisionActor)(int nPlayer, int nId);    // 0x268  the ball hit the world object
+    void (*pfnCollisionActor)(int PlayerID, int actorID);   // 0x268  the ball hit the world object
                                 //        with this actor id (event.c)
-    s32  (*pfnGreenType)(int nPlayer, int nTarget); // 0x26C  which marker model a target shows
-                                //        (GoDynObj.c)
+    s32  (*pfnGreenType)(int PlayerID, int nGreenIndex);    // 0x26C  which marker model a target
+                                //        shows (GoDynObj.c)
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at 10 strokes
