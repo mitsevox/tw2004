@@ -863,7 +863,7 @@ int FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(s16 nPart, i
         }
     }
     // Both ways end the same.
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_E3_DEMO) {
         return -1;
     }
     return -1;

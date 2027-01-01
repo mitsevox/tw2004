@@ -1057,7 +1057,7 @@ void GM_SetupCustomHoleSelection(void);
 int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
 f32  GM_GetBonusProgress(SaveProfile* pProfile);
 
-// BootCourse.c
+// Demo.c
 void DEMO_Start(void);
 void DEMO_ResetE3DemoTiming(void);
 u8   DEMO_IsE3DemoTimedOut(void);

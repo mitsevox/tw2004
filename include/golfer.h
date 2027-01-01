@@ -546,13 +546,15 @@ typedef enum GAME_MODE_e {
     GAMESTATE_QUIT = 13         // leaves the loop
 } GAME_MODE_e;
 
+// Session.uFlags: the E3 show demo. Play stops after two minutes without a button press (a demo round:
+// after two minutes, or at any button); a round that ran out of time is followed by a demo round
+// (DEMO_Start, with one CPU golfer). Every attribute is 105, with no earnings, clear weather and no
+// caddie tips. No code sets it. Many tests want 0x8000 with it.
+#define SESSION_E3_DEMO 0x4000
+
 typedef struct Session {
-    u32  uFlags;                // 0x000  bit 1: use the alternate attribute block everywhere;
-                                //        bit 9: every club in the bag; 0x4000 the demo set-up
-                                //        (GoEntry.c starts DEMO_Start with it): one player on
-                                //        controller 9, every attribute 105, no earnings, clear
-                                //        weather (Weather_StartForHole), caddie tips off; many tests want
-                                //        0x8000 with it
+    u32  uFlags;                // 0x000  SESSION_E3_DEMO; bit 1: use the alternate attribute block
+                                //        everywhere; bit 9: every club in the bag
     s32  nGameType;             // 0x004  the game's outer state (GAME_MODE_e)
     u8   bDemo;                 // 0x008  the game the menus start is the demo (set by
                                 //        FE_MessageTable.c GM_vStartDemo; DEMO_Start runs as the

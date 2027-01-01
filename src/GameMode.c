@@ -621,7 +621,7 @@ u8 GM_PlayerTakeMulligan(int nPlayer) {
 // the time.
 int GM_DoPreshotAnimation(int nPlayer) {
     f32 v[4];
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) {
         return gPlayers[nPlayer].ball.nLie == 0;
     }
     if (gpGame->nPreShotAnimationsMode == GM_ANIMS_OFF) {
@@ -730,7 +730,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
             return 0;
         }
     }
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) {
         if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e || gPlayers[nPlayer].ball.nStartSurface == 16 ||
             nResult == 2 || nResult == 1) {
             return 1;
@@ -1097,7 +1097,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 // animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a scripted answer
 // in uFlags bit 1 (with bit 0); otherwise one time in 10 two or more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) {
         return 0;
     }
     if (!GM_IsValidPostShotGameType()) {

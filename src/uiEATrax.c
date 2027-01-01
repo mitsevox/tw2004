@@ -88,7 +88,7 @@ void UI_EATraxDraw(void) {
     TexBank* pBank;
     TexEntry* pTex;
 
-    if (gUIState.bFadeToBlack || (gSession.uFlags & 0x4000)) {
+    if (gUIState.bFadeToBlack || (gSession.uFlags & SESSION_E3_DEMO)) {
         return;
     }
     if (gEATraxDisplay.bShow && gEATraxDisplay.nFrames < 240) {

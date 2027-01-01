@@ -3,7 +3,6 @@ AnimStream.c	open
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
-BootCourse.c	open		
 CaddieTips.c	open		
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	open		
@@ -25,6 +24,7 @@ Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
 Common/TagFile/TagFile.c	open		
 CourseInfo.c	done	1e497408	claude-review
+Demo.c	open		
 DepthField.c	open		
 DiscCheck.c	open		
 DiscError.c	open		

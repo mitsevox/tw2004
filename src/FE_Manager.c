@@ -257,7 +257,7 @@ void FE_PlayLadderMovie(void) {
 // button skips it (FE_IsMovieSkipPressed).
 void FE_PlayIntroMovies(void) {
     char szPath[64];
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_E3_DEMO)) {
         FE_MakeMoviePath("intro", szPath);
         LLVideo_PlayFile(szPath, FE_IsMovieSkipPressed, 0, 0);
     }
@@ -594,7 +594,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
     s16 n;
     u8 bLocked;
     int i;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_E3_DEMO) {
         return 0;
     }
     nKind = FE_CrAP_GetPartGMLockIDByAssetNum(nAsset);
@@ -1220,13 +1220,13 @@ int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 n
     int nPick;
     FE_CrAP_GetNumEntriesInCrAPDB();
     if ((int)(Misc_RandFunc(RANDOM_GAME) % 100) + 1 <= nChance) {
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_E3_DEMO) {
             FE_CrAP_TurnOnPart(nPart, b, 0);
             return 0;
         }
         return -1;
     }
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_E3_DEMO) {
         nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, b);
         if (nCount != 0) {
             nPick = Misc_RandFunc(RANDOM_GAME) % nCount;

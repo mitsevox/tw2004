@@ -913,7 +913,7 @@ u8 Gimme_Allowed(int nPlayer) {
     if (!gSession.options.bGimmes) return 0;
     if (gSession.nSplitScreen) return 0;
     if (gSession.bReplay) return 0;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) return 0;
+    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) return 0;
     if (!gpGame->bGimmesAllowed) return 0;
     if (gpGame->pfnHoleFinished(nPlayer, 1)) return 0;
     if (GameAnalysis_GetCurrentDistanceToPin(nPlayer) > 0.5f) return 0;

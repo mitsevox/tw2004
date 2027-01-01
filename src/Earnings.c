@@ -691,7 +691,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_E3_DEMO) return;
     if (Player_IsCPU(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Lessons_IsRunning()) return;
@@ -864,7 +864,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_E3_DEMO) return;
     if (Player_IsCPU(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()) return;
@@ -1043,7 +1043,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_E3_DEMO) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
 
@@ -1761,7 +1761,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     int nResult;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_E3_DEMO) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
@@ -1818,7 +1818,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     int nResult;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_E3_DEMO) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
@@ -1872,7 +1872,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     int nPutts;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_E3_DEMO) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;

@@ -217,7 +217,7 @@ void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
     int nChoice = pArgs[2].i;
 
     if (nChoice < 0 || nChoice >= nChoices) {
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_E3_DEMO) {
             strcpy(((MsgString*)pArgs[3].p)->pStr, "Coming Soon");
         } else {
             strcpy(((MsgString*)pArgs[3].p)->pStr, "No Entry Found");
@@ -406,7 +406,7 @@ void GM_vIsCrAPItemLocked(MsgArg* pArgs, MsgArg* pResult) {
     int nEntry = pArgs[1].i;
     int nChoice = pArgs[2].i;
 
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_E3_DEMO) {
         pResult->i = 0;
     } else {
         pResult->i = FE_CrAP_IsItemLocked(

@@ -422,7 +422,7 @@ static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     pProfile->createdGolfer.uBagMask = 0x02A7FC44;
     for (i = 0; i < NUM_ATTRS; i++) {
         pProfile->createdGolfer.attr[i] = 10;
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_E3_DEMO) {
             pProfile->createdGolfer.attr[i] = 105;
         }
     }

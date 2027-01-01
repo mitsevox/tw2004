@@ -71,7 +71,7 @@ void fn_8006AAB4(int nPlayer, int nResult) {
     gPlayerEmotions[nPlayer].nPredictedType = gPlayerEmotions[nPlayer].nEmotionType;
     gPlayerEmotions[nPlayer].nPredictedStrength = gPlayerEmotions[nPlayer].nEmotionStrength;
 
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)
+    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)
             && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) {
         gPlayerEmotions[nPlayer].nAnimationType = 2;
         gPlayerEmotions[nPlayer].nPredictedAnimationType = 2;

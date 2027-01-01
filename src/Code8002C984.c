@@ -220,7 +220,8 @@ int AI_ClubForShot(int nPlayer, int nKind, u8 bUnderOnly, f32 fDist) {
     int     c;
     f32     fBest;
     f32     fRatio;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000) && gPlayers[nPlayer].ball.nLie == 0) {
+    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000) &&
+        gPlayers[nPlayer].ball.nLie == 0) {
         return 2;
     }
     nClub = Lessons_GetClub(nPlayer);

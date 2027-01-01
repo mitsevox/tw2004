@@ -203,7 +203,7 @@ static inline int GE_CurrentTarget(int nPlayer) {
 // gSession.bDemo set, when the mode allows no GameBreakers (gpGame->bAllowGameBreakers clear), for
 // a CPU player, or while one is up.
 void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason) {
-    if (((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) || gSession.bReplay ||
+    if (((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) || gSession.bReplay ||
         gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
@@ -286,7 +286,7 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
     int nLie;
     f32 fDist;
     View* pView;
-    if ((!(gSession.uFlags & 0x4000) || !(gSession.uFlags & 0x8000)) && gGameEffects.bGameBreaker) {
+    if ((!(gSession.uFlags & SESSION_E3_DEMO) || !(gSession.uFlags & 0x8000)) && gGameEffects.bGameBreaker) {
         if (Game_GetCourse() == 7) {
             gGameEffects.bBallHit = 1;
             return;
@@ -382,7 +382,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
     f32 f3;
     f32 v2[4];
     f32 v[4];
-    if (((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) || gSession.bReplay ||
+    if (((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) || gSession.bReplay ||
         gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
