@@ -20,7 +20,7 @@ Common/TagFile/TagFile.c	open
 CourseInfo.c	done	1e497408	claude-review
 Demo.c	done	d45e541a	claude-review
 DepthField.c	done	d474e65a	claude-review
-DiscError.c	open		
+DiscError.c	done	2a701896	claude-review
 DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	open		
 DynObjBallHit.c	done	a0d2c347	claude-review
