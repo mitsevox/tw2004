@@ -1,4 +1,5 @@
-// UISError.c: the error callback of EA's UI Studio library, the menu screens' runtime.
+// UISError.c: the callback through which EA's UI Studio library, the menu screens' runtime, reports
+// errors and warnings to the game.
 
 #include "frontend/uistudio.h"
 

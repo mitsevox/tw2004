@@ -10,9 +10,9 @@
 #include "platform.h"
 #include "frontend/uisvec.h"
 
-// Where the library reports problems: a level (0 warning, 1 error, as the calls use it), the
-// source file, the line and the message. Set by UISRegisterRuntimeErrorFnc.
-typedef void UISRuntimeErrorFncT(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg);
+// The game's callback for the library's errors (bAssert 1) and warnings (bAssert 0): where in the
+// library's source the problem was found, and its message.
+typedef void UISRuntimeErrorFncT(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
 
 extern UISRuntimeErrorFncT* RuntimeErrorFnc;
 

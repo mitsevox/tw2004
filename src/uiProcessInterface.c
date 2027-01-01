@@ -40,7 +40,7 @@ static void UI_CloseInterface(FrontEnd* pFE);
 static void UI_ResolveFileEntries(FrontEnd* pFE);
 static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
 static void UI_SetTextLineSpacing(f32 fSpacing);
-static void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg);
+static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
 static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);
 static void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
 static void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
@@ -675,7 +675,7 @@ void UI_GetMoneyString(int nValue, char* szOut) {
 
 // The studio's runtime-error callback (UISRuntimeErrorFncT, UI_OpenInterface): the retail game
 // prints nothing.
-static void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg) {
+static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError) {
 }
 
 // The studio's screen debug-draw callback (UISScreenDrawDebugFncT, UI_OpenInterface): nothing to
