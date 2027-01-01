@@ -8,52 +8,13 @@
 #include "terrain.h"
 #include "sitdev.h"
 #include "core/easb.h"
+#include "core/gameaudio.h"
+#include "game/modes/mode26.h"
+#include "psmgr.h"
 
 u32 gEventIdleSeconds;                      // seconds counted by EVENT_Idle (event 26) this round
 
-void Character_InitNewClubAndShotType(int nPlayer);
-void Ter_SetObjectHit(u16 nPatch, u16 nObject);
-void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay);
-void Physics_SetSpin(Ball* pBall, f32 fX, f32 fY);
-void SW_vSetDisplayBoostUI(int nPlayer, int bDisplay);
-void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
-void SW_vCloseSpinWindow(int nPlayer);
-void fn_800690C0(int nPlayer);
-void fn_80069104(int nPlayer);
-void fn_80069148(int nPlayer);
-void fn_800691B0(int nPlayer);
-void fn_80069A84(int nPlayer);
-void fn_80069AFC(int nPlayer);
-void fn_80069B74(int nPlayer);
-void fn_80069BEC(int nPlayer);
-int  fn_8006AA70(int nPlayer);
-int  fn_8006AA84(int nPlayer);
-void fn_8009A16C(void);
-void fn_800A2FFC(int nPlayer, int nArg);
-void fn_800A31E0(Ball* pBall, int nPlayer);
-void fn_800A3348(Ball* pBall, int nPlayer);
-void Gaud_EndHole(void);
-void Gaud_BallBounce(u8 nPlayer);
-void Gaud_BallStopped(u8 nPlayer);
-void Gaud_BallInCup(u8 nPlayer);
-void Gaud_BallHitPole(u8 nPlayer);
-void Gaud_BallHitMetalTarget(u8 nPlayer);
-void Gaud_Tappa(u8 nPlayer);
-void Gaud_Spina(u8 nPlayer);
-void Gaud_PlayTappaFeedback(u8 nPlayer);
-void Gaud_InitGameBreaker(u8 nPlayer, int a);
-void Gaud_ExitGameBreaker(u8 nPlayer);
-void Gaud_InitCamZoom(u8 nPlayer);
-void Gaud_ExitCamZoom(u8 nPlayer);
-void Gaud_ExitSpecialShot(u8 nPlayer);
-void AnimStream_AssignSlots(void);
-void GameEffects_SpinWindowDone(int nPlayer);
-void GUI_QueueTip(int n);
-void GameMode26_NoteSplitScreenShot(int nPlayer);
-void AI_SimAbort(void);
-void AI_AimAtPin(int nPlayer);
 void NextShotType(int nPlayer);
-void GUI_ClubSelected(void);
 void EVENT_FirstBounceDefault(int nPlayer);
 void EVENT_FirstBounceController8(int nPlayer);
 void EVENT_BallStopDefault(int nPlayer);

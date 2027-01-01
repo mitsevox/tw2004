@@ -14,20 +14,11 @@
 #include "camera.h"
 #include "lldyntex.h"
 
-void  fn_80113774(int nPart, int nVariant, int nOption);
-void  fn_8011387C(void);
-void  fn_8011389C(void);
-void  fn_801138CC(SkinDesc* pDesc);
-void  fn_801138D8(void* p);
-
 void  SkinPart_ChooseBodyPartVariant(Character* pChar, int nPart, int nVariant);
-void  SkinPart_Init(void);
-void  SkinPart_Shutdown(void);
 s32   SkinPart_GetNumPartVariants(Skin* pSkin, int nPart);
 s32   SkinPart_GetNumPartOptions(Skin* pSkin, int nPart, int nVariant);
 void  SkinPart_ChoosePartOption(Skin* pSkin, int nPart, int nOption);
 u64   SkinPart_GetPartVariantId(Skin* pSkin, int nPart, int nVariant);
-s32   SkinPart_GetNumSets(Skin* pSkin);
 s32   SkinPart_GetNumSetVariants(Skin* pSkin, int nSet);
 s32   SkinPart_GetNumSetOptions(Skin* pSkin, int nSet, int nVariant);
 s32   SkinPart_GetSetVariant(Skin* pSkin, int nSet, int nCopy);
@@ -53,8 +44,6 @@ u64   SkinPart_TexListGetId(int i, SkinListEntry* aList, int nList);
 u8*   SkinPart_TexListGetRecolor(int i, SkinListEntry* aList, int nList);
 s32   SkinPart_TexListGetRecolorMode(int i, SkinListEntry* aList, int nList);
 void  SkinPart_DropTexture(Skin* pSkin, DynTex* pTex, u64 uId);
-void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
-void  SkinPart_SetChangeAllCopies(u8 b);
 void  SkinPart_InitChangeAllCopies(void);
 
 // The morph targets SkinPart_BurnBodySkin keeps (at weight 0); -1 ends the list.

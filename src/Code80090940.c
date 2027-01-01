@@ -10,7 +10,6 @@
 #include "game/frontend.h"
 
 void UI_FreeEntryPicture(int nEntry);
-void UI_FreeMarkedEntryPictures(void);
 
 // Make the picture of entry nEntry of the UI file's picture table (the table of kind-2 entries,
 // uiProcessInterface.c UI_ResolveFileEntries notes it): bring the menus' data back from ARAM if

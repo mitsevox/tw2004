@@ -552,7 +552,7 @@ TexBank* TX_spDownloadData(TStreamData* pObject, TexBank* pBank, int n) {
     return TX_spParseTextureGroupFromStream(pObject->pData, pBank, n);
 }
 
-void fn_8000FBAC(void) {
+void fn_8000FBAC(s32 n) {
 }
 
 // The data (after a 0x10-byte header) is the bank's first 8 bytes, then four sections: the
@@ -682,6 +682,7 @@ void TX_vFreeTextureDataInTextureGroup(TexBank* pBank) {
     }
 }
 
+// Frees a texture bank: its pixel data, then the bank itself.
 void fn_80010028(TexBank* pBank) {
     TX_vFreeTextureDataInTextureGroup(pBank);
     Circular_MemFreeFunc(pBank);

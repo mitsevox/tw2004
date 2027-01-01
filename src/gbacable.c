@@ -28,11 +28,9 @@ s32  GbaWriteOnline(s32 nChan, u32* pCmd);
 void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat);
 void GbaSetport(s32 nChan);
 void Gba_SendContextDiffer(s32 nChan);
-void Gba_StepPorts(s32 nCmd, s32 nArg);
 void Gba_ReadPads(void);
 s32  GbaReadContext(s32 nChan);
 void GbaOpen(s32 nChan);
-void Gba_SetState(s32 v);
 
 // Each port's PADReset bit, for Gba_ReadPads.
 const u32 gGbaPadResetBits[GBA_NUM_CHANNELS] = {

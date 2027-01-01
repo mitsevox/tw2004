@@ -8,9 +8,6 @@
 #include "gx.h"
 #include "core/startup.h"
 
-void fn_80076BF0(void);
-u16 fn_80076D68(f32 fU, f32 fV, f32 fScale, f32 fInv);
-
 f32 lbl_80281EC4;                   // the frame count the clock was last set from
 TexAnimManager* lbl_80281EC0;       // the manager
 

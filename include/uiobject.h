@@ -35,4 +35,10 @@ extern f32        gUIObjAlpha; // 0.19: UI_Obj_DrawSpinModel hands 255 times it 
 extern f32        gBoostLevelColours[8][4];   // the rings' colours, one per power boost level
 extern f32        gUIObjLookAtTarget[4];      // the lens's second point (Camera_SetCameraPositionAndTarget)
 
+// uiObject.c
+void UI_Obj_InitModule(void);
+void UI_Obj_CloseModule(void);
+void UI_Obj_ResetBoostRings(int nPlayer);
+void UI_Obj_RenderBoostUI(int nObj);
+
 #endif

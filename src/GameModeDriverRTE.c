@@ -19,11 +19,9 @@ u8  gRTEEventRunning;                   // 1 while an event runs (GM_Currently_R
 s32 gRTESavedWind;                      // gSession.options.nWind saved while an event runs
 RTEData gRTEs;
 
-void GameModeDriverRTE_UnregisterStreamClients(void);
 void GameModeDriverRTE_Locale_LoadRTEcFromStream(TStreamData* pObject);
 void GameModeDriverRTE_LoadRTEsFromStream(TStreamData* pObject);
 s32 GameModeDriverRTE_GetEventDays(s32 i);
-s32 GM_RealtimeMode_GetSelectedEvent(s32* pRound);
 void GM_RealtimeMode_SelectEvent(s32 nId, s32 nRound);
 
 void  GameModeDriverRTE_Locale_LoadRTEnFromStream(TStreamData* pObject);

@@ -16,6 +16,7 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 #include "unsorted/cull.h"
+#include "core/gameaudio.h"
 
 // A course's limits for mode 8's prize (SpeedGolf_GetWinner): a round's seconds plus 3 a stroke
 // under nLimit5000 wins 5000, under nLimit2500 2500, under nLimit1000 1000.
@@ -86,7 +87,6 @@ u8  gSpeedGolfFirstHoleTips;
 // Set every unpaused frame (SpeedGolf_UpdatePlayers); the first mode 7 player to go back to the
 // shot state (1) in a frame clears it, and the other waits for the next frame (nSGFlags bit 20).
 u8  gSpeedGolfCanSwitchToShot;
-u8    Gaud_GetCommentStatus(void);
 void  SpeedGolf_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 // The run's pace (fCB4): a button press adds gSpeedGolfPaceBoost; it falls by gSpeedGolfPaceDecay
 // a frame, or gSpeedGolfPaceIdleDecay once the button has not been pressed for
@@ -111,7 +111,6 @@ u8    SpeedGolf_HoleFinished(int nPlayer, u8 bCheck);
 u8    SpeedGolf_GameFinished(u8 bCheck);
 void  SpeedGolf_EndHole(void);
 s32   SpeedGolf_GetHoleTimeScore(int nPlayer, int nHole);
-s32   SpeedGolf_GetTotalTimeScore(int nPlayer);
 void  SpeedGolf_CountdownInit(int nPlayer);
 void  SpeedGolf_CountdownUpdate(int nPlayer);
 void  SpeedGolf_CountdownExit(int nPlayer);
@@ -1868,8 +1867,8 @@ s32 SpeedGolf_GetWinner(s32* pMoney) {
 // The solo total for the scorecard: nSGHoleScore (seconds plus 3 a stroke, SpeedGolf_SetHoleTime)
 // of the selected holes before the current one, plus the current hole's score (SG_Score of its
 // seconds and strokes); the current hole's seconds, strokes and score also go out through the
-// pointers. nPlayer is not read: it is player 0.
-s32 SpeedGolf_GetRoundScore(int nPlayer, s32* pSeconds, s32* pStrokes, s32* pScore) {
+// pointers. szPlayer is not read: it is player 0.
+s32 SpeedGolf_GetRoundScore(char* szPlayer, s32* pSeconds, s32* pStrokes, s32* pScore) {
     int nHole;
     int n;
     int h;

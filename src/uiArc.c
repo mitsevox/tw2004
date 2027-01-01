@@ -10,15 +10,6 @@
 #include "unsorted/cull.h"
 #include "camera.h"
 
-// uiProcessPolygon.c
-// The two picture calls use only (nTable, nEntry) and ignore the other three.
-void UI_LoadEntryPicture(s16 n2, s16 n0, s16 n8, s32 a, s32 b);
-void UI_ReleaseEntryPicture(s16 n2, s16 n0, s16 n8, s32 a, s32 b);
-void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
-void UI_GetPictureUVScale(f32* pOut, LLPict* pPict);
-f32  UI_GetDrawDepth(void);
-f32* UITransform_GetViewParams(void);   // uiTransform.c
-
 // The UI studio's colour add and multiply as of the last UIArc_Draw (like uiProcessPolygon.c's
 // gpUIPolyColourAdd, gpUIPolyColourMul); nothing reads them.
 f32* gpUIArcColourAdd;

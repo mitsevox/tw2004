@@ -15,6 +15,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "core/gameaudio.h"
 
 // One lesson: where the ball is placed and the shot kind, club and shape it sets (lessons 1..11;
 // 12 is the end).
@@ -100,10 +101,6 @@ u8  gLessonContinueChosen;          // after lesson 7: the player chose to go on
 u8  gLessonWaitingForLine;          // step 1 is waiting for the coach's line to end
 u8  gLessonBoostUsed;               // this try used a power boost (event 45): lesson 10
 u8  gLessonSpinUsed;                // this try used spin (event 46): lesson 11
-
-void  Gaud_ExitCrowdReactionSound(void);
-void  GUI_ShowLessonText(int a);
-u8    Gaud_GetCommentStatus(void);
 
 void Lessons_LoadHole(void);
 void Lessons_RestartHole(void);

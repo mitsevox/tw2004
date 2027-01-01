@@ -24,18 +24,12 @@ u32   gUIPicturesAram;          // the menus' 'GRPS'/'MPCS' data's ARAM address
 
 UILoaded gUITextureBanks;       // the texture banks the 'TXFS' handler keeps (UI_StreamLoadTextures)
 
-void UI_UnregisterStreamClients(void);
 void UI_StreamLoadFile(TStreamData* pObject);
 void UI_StreamLoadTextures(TStreamData* pObject);
 void UI_StreamLoadPictures(TStreamData* pObject);
 void UI_RelocatePictureList(UINamedList* pList);
 void UI_StreamLoadFonts(TStreamData* pObject);
 u8 UI_TestTextureGroupChkRef(int nKind);
-void UI_RefreshFileEntries(void);                          // uiProcessInterface.c
-void fn_80010028(TexBank* pBank);                          // LLTex.c: free a texture bank
-int  UFont_FindFreeSlot(void);                             // UFont.c: a free font slot
-void UFont_LoadFont(int nSlot, void* pFont, int n);        // UFont.c: load a font into a slot
-void UFont_FreeFont(int nSlot);                            // UFont.c: free a font slot
 
 // Start with nothing loaded (UI_vInitModule): no UI file, texture banks, fonts or picture list. The
 // ARAM copies' addresses and sizes are kept.

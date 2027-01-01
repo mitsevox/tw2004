@@ -10,8 +10,6 @@ UITransform       gUICurTransform;      // a copy of the current level
 f32               gUIViewParams[3];     // the UI view: field of view, tan of half of it, distance
 UITransformStack* gpUITransformStack;   // the stack (UITransform_Init)
 
-f32  Math_Tan(f32 x);                // tan
-
 void UITransform_Translate(UITransform* p, f32 x, f32 y, f32 z);
 void UITransform_Scale(UITransform* p, f32 x, f32 y, f32 z);
 void UITransform_RotateX(UITransform* p, f32 fAngle);
@@ -19,8 +17,6 @@ void UITransform_RotateY(UITransform* p, f32 fAngle);
 void UITransform_RotateZ(UITransform* p, f32 fAngle);
 
 void         UITransform_Apply(UITransformDesc* p);
-f32*         UITransform_GetViewParams(void);
-void         UITransform_Shutdown(void);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f and then 0.0f (0x80283C20), before the constants the functions below use first; its body is

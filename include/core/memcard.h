@@ -255,6 +255,10 @@ s32  fn_8009F728(int nPort);        // lbl_80281FD0[nPort] (the menus read it as
 u8   MC_IsMultitapPluggedIn(int nPort);        // lbl_80282008[nPort]
 void MC_GetMC(MCCardState* pState, int nPort, int nSlot);   // copy out lbl_801F1510[nPort][nSlot]
 MCCardState* MC_pGetMC(s32 nPort, s32 nSlot);                 // &lbl_801F1510[nPort][nSlot]
+void         MC_ConnectCard(s32 nPort, s32 nSlot);
+s32          MC_NumEASaveGames(s32 nPort, s32 nSlot);
+void         fn_8009F780(void);
+void         fn_8009F7E4(void);
 
 // ---- MC.c ---------------------------------------------------------------------------------------
 
@@ -288,6 +292,18 @@ s32   fn_800A27F4(void);            // lbl_80281FF8
 // terminator included. A character above 0xFF becomes 0xAC.
 void  MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax);
 void  fn_800A27BC(const char* szSrc, u16* szDst, s32 nMax);
+s32   MC_LoadOptions(MCCardPos* pPos);
+s32   MC_SaveOptions(MCCardPos* pPos);
+s32   MC_LoadReplay(MCCardPos* pPos);
+s32   MC_SaveReplay(MCCardPos* pPos);
+s32   fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay);
+s32   fn_800A09EC(MCCardPos* pPos);
+s32   MC_LoadUser(MCCardPosStr* pPos);
+s32   MC_SaveUser(MCCardPos* pPos);
+s32   fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile);
+s32   MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName);
+s32   MC_GetNumUser(MCCardPos* pPos);
+void  fn_800A2064(void);
 
 // ---- MC_Gc.c's CARD state (the CARD library itself is in core/card.h) ----------------------------
 

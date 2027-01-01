@@ -11,19 +11,10 @@
 #include "engine.h"
 #include "game/frontend.h"
 #include "frontend/fe.h"
+#include "frontend/uistudio.h"
 
-void  UISProcessHint(void* pHandler, int nMsg, int nArgs, MsgArg* pArgs);
-void  GUI_CaddieTipWindowIsOpen(void);
-void  GUI_CaddieTipWindowClosed(void);
-void  GUI_ShowLessonText(int nText);
 void  GUI_SetControllerPulled(int nController);
-void  GUI_SetMessageQueHeld(u8 bHeld);
-void  GUI_StartAwardUI(void);
-void  GUI_MuteForScoreCard(void);
-void  GUI_SetUnreadFlag(u8 b);
-void  GameMsg_ClearPending(void);
 void  GameMsg_TogglePending(int nBits);
-void  GameMsg_SendPendingMenus(void);
 void  GameMsg_OnSend(int nMsg);
 u8    GUI_GetFadeToBlack(void);
 
@@ -389,7 +380,7 @@ void GameMsg_SendPending(void) {
             args[0].i = 15;
             args[1].f = 0.0f;
             args[2].i = gGameMsgPendingValue;
-            UISProcessHint(gpFrontEnd->pHandler, 5, 3, args);
+            UISProcessHint(gpFrontEnd->pHandler, 5, 3, (s32*)args);
             GameMsg_TogglePending(1);
         }
         if (gGameMsgPending & 2) {
@@ -421,7 +412,7 @@ void GameMsg_Send(int nMsg) {
     MsgArg arg;
     GameMsg_OnSend(nMsg);
     Mem_set(&arg, 0, sizeof(arg));
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 0, &arg);
+    UISProcessHint(gpFrontEnd->pHandler, nMsg, 0, (s32*)&arg);
 }
 
 // Empty: every GameMsg_ sender calls it with the message number before it sends.
@@ -441,7 +432,7 @@ void GameMsg_Send1(int nMsg, u32 uFloats, void* pA) {
     if (!(uFloats & 1)) {
         args[0].i = *(s32*)pA;
     }
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, args);
+    UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, (s32*)args);
 }
 
 // Sends front-end message nMsg with two values, read through pA and pB; bits 0 and 1 of uFloats
@@ -461,7 +452,7 @@ void GameMsg_Send2(int nMsg, u32 uFloats, void* pA, void* pB) {
     } else {
         args[1].i = *(s32*)pB;
     }
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 2, args);
+    UISProcessHint(gpFrontEnd->pHandler, nMsg, 2, (s32*)args);
 }
 
 // Sends front-end message nMsg with three values, read through pA, pB and pC; bits 0..2 of uFloats
@@ -486,7 +477,7 @@ void GameMsg_Send3(int nMsg, u32 uFloats, void* pA, void* pB, void* pC) {
     } else {
         args[2].i = *(s32*)pC;
     }
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 3, args);
+    UISProcessHint(gpFrontEnd->pHandler, nMsg, 3, (s32*)args);
 }
 
 // Sends front-end message nMsg with five values, read through pA..pE; bits 0..4 of uFloats mark
@@ -521,7 +512,7 @@ void GameMsg_Send5(int nMsg, u32 uFloats, void* pA, void* pB, void* pC, void* pD
     } else {
         args[4].i = *(s32*)pE;
     }
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 5, args);
+    UISProcessHint(gpFrontEnd->pHandler, nMsg, 5, (s32*)args);
 }
 
 // Sends front-end message nMsg with one string value (a MsgString: the text and its length, on the
@@ -534,7 +525,7 @@ void GameMsg_SendString(int nMsg, char* pStr) {
     str.pStr = pStr;
     arg.p = &str;
     ((MsgString*)arg.p)->nLen = strlen(pStr);
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, &arg);
+    UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, (s32*)&arg);
 }
 
 // Whether the front end's fade to black is running (GUI_GetFadeToBlack): GUI_PauseMenuClosed leaves
@@ -560,7 +551,7 @@ void GUI_UpdateLongDriveScore(int nPlayer, int nScore, int nLength, int nKind, i
     args[5].f = fValue6;
     args[6].i = nValue7;
     args[7].i = nPoints;
-    UISProcessHint(gpFrontEnd->pHandler, 0x42, 8, args);
+    UISProcessHint(gpFrontEnd->pHandler, 0x42, 8, (s32*)args);
 }
 
 // Mode 22's scoring variant for the UI (message 89), once when the mode asks: 1 for variant 0, 2

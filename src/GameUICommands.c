@@ -14,6 +14,9 @@
 #include "core/memcard.h"
 #include "core/startup.h"
 #include "frontend/fe.h"
+#include "breakline.h"
+#include "core/gameaudio.h"
+#include "game/modes/mode22.h"
 
 // The in-game UI messages by number (IG_InitGameMessages fills it; slots 0 and 119 stay NULL).
 MsgHandler gIGMessageHandlers[UI_NUM_ROUND_COMMANDS];
@@ -238,7 +241,6 @@ void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult);
 // This file's helpers.
 u8   IG_IsControllerInPlay(int nController);
 void OnlineGolf_OnEndOfGame(int a, int b);
-u8   OnlineGolf_bIsOnlineGame(void);
 void OnlineGolf_SendChatData(int nPlayer, char* sz);
 void Gaud_StartPlaylist14Comment(int nMsg, int a);
 void Gaud_StartPlaylist19Comment(int nMsg, int a);
@@ -247,104 +249,6 @@ void Gaud_StartPlaylist16Comment(int nMsg, int a);
 void Gaud_StartPlaylist15Comment(int nMsg, int a);
 void Gaud_StartPlaylist20Comment(int nMsg, int a);
 void Gaud_StartPlaylist18Comment(int nMsg, int a);
-
-// Other files' functions no header declares yet.
-f32   GM_GetGolferDistanceToPin(int nPlayer);                 // GameMode.c
-void  GM_GolferConcede_Hole(int nPlayer);                     // GameMode.c
-void  GM_RestartHole(void);                                   // GameMode.c
-void  GameModeBattle_AddClub(int nPlayer, int nClub);         // GameModeBattle.c
-int   GameModeBattle_CanAddClub(int nPlayer, int nClub);
-s32   GameModeBattle_GetHoleWinner(void);
-u8    GameModeBattle_ShowEndOfHole_ClubAddRemove_UI(void);
-int   GameModeBattle_NumRemovableClubsLeft(int nPlayer);
-u8    GameModeBattle_RemoveClub(int nPlayer, int nClub);
-void  Character_ReopenTextureFiles(void);
-void  fn_80062B84(int a);
-s32   MC_CallActionFnMemoryRequired(CardPos* pPos);
-void  MC_ConnectCard(s32 nPort, s32 nSlot);
-s32   MC_SaveReplay(MCCardPos* pPos);
-s32   fn_800A0610(s32 nPort, s32 nSlot, s32 n);
-void  Gaud_TextFall(void);
-void  Gaud_PlayTextDitty(int n);
-void  Gaud_FireQuickCheer(void);
-void  Gaud_Pause(int a);
-void  Gaud_PlayGameUISound(u8 a, int b);
-s32   Gaud_RewardCommentaryIsPlaying(void);
-void  Gaud_RestartMusic(void);
-u8    GolfCamera_IsPostShotCamDone(View* pView);
-u8    GolfCamera_IsCameraTrackingPlayer(View* pView);
-void  BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide); // GoBreakLine.c
-f32   GM_Earnings_GetCourseModifier(void);
-char* HoleContest_GetPlaceName(int nPlayer);
-s32   HoleContest_GetPlaceDistance(int nPlayer);
-u8    HoleContest_IsWonThisRound(void);
-s32   HoleContest_WasEverWon(void);
-s32   HoleContest_GetWinnerShotKind(void);
-int   GM_GetNextSelectedHole(void);
-int   GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles);
-void  GUI_OpenPauseMenu(void);
-void  GUI_SetEndOfGamePending(void);
-void  GUI_PostShotUIStart(int i);
-void  GUI_PostShotUIFinished(int i);
-void  GUI_CaddieTipWindowIsOpen(void);
-void  GUI_CaddieTipWindowClosed(void);
-void  GUI_SetMessageQueHeld(u8 b);
-void  GUI_StartAwardUI(void);
-void  GUI_MuteForScoreCard(void);
-void  GUI_SetUnreadFlag(u8 b);
-void  GUI_QueueTip(int n);
-int   GameAnalysis_PickTip(void);
-f32   GameAnalysis_GetTipStat(int nPlayer, u32 nStat);
-s32   GameModeBattle_GetNumberStartingClubs(int nPlayer);
-int   GM_BestBallMode_GetTeamRelativeScore(int nPlayer, u8 bCurrent);
-u8    PlayNow_IsSpeedGolf(void);
-s32   PlayNow_GetMedalMark(int k);
-int   PlayNow_GetScoreToTarget(void);
-char* PlayNow_GetGroupName(int nGroup);
-char* PlayNow_GetGroupDescription(int nGroup);
-int   PlayNow_GetHolesLeft(void);
-void  PlayNow_Restart(void);
-void  GameModePractice_FinishHole(void);
-PgaTour_WinInfo* GameModeDriverPGATour_GetWinInfo(void);
-s32   GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst);
-s32   GM_RealtimeMode_GetSelectedEvent(s32* pRound);
-int   GameModeSkillZoneBase_GetCupCount(void);
-void  GameModeSkillZoneBase_TimerOut(void);
-void  GameModeSkillZoneBase_ShotClockOut(void);
-s32   GameModeSkillZoneBase_GetShotEarned(s32 nPlayer);
-s32   GameModeSkillZoneBase_GetTimeEarned(s32 nPlayer);
-s32   GameModeSkillZoneBase_GetDriveMultiplier(s32 nPlayer);
-s32   GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer);
-s32   GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer);
-s32   GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer);
-s32   GameModeSkillZoneCapture_GetRingOwnerFromIndex(int i);
-s32   GameModeSkillZoneCapture_GetCapturedRingFromIndex(s32 p0);
-s32   GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int n);
-s8    GameModeSkillZoneHorse_GetCurrentLeaderRing(void);
-s32   GameModeSkillZoneHorse_GetLastShotExceeded(void);
-void  GameModeSkillZoneTimed_TenSecWarning(void);
-s32   GameModeSkins_CurrentHoleNumberSkins(void);
-s32   SpeedGolf_GetTotalTimeScore(int nPlayer);
-s32   SpeedGolf_GetHoleScore(int nPlayer, int nHole, s32* pWon);
-s32   SpeedGolfPoints_GetNamesAndPoints(char* szName1, s32* pPoints1, char* szName2, s32* pPoints2);
-void  SpeedGolf_TimerOut(void);
-void  SpeedGolf_GetPrizeScores(s32* p0, s32* p1, s32* p2);
-s32   SpeedGolf_GetWinner(s32* pMoney);
-s32   SpeedGolf_GetRoundScore(char* szName, s32* pSeconds, s32* pStrokes, s32* pScore);
-s32   GameMode12_GetShotMultiplier(int nPlayer);
-s32   GameMode12_GetBonusMeter(int nPlayer);
-s32   GameMode12_GetHolePoints(int nPlayer);
-s32   GameMode12_GetRoundPoints(int nPlayer);
-s32   GameMode12_GetNumScoredSurfaces(int nPlayer);   // GameMode12.c defines it without the (unused) player
-s32   GameMode12_GetScoredSurface(int nPlayer, int i);
-s32   GameMode12_GetScoredSurfaceHits(int nPlayer, int i);
-void  GameMode12_ListScoredSurfaces(int nPlayer);
-void  Lessons_StopWaiting(void);
-void  Lessons_RestartLesson(void);
-void  Lessons_ChooseQuit(void);
-void  Lessons_ChooseContinue(void);
-s32   GameMode22_GetVariant(void);
-s32   GameMode22_GetHoleRecordIndex(s32 n);
 
 // Run in-game UI message nCmd: the handler in gIGMessageHandlers[nCmd] gets the message's values
 // (pArgs) and its answer (pResult). The slot is not checked: 0 and 119 are NULL.

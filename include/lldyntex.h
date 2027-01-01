@@ -177,5 +177,13 @@ void  fn_8010AD50(DynTex* pTex, u64 uId);   // drop the textures named uId
 void  DynTex_UpdateTexturePixels(DynTex* pTex, int nTex, u8* pPixels, void* pMtx, s32 nMode); // new pixels
 void  DynTex_UpdateTexturePalette(DynTex* pTex, int nTex, s16* pPalette, void* pMtx,
                                   s32 nMode);  // a new palette
+void  fn_8010A448(int nSize);
+void  fn_8010A4E8(void);
+void  fn_8010A668(DynTex* pTex);
+void  fn_8010B098(void* p);
+void  fn_8010B9BC(void);
+s32   fn_8010BA2C(DynTex* pTex);
+void  fn_8010BF68(void);
+u8    fn_8010BFE0(void);
 
 #endif

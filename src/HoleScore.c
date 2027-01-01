@@ -6,22 +6,15 @@
 
 #include "golfer.h"
 #include "game.h"
+#include "breakline.h"
 
 // Set only while GameAnalysis_ShotWouldEndHole asks the mode whether the hole is over:
 // GameModeMatch, GameModeFourBall and GameModeAlternateShot then do not count the asking player's
 // own side as done.
 u8  gbTestingHoleEnd;
 
-f32  GameAnalysis_GetInitialDistanceToPin(int nPlayer);
 f32  GameAnalysis_GetPositionDistanceToPin(f32* pPos);
-u32  GameAnalysis_GetInitialStartingLie(int nPlayer);
-u8   GameAnalysis_GetFairwayDrive(int nPlayer);
-int  GameAnalysis_CountHoleScoresOrBetter(int nPlayer, int nToPar);
-int  GameAnalysis_CountHolesOverPar(int nPlayer);
-int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
-int  GameAnalysis_CountTotalPutts(int nPlayer);
 void GameAnalysis_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void BreakLine_GetClosestPointToCupPos(int nView, f32* pOut);   // GoBreakLine.c
 
 // gpGame->pfnIsPuttForLead: whether holing this ball would put the player in the lead (the others'
 // balls not yet holed counting one more stroke). Strokes (scoring kind 0): only when not leading

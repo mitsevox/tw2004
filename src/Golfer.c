@@ -13,7 +13,6 @@
 #include "frontend/fe.h"
 
 void Luck_ResetAllOdds(void);
-void Luck_ResetOdds(int nPlayer);
 
 s8 gLuckOdds[8] = {12, 12, 12, 12, 12}; // lucky-shot odds, "1 in n", per player slot
                                         // (slot 4: the caddie's copy; 5-7 never used)

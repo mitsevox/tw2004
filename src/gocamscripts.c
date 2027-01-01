@@ -24,8 +24,6 @@ f32  CameraScript_GetBallHeightWithMaxHeight(int nPlayer, CameraScriptSettings_t
 void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32* pTarget,
                                   CameraScriptSettings_t* pScript, f32 fLag);
 void CameraScript_OffsetLookVector(f32* pPos, f32* pTarget, f32 fUp, f32 fSide);
-void fn_800457B8(int nPlayer, f32 f);
-f32  GameEffects_DepthOfFieldChange(f32 f);
 u8   CamScript_IsSecondViewShot(CamShot* pShot);
 void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* pScript, f32* pCam, u8 b, int nPlayer,
                                    f32 fMaxStep);
@@ -59,15 +57,12 @@ u8   CamScript_CheckObstructedCamera(f32* pCam, int nPlayer);
 u8   CameraScript_DontUpdateCameraDuringSlowMo(CameraScriptSettings_t* pScript, int nPlayer);
 void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut);
 f32  CameraScript_GetSmoothTimeParam(CameraScriptSettings_t* pScript);   // the blend's share (0..1) so far
-f32  Camera_GetLensFovScale(CamLens* pLens);       // char.c: the lens's fB0
 u8   GameEffects_IsDoubleTimeOn(void);
 u8   CamScript_IngoreCameraCollisionSurface(int n);
 u8   CamScript_PlayableSurface(TGD_MaterialInfo* pSurface);
-void fn_800386F0(int n, f32* pVec);
 f32  CamScript_GetFlybyCamRate(CamShot* pShot, f32 fA, f32 fB, f32 fTime);
 void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSub, int nPlayer, f32* pPrev,
                                 f32 fTime);
-u8   GameEffects_SimulateBall(int nPlayer);          // GameEffects.c: the ball is simulated from its position
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802830A8), before the constants CamScript_RunScript uses first; its body is unknown.

@@ -6,19 +6,13 @@
 #include "camera.h"
 #include "golfer.h"
 #include "unsorted/cull.h"
+#include "charstate.h"
 
 PsEmitter* lbl_801DB888[6];
 f32 lbl_801DB878[4];
 
 s32 lbl_80281F8C;
 PsEmitter* lbl_80281F88;
-
-// Skin.c
-void SD_InitShaderObject(ShaderObject* pObj, int nRow, const void* pDesc);
-void SD_FreeShaderObject(ShaderObject* pObj);
-void SD_DrawShaderObject(ShaderObject* pObj);
-
-f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);                   // GoTerrain.c
 
 void fn_80098BDC(PsEmitter* pEmitter);
 u32  fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep);

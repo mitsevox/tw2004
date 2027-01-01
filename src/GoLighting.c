@@ -7,19 +7,14 @@
 #include "gx.h"
 #include "dynobj.h"
 #include "unsorted/cull.h"
+#include "character.h"
 
 GoLighting lbl_801D6F58;
 GoLighting* lbl_802811D8 = &lbl_801D6F58;
 
-void    fn_8006E2A4(void);
-void    fn_8006E424(void);
 void    fn_8006E460(LightGroup* pGroup);
-void    fn_8006E7A4(LightGroup* pGroup);
-void    fn_8006ED70(void);
 GoLight* fn_8006EFB8(void);
 void    fn_8006F080(GoLight* pLight);
-
-void vec4flt_Zero(f32* pVec);                        // sets a vector to gVec4Zero
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80283900), before the white below and the 128.0f and 0.0f fn_8006E2A4 uses first; its

@@ -18,31 +18,19 @@ f32 gSkelIdentityQuat[4];              // the identity rotation (quaternion), se
 struct Character* gSkelIKCharacter;     // the character SKEL_InitIKSkeleton sets the IK up for
                                         // (SKEL_AdjustHipPosition moves its test points)
 
-void vec4flt_Zero(f32* pVec);
 void SKEL_TransformIKChain(CharModel* pModel, IKChain* pChain);
 f32  SKEL_ItterateIKChain(CharModel* pModel, IKChain* pChain, f32* pTarget, int nLast, int nFirst);
 void SKEL_InitIKChain(CharModel* pModel, IKChain* pChain);
 void SKEL_TransformIKChainFromBones(CharModel* pModel, IKChain* pChain);
 f32  SKEL_AdjustHipHeight(CharModel* pModel, IKChain* pChain, f32* pTarget);
-void SKA_BlendVec3(f32* pA, f32* pB, f32* pOut, f32 fT);  // a blend of two points by fT
-void SKA_BlendQuat(f32* pA, f32* pB, f32* pOut, f32 fT);  // a blend of two rotations by fT
-void Character_UpdateFeetTerrainInfo(Character* pChar, int bNormals);   // char.c
-void Character_PlaceFeetOnGround(Character* pChar);                     // char.c
-void fn_80113E60(void);                                 // DynChain.c
-void fn_80114080(void);                                 // DynChain.c
-void fn_80114398(struct DynChain* pChain);              // DynChain.c: frees a chain
-void fn_8011443C(CharModel* pModel, struct DynChain* pChain, f32 fDelta);   // DynChain.c
 void SKEL_SetHalfJoint(CharModel* pModel, int nBone, int nJoint, f32* pRest);
 void SKEL_Vec3Add(f32* pA, f32* pB, f32* pOut);
 void SKEL_VecSub(f32* pA, f32* pB, f32* pOut);
 void SKEL_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 void BitArray_ShiftUp(u32* aSrc, u32* aDst, u32 nBits, u32 nShift);
-void BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
 void SKEL_GenerateBoneLookupTable(CharModel* pModel);
 void SKEL_GenerateLeftHandedTable(CharModel* pModel);
-void SKEL_TransformBones(CharModel* pModel, u32* aBits);
 Skeleton* SKEL_CreateIKSkeleton(CharModel* pModel, CharModelDefs* pDefs);
-struct DynChain* fn_80114270(CharModel* pModel, int nBone, s32 nType, s32 n10);   // DynChain.c
 
 // Names the club bone (SKEL_BONE_IGDRIVER) can go by in a model (SKEL_GenerateBoneLookupTable).
 char* gSkelClubBoneNames[5] = { "IGDriver", "IGputter", "IGiron3", "IGiron7", "IGwedge" };

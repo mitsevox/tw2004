@@ -7,6 +7,7 @@
 #include "core/card.h"
 #include "discerror.h"
 #include "core/startup.h"
+#include "pad.h"
 
 GXRenderModeObj lbl_801A2464;          // the video mode
 GXTexRegion lbl_801A2364[16];          // the texture cache, in 32 KB regions
@@ -23,26 +24,9 @@ u8  lbl_80281B8D;                      // copy the frame's colour, not only its 
 u8  lbl_80281B8C;                      // cleared when a frame ends, set when the viewport is set
 s32 lbl_80281B88;
 
-void VIInit(void);                      // SDK
-void VIConfigure(GXRenderModeObj* pMode);
-void VISetNextFrameBuffer(void* pBuf);
-void VISetPostRetraceCallback(void (*pCallback)(u32 nRetrace));
-u32  VIGetNextField(void);
-int  VIGetTvFormat(void);
-void VISetBlack(int bBlack);
-void VIFlush(void);
-void VIWaitForRetrace(void);
-void GXSetBreakPtCallback(void (*pCallback)(void));
-void GXSetDispCopyGamma(int eGamma);
-int  PADRecalibrate(u32 uMask);
-int  OSEnableInterrupts(void);
-int  DVDCancelAll(void);
-void AISetStreamVolLeft(u8 uVol);
-void AISetStreamVolRight(u8 uVol);
 void fn_80006A98(void);
 void fn_80006B4C(void);
 void fn_800073A8(void);
-void fn_800392D0(void);
 
 void fn_800067E4(GXRenderModeObj* pMode);
 void fn_80006DD0(void);
@@ -51,8 +35,6 @@ void fn_80006E78(u32 nRetrace);
 void fn_80006EC8(void);
 void fn_80007160(void);
 void fn_80007264(f32* pGamma);
-void fn_800070DC(void);
-u8   fn_80007258(void);
 
 // Resets the console with OSResetSystem's arguments, unless a memory card is busy. With
 // bOnRelease, only once the reset button has been pressed and let go again.

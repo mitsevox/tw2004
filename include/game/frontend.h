@@ -122,6 +122,10 @@ u32* UI_GetFonts(char* szUnused);           // the 'FONS' data
 // files stream.
 void UI_RegisterStreamClients(void);
 void UI_UnregisterStreamClients(void);
+void  UI_ResetLoadedFiles(void);
+void  UI_ParkFileInAram(void);
+void* UI_GetFileBuffer(void);
+void  UI_RestoreFileFromAram(void);
 
 // One font in the 'FONS' object (uiLoadFile.c UI_StreamLoadFonts): the font's data starts at 0x20; once
 // it is loaded into a font slot, its first word holds the slot.
@@ -202,6 +206,7 @@ typedef struct UIText {
 void FE_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // the menus (FE_MessageTable.c)
 void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // a round (GameUICommands.c)
 void Startup_RunGameMessage(int nCmd, MsgArg* pArgs, MsgArg* pResult);    // start-up (Code800B1D3C.c)
+void Startup_InitGameMessages(void);
 
 extern MsgHandler gStartupMessageHandlers[30];     // start-up's handlers (Startup_InitGameMessages fills
                                                    // 0..22)
@@ -220,6 +225,7 @@ void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCDeleteSave(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult);
+s32  MC_CallActionFnMemoryRequired(void* pArg);
 
 extern u8 gbPausedWithoutScoreCard;         // set by the pause handler (GameUICommands.c GM_vPauseGame)
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed
@@ -270,9 +276,13 @@ typedef struct UITransformDesc {
 UITransform* UITransform_GetCurrent(void);         // the current level (uiTransform.c)
 void UITransform_HandleOp(int nOp, UITransformDesc* p);  // uiTransform.c: the studio's transform callback
 void UITransform_Init(void);                         // uiTransform.c: allocate the stack
+f32* UITransform_GetViewParams(void);
+void UITransform_Shutdown(void);
 
 // The studio's message handlers the front end registers (uiProcessInterface.c UI_OpenInterface).
 void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
+void UIText_SetFontDrawAtOnce(void);
+void UIText_SetFontDrawQueued(void);
 void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 n, MsgArg* pArgs);                     // uiArc.c
 
 // uiProcessInterface.c: start the front end with the UI set szSet ("frontend", "ingame" or
@@ -284,9 +294,17 @@ void UI_DrawInterface(s32 nTicks);
 
 // uiProcessInterface.c: for a UI name starting "tu", 1 in a lesson and -1 otherwise; else 0.
 int UI_GetTextureBankIndex(const char* szName);
+u8   UI_IsClosed(void);
+void UI_SetControllerEnabled(s32 n, s32 b);
+void UI_vInitModule(void);
+void UI_SendPendingMessages(void);
+void UI_vCloseModule(void);
+void UI_ExitFade(void);
+void UI_RefreshFileEntries(void);
 
 // Code80090940.c: the picture entries' pictures (the polygon element, uiProcessPolygon.c).
 UIFileEntry* UI_DecodeEntryPicture(int nEntry);   // make entry nEntry's picture
 void UI_MarkEntryPictureForFree(int nEntry);           // mark entry nEntry (flag 0x10) to be freed
+void UI_FreeMarkedEntryPictures(void);
 
 #endif

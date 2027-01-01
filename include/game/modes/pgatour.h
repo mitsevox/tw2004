@@ -116,5 +116,12 @@ s32  GameModeDriverPGATour_GetSponsorshipProgress(s32 i);                // aSpo
 s32  GameModeDriverPGATour_GetSponsorshipStartCash(s32 i);                // aSponsorship[i].nStartCash
 void GameModeDriverPGATour_RegisterStreamClients(void);
 void GameModeDriverPGATour_UnregisterStreamClients(void);
+void  GameModeDriverPGATour_Init(void);
+void  GameModeDriverPGATour_PrepareForTeeOff(void);
+PgaTour_WinInfo* GameModeDriverPGATour_GetWinInfo(void);
+s32   GameModeDriverPGATour_GetCurrentBracket(int nPlayer);
+char* GameModeDriverPGATour_GetInitialChampName(s32 i);
+s32   GameModeDriverPGATour_GetInitialChampScore(s32 i);
+s32   GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst);
 
 #endif

@@ -90,14 +90,9 @@ Character* gFEGolferChars[CRAP_NUM_GOLFERS];    // per golfer slot: its starting
 TGD_LightingData* gFEGolferLights;  // the golfer's lights ('LITE' stream object, FE_lite_vStreamCallback)
 CrAPState* gpCrAPState;             // the menu golfer's state (allocated by FE_CharMgrInit)
 
-void FE_CharMgrClose(void);
-void FE_StreamInterruptState(void);
-void FE_StreamSetNextState(int nNext);
 void FE_StreamInitStateMgr(void);
-void FE_StreamWaitForState(int nState);
 void FE_StreamStopForClose(void);
 void FE_StreamPopState(void);
-void FE_StreamUpdateState(void);
 void FE_BeginRenderGolferPhase1(void);
 void FE_ClearGolferFrame(void);
 void FE_DrawGolferTexture(void);
@@ -108,8 +103,6 @@ void FE_SetupCharState(void);
 void FE_CharPositionOverwrite(void);
 void FE_RotateCrAPModel(f32 fTurn);
 void FE_lite_vStreamCallback(TStreamData* pObject);
-void FE_vExecuteClearGolferCache(void);
-void FE_vFreeUnusedCharacters(void);
 u8   FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer);
 void FE_vLoadNextCrAPAnim(u8 bNoBlend);
 Clip* FE_CrapGetIdleAnim(void);
@@ -119,25 +112,6 @@ void FE_OpenGolferStream(void);
 void FE_CloseGolferStream(void);
 void FE_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 void FE_CharMgrInit(void);
-
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
-void RC_UpdateCurrentScreenMatrices(void);
-void SKN_DrawCharacterParts(Character* pChar);
-void SKN_DrawClubParts(Character* pChar);
-void LI_ResetLights(void);
-void LI_SetObjectLights(TObject* pObj);
-void SKN_BeginFrame(void);
-void Character_ExecuteTextureSwapFE(Character* pChar);
-char* DynObj_GetGolfBallLogoTextureName(int i);
-void CharacterRender_StartNewFrame(void);
-void Character_UpdateAnimation(Character* pChar, int a, f32 f);
-void SKN_PoseCharacter(Character* pChar, int n);
-void FE_CrAP_EquipDefaults(void);
-void SkinPart_SetChangeAllCopies(u8 b);
-void fn_8010B098(void* p);
-void fn_8010B9BC(void);
-u8   fn_8010BFE0(void);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0, before the 0.5 and 0.0 FE_CharMgrInit uses first; its body is unknown, this one only
@@ -1380,8 +1354,8 @@ u8 FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer) {
 
 // Store whether profile nProfile's created golfer is left-handed (choices.bLeftHanded); a
 // create-a-player menu message sets it for the current profile.
-void FE_SetProfileLeftHanded(int nProfile, s8 n) {
-    gpSaveData[nProfile].choices.bLeftHanded = n;
+void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
+    gpSaveData[nProfile].choices.bLeftHanded = bLeftHanded;
 }
 
 // Start the shown golfer's next animation and switch the CrAP camera to it (bNoBlend: cut instead

@@ -117,7 +117,6 @@ void fn_800944F8(SD_SShaderObject_Static* pObject) {
 void fn_800950CC(f32 s, f32 t);
 void fn_800950DC(int r, int g, int b, int a);
 void fn_800950F4(f32 x, f32 y, f32 z);
-void fn_800124A8(void);                                 // LLFont.c: end the primitive
 
 // fake match: an identity inline for fn_80094534's colour bytes; its parameter is a frontend
 // variable numbered above the (u8) argument temps, which gives the original's registers for them

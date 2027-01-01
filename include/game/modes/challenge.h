@@ -70,5 +70,18 @@ extern s32        gNumChallenges;            // its length
 extern s32        gCurChallenge;             // the current one
 
 void PlayNow_SetChallengeList(Challenge* pList, s32 nCount);     // play from another list (mode 24's)
+void  PlayNow_LoadBallSpot(void* pObj);
+void  PlayNow_SelectGroup(int nGroup);
+s32   PlayNow_GetNumGroups(void);
+u8    PlayNow_IsSpeedGolf(void);
+s32   PlayNow_GetMedalMark(int k);
+int   PlayNow_GetScoreToTarget(void);
+char* PlayNow_GetGroupName(int nGroup);
+char* PlayNow_GetGroupDescription(int nGroup);
+int   PlayNow_GetHolesLeft(void);
+void  PlayNow_Restart(void);
+void  PlayNow_GetRewards(int i, s32* pThird, s32* pSecond, s32* pBest);
+s32   PlayNow_GetNumOpponents(int i);
+s32   PlayNow_GetOpponent(int i, int k);
 
 #endif

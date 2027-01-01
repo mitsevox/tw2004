@@ -10,12 +10,7 @@
 #include "core/startup.h"
 #include "frontend/fe.h"
 
-void FE_LogoDesign_OpenOnce(void);
-void FE_LogoDesign_CloseOnce(void);
-void FE_LogoDesign_InitModule(void);
-void FE_LogoDesign_CloseModule(void);
 int  FE_LogoDesign_GetPixelIndex(int nX, int nY);
-void FE_LogoDesign_UploadCustomLogo(void);
 void FE_LogoDesign_LoadClut(void);
 
 u8 gbLogoClutLoaded;            // the palette has been copied from "__LogoSquare"

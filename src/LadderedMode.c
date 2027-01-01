@@ -12,6 +12,7 @@
 #include "engine.h"
 #include "game/save.h"
 #include "game/earnings.h"
+#include "game/modes/ladder.h"
 
 // One event of the ladder.
 typedef struct LadderEvent {
@@ -46,19 +47,12 @@ s32 gLadderCurrentEvent;                // the current event, 0..24
 u8  gLadderEventRunning;                // a ladder event is being played
 s32 gLadderSavedWind;                   // the wind option, saved while an event is played
 
-void  GM_Earnings_AwardDoubleMoney(int nPlayer, int nMoney);
-
 void GameMode4_Shutdown(void);
-u8   GameMode4_HasWonEvent(int nProfile, int nEvent);
-int  GameMode4_GetEventHoles(int nEvent);
 int  GameMode4_GetEventKind(int nEvent);
-int  GameMode4_GetCurrentEvent(void);
-u8   GameMode4_IsEventOpen(int nProfile, int nEvent);
 void GameMode4_LoadTCMFromStream(TStreamData* pObject);
 void GameMode4_LoadTCMSFromStream(TStreamData* pObject);
 void GameMode4_EndGame(void);
 void GameMode4_QueueRegionFinalMessage(void);
-void GameMode4_WinEvent(void);
 
 // Mode 4's setup (GM_SetModeType): GameModeMatch's match-play callbacks with this file's own
 // shutdown and end of game; no mulligans, no split screen. Unlike GameModeMatch_Init it leaves

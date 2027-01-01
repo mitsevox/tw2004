@@ -11,7 +11,7 @@
 #define BREAKLINE_VERTS  (BREAKLINE_POINTS * 2)
 
 typedef struct BreakLine {
-    u8   aMesh[2][0x28];        // 0x0000  a mesh object per view (Skin.c's SD_InitShaderObject sets it up,
+    ShaderObject aMesh[2];      // 0x0000  a mesh object per view (Skin.c's SD_InitShaderObject sets it up,
                                 //         SD_FreeShaderObject frees it); the second only in split screen
     f32  aVert[2][BREAKLINE_VERTS][3];      // 0x0050  per view: the line's vertices, a pair per point
     f32  vPin[3];               // 0x54B0  the pin, from the course's pin set (BreakLine_InitForHole)
@@ -60,5 +60,8 @@ void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide);
 
 void BreakLine_InitForHole(void);
 void BreakLine_CloseAfterHole(void);
+void BreakLine_InitModule(void);
+void BreakLine_CloseModule(void);
+void BreakLine_Update(int nView);
 
 #endif

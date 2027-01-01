@@ -244,5 +244,28 @@ void RenderState_SetClipMode(int a);            // renderer state: nFC
 struct UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList);    // a course object's model
 
 void Ter_UnloadHole(void);
+void Ter_vInitModule(void);
+void Ter_DrawPostDrawPatches(void);
+void Ter_DrawPostDrawObjects(void);
+void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay);
+void Ter_SetObjectHit(u16 nPatch, u16 nObject);
+void Ter_AnimateObjects(void);
+void Ter_UpdateFlagForWind(void);
+void Ter_DrawHoleView(int n);
+void Ter_RenderGrass(void);
+u8   Ter_SetManageZUpdate(u8 b);
+void RenderState_SetFogEnd(f32 f);
+void RenderState_SetFogStart(f32 f);
+void RenderState_SetFogColour(u8 r, u8 g, u8 b);
+f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);
+void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
+void RC_UpdateCurrentScreenMatrices(void);
+void Camera_SetLensFarClip(u8* p, f32 v);
+void SF_vSetFlareType(s32 v);
+void SF_vSetSunPosition(f32* p0);
+void SF_vSetSunColor(f32* p0);
+void CharacterRender_SetCurrentBuffer(s32 iBuffer);
+void CharacterRender_StartNewFrame(void);
+void CharacterRender_RenderSetup(void);
 
 #endif

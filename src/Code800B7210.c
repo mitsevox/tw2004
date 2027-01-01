@@ -9,12 +9,7 @@
 #include "game.h"
 #include "discerror.h"
 #include "core/startup.h"
-
-void Aud_Pause(u8 b, u8 b2);
-void VIWaitForRetrace(void);
-void fn_800B6924(void);
-void fn_800B6FCC(int nLines);
-void fn_800B70E8(int nLine, int nLines, int nSpan, const char* szText);
+#include "core/gameaudio.h"
 
 const char* lbl_80190F6C[15] = {
     "The Disc Cover is open.",

@@ -4,11 +4,6 @@
 #include "core/audtrack.h"
 #include "core/startup.h"
 
-void Voc_PauseAll(u8 bPause, u8 bStreams);      // hlaudvoice.c
-u8   Rvb_InitSession(u8 nSession, u8 nSubsession);      // AudReverb.c
-void Rvb_ExitSession(void);
-void Rvb_Pause(u8 bMute);
-
 void Ses_ResetModule(void);
 
 s32 gSesStreamFile = -1;                // the stream file's handle, -1 until it is opened

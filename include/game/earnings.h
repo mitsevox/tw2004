@@ -241,5 +241,15 @@ void GM_ClearGameBonusStats(int nPlayer);  // clear the player's money breakdown
 u8   Earnings_IsTourAwardEarned(int nPlayer, int nAward);
 void EarningsInfo_RegisterStreamClients(void);
 void EarningsInfo_UnRegisterStreamClients(void);
+void GM_Earnings_FreeStreamMemory(void);
+void GM_Earnings_AwardDoubleMoney(int nPlayer, int nMoney);
+int  GM_GetGolferMoneyRating(int nGolfer);
+void GM_Earnings_PayShotGoals(int nPlayer);
+void GM_Earnings_PayHoledGoals(int nPlayer);
+f32  GM_Earnings_GetCourseModifier(void);
+void GM_RecordIndividualShotStats(int nPlayer);
+void GM_RecordBonusShotStats(int nPlayer);
+void GM_RecordIndividualHoleStats(int nPlayer);
+void GM_RecordIndividualRoundStats(int nPlayer);
 
 #endif

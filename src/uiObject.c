@@ -13,6 +13,7 @@
 #include "uiobject.h"
 #include "game.h"
 #include "golfer.h"
+#include "charstate.h"
 
 #pragma explicit_zero_data on
 f32        gUIObjLookAtTarget[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // where the display's camera looks
@@ -30,23 +31,10 @@ TexEntry*  gpUIObjRingTexture;          // "ring": the boost rings
 TexBank*   gpUIObjTexBank;              // the bank of the three textures
 f32        gUIObjLightRed;              // the light's red (0: nothing writes it)
 
-void RC_vSetRenderCtxCamera(u8* p, s32 v); // GoRenderCtx_Gc.c
-void UI_Obj_InitModule(void);
-void UI_Obj_CloseModule(void);
 void UI_Obj_InitForRender(void);
-void UI_Obj_ResetBoostRings(int nPlayer);
-void UI_Obj_RenderBoostUI(int nObj);
 void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens);
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void RC_ApplyCurrentViewport(void);
-void RC_UpdateCurrentScreenMatrices(void);
-void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);   // Swing.c: the spin asked for
 void UI_Obj_DrawSpinModel(void);
 void UI_Obj_DrawMesh(UObjMesh* pMesh);
-void LI_LoadLightGroup(LightGroup* pGroup);   // Skin.c: load the group's lights (fn_8006E7A4)
-void fn_8006EADC(TObject* pObj);        // GoLighting.c: light the object
-void fn_8006ED70(void);                 // GoLighting.c
-void RC_vUpdateCurrentRenderCtxTransformationMatrices(void); // GoTerrain.c
 
 f32 gUIObjLightGreen = 0.05f;           // the light's green
 f32 gUIObjLightBlue = 0.476f;           // the light's blue
@@ -396,8 +384,7 @@ void UI_Obj_DrawSpinModel(void) {
 
 // Make pLens the current render context's lens (GoRenderCtx_Gc.c RC_vSetRenderCtxCamera).
 void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens) {
-    // port: RC_vSetRenderCtxCamera (GoRenderCtx_Gc.c, still sweep code) takes the lens as an s32
-    RC_vSetRenderCtxCamera((u8*)*gppCurrentRenderCtx, (s32)pLens);
+    RC_vSetRenderCtxCamera(*gppCurrentRenderCtx, pLens);
 }
 
 // Draw the mesh's current part, if it is used (UObject.c's Object_DrawMesh again).

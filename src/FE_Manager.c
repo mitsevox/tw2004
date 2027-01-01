@@ -20,46 +20,17 @@
 #include "frontend/fe.h"
 #include "core/goaram.h"
 #include "llvideo.h"
-
-// Outside this file.
-void fn_80037FB4(u8 a, f32* pColor);    // a full-screen colour (GoPostFx.c)
-void FE_StreamInterruptState(void);
-void FE_StreamSetNextState(int a);
-void FE_StreamWaitForState(int a);
-void FE_vInitFECharModule(void);
-void FE_vExecuteClearGolferCache(void);
-void UI_FreeTxf2BankPixels(void);
-void UI_RestoreAfterMovie(void);
-void Gaud_StartFEMusic(int a);
-void Gaud_ExitFE(void);
-void GameMode4_ExitFE(void);
-void FE_CrAP_SetTriggerAnims(u8 b);
-void FE_CrAP_UnequipSlot(s16 nSlot);            // FE_CrAPDB.c
-u8   PasswordManager_IsPasswordEntered(int a);
-u8   PasswordManager_IsSponsorshipPasswordEntered(int n);
-s32  fn_801258E8(void);                 // EASportsBio.c
-void UI_InitLoadingBarTilePos(void);
+#include "core/gameaudio.h"
+#include "game/modes/ladder.h"
 
 // This file's functions.
-void FE_vOpenONCE(void);
 void FE_CharBios_FreeStreamMemory(void);
 void FE_Manager_FreeStreamMemory(void);
-void FE_CharBios_RegisterStreamClients(void);
-void FE_Manager_RegisterStreamClients(void);
-void FE_CharBios_UnRegisterStreamClients(void);
 void FE_CharBios_LoadBIOfromStream(TStreamData* pObject);
 void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath);
 void FE_MakeBioMoviePath(char* pName, char* pPath);
-void FE_movieFade(void);
 void FE_PreMovieSetup(void);
 void FE_PostMovieSetup(void);
-void FE_PlayPGATourMovie(void);
-void FE_PlayRTEMovie(void);
-void FE_PlayLadderMovie(void);
-void FE_PlayIntroMovies(void);
-void FE_PlayTrophyBallHighlight(Replay* pReplay);
-void FE_vInitModule(void);
-void FE_vCloseModule(void);
 void FE_InitManager(void);
 void FE_CloseManager(void);
 void FE_CrAP_UpdateSaleInfo(int a, int b);
@@ -67,7 +38,6 @@ u8   FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset);
 u8   FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset);
 u8   FE_CrAP_IsCrazyHat(CrAPAsset* pAsset);
 u8   FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset);
-void FE_CrAP_EquipDefaults(void);
 void FE_MoveBackupsToARAM(void);
 void FE_RestoreBackupsFromARAM(void);
 u8   FE_IsHiddenAttribute(int nAttr);

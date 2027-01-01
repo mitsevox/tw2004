@@ -6,8 +6,6 @@
 
 PlayerEmotion lbl_801D5F78[5];
 
-int  fn_8006AA70(int nPlayer);
-int  fn_8006AA84(int nPlayer);
 void fn_8006AE50(int nPlayer);
 void fn_8006B0B8(int nPlayer);
 void fn_8006B250(int nPlayer);
@@ -15,11 +13,8 @@ void fn_8006B57C(int nPlayer);
 void fn_8006B6D0(int nPlayer);
 void fn_8006B6F0(int nPlayer);
 void fn_8006B87C(int nPlayer);
-u8   fn_8006BAD8(int nPlayer, s32* pOut);
-void fn_8006BB5C(int nPlayer);
 u8   fn_8006BDC8(int nPlayer, u8 bBefore);
 void fn_8006BE80(f32* pA, f32* pB, f32* pOut);
-u8   fn_8006BEA4(void);
 
 int fn_8006AA70(int nPlayer) {
     return lbl_801D5F78[nPlayer].n0;

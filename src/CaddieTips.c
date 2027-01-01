@@ -22,7 +22,6 @@ u8 CTIP_SpinnaShotTrigger(int nPlayer);
 u8 CTIP_TeeSpinnaShotTrigger(int nPlayer);
 u8 CTIP_CheckDisabledTrigger(void);
 u8 CTIP_FlopShotTrigger(int nPlayer);
-void GUI_ShowSwingTip(u8 nKind, int nTip);   // GameUI.c: show a tip (1 full, 2 short)
 
 // The general wind tip's test (tip 0, two short versions): true for any shot but a putt when the
 // wind's speed (Wind_GetPhysicsWindVelocity) is over 6.

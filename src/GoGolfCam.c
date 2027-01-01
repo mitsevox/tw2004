@@ -17,43 +17,26 @@
 #include "engine.h"
 #include "camera.h"
 #include "dyncam.h"
+#include "comiccam.h"
+#include "core/gameaudio.h"
+#include "grassshader.h"
+#include "unsorted/cull.h"
 
-CamLens* Camera_GetLens(void* pCamera);                    // the render camera's lens
-void     RC_UpdateCurrentScreenMatrices(void);
-u8       CameraController_TargetIsOnScreen(int nPlayer);
-u8       ComicCam_UpdateComicCam(View* pView, int nPlayer, f32 fFrameTime);
 void     GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut);
 void     GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 void     GolfCam_Vec3Negate(f32* pA, f32* pOut);
 f32      GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent);
 void     GolfCamera_ChooseReactionCam(View* pView, int nPlayer, int a);
-void     CameraController_StartScriptOfKind(View* pView, int nPlayer, int nCamera);
-void     ComicCam_StartComicCam(int a, View* pView, int nPlayer);
-u8       ComicCam_IsScreenFrozen(void);
 void     GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer);
 void     GolfCamera_CreateReplayCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
-u8       GolfCamera_IsCameraTrackingPlayer(View* pView);
-void     fn_800380A8(u8 a, f32* pVec, u8 b, int nSlot, f32 f1, f32 f2);
-int      CameraController_GetClippedGolfer(void);
-void     CameraController_BallIsOnScreen(int nPlayer);
 void     GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut);
 int      GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 fMax);
-f32      Camera_GetLensFovScale(CamLens* pLens);            // char.c: the lens's fB0
 CamShot* GolfCamera_GetAlternateSwingCamera(int nFirst, int nPlayer);
 void     GolfCamera_UpdateSwingSlowMoCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
 f32      GolfCamera_GetTimeToNextShot(View* pView);
-u8       fn_8006BEA4(void);                             // emotion.c: a scripted GameBreaker's letterbox is up
-void     Gaud_InitSpecialShot(u8 nPlayer);
-void     fn_80039344(int nView, f32 f);                 // a per-view float (Swing.c's declaration)
-f32      Math_Tan(f32 x);                            // tan, as a float
-void     CameraController_CheckForEvents(View* pView, int nPlayer);
-f32      GameAnalysis_GetInitialDistanceToPin(int nPlayer); // Swing.c's declaration
 f32      GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
 f32      GolfCamera_UpdateSuperZoomCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
 u8       GameEffects_IsPredictedGameBreakerOn(void);
-u8       Grass_IsLoaded(void);                         // (sweep code) gpGrassMgr's +0x370 is nonzero
-void     Character_AlignCharacterForShotImpact(Character* pChar);                 // char.c
-void     SKATime_Pause(u8* pAnim);                        // set the player's pause bit (0x2)
 u8       GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pSub, f32* pAim, f32* pCam);
 u8       GolfCamera_ChooseImpactMatrixCam(View* pView, int nPlayer);
 u8       GolfCamera_ChooseSuperZoomCam(View* pView, int nPlayer);

@@ -58,4 +58,16 @@ typedef struct RainObject {
     RainData data;              // 0x04
 } RainObject;
 
+// GoShaderObject_Rain_Gc.c
+void fn_800B4B5C(void);
+void fn_800B4BB0(void);
+void fn_800B4BB4(void);
+void fn_800B4BB8(void);
+void fn_800B4BD8(void);
+void fn_800B4BFC(void);
+void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength);
+void fn_800B4F24(RainObject* pRain);
+void fn_800B4FA4(RainObject* pRain);
+void fn_800B52D4(RainObject* pRain, f32* pTime, int n);
+
 #endif

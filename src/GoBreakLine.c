@@ -8,17 +8,14 @@
 #include "game.h"
 #include "camera.h"
 #include "breakline.h"
+#include "charstate.h"
 
 u8 gbBreakLineOn;            // a line was started (BreakLine_Reset); BreakLine_Update steps it
 BreakLine* gpBreakLine;      // the line's state, allocated by BreakLine_InitModule
 
-void SD_InitShaderObject(void* pMesh, int n, s32* pDesc);    // Skin.c: sets up a mesh object
-void SD_FreeShaderObject(void* pMesh);         // Skin.c: frees a mesh object
-void SD_DrawShaderObject(u8* pMesh);           // Skin.c
 void BreakLine_Vec3Add(f32* pA, f32* pB, f32* pOut);
 void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void SD_SetShaderTypeParameters(int nRow, void* pData);   // GoTerrain.c: calls row nRow's function with pData
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802843F8), before the 27.0f BreakLine_InitModule uses first; its body is unknown.
@@ -64,9 +61,9 @@ void BreakLine_InitForHole(void) {
     gpBreakLine->anColor[3] = 0x33;
     desc[0] = gSession.nSplitScreen ? 450 : 900;
     desc[1] = 1;
-    SD_InitShaderObject(gpBreakLine->aMesh[0], 5, desc);
+    SD_InitShaderObject(&gpBreakLine->aMesh[0], 5, desc);
     if (gSession.nSplitScreen) {
-        SD_InitShaderObject(gpBreakLine->aMesh[1], 5, desc);
+        SD_InitShaderObject(&gpBreakLine->aMesh[1], 5, desc);
     }
     uHash = FEtm_PackName("brkline");
     TG_iFindTextureGroupAndTexture(uHash, &gpBreakLine->pBank, &gpBreakLine->pTex);
@@ -82,9 +79,9 @@ void BreakLine_InitForHole(void) {
 
 // Frees the meshes BreakLine_InitForHole made (one per view) and turns the line off (gbBreakLineOn).
 void BreakLine_CloseAfterHole(void) {
-    SD_FreeShaderObject(gpBreakLine->aMesh[0]);
+    SD_FreeShaderObject(&gpBreakLine->aMesh[0]);
     if (gSession.nSplitScreen) {
-        SD_FreeShaderObject(gpBreakLine->aMesh[1]);
+        SD_FreeShaderObject(&gpBreakLine->aMesh[1]);
     }
     gbBreakLineOn = 0;
 }
@@ -235,8 +232,8 @@ void BreakLine_Render(int nView) {
             desc.anim.fInv = 1.0f / gpBreakLine->fAB18;
             nFrame = gSession.nFrameCount;
             SD_SetShaderTypeParameters(5, &nFrame);
-            SD_FillShaderObject((ShaderObject*)gpBreakLine->aMesh[nView], &desc, 1);
-            SD_DrawShaderObject(gpBreakLine->aMesh[nView]);
+            SD_FillShaderObject(&gpBreakLine->aMesh[nView], &desc, 1);
+            SD_DrawShaderObject(&gpBreakLine->aMesh[nView]);
         }
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(1);

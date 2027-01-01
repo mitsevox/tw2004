@@ -45,9 +45,6 @@ s32 gPlayNowSelectedChallenge;          // the challenge a restart goes back to
 s32 gCurChallenge;                      // the current challenge, an index into gChallengeList
 s32 gPlayNowSavedWind;                  // gSession.options.nWind saved while a challenge runs
 
-void PlayNow_SelectGroup(int nGroup);
-s32 PlayNow_GetNumGroups(void);
-void PlayNow_UnregisterStreamClients(void);
 void PlayNow_LoadPLYFromStream(TStreamData* pObject);
 
 int   PlayNow_GetChallengeTarget(int i);
@@ -62,7 +59,6 @@ void  PlayNow_QueueMedalMessage(int nMedal);
 u8    PlayNow_HasAllMedals(int nProfile);
 u8    PlayNow_GameFinished(u8 bCheck);
 int   PlayNow_CountGroupChallenges(int nGroup);
-u8 PlayNow_IsSpeedGolf(void);
 u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck);
 
 // Game mode 5 (the Play Now challenges) starts, from GM_SetModeType: its own shutdown, hole-start,

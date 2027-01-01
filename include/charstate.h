@@ -668,6 +668,22 @@ void  SKN_FreeDescMeshBits(SkinDesc* pDesc);
 s32   SKN_FreeRenderData(Skin* pSkin);         // Skin.c: frees what loading it allocated
 s32   SKN_AllocRenderData(Skin* pSkin, u8 b);   // Skin.c: allocates it
 Skin* SKN_Create(u8* pData, u8 b);     // Skin.c: makes a skin from its file
+void  SKN_DrawCharacterParts(Character* pChar);
+void  SKN_DrawClubParts(Character* pChar);
+void  SKN_DrawCharacter(Character* pChar, u32 uFlags);
+void  SKN_PoseCharacter(Character* pChar, int n);
+void  SKN_InitTris(void);
+void  SKN_FreeTris(void);
+void  SKN_DrawBoneTris(int nView);
+void  RC_ApplyCurrentViewport(void);
+void  RC_ApplyViewport(void* pCamera);
+void  SD_InitShaderObject(ShaderObject* pObj, int nRow, const void* pDesc);
+void  SD_FreeShaderObject(ShaderObject* pObj);
+void  SD_DrawShaderObject(ShaderObject* pObj);
+void  LI_LoadLightGroup(struct LightGroup* pGroup);
+void  SKN_InitModule(int n);
+void  SKN_CloseModule(void);
+void  SKN_BeginFrame(void);
 // Skin.c's triangles (gSkinBoneTris, 0xF0 bytes): per view a mesh object and three vertices'
 // positions, texture coordinates, colours and indexes.
 typedef struct SkinTris {
@@ -703,6 +719,7 @@ void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSliderDefs* pDefs, CharM
                   struct SKABlendNode* pNode);
                                         // applies slider values (the definitions at Character.pSliderDefs)
 void  CharSlider_Free(CharSliderDefs* pDefs);   // CharSliders.c: frees slider definitions
+CharSliderDefs* CharSlider_CreateDefinitionsFromMem(u8** ppData);
 void  SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget);
 void  SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices);
 void  SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption);
@@ -731,6 +748,18 @@ void  fn_80113BAC(SkinIter* pIter);
 SkinIter* fn_80113910(u8* pBuf, SkinIterArgs* pArgs);   // hwsRender_Gc.c: another mesh iterator
 void  fn_80113A7C(SkinIter* pIter);     // and its end
 u8    fn_80112C04(void);                // hwsRender_Gc.c: 0 on course 14's hole 11 with four players
+u8        fn_80112B80(void);
+void      fn_80112C64(int bSplit);
+void      fn_80112CEC(void);
+void      fn_80112D20(void);
+void      fn_80112DA0(void);
+void      fn_80113774(int nPart, int nVariant, int nOption);
+void      fn_8011387C(void);
+void      fn_8011389C(void);
+void      fn_801138CC(SkinDesc* pDesc);
+void      fn_801138D8(HwsOverrideTable* pTable);
+SkinIter* fn_80113A9C(u8* pBuf, SkinIterArgs* pArgs);
+void      fn_80113B14(SkinIter* pIter);
 
 // SkinPart.c, as Skin.c uses it.
 u64   SkinPart_GetPartId(Skin* pSkin, int nPart);
@@ -740,6 +769,21 @@ void  SkinPart_BeginDraw(Skin* pSkin, int n);
 void  SkinPart_DrawPart(Skin* pSkin, int nPart);
 void  SkinPart_EndDraw(Skin* pSkin);
 void  SkinPart_ShutdownSkin(void);
+void  SkinPart_BurnBodySkin(Character* pChar);
+void  SkinPart_Init(void);
+void  SkinPart_Shutdown(void);
+s32   SkinPart_GetNumSets(Skin* pSkin);
+void  SkinPart_AllocChoices(Skin* pSkin);
+s32   SkinPart_GetMaxOptionsSize(Skin* pSkin);
+void  SkinPart_UpdateMarks(Skin* pSkin);
+void  SkinPart_InitSkin(void);
+void  SkinPart_UpdateSkin(void);
+s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);
+void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
+void  SkinPart_SetChangeAllCopies(u8 b);
+void  SkinPart_InitTextures(void);
+void  SkinPart_FixupDesc(SkinDesc* pDesc);
+s32   SkinPart_FindDescPart(SkinDesc* pDesc, u64 uId);
 
 // SkinMorph.c: the morph targets a skin description needs.
 s32   SkinMorph_GetNumTargets(SkinDesc* pDesc);
@@ -747,6 +791,10 @@ void  SkinMorph_SetTargetWeight(Skin* pSkin, int nMorph, f32 fWeight);
 void  SkinMorph_CreateBlended(Skin* pSkin, HwsMemBlock** ppBlock, HwsOverrideTable** ppTable);
 void  SkinMorph_Destroy(Skin* pSkin);
 void  SkinMorph_FreeBlended(Skin* pSkin, HwsMemBlock* pBlock, HwsOverrideTable* pTable);
+void  SkinMorph_Create(Skin* pSkin);
+void  SkinMorph_Update(Skin* pSkin, int nView);
+s32   SkinMorph_GetBlendSize(Skin* pSkin);
+void  SkinMorph_UpdateAllTargets(Skin* pSkin);
 
 // hwsMaterial_Gc.c: a skin description's materials.
 void  HwsMaterial_SetupMaterial(SkinDesc14* pEntry, SkinDesc18* pMaterial, TexBank* pBank);
@@ -759,6 +807,10 @@ void  fn_80112910(HwsMemBlock* pBlock);
 HwsOverrideTable* fn_80112A34(SkinDesc* pDesc, s32 nMeshes);
 void  fn_80112A58(HwsOverrideTable* pTable);
 void* fn_80112A80(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int i, u8 bKeep);
+HwsMemBlock* fn_801128C8(SkinDesc* pDesc, s32 nSize);
+HwsOverrideTable* fn_80112A10(SkinDesc* pDesc, s32 nMeshes);
+void         fn_80112B18(HwsOverrideTable* pTable, int i, void* p);
+void         fn_80112B34(void);
 
 // hwsBurn.c: pfn is called with pSkin on each SkinDesc.pMaterialEntries entry the burn copies; HwsBurn_Burn
 // makes the burnt skin's description.
@@ -773,6 +825,7 @@ SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 
 // SkinBurn.c: burns a skin (aParts and aList each end with -1).
 void  SkinBurn_BurnSkin(Skin* pSkin, s32* aParts, s32* aList);
+void  SkinBurn_CheckSignatureFile(void);
 extern s32* gBurnNewMtxBits;               // the new number of each mesh bit (SkinBurn_RenumberMeshBits)
 
 // Bit n of a bit array of 32-bit words: test, set, clear.
@@ -787,5 +840,14 @@ u8    BitArray_Intersects(u32* aA, u32* aB, u32 nBits);  // two bit arrays share
 // 4-vectors (the quaternion copy, Quat_Copy, is in character.h).
 void  Vec4_CopyPoint(f32* pSrc, f32* pDst);  // a point to a 4-vector with w = 1
 f32   Vec4_Dot(f32* pA, f32* pB);      // dot product
+
+// DynChain.c
+void      fn_80113E60(void);
+void      fn_8011407C(void);
+void      fn_80114080(void);
+void      fn_801141F8(DynChain* pChain, CharModel* pModel);
+DynChain* fn_80114270(CharModel* pModel, int nBone, s32 nType, s32 n10);
+void      fn_80114398(DynChain* pChain);
+void      fn_8011443C(CharModel* pModel, DynChain* pChain, f32 fDelta);
 
 #endif

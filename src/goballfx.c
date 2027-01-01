@@ -6,16 +6,12 @@
 #include "lighting.h"
 #include "camera.h"
 #include "ball.h"
-
-// Skin.c
-void SD_InitShaderObject(void* pMesh, int n, s32* pDesc);
-void SD_FreeShaderObject(void* pMesh);
-void SD_DrawShaderObject(u8* pMesh);
+#include "charstate.h"
 
 f32       lbl_801D95C8[5][12];
 u8        lbl_801D9578[5][16];
 f32       lbl_801D94D8[5][8];
-u8        lbl_801D94B0[0x28];
+ShaderObject lbl_801D94B0;
 TexEntry* lbl_80281F48;
 TexBank*  lbl_80281F44;
 u8        lbl_80281F40;
@@ -29,7 +25,7 @@ void BFX_vInit(void) {
     TG_iFindTextureGroupAndTexture(FEtm_PackName("marker"), &lbl_80281F44, &lbl_80281F48);
     desc[0] = 0x10;
     desc[1] = 4;
-    SD_InitShaderObject(lbl_801D94B0, 0, desc);
+    SD_InitShaderObject(&lbl_801D94B0, 0, desc);
 }
 
 void fn_80093AD4(void) {
@@ -110,12 +106,12 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         desc.pPos = pPos;
         desc.pColour = lbl_801D9578[nPlayer];
         desc.pTexCoord = lbl_801D94D8[nPlayer];
-        SD_FillShaderObject((ShaderObject*)lbl_801D94B0, &desc, lbl_80281F40);
-        SD_DrawShaderObject(lbl_801D94B0);
+        SD_FillShaderObject(&lbl_801D94B0, &desc, lbl_80281F40);
+        SD_DrawShaderObject(&lbl_801D94B0);
         lbl_80281F40 = 0;
     }
 }
 
 void fn_80093D14(void) {
-    SD_FreeShaderObject(lbl_801D94B0);
+    SD_FreeShaderObject(&lbl_801D94B0);
 }

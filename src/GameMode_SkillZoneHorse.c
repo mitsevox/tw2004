@@ -12,6 +12,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/earnings.h"
+#include "core/gameaudio.h"
 
 // Mode 15's state; only this file uses it.
 s32 gHorseSavedWeather = 4;    // options.nWeather before the game (StartGamePreData; Shutdown restores it)
@@ -24,9 +25,6 @@ u8  gHorseLastShotExceeded;     // the last shot took the lead with a closer rin
                                 //   not set for a first leader, cleared at HitBall)
 s32 gHorseSavedWind;            // options.nWind from before the game (StartGamePreData; Shutdown puts
                                 //   it back)
-
-void  Gaud_LetterForfeit(void);
-void  Gaud_LetterGained(void);
 
 void  GameModeSkillZoneHorse_Shutdown(void);
 void  GameModeSkillZoneHorse_StartGamePreData(void);
@@ -44,11 +42,9 @@ void  GameModeSkillZoneHorse_BallOOB(int nPlayer);
 s32   GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck);
 u8    GameModeSkillZoneHorse_PickPrevTarget(int nPlayer);
 u8    GameModeSkillZoneHorse_PickTarget(int nPlayer);
-s8    GameModeSkillZoneHorse_GetCurrentLeaderRing(void);
 void  GameModeSkillZoneHorse_HitBall(int nPlayer);
 void  GameModeSkillZoneHorse_EndGame(void);
 void  GameModeSkillZoneHorse_GetIDScore(s32 nSurface, s32* pPoints);
-s32   GameModeSkillZoneHorse_GetLastShotExceeded(void);
 s32   GameModeSkillZoneHorse_GreenType(int nPlayer, int nTarget);
 
 // Game mode 15's setup (pfnInit, from GM_SetModeType): its hooks, nMaxGolfers and nMinGolfers 2

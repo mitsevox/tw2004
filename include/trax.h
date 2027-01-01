@@ -31,5 +31,9 @@ extern TraxTrack gEATraxSongs[TRAX_NUM_TRACKS];
 
 void UI_vEATraxRegisterStreamClients(void);
 void UI_vEATraxUnRegisterStreamClients(void);
+void UI_EATraxReset(void);
+void UI_EATraxFreeLogo(void);
+void UI_EATraxDraw(void);
+void UI_EATraxShowSong(int bShow, s8 nTrack);
 
 #endif

@@ -9,12 +9,13 @@
 #include "engine.h"
 #include "game/save.h"
 #include "game/modes/pgatoursim.h"
+#include "game/earnings.h"
+#include "game/modes/mode22.h"
+#include "game/modes/mode26.h"
+#include "game/modes/pgatour.h"
 
-int  GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles);
 void GM_SetSplitScreen(u8 b);
 
-void  GM_ClearGameBonusStats(int nPlayer);   // clears the player's words at 0x314-0x350
-void  GM_BuildRandom18(void);
 void  GM_BuildDream18(void);
 void  GM_BuildRegionalRound(int nCourse);
 
@@ -37,9 +38,6 @@ s32   GM_DefaultZeroPlayer(int nPlayer);
 void  GM_DefaultSetTimeLeft(int nPlayer, int nTime);
 void  GM_DefaultBonusCollected(int nPlayer, int nId);
 s32   GM_DefaultTargetState(int a, int nTarget);
-void  GameModeDriverPGATour_Init(void);
-void  GameMode26_Init(void);
-void  GameMode22_Init(void);
 
 u8    GM_GetNeedToBuildPlayoffHoleList(void);
 

@@ -9,7 +9,6 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-
 // ---- the caddie ---------------------------------------------------------------------------------
 // The putt tip is the CPU's shot rehearsal run on a copy of the human in player slot 4: the copy
 // is made a CPU, aimed at the pin, and AI_RehearseShot is stepped once per frame until the
@@ -28,11 +27,9 @@ GolferRecord gGolferTable[34];
 GolferRecord gCurGolferRecord;
 Player       gPlayers[5];
 
-void Luck_ResetOdds(int nPlayer);
 void Golfer_OnStatsLoaded(TStreamData* pObject);
 void Golfer_TableByteSwap(void);
 int  Golfer_TierBonus(int nTier);
-void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide);
 
 // ---- the golfer table's arrival ---------------------------------------------------------------
 
@@ -43,8 +40,6 @@ void Golfer_TableSetup(void);
 #define BAG_ALL      0x03FFFFFF     // every club
 #define BAG_DEFAULT  0x01FFFC7F     // a bag with no clubs 7, 8, 9 (5-wood, 7-wood, 1-iron)
                                     // or 25 (the putter)
-
-
 
 void Caddie_Start(int nPlayer) {
     if ((!gPlayers[nPlayer].bPerfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||

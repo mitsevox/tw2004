@@ -8,16 +8,10 @@
 #include "unsorted/cull.h"
 #include "golfer.h"
 #include "glows.h"
+#include "game.h"
 
 BallGlowState lbl_801FA0F0;
 BallGlowState* lbl_80281518 = &lbl_801FA0F0;
-
-void fn_800BA940(void);
-void fn_800BAA4C(void);
-void fn_800BAA50(int nPlayer);
-void fn_800BAB80(int nPlayer);
-void fn_8006DEA8(void);                 // gomainloop.c
-void fn_8006DF28(void);                 // gomainloop.c
 
 // The size fT of the way from the start size to the largest.
 static inline f32 GlowSize(f32 fT) {

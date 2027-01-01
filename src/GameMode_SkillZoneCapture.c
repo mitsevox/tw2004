@@ -43,7 +43,6 @@ void  GameModeSkillZoneCapture_UpdateSwingUI(int nPlayer);
 u8    GameModeSkillZoneCapture_GameFinished(u8 bCheck);
 void  GameModeSkillZoneCapture_BallOOB(int nPlayer);
 u8    GameModeSkillZoneCapture_HoleFinished(int nPlayer, u8 bCheck);
-s32   GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int nTarget);
 void  GameModeSkillZoneCapture_ComputePlayerScore(void);
 void  GameModeSkillZoneCapture_HitBall(int nPlayer);
 void  GameModeSkillZoneCapture_EndGame(void);

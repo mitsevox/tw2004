@@ -320,9 +320,8 @@ void GameMode12_AddShotPoints(int nPlayer) {
     gPlayers[nPlayer].nHolePoints[Game_CurHoleIndex()] += gPlayers[nPlayer].nShotPoints;
 }
 
-// The length of the list GameMode12_ListScoredSurfaces made (the HUD passes a player it does not
-// take).
-s32 GameMode12_GetNumScoredSurfaces(void) {
+// The length of the list GameMode12_ListScoredSurfaces made (nPlayer is not read).
+s32 GameMode12_GetNumScoredSurfaces(int nPlayer) {
     return gGameMode12NumScored;
 }
 

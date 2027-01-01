@@ -420,6 +420,12 @@ void SKABlender_ClampT1(SKABlendNode* pNode, struct TSKATime* pPlayer, f32 fTime
 void SKABlender_Update(struct Character* pChar, SKABlendNode* pNode, CharModel* pModel, f32 fTime);
 // ska_shared.c: pose pPose from pClip at fTime (aBits, if not NULL, gets the bones it sets).
 void SKA_Update(struct Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 fTime);
+void  SKA_BlendQuat(f32* pA, f32* pB, f32* pOut, f32 fT);
+void  SKA_BlendVec3(f32* pA, f32* pB, f32* pOut, f32 fT);
+int   SKA_SampleBlendClip(Clip* pClip, f32* pOut, f32 fTime);
+void  SKA_SwapClip(u8* p);
+Clip* SKA_PatchMemory(Clip* pClip, u32 uAram);
+void  SKA_SetLeftHanded(u8 v);
 // mtalib.c (pUnused is not read)
 int  MtaLib_ApplyToPose(void* pUnused, struct MtaLib* pLib, SkelPose1* pPose, f32 fTime);
 // animblender.c: make pNode a blend node that mixes its children with pfnBlend at fWeight.
@@ -934,6 +940,18 @@ void  SKEL_SetSkinningMatrices(CharModel* pModel, f32 (*pMatrices)[4][4], s32 nM
 void  SKEL_SetDefaultWorld2BoneMatrices(CharModel* pModel, f32 (*pMatrices)[4][4]);
 void  SKEL_UpdateSkinningMatrix(CharModel* pModel, f32 (*pMtx)[4], int nBone);
 void  SKEL_UpdateAllSkinningMatrices(CharModel* pModel);
+void       SKEL_EnableIK(u8 bOn);
+void       SKEL_PreTransformIKSkeleton(CharModel* pModel);
+void       SKEL_PostTransformIKSkeleton(Character* pChar);
+f32        SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals);
+CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLeftHanded);
+void       SKEL_TransformBones(CharModel* pModel, u32* aBits);
+void       SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform);
+void       SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose* pOut,
+                           f32 fT);
+void       SKEL_InitHalfJoints(CharModel* pModel, SkelPose* pPose);
+void       vec4flt_Zero(f32* pVec);
+void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
 int   Character_IsTagSet(Character* pChar, u64 uEvent);    // the character's animation has event uEvent
 // CharAnim.c: bFidgeting is not 1 (both callers mask the result).
 u8    CharacterState_IsNotFidgeting(Character* pChar);
@@ -944,6 +962,7 @@ void  SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNod
 void  SKATime_UnPause(u8* pAnim);
 void  SKATime_SetTime(u8* pAnim, f32 fTime);           // animblender.c
 u8    SKABlender_IsNotSingleSKA(SKABlendNode* pNode);
+void  SKATime_Pause(u8* pAnim);
 void  fn_80095744(Character* pChar, int nAnim);     // play an animation
 int   fn_80095780(Character* pChar);    // nCurState (-1 for NULL); fn_80095798 reads nTargetState
 int   fn_80095798(Character* pChar);
@@ -955,6 +974,10 @@ void  CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SK
                                      f32 fTo, f32 fOffset, f32 fTransitionTime);
 void  CharacterState_SetTapInState(Character* pChar);
 void  CharacterState_UpdateSKAState(Character* pChar);
+void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);
+void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);
+s32   CharacterState_ResetFidgetState(Character* pChar);
+void  CharacterState_UpdateMorphState(Character* pChar);
 void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB);   // an attachment (the glove) on / off
 
 // ---- the skeletal animation library (skalib.c) ------------------------------------------------
@@ -1166,6 +1189,13 @@ void  AnimLib_ReloadSlot(void);
 void* AnimLib_FindByName(AnimLib* pLib, const char* pName);   // a clip by name (NULL: none)
 AnimLib* AnimLib_GetCharOverlay(Character* pChar);  // skalib.c: the overlay library loaded for the character (slots 0 and 1)
 AnimLib* AnimLib_GetCharSlotLib(Character* pChar);  // skalib.c: the library of the character's animation slot
+ClipBank* ClipBank_Get(u32 nSlot);
+u8*       Skalib_LendBankMemory(int n);
+void      Skalib_ReclaimBankMemory(int n);
+void      AnimLib_ApplySlotCustomAnims(int nSlot);
+void      Skalib_PlanBanks(void);
+AnimLib*  AnimLib_Load(u8* pData, ClipBank* pBank);
+void      ClipBank_Restore(int nSlot);
 
 // Swing.c
 f32   Character_GetTagTime(Character* pChar, u64 uEvent);    // the time of an animation event
@@ -1241,8 +1271,42 @@ void    MtaLib_Link(MtaLib* pLib);                  // mtalib.c: link a library 
 
 MalBank* MtaLib_GetBank(int nBank);
 void*    MtaLib_GetRandom(MalBank* pBank, int nGroup, int n);
+void     MtaLib_Free(void* pItem);
 
 void Character_PreHoleInit(void);
+void Character_InitSKATags(Character* pChar, Clip* pBlend, f32 fStart);
+void Character_UpdateFeetTerrainInfo(Character* pChar, int bNormals);
+void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime);
+void Character_PlaceFeetOnGround(Character* pChar);
+void Character_SetOrientationVec(Character* pChar, f32* pDir, f32 fAngle);
+void Character_AlignCharacterForShotImpact(Character* pChar);
+void Character_ExecuteTextureSwapFE(Character* pChar);
+void CharacterTex_TextureLoader(void);
+void CharacterTex_WaitEndOfTextureLoader(void);
+void Character_ReloadSacFiles(void);
+void Character_ReopenTextureFiles(void);
+void Character_PostInit(void);
+void Character_ClipTest(Character* pChar, int nPlayer);
+void Character_PreRenderAll(void);
+void Character_RenderAll(u32 uFlags);
+void Character_UpdateAll(f32 fTime);
+int  Character_UpdateClubAttachment(Character* pChar, Clip* pClip);
+void Character_InitIG(void);
+void Character_CloseIG(void);
+void Character_ExitHole(void);
+void Character_InitFE(void);
+void Character_CloseFE(void);
+void Legacy_Character_InitModule(void);
+void Legacy_Character_CloseModule(void);
+void Character_FreeFEGolfers(void);
+void Character_InitNewClubAndShotType(int nPlayer);
+void SkeletalObject_RenderShadowsAll(void);
+void SkeletalObject_ClipTestAll(void);
+void Character_UpdateClothesFE(void);
+void Character_UpdateClothesIG(void);
+void Character_ResetTimeScalesOnCombo(void);
+u8   Character_IsGolfer(Character* pChar);
+f32  Camera_GetLensFovScale(struct CamLens* pLens);
 
 // char_skin.c: which golfers' body skins have their render data, in a single view; and the skin's
 // steps in the characters' set-up, frame, hole exit and shutdown, which are empty.
@@ -1257,5 +1321,13 @@ void  CharacterSkin_LoadOnlyPlayer(int nPlayer);
 
 // AnimStream.c
 void AnimStream_WaitForRead(void);
+void  AnimStream_Init(void);
+void  AnimStream_Close(void);
+void  AnimStream_Update(void);
+void  AnimStream_AssignSlots(void);
+void  AnimStream_AllocBuffers(void);
+void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub);
+void  AnimStream_RandomizeClips(void);
+void  AnimStream_ReadFirstClips(void);
 
 #endif

@@ -8,6 +8,8 @@
 #include "terrain.h"
 #include "psmgr.h"
 #include "camera.h"
+#include "core/gameaudio.h"
+#include "game/modes/challenge.h"
 
 DynObjSlot gKernelOverflowSlots[32];      // pairs that did not fit on their object (16 used)
 
@@ -19,10 +21,6 @@ MemPoolPtr gKernelSmallObjectPool;         // 400-byte nodes
 MemPoolPtr gKernelLargeObjectPool;         // 528-byte nodes
 
 DynObj* Kernel_CreateObject(DynObjSetup* pSetup);
-void fn_8000E830(DynObj* pObj);
-
-void Gaud_ActorDownloadCallback(TStreamData* pObject, int n);
-void PlayNow_LoadBallSpot(void* pObj);
 
 void Kernel_FreeObjectMem(void* p);
 void Kernel_DownloadActors(TStreamData* pObject);

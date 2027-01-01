@@ -556,6 +556,11 @@ void         Mic_SetRvbPreset(u8 micID, u8 presetID);
 
 // AudReverb.c
 void         Rvb_SetPreset(u8 nPreset);         // a listener's reverb preset (empty)
+u8           Rvb_InitModule(void);
+u8           Rvb_InitSession(u8 nSession, u8 nSubsession);
+void         Rvb_ExitSession(void);
+void         Rvb_Pause(u8 bMute);
+void         Rvb_Cycle(void);
 
 // hlaudsession.c
 u8*          Ses_GetStreamBuffer(u32 uSize, u8 nPlayList);                // the stream buffer
@@ -646,6 +651,9 @@ void Voc_Pause(AudVoice* pVoice, u8 bPause);
 void Voc_Stop(AudVoice* pVoice);    // let it end
 void Voc_Delete(AudVoice* pVoice);  // stop it now
 u8   Voc_CheckStreamHalfDone(AudVoice* pVoice, u32* puPos);
+u8   Voc_InitModule(void);
+void Voc_Cycle(void);
+void Voc_PauseAll(u8 bPause, u8 bStreams);
 
 // hlaudemitterpool.c
 u8   Aud_EmiInitOnce(void);         // always 1
@@ -660,6 +668,20 @@ void Aud_EmiAliasSetTrackStatus(s16 nEmitter, u8 nTrack, u8 bOn);
 void Aud_EmiAliasSetTrackVarRange(s16 nEmitter, u8 nTrack, u8 n);
 void Aud_EmiAliasSetTrackStep(s16 nEmitter, u8 nTrack, u8 n, int bCheck);
 void Aud_EmiAliasSetTrackAttenuation(s16 nEmitter, u8 nTrack, f32 fVolume);
+u8   Aud_EmiAdd(s16 nSound, s16 nEmitter, int n24, int n28, void (*pfnCallback)(u8 nId, u8 nBit,
+                s32 n));
+u8   Aud_EmiGetTrackStatus(u8 nId, u8 nTrack);
+void Aud_EmiSetTrackStatus(u8 nId, u8 nTrack, u8 bOn);
+void Aud_EmiSetAllTrackStatus(u8 nId, int n);
+void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams);
+void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView);
+void Aud_EmiSetTrackVariation(u8 nId, u8 nTrack, u8 n);
+void Aud_EmiSetTrackVarRange(u8 nId, u8 nTrack, u8 n);
+void Aud_EmiSetTrackVarRangeTmpl(s16 nSound, u8 nTrack, u8 n);
+void Aud_EmiSetTrackStep(u8 nId, u8 nTrack, u8 n, int bCheck);
+void Aud_EmiSetTrackAttenuation(u8 nId, u8 nTrack, f32 fVolume);
+void Aud_EmiSetTrackPitchFactor(u8 nId, u8 nTrack, f32 fPitch);
+void Aud_EmiAliasSet3DPos(s16 nEmitter, f32* pPos, f32* pLast, u8 nView);
 
 // hlaudmovie.c, hlaudsession.c: module start-up and GameAudio.c's controls
 u8   Ses_InitModule(void);

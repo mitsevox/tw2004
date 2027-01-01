@@ -925,6 +925,9 @@ void AI_NudgeAim(int nPlayer, f32 fDelta);
 void AI_NudgeDistance(int nPlayer, f32 fDelta);
 int  Shot_GoverningAttribute(int nPlayer, int nClub, int nLie, int nKind);
 u8   Golfer_IsLucky(int nPlayer);
+void Luck_InitIG(void);
+void Luck_ResetOdds(int nPlayer);
+void Luck_TightenOdds(void);
 s8   Caddie_GetTip(int nPlayer, f32* pOut);     // 0 no tip, 1 the aim point in pOut, 2 gave up
 u8   Player_IsCPU(int nPlayer);
 u8   Controller_IsCPU(int nController);
@@ -942,6 +945,7 @@ u8   Player_NotInSand(int nPlayer);
 void Shot_FitTargetToClub(int nPlayer);
 void Shot_Plan(int nPlayer, u8 bNotify);
 void Shot_Prepare(int nPlayer, u8 bNotify);
+void AI_SimAbort(void);
 int  Shot_Trajectory(int nPlayer);
 void fn_8002D544_StraightDir(int nPlayer, f32* pOut);
 void fn_8002D680_CpuShapeDir(int nPlayer, f32* pOut);
@@ -949,8 +953,11 @@ f32  Shot_AimAngle(int nPlayer);
 void AI_ClubLonger(int nPlayer, s32* pClub, int nStep);
 void AI_ClubShorter(int nPlayer, s32* pClub, int nStep);
 void AI_ChooseTarget(int nPlayer);
+void AI_TargetsInit(void);
+void AI_TargetsClear(void);
 f32  AI_PowerScale(int nPlayer);
 void fn_8002D560_ShapeDir(int nPlayer, f32* pOut);
+void AI_AimAtPin(int nPlayer);
 void Caddie_Start(int nPlayer);
 void Caddie_Stop(void);
 void Caddie_Update(int nPlayer);
@@ -962,6 +969,19 @@ f32  SW_vGetHookSlice(int nPlayer);          // Swing.c
 f32  SW_vGetMishitAngle(int nPlayer);          // Swing.c
 int  SW_fGetBoostMagnitude(int nPlayer);          // Swing.c
 int  SW_fGetSpinMagnitude(int nPlayer);          // Swing.c
+void SW_vInitModule(void);
+void SW_vCloseModule(void);
+void SW_UpdateVibration(int nPlayer);
+void SW_vUIBlurReset(int nPlayer);
+void SW_vUIUpdateBlurBuffer(int nPlayer);
+void SW_vUIUpdateIK(int nPlayer);
+void SW_vSetDisplayBoostUI(int nPlayer, int bDisplay);
+void SW_vUIRender2D(int nPlayer);
+void SW_vUIRender3D(int nPlayer);
+void SW_vImpact(int nPlayer);
+void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
+void SW_vCloseSpinWindow(int nPlayer);
+f32  Vec4_LengthSqClamped(f32* pV);
 u8   Player_IsHoledNotState23(int nPlayer);
 u8   Team_IsAllCPU(int nTeam);
 u8   fn_8002E8B4(int nPlayer);
@@ -972,10 +992,17 @@ int  Bag_CountClubs(int nPlayer);
 void Session_Init(void);
 void Session_SetGolfer(int nGolfer, int nPlayer);
 void Session_SetupProfiles(void);
+void fn_8002F180(void);
 void Golfer_RegisterStatsHandler(void);
 void Golfer_UnregisterStatsHandler(void);
 void Session_RegisterRecordsHandler(void);
 void Session_UnregisterRecordsHandler(void);
+void fn_8002E258(void);
+void fn_8002E25C(void);
+void Players_SetupAll(void);
+void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide);
+void Players_Reset(void);
+void Options_SetDefaults(GameOptions* pOpt);
 
 
 #endif

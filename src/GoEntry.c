@@ -5,49 +5,10 @@
 #include "golfer.h"
 #include "frontend/fe.h"
 #include "game/frontend.h"
-
-void VISetPostRetraceCallback(void (*pCallback)(u32 nRetrace));
-void VISetBlack(int bBlack);
-void VIFlush(void);
-void VIWaitForRetrace(void);
-int  PADRecalibrate(u32 uMask);
-
-// The systems the loop starts and steps (gomainloop.c and others).
-void fn_8006C6F0(void);
-void fn_8006C720(void);
-void fn_8006C770(void);
-void GO_vInitFE(void);
-void fn_8006CB2C(void);
-void fn_8006CDC4(void);
-void fn_8006CEFC(void);
-void fn_8006CFC8(void);
-void fn_8006D8E8(void);
-void GO_vInitIG(void);
-void SkinBurn_CheckSignatureFile(void);
-void SaveProfile_SetupDummy(void);
-void UI_OnFrontEndStart(void);
-void FE_PlayIntroMovies(void);
-void Gaud_StartFEMusic(int a);
-void GameMode26_StartEvent(void);                     // GameMode26.c
-void UI_ShowLoadingScreen(void);
-void UI_ShowDemoLoadingScreen(void);
-void AI_TargetsClear(void);
-void UI_InitLoadingBar(void);
-s32  Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused);
-void Character_ReloadSacFiles(void);
-void Gaud_InitHole(void);
-void fn_80112D20(void);
-void fn_8009A16C(void);
-void fn_80112DA0(void);
-void Gaud_ExitHole(void);
-void Character_ExitHole(void);
-void Luck_TightenOdds(void);
-void CharacterTex_WaitEndOfTextureLoader(void);
-u8   fn_8009A1EC(void);
-void DEMO_Start(void);
-void fn_800070DC(void);                     // LLDisp_Gc.c
-void fn_800072E8(void);
-u8   fn_80007320(void);
+#include "charstate.h"
+#include "core/gameaudio.h"
+#include "game/modes/mode26.h"
+#include "pad.h"
 
 u8   fn_80008820(void);
 void fn_8000882C(void);

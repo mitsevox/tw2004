@@ -231,6 +231,12 @@ extern UObjMeshInfo gGrassCellMeshInfo;
 
 void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8, f32 (*b2)[4],
                             f32 (*a16)[4], f32 fA, f32 fB);
+void SD_vShaderObject_Grass_Type_Init(void);
+void SD_vShaderObject_Grass_Type_Close(void);
+void SD_vShaderObject_Grass_Type_SetParameters(void* pParams);
+void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassBufferDesc* pDesc);
+void SD_vShaderObject_Grass_Static_Close(SD_SShaderObject_Static* pObject);
+void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject);
 
 // The grass parameters GoGrass.c hands over once per hole (SD_vSetGrassParamsOnce).
 extern f32 SD_gavGrassSway[16][4];
@@ -242,5 +248,12 @@ extern f32 SD_gafGrassTexGen[2][4];
 void Grass_DeInitForHole(void);
 void Grass_RegisterStreamClients(void);
 void Grass_UnRegisterStreamClients(void);
+void Grass_InitModule(void);
+void Grass_CloseModule(void);
+void Grass_UpdateView(void);
+void Grass_Render(void);
+void Grass_CreateTopTexture(void);
+void Grass_FreeTopTexture(void);
+u8   Grass_IsLoaded(void);
 
 #endif

@@ -7,12 +7,8 @@
 #include "dynobj.h"
 #include "camera.h"
 #include "terrain.h"
+#include "charstate.h"
 
-void SD_InitShaderObject(ShaderObject* pObj, int nRow, const void* pDesc);  // Skin.c
-void SD_FreeShaderObject(ShaderObject* pObj);                               // Skin.c
-void SD_DrawShaderObject(ShaderObject* pObj);                               // Skin.c
-void RC_UpdateCurrentScreenMatrices(void);
-void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer);   // below; Ball.c declares it too
 void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir);     // below
 
 PsBallFxEmit lbl_8018C868[14][5] = {

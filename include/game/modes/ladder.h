@@ -22,6 +22,14 @@ void GameMode4_GetEventName(int nEvent, char* szOut);  // its name
 int  GameMode4_GetEventTourStop(int nEvent);           // its tour stop number
 void GameMode4_RegisterStreamClients(void);
 void GameMode4_UnregisterStreamClients(void);
+void GameMode4_CloseFE(void);
+int  GameMode4_GetNumEventsWon(void);
+int  GameMode4_GetCurrentEventHoles(void);
+int  GameMode4_GetCurrentEvent(void);
+void GameMode4_SetEventBonus(s32 n);
+void GameMode4_WinSkinsEvent(void);
+void GameMode4_WinEvent(void);
+void GameMode4_ExitFE(void);
 
 // GameMode4Menu.c and LadderMap.c: the map. Each event has a node on it; the menus place the
 // nodes, and the cursor jumps to the nearest node in the direction pressed. The first 18 nodes are

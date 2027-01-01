@@ -27,5 +27,8 @@ void GameMode26_SetTargetScore(s32 nScore);
 // GameMode26.c: what the post-shot UI asks (GameUI.c GUI_IsPostShotUIAnimating)
 u8   GameMode26_IsActive(void);         // game mode 26 is being played
 u8   GameMode26_IsShowingWinner(void);  // somebody has won and the 120 frames still run
+void GameMode26_Init(void);
+void GameMode26_NoteSplitScreenShot(int nPlayer);
+void GameMode26_BallBounceSound(int nPlayer);
 
 #endif

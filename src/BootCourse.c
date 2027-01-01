@@ -7,8 +7,6 @@
 #include "game.h"
 #include "engine.h"
 
-u8 OnlineGolf_bIsOnlineGame(void);
-
 // Per start (lbl_80281F90 cycles 0..3): the course, the hole, and the two players' golfers.
 const s32 lbl_80183A98[4] = {5, 17, 19, 15};
 const s32 lbl_80183AA8[4] = {17, 17, 17, 17};

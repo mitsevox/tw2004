@@ -27,8 +27,6 @@ s32 gSitDevEmotionSet[5];           // per player: 1 when response kind 12 set t
 
 // ---- the watched ball ----------------------------------------------------------------------
 
-void SitDev_ClearCupBevelFlag(void);
-
 // A mulligan (GM_PlayerTakeMulligan): clears the cup bevel flag (SitDev_ClearCupBevelFlag), so the
 // retaken shot can queue situation event 34 again.
 void SitDev_OnMulligan(void) {

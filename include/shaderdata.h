@@ -43,6 +43,7 @@ typedef struct StaticShaderObject {
 extern f32 lbl_80281E70;        // row 3's morph weight, handed in by fn_80070D7C
 
 void ShaderData_CloseDisplayList(MorphAnim* pAnim);
+void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst);
 
 struct TerWaveData;
 
@@ -57,5 +58,10 @@ void SD_vShaderObject_PrelitTexturedMorph_Type_SetParameters(f32* pfWeight);
 void SD_vShaderObject_PrelitTexturedMorph_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds);
 void SD_vShaderObject_PrelitTexturedMorph_Static_Close(StaticShaderObject* pObj);
 void SD_vShaderObject_PrelitTexturedMorph_Static_Render(StaticShaderObject* pObj);
+
+// GoShaderObject_PrelitUVAnimation_Gc.c
+void fn_8007185C(void);
+void fn_80071890(void);
+void fn_800718C4(void);
 
 #endif

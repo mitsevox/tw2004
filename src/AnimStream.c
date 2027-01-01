@@ -11,7 +11,6 @@
 #include "game.h"
 #include "endian.h"
 
-void fn_8006C63C(void);                 // called while waiting for a read
 u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub);
 void AnimStream_OnReadDone(int nBytes, int nError);
 void AnimStream_EndRead(u8 bForce);

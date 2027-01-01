@@ -9,7 +9,6 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-void AI_TargetsClear(void);
 void AI_TargetsLoad(TNetwork* netPtr);
 void fn_8002C8B4(void);
 
@@ -20,7 +19,6 @@ void fn_8002C8B4(void);
 AITarget gAITargets[25];
 s32      gNumAITargets;
 u8       gAITargetsLoaded;
-
 
 void AI_TargetsInit(void) {
     gAITargetsLoaded = 0;

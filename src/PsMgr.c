@@ -6,15 +6,10 @@
 #include "psmgr.h"
 #include "golfer.h"
 #include "lighting.h"
+#include "rain.h"
 
 void fn_800A27FC(f32 fLight1, f32 fLight2);
 void fn_800A29B4(TStreamData* pObject);
-
-// GoShaderObject_Rain_Gc.c
-void SD_vShaderObject_Rain_Dynamic_Init(void* pRain, f32* pStrength);
-void fn_800B4F24(void* pRain);
-void fn_800B4FA4(void* pRain);
-void fn_800B52D4(void* pRain, f32* pFrameTime, s32 n);
 
 void* lbl_801F16F4[PS_NUM_KINDS];
 char lbl_801F1640[20][9];

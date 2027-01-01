@@ -160,6 +160,8 @@ void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent);    // event.c's handlers 
 // SitDevStateVector.c
 void SitDev_SetupStateVector(int nPlayer, u8 nKind);
 u8   SitDev_ConditionsMatch(SitDevSituation* pEntry, SitDevData* pData, int nPlayer);
+void SitDev_SetupClubCondition(int nValue);
+u8   GM_IsPuttForWin(int nPlayer);
 // SitDevTrigger.c
 void SitDev_InvokeMultipleActions(SitDevSituation* pEntry, int nFile, int nPlayer, u8 nEvent);
 // SitDevMisc.c
@@ -167,6 +169,15 @@ void SitDev_ClearCupBevelFlag(void);
 void SitDev_ClearEmotionStates(void);
 void SitDev_ClearBallThatWasHit(void);
 void SitDev_SetBallHitTime(struct Ball* pBall);
+void SitDev_OnMulligan(void);
+u8   SitDev_GetCupBevelFlag(void);
+void SitDev_ThrowBallHitDelayedEvent(void);
+u8   SitDev_PredictedEmotionAvailable(int nPlayer);
+int  SitDev_NumEntries(u16* pList, int nCount);
+int  SitDev_NumEntriesUnused(u16* pList, int nCount);
+u32  SitDev_ChooseRandomResponseNoRepeat(u16* pList, int nCount, int nLeft, u32 nPick);
+int  SitDev_GetPGARank(int nPlayer);
+u16  SitDev_TranslateGameMode(int nMode);
 // SitDevFile.c
 void SitDev_LoadScripts(TStreamData* pObject);  // the 'sscr' stream handler
 // SitDevCommentaryZones.c
@@ -176,5 +187,8 @@ u32  SitDev_GetCommentaryZones(f32* location);
 void SitDev_vInitBeforeHole(void);
 void SitDev_vRegisterStreamClients(void);
 void SitDev_vUnregisterStreamClients(void);
+void SitDev_vInitModule(void);
+void SitDev_vCloseModule(void);
+void SitDev_ProcessEventQueue(void);
 
 #endif

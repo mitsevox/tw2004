@@ -7,8 +7,7 @@
 #include "engine.h"
 #include "game/modes/mode22.h"
 #include "game/modes/mode26.h"
-
-void  fn_8006A8B0(void);
+#include "core/gameaudio.h"
 
 void  GUI_UpdateAllUIData(void);
 
@@ -122,8 +121,6 @@ void GUI_Init(void) {
         (q)[i].n4 = b;       \
         (q)[i].n8 = c;       \
     }
-
-void  Gaud_Pause(int a);
 
 // Shuts the in-game HUD down: it only stops every controller's rumble (Input_vStopAllVibration).
 void GUI_DeInit(void) {

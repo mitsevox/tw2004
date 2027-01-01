@@ -21,13 +21,7 @@ void   HwVoice_MixerCallback(void);
 void   HwVoice_DroppedCallback(void* pVpb);
 u8     HwVoice_Acquire(s16 nVoice);
 void   HwVoice_Reset(s16 nVoice);
-void   HwVoice_StartOrRelease(u16 nVoice, u8 bOn);
-void   HwVoice_SetSound(u16 nVoice, SoundHeader* pHdr);
-void   HwVoice_SetVolume(u16 nVoice, s16 nVolume, int a, int b);
 s16    HwVoice_VolumeToDb(s16 nVolume);
-void   HwVoice_SetRate(u16 nVoice, u32 u, int a);
-void   HwVoice_SetEnvelope(u16 nVoice, VoiceEnvelope* pEnv);
-void   HwVoice_SetReverb(u16 nVoice, u8 bA, u8 bB);
 void   AudAram_ZeroBlockDone(u32 n);
 s32    Startup_ReadCardStatus(int nPort, int nSlot);
 void   Startup_HintCardWrongSectorSize(void);
@@ -44,30 +38,6 @@ void   Startup_SendSaveDamagedMsg(void);
 void   Startup_UpdateCardStatuses(void);
 u8     Startup_AreAllSlotsEmpty(void);
 void   Startup_LoadLegalPicture(TStreamData* pObject);
-
-// The GameCube's audio and ARAM libraries.
-void   AIInit(u8* pStack);
-void   ARQInit(void);
-void   AXInit(void);
-void   MIXInit(void);
-void   AXSetMode(u32 uMode);
-u32    OSGetSoundMode(void);
-void   MIXSetSoundMode(u32 uMode);      // the output mode (mono, stereo, surround)
-void   AXRegisterCallback(void (*pfn)(void));  // the callback run after each audio frame
-void   AXSetVoiceSrcRatio(AXVPB* pVpb, f32 fRatio);     // the playback rate
-void   AXSetVoiceAdpcm(AXVPB* pVpb, u32* pCoefs);
-void   AXSetVoiceAdpcmLoop(AXVPB* pVpb, u16* pLoop);
-void   AXSetVoiceType(AXVPB* pVpb, u32 uType);
-void   MIXSetInput(AXVPB* pVpb, int nDb);
-void   MIXSetAuxA(AXVPB* pVpb, int nDb);
-void   MIXSetPan(AXVPB* pVpb, int nPan);
-void   MIXSetSPan(AXVPB* pVpb, int nSPan);
-void   MIXMute(AXVPB* pVpb);
-void   MIXUnMute(AXVPB* pVpb);
-void   MIXUpdateSettings(void);         // MIX: pass the settings to the hardware
-
-// The save kinds (a table of functions at lbl_8018C7D8).
-s32    MC_CallActionFnMemoryRequired(CardPos* pPos);      // the picked save kind's size on that card
 
 // The two built-in sounds' ADPCM data.
 u8 lbl_8018F040[0x600] = {

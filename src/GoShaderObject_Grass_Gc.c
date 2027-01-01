@@ -24,10 +24,6 @@ f32 SD_gavGrassSway[16][4];     // the 16 sway offsets of the upper vertices, ta
 
 SD_SShaderTypeData_Grass_Static* SD_gpGrassTypeData = &SD_gGrassTypeData;
 
-void SD_vShaderObject_Grass_Type_Init(void);
-void SD_vShaderObject_Grass_Type_Close(void);
-void SD_vShaderObject_Grass_Type_SetParameters(void* pParams);
-void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassBufferDesc* pDesc);
 void GrassPacket_vAddVerts(GrassWord* pVerts, int nVerts);
 s32 GrassPacket_iEndPacket(void);
 void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f32 fAt);
@@ -36,11 +32,9 @@ void GrassPacket_vAddVert(f32* pPos, int nInRow);
 void GrassPacket_GetRowPoint(f32 (*aPoints)[3], u8* aFlags, f32* pOut, u16 nIndex, u8 nStep, u8* pFlag,
                              int bAlongX, f32 fAt);
 void GrassPacket_vBeginPacket(GrassWord** ppStart);
-void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject);
 GrassWord* GrassPacket_pGetNextAvailableVertSlot(void);
 void GrassPacket_vSetNewRow(void);
 void GrassPacket_vSetBuffer(GrassWord* pBuffer, int nVerts);
-void SD_vShaderObject_Grass_Static_Close(SD_SShaderObject_Static* pObject);
 void GrassShader_GXEnd(void);
 void GrassShader_GXTexCoord2f32(f32 fS, f32 fT);
 void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA);

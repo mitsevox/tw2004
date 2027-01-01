@@ -7,7 +7,6 @@
 
 u8  GameAnalysis_IsTipForMode(int nMode, int nTip);
 u8  GameAnalysis_AnyoneHasTipStat(u32 nTip);
-f32 GameAnalysis_GetTipStat(int nPlayer, u32 nStat);
 
 // Picks the statistic tip the HUD shows next (a UI command queues it with GUI_QueueTip); 14 means
 // none. None during a GameMode5 challenge or outside modes 0, 1, 2, 4 and 23; mode 23 shows tip 12
