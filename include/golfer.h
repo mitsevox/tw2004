@@ -549,7 +549,7 @@ typedef struct GAME_OPTIONS_t {
     u8   bMenuOnlyOption1;      // 0x08  } default on; only the menus set and read them
     u8   bMenuOnlyOption2;      // 0x09  } (messages 55, 58), the first also in the round's menu
     u8   unkA[2];
-    s32  nWeather;              // 0x0C  the weather option (WEATHER_OPTION_*, game.h)
+    s32  nWeather;              // 0x0C  a WEATHER_e (game.h)
     s32  nWind;                 // 0x10  a WIND_e
     s32  nMenuOnlyOption;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
     s32  nGreenSpeed;           // 0x18  a GREEN_SPEEDS_e, applied by Physics_SetGreenSpeedByType
@@ -610,10 +610,10 @@ typedef enum GAME_MODE_e {
     GAMESTATE_IG_PLAY_HOLE = 6, // plays it (the frame loop)
     GAMESTATE_IG_EXIT_HOLE = 7, // after the frame loop: the next hole, or the round's end
     GAMESTATE_IG_SHUTDOWN = 8,  // shuts the round down
-    GAMESTATE_ERROR = 9,        // an error: the loop only prints a message
+    GAMESTATE_ERROR = 9,        // an error: the loop only prints a message; no code sets it
     GAMESTATE_FE_SETUP = 10,    // starts the front end (GO_vInitFE)
     GAMESTATE_RESET = 12,       // resets the console
-    GAMESTATE_QUIT = 13         // leaves the loop
+    GAMESTATE_QUIT = 13         // leaves the loop; no code sets it
 } GAME_MODE_e;
 
 // How the main loop is left (GAME_GLOBALS_t.nExitMode), which decides the next game state.

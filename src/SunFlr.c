@@ -482,7 +482,7 @@ void ColGlow_AddGlowToCurrentListWithSortingInfo(f32* center, u32 rgba0, u32 rgb
                                                  u32 glowType, f32 roll, u8 noZtest, u8 boZSorting) {
     TGlowDef* pGD;
 
-    if (gpCurrentGlowList->nCount < NUM_GLOW_QUEUE) {
+    if (gpCurrentGlowList->nCount < GLOW_MAX_QUEUED) {
         pGD = &gpCurrentGlowList->aGlows[gpCurrentGlowList->nCount++];
         pGD->rgba0 = rgba0;
         pGD->rgba1 = rgba1;

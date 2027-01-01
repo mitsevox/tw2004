@@ -12,7 +12,7 @@ CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
 CharSliders.c	done	5c42e219	claude-review
 Code8002DB80.c	open		
-DynObjBallHit.c	done	a0d2c347	claude-review
+ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
@@ -20,11 +20,10 @@ Common/TagFile/TagFile.c	open
 CourseInfo.c	done	1e497408	claude-review
 Demo.c	done	d45e541a	claude-review
 DepthField.c	done	d474e65a	claude-review
-DiscCheck.c	open		
-DiscError.c	open		
+DiscError.c	done	2a701896	claude-review
 DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	open		
-DynamicRenderingBuffer.c	open		
+DynObjBallHit.c	done	a0d2c347	claude-review
 EASB.c	open		
 EASBStorage.c	open		
 EASportsBio.c	open		
@@ -88,7 +87,7 @@ GoDynObj.c	open
 GoDynObjBase.c	done	a51c9c16	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
-GoEntry.c	open		
+GoEntry.c	done	fe1a8d43	claude-review
 GoFog.c	done	e9e76655	claude-review
 GoFrameBuf.c	done	8c0e7adf	claude-review
 GoGolfCam.c	open		
@@ -100,11 +99,12 @@ GoLighting.c	open
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
 GoRenderSurface.c	done	4906e192	claude-review
+GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	done	ee24fa03	claude-review
 GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
 GoShaderObjectCommon_TexAnimManager_Gc.c	done	60d959bc	claude-review
 GoShaderObjectContainer_OBFData_Gc.c	done	1629c076	claude-review
-GoShaderObject_Glows_Gc.c	open		
+GoShaderObject_Glows_Gc.c	done	99dc7f05	claude-review
 GoShaderObject_Grass_Gc.c	open		
 GoShaderObject_Particle_Gc.c	open		
 GoShaderObject_PrelitRGBAUVAnimation_Gc.c	done	3ca8191c	claude-review
@@ -132,7 +132,7 @@ LLMath_Gc.c	done	626ba02e	claude-review
 LLMem_Gc.c	done	4e15bbc0	claude-review
 LLObj_Gc.c	open		
 LLPictInt.c	done	24e66173	claude-review
-LLPict_Gc.c	open		
+LLPict_Gc.c	done	1e1d52b4	claude-review
 LLPrims_Gc.c	done	41e843a9	claude-review
 LLRTClock.c	done	2ffe6987	claude-review
 LLRTClock_Gc.c	done	2ffe6987	claude-review
@@ -177,6 +177,7 @@ StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
 SunFlr.c	open		
 SunFlr_Gc.c	done	2f287aa6	claude-review
+SwapDisc.c	done	a7aa7545	claude-review
 Swing.c	open		
 TerrainGround.c	done	ff3496ef	claude-review
 TibExt.c	open		
@@ -235,7 +236,7 @@ maddec.c	open
 maddeca.c	done	b4f61878	claude-review
 madidct.c	done	f9d97c21	claude-review
 mtalib.c	done	a75d7ec7	claude-review
-rcmp_mad_codec.c	open		
+rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	open		
 ska_shared.c	open		
 skalib.c	open		
@@ -254,4 +255,4 @@ uiText.c	open
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
 user.c	done	d1383be8	claude-review
-weather.c	open		
+weather.c	done	cc78722f	claude-review

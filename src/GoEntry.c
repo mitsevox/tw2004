@@ -1,5 +1,5 @@
 // GoEntry.c: the game's outer loop. MA_vMain steps gSession.nGameType from start-up through the
-// front end, the rounds and back, until the game is left or the console is reset.
+// front end, the rounds and back, until the console is reset.
 
 #include "game.h"
 #include "golfer.h"
@@ -10,15 +10,16 @@
 #include "game/modes/mode26.h"
 #include "pad.h"
 
-static u8   fn_80008820(void);
-static void fn_8000882C(void);
+static u8   HoleLoader_IsHoleQueued(void);
+static void MA_OnLoadLaterHole_Empty(void);
 
-// The game's outer loop: each pass runs the current game type's step and moves nGameType on to
-// the next, until type 13 (leave) or type 12 (reset the console).
+// The game's outer loop: each pass runs the current game type's step and moves nGameType on to the
+// next. It ends by resetting the console (GAMESTATE_RESET); no code sets GAMESTATE_QUIT, which would
+// leave it.
 void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
-    u8 bQuit;
+    u8 bQuitMain;
 
-    bQuit = 0;
+    bQuitMain = 0;
     GO_vOpenONCE();
     Signature_CheckFile();
     do {
@@ -74,7 +75,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             }
             GO_vCloseFE();
             if (gSession.nGameType == GAMESTATE_QUIT) {
-                bQuit = 1;
+                bQuitMain = 1;
             } else if (gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
@@ -89,10 +90,10 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
         case GAMESTATE_IG_LOAD_HOLE:
             AI_TargetsClear();
             UI_InitLoadingBar();
-            // one listener per view
+            // a hole's sound session is its course + 1, with a second listener in split screen
             Aud_InitSession(Game_GetCourse() + 1, 1, gSession.nSplitScreen ? 2 : 1, 0);
             if (!GM_OnFirstSelectedHole()) {
-                fn_8000882C();
+                MA_OnLoadLaterHole_Empty();
                 Character_ReloadSacFiles();
             }
             HoleLoader_vLoadQueuedHole();
@@ -106,7 +107,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             }
             GO_vRunMainLoop();
             if (gSession.nGameType == GAMESTATE_QUIT) {
-                bQuit = 1;
+                bQuitMain = 1;
             } else {
                 gSession.nGameType = GAMESTATE_IG_EXIT_HOLE;
             }
@@ -117,7 +118,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Character_ExitHole();
             HoleLoader_CloseCurrentHole();
             EXPERT_UpdateBlingBling();
-            if (fn_80008820() && gSession.nExitMode == EXITMODE_NORMAL) {
+            if (HoleLoader_IsHoleQueued() && gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_IG_LOAD_HOLE;
             } else {
                 gSession.nGameType = GAMESTATE_IG_SHUTDOWN;
@@ -148,8 +149,9 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             }
             break;
         case GAMESTATE_RESET:
-            // Reset: wait for the display to finish, black the screen for two frames,
-            // recalibrate all four pads and restart (EXITMODE_RESET: a hot reset to the console's menu).
+            // Waits for the drawing to finish, blanks the screen, has all four pads find their stick
+            // centers again and resets the console to its own menu. Only EXITMODE_RESET leads here, so
+            // the restart of the game at the end is never reached.
             Displ_WaitForBreakPoint();
             Displ_StopDiscAndAudio();
             while (!Displ_IsDiscAndAudioStopped()) {
@@ -173,7 +175,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             OSResetSystem(OS_RESET_RESTART, 1, 0);
             return;
         case GAMESTATE_QUIT:
-            bQuit = 1;
+            bQuitMain = 1;
             break;
         case GAMESTATE_ERROR:
             printf("%s (%ld), We hit an erroroneous mode!\n", "GoEntry.c", 814L);
@@ -183,18 +185,19 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             break;
         }
         DL_vWaitForEndOfDrawing();
-    } while (!bQuit);
+    } while (!bQuitMain);
     GO_vCloseONCE();
 }
 
-// A hole load is queued (HoleLoader_QueueNextHole): the loop loads another hole.
-static u8 fn_80008820(void) {
+// Whether a hole is waiting to be loaded (HoleLoader_QueueNextHole asks for it).
+static u8 HoleLoader_IsHoleQueued(void) {
     return gpHoleLoader->bHoleQueued;
 }
 
-static void fn_8000882C(void) {
+static void MA_OnLoadLaterHole_Empty(void) {
 }
 
+// The course of the current hole.
 int Game_GetCourse(void) {
     return gpGame->nCurCourse;
 }

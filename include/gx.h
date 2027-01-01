@@ -160,6 +160,7 @@ typedef struct GXTexRegion {
 #define GX_ANISO_1     0
 #define GX_LINEAR      1
 #define GX_LIN_MIP_LIN 5
+#define GX_NEAR        0
 
 // The texture coordinates (GXTexCoordID), how each is made (GXTexGenType) and what from
 // (GXTexGenSrc).

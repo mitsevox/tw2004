@@ -512,7 +512,7 @@ GoShaderObjectContainer_OBFData_Gc.c:
 GoShaderObject_PrelitTextured_Gc.c:
 	.text       start:0x8006FF80 end:0x80070168
 
-DynamicRenderingBuffer.c:
+GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c:
 	.text       start:0x80070168 end:0x80070EC4
 	.data       start:0x80188E18 end:0x80188E50
 	.sbss       start:0x80281E70 end:0x80281E78
@@ -705,11 +705,15 @@ GoCamTuningVars.c:
 	.sdata2     start:0x80283D28 end:0x80283DF8
 
 GoShaderObject_Glows_Gc.c:
-	.text       start:0x80097EC4 end:0x80098A98
+	.text       start:0x80097EC4 end:0x800988D8
 	.data       start:0x80189D78 end:0x80189D98
-	.bss        start:0x801D99D0 end:0x801DB878
-	.sbss       start:0x80281F80 end:0x80281F88
+	.bss        start:0x801D99D0 end:0x801D9A40
 	.sdata2     start:0x80283DF8 end:0x80283E20
+
+ColGlow.c:
+	.text       start:0x800988D8 end:0x80098A98
+	.bss        start:0x801D9A40 end:0x801DB878
+	.sbss       start:0x80281F80 end:0x80281F88
 
 UFstPart.c:
 	.text       start:0x80098A98 end:0x80099ED8
@@ -1334,7 +1338,7 @@ FE_LogoDesign.c:
 	.bss        start:0x80212B60 end:0x80213B60
 	.sbss       start:0x802824B8 end:0x802824C8
 
-DiscCheck.c:
+SwapDisc.c:
 	.text       start:0x8010FF9C end:0x801104AC
 	.data       start:0x80193D58 end:0x80193D80
 	.bss        start:0x80213B60 end:0x80223BB0

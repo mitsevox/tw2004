@@ -511,7 +511,7 @@ void FE_StreamUpdateState(void) {
     }
 }
 
-// Pause the golfer loader (or let it run on); returns the old setting. DiscCheck.c pauses it.
+// Pause the golfer loader (or let it run on); returns the old setting. SwapDisc.c pauses it.
 u8 FE_PauseFECharStreaming(u8 bPaused) {
     u8 bOld = gFEStreamStateMgr.bPaused;
 
