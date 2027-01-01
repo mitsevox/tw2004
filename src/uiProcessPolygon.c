@@ -388,8 +388,8 @@ static void UI_DecodeLoadingPicture(void) {
 // SESSION_NO_LOADING_SCREEN is set.
 void UI_FreeLoadingPicture(void) {
     if (!(gSession.uFlags & SESSION_NO_LOADING_SCREEN) && gUILoadingScreen.pPicture != NULL) {
-        Pict_Free(gUILoadingScreen.pPicture);
-        Pict_AfterFree();
+        Pict_Destroy(gUILoadingScreen.pPicture);
+        Pict_AfterDestroy_Empty();
         gUILoadingScreen.pPicture = NULL;
     }
 }
@@ -561,8 +561,8 @@ static void UI_FadeInLoadingScreen(int nFrames) {
     pPict = Pict_CreateFromMemory(gpFEtmLoadScreenData, gFEtmLoadScreenInfo.uSize);
     UI_ShowPictureFadingIn(pPict, nFrames, 1.0f / 30.0f);
     DL_vWaitForEndOfDrawing();
-    Pict_Free(pPict);
-    Pict_AfterFree();
+    Pict_Destroy(pPict);
+    Pict_AfterDestroy_Empty();
 }
 
 // The demo's screen between holes (GoEntry.c calls it in the demo where it otherwise calls
@@ -582,9 +582,9 @@ void UI_ShowDemoLoadingScreen(void) {
     RenderState_SetPicture(pPict);
     UI_ShowPictureFadingIn(pPict, 30, 1.0f / 30.0f);
     DL_vWaitForEndOfDrawing();
-    Pict_Free((LLPict*)pEntry->pColorOrPict);
+    Pict_Destroy((LLPict*)pEntry->pColorOrPict);
     pEntry->pColorOrPict = NULL;
-    Pict_AfterFree();
+    Pict_AfterDestroy_Empty();
     for (; i < 600; i++) {
         Displ_WaitFrameEmpty();
     }
@@ -615,7 +615,7 @@ void UI_PlayStartUpMovies(void) {
     pPict = Pict_CreateFromMemory(gpLegalPicture, gLegalPictureSize);
     UI_ShowPictureFadingIn(pPict, 180, 1.0f / 30.0f);
     DL_vWaitForEndOfDrawing();
-    Pict_Free(pPict);
+    Pict_Destroy(pPict);
     Circular_MemFreeFunc(gpLegalPicture);
     gpLegalPicture = NULL;
 }

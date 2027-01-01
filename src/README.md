@@ -438,7 +438,7 @@ The movie player (intro, credits, golfer bios) and EA's MAD picture and movie fo
 
 | File | Name | What it is |
 |---|---|---|
-| LLPict_Gc.c | EA | a MAD picture/movie frame into I8 textures; the decoder's frames |
+| LLPict_Gc.c | EA | the pictures the menus, loading screens and movies show: a MAD picture or movie frame into I8 textures |
 | LLVideo.c | EA | the movie player: MPG2 chunks queued for the decoder |
 | LLPictInt.c | EA | decodes a `"MADk"` picture file |
 | maddec.c | EA | the MAD block decoder: bit reader, code tables, macroblocks |

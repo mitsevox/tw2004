@@ -320,7 +320,7 @@ static void LLVideo_Start(Video* pVideo) {
     pVideo->nFrame = -1;
     pVideo->bEnded = 0;
     pVideo->bStarved = 0;
-    Pict_StartMovie(&pVideo->pict, &pVideo->stream);
+    Pict_StartMovie_Empty(&pVideo->pict, &pVideo->stream);
     LLVideo_SetLastFrameTime(pVideo);
     LLVideo_PreloadQueue(pVideo);
 }
@@ -332,7 +332,7 @@ static void LLVideo_SetLastFrameTime(Video* pVideo) {
 }
 
 // Runs every movie once (each pass of LLVideo_RunPlayback): each running movie whose next frame is
-// due takes the decoder's next frame into its picture (Pict_NextMovieFrame, Pict_CopyMovieFrame;
+// due takes the decoder's next frame into its picture (Pict_DecodeNextMovieFrame, Pict_CopyMovieFrame;
 // the first frame also sizes the picture and starts the movie's sound, Aud_StartMovie). A movie
 // whose read found the queue dry (bStarved) is stopped and marked ended at its next due frame. The
 // end test beside it (Pict_IsMovieAtEnd) always answers 0 (rcmp_mad_codec.c's MAD_ReadNextFile
@@ -349,12 +349,12 @@ static void LLVideo_UpdateAll(void) {
             if (pVideo->bStarved || Pict_IsMovieAtEnd(&pVideo->pict, &pVideo->stream)) {
                 pVideo->bEnded = 1;
                 LLVideo_Stop(pVideo);
-            } else if (Pict_NextMovieFrame(&pVideo->pict, &pVideo->stream)) {
+            } else if (Pict_DecodeNextMovieFrame(&pVideo->pict, &pVideo->stream)) {
                 pVideo->nFrame++;
                 if (!pVideo->bFirstFrame) {
                     Pict_SizeToMovie(&pVideo->pict, &pVideo->stream);
                     pVideo->bFirstFrame = 1;
-                    Pict_OnFirstMovieFrame(&pVideo->pict, &pVideo->stream, 0);
+                    Pict_FirstMovieFrame_Empty(&pVideo->pict, &pVideo->stream, 0);
                     Aud_StartMovie();
                 }
                 Pict_CopyMovieFrame(&pVideo->pict, &pVideo->stream);

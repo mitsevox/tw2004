@@ -882,7 +882,7 @@ void GO_vRunMainLoop(void) {
             }
         }
         UI_FreeMarkedEntryPictures();
-        Pict_AfterFree();
+        Pict_AfterDestroy_Empty();
         Displ_EndFrameEmpty();
         Gaud_Monitor();
         if (!gSession.nSplitScreen && gSession.nGameType != GAMESTATE_STARTUP) {

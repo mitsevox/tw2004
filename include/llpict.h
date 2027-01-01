@@ -33,8 +33,8 @@ typedef struct PictFile {
 
 // A decoded frame of the MAD codec (rcmp_mad_codec.c, MAD_GetNextFrame): the same three planes.
 typedef struct PictFrame {
-    s32  nWidth;                // 0x00
-    s32  nHeight;               // 0x04
+    u32  nWidth;                // 0x00
+    u32  nHeight;               // 0x04
     u8*  pPixels;               // 0x08
     u32  nRefs;                 // 0x0C  1 or 2 when handed out; back to the free list at 0
 } PictFrame;
@@ -114,40 +114,36 @@ extern u32 madvlctbl3[256];    // and after six
 extern s32 madquant[64];       // maddec.c: the quantizer for this picture
 extern s32 idctinput[64];      // madidct.c: a block's coefficients, dequantized, by columns
 
-// What LLVideo.c hands LLPict_Gc.c for a movie: the decoder (Pict_OpenMovie makes it, 0x50 bytes)
-// and its current frame.
+// What a movie's picture is decoded with (LLPict_Gc.c).
 typedef struct PictStream {
     MadDecoder* pDecoder;       // 0x00  Pict_OpenMovie allocates it
-    PictFrame* pFrame;          // 0x04
+    PictFrame* pFrame;          // 0x04  the frame decoded last, held until the next; NULL: none
 } PictStream;
+LAYOUT_ASSERT(PictStream, 0x8);
 
-// LLPict_Gc.c: the planes of a picture and of a frame.
-u8*  Pict_GetPlaneV(LLPict* pPict);    // V
-u8*  Pict_GetPlaneU(LLPict* pPict);    // U
-u8*  Pict_GetPlaneY(LLPict* pPict);    // Y
-u8*  PictFrame_GetPlaneV(PictFrame* pFrame);    // V
-u8*  PictFrame_GetPlaneU(PictFrame* pFrame);    // U
-u8*  PictFrame_GetPlaneY(PictFrame* pFrame);    // Y
-// A movie's picture and decoder (LLVideo.c): pfnRead(pArg) hands the decoder its next data.
-void Pict_Free(LLPict* pPict);        // frees the picture and its pixels (NULL: nothing)
+// LLPict_Gc.c
 void Pict_InitModule(void);
 void Pict_CloseModule(void);
-void Pict_AfterFree(void);                 // empty
+LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize);    // a picture from a 'MADk' file, or NULL
+void Pict_Destroy(LLPict* pPict);           // frees the picture and its pixels (NULL: nothing)
+void Pict_AfterDestroy_Empty(void);
+// The planes of a picture and of a decoded frame.
+u8*  Pict_GetPlaneV(LLPict* pPict);
+u8*  Pict_GetPlaneU(LLPict* pPict);
+u8*  Pict_GetPlaneY(LLPict* pPict);
+u8*  PictFrame_GetPlaneV(PictFrame* pFrame);
+u8*  PictFrame_GetPlaneU(PictFrame* pFrame);
+u8*  PictFrame_GetPlaneY(PictFrame* pFrame);
+// A movie's picture and decoder: pfnRead(pArg) hands the decoder its next file, NULL when it has none.
 void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, PictFile* (*pfnRead)(void* pArg),
                     void* pArg);
 void Pict_CloseMovie(LLPict* pPict, PictStream* pStream);
-void Pict_StartMovie(LLPict* pPict, PictStream* pStream);                     // empty
+void Pict_StartMovie_Empty(LLPict* pPict, PictStream* pStream);
 void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream);
-u8   Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream);
-u8   Pict_NextMovieFrame(LLPict* pPict, PictStream* pStream);
-void Pict_OnFirstMovieFrame(LLPict* pPict, PictStream* pStream, int n2);             // empty
+u8   Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream);     // always 0
+u8   Pict_DecodeNextMovieFrame(LLPict* pPict, PictStream* pStream);     // 0: no frame
+void Pict_FirstMovieFrame_Empty(LLPict* pPict, PictStream* pStream, int nUnused);
 void Pict_CopyMovieFrame(LLPict* pPict, PictStream* pStream);
-
-// LLPict_Gc.c's work buffer for copying planes: points at a pointer Pict_InitModule fills (2048 bytes).
-extern void** gpPictWorkBuffer;
-
-// A picture from a "MADk" file in memory (LLPict_Gc.c).
-LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize);
 
 // LLPictInt.c
 void    PictInt_InitModule(void);           // nothing to do
