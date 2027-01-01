@@ -87,7 +87,7 @@ void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult) {
 // (LADDERMAP_DIR_UP to LADDERMAP_DIR_RIGHT), or for LADDERMAP_DIR_FIRST_PLAYABLE to the node of the
 // first event that is open to the player and not won yet (the World final's when there is none). The
 // cursor stays put when no node lies that way; either way gLadderMap.nEvent becomes its node's
-// event. Gives the new node, -1 for none.
+// event. Gives the new node, LADDERMAP_NO_NODE for none.
 void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult) {
     int nDir = pArgs[0].i;
     u8 aCandidates[LADDER_NUM_EVENTS];
@@ -95,13 +95,13 @@ void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult) {
 
     memset(aCandidates, 0, sizeof(aCandidates));
     if (nDir == LADDERMAP_DIR_FIRST_PLAYABLE) {
-        nNode = LadderMap_GetFirstPlayableNode();
+        nNode = LadderMap_FindFirstPlayableNode();
     } else {
         LadderMap_MarkNodesInDirection(nDir, aCandidates);
         LadderMap_UnmarkHiddenNodes(aCandidates);
         nNode = LadderMap_FindNearestMarkedNode(aCandidates);
     }
-    if (nNode != -1) {
+    if (nNode != LADDERMAP_NO_NODE) {
         gLadderMap.nNode = nNode;
     }
     gLadderMap.nEvent = gLadderNodeEvents[gLadderMap.nNode];
@@ -143,8 +143,7 @@ void LadderMenu_GetAngleBetween(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = (180.0f / PI) * atan2f(pArgs[2].f - pArgs[0].f, -(pArgs[3].f - pArgs[1].f));
 }
 
-// FE message 691: node pArgs[0]'s state (LadderMap_GetNodeState: -1 not shown, 0 open, 1 won, 2
-// locked).
+// FE message 691: node pArgs[0]'s state (LADDERMAP_NODE_*).
 void LadderMenu_GetNodeState(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = LadderMap_GetNodeState(pArgs[0].i);
 }

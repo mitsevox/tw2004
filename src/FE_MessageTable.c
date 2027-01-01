@@ -3490,8 +3490,8 @@ static void GM_vGetGolferPrize(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (GM_GetModeType()) {
     case GM_Laddered_mode:
-        if (nEvent >= 25) {
-            pResult->i = gEarningsTable.aLadderPrize[24].nBase;
+        if (nEvent >= LADDER_NUM_EVENTS) {
+            pResult->i = gEarningsTable.aLadderPrize[LADDER_WORLD_FINAL_EVENT].nBase;
             return;
         }
         pResult->i = gEarningsTable.aLadderPrize[gLadderMap.nEvent].nBase;

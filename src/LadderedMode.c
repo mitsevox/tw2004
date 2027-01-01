@@ -124,7 +124,7 @@ static int GameMode4_GetEventKind(int nEvent) {
         return 1;
     }
     if (nEvent == 3 || nEvent == 7 || nEvent == 11 || nEvent == 15 || nEvent == 19 || nEvent == 23 ||
-        nEvent == 24) {
+        nEvent == LADDER_WORLD_FINAL_EVENT) {
         return 2;
     }
     return 3;
@@ -370,7 +370,7 @@ void GameMode4_WinEvent(void) {
         }
         if (GameMode4_GetCurrentEventKind() == 2) {
             bLast = 0;
-            if (nEvent >= 24) {
+            if (nEvent >= LADDER_WORLD_FINAL_EVENT) {
                 bLast = 1;
             }
             if (bLast == 1) {
@@ -380,8 +380,8 @@ void GameMode4_WinEvent(void) {
                     GM_Earnings_AwardMoney(0, gEarningsTable.nLadderDone, NULL);
                     gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nLadderDone;
                 }
-            } else if ((nEvent + 1) % 4 == 0) {
-                GUI_QueueMessage(5, nEvent / 4 + 20, 0, nProfile);
+            } else if ((nEvent + 1) % LADDER_EVENTS_PER_REGION == 0) {
+                GUI_QueueMessage(5, nEvent / LADDER_EVENTS_PER_REGION + 20, 0, nProfile);
             }
         }
     }
