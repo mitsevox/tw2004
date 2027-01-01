@@ -914,7 +914,7 @@ void SkinPart_BeginDraw(Skin* pSkin, int nView) {
     }
 }
 
-// Draws part nPart of a loaded skin as copy 0 (the one shown) chooses it: the channels of its chosen
+// Draws part nPart of a loaded skin as copy 0 (the one shown) chooses it: the geoms of its chosen
 // variant's chosen option (HwsRender_DrawOption); nothing when it has no variant. Between
 // SkinPart_BeginDraw and SkinPart_EndDraw. nView is not used.
 void SkinPart_DrawPart(Skin* pSkin, int nPart, int nView) {
@@ -1059,31 +1059,31 @@ static void SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, u8
 }
 
 // Adds to a texture list the textures option n (a SkinDesc.pOptions entry) draws with: the material
-// entries of its channels (pGeomIndexes to pGeoms to pMaterialIndexes to pMaterialEntries;
+// entries of its geoms (pGeomIndexes to pGeoms to pMaterialIndexes to pMaterialEntries;
 // SKINMATERIALENTRY_UNTEXTURED ones skipped), each patched for copy nCopy's chosen sets
 // (SkinPart_ApplySetsToMaterialEntry) and with its set option's recoloring.
 static void SkinPart_ListOptionTextures(Skin* pSkin, int n, SkinListEntry* aList, s32* pnList, int nCopy) {
     SkinMaterialEntry entry;
     u8* pRecolor;
     s32 nMode;
-    SkinGeom* p44;
+    SkinGeom* pGeom;
     s32 nFirst;
     int i;
     int j;
     s32* pIndex;
     s32 nIndices;
-    s32 n44;
+    s32 nGeom;
     SkinDesc* pDesc;
 
     pDesc = pSkin->pModel->pDesc;
     nFirst = pDesc->pOptions[n].nFirstGeomIndex;
     for (i = 0; i < pDesc->pOptions[n].nGeoms; i++) {
-        n44 = pDesc->pGeomIndexes[nFirst + i];
-        if (n44 >= 0) {
-            p44 = &pDesc->pGeoms[n44];
-            if (p44->nDraws != 0) {
-                nIndices = pDesc->pPassLists[p44->nPassList].nPasses;
-                pIndex = &pDesc->pMaterialIndexes[p44->nFirstMaterialIndex];
+        nGeom = pDesc->pGeomIndexes[nFirst + i];
+        if (nGeom >= 0) {
+            pGeom = &pDesc->pGeoms[nGeom];
+            if (pGeom->nDraws != 0) {
+                nIndices = pDesc->pPassLists[pGeom->nPassList].nPasses;
+                pIndex = &pDesc->pMaterialIndexes[pGeom->nFirstMaterialIndex];
                 for (j = 0; j < nIndices; j++) {
                     if (!(pDesc->pMaterialEntries[pIndex[j]].uFlags & SKINMATERIALENTRY_UNTEXTURED)) {
                         Mem_cpy(&entry, &pDesc->pMaterialEntries[pIndex[j]], sizeof(SkinMaterialEntry));

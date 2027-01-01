@@ -955,7 +955,7 @@ s32 SKN_AllocRenderData(Skin* pSkin, u8 bInitParts) {
 }
 
 // Frees what SKN_AllocRenderData gave the skin, after waiting for the GPU to finish drawing; 0 when
-// it had none, else 1. With a description, also the spare memory block and the data the
+// it had none, else 1. With a description, also the unused memory block and the data the
 // description's channels own (SKN_FreeDescChannelData).
 s32 SKN_FreeRenderData(Skin* pSkin) {
     SkinModel* pModel;

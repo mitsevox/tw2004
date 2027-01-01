@@ -120,7 +120,7 @@ LAYOUT_ASSERT(SkinChannel, 0x10);
 // A drawing pass of a geom: how many of the channels each draw lists are this pass's.
 typedef struct SkinPass {
     s8   nUnread;               // 0x0
-    s8   nChannels;             // 0x1  how many of the geom's channels each of its draws uses
+    s8   nChannels;             // 0x1  how many of a draw's channels this pass uses
 } SkinPass;
 
 // The passes a geom is drawn in, one material each.
@@ -281,7 +281,7 @@ typedef struct SkinMatrixBlend {
 LAYOUT_ASSERT(SkinMatrixBlend, 0x14);
 
 // What Skin.pModel points at: a skin's model as its file carries it (SKN_Create copies it):
-// its bones, channels and blended matrices, and its description.
+// its bones, matrix lists and blended matrices, and its description.
 typedef struct SkinModel {
     s32  nVersion;              // 0x00  SKINMODEL_VERSION: the file carries a SkinDesc at pDesc
     s32  nUnread1;              // 0x04

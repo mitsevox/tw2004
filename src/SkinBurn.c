@@ -194,7 +194,7 @@ static void SkinBurn_DropUnusedMatrices(Skin* pSkin) {
     Circular_MemFreeFunc(aNew);
 }
 
-// The bytes nItems items of nSize take, rounded up to nAlign (a power of two); 0 when there is no
+// The bytes nCount items of nSize take, rounded up to nAlign (a power of two); 0 when there is no
 // array (p is NULL).
 static s32 SkinBurn_GetAlignedSize(const void* p, s32 nCount, s32 nSize, s32 nAlign) {
     s32 n = 0;

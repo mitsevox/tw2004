@@ -459,7 +459,7 @@ static void HwsRender_GXPosition1x16(s32 nIndex) {
 }
 
 // An iterator in pBuf over the channels of pArgs's geom, at the first. It takes as many steps
-// as the entry's passes have channels.
+// as the geom's passes have channels.
 SkinIter* SkinChannelIter_Init(void* pBuf, SkinIterArgs* pArgs) {
     SkinChannelIter* pIter = pBuf;
     SkinPassList* pPasses;
@@ -541,7 +541,7 @@ static void SkinChannelIter_Next(SkinIter* pIter) {
     } while (p->iter.nCur < 0);
 }
 
-// Steps to the option's next geom, past the empty places (-1). pCur is that entry, not a channel
+// Steps to the option's next geom, past the empty places (-1). pCur is that geom, not a channel
 // (the callers know which iterator they made).
 static void SkinGeomIter_Next(SkinIter* pIter) {
     SkinOptionIter* p = (pIter->ppfnNext == gSkinGeomIterFuncs) ? (SkinOptionIter*)pIter : NULL;
@@ -559,7 +559,7 @@ static void SkinGeomIter_Next(SkinIter* pIter) {
     } while (p->iter.bValid && p->iter.nCur < 0);
 }
 
-// Steps to the current geom's next channel, else to the first of the option's next entry that
+// Steps to the current geom's next channel, else to the first of the option's next geom that
 // has any.
 static void SkinOptionChannelIter_Next(SkinIter* pIter) {
     SkinOptionIter* p = (pIter->ppfnNext == gSkinOptionChannelIterFuncs) ? (SkinOptionIter*)pIter : NULL;

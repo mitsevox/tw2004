@@ -155,7 +155,7 @@ static void SkinMorph_SetWorkMemBlock(SkinMorphWork* pWork, HwsMemBlock* pBlock)
     pWork->pBlock = pBlock;
 }
 
-// Picks the target channels to add to morphed channel nSet of entry pEntry (SkinDesc.pGeoms): of
+// Picks the target channels to add to morphed channel nSet of geom pEntry (SkinDesc.pGeoms): of
 // each of the entry's morph targets (weights from its nFirstMorph on, at most as many as the work
 // area has) with a weight other than 0, its channel nSet, if it has one. Fills apTargets and
 // aTargetWeights; gives how many.
@@ -198,12 +198,12 @@ static s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinGeom* pEntry, int nSe
     return nPicked;
 }
 
-// Blends the morph targets of entry nEntry (SkinDesc.pGeoms; one with morph targets,
+// Blends the morph targets of geom nEntry (SkinDesc.pGeoms; one with morph targets,
 // SKINGEOM_MORPHED) into its morphed channels. Each of its channels with SKINCHANNEL_MORPHED gets
 // its override memory (the work area's table and block; kept from before) filled with its own
 // vertices plus every picked target (SkinMorph_PickTargets) times its weight, or a plain copy of
 // them when no target has a weight.
-static void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
+static void SkinMorph_BlendGeom(SkinMorphWork* pWork, int nEntry) {
     SkinDesc* pDesc = pWork->pDesc;
     SkinIterArgs args;
     u8 aBuf[0x20];      // the iterator's buffer
@@ -279,9 +279,9 @@ s32 SkinMorph_GetNumTargets(SkinDesc* pDesc) {
     return nMax;
 }
 
-// Whether entry nEntry (SkinDesc.pGeoms) needs blending for view nView: it has morph targets,
+// Whether geom nEntry (SkinDesc.pGeoms) needs blending for view nView: it has morph targets,
 // and one that changed since that view last blended moves at least one vertex.
-static u8 SkinMorph_EntryNeedsBlend(Skin* pSkin, int nView, int nEntry) {
+static u8 SkinMorph_GeomNeedsBlend(Skin* pSkin, int nView, int nEntry) {
     SkinDesc* pDesc;
     SkinGeom* pEntry;
     SkinMorphState* pMorphState;
@@ -378,8 +378,8 @@ void SkinMorph_Update(Skin* pSkin, int nView) {
     SkinMorph_SetWorkMemBlock(pWork, pSkin->apMemBlock[nView]);
     nEntries = pSkin->pModel->pDesc->nGeoms;
     for (i = 0; i < nEntries; i++) {
-        if (SkinMorph_EntryNeedsBlend(pSkin, nView, i)) {
-            SkinMorph_BlendEntry(pWork, i);
+        if (SkinMorph_GeomNeedsBlend(pSkin, nView, i)) {
+            SkinMorph_BlendGeom(pWork, i);
         }
     }
     SkinMorph_EndWork(pWork);
@@ -414,7 +414,7 @@ void SkinMorph_CreateBlended(Skin* pSkin, HwsMemBlock** ppBlock, HwsOverrideTabl
     SkinMorph_SetWorkMemBlock(pWork, pBlock);
     nEntries = pDesc->nGeoms;
     for (i = 0; i < nEntries; i++) {
-        SkinMorph_BlendEntry(pWork, i);
+        SkinMorph_BlendGeom(pWork, i);
     }
     SkinMorph_EndWork(pWork);
     *ppBlock = pBlock;

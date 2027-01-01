@@ -178,12 +178,12 @@ static inline SkinIter* SkinChannelIter_Begin(SkinChannelIter* pIter, SkinIterAr
     return SkinChannelIter_Init((u8*)pIter, pArgs);
 }
 
-// Marks what SkinDesc.pGeoms entry n uses: the entry itself (aUsedGeomBits: its channels
-// stay; aKeptGeomBits: it stays), each channel its iterator walks (aKeptChannelBits), and its
+// Marks what SkinDesc.pGeoms entry n uses: the entry itself (aUsedGeomBits: its channels stay;
+// aKeptGeomBits: it stays), each channel its iterator walks (aKeptChannelBits), and its
 // SkinDesc.pChannelIndexes entries from nFirstChannelIndex (aKeptChannelIndexBits: as many as its
-// SkinDesc.pPassLists entry's pairs add up to, one without one). With morph targets, each target the
-// burn keeps (aDroppedMorphs clear) is marked the same way, and every target up to the last kept one
-// stays listed (aKeptGeomBits).
+// SkinDesc.pPassLists entry's channel counts add up to, 1 without a pass list). With morph targets,
+// each target the burn keeps (aDroppedMorphs clear) is marked the same way, and every target up to
+// the last kept one stays listed (aKeptGeomBits).
 static void HwsBurn_MarkGeom(HwsBurn* pBurn, int n) {
     SkinIterArgs args;
     SkinChannelIter iterBuf;
@@ -239,13 +239,13 @@ static void HwsBurn_MarkOption(HwsBurn* pBurn, int n) {
     SkinIterArgs args;
     u8 aBuf[0x48];
     SkinIter* pIter;
-    int nChannel;
+    int nGeom;
 
     args.pDesc = pBurn->pDesc;
     args.nEntry = n;
     for (pIter = SkinGeomIter_Init(aBuf, &args); SkinIter_IsValid(pIter); SkinIter_Next(pIter)) {
-        nChannel = SkinIter_GetIndex(pIter);
-        HwsBurn_MarkGeom(pBurn, nChannel);
+        nGeom = SkinIter_GetIndex(pIter);
+        HwsBurn_MarkGeom(pBurn, nGeom);
     }
     SkinGeomIter_Shutdown(pIter);
 }
@@ -543,7 +543,7 @@ static s32* HwsBurn_CopyChannelIndexes(HwsBurn* pBurn, u8* pBase, s32* pOffset, 
 
 // Copies SkinDesc.pGeomIndexes (the SkinDesc.pGeoms entries each option lists) to pBase +
 // *pOffset, each entry moved to its new number (aNewGeomNumbers; an entry the burn dropped becomes -1).
-static s32* HwsBurn_CopyOptionEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
+static s32* HwsBurn_CopyGeomIndexes(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;
     int n = pDesc->nGeomIndexes;
     s32* aCopy = HwsBurn_CopyAligned(pBase, pOffset, pDesc->pGeomIndexes, n * 4, nAlign);
@@ -637,7 +637,7 @@ static SkinMaterialEntry* HwsBurn_CopyMaterials(HwsBurn* pBurn, u8* pBase, s32* 
 // material entries go through the callback, each table is listed and sized, then the description
 // and each table it keeps are copied into the block, renumbered for the burn. The set tables pSets,
 // pSetVariants and pSetTexIds are dropped (the callback has baked the chosen sets into the material
-// entries). An entry left with no morph targets loses its morph flag, and its channels that have both
+// entries). A geom left with no morph targets loses its morph flag, and its channels that have both
 // SKINCHANNEL_OVERRIDE and SKINCHANNEL_POSITIONS lose SKINCHANNEL_OVERRIDE; nOverrideChannels ends after the
 // last channel still flagged SKINCHANNEL_OVERRIDE.
 static SkinDesc* HwsBurn_BuildDesc(HwsBurn* pBurn) {
@@ -709,7 +709,7 @@ static SkinDesc* HwsBurn_BuildDesc(HwsBurn* pBurn) {
     pOut->pGeoms = HwsBurn_CopyGeoms(pBurn, pBlock, &nOffset, 16);
     pOut->pChannels = HwsBurn_CopyChannels(pBurn, pBlock, &nOffset, 16);
     pOut->pChannelIndexes = HwsBurn_CopyChannelIndexes(pBurn, pBlock, &nOffset, 16);
-    pOut->pGeomIndexes = HwsBurn_CopyOptionEntries(pBurn, pBlock, &nOffset, 16);
+    pOut->pGeomIndexes = HwsBurn_CopyGeomIndexes(pBurn, pBlock, &nOffset, 16);
     pOut->pMaterialEntries = HwsBurn_CopyMaterials(pBurn, pBlock, &nOffset, 16);
     pOut->pSetOptions = HwsBurn_CopySetOptions(pBurn, pBlock, &nOffset, 16);
     pOut->pMaterialIndexes = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pMaterialIndexes,
@@ -730,7 +730,7 @@ static SkinDesc* HwsBurn_BuildDesc(HwsBurn* pBurn) {
     pOut->pUVTransforms = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pUVTransforms,
                                             pDesc->nUVTransforms * sizeof(SkinUVTransform), 16);
 
-    // Entries that kept no morph targets.
+    // Geoms that kept no morph targets.
     for (i = 0; i < pOut->nGeoms; i++) {
         pEntry = &pOut->pGeoms[i];
         if ((pEntry->uFlags & SKINGEOM_MORPHED) && pEntry->nMorphs == 0) {
