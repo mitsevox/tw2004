@@ -55,8 +55,6 @@ static inline UISControlInfoT* _GetFirstEnableControl(UISScrDataT* pScrData, UIS
 
 // Copies sz to buf, padded with spaces to width characters (on the left, or on the right when
 // leftadjust), stopping at eob. Returns the end of the copy.
-// Register note: the walking copies p and s and their declaration order (after nAbs, before
-// nCount) give EA's r22-r25 in both inlined copies.
 static inline char* _WriteString(char* buf, char* eob, const char* sz, s32 width, u8 leftadjust) {
     s32 nAbs;
     char* p;
@@ -94,10 +92,8 @@ static inline char* _WriteString(char* buf, char* eob, const char* sz, s32 width
     return p;
 }
 
-// The index of a loaded screen, or the number of screens when it is not loaded. Written out, not
-// through UIS_FindScreen: returning an inlined call adds a copy of the index (88.6 -> 90.5%).
-// fake match: scheduled once, not twice: EA's entry block has `li idx` between the two u16 masks,
-// which only the single scheduling pass gives (twice puts the li last). Code is unchanged.
+// The index of a loaded screen, or the number of screens when it is not loaded.
+// fake match: scheduled once for this function only
 #pragma scheduling once
 u16 UISFindScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
     u16 idx;
@@ -124,16 +120,14 @@ u8* UISFindEventPC(UISControlT* pControl, u32 EventID) {
 }
 
 // A node's plain handler (neither kind bit) with the given ID for an event.
-// fake match: scheduled once, not twice: EA's entry block has `li idxMap` between the two masks,
-// which only the single scheduling pass gives (twice puts the li last). Code is unchanged.
+// fake match: scheduled once for this function only
 #pragma scheduling once
 u8* UISFindSubControlEventPC(UISControlT* pControl, u16 idxControl, u32 EventID) {
     u32 idxMap;
-    int nId = idxControl;
     for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
         UISMapT* pMap = &pControl->Maps[idxMap];
         if (!(pMap->ControlIndex & 0xC000) && pMap->EventID == (u16)EventID &&
-            (pMap->ControlIndex & 0x2FFF) == nId) {
+            (pMap->ControlIndex & 0x2FFF) == idxControl) {
             return pMap->pFnc;
         }
     }
@@ -159,17 +153,13 @@ u8* _UISFindHintPC(UISControlT* pControl, u32 HintID) {
 s32 UISExecuteFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo,
                   UISStackInfoT* pStackInfo, u8* pcEvent, s32 nParam, s32* pParam, u32 nAppend,
                   const s32* pAppend, u8 bUseChannel, s32 Channel, s32* pReturn) {
-    // fake match: pStackCopy is pStackInfo through a void* copy, declared first; the local's higher
-    // variable number makes the allocator colour it before pStackBase and pReturn (EA's r31).
     UISStackInfoT* pStackCopy = (UISStackInfoT*)(void*)pStackInfo;
     s32* pStackBase;
     u32 idxParam;
     s32 rVal;
     void* pScriptCopy = pcEvent;
 
-    // fake match: pScriptCopy is pcEvent, so this OR leaves pcEvent unchanged. The frontend cannot
-    // fold the OR of two variables; it stays as `or r11,r7,r7` (the original's `mr r11,r7`, the
-    // same encoding), which the allocator never coalesces, so pcEvent leaves r7 as in EA.
+    // fake match: pScriptCopy is pcEvent, so this OR leaves pcEvent unchanged
     pcEvent = (u8*)((u32)pcEvent | (u32)pScriptCopy);
     pStackBase = pStackCopy->pStack;
     if (pReturn == NULL) {
@@ -261,7 +251,6 @@ UISColorVectorT* UISGetColorAdditive(void) {
 }
 
 void UISSetColorMultipler(f32 r, f32 g, f32 b, f32 a) {
-    // fake match: the original stores the fourth value second
     _MultiplerColorFactor.r = r;
     _MultiplerColorFactor.a = a;
     _MultiplerColorFactor.g = g;
@@ -271,7 +260,6 @@ void UISSetColorMultipler(f32 r, f32 g, f32 b, f32 a) {
 // The values every node is drawn with: _ParseObjects adds a node's Transform.AdditiveFactor to the first and
 // multiplies its Transform.MultiplerFactor into the second for the node's children.
 void UISSetColorAdditive(f32 r, f32 g, f32 b, f32 a) {
-    // fake match: the original stores the fourth value second
     _AdditiveColorFactor.r = r;
     _AdditiveColorFactor.a = a;
     _AdditiveColorFactor.g = g;
@@ -324,8 +312,6 @@ char* _WriteFloat(char* buf, char* eob, s32 width, s32 precision, f32 fval) {
         *buf++ = '.';
         do {
             fraction *= 10.0f;
-            // (int) and (s32) (a long) are separate conversions to the compiler: EA stores the
-            // digit and the whole part as two words.
             *buf++ = (int)fraction + '0';
             fraction -= (s32)fraction;
         } while (--precision != 0 && buf < eob);
@@ -333,9 +319,8 @@ char* _WriteFloat(char* buf, char* eob, s32 width, s32 precision, f32 fval) {
     return buf;
 }
 
-// fake match: UISSprintf's 'x' case as an inline. Inlined code gets the frontend's goto
-// cleanup that a large function body skips, which places the output loop's preheader at the
-// end of UISSprintf as in EA's code. Code is unchanged.
+// Writes uval in hexadecimal, padded with pad to width characters, into buf up to eob. caseDelta
+// shifts the letter digits to upper case. Returns the end of what it wrote.
 static inline char* _WriteHex(char* buf, char* eob, u32 uval, s32 width, char pad, s32 caseDelta) {
     s32 nDigits;
     s32 nPad;
@@ -362,10 +347,8 @@ static inline char* _WriteHex(char* buf, char* eob, u32 uval, s32 width, char pa
     return buf;
 }
 
-// fake match: UISSprintf's 'd' case as an inline, for the same preheader placement as
-// _WriteHex. `bUnsigned ^ 1` for !bUnsigned (it is 0 or 1) gives EA's xori, and
-// `sign = ival >> 31` inside the && EA's srwi. whose result is the sign kept in r0. The caller
-// passes its own u as ival, which keeps EA's `mr r11,r7` before the negate. Code is unchanged.
+// Writes ival in decimal, signed unless bUnsigned, padded with pad to width characters, into buf up
+// to eob. Returns the end of what it wrote.
 static inline char* _WriteInt(char* buf, char* eob, u32 ival, s32 width, char pad, s32 bUnsigned) {
     s32 nDigits;
     s32 nPad;
@@ -394,16 +377,13 @@ static inline char* _WriteInt(char* buf, char* eob, u32 ival, s32 width, char pa
     return buf;
 }
 
-// fake match: UISSprintf's start pointer read through an inline whose parameter is changed (the
-// dead p++), so the parameter is a frontend variable numbered before every other inline's; the
-// start then ranks lowest of the saved registers (EA's r26). Returns p unchanged.
-static inline char* fn_8016B844_Get(char* p) {
+// fake match: an identity: the p++ is dead
+static inline char* _SameString(char* p) {
     return p++;
 }
 
 // Formats fmt with pParam into buf (destSize bytes). Returns the length written, or -1.
 s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, const UISParamT* pParam) {
-    // Register note: this declaration order gives EA's c r7, pad r8 and caseDelta r0.
     char* eob;
     s32 iParam;
     s32 caseDelta;
@@ -417,7 +397,7 @@ s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, const UISPa
     char pad;
     char* buf0;
 
-    buf0 = fn_8016B844_Get(buf);
+    buf0 = _SameString(buf);
     eob = buf + destSize;
     leftadjust = 0;
     if (buf == NULL || destSize == 0 || fmt == NULL) return -1;
@@ -545,8 +525,7 @@ void UISMoveScreenDrawPosition(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 i
             increment = -1;
         }
         idxNew = iScreen;
-        // fake match: nLimit is always nScreens; its second assignment in the loop keeps EA's copy of
-        // the count (`mr r28,r8`) from being propagated away.
+        // fake match: nLimit is always nScreens, and is assigned again in the loop
         nLimit = nScreens;
         while (iMovements-- != 0) {
             idxOld = idxNew;
@@ -587,9 +566,7 @@ void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo
     u32 idxMap;
     u8* pcEvent;
 
-    // fake match: the byte offset as a 64-bit product (low word = idxControl * 20, the same address as
-    // Controls[idxControl]); its dead high word (li 20; mulhw) goes first in the pre-allocation schedule,
-    // which moves the pInfo copy after the pScrData load as in the original, and is deleted later.
+    // fake match: Controls[idxControl], with the byte offset as a 64-bit product
     pControl = (UISControlT*)((u8*)pScreen->pScrData->Controls + (s32)idxControl * (s64)sizeof(UISControlT));
     for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
         UISMapT* pMap = &pControl->Maps[idxMap];
@@ -597,9 +574,6 @@ void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo
             _ParseHints(pInfo, pScreen, pStackInfo, pMap->nNode, HINT, nParam, pParam);
         }
     }
-    // The node's script for the event (_UISFindHintPC's search). The original has _UISFindHintPC
-    // inlined here and called only at the deepest inlined level; a static inline copy of it matches
-    // better (93%) but adds a function the original does not have, so the unit could not link.
     pcEvent = _UISFindHintPC(pControl, HINT);
     if (pcEvent != NULL) {
         UISExecuteFnc(pInfo, pScreen, pControl->pControlInfo, pStackInfo, pcEvent, nParam, pParam, 0, NULL, 0,

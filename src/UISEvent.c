@@ -15,9 +15,8 @@ u32 UISFindRateFnc(UISInfoT* pInfo, UISControlInfoT* pControlInfo, u32 RateFncID
     return RateFnc;
 }
 
-// fake match: an identity: x goes to the high word of a u64 and back down. The backend turns
-// it into a chain of word copies, and each copy-propagation pass removes only one link of a chain.
-static inline u32 fn_80165E9C_Read(u32 x) {
+// fake match: an identity: x goes to the high word of a u64 and back down
+static inline u32 _SameWord(u32 x) {
     return (u32)((u64)(s64)((u64)x << 32) >> 32);
 }
 
@@ -31,15 +30,13 @@ void UISLoadAdvRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pC
     UISRateFncT* pRateFnc;
     f32* p;
 
-    // fake match: pInfo goes through six identity reads (the value is unchanged). The copies
-    // they leave reach the first scheduling pass, which then puts the string pool's base ahead
-    // of pInfo's saved copy (the original's addi r29 before mr r30,r3).
-    pInfo = (UISInfoT*)fn_80165E9C_Read((u32)pInfo);
-    pInfo = (UISInfoT*)fn_80165E9C_Read((u32)pInfo);
-    pInfo = (UISInfoT*)fn_80165E9C_Read((u32)pInfo);
-    pInfo = (UISInfoT*)fn_80165E9C_Read((u32)pInfo);
-    pInfo = (UISInfoT*)fn_80165E9C_Read((u32)pInfo);
-    pInfo = (UISInfoT*)fn_80165E9C_Read((u32)pInfo);
+    // fake match: pInfo goes through six identity reads (the value is unchanged)
+    pInfo = (UISInfoT*)_SameWord((u32)pInfo);
+    pInfo = (UISInfoT*)_SameWord((u32)pInfo);
+    pInfo = (UISInfoT*)_SameWord((u32)pInfo);
+    pInfo = (UISInfoT*)_SameWord((u32)pInfo);
+    pInfo = (UISInfoT*)_SameWord((u32)pInfo);
+    pInfo = (UISInfoT*)_SameWord((u32)pInfo);
     if (MSDur == 0) {
         RuntimeErrorFnc(1, "UISEvent.c", 97,
                         "Attempting to load rate function with duration 0 ms.  Rate function not loaded");
@@ -71,11 +68,7 @@ void UISLoadAdvRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pC
     pRateFnc->AnimationData.fEndValue = targValue;
     pRateFnc->AnimationData.pEndFnc = pEndFnc;
     p = UISGetActionPtrValue(pRateFnc->AnimationData.iType, pRateFnc->AnimationData.pSubControlInfo);
-    // fake match: p goes through s64 and back, then its word is swapped into the high half of a
-    // u64 and back (the value is unchanged). The first leaves copies of the call's result that
-    // reach the first scheduling pass (the original's lis r4 before lwz r0 and the load in f1);
-    // the OR with the zero low word makes constant propagation run, and the load deletion after it
-    // drops the unused zero words the identity reads above leave in the entry block.
+    // fake match: p goes through s64 and back, then through the high half of a u64 and back (unchanged)
     p = (f32*)(u32)(s64)(s32)p;
     p = (f32*)(u32)((((u64)(u32)p << 32) | (u64)(u32)p) >> 32);
     pRateFnc->AnimationData.fStepValue = (targValue - *p) / ((f32)MSDur / (f32)pInfo->MSPerTick);
