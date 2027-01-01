@@ -1,6 +1,5 @@
-// GoEntry.c (EA's name, from its asserts; also in EA's 2002 source tree): the game's outer loop.
-// MA_vMain steps gSession.nGameType from start-up through the front end, the rounds and back,
-// until the game is left or the console is reset.
+// GoEntry.c: the game's outer loop. MA_vMain steps gSession.nGameType from start-up through the
+// front end, the rounds and back, until the game is left or the console is reset.
 
 #include "game.h"
 #include "golfer.h"
@@ -13,7 +12,7 @@ void VIFlush(void);
 void VIWaitForRetrace(void);
 int  PADRecalibrate(u32 uMask);
 
-// The systems the loop starts and steps (gomainloop.c and others; types from the calls here).
+// The systems the loop starts and steps (gomainloop.c and others).
 void fn_8006C6F0(void);
 void fn_8006C720(void);
 void fn_8006C770(void);

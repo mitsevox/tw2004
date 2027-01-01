@@ -1,7 +1,7 @@
-// GoShaderObjectCommon_TexAnimManager_Gc.c (EA's name, from its asserts): the texture animation
-// manager (engine.h's TexAnimManager), scrolling textures on course objects. Each animation owns a
-// 2x4 texture matrix; every frame the matrices are moved along by the clock and handed to GX as its
-// texture matrix array.
+// GoShaderObjectCommon_TexAnimManager_Gc.c: the texture animation manager (engine.h's
+// TexAnimManager), scrolling textures on course objects. Each animation owns a 2x4 texture matrix;
+// every frame the matrices are moved along by the clock and handed to GX as its texture matrix
+// array.
 
 #include "game_types.h"
 #include "engine.h"
@@ -11,7 +11,6 @@
 void fn_80076BF0(void);
 u16 fn_80076D68(f32 fU, f32 fV, f32 fScale, f32 fInv);
 
-// .sbss, in reverse address order (CodeWarrior lays it out last-defined-first).
 f32 lbl_80281EC4;                   // the frame count the clock was last set from
 TexAnimManager* lbl_80281EC0;       // the manager
 

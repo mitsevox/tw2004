@@ -1,7 +1,5 @@
-// GoAnimalActors.c (TW06's golf/hi-rendering/goanimalactors.c; our spelling): the animals on the
-// course (ActAnimal_*), dynamic objects of type 11 (dynobj.h) that walk their route and animate
-// their pose. The unit covers the file's certain core, whose functions share its constant block
-// (0x80283218-0x80283280).
+// GoAnimalActors.c: the animals on the course (ActAnimal_*), dynamic objects of type 11 (dynobj.h)
+// that walk their route and animate their pose.
 
 #include "dynobj.h"
 #include "ball.h"
@@ -302,8 +300,7 @@ void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
     ActAnimal_ScaleSpeedsByRouteLength(pAnimal);
 }
 
-// A wave from 0 to 1 and back, fRate times a second, at frame nFrame (our macro: EA's code reads
-// fRate twice at each use, which an inline function would not).
+// A wave from 0 to 1 and back, fRate times a second, at frame nFrame.
 #define ANIMAL_WAVE(nFrame, fRate) \
     (0.5f * sinf(6.2831855f * (fRate) * Ter_GetTimeInCycle((nFrame), 1.0f / (fRate))) + 0.5f)
 
@@ -319,10 +316,10 @@ void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     f32 fMinB;
     u32 i;
 
-    fDt = *(f32*)&pArg;  // port: the frame time's float bits arrive as the message argument
-    // at most 30 frames (port: at the NTSC rate)
+    fDt = *(f32*)&pArg;  // the frame time's float bits arrive as the message argument
+    // at most 30 frames
     if (fDt > 30.0f * (1.0f / 59.94f)) {
-        fDt = 30.0f * (1.0f / 59.94f);  // port: NTSC rate
+        fDt = 30.0f * (1.0f / 59.94f);
     }
     if (fDt < 0.0f) {
         fDt = 0.0f;
@@ -378,7 +375,7 @@ void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
         }
         pAnimal->f18C = pAnimal->a178[3] * Misc_RandFuncf(RANDOM_PRESENTATION) + pAnimal->a178[2];
     }
-    pAnimal->n1B8 += (u32)(59.94f * fDt);  // port: frames at the NTSC rate
+    pAnimal->n1B8 += (u32)(59.94f * fDt);  // the frames that passed
 
     switch (pAnimal->n1A4) {
     case 3:
@@ -482,12 +479,12 @@ int ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
     }
 }
 
-// The same as UObject.c's Object_GetMeshFlags, compiled into this file too.
+// The same as UObject.c's Object_GetMeshFlags.
 int ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i) {
     return pMesh->pInfo->aFlags[i];
 }
 
-// The same as UObject.c's Object_GetMeshChild, compiled into this file too.
+// The same as UObject.c's Object_GetMeshChild.
 UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i) {
     return pMesh->ppChildren[i];
 }

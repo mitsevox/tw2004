@@ -1,4 +1,4 @@
-// GoRenderSurface.c (EA's name, from its asserts): the render surfaces, five slots of off-screen
+// GoRenderSurface.c: the render surfaces, five slots of off-screen
 // buffers (RenderSurface, lbl_801D3950). Surface 0 is made at start-up for the 512 x 448 screen;
 // the others get a buffer of their own. The renderer selects one, with which of the colour and
 // alpha channels are written, through fn_8002F38C.
@@ -40,7 +40,6 @@ int fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurfac
     if (n0 != 1) {
         lbl_801D3950[nSurface].pBuffer =
             Circular_MemAllocFunc(lbl_801D3950[nSurface].nSize, MEMTYPE_LOW, 32, "GoRenderSurface.c", 198);
-        // port: EA tested the pointer as a signed integer (cmpwi); a port tests it against NULL
         if ((s32)lbl_801D3950[nSurface].pBuffer == 0) {
             return 0;
         }

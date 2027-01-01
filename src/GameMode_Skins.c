@@ -1,10 +1,9 @@
-// GameMode_Skins.c (TW06's and TW07's name, GameMode_Skins.cpp there, class GameModeSkins): game
-// mode 2, Skins. The lowest score on a hole, alone, wins its skin: the hole's money with everything
-// carried over (nSkinsWon, totalled in nSkinsTotal); a tie carries the skin over to the next hole.
-// When the last hole's skin is carried over, a sudden-death playoff follows on random holes until
-// one is won. Humans are paid their skins at the end; a ladder event (LadderedMode.c) played as
-// Skins is won by the most skins money. The file ends with three selected-hole helpers that only
-// speed golf (GameMode8.c, which follows it) calls.
+// GameMode_Skins.c: game mode 2, Skins. The lowest score on a hole, alone, wins its skin: the
+// hole's money with everything carried over (nSkinsWon, totalled in nSkinsTotal); a tie carries the
+// skin over to the next hole. When the last hole's skin is carried over, a sudden-death playoff
+// follows on random holes until one is won. Humans are paid their skins at the end; a ladder event
+// (LadderedMode.c) played as Skins is won by the most skins money. The file ends with three
+// selected-hole helpers that only speed golf (GameMode8.c) calls.
 
 #include "golfer.h"
 #include "ball.h"
@@ -386,8 +385,7 @@ void GameModeSkins_EndGame(void) {
             if (bWon) {
                 GameMode4_WinSkinsEvent();
             } else {
-                // EA bug: a lost ladder event is scored as won as well: GameMode4_WinEvent marks its
-                // award, unlocks its pro and reward (asm 800F923C; GameMode4 calls it only on a win)
+                // A lost ladder event gets its award and unlocks here too.
                 GameMode4_WinEvent();
             }
         }

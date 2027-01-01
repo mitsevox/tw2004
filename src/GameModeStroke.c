@@ -1,7 +1,6 @@
-// GameModeStroke.c (TW06's GameModeStroke, matched by method order): game mode 0, stroke play for
-// up to four players. The lowest score on the last hole played has the honor, the farthest from the
-// pin plays next, and a human who beats CPU golfers wins the best one's prize. Modes 9, 12..17, 22
-// and 23 reuse some of these callbacks.
+// GameModeStroke.c: game mode 0, stroke play for up to four players. The lowest score on the last
+// hole played has the honor, the farthest from the pin plays next, and a human who beats CPU
+// golfers wins the best one's prize. Modes 9, 12..17, 22 and 23 reuse some of these callbacks.
 
 #include "golfer.h"
 #include "game.h"

@@ -1,12 +1,11 @@
-// GameMode_SkillZoneTimed.c (TW07's name, GameMode_SkillZoneTimed.cpp there, the same methods in
-// the same order): game mode 13, the timed target game, one hole. Each player starts with 90
-// seconds (5400 frames, in n290 for the hole) and plays in turn while they have time. The first hit
-// of a target pays 100 plus its points and adds its time plus 5 seconds; each earlier hit on the
-// same target scales both by 0.75, and a target pays at most 4 times; the last target not yet hit
-// pays the all-targets prize instead. A shot can get a random x2, x3 or x5 multiplier, and bonus
-// objects hit on the way raise a second points multiplier. A target surface past the tee set's
-// drive line counts as a drive, paying only for a new longest one. The game ends when everyone's
-// time is up. The shared target-game code is GameMode_SkillZoneBase.c.
+// GameMode_SkillZoneTimed.c: game mode 13, the timed target game, one hole. Each player starts with
+// 90 seconds (5400 frames, in n290 for the hole) and plays in turn while they have time. The first
+// hit of a target pays 100 plus its points and adds its time plus 5 seconds; each earlier hit on
+// the same target scales both by 0.75, and a target pays at most 4 times; the last target not yet
+// hit pays the all-targets prize instead. A shot can get a random x2, x3 or x5 multiplier, and
+// bonus objects hit on the way raise a second points multiplier. A target surface past the tee
+// set's drive line counts as a drive, paying only for a new longest one. The game ends when
+// everyone's time is up. The shared target-game code is GameMode_SkillZoneBase.c.
 
 #include "golfer.h"
 #include "ball.h"
@@ -14,8 +13,7 @@
 #include "engine.h"
 #include "game/earnings.h"
 
-// Mode 13's state; only this file uses it. The .sbss ones are defined last address first (the
-// compiler lays a file's .sbss out last definition first).
+// Mode 13's state; only this file uses it.
 s32 gTimedSavedWeather = 4;    // options.nWeather before the game (StartGamePreData; Shutdown restores it)
 s32 gTimedShotPoints;           // the points of the last shot (GetShotEarned)
 s32 gTimedShotSeconds;          // the seconds added by the last shot (GetTimeEarned)

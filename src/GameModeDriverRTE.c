@@ -1,8 +1,8 @@
-// GameModeDriverRTE.c (TW06's GameModeDriverRTE class; TW07's GameModeDriver_RealTimeEvents.cpp):
-// game mode 24, the real-time events. A calendar of 118 dated entries ('RTEc'), each playing one of
-// 111 challenges ('RTEs'; the mode 5 code in PlayNowMode.c runs them) on its date by the console's
-// clock, with their names and descriptions in 'RTEn'. Also the queries the calendar, its day panels
-// and the trophy room use (GM_RealtimeMode_*, TW07's names), and the purse and award a medal wins.
+// GameModeDriverRTE.c: game mode 24, the real-time events. A calendar of 118 dated entries
+// ('RTEc'), each playing one of 111 challenges ('RTEs'; the mode 5 code in PlayNowMode.c runs them)
+// on its date by the console's clock, with their names and descriptions in 'RTEn'. Also the queries
+// the calendar, its day panels and the trophy room use (GM_RealtimeMode_*), and the purse and award
+// a medal wins.
 
 #include "golfer.h"
 #include "game.h"
@@ -10,7 +10,6 @@
 #include "game/save.h"
 #include "game/modes/rte.h"
 
-// This file's globals, defined last address first (an object's .bss is laid out in reverse).
 s32 gRTESavedOptionC = 4;               // gSession.options.nWeather saved while an event runs
 void (*gRTEChallengeShutdown)(void);    // mode 5's pfnShutdown, called from GameModeDriverRTE_Shutdown
 void (*gRTEChallengeEndGame)(void);     // mode 5's pfnEndGame, called from GameModeDriverRTE_EndGame
@@ -34,7 +33,7 @@ s32   GM_RealtimeMode_GetNEventsWon(void);
 u8    GameModeDriverRTE_GetEventByDateMDY(s32 nMonth, s32 nDay, s32 nYear, s32* pId, s32* pRound);
 s32   GameModeDriverRTE_GetYearIndex(void);
 
-// Game mode 24 (real-time events; TW06 GM_Realtime_mode) starts, from GameRound's mode switch:
+// Game mode 24 (real-time events) starts, from GameRound's mode switch:
 // match play's golfer order, honors, hole, game-over and playoff rules (GameModeMatch) with this
 // file's GameModeDriverRTE_Shutdown and GameModeDriverRTE_EndGame; no mulligans, nMaxGolfers and
 // nMinGolfers 1, nCurrentRound 0, single view. The event itself is played later as a mode 5 challenge
@@ -71,18 +70,11 @@ void GameModeDriverRTE_UnregisterStreamClients(void) {
 
 // The 'RTEc' stream object: the 118 calendar entries, copied into gRTEs.aEvent.
 void GameModeDriverRTE_Locale_LoadRTEcFromStream(TStreamData* pObject) {
-    // port: the 'RTEc' object is copied straight into gRTEs.aEvent (RTEvent[118]); it is big-endian
-    //       on disc, so a little-endian port converts it field by field here
-    //       (docs/game/formats/byte-order.md)
     Stream_StreamLoadFixedSize(pObject, sizeof(gRTEs.aEvent), gRTEs.aEvent);
 }
 
-// The 'RTEs' stream object: the events' 111 challenges (TW06 scenarios), copied into
-// gRTEs.aChallenge.
+// The 'RTEs' stream object: the events' 111 challenges, copied into gRTEs.aChallenge.
 void GameModeDriverRTE_LoadRTEsFromStream(TStreamData* pObject) {
-    // port: the 'RTEs' object is copied straight into gRTEs.aChallenge (Challenge[111]); it is
-    //       big-endian on disc, so a little-endian port converts it field by field here
-    //       (docs/game/formats/byte-order.md)
     Stream_StreamLoadFixedSize(pObject, sizeof(gRTEs.aChallenge), gRTEs.aChallenge);
 }
 
@@ -300,8 +292,6 @@ u8 GameModeDriverRTE_GetEventByDate(u16 nDate, s32* pId, s32* pRound) {
     CalDate_GetMDY(&nDate, &nMonth, &nDay, &nYear);
     bFound = 0;
     nSeason = nYear - 2003;
-    // EA bug: nSeason is not checked against the ten seasons (GameModeDriverRTE_GetNextEvent checks
-    // it), so a date outside 2003..2012 reads past aDate.
     for (i = 0; i < 118; i++) {
         if (gRTEs.aEvent[i].aDate[nSeason] != 0) {
             nDelta = nDate - gRTEs.aEvent[i].aDate[nSeason];

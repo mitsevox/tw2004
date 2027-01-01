@@ -1,11 +1,9 @@
-// GameUICommands.c (our name): the in-game UI messages, the questions and orders the menu UI can
-// send while a round is on (session game types 4 to 8; uiProcessInterface.c's UI_RunGameMessage routes
-// them here). IG_InitGameMessages fills gIGMessageHandlers, 214 slots with 212 handlers (0 and 119
-// stay NULL), and IG_RunGameMessage runs one by number. Most answer a question about the round (a
+// GameUICommands.c: the in-game UI messages, the questions and orders the menu UI can send while a
+// round is on (session game types 4 to 8; uiProcessInterface.c's UI_RunGameMessage routes them
+// here). IG_InitGameMessages fills gIGMessageHandlers, 214 slots with 212 handlers (0 and 119 stay
+// NULL), and IG_RunGameMessage runs one by number. Most answer a question about the round (a
 // player's name and state, the score, the wind, the leaderboard, Battle mode's clubs, the PGA TOUR
-// event) or act on it (pause, restart the hole, leave). TW07's UI_Core/InGame/APT_IG_GameMessages.c
-// (a file TW06 also lists) has the same handlers, GM_v... / IG_v..., in the same order for long
-// runs: the EA names here come from it. This build's own file name is not known.
+// event) or act on it (pause, restart the hole, leave).
 
 #include "game.h"
 #include "game/frontend.h"
@@ -20,12 +18,11 @@
 // The in-game UI messages by number (IG_InitGameMessages fills it; slots 0 and 119 stay NULL).
 MsgHandler gIGMessageHandlers[UI_NUM_ROUND_COMMANDS];
 
-// in reverse address order: CodeWarrior lays .sbss out last-defined-first
 s32 gSpeedGolfLogCycle;         // -1..10, one step per GM_vGetSpeedGolfLogEntry call; the event
                                 // answer it writes is always overwritten after
 u8  gAlternateGolferUp;         // mode 26: the player the next golfer-up question answers (0 / 1)
 
-// The message handlers, in address order (IG_InitGameMessages gives their numbers).
+// The message handlers (IG_InitGameMessages gives their numbers).
 void GM_vGetRoundUIKind(MsgArg* pArgs, MsgArg* pResult);
 void GM_vGetPlayerName(MsgArg* pArgs, MsgArg* pResult);
 void GM_vGetPlayerShortName(MsgArg* pArgs, MsgArg* pResult);
@@ -700,8 +697,7 @@ void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 4: the round's course (Game_GetCourse); -1 when any of gpGame->bRandom18, bDream18 or
-// nRegionalRound is set (TW07 tests compilation and random courses here), -2 for a custom course
-// (bCustomRound).
+// nRegionalRound is set, -2 for a custom course (bCustomRound).
 void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
     if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nRegionalRound != 0) {
         pResult->i = -1;
@@ -794,8 +790,7 @@ void GM_vGetPlayerShotTypeIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nShotKind;
 }
 
-// Message 15: player pArgs[0]'s stance, as EA calls it: Player.nTrajectory (0 low, 1 normal, 2
-// high).
+// Message 15: player pArgs[0]'s stance: Player.nTrajectory (0 low, 1 normal, 2 high).
 void GM_vGetPlayerStanceIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nTrajectory;
 }
@@ -904,7 +899,7 @@ void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
 // (GolfCamera_IsCameraTrackingPlayer) or his animation is paused or has less than the camera
 // tuning's fFadeTime left.
 void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
-    u8 bPostShotCamDone;        // the locals are TW07's
+    u8 bPostShotCamDone;
     u8 bCamTrackingPlayer;
     u8 bAnimPaused;             // the golfer's uFlags bit 0
     u8 bNotReactionAnim;        // the golfer's nCurState is not 9, 11 or 12
@@ -954,7 +949,7 @@ void GM_vGetMatchWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nHolesWon;
 }
 
-// Message 31: the skins player pArgs[0] has won (Player.nSkinsTotal, TW06 skinwins).
+// Message 31: the skins player pArgs[0] has won (Player.nSkinsTotal).
 void GM_vGetSkinWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nSkinsTotal;
 }
@@ -1241,12 +1236,10 @@ void GM_vIsGolferCPU(MsgArg* pArgs, MsgArg* pResult) {
 // Message 55: the caddie's putt read for player pArgs[0]'s view (BreakLine_GetCaddyTipInfo): how far past or
 // short, and how far to the side, into the floats pArgs[1] and pArgs[2] point to.
 void GM_vGetPuttHelp(MsgArg* pArgs, MsgArg* pResult) {
-    // port: the studio passes the addresses of the two answers as 32-bit words
     BreakLine_GetCaddyTipInfo(gPlayers[pArgs[0].i].nView[0], (f32*)pArgs[1].i, (f32*)pArgs[2].i);
 }
 
-// A tournament entrant in a profile: GetEntrantMCPtr's body (PGATourSimulation.c), pasted in.
-// Written out as gpSaveData[nPlayer].tour.field.aEntrant[n] it adds the entrant's offset last.
+// A tournament entrant in a profile.
 static inline PgaEntrantMC* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant) {
     return &gpSaveData[nPlayer].tour.field.aEntrant[nEntrant];
 }
@@ -1277,8 +1270,7 @@ void GM_vReturnTimer(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->pfnSetTimer(pArgs[0].i, pArgs[1].i);
 }
 
-// Message 60: whether gSession.bDemo is set (1 or 0); EA's name says the quick scorecard, which in
-// this build is the demo flag.
+// Message 60: whether gSession.bDemo is set (1 or 0).
 void GM_vQuickScorecard(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.bDemo != 0) {
         pResult->i = 1;
@@ -1533,9 +1525,8 @@ void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // The space a replay save still needs on the card in port pArgs[0], slot pArgs[1] (command 76): the
-// card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType(2); TW07's
-// MC_SetCurrentFileType) and their memory-required one asked (MC_CallActionFnMemoryRequired; TW07's
-// MC_CallActionFnMemoryRequired).
+// card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType(2))
+// and their memory-required one asked (MC_CallActionFnMemoryRequired).
 void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
     CardPos pos;
 
@@ -2125,8 +2116,7 @@ void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
             pResult->i = 0;
             return;
         }
-        // EA bug: a level outside 0..6 leaves nMult unset (here and in case 104). nMult is the
-        // index into the whole multiplier table (23..28: the TOUR card group).
+        // nMult is the index into the whole multiplier table (23..28: the TOUR card group).
         switch (gpSaveData[gPlayers[pArgs[0].i].nIndex].nTourCardLevel) {
         case 0:
         case 1:
@@ -2199,7 +2189,6 @@ void GM_vGetRecordHolderName(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 0) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s", gSession.recA[pArgs[1].i][pArgs[2].i].szName);
     } else {
-        // EA bug: passes the whole record to "%s", not its name
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aCourseRecord[Game_GetCourse()].aRecord[pArgs[1].i][pArgs[2].i]);
     }
@@ -3103,7 +3092,7 @@ s32 GM_GetNumHolesRemainingInRound(void) {
 void OnlineGolf_OnEndOfGame(int a, int b) {
 }
 
-// Whether this is an online game: always 0, the GameCube build has no online play. When set, its
+// Whether this is an online game: always 0, this build has no online play. When set, its
 // callers skip the mid-hole flyby, keep the pad from advancing the post-shot HUD, fix the ball
 // simulation's time budget and stop the demo timer.
 u8 OnlineGolf_bIsOnlineGame(void) {

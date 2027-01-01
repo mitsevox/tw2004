@@ -1,11 +1,10 @@
-// GoShaderObject_Grass_Gc.c (our name, after TW06's goshaderobject_grass_xbox.c and its _Gc
-// siblings): the grass shader object, one row of the shader object table. Builds the shells of
-// grass over the hole's terrain into a vertex buffer (the GrassPacket calls) and draws them through
-// GX. Shader type 17: GoGrass.c builds one object per visible grid cell from the cell's file
-// record (SD_vShaderObject_Grass_Static_Init: two shell sets, along x and along z, ten rows each,
-// each with a forward and a reverse vertex run), and before each draw passes the cell's position
-// and which set and run to draw (SD_vShaderObject_Grass_Type_SetParameters). Each time the grass is
-// drawn GrassRender_vBuildAndUploadOneTimeData hands over the shared parameters
+// GoShaderObject_Grass_Gc.c: the grass shader object, one row of the shader object table. Builds
+// the shells of grass over the hole's terrain into a vertex buffer (the GrassPacket calls) and
+// draws them through GX. Shader type 17: GoGrass.c builds one object per visible grid cell from the
+// cell's file record (SD_vShaderObject_Grass_Static_Init: two shell sets, along x and along z, ten
+// rows each, each with a forward and a reverse vertex run), and before each draw passes the cell's
+// position and which set and run to draw (SD_vShaderObject_Grass_Type_SetParameters). Each time the
+// grass is drawn GrassRender_vBuildAndUploadOneTimeData hands over the shared parameters
 // (SD_vSetGrassParamsOnce): the top texture's mapping, the fade, the row offsets and the sway.
 
 #include "grassshader.h"
@@ -14,7 +13,6 @@
 #include "ball.h"
 #include "charstate.h"
 
-// .bss in reverse address order (CodeWarrior lays it out last-defined-first)
 // The type's data (its record pool, parameters and the packet builder's state), then the
 // parameters SD_vSetGrassParamsOnce keeps for SD_vShaderObject_Grass_Static_Render.
 SD_SShaderTypeData_Grass_Static SD_gGrassTypeData;
@@ -123,7 +121,6 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
     SD_gpGrassTypeData->f370 = pDesc->f14;
     GrassPacket_vSetBuffer(pDesc->pVerts, pDesc->nVerts);
     for (nSet = 0; nSet < 2; nSet++) {
-        // port: the tile's offsets were made into 32-bit addresses on load
         // the tile's data: a bit count, then (word-aligned) the bits, then the rows
         pRows = (u16*)pDesc->pTile->au10[nSet];
         nBits = *pRows++;
@@ -436,7 +433,6 @@ void SD_vShaderObject_Grass_Static_Close(SD_SShaderObject_Static* pObject) {
 // (the sway step along x and z) with 1/16 and 16 beside them, which nothing reads.
 void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8, f32 (*b2)[4],
                             f32 (*a16)[4], f32 fA, f32 fB) {
-    // port: pUnused0 and pUnused1 are passed by the only caller and never read
     int i;
     for (i = 0; i < 2; i++) {
         LLMath_CopyVec(a2[i], SD_gafGrassTexGen[i]);
@@ -566,18 +562,17 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
     }
 }
 
-// The GX primitive's end, the SDK's GXEnd inline compiled out of line: nothing to do.
+// The GX primitive's end: nothing to do.
 void GrassShader_GXEnd(void) {
 }
 
-// The SDK's GXTexCoord2f32 inline compiled out of line: a texture coordinate (s, t) to the graphics
-// FIFO.
+// A texture coordinate (s, t) to the graphics FIFO.
 void GrassShader_GXTexCoord2f32(f32 fS, f32 fT) {
     *(f32*)0xCC008000 = fS;
     *(f32*)0xCC008000 = fT;
 }
 
-// The SDK's GXColor4u8 inline compiled out of line: a colour (r, g, b, a) to the graphics FIFO.
+// A colour (r, g, b, a) to the graphics FIFO.
 void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA) {
     *(volatile u8*)0xCC008000 = nR;
     *(volatile u8*)0xCC008000 = nG;
@@ -585,7 +580,7 @@ void GrassShader_GXColor4u8(s32 nR, s32 nG, s32 nB, s32 nA) {
     *(volatile u8*)0xCC008000 = nA;
 }
 
-// The SDK's GXPosition3f32 inline compiled out of line: a position (x, y, z) to the graphics FIFO.
+// A position (x, y, z) to the graphics FIFO.
 void GrassShader_GXPosition3f32(f32 fX, f32 fY, f32 fZ) {
     *(f32*)0xCC008000 = fX;
     *(f32*)0xCC008000 = fY;

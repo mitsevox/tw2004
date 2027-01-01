@@ -1,9 +1,8 @@
-// GoComicCam.c (EA's name, from its asserts; also in EA's 2002 source tree; TW07 has the same 15
-// ComicCam_* functions in the same order): the comic-book camera, a special swing camera that shows
-// the shot in panels on screen, one after another (the state at gpComicCam, comiccam.h). The golf
-// cameras' 3-screen camera (mode 20: GolfCamera_Init3ScreenCamera, GolfCamera_Process3ScreenCamera)
-// starts and runs it. Layout 0 (EA's 3-screen mode) is three panels side by side, layout 1 (the
-// 9-screen rapid mode) a 3x3 grid filled in a random order.
+// GoComicCam.c: the comic-book camera, a special swing camera that shows the shot in panels on
+// screen, one after another (the state at gpComicCam, comiccam.h). The golf cameras' 3-screen
+// camera (mode 20: GolfCamera_Init3ScreenCamera, GolfCamera_Process3ScreenCamera) starts and runs
+// it. Layout 0 (the 3-screen mode) is three panels side by side, layout 1 (the 9-screen rapid mode)
+// a 3x3 grid filled in a random order.
 
 #include "golfer.h"
 #include "comiccam.h"
@@ -50,7 +49,6 @@ void ComicCam_StartComicCam(int nKind, View* pView, int nPlayer) {
     for (i = 0; i < 10; i++) {
         gpComicCam->a24[i] = gpComicCam->a4C[i] = -1.0f;
     }
-    // EA bug: nShot is left unset for any other nKind (GoGolfCam.c only passes 0 and 1).
     switch (nKind) {
     case 0:
         ComicCam_Init3ScreenMode();
@@ -226,8 +224,7 @@ u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
     }
 }
 
-// Empty in this build (TW07's is empty too); ComicCam_UpdateComicCam calls it each frame for the
-// current panel.
+// Empty in this build; ComicCam_UpdateComicCam calls it each frame for the current panel.
 void ComicCam_PerformTransition(ComicPanel* pPanel, View* pView, f32 fFrameTime) {
 }
 
@@ -433,8 +430,8 @@ static u8 ComicCam_IsComicCamOver(VM_SViewport* pRect, int nPlayer) {
     }
 }
 
-// Is the comic camera moving on to its next panel (bScreenFrozen)? EA calls that the frozen screen:
-// GolfCamera_bIs3ScreenFreezeOn asks.
+// Is the comic camera moving on to its next panel (bScreenFrozen)? GolfCamera_bIs3ScreenFreezeOn
+// asks.
 u8 ComicCam_IsScreenFrozen(void) {
     return gpComicCam->bScreenFrozen;
 }

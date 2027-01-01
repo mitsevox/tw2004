@@ -1,4 +1,4 @@
-// GameMode26.c (our name; no EA name found): game mode 26, a two-player long-drive race and the
+// GameMode26.c: game mode 26, a two-player long-drive race and the
 // near twin of GameMode22.c's contest. Always split screen (GM_SetSplitScreenForMode), with both
 // players' shot lengths shown and nobody holding the honor (GameMode26_GetHonors). Every drive is
 // scored the way GameMode22_ScoreShot scores it (a fair drive's length, 20% more on surface 0x9B,
@@ -8,8 +8,7 @@
 // out. GM_SetModeType sets it up with GameMode26_Init, the menus start it with
 // GameMode26_StartEvent. There is no prize: the win goes to the EA SPORTS Bio. The file also holds
 // GameMode26_StartComment (the long-drive commentary that GameMode22.c uses too) and
-// GameMode26_BallBounceSound (Gaud_BallBounce, both modes). The file ends where CharSliders.c
-// begins (CharSlider_Free, the slider code char.c calls).
+// GameMode26_BallBounceSound (Gaud_BallBounce, both modes).
 
 #include "engine.h"
 #include "golfer.h"
@@ -25,7 +24,6 @@ s32 gGameMode26LengthCheckFrames = 15;
 s32 gGameMode26LastLength[2] = {0, 0};
 s32 gGameMode26LengthSoundOn[2] = {0, 0};
 
-// .sbss in reverse address order (CodeWarrior lays it out backwards)
 u8  gGameMode26Reached1200[5];
 u8  gGameMode26Reached800[5];
 u8  gGameMode26Reached400[5];
@@ -74,7 +72,6 @@ void GameMode26_Init(void) {
     gpGame->pfnEndGame = GameMode26_EndGame;
     gpGame->pfnUpdate = GameMode26_UpdateFrame;
     gpGame->pfnPreShotInit = GameMode26_StartSwing;
-    // port: its parameter is PlayerNumber_t, pfnCheckShotAwards's int
     gpGame->pfnCheckShotAwards = (void (*)(int))GameMode26_ScoreShot;
     gpGame->pfnLoadHole = GameMode26_HoleStart;
     gpGame->pfnRestartHole = GameMode26_RestartHole;
@@ -142,9 +139,9 @@ void GameMode26_EndGame(void) {
 // Each frame (pfnUpdate). Every 16 frames, for both players: the shot length
 // (GameAnalysis_GetCurrentBallFlightDistance) sent as message 0x4D with the player; while it is
 // nonzero and still changing a long-drive UI sound plays (script 0, track 1; started once per
-// player; EA also passes a loop flag and the player's side, which Gaud_LongDriveUi_Play ignores),
-// and it stops once the length stops changing. Once somebody has won (gGameMode26Winner not 5) the
-// winner countdown runs down. On the first frame the mode's intro comment (line 0) is said.
+// player), and it stops once the length stops changing. Once somebody has won (gGameMode26Winner
+// not 5) the winner countdown runs down. On the first frame the mode's intro comment (line 0) is
+// said.
 void GameMode26_UpdateFrame(void) {
     s32 i;
     s32 nLength;
@@ -155,12 +152,10 @@ void GameMode26_UpdateFrame(void) {
             GameMsg_Send2Ints(0x4D, i, nLength);
             if (nLength != 0 && nLength != *(s32*)((u8*)gGameMode26LastLength + i * sizeof(s32))) {
                 if (*(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) == 0) {
-                    // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
                     ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 1, 0, 1, (i != 0) ? 1 : -1);
                     *(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) = 1;
                 }
             } else if (*(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) != 0) {
-                // port: EA passes an argument Gaud_LongDriveUi_Stop ignores
                 ((void (*)(s32, int, int))Gaud_LongDriveUi_Stop)(0, 1, 0);
                 *(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) = 0;
             }
@@ -355,10 +350,8 @@ void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         break;
     case 4:
         if (Game_GetCurHoleNum() == 4) {
-            // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
             ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 2, 0, 0);
         } else {
-            // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
             ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 1, 0, 0);
         }
         ADD_MSG(0x1E);
@@ -416,20 +409,16 @@ void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
     pPlayer->nDriveScore = (nTotal <= 0) ? 0 : nTotal;     // never below zero
     GUI_UpdateLongDriveScore(nPlayer, gPlayers[nPlayer].nDriveScore, nLength, nKind, 0, 0, nPoints, 0.0f);
 
-    // A track the first time the score reaches 1200, 800 and 400 (EA also passes the player's
-    // side, 1 or -1, which Gaud_LongDriveUi_Play ignores).
+    // A track the first time the score reaches 1200, 800 and 400.
     if (!gGameMode26Reached1200[nPlayer] && gPlayers[nPlayer].nDriveScore >= 1200) {
-        // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
         ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 2, 0, (nPlayer != 0) ? 1 : -1);
         gGameMode26Reached1200[nPlayer] = 1;
     }
     if (!gGameMode26Reached800[nPlayer] && gPlayers[nPlayer].nDriveScore >= 800) {
-        // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
         ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 3, 0, (nPlayer != 0) ? 1 : -1);
         gGameMode26Reached800[nPlayer] = 1;
     }
     if (!gGameMode26Reached400[nPlayer] && gPlayers[nPlayer].nDriveScore >= 400) {
-        // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
         ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 4, 0, (nPlayer != 0) ? 1 : -1);
         gGameMode26Reached400[nPlayer] = 1;
     }
@@ -445,7 +434,6 @@ void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
             GameMsg_Send2Ints(0x4C, nLength, nPlayer);
-            // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
             ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 0, 0, 0);
         }
     }
@@ -546,7 +534,7 @@ u8 GameMode26_IsShowingWinner(void) {
 }
 
 // Called by event.c's handler of event 10 (EVENT_HitBall, nArg 1) in every mode: in split screen it
-// sets gGameMode26SplitScreenShot, which nothing in the binary reads. nPlayer is not read.
+// sets gGameMode26SplitScreenShot, which nothing reads. nPlayer is not read.
 void GameMode26_NoteSplitScreenShot(int nPlayer) {
     if (gSession.nSplitScreen) {
         gGameMode26SplitScreenShot = 1;
@@ -559,7 +547,6 @@ void GameMode26_BallBounceSound(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
     if (pPlayer->ball.nSurface == 155) {
-        // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
         ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 0, 0, 0);
     }
 }

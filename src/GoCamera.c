@@ -1,10 +1,6 @@
-// GoCamera.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): a render
-// context's lens (TW07's CA_SCamera, here CamLens): its projection (perspective or flat), near and
-// far clip, field of view, and where it stands and what it looks at, as a camera-to-world matrix
+// GoCamera.c: a render context's lens (CamLens): its projection (perspective or flat), near and far
+// clip, field of view, and where it stands and what it looks at, as a camera-to-world matrix
 // (mViewToWorld) and its inverse (mWorldToView), optionally with the world scaled around a point.
-// TW07's GoCamera.c has its empty CA_vInitOnce and CA_vCloseOnce and the first six named functions
-// after them in this order; the setters after them are GameCube copies of GoCamera.h's
-// inlines, and Camera_Subtract3 / Camera_Invert3 paired-single copies of LLMath's.
 
 #include "camera.h"
 
@@ -53,8 +49,7 @@ static void GoCamera_StrippedFn(CamLens* pLens) {
 }
 
 // Stands the lens at pPos looking at pTarget, level (its x axis flat) unless it looks almost
-// straight up or down, where it keeps the old x axis. A target closer than 0.1 keeps the old aim
-// (TW07 passes that 0.1 as a threshold parameter).
+// straight up or down, where it keeps the old x axis. A target closer than 0.1 keeps the old aim.
 void Camera_SetCameraPositionAndTarget(CamLens* pLens, f32* pPos, f32* pTarget) {
     f32 vDir[4];
 
@@ -213,7 +208,6 @@ void CA_vSetCameraProjectionMode(CamLens* pLens, s32 nType) {
 }
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
 asm void Camera_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -226,17 +220,8 @@ asm void Camera_Subtract3(register f32* pA, register f32* pB, register f32* pOut
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Camera_Subtract3(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // 1 / a into out, each of the three floats (ps_res: the hardware's reciprocal estimate)
-#ifdef __MWERKS__
 asm void Camera_Invert3(register f32* pA, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -247,12 +232,3 @@ asm void Camera_Invert3(register f32* pA, register f32* pOut) {
     psq_st f1, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles; ps_res is an estimate
-//       good to about 1/4096, this is the exact reciprocal.
-void Camera_Invert3(f32* pA, f32* pOut) {
-    pOut[0] = 1.0f / pA[0];
-    pOut[1] = 1.0f / pA[1];
-    pOut[2] = 1.0f / pA[2];
-}
-#endif

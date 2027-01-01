@@ -1,7 +1,6 @@
-// GameUI.c (EA's name: the GUI_ functions it shares with TW07's GameUI.c come in the same order):
-// the in-game HUD, after GameRound.c - showing and hiding each view's HUD, the pause menu,
-// post-shot messages, the twelve message queues, the end-of-hole and end-of-round scorecards, and
-// the flags that say one of them is up.
+// GameUI.c: the in-game HUD - showing and hiding each view's HUD, the pause menu, post-shot
+// messages, the twelve message queues, the end-of-hole and end-of-round scorecards, and the flags
+// that say one of them is up.
 
 #include "golfer.h"
 #include "game.h"
@@ -13,8 +12,7 @@ void  fn_8006A8B0(void);
 
 void  GUI_UpdateAllUIData(void);
 
-// GameUI.c's data (declared in game.h), defined last address first: CodeWarrior lays each section
-// out in reverse order of definition.
+// The display queues' items (GUI_QueueMessage).
 UIQueueItem lbl_802030BC[UI_QUEUE_LEN];
 UIQueueItem lbl_80203044[UI_QUEUE_LEN];
 UIQueueItem lbl_80202FCC[UI_QUEUE_LEN];
@@ -27,7 +25,7 @@ UIQueueItem lbl_80202CFC[UI_QUEUE_LEN];
 UIQueueItem lbl_80202C84[UI_QUEUE_LEN];
 UIQueueItem lbl_80202C0C[UI_QUEUE_LEN];
 UIQueueItem lbl_80202B94[UI_QUEUE_LEN];
-u8          lbl_80202B88[9];    // only GameMessages.c uses it, but it lies in this file's .bss
+u8          lbl_80202B88[9];    // only GameMessages.c uses it
 
 char lbl_80281640[8] = "";      // an empty string sent with message 0x53
 
@@ -204,8 +202,7 @@ u8 GUI_UIVisible(int nPlayer) {
     return lbl_802822D9;
 }
 
-// Refreshes every HUD readout (five updates; TW07 inlines the course, golfer, lie, shot and wind
-// ones here); the show functions call it before a HUD comes up.
+// Refreshes every HUD readout; the show functions call it before a HUD comes up.
 void GUI_UpdateAllUIData(void) {
     GUI_UpdateUIData4();
     GUI_UpdateUIData6();
@@ -316,7 +313,7 @@ u8 GUI_IsPauseMenuOpen(void) {
     return lbl_802822DF;
 }
 
-// Shows a post-shot message on the HUD (TW07: type, yardage, player): UI message 5 with the message
+// Shows a post-shot message on the HUD: UI message 5 with the message
 // type nMsg, the float f (a distance, strokes over par) and the player counted from 1, and a
 // post-shot display flagged as requested (GUI_IsPostShotUIAnimating). Nothing in mode 11 (the
 // lessons).
@@ -341,8 +338,7 @@ void GUI_AdvancePostShotUI(int nPlayer) {
     GUI_HideAllHelpTips();
 }
 
-// Hides the HUD's button prompts: mulligan (message 29), replay (46) and tap-in (47); TW07 inlines
-// GUI_ToggleMulligan, GUI_ToggleReplay and GUI_ToggleTapin here.
+// Hides the HUD's button prompts: mulligan (message 29), replay (46) and tap-in (47).
 void GUI_HideAllHelpTips(void) {
     GUI_ToggleMulligan(0);
     GUI_ToggleReplay(0);
@@ -393,9 +389,9 @@ u8 GUI_IsPausedOrPostShotUIAnimating(int nPlayer) {
     return b;
 }
 
-// Adds an item (three values a, b, c) to display queue nQueue, 0..11 (TW07:
-// GUI_QueUIMessageMessage). Queue 5 skips an item whose a is already queued; no queue checks for
-// room (UI_QUEUE_LEN items each). GUI_CheckMessageQue shows the items, newest first.
+// Adds an item (three values a, b, c) to display queue nQueue, 0..11. Queue 5 skips an item whose a
+// is already queued; no queue checks for room (UI_QUEUE_LEN items each). GUI_CheckMessageQue shows
+// the items, newest first.
 void GUI_QueueMessage(u32 nQueue, int a, int b, int c) {
     int i;
     switch (nQueue) {
@@ -468,9 +464,9 @@ u8 GUI_GetUIMessageQued(void) {
 // lbl_802822BC is set). With no screen slot up, queued items only raise message 16, and the pending
 // message and the deferred scorecards and messages go up one at a time. With a slot up, the newest
 // item of the first non-empty queue, taken in the order 0, 2, 1, 3, 4, 6..11 (queue 5 never), goes
-// to that queue's handler. Two copy-and-paste slips in the original are kept (marked inside): queue
-// 4 reads its item's second and third values with queue 3's count (always 0 there, so from the
-// entry before the queue), and queue 8 reads its third value from one entry past the item.
+// to that queue's handler. Queue 4 reads its item's second and third values with queue 3's count
+// (always 0 there, so from the entry before the queue), and queue 8 reads its third value from one
+// entry past the item.
 u8 GUI_CheckMessageQue(void) {
     u8 bBusy = 0;
     if (lbl_802822BC) {
@@ -542,7 +538,6 @@ u8 GUI_CheckMessageQue(void) {
         bBusy = 1;
         lbl_802822AC--;
     } else if (lbl_802822A8 != 0) {
-        // EA bug: n4 and n8 are taken at queue 3's count (lbl_802822AC), not this queue's
         GUI_ShowGolferUnlockMessage(lbl_80202EDC[lbl_802822A8 - 1].n0, lbl_80202EDC[lbl_802822AC - 1].n4,
                     lbl_80202EDC[lbl_802822AC - 1].n8);
         bBusy = 1;
@@ -558,7 +553,6 @@ u8 GUI_CheckMessageQue(void) {
         bBusy = 1;
         lbl_80282298--;
     } else if (lbl_80282294 != 0) {
-        // EA bug: n8 is taken one item past the newest (no - 1)
         GUI_ShowQueue8Message(lbl_80202CFC[lbl_80282294 - 1].n0, lbl_80202CFC[lbl_80282294 - 1].n4,
                     lbl_80202CFC[lbl_80282294].n8);
         bBusy = 1;

@@ -40,6 +40,13 @@ The code does this, and the effect can happen in play.
 | EASportsBio.c fn_80124C10 | fn_8012E820 stores the days of play time as a u16 into the u32 nDays, so they land in its high half: once the time reaches a day, the EA Sports Bio's summary (hint 0xB1) and a game's details (hint 0xB2) get the days times 65536 |
 | FE_MessageTable.c GM_vSaveCreatedPlayerToSlot (menu message 181) | the course records' rename uses k, still 5 from the loop before, in place of a loop over the five places: each check reads the entry after a kind's five (the next kind's best; after the last kind, the next course's first, or the all-time records' first), so a renamed player's other course records keep the old name |
 | Earnings.c GM_Earnings_CheckEagleEveryPar5 | with bPreview the table of par 5s has no case for course 10 (items 27 to 30), so the eagle that completes the set is not predicted when it is made there |
+| GameMode11.c Lessons_PlaceBall | `gLessonNum != 1 \|\| gLessonNum != 8 \|\| ...` is always true (&& was surely meant): the ball is dropped (Physics_DropBall) in every lesson, the four tested ones (1, 8, 9 and 11) too |
+| GameMode11.c Lessons_JudgeShot | the cases go 1 to 5 and 7 to 11 with an 80 where 6 should be: lesson 6's try is never judged, so every try passes |
+| GameMode8.c SpeedGolfMatch_EndHole | when player 1 wins a hole, the mark goes in player 0's nModePoints: in-game messages 24 and 182 give the hole to player 0 (nHolesWon, which decides the match, is right) |
+| GameMode8.c SpeedGolf_GroundDistance | subtracts pB from itself and never reads pA, so every distance is 0: mode 7's events 17 to 20 (a long holed putt or shot, a long shot stopping by the pin) are never given |
+| GameMode_Skins.c GameModeSkins_EndGame | a ladder event played as Skins and lost still calls GameMode4_WinEvent (LadderedMode.c), which marks the event's award and unlocks its golfer and reward; only the base prize is left out. GameMode4_EndGame calls it only on a win |
+| GameUI.c GUI_CheckMessageQue, queue 4 | the item's second and third values are read at queue 3's count, which is 0 there, so from the entry before the queue (queue 5's last, 0 unless ten items were queued): the golfer-unlocked message (27) gets profile 0 whichever profile unlocked the golfer |
+| GoBreakLine.c BreakLine_Render | `(gSession.nSplitScreen && anVerts + 2) >= 450` compares a truth value with 450: in split screen the line is never stopped at its length, and a long enough roll writes past the view's BREAKLINE_VERTS vertices |
 
 Possible
 --------
@@ -163,6 +170,12 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | FE_MessageTable.c GM_vBonusTrophyBallsWon (menu message 723) | the loop counts 39 awards from 23 on, but aAward ends at 38: entries 39 to 61 are the first 92 bytes of aReplay[0], and each fourth byte that is 1 adds to the count | whether a saved replay (its seed and the start of its Player) has a 1 in any of those bytes |
 | FE_MessageTable.c GM_vRotatePoint2D (menu message 219) | only the 2 x 2 rotation of the 4 x 4 matrix is set, the rest is left unset | nothing in play unless the unset part holds a NaN or infinity: the vector's z and w are 0 |
 | FEgolferanim.c FE_vUpdateGolferAll | with no character on the shown golfer, fEnd, fTime, f180 and fStart are read unset: the display's alpha, b82 and, with b91 set, the step to the next golfer depend on what they hold | whether the menus run a frame with no character loaded on the shown golfer |
+| GoBreakLine.c BreakLine_Render | the ball's step is normalised when `vDir[0] != 0 \|\| vDir[1] != 0`, but vDir[1] has just been cleared (vDir[2] was surely meant): a step with no x is left at its own length, and acosf of it turns that pair of vertices the wrong way | whether a putt ever rolls with exactly the same x for a step |
+| GameUI.c GUI_CheckMessageQue, queue 8 | the third value is read one item past the newest | nothing in play: no call queues to queue 8 |
+| GameMode8.c SpeedGolf_HoleOverUpdate | when the other player is not in state 26 and their ball is at rest, both are marked finished, but GM_EndOfGolferTurn runs a second time for nPlayer and never for the other | intent only (the second call ends the hole whichever player it is given) |
+| GameUICommands.c GM_vGetRecordHolderName | a course record is passed to "%s" whole, not its szName: the string starts at the record's nValue, whose first byte is 0 for any value from 0 to 0xFFFFFF, so the name comes out empty | the disc's UI script (whether it asks message 128 for a course record) |
+| GameModeDriverRTE.c GameModeDriverRTE_GetEventByDate | the year less 2003 indexes aDate[10] untested (GameModeDriverRTE_GetNextEvent tests it): a date outside 2003..2012 is compared with the fields beside aDate, so a wrong event could be found | whether the calendar runs with the console's clock outside those years, and the 'RTEc' data |
+| GoGreenGrid.c GR_PlayerIsTargetingGreen | only the first of the four class tests checks for no surface (-1); the others read gSurfaceTypes[-1].nClass | nothing in play: the word read there is 0, none of the classes tested |
 
 Checked and not bugs
 --------------------
