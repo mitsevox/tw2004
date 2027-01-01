@@ -1076,7 +1076,7 @@ void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks) {
     }
 }
 
-// Runs the queued events, then sends event uEvent to every screen.
+// Runs the queued events, then sends event -10 to every screen, with uEvent as its Channel.
 void UISIdleProcess(UISInfoT* pInfo, u32 uEvent) {
     s32 idxScreen;
     s32 numScreens;

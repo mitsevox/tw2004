@@ -181,13 +181,13 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
             fSize = MIN(fSize, pShape->fMaxSize);
             fRed = MAX(pShape->vColorRate[0] * t + pShape->vStartColor[0], pShape->vMinColor[0]);
             nRed = Particle_GetColorByte((fRed < pShape->vMinColor[0]) ? pShape->vMinColor[0]
-                                       : (fRed > pShape->vMaxColor[0]) ? pShape->vMaxColor[0] : fRed);
+                                         : (fRed > pShape->vMaxColor[0]) ? pShape->vMaxColor[0] : fRed);
             fGreen = MAX(pShape->vColorRate[1] * t + pShape->vStartColor[1], pShape->vMinColor[1]);
             nGreen = Particle_GetColorByte((fGreen < pShape->vMinColor[1]) ? pShape->vMinColor[1]
-                                       : (fGreen > pShape->vMaxColor[1]) ? pShape->vMaxColor[1] : fGreen);
+                                         : (fGreen > pShape->vMaxColor[1]) ? pShape->vMaxColor[1] : fGreen);
             fBlue = MAX(pShape->vColorRate[2] * t + pShape->vStartColor[2], pShape->vMinColor[2]);
             nBlue = Particle_GetColorByte((fBlue < pShape->vMinColor[2]) ? pShape->vMinColor[2]
-                                       : (fBlue > pShape->vMaxColor[2]) ? pShape->vMaxColor[2] : fBlue);
+                                         : (fBlue > pShape->vMaxColor[2]) ? pShape->vMaxColor[2] : fBlue);
             fAlpha = MAX(pShape->vColorRate[3] * t + pShape->vStartColor[3], pShape->vMinColor[3]);
             uAlpha = 128.0f * ((fAlpha < pShape->vMinColor[3]) ? pShape->vMinColor[3]
                                : (fAlpha > pShape->vMaxColor[3]) ? pShape->vMaxColor[3] : fAlpha);
