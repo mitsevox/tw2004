@@ -247,7 +247,7 @@ typedef struct CourseMoneyTracking {
     s32  pinModMoneyThisCourse; // 0x2C  what the multiplier for the hole's pin set added
     s32  nTee;                  // 0x30  what the tee multiplier added
     s32  nTourCard;             // 0x34  what the TOUR card level added
-    s32  sideGamesMoneyThisCourse; // 0x38  hole contests won (GameHoleContests.c)
+    s32  sideGamesMoneyThisCourse; // 0x38  the hole contests' prizes (GameHoleContests.c)
     s32  wagerMoneyThisCourse;  // 0x3C  what GM_Earnings_AwardDoubleMoney paid
 } CourseMoneyTracking;
 

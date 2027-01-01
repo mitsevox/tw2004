@@ -186,7 +186,9 @@ The fixes that come up most often. Each points to its full entry below.
   100.
 - **[verified] A count-down fill `n = count; i = 0; while (n-- > 0) a[i++] = v;` gives
   `cmpwi n,0; ble; srwi. n,3; mtctr ... andi. 7`.** A `for (i = 0; i < n; i++)` gives `cmpwi n,8; subi`
-  (49%); plain `while (n--)` gives `beq`. GameHoleContests HoleContest_InitForHole.
+  (49%); plain `while (n--)` gives `beq`. Over players, try a plain
+  `for (i = 0; i < gNumPlayersSetUp; i++)` with `PlayerNumber_t i` first: it gives the count-down's code too
+  (GameHoleContests HoleContest_InitForHole).
 - **[verified] A loop over a global table with a dead `li r7,0; cmpwi r7,13; bge` before the unrolled body
   wants an `s32` counter.** Glows fn_80098740: `int i` 77.4, `s32 i` 100.
 - **[verified] `if (n > 0) do {...} while (--n > 0);`** gives `mr. rN; ble ... subic. rN; bgt` (char
@@ -401,8 +403,9 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Two calls multiplied: the right-hand one runs first** (`f(a) * f(b)`; Skeleton SKEL_ItterateIKChain,
   GoRenderCtx RenderState_SetViewport). `f = call(); f *= c;` puts the call result first in `fmuls`; `call() * c` puts
   the constant first (GoCamCont CameraController_LagSideVector, TexAnimManager TexAnim_Update).
-- **[verified] A global read twice with no store in between** (once for a test, again for a call): write
-  the second read as `*(volatile T*)&gGlobal` at that one use (GameHoleContests HoleContest_GetWinnerShotKind 95.3 -> 100).
+- **[verified] A global read twice with no store in between** (once as a player index, again for a call):
+  the global and the callee's parameter are both EA's enum `PlayerNumber_t`; either one as `int` or `s32`
+  gives one read (GameHoleContests HoleContest_GetWinnerShotKind, exact with no `*(volatile T*)&gGlobal`).
 - **[verified] `a[i] = a[i] + base` with value and offset in each other's registers:** three statements
   through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_StreamLoadFonts).
 
@@ -526,7 +529,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A list walked with a signed index gets folded into one walking pointer; EA's code keeps the
   list start and a byte offset apart.** The cast in the index, `list[(u32)i]`, brings EA's form back;
   declaring the variable `u32` does not (GoTerrain Ter_DrawPatchPass 96.27 -> 100, Ter_DrawFarClipPatches 89.62 -> 100;
-  also GameHoleContests).
+  a `PlayerNumber_t` index does it with no cast in GameHoleContests HoleContest_RankResults).
 - **[verified] Write index loops, not pointer walks**: EA's pointer registers come from CodeWarrior
   strength-reducing `p[i]`. LLFont FO_WordWrapString 7 -> 0 (`pLine[n]` instead of a `pCut` walk),
   LLDynTex DynTex_RecolorTexture 123 -> 105 (`pIndices[i]`).
