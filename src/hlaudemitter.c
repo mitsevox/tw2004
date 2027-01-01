@@ -225,7 +225,7 @@ static void PreprocessControllers(TEmitInst* pSource, u32* auParams, u16 uChange
         if (uChanged & uBit) {
             pTrack = pSource->apTracks[i];
             if (pTrack == NULL) {
-                pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[i], i, 1.0f);
+                pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[i], 1.0f, i);
                 if (pTrack == NULL) return;
             }
             if (pTrack->pTmpl->uFlags & TRACK_STREAMED) {
@@ -258,7 +258,7 @@ void Emi_SetTrackVariation(u8 nEntry, u8 nTrack, u8 nVariation) {
     pTmpl = &pSource->pSound->aTracks[nTrack];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, pTmpl, nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, pTmpl, 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     Trk_SelectVariation(pTrack, nVariation);
@@ -273,7 +273,7 @@ void Emi_SetTrackVarRange(u8 nEntry, u8 nTrack, u8 nVarSet) {
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     Trk_SetVariationRange(pTrack, nVarSet);
@@ -294,7 +294,7 @@ void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, EAudStepMode mode) {
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     Trk_Step(pTrack, nEvent, mode);
@@ -309,7 +309,7 @@ void Emi_SetTrackAttenuation(u8 nEntry, u8 nTrack, f32 fVolume) {
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     pTrack->fVolume = fVolume;
@@ -324,7 +324,7 @@ void Emi_SetTrackPitchFactor(u8 nEntry, u8 nTrack, f32 fPitch) {
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     pTrack->fPitch = fPitch;

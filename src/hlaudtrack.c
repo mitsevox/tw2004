@@ -1,509 +1,479 @@
-// hlaudtrack.c: the sound engine's tracks ("perfs"). A pool of 32 tracks, each playing one track of a
-// sound source's sound, either sequenced (hlaudtrackseq.c) or streamed from disc (hlaudtrackstm.c):
-// allocated, started, ticked and rendered once a frame (Trk_Cycle), stopped and freed. The tracks of
-// placed (3D) sources sit in a list sorted on their distance attenuation, so the quietest can be
-// stolen when the pool runs out.
+// hlaudtrack.c: the sound engine's tracks ("perfs"), each playing one track of a sound source's sound,
+// sequenced (hlaudtrackseq.c) or streamed from disc (hlaudtrackstm.c). Once a frame each is run and its
+// voices are set to its volume, pan and pitch. When all 32 are in use the quietest placed one is stolen.
 
 #include "core/audtrack.h"
 
-TListDbl gTrkPerfLists[2];             // the tracks in use: [0] in start order, [1] placed ones
-                                        // sorted on fDistAttn, loudest first (InsertSortWorldPerf)
+TListDbl gTrkPerfLists[PERFLIST_NUM];   // the tracks in use
 
-TPerf* gTrkPerfs;                    // the 32 tracks (Trk_InitModule)
+TPerf* gpTrkPerfs;                      // the TRK_NUM_PERFS tracks
 TPool gTrkPerfPool;                     // the free ones
 
-static void Trk_Start(TPerf* pTrack);
-static void Trk_Stop(TPerf* pTrack);
-static u8 Trk_Tick(TPerf* pTrack);
-static void Trk_Render(TPerf* pTrack);
-static void Seq_SelectVariation(TPerf* pTrack, u8 n);
-static u8 Mas_IsChanMuted(u8 nCurve);
+static void Trk_Start(TPerf* pperf);
+static void Trk_Stop(TPerf* pperf);
+static u8 Trk_Tick(TPerf* pperf);
+static void Trk_Render(TPerf* pperf);
+static void Seq_SelectVariation(TPerf* pperf, u8 var);
+static u8 Mas_IsChanMuted(u8 chan);
 
-// Sets a placed track's voices: volume, pan and doppler pitch from the sound's place.
-static void TrkRender3D(TEmitInst* pSource, TPerf* pTrack, f32 fVolume) {
-    TVocMod params;
-    TVoice** ppVoice;
-    TVoice** ppEnd;
-    TVoice* pVoice;
-    f32 fPitch;
+// Sets a placed track's voices: attn and its distance give the volume, the sound's place the pans, and
+// the doppler pitch goes into the pitch.
+static void TrkRender3D(TEmitInst* pemit, TPerf* pperf, f32 attn) {
+    TVocMod vocmod;
+    TVoice** ppv;
+    TVoice** ppvend;
+    TVoice* pv;
+    f32 pitch;
 
-    ppVoice = pTrack->apVoices;
-    ppEnd = &pTrack->apVoices[pTrack->pTmpl->nChannels];
-    fVolume = audfrac_Mul(pTrack->fDistAttn, fVolume);
-    fPitch = audfrac_Mul(pSource->fPitch, pTrack->fPitch);
-    params.flags.n = 0;
-    params.flags.b.bVolume = 1;
-    params.flags.b.bPitch = 1;
-    params.fPitch = fPitch;
-    for (; ppVoice < ppEnd; ppVoice++) {
-        pVoice = *ppVoice;
-        if (pVoice != NULL) {
-            params.nVolume = audfrac_Mul(fVolume, pVoice->nVolume << 7);
-            params.nPan = 64.0f * pSource->fPan + 64.0f;
-            params.nSPan = 64.0f * pSource->fPanDepth + 64.0f;
-            Voc_Render(pVoice, &params);
+    ppv = pperf->apVoices;
+    ppvend = &pperf->apVoices[pperf->pTmpl->nChannels];
+    attn = audfrac_Mul(pperf->fDistAttn, attn);
+    pitch = audfrac_Mul(pemit->fPitch, pperf->fPitch);
+    vocmod.flags.n = 0;
+    vocmod.flags.b.bVolume = 1;
+    vocmod.flags.b.bPitch = 1;
+    vocmod.fPitch = pitch;
+    for (; ppv < ppvend; ppv++) {
+        pv = *ppv;
+        if (pv != NULL) {
+            vocmod.nVolume = audfrac_Mul(attn, pv->nVolume << 7);
+            vocmod.nPan = 64.0f * pemit->fPan + 64.0f;
+            vocmod.nSPan = 64.0f * pemit->fPanDepth + 64.0f;
+            Voc_Render(pv, &vocmod);
         }
     }
 }
 
-// Sets a track's voices when the sound is not placed: a mono track in the centre, a stereo one's
-// channels left and right in turn.
-static void TrkRenderStereo(TEmitInst* pSource, TPerf* pTrack, f32 fVolume) {
-    TVocMod params;
-    TVoice** ppVoice;
-    TVoice** ppEnd;
-    TVoice* pVoice;
-    u8 bMono;
-    s8 bRight;
+// Sets the voices of a track that is not placed: a single channel in the center, more of them left and
+// right in turn.
+static void TrkRenderStereo(TEmitInst* pemit, TPerf* pperf, f32 attn) {
+    TVocMod vocmod;
+    TVoice** ppv;
+    TVoice** ppvend;
+    TVoice* pv;
+    u8 mono;
+    s8 chan;
     u8 nChannels;
 
-    nChannels = pTrack->pTmpl->nChannels;
-    params.flags.n = 0;
-    ppVoice = pTrack->apVoices;
-    ppEnd = &pTrack->apVoices[nChannels];
-    params.flags.b.bVolume = 1;
-    bRight = 0;
-    bMono = nChannels == 1;
-    params.flags.b.bPitch = 1;
-    params.fPitch = pTrack->fPitch;
-    for (; ppVoice < ppEnd; ppVoice++) {
-        pVoice = *ppVoice;
-        if (pVoice != NULL) {
-            params.nVolume = audfrac_Mul(pVoice->nVolume << 7, fVolume);
-            params.nPan = bMono ? 0x40 : bRight ? 0x7F : 0;
-            params.nSPan = 0x7F;
-            Voc_Render(pVoice, &params);
+    nChannels = pperf->pTmpl->nChannels;
+    vocmod.flags.n = 0;
+    ppv = pperf->apVoices;
+    ppvend = &pperf->apVoices[nChannels];
+    vocmod.flags.b.bVolume = 1;
+    chan = 0;
+    mono = nChannels == 1;
+    vocmod.flags.b.bPitch = 1;
+    vocmod.fPitch = pperf->fPitch;
+    for (; ppv < ppvend; ppv++) {
+        pv = *ppv;
+        if (pv != NULL) {
+            vocmod.nVolume = audfrac_Mul(pv->nVolume << 7, attn);
+            vocmod.nPan = mono ? 0x40 : chan ? 0x7F : 0;
+            vocmod.nSPan = 0x7F;
+            Voc_Render(pv, &vocmod);
         }
-        bRight ^= 1;
+        chan ^= 1;
     }
 }
 
-// Puts a placed (3D) track into the sorted track list, on fDistAttn, its distance attenuation,
-// loudest first: before the first quieter track, else at the end. Trk_AllocPerf steals from the quiet
-// end.
-static void InsertSortWorldPerf(TPerf* pTrack) {
-    TPerf* pAt;
-    TListDbl* pList;
+// Puts a placed track into PERFLIST_WORLD, loudest by distance first: in front of the first quieter
+// track, else at the end.
+static void InsertSortWorldPerf(TPerf* pperf) {
+    TPerf* pperfdest;
+    TListDbl* pperflist;
 
-    pAt = (TPerf*)gTrkPerfLists[1].pHead;
-    pList = &gTrkPerfLists[1];
-    if (pAt == NULL) {
-        UList_PushTail(pList, &pTrack->link);
+    pperfdest = (TPerf*)gTrkPerfLists[PERFLIST_WORLD].pHead;
+    pperflist = &gTrkPerfLists[PERFLIST_WORLD];
+    if (pperfdest == NULL) {
+        UList_PushTail(pperflist, &pperf->link);
     }
-    while (pAt != NULL) {
-        if (pAt->fDistAttn < pTrack->fDistAttn) {
-            UList_InsertAt(pList, &pTrack->link, &pAt->link);
+    while (pperfdest != NULL) {
+        if (pperfdest->fDistAttn < pperf->fDistAttn) {
+            UList_InsertAt(pperflist, &pperf->link, &pperfdest->link);
             return;
         }
-        if (pAt->link.pNext == NULL) {
-            UList_PushTail(pList, &pTrack->link);
+        if (pperfdest->link.pNext == NULL) {
+            UList_PushTail(pperflist, &pperf->link);
             return;
         }
-        pAt = (TPerf*)pAt->link.pNext;
+        pperfdest = (TPerf*)pperfdest->link.pNext;
     }
 }
 
-// Sets the tracks up at start-up (Aud_InitOnce): 32 tracks from the audio memory stack, numbered
-// and idle, their free pool and the two track lists, then the sequencer (Seq_InitModule) and the
-// streamer (Stm_InitModule). Returns 0 when a step fails.
+// The tracks' start-up step: takes them from the sound engine's memory, all free, then sets up the
+// sequencer and the streamer. 0 when a step fails.
 u8 Trk_InitModule(void) {
-    u8 bOk;
-    u8 i;
+    u8 ok;
+    u8 iPerf;
 
-    bOk = 0;
-    gTrkPerfs = AudMem_Alloc(32 * sizeof(TPerf));
-    if (gTrkPerfs != NULL) {
-        Mem_set(gTrkPerfs, 0, 32 * sizeof(TPerf));
-        for (i = 0; i < 32; i++) {
-            gTrkPerfs[i].nIndex = i;
-            gTrkPerfs[i].nState = 0;
+    ok = 0;
+    gpTrkPerfs = AudMem_Alloc(TRK_NUM_PERFS * sizeof(TPerf));
+    if (gpTrkPerfs != NULL) {
+        Mem_set(gpTrkPerfs, 0, TRK_NUM_PERFS * sizeof(TPerf));
+        for (iPerf = 0; iPerf < TRK_NUM_PERFS; iPerf++) {
+            gpTrkPerfs[iPerf].nUnreadIndex = iPerf;
+            gpTrkPerfs[iPerf].nState = PERF_STATE_FREE;
         }
-        UPool_Init(&gTrkPerfPool, gTrkPerfs, 32, sizeof(TPerf));
-        UList_Reset(&gTrkPerfLists[0], 32);
-        UList_Reset(&gTrkPerfLists[1], 32);
-        bOk = Seq_InitModule();
-        if (bOk) {
-            bOk = Stm_InitModule();
+        UPool_Init(&gTrkPerfPool, gpTrkPerfs, TRK_NUM_PERFS, sizeof(TPerf));
+        UList_Reset(&gTrkPerfLists[PERFLIST_PLAIN], TRK_NUM_PERFS);
+        UList_Reset(&gTrkPerfLists[PERFLIST_WORLD], TRK_NUM_PERFS);
+        ok = Seq_InitModule();
+        if (ok) {
+            ok = Stm_InitModule();
         }
     }
-    return bOk;
+    return ok;
 }
 
-// A new sound session (Ses_Init): frees every track in both lists and returns 1. The session
-// numbers are not used.
-u8 Trk_InitSession(u8 nSession, u8 nSubsession) {
-    s32 i;
-    TListDbl* pList;
-    TPerf* pTrack;
+// The tracks' part of starting a sound session: frees every one. Always 1.
+u8 Trk_InitSession(u8 sessID, u8 subsessID) {
+    s32 listID;
+    TListDbl* pperflist;
+    TPerf* pperf;
 
-    i = 0;
-    pList = gTrkPerfLists;
-    do {
-        pTrack = (TPerf*)pList->pHead;
-        while (pTrack != NULL) {
-            Trk_FreePerf(pTrack);
-            // the free only reuses the link's first word, so pNext is still there
-            pTrack = (TPerf*)pTrack->link.pNext;
+    for (listID = 0, pperflist = gTrkPerfLists; listID < PERFLIST_NUM; listID++, pperflist++) {
+        pperf = (TPerf*)pperflist->pHead;
+        while (pperf != NULL) {
+            Trk_FreePerf(pperf);
+            // freeing overwrites the link's pPrev only
+            pperf = (TPerf*)pperf->link.pNext;
         }
-        i++;
-        pList++;
-    } while (i < 2);
+    }
     return 1;
 }
 
-// Empty; called when hlaudsession.c tears the sound session down.
+// The tracks' part of ending a sound session: nothing to do.
 void Trk_ExitSession(void) {
 }
 
-// Once a frame (Aud_EmiCycle), when the engine is set up and bank 0 and its samples are loaded
-// (SES_READY): walks both track lists. A track allocated but never started (state 1) is freed
-// on its second frame; any other is ticked (Trk_Tick) and rendered (Trk_Render), or freed once its
-// tick says it has stopped. While the sound is paused only the tracks on volume curve 0
-// tick, and not those of sound 8.
+// Runs and renders every track once a frame, once the engine and bank 0 are ready, and frees the ones
+// that have stopped. A track taken but never started is freed the second time it is seen. While the
+// sound is paused only the tracks of submix channel 0 run, without the ambience's (sound 8).
 void Trk_Cycle(void) {
-    s32 i;
-    TListDbl* pList;
-    TPerf* pTrack;
-    TTrack* pTmpl;
+    s32 listID;
+    TListDbl* pperflist;
+    TPerf* pperf;
+    TTrack* ptrk;
 
-    pList = gTrkPerfLists;
+    pperflist = gTrkPerfLists;
     if ((gSesFlags & SES_READY) != SES_READY) return;
-    i = 0;
-    do {
-        pTrack = (TPerf*)pList->pHead;
-        while (pTrack != NULL) {
-            pTmpl = pTrack->pTmpl;
-            if (pTrack->nState == 1) {
-                if (pTrack->bits.b.bTicked) {
-                    Trk_FreePerf(pTrack);
+    for (listID = 0; listID < PERFLIST_NUM; listID++, pperflist++) {
+        pperf = (TPerf*)pperflist->pHead;
+        while (pperf != NULL) {
+            ptrk = pperf->pTmpl;
+            if (pperf->nState == PERF_STATE_ALLOCATED) {
+                if (pperf->bits.b.bSeen) {
+                    Trk_FreePerf(pperf);
                 } else {
-                    pTrack->bits.b.bTicked = 1;
+                    pperf->bits.b.bSeen = 1;
                 }
             } else if (!(gSesFlags & SES_PAUSED) ||
-                       (pTmpl->data.pPlayList->nSubmix == 0 && pTrack->pSource->nSound != 8)) {
-                if (Trk_Tick(pTrack)) {
-                    Trk_Render(pTrack);
+                       (ptrk->data.pPlayList->nSubmix == 0 && pperf->pSource->nSound != 8)) {
+                if (Trk_Tick(pperf)) {
+                    Trk_Render(pperf);
                 } else {
-                    Trk_FreePerf(pTrack);
+                    Trk_FreePerf(pperf);
                 }
             }
-            pTrack = (TPerf*)pTrack->link.pNext;
+            pperf = (TPerf*)pperf->link.pNext;
         }
-        i++;
-        pList++;
-    } while (i < 2);
+    }
 }
 
-// Takes a track from the pool for channel nChannel of a source and sets it up (state 1, allocated;
-// volume and pitch 1, no pitch ramp) in the plain list or, for a placed source, the sorted one;
-// then Seq_Init or Stm_Init. fDistAttn is the distance attenuation. When the pool
-// is empty it steals the quietest sorted track: for a placed source only one quieter than fDistAttn
-// that is past state 1 and not streamed, for any other source the last one. Returns NULL when there
-// is none to take.
-TPerf* Trk_AllocPerf(TEmitInst* pSource, TTrack* pTmpl, u8 nChannel, f32 fDistAttn) {
-    TPool* const pPool = &gTrkPerfPool;
-    s32 bSorted;
-    TListDbl* pList;
-    TPerf* pTrack;
+// Takes a free track to play ptrk, track trkID of a source's sound, at the volume distAttn its distance
+// gives. With none free it steals a placed one, or returns NULL when there is none to steal: for a placed
+// sound the last in the list that is quieter than distAttn, started and not streamed, for any other
+// sound the last of all.
+TPerf* Trk_AllocPerf(TEmitInst* pemit, TTrack* ptrk, f32 distAttn, u8 trkID) {
+    TPool* const ppool = &gTrkPerfPool;
+    EPerfList destlistID;
+    TListDbl* pdestlist;
+    TPerf* pperf;
 
-    bSorted = pSource->pSound->uFlags & EMITTER_3D;
-    pList = &gTrkPerfLists[bSorted];
-    if (pPool->nFree == 0) {
-        pTrack = (TPerf*)gTrkPerfLists[1].pTail;
-        if (gTrkPerfLists[1].nCount == 0) return NULL;
-        if (bSorted == 1) {
-            while (pTrack != NULL) {
-                if (pTrack->nState != 1 && !(pTrack->pTmpl->uFlags & TRACK_STREAMED)
-                    && pTrack->fDistAttn < fDistAttn) {
+    destlistID = pemit->pSound->uFlags & EMITTER_3D;
+    pdestlist = &gTrkPerfLists[destlistID];
+    if (ppool->nFree == 0) {
+        pperf = (TPerf*)gTrkPerfLists[PERFLIST_WORLD].pTail;
+        if (gTrkPerfLists[PERFLIST_WORLD].nCount == 0) return NULL;
+        if (destlistID == PERFLIST_WORLD) {
+            while (pperf != NULL) {
+                if (pperf->nState != PERF_STATE_ALLOCATED && !(pperf->pTmpl->uFlags & TRACK_STREAMED)
+                    && pperf->fDistAttn < distAttn) {
                     break;
                 }
-                pTrack = (TPerf*)pTrack->link.pPrev;
+                pperf = (TPerf*)pperf->link.pPrev;
             }
         }
-        if (pTrack != NULL) {
-            Trk_FreePerf(pTrack);
+        if (pperf != NULL) {
+            Trk_FreePerf(pperf);
         } else {
             return NULL;
         }
     }
-    pTrack = (TPerf*)UPool_Alloc(pPool);
-    pTrack->pTmpl = pTmpl;
-    pTrack->pSource = pSource;
-    pSource->apTracks[nChannel] = pTrack;
-    pTrack->fUnread = pTmpl->fUnread;
-    pTrack->fVolume = 1.0f;
-    pTrack->fDistAttn = fDistAttn;
-    pTrack->fPitch = 1.0f;
-    pTrack->fPitchRamp = 0.0f;
-    pTrack->nChannel = nChannel;
-    pTrack->nState = 1;
-    pTrack->nVoices = 0;
-    pTrack->bits.n = 0;
-    pTrack->bits.b.bSorted = bSorted;
-    pTrack->bits.b.bUnreadBank0 = pSource->nSound >= 0;
-    pTrack->params.flags.n = 0;
-    Mem_set(pTrack->apVoices, 0, sizeof(pTrack->apVoices));
-    if (bSorted == 0) {
-        UList_PushTail(pList, &pTrack->link);
+    pperf = (TPerf*)UPool_Alloc(ppool);
+    pperf->pTmpl = ptrk;
+    pperf->pSource = pemit;
+    pemit->apTracks[trkID] = pperf;
+    pperf->fUnread = ptrk->fUnread;
+    pperf->fVolume = 1.0f;
+    pperf->fDistAttn = distAttn;
+    pperf->fPitch = 1.0f;
+    pperf->fPitchRamp = 0.0f;
+    pperf->nTrack = trkID;
+    pperf->nState = PERF_STATE_ALLOCATED;
+    pperf->nVoices = 0;
+    pperf->bits.n = 0;
+    pperf->bits.b.nList = destlistID;
+    pperf->bits.b.bUnreadBank0 = pemit->nSound >= 0;
+    pperf->params.flags.n = 0;
+    Mem_set(pperf->apVoices, 0, sizeof(pperf->apVoices));
+    if (destlistID == PERFLIST_PLAIN) {
+        UList_PushTail(pdestlist, &pperf->link);
     } else {
-        InsertSortWorldPerf(pTrack);
+        InsertSortWorldPerf(pperf);
     }
-    if (!(pTmpl->uFlags & TRACK_STREAMED)) {
-        Seq_Init(pTrack);
+    if (!(ptrk->uFlags & TRACK_STREAMED)) {
+        Seq_Init(pperf);
     } else {
-        Stm_Init(pTrack);
+        Stm_Init(pperf);
     }
-    return pTrack;
+    return pperf;
 }
 
-// Frees a track: takes it out of its source, deletes its voices at once, resets its sequencer
-// (Seq_Exit) or stream (Stm_Exit) state, tells the emitter (AUD_TRKCB_FREED) when the
-// template asks (TRACK_CB_ON_FREE), and gives it back to the pool. NULL is ignored. Always returns
-// 0.
-s32 Trk_FreePerf(TPerf* pTrack) {
-    TPool* pPool;
-    TListDbl* pList;
-    TTrack* pTmpl;
-    TEmitInst* pSource;
+// Frees a track (NULL: nothing), cutting its voices off, and reports it to its source's emitter instance
+// when the template asks. Always NULL.
+TPerf* Trk_FreePerf(TPerf* pperf) {
+    TPool* ppool;
+    TListDbl* pperflist;
+    TTrack* ptrk;
+    TEmitInst* pemit;
 
-    pPool = &gTrkPerfPool;
-    if (pTrack == NULL) return 0;
-    pSource = pTrack->pSource;
-    pList = &gTrkPerfLists[pTrack->bits.b.bSorted];
-    pTmpl = pTrack->pTmpl;
-    if (!pTrack->bits.b.bDetached) {
-        pTrack->pSource->apTracks[pTrack->nChannel] = NULL;
-        pTrack->bits.b.bDetached = 1;
+    ppool = &gTrkPerfPool;
+    if (pperf == NULL) return NULL;
+    pemit = pperf->pSource;
+    pperflist = &gTrkPerfLists[pperf->bits.b.nList];
+    ptrk = pperf->pTmpl;
+    if (!pperf->bits.b.bDetached) {
+        pperf->pSource->apTracks[pperf->nTrack] = NULL;
+        pperf->bits.b.bDetached = 1;
     }
-    Trk_StopAllVoices(pTrack, 1);
-    if (!(pTrack->pTmpl->uFlags & TRACK_STREAMED)) {
-        Seq_Exit(pTrack);
+    Trk_StopAllVoices(pperf, TRK_STOP_NOW);
+    if (!(pperf->pTmpl->uFlags & TRACK_STREAMED)) {
+        Seq_Exit(pperf);
     } else {
-        Stm_Exit(pTrack);
+        Stm_Exit(pperf);
     }
-    if (pTmpl->uFlags & TRACK_CB_ON_FREE) {
-        Emi_TrackCallback(pSource, pTmpl->nTrack, AUD_TRKCB_FREED);
+    if (ptrk->uFlags & TRACK_CB_ON_FREE) {
+        Emi_TrackCallback(pemit, ptrk->nTrack, AUD_TRKCB_FREED);
     }
-    pTrack->pTmpl = NULL;
-    pTrack->nState = 0;
-    pTrack->pSource = NULL;
-    UList_DeleteAt(pList, &pTrack->link);
-    UPool_Free(pPool, (TListSglLink*)pTrack);
-    return 0;
+    pperf->pTmpl = NULL;
+    pperf->nState = PERF_STATE_FREE;
+    pperf->pSource = NULL;
+    UList_DeleteAt(pperflist, &pperf->link);
+    UPool_Free(ppool, (TListSglLink*)pperf);
+    return NULL;
 }
 
-// Called by Emi_UpdInstance for each track of a source: starts, stops or restarts channel nChannel
-// as its distance attenuation fDistAttn changes. Nothing while the track is stopped and waiting
-// (state 2). At 0 or below a playing track stops; above 0 an idle one starts (allocated first when
-// there is none). Templates with TRACK_MANUAL (and not TRACK_STEPPED) are switched
-// by hand: bOn and bOff are the caller's start and stop requests, and bOn on a playing one
-// restarts it unless TRACK_NO_RETRIGGER is set. A sequenced track stopped and started in
-// one go keeps its variation and set. A playing placed track that neither starts nor stops is
-// re-sorted on the new fDistAttn.
-void Trk_UpdatePerf(TEmitInst* pSource, TPerf* pTrack, TTrack* pTmpl, u8 nChannel, u8 bOn,
-                 u8 bOff, f32 fDistAttn) {
-    u8 bPlaying;
-    u8 bManual;
-    u8 bRetrigger;
-    u8 bUpdate;
-    u8 bAudible;
-    u8 bStart;
-    u8 bStop;
-    u8 bCarryOver;
-    u8 nCarryVar;
-    u8 nCarryRange;
+// Once a frame for each track of a source (pperf NULL: it has none from the pool): starts, stops or
+// restarts it. At a distAttn of 0 it is out of earshot and stops. In earshot it always plays, unless it
+// is switched by hand (TRACK_MANUAL, not TRACK_STEPPED) with manualstart and manualstop; a start while it
+// plays begins it anew, unless it has TRACK_NO_RETRIGGER. A sequenced track begun anew keeps its
+// variation and set.
+void Trk_UpdatePerf(TEmitInst* pemit, TPerf* pperf, TTrack* ptrk, u8 trkID, u8 manualstart,
+                    u8 manualstop, f32 distAttn) {
+    u8 playing;
+    u8 manual;
+    u8 retrig;
+    u8 shouldupdate;
+    u8 shouldplay3D;
+    u8 shouldstart;
+    u8 shouldstop;
+    u8 carryOver;
+    u8 carryVar;
+    u8 carryRange;
 
-    bCarryOver = 0;
-    if (pTrack != NULL && pTrack->nState == 2) return;
-    bPlaying = pTrack != NULL && pTrack->nState > 2;
-    bManual = (pTmpl->uFlags & TRACK_MANUAL) && !(pTmpl->uFlags & TRACK_STEPPED);
-    bRetrigger = (pTmpl->uFlags & TRACK_NO_RETRIGGER) == 0;
-    bUpdate = bPlaying;
-    bAudible = fDistAttn > 0.0f;
-    bStart = bAudible &&
-             ((!bPlaying && ((!bRetrigger && (!bManual || (bManual && bOn && !bOff))) ||
-                             (bRetrigger && (!bManual || (bManual && bOn))))) ||
-              (bPlaying && bRetrigger && bManual && bOn));
-    bStop = (!bAudible && bPlaying) ||
-            (bAudible && bPlaying && bManual &&
-             ((!bRetrigger && bOff && !bOn) || (bRetrigger && (bOn || bOff))));
-    if (bStop && bStart && !(pTmpl->uFlags & TRACK_STREAMED)) {
-        nCarryVar = pTrack->u.seq.nVariation;
-        bCarryOver = 1;
-        nCarryRange = pTrack->u.seq.nVarSet;
+    carryOver = 0;
+    if (pperf != NULL && pperf->nState == PERF_STATE_STOPPED) return;
+    playing = pperf != NULL && pperf->nState > PERF_STATE_STOPPED;
+    manual = (ptrk->uFlags & TRACK_MANUAL) && !(ptrk->uFlags & TRACK_STEPPED);
+    retrig = (ptrk->uFlags & TRACK_NO_RETRIGGER) == 0;
+    shouldupdate = playing;
+    shouldplay3D = distAttn > 0.0f;
+    shouldstart = shouldplay3D &&
+                  ((!playing && ((!retrig && (!manual || (manual && manualstart && !manualstop))) ||
+                                 (retrig && (!manual || (manual && manualstart))))) ||
+                   (playing && retrig && manual && manualstart));
+    shouldstop = (!shouldplay3D && playing) ||
+                 (shouldplay3D && playing && manual &&
+                  ((!retrig && manualstop && !manualstart) || (retrig && (manualstart || manualstop))));
+    if (shouldstop && shouldstart && !(ptrk->uFlags & TRACK_STREAMED)) {
+        carryVar = pperf->u.seq.nVariation;
+        carryOver = 1;
+        carryRange = pperf->u.seq.nVarSet;
     }
-    if (bStop) {
-        Trk_Stop(pTrack);
-        pTrack = NULL;
-        bUpdate = 0;
+    if (shouldstop) {
+        // the old one fades out on its own; a restart takes a new one
+        Trk_Stop(pperf);
+        pperf = NULL;
+        shouldupdate = 0;
     }
-    if (bStart) {
-        bUpdate = 0;
-        if (pTrack == NULL) {
-            pTrack = Trk_AllocPerf(pSource, pTmpl, nChannel, fDistAttn);
+    if (shouldstart) {
+        shouldupdate = 0;
+        if (pperf == NULL) {
+            pperf = Trk_AllocPerf(pemit, ptrk, distAttn, trkID);
         }
-        if (pTrack != NULL) {
-            Trk_Start(pTrack);
+        if (pperf != NULL) {
+            Trk_Start(pperf);
         }
     }
-    if (bCarryOver && pTrack != NULL) {
-        pTrack->u.seq.nVariation = nCarryVar;
-        pTrack->u.seq.nVarSet = nCarryRange;
+    if (carryOver && pperf != NULL) {
+        pperf->u.seq.nVariation = carryVar;
+        pperf->u.seq.nVarSet = carryRange;
     }
-    if (bUpdate && pTrack->bits.b.bSorted == 1) {
-        pTrack->fDistAttn = fDistAttn;
-        UList_DeleteAt(&gTrkPerfLists[1], &pTrack->link);
-        InsertSortWorldPerf(pTrack);
+    if (shouldupdate && pperf->bits.b.nList == PERFLIST_WORLD) {
+        pperf->fDistAttn = distAttn;
+        UList_DeleteAt(&gTrkPerfLists[PERFLIST_WORLD], &pperf->link);
+        InsertSortWorldPerf(pperf);
     }
 }
 
-// Starts a track: clears its pending voice settings, then starts it as a sequenced (Seq_Start) or a
-// streamed (Stm_Start) track.
-static void Trk_Start(TPerf* pTrack) {
-    pTrack->params.flags.n = 0;
-    if (!(pTrack->pTmpl->uFlags & TRACK_STREAMED)) {
-        Seq_Start(pTrack);
+static void Trk_Start(TPerf* pperf) {
+    pperf->params.flags.n = 0;
+    if (!(pperf->pTmpl->uFlags & TRACK_STREAMED)) {
+        Seq_Start(pperf);
         return;
     }
-    Stm_Start(pTrack);
+    Stm_Start(pperf);
 }
 
-// Stops a track: a filling or playing one (state 4 and up) lets its voices end, any other is marked
-// stopped (state 2); it leaves its source, and its sequencer (Seq_Stop) or stream (Stm_Stop) is
-// stopped. Trk_Cycle frees it once its tick reports it stopped.
-static void Trk_Stop(TPerf* pTrack) {
-    if (pTrack->nState > 3) {
-        Trk_StopAllVoices(pTrack, 0);
+// Stops a track, letting its voices fade out, and takes it out of its source, which can start the same
+// track anew meanwhile. Trk_Cycle frees it once it has stopped.
+static void Trk_Stop(TPerf* pperf) {
+    if (pperf->nState > PERF_STATE_STOPPING) {
+        Trk_StopAllVoices(pperf, TRK_STOP_RELEASE);
     } else {
-        pTrack->nState = 2;
+        pperf->nState = PERF_STATE_STOPPED;
     }
-    if (!pTrack->bits.b.bDetached) {
-        pTrack->pSource->apTracks[pTrack->nChannel] = NULL;
-        pTrack->bits.b.bDetached = 1;
+    if (!pperf->bits.b.bDetached) {
+        pperf->pSource->apTracks[pperf->nTrack] = NULL;
+        pperf->bits.b.bDetached = 1;
     }
-    if (!(pTrack->pTmpl->uFlags & TRACK_STREAMED)) {
-        Seq_Stop(pTrack);
+    if (!(pperf->pTmpl->uFlags & TRACK_STREAMED)) {
+        Seq_Stop(pperf);
         return;
     }
-    Stm_Stop(pTrack);
+    Stm_Stop(pperf);
 }
 
-// Stops a track's voices: at once (bNow == 1), or by letting them end, in which case the track
-// stays in state 3 until the last one calls back (Trk_VoiceEndCB).
-void Trk_StopAllVoices(TPerf* pTrack, int bNow) {
-    TVoice** ppVoice;
-    TVoice** ppEnd;
-    u8 bNone;
+// Stops a track's voices, at once or by letting them fade out; then the track is stopping until the last
+// of them ends (Trk_VoiceEndCB).
+void Trk_StopAllVoices(TPerf* pperf, ETrkStopMode mode) {
+    TVoice** ppv;
+    TVoice** ppvend;
+    u8 alldone;
 
-    ppVoice = pTrack->apVoices;
-    ppEnd = &pTrack->apVoices[pTrack->pTmpl->nChannels];
-    if (bNow == 1) {
-        for (; ppVoice < ppEnd; ppVoice++) {
-            if (*ppVoice != NULL) {
-                Voc_Delete(*ppVoice);
-                *ppVoice = NULL;
+    ppv = pperf->apVoices;
+    ppvend = &pperf->apVoices[pperf->pTmpl->nChannels];
+    if (mode == TRK_STOP_NOW) {
+        for (; ppv < ppvend; ppv++) {
+            if (*ppv != NULL) {
+                Voc_Delete(*ppv);
+                *ppv = NULL;
             }
         }
-        pTrack->nState = 2;
-        pTrack->nVoices = 0;
+        pperf->nState = PERF_STATE_STOPPED;
+        pperf->nVoices = 0;
         return;
     }
-    if (pTrack->nState != 3) {
-        bNone = 1;
-        for (; ppVoice < ppEnd; ppVoice++) {
-            if (*ppVoice != NULL) {
-                Voc_Stop(*ppVoice);
-                bNone = 0;
+    if (pperf->nState != PERF_STATE_STOPPING) {
+        alldone = 1;
+        for (; ppv < ppvend; ppv++) {
+            if (*ppv != NULL) {
+                Voc_Stop(*ppv);
+                alldone = 0;
             }
         }
-        if (bNone) {
-            pTrack->nState = 2;
+        if (alldone) {
+            pperf->nState = PERF_STATE_STOPPED;
         } else {
-            pTrack->nState = 3;
+            pperf->nState = PERF_STATE_STOPPING;
         }
     }
 }
 
-// Advances a track by one frame: its pitch (fPitch) by its pitch ramp (fPitchRamp), then its
-// sequencer (Seq_Tick) or stream (Stm_Tick). Returns 0 once it has stopped, for Trk_Cycle to free
-// it.
-static u8 Trk_Tick(TPerf* pTrack) {
-    pTrack->fPitch += pTrack->fPitchRamp;
-    return !(pTrack->pTmpl->uFlags & TRACK_STREAMED) ? Seq_Tick(pTrack) : Stm_Tick(pTrack);
+// Advances a track by one frame. 0 once it has stopped.
+static u8 Trk_Tick(TPerf* pperf) {
+    pperf->fPitch += pperf->fPitchRamp;
+    return !(pperf->pTmpl->uFlags & TRACK_STREAMED) ? Seq_Tick(pperf) : Stm_Tick(pperf);
 }
 
-// Asks a sequenced track to run event n next (Seq_Step); with bCheck, not when it
-// is on that event already.
-void Trk_Step(TPerf* pTrack, u8 n, u8 bCheck) {
-    Seq_Step(pTrack, n, bCheck);
+// Asks a sequenced track to run event step of its variation next; with debounce (AUD_STEP_IF_NEW), not
+// when it is on that one already.
+void Trk_Step(TPerf* pperf, u8 step, u8 debounce) {
+    Seq_Step(pperf, step, debounce);
 }
 
-// Sets a sequenced track's variation (Seq_SelectVariation).
-void Trk_SelectVariation(TPerf* pTrack, u8 n) {
-    Seq_SelectVariation(pTrack, n);
+// Sets a sequenced track's variation.
+void Trk_SelectVariation(TPerf* pperf, u8 var) {
+    Seq_SelectVariation(pperf, var);
 }
 
-// Switches a sequenced track to set n of its variations (Seq_SetVariationRange).
-void Trk_SetVariationRange(TPerf* pTrack, u8 n) {
-    Seq_SetVariationRange(pTrack, n);
+// Switches a sequenced track to set rangeID of its variations.
+void Trk_SetVariationRange(TPerf* pperf, u8 rangeID) {
+    Seq_SetVariationRange(pperf, rangeID);
 }
 
-// Once a frame after its tick: the track's volume (fVolume) times its submix's (Mas_GetSubmix of
-// the play list's or instrument's curve) goes with the track to TrkRender3D for placed (sorted) tracks or
-// TrkRenderStereo for the others, which set each voice. Nothing for a template without data.
-static void Trk_Render(TPerf* pTrack) {
-    TEmitInst* pSource;
-    TStmPlayList* pList;
-    f32 fCurve;
-    f32 fVolume;
+// Sets a track's voices for the frame, its volume scaled by its submix channel's.
+static void Trk_Render(TPerf* pperf) {
+    TEmitInst* pemit;
+    TStmPlayList* plist;
+    f32 submixAttn;
+    f32 attn;
 
-    pSource = pTrack->pSource;
-    pList = pTrack->pTmpl->data.pPlayList;
-    if (pList == NULL) return;
-    fCurve = Mas_GetSubmix(pList->nSubmix);
-    fVolume = audfrac_Mul(pTrack->fVolume, fCurve);
-    if (pTrack->bits.b.bSorted == 1) {
-        TrkRender3D(pSource, pTrack, fVolume);
+    pemit = pperf->pSource;
+    plist = pperf->pTmpl->data.pPlayList;
+    if (plist == NULL) return;
+    submixAttn = Mas_GetSubmix(plist->nSubmix);
+    attn = audfrac_Mul(pperf->fVolume, submixAttn);
+    if (pperf->bits.b.nList == PERFLIST_WORLD) {
+        TrkRender3D(pemit, pperf, attn);
         return;
     }
-    TrkRenderStereo(pSource, pTrack, fVolume);
+    TrkRenderStereo(pemit, pperf, attn);
 }
 
-// Prepares a track template of a sound just loaded (Emi_CheckTemplate): a sequenced one's events
-// through Seq_Check; a streamed one needs nothing.
-void Trk_Check(TTrack* pTmpl) {
-    if (!(pTmpl->uFlags & TRACK_STREAMED)) {
-        Seq_Check(pTmpl);
+// Prepares a track template of a sound just loaded: a sequenced one's events. A streamed one needs
+// nothing.
+void Trk_Check(TTrack* ptrk) {
+    if (!(ptrk->uFlags & TRACK_STREAMED)) {
+        Seq_Check(ptrk);
     }
 }
 
-// A voice's end callback (streamed voices take it directly, sequenced ones through VoiceEndCB): the
-// voice leaves its track, and a stopping track (state 3) whose last voice has ended is stopped
-// (state 2).
-void Trk_VoiceEndCB(TVoice* pVoice, EVocEndReason reason) {
-    TPerf* pTrack;
+// A track's voice has ended or is being stolen: it leaves the track, which has stopped if it was only
+// waiting for its last one.
+void Trk_VoiceEndCB(TVoice* pv, EVocEndReason reason) {
+    TPerf* pperf;
 
-    pTrack = pVoice->pUser;
-    pTrack->apVoices[(u8)pVoice->nIndex] = NULL;
-    if (--pTrack->nVoices == 0 && pTrack->nState == 3) {
-        pTrack->nState = 2;
+    pperf = pv->pUser;
+    pperf->apVoices[(u8)pv->nIndex] = NULL;
+    if (--pperf->nVoices == 0 && pperf->nState == PERF_STATE_STOPPING) {
+        pperf->nState = PERF_STATE_STOPPED;
     }
 }
 
-// Sets a sequenced track's variation (u.seq.nVariation).
-static void Seq_SelectVariation(TPerf* pTrack, u8 n) {
-    pTrack->u.seq.nVariation = n;
+static void Seq_SelectVariation(TPerf* pperf, u8 var) {
+    pperf->u.seq.nVariation = var;
 }
 
-// Submix nCurve's volume (the volume curve a play list or instrument names), 0 while it is muted.
-f32 Mas_GetSubmix(u8 nCurve) {
-    if (Mas_IsChanMuted(nCurve)) {
+// Submix channel chan's volume, 0 while it is muted.
+f32 Mas_GetSubmix(u8 chan) {
+    if (Mas_IsChanMuted(chan)) {
         return 0.0f;
     }
-    return gMasSubmixVolumes[nCurve];
+    return gMasSubmixVolumes[chan];
 }
 
-// Whether submix nCurve is muted (its bit in HLAudMaster.c's mute mask).
-static u8 Mas_IsChanMuted(u8 nCurve) {
-    return (gMasMuteMask & (1 << nCurve)) != 0;
+static u8 Mas_IsChanMuted(u8 chan) {
+    return (gMasMuteMask & (1 << chan)) != 0;
 }

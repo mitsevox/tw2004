@@ -139,7 +139,7 @@ typedef struct TStmPlayListEntry {
 typedef struct TStmPlayList {
     u16  nStreams;              // 0x0
     u8   nId;                   // 0x2    the play list's number (bit 2 goes into the voice request)
-    u8   nSubmix;               // 0x3    picks its volume curve (Mas_GetSubmix)
+    u8   nSubmix;               // 0x3    the submix channel it plays through (Mas_GetSubmix)
     u16  nSampleRate;           // 0x4
     u8   nChannels;             // 0x6    one voice each
     u8   nIndex;                // 0x7    its place in the stream file's list
@@ -159,7 +159,7 @@ typedef struct TStmFileHdr {
 typedef union AudTrackStmFlags {
     struct {
         u8 bStarved : 1;        // its voices are paused because the reads fell behind
-        u8 bHold : 1;           // when the buffer is full: hold (state 5) instead of playing; never
+        u8 bHold : 1;           // when the buffer is full: PERF_STATE_FILLED, not playing; never
                                 // set
         u8 unk5 : 1;
         u8 bEnded : 1;          // the stream ended and does not loop
@@ -185,7 +185,7 @@ LAYOUT_ASSERT(TTone, 0x14);
 typedef struct TInstr {
     u16  nTones;                // 0x0
     u8   unk2;
-    u8   nSubmix;               // 0x3    picks its volume curve, as in TStmPlayList
+    u8   nSubmix;               // 0x3    the submix channel it plays through, as in TStmPlayList
     TTone aTones[1];            // 0x4    nTones of them
 } TInstr;
 
@@ -218,8 +218,8 @@ typedef struct TTrack {
     f32  fDistScale;            // 0x10   a placed sound's distance is scaled by it before
                                 //        Attenuation3D turns it into the track's volume
     union {
-        TStmPlayList* pPlayList; // 0x14   streamed tracks; its nSubmix picks the track's volume curve
-        TInstr* pInstr;         //        sequenced tracks; the same nSubmix
+        TStmPlayList* pPlayList; // 0x14   streamed tracks; Stm_SetPlayList sets it
+        TInstr* pInstr;         //        sequenced tracks; its nSubmix is at the same place
     } data;                     //        on disc an offset into the bank's data, made a pointer
                                 //        by Ses_ProcessArticulationData
     TTrackCmd* pEvents;       // 0x18   [nVarSets][nVariationsPerSet][nEvents]; on disc an offset too
@@ -231,7 +231,7 @@ LAYOUT_ASSERT(TTrack, 0x1C);
 #define TRACK_LOOPS        0x02  // at a variation's end event the track goes on from the event
                                         // it names (in a new variation when nVariationMode picks them)
                                         // instead of stopping
-#define TRACK_MANUAL       0x04  // switched on and off by hand (Trk_UpdatePerf's bOn / bOff;
+#define TRACK_MANUAL       0x04  // switched on and off by hand (Trk_UpdatePerf;
                                         // not with TRACK_STEPPED)
 #define TRACK_STREAMED     0x08  // plays a stream (Stm_), not a sequence (Seq_)
 #define TRACK_NO_RETRIGGER 0x10  // a switch on does not restart it while it plays
@@ -258,7 +258,7 @@ typedef struct TEmitter {
 
 // TEmitter.uFlags
 #define EMITTER_3D          0x1     // placed in the world: distance, pan and doppler; its tracks
-                                    // go in the sorted list
+                                    // go in PERFLIST_WORLD
 #define EMITTER_NO_DOPPLER  0x2     // placed, but its pitch does not change with its speed
 #define EMITTER_NO_REVERB   0x4     // its notes play without reverb (OnKeyOn)
 
@@ -301,19 +301,47 @@ typedef struct AudTrackStm {
     u8   nReadId;               // 0x8A   tells this track's reads from an older start's
 } AudTrackStm;
 
+// The lists of the tracks in use (gTrkPerfLists).
+typedef enum EPerfList {
+    PERFLIST_PLAIN = 0,         // of sounds that are not placed, oldest first
+    PERFLIST_WORLD = 1,         // of placed sounds (EMITTER_3D), sorted on fDistAttn, loudest first
+    PERFLIST_NUM = 2
+} EPerfList;
+
+// What a track is doing.
+typedef enum EPerfState_E {
+    PERF_STATE_FREE = 0,        // in the pool
+    PERF_STATE_ALLOCATED = 1,   // taken, not started
+    PERF_STATE_STOPPED = 2,     // done: Trk_Cycle frees it, unless a streamed one has a
+                                // new stream or play list waiting, which starts it again
+    PERF_STATE_STOPPING = 3,    // its last voices are ending
+    PERF_STATE_FILLING = 4,     // streamed: waiting for its first blocks
+    PERF_STATE_FILLED = 5,      // streamed: the blocks are in and the track is held; never reached
+    PERF_STATE_PLAYING = 6
+} EPerfState_E;
+
+// How Trk_StopAllVoices stops a track's voices.
+typedef enum ETrkStopMode {
+    TRK_STOP_RELEASE = 0,       // they fade out
+    TRK_STOP_NOW = 1
+} ETrkStopMode;
+
 // A track's flags (TPerf 0x5C), cleared as a byte when it is allocated.
 typedef union AudTrackFlags {
     struct {
         u8 bNewVariation : 1;   // a looping End event moved to a new variation: Seq_Tick
                                 // fetches its events (OnEnd)
-        u8 bSorted : 1;         // in the second list, the one sorted on fDistAttn
+        u8 nList : 1;           // the list it is in, PERFLIST_*
         u8 bUnreadBank0 : 1;    // its source's nSound was not negative
         u8 bDetached : 1;       // taken out of its source's apTracks
-        u8 bTicked : 1;         // an allocated track (state 1) is freed on its second tick
+        u8 bSeen : 1;           // Trk_Cycle has seen it once, allocated but not started
         u8 unk0 : 3;
     } b;
     u8 n;
 } AudTrackFlags;
+
+#define TRK_NUM_PERFS   32      // the tracks that can be in use at once
+#define PERF_NUM_VOICES 8       // a track's channels, one voice each, at most
 
 // A sequenced track's own fields (TPerf 0x64), reset by ResetSequencerPerf.
 typedef struct AudTrackSeq {
@@ -324,27 +352,25 @@ typedef struct AudTrackSeq {
     u8   nVarSet;               // 0x68   its set of variations
     u8   nUnread;               // 0x69   only ever cleared
     u8   unk6A[0x6C - 0x6A];
-    TTrackCmd* apEvents[8];   // 0x6C   the note playing on each channel
+    TTrackCmd* apEvents[PERF_NUM_VOICES];   // 0x6C   the note playing on each channel
 } AudTrackSeq;
 
-// A playing track (0x8C bytes, from a pool of 32 made by Trk_InitModule).
+// A track of a sound source while it is in use (gpTrkPerfs).
 typedef struct TPerf {
-    TListDblLink link;          // 0x0    in one of the two track lists (gTrkPerfLists)
-    TTrack* pTmpl;        // 0x8
-    TVoice* apVoices[8];      // 0xC    one per channel (Trk_AllocPerf clears 0x20 bytes)
+    TListDblLink link;          // 0x0    in one of gTrkPerfLists
+    TTrack* pTmpl;              // 0x8
+    TVoice* apVoices[PERF_NUM_VOICES];  // 0xC    one per channel
     struct TEmitInst* pSource;  // 0x2C   the sound source the track plays for
-    TVocMod params;      // 0x30   its flags are cleared when the track starts
+    TVocMod params;             // 0x30   settings the sequencer's events made for the next note
     f32  fUnread;               // 0x40   from its template
     f32  fVolume;               // 0x44   its volume (Aud_EmiSetTrackAttenuation), 1 at the start
-    f32  fDistAttn;             // 0x48   its distance attenuation (TrkRender3D scales by it); the
-                                //        second list is sorted on it, highest first
+    f32  fDistAttn;             // 0x48   the volume its distance gives, 1 for a sound not placed
     f32  fPitch;                // 0x4C   its pitch factor, 1 at the start
     f32  fPitchRamp;            // 0x50   added to fPitch every tick (event 5, OnPitchRamp)
-    u8   nIndex;                // 0x54   its slot in the pool
-    u8   nChannel;              // 0x55   its slot in its source's apTracks
+    u8   nUnreadIndex;          // 0x54   its slot in the pool
+    u8   nTrack;                // 0x55   its slot in its source's apTracks
     u8   unk56[2];
-    s32  nState;                // 0x58   1 allocated, 2 stopped, 3 stopping, 4 filling, 5 filled,
-                                //        6 playing (streamed tracks)
+    EPerfState_E nState;        // 0x58
     AudTrackFlags bits;         // 0x5C
     u8   nVoices;               // 0x5D   its voices still playing
     u8   unk5E[0x62 - 0x5E];
@@ -464,10 +490,9 @@ LAYOUT_ASSERT(AudEmitters, 0xD8);
 
 extern AudEmitters gAudEmitters;
 
-// The two track lists: [0] in start order, [1] sorted on fDistAttn, highest first.
-extern TListDbl gTrkPerfLists[2];
-extern TPool gTrkPerfPool;   // the free tracks
-extern TPerf* gTrkPerfs;  // the pool's memory
+extern TListDbl gTrkPerfLists[PERFLIST_NUM];    // the tracks in use (hlaudtrack.c)
+extern TPool gTrkPerfPool;                      // the free tracks
+extern TPerf* gpTrkPerfs;                       // all TRK_NUM_PERFS of them
 
 // A disc read waiting in the stream read queue (gAudStreamReadQueue). bSilence marks a request
 // (Stm_QueueSilence) to send a block of silence to the track's voices (Stm_SendSilenceToVoices)
@@ -626,20 +651,20 @@ extern TPerf* gStmDmaTrack;  // the track whose block is being DMA'd (hlaudtrack
 
 // hlaudtrack.c
 u8   Trk_InitModule(void);
-u8   Trk_InitSession(u8 nSession, u8 nSubsession);  // Ses_Init's; not read
+u8   Trk_InitSession(u8 sessID, u8 subsessID);      // always 1
 void Trk_ExitSession(void);
 void Trk_Cycle(void);
-TPerf* Trk_AllocPerf(TEmitInst* pSource, TTrack* pTmpl, u8 nChannel, f32 fDistAttn);
-s32  Trk_FreePerf(TPerf* pTrack);
-void Trk_UpdatePerf(TEmitInst* pSource, TPerf* pTrack, TTrack* pTmpl, u8 nChannel, u8 bOn,
-                 u8 bOff, f32 fDistAttn);
-void Trk_StopAllVoices(TPerf* pTrack, int bNow);
-void Trk_Step(TPerf* pTrack, u8 n, u8 bCheck);
-void Trk_SelectVariation(TPerf* pTrack, u8 n);
-void Trk_SetVariationRange(TPerf* pTrack, u8 n);
-void Trk_Check(TTrack* pTmpl);
-void Trk_VoiceEndCB(TVoice* pVoice, EVocEndReason reason);
-f32  Mas_GetSubmix(u8 nCurve);
+TPerf* Trk_AllocPerf(TEmitInst* pemit, TTrack* ptrk, f32 distAttn, u8 trkID);
+TPerf* Trk_FreePerf(TPerf* pperf);                  // always NULL
+void Trk_UpdatePerf(TEmitInst* pemit, TPerf* pperf, TTrack* ptrk, u8 trkID, u8 manualstart,
+                    u8 manualstop, f32 distAttn);
+void Trk_StopAllVoices(TPerf* pperf, ETrkStopMode mode);
+void Trk_Step(TPerf* pperf, u8 step, u8 debounce);
+void Trk_SelectVariation(TPerf* pperf, u8 var);
+void Trk_SetVariationRange(TPerf* pperf, u8 rangeID);
+void Trk_Check(TTrack* ptrk);
+void Trk_VoiceEndCB(TVoice* pv, EVocEndReason reason);
+f32  Mas_GetSubmix(u8 chan);
 
 // hlaudtrackseq.c
 u8   Seq_InitModule(void);

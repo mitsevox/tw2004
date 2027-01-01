@@ -99,13 +99,13 @@ static void OnNoOp(TTrackCmd* pEvent, TPerf* pTrack) {
 // is stopping: a new variation when it picks them (nVariationMode, AutoSelectVariation), from event
 // nIndex of it, bNewVariation telling Seq_Tick to fetch the new events, and Emi_TrackCallback
 // (AUD_TRKCB_LOOPED) when the template asks (TRACK_CB_ON_LOOP). Any other template's track
-// stops (state 3).
+// is stopping.
 static void OnEnd(TTrackCmd* pEvent, TPerf* pTrack) {
     TTrack* pTmpl;
 
     pTmpl = pTrack->pTmpl;
     if (pTmpl->uFlags & TRACK_LOOPS) {
-        if (pTrack->nState != 3) {
+        if (pTrack->nState != PERF_STATE_STOPPING) {
             if (pTmpl->nVariationMode != 0) {
                 AutoSelectVariation(pTrack);
             }
@@ -116,7 +116,7 @@ static void OnEnd(TTrackCmd* pEvent, TPerf* pTrack) {
             }
         }
     } else {
-        pTrack->nState = 3;
+        pTrack->nState = PERF_STATE_STOPPING;
     }
 }
 
@@ -148,7 +148,7 @@ static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
     if (pTone == NULL) return;
     nChannel = pTrack->u.seq.nNextChannel;
     request.nStealLevel = bLoops ? VOC_STEAL_SECOND : VOC_STEAL_FIRST;
-    if (!Ses_IsFrontEndSession() && pTrack->pSource->nSound == 1 && pTrack->nChannel == 0) {
+    if (!Ses_IsFrontEndSession() && pTrack->pSource->nSound == 1 && pTrack->nTrack == 0) {
         request.nStealLevel = VOC_STEAL_NEVER;
     }
     for (i = 0; i < pTmpl->nChannels;) {
@@ -242,7 +242,7 @@ static void OnPitchRamp(TTrackCmd* pEvent, TPerf* pTrack) {
         pSource = pTrack->pSource;
         pTarget = pSource->apTracks[n];
         if (pTarget == NULL) {
-            pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], n, pTrack->fDistAttn);
+            pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], pTrack->fDistAttn, n);
         }
     }
     if (pTarget != NULL) {
@@ -278,7 +278,7 @@ static void OnTrackSetPlayList(TTrackCmd* pEvent, TPerf* pTrack) {
     nPlayList = pEvent->nValue;
     pTarget = pSource->apTracks[n];
     if (pTarget == NULL) {
-        pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], n, pTrack->fDistAttn);
+        pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], pTrack->fDistAttn, n);
     }
     if (pTarget != NULL) {
         Stm_SetPlayList(pTarget, nPlayList);
@@ -298,7 +298,7 @@ static void OnTrackSetStream(TTrackCmd* pEvent, TPerf* pTrack) {
     nStream = pEvent->nValue;
     pTarget = pSource->apTracks[n];
     if (pTarget == NULL) {
-        pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], n, pTrack->fDistAttn);
+        pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], pTrack->fDistAttn, n);
     }
     if (pTarget != NULL) {
         Stm_SetStream(pTarget, nStream, 0);
@@ -379,7 +379,7 @@ void Seq_Exit(TPerf* pTrack) {
 }
 
 // Starts a sequenced track (Trk_Start): from its first event (none for a stepped template,
-// which waits for Seq_Step), playing (state 6), with a new variation when the template picks them
+// which waits for Seq_Step), playing, with a new variation when the template picks them
 // (nVariationMode).
 void Seq_Start(TPerf* pTrack) {
     TTrack* pTmpl;
@@ -387,7 +387,7 @@ void Seq_Start(TPerf* pTrack) {
     pTmpl = pTrack->pTmpl;
     pTrack->nWait = 0;
     pTrack->u.seq.nNextEvent = (pTmpl->uFlags & TRACK_STEPPED) ? 0xFF : 0;
-    pTrack->nState = 6;
+    pTrack->nState = PERF_STATE_PLAYING;
     pTrack->u.seq.nUnread = 0;
     if (pTmpl->nVariationMode != 0) {
         AutoSelectVariation(pTrack);
@@ -399,7 +399,7 @@ void Seq_Stop(TPerf* pTrack) {
     pTrack->u.seq.nNextEvent = pTrack->pTmpl->nEvents;
 }
 
-// Ticks a sequenced track once a frame (Trk_Tick). A stopping track (state 3) runs nothing and returns
+// Ticks a sequenced track once a frame (Trk_Tick). A stopping track runs nothing and returns
 // 1, a stopped one returns 0. A stepped template (TRACK_STEPPED) runs only the event Seq_Step
 // asked for, at once, after picking a new variation when it picks them (nVariationMode). Any other
 // waits out each event's delay (nWait counts the frames) and runs the ones that are due; after a
@@ -413,8 +413,8 @@ u8 Seq_Tick(TPerf* pTrack) {
     TTrackCmd* pEnd;
 
     pTmpl = pTrack->pTmpl;
-    if (pTrack->nState == 3) return 1;
-    if (pTrack->nState == 2) return 0;
+    if (pTrack->nState == PERF_STATE_STOPPING) return 1;
+    if (pTrack->nState == PERF_STATE_STOPPED) return 0;
     if (pTmpl->uFlags & TRACK_STEPPED) {
         nNext = pTrack->u.seq.nStepEvent;
         if (nNext != 0xFF) {
@@ -449,14 +449,14 @@ u8 Seq_Tick(TPerf* pTrack) {
                 pEvent++;
             }
             if (pTrack->u.seq.nNextEvent == pTmpl->nEvents) {
-                pTrack->nState = 3;
+                pTrack->nState = PERF_STATE_STOPPING;
             }
         }
     }
     if (!(gAudFrameCount & 0xF)) {
         CheckForStolenLoopers(pTrack);
     }
-    return pTrack->nState != 2;
+    return pTrack->nState != PERF_STATE_STOPPED;
 }
 
 // *ppEvent: the track's next event (nNextEvent) in its variation (nVariation of set

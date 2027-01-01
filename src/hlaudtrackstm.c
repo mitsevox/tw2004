@@ -41,7 +41,7 @@ static u8 CheckQueue(TPerf* pTrack) {
 
 // The buffer is primed: starts each channel's voice looping over its whole ARAM buffer
 // (both halves) at the play list's sample rate, with the slow release for volume curve 15,
-// and marks the track playing (state 6). The submix volume it works out first is not used.
+// and marks the track playing. The submix volume it works out first is not used.
 static void StartStreamVoices(TPerf* pTrack) {
     TStmPlayList* pList;
     u8 bSlowRelease;
@@ -53,7 +53,7 @@ static void StartStreamVoices(TPerf* pTrack) {
     for (i = 0; i < pList->nChannels; i++) {
         Voc_StartStream(pTrack->apVoices[i], ARAM_STREAM_BUFFER_SIZE, pList->nSampleRate, bSlowRelease);
     }
-    pTrack->nState = 6;
+    pTrack->nState = PERF_STATE_PLAYING;
 }
 
 // Queues a disc read of uLen bytes at uOffset of hFile into pDst; pfnDone gets the track and nId
@@ -239,8 +239,8 @@ static void Stm_ReadDoneCB(void* pDst, int nBytes, TPerf* pTrack, u8 nId) {
 
 // Primes a streamed track (Stm_Start): takes a voice per channel (never stolen, the stream flags,
 // Trk_VoiceEndCB), gives the track a new read id (never 0), clears its counts, marks it filling
-// (state 4) and queues the read of the stream's first half-buffer per channel. Nothing without a
-// play list or stream, or when it is primed already (state 5); when a voice cannot be had it stops
+// and queues the read of the stream's first half-buffer per channel. Nothing without a
+// play list or stream, or when it is primed already; when a voice cannot be had it stops
 // there, keeping the voices it took.
 static void PrimeStreamer(TPerf* pTrack) {
     TStmPlayList* pList;
@@ -251,7 +251,7 @@ static void PrimeStreamer(TPerf* pTrack) {
 
     pList = pTrack->pTmpl->data.pPlayList;
     hFile = Stm_GetStreamFile();
-    if (pList == NULL || pTrack->nState == 5) return;
+    if (pList == NULL || pTrack->nState == PERF_STATE_FILLED) return;
     if (pTrack->u.stm.pStream == NULL) return;
     request.flags.n = 0;
     request.vols.nVolume = 0x3FFF;
@@ -276,7 +276,7 @@ static void PrimeStreamer(TPerf* pTrack) {
     pTrack->u.stm.uFilled = 0;
     pTrack->u.stm.uPlayed = 0;
     pTrack->bits.b.bNewVariation = 0;
-    pTrack->nState = 4;
+    pTrack->nState = PERF_STATE_FILLING;
     pTrack->u.stm.nReadId = gStmLastReadId;
     pTrack->nVoices += pList->nChannels;
     pTrack->u.stm.flags.n = 0;
@@ -332,11 +332,11 @@ void Stm_Exit(TPerf* pTrack) {
 }
 
 // Starts a streamed track (Trk_Start), under the stream lock: primes it (PrimeStreamer) or, when it
-// is primed already (state 5), starts its voices. Nothing without a play list.
+// is primed already, starts its voices. Nothing without a play list.
 void Stm_Start(TPerf* pTrack) {
     if (pTrack->pTmpl->data.pPlayList == NULL) return;
     AudLock_Lock("Stm_Start");
-    if (pTrack->nState != 5) {
+    if (pTrack->nState != PERF_STATE_FILLED) {
         PrimeStreamer(pTrack);
     } else {
         StartStreamVoices(pTrack);
@@ -352,7 +352,7 @@ void Stm_Stop(TPerf* pTrack) {
 }
 
 // Once a frame (Trk_Tick), under the stream lock: resumes the voices paused by a disc error once
-// the drive is fine; a filling track (state 4) starts its voices once its first blocks are in ARAM;
+// the drive is fine; a filling track starts its voices once its first blocks are in ARAM;
 // a playing or stopping one counts the bytes played and pauses its voices while playing is about to
 // catch up with the data sent (bStarved), resuming them after. When the voices start and each time
 // a half of their ARAM buffers is free, it queues silence after a stream that has ended, stops the
@@ -383,22 +383,22 @@ u8 Stm_Tick(TPerf* pTrack) {
         }
     }
     switch (pTrack->nState) {
-    case 4:
+    case PERF_STATE_FILLING:
         uFull = pList->nChannels * STMBLOCK_DATA_SIZE;
         uFull = pTrack->u.stm.uLength <= uFull ? pTrack->u.stm.uLength : uFull;
         if (pTrack->u.stm.uFilled != 0 && pTrack->u.stm.uFilled >= uFull) {
             if (pTrack->u.stm.flags.b.bHold) {
                 bFeed = 1;
                 pTrack->u.stm.flags.b.bHold = 0;
-                pTrack->nState = 5;
+                pTrack->nState = PERF_STATE_FILLED;
             } else {
                 bFeed = 1;
                 StartStreamVoices(pTrack);
             }
         }
         break;
-    case 3:
-    case 6:
+    case PERF_STATE_STOPPING:
+    case PERF_STATE_PLAYING:
         ppVoice = pTrack->apVoices;
         if (*ppVoice == NULL) break;
         uOld = (*ppVoice)->uPlayPos;
@@ -440,11 +440,11 @@ u8 Stm_Tick(TPerf* pTrack) {
         } else if (pTrack->u.stm.flags.b.bSilenceQueued) {
             pTrack->u.stm.flags.b.bSilenceQueued = 0;
             if (pTrack->u.stm.pStream->uLoop == 0xFFFFFFFF) {
-                Trk_StopAllVoices(pTrack, 1);
+                Trk_StopAllVoices(pTrack, TRK_STOP_NOW);
             } else {
                 pTrack->u.stm.uFilled = 0;
             }
-        } else if (pTrack->nState != 3) {
+        } else if (pTrack->nState != PERF_STATE_STOPPING) {
             s32 hFile = Stm_GetStreamFile();
             // fake match: volatile on the three reads below, for the original's load order
             u32 uCap = pList->nChannels << 15;
@@ -460,13 +460,13 @@ u8 Stm_Tick(TPerf* pTrack) {
     }
     ProcessAudStreamReadQueue();
     AudLock_Unlock("Stm_Tick");
-    if (pTrack->nState == 2 && CheckQueue(pTrack)) {
+    if (pTrack->nState == PERF_STATE_STOPPED && CheckQueue(pTrack)) {
         Stm_Start(pTrack);
     }
-    return pTrack->nState != 2;
+    return pTrack->nState != PERF_STATE_STOPPED;
 }
 
-// Switches a streamed track to play list nPlayList; while it is busy (state 3 and up) the change
+// Switches a streamed track to play list nPlayList; while it plays or is stopping the change
 // waits (CheckQueue). A new play list takes a new buffer and is written into the template itself,
 // with its channel count, so it holds for every track of that sound.
 void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
@@ -480,11 +480,11 @@ void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
     nOld = 0;
     pTmpl = pTrack->pTmpl;
     AudLock_Lock("Stm_SetPlayList");
-    if (pTrack->nState > 2) {
+    if (pTrack->nState > PERF_STATE_STOPPED) {
         pTrack->u.stm.nNextPlayList = nPlayList;
     } else {
         pList = Ses_GetStreamPlayList(nPlayList);
-        if (pTrack->nState == 2) {
+        if (pTrack->nState == PERF_STATE_STOPPED) {
             pOld = pTmpl->data.pPlayList;
             nOld = pOld->nId;
         } else {
@@ -506,7 +506,7 @@ void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
 }
 
 // Picks the stream to play (0xFFFE: a random one, not the last one again) and its length. While the
-// track is busy (state 3 and up) the stream waits for the next start: nMode 0 as is, 2 after
+// track plays or is stopping the stream waits for the next start: nMode 0 as is, 2 after
 // letting the voices end; nMode 1 instead cancels every waiting change.
 void Stm_SetStream(TPerf* pTrack, u16 nStream, int nMode) {
     TTrack* pTmpl;
@@ -514,10 +514,10 @@ void Stm_SetStream(TPerf* pTrack, u16 nStream, int nMode) {
 
     pTmpl = pTrack->pTmpl;
     AudLock_Lock("Stm_SetStream");
-    if (pTrack->nState > 2) {
+    if (pTrack->nState > PERF_STATE_STOPPED) {
         if (nMode != 1) {
             if (nMode == 2) {
-                Trk_StopAllVoices(pTrack, 0);
+                Trk_StopAllVoices(pTrack, TRK_STOP_RELEASE);
             }
             pTrack->u.stm.nNextStream = nStream;
         } else {
