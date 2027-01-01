@@ -184,7 +184,7 @@ static void Golfer_TableSetup(void) {
     if ((s8)gCurGolferRecord.bAvailable != 0) {
         Mem_cpy(&gGolferTable[FIRST_CREATED_GOLFER], &gCurGolferRecord, sizeof(GolferRecord));
     }
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < NUM_GOLFERS; i++) {
             for (k = 0; k < NUM_ATTRS; k++) {
                 gGolferTable[i].attr[k] = 105;
@@ -550,7 +550,7 @@ void Options_SetDefaults(GameOptions* pOpt) {
     pOpt->abRowOn[3] = 0;
     pOpt->bPuttingGrid = 0;
     fn_8002EBA4((u8*)pOpt, 1);
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < 4; i++) {
             for (j = 0; j < 19; j++) {
                 pOpt->abTrackOn[i][j] = 0;

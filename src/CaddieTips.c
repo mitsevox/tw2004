@@ -216,7 +216,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     int nProfile;
 
     bControllerIsPulled = 0;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return;
     }
     if (!gSession.options.aOnOffOptions[0]) {

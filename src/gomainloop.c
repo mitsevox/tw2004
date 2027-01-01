@@ -527,7 +527,7 @@ static u8 GO_vSwitchGameMode(void) {
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && GO_IsHoleQueued()) {
         return_value = 1;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && !gSession.bDemo
-               && (gSession.uFlags & 0x4000)) {
+               && (gSession.uFlags & SESSION_DEMO_SETUP)) {
         if (Input_AnyPadPressed(0)) {
             DEMO_ResetE3DemoTiming();
         }
@@ -538,7 +538,7 @@ static u8 GO_vSwitchGameMode(void) {
         if (Input_AnyPadPressed(0)) {
             return_value = 1;
         }
-        if ((gSession.uFlags & 0x4000) && DEMO_IsE3DemoTimedOut()) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && DEMO_IsE3DemoTimedOut()) {
             return_value = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {

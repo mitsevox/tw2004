@@ -1320,7 +1320,7 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
     Emotion_UpdatePlayerEmotion(nPlayer);
     SitDev_QueueEvent(nPlayer, 0, 0x21);
     lbl_80281E12 = 1;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         fn_8006AAB4(nPlayer, 2);
     }
 }

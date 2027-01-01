@@ -3738,7 +3738,7 @@ void GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer) {
     f32* pCam;
     f32 fPower;
     pCam = CameraController_GetCameraOrigin(pView);
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         if (nPlayer == 0 && gPlayers[nPlayer].ball.nLie == 0) {
             pView->nSpecialSwingType = 2;
             SW_KillVibration(nPlayer);
