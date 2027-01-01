@@ -198,7 +198,7 @@ order	area	file	task	scope	state
 195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	open
 196	Career	Calendar.c	pass	the whole file	done
 197	Career	LadderMap.c	pass	the whole file	open
-198	Career	GameMode4Menu.c	pass	the whole file	open
+198	Career	GameMode4Menu.c	pass	the whole file	done
 199	Career	fe_stats.c	pass	the whole file	open
 200	Career	FE_CalendarPopups.c	pass	the whole file	done
 201	Career	CalendarScreen.c	pass	the whole file	open

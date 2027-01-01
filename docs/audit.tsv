@@ -54,7 +54,7 @@ GameMode11.c	open
 GameMode12.c	open		
 GameMode22.c	open		
 GameMode26.c	open		
-GameMode4Menu.c	open		
+GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	open		
 GameMode8.c	open		
