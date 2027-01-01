@@ -17,7 +17,8 @@
 #include "game/modes/challenge.h"
 #include "game/earnings.h"
 
-s32 gPlayNowSavedOptionC = 4;           // gSession.options.nWeather saved while a challenge runs
+// gSession.options.nWeather saved while a challenge runs
+s32 gPlayNowSavedOptionC = WEATHER_OPTION_MODE_CLEAR;
 Challenge* gChallengeList = gPlayNowChallenges; // the list being played (mode 24 swaps in its own)
 s32 gNumChallenges = 83;                // its length
 
@@ -424,9 +425,9 @@ void PlayNow_StartChallenge(void) {
         break;
     }
     if (gChallengeList[gCurChallenge].bForceWeather) {
-        gSession.options.nWeather = 3;
+        gSession.options.nWeather = WEATHER_OPTION_RAIN;
     } else {
-        gSession.options.nWeather = 0;
+        gSession.options.nWeather = WEATHER_OPTION_CLEAR;
     }
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gSession.options.nWind = gChallengeList[gCurChallenge].nWind;
@@ -1288,13 +1289,12 @@ u8 PlayNow_GetCalendarFlag(void) {
     return gPlayNowCalendarFlag;
 }
 
-// Forces the next weather pick (fn_8006F650, at the start of a hole) to its effect bit 1 at amount
-// fAmount (kept to 0.1..1 when applied), the effect the game option nWeather 3 picks with a random
-// amount. A challenge with bForceWeather passes its fWeatherAmount (PlayNow_ApplyChallengeSetup); a
+// Makes the next hole rainy at strength fAmount (kept to 0.1..1 when applied), whatever the weather
+// option. A challenge with bForceWeather passes its fWeatherAmount (PlayNow_ApplyChallengeSetup); a
 // replay passes its saved amount (GameModeReplay.c).
 void PlayNow_ForceWeather(f32 fAmount) {
-    lbl_802811F0->bForced = 1;
-    lbl_802811F0->fAmount = fAmount;
+    gpWeatherMgr->bForceRain = 1;
+    gpWeatherMgr->fStrength = fAmount;
 }
 
 // Sends game message 18 with player nPlayer. The timed modes send it when a player's turn or time

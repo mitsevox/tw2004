@@ -17,7 +17,7 @@ static GoLight* fn_8006EFB8(void);
 static void    fn_8006F080(GoLight* pLight);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283900), before the white below and the 128.0f and 0.0f fn_8006E2A4 uses first; its
+// 1.0f (0x80283900), before the white below and the 128.0f and 0.0f LI_vInitModule uses first; its
 // body is unknown, this one only reproduces the order.
 static f32 GoLighting_StrippedFn(void) {
     return 1.0f;
@@ -27,7 +27,7 @@ const GXColor lbl_80283904 = {0xFF, 0xFF, 0xFF, 0xFF};    // white
 
 // Makes the pool (every light free), loads no lights, and sets channel 4's ambient and material
 // colours to white.
-void fn_8006E2A4(void) {
+void LI_vInitModule(void) {
     GXColor amb;
     GXColor mat;
     GoLight* pLight;
@@ -73,7 +73,7 @@ void fn_8006E2A4(void) {
 }
 
 // Frees the pool.
-void fn_8006E424(void) {
+void LI_vCloseModule(void) {
     if (gpLighting->pPool != NULL) {
         Circular_MemFreeFunc(gpLighting->pPool);
         gpLighting->pPool = NULL;
@@ -268,7 +268,7 @@ void fn_8006EADC(TObject* pObj) {
         pPoint = gpLighting->aDirections;
         for (i = 0; i < gpLighting->nDirectionals; i++) {
             uMask |= 1 << i;
-            LLMath_mat44fltMultiply33(pCamera->viewMtx, *pPoint, vPos);
+            LLMath_mat44fltMultiply33(pCamera->mModelToView, *pPoint, vPos);
             aPos[0][i] = vPos[0];
             aPos[1][i] = vPos[1];
             aPos[2][i] = vPos[2];
@@ -280,7 +280,7 @@ void fn_8006EADC(TObject* pObj) {
         for (i = 0; i < gpLighting->nDirectionals; i++) {
             uMask |= 1 << i;
             LLMath_mat44fltMultiply33(mInv, *pPoint, vPos);
-            LLMath_mat44fltMultiply33(pCamera->viewMtx, vPos, vPos);
+            LLMath_mat44fltMultiply33(pCamera->mModelToView, vPos, vPos);
             aPos[0][i] = vPos[0];
             aPos[1][i] = vPos[1];
             aPos[2][i] = vPos[2];
@@ -458,8 +458,8 @@ void fn_8006F144(LF_SLightFogEnvironment* pSet) {
 void fn_8006F148(LF_SLightFogEnvironment* pSet) {
 }
 
-void fn_8006F14C(void) {
+void LI_InitModules_Empty(void) {
 }
 
-void fn_8006F150(void) {
+void LI_CloseModules_Empty(void) {
 }

@@ -25,10 +25,10 @@ void BFX_vInit(void) {
     TG_iFindTextureGroupAndTexture(FEtm_PackName("marker"), &gpBallMarkerBank, &gpBallMarkerTex);
     desc[0] = 0x10;
     desc[1] = 4;
-    SD_InitShaderObject(&gBallMarkerMesh, 0, desc);
+    SD_InitShaderObject(&gBallMarkerMesh, SD_TYPE_PRELIT_TEXTURED, desc);
 }
 
-void fn_80093AD4(void) {
+void BFX_StartFrame(void) {
     gbBallMarkerRestartBuffer = 1;
 }
 
@@ -90,7 +90,7 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         gBallMarkerTexCoords[nPlayer][5] = 0.0f;
         gBallMarkerTexCoords[nPlayer][6] = 1.0f;
         gBallMarkerTexCoords[nPlayer][7] = 1.0f;
-        RenderState_SetDrawFlags(0x70);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
         desc.nCount = 4;
@@ -106,6 +106,6 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
     }
 }
 
-void fn_80093D14(void) {
+void BFX_vClose(void) {
     SD_FreeShaderObject(&gBallMarkerMesh);
 }

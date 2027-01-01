@@ -133,9 +133,7 @@ static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
     return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) > 17.0f;
 }
 
-// The weather tip's test (tip 19, three short versions): the hole's weather has flag 0x2
-// (lbl_802811F0; fn_8006F650 rolls it per course, and fn_8006FB10 then starts particle effects 0 to
-// 2 at a strength and sets the turf speed). nPlayer is not read.
+// The weather tip's test (tip 19, three short versions): it rains on this hole. nPlayer is not read.
 static u8 CTIP_CheckWeatherTrigger(int nPlayer) {
     return Weather_IsRaining() != 0;
 }

@@ -16,7 +16,6 @@
 // top of the player's GolferStack (gGolferStacks). Most of these drive the camera, HUD and events
 // around the swing.
 
-typedef struct Vec4 { f32 x, y, z, w; } Vec4;
 
 u8            lbl_80281E13;
 u8            lbl_80281E12;
@@ -160,7 +159,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
 
     CameraController_ResetCameraState(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]));
     nView = gPlayers[nPlayer].nView[0];
-    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x19, nPlayer, nView);
+    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, nPlayer, nView);
     gpGame->pfnPreShotInit(nPlayer);
     fn_80062B64(nPlayer);
     fn_80062B60(nPlayer);
@@ -182,15 +181,15 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
     Character_PrepareForRendering(nPlayer);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     if (gpGame->bCharacterPreshotReset != 0) {
-        fn_800957D8(gPlayers[nPlayer].pChar);
+        CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
     }
     GameEffects_ResetGameEffectSettings();
     GM_ClearShotBonusStats(nPlayer);
     TARGET_ResetMomentums(nPlayer);
     CharacterState_ResetMorphState(gPlayers[nPlayer].pChar, 1);
     Emotion_UpdatePlayerEmotion(nPlayer);
-    if (gPlayers[nPlayer].pChar->nMorphTargetState == 0) {
-        fn_800957B0(gPlayers[nPlayer].pChar, 1);
+    if (gPlayers[nPlayer].pChar->nMorphTargetState == CHARMORPH_NONE) {
+        CharacterState_SetMorphState(gPlayers[nPlayer].pChar, CHARMORPH_RANDOM_0);
     }
     fn_80045824(nPlayer);
     SW_vClearBoosts(nPlayer);
@@ -216,9 +215,9 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
         SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
         if (gPlayers[nPlayer].bPenaltyShot != 0 && gPlayers[nPlayer].ball.nLie != 0
             && !Lessons_IsRunning()) {
-            fn_80095744(gPlayers[nPlayer].pChar, 10);
+            CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_DROP_BALL);
         } else {
-            fn_80095744(gPlayers[nPlayer].pChar, 1);
+            CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_PRESHOT);
         }
         CharacterState_UpdateSKAState(gPlayers[nPlayer].pChar);
         nView = gPlayers[nPlayer].nView[0];
@@ -237,17 +236,17 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
     Vec4    vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     u8      bInHand = 0;
     View*   pV;
-    GoDynObjTee* pSlot;
+    DynObj_sTeeMgr* pTeeMgr;
     int     nSteps, i;
     f32     vHand[4];
 
     pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
-    pSlot = &gpDynObjState->aTee[nPlayer];
+    pTeeMgr = &gpDynObjState->aTeeMgr[nPlayer];
     if (pV->nCurCamera != 11 && pV->nCurCamera != 0 && gpGame->pfnOKToShoot(nPlayer)) {
         GOLFERSTATE_Switch(GS_SHOT_SETUP, nPlayer);
         return;
     }
-    if (fn_80095780(gPlayers[nPlayer].pChar) == 10) {
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_DROP_BALL) {
         if (Character_IsTagSet(gPlayers[nPlayer].pChar, 3)) {
             if (fn_80062BB0(gPlayers[nPlayer].pChar, 3)) {
                 fn_80062B98(gPlayers[nPlayer].pChar, 3);
@@ -282,7 +281,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
             DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 0);
         } else {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pChar, gPlayers[nPlayer].ball.vPos);
-            Character_GetTeeInHandPositionAndRot(gPlayers[nPlayer].pChar, pSlot->v30, pSlot->v50);
+            Character_GetTeeInHandPositionAndRot(gPlayers[nPlayer].pChar, pTeeMgr->vPos, pTeeMgr->vAngles);
             bInHand = 1;
         }
     } else if (gPlayers[nPlayer].ball.nLie == 0) {
@@ -319,9 +318,10 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
             }
         }
     }
-    if (fn_80095780(gPlayers[nPlayer].pChar) != 10 && fn_80095780(gPlayers[nPlayer].pChar) != 1 &&
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_DROP_BALL
+        && CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_PRESHOT &&
         GolfCamera_IsThereACameraGoingToBeTimeTriggered(pV, nPlayer)) {
-        fn_80095744(gPlayers[nPlayer].pChar, 5);
+        CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
         CharacterState_UpdateSKAState(gPlayers[nPlayer].pChar);
         CameraController_PostEvent(pV, CAMEVENT_PRESHOT_TIMED, nPlayer);
     }
@@ -329,7 +329,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
         && (GolfCamera_IsPreShotCamReadyForFade(pV, nPlayer, 0.25f)
             || !GolfCamera_IsThereACameraGoingToBeTimeTriggered(pV, nPlayer))) {
         if (bInHand) {
-            if (fn_80095780(gPlayers[nPlayer].pChar) == 10) {
+            if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_DROP_BALL) {
                 Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].vBall);
             } else {
                 Physics_InitBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPrev, nPlayer);
@@ -341,10 +341,12 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
     if (pV->script.fCamTime > 10.0f) {
         GOLFERSTATE_Switch(GS_SHOT_SETUP, nPlayer);
     }
-    if (fn_80095780(gPlayers[nPlayer].pChar) != 10 && fn_80095780(gPlayers[nPlayer].pChar) != 1 &&
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_DROP_BALL
+        && CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_PRESHOT &&
         GolfCamera_IsPreShotCamReadyForFade(pV, nPlayer, 0.25f) && !CameraController_IsFadeOn(pV)) {
         CameraController_FadeOut(pV, 0.25f, (f32*)&vOffset);
-    } else if ((fn_80095780(gPlayers[nPlayer].pChar) == 10 || fn_80095780(gPlayers[nPlayer].pChar) == 1) &&
+    } else if ((CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_DROP_BALL
+                || CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_PRESHOT) &&
                gPlayers[nPlayer].pChar->fAnimTime > gPlayers[nPlayer].pChar->fAnimEnd - 0.25f &&
                !CameraController_IsFadeOn(pV)) {
         CameraController_FadeOut(pV, 0.25f, (f32*)&vOffset);
@@ -379,7 +381,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0xC, nPlayer, nView);
     }
     if (gpGame->nPreShotAnimationsMode != GM_ANIMS_OFF) {
-        fn_80095744(gPlayers[nPlayer].pChar, 2);
+        CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_STAND);
         CharacterState_UpdateSKAState(gPlayers[nPlayer].pChar);
     }
     fn_80062C38();
@@ -394,10 +396,10 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
     if (gpGame->bAIPreshotSetup != 0) {
         TARGET_SetupTarget(nPlayer);
     }
-    if (gPlayers[nPlayer].pChar->nMorphTargetState == 4 ||
-        gPlayers[nPlayer].pChar->nMorphTargetState == 5) {
+    if (gPlayers[nPlayer].pChar->nMorphTargetState == CHARMORPH_CLIP ||
+        gPlayers[nPlayer].pChar->nMorphTargetState == CHARMORPH_ENDED) {
         CharacterState_ResetMorphState(gPlayers[nPlayer].pChar, 1);
-        fn_800957B0(gPlayers[nPlayer].pChar, 1);
+        CharacterState_SetMorphState(gPlayers[nPlayer].pChar, CHARMORPH_RANDOM_0);
     }
     Physics_InitShotData(pBall);
     gPlayers[nPlayer].distanceToPin = GameAnalysis_GetInitialDistanceToPin(nPlayer);
@@ -476,9 +478,9 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     int   i;
 
     if (pV->nCurCamera == 0 && Player_IsCPU(nPlayer) && GM_GetModeType() != GM_Lessons_mode) {
-        fn_800957D8(gPlayers[nPlayer].pChar);
+        CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
     }
-    fn_80095744(gPlayers[nPlayer].pChar, 5);
+    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
     Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
     Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
     STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
@@ -533,13 +535,13 @@ static void STATEFUNC_SwingInit(int nPlayer) {
         DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 1);
         for (i = 0; i < gSession.nNumPlayers; i++) {
             pBall = &PLAYER(i)->ball;
-            DynObj_ShotDivotHoleHide(pBall, i);
-            DynObj_DivotHide(pBall, i);
+            DynObj_ShotDivotHoleHide(pBall->vPos, i);
+            DynObj_DivotHide(pBall->vPos, i);
         }
     }
     pOwnBall = &gPlayers[nPlayer].ball;
-    DynObj_ShotDivotHoleHide(pOwnBall, nPlayer);
-    DynObj_DivotHide(pOwnBall, nPlayer);
+    DynObj_ShotDivotHoleHide(pOwnBall->vPos, nPlayer);
+    DynObj_DivotHide(pOwnBall->vPos, nPlayer);
     gPlayers[nPlayer].bUsedMulligan = 0;
     gPlayers[nPlayer].bPlanReady = 0;
     gPlayers[nPlayer].uFlags     = 0;
@@ -621,8 +623,8 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             BreakLine_Reset(gPlayers[nPlayer].nView[0]);
             GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
             Character_AlignShotWithTarget(nPlayer, 1, 1);
-            fn_800957D8(gPlayers[nPlayer].pChar);
-            fn_80095744(gPlayers[nPlayer].pChar, 5);
+            CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
+            CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
             TARGET_SetupTarget(nPlayer);
             fn_80062C38();
             if (gSession.nSplitScreen != 0) {
@@ -677,19 +679,21 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
         }
     }
     Character_AlignShotWithTarget(nPlayer, 1, 1);
-    fn_800957D8(gPlayers[nPlayer].pChar);
-    gPlayers[nPlayer].pChar->nCurState = 7;
-    gPlayers[nPlayer].pChar->nTargetState = 7;
+    CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
+    gPlayers[nPlayer].pChar->nCurState = CHARANIM_DOWNSWING;
+    gPlayers[nPlayer].pChar->nTargetState = CHARANIM_DOWNSWING;
     if (gPlayers[nPlayer].uFlags & 8) {
         CharacterState_SetTapInState(gPlayers[nPlayer].pChar);
     } else {
         if (GolfCamera_IsSlowMoSwingCamActive() || GolfCamera_Choose3ScreenCam(pV, nPlayer) ||
             GolfCamera_ChooseHeartBeatCam(pV, nPlayer) || GolfCamera_ChooseShutterCam(pV, nPlayer)) {
-            CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, 0, SKABlender_BlendLinear, 1, 8,
-                                           -20000.0f, -30000.0f, -10000.0f, 0.0f, -10000.0f);
+            CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, IGSKA_SWING, SKABlender_BlendLinear, 1,
+                                           CHARANIM_HOLD_END, ANIMTIME_NOW,
+                                           ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         } else {
-            CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, 0, SKABlender_BlendLinear, 1, 8,
-                                           -20000.0f, -90000.0f, -10000.0f, 0.0f, -10000.0f);
+            CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, IGSKA_SWING, SKABlender_BlendLinear, 1,
+                                           CHARANIM_HOLD_END, ANIMTIME_NOW,
+                                           ANIMTIME_HALFWAY_TO_HIT, ANIMTIME_END, 0.0f, ANIMTIME_END);
         }
         SKEL_SetIKSolutionWeight(gPlayers[nPlayer].pChar->pModel->pSkel, 1.0f);
     }
@@ -698,8 +702,8 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
         DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 1);
     }
     pBall = &gPlayers[nPlayer].ball;
-    DynObj_ShotDivotHoleHide(pBall, nPlayer);
-    DynObj_DivotHide(pBall, nPlayer);
+    DynObj_ShotDivotHoleHide(pBall->vPos, nPlayer);
+    DynObj_DivotHide(pBall->vPos, nPlayer);
     if (gSession.bReplay != 0) {
         GameEffects_ResetGameEffectSettings();
     } else {
@@ -742,13 +746,17 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
                 bSpecial = GolfCamera_ChooseSuperSwing(pV, nPlayer);
             }
             if (bSpecial) {
-                CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, 0x12, SKABlender_BlendLinear, 1, 8,
-                                               -20000.0f, -30000.0f, -10000.0f, 0.0f, -10000.0f);
+                CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, IGSKA_SUPER_SWING,
+                                               SKABlender_BlendLinear, 1,
+                                               CHARANIM_HOLD_END, ANIMTIME_NOW,
+                                               ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
             } else {
-                CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, 0, SKABlender_BlendLinear, 1, 8,
-                                               -20000.0f, -90000.0f, -10000.0f, 0.0f, -10000.0f);
+                CharacterState_AddSKABlendData(gPlayers[nPlayer].pChar, 1, IGSKA_SWING,
+                                               SKABlender_BlendLinear, 1,
+                                               CHARANIM_HOLD_END, ANIMTIME_NOW,
+                                               ANIMTIME_HALFWAY_TO_HIT, ANIMTIME_END, 0.0f, ANIMTIME_END);
             }
-            fn_800957D8(gPlayers[nPlayer].pChar);
+            CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
             SW_vUIBlurReset(nPlayer);
             fn_80062D98();
         }
@@ -1110,7 +1118,7 @@ static void STATEFUNC_GreenMorphInit(int nPlayer) {
 // State 9: the putt-line view. Pops when neither button 46 nor 48 is held and the view's vViewScale[1]
 // is 1.0. For a human outside a replay, before the swing starts, the caddie updates and
 // button 6 re-plans: the game's 0x264 callback (with gpGame+0x284) or a putt aims at the pin,
-// anything else re-chooses a target; then Shot_Prepare, the break line, animation 5.
+// anything else re-chooses a target; then Shot_Prepare, the break line, CHARANIM_ADDRESS.
 static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
     if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2E, 1))) {
         if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x30, 1))) {
@@ -1136,8 +1144,8 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             Shot_Prepare(nPlayer, 1);
             BreakLine_Reset(gPlayers[nPlayer].nView[0]);
             Character_AlignShotWithTarget(nPlayer, 1, 1);
-            fn_800957D8(gPlayers[nPlayer].pChar);
-            fn_80095744(gPlayers[nPlayer].pChar, 5);
+            CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
+            CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
             fn_80062C38();
             if (gSession.nSplitScreen != 0) {
                 fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
@@ -1154,7 +1162,7 @@ static void STATEFUNC_GreenMorphExit(int nPlayer) {
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[0] = 1.0f;
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[1] = 1.0f;
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[2] = 1.0f;
-    fn_80039344(gPlayers[nPlayer].nView[0], 0.0f);
+    PostFx_SetScreenDimmingPercentage(gPlayers[nPlayer].nView[0], 0.0f);
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].nView[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0xC, nPlayer, nView);
@@ -1180,7 +1188,8 @@ void STATEFUNC_SimulateInit(int nPlayer) {
         Mem_cpy(&p->ballBefore, &p->ball, sizeof(Ball));
     }
     p->ballBefore.nPlayer = -1;
-    if (fn_80095780(gPlayers[nPlayer].pChar) != 11 && Lessons_AllowFlightCamera()
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_TAP_IN &&
+        Lessons_AllowFlightCamera()
         && !GolfCamera_bIs3ScreenCamOn()) {
         nView = gPlayers[nPlayer].nView[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0xE, nPlayer, nView);
@@ -1318,9 +1327,9 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
 
 // State 13: holed out, the golfer reacts. On the first frame the view gets the remove-ball choice
 // (GM_ChooseRemoveBallState) and the post-shot animation choice; with gpGame+0x294 (not on script
-// cameras 1/4) the reaction animation 9 plays or camera 16 is cut to. When the remove-ball choice
+// cameras 1/4) CHARANIM_REACTION plays or camera 16 is cut to. When the remove-ball choice
 // is set and the camera is not 16, flag bit 2 is set and it is state 17 (fade to remove ball).
-// While animation 9 plays, camera 16 is taken once the animation allows, and the reaction shot
+// While CHARANIM_REACTION plays, camera 16 is taken once the animation allows, and the reaction shot
 // lines up.
 static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
@@ -1336,9 +1345,10 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
         if (gpGame->nPostShotAnimationsMode != GM_ANIMS_OFF && pV->script.nFade != CAMFADE_OUT &&
             pV->script.nFade != CAMFADE_OUT_DONE) {
             if (!(gPlayers[nPlayer].uFlags & 8) || fn_8006AA9C(nPlayer) == 2) {
-                if (fn_80095780(gPlayers[nPlayer].pChar) != 9 && fn_80095798(gPlayers[nPlayer].pChar) != 9 &&
+                if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION
+                    && CharacterState_GetTargetSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION &&
                     GolfCamera_ShowPostShotAnimations(pV)) {
-                    fn_80095744(gPlayers[nPlayer].pChar, 9);
+                    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
                 } else {
                     CameraController_SetCameraMode(pV, 0x10, nPlayer, gPlayers[nPlayer].nView[0]);
                 }
@@ -1351,12 +1361,14 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
         GOLFERSTATE_Switch(GS_FADE_TO_REMOVE_BALL, nPlayer);
         return;
     }
-    if (fn_80095780(gPlayers[nPlayer].pChar) == 9 && pV->nCurCamera != 0x10 && GM_GetModeType()
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION &&
+        pV->nCurCamera != 0x10
+        && GM_GetModeType()
         != GM_Lessons_mode &&
         !SKABlender_IsNotSingleSKA(&gPlayers[nPlayer].pChar->blend)) {
         CameraController_SetCameraMode(pV, 0x10, nPlayer, gPlayers[nPlayer].nView[0]);
     }
-    if (fn_80095780(gPlayers[nPlayer].pChar) == 9) {
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION) {
         if ((fn_80062C1C(gPlayers[nPlayer].pChar) != 0 || fn_80062C10(gPlayers[nPlayer].pChar) != 0) &&
             !GolfCamera_IsPostShotCamFinalCutDone(pV)) {
             GolfCamera_CutToGolferDoneAnimatingCam(pV, nPlayer);
@@ -1369,7 +1381,7 @@ static void STATEFUNC_ConcededInit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     GolfCamera_AbortAllSpecialSwings(pV, nPlayer);
-    CameraController_SetCameraMode(pV, 0x19, nPlayer, gPlayers[nPlayer].nView[0]);
+    CameraController_SetCameraMode(pV, CAMMODE_STILL, nPlayer, gPlayers[nPlayer].nView[0]);
     if (pV->script.nFade == CAMFADE_OUT || pV->script.nFade == CAMFADE_HOLD || pV->script.nFade
         == CAMFADE_OUT_DONE) {
         CameraController_FadeIn(pV, 0.25f, (f32*)&vOffset);
@@ -1396,7 +1408,7 @@ static void STATEFUNC_ShowYardageInit(int nPlayer) {
 const Vec4    lbl_80183620 = {0.0f, 0.0f, 0.0f, 0.5f};
 
 // State 14: the ball has come to rest, not holed. First frame: the post-shot animation choice to
-// the view, the reaction (animation 9 or camera 15) and a rumble tick. Camera 15 once the animation
+// the view, the reaction (CHARANIM_REACTION or camera 15) and a rumble tick. Camera 15 once the animation
 // allows; the reaction shot lines up. Then, unless GUI_CheckMessageQue: without
 // GUI_IsPostShotUIAnimating, once the fade has completed an OOB ball is replaced (low-IQ penalty)
 // and the golfer's turn ends; before that, when the reaction animation is far enough along, it is
@@ -1410,9 +1422,10 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
 
     if (lbl_80281E13 != 0) {
         GolfCamera_SetPostShowPostShotAnimations(pV, GM_ShowPostShotAnimation(nPlayer));
-        if (fn_80095780(gPlayers[nPlayer].pChar) != 9 && fn_80095798(gPlayers[nPlayer].pChar) != 9 &&
+        if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION
+            && CharacterState_GetTargetSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION &&
             GolfCamera_ShowPostShotAnimations(pV)) {
-            fn_80095744(gPlayers[nPlayer].pChar, 9);
+            CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
         } else {
             CameraController_SetCameraMode(pV, 0xF, nPlayer, gPlayers[nPlayer].nView[0]);
         }
@@ -1420,13 +1433,16 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         lbl_80281E13 = 0;
     }
     vOffset = lbl_80183620;
-    if (fn_80095780(gPlayers[nPlayer].pChar) == 9 && pV->nCurCamera != 0xF && GM_GetModeType()
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION &&
+        pV->nCurCamera != 0xF
+        && GM_GetModeType()
         != GM_Lessons_mode &&
         !SKABlender_IsNotSingleSKA(&gPlayers[nPlayer].pChar->blend)) {
         CameraController_SetCameraMode(pV, 0xF, nPlayer, gPlayers[nPlayer].nView[0]);
     }
     if ((fn_80062C1C(gPlayers[nPlayer].pChar) != 0 || fn_80062C10(gPlayers[nPlayer].pChar) != 0) &&
-        fn_80095780(gPlayers[nPlayer].pChar) == 9 && !GolfCamera_IsPostShotCamFinalCutDone(pV)) {
+        CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION
+                && !GolfCamera_IsPostShotCamFinalCutDone(pV)) {
         GolfCamera_CutToGolferDoneAnimatingCam(pV, nPlayer);
     }
     if (GUI_CheckMessageQue()) return;
@@ -1439,7 +1455,8 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
             return;
         }
         if (CameraController_IsFadeOn(pV)) return;
-        if (!GolfCamera_IsPostShotCamFinalCutDone(pV) && fn_80095780(gPlayers[nPlayer].pChar) == 9) {
+        if (!GolfCamera_IsPostShotCamFinalCutDone(pV)
+            && CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION) {
             if (!(fn_80062C28(gPlayers[nPlayer].pChar) >= gpCamTuning->fFadeTime / 2.0f ||
                   pV->script.fScriptTime > 1.0f)) {
                 return;
@@ -1555,7 +1572,7 @@ static void STATEFUNC_FadeToTapInExit(int nPlayer) {
 
 static void STATEFUNC_TapInInit(int nPlayer) {
     GM_MovePlayerToBall(nPlayer);
-    fn_80095744(gPlayers[nPlayer].pChar, 11);
+    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_TAP_IN);
     STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
     STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
     Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
@@ -1567,7 +1584,7 @@ static void STATEFUNC_TapInInit(int nPlayer) {
     ViewController_GetIndexedViewController(gPlayers[nPlayer].nView[0])->bFlagOut = 1;
 }
 
-// State 16: a shot the game plays for the player. With animation 11 running and camera 12 set
+// State 16: a shot the game plays for the player. With CHARANIM_TAP_IN running and camera 12 set
 // (not on script cameras 1, 3, 4), at the ball-hit event (2; at once if there is none) the launch
 // is made with the controller set to the CPU for the call (so no error), then it is state 12.
 static void STATEFUNC_TapInUpdate(int nPlayer) {
@@ -1576,7 +1593,7 @@ static void STATEFUNC_TapInUpdate(int nPlayer) {
     View*      pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Character* pChar   = gPlayers[nPlayer].pChar;
 
-    if (fn_80095780(pChar) != 11) return;
+    if (CharacterState_GetCurrentSKAState(pChar) != CHARANIM_TAP_IN) return;
     if (pV->nCurCamera != 0xC) {
         CameraController_SetCameraMode(pV, 0xC, nPlayer, gPlayers[nPlayer].nView[0]);
         CameraController_FadeIn(pV, 0.75f, (f32*)&vOffset);
@@ -1626,7 +1643,7 @@ static void STATEFUNC_FadeToRemoveBallUpdate(int nPlayer) {
 static void STATEFUNC_FadeToRemoveBallExit(int nPlayer) {
 }
 
-// State 18: holed out. The ball goes to the pin, the lie becomes LIE_INCUP_e, animation 12.
+// State 18: holed out. The ball goes to the pin, the lie becomes LIE_INCUP_e, CHARANIM_REMOVE_BALL.
 static void STATEFUNC_RemoveBallInit(int nPlayer) {
     Ball* pBall       = &gPlayers[nPlayer].ball;
     Ball* pBallBefore = &gPlayers[nPlayer].ballBefore;
@@ -1642,16 +1659,16 @@ static void STATEFUNC_RemoveBallInit(int nPlayer) {
         gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
         Vec3Copy(pBall->vPos, pBallBefore->vPos);
     }
-    fn_80095744(gPlayers[nPlayer].pChar, 12);
+    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REMOVE_BALL);
 }
 
-// State 18, holed out: animation 12, the golfer picks the ball out of the cup and tosses it.
+// State 18, holed out: CHARANIM_REMOVE_BALL, the golfer picks the ball out of the cup and tosses it.
 // While the ball is in the hand it follows the hand bone (kept at least a real ball's radius,
 // 0.84 in, above the ground). From the animation's event 4 it follows the hand, and at event 3
 // (after 4) it is thrown: a real launch of the kept ball along the hand's motion, at 0.5 x 60 x 60
 // x FRAME_RATE x (yards moved / 1760) - the hand's speed in miles per hour, halved. Then the thrown
 // ball is stepped 20 ticks a frame and the live ball follows it. Camera 16 (with a fade in) once
-// animation 12 runs.
+// CHARANIM_REMOVE_BALL runs.
 static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -1660,7 +1677,8 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     f32   vPos[4];
     f32   fGround, fSpeed;
 
-    if (fn_80095780(gPlayers[nPlayer].pChar) == 12 && pV->nCurCamera != 0x10) {
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REMOVE_BALL &&
+        pV->nCurCamera != 0x10) {
         int nView = gPlayers[nPlayer].nView[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x10, nPlayer, nView);
         CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 0.75f,
@@ -1669,7 +1687,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     if (Character_IsHoldingBall(gPlayers[nPlayer].pChar)) {
         pBall = &gPlayers[nPlayer].ball;
         Vec3Copy(gPlayers[nPlayer].pChar->pModel->pMatrices[CharModel_GetBoneIndex(gPlayers[nPlayer].pChar->pModel,
-                                                                         0x54)][3],
+                                                                         SKEL_BONE_GBALL1)][3],
                  gPlayers[nPlayer].ball.vPos);
         Vec3Copy(pBall->vPos, vPos);
         vPos[1] += 30.0f;
@@ -1739,7 +1757,7 @@ static void STATEFUNC_RemoveBallExit(int nPlayer) {
 static void STATEFUNC_WaitInit(int nPlayer) {
     if (ViewController_GetActivePlayerNumber(gPlayers[nPlayer].nView[0]) == nPlayer) {
         int nView = gPlayers[nPlayer].nView[0];
-        CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x19, nPlayer, nView);
+        CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, nPlayer, nView);
     }
     Emotion_UpdatePlayerEmotion(nPlayer);
 }
@@ -1783,8 +1801,8 @@ static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     Shot_Plan(nPlayer, 1);
     Character_PrepareForRendering(nPlayer);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
-    fn_800957D8(gPlayers[nPlayer].pChar);
-    fn_80095744(gPlayers[nPlayer].pChar, 1);
+    CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
+    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_PRESHOT);
     Ter_StartCrowdAnimation(1.0f, 12.0f, 0.1f);
     GameEffects_ResetGameEffectSettings();
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -1946,7 +1964,7 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
     Shot_Plan(nPlayer, 1);
     gPlayers[nPlayer].fThinkTime = 0.0f;
     Character_AlignShotWithTarget(nPlayer, 1, 1);
-    fn_800957D8(gPlayers[nPlayer].pChar);
+    CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
     GameEffects_ResetGameEffectSettings();
     GM_ClearShotBonusStats(nPlayer);
     PlaceBall_ResetMomentums(nPlayer);
@@ -2159,10 +2177,10 @@ static asm void fn_80062DDC(register f32* pA, register f32* pB, register f32* pO
     blr
 }
 
-void fn_80062E00(void) {
+void CameraController_Init(void) {
     GolfCamera_Init();
 }
 
-void fn_80062E20(void) {
+void CameraController_DeInit(void) {
     GolfCamera_DeInit();
 }

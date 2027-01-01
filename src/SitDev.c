@@ -40,7 +40,7 @@ void SitDev_vInitModule(void) {
     SitDev_ClearBallThatWasHit();
 }
 
-// Round end (fn_8006CDC4): frees the commentary scripts' buffers (SitDevData pOptionalBuffer when
+// Round end (GO_vCloseIG): frees the commentary scripts' buffers (SitDevData pOptionalBuffer when
 // set, pScriptObject, pGroupFlags) and forgets the loaded scripts (gpSitDevScripts).
 void SitDev_vCloseModule(void) {
     if (gpSitDevData->pOptionalBuffer != NULL) {

@@ -1232,7 +1232,7 @@ void Startup_DeleteSaveGame(s32 nPort, s32 nSlot) {
     UISDoHint(gpFrontEnd->pHandler, 0x8D, 1, (s32*)&arg);
 }
 
-// Start-up's per-frame update: the main loop (gomainloop.c fn_8006D8E8) calls it each frame of game
+// Start-up's per-frame update: the main loop (gomainloop.c GO_vRunMainLoop) calls it each frame of game
 // type 1, in place of STATEMAIN_Update. Empty.
 void Startup_Update(void) {
 }
@@ -1271,8 +1271,8 @@ static void Startup_LoadLegalPicture(TStreamData* pObject) {
 // Build the card status table from scratch (as Startup_CheckCards does, without its messages), then look
 // for a card with status 3 (formatted, room for the saves) or out of range. Found: load the options
 // from the first card with a good save (MC_LoadOptionsFromFirstCardFound) and note in DiscCheck.c
-// (fn_80110458) whether that worked, 1 or 0. Each card passed on the way notes 0 first. Not found:
-// the reports start again from the top. Start-up command 20.
+// (DiscCheck_SetOptionsLoaded) whether that worked, 1 or 0. Each card passed on the way notes 0
+// first. Not found: the reports start again from the top. Start-up command 20.
 void Startup_LoadOptionsFromCard(void) {
     int i;
     int j;
@@ -1311,7 +1311,7 @@ void Startup_LoadOptionsFromCard(void) {
             case 11:
                 gStartupCardSlot = j;
                 gStartupCardPort = i;
-                fn_80110458(0);
+                DiscCheck_SetOptionsLoaded(0);
                 MC_Disconnect();
                 break;
             case 3:     // fake match: listed although default covers it; it sets the compare order
@@ -1329,9 +1329,9 @@ done:
     if (bFound) {
         MC_Connect();
         if (MC_LoadOptionsFromFirstCardFound() == 0) {
-            fn_80110458(1);
+            DiscCheck_SetOptionsLoaded(1);
         } else {
-            fn_80110458(0);
+            DiscCheck_SetOptionsLoaded(0);
         }
         MC_Disconnect();
     } else {

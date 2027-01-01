@@ -18,80 +18,75 @@ typedef struct {
     float radius;
 } Sphere;
 
-typedef struct {
-    /* 0x00 */ char unk0[0x58];
-    /* 0x58 */ Sphere bounds;
-} RenderObjData;
-
-typedef struct {
-    /* 0x00 */ RenderObjData* data;
-} RenderObj;
-
+// A render context: a lens, a frame buffer and the part of it to draw into, with
+// what is worked out from them (RC_UpdateRenderCtxScreen) and from the model being drawn
+// (RC_vSetRenderCtxTransformationMatrix).
 typedef struct Camera {
-    /* 0x000 */ float a0[4];         // 0, 0, 0.5, 0 at setup (GoRenderCtx_Gc.c RC_vSetDefaultRenderCtx)
-    /* 0x010 */ CamLens* unk10;
-    /* 0x014 */ VM_SViewport* pRect; // its viewport (camera.h RenderCamera; RC_vSetRenderCtxViewport
-                                     // sets it)
-    /* 0x018 */ FB_SFrameBuffer* pBuf; // its frame buffer (GoRenderCtx_Gc.c RC_spCreateRenderCtx)
-    /* 0x01C */ char pad1C[0x40];
-    /* 0x05C */ float m5C[4][4];     // camera space to the screen (GoDynObj.c DynObj_GetBallPixels divides by
-                                     // w)
-    /* 0x09C */ float m9C[4][4];     // the projection: RenderState_SetCameraMatrices (Code80016198.c)
-                                     // copies it to gRenderState.mProjection
-    /* 0x0DC */ float mDC[4][4];     // world to the screen (GoCamCont.c
-                                     // RC_vComputeRenderCtxWorldToPrimitiveCoordinate)
-    /* 0x11C */ float viewMtx[4][4];
-    /* 0x15C */ float m15C[4][4];    // GoShaderObject_Rain_Gc.c fn_800B4FA4 builds its position matrix from
-                                     // it
-    /* 0x19C */ char pad19C[0x44];
-    /* 0x1E0 */ float f1E0;          // the focal length in frame buffer pixels (GoRenderCtx_Gc.c
-                                     // RC_vUpdateRenderCtxScreenMatricesAndInfo, RC_vUpdate... below)
-    /* 0x1E4 */ float f1E4;          // the rectangle's centre across (RC_vUpdate...)
-    /* 0x1E8 */ float f1E8;          // 1 - its centre down (RC_vUpdate...)
-    /* 0x1EC */ float f1EC;          // 1.0 at setup (GoRenderCtx_Gc.c RC_vSetDefaultRenderCtx)
-    /* 0x1F0 */ float f1F0;          // 16773216.0 at setup (RC_vSetDefaultRenderCtx)
-    /* 0x1F4 */ float unk1F4;
-    /* 0x1F8 */ float unk1F8;
-    /* 0x1FC */ float f1FC;          // } RC_vUpdateRenderCtxScreenMatricesAndInfo
-    /* 0x200 */ float f200;          // }
-    /* 0x204 */ float unk204;
-    /* 0x208 */ float unk208;
-    /* 0x20C */ float unk20C;
-    /* 0x210 */ float unk210;
-    /* 0x214 */ float unk214;
-    /* 0x218 */ float unk218;
-    /* 0x21C */ float unk21C;
-    /* 0x220 */ float unk220;
-    /* 0x224 */ float f224;          // tan of half the field of view (RC_vUpdate...)
-    /* 0x228 */ float f228;          // 1 / f224
-    /* 0x22C */ int n22C;            // 0 (RC_vUpdate...)
-    /* 0x230 */ float f230;          // -log2(f1E0 / 554.256) (RC_vUpdate...)
+    f32  vClearColor[4];            // 0x000  what RC_ClearRenderCtxScreen fills the screen with
+    CamLens* pLens;                 // 0x010
+    VM_SViewport* pRect;            // 0x014  the part of the frame buffer it draws into
+    FB_SFrameBuffer* pBuf;          // 0x018
+    f32  mModelToWorld[4][4];       // 0x01C
+    f32  mViewToScreen[4][4];       // 0x05C  the projection
+    f32  mViewToScreenTransposed[4][4];     // 0x09C  the same, as the GameCube library takes it
+    f32  mWorldToScreen[4][4];      // 0x0DC
+    f32  mModelToView[4][4];        // 0x11C
+    f32  mModelToViewTransposed[4][4];      // 0x15C  the same, as the GameCube library takes it
+    f32  mModelToScreen[4][4];      // 0x19C
+    u8   bIdentityModel;            // 0x1DC  mModelToWorld is the identity: the model is in world space
+    u8   unk1DD[0x1E0 - 0x1DD];
+    f32  fFocalLength;              // 0x1E0  in frame buffer pixels
+    f32  fUnreadCenterX;            // 0x1E4  } the viewport's center, as fractions of the frame buffer
+    f32  fUnreadCenterY;            // 0x1E8  } (Y from the bottom)
+    f32  fUnread1;                  // 0x1EC  1
+    f32  fUnread2;                  // 0x1F0  16773216
+    f32  fNearZ;                    // 0x1F4  the lens's near clip distance, farther for a longer lens
+    f32  fFarZ;                     // 0x1F8  the lens's far clip distance
+    f32  fTanHalfViewX;             // 0x1FC  } the angles from the middle of the view to its sides, across
+    f32  fTanHalfViewY;             // 0x200  } and down
+    f32  fSinHalfViewX;             // 0x204  }
+    f32  fSinHalfViewY;             // 0x208  }
+    f32  fCosHalfViewX;             // 0x20C  }
+    f32  fCosHalfViewY;             // 0x210  }
+    f32  fSinWideViewX;             // 0x214  } the same for a view with twice the tangents, for culling
+    f32  fCosWideViewX;             // 0x218  } things that may be a little out of view
+    f32  fSinWideViewY;             // 0x21C  }
+    f32  fCosWideViewY;             // 0x220  }
+    f32  fTanHalfFov;               // 0x224  of the lens's field of view
+    f32  fOneOverTanHalfFov;        // 0x228
+    s32  nUnread;                   // 0x22C  0
+    f32  fUnreadZoomLog2;           // 0x230  how many times wider than a 60-degree view 640 pixels wide, as
+                                    //        a power of 2
 } Camera;
-LAYOUT_ASSERT(Camera, 0x234);       // GoRenderCtx_Gc.c RC_spCreateRenderCtx allocates 0x234 bytes
+LAYOUT_ASSERT(Camera, 0x234);
 
-FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(Camera* pCamera); // GoRenderCtx_Gc.c: the camera's frame buffer
-void RC_vUpdateRenderCtxScreen(Camera* pCamera);   // GoRenderCtx_Gc.c: rebuild its screen values and matrices
-void RC_vSetRenderCtxFrameBuffer(Camera* pCamera, FB_SFrameBuffer* pBuf);   // GoRenderCtx_Gc.c
+// GoRenderCtx_Gc.c
+void RC_vSetRenderCtxFrameBuffer(Camera* spRenderCtx_p, FB_SFrameBuffer* spFrameBuffer_p);
+FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(Camera* spRenderCtx_p);
+void RC_UpdateRenderCtxScreen(Camera* spRenderCtx_p);   // after its lens, viewport or frame buffer changed
 
-Sphere* fn_800082F8(RenderObj* obj);
 // LLMath_Gc.c: dest = A x M, all four floats (A a row vector; dest may be A).
 void LLMath_mat44fltMultiply(f32 (*M)[4], Vec4* A, Vec4* dest);
-int fn_80007D74(Sphere* sphere, Camera* cam, int mode);
-float fn_80008320(Camera* cam);
-float fn_80008328(Camera* cam);
-float fn_80008330(Camera* cam);
-float fn_80008338(Camera* cam);
-float fn_80008340(Camera* cam);
-float fn_80008348(Camera* cam);
-float fn_80008350(Camera* cam);
-float fn_80008358(Camera* cam);
-float fn_80008360(Camera* cam);
-float fn_80008368(Camera* cam);
-CamLens* Camera_GetLens(Camera* cam);
-int fn_80008378(CamLens* sub);
-int  fn_80007CE8(RenderObj* obj, Camera* cam, int mode, float scale);
-void fn_800080D0(void);
-void fn_800080D4(void);
-void fn_800081C4(void);
+
+// LLObj_Gc.c: where a sphere is in a camera's view (LLObj_ClipSphere, LLObj_ClipObject).
+enum {
+    CLIP_IN_VIEW = 1,           // wholly in view
+    CLIP_OUT_OF_VIEW = 2,
+    CLIP_CROSSES_SIDE = 4,      // crosses the view's left, right, top or bottom
+    CLIP_CROSSES_NEAR = 8       // crosses the near clip distance
+};
+
+// What it is tested against.
+enum {
+    CLIP_TO_VIEW = 0,
+    CLIP_TO_WIDE_VIEW = 1       // a view with twice the tangents across and down
+};
+
+struct UObjMesh;
+int  LLObj_ClipSphere(Sphere* pSphere, Camera* pCamera, int eClipView);     // pSphere in camera space
+int  LLObj_ClipObject(struct UObjMesh* pMesh, Camera* pCamera, int eClipView, f32 fScale);
+f32  RC_fGetRenderCtxNearZClip(Camera* spRenderCtx_p);
+f32  RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p);
+int  CA_GetCameraType(CamLens* pLens);      // 0: perspective, else flat
 
 #endif

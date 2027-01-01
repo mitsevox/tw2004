@@ -65,14 +65,14 @@ void REPLAY_Save(int nPlayer) {
     gReplayData.nWindSpeed = Wind_GetPhysicsSpeed();
     nMode = gSession.options.nWeather;
     gReplayData.nWeather = nMode;
-    if (nMode == 2) {
+    if (nMode == WEATHER_OPTION_CHANGING) {
         if (Weather_IsRaining()) {
-            gReplayData.nWeather = 3;
+            gReplayData.nWeather = WEATHER_OPTION_RAIN;
         } else {
-            gReplayData.nWeather = 4;
+            gReplayData.nWeather = WEATHER_OPTION_MODE_CLEAR;
         }
     }
-    gReplayData.nWeatherAmount = 100.0f * fn_8006C630();
+    gReplayData.nWeatherAmount = 100.0f * Weather_GetRainStrength();
     gReplayData.nGreenSpeed = Physics_GetGreenSpeedType();
     gReplayData.nFairwaySpeed = Physics_GetFairwaySpeedType();
     gReplayData.nRough = Physics_GetRoughLengthType();

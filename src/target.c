@@ -1,44 +1,33 @@
-// target.c (TW06's target.c, golf/ai/target.c): the aim marker drawn at the target, a human's
-// aim-point and ball-placement controls, and where a ball may be placed or dropped (TW06's
-// PlaceBall_* functions). The machine-style code near the end is the sweep's.
+// target.c: the marker drawn where a shot is aimed, a human's controls that move the aim point and
+// place the ball, and where a ball may be placed or dropped.
 
 #include "game.h"
 #include "camera.h"
 #include "unsorted/cull.h"
 
-// .bss / .sbss: defined in reverse address order
+// The hole's placement outline (PlaceBall_NetworkLoadCallback) is gpPlaceBallNetwork, NULL when the
+// hole has none; its nodes are listed in gPlaceBallNodes.
 TPlaceNode gPlaceBallNodes[85];
-TargetMarker lbl_801D5BF0[5];
+TargetMarker gTargetMarkers[5];
 s32 gNumPlaceBallNodes;
-TexEntry* lbl_80281E40;
-TexBank* lbl_80281E3C;
-TexEntry* lbl_80281E38;
-TexBank* lbl_80281E34;
-TNetwork* lbl_80281E30;
+TexEntry* gpTargetBallTex;
+TexBank* gpTargetBallTexBank;
+TexEntry* gpTargetShadowTex;
+TexBank* gpTargetShadowTexBank;
+TNetwork* gpPlaceBallNetwork;
 
-void TARGET_Init(void);
-void fn_80067CD4(int nPlayer);
-void TARGET_RenderBallTarget(int nPlayer);
-void TARGET_ResetMomentums(int nPlayer);
-void fn_800690C0(int nPlayer);
-void fn_80069104(int nPlayer);
-void fn_80069148(int nPlayer);
-void fn_800691B0(int nPlayer);
-void PlaceBall_ResetMomentums(int nPlayer);
-void fn_80069A84(int nPlayer);
-void fn_80069AFC(int nPlayer);
-void fn_80069B74(int nPlayer);
-void fn_80069BEC(int nPlayer);
-void PlaceBall_RenderBallTarget(int nPlayer);
-void fn_8006A7A8(TNetwork* netPtr);
-void fn_8006A8B0(void);
-void fn_8006A964(f32* pA, f32* pB, f32* pOut);
-void fn_8006A988(f32* pA, f32* pB, f32* pOut);
-f32  fn_8006A9FC(void);
-LLFont* fn_8006AA3C(void);
+static void TARGET_RenderBallTarget(int nPlayer);
+static void Target_DrawCenteredText(char* sz, f32 fX, f32 fY);
+static void PlaceBall_RenderBallTarget(int nPlayer);
+static void PlaceBall_NetworkLoadCallback(TNetwork* netPtr);
+static f32  FO_fGetLineHeight(FO_SFont* pFont);
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
+static void LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
+static f32  FO_fGetFontHeight(void);
+static FO_SFont* FO_spGetCurrentFont(void);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283778), before the 0.01f TARGET_Init uses first; its body is unknown.
+// fake match: stands in for a function the original linker stripped. Its constant, 1.0f,
+// is still in the file; its body is unknown.
 static f32 target_StrippedFn(f32 x) {
     return x + 1.0f;
 }
@@ -49,58 +38,50 @@ void TARGET_Init(void) {
     u64 textureID;
     int i;
 
-    Network_RegisterLoadNetworkCallback(NETWORK_TYPE_PLACE_BALL, fn_8006A7A8);
-    lbl_80281E30 = NULL;
+    Network_RegisterLoadNetworkCallback(NETWORK_TYPE_PLACE_BALL, PlaceBall_NetworkLoadCallback);
+    gpPlaceBallNetwork = NULL;
     textureID = FEtm_PackName("tball");
-    TG_iFindTextureGroupAndTexture(textureID, &lbl_80281E3C, &lbl_80281E40);
+    TG_iFindTextureGroupAndTexture(textureID, &gpTargetBallTexBank, &gpTargetBallTex);
     textureID = FEtm_PackName("shadow");
-    TG_iFindTextureGroupAndTexture(textureID, &lbl_80281E34, &lbl_80281E38);
+    TG_iFindTextureGroupAndTexture(textureID, &gpTargetShadowTexBank, &gpTargetShadowTex);
     for (i = 0; i < 5; i++) {
-        lbl_801D5BF0[i].f0 = 0.01f;
-        lbl_801D5BF0[i].f4 = 0.0f;
-        lbl_801D5BF0[i].f8 = 0.04f;
-        lbl_801D5BF0[i].fC = 0.5f;
-        lbl_801D5BF0[i].n10 = 0;
-        lbl_801D5BF0[i].f14 = -0.6f;
-        lbl_801D5BF0[i].f18 = 0.3f;
-        lbl_801D5BF0[i].f1C = 0.5f;
-        lbl_801D5BF0[i].f20 = 0.2f;
-        lbl_801D5BF0[i].f24 = 0.2f;
+        gTargetMarkers[i].fBobSpeed = 0.01f;
+        gTargetMarkers[i].fBob = 0.0f;
+        gTargetMarkers[i].fPulseStep = 0.04f;
+        gTargetMarkers[i].fPulse = 0.5f;
+        gTargetMarkers[i].nPulsePhase = 0;
+        gTargetMarkers[i].fDrop = -0.6f;
+        gTargetMarkers[i].fBobRange = 0.3f;
+        gTargetMarkers[i].fShadowSize = 0.5f;
+        gTargetMarkers[i].fShadowRaise = 0.2f;
+        gTargetMarkers[i].fSize = 0.2f;
     }
 }
 
-f32  Camera_GetLensFovScale(CamLens* pLens);      // char.c: the lens's fFovScale
-void GUI_ClubSelected(void);
-
-// Each frame: while the ball is being placed, the placement cursor; otherwise, for a human
-// lining up a shot (states 2..4, 8..10) before the swing starts, the aim marker.
-void fn_80067CD4(int nPlayer) {
-    // fake match: the state is kept as returned and narrowed at each test (the states fit an s8);
-    // states 2..4 are one unsigned range test
-    int nState = GOLFERSTATE_GetCurrentState(nPlayer);
+// Each frame: while the ball is being placed, the placement marker; otherwise, for a human lining up
+// a shot whose swing has not started, the aim marker.
+void TARGET_RenderMarker(int nPlayer) {
+    s8 nState = GOLFERSTATE_GetCurrentState(nPlayer);
 
     if (GM_RenderBallTarget(nPlayer)) {
         PlaceBall_RenderBallTarget(nPlayer);
         return;
     }
-    if ((s8)nState != GS_WAIT && !Player_IsCPU(nPlayer) && !GUI_IsPauseMenuOpen()
+    if (nState != GS_WAIT && !Player_IsCPU(nPlayer) && !GUI_IsPauseMenuOpen()
         && !GUI_IsCaddieTipWindowOpen()
-        && ((u8)(nState - GS_SHOT_SETUP) <= GS_ELEVATOR - GS_SHOT_SETUP || (s8)nState == GS_KNEE_CAM
-            || (s8)nState == GS_SWING || (s8)nState == GS_GREEN_MORPH)
+        && (nState == GS_SHOT_SETUP || nState == GS_ZOOM || nState == GS_ELEVATOR
+            || nState == GS_KNEE_CAM || nState == GS_SWING || nState == GS_GREEN_MORPH)
         && gPlayers[nPlayer].swing.nState == 0) {
         TARGET_RenderBallTarget(nPlayer);
     }
 }
 
-void GUI_MoveTargetInfo(int a, int b, int nPlayer);                       // GameMessages.c
-void GUI_UpdateTargetInfo(int nPlayer, f32 a, f32 b, f32 c, f32 d);          // GameMessages.c
-
-// The aim marker at the target, each frame while a human lines up a shot: a sign turned to face
-// the camera, bigger the further the camera is, and its shadow; with f8 set it is drawn three
-// times, stacked, in three shades that change places each time fC (from 0.5, less f8 a frame)
-// drops below 0.125. Passes the target's screen position, its height above the ball and the
-// shot's share of the club's range to the HUD (GameMessages.c).
-void TARGET_RenderBallTarget(int nPlayer) {
+// Draws the aim marker at the target, each frame while a human lines up a shot: a sign turned to
+// face the camera, bigger the further the camera is, over its shadow. For any shot but a putt or a
+// chip (fPulseStep set) it is drawn three times, stacked, in three shades that keep changing
+// places. Also passes the target's screen position, its height above the ball and the shot's share
+// of the club's range to the HUD.
+static void TARGET_RenderBallTarget(int nPlayer) {
     f32   aMarker[4][4];
     f32   aShadow[4][4];
     f32   aMarkerQuad[4][3];
@@ -110,10 +91,10 @@ void TARGET_RenderBallTarget(int nPlayer) {
     f32   aY2[4];
     f32   aY1[4];
     f32   aY0[4];
-    f32   aFaint[4] = {1.0f, 1.0f, 1.0f, 0.125f};
-    f32   aSolid[4] = {1.0f, 1.0f, 1.0f, 0.5f};
-    f32   aLight[4] = {1.0f, 1.0f, 1.0f, 0.175f};
-    f32   aText[4] = {0.5f, 0.5f, 0.5f, 0.5f};
+    f32   vFaint[4] = {1.0f, 1.0f, 1.0f, 0.125f};
+    f32   vSolid[4] = {1.0f, 1.0f, 1.0f, 0.5f};
+    f32   vLight[4] = {1.0f, 1.0f, 1.0f, 0.175f};
+    f32   vText[4] = {0.5f, 0.5f, 0.5f, 0.5f};
     f32   vUp[4] = {0.0f, 0.0f, 1.0f, 0.0f};
     f32   vCross[4];
     f32   vPos[4];
@@ -145,22 +126,22 @@ void TARGET_RenderBallTarget(int nPlayer) {
     u8    bOnScreen;
 
     pCamera = ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]);
-    aMarkerQuad[0][0] = 2.0f * lbl_801D5BF0[nPlayer].f24;
-    aMarkerQuad[0][1] = 2.0f * lbl_801D5BF0[nPlayer].f24
+    aMarkerQuad[0][0] = 2.0f * gTargetMarkers[nPlayer].fSize;
+    aMarkerQuad[0][1] = 2.0f * gTargetMarkers[nPlayer].fSize
             / ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[1];
-    aMarkerQuad[0][2] = -lbl_801D5BF0[nPlayer].f24;
-    aMarkerQuad[1][0] = 2.0f * lbl_801D5BF0[nPlayer].f24;
-    aMarkerQuad[1][1] = 2.0f * lbl_801D5BF0[nPlayer].f24
+    aMarkerQuad[0][2] = -gTargetMarkers[nPlayer].fSize;
+    aMarkerQuad[1][0] = 2.0f * gTargetMarkers[nPlayer].fSize;
+    aMarkerQuad[1][1] = 2.0f * gTargetMarkers[nPlayer].fSize
             / ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[1];
-    aMarkerQuad[1][2] = lbl_801D5BF0[nPlayer].f24;
+    aMarkerQuad[1][2] = gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[2][0] = 0.0f;
     aMarkerQuad[2][1] = 0.0f;
-    aMarkerQuad[2][2] = -lbl_801D5BF0[nPlayer].f24;
+    aMarkerQuad[2][2] = -gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[3][0] = 0.0f;
     aMarkerQuad[3][1] = 0.0f;
-    aMarkerQuad[3][2] = lbl_801D5BF0[nPlayer].f24;
+    aMarkerQuad[3][2] = gTargetMarkers[nPlayer].fSize;
     fDist = gPlayers[nPlayer].fDistance2;
-    fShadow = lbl_801D5BF0[nPlayer].f1C;
+    fShadow = gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[0][0] = fShadow;
     aShadowQuad[0][1] = 0.0f;
     aShadowQuad[0][2] = -fShadow;
@@ -185,7 +166,7 @@ void TARGET_RenderBallTarget(int nPlayer) {
     pCamPos = CameraController_GetCameraOrigin(pView);
     pLook = CameraController_GetCameraLookPoint(pView);
     fCamDist = LLMath_DistanceBetween3(pCamPos, vPos);
-    fn_8006A964(pLook, pCamPos, vDir);
+    LLMath_Subtract3(pLook, pCamPos, vDir);
     vDir[1] = 0.0f;
     if (0.0f == vDir[0] && 0.0f == vDir[2]) {
         return;
@@ -201,10 +182,10 @@ void TARGET_RenderBallTarget(int nPlayer) {
 
     // the HUD: where the target is on screen, how far above or below the ball, and the share of
     // the club's range (1..100)
-    fn_80012C84_SetFlags(0);
-    fn_8006A9AC(aText);
+    FO_vSetCurrentTextMode(0);
+    FO_vSetCurrentColorRGB(vText);
     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(pCamera, vPos, &fX, &fY, NULL);
-    fn_8006A8D4(pCamera, &fX, &fY);
+    RC_vCoordPrimitiveToFrame(pCamera, &fX, &fY);
     fRise = vPos[1] - gPlayers[nPlayer].vBall[1];
     fShare = 100.0f * (gPlayers[nPlayer].fDistance
                        / AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub));
@@ -214,7 +195,7 @@ void TARGET_RenderBallTarget(int nPlayer) {
     if (fShare > 100.0f) {
         fShare = 100.0f;
     }
-    if (gPlayers[nPlayer].nShotKind != 0) {
+    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) {
         if (fDist < 1.0f) {
             fDist = 1.0f;
         } else if (3.0f * fDist < 1.0f) {   // never true after the test above
@@ -235,8 +216,8 @@ void TARGET_RenderBallTarget(int nPlayer) {
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBlendFactors(4, 5);
-    RenderState_SetBankTexture(lbl_80281E3C, lbl_80281E40);
-    RenderState_SetDrawFlags(0x50);
+    RenderState_SetBankTexture(gpTargetBallTexBank, gpTargetBallTex);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderState_Flush();
     RenderView_SetUseCurrentMatrices(1);
     fScale = 8.0f * fCamDist + 1.0f;
@@ -247,84 +228,83 @@ void TARGET_RenderBallTarget(int nPlayer) {
     }
     for (i = 0; i < 4; i++) {
         aMarker[i][0] = vPos[0] + aMarker[i][0];
-        aMarker[i][1] = vPos[1] + aMarker[i][1] - fScale * lbl_801D5BF0[nPlayer].f14;
+        aMarker[i][1] = vPos[1] + aMarker[i][1] - fScale * gTargetMarkers[nPlayer].fDrop;
         aMarker[i][2] = vPos[2] + aMarker[i][2];
         aMarker[i][3] = 1.0f;
         aShadow[i][0] = vPos[0] + aShadowQuad[i][0];
-        aShadow[i][1] = vPos[1] + aShadowQuad[i][1] + lbl_801D5BF0[nPlayer].f20;
+        aShadow[i][1] = vPos[1] + aShadowQuad[i][1] + gTargetMarkers[nPlayer].fShadowRaise;
         aShadow[i][2] = vPos[2] + aShadowQuad[i][2];
         aShadow[i][3] = 1.0f;
     }
     bOnScreen = RC_vComputeRenderCtxWorldToPrimitiveCoordinate(pCamera, aMarker[0], &fX1, &fY, NULL);
-    fn_8006A8D4(pCamera, &fX1, &fY);
+    RC_vCoordPrimitiveToFrame(pCamera, &fX1, &fY);
     bOnScreen &= RC_vComputeRenderCtxWorldToPrimitiveCoordinate(pCamera, aMarker[1], &fX2, &fY, NULL);
-    fn_8006A8D4(pCamera, &fX2, &fY);
+    RC_vCoordPrimitiveToFrame(pCamera, &fX2, &fY);
     fX = 0.5f * (fX1 + fX2);
 
-    if (0.0f != lbl_801D5BF0[nPlayer].f8) {
-        // EA bug: steps by marker i's f8, i being 4 after the loop above, not the player's
-        lbl_801D5BF0[nPlayer].fC -= lbl_801D5BF0[i].f8;
-        if (lbl_801D5BF0[nPlayer].fC < 0.125f) {
-            lbl_801D5BF0[nPlayer].n10++;
-            if (lbl_801D5BF0[nPlayer].n10 > 2) {
-                lbl_801D5BF0[nPlayer].n10 = 0;
+    if (0.0f != gTargetMarkers[nPlayer].fPulseStep) {
+        gTargetMarkers[nPlayer].fPulse -= gTargetMarkers[i].fPulseStep;
+        if (gTargetMarkers[nPlayer].fPulse < 0.125f) {
+            gTargetMarkers[nPlayer].nPulsePhase++;
+            if (gTargetMarkers[nPlayer].nPulsePhase > 2) {
+                gTargetMarkers[nPlayer].nPulsePhase = 0;
             }
-            lbl_801D5BF0[nPlayer].fC = 0.5f;
+            gTargetMarkers[nPlayer].fPulse = 0.5f;
         }
-        nFrame = lbl_801D5BF0[nPlayer].n10;
+        nFrame = gTargetMarkers[nPlayer].nPulsePhase;
         if (nFrame == 0) {
             for (i = 0; i < 4; i++) {
                 aY2[i] = aMarker[i][1];
-                aY1[i] = aY2[i] - 0.5f * (fScale * lbl_801D5BF0[nPlayer].f18);
-                aY0[i] = aY1[i] - 0.5f * (fScale * lbl_801D5BF0[nPlayer].f18);
+                aY1[i] = aY2[i] - 0.5f * (fScale * gTargetMarkers[nPlayer].fBobRange);
+                aY0[i] = aY1[i] - 0.5f * (fScale * gTargetMarkers[nPlayer].fBobRange);
             }
         }
         if (nFrame == 1) {
             for (i = 0; i < 4; i++) {
                 aY1[i] = aMarker[i][1];
-                aY2[i] = aY1[i] - 0.5f * (fScale * lbl_801D5BF0[nPlayer].f18);
-                aY0[i] = aY2[i] - 0.5f * (fScale * lbl_801D5BF0[nPlayer].f18);
+                aY2[i] = aY1[i] - 0.5f * (fScale * gTargetMarkers[nPlayer].fBobRange);
+                aY0[i] = aY2[i] - 0.5f * (fScale * gTargetMarkers[nPlayer].fBobRange);
             }
         }
         if (nFrame == 2) {
             for (i = 0; i < 4; i++) {
                 aY1[i] = aMarker[i][1];
-                aY0[i] = aY1[i] - 0.5f * (fScale * lbl_801D5BF0[nPlayer].f18);
-                aY2[i] = aY0[i] - 0.5f * (fScale * lbl_801D5BF0[nPlayer].f18);
+                aY0[i] = aY1[i] - 0.5f * (fScale * gTargetMarkers[nPlayer].fBobRange);
+                aY2[i] = aY0[i] - 0.5f * (fScale * gTargetMarkers[nPlayer].fBobRange);
             }
         }
         for (i = 0; i < 4; i++) {
             aMarker[i][1] = aY0[i];
         }
         if (bOnScreen && gPlayers[nPlayer].nSurface != -1) {
-            RenderView_SetColor(aFaint);
-            RenderView_DrawPrimitive(0x98, aMarker[0], NULL, aUV, 4);
+            RenderView_SetColor(vFaint);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
             for (i = 0; i < 4; i++) {
                 aMarker[i][1] = aY1[i];
             }
-            RenderView_SetColor(aLight);
-            RenderView_DrawPrimitive(0x98, aMarker[0], NULL, aUV, 4);
+            RenderView_SetColor(vLight);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
             for (i = 0; i < 4; i++) {
                 aMarker[i][1] = aY2[i];
             }
-            RenderView_SetColor(aSolid);
-            RenderView_DrawPrimitive(0x98, aMarker[0], NULL, aUV, 4);
+            RenderView_SetColor(vSolid);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
         }
     } else {
-        fBob = fScale * lbl_801D5BF0[nPlayer].f18;
+        fBob = fScale * gTargetMarkers[nPlayer].fBobRange;
         aMarker[0][1] -= fBob;
         aMarker[1][1] -= fBob;
         aMarker[2][1] -= fBob;
         aMarker[3][1] -= fBob;
         if (bOnScreen && gPlayers[nPlayer].nSurface != -1) {
-            RenderView_SetColor(aSolid);
-            RenderView_DrawPrimitive(0x98, aMarker[0], NULL, aUV, 4);
+            RenderView_SetColor(vSolid);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
         }
     }
     if (bOnScreen && gPlayers[nPlayer].nSurface != -1) {
-        RenderState_SetBankTexture(lbl_80281E34, lbl_80281E38);
+        RenderState_SetBankTexture(gpTargetShadowTexBank, gpTargetShadowTex);
         RenderState_Flush();
-        RenderView_DrawPrimitive(0x98, aShadow[0], NULL, aUV, 4);
+        PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aShadow[0], NULL, aUV, 4);
     }
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -336,55 +316,54 @@ void TARGET_RenderBallTarget(int nPlayer) {
     if (nY > 285) {
         nY = 285;
     }
-    if (bOnScreen != lbl_801D5BF0[nPlayer].b28) {
+    if (bOnScreen != gTargetMarkers[nPlayer].bOnScreen) {
         fn_80062C80(gPlayers[nPlayer].nUISlot, bOnScreen);
-        lbl_801D5BF0[nPlayer].b28 = bOnScreen;
+        gTargetMarkers[nPlayer].bOnScreen = bOnScreen;
     }
     GUI_MoveTargetInfo(nX, nY, nPlayer);
 }
 
-// The marker's settings for the coming shot: one set for putts and shot kind 2, another for
-// everything else.
+// The aim marker's settings for the coming shot: small, still and close to the ground for putts and
+// chips, bigger and pulsing for everything else.
 void TARGET_SetupTarget(int nPlayer) {
-    if (gPlayers[nPlayer].nShotKind == 0 || gPlayers[nPlayer].nShotKind == 2) {
-        lbl_801D5BF0[nPlayer].f0 = 0.0f;
-        lbl_801D5BF0[nPlayer].f4 = 0.0f;
-        lbl_801D5BF0[nPlayer].f8 = 0.0f;
-        lbl_801D5BF0[nPlayer].fC = 0.0f;
-        lbl_801D5BF0[nPlayer].n10 = 0;
-        lbl_801D5BF0[nPlayer].f14 = -0.11f;
-        lbl_801D5BF0[nPlayer].f18 = 0.0f;
-        lbl_801D5BF0[nPlayer].f1C = 0.036f;
-        lbl_801D5BF0[nPlayer].f20 = 0.004f;
-        lbl_801D5BF0[nPlayer].f24 = 0.1f;
+    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e || gPlayers[nPlayer].nShotKind == SHOT_TYPE_CHIP_e) {
+        gTargetMarkers[nPlayer].fBobSpeed = 0.0f;
+        gTargetMarkers[nPlayer].fBob = 0.0f;
+        gTargetMarkers[nPlayer].fPulseStep = 0.0f;
+        gTargetMarkers[nPlayer].fPulse = 0.0f;
+        gTargetMarkers[nPlayer].nPulsePhase = 0;
+        gTargetMarkers[nPlayer].fDrop = -0.11f;
+        gTargetMarkers[nPlayer].fBobRange = 0.0f;
+        gTargetMarkers[nPlayer].fShadowSize = 0.036f;
+        gTargetMarkers[nPlayer].fShadowRaise = 0.004f;
+        gTargetMarkers[nPlayer].fSize = 0.1f;
         return;
     }
-    lbl_801D5BF0[nPlayer].f0 = 0.01f;
-    lbl_801D5BF0[nPlayer].f4 = 0.0f;
-    lbl_801D5BF0[nPlayer].f8 = 0.04f;
-    lbl_801D5BF0[nPlayer].fC = 0.5f;
-    lbl_801D5BF0[nPlayer].n10 = 0;
-    lbl_801D5BF0[nPlayer].f14 = -0.6f;
-    lbl_801D5BF0[nPlayer].f18 = 0.3f;
-    lbl_801D5BF0[nPlayer].f1C = 0.5f;
-    lbl_801D5BF0[nPlayer].f20 = 0.2f;
-    lbl_801D5BF0[nPlayer].f24 = 0.2f;
+    gTargetMarkers[nPlayer].fBobSpeed = 0.01f;
+    gTargetMarkers[nPlayer].fBob = 0.0f;
+    gTargetMarkers[nPlayer].fPulseStep = 0.04f;
+    gTargetMarkers[nPlayer].fPulse = 0.5f;
+    gTargetMarkers[nPlayer].nPulsePhase = 0;
+    gTargetMarkers[nPlayer].fDrop = -0.6f;
+    gTargetMarkers[nPlayer].fBobRange = 0.3f;
+    gTargetMarkers[nPlayer].fShadowSize = 0.5f;
+    gTargetMarkers[nPlayer].fShadowRaise = 0.2f;
+    gTargetMarkers[nPlayer].fSize = 0.2f;
 }
 
-// Stops the aim point: its turn and move inputs (rotationTargetMomentum, distanceTargetMomentum) back
-// to 0.
+// Stops the aim point: its turn (rotationTargetMomentum) and move (distanceTargetMomentum) back to 0.
 void TARGET_ResetMomentums(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
     gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
 }
 
-// A human moving the aim point with the stick: rotationTargetMomentum turns it about the ball (a
-// degree a tick at full stick, half that on a putt; slower the further the camera is from the ball),
-// distanceTargetMomentum moves it nearer or further along the aim, re-picking the club (not on shot
-// kind 2) and the power. A move past the shot's range (closer than 0.3 or 5, further than 180 feet on
-// a putt, 30 on shot kind 2, else the longest usable club) is undone and distanceTargetMomentum parked
-// at -1000 or 1000, where later calls skip it. Returns 1 when either input was non-zero (an undone
-// move too).
+// Moves a human's aim point, each frame. Its turn (rotationTargetMomentum, -1..1) swings it about
+// the ball: a degree a tick at full turn, half that on a putt, slower the further the camera is
+// from the ball. Its move (distanceTargetMomentum, -1..1) takes it nearer or further along the aim,
+// picking the club again (not for a chip) and the power. A move past the shot's range (closer than
+// 0.3 yards on a putt or chip, 5 on any other shot; further than 180 feet on a putt, 30 yards on a
+// chip, else the longest usable club) is undone, and the move is parked at -1000 or 1000 so that it
+// stops there. Returns 1 when either was non-zero (an undone move too).
 u8 TARGET_UpdateMomentums(int nPlayer) {
     f32  fZoom;
     f32  fSin;
@@ -408,7 +387,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     bMoved = 0;
     Vec3Copy(gPlayers[nPlayer].vTarget, vSaved);
     fZoom = Camera_GetLensFovScale(
-            Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
+            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
 
     // the turn eases off towards 0
     if (gPlayers[nPlayer].rotationTargetMomentum < 0.0f) {
@@ -425,10 +404,10 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     if (0.0f != gPlayers[nPlayer].rotationTargetMomentum) {
         bMoved = 1;
         fTurn = PI / 180.0f * gPlayers[nPlayer].rotationTargetMomentum;
-        if (gPlayers[nPlayer].nShotKind == 0) {
+        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
             fTurn = PI / 360.0f * gPlayers[nPlayer].rotationTargetMomentum;
         }
-        fn_8006A964(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vOrigin,
+        LLMath_Subtract3(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vOrigin,
                     gPlayers[nPlayer].vBall, vToCamera);
         vToCamera[1] = 0.0f;
         fCameraDist = 0.05f * (f32)Math_Sqrt(LLMath_LengthSquared3(vToCamera));
@@ -452,7 +431,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
         Character_AlignShotWithTarget(nPlayer, 0, 1);
         fn_80062C38();
-        fn_8006A8B0();
+        GUI_UpdateWindUIData();
     }
 
     Vec3Copy(gPlayers[nPlayer].vTarget, vSaved);
@@ -472,7 +451,8 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         }
     }
     if (0.0f != gPlayers[nPlayer].distanceTargetMomentum) {
-        if (gPlayers[nPlayer].nShotKind == 0 || gPlayers[nPlayer].nShotKind == 2) {
+        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e
+            || gPlayers[nPlayer].nShotKind == SHOT_TYPE_CHIP_e) {
             fStep = 0.2f;
             fMin = 0.3f;
         } else {
@@ -486,15 +466,18 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         fDZ = fStep * fCos;
         gPlayers[nPlayer].vTarget[0] += fDX;
         gPlayers[nPlayer].vTarget[2] += fDZ;
-        fn_8006A964(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vBall, vDir);
+        LLMath_Subtract3(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vBall, vDir);
         vDir[1] = 0.0f;
         fAimDist = Math_Sqrt(LLMath_LengthSquared3(vDir));
         if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f && fAimDist >= fMin) {
             bInRange = 1;
         } else if (gPlayers[nPlayer].distanceTargetMomentum > 0.0f
-                   && ((gPlayers[nPlayer].nShotKind == 0 && 3.0f * gPlayers[nPlayer].fDistance < 180.0f)
-                       || (gPlayers[nPlayer].nShotKind == 2 && gPlayers[nPlayer].fDistance < 30.0f)
-                       || (gPlayers[nPlayer].nShotKind != 0 && gPlayers[nPlayer].nShotKind != 2
+                   && ((gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e
+                        && 3.0f * gPlayers[nPlayer].fDistance < 180.0f)
+                       || (gPlayers[nPlayer].nShotKind == SHOT_TYPE_CHIP_e
+                           && gPlayers[nPlayer].fDistance < 30.0f)
+                       || (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e
+                           && gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e
                            && gPlayers[nPlayer].fDistance
                                   < AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind,
                                                    AI_FirstUsableClub(nPlayer,
@@ -511,7 +494,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             gPlayers[nPlayer].vTarget[2] = fDZ + gPlayers[nPlayer].vBall[2];
             fn_8002BDEC_SetTarget(nPlayer, gPlayers[nPlayer].vTarget);
             LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
-            if (gPlayers[nPlayer].nShotKind != 2) {
+            if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e) {
                 nClub = gPlayers[nPlayer].nClub;
                 gPlayers[nPlayer].nClub = AI_ClubForShot(nPlayer, gPlayers[nPlayer].nShotKind, 1,
                                                          gPlayers[nPlayer].fDistance);
@@ -524,7 +507,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
             Character_AlignShotWithTarget(nPlayer, 0, 1);
             fn_80062C38();
-            fn_8006A8B0();
+            GUI_UpdateWindUIData();
         } else {
             if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f) {
                 gPlayers[nPlayer].distanceTargetMomentum = -1000.0f;
@@ -537,25 +520,25 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     return bMoved;
 }
 
-// The aim point's turn input (rotationTargetMomentum) ramps towards -1 (4.5 x the frame time a call).
-void fn_800690C0(int nPlayer) {
+// The D-pad is held left: the aim point's turn builds up towards -1.
+void Target_RotateLeft(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum -= 4.5f * gSession.fFrameTime;
     if (gPlayers[nPlayer].rotationTargetMomentum < -1.0f) {
         gPlayers[nPlayer].rotationTargetMomentum = -1.0f;
     }
 }
 
-// The aim point's turn input (rotationTargetMomentum) ramps towards 1 (4.5 x the frame time a call).
-void fn_80069104(int nPlayer) {
+// The D-pad is held right: the aim point's turn builds up towards 1.
+void Target_RotateRight(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum += 4.5f * gSession.fFrameTime;
     if (gPlayers[nPlayer].rotationTargetMomentum > 1.0f) {
         gPlayers[nPlayer].rotationTargetMomentum = 1.0f;
     }
 }
 
-// The aim point's move input (distanceTargetMomentum) ramps towards 1 (4.5 x the frame time a call).
-// 1000 holds it; -1000 is reset to 0 first.
-void fn_80069148(int nPlayer) {
+// The D-pad is held up: the aim point's move builds up towards 1, unless it is parked at the
+// far end of the range (1000).
+void Target_MoveForward(int nPlayer) {
     if (1000.0f == gPlayers[nPlayer].distanceTargetMomentum) return;
     if (-1000.0f == gPlayers[nPlayer].distanceTargetMomentum) {
         gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
@@ -566,9 +549,9 @@ void fn_80069148(int nPlayer) {
     }
 }
 
-// The aim point's move input (distanceTargetMomentum) ramps towards -1 (4.5 x the frame time a call).
-// -1000 holds it; 1000 is reset to 0 first.
-void fn_800691B0(int nPlayer) {
+// The D-pad is held down: the aim point's move builds up towards -1, unless it is parked at the near
+// end of the range (-1000).
+void Target_MoveBack(int nPlayer) {
     if (-1000.0f == gPlayers[nPlayer].distanceTargetMomentum) return;
     if (1000.0f == gPlayers[nPlayer].distanceTargetMomentum) {
         gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
@@ -579,10 +562,9 @@ void fn_800691B0(int nPlayer) {
     }
 }
 
-// Whether a ball may be placed at pPos: in bounds, not in a free-drop area, on ground that takes
-// a ball (not SURFCLASS_WATER_e, SURFCLASS_WATER_OOB_e or SURFCLASS_CUP_e) and flat enough (the
-// normal's y above cos 30); then the tee box always, else a valid drop surface or a spot with no
-// object or hazard near it.
+// Whether a ball may be placed at pPos: in bounds, not in a free-drop area, on ground that takes a
+// ball (not water or the cup) and slopes less than 30 degrees; then the tee box always, else a valid
+// drop surface or a spot with no object or hazard near it.
 u8 PlaceBall_IsValidDropLocation(f32* pPos) {
     TGD_MaterialInfo* pSurface;
     f32          vNormal[4];
@@ -612,8 +594,7 @@ void PlaceBall_Set(int nPlayer, f32* pPos) {
     }
 }
 
-// Zeroes the aim inputs (rotationTargetMomentum, distanceTargetMomentum) and flags whether the ball
-// can be placed at vPlacement.
+// Stops the aim point and flags whether the ball can be placed at vPlacement.
 void PlaceBall_ResetMomentums(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
     gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
@@ -627,8 +608,8 @@ void PlaceBall_ResetMomentums(int nPlayer) {
 // Inside the hole's placement outline, or, with none loaded, the in-bounds outlines; with an
 // outline, a point outside it still counts when some in-bounds outline holds it.
 u8 PlaceBall_CheckInBounds(f32* pPos) {
-    if (lbl_80281E30 != NULL) {
-        if (wn_PnPoly(pPos, lbl_80281E30, lbl_80281E30->nNumNodes)) {
+    if (gpPlaceBallNetwork != NULL) {
+        if (wn_PnPoly(pPos, gpPlaceBallNetwork, gpPlaceBallNetwork->nNumNodes)) {
             return 1;
         }
         if (Ter_iNumOOBNetworksLoaded() > 0) {
@@ -639,16 +620,17 @@ u8 PlaceBall_CheckInBounds(f32* pPos) {
     return Ter_PointInOOBNetwork(pPos);
 }
 
+// The hole's placement outline, NULL when it has none.
 TNetwork* PlaceBall_GetPlaceBallNetwork(void) {
-    return lbl_80281E30;
+    return gpPlaceBallNetwork;
 }
 
-// Each frame while the ball is being placed: fMomentumX and fMomentumZ (the cursor's push, -1..1)
-// ease off by 0.05 and move the placement point, scaled by fSpeed and by the ground's surface class
-// under it (0.5 to 1.2; 1 in game mode 9); fMomentumTurn turns the heading fPlaceHeading. A spot
-// outside the placement outline is retried turned 15, 30 .. 90 degrees either way; with none
-// inside, the cursor stops. Then flags whether the ball can be placed there. Returns 0 only when
-// the cursor was stopped.
+// Moves the placement point, each frame while the ball is being placed: fMomentumX and fMomentumZ
+// (its push, -1..1) ease off by 0.05 and move it, scaled by fSpeed and by the surface under it (slow
+// in sand and rough, fast on a cart path; always 1 in practice); fMomentumTurn turns the heading
+// fPlaceHeading. A spot outside the placement outline is retried turned 15, 30 .. 90 degrees either
+// way; with none inside, it stops. Then flags whether the ball can be placed there. Returns 0 only
+// when it was stopped.
 u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
     TGD_MaterialInfo* pSurface;
     f32          vPos[3];
@@ -711,11 +693,9 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
         fGround = 1.0f;
     }
 
-    // port: NTSC rate; the frame's length in ticks
+    // the frame's length in ticks
     fTicks = 59.94f / 60.0f;
-    fTicks *= 59.94f * gSession.fFrameTime;    // port: NTSC rate
-    // fake match: the tick and step products written as *= steps, one multiply per statement,
-    // give EA's multiply order and registers (in one expression they do not)
+    fTicks *= 59.94f * gSession.fFrameTime;
     fStep = -0.5f;
     fStep *= fTicks;
     fStep *= fSpeed;
@@ -799,7 +779,7 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
                 vPos[2] = fZ * fCos + fBaseZ + fX * fSin;
                 if (PlaceBall_CheckInBounds(vPos)) {
                     gPlayers[nPlayer].fMomentumZ = 0.0f;
-                    goto place;  // fake match: the original has one copy of the placing code
+                    goto place;  // fake match: the placing code is shared by a jump into it
                 }
                 fHeading = gPlayers[nPlayer].fPlaceHeading - fTurn;
                 if (fHeading < -PI) {
@@ -811,7 +791,7 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
                 vPos[2] = fZ * fCos + fBaseZ + fX * fSin;
                 if (PlaceBall_CheckInBounds(vPos)) {
                     gPlayers[nPlayer].fMomentumZ = 0.0f;
-                    goto place;  // fake match: as above
+                    goto place;  // fake match: the same
                 }
             }
             bMoved = 0;
@@ -828,8 +808,9 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
     return bMoved;
 }
 
-// fMomentumZ (with nRunDelay set): as fn_80069148.
-void fn_80069A84(int nPlayer) {
+// The D-pad is held up: the placement point's forward push (fMomentumZ) builds up towards 1.
+// This and the next three do nothing while nRunDelay is -1.
+void PlaceBall_MoveForward(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumZ) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumZ) {
@@ -841,8 +822,8 @@ void fn_80069A84(int nPlayer) {
     }
 }
 
-// fMomentumZ (with nRunDelay set): as fn_800691B0.
-void fn_80069AFC(int nPlayer) {
+// The D-pad is held down: the placement point's forward push builds up towards -1.
+void PlaceBall_MoveBack(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumZ) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumZ) {
@@ -854,8 +835,8 @@ void fn_80069AFC(int nPlayer) {
     }
 }
 
-// fMomentumX (with nRunDelay set): as fn_80069148.
-void fn_80069B74(int nPlayer) {
+// The D-pad is held left: the placement point's sideways push (fMomentumX) builds up towards 1.
+void PlaceBall_MoveLeft(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumX) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumX) {
@@ -867,8 +848,8 @@ void fn_80069B74(int nPlayer) {
     }
 }
 
-// fMomentumX (with nRunDelay set): as fn_800691B0.
-void fn_80069BEC(int nPlayer) {
+// The D-pad is held right: the placement point's sideways push builds up towards -1.
+void PlaceBall_MoveRight(int nPlayer) {
     if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumX) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumX) {
@@ -880,24 +861,26 @@ void fn_80069BEC(int nPlayer) {
     }
 }
 
-// Draw sz centred on (fX, fY).
-void fn_80069C64(char* sz, f32 fX, f32 fY) {
+// Draws sz centered on (fX, fY).
+static void Target_DrawCenteredText(char* sz, f32 fX, f32 fY) {
     fX -= fn_80012C30(sz) / 2.0f;
-    fY -= fn_8006A9FC() / 2.0f;
+    fY -= FO_fGetFontHeight() / 2.0f;
     UFont_DrawString(sz, fX, fY);
 }
 
-f32 lbl_801887CC[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
-f32 lbl_801887DC[4] = { 0.5f, 0.15f, 0.15f, 0.5f };
-f32 lbl_801887EC[4] = { 0.4f, 0.4f, 0.4f, 0.5f };
+// The placement marker's colors (RGBA): the distances under it where the ball can go and where it
+// can't, and the marker itself.
+f32 gPlaceBallTextColor[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
+f32 gPlaceBallBadTextColor[4] = { 0.5f, 0.15f, 0.15f, 0.5f };
+f32 gPlaceBallMarkerColor[4] = { 0.4f, 0.4f, 0.4f, 0.5f };
 
-// Each frame while the ball is being placed (not while paused): the bobbing marker ball and its
-// shadow at the placement point, the marker kept inside the camera's view, and below it the
-// distances to the tee and the hole, in another colour when the spot is out of bounds or not a
-// valid drop. When the mode's pfnRenderBallTarget says so, only the marker is drawn, and only with
-// nSGFlags's bit 0 set.
-void PlaceBall_RenderBallTarget(int nPlayer) {
-    char  szText[128];          // size unknown
+// Draws the placement marker, each frame while the ball is being placed (not while paused): the
+// bobbing marker and its shadow at the placement point, the marker kept inside the camera's view, and
+// below it the distances to the tee and the hole, in another color when the spot is out of bounds or
+// not a valid drop. When the mode's pfnRenderBallTarget says so, only the marker is drawn, and only
+// with nSGFlags's bit 0 set.
+static void PlaceBall_RenderBallTarget(int nPlayer) {
+    char  szText[128];
     f32   aMarker[4][4];
     f32   aShadow[4][4];
     f32   aMarkerQuad[4][3];
@@ -944,29 +927,29 @@ void PlaceBall_RenderBallTarget(int nPlayer) {
     bBall = 0;
     pCamera = ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]);
     aMarkerQuad[0][0] = 0.0f;
-    aMarkerQuad[0][1] = lbl_801D5BF0[nPlayer].f24;
-    aMarkerQuad[0][2] = -lbl_801D5BF0[nPlayer].f24;
+    aMarkerQuad[0][1] = gTargetMarkers[nPlayer].fSize;
+    aMarkerQuad[0][2] = -gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[1][0] = 0.0f;
-    aMarkerQuad[1][1] = lbl_801D5BF0[nPlayer].f24;
-    aMarkerQuad[1][2] = lbl_801D5BF0[nPlayer].f24;
+    aMarkerQuad[1][1] = gTargetMarkers[nPlayer].fSize;
+    aMarkerQuad[1][2] = gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[2][0] = 0.0f;
-    aMarkerQuad[2][1] = -lbl_801D5BF0[nPlayer].f24;
-    aMarkerQuad[2][2] = -lbl_801D5BF0[nPlayer].f24;
+    aMarkerQuad[2][1] = -gTargetMarkers[nPlayer].fSize;
+    aMarkerQuad[2][2] = -gTargetMarkers[nPlayer].fSize;
     aMarkerQuad[3][0] = 0.0f;
-    aMarkerQuad[3][1] = -lbl_801D5BF0[nPlayer].f24;
-    aMarkerQuad[3][2] = lbl_801D5BF0[nPlayer].f24;
-    aShadowQuad[0][0] = lbl_801D5BF0[nPlayer].f1C;
+    aMarkerQuad[3][1] = -gTargetMarkers[nPlayer].fSize;
+    aMarkerQuad[3][2] = gTargetMarkers[nPlayer].fSize;
+    aShadowQuad[0][0] = gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[0][1] = 0.0f;
-    aShadowQuad[0][2] = -lbl_801D5BF0[nPlayer].f1C;
-    aShadowQuad[1][0] = lbl_801D5BF0[nPlayer].f1C;
+    aShadowQuad[0][2] = -gTargetMarkers[nPlayer].fShadowSize;
+    aShadowQuad[1][0] = gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[1][1] = 0.0f;
-    aShadowQuad[1][2] = lbl_801D5BF0[nPlayer].f1C;
-    aShadowQuad[2][0] = -lbl_801D5BF0[nPlayer].f1C;
+    aShadowQuad[1][2] = gTargetMarkers[nPlayer].fShadowSize;
+    aShadowQuad[2][0] = -gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[2][1] = 0.0f;
-    aShadowQuad[2][2] = -lbl_801D5BF0[nPlayer].f1C;
-    aShadowQuad[3][0] = -lbl_801D5BF0[nPlayer].f1C;
+    aShadowQuad[2][2] = -gTargetMarkers[nPlayer].fShadowSize;
+    aShadowQuad[3][0] = -gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[3][1] = 0.0f;
-    aShadowQuad[3][2] = lbl_801D5BF0[nPlayer].f1C;
+    aShadowQuad[3][2] = gTargetMarkers[nPlayer].fShadowSize;
     if (gSession.nPaused != 0) {
         return;
     }
@@ -979,13 +962,13 @@ void PlaceBall_RenderBallTarget(int nPlayer) {
 
     LLMath_CopyVec(gPlayers[nPlayer].vPlacement, vPos);
     if (bBall) {
-        fn_8006A988(vPos, gPlayers[nPlayer].ball.vPos, vBallDir);
+        LLMath_Subtract(vPos, gPlayers[nPlayer].ball.vPos, vBallDir);
         fBallDist = Math_Sqrt(vBallDir[0] * vBallDir[0] + vBallDir[2] * vBallDir[2]);
     } else {
-        fn_8006A988(vPos, gPlayers[nPlayer].vTeePos, vTeeDir);
+        LLMath_Subtract(vPos, gPlayers[nPlayer].vTeePos, vTeeDir);
         fTeeDist = Math_Sqrt(vTeeDir[0] * vTeeDir[0] + vTeeDir[2] * vTeeDir[2]);
     }
-    fn_8006A988(vPos, gpGame->pPinPos, vHoleDir);
+    LLMath_Subtract(vPos, gpGame->pPinPos, vHoleDir);
     fHoleDist = Math_Sqrt(vHoleDir[0] * vHoleDir[0] + vHoleDir[2] * vHoleDir[2]);
     bInBounds = Ter_PointInOOBNetwork(vPos);
 
@@ -994,7 +977,7 @@ void PlaceBall_RenderBallTarget(int nPlayer) {
     pCamPos = CameraController_GetCameraOrigin(pView);
     pLook = CameraController_GetCameraLookPoint(pView);
     LLMath_DistanceBetween3(pCamPos, vPos);
-    fn_8006A964(pLook, pCamPos, vDir);
+    LLMath_Subtract3(pLook, pCamPos, vDir);
     vDir[1] = 0.0f;
     if (0.0f == vDir[0] && 0.0f == vDir[2]) {
         return;
@@ -1010,8 +993,8 @@ void PlaceBall_RenderBallTarget(int nPlayer) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x7F);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_SetBlendFactors(4, 5);
-    RenderState_SetBankTexture(lbl_80281E3C, lbl_80281E40);
-    RenderState_SetDrawFlags(0x50);
+    RenderState_SetBankTexture(gpTargetBallTexBank, gpTargetBallTex);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(0);
     RenderState_Flush();
     RenderView_SetUseCurrentMatrices(1);
@@ -1024,11 +1007,11 @@ void PlaceBall_RenderBallTarget(int nPlayer) {
     // the marker's height: kept where the camera can see it (within 3/4 of its field of view)
     fHalfFov = CA_fGetCameraFieldOfView(Camera_GetCurrentLens());
     fHalfFov = 0.75f * fHalfFov * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport());
-    fn_8006A964(pView->vLookPoint, pView->vOrigin, vDir);
+    LLMath_Subtract3(pView->vLookPoint, pView->vOrigin, vDir);
     if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
         LLMath_Normalize3(vDir, vDir);
     }
-    fn_8006A964(vPos, pView->vOrigin, vRel);
+    LLMath_Subtract3(vPos, pView->vOrigin, vRel);
     fDotX = vDir[0] * vRel[0];
     fDotZ = vDir[2] * vRel[2];
     fCos2 = cosf(fHalfFov / 2.0f - PI / 180.0f);
@@ -1060,102 +1043,103 @@ void PlaceBall_RenderBallTarget(int nPlayer) {
     fHigh += pCamPos[1];
     if (vPos[1] < fLow) {
         fHeight = fLow;
-    } else if (vPos[1] > fHigh - lbl_801D5BF0[nPlayer].f18) {
-        fHeight = fHigh - lbl_801D5BF0[nPlayer].f18;
+    } else if (vPos[1] > fHigh - gTargetMarkers[nPlayer].fBobRange) {
+        fHeight = fHigh - gTargetMarkers[nPlayer].fBobRange;
     } else {
         fHeight = vPos[1];
     }
     for (i = 0; i < 4; i++) {
         aMarker[i][0] = vPos[0] + aMarker[i][0];
-        aMarker[i][1] = fHeight + aMarker[i][1] - lbl_801D5BF0[nPlayer].f14;
+        aMarker[i][1] = fHeight + aMarker[i][1] - gTargetMarkers[nPlayer].fDrop;
         aMarker[i][2] = vPos[2] + aMarker[i][2];
         aMarker[i][3] = 1.0f;
         aShadow[i][0] = vPos[0] + aShadowQuad[i][0];
-        aShadow[i][1] = vPos[1] + aShadowQuad[i][1] + lbl_801D5BF0[nPlayer].f20;
+        aShadow[i][1] = vPos[1] + aShadowQuad[i][1] + gTargetMarkers[nPlayer].fShadowRaise;
         aShadow[i][2] = vPos[2] + aShadowQuad[i][2];
         aShadow[i][3] = 1.0f;
     }
 
-    // the bob: the marker sinks by f4 (0 to f18, f0 a frame); its shadow grows as it rises
-    if (0.0f != lbl_801D5BF0[nPlayer].f0) {
+    // the bob: the marker sinks and rises again; its shadow shrinks as it sinks
+    if (0.0f != gTargetMarkers[nPlayer].fBobSpeed) {
         for (i = 0; i < 4; i++) {
-            aMarker[i][1] -= lbl_801D5BF0[nPlayer].f4;
+            aMarker[i][1] -= gTargetMarkers[nPlayer].fBob;
         }
-        lbl_801D5BF0[nPlayer].f4 += lbl_801D5BF0[nPlayer].f0;
-        if (lbl_801D5BF0[nPlayer].f4 > lbl_801D5BF0[nPlayer].f18 || lbl_801D5BF0[nPlayer].f4 < 0.0f) {
-            lbl_801D5BF0[nPlayer].f0 = -lbl_801D5BF0[nPlayer].f0;
+        gTargetMarkers[nPlayer].fBob += gTargetMarkers[nPlayer].fBobSpeed;
+        if (gTargetMarkers[nPlayer].fBob > gTargetMarkers[nPlayer].fBobRange
+            || gTargetMarkers[nPlayer].fBob < 0.0f) {
+            gTargetMarkers[nPlayer].fBobSpeed = -gTargetMarkers[nPlayer].fBobSpeed;
         }
-        lbl_801D5BF0[nPlayer].f1C = 0.07f * -lbl_801D5BF0[nPlayer].f0 + lbl_801D5BF0[nPlayer].f1C;
+        gTargetMarkers[nPlayer].fShadowSize = 0.07f * -gTargetMarkers[nPlayer].fBobSpeed
+                                              + gTargetMarkers[nPlayer].fShadowSize;
     }
-    RenderView_SetColor(lbl_801887EC);
-    RenderView_DrawPrimitive(0x98, aMarker[0], NULL, aUV, 4);
-    RenderState_SetBankTexture(lbl_80281E34, lbl_80281E38);
+    RenderView_SetColor(gPlaceBallMarkerColor);
+    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
+    RenderState_SetBankTexture(gpTargetShadowTexBank, gpTargetShadowTex);
     RenderState_Flush();
-    RenderView_DrawPrimitive(0x98, aShadow[0], NULL, aUV, 4);
+    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aShadow[0], NULL, aUV, 4);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderView_SetColor(lbl_801887CC);
+    RenderView_SetColor(gPlaceBallTextColor);
     RenderState_Flush();
 
     if (!bBall) {
         // the distances, under the marker and kept on screen
-        fn_80012C84_SetFlags(0);
+        FO_vSetCurrentTextMode(0);
         if (bInBounds && (gPlayers[nPlayer].uTargetFlags & 1)) {
-            fn_8006A9AC(lbl_801887CC);
+            FO_vSetCurrentColorRGB(gPlaceBallTextColor);
         } else {
-            fn_8006A9AC(lbl_801887DC);
+            FO_vSetCurrentColorRGB(gPlaceBallBadTextColor);
         }
         RC_vComputeRenderCtxWorldToPrimitiveCoordinate(pCamera, vPos, &fX, &fY, NULL);
-        fn_8006A8D4(pCamera, &fX, &fY);
-        fY -= 3.0f * fn_8006A9FC();
-        if (fY < 3.0f * fn_8006A9FC()) {
-            fY = 3.0f * fn_8006A9FC();
-        } else if (fY > 1.0f - 3.0f * fn_8006A9FC()) {
-            fY = 1.0f - 3.0f * fn_8006A9FC();
+        RC_vCoordPrimitiveToFrame(pCamera, &fX, &fY);
+        fY -= 3.0f * FO_fGetFontHeight();
+        if (fY < 3.0f * FO_fGetFontHeight()) {
+            fY = 3.0f * FO_fGetFontHeight();
+        } else if (fY > 1.0f - 3.0f * FO_fGetFontHeight()) {
+            fY = 1.0f - 3.0f * FO_fGetFontHeight();
         }
         if (bBall) {
             sprintf(szText, "Ball %0.0fyds", fBallDist);
         } else {
             sprintf(szText, "Tee %0.0fyds", fTeeDist);
         }
-        fn_80069C64(szText, fX, fY);
-        fY += fn_8006A9FC();
+        Target_DrawCenteredText(szText, fX, fY);
+        fY += FO_fGetFontHeight();
         sprintf(szText, "Hole %0.0fyds", fHoleDist);
-        fn_80069C64(szText, fX, fY);
+        Target_DrawCenteredText(szText, fX, fY);
     }
 }
 
-// fPlaceHeading: the heading from the game's point (gpGame->pPinPos) to the placement point, less a
-// quarter turn; and the aim marker's usual settings.
+// Sets up placing the ball: fPlaceHeading, the heading from the pin to the placement point less a
+// quarter turn, and the marker's usual settings.
 void PlaceBall_SetupTarget(int nPlayer) {
     f32 vDir[4];
 
-    fn_8006A988(gPlayers[nPlayer].vPlacement, gpGame->pPinPos, vDir);
+    LLMath_Subtract(gPlayers[nPlayer].vPlacement, gpGame->pPinPos, vDir);
     vDir[1] = 0.0f;
     LLMath_Normalize(vDir, vDir);
     gPlayers[nPlayer].fPlaceHeading = atan2f(vDir[2], vDir[0]) - PI / 2.0f;
-    lbl_801D5BF0[nPlayer].f0 = 0.01f;
-    lbl_801D5BF0[nPlayer].f4 = 0.0f;
-    lbl_801D5BF0[nPlayer].f8 = 0.04f;
-    lbl_801D5BF0[nPlayer].fC = 0.5f;
-    lbl_801D5BF0[nPlayer].n10 = 0;
-    lbl_801D5BF0[nPlayer].f14 = -0.6f;
-    lbl_801D5BF0[nPlayer].f18 = 0.3f;
-    lbl_801D5BF0[nPlayer].f1C = 0.5f;
-    lbl_801D5BF0[nPlayer].f20 = 0.2f;
-    lbl_801D5BF0[nPlayer].f24 = 0.2f;
+    gTargetMarkers[nPlayer].fBobSpeed = 0.01f;
+    gTargetMarkers[nPlayer].fBob = 0.0f;
+    gTargetMarkers[nPlayer].fPulseStep = 0.04f;
+    gTargetMarkers[nPlayer].fPulse = 0.5f;
+    gTargetMarkers[nPlayer].nPulsePhase = 0;
+    gTargetMarkers[nPlayer].fDrop = -0.6f;
+    gTargetMarkers[nPlayer].fBobRange = 0.3f;
+    gTargetMarkers[nPlayer].fShadowSize = 0.5f;
+    gTargetMarkers[nPlayer].fShadowRaise = 0.2f;
+    gTargetMarkers[nPlayer].fSize = 0.2f;
 }
 
-// The loader of the hole's ball-placement network (NETWORK_TYPE_PLACE_BALL): the placement
-// outline. Each node is listed in gPlaceBallNodes, and any of its links that names the node itself is
-// cleared.
-void fn_8006A7A8(TNetwork* netPtr) {
+// The loader of the hole's placement outline (NETWORK_TYPE_PLACE_BALL). Each node is listed in
+// gPlaceBallNodes, and any of its links that names the node itself is cleared.
+static void PlaceBall_NetworkLoadCallback(TNetwork* netPtr) {
     int i;
     int j;
     TNode* pNode;
 
-    lbl_80281E30 = netPtr;
+    gpPlaceBallNetwork = netPtr;
     pNode = netPtr->aNodes;
     gNumPlaceBallNodes = 0;
     for (i = 0; i < netPtr->nNumNodes; i++) {
@@ -1170,91 +1154,68 @@ void fn_8006A7A8(TNetwork* netPtr) {
     }
 }
 
-void fn_8006A89C(void) {
-    lbl_80281E30 = NULL;
+// Before a hole loads: no placement outline until its own is read.
+void PlaceBall_ResetPBNetwork(void) {
+    gpPlaceBallNetwork = NULL;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-f32 fn_8006A8A8(u8* p);
-
-f32 fn_8006A8A8(u8* p) {
-    return *(f32*)(p + 0x0);
+static f32 FO_fGetLineHeight(FO_SFont* pFont) {
+    return pFont->fLineHeight;
 }
 
-// ---- end of sweep code ----
-
-void fn_8006A8B0(void) {
+// Tells the HUD to read the wind again (game message 32).
+void GUI_UpdateWindUIData(void) {
     GameMsg_Send(32);
 }
 
 // A point given as fractions of the camera's view (0..1) into the view's screen rectangle.
-void fn_8006A8D4(void* pCamera, f32* pX, f32* pY) {
+void RC_vCoordPrimitiveToFrame(void* pCamera, f32* pX, f32* pY) {
     VM_SViewport* pRect = RC_spGetRenderCtxViewport(pCamera);
 
     *pX = VM_fGetViewportLeft(pRect) + *pX * VM_fGetViewportWidth(pRect);
     *pY = VM_fGetViewportTop(pRect) + *pY * VM_fGetViewportHeight(pRect);
 }
 
-// a - b into out (three floats)
-#ifdef __MWERKS__
-asm void fn_8006A964(register f32* pA, register f32* pB, register f32* pOut) {
+// dest = src1 - src2 (x, y and z; dest's w as it was).
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_8006A964(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
-// a - b into out (four floats)
-#ifdef __MWERKS__
-asm void fn_8006A988(register f32* pA, register f32* pB, register f32* pOut) {
+// dest becomes src1 - src2 (x, y, z and w).
+static asm void LLMath_Subtract(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_8006A988(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
-// Draw text in one colour (pColor: RGBA).
-void fn_8006A9AC(f32* pColor) {
-    FO_spGetCurrentPacket()->nA4 = 0x12;
-    UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->u5C);
+// Text is drawn in one color from now on (pColor: RGBA).
+void FO_vSetCurrentColorRGB(f32* pColor) {
+    FO_spGetCurrentPacket()->nColor = FO_COLOR_CUSTOM;
+    UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->color);
 }
 
 // The current font's line height, scaled as the text is drawn.
-f32 fn_8006A9FC(void) {
-    return fn_8006A8A8((u8*)fn_8006AA3C()) * FO_spGetCurrentPacket()->f80;
+static f32 FO_fGetFontHeight(void) {
+    return FO_fGetLineHeight(FO_spGetCurrentFont()) * FO_spGetCurrentPacket()->fHeightScale;
 }
 
 // The font the current text settings draw with.
-LLFont* fn_8006AA3C(void) {
+static FO_SFont* FO_spGetCurrentFont(void) {
     return gpUFontState->apFonts[FO_spGetCurrentPacket()->nFont];
 }

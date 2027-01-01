@@ -21,7 +21,7 @@ static f32 ScreenClear_OrderConstants(f32 x) {  // fake match: never called, ord
 
 // Draws a black quad over the whole screen, once per frame, reading the controllers and running
 // the sound each frame: with bFade, 30 frames at alpha 0.1, the last two at 0.5, each followed by
-// Displ_EndFrameEmpty. The game's one call (GO_bMainLoopDone, as the start-up state's main loop
+// Displ_EndFrameEmpty. The game's one call (GO_vSwitchGameMode, as the start-up state's main loop
 // ends) passes bFade 1; no caller passes 0.
 void ScreenClear_DarkenScreen(u8 bFade) {
     f32 aColour[4];
@@ -49,7 +49,7 @@ void ScreenClear_DarkenScreen(u8 bFade) {
             aColour[3] = 0.5f;
             RenderView_SetColor(aColour);
         }
-        RenderView_FrameEmpty();
+        RenderView_FrameStart_Empty();
         Displ_FrameStart();
         // both cases set the same 512 x 448 area
         if (bTwoFrameMode) {
@@ -59,17 +59,17 @@ void ScreenClear_DarkenScreen(u8 bFade) {
         }
         RenderState_SetBlendFactors(4, 5);
         RenderView_SetUseCurrentMatrices(0);
-        RenderState_SetDrawFlags(0x40);
+        RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         RenderState_Flush();
-        RenderView_DrawPrimitive(0xA1, aXY, NULL, NULL, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, NULL, NULL, 2);
         Input_vUpdate();
         Gaud_Cycle();
         if (!bTwoFrameMode) {
             Displ_WaitFrameEmpty();
         }
-        LLObj_FrameEmpty();
+        LLObj_EndFrame_Empty();
         Displ_FrameEnd();
         DL_vWaitForEndOfDrawing();
         if (bTwoFrameMode) {
@@ -79,6 +79,6 @@ void ScreenClear_DarkenScreen(u8 bFade) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
-    LLObj_FrameEmpty();
+    LLObj_EndFrame_Empty();
     DL_vWaitForEndOfDrawing();
 }

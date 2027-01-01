@@ -44,6 +44,7 @@ int    sscanf(const char* pStr, const char* pFmt, ...);
 double atan(double x);
 double sin(double x);
 double cos(double x);
+double tan(double x);
 double fabs(double x);
 double floor(double x);
 double fmod(double x, double m);
@@ -192,6 +193,19 @@ typedef struct DVDCommandBlock {
     u8   unk0[0x30];
 } DVDCommandBlock;
 LAYOUT_ASSERT(DVDCommandBlock, 0x30);
+
+// What DVDGetDriveStatus and DVDGetCommandBlockStatus answer.
+enum {
+    DVD_STATE_FATAL_ERROR   = -1,
+    DVD_STATE_END           = 0,
+    DVD_STATE_BUSY          = 1,
+    DVD_STATE_NO_DISK       = 4,
+    DVD_STATE_COVER_OPEN    = 5,
+    DVD_STATE_WRONG_DISK    = 6,
+    DVD_STATE_MOTOR_STOPPED = 7,
+    DVD_STATE_CANCELED      = 10,
+    DVD_STATE_RETRY         = 11
+};
 
 typedef void (*DVDCBCallback)(s32 nResult, DVDCommandBlock* pBlock);
 

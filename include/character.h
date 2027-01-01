@@ -158,7 +158,7 @@ typedef struct Skeleton {
 // A bone of a character's model (CharModel.pBones).
 typedef struct Bone {
     u64  uId;                   // 0x00  SKEL_GetBoneIDFromNameID finds a bone by it
-    s8   nParent;               // 0x08  its parent bone (fn_80114270 walks a chain down by it)
+    s8   nParent;               // 0x08  its parent bone (DynChain_Create walks a chain down by it)
     u8   unk9[3];
     f32  qLocalRot[4];          // 0x0C  relative to its parent (quaternion)
     f32  vLocalPos[4];          // 0x1C  relative to its parent; the root bone's is the character's position
@@ -166,6 +166,9 @@ typedef struct Bone {
     u8   unk2C[0x30 - 0x2C];
 } Bone;
 LAYOUT_ASSERT(Bone, 0x30);
+
+#define DYNCHAIN_NUM_PANTS    6
+#define DYNCHAIN_NUM_SLEEVES  6
 
 // A character's model: its bones.
 typedef struct CharModel {
@@ -190,19 +193,18 @@ typedef struct CharModel {
     u8        bLeftHanded;      // 0x0EE  Character_IsLeftHanded (set by SKEL_LoadFromMem and
                                 //        Character_SetLeftHanded)
     u8        unkEF;
-    struct DynChain* pPonytailChain; // 0x0F0  } freed with the model (fn_80114398)
-    struct DynChain* pRightChestChain; // 0x0F4  }
-    struct DynChain* pLeftChestChain; // 0x0F8  }
-    struct DynChain* apPantChains[6]; // 0x0FC  }
-    struct DynChain* apSleeveChains[6]; // 0x114  }
-    f32       fChestSwing;      // 0x12C  } from the CHR object's header: how far the chest chains may lag and
-                                //          how fast, 0 off
-    f32       fPonytailStiffness; // 0x130  } how hard the ponytail is pulled to its posed place
-    f32       fPantWindEffect;  // 0x134  } how much facing the wind adds to the trousers' sway
-    f32       fUnread;          // 0x138  } not read
-    f32       fSleeveBend;      // 0x13C  } how far the sleeves bend down
+    struct DynChain* pPonytailChain;    // 0x0F0  } the bones that swing on their own, each NULL
+    struct DynChain* pRightChestChain;  // 0x0F4  }   when the model has no such bone; destroyed
+    struct DynChain* pLeftChestChain;   // 0x0F8  }   with the model
+    struct DynChain* apPantChains[DYNCHAIN_NUM_PANTS];      // 0x0FC  }
+    struct DynChain* apSleeveChains[DYNCHAIN_NUM_SLEEVES];  // 0x114  }
+    f32       fChestSwing;      // 0x12C  } how much they swing, from the CHR object's header
+    f32       fPonytailStiffness; // 0x130  }   (Character_CreateFromMem); 0: the chest not at all,
+    f32       fPantWindEffect;  // 0x134  }   the ponytail the most
+    f32       fUnread;          // 0x138  }
+    f32       fSleeveBend;      // 0x13C  }
     f32       aBoneScales[128][3]; // 0x140  per bone, a factor for each axis: reset to 1 by
-                                   //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
+                                //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
     f32       qRightShoulderRest[4]; // 0x740  } rotations (quaternions) SKEL_InitHalfJoints fills in
     f32       qLeftShoulderRest[4]; // 0x750  }
     void*     pSkinPoses;       // 0x760  the skin's bone poses, only tested: SKEL_UpdateSkinningMatrix does
@@ -213,89 +215,117 @@ typedef struct CharModel {
     s32       nSkinMatrices;    // 0x76C
 } CharModel;
 
-// DynChain.c: a chain of bones that swings on its own, from a bone down through its children
-// (fn_80114270).
+// ---- bones that swing on their own (DynChain.c) ----------------------------------------------
+
+// What a chain is, and so how it moves.
+typedef enum TDynChainTypeT {
+    DYNCHAIN_TAIL = 0,          // a ponytail: trails behind the head
+    DYNCHAIN_CHEST = 1,          // falls and springs back
+    DYNCHAIN_PANT = 2,          // a trouser leg: sways in the wind
+    DYNCHAIN_SLEEVE = 3         // hangs down, and sways in the wind
+} TDynChainTypeT;
+
+// A bone of a chain.
 typedef struct DynChainLink {
-    f32  fLength;               // 0x00  to its parent bone in the rest pose (0.5 unless type 0)
-    f32  v04[4];                // 0x04  its matrix's position when set up; the updates move it
-    f32  v14[4];                // 0x14  v04 as the last update left it (fn_80114540)
-    f32  v24[4];                // 0x24  set by vec4flt_Zero; the updates keep a velocity in it
-    f32  v34[4];                // 0x34  from its bone to the next one's position (fn_80114A84)
-    f32  q44[4];                // 0x44  } its rest pose's rotation, twice
-    f32  q54[4];                // 0x54  }
-    f32  v64[4];                // 0x64  } and position, twice
-    f32  v74[4];                // 0x74  }
+    f32  fLength;               // 0x00  to its parent bone in the rest pose (0.5 except a tail's)
+    f32  vPosition[4];          // 0x04  where a chest bone's tip is
+    f32  vLastPosition[4];      // 0x14  vPosition as the last update left it; not read
+    f32  vVelocity[4];          // 0x24  how far a chest bone's tip moves in an update
+    f32  vToNext[4];            // 0x34  from a tail's bone to its next one, before they move
+    f32  qBoneRotation[4];      // 0x44  the bone's rotation without the sway
+    f32  qLastBoneRotation[4];  // 0x54  not read
+    f32  vBonePosition[4];      // 0x64  where the last update put a tail's bone
+    f32  vLastBonePosition[4];  // 0x74  not read
     s32  nBone;                 // 0x84
     s32  nParent;               // 0x88  its bone's parent
-    f32  f8C;                   // 0x8C  fn_80114540 keeps the link's stretch in it
+    f32  fLag;                  // 0x8C  how far behind a chest bone's tip was; not read
 } DynChainLink;
 LAYOUT_ASSERT(DynChainLink, 0x90);
 
+// A bone and the ones below it, swinging on their own.
 typedef struct DynChain {
     s32  nBone;                 // 0x00  the top bone; -1 or 0xFF: none
     s32  nLinks;                // 0x04
     DynChainLink* pLinks;       // 0x08
-    s32  nType;                 // 0x0C  0..3: which update runs (fn_8011443C)
-    s32  n10;                   // 0x10  its kind, 0..5 (fn_80115348 indexes the settings by it)
-    s32  n14;                   // 0x14  } counters the updates advance
-    s32  n18;                   // 0x18  }
+    s32  nType;                 // 0x0C  a TDynChainTypeT
+    s32  nIndex;                // 0x10  which of the model's chains of its type it is
+    s32  nFrame;                // 0x14  the updates it has had (DynChain_CalcSwaySpeed's clock)
+    s32  nSwayTicks;            // 0x18  the time its sway has run, in ticks of 1 / (60 * FRAME_RATE)
+                                //       second at full speed
     u8   bReset;                // 0x1C  set up the links again on the next update
     u8   pad1D[3];
 } DynChain;
 LAYOUT_ASSERT(DynChain, 0x20);
 
-// Twelve values of DynChainSettings, twice (fn_80113E60 sets both the same way).
-// Each is per link (fn_80115348 indexes them by the link; a chain of more than three links reads
-// on into the next array).
-typedef struct DynChainParams {
-    f32  a0[3];                 // 0x00  the sway's size, in degrees
-    f32  aC[3];                 // 0x0C  the sway's period, in minutes (60 * FRAME_RATE frames)
-    f32  a18[3];                // 0x18  the sway's phase, in turns
-    f32  a24[3];                // 0x24  an angle added to the sway, in degrees
-} DynChainParams;
+// How a trouser leg's links sway about one axis, by sine waves: one entry per link. A chain of more
+// than three links would read on into the next array.
+typedef struct DynChainSway {
+    f32  aSizes[3];             // 0x00  in degrees
+    f32  aPeriods[3];           // 0x0C  in seconds
+    f32  aPhases[3];            // 0x18  in turns
+    f32  aOffsets[3];           // 0x24  added to the wave, in degrees
+} DynChainSway;
 
-// The chains' settings (lbl_802824F8, made by fn_80113E60; DynChain.c's updates read them).
-typedef struct DynChainSettings {
-    DynChainParams aParams[2];  // 0x00
-    f32  f60;                   // 0x60
-    f32  f64;                   // 0x64
-    f32  f68;                   // 0x68
-    f32  f6C;                   // 0x6C
-    f32  f70;                   // 0x70
-    f32  f74;                   // 0x74
-    f32  f78;                   // 0x78
-    f32  f7C;                   // 0x7C
-    f32  f80;                   // 0x80
-    f32  f84;                   // 0x84
-    f32  f88;                   // 0x88
-    f32  f8C;                   // 0x8C
-    f32  f90;                   // 0x90  how much fn_80116304's sway takes off 1
-    f32  f94;                   // 0x94  } the base fn_80116304 adds, from f94 to f98 as its
-    f32  f98;                   // 0x98  } fStrength goes from 0 to 35
-    s32  an9C[6];               // 0x9C  per chain kind (DynChain.n10): fn_80115348 sways it
-    s32  nB4;                   // 0xB4  fn_80115348's wind direction: 0 the wind's, else a fixed one
-    s32  nB8;                   // 0xB8  the strength fn_80116468 gives; -1: Wind_GetPhysicsSpeed's
-    s32  nBC;                   // 0xBC
-} DynChainSettings;
-LAYOUT_ASSERT(DynChainSettings, 0xC0);
+#define DYNCHAIN_MAX_WIND_SPEED  35.0f  // the wind the sways are at their strongest in
+
+// The chains' settings (gpDynChainVars). The sway's size and speed are shares of the full ones.
+typedef struct DynChainVars_t {
+    DynChainSway aPantAxisSways[2];     // 0x00
+    f32  fSleeveSwaySize;       // 0x60  in degrees
+    f32  fSleeveSwayPeriod;     // 0x64  in seconds
+    f32  fSleeveMaxBend;        // 0x68  how far down a sleeve hangs at most, in degrees
+    f32  fSleeveAxisMix;        // 0x6C  how much a sleeve sways sideways, against up and down
+    f32  fSleeveBendRange;      // 0x70  how far its arm may turn from gDynChainSleeveAngles before the
+                                //       sleeve no longer hangs, in degrees
+    f32  fUnread;               // 0x74
+    f32  fUpwindSize;           // 0x78  } of a trouser leg facing into the wind (1 facing the
+                                //       way it blows)
+    f32  fUpwindSpeed;          // 0x7C  }
+    f32  fCalmSize;             // 0x80  } in no wind and the strongest (1 at nMidWindSpeed)
+    f32  fStormSize;            // 0x84  }
+    f32  fCalmSpeed;            // 0x88  }
+    f32  fStormSpeed;           // 0x8C  }
+    f32  fGustDrop;             // 0x90  how much of its speed the sway loses between gusts
+    f32  fCalmGustBase;         // 0x94  } what the gusts' waves are added to, in no wind and the
+    f32  fStormGustBase;        // 0x98  }   strongest
+    s32  aPantSways[DYNCHAIN_NUM_PANTS];    // 0x9C  whether each trouser chain sways
+    s32  nFixedWindDirection;   // 0xB4  0: the wind's; 1-5: one of the character's sides
+    s32  nFixedWindSpeed;       // 0xB8  -1: the wind's
+    s32  nMidWindSpeed;         // 0xBC
+} DynChainVars_t;
+LAYOUT_ASSERT(DynChainVars_t, 0xC0);
+
+void  DynChain_Init(void);
+void  DynChain_InitIG_Empty(void);
+void  DynChain_Shutdown(void);
+DynChain* DynChain_Create(CharModel* pModel, int nBone, s32 nType, s32 nIndex);
+void  DynChain_Destroy(DynChain* pChain);
+void  DynChain_Reset(DynChain* pChain, CharModel* pModel);
+void  DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta);
 
 // mtalib.c (Skeleton.c reads it): the bone names, by bone id (the first is empty);
 // SKEL_GenerateBoneLookupTable finds the model's bones by them. The ids the golfer code uses: 0x15
 // rwrst (the right wrist), 0x36 rhip, 0x38 rknee, 0x39 rankl, 0x3A rtoe, 0x44-0x48 the left leg's
-// (lhip, lthitwst, lknee, lankl, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead, 0x54 GBall1. The model
-// loader (SKEL_LoadFromMem) copies bone 0x54's first 8 bytes into each bone it adds as the bone's
-// uId.
+// (lhip, lthitwst, lknee, lankl, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead,
+// SKEL_BONE_GBALL1. The model loader (SKEL_LoadFromMem) copies the first 8 bytes of SKEL_BONE_GBALL1's
+// name into each bone it adds as the bone's uId.
 extern char* gSkelBoneNames[90];
 // Bone ids: indexes into gSkelBoneNames, named for their entry.
 typedef enum SkelBoneId {
-    SKEL_BONE_IGDRIVER = 0x52     // "IGdriver": the club bone, gripped; a club skin's bones start at it
+    SKEL_BONE_TAIL1 = 0xB,        // "tail1": a ponytail's first bone
+    SKEL_BONE_RBICTWST = 0x12,    // "rbictwst": the right upper arm
+    SKEL_BONE_LBICTWST = 0x25,    // "lbictwst": the left one
+    SKEL_BONE_IGDRIVER = 0x52,    // "IGdriver": the club bone, gripped; a club skin's bones start at it
+    SKEL_BONE_GBALL1 = 0x54,      // "GBall1": the ball in the golfer's hand
+    SKEL_BONE_RBOOB = 0x57,       // "rboob"
+    SKEL_BONE_LBOOB = 0x58        // "lboob"
 } SkelBoneId;
 // Skeleton.c: the names of the club models' bones ("IGDriver", "IGputter", "IGiron3", "IGiron7",
 // "IGwedge"); SKEL_GenerateBoneLookupTable gives a model bone with one of them SKEL_BONE_IGDRIVER's index.
 extern char* gSkelClubBoneNames[5];
 extern struct Character* gSkelIKCharacter;   // Skeleton.c: the character SKEL_AdjustHipPosition moves with its root
-extern u8 gSkelPantBones[6];      // Skeleton.c: the bone ids of the model's kind 2 dynamic chains
-extern u8 gSkelSleeveBones[6];      // Skeleton.c: the bone ids of its kind 3 dynamic chains
+extern u8 gSkelPantBones[6];      // Skeleton.c: the bone ids of the model's trouser chains
+extern u8 gSkelSleeveBones[6];      // Skeleton.c: the bone ids of its sleeve chains
 
 // A clip's header. A clip's bone rotations come in two frame streams: the
 // 16-bit one (u16 angles, at uAram) and the 8-bit one (bytes added to base angles, at
@@ -368,6 +398,8 @@ typedef struct Clip {
     u8*    p8BitAxes;           // 0xF8  } the axis masks (two bits a bone) of the 8-bit and the
     u8*    p16BitAxes;          // 0xFC  }   16-bit stream (SKAUtil_EulerAnglesToQTs8 / 16's pBits)
 } Clip;
+
+void SKA_FreeClip(Clip* pClip);         // GoShaderObjectCommon_MorphAnimManager_Gc.c
 LAYOUT_ASSERT(Clip, 0x100);
 
 // One of a clip's tracks (Clip.pTracks; SKA_SwapTracks swaps them as four words). A track with flag
@@ -536,6 +568,11 @@ typedef struct AnimPlayerEntry {
 } AnimPlayerEntry;
 LAYOUT_ASSERT(AnimPlayerEntry, 0x18);
 
+// TSKATime.uFlags (also Character.uFlags) bits.
+#define SKATIME_HELD      0x1       // the time does not move
+#define SKATIME_PAUSED    0x2       // held once the frame is posed (SKATime_Pause)
+#define SKATIME_BACKWARD  0x40      // the time runs backward
+
 // An animation player (0x138 bytes; animblender.c's SKATime_ functions). Character has two: the one
 // at 0x164, whose fields are named in Character directly, and morphAnim.
 typedef struct TSKATime {
@@ -601,6 +638,77 @@ extern IKChainDef gIKChainDefsSplit[2];   // gCharModelDefsSplit's chains
 // float follows the six).
 extern f32 gClubStanceOffsets[6][3];
 
+// The kinds of club (Character.nClubClass): each has its own clips and its own club model.
+typedef enum ClubClass {
+    CLUBCLASS_DRIVER = 0,
+    CLUBCLASS_FAIRWAY_WOOD = 1,     // clip lookups use the driver's clips
+    CLUBCLASS_PUTTER = 2,
+    CLUBCLASS_IRON_3 = 3,
+    CLUBCLASS_IRON_7 = 4,
+    CLUBCLASS_WEDGE = 5
+} ClubClass;
+
+// The body states (Character.nTargetState, nCurState): what the golfer is doing, each playing one
+// clip group or more (CharacterState_UpdateSKAState).
+typedef enum CharacterAnimStateE {
+    CHARANIM_NONE = 0,
+    CHARANIM_PRESHOT = 1,           // the pre-shot routine, then CHARANIM_STAND
+    CHARANIM_STAND = 2,             // standing behind the ball, held at the end of the clip before
+    CHARANIM_STAND_TO_ADDRESS = 3,  // stepping up to the ball, then CHARANIM_ADDRESS
+    CHARANIM_ADDRESS_TO_STAND = 4,  // stepping away from it, then CHARANIM_STAND
+    CHARANIM_ADDRESS = 5,           // over the ball: the idle clips and fidgets
+    CHARANIM_BACKSWING = 6,
+    CHARANIM_DOWNSWING = 7,         // the downswing and follow-through, then CHARANIM_HOLD_END
+    CHARANIM_HOLD_END = 8,          // holding the clip's last pose with a small sway (SKATime_Idle)
+    CHARANIM_REACTION = 9,          // reacting to how the shot turned out
+    CHARANIM_DROP_BALL = 10,        // dropping a new ball
+    CHARANIM_TAP_IN = 11,           // the conceded tap-in
+    CHARANIM_REMOVE_BALL = 12,      // taking the ball out of the hole
+    CHARANIM_IGNORED = 13,          // CharacterState_SetSKAState ignores a change to it
+    CHARANIM_WATCH_BALL = 14        // watching the ball fly, then CHARANIM_HOLD_END
+} CharacterAnimStateE;
+
+// The clip groups of the animation library (AnimLib.groups) that the body states play.
+typedef enum eIGSkaStates {
+    IGSKA_SWING = 0,
+    IGSKA_PRESHOT = 1,
+    IGSKA_AMBIENT_IDLE = 2,         // the idle played 8 to 10 times before IGSKA_IDLE
+    IGSKA_IDLE = 3,
+    IGSKA_FIDGET = 4,
+    IGSKA_REACTION = 5,
+    IGSKA_REMOVE_BALL = 6,
+    IGSKA_ADDRESS_TO_STAND = 7,
+    IGSKA_STAND_TO_ADDRESS = 8,
+    IGSKA_TAP_IN = 9,
+    IGSKA_REACTION_2 = 10,          // a putt's reaction to results 8 and 9
+    IGSKA_WATCH_BALL = 11,
+    IGSKA_DROP_BALL = 14,
+    IGSKA_TEE_PRESHOT = 16,         // a second pre-shot routine, on the tee only
+    IGSKA_SUPER_SWING = 18          // the replay's special swing (GolfCamera_ChooseSuperSwing)
+} eIGSkaStates;
+
+// The morph states (Character.nMorphTargetState, nMorphCurState): what the morph player plays.
+typedef enum CharMorphState {
+    CHARMORPH_NONE = 0,
+    CHARMORPH_RANDOM_0 = 1,         // } a random library of the 'MAL ' bank's group 0, 1 or 2, over
+    CHARMORPH_RANDOM_1 = 2,         // }   and over, while the golfer swings
+    CHARMORPH_RANDOM_2 = 3,         // }   (no code asks for 1 or 2)
+    CHARMORPH_CLIP = 4,             // the body clip's own library (Clip.pMtaLib)
+    CHARMORPH_ENDED = 5             // that library has reached its end
+} CharMorphState;
+
+// Character.uSKAFlags and uMorphFlags: a state change is waiting for the next update.
+#define CHARSTATE_CHANGE_WAITING  0x1
+
+// Times that stand for a place in the clip, the blend tree or the animation player.
+#define ANIMTIME_END             (-10000.0f)  // the end
+#define ANIMTIME_NOW             (-20000.0f)  // the player's time now
+#define ANIMTIME_START           (-30000.0f)  // the start
+#define ANIMTIME_LAST_KEY        (-40000.0f)  // } the last and first key of the clip's BlendClip
+#define ANIMTIME_FIRST_KEY       (-50000.0f)  // }
+#define ANIMTIME_SWING_TOP       (-70000.0f)  // where the top of the backswing falls (afSwingTop[1])
+#define ANIMTIME_HALFWAY_TO_HIT  (-90000.0f)  // halfway from the last key to the ball hit
+
 // The golfer's character object (0x1798 bytes or more). SKATime_SetTimeScale, SKATime_SetTime and
 // SKATime_UnPause take the address of its animation player at 0x164, whose fields from 0x168 on are
 // named here directly.
@@ -656,13 +764,13 @@ typedef struct Character {
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
     TexBank* pBank;             // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
-                                //        LLDynTex.c is given this field's address (DynTexJob.ppBank)
+                                //        LLDynTex.c is given this field's address (DynTexLoadInfoT)
     s32   hFile;                // 0x054  a file closed with it (Character_FreeTextures), -1 none
     s32   nTexFileBase;         // 0x058  } from its CHR object's texture header (Character_LoadTextures):
                                 //        where its textures start in the texture file (LLDynTex.c)
     s32   nUnreadPaletteBase;   // 0x05C  } 0 without palettes; not read
     void* pDynTex;              // 0x060  the one of apDynTex a texture load fills (the load callbacks)
-    void* apDynTex[2];          // 0x064  } its dynamic texture sets (DynTex), taken from the pool
+    void* apDynTex[2];          // 0x064  } its dynamic texture sets (DynTexGroupT), taken from the pool
     s8    aDynTexSlot[2];       // 0x06C  } gCharDynTexPool, and their entries there (-1 once given back)
     u8    unk6E[2];
     s32   nDynTex;              // 0x070  how many of apDynTex it takes
@@ -805,6 +913,9 @@ typedef struct Character {
 } Character;
 
 // Character.uCharFlags bits.
+#define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
+#define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
+#define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
                                                 // body skin its render data; nothing sets it
 
@@ -901,6 +1012,7 @@ void  AnimStream_SizeSlotClips(int nSlot);
 void  Character_InitBoneState(Character* pChar, SkelPose* pPose);   // a blend node's pose from the body skin
 void  Character_InitBoneStateBits(Character* pChar, SkelPose* pPose);   // only its bit arrays
 void  Character_SetSkeleton(Character* pChar, CharModel* pModel);
+u8    Character_IsGolfer(Character* pChar);
 void  Character_Free(Character* pChar);    // frees the character
 void  Character_SelectClub(Character* pChar, int n);
 void  Character_RegisterGolferStreamClientFE(void);
@@ -962,7 +1074,7 @@ void       SKEL_PreTransformIKSkeleton(CharModel* pModel);
 void       SKEL_PostTransformIKSkeleton(Character* pChar);
 f32        SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals);
 CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLeftHanded);
-void       SKEL_TransformBones(CharModel* pModel, u32* aBits);
+void       SKEL_TransformBones(CharModel* pModel, u32* aBoneBits);  // poses the bones set in it
 void       SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform);
 void       SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose* pOut,
                            f32 fT);
@@ -976,25 +1088,26 @@ void  SKABlender_BlendLinear(SKABlendNode* pNode, CharModel* pModel, f32 fTime);
 f32   SKABlender_GetTagTime(SKABlendNode* pNode, u64 uEvent); // an event's time in a blend tree
 void  SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT);      // advance a player
 void  SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNode* pNode, f32 fT);
+void  SKATime_Pause(u8* pAnim);
 void  SKATime_UnPause(u8* pAnim);
 void  SKATime_SetTime(u8* pAnim, f32 fTime);           // animblender.c
 u8    SKABlender_IsNotSingleSKA(SKABlendNode* pNode);
-void  SKATime_Pause(u8* pAnim);
-void  fn_80095744(Character* pChar, int nAnim);     // play an animation
-int   fn_80095780(Character* pChar);    // nCurState (-1 for NULL); fn_80095798 reads nTargetState
-int   fn_80095798(Character* pChar);
-void  fn_800957B0(Character* pChar, int a);
-void  fn_800957D8(Character* pChar);
-void  CharacterState_ResetMorphState(Character* pChar, u8 bReset);   // CharAnim.c: reset the second player's state
+// CharAnim.c: the golfer's animation states.
+void  CharacterState_SetSKAState(Character* pChar, int nState);
+int   CharacterState_GetCurrentSKAState(Character* pChar);
+int   CharacterState_GetTargetSKAState(Character* pChar);
+void  CharacterState_SetMorphState(Character* pChar, int nState);
+void  CharacterState_ResetSKAState(Character* pChar);
+void  CharacterState_ResetMorphState(Character* pChar, u8 bReset);
+void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);
+void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);
+s32   CharacterState_ResetFidgetState(Character* pChar);
+void  CharacterState_UpdateMorphState(Character* pChar);
 void  CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKABlendFn pfnBlend,
                                      int bFreeASAP, int nTransitionState, f32 fStart, f32 fFrom,
                                      f32 fTo, f32 fOffset, f32 fTransitionTime);
 void  CharacterState_SetTapInState(Character* pChar);
 void  CharacterState_UpdateSKAState(Character* pChar);
-void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);
-void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);
-s32   CharacterState_ResetFidgetState(Character* pChar);
-void  CharacterState_UpdateMorphState(Character* pChar);
 void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB);   // an attachment (the glove) on / off
 
 // ---- the skeletal animation library (skalib.c) ------------------------------------------------
@@ -1317,7 +1430,6 @@ void SkeletalObject_ClipTestAll(void);
 void Character_UpdateClothesFE(void);
 void Character_UpdateClothesIG(void);
 void Character_ResetTimeScalesOnCombo(void);
-u8   Character_IsGolfer(Character* pChar);
 f32  Camera_GetLensFovScale(struct CamLens* pLens);
 
 // char_skin.c: which golfers' body skins have their render data, in a single view; and the skin's

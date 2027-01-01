@@ -385,9 +385,9 @@ void fn_8012566C(s32 p0);
 void fn_80125680(s32 p0);
 s32  fn_80125928(void);             // the Bio's level (0: none loaded)
 void EASBio_InitOnce(void);
-void fn_80124B54(void);
-void fn_80124C10(void);
-void fn_801250C0(void);
+void EASBio_InitFE(void);
+void EASBio_UpdateFE(void);
+void EASBio_ShutdownFE(void);
 s32  fn_8012555C(s32* pArgs);
 s32  fn_801255C4(s32* pArgs);
 s32  fn_801255F8(void);
@@ -404,8 +404,9 @@ extern s32 gEASBioFirstAccomplishment;
 extern s32 gEASBioFirstGame;
 extern u8 gbEASBioSendAccomplishments;
 extern u8 gbEASBioSendGames;
-extern s32 gEASBioSummaryCountdown; // fn_80124C10's summary countdown (reset to 15: every 16 frames)
-extern s32 gEASBioGameDetailsCountdown; // fn_80124C10's game-details countdown (reset to 15: every 16 frames)
+extern s32 gEASBioSummaryCountdown; // EASBio_UpdateFE's summary countdown (reset to 15: every 16 frames)
+extern s32 gEASBioGameDetailsCountdown; // EASBio_UpdateFE's game-details countdown (reset to 15:
+                                           // every 16 frames)
 extern char gszEASBioEmptyLine[4];  // "": fills the unused lines of the Bio screens' lists
 
 #endif

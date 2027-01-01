@@ -196,9 +196,9 @@ static void LLVideo_DarkenScreen(int nFlags) {
             colour[3] = 0.5f;
             RenderView_SetColor(colour);
         }
-        RenderView_FrameEmpty();
+        RenderView_FrameStart_Empty();
         Displ_FrameStart();
-        RC_vApplyRenderCtxToRenderState(RC_spGetCurrentRenderCtx());
+        RC_ApplyRenderCtxToRenderState(RC_spGetCurrentRenderCtx());
         // both branches set the same scissor
         if (bBit0) {
             RenderState_SetScissor(0, 0, 512, 448);
@@ -207,11 +207,11 @@ static void LLVideo_DarkenScreen(int nFlags) {
         }
         RenderState_SetBlendFactors(4, 5);
         RenderView_SetUseCurrentMatrices(0);
-        RenderState_SetDrawFlags(0x40);
+        RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         RenderState_Flush();
-        RenderView_DrawPrimitive(0xA1, xy, 0, NULL, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
         Input_vUpdate();
         Displ_FrameEnd();
         DL_vWaitForEndOfDrawing();
@@ -221,7 +221,7 @@ static void LLVideo_DarkenScreen(int nFlags) {
         if (bBit0) {
             Displ_EndFrameEmpty();
         }
-        LLObj_FrameEmpty();
+        LLObj_EndFrame_Empty();
     }
     if (bFade) {
         LLVideo_DarkenScreen(bBit0);
@@ -388,17 +388,17 @@ static void LLVideo_EndPlayback(void) {
 // colour 10 on the current font packet. LLVideo_RestoreRender puts it back.
 static void LLVideo_SetupRender(void) {
     DL_vWaitForEndOfDrawing();
-    RenderState_SetRenderSurface(0, 512, 448, 0, 8, 1);
-    RenderState_SetDrawFlags(0x10);
+    RenderState_SetRenderSurface(0, 512, 448, 0, DS_WRITE_COLOR, 1);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetScissor(0, 0, 512, 448);
-    fn_80016B54(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_SetColor(NULL);
     gpVideoSlots->nSavedAddMode = FO_eGetCurrentAddMode();
-    FO_vSetCurrentAddMode(1);
+    FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
     fn_80012B2C(1.0f, 1.0f);
     FO_vSetCurrentColor(10);
 }
@@ -414,11 +414,11 @@ static void LLVideo_RestoreRender(void) {
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    fn_80016B54(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderState_Flush();
     Displ_FrameEnd();
-    LLObj_FrameEmpty();
+    LLObj_EndFrame_Empty();
     DL_vWaitForEndOfDrawing();
 }
 
@@ -461,7 +461,7 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
             }
             nLastFrame = LLVideo_GetFrame(pVideo);
             Displ_FrameStart();
-            RenderView_FrameEmpty();
+            RenderView_FrameStart_Empty();
             RenderState_SetScissor(0, 0, 512, 448);
             RenderState_Flush();
             if (bFirst) {
@@ -472,13 +472,13 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
         }
         RenderState_SetPicture(&pVideo->pict);
         RenderState_Flush();
-        RenderView_DrawPrimitive(0xA1, xy, 0, uv, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
         while (TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), tFrame) < 1.0f / 33.0f) {
         }
         Displ_FrameEnd();
         VIWaitForRetrace();
         tFrame = TI_sReadCounter(TI_COUNTER_REALTIME);
-        LLObj_FrameEmpty();
+        LLObj_EndFrame_Empty();
         DL_vWaitForEndOfDrawing();
     } while (!bDone);
     LLVideo_Stop(pVideo);
@@ -535,21 +535,19 @@ static u8 LLVideo_HasEnded(Video* pVideo) {
 }
 
 // Sets the renderer's scissor rectangle in 512 x 448 screen pixels: left, top, then right and
-// bottom, both edges inclusive (gRenderState.nScissorLeft..nScissorBottom, changed bit 0x200;
-// Code80015470.c passes GXSetScissor right - left + 1).
+// bottom, both edges inclusive.
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom) {
     gRenderState.nScissorLeft = nLeft;
     gRenderState.nScissorTop = nTop;
     gRenderState.nScissorRight = nRight;
     gRenderState.nScissorBottom = nBottom;
-    gRenderState.uChanged |= 0x200;
+    gRenderState.uChanged |= DS_CHANGED_SCISSOR;
 }
 
-// The next draw is textured with pPict (gRenderState.pPict10C, flag 4): a movie's frame or a menu
-// picture.
+// The next draw is textured with pPict: a movie's frame or a menu picture.
 void RenderState_SetPicture(LLPict* pPict) {
-    gRenderState.pPict10C = pPict;
-    gRenderState.uFlags |= 4;
+    gRenderState.pPicture = pPict;
+    gRenderState.uFlags |= DS_TEXTURE_PICTURE;
 }
 
 // Fills the texture coordinates of a two-corner screen quad (RenderView_MakeQuad's layout, four
@@ -567,9 +565,9 @@ void RenderView_MakePictUV(f32* pUV, LLPict* pPict) {
 }
 
 // Sets the colour the next strings are drawn in: an index into LLFont.c's colour table
-// (lbl_80186A80), 0x12 for the current packet's own RGB (u5C).
+// (gFontColors), or FO_COLOR_CUSTOM for the current settings' own color.
 void FO_vSetCurrentColor(s32 nColor) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
     pCtx = FO_spGetCurrentPacket();
-    pCtx->nA4 = nColor;
+    pCtx->nColor = nColor;
 }

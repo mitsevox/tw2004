@@ -122,7 +122,8 @@ typedef struct TerLODData {
 
 // The terrain renderer (0x11C8 bytes). Ter_GetTGD returns pCourse.
 typedef struct Ter_TerrainRendererMgr {
-    void*        pCurrentHoleData;              // 0x000  made from the 'ter ' chunk's data (fn_800073B4)
+    void*        pCurrentHoleData;              // 0x000  made from the 'ter ' chunk's data
+                                                //        (LLObj_CreateModel)
     struct TStreamData* pCurrentHoleDataStreamData;     // 0x004  the 'ter ' chunk
     struct TGD_TerrainInfo* pCourse;                 // 0x008  NULL until loaded
     struct TStreamData* pCourseStreamData;      // 0x00C  the chunk pCourse came in
@@ -232,6 +233,11 @@ extern s32 gTerLODDataFar;                 // } until then
 
 // GoTerrain.c
 void Ter_vCloseModule(void);             // frees the terrain
+void Ter_vInitModule(void);
+void Ter_AnimateObjects(void);
+void Ter_DrawHoleView(int nView);
+void Ter_DrawPostDrawPatches(void);
+void Ter_DrawPostDrawObjects(void);
 void Ter_vRegisterStreamClients(void);
 void Ter_vUnregisterStreamClients(void);
 void Ter_StopCrowdAnimation(u8 bReset);
@@ -244,30 +250,22 @@ void RenderState_SetBlendFactors(int a, int b);     // renderer state: nBlendSrc
 void RenderState_SetConstantAlphaOn(u8 b);             // renderer state
 void RenderState_SetConstantAlpha(u8 b);             // renderer state
 void RenderState_SetClipMode(int a);            // renderer state: nClipMode
+void RenderState_SetFogStart(f32 f);
+void RenderState_SetFogEnd(f32 f);
+void RenderState_SetFogColour(u8 r, u8 g, u8 b);
+void CharacterRender_SetCurrentBuffer(s32 iBuffer);
 struct UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList);    // a course object's model
 
 void Ter_UnloadHole(void);
-void Ter_vInitModule(void);
-void Ter_DrawPostDrawPatches(void);
-void Ter_DrawPostDrawObjects(void);
 void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay);
 void Ter_SetObjectHit(u16 nPatch, u16 nObject);
-void Ter_AnimateObjects(void);
 void Ter_UpdateFlagForWind(void);
-void Ter_DrawHoleView(int n);
 void Ter_RenderGrass(void);
 u8   Ter_SetManageZUpdate(u8 b);
-void RenderState_SetFogEnd(f32 f);
-void RenderState_SetFogStart(f32 f);
-void RenderState_SetFogColour(u8 r, u8 g, u8 b);
 f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
 void RC_UpdateCurrentScreenMatrices(void);
 void Camera_SetLensFarClip(u8* p, f32 v);
-void SF_vSetFlareType(s32 v);
-void SF_vSetSunPosition(f32* p0);
-void SF_vSetSunColor(f32* p0);
-void CharacterRender_SetCurrentBuffer(s32 iBuffer);
 void CharacterRender_StartNewFrame(void);
 void CharacterRender_RenderSetup(u32 uFlags);
 

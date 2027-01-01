@@ -91,17 +91,17 @@ static void fn_800B24D0(int nWidth, int nHeight) {
 }
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802840B8), before the 27.0f fn_800B24E0 uses first; its body is unknown.
+// 1.0f (0x802840B8), before the 27.0f Shadow_SetStrength uses first; its body is unknown.
 static f32 shadow_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-void fn_800B24E0(f32 f) {
+void Shadow_SetStrength(f32 f) {
     fn_800B2360((int)(f * 27.0f) + 5);
 }
 
 // Set the shadow up: its buffers, its render camera and texture, its mesh objects.
-void fn_800B251C_ShadowInit(u8 bHigh) {
+void Shadow_Init(u8 bHigh) {
     Shadow* p = gpShadow;
     int i;
     s32 aDesc[2];
@@ -122,7 +122,7 @@ void fn_800B251C_ShadowInit(u8 bHigh) {
     fn_800B24D0(256, 256);
     fn_800B26DC();
     fn_800B2438(bHigh);
-    fn_800B2724();
+    Shadow_StartFrame();
     p->fUnread1 = 30.0f;
     p->fUnread2 = 0.0f;
     p->nUnread1 = 0;
@@ -131,7 +131,7 @@ void fn_800B251C_ShadowInit(u8 bHigh) {
     aDesc[0] = SHADOW_NUM_VERTS;
     aDesc[1] = SHADOW_NUM_STRIPS;
     for (i = 0; i < 2; i++) {
-        SD_InitShaderObject(&p->aMesh[i], 0, aDesc);
+        SD_InitShaderObject(&p->aMesh[i], SD_TYPE_PRELIT_TEXTURED, aDesc);
     }
 }
 
@@ -140,12 +140,12 @@ void fn_800B26DC(void) {
                 gpShadow->aLut, 9, 2, 0, 0);
 }
 
-void fn_800B2724(void) {
+void Shadow_StartFrame(void) {
     gpShadow->nUnread3 = 0;
 }
 
 // Shut the shadow down: the mesh objects, the render camera, the buffers.
-void fn_800B2734(void) {
+void Shadow_Shutdown(void) {
     Shadow* p = gpShadow;
     int i;
 
@@ -182,9 +182,9 @@ static void fn_800B281C(void) {
     f32 aXY[8];
     f32 aColour[4];
 
-    fn_80016B54(gpShadow->nWidth, gpShadow->nHeight, 1.0f, 1.0f);
-    fn_80016948();
-    fn_800169AC();
+    RenderView_SetScreenSize(gpShadow->nWidth, gpShadow->nHeight, 1.0f, 1.0f);
+    RenderView_SetFullViewport();
+    RenderView_UpdateViewport();
     RenderView_SetUseCurrentMatrices(0);
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -197,11 +197,11 @@ static void fn_800B281C(void) {
     aXY[2] = 0.0f;
     aXY[6] = 0.0f;
     RenderView_SetColor(aColour);
-    RenderView_DrawPrimitive(0xA1, aXY, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, 0, NULL, 2);
 }
 
 // fake match: stands in for code the original linker stripped. The pool has 0.5f (0x802840CC)
-// here, before the 1000000.0f fn_800B28D4 uses first; its body is unknown.
+// here, before the 1000000.0f Shadow_DrawGolferIntoTexture uses first; its body is unknown.
 static f32 shadow_StrippedFn2(f32 x) {
     return x + 0.5f;
 }
@@ -209,7 +209,7 @@ static f32 shadow_StrippedFn2(f32 x) {
 // Draw the golfer into the shadow texture. The golfer's box is projected onto the ground along the
 // light (gSession.fShadowLightX..fShadowLightZ) to find the square the shadow covers (vCenter,
 // fHalfX, fHalfZ); the shadow camera then looks down on that square and the golfer is drawn in it.
-void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
+void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     f32         aLight[4][4];
     f32         aView[4][4];
     f32         aMtx[4][4];
@@ -335,7 +335,7 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
     fn_800B3484(Camera_GetCurrentLens(), aMtx);
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
-    RenderState_SetRenderSurface(0, p->nWidth, p->nHeight, 0, 4, 1);
+    RenderState_SetRenderSurface(0, p->nWidth, p->nHeight, 0, DS_WRITE_ALPHA, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
     RenderState_SetDrawFlags(0);
@@ -349,11 +349,11 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
     CharacterRender_RenderSetup(2);
     SKN_DrawCharacter(pChar, 2);
     fn_800B2470();
-    fn_80016B54(0x200, 0x1C0, 1.0f, 1.0f);
+    RenderView_SetScreenSize(0x200, 0x1C0, 1.0f, 1.0f);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetScissor(0, 0, 0x200, 0x1C0);
     RC_vSetCurrentRenderCtx(pOldCamera);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -397,7 +397,7 @@ static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     RC_vSetCurrentRenderCtxTransformationMatrix(gpCrAPState->mModel);
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     fn_8002A608(&p->tex);
     RenderState_SetCameraMatrices();
     RenderState_SetClipMode(GX_CLIP_ENABLE);
@@ -423,7 +423,7 @@ static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
 // Draw the golfer's shadow texture onto the ground: a square 2*fHalfX by 2*fHalfZ around vCenter. When
 // bFlat is set fn_800B2DB0 draws it as a flat quad; otherwise the ground strips under the square
 // become a mesh, each vertex lifted by gShadowMeshLift, mapped onto the texture across the square.
-void fn_800B2FB0(Character* pChar, int nView, u8 bFlat) {
+void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     TGD_PolygonReference aList[SHADOW_NUM_STRIPS];
     f32           aQuad[4][4];
     DynRenderFill desc;
@@ -493,13 +493,13 @@ void fn_800B2FB0(Character* pChar, int nView, u8 bFlat) {
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     RC_vUpdateCurrentRenderCtxTransformationMatrices();
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_SetCameraMatrices();
     RenderState_SetClipMode(GX_CLIP_ENABLE);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     fn_8002A608(&p->tex);
     RenderState_Flush();
 
@@ -554,7 +554,7 @@ void fn_800B2FB0(Character* pChar, int nView, u8 bFlat) {
     SD_DrawShaderObject(&p->aMesh[nView]);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, 1, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_ALL, 1);
     RenderState_Flush();
 }
 

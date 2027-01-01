@@ -39,13 +39,24 @@ LAYOUT_ASSERT(ReplayBuffer, 0x15260);
 
 extern ReplayBuffer* gpReplayBuffer;
 
+extern u8    gbResetButtonPressed;              // the reset button was pressed (OSGetResetButtonState)
+
 // gomainloop.c
-extern u8    gbResetButtonPressed;      // the reset button was pressed (OSGetResetButtonState)
-extern u8    lbl_80281E50;              // set after a create-a-player frame, cleared otherwise
-extern void*       lbl_80281E54;        // the render camera made from the three below (RC_spCreateRenderCtx)
-extern void*       lbl_80281E58;        // } made by VM_spCreateViewport,
-extern FB_SFrameBuffer* lbl_80281E5C;   // }   FB_spCreateFrameBuffer
-extern void*       lbl_80281E60;        // }   and CA_spCreateCamera when a game type starts
+void GO_vOpenONCE(void);                // the once-only start-up of the systems that have one
+void GO_vCloseONCE(void);
+void GO_vLoadGlobals(void);             // stream the globals in on their own
+void GO_vInitStartup(void);
+void GO_vCloseStartup(void);
+void GO_vInitFE(void);
+void GO_vCloseFE(void);
+void GO_vInitIG(void);
+void GO_vCloseIG(void);
+void GO_vRunMainLoop(void);
+void GO_vMinimalMainLoop(void);         // what has to keep running inside a loop that waits
+void GO_DrawGameTypeFrame(void);        // the frame of the current game type
+void GO_RunViewResumeHooks(void);
+void GO_RunViewSuspendHooks(void);
+f32  Weather_GetRainStrength(void);     // how hard it rains; can pass 1
 
 // Replay.c
 void REPLAY_InitModule(void);                 // make the replay buffer
@@ -98,7 +109,7 @@ void        GOLFERSTATE_Push(s8 newState, int PlayerID);
 void        GOLFERSTATE_Pop(int PlayerID);
 void        GOLFERSTATE_Set(s8 newState, int PlayerID);
 void        GOLFERSTATE_Switch(s8 newState, int PlayerID);
-GolferState GOLFERSTATE_GetCurrentState(int PlayerID);     // or -1 when the stack is empty
+s8   GOLFERSTATE_GetCurrentState(int PlayerID);     // a GolferState, or -1 when the stack is empty
 s8          GOLFERSTATE_GetPreviousState(int PlayerID);    // a GolferState, or -1
 u8          GOLFERSTATE_IsFrozen(void);
 
@@ -145,41 +156,51 @@ void fn_80062D0C(int nPlayer);
 void GameMsg_Send2Ints(int nMsg, int nA, int nB);    // send message nMsg with two values (GameMsg_Send2)
 void GameMsg_SendInt(int nMsg, int nValue);        // send message nMsg with one value (GameMsg_Send1)
 void fn_80062B84(int a);
-void fn_80062E00(void);
-void fn_80062E20(void);
+void CameraController_Init(void);
+void CameraController_DeInit(void);
 
-// What lbl_802811F0 points to (fn_8006F608 clears it). GameMode5's PlayNow_ForceWeather sets fAmount
-// and flags it in bForced; SitDevStateVector.c tests the flags.
-typedef struct WeatherState {
-    u32 uFlags;                 // 0x00  bit 0x2: Weather_IsRaining
-    u32 uPreviousFlags;         // 0x04  the last hole's uFlags (bit 0x2: SitDev_WeatherEffectWasOn)
-    s32 nChoice;                // 0x08  the WeatherChoice last rolled, a bit number of uFlags
-    s32 nDuration;              // 0x0C  how many holes it lasts
-    s32 nHolesPlayed;           // 0x10  and how many it has lasted so far
-    u8  bNewRound;              // 0x14  no weather has been rolled since the round began
+// The hole's weather (weather.c).
+#define WEATHER_CLEAR  0x1
+#define WEATHER_RAIN   0x2
+#define WEATHER_UNUSED 0x4      // stopped with the others, never started
+#define WEATHER_WINDY  0x10
+
+// The weather option (options.nWeather). The menu sets CLEAR, CHANGING or RAIN.
+enum {
+    WEATHER_OPTION_CLEAR = 0,
+    WEATHER_OPTION_RANDOM = 1,      // picked anew each hole, by the course's odds
+    WEATHER_OPTION_CHANGING = 2,    // picked by the course's odds and kept for several holes
+    WEATHER_OPTION_RAIN = 3,
+    WEATHER_OPTION_MODE_CLEAR = 4   // clear, set by game modes while they run
+};
+
+typedef struct WE_sWeatherMgr {
+    u32 uFlags;                 // 0x00  WEATHER_*
+    u32 uLastHoleFlags;         // 0x04  the last hole's uFlags
+    s32 nSpellKind;             // 0x08  the picked weather: its flag is 1 << nSpellKind
+    s32 nSpellLength;           // 0x0C  } changing weather: how many holes it lasts, and which of them
+    s32 nSpellHole;             // 0x10  } this is, from 1
+    u8  bNewRound;              // 0x14  no weather picked since the round began
     u8  unk15[3];
-    f32 fAmount;                // 0x18  how strong the weather is, 0.1..1
-    u8  bForced;                // 0x1C  the next hole gets rain at fAmount (PlayNow_ForceWeather)
-} WeatherState;
-extern WeatherState lbl_801D7100;        // lbl_802811F0's initial value points here
-extern WeatherState* lbl_802811F0;
+    f32 fStrength;              // 0x18  how hard it rains; Weather_ApplyFlags keeps it to
+                                //       0.1..1 for the rain it starts
+    u8  bForceRain;             // 0x1C  the next hole is rainy at fStrength (PlayNow_ForceWeather)
+} WE_sWeatherMgr;
+extern WE_sWeatherMgr* gpWeatherMgr;
 
-// lbl_80188900: five choices per course (fn_8006F650). A roll picks choice n with chance fShare
-// (setting bit n of lbl_802811F0->uFlags); in game option mode 2 it then lasts nMin..nMax calls.
-typedef struct WeatherChoice {
-    f32 fShare;                 // 0x0
-    s32 nMin;                   // 0x4
-    s32 nMax;                   // 0x8
-} WeatherChoice;
+// How often a course has each kind of weather, and for how many holes it lasts.
+typedef struct CourseWeather {
+    f32 fShare;                 // 0x0  of the picks, 0..1
+    s32 nMinHoles;              // 0x4
+    s32 nMaxHoles;              // 0x8
+} CourseWeather;
 
-u8   Weather_IsRaining(void);           // lbl_802811F0's flag 0x2
+u8   Weather_IsRaining(void);           // whether the hole's weather has WEATHER_RAIN
 
 // ---- the course table (CourseInfo.c) ---------------------------------------------------------
 
 #define NUM_COURSE_DATA 21              // courses in the 'CRI ' table (course numbers 0..20)
 #define NUM_COMPILATION_COURSES 7       // rows of the 'CMPS' table (CompilationCourseType_t)
-
-extern WeatherChoice lbl_80188900[NUM_COURSE_DATA][5];   // (above)
 
 // One hole of the course table (0x38 bytes).
 typedef struct HoleData {
@@ -971,9 +992,9 @@ u8   Lessons_AllowFlightCamera(void);
 u8   Lessons_OnEvent(int nPlayer, int nEvent);  // an event (event.c's numbers) in a lesson; nonzero blocks it
 u8   Lessons_IsLucky(int nPlayer);          // a CPU in game mode 11 is always lucky
 u8   Lessons_IsLessonAnim(char* szName);         // one of the lessons' animations
+char* Lessons_GetAnimName(void);        // the pre-shot clip the current lesson asks for, by name
 void Lessons_PauseMenuClosed(void);
 void  Lessons_StopWaiting(void);
-char* Lessons_GetAnimName(void);
 void  Lessons_RestartLesson(void);
 void  Lessons_ChooseQuit(void);
 void  Lessons_ChooseContinue(void);
@@ -981,72 +1002,41 @@ void  Lessons_StartFromMenu(void);
 
 u8   GameMode4_IsEventRunning(void);
 
-// DiscCheck.c: which disc is in the drive, and changing discs
-extern char lbl_80213BB0[256][0x80];    // } the file names listed for each disc (fn_8010FF9C reads
-extern char lbl_8021BBB0[256][0x80];    // } them from "data/fend/d_layout.bin")
-extern s32 lbl_802824C8;                // } how many names lbl_8021BBB0 holds
-extern s32 lbl_802824CC;                // } and lbl_80213BB0
-extern s32 lbl_802824D4;                // the disc in the drive: 0 looks names up in lbl_8021BBB0,
-                                        // else in lbl_80213BB0
-extern u8 lbl_802824D0;                 // the disc change has finished (set by its callback)
-extern u8 lbl_802824D1;                 // fn_80110458 sets it, fn_80110460 answers it
-extern u8 lbl_802824D2;                 // the lists have been read (fn_8010FF9C)
-extern u8 lbl_802824D9;                 // fn_80110180 also looks for the hole's file
-void fn_8010FF9C(void);                 // read the lists (at startup, gomainloop.c)
-u8   fn_801100AC(char* szName);         // the file is on the disc in the drive
-void fn_80110178(u8 b);
-int  fn_80110180(void);                 // the current hole's course is on the disc in the drive
-void fn_8006DBD4(void);                 // gomainloop.c: the frame of the current game type
-f32  fn_8006C630(void);
-void fn_8006C63C(void);
-void fn_8006C6F0(void);
-void fn_8006C720(void);
-void fn_8006C770(void);
-void GO_vInitFE(void);
-void fn_8006CB2C(void);
-void GO_vInitIG(void);
-void fn_8006CDC4(void);
-void fn_8006CEFC(void);
-void fn_8006CFC8(void);
-void fn_8006D8E8(void);
-void fn_8006DEA8(void);
-void fn_8006DF28(void);
-s32  fn_8011027C(void);                 // the disc in the drive is not disc 1 (its disk number is not 0)
-void fn_801102AC(void);                 // ask for the other disc and wait for it
-int  fn_80110450(void);                 // the disc change has finished (lbl_802824D0)
-void fn_80110458(u8 b);
-int  fn_80110460(void);                 // lbl_802824D1 (its one caller, Code800B1D3C.c, tests a whole word)
-int  fn_80110468(void);                 // the disc in the drive (its disk number; 0: disc 1)
-DVDCommandBlock* fn_801104A0(void);     // the disc change's command block
-void fn_80110390(void);
-extern DVDDiskID lbl_80213B60;          // the disc asked for by fn_80110390
-extern DVDCommandBlock lbl_80213B80;    // fn_80110390's disc change
-extern u8 lbl_802824D8;                 // fn_801102AC left a disc change for fn_80110390 to ask for
+// DiscCheck.c: which of the game's two discs is in the drive, and changing discs
+void DiscCheck_LoadFileLists(void);         // read which files each disc holds
+void DiscCheck_SetCheckHoleFile(u8 bCheckHoleFile); // DiscCheck_IsCourseOnDisc: look for the hole too
+int  DiscCheck_IsCourseOnDisc(void);        // the current hole's course is on the disc in the drive
+s32  DiscCheck_IsSecondDisc(void);
+void DiscCheck_RequestOtherDisc(void);      // ask for the other disc and wait for it
+void DiscCheck_StartPendingChange(void);    // ask for it if DiscCheck_RequestOtherDisc could not yet
+int  DiscCheck_IsChangeDone(void);
+void DiscCheck_SetOptionsLoaded(u8 bLoaded);    // the options came from a memory card at start-up
+int  DiscCheck_AreOptionsLoaded(void);
+int  DiscCheck_GetDisc(void);               // 0 the first disc, 1 the second
+DVDCommandBlock* DiscCheck_GetCommandBlock(void);   // the pending change's command block
 
 // target.c
-void fn_8006A89C(void);
+void PlaceBall_ResetPBNetwork(void);
 void TARGET_Init(void);
-void fn_80067CD4(int nPlayer);
+void TARGET_RenderMarker(int nPlayer);
 void TARGET_ResetMomentums(int nPlayer);
-void fn_800690C0(int nPlayer);
-void fn_80069104(int nPlayer);
-void fn_80069148(int nPlayer);
-void fn_800691B0(int nPlayer);
+void Target_RotateLeft(int nPlayer);
+void Target_RotateRight(int nPlayer);
+void Target_MoveForward(int nPlayer);
+void Target_MoveBack(int nPlayer);
 void PlaceBall_ResetMomentums(int nPlayer);
-void fn_80069A84(int nPlayer);
-void fn_80069AFC(int nPlayer);
-void fn_80069B74(int nPlayer);
-void fn_80069BEC(int nPlayer);
-void fn_8006A8B0(void);
+void PlaceBall_MoveForward(int nPlayer);
+void PlaceBall_MoveBack(int nPlayer);
+void PlaceBall_MoveLeft(int nPlayer);
+void PlaceBall_MoveRight(int nPlayer);
+void GUI_UpdateWindUIData(void);
 // Code8002BBB0.c
 void fn_8002BC6C(void);
-// Code8006F608.c
-void fn_8006F650(void);
-void fn_8006FBF8(void);
-void fn_8006F608(void);
-void fn_8006F64C(void);
-void fn_8006FCD4(void);
-void fn_8006FCD8(void);
+// weather.c
+void Weather_Init(void);
+void Weather_Shutdown_Empty(void);
+void Weather_StartForHole(void);
+void Weather_StopForHole(void);
 // Swing.c
 void SW_vDeInitForHole(void);
 // uiProcessPolygon.c
@@ -1069,9 +1059,9 @@ f32  GM_GetBonusProgress(SaveProfile* pProfile);
 
 // BootCourse.c
 void DEMO_Start(void);
-void fn_8009A16C(void);
-u8   fn_8009A180(void);
-u8   fn_8009A1EC(void);
+void DEMO_ResetE3DemoTiming(void);
+u8   DEMO_IsE3DemoTimedOut(void);
+u8   DEMO_EnterE3AttractMode(void);
 void DEMO_Restore(void);
 
 // CaddieTips.c

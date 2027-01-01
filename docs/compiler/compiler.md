@@ -53,7 +53,7 @@ Compilers tested are the `GC/*` builds from the standard decomp compiler pack.
 | `fn_80008304` (Vec3 copy, 7 instrs) | Natural C, compiled unchanged; exact byte match on 2.0 - 2.7 at `-O4` only | GC/1.3.2 and older, GC/3.0, `-O2` and lower |
 | Compiler build dates | `mwcceppc.exe -version` | GC/2.7 (built Jul 22 2004, after the game shipped) |
 
-| `fn_80007D74` (frustum cull test, 215 instrs) | Float math, branches, eight live float registers; exact match on GC/2.5 `-O4,p` | Nothing new, but a gross compiler or flag error would have shown here. Not re-tested on GC/2.0 |
+| `LLObj_ClipSphere` (frustum cull test, 215 instrs) | Float math, branches, eight live float registers; exact match on GC/2.5 `-O4,p` | Nothing new, but a gross compiler or flag error would have shown here. Not re-tested on GC/2.0 |
 
 Build dates: GC/2.0 = Sep 16 2002, GC/2.5 = Feb 20 2003, GC/2.6 = Jul 14 2003. The game
 shipped September 2003, so GC/2.6 is possible but unlikely (weeks before gold).
@@ -116,7 +116,7 @@ Things that looked like evidence but were not
 Inlining
 --------
 
-`fn_80007CE8` calls the small helper `fn_80007C80`, which sits directly before it in the same
+`LLObj_ClipObject` calls the small helper `RC_TransformModelToView`, which sits directly before it in the same
 file. With `-inline auto` the compiler pastes the helper into the caller and the function
 cannot match. With `-inline off`, `-inline smart` or `-inline deferred` it matches. None of the
 trivial camera getters at `0x80008320` are inlined into their caller either. The project uses

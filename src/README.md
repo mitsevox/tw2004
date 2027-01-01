@@ -14,7 +14,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 |---|---|
 | The entry point | `main()` in `Main.c`: the boot list, `GoEntry.c`'s loop, the shutdown list |
 | The game's state machine | `GoEntry.c` `MA_vMain`: a switch on `gSession.nGameType` (table below) |
-| One frame | `gomainloop.c`: `fn_8006D8E8` is the frame loop, `fn_8006DBD4` picks the game type's frame, `fn_8006D27C` draws a round's frame, `fn_8006DDA8` runs every module's hooks |
+| One frame | `gomainloop.c`: `GO_vRunMainLoop` is the frame loop, `GO_DrawGameTypeFrame` picks the game type's frame, `GO_vRenderInGame` draws a round's frame, the `GO_Run*Hooks` functions run the shader types' hooks at each point of a frame |
 | A shot, start to finish | `gomainloop.c` calls `STATEMAIN_Update` (`statemain.c`) each frame, which runs `GOLFERSTATE_Update` (`StateGolfer.c`): each player's golfer state (`stateFunc.c`, `STATEFUNC_*`). `STATEFUNC_Swing*` drives `Swing.c`, which launches the ball with `Physics_ShotImpact` (`Ball.c`); `GM_BallHit` and `GM_Update` (`GameMode.c`) keep the round's turns and strokes |
 | A round's rules | `GameRound.c` `GM_SetModeType` fills `gpGame`'s callbacks (`GameState`, `include/golfer.h`) with defaults, then calls the game mode's own setup (`GameMode*.c`) |
 | The menus | `uiProcessInterface.c` runs the UI; the screens run on EA's UI Studio library (`UIStudio.c` is the core, `UISStack.c` `UISStackProcess` the script interpreter); menu messages land in `FE_MessageTable.c`, a round's in `GameUICommands.c` |
@@ -25,7 +25,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 decision, 1 start-up screens, 10 start the front end, 3 front end, 4 start a round (`GO_vInitIG`), 5 load a hole (`GoHoleLoader.c`),
 6 play (the frame loop), 7 after the frame loop ends (back to 5 when another hole load is asked
 for, else 8), 8 shut the round down, 12 reset the console, 13 leave, 9 an error. Each type's
-step is a call into `gomainloop.c` (`GO_vInitFE`, `GO_vInitIG`, `fn_8006D8E8`...).
+step is a call into `gomainloop.c` (`GO_vInitFE`, `GO_vInitIG`, `GO_vRunMainLoop`...).
 The game *mode* (stroke play, skins...) is a different number, `gpGame->nMode` (`GM_GetModeType()`);
 see [Game modes](#game-modes).
 
@@ -36,7 +36,7 @@ see [Game modes](#game-modes).
 | `LL` | EA's low-level layer: the GameCube side of display, files, textures, fonts, pictures, video (`LLDisp_Gc.c`, `LLFileIO_Gc.c`...). `_Gc` marks a GameCube-specific file (EA's own suffix) |
 | `U` | EA's utility layer (`UStream`, `UMemPool`, `UKernel`, `UObject`, `UFont`...), in EA's 2002 source tree too. What the letter stands for is *(unverified)* |
 | `Go` | EA's prefix on the golf engine's files (`GoEntry`, `gomainloop`'s `GO_vInitIG`, `GoTerrain`, `GoCamera`...; TW06 keeps them under `golf/`). The meaning of the letters is *(unverified)* |
-| `GoShaderObject*` | the "shader objects": course geometry drawn by type through a table of hooks (`lbl_80188E88`, engine.h `ModuleHooks`), one row per kind (prelit/UV-animated, particles, glows, rain, grass...) |
+| `GoShaderObject*` | the "shader objects": course geometry drawn by type through a table of hooks (`gSDShaderObjectInterfaces`, engine.h), one row per type (prelit/UV-animated, particles, glows, rain, grass...) |
 | `hws` | EA's prefix on the skin-description files (`hwsBurn`, `hwsRender_Gc`...); meaning *(unverified)* |
 | `ska` / `SKA` | the skeletal animation code (`skalib.c`, `ska_shared.c`, `SKABlendNode`) |
 | CrAP | Create-A-Player, the golfer editor (`FE_CrAP*`, `fe_craputils.c`) |
@@ -138,12 +138,12 @@ files in [Characters](#characters).
 | UFont.c | EA | the text layer over LLFont.c: six font slots, queued or immediate text |
 | RenderAccessors.c | ours | a viewport's rectangle, a render context's viewport; the depth and alpha test setters and the flush that hands them to GX *(unverified which file)* |
 | GoRenderCtx_Gc.c | EA | the render camera (lens, frame buffer, screen rectangle, matrices) and screen state |
-| Code80015470.c | ph | the renderer's state cache and the buffer pool |
-| Code80016198.c | ph | the 2D view: viewport, screen size, vertex output |
+| LLDisSt_Gc.c | ours (after TW06 `lldisst_xbox.c`) | the display state: depth, blending, fog, matrices and texture, sent to the GPU when they change; a pool of display-list buffers |
+| LLPrims_Gc.c | ours (after TW06 `llprims_xbox.c`) | the 2D view (viewport, screen size, scale) and the primitives drawn in it |
 | GxUtil.c | ours | a 256x224 copy of the screen as a texture, rectangle alpha clear, texture object set-up |
 | GoRenderSurface.c | EA | five off-screen render surfaces |
 | GoTerrain.c | EA | the terrain renderer: the hole's ground and objects in draw lists by distance and LOD; animated trees, crowd, flag |
-| GoPostFx.c | EA | screen effects over each view (a colour, two effects from a screen copy) *(last function's file unverified)* |
+| GoPostFx.c | EA | screen effects over each view: fade, blur, focus (vignette), dimming, and the copy of the screen they use |
 | DepthField.c | T6 | depth-of-field blur |
 | UObject3D.c | EA | a model from a stream object; a recorded display list of renderer state |
 | GoFrameBuf.c | EA | a frame buffer's size and scale |
@@ -154,10 +154,10 @@ files in [Characters](#characters).
 | GoLightFogEnv.c | T7 | the hole's lighting environments (`LF_*`) |
 | goballfx.c | T6 | four sets of five lights, and the ball's ground marker |
 | GoObjShadow.c | ours | object shadows drawn with the "shadow" texture (called from GoDynObj.c) |
-| SunFlr_Gc.c | EA | the sun flare's GameCube part: depth around the sun, how much is visible *(last function's file unverified)* |
+| SunFlr_Gc.c | EA | the sun flare's GameCube part: depth around the sun, how much is visible |
 | GlowMgr.c | T7 | the glows' set-up, shut-down, per-view update and drawing, for gomainloop.c |
-| Code8009AA28.c | ph | the sun flare's set-up and per-view update; the glow queue's add *(last function's file unverified)* |
-| Code8009B340.c | ph | a list of fading glow nodes *(first function's file unverified)* |
+| SunFlr.c | T7 | the sun flare: its description tables, set-up, each view's update (nothing draws it) |
+| Code8009B340.c | ph | a list of glows that grow, fade out and are freed; nothing adds one |
 | GoGreenGrid.c | EA | the grid drawn over the putting green |
 | shadow.c | EA | the golfer's shadow, drawn into a 256x256 texture with its own camera |
 | Code800BA940.c | ph | the glows around each view's ball |
@@ -167,18 +167,18 @@ files in [Characters](#characters).
 
 ### Shader objects and effects
 
-Course geometry is drawn as "shader objects", a table of hook rows by kind (`lbl_80188E88`,
-engine.h `ModuleHooks`). Particles, rain and the ball's effects sit here too.
+Course geometry is drawn as "shader objects", a table of hooks by type
+(`gSDShaderObjectInterfaces`, engine.h). Particles, rain and the ball's effects sit here too.
 
 | File | Name | What it is |
 |---|---|---|
-| Code8006F608.c | ph | the hole's weather: rolls per-course choices and starts/stops effects, the rain among them (PsMgr.c) |
+| weather.c | T6 | the hole's weather: rolls per-course choices and starts/stops effects, the rain among them (PsMgr.c) |
 | GoShaderObjectContainer_OBFData_Gc.c | EA | copies a shader object's chunks into GPU-ready buffers *(last function's file unverified)* |
-| GoShaderObject_PrelitTextured_Gc.c | ours (after TW06) | row 0's hooks: a prelit, textured mesh on a dynamic rendering buffer |
+| GoShaderObject_PrelitTextured_Gc.c | ours (after TW06) | its dynamic hooks: a prelit, textured mesh on a dynamic rendering buffer |
 | DynamicRenderingBuffer.c | ours | vertices a shader object rewrites each frame (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified)* |
-| GoShaderObject_PrelitRGBAUVAnimation_Gc.c | ours (after TW06) | row 4's static hooks: a display list whose texture scrolls *(last function's file unverified: the split from the next file follows TW06's file per shader type, not this game's data)* |
-| GoShaderObject_PrelitTexturedMorph_Gc.c | ours (after TW06) | row 2's static hooks: a display list whose vertices morph *(first function's file unverified, as above)* |
-| GoShaderObject_PrelitUVAnimation_Gc.c | EA | row 5: prelit geometry with scrolling textures; init/close of every shader type |
+| GoShaderObject_PrelitRGBAUVAnimation_Gc.c | ours (after TW06) | its static hooks: a display list whose texture scrolls *(last function's file unverified: the split from the next file follows TW06's file per shader type, not this game's data)* |
+| GoShaderObject_PrelitTexturedMorph_Gc.c | ours (after TW06) | its static hooks: a display list whose vertices morph *(first function's file unverified, as above)* |
+| GoShaderObject_PrelitUVAnimation_Gc.c | EA | prelit geometry with scrolling textures; the shader object system's start and shutdown, and its table of hooks |
 | GoShaderObjectCommon_ShaderObjectsData_Gc.c | EA | builds the display lists that draw shader objects |
 | GoShaderObjectCommon_TexAnimManager_Gc.c | EA | scrolling-texture matrices |
 | GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
@@ -189,7 +189,7 @@ engine.h `ModuleHooks`). Particles, rain and the ball's effects sit here too.
 | PsBallFx.c | EA | the ball's particle effects and sand trail |
 | GoShaderObject_Rain_Gc.c | EA | rain streaks and splashes |
 | GoShaderObject_Grass_Gc.c | ours (after TW06) | the grass shader object: grass shells over the terrain |
-| GoShaderObject_PrelitTexturedLine_Gc.c | ours (after TW06) | row 19's hooks: row 0's, but a fill with no draw list is a line strip (the green's grid) |
+| GoShaderObject_PrelitTexturedLine_Gc.c | ours (after TW06) | its hooks: PrelitTextured's, but a fill with no draw list is a line strip (the green's grid) |
 
 ### Cameras
 
@@ -288,7 +288,7 @@ choice, and the golfer's streamed textures and clothes.
 | CharSliders.c | EA | body sliders: definitions, bone and morph-target blending |
 | hwsBurn.c | EA | "burns" a skin description into one block |
 | hwsMaterial_Gc.c | EA | a skin's materials and their textures |
-| hwsOverride_Gc.c | EA | per-mesh overrides of a skin's meshes |
+| hwsOverride_Gc.c | EA | per-channel overrides of a skin's channels |
 | hwsRender_Gc.c | EA | the GameCube skin renderer |
 | DynChain.c | EA | bone chains that swing on their own (hair, cloth) |
 | SkinMorph.c | EA | morph targets applied in a 16.16 fixed-point work area |
@@ -409,7 +409,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | uiObject.c | T7 | 3D objects the in-round UI draws: the power boost and spin display |
 | Code800B1D3C.c | ph | the start-up UI commands (23 slots): card checks, built-in sounds, the disc change |
 | uiEATrax.c | T03/T7 | the EA Trax music display (song names sliding in) |
-| Code800B9944.c | ph | the ball models and logo on the Create-A-Player golfer (`'TEO '`, `'BALF'`) |
+| FEObject.c | T7 | the ball models and logo on the Create-A-Player golfer (`'TEO '`, `'BALF'`) |
 | uiArc.c | ours | a UI arc or circle element |
 | FE_CrAPDB.c | EA | the Create-A-Player database (`'CR_A'`, `'CR_S'`) |
 | FE_CrAPMessages.c | ours | the Create-A-Player screens' message handlers |

@@ -9,8 +9,8 @@
 #include "engine.h"
 #include "charstate.h"
 
-s32* gBurnNewMtxBits;   // while SkinBurn_DropUnusedMatrices runs: per old Skin.aMtxBits bit, its
-                        // new number (-1 dropped); SkinBurn_RenumberMeshBits reads it
+s32* gBurnNewMtxBits;   // while SkinBurn_DropUnusedMatrices runs: per old Skin.aMatrixBits bit, its
+                        // new number (-1 dropped); SkinBurn_RenumberChannelMatrices reads it
 
 static s32   SkinBurn_GetAlignedSize(const void* p, s32 nCount, s32 nSize, s32 nAlign);
 static void* SkinBurn_CopyAligned(u8* pBase, s32* pOffset, const void* pSrc, s32 nSize, s32 nAlign);
@@ -33,10 +33,10 @@ void SkinBurn_CheckSignatureFile(void) {
     File_Close(hFile);
 }
 
-// Renumbers each SkinModel.pMatrixLists entry's nChannel (a SkinDesc.pChannels channel) to its number
-// in the burnt description (pBurn->aNewChannelNumbers) and packs the kept entries to the front,
-// dropping those the burn dropped (-1). SkinModel.nMatrixLists becomes the count kept.
-static void SkinBurn_RenumberMeshEntries(Skin* pSkin, HwsBurn* pBurn) {
+// Renumbers each SkinModel.pMatrixLists entry's channel (nChannel) to its number in the burnt description
+// (HwsBurn.aNewChannelNumbers) and packs the kept entries to the front, dropping those the burn dropped (-1).
+// SkinModel.nMatrixLists becomes the count kept.
+static void SkinBurn_RenumberMatrixLists(Skin* pSkin, HwsBurn* pBurn) {
     SkinMatrixList* pEntries;
     SkinMatrixList* pSrc;
     SkinMatrixList* pDst;
@@ -66,47 +66,47 @@ static void SkinBurn_RenumberMeshEntries(Skin* pSkin, HwsBurn* pBurn) {
     pSkin->pModel->nMatrixLists = nKept;
 }
 
-// Renumbers the matrix of each vertex of a channel (SkinVertPos.nMatrix) with gBurnNewMtxBits (pSkin
+// Renumbers the matrix of each vertex of a channel (SkinVert.nMatrix) with gBurnNewMtxBits (pSkin
 // is unused).
-static void SkinBurn_RenumberMeshBits(Skin* pSkin, SkinChannel* pMesh) {
-    SkinVertPos* pBit = pMesh->pData;
+static void SkinBurn_RenumberChannelMatrices(Skin* pSkin, SkinChannel* pChannel) {
+    SkinVert* pBit = pChannel->pData;
     s32 i;
 
-    for (i = 0; i < pMesh->nItems; i++) {
+    for (i = 0; i < pChannel->nItems; i++) {
         pBit->nMatrix = gBurnNewMtxBits[pBit->nMatrix];
         pBit++;
     }
 }
 
-// Renumbers the vertices' matrices (SkinBurn_RenumberMeshBits) of the channels of option n
-// (SkinDesc.pOptions entry) that have flags 1 and 0x10.
+// Renumbers the matrix bits (SkinBurn_RenumberChannelMatrices) of the channels of option n (SkinDesc.pOptions
+// entry) that have SKINCHANNEL_VERTICES and SKINCHANNEL_POSITIONS.
 static void SkinBurn_RenumberOptionBits(Skin* pSkin, s32 n) {
     SkinIterArgs args;
     u8 aBuf[0x48];      // the iterator's buffer
     SkinIter* pIter;
-    SkinChannel* pMesh;
+    SkinChannel* pChannel;
 
     args.pDesc = pSkin->pModel->pDesc;
     args.nEntry = n;
-    pIter = fn_80113B34(aBuf, &args);
+    pIter = SkinOptionChannelIter_Init(aBuf, &args);
     while (SkinIter_IsValid(pIter)) {
-        pMesh = SkinIter_GetMesh(pIter);
-        if ((pMesh->uFlags & 1) && (pMesh->uFlags & 0x10)) {
-            SkinBurn_RenumberMeshBits(pSkin, pMesh);
+        pChannel = SkinIter_GetChannel(pIter);
+        if ((pChannel->uFlags & SKINCHANNEL_VERTICES) && (pChannel->uFlags & SKINCHANNEL_POSITIONS)) {
+            SkinBurn_RenumberChannelMatrices(pSkin, pChannel);
         }
         SkinIter_Next(pIter);
     }
-    fn_80113BAC(pIter);
+    SkinOptionChannelIter_Shutdown(pIter);
 }
 
-// Drops the blended matrices no option uses (SkinModel.pMatrixBlends, one per bit of Skin.aMtxBits).
-// It keeps the first SkinModel.nBones and those SkinPart_MarkAllOptions marks (marked into a scratch
-// bit array put in place of Skin.aMtxBits), packs their pMatrixBlends entries to the front, numbered
-// 0, 1, 2..., and renumbers the vertices' matrices in every option's channels to match
-// (gBurnNewMtxBits: each old bit's new number, -1 dropped). Then each SkinModel.pMatrixLists entry's
-// list (pMatrixIndexes) is cut to the kept count at most and numbered 0, 1, 2..., and the
-// SkinDesc.pChannels channel of the same index gets that count (nItems) and a size of 64 bytes each.
-// SkinModel.nMatrices becomes the count kept.
+// Drops the blended matrices no option uses (SkinModel.pMatrixBlends, one per bit of Skin.aMatrixBits).
+// It keeps the first SkinModel.nBones and those SkinPart_MarkAllOptions marks (marked into a
+// scratch bit array put in place of Skin.aMatrixBits), packs them to the front,
+// numbered 0, 1, 2..., and renumbers the bits of every option's channels to match (gBurnNewMtxBits:
+// each old bit's new number, -1 dropped). Then each SkinModel.pMatrixLists entry's list is cut
+// to the kept count at most and numbered 0, 1, 2..., and the SkinDesc.pChannels channel of the same
+// index gets that count and a size of 64 bytes each. SkinModel.nMatrices becomes the count
+// kept.
 static void SkinBurn_DropUnusedMatrices(Skin* pSkin) {
     SkinModel* pModel;
     u32* aBits;
@@ -147,10 +147,10 @@ static void SkinBurn_DropUnusedMatrices(Skin* pSkin) {
     }
 
     // Mark the bits the options use, in aBits instead of the skin's own array.
-    pSaved = pSkin->aMtxBits;
-    pSkin->aMtxBits = aBits;
+    pSaved = pSkin->aMatrixBits;
+    pSkin->aMatrixBits = aBits;
     SkinPart_MarkAllOptions(pSkin);
-    pSkin->aMtxBits = pSaved;
+    pSkin->aMatrixBits = pSaved;
 
     pOld = aOld;
     pNew = aNew;
@@ -232,10 +232,10 @@ static void* SkinBurn_TakeAligned(u8* pBase, s32* pOffset, s32 nSize, s32 nAlign
     return p;
 }
 
-// Packs the skin's model and its arrays (pPoses, pUnreadRecord, pUnreadRecords, pMatrixBlends,
-// pMatrixLists, each 16-byte aligned) into one allocation, which becomes Skin.pModel (its nSize: the
-// allocation's size), and frees the old model. The pMatrixLists entries' pMatrixIndexes lists go into
-// one shared block of indexes at the end.
+// Packs the skin's model and its arrays (the poses, the blocks, the blended matrices, the matrix
+// lists, each 16-byte aligned) into one allocation, which becomes Skin.pModel (its nSize: the
+// allocation's size), and frees the old model. The matrix lists' numbers go into one shared
+// block at the end.
 static void SkinBurn_PackModel(Skin* pSkin) {
     SkinModel* pOld;
     s32 nOffset;
@@ -272,12 +272,12 @@ static void SkinBurn_PackModel(Skin* pSkin) {
     pNew->nSize = nSize;
     pNew->pPoses = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pPoses, pOld->nBones * 0x20, 16);
     pNew->pUnreadRecord = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pUnreadRecord, 0x50, 16);
-    pNew->pUnreadRecords = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pUnreadRecords, pOld->nUnreadRecords
-                                                * 0x50, 16);
-    pNew->pMatrixBlends = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pMatrixBlends, pOld->nMatrices
-                                               * sizeof(SkinMatrixBlend), 16);
-    pNew->pMatrixLists = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pMatrixLists, pOld->nMatrixLists
-                                              * sizeof(SkinMatrixList), 16);
+    pNew->pUnreadRecords = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pUnreadRecords,
+                                                pOld->nUnreadRecords * 0x50, 16);
+    pNew->pMatrixBlends = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pMatrixBlends,
+                                               pOld->nMatrices * sizeof(SkinMatrixBlend), 16);
+    pNew->pMatrixLists = SkinBurn_CopyAligned(pBase, &nOffset, pOld->pMatrixLists,
+                                              pOld->nMatrixLists * sizeof(SkinMatrixList), 16);
     aIndexes = SkinBurn_TakeAligned(pBase, &nOffset, nIndexes * sizeof(s32), 16);
 
     nFirst = 0;
@@ -298,7 +298,7 @@ static void SkinBurn_PackModel(Skin* pSkin) {
 // Brings the skin's model in line with pBurn's burnt description: renumbers and packs its matrix
 // lists, drops the matrices no option uses, and packs it into one allocation.
 static void SkinBurn_BurnModel(Skin* pSkin, HwsBurn* pBurn) {
-    SkinBurn_RenumberMeshEntries(pSkin, pBurn);
+    SkinBurn_RenumberMatrixLists(pSkin, pBurn);
     SkinBurn_DropUnusedMatrices(pSkin);
     SkinBurn_PackModel(pSkin);
 }
@@ -314,11 +314,12 @@ static void SkinBurn_BakeMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry) {
 }
 
 // Burns the skin down to its current look (SkinPart_BurnBodySkin). Each part keeps only its current
-// option (copy 0), and only its current variant unless aParts lists it (then every variant stays). The
-// morph targets aList lists stay, set to weight 0; every other one is blended into the channels at its
-// current weight (SkinMorph_CreateBlended) and dropped (HwsBurn.aDroppedMorphs). The burnt description
-// replaces the model's (the old one is freed) and the skin's first override table points at it; then
-// the model is burnt to match (SkinBurn_BurnModel). aParts and aList end with -1.
+// option (copy 0), and only its current variant unless aParts lists it (then every variant stays).
+// The morph targets aList lists stay, set to weight 0; every other one is blended into the channels
+// at its current weight (SkinMorph_CreateBlended) and dropped (HwsBurn.aDroppedMorphs). The burnt
+// description replaces the model's (the old one is freed) and the skin's first override table
+// points at it; then the model is burnt to match (SkinBurn_BurnModel). aParts and aList end with
+// -1.
 void SkinBurn_BurnSkin(Skin* pSkin, s32* aParts, s32* aList) {
     HwsBurn* pBurn;
     s32 nCount;

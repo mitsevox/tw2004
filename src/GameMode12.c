@@ -65,7 +65,7 @@ void GameMode12_Init(void) {
     GM_SetCurrentHole(0);
     gGameMode12Surface = -1;
     gSession.nSplitScreen = 0;
-    gSession.options.nWeather = 0;
+    gSession.options.nWeather = WEATHER_OPTION_CLEAR;
 }
 
 // Never a playoff (pfnGoToPlayoff): always 0.
@@ -111,7 +111,7 @@ static void GameMode12_BallLanded(int nPlayer) {
                     ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
                         gPlayers[nPlayer].ball.vPrev,
                         &x, &y, 0);
-            fn_8006A8D4(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]), &x, &y);
+            RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]), &x, &y);
             if (nMult > gPlayers[nPlayer].shotmultiplier) {
                 gPlayers[nPlayer].shotmultiplier = nMult;
                 GameMsg_Send3Ints(0x35, nMult, 512.0f * x, 448.0f * y);

@@ -1,7 +1,7 @@
 // BootCourse.c: sets up a round on the next of four fixed course/hole/golfer set-ups (DEMO_Start,
 // called from GoEntry.c and uiProcessInterface.c; DEMO_Restore puts the session back), and a
 // 120-second timer that runs while OnlineGolf_bIsOnlineGame is false and raises a flag when it runs
-// out (fn_8009A180; GoEntry.c tests the flag with fn_8009A1EC).
+// out (DEMO_IsE3DemoTimedOut; GoEntry.c tests the flag with DEMO_EnterE3AttractMode).
 
 #include "golfer.h"
 #include "game.h"
@@ -39,12 +39,12 @@ void DEMO_Start(void) {
     gSession.nGolfer[1] = lbl_80183AC8[lbl_80281F90];
     gSession.nTeeSet[1] = 2;
     gSession.aProfile[0].nShirt = 0;
-    gSession.options.nWeather = 0;
+    gSession.options.nWeather = WEATHER_OPTION_CLEAR;
     GM_SetCurrentCourse(lbl_80183A98[lbl_80281F90]);
     GM_SelectHoleSet(0);
     GM_SelectSingleHole(lbl_80183AA8[lbl_80281F90]);
     n = lbl_80281F90;
-    while (!fn_80110180()) {
+    while (!DiscCheck_IsCourseOnDisc()) {
         GM_SetCurrentCourse(lbl_80183A98[n++]);
         if (n == 4) {
             n = 0;
@@ -96,12 +96,12 @@ void DEMO_Start(void) {
     lbl_80281F90 = lbl_80281F90 & 3;
 }
 
-void fn_8009A16C(void) {
+void DEMO_ResetE3DemoTiming(void) {
     lbl_80281F94 = 0;
     lbl_80281F98 = 0.0f;
 }
 
-u8 fn_8009A180(void) {
+u8 DEMO_IsE3DemoTimedOut(void) {
     if (OnlineGolf_bIsOnlineGame()) {
         return 0;
     }
@@ -113,7 +113,7 @@ u8 fn_8009A180(void) {
     return 0;
 }
 
-u8 fn_8009A1EC(void) {
+u8 DEMO_EnterE3AttractMode(void) {
     return lbl_80281F94;
 }
 

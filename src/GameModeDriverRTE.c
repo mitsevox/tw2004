@@ -10,7 +10,8 @@
 #include "game/save.h"
 #include "game/modes/rte.h"
 
-s32 gRTESavedOptionC = 4;               // gSession.options.nWeather saved while an event runs
+// gSession.options.nWeather saved while an event runs
+s32 gRTESavedOptionC = WEATHER_OPTION_MODE_CLEAR;
 void (*gRTEChallengeShutdown)(void);    // mode 5's pfnShutdown, called from GameModeDriverRTE_Shutdown
 void (*gRTEChallengeEndGame)(void);     // mode 5's pfnEndGame, called from GameModeDriverRTE_EndGame
 s32 gRTESelectedDay;                    // the selected event's day (1-based)
@@ -113,7 +114,7 @@ static void GameModeDriverRTE_Shutdown(void) {
 void GameModeDriverRTE_StartEvent(void) {
     gRTESavedOptionC = gSession.options.nWeather;
     gRTESavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
     gRTEEventRunning = 1;
     if (gRTEs.aEvent[gRTESelectedEvent].bOff == 0) {

@@ -1,7 +1,7 @@
 // GoRenderSurface.c: the render surfaces, five slots of off-screen buffers (RenderSurface,
 // gRenderSurfaces). Surface 0 is made at start-up for the 512 x 448 screen; the others get a buffer of
 // their own. The renderer selects one, with which of the colour and alpha channels are written,
-// through fn_8002F38C.
+// through RenderSurface_Select.
 
 #include "engine.h"
 #include "gx.h"
@@ -21,11 +21,11 @@ void RenderSurface_InitOnce(void) {
         gRenderSurfaces[i].nType = 0;
     }
     gCurrentRenderSurface = 0;
-    fn_8002F260(1, 512, 448, 1, 8, 0);
+    RenderSurface_Create(1, 512, 448, 1, 8, 0);
 }
 
 // Fills in slot nSurface and, unless n0 is 1, gives it a buffer. Returns 0 if there was no memory.
-int fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurface) {
+int RenderSurface_Create(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurface) {
     gRenderSurfaces[nSurface].nType = n0;
     gRenderSurfaces[nSurface].nWidth = nWidth;
     gRenderSurfaces[nSurface].nHeight = nHeight;
@@ -47,26 +47,26 @@ int fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurfac
 }
 
 // Frees slot nSurface's buffer and clears the slot.
-void fn_8002F32C(s32 nSurface) {
+void RenderSurface_Destroy(s32 nSurface) {
     Circular_MemFreeFunc(gRenderSurfaces[nSurface].pBuffer);
     Mem_set(&gRenderSurfaces[nSurface], 0, sizeof(RenderSurface));
     gRenderSurfaces[nSurface].nType = 0;
 }
 
-// Selects surface nSurface. The lowest set bit of uFlags picks the channels drawing writes:
-// 1 both, 2 neither, 4 alpha only, 8 colour only.
-void fn_8002F38C(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18) {
+// Selects surface nSurface. The lowest set bit of uFlags (DS_WRITE_*) picks the channels
+// drawing writes.
+void RenderSurface_Select(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18) {
     gCurrentRenderSurface = nSurface;
-    if (uFlags & 1) {
+    if (uFlags & DS_WRITE_ALL) {
         GXSetAlphaUpdate(1);
         GXSetColorUpdate(1);
-    } else if (uFlags & 2) {
+    } else if (uFlags & DS_WRITE_NOTHING) {
         GXSetAlphaUpdate(0);
         GXSetColorUpdate(0);
-    } else if (uFlags & 4) {
+    } else if (uFlags & DS_WRITE_ALPHA) {
         GXSetAlphaUpdate(1);
         GXSetColorUpdate(0);
-    } else if (uFlags & 8) {
+    } else if (uFlags & DS_WRITE_COLOR) {
         GXSetAlphaUpdate(0);
         GXSetColorUpdate(1);
     }
@@ -76,7 +76,7 @@ void fn_8002F38C(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18) {
     gRenderSurfaces[nSurface].nUnreadPixelFormat = n18;
 }
 
-s32 fn_8002F454(s32 nSurface) {
+s32 RenderSurface_GetSize(s32 nSurface) {
     if (gRenderSurfaces[nSurface].nType == 0) {
         return 0;
     }

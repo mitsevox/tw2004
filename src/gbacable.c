@@ -767,7 +767,7 @@ void Gba_Init(void) {
 // One poll of the link with no request: reads the pads (Gba_ReadPads) and steps the ports
 // (Gba_StepPorts(0, 0)). It also watches the reset button: while it is held gGbaResetPressed is
 // set, and the first poll after it is let go resets the console (OSResetSystem(0, 1, 0)). Called by
-// Gba_UpdateLinkState and, inside wait loops, gomainloop.c's fn_8006C63C.
+// Gba_UpdateLinkState and, inside wait loops, gomainloop.c's GO_vMinimalMainLoop.
 void Gba_PollLink(void) {
     Gba_ReadPads();
     Gba_StepPorts(0, 0);
@@ -984,7 +984,7 @@ static s32 Gba_GetSavedProfileStat(s32 nStat) {
     }
 }
 
-// The GBA link's state machine, run once a frame (gomainloop.c's fn_8006D838) by the state
+// The GBA link's state machine, run once a frame (gomainloop.c's GO_vRenderFE) by the state
 // Gba_SetState sets. 0 frees the port in use, waits 15 frames and goes to 1; 1 polls (Gba_PollLink)
 // and gives up (0x11) after 4 s; 2, 7 and 9 poll; 4 (just linked) polls, zeroes the cash to move
 // and goes to 5; 5 polls and carries out one pending request: cash to the GBA (0xD0, taken off the

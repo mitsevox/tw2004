@@ -521,7 +521,7 @@ void SpeedGolf_StartHole(void) {
         PLAYER(i)->nSGFlags = 0;
         PLAYER(i)->uSGEventFlags = 0;
         Character_AlignShotWithTarget(i, 1, 1);
-        fn_80095744(PLAYER(i)->pChar, 1);
+        CharacterState_SetSKAState(PLAYER(i)->pChar, CHARANIM_PRESHOT);
         Emotion_UpdatePlayerEmotion(i);
         GOLFERSTATE_Set(GS_SPEED_GOLF_COUNTDOWN, i);
     }
@@ -558,8 +558,8 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
     }
     Character_PrepareForRendering(nPlayer);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
-    fn_800957D8(gPlayers[nPlayer].pChar);
-    fn_80095744(gPlayers[nPlayer].pChar, 5);
+    CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
+    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
     Emotion_UpdatePlayerEmotion(nPlayer);
     CameraController_ResetCameraState(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]));
     i = gPlayers[nPlayer].nView[0];
@@ -1373,7 +1373,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
         // the distance to the view's camera lens position, if that is nearer; the second square
         // root is written twice, as a MIN() macro would expand
         SpeedGolf_Vec4Sub(pBall->vPos,
-                          Camera_GetLens(
+                          RC_spGetRenderCtxCamera(
                                   ViewController_GetIndexedViewController(
                                           gPlayers[nPlayer].nView[0])->pRenderContext)->mViewToWorld[3],
                           vDir);
@@ -1416,10 +1416,10 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
 }
 
 // Golfer states 12 and 24 (the shot and the run), exit: the player's first view goes to camera mode
-// 25.
+// CAMMODE_STILL.
 static void SpeedGolf_RunExit(int nPlayer) {
     int nView = gPlayers[nPlayer].nView[0];
-    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 25, nPlayer, nView);
+    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, nPlayer, nView);
 }
 
 // 1 when the player's pad has Start, X and Y all down, each pressed this frame or held; 0 for the

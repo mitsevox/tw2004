@@ -7,7 +7,7 @@
 
 #include "engine.h"
 
-// A render camera's lens: what Camera_GetLens returns, the pointer at the render camera's +0x10.
+// A render camera's lens: what RC_spGetRenderCtxCamera returns, the pointer at the render camera's +0x10.
 typedef struct CamLens {
     s32  nType;                 // 0x00  0: a perspective camera, else flat (LLObj_Gc.c)
     f32  mViewToWorld[4][4];    // 0x04  camera to world space (shadow.c fn_800B3484 hands it on as a
@@ -39,6 +39,7 @@ typedef struct CamLens {
 } CamLens;
 
 f32 CA_fGetCameraFieldOfView(CamLens* pLens);        // GoRenderCtx_Gc.c: the lens's field of view
+f32 CA_fGetCameraFarZ(CamLens* pLens);               // GoRenderCtx_Gc.c: its far clip distance
 
 // How the camera script moves into a shot (CamShot.nInterpType, the script's nInterpType;
 // CamScript_RunScript).
@@ -586,8 +587,11 @@ LAYOUT_ASSERT(CameraScriptSettings_t, 0x118);
 // of the golf cameras of GoGolfCam.c, numbered as CameraController_Idle switches on them.
 typedef enum CameraMode_t {
     CAMMODE_GREEN_ZOOM_TO_AIM = 2,      // the zoom-to-aim camera on the green
-    CAMMODE_GREEN             = 4       // the green camera: the world scaled by View.vViewScale
+    CAMMODE_GREEN             = 4,      // the green camera: the world scaled by View.vViewScale
                                         // around View.vViewOffset
+    CAMMODE_FRONT_END         = 23,     // the menu screens' camera
+    CAMMODE_STILL             = 25      // no camera of its own: the view stays put but for a shake; its fade
+                                        // still runs
 } CameraMode_t;
 
 // A view's camera controller (CameraController_SetCameraMode): the camera mode, its shots and
@@ -856,8 +860,8 @@ typedef struct sCameraTuningVars {
     f32  fSwingShakeAmount;     // 0x200  the camera shake CameraController_Idle starts on the swing's
                                 //        events 5..14 ...
     f32  fSwingShakeTime;       // 0x204  ... and how long it lasts
-    f32  fScreenDarkenAlpha;    // 0x208  the alpha of the black cover fn_80039358 draws, times the
-                                //        view's share (lbl_801D5010, set by the green camera)
+    f32  fScreenDarkenAlpha;    // 0x208  the alpha of the black cover PostFx_DrawScreenDimming
+                                //        draws, times the view's share (gPostFxDimming)
     f32  fGreenCamMaxScale;     // 0x20C  the green camera: the most View.vViewScale[1] grows to
     f32  fGreenCamMoveInSpeed;  // 0x210  ... how fast (per second) it moves in from its start
     f32  fGreenCamScaleSpeed;   // 0x214  ... how fast View.vViewScale[1] grows and shrinks
@@ -996,7 +1000,7 @@ typedef struct CrAPState {
     CrAPGolfer* pLoadingGolfer; // 0x0B8  the golfer being loaded
     s32  nUnreadLoadingSlot;    // 0x0BC  which of pShown, its pNext or its pPrev pLoadingGolfer is (0..2)
     f32  mModel[4][4];          // 0x0C0  the golfer display's model matrix, also given to the ball
-                                //        (FE_CrAPBall_DrawObject)
+                                //        (FEObj_RotateAndRenderBallPart)
     f32  vUnreadCamPos[4];      // 0x100
     f32  vUnreadCamLook[4];     // 0x110
     f32  vUnreadScreenVector1[4]; // 0x120  } constants picked by the screen kind (FE_SetupCamera)
@@ -1085,15 +1089,25 @@ typedef struct RenderCamera {
     VM_SViewport* pRect;        // 0x14  its viewport (RC_spGetRenderCtxViewport)
 } RenderCamera;
 
-// Points at the slot holding the current render camera (gapCurrentRenderCtx):
+// Points at the slot holding the current render camera (gpCurrentRenderCtx):
 // RC_spGetCurrentRenderCtx reads it, RC_vSetCurrentRenderCtx sets it.
 extern void** gppCurrentRenderCtx;
+void   RC_vSetCurrentRenderCtx(void* pCamera);
 
 // GoTerrain.c: gives the current render camera the model matrix pMtx (NULL: the identity), through
 // RC_vSetRenderCtxTransformationMatrix.
 void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
 // GoRenderCtx_Gc.c: gives the camera the model matrix pMtx (NULL: the identity).
 void   RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]);
+struct Camera;                          // unsorted/cull.h
+void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CamLens* pLens);   // GoRenderCtx_Gc.c
+CamLens* RC_spGetRenderCtxCamera(struct Camera* pCamera);                // LLObj_Gc.c
+// GoRenderCtx_Gc.c: draw with the render camera's viewport and clip distances.
+void   RC_ApplyRenderCtxToRenderState(struct Camera* pCamera);
+// RC_ClearRenderCtxScreen's uFlags.
+#define RC_CLEAR_KEEP_DEPTH_WRITE 0x1   // the depth buffer is written as the renderer is set up to
+#define RC_CLEAR_WRITE_COLOR      0x2   // the color and alpha are written
+void   RC_ClearRenderCtxScreen(struct Camera* pCamera, u32 uFlags);      // GoRenderCtx_Gc.c
 VM_SViewport* RC_spGetCurrentRenderCtxViewport(void);   // GoTerrain.c: the current render camera's viewport
 
 // RenderAccessors.c: a viewport's rectangle and a render context's viewport (its render state
@@ -1109,10 +1123,11 @@ void*  RC_spGetCurrentRenderCtx(void);               // the current render camer
 void   RC_vUpdateRenderCtxTransformationMatrices(void* pCamera);
 void   RenderState_SetViewport(void* pCamera);
 void   RenderState_SetCameraMatrices(void);
+void   RC_ApplyViewport(void* pCamera);              // Skin.c
 // A world position on screen (0..1 across and down; pZ, if not NULL, gets a third value). Returns
 // 1 when the point is in front of the camera (clip w below 0), else 0.
 u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32* pX, f32* pY, f32* pZ);
-void   fn_8006A8D4(void* pCamera, f32* pX, f32* pY);
+void   RC_vCoordPrimitiveToFrame(void* pCamera, f32* pX, f32* pY);
 
 // ---- the dynamic cameras' shots and sequences (GoDynamicCam.c; its tables are in dyncam.h) ----
 
@@ -1323,6 +1338,7 @@ u8     CameraController_IsFadeOn(View* pView);             // CAMFADE_OUT, _IN o
 void   CameraController_HoldFadeColor(View* pView, f32* pVec);  // CAMFADE_HOLD: hold the colour pVec over
                                                                 // the view
 void   CameraController_PostEvent(View* pView, int nKind, int nPlayer);
+int    CameraController_GetClippedShadow(void);
 void   CameraController_ResetAimMarkerInSwingCamera(View* pView, int nPlayer);
 u8     CameraController_bDontClearFrameBuffer(void);               // GolfCamera_bIs3ScreenCamOn's answer
                                                                    // (gomainloop tests it)
@@ -1332,7 +1348,6 @@ void   CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind);
 u8     CameraController_TargetIsOnScreen(int nPlayer);
 u8     CameraController_BallIsOnScreen(int nPlayer);
 int    CameraController_GetClippedGolfer(void);
-int    CameraController_GetClippedShadow(void);
 void   CameraController_CheckForEvents(View* pView, int nPlayer);
 
 // ---- the golf cameras (GoGolfCam.c) ---------------------------------------------------------
@@ -1441,16 +1456,9 @@ CamLens* Camera_GetCurrentLens(void);                     // char.c
 
 // GoRenderCtx_Gc.c: a render camera made from a lens, a frame buffer and a viewport.
 void*    RC_spCreateRenderCtx(CamLens* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
+void     RC_vInitModule(void);                           // no current render context
+void     RC_vCloseModule(void);                          // nothing to close
 void     RC_vReleaseRenderCtx(void* pCamera);            // free it
-void     fn_800136F4(void);
-void     fn_80013718(void);
-void     RC_vApplyRenderCtxToRenderState(struct Camera* pCamera);
-void     RC_vClearRenderCtxScreen(struct Camera* pCamera, u32 uFlags);
-void     RC_vSetCurrentRenderCtx(void* pCamera);
-void     RC_vSetRenderCtxCamera(struct Camera* pCamera, CamLens* pLens);
-void     RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-f32      CA_fGetCameraFarZ(u8* p);
-void     Input_vSelectControlSet(s8 v);
 
 // ---- the views (GoViewCont.c) ----------------------------------------------------------------
 

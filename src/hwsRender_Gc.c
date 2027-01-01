@@ -1,6 +1,6 @@
-// hwsRender_Gc.c (EA's name, from its asserts): the GameCube skin renderer: a buffer for skinned
-// vertices sized for one or two views, the state (gHwsRenderState) the skin drawing reads, the
-// drawing of a skin description's entries and iterators over their channels.
+// hwsRender_Gc.c: the GameCube skin renderer: a buffer for skinned vertices, sized for one or two
+// views, the state (gHwsRenderState) the skin drawing reads, the drawing of a skin description's
+// geoms, and iterators over their channels.
 
 #include "engine.h"
 #include "charstate.h"
@@ -9,39 +9,55 @@
 #include "gx.h"
 #include "core/startup.h"
 #include "unsorted/cull.h"
+#include "shaderdata.h"
+#include "grassshader.h"
 
-void SKN_InitModule(int n);                // Skin.c
-void fn_80037DD8(void);   // GoPostFx.c
-void Grass_CreateTopTexture(void);
-void fn_80112B34(void);                 // hwsOverride_Gc.c
-void fn_80112DD8(s32 nEntry);
-void fn_801132C4(SkinChannelRefs* pRefs);
-void fn_8011368C(SkinChannel* pMesh, SkinChannelRefs* pOut, u16 n0, u16 n2);
-void fn_801136C4(SkinChannel* pMesh, void* pData, SkinChannelRefs* pOut, u16 n0, u16 n2);
-SkinChannelRefs* fn_80113764(void);
-void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst);  // GoShaderObjectCommon
-void fn_80113BCC(SkinIter* pIter);
-void fn_80113C70(SkinIter* pIter);
-void fn_80113D28(SkinIter* pIter);
+static void HwsRender_DrawStrip(SkinChannelRefs* pRefs);
+static void HwsRender_SetChannelRefs(SkinChannel* pChannel, SkinChannelRefs* pRefs, u16 nFirstIndex,
+                                     u16 nIndices);
+static void HwsRender_SetChannelDataRefs(SkinChannel* pChannel, void* pData, SkinChannelRefs* pRefs,
+                                         u16 nFirstIndex, u16 nIndices);
+static SkinChannelRefs* HwsRender_GetChannelRefs(void);
+static void HwsRender_GXEnd_Empty(void);
+static void HwsRender_GXTexCoord1x16(s32 nIndex);
+static void HwsRender_GXNormal1x16(s32 nIndex);
+static void HwsRender_GXPosition1x16(s32 nIndex);
+static void SkinChannelIter_Next(SkinIter* pIter);
+static void SkinGeomIter_Next(SkinIter* pIter);
+static void SkinOptionChannelIter_Next(SkinIter* pIter);
+static void SkinIter_Init(SkinIter* pIter, void (**ppfnNext)(SkinIter* pIter));
+static void SkinIter_Shutdown_Empty(SkinIter* pIter);
 
-// The step functions of the three iterators (fn_80113910, fn_80113A9C, fn_80113B34).
-void (*lbl_802817E8[1])(SkinIter* pIter) = { fn_80113BCC };
-void (*lbl_802817EC[1])(SkinIter* pIter) = { fn_80113C70 };
-void (*lbl_802817F0[2])(SkinIter* pIter) = { fn_80113D28, NULL };
+// The size in bytes of the skinned vertices' buffer, for one view and for two.
+#define HWSRENDER_VERT_BUFFER_SIZE        0x30C00
+#define HWSRENDER_SPLIT_VERT_BUFFER_SIZE  0x5DC00
 
-void* lbl_802824F0;                     // the vertices fn_801132C4 last wrote
-u32 lbl_802824EC;                       // the buffer's size
-int lbl_802824E8;                       // set: fn_801132C4 skins the next channel's vertices again
-u32 lbl_802824E4;                       // the next free offset in it (fn_801132C4)
-void* lbl_802824E0;                     // the skinned-vertex buffer (fn_80112C64)
+// A skinned vertex there: a position of three floats and a normal of three s8.
+#define HWSRENDER_POSITION_SIZE  12
+#define HWSRENDER_NORMAL_SIZE    3
 
-// .bss, reverse address order
-f32 gHwsTexMtx[3][4];
+// Where a 16-bit index goes to GX after GXBegin.
+#define HWSRENDER_GX_FIFO (*(volatile u16*)0xCC008000)
+
+// The step functions of the three iterators (SkinChannelIter_Init, SkinGeomIter_Init,
+// SkinOptionChannelIter_Init).
+void (*gSkinChannelIterFuncs[1])(SkinIter* pIter) = { SkinChannelIter_Next };
+void (*gSkinGeomIterFuncs[1])(SkinIter* pIter) = { SkinGeomIter_Next };
+void (*gSkinOptionChannelIterFuncs[2])(SkinIter* pIter) = { SkinOptionChannelIter_Next, NULL };
+
+// The skinned vertices' buffer, filled from the start again when it is full.
+void* gpSkinCurrentVerts;       // the vertices last written
+u32 gSkinVertBufferSize;
+int gbSkinVertsPending;         // the next strip's vertices are still to be skinned
+u32 gSkinVertBufferUsed;        // the next free offset in it
+void* gpSkinVertBuffer;
+
+f32 gHwsTexMtx[3][4];        // the texture matrix of a textured pass (HwsRender_DrawGeom)
 HwsRenderState gHwsRenderState;
 
-// Whether the grass is on (GoGrass.c; fn_80112D20 makes its texture only then): one view, at most
-// three players (two on course 14's hole 11).
-u8 fn_80112B80(void) {
+// Whether the grass is drawn with this many players: one view, at most three players (two on course
+// 14's hole 11).
+u8 HwsRender_IsGrassAllowed(void) {
     int nHole = Game_GetCurHoleNum();
 
     if (Game_GetCourse() == 14 && nHole == 11 && gSession.nNumPlayers > 2) {
@@ -56,8 +72,8 @@ u8 fn_80112B80(void) {
     return 1;
 }
 
-// The same limit for course 14's hole 11 alone: at most three players.
-u8 fn_80112C04(void) {
+// Whether morph animations play with this many players: at most three on course 14's hole 11.
+u8 HwsRender_IsMorphAnimAllowed(void) {
     int nHole = Game_GetCurHoleNum();
 
     if (Game_GetCourse() == 14 && nHole == 11 && gSession.nNumPlayers > 3) {
@@ -66,69 +82,61 @@ u8 fn_80112C04(void) {
     return 1;
 }
 
-// Allocate the skinned-vertex buffer: bigger for split screen.
-void fn_80112C64(int bSplit) {
-    if (bSplit == 0) {
-        lbl_802824E0 = Circular_MemAllocFunc(0x30C00, MEMTYPE_LOW, 32, "hwsRender_Gc.c", 266);
-        lbl_802824EC = 0x30C00;
+// Allocates the skinned vertices' buffer: bigger for split screen.
+void HwsRender_AllocVertexBuffer(int bSplitScreen) {
+    if (!bSplitScreen) {
+        gpSkinVertBuffer = Circular_MemAllocFunc(HWSRENDER_VERT_BUFFER_SIZE, MEMTYPE_LOW, 32,
+                                                 "hwsRender_Gc.c", 266);
+        gSkinVertBufferSize = HWSRENDER_VERT_BUFFER_SIZE;
     } else {
-        lbl_802824E0 = Circular_MemAllocFunc(0x5DC00, MEMTYPE_LOW, 32, "hwsRender_Gc.c", 271);
-        lbl_802824EC = 0x5DC00;
+        gpSkinVertBuffer = Circular_MemAllocFunc(HWSRENDER_SPLIT_VERT_BUFFER_SIZE, MEMTYPE_LOW, 32,
+                                                 "hwsRender_Gc.c", 271);
+        gSkinVertBufferSize = HWSRENDER_SPLIT_VERT_BUFFER_SIZE;
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80112CEC(void);
-void SKN_CloseModule(void);
-void fn_80112DA0(void);
-
-void fn_80112CEC(void) {
-    if (lbl_802824E0 != NULL) {
-        Circular_MemFreeFunc(lbl_802824E0);
-        lbl_802824E0 = NULL;
+void HwsRender_FreeVertexBuffer(void) {
+    if (gpSkinVertBuffer != NULL) {
+        Circular_MemFreeFunc(gpSkinVertBuffer);
+        gpSkinVertBuffer = NULL;
     }
 }
 
-// ---- end of sweep code ----
-
-void fn_80112D20(void) {
+// Sets up what drawing a hole's characters and grass needs (GoEntry.c, as the hole starts).
+void HwsRender_InitHole(void) {
     if (gSession.nSplitScreen) {
-        fn_80112C64(1);
+        HwsRender_AllocVertexBuffer(1);
     } else {
-        fn_80112C64(0);
+        HwsRender_AllocVertexBuffer(0);
     }
-    if (fn_80112B80()) {
+    if (HwsRender_IsGrassAllowed()) {
         Grass_CreateTopTexture();
     }
-    fn_80037DD8();
+    PostFx_Init();
     if (gSession.nSplitScreen) {
-        SKN_InitModule(3600);
+        SKN_Init_Empty(3600);
         return;
     }
-    SKN_InitModule(1800);
+    SKN_Init_Empty(1800);
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80112DA0(void) {
-    fn_80112CEC();
-    if (fn_80112B80() != 0) {
+// Gives it back at the hole's end.
+void HwsRender_ShutdownHole(void) {
+    HwsRender_FreeVertexBuffer();
+    if (HwsRender_IsGrassAllowed()) {
         Grass_FreeTopTexture();
     }
-    fn_80037F80();
-    SKN_CloseModule();
+    PostFx_DeInit();
+    SKN_Shutdown();
 }
 
-// ---- end of sweep code ----
-
-// Draw SkinDesc.pGeoms entry nEntry: a pass per material of its SkinPassList, each in nDraws draws of
-// its channels (each draw's index ranges follow the last's). A pass without a texture uses the vertex
-// colour alone; a textured pass after the first is drawn only for a texture that goes with the next
-// one (TexEntry.uFlags bit 0) or kind 9 (else the drawing stops), blended over the first and with its
-// material's texture scale and offset. A channel the override table replaces is drawn from the table's
-// data.
-void fn_80112DD8(s32 nEntry) {
+// Draws the description's geom nEntry (negative: nothing): its passes, a material each, of
+// nDraws strips each (every strip's index ranges follow the last's). A pass without a texture uses
+// the vertex color alone; a textured pass after the first is drawn only for a texture that goes
+// with the next one (TEXENTRY_PAIRED) or an 8-bit palette one (else the drawing stops), blended
+// over the first and with its material's texture scale and offset. A channel the override table
+// replaces is drawn from the table's data.
+static void HwsRender_DrawGeom(s32 nEntry) {
     int j;
     SkinDesc* pDesc;
     SkinGeom* pEntry;
@@ -136,20 +144,20 @@ void fn_80112DD8(s32 nEntry) {
     SkinChannelRefs* pRefs;
     s16* pCount;
     TexEntry* pTex;
-    f32* pUV;
-    s32* pMesh;
+    SkinUVTransform* pUV;
+    s32* pChannelIndex;
     SkinPassList* pPasses;
-    s16* pFirst;
+    s16* pFirstIndexes;
     s32 nOverrides;
     void** apOverride;
     int nPasses;
-    int nMeshes;
+    int nChannels;
     int nDraw;
     int nDraws;
     int nPass;
-    int nMesh;
+    int nChannel;
     int i;
-    s16 anFirst[16];            // the size is not known
+    s16 aNextIndexes[16];       // per channel of the pass: where its next strip's indices start
     f32 mScale[3][4];
     f32 mTrans[3][4];
     HwsRenderState* pState = &gHwsRenderState;
@@ -161,246 +169,230 @@ void fn_80112DD8(s32 nEntry) {
     pEntry = &pDesc->pGeoms[nEntry];
     pMaterials = &pDesc->pMaterialIndexes[pEntry->nFirstMaterialIndex];
     pPasses = &pDesc->pPassLists[pEntry->nPassList];
-    pFirst = &pDesc->pDrawStarts[pEntry->nFirstDrawStart];
+    pFirstIndexes = &pDesc->pDrawStarts[pEntry->nFirstDrawStart];
     nDraws = pEntry->nDraws;
     nPasses = pPasses->nPasses;
     nOverrides = (pState->pOverride != NULL) ? pState->pOverride->nChannels : 0;
     apOverride = (pState->pOverride != NULL) ? pState->pOverride->apChannelData : NULL;
 
     for (nPass = 0; nPass < nPasses; nPass++) {
-        nMeshes = pPasses->aPasses[0].nChannels;
-        for (i = 0; i < nMeshes; i++) {
-            anFirst[i] = pFirst[i];
+        nChannels = pPasses->aPasses[0].nChannels;
+        for (i = 0; i < nChannels; i++) {
+            aNextIndexes[i] = pFirstIndexes[i];
         }
         if (pDesc->pMaterials == NULL) {
             return;
         }
         pTex = pDesc->pMaterials[pMaterials[nPass]].pTex;
         if (pTex == NULL) {
-            // No texture: the vertex colour alone.
+            // The vertex color alone, its alpha doubled.
             GXSetNumTexGens(0);
             GXSetNumTevStages(1);
-            GXSetTevOrder(0, 0xFF, 0xFF, 4);
-            GXSetTevColorIn(0, 15, 15, 15, 10);
-            GXSetTevColorOp(0, 0, 0, 0, 1, 0);
-            GXSetTevAlphaIn(0, 7, 7, 7, 5);
-            GXSetTevAlphaOp(0, 0, 0, 1, 1, 0);
-        } else if (nPass <= 0 || (pTex->uFlags & 1) || pTex->nFormat == 9) {
+            GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+            GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_RASC);
+            GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+            GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_RASA);
+            GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
+        } else if (nPass <= 0 || (pTex->uFlags & TEXENTRY_PAIRED) || pTex->nFormat == GX_TF_C8) {
             fn_800738DC(pDesc->pMaterials[pMaterials[nPass]].pBank, pTex, 1);
-            GXSetBlendMode(0, 0, 0, 0);
-            if ((pTex->uFlags & 1) || nPass > 0) {
-                GXSetTevColorIn(1, 15, 15, 15, 0);
-                GXSetTevColorOp(1, 0, 0, 0, 1, 0);
-                GXSetTevAlphaIn(1, 7, 7, 7, 4);
-                GXSetTevAlphaOp(1, 0, 0, 1, 1, 0);
-                GXSetBlendMode(1, 4, 5, 0);
-                GXSetAlphaCompare(7, 0, 0, 7, 0x7F);
+            GXSetBlendMode(GX_BM_NONE, GX_BL_ZERO, GX_BL_ZERO, GX_LO_CLEAR);
+            if ((pTex->uFlags & TEXENTRY_PAIRED) || nPass > 0) {
+                // The texture's doubled alpha blends it over what is drawn.
+                GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_CPREV);
+                GXSetTevColorOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+                GXSetTevAlphaIn(GX_TEVSTAGE1, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_TEXA);
+                GXSetTevAlphaOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
+                GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+                GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 127);
                 GXSetZCompLoc(1);
             }
-            pUV = pDesc->pMaterials[pMaterials[nPass]].uvScaleOffset.aScalesAndOffsets;
+            pUV = &pDesc->pMaterials[pMaterials[nPass]].uvScaleOffset;
             PSMTXIdentity(gHwsTexMtx);
             if (nPass > 0) {
-                PSMTXScale(mScale, pUV[0], pUV[1], 1.0f);
-                PSMTXTrans(mTrans, pUV[2], pUV[3], 1.0f);
+                PSMTXScale(mScale, pUV->aScale[0], pUV->aScale[1], 1.0f);
+                PSMTXTrans(mTrans, pUV->aOffset[0], pUV->aOffset[1], 1.0f);
             } else {
                 PSMTXScale(mScale, 1.0f, 1.0f, 1.0f);
                 PSMTXTrans(mTrans, 0.0f, 0.0f, 0.0f);
             }
             PSMTXConcat(mTrans, mScale, gHwsTexMtx);
-            GXLoadTexMtxImm(gHwsTexMtx, 30, 1);
-            GXSetTexCoordGen2(0, 1, 4, 30, 0, 125);
+            GXLoadTexMtxImm(gHwsTexMtx, GX_TEXMTX0, GX_MTX2x4);
+            GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX0, 0, GX_PTIDENTITY);
         } else {
             return;
         }
 
-        lbl_802824E8 = 1;
+        gbSkinVertsPending = 1;
         pCount = &pDesc->pDrawCounts[pEntry->nFirstDrawCount];
         for (nDraw = 0; nDraw < nDraws; nDraw++) {
-            pRefs = fn_80113764();
+            pRefs = HwsRender_GetChannelRefs();
             pRefs->fPosScale = pDesc->fPosScale;
-            pMesh = &pDesc->pChannelIndexes[pEntry->nFirstChannelIndex];
-            for (j = 0; j < nMeshes; j++) {
-                nMesh = *pMesh++;
-                if (nMesh >= 0) {
-                    if (nMesh < nOverrides && apOverride[nMesh] != NULL) {
-                        fn_801136C4(&pDesc->pChannels[nMesh], apOverride[nMesh], pRefs, anFirst[j], *pCount);
+            pChannelIndex = &pDesc->pChannelIndexes[pEntry->nFirstChannelIndex];
+            for (j = 0; j < nChannels; j++) {
+                nChannel = *pChannelIndex++;
+                if (nChannel >= 0) {
+                    if (nChannel < nOverrides && apOverride[nChannel] != NULL) {
+                        HwsRender_SetChannelDataRefs(&pDesc->pChannels[nChannel], apOverride[nChannel], pRefs,
+                                                     aNextIndexes[j], *pCount);
                     } else {
-                        fn_8011368C(&pDesc->pChannels[nMesh], pRefs, anFirst[j], *pCount);
+                        HwsRender_SetChannelRefs(&pDesc->pChannels[nChannel], pRefs, aNextIndexes[j],
+                                                     *pCount);
                     }
                 }
-                anFirst[j] += *pCount;
+                aNextIndexes[j] += *pCount;
                 pCount++;
             }
-            fn_801132C4(pRefs);
+            HwsRender_DrawStrip(pRefs);
         }
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80113840(void);
-void fn_80113844(void);
-void fn_8011387C(void);
-void fn_8011389C(void);
-void fn_801138D8(HwsOverrideTable* pTable);
-void fn_801138E8(void);
-void fn_801138EC(s32 p0);
-void fn_801138F8(s32 p0);
-void fn_80113904(s32 p0);
-void fn_80113B14(SkinIter* pIter);
-void fn_80113E54(SkinIter* pIter, void (**ppfnNext)(SkinIter* pIter));
-void fn_80113E5C(SkinIter* pIter);
-
-// ---- end of sweep code ----
-
-// Draw a channel's triangle strip. When lbl_802824E8 is set (it is then cleared), its vertices are
-// first skinned into the next slice of the lbl_802824E0 ring buffer (positions as floats, normals as
-// bytes) and set up as GX's vertex arrays.
-void fn_801132C4(SkinChannelRefs* pRefs) {
+// Draws a triangle strip. When gbSkinVertsPending is set (it is then cleared), its vertices are
+// first skinned into the next slice of the buffer (positions as floats, normals as bytes) and set
+// up as GX's vertex arrays.
+static void HwsRender_DrawStrip(SkinChannelRefs* pRefs) {
     Vec4 vNormalIn;
-    Vec4 vPosIn;
-    Vec4 vPosOut;
+    Vec4 vPositionIn;
+    Vec4 vPositionOut;
     Vec4 vNormalOut;
-    s16* pPos;
+    s16* pPosition;
     s8* pNormal;
-    f32* pPosOut;
+    f32* pPositionOut;
     s8* pNormalOut;
     f32 (*pMatrix)[4];
     u16 nMatrix;
     u32 i;
     f32 (*pMatrices)[4][4];
     u32 uSize;
-    f32* pPosBuf;
-    s8* pNormalBuf;
+    f32* pPositions;
+    s8* pNormals;
     int n;
     uptr uNormal;
-    s32 n10;
+    s32 nVerts;
     s16* pVerts;
-    void* pBuf;
+    void* pBuffer;
     void* pTexCoords;
     u16* pIndices;
     u16 nIndex;
 
-    if (lbl_802824E8 != 0) {
-        lbl_802824E8 = 0;
-        // Room for n10 positions (12 bytes) and normals (3 bytes), in whole 32-byte blocks.
-        uSize = pRefs->nVerts * 15;
+    if (gbSkinVertsPending) {
+        gbSkinVertsPending = 0;
+        // In whole 32-byte blocks.
+        uSize = pRefs->nVerts * (HWSRENDER_POSITION_SIZE + HWSRENDER_NORMAL_SIZE);
         uSize += 32 - (uSize & 31);
-        if (lbl_802824E4 + uSize >= lbl_802824EC) {
-            lbl_802824E4 = 0;
+        if (gSkinVertBufferUsed + uSize >= gSkinVertBufferSize) {
+            gSkinVertBufferUsed = 0;
         }
-        pBuf = (u8*)lbl_802824E0 + lbl_802824E4;
-        lbl_802824E4 += uSize;
-        pPosBuf = pBuf;
-        lbl_802824F0 = pBuf;
-        pPosOut = pBuf;
-        n10 = pRefs->nVerts;
-        pVerts = pRefs->pVerts;
+        pBuffer = (u8*)gpSkinVertBuffer + gSkinVertBufferUsed;
+        gSkinVertBufferUsed += uSize;
+        pPositions = pBuffer;
+        gpSkinCurrentVerts = pBuffer;
+        pPositionOut = pBuffer;
+        nVerts = pRefs->nVerts;
+        pVerts = (s16*)pRefs->pVerts;
         pMatrices = pRefs->pMatrices;
-        pPos = pVerts;
-        // fake match: the normals' address (pVerts + n10 * 4 s16s) built as an integer gives EA's
-        // code
+        pPosition = pVerts;
+        // fake match: the address of the normals, which follow the positions, is built as an integer.
         uNormal = (uptr)pVerts;
-        uNormal += n10 * 8;
+        uNormal += nVerts * sizeof(SkinVert);
         pNormal = (s8*)uNormal;
-        pNormalBuf = (s8*)pBuf + n10 * 12;
-        pNormalOut = pNormalBuf;
-        for (i = 0; i < pRefs->nVerts; pPos += 4, pNormal += 4, i++) {
+        pNormals = (s8*)pBuffer + nVerts * HWSRENDER_POSITION_SIZE;
+        pNormalOut = pNormals;
+        for (i = 0; i < pRefs->nVerts; pPosition += 4, pNormal += 4, i++) {
             // Each position is x, y, z and the index of its matrix.
-            nMatrix = pPos[3];
-            vPosIn.x = pPos[0] / 16384.0f;
-            vPosIn.y = pPos[1] / 16384.0f;
-            vPosIn.z = pPos[2] / 16384.0f;
-            vPosIn.w = 1.0f;
-            vPosIn.x *= pRefs->fPosScale;
-            vPosIn.y *= pRefs->fPosScale;
-            vPosIn.z *= pRefs->fPosScale;
+            nMatrix = pPosition[3];
+            vPositionIn.x = pPosition[0] / 16384.0f;
+            vPositionIn.y = pPosition[1] / 16384.0f;
+            vPositionIn.z = pPosition[2] / 16384.0f;
+            vPositionIn.w = 1.0f;
+            vPositionIn.x *= pRefs->fPosScale;
+            vPositionIn.y *= pRefs->fPosScale;
+            vPositionIn.z *= pRefs->fPosScale;
             vNormalIn.x = pNormal[0] / 64.0f;
             vNormalIn.y = pNormal[1] / 64.0f;
             vNormalIn.z = pNormal[2] / 64.0f;
             vNormalIn.w = 1.0f;
             pMatrix = pMatrices[nMatrix];
-            LLMath_mat44fltMultiply(pMatrix, &vPosIn, &vPosOut);
+            LLMath_mat44fltMultiply(pMatrix, &vPositionIn, &vPositionOut);
             LLMath_mat44fltMultiply33(pMatrix, &vNormalIn.x, &vNormalOut.x);
-            pPosOut[0] = vPosOut.x;
-            pPosOut[1] = vPosOut.y;
-            pPosOut[2] = vPosOut.z;
-            pPosOut += 3;
+            pPositionOut[0] = vPositionOut.x;
+            pPositionOut[1] = vPositionOut.y;
+            pPositionOut[2] = vPositionOut.z;
+            pPositionOut += 3;
             pNormalOut[0] = 64.0f * vNormalOut.x;
             pNormalOut[1] = 64.0f * vNormalOut.y;
             pNormalOut[2] = 64.0f * vNormalOut.z;
             pNormalOut += 3;
         }
-        DCFlushRange(lbl_802824F0, uSize);
+        DCFlushRange(gpSkinCurrentVerts, uSize);
         pTexCoords = pRefs->pTexCoords;
         GXInvalidateVtxCache();
-        GXSetVtxAttrFmt(1, GX_VA_POS, 1, 4, 0); // positions: xyz floats
-        GXSetVtxAttrFmt(1, 10, 0, 1, 6);        // normals: s8, 6 fraction bits
-        GXSetVtxAttrFmt(1, 13, 1, 3, 12);       // texture coordinates: s16 pairs, 12 fraction bits
-        GXSetArray(GX_VA_POS, pPosBuf, 12);
-        GXSetArray(10, pNormalBuf, 3);
-        GXSetArray(13, pTexCoords, 4);
+        GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+        GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_NRM, GX_NRM_XYZ, GX_S8, 6);
+        GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_TEX0, GX_TEX_ST, GX_S16, 12);
+        GXSetArray(GX_VA_POS, pPositions, HWSRENDER_POSITION_SIZE);
+        GXSetArray(GX_VA_NRM, pNormals, HWSRENDER_NORMAL_SIZE);
+        GXSetArray(GX_VA_TEX0, pTexCoords, 2 * sizeof(s16));
         GXClearVtxDesc();
-        GXSetVtxDesc(GX_VA_POS, 3);             // all three by 16-bit index
-        GXSetVtxDesc(10, 3);
-        GXSetVtxDesc(13, 3);
+        GXSetVtxDesc(GX_VA_POS, GX_INDEX16);
+        GXSetVtxDesc(GX_VA_NRM, GX_INDEX16);
+        GXSetVtxDesc(GX_VA_TEX0, GX_INDEX16);
     }
     pIndices = pRefs->pIndexes;
-    GXBegin(0x98, 1, pRefs->nIndexes);                // a triangle strip
+    GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, pRefs->nIndexes);
     for (n = 0; n < pRefs->nIndexes; n++) {
         nIndex = pIndices[n + pRefs->nFirstIndex];
-        fn_80113904(nIndex);
-        fn_801138F8(nIndex);
-        fn_801138EC(nIndex);
+        HwsRender_GXPosition1x16(nIndex);
+        HwsRender_GXNormal1x16(nIndex);
+        HwsRender_GXTexCoord1x16(nIndex);
     }
-    fn_801138E8();
+    HwsRender_GXEnd_Empty();
 }
 
-// fn_801136C4 with the channel's own data.
-void fn_8011368C(SkinChannel* pMesh, SkinChannelRefs* pOut, u16 n0, u16 n2) {
-    fn_801136C4(pMesh, pMesh->pData, pOut, n0, n2);
+// HwsRender_SetChannelDataRefs with the channel's own data.
+static void HwsRender_SetChannelRefs(SkinChannel* pChannel, SkinChannelRefs* pRefs, u16 nFirstIndex,
+                                     u16 nIndices) {
+    HwsRender_SetChannelDataRefs(pChannel, pChannel->pData, pRefs, nFirstIndex, nIndices);
 }
 
-// Point pOut at pData by the channel's flags (nothing for an empty channel).
-void fn_801136C4(SkinChannel* pMesh, void* pData, SkinChannelRefs* pOut, u16 n0, u16 n2) {
-    if (pMesh->nItems == 0) {
+// Points the part of pRefs that the channel's flags pick at pData (nothing for an empty channel); for a
+// channel of indices, the strip is the nIndexes from nFirstIndex on.
+static void HwsRender_SetChannelDataRefs(SkinChannel* pChannel, void* pData, SkinChannelRefs* pRefs,
+                                         u16 nFirstIndex, u16 nIndices) {
+    if (pChannel->nItems == 0) {
         return;
     }
-    if (pMesh->uFlags & 1) {
-        if (pMesh->uFlags & 0x10) {
-            pOut->nVerts = pMesh->nItems;
-            pOut->pVerts = pData;
-            if (pMesh->uFlags & 0x40) {
-                // The texture coordinates follow the nVerts positions (8 bytes each) and
-                // nVerts normals (4 bytes each), in the channel's own data.
-                pOut->pTexCoords = (u8*)pMesh->pData + (pOut->nVerts * 4 + pOut->nVerts * 8);
-                pOut->nUnreadTexCoords = pMesh->nItems;
+    if (pChannel->uFlags & SKINCHANNEL_VERTICES) {
+        if (pChannel->uFlags & SKINCHANNEL_POSITIONS) {
+            pRefs->nVerts = pChannel->nItems;
+            pRefs->pVerts = pData;
+            if (pChannel->uFlags & SKINCHANNEL_TEXCOORDS) {
+                // The texture coordinates follow the positions (8 bytes each) and the normals
+                // (4 bytes each), in the channel's own data.
+                pRefs->pTexCoords = (u8*)pChannel->pData + (pRefs->nVerts * 4 + pRefs->nVerts * 8);
+                pRefs->nUnreadTexCoords = pChannel->nItems;
             }
-        } else if (pMesh->uFlags & 0x40) {
-            pOut->nUnreadTexCoords = pMesh->nItems;
-            pOut->pTexCoords = pMesh->pData;
+        } else if (pChannel->uFlags & SKINCHANNEL_TEXCOORDS) {
+            pRefs->nUnreadTexCoords = pChannel->nItems;
+            pRefs->pTexCoords = pChannel->pData;
         }
-    } else if (pMesh->uFlags & 2) {
-        pOut->nFirstIndex = n0;
-        pOut->nIndexes = n2;
-        pOut->pIndexes = pData;
-    } else if (pMesh->uFlags & 0x200000) {
-        pOut->nUnreadMatrices = pMesh->nItems;
-        pOut->pMatrices = pData;
+    } else if (pChannel->uFlags & SKINCHANNEL_INDICES) {
+        pRefs->nFirstIndex = nFirstIndex;
+        pRefs->nIndexes = nIndices;
+        pRefs->pIndexes = pData;
+    } else if (pChannel->uFlags & SKINCHANNEL_MATRICES) {
+        pRefs->nUnreadMatrices = pChannel->nItems;
+        pRefs->pMatrices = pData;
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-SkinChannelRefs* fn_80113764(void) {
+static SkinChannelRefs* HwsRender_GetChannelRefs(void) {
     return gHwsRenderState.draw.pRefs;
 }
 
-// ---- end of sweep code ----
-
-// fn_80112DD8 on each SkinDesc.pGeomIndexes entry of option nOption of variant nVariant of part nPart
-// of the description being drawn (nothing when the part or variant does not exist).
-void fn_80113774(int nPart, int nVariant, int nOption) {
+// Draws option nOption of variant nVariant of part nPart of the description being drawn (nothing
+// when the part or variant does not exist).
+void HwsRender_DrawOption(int nPart, int nVariant, int nOption) {
     SkinDesc* pDesc = gHwsRenderState.pDesc;
     int i;
     int nIndex;
@@ -414,83 +406,74 @@ void fn_80113774(int nPart, int nVariant, int nOption) {
     nCount = pDesc->pOptions[nIndex].nGeoms;
     nFirst = pDesc->pOptions[nIndex].nFirstGeomIndex;
     for (i = 0; i < nCount; i++) {
-        fn_80112DD8(gHwsRenderState.pDesc->pGeomIndexes[nFirst + i]);
+        HwsRender_DrawGeom(gHwsRenderState.pDesc->pGeomIndexes[nFirst + i]);
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80113840(void) {
+static void HwsRender_End_Empty(void) {
 }
 
-// ---- end of sweep code ----
-
-// Clear the renderer's state.
-void fn_80113844(void) {
+static void HwsRender_ResetState(void) {
     gHwsRenderState.pDesc = NULL;
     gHwsRenderState.nUnread1 = 0;
     gHwsRenderState.pOverride = NULL;
     gHwsRenderState.nUnread2 = 0;
-    fn_80112B34();
+    HwsDrawState_Reset();
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_8011387C(void) {
-    fn_80113844();
+// Starts drawing a skin. nUnused: the one caller passes 0x400.
+void HwsRender_Begin(int nUnused) {
+    HwsRender_ResetState();
 }
 
-void fn_8011389C(void) {
-    fn_80113840();
+void HwsRender_End(void) {
+    HwsRender_End_Empty();
     gHwsRenderState.draw.nUnread = 0;
 }
 
-// ---- end of sweep code ----
-
-void fn_801138CC(SkinDesc* pDesc) {
+// The description HwsRender_DrawOption draws from.
+void HwsRender_SetDesc(SkinDesc* pDesc) {
     gHwsRenderState.pDesc = pDesc;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-// Make pTable the current channel overrides.
-void fn_801138D8(HwsOverrideTable* pTable) {
+// The data its channels are drawn with instead of their own.
+void HwsRender_SetOverrideTable(HwsOverrideTable* pTable) {
     gHwsRenderState.pOverride = pTable;
 }
 
-void fn_801138E8(void) {
+// Called after a strip's last vertex.
+static void HwsRender_GXEnd_Empty(void) {
 }
 
-void fn_801138EC(s32 p0) {
-    *(volatile u16*)0xCC008000 = p0;
+// A vertex's texture coordinates, normal and position, each by its index in its array.
+static void HwsRender_GXTexCoord1x16(s32 nIndex) {
+    HWSRENDER_GX_FIFO = nIndex;
 }
 
-void fn_801138F8(s32 p0) {
-    *(volatile u16*)0xCC008000 = p0;
+static void HwsRender_GXNormal1x16(s32 nIndex) {
+    HWSRENDER_GX_FIFO = nIndex;
 }
 
-void fn_80113904(s32 p0) {
-    *(volatile u16*)0xCC008000 = p0;
+static void HwsRender_GXPosition1x16(s32 nIndex) {
+    HWSRENDER_GX_FIFO = nIndex;
 }
 
-// ---- end of sweep code ----
-
-// An iterator in pBuf over the SkinDesc.pChannels channels of pArgs's SkinDesc.pGeoms entry (first step
-// taken). It takes as many steps as the nChannels of the entry's SkinPassList add up to.
-SkinIter* fn_80113910(u8* pBuf, SkinIterArgs* pArgs) {
-    SkinChannelIter* pIter = (SkinChannelIter*)pBuf;
-    SkinPassList* p28;
+// An iterator in pBuf over the channels of pArgs's geom, at the first. It takes as many steps
+// as the geom's passes have channels.
+SkinIter* SkinChannelIter_Init(void* pBuf, SkinIterArgs* pArgs) {
+    SkinChannelIter* pIter = pBuf;
+    SkinPassList* pPasses;
     s32 nCount;
     s32 i;
 
-    fn_80113E54(&pIter->iter, lbl_802817E8);
+    SkinIter_Init(&pIter->iter, gSkinChannelIterFuncs);
     pIter->pDesc = pArgs->pDesc;
     pIter->pEntry = &pIter->pDesc->pGeoms[pArgs->nEntry];
     if (pIter->pEntry->nPassList >= 0) {
-        p28 = &pIter->pDesc->pPassLists[pIter->pEntry->nPassList];
+        pPasses = &pIter->pDesc->pPassLists[pIter->pEntry->nPassList];
         nCount = 0;
-        for (i = 0; i < p28->nPasses; i++) {
-            nCount += p28->aPasses[i].nChannels;
+        for (i = 0; i < pPasses->nPasses; i++) {
+            nCount += pPasses->aPasses[i].nChannels;
         }
     } else {
         nCount = 1;
@@ -501,62 +484,49 @@ SkinIter* fn_80113910(u8* pBuf, SkinIterArgs* pArgs) {
     return &pIter->iter;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80113A7C(SkinIter* pIter) {
-    fn_80113E5C(pIter);
+void SkinChannelIter_Shutdown(SkinIter* pIter) {
+    SkinIter_Shutdown_Empty(pIter);
 }
 
-// ---- end of sweep code ----
+// An iterator in pBuf over the geoms of pArgs's option, at the first.
+SkinIter* SkinGeomIter_Init(void* pBuf, SkinIterArgs* pArgs) {
+    SkinOptionIter* pIter;
 
-// An iterator in pBuf over the SkinDesc.pGeoms entries (by SkinDesc.pGeomIndexes) of pArgs's
-// SkinDesc.pOptions entry (first step taken).
-SkinIter* fn_80113A9C(u8* pBuf, SkinIterArgs* pArgs) {
-    SkinDescIter* pIter;
-
-    fn_80113E54((SkinIter*)pBuf, lbl_802817EC);
-    pIter = (SkinDescIter*)pBuf;
+    SkinIter_Init(pBuf, gSkinGeomIterFuncs);
+    pIter = pBuf;
     pIter->pDesc = pArgs->pDesc;
-    pIter->pEntry = &pArgs->pDesc->pOptions[pArgs->nEntry];
-    pIter->pSub = NULL;
+    pIter->pOption = &pArgs->pDesc->pOptions[pArgs->nEntry];
+    pIter->pChannelIter = NULL;
     pIter->nStep = -1;
     SkinIter_Next(&pIter->iter);
     return &pIter->iter;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80113B14(SkinIter* pIter) {
-    fn_80113E5C(pIter);
+void SkinGeomIter_Shutdown(SkinIter* pIter) {
+    SkinIter_Shutdown_Empty(pIter);
 }
 
-// ---- end of sweep code ----
+// An iterator in pBuf over every channel of those geoms.
+SkinIter* SkinOptionChannelIter_Init(void* pBuf, SkinIterArgs* pArgs) {
+    SkinOptionIter* pIter;
 
-// The same with fn_80113D28 as its step: it goes over every channel of those entries.
-SkinIter* fn_80113B34(u8* pBuf, SkinIterArgs* pArgs) {
-    SkinDescIter* pIter;
-
-    fn_80113E54((SkinIter*)pBuf, lbl_802817F0);
-    pIter = (SkinDescIter*)pBuf;
+    SkinIter_Init(pBuf, gSkinOptionChannelIterFuncs);
+    pIter = pBuf;
     pIter->pDesc = pArgs->pDesc;
-    pIter->pEntry = &pArgs->pDesc->pOptions[pArgs->nEntry];
-    pIter->pSub = NULL;
+    pIter->pOption = &pArgs->pDesc->pOptions[pArgs->nEntry];
+    pIter->pChannelIter = NULL;
     pIter->nStep = -1;
     SkinIter_Next(&pIter->iter);
     return &pIter->iter;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80113BAC(SkinIter* pIter) {
-    fn_80113E5C(pIter);
+void SkinOptionChannelIter_Shutdown(SkinIter* pIter) {
+    SkinIter_Shutdown_Empty(pIter);
 }
 
-// ---- end of sweep code ----
-
-// fn_80113910's step: the next of the entry's SkinDesc.pChannelIndexes entries that has a channel.
-void fn_80113BCC(SkinIter* pIter) {
-    SkinChannelIter* p = (pIter->ppfnNext == lbl_802817E8) ? (SkinChannelIter*)pIter : NULL;
+// Steps to the geom's next channel, past the empty places (-1).
+static void SkinChannelIter_Next(SkinIter* pIter) {
+    SkinChannelIter* p = (pIter->ppfnNext == gSkinChannelIterFuncs) ? (SkinChannelIter*)pIter : NULL;
 
     do {
         p->nStep++;
@@ -571,16 +541,16 @@ void fn_80113BCC(SkinIter* pIter) {
     } while (p->iter.nCur < 0);
 }
 
-// fn_80113A9C's step: the next of the entry's SkinDesc.pGeomIndexes entries that is not -1. Its pCur
-// is a SkinDesc.pGeoms entry, not a channel (the callers know which iterator they made).
-void fn_80113C70(SkinIter* pIter) {
-    SkinDescIter* p = (pIter->ppfnNext == lbl_802817EC) ? (SkinDescIter*)pIter : NULL;
+// Steps to the option's next geom, past the empty places (-1). pCur is that geom, not a channel
+// (the callers know which iterator they made).
+static void SkinGeomIter_Next(SkinIter* pIter) {
+    SkinOptionIter* p = (pIter->ppfnNext == gSkinGeomIterFuncs) ? (SkinOptionIter*)pIter : NULL;
 
     do {
         p->nStep++;
-        p->iter.bValid = p->nStep < p->pEntry->nGeoms;
+        p->iter.bValid = p->nStep < p->pOption->nGeoms;
         if (p->iter.bValid) {
-            p->iter.nCur = p->pDesc->pGeomIndexes[p->pEntry->nFirstGeomIndex + p->nStep];
+            p->iter.nCur = p->pDesc->pGeomIndexes[p->pOption->nFirstGeomIndex + p->nStep];
             p->iter.pCur = (SkinChannel*)&p->pDesc->pGeoms[p->iter.nCur];
             if (p->iter.nCur >= 0) {
                 return;
@@ -589,48 +559,44 @@ void fn_80113C70(SkinIter* pIter) {
     } while (p->iter.bValid && p->iter.nCur < 0);
 }
 
-// fn_80113B34's step: the next channel of the current entry's iterator, else of the next entry's
-// SkinDesc.pGeoms entry that has any.
-void fn_80113D28(SkinIter* pIter) {
-    SkinDescIter* p = (pIter->ppfnNext == lbl_802817F0) ? (SkinDescIter*)pIter : NULL;
+// Steps to the current geom's next channel, else to the first of the option's next geom that
+// has any.
+static void SkinOptionChannelIter_Next(SkinIter* pIter) {
+    SkinOptionIter* p = (pIter->ppfnNext == gSkinOptionChannelIterFuncs) ? (SkinOptionIter*)pIter : NULL;
     SkinIterArgs args;
 
-    if (p->pSub != NULL) {
-        SkinIter_Next(p->pSub);
-        if (!SkinIter_IsValid(p->pSub)) {
-            fn_80113A7C(p->pSub);
-            p->pSub = NULL;
+    if (p->pChannelIter != NULL) {
+        SkinIter_Next(p->pChannelIter);
+        if (!SkinIter_IsValid(p->pChannelIter)) {
+            SkinChannelIter_Shutdown(p->pChannelIter);
+            p->pChannelIter = NULL;
         }
     }
-    while (p->pSub == NULL) {
+    while (p->pChannelIter == NULL) {
         p->nStep++;
-        if (p->nStep >= p->pEntry->nGeoms) {
+        if (p->nStep >= p->pOption->nGeoms) {
             break;
         }
         args.pDesc = p->pDesc;
-        args.nEntry = p->pDesc->pGeomIndexes[p->pEntry->nFirstGeomIndex + p->nStep];
+        args.nEntry = p->pDesc->pGeomIndexes[p->pOption->nFirstGeomIndex + p->nStep];
         if (args.nEntry >= 0) {
-            p->pSub = fn_80113910((u8*)&p->sub, &args);
-            if (!SkinIter_IsValid(p->pSub)) {
-                fn_80113A7C(p->pSub);
-                p->pSub = NULL;
+            p->pChannelIter = SkinChannelIter_Init(&p->channelIter, &args);
+            if (!SkinIter_IsValid(p->pChannelIter)) {
+                SkinChannelIter_Shutdown(p->pChannelIter);
+                p->pChannelIter = NULL;
             }
         }
     }
-    p->iter.bValid = p->pSub != NULL;
-    if (p->pSub != NULL) {
-        p->iter.pCur = SkinIter_GetMesh(p->pSub);
-        p->iter.nCur = SkinIter_GetIndex(p->pSub);
+    p->iter.bValid = p->pChannelIter != NULL;
+    if (p->pChannelIter != NULL) {
+        p->iter.pCur = SkinIter_GetChannel(p->pChannelIter);
+        p->iter.nCur = SkinIter_GetIndex(p->pChannelIter);
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80113E54(SkinIter* pIter, void (**ppfnNext)(SkinIter* pIter)) {
+static void SkinIter_Init(SkinIter* pIter, void (**ppfnNext)(SkinIter* pIter)) {
     pIter->ppfnNext = ppfnNext;
 }
 
-void fn_80113E5C(SkinIter* pIter) {
+static void SkinIter_Shutdown_Empty(SkinIter* pIter) {
 }
-
-// ---- end of sweep code ----

@@ -15,7 +15,7 @@ volatile DispSync gDispSync;          // volatile: the GX and VI callbacks chang
 u8  lbl_80281BAC;                      // set once fn_800072E8 has stopped the disc and the audio
 void* gDispImageBuffers[2];
 struct GXFifoObj* gpGXFifo;
-u32 gGXFifoMaxCount;
+u32 gGXFifoPeak;
 u32 lbl_80281B98;                      // bits per pixel of the frame: 16 or 24
 void* lbl_80281B94;                    // GX's command FIFO memory
 u32 lbl_80281B90;                      // one image buffer's size in bytes
@@ -48,7 +48,7 @@ void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu) {
             return;
         }
     }
-    fn_800070DC();
+    Displ_WaitForBreakPoint();
     GXDrawDone();
     VISetPostRetraceCallback(NULL);
     VISetBlack(1);
@@ -222,7 +222,7 @@ void Displ_FrameEnd(void) {
         gDispSync.bBusy = 1;
         GXEnableBreakPt(pWrite);
         Displ_RestoreInterrupts();
-        fn_800392D0();
+        PostFx_CopyScreen();
         GXSetZMode(1, 3, 1);
         GXSetAlphaUpdate(1);
         if (lbl_80281B8D) {
@@ -238,7 +238,7 @@ void Displ_FrameEnd(void) {
 }
 
 // Waits until the GPU has drawn up to the last break point.
-void fn_800070DC(void) {
+void Displ_WaitForBreakPoint(void) {
     while (gDispSync.bBusy) {
     }
 }
@@ -317,7 +317,7 @@ static void fn_80007264(f32* pGamma) {
     GXSetDispCopyGamma(eGamma);
 }
 
-s32 fn_800072E0(void) {
+s32 Displ_GetDepthBits(void) {
     return lbl_80281B98;
 }
 
@@ -349,7 +349,7 @@ void Displ_DisableInterrupts(void) {
     *gpInterruptsOffDepth += 1;
 }
 
-// Resets the FIFO high-water mark (fn_800124CC raises it).
+// Resets the FIFO high-water mark (GxUtil_UpdateFifoPeak raises it).
 static void fn_800073A8(void) {
-    gGXFifoMaxCount = 0;
+    gGXFifoPeak = 0;
 }

@@ -367,11 +367,11 @@ int Kernel_QueryActorById(int nKey, uptr nWhat) {
     return 0;
 }
 
-// The kernel's one-time init at startup (fn_8006C7A8): empty.
+// The kernel's one-time init at startup (GO_vInitModules): empty.
 void Kernel_InitOnStartup(void) {
 }
 
-// The kernel's one-time close at shutdown (fn_8006C854): empty.
+// The kernel's one-time close at shutdown (GO_vCloseModules): empty.
 void Kernel_CloseOnShutdown(void) {
 }
 

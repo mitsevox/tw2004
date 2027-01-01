@@ -5,152 +5,215 @@
 
 #include "engine.h"
 
-#define NUM_GLOWS 13
+// The glows' shapes (TGlowDef.glowType), rows of gGlowStrips: a ring of so many sides, or a star of
+// so many two-pointed diamonds crossed at its center.
+typedef enum TGlowShapeE {
+    GLOW_RING_10 = 0,
+    GLOW_RING_16 = 1,
+    GLOW_RING_24 = 2,
+    GLOW_RING_32 = 3,
+    GLOW_STAR_1 = 4,
+    GLOW_STAR_2 = 5,
+    GLOW_STAR_3 = 6,
+    GLOW_STAR_4 = 7,
+    GLOW_RING_3 = 8,
+    GLOW_RING_4 = 9,
+    GLOW_RING_5 = 10,
+    GLOW_RING_6 = 11,
+    GLOW_RING_8 = 12,
+    NUM_GLOWS = 13
+} TGlowShapeE;
 
-// A glow's display list: _StartGlowStrip starts one, _EndGlowStrip ends it.
-typedef struct GlowList {
-    s32   n0;                   // 0x0  the list's size
-    void* p4;                   // 0x4  the list; freed by GlowsRenderData_CloseModule
-} GlowList;
+#define GLOW_NOT_DRAWN 0x80     // TGlowDef.glowType: the glow is skipped
 
-// The glows' table (lbl_801D99D0, 0x70 bytes).
-typedef struct GlowTable {
-    GlowList a[NUM_GLOWS];      // 0x00
-    s32  nCount;                // 0x68  how many of a[] hold a p4
+// A shape's display list: _StartGlowStrip starts one, _EndGlowStrip ends it.
+typedef struct GlowStripT {
+    s32   nSize;                // 0x0  in bytes
+    void* pList;                // 0x4
+} GlowStripT;
+
+typedef struct GlowStripListT {
+    GlowStripT aStrips[NUM_GLOWS];  // 0x00
+    s32  nCount;                // 0x68  how many of aStrips are built
     u8   unk6C[4];
-} GlowTable;
-LAYOUT_ASSERT(GlowTable, 0x70);
+} GlowStripListT;
+LAYOUT_ASSERT(GlowStripListT, 0x70);
 
-extern GlowTable lbl_801D99D0;
+// A queued glow: a ring from radius0, in color rgba0, to radius1 in rgba1 (the colors have alpha in
+// the top byte, then blue, green and red).
+typedef struct TGlowDef {
+    f32  center[3];             // 0x00
+    u8   unkC[4];
+    u32  rgba0;                 // 0x10
+    u32  rgba1;                 // 0x14
+    f32  radius0;               // 0x18
+    f32  radius1;               // 0x1C
+    f32  roll;                  // 0x20  radians it is turned about its center
+    u8   noZtest;               // 0x24  1: drawn over everything
+    u8   glowType;              // 0x25  its shape (TGlowShapeE)
+    u8   nUnreadZSorting;       // 0x26
+    u8   unk27[0x30 - 0x27];
+} TGlowDef;
+LAYOUT_ASSERT(TGlowDef, 0x30);
 
-// The glows queued for drawing (gpCurrentGlowList): fn_8009B260 adds one,
-// ColGlow_RenderAllGlowInCurrentList draws them all.
+// The glows queued for drawing (gpCurrentGlowList): ColGlow_AddGlowToCurrentListWithSortingInfo
+// adds one, ColGlow_RenderAllGlowInCurrentList draws them all.
 #define NUM_GLOW_QUEUE 160
 
-typedef struct GlowQueued {
-    f32  vPos[3];               // 0x00
-    u8   unkC[4];
-    u32  uColorA;               // 0x10
-    u32  uColorB;               // 0x14
-    f32  f18;                   // 0x18
-    f32  f1C;                   // 0x1C
-    f32  f20;                   // 0x20
-    u8   n24;                   // 0x24
-    u8   n25;                   // 0x25
-    u8   n26;                   // 0x26
-    u8   unk27[0x30 - 0x27];
-} GlowQueued;
-LAYOUT_ASSERT(GlowQueued, 0x30);
-
-typedef struct GlowQueue {
-    GlowQueued a[NUM_GLOW_QUEUE];   // 0x0000
-    s32  nCount;                    // 0x1E00
-    u8   unk1E04[0x1E10 - 0x1E04];  // never read
-} GlowQueue;
-// 0x1E10 bytes: ColGlow_SetCurrentList steps through gaGlowLists by 0x1E10 a list.
-LAYOUT_ASSERT(GlowQueue, 0x1E10);
+typedef struct TGlowRenderList {
+    TGlowDef aGlows[NUM_GLOW_QUEUE];    // 0x0000
+    s32  nCount;                // 0x1E00
+    u8   unk1E04[0x1E10 - 0x1E04];
+} TGlowRenderList;
+LAYOUT_ASSERT(TGlowRenderList, 0x1E10);
 
 #define NUM_GLOW_LISTS 1
 
 // The glow lists, and the one glows are queued on and drawn from: NULL from ColGlow_InitModule
 // until GLW_vInitModule picks list 0 (ColGlow_SetCurrentList).
-extern GlowQueue gaGlowLists[NUM_GLOW_LISTS];
-extern GlowQueue* gpCurrentGlowList;
+extern TGlowRenderList gGlowLists[NUM_GLOW_LISTS];
+extern TGlowRenderList* gpCurrentGlowList;
 
-// What ColGlow_RenderAllGlowInCurrentList hands the glow mesh: Skin.c's SD_FillShaderObject passes
-// it on, fn_80098884 copies it and fn_8009884C draws the queue with it.
+// What ColGlow_RenderAllGlowInCurrentList hands the glow shader object: one pass over the list.
 typedef struct GlowDrawDesc {
-    GlowQueue* pQueue;          // 0x0
-    s32  bFirst;                // 0x4  1 on the first pass, 0 on the second (fn_8009884C: bOnTop =
-                                //      !bFirst)
+    TGlowRenderList* pList;     // 0x0
+    s32  bZTest;                // 0x4  1: the pass draws the depth-tested glows, 0: those over everything
     f32  (*pMtx)[4];            // 0x8  the lens's world-to-camera matrix
 } GlowDrawDesc;
 
-// A part of a SunFlrView (0x20 bytes): one of four images, one per video field mod 4.
-typedef struct SunFlrPart {
-    s32  n0;                    // 0x00  } where fn_8009A754 starts reading p1C's pixels (x, y)
-    s32  n4;                    // 0x04  }
-    s32  n8;                    // 0x08  } and lbl_80189DA8's weights (column, row)
-    s32  nC;                    // 0x0C  }
-    s32  n10;                   // 0x10  how many columns it reads
-    s32  n14;                   // 0x14  how many rows
-    u32  u18;                   // 0x18  a pixel's colour must be above this for its weight to count
-    u8*  p1C;                   // 0x1C  its part of pBuffer: a 12 x 12 RGBA8 image
-} SunFlrPart;
-LAYOUT_ASSERT(SunFlrPart, 0x20);
+// The glow shader object as its type's hooks see it.
+typedef struct GlowObject {
+    s32  nType;                 // 0x0  SD_TYPE_GLOWS
+    GlowDrawDesc desc;          // 0x4
+} GlowObject;
 
-// A view's part of lbl_802813B8 (0xA8 bytes), which SunFlr_Gc.c's functions work on.
-typedef struct SunFlrView {
-    u8*  pBuffer;               // 0x00  2304 bytes, four parts of 576 (fn_8009A344); freed by fn_8009A3D0
+// The sun flare (SunFlr.c, and SunFlr_Gc.c for the GameCube's part). Each frame a small window of
+// the depth buffer around the sun is copied to memory; a later frame counts the copied pixels
+// nothing is drawn on in front of the sun.
+
+// The window read around the sun, in pixels.
+#define SUNFLARE_WINDOW_WIDTH  8
+#define SUNFLARE_WINDOW_HEIGHT 6
+
+// A copy of the depth buffer: a square Z24X8 texture a little larger than the window, as copies
+// start on a multiple of four pixels. A view keeps one per video field, four fields round.
+#define SUNFLARE_ZCOPY_SIZE  12
+#define SUNFLARE_ZCOPY_BYTES (SUNFLARE_ZCOPY_SIZE * SUNFLARE_ZCOPY_SIZE * 4)
+#define SUNFLARE_NUM_ZCOPIES 4
+
+// One depth copy, and which of its pixels lie in the window.
+typedef struct SunFlareZCopy {
+    s32  nReadX;                // 0x00  } the first pixel of the copy to read
+    s32  nReadY;                // 0x04  }
+    s32  nWindowX;              // 0x08  } where that pixel is in the window: not 0 when the view's
+    s32  nWindowY;              // 0x0C  } left or top edge cuts the window
+    s32  nWidth;                // 0x10  } how many columns and rows to read; 0 or less when the
+    s32  nHeight;               // 0x14  } window is outside the view
+    u32  uSunZ;                 // 0x18  the sun's own depth, 24 bits
+    u8*  pImage;                // 0x1C  its part of SF_SSunFlareViewportInfo.pBuffer
+} SunFlareZCopy;
+LAYOUT_ASSERT(SunFlareZCopy, 0x20);
+
+// A 4 x 4 pixel tile of a Z24X8 texture: each pixel's depth, high byte first, is in aHigh[y][x][1]
+// and aMidLow[y][x].
+typedef struct SunFlareZTile {
+    u8   aHigh[4][4][2];        // 0x00
+    u8   aMidLow[4][4][2];      // 0x20
+} SunFlareZTile;
+LAYOUT_ASSERT(SunFlareZTile, 0x40);
+
+// A view's part of the sun flare.
+typedef struct SF_SSunFlareViewportInfo {
+    u8*  pBuffer;               // 0x00  the depth copies' images, one after the other
     u8   unk4[0xC - 0x4];
-    s32  nC;                    // 0x0C  576
-    SunFlrPart aPart[4];        // 0x10  the first two are cleared at set-up
-    f32  af90[2];               // 0x90  fn_8009A754's result, one per video field
-    f32  f98;                   // 0x98  } where RC_vComputeRenderCtxWorldToPrimitiveCoordinate puts
-    f32  f9C;                   // 0x9C  } lbl_802813B8->v4 on the view's screen
-    f32  fA0;                   // 0xA0  }
-    u8   bA4;                   // 0xA4  RC_vComputeRenderCtxWorldToPrimitiveCoordinate's result
-    u8   bA5;                   // 0xA5  set to 1 at set-up (SF_vInitModule)
+    s32  nZCopyBytes;           // 0x0C  SUNFLARE_ZCOPY_BYTES
+    SunFlareZCopy aZCopies[SUNFLARE_NUM_ZCOPIES];     // 0x10
+    f32  aZBufferCoverages[2];  // 0x90  how much of the sun is visible (0 to 1), by field parity
+    f32  fSunX;                 // 0x98  } the sun on the view's screen: 0..1 across and down, and
+    f32  fSunY;                 // 0x9C  } its depth (RC_vComputeRenderCtxWorldToPrimitiveCoordinate)
+    f32  fSunZ;                 // 0xA0  }
+    u8   bSunInFront;           // 0xA4  the sun is in front of the camera
+    u8   bUnread;               // 0xA5  1 at set-up
     u8   unkA6[0xA8 - 0xA6];
-} SunFlrView;
-LAYOUT_ASSERT(SunFlrView, 0xA8);
+} SF_SSunFlareViewportInfo;
+LAYOUT_ASSERT(SF_SSunFlareViewportInfo, 0xA8);
 
-// SunFlr_Gc.c's weights for fn_8009A754 (6 rows of 8).
-extern f32 lbl_80189DA8[6][8];
+// How much each pixel of the window counts.
+extern f32 gSunFlareCoverageWeights[SUNFLARE_WINDOW_HEIGHT][SUNFLARE_WINDOW_WIDTH];
 
-// An element of a SunFlrSet (0x40 bytes).
-typedef struct SunFlrDesc {
-    u8   unk0[0x10];
-    f32  f10;                   // 0x10
-    f32  f14;                   // 0x14
-    f32  f18;                   // 0x18
-    f32  f1C;                   // 0x1C
-    f32  f20;                   // 0x20
-    f32  f24;                   // 0x24
-    u8   unk28[0x34 - 0x28];
-    u8   b34;                   // 0x34
-    u8   b35;                   // 0x35
+// A disc, ring or star of the sun flare. Nothing draws the flare here: only fOuterRadius is read,
+// the other fields are named from the tables' values.
+typedef struct SF_SSunFlareDesc {
+    f32  vOuterColor[4];        // 0x00  } red, green, blue and alpha (0..1) at the two radii
+    f32  vInnerColor[4];        // 0x10  }
+    f32  fPosition;             // 0x20  along the flare's line: -1 on everything centred on the sun
+    f32  fOuterRadius;          // 0x24
+    f32  fInnerRadius;          // 0x28  0: a full disc
+    f32  fRoll;                 // 0x2C  radians; the stars are each turned differently
+    f32  fUnread;               // 0x30  2 on the stars, else 0
+    u8   nUnread;               // 0x34  0 on the rings round the sun, else 1
+    u8   nGlowType;             // 0x35  a shape as ColGlow_AddGlowToCurrentListWithSortingInfo takes
     u8   unk36[0x40 - 0x36];
-} SunFlrDesc;
-LAYOUT_ASSERT(SunFlrDesc, 0x40);
+} SF_SSunFlareDesc;
+LAYOUT_ASSERT(SF_SSunFlareDesc, 0x40);
 
-// An entry of Code8009AA28.c's table lbl_80189E78 (0x90 bytes): up to two elements.
-typedef struct SunFlrSet {
-    SunFlrDesc a[2];            // 0x00
-    s32  nCount;                // 0x80  how many of a[] are used
+// The flare's parts, a list of each kind per flare type: the sun itself, the glow and star round
+// it, and the rings and discs of the lens flare.
+#define SUNFLARE_NUM_LISTS 3
+
+typedef struct SF_SSunFlareListForSun {
+    SF_SSunFlareDesc aDescs[2];  // 0x00
+    s32  nNumDescs;             // 0x80
     u8   unk84[0x90 - 0x84];
-} SunFlrSet;
-LAYOUT_ASSERT(SunFlrSet, 0x90);
+} SF_SSunFlareListForSun;
+LAYOUT_ASSERT(SF_SSunFlareListForSun, 0x90);
 
-// Code8009AA28.c's tables, handed to its state by SF_vInitModule.
-extern SunFlrSet lbl_80189E78[3];
-extern u8 lbl_8018A028[0x4B0];
-extern u8 lbl_8018A4D8[];
+typedef struct SF_SSunFlareListForGlows {
+    SF_SSunFlareDesc aDescs[6];  // 0x000
+    s32  nNumDescs;             // 0x180
+    u8   unk184[0x190 - 0x184];
+} SF_SSunFlareListForGlows;
+LAYOUT_ASSERT(SF_SSunFlareListForGlows, 0x190);
 
-// Code8009AA28.c's state, reached through lbl_802813B8.
-typedef struct SunFlrState {
-    f32  f0;                    // 0x0000  scales fn_8009A754's sum
-    f32  v4[3];                 // 0x0004  set by GoTerrain.c's SF_vSetSunPosition
-    u8   unk10[4];
-    f32  v14[3];                // 0x0014  set by GoTerrain.c's SF_vSetSunColor
-    u8   unk20[4];
-    f32  a24[200][4];           // 0x0024  } colour ramps filled by fn_8009AA28 from [1] on (four
-    f32  aCA4[200][4];          // 0x0CA4  } sweeps of ten, closed with a copy of [1])
-    SunFlrSet* p1924;           // 0x1924  lbl_80189E78
-    u8*  p1928;                 // 0x1928  lbl_8018A028
-    u8*  p192C;                 // 0x192C  lbl_8018A4D8
-    s32  n1930;                 // 0x1930  set by GoTerrain.c's SF_vSetFlareType
-    f32  f1934;                 // 0x1934  0 at set-up
-    f32  f1938;                 // 0x1938  1 at set-up
-    f32  af193C[3];             // 0x193C  per entry of p1924, its elements' largest f24
-    s32  n1948;                 // 0x1948  how many of a24/aCA4 fn_8009AA28 filled, plus one
-    s32  nViews;                // 0x194C  how many of aView are in use
-    SunFlrView aView[4];        // 0x1950
-    u8   b1BF0;                 // 0x1BF0  set by fn_8009B314; fn_8009B134 does nothing without it
-} SunFlrState;
+typedef struct SF_SSunFlareListForFlares {
+    SF_SSunFlareDesc aDescs[45]; // 0x000
+    s32  nNumDescs;             // 0xB40
+    u8   unkB44[0xB50 - 0xB44];
+} SF_SSunFlareListForFlares;
+LAYOUT_ASSERT(SF_SSunFlareListForFlares, 0xB50);
 
-extern SunFlrState  lbl_801E1470;
-extern SunFlrState* lbl_802813B8;
+extern SF_SSunFlareListForSun gSunFlareSunLists[SUNFLARE_NUM_LISTS];
+extern SF_SSunFlareListForGlows gSunFlareGlowLists[SUNFLARE_NUM_LISTS];
+extern SF_SSunFlareListForFlares gSunFlareFlareLists[SUNFLARE_NUM_LISTS];
+
+// The saturation polygon's size (SF_vBuildSaturationPolys): steps along each side of the screen,
+// and the vertices there is room for.
+#define SUNFLARE_SIDE_STEPS           10
+#define SUNFLARE_MAX_SATURATION_VERTS 200
+
+// The sun flare's state (gSunFlareMgr).
+typedef struct SF_SSunFlareMgr {
+    f32  fCoverageScale;        // 0x0000  1 over the sum of gSunFlareCoverageWeights
+    f32  vSunPosition[4];       // 0x0004  in the world
+    f32  vSunColor[4];          // 0x0014  red, green, blue (0..1)
+    f32  aSaturationVerts[SUNFLARE_MAX_SATURATION_VERTS][4];   // 0x0024  0..1 screen coordinates
+    f32  aSaturationColors[SUNFLARE_MAX_SATURATION_VERTS][4];  // 0x0CA4  all 0
+    SF_SSunFlareListForSun* pSunLists;          // 0x1924
+    SF_SSunFlareListForGlows* pGlowLists;       // 0x1928
+    SF_SSunFlareListForFlares* pFlareLists;     // 0x192C
+    s32  nFlareType;            // 0x1930  0 to 3
+    f32  fUnread1;              // 0x1934  0 at set-up
+    f32  fUnread2;              // 0x1938  1 at set-up
+    f32  aMaxSunRadii[SUNFLARE_NUM_LISTS];  // 0x193C  the largest fOuterRadius of each sun list
+    s32  nNumSaturationVerts;   // 0x1948  the vertices in use, the unfilled [0] included
+    s32  nNumViewports;         // 0x194C  how many of viewportInfo are in use
+    SF_SSunFlareViewportInfo viewportInfo[4];  // 0x1950
+    u8   bEnabled;              // 0x1BF0  0: no depth copies are made or read
+} SF_SSunFlareMgr;
+LAYOUT_ASSERT(SF_SSunFlareMgr, 0x1BF4);
+
+extern SF_SSunFlareMgr  gSunFlareMgr;
+extern SF_SSunFlareMgr* gpSunFlareMgr;
 
 // Code800BA940.c's glows: two at each view's ball. Each grows from fStartSize to fMaxSize, fading
 // out past fFadeSize, and is drawn larger the further the camera is.
@@ -165,7 +228,7 @@ typedef struct BallGlowState {
     u8   unk30[0x38 - 0x30];
     BallGlow aGlow[2][2];       // 0x38
     u8   aRGBA[2][2][4];        // 0x78  aColour and the fade, as bytes
-    f32  fUnread1;              // 0x88  } 0.1, 0.2 and 0.1 from fn_800BA940; not read
+    f32  fUnread1;              // 0x88  } 0.1, 0.2 and 0.1 from BallGlow_Init; not read
     f32  fUnread2;              // 0x8C  }
     f32  fUnread3;              // 0x90  }
     f32  fMaxSize;              // 0x94
@@ -177,33 +240,85 @@ typedef struct BallGlowState {
 LAYOUT_ASSERT(BallGlowState, 0xA8);
 
 extern BallGlowState* gpBallGlowState;
+// Code800BA940.c: the glows around each view's ball in speed golf.
+void BallGlow_Init(void);
+void BallGlow_Shutdown_Empty(void);
+void BallGlow_Update(int nPlayer);
+void BallGlow_Draw(int nPlayer);
 
-// Queues a glow at pPos (Code8009AA28.c); nothing when the queue is full.
-void fn_8009B260(f32* pPos, u32 uColorA, u32 uColorB, u8 n25, u8 n24, u8 n26, f32 f18, f32 f1C,
-                 f32 f20);
-
-// Code8009AA28.c: the sun flare's set-up, shut-down and per-view update.
-void SF_vInitModule(s32 nViews);
+// SunFlr.c: the sun flare's set-up, shut-down and per-view update.
+void SF_vInitModule(s32 iNumberOfViewports_p);
 void SF_vCloseModule(void);
-void SF_vUpdateSunFlare(s32 nView);
-void fn_8009B134(void);
+void SF_vDownloadZBufferData(void);
+void SF_vUpdateSunFlare(s32 iViewportID);
 
-// GoShaderObject_Glows_Gc.c: the glow list's shader object.
+// Queues a glow on the current list; does nothing when the list is full. The glow is a ring from
+// radius0, in colour rgba0 (alpha in the top byte, then blue, green, red), to radius1 in rgba1,
+// turned by roll radians about its centre. glowType picks its shape (TGlowShapeE); noZtest draws
+// it over everything; boZSorting is stored but never read.
+void ColGlow_AddGlowToCurrentListWithSortingInfo(f32* center, u32 rgba0, u32 rgba1, f32 radius0, f32 radius1,
+                                                 u32 glowType, f32 roll, u8 noZtest, u8 boZSorting);
+
+// GoTerrain.c: the sun of the course being played.
+void SF_vSetFlareType(s32 eFlareType_p);
+void SF_vSetSunPosition(f32* xSunPosition_p);
+void SF_vSetSunColor(f32* xSunColor_p);
+
+// SunFlr_Gc.c: the sun flare's GameCube part, for SunFlr.c.
+void SF_vPlatformInit(void);
+void SF_vPlatformClose(void);
+void SF_vPlatformVPInit(s32 iViewport_p, SF_SSunFlareViewportInfo* pViewportInfo);
+void SF_vPlatformVPClose(s32 iViewport_p, SF_SSunFlareViewportInfo* pViewportInfo);
+void SF_vCopyZBufferZone(s32 iViewport_p);
+void SF_vStoreZBufferZone(s32 iViewport_p);
+f32  SF_fComputeZBufferCoverage(s32 iViewport_p, SF_SSunFlareViewportInfo* spSunFlareViewportInfo);
+
+// GoShaderObject_Glows_Gc.c: SD_TYPE_GLOWS's hooks, and the glow list drawn through its shader
+// object.
+void GlowsRenderData_InitModule(void);
+void GlowsRenderData_CloseModule(void);
+void SD_vShaderObject_Glows_Dynamic_Init(GlowObject* pObj, const void* pDesc);
+void SD_vShaderObject_Glows_Dynamic_Close(GlowObject* pObj);
+void SD_vShaderObject_Glows_Dynamic_Render(GlowObject* pObj);
+void SD_vShaderObject_Glows_Dynamic_Refresh(GlowObject* pObj, GlowDrawDesc* pDesc);
 void ColGlow_InitModule(void);
 void ColGlow_CloseModule(void);
 void ColGlow_RenderAllGlowInCurrentList(void);
-void GlowsRenderData_InitModule(void);
-void GlowsRenderData_CloseModule(void);
-void fn_80098844(void);
-void fn_80098848(void);
-void fn_8009884C(u8* p0);
-void fn_80098884(u8* p0, u8* p1);
 
-// Code8009B340.c: the fading glow nodes.
+// Code8009B340.c: the fading glows, a list of rings that grow, fade out and are freed. Nothing in
+// the game adds one.
+
+// FadeGlow.uFlags: which side of the radius the glow fades away on, and whether it has faded out.
+#define FADEGLOW_INNER_RING 0x1         // towards fInnerRadius only
+#define FADEGLOW_BOTH_RINGS 0x2         // towards fInnerRadius, and as far again outwards
+#define FADEGLOW_FADED      0x80000000  // faded out: to be freed
+
+typedef struct FadeGlowAnchor {
+    u8   unk0[0x30];
+    f32  vPos[4];               // 0x30
+} FadeGlowAnchor;
+
+typedef struct FadeGlow {
+    struct FadeGlow* pNext;     // 0x00
+    f32  vPos[4];               // 0x04  the centre, when there is no pAnchor
+    u32  uFlags;                // 0x14  FADEGLOW_*
+    f32  fRadius;               // 0x18
+    f32  fInnerRadius;          // 0x1C  fRadius + fInnerOffset, at least 0
+    f32  fInnerOffset;          // 0x20
+    u32  uColor;                // 0x24  the alpha in the top byte follows fAlpha
+    f32  fAlpha;                // 0x28  0..1
+    f32  fAlphaSpeed;           // 0x2C  } how much fAlpha and fRadius change a second
+    f32  fRadiusSpeed;          // 0x30  }
+    FadeGlowAnchor* pAnchor;    // 0x34  what the glow is centred on, or NULL
+} FadeGlow;
+LAYOUT_ASSERT(FadeGlow, 0x38);
+
+extern FadeGlow* gpFadeGlowList;
+
 void FadeGlow_UpdateAll(f32 fTime);
-void FadeGlow_RenderAll(void);
-void FadeGlow_InitModule(void);
-void FadeGlow_CloseModule(void);
+void FadeGlow_DrawAll(void);
+void FadeGlow_Init(void);
+void FadeGlow_Shutdown(void);
 
 // GlowMgr.c: the glows' module hooks for gomainloop.c.
 void GLW_vInitModule(int iNumberOfViewports);
@@ -211,20 +326,5 @@ void GLW_vCloseModule(void);
 void GLW_vUpdateGlows(int iViewportID);
 void GLW_vRenderGlows(int iViewportID);
 void ColGlow_ResetCurrentList(void);    // empties the current glow list
-
-// Code800BA940.c
-void fn_800BA940(void);
-void fn_800BAA4C(void);
-void fn_800BAA50(int nPlayer);
-void fn_800BAB80(int nPlayer);
-
-// SunFlr_Gc.c
-void fn_8009A250(void);
-void fn_8009A340(void);
-void fn_8009A344(s32 nView, SunFlrView* pView);
-void fn_8009A3D0(s32 nView, SunFlrView* pView);
-void fn_8009A3F4(s32 nView);
-void fn_8009A704(s32 nView);
-f32  fn_8009A754(s32 nView, SunFlrView* pView);
 
 #endif

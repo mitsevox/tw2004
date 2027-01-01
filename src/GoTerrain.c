@@ -218,7 +218,7 @@ void Ter_vInitModule(void) {
 }
 
 // Shuts the terrain renderer down (gomainloop): frees the lists Ter_vInitModule allocated (not
-// xpGrassPatchList), the hole's data (fn_800075CC) and the course.
+// xpGrassPatchList), the hole's data (LLObj_DestroyModel) and the course.
 void Ter_vCloseModule(void) {
     Circular_MemFreeFunc(gTerRenderer.pPatchList);
     Circular_MemFreeFunc(gTerRenderer.pPostDrawTerrainList);
@@ -231,7 +231,7 @@ void Ter_vCloseModule(void) {
     Circular_MemFreeFunc(gTerRenderer.pPostDrawItemsList);
     Circular_MemFreeFunc(gTerRenderer.pObjectStateList);
     if (gTerRenderer.pCurrentHoleData != NULL) {
-        fn_800075CC(gTerRenderer.pCurrentHoleData);
+        LLObj_DestroyModel(gTerRenderer.pCurrentHoleData);
         gTerRenderer.pCurrentHoleData = NULL;
     }
     if (gTerRenderer.pCourse != NULL) {
@@ -265,8 +265,9 @@ static void Ter_EndRender(void) {
     RenderState_Flush();
 }
 
-// Sets the renderer up for the terrain, then hands rows 4 and 5 of lbl_80188E88 the frame count,
-// row 4 with four waves between 0 and 1 whose cycles are 1591.2 x (5.5 + i) / 1000 seconds.
+// Sets the renderer up for the terrain, then gives the two UV animation shader types the frame
+// count, SD_TYPE_PRELIT_RGBA_UV_ANIMATION with four waves between 0 and 1 whose cycles are
+// 1591.2 x (5.5 + i) / 1000 seconds.
 static void Ter_BeginRender(void) {
     TerWaveData wave;
     u32 nFrame;
@@ -282,7 +283,7 @@ static void Ter_BeginRender(void) {
     LF_vSetCurrentLightFogEnvironment(2);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
     for (i = 0; i < 4; i++) {
@@ -295,9 +296,9 @@ static void Ter_BeginRender(void) {
                         + 0.5f;
     }
     wave.nFrame = gSession.nFrameCount;
-    SD_SetShaderTypeParameters(4, &wave);
+    SD_SetShaderTypeParameters(SD_TYPE_PRELIT_RGBA_UV_ANIMATION, &wave);
     nFrame = gSession.nFrameCount;
-    SD_SetShaderTypeParameters(5, &nFrame);
+    SD_SetShaderTypeParameters(SD_TYPE_PRELIT_UV_ANIMATION, &nFrame);
 }
 
 // fake match: these two stand in for code the original linker stripped. The file's pool has
@@ -374,7 +375,7 @@ static void Ter_RenderView(void* pHoleData, int nView) {
     Ter_DrawObjects();
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_Flush();
 }
 
@@ -1016,7 +1017,7 @@ static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnuse
         if (GM_IsSpeedGolfMode()) return;
     }
     if (pDraw->pObject->pParts != NULL) {
-        pDraw->eShaderObjectType = pDraw->pObject->pParts->n0;
+        pDraw->eShaderObjectType = pDraw->pObject->pParts->eType;
     }
     (*pCount)++;
 }
@@ -1046,7 +1047,7 @@ static void Ter_DrawPatchPass(int nRenderPass) {
             Ter_SetZWrite(0);
         }
         RenderState_Flush();
-        RenderState_SetDrawFlags(0x70);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 1);
         for (nList = 0; nList <= 2; nList++) {
             if (nRenderPass != 2) {
@@ -1122,8 +1123,8 @@ static void Ter_DrawFarClipPatches(void) {
     }
     if (bAny) {
         Ter_SetZWrite(0);
-        pLens = ((Camera*)*gppCurrentRenderCtx)->unk10;
-        fAC = CA_fGetCameraFarZ((u8*)pLens);
+        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        fAC = CA_fGetCameraFarZ(pLens);
         Camera_SetLensFarClip((u8*)pLens, 25.0f + fAC);
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateCurrentRenderCtxTransformationMatrices();
@@ -1132,7 +1133,7 @@ static void Ter_DrawFarClipPatches(void) {
         RenderState_SetCameraMatrices();
         Camera_SetLensFarClip((u8*)pLens, fAC);
         RenderState_Flush();
-        RenderState_SetDrawFlags(0x70);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
             if (gTerRenderer.pSortedPatchList[0][3][(u32)nClip] != NULL) {
                 switch (nClip) {
@@ -1190,7 +1191,7 @@ void Ter_DrawPostDrawPatches(void) {
     int nPassBit;
 
     Ter_BeginRender();
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     for (i = 0; i < gTerRenderer.iTotalPostDrawTerrainPatches; i++) {
         switch (gTerRenderer.pPostDrawTerrainList[i].eClipMethod) {
         case DC_CLIP_IN_VIEW:
@@ -1286,11 +1287,11 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
     bFirst = *pbFirst;
     if (bFirst == 0 && fFar > 0.0f && b2 == 0) {
         *pbFirst = 1;
-        RenderState_SetDrawFlags(0x70);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_Flush();
     } else if ((fFar <= 0.0f || b2 != 0) && bFirst != 0) {
         *pbFirst = 0;
-        RenderState_SetDrawFlags(0x50);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
         RenderState_Flush();
     }
     uFlags2 = Ter_GetMeshFlags(pGround, 2);
@@ -1311,7 +1312,7 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
         RenderState_Flush();
     }
     if ((uFlags2 & 0x10) && b2 == 0) {
-        if (pMesh->n20 != 0) {
+        if (pMesh->pList != 0) {
             Ter_AddObjectDraw(&gTerRenderer.pDeferredItemsList[gTerRenderer.iDeferredItems],
                         &gTerRenderer.iDeferredItems, 50, pMesh, 1.0f, bLake ? fBias : 0.0f, 0.0f, 0x289,
                         eClipMethod, fFar > 0.0f, 0);
@@ -1319,7 +1320,7 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
         pMesh = Ter_GetMeshNext(pMesh);
     }
     if (uFlags2 & 0x20) {
-        if (pMesh->n20 != 0) {
+        if (pMesh->pList != 0) {
             Ter_AddObjectDraw(&gTerRenderer.pDeferredItemsList[gTerRenderer.iDeferredItems],
                         &gTerRenderer.iDeferredItems, 50, pMesh, 1.0f, bLake ? fBias : 0.0f, 0.0f, 0x289,
                         eClipMethod, fFar > 0.0f, 0);
@@ -1327,7 +1328,7 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
         pMesh = Ter_GetMeshNext(pMesh);
     }
     if (gSession.nSplitScreen == 0 && (uFlags2 & 0x40) && b2 == 0) {
-        if (fNear < 60.0f * gTerRenderer.fFOVScale && pMesh->n20 != 0) {
+        if (fNear < 60.0f * gTerRenderer.fFOVScale && pMesh->pList != 0) {
             LLMath_IdentifyMat(mRaise);
             mRaise[3][1] = 0.005f;
             RC_vSetCurrentRenderCtxTransformationMatrix(mRaise);
@@ -1350,13 +1351,15 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
 
 // Sets the draw flags for a course object: of 0x10 and 0x20 the ones in uFlags, and always 0x40.
 static inline void Ter_FlagBits(u32 uFlags) {
-    RenderState_SetDrawFlags(((uFlags & 0x10) ? 0x10 : 0) | ((uFlags & 0x20) ? 0x20 : 0) | 0x40);
+    RenderState_SetDrawFlags(((uFlags & 0x10) ? DS_DRAW_TEXTURED : 0)
+                             | ((uFlags & 0x20) ? DS_DRAW_FOG : 0) | DS_DRAW_BLENDED);
 }
 
 // Draws nCount objects of a draw list, switching the renderer state only when it changes from one
 // object to the next: the clip method, the mipmap bias, and the flags (0x40, fog 0x20, and 0x10 for
 // shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has bit
-// 0x1 hand their fInterpValue to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without
+// 0x1 hand their fInterpValue to SD_SetShaderTypeParameters, for
+// SD_TYPE_PRELIT_TEXTURED_MORPH or SD_TYPE_PRELIT_NON_TEXTURED_MORPH; without
 // bit 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not
 // at all from the squared distance fTreeDampingDistance on). The filters are not read.
 static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
@@ -1400,7 +1403,8 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
             bDirty = 1;
         }
         bNewBit5 = (gTerRenderer.pObjectStateList[iObject].aFlags[1] >> 5) & 1;
-        bNewShaded = pDraw->eShaderObjectType != 1 && pDraw->eShaderObjectType != 3;
+        bNewShaded = pDraw->eShaderObjectType != SD_TYPE_PRELIT_NON_TEXTURED &&
+                     pDraw->eShaderObjectType != SD_TYPE_PRELIT_NON_TEXTURED_MORPH;
         if (pDraw->bSetsPrimField == 0
             && (bUseFog != pDraw->bUseFog || bBit5 != bNewBit5 || bShaded != bNewShaded || bForce)) {
             bUseFog = pDraw->bUseFog;
@@ -1428,12 +1432,12 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
                 RenderState_Flush();
                 bDirty = 0;
             }
-            if (pDraw->eShaderObjectType == 2) {
+            if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_TEXTURED_MORPH) {
                 fWave2 = fDamp * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
-                SD_SetShaderTypeParameters(2, &fWave2);
-            } else if (pDraw->eShaderObjectType == 3) {
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_TEXTURED_MORPH, &fWave2);
+            } else if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_NON_TEXTURED_MORPH) {
                 fWave3 = fDamp * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
-                SD_SetShaderTypeParameters(3, &fWave3);
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_NON_TEXTURED_MORPH, &fWave3);
             }
         } else if ((gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_ANIMATED)
                    && (gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_POSES)) {
@@ -1441,12 +1445,12 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
                 RenderState_Flush();
                 bDirty = 0;
             }
-            if (pDraw->eShaderObjectType == 2) {
+            if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_TEXTURED_MORPH) {
                 fWave2 = gTerRenderer.pObjectStateList[iObject].fInterpValue;
-                SD_SetShaderTypeParameters(2, &fWave2);
-            } else if (pDraw->eShaderObjectType == 3) {
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_TEXTURED_MORPH, &fWave2);
+            } else if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_NON_TEXTURED_MORPH) {
                 fWave3 = gTerRenderer.pObjectStateList[iObject].fInterpValue;
-                SD_SetShaderTypeParameters(3, &fWave3);
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_NON_TEXTURED_MORPH, &fWave3);
             }
         } else if (bDirty) {
             RenderState_Flush();
@@ -1487,8 +1491,9 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
     if (fAlpha != gTerLastObjectAlpha || (s8)bZWrite != gTerLastZWrite || bForce) {
         if (1.0f == fAlpha) {
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, nRef);
-            RenderState_ChangeDrawFlags(0x40, ((uFlags & 0x40) ? 0x40 : 0)
-                                  | (((uFlags & 0x10) ? 0x10 : 0) | ((uFlags & 0x20) ? 0x20 : 0)));
+            RenderState_ChangeDrawFlags(DS_DRAW_BLENDED, ((uFlags & 0x40) ? DS_DRAW_BLENDED : 0)
+                                  | (((uFlags & 0x10) ? DS_DRAW_TEXTURED : 0)
+                                     | ((uFlags & 0x20) ? DS_DRAW_FOG : 0)));
             Ter_SetZWrite(bZWrite);
             RenderState_SetConstantAlphaOn(0);
             RenderState_SetBlendFactors(4, 5);
@@ -1851,7 +1856,7 @@ void Ter_AnimateObjects(void) {
 
 // Draws object list nList of the hole data (0 before the patches, 2 after them) when its switch is
 // on, as panorama items: each object that is not off screen, except (list 0) objects 0-1 or 2-3 by
-// lbl_802811F0's flag 0x2, (list 2) the last gTerPanoramaList2HiddenCount, and in split screen
+// whether it is raining, (list 2) the last gTerPanoramaList2HiddenCount, and in split screen
 // those with flag 8.
 static void Ter_DrawPanoramaList(void* pHoleData, u32 nList) {
     UObjMesh* pRoot;
@@ -1943,10 +1948,10 @@ static void Ter_LODLoadCallback(TStreamData* pObject) {
 }
 
 // The 'ter ' chunk arrived: keeps it (pCurrentHoleDataStreamData) and its hole data
-// (pCurrentHoleData, from fn_800073B4) for drawing.
+// (pCurrentHoleData, from LLObj_CreateModel) for drawing.
 static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
     gTerRenderer.pCurrentHoleDataStreamData = pObject;
-    gTerRenderer.pCurrentHoleData = fn_800073B4(pObject->pData, 0);
+    gTerRenderer.pCurrentHoleData = LLObj_CreateModel(pObject->pData, 0);
 }
 
 // The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_TeeLoadCallback and
@@ -2060,7 +2065,7 @@ static void Ter_SetCourseMipmapBias(int n) {
 void Ter_UnloadHole(void) {
     Ter_StopCrowdAnimation(1);
     if (gTerRenderer.pCurrentHoleData != NULL) {
-        fn_800075CC(gTerRenderer.pCurrentHoleData);
+        LLObj_DestroyModel(gTerRenderer.pCurrentHoleData);
         gTerRenderer.pCurrentHoleData = NULL;
         Circular_MemFreeFunc(gTerRenderer.pCurrentHoleDataStreamData);
     }
@@ -2189,7 +2194,7 @@ void Ter_RenderGrass(void) {
     RenderState_SetCameraMatrices();
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_Flush();
     gTerRenderer.xCameraReferencePos[0] = pLens->mViewToWorld[3][0];
     gTerRenderer.xCameraReferencePos[1] = pLens->mViewToWorld[3][1];
@@ -2235,7 +2240,7 @@ static void Ter_DrawGrassPatches(int nRenderPass) {
     s32 nClip;
 
     RenderState_Flush();
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     for (nPass = 0, nPassBit = 1; nPass < 1; nPass++, nPassBit <<= 1) {
         for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
             switch (nClip) {
@@ -2279,7 +2284,7 @@ static void Ter_DrawGrassPatchesPass3(void) {
 
     Ter_SetZWrite(0);
     RenderState_Flush();
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
         switch (nClip) {
         case DC_CLIP_IN_VIEW:
@@ -2372,62 +2377,61 @@ f32 Math_Floor(f32 x) {
 // instead of the vertex colour's.
 void RenderState_SetConstantAlphaOn(u8 b) {
     gRenderState.bConstantAlpha = b;
-    gRenderState.uChanged |= 0x80;
+    gRenderState.uChanged |= DS_CHANGED_CONSTANT_ALPHA;
 }
 
 // Sets the fog's end distance, applied with the next RenderState_Apply.
 void RenderState_SetFogEnd(f32 f) {
     gRenderState.fFogEnd = f;
-    gRenderState.uChanged |= 0x8;
+    gRenderState.uChanged |= DS_CHANGED_FOG;
 }
 
 // Sets the fog's start distance, applied with the next RenderState_Apply.
 void RenderState_SetFogStart(f32 f) {
     gRenderState.fFogStart = f;
-    gRenderState.uChanged |= 0x8;
+    gRenderState.uChanged |= DS_CHANGED_FOG;
 }
 
 // Sets the fog colour (0..255 each; its alpha is always 0x80), applied with the next
 // RenderState_Apply.
 void RenderState_SetFogColour(u8 r, u8 g, u8 b) {
-    gRenderState.c30.r = r;
-    gRenderState.c30.g = g;
-    gRenderState.c30.b = b;
-    gRenderState.c30.a = 0x80;
-    gRenderState.uChanged |= 0x8;
+    gRenderState.fogColor.r = r;
+    gRenderState.fogColor.g = g;
+    gRenderState.fogColor.b = b;
+    gRenderState.fogColor.a = 0x80;
+    gRenderState.uChanged |= DS_CHANGED_FOG;
 }
 
 // Sets the blend source and destination factors, applied with the next RenderState_Apply.
 void RenderState_SetBlendFactors(int a, int b) {
     gRenderState.nBlendSrc = a;
     gRenderState.nBlendDst = b;
-    gRenderState.uChanged |= 0x10;
+    gRenderState.uChanged |= DS_CHANGED_BLEND;
 }
 
 // Sets the GX clip mode, applied with the next RenderState_Apply.
 void RenderState_SetClipMode(int a) {
     gRenderState.nClipMode = a;
-    gRenderState.uChanged |= 0x400;
+    gRenderState.uChanged |= DS_CHANGED_CLIP_MODE;
 }
 
 // The constant alpha, 0..255, used while RenderState_SetConstantAlphaOn is on.
 void RenderState_SetConstantAlpha(u8 b) {
     gRenderState.nConstantAlpha = b;
-    gRenderState.uChanged |= 0x80;
+    gRenderState.uChanged |= DS_CHANGED_CONSTANT_ALPHA;
 }
 
-// Clears the draw flags uClear, then sets uSet (uDrawFlags: 0x10 textured, 0x20 fog, 0x40 blended),
+// Clears the draw flags uClear, then sets uSet (DS_DRAW_*),
 // applied with the next RenderState_Apply.
 static void RenderState_ChangeDrawFlags(u32 uClear, u32 uSet) {
     gRenderState.uDrawFlags &= ~uClear;
     gRenderState.uDrawFlags |= uSet;
-    gRenderState.uChanged |= 0x20;
+    gRenderState.uChanged |= DS_CHANGED_DRAW_FLAGS;
 }
 
-// Hands pData to shader type nRow's SetParameters hook (ModuleHooks.pfn8 of lbl_80188E88; row 17 is
-// the grass).
-void SD_SetShaderTypeParameters(int nRow, void* pData) {
-    lbl_80188E88[nRow].pfn8(pData);
+// Hands shader type nType (SD_EShaderObjectType) what its next objects are drawn with.
+void SD_SetShaderTypeParameters(int nType, void* pData) {
+    gSDShaderObjectInterfaces[nType].pfnSetParameters(pData);
 }
 
 // Where n frames falls in a cycle of fPeriod seconds, in seconds.
@@ -2458,7 +2462,7 @@ void RC_vUpdateCurrentRenderCtxTransformationMatrices(void) {
 // Works out the current render camera's screen values and projection again
 // (RC_vUpdateRenderCtxScreenMatricesAndInfo).
 void RC_UpdateCurrentScreenMatrices(void) {
-    RC_vUpdateRenderCtxScreen(*gppCurrentRenderCtx);
+    RC_UpdateRenderCtxScreen(*gppCurrentRenderCtx);
 }
 
 // Updates the fog for this frame: blends the fog colour for the camera's heading
@@ -2552,9 +2556,9 @@ void Camera_SetLensFarClip(u8* p, f32 v) {
     *(f32*)(p + 0xAC) = v;
 }
 
-// The next mesh after pNode among its parent's children (p14).
+// The next mesh after pNode among its parent's children (pNext).
 static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode) {
-    return pNode->p14;
+    return pNode->pNext;
 }
 
 // The node's bounding sphere: centre (vCenter), then radius (fRadius).
@@ -2606,33 +2610,32 @@ static f32 Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh) {
     return pMesh->pInfo->fMipmapBiasScale;
 }
 
-// The mesh drawn for a patch's ground (pC): Ter_BuildGrassPatchList tests its flags and bounds for
+// The mesh drawn for a patch's ground (pParent): Ter_BuildGrassPatchList tests its flags and bounds for
 // the grass list.
 static UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround) {
-    return pGround->pC;
+    return pGround->pParent;
 }
 
-// Whether the hole's weather has flag 0x2 (lbl_802811F0, rolled per course by fn_8006F650):
-// GameAudio.c plays the rain sound on it, Replay.c records it as weather 3, the caddie's weather
-// tip fires, and Ter_DrawPanoramaList leaves out panorama list 0's first two meshes.
+// Whether the hole's weather is rain (weather.c): GameAudio.c plays the rain sound on it, Replay.c
+// records it, the caddie's weather tip fires, and Ter_DrawPanoramaList leaves out panorama list 0's
+// first two meshes.
 u8 Weather_IsRaining(void) {
-    return lbl_802811F0->uFlags & 2;
+    return gpWeatherMgr->uFlags & WEATHER_RAIN;
 }
 
-// Sets the sun flare's type (lbl_802813B8->n1930; SF_vInitModule sets 1, a course's glow data
-// 0..3).
-void SF_vSetFlareType(s32 v) {
-    lbl_802813B8->n1930 = v;
+// Sets the sun flare's type: 1 until a course is loaded, then the course's (0 to 3).
+void SF_vSetFlareType(s32 eFlareType_p) {
+    gpSunFlareMgr->nFlareType = eFlareType_p;
 }
 
-// Sets the sun's position for the flare (lbl_802813B8->v4; SF_vInitModule sets (0, 150, -400)).
-void SF_vSetSunPosition(f32* p0) {
-    LLMath_CopyVec(p0, lbl_802813B8->v4);
+// Sets the sun's position in the world for the flare.
+void SF_vSetSunPosition(f32* xSunPosition_p) {
+    LLMath_CopyVec(xSunPosition_p, gpSunFlareMgr->vSunPosition);
 }
 
-// Sets the sun's colour for the flare (lbl_802813B8->v14; SF_vInitModule sets 0.8, 0.8, 0.4).
-void SF_vSetSunColor(f32* p0) {
-    LLMath_CopyVec(p0, lbl_802813B8->v14);
+// Sets the sun's colour for the flare (red, green, blue, 0..1).
+void SF_vSetSunColor(f32* xSunColor_p) {
+    LLMath_CopyVec(xSunColor_p, gpSunFlareMgr->vSunColor);
 }
 
 // Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):

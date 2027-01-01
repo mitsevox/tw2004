@@ -798,15 +798,15 @@ static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 27: whether the post-shot camera is done with player pArgs[0] (1; always for players 5
-// and up): 1 when he is not in a reaction animation (nCurState not 9, 11 or 12), or when the
-// camera's script has ended (GolfCamera_IsPostShotCamDone) and either it is not tracking him
-// (GolfCamera_IsCameraTrackingPlayer) or his animation is paused or has less than the camera
-// tuning's fFadeTime left.
+// and up): 1 when he is not in a reaction animation (CHARANIM_REACTION, CHARANIM_TAP_IN
+// or CHARANIM_REMOVE_BALL), or when the camera's script has ended (GolfCamera_IsPostShotCamDone) and
+// either it is not tracking him (GolfCamera_IsCameraTrackingPlayer) or his animation is paused or has
+// less than the camera tuning's fFadeTime left.
 static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     u8 bPostShotCamDone;
     u8 bCamTrackingPlayer;
     u8 bAnimPaused;             // the golfer's uFlags bit 0
-    u8 bNotReactionAnim;        // the golfer's nCurState is not 9, 11 or 12
+    u8 bNotReactionAnim;        // he is in none of message 27's reaction animations
     u8 bAnimAlmostDone;         // his animation has less than the camera tuning's fFadeTime left
 
     if (pArgs[0].i >= 5) {
@@ -818,9 +818,9 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     bCamTrackingPlayer = GolfCamera_IsCameraTrackingPlayer(
             ViewController_GetCameraControl(gPlayers[pArgs[0].i].nView[0]));
     bAnimPaused = fn_80062C1C(gPlayers[pArgs[0].i].pChar);
-    bNotReactionAnim = gPlayers[pArgs[0].i].pChar->nCurState != 9 &&
-                       gPlayers[pArgs[0].i].pChar->nCurState != 11 &&
-                       gPlayers[pArgs[0].i].pChar->nCurState != 12;
+    bNotReactionAnim = gPlayers[pArgs[0].i].pChar->nCurState != CHARANIM_REACTION &&
+                       gPlayers[pArgs[0].i].pChar->nCurState != CHARANIM_TAP_IN &&
+                       gPlayers[pArgs[0].i].pChar->nCurState != CHARANIM_REMOVE_BALL;
     bAnimAlmostDone = fn_80062C28(gPlayers[pArgs[0].i].pChar) < gpCamTuning->fFadeTime;
     if ((bPostShotCamDone && (!bCamTrackingPlayer || bAnimPaused || bAnimAlmostDone)) || bNotReactionAnim) {
         pResult->i = 1;
@@ -2353,7 +2353,7 @@ static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Command 149: ends the main loop: gSession.nExitMode 2, which GO_bMainLoopDone (gomainloop.c) checks
+// Command 149: ends the main loop: gSession.nExitMode 2, which GO_vSwitchGameMode (gomainloop.c) checks
 // each frame.
 static void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = 2;
@@ -2554,8 +2554,9 @@ static void GM_vAddRemoveClub(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 180: asks for the other disc and loads the hole again: player 0's view runs camera script
 // 3 (CameraController_HoldFadeColor, zero vector), the golfer waits (GS_WAIT), the other disc is
-// asked for and waited on (fn_801102AC), the characters' texture files are reopened, a hole load is requested
-// (HoleLoader_QueueNextHole) and the view's camera script goes back to 0. The result is always 0.
+// asked for and waited on (DiscCheck_RequestOtherDisc), the characters' texture files are reopened,
+// a hole load is requested (HoleLoader_QueueNextHole) and the view's camera script goes back to 0.
+// The result is always 0.
 static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
     View* pView = ViewController_GetCameraControl(gPlayers[0].nView[0]);
     f32 vZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -2564,7 +2565,7 @@ static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
     if (pResult->i == 0) {
         CameraController_HoldFadeColor(pView, vZero);
         GOLFERSTATE_Set(GS_WAIT, 0);
-        fn_801102AC();
+        DiscCheck_RequestOtherDisc();
         Character_ReopenTextureFiles();
         HoleLoader_QueueNextHole();
         pView->script.nFade = CAMFADE_NONE;
@@ -2573,44 +2574,45 @@ static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 179: the disc drive's state for the disc-swap screen: motor stopped 0 (disc 2 in the
 // drive) or 1 (disc 1), wrong disc 2 (disc 2) or 3 (disc 1), busy 4, anything else 5; 100 once the
-// disc change has finished (fn_80110450).
+// disc change has finished (DiscCheck_IsChangeDone).
 static void IG_vGetDiscDriveStatus(MsgArg* pArgs, MsgArg* pResult) {
     switch (DVDGetDriveStatus()) {
-    case 7:
-        if (fn_8011027C() != 0) {
+    case DVD_STATE_MOTOR_STOPPED:
+        if (DiscCheck_IsSecondDisc() != 0) {
             pResult->i = 0;
         } else {
             pResult->i = 1;
         }
         break;
-    case 6:
-        if (fn_8011027C() != 0) {
+    case DVD_STATE_WRONG_DISK:
+        if (DiscCheck_IsSecondDisc() != 0) {
             pResult->i = 2;
         } else {
             pResult->i = 3;
         }
         break;
-    case 1:
+    case DVD_STATE_BUSY:
         pResult->i = 4;
         break;
     default:
         pResult->i = 5;
         break;
     }
-    if (fn_80110450() != 0) {
+    if (DiscCheck_IsChangeDone() != 0) {
         pResult->i = 100;
     }
 }
 
 // Command 181: does what command 8 does (GM_vClosePauseMenu: the pause menu closes; the lesson restarts,
 // or while fading to black the hole load request is dropped), then answers whether the current
-// hole's file is on the disc in the drive (fn_80110180 with fn_80110178's hole check on); if it is
-// not, the hole load request is dropped (HoleLoader_ResetQueueNextHole).
+// hole's file is on the disc in the drive (DiscCheck_IsCourseOnDisc with
+// DiscCheck_SetCheckHoleFile's hole check on); if it is not, the hole load request is dropped
+// (HoleLoader_ResetQueueNextHole).
 static void IG_vCloseMenuCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     GM_vClosePauseMenu(NULL, NULL);
-    fn_80110178(1);
-    pResult->i = fn_80110180();
-    fn_80110178(0);
+    DiscCheck_SetCheckHoleFile(1);
+    pResult->i = DiscCheck_IsCourseOnDisc();
+    DiscCheck_SetCheckHoleFile(0);
     if (pResult->i == 0) {
         HoleLoader_ResetQueueNextHole();
     }
@@ -2619,15 +2621,16 @@ static void IG_vCloseMenuCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
 // Command 197: does what command 113 does (GM_vPauseMenuClosed: the sounds resume, the pause menu closes,
 // the lesson restarts unless fading to black), drops the hole load request unless a Play Now
 // challenge is running (HoleLoader_ResetQueueNextHole), then answers whether the current hole's
-// file is on the disc in the drive (fn_80110180 with fn_80110178's hole check on).
+// file is on the disc in the drive (DiscCheck_IsCourseOnDisc with DiscCheck_SetCheckHoleFile's hole
+// check on).
 static void IG_vResumeCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     GM_vPauseMenuClosed(NULL, NULL);
     if (!PlayNow_IsChallengeRunning()) {
         HoleLoader_ResetQueueNextHole();
     }
-    fn_80110178(1);
-    pResult->i = fn_80110180();
-    fn_80110178(0);
+    DiscCheck_SetCheckHoleFile(1);
+    pResult->i = DiscCheck_IsCourseOnDisc();
+    DiscCheck_SetCheckHoleFile(0);
 }
 
 // Command 183: does nothing (empty).

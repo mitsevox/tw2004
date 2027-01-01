@@ -23,8 +23,8 @@ static f32 GoCamCont_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Sets a view's camera controller up: no camera mode (25), no camera sequences or shots, the
-// script's clocks, fade, flags, positions and shake cleared, vViewScale 1, the script's
+// Sets a view's camera controller up: no camera mode (CAMMODE_STILL), no camera sequences or shots,
+// the script's clocks, fade, flags, positions and shake cleared, vViewScale 1, the script's
 // vLastBallPos (0, 0, 0, 1), and the script's recording shot pRecordShot pointed at the view's own
 // customShot.
 void CameraController_InitOneCamera(View* pView) {
@@ -39,7 +39,7 @@ void CameraController_InitOneCamera(View* pView) {
     pView->vViewScale[0] = 1.0f;
     pView->vViewScale[1] = 1.0f;
     pView->vViewScale[2] = 1.0f;
-    pView->nCurCamera = 25;
+    pView->nCurCamera = CAMMODE_STILL;
     pView->script.fCamTime = 0.0f;
     pView->script.fScriptTime = 0.0f;
     pView->script.fFadeTime = 0.0f;
@@ -156,7 +156,7 @@ void CameraController_Idle(View* pView, int nPlayer) {
     case 18:
         GolfCamera_ProcessTutorialWaitCamera(pView, nPlayer);
         break;
-    case 23:
+    case CAMMODE_FRONT_END:
         GolfCamera_ProcessFECamera(pView, nPlayer);
         break;
     case 24:
@@ -174,7 +174,7 @@ void CameraController_Idle(View* pView, int nPlayer) {
     case 22:
         GolfCamera_ProcessShutterCamera(pView, nPlayer);
         break;
-    case 25:
+    case CAMMODE_STILL:
         nMove = pView->script.nFade;
         if (gSession.nPaused == 0) {
             // One frame a call at the 59.94 rate, not gSession.fFrameTime.
@@ -215,9 +215,9 @@ void CameraController_Idle(View* pView, int nPlayer) {
     }
 }
 
-// Switches the view to camera mode nCamera (0..24, the golf cameras of GoGolfCam.c) for the player:
-// nothing when it is already in that mode; otherwise the mode's init runs with nView as the current
-// view, and the depth-of-field layer nPlayer is turned off (fn_80045824).
+// Switches the view to camera mode nCamera (CameraMode_t) for the player: nothing when it is
+// already in that mode; otherwise the mode's init runs with nView as the current view, and the
+// depth-of-field layer nPlayer is turned off (fn_80045824).
 void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int nView) {
     int nPrevView;
 
@@ -286,7 +286,7 @@ void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int n
     case 18:
         GolfCamera_InitTutorialWaitCamera(pView, nPlayer);
         break;
-    case 23:
+    case CAMMODE_FRONT_END:
         GolfCamera_InitFECamera(pView, nPlayer);
         break;
     case 24:
@@ -725,7 +725,7 @@ u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32*
     u8 bInFront = 1;
 
     pPos[3] = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)pCamera)->mDC, (Vec4*)pPos, (Vec4*)v);
+    LLMath_mat44fltMultiply(((Camera*)pCamera)->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
     if (v[3] >= 0.0f) {
         bInFront = 0;
     }

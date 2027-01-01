@@ -1,4 +1,4 @@
-// GoShaderObject_PrelitTextured_Gc.c: the hooks of row 0 of the shader-object table, a prelit,
+// GoShaderObject_PrelitTextured_Gc.c: the dynamic hooks of SD_TYPE_PRELIT_TEXTURED, a prelit,
 // textured mesh (the club trail, the shadows, the ball marker, the ball effects) that its owner
 // refills every frame and that is drawn through a dynamic rendering buffer (engine.h's
 // DynRenderBuffer).

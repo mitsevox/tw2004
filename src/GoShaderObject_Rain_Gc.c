@@ -1,5 +1,5 @@
-// GoShaderObject_Rain_Gc.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): the
-// rain shader object: falling streaks drawn around the camera and splashes on the ground.
+// GoShaderObject_Rain_Gc.c: the rain shader object: falling streaks around the camera and
+// splashes on the ground.
 
 #include "game_types.h"
 #include "engine.h"
@@ -11,64 +11,53 @@
 #include "unsorted/cull.h"
 #include "core/startup.h"
 
-void fn_80012520(u32 ePrim, u32 eFormat, u16 nVerts);  // LLFont.c: GXBegin
-void fn_800124A8(void);                                // LLFont.c: end the primitive
-void fn_800B58B4(s32 p0);
-void fn_800B58C0(f32 farg0, f32 farg1, f32 farg2);
-void fn_800B58D4(f32 farg0, f32 farg1);
-void fn_800B58E4(s32 p0, s32 p1, s32 p2, s32 p3);
-void fn_800B58FC(f32* pA, f32* pOut);
+static SD_SRainBufferManager gRainBufferMgr;
+static SD_SRainBufferManager* gpRainBufferMgr = &gRainBufferMgr;
 
-void fn_800B4B5C(void);
-void fn_800B4BB0(void);
-void fn_800B4BB4(void);
-void fn_800B4BB8(void);
-void fn_800B4BD8(void);
-void fn_800B4BFC(void);
-void fn_800B4C00(RainList* pList, int nDrops);
-void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength);
-void fn_800B4F24(RainObject* pRain);
-void fn_800B4FA4(RainObject* pRain);
+static void Rain_CreateDropList(RainDropList* pDropList, int nDrops);
+static void Rain_GXColor1x8(u8 nIndex);
+static void Rain_GXPosition3f32(f32 x, f32 y, f32 z);
+static void Rain_GXTexCoord2f32(f32 s, f32 t);
+static void Rain_GXColor4u8(u8 r, u8 g, u8 b, u8 a);
+static void Rain_LLMathNegate(const f32* src, f32* dest);
 
-RainState lbl_801F6320;
-RainState* lbl_802814B8 = &lbl_801F6320;
-
-void fn_800B4B5C(void) {
-    lbl_802814B8->n0 = 0;
-    lbl_802814B8->n4 = 0;
-    lbl_802814B8->f8 = Math_Sqrtf(3075.0f);
-    lbl_802814B8->pBank = NULL;
-    lbl_802814B8->pTex = NULL;
+void SD_vShaderObject_Rain_Type_Init(void) {
+    gpRainBufferMgr->nView = 0;
+    gpRainBufferMgr->nFrame = 0;
+    gpRainBufferMgr->fZoneRadius = Math_Sqrtf(RAIN_ZONE_WIDTH * RAIN_ZONE_WIDTH +
+                                              RAIN_ZONE_HEIGHT * RAIN_ZONE_HEIGHT +
+                                              RAIN_ZONE_WIDTH * RAIN_ZONE_WIDTH);
+    gpRainBufferMgr->pSplashBank = NULL;
+    gpRainBufferMgr->pSplashTex = NULL;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 0.0
-// right after fn_800B4B5C's 3075.0, before fn_800B4C00's constants; its body is unknown, this
-// one only reproduces the order.
+// fake match: stands in for a function the linker stripped, whose only trace is its 0.0 among the
+// file's constants.
 static f32 GoShaderObject_Rain_Gc_StrippedFn(void) {
     return 0.0f;
 }
 
-void fn_800B4BB0(void) {
+void SD_vShaderObject_Rain_Type_Close(void) {
 }
 
-void fn_800B4BB4(void) {
+void SD_vShaderObject_Rain_Type_BeginFrame(void) {
 }
 
-void fn_800B4BB8(void) {
-    lbl_802814B8->n0 = 0;
-    lbl_802814B8->n4 = 1 - lbl_802814B8->n4;
+void SD_vShaderObject_Rain_Type_EndFrame(void) {
+    gpRainBufferMgr->nView = 0;
+    gpRainBufferMgr->nFrame = 1 - gpRainBufferMgr->nFrame;
 }
 
-void fn_800B4BD8(void) {
-    lbl_802814B8->n0 = (lbl_802814B8->n0 + 1) % 2;
+void SD_vShaderObject_Rain_Type_BeginView(void) {
+    gpRainBufferMgr->nView = (gpRainBufferMgr->nView + 1) % 2;
 }
 
-void fn_800B4BFC(void) {
+void SD_vShaderObject_Rain_Type_EndView(void) {
 }
 
-// Build the display list of nDrops raindrops: each a line from a random point in a 35 x 25 x 35
-// box to 0.2 to 0.3 below it, coloured from palette entries 0 and 1.
-void fn_800B4C00(RainList* pList, int nDrops) {
+// Build a zone's display list of nDrops streaks: each a line from a random point in the zone to 0.2
+// to 0.3 below it, colored from the zone's two colors.
+static void Rain_CreateDropList(RainDropList* pDropList, int nDrops) {
     u32 uSize;
     void* pBuf;
     f32 fX;
@@ -77,155 +66,153 @@ void fn_800B4C00(RainList* pList, int nDrops) {
     int i;
 
     uSize = ((nDrops * 32 + 31) & ~31) + 0x400;
-    pBuf = Circular_MemAllocFunc(uSize, MEMTYPE_HIGH, 0x20, "GoShaderObject_Rain_Gc.c", 218);
+    pBuf = Circular_MemAllocFunc(uSize, MEMTYPE_HIGH, 32, "GoShaderObject_Rain_Gc.c", 218);
     DCInvalidateRange(pBuf, uSize);
     GXBeginDisplayList(pBuf, uSize);
     GXResetWriteGatherPipe();
     GXClearVtxDesc();
-    GXSetVtxDesc(GX_VA_POS, 1); // position, direct
-    GXSetVtxDesc(11, 2);        // colour 0, an 8-bit index
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_CLR0, GX_INDEX8);
     GXInvalidateVtxCache();
-    fn_80012520(0xA8, 4, nDrops * 2);   // lines
+    GxUtil_Begin(GX_LINES, GX_VTXFMT4, nDrops * 2);
     for (i = 0; i < nDrops; i++) {
-        fX = 35.0f * Misc_RandFuncf(RANDOM_PRESENTATION) - 17.5f;
-        fY = 25.0f * Misc_RandFuncf(RANDOM_PRESENTATION) - 12.5f;
-        fZ = 35.0f * Misc_RandFuncf(RANDOM_PRESENTATION) - 17.5f;
-        fn_800B58C0(fX, fY, fZ);
-        fn_800B58B4(0);
-        fn_800B58C0(fX, (fY - 0.2f) - 0.1f * Misc_RandFuncf(RANDOM_PRESENTATION), fZ);
-        fn_800B58B4(1);
+        fX = RAIN_ZONE_WIDTH * Misc_RandFuncf(RANDOM_PRESENTATION) - RAIN_ZONE_WIDTH / 2.0f;
+        fY = RAIN_ZONE_HEIGHT * Misc_RandFuncf(RANDOM_PRESENTATION) - RAIN_ZONE_HEIGHT / 2.0f;
+        fZ = RAIN_ZONE_WIDTH * Misc_RandFuncf(RANDOM_PRESENTATION) - RAIN_ZONE_WIDTH / 2.0f;
+        Rain_GXPosition3f32(fX, fY, fZ);
+        Rain_GXColor1x8(0);
+        Rain_GXPosition3f32(fX, (fY - 0.2f) - 0.1f * Misc_RandFuncf(RANDOM_PRESENTATION), fZ);
+        Rain_GXColor1x8(1);
     }
-    fn_800124A8();
+    GxUtil_End();
     uSize = GXEndDisplayList();
-    pList->pList = Circular_MemAllocFunc(uSize, MEMTYPE_LOW, 0x20, "GoShaderObject_Rain_Gc.c", 251);
-    Mem_cpy(pList->pList, pBuf, uSize);
+    pDropList->pList = Circular_MemAllocFunc(uSize, MEMTYPE_LOW, 32, "GoShaderObject_Rain_Gc.c", 251);
+    Mem_cpy(pDropList->pList, pBuf, uSize);
     DCFlushRange(pBuf, uSize);
     Circular_MemFreeFunc(pBuf);
-    pList->uSize = uSize;
+    pDropList->uSize = uSize;
 }
 
-// Set up a rain object: the drops' display list and its cleared buffers, and find the "splash"
-// texture. pStrength is unused (PsMgr.c, the only caller, passes it).
+// Set up a rain object: its streaks' display list, its cleared zones and splashes, and the splash
+// texture. pStrength is not read: every rain looks the same.
 void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength) {
-    RainData* pData = &pRain->data;
+    SD_SShaderObjectData_Rain_DynamicS* pData = &pRain->data;
     u64 uSplash;
     int i;
 
-    fn_800B4C00(&pData->list, 900);
+    Rain_CreateDropList(&pData->dropList, RAIN_NUM_STREAKS);
     for (i = 0; i < 4; i++) {
-        pData->apA[i] = Circular_MemAllocFunc(RAIN_BUF_A_SIZE, MEMTYPE_LOW, 0x20,
-                                              "GoShaderObject_Rain_Gc.c", 280);
-        memset(pData->apA[i], 0, RAIN_BUF_A_SIZE);
+        pData->apZones[i] = Circular_MemAllocFunc(RAIN_NUM_ZONES * sizeof(SD_SRainZoneS), MEMTYPE_LOW, 32,
+                                                  "GoShaderObject_Rain_Gc.c", 280);
+        memset(pData->apZones[i], 0, RAIN_NUM_ZONES * sizeof(SD_SRainZoneS));
     }
     for (i = 0; i < 2; i++) {
-        pData->apB[i] = Circular_MemAllocFunc(RAIN_BUF_B_SIZE, MEMTYPE_LOW, 0x20,
-                                              "GoShaderObject_Rain_Gc.c", 292);
-        memset(pData->apB[i], 0, RAIN_BUF_B_SIZE);
+        pData->apSplashes[i] = Circular_MemAllocFunc(RAIN_NUM_SPLASHES * sizeof(SD_SRainSplashS),
+                                                     MEMTYPE_LOW, 32, "GoShaderObject_Rain_Gc.c", 292);
+        memset(pData->apSplashes[i], 0, RAIN_NUM_SPLASHES * sizeof(SD_SRainSplashS));
     }
     uSplash = FEtm_PackName("splash");
-    TG_iFindTextureGroupAndTexture(uSplash, &lbl_802814B8->pBank, &lbl_802814B8->pTex);
+    TG_iFindTextureGroupAndTexture(uSplash, &gpRainBufferMgr->pSplashBank, &gpRainBufferMgr->pSplashTex);
 }
 
-// Free a rain object's list and buffers.
-void fn_800B4F24(RainObject* pRain) {
-    RainData* pData = &pRain->data;
+void SD_vShaderObject_Rain_Dynamic_Close(RainObject* pRain) {
+    SD_SShaderObjectData_Rain_DynamicS* pData = &pRain->data;
     int i;
 
-    Circular_MemFreeFunc(pData->list.pList);
+    Circular_MemFreeFunc(pData->dropList.pList);
     for (i = 0; i < 4; i++) {
-        Circular_MemFreeFunc(pData->apA[i]);
+        Circular_MemFreeFunc(pData->apZones[i]);
     }
     for (i = 0; i < 2; i++) {
-        Circular_MemFreeFunc(pData->apB[i]);
+        Circular_MemFreeFunc(pData->apSplashes[i]);
     }
 }
 
-// Draw a rain object: the drops' display list once at each lit point of the current buffer, then
-// the splash triangles, textured with "splash".
-void fn_800B4FA4(RainObject* pRain) {
+// Draw a rain object: the streaks' display list once at each zone in view, then the splashes.
+void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain) {
     int i;
     Vec4 v;
     f32 mPos[4][4];
     f32 mView[4][4];
     Camera* pCamera;
-    int nBuf;
-    RainData* pData;
+    int nView;
+    SD_SShaderObjectData_Rain_DynamicS* pData;
     int j;
     int k;
-    int nHalf;
-    RainSplash* pSplash;
+    int nFrame;
+    SD_SRainSplashS* pSplash;
     int nAlpha;
-    RainPoint* pPoint;
+    SD_SRainZoneS* pZone;
 
     pCamera = RC_spGetCurrentRenderCtx();
     pData = &pRain->data;
-    nBuf = lbl_802814B8->n0;
-    nHalf = lbl_802814B8->n4;
-    RenderState_SetBlendFactors(4, 5);
-    RenderState_SetDrawFlags(0x40);
+    nView = gpRainBufferMgr->nView;
+    nFrame = gpRainBufferMgr->nFrame;
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
+    RenderState_SetDrawFlags(DS_DRAW_BLENDED);
     DS_vSetAlphaTestMode(0, DS_COMPARE_ALWAYS, 0);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_SetBankTexture(NULL, NULL);
     RenderState_Flush();
-    LLMath_CopyMat44(pCamera->viewMtx, mView);
+    LLMath_CopyMat44(pCamera->mModelToView, mView);
     mView[3][0] = mView[3][1] = mView[3][2] = 0.0f;
-    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->m15C, mPos);
-    fn_800B58FC(mPos[0], mPos[0]);
-    fn_800B58FC(mPos[2], mPos[2]);
+    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->mModelToViewTransposed, mPos);
+    Rain_LLMathNegate(mPos[0], mPos[0]);
+    Rain_LLMathNegate(mPos[2], mPos[2]);
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 2; j++) {
             for (k = 0; k < 3; k++) {
-                pPoint = &pData->apA[nBuf * 2 + nHalf][i * 6 + j * 3 + k];
-                if (pPoint->aColor[3] != 0 || pPoint->a10[3] != 0) {
-                    GXSetArray(11, pPoint->aColor, 4);      // colour 0
-                    v.x = pPoint->vPos[0];
-                    v.y = pPoint->vPos[1];
-                    v.z = pPoint->vPos[2];
+                pZone = &pData->apZones[nView * 2 + nFrame][i * 6 + j * 3 + k];
+                if (pZone->aColors[0][3] != 0 || pZone->aColors[1][3] != 0) {
+                    GXSetArray(GX_VA_CLR0, pZone->aColors, 4);
+                    v.x = pZone->vPos[0];
+                    v.y = pZone->vPos[1];
+                    v.z = pZone->vPos[2];
                     v.w = 1.0f;
                     LLMath_mat44fltMultiply(mView, &v, &v);
                     mPos[0][3] = -v.x;
                     mPos[1][3] = v.y;
                     mPos[2][3] = -v.z;
-                    GXLoadPosMtxImm(mPos, 0);
-                    SD_CallDisplayList(pData->list.pList, pData->list.uSize);
+                    GXLoadPosMtxImm(mPos, GX_PNMTX0);
+                    SD_CallDisplayList(pData->dropList.pList, pData->dropList.uSize);
                 }
             }
         }
     }
 
-    RenderState_SetDrawFlags(0x50);
-    RenderState_SetBankTexture(lbl_802814B8->pBank, lbl_802814B8->pTex);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
+    RenderState_SetBankTexture(gpRainBufferMgr->pSplashBank, gpRainBufferMgr->pSplashTex);
     RenderState_Flush();
-    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->m15C, mPos);
-    fn_800B58FC(mPos[0], mPos[0]);
-    fn_800B58FC(mPos[2], mPos[2]);
-    GXLoadPosMtxImm(mPos, 0);
+    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->mModelToViewTransposed, mPos);
+    Rain_LLMathNegate(mPos[0], mPos[0]);
+    Rain_LLMathNegate(mPos[2], mPos[2]);
+    GXLoadPosMtxImm(mPos, GX_PNMTX0);
     GXClearVtxDesc();
-    GXSetVtxDesc(GX_VA_POS, 1); // position, colour, texture coordinates: direct
-    GXSetVtxDesc(11, 1);
-    GXSetVtxDesc(13, 1);
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
     GXInvalidateVtxCache();
-    fn_80012520(0x90, 4, RAIN_NUM_SPLASHES * 3);    // triangles
+    GxUtil_Begin(GX_TRIANGLES, GX_VTXFMT4, RAIN_NUM_SPLASHES * 3);
     for (i = 0; i < RAIN_NUM_SPLASHES; i++) {
-        nAlpha = 128.0f * pData->apB[nBuf][i].fAlpha;
-        pSplash = &pData->apB[nBuf][i];
-        fn_800B58C0(pSplash->av[0][0], pSplash->av[0][1], pSplash->av[0][2]);
-        fn_800B58E4(0x80, 0x80, 0x80, nAlpha & 0xFF);
-        fn_800B58D4(0.0f, 0.0f);
-        fn_800B58C0(pSplash->av[1][0], pSplash->av[1][1], pSplash->av[1][2]);
-        fn_800B58E4(0x80, 0x80, 0x80, nAlpha & 0xFF);
-        fn_800B58D4(0.0f, 1.0f);
-        fn_800B58C0(pSplash->av[2][0], pSplash->av[2][1], pSplash->av[2][2]);
-        fn_800B58E4(0x80, 0x80, 0x80, nAlpha & 0xFF);
-        fn_800B58D4(1.0f, 0.0f);
+        nAlpha = 128.0f * pData->apSplashes[nView][i].fAlpha;
+        pSplash = &pData->apSplashes[nView][i];
+        Rain_GXPosition3f32(pSplash->aCorners[0][0], pSplash->aCorners[0][1], pSplash->aCorners[0][2]);
+        Rain_GXColor4u8(0x80, 0x80, 0x80, nAlpha & 0xFF);
+        Rain_GXTexCoord2f32(0.0f, 0.0f);
+        Rain_GXPosition3f32(pSplash->aCorners[1][0], pSplash->aCorners[1][1], pSplash->aCorners[1][2]);
+        Rain_GXColor4u8(0x80, 0x80, 0x80, nAlpha & 0xFF);
+        Rain_GXTexCoord2f32(0.0f, 1.0f);
+        Rain_GXPosition3f32(pSplash->aCorners[2][0], pSplash->aCorners[2][1], pSplash->aCorners[2][2]);
+        Rain_GXColor4u8(0x80, 0x80, 0x80, nAlpha & 0xFF);
+        Rain_GXTexCoord2f32(1.0f, 0.0f);
     }
-    fn_800124A8();
+    GxUtil_End();
 }
 
-// Move the rain with the camera: the points sit on a 35 x 25 x 35 grid around it (hidden when
-// culled), the drops fall, and each splash grows until it restarts at a random spot on the ground
-// near the lens, tilted to the ground's slope.
-void fn_800B52D4(RainObject* pRain, f32* pTime, int n) {
+// Move the rain on: the zones sit on a grid around the camera, which wraps with it so that the
+// streaks stay put in the world, and are hidden when out of view; the streaks fall; and each splash
+// fades in until it restarts at a random spot on the ground near the lens, tilted to the slope.
+void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n) {
     Vec4 vCenter;
     Vec4 vPos;                  // also the ground's normal at a splash
     Sphere sphere;
@@ -233,13 +220,13 @@ void fn_800B52D4(RainObject* pRain, f32* pTime, int n) {
     Camera* pCamera;
     int i;
     CamLens* pLens;
-    RainSplash* pSplash;
-    int nHalf;
+    SD_SRainSplashS* pSplash;
+    int nFrame;
     int j;
     int k;
-    int nBuf;
-    RainPoint* pPoint;
-    RainData* pData;
+    int nView;
+    SD_SRainZoneS* pZone;
+    SD_SShaderObjectData_Rain_DynamicS* pData;
     f32 fAlpha;
     f32 fOff;
     f32 fY;
@@ -250,57 +237,58 @@ void fn_800B52D4(RainObject* pRain, f32* pTime, int n) {
     pCamera = RC_spGetCurrentRenderCtx();
     pLens = Camera_GetCurrentLens();
     pData = &pRain->data;
-    nBuf = lbl_802814B8->n0;
-    nHalf = lbl_802814B8->n4;
-    sphere.radius = lbl_802814B8->f8;
-    vCenter.x = -pCamera->unk10->mViewToWorld[3][0];
-    vCenter.y = pCamera->unk10->mViewToWorld[3][1];
-    vCenter.z = -pCamera->unk10->mViewToWorld[3][2];
+    nView = gpRainBufferMgr->nView;
+    nFrame = gpRainBufferMgr->nFrame;
+    sphere.radius = gpRainBufferMgr->fZoneRadius;
+    vCenter.x = -pCamera->pLens->mViewToWorld[3][0];
+    vCenter.y = pCamera->pLens->mViewToWorld[3][1];
+    vCenter.z = -pCamera->pLens->mViewToWorld[3][2];
     vCenter.w = 1.0f;
-    fOff = (vCenter.x >= 0.0f) ? 17.5f : -17.5f;
-    vCenter.x = vCenter.x - 35.0f * (int)(vCenter.x / 35.0f) - fOff;
+    fOff = (vCenter.x >= 0.0f) ? RAIN_ZONE_WIDTH / 2.0f : -(RAIN_ZONE_WIDTH / 2.0f);
+    vCenter.x = vCenter.x - RAIN_ZONE_WIDTH * (int)(vCenter.x / RAIN_ZONE_WIDTH) - fOff;
     vCenter.y = 0.0f;
-    fOff = (vCenter.z >= 0.0f) ? 17.5f : -17.5f;
-    vCenter.z = vCenter.z - 35.0f * (int)(vCenter.z / 35.0f) - fOff;
-    LLMath_CopyMat44(pCamera->viewMtx, mView);
+    fOff = (vCenter.z >= 0.0f) ? RAIN_ZONE_WIDTH / 2.0f : -(RAIN_ZONE_WIDTH / 2.0f);
+    vCenter.z = vCenter.z - RAIN_ZONE_WIDTH * (int)(vCenter.z / RAIN_ZONE_WIDTH) - fOff;
+    LLMath_CopyMat44(pCamera->mModelToView, mView);
     mView[3][0] = mView[3][1] = mView[3][2] = 0.0f;
     for (i = 0; i < 3; i++) {
-        fX = 35.0f * (i - 1);
+        fX = RAIN_ZONE_WIDTH * (i - 1);
         for (j = 0; j < 2; j++) {
-            fY = 25.0f * j;
+            fY = RAIN_ZONE_HEIGHT * j;
             for (k = 0; k < 3; k++) {
-                pPoint = &pData->apA[nBuf * 2 + nHalf][i * 6 + j * 3 + k];
-                pPoint->f14 = 40.0f * *pTime + pPoint->f14;
-                if (pPoint->f14 >= 25.0f) {
-                    pPoint->f14 -= 25.0f;
+                pZone = &pData->apZones[nView * 2 + nFrame][i * 6 + j * 3 + k];
+                pZone->fFallen = 40.0f * *pTime + pZone->fFallen;
+                if (pZone->fFallen >= RAIN_ZONE_HEIGHT) {
+                    pZone->fFallen -= RAIN_ZONE_HEIGHT;
                 }
-                pPoint->vPos[0] = vCenter.x + fX;
-                pPoint->vPos[1] = (vCenter.y + fY) - pPoint->f14;
-                pPoint->vPos[2] = 35.0f * (k - 1) + vCenter.z;
-                vPos.x = pPoint->vPos[0];
-                vPos.y = pPoint->vPos[1];
-                vPos.z = pPoint->vPos[2];
+                pZone->vPos[0] = vCenter.x + fX;
+                pZone->vPos[1] = (vCenter.y + fY) - pZone->fFallen;
+                pZone->vPos[2] = RAIN_ZONE_WIDTH * (k - 1) + vCenter.z;
+                vPos.x = pZone->vPos[0];
+                vPos.y = pZone->vPos[1];
+                vPos.z = pZone->vPos[2];
                 vPos.w = 1.0f;
                 LLMath_mat44fltMultiply(mView, &vPos, &vPos);
                 sphere.x = vPos.x;
                 sphere.y = vPos.y;
                 sphere.z = vPos.z;
-                if (fn_80007D74(&sphere, pCamera, 0) == 2) {
-                    pPoint->aColor[3] = 0;
-                    pPoint->a10[3] = 0;
+                if (LLObj_ClipSphere(&sphere, pCamera, CLIP_TO_VIEW) == CLIP_OUT_OF_VIEW) {
+                    pZone->aColors[0][3] = 0;
+                    pZone->aColors[1][3] = 0;
                 } else {
-                    pPoint->aColor[0] = 0xAF;
-                    pPoint->aColor[1] = 0xAF;
-                    pPoint->aColor[2] = 0xD7;
-                    pPoint->aColor[3] = 5;
-                    pPoint->a10[0] = 0x5F;
-                    pPoint->a10[1] = 0x63;
-                    pPoint->a10[2] = 0x7D;
+                    pZone->aColors[0][0] = 0xAF;
+                    pZone->aColors[0][1] = 0xAF;
+                    pZone->aColors[0][2] = 0xD7;
+                    pZone->aColors[0][3] = 5;
+                    pZone->aColors[1][0] = 0x5F;
+                    pZone->aColors[1][1] = 0x63;
+                    pZone->aColors[1][2] = 0x7D;
                     if (i != 1 || k != 1) {
                         fFade = 2.0f * (sphere.z - 28.0f);
-                        pPoint->a10[3] = 64.0f - ((fFade < 0.0f) ? 0.0f : ((fFade > 59.0f) ? 59.0f : fFade));
+                        pZone->aColors[1][3] = 64.0f - ((fFade < 0.0f) ? 0.0f
+                                                                        : ((fFade > 59.0f) ? 59.0f : fFade));
                     } else {
-                        pPoint->a10[3] = 0x37;  // the middle column
+                        pZone->aColors[1][3] = 0x37;  // the column of zones the camera is in
                     }
                 }
             }
@@ -308,18 +296,15 @@ void fn_800B52D4(RainObject* pRain, f32* pTime, int n) {
     }
 
     for (i = 0; i < RAIN_NUM_SPLASHES; i++) {
-        pSplash = &pData->apB[nBuf][i];
-        fAlpha = pSplash->fAlpha;
+        fAlpha = pData->apSplashes[nView][i].fAlpha;
         if (fAlpha >= 0.05f && fAlpha < 0.7f) {
-            pSplash->fAlpha = 5.0f * *pTime + fAlpha;
+            pData->apSplashes[nView][i].fAlpha = 5.0f * *pTime + fAlpha;
             continue;
         }
-        // fake match: pSplash taken again (the same splash) makes it a frontend temp, so it gets
-        // its register before the loop counter
-        pSplash = &pData->apB[nBuf][i];
+        pSplash = &pData->apSplashes[nView][i];
         if (fAlpha <= 0.0f) {
-            // fake match: through the buffer again, not pSplash (the original reloads apB here)
-            pData->apB[nBuf][i].fAlpha = 0.9f * (0.65f * Misc_RandFuncf(RANDOM_PRESENTATION)) + 0.05f;
+            // fake match: through the buffer again, not pSplash
+            pData->apSplashes[nView][i].fAlpha = 0.9f * (0.65f * Misc_RandFuncf(RANDOM_PRESENTATION)) + 0.05f;
         } else {
             pSplash->fAlpha = 0.05f;
         }
@@ -329,77 +314,63 @@ void fn_800B52D4(RainObject* pRain, f32* pTime, int n) {
         vCenter.z = (20.0f * Misc_RandFuncf(RANDOM_PRESENTATION) + pLens->mViewToWorld[3][2]) - 10.0f;
         vCenter.y = 0.1f + Ter_GetHighestGroundHeight(Ter_GetTGD(), &vCenter.x);
         Ter_GetSupportingGroundNormal(Ter_GetTGD(), &vCenter.x, &vPos.x);
-        fn_800B5918(&vCenter.x, pSplash->av[0]);
-        pSplash->av[1][0] = pSplash->av[0][0] + fSize;
-        pSplash->av[1][2] = pSplash->av[0][2];
-        pSplash->av[2][0] = pSplash->av[0][0];
-        pSplash->av[2][2] = pSplash->av[0][2] + fSize;
+        LLMath_CopyVec3(&vCenter.x, pSplash->aCorners[0]);
+        pSplash->aCorners[1][0] = pSplash->aCorners[0][0] + fSize;
+        pSplash->aCorners[1][2] = pSplash->aCorners[0][2];
+        pSplash->aCorners[2][0] = pSplash->aCorners[0][0];
+        pSplash->aCorners[2][2] = pSplash->aCorners[0][2] + fSize;
         if (0.0f != vPos.y) {
             // the corners' heights on the ground's plane through the first
-            pSplash->av[1][1] = (-vPos.x * (pSplash->av[1][0] - pSplash->av[0][0]) -
-                                 vPos.z * (pSplash->av[1][2] - pSplash->av[0][2]) +
-                                 vPos.y * pSplash->av[0][1]) / vPos.y;
-            pSplash->av[2][1] = (-vPos.x * (pSplash->av[2][0] - pSplash->av[0][0]) -
-                                 vPos.z * (pSplash->av[2][2] - pSplash->av[0][2]) +
-                                 vPos.y * pSplash->av[0][1]) / vPos.y;
+            pSplash->aCorners[1][1] = (-vPos.x * (pSplash->aCorners[1][0] - pSplash->aCorners[0][0]) -
+                                       vPos.z * (pSplash->aCorners[1][2] - pSplash->aCorners[0][2]) +
+                                       vPos.y * pSplash->aCorners[0][1]) / vPos.y;
+            pSplash->aCorners[2][1] = (-vPos.x * (pSplash->aCorners[2][0] - pSplash->aCorners[0][0]) -
+                                       vPos.z * (pSplash->aCorners[2][2] - pSplash->aCorners[0][2]) +
+                                       vPos.y * pSplash->aCorners[0][1]) / vPos.y;
         } else {
-            pSplash->av[1][1] = pSplash->av[2][1] = 0.0f;
+            pSplash->aCorners[1][1] = pSplash->aCorners[2][1] = 0.0f;
         }
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_800B58B4(s32 p0) {
-    *(volatile u8*)0xCC008000 = p0;
+// The SDK's GXColor1x8, GXPosition3f32, GXTexCoord2f32 and GXColor4u8 inlines compiled out of line:
+// each writes one part of a vertex.
+static void Rain_GXColor1x8(u8 nIndex) {
+    GXWGFifo.u8 = nIndex;
 }
 
-void fn_800B58C0(f32 farg0, f32 farg1, f32 farg2) {
-    *(f32* )0xCC008000 = farg0;
-    *(f32* )0xCC008000 = farg1;
-    *(f32* )0xCC008000 = farg2;
+static void Rain_GXPosition3f32(f32 x, f32 y, f32 z) {
+    GXWGFifo.f32 = x;
+    GXWGFifo.f32 = y;
+    GXWGFifo.f32 = z;
 }
 
-void fn_800B58D4(f32 farg0, f32 farg1) {
-    *(f32* )0xCC008000 = farg0;
-    *(f32* )0xCC008000 = farg1;
+static void Rain_GXTexCoord2f32(f32 s, f32 t) {
+    GXWGFifo.f32 = s;
+    GXWGFifo.f32 = t;
 }
 
-void fn_800B58E4(s32 p0, s32 p1, s32 p2, s32 p3) {
-    *(volatile u8*)0xCC008000 = p0;
-    *(volatile u8*)0xCC008000 = p1;
-    *(volatile u8*)0xCC008000 = p2;
-    *(volatile u8*)0xCC008000 = p3;
+static void Rain_GXColor4u8(u8 r, u8 g, u8 b, u8 a) {
+    GXWGFifo.u8 = r;
+    GXWGFifo.u8 = g;
+    GXWGFifo.u8 = b;
+    GXWGFifo.u8 = a;
 }
 
-// ---- end of sweep code ----
-
-// -a into out (four floats)
-#ifdef __MWERKS__
-asm void fn_800B58FC(register f32* pA, register f32* pOut) {
+// Negates all four floats of src into dest.
+static asm void Rain_LLMathNegate(register const f32* src, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
+    psq_l  f0, 0(src), 0, 0
+    psq_l  f1, 8(src), 0, 0
     ps_neg f0, f0
     ps_neg f1, f1
-    psq_st f0, 0(pOut), 0, 0
-    psq_st f1, 8(pOut), 0, 0
+    psq_st f0, 0(dest), 0, 0
+    psq_st f1, 8(dest), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_800B58FC(f32* pA, f32* pOut) {
-    pOut[0] = -pA[0];
-    pOut[1] = -pA[1];
-    pOut[2] = -pA[2];
-    pOut[3] = -pA[3];
-}
-#endif
 
-// Copy three floats. Like the GX writes above, it sits at the end of this file's code and every
-// other caller (GoGolfCam.c, GoShaderObject_Grass_Gc.c) comes later in the link order.
-void fn_800B5918(const f32* pSrc, f32* pDst) {
-    pDst[0] = pSrc[0];
-    pDst[1] = pSrc[1];
-    pDst[2] = pSrc[2];
+void LLMath_CopyVec3(const f32* src, f32* dest) {
+    dest[0] = src[0];
+    dest[1] = src[1];
+    dest[2] = src[2];
 }

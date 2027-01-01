@@ -134,7 +134,7 @@ static f32 uiProcessInterface_StrippedFn(f32 x) {
 
 // Once a frame (gomainloop's frame loops, nTicks 1), while gbUIRunning: draw the UI
 // (UISDrawObjects) with alpha blending, no depth writes and an alpha test, in the UI's 512 x 448
-// coordinates (fn_80016B6C) and with word-wrapped text at 0.85 line spacing
+// coordinates (RenderView_SetScale) and with word-wrapped text at 0.85 line spacing
 // (UI_SetTextLineSpacing), then put the render state back. In the menus it first clears
 // gbUIFirstMenuDraw (UI_ClearFirstMenuDraw). Then it steps gUIDelayedHint: nFrames counts 0 to 2,
 // one a frame, and past 2 goes back to -1 while nValue is sent to the UI as hint 0x23 (the menus)
@@ -152,8 +152,8 @@ void UI_DrawInterface(s32 nTicks) {
             UI_ClearFirstMenuDraw();
         }
         RenderView_SetColor(NULL);
-        fn_80016B6C(1.0f / 512.0f, 1.0f / 448.0f);
-        FO_vSetCurrentAddMode(1);
+        RenderView_SetScale(1.0f / 512.0f, 1.0f / 448.0f);
+        FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
         fn_80012C54_SetWordWrap(1);
         UI_SetTextLineSpacing(0.85f);
         if (gpFrontEnd != NULL) {
@@ -161,7 +161,7 @@ void UI_DrawInterface(s32 nTicks) {
         }
         UI_SetTextLineSpacing(1.0f);
         fn_80012C54_SetWordWrap(0);
-        fn_80016B6C(1.0f, 1.0f);
+        RenderView_SetScale(1.0f, 1.0f);
         DS_vEnableZBufferUpdate(1);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -557,7 +557,7 @@ static void UI_CloseInterface(FrontEnd* pFE) {
     gpFrontEnd = NULL;
 }
 
-// Start the UI module (GO_vInitFE, GO_vInitIG, start-up's gomainloop fn_8006CEFC): the font add
+// Start the UI module (GO_vInitFE, GO_vInitIG, start-up's gomainloop GO_vInitStartup): the font add
 // mode set to 1 (UIText_SetFontDrawAtOnce), nothing loaded (UI_ResetLoadedFiles), the controller
 // state cleared with all four controllers enabled, the EA Trax display reset (UI_EATraxReset) and the
 // pending UI messages dropped (GameMsg_ClearPending).
@@ -580,7 +580,7 @@ void UI_vInitModule(void) {
     GameMsg_ClearPending();
 }
 
-// Once a main-loop frame (gomainloop fn_8006D8E8): send the messages queued for the UI
+// Once a main-loop frame (gomainloop GO_vRunMainLoop): send the messages queued for the UI
 // (GameMessages.c), the menus' own set in game type 3 (GameMsg_SendPendingMenus), else
 // GameMsg_SendPending.
 void UI_SendPendingMessages(void) {
@@ -616,7 +616,7 @@ void UI_ExitFade(void) {
     aColor[1] = 0.0f;
     aColor[2] = 0.0f;
     aColor[3] = gUIState.fFade;
-    fn_80037FB4(1, aColor);
+    PostFx_SetFadeAllViews(1, aColor);
     gUIState.fFade += 0.05f;
     if (gUIState.fFade >= 1.0f) {
         gUIState.fFade = 1.0f;
@@ -713,11 +713,11 @@ static void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s3
 static void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
-// Set the current text context's line spacing (UFontContext.fLineSpacing): word-wrapped lines are
-// that many times the font's height apart (LLFont.c fn_80011D0C); 1 is normal, UI_DrawInterface
+// Set the current text context's line spacing (FO_SFontPacket.fLineSpacing): word-wrapped lines are
+// that many times the font's height apart (LLFont.c FO_WordWrapString); 1 is normal, UI_DrawInterface
 // draws the UI at 0.85.
 static void UI_SetTextLineSpacing(f32 fSpacing) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
     pCtx = FO_spGetCurrentPacket();
     pCtx->fLineSpacing = fSpacing;
 }

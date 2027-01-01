@@ -110,9 +110,9 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
             pPict = (LLPict*)pEntry->pColorOrPict;
             RenderState_SetPicture(pPict);
         }
-        RenderState_SetDrawFlags(0x50);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     } else {
-        RenderState_SetDrawFlags(0x40);
+        RenderState_SetDrawFlags(DS_DRAW_BLENDED);
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     fInnerX = fInnerY = 0.0f;
@@ -286,9 +286,9 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
         if (aColour[0][3] != 0.0f || aColour[1][3] != 0.0f || aColour[2][3] != 0.0f
             || aColour[3][3] != 0.0f) {
             if (pArc->nTable == -1) {
-                RenderView_DrawPrimitive(0xA0, &aOut[0].x, aColour[0], NULL, 4);
+                PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], NULL, 4);
             } else {
-                RenderView_DrawPrimitive(0xA0, &aOut[0].x, aColour[0], aUV[0], 4);
+                PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], aUV[0], 4);
             }
         } else {
             break;

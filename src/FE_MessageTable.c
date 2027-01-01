@@ -1463,13 +1463,13 @@ static void GM_vPlayMenuSound(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vSetWeatherOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.nWeather = 2;
+        gSession.options.nWeather = WEATHER_OPTION_CHANGING;
         return;
     case 2:
-        gSession.options.nWeather = 3;
+        gSession.options.nWeather = WEATHER_OPTION_RAIN;
         return;
     case 3:
-        gSession.options.nWeather = 0;
+        gSession.options.nWeather = WEATHER_OPTION_CLEAR;
         return;
     }
 }
@@ -2430,8 +2430,8 @@ static void GM_vSetPinSet(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nPinSet = pArgs[0].i;
 }
 
-// Front-end message 120: selects row pArgs[0] of the button-mask table (gauInputButtonMap) that
-// Input_uiMap reads (Input_vSelectControlSet keeps it in gnInputControlSet, an s8). The table has only
+// Front-end message 120: selects row pArgs[0] of the button-mask table (gInputButtonMap) that
+// Input_uiMap reads (Input_vSelectControlSet keeps it in gInputControlSet, an s8). The table has only
 // row 0.
 static void GM_vSetButtonConfig(MsgArg* pArgs, MsgArg* pResult) {
     Input_vSelectControlSet(pArgs[0].i);
@@ -2898,13 +2898,13 @@ static void GM_vGetSFXOption(MsgArg* pArgs, MsgArg* pResult) {
 // sets) leave pResult unset.
 static void GM_vGetWeatherOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nWeather) {
-    case 2:
+    case WEATHER_OPTION_CHANGING:
         pResult->i = 1;
         return;
-    case 3:
+    case WEATHER_OPTION_RAIN:
         pResult->i = 2;
         return;
-    case 0:
+    case WEATHER_OPTION_CLEAR:
         pResult->i = 3;
         return;
     }
@@ -4680,7 +4680,7 @@ static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 281: ends the menus' main loop: gSession.nExitMode 2, which gomainloop.c
-// GO_bMainLoopDone checks each frame (the round's IG_vEndGameLoop is the same).
+// GO_vSwitchGameMode checks each frame (the round's IG_vEndGameLoop is the same).
 static void GM_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = 2;
 }
@@ -5323,13 +5323,13 @@ static void GM_vSetLongDriveTargetScore(MsgArg* pArgs, MsgArg* pResult) {
     GameMode26_SetTargetScore(pArgs[0].i);
 }
 
-// Front-end message 465: asks for the other disc (fn_801102AC: in the menus the menu golfer's
-// streaming stops and pauses and the disc change is started later by fn_80110390). Always answers
-// 0.
+// Front-end message 465: asks for the other disc (DiscCheck_RequestOtherDisc: in the menus the menu golfer's
+// streaming stops and pauses and the disc change is started later by DiscCheck_StartPendingChange).
+// Always answers 0.
 static void GM_vSwapDisc(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
     if (pResult->i == 0) {
-        fn_801102AC();
+        DiscCheck_RequestOtherDisc();
     }
 }
 
@@ -5338,7 +5338,7 @@ static void GM_vSwapDisc(MsgArg* pArgs, MsgArg* pResult) {
 // the real-time event (24). In modes 11 and 5 player 0 first gets golfer 0, or, with profile 0 loaded,
 // row 0 of pProfileBackups (gFEState.aBackup[0]) and the created golfer (FIRST_CREATED_GOLFER; not
 // when the working profile's bGolferPicked is set). Answers whether the course is on the disc in the
-// drive (fn_80110180, its hole-file check turned on while it runs).
+// drive (DiscCheck_IsCourseOnDisc, its hole-file check turned on while it runs).
 static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_Lessons_mode) {
         if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
@@ -5352,7 +5352,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
             }
         }
         Lessons_StartFromMenu();
-        fn_80110178(1);
+        DiscCheck_SetCheckHoleFile(1);
     } else if (GM_GetModeType() == GM_PlayNow_mode) {
         if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
             if (gpSaveData[0].bActive) {
@@ -5365,7 +5365,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
             }
         }
         PlayNow_StartChallenge();
-        fn_80110178(1);
+        DiscCheck_SetCheckHoleFile(1);
     } else if (GM_GetModeType() == GM_PgaTour_mode) {
         GameModeDriverPGATour_PrepareForTeeOff();
     } else if (GM_GetModeType() == GM_LongDriveRace_mode) {
@@ -5375,39 +5375,39 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     } else if (GM_GetModeType() == GM_Realtime_mode) {
         GameModeDriverRTE_StartEvent();
     }
-    pResult->i = fn_80110180();
-    fn_80110178(0);
+    pResult->i = DiscCheck_IsCourseOnDisc();
+    DiscCheck_SetCheckHoleFile(0);
 }
 
 // Front-end message 473: the state of the disc change the menus asked for (DVDGetCommandBlockStatus
-// of DiscCheck.c's command block, fn_801104A0), numbered as GameUICommands.c's
+// of DiscCheck.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
 // IG_vGetDiscDriveStatus numbers the drive's: motor stopped 0 (disc 2 in the drive) or 1 (disc 1),
 // wrong disc 2 (disc 2) or 3 (disc 1), busy 4, anything else 5; 100 once the disc change has
-// finished (fn_80110450).
+// finished (DiscCheck_IsChangeDone).
 void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult) {
-    switch (DVDGetCommandBlockStatus(fn_801104A0())) {
-    case 7:
-        if (fn_8011027C() != 0) {
+    switch (DVDGetCommandBlockStatus(DiscCheck_GetCommandBlock())) {
+    case DVD_STATE_MOTOR_STOPPED:
+        if (DiscCheck_IsSecondDisc() != 0) {
             pResult->i = 0;
         } else {
             pResult->i = 1;
         }
         break;
-    case 6:
-        if (fn_8011027C() != 0) {
+    case DVD_STATE_WRONG_DISK:
+        if (DiscCheck_IsSecondDisc() != 0) {
             pResult->i = 2;
         } else {
             pResult->i = 3;
         }
         break;
-    case 1:
+    case DVD_STATE_BUSY:
         pResult->i = 4;
         break;
     default:
         pResult->i = 5;
         break;
     }
-    if (fn_80110450() != 0) {
+    if (DiscCheck_IsChangeDone() != 0) {
         pResult->i = 100;
     }
 }
@@ -5585,7 +5585,7 @@ static void GM_vGbaResumeLink(MsgArg* pArgs, MsgArg* pResult) {
 // ---- the EA Sports Bio screens (EASportsBio.c does the work) ----
 
 // Front-end message 614: asks EASportsBio.c for the EA Sports Bio's list of games, from game
-// pArgs[0], with pArgs[1] as the game picked (fn_80125600); fn_80124C10 sends the list to the menus
+// pArgs[0], with pArgs[1] as the game picked (fn_80125600); EASBio_UpdateFE sends the list to the menus
 // on its next frame.
 static void GM_vEASBioListProducts(MsgArg* pArgs, MsgArg* pResult) {
     fn_80125600(pArgs[0].i, pArgs[1].i);
@@ -5593,19 +5593,19 @@ static void GM_vEASBioListProducts(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 615: asks EASportsBio.c for the accomplishments of the game
 // GM_vEASBioListProducts picked, from entry pArgs[0] (pArgs[1] is kept but not used), sorted by
-// time unless pArgs[2] is set (fn_80125648); fn_80124C10 sends them on its next frame.
+// time unless pArgs[2] is set (fn_80125648); EASBio_UpdateFE sends them on its next frame.
 static void GM_vEASBioListAccomplishments(MsgArg* pArgs, MsgArg* pResult) {
     fn_80125648(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
-// Front-end message 616: while pArgs[0] is set, fn_80124C10 sends the menus the EA Sports Bio's
+// Front-end message 616: while pArgs[0] is set, EASBio_UpdateFE sends the menus the EA Sports Bio's
 // summary (its level, the number of games, the time played; hint 0xB1) every 16 frames
 // (fn_8012566C).
 static void GM_vEASBioShowSummary(MsgArg* pArgs, MsgArg* pResult) {
     fn_8012566C(pArgs[0].i);
 }
 
-// Front-end message 617: while pArgs[0] is set, fn_80124C10 sends the menus the details of the game
+// Front-end message 617: while pArgs[0] is set, EASBio_UpdateFE sends the menus the details of the game
 // GM_vEASBioListProducts picked (its name, time played, last played date, games played and the
 // share won, level; hints 0xB3, 0xBF, 0xB2) every 16 frames (fn_80125680).
 static void GM_vEASBioShowProductDetails(MsgArg* pArgs, MsgArg* pResult) {
@@ -5890,23 +5890,23 @@ static void GM_vPlayNowGetGroupMedal(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 684: the round's course is pArgs[0] (GM_SetCurrentCourse and its first selected
 // hole), or 10000 for the random mixed round (built by GM_BuildRandom18 only the first time in a
 // row; gpGame->bRandom18 remembers it). Answers which disc the course is on: whether it is on the
-// disc in the drive (fn_80110180), inverted when disc 2 is in the drive (fn_8011027C), so 1 for
-// disc 1 and 0 for disc 2.
+// disc in the drive (DiscCheck_IsCourseOnDisc), inverted when disc 2 is in the drive
+// (DiscCheck_IsSecondDisc), so 1 for disc 1 and 0 for disc 2.
 static void GM_vSetCourseFindDisc(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 10000) {
         if (gpGame->bRandom18 == 0) {
             gpGame->bRandom18 = 1;
             GM_BuildRandom18();
         }
-        pResult->i = fn_80110180();
-        if (fn_8011027C() != 0) {
+        pResult->i = DiscCheck_IsCourseOnDisc();
+        if (DiscCheck_IsSecondDisc() != 0) {
             pResult->i = pResult->i == 0;
         }
     } else {
         GM_SetCurrentCourse(pArgs[0].i);
         GM_InitializeCurrentHoleToFirstSelected();
-        pResult->i = fn_80110180();
-        if (fn_8011027C() != 0) {
+        pResult->i = DiscCheck_IsCourseOnDisc();
+        if (DiscCheck_IsSecondDisc() != 0) {
             pResult->i = pResult->i == 0;
         }
         gpGame->bRandom18 = 0;

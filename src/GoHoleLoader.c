@@ -57,7 +57,7 @@ void HoleLoader_ResetQueueNextHole(void) {
 static void HoleLoader_PreHoleInit(void) {
     HoleLoader_OnPreHoleInit();
     SitDev_vInitBeforeHole();
-    fn_8006A89C();
+    PlaceBall_ResetPBNetwork();
 }
 
 static void HoleLoader_PostHoleInit(void) {
@@ -66,11 +66,11 @@ static void HoleLoader_PostHoleInit(void) {
     fn_8002BC6C();
     Character_PreHoleInit();
     DynObj_InitForHole();
-    fn_8006F650();
+    Weather_StartForHole();
     GM_InitForHole();
     fn_800A2E68();
     UI_InitForHole();
-    fn_80037E50();
+    PostFx_Reset();
     fn_800B26DC();
     GolfCamera_ResetSpecialCameraStates();
     HoleLoader_OnPostHoleInit();
@@ -81,7 +81,7 @@ static void HoleLoader_PostHoleInit(void) {
 void HoleLoader_CloseCurrentHole(void) {
     s32 i;
 
-    fn_8006FBF8();
+    Weather_StopForHole();
     BreakLine_CloseAfterHole();
     SW_vDeInitForHole();
     AnimStream_WaitForRead();
@@ -92,7 +92,7 @@ void HoleLoader_CloseCurrentHole(void) {
         StaticCam_Reset();
         fn_80098C28();
         for (i = 0; i < PS_NUM_KINDS; i++) {
-            fn_800A2B34(i);
+            PsMgr_StopEffect(i);
         }
         Kernel_RemoveAllObjects();
         fn_80010608(1);

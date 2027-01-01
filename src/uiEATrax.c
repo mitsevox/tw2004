@@ -42,7 +42,7 @@ void UI_EATraxReset(void) {
 // closes).
 void UI_EATraxFreeLogo(void) {
     if (UI_EATraxIsLogoLoaded()) {
-        fn_80010544(gEATraxDisplay.nLogo);
+        TG_vFreeTextureGroupID(gEATraxDisplay.nLogo);
     }
     gEATraxDisplay.nLogo = -1;
 }
@@ -103,9 +103,9 @@ void UI_EATraxDraw(void) {
         DS_vEnableZBufferUpdate(0);
         if (UI_EATraxIsLogoLoaded()) {
             RenderState_SetBankTexture(pBank, pTex);
-            RenderState_SetDrawFlags(0x50);
+            RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
         } else {
-            RenderState_SetDrawFlags(0x40);
+            RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         }
         RenderState_Flush();
         if (UI_EATraxIsLogoLoaded()) {
@@ -123,7 +123,7 @@ void UI_EATraxDraw(void) {
         RenderView_MakeQuad(aXY, aUV, UI_EATraxGetBoxLeft(), UI_EATraxGetBoxTop(), UI_EATraxGetBoxLeft()
                             + UI_EATraxGetBoxWidth(),
                     UI_EATraxGetBoxTop() + UI_EATraxGetBoxHeight());
-        RenderView_DrawPrimitive(0xA1, aXY, 0, aUV, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, 0, aUV, 2);
         UI_EATraxDrawSongNames();
         gEATraxDisplay.nFrames++;
         return;
@@ -188,9 +188,9 @@ static void UI_EATraxDrawSongNames(void) {
     char szSong[0xA0];
 
     vColour[3] = UI_EATraxFadeAlpha(0.5f);
-    FO_vSetCurrentAddMode(1);
+    FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
     fn_80012B9C(0.8f, 0.8f);
-    fn_8006A9AC(vColour);
+    FO_vSetCurrentColorRGB(vColour);
     UFont_SetFont(gEATraxDisplay.nFont);
     UFont_DrawString(gEATraxSongs[nTrack].szArtist, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
                 UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY());
@@ -199,7 +199,7 @@ static void UI_EATraxDrawSongNames(void) {
                 0.029f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
     UFont_DrawString(gEATraxSongs[nTrack].szAlbum, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
                 0.058f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
-    FO_vSetCurrentAddMode(0);
+    FO_vSetCurrentAddMode(FO_ADD_QUEUED);
     FO_vSetCurrentColor(11);
 }
 

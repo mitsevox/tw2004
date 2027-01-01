@@ -74,7 +74,7 @@ void ViewController_Delete(int iViewControllerID) {
     ViewController_t* pViewController;
 
     pViewController = ViewController_GetDataPtr(iViewControllerID);
-    CA_vReleaseCamera(Camera_GetLens(pViewController->pRenderContext));
+    CA_vReleaseCamera(RC_spGetRenderCtxCamera(pViewController->pRenderContext));
     VM_vReleaseViewport(RC_spGetRenderCtxViewport(pViewController->pRenderContext));
     RC_vReleaseRenderCtx(pViewController->pRenderContext);
     pViewController->bActive = 0;
@@ -93,29 +93,29 @@ void ViewController_Update(int iViewControllerID) {
     pCameraController = ViewController_GetCameraControl(iViewControllerID);
     CameraController_Idle(pCameraController, ViewController_GetActivePlayerNumber(iViewControllerID));
     if (pCameraController->nCurCamera == CAMMODE_GREEN_ZOOM_TO_AIM) {
-        Camera_SetCameraPositionAndTargetWithSideVector(Camera_GetLens(pRenderContext),
+        Camera_SetCameraPositionAndTargetWithSideVector(RC_spGetRenderCtxCamera(pRenderContext),
                           CameraController_GetCameraOrigin(pCameraController),
                           CameraController_GetCameraLookPoint(pCameraController),
                           pCameraController->vSide);
     } else if (CameraController_IsFlybyDone(pCameraController)) {
         if (pCameraController->nCurCamera == CAMMODE_GREEN) {
             Camera_SetCameraPositionAndTargetWithOffsetAndScale(
-                Camera_GetLens(pRenderContext), CameraController_GetCameraOrigin(pCameraController),
+                RC_spGetRenderCtxCamera(pRenderContext), CameraController_GetCameraOrigin(pCameraController),
                 CameraController_GetCameraLookPoint(pCameraController),
                 CameraController_GetCameraViewOffset(pCameraController),
                 CameraController_GetCameraViewScale(pCameraController));
         } else {
-            Camera_SetCameraPositionAndTargetWithSideVector(Camera_GetLens(pRenderContext),
+            Camera_SetCameraPositionAndTargetWithSideVector(RC_spGetRenderCtxCamera(pRenderContext),
                               CameraController_GetCameraOrigin(pCameraController),
                               CameraController_GetCameraLookPoint(pCameraController),
                               pCameraController->vSide);
         }
     } else {
-        Camera_SetCameraYawPitchRollAndPosition(Camera_GetLens(pRenderContext),
+        Camera_SetCameraYawPitchRollAndPosition(RC_spGetRenderCtxCamera(pRenderContext),
                                                 CameraController_GetCameraOrigin(pCameraController),
                                                 CameraController_GetCameraLookPoint(pCameraController));
     }
-    RC_vUpdateRenderCtxScreen(pRenderContext);
+    RC_UpdateRenderCtxScreen(pRenderContext);
     RC_vUpdateRenderCtxTransformationMatrices(pRenderContext);
 }
 

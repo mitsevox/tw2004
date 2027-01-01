@@ -10,20 +10,15 @@ CalendarScreen.c	open
 CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
 CharSliders.c	open		
-Code80015470.c	open		
-Code80016198.c	open		
 Code8002BBB0.c	open		
 Code8002C984.c	open		
 Code8002DB80.c	open		
 Code8002EE1C.c	open		
-Code8006F608.c	open		
 Code80090940.c	open		
-Code8009AA28.c	open		
 Code8009B340.c	open		
 Code800B1AA8.c	open		
 Code800B1D3C.c	open		
 Code800B7210.c	open		
-Code800B9944.c	open		
 Code800BA940.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
@@ -39,6 +34,7 @@ EASB.c	open
 EASBStorage.c	open		
 EASportsBio.c	open		
 Earnings.c	open		
+FEObject.c	open		
 FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	open		
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
@@ -131,6 +127,7 @@ Golfer.c	open
 GxUtil.c	open		
 HLAudMaster.c	done	b381299d	claude-review
 HoleScore.c	open		
+LLDisSt_Gc.c	open		
 LLDisp_Gc.c	open		
 LLDynTex.c	open		
 LLFileIO_Gc.c	done	10f64b46	claude-review
@@ -141,6 +138,7 @@ LLMem_Gc.c	done	4e15bbc0	claude-review
 LLObj_Gc.c	open		
 LLPictInt.c	done	24e66173	claude-review
 LLPict_Gc.c	open		
+LLPrims_Gc.c	open		
 LLRTClock.c	done	2ffe6987	claude-review
 LLRTClock_Gc.c	done	2ffe6987	claude-review
 LLTex.c	open		
@@ -178,6 +176,7 @@ SkinPart.c	open
 SkinUtil.c	done	83bbdccf	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
+SunFlr.c	open		
 SunFlr_Gc.c	open		
 Swing.c	open		
 TerrainGround.c	done	ff3496ef	claude-review
@@ -254,3 +253,4 @@ uiText.c	open
 uiTransform.c	open		
 urandom.c	done	9f000176	claude-review
 user.c	done	d1383be8	claude-review
+weather.c	open		

@@ -599,7 +599,7 @@ u8 GM_PlayerTakeMulligan(int nPlayer) {
         REPLAY_Stop();
     }
     GolfCamera_SetSkipFancyPreshotCams(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 1);
-    fn_800957D8(gPlayers[nPlayer].pChar);
+    CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
     CharacterState_ResetMorphState(gPlayers[nPlayer].pChar, 1);
     GOLFERSTATE_Switch(GS_SWING, nPlayer);
     GUI_ToggleUI(nPlayer, 1);
@@ -689,7 +689,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
             return 0;
         }
     }
-    if (gPlayers[nPlayer].pChar->nGroup == 11 &&
+    if (gPlayers[nPlayer].pChar->nGroup == IGSKA_WATCH_BALL &&
         gPlayers[nPlayer].ball.nStartSurface == 0x2D) {
         return 0;
     }
@@ -743,7 +743,8 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     if (GameEffects_IsGameBreakerOn()) {
         return 1;
     }
-    if (fn_80095780(gPlayers[nPlayer].pChar) == 9 || fn_80095798(gPlayers[nPlayer].pChar) == 9) {
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION
+        || CharacterState_GetTargetSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION) {
         return 1;
     }
     if (gPlayers[nPlayer].uFlags & 1) {
@@ -824,7 +825,7 @@ void GM_RestartHole(void) {
         GameEffects_ResetGameEffectSettings();
         GolfCamera_RestartHole();
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            fn_800957D8(PLAYER(i)->pChar);
+            CharacterState_ResetSKAState(PLAYER(i)->pChar);
             CharacterState_ResetMorphState(PLAYER(i)->pChar, 1);
         }
         GameMsg_SetPending(2);
@@ -984,8 +985,8 @@ void GM_CheckForShotChanges(int nPlayer) {
                 BreakLine_Reset(gPlayers[nPlayer].nView[0]);
                 GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
                 Character_AlignShotWithTarget(nPlayer, 1, 1);
-                fn_800957D8(gPlayers[nPlayer].pChar);
-                fn_80095744(gPlayers[nPlayer].pChar, 5);
+                CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
+                CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
                 TARGET_SetupTarget(nPlayer);
                 fn_80062C38();
                 GUI_ToggleUI(nPlayer, 1);
@@ -1120,7 +1121,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
     if (gPlayers[nPlayer].bPlanReady) {
         return 1;
     }
-    if (fn_80095780(gPlayers[nPlayer].pChar) == 9) {
+    if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION) {
         return 0;
     }
     if (gPlayers[nPlayer].distanceToPin > 5.0f) {
@@ -1215,7 +1216,7 @@ void GM_SimulateBallMovement(int nPlayer) {
             if (bOn) {
                 if (gPlayers[nPlayer].uFlags & 1) {
                     if ((gPlayers[nPlayer].uFlags & 4) && fDist < gPlayers[nPlayer].timedReactionDist) {
-                        fn_80095744(gPlayers[nPlayer].pChar, 9);
+                        CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
                     }
                 } else if (bReact) {
                     if (!gPlayers[nPlayer].bRehearsalDone && fDist < 5.5f && fDist > 2.0f &&
@@ -1225,13 +1226,13 @@ void GM_SimulateBallMovement(int nPlayer) {
                             if (Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50) {
                                 gPlayers[nPlayer].uFlags |= 4;
                                 gPlayers[nPlayer].timedReactionDist = fDist;
-                                fn_80095744(gPlayers[nPlayer].pChar, 9);
+                                CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
                             }
                         } else if (gPlayers[nPlayer].ballBefore.nLie != LIE_INCUP_e &&
                                    gPlayers[nPlayer].ballBefore.fClosest < 0.2f) {
                             gPlayers[nPlayer].uFlags |= 4;
                             gPlayers[nPlayer].timedReactionDist = fDist;
-                            fn_80095744(gPlayers[nPlayer].pChar, 9);
+                            CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
                         }
                         gPlayers[nPlayer].bRehearsalDone = 1;
                     }

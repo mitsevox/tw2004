@@ -89,7 +89,7 @@ void SKN_Free(Skin* pSKN) {
 }
 
 // Frees the data of each of the description's channels that owns it (SKINCHANNEL_OWN_DATA).
-void SKN_FreeDescMeshBits(SkinDesc* pDesc) {
+void SKN_FreeDescChannelData(SkinDesc* pDesc) {
     int i;
 
     for (i = 0; i < pDesc->nChannels; i++) {

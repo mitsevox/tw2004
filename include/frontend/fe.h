@@ -634,14 +634,14 @@ u8   FE_IsTextureSwapDone(void);
 u8   FE_GetDelayTextureSwap(void);
 void FE_SetTextureSwapDue(u8 bDue);
 u8   FE_IsGolferRenderAllowed(void);
-// Code800B9944.c: the ball the Create-A-Player menu golfer holds.
-void FE_CrAPBall_RegisterStreamClients(void);     // its 'TEO ' models and 'BALF' logo bank
-void FE_CrAPBall_UnRegisterStreamClients(void);
-void FE_CrAPBall_Init(void);
-void FE_CrAPBall_Free(void);
-void FE_CrAPBall_MakeObjects(void);
-void FE_CrAPBall_SetLogo(char* szBall);           // the logo on it (NULL: none)
-void FE_CrAPBall_Render(u8 bTarget);              // the ball in the menu golfer's hand
+// FEObject.c: the ball the Create-A-Player menu golfer holds.
+void FEObj_RegisterStreamClients(void);     // its 'TEO ' models and 'BALF' logo bank
+void FEObj_UnRegisterStreamClients(void);
+void FEObj_InitModule(void);
+void FEObj_CloseModule(void);
+void FEObj_InitForRender(void);
+void FEObj_UploadBallLogoTexture(char* texName);  // the logo on it (NULL: none)
+void FEObj_ObjectRender(u8 bTarget);              // the ball in the menu golfer's hand
 
 // ---- the logo editor (FE_LogoDesign.c) -------------------------------------------------------
 

@@ -55,7 +55,7 @@ void GUI_CaddieTipWindowIsOpen(void) {
 }
 
 // Whether the caddie tip window is up: while it is, STATEFUNC_SwingUpdate skips the swing and the
-// aim marker (fn_80067CD4) and green grid are not drawn. On the first call after
+// aim marker (TARGET_RenderMarker) and green grid are not drawn. On the first call after
 // GUI_CaddieTipWindowClosed it instead brings the HUD back (GUI_ShowToggleFullScreenUI(1), the
 // single-screen one even in split screen) and the current player's target info (message 0x1E
 // through fn_80062C80), and returns 1 once more.

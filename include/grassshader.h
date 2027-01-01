@@ -102,8 +102,8 @@ typedef struct GrassBuffer {
     s32   nPlacedKind;          // 0x0C  always 1 (Grass_PlaceCell)
     u8    bPlaced;              // 0x10  in this frame's list; one left at 0 is queued for release
     u8    unk11[0x14 - 0x11];
-    u8    aMeshPart[0x40 - 0x14]; // 0x14  a render object: fn_8000827C sets it up (type 17), fn_80008248 when
-                                  //       the buffer is put back
+    u8    aMeshPart[0x40 - 0x14]; // 0x14  a render object: ObjPart_Init sets it up (SD_TYPE_GRASS),
+                                //       ObjPart_Shutdown when the buffer is put back
     void* pVerts;               // 0x40  nVerts 16-byte vertices (Grass_AllocBuffers); freed with the buffers
     s32   nVerts;               // 0x44  its vertex count: Grass_TakeFreeBuffer picks the smallest big enough
     struct GrassTile* pTile;    // 0x48  the file record it was built from
@@ -176,7 +176,7 @@ typedef struct GrassManager {
     f32          aSwayOffsets[16][4]; // 0x230  16 offsets along the line at fSwayAngle: fSwayAmplitude times
                                       //        the sine of 16 steps of a turn from fSwayPhase
     u8           unk330[0x348 - 0x330];
-    // 0x348..0x370: the block Grass_DrawBuffers hands to SD_SetShaderTypeParameters (row 17) once
+    // 0x348..0x370: the block Grass_DrawBuffers hands to SD_SetShaderTypeParameters (SD_TYPE_GRASS) once
     // per buffer and pass.
     f32          fUnreadDrawParam; // 0x348  fUnreadDrawSetting
     f32          fDrawX;        // 0x34C  the buffer's fX
@@ -240,6 +240,7 @@ extern UObjMeshInfo gGrassCellMeshInfo;
 
 void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8, f32 (*b2)[4],
                             f32 (*a16)[4], f32 fA, f32 fB);
+// GoShaderObject_Grass_Gc.c: SD_TYPE_GRASS's hooks.
 void SD_vShaderObject_Grass_Type_Init(void);
 void SD_vShaderObject_Grass_Type_Close(void);
 void SD_vShaderObject_Grass_Type_SetParameters(void* pParams);
@@ -254,15 +255,16 @@ extern f32 SD_gafGrassRowOffset[8];
 extern f32 SD_gafGrassFade[2][4];
 extern f32 SD_gafGrassTexGen[2][4];
 
+// GoGrass.c
 void Grass_DeInitForHole(void);
+void Grass_CreateTopTexture(void);
+void Grass_FreeTopTexture(void);
 void Grass_RegisterStreamClients(void);
 void Grass_UnRegisterStreamClients(void);
 void Grass_InitModule(void);
 void Grass_CloseModule(void);
 void Grass_UpdateView(void);
 void Grass_Render(void);
-void Grass_CreateTopTexture(void);
-void Grass_FreeTopTexture(void);
 u8   Grass_IsLoaded(void);
 
 #endif

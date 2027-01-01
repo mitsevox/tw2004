@@ -57,13 +57,13 @@ LAYOUT_ASSERT(BreakLine, 0xAB40);
 extern BreakLine* gpBreakLine;
 extern u8 gbBreakLineOn;        // the line is on
 
+void BreakLine_InitModule(void);
+void BreakLine_CloseModule(void);
+void BreakLine_Update(int nView);
 void BreakLine_GetClosestPointToCupPos(int nView, f32* pOut);
 void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide);
 
 void BreakLine_InitForHole(void);
 void BreakLine_CloseAfterHole(void);
-void BreakLine_InitModule(void);
-void BreakLine_CloseModule(void);
-void BreakLine_Update(int nView);
 
 #endif

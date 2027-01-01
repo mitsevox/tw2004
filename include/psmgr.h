@@ -5,13 +5,21 @@
 #define PSMGR_H
 
 #include "engine.h"
+#include "unsorted/cull.h"      // Camera
 
-#define PS_NUM_KINDS 4
+// The effects, by the weather weather.c starts them for.
+enum {
+    PS_KIND_RAIN = 0,
+    PS_KIND_RAIN_1 = 1,         // } started and stopped with the rain
+    PS_KIND_RAIN_2 = 2,         // }
+    PS_KIND_WIND = 3,           // a windy day
+    PS_NUM_KINDS = 4
+};
 
 // PsMgr.c's state, reached through gpPsMgrState (it points at gPsMgrState).
 typedef struct PsMgrState {
     s32  unk0;                  // 0x0
-    s32  nFrameToggle;          // 0x4  flipped by fn_800A2BA8, cleared by fn_800A2934
+    s32  nFrameToggle;          // 0x4  flipped by PsMgr_StartFrame, cleared by PsMgr_Init
 } PsMgrState;
 LAYOUT_ASSERT(PsMgrState, 0x8);
 
@@ -20,31 +28,31 @@ extern PsMgrState* gpPsMgrState;
 extern void* gPsMgrEffects[PS_NUM_KINDS];   // each kind's effect object (NULL: none)
 extern char gPsMgrTextureNames[20][9];      // the names listed by the 'sfxd' object (fn_800A29B4)
 
-void fn_800A2934(void);
-void fn_800A2958(void);
+void PsMgr_Init(void);
+void PsMgr_Shutdown_Empty(void);
 void PsMgr_RegisterStreamClients(void);     // register the 'sfxd' stream handler (fn_800A29B4)
 void PsMgr_UnregisterStreamClients(void);   // and unregister it
 // Start the effect of kind nKind; pArg points at its strength (NULL: 0.9). n3 is not used.
-s32  fn_800A2A80(s32 nKind, f32* pArg, s32 n3);
-void fn_800A2B34(s32 nKind);    // stop it
-void fn_800A2BA8(void);
-void fn_800A2BBC(int nView);    // move the rain on by a frame (the view is not used)
-void fn_800A2C08(int nView);    // draw it (the view is not used)
+s32  PsMgr_StartEffect(s32 nKind, f32* pArg, s32 n3);
+void PsMgr_StopEffect(s32 nKind); // stop it
+void PsMgr_StartFrame(void);
+void PsMgr_Update(int nView);   // move the rain on by a frame (the view is not used)
+void PsMgr_Draw(int nView);     // draw it (the view is not used)
 
 // ---- PsBallFx.c: the ball's particle effects ----------------------
 
-// One of UFstPart.c's particle emitters (PsBallFx.c starts them), 0x1A8 bytes. Its mesh is a row 9
-// shader object (the particle shader, GoShaderObject_Particle_Gc.c) made from its params.
+// One of UFstPart.c's particle emitters (PsBallFx.c starts them), 0x1A8 bytes. Its mesh is a
+// SD_TYPE_PARTICLE shader object (the particle shader, GoShaderObject_Particle_Gc.c) made from its params.
 typedef struct PsEmitter {
     f32  mtx[4][4];             // 0x00  the new particles go through it (ParticleMsg.u.emit.pMtx);
                                 //       row 3 is its position (fn_800A3D6C)
     struct PsEmitter* pNext;    // 0x40  the next in the list fn_80099EA4 pushes onto
     f32  fBurstTimeLeft;        // 0x44  seconds left of this burst; -1 from fn_80099758
     f32  fTimeToNextBurst;      // 0x48  seconds to the next burst
-    f32  fLastStep;             // 0x4C  the time step fn_80099344 last moved it on by
+    f32  fLastStep;             // 0x4C  the time step FstPart_UpdateAll last moved it on by
     s32  nEmitted;              // 0x50  how many particles it has emitted; fn_800A3DF4 sets 1000000
     s32  nUnread;               // 0x54  -1 from fn_80099758; not read
-    s32  nFramesSinceDrawn;     // 0x58  cleared by fn_80099B74; counted up by fn_80099344
+    s32  nFramesSinceDrawn;     // 0x58  cleared by fn_80099B74; counted up by FstPart_UpdateAll
     u8   bInUse;                // 0x5C  set by fn_80099758, cleared by fn_80098BDC
     u8   unk5D[0x60 - 0x5D];
     ParticleParams params;      // 0x60  its settings, copied from those fn_80099758 is given
@@ -116,8 +124,8 @@ extern f32 gPsEmitterSortOrigin[4]; // UFstPart.c: the point fn_80099E34 orders 
 // PsBallFx.c's state (gPsBallFxState, 0x88 bytes), reached through gpPsBallFxState. The sand trail's
 // fields (0x28-0x74) are arrays of one, indexed by the trail number (fn_800A34C0).
 typedef struct PsBallFxState {
-    ShaderObject mesh[1];       // 0x00  a row 0 shader object (Skin.c's SD_InitShaderObject; fn_800A2E14 frees it)
-    f32* apPositions[1];        // 0x28  } freed by fn_800A2E14; PsBallFx_InitModule allocates 0x960,
+    ShaderObject mesh[1];       // 0x00  an SD_TYPE_PRELIT_TEXTURED shader object
+    f32* apPositions[1];        // 0x28  } freed by PsBallFx_CloseModule; PsBallFx_InitModule allocates 0x960,
     f32* apTexCoords[1];        // 0x2C  } 0x640 and 0x320 bytes: 200 vertices' positions (x, y, z),
     u8*  apColors[1];           // 0x30  } texture corners (0,0) (1,0) (0,1) (1,1) of 50 quads, colours
     s32  aNextVerts[1];         // 0x34  } the next vertex (ring of 200); cleared by fn_800A2E68
@@ -127,7 +135,7 @@ typedef struct PsBallFxState {
     s32  aVertCounts[1];        // 0x44  } the vertices in use (up to 200)
     TexBank*  pBank;            // 0x48  the "sandtrl" texture's bank (PsBallFx_InitModule)
     TexEntry* pTex;             // 0x4C  and the texture
-    u16* apIndices[1];          // 0x50  the indices; freed by fn_800A2E14 (0x4B0 bytes)
+    u16* apIndices[1];          // 0x50  the indices; freed by PsBallFx_CloseModule (0x4B0 bytes)
     f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by fn_800A2E68
     f32  aLastDirections[1][4]; // 0x64  the direction it last went
     PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.nView[0]); fn_800A2FFC
@@ -155,23 +163,23 @@ extern PsEmitter* gpPsEmitterList;          // UFstPart.c's list head (fn_80099E
 PsEmitter* fn_80099758(ParticleParams* pParams);  // make an emitter from pParams (may return NULL)
 void fn_80099EA4(PsEmitter* pEmitter);       // push pEmitter onto the list at gpPsEmitterList
 void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize);  // start the emitter a stream record places
-void fn_80098A98(void);
-void fn_80098B5C(void);
+void FstPart_Init(void);
+void FstPart_Shutdown(void);
 void fn_80098C70(void);
-void fn_80099344(f32 fTime);
-void fn_80099BA0(struct Camera* pCamera);
+void FstPart_UpdateAll(f32 fTime);
+void FstPart_DrawAll(struct Camera* pCamera);
 
 void fn_800A3D6C(f32* pPos, int nPlayer);
 void fn_800A3DF4(int nPlayer);
 
 void fn_800A2E68(void);
 void PsBallFx_InitModule(void);
-void fn_800A2E14(void);
+void PsBallFx_CloseModule(void);
 void fn_800A2FFC(int nPlayer, int bOn);
 void fn_800A31E0(struct Ball* pBall, int nPlayer);
 void fn_800A3348(struct Ball* pBall, int nPlayer);
 void PsBallFx_TriggerTrail(struct Ball* pBall, int nPlayer);
-void fn_800A3A84(void);
+void PsBallFx_Draw(void);
 void fn_800A3CB0(f32* pPos, int nPlayer);
 
 #endif

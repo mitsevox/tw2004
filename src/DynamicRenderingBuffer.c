@@ -1,7 +1,6 @@
-// DynamicRenderingBuffer.c (our name): the dynamic rendering buffer, vertices a shader object
-// rewrites every frame (engine.h's DynRenderBuffer). Its allocations name the header
-// "GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h"; the .c file that holds this code is not known.
-// Three GX index writes the compiler did not inline (0x80070B50..0x80070B74) follow its code.
+// DynamicRenderingBuffer.c: the dynamic rendering buffer, vertices a shader object rewrites
+// every frame (engine.h's DynRenderBuffer), and the static hooks of the bump mapping, Lambert
+// textured, prelit non-textured and prelit non-textured morph shader object types.
 
 #include "game_types.h"
 #include "engine.h"
@@ -10,27 +9,19 @@
 #include "core/startup.h"
 #include "shaderdata.h"
 
-f32 lbl_80281E70;
+static f32 gSDPrelitNonTexturedMorphWeight;    // how far the morphed vertices are moved
 
-// The header's __FILE__, which the allocations name.
+// The file the allocations are made under.
 #define DRB_FILE "GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h"
 
-void fn_80012520(u32 ePrim, u32 eFormat, u16 nVerts);  // LLFont.c: GXBegin
-void fn_800124A8(void);                                // LLFont.c: end the primitive
-void fn_80070B50(u16 nIndex);
-void fn_80070B5C(u16 nIndex);
-void fn_80070B68(u16 nIndex);
-
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_800124CC();
-
-// ---- end of sweep code ----
+static void DynRenderBuffer_GXTexCoord1x16(u16 nIndex);
+static void DynRenderBuffer_GXColor1x16(u16 nIndex);
+static void DynRenderBuffer_GXPosition1x16(u16 nIndex);
 
 // Draw the display list pList of nSize bytes, then note how full the GX FIFO got.
 void SD_CallDisplayList(void* pList, u32 nSize) {
     GXCallDisplayList(pList, nSize);
-    fn_800124CC();
+    GxUtil_UpdateFifoPeak();
 }
 
 // Make a buffer for nMaxVerts vertices (two pairs of position, colour and texture-coordinate
@@ -79,19 +70,19 @@ void DynRenderBuffer_Draw(DynRenderBuffer* pBuf, u32 nStart, u16 nCount, int nPr
 
     GXInvalidateVtxCache();
     GXSetArray(GX_VA_POS, pBuf->apPos[nBuffer], 12);
-    GXSetArray(13, pBuf->apTexCoord[nBuffer], 8);     // GX_VA_TEX0
-    GXSetArray(11, pBuf->apColour[nBuffer], 4);       // GX_VA_CLR0
+    GXSetArray(GX_VA_TEX0, pBuf->apTexCoord[nBuffer], 8);
+    GXSetArray(GX_VA_CLR0, pBuf->apColour[nBuffer], 4);
     GXClearVtxDesc();
-    GXSetVtxDesc(GX_VA_POS, 3);                        // 16-bit indices
-    GXSetVtxDesc(11, 3);
-    GXSetVtxDesc(13, 3);
-    fn_80012520(gDynRenderGXPrimitives[nPrim], 2, nCount);
+    GXSetVtxDesc(GX_VA_POS, GX_INDEX16);
+    GXSetVtxDesc(GX_VA_CLR0, GX_INDEX16);
+    GXSetVtxDesc(GX_VA_TEX0, GX_INDEX16);
+    GxUtil_Begin(gDynRenderGXPrimitives[nPrim], GX_VTXFMT2, nCount);
     for (i = nStart; i < nStart + nCount; i++) {
-        fn_80070B68(pBuf->pIndices[i]);
-        fn_80070B5C(pBuf->pIndices[i]);
-        fn_80070B50(pBuf->pIndices[i]);
+        DynRenderBuffer_GXPosition1x16(pBuf->pIndices[i]);
+        DynRenderBuffer_GXColor1x16(pBuf->pIndices[i]);
+        DynRenderBuffer_GXTexCoord1x16(pBuf->pIndices[i]);
     }
-    fn_800124A8();
+    GxUtil_End();
 }
 
 // Append nVerts vertices (any array may be NULL); bFlip first switches to the other pair of arrays
@@ -154,7 +145,7 @@ void DynRenderBuffer_AddIndices(DynRenderBuffer* pBuf, u16* pIndices, u32 nCount
 
 // Append nCount draws (or, with no list, one draw of nCount indices of kind nPrim); bRestart starts
 // the list over. Appended draws start after the indices already there.
-// EA writes the list (DynRenderDrawList) as a stream of words through one cursor: the count, then
+// The list (DynRenderDrawList) is written as a stream of words through one cursor: the count, then
 // three words per draw (nStart, nCount, nPrim).
 void DynRenderBuffer_AddDraws(DynRenderBuffer* pBuf, const DynRenderDrawIn* pIn, u16 nCount, int nPrim,
                               u8 bRestart) {
@@ -204,114 +195,86 @@ void DynRenderBuffer_AddDraws(DynRenderBuffer* pBuf, const DynRenderDrawIn* pIn,
     }
 }
 
-// ---- GX index writes, not inlined ----
+// The SDK's GXTexCoord1x16, GXColor1x16 and GXPosition1x16 inlines compiled out of line: each
+// writes a vertex's index in that array.
 
-void fn_80070B50(u16 nIndex) {
-    *(volatile u16*)0xCC008000 = nIndex;
+static void DynRenderBuffer_GXTexCoord1x16(u16 nIndex) {
+    GXWGFifo.u16 = nIndex;
 }
 
-void fn_80070B5C(u16 nIndex) {
-    *(volatile u16*)0xCC008000 = nIndex;
+static void DynRenderBuffer_GXColor1x16(u16 nIndex) {
+    GXWGFifo.u16 = nIndex;
 }
 
-void fn_80070B68(u16 nIndex) {
-    *(volatile u16*)0xCC008000 = nIndex;
+static void DynRenderBuffer_GXPosition1x16(u16 nIndex) {
+    GXWGFifo.u16 = nIndex;
 }
 
-// ---- the static shader object hooks of rows 7, 8, 1 and 3 of lbl_80188E88 ----
-
-void fn_80070B74(void);
-void fn_80070B78(StaticShaderObject* pObj, ShaderCmds* pCmds);
-void fn_80070BAC(StaticShaderObject* pObj);
-void fn_80070BD0(StaticShaderObject* pObj);
-void fn_80070C24(StaticShaderObject* pObj, ShaderCmds* pCmds);
-void fn_80070C58(StaticShaderObject* pObj);
-void fn_80070C7C(StaticShaderObject* pObj);
-void fn_80070CD0(StaticShaderObject* pObj, ShaderCmds* pCmds);
-void fn_80070D04(StaticShaderObject* pObj);
-void fn_80070D28(StaticShaderObject* pObj);
-void fn_80070D7C(f32* pfWeight);
-void fn_80070D88(StaticShaderObject* pObj, ShaderCmds* pCmds);
-void fn_80070DBC(StaticShaderObject* pObj);
-void fn_80070DF4(StaticShaderObject* pObj);
-
-// Row 7's data hook: nothing.
-void fn_80070B74(void) {
+// The bump mapping parameters are not used.
+void SD_vShaderObject_BumpMapping_Type_SetParameters(void* pParams) {
 }
 
-// Row 7's static init: build the object's display list from pCmds.
-void fn_80070B78(StaticShaderObject* pObj, ShaderCmds* pCmds) {
+void SD_vShaderObject_BumpMapping_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
     ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
 }
 
-// Row 7's static close.
-void fn_80070BAC(StaticShaderObject* pObj) {
+void SD_vShaderObject_BumpMapping_Static_Close(StaticShaderObject* pObj) {
     ShaderData_CloseDisplayList(&pObj->anim);
 }
 
-// Row 7's static render: the display list (with the object's positions when the list sets none).
-void fn_80070BD0(StaticShaderObject* pObj) {
+void SD_vShaderObject_BumpMapping_Static_Render(StaticShaderObject* pObj) {
     if (pObj->anim.bNoPosArray != 0) {
         GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
     }
     SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
 }
 
-// Row 8's static init.
-void fn_80070C24(StaticShaderObject* pObj, ShaderCmds* pCmds) {
+void SD_vShaderObject_LambertTextured_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
     ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
 }
 
-// Row 8's static close.
-void fn_80070C58(StaticShaderObject* pObj) {
+void SD_vShaderObject_LambertTextured_Static_Close(StaticShaderObject* pObj) {
     ShaderData_CloseDisplayList(&pObj->anim);
 }
 
-// Row 8's static render.
-void fn_80070C7C(StaticShaderObject* pObj) {
+void SD_vShaderObject_LambertTextured_Static_Render(StaticShaderObject* pObj) {
     if (pObj->anim.bNoPosArray != 0) {
         GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
     }
     SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
 }
 
-// Row 1's static init.
-void fn_80070CD0(StaticShaderObject* pObj, ShaderCmds* pCmds) {
+void SD_vShaderObject_PrelitNonTextured_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
     ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
 }
 
-// Row 1's static close.
-void fn_80070D04(StaticShaderObject* pObj) {
+void SD_vShaderObject_PrelitNonTextured_Static_Close(StaticShaderObject* pObj) {
     ShaderData_CloseDisplayList(&pObj->anim);
 }
 
-// Row 1's static render.
-void fn_80070D28(StaticShaderObject* pObj) {
+void SD_vShaderObject_PrelitNonTextured_Static_Render(StaticShaderObject* pObj) {
     if (pObj->anim.bNoPosArray != 0) {
         GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
     }
     SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
 }
 
-// Row 3's data hook: the morph weight.
-void fn_80070D7C(f32* pfWeight) {
-    lbl_80281E70 = *pfWeight;
+void SD_vShaderObject_PrelitNonTexturedMorph_Type_SetParameters(f32* pfWeight) {
+    gSDPrelitNonTexturedMorphWeight = *pfWeight;
 }
 
-// Row 3's static init.
-void fn_80070D88(StaticShaderObject* pObj, ShaderCmds* pCmds) {
+void SD_vShaderObject_PrelitNonTexturedMorph_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
     ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
 }
 
-// Row 3's static close: free the morph animation's data.
-void fn_80070DBC(StaticShaderObject* pObj) {
+void SD_vShaderObject_PrelitNonTexturedMorph_Static_Close(StaticShaderObject* pObj) {
     MorphAnim_Free(&pObj->anim);
     ShaderData_CloseDisplayList(&pObj->anim);
 }
 
-// Row 3's static render: the display list, with the morph animation brought up to date first once
+// Draw the object's display list, with the morph animation brought up to date first once
 // in every three frames, each animation on its own frame of the cycle.
-void fn_80070DF4(StaticShaderObject* pObj) {
+void SD_vShaderObject_PrelitNonTexturedMorph_Static_Render(StaticShaderObject* pObj) {
     MorphAnim* pAnim = &pObj->anim;
 
     if (pObj->anim.bNoPosArray != 0) {
@@ -319,7 +282,7 @@ void fn_80070DF4(StaticShaderObject* pObj) {
     }
     if (MorphAnim_GetCount() != 0 && (u32)gSession.nFrameCount % 3 == pAnim->nIndex % 3 &&
         (u32)gSession.nFrameCount > MorphAnim_GetLastUpdateFrame(pAnim->nIndex)) {
-        MorphAnim_Update(pAnim, lbl_80281E70);
+        MorphAnim_Update(pAnim, gSDPrelitNonTexturedMorphWeight);
     }
     SD_CallDisplayList(pAnim->pList, pAnim->nListSize);
 }

@@ -1,132 +1,151 @@
-// LLObj_Gc.c (EA's name, from its asserts; also in EA's 2002 source tree): building and freeing a
-// model's mesh tree from its stream data, then the visibility tests (0x80007BC4..: move an
-// object's bounding sphere into camera space, then cull it), written earlier as
-// unsorted/code_80007BC4.c and not yet cleaned up. Last come the vertex format set-up, the model
-// parts' and array sets' type-function dispatch, and the camera and drawable getters.
+// LLObj_Gc.c: the models' mesh trees and their visibility. Builds a model from its stream data and
+// frees it, tests a mesh's bounding sphere against the view, and runs the functions of a mesh part's
+// or array set's type.
 
 #include "unsorted/cull.h"
 #include "dynobj.h"
+#include "gx.h"
 
-int fn_80007BC4(RenderObj* obj, Camera* cam, float* outDepth, int mode, float scale);
-void fn_80007930(UObjModelRoot* pRoot, int nSet);
-int fn_8000799C(UObjModelRoot* pRoot, UObjMesh* pMesh, int n, u8** ppData, u8** ppNext);
-void fn_80007658(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pData, int nCount, int n);
-void fn_80007824(UObjModelRoot* pRoot, int nSet);
+static void LLObj_DestroyMesh(UObjMesh* pMesh);
+static void LLObj_CreateMeshParts(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pCmds, int nCmdHalfwords,
+                                  int nUnused);
+static void LLObj_CopyArraySet(UObjModelRoot* pRoot, int nSet);
+static void LLObj_FreeArraySet(UObjModelRoot* pRoot, int nSet);
+static int  LLObj_CreateMesh(UObjModelRoot* pRoot, UObjMesh* pMesh, int nUnused, u8** ppData, u8** ppFree);
+static int  LLObj_ClipObjectGetDepth(UObjMesh* pMesh, Camera* pCamera, f32* pDepth, int eClipView,
+                                     f32 fScale);
+static void RC_TransformModelToView(Camera* pCamera, const Vec3* pModel, Vec3* pView);
+static Sphere* LLObj_GetBoundingSphere(UObjMesh* pMesh);
+static void ObjArraySet_Init(UObjArraySet* pSet, int nType, void* pInitData);
+static void ObjArraySet_Shutdown(UObjArraySet* pSet);
+static f32  RC_GetRenderCtxWideViewCosY(Camera* pCamera);
+static f32  RC_GetRenderCtxWideViewSinY(Camera* pCamera);
+static f32  RC_GetRenderCtxWideViewCosX(Camera* pCamera);
+static f32  RC_GetRenderCtxWideViewSinX(Camera* pCamera);
+static f32  RC_fGetRenderCtxHalfFieldOfViewCosY(Camera* spRenderCtx_p);
+static f32  RC_fGetRenderCtxHalfFieldOfViewSinY(Camera* spRenderCtx_p);
+static f32  RC_fGetRenderCtxHalfFieldOfViewCosX(Camera* spRenderCtx_p);
+static f32  RC_fGetRenderCtxHalfFieldOfViewSinX(Camera* spRenderCtx_p);
 
-// Builds a model from its stream data: the 'ARRA' chunks before the 'HEAD' chunk go to array set
-// 0's setup, and the meshes, built from the chunks after it, follow the model in one block.
-UObjModelRoot* fn_800073B4(u8* pData, int n) {
-    u8* pNext;
+// A mesh chunk's data, a UObjMeshInfo and 4 more bytes, and what comes before the drawing commands in
+// the chunk of them that may follow it.
+#define MESH_CHUNK_SIZE       0x94
+#define MESH_CMDS_HEADER_SIZE 0x78
+
+// Builds a model from its stream data. The model, its meshes and their tables of children are one
+// block; the parts and vertex arrays are allocated apart.
+UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused) {
+    u8* pFree;
     u8* pStart;
-    UObjArrayList list;
-    u32* pChunk;
+    UObjArrayList arrays;
+    UObjChunk* pChunk;
     UObjModelHead* pHead;
     UObjModelRoot* pRoot;
 
-    // The original stores pData, then pData + 8, and keeps pData in r30 (ours: r29): 95%.
     pStart = pData;
-    pData = pStart + 8;
-    list.n = 0;
+    pData = pStart + sizeof(UObjChunk);
+    arrays.nChunks = 0;
     for (;;) {
-        pChunk = (u32*)pData;
-        pData += 8;
-        if (pChunk[0] == 0x41525241) {  // 'ARRA'
-            list.ap[list.n++] = pData;
-            pData += pChunk[1];
-        } else if (pChunk[0] == 0x48454144) {   // 'HEAD'
+        pChunk = (UObjChunk*)pData;
+        pData += sizeof(UObjChunk);
+        if (pChunk->uTag == 'ARRA') {
+            arrays.apChunks[arrays.nChunks++] = pData;
+            pData += pChunk->nSize;
+        } else if (pChunk->uTag == 'HEAD') {
             break;
         }
     }
     pHead = (UObjModelHead*)pData;
     pData += sizeof(UObjModelHead);
+    // each mesh but the root is in one table of children
     pRoot = Circular_MemAllocFunc(sizeof(UObjModelRoot) + pHead->nMeshes * sizeof(UObjMesh) +
-                        (pHead->nMeshes - 1) * sizeof(UObjMesh*), MEMTYPE_LOW, 16, "LLObj_Gc.c", 198);
-    pNext = (u8*)pRoot;
-    pRoot->pE4 = NULL;
-    pRoot->pE0 = pStart;
-    pRoot->pE8 = pHead;
+                                      (pHead->nMeshes - 1) * sizeof(UObjMesh*),
+                                  MEMTYPE_LOW, 16, "LLObj_Gc.c", 198);
+    pFree = (u8*)pRoot;
+    pRoot->pUnsetBlock = NULL;
+    pRoot->pUnreadData = pStart;
+    pRoot->pHead = pHead;
     Mem_set(pRoot, 0, sizeof(pRoot->aSets));
-    pRoot->aSets[0].n30 = -1;
-    pRoot->aSets[1].n30 = -1;
-    pRoot->aSets[2].n30 = -1;
-    pRoot->aSets[3].n30 = -1;
-    fn_800081C8(&pRoot->aSets[0], 0, &list);
-    pNext += sizeof(UObjModelRoot);
-    pRoot->pMesh = (UObjMesh*)pNext;
-    pNext += pRoot->pE8->nMeshes * sizeof(UObjMesh);
-    fn_8000799C(pRoot, pRoot->pMesh, n, &pData, &pNext);
+    pRoot->aSets[0].nType = UOBJARRAYSET_NOT_MADE;
+    pRoot->aSets[1].nType = UOBJARRAYSET_NOT_MADE;
+    pRoot->aSets[2].nType = UOBJARRAYSET_NOT_MADE;
+    pRoot->aSets[3].nType = UOBJARRAYSET_NOT_MADE;
+    ObjArraySet_Init(&pRoot->aSets[0], 0, &arrays);
+    pFree += sizeof(UObjModelRoot);
+    pRoot->pMesh = (UObjMesh*)pFree;
+    pFree += pRoot->pHead->nMeshes * sizeof(UObjMesh);
+    LLObj_CreateMesh(pRoot, pRoot->pMesh, nUnused, &pData, &pFree);
     return pRoot;
 }
 
-// Frees a mesh's used parts and table, then its children's, recursively.
-void fn_80007524(UObjMesh* pMesh) {
+// Frees the parts of a mesh and of the meshes under it. The meshes themselves are in the model's block.
+static void LLObj_DestroyMesh(UObjMesh* pMesh) {
     UObjMesh* pChild;
     int i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < UOBJ_NUM_ARRAY_SETS; i++) {
         if (pMesh->abPartUsed[i]) {
-            fn_80008248(&pMesh->pParts[i]);
+            ObjPart_Shutdown(&pMesh->pParts[i]);
         }
     }
     if (pMesh->pParts != NULL) {
         Circular_MemFreeFunc(pMesh->pParts);
     }
-    pChild = pMesh->p10;
+    pChild = pMesh->pFirstChild;
     for (i = 0; i < pMesh->pInfo->nChildren; i++) {
-        fn_80007524(pChild);
-        pChild = pChild->p14;
+        LLObj_DestroyMesh(pChild);
+        pChild = pChild->pNext;
     }
 }
 
-// Frees a model fn_800073B4 made: its array sets 1-3, its mesh tree and itself.
-void fn_800075CC(UObjModelRoot* pRoot) {
+void LLObj_DestroyModel(UObjModelRoot* pRoot) {
     int i;
 
-    fn_80008214(&pRoot->aSets[0]);
-    for (i = 1; i < 4; i++) {
-        if (pRoot->aSets[i].n30 != -1) {
-            fn_80007930(pRoot, i);
+    ObjArraySet_Shutdown(&pRoot->aSets[0]);
+    for (i = 1; i < UOBJ_NUM_ARRAY_SETS; i++) {
+        if (pRoot->aSets[i].nType != UOBJARRAYSET_NOT_MADE) {
+            LLObj_FreeArraySet(pRoot, i);
         }
     }
-    fn_80007524(pRoot->pMesh);
-    if (pRoot->pE4 != NULL) {
-        Circular_MemFreeFunc(pRoot->pE4);
+    LLObj_DestroyMesh(pRoot->pMesh);
+    if (pRoot->pUnsetBlock != NULL) {
+        Circular_MemFreeFunc(pRoot->pUnsetBlock);
     }
     Circular_MemFreeFunc(pRoot);
 }
 
-// Makes a mesh's parts from the model data at pData: the first gets its type (pInfo->nPartType) set up
-// from a UObjPartDesc; when that part is used, the others are copies of it, each on its own array
-// set (made from set 0 when it is not yet). n is not used: fn_8000799C, the only caller, passes it.
-void fn_80007658(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pData, int nCount, int n) {
+// Makes a mesh's parts. The first has its display list built from the drawing commands; the others are
+// copies of it that draw from array sets of their own.
+static void LLObj_CreateMeshParts(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pCmds, int nCmdHalfwords,
+                                  int nUnused) {
     UObjPartDesc desc;
     int i;
 
-    if (nCount == 0) {
+    if (nCmdHalfwords == 0) {
         return;
     }
     pMesh->pParts = Circular_MemAllocFunc(pMesh->pInfo->nParts * sizeof(UObjMeshPart), MEMTYPE_LOW, 32,
-                                       "LLObj_Gc.c", 398);
+                                          "LLObj_Gc.c", 398);
     Mem_set(pMesh->pParts, 0, pMesh->pInfo->nParts * sizeof(UObjMeshPart));
     Mem_set(pMesh->abPartUsed, 0, sizeof(pMesh->abPartUsed));
-    desc.n0 = pMesh->pInfo->nParts;
-    desc.n4 = nCount;
-    desc.u0A = 0;
-    desc.pC = pData;
-    desc.u8 = pMesh->pInfo->nFrame;
-    if (pMesh->pInfo->uDrawFlags & 1) {
-        desc.u0A |= 1;
+    desc.nParts = pMesh->pInfo->nParts;
+    desc.nCmdHalfwords = nCmdHalfwords;
+    desc.uFlags = 0;
+    desc.pCmds = pCmds;
+    desc.nFrame = pMesh->pInfo->nFrame;
+    if (pMesh->pInfo->uDrawFlags & UOBJMESH_DRAW_CONSTANT_ALPHA) {
+        desc.uFlags |= UOBJMESH_DRAW_CONSTANT_ALPHA;
     }
-    fn_8000827C(pMesh->pParts, &pRoot->aSets[0], pMesh->pInfo->nPartType, &desc);
-    if (pMesh->pParts->u8 != 0) {
+    ObjPart_Init(pMesh->pParts, &pRoot->aSets[0], pMesh->pInfo->nPartType, &desc);
+    if (pMesh->pParts->pList != NULL) {
         pMesh->abPartUsed[0] = 1;
-        pMesh->n20 = pMesh->pParts->u8;
-        pMesh->n24 = pMesh->pParts->n4;
+        pMesh->pList = pMesh->pParts->pList;
+        pMesh->nListSize = pMesh->pParts->nListSize;
     }
-    if (pMesh->abPartUsed[0] != 0) {
-        for (i = 1; i < desc.n0; i++) {
-            if (pRoot->aSets[i].n30 == -1) {
-                fn_80007824(pRoot, i);
+    if (pMesh->abPartUsed[0]) {
+        for (i = 1; i < desc.nParts; i++) {
+            if (pRoot->aSets[i].nType == UOBJARRAYSET_NOT_MADE) {
+                LLObj_CopyArraySet(pRoot, i);
             }
             pMesh->pParts[i] = pMesh->pParts[0];
             pMesh->pParts[i].pSet = &pRoot->aSets[i];
@@ -135,270 +154,291 @@ void fn_80007658(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pData, int nCount, i
     }
 }
 
-// Makes array set nSet a copy of set 0, with its own copy of each array (sizes rounded up to 32).
-void fn_80007824(UObjModelRoot* pRoot, int nSet) {
-    u32 uSize;
+// Makes array set nSet a copy of set 0, with its own copy of the positions.
+static void LLObj_CopyArraySet(UObjModelRoot* pRoot, int nSet) {
+    u32 nSize;
     int i;
 
     pRoot->aSets[nSet] = pRoot->aSets[0];
-    for (i = 0; i < 5; i++) {
-        if (pRoot->aSets[0].an20[i] != 0) {
-            uSize = (pRoot->aSets[0].an20[i] * 12 + 31) & ~31;
-            pRoot->aSets[nSet].ap0[i] = Circular_MemAllocFunc(uSize, MEMTYPE_LOW, 32, "LLObj_Gc.c", 473);
-            Mem_cpy(pRoot->aSets[nSet].ap0[i], pRoot->aSets[0].ap0[i], uSize);
+    for (i = 0; i < UOBJ_NUM_FRAMES; i++) {
+        if (pRoot->aSets[0].aPosCounts[i] != 0) {
+            nSize = (pRoot->aSets[0].aPosCounts[i] * (3 * sizeof(f32)) + 31) & ~31;
+            pRoot->aSets[nSet].apPos[i] = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 32, "LLObj_Gc.c", 473);
+            Mem_cpy(pRoot->aSets[nSet].apPos[i], pRoot->aSets[0].apPos[i], nSize);
         }
     }
 }
 
-// Frees array set nSet's arrays (those set 0 has rows for).
-void fn_80007930(UObjModelRoot* pRoot, int nSet) {
+// Frees the positions of a set LLObj_CopyArraySet made.
+static void LLObj_FreeArraySet(UObjModelRoot* pRoot, int nSet) {
     int i;
 
-    for (i = 0; i < 5; i++) {
-        if (pRoot->aSets[0].an20[i] != 0) {
-            Circular_MemFreeFunc(pRoot->aSets[nSet].ap0[i]);
+    for (i = 0; i < UOBJ_NUM_FRAMES; i++) {
+        if (pRoot->aSets[0].aPosCounts[i] != 0) {
+            Circular_MemFreeFunc(pRoot->aSets[nSet].apPos[i]);
         }
     }
 }
 
-// Builds a mesh and, depth first, its children from the model data at *ppData; the children's
-// pointer tables are taken from *ppNext. The children follow the mesh in memory. Returns how many
-// meshes it built.
-int fn_8000799C(UObjModelRoot* pRoot, UObjMesh* pMesh, int n, u8** ppData, u8** ppNext) {
-    int nCount = 1;
+// Builds a mesh and the meshes under it, which follow it in memory, from the data at *ppData; their
+// tables of children are taken from *ppFree. Both are moved past what was used. Returns how many meshes
+// it built.
+static int LLObj_CreateMesh(UObjModelRoot* pRoot, UObjMesh* pMesh, int nUnused, u8** ppData, u8** ppFree) {
+    int nMeshes = 1;
     UObjMesh* pChild;
     int nBuilt;
     int i;
     u8* pChunk;
 
-    *ppData += 8;
+    *ppData += sizeof(UObjChunk);
     pChunk = *ppData;
-    *ppData = pChunk + 0x94;
+    *ppData = pChunk + MESH_CHUNK_SIZE;
     pMesh->pInfo = (UObjMeshInfo*)pChunk;
-    pMesh->n20 = 0;
-    pMesh->n24 = 0;
+    pMesh->pList = NULL;
+    pMesh->nListSize = 0;
     pMesh->pParts = NULL;
     pMesh->nDrawPart = 0;
     Mem_set(pMesh->abPartUsed, 0, sizeof(pMesh->abPartUsed));
     if (pMesh->pInfo->nCommandWords != 0) {
         pChunk = *ppData;
-        *ppData += 8;
-        *ppData += 0x78;
-        fn_80007658(pRoot, pMesh, *ppData, pMesh->pInfo->nCommandWords * 2, n);
-        *ppData = &(*ppData)[((u32*)pChunk)[1] - 0x78];   // past the chunk (its size at [1])
+        *ppData += sizeof(UObjChunk);
+        *ppData += MESH_CMDS_HEADER_SIZE;
+        LLObj_CreateMeshParts(pRoot, pMesh, *ppData, pMesh->pInfo->nCommandWords * 2, nUnused);
+        *ppData = &(*ppData)[((UObjChunk*)pChunk)->nSize - MESH_CMDS_HEADER_SIZE];
     }
     pMesh->ppChildren = NULL;
     if (pMesh->pInfo->nChildren != 0) {
-        pMesh->ppChildren = (UObjMesh**)*ppNext;
-        *ppNext += pMesh->pInfo->nChildren * sizeof(UObjMesh*);
+        pMesh->ppChildren = (UObjMesh**)*ppFree;
+        *ppFree += pMesh->pInfo->nChildren * sizeof(UObjMesh*);
         pChild = pMesh + 1;
         for (i = 0; i < pMesh->pInfo->nChildren; i++) {
             pMesh->ppChildren[pMesh->pInfo->nChildren - i - 1] = pChild;
             if (i != 0) {
-                pChild->p14 = pMesh->p10;
+                pChild->pNext = pMesh->pFirstChild;
             } else {
-                pChild->p14 = NULL;
+                pChild->pNext = NULL;
             }
-            pMesh->p10 = pChild;
-            pChild->pC = pMesh;
-            nBuilt = fn_8000799C(pRoot, pChild, n, ppData, ppNext);
-            nCount += nBuilt;
+            pMesh->pFirstChild = pChild;
+            pChild->pParent = pMesh;
+            nBuilt = LLObj_CreateMesh(pRoot, pChild, nUnused, ppData, ppFree);
+            nMeshes += nBuilt;
             pChild += nBuilt;
         }
     }
-    return nCount;
+    return nMeshes;
 }
 
-// Culls a mesh by its bounding sphere scaled by fScale: DC_CLIP_OUT_OF_VIEW, DC_CLIP_IN_VIEW when
-// it is wholly in view (mode 0, then mode 1), else DC_CLIP_PARTLY_IN_VIEW. fDist and fHalfFovTan
-// are not used.
+// How to draw a mesh whose bounding sphere, scaled by fScale, is where it is in the view. One that is
+// only a little out of view at the sides is not worth clipping. fDist and fHalfFovTan are not used.
 int LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pCamera, f32 fDist, f32 fHalfFovTan, f32 fScale) {
-    int nClip;
-    int nRet;
+    int eClip;
+    int eMethod;
 
-    nClip = fn_80007BC4((RenderObj*)pMesh, pCamera, NULL, 0, fScale);
-    if (nClip == 2) {
+    eClip = LLObj_ClipObjectGetDepth(pMesh, pCamera, NULL, CLIP_TO_VIEW, fScale);
+    if (eClip == CLIP_OUT_OF_VIEW) {
         return DC_CLIP_OUT_OF_VIEW;
     }
-    if (nClip == 1) {
+    if (eClip == CLIP_IN_VIEW) {
         return DC_CLIP_IN_VIEW;
     }
-    nClip = fn_80007BC4((RenderObj*)pMesh, pCamera, NULL, 1, fScale);
-    nRet = DC_CLIP_PARTLY_IN_VIEW;
-    if (nClip == 1) {
-        nRet = DC_CLIP_IN_VIEW;
+    eClip = LLObj_ClipObjectGetDepth(pMesh, pCamera, NULL, CLIP_TO_WIDE_VIEW, fScale);
+    eMethod = DC_CLIP_PARTLY_IN_VIEW;
+    if (eClip == CLIP_IN_VIEW) {
+        eMethod = DC_CLIP_IN_VIEW;
     }
-    return nRet;
+    return eMethod;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-int fn_80007BC4(RenderObj* obj, Camera* cam, float* outDepth, int mode, float scale) {
+// LLObj_ClipObject, which also gives how far in front of the camera the sphere's center is (pDepth may
+// be NULL).
+static int LLObj_ClipObjectGetDepth(UObjMesh* pMesh, Camera* pCamera, f32* pDepth, int eClipView,
+                                    f32 fScale) {
     Sphere sphere;
-    Vec4 pos;
-    Sphere* bounds = fn_800082F8(obj);
+    Vec4 vPos;
+    Sphere* pBounds = LLObj_GetBoundingSphere(pMesh);
 
-    Vec3Copy((f32*)bounds, (f32*)&pos);
-    pos.w = 1.0f;
-    LLMath_mat44fltMultiply(cam->viewMtx, &pos, &pos);
-    Vec3Copy((f32*)&pos, (f32*)&sphere);
-    if (outDepth != 0) {
-        *outDepth = sphere.z;
+    Vec3Copy(&pBounds->x, &vPos.x);
+    vPos.w = 1.0f;
+    LLMath_mat44fltMultiply(pCamera->mModelToView, &vPos, &vPos);
+    Vec3Copy(&vPos.x, &sphere.x);
+    if (pDepth != NULL) {
+        *pDepth = sphere.z;
     }
-    sphere.radius = bounds->radius * scale;
-    return fn_80007D74(&sphere, cam, mode);
+    sphere.radius = pBounds->radius * fScale;
+    return LLObj_ClipSphere(&sphere, pCamera, eClipView);
 }
 
-void fn_80007C80(Camera* cam, const Vec3* src, Vec3* dst) {
-    Vec4 pos;
+static void RC_TransformModelToView(Camera* pCamera, const Vec3* pModel, Vec3* pView) {
+    Vec4 vPos;
 
-    Vec3Copy((f32*)src, (f32*)&pos);
-    pos.w = 1.0f;
-    LLMath_mat44fltMultiply(cam->viewMtx, &pos, &pos);
-    Vec3Copy((f32*)&pos, (f32*)dst);
+    Vec3Copy(&pModel->x, &vPos.x);
+    vPos.w = 1.0f;
+    LLMath_mat44fltMultiply(pCamera->mModelToView, &vPos, &vPos);
+    Vec3Copy(&vPos.x, &pView->x);
 }
 
-int fn_80007CE8(RenderObj* obj, Camera* cam, int mode, float scale) {
+// Where a mesh's bounding sphere, scaled by fScale, is in the view: LLObj_ClipSphere's answer.
+int LLObj_ClipObject(UObjMesh* pMesh, Camera* pCamera, int eClipView, f32 fScale) {
     Sphere sphere;
 
-    fn_80007C80(cam, (Vec3*)fn_800082F8(obj), (Vec3*)&sphere);
-    sphere.radius = scale * fn_800082F8(obj)->radius;
-    return fn_80007D74(&sphere, cam, mode);
+    RC_TransformModelToView(pCamera, (Vec3*)LLObj_GetBoundingSphere(pMesh), (Vec3*)&sphere);
+    sphere.radius = fScale * LLObj_GetBoundingSphere(pMesh)->radius;
+    return LLObj_ClipSphere(&sphere, pCamera, eClipView);
 }
 
-// Sphere vs view frustum test. The sphere is already in camera space.
-// Returns 1 = fully visible, 2 = not visible, 4 = touching a side edge, 8 = touching the near limit;
-// an orthographic camera gives only 2 or 4 (in view).
-int fn_80007D74(Sphere* s, Camera* cam, int mode) {
-    float a, b, c, d;
-    float px, pz, dist;
-    int result;
+// Where a sphere, already in camera space, is in the view (CLIP_*). A flat camera tells only whether it
+// is in view at all, as CLIP_CROSSES_SIDE, and ignores eClipView.
+int LLObj_ClipSphere(Sphere* pSphere, Camera* pCamera, int eClipView) {
+    f32 fSinX, fCosX, fSinY, fCosY;
+    f32 fAcross, fAlong, fDist;
+    int eClip;
 
-    if (fn_80008378(Camera_GetLens(cam)) == 0) {
-        if (s->z + s->radius > fn_80008368(cam)) return 2;
-        if (s->z + s->radius < fn_80008360(cam)) return 2;
+    if (CA_GetCameraType(RC_spGetRenderCtxCamera(pCamera)) == 0) {
+        if (pSphere->z + pSphere->radius > RC_fGetRenderCtxFarZClip(pCamera)) {
+            return CLIP_OUT_OF_VIEW;
+        }
+        if (pSphere->z + pSphere->radius < RC_fGetRenderCtxNearZClip(pCamera)) {
+            return CLIP_OUT_OF_VIEW;
+        }
 
-        result = 1;
-        switch (mode) {
-        case 0:
-            a = fn_80008358(cam); b = fn_80008350(cam);
-            c = fn_80008348(cam); d = fn_80008340(cam);
+        eClip = CLIP_IN_VIEW;
+        switch (eClipView) {
+        case CLIP_TO_VIEW:
+            fSinX = RC_fGetRenderCtxHalfFieldOfViewSinX(pCamera);
+            fCosX = RC_fGetRenderCtxHalfFieldOfViewCosX(pCamera);
+            fSinY = RC_fGetRenderCtxHalfFieldOfViewSinY(pCamera);
+            fCosY = RC_fGetRenderCtxHalfFieldOfViewCosY(pCamera);
             break;
-        case 1:
-            a = fn_80008338(cam); b = fn_80008330(cam);
-            c = fn_80008328(cam); d = fn_80008320(cam);
+        case CLIP_TO_WIDE_VIEW:
+            fSinX = RC_GetRenderCtxWideViewSinX(pCamera);
+            fCosX = RC_GetRenderCtxWideViewCosX(pCamera);
+            fSinY = RC_GetRenderCtxWideViewSinY(pCamera);
+            fCosY = RC_GetRenderCtxWideViewCosY(pCamera);
             break;
         }
 
-        px = s->x * b;
-        pz = s->z * -a;
-        dist = px + pz;
-        if (dist >= s->radius) { result = 2; goto done; }
-        if (-dist <= s->radius) result = 4;
-        dist = -px + pz;
-        if (dist >= s->radius) { result = 2; goto done; }
-        if (-dist <= s->radius) result = 4;
-
-        px = s->y * d;
-        pz = s->z * -c;
-        dist = px + pz;
-        if (dist >= s->radius) { result = 2; goto done; }
-        if (-dist <= s->radius) result = 4;
-        dist = -px + pz;
-        if (dist >= s->radius) { result = 2; goto done; }
-        if (-dist <= s->radius) result = 4;
-
-    done:
-        if (result != 2) {
-            if (s->z - s->radius <= fn_80008360(cam)) result = 8;
+        // How far the center is outside each of the view's four sides.
+        fAcross = pSphere->x * fCosX;
+        fAlong = pSphere->z * -fSinX;
+        fDist = fAcross + fAlong;
+        if (fDist >= pSphere->radius) {
+            eClip = CLIP_OUT_OF_VIEW;
+        } else {
+            if (-fDist <= pSphere->radius) {
+                eClip = CLIP_CROSSES_SIDE;
+            }
+            fDist = -fAcross + fAlong;
+            if (fDist >= pSphere->radius) {
+                eClip = CLIP_OUT_OF_VIEW;
+            } else {
+                if (-fDist <= pSphere->radius) {
+                    eClip = CLIP_CROSSES_SIDE;
+                }
+                fAcross = pSphere->y * fCosY;
+                fAlong = pSphere->z * -fSinY;
+                fDist = fAcross + fAlong;
+                if (fDist >= pSphere->radius) {
+                    eClip = CLIP_OUT_OF_VIEW;
+                } else {
+                    if (-fDist <= pSphere->radius) {
+                        eClip = CLIP_CROSSES_SIDE;
+                    }
+                    fDist = -fAcross + fAlong;
+                    if (fDist >= pSphere->radius) {
+                        eClip = CLIP_OUT_OF_VIEW;
+                    } else if (-fDist <= pSphere->radius) {
+                        eClip = CLIP_CROSSES_SIDE;
+                    }
+                }
+            }
         }
-        return result;
+        if (eClip != CLIP_OUT_OF_VIEW) {
+            if (pSphere->z - pSphere->radius <= RC_fGetRenderCtxNearZClip(pCamera)) {
+                eClip = CLIP_CROSSES_NEAR;
+            }
+        }
+        return eClip;
     } else {
-        float top    =  Camera_GetLens(cam)->fFlatHeight / 2.0f;
-        float bottom = -Camera_GetLens(cam)->fFlatHeight / 2.0f;
-        float right  =  Camera_GetLens(cam)->fFlatWidth / 2.0f;
-        float left   = -Camera_GetLens(cam)->fFlatWidth / 2.0f;
+        f32 fTop = RC_spGetRenderCtxCamera(pCamera)->fFlatHeight / 2.0f;
+        f32 fBottom = -RC_spGetRenderCtxCamera(pCamera)->fFlatHeight / 2.0f;
+        f32 fRight = RC_spGetRenderCtxCamera(pCamera)->fFlatWidth / 2.0f;
+        f32 fLeft = -RC_spGetRenderCtxCamera(pCamera)->fFlatWidth / 2.0f;
 
-        if (s->z + s->radius > fn_80008368(cam)) return 2;
-        if (s->z + s->radius < fn_80008360(cam)) return 2;
-        if (s->x - s->radius > right || s->x + s->radius < left ||
-            s->y - s->radius > top || s->y + s->radius < bottom) {
-            return 2;
+        if (pSphere->z + pSphere->radius > RC_fGetRenderCtxFarZClip(pCamera)) {
+            return CLIP_OUT_OF_VIEW;
         }
-        return 4;
+        if (pSphere->z + pSphere->radius < RC_fGetRenderCtxNearZClip(pCamera)) {
+            return CLIP_OUT_OF_VIEW;
+        }
+        if (pSphere->x - pSphere->radius > fRight || pSphere->x + pSphere->radius < fLeft
+            || pSphere->y - pSphere->radius > fTop || pSphere->y + pSphere->radius < fBottom) {
+            return CLIP_OUT_OF_VIEW;
+        }
+        return CLIP_CROSSES_SIDE;
     }
 }
 
-// ---- end of sweep code ----
+// This file's state. Only LLObj_InitModule uses it.
+typedef struct LLObjState {
+    u8   unk0[0x10];
+    s32  nUnread1;              // 0x10
+    s32  nUnread2;              // 0x14
+} LLObjState;
 
-// ---- sweep code (not yet cleaned up) ----
+LLObjState gLLObjState;
+LLObjState* gpLLObjState = &gLLObjState;
 
-typedef struct {
-    /* 0x00 */ char pad0[0x10];
-    /* 0x10 */ int unk10;
-    /* 0x14 */ int unk14;
-} UnkGlobal;
-
-UnkGlobal lbl_801A24A0;
-UnkGlobal* lbl_80280DA0 = &lbl_801A24A0;
-
-void GXSetVtxAttrFmt(int vtxfmt, int attr, int cnt, int type, unsigned char frac);
-
-void fn_800080D0(void) {
+void LLObj_StartFrame_Empty(void) {
 }
 
-void fn_800080D4(void) {
-    lbl_80280DA0->unk14 = 0;
-    lbl_80280DA0->unk10 = 0;
-    GXSetVtxAttrFmt(0, GX_VA_POS, 1, 4, 0);
-    GXSetVtxAttrFmt(0, 11, 1, 5, 0);
-    GXSetVtxAttrFmt(0, 13, 1, 3, 9);
-    GXSetVtxAttrFmt(0, 14, 1, 3, 9);
-    GXSetVtxAttrFmt(0, 10, 0, 4, 0);
-    GXSetVtxAttrFmt(4, GX_VA_POS, 1, 4, 0);
-    GXSetVtxAttrFmt(4, 11, 1, 5, 0);
-    GXSetVtxAttrFmt(4, 13, 1, 4, 0);
+// Sets GX's vertex formats 0, for the meshes, and 4, for vertices with f32 texture coordinates.
+void LLObj_InitModule(void) {
+    gpLLObjState->nUnread2 = 0;
+    gpLLObjState->nUnread1 = 0;
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_S16, 9);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX1, GX_TEX_ST, GX_S16, 9);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, GX_NRM_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT4, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT4, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT4, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
 }
 
-void fn_800081C4(void) {
+void LLObj_CloseModule_Empty(void) {
 }
 
-// Gives an array set its mode and runs the mode's setup function on it.
-void fn_800081C8(UObjArraySet* pSet, int nMode, void* pArg) {
-    pSet->n30 = nMode;
-    pSet->pFuncs = &lbl_80188E78[nMode].set;
-    pSet->pFuncs->p0(pSet, pArg);
+static void ObjArraySet_Init(UObjArraySet* pSet, int nType, void* pInitData) {
+    pSet->nType = nType;
+    pSet->pFuncs = &gSDContainerInterfaces[nType].set;
+    pSet->pFuncs->pfnInit(pSet, pInitData);
 }
 
-void fn_80008214(UObjArraySet* pSet) {
-    if (pSet->pFuncs->p4 != NULL) {
-        pSet->pFuncs->p4(pSet);
+static void ObjArraySet_Shutdown(UObjArraySet* pSet) {
+    if (pSet->pFuncs->pfnShutdown != NULL) {
+        pSet->pFuncs->pfnShutdown(pSet);
     }
 }
 
-void fn_80008248(UObjMeshPart* pPart) {
-    if (pPart->pFuncs->p4 != NULL) {
-        pPart->pFuncs->p4(pPart);
+void ObjPart_Shutdown(UObjMeshPart* pPart) {
+    if (pPart->pFuncs->pfnShutdown != NULL) {
+        pPart->pFuncs->pfnShutdown(pPart);
     }
 }
 
-// Gives a mesh part its type and array set and runs the type's setup function on it.
-void fn_8000827C(UObjMeshPart* pPart, UObjArraySet* pSet, int nType, void* pArg) {
-    pPart->n0 = nType;
+void ObjPart_Init(UObjMeshPart* pPart, UObjArraySet* pSet, int eType, void* pDesc) {
+    pPart->eType = eType;
     pPart->pSet = pSet;
-    pPart->pFuncs = &lbl_80188E88[nType].part;
-    pPart->pFuncs->p0(pPart, pArg);
+    pPart->pFuncs = &gSDShaderObjectInterfaces[eType].part;
+    pPart->pFuncs->pfnInit(pPart, pDesc);
 }
 
-// Draws a mesh part through its type's draw function (UObjPartFuncs.p8).
 void ObjPart_Draw(UObjMeshPart* pPart) {
-    pPart->pFuncs->p8(pPart);
+    pPart->pFuncs->pfnDraw(pPart);
 }
 
-extern void fn_800070DC(void);
-
-Sphere* fn_800082F8(RenderObj* obj) {
-    return &obj->data->bounds;
+static Sphere* LLObj_GetBoundingSphere(UObjMesh* pMesh) {
+    return (Sphere*)pMesh->pInfo->vCenter;
 }
 
 void Vec3Copy(const f32* pSrc, f32* pDst) {
@@ -407,25 +447,57 @@ void Vec3Copy(const f32* pSrc, f32* pDst) {
     pDst[2] = pSrc[2];
 }
 
-float fn_80008320(Camera* cam) { return cam->unk220; }
-float fn_80008328(Camera* cam) { return cam->unk21C; }
-float fn_80008330(Camera* cam) { return cam->unk218; }
-float fn_80008338(Camera* cam) { return cam->unk214; }
-float fn_80008340(Camera* cam) { return cam->unk210; }
-float fn_80008348(Camera* cam) { return cam->unk208; }
-float fn_80008350(Camera* cam) { return cam->unk20C; }
-float fn_80008358(Camera* cam) { return cam->unk204; }
-float fn_80008360(Camera* cam) { return cam->unk1F4; }
-float fn_80008368(Camera* cam) { return cam->unk1F8; }
-CamLens* Camera_GetLens(Camera* cam) { return cam->unk10; }
-int fn_80008378(CamLens* sub) { return sub->nType; }
+static f32 RC_GetRenderCtxWideViewCosY(Camera* pCamera) {
+    return pCamera->fCosWideViewY;
+}
 
-// Waits until the GPU has drawn up to the last break point.
+static f32 RC_GetRenderCtxWideViewSinY(Camera* pCamera) {
+    return pCamera->fSinWideViewY;
+}
+
+static f32 RC_GetRenderCtxWideViewCosX(Camera* pCamera) {
+    return pCamera->fCosWideViewX;
+}
+
+static f32 RC_GetRenderCtxWideViewSinX(Camera* pCamera) {
+    return pCamera->fSinWideViewX;
+}
+
+static f32 RC_fGetRenderCtxHalfFieldOfViewCosY(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->fCosHalfViewY;
+}
+
+static f32 RC_fGetRenderCtxHalfFieldOfViewSinY(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->fSinHalfViewY;
+}
+
+static f32 RC_fGetRenderCtxHalfFieldOfViewCosX(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->fCosHalfViewX;
+}
+
+static f32 RC_fGetRenderCtxHalfFieldOfViewSinX(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->fSinHalfViewX;
+}
+
+f32 RC_fGetRenderCtxNearZClip(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->fNearZ;
+}
+
+f32 RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->fFarZ;
+}
+
+CamLens* RC_spGetRenderCtxCamera(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->pLens;
+}
+
+int CA_GetCameraType(CamLens* pLens) {
+    return pLens->nType;
+}
+
 void DL_vWaitForEndOfDrawing(void) {
-    fn_800070DC();
+    Displ_WaitForBreakPoint();
 }
 
-void LLObj_FrameEmpty(void) {
+void LLObj_EndFrame_Empty(void) {
 }
-
-// ---- end of sweep code ----

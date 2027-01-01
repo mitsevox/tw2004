@@ -146,13 +146,13 @@ StreamManager.c:
 	.bss        start:0x801A3728 end:0x801A4900
 	.sdata      start:0x80280DF8 end:0x80280E00
 
-Code80015470.c:
+LLDisSt_Gc.c:
 	.text       start:0x80015470 end:0x80016198
 	.bss        start:0x801A4900 end:0x801B8A98
 	.sdata      start:0x80280E00 end:0x80280E08
 	.sdata2     start:0x80282B80 end:0x80282BA0
 
-Code80016198.c:
+LLPrims_Gc.c:
 	.text       start:0x80016198 end:0x80016CB8
 	.bss        start:0x801B8A98 end:0x801B8BA8
 	.sdata      start:0x80280E08 end:0x80280E10
@@ -502,7 +502,7 @@ GoHoleLoader.c:
 	.sdata      start:0x802811E8 end:0x802811F0
 	.sbss       start:0x80281E68 end:0x80281E70
 
-Code8006F608.c:
+weather.c:
 	.text       start:0x8006F608 end:0x8006FCDC
 	.data       start:0x80188900 end:0x80188DF0
 	.bss        start:0x801D7100 end:0x801D7120
@@ -735,7 +735,7 @@ GlowMgr.c:
 	.text       start:0x8009A928 end:0x8009AA28
 	.sdata2     start:0x80283E90 end:0x80283E98
 
-Code8009AA28.c:
+SunFlr.c:
 	.text       start:0x8009AA28 end:0x8009B320
 	.data       start:0x80189E78 end:0x8018C6C8
 	.bss        start:0x801E1470 end:0x801E3068
@@ -961,7 +961,7 @@ rcmp_mad_codec.c:
 	.sbss       start:0x802821C0 end:0x802821C8
 	.sdata2     start:0x802841C8 end:0x802841D8
 
-Code800B9944.c:
+FEObject.c:
 	.text       start:0x800B9944 end:0x800B9FF0
 	.sdata      start:0x802814E8 end:0x80281508
 	.sbss       start:0x802821C8 end:0x802821E8

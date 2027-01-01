@@ -62,7 +62,7 @@ static void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
 
 // Park the save file images: take the ARAM once, allocate both images, then let fn_8009EF98 copy
 // the first to ARAM and free both.
-void fn_8009CC00(void) {
+void MC_Init(void) {
     gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
     if (gMCSaveAramAddress == 0) {
         gMCSaveAramAddress = GoARAM_Alloc(MC_BUFFER_SIZE + 0x20);
@@ -78,7 +78,7 @@ void fn_8009CC00(void) {
 
 // Free the icon and banner objects, MC.c's 'eagm' list (MC_FreeEAGameList), the first image and the
 // ARAM. The second image is not freed.
-void fn_8009CC88(void) {
+void MC_DeInit(void) {
     if (gpMCIconObject != NULL) {
         Circular_MemFreeFunc(gpMCIconObject);
         gpMCIconObject = NULL;
@@ -134,7 +134,7 @@ static s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* p
     CARDRenameAsync(nChan, pOldName, pNewName, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
         Gaud_Cycle();
     }
     switch (nResult) {
@@ -168,7 +168,7 @@ static s32 MC_CardOpen(int nPort, s32 nSlot, const char* pName, CARDFileInfo* pF
     do {
         Gaud_Cycle();
         nResult = CARDOpen(nChan, pName, pFile);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     } while (nResult == CARD_RESULT_BUSY);
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -196,7 +196,7 @@ static s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     do {
         Gaud_Cycle();
         nResult = CARDClose(pFile);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     } while (nResult == CARD_RESULT_BUSY);
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -222,7 +222,7 @@ static s32 MC_CardProbe(s32 nPort, s32 nSlot) {
     do {
         Gaud_Cycle();
         nResult = CARDProbeEx(nPort, &nMemSize, &nSectorSize);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     } while (nResult == CARD_RESULT_BUSY);
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -399,7 +399,7 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -428,7 +428,7 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -504,7 +504,7 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
         do {
             Gaud_Cycle();
             nResult = CARDUnmount(nChan);
-            fn_8006C63C();
+            GO_vMinimalMainLoop();
         } while (nResult == CARD_RESULT_BUSY);
         switch (nResult) {
         case CARD_RESULT_FATAL_ERROR:
@@ -587,7 +587,7 @@ s32 MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen) {
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -629,7 +629,7 @@ static s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDF
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -663,7 +663,7 @@ static s32 fn_8009E130(s32 nPort, s32 nSlot, CARDFileInfo* pFile, const void* pB
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -697,7 +697,7 @@ static s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     do {
         Gaud_Cycle();
         nResult = CARDGetStatus(nChan, nFileNo, pStat);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     } while (nResult == CARD_RESULT_BUSY);
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -723,7 +723,7 @@ static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     CARDSetStatus(nChan, nFile, pStat);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -832,7 +832,7 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -869,7 +869,7 @@ s32 fn_8009E918(s32 nPort, s32 nSlot) {
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
         MC_OnBusy(nPort, nSlot);
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
@@ -1261,13 +1261,13 @@ s32 MC_CheckCardReady(s32 nPort, s32 nSlot) {
 }
 
 // Vertex format 2: position (x, y, z floats), colour (RGBA8) and a texture coordinate (s, t floats).
-void fn_8009F780(void) {
+void SD_InitVertexFormat(void) {
     GXSetVtxAttrFmt(2, GX_VA_POS, 1, 4, 0);
     GXSetVtxAttrFmt(2, 11, 1, 5, 0);
     GXSetVtxAttrFmt(2, 13, 1, 4, 0);
 }
 
-void fn_8009F7E4(void) {
+void SD_ShutdownVertexFormat_Empty(void) {
 }
 
 // Whether a multitap is plugged into the port (gbMCMultitapPluggedIn); MC_Connect sets it to 0 for both

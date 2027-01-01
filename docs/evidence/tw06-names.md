@@ -198,7 +198,7 @@ Functions still unnamed or named from TW06:
 | `800954A4` | `fn_800954A4` | `TI_sReadCounter` | medium | PS2 calls(r0,1) |
 | `80096530` | `fn_80096530` | `CharacterState_UpdateGameEmotionState` | medium | PS2 calls(r0,1) |
 | `8009C0BC` | `fn_8009C0BC` | `GR_BuildGridRenderData` | medium | PS2 anchor(1)+graph |
-| `800B52D4` | `fn_800B52D4` | `SD_vShaderObject_Rain_Dynamic_Refresh` | medium | Xbox anchor(2)+graph |
+| `800B52D4` | `SD_vShaderObject_Rain_Dynamic_Refresh` | `SD_vShaderObject_Rain_Dynamic_Refresh` | medium | Xbox anchor(2)+graph |
 | `800BB6FC` | `fn_800BB6FC` | `SitDev_GetCommentaryZones` | medium | PS2 nbr2(r1,2) |
 | `800BCA60` | `fn_800BCA60` | `modifyFinalLie` | medium | PS2 nbr2(r1,2) |
 | `800BDC20` | `fn_800BDC20` | `GolfCamera_InitZoomToAimCamera` | medium | PS2 nbr(r1,2) |
@@ -212,7 +212,7 @@ Functions still unnamed or named from TW06:
 | `800DDFB4` | `fn_800DDFB4` | `GM_DoPreshotAnimation` | medium | PS2 nbr(r1,2) |
 | `800DEA44` | `GM_ReplaceOOBBall` | `GM_ReplaceOOBBall` | medium | PS2 nbr(r4,2) |
 | `800E53B8` | `GUI_IsAwardUIAnimating` | `GUI_IsAwardUIAnimating` | medium | PS2 calls(r0,2) |
-| `80114540` | `fn_80114540` | `DynChain_DoBoobSimulation` | medium | Xbox anchor(1)+graph |
+| `80114540` | `DynChain_UpdateBust` | `DynChain_DoBoobSimulation` | medium | Xbox anchor(1)+graph |
 | `8011E020` | `RTClock_GetCurrentTime` | `GetLocalTime` | medium | Xbox calls(r1,1) |
 | `8007706C` | `FE_MakeMoviePathWithSubDir` | - | conflict | Xbox: sfsnprintf calls(r0,1) / PS2: FE_MakeMoviePathWithSubDir anchor(1) |
 | `800C4AB0` | `GolfCamera_ClampLookAngle` | - | conflict | Xbox: GolfCamera_ClampLookAngle nbr(r9,3) / PS2: CameraController_BallIsOnScreen nbr2(r8,2) |

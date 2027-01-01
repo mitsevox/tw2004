@@ -16,7 +16,8 @@
 #include "game/frontend.h"
 
 // PGA TOUR driver state; only this file uses it.
-s32 gPgaSavedWeather = 4;      // the options' nWeather from before a tour round (Shutdown puts it back)
+// The options' nWeather from before a tour round (Shutdown puts it back).
+s32 gPgaSavedWeather = WEATHER_OPTION_MODE_CLEAR;
 s32 gPgaSavedOptions18 = 1;     // the options' nGreenSpeed from before a tour round (SetTournament keeps it;
                                 //   nothing puts it back)
 
@@ -198,7 +199,7 @@ void GameModeDriverPGATour_PrepareForTeeOff(void) {
     s32 nFormat;
     gPgaSavedWeather = gSession.options.nWeather;
     gPgaSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
     gbPgaTourRoundActive = 1;
     gPgaPlayoffHole = 16;

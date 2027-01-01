@@ -3,11 +3,11 @@
 // 2.5 x 2.5 cells over the hole, each cell pointing at a record of shell rows) and keeps 16 vertex
 // buffers of built grass. Each frame, per view (gomainloop, one full-screen view only), before the
 // hole is drawn: the grid cells around the point ahead of the camera that are in view get a buffer,
-// built by the grass shader object (GoShaderObject_Grass_Gc.c, shader type 17) and sorted farthest
+// built by the grass shader object (GoShaderObject_Grass_Gc.c, SD_TYPE_GRASS) and sorted farthest
 // first, and the terrain's grass is rendered from above into a 256 x 256 texture (Ter_RenderGrass)
 // that colours the blades. After the hole is drawn the buffers are drawn with the shader's
-// parameters (sway, fade with distance). fn_80112B80 turns the grass off in split screen and with
-// four players (three on course 14's hole 11).
+// parameters (sway, fade with distance). HwsRender_IsGrassAllowed turns the grass off in split
+// screen and with four players (three on course 14's hole 11).
 
 #include "game_types.h"
 #include "platform.h"
@@ -40,7 +40,7 @@ static void Grass_DrawBuffers(void);
 static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f);
 static f32 Grass_Fmod(f32 fX, f32 fM);
 static void Grass_Vec3Add(f32* pA, f32* pB, f32* pOut);
-static Sphere* Grass_GetObjBoundingSphere(RenderObj* pObj);
+static Sphere* Grass_GetObjBoundingSphere(UObjMesh* pObj);
 static void Grass_ReleaseTopCamera(void);
 static void Grass_CopyTopTexture(void);
 static void GrassRender_vBuildAndUploadOneTimeData(void);
@@ -128,7 +128,7 @@ void Grass_InitModule(void) {
     gbGrassFrameSkipped = 0;
 }
 
-// Empty: the round's shutdown (fn_8006CDC4) calls it, the partner of
+// Empty: the round's shutdown (GO_vCloseIG) calls it, the partner of
 // Grass_InitModule.
 void Grass_CloseModule(void) {
 }
@@ -153,18 +153,18 @@ void Grass_DeInitForHole(void) {
     gpGrassMgr->nNetworks = 0;
 }
 
-// The 'gras' stream chunk gets its loader (Grass_LoadStreamFile), only when fn_80112B80 says the
+// The 'gras' stream chunk gets its loader (Grass_LoadStreamFile), only when HwsRender_IsGrassAllowed says the
 // grass is on (one view, at most three players).
 void Grass_RegisterStreamClients(void) {
-    if (fn_80112B80() != 0) {
+    if (HwsRender_IsGrassAllowed() != 0) {
         Stream_RegisterLoadChunkCallback('gras', Grass_LoadStreamFile);
     }
 }
 
 // The partner of Grass_RegisterStreamClients: the 'gras' loader is removed, under the same
-// fn_80112B80 test.
+// HwsRender_IsGrassAllowed test.
 void Grass_UnRegisterStreamClients(void) {
-    if (fn_80112B80() != 0) {
+    if (HwsRender_IsGrassAllowed() != 0) {
         Stream_UnregisterLoadChunkCallback(0x67726173);
     }
 }
@@ -358,14 +358,14 @@ static void Grass_AimTopCamera(void) {
 }
 
 // The grass's 256 x 256 top texture: its buffer (allocated here) and texture
-// object. fn_80112D20 calls it when the grass is on.
+// object. HwsRender_InitHole calls it when the grass is on.
 void Grass_CreateTopTexture(void) {
     gpGrassTopTexBuf = Circular_MemAllocFunc(GXGetTexBufferSize(256, 256, 4, 0, 0), MEMTYPE_LOW, 32,
                                              "GoGrass.c", 1311);
     GXInitTexObj(&gGrassTopTexObj, gpGrassTopTexBuf, 256, 256, 4, 0, 0, 0);
 }
 
-// The partner of Grass_CreateTopTexture (fn_80112DA0): the buffer is freed if there is one.
+// The partner of Grass_CreateTopTexture (HwsRender_ShutdownHole): the buffer is freed if there is one.
 void Grass_FreeTopTexture(void) {
     if (gpGrassTopTexBuf != NULL) {
         Circular_MemFreeFunc(gpGrassTopTexBuf);
@@ -396,11 +396,11 @@ static void Grass_RenderTopTexture(void) {
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
-    RenderState_SetRenderSurface(1, 256, 256, 0, 1, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 256, 0, DS_WRITE_ALL, 1);
     RenderState_SetScissor(0, 0, 256, 256);
-    fn_80016B54(256, 256, 1.0f, 1.0f);
+    RenderView_SetScreenSize(256, 256, 1.0f, 1.0f);
     RC_ApplyCurrentViewport();
-    fn_80016948();
+    RenderView_SetFullViewport();
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -412,7 +412,7 @@ static void Grass_RenderTopTexture(void) {
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
-    RenderView_DrawPrimitive(161, gGrassTopQuad, 0, gGrassTopQuad, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassTopQuad, 0, gGrassTopQuad, 2);
     bOld = Ter_SetManageZUpdate(0);
     Ter_RenderGrass();
     Ter_SetManageZUpdate(bOld);
@@ -422,9 +422,9 @@ static void Grass_RenderTopTexture(void) {
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetScissor(0, 0, 512, 448);
-    fn_80016B54(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
     RC_ApplyCurrentViewport();
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 128);
     DS_vEnableZBufferUpdate(1);
@@ -436,7 +436,7 @@ static void Grass_RenderTopTexture(void) {
 // it only when bDebugTopTexture is set, which nothing does.
 static void Grass_DrawTopTextureDebug(void) {
     RenderView_SetUseCurrentMatrices(0);
-    RenderState_SetDrawFlags(16);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
     RenderView_SetColor(gGrassDebugColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
@@ -450,7 +450,7 @@ static void Grass_DrawTopTextureDebug(void) {
     GXSetTevAlphaOp(0, 0, 0, 1, 1, 0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_Flush();
-    RenderView_DrawPrimitive(161, gGrassDebugQuadPos, 0, gGrassDebugQuadUV, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassDebugQuadPos, 0, gGrassDebugQuadUV, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 128);
@@ -466,7 +466,7 @@ static void Grass_BeginRender(void) {
     RenderState_SetCameraMatrices();
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     DS_vEnableZBufferUpdate(0);
-    RenderState_SetDrawFlags(80);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderState_Flush();
     GrassRender_vBuildAndUploadOneTimeData();
 }
@@ -541,7 +541,7 @@ static void Grass_EndRender(void) {
 
 // Draws the visible buffers in two passes (GrassParams.nSet: which shell set): the camera's direction,
 // flattened and normalised, picks each set's vertex run (aSetRuns) and opacity (aSetAlphas); each
-// buffer's x, z goes to the grass shader (SD_SetShaderTypeParameters row 17, the GrassParams at
+// buffer's x, z goes to the grass shader (SD_SetShaderTypeParameters, the GrassParams at
 // fUnreadDrawParam), then the buffer is drawn.
 static void Grass_DrawBuffers(void) {
     f32 vDir[4];
@@ -578,7 +578,7 @@ static void Grass_DrawBuffers(void) {
             gpGrassMgr->fDrawX = pBuffer->fX;
             gpGrassMgr->fDrawZ = pBuffer->fZ;
             gpGrassMgr->nDrawSet = nPass;
-            SD_SetShaderTypeParameters(17, &gpGrassMgr->fUnreadDrawParam);
+            SD_SetShaderTypeParameters(SD_TYPE_GRASS, &gpGrassMgr->fUnreadDrawParam);
             ObjPart_Draw((UObjMeshPart*)pBuffer->aMeshPart);
         }
     }
@@ -586,9 +586,9 @@ static void Grass_DrawBuffers(void) {
 
 // Places the grass of grid cell (nX, nZ) in the list being built, fDist its squared camera
 // distance: the buffer already made for that spot in the other list is reused, else a free one is
-// taken (Grass_TakeFreeBuffer) and built from the cell's file record (shader object type 17,
+// taken (Grass_TakeFreeBuffer) and built from the cell's file record (SD_TYPE_GRASS,
 // SD_vShaderObject_Grass_Static_Init). The list's bounds grow to take it in. nCull (the cell's
-// fn_80007CE8 result) is not used.
+// LLObj_ClipObject result) is not used.
 static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
     GrassBufferDesc desc;
     int i;
@@ -626,7 +626,7 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
         desc.fX = pBuffer->fX;
         desc.fZ = pBuffer->fZ;
         desc.fBladeHeight = gpGrassMgr->fBladeHeight;
-        fn_8000827C((UObjMeshPart*)pBuffer->aMeshPart, NULL, 17, &desc);
+        ObjPart_Init((UObjMeshPart*)pBuffer->aMeshPart, NULL, SD_TYPE_GRASS, &desc);
     }
     pBuffer->bPlaced = 1;
     pBuffer->fDistanceSquared = f;
@@ -726,7 +726,7 @@ static void Grass_BuildVisibleList(void) {
     nCellX = (fX - (f32)gpGrassMgr->nGridMinX) / 2.5f;
     nCellZ = (fZ - (f32)gpGrassMgr->nGridMinZ) / 2.5f;
     gGrassCellMesh.pInfo = &gGrassCellMeshInfo;
-    pSphere = Grass_GetObjBoundingSphere((RenderObj*)&gGrassCellMesh);
+    pSphere = Grass_GetObjBoundingSphere(&gGrassCellMesh);
     for (nX = nCellX - nRadius; nX <= nCellX + nRadius; nX++) {
         fCellX = 2.5f * (f32)nX;
         for (nZ = nCellZ - nRadius; nZ <= nCellZ + nRadius; nZ++) {
@@ -745,10 +745,10 @@ static void Grass_BuildVisibleList(void) {
             pSphere->x = 1.25f + ((f32)gpGrassMgr->nGridMinX + fCellX);
             pSphere->y = 0.5f * (gpGrassMgr->fBladeHeight + (pTile->fMinHeight + pTile->fMaxHeight));
             pSphere->z = 1.25f + (2.5f * (f32)nZ + (f32)gpGrassMgr->nGridMinZ);
-            nCull = fn_80007CE8((RenderObj*)&gGrassCellMesh, RC_spGetCurrentRenderCtx(),
-                                0, ViewController_GetCameraControl(
+            nCull = LLObj_ClipObject(&gGrassCellMesh, RC_spGetCurrentRenderCtx(),
+                                CLIP_TO_VIEW, ViewController_GetCameraControl(
                                         gTerRenderer.iCurrentViewContext)->vViewScale[1]);
-            if (nCull == 2) {
+            if (nCull == CLIP_OUT_OF_VIEW) {
                 continue;
             }
             Vec3Copy(&pSphere->x, vSphere);
@@ -810,11 +810,12 @@ static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize) {
     return NULL;
 }
 
-// Empties the release queue: each buffer's shader object is closed (fn_80008248) and the buffer
+// Empties the release queue: each buffer's shader object is closed (ObjPart_Shutdown) and the buffer
 // goes back to the free slots.
 static void Grass_ReleaseQueued(void) {
     while (gpGrassMgr->nReleaseQueued != 0) {
-        fn_80008248((UObjMeshPart*)gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]->aMeshPart);
+        ObjPart_Shutdown(
+            (UObjMeshPart*)gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]->aMeshPart);
         Grass_AddFreeBuffer(gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]);
         gpGrassMgr->nReleaseQueued = gpGrassMgr->nReleaseQueued - 1;
     }
@@ -899,6 +900,6 @@ static asm void Grass_Vec3Add(register f32* pA, register f32* pB, register f32* 
 }
 
 // The object's bounding sphere.
-static Sphere* Grass_GetObjBoundingSphere(RenderObj* pObj) {
-    return &pObj->data->bounds;
+static Sphere* Grass_GetObjBoundingSphere(UObjMesh* pObj) {
+    return (Sphere*)pObj->pInfo->vCenter;
 }

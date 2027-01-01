@@ -18,7 +18,7 @@ UIObjSettings gUIObjSettings[2];        // per view: the display's place, tilt, 
 f32        gUIObjBoostRingSize[8];      // per boost level: its ring's size now
 LightGroup gUIObjLights;                // the spin model's one ambient light
 
-TObject*   gpUIObjModel;                // the spin model ('TEO ' object 10003)
+TObject*   gpUIObjModel;                // the spin model (TEO_SPIN_BALL)
 CamLens*   gpUIObjLens;                 // the display's own camera
 TexEntry*  gpUIObjBaseTexture;          // } "toball": the base quad
 TexEntry*  gpUIObjBoostTexture;         // } "toball" again: the quad grown by the boost level
@@ -35,8 +35,8 @@ f32 gUIObjLightGreen = 0.05f;           // the light's green
 f32 gUIObjLightBlue = 0.476f;           // the light's blue
 f32 gUIObjAlpha = 0.19f;                // the spin model's constant alpha (times 255)
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80284018), before the 1.35f UI_Obj_InitModule uses first; its body is unknown.
+// fake match: stands in for a function the original linker stripped. Its constant, 1.0f,
+// is still in the file; its body is unknown.
 static f32 uiobject_StrippedFn(f32 x) {
     return x + 1.0f;
 }
@@ -81,7 +81,7 @@ void UI_Obj_InitModule(void) {
     gUIObjLights.apLight[0]->u.ambient.fScale = 1.0f;
 }
 
-// Free the spin model, the display's camera and its light (gomainloop.c fn_8006CDC4, as a round
+// Free the spin model, the display's camera and its light (gomainloop.c GO_vCloseIG, as a round
 // shuts down).
 void UI_Obj_CloseModule(void) {
     if (gpUIObjModel != NULL) {
@@ -92,11 +92,11 @@ void UI_Obj_CloseModule(void) {
     fn_8006E62C(&gUIObjLights);
 }
 
-// Make the spin display's model from its 'TEO ' model object (id 10003), unless it is made already.
+// Make the spin display's model from its 'TEO ' object, unless it is made already.
 // A 'TEO ' object's uHandlerData holds its model (DynObj_LoadTeoModel keeps it there).
 static void UI_Obj_InitForRender(void) {
     if (gpUIObjModel == NULL) {
-        gpUIObjModel = Object_Create((UObjModel*)Resources_Get('TEO ', 10003)->uHandlerData);
+        gpUIObjModel = Object_Create((UObjModel*)Resources_Get('TEO ', TEO_SPIN_BALL)->uHandlerData);
     }
 }
 
@@ -193,13 +193,13 @@ void UI_Obj_RenderBoostUI(int nObj) {
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, 2, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_NOTHING, 1);
     RenderState_Flush();
     GXSetZMode(1, 7, 1);
-    RenderView_DrawPrimitive(0xA1, aRect[0], NULL, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, aRect[0], NULL, NULL, 2);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_Flush();
 
     // the object's own lens
@@ -214,7 +214,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     RenderState_SetCameraMatrices();
 
     fBoost = (f32)gPlayers[nPlayer].swing.nPowerBoost / 8.0f;
-    RenderState_SetDrawFlags(0x50);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(1);
     RenderView_SetUseCurrentMatrices(1);
     RenderState_SetBlendFactors(4, 5);
@@ -230,7 +230,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
         aXYZ[i][3] = 1.0f;
     }
     RenderView_SetColor(aBase);
-    RenderView_DrawPrimitive(0x98, aXYZ[0], NULL, aUV[0], 4);
+    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
 
     // the same, grown by the boost level, in the level's colour
     for (i = 0; i < 4; i++) {
@@ -246,7 +246,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     }
     RenderView_SetColor(aColour);
     RenderState_Flush();
-    RenderView_DrawPrimitive(0x98, aXYZ[0], NULL, aUV[0], 4);
+    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
 
     // a ring per level: each grows until it passes the largest size, fading out on the way
     RenderState_SetBankTexture(gpUIObjTexBank, gpUIObjRingTexture);
@@ -276,7 +276,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
                 aColour[3] = 1.0f - (gUIObjBoostRingSize[i] - fFade) / (fMax - fFade);
             }
             RenderView_SetColor(aColour);
-            RenderView_DrawPrimitive(0x98, aXYZ[0], NULL, aUV[0], 4);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
             gUIObjBoostRingSize[i] += gUIObjSettings[0].aBoostRingSettings[2];
         }
     }

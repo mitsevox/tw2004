@@ -129,9 +129,9 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
             pPict = (LLPict*)pEntry->pColorOrPict;
             RenderState_SetPicture(pPict);
         }
-        RenderState_SetDrawFlags(0x50);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     } else {
-        RenderState_SetDrawFlags(0x40);
+        RenderState_SetDrawFlags(DS_DRAW_BLENDED);
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     vScale[0] = (1.0f / 511.0f) * pColour->colorScale.a[0];
@@ -195,9 +195,9 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     if (aColour[0][3] != 0.0f || aColour[1][3] != 0.0f || aColour[2][3] != 0.0f
         || aColour[3][3] != 0.0f) {
         if (pQuad->nTable == -1) {
-            RenderView_DrawPrimitive(0xA0, &aOut[0].x, aColour[0], NULL, 4);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], NULL, 4);
         } else {
-            RenderView_DrawPrimitive(0xA0, &aOut[0].x, aColour[0], aUV[0], 4);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], aUV[0], 4);
         }
     }
 }
@@ -397,7 +397,7 @@ void UI_FreeLoadingPicture(void) {
 // 4.
 void UI_FreeLoadingBarTexture(void) {
     if (gSession.uFlags & 4) return;
-    fn_80010544(gUILoadingBarBankSlot);
+    TG_vFreeTextureGroupID(gUILoadingBarBankSlot);
 }
 
 // Set the loading screen up (gUILoadingScreen), unless the session has flag 4 or it is running
@@ -460,7 +460,7 @@ void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state) {
         }
     }
     Displ_FrameEnd();
-    LLObj_FrameEmpty();
+    LLObj_EndFrame_Empty();
     Displ_WaitFrameEmpty();
     Gaud_Cycle();
     DL_vWaitForEndOfDrawing();
@@ -492,7 +492,7 @@ static void UI_ShowLoadingBarTile(s32 nTile) {
     UI_DrawLoadingBarTile(nTile);
     Displ_FrameEnd();
     Displ_WaitFrameEmpty();
-    LLObj_FrameEmpty();
+    LLObj_EndFrame_Empty();
     Gaud_Cycle();
 }
 
@@ -511,7 +511,7 @@ static void UI_DrawLoadingBarTile(int nPoint) {
     RenderView_SetUseCurrentMatrices(0);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBankTexture(gpUILoadingBarBank, gpUILoadingBarTexture);
-    RenderState_SetDrawFlags(0x50);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderState_Flush();
     afColour[0] = 0.5f;
     afColour[3] = 0.25f;        // overwritten at once
@@ -540,7 +540,7 @@ static void UI_DrawLoadingBarTile(int nPoint) {
         afUV[6] = 0.0f;
         afUV[7] = 0.0f;
     }
-    RenderView_DrawPrimitive(0xA1, afXY, 0, afUV, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, 0, afUV, 2);
 }
 
 // Show the loading screen's picture for 30 frames, fading in (UI_FadeInLoadingScreen), then unbind
@@ -634,7 +634,7 @@ static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
         UI_DrawFullScreenPicture(pPict, fAlpha);
         Displ_FrameEnd();
         Displ_WaitFrameEmpty();
-        LLObj_FrameEmpty();
+        LLObj_EndFrame_Empty();
         Gaud_Cycle();
         DiscError_WaitForDrive();
     }
@@ -652,7 +652,7 @@ static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
 
     RenderState_SetPicture(pPict);
     RenderState_SetBlendFactors(4, 5);
-    RenderState_SetDrawFlags(0x50);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     pOldFrameBuffer = RC_spGetCurrentRenderCtxFrameBuffer();
@@ -667,7 +667,7 @@ static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     RenderView_MakeQuad(NULL, afXY, 0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_MakePictUV(afUV, pPict);
     RenderView_SetColor(afColour);
-    RenderView_DrawPrimitive(0xA1, afXY, 0, afUV, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, 0, afUV, 2);
     UI_SetCurrentRenderCtxFrameBuffer(pOldFrameBuffer);
 }
 
@@ -690,8 +690,7 @@ void UI_FreeTxf2BankPixels(void) {
 void UI_RestoreAfterMovie(void) {
 }
 
-// The depth the menu UI's polygons and arcs are drawn at: the front end's fDrawDepth (set to 1 when a
-// round starts), 0 without a front end.
+// The depth the menu UI's polygons and arcs are drawn at: 1 in a round, else 0.
 f32 UI_GetDrawDepth(void) {
     if (gpFrontEnd != NULL) {
         return gpFrontEnd->fDrawDepth;

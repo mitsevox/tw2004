@@ -20,7 +20,7 @@ ParticleBuffers gParticleBuffers;
 ParticleBuffers* gpParticleBuffers = &gParticleBuffers;
 
 // The particles' four buffers, two of 90000 bytes and two of 10000.
-void fn_8009414C(void) {
+void SD_vShaderObject_Particle_Type_Init(void) {
     gpParticleBuffers->apBuffers[0] = Circular_MemAllocFunc(90000, MEMTYPE_LOW, 32,
                                                        "GoShaderObject_Particle_Gc.c", 109);
     gpParticleBuffers->apBuffers[1] = Circular_MemAllocFunc(90000, MEMTYPE_LOW, 32,
@@ -33,7 +33,7 @@ void fn_8009414C(void) {
     gpParticleBuffers->nDrawBuffer = 0;
 }
 
-void fn_80094214(void) {
+void SD_vShaderObject_Particle_Type_Close(void) {
     gpParticleBuffers->nNextParticle = 0;
     gpParticleBuffers->nDrawBuffer = 0;
     Circular_MemFreeFunc(gpParticleBuffers->apBuffers[0]);
@@ -42,16 +42,16 @@ void fn_80094214(void) {
     Circular_MemFreeFunc(gpParticleBuffers->apBuffers[3]);
 }
 
-void fn_80094274(void) {
+void SD_vShaderObject_Particle_Type_BeginFrame(void) {
 }
 
-void fn_80094278(void) {
+void SD_vShaderObject_Particle_Type_EndFrame(void) {
     gpParticleBuffers->nDrawBuffer = 1 - gpParticleBuffers->nDrawBuffer;
 }
 
 // The create callback, called twice: first to allocate the system and give it the next run of
 // particles in the buffers, then to fill it in from its settings (the vectors kept / 256).
-void fn_8009428C(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
+void SD_vShaderObject_Particle_Dynamic_Init(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
     ParticleSystem* pSys;
 
     if (pCreate->bAlloc) {
@@ -107,7 +107,7 @@ void fn_8009428C(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
 
 // The close callback: the buffers' cursor goes back to the start of the system's run (also over
 // any runs given out after it, even while those are in use).
-void fn_800944F8(SD_SShaderObject_Static* pObject) {
+void SD_vShaderObject_Particle_Dynamic_Close(SD_SShaderObject_Static* pObject) {
     ParticleSystem* pSys = pObject->pData;
 
     if (gpParticleBuffers->nNextParticle > pSys->nFirst) {
@@ -220,7 +220,7 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
             // fake match: the step written in both branches
             pVerts++;
             pTimes++;
-            fn_800124A8();
+            GxUtil_End();
         } else {
             pVerts++;
             pTimes++;
@@ -230,7 +230,7 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
 
 // The draw callback: the live particles of the buffer in use, in two runs when they wrap past the
 // end of the system's run.
-void fn_800949D0(SD_SShaderObject_Static* pObject) {
+void SD_vShaderObject_Particle_Dynamic_Render(SD_SShaderObject_Static* pObject) {
     int nBuf;
     u32 nLive;
     u32 nStart;
@@ -248,7 +248,7 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
         DS_vEnableZBufferUpdate(0);
-        RenderState_SetDrawFlags(0x70);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetBankTexture(pSys->pBank, pSys->pTex);
         if (pSys->uFlags & 0x80) {
             RenderState_SetBlendFactors(4, 1);
@@ -269,12 +269,12 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
         pAges = (f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst + nStart;
         n = pSys->nCount - nStart;
         n = MIN(nLive, n);
-        fn_80094534(pCamera->viewMtx, &pSys->shape, pVerts, pAges, n);
+        fn_80094534(pCamera->mModelToView, &pSys->shape, pVerts, pAges, n);
         n = pSys->nCount - nStart;
         if (nLive > n) {
             pVerts = (ParticleVertex*)gpParticleBuffers->apBuffers[nBuf] + pSys->nFirst;
             pAges = (f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst;
-            fn_80094534(pCamera->viewMtx, &pSys->shape, pVerts, pAges, nLive - n);
+            fn_80094534(pCamera->mModelToView, &pSys->shape, pVerts, pAges, nLive - n);
         }
         DS_vEnableZBufferUpdate(1);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
@@ -414,7 +414,7 @@ static void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 }
 
 // The message callback: pMsg->nWhat 0 ages the particles, 1 emits new ones.
-void fn_80095088(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+void SD_vShaderObject_Particle_Dynamic_Refresh(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     switch (pMsg->nWhat) {
     case 0:
         fn_80094B84(pObject, pMsg);

@@ -62,7 +62,7 @@ static f32 FE_Manager_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Sets the front end's state up once, at start-up (gomainloop fn_8006C720): no player slot loaded or
+// Sets the front end's state up once, at start-up (gomainloop GO_vOpenONCE): no player slot loaded or
 // CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
 // start mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and
 // nMCRewardMoney cleared. Then the points uiProcessPolygon.c draws the loading bar's tiles at
@@ -189,7 +189,7 @@ void FE_movieFade(void) {
         vColor[1] = 0.0f;
         vColor[2] = 0.0f;
         vColor[3] = gUIState.fFade;
-        fn_80037FB4(1, vColor);
+        PostFx_SetFadeAllViews(1, vColor);
         gUIState.fFade += 0.05f;
         pMovie = &gFEState.aMovies[gFEState.nMovieNext];
         if (gUIState.fFade >= 1.0f) {
@@ -284,7 +284,7 @@ void FE_vInitModule(void) {
     FE_RestoreBackupsFromARAM();
 }
 
-// Shuts the front end down (gomainloop fn_8006CB2C): the manager (FE_CloseManager: the created
+// Shuts the front end down (gomainloop GO_vCloseFE): the manager (FE_CloseManager: the created
 // golfers into the golfer table, the bios and the menus' profile freed), then the profile backups
 // out to ARAM (FE_MoveBackupsToARAM).
 void FE_vCloseModule(void) {
