@@ -170,10 +170,11 @@ void FEObj_ObjectRender(u8 bTarget) {
         scaleMat[1][1] = gFEObjBallScaleY;
         scaleMat[2][2] = gFEObjBallScaleZ;
         if (bTarget) {
-            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL, 1);
+            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL,
+                                         RENDERSURFACE_FORMAT_32BIT);
         } else {
-            RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT,
-                                         gDispFrameCount & 1, DS_WRITE_ALL, 1);
+            RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT,
+                                         gDispFrameCount & 1, DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_SetBlendFactors(4, 5);
@@ -192,7 +193,8 @@ void FEObj_ObjectRender(u8 bTarget) {
             }
         }
         RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
-        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+        RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                     DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }

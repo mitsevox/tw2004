@@ -95,11 +95,11 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
         DS_vEnableZBufferUpdate(0);
     }
     if (!(uFlags & RC_CLEAR_WRITE_COLOR)) {
-        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
-                                     DS_WRITE_NOTHING, 1);
+        RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                     DS_WRITE_NOTHING, RENDERSURFACE_FORMAT_32BIT);
     } else {
-        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
-                                     DS_WRITE_ALL, 1);
+        RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                     DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     }
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -112,7 +112,8 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_Flush();
 }
 
@@ -307,14 +308,15 @@ void RenderState_SetViewport(void* pCamera) {
     gRenderState.uChanged |= DS_CHANGED_SCISSOR;
 }
 
-// Draws to render surface nSurface from the next RenderState_Apply on.
-void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites, int nKind) {
+// Selects render surface nSurface, and what drawing writes, at the next RenderState_Apply.
+void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites,
+                                  int nPixelFormat) {
     gRenderState.nSurface = nSurface;
     gRenderState.nSurfaceWidth = nWidth;
     gRenderState.nSurfaceHeight = nHeight;
     gRenderState.nSurfaceField = nField;
     gRenderState.uSurfaceWrites = uWrites;
-    gRenderState.nSurfaceKind = nKind;
+    gRenderState.nSurfacePixelFormat = nPixelFormat;
     gRenderState.uChanged |= DS_CHANGED_SURFACE;
 }
 

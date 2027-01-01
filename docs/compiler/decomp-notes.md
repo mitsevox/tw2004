@@ -601,7 +601,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Writing a float's bits through a union drops an earlier dead store; a pointer cast
   (`*(u32*)&f = ...`) keeps it.** urandom Misc_RandFuncf 88.2 -> 100.
 - **[verified] `(old & 0xFFFFFF) | (v << 24)` gives `slwi` + `rlwimi` into old; the other operand order
-  inserts v the other way** (Code8009B340 FadeGlow_Update 96.7 -> 100). A bitfield store gives `stb` instead.
+  inserts v the other way** (SFXGlow SFXGlow_Update 96.7 -> 100). A bitfield store gives `stb` instead.
 - **[verified] Test one flag bit as `(u & bit) >> n`, not `(u >> n) & 1`** (same `extrwi`, different
   epilogue order; FE_MessageTable GM_vMCIsCardPresent 99.3 -> 100).
 - **[verified] `(uptr)` casts give the same code as `(u32)` for address arithmetic**: use them, they are
@@ -704,7 +704,7 @@ The fixes that come up most often. Each points to its full entry below.
   shows no mask (Stream_Progress: callers FEgolferanim FE_StreamFunc_SkinUpdate 97.0 -> 100). The callee's own score
   does not decide it; the callers do.
 - **[verified] A call made in every branch of an if-chain is one call after it**, with the arguments
-  picked per branch (GoFog FG_vBlendFogForCamera 91.3 -> 98.75). `(f32)sqrt(...)` must be cast before
+  picked per branch (GoFog FG_BlendFogForCamera 91.3 -> 98.75). `(f32)sqrt(...)` must be cast before
   multiplying by a float constant, or the multiply is done in double.
 - **[verified] `li r3/r4` missing before a call is not a missing argument**: CW reuses a still-live
   argument register (char Character_SetClubsAndClothes).
@@ -715,7 +715,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
   fn_80129F98 94.4 -> 100, fn_8012A050 90.2 -> 100, fn_80128580 83.8 -> 100).
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
-  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, Code800BA940 BallGlow_Draw). Check before
+  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, BallGlow BallGlow_Draw). Check before
   adding parameters.
 - **[verified] A caller's `extsb` on a result means the callee returns `s8`** (Caddie_GetTip); a `u16`
   parameter fed `(s16)(s8)f()` gives `extsb; clrlwi 16`.
@@ -1118,10 +1118,10 @@ The fixes that come up most often. Each points to its full entry below.
   - **A unit whose `.sdata2` constants come out in the wrong order** (every function exact, DOL fails) had a
     function EA's linker stripped. Put an unused `static <Unit>_StrippedFn` that uses the out-of-order
     constants, in EA's order, just before their first user; check with `objdump -s -j .sdata2`. `x * 1.0f`
-    is folded away and emits nothing; `x + 1.0f` works. Linked this way: Code8009B340, ScreenClear,
+    is folded away and emits nothing; `x + 1.0f` works. Linked this way: SFXGlow, ScreenClear,
     GoCamCont, GoCamera, GoLighting, CharAnim. Inlining the callee is not the cause.
   - A string literal lands in `.sdata` where its function is compiled: data defined before that function
-    comes first (GoObjShadow). `.sbss` definitions go in reverse address order.
+    comes first (GoBallShadow). `.sbss` definitions go in reverse address order.
   - A redundant `(T*)a - (T*)b` size in a `memset` is not folded to a constant and breaks the link; use a
     sum of `sizeof`s (`offsetof` is not on the game include path).
 - **[verified] Link: `.sbss` defined last-first also flips chained assignments.** With the globals in
@@ -1233,7 +1233,7 @@ Which lever first, by symptom (each has its entry below):
   `fn_8016B0F8(pStudio, (s64)*pData, (s64)nArgs, pArgs)` lifts pStudio, uScreen and p from 27 to
   29 neighbours, so they leave the graph in the second sweep and take r31/r30/r29 (rasim replay).
   The deletion rule is "not live out of the block": a srawi whose register
-  is dead at the block's end also goes (BFX_vRender: r0 before a call), and inside a loop a dead
+  is dead at the block's end also goes (the fake version of BFX_vRender: r0 before a call), and inside a loop a dead
   srawi is never deleted (GameMode22 GameMode22_DecideWinner lab tests).
 - **[verified, fake-match class] An index written as a signed 64-bit product adds an early
   instruction that leaves no trace.** `(u8*)p + (s32)n * (s64)sizeof(T)` in place of `&p[n]`
@@ -1297,7 +1297,10 @@ Which lever first, by symptom (each has its entry below):
   `srawi(a | b)` keeps both a and b live, and both go after allocation. Fake-match form (low word
   = pPos, logic unchanged): `pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(V) >> 32 |
   (u64)(u32)(P)) << 32));`. goballfx BFX_vRender 16 -> 0 aligned with three such statements
-  (placed early in block order so they issue before the UV add), 97.80 -> 100.
+  (placed early in block order so they issue before the UV add), 97.80 -> 100. The real form needed
+  none: each array indexed by the player at every use (no `pPos` local) and the four vertex colors
+  set in a `for (i = 0; i < 4; i++)` loop, which the compiler unrolls. Written out four times, the
+  same stores are 18 instructions off: try the loop before a trick.
 - **[verified, fake-match class] A 64-bit OR high word keeps a value live ACROSS blocks and leaves
   no code.** The backend has no dead-code pass for non-copies: the high word of a 64-bit op whose
   low word is used survives to allocation, and the post-RA peephole deletes it outside loops.
@@ -1372,8 +1375,8 @@ Which lever first, by symptom (each has its entry below):
   into temps (uiProcessInterface UI_ReadControllers: `pPressed = &n38; pButtons = (u32*)(void*)pPressed;
   *pButtons = 0;`, 99.94 -> 100).
 - **[verified] Frontend CSE temps are numbered in order of each expression's SECOND occurrence**
-  (the first one only records it): add a late extra use to get a late-coloured temp (goballfx
-  BFX_vRender, the third dead statement).
+  (the first one only records it): add a late extra use to get a late-coloured temp (as the
+  fake version of goballfx BFX_vRender did).
 - **[verified] A one-element local array (`f32 fR[1]`) is scalarized into a frontend temp numbered
   in order of first use**; a dead store (`fR[0] = 0`, removed) counts as a first use. That puts
   locals among the temps: uiArc UIArc_Draw, every saved FPR EA's (98.08 -> 98.26, labelled).

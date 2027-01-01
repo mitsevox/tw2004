@@ -215,32 +215,36 @@ LAYOUT_ASSERT(SF_SSunFlareMgr, 0x1BF4);
 extern SF_SSunFlareMgr  gSunFlareMgr;
 extern SF_SSunFlareMgr* gpSunFlareMgr;
 
-// Code800BA940.c's glows: two at each view's ball. Each grows from fStartSize to fMaxSize, fading
-// out past fFadeSize, and is drawn larger the further the camera is.
+// BallGlow.c: the glows round each view's ball in speed golf. Each grows from fStartSize to fMaxSize,
+// fading out past fFadeSize, and is drawn larger the further away the camera is.
+#define BALLGLOW_NUM_VIEWS 2
+#define BALLGLOW_NUM_GLOWS 2    // glows at each view's ball
+
 typedef struct BallGlow {
     f32  vPos[3];               // 0x00  the ball's position
-    f32  fScale;                // 0x0C  fDistScale times the camera's distance to the ball
+    f32  fScale;                // 0x0C  fDistanceScale times the camera's distance to the ball
 } BallGlow;
 
-typedef struct BallGlowState {
-    f32  aColour[2][4];         // 0x00  per view: red, green, blue (0..1); [3] not read here
-    f32  aSize[2][2];           // 0x20  per view, per glow
+typedef struct BG_sBallGlowMgr {
+    f32  vColor[BALLGLOW_NUM_VIEWS][4];     // 0x00  blue, green, red (0..1); [3] is set but not read
+    f32  aSizes[BALLGLOW_NUM_VIEWS][BALLGLOW_NUM_GLOWS];        // 0x20
     u8   unk30[0x38 - 0x30];
-    BallGlow aGlow[2][2];       // 0x38
-    u8   aRGBA[2][2][4];        // 0x78  aColour and the fade, as bytes
-    f32  fUnread1;              // 0x88  } 0.1, 0.2 and 0.1 from BallGlow_Init; not read
+    BallGlow aGlows[BALLGLOW_NUM_VIEWS][BALLGLOW_NUM_GLOWS];    // 0x38
+    u8   aColors[BALLGLOW_NUM_VIEWS][BALLGLOW_NUM_GLOWS][4];    // 0x78  vColor as bytes, and the alpha
+    f32  fUnread1;              // 0x88  } 0.1, 0.2 and 0.1 from BallGlow_Init
     f32  fUnread2;              // 0x8C  }
     f32  fUnread3;              // 0x90  }
     f32  fMaxSize;              // 0x94
     f32  fFadeSize;             // 0x98
-    f32  fGrowth;               // 0x9C  per frame
+    f32  fGrowth;               // 0x9C  added to a glow's size at each BallGlow_Update
     f32  fStartSize;            // 0xA0
-    f32  fDistScale;            // 0xA4
-} BallGlowState;
-LAYOUT_ASSERT(BallGlowState, 0xA8);
+    f32  fDistanceScale;        // 0xA4
+} BG_sBallGlowMgr;
+LAYOUT_ASSERT(BG_sBallGlowMgr, 0xA8);
 
-extern BallGlowState* gpBallGlowState;
-// Code800BA940.c: the glows around each view's ball in speed golf.
+extern BG_sBallGlowMgr  gBallGlowMgr;
+extern BG_sBallGlowMgr* gpBallGlowMgr;
+
 void BallGlow_Init(void);
 void BallGlow_Shutdown_Empty(void);
 void BallGlow_Update(int nPlayer);
@@ -285,23 +289,23 @@ void ColGlow_InitModule(void);
 void ColGlow_CloseModule(void);
 void ColGlow_RenderAllGlowInCurrentList(void);
 
-// Code8009B340.c: the fading glows, a list of rings that grow, fade out and are freed. Nothing in
-// the game adds one.
+// SFXGlow.c: a list of glows that change size, fade and are freed once faded out. Nothing in the
+// game adds one.
 
-// FadeGlow.uFlags: which side of the radius the glow fades away on, and whether it has faded out.
-#define FADEGLOW_INNER_RING 0x1         // towards fInnerRadius only
-#define FADEGLOW_BOTH_RINGS 0x2         // towards fInnerRadius, and as far again outwards
-#define FADEGLOW_FADED      0x80000000  // faded out: to be freed
+// TSFXGlow.uFlags: which side of the radius the glow fades away on, and whether it has faded out.
+#define SFXGLOW_INNER_RING 0x1         // towards fInnerRadius only
+#define SFXGLOW_BOTH_RINGS 0x2         // towards fInnerRadius, and as far again outwards
+#define SFXGLOW_FADED      0x80000000  // faded out: to be freed
 
-typedef struct FadeGlowAnchor {
+typedef struct SFXGlowAnchor {
     u8   unk0[0x30];
     f32  vPos[4];               // 0x30
-} FadeGlowAnchor;
+} SFXGlowAnchor;
 
-typedef struct FadeGlow {
-    struct FadeGlow* pNext;     // 0x00
-    f32  vPos[4];               // 0x04  the centre, when there is no pAnchor
-    u32  uFlags;                // 0x14  FADEGLOW_*
+typedef struct TSFXGlowS {
+    struct TSFXGlowS* pNext;    // 0x00
+    f32  vPos[4];               // 0x04  the center, when there is no pAnchor
+    u32  uFlags;                // 0x14  SFXGLOW_*
     f32  fRadius;               // 0x18
     f32  fInnerRadius;          // 0x1C  fRadius + fInnerOffset, at least 0
     f32  fInnerOffset;          // 0x20
@@ -309,16 +313,16 @@ typedef struct FadeGlow {
     f32  fAlpha;                // 0x28  0..1
     f32  fAlphaSpeed;           // 0x2C  } how much fAlpha and fRadius change a second
     f32  fRadiusSpeed;          // 0x30  }
-    FadeGlowAnchor* pAnchor;    // 0x34  what the glow is centred on, or NULL
-} FadeGlow;
-LAYOUT_ASSERT(FadeGlow, 0x38);
+    SFXGlowAnchor* pAnchor;     // 0x34  what the glow is centered on, or NULL
+} TSFXGlow;
+LAYOUT_ASSERT(TSFXGlow, 0x38);
 
-extern FadeGlow* gpFadeGlowList;
+extern TSFXGlow* gpSFXGlowList;
 
-void FadeGlow_UpdateAll(f32 fTime);
-void FadeGlow_DrawAll(void);
-void FadeGlow_Init(void);
-void FadeGlow_Shutdown(void);
+void SFXGlow_UpdateAll(f32 fTime);
+void SFXGlow_DrawAll(void);
+void SFXGlow_Init(void);
+void SFXGlow_Shutdown(void);
 
 // GlowMgr.c: the glows' module hooks for gomainloop.c.
 void GLW_vInitModule(int iNumberOfViewports);

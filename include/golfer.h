@@ -612,7 +612,7 @@ typedef struct Session {
     u8   bStrokeLimit;          // 0x5B39  the stroke-limit option (GameRound.c), on by default
     u8   unk5B3A[2];
     f32  fShadowLightX;         // 0x5B3C  } the position of the light shadows are cast from
-    f32  fShadowLightY;         // 0x5B40  }   (shadow.c, GoObjShadow.c); set per hole by
+    f32  fShadowLightY;         // 0x5B40  }   (shadow.c, GoBallShadow.c); set per hole by
     f32  fShadowLightZ;         // 0x5B44  }   Ter_CourseLoadCallback
     f32  fUnreadShadowLightW;   // 0x5B48  set to 1
     u8   unk5B4C[0x5BD0 - 0x5B4C];
