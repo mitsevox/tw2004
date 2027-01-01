@@ -60,6 +60,6 @@ void SD_vShaderObject_PrelitTextured_Dynamic_Refresh(DynRenderObject* pObj, DynR
         }
         DynRenderBuffer_AddIndices(pObj->pBuf, pFill->pIndices, nIndices, bRestart);
     }
-    DynRenderBuffer_AddVertices(pObj->pBuf, pFill->pPos, pFill->pColour, pFill->pTexCoord, pFill->nVerts,
+    DynRenderBuffer_AddVertices(pObj->pBuf, pFill->pPos, pFill->pColor, pFill->pTexCoord, pFill->nVerts,
                                 bRestart);
 }

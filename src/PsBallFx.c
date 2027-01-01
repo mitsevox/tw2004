@@ -650,7 +650,7 @@ void PsBallFx_Draw(void) {
         fill.nVerts = gpPsBallFxState->aVertCounts[0];
         fill.pIndices = gpPsBallFxState->apIndices[0];
         fill.pPos = gpPsBallFxState->apPositions[0];
-        fill.pColour = gpPsBallFxState->apColors[0];
+        fill.pColor = gpPsBallFxState->apColors[0];
         fill.pTexCoord = gpPsBallFxState->apTexCoords[0];
         SD_FillShaderObject(&gpPsBallFxState->mesh[0], &fill, 1);
         SD_DrawShaderObject(&gpPsBallFxState->mesh[0]);

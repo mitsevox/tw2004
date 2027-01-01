@@ -191,7 +191,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
     if (gPlayers[nPlayer].pChar->nMorphTargetState == CHARMORPH_NONE) {
         CharacterState_SetMorphState(gPlayers[nPlayer].pChar, CHARMORPH_RANDOM_0);
     }
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     SW_vClearBoosts(nPlayer);
     BreakLine_Reset(gPlayers[nPlayer].nView[0]);
     GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
@@ -1796,7 +1796,7 @@ static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     for (k = 0; k < 2; k++) {
         ViewController_SetActivePlayerNumber(gPlayers[nPlayer].nView[k], nPlayer);
     }
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     GM_MovePlayerToBall(nPlayer);
     Shot_Plan(nPlayer, 1);
     Character_PrepareForRendering(nPlayer);
@@ -1878,7 +1878,7 @@ static void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
     }
     GolfCamera_SetCameraMatrixMode(0);
     GUI_ToggleUI(nPlayer, 0);
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     GameEffects_Pause(1);
 }
 
@@ -1977,7 +1977,7 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
             ViewController_GetIndexedViewController(gPlayers[nPlayer].nView[0])->bFlagOut = 0;
         }
     }
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 8, nPlayer,
                                    gPlayers[nPlayer].nView[0]);
     LLMath_CopyVec(gPlayers[nPlayer].vBall, fTmp);

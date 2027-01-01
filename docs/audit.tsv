@@ -3,6 +3,7 @@ AnimStream.c	open
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
+BallGlow.c	done	b1ad6664	claude-review
 BootCourse.c	open		
 CaddieTips.c	open		
 Calendar.c	done	2fad7246	claude-review
@@ -15,17 +16,15 @@ Code8002C984.c	open
 Code8002DB80.c	open		
 Code8002EE1C.c	open		
 Code80090940.c	open		
-Code8009B340.c	open		
 Code800B1AA8.c	open		
 Code800B1D3C.c	open		
 Code800B7210.c	open		
-Code800BA940.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
 Common/TagFile/TagFile.c	open		
 CourseInfo.c	done	1e497408	claude-review
-DepthField.c	open		
+DepthField.c	done	d474e65a	claude-review
 DiscCheck.c	open		
 DiscError.c	open		
 DynChain.c	open		
@@ -83,6 +82,7 @@ GameUICommands.c	open
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	open		
+GoBallShadow.c	done	69337c97	claude-review
 GoBreakLine.c	open		
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
@@ -93,18 +93,17 @@ GoDynObjBase.c	open
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
 GoEntry.c	open		
-GoFog.c	open		
+GoFog.c	done	e9e76655	claude-review
 GoFrameBuf.c	done	8c0e7adf	claude-review
 GoGolfCam.c	open		
 GoGrass.c	open		
 GoGreenGrid.c	open		
 GoHoleLoader.c	open		
-GoLightFogEnv.c	open		
+GoLightFogEnv.c	done	f7d1a45a	claude-review
 GoLighting.c	open		
-GoObjShadow.c	open		
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
-GoRenderSurface.c	open		
+GoRenderSurface.c	done	4906e192	claude-review
 GoShaderObjectCommon_MorphAnimManager_Gc.c	open		
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
 GoShaderObjectCommon_TexAnimManager_Gc.c	open		
@@ -124,7 +123,7 @@ GoTerrainCollision.c	done	889ca522	claude-review
 GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review
 Golfer.c	open		
-GxUtil.c	open		
+GxUtil.c	done	271e0b79	claude-review
 HLAudMaster.c	done	b381299d	claude-review
 HoleScore.c	open		
 LLDisSt_Gc.c	open		
@@ -160,6 +159,7 @@ PsBallFx.c	open
 PsMgr.c	open		
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	open		
+SFXGlow.c	done	4d7ecb7e	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
@@ -201,7 +201,7 @@ UMath.c	done	db5f2ece	claude-review
 UMemPool.c	done	db5f2ece	claude-review
 UNetwork.c	done	e81334d8	claude-review
 UObject.c	done	23ee123c	claude-review
-UObject3D.c	open		
+UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	open		
@@ -215,7 +215,7 @@ event.c	open
 fe_craputils.c	open		
 fe_stats.c	open		
 gbacable.c	open		
-goballfx.c	open		
+goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
 hlaudemitter.c	done	6e08fca1b823	claude-review

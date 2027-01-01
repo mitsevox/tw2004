@@ -140,27 +140,27 @@ files in [Characters](#characters).
 | GoRenderCtx_Gc.c | EA | the render camera (lens, frame buffer, screen rectangle, matrices) and screen state |
 | LLDisSt_Gc.c | ours (after TW06 `lldisst_xbox.c`) | the display state: depth, blending, fog, matrices and texture, sent to the GPU when they change; a pool of display-list buffers |
 | LLPrims_Gc.c | ours (after TW06 `llprims_xbox.c`) | the 2D view (viewport, screen size, scale) and the primitives drawn in it |
-| GxUtil.c | ours | a 256x224 copy of the screen as a texture, rectangle alpha clear, texture object set-up |
-| GoRenderSurface.c | EA | five off-screen render surfaces |
+| GxUtil.c | ours | the alpha mask (a half-size copy of the screen's alpha), rectangle alpha clear, texture object set-up |
+| GoRenderSurface.c | EA | the render surfaces: the screen's and the screen copy's buffer |
 | GoTerrain.c | EA | the terrain renderer: the hole's ground and objects in draw lists by distance and LOD; animated trees, crowd, flag |
 | GoPostFx.c | EA | screen effects over each view: fade, blur, focus (vignette), dimming, and the copy of the screen they use |
 | DepthField.c | T6 | depth-of-field blur |
 | UObject3D.c | EA | a model from a stream object; a recorded display list of renderer state |
 | GoFrameBuf.c | EA | a frame buffer's size and scale |
 | GoLighting.c | EA | the scene's lights: a pool of 25, loaded into GX (four directional lights and an ambient one) |
-| GoFog.c | ph | the distance fog, blended by the camera's heading |
+| GoFog.c | T6 | the distance fog, blended by the camera's heading |
 | GoCamera.c | EA | a render camera's lens: field of view, position, target, matrices |
 | GoViewport.c | EA | a viewport (13 floats) |
-| GoLightFogEnv.c | T7 | the hole's lighting environments (`LF_*`) |
-| goballfx.c | T6 | four sets of five lights, and the ball's ground marker |
-| GoObjShadow.c | ours | object shadows drawn with the "shadow" texture (called from GoDynObj.c) |
+| GoLightFogEnv.c | T7 | the light-fog environments: a fog and five lights each, filled from the hole's data (`LF_*`) |
+| goballfx.c | T6 | the ball markers: a quad in each player's color, on the ground under the ball |
+| GoBallShadow.c | T7 | the balls' shadows: a gray quad with the "shadow" texture on the ground under each ball |
 | SunFlr_Gc.c | EA | the sun flare's GameCube part: depth around the sun, how much is visible |
 | GlowMgr.c | T7 | the glows' set-up, shut-down, per-view update and drawing, for gomainloop.c |
 | SunFlr.c | T7 | the sun flare: its description tables, set-up, each view's update (nothing draws it) |
-| Code8009B340.c | ph | a list of glows that grow, fade out and are freed; nothing adds one |
+| SFXGlow.c | T05 | a list of glows that change size, fade and are freed; nothing adds one |
 | GoGreenGrid.c | EA | the grid drawn over the putting green |
 | shadow.c | EA | the golfer's shadow, drawn into a 256x256 texture with its own camera |
-| Code800BA940.c | ph | the glows around each view's ball |
+| BallGlow.c | T6 | the glows round each view's ball in speed golf |
 | GoBreakLine.c | EA | the putt's break line on the green |
 | LLDynTex.c | EA | textures rewritten while shown (golfer models, user logos), streamed in from the character file |
 | GoGrass.c | EA | the grass: its stream handler, parameters, a 256x256 grass texture drawn with its own camera |

@@ -1077,7 +1077,7 @@ void SW_vUIRender3D(int nPlayer) {
             mesh.pDraws    = &draw;
             mesh.pIndices  = idx;
             mesh.pPos      = gpSwing->pTrailVertices[nView];
-            mesh.pColour   = gpSwing->pTrailColors[nView];
+            mesh.pColor    = gpSwing->pTrailColors[nView];
             mesh.pTexCoord = gpSwing->pTrailTexCoords[nView];
             SD_FillShaderObject(&gpSwing->mesh[nView], &mesh, 1);
             SD_DrawShaderObject(&gpSwing->mesh[nView]);
