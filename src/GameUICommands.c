@@ -694,9 +694,9 @@ static void GM_vGetPlayerShotTypeIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nShotKind;
 }
 
-// Message 15: player pArgs[0]'s stance: Player.nTrajectory (0 low, 1 normal, 2 high).
+// Message 15: player pArgs[0]'s stance (Player.stance).
 static void GM_vGetPlayerStanceIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nTrajectory;
+    pResult->i = gPlayers[pArgs[0].i].stance;
 }
 
 // Message 16: player pArgs[0]'s distance to the pin (GM_GetGolferDistanceToPin), as a float.
@@ -705,9 +705,9 @@ static void GM_vGetPlayerTargetDistance(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 17: how far player pArgs[0] can hit club pArgs[2] for kind of shot pArgs[1]
-// (AI_MaxDistance), as a float.
+// (EXPERT_PlrClubDistance), as a float.
 static void GM_vGetClubDistance(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = AI_MaxDistance(pArgs[0].i, pArgs[1].i, pArgs[2].i);
+    pResult->f = EXPERT_PlrClubDistance(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
 // Message 18: the lie of player pArgs[0]'s ball (ball.nLie), or 99 when the ball is on surface 151.

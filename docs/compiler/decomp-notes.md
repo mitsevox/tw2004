@@ -827,8 +827,8 @@ The fixes that come up most often. Each points to its full entry below.
   `if (pBall->bHoled || pBall->nState == 2) return;`. Three early returns written as separate
   `if (...) return;` lines gave `beq end; beq end; blt end`. The original had
   `beq end; beq end; bge body; b end` - the last term of an or-chain gets the inverted branch
-  over an unconditional one. `if (a || b || c) return;` matched (`AI_ClubLonger`,
-  `AI_ClubShorter`).
+  over an unconditional one. `if (a || b || c) return;` matched (`EXPERT_ClubUp`,
+  `EXPERT_ClubDown`).
 - **[verified] A branch over a branch is a one-case `switch`.** `bne next; b exit` over an early
   return, `beq next; b end` in a chain of tests, or `beq L1; b L2; L1:` (instead of one
   `beq exit`) comes from structure the optimiser doesn't collapse:
@@ -1194,7 +1194,7 @@ Which lever first, by symptom (each has its entry below):
   neighbours, ties to the last in vreg order) and coalesced (phantom) neighbours.
 - **[verified] After a spill, a copy blocked from coalescing in pass 1 can coalesce in pass 2 and
   become a permanent extra neighbour**: Golfer AI_ChooseTarget, a separate local for the governing
-  attribute (`nA = Shot_GoverningAttribute(..); nSkill = Golfer_GetAttribute(p, nA, ..)`), 18 wrong
+  attribute (`nA = EXPERT_AccuracyType(..); nSkill = Golfer_GetAttribute(p, nA, ..)`), 18 wrong
   registers -> 9, 98.66 -> 99.56.
 - **[verified] Locals declared after a crowded variable leave the graph first and lower its
   remaining-neighbour count**: CameraScript_LagAimMarker's fMin had 33 (limit 31 for FPRs); the

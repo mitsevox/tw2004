@@ -570,7 +570,7 @@ static u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const Cl
 }
 
 // The distance a club carries at full power (1.0) for a shot kind: its row's tenth entry; 1 without
-// a row. Code8002C984 uses it for the CPU's shot planning.
+// a row. Expert.c uses it for shot planning.
 f32 Physics_EstimateShotDistance100(int nKind, int nClub) {
     const ClubRow* pRow;
     if (Physics_GetShotTableAndSurfaceID(nKind, nClub, 0, &pRow, NULL)) {
@@ -817,7 +817,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     vAxis[3] = 0.0f;
     Ball_RotatePair(&vAxis[2], &vAxis[1], fSin, fCos);
     if (pBall->nPlayer == 4 ||
-        (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].bPerfect)) {
+        (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
         fSide = 0.0f;
     } else {
         fSide = Physics_GetFeetAngle_RightLeft(pBall, fAim, vNormal);
@@ -1333,7 +1333,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
     }
     if (fRest < 0.0f) {
         if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == 4 ||
-              (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].bPerfect))) {
+              (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect))) {
             fK = 1.0f - 2.0f * Misc_RandFuncf(RANDOM_GAME);
             fK -= 0.005f * Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
             if (fK < -1.0f) {
@@ -1700,7 +1700,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_Mat
     f32 fPrev, fNow, fBack, fAngle, fS, fC;
     if (pSurface->nClass == SURFCLASS_TREE_e) {
         if (gSimulating || gNoRandomRolls || pBall->nPlayer == 4 ||
-            (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].bPerfect)) {
+            (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
             r = 0;
         } else {
             r = Misc_RandFunc(RANDOM_GAME);

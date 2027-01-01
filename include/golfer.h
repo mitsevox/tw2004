@@ -1,5 +1,5 @@
-// golfer.h: the golfer record, the player struct and the attribute accessor, shared by Golfer.c
-// (the CPU golfer) and Swing.c (the human swing). See docs/game/formats/game-data.md.
+// golfer.h: the golfer record, the player struct and the attribute accessor, shared by the
+// CPU golfer's files and Swing.c (the human swing). See docs/game/formats/game-data.md.
 
 #ifndef GOLFER_H
 #define GOLFER_H
@@ -38,13 +38,13 @@ enum {
 #define CONTROLLER_CPU       9
 // A CPU shot's shape, from the authored aim point. The rehearsal compensates each one when it
 // fails: the curves by turning the aim 1 or 2 degrees, the trajectories by 5 yards of distance.
-// High/low pick gTrajLoft's +5 / -5 degrees (Shot_Trajectory).
+// High/low pick gTrajLoft's +5 / -5 degrees (EXPERT_ChooseStance).
 typedef enum ShotShape_t {
     AI_SHOT_SHAPE_NORMAL = 0,
     AI_SHOT_SHAPE_FADE = 1,     // swing path x +0.02
     AI_SHOT_SHAPE_DRAW = 2,     // swing path x -0.02
-    AI_SHOT_SHAPE_HI = 3,       // trajectory 2: +5 degrees of loft
-    AI_SHOT_SHAPE_LOW = 4,      // trajectory 0: -5 degrees
+    AI_SHOT_SHAPE_HI = 3,       // STANCE_HIGH: +5 degrees of loft
+    AI_SHOT_SHAPE_LOW = 4,      // STANCE_LOW: -5 degrees
     AI_SHOT_SHAPE_SLICE = 5,    // swing path x +0.04
     AI_SHOT_SHAPE_HOOK = 6,     // swing path x -0.04
     AI_SHOT_SHAPE_MAX = 7       // a lesson's "any shape" (Lessons_GetShape)
@@ -173,7 +173,7 @@ typedef struct SwingData {
     u8   unk30[0x3C - 0x30];    // 0x030
     f32  fMishitAngle;          // 0x03C  (0x410) the stick's miss after forgiveness, added to the aim
     f32  fShotPower;            // 0x040  (0x414) SW_vCalculateShotPower's result
-    f32  fHookSlice;            // 0x044  (0x418) copy of the face vector's x (vLaunchA[0])
+    f32  fHookSlice;            // 0x044  (0x418) copy of the face vector's x (clubDirection[0])
     f32  fNonPowerShotPower;    // 0x048  (0x41C) boosted power minus the error
     f32  fControllerSliceAngle; // 0x04C  (0x420) the backswing's sideways angle, radians (0 on a putt)
     struct { f32 vClubPos[4]; f32 vHandPos[4]; } prevClub[25];  // 0x050  (0x424) the club's last 25
@@ -297,20 +297,21 @@ typedef struct Player {
     CourseMoneyTracking money;  // 0x314  the round's money by kind (GM_Earnings_AwardMoney)
     // The shot being set up.
     s32  nClub;                 // 0x354
-    s32  nClubPerKind[8];       // 0x358  the club Shot_Prepare would pick for each shot kind
+    s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club Shot_Prepare would pick for each shot kind
     f32  fAim;                  // 0x378  aim angle, radians
     f32  fPower;                // 0x37C  0..1 (up to 1.5)
     s32  nShotKind;             // 0x380  SHOT_TYPE_ (physics.h): 0 putt, 1 drive, 2 chip, 3 pitch,
                                 //        4 punch, 5 flop
-    s32  nTrajectory;           // 0x384  from Shot_Trajectory: 0 low, 1 normal, 2 high
-    f32  vLaunchA[4];           // 0x388  the clubface direction at impact
-    f32  vLaunchB[4];           // 0x398  the swing path direction, which carries the shot's shape
+    s32  stance;                // 0x384  ShotStance_t, from EXPERT_ChooseStance
+    f32  clubDirection[4];      // 0x388  the clubface direction at impact
+    f32  strokeDirection[4];    // 0x398  the swing path direction, which carries the shot's shape
                                 //        (both handed to Physics_ShotImpact)
     s32  shape;                 // 0x3A8  ShotShape_t: what the aim point (or a lesson) asks the CPU to
                                 //        play
-    u8   bPerfect;              // 0x3AC  no error / no forgiveness when set
+    u8   perfect;               // 0x3AC  no error / no forgiveness when set
     u8   unk3AD[3];
-    s32  nShotKind2;            // 0x3B0
+    s32  savedShotType;         // 0x3B0  the last shot kind planned or stepped to, but not every one
+                                //        (NextShotType, event.c); never read
     f32  vBall[4];              // 0x3B4
     f32  vPreShot[4];           // 0x3C4  where the ball lay before the shot
                                 //        (GM_BumpBallForObstructions drops it back here)
@@ -557,6 +558,8 @@ typedef struct Session {
                                 //        controller 9, every attribute 105, no earnings, clear
                                 //        weather (Weather_StartForHole), caddie tips off; many tests want
                                 //        0x8000 with it
+#define SESSION_DEMO_SETUP     0x4000
+#define SESSION_DEMO_PEBBLE_18 0x8000  // with it: a demo of Pebble Beach's 18th alone
     s32  nGameType;             // 0x004  the game's outer state (GAME_MODE_e)
     u8   bDemo;                 // 0x008  the game the menus start is the demo (set by
                                 //        FE_MessageTable.c GM_vStartDemo; DEMO_Start runs as the
@@ -913,23 +916,20 @@ extern PlayerEmotion gPlayerEmotions[5]; // per player
 
 extern GolferRecord gGolferTable[34];   // STATS_GC.BIN as loaded
 extern GolferRecord gCurGolferRecord;   // the created golfer being edited
-extern Player       gPlayers[5];
-extern u8           gNumPlayersSetUp;   // the players set up for the round (Golfer.c)
+#define NUM_PLAYER_SLOTS 5              // the four players and the caddie's copy of one (slot 4)
+extern Player       gPlayers[NUM_PLAYER_SLOTS];
+extern u8           gNumPlayersSetUp;   // the players set up for the round
 
 // Player i by byte offset.
 #define PLAYER(i) ((Player*)((u8*)gPlayers + (i) * sizeof(Player)))
 extern Session      gSession;
 extern GameState*   gpGame;
 
-extern u8           gClubKindTable[8][CLUB_MAX_e];   // which clubs each shot kind allows
-extern f32          gClubDistAtPower0[CLUB_MAX_e];   // reach at POWER 0 (245 for the woods)
-extern f32          gClubPowerStep[CLUB_MAX_e];      // reach gained per POWER point over 100
-
 GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
 int  Golfer_FindById(int nId);          // the gGolferTable row with that nModelID, -1 none
-void fn_8002EBA4(u8* pObj, u8 nValue);  // set the vibration option and apply it (Golfer.c)
-int  Lessons_GetShotKind(void);                 // shot kind override, 8 = none
-int  Lessons_GetClub(int nPlayer);          // club override, 26 = none
+void fn_8002EBA4(u8* pObj, u8 nValue);  // set the vibration option and apply it
+int  Lessons_GetShotKind(void);                 // shot kind override, SHOT_TYPES_MAX_e = none
+int  Lessons_GetClub(int nPlayer);          // club override, CLUB_MAX_e = none
 int  Game_GetCurHoleNum(void);
 u8   Lessons_AllowCPUSpin(void);
 f32  SW_GetSpinScale(s8 nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
@@ -937,21 +937,21 @@ f32  SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer);       // the swing'
 void SW_KillVibration(int nPlayer);      // stops the pad rumble (Swing.c)
 void SW_vClearBoosts(int nPlayer);  // Swing.c
 
-u8   Club_UsableForKind(int nPlayer, int nClub, int nKind);
-int  AI_FirstUsableClub(int nPlayer, int nKind);
-f32  AI_MaxDistance(int nPlayer, int nKind, int nClub);
-int  AI_ShotKindForDistance(int nPlayer, f32 fDist);
-int  AI_ClubForShot(int nPlayer, int nKind, u8 bUnderOnly, f32 fDist);
-f32  AI_PowerForTarget(int nPlayer);
+u8   EXPERT_ClubAvailable(int nPlayer, int club, int type);
+int  EXPERT_FindAnyClub(int nPlayer, int type);
+f32  EXPERT_PlrClubDistance(int nPlayer, int type, int club);
+int  EXPERT_ChooseShotType(int nPlayer, f32 distance);
+int  EXPERT_ChooseClub(int nPlayer, int type, f32 distance, u8 longest);
+f32  EXPERT_ChooseStrength(int nPlayer);
 s8   AI_FindNearestTarget(f32* pPos, f32* pOut);
 void AI_DefaultTarget(int nPlayer);
 void AI_NudgeAim(int nPlayer, f32 fAngle);
 void AI_NudgeDistance(int nPlayer, f32 fYards);
-int  Shot_GoverningAttribute(int nPlayer, int nClub, int nLie, int nKind);
-u8   Golfer_IsLucky(int nPlayer);
-void Luck_InitIG(void);
-void Luck_ResetOdds(int nPlayer);
-void Luck_TightenOdds(void);
+int  EXPERT_AccuracyType(int nPlayer, int club, int lie, int type);
+u8   EXPERT_Perfect(int nPlayer);
+void EXPERT_Init(void);
+void EXPERT_ResetBlingBling(int nPlayer);
+void EXPERT_UpdateBlingBling(void);
 s8   Caddie_GetTip(int nPlayer, f32* pOut);     // 0 no tip, 1 the aim point in pOut, 2 gave up
 u8   Player_IsCPU(int nPlayer);
 u8   Controller_IsCPU(int nController);
@@ -962,34 +962,34 @@ u8   Player_OnTee(int nPlayer);
 u8   Player_IsHoled(int nPlayer);
 u8   Team_IsAllHuman(int nTeam);        // team 0 is players 0 and 1, team 1 players 2 and 3
 void AICore_SetTarget(int nPlayer, f32* target);
-u8   AI_GreenTowardPin(int nPlayer, f32 fDist);
+u8   EXPERT_IsPointOnGreen(int nPlayer, f32 distance);
 u8   AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance);
 void AI_ApplyError(int nPlayer);
-u8   Player_NotInSand(int nPlayer);
-void Shot_FitTargetToClub(int nPlayer);
+u8   EXPERT_IsChipShotAvailable(int nPlayer);
+void EXPERT_AdjustTargetForClub(int nPlayer);
 void Shot_Plan(int nPlayer, u8 bNotify);
 void Shot_Prepare(int nPlayer, u8 bNotify);
 void AI_SimAbort(void);
-int  Shot_Trajectory(int nPlayer);
-void fn_8002D544_StraightDir(int nPlayer, f32* pOut);
-void fn_8002D680_CpuShapeDir(int nPlayer, f32* pOut);
-f32  Shot_AimAngle(int nPlayer);
-void AI_ClubLonger(int nPlayer, s32* pClub, int nStep);
-void AI_ClubShorter(int nPlayer, s32* pClub, int nStep);
+int  EXPERT_ChooseStance(int nPlayer);
+void EXPERT_SetClubDirection(int nPlayer, f32* normal);
+void EXPERT_SetStrokeDirection(int nPlayer, f32* normal);
+f32  EXPERT_Aim(int nPlayer);
+void EXPERT_ClubUp(int nPlayer, s32* club, int howMany);
+void EXPERT_ClubDown(int nPlayer, s32* club, int howMany);
 void AI_ChooseTarget(int nPlayer);
 void AI_TargetsInit(void);
 void AI_TargetsClear(void);
 void AI_TargetsInitForHole(void);
-f32  AI_PowerScale(int nPlayer);
-void fn_8002D560_ShapeDir(int nPlayer, f32* pOut);
-void AI_AimAtPin(int nPlayer);
+f32  EXPERT_StrengthMultiplier(int nPlayer);
+void EXPERT_SetAIStrokeDirection(int nPlayer, f32* vec);
+void EXPERT_ResetTargetToTargetLocation(int nPlayer);
 void Caddie_Start(int nPlayer);
 void Caddie_Stop(void);
 void Caddie_Update(int nPlayer);
 void Luck_TakePerfectShot(int nPlayer);
 void Caddie_ApplyTip(int nPlayer);
 s8   Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode);
-u8   fn_8002E8E4(int nController);  // Golfer.c
+u8   fn_8002E8E4(int nController);
 f32  SW_vGetHookSlice(int nPlayer);          // Swing.c
 f32  SW_vGetMishitAngle(int nPlayer);          // Swing.c
 int  SW_fGetBoostMagnitude(int nPlayer);          // Swing.c

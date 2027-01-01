@@ -7,9 +7,9 @@
 // CPU, then the player's tries with swing hints and highlighted HUD items until one passes
 // (Lessons_JudgeShot); Lessons_Update runs it all as a sequence of steps (gLessonStep). After
 // lesson 7 the player has earned the first TOUR card level and may stop. The mode saves some of
-// the player's options when it starts and puts them back when it ends. Golfer.c, Swing.c,
-// ai_brain.c, CharAnim.c, skalib.c, stateFunc.c and the AI's club and shot choice ask it what the
-// lesson allows; event.c lets it block or react to the game's events (Lessons_OnEvent).
+// the player's options when it starts and puts them back when it ends. Expert.c, Swing.c,
+// ai_brain.c, CharAnim.c, skalib.c and stateFunc.c ask it what the lesson allows; event.c lets it
+// block or react to the game's events (Lessons_OnEvent).
 
 #include "golfer.h"
 #include "game.h"
@@ -22,9 +22,9 @@
 // 12 is the end).
 typedef struct Lesson {
     f32 vPos[4];                // 0x00  (-1, -1, -1): the ball stays on the tee
-    s32 nShotKind;              // 0x10  8 = any
-    s32 nClub;                  // 0x14  26 = any
-    s32 nShape;                 // 0x18  7 = any
+    s32 nShotKind;              // 0x10  SHOT_TYPES_MAX_e = any
+    s32 nClub;                  // 0x14  CLUB_MAX_e = any
+    s32 nShape;                 // 0x18  AI_SHOT_SHAPE_MAX = any
 } Lesson;
 
 // Each lesson's golfer animation (index 0 unused), picked by Lessons_GetAnimName: gLessonTryAnims
@@ -41,17 +41,17 @@ char* gLessonDemoAnims[12] = {
 
 // The lessons, indexed by gLessonNum - 1.
 Lesson gLessons[11] = {
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 7},
-    {{-372.0f, 0.0f, 324.0f, 1.0f}, 3, 26, 7},
-    {{-406.9f, 0.0f, 312.5f, 1.0f}, 5, 26, 7},
-    {{-296.5f, 0.0f, 281.5f, 1.0f}, 4, 13, 7},
-    {{-344.0f, 0.0f, 303.0f, 1.0f}, 1, 23, 7},
-    {{-407.0f, 0.0f, 340.0f, 1.0f}, 2, 21, 7},
-    {{-398.0f, 0.0f, 330.0f, 1.0f}, 8, 26, 7},
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 6},
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 5},
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 7},
-    {{-407.0f, 0.0f, 340.0f, 1.0f}, 8, 26, 7},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-372.0f, 0.0f, 324.0f, 1.0f}, SHOT_TYPE_PITCH_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-406.9f, 0.0f, 312.5f, 1.0f}, SHOT_TYPE_FLOP_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-296.5f, 0.0f, 281.5f, 1.0f}, SHOT_TYPE_PUNCH_e, CLUB_5IRON_e, AI_SHOT_SHAPE_MAX},
+    {{-344.0f, 0.0f, 303.0f, 1.0f}, SHOT_TYPE_DRIVE_e, CLUB_LOBWEDGE_e, AI_SHOT_SHAPE_MAX},
+    {{-407.0f, 0.0f, 340.0f, 1.0f}, SHOT_TYPE_CHIP_e, CLUB_SANDWEDGE_e, AI_SHOT_SHAPE_MAX},
+    {{-398.0f, 0.0f, 330.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_HOOK},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_SLICE},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-407.0f, 0.0f, 340.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
 };
 
 // The coach's lines (commentary kind 9 ids, -1 = none), 16 per row: 0 the lesson's opening line, 1
@@ -376,29 +376,29 @@ static void Lessons_PlaceBall(void) {
     gPlayers[0].nController = CONTROLLER_CPU;
 }
 
-// The shape the lesson sets, 7 (any) outside mode 11.
+// The shape the lesson sets, any (AI_SHOT_SHAPE_MAX) outside mode 11.
 int Lessons_GetShape(int nPlayer) {
     int n = gLessonNum - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
-        return 7;
+        return AI_SHOT_SHAPE_MAX;
     }
     return gLessons[n].nShape;
 }
 
-// The club the lesson sets, 26 (any) outside mode 11.
+// The club the lesson sets, any (CLUB_MAX_e) outside mode 11.
 int Lessons_GetClub(int nPlayer) {
     int n = gLessonNum - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
-        return 26;
+        return CLUB_MAX_e;
     }
     return gLessons[n].nClub;
 }
 
-// The shot kind the lesson sets, 8 (any) outside mode 11.
+// The shot kind the lesson sets, any (SHOT_TYPES_MAX_e) outside mode 11.
 int Lessons_GetShotKind(void) {
     int n = gLessonNum - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
-        return 8;
+        return SHOT_TYPES_MAX_e;
     }
     return gLessons[n].nShotKind;
 }

@@ -42,7 +42,7 @@ static void Golfer_TableSetup(void);
                                     // or 25 (the putter)
 
 void Caddie_Start(int nPlayer) {
-    if ((!gPlayers[nPlayer].bPerfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
+    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
         Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         return;
     }
@@ -62,12 +62,12 @@ void Caddie_Stop(void) {
 
 void Caddie_Update(int nPlayer) {
     f32 fDist2;
-    if ((!gPlayers[nPlayer].bPerfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
+    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
         Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         return;
     }
     if (!gCaddieActive) return;
-    if (gPlayers[nPlayer].bPerfect) {
+    if (gPlayers[nPlayer].perfect) {
         AI_RehearseShot(CADDIE_SLOT, &fDist2, 0, CADDIE_TOLERANCE);
         if (fDist2 < 0.0625f) {
             gCaddieDone = 1;
@@ -104,7 +104,7 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
 }
 
 // ---- the lucky shot ---------------------------------------------------------------------------
-// When a human wins the luck roll (Player.bPerfect), Caddie_Start has been running the CPU's
+// When a human wins the luck roll (Player.perfect), Caddie_Start has been running the CPU's
 // rehearsal on a copy of them in slot 4, aimed at the pin, since the shot was planned. At the
 // moment the ball is struck this swaps the rehearsed shot in for theirs, if the rehearsal is done -
 // club, trajectory, kind, power and aim - provided they were playing roughly the same shot: a club
@@ -114,18 +114,18 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
 void Luck_TakePerfectShot(int nPlayer) {
     f32  fDiff;
 
-    if (gPlayers[nPlayer].bPerfect == 0 || Player_IsCPU(nPlayer) || gSession.nSplitScreen != 0) return;
+    if (gPlayers[nPlayer].perfect == 0 || Player_IsCPU(nPlayer) || gSession.nSplitScreen != 0) return;
     {
         if (gPlayers[nPlayer].nClub > gPlayers[CADDIE_SLOT].nClub + 2) {
-            gPlayers[nPlayer].bPerfect = 0;
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
         if (gPlayers[CADDIE_SLOT].nClub > gPlayers[nPlayer].nClub + 2) {
-            gPlayers[nPlayer].bPerfect = 0;
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
         if (gPlayers[CADDIE_SLOT].nShotKind != gPlayers[nPlayer].nShotKind) {
-            gPlayers[nPlayer].bPerfect = 0;
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
         fDiff = gPlayers[nPlayer].fAim - gPlayers[CADDIE_SLOT].fAim;
@@ -136,13 +136,13 @@ void Luck_TakePerfectShot(int nPlayer) {
             fDiff -= 2 * PI;
         }
         if (fabs(fDiff) > DEG(5.0f)) {
-            gPlayers[nPlayer].bPerfect = 0;
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
         if (gCaddieDone) {
-            Luck_ResetOdds(nPlayer);
+            EXPERT_ResetBlingBling(nPlayer);
             gPlayers[nPlayer].nClub = gPlayers[CADDIE_SLOT].nClub;
-            gPlayers[nPlayer].nTrajectory = gPlayers[CADDIE_SLOT].nTrajectory;
+            gPlayers[nPlayer].stance = gPlayers[CADDIE_SLOT].stance;
             gPlayers[nPlayer].nShotKind = gPlayers[CADDIE_SLOT].nShotKind;
             gPlayers[nPlayer].fPower = gPlayers[CADDIE_SLOT].fPower;
             gPlayers[nPlayer].fAim = gPlayers[CADDIE_SLOT].fAim;
@@ -154,7 +154,7 @@ void Luck_TakePerfectShot(int nPlayer) {
 // Take the caddie's solved shot (slot 4) as the player's own.
 void Caddie_ApplyTip(int nPlayer) {
     gPlayers[nPlayer].nClub       = gPlayers[CADDIE_SLOT].nClub;
-    gPlayers[nPlayer].nTrajectory = gPlayers[CADDIE_SLOT].nTrajectory;
+    gPlayers[nPlayer].stance = gPlayers[CADDIE_SLOT].stance;
     gPlayers[nPlayer].nShotKind   = gPlayers[CADDIE_SLOT].nShotKind;
     gPlayers[nPlayer].fPower      = gPlayers[CADDIE_SLOT].fPower;
     gPlayers[nPlayer].fAim        = gPlayers[CADDIE_SLOT].fAim;
@@ -261,7 +261,7 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     p->fAim        = 0.0f;
     p->fPower      = 100.0f;
     p->nShotKind   = SHOT_TYPE_DRIVE_e;
-    p->nTrajectory = 1;
+    p->stance = STANCE_NORMAL;
     p->vBall[0]      = 0.0f;
     p->vBall[1]      = 0.0f;
     p->vBall[2]      = 0.0f;

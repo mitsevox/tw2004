@@ -119,9 +119,9 @@ static void GameModeReplay_SetupNextGolfer(void) {
     Mem_cpy(gPlayers[0].nStrokes, gReplayData.player.nStrokes, 0x1B8);
     // bHitObject up to the shot block (nClub): the flags and the round's money.
     Mem_cpy(&gPlayers[0].bHitObject, &gReplayData.player.bHitObject, 0x48);
-    // The shot block, from nClub up to nShotKind2.
+    // The shot block, from nClub up to savedShotType.
     Mem_cpy(&gPlayers[0].nClub, &gReplayData.player.nClub, 0x5C);
-    Mem_cpy(&gPlayers[0].nShotKind2, &gReplayData.player.nShotKind2, 4);
+    Mem_cpy(&gPlayers[0].savedShotType, &gReplayData.player.savedShotType, 4);
     // The swing data, up to its byte 0x630.
     Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
     gPlayers[0].uFlags = gReplayData.player.uFlags;

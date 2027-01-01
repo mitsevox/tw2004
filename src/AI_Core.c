@@ -109,7 +109,8 @@ void AICore_SetTarget(int nPlayer, f32* target) {
         gPlayers[nPlayer].fDistance = Math_Sqrt(fDX * fDX + fDZ * fDZ);
     }
     if (!Player_IsCPU(nPlayer)) {
-        f32 fMaxClubDistance = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+        f32 fMaxClubDistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind,
+                                                      gPlayers[nPlayer].nClub);
         f32 fPercentOfMaxClubDistance = gPlayers[nPlayer].fDistance / fMaxClubDistance;
 
         if (fPercentOfMaxClubDistance > 0.999f && fPercentOfMaxClubDistance < 1.0f) {
@@ -255,9 +256,9 @@ void AI_ChooseTarget(int nPlayer) {
             fDX = pPlayer->vBall[0] - pTarget->pNode->vPos[0];
             fDZ = pPlayer->vBall[2] - pTarget->pNode->vPos[2];
             fDist = Math_Sqrt(fDX * fDX + fDZ * fDZ);
-            nShotKind = AI_ShotKindForDistance(nPlayer, fDist);
-            nClub = AI_ClubForShot(nPlayer, nShotKind, 0, fDist);
-            nAttribute = Shot_GoverningAttribute(nPlayer, nClub, pPlayer->ball.nLie, nShotKind);
+            nShotKind = EXPERT_ChooseShotType(nPlayer, fDist);
+            nClub = EXPERT_ChooseClub(nPlayer, nShotKind, fDist, 0);
+            nAttribute = EXPERT_AccuracyType(nPlayer, nClub, pPlayer->ball.nLie, nShotKind);
             nSkill = Golfer_GetAttribute(pPlayer, nAttribute, ATTR_TOTAL);
             if (Player_IsCPU(nPlayer)) {
                 // A golfer with a low IQ thinks itself better than it is, by up to 40 points, or 10
@@ -280,7 +281,9 @@ void AI_ChooseTarget(int nPlayer) {
             if (nAggression < pTarget->nAggression) continue;
             if (pTarget->nPower < 0 && nPower > __abs(pTarget->nPower)) continue;
             if (nPower < pTarget->nPower) continue;
-            if (fDist > AI_MaxDistance(nPlayer, nShotKind, AI_FirstUsableClub(nPlayer, nShotKind))) continue;
+            if (fDist
+                > EXPERT_PlrClubDistance(nPlayer, nShotKind,
+                                         EXPERT_FindAnyClub(nPlayer, nShotKind))) continue;
 
             if (nBest == -1) {
                 fBestDistToPinSq = fDistToPinSq;

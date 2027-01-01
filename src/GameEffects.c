@@ -279,7 +279,7 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
 // As the ball is hit (STATEFUNC_SimulateInit), for a GameBreaker that is up (not in the demo): half
 // and double time off, and the player's view gets a CAMSTATE_GAMEBREAKER_HIT camera sequence
 // (DynamicCam_ChooseSequence, from the lie the ball is hit from) for the shot's full distance
-// (AI_MaxDistance times the lie's power times the swing's power). bBallHit is set, which starts the
+// (EXPERT_PlrClubDistance times the lie's power times the swing's power). bBallHit is set, which starts the
 // letterbox (GameEffects_RenderScriptedGB), and fPreHitTime is held to 0.8 at most. On course 7 there
 // is no camera, only bBallHit.
 void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
@@ -292,7 +292,7 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
             return;
         }
         nLie = gPlayers[nPlayer].ball.nLie;
-        fDist = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+        fDist = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
         fDist *= Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball);
         fDist *= SW_vGetShotPower(nPlayer);
         GameEffects_SetHalfTime(0, nPlayer);

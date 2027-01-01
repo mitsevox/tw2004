@@ -188,7 +188,8 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     RC_vCoordPrimitiveToFrame(pCamera, &fX, &fY);
     fRise = vPos[1] - gPlayers[nPlayer].vBall[1];
     fShare = 100.0f * (gPlayers[nPlayer].fDistance
-                       / AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub));
+                       / EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind,
+                                                gPlayers[nPlayer].nClub));
     if (fShare < 1.0f) {
         fShare = 1.0f;
     }
@@ -479,9 +480,9 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
                        || (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e
                            && gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e
                            && gPlayers[nPlayer].fDistance
-                                  < AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind,
-                                                   AI_FirstUsableClub(nPlayer,
-                                                                      gPlayers[nPlayer].nShotKind))))) {
+                                  < EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind,
+                                                           EXPERT_FindAnyClub(
+                                                               nPlayer, gPlayers[nPlayer].nShotKind))))) {
             bInRange = 1;
         }
         if (bInRange) {
@@ -496,13 +497,13 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].originalTargetPos);
             if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e) {
                 nClub = gPlayers[nPlayer].nClub;
-                gPlayers[nPlayer].nClub = AI_ClubForShot(nPlayer, gPlayers[nPlayer].nShotKind, 1,
-                                                         gPlayers[nPlayer].fDistance);
+                gPlayers[nPlayer].nClub = EXPERT_ChooseClub(nPlayer, gPlayers[nPlayer].nShotKind,
+                                                            gPlayers[nPlayer].fDistance, 1);
                 if (nClub != gPlayers[nPlayer].nClub) {
                     GUI_ClubSelected();
                 }
             }
-            gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
+            gPlayers[nPlayer].fPower = EXPERT_ChooseStrength(nPlayer);
             Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
             Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
             Character_AlignShotWithTarget(nPlayer, 0, 1);

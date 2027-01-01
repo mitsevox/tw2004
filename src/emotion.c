@@ -370,7 +370,7 @@ void fn_8006B2C4(int nPlayer, u8 bBefore) {
 
 // Reaction 0: from how the swing's power compares with the power the target asked for.
 static void fn_8006B57C(int nPlayer) {
-    f32 fWanted = AI_PowerForTarget(nPlayer);
+    f32 fWanted = EXPERT_ChooseStrength(nPlayer);
     f32 fMiss;
 
     if (fWanted > 0.95f && SW_vGetShotPower(nPlayer) > 1.0f && SW_vGetShotPower(nPlayer) > 1.0f) {

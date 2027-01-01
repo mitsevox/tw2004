@@ -301,7 +301,7 @@ void BreakLine_Reset(int nView) {
         Physics_SetSimulating(1);
         gpBreakLine->aBall[nView].nState = 0;
         Physics_ShotImpact(&gpBreakLine->aBall[nView], pPlayer->nClub, pPlayer->nShotKind, fPower,
-                    pPlayer->fAim, 1, pPlayer->vLaunchA, pPlayer->vLaunchB);
+                    pPlayer->fAim, 1, pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);
     }
 }

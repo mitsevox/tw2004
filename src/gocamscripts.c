@@ -1893,7 +1893,8 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
             if (Ter_CheckForGroundCollision(pCourse, vPos, vStep, vHit, vNormal, &pSurface, &pObj)) {
                 Vec3_Sub(vHit, pBall->vStart, vLand);
                 fDist = Math_Sqrt(LLMath_LengthSquared3(vLand));
-                fReach = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+                fReach = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind,
+                                                gPlayers[nPlayer].nClub);
                 fReach *= Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball);
                 fReach *= SW_vGetShotPower(nPlayer);
                 if (fReach < fDist - 50.0f) {

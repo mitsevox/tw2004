@@ -11,7 +11,6 @@ CalendarScreen.c	open
 CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
 CharSliders.c	open		
-Code8002C984.c	open		
 Code8002DB80.c	open		
 Code8002EE1C.c	open		
 Code80090940.c	open		
@@ -34,6 +33,7 @@ EASB.c	open
 EASBStorage.c	open		
 EASportsBio.c	open		
 Earnings.c	open		
+Expert.c	open		
 FEObject.c	open		
 FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	open		
@@ -123,7 +123,6 @@ GoTerrain.c	open
 GoTerrainCollision.c	done	889ca522	claude-review
 GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review
-Golfer.c	open		
 GxUtil.c	open		
 HLAudMaster.c	done	b381299d	claude-review
 HoleScore.c	open		

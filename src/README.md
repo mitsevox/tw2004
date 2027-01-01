@@ -252,8 +252,7 @@ ball placement, and the golfer state engine that steps each player through a sho
 |---|---|---|
 | ai_brain.c | T6 | the CPU's shot rehearsal (`AI_RehearseShot`, TW06's `AIBrain_Think`) |
 | AI_Core.c | T7 | where a golfer aims: the hole's aim points (`AI_Targets*`), the CPU's choice among them (`AI_ChooseTarget`), setting and nudging a target |
-| Code8002C984.c | ph | the club tables: which club suits a shot kind, longer/shorter club, aim angle |
-| Golfer.c | ours | the golfers' luck odds (`Luck_*`, `Golfer_IsLucky`) |
+| Expert.c | T7 | planning a shot (`EXPERT_*`): the clubs for a shot kind and their reach, the kind, club, stance, power and aim; the lucky-shot odds (`EXPERT_Perfect`) |
 | Code8002DB80.c | ph | the caddie's putt tip, the golfer table, players, bags and options |
 | Swing.c | EA | the stick swing: phases, miss, power, attributes; club trail, boost display |
 | StateGolfer.c | T7 | the golfer state engine: each player's state stack (`GOLFERSTATE_*`) |

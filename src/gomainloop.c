@@ -412,7 +412,7 @@ void GO_vInitIG(void) {
     }
     GM_SetupDefaultProfile();
     GUI_ClearControllersPulled();
-    Luck_InitIG();
+    EXPERT_Init();
     DynChain_InitIG_Empty();
     EVENT_InitForGame();
 }

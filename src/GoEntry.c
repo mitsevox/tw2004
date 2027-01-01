@@ -116,7 +116,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Gaud_ExitHole();
             Character_ExitHole();
             HoleLoader_CloseCurrentHole();
-            Luck_TightenOdds();
+            EXPERT_UpdateBlingBling();
             if (fn_80008820() && gSession.nExitMode == 0) {
                 gSession.nGameType = GAMESTATE_IG_LOAD_HOLE;
             } else {

@@ -1956,7 +1956,7 @@ void GolfCamera_InitBallFlightCamera(View* pView, int nPlayer) {
         GolfCam_Vec3Sub(gPlayers[nPlayer].ballBefore.vPos, gPlayers[nPlayer].ball.vStart, vDiff);
         fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
     } else {
-        fDist = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+        fDist = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
         fDist *= Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball);
         fDist *= SW_vGetShotPower(nPlayer);
         nClass = SURFCLASS_FAIRWAY_e;

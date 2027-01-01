@@ -71,9 +71,9 @@ void REPLAY_Restore(int nPlayer);
 
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
 int  Game_GetCourse(void);
-int  Game_CurHoleIndex(void);           // 0..17 in the round (Golfer.c)
+int  Game_CurHoleIndex(void);           // 0..17 in the round (ai_brain.c)
 int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (AI_Core.c)
-void Session_SetNumPlayers(int n);      // Golfer.c
+void Session_SetNumPlayers(int n);
 
 // ---- the golfer state engine (StateGolfer.c) ----------------------------------------------------
 // Each player has a stack of golfer states (GolferState); the top one is the player's current
@@ -985,7 +985,7 @@ static inline void AddIfScore(s32* aList, int* pnCount, int nPlayer, int nHole, 
 // GameMode11.c: the lessons
 extern s32 gLessonNum;                // the current lesson, 1..12
 u8   Lessons_IsRunning(void);                 // in a lesson (mode 11)
-int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else 7 (none); nPlayer unused
+int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else AI_SHOT_SHAPE_MAX (none)
 u8   Lessons_IsShortBackswingLesson(void);                 // lesson 5 of mode 11
 u8   Lessons_UseNeutralPad(void);
 u8   Lessons_AllowFlightCamera(void);

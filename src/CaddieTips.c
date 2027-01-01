@@ -163,9 +163,9 @@ static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
 }
 
 // The spin shot tip's test (tip 26, two short versions): the club can hit the ball farther
-// (AI_MaxDistance for the shot and club) than the ball lies from the pin.
+// (EXPERT_PlrClubDistance for the shot and club) than the ball lies from the pin.
 static u8 CTIP_SpinnaShotTrigger(int nPlayer) {
-    f32 fClubDistance = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+    f32 fClubDistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
     return fClubDistance > GameAnalysis_GetCurrentDistanceToPin(nPlayer);
 }
 

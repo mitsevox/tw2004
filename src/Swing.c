@@ -484,7 +484,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
     fAnimTime = pObj->fAnimTime;
     if (Controller_IsCPU(nController) || GM_GetModeType() == GM_Replay_mode) {
         f32 fFrac;
-        AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+        EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
         if (Lessons_IsShortBackswingLesson()) {
             fFrac = 0.65f;
         } else {
@@ -1143,7 +1143,7 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
 void SW_vImpact(int nPlayer) {
     Player* p;
     Ball*   pBall;
-    int     nClub, nTrajectory, nKind;
+    int     nClub, nStance, nKind;
     f32     fAim;
 
     p = &gPlayers[nPlayer];
@@ -1158,11 +1158,11 @@ void SW_vImpact(int nPlayer) {
         REPLAY_Play(nPlayer);
     }
     nClub      = p->nClub;
-    nTrajectory = p->nTrajectory;
+    nStance = p->stance;
     nKind       = p->nShotKind;
     pBall       = &p->ball;
-    SW_vGetClubDirection(nPlayer, gPlayers[nPlayer].vLaunchA);
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].bPerfect) {
+    SW_vGetClubDirection(nPlayer, gPlayers[nPlayer].clubDirection);
+    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
         gPlayers[nPlayer].swing.fMishitAngle = 0.0f;
     } else {
         gPlayers[nPlayer].swing.fMishitAngle = SW_vCalculateMishitAngle(nPlayer);
@@ -1170,23 +1170,23 @@ void SW_vImpact(int nPlayer) {
     gPlayers[nPlayer].swing.fShotPower = SW_vCalculateShotPower(nPlayer);
     SW_vAdjustMishitFromAttribute(nPlayer);
     if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].fDistance < 2.0f) {
-        gPlayers[nPlayer].vLaunchA[0] = 0.0f;
-        gPlayers[nPlayer].vLaunchA[1] = 0.0f;
-        gPlayers[nPlayer].vLaunchA[2] = 1.0f;
-        gPlayers[nPlayer].vLaunchA[3] = 0.0f;
+        gPlayers[nPlayer].clubDirection[0] = 0.0f;
+        gPlayers[nPlayer].clubDirection[1] = 0.0f;
+        gPlayers[nPlayer].clubDirection[2] = 1.0f;
+        gPlayers[nPlayer].clubDirection[3] = 0.0f;
     }
-    SW_vGetStrokeDirection(nPlayer, gPlayers[nPlayer].vLaunchB);
-    gPlayers[nPlayer].swing.fHookSlice = gPlayers[nPlayer].vLaunchA[0];
+    SW_vGetStrokeDirection(nPlayer, gPlayers[nPlayer].strokeDirection);
+    gPlayers[nPlayer].swing.fHookSlice = gPlayers[nPlayer].clubDirection[0];
     if (Player_IsController8(nPlayer)) {
         SW_vImpactForController8(nPlayer);
-        nTrajectory = p->nTrajectory;
+        nStance = p->stance;
         nClub       = p->nClub;
         nKind       = p->nShotKind;
     }
-    if (0.0f == gPlayers[nPlayer].vLaunchA[2]) {
+    if (0.0f == gPlayers[nPlayer].clubDirection[2]) {
         fAim = p->fAim + gPlayers[nPlayer].swing.fMishitAngle;
     } else {
-        fAim = p->fAim + Math_Atan(gPlayers[nPlayer].vLaunchA[0] / gPlayers[nPlayer].vLaunchA[2]) +
+        fAim = p->fAim + Math_Atan(gPlayers[nPlayer].clubDirection[0] / gPlayers[nPlayer].clubDirection[2]) +
                gPlayers[nPlayer].swing.fMishitAngle;
     }
     while (fAim < -PI) {
@@ -1195,8 +1195,8 @@ void SW_vImpact(int nPlayer) {
     while (fAim > PI) {
         fAim -= 2 * PI;
     }
-    Physics_ShotImpact(pBall, nClub, nKind, gPlayers[nPlayer].swing.fShotPower, fAim, nTrajectory,
-                gPlayers[nPlayer].vLaunchA, gPlayers[nPlayer].vLaunchB);
+    Physics_ShotImpact(pBall, nClub, nKind, gPlayers[nPlayer].swing.fShotPower, fAim, nStance,
+                gPlayers[nPlayer].clubDirection, gPlayers[nPlayer].strokeDirection);
 }
 
 // ---- the power meter -----------------------------------------------------------------------------
@@ -1231,14 +1231,14 @@ static void SW_vSetSwingStrength(int nPlayer) {
 }
 
 // The shot's final power, for SW_vImpact. A CPU or a perfect shot takes its planned power times
-// AI_PowerScale (a putt that is not a tap-in gets 5% more, at least 0.1). For a human,
+// EXPERT_StrengthMultiplier (a putt that is not a tap-in gets 5% more, at least 0.1). For a human,
 // fNonPowerShotPower is set to the boosted power less the mis-hit angle's size; then by shot kind:
 // a putt (a meter over gpSwing->fPuttFullPower counts as full) is scaled by the putt table for its
 // distance, a chip (scaled by Physics_EstimateShotPower) or a pitch gets the boost, each at least
-// 0.1. Any other shot takes the boost (all but kinds 5-7 also AI_PowerScale and the tee sweet spot)
-// and then loses power to the mis-hit angle: a scaled part of it below a threshold, all of it above
-// (both from gSwingAttributeTable by the recovery rating for kinds 5-7 or a ball in the rough, lies
-// 3-4, or sand, 6-8; else by driving accuracy). The result is kept within 0.05..1.5, except on a
+// 0.1. Any other shot takes the boost (all but kinds 5-7 also EXPERT_StrengthMultiplier and the tee
+// sweet spot) and then loses power to the mis-hit angle: a scaled part of it below a threshold, all
+// of it above (both from gSwingAttributeTable by the recovery rating for kinds 5-7 or a ball in the
+// rough, lies 3-4, or sand, 6-8; else by driving accuracy). The result is kept within 0.05..1.5, except on a
 // tap-in.
 static f32 SW_vCalculateShotPower(int nPlayer) {
     f32     fPower, fError;
@@ -1248,9 +1248,9 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
     int     nKind;
     f32     fThresh, fScale;
 
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].bPerfect) {
+    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
         fPower = gPlayers[nPlayer].fPower;
-        fPower *= AI_PowerScale(nPlayer);
+        fPower *= EXPERT_StrengthMultiplier(nPlayer);
         if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e && !(gPlayers[nPlayer].uFlags & 8)) {
             fPower *= 1.05f;
             if (fPower < 0.1f) {
@@ -1316,7 +1316,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
             nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
         }
         fPower = *pPower;
-        fPower *= AI_PowerScale(nPlayer);
+        fPower *= EXPERT_StrengthMultiplier(nPlayer);
         fPower = SW_fPowerBoostAdjustment(nPlayer, fPower);
         fPower = SW_fPowerAdjustForDraw(nPlayer, fPower);
         break;
@@ -1342,7 +1342,7 @@ f32 SW_vGetShotPower(int nPlayer) {
     return gPlayers[nPlayer].swing.fShotPower;
 }
 
-// The clubface direction at impact (Player.vLaunchA), a unit vector in pOut: x sideways, z along
+// The clubface direction at impact (Player.clubDirection), a unit vector in pOut: x sideways, z along
 // the aim line. Square (0, 0, 1) for a CPU, a perfect shot, a stick that ended level with its
 // calibrated centre, or with session flags 0x4000 and 0x8000 both set. On a full shot the stick's
 // angle at the top of the backswing (atan of its sideways over its vertical offset from the
@@ -1354,7 +1354,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
     f32     fTopY, fTopX, fCentreX, fDY;
     f32     fAngle, fSin, fCos, fK;
 
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].bPerfect) {
+    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;
@@ -1403,12 +1403,12 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
     LLMath_Normalize(pOut, pOut);
 }
 
-// The swing path direction at impact (Player.vLaunchB), which carries the shot's shape: for a CPU
-// or a perfect shot the planned shape's direction (fn_8002D560_ShapeDir), for a human straight, (0,
-// 0, 1).
+// The swing path direction at impact (Player.strokeDirection), which carries the shot's shape: for a
+// CPU or a perfect shot the planned shape's direction (EXPERT_SetAIStrokeDirection), for a human
+// straight, (0, 0, 1).
 static void SW_vGetStrokeDirection(int nPlayer, f32* pOut) {
-    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].bPerfect) {
-        fn_8002D560_ShapeDir(nPlayer, pOut);
+    if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
+        EXPERT_SetAIStrokeDirection(nPlayer, pOut);
     } else {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
@@ -1700,7 +1700,7 @@ static void SW_vCalculateSpinFactor(int nPlayer) {
 // entirely. CPU and perfect shots are left alone.
 static void SW_vAdjustMishitFromAttribute(int nPlayer) {
     if (Player_IsCPU(nPlayer)) return;
-    if (gPlayers[nPlayer].bPerfect) return;
+    if (gPlayers[nPlayer].perfect) return;
     {
     f32  fError = gPlayers[nPlayer].swing.fMishitAngle;
     int  nRowScale, nRowThresh;

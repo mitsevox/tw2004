@@ -139,7 +139,7 @@ static void EVENT_BallBounce(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 13 (the club-change button): steps nClub down one at a time (toward the driver, then round
-// to the putter) to the first club Club_UsableForKind allows for the shot kind, the putter after 26
+// to the putter) to the first club EXPERT_ClubAvailable allows for the shot kind, the putter after 26
 // tries. The putter is kept only on the green or with the green within 1.5 yards toward the pin,
 // otherwise the old club comes back. Then the target is fitted to the club (not for a chip), the
 // power worked out again, the front end told (message 7 and GUI_ClubSelected), the golfer re-set
@@ -161,28 +161,28 @@ static void EVENT_NextClub(int nPlayer, int nEvent, void* pData, int nArg) {
         } else {
             gPlayers[nPlayer].nClub = CLUB_PUTTER_e;
         }
-        bOk = Club_UsableForKind(nPlayer, gPlayers[nPlayer].nClub, gPlayers[nPlayer].nShotKind);
+        bOk = EXPERT_ClubAvailable(nPlayer, gPlayers[nPlayer].nClub, gPlayers[nPlayer].nShotKind);
         nTries++;
     } while (!bOk && nTries < CLUB_MAX_e);
     if (nTries == CLUB_MAX_e) {
         gPlayers[nPlayer].nClub = CLUB_PUTTER_e;
     }
     if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
-        if (gPlayers[nPlayer].ball.nLie == LIE_GREEN_e || AI_GreenTowardPin(nPlayer, 1.5f)) {
-            gPlayers[nPlayer].nShotKind = 0;
+        if (gPlayers[nPlayer].ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
+            gPlayers[nPlayer].nShotKind = SHOT_TYPE_PUTT_e;
         } else {
             gPlayers[nPlayer].nClub = nOldClub;
         }
     }
-    if (gPlayers[nPlayer].nShotKind != 2) {
-        Shot_FitTargetToClub(nPlayer);
+    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e) {
+        EXPERT_AdjustTargetForClub(nPlayer);
         LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].originalTargetPos);
     }
-    gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
+    gPlayers[nPlayer].fPower = EXPERT_ChooseStrength(nPlayer);
     fn_80062C38();
     GUI_ClubSelected();
     Character_InitNewClubAndShotType(nPlayer);
-    gPlayers[nPlayer].nClubPerKind[gPlayers[nPlayer].nShotKind] = gPlayers[nPlayer].nClub;
+    gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].nShotKind] = gPlayers[nPlayer].nClub;
     if (gSession.nSplitScreen) {
         fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
     }
@@ -206,28 +206,28 @@ static void EVENT_PrevClub(int nPlayer, int nEvent, void* pData, int nArg) {
         } else {
             gPlayers[nPlayer].nClub = 0;
         }
-        bOk = Club_UsableForKind(nPlayer, gPlayers[nPlayer].nClub, gPlayers[nPlayer].nShotKind);
+        bOk = EXPERT_ClubAvailable(nPlayer, gPlayers[nPlayer].nClub, gPlayers[nPlayer].nShotKind);
         nTries++;
     } while (!bOk && nTries < CLUB_MAX_e);
     if (nTries == CLUB_MAX_e) {
         gPlayers[nPlayer].nClub = CLUB_PUTTER_e;
     }
     if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
-        if (gPlayers[nPlayer].ball.nLie == LIE_GREEN_e || AI_GreenTowardPin(nPlayer, 1.5f)) {
-            gPlayers[nPlayer].nShotKind = 0;
+        if (gPlayers[nPlayer].ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
+            gPlayers[nPlayer].nShotKind = SHOT_TYPE_PUTT_e;
         } else {
             gPlayers[nPlayer].nClub = nOldClub;
         }
     }
-    if (gPlayers[nPlayer].nShotKind != 2) {
-        Shot_FitTargetToClub(nPlayer);
+    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e) {
+        EXPERT_AdjustTargetForClub(nPlayer);
         LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].originalTargetPos);
     }
-    gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
+    gPlayers[nPlayer].fPower = EXPERT_ChooseStrength(nPlayer);
     fn_80062C38();
     GUI_ClubSelected();
     Character_InitNewClubAndShotType(nPlayer);
-    gPlayers[nPlayer].nClubPerKind[gPlayers[nPlayer].nShotKind] = gPlayers[nPlayer].nClub;
+    gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].nShotKind] = gPlayers[nPlayer].nClub;
     if (gSession.nSplitScreen) {
         fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
     }
@@ -245,26 +245,26 @@ static void EVENT_NextShotType(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 16: raises the trajectory (nTrajectory, up to 2, high) and works out the power for the
+// Event 16: raises the trajectory (Player.stance, up to high) and works out the power for the
 // target again; front-end message 7 is sent even at the top. Nothing when a lesson blocks it. Nothing
 // fires the event.
 static void EVENT_PrevStance(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 16)) {
-        if (gPlayers[nPlayer].nTrajectory != 2) {
-            gPlayers[nPlayer].nTrajectory++;
-            gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
+        if (gPlayers[nPlayer].stance != STANCE_HIGH) {
+            gPlayers[nPlayer].stance++;
+            gPlayers[nPlayer].fPower = EXPERT_ChooseStrength(nPlayer);
         }
         fn_80062C38();
     }
 }
 
-// Event 17: as EVENT_PrevStance, the trajectory one lower (down to 0, low). Nothing
+// Event 17: as EVENT_PrevStance, the trajectory one lower (down to low). Nothing
 // fires the event.
 static void EVENT_NextStance(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 17)) {
-        if (gPlayers[nPlayer].nTrajectory != 0) {
-            gPlayers[nPlayer].nTrajectory--;
-            gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
+        if (gPlayers[nPlayer].stance != STANCE_LOW) {
+            gPlayers[nPlayer].stance--;
+            gPlayers[nPlayer].fPower = EXPERT_ChooseStrength(nPlayer);
         }
         fn_80062C38();
     }
@@ -849,7 +849,7 @@ static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// The next shot kind for EVENT_NextShotType, with the club remembered for it (nClubPerKind): putt to
+// The next shot kind for EVENT_NextShotType, with the club remembered for it (preferredClub): putt to
 // pitch; drive to punch; punch to pitch; pitch to a chip aimed at the pin on or near the green (the
 // green within 1.5 yards toward the pin), otherwise flop; flop to a putt with the putter aimed at the
 // pin on or near the green, otherwise out of sand a chip aimed at the pin, in sand a drive; chip to a
@@ -862,80 +862,80 @@ static void NextShotType(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
     switch (pPlayer->nShotKind) {
-    case 0:
-        pPlayer->nShotKind = 3;
-        pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
+    case SHOT_TYPE_PUTT_e:
+        pPlayer->nShotKind = SHOT_TYPE_PITCH_e;
+        pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
         break;
-    case 1:
-        pPlayer->nShotKind = 4;
-        pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-        pPlayer->nShotKind2 = pPlayer->nShotKind;
+    case SHOT_TYPE_DRIVE_e:
+        pPlayer->nShotKind = SHOT_TYPE_PUNCH_e;
+        pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
+        pPlayer->savedShotType = pPlayer->nShotKind;
         break;
-    case 4:
-        pPlayer->nShotKind = 3;
-        pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-        pPlayer->nShotKind2 = pPlayer->nShotKind;
+    case SHOT_TYPE_PUNCH_e:
+        pPlayer->nShotKind = SHOT_TYPE_PITCH_e;
+        pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
+        pPlayer->savedShotType = pPlayer->nShotKind;
         break;
-    case 3:
-        if (pPlayer->ball.nLie == LIE_GREEN_e || AI_GreenTowardPin(nPlayer, 1.5f)) {
-            AI_AimAtPin(nPlayer);
-            pPlayer->fAim = Shot_AimAngle(nPlayer);
-            pPlayer->nShotKind = 2;
+    case SHOT_TYPE_PITCH_e:
+        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
+            EXPERT_ResetTargetToTargetLocation(nPlayer);
+            pPlayer->fAim = EXPERT_Aim(nPlayer);
+            pPlayer->nShotKind = SHOT_TYPE_CHIP_e;
             pPlayer->nClub = pPlayer->nClub =
-                pPlayer->nClubPerKind[pPlayer->nShotKind];
-            Shot_FitTargetToClub(nPlayer);
+                pPlayer->preferredClub[pPlayer->nShotKind];
+            EXPERT_AdjustTargetForClub(nPlayer);
         } else {
-            pPlayer->nShotKind = 5;
-            pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = pPlayer->nShotKind;
+            pPlayer->nShotKind = SHOT_TYPE_FLOP_e;
+            pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
+            pPlayer->savedShotType = pPlayer->nShotKind;
         }
         break;
-    case 5:
-        if (pPlayer->ball.nLie == LIE_GREEN_e || AI_GreenTowardPin(nPlayer, 1.5f)) {
-            AI_AimAtPin(nPlayer);
-            pPlayer->fAim = Shot_AimAngle(nPlayer);
-            pPlayer->nShotKind = 0;
+    case SHOT_TYPE_FLOP_e:
+        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
+            EXPERT_ResetTargetToTargetLocation(nPlayer);
+            pPlayer->fAim = EXPERT_Aim(nPlayer);
+            pPlayer->nShotKind = SHOT_TYPE_PUTT_e;
             pPlayer->nClub = CLUB_PUTTER_e;
-            Shot_FitTargetToClub(nPlayer);
-        } else if (Player_NotInSand(nPlayer)) {
-            AI_AimAtPin(nPlayer);
-            pPlayer->fAim = Shot_AimAngle(nPlayer);
-            pPlayer->nShotKind = 2;
-            pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = gPlayers[nPlayer].nShotKind;
-            Shot_FitTargetToClub(nPlayer);
+            EXPERT_AdjustTargetForClub(nPlayer);
+        } else if (EXPERT_IsChipShotAvailable(nPlayer)) {
+            EXPERT_ResetTargetToTargetLocation(nPlayer);
+            pPlayer->fAim = EXPERT_Aim(nPlayer);
+            pPlayer->nShotKind = SHOT_TYPE_CHIP_e;
+            pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
+            pPlayer->savedShotType = gPlayers[nPlayer].nShotKind;
+            EXPERT_AdjustTargetForClub(nPlayer);
         } else {
-            pPlayer->nShotKind = 1;
-            pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = gPlayers[nPlayer].nShotKind;
+            pPlayer->nShotKind = SHOT_TYPE_DRIVE_e;
+            pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
+            pPlayer->savedShotType = gPlayers[nPlayer].nShotKind;
         }
         break;
-    case 2:
+    case SHOT_TYPE_CHIP_e:
         if (pPlayer->ball.nLie == LIE_GREEN_e) {
-            AI_AimAtPin(nPlayer);
-            pPlayer->fAim = Shot_AimAngle(nPlayer);
-            pPlayer->nShotKind = 0;
+            EXPERT_ResetTargetToTargetLocation(nPlayer);
+            pPlayer->fAim = EXPERT_Aim(nPlayer);
+            pPlayer->nShotKind = SHOT_TYPE_PUTT_e;
             pPlayer->nClub = CLUB_PUTTER_e;
-            Shot_FitTargetToClub(nPlayer);
+            EXPERT_AdjustTargetForClub(nPlayer);
         } else {
-            pPlayer->nShotKind = 1;
-            pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = pPlayer->nShotKind;
+            pPlayer->nShotKind = SHOT_TYPE_DRIVE_e;
+            pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
+            pPlayer->savedShotType = pPlayer->nShotKind;
         }
         break;
-    case 6:
-    case 7:
+    case SHOT_TYPE_UNUSED1_e:
+    case SHOT_TYPE_UNUSED2_e:
     default:
-        pPlayer->nShotKind = 1;
-        pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-        pPlayer->nShotKind2 = pPlayer->nShotKind;
+        pPlayer->nShotKind = SHOT_TYPE_DRIVE_e;
+        pPlayer->nClub = pPlayer->preferredClub[pPlayer->nShotKind];
+        pPlayer->savedShotType = pPlayer->nShotKind;
         break;
     }
     TARGET_SetupTarget(nPlayer);
     pPlayer->distanceTargetMomentum = 0.0f;
-    Shot_FitTargetToClub(nPlayer);
+    EXPERT_AdjustTargetForClub(nPlayer);
     LLMath_CopyVec(pPlayer->vTarget, pPlayer->originalTargetPos);
-    gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
+    gPlayers[nPlayer].fPower = EXPERT_ChooseStrength(nPlayer);
     fn_80062C38();
     Character_InitNewClubAndShotType(nPlayer);
 }
