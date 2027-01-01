@@ -2678,8 +2678,9 @@ static void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut) {
 // no ground at all), and its surface in ppSurface. From the top down (starting just above the
 // highest layer), it takes the first standing surface (CamScript_PlayableSurface) with a gap of
 // more than the tuning's fPlayableHeadroom above it; a layer under another kind of surface (water,
-// say) starts a region whose top counts unless a standing surface is found below it. Surface 149
-// and, on course 7's hole 2, anything above 10 are passed over; there a region's lower standing surface wins.
+// say) starts a region whose top counts unless a standing surface is found below it.
+// SURFACE_CAMERA_PASSES and, on hole 3 of Skillz, anything above 10 are passed over; there a
+// region's lower standing surface wins.
 f32 CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface) {
     f32 vPos[4];
     TGD_MaterialInfo* aSurfaces[20];
@@ -2728,7 +2729,8 @@ f32 CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface) {
             }
             // fake match: the row number from the addresses as unsigned integers; pointer
             // subtraction (or the u8* spelling) swaps two registers
-            if ((int)(((uptr)aSurfaces[nIdx] - (uptr)gSurfaceTypes) / sizeof(TGD_MaterialInfo)) != 149
+            if ((int)(((uptr)aSurfaces[nIdx] - (uptr)gSurfaceTypes) / sizeof(TGD_MaterialInfo))
+                    != SURFACE_CAMERA_PASSES
                 && !(Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2 && fBest > 10.0f)) {
                 if (CamScript_PlayableSurface(aSurfaces[nIdx])) {
                     if (!bRegion && fLast - aHeights[nIdx] > gpCamTuning->fPlayableHeadroom) {
@@ -2772,7 +2774,7 @@ static u8 CamScript_PlayableSurface(TGD_MaterialInfo* pSurface) {
     if (pSurface == NULL) {
         return 0;
     }
-    nClass = pSurface->nClass;
+    nClass = pSurface->lieID;
     if (nClass == SURFCLASS_OTHER_e) {
         return 0;
     }
@@ -2902,9 +2904,9 @@ u8 CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u
 }
 
 // Whether the camera may pass through surface n (a row of gSurfaceTypes) when
-// CamScript_KeepAboveGround tests its path: only surface 149 on course 7's hole 2.
+// CamScript_KeepAboveGround tests its path: only SURFACE_CAMERA_PASSES on hole 3 of Skillz.
 static u8 CamScript_IngoreCameraCollisionSurface(int n) {
-    if (n == 149 && Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2) {
+    if (n == SURFACE_CAMERA_PASSES && Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2) {
         return 1;
     }
     return 0;
@@ -2998,8 +3000,8 @@ u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot, Came
 // (CamScript_DoesScriptTrackBall), in double time, when the ball is coming down below 5, has
 // bLanded set or has collided, or is within 40 of the pin (GameAnalysis_GetCurrentDistanceToPin).
 // From the tee (lie 0) it is shown only for a drive (shot kind 1) at 0.9 power or more with a club
-// below 9 aimed at surface 14 on a par 4 or 5; from elsewhere only while GameBreaker is on or the
-// aim is at water (surface 16).
+// below 9 aimed at the fairway on a par 4 or 5; from elsewhere only while GameBreaker is on or the
+// aim is at the green.
 u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, int nPlayer) {
     if (!CamScript_DoesScriptTrackGolfer(pShot)) return 0;
     if (gPlayers[nPlayer].nClub == 25) return 0;
@@ -3014,10 +3016,10 @@ u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, in
         if (GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 4 && GM_GetHoleIndexPar(Game_GetCurHoleNum())
             != 5) return 1;
         if (gPlayers[nPlayer].nShotKind != 1) return 1;
-        if (gPlayers[nPlayer].nSurface != 14) return 1;
+        if (gPlayers[nPlayer].nSurface != SURFACE_FAIRWAY) return 1;
         if (gPlayers[nPlayer].nClub >= 9) return 1;
         if (gPlayers[nPlayer].fPower < 0.9f) return 1;
-    } else if (!GameEffects_IsGameBreakerOn() && gPlayers[nPlayer].nSurface != 16) {
+    } else if (!GameEffects_IsGameBreakerOn() && gPlayers[nPlayer].nSurface != SURFACE_GREEN) {
         return 1;
     }
     return 0;

@@ -407,7 +407,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
             fDist = Math_Sqrt(LLMath_LengthSquared3(v2));
             nLie = gPlayers[nPlayer].ball.nLie;
             if (gPlayers[nPlayer].ballBefore.nSurface >= 0) {
-                nClass = gSurfaceTypes[gPlayers[nPlayer].ballBefore.nSurface].nClass;
+                nClass = gSurfaceTypes[gPlayers[nPlayer].ballBefore.nSurface].lieID;
             } else {
                 nClass = SURFCLASS_OTHER_e;
             }

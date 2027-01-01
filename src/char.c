@@ -312,12 +312,12 @@ static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32*
                                        gCharSupportingNormal, &fCoveringHeight, &pCoveringSurface,
                                        gCharCoveringNormal);
             if (!(fCoveringHeight < -60000.0f)) {
-                if (fSupportingHeight < -60000.0f || pSupportingSurface->nClass == SURFCLASS_WATER_e ||
-                    pSupportingSurface->nClass == SURFCLASS_NOT_PLAYABLE_e || fCoveringHeight
+                if (fSupportingHeight < -60000.0f || pSupportingSurface->lieID == SURFCLASS_WATER_e ||
+                    pSupportingSurface->lieID == SURFCLASS_NOT_PLAYABLE_e || fCoveringHeight
                             - fSupportingHeight < 0.05f ||
                     fCoveringHeight < 1.0f + pPos[1]) {
-                    if (pCoveringSurface->nClass == SURFCLASS_CUP_e
-                        || pCoveringSurface->nClass == SURFCLASS_CUP_GREEN_e) {
+                    if (pCoveringSurface->lieID == SURFCLASS_CUP_e
+                        || pCoveringSurface->lieID == SURFCLASS_CUP_GREEN_e) {
                         return -65536.125f;
                     }
                     *ppNormal = gCharCoveringNormal;
@@ -326,8 +326,8 @@ static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32*
             } else if (fSupportingHeight < -60000.0f) {
                 goto none;      // fake match: the original puts this return after the supporting height
             }
-            if (pSupportingSurface->nClass == SURFCLASS_CUP_e
-                || pSupportingSurface->nClass == SURFCLASS_CUP_GREEN_e) {
+            if (pSupportingSurface->lieID == SURFCLASS_CUP_e
+                || pSupportingSurface->lieID == SURFCLASS_CUP_GREEN_e) {
                 return -65536.125f;
             }
             *ppNormal = gCharSupportingNormal;

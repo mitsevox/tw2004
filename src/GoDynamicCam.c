@@ -1949,17 +1949,18 @@ static void DynamicCam_ClampBallVelocity(f32* ballVelocity, f32* camPos, f32* ba
     }
 }
 
-// The ball's position into position. While the ball is in the cup (LIE_INCUP_e) or on surface 98 or
-// 105 (where Physics_OutOfBounds holes it), more than 0.005 below the pin and within 2 of the
-// settings' vLastBallPos (ballInCup), vLastBallPos instead. With set, vLastBallPos takes the ball's
-// position whenever it is not used. script is not read.
+// The ball's position into position. While the ball is in the cup (LIE_INCUP_e) or on the cup's
+// surface or its bevel (where Physics_OutOfBounds holes it), more than 0.005 below the pin and
+// within 2 of the settings' vLastBallPos (ballInCup), vLastBallPos instead. With set, vLastBallPos
+// takes the ball's position whenever it is not used. script is not read.
 void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot* script, int ePlayerID,
                                       f32* position, u8 set) {
     u8 ballInCup = 0;
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int nPin = Game_CurrentPinSet();
 
-    if ((gPlayers[ePlayerID].ball.nSurface == 98 || gPlayers[ePlayerID].ball.nSurface == 105
+    if ((gPlayers[ePlayerID].ball.nSurface == SURFACE_CUP
+         || gPlayers[ePlayerID].ball.nSurface == SURFACE_CUP_BEVEL
          || gPlayers[ePlayerID].ball.nLie == LIE_INCUP_e)
         && pCourse != NULL) {
         if (pCourse->pin[nPin].y - gPlayers[ePlayerID].ball.vPos[1] > 0.005f

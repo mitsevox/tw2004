@@ -169,10 +169,10 @@ static u8 GR_PlayerIsTargetingGreen(int nPlayer) {
     int bOn = 0;
     int nSurface;
     nSurface = gPlayers[nPlayer].nSurface;
-    if ((nSurface >= 0 && gSurfaceTypes[nSurface].nClass == SURFCLASS_GREEN_e)
-        || gSurfaceTypes[nSurface].nClass == SURFCLASS_FRINGE_e
-        || gSurfaceTypes[nSurface].nClass == SURFCLASS_CUP_e
-        || gSurfaceTypes[nSurface].nClass == SURFCLASS_CUP_GREEN_e) {
+    if ((nSurface >= 0 && gSurfaceTypes[nSurface].lieID == SURFCLASS_GREEN_e)
+        || gSurfaceTypes[nSurface].lieID == SURFCLASS_FRINGE_e
+        || gSurfaceTypes[nSurface].lieID == SURFCLASS_CUP_e
+        || gSurfaceTypes[nSurface].lieID == SURFCLASS_CUP_GREEN_e) {
         bOn = 1;
     }
     return bOn;
@@ -222,7 +222,7 @@ void GR_UpdateGreenGrid(int nView) {
         vPoint[3] = 1.0f;
         gpGreenGrid->apHeight[nView][n] =
             Ter_GetSupportingGroundData(pCourse, vPoint, &pSurface, vNormal);
-        if (pSurface != NULL && pSurface->nClass == SURFCLASS_CUP_e) {
+        if (pSurface != NULL && pSurface->lieID == SURFCLASS_CUP_e) {
             gpGreenGrid->apHeight[nView][n] += 1.0f / 9.0f;
         }
         nSteps++;

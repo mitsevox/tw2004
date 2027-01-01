@@ -596,12 +596,12 @@ f32 GameAnalysis_GetEstimatedDistanceToPin(int nPlayer) {
     return GameAnalysis_GetPositionDistanceToPin(gPlayers[nPlayer].ballBefore.vPos);
 }
 
-// The class (TGD_MaterialInfo.nClass) of the surface under Player.ballBefore (the look-ahead ball), -1
+// The class (TGD_MaterialInfo.lieID) of the surface under Player.ballBefore (the look-ahead ball), -1
 // when it has none.
 int GameAnalysis_GetEstimatedLie(int nPlayer) {
     int nSurface = gPlayers[nPlayer].ballBefore.nSurface;
     if (nSurface >= 0) {
-        return gSurfaceTypes[nSurface].nClass;
+        return gSurfaceTypes[nSurface].lieID;
     }
     return -1;
 }
@@ -774,14 +774,14 @@ u8 GameAnalysis_LastHoleWasTied(void) {
     return 0;
 }
 
-// The class (TGD_MaterialInfo.nClass) of the surface the shot started from (Ball.nStartSurface),
+// The class (TGD_MaterialInfo.lieID) of the surface the shot started from (Ball.nStartSurface),
 // SURFCLASS_NONE_e when it has none or is out of range.
 u32 GameAnalysis_GetInitialStartingLie(int nPlayer) {
     if (gPlayers[nPlayer].ball.nStartSurface < 0 ||
         gPlayers[nPlayer].ball.nStartSurface >= NUM_SURFACE_TYPES) {
         return SURFCLASS_NONE_e;
     }
-    return gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].nClass;
+    return gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].lieID;
 }
 
 // The ground under Player.vBall is not the green and the hole's strokes so far are three
@@ -799,21 +799,21 @@ u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
         if (bAnyLie) {
             nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
             if (bUnder) {
-                if (pSurface->nClass != SURFCLASS_GREEN_e && nStrokes < nPar - 3) {
+                if (pSurface->lieID != SURFCLASS_GREEN_e && nStrokes < nPar - 3) {
                     return 1;
                 }
-            } else if (pSurface->nClass != SURFCLASS_GREEN_e && nStrokes <= nPar - 3) {
+            } else if (pSurface->lieID != SURFCLASS_GREEN_e && nStrokes <= nPar - 3) {
                 return 1;
             }
         } else {
             nLie = gPlayers[nPlayer].ball.nLie;
             nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
             if (bUnder) {
-                if (pSurface->nClass != SURFCLASS_GREEN_e && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
+                if (pSurface->lieID != SURFCLASS_GREEN_e && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
                     nStrokes < nPar - 2) {
                     return 1;
                 }
-            } else if (pSurface->nClass != SURFCLASS_GREEN_e
+            } else if (pSurface->lieID != SURFCLASS_GREEN_e
                        && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
                        nStrokes <= nPar - 2) {
                 return 1;

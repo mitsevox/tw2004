@@ -1693,8 +1693,8 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
         vPos[1] += 30.0f;
         fGround = Ter_GetSupportingGroundHeight(Ter_GetTGD(), vPos);
         if (!(fGround < -60000.0f)) {
-            if (gPlayers[nPlayer].ball.vPos[1] - gRealBallRadiusIn / 36.0f < fGround) {
-                gPlayers[nPlayer].ball.vPos[1] = fGround + gRealBallRadiusIn / 36.0f;
+            if (gPlayers[nPlayer].ball.vPos[1] - gRealBallRadiusInches / 36.0f < fGround) {
+                gPlayers[nPlayer].ball.vPos[1] = fGround + gRealBallRadiusInches / 36.0f;
             }
         }
     } else if (gSession.fFrameTime > 0.0f) {
@@ -1997,7 +1997,7 @@ static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
         if (p->uTargetFlags & 1) {
             pBall = &p->ball;
             if (Physics_DropBall(pBall, p->vPlacement)) {
-                if (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].nClass == SURFCLASS_TEE_e) {
+                if (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].lieID == SURFCLASS_TEE_e) {
                     Physics_InitBall(pBall, pBall->vPos, nPlayer);
                 }
                 LLMath_CopyVec(pBall->vPos, p->vBall);

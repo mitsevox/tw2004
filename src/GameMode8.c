@@ -749,7 +749,7 @@ static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
         if (GM_CheckForBallOOB(nPlayer)) {
             pSurf = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse,
                                                    gPlayers[nPlayer].ball.vPos);
-            if (pSurf != NULL && pSurf->nClass == SURFCLASS_WATER_e) {
+            if (pSurf != NULL && pSurf->lieID == SURFCLASS_WATER_e) {
                 GM_ReplaceLateralHazardBall(nPlayer);
                 gPlayers[nPlayer].nSGFlags &= ~1;
             } else {
@@ -770,7 +770,7 @@ static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
     nOtherStrokes = gPlayers[nOther].nStrokes[Game_CurHoleIndex()];
     if (GM_CheckForBallOOB(nPlayer)) {
         pSurf = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, gPlayers[nPlayer].ball.vPos);
-        if (pSurf != NULL && pSurf->nClass == SURFCLASS_WATER_e) {
+        if (pSurf != NULL && pSurf->lieID == SURFCLASS_WATER_e) {
             if (gPlayers[nPlayer].nSGFlags & 0x10) {
                 SpeedGolf_TradeEventPoints(nPlayer, 0x1F);
             } else {

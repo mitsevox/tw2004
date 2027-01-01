@@ -404,7 +404,7 @@ typedef struct Player {
                                 //        can ask for so many (GameMode5)
     s32  nSkillZoneLongestDrive;    // 0xDDC  the longest shot that counts as a long drive
                                 //        (GameModeSkillZoneBase_IsLongDrive)
-    s32  nBullseyes;            // 0xDE0  hits on a target's centre (surfaces 0x85, 0x88, 0x8C)
+    s32  nBullseyes;            // 0xDE0  hits on a target's centre (SURFACE_TARGET*_BULLSEYE)
     s32  nTargetHits[40];       // 0xDE4  hits per target (GameModeSkillZoneBase_GetGreenIndexHit)
     s8   nTarget;               // 0xE84  the current target (set in GameMode_SkillZoneBase.c)
     u8   unkE85[3];
@@ -430,10 +430,10 @@ typedef struct Player {
     s32  nAverageDrive;         // 0xEC0  nFairDriveTotal / nFairDrives
     s32  nFairDriveTotal;       // 0xEC4  the fair drives' lengths added up
     s32  nFairwayDrives;        // 0xEC8  kind 0: on the fairway, fringe, green or in the cup
-    s32  nBonusDrives;          // 0xECC  kind 1: on surface 0x9B (the length plus 20%)
+    s32  nBonusDrives;          // 0xECC  kind 1: on SURFACE_FAIRWAY_BONUS (the length plus 20%)
     s32  nRoughDrives;          // 0xED0  kind 2: on the tee or in the rough (0 points)
     s32  nSandDrives;           // 0xED4  kind 3: in sand (-50)
-    s32  nSurfacePenaltyDrives; // 0xED8  kind 4: on surface 0x2F or 0x68 (-100)
+    s32  nSurfacePenaltyDrives; // 0xED8  kind 4: on SURFACE_WATER_2 or SURFACE_WATER_OOB (-100)
     s32  nPenaltyDrives;        // 0xEDC  kind 5: a penalty shot (-100)
     u8   shotClockExpired;      // 0xEE0  the shot clock of an online game ran out (GM_PlayerTookShot);
                                 //        nothing sets it

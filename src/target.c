@@ -571,10 +571,10 @@ static u8 PlaceBall_IsValidDropLocation(f32* pPos) {
 
     Ter_GetSupportingGroundData(Ter_GetTGD(), pPos, &pSurface, vNormal);
     if (Ter_PointInOOBNetwork(pPos) && !Ter_PointInFreeDropNetwork(pPos) && pSurface != NULL
-        && (pSurface->uFlags & MATERIAL_BALL_CAN_LIE) && pSurface->nClass != SURFCLASS_WATER_e
-        && pSurface->nClass != SURFCLASS_WATER_OOB_e && pSurface->nClass != SURFCLASS_CUP_e
+        && (pSurface->flags & MATERIAL_BALL_CAN_LIE) && pSurface->lieID != SURFCLASS_WATER_e
+        && pSurface->lieID != SURFCLASS_WATER_OOB_e && pSurface->lieID != SURFCLASS_CUP_e
         && fabsf(vNormal[1]) > 0.86603f) {
-        if (pSurface->nClass == SURFCLASS_TEE_e || Ter_IsValidDropSurface(pSurface - gSurfaceTypes)
+        if (pSurface->lieID == SURFCLASS_TEE_e || Ter_IsValidDropSurface(pSurface - gSurfaceTypes)
             || !Ter_CheckObjectAndHazardObstruction(pPos, 1.5f, 0, 1, 2.0f, 1, 0.577f)) {
             return 1;
         }
@@ -651,7 +651,7 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
     if (GM_GetModeType() != GM_Practice_mode) {
         pSurface = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse,
                                                   gPlayers[nPlayer].vPlacement);
-        switch (pSurface != NULL ? pSurface->nClass : SURFCLASS_NONE_e) {
+        switch (pSurface != NULL ? pSurface->lieID : SURFCLASS_NONE_e) {
         case SURFCLASS_TEE_e:
         case SURFCLASS_FAIRWAY_e:
         case SURFCLASS_GREEN_e:
@@ -677,9 +677,9 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
             fGround = 1.2f;
             break;
         case SURFCLASS_NOT_PLAYABLE_e:
-            if (pSurface->fRollingFriction <= 0.9f) {
+            if (pSurface->rolling <= 0.9f) {
                 fGround = 1.0f;
-            } else if (pSurface->fRollingFriction <= 1.0f) {
+            } else if (pSurface->rolling <= 1.0f) {
                 fGround = 0.85f;
             } else {
                 fGround = 0.5f;

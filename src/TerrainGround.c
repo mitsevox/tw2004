@@ -75,7 +75,7 @@ int Ter_GetGroundPolyList(TGD_TerrainInfo* pTerrainData, f32* p1, f32* p2, f32* 
                                    || ((pPolyRef->uFlags & POLYREF_NOT_IN_SPLIT_SCREEN)
                                        && gSession.nSplitScreen))) {
                         pPolyRef++;
-                    } else if (uiIgnoreFlags & gSurfaceTypes[pPolyRef->nSurface].uFlags) {
+                    } else if (uiIgnoreFlags & gSurfaceTypes[pPolyRef->nSurface].flags) {
                         pPolyRef++;
                     } else {
                         nRun = 0;

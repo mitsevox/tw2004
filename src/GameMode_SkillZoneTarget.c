@@ -182,7 +182,8 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int nPlayer) {
     nSurface = gPlayers[nPlayer].ball.nSurface;
     fLength = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
     GameModeSkillZoneTarget_GetIDScore(nSurface, &gTargetShotPoints);
-    if (nSurface >= 0x85 && nSurface <= 0x90 && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
+    if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
+        && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
         nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
         GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
         gPlayers[nPlayer].nHitStreak++;
@@ -215,7 +216,8 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int nPlayer) {
                     }
                 }
             }
-            if (nSurface == 0x85 || nSurface == 0x88 || nSurface == 0x8C) {
+            if (nSurface == SURFACE_TARGET3_BULLSEYE || nSurface == SURFACE_TARGET4_BULLSEYE
+                || nSurface == SURFACE_TARGET5_BULLSEYE) {
                 gPlayers[nPlayer].nBullseyes++;
                 Gaud_BullsEye();
                 pBall = &gPlayers[nPlayer].ball;
@@ -268,7 +270,8 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int nPlayer) {
     } else {
         gPlayers[nPlayer].nHitStreak = 0;
     }
-    if (nSurface >= 0x85 && nSurface <= 0x90 && GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
+    if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
+        && GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
         if (fLength > gPlayers[nPlayer].nSkillZoneLongestDrive) {
             gPlayers[nPlayer].nSkillZoneLongestDrive = fLength;
             if (nMsg == -1) {
@@ -327,7 +330,7 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int nPlayer) {
             } else {
                 GameMsg_Send5Ints(0x33, gTargetShotPoints, 0, 0, nSurface, 1);
             }
-            if (gTargetShotPoints > 0 && nSurface < 0x85) {
+            if (gTargetShotPoints > 0 && nSurface < SURFACE_TARGET_FIRST) {
                 Gaud_MoneyAward();
             }
         }

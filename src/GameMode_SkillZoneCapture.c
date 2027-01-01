@@ -192,7 +192,8 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
     } else {
         nSurface = gPlayers[nPlayer].ball.nSurface;
         fLength = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
-        if (nSurface >= 0x85 && nSurface <= 0x90 && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
+        if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
+            && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
             nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
             nRing = GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
             if (gCaptureClaims[nTarget].nRing == 0) {
@@ -392,7 +393,8 @@ static inline int CurrentTarget(int nPlayer) {
 // Who holds the target the player is aiming at, for the HUD (UI command 14): 0 or 1, 5 nobody; -1
 // when the aim point (Player.nSurface) is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer) {
-    if (gPlayers[nPlayer].nSurface < 0x85 || gPlayers[nPlayer].nSurface > 0x90) {
+    if (gPlayers[nPlayer].nSurface < SURFACE_TARGET_FIRST
+        || gPlayers[nPlayer].nSurface > SURFACE_TARGET_LAST) {
         return -1;
     }
     return gCaptureClaims[CurrentTarget(nPlayer)].nOwner;
@@ -401,7 +403,8 @@ s32 GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer) {
 // The ring the target the player is aiming at was claimed with, for the HUD (UI command 15): 0 the
 // bullseye .. 4, 5 unclaimed; -1 when the aim point (Player.nSurface) is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer) {
-    if (gPlayers[nPlayer].nSurface < 0x85 || gPlayers[nPlayer].nSurface > 0x90) {
+    if (gPlayers[nPlayer].nSurface < SURFACE_TARGET_FIRST
+        || gPlayers[nPlayer].nSurface > SURFACE_TARGET_LAST) {
         return -1;
     }
     return gCaptureClaims[GameModeSkillZoneBase_GetGreenTargetted(nPlayer)].nRing;

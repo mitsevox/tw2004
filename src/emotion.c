@@ -407,22 +407,22 @@ static void fn_8006B6F0(int nPlayer) {
     if (pSurface == NULL) {
         gPlayerEmotions[nPlayer].nEmotionType = 4;
         gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (pSurface->nClass == SURFCLASS_ROUGH_e) {
+    } else if (pSurface->lieID == SURFCLASS_ROUGH_e) {
         gPlayerEmotions[nPlayer].nEmotionType = 1;
         gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (pSurface->nClass == SURFCLASS_SAND_e) {
+    } else if (pSurface->lieID == SURFCLASS_SAND_e) {
         gPlayerEmotions[nPlayer].nEmotionType = 1;
         gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-    } else if (pSurface->nClass == SURFCLASS_GREEN_e) {
+    } else if (pSurface->lieID == SURFCLASS_GREEN_e) {
         gPlayerEmotions[nPlayer].nEmotionType = 0;
         gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-    } else if (pSurface->nClass == SURFCLASS_THICK_ROUGH_e) {
+    } else if (pSurface->lieID == SURFCLASS_THICK_ROUGH_e) {
         gPlayerEmotions[nPlayer].nEmotionType = 1;
         gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-    } else if (pSurface->nClass == SURFCLASS_FRINGE_e) {
+    } else if (pSurface->lieID == SURFCLASS_FRINGE_e) {
         gPlayerEmotions[nPlayer].nEmotionType = 0;
         gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (pSurface->nClass == SURFCLASS_FAIRWAY_e) {
+    } else if (pSurface->lieID == SURFCLASS_FAIRWAY_e) {
         gPlayerEmotions[nPlayer].nEmotionType = 0;
         gPlayerEmotions[nPlayer].nEmotionStrength = 0;
     } else {

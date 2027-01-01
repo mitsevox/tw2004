@@ -146,23 +146,22 @@ void GameModeSkillZoneBase_ShotClockOut(void) {
     }
 }
 
-// Which ring of a target a landing surface is, 0 being the bullseye: surfaces 0x85..0x87 are rings
-// 0..2, 0x88..0x8B rings 0..3 and 0x8C..0x90 rings 0..4; any other surface gives 5. The target
-// modes pick their ring comments by it.
+// Which ring of a target a landing surface is, 0 being the bullseye: the targets have three, four
+// or five rings; any other surface gives 5. The target modes pick their ring comments by it.
 s32 GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface) {
     switch (nSurface) {
-    case 0x85: return 0;
-    case 0x86: return 1;
-    case 0x87: return 2;
-    case 0x88: return 0;
-    case 0x89: return 1;
-    case 0x8A: return 2;
-    case 0x8B: return 3;
-    case 0x8C: return 0;
-    case 0x8D: return 1;
-    case 0x8E: return 2;
-    case 0x8F: return 3;
-    case 0x90: return 4;
+    case SURFACE_TARGET3_BULLSEYE: return 0;
+    case SURFACE_TARGET3_RING_1: return 1;
+    case SURFACE_TARGET3_RING_2: return 2;
+    case SURFACE_TARGET4_BULLSEYE: return 0;
+    case SURFACE_TARGET4_RING_1: return 1;
+    case SURFACE_TARGET4_RING_2: return 2;
+    case SURFACE_TARGET4_RING_3: return 3;
+    case SURFACE_TARGET5_BULLSEYE: return 0;
+    case SURFACE_TARGET5_RING_1: return 1;
+    case SURFACE_TARGET5_RING_2: return 2;
+    case SURFACE_TARGET5_RING_3: return 3;
+    case SURFACE_TARGET5_RING_4: return 4;
     default: return 5;
     }
 }

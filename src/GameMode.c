@@ -358,8 +358,8 @@ void GM_PlayerAddStroke(int nPlayer) {
 }
 
 // After a shot: out of bounds (GM_IsBallOOB, or no surface under the ball) or a drop (a surface
-// without uFlags bit 0, or any surface inside the free-drop network) stops the ball, and the camera
-// gets shot kind 6. Out of bounds, or a drop on a surface with uFlags bit 1, costs a stroke: the
+// without MATERIAL_BALL_CAN_LIE, or any surface inside the free-drop network) stops the ball, and the camera
+// gets shot kind 6. Out of bounds, or a drop on a surface with MATERIAL_PENALTY, costs a stroke: the
 // penalty mark (bPenaltyShot) is set, nOBCount counts penalties in a row (a CPU gets 25 points of
 // attributes per level, and concedes after three), the stroke is added (and reported to a PGA TOUR
 // event) and message 0xD (water) or 2 is shown; 1 is returned, but 0 once the
@@ -374,7 +374,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
     if (pSurf == NULL) {
         bOut  = 1;
         bDrop = 0;
-    } else if ((pSurf->uFlags & MATERIAL_BALL_CAN_LIE) && !Ter_PointInFreeDropNetwork(pBall->vPos)) {
+    } else if ((pSurf->flags & MATERIAL_BALL_CAN_LIE) && !Ter_PointInFreeDropNetwork(pBall->vPos)) {
         bDrop = 0;
     } else {
         bDrop = 1;
@@ -382,7 +382,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
     gPlayers[nPlayer].bPenaltyShot = 0;
     if (bOut || bDrop) {
         gPlayers[nPlayer].ball.nState = 0;
-        if (bOut || (bDrop && (pSurf->uFlags & 2))) {
+        if (bOut || (bDrop && (pSurf->flags & MATERIAL_PENALTY))) {
             gPlayers[nPlayer].bPenaltyShot = 1;
             gPlayers[nPlayer].nOBCount++;
             gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
@@ -402,7 +402,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
                 return 0;
             }
             if (pSurf != NULL
-                && (pSurf->nClass == SURFCLASS_WATER_e || pSurf->nClass == SURFCLASS_WATER_OOB_e)) {
+                && (pSurf->lieID == SURFCLASS_WATER_e || pSurf->lieID == SURFCLASS_WATER_OOB_e)) {
                 GUI_StartPostShotUI(0xD, nPlayer, 0.0f);
             } else {
                 GUI_StartPostShotUI(2, nPlayer, 0.0f);
@@ -652,10 +652,10 @@ int GM_DoPreshotAnimation(int nPlayer) {
 
 // Whether the golfer plays a reaction after the shot. Never when GM_IsValidPostShotGameType says
 // no, on course 18's 10th within 40 yards of the tee, or for character group 11 when the ball
-// started on surface 45. Where the animation would leave the golfer: never with no ground there,
-// out of bounds, on a surface without uFlags bit 0, in water, or on a slope steeper than
+// started on the tee. Where the animation would leave the golfer: never with no ground there,
+// out of bounds, on a surface a ball can't lie on, in water, or on a slope steeper than
 // 0.1 with the ground more than 0.2 below the ball. With session flags 0x4000 and 0x8000 both set:
-// only when holed, from surface 16, or for outcomes 1 and 2. Then: with bPlanReady only for outcome
+// only when holed, from the green, or for outcomes 1 and 2. Then: with bPlanReady only for outcome
 // 2; always when GameEffects_IsGameBreakerOn says so or animation 9 is playing; with a scripted
 // reaction (uFlags bit 0) when the character has one (pReactionClip). Otherwise by the outcome
 // (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after other shots 35%,
@@ -690,7 +690,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
         }
     }
     if (gPlayers[nPlayer].pChar->nGroup == IGSKA_WATCH_BALL &&
-        gPlayers[nPlayer].ball.nStartSurface == 0x2D) {
+        gPlayers[nPlayer].ball.nStartSurface == SURFACE_TEE) {
         return 0;
     }
     pCourse = Ter_GetTGD();
@@ -724,14 +724,15 @@ int GM_ShowPostShotAnimation(int nPlayer) {
         } else {
             fSlope = 0.0f;
         }
-        if (!Ter_PointInOOBNetwork(vPos) || (pSurf != NULL && !(pSurf->uFlags & MATERIAL_BALL_CAN_LIE))
-            || pSurf->nClass == SURFCLASS_WATER_e ||
-            pSurf->nClass == SURFCLASS_WATER_OOB_e || (fabsf(fSlope) > 0.1f && fRise > 0.2f)) {
+        if (!Ter_PointInOOBNetwork(vPos) || (pSurf != NULL && !(pSurf->flags & MATERIAL_BALL_CAN_LIE))
+            || pSurf->lieID == SURFCLASS_WATER_e ||
+            pSurf->lieID == SURFCLASS_WATER_OOB_e || (fabsf(fSlope) > 0.1f && fRise > 0.2f)) {
             return 0;
         }
     }
     if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
-        if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e || gPlayers[nPlayer].ball.nStartSurface == 16 ||
+        if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e ||
+            gPlayers[nPlayer].ball.nStartSurface == SURFACE_GREEN ||
             nResult == 2 || nResult == 1) {
             return 1;
         }
@@ -1127,8 +1128,9 @@ int GM_ChooseRemoveBallState(int nPlayer) {
     if (gPlayers[nPlayer].distanceToPin > 5.0f) {
         return 0;
     }
-    if (gPlayers[nPlayer].ball.nStartSurface < 0 || gPlayers[nPlayer].ball.nStartSurface >= 156 ||
-        gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].nClass != SURFCLASS_GREEN_e) {
+    if (gPlayers[nPlayer].ball.nStartSurface < 0 ||
+        gPlayers[nPlayer].ball.nStartSurface >= NUM_SURFACE_TYPES ||
+        gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].lieID != SURFCLASS_GREEN_e) {
         return 0;
     }
     if (gPlayers[nPlayer].uFlags & 1) {

@@ -85,11 +85,11 @@ void fn_8002BDEC_SetTarget(int nPlayer, f32* pTarget) {
     gPlayers[nPlayer].uTargetFlags &= ~2;
     if (pSurface != NULL) {
         nType = pSurface - gSurfaceTypes;
-        if (nType == 98 || nType == 105) {
-            // The cup (surfaces 98 and 105 hole the ball, see Ball.c): aim at the pin's height
+        if (nType == SURFACE_CUP || nType == SURFACE_CUP_BEVEL) {
+            // The cup or its bevel (Ball.c holes the ball there): aim at the pin's height
             // instead and flag it.
             fHeight = Ter_GetTGD()->pin[Game_CurrentPinSet()].y;
-            gPlayers[nPlayer].nSurface = 16;
+            gPlayers[nPlayer].nSurface = SURFACE_GREEN;
             gPlayers[nPlayer].uTargetFlags |= 2;
         } else {
             gPlayers[nPlayer].nSurface = nType;

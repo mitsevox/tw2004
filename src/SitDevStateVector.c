@@ -260,7 +260,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
 
         // the class of where the shot started
         nValue = SurfaceType_IsValid(pBall->nStartSurface) ?
-                 gSurfaceTypes[*(s32*)&pBall->nStartSurface].nClass : -1;  // fake match: reload
+                 gSurfaceTypes[*(s32*)&pBall->nStartSurface].lieID : -1;  // fake match: reload
         modifyInitialLie(&nValue, pBall->nStartSurface);
         _SetStateVecAndCondition(pValues, 2, nValue, pSetBits);
         nValue = 36.0f * pPlayer->distanceToPin;
@@ -268,7 +268,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 4, nValue, pSetBits);
         // the class of the ground aimed at
         nValue = SurfaceType_IsValid(pPlayer->nSurface) ?
-                 gSurfaceTypes[*(s32*)&pPlayer->nSurface].nClass : -1;  // fake match: reload
+                 gSurfaceTypes[*(s32*)&pPlayer->nSurface].lieID : -1;  // fake match: reload
         _SetStateVecAndCondition(pValues, 15, nValue, pSetBits);
         nValue = 36.0f * GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         _SetStateVecAndCondition(pValues, 18, nValue, pSetBits);
@@ -277,7 +277,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 20, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 21, nValue, pSetBits);
         // the class of where the ball lies
-        nValue = SurfaceType_IsValid(nSurface) ? gSurfaceTypes[pBall->nSurface].nClass : -1;
+        nValue = SurfaceType_IsValid(nSurface) ? gSurfaceTypes[pBall->nSurface].lieID : -1;
         modifyFinalLie(&nValue, pBall->nSurface, pBall, pPlayer);
         _SetStateVecAndCondition(pValues, 22, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 87, gSitDevPredictionVoiced && gSitDevPredictedHitClass != nValue,
@@ -295,9 +295,9 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
                  100;  // fake match: reload
         _SetStateVecAndCondition(pValues, 58, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 59, nValue, pSetBits);
-        nValue = pBall->pHitSurface == NULL ? SURFCLASS_NONE_e : pBall->pHitSurface->nClass;
+        nValue = pBall->pHitSurface == NULL ? SURFCLASS_NONE_e : pBall->pHitSurface->lieID;
         _SetStateVecAndCondition(pValues, 63, nValue, pSetBits);
-        nValue = pBefore->pHitSurface == NULL ? SURFCLASS_NONE_e : pBefore->pHitSurface->nClass;
+        nValue = pBefore->pHitSurface == NULL ? SURFCLASS_NONE_e : pBefore->pHitSurface->lieID;
         _SetStateVecAndCondition(pValues, 64, nValue, pSetBits);
         if (nKind == 29) {
             gSitDevPredictedHitClass = nValue;
@@ -313,26 +313,26 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     }
 }
 
-// Correct the surface class of where a ball lies (TGD_MaterialInfo.nClass) for the scripts: outside the
+// Correct the surface class of where a ball lies (TGD_MaterialInfo.lieID) for the scripts: outside the
 // course outline, or on ground a ball may not stay on, is SURFCLASS_NOT_PLAYABLE_e unless it is
-// water; a ball that must be dropped counts as SURFCLASS_WATER_e; surface 151 is 21, a class only
-// the scripts see; SURFCLASS_CUP_GREEN_e reads as SURFCLASS_CUP_e.
+// water; a ball that must be dropped counts as SURFCLASS_WATER_e; SURFACE_ROUGH_OWN_LIE is 21, a
+// class only the scripts see; SURFCLASS_CUP_GREEN_e reads as SURFCLASS_CUP_e.
 static void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlayer) {
     u8 bWater;
     u8 bNoLie;
     bWater = nSurface >= 0 && nSurface < NUM_SURFACE_TYPES &&
-             (gSurfaceTypes[nSurface].nClass == SURFCLASS_WATER_e
-                 || gSurfaceTypes[nSurface].nClass == SURFCLASS_WATER_OOB_e);
+             (gSurfaceTypes[nSurface].lieID == SURFCLASS_WATER_e
+                 || gSurfaceTypes[nSurface].lieID == SURFCLASS_WATER_OOB_e);
     bNoLie = nSurface >= 0 && nSurface < NUM_SURFACE_TYPES &&
-             !(gSurfaceTypes[nSurface].uFlags & MATERIAL_BALL_CAN_LIE) &&
-             (gSurfaceTypes[nSurface].uFlags & 2);
+             !(gSurfaceTypes[nSurface].flags & MATERIAL_BALL_CAN_LIE) &&
+             (gSurfaceTypes[nSurface].flags & MATERIAL_PENALTY);
     if ((!Ter_PointInOOBNetwork(pBall->vPos) && !bWater) || (bNoLie && !bWater)) {
         *pClass = SURFCLASS_NOT_PLAYABLE_e;
     }
     if (pPlayer->hitWaterThisShot) {
         *pClass = SURFCLASS_WATER_e;
     }
-    if (nSurface == 151) {
+    if (nSurface == SURFACE_ROUGH_OWN_LIE) {
         *pClass = 21;
     }
     if (*pClass == SURFCLASS_CUP_GREEN_e) {
@@ -340,9 +340,9 @@ static void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlay
     }
 }
 
-// The start-of-shot counterpart of modifyFinalLie: surface 151 is class 21.
+// The start-of-shot counterpart of modifyFinalLie: SURFACE_ROUGH_OWN_LIE is class 21.
 static void modifyInitialLie(s32* pClass, int nSurface) {
-    if (nSurface == 151) {
+    if (nSurface == SURFACE_ROUGH_OWN_LIE) {
         *pClass = 21;
     }
 }

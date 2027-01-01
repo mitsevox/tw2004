@@ -193,7 +193,8 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
         nSurface = gPlayers[nPlayer].ball.nSurface;
         fLength = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         GameModeSkillZoneHorse_GetIDScore(nSurface, &gHorseShotPoints);
-        if (nSurface >= 0x85 && nSurface <= 0x90 && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
+        if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
+            && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
             nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
             nRing = GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
             gPlayers[nPlayer].nTargetHits[nTarget]++;

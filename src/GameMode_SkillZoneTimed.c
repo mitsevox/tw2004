@@ -205,7 +205,8 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     nAdded = 0;
     bTime = gTimedShotSeconds != 0;
     fLength = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
-    if (nSurface >= 0x85 && nSurface <= 0x90 && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
+    if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
+        && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
         nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
         gPlayers[nPlayer].nHitStreak++;
         if (gPlayers[nPlayer].nHitStreak > gPlayers[nPlayer].nBestHitStreak) {
@@ -294,7 +295,8 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
         } else {
             gPlayers[nPlayer].nTargetHits[nTarget]++;
             gPlayers[nPlayer].aSkillZoneStats[3]++;
-            if (nSurface == 0x85 || nSurface == 0x88 || nSurface == 0x8C) {
+            if (nSurface == SURFACE_TARGET3_BULLSEYE || nSurface == SURFACE_TARGET4_BULLSEYE
+                || nSurface == SURFACE_TARGET5_BULLSEYE) {
                 gPlayers[nPlayer].nBullseyes++;
                 Gaud_BullsEye();
                 pBall = &gPlayers[nPlayer].ball;
@@ -314,7 +316,8 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     } else {
         gPlayers[nPlayer].nHitStreak = 0;
     }
-    if (nSurface >= 0x85 && nSurface <= 0x90 && GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
+    if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
+        && GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
         if (fLength > gPlayers[nPlayer].nSkillZoneLongestDrive) {
             gPlayers[nPlayer].nSkillZoneLongestDrive = fLength;
             switch (Misc_RandFunc(RANDOM_GAME) & 3) {
@@ -362,7 +365,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
         if (gTimedShotPoints > 0) {
             gTimedShotPoints = (f32)gTimedShotPoints * gPlayers[nPlayer].shotmultiplier;
             gTimedShotPoints = gTimedShotPoints * fScale;
-            if (nSurface >= 0x85 && nSurface <= 0x90
+            if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
                 && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
                 gTimedShotPoints = GameModeSkillZoneBase_ScaleTargetPoints(gTimedShotPoints, nTarget);
                 switch (gPlayers[nPlayer].shotmultiplier) {
@@ -404,7 +407,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             } else {
                 GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, nSurface, 1);
             }
-            if (gTimedShotPoints > 0 && nSurface < 0x85) {
+            if (gTimedShotPoints > 0 && nSurface < SURFACE_TARGET_FIRST) {
                 Gaud_MoneyAward();
             }
         }

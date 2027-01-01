@@ -710,9 +710,10 @@ static void GM_vGetClubDistance(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = AI_MaxDistance(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
-// Message 18: the lie of player pArgs[0]'s ball (ball.nLie), or 99 when the ball is on surface 151.
+// Message 18: the lie of player pArgs[0]'s ball (ball.nLie), or 99 when the ball is on
+// SURFACE_ROUGH_OWN_LIE.
 static void GM_vGetPlayerCurrentLie(MsgArg* pArgs, MsgArg* pResult) {
-    if (gPlayers[pArgs[0].i].ball.nSurface == 151) {
+    if (gPlayers[pArgs[0].i].ball.nSurface == SURFACE_ROUGH_OWN_LIE) {
         pResult->i = 99;
         return;
     }

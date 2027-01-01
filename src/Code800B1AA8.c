@@ -51,7 +51,7 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
             fDX = pTo[0] - vCenter[0];
             fFlat = fDX * fDX + fDZ * fDZ;
             fDist = Math_Sqrt(fFlat);
-            fReach = gRealBallRadiusIn / 36.0f + fRadius;
+            fReach = gRealBallRadiusInches / 36.0f + fRadius;
             if (fDist < fReach) {
                 fDY = pTo[1] - vCenter[1];
                 if ((f32)Math_Sqrt(fDY * fDY + fFlat) < fReach && DynObj_CanBallHit(&pObj->obj, pTo)) {

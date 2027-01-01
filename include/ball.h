@@ -11,8 +11,6 @@
 #include "materialtypes.h"   // TGD_MaterialInfo
 
 extern TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES];
-extern const f32 gRealBallRadiusIn;     // 0.84: a real golf ball, in inches
-extern const f32 gRealBallRadiusInSquared; // 0.7056 (0.84 squared); GoDynObj.c DynObj_DrawGolfBalls
 
 // A point on the course: x, y (up), z. For a hole's pins and tees w is 1 once the position is loaded, 0
 // before.

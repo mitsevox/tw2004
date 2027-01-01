@@ -144,7 +144,7 @@ u8 AI_GreenTowardPin(int nPlayer, f32 fDist) {
     if (fHeight != TER_NO_GROUND) {
         vDir[1]  = 10.0f + fHeight;
         pSurface = Ter_GetSupportingGroundMaterial(pCourse, vDir);
-        if (pSurface->nClass == SURFCLASS_GREEN_e) {
+        if (pSurface->lieID == SURFCLASS_GREEN_e) {
             bGreen = 1;
         }
     }
