@@ -251,7 +251,7 @@ uiObject.c	open
 uiPicture.c	done	98a74091	claude-review
 uiProcessInterface.c	open		
 uiProcessPolygon.c	open		
-uiText.c	open		
+uiText.c	done	6d505545	claude-review
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
 user.c	done	d1383be8	claude-review

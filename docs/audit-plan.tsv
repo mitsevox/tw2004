@@ -353,7 +353,7 @@ order	area	file	task	scope	state
 346	Front end and UI	StartupMessages.c	pass	the whole file	done
 347	Front end and UI	uiEATrax.c	pass	the whole file	done
 348	Front end and UI	FE_LogoDesign.c	pass	the whole file	done
-349	Front end and UI	uiText.c	pass	the whole file	open
+349	Front end and UI	uiText.c	pass	the whole file	done
 350	Front end and UI	PasswordManager.c	pass	the whole file	open
 351	Front end and UI	uiLoadFile.c	pass	the whole file	open
 352	Front end and UI	fe_craputils.c	pass	the whole file	open
