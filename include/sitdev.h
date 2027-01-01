@@ -55,6 +55,9 @@ enum SitDevEventType {
 // The state values the scripts test (SitDevData.aValues), filled in by SitDev_SetupStateVector. A surface
 // class is a SurfaceClass_t; with no surface it is 0xFFFF, or SURFCLASS_NONE_e for the two hit classes.
 // The look-ahead ball is Player.ballBefore; before a shot and once it is over that is a copy of the ball.
+// With the mulligan rule on, no shot statistics are kept (GM_RecordIndividualShotStats,
+// GM_RecordBonusShotStats): _LONGEST_FAIRWAY_RUN, _LONGEST_GREEN_RUN, _FAIRWAYS_HIT to _WATER_THIS_HOLE and
+// _HOLED_4_FOOT_PUTT to _DROVE_GREEN stay 0.
 enum SitDevValue {
     SITDEV_VALUE_HOLE = 0,                 // the hole's number, from 1
     SITDEV_VALUE_GAME_MODE = 1,            // a GM_ModeType_t
@@ -106,8 +109,7 @@ enum SitDevValue {
     SITDEV_VALUE_EAGLES = 40,              // the same at eagle or better
     SITDEV_VALUE_FAIRWAYS_HIT = 41,        // the round's fairways hit
     SITDEV_VALUE_GREENS_HIT = 42,          // the round's greens in regulation
-    SITDEV_VALUE_BUNKER_THIS_HOLE = 43,    // whether a shot on the hole has touched a bunker; 0 once the
-                                           // mulligan is used
+    SITDEV_VALUE_BUNKER_THIS_HOLE = 43,    // whether a shot on the hole has touched a bunker
     SITDEV_VALUE_WATER_THIS_HOLE = 44,     // the same for water
     SITDEV_VALUE_OPPONENT_GOLFER = 45,     // the other player's golfer; set only with two players
     SITDEV_VALUE_RECORDS_IN_REACH = 46,    // the course records this shot keeps in reach, as bits
@@ -151,7 +153,7 @@ enum SitDevValue {
     SITDEV_VALUE_ATTR_RECOVERY = 74,
     SITDEV_VALUE_POWER_BOOST = 75,         // the swing's power boost, 0 to 8
     SITDEV_VALUE_SPIN_BOOST = 76,          // how much spin was asked for, 0 to 20
-    SITDEV_VALUE_ATTR_SPIN = 77,           // (the other two attributes)
+    SITDEV_VALUE_ATTR_SPIN = 77,           // these two belong with the attributes from 68 on
     SITDEV_VALUE_ATTR_LUCK = 78,
     SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's ballBefore copy
                                            // is in (SitDev_GetCommentaryZones)
@@ -173,7 +175,7 @@ enum SitDevValue {
     SITDEV_VALUE_ROUGH_LENGTH = 90,        // a ROUGH_LENGTHS_e
     SITDEV_VALUE_TEE_SET = 91,             // the player's tee set
     SITDEV_VALUE_WIND_OPTION = 92,         // a WIND_e
-    SITDEV_VALUE_CLUB_LOST = 93,           // the club lost after the last hole of a Battle round,
+    SITDEV_VALUE_CLUB_LOST = 93,           // Battle: the club the player lost after the hole just finished,
                                            // CLUB_MAX_e for none
     SITDEV_VALUE_PGA_RANK = 94,            // the player's place in the tour event: 0 the top 3, 1 the top
                                            // 10, 2 the top 25, 3 below; 0 in other modes
@@ -359,7 +361,7 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation);
 void SitDev_SetupStateVector(int playerID, u8 situation);
 u8   SitDev_ConditionsMatch(Situation* s, SitDevData* pData, int playerID);
 void SitDev_SetupClubCondition(int club_id);
-u8   GM_IsPuttForWin(int nPlayer);
+u8   GM_IsPuttForWin(int PlayerID);
 // SitDevTrigger.c
 void SitDev_InvokeMultipleActions(Situation* s, int iFileIndex, int PlayerID, u8 situation);
 // SitDevMisc.c

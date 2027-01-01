@@ -92,7 +92,7 @@ static int  SitDev_GetWeatherChangeCondition(void);
 static u8   SitDev_WeatherEffectEnded(void);
 static u8   SitDev_WeatherEffectWasOn(void);
 static u8   SitDev_WeatherEffectBegan(void);
-static s32  GM_GetPotentialEventLead(int nPlayer);
+static s32  GM_GetPotentialEventLead(int PlayerID);
 static s32  GM_GetCurrentRound(void);
 
 // Whether a surface type is a row of gSurfaceTypes.
@@ -421,7 +421,8 @@ static int SitDev_GetWeatherChangeCondition(void) {
     return nResult;
 }
 
-// Whether the rain has ended: the last hole had it and this one does not.
+// Whether the rain has ended: the last hole had it, this one does not, and weather has been picked since the
+// round began.
 static u8 SitDev_WeatherEffectEnded(void) {
     int bResult = 0;
     if (!Weather_IsRaining() && !gpWeatherMgr->bNewRound && SitDev_WeatherEffectWasOn()) {
@@ -446,23 +447,23 @@ static u8 SitDev_WeatherEffectBegan(void) {
 }
 
 // What the player's lead becomes if this ball drops (GameState.pfnGetPotentialLead).
-static s32 GM_GetPotentialEventLead(int nPlayer) {
-    return gpGame->pfnGetPotentialLead(nPlayer);
+static s32 GM_GetPotentialEventLead(int PlayerID) {
+    return gpGame->pfnGetPotentialLead(PlayerID);
 }
 
 // How the hole ends for the player if this ball drops, a GM_HoleResult_t.
-s32 GM_GetPotentialHoleResult(int nPlayer) {
-    return gpGame->pfnGetPotentialHoleResult(nPlayer);
+s32 GM_GetPotentialHoleResult(int PlayerID) {
+    return gpGame->pfnGetPotentialHoleResult(PlayerID);
 }
 
 // The player's lead so far (GameState.pfnGetCurrentLead).
-s32 GM_GetCurrentEventLead(int nPlayer) {
-    return gpGame->pfnGetCurrentLead(nPlayer);
+s32 GM_GetCurrentEventLead(int PlayerID) {
+    return gpGame->pfnGetCurrentLead(PlayerID);
 }
 
 // Whether holing this ball wins.
-u8 GM_IsPuttForWin(int nPlayer) {
-    return gpGame->pfnIsPuttForWin(nPlayer);
+u8 GM_IsPuttForWin(int PlayerID) {
+    return gpGame->pfnIsPuttForWin(PlayerID);
 }
 
 u8 GM_IsPlayoff(void) {
