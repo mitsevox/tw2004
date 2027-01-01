@@ -549,7 +549,7 @@ typedef struct GAME_OPTIONS_t {
     u8   bMenuOnlyOption1;      // 0x08  } default on; only the menus set and read them
     u8   bMenuOnlyOption2;      // 0x09  } (messages 55, 58), the first also in the round's menu
     u8   unkA[2];
-    s32  nWeather;              // 0x0C  the weather option (WEATHER_OPTION_*, game.h)
+    s32  nWeather;              // 0x0C  a WEATHER_e (game.h)
     s32  nWind;                 // 0x10  a WIND_e
     s32  nMenuOnlyOption;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
     s32  nGreenSpeed;           // 0x18  a GREEN_SPEEDS_e, applied by Physics_SetGreenSpeedByType

@@ -179,7 +179,7 @@ void CameraController_DeInit(void);
 #define WEATHER_NUM_KINDS 5
 
 // The weather option (options.nWeather). The menu sets CLEAR, CHANGING or RAIN.
-enum {
+typedef enum WEATHER_e {
     WEATHER_OPTION_CLEAR = 0,
     WEATHER_OPTION_RANDOM = 1,      // picked anew each hole, by the course's odds
     WEATHER_OPTION_CHANGING = 2,    // picked by the course's odds and kept for several holes
@@ -187,7 +187,7 @@ enum {
     WEATHER_OPTION_MODE_CLEAR = 4,  // clear, set by game modes while they run
     WEATHER_OPTION_UNUSED_5 = 5,    // } nothing sets these; they would pick no weather
     WEATHER_OPTION_UNUSED_6 = 6     // }
-};
+} WEATHER_e;
 
 typedef struct WE_sWeatherMgr {
     u32 uFlags;                 // 0x00  WEATHER_*
