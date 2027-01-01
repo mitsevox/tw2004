@@ -752,7 +752,7 @@ void GameMsg_SendPending(void);
 // ---- the game modes --------------------------------------------------------------------------
 
 // Each mode's setup, called by GM_SetModeType.
-void GameModeAlternateShot_Init(void);                 // mode 21 (GameModeAlternateShot.c)
+void GameModeAlternateShot_Init(void);                 // mode 21 (GameMode_AlternateShot.c)
 void GameModeBattle_Init(void);                 // mode 25 (GameMode_Battle.c)
 void GameModeBestBall_Init(void);                 // mode 19 (GameMode_BestBall.c)
 void GameModeFourBall_Init(void);                 // mode 20 (GameModeFourBall.c)

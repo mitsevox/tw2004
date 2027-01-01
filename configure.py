@@ -1082,7 +1082,7 @@ config.libs = [
             Object(Matching, "GameUI.c"),
             Object(Matching, "GameMessages.c"),
             Object(Matching, "SpudUI.c"),
-            Object(Matching, "GameModeAlternateShot.c"),
+            Object(Matching, "GameMode_AlternateShot.c"),
             Object(Matching, "GameMode_Battle.c"),
             Object(Matching, "GameMode_BestBall.c"),
             Object(Matching, "GameModeFourBall.c"),

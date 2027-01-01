@@ -262,10 +262,12 @@ typedef struct Player {
     // The player's scores and round statistics.
     s32  nStrokes[18];          // 0x154  strokes taken per hole
     s32  nPutts[18];            // 0x19C  putts per hole (GM_PlayerAddStroke)
-    s32  nModePoints[18];       // 0x1E4  per hole, the mode's points (match play: 1 = hole won).
+    s32  nModePoints[18];       // 0x1E4  per hole, the mode's points (match play and Skins: 1 = hole
+                                //        won, by a team on its first player)
     s32  nSkinsWon[18];         // 0x22C  skins: the money won per hole (GameModeSkins_ScoreHole).
     s32  nSkinsTotal;           // 0x274  skins: their sum, paid at the end
-    s32  nHolesWon;             // 0x278  match play
+    s32  nHolesWon;             // 0x278  match play: holes won (a team's on its first player);
+                                //        Skins: how many skins
     s32  nRoundScore[4];        // 0x27C
     u8   bPlayerCut;            // 0x28C
     u8   unk28D[3];

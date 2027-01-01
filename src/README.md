@@ -339,7 +339,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 18 | GameMode_Stableford.c | T6 | modified Stableford |
 | 19 | GameMode_BestBall.c | T6 | two-against-two best ball stroke play |
 | 20 | GameModeFourBall.c | T6 | two-against-two best ball match play |
-| 21 | GameModeAlternateShot.c | T6 | two-against-two alternate shot |
+| 21 | GameMode_AlternateShot.c | T7 | two-against-two alternate shot |
 | 22 | GameMode22.c | ours | long-drive contest; also the trophy case's text |
 | 23 | GameModeDriverPGATour.c | T6 | the PGA TOUR season (see [Career](#career)) |
 | 24 | GameModeDriverRTE.c | T6 | real-time events on the calendar (see [Career](#career)) |
