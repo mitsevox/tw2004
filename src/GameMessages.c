@@ -1,12 +1,10 @@
-// GameMessages.c (our name; probably EA's gameui_istudio.c, which TW06 has beside gameui.c in
-// golf/gamemode): the in-game UI's side of EA UI Studio, after GameUI.c. Every message the game
-// sends the front end (the HUD and menu screens) goes out here, as a message number with up to
-// eight int, float or string values handed to UISProcessHint (GameMsg_Send and its siblings).
-// Around the senders: the HUD pieces those messages drive (the target info box, the caddie tip
-// window that holds the swing, tips, the long-drive panel, the lessons' text), the handler
-// GUI_CheckMessageQue gives each display queue's item to, the messages held for the UI's next
-// update (GameMsg_SetPending), and the flags the UI's commands set (award display, scorecard,
-// controllers pulled). A file of its own: its 0.0f is pooled apart from GameUI.c's.
+// GameMessages.c: the in-game UI's side of EA UI Studio, after GameUI.c. Every message the game sends
+// the front end (the HUD and menu screens) goes out here, as a message number with up to eight int,
+// float or string values handed to UISProcessHint (GameMsg_Send and its siblings). Around the senders:
+// the HUD pieces those messages drive (the target info box, the caddie tip window that holds the swing,
+// tips, the long-drive panel, the lessons' text), the handler GUI_CheckMessageQue gives each display
+// queue's item to, the messages held for the UI's next update (GameMsg_SetPending), and the flags the
+// UI's commands set (award display, scorecard, controllers pulled).
 
 #include "golfer.h"
 #include "game.h"
@@ -29,7 +27,6 @@ void  GameMsg_SendPendingMenus(void);
 void  GameMsg_OnSend(int nMsg);
 u8    GUI_GetFadeToBlack(void);
 
-// GameMessages.c's data, defined last address first (CodeWarrior lays each section out in reverse).
 u8  gGameMsgPending;        // messages held for the UI's next update (GameMsg_SetPending's bits)
 s32 gGameMsgPendingValue;   // the one value sent with pending bits 1, 0x10 and 0x20
 u8  gTipShown[14];          // per statistic tip: already shown this hole (GUI_QueueTip, GameAnalysis)
@@ -114,8 +111,7 @@ void GUI_MoveTargetInfo(int nX, int nY, int nPlayer) {
 // The target info box's readouts (message 0x19, four floats and an int): the shot's distance, the
 // target's height above the ball in feet and in inches (TARGET_RenderBallTarget: 3 and 36 times the
 // rise, 0 within 0.015), the share of the club's range (1..100), and the view: 0 on one screen, 0
-// for player 0 and 1 for player 1 in split screen (not GUI_MoveTargetInfo's 2 and 3). TW07 takes
-// the four readouts first and the player last.
+// for player 0 and 1 for player 1 in split screen (not GUI_MoveTargetInfo's 2 and 3).
 void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInches, f32 fPowerPercent) {
     int nView;
     if (gSession.nSplitScreen) {
@@ -252,8 +248,7 @@ void GameMsg_Send3Ints(int nMsg, int nA, int nB, int nC) {
 }
 
 // One of the five HUD readout refreshes GUI_UpdateAllUIData sends before a HUD comes up: message 6,
-// no values. TW07 inlines GUI_UpdateGolferUIData and GUI_UpdateCourseUIData among them; which of
-// messages 4 and 6 is which is not known.
+// no values.
 void GUI_UpdateUIData6(void) {
     GameMsg_Send(6);
 }

@@ -1,11 +1,9 @@
-// Earnings.c (EA's name, from the TW2003 source tree: Golf/GameMode/Earnings.c): the money,
-// awards, records and statistics kept in the save profiles. It loads the prize table (stream
-// 'ERN ', gEarningsTable), rounds payouts to $25, pays the tournament and match prizes, scales a
-// payout by the course, tee, pin set and TOUR card multipliers, checks the shot, putt and hole
-// goals that pay prizes and give awards (trophy balls, some with the shot's saved replay), offers
-// a player's results to the high-score records (TW07 moved those checks to HighScoreRecords.cpp)
-// and adds each shot, hole and round to the profile's statistics. The GM_Earnings_ functions of
-// TW06 and TW07 come in the same order.
+// Earnings.c: the money, awards, records and statistics kept in the save profiles. It loads the prize
+// table (stream 'ERN ', gEarningsTable), rounds payouts to $25, pays the tournament and match prizes,
+// scales a payout by the course, tee, pin set and TOUR card multipliers, checks the shot, putt and
+// hole goals that pay prizes and give awards (trophy balls, some with the shot's saved replay), offers
+// a player's results to the high-score records and adds each shot, hole and round to the profile's
+// statistics.
 
 #include "golfer.h"
 #include "game.h"
@@ -17,7 +15,6 @@
 #include "game/modes/pgatour.h"
 #include "game/modes/pgatoursim.h"
 
-// .bss, reverse address order (the ones not declared here are in game/earnings.h)
 EarningsTable gEarningsTable;
 // What the end-of-shot, end-of-hole and end-of-round record checks listed (gNumRecordHits of
 // them): the record kind and the place HighScoreRecords_CheckRecord gave it (1..4).
@@ -62,7 +59,6 @@ CourseMoneyTracking gPayPrizeBreakdowns[10];     // the breakdown of each gPay..
 s32 gUnlockedCourses[10];       // the courses GM_Earnings_CheckUnlockCourses unlocked, for their messages
 CourseMoneyTracking gPrizeBreakdowns[10];        // the breakdown of each prize the goal checks list
 
-// .sbss, reverse address order (gNumRecordHits is in game/earnings.h)
 s32 gNumRecordHits;
 s32 gNumPrizes;
 s32 gNumAwards;
@@ -146,37 +142,29 @@ static f32 Earnings_StrippedFn(f32 x) {
 }
 
 // nMoney rounded to the nearest $25. For a negative amount the cast truncates toward zero, so the
-// result can be $25 higher than the nearest. TW06: roundToNearest25 (by position); TW07's
-// roundToNearest25Or5 has the same place.
+// result can be $25 higher than the nearest.
 s32 roundToNearest25(s32 nMoney) {
     return (s32)((12.5f + (f32)nMoney) / 25.0f) * 25;
 }
 
-// Empty in this build: GM_DeInitModule calls it when a round is torn down. TW06:
-// GM_Earnings_FreeStreamMemory (by position).
+// Empty in this build: GM_DeInitModule calls it when a round is torn down.
 void GM_Earnings_FreeStreamMemory(void) {
 }
 
 // Registers EarningsInfo_LoadERNFromStream as the loader of stream chunk 'ERN ' (the prize table);
-// the hole stream manager (StreamManagerGlobals_RegisterStreamClients) calls it. TW06:
-// EarningsInfo::RegisterStreamClients (by position).
+// the hole stream manager (StreamManagerGlobals_RegisterStreamClients) calls it.
 void EarningsInfo_RegisterStreamClients(void) {
     Stream_RegisterLoadChunkCallback('ERN ', EarningsInfo_LoadERNFromStream);
 }
 
 // Removes the 'ERN ' chunk loader again; the hole stream manager
-// (StreamManagerGlobals_UnregisterStreamClients) calls it. TW06:
-// EarningsInfo::UnRegisterStreamClients (by position).
+// (StreamManagerGlobals_UnregisterStreamClients) calls it.
 void EarningsInfo_UnRegisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('ERN ');
 }
 
-// The 'ERN ' chunk loader: copies the object into the prize table lbl_80200538 (EarningsTable,
-// 0x22F0 bytes). TW07: EarningsInfo::LoadERNFromStream.
+// The 'ERN ' chunk loader: copies the object into the prize table (gEarningsTable).
 void EarningsInfo_LoadERNFromStream(TStreamData* pObject) {
-    // port: the 'ERN ' object is copied straight into the prize table (EarningsTable); it is
-    //       big-endian on disc, so a little-endian port converts it field by field here
-    //       (docs/game/formats/byte-order.md)
     Stream_StreamLoadFixedSize(pObject, sizeof(gEarningsTable), &gEarningsTable);
 }
 
@@ -189,8 +177,7 @@ static f32 Earnings_StrippedFn2(f32 x) {
 // GM_PgaTourSim_DistributeWinnings pays places 0..69 and splits ties). The winner gets n, the first
 // prize, as it is. Any other place gets its share of the purse nTotal (lbl_80191AA4[nRow]: 18% for
 // first down to 0.2% for 70th) times (1 - n / nTotal) / (1 - 18%), so the other places share what
-// the given first prize leaves as the table shares it; rounded to the nearest $10. TW06:
-// GM_Earnings_TournamentPayout (by position); TW07's arguments are (purse, firstPrize, place).
+// the given first prize leaves as the table shares it; rounded to the nearest $10.
 s32 GM_Earnings_TournamentPayout(int nTotal, int n, int nRow) {
     f32 f;
     s32 nRounded;
@@ -247,8 +234,7 @@ void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney
 
 // What a human beating a CPU golfer by nMargin strokes earns: by the loser's earnings rating
 // (GM_Earnings_RateGolfer), the base prize plus so much a stroke of the margin (at most 5). *pPrize
-// (may be NULL) gets the base. 0 with mulligans, a CPU winner or a human loser. TW06:
-// GM_Earnings_GetStrokeWinnings (by position).
+// (may be NULL) gets the base. 0 with mulligans, a CPU winner or a human loser.
 int GM_Earnings_GetStrokeWinnings(int nWinner, int nLoser, int nMargin, int* pPrize) {
     int nRating;
 
@@ -268,7 +254,7 @@ int GM_Earnings_GetStrokeWinnings(int nWinner, int nLoser, int nMargin, int* pPr
 // The same for teams (team 0: players 0 and 1, team 1: players 2 and 3): what a team with a human
 // beating an all-CPU team by nMargin strokes earns, the average of what its two golfers would pay
 // (GM_Earnings_GetStrokeWinnings' formula each). *pPrize (may be NULL) gets the average base prize.
-// 0 with mulligans. TW06: GM_Earnings_GetStrokeWinningsTeam (by position).
+// 0 with mulligans.
 int GM_Earnings_GetStrokeWinningsTeam(int nWinner, int nLoser, int nMargin, int* pPrize) {
     int nFirst;
     int nSecond;
@@ -359,7 +345,6 @@ int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
             && !UserInfo_IsCourseUnlocked(nProfile, i)) {
             UserInfo_UnlockCourse(nProfile, i);
             if (i != 4) {
-                // EA bug: the list holds 10, and up to 20 courses could be bought at once
                 gUnlockedCourses[n] = i;
                 n++;
                 if (gEarningsTable.aCoursePrice[i].nBio != -1) {
@@ -396,7 +381,7 @@ int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
     return n;
 }
 
-// The best earnings rating among the players. TW06: GM_GetHighestRatedGolfer (by position).
+// The best earnings rating among the players.
 int GM_GetHighestRatedGolfer(void) {
     int i;
     int nBest;
@@ -413,8 +398,7 @@ int GM_GetHighestRatedGolfer(void) {
 }
 
 // A player's earnings rating (0..25), which picks the prize rows: a CPU plays at its golfer's
-// rating; a human's is the number of ladder events their profile has won, at most 25. TW06:
-// GM_Earnings_RateGolfer (by position).
+// rating; a human's is the number of ladder events their profile has won, at most 25.
 int GM_Earnings_RateGolfer(int nPlayer) {
     int nRating;
 
@@ -439,8 +423,7 @@ int GM_Earnings_CapRating(int nRating) {
 
 // The earnings rating of golfer nGolfer (gGolferTable's nEarningsRating). The created golfers (from
 // FIRST_CREATED_GOLFER) get player 0's profile's ladder wins, at most 25, as a human does in
-// GM_Earnings_RateGolfer. The front end's message table reads prize rows with it. TW07:
-// GM_GetGolferMoneyRating.
+// GM_Earnings_RateGolfer. The front end's message table reads prize rows with it.
 int GM_GetGolferMoneyRating(int nGolfer) {
     int nRating;
 
@@ -453,8 +436,7 @@ int GM_GetGolferMoneyRating(int nGolfer) {
 
 // What a skin is worth on round hole nHole (0..17) at earnings rating nRating (the Skins mode
 // passes the best among the players, GM_GetHighestRatedGolfer): holes 1..6, 7..12, 13..17 and the
-// 18th each have their own value in the rating's aSkins row. TW06: GM_Earnings_GetSkinsHoleValue
-// (by position).
+// 18th each have their own value in the rating's aSkins row.
 s32 GM_Earnings_GetSkinsHoleValue(int nRating, int nHole) {
     if (nHole < 6) return gEarningsTable.aSkins[nRating].aValue[0];
     if (nHole < 12) return gEarningsTable.aSkins[nRating].aValue[1];
@@ -1247,7 +1229,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 // now being finished): whether this hole is a par 5 played in eagle or better, the profile holds 70
 // of items 0..70 and this hole's item is one it does not hold. The strokes are read at
 // Game_GetCurHoleNum (the hole's number on its course), and course 10 (items 27..30) is missing
-// from the table below. TW07: GM_Earnings_CheckEagleEveryPar5.
+// from the table below.
 u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     int nProfile;
     u8 bAll;
@@ -1269,7 +1251,6 @@ u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     if (GM_GetHolePar(Game_GetCourse(), Game_GetCurHoleNum()) == 5 &&
         gPlayers[nPlayer].nStrokes[Game_GetCurHoleNum()]
                 <= GM_GetHolePar(gpGame->nCurCourse, Game_GetCurHoleNum()) - 2) {
-        // EA bug: from here the profile is picked by nPlayer, not nProfile as above.
         nHave = 0;
         for (i = 0; i < 71; i++) {
             if (UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], 0, i)) {
@@ -1334,7 +1315,7 @@ u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 16: nItem = 26; break;
                 }
                 break;
-            // EA left out course 10 (items 27..30), which GM_ConvertCourseAndHoleToPar5EagleIndex has.
+            // No case for course 10, though GM_ConvertCourseAndHoleToPar5EagleIndex has its items 27..30.
             case 11:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 31; break;
@@ -1436,7 +1417,7 @@ u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
 
 // Whole-round test 2 of the hole goals: without bPreview, whether the profile has won all 31 PGA
 // TOUR tournaments; with it, whether this is the PGA TOUR (game mode 23) with 30 won and holing
-// this ball would win (GameAnalysis_IsPuttForWin). TW07: GM_Earnings_CheckWinAllTournaments.
+// this ball would win (GameAnalysis_IsPuttForWin).
 u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
     SaveProfile* pProfile;
     int i;
@@ -1468,7 +1449,7 @@ u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
 
 // Whole-round test 4 of the hole goals: without bPreview, whether the profile has won any PGA TOUR
 // tournament; with it, whether this is the PGA TOUR (game mode 23) and holing this ball would win
-// (GameAnalysis_IsPuttForWin). TW07: GM_Earnings_CheckFirstTournamentWin.
+// (GameAnalysis_IsPuttForWin).
 u8 GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview) {
     SaveProfile* pProfile;
     int i;
@@ -1497,8 +1478,7 @@ u8 GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview) {
 // (gpGame->nPinSet, aMult[EARN_MULT_PINSET + set]); the table's multipliers are percentages. Each
 // bonus (the base times the multiplier, less the base) is rounded to $25 by itself; the total is at
 // least 0 and rounded to $25 again. pMoney, when given, gets the breakdown: the total (n0 and n24),
-// the base, and the course, pin (n2C) and tee bonuses. 0 with mulligans. TW06:
-// GM_Earnings_ComputeBonusModifiers (by position); TW07 calls the flags course, tee and pin.
+// the base, and the course, pin (n2C) and tee bonuses. 0 with mulligans.
 s32 GM_Earnings_ComputeBonusModifiers(s32 nPoints, int nPlayer, u8 bCourse, u8 bTee, u8 bHole,
                                        CourseMoneyTracking* pMoney) {
     f32 fCourseBonus;           // fake match: whole dollars kept as floats and added as floats, as
@@ -1642,8 +1622,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
 
 // nReward scaled by the TOUR card percentage of the player's profile level (EARN_MULT_TOUR: levels
 // 0 and 1 take the first; no active profile pays x1), rounded to $25. With pMoney the total goes in
-// its n0 and n24 and the extra in nTourCard. 0 with mulligans on (Game_GetMulliganRule). TW06:
-// GM_Earnings_ComputeTOURCardModifiers (by position).
+// its n0 and n24 and the extra in nTourCard. 0 with mulligans on (Game_GetMulliganRule).
 int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTracking* pMoney) {
     f32 fMult;
     s32 nTotal;
@@ -1765,17 +1744,16 @@ u8 GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward) {
     return 1;
 }
 
-// The three record checks below (TW07's HighScoreRecords::GetEndOfShotRecord, GetEndOfHoleRecord,
-// GetEndOfGameRecord) share this start: nothing in some modes and states, or for a CPU player or
-// one without a profile; the record holder's name is the profile's, or "User <n>" when the front
-// end has no profile loaded in that slot.
+// The three record checks below share this start: nothing in some modes and states, or for a CPU
+// player or one without a profile; the record holder's name is the profile's, or "User <n>" when the
+// front end has no profile loaded in that slot.
 
 // The end-of-shot record check: a shot on a par 4 or 5 that left the tee box and stayed in
 // bounds is offered to record kind 1, its length in yards, while
-// HighScoreRecords_CheckRecordGameSetting(1) allows it. a (TW07: setrecord) writes a place in. With
-// bAll (TW07: firstPlaceOnly) only a new best (HighScoreRecords_CheckRecord gives 2 or 4) is
-// listed, else any place; a hit goes into gShotRecordResults (the result) and gShotRecordKinds (kind 1).
-// bCountStroke (TW07: predicted) counts the shot on the hole while it checks. Returns how many were
+// HighScoreRecords_CheckRecordGameSetting(1) allows it. a writes a place in. With bAll only a new best
+// (HighScoreRecords_CheckRecord gives 2 or 4) is listed, else any place; a hit goes into
+// gShotRecordResults (the result) and gShotRecordKinds (kind 1).
+// bCountStroke counts the shot on the hole while it checks. Returns how many were
 // listed (gNumRecordHits): 0 in game modes 12, 22 and 26 and the skill-zone modes, in "Random 18",
 // with mulligans on, with gSession.uFlags 0x4000, for a CPU player or one without a profile, or for
 // a ball off the course (no pCourse).
@@ -2026,7 +2004,6 @@ u8 HighScoreRecords_RecordExist(int i, int nValue, const char* szName, int k) {
             return 1;
         }
     }
-    // EA bug: the same five entries are searched again
     for (j = 0; j < 5; j++) {
         pRec = &gSession.aCourseRecord[k].aRecord[i][j];
         if (pRec->nValue == nValue && strcmp(pRec->szName, szName) == 0) {
@@ -2121,9 +2098,7 @@ s32 Earnings_GetLongDriveRecordType(s32 n) {
 // recA (tested last, so it wins); 0 for none, and always 0 for a round whose holes are not one
 // course's 1..18 (gpGame->bCustomRound). With bSave the entry is written in (the ones below move
 // down) and the player's profile is flagged as changed (bChanged); nPlayer 5 (MC.c) is no player.
-// EA passes szName to sprintf as the format. The callers pass bSave unmasked and this function
-// tests its low byte (the (u8) casts): EA's definition took a u8 (TW07: bool setrecord) behind an
-// int prototype.
+// szName goes to sprintf as the format.
 int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer) {
     int nResult;
     int nPos;

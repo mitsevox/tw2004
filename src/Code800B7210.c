@@ -1,7 +1,5 @@
-// Code800B7210.c (our name): split from DiscError.c at 0x800B7210. Its .data (the messages),
-// .sdata (lbl_802814D8) and .sbss (lbl_802821A0) each start at the next 8-aligned address after
-// DiscError.c's, 4 bytes past its end, as a new object's sections do; its globals are used only
-// by fn_800B7210 and DiscError_WaitForDrive, DiscError.c's only by the functions before them.
+// Code800B7210.c: the disc-error messages: waiting for the drive (DiscError_WaitForDrive) with the
+// message for its status on the screen (fn_800B7210).
 
 #include "game_types.h"
 #include "engine.h"
@@ -18,7 +16,6 @@ void fn_800B6924(void);
 void fn_800B6FCC(int nLines);
 void fn_800B70E8(int nLine, int nLines, int nSpan, const char* szText);
 
-// .data
 const char* lbl_80190F6C[15] = {
     "The Disc Cover is open.",
     "If you want to continue the game,",
@@ -37,10 +34,8 @@ const char* lbl_80190F6C[15] = {
     "Tiger Woods PGA TOUR (R) 2004 Game Disc 2",
 };
 
-// .sdata (discerror.h)
 const char** lbl_802814D8 = lbl_80190F6C;
 
-// .sbss (discerror.h), in reverse address order as the compiler lays it out.
 u32  lbl_802821A4;
 u8   lbl_802821A0;
 

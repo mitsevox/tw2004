@@ -1,8 +1,7 @@
-// BootCourse.c (our name): sets up a round on the next of four fixed course/hole/golfer set-ups
-// (DEMO_Start, called from GoEntry.c and uiProcessInterface.c; DEMO_Restore puts the session
-// back), and a 120-second timer that runs while OnlineGolf_bIsOnlineGame is false and raises a flag
-// when it runs out (fn_8009A180; GoEntry.c tests the flag with fn_8009A1EC). Its .bss starts on its
-// own 8-byte boundary (0x801DB8A0, shared by DEMO_Start and DEMO_Restore).
+// BootCourse.c: sets up a round on the next of four fixed course/hole/golfer set-ups (DEMO_Start,
+// called from GoEntry.c and uiProcessInterface.c; DEMO_Restore puts the session back), and a
+// 120-second timer that runs while OnlineGolf_bIsOnlineGame is false and raises a flag when it runs
+// out (fn_8009A180; GoEntry.c tests the flag with fn_8009A1EC).
 
 #include "golfer.h"
 #include "game.h"
@@ -16,7 +15,6 @@ const s32 lbl_80183AA8[4] = {17, 17, 17, 17};
 const s32 lbl_80183AB8[4] = {0, 12, 9, 1};
 const s32 lbl_80183AC8[4] = {4, 15, 27, 7};
 
-// Uninitialised data, defined last-first (CodeWarrior lays it out in reverse).
 Session lbl_801DB8A0;           // the session as it was before DEMO_Start changed it
 f32 lbl_80281F98;               // seconds counted
 u8  lbl_80281F94;               // the timer ran out

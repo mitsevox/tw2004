@@ -1,23 +1,15 @@
-// FE_MessageTable.c (our name): the front end's messages, the questions and orders the menu UI
-// sends while the menus run (game type 3; uiProcessInterface.c routes them to FE_RunGameMessage).
-// FE_InitGameMessages fills gFEMessageHandlers, 612 of 770 slots, with this file's handlers and those
-// of the other front-end files (Create-A-Player, the logo editor, the PGA TOUR screens, the
-// calendar, the ladder, the trophy room). This file's handlers set up the game the menus start
-// (mode, players, golfers, controllers, course, holes, tees, weather, custom rounds), work the
-// memory card screens (card state, loading and saving profiles, options and replays, profile
-// backups), set the options (course conditions, swing and putting aids, commentary, music and
-// sounds, vibration), and read the save profiles' stats and records for the menus; others run the
-// EA Sports Bio, the Game Boy Advance link, the disc swap and the Play Now groups. The handlers are
-// EA's GM_v... message functions: TW07's UI_Core/frontend/GameMessages/APT_FE_GameMessages.c
-// (TW06's apt_fe_gamemessages.c) has GetGolferName, GM_vGetGolferName, GM_vGetGameMode,
-// GM_vHideCharacter, GM_vSetCharState, GM_vSaveGolferModel, GM_vCharStream, GM_vSetMulligan,
-// GM_vSetMCRewardMoney, GM_vTrophyBallsWon, GM_vPar5Eagles and the options' GM_vSet/Get...Option
-// pairs (commentary, tap-ins, green grid, caddie tips, break line, power boost, spin control, swing
-// aid, music volume, sound effects), GM_vSet/GetVibration, and TW07's MC.h the MC_CallActionFn... and
-// MC_SetCurrentFileType helpers at the file's end, but in another order and mostly with other
-// handlers, so most names here are read from the code; a handler that is empty or answers a
-// constant is named after its message number (GM_vFEMessage<N>_Empty / _Return<value>). The
-// round's twin is GameUICommands.c (IG_RunGameMessage).
+// FE_MessageTable.c: the front end's messages, the questions and orders the menu UI sends while the
+// menus run (game type 3; uiProcessInterface.c routes them to FE_RunGameMessage). FE_InitGameMessages
+// fills gFEMessageHandlers, 612 of 770 slots, with this file's handlers and those of the other
+// front-end files (Create-A-Player, the logo editor, the PGA TOUR screens, the calendar, the ladder,
+// the trophy room). This file's handlers set up the game the menus start (mode, players, golfers,
+// controllers, course, holes, tees, weather, custom rounds), work the memory card screens (card state,
+// loading and saving profiles, options and replays, profile backups), set the options (course
+// conditions, swing and putting aids, commentary, music and sounds, vibration), and read the save
+// profiles' stats and records for the menus; others run the EA Sports Bio, the Game Boy Advance link,
+// the disc swap and the Play Now groups. A handler that is empty or answers a constant is named after
+// its message number (GM_vFEMessage<N>_Empty / _Return<value>). The round's twin is GameUICommands.c
+// (IG_RunGameMessage).
 
 #include "game.h"
 #include "camera.h"
@@ -255,7 +247,7 @@ s32  MC_CallActionFnDataCorrupt(void* pArg);
 s32  MC_CallActionFnLoad(void* pArg);
 s32  MC_CallActionFnSave(void* pArg);
 
-// This file's message handlers, in address order.
+// This file's message handlers.
 void GM_vGetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMessage4_GetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMessage6_GetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
@@ -1156,7 +1148,6 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[520] = PGATourMsg_GetLastEventLine;
     gFEMessageHandlers[551] = PGATourMsg_IsSeasonOver;
     gFEMessageHandlers[552] = PGASeasonWrapUp_GetLine;
-    // port: EA passes two arguments PGADriver_ShowCalendar_AdvanceSeason ignores (defined (void))
     gFEMessageHandlers[553] = (MsgHandler)PGADriver_ShowCalendar_AdvanceSeason;
     gFEMessageHandlers[559] = PGATourMsg_GetTestText;
     gFEMessageHandlers[560] = GM_vFEMessage560_Return25;
@@ -1425,7 +1416,7 @@ void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult) {
 
 // Golfer nGolfer's full name into szName: "First "Nick" Last" when the golfer's record has a
 // nickname (longer than one character and not "NA"), else "First Last". Golfer 18 never shows a
-// nickname. No buffer size (TW07's takes one).
+// nickname.
 void GetGolferName(int nGolfer, char* szName) {
     int bNick;
     GolferRecord* pRecord;
@@ -1613,7 +1604,7 @@ void GM_vMCConnect(MsgArg* pArgs, MsgArg* pResult) {
     MC_Connect();
 }
 
-// Front-end message 34: ends the memory card work (MC_Disconnect, empty on the GameCube).
+// Front-end message 34: ends the memory card work (MC_Disconnect, which is empty).
 void GM_vMCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
@@ -1622,8 +1613,6 @@ void GM_vMCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
 // card in port pArgs[0], slot pArgs[1] into profile slot pArgs[2] (MC_LoadUser). Answers 1, or
 // MC_LoadUser's error. Then the slot's profile is backed up (FE_BackupProfileClaimRow) and marked loaded
 // (gFEState.aLoaded).
-// EA bug: the answer is never 0, so the backup and the loaded mark also happen when the load
-// failed.
 void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPosStr pos;
     s32 nError;
@@ -1919,7 +1908,7 @@ void GM_vSetCommentaryOption(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_SetCommentLevel(0.2f * (s8)gSession.options.a0[4]);
 }
 
-// Front-end message 57: the gimmes option (options.bGimmes; EA's tap-ins) from the menu's choice
+// Front-end message 57: the gimmes option (options.bGimmes; tap-ins) from the menu's choice
 // pArgs[0]: 1 on, 2 off; other values change nothing. GM_vGetTapinsOption reads it back.
 void GM_vSetTapinsOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
@@ -2723,7 +2712,7 @@ void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
     if (!(gSession.uFlags & 0x4000)) {
         gSession.uBag[pArgs[0].i] ^= 1 << nClub;
         if (gSession.nGolfer[pArgs[0].i] >= FIRST_CREATED_GOLFER || GM_GetModeType() == GM_Laddered_mode) {
-            GM_GetModeType();   // the original calls it again and ignores the result
+            GM_GetModeType();   // called again, the result not used
             pRecord->uBagMask = gSession.uBag[pArgs[0].i];
         }
     }
@@ -2930,7 +2919,7 @@ void GM_vIsProfileLoaded(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 149: gFEState.bFirstTime, set by the front end's setup (FE_vOpenONCE): while it is
 // set, entering the menus plays the intro movie (GoEntry.c, which also passes it to
-// Gaud_StartFEMusic, TW07's firstTime) and the front end's files load without the loading screen
+// Gaud_StartFEMusic) and the front end's files load without the loading screen
 // (StreamManagerFrontend_StreamFiles).
 void GM_vGetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.bFirstTime;
@@ -2961,7 +2950,7 @@ void GM_vSetGolferDimmed(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 153: tests the code typed in, the first pArgs[1] characters of the string
 // pArgs[0] (PasswordManager_TestPassword): 1 when it is a cheat code, whose unlocks are then set.
 void GM_vTestPassword(MsgArg* pArgs, MsgArg* pResult) {
-    char szCode[0x20];          // the size is unknown: the frame leaves 0x20 bytes for it
+    char szCode[0x20];
 
     strncpy(szCode, ((MsgString*)pArgs[0].p)->pStr, pArgs[1].i);
     szCode[pArgs[1].i] = '\0';
@@ -3216,15 +3205,12 @@ void GM_vTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 723: how many of the bonus trophy balls, aAward[23..38] (the ones
-// GM_GetBonusProgress counts), save profile pArgs[0] has won; the loop runs on past them (the EA
-// bug below).
+// GM_GetBonusProgress counts), save profile pArgs[0] has won; the loop runs on past them, to 61.
 void GM_vBonusTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
-    // EA bug: counts 39 awards from award 23, so aAward[39..61] read the first saved replay's
-    // bytes (aReplay[0]); the 16 real ones end at aAward[38].
     for (i = 23; i < 62; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
             n++;
@@ -3445,8 +3431,7 @@ void GM_vGetTourCardLevel(MsgArg* pArgs, MsgArg* pResult) {
 // (aReplay[0..4] for awards 0, 6, 9, 3 and 13; another award only sets the flags): gpFEProfile->bAwardReplay
 // is set (FE_vExitUI then records game mode 27 for the menus) and n1061C keeps the award;
 // FE_PlayTrophyBallHighlight copies the replay into gReplayData and sets up game mode 10 with its golfer and
-// course. SaveProfile.aReplay is Replay[5]: copying the struct member gives the original's copy
-// order.
+// course.
 void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
     Replay replay0;
     Replay replay6;
@@ -3486,10 +3471,9 @@ void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
 // money. A slot with no profile loaded gets its money plus gFEState.nMCRewardMoney plus 25,000. The slot
 // is marked active and loaded and backed up (FE_BackupProfileClaimRow), gets TOUR card level 1 if
 // it has none, and its PGA TOUR seasons are cleared (GM_PgaTourSim_ClearAllSeasons). Its saved
-// replays' golfer and the all-time records held under its old name take the new name; the course
-// records were meant to as well (the EA bug below).
+// replays' golfer and the all-time records held under its old name take the new name.
 void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
-    char szOld[0x20];           // the size is unknown (0x20 gives the original's frame)
+    char szOld[0x20];
     int  nSlot;
     int  nMoney;
     int  k;
@@ -3527,8 +3511,7 @@ void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
             }
         }
     }
-    // EA bug: k is still 5 here, so each check reads the entry after [j][4] (the next kind's
-    // first; past the course's records for the last kind)
+    // k is still 5 here: each check reads the entry after a kind's five
     for (i = 0; i < NUM_COURSE_RECORDS; i++) {
         for (j = 0; j < 8; j++) {
             if (strcmp(gSession.aCourseRecord[i].aRecord[j][k].szName, szOld) == 0) {
@@ -3749,7 +3732,7 @@ void GM_vGetCreatedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 201: looks at the memory card in port pArgs[0], slot pArgs[1] once so its noted
-// state is fresh (MC_ConnectCard), then ends the card work (MC_Disconnect, empty on the GameCube).
+// state is fresh (MC_ConnectCard), then ends the card work (MC_Disconnect, which is empty).
 void GM_vMCCheckCard(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     MC_Disconnect();
@@ -3933,8 +3916,7 @@ void GM_vGetFirstChar(MsgArg* pArgs, MsgArg* pResult) {
 // LLMath_mat44fltMultiply) and writes it back.
 void GM_vRotatePoint2D(MsgArg* pArgs, MsgArg* pResult) {
     Vec4 v;
-    f32 mtx[4][4];              // EA bug: only the 2x2 rotation is set; the rest is left unset
-                                // (z and w are 0, so it only matters if it holds a NaN)
+    f32 mtx[4][4];              // only the 2x2 rotation is set (v's z and w are 0)
     f32 fAngle = pArgs[0].f * PI / 180.0f;
     f32 fSin;
     f32 fCos;
@@ -4843,10 +4825,9 @@ void GM_vMCGetEASaveName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, MC_GetEASaveName(pArgs[0].i));
 }
 
-// Front-end message 277: the money the memory card rewards (TW07: GM_vSetMCRewardMoney(money,
-// oldUserLoaded)). pArgs[0] is kept in gFEState.nMCRewardMoney, which a new profile gets on top of its
-// 25000 start; when pArgs[1] is set (a profile is already loaded) it is also added now to player
-// slot 0's money to spend (nCurrentCash).
+// Front-end message 277: the money the memory card rewards. pArgs[0] is kept in
+// gFEState.nMCRewardMoney, which a new profile gets on top of its 25000 start; when pArgs[1] is set (a
+// profile is already loaded) it is also added now to player slot 0's money to spend (nCurrentCash).
 void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
     s32 nAmount;
 
@@ -5538,8 +5519,6 @@ void GM_vMaskString(MsgArg* pArgs, MsgArg* pResult) {
     for (i = 0; i < nLen; i++) {
         szStars[i] = '*';
     }
-    // EA bug: the terminator goes one past the stars (the buffer is zeroed, so the string still
-    // ends); for pArgs[1] of 63 it writes szStars[64], past the buffer (64 or more: the loop does)
     szStars[i + 1] = '\0';
     strcpy(((MsgString*)pArgs[0].p)->pStr, szStars);
 }
@@ -6011,8 +5990,7 @@ void GM_vFEMessage667_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 668: frees the EA Sports Bio's loaded game records (fn_801254EC). The answer is
-// then replaced by fn_801254B8's, which is always -18 (pictures are not supported on this
-// platform).
+// then replaced by fn_801254B8's, which is always -18 (pictures are not supported).
 void GM_vEASBioUnloadProducts(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_801254EC();
     pResult->i = fn_801254B8();
@@ -6258,7 +6236,7 @@ void GM_vDefaultBlankUserName(MsgArg* pArgs, MsgArg* pResult) {
 // pArgs[1] (MC_GetUser; the name it reads is dropped): 1 when it is, -1 when the save read back is
 // not a good one (MC_ERR_BADDATA), else 0.
 void GM_vMCIsUserOnCard(MsgArg* pArgs, MsgArg* pResult) {
-    char sz[0x20];              // the size is unknown (0x20 gives the original's frame)
+    char sz[0x20];
     s32  nResult = MC_GetUser(pArgs[0].i, pArgs[1].i, pArgs[2].i, sz);
 
     if (nResult == 0) {

@@ -1,16 +1,14 @@
-// FE_Manager.c (EA's name, from its Circular_MemAllocFunc file names): the front end's manager. TW07
-// spreads the same functions over FE_Manager.c, FE_Movies.c, FE_UserMgr.c and FE_CrAPUtils.c; here
-// they come in this order:
+// FE_Manager.c: the front end's manager. In order:
 //  - start-up (FE_vOpenONCE) and the golfers' bios from the stream (FE_CharBios_*);
-//  - FE_Movies.c's part: movie paths, the movie queue the menus fill and FE_movieFade plays after a
-//    fade to black, the intro movie, a trophy ball's replay;
+//  - movies: their paths, the movie queue the menus fill and FE_movieFade plays after a fade to black,
+//    the intro movie, a trophy ball's replay;
 //  - the module's start and shut-down (FE_vInitModule / FE_vCloseModule, FE_InitManager /
 //    FE_CloseManager, which copies the created golfers into the golfer table);
-//  - the profile backups the menus keep (FE_BackupProfile...), then FE_UserMgr.c's getters
-//    (FE_spGetGolfer, FE_GetCurrentProfile, FE_GetCurrUserID) and FE_bIsLicensedGolfer;
-//  - FE_CrAPUtils.c's part: Create-A-Player's daily sale, the item lock check
-//    (FE_CrAP_IsItemLocked; FE_DateToInt / FE_IntToDate sit among them), the equipment tiers, the
-//    random created golfer and its default choices;
+//  - the profile backups the menus keep (FE_BackupProfile...), then the getters (FE_spGetGolfer,
+//    FE_GetCurrentProfile, FE_GetCurrUserID) and FE_bIsLicensedGolfer;
+//  - Create-A-Player's daily sale, the item lock check (FE_CrAP_IsItemLocked; FE_DateToInt /
+//    FE_IntToDate sit among them), the equipment tiers, the random created golfer and its default
+//    choices;
 //  - FE_vExitUI, which sets the players up when the menus start a game, and the profile backups'
 //    moves out to ARAM and back while a game runs.
 
@@ -42,7 +40,7 @@ u8   PasswordManager_IsSponsorshipPasswordEntered(int n);
 s32  fn_801258E8(void);                 // EASportsBio.c
 void UI_InitLoadingBarTilePos(void);
 
-// This file, in address order.
+// This file's functions.
 void FE_vOpenONCE(void);
 void FE_CharBios_FreeStreamMemory(void);
 void FE_Manager_FreeStreamMemory(void);
@@ -74,7 +72,6 @@ void FE_MoveBackupsToARAM(void);
 void FE_RestoreBackupsFromARAM(void);
 u8   FE_IsHiddenAttribute(int nAttr);
 
-// This file's globals (fe.h), each section in reverse address order as the compiler lays it out.
 FEState gFEState;               // the front end's state: player slots, backup rows, the movie queue
 FEProfile* gpFEProfile;         // the profile the menus work on (FE_InitManager .. FE_CloseManager)
 u32 gFEBackupAramAddr;          // the profile backups' ARAM address while they are there (0: not)
@@ -271,12 +268,12 @@ void FE_PostMovieSetup(void) {
     FE_InitGolferTextures();
 }
 
-// Empty (in TW07 too). Called when the menus' fade to black ends and game mode 23, the PGA TOUR
+// Empty. Called when the menus' fade to black ends and game mode 23, the PGA TOUR
 // season, starts (uiProcessInterface.c UI_ExitFade).
 void FE_PlayPGATourMovie(void) {
 }
 
-// Empty in this build (TW07's plays a movie). Called when the menus' fade to black ends and game
+// Empty in this build. Called when the menus' fade to black ends and game
 // mode 24, the real-time events, starts (uiProcessInterface.c UI_ExitFade).
 void FE_PlayRTEMovie(void) {
 }
@@ -353,8 +350,7 @@ void FE_InitManager(void) {
 // Closes the manager (FE_vCloseModule). First every player on a created golfer gets its save slot's
 // created golfer (gpSaveData[i].createdGolfer) copied over its golfer-table entry, keeping the
 // table's hidden attributes (FE_IsHiddenAttribute: aggression, IQ, speed) in both attribute
-// blocks; TW07 has this part as FE_TransferUserStatsToGolferStats. Then the bios
-// (FE_CharBios_FreeStreamMemory) and the menus' profile (gpFEProfile) are freed.
+// blocks. Then the bios (FE_CharBios_FreeStreamMemory) and the menus' profile (gpFEProfile) are freed.
 void FE_CloseManager(void) {
     int i;
     int j;
@@ -364,7 +360,7 @@ void FE_CloseManager(void) {
     for (i = 0; i < gSession.nNumPlayers; i++) {
         nGolfer = gSession.nGolfer[i];
         if (nGolfer >= FIRST_CREATED_GOLFER) {
-            gSession.nGolfer[i] = nGolfer;      // the original stores it back unchanged
+            gSession.nGolfer[i] = nGolfer;      // stored back unchanged
             for (j = 0; j < NUM_ATTRS; j++) {
                 aAttr[j] = gGolferTable[nGolfer].attr[j];
                 aAttrAlt[j] = gGolferTable[nGolfer].attrAlt[j];
@@ -615,9 +611,10 @@ void FE_CrAP_UpdateSaleInfo(int a, int b) {
 //   11 n sponsors signed                  12 an EA Sports Bio of level n or more
 //   14 ladder award n; 15 n of the 25     16 game progress n (GM_GetGameProgress)
 //   17 real-time event award n; 18 n of the 75
-//   19 the best medal (0) in challenge group n; 20 n challenge groups counted (EA bug there)
+//   19 the best medal (0) in challenge group n
+//   20 n challenge groups whose aMedal is not 0 (a TOUR card counts as one more)
 //   21 award n; 22 n of the first 23      23 award 23 + n (a bonus trophy ball)
-//   24 n bonus trophy balls, but the count never runs (EA bug there)
+//   24 n bonus trophy balls, but the count never runs
 //   25 aTourAward[12 + n]; 26 n of aTourAward[12..15] 27 TOUR card level n
 // Kinds 3 and 13 are always locked; -1, 4, 28 and the rest never.
 u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
@@ -739,10 +736,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         if (pProfile->nTourCardLevel >= 1) {
             nCount = 1;
         }
-        // EA bug: counts the groups whose aMedal is not 0, the best medal. aMedal is 3 for no medal
-        // (SaveProfile_InitNew sets all 29 to 3), so a new profile already counts 29 and unlocks
-        // every item of this kind with n up to 29, and each best medal won lowers the count. The
-        // menus' count of groups with a medal (FE_MessageTable.c message 175) tests aMedal != 3.
+        // aMedal: 0 the best medal, 3 none (SaveProfile_InitNew sets all 29 to 3)
         for (i = 0; i < 29; i++) {
             if (pProfile->aMedal[i]) {
                 nCount++;
@@ -772,8 +766,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 24:
         bLocked = 1;
-        // EA bug: i starts at 23 and runs while i < 16, so nothing is counted and only n <= 0
-        // unlocks; kind 23 reads bonus trophy ball n as aAward[23 + n] (awards 23..38).
+        // never runs: i starts past its end
         for (i = 23; i < 16; i++) {
             if (pProfile->aAward[i].bWon) {
                 nCount++;
@@ -930,7 +923,7 @@ u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
         if (stricmp(pAsset->szName, "Old Makeup") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Old") == 0) {      // EA's list tests "Old" twice
+        if (stricmp(pAsset->szName, "Old") == 0) {      // "Old" is tested twice
             return 1;
         }
         break;
@@ -1113,7 +1106,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
             if (nCount > 1) {
                 nPick = Misc_RandFunc(RANDOM_GAME) % (nCount - 1);
             } else {
-                nPick = Misc_RandFunc(RANDOM_GAME) % (nCount - 1);   // EA bug: divides by zero for one choice
+                nPick = Misc_RandFunc(RANDOM_GAME) % (nCount - 1);
                 nPick++;
             }
             FE_CrAP_TurnOnPart(6, 0, nPick);

@@ -1,7 +1,6 @@
-// EASBStorage.c (our name): the storage half of the EA Sports Bio library (the player profile
-// shared across EA games), under EASB.c's public calls: checking, sorting and packing the product
-// records, the level formula, and the memory-card steps through the tag-file library (state at
-// lbl_802825B0). It spans SkinBurn.c's end to EASB.c; EA may have split it into several files.
+// EASBStorage.c: the storage half of the EA Sports Bio library (the player profile shared across EA
+// games), under EASB.c's public calls: checking, sorting and packing the product records, the level
+// formula, and the memory-card steps through the tag-file library (state at lbl_802825B0).
 
 #include "core/easb.h"
 #include "platform.h"

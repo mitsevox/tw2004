@@ -1,4 +1,4 @@
-// DiscError.c (our name): the disc-error screens ("The Disc Cover is open.", "Please insert the
+// DiscError.c: the disc-error screens ("The Disc Cover is open.", "Please insert the
 // ... Game Disc", "An error has occurred.") shown from DiscError_WaitForDrive when the drive reports a
 // problem. They are drawn straight into the frame buffer (YCbCr pixels, every row doubled) with
 // the game's own 8x8 font, one nibble per pixel.
@@ -25,24 +25,19 @@ void fn_800B7684(u8 b);
 void fn_800B768C(u8 b);
 void fn_800B7694(u8 b);
 
-// .bss (discerror.h)
 DiscGlyph lbl_801F66A8[107];
 
-// .sdata (discerror.h)
 u8 lbl_802814D0 = 1;
 u8 lbl_802814D1 = 1;
 u8 lbl_802814D2 = 1;
 
-// .sbss (discerror.h), in reverse address order as the compiler lays it out.
 u32  lbl_80282198;
 u16* lbl_80282194;
 u16  lbl_80282190;
 s32  lbl_8028218C;
 s32  lbl_80282188;
 
-// .data. Section note: the font is 32-aligned (0x8018FFE0); the 24 zero bytes before it (after
-// GoARAM.c's .data, nothing refers to them) are that alignment's padding.
-// The font's bitmap is game data: tools/build/gendata.py writes its initializer from main.dol.
+// The font: 107 glyphs of 8 x 8 pixels, one nibble per pixel.
 u32 lbl_8018FFE0[107 * 8] __attribute__((aligned(32))) = {
 #include "DiscError_font.inc"
 };
@@ -119,7 +114,7 @@ void fn_800B6C0C(void* pFrameBuffer) {
 
 // printf onto the screen at (nX, nY).
 void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
-    char szText[256];           // size not proven by the frame (0x100..0x110 bytes)
+    char szText[256];
     va_list args;
 
     va_start(args, pFmt);

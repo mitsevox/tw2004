@@ -1,9 +1,6 @@
-// Code800B1AA8.c (a placeholder named by its address: no EA file name is known; TW06 / TW07 have
-// none of these functions): the ball against the course's dynamic objects. Ball.c asks whether the
-// ball, moving between two points, went into an object's bounding sphere (DynObj_FindBallHit) and
-// reads the flagstick's sphere (DynObj_GetBoundingSphere). It touches only DynObj and the ball's
-// radius. Its two paired-single vector helpers are the unit's own copies, emitted at its end.
-// Linked between UAudVector.c and Code800B1D3C.c.
+// Code800B1AA8.c: the ball against the course's dynamic objects. Ball.c asks whether the ball, moving
+// between two points, went into an object's bounding sphere (DynObj_FindBallHit) and reads the
+// flagstick's sphere (DynObj_GetBoundingSphere).
 
 #include "ball.h"
 #include "dynobj.h"
@@ -68,7 +65,7 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
         }
     }
     if (pBest != NULL) {
-        // port: the player number goes through the handler's pointer argument
+        // the player number goes through the handler's pointer argument
         pBest->pfnHandler(12, pBest, (void*)nPlayer, NULL);
         DynObj_GetBoundingSphere(pBest, vCenter, &fRadius);
         DynObj_Vec3Sub(pTo, vCenter, vNormal);
@@ -88,7 +85,6 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
 }
 
 // a + b into out (three floats)
-#ifdef __MWERKS__
 asm void DynObj_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -101,17 +97,8 @@ asm void DynObj_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) 
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void DynObj_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
 asm void DynObj_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -124,11 +111,3 @@ asm void DynObj_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) 
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void DynObj_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif

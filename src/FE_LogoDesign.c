@@ -1,12 +1,9 @@
-// FE_LogoDesign.c (EA's name, from its allocations; TW07 keeps the file and these functions in the
-// same order): the Create-A-Player logo editor, where the player draws the five user logos of a
+// FE_LogoDesign.c: the Create-A-Player logo editor, where the player draws the five user logos of a
 // save profile. A logo is a 64 x 64 or 128 x 32 grid of colour indexes into a 256-colour palette
 // (the CLUT, copied from the texture "__LogoSquare"); the menus set and read its pixels through
 // FE_CrAPMessages.c, and FE_LogoDesign_UploadCustomLogo copies it into the texture "__LogoSquare"
 // or "__LogoRect" to be drawn. Last come the copy between a logo's rows and the texture layout and
-// the logo laid out as a texture for the golfer's clothes (char_tex_manager.c); these were the
-// units LogoTexture.c and unsorted/sweep_8010FF5C.c until 2026-09-29 (their code follows on with
-// no gap, and TW07's FE_LogoDesign.c also ends with pixel helpers).
+// the logo laid out as a texture for the golfer's clothes (char_tex_manager.c).
 
 #include "engine.h"
 #include "gx.h"
@@ -21,7 +18,6 @@ int  FE_LogoDesign_GetPixelIndex(int nX, int nY);
 void FE_LogoDesign_UploadCustomLogo(void);
 void FE_LogoDesign_LoadClut(void);
 
-// Last address first: CodeWarrior lays out uninitialised globals in reverse order of definition.
 u8 gbLogoClutLoaded;            // the palette has been copied from "__LogoSquare"
 s16* gpLogoClut;                // the palette: 256 entries, 5-5-5 RGB with the top bit as alpha
 LogoEdit* gpLogoEdit;           // the editor's state while the front end runs
@@ -115,7 +111,7 @@ void FE_LogoDesign_SetLogoToPremadeTexture(char* pName) {
 }
 
 // Sets pixel (nX, nY) of the logo being edited to palette colour nColor and marks the logo changed.
-// EA bug: a pixel off the logo (FE_LogoDesign_GetPixelIndex returns -1) writes the byte before it.
+// A pixel off the logo (FE_LogoDesign_GetPixelIndex returns -1) writes the byte before it.
 void FE_LogoDesign_SetPixel(int nX, int nY, int nColor) {
     u8* pLogo;
     int n;
@@ -228,7 +224,6 @@ int FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32* 
 // Copy a logo between its plain layout (rows of nWidth colour indexes) and the texture layout
 // (tiles of 8 x 4 pixels, 32 bytes each, a row of tiles after another): bToTexture 1 from the
 // logo in pSrc to the texture in pDst, 0 the other way. Then flush pDst for the GPU.
-// One loop with the direction test inside: the compiler unswitches it into the two unrolled copies.
 void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight) {
     int nTileRow;
     int i;
