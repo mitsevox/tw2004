@@ -19,7 +19,7 @@ static void GameEffects_SetPostGBCommentary(u16 fileID);
 static void Gaud_StartAnnouncerIntroComment(int commentID, TCommentPlayMode mode);
 
 // Tries each of the situation's actions. When the situation was about where the look-ahead ball lands
-// and the last action tried played nothing, that landing counts as not talked about.
+// and the last action tried played nothing, the scripts count as not having responded to it.
 void SitDev_InvokeMultipleActions(Situation* s, int iFileIndex, int PlayerID, u8 situation) {
     int i;
     Action* a;
@@ -38,7 +38,7 @@ void SitDev_InvokeMultipleActions(Situation* s, int iFileIndex, int PlayerID, u8
         }
     }
     if (gbSitDevPredictionPending && !playedComment) {
-        gbSitDevPredictionVoiced = 0;
+        gbSitDevPredictionResponded = 0;
     }
     gbSitDevPredictionPending = 0;
 }

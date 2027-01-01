@@ -17,7 +17,8 @@ static u8 gbSitDevBreaklinePassedCupQueued;    // SITDEV_EVENT_BREAKLINE_PASSED_
                                                // since the turn began or the shot was set up
 u8 gbSitDevPredictionPending;    // a situation that tests what the look-ahead ball first
                                  // bounces on is running
-u8 gbSitDevPredictionVoiced;     // such a situation has played a line since the shot was set up
+u8 gbSitDevPredictionResponded;  // the last such situation's actions played something; cleared at
+                                 // every shot set-up
 
 // Starts the scripts' state afresh as a round starts.
 void SitDev_vInitModule(void) {
@@ -92,7 +93,7 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
         gbSitDevBreaklinePassedCupQueued = 1;
         break;
     case SITDEV_EVENT_SHOT_SETUP:
-        gbSitDevPredictionVoiced = 0;
+        gbSitDevPredictionResponded = 0;
         SitDev_ClearGroupFlags();
         SitDev_ClearCupBevelFlag();
         SitDev_ClearBallThatWasHit();
@@ -135,8 +136,8 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
 // Each frame of play: runs the situations the queued events call for, then empties the queue. A
 // situation runs when an event it waits for is queued for the first event's player, its conditions
 // hold, and no situation of its group, if it has one, has run since the shot was set up. When the
-// search meets a shot's end and the scripts set no emotion for that player, the golfer gets none
-// (animation type 5).
+// search meets a shot's end and the scripts set no emotion for that player, it asks for no reaction
+// (animation type 5); a winning putt in the cup still gets the winning one.
 void SitDev_ProcessEventQueue(void) {
     int i;
     int j;
@@ -178,7 +179,7 @@ void SitDev_ProcessEventQueue(void) {
                 if (situation == SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE &&
                     (s->aTestBits[SITDEV_VALUE_PREDICTED_HIT_CLASS / 32] &
                      (1 << (SITDEV_VALUE_PREDICTED_HIT_CLASS % 32)))) {
-                    gbSitDevPredictionVoiced = 1;
+                    gbSitDevPredictionResponded = 1;
                     gbSitDevPredictionPending = 1;
                 }
                 SitDev_InvokeMultipleActions(s, s->source.s.nFileIndex, gpSitDevData->aEvents[j].nPlayer,

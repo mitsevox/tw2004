@@ -281,8 +281,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         nValue = SurfaceType_IsValid(nSurface) ? gSurfaceTypes[pBall->nSurface].nClass : -1;
         modifyFinalLie(&nValue, pBall->nSurface, pBall, pPlayer);
         _SetStateVecAndCondition(pValues, 22, nValue, pSetBits);
-        _SetStateVecAndCondition(pValues, 87, gbSitDevPredictionVoiced && gSitDevPredictedHitClass != nValue,
-                                 pSetBits);
+        _SetStateVecAndCondition(pValues, 87,
+                                 gbSitDevPredictionResponded && gSitDevPredictedHitClass != nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 25, (s32)(36.0f * pBall->fClosest), pSetBits);
         _SetStateVecAndCondition(pValues, 26, (s32)(36.0f * GameAnalysis_GetEstimatedDistanceToPin(nPlayer)),
                                  pSetBits);

@@ -15,7 +15,7 @@
                                     // of the list (sounds) or of its kind (responses) is drawn
 #define SITDEV_ENTRY_MASK  0x7FFF   // the entry without that mark
 
-// The situation events (SitDev_QueueEvent's nEvent, Situation.nEvent).
+// The situation events (SitDev_QueueEvent's situation, Situation.nEvent).
 enum SitDevEventType {
     SITDEV_EVENT_ANY = 0,                  // in Situation.nEvent: any event will do; never queued
     SITDEV_EVENT_BEGIN_HOLE = 1,
@@ -202,8 +202,10 @@ extern s32 gSitDevNumCommentaryZones;                                  // how ma
 
 // The look-ahead ball's commentary (SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE): a situation for it that
 // tests SITDEV_VALUE_PREDICTED_HIT_CLASS sets both flags as it runs; SitDev_InvokeMultipleActions clears
-// gbSitDevPredictionPending after the run, and gbSitDevPredictionVoiced too when nothing played.
-extern u8 gbSitDevPredictionVoiced;    // a line about where the look-ahead ball lands played
+// gbSitDevPredictionPending after the run, and gbSitDevPredictionResponded too when the last action
+// tried played nothing.
+extern u8 gbSitDevPredictionResponded; // the last such situation's actions played something (a line,
+                                       // a crowd reaction...); cleared at every shot set-up
 extern u32 gSitDevPredictedHitClass;   // the class of what the look-ahead ball hit at that event
 extern u8 gbSitDevPredictionPending;   // such a situation is running
 
