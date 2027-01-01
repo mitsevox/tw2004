@@ -509,9 +509,9 @@ static u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst) {
     return p;
 }
 
-// A command of the display list: three s16s make a texture matrix (fn_80076D68), loaded as
-// texture matrix 0x39 (the first two: 0 for none, else 0.5 + 10000 / n; the third: a scale,
-// made positive, and its inverse).
+// A command of the display list: three s16s give a texture animation (TexAnim_FindOrAdd), whose
+// matrix is loaded as GX_TEXMTX9 (the first two, its speeds: 0 for none, else 0.5 + 10000 / n; the
+// third: its steps, made positive, and their inverse, which keeps the sign).
 static u16* fn_80074BE0(u16* p, u16* pEnd) {
     f32 fU;
     f32 fV;
@@ -534,7 +534,7 @@ static u16* fn_80074BE0(u16* p, u16* pEnd) {
     if (fScale < 0.0f) {
         fScale *= -1.0f;
     }
-    GXLoadTexMtxIndx(fn_80076D68(fU, fV, fScale, fInv), 0x39, 1);
+    GXLoadTexMtxIndx(TexAnim_FindOrAdd(fU, fV, fScale, fInv), GX_TEXMTX9, GX_MTX2x4);
     return pNext;
 }
 
@@ -625,7 +625,7 @@ void ShaderData_BuildDisplayList(SD_SContainerData_OBFData* pArrays, int eType, 
     }
     if (eType == SD_TYPE_PRELIT_UV_ANIMATION || eType == SD_TYPE_PRELIT_RGBA_UV_ANIMATION) {
         GXSetTexCoordGen2(0, 1, 4, 0x39, 0, 0x7D);
-        fn_80076BF0();
+        TexAnim_SetMatrixArray();
         bArrays = 1;
         bTexMtx = 1;
     } else if (eType != SD_TYPE_SHADOW_MASK) {
