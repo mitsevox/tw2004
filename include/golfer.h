@@ -561,8 +561,10 @@ typedef enum ExitMode {
     EXITMODE_PLAY_NOW = 3       // from a round into a Play Now challenge; no code sets it
 } ExitMode;
 
-// Session.uFlags bits.
-#define SESSION_DEMO_SETUP  0x4000  // the demo set-up; no code sets it
+// Session.uFlags bits. SESSION_DEMO_SETUP is the E3 show demo: play stops after two minutes without a
+// button press (a demo round: after two minutes, or at any button), and a round that ran out of time is
+// followed by a demo round (DEMO_Start, with one CPU golfer).
+#define SESSION_DEMO_SETUP  0x4000  // no code sets it
 #define SESSION_DEMO_STAGED 0x8000  // with SESSION_DEMO_SETUP, a staged demo on one hole; no code sets it
 
 typedef struct Session {

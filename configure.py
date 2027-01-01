@@ -1022,7 +1022,7 @@ config.libs = [
             Object(Matching, "GoCamTuningVars.c"),
             Object(Matching, "GoShaderObject_Glows_Gc.c"),
             Object(Matching, "UFstPart.c"),
-            Object(Matching, "BootCourse.c"),
+            Object(Matching, "Demo.c"),
             Object(Matching, "SunFlr_Gc.c"),
             Object(Matching, "SunFlr.c"),
             Object(Matching, "GoGreenGrid.c"),

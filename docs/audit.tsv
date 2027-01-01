@@ -4,7 +4,6 @@ AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
-BootCourse.c	open		
 CaddieTips.c	open		
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
@@ -21,6 +20,7 @@ Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
 Common/TagFile/TagFile.c	open		
 CourseInfo.c	done	1e497408	claude-review
+Demo.c	done	d45e541a	claude-review
 DepthField.c	done	d474e65a	claude-review
 DiscCheck.c	open		
 DiscError.c	open		
