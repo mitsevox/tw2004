@@ -99,7 +99,7 @@ GoLighting.c	open
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
 GoRenderSurface.c	done	4906e192	claude-review
-GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	open		
+GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	done	ee24fa03	claude-review
 GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
 GoShaderObjectCommon_TexAnimManager_Gc.c	done	60d959bc	claude-review
