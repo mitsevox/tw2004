@@ -223,8 +223,9 @@ extern s32 gNumPlaceBallNodes;
 
 // A network: a set of linked nodes on the course, from the hole's 'Cnet' stream objects
 // (UNetwork.c). Most are closed outlines (out of bounds, free-drop areas, commentary zones, where
-// the ball may be placed); the AI's aim points and the grass come the same way. The nodes follow
-// the two halfwords, and some types put more data after the last node.
+// the ball may be placed); the AI's aim points and the grass come the same way. An animal's route
+// (DynObjAnimal.pRoute) is laid out as one too. The nodes follow the two halfwords, and some types
+// put more data after the last node.
 typedef struct TNetwork {
     s16  nExportType;           // 0x0  which system it is for (NetworkType)
     s16  nNumNodes;             // 0x2

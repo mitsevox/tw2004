@@ -85,18 +85,26 @@ typedef struct DynObjTurningDef {
 // animal's settings.
 typedef struct DynObjAnimalDef {
     DynObjDef base;             // 0x00
-    f32  fMaxSpeed;             // 0x1C  -> DynObjAnimal.fMaxSpeed (and twice it fAcceleration)
-    f32  aMotionSettings[5];    // 0x20  -> DynObjAnimal.aMotionSettings
+    f32  fMaxSpeed;             // 0x1C  yards a second -> DynObjAnimal.fMaxSpeed (and twice it
+                                //       fAcceleration)
+    f32  fStandingPoseRate;     // 0x20  } -> DynObjAnimal's fields of these names
+    f32  fMovingPoseRate;       // 0x24  }
+    f32  fMinMoveInterval;      // 0x28  }
+    f32  fMoveIntervalRange;    // 0x2C  }
+    f32  fMoveDuration;         // 0x30  }
     f32  fRouteStart;           // 0x34  -> DynObjAnimal.fRoutePosition
-    f32  fHeightOffset;         // 0x38  -> DynObjAnimal.fHeightOffset
-    f32  aAngles[3];            // 0x3C  its rotation, in degrees (given to mat44flt_EulerAngles as 0x40,
-                                //       0x3C, 0x44)
+    f32  fHeightOffset;         // 0x38  -> DynObjAnimal.fHeightOffset, or ANIMAL_NO_HEIGHT_OFFSET
+    f32  aAngles[3];            // 0x3C  its pitch, yaw and roll, in degrees
 } DynObjAnimalDef;
+
+// DynObjAnimalDef.fHeightOffset: the animal stands at the height of its position or route and never
+// follows the ground.
+#define ANIMAL_NO_HEIGHT_OFFSET -999.0f
 
 // The stream object an object's model comes from (a view of TStreamData: its +4 is the model).
 typedef struct DynObjModelRef {
-    u8*  pData;                 // 0x00  TStreamData.pData; an animal's route follows a 12-byte
-                                //       header in it (ActAnimal_Init)
+    u8*  pData;                 // 0x00  TStreamData.pData; an animal's route (a TNetwork) follows
+                                //       a 12-byte header in it (ActAnimal_Init)
     struct UObjModel* pModel;   // 0x04  TStreamData.uHandlerData: goes to Object_Init
 } DynObjModelRef;
 
@@ -176,12 +184,13 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F0_ANIMATED   0x01 // it animates: a value goes to its shader each draw (a tree's
                                     // sway, a crowd's or an animal's pose blend)
 #define UOBJMESH_F0_POSES      0x02 // with UOBJMESH_F0_ANIMATED, by poses: a child mesh is drawn in
-                                    // its place (the crowd)
+                                    // its place (the crowd, an animal's ANIMAL_POSES_STAND_MOVE)
 #define UOBJMESH_F0_NO_FADE    0x40 // a course object that stays solid near the camera instead of
                                     // fading (GoTerrain.c Ter_BuildObjectDrawLists)
 // UObjMeshInfo.aFlags[2] of an object's mesh (a terrain patch's ground uses the byte otherwise).
-#define UOBJMESH_F2_POSE_KIND0 0x01 // } with UOBJMESH_F0_ANIMATED, the other two kinds of poses
-#define UOBJMESH_F2_POSE_KIND1 0x02 // }   (an animal's kinds 0 and 1): a child mesh is drawn too
+#define UOBJMESH_F2_POSE_KIND0 0x01 // } with UOBJMESH_F0_ANIMATED, the other two kinds of poses:
+#define UOBJMESH_F2_POSE_KIND1 0x02 // }   an animal's ANIMAL_POSES_SWING and ANIMAL_POSES_MOVE_CYCLE.
+                                    // }   A child mesh is drawn too
 #define UOBJMESH_F2_LIT        0x04 // lit by the light set (Object_Render)
 
 // A part of a mesh: a shader object drawn from a display list (ObjPart_Draw), with its own array set.
@@ -408,61 +417,63 @@ typedef struct DynObjTurning {
 } DynObjTurning;
 LAYOUT_ASSERT(DynObjTurning, 0x194);
 
-// A point of an animal's route (0x30 bytes).
-typedef struct AnimalNode {
-    f32  vPos[4];               // 0x00
-    s16  nNext;                 // 0x10  the point after it
-    u8   unk12[0x30 - 0x12];
-} AnimalNode;
-LAYOUT_ASSERT(AnimalNode, 0x30);
+// How an animal's pose is animated (DynObjAnimal.nPoseKind), from the UOBJMESH_F0_* and UOBJMESH_F2_*
+// flags of its model. A pose is a child mesh, drawn with a blend value (fPoseBlend).
+typedef enum AnimalPoseKind {
+    ANIMAL_POSES_SWING = 0,         // swings through poses 0 and 1 and back, moving or not
+    ANIMAL_POSES_MOVE_CYCLE = 1,    // as ANIMAL_POSES_STAND_MOVE, but a moving animal runs through poses
+                                    // ANIMAL_POSE_MOVING to ANIMAL_POSE_LAST_MOVING over and over
+    ANIMAL_POSES_STAND_MOVE = 2,    // one pose standing and one moving, each with its blend swinging
+    ANIMAL_POSES_BLEND_ONLY = 3,    // no child meshes: only the blend swings
+    ANIMAL_POSES_NONE = 4           // not animated, or no model
+} AnimalPoseKind;
 
-// An animal's route: points chained through nNext.
-typedef struct AnimalRoute {
-    u8   unk0[2];
-    s16  nNodes;                // 0x02
-    AnimalNode aNodes[1];       // 0x04  nNodes of them (as many as the data holds)
-} AnimalRoute;
+// DynObjAnimal.nPose and nTargetPose for ANIMAL_POSES_MOVE_CYCLE and ANIMAL_POSES_STAND_MOVE. Poses 1
+// and 2 lead from the standing one to the moving one and back.
+enum {
+    ANIMAL_POSE_STANDING = 0,
+    ANIMAL_POSE_MOVING = 3,
+    ANIMAL_POSE_LAST_MOVING = 7
+};
+
+struct TNetwork;
 
 // An animal (DYNOBJ_TYPE_ANIMAL, GoAnimalActors.c).
 typedef struct DynObjAnimal {
     DynObj base;                // 0x000
-    f32  fMaxSpeed;             // 0x16C  } its definition's, divided by the route's length
-                                //          (ActAnimal_ScaleSpeedsByRouteLength): routes a second
-    f32  fSpeed;                // 0x170
-    f32  fAcceleration;         // 0x174  } twice fMaxSpeed
-    f32  aMotionSettings[5];    // 0x178  [0] standing and [1] moving, how fast its pose changes; [2] plus up
-                                //        to [3], the seconds between moves; [4] the seconds a move lasts
+    f32  fMaxSpeed;             // 0x16C  } its definition's, divided by the route's length when it
+                                //        }   has one: routes a second
+    f32  fSpeed;                // 0x170  }
+    f32  fAcceleration;         // 0x174  } twice fMaxSpeed, a second
+    f32  fStandingPoseRate;     // 0x178  how many times a second its blend swings in the standing
+                                //        pose (ANIMAL_POSES_SWING and ANIMAL_POSES_BLEND_ONLY: always)
+    f32  fMovingPoseRate;       // 0x17C  and in the moving one, or for ANIMAL_POSES_MOVE_CYCLE how many
+                                //        times a second it runs through the moving poses
+    f32  fMinMoveInterval;      // 0x180  } the seconds from the start of one move to the next: the first
+    f32  fMoveIntervalRange;    // 0x184  }   plus a random share of the second
+    f32  fMoveDuration;         // 0x188  the seconds a move lasts
     f32  fNextMoveTime;         // 0x18C  seconds to the next move
     f32  fMoveTimeLeft;         // 0x190  seconds left of this move
     f32  fRoutePosition;        // 0x194  how far round its route it is, 0..1
-    f32  fHeightOffset;         // 0x198  a height it stands above its position or route (-999: 0)
-    f32  fSpinSpeed;            // 0x19C  radians a second; slows to 72 degrees a second
-    f32  fSpinAngle;            // 0x1A0  its yaw from the spin
-    s32  nPoseKind;             // 0x1A4  0..4, from its model's mesh bits (4: no model)
-    AnimalRoute* pRoute;        // 0x1A8  NULL: it stands at its definition's position
-    u32  nPose;                 // 0x1AC  } its pose, copied to its TObject's nMeshChild and fShaderParam
-    u32  nTargetPose;           // 0x1B0  }   before it is drawn; nTargetPose the pose it is heading for
-                                //          (ActAnimal_Update)
-    f32  fPoseBlend;            // 0x1B4  }
+    f32  fHeightOffset;         // 0x198  how high it stands above its position, route or the ground
+    f32  fSpinSpeed;            // 0x19C  radians a second, 0 when it isn't spinning: a ball that hits it
+                                //        sets it (Ball.c Physics_CheckAnimalHit)
+    f32  fSpinAngle;            // 0x1A0  which way it faces while it spins
+    s32  nPoseKind;             // 0x1A4  an AnimalPoseKind
+    struct TNetwork* pRoute;    // 0x1A8  its nodes in a ring, each one's first link the next; NULL: it
+                                //        stays at its definition's position
+    u32  nPose;                 // 0x1AC  the pose it is drawn in (-> TObject.nMeshChild)
+    u32  nTargetPose;           // 0x1B0  the pose it is heading for
+    f32  fPoseBlend;            // 0x1B4  0..1 (-> TObject.fShaderParam)
     u32  nPoseFrames;           // 0x1B8  frames counted for the pose's movement; back to 0 when the pose
                                 //        changes
     u8   bMoving;               // 0x1BC  set: it speeds up to fMaxSpeed; else it slows to a stop
-    u8   bFollowGround;         // 0x1BD  set when its route's first point with ground under it is
-                                //        less than 0.5 above the ground (and fHeightOffset was given)
+    u8   bFollowGround;         // 0x1BD  set when its route's first node with ground under it is
+                                //        less than half a yard above the ground (unless its definition
+                                //        has ANIMAL_NO_HEIGHT_OFFSET)
     u8   unk1BE[2];
 } DynObjAnimal;
 LAYOUT_ASSERT(DynObjAnimal, 0x1C0);
-
-// A change of an animal's pose (GoAnimalActors.c's gAnimalPoseSteps, 6 of them): in pose nFrom
-// heading for nTo, fPoseBlend moves to fTarget, then the animal takes pose nNext at fStart.
-typedef struct AnimalStep {
-    u32  nFrom;                 // 0x00
-    u32  nTo;                   // 0x04
-    u32  nNext;                 // 0x08
-    f32  fTarget;               // 0x0C
-    f32  fStart;                // 0x10
-} AnimalStep;
-extern AnimalStep gAnimalPoseSteps[6];
 
 // A pair that did not fit on its object (gKernelOverflowSlots).
 typedef struct DynObjSlot {
