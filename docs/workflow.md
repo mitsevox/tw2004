@@ -33,6 +33,7 @@ python tools/naming/callgraph.py <Unit> [--unnamed]   # a unit's functions, leav
 python tools/naming/name.py <batch.tsv> --check       # validate a batch of function names
 python tools/naming/name.py <batch.tsv>              # apply it and rebuild
 python tools/naming/rename.py <names.tsv>             # rename globals (symbols.txt and all uses)
+python tools/naming/fields.py list|uses|rename ...    # struct fields by type: find every use, rename
 python tools/naming/unnamed.py [files]                # what still has no name, per file
 ```
 
