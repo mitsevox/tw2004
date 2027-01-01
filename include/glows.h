@@ -215,32 +215,36 @@ LAYOUT_ASSERT(SF_SSunFlareMgr, 0x1BF4);
 extern SF_SSunFlareMgr  gSunFlareMgr;
 extern SF_SSunFlareMgr* gpSunFlareMgr;
 
-// Code800BA940.c's glows: two at each view's ball. Each grows from fStartSize to fMaxSize, fading
-// out past fFadeSize, and is drawn larger the further the camera is.
+// BallGlow.c: the glows round each view's ball in speed golf. Each grows from fStartSize to fMaxSize,
+// fading out past fFadeSize, and is drawn larger the further away the camera is.
+#define BALLGLOW_NUM_VIEWS 2
+#define BALLGLOW_NUM_GLOWS 2    // glows at each view's ball
+
 typedef struct BallGlow {
     f32  vPos[3];               // 0x00  the ball's position
-    f32  fScale;                // 0x0C  fDistScale times the camera's distance to the ball
+    f32  fScale;                // 0x0C  fDistanceScale times the camera's distance to the ball
 } BallGlow;
 
-typedef struct BallGlowState {
-    f32  aColour[2][4];         // 0x00  per view: red, green, blue (0..1); [3] not read here
-    f32  aSize[2][2];           // 0x20  per view, per glow
+typedef struct BG_sBallGlowMgr {
+    f32  vColor[BALLGLOW_NUM_VIEWS][4];     // 0x00  blue, green, red (0..1); [3] is set but not read
+    f32  aSizes[BALLGLOW_NUM_VIEWS][BALLGLOW_NUM_GLOWS];        // 0x20
     u8   unk30[0x38 - 0x30];
-    BallGlow aGlow[2][2];       // 0x38
-    u8   aRGBA[2][2][4];        // 0x78  aColour and the fade, as bytes
-    f32  fUnread1;              // 0x88  } 0.1, 0.2 and 0.1 from BallGlow_Init; not read
+    BallGlow aGlows[BALLGLOW_NUM_VIEWS][BALLGLOW_NUM_GLOWS];    // 0x38
+    u8   aColors[BALLGLOW_NUM_VIEWS][BALLGLOW_NUM_GLOWS][4];    // 0x78  vColor as bytes, and the alpha
+    f32  fUnread1;              // 0x88  } 0.1, 0.2 and 0.1 from BallGlow_Init
     f32  fUnread2;              // 0x8C  }
     f32  fUnread3;              // 0x90  }
     f32  fMaxSize;              // 0x94
     f32  fFadeSize;             // 0x98
-    f32  fGrowth;               // 0x9C  per frame
+    f32  fGrowth;               // 0x9C  added to a glow's size at each BallGlow_Update
     f32  fStartSize;            // 0xA0
-    f32  fDistScale;            // 0xA4
-} BallGlowState;
-LAYOUT_ASSERT(BallGlowState, 0xA8);
+    f32  fDistanceScale;        // 0xA4
+} BG_sBallGlowMgr;
+LAYOUT_ASSERT(BG_sBallGlowMgr, 0xA8);
 
-extern BallGlowState* gpBallGlowState;
-// Code800BA940.c: the glows around each view's ball in speed golf.
+extern BG_sBallGlowMgr  gBallGlowMgr;
+extern BG_sBallGlowMgr* gpBallGlowMgr;
+
 void BallGlow_Init(void);
 void BallGlow_Shutdown_Empty(void);
 void BallGlow_Update(int nPlayer);

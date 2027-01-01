@@ -160,7 +160,7 @@ files in [Characters](#characters).
 | SFXGlow.c | T05 | a list of glows that change size, fade and are freed; nothing adds one |
 | GoGreenGrid.c | EA | the grid drawn over the putting green |
 | shadow.c | EA | the golfer's shadow, drawn into a 256x256 texture with its own camera |
-| Code800BA940.c | ph | the glows around each view's ball |
+| BallGlow.c | T6 | the glows round each view's ball in speed golf |
 | GoBreakLine.c | EA | the putt's break line on the green |
 | LLDynTex.c | EA | textures rewritten while shown (golfer models, user logos), streamed in from the character file |
 | GoGrass.c | EA | the grass: its stream handler, parameters, a 256x256 grass texture drawn with its own camera |

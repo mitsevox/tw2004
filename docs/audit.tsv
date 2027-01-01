@@ -3,6 +3,7 @@ AnimStream.c	open
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
+BallGlow.c	open		
 BootCourse.c	open		
 CaddieTips.c	open		
 Calendar.c	done	2fad7246	claude-review
@@ -18,7 +19,6 @@ Code80090940.c	open
 Code800B1AA8.c	open		
 Code800B1D3C.c	open		
 Code800B7210.c	open		
-Code800BA940.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
