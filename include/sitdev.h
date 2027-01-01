@@ -77,8 +77,23 @@ typedef struct SitDev_EventQueueEntry {
 } SitDev_EventQueueEntry;
 LAYOUT_ASSERT(SitDev_EventQueueEntry, 0x8);
 
-// How many kinds of action and response there are.
-#define SITDEV_NUM_KINDS 14
+// What an action or a response does (Action.nKind, Response.nKind). One of each kind plays a frame.
+enum SitDevKind {
+    SITDEV_KIND_COMMENTARY = 1,            // a line of regular commentary
+    SITDEV_KIND_COMMENTARY_2 = 2,          // in Action.nKind: also commentary, counted apart from the first
+    SITDEV_KIND_GAMEBREAKER = 4,           // for a human player; argument 0: in flight, else scripted, with
+                                           // the argument as its reason
+    SITDEV_KIND_CROWD_REACTION = 7,        // while a GameBreaker holds commentary back, kept in case it fails
+    SITDEV_KIND_POST_GB_COMMENTARY = 10,   // a line kept to play when a GameBreaker comes off
+    SITDEV_KIND_ANNOUNCER_INTRO = 11,      // a line of the announcer introducing a player
+    SITDEV_KIND_EMOTION = 12,              // the golfer's reaction to the shot
+    SITDEV_KIND_PREDICTED_EMOTION = 13,    // the reaction expected while the ball is still moving
+    SITDEV_NUM_KINDS = 14
+};
+
+// The most actions a situation has, and the most entries an action's list has.
+#define SITDEV_MAX_ACTIONS 4
+#define SITDEV_MAX_LIST    50
 
 // How many events the queue holds in a frame.
 #define SITDEV_MAX_EVENTS 10
@@ -99,8 +114,8 @@ typedef struct SitDevData {
     u8    aKindsPlayed[SITDEV_NUM_KINDS];       // 0x0D8  per kind: one has played for this frame's
                                                 //        events
     u8    unkE6[2];
-    struct Response* pLastResponse;             // 0x0E8  the last line played
-                                                //        (SitDev_TriggerResponse kind 1)
+    struct Response* pLastResponse;             // 0x0E8  the last SITDEV_KIND_COMMENTARY response, even
+                                                //        if a GameBreaker held its line back
     SitDev_EventQueueEntry aEvents[SITDEV_MAX_EVENTS]; // 0x0EC  this frame's events, nEvents of them
     s32   nEvents;                              // 0x13C
 } SitDevData;
@@ -130,27 +145,25 @@ typedef struct Situation {
     u8         aOperators[8];   // 0x10  0 always true, 1 value == argument, 2 !=, 3 value >
                                 //       argument, 4 value < argument, 5 a bit in common
     u16        aArguments[8];   // 0x18
-    u16        aActions[4];     // 0x28  SitDevHeader.pActions entries to try
+    u16        aActions[SITDEV_MAX_ACTIONS];    // 0x28  SitDevHeader.pActions entries to try
                                 //       (SitDev_InvokeMultipleActions), to SITDEV_LIST_END
 } Situation;
 LAYOUT_ASSERT(Situation, 0x30);
 
 // An action: an entry of the scripts' second table (SitDevHeader.pActions): what a situation does.
 typedef struct Action {
-    u8         nKind;           // 0x00  its SitDevData.aKindsPlayed byte; kinds 1 and 2 are commentary
+    u8         nKind;           // 0x00  one of SitDevKind: an action with audio IDs plays only if none
+                                //       of its kind has this frame
     u8         nChance;         // 0x01  percent
     u8         unk2;
-    u8         bSound;          // 0x03  nonzero: play a sound from aList
-                                //       (SitDev_InvokeCommentaryBank), else run the responses it
-                                //       lists (SitDev_InvokeAction)
-    u16        aList[50];       // 0x04  drawn from without repeats; to SITDEV_LIST_END
+    u8         bHasAudioIDs;    // 0x03  aList holds commentary lines; else pResponses entries
+    u16        aList[SITDEV_MAX_LIST];  // 0x04  drawn from without repeats; to SITDEV_LIST_END
 } Action;
 LAYOUT_ASSERT(Action, 0x68);
 
 // A response: an entry of the scripts' third table (SitDevHeader.pResponses): one thing to do.
 typedef struct Response {
-    u8         nKind;           // 0x00  SitDev_TriggerResponse's switch; also its
-                                //       SitDevData.aKindsPlayed byte
+    u8         nKind;           // 0x00  one of SitDevKind
     u8         unk1;
     SitDevBits source;          // 0x02  source.s.nFileIndex: its script file
     u32        nArgument;       // 0x04  what to do it with: a commentary line, a crowd reaction,
@@ -214,7 +227,7 @@ u8   SitDev_ConditionsMatch(Situation* pEntry, SitDevData* pData, int nPlayer);
 void SitDev_SetupClubCondition(int nValue);
 u8   GM_IsPuttForWin(int nPlayer);
 // SitDevTrigger.c
-void SitDev_InvokeMultipleActions(Situation* pEntry, int nFile, int nPlayer, u8 nEvent);
+void SitDev_InvokeMultipleActions(Situation* s, int iFileIndex, int PlayerID, u8 situation);
 // SitDevMisc.c
 void SitDev_ClearCupBevelFlag(void);
 void SitDev_ClearEmotionStates(void);

@@ -82,7 +82,7 @@ void Emotion_SetAnimationType(int nPlayer, int nResult) {
     }
 }
 
-void fn_8006ACE0(int nPlayer, int nResult) {
+void Emotion_SetPredictedAnimationType(int nPlayer, int nResult) {
     gPlayerEmotions[nPlayer].nPredictedAnimationType = nResult;
 }
 

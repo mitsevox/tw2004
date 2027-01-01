@@ -1000,7 +1000,7 @@ void SW_vCloseSpinWindow(int nPlayer);
 f32  Vec4_LengthSqClamped(f32* pV);
 u8   Player_IsHoledNotState23(int nPlayer);
 u8   Team_IsAllCPU(int nTeam);
-u8   fn_8002E8B4(int nPlayer);
+u8   PLR_IsHumanPlayer(int nPlayer);
 u8   Bag_AddClub(int nPlayer, int nBit);
 u8   Bag_RemoveClub(int nPlayer, int nBit);
 u8   Bag_HasClub(int nPlayer, int nBit);

@@ -1025,7 +1025,7 @@ void GM_CheckForShotChanges(int nPlayer) {
 // Every frame after a holed ball (and a conceded one) until the turn ends. With uFlags bit 3 the
 // turn ends once the view has faded out (colour fade held, state 4). While a UI message is queued
 // nothing else happens. With no post-shot display holding the player: faded out ends the turn; not
-// fading starts a fade to half black. While one holds, a human (fn_8002E8B4) on one screen may take
+// fading starts a fade to half black. While one holds, a human (PLR_IsHumanPlayer) on one screen may take
 // a mulligan (button 25; not in a saved replay or with uFlags bit 3) or watch the replay (button
 // 24, when one was recorded, the mode allows it, the hole was not conceded and the UI flag
 // GUI_IsAwardUIAnimating reads is clear), and button 0 moves the display on (in split screen too); for a CPU,
@@ -1055,7 +1055,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
         CameraController_FadeOut(pView, gpCamTuning->fFadeTime, vOffset);
         return;
     }
-    if (fn_8002E8B4(nPlayer) && gSession.nSplitScreen == 0) {
+    if (PLR_IsHumanPlayer(nPlayer) && gSession.nSplitScreen == 0) {
         if (gSession.bReplay == 0
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x19, 0)) &&
             !(gPlayers[nPlayer].uFlags & 8)) {
@@ -1078,7 +1078,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             && !OnlineGolf_bIsOnlineGame()) {
             GUI_AdvancePostShotUI(nPlayer);
         }
-    } else if (fn_8002E8B4(nPlayer)) {
+    } else if (PLR_IsHumanPlayer(nPlayer)) {
         if (!OnlineGolf_bIsOnlineGame()
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0, 0))) {
             GUI_AdvancePostShotUI(nPlayer);

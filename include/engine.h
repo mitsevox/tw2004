@@ -1861,7 +1861,7 @@ void PlaceBall_SetupTarget(int nPlayer);
 
 int  fn_8006AA9C(int nPlayer);          // how the shot turned out (5: nothing to react to)
 void Emotion_SetAnimationType(int nPlayer, int nResult);
-void fn_8006ACE0(int nPlayer, int nResult);
+void Emotion_SetPredictedAnimationType(int nPlayer, int nResult);
 void fn_8006ACF8(int nPlayer, int a);
 void Emotion_UpdatePlayerEmotion(int nPlayer);
 void fn_8006B2C4(int nPlayer, u8 bBefore);   // the shot's outcome from the ball (bBefore: ballBefore)
@@ -1887,6 +1887,12 @@ void Gaud_InitCrowdReactionSound(int nMusic, int a);
 void Gaud_OnScoreCard(u8 a, u8 b);
 void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
 void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
+// What a new commentary line does when one is already playing (Gaud_StartComment's a).
+typedef enum TCommentPlayMode {
+    COMMENT_PLAY_NEXT = 0,      // plays when the other ends
+    COMMENT_PLAY_IF_IDLE = 1,   // is dropped, and so is any line waiting
+    COMMENT_PLAY_NOW = 2        // cuts the other off
+} TCommentPlayMode;
 void Gaud_StartComment(int nKind, int nMsg, int a);
 void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);
@@ -1894,7 +1900,7 @@ void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0
 void Gaud_SetCommentLevel(f32 f);                // } and 1 of options.aSoundLevels (FE_MessageTable.c)
 void Gaud_SetMusicLevel(f32 f);                // }
 void LLMath_CopyVec3(const f32* pSrc, f32* pDst); // GoShaderObject_Rain_Gc.c: copy three floats
-void Gaud_StartRegularComment(int nSound, int a);      // SitDevTrigger.c: Gaud_StartComment(0, nSound, a)
+void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 void BreakLine_Reset(int nView);
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bFlag);
