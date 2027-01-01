@@ -38,7 +38,7 @@ static void UIText_Draw(UIText* pText) {
     Vec4 vEnd;
     Vec4 vEndOut;
     char* szText;
-    FO_ETextFlags uFlags;
+    FO_FTextMode uFlags;
     f32 fInvH;
     f32 fX;
     f32 fY;
@@ -68,7 +68,7 @@ static void UIText_Draw(UIText* pText) {
     vPos.z = 1.0f;
     vPos.w = 1.0f;
     FO_vSetCurrentScaleFactor(t.fScaleX, t.fScaleY);
-    fn_80012B6C(m[2][2]);
+    FO_vSetCurrentSpacingScaleFactor(m[2][2]);
     UIText_SetFontAngle(-t.fAngle);
     UIText_SetFontAlignPoint(t.fPivotX / SCREEN_WIDTH, t.fPivotY / SCREEN_HEIGHT);
     if (t.fAngle > 0.0f) {
@@ -77,7 +77,7 @@ static void UIText_Draw(UIText* pText) {
     }
     LLMath_mat44fltMultiply(m, &vPos, &vOut);
     LLMath_mat44fltMultiply(m, &vPos, &vOut);
-    UFont_SetFont(pText->nFont);
+    FO_SetCurrentFont(pText->nFont);
     fW = 1.0f;
     fH = fW;
     fInvH = 1.0f / SCREEN_HEIGHT;
@@ -155,7 +155,7 @@ static void UIText_Draw(UIText* pText) {
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     FO_vSetCurrentColorRGB(aColor);
-    fn_80012CB4_SetWordWrapBox(fX, fY, fW, fH);
+    FO_SetWordWrapBox(fX, fY, fW, fH);
     if (pText->nFlags & 1) {
         uFlags |= FO_TEXT_CENTER_X;
     } else if (pText->nFlags & 2) {
@@ -163,7 +163,7 @@ static void UIText_Draw(UIText* pText) {
     }
     FO_vSetCurrentTextMode(uFlags);
     if (0.0f != aColor[3]) {
-        UFont_DrawString(szText, 0.0f, 0.0f);
+        FO_vAddStringToDisplayList(0.0f, 0.0f, szText);
         RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         RenderState_Flush();
     }
@@ -263,7 +263,7 @@ void UIText_SetFontDrawQueued(void) {
 // The text shadow's colour: pColor packed into the font settings' shadowColor.
 static void UIText_SetFontShadowColour(f32* pColor) {
     FO_spGetCurrentPacket()->nShadowColor = FO_COLOR_CUSTOM;
-    UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->shadowColor);
+    FO_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->shadowColor);
 }
 
 // How far the text shadow is moved: fX across, fY down.

@@ -864,9 +864,9 @@ void PlaceBall_MoveRight(int nPlayer) {
 
 // Draws sz centered on (fX, fY).
 static void Target_DrawCenteredText(char* sz, f32 fX, f32 fY) {
-    fX -= fn_80012C30(sz) / 2.0f;
+    fX -= FO_fGetStringSize(sz) / 2.0f;
     fY -= FO_fGetFontHeight() / 2.0f;
-    UFont_DrawString(sz, fX, fY);
+    FO_vAddStringToDisplayList(fX, fY, sz);
 }
 
 // The placement marker's colors (RGBA): the distances under it where the ball can go and where it
@@ -1208,7 +1208,7 @@ static asm void LLMath_Subtract(register const f32* src1, register const f32* sr
 // Text is drawn in one color from now on (pColor: RGBA).
 void FO_vSetCurrentColorRGB(f32* pColor) {
     FO_spGetCurrentPacket()->nColor = FO_COLOR_CUSTOM;
-    UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->color);
+    FO_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->color);
 }
 
 // The current font's line height, scaled as the text is drawn.

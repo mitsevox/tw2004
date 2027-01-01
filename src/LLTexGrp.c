@@ -1,71 +1,74 @@
-// LLTexGrp.c: the list of loaded texture banks. Each 'txf ' stream object becomes a bank in a free
-// slot of the list, and a texture is found by its name's hash in every bank of the list
-// (TG_iFindTextureGroupAndTexture).
+// LLTexGrp.c: the texture group manager, the list of loaded texture banks ("groups"). Each 'txf '
+// stream object becomes a bank in a free slot of the list, and a texture is found by its name's hash
+// in the banks of the list.
 
 #include "engine.h"
 
-static TexGrpList lbl_801A3458;
-static TexGrpList* lbl_80280DD8 = &lbl_801A3458;
+static TG_STextureGroupManager gTextureGroupManager;
+static TG_STextureGroupManager* gpTextureGroupManager = &gTextureGroupManager;
 
-static void fn_800106D8(int nSlot, int n);
-static void fn_80010754(u8 b);
-static int  fn_80010760(u32 uId, int nAfter);
+static void TG_vSetTextureGroupReferenceID(int iTextureGroupDesc_p, int iReferenceID_p);
+static void TG_vEnableAssocChkRefTableManagement(u8 boEnableAssocChkRefTableMgt_p);
+static int  TG_iFindAssocChkRefTableEntry(u32 uiAssocChkRef_p, int uiLastAssocChkRefTableEntry_p);
 
 // The last free slot, or -1 if the list is full.
-static int fn_8001013C(void) {
-    TexGrpSlot* aSlots;
-    int i;
+static int TG_iGetFreeTextureGroupDesc(void) {
+    TG_STextureGroupDesc* spTextureGroupDesc;
+    int iTextureGroupIndex;
 
-    aSlots = lbl_80280DD8->pSlots;
-    for (i = lbl_80280DD8->nNumSlots - 1; i >= 0; i--) {
-        if (aSlots[i].pBank == NULL) return i;
+    spTextureGroupDesc = gpTextureGroupManager->pSlots;
+    for (iTextureGroupIndex = gpTextureGroupManager->nNumSlots - 1; iTextureGroupIndex >= 0;
+         iTextureGroupIndex--) {
+        if (spTextureGroupDesc[iTextureGroupIndex].pBank == NULL) return iTextureGroupIndex;
     }
     return -1;
 }
 
-// The 'txf ' stream handler: loads the object's bank into the list (once for each record that
-// asks for it, when records are in use), then frees the object.
-static void fn_80010180(TStreamData* pObject) {
-    TexGrpRec* pRec;
-    int nC;
-    int nRec;
+// A 'txf ' object: its bank goes into the list, then the object is freed. The table of associated
+// check refs is never turned on. With it, an object whose check ref is TG_FIRST_ASSOC_CHK_REF or more
+// would load once for each table entry that has it, or not at all when none does.
+static void TG_vStreamCallback(TStreamData* xpStreamData_p) {
+    TG_SAssocChkRefTableEntry* pEntry;
+    int iVRAMOffset;
+    int iTableEntry;
     u8 bMore;
     u8 bSkip;
-    int nSlot;
+    int iTextureGroupDesc;
 
-    nRec = -1;
+    iTableEntry = -1;
     do {
         bMore = 0;
-        nC = 0;
+        iVRAMOffset = 0;
         bSkip = 0;
-        pRec = NULL;
-        if (lbl_80280DD8->bUseRecs && pObject->uId % 100000 >= 20000) {
-            nRec = fn_80010760(pObject->uId % 100000, nRec);
-            if (nRec != -1) {
+        pEntry = NULL;
+        if (gpTextureGroupManager->bUseAssocChkRefTable
+            && xpStreamData_p->uId % 100000 >= TG_FIRST_ASSOC_CHK_REF) {
+            iTableEntry = TG_iFindAssocChkRefTableEntry(xpStreamData_p->uId % 100000, iTableEntry);
+            if (iTableEntry != -1) {
                 bMore = 1;
-                pRec = &lbl_80280DD8->pRecs[nRec];
-                pRec->bUsed = 1;
-                nC = pRec->nVRAMOffset;
-                bSkip = pRec->bSkip;
+                pEntry = &gpTextureGroupManager->pAssocChkRefTable[iTableEntry];
+                pEntry->bUsed = 1;
+                iVRAMOffset = pEntry->nVRAMOffset;
+                bSkip = pEntry->bSkip;
             } else {
                 bSkip = 1;
             }
         }
         if (!bSkip) {
-            nSlot = TG_iAddTextureGroup(TX_spDownloadData(pObject, NULL, nC));
-            if (pRec != NULL) {
-                pRec->nSlot = nSlot;
-                fn_800106D8(nSlot, pRec->nReferenceID);
+            iTextureGroupDesc = TG_iAddTextureGroup(TX_spDownloadData(xpStreamData_p, NULL, iVRAMOffset));
+            if (pEntry != NULL) {
+                pEntry->nUnreadSlot = iTextureGroupDesc;
+                TG_vSetTextureGroupReferenceID(iTextureGroupDesc, pEntry->nReferenceID);
             }
         }
     } while (bMore);
-    Circular_MemFreeFunc(pObject);
+    Circular_MemFreeFunc(xpStreamData_p);
 }
 
 // Has the stream loader hand every 'txf ' object (a texture bank) to this file's handler, which
 // puts it in the bank list.
 void TG_vRegisterStreamClients(void) {
-    Stream_RegisterLoadChunkCallback('txf ', fn_80010180);
+    Stream_RegisterLoadChunkCallback('txf ', TG_vStreamCallback);
 }
 
 // Stops the stream loader handing 'txf ' objects to the bank list.
@@ -73,152 +76,169 @@ void TG_vUnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('txf ');
 }
 
-int TG_iFindTextureGroupAndTexture(u64 uHash, TexBank** ppBank, TexEntry** ppTex) {
-    int nTex;
-    TexGrpSlot* pSlot;
-    TexGrpSlot* aSlots;
-    int i;
+// Finds a texture by its name's hash, in the lowest slot whose bank has it (with reference IDs in
+// use, only among the slots with the current one). Returns the slot, or TX_NO_TEXTURE_INDEX with
+// both pointers NULL when no bank has it.
+int TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TexBank** sppTextureGroup_p,
+                                   TexEntry** sppTextureGroupTexture_p) {
+    int uiTextureIndex;
+    TG_STextureGroupDesc* spTextureGroupDesc;
+    int iTextureGroupIndex;
 
-    nTex = TX_NO_TEXTURE_INDEX;
-    i = 0;
-    aSlots = lbl_80280DD8->pSlots;
-    for (pSlot = aSlots; i < lbl_80280DD8->nNumSlots; pSlot++, i++) {
-        if (pSlot->pBank == NULL) continue;
-        if (lbl_80280DD8->bUseReferenceIDs && lbl_80280DD8->nCurrentReferenceID
-            != pSlot->nReferenceID) continue;
-        nTex = TX_uiFindTextureIndexFromID(pSlot->pBank, uHash);
-        if (nTex != TX_NO_TEXTURE_INDEX) break;
+    uiTextureIndex = TX_NO_TEXTURE_INDEX;
+    spTextureGroupDesc = gpTextureGroupManager->pSlots;
+    for (iTextureGroupIndex = 0; iTextureGroupIndex < gpTextureGroupManager->nNumSlots;
+         iTextureGroupIndex++) {
+        if (spTextureGroupDesc[iTextureGroupIndex].pBank == NULL) continue;
+        if (gpTextureGroupManager->bUseReferenceIDs && gpTextureGroupManager->nCurrentReferenceID
+            != spTextureGroupDesc[iTextureGroupIndex].nReferenceID) continue;
+        uiTextureIndex = TX_uiFindTextureIndexFromID(spTextureGroupDesc[iTextureGroupIndex].pBank,
+                                                     uiTextureID_p);
+        if (uiTextureIndex != TX_NO_TEXTURE_INDEX) break;
     }
-    if (nTex == TX_NO_TEXTURE_INDEX) {
-        *ppBank = NULL;
-        *ppTex = NULL;
+    if (uiTextureIndex == TX_NO_TEXTURE_INDEX) {
+        *sppTextureGroup_p = NULL;
+        *sppTextureGroupTexture_p = NULL;
         return TX_NO_TEXTURE_INDEX;
     }
-    *ppBank = aSlots[i].pBank;
-    *ppTex = TX_spGetTextureGroupTextureFromIndex(*ppBank, nTex);
-    return i;
+    *sppTextureGroup_p = spTextureGroupDesc[iTextureGroupIndex].pBank;
+    *sppTextureGroupTexture_p = TX_spGetTextureGroupTextureFromIndex(*sppTextureGroup_p, uiTextureIndex);
+    return iTextureGroupIndex;
 }
 
+// Makes the list, every slot empty.
 void TG_vInitModule(void) {
     int i;
+    const int MAX_TEX_GROUPS = 100;
 
-    lbl_80280DD8->nNumSlots = 100;
-    lbl_80280DD8->pSlots =
-        Circular_MemAllocFunc(lbl_80280DD8->nNumSlots * sizeof(TexGrpSlot), MEMTYPE_LOW, 16,
-                              "LLTexGrp.c", 859);
-    for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
-        lbl_80280DD8->pSlots[i].pBank = NULL;
-        lbl_80280DD8->pSlots[i].nReferenceID = -1;
-        lbl_80280DD8->pSlots[i].nClass = lbl_80280DD8->nCurrentClass;
+    gpTextureGroupManager->nNumSlots = MAX_TEX_GROUPS;
+    gpTextureGroupManager->pSlots =
+        Circular_MemAllocFunc(gpTextureGroupManager->nNumSlots * sizeof(TG_STextureGroupDesc),
+                              MEMTYPE_LOW, 16, "LLTexGrp.c", 859);
+    for (i = 0; i < gpTextureGroupManager->nNumSlots; i++) {
+        gpTextureGroupManager->pSlots[i].pBank = NULL;
+        gpTextureGroupManager->pSlots[i].nReferenceID = -1;
+        gpTextureGroupManager->pSlots[i].nClass = gpTextureGroupManager->nCurrentClass;
     }
-    lbl_80280DD8->nCurrentClass = TG_CLASS_DEFAULT;
-    lbl_80280DD8->nCurrentReferenceID = -1;
-    fn_800106B8(0);
-    fn_80010754(0);
-    lbl_80280DD8->nNumRecs = 0;
+    gpTextureGroupManager->nCurrentClass = TG_CLASS_DEFAULT;
+    gpTextureGroupManager->nCurrentReferenceID = -1;
+    TG_vEnableReferenceIDManagement(0);
+    TG_vEnableAssocChkRefTableManagement(0);
+    gpTextureGroupManager->nNumAssocChkRefTableEntries = 0;
 }
 
 // Frees every bank and the list itself.
 void TG_vCloseModule(void) {
     int i;
 
-    for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
-        if (lbl_80280DD8->pSlots[i].pBank != NULL) {
-            fn_80010028(lbl_80280DD8->pSlots[i].pBank);
-            lbl_80280DD8->pSlots[i].pBank = NULL;
+    for (i = 0; i < gpTextureGroupManager->nNumSlots; i++) {
+        if (gpTextureGroupManager->pSlots[i].pBank != NULL) {
+            TX_vFreeTextureGroup(gpTextureGroupManager->pSlots[i].pBank);
+            gpTextureGroupManager->pSlots[i].pBank = NULL;
         }
     }
-    Circular_MemFreeFunc(lbl_80280DD8->pSlots);
-    lbl_80280DD8->pSlots = NULL;
+    Circular_MemFreeFunc(gpTextureGroupManager->pSlots);
+    gpTextureGroupManager->pSlots = NULL;
 }
 
-void TG_vRemoveTextureGroupID(int nSlot) {
-    lbl_80280DD8->pSlots[nSlot].pBank = NULL;
+// Empties a slot; its bank is not freed.
+void TG_vRemoveTextureGroupID(int iTextureGroupDesc_p) {
+    gpTextureGroupManager->pSlots[iTextureGroupDesc_p].pBank = NULL;
 }
 
-void TG_vFreeTextureGroupID(int nSlot) {
-    fn_80010028(lbl_80280DD8->pSlots[nSlot].pBank);
-    lbl_80280DD8->pSlots[nSlot].pBank = NULL;
+// Frees a slot's bank and empties the slot.
+void TG_vFreeTextureGroupID(int iTextureGroupDesc_p) {
+    TX_vFreeTextureGroup(gpTextureGroupManager->pSlots[iTextureGroupDesc_p].pBank);
+    gpTextureGroupManager->pSlots[iTextureGroupDesc_p].pBank = NULL;
 }
 
 // Frees every bank.
 void TG_vFreeAllTextureGroups(void) {
     int i;
 
-    for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
-        if (lbl_80280DD8->pSlots[i].pBank != NULL) {
-            fn_80010028(lbl_80280DD8->pSlots[i].pBank);
-            lbl_80280DD8->pSlots[i].pBank = NULL;
+    for (i = 0; i < gpTextureGroupManager->nNumSlots; i++) {
+        if (gpTextureGroupManager->pSlots[i].pBank != NULL) {
+            TX_vFreeTextureGroup(gpTextureGroupManager->pSlots[i].pBank);
+            gpTextureGroupManager->pSlots[i].pBank = NULL;
         }
     }
 }
 
-// Frees the banks that came in while the list's nCurrentClass was eClass.
+// Frees the banks that came in while eClass was the current class.
 void TG_vFreeClassTextureGroups(TG_ETextureGroupClass eClass) {
     int i;
 
-    for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
-        if (lbl_80280DD8->pSlots[i].pBank != NULL && eClass == lbl_80280DD8->pSlots[i].nClass) {
-            fn_80010028(lbl_80280DD8->pSlots[i].pBank);
-            lbl_80280DD8->pSlots[i].pBank = NULL;
+    for (i = 0; i < gpTextureGroupManager->nNumSlots; i++) {
+        if (gpTextureGroupManager->pSlots[i].pBank != NULL
+            && eClass == gpTextureGroupManager->pSlots[i].nClass) {
+            TX_vFreeTextureGroup(gpTextureGroupManager->pSlots[i].pBank);
+            gpTextureGroupManager->pSlots[i].pBank = NULL;
         }
     }
 }
 
+// Sets the class given to each bank added from now on.
 void TG_vSetCurrentTextureGroupClass(TG_ETextureGroupClass eClass) {
-    lbl_80280DD8->nCurrentClass = eClass;
+    gpTextureGroupManager->nCurrentClass = eClass;
 }
 
-void fn_800106AC(int n) {
-    lbl_80280DD8->nCurrentReferenceID = n;
+// Sets the reference ID given to each bank added from now on, and the one that texture lookups keep
+// to while reference IDs are in use.
+void TG_vSetCurrentReferenceID(int iCurrentReferenceID_p) {
+    gpTextureGroupManager->nCurrentReferenceID = iCurrentReferenceID_p;
 }
 
-void fn_800106B8(u8 b) {
-    lbl_80280DD8->bUseReferenceIDs = b;
+// Whether texture lookups keep to the banks with the current reference ID.
+void TG_vEnableReferenceIDManagement(u8 boEnableReferenceIDMgt_p) {
+    gpTextureGroupManager->bUseReferenceIDs = boEnableReferenceIDMgt_p;
 }
 
-TexBank* TG_spGetTextureGroup(int nSlot) {
-    return lbl_80280DD8->pSlots[nSlot].pBank;
+TexBank* TG_spGetTextureGroup(int iTextureGroupDesc_p) {
+    return gpTextureGroupManager->pSlots[iTextureGroupDesc_p].pBank;
 }
 
-static void fn_800106D8(int nSlot, int n) {
-    lbl_80280DD8->pSlots[nSlot].nReferenceID = n;
+static void TG_vSetTextureGroupReferenceID(int iTextureGroupDesc_p, int iReferenceID_p) {
+    gpTextureGroupManager->pSlots[iTextureGroupDesc_p].nReferenceID = iReferenceID_p;
 }
 
 // Puts a bank in the last free slot; returns the slot.
-int TG_iAddTextureGroup(TexBank* pBank) {
-    int nSlot;
+int TG_iAddTextureGroup(TexBank* spTextureGroup_p) {
+    int iTextureGroupDesc;
 
-    nSlot = fn_8001013C();
-    lbl_80280DD8->pSlots[nSlot].pBank = pBank;
-    lbl_80280DD8->pSlots[nSlot].nReferenceID = lbl_80280DD8->nCurrentReferenceID;
-    lbl_80280DD8->pSlots[nSlot].nClass = lbl_80280DD8->nCurrentClass;
-    return nSlot;
+    iTextureGroupDesc = TG_iGetFreeTextureGroupDesc();
+    gpTextureGroupManager->pSlots[iTextureGroupDesc].pBank = spTextureGroup_p;
+    gpTextureGroupManager->pSlots[iTextureGroupDesc].nReferenceID =
+        gpTextureGroupManager->nCurrentReferenceID;
+    gpTextureGroupManager->pSlots[iTextureGroupDesc].nClass = gpTextureGroupManager->nCurrentClass;
+    return iTextureGroupDesc;
 }
 
-static void fn_80010754(u8 b) {
-    lbl_80280DD8->bUseRecs = b;
+static void TG_vEnableAssocChkRefTableManagement(u8 boEnableAssocChkRefTableMgt_p) {
+    gpTextureGroupManager->bUseAssocChkRefTable = boEnableAssocChkRefTableMgt_p;
 }
 
-// The first unused record after nAfter for the object id uId, or -1.
-static int fn_80010760(u32 uId, int nAfter) {
-    TexGrpRec* pRec;
-    int i;
+// The first unused table entry with this check ref after the one given (-1: from the start), or -1.
+static int TG_iFindAssocChkRefTableEntry(u32 uiAssocChkRef_p, int uiLastAssocChkRefTableEntry_p) {
+    TG_SAssocChkRefTableEntry* spAssocChkRefTableEntries;
+    int iTableEntry;
 
-    pRec = lbl_80280DD8->pRecs + nAfter + 1;
-    for (i = nAfter + 1; i < lbl_80280DD8->nNumRecs; i++) {
-        if (!pRec->bUsed && pRec->uId == uId) return i;
-        pRec++;
+    spAssocChkRefTableEntries = gpTextureGroupManager->pAssocChkRefTable + uiLastAssocChkRefTableEntry_p + 1;
+    for (iTableEntry = uiLastAssocChkRefTableEntry_p + 1;
+         iTableEntry < gpTextureGroupManager->nNumAssocChkRefTableEntries; iTableEntry++) {
+        if (!spAssocChkRefTableEntries->bUsed && spAssocChkRefTableEntries->uAssocChkRef == uiAssocChkRef_p) {
+            return iTableEntry;
+        }
+        spAssocChkRefTableEntries++;
     }
     return -1;
 }
 
-// Loads the texture bank in a stream object into a slot; returns the slot.
+// Makes a stream object's data into a texture bank and puts it in a slot; returns the slot.
 int TG_iAddTextureGroupFromStreamData(TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
                                       int iVRAMOffset_p) {
     return TG_iAddTextureGroup(TX_spDownloadData(xpStreamData_p, pTextureGroupSrc, iVRAMOffset_p));
 }
 
-TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* pBank, int nTex) {
-    return &pBank->pTextures[nTex];
+TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* spTextureGroup_p, int uiTextureIndex_p) {
+    return &spTextureGroup_p->pTextures[uiTextureIndex_p];
 }
