@@ -82,7 +82,7 @@ GoBreakLine.c	done	ed994340	claude-review
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
 GoCamera.c	done	af074ac7	claude-review
-GoComicCam.c	open		
+GoComicCam.c	done	e4ce60d0	claude-review
 GoDynObj.c	open		
 GoDynObjBase.c	done	a51c9c16	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
