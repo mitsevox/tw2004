@@ -175,7 +175,7 @@ typedef struct SwingData {
     struct { f32 vClubPos[4]; f32 vHandPos[4]; } prevClub[25];  // 0x050  (0x424) the club's last 25
                                                                 //        positions, newest first (the trail)
     s32  nNumInBlurQueue;       // 0x370  (0x744) trail points in use, up to 25
-    u8   bUIInit;               // 0x374  unused
+    u8   bUIInit;               // 0x374  cleared for a replay, never read
     u8   bDrawBoostUI;          // 0x375  (0x749) set by SW_vSetDisplayBoostUI
     u8   unk376[2];
     s32  nCalibrateX;           // 0x378  (0x74C) stick at the start of the swing
@@ -221,11 +221,8 @@ typedef struct SwingData {
     u8   unk625[3];
     f32  fTargetTurnAngle;      // 0x628
     f32  fCurrentTurnAngle;     // 0x62C
-    u8   tcsInitialized;        // 0x630  (0xA04) the swing has been set up (SW_vInitSwing); cleared as the
-                                //        swing state ends
-    u8   unk631[3];
 } SwingData;
-LAYOUT_ASSERT(SwingData, 0x634);
+LAYOUT_ASSERT(SwingData, 0x630);
 
 // Money by kind (0x40 bytes): how a payout was made up (Earnings.c fills it in), and a player's
 // totals (Player.money), which GM_Earnings_AwardMoney adds it to field by field.
@@ -256,7 +253,7 @@ typedef struct Player {
     s32  nIndex;                // 0x000
     s32  unk4;                  // 0x004
     GolferRecord golfer;        // 0x008
-    s8   attrMod[NUM_ATTRS];    // 0x148  modifiers on top of the record
+    s8   modStats[NUM_ATTRS];   // 0x148  modifiers on top of the record
     // The player's scores and round statistics.
     s32  nStrokes[18];          // 0x154  strokes taken per hole
     s32  nPutts[18];            // 0x19C  putts per hole (GM_PlayerAddStroke)
@@ -279,9 +276,7 @@ typedef struct Player {
                                 //        or fewer)
     s32  roundEventFlag;        // 0x308  this round: 0x1 drove the green of a par 4 or longer, 0x2 hit water
                                 //        (GM_RecordBonusShotStats)
-    u8   bHitObject;            // 0x30C  the shot hit a course object (event 36, Collision);
-                                //        the start of the block GameModeReplay restores from a
-                                //        replay
+    u8   bHitObject;            // 0x30C  the shot hit a course object (event 36, Collision)
     u8   bHitPin;               // 0x30D  the shot hit the flagstick (event 38, Collision)
     u8   hitWaterThisShot;      // 0x30E  the ball touched water on this shot (PsBallFx.c)
     u8   bBunkerThisShot;       // 0x30F  the ball touched a bunker (SURFCLASS_SAND_e, PsBallFx.c)
@@ -308,20 +303,27 @@ typedef struct Player {
                                 //        play
     u8   bPerfect;              // 0x3AC  no error / no forgiveness when set
     u8   unk3AD[3];
-    s32  nShotKind2;            // 0x3B0
+    s32  savedShotType;         // 0x3B0  nShotKind as last planned (Shot_Prepare) or changed by hand
+                                //        (NextShotType, for most changes); only replays copy it
     f32  vBall[4];              // 0x3B4
     f32  vPreShot[4];           // 0x3C4  where the ball lay before the shot
                                 //        (GM_BumpBallForObstructions drops it back here)
     SwingData swing;            // 0x3D4  the swing meter's state for this player
+    u8   tcsInitialized;        // 0xA04  the swing has been set up (SW_vInitSwing); cleared as the
+                                //        swing state ends
+    u8   unkA05[3];
     s32  nController;           // 0xA08  CONTROLLER_CPU for the AI
     s32  nView[2];              // 0xA0C  the views (ViewController_t) the player uses
     f32  vTarget[4];            // 0xA14
-    f32  vTargetCopy[4];        // 0xA24  copy of the planned target
-    f32  vTarget2[4];           // 0xA34  copy of the chosen aim point
+    f32  bouncePos[4];          // 0xA24  where the shot is planned to come down: vTarget as last
+                                //        set (fn_8002BDEC_SetTarget); drawn as the target marker
+    f32  originalTargetPos[4];  // 0xA34  the aim point as chosen; a CPU's is not moved when the
+                                //        shot is fitted to its club, and its misses are measured
+                                //        from it (ai_brain.c)
     f32  vTeePos[4];            // 0xA44  the player's tee on the current hole: the hole's tee of the
                                 //        player's tee set (GM_InitBallsToTee; speed golf's re-tees)
     f32  fDistance;             // 0xA54  to the target
-    f32  fDistance2;            // 0xA58
+    f32  bounceDistance;        // 0xA58  to bouncePos
     f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the D-pad
                                  //        is held (target.c)
     f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
@@ -912,6 +914,8 @@ extern u8           gNumPlayersSetUp;   // the players set up for the round (Gol
 
 // Player i by byte offset.
 #define PLAYER(i) ((Player*)((u8*)gPlayers + (i) * sizeof(Player)))
+// The size of a Player's fields from first up to next.
+#define PLAYER_SPAN_SIZE(first, next) ((u32)&((Player*)0)->next - (u32)&((Player*)0)->first)
 #define PLAYER_NONE 5       // nobody, where a player number is expected (gpGame->pfnGetHonors)
 
 extern Session      gSession;

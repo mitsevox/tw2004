@@ -114,8 +114,8 @@ void fn_8002BDEC_SetTarget(int nPlayer, f32* pTarget) {
             gPlayers[nPlayer].fDistance = fMax;
         }
     }
-    gPlayers[nPlayer].fDistance2 = gPlayers[nPlayer].fDistance;
-    LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTargetCopy);
+    gPlayers[nPlayer].bounceDistance = gPlayers[nPlayer].fDistance;
+    LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].bouncePos);
 }
 
 // Turn the aim by fDelta radians (wrapped to -pi..pi) and re-plan the target at the same distance.
@@ -160,7 +160,7 @@ void AI_DefaultTarget(int nPlayer) {
     p->vTarget[2]    = pCourse->pin[nPinSet].z;
     p->nShotShape = 0;
     fn_8002BDEC_SetTarget(nPlayer, pTarget);
-    LLMath_CopyVec(pTarget, p->vTarget2);
+    LLMath_CopyVec(pTarget, p->originalTargetPos);
 }
 
 // ---- targets ----------------------------------------------------------------------------------
@@ -332,7 +332,7 @@ void AI_ChooseTarget(int nPlayer) {
     p->vTarget[2]    = gAITargets[nBest].pDef->z;
     p->nShotShape = gAITargets[nBest].nType;
     fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
-    LLMath_CopyVec(p->vTarget, p->vTarget2);
+    LLMath_CopyVec(p->vTarget, p->originalTargetPos);
 }
 
 // Empty.

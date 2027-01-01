@@ -1120,7 +1120,7 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         Vec3Copy(gPlayers[ePlayerID].vBall, position);
         break;
     case CAMPOINT_AIM:
-        Vec3Copy(gPlayers[ePlayerID].vTarget2, position);
+        Vec3Copy(gPlayers[ePlayerID].originalTargetPos, position);
         break;
     case CAMPOINT_LANDING:
         Vec3Copy(settings->vLandingEstimate, position);

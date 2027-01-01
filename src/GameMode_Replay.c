@@ -7,9 +7,6 @@
 #include "game.h"
 #include "engine.h"
 
-// The size of a Player's fields from first up to next.
-#define PLAYER_SPAN_SIZE(first, next) ((u32)&((Player*)0)->next - (u32)&((Player*)0)->first)
-
 static void GameModeReplay_LoadHole(void);
 static void GameModeReplay_RestartHole(void);
 static void GameModeReplay_StartGamePreData(void);
@@ -94,26 +91,25 @@ static void GameModeReplay_SetupNextGolfer(void) {
     s16 saveRainIntensity;
 
     Mem_cpy(&gPlayers[0].golfer, &gReplayData.player.golfer, sizeof(gPlayers[0].golfer));
-    Mem_cpy(gPlayers[0].attrMod, gReplayData.player.attrMod, sizeof(gPlayers[0].attrMod));
+    Mem_cpy(gPlayers[0].modStats, gReplayData.player.modStats, sizeof(gPlayers[0].modStats));
     // The scores and the round's statistics.
     Mem_cpy(gPlayers[0].nStrokes, gReplayData.player.nStrokes, PLAYER_SPAN_SIZE(nStrokes, bHitObject));
-    // What the shot has hit, and the round's money.
+    // What the player has hit on this shot and hole, and the round's money.
     Mem_cpy(&gPlayers[0].bHitObject, &gReplayData.player.bHitObject, PLAYER_SPAN_SIZE(bHitObject, nClub));
     // The shot being set up.
-    Mem_cpy(&gPlayers[0].nClub, &gReplayData.player.nClub, PLAYER_SPAN_SIZE(nClub, nShotKind2));
-    Mem_cpy(&gPlayers[0].nShotKind2, &gReplayData.player.nShotKind2, sizeof(gPlayers[0].nShotKind2));
-    // The swing, but not whether it has been set up.
-    Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, PLAYER_SPAN_SIZE(swing, swing.tcsInitialized));
+    Mem_cpy(&gPlayers[0].nClub, &gReplayData.player.nClub, PLAYER_SPAN_SIZE(nClub, savedShotType));
+    Mem_cpy(&gPlayers[0].savedShotType, &gReplayData.player.savedShotType, sizeof(gPlayers[0].savedShotType));
+    Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, sizeof(gPlayers[0].swing));
     gPlayers[0].uFlags = gReplayData.player.uFlags;
     LLMath_CopyVec(gReplayData.player.vBall, gPlayers[0].vBall);
     LLMath_CopyVec(gReplayData.player.vPreShot, gPlayers[0].vPreShot);
     LLMath_CopyVec(gReplayData.player.vTarget, gPlayers[0].vTarget);
-    LLMath_CopyVec(gReplayData.player.vTargetCopy, gPlayers[0].vTargetCopy);
-    LLMath_CopyVec(gReplayData.player.vTarget2, gPlayers[0].vTarget2);
+    LLMath_CopyVec(gReplayData.player.bouncePos, gPlayers[0].bouncePos);
+    LLMath_CopyVec(gReplayData.player.originalTargetPos, gPlayers[0].originalTargetPos);
     LLMath_CopyVec(gReplayData.player.vTeePos, gPlayers[0].vTeePos);
     gPlayers[0].nStrokes[Game_CurHoleIndex()] = gReplayData.nStrokes;
     gPlayers[0].fDistance = gReplayData.player.fDistance;
-    gPlayers[0].fDistance2 = gReplayData.player.fDistance2;
+    gPlayers[0].bounceDistance = gReplayData.player.bounceDistance;
     Mem_cpy(&gPlayers[0].ball, &gReplayData.player.ball, sizeof(Ball));
     Physics_InitBall(&tempBall, gReplayData.player.ball.vPos, 0);
     gPlayers[0].ball.pCourse = tempBall.pCourse;
@@ -146,7 +142,8 @@ static void GameModeReplay_SetupNextGolfer(void) {
     GOLFERSTATE_Switch(GS_PRE_SHOT, 0);
 }
 
-// Brings back the saved rain, unless the saved weather option was clear.
+// Asks for rain as hard as the saved shot's the next time a hole loads, unless the saved weather option
+// was clear. A restart loads no hole, so the weather just goes on.
 static void GameModeReplay_RestoreWeather(void) {
     if (gReplayData.nWeather == WEATHER_OPTION_RANDOM ||
         gReplayData.nWeather == WEATHER_OPTION_CHANGING || gReplayData.nWeather == WEATHER_OPTION_RAIN) {
