@@ -1280,7 +1280,7 @@ void SKEL_UpdateAllSkinningMatrices(CharModel* pModel) {
 // Square root of a float: MSL's inline sqrtf (math.h), emitted here out of line: three Newton steps
 // from the reciprocal-root estimate; x itself when x <= 0.
 f32 Math_Sqrtf(f32 x) {
-    volatile f32 y;     // fake match: the result goes through the stack
+    volatile f32 y;
     f64 g;
 
     if (x > 0.0f) {
