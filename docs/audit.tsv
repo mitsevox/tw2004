@@ -227,7 +227,7 @@ hlaudsession.c	done	d962878a	claude-review
 hlaudtrack.c	open		
 hlaudtrackseq.c	open		
 hlaudtrackstm.c	open		
-hlaudvoice.c	open		
+hlaudvoice.c	done	01b1c806	claude-review
 hwsBurn.c	open		
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
 hwsOverride_Gc.c	done	8d9e66aa	claude-review

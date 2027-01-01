@@ -69,7 +69,7 @@ order	area	file	task	scope	state
 66	Audio	hlaudmic.c	pass	the whole file	done
 67	Audio	AudReverb.c	pass	the whole file	done
 68	Audio	hlaudmovie.c	pass	the whole file	done
-69	Audio	hlaudvoice.c	pass	the whole file	open
+69	Audio	hlaudvoice.c	pass	the whole file	done
 70	Audio	hlaudemitterpool.c	pass	the whole file	open
 71	Audio	hlaudemitter.c	pass	the whole file	done
 72	Audio	hlaudtrackseq.c	pass	the whole file	open
