@@ -168,7 +168,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
         gSession.bReplay = 0;
         Shot_Plan(nPlayer, 1);
     }
-    if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
+    if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         SkinPart_ChooseBodyPartVariantByName(gPlayers[nPlayer].pChar, "Glove", "GloveOff");
     } else {
         SkinPart_ChooseBodyPartVariantByName(gPlayers[nPlayer].pChar, "Glove", "GloveOn");
@@ -330,7 +330,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
             || !GolfCamera_IsThereACameraGoingToBeTimeTriggered(pV, nPlayer))) {
         if (bInHand) {
             if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_DROP_BALL) {
-                Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].vBall);
+                Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].Pos);
             } else {
                 Physics_InitBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPrev, nPlayer);
             }
@@ -481,8 +481,8 @@ static void STATEFUNC_SwingInit(int nPlayer) {
         CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
     }
     CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
-    Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
-    Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
+    Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].club);
+    Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
     STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
     STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
     SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
@@ -559,7 +559,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
 // or a putt uses AI_DefaultTarget, else AI_ChooseTarget) with the break line and HUD redone;
 // button 5 on a putt pushes the reverse-putt camera (state 7); else GM_CheckForShotChanges.
 static void STATEFUNC_SwingUpdate(int nPlayer) {
-    int   nClub = gPlayers[nPlayer].nClub;
+    int   nClub = gPlayers[nPlayer].club;
     u8    bSwung;
 
     if (GUI_IsCaddieTipWindowOpen()) return;
@@ -614,7 +614,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
         if (gpGame->bAllowShotReset != 0) {
             if (gpGame->pfnPickPrevTarget(nPlayer)) {
                 AI_DefaultTarget(nPlayer);
-            } else if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+            } else if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
                 AI_DefaultTarget(nPlayer);
             } else {
                 AI_ChooseTarget(nPlayer);
@@ -641,7 +641,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
         gpGame->pfnResetShot(nPlayer);
     } else {
         if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(5, 0)) &&
-            gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+            gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
             GOLFERSTATE_Push(GS_GREEN_REVERSE_PUTT, nPlayer);
         } else {
             GM_CheckForShotChanges(nPlayer);
@@ -762,7 +762,7 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
         }
         Gaud_SwingBallHit(nPlayer);
     }
-    if (gPlayers[nPlayer].nClub != CLUB_PUTTER_e) {
+    if (gPlayers[nPlayer].club != CLUB_PUTTER_e) {
         Gaud_UpdtSwing(nPlayer);
     }
 }
@@ -780,7 +780,7 @@ static void STATEFUNC_ReplaySwingExit(int nPlayer) {
 
 static void STATEFUNC_ZoomInit(int nPlayer) {
     int nView;
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         nView = gPlayers[nPlayer].nView[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_GREEN_ZOOM_TO_AIM,
                                        nPlayer, nView);
@@ -939,7 +939,7 @@ static void STATEFUNC_GreenExit(int nPlayer) {
 // kept in ballBefore as nobody's ball - the ghost that draws the preview. Everything the
 // player had (shot block, ball, controller) is put back afterwards.
 static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
-    u8    shotSaved[PLAYER_SPAN_SIZE(nClub, savedShotType)];
+    u8    shotSaved[PLAYER_SPAN_SIZE(club, savedShotType)];
     Ball  ballSaved;
     Ball* pBall;
     u8*   pShot;
@@ -947,8 +947,8 @@ static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
 
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 5, nPlayer,
                                    gPlayers[nPlayer].nView[0]);
-    pShot =(u8*)&gPlayers[nPlayer].nClub;
-    Mem_cpy(shotSaved, pShot, PLAYER_SPAN_SIZE(nClub, savedShotType));
+    pShot =(u8*)&gPlayers[nPlayer].club;
+    Mem_cpy(shotSaved, pShot, PLAYER_SPAN_SIZE(club, savedShotType));
     Caddie_ApplyTip(nPlayer);
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&ballSaved, pBall, sizeof(Ball));
@@ -959,7 +959,7 @@ static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     Mem_cpy(&gPlayers[nPlayer].ballBefore, pBall, sizeof(Ball));
     gPlayers[nPlayer].ballBefore.nPlayer = -1;
     Mem_cpy(pBall, &ballSaved, sizeof(Ball));
-    Mem_cpy(pShot, shotSaved, PLAYER_SPAN_SIZE(nClub, savedShotType));
+    Mem_cpy(pShot, shotSaved, PLAYER_SPAN_SIZE(club, savedShotType));
     REPLAY_Save(nPlayer);
     GUI_ToggleUI(nPlayer, 0);
 }
@@ -1136,7 +1136,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
         if (gpGame->bAllowShotReset != 0) {
             if (gpGame->pfnPickPrevTarget(nPlayer)) {
                 AI_DefaultTarget(nPlayer);
-            } else if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+            } else if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
                 AI_DefaultTarget(nPlayer);
             } else {
                 AI_ChooseTarget(nPlayer);
@@ -1525,10 +1525,10 @@ static void STATEFUNC_FadeToTapInInit(int nPlayer) {
     fn_80062B60(nPlayer);
     CameraController_FadeOut(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 0.75f,
                              (f32*)&vOffset);
-    Vec3Copy(gPlayers[nPlayer].vBall, vSaved);
-    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].vBall);
+    Vec3Copy(gPlayers[nPlayer].Pos, vSaved);
+    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
     Shot_Plan(nPlayer, 0);
-    Vec3Copy(vSaved, gPlayers[nPlayer].vBall);
+    Vec3Copy(vSaved, gPlayers[nPlayer].Pos);
     gPlayers[nPlayer].bPlanReady = 0;
     gPlayers[nPlayer].bRehearsalDone = 0;
 }
@@ -1545,10 +1545,10 @@ static void STATEFUNC_FadeToTapInUpdate(int nPlayer) {
     if (gPlayers[nPlayer].bRehearsalDone == 0) {
         int  nController = gPlayers[nPlayer].nController;
         gPlayers[nPlayer].nController = CONTROLLER_CPU;
-        Vec3Copy(gPlayers[nPlayer].vBall, vSaved);
-        Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].vBall);
+        Vec3Copy(gPlayers[nPlayer].Pos, vSaved);
+        Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
         gPlayers[nPlayer].bRehearsalDone = AI_RehearseShot(nPlayer, NULL, 1, CPU_TOLERANCE);
-        Vec3Copy(vSaved, gPlayers[nPlayer].vBall);
+        Vec3Copy(vSaved, gPlayers[nPlayer].Pos);
         gPlayers[nPlayer].nController = nController;
     }
     if (CameraController_IsFadeDone(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]))) {
@@ -1576,8 +1576,8 @@ static void STATEFUNC_TapInInit(int nPlayer) {
     CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_TAP_IN);
     STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
     STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
-    Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
-    Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
+    Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].club);
+    Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     gPlayers[nPlayer].replayFlags |= REPLAYFLAG_TAP_IN;
     gPlayers[nPlayer].distanceToPin = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
@@ -1937,7 +1937,7 @@ static void STATEFUNC_MidHoleFlyByExit(int nPlayer) {
     GameEffects_Pause(0);
 }
 
-// State 22: placing the ball (a drop). vBall is put on the ground: the upper of the
+// State 22: placing the ball (a drop). Pos is put on the ground: the upper of the
 // two ground heights under it, unless there is none or it is more than 0.25 above the ball; then
 // the lower one (or the ball's own height if that is missing too). Then Shot_Plan with the HUD
 // told, the think timer cleared, camera 8, boost and spin reset.
@@ -1948,19 +1948,19 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
     TGD_TerrainInfo* pCourse;
 
     gSession.bReplay = 0;
-    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].vBall);
+    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
     pCourse = Ter_GetTGD();
     if (pCourse != NULL) {
         f32 fY;
-        Ter_GetEnclosingGroundHeight(pCourse, gPlayers[nPlayer].vBall, &fLow, &fHigh);
+        Ter_GetEnclosingGroundHeight(pCourse, gPlayers[nPlayer].Pos, &fLow, &fHigh);
         fY = fHigh;
-        if (TER_NO_GROUND == fHigh || fHigh > 0.25f + gPlayers[nPlayer].vBall[1]) {
+        if (TER_NO_GROUND == fHigh || fHigh > 0.25f + gPlayers[nPlayer].Pos[1]) {
             fY = fLow;
             if (TER_NO_GROUND == fLow) {
-                fY = gPlayers[nPlayer].vBall[1];
+                fY = gPlayers[nPlayer].Pos[1];
             }
         }
-        gPlayers[nPlayer].vBall[1] = fY;
+        gPlayers[nPlayer].Pos[1] = fY;
     }
     Shot_Plan(nPlayer, 1);
     gPlayers[nPlayer].fThinkTime = 0.0f;
@@ -1981,14 +1981,14 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
     DF_TurnOff(nPlayer);
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 8, nPlayer,
                                    gPlayers[nPlayer].nView[0]);
-    LLMath_CopyVec(gPlayers[nPlayer].vBall, fTmp);
+    LLMath_CopyVec(gPlayers[nPlayer].Pos, fTmp);
     PlaceBall_Set(nPlayer, fTmp);
     PlaceBall_SetupTarget(nPlayer);
     SW_vClearBoosts(nPlayer);
 }
 
 // State 22 every frame. Button 35 with the "ball can be placed" flag: the ball is dropped at the
-// placement point (the tee box gets Physics_InitBall too), vBall follows it, and it is state
+// placement point (the tee box gets Physics_InitBall too), Pos follows it, and it is state
 // 1 (pre-shot). Otherwise the cursor moves, buttons 26..29 fire events 0x16..0x19, and button 25
 // off the tee takes a mulligan (if allowed).
 static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
@@ -2001,7 +2001,7 @@ static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
                 if (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].nClass == SURFCLASS_TEE_e) {
                     Physics_InitBall(pBall, pBall->vPos, nPlayer);
                 }
-                LLMath_CopyVec(pBall->vPos, p->vBall);
+                LLMath_CopyVec(pBall->vPos, p->Pos);
                 GOLFERSTATE_Switch(GS_PRE_SHOT, nPlayer);
             }
         }

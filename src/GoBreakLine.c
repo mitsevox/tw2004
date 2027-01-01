@@ -88,18 +88,18 @@ void BreakLine_CloseAfterHole(void) {
 }
 
 // Steps view nView's line (BreakLine_Render) while the line is on (gbBreakLineOn) and its player, a
-// human, stands over a putt within 75 of the hole with the target (vTarget) within an inch of the
+// human, stands over a putt within 75 of the hole with the target (targetPos) within an inch of the
 // pin (distances in yards). A view's first call after the line is set up only clears
 // its abSkip.
 void BreakLine_Update(int nView) {
     int nPlayer = ViewController_GetActivePlayerNumber(nView);
     f32 fDist;
 
-    fDist = LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].vTarget);
+    fDist = LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].targetPos);
     fDist *= 36.0f;                     // yards to inches
     if (fDist <= 1.0f &&
-        gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.nState == 0 &&
-        gPlayers[nPlayer].fDistance < 75.0f && !Player_IsCPU(nPlayer) && gbBreakLineOn) {
+        gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.nState == 0 &&
+        gPlayers[nPlayer].targetDistance < 75.0f && !Player_IsCPU(nPlayer) && gbBreakLineOn) {
         if (!gpBreakLine->abSkip[nView]) {
             BreakLine_Render(nView);
             return;
@@ -129,7 +129,7 @@ static void BreakLine_Render(int nView) {
     int i;
 
     if (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
-        LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].vTarget);
+        LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].targetPos);
         RenderState_SetCameraMatrices();
         RenderState_SetBlendFactors(4, 5);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -263,7 +263,8 @@ void BreakLine_Reset(int nView) {
     int nTex = 0;
 
     pPlayer = fn_800C8C70_Read(nView);
-    if (pPlayer->nShotKind == SHOT_TYPE_PUTT_e && pPlayer->fDistance < 75.0f && pPlayer->fDistance > 0.0f) {
+    if (pPlayer->type == SHOT_TYPE_PUTT_e && pPlayer->targetDistance < 75.0f
+        && pPlayer->targetDistance > 0.0f) {
         gpBreakLine->bGrowing[nView] = 1;
         gpBreakLine->abSkip[nView] = 1;
         gpBreakLine->anVerts[nView] = 0;
@@ -272,7 +273,7 @@ void BreakLine_Reset(int nView) {
         LLMath_CopyVec(gpBreakLine->aBall[nView].vPos, gpBreakLine->aClosestPoints[nView]);
         gpBreakLine->fClosestDistanceSquared[nView] = 1000000.0f;
         gpBreakLine->bPassedCup[nView] = 0;
-        fPower = Physics_EstimatePuttPower(pPlayer->fDistance);
+        fPower = Physics_EstimatePuttPower(pPlayer->targetDistance);
         gpBreakLine->nTexturePoint[nView] = 0;
         for (i = 0; i < BREAKLINE_POINTS; i++) {
             gpBreakLine->aVert[nView][i * 2][0] = 0.0f;
@@ -300,8 +301,8 @@ void BreakLine_Reset(int nView) {
         }
         Physics_SetSimulating(1);
         gpBreakLine->aBall[nView].nState = 0;
-        Physics_ShotImpact(&gpBreakLine->aBall[nView], pPlayer->nClub, pPlayer->nShotKind, fPower,
-                    pPlayer->fAim, STANCE_NORMAL, pPlayer->clubDirection, pPlayer->strokeDirection);
+        Physics_ShotImpact(&gpBreakLine->aBall[nView], pPlayer->club, pPlayer->type, fPower,
+                    pPlayer->direction, STANCE_NORMAL, pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);
     }
 }
@@ -350,7 +351,7 @@ void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide) {
     LLMath_CopyVec(&pCourse->pin[nPin].x, vPin);
     LLMath_CopyVec(vPin, vHole);
     vHole[1] = 0.0f;
-    LLMath_CopyVec(gPlayers[nPlayer].vBall, vBall);
+    LLMath_CopyVec(gPlayers[nPlayer].Pos, vBall);
     vBall[1] = 0.0f;
     LLMath_CopyVec(vTip, vAim);
     vAim[1] = 0.0f;

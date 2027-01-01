@@ -453,7 +453,7 @@ void DynamicCam_DeInit(void) {
 //   take fGroundHeight. Without course data it is 0, or in the front end (game type 3) the shot's
 //   fMinHeight, the camera put there.
 // - The heights: fMinHeight and fMaxHeight (the latter by DynamicCam_fAdjustMaxHeightByHole); a
-//   swing camera's or one looking at the golfer are over the ball's spot (Player.vBall) instead,
+//   swing camera's or one looking at the golfer are over the ball's spot (Player.Pos) instead,
 //   and at least the tuning's fGroundClearance.
 // - Too low, the ball-flight cameras (CAMTRACK_BALL_LAG..CAMTRACK_BALL_TIGHT) rise by the tuning's
 //   fRiseStep a frame when they were too low already, never above the least height nor below
@@ -562,7 +562,7 @@ void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings
         fActualGroundHeight = Ter_GetLowestGroundHeight(pTerrainGameData, position);
     }
     if (DynamicCam_bIsSwingCamera(link) || CamScript_DoesScriptTrackGolfer(link)) {
-        heightDiff = gPlayers[ePlayerID].vBall[1] - fActualGroundHeight;
+        heightDiff = gPlayers[ePlayerID].Pos[1] - fActualGroundHeight;
         minHeight = link->fMinHeight + heightDiff;
         maxHeight = link->fMaxHeight + heightDiff;
         if (minHeight < gpCamTuning->fGroundClearance) {
@@ -1117,7 +1117,7 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         Vec3Copy(waistPos, position);
         break;
     case CAMPOINT_BALL_SPOT:
-        Vec3Copy(gPlayers[ePlayerID].vBall, position);
+        Vec3Copy(gPlayers[ePlayerID].Pos, position);
         break;
     case CAMPOINT_AIM:
         Vec3Copy(gPlayers[ePlayerID].originalTargetPos, position);
@@ -1276,7 +1276,7 @@ CameraSequence_t* DynamicCam_ChooseSequence(int ePlayerID, int startLie, int end
     if (pCourse == NULL) {
         return NULL;
     }
-    heightDiff = pCourse->pin[nPinSet].y - gPlayers[ePlayerID].vBall[1];
+    heightDiff = pCourse->pin[nPinSet].y - gPlayers[ePlayerID].Pos[1];
     for (i = 0; i < gpDynCam->nSequences; i++) {
         if (scriptsFound >= DYNAMICCAM_MAX_POSSIBLE) {
             break;
@@ -1366,7 +1366,7 @@ CameraSequence_t* DynamicCam_ChoosePreFlightSequence(int ePlayerID, int startLie
     if (pCourse == NULL) {
         return NULL;
     }
-    heightDiff = pCourse->pin[nPinSet].y - gPlayers[ePlayerID].vBall[1];
+    heightDiff = pCourse->pin[nPinSet].y - gPlayers[ePlayerID].Pos[1];
     if (state == CAMSTATE_SWING
         && Ter_CheckObjectAndHazardObstruction(gPlayers[ePlayerID].ball.vPos,
                                                gpCamTuning->fBallObstructionDist, 1, 0, 0.0f, 1,
@@ -1552,7 +1552,7 @@ static CameraLie_e DynamicCam_BallLieToCameraLie(Lie_t lie, int playerID) {
 // The sequence suits the player's club (its nClubType). The woods are the drivers and the 3, 5 and
 // 7 woods, the wedges the pitching wedge to the high lob wedge.
 static u8 DynamicCam_MatchSeqClub(CameraSequence_t* seq, int ePlayerID) {
-    Club_t club = gPlayers[ePlayerID].nClub;
+    Club_t club = gPlayers[ePlayerID].club;
 
     switch (seq->nClubType) {
     case CAMCLUB_ANY:
@@ -1602,9 +1602,9 @@ static u8 DynamicCam_MatchHeightDiff(CameraSequence_t* seq, int ePlayerID, f32 h
 }
 
 // The sequence suits the player's shot, by its nShotType (CameraShotType_e): the shot kind
-// (Player.nShotKind), or for the generic types allowGenericShotTypes and where the ball lies.
+// (Player.type), or for the generic types allowGenericShotTypes and where the ball lies.
 static u8 DynamicCam_MatchSeqShot(CameraSequence_t* seq, int ePlayerID, u8 allowGenericShotTypes) {
-    ShotType_t type = gPlayers[ePlayerID].nShotKind;
+    ShotType_t type = gPlayers[ePlayerID].type;
 
     switch (seq->nShotType) {
     case CAMSHOT_GENERIC:

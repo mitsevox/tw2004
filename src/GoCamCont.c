@@ -332,7 +332,7 @@ void CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind) {
 
 // The player's target is on screen, 0.1 in from the edges.
 u8 CameraController_TargetIsOnScreen(int nPlayer) {
-    return CameraController_PointIsOnScreen(nPlayer, gPlayers[nPlayer].vTarget, 0.1f);
+    return CameraController_PointIsOnScreen(nPlayer, gPlayers[nPlayer].targetPos, 0.1f);
 }
 
 // fake match: stands in for code the original compiled here and the linker stripped: the pool has
@@ -573,7 +573,7 @@ void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
     CamShot* pShot;
     int nAsked;
 
-    if (gPlayers[nPlayer].nClub == 25 && nKind != 0 && nKind != 8 && nKind != 5 && nKind != 11
+    if (gPlayers[nPlayer].club == 25 && nKind != 0 && nKind != 8 && nKind != 5 && nKind != 11
         && nKind != CAMEVENT_PRESHOT_TIMED) {
         return;
     }

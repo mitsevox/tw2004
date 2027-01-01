@@ -508,7 +508,7 @@ u8 Ter_CheckObjectAndHazardObstruction(f32* position, f32 obstructionDistance, u
 // around the ball are searched, 8 points a ring (only the first of them from SURFCLASS_WATER_e),
 // for a drop (a preferred one with bUsePreferredLies) on the ball's surface class, else a nearer
 // spot (see docs/game/ea-bugs.md). Returns 0 when the spot is where the shot started (x, z), or,
-// with bRevertToTee and the shot played from the tee (vBall at vTeePos), when it is within 50
+// with bRevertToTee and the shot played from the tee (Pos at vTeePos), when it is within 50
 // yards of the tee.
 u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee, f32* dropPosition) {
     f32 angle;
@@ -594,7 +594,7 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
     }
 done:
     if (pPlayer->ball.vStart[0] == dropPosition[0] && pPlayer->ball.vStart[2] == dropPosition[2]) return 0;
-    if (bRevertToTee && pPlayer->vTeePos[0] == pPlayer->vBall[0] && pPlayer->vTeePos[2] == pPlayer->vBall[2]
+    if (bRevertToTee && pPlayer->vTeePos[0] == pPlayer->Pos[0] && pPlayer->vTeePos[2] == pPlayer->Pos[2]
         && LLMath_SquareDistanceBetween3(dropPosition, pPlayer->vTeePos) < 2500.0f) {
         return 0;
     }

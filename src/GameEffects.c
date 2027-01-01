@@ -293,7 +293,7 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
             return;
         }
         nLie = gPlayers[nPlayer].ball.nLie;
-        fDist = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+        fDist = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
         fDist *= Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball);
         fDist *= SW_vGetShotPower(nPlayer);
         GameEffects_SetHalfTime(0, nPlayer);
@@ -392,11 +392,11 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
         GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].ballBefore.vPos, v);
         v[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(v));
-        if (gPlayers[nPlayer].nClub == 25) {
+        if (gPlayers[nPlayer].club == 25) {
             if (fDist < 1.0f) {
                 return;
             }
-        } else if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_DRIVE_e) {
+        } else if (gPlayers[nPlayer].type == SHOT_TYPE_DRIVE_e) {
             if (fDist < 10.0f) {
                 return;
             }
@@ -429,7 +429,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
             if (pShot != NULL && pView->script.pShot != pShot && pView->script.pNextShot != pShot &&
                 !CamScript_SkipLookBackCam(&pView->script, pShot, nPlayer)) {
                 if (nKind == 5 && CamScript_DoesScriptTrackGolfer(pShot)) {
-                    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e &&
+                    if (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e &&
                         CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION) {
                         CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_WATCH_BALL);
                         if (0.0f == fTime) {
@@ -524,7 +524,7 @@ static void GameEffects_RenderPredictedGB(void) {
     v[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(v));
     if (!Player_IsCPU(gGameEffects.nPlayer)) {
-        if (gPlayers[gGameEffects.nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+        if (gPlayers[gGameEffects.nPlayer].type == SHOT_TYPE_PUTT_e) {
             if (fDist < 2.0f && !gGameEffects.bClosing) {
                 GameEffects_SetHalfTime(1, gGameEffects.nPlayer);
             } else {
@@ -645,7 +645,7 @@ f32 GameEffects_DepthOfFieldChange(f32 fCurDof) {
 // (CameraScript_UpdateLandingEstimate asks): always for a putt, otherwise once the spin window is
 // done (GameEffects_SpinWindowDone).
 u8 GameEffects_SimulateBall(int nPlayer) {
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         return 1;
     }
     return gGameEffects.bSpinWindowDone;
@@ -677,9 +677,9 @@ void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate) {
     if (bOn) {
         if (!gGameEffects.bSlowMo) {
             if (fRate < 1.0f) {
-                EVENT_Trigger(nPlayer, 0x35, gPlayers[nPlayer].vBall, -1);
+                EVENT_Trigger(nPlayer, 0x35, gPlayers[nPlayer].Pos, -1);
             } else {
-                EVENT_Trigger(nPlayer, 0x37, gPlayers[nPlayer].vBall, -1);
+                EVENT_Trigger(nPlayer, 0x37, gPlayers[nPlayer].Pos, -1);
             }
             gGameEffects.bSlowMo = bOn;
         }
@@ -691,10 +691,10 @@ void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate) {
     if (gGameEffects.bSlowMo) {
         gGameEffects.bSlowMo = bOn;
         if (gGameEffects.fSlowMo < 1.0f) {
-            EVENT_Trigger(nPlayer, 0x36, gPlayers[nPlayer].vBall, -1);
+            EVENT_Trigger(nPlayer, 0x36, gPlayers[nPlayer].Pos, -1);
             return;
         }
-        EVENT_Trigger(nPlayer, 0x38, gPlayers[nPlayer].vBall, -1);
+        EVENT_Trigger(nPlayer, 0x38, gPlayers[nPlayer].Pos, -1);
     }
 }
 

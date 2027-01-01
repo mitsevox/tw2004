@@ -134,10 +134,10 @@ s8 GameModeSkillZoneBase_GetGreenIndexHit(int nPlayer) {
     return nBest;
 }
 
-// The target nearest the player's aim point (Player.vTarget), i.e. the one being played at. The
+// The target nearest the player's aim point (Player.targetPos), i.e. the one being played at. The
 // target HUD (GameEffects.c) and mode 14 use it.
 int GameModeSkillZoneBase_GetGreenTargetted(int nPlayer) {
-    f32* pTarget = gPlayers[nPlayer].vTarget;
+    f32* pTarget = gPlayers[nPlayer].targetPos;
     int i;
     int nBest = 0;
     f32 fBest = LLMath_DistanceBetween3(gSkillZoneCups[0], pTarget);

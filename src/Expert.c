@@ -88,10 +88,10 @@ void EXPERT_ClubUp(int nPlayer, s32* club, int howMany) {
 
     if (howMany == 0 || *club == CLUB_PUTTER_e || *club < howMany) return;
     tempClub = *club - howMany;
-    found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].nShotKind);
+    found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].type);
     while (tempClub > 0 && !found) {
         tempClub--;
-        found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].nShotKind);
+        found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].type);
     }
     if (found) {
         *club = tempClub;
@@ -105,10 +105,10 @@ void EXPERT_ClubDown(int nPlayer, s32* club, int howMany) {
 
     if (howMany == 0 || *club == CLUB_PUTTER_e || *club > CLUB_PUTTER_e - 1 - howMany) return;
     tempClub = *club + howMany;
-    found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].nShotKind);
+    found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].type);
     while (tempClub < CLUB_PUTTER_e - 1 && !found) {
         tempClub++;
-        found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].nShotKind);
+        found = EXPERT_ClubAvailable(nPlayer, tempClub, gPlayers[nPlayer].type);
     }
     if (found) {
         *club = tempClub;
@@ -137,8 +137,8 @@ int EXPERT_FindAnyClub(int nPlayer, int type) {
 
 // The aim angle from the ball to the target, -PI..PI: 0 is +z, positive turns left.
 f32 EXPERT_Aim(int nPlayer) {
-    f32 x = gPlayers[nPlayer].vTarget[0] - gPlayers[nPlayer].vBall[0];
-    f32 z = gPlayers[nPlayer].vTarget[2] - gPlayers[nPlayer].vBall[2];
+    f32 x = gPlayers[nPlayer].targetPos[0] - gPlayers[nPlayer].Pos[0];
+    f32 z = gPlayers[nPlayer].targetPos[2] - gPlayers[nPlayer].Pos[2];
     f32 angle = atan2(-x, z);
 
     if (angle > PI) {
@@ -337,14 +337,14 @@ int EXPERT_ChooseStance(int nPlayer) {
 f32 EXPERT_ChooseStrength(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
-    if (pPlayer->nShotKind == SHOT_TYPE_PUTT_e) {
-        return Physics_EstimatePuttPower(pPlayer->fDistance);
+    if (pPlayer->type == SHOT_TYPE_PUTT_e) {
+        return Physics_EstimatePuttPower(pPlayer->targetDistance);
     }
-    if (pPlayer->nShotKind == SHOT_TYPE_CHIP_e) {
-        return Physics_EstimateShotPower(pPlayer->fDistance, &pPlayer->ball, SHOT_TYPE_CHIP_e,
-                                         pPlayer->nClub);
+    if (pPlayer->type == SHOT_TYPE_CHIP_e) {
+        return Physics_EstimateShotPower(pPlayer->targetDistance, &pPlayer->ball, SHOT_TYPE_CHIP_e,
+                                         pPlayer->club);
     }
-    return pPlayer->fDistance / EXPERT_PlrClubDistance(nPlayer, pPlayer->nShotKind, pPlayer->nClub);
+    return pPlayer->targetDistance / EXPERT_PlrClubDistance(nPlayer, pPlayer->type, pPlayer->club);
 }
 
 // What the golfer's POWER multiplies the shot's power by: how far this player hits the club over how
@@ -353,10 +353,10 @@ f32 EXPERT_StrengthMultiplier(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
     f32 fClubDistance;
 
-    if (pPlayer->nShotKind == SHOT_TYPE_DRIVE_e || pPlayer->nShotKind == SHOT_TYPE_UNUSED2_e
-        || pPlayer->nShotKind == SHOT_TYPE_PUNCH_e || pPlayer->nShotKind == SHOT_TYPE_UNUSED1_e) {
-        fClubDistance = Physics_EstimateShotDistance100(pPlayer->nShotKind, pPlayer->nClub);
-        return EXPERT_PlrClubDistance(nPlayer, pPlayer->nShotKind, pPlayer->nClub) / fClubDistance;
+    if (pPlayer->type == SHOT_TYPE_DRIVE_e || pPlayer->type == SHOT_TYPE_UNUSED2_e
+        || pPlayer->type == SHOT_TYPE_PUNCH_e || pPlayer->type == SHOT_TYPE_UNUSED1_e) {
+        fClubDistance = Physics_EstimateShotDistance100(pPlayer->type, pPlayer->club);
+        return EXPERT_PlrClubDistance(nPlayer, pPlayer->type, pPlayer->club) / fClubDistance;
     }
     return 1.0f;
 }
@@ -432,40 +432,40 @@ void EXPERT_ResetTargetToTargetLocation(int nPlayer) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int nPinSet = Game_CurrentPinSet();
 
-    pPlayer->vTarget[0] = pCourse->pin[nPinSet].x;
-    pPlayer->vTarget[2] = pCourse->pin[nPinSet].z;
-    AICore_SetTarget(nPlayer, pPlayer->vTarget);
+    pPlayer->targetPos[0] = pCourse->pin[nPinSet].x;
+    pPlayer->targetPos[2] = pCourse->pin[nPinSet].z;
+    AICore_SetTarget(nPlayer, pPlayer->targetPos);
 }
 
 // Moves the target along the aim to the club's distance. A target out of reach always comes in to it;
 // a nearer one goes out to it only for a human, and not for the putter or a chip.
 void EXPERT_AdjustTargetForClub(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
-    f32 distance = EXPERT_PlrClubDistance(nPlayer, pPlayer->nShotKind, pPlayer->nClub);
+    f32 distance = EXPERT_PlrClubDistance(nPlayer, pPlayer->type, pPlayer->club);
     f32 sinp;
     f32 cosp;
     f32 fDX;
     f32 fDZ;
 
-    if (pPlayer->fDistance > distance) {
-        sinp = sinf(pPlayer->fAim);
-        cosp = cosf(pPlayer->fAim);
+    if (pPlayer->targetDistance > distance) {
+        sinp = sinf(pPlayer->direction);
+        cosp = cosf(pPlayer->direction);
         fDZ = distance * cosp;
         fDX = distance * -sinp;
-        pPlayer->vTarget[0] = pPlayer->vBall[0] + fDX;
-        pPlayer->vTarget[2] = pPlayer->vBall[2] + fDZ;
-        AICore_SetTarget(nPlayer, pPlayer->vTarget);
-    } else if (pPlayer->fDistance < distance) {
+        pPlayer->targetPos[0] = pPlayer->Pos[0] + fDX;
+        pPlayer->targetPos[2] = pPlayer->Pos[2] + fDZ;
+        AICore_SetTarget(nPlayer, pPlayer->targetPos);
+    } else if (pPlayer->targetDistance < distance) {
         if (Controller_IsCPU(pPlayer->nController)) return;
-        if (pPlayer->nClub == CLUB_PUTTER_e) return;
-        if (pPlayer->nShotKind == SHOT_TYPE_CHIP_e) return;
-        sinp = sinf(pPlayer->fAim);
-        cosp = cosf(pPlayer->fAim);
+        if (pPlayer->club == CLUB_PUTTER_e) return;
+        if (pPlayer->type == SHOT_TYPE_CHIP_e) return;
+        sinp = sinf(pPlayer->direction);
+        cosp = cosf(pPlayer->direction);
         fDZ = distance * cosp;
         fDX = distance * -sinp;
-        pPlayer->vTarget[0] = pPlayer->vBall[0] + fDX;
-        pPlayer->vTarget[2] = pPlayer->vBall[2] + fDZ;
-        AICore_SetTarget(nPlayer, pPlayer->vTarget);
+        pPlayer->targetPos[0] = pPlayer->Pos[0] + fDX;
+        pPlayer->targetPos[2] = pPlayer->Pos[2] + fDZ;
+        AICore_SetTarget(nPlayer, pPlayer->targetPos);
     }
 }
 
@@ -531,13 +531,13 @@ u8 EXPERT_Perfect(int nPlayer) {
         }
     }
     uRoll = Misc_RandFunc(RANDOM_GAME) % uOdds;
-    if (gPlayers[nPlayer].ball.nLie != LIE_GREEN_e && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e
+    if (gPlayers[nPlayer].ball.nLie != LIE_GREEN_e && gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e
         && !gSession.nSplitScreen) {
         Game_CurrentPinSet();
         Ter_GetTGD();
         if (GM_GetCurrentHolePar() == 3) {
             bLucky = 1;
-        } else if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PITCH_e) {
+        } else if (gPlayers[nPlayer].type == SHOT_TYPE_PITCH_e) {
             bLucky = 1;
         } else if ((gPlayers[nPlayer].ball.nLie == LIE_FAIRWAY_e
                     || gPlayers[nPlayer].ball.nLie == LIE_FAIRWAY_TIGHT_e)

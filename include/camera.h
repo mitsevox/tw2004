@@ -105,7 +105,7 @@ typedef enum CameraEvent_e {
 typedef enum CameraTracking_e {
     CAMPOINT_BALL = 0,          // the ball (DynamicCam_GetSmoothBallLocation; the look-at trails it in
                                 // flight, CameraScript_LagBallFlight)
-    CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.vBall)
+    CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.Pos)
     CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (bones 0x39 and 0x47)
     CAMPOINT_GOLFER_FEET_LAGGED = 3,    // look-at only: the same, trailed (CameraScript_LagTargetPoint)
     CAMPOINT_GOLFER_WAIST = 4,  // the golfer's waist (bone 1)
@@ -398,7 +398,7 @@ typedef enum CameraLie_e {
 } CameraLie_e;
 
 // The shots a camera sequence is for (CameraSequence_t.nShotType; DynamicCam_MatchSeqShot), by the
-// player's shot kind (Player.nShotKind, ShotType_t). The generic types fit only when the pick allows
+// player's shot kind (Player.type, ShotType_t). The generic types fit only when the pick allows
 // them (DynamicCam_ChooseSequence's allowGenericShotTypes). Type 9 fits no shot.
 typedef enum CameraShotType_e {
     CAMSHOT_GENERIC = 0,        // generic: any shot

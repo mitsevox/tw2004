@@ -684,14 +684,14 @@ static void GM_vPostShotUIStart(MsgArg* pArgs, MsgArg* pResult) {
     GUI_PostShotUIStart(pArgs[0].i);
 }
 
-// Message 13: player pArgs[0]'s club (Player.nClub).
+// Message 13: player pArgs[0]'s club (Player.club).
 static void GM_vGetPlayerClubIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nClub;
+    pResult->i = gPlayers[pArgs[0].i].club;
 }
 
-// Message 14: player pArgs[0]'s kind of shot (Player.nShotKind).
+// Message 14: player pArgs[0]'s kind of shot (Player.type).
 static void GM_vGetPlayerShotTypeIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nShotKind;
+    pResult->i = gPlayers[pArgs[0].i].type;
 }
 
 // Message 15: player pArgs[0]'s stance (Player.stance).
@@ -733,7 +733,7 @@ static f32 GameUICommands_StrippedFn(f32 x) {
 // Message 20: the wind's direction against player pArgs[0]'s aim, as a float 0..8 (eighths of a
 // turn).
 static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
-    f32 fAim = gPlayers[pArgs[0].i].fAim;
+    f32 fAim = gPlayers[pArgs[0].i].direction;
     f32 vWind[3];
     f32 fAngle;
 

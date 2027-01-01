@@ -552,7 +552,7 @@ static void PlayNow_ApplyChallengeSetup(void) {
         v[3] = 1.0f;
         Physics_InitBall(&gPlayers[0].ball, v, 0);
         Physics_DropBall(&gPlayers[0].ball, v);
-        LLMath_CopyVec(v, gPlayers[0].vBall);
+        LLMath_CopyVec(v, gPlayers[0].Pos);
     }
     if (gChallengeList[gCurChallenge].nClubBits) {
         gPlayers[0].golfer.uBagMask = 0x2000000;

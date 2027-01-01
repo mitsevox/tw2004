@@ -784,7 +784,7 @@ u32 GameAnalysis_GetInitialStartingLie(int nPlayer) {
     return gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].nClass;
 }
 
-// The ground under Player.vBall is not the green and the hole's strokes so far are three
+// The ground under Player.Pos is not the green and the hole's strokes so far are three
 // under par or better (bUnder: more than three); without bAnyLie, the ball must also be on the
 // green or in the cup and two under par (bUnder: more).
 u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
@@ -793,7 +793,7 @@ u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
     int nStrokes;
     int nLie;
 
-    pSurface = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, gPlayers[nPlayer].vBall);
+    pSurface = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, gPlayers[nPlayer].Pos);
     if (pSurface != NULL) {
         nPar = GM_GetCurrentHolePar();
         if (bAnyLie) {
@@ -979,7 +979,7 @@ int GameAnalysis_CountTotalPutts(int nPlayer) {
 // next quarter round, 1 the opposite quarter, 3 the last; 0 when the wind is 6 or less.
 int GameAnalysis_vGetPlayerWindDirection(int nPlayer) {
     f32 vWind[4];
-    f32 fAim = gPlayers[nPlayer].fAim;
+    f32 fAim = gPlayers[nPlayer].direction;
     f32 fAngle;
 
     if (Wind_GetPhysicsWindVelocity(vWind) > 6.0f) {
@@ -1026,7 +1026,7 @@ int GameAnalysis_GetSidehillLie(int nPlayer) {
     if (fLength > 1.01f || fLength < 0.99f) {
         return 0;
     }
-    fAim = gPlayers[nPlayer].fAim;
+    fAim = gPlayers[nPlayer].direction;
     fSin = sinf(fAim);
     fCos = cosf(fAim);
     Vec3Copy(vNormal, vTurned);

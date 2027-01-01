@@ -732,8 +732,8 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
         if (!bNoBall && gEarningsTable.aShotGoal[i].fMaxFinalPinDistance &&
             gEarningsTable.aShotGoal[i].fMaxFinalPinDistance
                     < GameAnalysis_GetCurrentDistanceToPin(nPlayer)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uShotKinds, gPlayers[nPlayer].nShotKind)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uClubs, gPlayers[nPlayer].nClub)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uShotKinds, gPlayers[nPlayer].type)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uClubs, gPlayers[nPlayer].club)) continue;
         if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 0)
             && !GameAnalysis_CurrentShotGIR(nPlayer, 1, bPreview)) continue;
         if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 1)
@@ -892,8 +892,8 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
                                       GameAnalysis_GetInitialStartingLie(nPlayer)))) continue;
         if (gEarningsTable.aPuttGoal[i].fMinInitialPinDistance
             > GameAnalysis_GetInitialDistanceToPin(nPlayer)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uShotKinds, gPlayers[nPlayer].nShotKind)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uClubs, gPlayers[nPlayer].nClub)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uShotKinds, gPlayers[nPlayer].type)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uClubs, gPlayers[nPlayer].club)) continue;
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 0)
             && !GameAnalysis_CurrentShotGIR(nPlayer, 1, 0)) continue;
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 1)
@@ -1778,8 +1778,8 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (bCountStroke) {
         gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
     }
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].vBall[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].vBall[2];
+    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
     if (pBall->pCourse == NULL) {
         if (bCountStroke) {
@@ -1835,10 +1835,10 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (bCountStroke) {
         gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
     }
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].vBall[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].vBall[2];
+    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
-    if (HighScoreRecords_CheckRecordGameSetting(2) && gPlayers[nPlayer].nClub == 25) {
+    if (HighScoreRecords_CheckRecordGameSetting(2) && gPlayers[nPlayer].club == 25) {
         nResult = HighScoreRecords_CheckRecord(2, (s32)(3.0f * fDist), a, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gPuttRecordResults[gNumRecordHits] = nResult;
@@ -2337,12 +2337,12 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     pBall = &gPlayers[nPlayer].ball;
     nPar = GM_GetCurrentHolePar();
     nClass = gSurfaceTypes[pBall->nStartSurface].nClass;
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].vBall[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].vBall[2];
+    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
     nLie = pBall->nLie;
     nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
-    pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, gPlayers[nPlayer].vBall);
+    pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, gPlayers[nPlayer].Pos);
     nProfile = gPlayers[nPlayer].nIndex;
     if ((nPar == 4 || nPar == 5) && nStrokes == 1 && nClass == SURFCLASS_TEE_e) {
         if (fDist > gPlayers[nPlayer].nLongestDrive) {
@@ -2371,7 +2371,7 @@ void GM_RecordIndividualShotStats(int nPlayer) {
         gpSaveData[nProfile].nDriveDistance += (s32)fDist;
         gpSaveData[nProfile].bChanged = 1;
     }
-    if (GM_CheckForBallInHole(nPlayer) && gPlayers[nPlayer].nClub == 25) {
+    if (GM_CheckForBallInHole(nPlayer) && gPlayers[nPlayer].club == 25) {
         nPutt = 3.0f * gPlayers[nPlayer].distanceToPin;
         if (nPutt > gPlayers[nPlayer].nLongestPutt) {
             gPlayers[nPlayer].nLongestPutt = nPutt;
@@ -2447,9 +2447,9 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
         if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
             f32* pPos = gPlayers[nPlayer].ball.vPos;
 
-            // How far the ball ended from vBall; the result is not used.
-            dx = pPos[0] - gPlayers[nPlayer].vBall[0];
-            dz = pPos[2] - gPlayers[nPlayer].vBall[2];
+            // How far the ball ended from Pos; the result is not used.
+            dx = pPos[0] - gPlayers[nPlayer].Pos[0];
+            dz = pPos[2] - gPlayers[nPlayer].Pos[2];
             Math_Sqrt(dx * dx + dz * dz);
             nProfile = gPlayers[nPlayer].nIndex;
             nPar = GM_GetCurrentHolePar();

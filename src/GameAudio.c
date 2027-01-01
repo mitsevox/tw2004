@@ -61,7 +61,7 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { 18, 18, 2 },
 };
 
-// Gaud_SwingBallHit: the swing sound per club (Player.nClub) and per lie (Ball.nLie).
+// Gaud_SwingBallHit: the swing sound per club (Player.club) and per lie (Ball.nLie).
 const u8 lbl_80183AD8[28] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 0, 0,
 };
@@ -751,7 +751,7 @@ void Gaud_InitHole(void) {
     vPos[2] = 0.0f;
     for (i = 0; i < nViews; i++, pPlayer++, pView++) {
         pView->nSwingEmitter = Aud_EmiAdd(1, -1, 0, 0, NULL);
-        Aud_EmiSet3DPos(pView->nSwingEmitter, pPlayer->vBall, NULL, 0);
+        Aud_EmiSet3DPos(pView->nSwingEmitter, pPlayer->Pos, NULL, 0);
         pView->nBallEmitter = Aud_EmiAdd(2, -1, 0, 0, NULL);
         Aud_EmiSet3DPos(pView->nBallEmitter, pPlayer->ball.vPos, NULL, 0);
         Aud_EmiSetTrackStatus(pView->nBallEmitter, 0, 1);
@@ -942,7 +942,7 @@ void Gaud_UpdtSwing(u8 nPlayer) {
                     fPitch = (fPitch <= lbl_80281448) ? fPitch : lbl_80281448;
                     fVolume = (fVolume <= lbl_80282044) ? lbl_80282044 : fVolume;
                     fVolume = (fVolume <= lbl_80281440) ? fVolume : lbl_80281440;
-                    if (pPlayer->nClub > 17) {
+                    if (pPlayer->club > 17) {
                         fVolume *= 0.35f;
                     }
                     if (pPlayer->swing.nState == 1) {
@@ -1055,7 +1055,7 @@ void Gaud_SwingBallHit(u8 nPlayer) {
         Aud_EmiSetTrackAttenuation(nIdSwing, 1, 1.0f);
     }
     Aud_EmiSet3DPos(nIdSwing, pPlayer->ball.vPos, NULL, 0);
-    Aud_EmiSetTrackVarRange(nIdSwing, 1, lbl_80183AD8[pPlayer->nClub]);
+    Aud_EmiSetTrackVarRange(nIdSwing, 1, lbl_80183AD8[pPlayer->club]);
     if ((nMode == GM_LongDrive_mode || nMode == GM_LongDriveRace_mode)
         && SW_vGetNonPowerAttributeAffectedShotPower(nPlayer) > 1.0f) {
         Aud_EmiSetTrackVariation(nIdSwing, 1, 5);

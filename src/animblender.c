@@ -711,7 +711,7 @@ void SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNode
                                   (cosf(5.0f * pPlayer->fIdleClock)
                                    + cosf(7.0f * pPlayer->fIdleClock / 3.0f)))) /
                              6.0f;
-    if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
+    if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         if (pChar->nGroup == IGSKA_TAP_IN) {
             fSmoothRand *= 0.033f;
         } else {

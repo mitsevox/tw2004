@@ -346,7 +346,7 @@ void fn_800A2FFC(int nPlayer, int bOn) {
     PsEmitter* pEmitter;
     int nView;
 
-    if (!bOn || gPlayers[nPlayer].nClub > 8) {
+    if (!bOn || gPlayers[nPlayer].club > 8) {
         return;
     }
     LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, vPos);
@@ -377,7 +377,7 @@ void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
             if (bFlight) {
                 pDef->fYaw = -atan2f(-gPlayers[nPlayer].ball.vVel[0], gPlayers[nPlayer].ball.vVel[2]);
             } else {
-                pDef->fYaw = -gPlayers[nPlayer].fAim;
+                pDef->fYaw = -gPlayers[nPlayer].direction;
             }
             pEmitter = fn_80099758(pDef);
             if (pEmitter != NULL) {
@@ -396,7 +396,7 @@ void fn_800A31E0(Ball* pBall, int nPlayer) {
     TGD_MaterialInfo* pSurface;
     int nLie;
 
-    if (gPlayers[nPlayer].nClub == 25) {
+    if (gPlayers[nPlayer].club == 25) {
         return;
     }
     vPos[0] = pBall->vPos[0];
@@ -414,9 +414,9 @@ void fn_800A31E0(Ball* pBall, int nPlayer) {
         (pSurface->nClass == SURFCLASS_TEE_e || pSurface->nClass == SURFCLASS_FAIRWAY_e
             || pSurface->nClass == SURFCLASS_ROUGH_e ||
          pSurface->nClass == SURFCLASS_THICK_ROUGH_e) &&
-        gPlayers[nPlayer].nClub > 8 &&
-        (gPlayers[nPlayer].nShotKind == SHOT_TYPE_DRIVE_e
-         || gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUNCH_e)) {
+        gPlayers[nPlayer].club > 8 &&
+        (gPlayers[nPlayer].type == SHOT_TYPE_DRIVE_e
+         || gPlayers[nPlayer].type == SHOT_TYPE_PUNCH_e)) {
         DynObj_ShotDivotHoleAdd(pBall->vPos, nPlayer);
         DynObj_DivotAdd(pBall->vPos, nPlayer);
     }

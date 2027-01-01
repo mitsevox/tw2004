@@ -349,7 +349,7 @@ void GM_BallHit(int nPlayer) {
 // (GM_Currently_PgaTourMode) the tour's scoreboard gets the new count.
 void GM_PlayerAddStroke(int nPlayer) {
     gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
-    if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
+    if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         gPlayers[nPlayer].nPutts[gpGame->nCurHole]++;
     }
     if (GM_Currently_PgaTourMode()) {
@@ -386,7 +386,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
             gPlayers[nPlayer].bPenaltyShot = 1;
             gPlayers[nPlayer].nOBCount++;
             gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
-            if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
+            if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
                 gPlayers[nPlayer].nPutts[gpGame->nCurHole]++;
             }
             if (GM_Currently_PgaTourMode()) {
@@ -440,21 +440,21 @@ static void GM_CheckBallForUIHints(int nPlayer) {
 }
 
 // With the mode's yardage display on (bShowYardage): post-shot message 1 with how far the ball
-// went, measured flat from where the player stood to address it (vBall).
+// went, measured flat from where the player stood to address it (Pos).
 static void GM_ShowYardage(int nPlayer) {
     if (gpGame->bShowYardage) {
         Player* p = &gPlayers[nPlayer];
         f32     dx;
         f32     dz;
-        dx = p->ball.vPos[0] - p->vBall[0];
-        dz = p->ball.vPos[2] - p->vBall[2];
+        dx = p->ball.vPos[0] - p->Pos[0];
+        dz = p->ball.vPos[2] - p->Pos[2];
         GUI_StartPostShotUI(1, nPlayer, Math_Sqrt(dx * dx + dz * dz));
     }
 }
 
 // With the mode's obstruction relief on (bBumpObstructions), a ball off the tee that rests against
 // an object or hazard (within 1.5, Ter_CheckObjectAndHazardObstruction) is dropped at a legal point
-// nearby, or else put back where it was before the shot (vPreShot) and, when vTeePos matches vBall in
+// nearby, or else put back where it was before the shot (vPreShot) and, when vTeePos matches Pos in
 // x and z, set up there again (Physics_InitBall).
 void GM_BumpBallForObstructions(int nPlayer) {
     int n;                      // fake match: a copy of nPlayer for the register order
@@ -472,8 +472,8 @@ void GM_BumpBallForObstructions(int nPlayer) {
                     return;
                 }
                 Physics_DropBall(pBall, gPlayers[nPlayer].vPreShot);
-                if (gPlayers[n].vTeePos[0] == gPlayers[n].vBall[0] &&
-                    gPlayers[n].vTeePos[2] == gPlayers[n].vBall[2]) {
+                if (gPlayers[n].vTeePos[0] == gPlayers[n].Pos[0] &&
+                    gPlayers[n].vTeePos[2] == gPlayers[n].Pos[2]) {
                     Physics_InitBall(pBall, gPlayers[nPlayer].vPreShot, n);
                 }
             }
@@ -628,7 +628,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
         return 0;
     }
     if (Game_GetCourse() == 0x12 && Game_GetCurHoleNum() == 10) {
-        GM_Vec4Sub(gPlayers[nPlayer].vBall, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, v);
+        GM_Vec4Sub(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, v);
         v[1] = 0.0f;
         if ((f32)Math_Sqrt(LLMath_LengthSquared3(v)) < 40.0f) {
             return 0;
@@ -640,7 +640,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
     if (gPlayers[nPlayer].ball.nLie == 0) {
         return 1;
     }
-    if (gPlayers[nPlayer].ball.nLie != 0 && gPlayers[nPlayer].nClub < 9) {
+    if (gPlayers[nPlayer].ball.nLie != 0 && gPlayers[nPlayer].club < 9) {
         return 0;
     }
     if (Ter_CheckObjectAndHazardObstruction(gPlayers[nPlayer].ball.vPos, gpCamTuning->fBallObstructionDist,
@@ -683,7 +683,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
         return 0;
     }
     if (Game_GetCourse() == 0x12 && Game_GetCurHoleNum() == 10) {
-        GM_Vec4Sub(gPlayers[nPlayer].vBall, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, vTee);
+        GM_Vec4Sub(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, vTee);
         vTee[1] = 0.0f;
         if ((f32)Math_Sqrt(LLMath_LengthSquared3(vTee)) < 40.0f) {
             return 0;
@@ -707,7 +707,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
             fHigh = fHighA;
             pSurf = pSurfA;
         } else {
-            if (fabsf(fHighA - gPlayers[nPlayer].vBall[1]) < fabsf(fHighB - gPlayers[nPlayer].vBall[1])) {
+            if (fabsf(fHighA - gPlayers[nPlayer].Pos[1]) < fabsf(fHighB - gPlayers[nPlayer].Pos[1])) {
                 fHigh = fHighA;
                 pSurf = pSurfA;
             } else {
@@ -715,10 +715,10 @@ int GM_ShowPostShotAnimation(int nPlayer) {
                 pSurf = pSurfB;
             }
         }
-        GM_Vec3Sub(vPos, gPlayers[nPlayer].vBall, vFlat);
+        GM_Vec3Sub(vPos, gPlayers[nPlayer].Pos, vFlat);
         vFlat[1] = 0.0f;
         fLen  = Math_Sqrt(LLMath_LengthSquared3(vFlat));
-        fRise = gPlayers[nPlayer].vBall[1] - fHigh;
+        fRise = gPlayers[nPlayer].Pos[1] - fHigh;
         if (0.0f != fLen) {
             fSlope = fRise / fLen;
         } else {
@@ -750,7 +750,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_REPLAYING) {
         return gPlayers[nPlayer].pChar->pReactionClip != NULL;
     }
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         switch (nResult) {
         case 0:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 80;
         case 1:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 100;
@@ -840,7 +840,7 @@ f32 GM_GetGolferDistanceToPin(int nPlayer) {
 // A ball that must be dropped (hitWaterThisShot), or one in bounds (Ter_PointInOOBNetwork) after a
 // shot with no penalty, is dropped at a legal point nearby when there is one. Otherwise (out of
 // bounds, or after a penalty) it goes back where it was before the shot (vPreShot) and, when
-// vTeePos matches vBall in x and z, is set up there again (Physics_InitBall).
+// vTeePos matches Pos in x and z, is set up there again (Physics_InitBall).
 void GM_ReplaceOOBBall(int nPlayer) {
     f32   v[4];
     f32*  pPre;
@@ -854,15 +854,15 @@ void GM_ReplaceOOBBall(int nPlayer) {
     pBall = &gPlayers[nPlayer].ball;
     pPre  = gPlayers[nPlayer].vPreShot;
     Physics_DropBall(pBall, pPre);
-    if (gPlayers[nPlayer].vTeePos[0] == gPlayers[nPlayer].vBall[0] &&
-        gPlayers[nPlayer].vTeePos[2] == gPlayers[nPlayer].vBall[2]) {
+    if (gPlayers[nPlayer].vTeePos[0] == gPlayers[nPlayer].Pos[0] &&
+        gPlayers[nPlayer].vTeePos[2] == gPlayers[nPlayer].Pos[2]) {
         Physics_InitBall(pBall, pPre, nPlayer);
     }
 }
 
 // A ball in a lateral water hazard (GameMode8 calls it when the penalty was water, surface class
 // 7): dropped at a legal point nearby when there is one, otherwise put back where it was before the
-// shot and, when vTeePos matches vBall in x and z, set up there again. GM_ReplaceOOBBall without its
+// shot and, when vTeePos matches Pos in x and z, set up there again. GM_ReplaceOOBBall without its
 // in-bounds test.
 void GM_ReplaceLateralHazardBall(int nPlayer) {
     f32   v[4];
@@ -875,8 +875,8 @@ void GM_ReplaceLateralHazardBall(int nPlayer) {
     pBall = &gPlayers[nPlayer].ball;
     pPre  = gPlayers[nPlayer].vPreShot;
     Physics_DropBall(pBall, pPre);
-    if (gPlayers[nPlayer].vTeePos[0] == gPlayers[nPlayer].vBall[0] &&
-        gPlayers[nPlayer].vTeePos[2] == gPlayers[nPlayer].vBall[2]) {
+    if (gPlayers[nPlayer].vTeePos[0] == gPlayers[nPlayer].Pos[0] &&
+        gPlayers[nPlayer].vTeePos[2] == gPlayers[nPlayer].Pos[2]) {
         Physics_InitBall(pBall, pPre, nPlayer);
     }
 }
@@ -919,7 +919,7 @@ void GM_GolferConcede_Hole(int nPlayer) {
     GOLFERSTATE_Switch(GS_CONCEDED, nPlayer);
 }
 
-// The player walks to the ball: its position (vBall) becomes the ball's, the pre-shot position
+// The player walks to the ball: its position (Pos) becomes the ball's, the pre-shot position
 // (vPreShot) is saved, and the height comes from the ground there: the upper surface unless there
 // is none or it is more than 0.25 above the ball, then the lower one, and when neither exists the
 // height is kept.
@@ -928,19 +928,19 @@ void GM_MovePlayerToBall(int nPlayer) {
     f32         fHigh;
     TGD_TerrainInfo* pCourse;
     f32         f;
-    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].vBall);
+    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
     LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].vPreShot);
     pCourse = Ter_GetTGD();
     if (pCourse) {
-        Ter_GetEnclosingGroundHeight(pCourse, gPlayers[nPlayer].vBall, &fLow, &fHigh);
+        Ter_GetEnclosingGroundHeight(pCourse, gPlayers[nPlayer].Pos, &fLow, &fHigh);
         f = fHigh;
-        if (-65536.125f == f || f > 0.25f + gPlayers[nPlayer].vBall[1]) {
+        if (-65536.125f == f || f > 0.25f + gPlayers[nPlayer].Pos[1]) {
             f = fLow;
             if (-65536.125f == fLow) {
-                f = gPlayers[nPlayer].vBall[1];
+                f = gPlayers[nPlayer].Pos[1];
             }
         }
-        gPlayers[nPlayer].vBall[1] = f;
+        gPlayers[nPlayer].Pos[1] = f;
     }
 }
 

@@ -8,7 +8,7 @@
 
 // Any shot but a putt in a wind over 6.
 static u8 CTIP_CheckGeneralWindTrigger(int nPlayer) {
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) return 0;
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) return 0;
     return Wind_GetPhysicsWindVelocity(NULL) > 6.0f;
 }
 
@@ -18,9 +18,9 @@ static u8 CTIP_CheckIntoWindTrigger(int nPlayer) {
     f32 diff;
     f32 windDir[4];
 
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) return 0;
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) return 0;
     if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f) {
-        plrAngle = gPlayers[nPlayer].fAim;
+        plrAngle = gPlayers[nPlayer].direction;
         Wind_GetPhysicsWindVelocity(windDir);
         diff = (f32)atan2(-windDir[0], windDir[2]) - plrAngle;
         while (diff < 0.0f) {
@@ -43,9 +43,9 @@ static u8 CTIP_CheckWithWindTrigger(int nPlayer) {
     f32 diff;
     f32 windDir[4];
 
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) return 0;
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) return 0;
     if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f) {
-        plrAngle = gPlayers[nPlayer].fAim;
+        plrAngle = gPlayers[nPlayer].direction;
         Wind_GetPhysicsWindVelocity(windDir);
         diff = (f32)atan2(-windDir[0], windDir[2]) - plrAngle;
         while (diff < 0.0f) {
@@ -95,14 +95,14 @@ static u8 CTIP_CheckSandLieTrigger(int nPlayer) {
 
 // The target is more than 17 feet below the ball.
 static u8 CTIP_CheckDownhillLieTrigger(int nPlayer) {
-    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]);
+    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].Pos[1]);
 
     return elevft < -17.0f;
 }
 
 // The target is more than 17 feet above the ball.
 static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
-    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].vBall[1]);
+    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].Pos[1]);
 
     return elevft > 17.0f;
 }
@@ -137,7 +137,7 @@ static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
 
 // The club hits this kind of shot farther than the pin is.
 static u8 CTIP_SpinnaShotTrigger(int nPlayer) {
-    f32 clubdistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+    f32 clubdistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
     f32 pindistance = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
 
     return clubdistance > pindistance;
@@ -162,9 +162,9 @@ static u8 CTIP_CheckDisabledTrigger(int nPlayer) {
 
 // The target is 25 to 33 yards away and within 3 feet of the ball's height.
 static u8 CTIP_FlopShotTrigger(int nPlayer) {
-    f32 targetHeight = 3.0f * (gPlayers[nPlayer].vTarget[1] - gPlayers[nPlayer].vBall[1]);
+    f32 targetHeight = 3.0f * (gPlayers[nPlayer].targetPos[1] - gPlayers[nPlayer].Pos[1]);
 
-    if (gPlayers[nPlayer].fDistance >= 25.0f && gPlayers[nPlayer].fDistance <= 33.0f &&
+    if (gPlayers[nPlayer].targetDistance >= 25.0f && gPlayers[nPlayer].targetDistance <= 33.0f &&
         targetHeight >= -3.0f && targetHeight <= 3.0f) {
         return 1;
     }
@@ -191,7 +191,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     if (!gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {
         return;
     }
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         return;
     }
     userID = gPlayers[nPlayer].nIndex;

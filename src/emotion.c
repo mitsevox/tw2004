@@ -231,11 +231,11 @@ static void fn_8006B0B8(int nPlayer) {
         gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         return;
     }
-    fn_8006BE80(gPlayers[nPlayer].vBall, gPlayers[nPlayer].vTarget, vToTarget);
+    fn_8006BE80(gPlayers[nPlayer].Pos, gPlayers[nPlayer].targetPos, vToTarget);
     vToTarget[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(vToTarget));
     gPlayerEmotions[nPlayer].nEmotionType = 2;
-    switch (gPlayers[nPlayer].nShotKind) {
+    switch (gPlayers[nPlayer].type) {
     case SHOT_TYPE_PUTT_e:
         if (fDist > 20.0f) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 2;
@@ -440,8 +440,8 @@ static void fn_8006B87C(int nPlayer) {
     f32 fDot;
     int nLevel;
 
-    fn_8006BE80(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vBall, vAim);
-    fn_8006BE80(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].vBall, vShot);
+    fn_8006BE80(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].Pos, vAim);
+    fn_8006BE80(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos, vShot);
     vAim[1] = 0.0f;
     vShot[1] = 0.0f;
     if (0.0f != vAim[0] && 0.0f != vAim[2]) {

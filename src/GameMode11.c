@@ -347,19 +347,19 @@ static void Lessons_PlaceBall(void) {
     if (-1.0f == gLessons[n].vPos[0] && -1.0f == gLessons[n].vPos[1] &&
         -1.0f == gLessons[n].vPos[2]) {
         pCourse = Ter_GetTGD();
-        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[0]].x, gPlayers[0].vBall);
+        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[0]].x, gPlayers[0].Pos);
     } else {
         fHeight = CamScript_GuessBestPlayableHeight(gLessons[n].vPos, NULL);
         if (-65536.125f != fHeight) {
             gLessons[n].vPos[1] = fHeight;
         }
-        LLMath_CopyVec(gLessons[n].vPos, gPlayers[0].vBall);
+        LLMath_CopyVec(gLessons[n].vPos, gPlayers[0].Pos);
     }
-    LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].vPreShot);
-    LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].ball.vPos);
-    Physics_InitBall(&gPlayers[0].ball, gPlayers[0].vBall, 0);
+    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].vPreShot);
+    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].ball.vPos);
+    Physics_InitBall(&gPlayers[0].ball, gPlayers[0].Pos, 0);
     if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
-        Physics_DropBall(&gPlayers[0].ball, gPlayers[0].vBall);
+        Physics_DropBall(&gPlayers[0].ball, gPlayers[0].Pos);
     }
     gPlayers[0].modStats[0] = 0;
     gPlayers[0].modStats[8] = 0;
@@ -483,16 +483,16 @@ static void Lessons_StartTry(void) {
 // else the AI's choice) and the shot prepared, keeping the club and shot kind the lesson set; the
 // putt line, the golfer's aim and animation 5 are set up again. nPlayer is unused.
 static void Lessons_AfterReplan(int nPlayer) {
-    s32 nShotKind = gPlayers[0].nShotKind;
-    s32 nClub = gPlayers[0].nClub;
+    s32 nShotKind = gPlayers[0].type;
+    s32 nClub = gPlayers[0].club;
     if (nShotKind == SHOT_TYPE_PUTT_e) {
         AI_DefaultTarget(0);
     } else {
         AI_ChooseTarget(0);
     }
     Shot_Prepare(0, 1);
-    gPlayers[0].nShotKind = nShotKind;
-    gPlayers[0].nClub = nClub;
+    gPlayers[0].type = nShotKind;
+    gPlayers[0].club = nClub;
     BreakLine_Reset(gPlayers[0].nView[0]);
     GR_ResetGreenGrid(gPlayers[0].nView[0]);
     Character_AlignShotWithTarget(0, 1, 1);

@@ -2467,10 +2467,10 @@ void Character_InitNewClubAndShotType(int nPlayer) {
     int nPrevShotKind = pChar->nShotKind;
     int nPrevClub;
 
-    Character_SelectGameShotType(pChar, pPlayer->nShotKind);
+    Character_SelectGameShotType(pChar, pPlayer->type);
     nPrevClub = pChar->nClub;
-    Character_SelectGameClub(pChar, pPlayer->nClub);
-    if (nPrevClub != pPlayer->nClub || nPrevShotKind != pPlayer->nShotKind) {
+    Character_SelectGameClub(pChar, pPlayer->club);
+    if (nPrevClub != pPlayer->club || nPrevShotKind != pPlayer->type) {
         pChar->nTargetState = CHARANIM_NONE;
         pChar->uCharFlags |= CHARACTER_CLUB_CHANGED;
         CharacterState_SetSKAState(pChar, CHARANIM_ADDRESS);
@@ -2492,7 +2492,7 @@ f32 gClubStanceOffsets[6][3] = {
     { 0.045f, -0.0f, 0.075f },
 };
 
-// Sets the character's shot kind (the player's nShotKind) and the clip key it maps to
+// Sets the character's shot kind (Player.type) and the clip key it maps to
 // (gShotKindClipKeys, through Character_SelectShotType). Nothing for NULL.
 void Character_SelectGameShotType(Character* pChar, int nKind) {
     if (pChar != NULL) {
@@ -2501,7 +2501,7 @@ void Character_SelectGameShotType(Character* pChar, int nKind) {
     }
 }
 
-// Sets the character's club (Player.nClub, CLUB_DRIVER1_e to CLUB_PUTTER_e) and, through
+// Sets the character's club (Player.club, CLUB_DRIVER1_e to CLUB_PUTTER_e) and, through
 // Character_SelectClub, its club class: 0 the drivers, 1 the fairway woods, 3 irons 1-5, 4 irons
 // 6-9, 5 the wedges, 2 the putter. The club also goes to the situation device's state
 // (SitDev_SetupClubCondition). Nothing for NULL.
@@ -2579,7 +2579,7 @@ static void Character_SetupForShot(Character* pChar) {
     if (pChar->pNeverSet != NULL && (u32)pChar->pNeverSet->nTrackBytes == 6 && pChar->nClipKey == 0) {
         pChar->nClipKey = 4;
     }
-    Char_Vec4Sub(pPlayer->vTarget, pBallPos, vDir);
+    Char_Vec4Sub(pPlayer->targetPos, pBallPos, vDir);
     vDir[1] = 0.0f;
     Character_SetOrientationVec(pChar, vDir, 0.0f);
     Quat_Copy(pModel->pBones[0].qLocalRot, pModel->pPoses[0].qRot);

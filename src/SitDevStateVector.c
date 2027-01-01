@@ -133,7 +133,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         gpSitDevData->abPlayed[i] = 0;
     }
     if (nKind == 25) {
-        _SetStateVecAndCondition(pValues, 5, pPlayer->nClub, pSetBits);
+        _SetStateVecAndCondition(pValues, 5, pPlayer->club, pSetBits);
     }
     switch (nKind) {
     case 0:
@@ -225,7 +225,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 17, nDeg, pSetBits);
         _SetStateVecAndCondition(pValues, 57, nDeg, pSetBits);
         // yards to inches
-        _SetStateVecAndCondition(pValues, 16, (s32)(36.0f * (pPlayer->vTarget[1] - pBall->vStart[1])),
+        _SetStateVecAndCondition(pValues, 16, (s32)(36.0f * (pPlayer->targetPos[1] - pBall->vStart[1])),
                                  pSetBits);
         _SetStateVecAndCondition(pValues, 66, GameAnalysis_vGetPlayerWindDirection(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 67, GameAnalysis_GetSidehillLie(nPlayer), pSetBits);
@@ -247,7 +247,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 48, GM_GetPotentialHoleResult(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 50, GM_GetPotentialEventLead(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 53, GameAnalysis_IsPuttFor(nPlayer), pSetBits);
-        _SetStateVecAndCondition(pValues, 10, pPlayer->nShotKind, pSetBits);
+        _SetStateVecAndCondition(pValues, 10, pPlayer->type, pSetBits);
         if (nKind == 33) {
             gpSitDevData->aValue[53]--;
         }

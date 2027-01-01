@@ -564,7 +564,7 @@ static void StaticCam_SetupFlybyCameraPointers(CamShot* pCurCamera, CamShot** pP
 }
 
 // The static camera's area (x between u.aArea[0] and [2], z between [1] and [3], bounds excluded)
-// holds the player's vBall (tested first) or ball.vPos.
+// holds the player's Pos (tested first) or ball.vPos.
 static u8 StaticCam_CheckHotZone(CamShot* script, int ePlayerID) {
     f32* pBallPos;
     f32* pVBall;
@@ -573,7 +573,7 @@ static u8 StaticCam_CheckHotZone(CamShot* script, int ePlayerID) {
 
     i = 0;
     pBallPos = gPlayers[ePlayerID].ball.vPos;
-    pVBall = gPlayers[ePlayerID].vBall;
+    pVBall = gPlayers[ePlayerID].Pos;
     do {
         switch (i) {
         case 1:

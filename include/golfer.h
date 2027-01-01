@@ -55,7 +55,7 @@ typedef enum ShotShape_t {
 
 // Player.BPtargetFlags.
 #define BPTARGET_CAN_PLACE   0x1  // the ball can be placed at vPlacement (PlaceBall_ResetMomentums)
-#define BPTARGET_ON_CUP      0x2  // the target (vTarget) is on the cup (AICore_SetTarget)
+#define BPTARGET_ON_CUP      0x2  // the target (targetPos) is on the cup (AICore_SetTarget)
 
 // A player slot. The save profiles (gpSaveData) are indexed by it.
 typedef enum PlayerNumber_t {
@@ -294,11 +294,11 @@ typedef struct Player {
     u8   unk313;
     CourseMoneyTracking money;  // 0x314  the round's money by kind (GM_Earnings_AwardMoney)
     // The shot being set up.
-    s32  nClub;                 // 0x354
+    s32  club;                  // 0x354
     s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club Shot_Prepare would pick for each shot kind
-    f32  fAim;                  // 0x378  aim angle, radians
-    f32  fPower;                // 0x37C  0..1 (up to 1.5)
-    s32  nShotKind;             // 0x380  SHOT_TYPE_ (physics.h): 0 putt, 1 drive, 2 chip, 3 pitch,
+    f32  direction;             // 0x378  aim angle, radians
+    f32  strength;              // 0x37C  0..1 (up to 1.5)
+    s32  type;                  // 0x380  SHOT_TYPE_ (physics.h): 0 putt, 1 drive, 2 chip, 3 pitch,
                                 //        4 punch, 5 flop
     s32  stance;                // 0x384  ShotStance_t, from EXPERT_ChooseStance
     f32  clubDirection[4];      // 0x388  the clubface direction at impact
@@ -311,7 +311,7 @@ typedef struct Player {
     s32  savedShotType;         // 0x3B0  the shot kind last planned (Shot_Prepare) or stepped to
                                 //        (NextShotType, event.c, which leaves out putt to pitch
                                 //        and the steps near the green); only replays copy it
-    f32  vBall[4];              // 0x3B4
+    f32  Pos[4];                // 0x3B4
     f32  vPreShot[4];           // 0x3C4  where the ball lay before the shot
                                 //        (GM_BumpBallForObstructions drops it back here)
     SwingData swing;            // 0x3D4  the swing meter's state for this player
@@ -320,15 +320,15 @@ typedef struct Player {
     u8   unkA05[3];
     s32  nController;           // 0xA08  CONTROLLER_CPU for the AI
     s32  nView[2];              // 0xA0C  the views (ViewController_t) the player uses
-    f32  vTarget[4];            // 0xA14
-    f32  bouncePos[4];          // 0xA24  where the shot is planned to come down: vTarget as last
+    f32  targetPos[4];          // 0xA14
+    f32  bouncePos[4];          // 0xA24  where the shot is planned to come down: targetPos as last
                                 //        set (AICore_SetTarget); drawn as the target marker
     f32  originalTargetPos[4];  // 0xA34  the aim point as chosen; a CPU's is not moved when the
                                 //        shot is fitted to its club, and its misses are measured
                                 //        from it (ai_brain.c)
     f32  vTeePos[4];            // 0xA44  the player's tee on the current hole: the hole's tee of the
                                 //        player's tee set (GM_InitBallsToTee; speed golf's re-tees)
-    f32  fDistance;             // 0xA54  to the target
+    f32  targetDistance;        // 0xA54  to the target
     f32  bounceDistance;        // 0xA58  to bouncePos
     f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the D-pad
                                  //        is held (target.c)

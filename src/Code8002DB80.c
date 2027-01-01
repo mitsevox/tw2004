@@ -40,7 +40,7 @@ static void Golfer_TableSetup(void);
                                     // or 25 (the putter)
 
 void Caddie_Start(int nPlayer) {
-    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
+    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e) ||
         Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         return;
     }
@@ -60,7 +60,7 @@ void Caddie_Stop(void) {
 
 void Caddie_Update(int nPlayer) {
     f32 fDist2;
-    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
+    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e) ||
         Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         return;
     }
@@ -82,7 +82,7 @@ void Caddie_Update(int nPlayer) {
 // Returns 0 when there is no tip for this shot or none yet, 1 when a tip is ready (the aim point
 // in pOut), 2 when it gave up.
 s8 Caddie_GetTip(int nPlayer, f32* pOut) {
-    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e || Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
+    if (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e || Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 0.0f;
@@ -97,7 +97,7 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
         gCaddieDone = 1;
         return 2;
     }
-    LLMath_CopyVec(gPlayers[CADDIE_SLOT].vTarget, pOut);
+    LLMath_CopyVec(gPlayers[CADDIE_SLOT].targetPos, pOut);
     return (s8)gCaddieDone;
 }
 
@@ -114,19 +114,19 @@ void Luck_TakePerfectShot(int nPlayer) {
 
     if (gPlayers[nPlayer].perfect == 0 || Player_IsCPU(nPlayer) || gSession.nSplitScreen != 0) return;
     {
-        if (gPlayers[nPlayer].nClub > gPlayers[CADDIE_SLOT].nClub + 2) {
+        if (gPlayers[nPlayer].club > gPlayers[CADDIE_SLOT].club + 2) {
             gPlayers[nPlayer].perfect = 0;
             return;
         }
-        if (gPlayers[CADDIE_SLOT].nClub > gPlayers[nPlayer].nClub + 2) {
+        if (gPlayers[CADDIE_SLOT].club > gPlayers[nPlayer].club + 2) {
             gPlayers[nPlayer].perfect = 0;
             return;
         }
-        if (gPlayers[CADDIE_SLOT].nShotKind != gPlayers[nPlayer].nShotKind) {
+        if (gPlayers[CADDIE_SLOT].type != gPlayers[nPlayer].type) {
             gPlayers[nPlayer].perfect = 0;
             return;
         }
-        fDiff = gPlayers[nPlayer].fAim - gPlayers[CADDIE_SLOT].fAim;
+        fDiff = gPlayers[nPlayer].direction - gPlayers[CADDIE_SLOT].direction;
         while (fDiff < -PI) {
             fDiff += 2 * PI;
         }
@@ -139,11 +139,11 @@ void Luck_TakePerfectShot(int nPlayer) {
         }
         if (gCaddieDone) {
             EXPERT_ResetBlingBling(nPlayer);
-            gPlayers[nPlayer].nClub = gPlayers[CADDIE_SLOT].nClub;
+            gPlayers[nPlayer].club = gPlayers[CADDIE_SLOT].club;
             gPlayers[nPlayer].stance = gPlayers[CADDIE_SLOT].stance;
-            gPlayers[nPlayer].nShotKind = gPlayers[CADDIE_SLOT].nShotKind;
-            gPlayers[nPlayer].fPower = gPlayers[CADDIE_SLOT].fPower;
-            gPlayers[nPlayer].fAim = gPlayers[CADDIE_SLOT].fAim;
+            gPlayers[nPlayer].type = gPlayers[CADDIE_SLOT].type;
+            gPlayers[nPlayer].strength = gPlayers[CADDIE_SLOT].strength;
+            gPlayers[nPlayer].direction = gPlayers[CADDIE_SLOT].direction;
         }
         Caddie_Stop();
     }
@@ -151,11 +151,11 @@ void Luck_TakePerfectShot(int nPlayer) {
 
 // Take the caddie's solved shot (slot 4) as the player's own.
 void Caddie_ApplyTip(int nPlayer) {
-    gPlayers[nPlayer].nClub       = gPlayers[CADDIE_SLOT].nClub;
+    gPlayers[nPlayer].club        = gPlayers[CADDIE_SLOT].club;
     gPlayers[nPlayer].stance = gPlayers[CADDIE_SLOT].stance;
-    gPlayers[nPlayer].nShotKind   = gPlayers[CADDIE_SLOT].nShotKind;
-    gPlayers[nPlayer].fPower      = gPlayers[CADDIE_SLOT].fPower;
-    gPlayers[nPlayer].fAim        = gPlayers[CADDIE_SLOT].fAim;
+    gPlayers[nPlayer].type        = gPlayers[CADDIE_SLOT].type;
+    gPlayers[nPlayer].strength    = gPlayers[CADDIE_SLOT].strength;
+    gPlayers[nPlayer].direction   = gPlayers[CADDIE_SLOT].direction;
 }
 
 void Golfer_RegisterStatsHandler(void) {
@@ -256,20 +256,20 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     for (i = 0; i < NUM_ATTRS; i++) {
         p->modStats[i] = 0;
     }
-    p->nClub       = 0;
-    p->fAim        = 0.0f;
-    p->fPower      = 100.0f;
-    p->nShotKind   = SHOT_TYPE_DRIVE_e;
+    p->club        = 0;
+    p->direction   = 0.0f;
+    p->strength    = 100.0f;
+    p->type        = SHOT_TYPE_DRIVE_e;
     p->stance = STANCE_NORMAL;
-    p->vBall[0]      = 0.0f;
-    p->vBall[1]      = 0.0f;
-    p->vBall[2]      = 0.0f;
-    p->vBall[3]      = 0.0f;
+    p->Pos[0]        = 0.0f;
+    p->Pos[1]        = 0.0f;
+    p->Pos[2]        = 0.0f;
+    p->Pos[3]        = 0.0f;
     p->ball.nLie        = 0;
-    p->vTarget[0]    = 0.0f;
-    p->vTarget[1]    = 0.0f;
-    p->vTarget[2]    = 0.0f;
-    p->vTarget[3]    = 0.0f;
+    p->targetPos[0]  = 0.0f;
+    p->targetPos[1]  = 0.0f;
+    p->targetPos[2]  = 0.0f;
+    p->targetPos[3]  = 0.0f;
     Quat_IdentifyForMul(p->vOrient);
     p->nController = nController;
     p->bMulliganUsed = 0;

@@ -83,8 +83,8 @@ void AICore_SetTarget(int nPlayer, f32* target) {
     f32 fDZ;
     int matSurf;
 
-    LLMath_CopyVec(target, gPlayers[nPlayer].vTarget);
-    fHeight = CamScript_GuessBestPlayableHeight(gPlayers[nPlayer].vTarget, &pMaterialInfo);
+    LLMath_CopyVec(target, gPlayers[nPlayer].targetPos);
+    fHeight = CamScript_GuessBestPlayableHeight(gPlayers[nPlayer].targetPos, &pMaterialInfo);
     gPlayers[nPlayer].BPtargetFlags &= ~BPTARGET_ON_CUP;
     if (pMaterialInfo != NULL) {
         matSurf = pMaterialInfo - gSurfaceTypes;
@@ -99,26 +99,26 @@ void AICore_SetTarget(int nPlayer, f32* target) {
         gPlayers[nPlayer].targetedSurfaceID = -1;
     }
     if (fHeight != TER_NO_GROUND) {
-        gPlayers[nPlayer].vTarget[1] = fHeight + 0.001f;
+        gPlayers[nPlayer].targetPos[1] = fHeight + 0.001f;
     }
-    fDX = gPlayers[nPlayer].vTarget[0] - gPlayers[nPlayer].vBall[0];
-    fDZ = gPlayers[nPlayer].vTarget[2] - gPlayers[nPlayer].vBall[2];
+    fDX = gPlayers[nPlayer].targetPos[0] - gPlayers[nPlayer].Pos[0];
+    fDZ = gPlayers[nPlayer].targetPos[2] - gPlayers[nPlayer].Pos[2];
     if (0.0f == fDX && 0.0f == fDZ) {
-        gPlayers[nPlayer].fDistance = 10.0f;
+        gPlayers[nPlayer].targetDistance = 10.0f;
     } else {
-        gPlayers[nPlayer].fDistance = Math_Sqrt(fDX * fDX + fDZ * fDZ);
+        gPlayers[nPlayer].targetDistance = Math_Sqrt(fDX * fDX + fDZ * fDZ);
     }
     if (!Player_IsCPU(nPlayer)) {
-        f32 fMaxClubDistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind,
-                                                      gPlayers[nPlayer].nClub);
-        f32 fPercentOfMaxClubDistance = gPlayers[nPlayer].fDistance / fMaxClubDistance;
+        f32 fMaxClubDistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type,
+                                                      gPlayers[nPlayer].club);
+        f32 fPercentOfMaxClubDistance = gPlayers[nPlayer].targetDistance / fMaxClubDistance;
 
         if (fPercentOfMaxClubDistance > 0.999f && fPercentOfMaxClubDistance < 1.0f) {
-            gPlayers[nPlayer].fDistance = fMaxClubDistance;
+            gPlayers[nPlayer].targetDistance = fMaxClubDistance;
         }
     }
-    gPlayers[nPlayer].bounceDistance = gPlayers[nPlayer].fDistance;
-    LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].bouncePos);
+    gPlayers[nPlayer].bounceDistance = gPlayers[nPlayer].targetDistance;
+    LLMath_CopyVec(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].bouncePos);
 }
 
 // Turns the aim by fAngle radians (positive is left), keeping the target's distance.
@@ -127,16 +127,16 @@ void AI_NudgeAim(int nPlayer, f32 fAngle) {
     f32 sinp;
     f32 cosp;
 
-    gPlayers[nPlayer].fAim += fAngle;
-    if (gPlayers[nPlayer].fAim < -PI) {
-        gPlayers[nPlayer].fAim += 2 * PI;
-    } else if (gPlayers[nPlayer].fAim > PI) {
-        gPlayers[nPlayer].fAim -= 2 * PI;
+    gPlayers[nPlayer].direction += fAngle;
+    if (gPlayers[nPlayer].direction < -PI) {
+        gPlayers[nPlayer].direction += 2 * PI;
+    } else if (gPlayers[nPlayer].direction > PI) {
+        gPlayers[nPlayer].direction -= 2 * PI;
     }
-    sinp = sinf(gPlayers[nPlayer].fAim);
-    cosp = cosf(gPlayers[nPlayer].fAim);
-    vTarget[0] = gPlayers[nPlayer].vBall[0] + -sinp * gPlayers[nPlayer].fDistance;
-    vTarget[2] = gPlayers[nPlayer].vBall[2] + cosp * gPlayers[nPlayer].fDistance;
+    sinp = sinf(gPlayers[nPlayer].direction);
+    cosp = cosf(gPlayers[nPlayer].direction);
+    vTarget[0] = gPlayers[nPlayer].Pos[0] + -sinp * gPlayers[nPlayer].targetDistance;
+    vTarget[2] = gPlayers[nPlayer].Pos[2] + cosp * gPlayers[nPlayer].targetDistance;
     AICore_SetTarget(nPlayer, vTarget);
 }
 
@@ -146,11 +146,11 @@ void AI_NudgeDistance(int nPlayer, f32 fYards) {
     f32 sinp;
     f32 cosp;
 
-    gPlayers[nPlayer].fDistance += fYards;
-    sinp = sinf(gPlayers[nPlayer].fAim);
-    cosp = cosf(gPlayers[nPlayer].fAim);
-    vTarget[0] = gPlayers[nPlayer].vBall[0] + -sinp * gPlayers[nPlayer].fDistance;
-    vTarget[2] = gPlayers[nPlayer].vBall[2] + cosp * gPlayers[nPlayer].fDistance;
+    gPlayers[nPlayer].targetDistance += fYards;
+    sinp = sinf(gPlayers[nPlayer].direction);
+    cosp = cosf(gPlayers[nPlayer].direction);
+    vTarget[0] = gPlayers[nPlayer].Pos[0] + -sinp * gPlayers[nPlayer].targetDistance;
+    vTarget[2] = gPlayers[nPlayer].Pos[2] + cosp * gPlayers[nPlayer].targetDistance;
     AICore_SetTarget(nPlayer, vTarget);
 }
 
@@ -161,9 +161,9 @@ void AI_DefaultTarget(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
     f32* pTarget;
 
-    pPlayer->vTarget[0] = pCourse->pin[nPinSet].x;
-    pTarget = pPlayer->vTarget;
-    pPlayer->vTarget[2] = pCourse->pin[nPinSet].z;
+    pPlayer->targetPos[0] = pCourse->pin[nPinSet].x;
+    pTarget = pPlayer->targetPos;
+    pPlayer->targetPos[2] = pCourse->pin[nPinSet].z;
     pPlayer->shape = AI_SHOT_SHAPE_NORMAL;
     AICore_SetTarget(nPlayer, pTarget);
     LLMath_CopyVec(pTarget, pPlayer->originalTargetPos);
@@ -227,7 +227,7 @@ void AI_ChooseTarget(int nPlayer) {
     nAggression = Golfer_GetAttribute(pPlayer, ATTR_AGGRESSION, ATTR_TOTAL);
     nIQ = Golfer_GetAttribute(pPlayer, ATTR_IQ, ATTR_TOTAL);
     nPower = Golfer_GetAttribute(pPlayer, ATTR_POWER, ATTR_TOTAL);
-    nNearest = AI_FindNearestTarget(pPlayer->vBall, NULL);
+    nNearest = AI_FindNearestTarget(pPlayer->Pos, NULL);
     if (nNearest == -1) {
         AI_DefaultTarget(nPlayer);
         return;
@@ -253,8 +253,8 @@ void AI_ChooseTarget(int nPlayer) {
             }
             if (!Player_IsCPU(nPlayer)) continue;
 
-            fDX = pPlayer->vBall[0] - pTarget->pNode->vPos[0];
-            fDZ = pPlayer->vBall[2] - pTarget->pNode->vPos[2];
+            fDX = pPlayer->Pos[0] - pTarget->pNode->vPos[0];
+            fDZ = pPlayer->Pos[2] - pTarget->pNode->vPos[2];
             fDist = Math_Sqrt(fDX * fDX + fDZ * fDZ);
             nShotKind = EXPERT_ChooseShotType(nPlayer, fDist);
             nClub = EXPERT_ChooseClub(nPlayer, nShotKind, fDist, 0);
@@ -326,18 +326,18 @@ void AI_ChooseTarget(int nPlayer) {
         return;
     }
     // On Black Rock Cove's 18th the point stands even when the ball is nearer the pin.
-    fDX = pPlayer->vBall[0] - pCourse->pin[nPinSet].x;
-    fDZ = pPlayer->vBall[2] - pCourse->pin[nPinSet].z;
+    fDX = pPlayer->Pos[0] - pCourse->pin[nPinSet].x;
+    fDZ = pPlayer->Pos[2] - pCourse->pin[nPinSet].z;
     if (fDX * fDX + fDZ * fDZ < fBestDistToPinSq
         && !(gpGame->nCurCourse == COURSE_BLACK_ROCK_COVE && Game_GetCurHoleNum() == 17)) {
         AI_DefaultTarget(nPlayer);
         return;
     }
-    pPlayer->vTarget[0] = gAITargets[nBest].pNode->vPos[0];
-    pPlayer->vTarget[2] = gAITargets[nBest].pNode->vPos[2];
+    pPlayer->targetPos[0] = gAITargets[nBest].pNode->vPos[0];
+    pPlayer->targetPos[2] = gAITargets[nBest].pNode->vPos[2];
     pPlayer->shape = gAITargets[nBest].nShape;
-    AICore_SetTarget(nPlayer, pPlayer->vTarget);
-    LLMath_CopyVec(pPlayer->vTarget, pPlayer->originalTargetPos);
+    AICore_SetTarget(nPlayer, pPlayer->targetPos);
+    LLMath_CopyVec(pPlayer->targetPos, pPlayer->originalTargetPos);
 }
 
 static void AI_TargetsInitForHole_Empty(void) {

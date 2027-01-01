@@ -484,7 +484,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
     fAnimTime = pObj->fAnimTime;
     if (Controller_IsCPU(nController) || GM_GetModeType() == GM_Replay_mode) {
         f32 fFrac;
-        EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+        EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
         if (Lessons_IsShortBackswingLesson()) {
             fFrac = 0.65f;
         } else {
@@ -532,7 +532,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         fRate   = fRate * fRate - 1.0f;
         fRate   = (fRate < 1.0f) ? fRate : 1.0f;
         {
-            int nKind = gPlayers[nPlayer].nShotKind;
+            int nKind = gPlayers[nPlayer].type;
             // fake match: written as == 1 || == 2 || == 3, CW merges the first two tests into one
             // range compare; the negated form keeps three compares on the loaded kind
             if (!(nKind != SHOT_TYPE_DRIVE_e && nKind != SHOT_TYPE_CHIP_e
@@ -726,7 +726,7 @@ static u8 SW_vStateDownSwing(int nPlayer) {
         if (fn_8002E898_IsPad(nController) && gSession.bReplay == 0) {
             SW_vAdjustVibrationFromAttribute(nPlayer);
         }
-        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+        if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
             EVENT_Trigger(nPlayer, 0x2B, 0, 0);
         }
         return 1;
@@ -918,7 +918,7 @@ void SW_vUIUpdateIK(int nPlayer) {
         }
     }
     if ((pObj->nTargetState != CHARANIM_BACKSWING && pObj->nTargetState != CHARANIM_DOWNSWING) ||
-        gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e
+        gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e
         || pObj->bPosed != 0 ||
         Character_GetClipResult(pObj) == CLIP_OUT_OF_VIEW) {
         return;
@@ -980,7 +980,7 @@ void SW_vSetDisplayBoostUI(int nPlayer, int bDisplay) {
 // GolfCamera_bIs3ScreenCamOn() flag is set.
 void SW_vUIRender2D(int nPlayer) {
     if ((gPlayers[nPlayer].swing.nPowerBoost > 0 || gPlayers[nPlayer].swing.nSpinBoost > 0) &&
-        gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.bDrawBoostUI != 0 &&
+        gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.bDrawBoostUI != 0 &&
         gSession.bReplay == 0 &&
         gSession.nPaused == 0 && !GolfCamera_bIs3ScreenCamOn()) {
         UI_Obj_RenderBoostUI(gPlayers[nPlayer].nView[0]);
@@ -1138,7 +1138,7 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
 // restored; otherwise a live shot runs Luck_TakePerfectShot and REPLAY_Save, a replayed one
 // REPLAY_Play. Then the face vector (the first launch block), the mis-hit angle (zero for a CPU or
 // a perfect shot), the power (SW_vCalculateShotPower) and forgiveness; a putt from under 2.0
-// (fDistance) goes dead straight. The second launch block follows, and the aim (the player's aim
+// (targetDistance) goes dead straight. The second launch block follows, and the aim (the player's aim
 // plus the face vector's angle plus the mis-hit angle, wrapped to -pi..pi) goes with the club, shot
 // kind, power and trajectory to Physics_ShotImpact.
 void SW_vImpact(int nPlayer) {
@@ -1157,9 +1157,9 @@ void SW_vImpact(int nPlayer) {
     } else {
         REPLAY_Play(nPlayer);
     }
-    nClub      = p->nClub;
+    nClub      = p->club;
     nStance = p->stance;
-    nKind       = p->nShotKind;
+    nKind       = p->type;
     pBall       = &p->ball;
     SW_vGetClubDirection(nPlayer, gPlayers[nPlayer].clubDirection);
     if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
@@ -1169,7 +1169,7 @@ void SW_vImpact(int nPlayer) {
     }
     gPlayers[nPlayer].swing.fShotPower = SW_vCalculateShotPower(nPlayer);
     SW_vAdjustMishitFromAttribute(nPlayer);
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].fDistance < 2.0f) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].targetDistance < 2.0f) {
         gPlayers[nPlayer].clubDirection[0] = 0.0f;
         gPlayers[nPlayer].clubDirection[1] = 0.0f;
         gPlayers[nPlayer].clubDirection[2] = 1.0f;
@@ -1180,14 +1180,15 @@ void SW_vImpact(int nPlayer) {
     if (Player_IsController8(nPlayer)) {
         SW_vImpactForController8(nPlayer);
         nStance = p->stance;
-        nClub       = p->nClub;
-        nKind       = p->nShotKind;
+        nClub       = p->club;
+        nKind       = p->type;
     }
     if (0.0f == gPlayers[nPlayer].clubDirection[2]) {
-        fAim = p->fAim + gPlayers[nPlayer].swing.fMishitAngle;
+        fAim = p->direction + gPlayers[nPlayer].swing.fMishitAngle;
     } else {
-        fAim = p->fAim + Math_Atan(gPlayers[nPlayer].clubDirection[0] / gPlayers[nPlayer].clubDirection[2]) +
-               gPlayers[nPlayer].swing.fMishitAngle;
+        fAim = p->direction
+               + Math_Atan(gPlayers[nPlayer].clubDirection[0] / gPlayers[nPlayer].clubDirection[2])
+               + gPlayers[nPlayer].swing.fMishitAngle;
     }
     while (fAim < -PI) {
         fAim += 2 * PI;
@@ -1201,7 +1202,7 @@ void SW_vImpact(int nPlayer) {
 
 // ---- the power meter -----------------------------------------------------------------------------
 
-// Each frame of the backswing and of the hold at the top: the player's power (fPower, 0..1) is the
+// Each frame of the backswing and of the hold at the top: the player's power (strength, 0..1) is the
 // square root of how far along the backswing the animation is (a CPU takes it straight), snapping
 // to 1 within 0.03 of the top. Holding at the top of a full backswing for over 0.05 s costs (hold -
 // 0.05)^2, at most 0.3, except on a putt.
@@ -1215,7 +1216,7 @@ static void SW_vSetSwingStrength(int nPlayer) {
         fPower = 1.0f;
     }
     if (gPlayers[nPlayer].swing.fFidgetTimeElapsed < 0.05f ||
-        gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e || 1.0f != fPower) {
+        gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e || 1.0f != fPower) {
         fPenalty = 0.0f;
     } else {
         fPenalty = gPlayers[nPlayer].swing.fFidgetTimeElapsed - 0.05f;
@@ -1224,9 +1225,9 @@ static void SW_vSetSwingStrength(int nPlayer) {
     if (fPenalty < -0.3f) {
         fPenalty = -0.3f;
     }
-    gPlayers[nPlayer].fPower = fPower + fPenalty;
-    if (gPlayers[nPlayer].fPower < 0.0f) {
-        gPlayers[nPlayer].fPower = 0.0f;
+    gPlayers[nPlayer].strength = fPower + fPenalty;
+    if (gPlayers[nPlayer].strength < 0.0f) {
+        gPlayers[nPlayer].strength = 0.0f;
     }
 }
 
@@ -1249,9 +1250,9 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
     f32     fThresh, fScale;
 
     if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
-        fPower = gPlayers[nPlayer].fPower;
+        fPower = gPlayers[nPlayer].strength;
         fPower *= EXPERT_StrengthMultiplier(nPlayer);
-        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e &&
+        if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e &&
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
             fPower *= 1.05f;
             if (fPower < 0.1f) {
@@ -1260,16 +1261,16 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
         }
         goto clamp;         // fake match: the shared clamp as a jump (without the gotos: 83.9%, not 84.9%)
     }
-    fPower = gPlayers[nPlayer].fPower;
+    fPower = gPlayers[nPlayer].strength;
     // fake match: pPower through PLAYER(), everything else through gPlayers[] (all gPlayers[]:
     // 94.2%; one Player* local: 84.9%)
-    pPower = &PLAYER(nPlayer)->fPower;
+    pPower = &PLAYER(nPlayer)->strength;
     fError = fabs(gPlayers[nPlayer].swing.fMishitAngle);
     gPlayers[nPlayer].swing.fNonPowerShotPower = SW_fPowerBoostAdjustment(nPlayer, fPower) - fError;
-    nKind = gPlayers[nPlayer].nShotKind;
+    nKind = gPlayers[nPlayer].type;
     switch (nKind) {
     case SHOT_TYPE_PUTT_e: {
-        f32 fDist = gPlayers[nPlayer].fDistance < 1.0f ? 1.0f : gPlayers[nPlayer].fDistance;
+        f32 fDist = gPlayers[nPlayer].targetDistance < 1.0f ? 1.0f : gPlayers[nPlayer].targetDistance;
         if (*pPower > gpSwing->fPuttFullPower) {
             *pPower = 1.0f;
         }
@@ -1284,8 +1285,8 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
     case SHOT_TYPE_PITCH_e: {
         f32 f;
         if (nKind == SHOT_TYPE_CHIP_e) {
-            f = *pPower * Physics_EstimateShotPower(gPlayers[nPlayer].fDistance, &gPlayers[nPlayer].ball,
-                                                    SHOT_TYPE_CHIP_e, gPlayers[nPlayer].nClub);
+            f = *pPower * Physics_EstimateShotPower(gPlayers[nPlayer].targetDistance, &gPlayers[nPlayer].ball,
+                                                    SHOT_TYPE_CHIP_e, gPlayers[nPlayer].club);
         } else {
             f = *pPower;
         }
@@ -1373,10 +1374,10 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;
         pOut[3] = 0.0f;
-    } else if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) {
+    } else if (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e) {
         fAngle = Math_Atan((fTopX - fCentreX) / fDY);
         gPlayers[nPlayer].swing.fControllerSliceAngle = fAngle;
-        fAngle = SW_fCalculateSliceAmount(&gPlayers[nPlayer].nClub, fAngle);
+        fAngle = SW_fCalculateSliceAmount(&gPlayers[nPlayer].club, fAngle);
         fSin   = sinf(fAngle);
         fCos   = cosf(fAngle);
         pOut[0] = -fSin;
@@ -1386,9 +1387,9 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
     } else {
         gPlayers[nPlayer].swing.fControllerSliceAngle = 0.0f;
         if (fTopX > fCentreX) {
-            fK = ((fTopX - fCentreX) / (255.0f - fCentreX)) * gPuttXScale[gPlayers[nPlayer].nShotKind];
+            fK = ((fTopX - fCentreX) / (255.0f - fCentreX)) * gPuttXScale[gPlayers[nPlayer].type];
         } else {
-            fK = ((fCentreX - fTopX) / fCentreX) * gPuttXScale[gPlayers[nPlayer].nShotKind];
+            fK = ((fCentreX - fTopX) / fCentreX) * gPuttXScale[gPlayers[nPlayer].type];
         }
         pOut[0] = fK * (fCentreX - fTopX);
         pOut[1] = 0.0f;
@@ -1424,7 +1425,7 @@ static void SW_vGetStrokeDirection(int nPlayer, f32* pOut) {
 // (radians off vertical at the top of the backswing). The angle as a fraction of a quarter turn
 // goes through a three-piece linear curve, (0, 0) to (fKnot1X, fKnot1Y) to (fKnot2X, fKnot2Y) to
 // (1, 1) (gpSwing), then is scaled by a quarter turn and by the club's shaping range,
-// fCurveMin..fCurveMax by gClubCurve[club] / 26. pClub points at Player.nClub.
+// fCurveMin..fCurveMax by gClubCurve[club] / 26. pClub points at Player.club.
 static f32 SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle) {
     f32 fOut;
     f32 fT;
@@ -1485,11 +1486,11 @@ static f32 SW_vCalculateMishitAngle(int nPlayer) {
     vDir[1] = 0.0f;
     vDir[2] = 1.0f;
     vDir[3] = 0.0f;
-    vBack[0] = (fCentreX - fTopX) * gSwingXScale[gPlayers[nPlayer].nShotKind];
+    vBack[0] = (fCentreX - fTopX) * gSwingXScale[gPlayers[nPlayer].type];
     vBack[1] = 0.0f;
     vBack[2] = fTopY - fCentreY;
     vBack[3] = 0.0f;
-    vThrough[0] = (fImpactX - fCentreX) * gSwingXScale[gPlayers[nPlayer].nShotKind];
+    vThrough[0] = (fImpactX - fCentreX) * gSwingXScale[gPlayers[nPlayer].type];
     vThrough[1] = 0.0f;
     vThrough[2] = fCentreY - fImpactY;
     vThrough[3] = 0.0f;
@@ -1522,7 +1523,7 @@ static f32 SW_vCalculateMishitAngle(int nPlayer) {
 static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
     Player* p = &gPlayers[nPlayer];
     f32     fT, fHalf;
-    if (p->ball.nLie == 0 && p->nClub == 0 && p->swing.fControllerSliceAngle < 0.0f) {
+    if (p->ball.nLie == 0 && p->club == 0 && p->swing.fControllerSliceAngle < 0.0f) {
         fT = -p->swing.fControllerSliceAngle / 1.5707964f;
         if (fT > gpSwing->fKnot1X && fT < gpSwing->fKnot2X) {
             f32 fBonus;
@@ -1715,12 +1716,12 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
         nRowThresh = ROW_RECOVERY;
         nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
     } else {
-        switch (gPlayers[nPlayer].nShotKind) {
+        switch (gPlayers[nPlayer].type) {
         case SHOT_TYPE_PUTT_e:
             nRowScale  = ROW_PUTTING + 1;
             nRowThresh = ROW_PUTTING;
             nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
-            if (gPlayers[nPlayer].fDistance < 2.0f) {
+            if (gPlayers[nPlayer].targetDistance < 2.0f) {
                 gPlayers[nPlayer].swing.fMishitAngle = 0.0f;
                 return;
             }
@@ -1743,7 +1744,7 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
             nAttr      = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
             break;
         default:
-            switch (gPlayers[nPlayer].nClub) {
+            switch (gPlayers[nPlayer].club) {
             case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8:
                 nRowScale  = ROW_DRIVING + 1;
                 nRowThresh = ROW_DRIVING;
@@ -1790,7 +1791,7 @@ static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
     int nPad = gPlayers[nPlayer].nController;
     int nAttr;
     f32 fScale;
-    switch (gPlayers[nPlayer].nShotKind) {
+    switch (gPlayers[nPlayer].type) {
     case SHOT_TYPE_PUTT_e:
         nAttr = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
         break;
