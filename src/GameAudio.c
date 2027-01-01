@@ -1079,7 +1079,7 @@ void Gaud_SwingBallHit(u8 nPlayer) {
 // The ball lands or bounces (event.c's events 35 to 38): the impact sound of the surface it hit
 // (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
 // at most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one.
-// On hole 3 of Skillz a surface with a swing sound plays that instead, under emitter 4, at
+// On hole 3 of Skillz a surface with a swing sound plays that instead, under alias 4, at
 // up to twice the volume. In the long-drive modes (22, 26) GameMode26.c's GameMode26_BallBounceSound is told.
 // Always ends the top-of-arc build-up.
 void Gaud_BallBounce(u8 nPlayer) {
@@ -1230,47 +1230,47 @@ void Gaud_PlayTextDitty(int n) {
     Aud_EmiSetTrackStatus(nIdB, 7, 1);
 }
 
-// Starts the shot clock's ticking (track 1 of emitter 3); the timed target game starts it for the
+// Starts the shot clock's ticking (track 1 of alias 3); the timed target game starts it for the
 // last 10 seconds.
 void Gaud_StartShotClock(void) {
     Aud_EmiAliasSetTrackStatus(3, 1, 1);
 }
 
-// Stops the shot clock's ticking (track 1 of emitter 3): when added time lifts a player's clock
+// Stops the shot clock's ticking (track 1 of alias 3): when added time lifts a player's clock
 // back above 10 seconds, when the time runs out, and when a target game ends a shot.
 void Gaud_StopShotClock(void) {
     Aud_EmiAliasSetTrackStatus(3, 1, 0);
 }
 
-// The target games' points sound (variation range 0 of emitter 3's track 0): modes 13, 16 and 17
+// The target games' points sound (variation range 0 of alias 3's track 0): modes 13, 16 and 17
 // play it when a ball that lands off the targets (surface below 0x85) still pays points.
 void Gaud_MoneyAward(void) {
     Aud_EmiAliasSetTrackVarRange(3, 0, 0);
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// The target games' bullseye sound (variation range 1 of emitter 3's track 0): a ball in a target's
+// The target games' bullseye sound (variation range 1 of alias 3's track 0): a ball in a target's
 // centre (modes 13 to 17).
 void Gaud_BullsEye(void) {
     Aud_EmiAliasSetTrackVarRange(3, 0, 1);
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// The target games' multiplier sound (variation range 2 of emitter 3's track 0): GameMode_SkillZoneBase.c
+// The target games' multiplier sound (variation range 2 of alias 3's track 0): GameMode_SkillZoneBase.c
 // plays it when a player's shotmultiplier (2, 3 or 5) is above 1.
 void Gaud_MultiplierBonus(void) {
     Aud_EmiAliasSetTrackVarRange(3, 0, 2);
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// The target games' ring sound (variation range 3 of emitter 3's track 0): a ball on a target but
+// The target games' ring sound (variation range 3 of alias 3's track 0): a ball on a target but
 // outside its centre (modes 13 to 17).
 void Gaud_ScoreInRing(void) {
     Aud_EmiAliasSetTrackVarRange(3, 0, 3);
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// Mode 15 (HORSE on the targets): variation range 4 of emitter 3's track 0, played when a UI
+// Mode 15 (HORSE on the targets): variation range 4 of alias 3's track 0, played when a UI
 // command voids the current shot (GameModeSkillZoneHorse_ShotClockOut) and the leader's opponent
 // takes a letter.
 void Gaud_LetterForfeit(void) {
@@ -1278,7 +1278,7 @@ void Gaud_LetterForfeit(void) {
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// The target games' closed-target sound (variation range 6 of emitter 3's track 0): the ball found
+// The target games' closed-target sound (variation range 6 of alias 3's track 0): the ball found
 // a target that pays nothing any more, already paid 4 times (modes 13 and 16) or held at the best
 // closeness (mode 14).
 void Gaud_TargetClosedOut(void) {
@@ -1286,7 +1286,7 @@ void Gaud_TargetClosedOut(void) {
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// Mode 15 (HORSE on the targets): variation range 7 of emitter 3's track 0, played when a player
+// Mode 15 (HORSE on the targets): variation range 7 of alias 3's track 0, played when a player
 // misses the leader's target, or matches it too far out, and takes a letter.
 void Gaud_LetterGained(void) {
     Aud_EmiAliasSetTrackVarRange(3, 0, 7);
@@ -1630,7 +1630,7 @@ void Gaud_ExitTopOfArcBuildup(void) {
     }
 }
 
-// The wind, when gpGame->bAllowEnvironmentSounds: emitter 0's track 0, and its track 1 at variation range n
+// The wind, when gpGame->bAllowEnvironmentSounds: alias 0's track 0, and its track 1 at variation range n
 // (FirstFrameInit passes the wind option).
 static void Gaud_InitWindSound(int n) {
     if (gpGame->bAllowEnvironmentSounds) {
@@ -1640,7 +1640,7 @@ static void Gaud_InitWindSound(int n) {
     }
 }
 
-// Stops the wind (emitter 0's tracks 0 and 1), when gpGame->bAllowEnvironmentSounds.
+// Stops the wind (alias 0's tracks 0 and 1), when gpGame->bAllowEnvironmentSounds.
 static void Gaud_ExitWindSound(void) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackStatus(0, 0, 0);
@@ -1648,7 +1648,7 @@ static void Gaud_ExitWindSound(void) {
     }
 }
 
-// The trees in the wind, when gpGame->bAllowEnvironmentSounds: sets emitter 1's track 0 to variation range n
+// The trees in the wind, when gpGame->bAllowEnvironmentSounds: sets alias 1's track 0 to variation range n
 // (FirstFrameInit passes the wind option) and switches its track 1 on.
 static void Gaud_InitTreeSound(int n) {
     if (gpGame->bAllowEnvironmentSounds) {
@@ -1657,14 +1657,14 @@ static void Gaud_InitTreeSound(int n) {
     }
 }
 
-// Stops the trees (emitter 1's track 1), when gpGame->bAllowEnvironmentSounds.
+// Stops the trees (alias 1's track 1), when gpGame->bAllowEnvironmentSounds.
 static void Gaud_ExitTreeSound(void) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackStatus(1, 1, 0);
     }
 }
 
-// The rain, when gpGame->bAllowEnvironmentSounds: emitter 0's track 2 at variation range
+// The rain, when gpGame->bAllowEnvironmentSounds: alias 0's track 2 at variation range
 // 3 x fAmount (the course's rain strength, Weather_GetRainStrength), at most 2.
 static void Gaud_InitRainSound(f32 fAmount) {
     u32 n;
@@ -1676,7 +1676,7 @@ static void Gaud_InitRainSound(f32 fAmount) {
     }
 }
 
-// Stops the rain, when gpGame->bAllowEnvironmentSounds: emitter 0's track 2, and the ambience's
+// Stops the rain, when gpGame->bAllowEnvironmentSounds: alias 0's track 2, and the ambience's
 // track 2 when the ambience streams.
 static void Gaud_ExitRainSound(void) {
     if (gpGame->bAllowEnvironmentSounds) {
@@ -1748,8 +1748,8 @@ void Gaud_PlayUISound(s32 n) {
     }
 }
 
-// The long-drive contests' sounds: script 0 plays variation range n on track nTrack of emitter 5,
-// script 1 steps track 0 of emitter 6 to n. bLoop and nPan are not read.
+// The long-drive contests' sounds: script 0 plays variation range n on track nTrack of alias 5,
+// script 1 steps track 0 of alias 6 to n. bLoop and nPan are not read.
 void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan) {
     switch (nKind) {
     case 0:

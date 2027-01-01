@@ -244,7 +244,7 @@ LAYOUT_ASSERT(TTrack, 0x1C);
                                  // (AUD_TRKCB_LOOPED)
 
 // Why a track reports to its source's emitter instance (Emi_TrackCallback, Aud_EmiTrkCB).
-typedef enum EAudTrkCBReason {
+typedef enum eAudTrkCBReason {
     AUD_TRKCB_FREED = 0,        // the track was freed
     AUD_TRKCB_LOOPED = 1        // it went on past the end of a variation
 } EAudTrkCBReason;
@@ -432,19 +432,20 @@ extern AudSeqHandler gSeqCmdHandlers[13];
 #define EMI_ALIAS_NONE      (-1)        // an instance on its own
 
 // When an instance's place is worked out for the listeners (Aud_EmiAdd).
-typedef enum EAudPosType {
+typedef enum eAudPosType {
     AUD_POSTYPE_ON_SET = 0,             // only when the game sets it
-    AUD_POSTYPE_EVERY_FRAME = 1         // again every frame, so it follows the camera's moves
+    AUD_POSTYPE_EVERY_FRAME = 1         // again every frame: a world position is heard from
+                                        // elsewhere as the camera moves
 } EAudPosType;
 
 // What an instance's position is measured in (Aud_EmiAdd).
-typedef enum EAudPosMode {
+typedef enum eAudPosMode {
     AUD_POSMODE_WORLD = 0,
     AUD_POSMODE_VIEW = 1                // one view's camera space: a place around its listener
 } EAudPosMode;
 
 // Whether a track is asked again for the step it is on (Aud_EmiSetTrackStep).
-typedef enum EAudStepMode {
+typedef enum eAudStepMode {
     AUD_STEP_ALWAYS = 0,
     AUD_STEP_IF_NEW = 1                 // not when the track is on that step already
 } EAudStepMode;
@@ -463,7 +464,8 @@ typedef struct TAudEmitInst {
     u8   nId;                   // 0x20   its number (its index in gAudInstances)
     s8   nAlias;                // 0x21   the alias it shares, or EMI_ALIAS_NONE
     u8   uTracksPlaying;        // 0x22   a bit per track: switched on by the game and not
-                                //        reported back since
+                                //        reported back since, nor switched off by
+                                //        Aud_EmiSetAllTrackStatus
     u8   nUnread;               // 0x23   set to 0 by Aud_EmiAdd
     EAudPosType nPosType;       // 0x24
     EAudPosMode nPosMode;       // 0x28

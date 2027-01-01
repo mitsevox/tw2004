@@ -8,7 +8,7 @@
 #include "core/startup.h"
 
 static TAudEmitInst* CheckEmitterInstance(u8 instID);
-static void vec4flt_Zero3(f32* pVec);
+static void vec4flt_Zero3(f32* vec);
 
 TAudEmitInst gAudInstances[EMI_NUM_INSTANCES];
 AudEmitters gAudEmitters;
@@ -76,7 +76,7 @@ void Aud_EmiCycle(void) {
         pemit->pSource->uTracksOn = 0;
         pemit->pSource->uTracksOff = 0;
         pemit->pSource->uChanged = 0;
-        // the sound stays put while the camera moves: work out where the next frame hears it
+        // a world position is heard from elsewhere as the camera moves: work it out for the next frame
         if (pemit->nPosType == AUD_POSTYPE_EVERY_FRAME) {
             Aud_EmiSet3DPos(pemit->nId, pemit->vPos, NULL, 0);
         }
@@ -209,7 +209,8 @@ void Aud_EmiDel(u8 instID) {
 }
 
 // Whether track trackID of an instance was switched on and has not reported back since (Aud_EmiTrkCB).
-// A track reports only if its template asks (TRACK_CB_ON_FREE, TRACK_CB_ON_LOOP).
+// A track reports only if its template asks (TRACK_CB_ON_FREE, TRACK_CB_ON_LOOP). Being switched off
+// counts as well when Aud_EmiSetAllTrackStatus does it, but not when Aud_EmiSetTrackStatus does.
 u8 Aud_EmiGetTrackStatus(u8 instID, u8 trackID) {
     TAudEmitInst* pemit = CheckEmitterInstance(instID);
     if (pemit == NULL) {
@@ -308,8 +309,9 @@ void Aud_EmiSet3DPos(u8 instID, const f32* pos, f32* lastpos, u8 micID) {
     }
 }
 
-// Sets the variation a track of an instance plays. This and the calls below change the track itself, not
-// queued for the next Aud_EmiCycle.
+// Sets the variation a track of an instance plays. This one, Aud_EmiSetTrackVarRange,
+// Aud_EmiSetTrackStep, Aud_EmiSetTrackAttenuation and Aud_EmiSetTrackPitchFactor change the track itself
+// at once: nothing is queued for the next Aud_EmiCycle.
 void Aud_EmiSetTrackVariation(u8 instID, u8 trackID, u8 varID) {
     if (CheckEmitterInstance(instID) != NULL) {
         Emi_SetTrackVariation(instID, trackID, varID);
@@ -329,7 +331,7 @@ void Aud_EmiSetTrackVarRangeTmpl(s16 tmplID, u8 trackID, u8 rangeID) {
     Emi_SetTrackVarRangeTmpl(tmplID, trackID, rangeID);
 }
 
-// Asks a track of an instance to play event step of its variation next.
+// Asks a stepped track (TRACK_STEPPED) of an instance to run event step of its variation next.
 void Aud_EmiSetTrackStep(u8 instID, u8 trackID, u8 step, EAudStepMode mode) {
     if (CheckEmitterInstance(instID) != NULL) {
         Emi_SetTrackStep(instID, trackID, step, mode);
@@ -408,9 +410,9 @@ void Aud_EmiTrkCB(u8 instID, u8 trkID, EAudTrkCBReason reason) {
 }
 
 // Sets a four-float vector to (0, 0, 0, 1).
-static void vec4flt_Zero3(f32* pVec) {
-    pVec[2] = 0.0f;
-    pVec[1] = 0.0f;
-    pVec[0] = 0.0f;
-    pVec[3] = 1.0f;
+static void vec4flt_Zero3(f32* vec) {
+    vec[2] = 0.0f;
+    vec[1] = 0.0f;
+    vec[0] = 0.0f;
+    vec[3] = 1.0f;
 }
