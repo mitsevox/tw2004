@@ -51,7 +51,7 @@ order	area	file	task	scope	state
 48	The course	GoTerrainCollision.c	chunk 2/3	Ter_GetLowestGroundTriangle .. Ter_CheckForWorldCollision	done
 49	The course	GoTerrainCollision.c	chunk 3/3	Ter_CheckForWorldCollisionOneGrid .. MaterialTypes_getMaterialID	done
 50	The course	GoTerrainCollision.c	whole-file review	the whole file	done
-51	The course	UActBase.c	pass	the whole file	open
+51	The course	GoDynObjBase.c	pass	the whole file	open
 52	The course	UKernel.c	pass	the whole file	open
 53	The course	GoAnimalActors.c	pass	the whole file	open
 54	The course	GoDynObj.c	chunk 1/2	DynObj_LoadTeoModel .. DynObj_DrawGolfBalls	open

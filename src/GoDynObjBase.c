@@ -1,6 +1,6 @@
-// UActBase.c: the base type of the course's dynamic objects (dynobj.h), whose handling of a message
-// the turning objects and the animals fall back on; the objects that turn at a steady speed; and
-// which handler each type has.
+// GoDynObjBase.c: the base type of the course's dynamic objects (dynobj.h), whose handling of a
+// message the turning objects and the animals fall back on; the objects that turn at a steady speed;
+// and which handler each type has.
 
 #include "dynobj.h"
 #include "camera.h"
@@ -24,9 +24,9 @@ static int DynObjBase_SetRemoved(DynObj* pObj, u8 bRelease, int nUnused) {
 }
 
 // A hit takes points off the object and runs its hit script, which gets whether the points are now
-// below 0 and the hitter's actor id. For DYNOBJ_MSG_HIT_BY_OBJECT nHitter is the hitting object (its
-// nHitAmount is taken off); for DYNOBJ_MSG_HIT_BY_ACTOR_ID it is the id, and the hit takes the
-// message's own number, 10.
+// below 0 and the low 15 bits of the hitter's actor id. For DYNOBJ_MSG_HIT_BY_OBJECT nHitter is the
+// hitting object (its nHitAmount is taken off); for DYNOBJ_MSG_HIT_BY_ACTOR_ID it is the id, and the
+// hit takes the message's own number, 10.
 static int DynObjBase_ApplyHit(int nMsg, DynObj* pObj, int nHitter) {
     int nAmount;
 

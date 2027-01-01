@@ -1155,7 +1155,7 @@ config.libs = [
             Object(Matching, "UIStudio.c", extra_cflags=UIS_CFLAGS),
             Object(Matching, "UISUtils.c", extra_cflags=UIS_CFLAGS),
             Object(Matching, "GoDynObjTypes.c"),
-            Object(Matching, "UActBase.c"),
+            Object(Matching, "GoDynObjBase.c"),
             Object(Matching, "GoShaderObject_PrelitTextured_Gc.c"),
 
             Object(Matching, "Main.c"),
