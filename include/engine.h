@@ -1876,6 +1876,8 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    EVENT_UNLOCKED_NEW_CHARACTER = 66,
+    EVENT_UNLOCKED_NEW_COURSE = 67,
     EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
 } EVENTID_e;
 typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   // event.c's table

@@ -29,7 +29,7 @@ typedef struct LadderEvent {
     s32 nName;                  // 0x3C  the name's offset in the 'TCMS' text
     s32 nTourStop;              // 0x40  the tour stop number the map shows
 } LadderEvent;
-LadderEvent gLadderEvents[25];          // the 'TCM ' chunk, copied as it is
+LadderEvent gLadderEvents[LADDER_NUM_EVENTS];   // the 'TCM ' chunk, copied as it is
 
 // The 'TCMS' text: the events' names.
 typedef struct LadderNames {
@@ -396,7 +396,7 @@ int GameMode4_GetEventMenuOnlyValue(int nEvent) {
 // Copies event nEvent's name (its nName offset into the 'TCMS' text, gLadderNames) to szOut; szOut
 // is left as it was for an event outside 0..24.
 void GameMode4_GetEventName(int nEvent, char* szOut) {
-    if (nEvent < 0 || nEvent >= 25) return;
+    if (nEvent < 0 || nEvent >= LADDER_NUM_EVENTS) return;
     strcpy(szOut, gLadderNames.pText + gLadderEvents[nEvent].nName);
 }
 
