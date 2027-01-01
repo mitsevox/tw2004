@@ -1,4 +1,4 @@
-// GameModeBestBall.c: game mode 19, two-against-two stroke play where each team counts its better
+// GameMode_BestBall.c: game mode 19, two-against-two stroke play where each team counts its better
 // ball on every hole. Team 0 is players 0 and 1, team 1 players 2 and 3. The mode's callbacks, then
 // the team scores the scorecard and the round total use (GM_BestBallMode_GetTeamHoleScore,
 // GM_BestBallMode_GetTeamRelativeScore). At the end of each hole the ball that does not count gets

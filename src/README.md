@@ -319,7 +319,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | Mode | File | Name | What it is |
 |---|---|---|---|
 | 0 | GameMode_Stroke.c | T6 | stroke play (modes 9, 12..17, 22, 23 reuse some of its callbacks) |
-| 1 | GameModeMatch.c | T6 | match play with sudden-death playoff |
+| 1 | GameMode_Match.c | T6 | match play with sudden-death playoff |
 | 2 | GameMode_Skins.c | T6/T7 | skins |
 | 4 | LadderedMode.c | T05 | the 25-event ladder's matches |
 | 5 | PlayNowMode.c | T03/T05 | the Play Now challenges: 83 (`'PLY '`); also run by mode 24 |
@@ -336,7 +336,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 16 | GameMode_SkillZoneTarget.c | T7 | 20 balls at the targets in any order |
 | 17 | GameMode_SkillZoneTargetToTarget.c | T7 | the targets in order with 5 balls |
 | 18 | GameMode_Stableford.c | T6 | modified Stableford |
-| 19 | GameModeBestBall.c | T6 | two-against-two best ball stroke play |
+| 19 | GameMode_BestBall.c | T6 | two-against-two best ball stroke play |
 | 20 | GameModeFourBall.c | T6 | two-against-two best ball match play |
 | 21 | GameModeAlternateShot.c | T6 | two-against-two alternate shot |
 | 22 | GameMode22.c | ours | long-drive contest; also the trophy case's text |

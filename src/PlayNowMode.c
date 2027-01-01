@@ -62,6 +62,25 @@ static u8    PlayNow_GameFinished(u8 bCheck);
 static int   PlayNow_CountGroupChallenges(int nGroup);
 static u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck);
 
+// The group of the current challenge.
+s32 PlayNow_GetCurrentGroup(void) {
+    return gChallengeList[gCurChallenge].nGroup;
+}
+
+// The index in the list being played of group nGroup's first challenge; 0, not -1, when the list has
+// no such group.
+int PlayNow_GetGroupFirstChallenge(int nGroup) {
+    int i;
+    int nFirst = 0;
+    for (i = 0; i < gNumChallenges; i++) {
+        if (nGroup == gChallengeList[i].nGroup) {
+            nFirst = i;
+            break;
+        }
+    }
+    return nFirst;
+}
+
 // Game mode 5 (the Play Now challenges) starts, from GM_SetModeType: its own shutdown, hole-start,
 // end-game, hole-finished and hole-over callbacks go in, nMaxGolfers and nMinGolfers become 1, no restart is
 // pending, and the challenge list goes back to the mode's own 83 (gPlayNowChallenges; mode 24 swaps

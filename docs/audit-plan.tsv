@@ -173,8 +173,8 @@ order	area	file	task	scope	state
 170	Game modes	GameModeReplay.c	pass	the whole file	open
 171	Game modes	GameMode_Stroke.c	pass	the whole file	open
 172	Game modes	GameMode_Stableford.c	pass	the whole file	open
-173	Game modes	GameModeMatch.c	pass	the whole file	open
-174	Game modes	GameModeBestBall.c	pass	the whole file	open
+173	Game modes	GameMode_Match.c	pass	the whole file	open
+174	Game modes	GameMode_BestBall.c	pass	the whole file	open
 175	Game modes	LadderedMode.c	pass	the whole file	open
 176	Game modes	GameModeAlternateShot.c	pass	the whole file	open
 177	Game modes	GameModeFourBall.c	pass	the whole file	open

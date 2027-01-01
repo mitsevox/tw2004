@@ -5,7 +5,7 @@
 // point is booked on the team's first player (0 or 2). The match ends once a team leads by more
 // holes than are left; level after the last hole, a sudden-death playoff follows. A human team that
 // beats an all-CPU team over a full round is paid the team stroke prize (GameModeFourBall_EndGame).
-// GameModeBestBall.c (mode 19) is its stroke-play twin.
+// GameMode_BestBall.c (mode 19) is its stroke-play twin.
 
 #include "golfer.h"
 #include "ball.h"

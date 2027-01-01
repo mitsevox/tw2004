@@ -721,9 +721,9 @@ void GUI_QueueTip(int nTip);
 // Each mode's setup, called by GM_SetModeType.
 void GameModeAlternateShot_Init(void);                 // mode 21 (GameModeAlternateShot.c)
 void GameModeBattle_Init(void);                 // mode 25 (GameModeBattle.c)
-void GameModeBestBall_Init(void);                 // mode 19 (GameModeBestBall.c)
+void GameModeBestBall_Init(void);                 // mode 19 (GameMode_BestBall.c)
 void GameModeFourBall_Init(void);                 // mode 20 (GameModeFourBall.c)
-void GameModeMatch_Init(void);                 // mode 1 (GameModeMatch.c)
+void GameModeMatch_Init(void);                 // mode 1 (GameMode_Match.c)
 void PlayNow_Init(void);                 // mode 5
 void GameModePractice_Init(void);                 // mode 9
 void GameModeDriverRTE_Init(void);                 // mode 24
@@ -767,21 +767,21 @@ s32  GameMode12_GetScoredSurface(int nPlayer, int i);
 s32  GameMode12_GetScoredSurfaceHits(int nPlayer, int i);
 void GameMode12_ListScoredSurfaces(int nPlayer);
 
-int  GM_BestBallMode_GetTeamHoleScore(int nPlayer, int nHole);   // GameModeBestBall.c
+int  GM_BestBallMode_GetTeamHoleScore(int nPlayer, int nHole);   // GameMode_BestBall.c
 int  GM_BestBallMode_GetTeamRelativeScore(int nPlayer, u8 bCurrent);
 
-// GameModeMatch.c: match play, which the other two-player modes build on
+// GameMode_Match.c: match play, which the other two-player modes build on
 extern u8  gbTestingHoleEnd;            // the hole-finished test excuses the holed side's own players
 void GameModeMatch_SetupNextGolfer(void);
-s32  GameModeMatch_GetHonors(int nPlayer);
-u8   GameModeMatch_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeMatch_GameFinished(u8 bCheck);            // the game is over
-u8   GameModeMatch_GoToPlayoff(u8 bCheck);
+s32  GameModeMatch_GetHonors(int ignore);
+u8   GameModeMatch_HoleFinished(int PlayerID, u8 predict);
+u8   GameModeMatch_GameFinished(u8 predict);
+u8   GameModeMatch_GoToPlayoff(u8 predict);
 void GameModeMatch_EndHole(void);
-s32  PlayNow_GetCurrentGroup(void);
-int  PlayNow_GetGroupFirstChallenge(int n);
 
 // PlayNowMode.c
+s32  PlayNow_GetCurrentGroup(void);
+int  PlayNow_GetGroupFirstChallenge(int nGroup);
 void PlayNow_DeInit(void);
 void PlayNow_SelectChallenge(s32 nChallenge);
 void PlayNow_StartChallenge(void);

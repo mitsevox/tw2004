@@ -595,7 +595,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Array index cast to `u32` moves the hoisting.** In the GameMode2 (Skins) honors
   loop (`fn_800F8278`), `gPlayers[(u32)i].field[h]` is what gives the original's base + h*4
   hoisted out of the loop; the plain `int` index computes it differently. The same `(u32)` index
-  matched in GameModeMatch.c and in Stableford `fn_800FE8A8`: it is EA's habit (likely from a
+  matched in GameMode_Match.c and in Stableford `fn_800FE8A8`: it is EA's habit (likely from a
   macro of theirs), so it is written without a fake-match comment.
 - **[verified] Writing a float's bits through a union drops an earlier dead store; a pointer cast
   (`*(u32*)&f = ...`) keeps it.** urandom Misc_RandFuncf 88.2 -> 100.

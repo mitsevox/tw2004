@@ -61,11 +61,11 @@ GameMode7.c	open
 GameMode8.c	open		
 GameModeAlternateShot.c	open		
 GameModeBattle.c	open		
-GameModeBestBall.c	open		
+GameMode_BestBall.c	open		
 GameModeDriverPGATour.c	open		
 GameModeDriverRTE.c	open		
 GameModeFourBall.c	open		
-GameModeMatch.c	open		
+GameMode_Match.c	open		
 GameModeReplay.c	open		
 GameMode_Stableford.c	open		
 GameMode_Stroke.c	open		
