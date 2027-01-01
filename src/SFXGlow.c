@@ -1,23 +1,22 @@
-// Code8009B340.c: the fading glows, rings of light that grow and fade out, kept in a list
-// and queued for drawing with the other glows. Nothing in the game adds one.
+// SFXGlow.c: a list of glows that change size and fade with time, queued for drawing with the other
+// glows. Nothing in the game adds one.
 
 #include "glows.h"
 
-static void FadeGlow_Free(FadeGlow* pGlow);
-
-FadeGlow* gpFadeGlowList;
+TSFXGlow* gpSFXGlowList;
 
 // fake match: never called, orders the float constants
-static f32 FadeGlow_OrderConstants(f32 x) {
-    return x * 255.0f;
+static f32 SFXGlow_OrderConstants(f32 fValue) {
+    return fValue * 255.0f;
 }
 
-static void FadeGlow_Free(FadeGlow* pGlow) {
+static void SFXGlow_Free(TSFXGlow* pGlow) {
     Circular_MemFreeFunc(pGlow);
 }
 
-// Grows and fades a glow by fTime seconds; one that has faded out is marked to be freed.
-static void FadeGlow_Update(FadeGlow* pGlow, f32 fTime) {
+// Changes a glow's radii and alpha by fTime seconds; one whose alpha falls below 0 is marked to be
+// freed.
+static void SFXGlow_Update(TSFXGlow* pGlow, f32 fTime) {
     pGlow->fRadius = pGlow->fRadiusSpeed * fTime + pGlow->fRadius;
     pGlow->fInnerRadius = pGlow->fRadius + pGlow->fInnerOffset;
     if (pGlow->fInnerRadius < 0.0f) {
@@ -26,14 +25,14 @@ static void FadeGlow_Update(FadeGlow* pGlow, f32 fTime) {
     pGlow->fAlpha = pGlow->fAlphaSpeed * fTime + pGlow->fAlpha;
     if (pGlow->fAlpha < 0.0f) {
         pGlow->fAlpha = 0.0f;
-        pGlow->uFlags |= FADEGLOW_FADED;
+        pGlow->uFlags |= SFXGLOW_FADED;
         return;
     }
     pGlow->uColor = (pGlow->uColor & 0xFFFFFF) | ((u32)(s32)(255.0f * pGlow->fAlpha) << 24);
 }
 
-// Queues a glow's rings: full color at its radius, clear at the other edge.
-static void FadeGlow_Draw(FadeGlow* pGlow) {
+// Queues a glow's rings, each from its color at fRadius to clear at the other edge.
+static void SFXGlow_Draw(TSFXGlow* pGlow) {
     f32* pPos;
 
     if (pGlow->pAnchor != NULL) {
@@ -41,12 +40,12 @@ static void FadeGlow_Draw(FadeGlow* pGlow) {
     } else {
         pPos = pGlow->vPos;
     }
-    if (pGlow->uFlags & FADEGLOW_INNER_RING) {
+    if (pGlow->uFlags & SFXGLOW_INNER_RING) {
         ColGlow_AddGlowToCurrentListWithSortingInfo(pPos, 0, pGlow->uColor, pGlow->fInnerRadius,
                                                     pGlow->fRadius, GLOW_RING_24, 0.0f, 0, 1);
         return;
     }
-    if (pGlow->uFlags & FADEGLOW_BOTH_RINGS) {
+    if (pGlow->uFlags & SFXGLOW_BOTH_RINGS) {
         ColGlow_AddGlowToCurrentListWithSortingInfo(pPos, 0, pGlow->uColor, pGlow->fInnerRadius,
                                                     pGlow->fRadius, GLOW_RING_24, 0.0f, 0, 1);
         ColGlow_AddGlowToCurrentListWithSortingInfo(pPos, pGlow->uColor, 0, pGlow->fRadius,
@@ -56,22 +55,22 @@ static void FadeGlow_Draw(FadeGlow* pGlow) {
 }
 
 // Frees the glows that have faded out.
-static void FadeGlow_FreeFaded(void) {
-    FadeGlow* pGlow;
-    FadeGlow* pNext;
-    FadeGlow* pPrev;
+static void SFXGlow_FreeFaded(void) {
+    TSFXGlow* pGlow;
+    TSFXGlow* pNext;
+    TSFXGlow* pPrev;
 
     pPrev = NULL;
-    pGlow = gpFadeGlowList;
+    pGlow = gpSFXGlowList;
     while (pGlow != NULL) {
         pNext = pGlow->pNext;
-        if (pGlow->uFlags & FADEGLOW_FADED) {
+        if (pGlow->uFlags & SFXGLOW_FADED) {
             if (pPrev != NULL) {
                 pPrev->pNext = pNext;
             } else {
-                gpFadeGlowList = pNext;
+                gpSFXGlowList = pNext;
             }
-            FadeGlow_Free(pGlow);
+            SFXGlow_Free(pGlow);
         } else {
             pPrev = pGlow;
         }
@@ -80,41 +79,41 @@ static void FadeGlow_FreeFaded(void) {
 }
 
 // Advances every glow by fTime seconds, then frees the ones that have faded out.
-void FadeGlow_UpdateAll(f32 fTime) {
-    FadeGlow* pGlow;
+void SFXGlow_UpdateAll(f32 fTime) {
+    TSFXGlow* pGlow;
 
-    for (pGlow = gpFadeGlowList; pGlow != NULL; pGlow = pGlow->pNext) {
-        FadeGlow_Update(pGlow, fTime);
+    for (pGlow = gpSFXGlowList; pGlow != NULL; pGlow = pGlow->pNext) {
+        SFXGlow_Update(pGlow, fTime);
     }
-    FadeGlow_FreeFaded();
+    SFXGlow_FreeFaded();
 }
 
 // Queues every glow for drawing.
-void FadeGlow_DrawAll(void) {
-    FadeGlow* pGlow;
+void SFXGlow_DrawAll(void) {
+    TSFXGlow* pGlow;
 
-    for (pGlow = gpFadeGlowList; pGlow != NULL; pGlow = pGlow->pNext) {
-        FadeGlow_Draw(pGlow);
+    for (pGlow = gpSFXGlowList; pGlow != NULL; pGlow = pGlow->pNext) {
+        SFXGlow_Draw(pGlow);
     }
 }
 
-static void FadeGlow_FreeAll(void) {
-    FadeGlow* pGlow;
-    FadeGlow* pNext;
+static void SFXGlow_FreeAll(void) {
+    TSFXGlow* pGlow;
+    TSFXGlow* pNext;
 
-    pGlow = gpFadeGlowList;
+    pGlow = gpSFXGlowList;
     while (pGlow != NULL) {
         pNext = pGlow->pNext;
-        FadeGlow_Free(pGlow);
+        SFXGlow_Free(pGlow);
         pGlow = pNext;
     }
-    gpFadeGlowList = NULL;
+    gpSFXGlowList = NULL;
 }
 
-void FadeGlow_Init(void) {
-    gpFadeGlowList = NULL;
+void SFXGlow_Init(void) {
+    gpSFXGlowList = NULL;
 }
 
-void FadeGlow_Shutdown(void) {
-    FadeGlow_FreeAll();
+void SFXGlow_Shutdown(void) {
+    SFXGlow_FreeAll();
 }

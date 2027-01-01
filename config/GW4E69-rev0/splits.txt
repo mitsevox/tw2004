@@ -742,7 +742,7 @@ SunFlr.c:
 	.sdata      start:0x802813B8 end:0x802813C0
 	.sdata2     start:0x80283E98 end:0x80283EC0
 
-Code8009B340.c:
+SFXGlow.c:
 	.text       start:0x8009B320 end:0x8009B630
 	.sbss       start:0x80281FA0 end:0x80281FA8
 	.sdata2     start:0x80283EC0 end:0x80283EC8
@@ -980,7 +980,7 @@ ScreenClear.c:
 	.sbss       start:0x802821F0 end:0x802821F8
 	.sdata2     start:0x80284238 end:0x80284248
 
-Code800BA940.c:
+BallGlow.c:
 	.text       start:0x800BA940 end:0x800BAD60
 	.bss        start:0x801FA0F0 end:0x801FA198
 	.sdata      start:0x80281518 end:0x80281520

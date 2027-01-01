@@ -1057,7 +1057,7 @@ config.libs = [
             Object(Matching, "FEObject.c"),
             Object(Matching, "uiEATrax.c"),
             Object(Matching, "ScreenClear.c"),
-            Object(Matching, "Code800BA940.c"),
+            Object(Matching, "BallGlow.c"),
             Object(Matching, "LLMath_Gc.c"),
             Object(Matching, "SitDevMisc.c"),
             Object(Matching, "SitDevFile.c"),
@@ -1181,7 +1181,7 @@ config.libs = [
             Object(Matching, "event.c"),
             Object(Matching, "SitDev.c"),
             Object(Matching, "char_skin.c"),
-            Object(Matching, "Code8009B340.c"),
+            Object(Matching, "SFXGlow.c"),
         ],
     },
     {

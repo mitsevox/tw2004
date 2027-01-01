@@ -3,6 +3,7 @@ AnimStream.c	open
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
+BallGlow.c	done	b1ad6664	claude-review
 BootCourse.c	open		
 CaddieTips.c	open		
 Calendar.c	done	2fad7246	claude-review
@@ -15,11 +16,9 @@ Code8002C984.c	open
 Code8002DB80.c	open		
 Code8002EE1C.c	open		
 Code80090940.c	open		
-Code8009B340.c	open		
 Code800B1AA8.c	open		
 Code800B1D3C.c	open		
 Code800B7210.c	open		
-Code800BA940.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
@@ -160,6 +159,7 @@ PsBallFx.c	open
 PsMgr.c	open		
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	open		
+SFXGlow.c	done	4d7ecb7e	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
@@ -201,7 +201,7 @@ UMath.c	done	db5f2ece	claude-review
 UMemPool.c	done	db5f2ece	claude-review
 UNetwork.c	done	e81334d8	claude-review
 UObject.c	done	23ee123c	claude-review
-UObject3D.c	open		
+UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	open		
