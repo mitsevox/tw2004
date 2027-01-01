@@ -24,7 +24,7 @@ u8* gpConstantAlphaActive = &gbConstantAlphaActive;
 static TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
 
 // A DynObj is going: every item whose def has its id counts one fewer (nLive).
-void fn_8000E830(DynObj* pObj) {
+void ObjCounter_UncountObject(DynObj* pObj) {
     ObjCounter** ppItem;
     ObjCounterState* pState;
     int n;

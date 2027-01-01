@@ -443,7 +443,7 @@ void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
             setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
             setup.pScripts = NULL;
             nId = Kernel_CreateObjectId(&setup);
-            if (nId != -2) {
+            if (nId != KERNEL_NO_OBJECT) {
                 gpDynObjState->apPitchMark[gpDynObjState->nNextPitchMark] = Kernel_FindObjectById(nId);
             }
         } else {
@@ -491,7 +491,7 @@ void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
         setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
         setup.pScripts = NULL;
         nId = Kernel_CreateObjectId(&setup);
-        if (nId != -2) {
+        if (nId != KERNEL_NO_OBJECT) {
             gpDynObjState->apDivotHole[nPlayer] = Kernel_FindObjectById(nId);
         }
     }
@@ -834,7 +834,7 @@ void DynObj_DivotAdd(f32* pPos, int nPlayer) {
         setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
         setup.pScripts = NULL;
         nId = Kernel_CreateObjectId(&setup);
-        if (nId != -2) {
+        if (nId != KERNEL_NO_OBJECT) {
             pMgr->pObj = Kernel_FindObjectById(nId);
         }
         pMgr->bCreated = 1;
@@ -959,7 +959,7 @@ void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap) {
         setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
         setup.pScripts = NULL;
         nId = Kernel_CreateObjectId(&setup);
-        if (nId != -2) {
+        if (nId != KERNEL_NO_OBJECT) {
             pMgr->pObj = Kernel_FindObjectById(nId);
         }
         pMgr->bCreated = 1;

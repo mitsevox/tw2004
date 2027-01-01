@@ -399,8 +399,8 @@ LAYOUT_ASSERT(TexBank, 0x30);
 // LLTex.c: the items gpObjCounterList lists (a count, then that many item pointers), which fn_8000E884
 // steps by message.
 typedef struct ObjCounterDef {
-    s32  nActorId;              // 0x00  the id its item goes by: a DynObj's nActorId (fn_8000E830), a
-                                //       script's id (fn_8000E948)
+    s32  nActorId;              // 0x00  the id its item goes by: a DynObj's nActorId
+                                //       (ObjCounter_UncountObject), a script's id (fn_8000E948)
     u8   unk4[0x18 - 0x4];
     u8   nGroup;                // 0x18  fn_8000E9A8 sends a message to every item of a group
 } ObjCounterDef;
@@ -411,7 +411,8 @@ typedef struct ObjCounterState {
     s16  nMaxLive;              // 0x14  message 0x47 steps only while nLive is below it
     s16  uFlags;                // 0x16  bit 0 and two 4-bit counters (bits 8-11, 12-15)
     s16  bStepAllowed;          // 0x18  message 0x47 steps only while it is not 0
-    s16  nLive;                 // 0x1A  one less when a DynObj with the def's id goes (fn_8000E830)
+    s16  nLive;                 // 0x1A  one less when a DynObj with the def's id goes
+                                //       (ObjCounter_UncountObject)
     u8   unk1C[0x2C - 0x1C];
     ObjCounterDef* pDef;        // 0x2C
 } ObjCounterState;
@@ -453,7 +454,7 @@ void TX_vFreeTextureDataInTextureGroup(TexBank* pBank); // LLTex.c: free a bank'
 int  TX_uiFindTextureIndexFromID(TexBank* pBank, u64 uHash);
 #define TX_NO_TEXTURE_INDEX 0x80000000
 void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex);   // LLTex.c: set up the texture's TEV stages
-void fn_8000E830(struct DynObj* pObj);
+void ObjCounter_UncountObject(struct DynObj* pObj);
 void TX_vInitModule(void);
 void TX_vCloseModule(void);
 void fn_80010028(TexBank* pBank);
@@ -937,12 +938,12 @@ typedef struct ParticleParams {
     f32  vMinColor[4];          // 0xD0  }   the change a second, the least, the most
     f32  vMaxColor[4];          // 0xE0  }
     f32  vStartColor[4];        // 0xF0  }   and where they start
-    f32  fRotDrag;              // 0x100  never 0 (fn_8009943C); has no effect
+    f32  fRotDrag;              // 0x100  never 0 (FstPart_StartActorEmitter); has no effect
     f32  fAlphaIn0;             // 0x104  } the fade-in's limit on alpha, 256 being full: at age 0,
     f32  fAlphaInRate;          // 0x108  }   and how fast it rises
     f32  fUnreadInvRotDrag;     // 0x10C  1 / fRotDrag; not read
     f32  fDrag;                 // 0x110  how fast a particle's velocity decays to the terminal one, per
-                                //        second; never 0 (fn_8009943C)
+                                //        second; never 0 (FstPart_StartActorEmitter)
     f32  fMaxSize;              // 0x114  a particle stops growing at it
     f32  fSizeChangeRate;       // 0x118  a second
     f32  fUnreadInvDrag;        // 0x11C  1 / fDrag; not read
@@ -1950,7 +1951,5 @@ void fn_800106AC(int n);
 void fn_800106B8(u8 b);
 // UFstPart.c
 void FstPart_FreeAllEmitters(void);
-// UKernel.c
-void Kernel_RemoveAllObjects(void);
 
 #endif

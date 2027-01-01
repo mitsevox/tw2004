@@ -188,7 +188,7 @@ static void GO_vInitModules(void) {
     Wind_vInitModule();
     Object_InitStateList();
     DynObj_InitModule_Empty();
-    Kernel_InitOnStartup();
+    Kernel_InitModules_Empty();
     LI_vInitModule();
     LI_InitModules_Empty();
     LF_vInitModule();
@@ -206,7 +206,7 @@ static void GO_vCloseModules(void) {
     LF_vCloseModule();
     LI_CloseModules_Empty();
     LI_vCloseModule();
-    Kernel_CloseOnShutdown();
+    Kernel_CloseModules_Empty();
     Object_ShutdownStateList();
     DynObj_CloseModule_Empty();
     Wind_vCloseModule();

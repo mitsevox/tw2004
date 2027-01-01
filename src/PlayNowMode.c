@@ -23,7 +23,7 @@ Challenge* gChallengeList = gPlayNowChallenges; // the list being played (mode 2
 s32 gNumChallenges = 83;                // its length
 
 Challenge  gPlayNowChallenges[83];      // mode 5's own challenges ('PLY ')
-ChallengeSpot gPlayNowBallSpots[83];    // where each places the ball (course objects of type 10)
+ChallengeSpot gPlayNowBallSpots[83];    // where each places the ball (DYNOBJ_TYPE_BALL_SPOT)
 
 // The played mode's own callbacks, kept by PlayNow_StartChallenge while mode 5's stand in for them.
 void (*gPlayNowModeShutdown)(void);                             // pfnShutdown (called once)
@@ -119,9 +119,9 @@ static void PlayNow_Shutdown(void) {
 void PlayNow_DeInit(void) {
 }
 
-// A course object of type 10, from the 'Cact' handler (Kernel_DownloadActors): the spot where challenge
-// nChallenge (1-based; 84 and up are ignored) places the ball is copied into gPlayNowBallSpots, and
-// the object is freed.
+// A DYNOBJ_TYPE_BALL_SPOT actor, from the 'Cact' handler (Kernel_DownloadActors): the spot where
+// challenge nChallenge (1-based; 84 and up are ignored) places the ball is copied into
+// gPlayNowBallSpots, and the object is freed.
 void PlayNow_LoadBallSpot(void* pObj) {
     ChallengeSpotRecord* pRecord = *(ChallengeSpotRecord**)pObj;
     int i = pRecord->nChallenge - 1;
