@@ -330,7 +330,6 @@ int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
 int  GameAnalysis_CountTotalPutts(int nPlayer);
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
 int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
-s32  GameModeBattle_GetClubLostOnLastHole(int plrID);          // GameMode_Battle.c
 // SitDevStateVector.c: what the game mode answers the commentary scripts' values with
 s32  GM_GetPotentialHoleResult(int nPlayer);    // gpGame->pfnGetPotentialHoleResult
 s32  GM_GetCurrentEventLead(int nPlayer);       // gpGame->pfnGetCurrentLead's answer
@@ -748,6 +747,7 @@ u8   GameModeBattle_RemoveClub(int plrID, int club);
 void GameModeBattle_AddClub(int plrID, int club);
 s32  GameModeBattle_GetNumberStartingClubs(int plrID);
 u8   GameModeBattle_CanAddClub(int plrID, int club);
+s32  GameModeBattle_GetClubLostOnLastHole(int plrID);
 u8   GameModeBattle_ShowEndOfHole_ClubAddRemove_UI(void);
 s32  GameModeBattle_GetHoleWinner(void);
 

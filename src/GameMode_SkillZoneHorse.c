@@ -215,7 +215,8 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                                 0);
                     RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
                                               &x, &y);
-                    GameMsg_Send5Ints(0x33, gHorseShotPoints, 512.0f * x, 448.0f * y, nSurface, 1);
+                    GameMsg_Send5Ints(0x33, gHorseShotPoints, SCREEN_WIDTH * x, SCREEN_HEIGHT * y, nSurface,
+                                      1);
                 }
             }
             if (gHorseLeader != PLAYER_NONE) {

@@ -7,8 +7,6 @@
 #include "engine.h"
 #include "game/save.h"
 
-#define NO_HOLE_WINNER 5        // gBattleHoleWinner when the hole was halved
-
 // The clubs that can never be taken.
 #define REQUIRED_CLUBS ((1 << CLUB_5IRON_e) | (1 << CLUB_SANDWEDGE_e) | (1 << CLUB_PUTTER_e))
 
@@ -19,7 +17,7 @@ s32 gBattleStartClubCount[5];
 // The club each player lost after the last hole (CLUB_MAX_e: none).
 s32 gBattleClubLostThisHole[5] = {CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e};
 
-s32 gBattleHoleWinner = NO_HOLE_WINNER;
+s32 gBattleHoleWinner = PLAYER_NONE;    // the last hole's winner; PLAYER_NONE when it was halved
 u8  gbBattleShowClubAddRemove;  // the last hole's winner gets to pick a club
 
 static void GameModeBattle_Shutdown(void);
@@ -78,7 +76,7 @@ static u8 GameModeBattle_GameFinished(u8 predict) {
 static void GameModeBattle_EndHole(void) {
     int i;
     gbBattleShowClubAddRemove = 0;
-    gBattleHoleWinner = NO_HOLE_WINNER;
+    gBattleHoleWinner = PLAYER_NONE;
     if (Player_IsHoled(0) &&
         gPlayers[0].nStrokes[Game_CurHoleIndex()] < gPlayers[1].nStrokes[Game_CurHoleIndex()]) {
         gPlayers[0].nModePoints[Game_CurHoleIndex()] = 1;
@@ -101,8 +99,10 @@ static void GameModeBattle_EndHole(void) {
     }
 }
 
-// The match is over: after a full round that is not a Play Now challenge, a human winner is paid by
-// the margin in holes won. Running the other player out of clubs counts as a margin of 0.
+// The match is over, after a full round that is not a Play Now challenge. A human with an active profile
+// who beats a CPU golfer wins that golfer's prize: a base amount, and more for each hole of the margin,
+// up to 5. Beating a human pays nothing. A win over a player with at most one club left to lose, who
+// has just lost a hole, counts as a margin of 0.
 static void GameModeBattle_EndGame(void) {
     int winner;
     int loser;
@@ -170,7 +170,8 @@ int GameModeBattle_NumRemovableClubsLeft(int plrID) {
     return clubCount;
 }
 
-// The winner of the hole takes a club out of player plrID's bag. Returns whether it was there.
+// The winner of the hole takes a club out of player plrID's bag. Returns whether it was taken: a
+// required club never is.
 u8 GameModeBattle_RemoveClub(int plrID, int club) {
     u8 retval;
     if (GameModeBattle_ClubIsRequired(club)) {
@@ -218,7 +219,7 @@ u8 GameModeBattle_CanAddClub(int plrID, int club) {
     return retval;
 }
 
-// CLUB_MAX_e when the player lost none.
+// The club the player lost after the last hole, CLUB_MAX_e for none.
 s32 GameModeBattle_GetClubLostOnLastHole(int plrID) {
     return gBattleClubLostThisHole[plrID];
 }
@@ -227,7 +228,7 @@ u8 GameModeBattle_ShowEndOfHole_ClubAddRemove_UI(void) {
     return gbBattleShowClubAddRemove;
 }
 
-// 0 or 1, or NO_HOLE_WINNER.
+// The last hole's winner, PLAYER_NONE when it was halved.
 s32 GameModeBattle_GetHoleWinner(void) {
     return gBattleHoleWinner;
 }

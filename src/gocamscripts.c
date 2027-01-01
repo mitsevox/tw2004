@@ -1257,7 +1257,7 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSu
 // ahead of the ball along its velocity (fLookSideOffset level, fLookUpOffset up), 13 and 15 the
 // ball (13 the ground under it, its height eased), 14 the ball at the camera's height, 1
 // Player.vBall, 2 and 3 halfway between the golfer's bones 0x39 and 0x47, 4 and 5 bone 1, 6 and 7
-// bone 10 (3, 5 and 7 lagged by CameraScript_LagTargetPoint), 9 the aim (Player.vTargetCopy, lagged
+// bone 10 (3, 5 and 7 lagged by CameraScript_LagTargetPoint), 9 the aim (Player.bouncePos, lagged
 // by CameraScript_LagAimMarker), 10 the pin, 11 the player's tee, 22 and 24 the shot's vLook. Most
 // points are raised by the shot's fLookUpOffset and moved fLookSideOffset sideways
 // (CameraScript_OffsetLookVector; the other way for a lefty where CameraScript_FlipCameraForLefty
@@ -1446,7 +1446,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         break;
     case CAMPOINT_AIM:
         if (CameraScript_SnapToScript(pScript, pShot) || pScript->pNextShot != NULL) {
-            Vec3Copy(gPlayers[nPlayer].vTargetCopy, pOut);
+            Vec3Copy(gPlayers[nPlayer].bouncePos, pOut);
             CameraScript_OffsetLookVector(pOut, pCam, pShot->fLookUpOffset, pShot->fLookSideOffset);
         } else {
             CameraScript_LagAimMarker(nPlayer, pOut, pCam, pShot, 1, 0, gpCamTuning->fAimMarkerLag, 0.0f,
@@ -1503,7 +1503,7 @@ static void CameraScript_CalculateShoulderShake(CamShot* pShot, f32* pOut, f32 f
 }
 
 // Turns the look-at point pSub (level, about the camera pCam) towards the aim marker
-// (Player.vTargetCopy, moved by pShot's fLookUpOffset and fLookSideOffset when there is one) by the
+// (Player.bouncePos, moved by pShot's fLookUpOffset and fLookSideOffset when there is one) by the
 // angle between them over fRate frames' worth (at least 1), keeping the goal's level distance; its
 // height moves by fYShare of the way. With bClose an aim nearer than the tuning's fAimMarkerMinDist
 // is pushed out; with bLimit, one farther than fMinDist sits at most fAimMarkerMaxDrop below the
@@ -1537,7 +1537,7 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CamShot* pShot
         fDiv = fFrames;
     }
     if (0.0f != fDiv && gSession.nPaused == 0) {
-        Vec3Copy(gPlayers[nPlayer].vTargetCopy, vAim);
+        Vec3Copy(gPlayers[nPlayer].bouncePos, vAim);
         fOldY = pSub[1];
         Vec3Copy(vAim, vGoal);
         if (pShot != NULL) {
@@ -1856,7 +1856,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
     f32 fReach;
     f32 fHeight;
 
-    Vec3Copy(gPlayers[nPlayer].vTargetCopy, vTarget);
+    Vec3Copy(gPlayers[nPlayer].bouncePos, vTarget);
     if (gSession.nSplitScreen == 0
         && (gPlayers[nPlayer].ballBefore.nState == 0 || gPlayers[nPlayer].ballBefore.nState == 1
             || gPlayers[nPlayer].ballBefore.nState == 5)) {
@@ -2290,7 +2290,7 @@ u8 CameraScript_IsDefaultSwingCam(CamShot* pShot, int nPlayer, f32* pCam) {
         return 0;
     }
     pBall = gPlayers[nPlayer].vBall;
-    Vec3_Sub(gPlayers[nPlayer].vTargetCopy, pBall, vAim);
+    Vec3_Sub(gPlayers[nPlayer].bouncePos, pBall, vAim);
     vAim[1] = 0.0f;
     if (0.0f != vAim[0] || 0.0f != vAim[1] || 0.0f != vAim[2]) {
         LLMath_Normalize3(vAim, vAim);

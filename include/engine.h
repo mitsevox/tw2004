@@ -642,6 +642,10 @@ void* File_ReadFileToHeap(const char* filename, u32* fileLength, int align);
 
 // ---- the renderer ----------------------------------------------------------------------------
 
+// The screen, in pixels.
+#define SCREEN_WIDTH  512
+#define SCREEN_HEIGHT 448
+
 void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu);  // LLDisp_Gc.c: reset the console
                                         //       (OSResetSystem's arguments) unless a memory card is busy
 void Displ_FrameStart(void);            // LLDisp_Gc.c: start a frame, viewport on the whole frame

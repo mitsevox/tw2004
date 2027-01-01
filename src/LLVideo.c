@@ -201,9 +201,9 @@ static void LLVideo_DarkenScreen(int nFlags) {
         RC_ApplyRenderCtxToRenderState(RC_spGetCurrentRenderCtx());
         // both branches set the same scissor
         if (bBit0) {
-            RenderState_SetScissor(0, 0, 512, 448);
+            RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         } else {
-            RenderState_SetScissor(0, 0, 512, 448);
+            RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
         RenderState_SetBlendFactors(4, 5);
         RenderView_SetUseCurrentMatrices(0);
@@ -388,13 +388,13 @@ static void LLVideo_EndPlayback(void) {
 // colour 10 on the current font packet. LLVideo_RestoreRender puts it back.
 static void LLVideo_SetupRender(void) {
     DL_vWaitForEndOfDrawing();
-    RenderState_SetRenderSurface(0, 512, 448, 0, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, DS_WRITE_COLOR, 1);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    RenderState_SetScissor(0, 0, 512, 448);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_SetColor(NULL);
     gpVideoSlots->nSavedAddMode = FO_eGetCurrentAddMode();
@@ -414,7 +414,7 @@ static void LLVideo_RestoreRender(void) {
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderState_Flush();
     Displ_FrameEnd();
@@ -462,7 +462,7 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
             nLastFrame = LLVideo_GetFrame(pVideo);
             Displ_FrameStart();
             RenderView_FrameStart_Empty();
-            RenderState_SetScissor(0, 0, 512, 448);
+            RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
             RenderState_Flush();
             if (bFirst) {
                 RenderView_MakeQuad(xy, NULL, 0.0f, 0.0f, 1.0f, 1.0f);

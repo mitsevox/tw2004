@@ -176,7 +176,7 @@ static void EVENT_NextClub(int nPlayer, int nEvent, void* pData, int nArg) {
     }
     if (gPlayers[nPlayer].nShotKind != 2) {
         Shot_FitTargetToClub(nPlayer);
-        LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
+        LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].originalTargetPos);
     }
     gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
     fn_80062C38();
@@ -221,7 +221,7 @@ static void EVENT_PrevClub(int nPlayer, int nEvent, void* pData, int nArg) {
     }
     if (gPlayers[nPlayer].nShotKind != 2) {
         Shot_FitTargetToClub(nPlayer);
-        LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
+        LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].originalTargetPos);
     }
     gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
     fn_80062C38();
@@ -870,12 +870,12 @@ static void NextShotType(int nPlayer) {
     case 1:
         pPlayer->nShotKind = 4;
         pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-        pPlayer->nShotKind2 = pPlayer->nShotKind;
+        pPlayer->savedShotType = pPlayer->nShotKind;
         break;
     case 4:
         pPlayer->nShotKind = 3;
         pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-        pPlayer->nShotKind2 = pPlayer->nShotKind;
+        pPlayer->savedShotType = pPlayer->nShotKind;
         break;
     case 3:
         if (pPlayer->ball.nLie == LIE_GREEN_e || AI_GreenTowardPin(nPlayer, 1.5f)) {
@@ -888,7 +888,7 @@ static void NextShotType(int nPlayer) {
         } else {
             pPlayer->nShotKind = 5;
             pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = pPlayer->nShotKind;
+            pPlayer->savedShotType = pPlayer->nShotKind;
         }
         break;
     case 5:
@@ -903,12 +903,12 @@ static void NextShotType(int nPlayer) {
             pPlayer->fAim = Shot_AimAngle(nPlayer);
             pPlayer->nShotKind = 2;
             pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = gPlayers[nPlayer].nShotKind;
+            pPlayer->savedShotType = gPlayers[nPlayer].nShotKind;
             Shot_FitTargetToClub(nPlayer);
         } else {
             pPlayer->nShotKind = 1;
             pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = gPlayers[nPlayer].nShotKind;
+            pPlayer->savedShotType = gPlayers[nPlayer].nShotKind;
         }
         break;
     case 2:
@@ -921,7 +921,7 @@ static void NextShotType(int nPlayer) {
         } else {
             pPlayer->nShotKind = 1;
             pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-            pPlayer->nShotKind2 = pPlayer->nShotKind;
+            pPlayer->savedShotType = pPlayer->nShotKind;
         }
         break;
     case 6:
@@ -929,13 +929,13 @@ static void NextShotType(int nPlayer) {
     default:
         pPlayer->nShotKind = 1;
         pPlayer->nClub = pPlayer->nClubPerKind[pPlayer->nShotKind];
-        pPlayer->nShotKind2 = pPlayer->nShotKind;
+        pPlayer->savedShotType = pPlayer->nShotKind;
         break;
     }
     TARGET_SetupTarget(nPlayer);
     pPlayer->distanceTargetMomentum = 0.0f;
     Shot_FitTargetToClub(nPlayer);
-    LLMath_CopyVec(pPlayer->vTarget, pPlayer->vTarget2);
+    LLMath_CopyVec(pPlayer->vTarget, pPlayer->originalTargetPos);
     gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
     fn_80062C38();
     Character_InitNewClubAndShotType(nPlayer);
