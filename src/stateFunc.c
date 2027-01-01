@@ -385,7 +385,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
         CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_STAND);
         CharacterState_UpdateSKAState(gPlayers[nPlayer].pChar);
     }
-    fn_80062C38();
+    GUI_UpdateShotUIData();
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&gPlayers[nPlayer].ballBefore, pBall, sizeof(Ball));
     gPlayers[nPlayer].ballBefore.nState = 1;
@@ -627,7 +627,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
             CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
             TARGET_SetupTarget(nPlayer);
-            fn_80062C38();
+            GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
                 fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
             }
@@ -1147,7 +1147,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             Character_AlignShotWithTarget(nPlayer, 1, 1);
             CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
             CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
-            fn_80062C38();
+            GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
                 fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
             }
@@ -2112,7 +2112,7 @@ f32 fn_80062C28(Character* pChar) {
     return pChar->fAnimEnd - pChar->fAnimTime;
 }
 
-void fn_80062C38(void) {
+void GUI_UpdateShotUIData(void) {
     GameMsg_Send(7);
 }
 

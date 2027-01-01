@@ -1023,7 +1023,8 @@ int   Character_GetGolferModelID(int nPlayer);          // the model id of the p
 void  Character_SelectGameShotType(Character* pChar, int nKind);
 void  Character_SelectGameClub(Character* pChar, int nClub);
 void  Character_SetEmotion(Character* pChar, int nStyle);   // the animation style (nStyle)
-Character* SkeletalObject_FindObject(int nId);        // the character with this id (100: the flag, by its clips), or NULL
+#define SKELETALOBJECT_FLAG 100     // the flag in the cup, by its id
+Character* SkeletalObject_FindObject(int nId);        // the character with this id, or NULL
 void  Character_RequestClothesUpdateFE(int n);
 void  Character_Sleep(Character* pChar);
 void  Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAngles);   // hand point, bone 0x15's angles

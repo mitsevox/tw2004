@@ -873,13 +873,12 @@ static void GM_vGetSpeedGolfTotalTimeScore(MsgArg* pArgs, MsgArg* pResult) {
 // Message 116: one of the special modes' values for player pArgs[0], picked by pArgs[1]: 1..4
 // GameMode12's hole points, round points, shot multiplier and bonus meter; 9 and 13..19, 21, 26 the
 // target games' (13 also sounds the ten-second warning and answers 0); 27
-// GameModeSkillZoneBase_GetCupCount; the rest Player fields (nSkillZonePoints, aSkillZoneStats, nBalls,
-// nSkillZoneLongestDrive, nBullseyes, nHorseLetters, nBestHitStreak, nSteals; 25 is aSkillZoneStats[1]
-// + 5). Any other pArgs[1] leaves the answer as it was.
+// GameModeSkillZoneBase_GetCupCount; the rest Player fields; 25 is how many balls mode 17 has given the
+// player. Any other pArgs[1] leaves the answer as it was.
 static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 0:
-        pResult->i = gPlayers[pArgs[0].i].nSkillZonePoints;
+        pResult->i = gPlayers[pArgs[0].i].totalMoney;
         return;
     case 1:
         pResult->i = GameMode12_GetHolePoints(pArgs[0].i);
@@ -894,28 +893,28 @@ static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = GameMode12_GetBonusMeter(pArgs[0].i);
         return;
     case 5:
-        pResult->i = gPlayers[pArgs[0].i].nSkillZonePoints;
+        pResult->i = gPlayers[pArgs[0].i].totalMoney;
         return;
     case 6:
-        pResult->i = gPlayers[pArgs[0].i].aSkillZoneStats[4];
+        pResult->i = gPlayers[pArgs[0].i].bonusTimeEarned;
         return;
     case 7:
-        pResult->i = gPlayers[pArgs[0].i].aSkillZoneStats[0];
+        pResult->i = gPlayers[pArgs[0].i].bonusBallsHit;
         return;
     case 8:
-        pResult->i = gPlayers[pArgs[0].i].nBalls;
+        pResult->i = gPlayers[pArgs[0].i].ballsHit;
         return;
     case 9:
         pResult->i = GameModeSkillZoneBase_CountGreensHit(pArgs[0].i);
         return;
     case 10:
-        pResult->i = gPlayers[pArgs[0].i].nSkillZoneLongestDrive;
+        pResult->i = gPlayers[pArgs[0].i].longestDrive;
         return;
     case 11:
-        pResult->i = gPlayers[pArgs[0].i].aSkillZoneStats[3];
+        pResult->i = gPlayers[pArgs[0].i].totalTargetsHit;
         return;
     case 12:
-        pResult->i = gPlayers[pArgs[0].i].nBullseyes;
+        pResult->i = gPlayers[pArgs[0].i].bullsEyes;
         return;
     case 13:
         GameModeSkillZoneTimed_TenSecWarning();
@@ -940,22 +939,22 @@ static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = GameModeSkillZoneCapture_GetMadeMoneyFromIndex(pArgs[0].i);
         return;
     case 20:
-        pResult->i = gPlayers[pArgs[0].i].nHorseLetters;
+        pResult->i = gPlayers[pArgs[0].i].horseLetters;
         return;
     case 21:
         pResult->i = GameModeSkillZoneHorse_GetCurrentLeaderRing();
         return;
     case 22:
-        pResult->i = gPlayers[pArgs[0].i].nBestHitStreak;
+        pResult->i = gPlayers[pArgs[0].i].bestStreak;
         return;
     case 23:
-        pResult->i = gPlayers[pArgs[0].i].nSteals;
+        pResult->i = gPlayers[pArgs[0].i].targetsStolen;
         return;
     case 24:
-        pResult->i = gPlayers[pArgs[0].i].aSkillZoneStats[1];
+        pResult->i = gPlayers[pArgs[0].i].ballsEarned;
         return;
     case 25:
-        pResult->i = gPlayers[pArgs[0].i].aSkillZoneStats[1] + 5;
+        pResult->i = gPlayers[pArgs[0].i].ballsEarned + SKILLZONETARGETTOTARGET_NUM_BALLS;
         return;
     case 26:
         pResult->i = GameModeSkillZoneHorse_GetLastShotExceeded();
@@ -1787,12 +1786,12 @@ static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // A player's number for the target modes, picked by pArgs[1] (command 118): 0 his scoring shots on
-// the current hole (Player.nHoleHits, counted by modes 12, 13, 14, 16 and 17). Another pArgs[1] leaves
+// the current hole (Player.holeCollisions, counted by modes 12, 13, 14, 16 and 17). Another pArgs[1] leaves
 // *pResult alone.
 static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 0:
-        pResult->i = gPlayers[pArgs[0].i].nHoleHits[Game_CurHoleIndex()];
+        pResult->i = gPlayers[pArgs[0].i].holeCollisions[Game_CurHoleIndex()];
         return;
     }
 }
@@ -2154,7 +2153,7 @@ static void GM_vIGMessage133_Return7(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Whether a hole contest was won, picked by pArgs[0] (command 134): 0 this round
-// (HoleContest_IsWonThisRound), 1 at any time since the game started (HoleContest_WasEverWon).
+// (HoleContest_IsWonThisRound), 1 at any time since the game started (HoleContest_HasBeenWon).
 // Another pArgs[0] leaves *pResult alone.
 static void GM_vGetHoleContestWon(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
@@ -2166,7 +2165,7 @@ static void GM_vGetHoleContestWon(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     case 1:
-        pResult->i = HoleContest_WasEverWon();
+        pResult->i = HoleContest_HasBeenWon();
         return;
     }
 }
@@ -2358,8 +2357,7 @@ static void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = EXITMODE_RESET;
 }
 
-// Command 150: how close the hole contest winner's ball is (HoleContest_GetWinnerShotKind: 1 in the
-// cup, 2 within a foot of the pin, else 0).
+// Command 150: how close the hole contest winner's ball is to the pin (HOLECONTEST_SHOT_*).
 static void IG_vHoleContest_GetWinnerShotKind(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = HoleContest_GetWinnerShotKind();
 }

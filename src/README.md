@@ -339,16 +339,16 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 17 | GameMode_SkillZoneTargetToTarget.c | T7 | the targets in order with 5 balls |
 | 18 | GameMode_Stableford.c | T6 | modified Stableford |
 | 19 | GameMode_BestBall.c | T6 | two-against-two best ball stroke play |
-| 20 | GameModeFourBall.c | T6 | two-against-two best ball match play |
-| 21 | GameModeAlternateShot.c | T6 | two-against-two alternate shot |
+| 20 | GameMode_FourBall.c | T7 | two-against-two best ball match play |
+| 21 | GameMode_AlternateShot.c | T7 | two-against-two alternate shot |
 | 22 | GameMode22.c | ours | long-drive contest; also the trophy case's text |
 | 23 | GameModeDriverPGATour.c | T6 | the PGA TOUR season (see [Career](#career)) |
-| 24 | GameModeDriverRTE.c | T6 | real-time events on the calendar (see [Career](#career)) |
+| 24 | GameModeDriver_RealTimeEvents.c | T6/T7 | real-time events on the calendar (see [Career](#career)) |
 | 25 | GameMode_Battle.c | T7 | two-player match play; the hole's winner takes a club |
 | 26 | GameMode26.c | ours | two-player long-drive contest |
 
 Link order in the block: AlternateShot, Battle, BestBall, FourBall, Match, 5, 9, DriverPGATour,
-DriverRTE, Replay, GameTargets, 14, 15, 16, 17, 13, 2, 6, 7, 8, Stableford, 12, Stroke, 11, 4;
+RealTimeEvents, Replay, GameTargets, 14, 15, 16, 17, 13, 2, 6, 7, 8, Stableford, 12, Stroke, 11, 4;
 GameMode26.c and GameMode22.c sit later.
 
 ### Career
@@ -368,7 +368,7 @@ calendar with its real-time events, the ladder map, and the money and goals in t
 | GameMode4Menu.c | ours | the ladder map screen's messages |
 | LadderMap.c | ours | the ladder map's rules: regions, nodes, cursor moves |
 
-Also: GameModeDriverPGATour.c, GameModeDriverRTE.c, LadderedMode.c (the ladder), PlayNowMode.c
+Also: GameModeDriverPGATour.c, GameModeDriver_RealTimeEvents.c, LadderedMode.c (the ladder), PlayNowMode.c
 (challenges) in [Game modes](#game-modes), and FE_PGATourMessages.c in the front end.
 
 ### Situation scripts and commentary

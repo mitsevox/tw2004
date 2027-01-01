@@ -37,7 +37,7 @@ static u8    GM_DefaultTruePlayer(int nPlayer);
 static s32   GM_DefaultZeroPlayer(int nPlayer);
 static void  GM_DefaultSetTimeLeft(int nPlayer, int nTime);
 static void  GM_DefaultBonusCollected(int nPlayer, int nId);
-static s32   GM_DefaultTargetState(int a, int nTarget);
+static s32   GM_DefaultTargetState(int nPlayer, int nTarget);
 
 static u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
@@ -263,7 +263,7 @@ void GM_ClearPlayerHoleData(int nPlayer, int nHole) {
     gPlayers[nPlayer].bFairwayHit[nHole] = 0;
     gpGame->bHoleCompleted[nPlayer][nHole] = 0;
     gPlayers[nPlayer].nHolePoints[nHole] = 0;
-    gPlayers[nPlayer].nHoleHits[nHole] = 0;
+    gPlayers[nPlayer].holeCollisions[nHole] = 0;
 }
 
 // A new round: every player's holes and round totals cleared, the pin for every hole set from
@@ -1330,7 +1330,7 @@ u8 GM_IsSpeedGolfMode(void) {
 }
 
 // The default mode callbacks GM_SetModeType installs.
-static s32 GM_DefaultTargetState(int a, int nTarget) {
+static s32 GM_DefaultTargetState(int nPlayer, int nTarget) {
     return 0;
 }
 

@@ -206,7 +206,7 @@ void DynObj_InitForHole(void) {
             }
         }
     }
-    pFlag = SkeletalObject_FindObject(100);
+    pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
     if (pFlag != NULL) {
         Character_SetPosition(pFlag, &Ter_GetTGD()->pin[Game_CurrentPinSet()].x, 1);
         if (GM_GetModeType() != GM_SpeedGolfMatch_mode && GM_GetModeType() != GM_SpeedGolfPoints_mode

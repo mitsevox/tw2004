@@ -2122,7 +2122,7 @@ u8 Ter_PinLoadCallback(TStreamData* pObject) {
 void Ter_UpdateFlagForWind(void) {
     f32 vWind[4];
     f32 fSpeed = Wind_GetPhysicsWindVelocity(vWind);
-    Character* pFlag = SkeletalObject_FindObject(100);
+    Character* pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
 
     if (pFlag != NULL) {
         const char* aClips[3] = {"flagcalm", "flagbrzy", "flagwind"};

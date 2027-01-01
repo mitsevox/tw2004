@@ -499,7 +499,7 @@ static void Lessons_AfterReplan(int nPlayer) {
     Character_AlignShotWithTarget(0, 1, 1);
     CharacterState_ResetSKAState(gPlayers[0].pChar);
     CharacterState_SetSKAState(gPlayers[0].pChar, CHARANIM_ADDRESS);
-    fn_80062C38();
+    GUI_UpdateShotUIData();
 }
 
 // Lesson 5 is running: its swing is a short one, so the CPU's demonstration stops its backswing at

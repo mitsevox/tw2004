@@ -349,7 +349,7 @@ u8 Player_IsHoled(int nPlayer) {
 
 // The player's ball is in the cup and the golfer's state is not GS_CONCEDED: holed out, not a
 // conceded putt.
-u8 Player_IsHoledNotState23(int nPlayer) {
+u8 Player_IsHoledNotConceded(int nPlayer) {
     int bResult = 0;
     if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e &&
         (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED) {
