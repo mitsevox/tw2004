@@ -107,8 +107,8 @@ static void fn_80006A98(void) {
     // fake match: uArg, a copy of uSize for the call, gives EA's mr r30 after the size's store
     uArg = lbl_80281B90 = uSize;
     OSSetArenaLo((void*)(((uptr)gDispImageBuffers[1] + uSize + 31) & ~31));
-    fn_800B694C(lbl_801A2464.fbWidth, lbl_801A2464.xfbHeight, uArg);
-    fn_800B6C0C(gDispImageBuffers[0]);
+    DiscError_Init(lbl_801A2464.fbWidth, lbl_801A2464.xfbHeight, uArg);
+    DiscError_SetFrameBuffer(gDispImageBuffers[0]);
 }
 
 // Starts GX: its FIFO from the arena, sixteen 32 KB texture cache regions, the viewport, the frame

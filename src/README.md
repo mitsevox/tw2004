@@ -504,6 +504,6 @@ The `Common/` and `NGC/` files are built with SN ProDG (GCC 2.95), unoptimised, 
 
 | File | Name | What it is |
 |---|---|---|
-| DiscError.c | ours | the disc-error screens, drawn straight into the frame buffer with an 8x8 font |
+| DiscError.c | ours | draws the disc-error screens' box and text straight into the frame buffer with an 8x8 font |
 | DiscErrorMessages.c | ours | the disc-error messages, drawing the one for a drive status, the wait until the drive is fine |
 | SwapDisc.c | T05 | which of the two discs is in the drive, which courses and holes each holds, disc changes |

@@ -52,6 +52,7 @@ The code does this, and the effect can happen in play.
 | GameUI.c GUI_CheckMessageQue, queue 4 | the item's second and third values are read at queue 3's count, which is 0 there, so from the entry before the queue (queue 5's last, 0 unless ten items were queued): the golfer-unlocked message (27) gets profile 0 whichever profile unlocked the golfer |
 | GoBreakLine.c BreakLine_Render | `(gSession.nSplitScreen && anVerts + 2) >= 450` compares a truth value with 450: in split screen the line is never stopped at its length, and a long enough roll writes past the view's BREAKLINE_VERTS vertices |
 | hlaudvoice.c Voc_Start | hands HwVoice_SetEnvelope the address of its pointer to the tone's envelope, not the envelope: a sequenced voice's attack, decay, sustain and release are the bits of the pointer, and the tone's own envelope (the track's attack and decay changes are written into it) is never used |
+| DiscError.c DiscError_DrawGlyph | the chroma goes in the wrong pixels: the GameCube's frame buffer wants Cb in even pixels and Cr in odd ones, but bOdd is flipped before it picks the next pixel's, so odd columns get Cb and even ones Cr. The disc-error box's border, cyan in gDiscErrorColors, comes out a golden orange; the gray text and black background have equal chroma and are right |
 
 Possible
 --------
