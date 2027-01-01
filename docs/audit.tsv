@@ -98,7 +98,7 @@ GoFrameBuf.c	done	8c0e7adf	claude-review
 GoGolfCam.c	open		
 GoGrass.c	open		
 GoGreenGrid.c	open		
-GoHoleLoader.c	open		
+GoHoleLoader.c	done	9bfb0d3b	claude-review
 GoLightFogEnv.c	open		
 GoLighting.c	open		
 GoObjShadow.c	open		
