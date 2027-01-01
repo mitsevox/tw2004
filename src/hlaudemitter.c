@@ -20,10 +20,10 @@ u8 Emi_InitModule(void) {
     s32 i;
 
     bOk = 0;
-    gEmiSources = AudMem_Alloc(EMI_NUM_SOURCES * sizeof(TEmitInst));
+    gEmiSources = AudMem_Alloc(EMI_NUM_INSTANCES * sizeof(TEmitInst));
     if (gEmiSources != NULL) {
-        Mem_set(gEmiSources, 0, EMI_NUM_SOURCES * sizeof(TEmitInst));
-        for (i = 0; i < EMI_NUM_SOURCES; i++) {
+        Mem_set(gEmiSources, 0, EMI_NUM_INSTANCES * sizeof(TEmitInst));
+        for (i = 0; i < EMI_NUM_INSTANCES; i++) {
             gEmiSources[i].fPitch = 1.0f;
         }
         bOk = 1;
@@ -285,9 +285,9 @@ void Emi_SetTrackVarRangeTmpl(s16 nSound, u8 nTrack, u8 nVarSet) {
     Ses_GetEmitterTemplateFromID(nSound)->aTracks[nTrack].nVarSet = nVarSet;
 }
 
-// Asks source nEntry's track nTrack to run event nEvent of its variation next (with bCheck, not
-// when that is already its next event), taking a track from the pool for it if it has none.
-void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, int bCheck) {
+// Asks source nEntry's track nTrack to run event nEvent of its variation next (with AUD_STEP_IF_NEW,
+// not when it is on that one already), taking a track from the pool for it if it has none.
+void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, EAudStepMode mode) {
     TEmitInst* pSource;
     TPerf* pTrack;
 
@@ -297,7 +297,7 @@ void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, int bCheck) {
         pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
         if (pTrack == NULL) return;
     }
-    Trk_Step(pTrack, nEvent, bCheck);
+    Trk_Step(pTrack, nEvent, mode);
 }
 
 // Sets the volume of source nEntry's track nTrack, taking a track from the pool
@@ -341,7 +341,7 @@ void Emi_CheckTemplate(TEmitter* pSound, u16 nSound) {
 }
 
 // Passes a track's report on to the emitter instance of this source (the same number) through
-// Aud_EmiTrkCB: nReason AUD_TRKCB_FREED or AUD_TRKCB_LOOPED.
-void Emi_TrackCallback(TEmitInst* pSource, u8 nTrack, s32 nReason) {
-    Aud_EmiTrkCB((u8)(pSource - gEmiSources), nTrack, nReason);
+// Aud_EmiTrkCB.
+void Emi_TrackCallback(TEmitInst* pSource, u8 nTrack, EAudTrkCBReason reason) {
+    Aud_EmiTrkCB((u8)(pSource - gEmiSources), nTrack, reason);
 }

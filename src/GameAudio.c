@@ -33,7 +33,7 @@ static void Aud_Mute(u8 bLow, u8 bHigh);
 static void Aud_SetOutputmode(u8 n);
 static void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue);
 static void Aud_SesTmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn);
-static void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n);
+static void HeartBeatLoopCallback(u8 instID, u8 trkID, EAudTrkCBReason reason);
 static void Gaud_InitSlowMo(u8 nPlayer, u8 n);
 static u8   GetAmbientStreamRange(s32 nCourse, int n);
 static u8   Gaud_ReInit(void);
@@ -72,15 +72,15 @@ const u8 lbl_80183AF4[20] = {
 
 GameAudioView gGameAudioViews[2];
 
-u8 lbl_80281418 = 0xFF;
-u8 lbl_80281419 = 0xFF;
-u8 lbl_8028141A = 0xFF;
-u8 lbl_8028141B = 0xFF;
-u8 lbl_8028141C = 0xFF;
-u8 lbl_8028141D = 0xFF;
-u8 lbl_8028141E = 0xFF;
-u8 lbl_8028141F = 0xFF;
-u8 lbl_80281420 = 0xFF;
+u8 lbl_80281418 = EMI_NONE;
+u8 lbl_80281419 = EMI_NONE;
+u8 lbl_8028141A = EMI_NONE;
+u8 lbl_8028141B = EMI_NONE;
+u8 lbl_8028141C = EMI_NONE;
+u8 lbl_8028141D = EMI_NONE;
+u8 lbl_8028141E = EMI_NONE;
+u8 lbl_8028141F = EMI_NONE;
+u8 lbl_80281420 = EMI_NONE;
 s32 lbl_80281424 = -1;
 s32 lbl_80281428 = -1;
 u8 lbl_8028142C = 0xFF;
@@ -241,7 +241,7 @@ static void FirstFrameInit(void) {
         if (Weather_IsRaining()) {
             Gaud_InitRainSound(Weather_GetRainStrength());
         }
-        lbl_80281420 = Aud_EmiAdd(9, -1, 1, 0, NULL);
+        lbl_80281420 = Aud_EmiAdd(9, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_WORLD, NULL);
         Aud_EmiSet3DPos(lbl_80281420, &gPlayers[0].ball.pCourse->pin[Game_CurrentPinSet()].x, NULL, 0);
         Aud_EmiSetTrackVarRangeTmpl(9, 0, nWind);
     }
@@ -252,8 +252,8 @@ static void FirstFrameInit(void) {
 // of track 2, the heartbeat, rumbles the controller of view 0's player once (GameEffects.c
 // GameEffects_VibrateControllerForHeartbeat, up to 40 beats). Gaud_InitGameBreaker calls it for the
 // first beat.
-static void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n) {
-    if (nTrack == 2) {
+static void HeartBeatLoopCallback(u8 instID, u8 trkID, EAudTrkCBReason reason) {
+    if (trkID == 2) {
         GameEffects_VibrateControllerForHeartbeat(ViewController_GetActivePlayerNumber(0));
     }
 }
@@ -396,28 +396,29 @@ void Gaud_SetStreamingContext(void) {
     if (bOn) {
         if (gGameAudioStreamContext == 2) {
             Aud_EmiDel(lbl_8028141A);
-            lbl_8028141A = 0xFF;
+            lbl_8028141A = EMI_NONE;
         }
         if (bMusic) {
             nState = 1;
-            if (lbl_80281418 == 0xFF) {
-                lbl_80281418 = Aud_EmiAdd(nSound, -1, 1, 1, NULL);
+            if (lbl_80281418 == EMI_NONE) {
+                lbl_80281418 = Aud_EmiAdd(nSound, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME,
+                                          AUD_POSMODE_VIEW, NULL);
             }
             lbl_8028142C = nRow;
         }
     } else {
         if (gGameAudioStreamContext == 1) {
             Aud_EmiDel(lbl_80281418);
-            lbl_80281418 = 0xFF;
+            lbl_80281418 = EMI_NONE;
         }
         if (bMusic && !bFixed && gpGame->bAllowEnvironmentSounds && (s8)gSession.options.nSfxVolume
             > 0) {
             nState = 2;
-            if (lbl_8028141A == 0xFF) {
+            if (lbl_8028141A == EMI_NONE) {
                 vPos[0] = 0.0f;
                 vPos[1] = 0.0f;
                 vPos[2] = 12.0f;
-                lbl_8028141A = Aud_EmiAdd(8, -1, 1, 1, NULL);
+                lbl_8028141A = Aud_EmiAdd(8, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
                 Aud_EmiSet3DPos(lbl_8028141A, vPos, NULL, 0);
             }
             if (gGameAudioStreamContext != 2) {
@@ -535,25 +536,25 @@ static u8 Gaud_ReInit(void) {
     int i;
 
     for (i = 0; i < 2; i++) {
-        gGameAudioViews[i].nSwingEmitter = 0xFF;
-        gGameAudioViews[i].nBallEmitter = 0xFF;
-        gGameAudioViews[i].nEffectsEmitterLeft = 0xFF;
-        gGameAudioViews[i].nEffectsEmitterRight = 0xFF;
+        gGameAudioViews[i].nSwingEmitter = EMI_NONE;
+        gGameAudioViews[i].nBallEmitter = EMI_NONE;
+        gGameAudioViews[i].nEffectsEmitterLeft = EMI_NONE;
+        gGameAudioViews[i].nEffectsEmitterRight = EMI_NONE;
         gGameAudioViews[i].nUnread1 = 0;
         gGameAudioViews[i].nUnread2 = 0;
         gGameAudioViews[i].fUnread = 0.0f;
         gGameAudioViews[i].fSwingFrameTime = 0.0f;
         gGameAudioViews[i].tLast = 0;
     }
-    lbl_80281418 = 0xFF;
-    lbl_80281419 = 0xFF;
-    lbl_8028141A = 0xFF;
-    lbl_8028141B = 0xFF;
-    lbl_8028141C = 0xFF;
-    lbl_8028141D = 0xFF;
-    lbl_8028141E = 0xFF;
-    lbl_8028141F = 0xFF;
-    lbl_80281420 = 0xFF;
+    lbl_80281418 = EMI_NONE;
+    lbl_80281419 = EMI_NONE;
+    lbl_8028141A = EMI_NONE;
+    lbl_8028141B = EMI_NONE;
+    lbl_8028141C = EMI_NONE;
+    lbl_8028141D = EMI_NONE;
+    lbl_8028141E = EMI_NONE;
+    lbl_8028141F = EMI_NONE;
+    lbl_80281420 = EMI_NONE;
     lbl_80282028 = 0;
     lbl_8028202A = 1;
     lbl_8028202B = 0;
@@ -618,8 +619,8 @@ void Gaud_Monitor(void) {
 }
 
 // Starts a sound actor of the course as it loads (UKernel.c Kernel_DownloadActors). Its nKind is also
-// the emitter its instances join, so the Aud_EmiAlias calls drive them together (0 the wind and rain,
-// 1 the trees); n becomes the instances' nPosType (Aud_EmiAdd). Kinds 0, 3 and 5 play as a pair of
+// the alias its instances share, so the Aud_EmiAlias calls drive them together (0 the wind and rain,
+// 1 the trees); n is the instances' AUD_POSTYPE_*. Kinds 0, 3 and 5 play as a pair of
 // instances lbl_80281450 either side of the listener (kind 0 only once, lbl_80282042), the others at
 // the object. Kinds below 3 need gpGame->bAllowEnvironmentSounds.
 void Gaud_ActorDownloadCallback(TStreamData* pObject, int n) {
@@ -647,18 +648,18 @@ void Gaud_ActorDownloadCallback(TStreamData* pObject, int n) {
                 }
             }
             if (bPlay) {
-                nId = Aud_EmiAdd(pSource->nSound, pSource->nKind, nParam, 1, NULL);
+                nId = Aud_EmiAdd(pSource->nSound, pSource->nKind, nParam, AUD_POSMODE_VIEW, NULL);
                 vPos[0] = -lbl_80281450;
                 vPos[1] = 0.0f;
                 vPos[2] = 0.0f;
                 Aud_EmiSet3DPos(nId, vPos, NULL, 0);
                 vPos[0] = lbl_80281450;
-                nId = Aud_EmiAdd(pSource->nSound, pSource->nKind, nParam, 1, NULL);
+                nId = Aud_EmiAdd(pSource->nSound, pSource->nKind, nParam, AUD_POSMODE_VIEW, NULL);
                 Aud_EmiSet3DPos(nId, vPos, NULL, gSession.nSplitScreen != 0);
             }
             break;
         default:
-            nId = Aud_EmiAdd(pSource->nSound, nKind, nParam, 0, NULL);
+            nId = Aud_EmiAdd(pSource->nSound, nKind, nParam, AUD_POSMODE_WORLD, NULL);
             vPos[0] = pSource->vPos[0];
             vPos[1] = pSource->vPos[1];
             vPos[2] = pSource->vPos[2];
@@ -676,9 +677,9 @@ void Gaud_InitFE(void) {
     f32 vPos[3];
 
     gGameAudioStreamContext = 0;
-    lbl_80281419 = 0xFF;
-    lbl_8028141A = 0xFF;
-    lbl_80281418 = 0xFF;
+    lbl_80281419 = EMI_NONE;
+    lbl_8028141A = EMI_NONE;
+    lbl_80281418 = EMI_NONE;
     if (lbl_80282028 == 0) {
         // the options' volumes, 0.2 per step
         Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
@@ -690,7 +691,7 @@ void Gaud_InitFE(void) {
     vPos[0] = 0.0f;
     vPos[1] = 0.0f;
     vPos[2] = 0.0f;
-    lbl_8028141B = Aud_EmiAdd(1, -1, 1, 1, NULL);
+    lbl_8028141B = Aud_EmiAdd(1, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
     Aud_EmiSet3DPos(lbl_8028141B, vPos, NULL, 0);
     Aud_EmiSetTrackStatus(lbl_8028141B, 0, 1);
     lbl_8028202B = 0;
@@ -714,8 +715,8 @@ void Gaud_InitFE(void) {
 // Gaud_Monitor's work (lbl_80282029).
 void Gaud_ExitFE(void) {
     Gaud_StopMusic();
-    lbl_8028141B = 0xFF;
-    lbl_80281418 = 0xFF;
+    lbl_8028141B = EMI_NONE;
+    lbl_80281418 = EMI_NONE;
     lbl_80282029 = 0;
 }
 
@@ -751,13 +752,15 @@ void Gaud_InitHole(void) {
     vPos[1] = 0.0f;
     vPos[2] = 0.0f;
     for (i = 0; i < nViews; i++, pPlayer++, pView++) {
-        pView->nSwingEmitter = Aud_EmiAdd(1, -1, 0, 0, NULL);
+        pView->nSwingEmitter = Aud_EmiAdd(1, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
         Aud_EmiSet3DPos(pView->nSwingEmitter, pPlayer->Pos, NULL, 0);
-        pView->nBallEmitter = Aud_EmiAdd(2, -1, 0, 0, NULL);
+        pView->nBallEmitter = Aud_EmiAdd(2, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
         Aud_EmiSet3DPos(pView->nBallEmitter, pPlayer->ball.vPos, NULL, 0);
         Aud_EmiSetTrackStatus(pView->nBallEmitter, 0, 1);
-        pView->nEffectsEmitterLeft = Aud_EmiAdd(4, -1, 1, 1, HeartBeatLoopCallback);
-        pView->nEffectsEmitterRight = Aud_EmiAdd(4, -1, 1, 1, NULL);
+        pView->nEffectsEmitterLeft = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME,
+                                                AUD_POSMODE_VIEW, HeartBeatLoopCallback);
+        pView->nEffectsEmitterRight = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME,
+                                                 AUD_POSMODE_VIEW, NULL);
         vPos[0] = -lbl_80281454;
         vPos[1] = 0.0f;
         vPos[2] = 0.0f;
@@ -768,26 +771,26 @@ void Gaud_InitHole(void) {
     vPos[0] = 0.0f;
     vPos[1] = 0.0f;
     vPos[2] = 1.0f;
-    lbl_8028141B = Aud_EmiAdd(10, -1, 1, 1, NULL);
+    lbl_8028141B = Aud_EmiAdd(10, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
     Aud_EmiSet3DPos(lbl_8028141B, vPos, NULL, 0);
     gGameAudioStreamContext = 0;
-    lbl_80281419 = 0xFF;
-    lbl_8028141A = 0xFF;
-    lbl_80281418 = 0xFF;
+    lbl_80281419 = EMI_NONE;
+    lbl_8028141A = EMI_NONE;
+    lbl_80281418 = EMI_NONE;
     lbl_80282041 = 0;
     vPos[0] = 0.0f;
     vPos[1] = 0.0f;
     vPos[2] = 10.0f;
-    lbl_80281419 = Aud_EmiAdd(5, -1, 1, 1, NULL);
+    lbl_80281419 = Aud_EmiAdd(5, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
     Aud_EmiSet3DPos(lbl_80281419, vPos, NULL, 0);
     Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
     Gaud_SetStreamingContext();
-    lbl_8028141C = Aud_EmiAdd(7, -1, 1, 1, NULL);
+    lbl_8028141C = Aud_EmiAdd(7, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
     vPos[0] = lbl_80281458;
     vPos[1] = 0.0f;
     vPos[2] = 0.0f;
     Aud_EmiSet3DPos(lbl_8028141C, vPos, NULL, 0);
-    lbl_8028141D = Aud_EmiAdd(7, -1, 1, 1, NULL);
+    lbl_8028141D = Aud_EmiAdd(7, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
     vPos[0] = -lbl_80281458;
     Aud_EmiSet3DPos(lbl_8028141D, vPos, NULL, 0);
     if (nCourse == 7 && n == 2) {
@@ -831,12 +834,12 @@ void Gaud_ExitHole(void) {
     lbl_80282042 = 0;
     if (gGameAudioStreamContext == 2) {
         Aud_EmiDel(lbl_8028141A);
-        lbl_8028141A = 0xFF;
+        lbl_8028141A = EMI_NONE;
     } else {
         Gaud_StopMusic();
     }
     Aud_EmiDel(lbl_80281419);
-    lbl_80281419 = 0xFF;
+    lbl_80281419 = EMI_NONE;
     Gaud_ExitCrowdReactionSound();
     Gaud_ExitCamZoom(0);
     Gaud_ExitGameBreaker(0);
@@ -847,25 +850,25 @@ void Gaud_ExitHole(void) {
     Gaud_ExitRainSound();
     Gaud_ExitTreeSound();
     for (i = 0; i < nViews; i++) {
-        gGameAudioViews[i].nSwingEmitter = 0xFF;
-        gGameAudioViews[i].nBallEmitter = 0xFF;
-        gGameAudioViews[i].nEffectsEmitterLeft = 0xFF;
-        gGameAudioViews[i].nEffectsEmitterRight = 0xFF;
+        gGameAudioViews[i].nSwingEmitter = EMI_NONE;
+        gGameAudioViews[i].nBallEmitter = EMI_NONE;
+        gGameAudioViews[i].nEffectsEmitterLeft = EMI_NONE;
+        gGameAudioViews[i].nEffectsEmitterRight = EMI_NONE;
         gGameAudioViews[i].nUnread1 = 0;
         gGameAudioViews[i].nUnread2 = 0;
         gGameAudioViews[i].fUnread = 0.0f;
         gGameAudioViews[i].fSwingFrameTime = 0.0f;
         gGameAudioViews[i].tLast = 0;
     }
-    lbl_80281419 = 0xFF;
-    lbl_80281418 = 0xFF;
-    lbl_8028141C = 0xFF;
-    lbl_8028141D = 0xFF;
-    lbl_8028141E = 0xFF;
-    lbl_8028141F = 0xFF;
-    lbl_8028141A = 0xFF;
-    lbl_8028141B = 0xFF;
-    lbl_80281420 = 0xFF;
+    lbl_80281419 = EMI_NONE;
+    lbl_80281418 = EMI_NONE;
+    lbl_8028141C = EMI_NONE;
+    lbl_8028141D = EMI_NONE;
+    lbl_8028141E = EMI_NONE;
+    lbl_8028141F = EMI_NONE;
+    lbl_8028141A = EMI_NONE;
+    lbl_8028141B = EMI_NONE;
+    lbl_80281420 = EMI_NONE;
     lbl_80282029 = 0;
     Aud_Mute(0, 0);
 }
@@ -899,11 +902,11 @@ void Gaud_InitSwing(u8 nPlayer) {
     Aud_EmiSetAllTrackStatus(pView->nEffectsEmitterRight, 0);
     if (ViewController_GetIndexedViewController(gPlayers[nPlayer].nView[0])->bFlagOut) {
         Aud_EmiDel(lbl_80281420);
-        lbl_80281420 = 0xFF;
+        lbl_80281420 = EMI_NONE;
     }
     Character_GetBonePos(pPlayer->pChar, 0x53, vPos);
     Aud_EmiSet3DPos(nId, vPos, NULL, 0);
-    Aud_EmiSetTrackStep(nId, 0, 1, 1);
+    Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
     pView->fUnread = 0.0f;
     pView->fSwingFrameTime = 1.0f / FRAME_RATE;
     pView->nLastSwingState = 0;
@@ -926,7 +929,7 @@ void Gaud_UpdtSwing(u8 nPlayer) {
     pPlayer = &gPlayers[nPlayer];
     pView = &gGameAudioViews[pPlayer->nView[0]];
     nId = pView->nSwingEmitter;
-    if (nId != 0xFF) {
+    if (nId != EMI_NONE) {
         Character_GetBonePos(pPlayer->pChar, 0x53, vPos);
         Aud_EmiSet3DPos(nId, vPos, vLast, 0);
         nState = pPlayer->swing.nState;
@@ -934,7 +937,7 @@ void Gaud_UpdtSwing(u8 nPlayer) {
             if (pView->fSwingFrameTime > 0.0f) {
                 nLastState = pView->nLastSwingState;
                 if (nLastState == 1 && nLastState != nState) {
-                    Aud_EmiSetTrackStep(nId, 0, 1, 1);
+                    Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
                 } else {
                     fSpeed = LLMath_DistanceBetween3(vPos, vLast) / (FRAME_RATE * pView->fSwingFrameTime);
                     fPitch = fSpeed * lbl_80281438;
@@ -949,14 +952,14 @@ void Gaud_UpdtSwing(u8 nPlayer) {
                     if (pPlayer->swing.nState == 1) {
                         fVolume *= 0.35f;
                     }
-                    Aud_EmiSetTrackStep(nId, 0, 0, 1);
+                    Aud_EmiSetTrackStep(nId, 0, 0, AUD_STEP_IF_NEW);
                     Aud_EmiSetTrackAttenuation(nId, 0, fVolume);
                     Aud_EmiSetTrackPitchFactor(nId, 0, fPitch);
                 }
                 pView->nLastSwingState = pPlayer->swing.nState;
             }
         } else {
-            Aud_EmiSetTrackStep(nId, 0, 1, 1);
+            Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
         }
         if (gGameEffects.bSlowMo) {
             pView->fSwingFrameTime = gSession.fFrameTime / gGameEffects.fSlowMo;
@@ -1111,7 +1114,7 @@ void Gaud_BallBounce(u8 nPlayer) {
                     fVolume = 2.0f;
                 }
                 Aud_EmiAliasSet3DPos(4, pPlayer->ball.vPos, NULL, 0);
-                Aud_EmiAliasSetTrackStep(4, 0, pSurface->uiSwingSoundID - 1, 0);
+                Aud_EmiAliasSetTrackStep(4, 0, pSurface->uiSwingSoundID - 1, AUD_STEP_ALWAYS);
                 Aud_EmiAliasSetTrackAttenuation(4, 0, fVolume);
             } else {
                 nId = gGameAudioViews[pPlayer->nView[0]].nBallEmitter;
@@ -1122,7 +1125,7 @@ void Gaud_BallBounce(u8 nPlayer) {
                     fVolume = 1.0f;
                 }
                 Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
-                Aud_EmiSetTrackStep(nId, 0, pSurface->soundID, 0);
+                Aud_EmiSetTrackStep(nId, 0, pSurface->soundID, AUD_STEP_ALWAYS);
                 Aud_EmiSetTrackAttenuation(nId, 0, fVolume);
             }
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) {
@@ -1151,7 +1154,7 @@ void Gaud_BallInCup(u8 nPlayer) {
     Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
     Aud_EmiSetTrackAttenuation(nId, 0, 2.0f);
     nRand = Misc_RandFunc(RANDOM_AUDIO) & 1;   // one of two sounds at random
-    Aud_EmiSetTrackStep(nId, 0, nRand == 0 ? 0x1A : 0x1C, 0);
+    Aud_EmiSetTrackStep(nId, 0, nRand == 0 ? 0x1A : 0x1C, AUD_STEP_ALWAYS);
 }
 
 // The ball hits the flagstick (event 38): step 0x17 of the ball emitter at full volume, at the
@@ -1164,7 +1167,7 @@ void Gaud_BallHitPole(u8 nPlayer) {
     nId = gGameAudioViews[pPlayer->nView[0]].nBallEmitter;
     Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
     Aud_EmiSetTrackAttenuation(nId, 0, 1.0f);
-    Aud_EmiSetTrackStep(nId, 0, 0x17, 0);
+    Aud_EmiSetTrackStep(nId, 0, 0x17, AUD_STEP_ALWAYS);
 }
 
 // The ball hits a world object, a target game's target (event 39): the same sound as
@@ -1177,7 +1180,7 @@ void Gaud_BallHitMetalTarget(u8 nPlayer) {
     nId = gGameAudioViews[pPlayer->nView[0]].nBallEmitter;
     Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
     Aud_EmiSetTrackAttenuation(nId, 0, 1.0f);
-    Aud_EmiSetTrackStep(nId, 0, 0x17, 0);
+    Aud_EmiSetTrackStep(nId, 0, 0x17, AUD_STEP_ALWAYS);
 }
 
 // The camera-shake sound: variation range 3 of track 1 on the player's view's effects pair. With
@@ -1304,7 +1307,7 @@ void Gaud_PlayTappaFeedback(u8 nPlayer) {
     u8 nId;
 
     nId = gGameAudioViews[gPlayers[nPlayer].nView[0]].nSwingEmitter;
-    if (nId != 0xFF) {
+    if (nId != EMI_NONE) {
         Aud_EmiSetTrackStatus(nId, 2, 1);
     }
 }
@@ -1319,7 +1322,7 @@ void Gaud_InitGameBreaker(u8 nPlayer, u8 b) {
 
     pView = &gGameAudioViews[gPlayers[nPlayer].nView[0]];
     if (lbl_8028202B || lbl_8028202F) return;
-    HeartBeatLoopCallback(pView->nEffectsEmitterLeft, 2, 1);
+    HeartBeatLoopCallback(pView->nEffectsEmitterLeft, 2, AUD_TRKCB_LOOPED);
     Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 2, 1);
     Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 2, 1);
     Aud_Mute(0, 1);
@@ -1726,7 +1729,7 @@ void Gaud_Pause(u8 bOn) {
 // Plays UI sound n: step n of the UI sound emitter's track 0 (lbl_8028141B). a is unused. A UI
 // script command (GameUICommands.c GM_vPlayUISound) and Gaud_Pause (n 1, the pause sound) call it.
 void Gaud_PlayGameUISound(u8 a, int n) {
-    Aud_EmiSetTrackStep(lbl_8028141B, 0, n, 0);
+    Aud_EmiSetTrackStep(lbl_8028141B, 0, n, AUD_STEP_ALWAYS);
 }
 
 // Plays menu sound n on the UI sound emitter (lbl_8028141B): n 1 and 6 are steps 0 and 1 of its
@@ -1734,13 +1737,13 @@ void Gaud_PlayGameUISound(u8 a, int n) {
 void Gaud_PlayUISound(s32 n) {
     switch (n) {
     case 1:
-        Aud_EmiSetTrackStep(lbl_8028141B, 1, 0, 0);
+        Aud_EmiSetTrackStep(lbl_8028141B, 1, 0, AUD_STEP_ALWAYS);
         break;
     case 6:
-        Aud_EmiSetTrackStep(lbl_8028141B, 1, 1, 0);
+        Aud_EmiSetTrackStep(lbl_8028141B, 1, 1, AUD_STEP_ALWAYS);
         break;
     default:
-        Aud_EmiSetTrackStep(lbl_8028141B, 0, n, 0);
+        Aud_EmiSetTrackStep(lbl_8028141B, 0, n, AUD_STEP_ALWAYS);
         break;
     }
 }
@@ -1754,7 +1757,7 @@ void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan) {
         Aud_EmiAliasSetTrackStatus(5, nTrack, 1);
         break;
     case 1:
-        Aud_EmiAliasSetTrackStep(6, 0, n, 0);
+        Aud_EmiAliasSetTrackStep(6, 0, n, AUD_STEP_ALWAYS);
         break;
     }
 }

@@ -7,7 +7,7 @@
 
 // A view's sound (gGameAudioViews, one per view; a player's nView[0] picks it).
 typedef struct GameAudioView {
-    u8   nSwingEmitter;         // 0x0    emitter id (0xFF: none), sound 1: the swing (track 0 the
+    u8   nSwingEmitter;         // 0x0    emitter id (EMI_NONE: none), sound 1: the swing (track 0 the
                                 //        club's swish, track 1 the club hitting the ball)
     u8   nBallEmitter;          // 0x1    emitter id, sound 2: the ball (bounces, the cup, the pole)
     u8   nEffectsEmitterLeft;   // 0x2    } emitter ids, sound 4 left and right of the listener: the
@@ -39,7 +39,7 @@ typedef struct GameAudioSource {
     f32  vPos[3];               // 0x10   where it plays (kinds other than 0, 3 and 5)
     u8   unk1C[0x22 - 0x1C];
     s16  nSound;                // 0x22   the sound, 0 for none
-    u32  nKind;                 // 0x24   passed on to Aud_EmiAdd; 0, 3 and 5 play as a stereo pair
+    u32  nKind;                 // 0x24   also the alias its instances share; 0, 3 and 5 play as a stereo pair
 } GameAudioSource;
 
 // Called from other files: music by the menus (FE_MessageTable.c GM_vControlMusic); startUp.c's sound.
