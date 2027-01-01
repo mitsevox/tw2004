@@ -26,7 +26,7 @@ static void MA_vOnceInit(void) {
     File_InitOnce();
     Input_vInitOnce();
     Stream_InitOnce();
-    Session_Init();
+    Session_OpenONCE();
     RenderSurface_InitOnce();
     Gaud_InitOnce();
     StreamManager_InitOnce();

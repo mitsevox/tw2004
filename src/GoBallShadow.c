@@ -35,7 +35,7 @@ f32 gBallShadowHalfSize = 0.07f;
 f32 gBallShadowOffset = 0.01f;          // how far the shadow is moved away from the light
 
 // Draws a player's ball shadow: a quad 0.14 across, 0.005 above the ground under the ball, moved
-// 0.01 along the ground away from the light (gSession.fShadowLightX, fShadowLightZ); nothing where
+// 0.01 along the ground away from the light (gSession.vSunPos); nothing where
 // there is no ground.
 void BS_vRender(Ball* pBall, int iPlayer_p) {
     u16 aIndices[4] = {0, 1, 2, 3};
@@ -55,9 +55,9 @@ void BS_vRender(Ball* pBall, int iPlayer_p) {
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
-        vAwayFromLight[0] = pBall->vPos[0] - gSession.fShadowLightX;
+        vAwayFromLight[0] = pBall->vPos[0] - gSession.vSunPos[0];
         vAwayFromLight[1] = 0.0f;
-        vAwayFromLight[2] = pBall->vPos[2] - gSession.fShadowLightZ;
+        vAwayFromLight[2] = pBall->vPos[2] - gSession.vSunPos[2];
         vAwayFromLight[3] = 1.0f;
         LLMath_Normalize3(vAwayFromLight, vAwayFromLight);
         Vec3_Scale(gBallShadowOffset, vAwayFromLight, vAwayFromLight);

@@ -1958,7 +1958,7 @@ static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
 // Ter_PinLoadCallback fill them), readies the collision data, fills LF_ENV_TERRAIN, _CHARACTERS and
 // _OBJECTS from the hole's lights and fog, gives LF_ENV_DEFAULT the defaults and leaves it current, and
 // hands the glows the course's values (pGlow, or defaults).
-// The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
+// The light vector gSession.vSunPos is the hole's own
 // (vShadowLightPosition) when it has one, else the glows' vector; it is raised to at least its
 // distance across the ground and made at least 2000 long.
 static void Ter_CourseLoadCallback(TStreamData* pObject) {
@@ -2025,25 +2025,24 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     SF_vSetFlareType(nGlow);
     if (gTerRenderer.pCourse->vShadowLightPosition[0] || gTerRenderer.pCourse->vShadowLightPosition[1]
         || gTerRenderer.pCourse->vShadowLightPosition[2]) {
-        gSession.fShadowLightX = gTerRenderer.pCourse->vShadowLightPosition[0];
-        gSession.fShadowLightY = gTerRenderer.pCourse->vShadowLightPosition[1];
-        gSession.fShadowLightZ = gTerRenderer.pCourse->vShadowLightPosition[2];
-        gSession.fUnreadShadowLightW = 1.0f;
+        gSession.vSunPos[0] = gTerRenderer.pCourse->vShadowLightPosition[0];
+        gSession.vSunPos[1] = gTerRenderer.pCourse->vShadowLightPosition[1];
+        gSession.vSunPos[2] = gTerRenderer.pCourse->vShadowLightPosition[2];
+        gSession.vSunPos[3] = 1.0f;
     } else {
-        gSession.fShadowLightX = v8[0];
-        gSession.fShadowLightY = v8[1];
-        gSession.fShadowLightZ = v8[2];
-        gSession.fUnreadShadowLightW = v8[3];
+        gSession.vSunPos[0] = v8[0];
+        gSession.vSunPos[1] = v8[1];
+        gSession.vSunPos[2] = v8[2];
+        gSession.vSunPos[3] = v8[3];
     }
-    fLength = Math_Sqrt(gSession.fShadowLightX * gSession.fShadowLightX + gSession.fShadowLightZ
-                        * gSession.fShadowLightZ);
-    if (gSession.fShadowLightY < fLength) {
-        gSession.fShadowLightY = fLength;
+    fLength = Math_Sqrt(gSession.vSunPos[0] * gSession.vSunPos[0] + gSession.vSunPos[2]
+                        * gSession.vSunPos[2]);
+    if (gSession.vSunPos[1] < fLength) {
+        gSession.vSunPos[1] = fLength;
     }
-    // fShadowLightX and the two floats after it are read as one vector
-    fLength = Math_Sqrt(LLMath_LengthSquared3(&gSession.fShadowLightX));
+    fLength = Math_Sqrt(LLMath_LengthSquared3(gSession.vSunPos));
     if (fLength < 2000.0f && fLength > 0.0f) {
-        Vec3_Scale(2000.0f / fLength, &gSession.fShadowLightX, &gSession.fShadowLightX);
+        Vec3_Scale(2000.0f / fLength, gSession.vSunPos, gSession.vSunPos);
     }
     i = Game_GetCourse();
     if (i >= 21) {

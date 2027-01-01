@@ -203,7 +203,7 @@ static inline u32 SwingTips_Pick(u32 nCount) {
 }
 
 // The caddie tips as a swing starts (STATEFUNC_SwingInit): only when the tips option is on (options
-// aOnOffOptions[0]), session flag 0x4000 is clear, the shot is not a putt, the player's save profile is
+// OPTION_CADDIE_TIPS), session flag 0x4000 is clear, the shot is not a putt, the player's save profile is
 // active and every controller in use is plugged in. Each test that passes shows its tip: the full
 // tip the first time for this profile (unless bCaddieTipsOff is set; the profile's aTipSeen flag is
 // then set), else a random one of its short versions. After a full tip the round's UI is hidden
@@ -219,7 +219,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return;
     }
-    if (!gSession.options.aOnOffOptions[0]) {
+    if (!gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {
         return;
     }
     if (gPlayers[nPlayer].nShotKind == 0) {

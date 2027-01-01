@@ -68,7 +68,7 @@ static void GameModeReplay_StartGamePreData(void) {
     GM_SetCurrentCourse(gReplayData.nCourse);
     GM_SelectHoleSet(0);
     GM_SelectSingleHole(gReplayData.nHole);
-    Session_SetNumPlayers(1);
+    Session_SetNumberOfPlayers(1);
     gSession.bReplay = 1;
     gSession.options.nWeather = gReplayData.nWeather;
     if (gSession.options.nWeather == WEATHER_OPTION_RAIN) {

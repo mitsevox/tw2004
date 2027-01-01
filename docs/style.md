@@ -51,7 +51,7 @@ One thing has one word everywhere: a hole is always `Hole`, a golfer's shot alwa
 
 | Kind | Form | Examples |
 |---|---|---|
-| Function | `System_VerbObject`, static ones too | `CameraController_SetCameraMode`, `Session_SetNumPlayers` |
+| Function | `System_VerbObject`, static ones too | `CameraController_SetCameraMode`, `Session_SetNumberOfPlayers` |
 | Global, static or not | `g` + system + what it holds (no system when the name already says it) | `gTerObjectMarks`, `gNumCharacters` |
 | ...a pointer | `gp` (`gpp` to a pointer) | `gpAnimStream`, `gppCurrentRenderCtx` |
 | ...a yes/no value | `gb` | `gbBreakLineOn` |

@@ -258,7 +258,7 @@ static void GR_BuildGridRenderData(s32 nView) {
     f32 fPeriod;
     f32 fPrev;
     // fake match: &gSession through a local, so its base (not &gSession.nFrameCount) is kept
-    Session* pSession;
+    GAME_GLOBALS_t* pSession;
     gpGreenGrid->nVerts = 0;
     fPrev = 0.0f;
     gpGreenGrid->nIndices = 0;

@@ -423,7 +423,7 @@ static void PGATour_Play(void) {
     s32 nId;
     s32 nRound;
 
-    Session_SetGolfer(30, 0);
+    Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
     GM_SetModeType(GM_PgaTour_mode);
     GameModeDriverPGATour_GetEventByDate(CalendarState.nSelected, &nId, &nRound);
     GameModeDriverPGATour_SkipToEvent(nId);
@@ -586,7 +586,7 @@ static char* RealTime_GetEventName(u16 nDate) {
 // game mode becomes 24 (the real-time events), and today's event by the clock becomes the current
 // one (GM_RealtimeMode_SelectEventToday).
 static void RealTime_Play(void) {
-    Session_SetGolfer(30, 0);
+    Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
     GM_SetModeType(GM_Realtime_mode);
     GM_RealtimeMode_SelectEventToday();
 }

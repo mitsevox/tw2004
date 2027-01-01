@@ -53,7 +53,7 @@ void SpeedGolfPoints_Init(void) {
     gSpeedGolfUnused = 0;
     gSession.nSplitScreen = gSplitScreen;
     gSpeedGolfEventLogCount = 0;
-    Session_SetNumPlayers(2);
+    Session_SetNumberOfPlayers(2);
 }
 
 // A hole starts in modes 6, 7 and 8 (pfnLoadHole).

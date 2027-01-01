@@ -47,7 +47,7 @@ u8 PasswordManager_TestPassword(char* szCode) {
     int i;
 
     if (strcmp(szCode, "THEKITCHENSINK") == 0) {
-        for (i = 0; i < 30; i++) {
+        for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
             gpPasswordUnlocks->aGolferUnlocked[i] = 1;
         }
         for (i = 0; i < 21; i++) {
@@ -74,14 +74,14 @@ u8 PasswordManager_TestPassword(char* szCode) {
         return 1;
     }
     if (strcmp(szCode, "CANYOUPICKONE") == 0) {
-        for (i = 0; i < 30; i++) {
+        for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
             gpPasswordUnlocks->aGolferUnlocked[i] = 1;
         }
         return 1;
     }
     // One golfer each.
     if (strcmp(szCode, "4REDSHIRTS") == 0) {
-        gpPasswordUnlocks->aGolferUnlocked[1] = 1;
+        gpPasswordUnlocks->aGolferUnlocked[GOLFER_SUPERTIGER_e] = 1;
         return 1;
     }
     if (strcmp(szCode, "ACEINTHEHOLE") == 0) {
@@ -289,7 +289,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     }
     pProfile->szName[10] = 0;
 
-    for (i = 0; i < 30; i++) {
+    for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
         pProfile->aGolferUnlocked[i] = 0;
     }
     for (i = 0; i < 11; i++) {
@@ -394,7 +394,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     pProfile->aUnread[0] = 0;
     pProfile->aUnread[1] = 0;
     pProfile->nGolferGlove = 0;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < NUM_STYLE_NAMES; i++) {
         SKA_PackName(&pProfile->aGolferNames[i], "");
     }
     pProfile->nGolferBallType = 0;

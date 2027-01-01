@@ -207,7 +207,7 @@ static f32 shadow_StrippedFn2(f32 x) {
 }
 
 // Draw the golfer into the shadow texture. The golfer's box is projected onto the ground along the
-// light (gSession.fShadowLightX..fShadowLightZ) to find the square the shadow covers (vCenter,
+// light (gSession.vSunPos) to find the square the shadow covers (vCenter,
 // fHalfX, fHalfZ); the shadow camera then looks down on that square and the golfer is drawn in it.
 void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     f32         aLight[4][4];
@@ -271,22 +271,22 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
         }
     }
     // project along the light onto the plane y = fGround
-    aLight[0][0] = gSession.fShadowLightY - fGround;
+    aLight[0][0] = gSession.vSunPos[1] - fGround;
     aLight[0][1] = 0.0f;
     aLight[0][2] = 0.0f;
     aLight[0][3] = 0.0f;
-    aLight[1][0] = -gSession.fShadowLightX;
+    aLight[1][0] = -gSession.vSunPos[0];
     aLight[1][1] = -fGround;
-    aLight[1][2] = -gSession.fShadowLightZ;
+    aLight[1][2] = -gSession.vSunPos[2];
     aLight[1][3] = -1.0f;
     aLight[2][0] = 0.0f;
     aLight[2][1] = 0.0f;
-    aLight[2][2] = gSession.fShadowLightY - fGround;
+    aLight[2][2] = gSession.vSunPos[1] - fGround;
     aLight[2][3] = 0.0f;
-    aLight[3][0] = gSession.fShadowLightX * fGround;
-    aLight[3][1] = gSession.fShadowLightY * fGround;
-    aLight[3][2] = gSession.fShadowLightZ * fGround;
-    aLight[3][3] = gSession.fShadowLightY;
+    aLight[3][0] = gSession.vSunPos[0] * fGround;
+    aLight[3][1] = gSession.vSunPos[1] * fGround;
+    aLight[3][2] = gSession.vSunPos[2] * fGround;
+    aLight[3][3] = gSession.vSunPos[1];
     // the bounds of the golfer's box corners on the ground
     for (i = 0, fX = pChar->vMin[0]; i < 2; i++, fX = pChar->vMax[0]) {
         for (j = 0, fY = pChar->vMin[1]; j < 2; j++, fY = pChar->vMax[1]) {

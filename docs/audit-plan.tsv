@@ -258,8 +258,8 @@ order	area	file	task	scope	state
 255	Movies	maddec.c	pass	the whole file	open
 256	Boot and game flow	ScreenClear.c	pass	the whole file	done
 257	Boot and game flow	GoHoleLoader.c	pass	the whole file	done
-258	Boot and game flow	Code8002EE1C.c	pass	the whole file	open
-259	Boot and game flow	BootCourse.c	pass	the whole file	open
+258	Boot and game flow	globals.c	pass	the whole file	done
+259	Boot and game flow	Demo.c	pass	the whole file	done
 260	Boot and game flow	GoEntry.c	pass	the whole file	open
 261	Boot and game flow	gomainloop.c	chunk 1/2	gomainloop_StrippedFn .. GO_vInitIG	open
 262	Boot and game flow	gomainloop.c	chunk 2/2	GO_vCloseIG .. TI_fConvertTimeDifToSeconds	open

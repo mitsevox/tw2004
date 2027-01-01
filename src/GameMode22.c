@@ -8,7 +8,7 @@
 // ends up and how far it went (GameMode22_ScoreShot, using the long-drive sounds of GameAudio's
 // Gaud_LongDriveUi_*); once every player has taken the same number of drives, at least the set
 // count, the highest score wins 5000 (a tie plays on). The long-drive records are kept per hole and
-// per variant (Session.aLongDriveRecords; GameMode22_GetHoleRecordIndex, GameMode22_GetVariant).
+// per variant (GAME_GLOBALS_t.aLongDriveRecords; GameMode22_GetHoleRecordIndex, GameMode22_GetVariant).
 
 #include "golfer.h"
 #include "ball.h"
@@ -274,8 +274,8 @@ static void GameMode22_Unused1F0(void) {
 }
 
 // Starts a long-drive event from the menus (FE_MessageTable.c GM_vStartEventCheckDisc, as
-// GameModeDriverRTE_StartEvent does for mode 24): every player on tee set 0, options.nFairwaySpeed
-// off, no winner (nWinner PLAYER_NONE, bDecided 0), no longest drive yet (fLongestDrive 0,
+// GameModeDriverRTE_StartEvent does for mode 24): every player on tee set 0, slow
+// fairways, no winner (nWinner PLAYER_NONE, bDecided 0), no longest drive yet (fLongestDrive 0,
 // nLongestDriver PLAYER_NONE), and the 120-frame winner countdown (nWinnerFrames) reset.
 void GameMode22_StartEvent(void) {
     s32 i;
@@ -284,7 +284,7 @@ void GameMode22_StartEvent(void) {
     while (i < gSession.nNumPlayers) {
         gSession.nTeeSet[i++] = 0;
     }
-    gSession.options.nFairwaySpeed = 0;
+    gSession.options.nFairwaySpeed = FAIRWAY_SPEED_SLOW;
     gGameMode22.nWinner = PLAYER_NONE;
     gGameMode22.bDecided = 0;
     gGameMode22.fLongestDrive = 0.0f;
@@ -810,8 +810,8 @@ static void GameMode22_ShowDrivesLeft(int nPlayer) {
     GUI_SendLongDriveText(gGameMode22DrivesLeftText);
 }
 
-// The long-drive record slot (Session.aLongDriveRecords's first index) of hole number nHole: holes 6, 7, 5, 3
-// and 4 are slots 0 to 4; any other hole slot 0.
+// The long-drive record slot (GAME_GLOBALS_t.aLongDriveRecords's first index) of hole number nHole:
+// holes 6, 7, 5, 3 and 4 are slots 0 to 4; any other hole slot 0.
 s32 GameMode22_GetHoleRecordIndex(s32 nHole) {
     switch (nHole) {
     case 6:

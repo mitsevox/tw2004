@@ -87,7 +87,7 @@ typedef struct TGD_LightingData {
 // when a hole is loaded; without it the glows get 0.8, 0.8, 0.4 / 0, 150, -400 / 1.
 typedef struct CourseGlowBlock {
     f32  vSunPosition[3];       // 0x00  to SF_vSetSunPosition; also where shadows are cast from
-                                //       (gSession.fShadowLightX..Z) when the hole's vShadowLightPosition is
+                                //       (gSession.vSunPos) when the hole's vShadowLightPosition is
                                 //       all 0
     u32  nFlareType;            // 0x0C  to SF_vSetFlareType when 0..3, else 1
     f32  vSunColor[4];          // 0x10  to SF_vSetSunColor
@@ -130,7 +130,7 @@ typedef struct TGD_TerrainInfo {
     TGD_PolygonReference* pPolyRefs;   // 0x4C  the strips, listed cell by cell (TGD_Cell.uRefs)
     u16*   pObjRefs;            // 0x50  per cell, the objects in it (indices)
     u8     unk54[0x60 - 0x54];
-    f32    vShadowLightPosition[3]; // 0x60  the hole's own gSession.fShadowLightX..Z; all 0: the sun's
+    f32    vShadowLightPosition[3]; // 0x60  the hole's own gSession.vSunPos; all 0: the sun's
                                     //       position (Ter_CourseLoadCallback)
     f32    fFloor;              // 0x6C  a ball in the air above this with no ground under it is still in play
     PinPos pin[4];              // 0x70  the hole's four pin positions: gpGame->nPinSet[] picks one

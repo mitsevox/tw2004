@@ -550,7 +550,7 @@ void FE_CrAP_RandomizeAll(SaveProfile* pProfile);
 // (FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem)
 int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 nPart, int nChance);
 int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 nPart, int b, int nChance);
-u8   FE_bIsLicensedGolfer(int n);                // 16 of golfers 0..28: ball type 0 (Session_SetupProfiles)
+u8   FE_bIsLicensedGolfer(int n);    // 16 of golfers 0..28: ball type 0 (Session_SetCharacterStyle)
 void FE_SetupSaleInfo(void);                 // pick the day's random assets (FE_CrAP_UpdateSaleInfo)
 FEMovie* FE_movieGetFreeEntry(void);             // the next free place in the movie queue
 void FE_BackupAllProfiles(void);

@@ -370,7 +370,7 @@ static void FE_StreamFunc_SkinInterrupt(void) {
 static void FE_StreamFunc_TexturesInit(void) {
     int nGolfer;
 
-    Session_SetupProfiles();
+    Session_SetCharacterStyle();
     SkinPart_SetChangeAllCopies(1);
     nGolfer = gpCrAPState->pLoadingGolfer->pChar->nGolferId;
     if (nGolfer == 7 || nGolfer == 29) {

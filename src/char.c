@@ -2419,11 +2419,10 @@ int Character_GetGolferModelID(int nPlayer) {
     return gGolferTable[gSession.nGolfer[nPlayer]].nModelID;
 }
 
-// Whether the player's golfer is a created one (golfer table slots 30 to 33, FIRST_CREATED_GOLFER
-// on).
+// Whether the player's golfer is a created one (golfer table slots FIRST_CREATED_GOLFER on).
 static int Character_IsCrAPGolfer(int nPlayer) {
     int b = 0;
-    if (gSession.nGolfer[nPlayer] >= 30 && gSession.nGolfer[nPlayer] <= 33) {
+    if (gSession.nGolfer[nPlayer] >= FIRST_CREATED_GOLFER && gSession.nGolfer[nPlayer] <= NUM_GOLFERS - 1) {
         b = 1;
     }
     return b;
@@ -2880,14 +2879,14 @@ void Character_SetClubsAndClothes(Character* pChar, int nSlot) {
     }
     if (!Character_IsCrAPGolfer(nSlot)) {
         sprintf(szName, "%s", "shirt");
-        if (gSession.aProfile[nSlot].nShirt > 0) {
-            sprintf(szName, "%s%d", szName, gSession.aProfile[nSlot].nShirt);
+        if (gSession.aCharacterStyles[nSlot].nShirt > 0) {
+            sprintf(szName, "%s%d", szName, gSession.aCharacterStyles[nSlot].nShirt);
         }
         SkinPart_ChooseBodySetByName(pChar, "shirt", szName, NULL);
     }
     sprintf(szName, "%s", "glove");
-    if (gSession.aProfile[nSlot].nGlove > 0) {
-        sprintf(szName, "%s%d", szName, gSession.aProfile[nSlot].nGlove);
+    if (gSession.aCharacterStyles[nSlot].nGlove > 0) {
+        sprintf(szName, "%s%d", szName, gSession.aCharacterStyles[nSlot].nGlove);
     }
     SkinPart_ChooseBodySetByName(pChar, "glove", szName, NULL);
 }
@@ -2906,7 +2905,7 @@ void Character_RequestClothesUpdateFE(int n) {
 void Character_UpdateClothesFE(void) {
     int i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateFE[i] && gpCrAPState->pShown != NULL && gpCrAPState->pShown->bLoaded &&
             FE_StreamGetCurrentState() != 4 && FE_IsTextureSwapDone()) {
             gSession.bClothesUpdateFE[i] = 0;
@@ -2932,7 +2931,7 @@ void Character_UpdateClothesIG(void) {
     Character* pChar;
     int i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateIG[i]) {
             DL_vWaitForEndOfDrawing();
             pChar = gPlayers[i].pChar;

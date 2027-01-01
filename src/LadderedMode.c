@@ -228,7 +228,7 @@ void GameMode4_StartEvent(void) {
     gLadderSavedWeather = gSession.options.nWeather;
     gLadderSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_CALM;
     gLadderEventRunning = 1;
     nEvent = GameMode4_GetCurrentEvent();
     gLadderOpponent = gLadderEvents[nEvent].nGolfer;
@@ -245,7 +245,7 @@ void GameMode4_StartEvent(void) {
             gLadderChallengeShutdown = NULL;
             gpGame->nMaxGolfers = 2;
             gpGame->nMinGolfers = 2;
-            Session_SetNumPlayers(2);
+            Session_SetNumberOfPlayers(2);
             Session_SetGolfer(gLadderEvents[nEvent].nGolfer, 1);
             gSession.nController[1] = CONTROLLER_CPU;
             GM_SetCurrentCourse(gLadderEvents[nEvent].nCourse);

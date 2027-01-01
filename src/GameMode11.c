@@ -82,7 +82,7 @@ s32 gLessonDownswingHint;           // the value message 15 shows with the downs
 s32 gLessonHintSwapTimer;           // frames until the two swing hints swap (59)
 s32 gLessonHighlightTimer;          // frames until the next HUD item is highlighted (389, then 83)
 s32 gLessonHighlight;               // lessons 6 and 7: which of HUD items 4..7 is lit (4 = none yet)
-u8  gLessonSavedCommentLevel;       // options aSoundLevels[4] (the commentary level), saved
+u8  gLessonSavedCommentLevel;       // options nCommentaryVolume (the commentary level), saved
 u8  gLessonSavedPuttGrid;           // options.bPuttingGrid, saved
 u8  gLessonSavedBoost;              // the boost option, saved
 u8  gLessonSavedSpin;               // the spin option, saved
@@ -163,11 +163,11 @@ void Lessons_Init(void) {
     gpGame->nMinGolfers = 1;
     gpGame->bAIPreshotSetup = 1;
     Physics_SetNoRandomRolls(1);
-    gLessonSavedCommentLevel = gSession.options.aSoundLevels[4];
+    gLessonSavedCommentLevel = gSession.options.nCommentaryVolume;
     gLessonSavedPuttGrid = gSession.options.bPuttingGrid;
     gLessonSavedBoost = gSession.options.bBoostEnabled;
     gLessonSavedSpin = gSession.options.bSpinEnabled;
-    gSession.options.aSoundLevels[4] = 4;
+    gSession.options.nCommentaryVolume = 4;
     gSession.options.bPuttingGrid = 0;
     gSession.options.bBoostEnabled = 1;
     gSession.options.bSpinEnabled = 1;
@@ -209,9 +209,9 @@ static void Lessons_StartGamePreData(void) {
     gLessonSavedOptionC = gSession.options.nWeather;
     gLessonSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
-    Session_SetNumPlayers(1);
-    Session_SetGolfer(1, 0);
+    gSession.options.nWind = WIND_CALM;
+    Session_SetNumberOfPlayers(1);
+    Session_SetGolfer(GOLFER_SUPERTIGER_e, 0);
     gPlayers[0].nController = CONTROLLER_CPU;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gLessonContinueChosen = 0;
@@ -221,13 +221,13 @@ static void Lessons_StartGamePreData(void) {
 // The mode ends (pfnShutdown): the options it changed go back (weather, wind, commentary level, putting
 // grid, power boost, spin) and the ball's random rolls come back on.
 static void Lessons_Shutdown(void) {
-    Session* pSession;
+    GAME_GLOBALS_t* pSession;
     gSession.options.nWeather = gLessonSavedOptionC;
     gSession.options.nWind = gLessonSavedWind;
     Physics_SetNoRandomRolls(0);
     // fake match: &gSession re-taken inside the first store after the call, as the original
     // recomputes it
-    (pSession = &gSession)->options.aSoundLevels[4] = gLessonSavedCommentLevel;
+    (pSession = &gSession)->options.nCommentaryVolume = gLessonSavedCommentLevel;
     (pSession)->options.bPuttingGrid = gLessonSavedPuttGrid;
     (pSession)->options.bBoostEnabled = gLessonSavedBoost;
     (pSession)->options.bSpinEnabled = gLessonSavedSpin;

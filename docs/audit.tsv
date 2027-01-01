@@ -4,7 +4,6 @@ AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
-BootCourse.c	open		
 CaddieTips.c	open		
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
@@ -14,13 +13,13 @@ CharSliders.c	open
 Code8002BBB0.c	open		
 Code8002C984.c	open		
 Code8002DB80.c	open		
-Code8002EE1C.c	open		
 Code800B1AA8.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
 Common/TagFile/TagFile.c	open		
 CourseInfo.c	done	1e497408	claude-review
+Demo.c	done	d45e541a	claude-review
 DepthField.c	done	d474e65a	claude-review
 DiscCheck.c	open		
 DiscError.c	open		
@@ -156,8 +155,8 @@ PsBallFx.c	open
 PsMgr.c	done	560f1c8e	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	open		
-SKA.c	done	f4451101	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
+SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
@@ -215,6 +214,7 @@ event.c	open
 fe_craputils.c	open		
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
+globals.c	done	f2c298ad	claude-review
 goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
