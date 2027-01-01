@@ -53,15 +53,15 @@ static f32 fe_movies_StrippedFn(f32 x) {
 static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
     memcpy(pDst, pSrc, sizeof(FEVertex));
     if (bTint) {
-        pDst->auColour[0] = gpUIPolyColourMul[0] * (pSrc->auColour[0] + gpUIPolyColourAdd[0]);
-        pDst->auColour[1] = gpUIPolyColourMul[1] * (pSrc->auColour[1] + gpUIPolyColourAdd[1]);
-        pDst->auColour[2] = gpUIPolyColourMul[2] * (pSrc->auColour[2] + gpUIPolyColourAdd[2]);
-        pDst->auColour[3] = gpUIPolyColourMul[3] * (pSrc->auColour[3] + gpUIPolyColourAdd[3]);
+        pDst->vColor[0] = gpUIPolyColourMul[0] * (pSrc->vColor[0] + gpUIPolyColourAdd[0]);
+        pDst->vColor[1] = gpUIPolyColourMul[1] * (pSrc->vColor[1] + gpUIPolyColourAdd[1]);
+        pDst->vColor[2] = gpUIPolyColourMul[2] * (pSrc->vColor[2] + gpUIPolyColourAdd[2]);
+        pDst->vColor[3] = gpUIPolyColourMul[3] * (pSrc->vColor[3] + gpUIPolyColourAdd[3]);
     } else {
-        pDst->auColour[0] = 0xFF;
-        pDst->auColour[1] = 0xFF;
-        pDst->auColour[2] = 0xFF;
-        pDst->auColour[3] = gpUIPolyColourMul[3] * (pSrc->auColour[3] + gpUIPolyColourAdd[3]);
+        pDst->vColor[0] = 0xFF;
+        pDst->vColor[1] = 0xFF;
+        pDst->vColor[2] = 0xFF;
+        pDst->vColor[3] = gpUIPolyColourMul[3] * (pSrc->vColor[3] + gpUIPolyColourAdd[3]);
     }
 }
 
@@ -145,22 +145,22 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     nColour = pQuad->nColour;
     if (gpFrontEnd->pColorTable != NULL && nColour < (s16)gpFrontEnd->pColorTable->nCount && nColour != -1) {
         // the table's colours are alpha, blue, green, red
-        pQuad->aVtx[0].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[1].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[2].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[3].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[0].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[1].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[2].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[3].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[0].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[1].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[2].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[3].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[0].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[1].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[2].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[3].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[0].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[1].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[2].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[3].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[0].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[1].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[2].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[3].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[0].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[1].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[2].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[3].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[0].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[1].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[2].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[3].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
     }
     UIPoly_TintVertex(&pQuad->aVtx[0], &aVtx[0], bTint);
     UIPoly_TintVertex(&pQuad->aVtx[1], &aVtx[1], bTint);
@@ -213,10 +213,10 @@ void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32*
     pUV[1] = pVtx->fV;
     pUV[2] = 0.0f;
     pUV[3] = 1.0f;
-    pColour[0] = pVtx->auColour[0];
-    pColour[1] = pVtx->auColour[1];
-    pColour[2] = pVtx->auColour[2];
-    pColour[3] = pVtx->auColour[3];
+    pColour[0] = pVtx->vColor[0];
+    pColour[1] = pVtx->vColor[1];
+    pColour[2] = pVtx->vColor[2];
+    pColour[3] = pVtx->vColor[3];
     LLMath_MultiplyVec(pColour, pScale, pColour);
     LLMath_Add(pColour, pAdd, pColour);
 }
@@ -286,32 +286,32 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
         break;
     case 3:
         if (pArgs[0].n == -1) {
-            pQuad->aVtx[0].auColour[3] = pArgs[1].n;
-            pQuad->aVtx[1].auColour[3] = pArgs[1].n;
-            pQuad->aVtx[2].auColour[3] = pArgs[1].n;
-            pQuad->aVtx[3].auColour[3] = pArgs[1].n;
+            pQuad->aVtx[0].vColor[3] = pArgs[1].n;
+            pQuad->aVtx[1].vColor[3] = pArgs[1].n;
+            pQuad->aVtx[2].vColor[3] = pArgs[1].n;
+            pQuad->aVtx[3].vColor[3] = pArgs[1].n;
         } else {
-            pQuad->aVtx[pArgs[0].n].auColour[3] = pArgs[1].n;
+            pQuad->aVtx[pArgs[0].n].vColor[3] = pArgs[1].n;
         }
         break;
     case 2:
         if (pArgs[0].n == -1) {
-            pQuad->aVtx[0].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[0].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[0].auColour[2] = pArgs[3].n;
-            pQuad->aVtx[1].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[1].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[1].auColour[2] = pArgs[3].n;
-            pQuad->aVtx[2].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[2].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[2].auColour[2] = pArgs[3].n;
-            pQuad->aVtx[3].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[3].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[3].auColour[2] = pArgs[3].n;
+            pQuad->aVtx[0].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[0].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[0].vColor[2] = pArgs[3].n;
+            pQuad->aVtx[1].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[1].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[1].vColor[2] = pArgs[3].n;
+            pQuad->aVtx[2].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[2].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[2].vColor[2] = pArgs[3].n;
+            pQuad->aVtx[3].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[3].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[3].vColor[2] = pArgs[3].n;
         } else {
-            pQuad->aVtx[pArgs[0].n].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[pArgs[0].n].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[pArgs[0].n].auColour[2] = pArgs[3].n;
+            pQuad->aVtx[pArgs[0].n].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[pArgs[0].n].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[pArgs[0].n].vColor[2] = pArgs[3].n;
         }
         break;
     case 5:

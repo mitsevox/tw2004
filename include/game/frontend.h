@@ -168,24 +168,47 @@ void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE
 // Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISUtils.c; its
 // prototype is in frontend/uistudio.h). The values are passed as an s32 array.
 
-// A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour colorA
-// to colorB.
+// An arc on a menu UI screen (uiArc.c), as the screen's file holds it. Its middle is where the UI's
+// transform puts it; an angle of 0 is to the right, and angles grow clockwise, in degrees.
 typedef struct UIArc {
-    s16  nEntry;                // 0x00  } passed to uiProcessPolygon.c's UI_LoadEntryPicture and
-    s16  nTable;                // 0x02  } UI_ReleaseEntryPicture (-1: none)
+    s16  nEntry;                // 0x00  } its texture or picture: entry nEntry of the UI file's table
+    s16  nTable;                // 0x02  } nTable (-1: none)
     u8   unk4[4];
-    u16  nBankOffset;           // 0x08  added to nEntry to pick the texture bank (gFEtmBanks)
-    u16  uFlags;                // 0x0A
-    u16  nSegments;             // 0x0C  message 8
-    u16  nQuarterTurns;         // 0x0E  message 11: a rotation in degrees, as quarter turns 0..3
-    GXColor colorA;             // 0x10  message 6 (UIArc_Draw copies it whole)
-    GXColor colorB;             // 0x14  message 7
-    f32  vTexOffset[2];         // 0x18  message 5: added to the texture coordinates
-    f32  vInnerRadii[2];        // 0x20  message 1: the inner edge, as fractions of vOuterRadii
-    f32  vOuterRadii[2];        // 0x28  message 2
-    f32  fStart;                // 0x30  message 3: degrees
-    f32  fEnd;                  // 0x34  message 4: degrees
+    u16  nBankOffset;           // 0x08  added to nEntry to pick a texture's bank in the menus (gFEtmBanks)
+    u16  uFlags;                // 0x0A  UIARC_*
+    u16  nSegments;             // 0x0C
+    u16  nQuarterTurns;         // 0x0E  how far the texture is turned; only the low two bits are used
+    GXColor startColor;         // 0x10  the whole arc's color unless it is UIARC_SHADED
+    GXColor endColor;           // 0x14
+    f32  vTexOffset[2];         // 0x18  added to the texture coordinates
+    f32  vInnerRadii[2];        // 0x20  across and down, as fractions of vOuterRadii; only for UIARC_RING
+    f32  vOuterRadii[2];        // 0x28  across and down
+    f32  fStartAngle;           // 0x30
+    f32  fEndAngle;             // 0x34
 } UIArc;
+
+// UIArc.uFlags
+#define UIARC_RING        0x1   // has a hole, vInnerRadii; else it is filled to its middle
+#define UIARC_KEEP_COLORS 0x2   // UIARC_WHITE does not count
+#define UIARC_WHITE       0x4   // white, with only its colors' alpha
+#define UIARC_FULL_CIRCLE 0x10  // from 0 to 360 degrees, whatever its angles
+#define UIARC_SHADED      0x20  // from startColor at its start to endColor at its end
+
+// What a screen's script can send an arc (UIArc_ProcessMessage).
+typedef enum UIArcMessage {
+    UIARC_SET_INNER_RADII = 1,
+    UIARC_SET_OUTER_RADII = 2,
+    UIARC_SET_START_ANGLE = 3,
+    UIARC_SET_END_ANGLE = 4,
+    UIARC_SET_TEXTURE_OFFSET = 5,
+    UIARC_SET_START_COLOR = 6,      // red, green, blue, alpha
+    UIARC_SET_END_COLOR = 7,        // the same
+    UIARC_SET_NUM_SEGMENTS = 8,
+    UIARC_SET_TEXTURE_TURN = 11,    // degrees, cut to quarter turns
+    UIARC_IGNORED_12 = 12,
+    UIARC_IGNORED_13 = 13,
+    UIARC_IGNORED_14 = 14,
+} UIArcMessage;
 
 // A text on a menu UI screen (uiText.c), as the screen's file holds it. Places and sizes are in the UI's
 // units, a 512 x 448 screen.
@@ -310,7 +333,7 @@ void UITransform_Shutdown(void);
 void UIText_ProcessMessage(UIText* pText, int nMsg, s32 nParams, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
 void UIText_SetFontDrawAtOnce(void);
 void UIText_SetFontDrawQueued(void);
-void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 n, MsgArg* pArgs);                     // uiArc.c
+void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 nParams, MsgArg* pArgs);              // uiArc.c
 
 // uiProcessInterface.c: start the front end with the UI set szSet ("frontend", "ingame" or
 // "startup").

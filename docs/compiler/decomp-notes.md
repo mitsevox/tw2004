@@ -1143,7 +1143,8 @@ The fixes that come up most often. Each points to its full entry below.
   on the two u8s links LLTex (labelled fake; likely several EA files there, boundaries at the gaps).
 - **[verified] Pool order**: a function static (even block-scope) is emitted when its function
   starts, and an int -> float conversion's constant is pooled after the function's literal
-  constants; `<Unit>_StrippedFn` stand-ins fix both (CamUtils, uiArc).
+  constants; a function that is never called and uses the constants in EA's order fixes both
+  (uiArc's UIArc_OrderConstants).
 - **[verified] A string pool in `.rodata`** needs `-str reuse,readonly` on the unit (UISEvent: its
   strings sat 0x28 off, behind the switch tables in `.data`).
 
@@ -1379,7 +1380,9 @@ Which lever first, by symptom (each has its entry below):
   fake version of goballfx BFX_vRender did).
 - **[verified] A one-element local array (`f32 fR[1]`) is scalarized into a frontend temp numbered
   in order of first use**; a dead store (`fR[0] = 0`, removed) counts as a first use. That puts
-  locals among the temps: uiArc UIArc_Draw, every saved FPR EA's (98.08 -> 98.26, labelled).
+  locals among the temps (uiArc UIArc_Draw, 98.08 -> 98.26). A real array used only with constant
+  indices does the same, so try `vColor[4]` before `fR[1]`, `fG[1]`...: uiArc now has vColor[4],
+  aSinCos[2], aCornersU[4] and aCornersV[4], and an inline that clears its output array first.
 - **[verified] Inlined variables are numbered above the caller's hoisted temps**: an inlined
   function's locals get vregs above them (first declared = lowest), its parameters between the
   temps and those locals (UISApi fn_8016A030
