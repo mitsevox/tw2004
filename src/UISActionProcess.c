@@ -5,7 +5,7 @@
 
 // Pushes an event on the event stack whose top is pLocalThreadInfo: the event record, with its type on
 // the top word, then its arguments below it, the last one first. Returns the new top.
-// Signature (top by value, new top returned; pInfo unused): Madden 2003 STABS
+// pInfo is not used.
 static inline s32* UISAddThreadActionAt(UISInfoT* pInfo, s32* pLocalThreadInfo,
                                         UISThreadGroupInfoT* pInputThreadInfo, s16 GroupID, s16 ScreenID,
                                         UISThreadActionT Action, s32 nParms, const s32* pParms) {
@@ -29,9 +29,7 @@ static inline s32* UISAddThreadActionAt(UISInfoT* pInfo, s32* pLocalThreadInfo,
 }
 
 // Whether no event from pLocalThreadInfo up to the stack's top waits for the screen (GroupID,
-// ScreenID), loads and unloads
-// aside: a screen is unloaded only then.
-// Parameter order and the nParms local: Madden 2003 STABS
+// ScreenID), loads and unloads aside: a screen is unloaded only then.
 static inline u8 _UISCanDoUnloadAction(u16 GroupID, u16 ScreenID, UISInfoT* pInfo, s32* pLocalThreadInfo) {
     UISThreadActionT Action;
     u16 uThisA;
@@ -101,7 +99,7 @@ s32 UISThreadProcessHints(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
 // again on the stack at *pNextFrameThreadInfo.
 // fake match: optimization level 3 for this function only
 #pragma optimization_level 3
-s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrameThreadInfo) {
+static s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrameThreadInfo) {
     UISThreadActionT Action;
     UISThreadGroupInfoT* pLoadInfo;
     s32 nParms;

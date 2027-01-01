@@ -1,10 +1,8 @@
-// uiText.c (our name; no TW06 or TW07 file has this code): the menu UI's text element (UIText, the
-// UI studio's plugin 7: UIText_ProcessMessage): its string drawn in a font (UFont.c), in its own
-// colour or one of the front end's colour table, placed, turned and scaled by the UI transform,
-// aligned and optionally shadowed (UIText_Draw); and the font settings it sets for that (the
-// shadow, the align point, the angle, drawing at once or queued). Its extent is its data: it is
-// the only user of the .data 0x80189C38-0x80189CA0, .sbss 0x80281F30-0x80281F38 and .sdata2
-// 0x80283BF0-0x80283C20 blocks, between uiProcessPolygon.c's and uiTransform.c's.
+// uiText.c: the menu UI's text element (UIText, the UI studio's plugin 7: UIText_ProcessMessage):
+// its string drawn in a font (UFont.c), in its own colour or one of the front end's colour table,
+// placed, turned and scaled by the UI transform, aligned and optionally shadowed (UIText_Draw); and
+// the font settings it sets for that (the shadow, the align point, the angle, drawing at once or
+// queued).
 
 #include "unsorted/cull.h"
 #include "game/frontend.h"
@@ -15,17 +13,10 @@
 UISColorVectorT* gpUITextColourAdd;
 UISColorVectorT* gpUITextColourMul;
 
-// UFont.c's text state setters.
-void FO_vSetCurrentAddMode(s32 nMode);  // 1: strings are drawn at once, 0: queued
-void UFont_SetFont(s32 nFont);
-void fn_80012B6C(f32 f);
-void fn_80012B9C(f32 fX, f32 fY);
-void fn_80012C84_SetFlags(s32 uFlags);                           // 1/2: the alignment
-
-void UIText_SetFontShadowColour(f32* pColor);
-void UIText_SetFontShadowOffset(f32 fX, f32 fY);
-void UIText_SetFontAlignPoint(f32 fX, f32 fY);
-void UIText_SetFontAngle(f32 fAngle);
+static void UIText_SetFontShadowColour(f32* pColor);
+static void UIText_SetFontShadowOffset(f32 fX, f32 fY);
+static void UIText_SetFontAlignPoint(f32 fX, f32 fY);
+static void UIText_SetFontAngle(f32 fAngle);
 
 static f32 uiText_StrippedFn(f32 f) {  // fake match: never called, orders the float constants
     return f + 1.0f;
@@ -38,7 +29,7 @@ static f32 uiText_StrippedFn(f32 f) {  // fake match: never called, orders the f
 // right; flag 0x10 draws a shadow in aShadowColor, moved by fShadowX, fShadowY. Its colour is colour-table
 // colour nColor (not -1) or aColor, tinted by the UI studio's multiply and add, the alpha offset by the
 // transform's (fAlphaAdd) and held to 0..0.5; nothing is drawn at alpha 0.
-void UIText_Draw(UIText* pText) {
+static void UIText_Draw(UIText* pText) {
     UITransform t;
     f32 m[4][4];
     f32 aColor[4];
@@ -176,9 +167,8 @@ void UIText_Draw(UIText* pText) {
     }
 }
 
-// The text element's step when its screen loads (message -1 of UIText_ProcessMessage); empty in
-// this build.
-void UIText_OnScreenLoad(UIText* pText) {
+// The text element's step when its screen loads (message -1 of UIText_ProcessMessage); empty.
+static void UIText_OnScreenLoad(UIText* pText) {
 }
 
 // The text element's messages (the UI studio's plugin 7): -1 (its screen loads) does nothing here,
@@ -271,13 +261,13 @@ void UIText_SetFontDrawQueued(void) {
 
 // The text shadow's colour: pColor packed into the font settings' uC8, with colour mode 0x12 (nC4),
 // which draws in that one colour.
-void UIText_SetFontShadowColour(f32* pColor) {
+static void UIText_SetFontShadowColour(f32* pColor) {
     FO_spGetCurrentPacket()->nC4 = 0x12;
     UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->uC8);
 }
 
 // How far the text shadow is moved (the font settings' fCC, fD0): fX across, fY down.
-void UIText_SetFontShadowOffset(f32 fX, f32 fY) {
+static void UIText_SetFontShadowOffset(f32 fX, f32 fY) {
     UFontContext* pCtx;
     pCtx = FO_spGetCurrentPacket();
     pCtx->fCC = fX;
@@ -286,7 +276,7 @@ void UIText_SetFontShadowOffset(f32 fX, f32 fY) {
 
 // The point text is aligned on with alignment flags 4 and 0x400 (the font settings' fBC, fC0, as
 // fractions of the text's size): UIText_Draw sets it to the pivot of a turned text.
-void UIText_SetFontAlignPoint(f32 fX, f32 fY) {
+static void UIText_SetFontAlignPoint(f32 fX, f32 fY) {
     UFontContext* pCtx;
     pCtx = FO_spGetCurrentPacket();
     pCtx->fBC = fX;
@@ -294,7 +284,7 @@ void UIText_SetFontAlignPoint(f32 fX, f32 fY) {
 }
 
 // The angle text is turned by (the font settings' fB8; 0: not turned).
-void UIText_SetFontAngle(f32 fAngle) {
+static void UIText_SetFontAngle(f32 fAngle) {
     UFontContext* pCtx;
     pCtx = FO_spGetCurrentPacket();
     pCtx->fB8 = fAngle;
