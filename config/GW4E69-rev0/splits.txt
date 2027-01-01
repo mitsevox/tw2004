@@ -1178,7 +1178,7 @@ GameModeDriverPGATour.c:
 	.sdata      start:0x80281670 end:0x80281680
 	.sbss       start:0x80282338 end:0x80282348
 
-GameModeDriverRTE.c:
+GameModeDriver_RealTimeEvents.c:
 	.text       start:0x800F0448 end:0x800F125C
 	.bss        start:0x8020CF90 end:0x80211D38
 	.sdata      start:0x80281680 end:0x80281688

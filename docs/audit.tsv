@@ -55,7 +55,7 @@ GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
 GameModeDriverPGATour.c	open		
-GameModeDriverRTE.c	open		
+GameModeDriver_RealTimeEvents.c	open		
 GameMode_AlternateShot.c	open		
 GameMode_Battle.c	done	396f100b	claude-review
 GameMode_BestBall.c	done	2b73d466	claude-review

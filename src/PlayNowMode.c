@@ -7,7 +7,7 @@
 // of three medals, the best kept per group in the save profile, with money and trophy balls. Mode 5
 // runs the played mode with its own callbacks wrapped around that mode's. The ladder
 // (LadderedMode.c) plays some of these challenges as events, and the real-time events (mode 24,
-// GameModeDriverRTE.c) play their own list of 111 through this code.
+// GameModeDriver_RealTimeEvents.c) play their own list of 111 through this code.
 
 #include "golfer.h"
 #include "ball.h"
@@ -711,7 +711,7 @@ static u8 PlayNow_HasAllMedals(int nProfile) {
     return 1;
 }
 
-// Plays challenges from another list of nCount: mode 24 passes its 111 (gRTEs.aChallenge);
+// Plays challenges from another list of nCount: mode 24 passes its 111 (gRTEs.aChallenges);
 // PlayNow_Init puts the mode's own 83 back.
 void PlayNow_SetChallengeList(Challenge* pList, s32 nCount) {
     gChallengeList = pList;

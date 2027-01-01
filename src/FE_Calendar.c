@@ -3,13 +3,13 @@
 // per-driver tables gCalendarAtEarliest..gCalendarIsSimulationNecessary: 0 the online tournaments
 // (Online_: stubs), 1 the PGA TOUR season (PGATour_, game mode 23,
 // GameModeDriverPGATour.c) and 2 the real-time events (RealTime_, game mode 24,
-// GameModeDriverRTE.c). Each driver says whether the month can move (AtEarliest / AtLatest), fills
-// a day cell (FillCell), the header lines and the line under the selected day, picks and fills the
-// day-details popup (GetPopupType / GetPopupRow; the rows themselves are FE_CalendarPopups.c's),
-// gives the current day and a day's event, and starts play (Play; IsSimulationNecessary when events
-// before the selected day must be played out first). The file ends with the grid itself: the month
-// shown laid out in 35 day cells (CalendarState, ResetCalendarState / UpdateCalendarState, and the
-// conversions between a cell and its date).
+// GameModeDriver_RealTimeEvents.c). Each driver says whether the month can move (AtEarliest /
+// AtLatest), fills a day cell (FillCell), the header lines and the line under the selected day,
+// picks and fills the day-details popup (GetPopupType / GetPopupRow; the rows themselves are
+// FE_CalendarPopups.c's), gives the current day and a day's event, and starts play (Play;
+// IsSimulationNecessary when events before the selected day must be played out first). The file
+// ends with the grid itself: the month shown laid out in 35 day cells (CalendarState,
+// ResetCalendarState / UpdateCalendarState, and the conversions between a cell and its date).
 
 #include "golfer.h"
 #include "game.h"
