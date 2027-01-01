@@ -1,13 +1,8 @@
-// hlaudtrackstm.c (TW06's name: golf/audio/engine/hl/hlaudtrackstm.c; TW07's HLAudTrackStm.c
-// streams another way, through stream channels and SNDStatusCallback): the streamed tracks of the
-// sound engine (music and long sounds read from disc, /AudioStm_GC.sab). Each track reads its
-// stream into a main-memory buffer through a queue of disc reads (gAudStreamReadQueue), DMAs each
-// block into the half of its voices' ARAM buffers they are not playing, and keeps the reads ahead
-// of what the voices play, pausing them when the reads fall behind. A stream that does not loop
-// ends with a block of silence. The functions that hand their name to the audio locks carry EA's own names
-// (AddToAudStreamReadQueue, Stm_Tick, ...); CheckQueue, StartStreamVoices, PrimeStreamer,
-// ResetStreamPerf, Stm_InitModule, Stm_Init, Stm_Stop and Stm_FlushQueue are TW07's; the rest are
-// read from the code.
+// hlaudtrackstm.c: the streamed tracks of the sound engine (music and long sounds read from disc,
+// /AudioStm_GC.sab). Each track reads its stream into a main-memory buffer through a queue of disc
+// reads (gAudStreamReadQueue), DMAs each block into the half of its voices' ARAM buffers they are not
+// playing, and keeps the reads ahead of what the voices play, pausing them when the reads fall behind.
+// A stream that does not loop ends with a block of silence.
 
 #include "core/audtrack.h"
 #include "core/startup.h"
@@ -19,7 +14,6 @@ s32  Stm_GetStreamFile(void);
 void RemoveFromAudStreamQueue(AudTrack* pTrack);
 void Stm_ReadDoneCB(void* pDst, int nBytes, AudTrack* pTrack, u8 nId);
 
-// .bss/.sbss in reverse address order
 AudStreamQueue gAudStreamReadQueue;    // the disc reads waiting, one under way at a time
 AudTrack* gStmDmaTrack;                 // the track whose blocks are being DMA'd to ARAM
 u8 gStmLastReadId;                      // the last read id handed out (never 0)
@@ -326,17 +320,10 @@ void ResetStreamPerf(AudTrack* pTrack) {
 }
 
 // A freed streamed track (Trk_FreePerf): under the stream lock, asks for its ARAM transfers to be
-// cancelled (none ever is: see below), gives its buffer back and clears its stream state
-// (ResetStreamPerf).
+// cancelled (none ever is: every transfer's owner is 0 or 1, never the track), gives its buffer back
+// and clears its stream state (ResetStreamPerf).
 void Stm_Exit(AudTrack* pTrack) {
     AudLock_Lock("Stm_Exit");
-    // EA bug: the cancel looks for transfers owned by pTrack, but every transfer is queued with
-    // AudDma_ToAram's last argument as its owner, 0 or 1 (Stm_SendBlockToVoices passes "last
-    // channel"), so nothing is cancelled. A block DMA still queued for the freed track goes on
-    // into the ARAM buffers Voc_Delete has just given back, and its callback still counts into
-    // the freed track through gStmDmaTrack.
-    // port: queue the stream DMAs with the track as owner (and "last channel" apart) so they can
-    //       be cancelled here.
     AudDma_CancelOwner(pTrack);
     if (pTrack->u.stm.pBuffer != NULL) {
         Ses_FreeStreamBuffer(pTrack->u.stm.pBuffer, pTrack->u.stm.uBufferSize,

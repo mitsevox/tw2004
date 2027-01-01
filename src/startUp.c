@@ -1,17 +1,11 @@
-// startUp.c (EA's name, from its asserts; in Golf\Entry\ in EA's 2002 source tree, in
-// Golf/UI Core/Startup/ in TW2005's): the boot-time systems.
+// startUp.c: the boot-time systems.
 // - The sound's GameCube layer, under hlaudvoice.c's voices: the hardware voices (HwVoice_:
 //   gpHwVoices, NUM_VOICES wrappers around the AX library's voices, run from the mixer callback
 //   HwVoice_MixerCallback), the DMA into audio RAM (AudDma_), the sound's ARAM heap with its eight
-//   stream buffers (AudAram_) and the two built-in sounds (BootSound_). TW06 and TW07 have no
-//   counterpart: it is platform code.
+//   stream buffers (AudAram_) and the two built-in sounds (BootSound_).
 // - The boot-time memory-card checks (Startup_: a status per card, and the hint each sends the
 //   front end); the start-up UI commands that run them are in Code800B1D3C.c.
 // - The 'LEGL' stream: two legal-screen pictures (uiProcessPolygon.c shows the first at boot).
-//   TW07's startUp.c has only two functions, startup_RegisterStreamClients and
-//   startup_UnregisterStreamClients (empty there).
-// Linked after it: UAudVector.c (the sound engine's vector length estimate), Code800B1AA8.c (the
-// ball-against-object test) and Code800B1D3C.c (the start-up UI commands).
 // The sound code talks to the GameCube's audio libraries; see core/startup.h.
 
 #include "core/startup.h"
@@ -51,7 +45,7 @@ void   Startup_UpdateCardStatuses(void);
 u8     Startup_AreAllSlotsEmpty(void);
 void   Startup_LoadLegalPicture(TStreamData* pObject);
 
-// port: the GameCube's audio and ARAM libraries and their set-up.
+// The GameCube's audio and ARAM libraries.
 void   AIInit(u8* pStack);
 void   ARQInit(void);
 void   AXInit(void);
@@ -75,7 +69,7 @@ void   MIXUpdateSettings(void);         // MIX: pass the settings to the hardwar
 // The save kinds (a table of functions at lbl_8018C7D8).
 s32    MC_CallActionFnMemoryRequired(CardPos* pPos);      // the picked save kind's size on that card
 
-// The sounds' ADPCM data is game data: tools/build/gendata.py writes the initializers from main.dol.
+// The two built-in sounds' ADPCM data.
 u8 lbl_8018F040[0x600] = {
 #include "startUp_sound0.inc"
 };
@@ -101,9 +95,6 @@ s32 gStartupCardSlot = -1;      // } the slot and port the card checks and repor
 s32 gStartupCardPort = -1;      // } start again
 u8  gbStartupCardLoad = 1;      // the boot-time load goes ahead: set by Startup_ReadCardStatus,
                                 // cleared by Startup_SkipCardLoad, tested by Startup_LoadFromCard
-
-// The rest is defined last-address-first: the compiler lays an object's uninitialised data out in
-// reverse.
 
 // The memory-card status table: for each port, gStartupCardSlotsPerPort[port] slots (always 1),
 // each with the status Startup_ReadCardStatus read (gStartupCardStatus), the status last reported
@@ -169,7 +160,7 @@ void HwVoice_MixerCallback(void) {
                 p->flags.b.n6_7F8 = 0xFF;
             }
         }
-        // port: both reads are a u32 at a 2-byte boundary (see HwVoice_GetPlayPos).
+        // both reads are a u32 at a 2-byte boundary (see HwVoice_GetPlayPos).
         pVpb = p->pVpb;
         if (pVpb->n146 != 0 && *(u32*)&pVpb->n1AE - *(u32*)&pVpb->n1B2 > 0x40000 &&
             *(u32*)&pVpb->n1B2 > 0x8800) {
@@ -213,7 +204,7 @@ void HwVoice_MixerCallback(void) {
                 if (p->flags.b.b6_40 && !p->flags.b.b6_10) {
                     HwVoice_Reset(i);
                 } else {
-                    // port: 0x4C bytes copied as words to a 2-byte boundary.
+                    // 0x4C bytes copied as words to a 2-byte boundary.
                     pDst = (u32*)&pVpb->n1A6;
                     pSrc = (u32*)&p->n8;
                     pDst[0] = pSrc[0];
@@ -449,8 +440,6 @@ u32 HwVoice_GetPlayPos(u16 nVoice) {
         return p->u14 >> 1;
     }
     // fake match: one 32-bit load across both halves (combining them in C loads each alone).
-    // port: this reads a u32 at a 2-byte boundary and assumes big-endian; a port should use
-    //       ((u32)n1B2 << 16 | n1B4).
     return *(u32*)&p->pVpb->n1B2 >> 1;
 }
 
@@ -622,8 +611,7 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
     int bEnabled = OSDisableInterrupts();
     u32* pCoefs;
     u16 nHeader;
-    // port: the coefficients sit at a 2-byte boundary and EA copies them as words, which the
-    //       GameCube allows; a port should copy the 32 bytes with memcpy.
+    // the coefficients are copied as words from a 2-byte boundary
     if (nChannel == 0) {
         pCoefs = (u32*)pBlock->a1A;
         nHeader = pBlock->aDataL[0];
@@ -778,8 +766,7 @@ u32 AudAram_AllocStreamBuffer(void) {
         }
         uBit <<= 1;
     }
-    // EA bug: the original has no return here, so when all eight blocks are taken the caller
-    // (which tests for 0) gets the loop's address, the end of the blocks. This keeps that value.
+    // all eight are taken: the answer is the end of the buffers, not 0
     return uAddr;
 }
 
@@ -916,7 +903,7 @@ s32 Startup_ReadCardStatus(int nPort, int nSlot) {
 // (the multitap test gives a port one slot either way), and send the front end the hint for the
 // first card that needs one, keeping its port and slot in gStartupCardPort and gStartupCardSlot: status 1
 // hint 0x83, 2 0x82, 6 0x87, 7 0x88, 8 0x89, 9 0x8A, 10 and 11 0x8C. Status 0 is passed over (its
-// hint 0x8B is never sent: see the EA bug below). Any other status (3: a card ready for the save)
+// hint 0x8B is never sent). Any other status (3: a card ready for the save)
 // ends the search with hint 0x80; when no card stops it, hint 0x81, and the port and slot go back
 // to -1.
 void Startup_CheckCards(void) {
@@ -947,9 +934,8 @@ void Startup_CheckCards(void) {
         for (j = 0; j < MC_NUM_SLOTS; j++) {
             switch (gStartupCardStatus[i][j]) {
             case 0:
-                // port 1's status 0 is reported only when port 0's is not 0
-                // EA bug: never true: the search gets to port 1 only when port 0's status is 0
-                // (every other port-0 status returns or jumps out first), so hint 0x8B is never sent.
+                // never true: the search gets to port 1 only when port 0's status is 0 (every other
+                // port-0 status returns or jumps out first)
                 if (i == 1 && gStartupCardStatus[0][0] != 0) {
                     gStartupCardSlot = j;
                     gStartupCardPort = i;
@@ -1119,7 +1105,7 @@ void Startup_SendSaveDamagedMsg(void) {
 
 // Re-read every card's status (Startup_ReadCardStatus) into the status table; a status that changed is marked
 // not yet reported, and a port whose slot count changed has its entries cleared first. Here and in
-// Startup_AreAllSlotsEmpty and Startup_FindNextCardWithStatus EA tests for a multitap
+// Startup_AreAllSlotsEmpty and Startup_FindNextCardWithStatus the code tests for a multitap
 // (MC_IsMultitapPluggedIn) but gives the port one slot either way.
 void Startup_UpdateCardStatuses(void) {
     int j;
@@ -1168,7 +1154,7 @@ u8 Startup_AreAllSlotsEmpty(void) {
 // Re-read the statuses, then report again the card the reports reached (port gStartupCardPort, slot
 // gStartupCardSlot): mark it reported, answer its port and slot (the slot from 0) and return its
 // status. 5 when every status is 0; when no card has been reported yet, Startup_GetNextCardStatus's
-// answer. Start-up command 9. (The EA bug in its last test is labelled where it happens.)
+// answer. Start-up command 9.
 s32 Startup_GetCurrentCardStatus(s32* pnPort, s32* pnSlot) {
     Startup_UpdateCardStatuses();
     if (Startup_AreAllSlotsEmpty()) return 5;
@@ -1180,8 +1166,7 @@ s32 Startup_GetCurrentCardStatus(s32* pnPort, s32* pnSlot) {
         gStartupCardStatus[gStartupCardPort][gStartupCardSlot];
     *pnPort = gStartupCardPort;
     *pnSlot = gStartupCardSlot;
-    // EA bug: the port is used for both indexes; for port 1 this reads past the table (the word
-    // after it, lbl_80282158).
+    // the port is used for both indexes
     if (gStartupCardStatus[gStartupCardPort][gStartupCardPort] == 0 && Startup_AreAllSlotsEmpty()) return 5;
     return gStartupCardStatus[gStartupCardPort][gStartupCardSlot];
 }

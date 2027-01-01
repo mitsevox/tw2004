@@ -1,9 +1,8 @@
-// fe_stats.c (TW06's fe_stats.c, TW07's ui_core/frontend/FE_Stats.c): the front end's PGA TOUR
-// statistics screen, FE messages 521 to 526 (the UIStatsRankings_ functions). It fills the menus'
-// text for the player's own line in each of the 29 categories and for the leader board of the
-// chosen category (gStatsActiveCategory), from the statistics PGATourSimulation.c keeps. A
-// category is a screen row; gStatsCategoryStat maps it to the statistic behind it (the longest
-// putt and the Player of the Year points have no row).
+// fe_stats.c: the front end's PGA TOUR statistics screen, FE messages 521 to 526 (the
+// UIStatsRankings_ functions). It fills the menus' text for the player's own line in each of the 29
+// categories and for the leader board of the chosen category (gStatsActiveCategory), from the
+// statistics PGATourSimulation.c keeps. A category is a screen row; gStatsCategoryStat maps it to the
+// statistic behind it (the longest putt and the Player of the Year points have no row).
 
 #include "game/frontend.h"
 #include "frontend/fe.h"

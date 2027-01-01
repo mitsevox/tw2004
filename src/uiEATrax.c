@@ -1,10 +1,6 @@
-// uiEATrax.c (EA's name; Trax.c before 2026-09-29): the EA Trax music display: the 'TRAX' and 'TRXT' stream
-// objects (the song list and the EA Trax logo) and, for 240 frames after a song starts, its names
-// in a box that slides in from the left and fades out.
-// Why uiEATrax.c: TW2003's data names "uiEATrax.c" right after "crcmp_mad_codec.c", and this file
-// links right after rcmp_mad_codec.c and the Create-A-Player ball's Code800B9944.c; TW07's
-// uiEATrax.c starts UI_vEATraxRegisterStreamClients, UI_vEATraxUnRegisterStreamClients,
-// UI_vEATraxLoadfromStream, in this file's order.
+// uiEATrax.c: the EA Trax music display: the 'TRAX' and 'TRXT' stream objects (the song list and the
+// EA Trax logo) and, for 240 frames after a song starts, its names in a box that slides in from the
+// left and fades out.
 
 #include "engine.h"
 #include "golfer.h"
@@ -13,7 +9,6 @@
 #include "frontend/fe.h"
 #include "trax.h"
 
-// Defined in reverse address order: CodeWarrior lays out .bss last-defined first.
 TraxTrack gEATraxSongs[TRAX_NUM_TRACKS];        // the song list ('TRAX')
 TraxState gEATraxDisplay;                       // the song display now
 
@@ -193,7 +188,7 @@ f32 UI_EATraxFadeAlpha(f32 fAlpha) {
 void UI_EATraxDrawSongNames(void) {
     f32 vColour[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     s8 nTrack = gEATraxDisplay.nTrack;
-    char szSong[0xA0];          // size unknown: the frame leaves room for this much
+    char szSong[0xA0];
 
     vColour[3] = UI_EATraxFadeAlpha(0.5f);
     FO_vSetCurrentAddMode(1);
@@ -236,9 +231,7 @@ void UI_EATraxShowSong(int bShow, s8 nTrack) {
     gEATraxDisplay.nFrames = 0;
 }
 
-// data-order note: defined after the functions, so this .sdata pointer follows the file's string
-// literal "\"%s\"" (0x80281508), as in the original. They are LLDisp_Gc.c's (its
-// Displ_DisableInterrupts and Displ_RestoreInterrupts count how deep interrupts are turned off
-// through the pointer), but lie in this file's .sbss / .sdata.
+// LLDisp_Gc.c's Displ_DisableInterrupts and Displ_RestoreInterrupts count how deep interrupts are
+// turned off through the pointer.
 s32 gInterruptsOffDepth;
 s32* gpInterruptsOffDepth = &gInterruptsOffDepth;

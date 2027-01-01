@@ -1,6 +1,6 @@
-// hwsOverride_Gc.c (EA's name, from its asserts): per-mesh overrides of a skin's meshes on the
-// GameCube renderer: a table with a pointer per mesh of a SkinDesc, filled from a block of memory
-// sized for the meshes that take one (flag 0x100000). Skin.c and SkinMorph.c use them.
+// hwsOverride_Gc.c: per-mesh overrides of a skin's meshes on the GameCube renderer: a table with a
+// pointer per mesh of a SkinDesc, filled from a block of memory sized for the meshes that take one
+// (flag 0x100000). Skin.c and SkinMorph.c use them.
 
 #include "engine.h"
 #include "platform.h"
