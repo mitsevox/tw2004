@@ -466,8 +466,8 @@ u8 Stm_Tick(TPerf* pTrack) {
     return pTrack->nState != PERF_STATE_STOPPED;
 }
 
-// Switches a streamed track to play list nPlayList; while it plays or is stopping the change
-// waits (CheckQueue). A new play list takes a new buffer and is written into the template itself,
+// Switches a streamed track to play list nPlayList; once it has started, and until it has stopped, the
+// change waits (CheckQueue). A new play list takes a new buffer and is written into the template itself,
 // with its channel count, so it holds for every track of that sound.
 void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
     TTrack* pTmpl;
@@ -505,8 +505,8 @@ void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
     AudLock_Unlock("Stm_SetPlayList");
 }
 
-// Picks the stream to play (0xFFFE: a random one, not the last one again) and its length. While the
-// track plays or is stopping the stream waits for the next start: nMode 0 as is, 2 after
+// Picks the stream to play (0xFFFE: a random one, not the last one again) and its length. Once the track
+// has started, and until it has stopped, the stream waits for the next start: nMode 0 as is, 2 after
 // letting the voices end; nMode 1 instead cancels every waiting change.
 void Stm_SetStream(TPerf* pTrack, u16 nStream, int nMode) {
     TTrack* pTmpl;

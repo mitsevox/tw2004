@@ -316,16 +316,17 @@ typedef enum EPerfState_E {
     PERF_STATE_ALLOCATED = 1,   // taken, not started
     PERF_STATE_STOPPED = 2,     // done: Trk_Cycle frees it, unless a streamed one has a
                                 // new stream or play list waiting, which starts it again
-    PERF_STATE_STOPPING = 3,    // its last voices are ending
+    PERF_STATE_STOPPING = 3,    // waiting for its last voices to end
     PERF_STATE_FILLING = 4,     // streamed: waiting for its first blocks
     PERF_STATE_FILLED = 5,      // streamed: the blocks are in and the track is held; never reached
     PERF_STATE_PLAYING = 6
 } EPerfState_E;
 
 // How Trk_StopAllVoices stops a track's voices.
-typedef enum ETrkStopMode {
-    TRK_STOP_RELEASE = 0,       // they fade out
-    TRK_STOP_NOW = 1
+typedef enum eTrkStopMode {
+    TRK_STOP_RELEASE = 0,       // they fade out and the track waits for them to end
+    TRK_STOP_NOW = 1            // the track lets go of them and has stopped: a stream's go silent,
+                                // a sequenced track's fade out on their own
 } ETrkStopMode;
 
 // A track's flags (TPerf 0x5C), cleared as a byte when it is allocated.

@@ -51,7 +51,7 @@ static void TrkRenderStereo(TEmitInst* pemit, TPerf* pperf, f32 attn) {
     TVoice** ppv;
     TVoice** ppvend;
     TVoice* pv;
-    u8 mono;
+    u8 bMono;
     s8 chan;
     u8 nChannels;
 
@@ -61,14 +61,14 @@ static void TrkRenderStereo(TEmitInst* pemit, TPerf* pperf, f32 attn) {
     ppvend = &pperf->apVoices[nChannels];
     vocmod.flags.b.bVolume = 1;
     chan = 0;
-    mono = nChannels == 1;
+    bMono = nChannels == 1;
     vocmod.flags.b.bPitch = 1;
     vocmod.fPitch = pperf->fPitch;
     for (; ppv < ppvend; ppv++) {
         pv = *ppv;
         if (pv != NULL) {
             vocmod.nVolume = audfrac_Mul(pv->nVolume << 7, attn);
-            vocmod.nPan = mono ? 0x40 : chan ? 0x7F : 0;
+            vocmod.nPan = bMono ? 0x40 : chan ? 0x7F : 0;
             vocmod.nSPan = 0x7F;
             Voc_Render(pv, &vocmod);
         }
@@ -240,8 +240,8 @@ TPerf* Trk_AllocPerf(TEmitInst* pemit, TTrack* ptrk, f32 distAttn, u8 trkID) {
     return pperf;
 }
 
-// Frees a track (NULL: nothing), cutting its voices off, and reports it to its source's emitter instance
-// when the template asks. Always NULL.
+// Frees a track (NULL: nothing), letting go of its voices (TRK_STOP_NOW), and reports it to its source's
+// emitter instance when the template asks. Always NULL.
 TPerf* Trk_FreePerf(TPerf* pperf) {
     TPool* ppool;
     TListDbl* pperflist;
@@ -278,7 +278,7 @@ TPerf* Trk_FreePerf(TPerf* pperf) {
 // restarts it. At a distAttn of 0 it is out of earshot and stops. In earshot it always plays, unless it
 // is switched by hand (TRACK_MANUAL, not TRACK_STEPPED) with manualstart and manualstop; a start while it
 // plays begins it anew, unless it has TRACK_NO_RETRIGGER. A sequenced track begun anew keeps its
-// variation and set.
+// variation and set. A stopped track waiting to be freed is left alone.
 void Trk_UpdatePerf(TEmitInst* pemit, TPerf* pperf, TTrack* ptrk, u8 trkID, u8 manualstart,
                     u8 manualstop, f32 distAttn) {
     u8 playing;
@@ -365,8 +365,9 @@ static void Trk_Stop(TPerf* pperf) {
     Stm_Stop(pperf);
 }
 
-// Stops a track's voices, at once or by letting them fade out; then the track is stopping until the last
-// of them ends (Trk_VoiceEndCB).
+// Stops a track's voices. TRK_STOP_RELEASE lets them fade out, and the track is stopping until the last
+// one ends (Trk_VoiceEndCB). With TRK_STOP_NOW the track lets go of them and has stopped at once: a
+// stream's go silent, a sequenced track's still fade out on their own.
 void Trk_StopAllVoices(TPerf* pperf, ETrkStopMode mode) {
     TVoice** ppv;
     TVoice** ppvend;
@@ -407,8 +408,8 @@ static u8 Trk_Tick(TPerf* pperf) {
     return !(pperf->pTmpl->uFlags & TRACK_STREAMED) ? Seq_Tick(pperf) : Stm_Tick(pperf);
 }
 
-// Asks a sequenced track to run event step of its variation next; with debounce (AUD_STEP_IF_NEW), not
-// when it is on that one already.
+// Asks a TRACK_STEPPED track to run event step of its variation next; with debounce (AUD_STEP_IF_NEW),
+// not when it is on that one already. Other sequenced tracks take no notice.
 void Trk_Step(TPerf* pperf, u8 step, u8 debounce) {
     Seq_Step(pperf, step, debounce);
 }
@@ -427,14 +428,14 @@ void Trk_SetVariationRange(TPerf* pperf, u8 rangeID) {
 static void Trk_Render(TPerf* pperf) {
     TEmitInst* pemit;
     TStmPlayList* plist;
-    f32 submixAttn;
+    f32 fSubmixAttn;
     f32 attn;
 
     pemit = pperf->pSource;
     plist = pperf->pTmpl->data.pPlayList;
     if (plist == NULL) return;
-    submixAttn = Mas_GetSubmix(plist->nSubmix);
-    attn = audfrac_Mul(pperf->fVolume, submixAttn);
+    fSubmixAttn = Mas_GetSubmix(plist->nSubmix);
+    attn = audfrac_Mul(pperf->fVolume, fSubmixAttn);
     if (pperf->bits.b.nList == PERFLIST_WORLD) {
         TrkRender3D(pemit, pperf, attn);
         return;
