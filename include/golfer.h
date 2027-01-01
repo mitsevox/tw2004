@@ -249,6 +249,8 @@ typedef struct CourseMoneyTracking {
     s32  wagerMoneyThisCourse;  // 0x3C  what GM_Earnings_AwardDoubleMoney paid
 } CourseMoneyTracking;
 
+#define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
+
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
     s32  nIndex;                // 0x000
@@ -389,7 +391,7 @@ typedef struct Player {
     // Mode 12 and the target games (modes 13..17, GameMode_SkillZoneBase.c): cleared per shot
     // (GameModeSkillZoneBase_ClearPerShotData) or per hole (ClearPerHoleData).
     s32  nShotSurfaceCount;     // 0xCD0  the surfaces this shot scored on, in aShotSurfaces
-    s32  aShotSurfaces[20];     // 0xCD4  (mode 12 counts a surface's repeats)
+    s32  aShotSurfaces[MAX_SHOT_SURFACES];  // 0xCD4  (mode 12 counts a surface's repeats)
     s32  nBonusMeter;           // 0xD24  mode 12: a bonus meter, 0..100
     s32  nHolePoints[18];       // 0xD28  mode 12: the points per hole (the shots' nShotPoints)
     s32  nHoleHits[18];         // 0xD70  scoring landings per hole (modes 12..17)

@@ -458,7 +458,7 @@ static void GameModeSkillZoneTargetToTarget_GetIDScore(s32 nSurface, s32* pPoint
     int i;
     *pPoints = 0;
     *pBalls = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
             *pPoints = gEarningsTable.aMini[i].nTargetToTargetPoints;
             *pBalls = gEarningsTable.aMini[i].nBallsOrMultiplier;

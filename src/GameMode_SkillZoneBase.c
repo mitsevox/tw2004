@@ -234,7 +234,7 @@ void GameModeSkillZoneBase_ClearPerShotData(void) {
         PLAYER(i)->nShotSurfaceCount = 0;
         PLAYER(i)->shotmultiplier = 1;
         PLAYER(i)->nShotPoints = 0;
-        for (j = 0; j < 20; j++) {
+        for (j = 0; j < MAX_SHOT_SURFACES; j++) {
             PLAYER(i)->aShotSurfaces[j] = 0;
         }
     }
@@ -370,7 +370,7 @@ s32 GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer) {
 // such a row.
 s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     int i;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (gEarningsTable.aMini[i].nId == 999) {
             if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
                 return gEarningsTable.aMini[i].nTimedPoints;

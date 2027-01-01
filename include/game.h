@@ -758,8 +758,8 @@ s32  GameMode12_GetBonusMeter(int nPlayer);
 s32  GameMode12_GetHolePoints(int nPlayer);
 s32  GameMode12_GetRoundPoints(int nPlayer);
 s32  GameMode12_GetNumScoredSurfaces(int nPlayer);
-s32  GameMode12_GetScoredSurface(int nPlayer, int i);
-s32  GameMode12_GetScoredSurfaceHits(int nPlayer, int i);
+s32  GameMode12_GetScoredSurface(int nPlayer, int nEntry);
+s32  GameMode12_GetScoredSurfaceHits(int nPlayer, int nEntry);
 void GameMode12_ListScoredSurfaces(int nPlayer);
 
 int  GM_BestBallMode_GetTeamHoleScore(int nPlayer, int nHole);   // GameModeBestBall.c

@@ -453,7 +453,7 @@ static void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* p
     *pPoints = 0;
     *pTime = 0;
     *pBalls = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
             *pPoints = gEarningsTable.aMini[i].nTimedPoints;
             *pTime = gEarningsTable.aMini[i].nTimeOrMeter;
