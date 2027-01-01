@@ -148,7 +148,7 @@ files in [Characters](#characters).
 | UObject3D.c | EA | a model from a stream object; a recorded display list of renderer state |
 | GoFrameBuf.c | EA | a frame buffer's size and scale |
 | GoLighting.c | EA | the scene's lights: a pool of 25, loaded into GX (four directional lights and an ambient one) |
-| GoFog.c | ph | the distance fog, blended by the camera's heading |
+| GoFog.c | T6 | the distance fog, blended by the camera's heading |
 | GoCamera.c | EA | a render camera's lens: field of view, position, target, matrices |
 | GoViewport.c | EA | a viewport (13 floats) |
 | GoLightFogEnv.c | T7 | the hole's lighting environments (`LF_*`) |

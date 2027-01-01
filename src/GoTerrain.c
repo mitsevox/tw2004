@@ -2488,10 +2488,10 @@ void LF_vSetCurrentLightFogEnvironment(s32 nSet) {
     gpLightFogEnvMgr->pCur = &gpLightFogEnvMgr->aSet[nSet];
 }
 
-// Resets the current light set's fog settings to the defaults (FG_vSetDefaultFog: one grey-blue all
+// Resets the current light set's fog settings to the defaults (FG_SetDefaultFog: one grey-blue all
 // round, no turn).
 void LF_ResetCurrentFogSettings(void) {
-    FG_vSetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
+    FG_SetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
 
 // Gives the current light set's light group the default lights (fn_8006EDC0).
@@ -2509,11 +2509,11 @@ static void LF_ApplyFogToRenderState(void) {
     RenderState_SetFogEnd(4.15f * (10.0f + gpFogEnvironment->vCurrent[3]));
 }
 
-// Blends the fog colour for the current camera's heading (FG_vBlendFogForCamera). The current render context
+// Blends the fog colour for the current camera's heading (FG_BlendFogForCamera). The current render context
 // it fetches first is not used.
 static void LF_UpdateFogColourForCamera(void) {
     RC_spGetCurrentRenderCtx();
-    FG_vBlendFogForCamera();
+    FG_BlendFogForCamera();
 }
 
 // Takes a copy of the fog settings (colours round the compass, turn, fog distance) that the fog

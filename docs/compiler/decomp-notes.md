@@ -703,7 +703,7 @@ The fixes that come up most often. Each points to its full entry below.
   shows no mask (Stream_Progress: callers FEgolferanim FE_StreamFunc_SkinUpdate 97.0 -> 100). The callee's own score
   does not decide it; the callers do.
 - **[verified] A call made in every branch of an if-chain is one call after it**, with the arguments
-  picked per branch (GoFog FG_vBlendFogForCamera 91.3 -> 98.75). `(f32)sqrt(...)` must be cast before
+  picked per branch (GoFog FG_BlendFogForCamera 91.3 -> 98.75). `(f32)sqrt(...)` must be cast before
   multiplying by a float constant, or the multiply is done in double.
 - **[verified] `li r3/r4` missing before a call is not a missing argument**: CW reuses a still-live
   argument register (char Character_SetClubsAndClothes).

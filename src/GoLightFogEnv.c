@@ -146,11 +146,11 @@ void LF_vSetLightModifiers(LightParams* pParams) {
 void LF_vSetFoggingEnvironment(TGD_FoggingData* pFogging) {
     LF_SLightFogEnvironment* pEnv;
     pEnv = LF_spGetCurrentLightFogEnvironment();
-    FG_vSetFogRotation(&pEnv->fog, pFogging->fRotation);
-    FG_spSetFogDirection(&pEnv->fog, 0, pFogging->aDirection[0].vColour, pFogging->aDirection[0].fDistance);
-    FG_spSetFogDirection(&pEnv->fog, 1, pFogging->aDirection[1].vColour, pFogging->aDirection[1].fDistance);
-    FG_spSetFogDirection(&pEnv->fog, 2, pFogging->aDirection[2].vColour, pFogging->aDirection[2].fDistance);
-    FG_spSetFogDirection(&pEnv->fog, 3, pFogging->aDirection[3].vColour, pFogging->aDirection[3].fDistance);
+    FG_SetFogRotation(&pEnv->fog, pFogging->fRotation);
+    FG_SetFogDirection(&pEnv->fog, 0, pFogging->aDirection[0].vColour, pFogging->aDirection[0].fDistance);
+    FG_SetFogDirection(&pEnv->fog, 1, pFogging->aDirection[1].vColour, pFogging->aDirection[1].fDistance);
+    FG_SetFogDirection(&pEnv->fog, 2, pFogging->aDirection[2].vColour, pFogging->aDirection[2].fDistance);
+    FG_SetFogDirection(&pEnv->fog, 3, pFogging->aDirection[3].vColour, pFogging->aDirection[3].fDistance);
 }
 
 static void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* pEnv) {
