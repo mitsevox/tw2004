@@ -23,8 +23,8 @@ static u8   SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent);
 static u8   SitDev_SuppressAction(Action* pAction, int nFile, int nPlayer, u8 nEvent);
 static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent);
 
-// Runs a matched situation's actions for the player (up to four, to the first 0xFFF0): each fires
-// by its percent chance unless SitDev_SuppressAction holds it back, a sound action through
+// Runs a matched situation's actions for the player (up to four, to the first SITDEV_LIST_END): each
+// fires by its percent chance unless SitDev_SuppressAction holds it back, a sound action through
 // SitDev_InvokeCommentaryBank, any other through SitDev_InvokeAction. nFile is the situation's
 // script file (nFileIndex in its source). Afterwards, when the prediction flags were set for this
 // run (gSitDevPredictionPending) and the last action tried played nothing, the prediction counts as
@@ -34,7 +34,7 @@ void SitDev_InvokeMultipleActions(Situation* pEntry, int nFile, int nPlayer, u8 
     Action* pAction;
     u8 bPlayed = 0;
     for (i = 0; i < 4; i++) {
-        if (pEntry->aActions[i] == 0xFFF0) break;
+        if (pEntry->aActions[i] == SITDEV_LIST_END) break;
         pAction = &gpSitDevScripts->pActions[pEntry->aActions[i]];
         if (pAction->nChance > Misc_RandFunc(RANDOM_PRESENTATION) % 100
             && !SitDev_SuppressAction(pAction, nFile, nPlayer, nEvent)) {
@@ -97,7 +97,7 @@ static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
     s32 j;
     u8 bPlayed = 0;
 
-    if (pAction->aList[1] == 0xFFF0) {
+    if (pAction->aList[1] == SITDEV_LIST_END) {
         pDo = &gpSitDevScripts->pResponses[pAction->aList[0]];
         if (pDo == gpSitDevData->pLastResponse && nEvent != 30) return 0;
         if (gpSitDevData->abPlayed[pDo->nKind]) return 0;
@@ -110,8 +110,8 @@ static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
     }
     // Sort the entries not played yet by kind.
     for (i = 0; i < 50; i++) {
-        if (pAction->aList[i] != 0xFFF0) {
-            nKind = gpSitDevScripts->pResponses[pAction->aList[i] & 0x7FFF].nKind;
+        if (pAction->aList[i] != SITDEV_LIST_END) {
+            nKind = gpSitDevScripts->pResponses[pAction->aList[i] & SITDEV_ENTRY_MASK].nKind;
             if (!gpSitDevData->abPlayed[nKind]) {
                 aaIndex[nKind][anCount[nKind]] = i;
                 anCount[(u32)nKind]++;      // fake match: a second spelling of the index, not CSE'd
@@ -131,7 +131,7 @@ static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % anCount[nKind];
             nEntry = aaIndex[nKind][nPick];
             nStart = nPick;
-            while (pAction->aList[nEntry] & 0x8000) {
+            while (pAction->aList[nEntry] & SITDEV_ENTRY_DRAWN) {
                 nPick++;
                 if (nPick == anCount[nKind]) {
                     nPick = 0;
@@ -140,7 +140,7 @@ static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
                 if (nPick == nStart) {
                     // Every entry has been drawn: start the deck over.
                     for (j = 0; j < anCount[nKind]; j++) {
-                        pAction->aList[aaIndex[nKind][j]] &= 0x7FFF;
+                        pAction->aList[aaIndex[nKind][j]] &= SITDEV_ENTRY_MASK;
                     }
                     nPick = nStart;
                     break;
@@ -153,11 +153,11 @@ static u8 SitDev_InvokeAction(Action* pAction, int nPlayer, u8 nEvent) {
                     nPick = 0;
                 }
                 nEntry = aaIndex[nKind][nPick];
-                pDo =&gpSitDevScripts->pResponses[pAction->aList[nEntry] & 0x7FFF];
+                pDo =&gpSitDevScripts->pResponses[pAction->aList[nEntry] & SITDEV_ENTRY_MASK];
             }
             SitDev_TriggerResponse(pDo, nPlayer, nEvent);
             gpSitDevData->abPlayed[nKind] = 1;
-            pAction->aList[nEntry] |= 0x8000;
+            pAction->aList[nEntry] |= SITDEV_ENTRY_DRAWN;
             bPlayed = 1;
         }
     }
@@ -178,7 +178,8 @@ static u8 SitDev_SuppressAction(Action* pAction, int nFile, int nPlayer, u8 nEve
             if (nFile == 22 && gPlayers[nPlayer].ball.nLie != 0) return 1;
         }
     }
-    if (gGameEffects.bGameBreaker && (nEvent == 20 || nEvent == 31) && nFile != 2) return 1;
+    if (gGameEffects.bGameBreaker && (nEvent == 20 || nEvent == SITDEV_EVENT_BALL_HIT_DELAYED)
+        && nFile != 2) return 1;
     if (pAction->nKind != 1 && pAction->nKind != 2) return 0;
     if (gSession.bReplay || (u32)(nMode - GM_SpeedGolfMatch_mode) <= 2
         || GM_Currently_SkillZoneMode()) return 1;
@@ -241,11 +242,11 @@ static void SitDev_TriggerResponse(Response* pDo, int nPlayer, u8 nEvent) {
         break;
     case 12:
         fn_8006AAB4(nPlayer, pDo->nArgument);
-        gSitDevEmotionSet[nPlayer] = 1;
+        gbSitDevEmotionSet[nPlayer] = 1;
         break;
     case 13:
         fn_8006ACE0(nPlayer, pDo->nArgument);
-        gSitDevPredictedEmotionSet[nPlayer] = 1;
+        gbSitDevPredictedEmotionSet[nPlayer] = 1;
         break;
     }
 }

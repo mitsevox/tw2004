@@ -92,6 +92,10 @@ LAYOUT_ASSERT(TGD_MaterialInfo, 0x44);
 // that hits it loses its spin (Physics_CheckTerrainCollisions).
 #define SURFACE_FLAGSTICK 90
 
+// The row of the cup's beveled edge: a ball that goes out of play on it is holed instead
+// (Physics_OutOfBounds).
+#define SURFACE_CUP_BEVEL 105
+
 // ---- MaterialTypes.c ------------------------------------------------------------------------
 
 s32 MaterialTypes_getMaterialID(const TGD_MaterialInfo* material);   // a surface's row, or -1

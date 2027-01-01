@@ -9,10 +9,24 @@
 
 #define SITDEV_NUM_VALUES 96
 
+// The entries of Situation.aActions and Action.aList.
+#define SITDEV_LIST_END    0xFFF0   // no entry here: the list has ended
+#define SITDEV_ENTRY_DRAWN 0x8000   // an Action.aList entry already drawn, until the whole list has been
+#define SITDEV_ENTRY_MASK  0x7FFF   // the entry without that mark
+
+// The situation events (SitDev_QueueEvent's nEvent, Situation.nEvent).
+enum SitDevEventType {
+    SITDEV_EVENT_BALL_HIT_DELAYED = 31,    // 48 frames after the hit, the ball still moving
+    SITDEV_EVENT_CUP_BEVEL = 34            // the ball lies on the cup's bevel, first time this shot
+};
+
 // The state values the scripts test (SitDevData.aValue).
 enum SitDevValue {
-    SITDEV_VALUE_COMMENTARY_ZONES = 79     // the bits of the commentary zones the player's ballBefore
+    SITDEV_VALUE_GAME_MODE_BIT = 54,       // SitDev_TranslateGameMode
+    SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's ballBefore
                                            // copy is in (SitDev_GetCommentaryZones)
+    SITDEV_VALUE_PGA_RANK = 94,            // SitDev_GetPGARank
+    SITDEV_VALUE_CUP_BEVEL = 95            // SitDev_GetCupBevelFlag
 };
 
 // An event queued for the scripts (SitDev_QueueEvent adds them, SitDev_ProcessEventQueue runs and
@@ -72,7 +86,7 @@ typedef struct Situation {
                                 //       argument, 4 value < argument, 5 a bit in common
     u16        aArguments[8];   // 0x18
     u16        aActions[4];     // 0x28  SitDevHeader.pActions entries to try
-                                //       (SitDev_InvokeMultipleActions), 0xFFF0 ends
+                                //       (SitDev_InvokeMultipleActions), to SITDEV_LIST_END
 } Situation;
 LAYOUT_ASSERT(Situation, 0x30);
 
@@ -84,8 +98,7 @@ typedef struct Action {
     u8         bSound;          // 0x03  nonzero: play a sound from aList
                                 //       (SitDev_InvokeCommentaryBank), else run the responses it
                                 //       lists (SitDev_InvokeAction)
-    u16        aList[50];       // 0x04  a deck (SitDev_NumEntries..
-                                //       SitDev_ChooseRandomResponseNoRepeat); 0xFFF0 ends
+    u16        aList[50];       // 0x04  drawn from without repeats; to SITDEV_LIST_END
 } Action;
 LAYOUT_ASSERT(Action, 0x68);
 
@@ -142,12 +155,9 @@ extern u8 gSitDevPredictionPending;    // such a situation is running
 #define SITDEV_NUM_SIGNED_FLAGS 88
 extern u8 gSitDevValueIsSigned[SITDEV_NUM_SIGNED_FLAGS];
 
-// Per game mode: the bit SitDev_TranslateGameMode returns for it, -1 for none.
-extern s32 gSitDevGameModeBits[28];
-
 void SitDev_ClearGroupFlags(void);         // SitDevTrigger.c: clear SitDevData.pGroupFlags
-extern s32 gSitDevEmotionSet[5];           // per player; cleared by SitDev_ClearEmotionStates
-extern s32 gSitDevPredictedEmotionSet[5];  // per player; 1: SitDev_PredictedEmotionAvailable is true
+extern s32 gbSitDevEmotionSet[5];           // per player: the scripts set the shot's emotion
+extern s32 gbSitDevPredictedEmotionSet[5];  // per player: the scripts set its predicted emotion
 
 // Store uValue in pValues[nIndex] and set bit nIndex of pSetBits.
 void _SetStateVecAndCondition(u16* pValues, int nIndex, u16 uValue, u32* pSetBits);
@@ -169,12 +179,12 @@ void SitDev_SetBallHitTime(struct Ball* pBall);
 void SitDev_OnMulligan(void);
 u8   SitDev_GetCupBevelFlag(void);
 void SitDev_ThrowBallHitDelayedEvent(void);
-u8   SitDev_PredictedEmotionAvailable(int nPlayer);
-int  SitDev_NumEntries(u16* pList, int nCount);
-int  SitDev_NumEntriesUnused(u16* pList, int nCount);
-u32  SitDev_ChooseRandomResponseNoRepeat(u16* pList, int nCount, int nLeft, u32 nPick);
-int  SitDev_GetPGARank(int nPlayer);
-u16  SitDev_TranslateGameMode(int nMode);
+u8   SitDev_PredictedEmotionAvailable(int PlayerID);
+int  SitDev_NumEntries(u16* pArray, int iMaxNumEntries);
+int  SitDev_NumEntriesUnused(u16* pArray, int numChoices);
+u32  SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numUnused, u32 random_num);
+int  SitDev_GetPGARank(int playerID);
+u16  SitDev_TranslateGameMode(int gameMode);
 // SitDevFile.c
 void SitDev_LoadScripts(TStreamData* pStream);  // the 'sscr' stream handler
 // SitDevCommentaryZones.c

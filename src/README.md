@@ -379,7 +379,7 @@ lines, sounds and music. The SitDev files sit together at 0x800BB0A8-0x800BD894.
 |---|---|---|
 | event.c | T6 | the game's event handlers (`EVENT_Trigger`) |
 | SitDev.c | T7 | the commentary scripts' state block, their loaders, and the event queue they react to |
-| SitDevMisc.c | T6/T7 | the ball watcher's state, value draws, mode bits *(file has no header description)* |
+| SitDevMisc.c | T6/T7 | the struck ball's watcher, the emotion flags, draws without repeats, the event place and mode bit |
 | SitDevFile.c | EA | loading the situation scripts: byte-swapping them and binding their tables |
 | SitDevCommentaryZones.c | T6/T7 | the hole's commentary zones and the zone test |
 | SitDevStateVector.c | T6/T7 | the values the scripts test (golfer, shot, ball, hole) |

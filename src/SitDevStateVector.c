@@ -147,7 +147,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     case 30:
         nMode = GM_GetModeType();
         _SetStateVecAndCondition(pValues, 1, (int)nMode, pSetBits);
-        _SetStateVecAndCondition(pValues, 54, (int)SitDev_TranslateGameMode(nMode), pSetBits);
+        _SetStateVecAndCondition(pValues, SITDEV_VALUE_GAME_MODE_BIT, (int)SitDev_TranslateGameMode(nMode),
+                                 pSetBits);
         _SetStateVecAndCondition(pValues, 60, GM_OnFirstSelectedHole(), pSetBits);
         _SetStateVecAndCondition(pValues, 0, Game_GetCurHoleNum() + 1, pSetBits);
         _SetStateVecAndCondition(pValues, 30, Game_GetCourse(), pSetBits);
@@ -210,8 +211,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     case 28:
     case 32:
     case 33:
-    case 34:
-        _SetStateVecAndCondition(pValues, 95, SitDev_GetCupBevelFlag(), pSetBits);
+    case SITDEV_EVENT_CUP_BEVEL:
+        _SetStateVecAndCondition(pValues, SITDEV_VALUE_CUP_BEVEL, SitDev_GetCupBevelFlag(), pSetBits);
         _SetStateVecAndCondition(pValues, 43, pPlayer->bBunkerThisHole && !pPlayer->bMulliganUsed, pSetBits);
         _SetStateVecAndCondition(pValues, 44, pPlayer->hitWaterThisHole && !pPlayer->bMulliganUsed, pSetBits);
         _SetStateVecAndCondition(pValues, 49, GM_IsPuttForWin(nPlayer), pSetBits);
@@ -233,7 +234,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 81, pPlayer->roundEventFlag & 2, pSetBits);
         _SetStateVecAndCondition(pValues, 82, pPlayer->roundEventFlag & 1, pSetBits);
         _SetStateVecAndCondition(pValues, 47, GameAnalysis_IsShotForTrophyBall(nPlayer), pSetBits);
-        _SetStateVecAndCondition(pValues, 94, SitDev_GetPGARank(nPlayer), pSetBits);
+        _SetStateVecAndCondition(pValues, SITDEV_VALUE_PGA_RANK, SitDev_GetPGARank(nPlayer), pSetBits);
     case 5:
     case 7:
     case 15:
@@ -241,7 +242,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     case 21:
     case 27:
     case 29:
-    case 31:
+    case SITDEV_EVENT_BALL_HIT_DELAYED:
         nHole = Game_CurHoleIndex();
         _SetStateVecAndCondition(pValues, 46, GameAnalysis_IsShotForRecord(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 48, GM_GetPotentialHoleResult(nPlayer), pSetBits);

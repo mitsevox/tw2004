@@ -156,7 +156,7 @@ void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent) {
 // group is marked and its actions run (SitDev_InvokeMultipleActions) for that player. A situation
 // for event 29 that tests value 64 (what the look-ahead ball hit) sets the prediction flags
 // (gSitDevPredictionVoiced, gSitDevPredictionPending) first. Afterwards, when an event 33 (the shot
-// is over) was seen and the scripts set no emotion for its player (gSitDevEmotionSet), the player's
+// is over) was seen and the scripts set no emotion for its player (gbSitDevEmotionSet), the player's
 // shot outcome is recorded as 5 (fn_8006AAB4).
 void SitDev_ProcessEventQueue(void) {
     int i;
@@ -205,7 +205,7 @@ void SitDev_ProcessEventQueue(void) {
             }
         }
     }
-    if (nEmotionPlayer != 5 && gSitDevEmotionSet[nEmotionPlayer] == 0) {
+    if (nEmotionPlayer != 5 && gbSitDevEmotionSet[nEmotionPlayer] == 0) {
         fn_8006AAB4(nEmotionPlayer, 5);
     }
     gpSitDevData->nEvents = 0;

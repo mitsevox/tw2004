@@ -1,178 +1,163 @@
-// SitDevMisc.c: the commentary scripts' odds and ends. The struck ball they watch
-// (SitDev_SetBallHitTime at the hit; each frame SitDev_ThrowBallHitDelayedEvent raises event 75 48
-// frames in and notes the cup bevel), the emotion flags response kinds 12 and 13 set, drawing from
-// a response list without repeats, and two values the scripts test (the tour event place band, the
-// game mode bit).
+// SitDevMisc.c: smaller parts of the commentary scripts: watching the struck ball for two situation
+// events, whether the scripts chose a golfer's emotions this shot, drawing from a list without
+// repeats, and two values the scripts test (the tour event place, the game mode).
 
 #include "game_types.h"
 #include "engine.h"
 #include "golfer.h"
 #include "sitdev.h"
-#include "game.h"
 #include "game/modes/pgatoursim.h"
-#include "game/modes/pgatour.h"
 
-// Per game mode: the number of the scripts' mode bit (SitDev_TranslateGameMode), -1 for none.
-s32 gSitDevGameModeBits[28] = {
-    0, 1, 2, 3, 4, 5, -1, -1, -1, -1, -1, 6, -1, -1, -1, -1, -1, -1, 7, 8, 9, 10, 11, 12, 13, 14,
-    -1, 0,
-};
+static u8    gbSitDevTouchedCupBevel;   // the watched ball has lain on the cup's bevel this shot
+static Ball* gpSitDevBallThatWasHit;    // the watched ball, NULL for none
+static u32   gSitDevBallHitTime;        // gSession.nFrameCount when it was struck
 
-u8    gSitDevCupBevelFlag;      // the watched ball has lain on surface 105 (the cup bevel) this shot
-Ball* gSitDevBallThatWasHit;    // the watched ball, NULL for none
-u32   gSitDevBallHitTime;       // gSession.nFrameCount when it was struck
-
-s32 gSitDevPredictedEmotionSet[5];  // per player: 1 when response kind 13 set the predicted emotion
-s32 gSitDevEmotionSet[5];           // per player: 1 when response kind 12 set the shot's emotion
+s32 gbSitDevPredictedEmotionSet[5];  // per player: the scripts set the predicted emotion this shot
+s32 gbSitDevEmotionSet[5];           // per player: the scripts set the shot's emotion
 
 // ---- the watched ball ----------------------------------------------------------------------
 
-// A mulligan (GM_PlayerTakeMulligan): clears the cup bevel flag (SitDev_ClearCupBevelFlag), so the
-// retaken shot can queue situation event 34 again.
+// A mulligan is taken: the shot played again can raise the cup bevel's situation event again.
 void SitDev_OnMulligan(void) {
     SitDev_ClearCupBevelFlag();
 }
 
-// Stops watching the struck ball (SitDev_SetBallHitTime starts): at round start
-// (SitDev_vInitModule) and at every shot set-up (situation event 3).
+// Stops watching the struck ball.
 void SitDev_ClearBallThatWasHit(void) {
-    gSitDevBallThatWasHit = NULL;
+    gpSitDevBallThatWasHit = NULL;
 }
 
-// Whether the watched ball has lain on surface 105, the cup bevel, this shot
-// (SitDev_ThrowBallHitDelayedEvent sets the flag): state value 95.
 u8 SitDev_GetCupBevelFlag(void) {
-    return gSitDevCupBevelFlag;
+    return gbSitDevTouchedCupBevel;
 }
 
-// Clears the cup bevel flag: at every shot set-up (situation event 3) and for a mulligan.
 void SitDev_ClearCupBevelFlag(void) {
-    gSitDevCupBevelFlag = 0;
+    gbSitDevTouchedCupBevel = 0;
 }
 
-// Every frame from gomainloop.c (GO_vRunMainLoop), for the watched ball (nothing when none): while it
-// flies or rolls (nState 2..4), exactly 48 frames after it was hit it triggers event 75
-// (EVENT_BallHitDelayed: situation event 31); the first time it lies on surface 105 (the cup bevel)
-// it queues situation event 34 and sets the cup bevel flag.
+// Each frame of play, for the watched ball: triggers EVENT_BALL_HIT_DELAYED 48 frames after the
+// hit if the ball is flying or rolling then, and queues a situation event the first time it lies
+// on the cup's bevel.
 void SitDev_ThrowBallHitDelayedEvent(void) {
-    if (gSitDevBallThatWasHit == NULL) return;
-    switch (gSitDevBallThatWasHit->nState) {
-    case 2:
-    case 3:
-    case 4:
+    if (gpSitDevBallThatWasHit == NULL) return;
+    switch (gpSitDevBallThatWasHit->nState) {
+    case PHYSICS_BALLSTATE_BallFlying_e:
+    case PHYSICS_BALLSTATE_BallRollingAndSlipping_e:
+    case PHYSICS_BALLSTATE_BallPureRolling_e:
         if (48.0f == (f32)(gSession.nFrameCount - gSitDevBallHitTime)) {
-            EVENT_Trigger(gSitDevBallThatWasHit->nPlayer, 0x4B, NULL, -1);
+            EVENT_Trigger(gpSitDevBallThatWasHit->nPlayer, EVENT_BALL_HIT_DELAYED, NULL, -1);
         }
         break;
     }
-    if (gSitDevBallThatWasHit->nSurface == 105 && !gSitDevCupBevelFlag) {
-        SitDev_QueueEvent(gSitDevBallThatWasHit->nPlayer, 0, 0x22);
-        gSitDevCupBevelFlag = 1;
+    if (gpSitDevBallThatWasHit->nSurface == SURFACE_CUP_BEVEL && !gbSitDevTouchedCupBevel) {
+        SitDev_QueueEvent(gpSitDevBallThatWasHit->nPlayer, 0, SITDEV_EVENT_CUP_BEVEL);
+        gbSitDevTouchedCupBevel = 1;
     }
 }
 
-// Starts watching a ball as it is struck (EVENT_HitBall): remembers it and the frame
-// (gSession.nFrameCount) for SitDev_ThrowBallHitDelayedEvent.
+// Starts watching a ball as it is struck.
 void SitDev_SetBallHitTime(Ball* pBall) {
-    gSitDevBallThatWasHit = pBall;
+    gpSitDevBallThatWasHit = pBall;
     gSitDevBallHitTime = gSession.nFrameCount;
 }
 
-// Forgets, for all five players, that the scripts set the shot's emotion (gSitDevEmotionSet,
-// response kind 12) or its predicted emotion (gSitDevPredictedEmotionSet, kind 13): situation
-// events 2, 3 and 25.
+// Forgets, for every player, that the scripts set an emotion or a predicted emotion.
 void SitDev_ClearEmotionStates(void) {
     int i;
     for (i = 0; i < 5; i++) {
-        gSitDevEmotionSet[i] = 0;
-        gSitDevPredictedEmotionSet[i] = 0;
+        gbSitDevEmotionSet[i] = 0;
+        gbSitDevPredictedEmotionSet[i] = 0;
     }
 }
 
-// Whether the scripts set the player's predicted emotion this shot (response kind 13):
-// GM_SimulateBallMovement starts a post-shot reaction only then.
-u8 SitDev_PredictedEmotionAvailable(int nPlayer) {
-    return gSitDevPredictedEmotionSet[nPlayer] == 1;
+// Whether the scripts set the player's predicted emotion this shot; GM_SimulateBallMovement starts
+// the golfer's reaction animation only then.
+u8 SitDev_PredictedEmotionAvailable(int PlayerID) {
+    return gbSitDevPredictedEmotionSet[PlayerID] == 1;
 }
 
-// ---- picking without repeats ---------------------------------------------------------------
+// ---- drawing without repeats ---------------------------------------------------------------
 
-// A list of nCount u16 values used as a deck: the top bit marks one already drawn, 0xFFF0 is an
-// empty slot.
+// The list is used as a deck: a drawn entry is marked SITDEV_ENTRY_DRAWN, and an unused one holds
+// SITDEV_LIST_END.
 
-// The entries of the first nCount of a list that are in use (not 0xFFF0, the empty mark); an
-// action's sound list (SitDev_InvokeCommentaryBank).
-int SitDev_NumEntries(u16* pList, int nCount) {
+// How many of the list's iMaxNumEntries entries are in use.
+int SitDev_NumEntries(u16* pArray, int iMaxNumEntries) {
     int i;
-    int nUsed = 0;
-    for (i = 0; i < nCount; i++) {
-        if (pList[i] != 0xFFF0) {
-            nUsed++;
+    int count = 0;
+    for (i = 0; i < iMaxNumEntries; i++) {
+        if (pArray[i] != SITDEV_LIST_END) {
+            count++;
         }
     }
-    return nUsed;
+    return count;
 }
 
-// The entries of the list not drawn yet (bit 15 clear). When every one is drawn, the marks of all
-// nCount are cleared and nCount is returned.
-int SitDev_NumEntriesUnused(u16* pList, int nCount) {
-    int nLeft = 0;
+// How many of the list's numChoices entries are not drawn yet. When all of them are, their marks
+// are cleared and the deck starts over: the answer is numChoices.
+int SitDev_NumEntriesUnused(u16* pArray, int numChoices) {
+    int unused = 0;
     int i;
-    u16* p = pList;
-    for (i = 0; i < nCount; i++) {
-        if ((*pList & 0x8000) != 0x8000) {
-            nLeft++;
+    u16* pArraySave = pArray;
+    for (i = 0; i < numChoices; i++) {
+        if ((*pArray & SITDEV_ENTRY_DRAWN) != SITDEV_ENTRY_DRAWN) {
+            unused++;
         }
-        pList++;
+        pArray++;
     }
-    if (nLeft == 0) {
-        i = nCount;
-        while (i-- > 0) {
-            *p &= 0x7FFF;
-            p++;
+    if (unused == 0) {
+        for (i = numChoices; i > 0; i--) {
+            *pArraySave &= SITDEV_ENTRY_MASK;
+            pArraySave++;
         }
-        return nCount;
+        return numChoices;
     }
-    return nLeft;
+    return unused;
 }
 
-// Draws the nPick'th entry not drawn yet (bit 15 clear), marks it drawn and returns it; nPick
-// itself when there are not that many. nLeft (SitDev_NumEntriesUnused's count) is not read.
-u32 SitDev_ChooseRandomResponseNoRepeat(u16* pList, int nCount, int nLeft, u32 nPick) {
+// Draws an entry: of those not drawn yet, the one at place random_num (from 0). Marks it drawn and
+// returns it without the mark; random_num itself when there are not that many. numUnused is not read.
+u32 SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numUnused, u32 random_num) {
     int i;
-    u32 n = 0;
-    for (i = 0; i < nCount; i++) {
-        if (!(*pList & 0x8000)) {
-            if (nPick == n) {
-                nPick = *pList;
-                *pList |= 0x8000;
+    u32 index = 0;
+    for (i = 0; i < numChoices; i++) {
+        if (!(*responses & SITDEV_ENTRY_DRAWN)) {
+            if (random_num == index) {
+                random_num = *responses;
+                *responses |= SITDEV_ENTRY_DRAWN;
                 break;
             }
-            n++;
+            index++;
         }
-        pList++;
+        responses++;
     }
-    return nPick;
+    return random_num;
 }
 
-// The player's place in the tour event as a band for the scripts (state value 94): 0 the top 3, 1
-// the top 10, 2 the top 25, 3 below. The place comes from GM_PgaTourSim_GetScoreRankFromEntrantID
-// in game mode 23 and is 1 in any other mode.
-int SitDev_GetPGARank(int nPlayer) {
-    int nRank;
+// ---- values the scripts test ---------------------------------------------------------------
+
+// The player's place in the tour event as a band: 0 the top 3, 1 the top 10, 2 the top 25, 3 below
+// that. 0 outside the PGA TOUR season.
+int SitDev_GetPGARank(int playerID) {
+    int rank;
     if (GM_GetModeType() == GM_PgaTour_mode) {
-        nRank = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0);
+        rank = GM_PgaTourSim_GetScoreRankFromEntrantID(playerID, 0);
     } else {
-        nRank = 1;
+        rank = 1;
     }
-    if (nRank <= 3) return 0;
-    if (nRank <= 10) return 1;
-    return nRank <= 25 ? 2 : 3;
+    if (rank <= 3) return 0;
+    if (rank <= 10) return 1;
+    return rank <= 25 ? 2 : 3;
 }
 
-// The game mode as the scripts' mode bit (state value 54): 1 << gSitDevGameModeBits[nMode], 0 for
-// a mode the table gives -1.
-u16 SitDev_TranslateGameMode(int nMode) {
-    s32 nBit = gSitDevGameModeBits[nMode];
+// The scripts' bit for a game mode, so that one test can cover several modes; 0 for a mode they
+// have no bit for.
+u16 SitDev_TranslateGameMode(int gameMode) {
+    // per GM_ModeType_t: the bit's number, -1 for none
+    static s32 lookup[] = {
+        0, 1, 2, 3, 4, 5, -1, -1, -1, -1, -1, 6, -1, -1, -1, -1, -1, -1, 7, 8, 9, 10, 11, 12, 13, 14,
+        -1, 0,
+    };
+    s32 nBit = lookup[gameMode];
     return nBit == -1 ? 0 : 1 << nBit;
 }

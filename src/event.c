@@ -714,11 +714,11 @@ static void EVENT_FlyByEvent(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 9, 30);
 }
 
-// Event 75 (SitDevMisc.c: 48 frames after the hit, the ball still in the air): queues commentary
-// situation event 31 unless a lesson blocks it.
+// EVENT_BALL_HIT_DELAYED (SitDevMisc.c: 48 frames after the hit, the ball still moving): queues
+// commentary situation event SITDEV_EVENT_BALL_HIT_DELAYED unless a lesson blocks it.
 static void EVENT_BallHitDelayed(int nPlayer, int nEvent, void* pData, int nArg) {
-    if (!Lessons_OnEvent(nPlayer, 75)) {
-        SitDev_QueueEvent(nPlayer, 2, 31);
+    if (!Lessons_OnEvent(nPlayer, EVENT_BALL_HIT_DELAYED)) {
+        SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BALL_HIT_DELAYED);
     }
 }
 

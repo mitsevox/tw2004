@@ -458,9 +458,9 @@ static void Physics_ForceBallInHole(Ball* pBall) {
 
 // The ball is out of play (out of bounds or in water): state 5
 // (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, event 0x22 for a
-// player's ball. On surfaces 98 and 105 it is holed instead (Physics_ForceBallInHole).
+// player's ball. On surface 98 and SURFACE_CUP_BEVEL it is holed instead (Physics_ForceBallInHole).
 static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
-    if (pBall->nSurface == 105 || pBall->nSurface == 98) {
+    if (pBall->nSurface == SURFACE_CUP_BEVEL || pBall->nSurface == 98) {
         Physics_ForceBallInHole(pBall);
         return;
     }

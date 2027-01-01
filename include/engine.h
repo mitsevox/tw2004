@@ -1843,6 +1843,10 @@ void Vec3_Scale(f32 f, f32* pIn, f32* pOut);   // scale a vector (paired singles
 void GameEffects_SetHalfTime(u8 bOn, int nPlayer);
 void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
+// The events EVENT_Trigger takes, rows of event.c's table.
+typedef enum EVENTID_e {
+    EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
+} EVENTID_e;
 typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   // event.c's table
 // Through the event table gEventHandlers. pData: the ball, a position, or NULL; nArg goes to the
 // handler (the landings: 1 the real ball, else the AI's simulated one; most callers pass -1).
