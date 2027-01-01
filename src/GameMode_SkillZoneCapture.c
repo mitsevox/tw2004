@@ -139,7 +139,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
         return gCaptureFirstGolfer;
     }
     n = gCurrentPlayer;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         n++;
         if (n >= gNumPlayersSetUp) {
             n = 0;
@@ -151,9 +151,9 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     return PLAYER_NONE;
 }
 
-// End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
-// replays on, gReplayData.bShotSaved, the replay's saved ball is copied back instead) and the shots taken
-// (nBalls) are counted.
+// End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
+// shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and the shots taken (nBalls)
+// are counted.
 static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
@@ -390,18 +390,18 @@ static inline int CurrentTarget(int nPlayer) {
 }
 
 // Who holds the target the player is aiming at, for the HUD (UI command 14): 0 or 1, PLAYER_NONE
-// nobody; -1 when the aim point (Player.nSurface) is not on a target.
+// nobody; -1 when the aim point (Player.targetedSurfaceID) is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer) {
-    if (gPlayers[nPlayer].nSurface < 0x85 || gPlayers[nPlayer].nSurface > 0x90) {
+    if (gPlayers[nPlayer].targetedSurfaceID < 0x85 || gPlayers[nPlayer].targetedSurfaceID > 0x90) {
         return -1;
     }
     return gCaptureClaims[CurrentTarget(nPlayer)].nOwner;
 }
 
 // The ring the target the player is aiming at was claimed with, for the HUD (UI command 15): 0 the
-// bullseye .. 4, 5 unclaimed; -1 when the aim point (Player.nSurface) is not on a target.
+// bullseye .. 4, 5 unclaimed; -1 when the aim point (Player.targetedSurfaceID) is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer) {
-    if (gPlayers[nPlayer].nSurface < 0x85 || gPlayers[nPlayer].nSurface > 0x90) {
+    if (gPlayers[nPlayer].targetedSurfaceID < 0x85 || gPlayers[nPlayer].targetedSurfaceID > 0x90) {
         return -1;
     }
     return gCaptureClaims[GameModeSkillZoneBase_GetGreenTargetted(nPlayer)].nRing;

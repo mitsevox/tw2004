@@ -238,8 +238,8 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 39; i++) {
         gpPasswordUnlocks->aAward[i].bWon = 0;
     }
-    for (i = 0; i < 15; i++) {
-        gpPasswordUnlocks->aTipSeen[i] = 0;
+    for (i = 0; i < NUM_CADDIE_TIPS; i++) {
+        gpPasswordUnlocks->aTipsSeen[i] = 0;
     }
     gpPasswordUnlocks->bCaddieTipsOff = 0;
     gpPasswordUnlocks->nTourCardLevel = 0;
@@ -375,8 +375,8 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 39; i++) {
         pProfile->aAward[i].bWon = 0;
     }
-    for (i = 0; i < 15; i++) {
-        pProfile->aTipSeen[i] = 0;
+    for (i = 0; i < NUM_CADDIE_TIPS; i++) {
+        pProfile->aTipsSeen[i] = 0;
     }
     pProfile->bCaddieTipsOff = 0;
     pProfile->nTourCardLevel = 0;
@@ -409,7 +409,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 }
 
 // The created golfer of a new profile: available, model 0, last name "NoName", nickname "NA", the
-// bag 0x02A7FC44 and every attribute 10 (105 with bit 0x4000 of the session's flags).
+// bag 0x02A7FC44 and every attribute 10 (105 in the demo set-up, SESSION_DEMO_SETUP).
 static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     int i;
 

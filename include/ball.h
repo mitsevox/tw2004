@@ -214,14 +214,16 @@ LAYOUT_ASSERT(Ball, 0xBC);
 
 // ---- the terrain ----------------------------------------------------------------------------
 
+#define NUM_NODE_LINKS 10
+
 // A node of a TNetwork outline (0x30 bytes). Each names its two neighbours; the outline is
 // walked from node 0 by taking the neighbour it did not come from.
 typedef struct TNodeS {
     f32  vPos[3];               // 0x00
     u8   unkC[4];
-    s16  aLinks[10];            // 0x10  linked node indexes (-1: none); an outline's first two
+    s16  aLinks[NUM_NODE_LINKS]; // 0x10  linked node indexes (-1: none); an outline's first two
                                 //       are its two neighbours. PlaceBall_NetworkLoadCallback
-                                //       clears those naming the node itself
+                                //       and AI_TargetsLoad clear those naming the node itself
     u8   unk24[0x30 - 0x24];
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);
@@ -419,7 +421,8 @@ f32  Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub);
 f32  Physics_GetLiePowerPercentage(Ball* pBall);          // the ball's fLieModifier + its surface's
                                                           // impactV; 1 without either
 void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom);
-void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA, f32* pB);
+void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
+                        f32* pA, f32* pB);
 void Physics_InitShotData(Ball* pBall);
 int  Physics_Simulate(Ball* pBall, int nMs);
 u8   Physics_DropBall(Ball* pBall, f32* pPos);          // put the ball on the ground at a point

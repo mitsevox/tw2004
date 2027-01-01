@@ -20,25 +20,25 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
 
     bQuit = 0;
     GO_vOpenONCE();
-    SkinBurn_CheckSignatureFile();
+    Signature_CheckFile();
     do {
         switch (gSession.nGameType) {
         case GAMESTATE_BOOT:
-            if (gSession.uFlags & 0x400) {
+            if (gSession.uFlags & SESSION_SKIP_STARTUP) {
                 GO_vLoadGlobals();
-                if (gSession.uFlags & 5) {
+                if (gSession.uFlags & (SESSION_START_IN_ROUND | SESSION_NO_LOADING_SCREEN)) {
                     gSession.nGameType = GAMESTATE_IG_SETUP;
                 } else {
                     gSession.nGameType = GAMESTATE_FE_SETUP;
                 }
-            } else if (gSession.uFlags & 5) {
+            } else if (gSession.uFlags & (SESSION_START_IN_ROUND | SESSION_NO_LOADING_SCREEN)) {
                 GO_vLoadGlobals();
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
                 GO_vInitStartup();
                 gSession.nGameType = GAMESTATE_STARTUP;
             }
-            if (gSession.uFlags & 0x20000) {
+            if (gSession.uFlags & SESSION_DUMMY_PROFILE) {
                 SaveProfile_SetupDummy();
             }
             break;
@@ -116,7 +116,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Gaud_ExitHole();
             Character_ExitHole();
             HoleLoader_CloseCurrentHole();
-            Luck_TightenOdds();
+            EXPERT_UpdateBlingBling();
             if (fn_80008820() && gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_IG_LOAD_HOLE;
             } else {

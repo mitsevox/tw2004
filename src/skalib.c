@@ -1476,7 +1476,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             nCopied += n;
             if (((Clip*)pClipSrc)->nMtaLibBytes != 0) {
                 Mem_cpy(pOut, ((Clip*)pClipSrc)->pMtaLib, pHdr->nMtaLibBytes);
-                pHdr->pMtaLib = pOut;
+                pHdr->pMtaLib = (MtaLib*)pOut;
                 pOut += pHdr->nMtaLibBytes;
                 nCopied += pHdr->nMtaLibBytes;
             } else {

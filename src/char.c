@@ -2350,7 +2350,7 @@ void Character_CloseFE(void) {
     HwsRender_FreeVertexBuffer();
 }
 
-ViewSlot gViewSlots[5] = { 0 };
+ViewSlot gViewSlots[NUM_PLAYER_SLOTS] = { 0 };
 
 // Starts the character module (GO_vInitModules, when the front end or a round starts): the animation
 // libraries, the 'MAL ' banks and the skeleton module up, the blend tree pools made, no club skin
@@ -2374,7 +2374,7 @@ void Legacy_Character_InitModule(void) {
     for (i = 0; i < CRAP_NUM_GOLFERS; i++) {
         gFEGolferChars[i] = NULL;
     }
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gViewSlots[i].pChar = NULL;
     }
     gCharTexStreamedPlayer = -1;
@@ -2467,10 +2467,10 @@ void Character_InitNewClubAndShotType(int nPlayer) {
     int nPrevShotKind = pChar->nShotKind;
     int nPrevClub;
 
-    Character_SelectGameShotType(pChar, pPlayer->nShotKind);
+    Character_SelectGameShotType(pChar, pPlayer->type);
     nPrevClub = pChar->nClub;
-    Character_SelectGameClub(pChar, pPlayer->nClub);
-    if (nPrevClub != pPlayer->nClub || nPrevShotKind != pPlayer->nShotKind) {
+    Character_SelectGameClub(pChar, pPlayer->club);
+    if (nPrevClub != pPlayer->club || nPrevShotKind != pPlayer->type) {
         pChar->nTargetState = CHARANIM_NONE;
         pChar->uCharFlags |= CHARACTER_CLUB_CHANGED;
         CharacterState_SetSKAState(pChar, CHARANIM_ADDRESS);
@@ -2479,7 +2479,7 @@ void Character_InitNewClubAndShotType(int nPlayer) {
 }
 
 // Per shot kind, the clip key Character_SelectGameShotType sets with it.
-s32 gShotKindClipKeys[8] = { 8, 0, 6, 3, 2, 1, 10, 4 };
+s32 gShotKindClipKeys[SHOT_TYPES_MAX_e] = { 8, 0, 6, 3, 2, 1, 10, 4 };
 
 // Per club class, where the golfer stands from the ball (Character_SetupForShot): x back along
 // its root's x axis, y up, z back along its z axis (that offset turned round for a left-hander).
@@ -2492,7 +2492,7 @@ f32 gClubStanceOffsets[6][3] = {
     { 0.045f, -0.0f, 0.075f },
 };
 
-// Sets the character's shot kind (the player's nShotKind) and the clip key it maps to
+// Sets the character's shot kind (Player.type) and the clip key it maps to
 // (gShotKindClipKeys, through Character_SelectShotType). Nothing for NULL.
 void Character_SelectGameShotType(Character* pChar, int nKind) {
     if (pChar != NULL) {
@@ -2501,7 +2501,7 @@ void Character_SelectGameShotType(Character* pChar, int nKind) {
     }
 }
 
-// Sets the character's club (Player.nClub, CLUB_DRIVER1_e to CLUB_PUTTER_e) and, through
+// Sets the character's club (Player.club, CLUB_DRIVER1_e to CLUB_PUTTER_e) and, through
 // Character_SelectClub, its club class: 0 the drivers, 1 the fairway woods, 3 irons 1-5, 4 irons
 // 6-9, 5 the wedges, 2 the putter. The club also goes to the situation device's state
 // (SitDev_SetupClubCondition). Nothing for NULL.
@@ -2579,7 +2579,7 @@ static void Character_SetupForShot(Character* pChar) {
     if (pChar->pNeverSet != NULL && (u32)pChar->pNeverSet->nTrackBytes == 6 && pChar->nClipKey == 0) {
         pChar->nClipKey = 4;
     }
-    Char_Vec4Sub(pPlayer->vTarget, pBallPos, vDir);
+    Char_Vec4Sub(pPlayer->targetPos, pBallPos, vDir);
     vDir[1] = 0.0f;
     Character_SetOrientationVec(pChar, vDir, 0.0f);
     Quat_Copy(pModel->pBones[0].qLocalRot, pModel->pPoses[0].qRot);
@@ -3090,9 +3090,9 @@ u8 Character_IsHoldingBall(Character* pChar) {
 // from the model (Character_SetSkeleton).
 void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
     SkinPart_ApplyBodyChoices(pChar, pChoices);
-    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                  pChoices->aSliders,
-                &pChar->morphBlend);
+    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+                                                  CRAP_NUM_SLIDERS, pChoices->aSliders,
+                                                  &pChar->morphBlend);
     if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind
         == 4) {
         if (pChoices->bLeftHanded == 0) {
@@ -3167,11 +3167,11 @@ static void Character_SwapTexPalettes(u8* pData, int nBytes) {
 
 // Dresses the character's six club skins (driver, fairway wood, putter, 3 and 7 irons, wedge: the
 // gClubPartNames classes): from pChoices when given (SkinPart_ApplyClubChoices), else from the
-// golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 while
-// gSession.uFlags has 0x4000), each class's part variant and its head, shaft and grip sets; then
+// golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 in the demo
+// set-up, SESSION_DEMO_SETUP), each class's part variant and its head, shaft and grip sets; then
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
-// menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is not
-// used; nothing without a character or its club set.
+// menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is
+// not used; nothing without a character or its club set.
 static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, SkinChoices* pChoices) {
     int nGolfer;
     u64 uName;

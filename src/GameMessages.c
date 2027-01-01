@@ -48,7 +48,7 @@ void GUI_ShowHoleContestIntro(int nContest) {
 
 // The UI reports the caddie tip window open (menu command 74 with an argument other than 1, after
 // it hides the HUD and the target info): the swing is held (GUI_IsCaddieTipWindowOpen).
-// GUI_ShowSwingTip's full tip and the intro popups set the same flag.
+// GUI_ShowCaddieTipWindow's full tip and the intro popups set the same flag.
 void GUI_CaddieTipWindowIsOpen(void) {
     gbCaddieTipWindowOpen = 1;
 }
@@ -57,11 +57,11 @@ void GUI_CaddieTipWindowIsOpen(void) {
 // aim marker (TARGET_RenderMarker) and green grid are not drawn. On the first call after
 // GUI_CaddieTipWindowClosed it instead brings the HUD back (GUI_ShowToggleFullScreenUI(1), the
 // single-screen one even in split screen) and the current player's target info (message 0x1E
-// through fn_80062C80), and returns 1 once more.
+// through GUI_ToggleTargetInfo), and returns 1 once more.
 u8 GUI_IsCaddieTipWindowOpen(void) {
     if (gbCaddieTipWindowClosed) {
         GUI_ShowToggleFullScreenUI(1);
-        fn_80062C80(gPlayers[gCurrentPlayer].nUISlot, 1);
+        GUI_ToggleTargetInfo(gPlayers[gCurrentPlayer].nUISlot, 1);
         gbCaddieTipWindowClosed = 0;
         return 1;
     }

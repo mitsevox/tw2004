@@ -575,7 +575,7 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
     }
     SpeedGolf_SendMessage19(gPlayers[nPlayer].nUISlot, 1);
     fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
-    fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+    GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
     gPlayers[nPlayer].nSGFlags &= ~0x100001;
     SpeedGolf_ShowPoints(gPlayers[nPlayer].nUISlot, gPlayers[nPlayer].nSGPoints, 1);
     gSpeedGolfEventLogCount = 0;
@@ -602,7 +602,7 @@ static void SpeedGolf_CountdownUpdate(int nPlayer) {
             gPlayers[nPlayer].nSGTimer = 44;
             gPlayers[nPlayer].nSGFlags ^= 6;
             GOLFERSTATE_Set(GS_SHOT_SETUP, nPlayer);
-            fn_80062C80(gPlayers[nPlayer].nUISlot, 1);
+            GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 1);
         }
     } else if (nPlayer == 0) {
         if (!(gPlayers[nPlayer].nSGFlags & 0x1000)) {
@@ -669,7 +669,7 @@ static void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
             gSpeedGolfHoleWinEvents++;
         }
         if (nEvent == 0x27) {
-            fn_80062C80(gPlayers[nPlayer].nUISlot, 1);
+            GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 1);
         }
         nOther = nPlayer ? 0 : 1;
         nPoints = gSpeedGolfEvents[nEvent].nPoints;
@@ -724,7 +724,7 @@ static void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
 // lateral hazard (SURFCLASS_WATER_e) or replaced, the run flag, arrow, tip and prompt are cleared and
 // the golfer goes back to state 1 (in mode 7 now if gSpeedGolfCanSwitchToShot allows, else deferred
 // through bit 20), with mode 7's penalties: event 4 out of bounds, 5 in a hazard (nSGFlags bit 11),
-// 30 and 31 on the replay. In mode 7 a tee shot (vBall at the tee spot vTeePos) records the drive's
+// 30 and 31 on the replay. In mode 7 a tee shot (Pos at the tee spot vTeePos) records the drive's
 // length in fDriveLength (nSGFlags bit 5): the longer first drive on a par 4 or 5 gets event 1; the
 // replay's drive gets event 24 when longer than the other's best (taking their drive flags) or 25
 // when longer than one's own. Returns 0 when the golfer goes back to state 1 (or waits to), else 1.
@@ -799,8 +799,8 @@ static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
         }
         return 0;
     }
-    fX = gPlayers[nPlayer].vBall[0];
-    fZ = gPlayers[nPlayer].vBall[2];
+    fX = gPlayers[nPlayer].Pos[0];
+    fZ = gPlayers[nPlayer].Pos[2];
     if (fX == gPlayers[nPlayer].vTeePos[0] && fZ == gPlayers[nPlayer].vTeePos[2]) {
         dx = gPlayers[nPlayer].ball.vPos[0] - fX;
         dz = gPlayers[nPlayer].ball.vPos[2] - fZ;
@@ -884,7 +884,7 @@ static void SpeedGolfPoints_ScoreHoleResult(int nPlayer, int nStrokes) {
 // 0, so none of these fire. nOther is not read.
 static void SpeedGolfPoints_ScoreHoledShotLength(int nPlayer, int nOther) {
     f32 fDist = SpeedGolf_GroundDistance(gPlayers[nPlayer].vPreShot, gPlayers[nPlayer].ball.vPos);
-    if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
+    if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         if (fDist >= 20.0f / 3.0f) {
             SpeedGolf_TradeEventPoints(nPlayer, 0x11);
         }
@@ -1061,7 +1061,7 @@ static void SpeedGolf_UpdateCpuRun(Player* p) {
     }
     fLow = gSpeedGolfPaceMin;
     if (p->fRunPace < (gSpeedGolfPaceMax - fLow) *
-                      (0.5f * (0.01f * (s8)Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL))) + fLow) {
+                      (0.5f * (0.01f * Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL))) + fLow) {
         p->fRunPace += gSpeedGolfPaceBoost;
     }
 }
@@ -1087,7 +1087,7 @@ static void SpeedGolf_UpdateCpuRun(Player* p) {
 // within gSpeedGolfPaceMin..gSpeedGolfPaceMax and scaled by the speed attribute moves the runner
 // (PlaceBall_UpdateMomentums), the arrow to the ball is updated (SpeedGolf_ShowBallDirection), and
 // the ball's distance to the runner or the camera, whichever is less, is checked: within 5 of a
-// ball at rest the golfer arrives (vBall, run flag off, swing HUD on, prompts off, state 1, in mode
+// ball at rest the golfer arrives (Pos, run flag off, swing HUD on, prompts off, state 1, in mode
 // 7 when gSpeedGolfCanSwitchToShot allows); within 5 of a moving ball a human's button 0x23 stops
 // it at the last droppable spot (the prompt shows until then).
 static void SpeedGolf_RunUpdate(int nPlayer) {
@@ -1176,7 +1176,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
                 }
                 pHole = Ter_GetTGD();
                 Physics_InitBall(&p->ball, &pHole->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
-                LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[nPlayer]].x, p->vBall);
+                LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[nPlayer]].x, p->Pos);
                 LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[nPlayer]].x, p->vTeePos);
                 gPlayers[nPlayer].nSGFlags &= ~1;
                 if (gSpeedGolfCanSwitchToShot) {
@@ -1307,13 +1307,13 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
     case 1:
         break;
     case 0:
-        LLMath_CopyVec(p->vBall, vStart);
+        LLMath_CopyVec(p->Pos, vStart);
         PlaceBall_Set(nPlayer, vStart);
         PlaceBall_SetupTarget(nPlayer);
         n = gPlayers[nPlayer].nView[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(n), 9, nPlayer, n);
         gPlayers[nPlayer].nSGFlags |= 1;
-        fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+        GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         gPlayers[nPlayer].fRunPace = gSpeedGolfPaceMin;
         if (gPlayers[nPlayer].nSGFlags & 0x200000) {
             gPlayers[nPlayer].nSGTimer = 59;
@@ -1337,7 +1337,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
             gPlayers[nPlayer].fRunPace = gSpeedGolfPaceMax;
         }
         fDist = gPlayers[nPlayer].fRunPace;
-        fDist *= 0.01f * (s8)Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL);
+        fDist *= 0.01f * Golfer_GetAttribute(p, ATTR_SPEED, ATTR_TOTAL);
         PlaceBall_UpdateMomentums(nPlayer, fDist);
         pBall = &p->ball;
         pTarget = p->vPlacement;
@@ -1383,9 +1383,9 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
                     : (f32)Math_Sqrt(vDir[0] * vDir[0] + vDir[2] * vDir[2]);
         if (gPlayers[nPlayer].ball.nState == 0) {
             if (fDist < 5.0f) {
-                LLMath_CopyVec(pBall->vPos, p->vBall);
+                LLMath_CopyVec(pBall->vPos, p->Pos);
                 gPlayers[nPlayer].nSGFlags &= ~1;
-                fn_80062C80(gPlayers[nPlayer].nUISlot, 1);
+                GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 1);
                 SpeedGolf_ShowBallDirection(gPlayers[nPlayer].nUISlot, 0);
                 SpeedGolf_ShowRunTip(gPlayers[nPlayer].nUISlot, 0);
                 SpeedGolf_ShowStopBallPrompt(gPlayers[nPlayer].nUISlot, 0);
@@ -1505,7 +1505,7 @@ static void SpeedGolf_UpdatePlayers(void) {
                         Physics_InitBall(&gPlayers[nPlayer].ball,
                                     &pHole->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
                         LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[nPlayer]].x,
-                                 gPlayers[nPlayer].vBall);
+                                 gPlayers[nPlayer].Pos);
                         LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[nPlayer]].x,
                                  gPlayers[nPlayer].vTeePos);
                         gPlayers[nPlayer].nSGFlags &= ~1;
@@ -1528,7 +1528,7 @@ static void SpeedGolf_UpdatePlayers(void) {
                   gPlayers[i].ball.nLie != 16))) {
                 pHole = Ter_GetTGD();
                 Physics_InitBall(&gPlayers[i].ball, &pHole->tee[gSession.nTeeSet[i]].x, i);
-                LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[i]].x, gPlayers[i].vBall);
+                LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[i]].x, gPlayers[i].Pos);
                 LLMath_CopyVec(&pHole->tee[gSession.nTeeSet[i]].x, gPlayers[i].vTeePos);
                 gPlayers[i].nSGFlags &= ~1;
                 SpeedGolf_ShowBallDirection(gPlayers[i].nUISlot, 0);

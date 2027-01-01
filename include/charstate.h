@@ -105,7 +105,7 @@ LAYOUT_ASSERT(SkinChannel, 0x10);
 #define SKINCHANNEL_POSITIONS      0x10     // nItems SkinVerts, then nItems normals (four s8 each)
 #define SKINCHANNEL_TEXCOORDS      0x40     // nItems pairs of s16, after the positions and normals
 #define SKINCHANNEL_VERTEX_NUMBERS 0x1000   // a morph target's vertices, each with its vertex number
-#define SKINCHANNEL_OVERRIDE       0x100000 // morphed: an override table can replace its data
+#define SKINCHANNEL_OVERRIDE       0x100000 // an override table can replace its data
 #define SKINCHANNEL_MATRICES       0x200000 // matrices (f32 [4][4])
 #define SKINCHANNEL_OWN_DATA       0x400000 // the channel owns pData:
                                             // SKN_FreeDescChannelData frees it, and
@@ -322,41 +322,42 @@ LAYOUT_ASSERT(SkinModel, 0x140);  // SkinBurn_PackModel copies it whole
 #define SKINMODEL_SWAPPED       0x40000002  // both bits: already byte-swapped (SKN_Create)
 #define SKINMODEL_FIXED_UP      0x80000000  // its offsets are pointers now (SKN_FixupModel)
 
-// What Skin.pMorph points at (SkinMorph.c): the weights of the skin's morph targets.
+// The state of a skin's morph targets (SkinMorph.c).
 typedef struct SkinMorphState {
-    s32  nMorphs;               // 0x0
-    f32* aWeights;              // 0x4  one per morph target (SkinMorph_SetTargetWeight)
-    u32* aChanged[2];           // 0x8  bit arrays of nMorphs bits, indexed like Skin.apOverride:
-                                //      SkinMorph_SetTargetWeight sets a changed target's bit in both,
-                                //      SkinMorph_UpdateAllTargets sets every bit, SkinMorph_Update clears one
+    s32  nMorphs;               // 0x0  its morph targets
+    f32* aWeights;              // 0x4  how much each is blended in
+    u32* aChanged[2];           // 0x8  per view: a bit per target, set when its weight changes and by
+                                //      SkinMorph_UpdateAllTargets, cleared by the view's blend
 } SkinMorphState;
+LAYOUT_ASSERT(SkinMorphState, 0x10);
 
-// SkinMorph.c's work area (gpSkinMorphWork): blends a geom's morph targets into one of two vertex
-// buffers.
+// A vertex being blended.
 typedef struct SkinMorphVert {
     s32  vPosition[4];          // 0x00  16.16 fixed point
     s32  vNormal[4];            // 0x10  the same
 } SkinMorphVert;
 LAYOUT_ASSERT(SkinMorphVert, 0x20);
 
-typedef struct SkinMorphWork {
-    SkinMorphVert aVerts[0x800];    // 0x00000  the channel being blended (SkinMorph_UnpackVerts unpacks it)
-    u8   unk10000[0x18];
-    u16  nVerts;                // 0x10018  vertices in the channel being blended (SkinMorph_LoadChannel)
-    u8   unk1001A[0x10020 - 0x1001A];
-    void* pCurTarget;           // 0x10020  the target SkinMorph_AddCurrentTarget adds
-    void* pNextTarget;          // 0x10024  the one SkinMorph_SetNextTarget set;
-                                //          SkinMorph_SwapTargets swaps the two
-    SkinChannel* apTargets[64]; // 0x10028  the target channels SkinMorph_PickTargets picks
-    f32  aTargetWeights[64];    // 0x10128  and their weights
-    SkinDesc* pDesc;            // 0x10228
-    s32  nMorphs;               // 0x1022C  } SkinMorphState's (SkinMorph_SetWorkWeights)
-    f32* aWeights;              // 0x10230  }
-    struct HwsMemBlock* pBlock; // 0x10234  (SkinMorph_SetWorkMemBlock)
-    struct HwsOverrideTable* pTable;    // 0x10238  (SkinMorph_SetWorkOverrideTable)
-} SkinMorphWork;
+#define SKINMORPH_MAX_VERTS    0x800   // vertices in a morphed channel
+#define SKINMORPH_MAX_TARGETS  64      // morph targets added to one channel
 
-extern SkinMorphWork* gpSkinMorphWork;
+// The area SkinMorph.c blends a skin's morph targets in, a channel at a time.
+typedef struct SkinMorphWork {
+    SkinMorphVert aVerts[SKINMORPH_MAX_VERTS];  // 0x00000  the vertices of the channel being blended
+    u8   unk10000[0x18];
+    u16  nVerts;                // 0x10018  how many it has
+    u8   unk1001A[0x10020 - 0x1001A];
+    void* pCurTarget;           // 0x10020  the data of the target to add now
+    void* pNextTarget;          // 0x10024  and of the one after it
+    SkinChannel* apTargets[SKINMORPH_MAX_TARGETS];  // 0x10028  the targets' channels to add to it
+    f32  aTargetWeights[SKINMORPH_MAX_TARGETS];     // 0x10128  and their weights
+    SkinDesc* pDesc;            // 0x10228  the skin's description
+    s32  nMorphs;               // 0x1022C  entries in aWeights
+    f32* aWeights;              // 0x10230  the skin's weights (SkinMorphState.aWeights)
+    struct HwsMemBlock* pBlock; // 0x10234  where the blended channels' memory comes from
+    struct HwsOverrideTable* pTable;    // 0x10238  where the blended channels go
+} SkinMorphWork;
+LAYOUT_ASSERT(SkinMorphWork, 0x1023C);
 
 // A skin (Skin.c): a character's body or one of its attachments.
 typedef struct Skin {
@@ -402,23 +403,25 @@ LAYOUT_ASSERT(Skin, 0x10E4);    // SKN_Create allocates and clears one
 #define SKIN_HAS_RENDER_DATA  2     // it has what posing and drawing it needs: SKN_AllocRenderData
                                     // sets it, SKN_FreeRenderData clears it
 
-// hwsOverride_Gc.c: a block of memory handed out in pieces (HwsMemBlock_Alloc), sized for
-// a SkinDesc's SKINCHANNEL_OVERRIDE channels (HwsMemBlock_Create).
+// hwsOverride_Gc.c: a block of memory handed out in pieces from its start (HwsMemBlock_Alloc), for the
+// data that replaces a skin's channels.
 typedef struct HwsMemBlock {
-    s32  nSize;                 // 0x0
-    s32  nUsed;                 // 0x4
+    s32  nSize;                 // 0x0  in bytes, without this header
+    s32  nUsed;                 // 0x4  the bytes handed out
     u8*  pData;                 // 0x8  the memory, right after this header
     u8   unkC[4];
 } HwsMemBlock;
+LAYOUT_ASSERT(HwsMemBlock, 0x10);
 
-// A pointer per channel of a SkinDesc (HwsOverrideTable_Create), filled from an HwsMemBlock
-// (HwsOverrideTable_AllocChannel).
-// Skin.apOverride holds them; HwsRender_SetOverrideTable makes one the renderer's current table.
+// The data that replaces a skin description's channels, such as their morphed vertices. The renderer
+// draws with the table HwsRender_SetOverrideTable gave it, and a burn copies the one
+// HwsBurn_SetOverrideTable gave it.
 typedef struct HwsOverrideTable {
     SkinDesc* pDesc;            // 0x0
-    s32  nChannels;             // 0x4
-    void** apChannelData;       // 0x8  nChannels of them, right after this header
+    s32  nChannels;             // 0x4  entries in apChannelData: pDesc's first channels
+    void** apChannelData;       // 0x8  NULL: the channel's own data; right after this header
 } HwsOverrideTable;
+LAYOUT_ASSERT(HwsOverrideTable, 0xC);
 
 // The renderer's pointers to the data of the channels it draws from: HwsRender_DrawGeom fills them
 // for each strip (HwsRender_SetChannelDataRefs, by the channels' flags) and HwsRender_DrawStrip draws it.
@@ -436,7 +439,7 @@ typedef struct SkinChannelRefs {
 } SkinChannelRefs;
 LAYOUT_ASSERT(SkinChannelRefs, 0x24);
 
-// The renderer's channel pointers (HwsDrawState_Reset sets them up).
+// The renderer's channel pointers (HwsRender_ResetDrawState sets them up).
 typedef struct HwsDrawState {
     SkinChannelRefs aRefs[2];   // 0x00
     SkinChannelRefs* pRefs;     // 0x48  the one in use: always the first
@@ -444,7 +447,7 @@ typedef struct HwsDrawState {
     s32  nUnread;               // 0x50  cleared by HwsRender_End
 } HwsDrawState;
 
-// The GameCube renderer's state (gHwsRenderState; hwsRender_Gc.c, hwsOverride_Gc.c).
+// The GameCube skin renderer's state (hwsRender_Gc.c).
 typedef struct HwsRenderState {
     SkinDesc* pDesc;            // 0x00  the description being drawn (HwsRender_SetDesc)
     s32  nUnread1;              // 0x04  } set to 0 by HwsRender_ResetState; not read
@@ -454,95 +457,103 @@ typedef struct HwsRenderState {
 } HwsRenderState;
 LAYOUT_ASSERT(HwsRenderState, 0x64);
 
-extern HwsRenderState gHwsRenderState;
 extern f32 gHwsTexMtx[3][4];        // the texture matrix HwsRender_DrawGeom loads for a textured pass
 
-// A character's body sliders (Character.pSliderDefs, made by CharSlider_CreateDefinitionsFromMem).
-// CharSlider_UpdateCharacterBasedOnSliderValues sets each slider's value, lets the sliders push on
-// each other, then moves the model's bones and the skin's morph targets by them.
+// The sliders of CharSliders.c. A slider's value runs 0..1. It scales bones and weights the skin's
+// morph targets, each over a range of the value.
 
-// A slider that moves another's range when this one is between fFrom and fTo (CharSlider_PropogateEffects).
-typedef struct CharSliderLink {
-    s32  nSlider;               // 0x00  the slider it moves
-    u32  uFlags;                // 0x04  1: moves the other's low end, 2: its high end
-    f32  fFrom;                 // 0x08
-    f32  fTo;                   // 0x0C
+#define CHARSLIDER_RANGEEFFECT_LOW   1      // raises the low end of the other slider's travel
+#define CHARSLIDER_RANGEEFFECT_HIGH  2      // meant for the high end, but changes nothing: that end is
+                                            // already at its limit, 1
+
+// A slider whose travel another one changes while that one is between fStart and fEnd (either can be
+// the greater).
+typedef struct CharSlider_RangeEffect_t {
+    s32  nSliderId;             // 0x00  the slider changed
+    u32  uFlags;                // 0x04  CHARSLIDER_RANGEEFFECT_*
+    f32  fStart;                // 0x08
+    f32  fEnd;                  // 0x0C
     u8   unk10[0x18 - 0x10];
-} CharSliderLink;
+} CharSlider_RangeEffect_t;
+LAYOUT_ASSERT(CharSlider_RangeEffect_t, 0x18);
 
-// A slider this one shares a length with: the two values, as a vector, are cut to fLength
-// (CharSlider_NormalizePairs).
-typedef struct CharSliderLimit {
-    s32  nSlider;               // 0x0
-    f32  fLength;               // 0x4
-} CharSliderLimit;
+// A slider's partner: the two values, as a 2-D vector, can't be longer than fMaxLength.
+typedef struct CharSlider_PairedTo_t {
+    s32  nSliderId;             // 0x0
+    f32  fMaxLength;            // 0x4
+} CharSlider_PairedTo_t;
+LAYOUT_ASSERT(CharSlider_PairedTo_t, 0x8);
 
-// A bone a slider scales (SKEL_GetBoneIDFromNameID finds it by uId; SKEL_ScaleBone scales it on uAxes).
-typedef struct CharSliderBone {
-    u64  uId;                   // 0x00
-    f32  fFrom;                 // 0x08  the scale at the range's start
-    f32  fTo;                   // 0x0C  and at its end
-    u32  uAxes;                 // 0x10
+// A bone a slider scales.
+typedef struct CharSlider_BoneDef_t {
+    u64  uId;                   // 0x00  Bone.uId
+    f32  fMinScale;             // 0x08  the scale at the range's start
+    f32  fMaxScale;             // 0x0C  and at its end
+    u32  uAxes;                 // 0x10  SKEL_SCALE_*
     u8   unk14[4];
-} CharSliderBone;
+} CharSlider_BoneDef_t;
+LAYOUT_ASSERT(CharSlider_BoneDef_t, 0x18);
 
-// A morph target a slider weights (matched against CharSliderDefs.aMorphIds).
-typedef struct CharSliderMorph {
-    u64  uId;                   // 0x00
-    f32  fFrom;                 // 0x08
-    f32  fTo;                   // 0x0C
-} CharSliderMorph;
-
-// A part of a slider's travel, fStart to fEnd, over which its bones (or morph targets) change.
-typedef struct CharSliderRange {
+// A part of a slider's travel, up to but not including fEnd, and the bones it scales there.
+typedef struct CharSlider_BoneRange_t {
     f32  fStart;                // 0x0
     f32  fEnd;                  // 0x4
-    s32  nItems;                // 0x8
-    union {
-        CharSliderBone* pBones;     // in CharSliderDef.pBoneRanges
-        CharSliderMorph* pMorphs;   // in CharSliderDef.pMorphRanges
-    } items;                    // 0xC
-} CharSliderRange;
+    s32  nBones;                // 0x8
+    CharSlider_BoneDef_t* pBones;   // 0xC
+} CharSlider_BoneRange_t;
+LAYOUT_ASSERT(CharSlider_BoneRange_t, 0x10);
 
-typedef struct CharSliderDef {
-    s32  nId;                   // 0x00
-    s32  nLinks;                // 0x04
-    CharSliderLink* pLinks;     // 0x08
-    s32  nLimits;               // 0x0C
-    CharSliderLimit* pLimits;   // 0x10
+// A morph target a slider weights.
+typedef struct CharSlider_MorphScaleDef_t {
+    u64  uId;                   // 0x00  one of CharSlider_SliderDefinitions_t.pMorphIds
+    f32  fMinWeight;            // 0x08  the weight at the range's start
+    f32  fMaxWeight;            // 0x0C  and at its end
+} CharSlider_MorphScaleDef_t;
+LAYOUT_ASSERT(CharSlider_MorphScaleDef_t, 0x10);
+
+// The same as CharSlider_BoneRange_t, for morph targets.
+typedef struct CharSlider_MorphScaleRange_t {
+    f32  fStart;                // 0x0
+    f32  fEnd;                  // 0x4
+    s32  nMorphs;               // 0x8
+    CharSlider_MorphScaleDef_t* pMorphs;    // 0xC
+} CharSlider_MorphScaleRange_t;
+LAYOUT_ASSERT(CharSlider_MorphScaleRange_t, 0x10);
+
+// What one slider does.
+typedef struct CharSlider_SliderGroup_t {
+    s32  nId;                   // 0x00  its entry in SkinChoices.aSliders
+    s32  nEffects;              // 0x04
+    CharSlider_RangeEffect_t* pEffects;         // 0x08
+    s32  nPairs;                // 0x0C
+    CharSlider_PairedTo_t* pPairs;              // 0x10
     s32  nBoneRanges;           // 0x14
-    CharSliderRange* pBoneRanges;   // 0x18
+    CharSlider_BoneRange_t* pBoneRanges;        // 0x18
     s32  nMorphRanges;          // 0x1C
-    CharSliderRange* pMorphRanges;  // 0x20
+    CharSlider_MorphScaleRange_t* pMorphRanges; // 0x20
     u8   unk24[4];
-} CharSliderDef;
+} CharSlider_SliderGroup_t;
+LAYOUT_ASSERT(CharSlider_SliderGroup_t, 0x28);
 
-// A slider's state: its range and its value in it.
-typedef struct CharSliderValue {
-    f32  fLow;                  // 0x0
-    f32  fHigh;                 // 0x4
+// Where one slider stands.
+typedef struct CharSlider_GameSettings_t {
+    f32  fLow;                  // 0x0  } its travel: 0..1, until other sliders raise fLow
+    f32  fHigh;                 // 0x4  }
     f32  fValue;                // 0x8
-    u8   bFixed;                // 0xC  not cut by a CharSliderLimit
+    u8   bFixed;                // 0xC  a partner can't scale it down; always 0
     u8   unkD[3];
-} CharSliderValue;
+} CharSlider_GameSettings_t;
+LAYOUT_ASSERT(CharSlider_GameSettings_t, 0x10);
 
-typedef struct CharSliderDefs {
+// A character's sliders (Character.pSliderDefs).
+typedef struct CharSlider_SliderDefinitions_t {
     s32  nSliders;              // 0x00
-    CharSliderDef* pDefs;       // 0x04
-    CharSliderValue* pValues;   // 0x08
+    CharSlider_SliderGroup_t* pGroups;          // 0x04  } one per slider
+    CharSlider_GameSettings_t* pSettings;       // 0x08  }
     s32  nMorphs;               // 0x0C
-    u64* aMorphIds;             // 0x10  the skin's morph targets, in SkinMorph_SetTargetWeight's order
-} CharSliderDefs;
-
-// The byte-swap layouts CharSlider_CreateDefinitionsFromMem reads the definitions with.
-extern SwapField gCharSliderDefSwap[10];      // CharSliderDef
-extern SwapField gCharSliderLinkSwap[6];       // CharSliderLink
-extern SwapField gCharSliderLimitSwap[2];       // CharSliderLimit
-extern SwapField gCharSliderBoneRangeSwap[4];       // CharSliderRange of bones
-extern SwapField gCharSliderBoneSwap[5];       // CharSliderBone
-extern SwapField gCharSliderMorphRangeSwap[4];       // CharSliderRange of morph targets
-extern SwapField gCharSliderMorphSwap[3];       // CharSliderMorph
-extern SwapField gCharSliderMorphIdSwap[1];       // a morph target id (u64)
+    u64* pMorphIds;             // 0x10  the ids of the skin's morph targets, in the skin's order
+} CharSlider_SliderDefinitions_t;
+LAYOUT_ASSERT(CharSlider_SliderDefinitions_t, 0x14);
 
 // What the iterators below start with: the function that steps them, and what they are at. An
 // iterator is built in a buffer of the caller's.
@@ -689,7 +700,8 @@ extern CharPool   gCharDynTexPool;
 extern Character* gCharacters[5];     // the characters made so far (Character_Add)
 extern s32        gNumCharacters;         // how many
 extern s32        gCharTexStreamedPlayer;         // the player Character_PrepareForRendering last marked (-1 at start)
-extern s32        gShotKindClipKeys[8];      // the clip key for each shot kind (Character_SelectGameShotType)
+extern s32        gShotKindClipKeys[SHOT_TYPES_MAX_e]; // the clip key for each shot kind
+                                            // (Character_SelectGameShotType)
 extern s32        gMaxBlendClips;         // set to 6 (4 in split screen) by Character_InitIG, 3 by Character_InitFE
 extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet makes of the 'CLB ' object: one, or one per
                                         // view in split screen (Character.pClubSet;
@@ -757,11 +769,11 @@ s32   SkinPart_FindSetByName(Skin* pSkin, const char* pName);
 s32   SkinPart_FindSetVariant(Skin* pSkin, int nSet, u64 uId);
 s32   SkinPart_FindSetVariantByName(Skin* pSkin, int nSet, const char* pName);
 s32   SkinPart_FindSetOption(Skin* pSkin, int nSet, int nVariant, u64 uId);
-void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSliderDefs* pDefs, CharModel* pModel, Skin* pSkin, int nSliders, u8* aValues,
-                  struct SKABlendNode* pNode);
-                                        // applies slider values (the definitions at Character.pSliderDefs)
-void  CharSlider_Free(CharSliderDefs* pDefs);   // CharSliders.c: frees slider definitions
-CharSliderDefs* CharSlider_CreateDefinitionsFromMem(u8** ppData);
+void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
+                                                    CharModel* pModel, Skin* pSkin, int numSliders,
+                                                    s8* sliderValues, struct SKABlendNode* pNode);
+void  CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs);
+CharSlider_SliderDefinitions_t* CharSlider_CreateDefinitionsFromMem(u8** pData);
 void  SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget);
 void  SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices);
 void  SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption);
@@ -835,9 +847,9 @@ s32   SkinPart_GetNumSets(Skin* pSkin);
 s32   SkinPart_GetMaxOptionsSize(Skin* pSkin);
 void  SkinPart_UpdateMarks(Skin* pSkin);        // which matrices and channels the choices use
 
-// SkinMorph.c: the morph targets a skin description needs.
+// SkinMorph.c: a skin's morph targets.
 s32   SkinMorph_GetNumTargets(SkinDesc* pDesc);
-void  SkinMorph_SetTargetWeight(Skin* pSkin, int nMorph, f32 fWeight);
+void  SkinMorph_SetTargetWeight(Skin* pSkin, s32 iTarget, f32 fWeight);
 void  SkinMorph_CreateBlended(Skin* pSkin, HwsMemBlock** ppBlock, HwsOverrideTable** ppTable);
 void  SkinMorph_Create(Skin* pSkin);
 void  SkinMorph_Destroy(Skin* pSkin);
@@ -851,7 +863,7 @@ void  HwsMaterial_SetupMaterial(SkinMaterialEntry* pEntry, SkinMaterial* pMateri
 void  HwsMaterial_Create(SkinDesc* pDesc);
 void  HwsMaterial_Destroy(SkinDesc* pDesc);
 
-// hwsOverride_Gc.c: a channel table and a memory block for a skin description's morphed channels.
+// hwsOverride_Gc.c: a table of replaced channels for a skin description, and memory for their data.
 HwsMemBlock* HwsMemBlock_CreateLow(SkinDesc* pDesc, s32 nSize);     // in MEMTYPE_LOW memory
 HwsMemBlock* HwsMemBlock_CreateHigh(SkinDesc* pDesc, s32 nSize);    // in MEMTYPE_HIGH memory
 void  HwsMemBlock_Destroy(HwsMemBlock* pBlock);
@@ -859,8 +871,8 @@ HwsOverrideTable* HwsOverrideTable_CreateLow(SkinDesc* pDesc, s32 nChannels);
 HwsOverrideTable* HwsOverrideTable_CreateHigh(SkinDesc* pDesc, s32 nChannels);
 void  HwsOverrideTable_Destroy(HwsOverrideTable* pTable);
 void  HwsOverrideTable_SetChannel(HwsOverrideTable* pTable, int nChannel, void* pData);
-void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int i, u8 bKeep);
-void  HwsDrawState_Reset(void);                  // the renderer's channel pointers (gHwsRenderState)
+void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int nChannel,
+                                    u8 bKeep);
 
 // hwsBurn.c: pfn is called with pSkin on each SkinDesc.pMaterialEntries entry the burn copies; HwsBurn_Burn
 // makes the burnt skin's description.
@@ -874,10 +886,8 @@ void  HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pOverride);
 void  HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n);
 SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 
-// SkinBurn.c: burns a skin (aParts and aList each end with -1).
-void  SkinBurn_BurnSkin(Skin* pSkin, s32* aParts, s32* aList);
-void  SkinBurn_CheckSignatureFile(void);
-extern s32* gBurnNewMtxBits;               // the new number of each matrix (SkinBurn_RenumberChannelMatrices)
+// SkinBurn.c: shrinks a skin to the look chosen for it.
+void  SkinBurn_BurnSkin(Skin* pSkin, s32* aAllVariantParts, s32* aKeptMorphs);
 
 // Bit n of a bit array of 32-bit words: test, set, clear.
 void  BitArray_FillArray(u32* aBits, u32 nBits);  // sets every bit of a bit array

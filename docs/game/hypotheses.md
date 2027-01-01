@@ -81,7 +81,7 @@ generation, and the swing meter code in `Swing.c`.
 
 **Result:** **mostly right, with one exception.** The complete CPU shot pipeline,
 the human forgiveness / power / boost / spin functions read only the player's own attributes,
-the shot geometry, club tables and the RNG. But `Golfer_IsLucky` (`0x8002D994`) does read the
+the shot geometry, club tables and the RNG. But `EXPERT_Perfect` (`0x8002D994`) does read the
 standing: **in game mode 4, when player 1 is more than 4 holes up on player 0, player 0's
 lucky-bounce odds are doubled** (1 in 12 becomes 1 in 6, or 1 in 3 with LUCK 100). CPU golfers
 never get lucky events at all, so this only ever helps the human. Mode 4 is almost certainly
@@ -241,7 +241,7 @@ those combine on a real green: does the pull swallow the error on straight putts
 aim or pace error on a breaking putt move the ball's line more than the same error does on a
 straight one?
 
-**Where to look:** `AI_ApplyError` (`Golfer.c`), `AI_RehearseShot`, `Physics_ApplySuperSucka`, the green slope
+**Where to look:** `AI_ApplyError` (`ai_brain.c`), `AI_RehearseShot`, `Physics_ApplySuperSucka`, the green slope
 code (`GoGreenGrid.c`, `0x8009B68C`) and the putt part of the ball physics.
 
 **Result:** **half right: distance is coded, but break causes misses by itself.**
@@ -278,7 +278,7 @@ less break - the +5% pace is a line error on every breaking putt. (2) The CPU's 
 at the hole that the rehearsal never counted; that only rescues putts that arrive close.
 
 **Update:** `tools/research/putt_sim.py` ports the skid, roll, break, cup
-pull and air physics from `Ball.c` and the CPU's rehearsal from `Golfer.c`, on a flat tilted
+pull and air physics from `Ball.c` and the CPU's rehearsal from `ai_brain.c`, on a flat tilted
 green. It checks out: on a level green its roll distances match the game's own putt power
 table to within 0.6% (at green-speed setting 2). The only invented part is the
 cup's rim (the real cup is course geometry we have not decoded); the line the ball takes is the

@@ -47,7 +47,7 @@ typedef struct ShotGoal {
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
     u8   unk08;                 // 0x08
     u8   uPars;                 // 0x09  the hole's pars it counts on: bit 0 par 3, 1 par 4, 2 par 5
-    u8   uShotKinds;            // 0x0A  a bit per Player.nShotKind
+    u8   uShotKinds;            // 0x0A  a bit per Player.type
     u8   uLies;                 // 0x0B  a bit per Earnings_GetSurfaceClassBit class of the ground
                                 //        the shot left
     f32  fMinInitialPinDistance; // 0x0C  the least GameAnalysis_GetInitialDistanceToPin may return
@@ -56,7 +56,7 @@ typedef struct ShotGoal {
                                 //       length) may return
     f32  fMaxFinalPinDistance;  // 0x18  the most GameAnalysis_GetCurrentDistanceToPin (the distance from the
                                 //       pin) may return, 0 any
-    u32  uClubs;                // 0x1C  a bit per Player.nClub
+    u32  uClubs;                // 0x1C  a bit per Player.club
     u16  uFlags;                // 0x20  more tests, a bit each (GM_Earnings_CheckShotGoals)
     u8   uMults;                // 0x22  the multipliers a prize takes (as PuttGoal.uMults)
     u8   unk23;                 // 0x23
@@ -80,11 +80,11 @@ typedef struct PuttGoal {
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
     u8   unk08;                 // 0x08
     u8   uPars;                 // 0x09  the hole's pars it counts on: bit 0 par 3, 1 par 4, 2 par 5
-    u8   uShotKinds;            // 0x0A  a bit per Player.nShotKind
+    u8   uShotKinds;            // 0x0A  a bit per Player.type
     u8   uLies;                 // 0x0B  a bit per Earnings_GetSurfaceClassBit class of the ground
                                 //        the shot left
     f32  fMinInitialPinDistance; // 0x0C  the least GameAnalysis_GetInitialDistanceToPin may return
-    u32  uClubs;                // 0x10  a bit per Player.nClub
+    u32  uClubs;                // 0x10  a bit per Player.club
     u8   uFlags;                // 0x14  more tests, a bit each (GM_Earnings_CheckPuttGoals)
     s8   nMaxPutts;             // 0x15  the most putts on the hole, 0 any
     s8   nScore;                // 0x16  the score on the hole it takes (GM_Earnings_CheckPuttGoals), 0 any

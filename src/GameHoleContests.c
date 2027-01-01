@@ -19,8 +19,8 @@
 s32  gHoleContestLongestDriveHole = -1;     // the longest-drive hole (round index), -1 none
 s32  gHoleContestClosestToPinHole = -1;     // the closest-to-the-pin hole, -1 none
 s32  gHoleContestHoleInOneHole = -1;        // the hole-in-one prize hole, -1 none
-f32  gHoleContestPlayerResult[5];   // per player: the drive's length or the distance from the pin in
-                                    // feet (0 holed), -1.0 no result
+f32  gHoleContestPlayerResult[NUM_PLAYER_SLOTS]; // per player: the drive's length or the distance
+                                    // from the pin in feet (0 holed), -1.0 no result
 s32  gHoleContestPlaceDistance[5];  // by place: the result, -1 no result
 char gHoleContestPlaceName[5][14];  // by place: the name shown with the result
 s32  gHoleContestEverWon;           // set with gHoleContestWon and never cleared
@@ -258,7 +258,7 @@ void HoleContest_PlayerTookShot(int nPlayer) {
 // fake match: the (u32) casts on the player index; with a signed index the compiler walks one
 // pointer instead of keeping the array start and the offset apart (see GoTerrain Ter_DrawPatchPass).
 static void HoleContest_RankResults(void) {
-    s32 aRank[5];               // per player: the place in the table, -1 not placed yet
+    s32 aRank[NUM_PLAYER_SLOTS]; // per player: the place in the table, -1 not placed yet
     char szName[32];
     int nRank;
     int nBest;

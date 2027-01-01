@@ -519,8 +519,8 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             gSession.options.nWind >= WIND_LIGHT && pChar->nSlot == ANIM_SLOT_MALE) {
             nGroup = IGSKA_TEE_PRESHOT;
         } else if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e &&
-                   gPlayers[pChar->nPlayer].nClub >= CLUB_DRIVER1_e &&
-                   gPlayers[pChar->nPlayer].nClub <= CLUB_DRIVER6_e &&
+                   gPlayers[pChar->nPlayer].club >= CLUB_DRIVER1_e &&
+                   gPlayers[pChar->nPlayer].club <= CLUB_DRIVER6_e &&
                    Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 10 && pChar->nSlot == ANIM_SLOT_MALE) {
             nGroup = IGSKA_TEE_PRESHOT;
         }
@@ -686,7 +686,7 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             bTransitionIK = 1;
             fIKTransitionTime = 0.5f;
         }
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
             if (gPlayers[i].pChar == pChar) {
                 EVENT_Trigger(i, 0xB, NULL, 0);
                 break;

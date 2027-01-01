@@ -279,7 +279,7 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
 // As the ball is hit (STATEFUNC_SimulateInit), for a GameBreaker that is up (not in the demo): half
 // and double time off, and the player's view gets a CAMSTATE_GAMEBREAKER_HIT camera sequence
 // (DynamicCam_ChooseSequence, from the lie the ball is hit from) for the shot's full distance
-// (AI_MaxDistance times the lie's power times the swing's power). bBallHit is set, which starts the
+// (EXPERT_PlrClubDistance times the lie's power times the swing's power). bBallHit is set, which starts the
 // letterbox (GameEffects_RenderScriptedGB), and fPreHitTime is held to 0.8 at most. On course 7 there
 // is no camera, only bBallHit.
 void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
@@ -293,7 +293,7 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
             return;
         }
         nLie = gPlayers[nPlayer].ball.nLie;
-        fDist = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
+        fDist = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
         fDist *= Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball);
         fDist *= SW_vGetShotPower(nPlayer);
         GameEffects_SetHalfTime(0, nPlayer);
@@ -360,11 +360,11 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
 }
 
 // A predicted GameBreaker starts while the ball flies (SitDev's actions fire it), for a human
-// (player flag 8 clear), none up yet; never in the demo, a replay or split screen, with
+// (not on a tap-in), none up yet; never in the demo, a replay or split screen, with
 // gSession.bDemo set, or when the mode allows no GameBreakers (gpGame->bAllowGameBreakers clear).
-// The ball must still be at least 1 (club 25, the putter), 10 (a drive, nShotKind 1) or 5 (any
-// other shot) from the look-ahead ball across the ground, bHitPin clear and a course loaded. Half
-// and double time go off, and the player's view gets a CAMSTATE_GAMEBREAKER_FLIGHT camera sequence
+// The ball must still be at least 1 (club 25, the putter), 10 (a full swing) or 5 (any other shot)
+// from the look-ahead ball across the ground, bHitPin clear and a course loaded. Half and double
+// time go off, and the player's view gets a CAMSTATE_GAMEBREAKER_FLIGHT camera sequence
 // (DynamicCam_ChooseSequence) for the shot's length to the look-ahead ball, by the ball's lie and
 // the surface class where the look-ahead ball lies. When the shot it picks tracks the golfer (kind
 // 5, CamScript_DoesScriptTrackGolfer) on a shot that is not a putt, the golfer is set to animation
@@ -387,15 +387,16 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
         gSession.bReplay || gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
-    if (!(gPlayers[nPlayer].uFlags & 8) && !Player_IsCPU(nPlayer) && gGameEffects.bGameBreaker != 1) {
+    if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && !Player_IsCPU(nPlayer) &&
+        gGameEffects.bGameBreaker != 1) {
         GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].ballBefore.vPos, v);
         v[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(v));
-        if (gPlayers[nPlayer].nClub == 25) {
+        if (gPlayers[nPlayer].club == 25) {
             if (fDist < 1.0f) {
                 return;
             }
-        } else if (gPlayers[nPlayer].nShotKind == 1) {
+        } else if (gPlayers[nPlayer].type == SHOT_TYPE_DRIVE_e) {
             if (fDist < 10.0f) {
                 return;
             }
@@ -428,7 +429,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
             if (pShot != NULL && pView->script.pShot != pShot && pView->script.pNextShot != pShot &&
                 !CamScript_SkipLookBackCam(&pView->script, pShot, nPlayer)) {
                 if (nKind == 5 && CamScript_DoesScriptTrackGolfer(pShot)) {
-                    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e &&
+                    if (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e &&
                         CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION) {
                         CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_WATCH_BALL);
                         if (0.0f == fTime) {
@@ -523,7 +524,7 @@ static void GameEffects_RenderPredictedGB(void) {
     v[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(v));
     if (!Player_IsCPU(gGameEffects.nPlayer)) {
-        if (gPlayers[gGameEffects.nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+        if (gPlayers[gGameEffects.nPlayer].type == SHOT_TYPE_PUTT_e) {
             if (fDist < 2.0f && !gGameEffects.bClosing) {
                 GameEffects_SetHalfTime(1, gGameEffects.nPlayer);
             } else {
@@ -644,7 +645,7 @@ f32 GameEffects_DepthOfFieldChange(f32 fCurDof) {
 // (CameraScript_UpdateLandingEstimate asks): always for a putt, otherwise once the spin window is
 // done (GameEffects_SpinWindowDone).
 u8 GameEffects_SimulateBall(int nPlayer) {
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         return 1;
     }
     return gGameEffects.bSpinWindowDone;
@@ -676,9 +677,9 @@ void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate) {
     if (bOn) {
         if (!gGameEffects.bSlowMo) {
             if (fRate < 1.0f) {
-                EVENT_Trigger(nPlayer, 0x35, gPlayers[nPlayer].vBall, -1);
+                EVENT_Trigger(nPlayer, 0x35, gPlayers[nPlayer].Pos, -1);
             } else {
-                EVENT_Trigger(nPlayer, 0x37, gPlayers[nPlayer].vBall, -1);
+                EVENT_Trigger(nPlayer, 0x37, gPlayers[nPlayer].Pos, -1);
             }
             gGameEffects.bSlowMo = bOn;
         }
@@ -690,10 +691,10 @@ void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate) {
     if (gGameEffects.bSlowMo) {
         gGameEffects.bSlowMo = bOn;
         if (gGameEffects.fSlowMo < 1.0f) {
-            EVENT_Trigger(nPlayer, 0x36, gPlayers[nPlayer].vBall, -1);
+            EVENT_Trigger(nPlayer, 0x36, gPlayers[nPlayer].Pos, -1);
             return;
         }
-        EVENT_Trigger(nPlayer, 0x38, gPlayers[nPlayer].vBall, -1);
+        EVENT_Trigger(nPlayer, 0x38, gPlayers[nPlayer].Pos, -1);
     }
 }
 

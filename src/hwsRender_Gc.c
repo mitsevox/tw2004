@@ -55,6 +55,15 @@ void* gpSkinVertBuffer;
 f32 gHwsTexMtx[3][4];        // the texture matrix of a textured pass (HwsRender_DrawGeom)
 HwsRenderState gHwsRenderState;
 
+// Points the drawing state at its first set of channel pointers and clears the strip in it.
+static void HwsRender_ResetDrawState(void) {
+    HwsDrawState* pDraw = &gHwsRenderState.draw;
+
+    memset(pDraw, 0, 4);        // aRefs[0].nFirstIndex and nIndexes
+    pDraw->pRefs = &pDraw->aRefs[0];
+    pDraw->pOtherRefs = &pDraw->aRefs[1];
+}
+
 // Whether the grass is drawn with this many players: one view, at most three players (two on course
 // 14's hole 11).
 u8 HwsRender_IsGrassAllowed(void) {
@@ -418,7 +427,7 @@ static void HwsRender_ResetState(void) {
     gHwsRenderState.nUnread1 = 0;
     gHwsRenderState.pOverride = NULL;
     gHwsRenderState.nUnread2 = 0;
-    HwsDrawState_Reset();
+    HwsRender_ResetDrawState();
 }
 
 // Starts drawing a skin. nUnused: the one caller passes 0x400.

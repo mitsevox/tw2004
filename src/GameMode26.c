@@ -24,9 +24,9 @@ s32 gGameMode26LengthCheckFrames = 15;
 s32 gGameMode26LastLength[2] = {0, 0};
 s32 gGameMode26LengthSoundOn[2] = {0, 0};
 
-u8  gGameMode26Reached1200[5];
-u8  gGameMode26Reached800[5];
-u8  gGameMode26Reached400[5];
+u8  gGameMode26Reached1200[NUM_PLAYER_SLOTS];
+u8  gGameMode26Reached800[NUM_PLAYER_SLOTS];
+u8  gGameMode26Reached400[NUM_PLAYER_SLOTS];
 f32 gGameMode26LongestLength;
 u8 gGameMode26SplitScreenShot;      // set when the session is split screen (GameMode26_NoteSplitScreenShot)
 u8  gGameMode26IntroSaid;
@@ -106,7 +106,7 @@ void GameMode26_Init(void) {
     gGameMode26WinnerCountdown = 120;
     gGameMode26IntroSaid = 0;
     Session_SetNumberOfPlayers(2);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gGameMode26Reached1200[i] = 0;
         gGameMode26Reached800[i] = 0;
         gGameMode26Reached400[i] = 0;
@@ -118,8 +118,8 @@ static void GameMode26_Shutdown(void) {
 }
 
 // Starts a mode-26 event: from the menus (FE_MessageTable.c GM_vStartEventCheckDisc, as GameMode22_StartEvent
-// for mode 22) and, with session flag 0x4000, from GoEntry.c as the front end starts again. Both
-// players on tee set 0, slow fairways, and no winner (gGameMode26Winner PLAYER_NONE).
+// for mode 22) and, in the demo set-up (SESSION_DEMO_SETUP), from GoEntry.c as the front end starts
+// again. Both players on tee set 0, slow fairways, and no winner (gGameMode26Winner PLAYER_NONE).
 void GameMode26_StartEvent(void) {
     gSession.nTeeSet[0] = 0;
     gSession.nTeeSet[1] = 0;
@@ -479,7 +479,7 @@ static void GameMode26_RestartHole(void) {
 static void GameMode26_ClearPlayerStats(void) {
     s32 i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         PLAYER(i)->nDrivesTaken = 0;
         PLAYER(i)->nFairDrives = 0;
         PLAYER(i)->nBestDrive = 0;

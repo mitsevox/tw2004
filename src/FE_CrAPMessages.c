@@ -86,8 +86,9 @@ void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     if (pChar == NULL) {
         return;
     }
-    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                  pChoices->aSliders, &pChar->morphBlend);
+    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+                                                  CRAP_NUM_SLIDERS, pChoices->aSliders,
+                                                  &pChar->morphBlend);
     FE_CrAP_TurnOnPart(18, 0, nSlider);
 }
 
@@ -188,11 +189,10 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders, read
-// signed).
+// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders).
 void GM_vGetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    pResult->i = (s8)pProfile->choices.aSliders[pArgs[0].i];
+    pResult->i = pProfile->choices.aSliders[pArgs[0].i];
 }
 
 // Menu message 410: how many different choices entry pArgs[1] of part pArgs[0] offers, assets of
@@ -208,8 +208,8 @@ void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Menu message 412: choice pArgs[2] under entry pArgs[1] of part pArgs[0]: its name into the string
 // pArgs[3], and its three colour ids, sponsor and level into *pArgs[4..8]. With no such choice the
-// name is "Coming Soon" in the session's 0x4000 mode, else "No Entry Found", and the five numbers
-// are 0.
+// name is "Coming Soon" in the demo set-up (SESSION_DEMO_SETUP), else "No Entry Found", and the
+// five numbers are 0.
 void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
@@ -399,7 +399,7 @@ void GM_vSetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 460: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is still locked for the
-// profile (FE_CrAP_IsItemLocked); never in the session's 0x4000 mode.
+// profile (FE_CrAP_IsItemLocked); never in the demo set-up (SESSION_DEMO_SETUP).
 void GM_vIsCrAPItemLocked(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nPart = pArgs[0].i;

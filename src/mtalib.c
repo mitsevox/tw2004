@@ -1,20 +1,17 @@
-// mtalib.c: the morph animation libraries (MtaLib). A library has records, each for one block of a
-// format 1 pose buffer (SkelPose1), and each record entries: tracks of a byte per frame that drive one
-// morph's weight (MtaLib_ApplyToPose), played on a character's second animation player through its
-// morph blend tree (AnimBlender.c). The libraries come in 'MAL ' banks from the stream files (two
-// slots, gMtaLibBanks), three groups each, one picked at random (Character_GetRandomMtaLib); a clip
-// can also carry its own (Clip.pMtaLib, MtaLib_Link). The file also holds the bone name table
-// (gSkelBoneNames).
+// mtalib.c: the morph animation libraries (MtaLib), which animate a golfer's morph weights. They come
+// in 'MAL ' banks from the stream files, in groups to pick one from at random; a clip can also carry
+// its own. The file also holds the names of the bones.
 
 #include "charstate.h"
 
-static MalBank* gMtaLibBanks[2];        // the 'MAL ' bank of each slot (MtaLib_OnLoaded)
-static int gMtaLibBytes;                // bytes the banks have allocated (never read)
-static u8 lbl_801B9668[200];            // only MtaLib_InitModule touches it (an empty string)
+#define MTALIB_NUM_BANKS 2
 
-// The bone names by bone id (character.h): 0x15 "rwrst", 0x36-0x3A the right leg ("rhip" to
-// "rtoe"), 0x44-0x48 the left leg, 0x52 "IGdriver" (the club bone), 0x53 "clubhead".
-char* gSkelBoneNames[90] = {
+static MalBank* gMtaLibBanks[MTALIB_NUM_BANKS];     // by the 'MAL ' object's id
+static int gMtaLibBytes;                // bytes allocated for the banks and libraries, not the arrays of
+                                        // pointers to them; never read
+static u8 gMtaLibUnread[200];
+
+char* gSkelBoneNames[SKEL_NUM_BONE_IDS + 1] = {
     "", "root", "ctrgrav", "waist", "s1", "s2", "s3", "s4", "s5", "neck", "head", "tail1", "tail2",
     "tail3", "tail4", "skull", "rcolr", "rshld", "rbictwst", "relb", "r4rm", "rwrst", "rf1", "rf2",
     "rf3", "ri1", "ri2", "ri3", "rt1", "rt2", "rt3", "rslvBjnt", "rslvFjnt", "rslvHjnt", "rshlddef",
@@ -28,66 +25,65 @@ char* gSkelBoneNames[90] = {
 
 static void MtaLib_FreeBank(MalBank* pBank);
 
-// The entry's values at the two frames around fTime (clamped to its last frame) into *pfA and *pfB;
-// returns how far fTime is from the first frame to the second (0 when clamped).
-static f32 MtaLib_GetEntryFrames(MtaEntry* pEntry, f32* pfA, f32* pfB, f32 fTime) {
+// The entry's values at the two frames around fTime into *pfValueA and *pfValueB; returns how far
+// fTime is from the first frame to the second, 0..1. A time outside the entry gets its first or last
+// frame.
+static f32 MtaLib_GetEntryFrames(MtaEntry* pEntry, f32* pfValueA, f32* pfValueB, f32 fTime) {
     f32 fFrame;
-    int nLast;
-    int nA;
-    int nB;
-    f32 fT;
+    int nLastFrame;
+    int nFrameA;
+    int nFrameB;
+    f32 fBlend;
     f32 fRange;
 
     if (fTime < 0.0f) {
         fTime = 0.0f;
     }
     fFrame = fTime / pEntry->fFrameTime;
-    nLast = pEntry->nLastFrame;
-    nA = (int)fFrame;
-    nB = nA + 1;
-    fT = fFrame - (f32)nA;
-    if (nA > nLast) {
-        fT = 0.0f;
-        nB = nLast;
-        nA = nLast;
-    } else if (nB > nLast) {
-        nB = nLast;
-        fT = 0.0f;
+    nLastFrame = pEntry->nLastFrame;
+    nFrameA = (int)fFrame;
+    nFrameB = nFrameA + 1;
+    fBlend = fFrame - (f32)nFrameA;
+    if (nFrameA > nLastFrame) {
+        fBlend = 0.0f;
+        nFrameB = nLastFrame;
+        nFrameA = nLastFrame;
+    } else if (nFrameB > nLastFrame) {
+        nFrameB = nLastFrame;
+        fBlend = 0.0f;
     }
-    fRange = pEntry->fHi - pEntry->fLo;
+    fRange = pEntry->fHigh - pEntry->fLow;
     if (fRange != 0.0f) {
-        *pfA = fRange * (pEntry->pData[nA] / 256.0f) + pEntry->fLo;
-        *pfB = fRange * (pEntry->pData[nB] / 256.0f) + pEntry->fLo;
+        *pfValueA = fRange * (pEntry->pData[nFrameA] / 256.0f) + pEntry->fLow;
+        *pfValueB = fRange * (pEntry->pData[nFrameB] / 256.0f) + pEntry->fLow;
     } else {
-        *pfA = pEntry->fLo;
-        *pfB = pEntry->fLo;
+        *pfValueA = pEntry->fLow;
+        *pfValueB = pEntry->fLow;
     }
-    return fT;
+    return fBlend;
 }
 
-// Sets morph nMorph's weight in pBlock from the entry at fTime and marks the morph set.
+// Sets morph nMorph's weight in pBlock from the entry at fTime and marks the morph set. pPose and
+// fWeight are not read.
 static void MtaLib_ApplyEntry(MtaEntry* pEntry, SkelPoseBlock* pBlock, int nMorph, SkelPose1* pPose,
                               f32 fTime, f32 fWeight) {
-    f32 fA;
-    f32 fB;
-    f32 fT;
+    f32 fValueA;
+    f32 fValueB;
+    f32 fBlend;
 
-    // pPose and fWeight are unused: MtaLib_ApplyToPose passes them
-    fT = MtaLib_GetEntryFrames(pEntry, &fA, &fB, fTime);
-    pBlock->afMorphWeights[nMorph] = fT * (fB - fA) + fA;
+    fBlend = MtaLib_GetEntryFrames(pEntry, &fValueA, &fValueB, fTime);
+    pBlock->aMorphWeights[nMorph] = fBlend * (fValueB - fValueA) + fValueA;
     BitArray_SetBit(pBlock->aBits, nMorph);
 }
 
-// Sets every morph weight the library pLib drives in pPose at fTime: each entry with a morph
-// (nMorph >= 0) sets that morph's weight in its record's block of pPose. SKABlender_Update calls it
-// for a format 1 channel; returns 0.
-int MtaLib_ApplyToPose(void* pUnused, MtaLib* pLib, SkelPose1* pPose, f32 fTime) {
+// Sets every morph weight the library pLib drives to its value at fTime, in pPose. pChar is not read;
+// always returns 0.
+int MtaLib_ApplyToPose(Character* pChar, MtaLib* pLib, SkelPose1* pPose, f32 fTime) {
     int i;
     int j;
     MtaRecord* pRecord;
     SkelPoseBlock* pBlock;
 
-    // pUnused: the caller (animblender.c) passes it; nothing here reads it
     for (i = 0; i < pLib->nRecords; i++) {
         pRecord = &pLib->pRecords[i];
         pBlock = &pPose->aBlocks[pRecord->nBlock];
@@ -101,13 +97,13 @@ int MtaLib_ApplyToPose(void* pUnused, MtaLib* pLib, SkelPose1* pPose, f32 fTime)
     return 0;
 }
 
-void MtaLib_Free(void* pItem) {
-    Circular_MemFreeFunc(pItem);
+void MtaLib_Free(MtaLib* pLib) {
+    Circular_MemFreeFunc(pLib);
 }
 
-// Links a library that is already in the machine's byte order (MtaLib_SwapAndLink without the
-// swap): the records after the header, each record's entries after those, then each entry's data
-// (4-byte aligned). ska_shared.c does this for a clip's own library (Clip.pMtaLib).
+// Sets the pointers inside a library that is already in the GameCube's byte order: the records
+// follow the header, every record's entries follow those, and then comes each entry's data, padded
+// to 4 bytes.
 void MtaLib_Link(MtaLib* pLib) {
     int i;
     int nPad;
@@ -115,7 +111,7 @@ void MtaLib_Link(MtaLib* pLib) {
     MtaEntry* pEntry;
     int nOffset;
     int j;
-    MtaRecord* pRecord2;
+    MtaRecord* pLinkedRecord;
 
     pLib->pRecords = (MtaRecord*)(pLib + 1);
     nOffset = sizeof(MtaLib) + pLib->nRecords * sizeof(MtaRecord);
@@ -125,9 +121,9 @@ void MtaLib_Link(MtaLib* pLib) {
         nOffset += pRecord->nEntries * sizeof(MtaEntry);
     }
     for (i = 0; i < pLib->nRecords; i++) {
-        pRecord2 = &pLib->pRecords[i];
-        for (j = 0; j < pRecord2->nEntries; j++) {
-            pEntry = &pRecord2->pEntries[j];
+        pLinkedRecord = &pLib->pRecords[i];
+        for (j = 0; j < pLinkedRecord->nEntries; j++) {
+            pEntry = &pLinkedRecord->pEntries[j];
             pEntry->pData = (u8*)pLib + nOffset;
             nOffset += pEntry->nBytes;
             nPad = nOffset % 4;
@@ -138,19 +134,17 @@ void MtaLib_Link(MtaLib* pLib) {
     }
 }
 
-// Starts with no banks: both slots empty, no bytes allocated, lbl_801B9668 an empty string.
 void MtaLib_InitModule(void) {
     gMtaLibBanks[0] = NULL;
     gMtaLibBanks[1] = NULL;
-    lbl_801B9668[0] = 0;
+    gMtaLibUnread[0] = 0;
     gMtaLibBytes = 0;
 }
 
-// Frees both banks and clears the byte count.
 void MtaLib_CloseModule(void) {
     int i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MTALIB_NUM_BANKS; i++) {
         if (gMtaLibBanks[i] != NULL) {
             MtaLib_FreeBank(gMtaLibBanks[i]);
             gMtaLibBanks[i] = NULL;
@@ -159,53 +153,51 @@ void MtaLib_CloseModule(void) {
     gMtaLibBytes = 0;
 }
 
-// Frees a bank: the libraries of its three groups, each group's item array, then the bank.
+// Frees a bank with all its libraries.
 static void MtaLib_FreeBank(MalBank* pBank) {
     int i;
     int j;
 
-    for (i = 0; i < 3; i++) {
-        if (pBank->aGroup[i].nNum != 0) {
-            for (j = 0; j < pBank->aGroup[i].nNum; j++) {
-                MtaLib_Free(pBank->aGroup[i].apItem[j]);
+    for (i = 0; i < MALBANK_NUM_GROUPS; i++) {
+        if (pBank->aGroups[i].nLibs != 0) {
+            for (j = 0; j < pBank->aGroups[i].nLibs; j++) {
+                MtaLib_Free(pBank->aGroups[i].apLibs[j]);
             }
-            Circular_MemFreeFunc(pBank->aGroup[i].apItem);
+            Circular_MemFreeFunc(pBank->aGroups[i].apLibs);
         }
     }
     Circular_MemFreeFunc(pBank);
 }
 
-// Slot 0's bank for either slot; NULL when nBank is not 0 or 1.
+// Bank 0, whichever of the banks nBank asks for; NULL for a number that is no bank's.
 MalBank* MtaLib_GetBank(int nBank) {
-    if (nBank < 0 || nBank >= 2) return NULL;
+    if (nBank < 0 || nBank >= MTALIB_NUM_BANKS) return NULL;
     return gMtaLibBanks[0];
 }
 
-// The libraries of the bank's group nGroup; *pnNum gets how many. pnUnused is not read.
-static void** MtaLib_GetGroup(MalBank* pBank, int nGroup, int* pnNum, int* pnUnused) {
+// The libraries of the bank's group nGroup; *pnLibs gets how many.
+static MtaLib** MtaLib_GetGroup(MalBank* pBank, int nGroup, int* pnLibs, int* pnUnused) {
     MalGroup* pGroup;
 
-    pGroup = &pBank->aGroup[nGroup];
-    *pnNum = pGroup->nNum;
-    return pGroup->apItem;
+    pGroup = &pBank->aGroups[nGroup];
+    *pnLibs = pGroup->nLibs;
+    return pGroup->apLibs;
 }
 
-// A random library of the bank's group nGroup, or NULL when the group is empty. pnNum and n
-// have no effect.
-void* MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnNum, int n) {
-    int nNum;
-    void** apItem;
+// A random library of the bank's group nGroup, or NULL when the group is empty.
+MtaLib* MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnUnused, int nUnused) {
+    int nLibs;
+    MtaLib** apLibs;
 
-    apItem = MtaLib_GetGroup(pBank, nGroup, &nNum, pnNum);
-    if (nNum != 0) {
-        return apItem[Misc_RandFunc(RANDOM_PRESENTATION) % nNum];
+    apLibs = MtaLib_GetGroup(pBank, nGroup, &nLibs, pnUnused);
+    if (nLibs != 0) {
+        return apLibs[Misc_RandFunc(RANDOM_PRESENTATION) % nLibs];
     }
     return NULL;
 }
 
-// Builds a bank from a 'MAL ' object's data (little-endian): its group count, then per group its
-// index, its item count and its items, each a library (MtaLib) starting on a 16-byte boundary.
-// Each library is copied out, byte-swapped and linked.
+// Builds a bank from a 'MAL ' object's data (little-endian): the number of groups, then for each its
+// index, how many libraries it has and the libraries, each starting on a 16-byte boundary.
 static MalBank* MtaLib_LoadBank(u8* pData) {
     SwapField aHeader[10] = {
         { 16, 1 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 2, 2 }, { 6, -1 },
@@ -213,8 +205,8 @@ static MalBank* MtaLib_LoadBank(u8* pData) {
     };
     s32 nSize;
     s32 nGroup;
-    void* pA;
-    void* pB;
+    void* pSrc;
+    void* pDst;
     int i;
     int j;
     MalGroup* pGroup;
@@ -223,53 +215,54 @@ static MalBank* MtaLib_LoadBank(u8* pData) {
 
     pBank = Circular_MemAllocFunc(sizeof(MalBank), MEMTYPE_LOW, 0x40, "mtalib.c", 474);
     gMtaLibBytes += sizeof(MalBank);
-    BYTESWAP_SWAPDATA(&pData, (u8*)&pBank->nNumGroups, 4, 4);
+    BYTESWAP_SWAPDATA(&pData, (u8*)&pBank->nGroups, 4, 4);
     if ((uptr)pData & 0xF) {
         pData = (u8*)(((uptr)pData & ~0xF) + 0x10);
     }
-    for (i = 0; i < pBank->nNumGroups; i++) {
+    for (i = 0; i < pBank->nGroups; i++) {
         BYTESWAP_SWAPDATA(&pData, (u8*)&nGroup, 4, 4);
-        pGroup = &pBank->aGroup[nGroup];
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pGroup->nNum, 4, 4);
-        if (pGroup->nNum != 0) {
-            pGroup->apItem = Circular_MemAllocFunc(pGroup->nNum * 4, MEMTYPE_LOW, 0x40, "mtalib.c", 490);
-            for (j = 0; j < pGroup->nNum; j++) {
+        pGroup = &pBank->aGroups[nGroup];
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pGroup->nLibs, 4, 4);
+        if (pGroup->nLibs != 0) {
+            pGroup->apLibs = Circular_MemAllocFunc(pGroup->nLibs * sizeof(MtaLib*), MEMTYPE_LOW, 0x40,
+                                                   "mtalib.c", 490);
+            for (j = 0; j < pGroup->nLibs; j++) {
                 if ((uptr)pData & 0xF) {
                     pData = (u8*)(((uptr)pData & ~0xF) + 0x10);
                 }
                 // swap the header in place to read the library's size, then swap it back
-                pB = pA = pData;
-                ByteSwap_Records(&pA, &pB, aHeader, 10, 1);
+                pDst = pSrc = pData;
+                ByteSwap_Records(&pSrc, &pDst, aHeader, 10, 1);
                 pLib = (MtaLib*)pData;
-                pGroup->apItem[j] = Circular_MemAllocFunc(pLib->nBytes, MEMTYPE_LOW, 0x40, "mtalib.c", 501);
+                pGroup->apLibs[j] = Circular_MemAllocFunc(pLib->nBytes, MEMTYPE_LOW, 0x40, "mtalib.c", 501);
                 gMtaLibBytes += pLib->nBytes;
                 nSize = pLib->nBytes;
-                pB = pA = pData;
-                ByteSwap_Records(&pA, &pB, aHeader, 10, 1);
-                memcpy(pGroup->apItem[j], pData, nSize);
-                pGroup->apItem[j] = MtaLib_SwapAndLink(pGroup->apItem[j], &nSize);
+                pDst = pSrc = pData;
+                ByteSwap_Records(&pSrc, &pDst, aHeader, 10, 1);
+                memcpy(pGroup->apLibs[j], pData, nSize);
+                pGroup->apLibs[j] = MtaLib_SwapAndLink(pGroup->apLibs[j], &nSize);
                 pData += nSize;
             }
         } else {
-            pGroup->apItem = NULL;
+            pGroup->apLibs = NULL;
         }
     }
     return pBank;
 }
 
-// The 'MAL ' stream handler: the object's id is the bank slot; a slot already filled is kept.
-static void MtaLib_OnLoaded(TStreamData* pObject) {
-    u32 uSlot;
+// A 'MAL ' object has been streamed in: loads the bank its id names, unless there is one already.
+static void MtaLib_LoadBankCallback(TStreamData* pObject) {
+    u32 uBank;
 
-    uSlot = pObject->uId;
-    if (uSlot < 2 && gMtaLibBanks[uSlot] == NULL) {
-        gMtaLibBanks[uSlot] = MtaLib_LoadBank(pObject->pData);
+    uBank = pObject->uId;
+    if (uBank < MTALIB_NUM_BANKS && gMtaLibBanks[uBank] == NULL) {
+        gMtaLibBanks[uBank] = MtaLib_LoadBank(pObject->pData);
     }
     Circular_MemFreeFunc(pObject);
 }
 
 void MtaLib_Register(void) {
-    Stream_RegisterLoadChunkCallback('MAL ', MtaLib_OnLoaded);
+    Stream_RegisterLoadChunkCallback('MAL ', MtaLib_LoadBankCallback);
 }
 
 void MtaLib_Unregister(void) {

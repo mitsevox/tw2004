@@ -203,9 +203,9 @@ char gGameMode22DrivesLeftText[16] = "D";
 GameMode22State gGameMode22 = {0, 5, PLAYER_NONE, 0, {0, 0, 0}, 0.0f, PLAYER_NONE, 120};
 s32 gGameMode22LengthCheckFrames = 15;
 
-u8 gGameMode22Reached1200[5];
-u8 gGameMode22Reached800[5];
-u8 gGameMode22Reached400[5];
+u8 gGameMode22Reached1200[NUM_PLAYER_SLOTS];
+u8 gGameMode22Reached800[NUM_PLAYER_SLOTS];
+u8 gGameMode22Reached400[NUM_PLAYER_SLOTS];
 s32 gGameMode22LengthSoundOn;
 s32 gGameMode22LastLength;
 s32 gGameMode22ShowIntro;
@@ -257,7 +257,7 @@ void GameMode22_Init(void) {
     gpGame->nCurrentRound = 0;
     gpGame->nScoringType = GM_SCORING_STROKES;
     gSession.nSplitScreen = gSplitScreen;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gGameMode22Reached1200[i] = 0;
         gGameMode22Reached800[i] = 0;
         gGameMode22Reached400[i] = 0;
@@ -735,7 +735,7 @@ static void GameMode22_RestartHole(void) {
 static void GameMode22_ClearPlayerStats(void) {
     s32 i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         PLAYER(i)->nDrivesTaken = 0;
         PLAYER(i)->nFairDrives = 0;
         PLAYER(i)->nBestDrive = 0;

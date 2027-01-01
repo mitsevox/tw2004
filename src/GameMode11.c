@@ -7,9 +7,9 @@
 // CPU, then the player's tries with swing hints and highlighted HUD items until one passes
 // (Lessons_JudgeShot); Lessons_Update runs it all as a sequence of steps (gLessonStep). After
 // lesson 7 the player has earned the first TOUR card level and may stop. The mode saves some of
-// the player's options when it starts and puts them back when it ends. Golfer.c, Swing.c,
-// ai_brain.c, CharAnim.c, skalib.c, stateFunc.c and the AI's club and shot choice ask it what the
-// lesson allows; event.c lets it block or react to the game's events (Lessons_OnEvent).
+// the player's options when it starts and puts them back when it ends. Expert.c, Swing.c,
+// ai_brain.c, CharAnim.c, skalib.c and stateFunc.c ask it what the lesson allows; event.c lets it
+// block or react to the game's events (Lessons_OnEvent).
 
 #include "golfer.h"
 #include "game.h"
@@ -22,9 +22,9 @@
 // 12 is the end).
 typedef struct Lesson {
     f32 vPos[4];                // 0x00  (-1, -1, -1): the ball stays on the tee
-    s32 nShotKind;              // 0x10  8 = any
-    s32 nClub;                  // 0x14  26 = any
-    s32 nShape;                 // 0x18  7 = any
+    s32 nShotKind;              // 0x10  SHOT_TYPES_MAX_e = any
+    s32 nClub;                  // 0x14  CLUB_MAX_e = any
+    s32 nShape;                 // 0x18  AI_SHOT_SHAPE_MAX = any
 } Lesson;
 
 // Each lesson's golfer animation (index 0 unused), picked by Lessons_GetAnimName: gLessonTryAnims
@@ -41,17 +41,17 @@ char* gLessonDemoAnims[12] = {
 
 // The lessons, indexed by gLessonNum - 1.
 Lesson gLessons[11] = {
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 7},
-    {{-372.0f, 0.0f, 324.0f, 1.0f}, 3, 26, 7},
-    {{-406.9f, 0.0f, 312.5f, 1.0f}, 5, 26, 7},
-    {{-296.5f, 0.0f, 281.5f, 1.0f}, 4, 13, 7},
-    {{-344.0f, 0.0f, 303.0f, 1.0f}, 1, 23, 7},
-    {{-407.0f, 0.0f, 340.0f, 1.0f}, 2, 21, 7},
-    {{-398.0f, 0.0f, 330.0f, 1.0f}, 8, 26, 7},
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 6},
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 5},
-    {{-1.0f, -1.0f, -1.0f, 1.0f}, 8, 26, 7},
-    {{-407.0f, 0.0f, 340.0f, 1.0f}, 8, 26, 7},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-372.0f, 0.0f, 324.0f, 1.0f}, SHOT_TYPE_PITCH_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-406.9f, 0.0f, 312.5f, 1.0f}, SHOT_TYPE_FLOP_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-296.5f, 0.0f, 281.5f, 1.0f}, SHOT_TYPE_PUNCH_e, CLUB_5IRON_e, AI_SHOT_SHAPE_MAX},
+    {{-344.0f, 0.0f, 303.0f, 1.0f}, SHOT_TYPE_DRIVE_e, CLUB_LOBWEDGE_e, AI_SHOT_SHAPE_MAX},
+    {{-407.0f, 0.0f, 340.0f, 1.0f}, SHOT_TYPE_CHIP_e, CLUB_SANDWEDGE_e, AI_SHOT_SHAPE_MAX},
+    {{-398.0f, 0.0f, 330.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_HOOK},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_SLICE},
+    {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
+    {{-407.0f, 0.0f, 340.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
 };
 
 // The coach's lines (commentary kind 9 ids, -1 = none), 16 per row: 0 the lesson's opening line, 1
@@ -347,19 +347,19 @@ static void Lessons_PlaceBall(void) {
     if (-1.0f == gLessons[n].vPos[0] && -1.0f == gLessons[n].vPos[1] &&
         -1.0f == gLessons[n].vPos[2]) {
         pCourse = Ter_GetTGD();
-        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[0]].x, gPlayers[0].vBall);
+        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[0]].x, gPlayers[0].Pos);
     } else {
         fHeight = CamScript_GuessBestPlayableHeight(gLessons[n].vPos, NULL);
         if (-65536.125f != fHeight) {
             gLessons[n].vPos[1] = fHeight;
         }
-        LLMath_CopyVec(gLessons[n].vPos, gPlayers[0].vBall);
+        LLMath_CopyVec(gLessons[n].vPos, gPlayers[0].Pos);
     }
-    LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].vPreShot);
-    LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].ball.vPos);
-    Physics_InitBall(&gPlayers[0].ball, gPlayers[0].vBall, 0);
+    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].vPreShot);
+    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].ball.vPos);
+    Physics_InitBall(&gPlayers[0].ball, gPlayers[0].Pos, 0);
     if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
-        Physics_DropBall(&gPlayers[0].ball, gPlayers[0].vBall);
+        Physics_DropBall(&gPlayers[0].ball, gPlayers[0].Pos);
     }
     gPlayers[0].modStats[0] = 0;
     gPlayers[0].modStats[8] = 0;
@@ -376,29 +376,29 @@ static void Lessons_PlaceBall(void) {
     gPlayers[0].nController = CONTROLLER_CPU;
 }
 
-// The shape the lesson sets, 7 (any) outside mode 11.
+// The shape the lesson sets, any (AI_SHOT_SHAPE_MAX) outside mode 11.
 int Lessons_GetShape(int nPlayer) {
     int n = gLessonNum - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
-        return 7;
+        return AI_SHOT_SHAPE_MAX;
     }
     return gLessons[n].nShape;
 }
 
-// The club the lesson sets, 26 (any) outside mode 11.
+// The club the lesson sets, any (CLUB_MAX_e) outside mode 11.
 int Lessons_GetClub(int nPlayer) {
     int n = gLessonNum - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
-        return 26;
+        return CLUB_MAX_e;
     }
     return gLessons[n].nClub;
 }
 
-// The shot kind the lesson sets, 8 (any) outside mode 11.
+// The shot kind the lesson sets, any (SHOT_TYPES_MAX_e) outside mode 11.
 int Lessons_GetShotKind(void) {
     int n = gLessonNum - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
-        return 8;
+        return SHOT_TYPES_MAX_e;
     }
     return gLessons[n].nShotKind;
 }
@@ -483,16 +483,16 @@ static void Lessons_StartTry(void) {
 // else the AI's choice) and the shot prepared, keeping the club and shot kind the lesson set; the
 // putt line, the golfer's aim and animation 5 are set up again. nPlayer is unused.
 static void Lessons_AfterReplan(int nPlayer) {
-    s32 nShotKind = gPlayers[0].nShotKind;
-    s32 nClub = gPlayers[0].nClub;
-    if (nShotKind == 0) {
+    s32 nShotKind = gPlayers[0].type;
+    s32 nClub = gPlayers[0].club;
+    if (nShotKind == SHOT_TYPE_PUTT_e) {
         AI_DefaultTarget(0);
     } else {
         AI_ChooseTarget(0);
     }
     Shot_Prepare(0, 1);
-    gPlayers[0].nShotKind = nShotKind;
-    gPlayers[0].nClub = nClub;
+    gPlayers[0].type = nShotKind;
+    gPlayers[0].club = nClub;
     BreakLine_Reset(gPlayers[0].nView[0]);
     GR_ResetGreenGrid(gPlayers[0].nView[0]);
     Character_AlignShotWithTarget(0, 1, 1);
@@ -513,7 +513,7 @@ u8 Lessons_IsShortBackswingLesson(void) {
 // Starts the current lesson over from its demonstration (lesson 1 if none), from the pause menu or
 // the front end's commands, unless the lessons are over, the game is paused or the continue / stop
 // question is up (step 17): the coach stops, step 4 (the demonstration set up again after the
-// flyover), no failed tries, the turn ended, the HUD off (fn_80062C80, GUI_ToggleUI) and the hints
+// flyover), no failed tries, the turn ended, the HUD off (GUI_ToggleTargetInfo, GUI_ToggleUI) and the hints
 // hidden.
 void Lessons_RestartLesson(void) {
     if (!Lessons_IsRunning() || gLessonNum == 12) {
@@ -528,7 +528,7 @@ void Lessons_RestartLesson(void) {
         gLessonFailedTries = 0;
         gLessonWaitingForLine = 0;
         GM_EndOfGolferTurn(0);
-        fn_80062C80(gPlayers[0].nUISlot, 0);
+        GUI_ToggleTargetInfo(gPlayers[0].nUISlot, 0);
         GUI_ToggleUI(0, 0);
         Lessons_ShowSwingHint(0, 0);
         Lessons_SetHintPhase(0);

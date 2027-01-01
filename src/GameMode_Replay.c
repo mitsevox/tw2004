@@ -95,28 +95,28 @@ static void GameModeReplay_SetupNextGolfer(void) {
     // The scores and the round's statistics.
     Mem_cpy(gPlayers[0].nStrokes, gReplayData.player.nStrokes, PLAYER_SPAN_SIZE(nStrokes, bHitObject));
     // What the player has hit on this shot and hole, and the round's money.
-    Mem_cpy(&gPlayers[0].bHitObject, &gReplayData.player.bHitObject, PLAYER_SPAN_SIZE(bHitObject, nClub));
+    Mem_cpy(&gPlayers[0].bHitObject, &gReplayData.player.bHitObject, PLAYER_SPAN_SIZE(bHitObject, club));
     // The shot being set up.
-    Mem_cpy(&gPlayers[0].nClub, &gReplayData.player.nClub, PLAYER_SPAN_SIZE(nClub, savedShotType));
+    Mem_cpy(&gPlayers[0].club, &gReplayData.player.club, PLAYER_SPAN_SIZE(club, savedShotType));
     Mem_cpy(&gPlayers[0].savedShotType, &gReplayData.player.savedShotType, sizeof(gPlayers[0].savedShotType));
     Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, sizeof(gPlayers[0].swing));
-    gPlayers[0].uFlags = gReplayData.player.uFlags;
-    LLMath_CopyVec(gReplayData.player.vBall, gPlayers[0].vBall);
+    gPlayers[0].replayFlags = gReplayData.player.replayFlags;
+    LLMath_CopyVec(gReplayData.player.Pos, gPlayers[0].Pos);
     LLMath_CopyVec(gReplayData.player.vPreShot, gPlayers[0].vPreShot);
-    LLMath_CopyVec(gReplayData.player.vTarget, gPlayers[0].vTarget);
+    LLMath_CopyVec(gReplayData.player.targetPos, gPlayers[0].targetPos);
     LLMath_CopyVec(gReplayData.player.bouncePos, gPlayers[0].bouncePos);
     LLMath_CopyVec(gReplayData.player.originalTargetPos, gPlayers[0].originalTargetPos);
     LLMath_CopyVec(gReplayData.player.vTeePos, gPlayers[0].vTeePos);
     gPlayers[0].nStrokes[Game_CurHoleIndex()] = gReplayData.nStrokes;
-    gPlayers[0].fDistance = gReplayData.player.fDistance;
+    gPlayers[0].targetDistance = gReplayData.player.targetDistance;
     gPlayers[0].bounceDistance = gReplayData.player.bounceDistance;
     Mem_cpy(&gPlayers[0].ball, &gReplayData.player.ball, sizeof(Ball));
     Physics_InitBall(&tempBall, gReplayData.player.ball.vPos, 0);
     gPlayers[0].ball.pCourse = tempBall.pCourse;
     gPlayers[0].ball.nPlayer = 0;
     Physics_DropBall(&tempBall, gReplayData.player.ball.vPos);
-    Character_SelectGameClub(gPlayers[0].pChar, gPlayers[0].nClub);
-    Character_SelectGameShotType(gPlayers[0].pChar, gPlayers[0].nShotKind);
+    Character_SelectGameClub(gPlayers[0].pChar, gPlayers[0].club);
+    Character_SelectGameShotType(gPlayers[0].pChar, gPlayers[0].type);
     gPlayers[0].swing.bUIInit = 0;
     // The shot is saved again. That picks a new seed, clears the spin and takes the wind and weather
     // of the moment, so those of the replay are put back.

@@ -1898,9 +1898,6 @@ int  fn_8006AA84(int nPlayer);
 u8   fn_8006BAD8(int nPlayer, s32* pOut);
 void fn_8006BB5C(int nPlayer);
 u8   fn_8006BEA4(void);
-void REPLAY_Save(int nPlayer);          // the replay recorder
-void REPLAY_Play(int nPlayer);
-void REPLAY_Stop(void);                 // clears gSession.bReplay: a saved replay's playback ends
 void GR_ResetGreenGrid(int nView);
 void fn_8009EF98(void);
 void Gaud_StopShotClock(void);

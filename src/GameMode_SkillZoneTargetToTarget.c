@@ -127,7 +127,7 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
         return 0;
     }
     nNext = gCurrentPlayer;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         nNext++;
         if (nNext >= gNumPlayersSetUp) {
             nNext = 0;
@@ -139,9 +139,9 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
     return PLAYER_NONE;
 }
 
-// End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
-// replays on, gReplayData.bShotSaved, the replay's saved ball is copied back instead) and one ball fewer
-// is left (nBalls).
+// End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
+// shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and one ball fewer is left
+// (nBalls).
 static void GameModeSkillZoneTargetToTarget_EndGolferTurn(int nPlayer) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
@@ -412,7 +412,7 @@ static void GameModeSkillZoneTargetToTarget_RestartHole(void) {
 static void GameModeSkillZoneTargetToTarget_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gPlayers[i].nNextTarget = 0;
         gPlayers[i].nBalls = 5;
     }

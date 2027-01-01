@@ -16,23 +16,32 @@ extern s32 gCurrentPlayer;              // the player whose turn it is
 extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); modes 6, 7, 8,
                                         // 22 and 26 put it back as they start
 
-// Replay (a saved shot) is in game/save.h: the save profile holds five.
-extern Replay gReplayData;
+extern REPLAY_MOMENT_t gReplayData;     // the shot to replay or take back
 
 #define NUM_COURSES 30
 extern char* gCourseNames[NUM_COURSES]; // each course's name ("Pebble Beach", ...), by course number;
                                         // the menus show it (a replay's, a bio's course)
 
-// The replay recorder's buffer (0x15260 bytes, made by REPLAY_InitModule at the start of a round):
-// what REPLAY_Save saves before a shot besides gReplayData, put back when it replays.
+// What REPLAY_Save saves before a shot besides gReplayData, put back when the shot is replayed or
+// taken back.
 typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
     SaveRecords records;        // 0x10600  the session's record tables
-    s32  aQueueCount[12];       // 0x1522C  the UI queues' counts, gNumRecordMessages down to
-                                //          gNumLadderMessages (GameUI.c; gDeferredPostShotMessage is not
-                                //          kept)
-    u8   bUnreadRecording;      // 0x1525C  set by REPLAY_RecordStart, cleared by REPLAY_RecordStop
-                                //          (not in a replay)
+    // The display queues' counts (gNumRecordMessages and so on, below).
+    s32  nNumRecordMessages;    // 0x1522C
+    s32  nNumPrizeMessages;     // 0x15230
+    s32  nNumTrophyMessages;    // 0x15234
+    s32  nNumUnlockMessages;    // 0x15238
+    s32  nNumGolferUnlockMessages;  // 0x1523C
+    s32  nNumUnshownMessages;   // 0x15240
+    s32  nNumTourAwardMessages; // 0x15244
+    s32  nNumMedalMessages;     // 0x15248
+    s32  nNumQueue8Messages;    // 0x1524C
+    s32  nNumQueue9Messages;    // 0x15250
+    s32  nNumEventWonMessages;  // 0x15254
+    s32  nNumLadderMessages;    // 0x15258
+    u8   bUnreadRecording;      // 0x1525C  set when the stick starts a live shot's backswing,
+                                //          cleared as the flight ends
     u8   unk1525D[3];
 } ReplayBuffer;
 LAYOUT_ASSERT(ReplayBuffer, 0x15260);
@@ -59,20 +68,24 @@ void GO_RunViewSuspendHooks(void);
 f32  Weather_GetRainStrength(void);     // how hard it rains; can pass 1
 
 // Replay.c
-void REPLAY_InitModule(void);                 // make the replay buffer
-void REPLAY_CloseModule(void);                 // free it
-void REPLAY_Init(void);                 // no shot saved (gReplayData.bShotSaved)
-void REPLAY_ResetController(int nPlayer, int nController);
-void REPLAY_SaveSpin(int nPlayer, f32 fForwardSpin, f32 fSideSpin);
-void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin);
+void REPLAY_InitModule(void);
+void REPLAY_CloseModule(void);
+void REPLAY_Init(void);
+void REPLAY_Save(int nPlayer);
+void REPLAY_ResetController(int nPlayer, int controller);
+void REPLAY_SaveSpin(int nPlayer, f32 forwardSpin, f32 sideSpin);
+void REPLAY_GetSpin(int nPlayer, f32* forwardSpin, f32* sideSpin);
+void REPLAY_Play(int nPlayer);
+void REPLAY_Stop(void);
+void REPLAY_Restore(int nPlayer);
 void REPLAY_RecordStart(void);
 void REPLAY_RecordStop(void);
-void REPLAY_Restore(int nPlayer);
 
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
+void Signature_CheckFile(void);                 // GoSignature.c: waits for the disc's signature file
 int  Game_GetCourse(void);
-int  Game_CurHoleIndex(void);           // 0..17 in the round (Golfer.c)
-int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (Golfer.c)
+int  Game_CurHoleIndex(void);           // 0..17 in the round (ai_brain.c)
+int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (AI_Core.c)
 
 // ---- the golfer state engine (StateGolfer.c) ----------------------------------------------------
 // Each player has a stack of golfer states (GolferState); the top one is the player's current
@@ -148,7 +161,7 @@ void fn_80062B74(int nPlayer);
 void fn_80062B78(int nPlayer);
 void fn_80062C38(void);
 void fn_80062C5C(void);
-void fn_80062C80(int a, u8 b);
+void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
 void fn_80062CB0(int a, u8 b);
 void fn_80062CE0(u8 a);
 void fn_80062D0C(int nPlayer);
@@ -589,7 +602,30 @@ void GUI_OpenPauseMenu(void);
 void GUI_SetEndOfGamePending(void);
 void GUI_PostShotUIStart(int i);
 void GUI_PostShotUIFinished(int i);
-void GUI_ShowSwingTip(u8 a, int b);
+
+// What GUI_ShowCaddieTipWindow shows.
+#define CADDIETIP_FULL  1       // the full tip in its window, which holds the swing until it closes
+#define CADDIETIP_SHORT 2       // a short version
+// The first text of each CaddieTip: the full tip's, and its first short version's. The other short
+// versions are the numbers up to the next tip's.
+typedef enum CaddieTip_StringIndex_t {
+    CADDIETIP_TEXT_GENERAL_WIND = 0,
+    CADDIETIP_TEXT_INTO_WIND = 2,
+    CADDIETIP_TEXT_WITH_WIND = 6,
+    CADDIETIP_TEXT_PENALTY_LIE = 8,
+    CADDIETIP_TEXT_ROUGH_LIE = 11,
+    CADDIETIP_TEXT_SAND_LIE = 13,
+    CADDIETIP_TEXT_DOWNHILL_LIE = 15,
+    CADDIETIP_TEXT_UPHILL_LIE = 17,
+    CADDIETIP_TEXT_WEATHER = 19,
+    CADDIETIP_TEXT_LONG_TEE_SHOT = 22,
+    CADDIETIP_TEXT_MEDIUM_TEE_SHOT = 25,
+    CADDIETIP_TEXT_SPIN_SHOT = 26,
+    CADDIETIP_TEXT_TEE_SPIN_SHOT = 28,
+    CADDIETIP_TEXT_DISABLED = 29,
+    CADDIETIP_TEXT_FLOP_SHOT = 30
+} CaddieTip_StringIndex_t;
+void GUI_ShowCaddieTipWindow(u8 show, int textID);
 void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its gControllerPulled mark
 
 // The display state (GameUI.c's data; GameMessages.c uses some of it). Twelve
@@ -999,7 +1035,7 @@ static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, in
 // GameMode11.c: the lessons
 extern s32 gLessonNum;                // the current lesson, 1..12
 u8   Lessons_IsRunning(void);                 // in a lesson (mode 11)
-int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else 7 (none); nPlayer unused
+int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else AI_SHOT_SHAPE_MAX (none)
 u8   Lessons_IsShortBackswingLesson(void);                 // lesson 5 of mode 11
 u8   Lessons_UseNeutralPad(void);
 u8   Lessons_AllowFlightCamera(void);
@@ -1044,8 +1080,6 @@ void PlaceBall_MoveBack(int nPlayer);
 void PlaceBall_MoveLeft(int nPlayer);
 void PlaceBall_MoveRight(int nPlayer);
 void GUI_UpdateWindUIData(void);
-// Code8002BBB0.c
-void AI_InitForHole(void);
 // weather.c
 void Weather_Init(void);
 void Weather_Shutdown_Empty(void);

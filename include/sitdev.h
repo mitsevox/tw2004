@@ -148,8 +148,8 @@ extern u8 gSitDevValueIsSigned[SITDEV_NUM_SIGNED_FLAGS];
 extern s32 gSitDevGameModeBits[28];
 
 void SitDev_ClearGroupFlags(void);         // SitDevTrigger.c: clear SitDevData.pGroupFlags
-extern s32 gSitDevEmotionSet[5];           // per player; cleared by SitDev_ClearEmotionStates
-extern s32 gSitDevPredictedEmotionSet[5];  // per player; 1: SitDev_PredictedEmotionAvailable is true
+extern s32 gSitDevEmotionSet[NUM_PLAYER_SLOTS]; // per player; cleared by SitDev_ClearEmotionStates
+extern s32 gSitDevPredictedEmotionSet[NUM_PLAYER_SLOTS]; // per player; for SitDev_PredictedEmotionAvailable
 
 // Store uValue in pValues[nIndex] and set bit nIndex of pSetBits.
 void _SetStateVecAndCondition(u16* pValues, int nIndex, u16 uValue, u32* pSetBits);

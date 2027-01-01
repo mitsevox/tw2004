@@ -138,7 +138,7 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
         return 0;
     }
     n = gCurrentPlayer;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         n++;
         if (n >= gNumPlayersSetUp) {
             n = 0;
@@ -151,9 +151,8 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): message 18 (PlayNow_SendMessage18); the ball goes back
-// on the player's tee (with in-flight replays on, gReplayData.bShotSaved, the replay's saved ball is
-// copied back instead); the shots taken (nBalls) are counted, and aSkillZoneStats[0] when the shot
-// had a multiplier.
+// to how it was before the shot when that is saved (gReplayData.bShotSaved), else on the player's tee;
+// the shots taken (nBalls) are counted, and aSkillZoneStats[0] when the shot had a multiplier.
 static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
     PlayNow_SendMessage18(nPlayer);
     if (gReplayData.bShotSaved) {
@@ -495,7 +494,7 @@ static void GameModeSkillZoneTimed_LoadHole(void) {
 static void GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer) {
     int i;
     GameModeSkillZoneTimed_SetHudClock(5400);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         PLAYER(i)->timetaken[Game_CurHoleIndex()] = 5400;
     }
 }
@@ -515,7 +514,7 @@ static void GameModeSkillZoneTimed_RestartHole(void) {
 static void GameModeSkillZoneTimed_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         PLAYER(i)->timetaken[Game_CurHoleIndex()] = 5400;
     }
 }

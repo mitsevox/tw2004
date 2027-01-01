@@ -110,16 +110,16 @@ void GR_ResetGreenGrid(int nView) {
     if (!GR_ShouldDrawGrid(ViewController_GetActivePlayerNumber(nViewCopy))) {
         return;
     }
-    LLMath_CopyVec(PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget,
+    LLMath_CopyVec(PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos,
                    gpGreenGrid->aTarget[nView]);
     gpGreenGrid->anDone[nView] = 0;
-    GR_Vec4Sub(PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget,
+    GR_Vec4Sub(PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos,
                 PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->ball.vPos,
                 gpGreenGrid->aDir[nView]);
     gpGreenGrid->aDir[nView][1] = 0.0f;
     fDist = (f32)Math_Sqrt(LLMath_LengthSquared3(gpGreenGrid->aDir[nView]));
     LLMath_Normalize3(gpGreenGrid->aDir[nView], gpGreenGrid->aDir[nView]);
-    if (PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->nClub == CLUB_PUTTER_e) {
+    if (PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->club == CLUB_PUTTER_e) {
         GR_Vec4Sub(&Ter_GetTGD()->pin[Game_CurrentPinSet()].x,
                     PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->ball.vPos,
                     vPin);
@@ -143,32 +143,32 @@ void GR_ResetGreenGrid(int nView) {
     fDirX = gpGreenGrid->aDir[nView][0];
     fNegZ = -gpGreenGrid->aDir[nView][2];
     gpGreenGrid->aCorner[nView][0] = fAcross * fNegZ
-        + (PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget[0] - fAlong
+        + (PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos[0] - fAlong
            * gpGreenGrid->aDir[nView][0]);
     gpGreenGrid->aCorner[nView][2] = fAcross * fDirX
-        + (PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget[2] - fAlong
+        + (PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos[2] - fAlong
            * gpGreenGrid->aDir[nView][2]);
 }
 
 // Whether the grid shows for the player: never with GM_Currently_SkillZoneMode; with the putter when
-// options.bPuttingGrid is set; otherwise when the player's ground (nSurface) is of a class that
+// options.bPuttingGrid is set; otherwise when the player's ground (targetedSurfaceID) is of a class that
 // GR_PlayerIsTargetingGreen lists.
 static u8 GR_ShouldDrawGrid(int nPlayer) {
     if (GM_Currently_SkillZoneMode()) {
         return 0;
     }
-    if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
+    if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         return gSession.options.bPuttingGrid;
     }
     return GR_PlayerIsTargetingGreen(nPlayer);
 }
 
-// Whether the ground under the player's target (Player.nSurface) is the green, the fringe, the cup
-// or the green at the cup.
+// Whether the ground under the player's target (Player.targetedSurfaceID) is the green, the fringe, the
+// cup or the green at the cup.
 static u8 GR_PlayerIsTargetingGreen(int nPlayer) {
     int bOn = 0;
     int nSurface;
-    nSurface = gPlayers[nPlayer].nSurface;
+    nSurface = gPlayers[nPlayer].targetedSurfaceID;
     if ((nSurface >= 0 && gSurfaceTypes[nSurface].nClass == SURFCLASS_GREEN_e)
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_FRINGE_e
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_CUP_e
@@ -201,11 +201,12 @@ void GR_UpdateGreenGrid(int nView) {
     if (!GR_ShouldDrawGrid(ViewController_GetActivePlayerNumber(nViewCopy))) {
         return;
     }
-    if (gpGreenGrid->aTarget[nView][0] != PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget[0]
+    if (gpGreenGrid->aTarget[nView][0]
+                != PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos[0]
         || gpGreenGrid->aTarget[nView][1]
-                != PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget[1]
+                != PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos[1]
         || gpGreenGrid->aTarget[nView][2]
-                != PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget[2]) {
+                != PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos[2]) {
         GR_ResetGreenGrid(nView);
     }
     fDirX = gpGreenGrid->aDir[nView][0];
@@ -217,7 +218,7 @@ void GR_UpdateGreenGrid(int nView) {
         fAcross = nCol * gpGreenGrid->fCellW;
         fAlong = nRow * gpGreenGrid->fCellD;
         vPoint[0] = fAcross * fDirZ + (fAlong * fDirX + gpGreenGrid->aCorner[nView][0]);
-        vPoint[1] = 2.0f + PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->vTarget[1];
+        vPoint[1] = 2.0f + PLAYER(ViewController_GetActivePlayerNumber(nViewCopy))->targetPos[1];
         vPoint[2] = (fAlong * fDirZ + gpGreenGrid->aCorner[nView][2]) - fAcross * fDirX;
         vPoint[3] = 1.0f;
         gpGreenGrid->apHeight[nView][n] =

@@ -517,7 +517,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `p = arr; p += n;` instead of `&arr[n]`** keeps the element address, not the index
   (Stream_Progress 98.8 -> 99.8, File_ReadAsyncEx 93.8 -> 99.6).
 - **[verified] Copy a real struct member, not a cast byte array:** the struct copy keeps the original's
-  load/store order (FE_MessageTable GM_vShowAwardReplay 86 -> 100 with `SaveProfile.aReplay` as `Replay[5]`).
+  load/store order (FE_MessageTable GM_vShowAwardReplay 86 -> 100 with `SaveProfile.aReplay` as `REPLAY_MOMENT_t[5]`).
 - **[verified] Indexing a struct's array through a `u8*`** (`&((u8*)p->data)[p->uPos]`, not
   `&p->data[p->uPos]`) adds the index to the struct pointer first and folds the array offset into the
   loads (Stream_ParseBufs exact).
@@ -828,8 +828,8 @@ The fixes that come up most often. Each points to its full entry below.
   `if (pBall->bHoled || pBall->nState == 2) return;`. Three early returns written as separate
   `if (...) return;` lines gave `beq end; beq end; blt end`. The original had
   `beq end; beq end; bge body; b end` - the last term of an or-chain gets the inverted branch
-  over an unconditional one. `if (a || b || c) return;` matched (`AI_ClubLonger`,
-  `AI_ClubShorter`).
+  over an unconditional one. `if (a || b || c) return;` matched (`EXPERT_ClubUp`,
+  `EXPERT_ClubDown`).
 - **[verified] A branch over a branch is a one-case `switch`.** `bne next; b exit` over an early
   return, `beq next; b end` in a chain of tests, or `beq L1; b L2; L1:` (instead of one
   `beq exit`) comes from structure the optimiser doesn't collapse:
@@ -1195,7 +1195,7 @@ Which lever first, by symptom (each has its entry below):
   neighbours, ties to the last in vreg order) and coalesced (phantom) neighbours.
 - **[verified] After a spill, a copy blocked from coalescing in pass 1 can coalesce in pass 2 and
   become a permanent extra neighbour**: Golfer AI_ChooseTarget, a separate local for the governing
-  attribute (`nA = Shot_GoverningAttribute(..); nSkill = Golfer_GetAttribute(p, nA, ..)`), 18 wrong
+  attribute (`nA = EXPERT_AccuracyType(..); nSkill = Golfer_GetAttribute(p, nA, ..)`), 18 wrong
   registers -> 9, 98.66 -> 99.56.
 - **[verified] Locals declared after a crowded variable leave the graph first and lower its
   remaining-neighbour count**: CameraScript_LagAimMarker's fMin had 33 (limit 31 for FPRs); the
@@ -1430,8 +1430,8 @@ Which lever first, by symptom (each has its entry below):
   hlaudmovie Mov_SendSoundBlock (a use of pBlock in one more branch gave it the 29th: exact).
 - **[verified] The frontend numbers its temps above every declared local**, so a local EA orders
   above a frontend temp cannot get there by declaration order; writing the expression at each use
-  (the frontend makes the temp) can. Swing SW_vImpact: pLaunchA/B locals -> `gPlayers[nPlayer].vLaunchA/B`
-  at each call, 6 -> 0.
+  (the frontend makes the temp) can. Swing SW_vImpact: pLaunchA/B locals ->
+  `gPlayers[nPlayer].clubDirection` and `.strokeDirection` at each call, 6 -> 0.
 - **[verified] Reassigning a variable elsewhere can bring back a copy the frontend folds to a
   constant**: LLTex RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
   EA's `mr r30,r31`, 98.99 -> 100.

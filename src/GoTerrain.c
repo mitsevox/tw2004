@@ -345,7 +345,7 @@ static void Ter_RenderView(void* pHoleData, int nView) {
             gTerRenderer.fXZDistanceToClosestBallSquared = fDist;
         }
     }
-    LLMath_Subtract3(gPlayers[ViewController_GetActivePlayerNumber(gTerRenderer.iCurrentViewContext)].vBall,
+    LLMath_Subtract3(gPlayers[ViewController_GetActivePlayerNumber(gTerRenderer.iCurrentViewContext)].Pos,
                 &Ter_GetTGD()->pin[Game_CurrentPinSet()].x, vToPin);
     vToPin[1] = 0.0f;
     gTerRenderer.fGolferDistanceToCup = Math_Sqrt(LLMath_LengthSquared3(vToPin));
@@ -596,7 +596,7 @@ static void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
             } else if ((Ter_GetMeshFlags(pLOD0, 3) & 4) || (Ter_GetMeshFlags(pLOD0, 3) & 0x10)
                        || (Ter_GetMeshFlags(pLOD0, 3) & 0x20)) {
                 pBall = gPlayers[ViewController_GetActivePlayerNumber(
-                        gTerRenderer.iCurrentViewContext)].vBall;
+                        gTerRenderer.iCurrentViewContext)].Pos;
                 pPin = &Ter_GetTGD()->pin[Game_CurrentPinSet()].x;
                 LLMath_Subtract3(pBounds, pBall, v28);
                 v28[1] = 0.0f;

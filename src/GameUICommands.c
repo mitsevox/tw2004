@@ -684,19 +684,19 @@ static void GM_vPostShotUIStart(MsgArg* pArgs, MsgArg* pResult) {
     GUI_PostShotUIStart(pArgs[0].i);
 }
 
-// Message 13: player pArgs[0]'s club (Player.nClub).
+// Message 13: player pArgs[0]'s club (Player.club).
 static void GM_vGetPlayerClubIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nClub;
+    pResult->i = gPlayers[pArgs[0].i].club;
 }
 
-// Message 14: player pArgs[0]'s kind of shot (Player.nShotKind).
+// Message 14: player pArgs[0]'s kind of shot (Player.type).
 static void GM_vGetPlayerShotTypeIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nShotKind;
+    pResult->i = gPlayers[pArgs[0].i].type;
 }
 
-// Message 15: player pArgs[0]'s stance: Player.nTrajectory (0 low, 1 normal, 2 high).
+// Message 15: player pArgs[0]'s stance (Player.stance).
 static void GM_vGetPlayerStanceIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nTrajectory;
+    pResult->i = gPlayers[pArgs[0].i].stance;
 }
 
 // Message 16: player pArgs[0]'s distance to the pin (GM_GetGolferDistanceToPin), as a float.
@@ -705,9 +705,9 @@ static void GM_vGetPlayerTargetDistance(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 17: how far player pArgs[0] can hit club pArgs[2] for kind of shot pArgs[1]
-// (AI_MaxDistance), as a float.
+// (EXPERT_PlrClubDistance), as a float.
 static void GM_vGetClubDistance(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = AI_MaxDistance(pArgs[0].i, pArgs[1].i, pArgs[2].i);
+    pResult->f = EXPERT_PlrClubDistance(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
 // Message 18: the lie of player pArgs[0]'s ball (ball.nLie), or 99 when the ball is on surface 151.
@@ -733,7 +733,7 @@ static f32 GameUICommands_StrippedFn(f32 x) {
 // Message 20: the wind's direction against player pArgs[0]'s aim, as a float 0..8 (eighths of a
 // turn).
 static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
-    f32 fAim = gPlayers[pArgs[0].i].fAim;
+    f32 fAim = gPlayers[pArgs[0].i].direction;
     f32 vWind[3];
     f32 fAngle;
 
@@ -809,7 +809,7 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     u8 bNotReactionAnim;        // he is in none of message 27's reaction animations
     u8 bAnimAlmostDone;         // his animation has less than the camera tuning's fFadeTime left
 
-    if (pArgs[0].i >= 5) {
+    if (pArgs[0].i >= NUM_PLAYER_SLOTS) {
         pResult->i = 1;
         return;
     }
@@ -970,7 +970,7 @@ static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetLiePercentage(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 100.0f *
                  (0.01f * (gPlayers[pArgs[0].i].ball.fLieModifier *
-                           (s8)Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL)) +
+                           Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL)) +
                   gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV);
 }
 
@@ -1012,7 +1012,7 @@ static void GM_vGetCurrentSkinNum(MsgArg* pArgs, MsgArg* pResult) {
 // (impactV_Modifier) times (100 - RECOVERY).
 static void GM_vGetLieModifier(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV_Modifier *
-                 (100.0f - (s8)Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
+                 (100.0f - Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
 }
 
 // Message 41: player pArgs[0]'s score, as the mode counts it: in Stableford (18)
@@ -1407,14 +1407,14 @@ static void GM_vConcede_Hole(MsgArg* pArgs, MsgArg* pResult) {
 
 // The UI reports the caddie tip window (command 74): pArgs[0] 1 closed (GUI_CaddieTipWindowClosed:
 // the HUD comes back on the next check); anything else open: the player up's HUD and target info
-// are hidden (fn_80062C80, message 0x1E with 0) and the swing is held (GUI_CaddieTipWindowIsOpen).
+// are hidden and the swing is held (GUI_CaddieTipWindowIsOpen).
 static void GM_vReportCaddieTipWindow(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 1) {
         GUI_CaddieTipWindowClosed();
         return;
     }
     GUI_ToggleUI(gCurrentPlayer, 0);
-    fn_80062C80(gPlayers[gCurrentPlayer].nUISlot, 0);
+    GUI_ToggleTargetInfo(gPlayers[gCurrentPlayer].nUISlot, 0);
     GUI_CaddieTipWindowIsOpen();
 }
 
@@ -1509,7 +1509,7 @@ static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
     pos.nSlot = pArgs[1].i;
     pos.nIndex = pArgs[2].i;
     nPlayer = gCurrentPlayer;
-    if (nPlayer < 5) {
+    if (nPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[nPlayer].swing.bCanSpin = 0;
     }
     pResult->i = MC_SaveReplay(&pos);
@@ -1519,7 +1519,7 @@ static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
 // pArgs[1] (command 87; fn_800A0610's result). The spin input of the player up is switched off
 // first (swing.bCanSpin).
 static void GM_vIG_ReplaceReplay(MsgArg* pArgs, MsgArg* pResult) {
-    if (gCurrentPlayer < 5) {
+    if (gCurrentPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[gCurrentPlayer].swing.bCanSpin = 0;
     }
     pResult->i = fn_800A0610(pArgs[0].i, pArgs[1].i, pArgs[2].i);
@@ -1796,7 +1796,7 @@ static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Whether the session runs the demo set-up (gSession.uFlags 0x4000) (command 171).
+// Whether the session runs the demo set-up (SESSION_DEMO_SETUP; command 171).
 static void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 1;
@@ -2252,8 +2252,8 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 
 // The name of the round's course into pArgs[1] (command 144): a custom round's saved name, "Random
 // 18", "Dream 18" or a regional round's region, else the course's name, with "Sherwood CC" for
-// course 7 (the skills course) and for hole indexes 15 and up. With the demo set-up
-// (gSession.uFlags 0x4000) a custom round shows the course's name instead.
+// course 7 (the skills course) and for hole indexes 15 and up. In the demo set-up
+// (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
         if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {

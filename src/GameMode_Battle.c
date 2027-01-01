@@ -11,11 +11,13 @@
 #define REQUIRED_CLUBS ((1 << CLUB_5IRON_e) | (1 << CLUB_SANDWEDGE_e) | (1 << CLUB_PUTTER_e))
 
 // Each player's bag at the round's start, and how many clubs it held.
-u32 gBattleStartBagMask[5];
-s32 gBattleStartClubCount[5];
+u32 gBattleStartBagMask[NUM_PLAYER_SLOTS];
+s32 gBattleStartClubCount[NUM_PLAYER_SLOTS];
 
 // The club each player lost after the last hole (CLUB_MAX_e: none).
-s32 gBattleClubLostThisHole[5] = {CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e};
+s32 gBattleClubLostThisHole[NUM_PLAYER_SLOTS] = {
+    CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e, CLUB_MAX_e
+};
 
 s32 gBattleHoleWinner = PLAYER_NONE;    // the last hole's winner; PLAYER_NONE when it was halved
 u8  gbBattleShowClubAddRemove;  // the last hole's winner gets to pick a club
@@ -94,7 +96,7 @@ static void GameModeBattle_EndHole(void) {
     if (GameModeBattle_GameFinished(1)) {
         gbBattleShowClubAddRemove = 0;
     }
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gBattleClubLostThisHole[i] = CLUB_MAX_e;
     }
 }

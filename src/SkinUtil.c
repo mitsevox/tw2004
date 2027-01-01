@@ -59,7 +59,7 @@ void SKN_ApplyPoseMorphWeights(Skin* pSkin, SkelPose* pPose) {
         pBlock = &((SkelPose1*)pPose)->aBlocks[0];
         for (i = SKELPOSE_FIRST_SKIN_MORPH; i < SKELPOSE_NUM_MORPHS; i++) {
             if (BitArray_TestBit(pBlock->aBits, i)) {
-                SkinMorph_SetTargetWeight(pSkin, i - SKELPOSE_FIRST_SKIN_MORPH, pBlock->afMorphWeights[i]);
+                SkinMorph_SetTargetWeight(pSkin, i - SKELPOSE_FIRST_SKIN_MORPH, pBlock->aMorphWeights[i]);
             }
         }
         BitArray_ClearArray(pBlock->aBits, SKELPOSE_NUM_MORPHS);

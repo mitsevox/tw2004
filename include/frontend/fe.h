@@ -29,10 +29,10 @@ LAYOUT_ASSERT(FEMovie, 0x108);
 
 // The front end's state (gFEState, 0x660 bytes).
 typedef struct FEState {
-    u8  aLoaded[5];             // 0x000  per player slot: a profile is loaded (its name is shown)
-    u8  aCPU[5];                // 0x005  per player slot: a CPU player (FE_vExitUI gives it
+    u8  aLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
+    u8  aCPU[NUM_PLAYER_SLOTS]; // 0x005  per player slot: a CPU player (FE_vExitUI gives it
                                 //        CONTROLLER_CPU and no profile)
-    s8  aBackup[5];             // 0x00A  per player slot: its row in pProfileBackups (-1: none)
+    s8  aBackup[NUM_PLAYER_SLOTS]; // 0x00A  per player slot: its row in pProfileBackups (-1: none)
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by
                                 //        FE_vOpenONCE and front-end message 150
@@ -566,7 +566,7 @@ void FE_PlayPGATourMovie(void);
 void FE_PlayRTEMovie(void);
 void FE_PlayLadderMovie(void);
 void FE_PlayIntroMovies(void);
-void FE_PlayTrophyBallHighlight(Replay* pReplay);
+void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay);
 void FE_vInitModule(void);
 void FE_vCloseModule(void);
 void FE_CrAP_EquipDefaults(void);
