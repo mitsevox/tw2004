@@ -106,7 +106,7 @@ static void FE_RotateCrAPModel(f32 fTurn);
 static void FE_lite_vStreamCallback(TStreamData* pObject);
 static u8   FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer);
 static void FE_vLoadNextCrAPAnim(u8 bNoBlend);
-static Clip* FE_CrapGetIdleAnim(void);
+static TSkeletonAnimation* FE_CrapGetIdleAnim(void);
 static void FE_ZoomCrAPModel(u8 bZoom);
 static void FE_CRAPSetHandednessForScreen(u8 bLefty);
 static void FE_OpenGolferStream(void);
@@ -1075,7 +1075,7 @@ static void FE_RenderGolfer(u8 bFull) {
 // state and starts his idle animation (FE_vLoadNextCrAPAnim). The display then fades in from 0
 // (fAlpha).
 static void FE_SetupCharState(void) {
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
     int i;
 
     gpCrAPState->pShown->nSetupKind = gpCrAPState->nScreenKind;
@@ -1388,7 +1388,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 // is played right-handed.
 static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
     View* pView;
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     if (gpCrAPState->pShown == NULL || gpCrAPState->pShown->pChar == NULL) return;
@@ -1447,7 +1447,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
 
 // The shown golfer's idle clip for the CrAP camera kind (nCamIdleState): clip 11 for kind 1, 7 for
 // kind 2, else 1 (Char_SetClip).
-static Clip* FE_CrapGetIdleAnim(void) {
+static TSkeletonAnimation* FE_CrapGetIdleAnim(void) {
     if (gpCrAPState->nCamIdleState == 1) {
         return Char_SetClip(gpCrAPState->pShown->pChar, 11, 0, NULL);
     }
@@ -1551,7 +1551,7 @@ void FE_SetOffscreenBufferRender(u8 bOn) {
 // (FE_QueueCrAPAnim, FE_SetDelayTextureSwap), unless a queued animation is still waiting to start,
 // whose name it then takes; the queued camera shot is dropped either way.
 void FE_SetCrAPCameraIdleState(int nState) {
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     if (nState != gpCrAPState->nCamIdleState) {
         pClip = FE_CrapGetIdleAnim();
@@ -1596,7 +1596,7 @@ int FE_IsGolferReady(void) {
 u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
     char szName[0x20];
     View* pView;
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     if (!FE_CrAP_GetTriggerAnims()) {
@@ -1786,7 +1786,7 @@ int FE_GetCrapRenderState(void) {
 // its start; the golfer keeps his club (nClub, FE_SetCrapClub). FE_CrAP_TurnOnAsset uses it when a
 // club asset goes on while the clubs are shown.
 void FE_RestartClubIdleAnim(void) {
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
     pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, 0, NULL);

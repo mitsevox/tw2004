@@ -51,7 +51,7 @@ void SKN_InitDefaultPose(Skin* pSkin, CharModel* pSkeleton, int skelOffset, int 
 // Hands the skin the morph weights set in the first block of a format 1 pose buffer: each set morph
 // from SKELPOSE_FIRST_SKIN_MORPH on becomes the weight of the skin's morph target it drives. Then
 // clears all the block's bits. Nothing without a skin.
-void SKN_ApplyPoseMorphWeights(Skin* pSkin, SkelPose* pPose) {
+void SKN_ApplyPoseMorphWeights(Skin* pSkin, TSkeletonState* pPose) {
     SkelPoseBlock* pBlock;
     int i;
 

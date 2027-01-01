@@ -998,7 +998,7 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
 // left/right partner (aBone2, whose aRotBits bit is set), the root's (1) and a club bone
 // hanging from the root turned half a turn in pitch; the root's, GBall1's and the club's positions
 // have z negated (the club's x instead when it has a parent).
-void SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform) {
+void SKEL_UpdateState(CharModel* pModel, TSkeletonState* pPose, u8 bTransform) {
     u32 aRot[4];
     u32 aPos[4];
     u32 aAll[4];
@@ -1061,7 +1061,8 @@ void SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform) {
 // where both carry the bone's rotation (their aRotBlendBits), a position where both carry its
 // position (aPosBlendBits); pOut's aRotBits and aPosBits say which bones got a
 // rotation and a position. The animation blender's two-child blend.
-void SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose* pOut, f32 fT) {
+void SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonState* pB, TSkeletonState* pOut,
+                     f32 fT) {
     u32 aCur[4];
     u32 aPos[4];
     u32 aRot[4];
@@ -1218,7 +1219,7 @@ void SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 fDelta)
 // qRightShoulderRest and qLeftShoulderRest, for SKEL_TransformBones, when the model has that bone.
 // Both look bone 0x22 up (the left one, lshlddef, is 0x35), as SKEL_TransformBones sets 0x22 from
 // both.
-void SKEL_InitHalfJoints(CharModel* pModel, SkelPose* pPose) {
+void SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose) {
     int nFirst = CharModel_GetBoneIndex(pModel, 0x22);
     int nSecond = CharModel_GetBoneIndex(pModel, 0x22);
 

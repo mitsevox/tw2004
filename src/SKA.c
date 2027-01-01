@@ -3,7 +3,7 @@
 
 #include "character.h"
 
-void SKA_Free(Clip* pSKA) {
+void SKA_Free(TSkeletonAnimation* pSKA) {
     if (pSKA->pMemory != NULL) {
         Circular_MemFreeFunc(pSKA->pMemory);
     }

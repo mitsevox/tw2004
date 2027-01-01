@@ -38,7 +38,7 @@ see [Game modes](#game-modes).
 | `Go` | EA's prefix on the golf engine's files (`GoEntry`, `gomainloop`'s `GO_vInitIG`, `GoTerrain`, `GoCamera`...; TW06 keeps them under `golf/`). The meaning of the letters is *(unverified)* |
 | `GoShaderObject*` | the "shader objects": course geometry drawn by type through a table of hooks (`gSDShaderObjectInterfaces`, engine.h), one row per type (prelit/UV-animated, particles, glows, rain, grass...) |
 | `hws` | EA's prefix on the skin-description files (`hwsBurn`, `hwsRender_Gc`...); meaning *(unverified)* |
-| `ska` / `SKA` | the skeletal animation code (`skalib.c`, `ska_shared.c`, `SKABlendNode`) |
+| `ska` / `SKA` | the skeletal animation code (`skalib.c`, `ska_shared.c`, `TSKABlendData`) |
 | CrAP | Create-A-Player, the golfer editor (`FE_CrAP*`, `fe_craputils.c`) |
 | SitDev | the situation scripts: commentary, sounds and music triggered by what happens in a shot (`SitDev*.c`) |
 | UIS / UI Studio | EA Tiburon's IStudio menu library (`UIS*.c`, `UIStudio.c`) |
@@ -281,7 +281,7 @@ choice, and the golfer's streamed textures and clothes.
 | Skeleton.c | EA | the skeleton: IK chains and weights, per-bone factors |
 | Skin.c | EA | a skinned model: bone matrices, morph weights, drawing |
 | SkinUtil.c | ours | a skin's rest pose and default world-to-bone matrices, the body skin's morph weights from the animation, freeing a skin; the screen copy's globals *(which file holds them is unverified)* |
-| animblender.c | T6 *(name unproven)* | blend trees (`SKABlendNode`) and the animation player (`TSKATime`) |
+| animblender.c | T6 *(name unproven)* | blend trees (`TSKABlendData`) and the animation player (`TSKATime`) |
 | CharAnim.c | ours (TW06: `char_state.c`) | the golfer's animation state: clip-group blends, idle and emotion updates, queued state changes |
 | char_skin.c | T03 | in a single view, which golfer's body skin has its render data; six empty hooks *(where the file starts is unverified)* |
 | AnimStream.c | EA | clip streaming for groups 1 and 5 (turned off in every case); base-40 name codes |

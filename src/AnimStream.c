@@ -24,7 +24,7 @@ static void AnimStream_ReadSharedClips(int nSlot);
 static void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOffset);
 static void AnimStream_GetFilePath(u8 bGlobal, int bFemale, int nPlayer, char* szPath);
 static int AnimStream_FindSlotPlayer(int nId);
-static u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip);
+static u8 AnimStream_CanReplaceClip(int nPlayer, TSkeletonAnimation* pClip);
 
 char gAnimStreamRoot[8] = "";          // the folder the stream files' paths start from (empty)
 
@@ -911,7 +911,7 @@ static int AnimStream_FindSlotPlayer(int nId) {
 
 // Whether a streamed clip may be replaced: always for players other than the one whose turn it
 // is; for that player, only while the golfer is not playing it.
-static u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip) {
+static u8 AnimStream_CanReplaceClip(int nPlayer, TSkeletonAnimation* pClip) {
     if (gCurrentPlayer != nPlayer) return 1;
     if (SKABlender_HasClip(&gPlayers[nPlayer].pChar->blend, pClip)) return 0;
     if (SKABlender_HasMtaLib(&gPlayers[nPlayer].pChar->morphBlend, pClip->pMtaLib)) return 0;

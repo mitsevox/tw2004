@@ -364,7 +364,7 @@ LAYOUT_ASSERT(SkinMorphWork, 0x1023C);
 // A skin (Skin.c): a character's body or one of its attachments.
 typedef struct Skin {
     SkinModel* pModel;          // 0x0000
-    SkelPose pose;              // 0x0004  (Character_SetPreferedPos hands it to SKEL_UpdateState)
+    TSkeletonState pose;              // 0x0004  (Character_SetPreferedPos hands it to SKEL_UpdateState)
     u8   bFootPoints;           // 0x1044  set once Character_SetSkin has filled aFootPoints
     u8   unk1045[3];
     f32  aFootPoints[4][4];     // 0x1048  the four foot test points (Character.aTestPoints 0-3: right
@@ -713,7 +713,7 @@ extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet make
 
 // ---- a skin's default pose, its pose's morph weights, freeing it (SkinUtil.c) ----
 void  SKN_InitDefaultPose(Skin* pSkin, CharModel* pSkeleton, int skelOffset, int skelOffsetStart);
-void  SKN_ApplyPoseMorphWeights(Skin* pSkin, SkelPose* pPose);
+void  SKN_ApplyPoseMorphWeights(Skin* pSkin, TSkeletonState* pPose);
 void  SKN_Free(Skin* pSKN);
 void  SKN_FreeDescChannelData(SkinDesc* pDesc);
 
@@ -775,7 +775,7 @@ s32   SkinPart_FindSetVariantByName(Skin* pSkin, int nSet, const char* pName);
 s32   SkinPart_FindSetOption(Skin* pSkin, int nSet, int nVariant, u64 uId);
 void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
                                                     CharModel* pModel, Skin* pSkin, int numSliders,
-                                                    s8* sliderValues, struct SKABlendNode* pNode);
+                                                    s8* sliderValues, struct TSKABlendData* pNode);
 void  CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs);
 CharSlider_SliderDefinitions_t* CharSlider_CreateDefinitionsFromMem(u8** pData);
 void  SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget);

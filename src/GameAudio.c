@@ -978,7 +978,7 @@ void Gaud_UpdtSwing(u8 nPlayer) {
 void Gaud_SwingBallHit(u8 nPlayer) {
     Player* pPlayer;
     GameAudioView* pView;
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
     u64 uName;
     int nKind;
     int nMode;

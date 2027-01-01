@@ -1,32 +1,33 @@
-// AnimBlender.c: blends a character's animations. A character has two blend trees (SKABlendNode):
-// the skeleton's, whose channels play skeletal clips (Clip; format 0 pose buffers, SkelPose), and
-// the morphs', whose channels play morph libraries (MtaLib, mtalib.c; format 1 buffers, SkelPose1).
-// A blender (nType 1) mixes its two children with a blend callback (SKABlender_BlendLinear) and a
-// channel (nType 0, SKASourceNode) plays one clip over a time window; nodes and pose buffers come
-// from five pools. The animation player's functions (TSKATime) follow: SKATime_Update moves its
-// time through the tree's window, at which SKABlender_Update then poses the tree.
+// AnimBlender.c: blends a character's animations. A character has two blend trees (TSKABlendData):
+// the skeleton's, whose channels play skeletal clips (TSkeletonAnimation; format 0 pose buffers,
+// TSkeletonState), and the morphs', whose channels play morph libraries (MtaLib, mtalib.c; format 1
+// buffers, SkelPose1). A blender (nType 1) mixes its two children with a blend callback
+// (SKABlender_BlendLinear) and a channel (nType 0, TSKAChannel) plays one clip over a time window;
+// nodes and pose buffers come from five pools. The animation player's functions (TSKATime) follow:
+// SKATime_Update moves its time through the tree's window, at which SKABlender_Update then poses
+// the tree.
 
 #include "character.h"
 #include "charstate.h"
 #include "golfer.h"
 
-static int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
-static int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
-static f32  SKABlender_GetStartTime(SKABlendNode* pNode);
+static int  SKABlender_FindOldestChannel(TSKABlendData* pNode, TSKABlendData*** pppOldest);
+static int  SKABlender_GetCurrentChannel(TSKABlendData* pNode, f32 fTime);
+static f32  SKABlender_GetStartTime(TSKABlendData* pNode);
 static f32  SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd);
-static int  SKABlender_NumSKAsInBlender(SKABlendNode* pNode);
+static int  SKABlender_NumSKAsInBlender(TSKABlendData* pNode);
 static f32  SKATime_CalcStep(TSKATime* pPlayer, f32 fT);
 
 // The pools (AnimBlender_InitModule).
-MemPoolPtr gSKAChannelPool;      // channels (nType 0, SKASourceNode, 0x34 bytes)
-MemPoolPtr gSKABlenderPool;      // blenders (nType 1, SKABlendNode, 0x2C bytes)
+MemPoolPtr gSKAChannelPool;      // channels (nType 0, TSKAChannel, 0x34 bytes)
+MemPoolPtr gSKABlenderPool;      // blenders (nType 1, TSKABlendData, 0x2C bytes)
 MemPoolPtr gSKABlendDataPool;    // other node types (0x20 bytes: the fields before the union)
-MemPoolPtr gSkelPosePool;        // format 0 pose buffers (SkelPose)
-MemPoolPtr gMorphPosePool;       // format 1 pose buffers (SkelPose1: morph weights and a SkelPose)
+MemPoolPtr gSkelPosePool;        // format 0 pose buffers (TSkeletonState)
+MemPoolPtr gMorphPosePool;       // format 1 pose buffers (SkelPose1: morph weights and a TSkeletonState)
 
 // Creates the blend tree's pools, nNumEntries of each (10 in the front end, game types 10 and 3,
 // else 50): nodes by type (channels 0x34 bytes, blenders 0x2C, other nodes 0x20), then pose buffers
-// of format 0 (SkelPose) and format 1 (SkelPose1).
+// of format 0 (TSkeletonState) and format 1 (SkelPose1).
 void AnimBlender_InitModule(void) {
     int nNumEntries;
 
@@ -38,7 +39,7 @@ void AnimBlender_InitModule(void) {
     gSKAChannelPool = CreateMemPool(nNumEntries, 0x34, MEMTYPE_LOW, 16);
     gSKABlenderPool = CreateMemPool(nNumEntries, 0x2C, MEMTYPE_LOW, 16);
     gSKABlendDataPool = CreateMemPool(nNumEntries, 0x20, MEMTYPE_LOW, 16);
-    gSkelPosePool = CreateMemPool(nNumEntries, sizeof(SkelPose), MEMTYPE_LOW, 16);
+    gSkelPosePool = CreateMemPool(nNumEntries, sizeof(TSkeletonState), MEMTYPE_LOW, 16);
     gMorphPosePool = CreateMemPool(nNumEntries, 0x114C, MEMTYPE_LOW, 16);
 }
 
@@ -71,9 +72,9 @@ void AnimBlender_CloseModule(void) {
 // NULL (bPooled then 1), no times, half weight, bFreeASAP (free it as soon as it has ended) from
 // bFreeASAP, and a fresh pose buffer of nFormat from its pool (no bones set; format 1's morph
 // blocks all marked, their weights 0). Gives up quietly when a pool is empty.
-void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn pfnBlend,
+void SKABlendData_Init(TSKABlendData** ppNode, int nType, int nFormat, SKABlendFn pfnBlend,
                        int bFreeASAP) {
-    SKABlendNode* pNode;
+    TSKABlendData* pNode;
     s32 i;
     s32 j;
 
@@ -124,7 +125,7 @@ void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn
     pNode = *ppNode;
     if (pNode->nType == 0) {
         pNode->u.src.pSrc = NULL;
-        ((SKASourceNode*)pNode)->nUnread = 0;
+        ((TSKAChannel*)pNode)->nUnread = 0;
         pNode->u.src.fFrom = pNode->u.src.fTo = 0.0f;
     } else if (pNode->nType == 1) {
         pNode->u.blend.pfnBlend = pfnBlend;
@@ -136,7 +137,7 @@ void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn
 // Give the tree at *ppNode back: each node's pose buffer to its pool, then its children (or, with
 // bFreeSources, a source node's clip), then the node itself if it came from a pool (*ppNode is
 // then NULL).
-void SKABlendData_Shutdown(SKABlendNode** ppNode, u8 bFreeSources) {
+void SKABlendData_Shutdown(TSKABlendData** ppNode, u8 bFreeSources) {
     int i;
 
     if (ppNode == NULL) return;
@@ -189,14 +190,14 @@ void SKABlendData_Shutdown(SKABlendNode** ppNode, u8 bFreeSources) {
 // keeps *ppNode from being so too); with both slots taken, *ppNode's contents move into a new
 // pooled blender (bFreeASAP) and that and pNew become *ppNode's two children. *ppNode's times then
 // cover its children's.
-void SKABlender_AddBlenderData(Character* pChar, SKABlendNode* pNew, SKABlendNode** ppNode,
+void SKABlender_AddBlenderData(Character* pChar, TSKABlendData* pNew, TSKABlendData** ppNode,
                                f32* pInfo, SKABlendFn pfnBlend, int bFreeASAP) {
     s32 i = 0;
     u8 bFree = 0;
-    SKABlendNode* pNewBlend = NULL;
+    TSKABlendData* pNewBlend = NULL;
     s32 j;
     f32 aInfo[6];
-    SkelPose* pPose;
+    TSkeletonState* pPose;
 
     if (ppNode == NULL) return;
     if (*ppNode != NULL) {
@@ -240,12 +241,12 @@ void SKABlender_AddBlenderData(Character* pChar, SKABlendNode* pNew, SKABlendNod
         } else {
             SKABlendData_Init(&pNewBlend, 1, (*ppNode)->nFormat, pfnBlend, bFreeASAP);
             if ((*ppNode)->nFormat == 0) {
-                memcpy(pNewBlend->pPose, (*ppNode)->pPose, sizeof(SkelPose));
+                memcpy(pNewBlend->pPose, (*ppNode)->pPose, sizeof(TSkeletonState));
             } else {
                 memcpy(pNewBlend->pPose, (*ppNode)->pPose, sizeof(SkelPose1));
             }
             pPose = pNewBlend->pPose;
-            memcpy(pNewBlend, *ppNode, sizeof(SKABlendNode));
+            memcpy(pNewBlend, *ppNode, sizeof(TSKABlendData));
             pNewBlend->bPooled = 1;
             pNewBlend->pPose = pPose;
             (*ppNode)->u.blend.apChild[0] = NULL;
@@ -258,7 +259,7 @@ void SKABlender_AddBlenderData(Character* pChar, SKABlendNode* pNew, SKABlendNod
         }
     } else {
         // no caller passes an empty slot
-        SKABlendData_Init((SKABlendNode**)&ppNode, 1, (*ppNode)->nFormat, pfnBlend, bFreeASAP);
+        SKABlendData_Init((TSKABlendData**)&ppNode, 1, (*ppNode)->nFormat, pfnBlend, bFreeASAP);
         (*ppNode)->u.blend.apChild[0] = pNew;
     }
     (*ppNode)->fStart = SKABlender_GetStartTime(*ppNode);
@@ -268,10 +269,10 @@ void SKABlender_AddBlenderData(Character* pChar, SKABlendNode* pNew, SKABlendNod
 // Returns how many channels (clips) the tree under pNode plays, as SKABlender_NumSKAsInBlender
 // does, and points *pppOldest at the child slot of the one that ends first (left alone when it
 // already points at one that ends earlier).
-static int SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest) {
+static int SKABlender_FindOldestChannel(TSKABlendData* pNode, TSKABlendData*** pppOldest) {
     int i = 0;
     int nSources = 0;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
 
     if (pNode == NULL) return 0;
     do {
@@ -293,12 +294,12 @@ static int SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** ppp
     return nSources;
 }
 
-// Makes pNew a channel that plays all of pClip (a Clip for format 0, an MtaLib for format 1) from
-// time 0, at weight fWeight. When the tree at pNode already plays gMaxBlendClips clips, it is given
-// back first and pNode set up again as a blender of its format (SKABlender_BlendLinear, weight 0.5,
-// freed as soon as it has ended).
-void SKAChannel_SetChannel(SKABlendNode* pNode, SKABlendNode* pNew, void* pClip, f32 fWeight) {
-    SKABlendNode** ppOldest = NULL;
+// Makes pNew a channel that plays all of pClip (a TSkeletonAnimation for format 0, an MtaLib for
+// format 1) from time 0, at weight fWeight. When the tree at pNode already plays gMaxBlendClips
+// clips, it is given back first and pNode set up again as a blender of its format
+// (SKABlender_BlendLinear, weight 0.5, freed as soon as it has ended).
+void SKAChannel_SetChannel(TSKABlendData* pNode, TSKABlendData* pNew, void* pClip, f32 fWeight) {
+    TSKABlendData** ppOldest = NULL;
 
     if (pNew == NULL) return;
     if (SKABlender_FindOldestChannel(pNode, &ppOldest) >= gMaxBlendClips) {
@@ -308,11 +309,11 @@ void SKAChannel_SetChannel(SKABlendNode* pNode, SKABlendNode* pNew, void* pClip,
     }
     pNew->nType = 0;
     pNew->u.src.pSrc = pClip;
-    ((SKASourceNode*)pNew)->fUnreadClipTime = 0.0f;
+    ((TSKAChannel*)pNew)->fUnreadClipTime = 0.0f;
     pNew->u.src.fFrom = 0.0f;
     pNew->fStart = 0.0f;
     if (pNew->nFormat == 0) {
-        pNew->fEnd = pNew->u.src.fTo = ((Clip*)pClip)->fDuration;
+        pNew->fEnd = pNew->u.src.fTo = ((TSkeletonAnimation*)pClip)->fDuration;
     } else if (pNew->nFormat == 1) {
         pNew->fEnd = pNew->u.src.fTo = ((MtaLib*)pClip)->fDuration;
     }
@@ -321,7 +322,7 @@ void SKAChannel_SetChannel(SKABlendNode* pNode, SKABlendNode* pNew, void* pClip,
 
 // Makes pNode a blender that mixes its children with pfnBlend, at weight fWeight in its parent's
 // blend, and takes its times from its children.
-void SKABlender_SetBlender(SKABlendNode* pNode, SKABlendFn pfnBlend, f32 fWeight) {
+void SKABlender_SetBlender(TSKABlendData* pNode, SKABlendFn pfnBlend, f32 fWeight) {
     if (pNode != NULL) {
         pNode->nType = 1;
         pNode->fWeight = fWeight;
@@ -339,17 +340,17 @@ void SKABlender_SetBlender(SKABlendNode* pNode, SKABlendFn pfnBlend, f32 fWeight
 // two format 0 channels, when only the earlier one's clip holds the club in the hand (clip flag
 // 0x10, Character_UpdateClubAttachment), its grip bone takes the grip held from the root
 // (qGripFromRoot, vGripFromRoot), so the club does not jump.
-void SKABlender_Update(Character* pChar, SKABlendNode* pNode, CharModel* pModel, f32 fTime) {
+void SKABlender_Update(Character* pChar, TSKABlendData* pNode, CharModel* pModel, f32 fTime) {
     int nChannel;
     s32 i;
-    SKABlendNode* pA;
-    SKABlendNode* pB;
-    SKABlendNode* pFirst;
-    Clip* pClipFirst;
-    Clip* pClipOther;
-    Clip* pSwap;
-    SkelPose* pPose;
-    SKABlendNode* pChild;
+    TSKABlendData* pA;
+    TSKABlendData* pB;
+    TSKABlendData* pFirst;
+    TSkeletonAnimation* pClipFirst;
+    TSkeletonAnimation* pClipOther;
+    TSkeletonAnimation* pSwap;
+    TSkeletonState* pPose;
+    TSKABlendData* pChild;
     int bInside;
     f32 fClip;
 
@@ -404,7 +405,7 @@ void SKABlender_Update(Character* pChar, SKABlendNode* pNode, CharModel* pModel,
                 } else if (fClip < pChild->u.src.fFrom) {
                     fClip = pChild->u.src.fFrom;
                 }
-                ((SKASourceNode*)pChild)->fUnreadClipTime = fClip;
+                ((TSKAChannel*)pChild)->fUnreadClipTime = fClip;
                 if (pChild->nFormat == 0) {
                     if (bInside) {
                         SKA_Update(pChar, pChild->u.src.pSrc, pChild->pPose, 0, fClip);
@@ -419,8 +420,8 @@ void SKABlender_Update(Character* pChar, SKABlendNode* pNode, CharModel* pModel,
 }
 
 // Which of pNode's children play at fTime: -1 neither, 0 or 1 that one, 2 both.
-static int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
-    SKABlendNode* pChild;
+static int SKABlender_GetCurrentChannel(TSKABlendData* pNode, f32 fTime) {
+    TSKABlendData* pChild;
     int i = 0;
     int nChannel = -1;
 
@@ -441,10 +442,10 @@ static int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
 }
 
 // The earliest start of pNode's children (0 without children).
-static f32 SKABlender_GetStartTime(SKABlendNode* pNode) {
+static f32 SKABlender_GetStartTime(TSKABlendData* pNode) {
     f32 fStart = 1073741824.0f;
     int bFound = 0;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
     int i;
 
     if (pNode != NULL) {
@@ -463,9 +464,9 @@ static f32 SKABlender_GetStartTime(SKABlendNode* pNode) {
 }
 
 // The latest end of pNode's children (0 without children).
-f32 SKABlender_GetEndTime(SKABlendNode* pNode) {
+f32 SKABlender_GetEndTime(TSKABlendData* pNode) {
     f32 fEnd = 0.0f;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
     int i;
 
     if (pNode == NULL) return fEnd;
@@ -482,7 +483,7 @@ f32 SKABlender_GetEndTime(SKABlendNode* pNode) {
 // and pB, from the later start to the earlier end: from 0 to 1 when pA starts later (it fades in),
 // from 1 to 0 when pB does. With bOut, across the gap from the earlier end to the later start
 // instead. When one node lies inside the other, the weight w is folded to abs(2w - 1).
-static f32 SKABlender_CalcBlendWeight(SKABlendNode* pA, SKABlendNode* pB, u8 bOut, f32 fTime) {
+static f32 SKABlender_CalcBlendWeight(TSKABlendData* pA, TSKABlendData* pB, u8 bOut, f32 fTime) {
     f32 fStart;
     f32 fEnd;
     int nLater;
@@ -532,7 +533,7 @@ static f32 SKABlender_CalcBlendWeight(SKABlendNode* pA, SKABlendNode* pB, u8 bOu
 // between them) and fTime is inside their span, their weights come from
 // SKABlender_CalcBlendWeight and the poses are blended by format; while only one plays, its pose
 // is copied (a format 1 copy then has the child's three block masks cleared).
-void SKABlender_BlendLinear(SKABlendNode* pNode, CharModel* pModel, f32 fTime) {
+void SKABlender_BlendLinear(TSKABlendData* pNode, CharModel* pModel, f32 fTime) {
     int nChannel;
     u8 bBetween;
     f32 fWeight;
@@ -565,7 +566,7 @@ void SKABlender_BlendLinear(SKABlendNode* pNode, CharModel* pModel, f32 fTime) {
         }
     } else if (nChannel != -1) {
         if (pNode->u.blend.apChild[nChannel]->nFormat == 0) {
-            memcpy(pNode->pPose, pNode->u.blend.apChild[nChannel]->pPose, sizeof(SkelPose));
+            memcpy(pNode->pPose, pNode->u.blend.apChild[nChannel]->pPose, sizeof(TSkeletonState));
         } else if (pNode->u.blend.apChild[nChannel]->nFormat == 1) {
             memcpy(pNode->pPose, pNode->u.blend.apChild[nChannel]->pPose, sizeof(SkelPose1));
             for (i = 0; i < 3; i++) {
@@ -578,10 +579,10 @@ void SKABlender_BlendLinear(SKABlendNode* pNode, CharModel* pModel, f32 fTime) {
 
 // The time of SKA tag (timed event) uEvent in the first format 0 channel under pNode whose clip has
 // it, depth first (0 when none has, or its time is 0).
-f32 SKABlender_GetTagTime(SKABlendNode* pNode, u64 uEvent) {
+f32 SKABlender_GetTagTime(TSKABlendData* pNode, u64 uEvent) {
     f32 fTime = 0.0f;
     int i = 0;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
 
     if (pNode == NULL) return fTime;
     while (fTime == 0.0f && i < 2) {
@@ -628,7 +629,7 @@ void SKATime_Init(TSKATime* pPlayer) {
 // there with bit 2 set; going forward with bit 8 it rewinds to 0 and clears SKATIME_HELD and bits 2
 // and 8 instead); with bit 5 it turns round (SKATIME_BACKWARD flips, bit 2 set), else it wraps to
 // the other end and sets bit 12.
-void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
+void SKATime_Update(TSKATime* pPlayer, TSKABlendData* pNode, f32 fT) {
     f32 fStep;
     f32 fEnd;
     f32 fStart;
@@ -702,7 +703,7 @@ void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
 // wave (three cosines of the fIdleClock clock, advanced by fT) from 0 to 1, scaled by 0.05, or with
 // the putter by 0.3 (0.033 in clip group 9). SKATime_Update runs the player forward or backward
 // (uFlags bit 6) by the distance.
-void SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
+void SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, TSKABlendData* pNode, f32 fT) {
     f32 fSmoothRand;
     f32 fDelta;
 
@@ -763,10 +764,10 @@ static f32 SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd) {
 // (a channel's clip end fTo in proportion), those children are marked to be freed once they have
 // ended (bFreeASAP), and so is pNode. Otherwise the player's times go back to 0, the tree is given
 // back and pNode set up again as an empty blender of the same format and callback.
-void SKABlender_ClampT1(SKABlendNode* pNode, TSKATime* pPlayer, f32 fTime) {
+void SKABlender_ClampT1(TSKABlendData* pNode, TSKATime* pPlayer, f32 fTime) {
     s32 nFormat;
     SKABlendFn pfnBlend;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
 
     // fake match: the goto gives EA's layout, the start-over block between the two tests
     if (pPlayer->fTime < pNode->fStart) {
@@ -813,15 +814,15 @@ void SKABlender_ClampT1(SKABlendNode* pNode, TSKATime* pPlayer, f32 fTime) {
 }
 
 // 1 unless the tree under pNode plays exactly one clip (so also 1 for an empty tree).
-u8 SKABlender_IsNotSingleSKA(SKABlendNode* pNode) {
+u8 SKABlender_IsNotSingleSKA(TSKABlendData* pNode) {
     return SKABlender_NumSKAsInBlender(pNode) != 1;
 }
 
 // How many channels (clips) the tree under pNode plays.
-static int SKABlender_NumSKAsInBlender(SKABlendNode* pNode) {
+static int SKABlender_NumSKAsInBlender(TSKABlendData* pNode) {
     int i = 0;
     int nNumBlends = 0;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
 
     do {
         pChild = pNode->u.blend.apChild[i];
@@ -839,9 +840,9 @@ static int SKABlender_NumSKAsInBlender(SKABlendNode* pNode) {
 
 // Whether a channel under pNode plays the clip pSrc (a format 0 channel: the format tested is its
 // parent's). AnimStream.c keeps a clip while the golfer's tree plays it.
-u8 SKABlender_HasClip(SKABlendNode* pNode, void* pSrc) {
+u8 SKABlender_HasClip(TSKABlendData* pNode, void* pSrc) {
     int i;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
 
     for (i = 0; i < 2; i++) {
         pChild = pNode->u.blend.apChild[i];
@@ -858,9 +859,9 @@ u8 SKABlender_HasClip(SKABlendNode* pNode, void* pSrc) {
 
 // Whether a channel under pNode plays the morph library pSrc (an MtaLib; a format 1 channel, tested
 // by its parent's format). Never for a NULL pSrc.
-u8 SKABlender_HasMtaLib(SKABlendNode* pNode, void* pSrc) {
+u8 SKABlender_HasMtaLib(TSKABlendData* pNode, void* pSrc) {
     int i;
-    SKABlendNode* pChild;
+    TSKABlendData* pChild;
 
     if (pSrc == NULL) return 0;
     for (i = 0; i < 2; i++) {
@@ -879,8 +880,8 @@ u8 SKABlender_HasMtaLib(SKABlendNode* pNode, void* pSrc) {
 // Unmarks morph nMorph in the three blocks of pNode's format 1 pose buffer and of every channel's
 // under it (a channel's only when its parent is format 1), so the tree no longer sets that morph's
 // weight; CharSliders.c does this for a morph a slider sets.
-void SKABlender_ClearMorph(SKABlendNode* pNode, s32 nMorph) {
-    SKABlendNode* pChild;
+void SKABlender_ClearMorph(TSKABlendData* pNode, s32 nMorph) {
+    TSKABlendData* pChild;
     int i;
     int j;
     int n = nMorph;   // fake match: a copy of the parameter for the pose calls

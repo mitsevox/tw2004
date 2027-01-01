@@ -162,7 +162,7 @@ static void Character_ResetSKATags(Character* pChar) {
 // Sets the character's SKA tags (animation events) for clip pBlend started at time fStart: all
 // reset, then each of the clip's events set at fStart plus its time in the clip. Tags 5..14 are
 // only taken when their time is past 0.
-void Character_InitSKATags(Character* pChar, Clip* pBlend, f32 fStart) {
+void Character_InitSKATags(Character* pChar, TSkeletonAnimation* pBlend, f32 fStart) {
     u32 uId;
     int i;
 
@@ -219,7 +219,7 @@ void* Char_SetClip(Character* pChar, int nGroup, int nStyle, const char* pName) 
 
 // Fill a blend node's pose from the character's body skin (none: the pose is left alone): the
 // first two bit arrays cleared, the next two set, and every bone's rotation and position copied.
-void Character_InitBoneState(Character* pChar, SkelPose* pPose) {
+void Character_InitBoneState(Character* pChar, TSkeletonState* pPose) {
     int i;
     Skin* pSkin = pChar->pSkin;
 
@@ -237,7 +237,7 @@ void Character_InitBoneState(Character* pChar, SkelPose* pPose) {
 
 // Only the bit arrays of Character_InitBoneState (with a body skin): the last two set, the first
 // two cleared.
-void Character_InitBoneStateBits(Character* pChar, SkelPose* pPose) {
+void Character_InitBoneStateBits(Character* pChar, TSkeletonState* pPose) {
     if (pChar->pSkin != NULL) {
         BitArray_FillArray(pPose->aPosBlendBits, 0x80);
         BitArray_FillArray(pPose->aRotBlendBits, 0x80);
@@ -1011,7 +1011,7 @@ void Character_SetOrientationVec(Character* pChar, f32* pDir, f32 fAngle) {
 // animation players, its SKA tags reset, and every field that starts at a value.
 static Character* Character_Create(void) {
     Character* pChar;
-    SKABlendNode* pNode;
+    TSKABlendData* pNode;
     int i;
 
     pNode = NULL;
@@ -2137,7 +2137,7 @@ void Character_UpdateAll(f32 fTime) {
 // parented to the root (bit 0x4000 of uCharFlags) and its rotation and offset from the root are
 // kept in qGripFromRoot and vGripFromRoot (for a left-hander turned half round and mirrored in z).
 // Returns 1 when the attachment changed, 0 when it already was that way.
-int Character_UpdateClubAttachment(Character* pChar, Clip* pClip) {
+int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) {
     CharModel* pModel;
     f32 qRoot[4];
     f32 vOffset[4];
@@ -2178,10 +2178,10 @@ int Character_UpdateClubAttachment(Character* pChar, Clip* pClip) {
 // over; otherwise the clip is blended in over its first fDuration seconds from the current time plus
 // fTime. Its SKA tags then start at the blend's start, and the clip's pMtaLib animation plays too
 // (CharacterState_PlayClipMorphs).
-void Character_PlayClip(Character* pChar, Clip* pClip, int bNoBlend, f32 fTime) {
+void Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime) {
     f32 aBlend[6];
-    SKABlendNode* pNode;
-    SKABlendNode* pNew;
+    TSKABlendData* pNode;
+    TSKABlendData* pNew;
     TSKATime* pAnim;
     f32 fLen;
 
@@ -2239,7 +2239,7 @@ void Character_PlayClip(Character* pChar, Clip* pClip, int bNoBlend, f32 fTime) 
 // Frees a character: its texture bank slot, both blend trees, its skin, library, model, buffers
 // and the rest; in game type 3 its slot's clip bank is released too.
 void Character_Free(Character* pChar) {
-    SKABlendNode* pNode;
+    TSKABlendData* pNode;
     int i;
     int nSlot;
 
@@ -2563,8 +2563,8 @@ static void Character_SetupForShot(Character* pChar) {
     f32* pBallPos;
     Player* pPlayer;
     Skeleton* pSkel;
-    Clip* pOldClip;
-    Clip* pClip;
+    TSkeletonAnimation* pOldClip;
+    TSkeletonAnimation* pClip;
     f32 fY;
 
     pPlayer = &gPlayers[pChar->nPlayer];
@@ -2753,7 +2753,7 @@ void Character_RegisterGolferStreamClientIG(void) {
 static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     TStreamData* pCopy;
     Character* pChar;
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     Circular_ClearMemorySizeRecorder();
     Circular_StartMemorySizeRecorder();
@@ -2960,7 +2960,7 @@ void Character_Sleep(Character* pChar) {
 // to animation 0 at time 0, and the animation state (nMorphTargetState, nMorphCurState,
 // nTargetState, nCurState, uSKAFlags, uMorphFlags) is cleared.
 static void Character_ResetBlenders(Character* pChar) {
-    SKABlendNode* pNode;
+    TSKABlendData* pNode;
 
     pNode = &pChar->blend;
     SKABlendData_Shutdown(&pNode, 0);
@@ -3569,7 +3569,7 @@ CamLens* Camera_GetCurrentLens(void) {
 
 // The time into the clip of its SKA tag (timed event) uEvent, 0 when the clip has none. Tag 2 is
 // the ball-hit time the swing measures.
-f32 SKA_GetTagTime(Clip* pBlend, u64 uEvent) {
+f32 SKA_GetTagTime(TSkeletonAnimation* pBlend, u64 uEvent) {
     int i;
 
     for (i = 0; i < pBlend->nEvents; i++) {

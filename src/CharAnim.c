@@ -77,7 +77,7 @@ void CharacterState_ResetSKAState(Character* pChar) {
 // is given back and set up again as an empty blend node. In the menus (GAMESTATE_FE_RUN) the created
 // golfer's slider values are applied to the tree again.
 void CharacterState_ResetMorphState(Character* pChar, u8 bReset) {
-    SKABlendNode* pNode;
+    TSKABlendData* pNode;
 
     if (pChar == NULL) return;
     pChar->nMorphCurState = CHARMORPH_NONE;
@@ -115,8 +115,8 @@ void CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime) {
 // length. fStart ANIMTIME_END starts the window at the tree's end. With aPrev, the window starts
 // with the previous one and is scaled so its span up to event 2 matches the previous one's. The
 // result is the window's length on the clock.
-static f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* aBlend, f32 fFrom,
-                                       f32 fTo, f32 fStart, f32 fOffset) {
+static f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, TSkeletonAnimation* pClip, f32* aBlend,
+                                       f32 fFrom, f32 fTo, f32 fStart, f32 fOffset) {
     aBlend[2] = -1.0f;
     if (pClip->pBlendClip != NULL) {
         if (ANIMTIME_LAST_KEY == fFrom) {
@@ -178,12 +178,12 @@ static f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip
 void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKABlendFn pfnBlend,
                                     int bFreeASAP, int nTransitionState, f32 fStart, f32 fFrom,
                                     f32 fTo, f32 fOffset, f32 fTransitionTime) {
-    SKABlendNode* pNode;
-    SKABlendNode* pNew;
+    TSKABlendData* pNode;
+    TSKABlendData* pNew;
     f32 aBlend[18];            // as in SKABlend_CalculateBlendInfo; only [0] to [5] are used
     f32 m[4][4];
     f32 vNormal[4];
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
     char* pName;
     TGD_TerrainInfo* pCourse;
     f32 fDelay;
@@ -290,8 +290,8 @@ static void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 
                                              SKABlendFn pfnBlend, int bFreeASAP, int nTransitionState,
                                              f32 fStart, f32 fFrom, f32 fTo, f32 fOffset,
                                              f32 fTransitionTime) {
-    SKABlendNode* pNode = &pChar->morphBlend;
-    SKABlendNode* pNew = NULL;
+    TSKABlendData* pNode = &pChar->morphBlend;
+    TSKABlendData* pNew = NULL;
     f32 aBlend[6];
 
     if (pLib == NULL) return;
@@ -343,7 +343,7 @@ static void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 
     }
 }
 
-// Play a body clip's own morph library pLib (Clip.pMtaLib) on the morph player, to its end, in
+// Play a body clip's own morph library pLib (TSkeletonAnimation.pMtaLib) on the morph player, to its end, in
 // CHARMORPH_CLIP; CHARMORPH_ENDED follows at the end (0.95 earlier while the body is in
 // CHARANIM_ADDRESS). Without
 // bReset the morph tree is first cut off at fOffset past the player's time (SKABlender_ClampT1) so
