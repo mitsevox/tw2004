@@ -574,15 +574,16 @@ void HwVoice_SetStreamDecoder(u16 nVoice, StmBlock* pChunk, u32 uSize, int nBuff
     }
 }
 
-// Set a movie voice's decoder from a block of the movie's sound: channel 0 (left) or 1 (right).
-// nMode 0 also sets the header used when it loops.
-void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, int nMode) {
+// Set a movie voice's decoder from a block of the movie's sound, for channel nChannel
+// (MOVIE_CHANNEL_*). The ring's first block (nPlace MOVIE_PLACE_FIRST) also sets the header used when
+// it loops.
+void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, int nPlace) {
     Voice* p = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
     u32* pCoefs;
     u16 nHeader;
     // the coefficients are copied as words from a 2-byte boundary
-    if (nChannel == 0) {
+    if (nChannel == MOVIE_CHANNEL_LEFT) {
         pCoefs = (u32*)pBlock->aCoefficientsL;
         nHeader = pBlock->aDataL[0];
     } else {
@@ -601,7 +602,7 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
         p->flags.b.bSetAdpcm = 1;
     }
     p->nPredScale = nHeader;
-    if (nMode == 0) {
+    if (nPlace == MOVIE_PLACE_FIRST) {
         p->nLoopPredScale = nHeader;
         p->flags.b.bSetLoop = 1;
     }

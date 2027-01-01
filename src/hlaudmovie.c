@@ -1,18 +1,19 @@
-// hlaudmovie.c: the movie player's sound, which plays each chunk of a movie's stereo sound on two
-// voices.
+// hlaudmovie.c: the movie player's sound. Two voices, left and right, each loop over a ring of blocks
+// in ARAM, which the movie's sound chunks fill as they are read from the disc.
 
 #include "core/audtrack.h"
 #include "core/startup.h"
 
 MovieSound gMovieSound;                 // the movie's two voices and their rings
 
-// DMA-done callback of Mov_SendSoundBlock while the movie plays: nChannel is the channel of the
-// finished transfer (0 left, 1 right). The left one's arrival counts the block as sent and moves
-// nSendBlock on round the ring.
-static void Mov_BlockSentCB(u32 nChannel) {
-    if (gMovieSound.nState == 2 && nChannel == 0) {
-        gMovieSound.uSent += MOVIE_BLOCK_SIZE;
-        if (++gMovieSound.nSendBlock >= MOVIE_BLOCKS) {
+static void Mov_BlockSentCallback(u32 nChannel);
+
+// Channel nChannel (MOVIE_CHANNEL_*) of a block Mov_SendSoundBlock sent while the movie plays has
+// reached ARAM. The left channel's arrival moves nSendBlock on round the ring.
+static void Mov_BlockSentCallback(u32 nChannel) {
+    if (gMovieSound.nState == MOVIESOUND_PLAYING && nChannel == MOVIE_CHANNEL_LEFT) {
+        gMovieSound.nUnreadSent += MOVIE_BLOCK_SIZE;
+        if (++gMovieSound.nSendBlock >= MOVIE_NUM_BLOCKS) {
             gMovieSound.nSendBlock = 0;
         }
     }
@@ -23,10 +24,9 @@ u8 Mov_InitModule(void) {
     return 1;
 }
 
-// Takes the movie's two voices (left, right; priority 0x3FFF, list 2, looping) and places their
-// rings of MOVIE_BLOCKS blocks in ARAM: the left one at AudAram_GetMovieBuffer's address (0x4400), the right
-// one after it. With both voices the state becomes 1 (filling before the start); without, it stays
-// 0 (off). Holds the audio lock throughout.
+// Gets the sound ready for a movie: takes its two voices and gives each its ring in ARAM, the right
+// one's after the left one's. The rings then fill until Mov_Start. If a voice can't be had the sound
+// stays off.
 void Mov_Init(void) {
     AudVoiceRequest request;
 
@@ -44,18 +44,17 @@ void Mov_Init(void) {
     gMovieSound.pRight = Voc_Alloc(&request);
     if (gMovieSound.pLeft != NULL && gMovieSound.pRight != NULL) {
         gMovieSound.pLeft->uAram = AudAram_GetMovieBuffer();
-        gMovieSound.pRight->uAram = gMovieSound.pLeft->uAram + MOVIE_BLOCKS * MOVIE_BLOCK_SIZE;
-        gMovieSound.uPlayed = 0;
-        gMovieSound.uSent = 0;
+        gMovieSound.pRight->uAram = gMovieSound.pLeft->uAram + MOVIE_NUM_BLOCKS * MOVIE_BLOCK_SIZE;
+        gMovieSound.nUnreadPlayed = 0;
+        gMovieSound.nUnreadSent = 0;
         gMovieSound.nPlayBlock = 0;
         gMovieSound.nSendBlock = 0;
-        gMovieSound.nState = 1;
+        gMovieSound.nState = MOVIESOUND_FILLING;
     }
     AudLock_Unlock("Mov_Init");
 }
 
-// Gives the movie's two voices back (Voc_Delete) and resets both rings; the state becomes 0 (off).
-// Holds the audio lock throughout.
+// Ends the movie's sound: gives its two voices back and sets the rings back to their start.
 void Mov_Exit(void) {
     AudLock_Lock("Mov_Exit");
     if (gMovieSound.pLeft != NULL) {
@@ -68,21 +67,22 @@ void Mov_Exit(void) {
         Voc_Delete(gMovieSound.pRight);
         gMovieSound.pRight = NULL;
     }
-    gMovieSound.uPlayed = 0;
-    gMovieSound.uSent = 0;
+    gMovieSound.nUnreadPlayed = 0;
+    gMovieSound.nUnreadSent = 0;
     gMovieSound.nPlayBlock = 0;
     gMovieSound.nSendBlock = 0;
-    gMovieSound.nState = 0;
+    gMovieSound.nState = MOVIESOUND_OFF;
     AudLock_Unlock("Mov_Exit");
 }
 
-// Starts both voices looping over their rings at 22050 Hz, panned hard left and right.
+// Starts the movie's sound, at its first frame: both voices loop over their rings at 22050 Hz, one
+// panned hard left and the other hard right.
 void Mov_Start(void) {
     AudVoiceParams params;
 
     AudLock_Lock("Mov_Start");
-    Voc_StartStream(gMovieSound.pLeft, MOVIE_BLOCKS * MOVIE_BLOCK_SIZE, 22050, 1);
-    Voc_StartStream(gMovieSound.pRight, MOVIE_BLOCKS * MOVIE_BLOCK_SIZE, 22050, 1);
+    Voc_StartStream(gMovieSound.pLeft, MOVIE_NUM_BLOCKS * MOVIE_BLOCK_SIZE, 22050, 1);
+    Voc_StartStream(gMovieSound.pRight, MOVIE_NUM_BLOCKS * MOVIE_BLOCK_SIZE, 22050, 1);
     params.flags.n = 0;
     params.flags.b.bVolume = 1;
     params.nVolume = 0x2FFF;
@@ -93,66 +93,62 @@ void Mov_Start(void) {
     params.nPan = 0x7F;
     params.nSPan = 0x7F;
     Voc_Render(gMovieSound.pRight, &params);
-    gMovieSound.nState = 2;
+    gMovieSound.nState = MOVIESOUND_PLAYING;
     AudLock_Unlock("Mov_Start");
 }
 
-// A chunk of the movie's sound came in (UStream.c's DSPM, VAGM and XADP chunks): each voice's
-// decoder is set from it (HwVoice_SetMovieDecoder) and each channel is DMA'd into the next block of
-// its voice's ring. Nothing while off (state 0). Before the start (state 1) the blocks advance here; while
-// playing, Mov_BlockSentCB advances them when the left channel's DMA is done.
+// Takes a chunk of the movie's sound as the stream loader reads it: sets each voice's decoder from it
+// and sends each channel's data to the next block of its ring. Nothing while the sound is off.
 void Mov_SendSoundBlock(MovieSoundBlock* pBlock) {
-    int nMode;
+    int nPlace;
     u8* pDataL;
     u8* pDataR;
-    u32 uLeft;
-    u32 uRight;
+    u32 uAramL;
+    u32 uAramR;
 
-    if (gMovieSound.nState == 0) return;
+    if (gMovieSound.nState == MOVIESOUND_OFF) return;
     if (gMovieSound.nSendBlock == 0) {
-        nMode = 0;
+        nPlace = MOVIE_PLACE_FIRST;
     } else {
-        nMode = 2;
-        if (gMovieSound.nSendBlock == MOVIE_BLOCKS - 1) {
-            nMode = 1;
+        nPlace = MOVIE_PLACE_MIDDLE;
+        if (gMovieSound.nSendBlock == MOVIE_NUM_BLOCKS - 1) {
+            nPlace = MOVIE_PLACE_LAST;
         }
     }
     pDataL = pBlock->aDataL;
     pDataR = pDataL + MOVIE_BLOCK_SIZE;
-    uLeft = gMovieSound.pLeft->uAram + gMovieSound.nSendBlock * MOVIE_BLOCK_SIZE;
-    uRight = gMovieSound.pRight->uAram + gMovieSound.nSendBlock * MOVIE_BLOCK_SIZE;
-    HwVoice_SetMovieDecoder(gMovieSound.pLeft->nHwVoice, pBlock, 0, nMode);
-    HwVoice_SetMovieDecoder(gMovieSound.pRight->nHwVoice, pBlock, 1, nMode);
-    if (gMovieSound.nState == 1) {
-        AudDma_ToAram(uLeft, pDataL, MOVIE_BLOCK_SIZE, NULL, 0);
-        AudDma_ToAram(uRight, pDataR, MOVIE_BLOCK_SIZE, NULL, 1);
+    uAramL = gMovieSound.pLeft->uAram + gMovieSound.nSendBlock * MOVIE_BLOCK_SIZE;
+    uAramR = gMovieSound.pRight->uAram + gMovieSound.nSendBlock * MOVIE_BLOCK_SIZE;
+    HwVoice_SetMovieDecoder(gMovieSound.pLeft->nHwVoice, pBlock, MOVIE_CHANNEL_LEFT, nPlace);
+    HwVoice_SetMovieDecoder(gMovieSound.pRight->nHwVoice, pBlock, MOVIE_CHANNEL_RIGHT, nPlace);
+    if (gMovieSound.nState == MOVIESOUND_FILLING) {
+        AudDma_ToAram(uAramL, pDataL, MOVIE_BLOCK_SIZE, NULL, MOVIE_CHANNEL_LEFT);
+        AudDma_ToAram(uAramR, pDataR, MOVIE_BLOCK_SIZE, NULL, MOVIE_CHANNEL_RIGHT);
     } else {
-        // fake match: pBlock->aDataL instead of pDataL (same address) keeps pBlock live into this
-        // branch: its 29th allocator neighbour puts it in r30 ahead of the &gMovieSound temp.
-        AudDma_ToAram(uLeft, pBlock->aDataL, MOVIE_BLOCK_SIZE, Mov_BlockSentCB, 0);
-        AudDma_ToAram(uRight, pDataR, MOVIE_BLOCK_SIZE, Mov_BlockSentCB, 1);
+        AudDma_ToAram(uAramL, pBlock->aDataL, MOVIE_BLOCK_SIZE, Mov_BlockSentCallback, MOVIE_CHANNEL_LEFT);
+        AudDma_ToAram(uAramR, pDataR, MOVIE_BLOCK_SIZE, Mov_BlockSentCallback, MOVIE_CHANNEL_RIGHT);
     }
-    // Before the start nothing plays, so the blocks advance here instead of in Mov_BlockSentCB.
-    if (gMovieSound.nState == 1) {
-        gMovieSound.uSent += MOVIE_BLOCK_SIZE;
-        if (++gMovieSound.nSendBlock >= MOVIE_BLOCKS) {
+    // while filling, no callback moves the ring on, so it is done here
+    if (gMovieSound.nState == MOVIESOUND_FILLING) {
+        gMovieSound.nUnreadSent += MOVIE_BLOCK_SIZE;
+        if (++gMovieSound.nSendBlock >= MOVIE_NUM_BLOCKS) {
             gMovieSound.nSendBlock = 0;
         }
     }
 }
 
-// Follows the left voice through its ring: once it has played past a block, that block is done.
+// Once per movie update: moves nPlayBlock on once the left voice has played past that block.
 void Mov_Tick(void) {
     u32 uStart;
 
     AudLock_Lock("Mov_Tick");
     switch (gMovieSound.nState) {
-    case 2:
+    case MOVIESOUND_PLAYING:
         uStart = gMovieSound.nPlayBlock * MOVIE_BLOCK_SIZE;
         if (HwVoice_GetPlayPos(gMovieSound.pLeft->nHwVoice) - gMovieSound.pLeft->uAram - uStart >=
             MOVIE_BLOCK_SIZE) {
-            gMovieSound.uPlayed += MOVIE_BLOCK_SIZE;
-            if (++gMovieSound.nPlayBlock >= MOVIE_BLOCKS) {
+            gMovieSound.nUnreadPlayed += MOVIE_BLOCK_SIZE;
+            if (++gMovieSound.nPlayBlock >= MOVIE_NUM_BLOCKS) {
                 gMovieSound.nPlayBlock = 0;
             }
         }

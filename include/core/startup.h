@@ -168,16 +168,31 @@ typedef struct StmBlock {
 } StmBlock;
 LAYOUT_ASSERT(StmBlock, 0x8000);
 
+// A movie's sound channels.
+enum {
+    MOVIE_CHANNEL_LEFT  = 0,
+    MOVIE_CHANNEL_RIGHT = 1
+};
+
+// Where a block goes in its channel's ring (HwVoice_SetMovieDecoder's nPlace).
+enum {
+    MOVIE_PLACE_FIRST  = 0,
+    MOVIE_PLACE_LAST   = 1,
+    MOVIE_PLACE_MIDDLE = 2
+};
+
+#define MOVIE_BLOCK_SIZE 0x2FC0         // one channel's ADPCM data in a block
+
 // One block of a movie's stereo sound (Mov_SendSoundBlock): each channel's coefficients, then each
-// channel's 0x2FC0 bytes of ADPCM data.
+// channel's ADPCM data.
 typedef struct MovieSoundBlock {
     u8   unk0[0x1A];
     u16  aCoefficientsL[16];    // 0x1A  the left channel's coefficients -> Voice.aCoefficients
     u8   unk3A[0x3C - 0x3A];
     u16  aCoefficientsR[16];    // 0x3C  the right channel's
     u8   unk5C[0x60 - 0x5C];
-    u8   aDataL[0x2FC0];        // 0x60
-    u8   aDataR[0x2FC0];        // 0x3020
+    u8   aDataL[MOVIE_BLOCK_SIZE];  // 0x60
+    u8   aDataR[MOVIE_BLOCK_SIZE];  // 0x3020
 } MovieSoundBlock;
 
 // ---- the ARAM heap ----------------------------------------------------------------------------
@@ -201,7 +216,7 @@ void AudDma_CacheBeforeTransfer(void* p, u32 uLen, int nDir);
 u8   HwVoice_InitSession(void);
 void HwVoice_ExitSession(void);
 u32  HwVoice_GetPlayPos(u16 nVoice);                   // where the voice is playing in ARAM
-void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, int nMode);
+void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, int nPlace);
 u8   AudDma_InitSession(void);
 void AudDma_ExitSession(void);
 u8   AudAram_InitSession(void);

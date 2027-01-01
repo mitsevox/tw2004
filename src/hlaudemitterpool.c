@@ -89,7 +89,7 @@ void Aud_EmiCycle(void) {
     }
     Trk_Cycle();
     Voc_Cycle();
-    Rvb_Cycle();
+    Rvb_Cycle_Empty();
     HwVoice_Cycle();
     gAudFrameCount++;
 }
