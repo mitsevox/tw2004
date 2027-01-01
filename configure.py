@@ -1090,7 +1090,7 @@ config.libs = [
             Object(Matching, "PlayNowMode.c"),
             Object(Matching, "GameMode_Practice.c"),
             Object(Matching, "GameModeDriverPGATour.c"),
-            Object(Matching, "GameModeDriverRTE.c"),
+            Object(Matching, "GameModeDriver_RealTimeEvents.c"),
             Object(Matching, "GameMode_Replay.c"),
             Object(Matching, "GameMode_SkillZoneBase.c"),
             Object(Matching, "GameMode_SkillZoneCapture.c"),

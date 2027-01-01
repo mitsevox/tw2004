@@ -42,7 +42,7 @@ typedef struct LadderNames {
 
 LadderEvent gLadderEvents[LADDER_NUM_EVENTS];
 
-// The player's weather and wind options, put back after the event.
+// The player's weather option, put back after the event.
 s32 gLadderSavedWeather = WEATHER_OPTION_MODE_CLEAR;
 void (*gpfnLadderChallengeShutdown)(void);  // the challenge's own shutdown (NULL: a match)
 s32 gLadderEventBonus;                  // extra money for winning: twice this much is paid
@@ -51,12 +51,12 @@ s32 gLadderReward;                      // the running event's reward plus 1 (0:
 LadderNames gLadderNames;
 s32 gLadderCurrentEvent;
 u8  gbLadderEventRunning;
-s32 gLadderSavedWind;
+s32 gLadderSavedWind;                   // the wind option, put back too
 
 static void GameMode4_Shutdown(void);
 static int  GameMode4_GetEventKind(int nEvent);
-static void Locale_LadderedMode_LoadTCMfromStream(TStreamData* pObject);
-static void Locale_LadderedMode_LoadTCMStrfromStream(TStreamData* pObject);
+static void Locale_LadderedMode_LoadTCMfromStream(TStreamData* pStreamData);
+static void Locale_LadderedMode_LoadTCMStrfromStream(TStreamData* pStreamData);
 static void GameMode4_EndGame(void);
 static void GameMode4_QueueRegionFinalMessage(void);
 
@@ -167,15 +167,15 @@ void GameMode4_UnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('TCM ');
 }
 
-static void Locale_LadderedMode_LoadTCMfromStream(TStreamData* pObject) {
-    Stream_StreamLoadFixedSize(pObject, sizeof(gLadderEvents), gLadderEvents);
+static void Locale_LadderedMode_LoadTCMfromStream(TStreamData* pStreamData) {
+    Stream_StreamLoadFixedSize(pStreamData, sizeof(gLadderEvents), gLadderEvents);
 }
 
-static void Locale_LadderedMode_LoadTCMStrfromStream(TStreamData* pObject) {
-    if (pObject) {
-        gLadderNames.uSize = pObject->uSize;
+static void Locale_LadderedMode_LoadTCMStrfromStream(TStreamData* pStreamData) {
+    if (pStreamData) {
+        gLadderNames.uSize = pStreamData->uSize;
         gLadderNames.pText = Mem_AllocFunc(gLadderNames.uSize, 0x10, 1);
-        memcpy(gLadderNames.pText, pObject->pData, gLadderNames.uSize);
+        memcpy(gLadderNames.pText, pStreamData->pData, gLadderNames.uSize);
     }
 }
 
@@ -191,8 +191,8 @@ static void GameMode4_Shutdown(void) {
     gbLadderEventRunning = 0;
 }
 
-// Sets the session up for the current event, always in clear, calm weather. In a match, player 1 is the
-// event's pro, played by the computer.
+// Sets the session up for the current event, with the weather and wind options at clear and calm. In a
+// match, player 1 is the event's pro, played by the computer.
 void GameMode4_StartEvent(void) {
     int nEvent;
     int nPins;

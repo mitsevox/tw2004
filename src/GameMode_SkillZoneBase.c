@@ -136,7 +136,7 @@ void GameModeSkillZoneBase_TimerOut(void) {
     }
 }
 
-// The HUD's shot clock has run out. Only the two-player games have one.
+// The HUD's shot clock has run out. Of the target games only modes 14 and 15 have one.
 void GameModeSkillZoneBase_ShotClockOut(void) {
     if (GM_GetModeType() == GM_SkillZoneCapture_mode) {
         GameModeSkillZoneCapture_ShotClockOut();
@@ -266,8 +266,8 @@ void GameModeSkillZoneBase_SetupBonusBall(int PlayerID) {
     }
 }
 
-// Whether the player has yet to take a shot. Modes 16 and 17 count the balls left, the others the shots
-// taken.
+// Whether the player has yet to take a shot. Only modes 13 and 16 ask: 13 counts the shots taken, 16 the
+// balls left.
 static u8 GameModeSkillZoneBase_FirstShot(int PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
         if (gPlayers[PlayerID].ballsHit == SKILLZONETARGET_NUM_BALLS) {
@@ -283,8 +283,7 @@ static u8 GameModeSkillZoneBase_FirstShot(int PlayerID) {
     return 0;
 }
 
-// What the last shot earned, for the HUD. This and the next three give 0 in a mode without that kind of
-// reward.
+// What the last shot earned, for the HUD. Mode 15's shots earn points too, but this gives 0 for them.
 s32 GameModeSkillZoneBase_GetShotEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         return GameModeSkillZoneTimed_GetShotEarned(PlayerID);
@@ -301,6 +300,7 @@ s32 GameModeSkillZoneBase_GetShotEarned(s32 PlayerID) {
     return 0;
 }
 
+// The seconds the last shot earned; 0 outside mode 13.
 s32 GameModeSkillZoneBase_GetTimeEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         return GameModeSkillZoneTimed_GetTimeEarned(PlayerID);
@@ -308,7 +308,7 @@ s32 GameModeSkillZoneBase_GetTimeEarned(s32 PlayerID) {
     return 0;
 }
 
-// The multiplier from the bonus objects the ball has hit.
+// The multiplier from the bonus objects the ball has hit; 0 outside modes 13 and 16.
 s32 GameModeSkillZoneBase_GetDriveMultiplier(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         return GameModeSkillZoneTimed_GetDriveMultiplier(PlayerID);
@@ -319,6 +319,7 @@ s32 GameModeSkillZoneBase_GetDriveMultiplier(s32 PlayerID) {
     return 0;
 }
 
+// The extra balls the last shot earned; 0 outside mode 17.
 s32 GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         return GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(PlayerID);
@@ -326,7 +327,7 @@ s32 GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID) {
     return 0;
 }
 
-// The prize for hitting every target, from the prize table; only the one-player games have one.
+// The prize for hitting every target, from the prize table; only modes 13, 16 and 17 have one.
 s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     int i;
     for (i = 0; i < NUM_MINI_PRIZES; i++) {
@@ -350,7 +351,7 @@ void GameModeSkillZoneBase_StartComment(s32 commentID) {
     GameModeSkillZoneBase_PlayComment((commentID & 0xFFFF), COMMENT_PLAY_IF_IDLE);
 }
 
-// The one-player games call these two once a shot is scored.
+// Modes 13, 16 and 17 call these two once a shot is scored.
 void GameModeSkillZoneBase_PostShotAwards1_Empty(int nPlayer) {
 }
 
@@ -425,6 +426,6 @@ s32 GameModeSkillZoneBase_GetBonusIndex(s32 nActorId) {
     return 4;
 }
 
-void GameModeSkillZoneBase_PlayComment(s32 nComment, TCommentPlayMode mode) {
-    Gaud_StartComment(7, nComment, mode);
+void GameModeSkillZoneBase_PlayComment(s32 commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(7, commentID, mode);
 }

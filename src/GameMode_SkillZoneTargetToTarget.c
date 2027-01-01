@@ -208,7 +208,7 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
                 gPlayers[nPlayer].totalMoney += gTargetToTargetShotPoints;
                 GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTargetToTargetShotPoints = 0;
-                if ((s8)gPlayers[nPlayer].allTargetsHit == 0) {
+                if (gPlayers[nPlayer].allTargetsHit == 0) {
                     gPlayers[nPlayer].allTargetsHit = 1;
                     if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                         nMsg = 0x2B;

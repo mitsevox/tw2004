@@ -228,7 +228,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTimedShotPoints = 0;
                 gTimedShotSeconds = 0;
-                if ((s8)gPlayers[nPlayer].allTargetsHit == 0) {
+                if (gPlayers[nPlayer].allTargetsHit == 0) {
                     gPlayers[nPlayer].allTargetsHit = 1;
                     if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                         nMsg = 0x2B;

@@ -1,6 +1,6 @@
 // challenge.h: the challenges of game mode 5 (PlayNowMode.c), which game mode 24
-// (GameModeDriverRTE.c) and the ladder (LadderedMode.c) also run. A challenge is a round set up in
-// another game mode, with a target score and three medals.
+// (GameModeDriver_RealTimeEvents.c) and the ladder (LadderedMode.c) also run. A challenge is a round
+// set up in another game mode, with a target score and three medals.
 
 #ifndef GAME_MODES_CHALLENGE_H
 #define GAME_MODES_CHALLENGE_H

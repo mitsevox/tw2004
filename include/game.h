@@ -838,14 +838,14 @@ void GameModePractice_ReadPlaceBallSticks(int nPlayer);          // GameMode_Pra
 void GameModePractice_FinishHole(void);
 void GameModeDriverPGATour_FreeStreamMemory(void);                 // GameModeDriverPGATour.c
 u8   GM_Currently_PgaTourMode(void);                 // GameModeDriverPGATour.c
-void GameModeDriverRTE_StartEvent(void);                 // GameModeDriverRTE.c
-void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriverRTE.c
-u8   GM_Currently_RealtimeMode(void);                 // GameModeDriverRTE.c
+void GameModeDriverRTE_StartEvent(void);                 // GameModeDriver_RealTimeEvents.c
+void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriver_RealTimeEvents.c
+u8   GM_Currently_RealtimeMode(void);                 // GameModeDriver_RealTimeEvents.c
 
 // FE_Calendar.c: the career calendar. Its functions come in tables of three, indexed by
 // CareerCalendar.nDriver (CALENDAR_DRIVER_*): the online tournaments (stubs), the PGA TOUR season
-// (GameModeDriverPGATour.c), the real-time events (GameModeDriverRTE.c). The calendar shows one
-// month as a grid of 35 day cells.
+// (GameModeDriverPGATour.c), the real-time events (GameModeDriver_RealTimeEvents.c). The calendar shows
+// one month as a grid of 35 day cells.
 typedef struct CareerCalendar {
     u16  nToday;                // 0x00  the career's current day (ResetCalendarState)
     u16  nSelected;             // 0x02  the day selected (Calendar_SelectCell)

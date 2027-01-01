@@ -1,6 +1,6 @@
-// GameModeDriverRTE.c: game mode 24, the real-time events. Each is held on set dates by the console's
-// clock and plays a challenge through the Play Now mode (mode 5). Any medal wins the event's money and
-// its award. Also what the calendar screens and the trophy room show of the events.
+// GameModeDriver_RealTimeEvents.c: game mode 24, the real-time events. Each is held on set dates by the
+// console's clock and plays a challenge through the Play Now mode (mode 5). Any medal wins the event's
+// money and its award. Also what the calendar screens and the trophy room show of the events.
 
 #include "golfer.h"
 #include "game.h"
@@ -61,11 +61,11 @@ void GameModeDriverRTE_UnregisterStreamClients(void) {
 }
 
 static void GameModeDriverRTE_Locale_LoadRTEcFromStream(TStreamData* pStreamData) {
-    Stream_StreamLoadFixedSize(pStreamData, sizeof(gRTEs.aEvent), gRTEs.aEvent);
+    Stream_StreamLoadFixedSize(pStreamData, sizeof(gRTEs.aEvents), gRTEs.aEvents);
 }
 
 static void GameModeDriverRTE_LoadRTEsFromStream(TStreamData* pStreamData) {
-    Stream_StreamLoadFixedSize(pStreamData, sizeof(gRTEs.aChallenge), gRTEs.aChallenge);
+    Stream_StreamLoadFixedSize(pStreamData, sizeof(gRTEs.aChallenges), gRTEs.aChallenges);
 }
 
 static void GameModeDriverRTE_Locale_LoadRTEnFromStream(TStreamData* pStreamData) {
@@ -96,12 +96,12 @@ void GameModeDriverRTE_StartEvent(void) {
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = WIND_CALM;
     gbRTEEventRunning = 1;
-    if (gRTEs.aEvent[gRTESelectedEvent].bOff == 0) {
-        if (gRTEs.aEvent[gRTESelectedEvent].nChallenge != 0) {
+    if (gRTEs.aEvents[gRTESelectedEvent].bOff == 0) {
+        if (gRTEs.aEvents[gRTESelectedEvent].nChallenge != 0) {
             gSession.nNumPlayers = 1;
             GM_SetModeType(GM_PlayNow_mode);
-            PlayNow_SetChallengeList(gRTEs.aChallenge, RTE_NUM_CHALLENGES);
-            PlayNow_SelectChallenge(gRTEs.aEvent[gRTESelectedEvent].nChallenge - 1);
+            PlayNow_SetChallengeList(gRTEs.aChallenges, RTE_NUM_CHALLENGES);
+            PlayNow_SelectChallenge(gRTEs.aEvents[gRTESelectedEvent].nChallenge - 1);
             PlayNow_StartChallenge();
             gpfnRTEChallengeShutdown = gpGame->pfnShutdown;
             gpfnRTEChallengeEndGame = gpGame->pfnEndGame;
@@ -222,11 +222,11 @@ static void GameModeDriverRTE_EndGame(void) {
     s32 nReward;
     gpfnRTEChallengeEndGame();
     if (PlayNow_GetMedal() != CHALLENGE_MEDAL_NONE) {
-        nReward = gRTEs.aChallenge[gRTEs.aEvent[gRTESelectedEvent].nChallenge - 1].aMedal[0].nReward;
+        nReward = gRTEs.aChallenges[gRTEs.aEvents[gRTESelectedEvent].nChallenge - 1].aMedal[0].nReward;
         GM_Earnings_AwardMoney(0, nReward, NULL);
         GUI_QueueMessage(0, 0x6F, nReward, 0);
         GameModeDriverRTE_QueueWinMessages();
-        GM_Earnings_GiveAwardToUser(0, &gpSaveData->aRTEAward[gRTEs.aEvent[gRTESelectedEvent].nTrophyGroup]);
+        GM_Earnings_GiveAwardToUser(0, &gpSaveData->aRTEAward[gRTEs.aEvents[gRTESelectedEvent].nTrophyGroup]);
     }
 }
 
@@ -258,8 +258,8 @@ u8 GameModeDriverRTE_GetEventByDate(u16 date, s32* rEventID, s32* rDayNum) {
     found = 0;
     yearIndex = year - RTE_FIRST_YEAR;
     for (i = 0; i < RTE_NUM_EVENTS; i++) {
-        if (gRTEs.aEvent[i].aDate[yearIndex] != 0) {
-            dayDelta = date - gRTEs.aEvent[i].aDate[yearIndex];
+        if (gRTEs.aEvents[i].aDates[yearIndex] != 0) {
+            dayDelta = date - gRTEs.aEvents[i].aDates[yearIndex];
             if (dayDelta >= 0 && dayDelta < GameModeDriverRTE_GetEventDays(i)) {
                 *rEventID = i;
                 found = 1;
@@ -312,7 +312,7 @@ s32 GM_RealtimeMode_SelectEventToday(void) {
 }
 
 CalendarEntry_t* GameModeDriverRTE_GetCalData(s32 nEventNum) {
-    return &gRTEs.aEvent[nEventNum];
+    return &gRTEs.aEvents[nEventNum];
 }
 
 CalendarEntry_t* GM_RealtimeMode_GetEventInfoByDate(u16 date) {
@@ -325,18 +325,18 @@ CalendarEntry_t* GM_RealtimeMode_GetEventInfoByDate(u16 date) {
 }
 
 char* GameModeDriverRTE_GetName(s32 eventID) {
-    return gRTEs.pNames + gRTEs.aEvent[eventID].nName;
+    return gRTEs.pNames + gRTEs.aEvents[eventID].nName;
 }
 
 char* GameModeDriverRTE_GetDescription(s32 eventID) {
-    return gRTEs.pNames + gRTEs.aEvent[eventID].nDescription;
+    return gRTEs.pNames + gRTEs.aEvents[eventID].nDescription;
 }
 
 s32 GameModeDriverRTE_GetPurse(s32 eventID) {
-    return gRTEs.aChallenge[gRTEs.aEvent[eventID].nChallenge - 1].aMedal[0].nReward;
+    return gRTEs.aChallenges[gRTEs.aEvents[eventID].nChallenge - 1].aMedal[0].nReward;
 }
 
-// This year's index into CalendarEntry_t.aDate; outside the calendar's years, the first year's.
+// This year's index into CalendarEntry_t.aDates; outside the calendar's years, the first year's.
 static s32 GameModeDriverRTE_GetYearIndex(void) {
     s32 year;
     s32 nUnused;
@@ -357,7 +357,7 @@ u16 GM_RealtimeMode_GetStartDate(s32 eventID) {
     if (pEntry == NULL) {
         return 0xFFFF;
     }
-    return pEntry->aDate[GameModeDriverRTE_GetYearIndex()];
+    return pEntry->aDates[GameModeDriverRTE_GetYearIndex()];
 }
 
 s32 GameModeDriverRTE_UI_GetEventIconIndexOnCal(s32 eventID) {
@@ -386,8 +386,8 @@ s32 GameModeDriverRTE_GetNextEvent(void) {
     if (yearIndex >= 0 && yearIndex < RTE_NUM_YEARS) {
         bFound = 0;
         for (i = 0; i < RTE_NUM_EVENTS; i++) {
-            if (gRTEs.aEvent[i].aDate[yearIndex] != 0) {
-                currDayDelta = gRTEs.aEvent[i].aDate[yearIndex] - date;
+            if (gRTEs.aEvents[i].aDates[yearIndex] != 0) {
+                currDayDelta = gRTEs.aEvents[i].aDates[yearIndex] - date;
                 if (currDayDelta >= 0 && (dayDelta == -1 || currDayDelta < dayDelta)) {
                     result = i;
                     dayDelta = currDayDelta;
@@ -408,8 +408,8 @@ s32 GameModeDriverRTE_GetNextEvent(void) {
 s32 GM_RealtimeMode_GetIconIDByTrophyGroup(s32 trophyGroupID) {
     s32 i;
     for (i = 0; i < RTE_NUM_EVENTS; i++) {
-        if (trophyGroupID == gRTEs.aEvent[i].nTrophyGroup) {
-            return gRTEs.aEvent[i].nIcon;
+        if (trophyGroupID == gRTEs.aEvents[i].nTrophyGroup) {
+            return gRTEs.aEvents[i].nIcon;
         }
     }
     return 0;
@@ -419,19 +419,19 @@ s32 GM_RealtimeMode_GetIconIDByTrophyGroup(s32 trophyGroupID) {
 void GM_RealtimeMode_GetNameByTrophyGroup(s32 trophyGroupID, char* name) {
     s32 i;
     for (i = 0; i < RTE_NUM_EVENTS; i++) {
-        if (trophyGroupID == gRTEs.aEvent[i].nTrophyGroup) {
-            strcpy(name, gRTEs.pNames + gRTEs.aEvent[i].nName);
+        if (trophyGroupID == gRTEs.aEvents[i].nTrophyGroup) {
+            strcpy(name, gRTEs.pNames + gRTEs.aEvents[i].nName);
         }
     }
 }
 
 // The award the event gives: its index in the profile's aRTEAward.
 s32 GM_RealtimeMode_GetTrophyID(s32 eventID) {
-    return gRTEs.aEvent[eventID].nTrophyGroup;
+    return gRTEs.aEvents[eventID].nTrophyGroup;
 }
 
 // Whether the profile has the event's award.
 u8 GameModeDriverRTE_IsEventComplete(s32 userID, s32 eventID) {
     SaveProfile* pProfile = &gpSaveData[userID];
-    return pProfile->aRTEAward[gRTEs.aEvent[eventID].nTrophyGroup].bWon;
+    return pProfile->aRTEAward[gRTEs.aEvents[eventID].nTrophyGroup].bWon;
 }
