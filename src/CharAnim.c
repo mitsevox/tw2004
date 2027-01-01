@@ -243,9 +243,9 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
         pChar->fAnimTime = 0.0f;
         SKABlendData_Shutdown(&pNode, 0);
         SKABlendData_Init(&pNode, 1, pNode->nFormat, pfnBlend, bFreeASAP);
-        DynChain_Reset(pChar->pModel->pTailChain, pChar->pModel);
-        DynChain_Reset(pChar->pModel->pRightBustChain, pChar->pModel);
-        DynChain_Reset(pChar->pModel->pLeftBustChain, pChar->pModel);
+        DynChain_Reset(pChar->pModel->pPonytailChain, pChar->pModel);
+        DynChain_Reset(pChar->pModel->pRightChestChain, pChar->pModel);
+        DynChain_Reset(pChar->pModel->pLeftChestChain, pChar->pModel);
     }
     if (ANIMTIME_NOW == fStart) {
         fStart = pChar->fAnimTime;

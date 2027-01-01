@@ -93,7 +93,7 @@ void SD_ShutdownVertexFormat_Empty(void);
 
 // What every type's objects are drawn with.
 typedef struct SD_SGlobalParameters {
-    s32 nUnreadVideoFrame;      // a copy of gDisplFrameCount
+    s32 nUnreadVideoFrame;      // a copy of gDispFrameCount
 } SD_SGlobalParameters;
 
 // Each type's hooks take its own object and data types, so the tables cast them to the field's.

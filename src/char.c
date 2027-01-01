@@ -560,9 +560,9 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
     pChar->bPosed = 0;
     Character_CalculateClipPoints(pChar);
     if (Character_IsGolfer(pChar)) {
-        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pTailChain, fTime);
-        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pRightBustChain, fTime);
-        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pLeftBustChain, fTime);
+        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pPonytailChain, fTime);
+        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pRightChestChain, fTime);
+        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pLeftChestChain, fTime);
         for (i = 0; i < 6; i++) {
             SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->apPantChains[i], fTime);
         }
@@ -1787,11 +1787,11 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
     if (pChar->pSkin != NULL) {
         Character_SetSkin(pChar, pChar->pSkin);
     }
-    pChar->pModel->fBustAmount = f12C;
-    pChar->pModel->fTailStiffness = f130;
-    pChar->pModel->fPantAmount = f134;
+    pChar->pModel->fChestSwing = f12C;
+    pChar->pModel->fPonytailStiffness = f130;
+    pChar->pModel->fPantWindEffect = f134;
     pChar->pModel->fUnread = f138;
-    pChar->pModel->fSleeveAmount = f13C;
+    pChar->pModel->fSleeveBend = f13C;
     pData += nSize;
     pChar->nUnreadLibOffset = pData - pStart;
 
@@ -2230,9 +2230,9 @@ void Character_PlayClip(Character* pChar, Clip* pClip, int bNoBlend, f32 fTime) 
         CharacterState_PlayClipMorphs(pChar, pClip->pMtaLib, bNoBlend, fTime);
     }
     pChar->pCurClip = pClip;
-    DynChain_Reset(pChar->pModel->pTailChain, pChar->pModel);
-    DynChain_Reset(pChar->pModel->pRightBustChain, pChar->pModel);
-    DynChain_Reset(pChar->pModel->pLeftBustChain, pChar->pModel);
+    DynChain_Reset(pChar->pModel->pPonytailChain, pChar->pModel);
+    DynChain_Reset(pChar->pModel->pRightChestChain, pChar->pModel);
+    DynChain_Reset(pChar->pModel->pLeftChestChain, pChar->pModel);
 }
 
 // Frees a character: its texture bank slot, both blend trees, its skin, library, model, buffers

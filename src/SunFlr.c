@@ -472,7 +472,7 @@ void SF_vUpdateSunFlare(s32 iViewportID) {
                 ViewController_GetRenderContext(iViewportID), pMgr->vSunPosition,
                 &spSunFlareViewportInfo->fSunX, &spSunFlareViewportInfo->fSunY,
                 &spSunFlareViewportInfo->fSunZ);
-        spSunFlareViewportInfo->aZBufferCoverages[1 - (gDisplFrameCount & 1)] =
+        spSunFlareViewportInfo->aZBufferCoverages[1 - (gDispFrameCount & 1)] =
                 SF_fComputeZBufferCoverage(iViewportID, spSunFlareViewportInfo);
         SF_vCopyZBufferZone(iViewportID);
     }

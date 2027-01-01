@@ -22,7 +22,7 @@ u32 lbl_80281B90;                      // one image buffer's size in bytes
 u8  gbResetButtonPressed;
 u8  lbl_80281B8D;                      // copy the frame's colour, not only its alpha
 u8  lbl_80281B8C;                      // cleared when a frame ends, set when the viewport is set
-s32 gDisplFrameCount;
+s32 gDispFrameCount;
 
 static void fn_80006A98(void);
 static void fn_80006B4C(void);
@@ -233,7 +233,7 @@ void Displ_FrameEnd(void) {
         GXCopyDisp(gDispImageBuffers[gDispSync.nBuf], 1);
         GXSetColorUpdate(1);
         GXSetAlphaUpdate(0);
-        gDisplFrameCount++;
+        gDispFrameCount++;
     }
 }
 

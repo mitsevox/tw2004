@@ -172,7 +172,7 @@ void FEObj_ObjectRender(u8 bTarget) {
         if (bTarget) {
             RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL, 1);
         } else {
-            RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_ALL, 1);
+            RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALL, 1);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_SetBlendFactors(4, 5);
@@ -191,7 +191,7 @@ void FEObj_ObjectRender(u8 bTarget) {
             }
         }
         RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
-        RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }

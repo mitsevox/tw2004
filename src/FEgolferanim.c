@@ -931,7 +931,7 @@ static void FE_ClearGolferFrame(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_ALL, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALL, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour);
@@ -940,7 +940,7 @@ static void FE_ClearGolferFrame(void) {
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -956,7 +956,7 @@ static void FE_DrawGolferTexture(void) {
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetConstantAlphaOn(0);
     RenderState_SetBlendFactors(4, 5);
-    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderView_SetUseCurrentMatrices(0);
@@ -985,7 +985,7 @@ static void FE_DrawGolferAlphaMask(void) {
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBlendFactors(4, 5);
     RenderState_SetConstantAlphaOn(0);
-    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_ALPHA, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALPHA, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour1);
@@ -998,7 +998,7 @@ static void FE_DrawGolferAlphaMask(void) {
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -1033,7 +1033,7 @@ static void FE_RenderGolfer(u8 bFull) {
         if (bFull) {
             RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL, 1);
         } else {
-            RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_ALL, 1);
+            RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALL, 1);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
@@ -1050,7 +1050,7 @@ static void FE_RenderGolfer(u8 bFull) {
             SKN_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
-        RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }

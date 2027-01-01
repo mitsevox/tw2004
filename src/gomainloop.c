@@ -114,10 +114,10 @@ void GO_vMinimalMainLoop(void) {
 // Each frame's start: everything with one buffer per field turns to the one for the field about to be
 // drawn. The start-up screens have no characters.
 static void GO_vSwapAllBuffers(void) {
-    GO_SwapAllBuffers_Empty(gDisplFrameCount & 1);
-    RenderView_SetField_Empty(gDisplFrameCount & 1);
+    GO_SwapAllBuffers_Empty(gDispFrameCount & 1);
+    RenderView_SetField_Empty(gDispFrameCount & 1);
     if (gSession.nGameType != GAMESTATE_STARTUP) {
-        CharacterRender_SetCurrentBuffer(gDisplFrameCount & 1);
+        CharacterRender_SetCurrentBuffer(gDispFrameCount & 1);
     }
 }
 
@@ -256,7 +256,7 @@ static void GO_vSetGenericFrameStates(void) {
     f32 fBlue = 128.0f;
 
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetFogStart(46.875f);
     RenderState_SetFogEnd(560.25f);
     RenderState_SetFogColour(fRed, fGreen, fBlue);

@@ -1,5 +1,5 @@
 // DynChain.c: the bones that swing on their own as a character moves and the wind blows: a ponytail,
-// the bust, the trouser legs and the sleeves. Each is a chain, made from a bone down through its
+// the chest, the trouser legs and the sleeves. Each is a chain, made from a bone down through its
 // children and updated with the model.
 
 #include "engine.h"
@@ -10,7 +10,7 @@
 
 static f32  DynChain_CalcSwaySpeed(u32 nFrame, f32 fPhase, f32 fWindSpeed);
 static f32  DynChain_CalcWindSpeed(void);
-static void DynChain_UpdateBust(CharModel* pModel, DynChain* pChain, f32 fDelta);
+static void DynChain_UpdateChest(CharModel* pModel, DynChain* pChain, f32 fDelta);
 static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta);
 static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta);
 static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelta);
@@ -201,8 +201,8 @@ void DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta) {
         if (pChain->nType == DYNCHAIN_TAIL) {
             DynChain_UpdateTail(pModel, pChain, fDelta);
         }
-        if (pChain->nType == DYNCHAIN_BUST) {
-            DynChain_UpdateBust(pModel, pChain, fDelta);
+        if (pChain->nType == DYNCHAIN_CHEST) {
+            DynChain_UpdateChest(pModel, pChain, fDelta);
         }
         if (pChain->nType == DYNCHAIN_PANT) {
             DynChain_UpdatePant(pModel, pChain, fDelta);
@@ -213,11 +213,11 @@ void DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     }
 }
 
-// Moves the bust: its tip belongs fLength from its bone along the bone's z axis. It springs back
+// Moves the chest: its tip belongs fLength from its bone along the bone's z axis. It springs back
 // there with a velocity that gravity pulls down, limited to a top speed and slowed by drag; it may
-// lag at most 0.4 (times the model's fBustAmount) behind, but never along the bone's y axis. The
+// lag at most 0.4 (times the model's fChestSwing) behind, but never along the bone's y axis. The
 // bone then turns to point at it. Not in the front end.
-static void DynChain_UpdateBust(CharModel* pModel, DynChain* pChain, f32 fDelta) {
+static void DynChain_UpdateChest(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 mScale[4][4];
     f32 mRot[4][4];
     f32 qTurn[4];
@@ -247,7 +247,7 @@ static void DynChain_UpdateBust(CharModel* pModel, DynChain* pChain, f32 fDelta)
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         return;
     }
-    fScale = pModel->fBustAmount;
+    fScale = pModel->fChestSwing;
     if (0.0f == fScale) {
         return;
     }
@@ -340,7 +340,7 @@ static void DynChain_UpdateBust(CharModel* pModel, DynChain* pChain, f32 fDelta)
 }
 
 // Moves a ponytail: each link below the top one trails behind, staying nearer to where it was the
-// less the model's fTailStiffness and the further down the chain it is, kept from passing 0.025
+// less the model's fPonytailStiffness and the further down the chain it is, kept from passing 0.025
 // along the top bone's z axis and held at fLength from its parent. Each bone then turns by how its
 // direction to the next one moved in this update (from vToNext, taken before the links move).
 static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta) {
@@ -371,7 +371,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
     f32 fAngle;
     int i;
 
-    fStiff = pModel->fTailStiffness;
+    fStiff = pModel->fPonytailStiffness;
     vUnitZ[0] = 0.0f;
     vUnitZ[1] = 0.0f;
     vUnitZ[2] = 1.0f;
@@ -510,7 +510,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
 
 // Sways a trouser leg in the wind: each link turns about two axes by sine waves (the two
 // DynChainSways), bigger the more the chain faces the way the wind blows (by the model's
-// fPantAmount), and bigger and faster the stronger the wind is. The bones are posed with the sway
+// fPantWindEffect), and bigger and faster the stronger the wind is. The bones are posed with the sway
 // and then set back to their rest rotations. Not in the front end.
 static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 vAxis1[4];
@@ -538,7 +538,7 @@ static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta)
     u32 nPeriod;
     int i;
 
-    fFaceAmt = pModel->fPantAmount;
+    fFaceAmt = pModel->fPantWindEffect;
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         return;
     }
@@ -705,7 +705,7 @@ static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta)
 
 // Hangs and sways a sleeve, a chain of one link: it bends down toward the ground the more its arm is
 // turned the way gDynChainSleeveAngles gives and the more level it is (fSleeveMaxBend at most, times
-// the model's fSleeveAmount), then sways by a sine wave about an axis across it and its upper arm
+// the model's fSleeveBend), then sways by a sine wave about an axis across it and its upper arm
 // (the right one's for chains 0-2, the left one's for 3-5). Not in the front end.
 static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 qTurn[4];
@@ -748,7 +748,7 @@ static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelt
     }
     fWindSpeed = DynChain_CalcWindSpeed();
     nTicks = 60.0f * (FRAME_RATE * fDelta);
-    fBend = pModel->fSleeveAmount;
+    fBend = pModel->fSleeveBend;
     fSway = DynChain_CalcSwaySpeed(pChain->nFrame, PI * pChain->nIndex / 8.0f, fWindSpeed);
     pChain->nFrame++;
     nTicks = nTicks * fSway;

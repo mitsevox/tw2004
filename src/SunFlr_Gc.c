@@ -60,7 +60,7 @@ void SF_vCopyZBufferZone(s32 iViewport_p) {
     int nSunX;
     f32 v[4];
     int nSunY;
-    int iCopy = (gDisplFrameCount + 3) % SUNFLARE_NUM_ZCOPIES;
+    int iCopy = (gDispFrameCount + 3) % SUNFLARE_NUM_ZCOPIES;
     int nLeft;
     int nTop;
     SunFlareZCopy* pCopy;
@@ -223,7 +223,7 @@ f32 SF_fComputeZBufferCoverage(s32 iViewport_p, SF_SSunFlareViewportInfo* spSunF
     u32 uZ;
 
     fSum = 0.0f;
-    pCopy = &spSunFlareViewportInfo->aZCopies[gDisplFrameCount % SUNFLARE_NUM_ZCOPIES];
+    pCopy = &spSunFlareViewportInfo->aZCopies[gDispFrameCount % SUNFLARE_NUM_ZCOPIES];
     pImage = pCopy->pImage;
     for (y = 0; y < pCopy->nHeight; y++) {
         for (x = 0; x < pCopy->nWidth; x++) {

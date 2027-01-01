@@ -808,12 +808,12 @@ CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLef
     }
     BitArray_FillArray(aAll, 0x80);
     SKEL_TransformBones(pModel, aAll);
-    pModel->pTailChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_TAIL1),
-                                         DYNCHAIN_TAIL, 0);
-    pModel->pRightBustChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_RBOOB),
-                                              DYNCHAIN_BUST, 0);
-    pModel->pLeftBustChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_LBOOB),
-                                             DYNCHAIN_BUST, 1);
+    pModel->pPonytailChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_TAIL1),
+                                             DYNCHAIN_TAIL, 0);
+    pModel->pRightChestChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_RBOOB),
+                                               DYNCHAIN_CHEST, 0);
+    pModel->pLeftChestChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_LBOOB),
+                                              DYNCHAIN_CHEST, 1);
     for (i = 0; i < 6; i++) {
         pModel->apPantChains[i] = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, gSkelPantBones[i]),
                                                   DYNCHAIN_PANT, i);
@@ -1107,14 +1107,14 @@ void SKEL_Free(CharModel* pModel) {
     Circular_MemFreeFunc(pModel->pBones);
     Circular_MemFreeFunc(pModel->pMatrices);
     Circular_MemFreeFunc(pModel->pPoses);
-    if (pModel->pTailChain != NULL) {
-        DynChain_Destroy(pModel->pTailChain);
+    if (pModel->pPonytailChain != NULL) {
+        DynChain_Destroy(pModel->pPonytailChain);
     }
-    if (pModel->pRightBustChain != NULL) {
-        DynChain_Destroy(pModel->pRightBustChain);
+    if (pModel->pRightChestChain != NULL) {
+        DynChain_Destroy(pModel->pRightChestChain);
     }
-    if (pModel->pLeftBustChain != NULL) {
-        DynChain_Destroy(pModel->pLeftBustChain);
+    if (pModel->pLeftChestChain != NULL) {
+        DynChain_Destroy(pModel->pLeftChestChain);
     }
     for (i = 0; i < 6; i++) {
         if (pModel->apPantChains[i] != NULL) {

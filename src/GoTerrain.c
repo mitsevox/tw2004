@@ -2639,14 +2639,14 @@ void SF_vSetSunColor(f32* xSunColor_p) {
 }
 
 // Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):
-// gomainloop.c passes the video field's parity (gDisplFrameCount & 1) each frame outside start-up; when
+// gomainloop.c passes the video field's parity (gDispFrameCount & 1) each frame outside start-up; when
 // the value equals that parity, which with that one caller is always, the stored value flips
 // instead. Nothing reads it.
 void CharacterRender_SetCurrentBuffer(s32 iBuffer) {
     s32 iNew;
 
     iNew = iBuffer;
-    if (iNew == (s32)(gDisplFrameCount & 1)) {
+    if (iNew == (s32)(gDispFrameCount & 1)) {
         iNew = gCharRendCurrentBuffer ^ 1;
     }
     gCharRendCurrentBuffer = iNew;

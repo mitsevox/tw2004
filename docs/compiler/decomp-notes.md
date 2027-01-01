@@ -316,7 +316,7 @@ The fixes that come up most often. Each points to its full entry below.
   GameMode26_ScoreShot 39 diffs -> 0 (parameter as `PlayerNumber_t`, nLead after nLength), GoDynObj DynObj_DrawGolfBalls
   38 -> 0 (`s32 i`, pLogoA before pLogoB).
 - **[verified] An identity read inside a declaration's initializer** (`int n = fn_X_Read(p->n38);`)
-  fixes a register order that the same read as a statement does not (hwsBurn HwsBurn_CopyEntries: 5 diffs ->
+  fixes a register order that the same read as a statement does not (hwsBurn HwsBurn_CopyGeoms: 5 diffs ->
   0; leversweep's statement-level levers stopped at 5).
 - **[verified] One local per job**: reusing a counter or pointer for a second job merges registers
   EA kept apart. SkinPart SkinPart_ListChosenTextures 9 -> 0 (new `v`/`m` loop counters), char
@@ -606,7 +606,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `(uptr)` casts give the same code as `(u32)` for address arithmetic**: use them, they are
   64-bit safe (Terrain_HeightAt).
 - **[verified] Copy a `u16` field to a `u32` local before shifting** it into a pointer offset: plain `slwi`
-  instead of `clrlslwi` (SkinMorph SkinMorph_StoreMesh 95 -> 100).
+  instead of `clrlslwi` (SkinMorph SkinMorph_StoreChannel 95 -> 100).
 - **[verified] A 64-bit id packed from u16s**: `u <<= 16; u |= p[i];` gives `slwi; or`
   (ShaderObjectsData fn_80074A24 67.7 -> 100).
 - **[verified] `int` and `s32` allocate differently, in both directions**: an `s32` parameter where `int`
@@ -1113,7 +1113,7 @@ The fixes that come up most often. Each points to its full entry below.
   - `.bss` definitions go in reverse address
     order, and `.bss`/`.sdata` ranges end at the last symbol's padded size (Trax).
   - lint reports `ub-no-prototype` when a trailing `// comment` sits on a function-definition line: put the
-    comment on the line above (SkinBurn SkinBurn_RenumberMeshBits).
+    comment on the line above (SkinBurn SkinBurn_RenumberChannelMatrices).
   - **A unit whose `.sdata2` constants come out in the wrong order** (every function exact, DOL fails) had a
     function EA's linker stripped. Put an unused `static <Unit>_StrippedFn` that uses the out-of-order
     constants, in EA's order, just before their first user; check with `objdump -s -j .sdata2`. `x * 1.0f`

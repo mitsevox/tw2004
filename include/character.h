@@ -193,16 +193,16 @@ typedef struct CharModel {
     u8        bLeftHanded;      // 0x0EE  Character_IsLeftHanded (set by SKEL_LoadFromMem and
                                 //        Character_SetLeftHanded)
     u8        unkEF;
-    struct DynChain* pTailChain;        // 0x0F0  } the bones that swing on their own, each NULL
-    struct DynChain* pRightBustChain;   // 0x0F4  }   when the model has no such bone; destroyed
-    struct DynChain* pLeftBustChain;    // 0x0F8  }   with the model
+    struct DynChain* pPonytailChain;    // 0x0F0  } the bones that swing on their own, each NULL
+    struct DynChain* pRightChestChain;  // 0x0F4  }   when the model has no such bone; destroyed
+    struct DynChain* pLeftChestChain;   // 0x0F8  }   with the model
     struct DynChain* apPantChains[DYNCHAIN_NUM_PANTS];      // 0x0FC  }
     struct DynChain* apSleeveChains[DYNCHAIN_NUM_SLEEVES];  // 0x114  }
-    f32       fBustAmount;      // 0x12C  } how much they swing, from the CHR object's header
-    f32       fTailStiffness;   // 0x130  }   (Character_CreateFromMem); 0: the bust not at all,
-    f32       fPantAmount;      // 0x134  }   the tail the most
+    f32       fChestSwing;      // 0x12C  } how much they swing, from the CHR object's header
+    f32       fPonytailStiffness; // 0x130  }   (Character_CreateFromMem); 0: the chest not at all,
+    f32       fPantWindEffect;  // 0x134  }   the ponytail the most
     f32       fUnread;          // 0x138  }
-    f32       fSleeveAmount;    // 0x13C  }
+    f32       fSleeveBend;      // 0x13C  }
     f32       aBoneScales[128][3]; // 0x140  per bone, a factor for each axis: reset to 1 by
                                 //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
     f32       qRightShoulderRest[4]; // 0x740  } rotations (quaternions) SKEL_InitHalfJoints fills in
@@ -220,7 +220,7 @@ typedef struct CharModel {
 // What a chain is, and so how it moves.
 typedef enum TDynChainTypeT {
     DYNCHAIN_TAIL = 0,          // a ponytail: trails behind the head
-    DYNCHAIN_BUST = 1,          // falls and springs back
+    DYNCHAIN_CHEST = 1,          // falls and springs back
     DYNCHAIN_PANT = 2,          // a trouser leg: sways in the wind
     DYNCHAIN_SLEEVE = 3         // hangs down, and sways in the wind
 } TDynChainTypeT;
@@ -228,9 +228,9 @@ typedef enum TDynChainTypeT {
 // A bone of a chain.
 typedef struct DynChainLink {
     f32  fLength;               // 0x00  to its parent bone in the rest pose (0.5 except a tail's)
-    f32  vPosition[4];          // 0x04  where a bust's tip is
+    f32  vPosition[4];          // 0x04  where a chest bone's tip is
     f32  vLastPosition[4];      // 0x14  vPosition as the last update left it; not read
-    f32  vVelocity[4];          // 0x24  how far a bust's tip moves in an update
+    f32  vVelocity[4];          // 0x24  how far a chest bone's tip moves in an update
     f32  vToNext[4];            // 0x34  from a tail's bone to its next one, before they move
     f32  qBoneRotation[4];      // 0x44  the bone's rotation without the sway
     f32  qLastBoneRotation[4];  // 0x54  not read
@@ -238,7 +238,7 @@ typedef struct DynChainLink {
     f32  vLastBonePosition[4];  // 0x74  not read
     s32  nBone;                 // 0x84
     s32  nParent;               // 0x88  its bone's parent
-    f32  fLag;                  // 0x8C  how far behind a bust's tip was; not read
+    f32  fLag;                  // 0x8C  how far behind a chest bone's tip was; not read
 } DynChainLink;
 LAYOUT_ASSERT(DynChainLink, 0x90);
 

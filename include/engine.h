@@ -1311,7 +1311,7 @@ typedef struct ScreenCopy {
 
 extern ScreenCopy  gScreenCopy;
 extern ScreenCopy* gpScreenCopy;
-extern s32 gDisplFrameCount;    // frames sent to the screen; bit 0: the video field being drawn
+extern s32 gDispFrameCount;    // frames sent to the screen; bit 0: the video field being drawn
 
 // ---- the depth-of-field blur (DepthField.c) -------------------------------------------------
 

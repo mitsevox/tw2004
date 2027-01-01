@@ -288,7 +288,7 @@ choice, and the golfer's streamed textures and clothes.
 | CharSliders.c | EA | body sliders: definitions, bone and morph-target blending |
 | hwsBurn.c | EA | "burns" a skin description into one block |
 | hwsMaterial_Gc.c | EA | a skin's materials and their textures |
-| hwsOverride_Gc.c | EA | per-mesh overrides of a skin's meshes |
+| hwsOverride_Gc.c | EA | per-channel overrides of a skin's channels |
 | hwsRender_Gc.c | EA | the GameCube skin renderer |
 | DynChain.c | EA | bone chains that swing on their own (hair, cloth) |
 | SkinMorph.c | EA | morph targets applied in a 16.16 fixed-point work area |

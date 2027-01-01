@@ -99,10 +99,10 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
         DS_vEnableZBufferUpdate(0);
     }
     if (!(uFlags & RC_CLEAR_WRITE_COLOR)) {
-        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDisplFrameCount & 1,
+        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                      DS_WRITE_NOTHING, 1);
     } else {
-        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDisplFrameCount & 1,
+        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                      DS_WRITE_ALL, 1);
     }
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -116,7 +116,7 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_Flush();
 }
 

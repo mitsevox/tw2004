@@ -287,7 +287,7 @@ void SD_Update(void) {
 static void SD_UpdateGlobalParameters(void) {
     SD_SGlobalParameters* pParams = SD_GetGlobalParameters();
 
-    pParams->nUnreadVideoFrame = gDisplFrameCount;
+    pParams->nUnreadVideoFrame = gDispFrameCount;
 }
 
 static void SD_Init_Empty(void) {

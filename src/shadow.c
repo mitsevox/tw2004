@@ -353,7 +353,7 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetScissor(0, 0, 0x200, 0x1C0);
     RC_vSetCurrentRenderCtx(pOldCamera);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -499,7 +499,7 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     fn_8002A608(&p->tex);
     RenderState_Flush();
 
@@ -554,7 +554,7 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     SD_DrawShaderObject(&p->aMesh[nView]);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDisplFrameCount & 1, DS_WRITE_ALL, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_ALL, 1);
     RenderState_Flush();
 }
 

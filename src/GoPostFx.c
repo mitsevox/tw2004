@@ -223,7 +223,7 @@ static void PostFx_DrawFocusAllViews(void) {
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (gPostFxFocus[i].bOn && ViewController_IsActive(i)) {
             PostFx_DrawFocus(gPostFxFocus[i].vColor, gPostFxFocus[i].fX, gPostFxFocus[i].fY,
-                             gPostFxFocus[i].bBlur, i, gDisplFrameCount & 1);
+                             gPostFxFocus[i].bBlur, i, gDispFrameCount & 1);
             gPostFxFocus[i].bOn = 0;
         }
     }
@@ -235,7 +235,7 @@ static void PostFx_DrawBlurAllViews(void) {
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (gPostFxBlur[i].bOn && ViewController_IsActive(i)) {
-            PostFx_DrawBlur(gDisplFrameCount & 1, i, gPostFxBlur[i].fBlur, gPostFxBlur[i].fShake);
+            PostFx_DrawBlur(gDispFrameCount & 1, i, gPostFxBlur[i].fBlur, gPostFxBlur[i].fShake);
             gPostFxBlur[i].bOn = 0;
         }
     }
@@ -382,7 +382,7 @@ void PostFx_SetUpViewsForBlurring(void) {
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (gPostFxBlur[i].bOn) {
-            PostFx_SetUpViewForBlurring(gDisplFrameCount & 1, RC_spGetCurrentRenderCtx());
+            PostFx_SetUpViewForBlurring(gDispFrameCount & 1, RC_spGetCurrentRenderCtx());
             return;
         }
     }
@@ -395,7 +395,7 @@ void PostFx_RestoreViewsForBlurring(void) {
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (gPostFxBlur[i].bOn) {
-            PostFx_RestoreViewForBlurring(gDisplFrameCount & 1, ViewController_GetRenderContext(i));
+            PostFx_RestoreViewForBlurring(gDispFrameCount & 1, ViewController_GetRenderContext(i));
         }
     }
 }
@@ -604,7 +604,7 @@ static void PostFx_DrawFocusScreenCopy(int nField, RenderCamera* pCamera) {
     RenderView_SetUseCurrentMatrices(0);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, aUVs, 2);
-    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);

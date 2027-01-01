@@ -193,13 +193,13 @@ void UI_Obj_RenderBoostUI(int nObj) {
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDisplFrameCount & 1, DS_WRITE_NOTHING, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_NOTHING, 1);
     RenderState_Flush();
     GXSetZMode(1, 7, 1);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aRect[0], NULL, NULL, 2);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_Flush();
 
     // the object's own lens
