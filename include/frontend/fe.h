@@ -640,8 +640,8 @@ void FEObj_UnRegisterStreamClients(void);
 void FEObj_InitModule(void);
 void FEObj_CloseModule(void);
 void FEObj_InitForRender(void);
-void FEObj_UploadBallLogoTexture(char* texName);  // the logo on it (NULL: none)
-void FEObj_ObjectRender(u8 bTarget);              // the ball in the menu golfer's hand
+void FEObj_UploadBallLogoTexture(const char* texName);    // the logo on it (NULL: none)
+void FEObj_ObjectRender(u8 bOffscreen);     // the ball in the menu golfer's hand
 
 // ---- the logo editor (FE_LogoDesign.c) -------------------------------------------------------
 
