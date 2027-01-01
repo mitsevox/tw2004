@@ -96,7 +96,7 @@ typedef struct GlowObject {
 #define SUNFLARE_WINDOW_HEIGHT 6
 
 // A copy of the depth buffer: a square Z24X8 texture a little larger than the window, as copies
-// start on a multiple of four pixels. A view keeps one per video field, four fields round.
+// start on a multiple of four pixels. A view has four, used in turn, one a frame.
 #define SUNFLARE_ZCOPY_SIZE  12
 #define SUNFLARE_ZCOPY_BYTES (SUNFLARE_ZCOPY_SIZE * SUNFLARE_ZCOPY_SIZE * 4)
 #define SUNFLARE_NUM_ZCOPIES 4
