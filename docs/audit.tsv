@@ -42,7 +42,7 @@ FE_PGATourMessages.c	open
 FEgolferanim.c	open		
 GameAudio.c	open		
 GameEffects.c	open		
-GameHoleContests.c	open		
+GameHoleContests.c	done	103d9113	claude-review
 GameMessages.c	open		
 GameMode.c	open		
 GameMode11.c	open		
@@ -54,21 +54,21 @@ GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
 GameModeDriverPGATour.c	open		
-GameModeDriver_RealTimeEvents.c	open		
-GameMode_AlternateShot.c	open		
+GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
+GameMode_AlternateShot.c	done	984487ba	claude-review
 GameMode_Battle.c	done	396f100b	claude-review
 GameMode_BestBall.c	done	2b73d466	claude-review
-GameMode_FourBall.c	open		
+GameMode_FourBall.c	done	eef454d7	claude-review
 GameMode_Match.c	done	74c12877	claude-review
 GameMode_Practice.c	done	b675e0d1	claude-review
 GameMode_Replay.c	done	bb1c8ded	claude-review
-GameMode_SkillZoneBase.c	open		
+GameMode_SkillZoneBase.c	done	038c2e14	claude-review
 GameMode_SkillZoneCapture.c	open		
 GameMode_SkillZoneHorse.c	open		
-GameMode_SkillZoneTarget.c	open		
+GameMode_SkillZoneTarget.c	done	b7762153	claude-review
 GameMode_SkillZoneTargetToTarget.c	open		
 GameMode_SkillZoneTimed.c	open		
-GameMode_Skins.c	open		
+GameMode_Skins.c	done	a54784c5	claude-review
 GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
 GameRound.c	open		
@@ -141,7 +141,7 @@ LLTexGrp.c	done	ed994340	claude-review
 LLTime.c	done	49974e64	claude-review
 LLVideo.c	open		
 LadderMap.c	done	8af28b75	claude-review
-LadderedMode.c	open		
+LadderedMode.c	done	1a69726c	claude-review
 MC.c	open		
 MC_Gc.c	open		
 Main.c	done	c80db2da	claude-review

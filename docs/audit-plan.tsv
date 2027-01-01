@@ -150,7 +150,7 @@ order	area	file	task	scope	state
 147	The round	HoleScore.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	open
 148	The round	HoleScore.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_Vec3Sub	open
 149	The round	HoleScore.c	whole-file review	the whole file	open
-150	The round	GameHoleContests.c	pass	the whole file	open
+150	The round	GameHoleContests.c	pass	the whole file	done
 151	The round	GameMessages.c	pass	the whole file	open
 152	The round	GameRound.c	chunk 1/2	GM_Vec4Sub .. GM_UserHasEagledHole	open
 153	The round	GameRound.c	chunk 2/2	GM_GetPar5EagleDate .. GUI_SendMessage31	open
@@ -175,15 +175,15 @@ order	area	file	task	scope	state
 172	Game modes	GameMode_Stableford.c	pass	the whole file	done
 173	Game modes	GameMode_Match.c	pass	the whole file	done
 174	Game modes	GameMode_BestBall.c	pass	the whole file	done
-175	Game modes	LadderedMode.c	pass	the whole file	open
-176	Game modes	GameMode_AlternateShot.c	pass	the whole file	open
-177	Game modes	GameMode_FourBall.c	pass	the whole file	open
-178	Game modes	GameModeDriver_RealTimeEvents.c	pass	the whole file	open
+175	Game modes	LadderedMode.c	pass	the whole file	done
+176	Game modes	GameMode_AlternateShot.c	pass	the whole file	done
+177	Game modes	GameMode_FourBall.c	pass	the whole file	done
+178	Game modes	GameModeDriver_RealTimeEvents.c	pass	the whole file	done
 179	Game modes	GameMode_Battle.c	pass	the whole file	done
 180	Game modes	GameMode12.c	pass	the whole file	done
-181	Game modes	GameMode_Skins.c	pass	the whole file	open
+181	Game modes	GameMode_Skins.c	pass	the whole file	done
 182	Game modes	GameMode_SkillZoneCapture.c	pass	the whole file	open
-183	Game modes	GameMode_SkillZoneTarget.c	pass	the whole file	open
+183	Game modes	GameMode_SkillZoneTarget.c	pass	the whole file	done
 184	Game modes	GameMode_SkillZoneTargetToTarget.c	pass	the whole file	open
 185	Game modes	GameMode_SkillZoneHorse.c	pass	the whole file	open
 186	Game modes	PlayNowMode.c	chunk 1/2	PlayNow_Init .. PlayNow_GetMedal	open
@@ -195,7 +195,7 @@ order	area	file	task	scope	state
 192	Game modes	GameMode8.c	whole-file review	the whole file	open
 193	Game modes	GameMode_SkillZoneTimed.c	pass	the whole file	open
 194	Game modes	GameMode22.c	pass	the whole file	open
-195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	open
+195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	done
 196	Career	Calendar.c	pass	the whole file	done
 197	Career	LadderMap.c	pass	the whole file	done
 198	Career	GameMode4Menu.c	pass	the whole file	done
