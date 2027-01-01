@@ -362,7 +362,7 @@ order	area	file	task	scope	state
 355	Front end and UI	GameUICommands.c	chunk 3/4	GM_vReportCaddieTipWindow .. GM_vGetHoleContestWon	open
 356	Front end and UI	GameUICommands.c	chunk 4/4	GM_vIsLadderEvent .. Gaud_StartPlaylist18Comment	open
 357	Front end and UI	GameUICommands.c	whole-file review	the whole file	open
-358	Front end and UI	uiArc.c	pass	the whole file	open
+358	Front end and UI	uiArc.c	pass	the whole file	done
 359	Front end and UI	FE_CrAPDB.c	chunk 1/3	FE_CrAP_InitModule .. FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID	open
 360	Front end and UI	FE_CrAPDB.c	chunk 2/3	FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex .. FE_CrAP_GetUnlockMessageFrom	open
 361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_SendHint10Args	open

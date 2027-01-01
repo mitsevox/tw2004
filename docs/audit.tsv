@@ -244,7 +244,7 @@ startUp.c	open
 stateFunc.c	open		
 statemain.c	done	eee7aafb	claude-review
 target.c	open		
-uiArc.c	open		
+uiArc.c	done	b9bfa147	claude-review
 uiEATrax.c	done	23240ea3	claude-review
 uiLoadFile.c	open		
 uiObject.c	open		
