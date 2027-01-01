@@ -21,7 +21,7 @@ typedef struct TraxState {
     u8   bShow;                 // 0x00
     s32  nFrames;               // 0x04  frames shown so far
     s8   nTrack;                // 0x08  the song (gEATraxSongs)
-    s32  nFont;                 // 0x0C  UFont_SetFont's: 2 in the menus, else 1
+    s32  nFont;                 // 0x0C  FO_SetCurrentFont's: 2 in the menus, else 1
     s32  nLogo;                 // 0x10  the EA Trax logo's texture bank slot ('TRXT'), -1: none
 } TraxState;
 LAYOUT_ASSERT(TraxState, 0x14);

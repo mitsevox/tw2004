@@ -1514,8 +1514,6 @@ void Resources_UpdateOldResourceTime(TStreamData* pRes);
 
 // ---- fonts -----------------------------------------------------------------------------------
 
-f32  fn_80012C30(char* sz);             // UFont.c: a string's width
-void FO_vSetCurrentTextMode(s32 uMode); // FO_TEXT_*: how the next strings are drawn
 
 // A stop of a text color gradient (FO_CalcGradientColor).
 typedef struct UFontStop {
@@ -1525,7 +1523,7 @@ typedef struct UFontStop {
 } UFontStop;                      // 0x0C
 
 // The text settings: how the next string is drawn. Each queued string keeps its own copy
-// (UFont_DrawString), linked through pNext. Positions and sizes are fractions of the text area.
+// (FO_vAddStringToDisplayList), linked through pNext. Positions and sizes are fractions of the text area.
 typedef struct FO_SFontPacket {
     struct FO_SFontPacket* pNext; // 0x00  the next string queued on the same font
     f32   fGradientStart;         // 0x04  where the gradient across the text starts ...
@@ -1575,7 +1573,7 @@ LAYOUT_ASSERT(FO_SFontPacket, 0xD8);
 
 // FO_SFontPacket.uTextFlags: how the text is drawn about fX, fY. Its left and top edges are on the
 // point unless one of these says otherwise.
-typedef enum FO_ETextFlags {
+typedef enum FO_FTextMode {
     FO_TEXT_RIGHT = 0x1,            // the right edge on the point
     FO_TEXT_CENTER_X = 0x2,
     FO_TEXT_ALIGN_POINT_X = 0x4,    // the fraction fAlignPointX of the width on the point
@@ -1585,7 +1583,7 @@ typedef enum FO_ETextFlags {
     FO_TEXT_ALIGN_POINT_Y = 0x400,  // the fraction fAlignPointY of the height on the point
     FO_TEXT_Y_MASK = 0xFF00,
     FO_TEXT_SHADOW = 0x10000,       // a shadow drawn first
-} FO_ETextFlags;
+} FO_FTextMode;
 
 // FO_SFontPacket.nColor: the packet's own color; the values below it pick one of gFontColors.
 #define FO_COLOR_GRAY   10
@@ -1593,24 +1591,33 @@ typedef enum FO_ETextFlags {
 #define FO_COLOR_CUSTOM 18
 #define FO_NUM_COLORS   19
 
-FO_SFontPacket* FO_spGetCurrentPacket(void);    // UFont.c: the current text settings
-void UFont_DrawString(char* sz, f32 x, f32 y);       // UFont.c: draw a string
-void UFont_PackColor(const f32* pColor, u8* pOut);       // UFont.c: pack an RGBA colour into pOut
+// What FO_vAddStringToDisplayList does with a string (UFontState.nAddMode).
+typedef enum FO_EAddMode {
+    FO_ADD_QUEUED = 0,            // queues it for FO_vAddAllToDisplayList
+    FO_ADD_AT_ONCE = 1            // draws it
+} FO_EAddMode;
+
+// UFont.c: the fonts' slots, the current text settings, and the calls that draw strings with them.
 void FO_vInitModule(void);
 void FO_vCloseModule(void);
-void UFont_ResetContext(void);
-void UFont_LoadFont(u32 uSlot, void* pData, s32 bFlag);
-void UFont_FreeFont(int nSlot);
-void UFont_SetFont(s32 nFont);
-void FO_vSetCurrentAddMode(s32 nMode);  // 1: strings are drawn at once, 0: queued
-s32  FO_eGetCurrentAddMode(void);
-void UFont_DrawQueue(void);
-void fn_80012B2C(f32 x0, f32 x1);
-void fn_80012B6C(f32 x0);
+s32  FO_FindFreeFontSlot(void);                 // the first free font slot, or -1
+void FO_LoadFontIntoSlot(u32 uSlot, void* pData, s32 bUnused);
+void FO_FreeFontInSlot(int nSlot);
+FO_SFontPacket* FO_spGetCurrentPacket(void);    // the current text settings
+void FO_vSetDefaultStates(void);
+void FO_SetCurrentFont(s32 nFont);              // the slot of the font the next strings are drawn with
+void FO_vSetCurrentAddMode(FO_EAddMode eAddMode_p);
+FO_EAddMode FO_eGetCurrentAddMode(void);
+void FO_SetScreenScale(f32 fScaleX, f32 fScaleY);
+void FO_vSetCurrentSpacingScaleFactor(f32 fSpacingScaleFactor_p);
 void FO_vSetCurrentScaleFactor(f32 fWidthScaleFactor_p, f32 fHeightScaleFactor_p);
-void fn_80012C54_SetWordWrap(s32 v);
-void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3);
-s32  UFont_FindFreeSlot(void);
+void FO_SetWordWrap(s32 bWordWrap);
+void FO_SetWordWrapBox(f32 fX, f32 fY, f32 fWidth, f32 fHeight);
+void FO_vSetCurrentTextMode(FO_FTextMode flTextMode_p); // how the next strings are drawn
+f32  FO_fGetStringSize(char* chpString_p);      // a string's width in the font of slot 4
+void FO_vAddStringToDisplayList(f32 fPositionX_p, f32 fPositionY_p, char* chpString_p);
+void FO_vAddAllToDisplayList(void);             // draws the queued strings
+void FO_PackColor(const f32* vColor, u8* pOut); // packs an RGBA color into four bytes
 void FO_vSetCurrentColorRGB(f32* pColor);                  // target.c: draw text in this colour
 
 // The header of an 'sfn ' font stream object. A stream whose uFlags reads above 100 is stored
@@ -1720,14 +1727,10 @@ typedef enum FO_DrawMode {
     FO_DRAW_TURNED = 1            // the text is turned or has a gradient
 } FO_DrawMode;
 
-// What UFont_DrawString does with a string (UFontState.nAddMode).
-typedef enum FO_EAddMode {
-    FO_ADD_QUEUED = 0,            // queues it for UFont_DrawQueue
-    FO_ADD_AT_ONCE = 1            // draws it
-} FO_EAddMode;
-
-// UFont.c's state (gpUFontState points at the 0x1E0-byte block gUFontState).
-#define UFONT_NUM_FONTS 6
+// UFont.c's state.
+#define UFONT_NUM_FONTS 6           // font slots
+#define UFONT_MAX_QUEUED_STRINGS 50
+#define UFONT_QUEUED_TEXT_SIZE 500  // room for the queued strings' text, in bytes
 typedef struct UFontState {
     u32   aUnreadPaletteWords[FO_NUM_PALETTES]; // 0x00  one per palette; nothing sets them
     GXTlutObj aTluts[FO_NUM_PALETTES];      // 0x0C  the glyph palettes' GX objects
@@ -1736,13 +1739,13 @@ typedef struct UFontState {
                                                                 //       intensity)
     FO_SFont* apFonts[UFONT_NUM_FONTS];     // 0xA0  loaded fonts; NULL: a free slot
     FO_SFontPacket* apQueue[UFONT_NUM_FONTS];   // 0xB8  each font's queued strings, newest first
-    FO_SFontPacket* pQueuePool;   // 0xD0  room for 50 queued strings
+    FO_SFontPacket* pQueuePool;   // 0xD0  room for UFONT_MAX_QUEUED_STRINGS queued strings
     FO_SFontPacket* pQueueNext;   // 0xD4  the pool's next free entry
     u8    unkD8[0xE0 - 0xD8];
     FO_SFontPacket ctx;           // 0xE0  the current settings
-    s32   nAddMode;               // 0x1B8  FO_EAddMode
-    char* pStrings;               // 0x1BC  0x1F4 bytes of queued text
-    char* pStringNext;            // 0x1C0
+    FO_EAddMode nAddMode;         // 0x1B8
+    char* pStrings;               // 0x1BC  the queued strings' text
+    char* pStringNext;            // 0x1C0  where the next one's text goes
     u8    unk1C4[0x1E0 - 0x1C4];
 } UFontState;
 LAYOUT_ASSERT(UFontState, 0x1E0);

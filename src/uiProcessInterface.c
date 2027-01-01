@@ -154,13 +154,13 @@ void UI_DrawInterface(s32 nTicks) {
         RenderView_SetColor(NULL);
         RenderView_SetScale(1.0f / SCREEN_WIDTH, 1.0f / SCREEN_HEIGHT);
         FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
-        fn_80012C54_SetWordWrap(1);
+        FO_SetWordWrap(1);
         UI_SetTextLineSpacing(0.85f);
         if (gpFrontEnd != NULL) {
             UISDrawObjects(gpFrontEnd->pHandler, nTicks);
         }
         UI_SetTextLineSpacing(1.0f);
-        fn_80012C54_SetWordWrap(0);
+        FO_SetWordWrap(0);
         RenderView_SetScale(1.0f, 1.0f);
         DS_vEnableZBufferUpdate(1);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
@@ -179,7 +179,7 @@ void UI_DrawInterface(s32 nTicks) {
                 UISProcessHint(gpFrontEnd->pHandler, 0x24, 1, aArgs);
             }
         }
-        UFont_ResetContext();
+        FO_vSetDefaultStates();
     }
 }
 

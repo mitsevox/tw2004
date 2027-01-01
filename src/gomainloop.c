@@ -728,7 +728,7 @@ static void GO_vRenderInGame(void) {
         PostFx_DrawSplitScreenLine();
     }
     UI_DrawInterface(1);
-    UFont_DrawQueue();
+    FO_vAddAllToDisplayList();
     GameEffects_UpdateGameEffects(ViewController_GetActivePlayerNumber(0));
     GameEffects_RenderGameBreakerEffects();
     PostFx_RestoreViewsForBlurring();
@@ -745,7 +745,7 @@ static void GO_vRenderStartup(void) {
         GO_vSetGenericViewStates(0);
         UI_DrawInterface(1);
     }
-    UFont_DrawQueue();
+    FO_vAddAllToDisplayList();
     UI_UpdateInterface(1);
     UI_ExitFade();
     PostFx_DrawPostFx();
@@ -775,7 +775,7 @@ static void GO_vRenderFE(void) {
             FE_vRenderGolferAllPhase2();
         }
     }
-    UFont_DrawQueue();
+    FO_vAddAllToDisplayList();
     UI_EATraxDraw();
     UI_ExitFade();
     UI_UpdateInterface(1);

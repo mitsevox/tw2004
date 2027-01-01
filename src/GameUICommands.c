@@ -2848,9 +2848,10 @@ static void IG_vRewardCommentaryIsPlaying(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Gaud_RewardCommentaryIsPlaying();
 }
 
-// Command 196: the width of string pArgs[0] (UFont.c fn_80012C30) times 512, as a float.
+// Command 196: the width of string pArgs[0] in the font of slot 4 (FO_fGetStringSize), in pixels (times
+// SCREEN_WIDTH), as a float.
 static void IG_vGetStringSize(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * FO_fGetStringSize(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Command 198: the local user's player index: always 0.

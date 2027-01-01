@@ -168,8 +168,8 @@ static void UI_StreamLoadFonts(TStreamData* pObject) {
         uFont = gpUIFonts[1 + i];        // fake match: through a local, as in UI_RelocatePictureList
         uFont += (uptr)pData;
         gpUIFonts[1 + i] = uFont;
-        nSlot = UFont_FindFreeSlot();
-        UFont_LoadFont(nSlot, &((UIFont*)gpUIFonts[1 + i])->nSlot, 0);
+        nSlot = FO_FindFreeFontSlot();
+        FO_LoadFontIntoSlot(nSlot, &((UIFont*)gpUIFonts[1 + i])->nSlot, 0);
         ((UIFont*)gpUIFonts[1 + i])->nSlot = nSlot;
     }
     Circular_MemFreeFunc(pObject);
@@ -230,7 +230,7 @@ void UI_FreeFonts(u32* pTable) {
 
     if (pTable != NULL) {
         for (i = 0; i < pTable[0]; i++) {
-            UFont_FreeFont(((UIFont*)pTable[1 + i])->nSlot);
+            FO_FreeFontInSlot(((UIFont*)pTable[1 + i])->nSlot);
         }
         Circular_MemFreeFunc(pTable);
     }
