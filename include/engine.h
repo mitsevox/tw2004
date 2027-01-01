@@ -1876,6 +1876,8 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
+    EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
 } EVENTID_e;
 typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   // event.c's table
@@ -1929,7 +1931,6 @@ void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_Message
 void Gaud_SetMusicLevel(f32 f);                // }
 void LLMath_CopyVec3(const f32* pSrc, f32* pDst); // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
-void BreakLine_Reset(int nView);
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bFlag);
 void EASBio_IncrementGamesWon(u32 uCount);

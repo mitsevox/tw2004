@@ -7,6 +7,7 @@
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "breakline.h"
 #include "game/save.h"
 #include "game/earnings.h"
 #include "game/modes/pgatoursim.h"

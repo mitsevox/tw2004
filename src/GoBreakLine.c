@@ -1,8 +1,6 @@
-// GoBreakLine.c: the putt's break line, a line on the green from the ball that shows how the putt
-// will break (BreakLine, breakline.h). When the player stands over a putt, a copy of the ball is
-// launched with the putt's power for the distance and stepped a little each frame, laying a
-// textured strip behind it; the point where it came nearest the cup is kept for
-// GameAnalysis_GetPuttBreakAngle. Also the caddie's putt read in feet (BreakLine_GetCaddyTipInfo).
+// GoBreakLine.c: the putt's break line, drawn on the green from the ball to show how the putt breaks
+// (breakline.h). A copy of the ball, hit with the putt's power for the distance, rolls a little each
+// frame and lays a textured strip behind it. Also the caddie's putt read (BreakLine_GetCaddyTipInfo).
 
 #include "golfer.h"
 #include "game.h"
@@ -10,23 +8,20 @@
 #include "breakline.h"
 #include "charstate.h"
 
-u8 gbBreakLineOn;            // a line was started (BreakLine_Reset); BreakLine_Update steps it
-BreakLine* gpBreakLine;      // the line's state, allocated by BreakLine_InitModule
+u8 gbBreakLineOn;            // a line was started on this hole (BreakLine_Reset)
+BreakLine* gpBreakLine;      // the lines of both views
 
-static void BreakLine_Render(int nView);
-static void BreakLine_Vec3Add(f32* pA, f32* pB, f32* pOut);
-static void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-static void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void BreakLine_Render(int viewport);
+static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
+static void LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 27.0f BreakLine_InitModule uses first; its body is unknown.
-static f32 GoBreakLine_StrippedFn(f32 x) {
+// fake match: never called, orders the float constants
+static f32 BreakLine_OrderConstants(f32 x) {
     return x + 1.0f;
 }
 
-// Allocates the break line's state (gpBreakLine) at start-up and sets its fade from alpha 27 at the
-// ball (fStartAlpha) to 0 at the end (fEndAlpha), with fUnread2 20 and fUnread3 0.009, which
-// nothing in this file reads.
+// Allocates the lines' state. A line fades from alpha 27 where the ball started to 0 at its end.
 void BreakLine_InitModule(void) {
     gpBreakLine = Circular_MemAllocFunc(sizeof(BreakLine), MEMTYPE_LOW, 16, "GoBreakLine.c", 93);
     gpBreakLine->fStartAlpha = 27.0f;
@@ -35,17 +30,16 @@ void BreakLine_InitModule(void) {
     gpBreakLine->fUnread3 = 0.009f;
 }
 
-// Frees the break line's state (BreakLine_InitModule's allocation).
 void BreakLine_CloseModule(void) {
     Circular_MemFreeFunc(gpBreakLine);
     gpBreakLine = NULL;
 }
 
-// Sets the line up for a hole: its settings, a mesh per view, the "brkline" texture and the pin.
+// Sets the lines up for a hole: their look, a mesh per view, the texture and the pin. None is on yet.
 void BreakLine_InitForHole(void) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int nPin = Game_CurrentPinSet();
-    s32 desc[2];
+    DynRenderSize size;
     u64 uHash;
 
     gpBreakLine->fSimSeconds = 0.02f;
@@ -56,185 +50,188 @@ void BreakLine_InitForHole(void) {
     gpBreakLine->fScrollV = 0.0f;
     gpBreakLine->fScrollSteps = 100.0f;
     gpBreakLine->fHalfWidth = 0.024f;
-    gpBreakLine->anColor[0] = 0x80;
-    gpBreakLine->anColor[1] = 0x80;
-    gpBreakLine->anColor[2] = 0x80;
-    gpBreakLine->anColor[3] = 0x33;
-    desc[0] = gSession.nSplitScreen ? 450 : 900;
-    desc[1] = 1;
-    SD_InitShaderObject(&gpBreakLine->aMesh[0], SD_TYPE_PRELIT_UV_ANIMATION, desc);
+    gpBreakLine->vColor[0] = 0x80;
+    gpBreakLine->vColor[1] = 0x80;
+    gpBreakLine->vColor[2] = 0x80;
+    gpBreakLine->vColor[3] = 0x33;
+    size.nMaxVerts = gSession.nSplitScreen ? BREAKLINE_SPLIT_VERTS : BREAKLINE_VERTS;
+    size.nMaxDraws = 1;
+    SD_InitShaderObject(&gpBreakLine->mesh[0], SD_TYPE_PRELIT_UV_ANIMATION, &size);
     if (gSession.nSplitScreen) {
-        SD_InitShaderObject(&gpBreakLine->aMesh[1], SD_TYPE_PRELIT_UV_ANIMATION, desc);
+        SD_InitShaderObject(&gpBreakLine->mesh[1], SD_TYPE_PRELIT_UV_ANIMATION, &size);
     }
     uHash = FEtm_PackName("brkline");
     TG_iFindTextureGroupAndTexture(uHash, &gpBreakLine->pBank, &gpBreakLine->pTex);
     LLMath_CopyVec(&pCourse->pin[nPin].x, gpBreakLine->vPin);
-    gpBreakLine->abSkip[0] = 1;
-    gpBreakLine->anVerts[0] = 0;
+    gpBreakLine->bSkip[0] = 1;
+    gpBreakLine->nVerts[0] = 0;
     if (gSession.nSplitScreen) {
-        gpBreakLine->abSkip[1] = 1;
-        gpBreakLine->anVerts[1] = 0;
+        gpBreakLine->bSkip[1] = 1;
+        gpBreakLine->nVerts[1] = 0;
     }
     gbBreakLineOn = 0;
 }
 
-// Frees the meshes BreakLine_InitForHole made (one per view) and turns the line off (gbBreakLineOn).
+// Frees the meshes and turns the lines off.
 void BreakLine_CloseAfterHole(void) {
-    SD_FreeShaderObject(&gpBreakLine->aMesh[0]);
+    SD_FreeShaderObject(&gpBreakLine->mesh[0]);
     if (gSession.nSplitScreen) {
-        SD_FreeShaderObject(&gpBreakLine->aMesh[1]);
+        SD_FreeShaderObject(&gpBreakLine->mesh[1]);
     }
     gbBreakLineOn = 0;
 }
 
-// Steps view nView's line (BreakLine_Render) while the line is on (gbBreakLineOn) and its player, a
-// human, stands over a putt within 75 of the hole with the target (targetPos) within an inch of the
-// pin (distances in yards). A view's first call after the line is set up only clears
-// its abSkip.
-void BreakLine_Update(int nView) {
-    int nPlayer = ViewController_GetActivePlayerNumber(nView);
+// Draws a view's line while its player, a human, stands over a putt aimed within an inch of the pin,
+// from less than BREAKLINE_MAX_TARGET_DISTANCE. The first frame after the line is started is skipped.
+void BreakLine_Update(int viewport) {
+    int PlayerID = ViewController_GetActivePlayerNumber(viewport);
     f32 fDist;
 
-    fDist = LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].targetPos);
-    fDist *= 36.0f;                     // yards to inches
+    fDist = LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[PlayerID].targetPos);
+    fDist *= 36.0f;     // yards to inches
     if (fDist <= 1.0f &&
-        gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.nState == 0 &&
-        gPlayers[nPlayer].targetDistance < 75.0f && !Player_IsCPU(nPlayer) && gbBreakLineOn) {
-        if (!gpBreakLine->abSkip[nView]) {
-            BreakLine_Render(nView);
+        gPlayers[PlayerID].type == SHOT_TYPE_PUTT_e && gPlayers[PlayerID].swing.nState == SW_IDLE_SWING &&
+        gPlayers[PlayerID].targetDistance < BREAKLINE_MAX_TARGET_DISTANCE &&
+        !Player_IsCPU(PlayerID) && gbBreakLineOn) {
+        if (!gpBreakLine->bSkip[viewport]) {
+            BreakLine_Render(viewport);
             return;
         }
-        gpBreakLine->abSkip[nView] = 0;
+        gpBreakLine->bSkip[viewport] = 0;
     }
 }
 
-// Draws view nView's line, first growing it by one step: while the ball copy rolls, step it, lay
-// the next pair of vertices across its path, fade the line's alpha from fStartAlpha at the ball to fEndAlpha
-// at the end, and trigger events 0x28 / 0x29 when it stops or starts to move away from the pin.
-static void BreakLine_Render(int nView) {
-    f32 vAxis[4] = {0.0f, 0.0f, 1.0f, 0.0f};
-    int nPlayer = ViewController_GetActivePlayerNumber(nView);
-    PrelitUVFill desc;
+// Draws a view's line, if the break line option is on. While the line's ball rolls, the line grows by a
+// point first: the ball is stepped, a pair of vertices is laid across its path, and the line's alpha is
+// faded again from its start to its new end. EVENT_BREAKLINE_PASSED_CUP goes out once, when the ball
+// first gets no nearer the pin or stops, and EVENT_BREAKLINE_DONE when it stops or is at the pin.
+static void BreakLine_Render(int viewport) {
+    f32 idVec[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+    int PlayerID = ViewController_GetActivePlayerNumber(viewport);
+    PrelitUVFill uvFill;
     u16 aIndex[BREAKLINE_VERTS];
     s32 nFrame;
-    f32 vCross[4];
-    f32 vDir[4];
-    f32 fDist;
-    f32 fAngle;
-    f32 fSin;
-    f32 fCos;
+    f32 dirVec[4];
+    f32 ballVec[4];
+    f32 cupDist;
+    f32 angle;
+    f32 sinp;
+    f32 cosp;
     f32 fAlpha;
-    f32 fZ;
-    f32 fX;
+    f32 zVal;
+    f32 xVal;
     int i;
 
     if (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
-        LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].targetPos);
+        LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[PlayerID].targetPos);
         RenderState_SetCameraMatrices();
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(0);
         RenderState_SetBankTexture(gpBreakLine->pBank, gpBreakLine->pTex);
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
-        fDist = LLMath_DistanceBetween3(gpBreakLine->aBall[nView].vPos, gpBreakLine->vPin);
-        if (gpBreakLine->bGrowing[nView]) {
-            if ((gpBreakLine->aBall[nView].nState == 2 || gpBreakLine->aBall[nView].nState == 3 ||
-                 gpBreakLine->aBall[nView].nState == 4) && fDist > 0.001f) {
+        cupDist = LLMath_DistanceBetween3(gpBreakLine->ball[viewport].vPos, gpBreakLine->vPin);
+        if (gpBreakLine->bGrowing[viewport]) {
+            if ((gpBreakLine->ball[viewport].nState == PHYSICS_BALLSTATE_BallFlying_e ||
+                 gpBreakLine->ball[viewport].nState == PHYSICS_BALLSTATE_BallRollingAndSlipping_e ||
+                 gpBreakLine->ball[viewport].nState == PHYSICS_BALLSTATE_BallPureRolling_e) &&
+                cupDist > 0.001f) {
                 Physics_SetSimulating(1);
-                Physics_TimedSimulation(&gpBreakLine->aBall[nView], gpBreakLine->fSimSeconds,
+                Physics_TimedSimulation(&gpBreakLine->ball[viewport], gpBreakLine->fSimSeconds,
                                         gpBreakLine->fSimTick);
                 Physics_SetSimulating(0);
-                fDist = LLMath_SquareDistanceBetween3(gpBreakLine->aBall[nView].vPos,
-                                    &gpBreakLine->aBall[nView].pCourse->pin[Game_CurrentPinSet()].x);
-                if (fDist < gpBreakLine->fClosestDistanceSquared[nView]) {
-                    gpBreakLine->fClosestDistanceSquared[nView] = fDist;
-                    LLMath_CopyVec(gpBreakLine->aBall[nView].vPos, gpBreakLine->aClosestPoints[nView]);
-                } else if (!gpBreakLine->bPassedCup[nView]) {
-                    EVENT_Trigger(nPlayer, 0x29, gpBreakLine->aBall[nView].vPrev, 0);
-                    gpBreakLine->bPassedCup[nView] = 1;
+                cupDist = LLMath_SquareDistanceBetween3(gpBreakLine->ball[viewport].vPos,
+                                    &gpBreakLine->ball[viewport].pCourse->pin[Game_CurrentPinSet()].x);
+                if (cupDist < gpBreakLine->fClosestDistanceSquared[viewport]) {
+                    gpBreakLine->fClosestDistanceSquared[viewport] = cupDist;
+                    LLMath_CopyVec(gpBreakLine->ball[viewport].vPos, gpBreakLine->vClosestPoint[viewport]);
+                } else if (!gpBreakLine->bPassedCup[viewport]) {
+                    EVENT_Trigger(PlayerID, EVENT_BREAKLINE_PASSED_CUP, gpBreakLine->ball[viewport].vPrev, 0);
+                    gpBreakLine->bPassedCup[viewport] = 1;
                 }
-                // The ball's heading on the ground, as an angle about y from the z axis.
-                BreakLine_Vec4Sub(gpBreakLine->aBall[nView].vPos, gpBreakLine->aBall[nView].vPrev, vDir);
-                vDir[1] = 0.0f;
-                if (vDir[0] != 0.0f || vDir[1] != 0.0f) {
-                    LLMath_Normalize3(vDir, vDir);
+                // The ball's direction on the ground, as an angle about y from the z axis.
+                LLMath_Subtract(gpBreakLine->ball[viewport].vPos, gpBreakLine->ball[viewport].vPrev, ballVec);
+                ballVec[1] = 0.0f;
+                if (ballVec[0] != 0.0f || ballVec[1] != 0.0f) {
+                    LLMath_Normalize3(ballVec, ballVec);
                 }
-                fAngle = acosf(LLMath_DotProduct3(vDir, vAxis));
-                vec4flt_CrossProduct(vDir, vAxis, vCross);
-                fAngle = fAngle * (vCross[1] < 0.0f ? -1.0f : 1.0f);
-                fSin = sinf(fAngle);
-                fCos = cosf(fAngle);
-                // Turn the new pair of vertices to the heading and move them to the ball.
-                for (i = gpBreakLine->anVerts[nView]; i <= gpBreakLine->anVerts[nView] + 1; i++) {
-                    fX = gpBreakLine->aVert[nView][i][0];
-                    fZ = fX * fCos + gpBreakLine->aVert[nView][i][2] * fSin;
-                    gpBreakLine->aVert[nView][i][0] = fX * -fSin + gpBreakLine->aVert[nView][i][2] * fCos;
-                    gpBreakLine->aVert[nView][i][2] = fZ;
+                angle = acosf(LLMath_DotProduct3(ballVec, idVec));
+                vec4flt_CrossProduct(ballVec, idVec, dirVec);
+                angle = angle * (dirVec[1] < 0.0f ? -1.0f : 1.0f);
+                sinp = sinf(angle);
+                cosp = cosf(angle);
+                // Turn the new pair of vertices to that direction and move them to the ball.
+                for (i = gpBreakLine->nVerts[viewport]; i <= gpBreakLine->nVerts[viewport] + 1; i++) {
+                    xVal = gpBreakLine->aVerts[viewport][i][0];
+                    zVal = xVal * cosp + gpBreakLine->aVerts[viewport][i][2] * sinp;
+                    gpBreakLine->aVerts[viewport][i][0] = xVal * -sinp
+                            + gpBreakLine->aVerts[viewport][i][2] * cosp;
+                    gpBreakLine->aVerts[viewport][i][2] = zVal;
                 }
-                BreakLine_Vec3Add(gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView]],
-                            gpBreakLine->aBall[nView].vPos,
-                            gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView]]);
-                BreakLine_Vec3Add(gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] + 1],
-                            gpBreakLine->aBall[nView].vPos,
-                            gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] + 1]);
+                LLMath_Add3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]],
+                            gpBreakLine->ball[viewport].vPos,
+                            gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]]);
+                LLMath_Add3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1],
+                            gpBreakLine->ball[viewport].vPos,
+                            gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1]);
                 fAlpha = gpBreakLine->fStartAlpha;
                 if (fAlpha < 0.0f) {
                     fAlpha = 0.0f;
                 }
-                if (gpBreakLine->anVerts[nView] != 0) {
-                    for (i = 0; i <= gpBreakLine->anVerts[nView]; i += 2) {
-                        gpBreakLine->aColor[nView][i][3] = fAlpha - (f32)i *
-                            ((fAlpha - gpBreakLine->fEndAlpha) / (f32)gpBreakLine->anVerts[nView]);
-                        gpBreakLine->aColor[nView][i + 1][3] = fAlpha - (f32)i *
-                            ((fAlpha - gpBreakLine->fEndAlpha) / (f32)gpBreakLine->anVerts[nView]);
+                if (gpBreakLine->nVerts[viewport] != 0) {
+                    for (i = 0; i <= gpBreakLine->nVerts[viewport]; i += 2) {
+                        gpBreakLine->aColors[viewport][i][3] = fAlpha - (f32)i *
+                            ((fAlpha - gpBreakLine->fEndAlpha) / (f32)gpBreakLine->nVerts[viewport]);
+                        gpBreakLine->aColors[viewport][i + 1][3] = fAlpha - (f32)i *
+                            ((fAlpha - gpBreakLine->fEndAlpha) / (f32)gpBreakLine->nVerts[viewport]);
                     }
                 }
-                gpBreakLine->anVerts[nView] += 2;
-                gpBreakLine->nTexturePoint[nView]++;
-                if (gpBreakLine->nTexturePoint[nView] == gpBreakLine->nPointsPerTexture + 1) {
-                    Vec3Copy(gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] - 2],
-                             gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView]]);
-                    Vec3Copy(gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] - 1],
-                             gpBreakLine->aVert[nView][gpBreakLine->anVerts[nView] + 1]);
-                    gpBreakLine->anVerts[nView] += 2;
+                gpBreakLine->nVerts[viewport] += 2;
+                gpBreakLine->nTexturePoint[viewport]++;
+                if (gpBreakLine->nTexturePoint[viewport] == gpBreakLine->nPointsPerTexture + 1) {
+                    Vec3Copy(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 2],
+                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]]);
+                    Vec3Copy(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 1],
+                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1]);
+                    gpBreakLine->nVerts[viewport] += 2;
                 }
-                if (gpBreakLine->nTexturePoint[nView] > gpBreakLine->nPointsPerTexture) {
-                    gpBreakLine->nTexturePoint[nView] = 1;
+                if (gpBreakLine->nTexturePoint[viewport] > gpBreakLine->nPointsPerTexture) {
+                    gpBreakLine->nTexturePoint[viewport] = 1;
                 }
-                if ((!gSession.nSplitScreen && gpBreakLine->anVerts[nView] + 2 >= 900) ||
-                    (gSession.nSplitScreen && gpBreakLine->anVerts[nView] + 2) >= 450) {
-                    gpBreakLine->bGrowing[nView] = 0;
+                if ((!gSession.nSplitScreen && gpBreakLine->nVerts[viewport] + 2 >= BREAKLINE_VERTS) ||
+                    (gSession.nSplitScreen && gpBreakLine->nVerts[viewport] + 2) >= BREAKLINE_SPLIT_VERTS) {
+                    gpBreakLine->bGrowing[viewport] = 0;
                 }
             } else {
-                EVENT_Trigger(nPlayer, 0x28, gpBreakLine->aBall[nView].vPos, 0);
-                gpBreakLine->bGrowing[nView] = 0;
-                if (!gpBreakLine->bPassedCup[nView]) {
-                    EVENT_Trigger(nPlayer, 0x29, gpBreakLine->aBall[nView].vPos, 0);
-                    gpBreakLine->bPassedCup[nView] = 1;
+                EVENT_Trigger(PlayerID, EVENT_BREAKLINE_DONE, gpBreakLine->ball[viewport].vPos, 0);
+                gpBreakLine->bGrowing[viewport] = 0;
+                if (!gpBreakLine->bPassedCup[viewport]) {
+                    EVENT_Trigger(PlayerID, EVENT_BREAKLINE_PASSED_CUP, gpBreakLine->ball[viewport].vPos, 0);
+                    gpBreakLine->bPassedCup[viewport] = 1;
                 }
             }
         }
-        if (gpBreakLine->anVerts[nView] > 2) {
-            for (i = 0; i < gpBreakLine->anVerts[nView]; i++) {
+        if (gpBreakLine->nVerts[viewport] > 2) {
+            for (i = 0; i < gpBreakLine->nVerts[viewport]; i++) {
                 aIndex[i] = i;
             }
-            desc.fill.nCount = gpBreakLine->anVerts[nView];
-            desc.fill.nVerts = gpBreakLine->anVerts[nView];
-            desc.fill.pDraws = NULL;
-            desc.fill.pIndices = aIndex;
-            desc.fill.pPos = gpBreakLine->aVert[nView][0];
-            desc.fill.pColor = gpBreakLine->aColor[nView][0];
-            desc.fill.pTexCoord = gpBreakLine->aUV[nView][0];
-            desc.anim.fSpeedU = gpBreakLine->fScrollU;
-            desc.anim.fSpeedV = gpBreakLine->fScrollV;
-            desc.anim.fSteps = gpBreakLine->fScrollSteps;
-            desc.anim.fStepSize = 1.0f / gpBreakLine->fScrollSteps;
+            uvFill.fill.nCount = gpBreakLine->nVerts[viewport];
+            uvFill.fill.nVerts = gpBreakLine->nVerts[viewport];
+            uvFill.fill.pDraws = NULL;
+            uvFill.fill.pIndices = aIndex;
+            uvFill.fill.pPos = gpBreakLine->aVerts[viewport][0];
+            uvFill.fill.pColor = gpBreakLine->aColors[viewport][0];
+            uvFill.fill.pTexCoord = gpBreakLine->aUVs[viewport][0];
+            uvFill.anim.fSpeedU = gpBreakLine->fScrollU;
+            uvFill.anim.fSpeedV = gpBreakLine->fScrollV;
+            uvFill.anim.fSteps = gpBreakLine->fScrollSteps;
+            uvFill.anim.fStepSize = 1.0f / gpBreakLine->fScrollSteps;
             nFrame = gSession.nFrameCount;
             SD_SetShaderTypeParameters(SD_TYPE_PRELIT_UV_ANIMATION, &nFrame);
-            SD_FillShaderObject(&gpBreakLine->aMesh[nView], &desc, 1);
-            SD_DrawShaderObject(&gpBreakLine->aMesh[nView]);
+            SD_FillShaderObject(&gpBreakLine->mesh[viewport], &uvFill, 1);
+            SD_DrawShaderObject(&gpBreakLine->mesh[viewport]);
         }
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(1);
@@ -242,208 +239,206 @@ static void BreakLine_Render(int nView) {
     }
 }
 
-// Copies view nView's point of the line closest to the cup into pOut: where the rolling ball copy
-// came nearest the pin (BreakLine_Render keeps it), the ball's start until the line moves.
-void BreakLine_GetClosestPointToCupPos(int nView, f32* pOut) {
-    LLMath_CopyVec(gpBreakLine->aClosestPoints[nView], pOut);
+// The point where a view's rolling ball came nearest the cup, so far; where it starts until it moves.
+void BreakLine_GetClosestPointToCupPos(int viewport, f32* location) {
+    LLMath_CopyVec(gpBreakLine->vClosestPoint[viewport], location);
 }
 
-// fake match: EA reads the player through an inline; written in place, pPlayer is allocated r29, not r31
-static inline Player* fn_800C8C70_Read(int nView) {
-    return &gPlayers[ViewController_GetActivePlayerNumber(nView)];
+static inline Player* BreakLine_GetPlayer(int viewport) {
+    return &gPlayers[ViewController_GetActivePlayerNumber(viewport)];
 }
 
-// Starts view nView's line when its player stands over a putt within 75 of the hole: lays out the
-// line's vertices, colours and texture coordinates, and launches a copy of the ball with the
-// putt's power for the distance, with sounds and effects off.
-void BreakLine_Reset(int nView) {
+// Starts a view's line over, if its player has a putt with the target nearer than
+// BREAKLINE_MAX_TARGET_DISTANCE: lays out its vertices, still unturned and at the origin, their colors
+// and texture coordinates, and hits the copy of the ball, silently.
+void BreakLine_Reset(int viewport) {
     Player* pPlayer;
     f32 fPower;
     int i;
-    int nTex = 0;
+    int iUVCounter = 0;
 
-    pPlayer = fn_800C8C70_Read(nView);
-    if (pPlayer->type == SHOT_TYPE_PUTT_e && pPlayer->targetDistance < 75.0f
+    pPlayer = BreakLine_GetPlayer(viewport);
+    if (pPlayer->type == SHOT_TYPE_PUTT_e && pPlayer->targetDistance < BREAKLINE_MAX_TARGET_DISTANCE
         && pPlayer->targetDistance > 0.0f) {
-        gpBreakLine->bGrowing[nView] = 1;
-        gpBreakLine->abSkip[nView] = 1;
-        gpBreakLine->anVerts[nView] = 0;
+        gpBreakLine->bGrowing[viewport] = 1;
+        gpBreakLine->bSkip[viewport] = 1;
+        gpBreakLine->nVerts[viewport] = 0;
         gbBreakLineOn = 1;
-        Mem_cpy(&gpBreakLine->aBall[nView], &pPlayer->ball, sizeof(Ball));
-        LLMath_CopyVec(gpBreakLine->aBall[nView].vPos, gpBreakLine->aClosestPoints[nView]);
-        gpBreakLine->fClosestDistanceSquared[nView] = 1000000.0f;
-        gpBreakLine->bPassedCup[nView] = 0;
+        Mem_cpy(&gpBreakLine->ball[viewport], &pPlayer->ball, sizeof(Ball));
+        LLMath_CopyVec(gpBreakLine->ball[viewport].vPos, gpBreakLine->vClosestPoint[viewport]);
+        gpBreakLine->fClosestDistanceSquared[viewport] = 1000000.0f;
+        gpBreakLine->bPassedCup[viewport] = 0;
         fPower = Physics_EstimatePuttPower(pPlayer->targetDistance);
-        gpBreakLine->nTexturePoint[nView] = 0;
+        gpBreakLine->nTexturePoint[viewport] = 0;
         for (i = 0; i < BREAKLINE_POINTS; i++) {
-            gpBreakLine->aVert[nView][i * 2][0] = 0.0f;
-            gpBreakLine->aVert[nView][i * 2][1] = 0.0f;
-            gpBreakLine->aVert[nView][i * 2][2] = gpBreakLine->fHalfWidth;
-            gpBreakLine->aVert[nView][i * 2 + 1][0] = 0.0f;
-            gpBreakLine->aVert[nView][i * 2 + 1][1] = 0.0f;
-            gpBreakLine->aVert[nView][i * 2 + 1][2] = -gpBreakLine->fHalfWidth;
-            gpBreakLine->aColor[nView][i * 2][0] = gpBreakLine->anColor[0];
-            gpBreakLine->aColor[nView][i * 2][1] = gpBreakLine->anColor[1];
-            gpBreakLine->aColor[nView][i * 2][2] = gpBreakLine->anColor[2];
-            gpBreakLine->aColor[nView][i * 2][3] = gpBreakLine->anColor[3];
-            gpBreakLine->aColor[nView][i * 2 + 1][0] = gpBreakLine->anColor[0];
-            gpBreakLine->aColor[nView][i * 2 + 1][1] = gpBreakLine->anColor[1];
-            gpBreakLine->aColor[nView][i * 2 + 1][2] = gpBreakLine->anColor[2];
-            gpBreakLine->aColor[nView][i * 2 + 1][3] = gpBreakLine->anColor[3];
-            gpBreakLine->aUV[nView][i * 2][0] = (f32)nTex / (f32)gpBreakLine->nPointsPerTexture;
-            gpBreakLine->aUV[nView][i * 2][1] = 0.0f;
-            gpBreakLine->aUV[nView][i * 2 + 1][0] = (f32)nTex / (f32)gpBreakLine->nPointsPerTexture;
-            gpBreakLine->aUV[nView][i * 2 + 1][1] = 1.0f;
-            nTex++;
-            if (nTex > gpBreakLine->nPointsPerTexture) {
-                nTex = 0;
+            gpBreakLine->aVerts[viewport][i * 2][0] = 0.0f;
+            gpBreakLine->aVerts[viewport][i * 2][1] = 0.0f;
+            gpBreakLine->aVerts[viewport][i * 2][2] = gpBreakLine->fHalfWidth;
+            gpBreakLine->aVerts[viewport][i * 2 + 1][0] = 0.0f;
+            gpBreakLine->aVerts[viewport][i * 2 + 1][1] = 0.0f;
+            gpBreakLine->aVerts[viewport][i * 2 + 1][2] = -gpBreakLine->fHalfWidth;
+            gpBreakLine->aColors[viewport][i * 2][0] = gpBreakLine->vColor[0];
+            gpBreakLine->aColors[viewport][i * 2][1] = gpBreakLine->vColor[1];
+            gpBreakLine->aColors[viewport][i * 2][2] = gpBreakLine->vColor[2];
+            gpBreakLine->aColors[viewport][i * 2][3] = gpBreakLine->vColor[3];
+            gpBreakLine->aColors[viewport][i * 2 + 1][0] = gpBreakLine->vColor[0];
+            gpBreakLine->aColors[viewport][i * 2 + 1][1] = gpBreakLine->vColor[1];
+            gpBreakLine->aColors[viewport][i * 2 + 1][2] = gpBreakLine->vColor[2];
+            gpBreakLine->aColors[viewport][i * 2 + 1][3] = gpBreakLine->vColor[3];
+            gpBreakLine->aUVs[viewport][i * 2][0] = (f32)iUVCounter / (f32)gpBreakLine->nPointsPerTexture;
+            gpBreakLine->aUVs[viewport][i * 2][1] = 0.0f;
+            gpBreakLine->aUVs[viewport][i * 2 + 1][0] = (f32)iUVCounter / (f32)gpBreakLine->nPointsPerTexture;
+            gpBreakLine->aUVs[viewport][i * 2 + 1][1] = 1.0f;
+            iUVCounter++;
+            if (iUVCounter > gpBreakLine->nPointsPerTexture) {
+                iUVCounter = 0;
             }
         }
         Physics_SetSimulating(1);
-        gpBreakLine->aBall[nView].nState = 0;
-        Physics_ShotImpact(&gpBreakLine->aBall[nView], pPlayer->club, pPlayer->type, fPower,
+        gpBreakLine->ball[viewport].nState = PHYSICS_BALLSTATE_BallDead_e;
+        Physics_ShotImpact(&gpBreakLine->ball[viewport], pPlayer->club, pPlayer->type, fPower,
                     pPlayer->direction, STANCE_NORMAL, pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);
     }
 }
 
-// The caddie's putt read for view nView, in feet: how far past (+) or short of the hole the aim
-// point lies along the line from the ball, and how far to the side of that line (the sign gives
-// the side). 0, 0 in split screen or when the points coincide; -999 when there is no tip, 999
-// when the caddie gave up.
-void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide) {
-    int nPlayer = ViewController_GetActivePlayerNumber(nView);
+// The caddie's putt read for a view's player, in feet: how far past (+) or short (-) of the cup the
+// point to aim at is along the line from the ball to the cup, and how far to the side of that line,
+// its sign saying which side. Both are 0 in split screen and where the line or the angle to it can't be
+// worked out, -999 when there is no tip (yet) and 999 when the caddie gave up.
+void BreakLine_GetCaddyTipInfo(int viewport, f32* pForwardBack, f32* pRightLeft) {
+    int PlayerID = ViewController_GetActivePlayerNumber(viewport);
     int nPin = Game_CurrentPinSet();
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     s8 nTip;
-    f32 vTip[4];
-    f32 vPin[4];
-    f32 vHole[4];
-    f32 vBall[4];
-    f32 vAim[4];
-    f32 vToHole[4];
-    f32 vToAim[4];
-    f32 vCross[4];
-    f32 fHoleDist;
-    f32 fAimDist;
-    f32 fDot;
-    f32 fAlong;
-    f32 fSide;
+    f32 perfectLoc[4];
+    f32 cupLoc[4];
+    f32 cupLocNoY[4];
+    f32 ballLocNoY[4];
+    f32 perfectLocNoY[4];
+    f32 cupVec[4];
+    f32 perfectVec[4];
+    f32 crossProd[4];
+    f32 ballToCupDist;
+    f32 ballToPerfectDist;
+    f32 dotProd;
+    f32 fbDist;
+    f32 lrDist;
     f32 fSign;
 
     if (gSession.nSplitScreen) {
-        *pLong = 0.0f;
-        *pSide = 0.0f;
+        *pForwardBack = 0.0f;
+        *pRightLeft = 0.0f;
         return;
     }
-    nTip = Caddie_GetTip(nPlayer, vTip);
+    nTip = Caddie_GetTip(PlayerID, perfectLoc);
     if (nTip == 0) {
-        *pLong = -999.0f;
-        *pSide = -999.0f;
+        *pForwardBack = -999.0f;
+        *pRightLeft = -999.0f;
         return;
     }
     if (nTip == 2) {
-        *pLong = 999.0f;
-        *pSide = 999.0f;
+        *pForwardBack = 999.0f;
+        *pRightLeft = 999.0f;
         return;
     }
     // Flatten the three points onto the ground (y = 0).
-    LLMath_CopyVec(&pCourse->pin[nPin].x, vPin);
-    LLMath_CopyVec(vPin, vHole);
-    vHole[1] = 0.0f;
-    LLMath_CopyVec(gPlayers[nPlayer].Pos, vBall);
-    vBall[1] = 0.0f;
-    LLMath_CopyVec(vTip, vAim);
-    vAim[1] = 0.0f;
-    if (vAim[0] == vHole[0] && vAim[2] == vHole[2]) {
-        *pLong = 0.0f;
-        *pSide = 0.0f;
+    LLMath_CopyVec(&pCourse->pin[nPin].x, cupLoc);
+    LLMath_CopyVec(cupLoc, cupLocNoY);
+    cupLocNoY[1] = 0.0f;
+    LLMath_CopyVec(gPlayers[PlayerID].Pos, ballLocNoY);
+    ballLocNoY[1] = 0.0f;
+    LLMath_CopyVec(perfectLoc, perfectLocNoY);
+    perfectLocNoY[1] = 0.0f;
+    if (perfectLocNoY[0] == cupLocNoY[0] && perfectLocNoY[2] == cupLocNoY[2]) {
+        *pForwardBack = 0.0f;
+        *pRightLeft = 0.0f;
         return;
     }
-    fHoleDist = LLMath_DistanceBetween3(vHole, vBall);
-    if (fabs(fHoleDist) < 0.001f) {
-        *pLong = 0.0f;
-        *pSide = 0.0f;
+    ballToCupDist = LLMath_DistanceBetween3(cupLocNoY, ballLocNoY);
+    if (fabs(ballToCupDist) < 0.001f) {
+        *pForwardBack = 0.0f;
+        *pRightLeft = 0.0f;
         return;
     }
-    if (vAim[0] == vBall[0] && vAim[2] == vBall[2]) {
-        *pLong = 0.0f;
-        *pSide = 0.0f;
+    if (perfectLocNoY[0] == ballLocNoY[0] && perfectLocNoY[2] == ballLocNoY[2]) {
+        *pForwardBack = 0.0f;
+        *pRightLeft = 0.0f;
         return;
     }
-    fAimDist = LLMath_DistanceBetween3(vAim, vBall);
-    if (fabs(fAimDist) < 0.001f) {
-        *pLong = 0.0f;
-        *pSide = 0.0f;
+    ballToPerfectDist = LLMath_DistanceBetween3(perfectLocNoY, ballLocNoY);
+    if (fabs(ballToPerfectDist) < 0.001f) {
+        *pForwardBack = 0.0f;
+        *pRightLeft = 0.0f;
         return;
     }
-    if (vBall[0] == vHole[0] && vBall[2] == vHole[2]) {
-        *pLong = 0.0f;
-        *pSide = 0.0f;
+    if (ballLocNoY[0] == cupLocNoY[0] && ballLocNoY[2] == cupLocNoY[2]) {
+        *pForwardBack = 0.0f;
+        *pRightLeft = 0.0f;
         return;
     }
-    BreakLine_Vec3Sub(vHole, vBall, vToHole);
-    LLMath_Normalize3(vToHole, vToHole);
-    BreakLine_Vec3Sub(vAim, vBall, vToAim);
-    LLMath_Normalize3(vToAim, vToAim);
-    fDot = LLMath_DotProduct3(vToHole, vToAim);
-    if (0.0f == fDot) {
-        *pLong = 0.0f;
-        *pSide = 0.0f;
+    LLMath_Subtract3(cupLocNoY, ballLocNoY, cupVec);
+    LLMath_Normalize3(cupVec, cupVec);
+    LLMath_Subtract3(perfectLocNoY, ballLocNoY, perfectVec);
+    LLMath_Normalize3(perfectVec, perfectVec);
+    dotProd = LLMath_DotProduct3(cupVec, perfectVec);
+    if (0.0f == dotProd) {
+        *pForwardBack = 0.0f;
+        *pRightLeft = 0.0f;
         return;
     }
-    fAlong = fDot * fAimDist;
-    fSide = fAimDist * sinf(acosf(fDot));
-    vec4flt_CrossProduct(vToHole, vToAim, vCross);
-    fAlong = fAlong - fHoleDist;
-    if (vCross[1] < 0.0f) {
+    fbDist = dotProd * ballToPerfectDist;
+    lrDist = ballToPerfectDist * sinf(acosf(dotProd));
+    vec4flt_CrossProduct(cupVec, perfectVec, crossProd);
+    fbDist = fbDist - ballToCupDist;
+    if (crossProd[1] < 0.0f) {
         fSign = 1.0f;
     } else {
         fSign = -1.0f;
     }
-    fSide = fSide * fSign;
-    *pLong = 3.0f * fAlong;
-    *pSide = 3.0f * fSide;
+    lrDist = lrDist * fSign;
+    *pForwardBack = 3.0f * fbDist;
+    *pRightLeft = 3.0f * lrDist;
 }
 
-// a + b into out (three floats)
-static asm void BreakLine_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+// src1 plus src2 into dest (x, y and z)
+static asm void LLMath_Add3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// a - b into out (four floats)
-static asm void BreakLine_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// src1 minus src2 into dest (four floats)
+static asm void LLMath_Subtract(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
 
-// a - b into out (three floats)
-static asm void BreakLine_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// src1 minus src2 into dest (x, y and z)
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }

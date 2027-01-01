@@ -50,7 +50,7 @@ The code does this, and the effect can happen in play.
 | GameMode8.c SpeedGolf_GroundDistance | subtracts pB from itself and never reads pA, so every distance is 0: mode 7's events 17 to 20 (a long holed putt or shot, a long shot stopping by the pin) are never given |
 | GameMode_Skins.c GameModeSkins_EndGame | a ladder event played as Skins and lost still calls GameMode4_WinEvent (LadderedMode.c), which marks the event's award and unlocks its golfer and reward; only the base prize is left out. GameMode4_EndGame calls it only on a win |
 | GameUI.c GUI_CheckMessageQue, queue 4 | the item's second and third values are read at queue 3's count, which is 0 there, so from the entry before the queue (queue 5's last, 0 unless ten items were queued): the golfer-unlocked message (27) gets profile 0 whichever profile unlocked the golfer |
-| GoBreakLine.c BreakLine_Render | `(gSession.nSplitScreen && anVerts + 2) >= 450` compares a truth value with 450: in split screen the line is never stopped at its length, and a long enough roll writes past the view's BREAKLINE_VERTS vertices |
+| GoBreakLine.c BreakLine_Render | `(gSession.nSplitScreen && nVerts + 2) >= BREAKLINE_SPLIT_VERTS` compares a truth value with 450: in split screen the line is never stopped at its length. Past 450 vertices it overruns the mesh's buffer, made for 450, and a long enough roll writes past the view's BREAKLINE_VERTS vertices |
 | hlaudvoice.c Voc_Start | hands HwVoice_SetEnvelope the address of its pointer to the tone's envelope, not the envelope: a sequenced voice's attack, decay, sustain and release are the bits of the pointer, and the tone's own envelope (the track's attack and decay changes are written into it) is never used |
 
 Possible
@@ -234,7 +234,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | FE_MessageTable.c GM_vRotatePoint2D (menu message 219) | only the 2 x 2 rotation of the 4 x 4 matrix is set, the rest is left unset | nothing in play unless the unset part holds a NaN or infinity: the vector's z and w are 0 |
 | FEgolferanim.c FE_vUpdateGolferAll | with no character on the shown golfer, fEnd, fTime, f180 and fStart are read unset: the display's alpha, bNextClipStarted and, with bCycleGolfers set, the step to the next golfer depend on what they hold | whether the menus run a frame with no character loaded on the shown golfer |
 | FEgolferanim.c FE_vUpdateGolferAll | the profile's ball logo (nGolferBallLogo, for golfers 7 and 29) is tested for -1 before its texture name is looked up, as GoDynObj.c tests the players', but any other golfer's (gGolferTable[].nBallLogo) is not: with a negative one, DynObj_GetGolfBallLogoTextureName gives an address before gGolfBallLogoTextureNames, and unless the bytes there name a logo the ball keeps the last golfer's instead of showing none | whether any golfer in `DATA\STATS_GC.BIN` has a negative nBallLogo |
-| GoBreakLine.c BreakLine_Render | the ball's step is normalised when `vDir[0] != 0 \|\| vDir[1] != 0`, but vDir[1] has just been cleared (vDir[2] was surely meant): a step with no x is left at its own length, and acosf of it turns that pair of vertices the wrong way | whether a putt ever rolls with exactly the same x for a step |
+| GoBreakLine.c BreakLine_Render | the ball's step is normalised when `ballVec[0] != 0 \|\| ballVec[1] != 0`, but ballVec[1] has just been cleared (ballVec[2] was surely meant): a step with no x is left at its own length, and acosf of it turns that pair of vertices the wrong way | whether a putt ever rolls with exactly the same x for a step |
 | GameUI.c GUI_CheckMessageQue, queue 8 | the third value is read one item past the newest | nothing in play: no call queues to queue 8 |
 | GameMode8.c SpeedGolf_HoleOverUpdate | when the other player is not in state 26 and their ball is at rest, both are marked finished, but GM_EndOfGolferTurn runs a second time for nPlayer and never for the other | intent only (the second call ends the hole whichever player it is given) |
 | GameUICommands.c GM_vGetRecordHolderName | a course record is passed to "%s" whole, not its szName: the string starts at the record's nValue, whose first byte is 0 for any value from 0 to 0xFFFFFF, so the name comes out empty | the disc's UI script (whether it asks message 128 for a course record) |
@@ -299,6 +299,8 @@ freed); AudMemStack_FreeTop on a block already given back (its stale entry match
 the top stays; both callers, Ses_Init's, clear the bank pointer after freeing it);
 Camera_SetCameraPositionAndTargetWithOffsetAndScale's LLMath_CopyVec of the 3-float vViewScale (the
 fourth float is View.vViewOffset[0], copied to CA_SCamera.vScale[3], which nothing reads);
+BreakLine_InitForHole's LLMath_CopyVec of the pin into the 3-float vPin (the fourth float lands on the
+first vertex's color, which BreakLine_Reset sets before a line is drawn);
 UIStudio.c UISProcessEvent's `== 1` on a masked ControllerDisable bit, which holds for controller 0
 only (it lets a negative event past a disabled controller, and the one caller, uiProcessInterface.c,
 sends button events 0 to 15).

@@ -5,6 +5,7 @@
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "breakline.h"
 #include "dynobj.h"
 #include "core/gameaudio.h"
 #include "game/earnings.h"
