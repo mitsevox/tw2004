@@ -584,9 +584,7 @@ s32 PatchScrData(UISScrDataT* pNewBase) {
 
 // The size of the block UISInit builds, for the given table sizes. The screen table has one
 // more entry's worth of room: the global script's record (pGlobalScript, a UISScreenT).
-// fake match: the screen table's size as a 64-bit product (low word = (MaxScreens + 1) * 20); its
-// dead high word (li 20; mulhw) moves the handlers shift to the second slot of the pre-allocation
-// schedule as in the original, and is deleted after register allocation.
+// fake match: a 64-bit product for the screen table's size.
 u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals, u32 StackSize,
                   u32 RateStackSize) {
     return sizeof(UISInfoT) + (u32)((s32)(MaxScreens + 1) * (s64)sizeof(UISScreenT)) +
@@ -596,11 +594,7 @@ u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals
 
 // Sets the studio up in the block at pInfo (UISGetMemSize bytes): the header, then each table in
 // turn, the global script's record and the two word stacks.
-// fake match: optimization level 2 for this function only, the four table counts are copies of
-// the parameters, and the three non-power-of-two table sizes are 64-bit products (low word = the
-// 32-bit product). The copies and the products' dead high words fill the pre-allocation schedule
-// (all are gone after register allocation), which delays the offset adds as in the original: Offset
-// in r12, the 0xFFFF in r31 and each table pointer computed after the one before it is stored.
+// fake match: optimization level 2 for this function only, copies of four parameters, three 64-bit products.
 #pragma optimization_level 2
 void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals, u32 StackSize,
              u32 RateStackSize, u32 MSPerTick) {
@@ -754,9 +748,7 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
     s32 bNotLoaded;
     u8 bProcess;
 
-    // fake match: nScreens and idxScreen go through s32 -> s64 -> u32 (the values are unchanged);
-    // the dead high words give GroupID, ScreenID and ParentGroupID the neighbours that put them in
-    // pInfo's allocation level, so they take EA's r25-r27 above pInfo's r24
+    // fake match: NumScreens and idxScreen go through s64 and back, here and below.
     idxScreen = UISFindScreen(pInfo, GroupID, ScreenID);
     if (idxScreen < (u32)(s64)(s32)pInfo->NumScreens) {
         return _UISInternalReInitScreen(pInfo, GroupID, ScreenID, nParams, pParams);
@@ -773,10 +765,7 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
     pScreen->bWaitingToBeUnloaded = 0;
     pScreen->pScrData = pLoadScreen;
     bNotLoaded = PatchScrData(pScreen->pScrData);
-    // fake match: bNotLoaded goes through a 64-bit shift up and back down (the value is unchanged).
-    // The shifts become a chain of word copies after bNotLoaded; each copy-propagation pass removes
-    // one link, so bNotLoaded's copy from the call result survives them all (EA's mr r0,r3 ...
-    // mr r25,r0).
+    // fake match: bNotLoaded goes through a 64-bit shift up and back down.
     bNotLoaded = (s32)((s64)((u64)bNotLoaded << 32) >> 32);
     _ParseInitialize(pInfo, pScreen, 0, -1);
     pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
@@ -804,16 +793,14 @@ s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 n
     s16 iActiveGroup;
     UISModalStackT* pModal;
     s16 iActiveScreen;
+    UISScreenT* pScreen;
     s32 rVal;
     u32 bScreenLoaded;
     u32 idxModal;
     u16 idxScreen;
     s32* pArgs;
 
-    // fake match: pArgs goes through a 64-bit shift up and back down (the value is unchanged).
-    // The shifts become a chain of word copies at the entry that register allocation coalesces;
-    // the merged copies stay neighbours of pInfo, which then leaves the graph last and takes
-    // EA's r31 (the u16 conversion of iActiveGroup, live only after the entry, keeps EA's r22).
+    // fake match: pArgs is pParams through a 64-bit shift up and back down.
     pArgs = (s32*)(u32)((u64)((u64)(u32)pParams << 32) >> 32);
     idxModal = 0;
     if (pInfo->NumScreens == 0 || pInfo->ActiveScreenIdx == -1) {
@@ -841,13 +828,12 @@ s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 n
     rVal = UISInternalLoadScreen(pInfo, GroupID, ScreenID, iActiveGroup, iActiveScreen, nParams, pArgs);
     if (bModal) {
         idxScreen = UISFindScreen(pInfo, GroupID, ScreenID);
-        if (idxScreen < (s32)pInfo->NumScreens) {  // fake match: this compare is signed
+        if (idxScreen < (s32)pInfo->NumScreens) {
             pModal = &pInfo->ModalStack[idxModal];
-            // fake match: the screen addressed by byte offset (EA's addi r0,r5,0x10; lwzx)
-            pModal->pControlInfo = ((UISScreenT*)((u8*)pInfo->Screens + idxScreen * sizeof(UISScreenT)))
-                                     ->pScrData->Controls[0].pControlInfo;
+            pScreen = &pInfo->Screens[idxScreen];
+            pModal->pControlInfo = pScreen->pScrData->Controls[0].pControlInfo;
             idxScreen = UISFindScreen(pInfo, iActiveGroup, iActiveScreen);
-            if (idxScreen < (s32)pInfo->NumScreens) {  // fake match: this compare is signed
+            if (idxScreen < (s32)pInfo->NumScreens) {
                 pModal->pScreen = &pInfo->Screens[idxScreen];
             }
         } else {
@@ -878,9 +864,7 @@ u8 UISSetGlobalScript(UISInfoT* pInfo, UISScrDataT* pGlobalScriptData) {
 }
 
 // Goes to a screen: queued as event 0 while an event is being sent, at once otherwise.
-// fake match: optimization level 2 for this function only, and uGroup / uScreen are copies of the
-// parameters. At level 4 the extra copy-propagation passes fold uScreen into r5 before the
-// argument setup, so pInfo is copied out of r3 instead of EA's `mr r8,r5` copy of uScreen.
+// fake match: optimization level 2 for this function only, and copies of GroupID and ScreenID.
 #pragma optimization_level 2
 s32 UISLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams, s32* pParams) {
     UISThreadGroupInfoT ThreadInfo;
@@ -916,9 +900,7 @@ u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVa
     if (nModals > 0) {
         pModalStack = &pInfo->ModalStack[nModals - 1];
         if (pModalStack->ScreenID == ScreenID && pModalStack->GroupID == GroupID) {
-            // fake match: nModals - 1 goes through s64 and back (the stored value is unchanged); the
-            // dead high word gives pInfo one neighbour more in register allocation, so it
-            // takes EA's r29 above pStackInfo and pStackBase
+            // fake match: nModals - 1 goes through s64 and back.
             pInfo->NumModals = (s64)(nModals - 1);
             if (pModalStack->pScreen != NULL) {
                 pInfo->ActiveScreenIdx = UISFindScreen(pInfo, pModalStack->pScreen->GroupID,
@@ -1045,9 +1027,7 @@ u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetV
 }
 
 // Queues event 3 for a screen and runs the queue, unless an event is being sent right now.
-// fake match: optimization level 1 for this function only. At level 4 the copy-propagation passes
-// fold ScreenID into r5 before the argument setup, so pInfo is set after the extsh's instead of
-// EA's `mr r0,r5` copy of ScreenID and `mr r5,r31` first (see UISLoadScreen).
+// fake match: optimization level 1 for this function only.
 #pragma optimization_level 1
 void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
     UISThreadGroupInfoT ThreadInfo;
@@ -1080,7 +1060,7 @@ void UISGetActiveScreen(UISInfoT* pInfo, u16* pGroupID, u16* pScreenID) {
 // Runs the queued events, makes the screen named by the last ModalStack record current, then sends
 // event Channel to it (or to every screen when AllScreens is set) unless the screen has taken it
 // already; with Message < 0 it is sent again.
-void UISProcessEvent(UISInfoT* pInfo, u32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens) {
+void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens) {
     s32 idxModals;
     u32 idxScreen;
     u32 numScreens;
@@ -1108,9 +1088,7 @@ void UISProcessEvent(UISInfoT* pInfo, u32 Channel, s32 Message, s32 nParam, void
         if ((bDontProcessEvent == 1 && Message < 0) || bDontProcessEvent == 0) {
             bProcess = 0;
             pInfo->CriticalRegions |= 2;
-            // fake match: the (int) cast sets Channel's register (an int Channel parameter does the same)
-            _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, (int)Channel, Message, nParam, pParam,
-                       &bProcess);
+            _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, Channel, Message, nParam, pParam, &bProcess);
             pInfo->CriticalRegions &= ~2;
         }
     }
@@ -1125,9 +1103,7 @@ void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Ch
     UISScreenT* pScreen;
     u8 bProcess;
 
-    // fake match: the round trip through s8 gives back AllScreens for every u8, but the longer chain
-    // before the compare lets the scheduler put the pInfo and pStackInfo copies ahead of it, as in
-    // EA's code (their registers follow from that)
+    // fake match: AllScreens goes through s8 and back.
     if ((u8)(s32)(s8)AllScreens) {
         numScreens = pInfo->NumScreens;
         idxScreen = 0;
@@ -1223,10 +1199,7 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
     }
     pParentControls = NULL;
     nControls = pScreen->pScrData->NumControls;
-    // fake match: EA compares (s16)idxControl directly. Set once from a 64-bit value and again (the
-    // same value) in the inner loop's step, the compare's operand has two definitions: the inner
-    // loop's hoisted conversion reaches it through a copy that survives copy propagation and is
-    // coalesced by the register allocator, which gives EA's registers and preheader order.
+    // fake match: nNode16 is (s16)idxControl, set through s64 here and again by the inner loop's step.
     nNode16 = (s16)(s64)idxControl;
     while (nControls-- != 0) {
         pCheck = &pScreen->pScrData->Controls[nControls];
@@ -1244,20 +1217,16 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
             UISInternalActivateControl(pInfo, 0, 0, pOldEnabled, NULL, uScreen, uGroup);
         }
     }
-    // fake match: EA has one u32 event local (Madden 2003 STABS); a single u32 local changes the
-    // register allocation, the s32 copied into a second u32 local gives EA's.
-    idxEvent = (u32)nEvent;
+    idxEvent = nEvent;
     pcEvent = UISFindEventPC(pTarget, idxEvent);
     pTarget->pControlInfo->IsEnabled = bActivate;
-    // fake match: two equal pointer values feed an OR that encodes as EA's retained mr.
+    // fake match: pFind is pControlInfo, ORed with a copy of itself.
     pInfoAlias = pControlInfo;
     if (pTableEntry != NULL) {
         pFind = (UISControlInfoT*)((uptr)pInfoAlias | (uptr)pControlInfo);
         nSlot = pTableEntry[0];
         while (nSlot-- != 0) {
-            // fake match: cancelling equal offsets keeps the slot load ahead of the data-base load.
-            if (pFind == (UISControlInfoT*)((uptr)pScreen->pScrData + (uptr)pTableEntry[nSlot + 2]
-                                             - (uptr)pTableEntry[nSlot + 2] + (uptr)pTableEntry[nSlot + 2])) {
+            if (pFind == (UISControlInfoT*)((pTableEntry + 2)[nSlot] + (uptr)pScreen->pScrData)) {
                 break;
             }
         }
