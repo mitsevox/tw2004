@@ -213,7 +213,7 @@ char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	open		
 event.c	open		
 fe_craputils.c	open		
-fe_stats.c	open		
+fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
 goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
