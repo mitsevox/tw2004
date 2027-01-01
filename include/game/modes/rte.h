@@ -48,5 +48,6 @@ s32  GM_RealtimeMode_GetTrophyID(s32 i);
 u8   GameModeDriverRTE_IsEventComplete(s32 nProfile, s32 i);
 void GameModeDriverRTE_RegisterStreamClients(void);
 void GameModeDriverRTE_UnregisterStreamClients(void);
+s32  GM_RealtimeMode_GetSelectedEvent(s32* pRound);
 
 #endif

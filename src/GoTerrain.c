@@ -20,9 +20,6 @@
 #include "dynobj.h"
 #include "unsorted/cull.h"
 
-void  Character_SetOrientationVec(Character* pChar, f32* pDir, f32 f);
-void  GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
-f32   Math_Tan(f32 x);           // tan
 void  Ter_BeginRender(void);
 void  Ter_RenderView(void* pHoleData, int nView);
 void  Ter_BuildPatchLists(void* pHoleData);
@@ -43,18 +40,9 @@ void  Ter_DrawFarClipPatches(void);
 void  Ter_DrawObjects(void);
 void  Ter_DrawPanoramaList(void* pHoleData, u32 nList);
 void  LLMath_Subtract3(f32* pA, f32* pB, f32* pOut);
-f32   Camera_GetLensFovScale(CamLens* pLens);
-f32   Ter_GetTimeInCycle(u32 n, f32 fPeriod);
-// calls row nRow's function of lbl_80188E88 with pData
-void  SD_SetShaderTypeParameters(int nRow, void* pData);
 s32   Ter_CompareObjectDistance(const void* pA, const void* pB);
 void  Ter_SetZWrite(int n);
 void  RenderState_ChangeDrawFlags(u32 uClear, u32 uSet);
-void  RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
-void  RC_UpdateCurrentScreenMatrices(void);
-void  Camera_SetLensFarClip(u8* p, f32 v); // sets the lens's far clip distance, fAC (CA_fGetCameraFarZ reads
-                                           // it)
-f32   CA_fGetCameraFarZ(u8* p);
 void  Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStep, s32 a, s32 b, s32 c, s32 d);
 void  Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32 n18, s32 n20, u8* pbFirst,
                           u8 b1,
@@ -63,13 +51,9 @@ void  Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, 
 void  Ter_LODLoadCallback(TStreamData* pObject);
 void  Ter_HoleDataLoadCallback(TStreamData* pObject);
 void  Ter_CourseLoadCallback(TStreamData* pObject);
-void  SF_vSetFlareType(s32 v);
-void  SF_vSetSunPosition(f32* p0);
-void  SF_vSetSunColor(f32* p0);
 void  Ter_SetCourseMipmapBias(int n);
 void  Ter_DrawMeshCurrentPart(UObjMesh* pMesh);
 void  Ter_ResetObjectRenderState(void);
-u8    Ter_SetManageZUpdate(u8 b);
 f32*  Ter_GetMeshBounds(UObjMesh* pMesh);
 u8    Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce);
 void  LF_SetCurrentDefaultLights(void);
@@ -2432,7 +2416,6 @@ f32 Ter_GetTimeInCycle(u32 n, f32 fPeriod) {
     return FRAME_TIME * (f32)(n % (u32)(FRAME_RATE * (0.5f / FRAME_RATE + fPeriod)));
 }
 
-void RC_vUpdateRenderCtxScreen();
 void LF_ApplyFogToRenderState(void);
 void LF_UpdateFogColourForCamera();
 void LF_SetFogSettings(FG_SFogEnvironment* pSettings);
@@ -2456,7 +2439,7 @@ void RC_vUpdateCurrentRenderCtxTransformationMatrices(void) {
 // Works out the current render camera's screen values and projection again
 // (RC_vUpdateRenderCtxScreenMatricesAndInfo).
 void RC_UpdateCurrentScreenMatrices(void) {
-    RC_vUpdateRenderCtxScreen(*(s32*)((u8*)gppCurrentRenderCtx));
+    RC_vUpdateRenderCtxScreen(*gppCurrentRenderCtx);
 }
 
 // Updates the fog for this frame: blends the fog colour for the camera's heading
@@ -2502,9 +2485,6 @@ void LF_ApplyFogToRenderState(void) {
     RenderState_SetFogStart(0.375f * gpFogEnvironment->vCurrent[3]);
     RenderState_SetFogEnd(4.15f * (10.0f + gpFogEnvironment->vCurrent[3]));
 }
-
-void CharacterRender_SetCurrentBuffer(s32 iBuffer);
-void CharacterRender_StartNewFrame(void);
 
 // Blends the fog colour for the current camera's heading (FG_vBlendFogForCamera). The current render context
 // it fetches first is not used.

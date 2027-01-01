@@ -16,7 +16,6 @@ AnimalStep gAnimalPoseSteps[6] = {
 };
 
 void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 f);
-f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);                   // GoTerrain.c
 int  ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i);
 UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i);
 UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot);

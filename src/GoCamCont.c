@@ -8,15 +8,12 @@
 #include "game.h"
 #include "camera.h"
 #include "unsorted/cull.h"
+#include "core/gameaudio.h"
 
-u8   GolfCamera_IsGolferDoneAnimating(View* pView);
 u8   CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin);
 u8   CameraController_HideGolfer(int nPlayer, int nView);
 void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount);
 void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void fn_80045824(int n);                                // DepthField.c: turns depth-of-field layer n off
-void Gaud_CameraShake(u8 nPlayer, u8 bLimit);                // GameAudio.c
-f32  Vec4_LengthSqClamped(f32* pV);                              // Swing.c
 void CameraController_ShakeCamera(View* pView);
 void CameraController_ComputeCurrentSideVector(View* pView);
 

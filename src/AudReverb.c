@@ -9,16 +9,11 @@
 #include "golfer.h"
 #include "core/startup.h"
 #include "core/audcontainers.h"
+#include "core/audtrack.h"
 
 void* Rvb_FxAlloc(u32 uSize);
 void Rvb_FxFree(void* p);
 void Rvb_SetMode(s8 nMode);
-u8 Rvb_InitModule(void);
-u8 Rvb_InitSession(u8 nSession, u8 nSubsession);
-void Rvb_ExitSession(void);
-void Rvb_Pause(u8 bMute);
-void Rvb_SetPreset(u8 nPreset);
-void Rvb_Cycle(void);
 
 #define RVB_FX_MEMORY_SIZE      0x20000 // the effect memory: 128 KB
 #define RVB_FX_MEMORY_ALIGN     4       // every block's alignment in the effect memory

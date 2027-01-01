@@ -427,6 +427,11 @@ void UserManager_CloseOnce(void);
 void PasswordManager_SetDefaults(void);
 void SaveProfile_InitSlot(int nSlot);    // sets up save profile nSlot
 void SaveProfile_SetName(SaveProfile* pProfile, const char* pName);     // PasswordManager.c: name it
+u8   PasswordManager_IsPasswordEntered(int n);
+u8   PasswordManager_IsSponsorshipPasswordEntered(int n);
+u8   PasswordManager_TestPassword(char* szCode);
+void SaveProfile_SetupDummy(void);
+void SaveProfile_InitNew(SaveProfile* pProfile);
 
 // GameMode.c: the profile's completion score (GM_Earnings_PayRoundGoals raises the TOUR card level with it)
 f32  GM_GetGameProgress(SaveProfile* pProfile);

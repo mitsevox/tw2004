@@ -22,7 +22,6 @@ u8   GameModeBattle_GameFinished(u8 bCheck);
 void GameModeBattle_EndHole(void);
 void GameModeBattle_EndGame(void);
 u8   GameModeBattle_ClubIsRequired(int nClub);
-int  GameModeBattle_NumRemovableClubsLeft(int nPlayer);
 void GameModeBattle_SaveClubSetup(void);
 void GameModeBattle_RestoreClubSetup(void);
 

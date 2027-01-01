@@ -7,10 +7,6 @@
 static TexGrpList lbl_801A3458;
 static TexGrpList* lbl_80280DD8 = &lbl_801A3458;
 
-void fn_80010028(TexBank* pBank);                  // LLTex.c: free a bank
-
-int  fn_800106F0(TexBank* pBank);
-void fn_800106B8(u8 b);
 void fn_800106D8(int nSlot, int n);
 void fn_80010754(u8 b);
 int  fn_80010760(u32 uId, int nAfter);

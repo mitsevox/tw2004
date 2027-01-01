@@ -27,7 +27,7 @@ void fn_80016208(void);
 void fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
 void fn_80016B6C(f32 fX, f32 fY);
 void fn_800162A0(void);
-void fn_800162A4(void);
+void fn_800162A4(int nField);
 void fn_80016C7C(s32 p0, s32 p1, s32 p2, s32 p3);
 void fn_80016C94(f32 farg0, f32 farg1, f32 farg2);
 void fn_80016CA8(f32 farg0, f32 farg1);
@@ -68,7 +68,7 @@ void fn_80016208(void) {
 void fn_800162A0(void) {
 }
 
-void fn_800162A4(void) {
+void fn_800162A4(int nField) {
 }
 
 void RenderView_FrameEmpty(void) {

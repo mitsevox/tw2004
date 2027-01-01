@@ -37,17 +37,12 @@ void GameMode22_EndGolferTurn(int nPlayer);
 void GameMode22_DecideWinner(void);
 s32  GameMode22_GetLieGroup(int nLie);
 s32  GameMode22_GetHonors(int nPlayer);
-void GameMode22_StartEvent(void);
 void GameMode22_ClearPlayerStats(void);
 void GameMode22_HoleStart(void);
 void GameMode22_RestartHole(void);
 void GameMode22_AfterClearStats(void);
 void GameMode22_PreSwing(void);
-void GameMode22_SetNumDrives(s32 nDrives);
-void GameMode22_SetVariant(s32 nVariant);
-s32 GameMode22_GetVariant(void);
 void GameMode22_ShowDrivesLeft(int nPlayer);
-s32 GameMode22_GetHoleRecordIndex(s32 nHole);
 
 char* gTourTrophyTitles[4] = {
     "Rookie of the Year",

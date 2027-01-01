@@ -10,8 +10,8 @@
 #include "core/memcard.h"
 #include "frontend/fe.h"
 #include "core/goaram.h"
+#include "core/easb.h"
 
-void fn_8006C63C(void);         // called in every wait for a CARD library result (not yet known)
 void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult);
 void fn_8009DCE8(void);
 void fn_8009EB30(TStreamData* pObject);
@@ -22,12 +22,6 @@ s32  fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupNam
 s32  fn_8009EECC(s32 nPort, s32 nSlot, const char* pName);
 s32  fn_8009EF68(s32 nPort, s32 nSlot);
 s32  fn_8009F4D8(const void* pA, const void* pB);
-s32  fn_80125194(s32 a, s32 b);         // EA Sports Bio (0x80125194)
-s32  fn_801255C4(s32* pPos);            // EASportsBio.c
-s32  fn_801255F8(void);                 // EASportsBio.c: the EA Sports Bio file's size
-void fn_8012CCCC(int uHandle);          // EASBStorage.c
-u8*  Skalib_LendBankMemory(int n);       // skalib.c
-void Skalib_ReclaimBankMemory(int n);     // skalib.c
 
 void* lbl_802813D0 = lbl_801E7100;
 u8    lbl_802813D4 = 1;

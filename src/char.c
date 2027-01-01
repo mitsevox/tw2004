@@ -13,6 +13,8 @@
 #include "game_types.h"
 #include "endian.h"
 #include "ustream.h"
+#include "shadow.h"
+#include "sitdev.h"
 
 // The golfer's IK chains (bone ids as in mtalib.c's names): the spine and right arm down to the
 // club head (root, waist, s4, rshld, rwrst, IGdriver, clubhead; gIKRightArmLinks adds s1, rcolr
@@ -67,7 +69,6 @@ char gClubGripVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaul
 
 #include "../src/char_tex_manager.c"
 
-void  Character_ExecuteTextureSwapFE(Character* pChar);
 void  CharacterTex_Init(void);
 void  CharacterTex_Close(void);
 void  CharacterTex_ReleasePoolEntries(Character* pChar);
@@ -80,36 +81,20 @@ Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8
                                    SkinChoices* pChoices);
 CharSkinSet* Character_CreateClubSkinSet(u8* pData);
 Character* Character_Create(void);
-s32   CharacterState_ResetFidgetState(Character* pChar);                            // CharAnim.c
 void  Character_SetSkin(Character* pChar, Skin* pSkin);
 void  Character_SetPreferedPos(Character* pChar);
-void  ClipBank_Restore(int nSlot);                  // skalib.c
-ClipBank* ClipBank_Get(u32 nSlot);                  // skalib.c
-AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank);  // skalib.c
-CharModel* SKEL_LoadFromMem(u8* pData, s8 n, CharModelDefs* pDefs, int b);   // Skeleton.c
-void  SkinPart_BurnBodySkin(Character* pChar);                // SkinPart.c
-CharSliderDefs* CharSlider_CreateDefinitionsFromMem(u8** ppData);
 void  Character_FreeClubSkinSets(CharSkinSet* pSet);
-void  Character_ClipTest(Character* pChar, int nPlayer);
 f32 (*Character_GetRootMatrix(Character* pChar))[4];                        // bone 1's matrix
 Character* Character_Add(Character* pChar);
-void  Character_UpdateAnimation(Character* pChar, int a, f32 f);
 void  Character_UpdateTestPoints(Character* pChar);
-void  Character_UpdateFeetTerrainInfo(Character* pChar, int bNormals);
 f32   Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32** ppNormal);
-void  Character_PlaceFeetOnGround(Character* pChar);
-void  SKEL_TransformBones(CharModel* pModel, u32* auBits);
-void  fn_800B28D4(Character* pChar, int a, int b);
-void  fn_800B2FB0(Character* pChar, int a, int b);
 void  Character_ClubStreamCallbackIG(TStreamData* pObject);
 void  Character_ClubStreamCallbackFE(TStreamData* pObject);
 void  Character_GolferStreamCallbackIG(TStreamData* pObject);
 void  Character_GolferStreamCallbackFE(TStreamData* pObject);
 void  SkeletalObject_StreamCallback(TStreamData* pObject);
 void  Character_ResetBlenders(Character* pChar);
-void  SitDev_SetupClubCondition(int nValue);         // SitDevStateVector.c
 void  Character_GetBonePos_FromIndex(Character* pChar, int nBone, f32* pPos);
-u8    Character_IsGolfer(Character* pChar);
 f32   Character_ComputeMaxVisableDistance(Character* pChar, int bSplitScreen);
 f32   Character_ComputeMaxVisableShadowDistance(Character* pChar, int bSplitScreen);
 void  Character_KeepClubOutOfGround(Character* pChar);
@@ -118,76 +103,17 @@ void  Character_IKLegToGround(Character* pChar, TGD_TerrainInfo* pCourse, int nL
                               int nAnkle, int nToe, int nAnklePoint, int nToePoint);
 void  Character_CalculateClipPoints(Character* pChar);
 void  Character_SetupForShot(Character* pChar);
-void  SKA_SetLeftHanded(u8 v);                                        // ska_shared.c
-void  SKEL_PreTransformIKSkeleton(CharModel* pModel);                           // Skeleton.c
-void  SKEL_PostTransformIKSkeleton(Character* pChar);                            // Skeleton.c
-void  SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform);   // Skeleton.c
-void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);   // CharAnim.c
-void  CharacterState_UpdateMorphState(Character* pChar);                            // CharAnim.c
-int   Character_UpdateClubAttachment(Character* pChar, Clip* pClip);
-f32   SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals);  // Skeleton.c
 void  Char_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 void  Character_BeginLoadTexturesCallbackIG(Character* pChar);
 void  Character_RequestClothesUpdateIG(int n);
-void  fn_8010B098(void* pModel);                                // LLDynTex.c
-void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);     // CharAnim.c
-void  SKEL_InitHalfJoints(CharModel* pModel, SkelPose* pPose);          // Skeleton.c
 void  Character_GetBonePosSwapIfLefty(Character* pChar, int nBone, f32* pPos);
 void  Char_Vec3Add(f32* pA, f32* pB, f32* pOut);
 void  Char_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void  AnimLib_ApplySlotCustomAnims(int nSlot);                         // skalib.c
-void  Skalib_PlanBanks(void);                                        // skalib.c
-void  AnimStream_AllocBuffers(void);                                        // AnimStream.c
-void  AnimStream_RandomizeClips(void);                                        // AnimStream.c
-void  AnimStream_ReadFirstClips(void);                                        // AnimStream.c
 void  Character_SwapTexEntries(u8* pData, int nBytes);
 void  Character_SwapTexPalettes(u8* pData, int nBytes);
-s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);   // SkinPart.c
-void  SkinPart_InitTextures(void);                                        // SkinPart.c: empty
-void  fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
-                  int nNumPalettes);                            // LLTex.c
 void  Char_Vec4Add(f32* pA, f32* pB, f32* pOut);
 f32 (*Character_GetBoneMatrixSwapIfLefty(Character* pChar, int nBone))[4];
 f32 (*Character_GetBoneMatrix_FromIndex(Character* pChar, int nBone))[4];
-f32   Camera_GetLensFovScale(CamLens* pLens);
-void  SKEL_EnableIK(u8 bOn);
-void  SKN_InitTris(void);
-void  SKN_FreeTris(void);
-void  SKN_InitModule(int n);
-void  SKN_CloseModule(void);
-void  fn_8010BA2C(void* p);
-void  FE_StreamInterruptState(void);               // FEgolferanim.c
-void  FE_StreamSetNextState(int nNext);           // FEgolferanim.c
-u8    FE_IsTextureSwapDone(void);                // FEgolferanim.c
-void  FE_SetTextureSwapState(int nState);
-u8    FE_GetDelayTextureSwap(void);
-void  FE_SetTextureSwapDue(u8 bDue);
-void  AnimStream_Init(void);
-void  AnimStream_Close(void);
-void  AnimStream_AssignSlots(void);
-void  SkinPart_Init(void);
-void  SkinPart_Shutdown(void);
-void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
-s32   SkinPart_GetNumSets(Skin* pSkin);         // SkinPart.c: how many choices aSets[3] holds
-void  SkinPart_SetChangeAllCopies(u8 b);
-u8    SpeedGolf_IsStartXYHeld(int nPlayer);
-void  fn_8010A668(void* p);
-void  fn_800106AC(int n);               // LLTexGrp.c
-void  fn_800106B8(u8 b);                // LLTexGrp.c
-void  UI_ParkFileInAram(void);         // uiLoadFile.c: park the UI file's data in ARAM
-void* UI_GetFileBuffer(void);          // uiLoadFile.c: the UI file's buffer
-void  UI_RestoreFileFromAram(void);    // uiLoadFile.c: bring the UI file's data back
-void  fn_801141F8(struct DynChain* pChain, CharModel* pModel);                         // DynChain.c
-void  CharacterRender_StartNewFrame(void); // GoTerrain.c
-void  CharacterRender_RenderSetup(void); // GoTerrain.c
-void  SKN_DrawCharacter(Character* pChar, u32 uFlags);
-void  SKN_PoseCharacter(Character* pChar, int n);
-void  SKN_BeginFrame(void);                // Skin.c
-int   CameraController_GetClippedGolfer(void);                // GoCamCont.c
-void  fn_8010BF68(void);
-void  fn_8010BFE0(void);
-void  fn_80112C64(int n);
-void  fn_80112CEC(void);
 void  CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n);
 void  CharSkinRef_Free(void* p);
 void  Character_SelectShotType(Character* pChar, int nShotType);

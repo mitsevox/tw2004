@@ -9,6 +9,8 @@
 #include "llvideo.h"
 #include "camera.h"
 #include "terrain.h"
+#include "core/gameaudio.h"
+#include "trax.h"
 
 VideoSlots gVideoSlots;                     // the movies being played, by slot
 VideoSlots* gpVideoSlots = &gVideoSlots;    // every slot access goes through it
@@ -144,7 +146,6 @@ PictFile* LLVideo_ReadNextFile(void* pArg) {
     return (PictFile*)pData;
 }
 
-void   LLVideo_InitModule(void);
 Video* LLVideo_Create(void);
 void   LLVideo_SetFrameRate(Video* pVideo, int nRate);
 void   LLVideo_Destroy(Video* pVideo);
@@ -154,23 +155,6 @@ void   LLVideo_Start(Video* pVideo);
 void   LLVideo_SetLastFrameTime(Video* pVideo);
 void   LLVideo_UpdateAll(void);
 u8     LLVideo_IsFrameDue(Video* pVideo);
-
-// GameAudio.c
-u8   Gaud_GetStreamingStatus(void);
-void Aud_InitMovie(void);
-void Aud_ExitMovie(void);
-void Aud_StartMovie(void);
-void Aud_CycleMovie(void);
-// the renderer
-void FO_vSetCurrentAddMode(s32 v);
-s32  FO_eGetCurrentAddMode(void);
-void fn_80012B2C(f32 x0, f32 x1);
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
-void RC_vApplyRenderCtxToRenderState(void* pCamera);
-u8   fn_80007258(void);
-void VIWaitForRetrace(void);
-void UI_EATraxShowSong(int n, s8 nTrack);
 
 void LLVideo_BeginPlayback(void);
 void LLVideo_EndPlayback(void);

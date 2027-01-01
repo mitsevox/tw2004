@@ -13,6 +13,7 @@
 #include "camera.h"
 #include "frontend/uistudio.h"
 #include "pad.h"
+#include "trax.h"
 
 FrontEnd* gpFrontEnd;           // the open UI (UI_OpenInterface), NULL when none
 u8 gbUIClosed;                  // the UI has shut down after its exit fade (UI_IsClosed)
@@ -35,29 +36,9 @@ UIButtonEvent gUIButtonEvents[UI_NUM_BUTTON_EVENTS] = {
 };
 s8 gSavedCrAPHidden = -1;      // gpCrAPState->bHidden put aside while hint 0x34 is up (-1: none)
 
-void UI_SetControllerEnabled(s32 n, s32 b);
-void UIText_SetFontDrawQueued(void);         // uiText.c
-void UITransform_Shutdown(void);
-void UI_EATraxFreeLogo(void);         // uiEATrax.c
 void UI_CloseInterface(FrontEnd* pFE);
-void UI_vCloseModule(void);
 void UI_ResolveFileEntries(FrontEnd* pFE);
 TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
-void GameMsg_SendPendingMenus(void);         // GameMessages.c
-void GameMsg_SendPending(void);         // GameMessages.c
-void GameMsg_ClearPending(void);         // GameMessages.c
-void UIText_SetFontDrawAtOnce(void);         // uiText.c
-void UI_ResetLoadedFiles(void);         // uiLoadFile.c
-void UI_EATraxReset(void);
-void fn_80037FB4(u8 a, f32* pColor);    // a full-screen colour (GoPostFx.c)
-void DEMO_Start(void);                 // BootCourse.c
-void FE_PlayPGATourMovie(void);         // FE_Manager.c
-void FE_PlayRTEMovie(void);             // FE_Manager.c
-void FE_PlayLadderMovie(void);          // FE_Manager.c
-void fn_80016B6C(f32 x, f32 y);
-void FO_vSetCurrentAddMode(s32 nMode);
-void fn_80012C54_SetWordWrap(s32 v);
-void UFont_ResetContext(void);
 void UI_SetTextLineSpacing(f32 fSpacing);
 void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg);
 void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);

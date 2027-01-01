@@ -14,6 +14,8 @@
 #include "core/easb.h"
 #include "game/modes/pgatour.h"
 #include "game/modes/pgatoursim.h"
+#include "game/modes/ladder.h"
+#include "game/modes/mode22.h"
 
 EarningsTable gEarningsTable;
 // What the end-of-shot, end-of-hole and end-of-round record checks listed (gNumRecordHits of
@@ -84,29 +86,15 @@ f32 gTournamentPayoutShares[70] = {
     0.00218f, 0.00216f, 0.00214f, 0.00212f, 0.0021f, 0.00208f, 0.00206f, 0.00204f, 0.00202f, 0.002f,
 };
 
-
 void  EarningsInfo_LoadERNFromStream(TStreamData* pObject);
-int   GameMode4_GetNumEventsWon(void);
-int   GameMode4_GetCurrentEvent(void);                                // GameMode4: the current ladder event
-f32   GameAnalysis_GetInitialDistanceToPin(int nPlayer); // HoleScore.c
-u32   GameAnalysis_GetInitialStartingLie(int nPlayer);  // the class of the ground the shot left
-u8    GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie);
-u8    GameAnalysis_GetFairwayDrive(int nPlayer);
-int   GameAnalysis_CountHoleScoresOrBetter(int nPlayer, int nToPar);
-int   GameAnalysis_CountHolesOverPar(int nPlayer);
-int   GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
-int   GameAnalysis_CountTotalPutts(int nPlayer);
 u8    GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview);
 u8    GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview);
 u8    GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview);
-s32   GameMode22_GetVariant(void);                                // GameMode22.c
-s32   GameMode22_GetHoleRecordIndex(s32 n);
 
 int   GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage);
 int   GM_Earnings_CapRating(int nRating);
 u8    GM_Earnings_IsTourAward(int nId);
 u8    Earnings_TestBit(u32 uMask, int nBit);
-f32   GM_Earnings_GetCourseModifier(void);
 u8    GM_Earnings_AwardShotBonusToUser(int nPlayer);
 u8    GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward);
 int   HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCountStroke, u8 bAll);

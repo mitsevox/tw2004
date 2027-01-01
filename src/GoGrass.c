@@ -15,6 +15,8 @@
 #include "golfer.h"
 #include "endian.h"
 #include "gx.h"
+#include "charstate.h"
+#include "shaderdata.h"
 
 // fake match: EA's .bss has 4 zero bytes before gGrassMgr and 0x10 after gGrassCellMeshInfo's 0x90
 // (gGrassCellMesh on a 32-byte boundary), which these types alone do not make; the aligned
@@ -29,13 +31,8 @@ GrassManager* gpGrassMgr = &gGrassMgr;
 s32   gbGrassFrameSkipped;  // set once Grass_UpdateView has skipped the first frame after load
 void* gpGrassTopTexBuf;     // the 256 x 256 top texture's pixels (Grass_CreateTopTexture)
 
-void Grass_InitModule(void);
-void Grass_UpdateView(void);
 void Grass_RenderTopTexture(void);
 void Grass_BuildVisibleList(void);
-void Grass_CloseModule(void);
-u8 fn_80112B80();
-void Grass_UnRegisterStreamClients(void);
 void Grass_DrawTopTextureDebug(void);
 void Grass_BeginRender(void);
 void Grass_EndRender(void);
@@ -44,27 +41,11 @@ void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f);
 f32 Grass_Fmod(f32 fX, f32 fM);
 void Grass_Vec3Add(f32* pA, f32* pB, f32* pOut);
 Sphere* Grass_GetObjBoundingSphere(RenderObj* pObj);
-int fn_80007CE8(RenderObj* pObj, Camera* pCamera, int nMode, f32 fScale);   // LLObj_Gc.c
-void SD_SetShaderTypeParameters(int nRow, void* pData);   // GoTerrain.c: calls row nRow's function with pData
-void Grass_Render(void);
 void Grass_ReleaseTopCamera(void);
-void Grass_FreeTopTexture(void);
 void Grass_CopyTopTexture(void);
-void RC_vSetCurrentRenderCtx(void* pCamera);   // makes it the current render camera
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
-void RC_ApplyCurrentViewport(void);
-void fn_80016948(void);
-s32  Ter_SetManageZUpdate(s32 n);  // sets a value, returns the old one
-void Ter_RenderGrass(void);
-void RenderState_SetClipMode();
-void RC_UpdateCurrentScreenMatrices();
 void GrassRender_vBuildAndUploadOneTimeData(void);
-void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst);   // GoShaderObjectCommon
 void Grass_QueueRelease(GrassBuffer* pBuffer);
-void Grass_RegisterStreamClients(void);
 void Grass_LoadNetworkData(TNetwork* netPtr);
-void Grass_CreateTopTexture(void);
 void Grass_CreateTopCamera(void);
 void Grass_AimTopCamera(void);
 s32 Grass_AllocBuffers(void);
@@ -407,7 +388,7 @@ void Grass_CopyTopTexture(void) {
 // (Grass_CopyTopTexture); then the previous camera and the full 512 x 448 screen come back.
 // Grass_BeginRender loads the texture as the blades' ground colour.
 void Grass_RenderTopTexture(void) {
-    s32 nOld;
+    u8 bOld;
     void* pCamera;
 
     pCamera = RC_spGetCurrentRenderCtx();
@@ -432,9 +413,9 @@ void Grass_RenderTopTexture(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
     RenderView_DrawPrimitive(161, gGrassTopQuad, 0, gGrassTopQuad, 2);
-    nOld = Ter_SetManageZUpdate(0);
+    bOld = Ter_SetManageZUpdate(0);
     Ter_RenderGrass();
-    Ter_SetManageZUpdate(nOld);
+    Ter_SetManageZUpdate(bOld);
     Grass_CopyTopTexture();
     RC_vSetCurrentRenderCtx(pCamera);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -888,7 +869,7 @@ void Grass_FreeBuffers(void) {
 }
 
 // Whether the hole has its grass file loaded (GoGolfCam asks, for the lie-based camera height).
-s32 Grass_IsLoaded(void) {
+u8 Grass_IsLoaded(void) {
     return gpGrassMgr->p370 != NULL;
 }
 

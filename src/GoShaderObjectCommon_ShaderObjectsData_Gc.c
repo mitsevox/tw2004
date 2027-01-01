@@ -37,7 +37,6 @@ static inline u16 fn_80074628_Read(u16* p, int i) {
 }
 
 int fn_80073878(TexBank* pBank, TexEntry* pTex);
-void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst);
 void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2);
 u16* fn_80074628(u16* p, u16* pEnd);
 u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst);
@@ -48,10 +47,6 @@ void fn_80075250(u16 nIndex);
 void fn_8007525C(u16 nIndex);
 void fn_80075268(u16 nIndex);
 void fn_80075274(u16 nIndex);
-u16 fn_80076D68(f32 fU, f32 fV, f32 fScale, f32 fInv);    // GoShaderObjectCommon_TexAnimManager_Gc.c
-void fn_80076BF0(void);                                 // GoShaderObjectCommon_TexAnimManager_Gc.c
-void fn_80012520(u32 ePrim, u32 eFormat, u16 nVerts);   // LLFont.c: GXBegin
-void fn_800124A8(void);                                 // LLFont.c: end the primitive
 
 // Another texture in pTex's bank with the same u0 as pTex: its index, or -1.
 int fn_80073878(TexBank* pBank, TexEntry* pTex) {

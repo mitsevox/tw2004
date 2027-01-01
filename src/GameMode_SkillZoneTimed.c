@@ -12,6 +12,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/earnings.h"
+#include "core/gameaudio.h"
 
 // Mode 13's state; only this file uses it.
 s32 gTimedSavedWeather = 4;    // options.nWeather before the game (StartGamePreData; Shutdown restores it)
@@ -21,8 +22,6 @@ s32 gTimedBonusMultiplier;      // the points multiplier from bonus objects: 1 e
                                 //   CollisionActor (GetDriveMultiplier)
 s32 gTimedSavedWind;            // options.nWind from before the game (StartGamePreData; Shutdown puts
                                 //   it back)
-
-void  Gaud_StartShotClock(void);
 
 void  GameModeSkillZoneTimed_Shutdown(void);
 void  GameModeSkillZoneTimed_StartGamePreData(void);
@@ -38,7 +37,6 @@ void  GameModeSkillZoneTimed_RestartHole(void);
 void  GameModeSkillZoneTimed_ClearPerHoleData(void);
 void  GameModeSkillZoneTimed_UpdateSwingUI(int nPlayer);
 u8    GameModeSkillZoneTimed_GameFinished(u8 bCheck);
-void  GameModeSkillZoneTimed_TenSecWarning(void);
 void  GameModeSkillZoneTimed_BallOOB(int nPlayer);
 void  GameModeSkillZoneTimed_Mulligan(int nPlayer);
 void  GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime);

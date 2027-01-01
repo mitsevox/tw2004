@@ -68,6 +68,8 @@ void MAD_SetReadCallback(PictFile* (*pfnRead)(void* pArg), void* pArg);
 void MAD_initdecode(u8* src, int motion, int quality);
 void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* dest_cb, u8* dest_cr,
                           int width);
+u32  MAD_ReadLittleEndian(u8* pData, int nBytes);
+s32  MAD_FixedMul(s32 a, s32 b);
 
 // One coefficient code of the MAD codec (maddec.c's madinit builds its lookup tables from these).
 typedef struct MadCode {
@@ -125,10 +127,18 @@ extern void** gpPictWorkBuffer;
 
 // A picture from a "MADk" file in memory (LLPict_Gc.c).
 LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize);
+void    Pict_InitModule(void);
+void    Pict_CloseModule(void);
 
 // LLPictInt.c
 void    PictInt_InitModule(void);           // nothing to do
 void    PictInt_CloseModule(void);          // nothing to do
 LLPict* PictInt_Decode(PictFile* pFile);
+
+// maddeca.c
+int madvlcdecode(void);
+
+// madidct.c
+void idctcompute(s32* dest, int stride);
 
 #endif

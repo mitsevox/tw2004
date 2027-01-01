@@ -123,10 +123,6 @@ s32 gMadChromaBlocks[2][64];    // a macroblock's U and V blocks, 16.16 values
 u8 gMadClamp[512];              // a value (-256..255, by its low 9 bits) clamped to a pixel 0..255
 
 void madinit(void);
-u32 MAD_ReadLittleEndian(u8* pData, int nBytes);
-s32 MAD_FixedMul(s32 a, s32 b);
-int madvlcdecode(void);
-void idctcompute(s32* dest, int stride);
 
 // A code's table entry: its length in the low byte, the run in bits 16-21, the level on top.
 #define MAD_ENTRY(nLen, nValue) ((nLen) | ((((u32)(nValue) & 0x3FF) << 22) | (((nValue) & 0xFC00) << 6)))

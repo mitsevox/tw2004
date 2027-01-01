@@ -17,8 +17,6 @@ const s32 gMadScanOrder[64] = {
     23, 31, 38, 45, 52, 59, 60, 53, 46, 39, 47, 54, 61, 62, 55, 63,
 };
 
-u32 MAD_ReadLittleEndian(u8* pData, int nBytes);
-
 // The same as discardbits: madvlcdecode's own copy.
 void MAD_DiscardBitsVlc(int nBits) {
     madshiftreg <<= nBits;

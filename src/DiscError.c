@@ -11,19 +11,11 @@
 #include "discerror.h"
 #include "core/startup.h"
 
-void Aud_Pause(u8 b, u8 b2);
-void VIWaitForRetrace(void);
-void fn_800B6924(void);
 void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...);
 void fn_800B6CD0(u16 nColor);
 void fn_800B6CD8(int nX, int nY, u8* szText);
 int  fn_800B6DA4(const char* szText);
 void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph);
-void fn_800B6FCC(int nLines);
-void fn_800B70E8(int nLine, int nLines, int nSpan, const char* szText);
-void fn_800B7684(u8 b);
-void fn_800B768C(u8 b);
-void fn_800B7694(u8 b);
 
 DiscGlyph lbl_801F66A8[107];
 

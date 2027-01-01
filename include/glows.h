@@ -186,11 +186,18 @@ void fn_8009B260(f32* pPos, u32 uColorA, u32 uColorB, u8 n25, u8 n24, u8 n26, f3
 void SF_vInitModule(s32 nViews);
 void SF_vCloseModule(void);
 void SF_vUpdateSunFlare(s32 nView);
+void fn_8009B134(void);
 
 // GoShaderObject_Glows_Gc.c: the glow list's shader object.
 void ColGlow_InitModule(void);
 void ColGlow_CloseModule(void);
 void ColGlow_RenderAllGlowInCurrentList(void);
+void GlowsRenderData_InitModule(void);
+void GlowsRenderData_CloseModule(void);
+void fn_80098844(void);
+void fn_80098848(void);
+void fn_8009884C(u8* p0);
+void fn_80098884(u8* p0, u8* p1);
 
 // Code8009B340.c: the fading glow nodes.
 void FadeGlow_UpdateAll(f32 fTime);
@@ -204,5 +211,20 @@ void GLW_vCloseModule(void);
 void GLW_vUpdateGlows(int iViewportID);
 void GLW_vRenderGlows(int iViewportID);
 void ColGlow_ResetCurrentList(void);    // empties the current glow list
+
+// Code800BA940.c
+void fn_800BA940(void);
+void fn_800BAA4C(void);
+void fn_800BAA50(int nPlayer);
+void fn_800BAB80(int nPlayer);
+
+// SunFlr_Gc.c
+void fn_8009A250(void);
+void fn_8009A340(void);
+void fn_8009A344(s32 nView, SunFlrView* pView);
+void fn_8009A3D0(s32 nView, SunFlrView* pView);
+void fn_8009A3F4(s32 nView);
+void fn_8009A704(s32 nView);
+f32  fn_8009A754(s32 nView, SunFlrView* pView);
 
 #endif

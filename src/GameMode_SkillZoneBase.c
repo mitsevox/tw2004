@@ -10,6 +10,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/earnings.h"
+#include "core/gameaudio.h"
 
 // Each target's points factor on holes 0, 1 and 2 (Game_GetCurHoleNum), by its place in the list
 // sorted nearest the tee first (GameModeSkillZoneBase_ScaleTargetPoints).
@@ -22,8 +23,6 @@ f32 gSkillZoneHole1TargetScale[15] = {
 f32 gSkillZoneHole2TargetScale[15] = {
     1.1f, 1.1f, 1.0f, 1.0f, 1.0f, 1.1f, 1.2f, 1.3f, 1.0f, 1.3f, 1.4f, 1.4f, 1.3f, 1.0f, 1.0f,
 };
-
-void  Gaud_MultiplierBonus(void);
 
 u8   GameModeSkillZoneBase_FirstShot(int nPlayer);
 

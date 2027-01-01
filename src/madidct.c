@@ -11,8 +11,6 @@
 s32 idctinput[64];              // a block's coefficients, dequantized (madvlcdecode)
 s32 gMadIdctColumns[64];        // the inverse DCT's first pass (IdctColumn), read back as rows
 
-s32 MAD_FixedMul(s32 a, s32 b);
-
 // The inverse DCT's first pass: eight coefficients in, a column of dest (8 apart) out.
 void IdctColumn(s32* src, s32* dest) {
     s32 t10;

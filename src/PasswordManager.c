@@ -12,7 +12,6 @@
 u32 gPasswordEnteredBits[8];    // the cheats entered, one bit each (bits 0..6 used)
 u32 gSponsorPasswordBits[16];   // the sponsors whose code was entered, bit n for sponsor n (0..15)
 
-void SaveProfile_InitNew(SaveProfile* pProfile);
 void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile);
 
 // Sponsor n's code sets bit n of gSponsorPasswordBits. "lsfkajfd" (3, 4, 8) and "CXCbr883" (12, 14)

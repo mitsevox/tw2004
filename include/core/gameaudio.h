@@ -33,7 +33,7 @@ typedef struct GameAudioCourseSound {
 } GameAudioCourseSound;
 LAYOUT_ASSERT(GameAudioCourseSound, 0x8);
 
-// A world object's sound as Gaud_ActorDownloadCallback is handed it (through a pointer to a pointer to it).
+// A world object's sound: the data of the stream object Gaud_ActorDownloadCallback is handed.
 typedef struct GameAudioSource {
     u8   unk0[0x10];
     f32  vPos[3];               // 0x10   where it plays (kinds other than 0, 3 and 5)
@@ -50,5 +50,51 @@ void Gaud_RestartMusic(void);
 void Aud_PlayBuiltInSound(u8 nSound);
 // Menu sound n: a step of the UI sound emitter's track 0, or for 1 and 6 of its track 1.
 void Gaud_PlayUISound(s32 n);
+void Aud_Pause(u8 b, u8 b2);
+void Gaud_Monitor(void);
+void Gaud_ActorDownloadCallback(TStreamData* pObject, int n);
+void Gaud_InitFE(void);
+void Gaud_ExitFE(void);
+void Gaud_InitHole(void);
+void Gaud_ExitHole(void);
+void Gaud_EndHole(void);
+void Gaud_InitSwing(u8 nPlayer);
+void Gaud_UpdtSwing(u8 nPlayer);
+void Gaud_SwingBallHit(u8 nPlayer);
+void Gaud_BallBounce(u8 nPlayer);
+void Gaud_BallStopped(u8 nPlayer);
+void Gaud_BallInCup(u8 nPlayer);
+void Gaud_BallHitPole(u8 nPlayer);
+void Gaud_BallHitMetalTarget(u8 nPlayer);
+void Gaud_CameraShake(u8 nPlayer, u8 bLimit);
+void Gaud_TextFall(void);
+void Gaud_PlayTextDitty(int n);
+void Gaud_StartShotClock(void);
+void Gaud_MultiplierBonus(void);
+void Gaud_LetterForfeit(void);
+void Gaud_LetterGained(void);
+void Gaud_Tappa(u8 nPlayer);
+void Gaud_Spina(u8 nPlayer);
+void Gaud_PlayTappaFeedback(u8 nPlayer);
+void Gaud_InitGameBreaker(u8 nPlayer, u8 b);
+void Gaud_ExitGameBreaker(u8 nPlayer);
+void Gaud_InitCamZoom(u8 nPlayer);
+void Gaud_ExitCamZoom(u8 nPlayer);
+void Gaud_InitSpecialShot(u8 nPlayer);
+void Gaud_UpdtSpecialShot(u8 nPlayer, u8 n);
+void Gaud_ExitSpecialShot(u8 nPlayer);
+void Gaud_ExitCrowdReactionSound(void);
+void Gaud_FireQuickCheer(void);
+void Gaud_Pause(u8 bOn);
+void Gaud_PlayGameUISound(u8 a, int n);
+s32  Gaud_RewardCommentaryIsPlaying(void);
+void Gaud_StartFEMusic(int bFirstTime);
+u8   Gaud_GetCommentStatus(void);
+u8   Gaud_GetStreamingStatus(void);
+void Aud_InitMovie(void);
+void Aud_ExitMovie(void);
+void Aud_StartMovie(void);
+void Aud_CycleMovie(void);
+s32  Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused);
 
 #endif

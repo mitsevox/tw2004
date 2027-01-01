@@ -248,6 +248,8 @@ UObjModel* fn_80045D80(u8* pData);
 int        fn_80045F50(UObjMesh* pMesh);            // how many child meshes pMesh has
 UObjMesh*  fn_80045F5C(UObjMesh* pMesh, int i);     // pMesh's child mesh i
 UObjMesh*  fn_80045F6C(UObjModelRoot* pRoot);       // pRoot->pMesh
+void       fn_80045D18(void);
+void       fn_80045D5C(void);
 UObjModelRoot* fn_800073B4(u8* pData, int n);       // builds a model's mesh tree from stream data
 
 // LLObj_Gc.c: the parts' type functions and the array sets' mode functions.
@@ -542,6 +544,10 @@ void Kernel_PostPairByKey(int nKey, int a, int b);      // ... with this nKey
 int  Kernel_QueryActorById(int nKey, uptr nWhat);     // asks the first object whose nActorId is nKey
                                                       // (message 9)
 void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2);     // sends nMsg to every object with id > 0
+void Kernel_InitModule(void);
+void Kernel_CloseModule(void);
+void Kernel_InitOnStartup(void);
+void Kernel_CloseOnShutdown(void);
 
 // UObject.c. A dynamic object passes its object part (&DynObj.obj).
 void Object_Init(TObject* pObject, UObjModel* pModel, u32 Flags);
@@ -584,5 +590,19 @@ void DynObj_InitForHole(void);
 void DynObj_DeInitForHole(void);
 void DynObj_RegisterStreamClients(void);
 void DynObj_UnRegisterStreamClients(void);
+void  DynObj_InitModule(void);
+void  DynObj_CloseModule(void);
+void  DynObj_UpdateDynamicObjects(void);
+void  DynObj_RenderDynamicObjects(int nView);
+void  DynObj_RenderBalls(int nView);
+void  DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bReset);
+char* DynObj_GetGolfBallLogoTextureName(int i);
+void  DynObj_InitModuleEmpty(void);
+void  DynObj_CloseModuleEmpty(void);
+
+// Code800B1AA8.c
+void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius);
+u8   DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal,
+                        struct HitObject** ppWhat);
 
 #endif

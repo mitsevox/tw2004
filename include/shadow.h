@@ -24,7 +24,7 @@ typedef struct Shadow {
     s32         nWidth;         // 0x454  } the texture's size in pixels (256 x 256)
     s32         nHeight;        // 0x458  }
     GxTexture   tex;            // 0x45C
-    u8          aMesh[2][0x28]; // 0x48C  a mesh object per view (Skin.c's SD_InitShaderObject sets it up,
+    ShaderObject aMesh[2];      // 0x48C  a mesh object per view (Skin.c's SD_InitShaderObject sets it up,
                                 //        SD_FreeShaderObject frees it)
     f32         f4DC;           // 0x4DC  } set up by fn_800B251C_ShadowInit
     f32         f4E0;           // 0x4E0  }
@@ -52,5 +52,16 @@ extern u8*   lbl_8028216C;      // the colours, four bytes a vertex
 extern f32*  lbl_80282170;      // the positions, three a vertex
 
 void fn_800B26DC(void);
+void fn_800B24E0(f32 f);
+void fn_800B251C_ShadowInit(u8 bHigh);
+void fn_800B2724(void);
+void fn_800B2734(void);
+void fn_800B28D4(struct Character* pChar, int nView, u8 bFlat);
+void fn_800B2FB0(struct Character* pChar, int nView, u8 bFlat);
+
+// GoObjShadow.c
+void BS_vInit(void);
+void fn_80093DB8(struct Ball* pBall, int nPlayer);
+void BS_vClose(void);
 
 #endif

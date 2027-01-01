@@ -13,11 +13,7 @@
 #include "game/frontend.h"
 #include "charstate.h"
 #include "game.h"
-
-void FE_CrAP_SetTriggerAnims(u8 b);     // FE_CrAPDB.c: let the menu golfer's animation and camera
-                                        // calls run (1) or not (0)
-void FE_CrAP_UnequipSlot(s16 nSlot);    // FE_CrAPDB.c: take the asset in the profile's slot off
-void Gaud_PlayUISound(s32 n);
+#include "core/gameaudio.h"
 
 // Menu message 381: how many choices entry pArgs[1] of part pArgs[0] offers
 // (FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex).

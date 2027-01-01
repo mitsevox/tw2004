@@ -9,6 +9,8 @@
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "dynobj.h"
+#include "psmgr.h"
 
 #define INCHES(x) ((x) / 36.0f)                  // inches to yards
 #define MPH(x)    ((x) * (1760.0f / 3600.0f))    // miles per hour to yards per second
@@ -358,7 +360,6 @@ const f32 gFairwaySpeedMul[3] = {
 const f32 gRoughMul[3] = {
     1.3f, 1.0f, 0.7f
 };
-void   PsBallFx_TriggerTrail(Ball* pBall, int nPlayer);    // rolling sound / effect
 void   Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
 void   Ball_Vec3Add(f32* pA, f32* pB, f32* pOut);
 void   Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut);
@@ -375,7 +376,6 @@ f32    Physics_GetDistanceToCup(f32* pPos);
 void   Physics_ForceBallInHole(Ball* pBall);
 void   Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
 
-u8     DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal, HitObject** ppWhat);
 u8     Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal);
 u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
                                 TGD_ObjectInstanceInfo* pObj,
@@ -383,8 +383,6 @@ u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_Materi
 u8     Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks);
 // the bounce; returns the impact
 f32    Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurface);
-// the flagstick's position and radius
-void   DynObj_GetBoundingSphere(HitObject* pObj, f32* pPos, f32* pRadius);
 u8     Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks);
 void   Physics_BallRolling(Ball* pBall, f32 fTicks);
 void   Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks);
@@ -446,7 +444,6 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
         }                                                                                          \
         EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
     }
-
 
 // The ball dropped in: park it in the cup and stop it.
 void Physics_ForceBallInHole(Ball* pBall) {
@@ -1796,7 +1793,7 @@ u8 Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal) {
     if (0.0f != pObj->fSway) return 0;
     fDist2 = (pHit[0] - pBall->vPos[0]) * (pHit[0] - pBall->vPos[0])
              + (pHit[2] - pBall->vPos[2]) * (pHit[2] - pBall->vPos[2]);
-    DynObj_GetBoundingSphere(pObj, vPole, &fRadius);
+    DynObj_GetBoundingSphere((DynObj*)pObj, vPole, &fRadius);
     if (fRadius < 0.027777778f || fDist2 >= fRadius * fRadius + 0.444444478f) return 0;
     fDZ = vPole[2] - pBall->vPos[2];
     if (fabsf(fDZ) > 0.222222224f) return 0;

@@ -15,14 +15,13 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "comiccam.h"
+#include "game/earnings.h"
+#include "sitdev.h"
 
-u8    ComicCam_HasBallBeenHit(void);
 void  GameEffects_RenderPredictedGB(void);
 void  GameEffects_RenderScriptedGB(void);
 void  GameEffects_DrawLetterBoxes(f32 fHeight);
-// szName: a profile's name
-int   HighScoreRecords_CheckRecord(int a, int b, int c, char* szName, int nPlayer);
-u8    GM_IsPuttForWin(int nPlayer);
 
 GameEffects gGameEffects;   // the effects state (game.h; GameManager, GoGolfCam and others read it)
 

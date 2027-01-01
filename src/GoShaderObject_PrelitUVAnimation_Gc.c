@@ -76,7 +76,6 @@ void fn_800B4BFC(void);
 void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength);
 void fn_800B4F24(RainObject* pRain);
 void fn_800B4FA4(RainObject* pRain);
-void fn_800B52D4(RainObject* pRain, f32* pTime);
 // GoShaderObject_Grass_Gc.c
 void SD_vShaderObject_Grass_Type_Init(void);
 void SD_vShaderObject_Grass_Type_Close(void);

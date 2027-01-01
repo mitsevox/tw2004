@@ -7,12 +7,9 @@
 #include "core/easb.h"
 #include "frontend/fe.h"
 
-s32 FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 arg0, s32 nLevel);
-s32 FE_CrAP_GetNextUnlockVal(s32 arg0, s32 nLevel);
 s32 EASBio_ConvertError(EASBErrorE eError);
 s32 EASBio_WaitForAsyncProcessToComplete(void);
 s32 fn_80125520(u8 b);
-s32 fn_801258E8(void);
 u8 fn_801257A0(void);
 void fn_80124B10(TStreamData* pObject);
 

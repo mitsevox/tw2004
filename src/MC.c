@@ -18,23 +18,13 @@ s32 fn_800A2248(s32 nPort, s32 nSlot);
 s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
 s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
 void MC_FillCRCTable(void);
-s32 MC_SaveOptions(MCCardPos* pPos);
-s32 MC_LoadOptions(MCCardPos* pPos);
 int fn_800A1758(MCCardPos* pPos);
 s32 fn_800A2630(MCCardPos* pPos);
 s32 MC_MemoryRequiredForOptions(MCCardPos* pPos);
-s32 MC_SaveUser(MCCardPos* pPos);
-s32 MC_LoadUser(MCCardPosStr* pPos);
-s32 MC_GetNumUser(MCCardPos* pPos);
 s32 fn_800A26A0(MCCardPos* pPos);
 s32 fn_800A270C(MCCardPos* pPos);
-s32 MC_SaveReplay(MCCardPos* pPos);
-s32 MC_LoadReplay(MCCardPos* pPos);
-s32 fn_800A09EC(MCCardPos* pPos);
 s32 fn_800A2668(MCCardPos* pPos);
 s32 fn_800A2740(MCCardPos* pPos);
-s32 fn_8012555C(s32* pArgs);            // EASportsBio.c
-s32 fn_801255C4(s32* pArgs);            // EASportsBio.c
 
 u32 lbl_8018C7C8[4] = {0x98, 0xA0, 0, 0xB0};
 

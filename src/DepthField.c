@@ -5,10 +5,7 @@
 #include "gx.h"
 #include "camera.h"
 #include "terrain.h"
-
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
-void RC_ApplyCurrentViewport(void);
+#include "charstate.h"
 
 void DF_vDrawBufferToScreen(int n);
 void fn_80045880(int n);

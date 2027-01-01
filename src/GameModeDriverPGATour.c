@@ -13,6 +13,7 @@
 #include "game/save.h"
 #include "game/modes/pgatour.h"
 #include "game/modes/pgatoursim.h"
+#include "game/frontend.h"
 
 // PGA TOUR driver state; only this file uses it.
 s32 gPgaSavedWeather = 4;      // the options' nWeather from before a tour round (Shutdown puts it back)
@@ -31,8 +32,6 @@ u8  gbPgaTourRoundActive;       // 1 from a tour round's start until the mode sh
                                 //   (read through GM_Currently_PgaTourMode)
 s32 gPgaSavedWind;              // the options' nWind from before a tour round (Shutdown puts it back)
 
-void UI_GetMoneyString(s32 nMoney, char* pDst);     // uiProcessInterface.c: money as text
-
 void GameModeDriverPGATour_LoadPGAcFromStream(TStreamData* pObject);
 void GameModeDriverPGATour_LoadPGAtFromStream(TStreamData* pObject);
 void GameModeDriverPGATour_LoadPGApFromStream(TStreamData* pObject);
@@ -46,7 +45,6 @@ s32  GameModeDriverPGATour_GetCurrentLead(int nPlayer);
 s32  GameModeDriverPGATour_GetPotentialLead(int nPlayer);
 s32  GameModeDriverPGATour_GetPotentialHoleResult(int nPlayer);
 void GameModeDriverPGATour_EndTournament(int nPlayer);
-s32  GameModeDriverPGATour_GetCurrentBracket(int nPlayer);
 void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser);
 void GameModeDriverPGATour_PostHoleLoadInit(void);
 void GameModeDriverPGATour_EndHole(void);

@@ -37,20 +37,16 @@ void FO_vCloseModule(void);
 void UFont_DrawQueue(void);
 void fn_800136F4(void);
 void fn_80013718(void);
-void RC_vApplyRenderCtxToRenderState(void* pCamera);
-void RC_vClearRenderCtxScreen(void* pCamera, int n, void** ppSlot);
 void RC_vSetCurrentRenderCtx(void* pCamera);        // the current render camera (gppCurrentRenderCtx)
 void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
 void DS_vInitModule(void);
 void DS_vCloseModule(void);
 void fn_80016198(void);
 void fn_800162A0(void);
-void fn_800162A4(int nField);
 void CharacterTex_TextureLoader(void);
 void Character_PostInit(void);
 void Character_ClipTest(Character* pChar, int nPlayer);
 void Character_PreRenderAll(void);
-void Character_RenderAll(int n);
 void Character_UpdateAll(f32 fFrameTime);
 void Character_InitIG(void);
 void Character_CloseIG(void);
@@ -159,7 +155,6 @@ void BS_vClose(void);
 void fn_80098A98(void);
 void fn_80098B5C(void);
 void fn_80099344(f32 fFrameTime);
-void fn_80099BA0(void);
 void fn_8009A16C(void);
 u8   fn_8009A180(void);
 void DEMO_Restore(void);
@@ -173,14 +168,14 @@ void fn_800A3A84(void);
 void Gaud_Monitor(void);
 void Gaud_InitFE(void);
 void Gaud_ExitFE(void);
-void Aud_InitSession(int a, int b, u8 c, int d);
+s32  Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused);
 void UI_Obj_CloseModule(void);
 void Startup_Update(void);
 void Startup_InitGameMessages(void);
 void fn_800B2724(void);
 void fn_800B2734(void);
-void fn_800B28D4(Character* pChar, int a, int b);
-void fn_800B2FB0(Character* pChar, int a, int b);
+void fn_800B28D4(Character* pChar, int nView, u8 bFlat);
+void fn_800B2FB0(Character* pChar, int nView, u8 bFlat);
 void ComicCam_InitComicCam(void);
 void ComicCam_CloseComicCam(void);
 void UI_EATraxDraw(void);
@@ -237,7 +232,7 @@ void Players_Reset(void);
 void Players_SetupAll(void);
 void fn_80037DD8(void);
 void PsBallFx_InitModule(void);
-void fn_800B251C_ShadowInit(int n);
+void fn_800B251C_ShadowInit(u8 bHigh);
 void UI_Obj_InitModule(void);
 void FE_vUpdateGolferAll(void);
 
@@ -823,8 +818,7 @@ void fn_8006D27C(void) {
             if (nState != GS_GREEN_MORPH) {
                 DynObj_RenderBalls(nView);
             }
-            ViewController_GetRenderContext(nView);
-            fn_80099BA0();
+            fn_80099BA0(ViewController_GetRenderContext(nView));
             fn_800A3A84();
             fn_8006DF28();
             fn_80045848(ViewController_GetActivePlayerNumber(nView));
@@ -1131,7 +1125,7 @@ void fn_8006DC48(void) {
 }
 
 void fn_8006DC4C(int n) {
-    RC_vClearRenderCtxScreen(*gppCurrentRenderCtx, n, gppCurrentRenderCtx);
+    RC_vClearRenderCtxScreen(*gppCurrentRenderCtx, n);
 }
 
 void fn_8006DC78(void) {

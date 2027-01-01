@@ -11,10 +11,6 @@
 #include "game/modes/pgatoursim.h"
 #include "game/modes/pgatour.h"
 
-int SitDev_NumEntries(u16* pList, int nCount);
-int SitDev_NumEntriesUnused(u16* pList, int nCount);
-u32 SitDev_ChooseRandomResponseNoRepeat(u16* pList, int nCount, int nLeft, u32 nPick);
-
 void GameEffects_SetPostGBNegativeCommentary(int nSound);
 void GameEffects_SetPostGBCrowdLevel(u8 nCrowdLevel);
 void GameEffects_SetPostGBCommentary(u16 uSound);

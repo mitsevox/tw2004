@@ -12,8 +12,7 @@
 #include "game/modes/pgatour.h"
 #include "frontend/fe.h"
 #include "game/frontend.h"
-
-s32  SkinPart_GetNumSets(Skin* pSkin);          // SkinPart.c: how many choices aSets[3] holds
+#include "frontend/uistudio.h"
 
 SwapField lbl_80193228[20] = {
     { 4, 4 },
@@ -133,10 +132,6 @@ void FE_CrAP_ApplyAssetSetsToClubSkin(CrAPAsset* pAsset, Skin* pSkin);
 void FE_CrAP_RemoveAssetParts(CrAPAsset* pAsset, Skin* pSkin);
 void FE_CrAP_RemoveAssetSets(CrAPAsset* pAsset, Skin* pSkin);
 int  FE_SetHintString(MsgArg* pArg, char* sz);
-
-// UISScreen.c's sender, with the front end's view of its arguments (as GameMessages.c declares it;
-// uistudio.h has UIStudio* and const s32*, and game/frontend.h cannot be included with it).
-void UISProcessHint(void* pHandler, int nMsg, int nArgs, MsgArg* pArgs);
 
 // Allocate the Create-A-Player database (empty until the 'CR_A' and 'CR_S' objects load), its
 // per-part first-asset table, the list caches and the 64 sponsorship records (lbl_80282470), and
@@ -1969,7 +1964,7 @@ void FE_SendHintInt(int nMsg, s32 nA) {
 
     if (gpFrontEnd != NULL) {
         arg.i = nA;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, &arg);
+        UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, (s32*)&arg);
     }
 }
 
@@ -1983,7 +1978,7 @@ void FE_SendHintIntString(int nMsg, s32 nA, char* szB) {
         args[0].i = nA;
         args[1].p = &str;
         FE_SetHintString(&args[1], szB);
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 2, args);
+        UISProcessHint(gpFrontEnd->pHandler, nMsg, 2, (s32*)args);
     }
 }
 
@@ -1998,7 +1993,7 @@ void FE_SendHintIntStringInt(int nMsg, s32 nA, char* szB, s32 nC) {
         args[1].p = &str;
         FE_SetHintString(&args[1], szB);
         args[2].i = nC;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 3, args);
+        UISProcessHint(gpFrontEnd->pHandler, nMsg, 3, (s32*)args);
     }
 }
 
@@ -2020,7 +2015,7 @@ int FE_SendHintString(char* sz, int nMsg) {
     }
     arg.p = &str;
     FE_SetHintString(&arg, sz);
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, &arg);
+    UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, (s32*)&arg);
     return 0;
 }
 
@@ -2037,7 +2032,7 @@ void FE_SendHint7Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, 
         args[4].i = nE;
         args[5].i = nF;
         args[6].f = fG;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 7, args);
+        UISProcessHint(gpFrontEnd->pHandler, nMsg, 7, (s32*)args);
     }
 }
 
@@ -2058,6 +2053,6 @@ void FE_SendHint10Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF,
         args[7].i = nH;
         args[8].i = nI;
         args[9].i = nJ;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 10, args);
+        UISProcessHint(gpFrontEnd->pHandler, nMsg, 10, (s32*)args);
     }
 }

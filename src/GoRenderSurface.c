@@ -10,7 +10,6 @@ RenderSurface lbl_801D3950[5];
 
 s32 lbl_80281D50;
 
-void fn_8002F32C(s32 nSurface);
 s32  fn_8002F480(s32 nSurface);
 
 // Clears every slot and makes surface 0, the screen.

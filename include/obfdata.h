@@ -37,5 +37,10 @@ LAYOUT_ASSERT(OBFData, 0x30);
 void fn_8006FCDC(OBFData* pData, OBFChunk* pChunk);
 void fn_8006FDD4(OBFData* pData, OBFChunkList* pList);
 void fn_8006FE44(OBFData* pData);
+void fn_8006FDCC(void);
+void fn_8006FDD0(void);
+void fn_8006FED4(struct StaticShaderObject* pObj, struct ShaderCmds* pCmds);
+void fn_8006FF08(struct StaticShaderObject* pObj);
+void fn_8006FF2C(struct StaticShaderObject* pObj);
 
 #endif

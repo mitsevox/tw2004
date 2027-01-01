@@ -14,10 +14,6 @@
 u32 gSitDevPredictedHitClass;   // at situation event 29 (the look-ahead ball's first bounce): the
                                 // class of what that ball hit (state value 64)
 
-u8  SitDev_GetCupBevelFlag(void);
-int SitDev_GetPGARank(int nPlayer);
-u16 SitDev_TranslateGameMode(int nMode);
-
 u8 SitDev_CompareConditions(SitDevSituation* pEntry, int nTest, SitDevData* pData, int nValue);
 
 // Whether every condition of a situation holds for the player: for each state value n whose bit is
@@ -98,7 +94,6 @@ u8   SitDev_WeatherEffectEnded(void);
 u8   SitDev_WeatherEffectWasOn(void);
 u8   SitDev_WeatherEffectBegan(void);
 s32  GM_GetPotentialEventLead(int nPlayer);
-u8   GM_IsPuttForWin(int nPlayer);
 s32  GM_GetCurrentRound(void);
 
 // Whether n is a row of gSurfaceTypes.

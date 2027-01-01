@@ -10,8 +10,6 @@
 #include "game/frontend.h"
 #include "game/modes/rte.h"
 
-u8 PasswordManager_IsPasswordEntered(int n);                  // PasswordManager.c
-
 // FE message 468: day cell pArgs[0] of the month grid: its day number into the text pArgs[1], and
 // the calendar driver's cell (gCalendarFillCell: its text into pArgs[2], color into *pArgs[4],
 // button state into *pArgs[5]) with the driver's icon (-1 none) into *pArgs[3]. The color starts at

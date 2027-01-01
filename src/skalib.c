@@ -14,19 +14,14 @@
 #include "endian.h"
 #include "core/goaram.h"
 #include "game/save.h"
+#include "core/memcard.h"
 
-ClipBank* ClipBank_Get(u32 nSlot);
-void  SKA_SwapClip(u8* p);                               // swaps a clip in place
-Clip* SKA_PatchMemory(Clip* pClip, u32 uAram);
 void  AnimLib_ApplyCustomAnims(struct LibOverlay* pOv, int nSlot, s32 n);
 void  AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle, int nKey,
                                  char* pNames, int nNames);
 u32   Skalib_NextSlot(void);
 void  Skalib_SetBudgets(void);
 u32   AnimLib_PlanBank(u32 nSlot);
-AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank);
-u32   fn_8009EF90(void);
-int   Skalib_HasOverlays(int nSlot);
 void  AnimLib_FreeCopies(void);
 void  ClipBank_FreeAram(void);
 
@@ -797,7 +792,6 @@ int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
     }
     return 0;
 }
-
 
 void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink);
 
@@ -1851,7 +1845,6 @@ u8 AnimLib_WasLastPlayed(int nPlayer, const char* pName, char** ppSlot, int nGro
 }
 
 int   AnimLib_RandomIndex(u32 uUsed, int nCount);
-void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub);
 
 // The clip a player plays for an animation group, style, club class and key (NULL when the group is
 // out of range or the leaf is empty). At a streamed position (AnimStream_IsStreamed, the key taken as the

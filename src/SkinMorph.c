@@ -11,8 +11,6 @@
 #include "engine.h"
 #include "charstate.h"
 
-s32  SkinMorph_GetBlendSize(Skin* pSkin);
-
 SkinMorphWork gSkinMorphWork;                        // the one morph work area
 SkinMorphWork* gpSkinMorphWork = &gSkinMorphWork;   // what SkinMorph_GetWork hands out
 

@@ -29,10 +29,6 @@ u8   gHoleContestDecided;           // the contest on this hole is decided (Hole
 u8   gHoleContestWon;               // a contest has a winner this round (HoleContest_RankResults), or
                                     // the hole in one was made
 
-u8   GameAnalysis_GetFairwayDrive(int nPlayer); // the shot started on fairway-class ground and ended on the
-                                                // fairway,
-                                // the green or in the cup (HoleScore.c)
-
 u8   HoleContest_RoundHasContests(void);
 void HoleContest_DrawHoles(void);
 void HoleContest_RankResults(void);

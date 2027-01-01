@@ -38,7 +38,7 @@ void** gppCurrentRenderCtx = gapCurrentRenderCtx;
 
 // ---- sweep code (not yet cleaned up) ----
 
-void RC_vSetCurrentRenderCtx(s32 v);
+void RC_vSetCurrentRenderCtx(void* pCamera);
 void fn_800136F4(void);
 void fn_80013718(void);
 
@@ -242,8 +242,8 @@ void RC_vOnRenderCtxScreenUpdated(Camera* pCamera) {
 }
 
 // Makes pCamera the current render camera (the one RC_spGetCurrentRenderCtx returns).
-void RC_vSetCurrentRenderCtx(s32 v) {
-    *(s32*)(gppCurrentRenderCtx + 0x0) = v;
+void RC_vSetCurrentRenderCtx(void* pCamera) {
+    *gppCurrentRenderCtx = pCamera;
 }
 
 // Rebuilds the render context's screen values and matrices

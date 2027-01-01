@@ -529,6 +529,12 @@ int  FE_SendHintString(char* sz, int nMsg);
 void FE_SendHint7Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, f32 fG);
 void FE_SendHint10Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, s32 nG, s32 nH, s32 nI,
                  s32 nJ);
+void FE_CrAP_InitModule(void);
+void FE_CrAP_CloseModule(void);
+void FE_CrAP_SetTriggerAnims(u8 b);
+s32  FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 nKind, s32 nLock);
+s32  FE_CrAP_GetNextUnlockVal(s32 nKind, s32 nAfter);
+void FE_CrAP_UnequipSlot(s16 nSlot);
 SaveProfile* FE_GetCurrentProfile(void);         // the profile being worked on
 u8   FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile);  // the asset is locked (FE_Manager.c)
 int  FE_DateToInt(int nMonth, int nDay, int nYear);  // nDay * 1000000 + nMonth * 10000 + nYear
@@ -554,6 +560,16 @@ void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (p658)
 GolferRecord* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
 void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
+void FE_vOpenONCE(void);
+void FE_movieFade(void);
+void FE_PlayPGATourMovie(void);
+void FE_PlayRTEMovie(void);
+void FE_PlayLadderMovie(void);
+void FE_PlayIntroMovies(void);
+void FE_PlayTrophyBallHighlight(Replay* pReplay);
+void FE_vInitModule(void);
+void FE_vCloseModule(void);
+void FE_CrAP_EquipDefaults(void);
 void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queueing a movie
 
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
@@ -598,6 +614,26 @@ int  FE_GetLastCrAPAsset(void);
 void FE_SetLastCrAPCategory(int nPart);
 int  FE_GetLastCrAPCategory(void);
 void FE_ResetCrAPGolferFromPreview(void);
+void FE_CharMgrClose(void);
+void FE_StreamInterruptState(void);
+void FE_StreamSetNextState(int nNext);
+void FE_StreamWaitForState(int nState);
+void FE_StreamUpdateState(void);
+void FE_SetupCamera(void);
+void FE_vUpdateGolferAll(void);
+void FE_vRenderGolferAllPhase1(void);
+void FE_vRenderGolferAllPhase2(void);
+void FE_vInitFECharModule(void);
+void FE_vExecuteClearGolferCache(void);
+void FE_vFreeUnusedCharacters(void);
+void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded);
+void FE_OnGolferHiddenChanged(void);
+void FE_SetOffscreenBufferRender(u8 bOn);
+void FE_SetTextureSwapState(int nState);
+u8   FE_IsTextureSwapDone(void);
+u8   FE_GetDelayTextureSwap(void);
+void FE_SetTextureSwapDue(u8 bDue);
+u8   FE_IsGolferRenderAllowed(void);
 // Code800B9944.c: the ball the Create-A-Player menu golfer holds.
 void FE_CrAPBall_RegisterStreamClients(void);     // its 'TEO ' models and 'BALF' logo bank
 void FE_CrAPBall_UnRegisterStreamClients(void);
@@ -641,6 +677,11 @@ int  FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32*
 void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight);
 // The logo's pixels as a texture (in gLogoTexturePixels).
 u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogo, int nWidth, int nHeight);
+void FE_LogoDesign_OpenOnce(void);
+void FE_LogoDesign_CloseOnce(void);
+void FE_LogoDesign_InitModule(void);
+void FE_LogoDesign_CloseModule(void);
+void FE_LogoDesign_UploadCustomLogo(void);
 
 extern u8 gLogoTexturePixels[64 * 64];  // a logo's pixels laid out as a texture
                                         // (FE_LogoDesign_GetLogoAsTexture); 64 x 64 or 128 x 32
@@ -669,5 +710,187 @@ extern u8 gbUIFirstMenuDraw;       // UI_ClearFirstMenuDraw clears it; the front
 void UI_FreeAllEntryPictures(void);
 void UI_ClearFirstMenuDraw(void);
 void UI_PlayStartUpMovies(void);
+void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
+void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1);
+void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1);
+void UI_InitLoadingBarTilePos(void);
+void UI_FreeLoadingBarTexture(void);
+void UI_ShowLoadingScreen(void);
+void UI_ShowDemoLoadingScreen(void);
+void UI_OnFrontEndStart(void);
+void UI_FreeTxf2BankPixels(void);
+void UI_RestoreAfterMovie(void);
+f32  UI_GetDrawDepth(void);
+void UI_GetPictureUVScale(f32* pOut, struct LLPict* pPict);
+
+// CalendarScreen.c
+void Calendar_FillCell(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetLine(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetBottomLine(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetMonthShown(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_PrevMonth(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_NextMonth(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetTodayCell(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_SetDriver(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_SelectCell(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetPopupRow(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage511_Empty(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_Play(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_IsSimulationNecessary(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetRTEDescription(MsgArg* pArgs, MsgArg* pResult);
+void FE_Sqrt(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_IsSherwoodTargetEntered(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_SetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
+
+// FE_CrAPMessages.c
+void GM_vGetNumCrAPItems(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemValue(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemColor(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage404_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage405_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCRAPSlider(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNumCrAPGeometries(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemAttributes(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemPriceAndLock(MsgArg* pArgs, MsgArg* pResult);
+void GM_vCRAPTryOnItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vPreviewItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNumCrAPSubcategories(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPGolferInfo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPGolferInfo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemLocked(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemOwned(MsgArg* pArgs, MsgArg* pResult);
+void GM_vPurchaseCrAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPCategoryWorn(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemEquipped(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPSaleSubcategories(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSelectLogo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoEditorShape(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoPaletteColor(MsgArg* pArgs, MsgArg* pResult);
+void GM_vLoadLogoFromTexture(MsgArg* pArgs, MsgArg* pResult);
+void GM_vMarkLogoChanged(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoPixel(MsgArg* pArgs, MsgArg* pResult);
+void GM_vCheckCrAPUnlocks(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemNew(MsgArg* pArgs, MsgArg* pResult);
+void GM_vMarkNewCrAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vClearMarkedNewCrAPItems(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsAnyPadHoldingA(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetDPadHeld(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetProfileFlag(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetProfileFlag(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNewCrAPItemsText(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetTodaysDate(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetRandom1To99(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsProfileLogoMade(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSaveLogo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetGolferAttributeTier(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPSubcategoryName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPColorName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemUnlockText(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage534_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPCameraIdleState(MsgArg* pArgs, MsgArg* pResult);
+void GM_vHasMenuGolfer(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsMenuGolferReady(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsGolferLoaderIdle(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage539_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult);
+void GM_vCRAPCreatingLogo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoPaletteEntry(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoPixel(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoShape(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoShape(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage609_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPTriggerAnims(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRestartCrAPAnim(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPRenderStateForSubcategory(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPClub(MsgArg* pArgs, MsgArg* pResult);
+void GM_vClearGolferCache(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage598_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage566_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSellCrAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPCategoryCounts(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNumCrAPSaleItemsOwned(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPBody(MsgArg* pArgs, MsgArg* pResult);
+void GM_vClearQueuedCrAPAnim(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetEquippedCrAPItemInSubcategory(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemSlot(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRestoreAfterPreview(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage741_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsLeapYear(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemRemovable(MsgArg* pArgs, MsgArg* pResult);
+
+// FE_PGATourMessages.c
+void PGALeaderboard_GetRow(MsgArg* pArgs, MsgArg* pResult);
+void PGALeaderboard_GetNumRows(MsgArg* pArgs, MsgArg* pResult);
+void PGASchedule_GetRow(MsgArg* pArgs, MsgArg* pResult);
+void PGASchedule_Build(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_GetLastEventLine(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_IsSeasonOver(MsgArg* pArgs, MsgArg* pResult);
+void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult);
+void PGADriver_ShowCalendar_AdvanceSeason(void);
+void PGATourMsg_GetTestText(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage560_Return25(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_SignNext(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetItemBonus(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_PickStartingSponsor(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_CollectItems(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetItem(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetName(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetTourWinStatus(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetPlayerOfMonthStatus(MsgArg* pArgs, MsgArg* pResult);
+void PGATourWins_GetDetails(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_CheckAdvanceTournament(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_SetStatsDirty(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_SetScoresDirty(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_DidUserQuit(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetSlot(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetTotalItemBonus(MsgArg* pArgs, MsgArg* pResult);
+
+// GameMode22.c
+void TrophyRoom_GetTourTrophy(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetTourTrophyText(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetPlaceholderText(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetIndexMod4(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetMedalDate(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetLadderAward(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetLadderEventCourse(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetRTEAwardIcon(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetAwardEarnedText(MsgArg* pArgs, MsgArg* pResult);
+
+// GameMode4Menu.c
+void LadderMenu_SetNodePos(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodePos(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodeEventN0(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetFirstAndCursorNodePos(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_StartEvent(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetAngleBetween(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodeState(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetEventName(MsgArg* pArgs, MsgArg* pResult);
+
+// fe_stats.c
+void UIStatsRankings_GetRow(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetProfileName(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_SetActiveStat(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetIndStatsRow(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetIndStatsNumRows(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetNumRows(MsgArg* pArgs, MsgArg* pResult);
 
 #endif

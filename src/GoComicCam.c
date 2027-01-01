@@ -6,10 +6,7 @@
 
 #include "golfer.h"
 #include "comiccam.h"
-
-void RC_UpdateCurrentScreenMatrices(void);
-void fn_80038624(f32* pColour);
-void Gaud_UpdtSpecialShot(u8 nPlayer, u8 n);     // GameAudio.c
+#include "core/gameaudio.h"
 
 static void ComicCam_ModeSpecificUpdate(ComicPanel* pPanel, VM_SViewport* pRect, int nPlayer, f32 fFrameTime);
 u8   ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer);
@@ -19,7 +16,6 @@ static void ComicCam_SetViewportToSize(VM_SViewport* pRect, f32 fTop, f32 fLeft,
 void ComicCam_Init3ScreenMode(void);
 void ComicCam_Init9ScreenRapidMode(void);
 static u8   ComicCam_IsComicCamOver(VM_SViewport* pRect, int nPlayer);
-u8   ComicCam_IsScreenFrozen(void);
 void ComicCam_CheckForCameraSwitch(View* pView, int nPlayer);
 
 // The comic camera's state (ComicCam), allocated by ComicCam_InitComicCam and freed by

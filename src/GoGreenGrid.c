@@ -12,16 +12,7 @@
 #include "terrain.h"
 #include "unsorted/cull.h"
 #include "greengrid.h"
-
-// Skin.c
-void SD_InitShaderObject(void* pMesh, int n, s32* pDesc);
-void SD_FreeShaderObject(void* pMesh);
-void SD_DrawShaderObject(u8* pMesh);
-void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
-void RC_UpdateCurrentScreenMatrices(void);
-void Camera_SetLensFarClip(u8* p, f32 v); // sets the lens's far clip distance, fAC (CA_fGetCameraFarZ reads
-                                          // it)
-f32  CA_fGetCameraFarZ(u8* p);
+#include "charstate.h"
 
 void GR_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 void GR_BuildGridRenderData(s32 nView);
@@ -58,7 +49,7 @@ void GR_vInit(void) {
     }
     desc[1] = 1;
     for (i = 0; i < nViews; i++) {
-        SD_InitShaderObject(gpGreenGrid->aMesh[i], 0x13, desc);
+        SD_InitShaderObject(&gpGreenGrid->aMesh[i], 0x13, desc);
         gpGreenGrid->apVert[i] = Circular_MemAllocFunc(desc[0] * 12, MEMTYPE_LOW, 16, "GoGreenGrid.c", 94);
         gpGreenGrid->apUV[i] = Circular_MemAllocFunc(desc[0] * 8, MEMTYPE_LOW, 16, "GoGreenGrid.c", 99);
         gpGreenGrid->apColor[i] = Circular_MemAllocFunc(desc[0] * 4, MEMTYPE_LOW, 16, "GoGreenGrid.c", 104);
@@ -92,7 +83,7 @@ void GR_vClose(void) {
     int nViews = gSession.nSplitScreen ? 2 : 1;
     int i;
     for (i = 0; i < nViews; i++) {
-        SD_FreeShaderObject(gpGreenGrid->aMesh[i]);
+        SD_FreeShaderObject(&gpGreenGrid->aMesh[i]);
         Circular_MemFreeFunc(gpGreenGrid->apVert[i]);
         Circular_MemFreeFunc(gpGreenGrid->apUV[i]);
         Circular_MemFreeFunc(gpGreenGrid->apColor[i]);
@@ -492,8 +483,8 @@ void GR_DrawGreenGrid(int nView) {
     desc.pPos = gpGreenGrid->apVert[nView];
     desc.pColour = gpGreenGrid->apColor[nView];
     desc.pTexCoord = gpGreenGrid->apUV[nView];
-    SD_FillShaderObject((ShaderObject*)gpGreenGrid->aMesh[nView], &desc, 1);
-    SD_DrawShaderObject(gpGreenGrid->aMesh[nView]);
+    SD_FillShaderObject(&gpGreenGrid->aMesh[nView], &desc, 1);
+    SD_DrawShaderObject(&gpGreenGrid->aMesh[nView]);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();

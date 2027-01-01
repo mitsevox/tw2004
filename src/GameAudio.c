@@ -8,39 +8,19 @@
 
 #include "core/gameaudio.h"
 #include "core/audtrack.h"
+#include "core/startup.h"
+#include "frontend/fe.h"
+#include "game/modes/mode26.h"
+#include "trax.h"
 
-
-// hlaudemitterpool.c
-void Aud_EmiSetTrackStatus(u8 nId, u8 nTrack, u8 bOn);
-u8   Aud_EmiGetTrackStatus(u8 nId, u8 nTrack);
-void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams);
-void Aud_EmiSetTrackVarRange(u8 nId, u8 nTrack, u8 n);
-void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 b);
-void Aud_EmiSetTrackPitchFactor(u8 nId, u8 nTrack, f32 fPitch);
-void Aud_EmiAliasSet3DPos(s16 nKind, f32* pPos, f32* pLast, u8 b);
-
-void GameMode26_BallBounceSound(int nPlayer);
-u8   fn_8006BEA4(void);                    // emotion.c: a scripted GameBreaker's letterbox is up
-void Aud_EmiSetTrackAttenuation(u8 nId, u8 nTrack, f32 fVolume);
-
-void GameEffects_VibrateControllerForHeartbeat(int nPlayer);
-u8   fn_8006BAD8(int nPlayer, s32* pOut);
-f32  fn_8006C630(void);
 // hlaudemitterpool.c: an emitter instance for sound nSound, in emitter nKind's group (-1: none), a its
 // n24 (1: its position is sent every frame), b its n28 (0: placed in camera space); the callback
 // hears its tracks' reports (Aud_EmiTrkCB). 0xFF when all 256 are in use.
-u8   Aud_EmiAdd(s16 nSound, s16 nKind, int a, int b, void (*pfnCallback)(u8 nId, u8 nTrack, s32 n));
-void Aud_EmiSetTrackVarRangeTmpl(s16 nSound, u8 nTrack, u8 n);
-void Aud_EmiSetAllTrackStatus(u8 nId, int n);
-void Gaud_ExitSpecialShot(u8 nPlayer);
-void Gaud_ExitCamZoom(u8 nPlayer);
 void Gaud_ExitSlowMo(u8 nPlayer);
 void Gaud_ExitWindSound(void);
 void Gaud_ExitTreeSound(void);
 void Gaud_ExitRainSound(void);
-void UI_EATraxShowSong(int n, s8 nTrack);
 
-void Aud_Pause(u8 b, u8 b2);
 void Aud_SetSubmixAttn(u8 nCurve, f32 fVolume);
 void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes);
 void FirstFrameInit(void);
@@ -56,14 +36,10 @@ void Aud_SetOutputmode(u8 n);
 void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue);
 void Aud_SesTmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn);
 void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n);
-void Gaud_SwingBallHit(u8 nPlayer);
 void Gaud_InitSlowMo(u8 nPlayer, u8 n);
-void Gaud_ExitGameBreaker(u8 nPlayer);
-void Aud_EmiSetTrackVariation(u8 nId, u8 nTrack, u8 n);
 u8   GetAmbientStreamRange(s32 nCourse, int n);
 u8   Gaud_ReInit(void);
 void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, u8 a, u16 b, s32 c);
-u8   Gaud_GetCommentStatus(void);
 u8   Gaud_GetAmbientStmStatus(void);
 void Gaud_InitWindSound(int n);
 void Gaud_InitTreeSound(int n);
@@ -150,23 +126,7 @@ u8 lbl_80282028;
 u8 lbl_80282024[4];                     // Aud_MicInitOnce clears only two
 u8 lbl_80282020;
 
-// startUp.c: the sound engine's start-up steps, each nonzero when it worked
-u8   HwVoice_InitModule(void);
-u8   AudDma_InitModule(void);
-u8   AudAram_InitModule(void);
-u8   BootSound_InitModule(void);
-void BootSound_CopyToAram(void);
-void BootSound_Play(u8 nSound);
-
-u8   Voc_InitModule(void);                   // hlaudvoice.c
-u8   Rvb_InitModule(void);                      // AudReverb.c; always 1
-void Aud_EmiSetTrackStep(u8 nId, u8 nTrack, u8 n, int bCheck);
-
 u8   Aud_MicInitOnce(void);
-void Gaud_StopMusic(void);
-void Gaud_InitSpecialShot(u8 nPlayer);
-void Gaud_ExitCrowdReactionSound(void);
-void Gaud_PlayGameUISound(u8 a, int n);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80283F48), before the 0.2f and the int-to-float double UpdateCommentVolDucking uses first; its
@@ -661,7 +621,7 @@ void Gaud_Monitor(void) {
 // the trees); n goes to Aud_EmiAdd's n24. Kinds 0, 3 and 5 play as a pair of instances lbl_80281450
 // either side of the listener (kind 0 only once, lbl_80282042), the others at the object. Kinds
 // below 3 need gpGame->bAllowEnvironmentSounds.
-void Gaud_ActorDownloadCallback(GameAudioSource** ppSource, int n) {
+void Gaud_ActorDownloadCallback(TStreamData* pObject, int n) {
     GameAudioSource* pSource;
     u32 nKind;
     u8 bPlay;
@@ -669,7 +629,7 @@ void Gaud_ActorDownloadCallback(GameAudioSource** ppSource, int n) {
     u8 nId;
     f32 vPos[3];
 
-    pSource = *ppSource;
+    pSource = (GameAudioSource*)pObject->pData;
     nKind = pSource->nKind;
     if ((nKind >= 3 || gpGame->bAllowEnvironmentSounds) && pSource->nSound != 0) {
         nParam = n;
@@ -1845,10 +1805,9 @@ u8 Gaud_GetMusicStatus(void) {
     return bResult;
 }
 
-// Starts the front end's music again: re-picks the stream (Gaud_SetStreamingContext). Callers pass
-// a flag (GoEntry.c the menus' bFirstTime, FE_Manager.c 0 after a movie) that
-// this definition does not take.
-void Gaud_StartFEMusic(void) {
+// Starts the front end's music again: re-picks the stream (Gaud_SetStreamingContext). bFirstTime
+// is not read.
+void Gaud_StartFEMusic(int bFirstTime) {
     Gaud_SetStreamingContext();
 }
 

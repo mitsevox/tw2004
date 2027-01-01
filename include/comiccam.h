@@ -47,5 +47,6 @@ void ComicCam_CloseComicCam(void);                                         // fr
 void ComicCam_StartComicCam(int nKind, View* pView, int nPlayer);          // start with layout nKind
 u8   ComicCam_UpdateComicCam(View* pView, int nPlayer, f32 fFrameTime);     // a frame; 1 when finished
 u8   ComicCam_HasBallBeenHit(void);
+u8   ComicCam_IsScreenFrozen(void);
 
 #endif

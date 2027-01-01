@@ -1313,6 +1313,12 @@ u8     CameraController_bDontClearFrameBuffer(void);               // GolfCamera
                                                                    // (gomainloop tests it)
 void   CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut);   // the green zoom-to-aim camera:
                                                                       // View.vSide as pA and pOut
+void   CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind);
+u8     CameraController_TargetIsOnScreen(int nPlayer);
+u8     CameraController_BallIsOnScreen(int nPlayer);
+int    CameraController_GetClippedGolfer(void);
+int    CameraController_GetClippedShadow(void);
+void   CameraController_CheckForEvents(View* pView, int nPlayer);
 
 // ---- the golf cameras (GoGolfCam.c) ---------------------------------------------------------
 
@@ -1422,6 +1428,15 @@ CamLens* Camera_GetCurrentLens(void);                     // char.c
 // GoRenderCtx_Gc.c: a render camera made from a lens, a frame buffer and a viewport.
 void*    RC_spCreateRenderCtx(CamLens* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
 void     RC_vReleaseRenderCtx(void* pCamera);            // free it
+void     fn_800136F4(void);
+void     fn_80013718(void);
+void     RC_vApplyRenderCtxToRenderState(struct Camera* pCamera);
+void     RC_vClearRenderCtxScreen(struct Camera* pCamera, u32 uFlags);
+void     RC_vSetCurrentRenderCtx(void* pCamera);
+void     RC_vSetRenderCtxCamera(struct Camera* pCamera, CamLens* pLens);
+void     RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
+f32      CA_fGetCameraFarZ(u8* p);
+void     Input_vSelectControlSet(s8 v);
 
 // ---- the views (GoViewCont.c) ----------------------------------------------------------------
 
@@ -1451,5 +1466,8 @@ f32*             CameraController_GetCameraLookPoint(View* pCameraController);  
 f32*             CameraController_GetCameraOrigin(View* pCameraController);     // View.vOrigin
 
 void GolfCamera_ResetSpecialCameraStates(void);
+u8   GolfCamera_IsPostShotCamDone(View* pView);
+u8   GolfCamera_IsCameraTrackingPlayer(View* pView);
+u8   GolfCamera_IsGolferDoneAnimating(View* pView);
 
 #endif

@@ -11,9 +11,8 @@
 #include "engine.h"
 #include "game/save.h"
 #include "game/earnings.h"
+#include "game/modes/ladder.h"
 
-void  GameMode4_WinSkinsEvent(void);
-void  GameMode4_WinEvent(void);
 s32 gSkinsCarryOver;                    // the money carried over by tied holes
 s32 gSkinsNumCarryOver;                 // the skins carried over by tied holes
 
@@ -25,7 +24,6 @@ u8   GameModeSkins_GameFinished(u8 bCheck);
 u8   GameModeSkins_GoToPlayoff(u8 bCheck);
 void GameModeSkins_EndHole(void);
 void GameModeSkins_EndGame(void);
-s32  GameModeSkins_CurrentHoleNumberSkins(void);
 
 // Mode 2's setup (GM_SetModeType): this file's callbacks, b274 cleared, CPU players may concede, no
 // mulligans, no split screen, and nothing carried over.

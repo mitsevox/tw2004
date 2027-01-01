@@ -36,5 +36,11 @@ extern char gGameMode22DrivesLeftText[];
 // GameMode22.c: what the post-shot UI asks (GameUI.c GUI_IsPostShotUIAnimating)
 u8   GameMode22_IsActive(void);          // game mode 22 is being played
 u8   GameMode22_IsShowingWinner(void);   // a winner is decided and his 120 frames still run
+void GameMode22_Init(void);
+void GameMode22_StartEvent(void);
+void GameMode22_SetNumDrives(s32 nDrives);
+void GameMode22_SetVariant(s32 nVariant);
+s32  GameMode22_GetVariant(void);
+s32  GameMode22_GetHoleRecordIndex(s32 nHole);
 
 #endif

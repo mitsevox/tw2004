@@ -287,6 +287,7 @@ EASBErrorE fn_8012C388(EASBProcessE* peProcess, s32* pnOperation);
 EASBErrorE fn_8012C6D4(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,
                        EASBImage* pImage);
 s32 fn_8012CCC0(void);              // the operation that failed (EASBStorage.nLastOperation)
+void fn_8012CCCC(int uHandle);
 
 // EASB.c
 EASBErrorE EASB_CheckState(s32 nNeed);
@@ -388,6 +389,14 @@ void fn_80125648(s32 p0, s32 p1, s32 p2);
 void fn_8012566C(s32 p0);
 void fn_80125680(s32 p0);
 s32  fn_80125928(void);             // the Bio's level (0: none loaded)
+void EASBio_InitOnce(void);
+void fn_80124B54(void);
+void fn_80124C10(void);
+void fn_801250C0(void);
+s32  fn_8012555C(s32* pArgs);
+s32  fn_801255C4(s32* pArgs);
+s32  fn_801255F8(void);
+s32  fn_801258E8(void);
 
 extern EASBioMgr* lbl_80281988;
 extern EASBInitParams lbl_80261040;

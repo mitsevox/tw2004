@@ -75,6 +75,7 @@ void OSTicksToCalendarTime(s64 nTicks, OSCalendarTime* pTime);
 u32  OSGetTick(void);           // the low 32 bits of the time base
 void OSReport(const char* pFmt, ...);   // debug print (nothing in the retail build)
 void OSPanic(const char* pFile, int nLine, const char* pFmt, ...);   // print and halt
+int  OSEnableInterrupts(void);
 int  OSGetResetButtonState(void);  // the console's reset button is held
 // Reset the console: nReset 0 restart, 1 hot reset, 2 shut down; bForceMenu: to the
 // system menu.
@@ -122,6 +123,19 @@ void OSUnlockMutex(OSMutex* pMutex);
 void OSInitSemaphore(OSSemaphore* pSem, s32 nCount);
 s32  OSWaitSemaphore(OSSemaphore* pSem);
 s32  OSSignalSemaphore(OSSemaphore* pSem);
+
+// ---- the GameCube video interface (VI) --------------------------------------------------------
+
+struct GXRenderModeObj;
+void VIInit(void);
+void VIConfigure(struct GXRenderModeObj* pMode);
+void VISetNextFrameBuffer(void* pBuf);
+void VISetPostRetraceCallback(void (*pCallback)(u32 nRetrace));
+u32  VIGetNextField(void);
+int  VIGetTvFormat(void);
+void VISetBlack(int bBlack);
+void VIFlush(void);
+void VIWaitForRetrace(void);
 
 // ---- the GameCube audio library (AX) and its effects (AXFX) ------------------------------------
 // An effect is its settings after the library's working state; the game fills in the settings
@@ -184,6 +198,7 @@ typedef void (*DVDCBCallback)(s32 nResult, DVDCommandBlock* pBlock);
 // Ask for the disc pId; cb is called once it is in.
 int  DVDChangeDiskAsync(DVDCommandBlock* pBlock, DVDDiskID* pId, DVDCBCallback cb);
 s32  DVDGetCommandBlockStatus(DVDCommandBlock* pBlock);
+int  DVDCancelAll(void);
 
 // The OS arena and heaps.
 void* OSGetArenaLo(void);

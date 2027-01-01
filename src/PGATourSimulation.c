@@ -48,10 +48,6 @@ void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bFirst);
 void PlayPGAAwardVideo(int nMovie, int nNumRandom);
 void PGATourSimulation_LoadPGSTFromStream(TStreamData* pObject);
 
-char* GameModeDriverPGATour_GetInitialChampName(s32 i);               // a tournament's first champion
-s32  GameModeDriverPGATour_GetInitialChampScore(s32 i);                // and the champion's score
-s32  GameModeDriverPGATour_GetCurrentBracket(int nPlayer);             // the player's bracket, 0..9
-
 // The statistic and the player the statistic sort comparisons read, set around each ranking's qsort
 // (nStat -1 outside one).
 PgaStatSort gPgaStatSort = { -1, 0 };

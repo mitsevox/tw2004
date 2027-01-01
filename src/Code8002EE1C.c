@@ -19,8 +19,6 @@ char lbl_80187650[7][13] = {
 
 Session gSession;
 
-void Options_SetDefaults(GameOptions* pOpt);
-
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80282F20), before the 0.0f Session_Init uses first; its body is unknown.
 static f32 Code8002EE1C_StrippedFn(f32 x) {

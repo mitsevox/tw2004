@@ -7,9 +7,6 @@
 #include "engine.h"
 #include "charstate.h"
 
-SkinIter* fn_80113A9C(u8* pBuf, SkinIterArgs* pArgs);   // hwsRender_Gc.c
-void  fn_80113B14(SkinIter* pIter);                     // hwsRender_Gc.c: ends the iterator
-s32   SkinPart_FindDescPart(SkinDesc* pDesc, u64 uId);
 void  HwsBurn_MarkEntry(HwsBurn* pBurn, int n);
 SkinDesc* HwsBurn_BuildDesc(HwsBurn* pBurn);
 

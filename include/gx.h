@@ -63,6 +63,8 @@ void GXSetCopyFilter(u8 bAA, u8 aSamples[12][2], u8 bVFilter, u8 aVFilter[7]);
 void GXSetCopyClear(GXColor cClear, u32 uZ);
 void GXSetDither(u8 bDither);
 void GXSetPixelFmt(int ePixelFmt, int eZFmt);
+void GXSetBreakPtCallback(void (*pCallback)(void));
+void GXSetDispCopyGamma(int eGamma);
 
 // ---- the matrix library (MTX), for the matrices GX takes -------------------------------------
 
@@ -212,6 +214,8 @@ void fn_8002A164(int nMode);
 void fn_8002A2FC(void);             // the end of fn_8002A164's drawing
 u8   fn_8002A3A4(void);             // fn_8002A164's screen copy is being drawn with
 void fn_8002A3AC(u8 b);
+void fn_80029FC8(void);
+void fn_8002A020(void);
 
 // DepthField.c's textures: the half-size screen copy, and the two full-size image buffers.
 extern GxTexture lbl_801D5198;

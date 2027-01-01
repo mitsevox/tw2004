@@ -6,6 +6,10 @@
 #include "game.h"
 #include "engine.h"
 #include "dynobj.h"
+#include "core/gameaudio.h"
+#include "game/earnings.h"
+#include "psmgr.h"
+#include "sitdev.h"
 
 // ---- golfer states: the small ones----------------------------------------------------------------
 // sGolferStateEngineTable is a table of 27 (enter, update, exit) callbacks; the current state is the
@@ -19,35 +23,13 @@ u8            lbl_80281E12;
 u8            lbl_80281E11;
 u8            lbl_80281E10;
 
-void  SW_vUIBlurReset(int nPlayer);
-void  SW_vImpact(int nPlayer);
-void  SW_UpdateVibration(int nPlayer);
-void  fn_80098C70(void);
-void  SitDev_QueueEvent(int nPlayer, int a, u8 nEvent);
-void  fn_80039344(int nView, f32 f);             // a per-view float (0x801D5010[nView])
 void  fn_80062B64(int nPlayer);
 void  fn_80062B60(int nPlayer);
-void  fn_80045824(int nPlayer);
 u8    fn_80062B90(void);
 u8    fn_80062B88(int nPlayer);
-void  fn_80062B84(int a);
 u8    fn_80062B7C(void);
-void  Gaud_SwingBallHit(u8 nPlayer);
-void  TARGET_ResetMomentums(int nPlayer);
-f32   GameAnalysis_GetInitialDistanceToPin(int nPlayer);
-void  Ter_StartCrowdAnimation(f32 a, f32 b, f32 c);
-void  GM_ClearShotBonusStats(int nPlayer);
-void  PlaceBall_ResetMomentums(int nPlayer);
 void  fn_80062D98(void);
-void  DynObj_TeeAdd(Ball* pBall, int nPlayer, int a);  // tee the ball up
-void  Gaud_UpdtSwing(u8 nPlayer);
-void  fn_800A3CB0(f32* pPos, int nPlayer);
-void  fn_800A3D6C(f32* pPos, int nPlayer);
-void  fn_800A3DF4(int nPlayer);
 void  fn_80062DDC(f32* pA, f32* pB, f32* pOut);  // a - b
-void  fn_8006BB5C(int nPlayer);
-void  Gaud_InitSwing(u8 nPlayer);
-void  CTIP_ShowCaddieTip(int nPlayer);
 void  fn_80062B68(int nPlayer);
 void  fn_80062B6C(int nPlayer);
 void  fn_80062DB8(View* pView, int a);
@@ -213,7 +195,7 @@ void STATEFUNC_PreShotInit(int nPlayer) {
     BreakLine_Reset(gPlayers[nPlayer].nView[0]);
     GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
     if (gPlayers[nPlayer].ball.nLie == 0) {
-        DynObj_TeeAdd(&gPlayers[nPlayer].ball, nPlayer, 1);
+        DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 1);
     }
     ViewController_GetIndexedViewController(gPlayers[nPlayer].nView[0])->bFlagOut = 1;
     if (gPlayers[nPlayer].ball.nLie != 10 && gPlayers[nPlayer].ball.nLie != LIE_GREEN_e &&
@@ -295,14 +277,14 @@ void STATEFUNC_PreShotUpdate(int nPlayer) {
             fn_80062B98(gPlayers[nPlayer].pChar, 3);
             gPlayers[nPlayer].ball.vPos[1] += 2.0f;
             Physics_InitBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos, nPlayer);
-            DynObj_TeeAdd(&gPlayers[nPlayer].ball, nPlayer, 0);
+            DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 0);
         } else {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pChar, gPlayers[nPlayer].ball.vPos);
             Character_GetTeeInHandPositionAndRot(gPlayers[nPlayer].pChar, pSlot->v30, pSlot->v50);
             bInHand = 1;
         }
     } else if (gPlayers[nPlayer].ball.nLie == 0) {
-        DynObj_TeeAdd(&gPlayers[nPlayer].ball, nPlayer, 0);
+        DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 0);
     }
     if (gPlayers[nPlayer].ball.nState != 0 && gPlayers[nPlayer].ball.nCollideCount == 0) {
         nSteps = GameEffects_BallUpdatesThisFrame(nPlayer);
@@ -546,7 +528,7 @@ void STATEFUNC_SwingInit(int nPlayer) {
     Caddie_Start(nPlayer);
     fn_80062C5C();
     if (gPlayers[nPlayer].ball.nLie == 0) {
-        DynObj_TeeAdd(&gPlayers[nPlayer].ball, nPlayer, 1);
+        DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 1);
         for (i = 0; i < gSession.nNumPlayers; i++) {
             pBall = &PLAYER(i)->ball;
             DynObj_ShotDivotHoleHide(pBall, i);
@@ -711,7 +693,7 @@ void STATEFUNC_ReplaySwingInit(int nPlayer) {
     }
     SW_vUIBlurReset(nPlayer);
     if (gPlayers[nPlayer].ball.nLie == 0) {
-        DynObj_TeeAdd(&gPlayers[nPlayer].ball, nPlayer, 1);
+        DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 1);
     }
     pBall = &gPlayers[nPlayer].ball;
     DynObj_ShotDivotHoleHide(pBall, nPlayer);

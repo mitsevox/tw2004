@@ -429,7 +429,20 @@ void Wind_SetPhysicsWind(int nDir, f32 fSpeed);
 f32  Wind_GetPhysicsWindVelocity(f32* pOut);               // the wind's speed; its vector (direction x speed)
                                                            // into pOut
 void Wind_InitForHole(void);
+void Wind_vInitModule(void);
+void Wind_vCloseModule(void);
+int  Wind_GetPhysicsDirection(void);
+f32  Wind_GetPhysicsSpeed(void);
+void Wind_GetDirection(f32* pOut);
 void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos);   // turns the pair (*pA, *pB) by an angle
+void Physics_SetSpin(Ball* pBall, f32 fX, f32 fY);
+void Physics_SetWetScaleByType(int n);
+int  Physics_GetGreenSpeedType(void);
+int  Physics_GetFairwaySpeedType(void);
+int  Physics_GetRoughLengthType(void);
+void Physics_InitOnce(void);
+void Physics_InitModule(void);
+void Physics_CloseModule(void);
 
 void DynObj_ShotDivotHoleHide(Ball* pBall, int nPlayer);
 void DynObj_DivotHide(Ball* pBall, int nPlayer);

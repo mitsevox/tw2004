@@ -156,10 +156,23 @@ extern PsEmitter* lbl_80281F88;             // UFstPart.c's list head (fn_80099E
 PsEmitter* fn_80099758(ParticleParams* pParams);  // make an emitter from pParams (may return NULL)
 void fn_80099EA4(PsEmitter* pEmitter);       // push pEmitter onto the list at lbl_80281F88
 void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize);  // start the emitter a stream record places
+void fn_80098A98(void);
+void fn_80098B5C(void);
+void fn_80098C70(void);
+void fn_80099344(f32 fTime);
+void fn_80099BA0(struct Camera* pCamera);
 
 void fn_800A3D6C(f32* pPos, int nPlayer);
 void fn_800A3DF4(int nPlayer);
 
 void fn_800A2E68(void);
+void PsBallFx_InitModule(void);
+void fn_800A2E14(void);
+void fn_800A2FFC(int nPlayer, int bOn);
+void fn_800A31E0(struct Ball* pBall, int nPlayer);
+void fn_800A3348(struct Ball* pBall, int nPlayer);
+void PsBallFx_TriggerTrail(struct Ball* pBall, int nPlayer);
+void fn_800A3A84(void);
+void fn_800A3CB0(f32* pPos, int nPlayer);
 
 #endif

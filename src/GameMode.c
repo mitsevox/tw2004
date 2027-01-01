@@ -8,37 +8,22 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "game/earnings.h"
+#include "game/modes/pgatoursim.h"
+#include "sitdev.h"
 
-void  GM_Earnings_FreeStreamMemory(void);
-void  GM_ClearHoleBonusStats(int nPlayer);
 u8    GM_IsRoundForcedOver(int nPlayer);
-void  GM_RecordIndividualRoundStats(int nPlayer);
-void  GM_PgaTourSim_SetUserEntrantHoleStrokes(int nPlayer, int nStrokes);
-void  GM_GolferConcede_Hole(int nPlayer);
 void  GM_EndOfGolferTurn_HoleFinished(int nPlayer);
 void  GM_EndOfGolferTurn_GameFinished(int nPlayer);
 void  GM_HoleFinished_GameNotFinished(int nPlayer);
 u8    GM_CheckForAIConcede(int nPlayer);
 
-void  GM_RecordIndividualShotStats(int nPlayer);
-void  GM_Earnings_PayShotGoals(int nPlayer);
-void  GM_RecordIndividualHoleStats(int nPlayer);
-void  GM_Earnings_PayHoledGoals(int nPlayer);
 void  GM_CheckBallForUIHints(int nPlayer);
-u8    OnlineGolf_bIsOnlineGame(void);
-void  GM_RecordBonusShotStats(int nPlayer);
-void  SitDev_OnMulligan(void);
-void  REPLAY_Restore(int nPlayer);
 
 u8    GM_bIsZoomButtonPressed(int nPlayer);
 u8    GM_bIsElevatorCamButtonPressed(int nPlayer);
 u8    GM_bIsAltSwingButtonPressed(int nPlayer);
 u8    GM_bIsMidholeFlybyButtonPressed(int nPlayer);
-
-u8    SitDev_PredictedEmotionAvailable(int nPlayer);
-
-int   GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
-f32   GM_GetBonusProgress(SaveProfile* pProfile);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802845C0), before every constant the functions below use first (only the progress

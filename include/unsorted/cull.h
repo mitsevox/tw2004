@@ -89,5 +89,9 @@ float fn_80008360(Camera* cam);
 float fn_80008368(Camera* cam);
 CamLens* Camera_GetLens(Camera* cam);
 int fn_80008378(CamLens* sub);
+int  fn_80007CE8(RenderObj* obj, Camera* cam, int mode, float scale);
+void fn_800080D0(void);
+void fn_800080D4(void);
+void fn_800081C4(void);
 
 #endif

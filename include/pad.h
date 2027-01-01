@@ -47,5 +47,6 @@ void PADClamp(PADStatus* pStatus);      // all four pads' sticks and triggers in
 int  PADReset(u32 uMask);               // uMask: PAD_CHAN0_BIT >> n for pad n
 void PADControlMotor(int nChan, u32 uCommand);  // PAD_MOTOR_STOP or PAD_MOTOR_RUMBLE
 u32  SIProbe(int nChan);                // the device type on a port
+int  PADRecalibrate(u32 uMask);
 
 #endif

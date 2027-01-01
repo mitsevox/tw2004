@@ -41,5 +41,8 @@ void fn_8009727C(MorphAnim* pAnim);
 void fn_80097330(MorphAnim* pAnim, u16 nVert, s8* pDelta);
 void fn_80097474(MorphAnim* pAnim);
 void MorphAnim_Update(MorphAnim* pAnim, f32 fWeight);
+void fn_80097208(void);
+void fn_80097250(void);
+void fn_800977CC(void* arg0);
 
 #endif

@@ -436,6 +436,13 @@ void TX_vFreeTextureDataInTextureGroup(TexBank* pBank); // LLTex.c: free a bank'
 int  TX_uiFindTextureIndexFromID(TexBank* pBank, u64 uHash);
 #define TX_NO_TEXTURE_INDEX 0x80000000
 void fn_8000F0EC(TexBank* pBank, TexEntry* pTex);   // LLTex.c: set up the texture's TEV stages
+void fn_8000E830(struct DynObj* pObj);
+void fn_8000F060(void);
+void fn_8000F0E8(void);
+void fn_8000FBAC(s32 n);
+void fn_80010028(TexBank* pBank);
+void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
+                 int nNumPalettes);
 
 // FETextureMgr.c: the front end's texture banks, one per 'txf2' stream object, each in the slot of
 // its object's id (modulo 100000) and found by a texture's name; the loading bar's 'txf2' object;
@@ -635,6 +642,11 @@ void Displ_RestoreInterrupts(void);     // LLDisp_Gc.c: leave one level; interru
 void Displ_DisableInterrupts(void);     // LLDisp_Gc.c: interrupts off, counting the levels
 s32  Displ_OpenOnce(void);              // LLDisp_Gc.c: start the display; returns 0
 s32  Displ_CloseOnce(void);             // LLDisp_Gc.c: does nothing; returns 0
+void fn_800070DC(void);
+u8   fn_80007258(void);
+s32  fn_800072E0(void);
+void fn_800072E8(void);
+u8   fn_80007320(void);
 
 // LLDisp_Gc.c's frame sync (lbl_801A2350): the FIFO break points the GPU is stopped at, so the CPU
 // knows when a frame's commands have been drawn.
@@ -755,6 +767,8 @@ LAYOUT_ASSERT(BufferPool, 0x14080);
 
 extern BufferPool* gpBufferPool;
 BufferPoolBlock* BufferPool_GetFreeBlock(void);     // the first block not in use (UObject3D.c fills it)
+void DS_vInitModule(void);
+void DS_vCloseModule(void);
 
 // The view being drawn to (lbl_801B8A98, 0x110 bytes, reached through the pointer lbl_80280E08; the
 // renderer state gRenderState sits just before it).
@@ -1059,6 +1073,20 @@ void DynRenderBuffer_AddIndices(DynRenderBuffer* pBuf, u16* pIndices, u32 nCount
 void DynRenderBuffer_AddDraws(DynRenderBuffer* pBuf, const DynRenderDrawIn* pDraws, u16 nCount, int nPrim,
                               u8 bRestart);
 void SD_CallDisplayList(void* pList, u32 nSize);
+void fn_80070B74(void);
+void fn_80070B78(struct StaticShaderObject* pObj, struct ShaderCmds* pCmds);
+void fn_80070BAC(struct StaticShaderObject* pObj);
+void fn_80070BD0(struct StaticShaderObject* pObj);
+void fn_80070C24(struct StaticShaderObject* pObj, struct ShaderCmds* pCmds);
+void fn_80070C58(struct StaticShaderObject* pObj);
+void fn_80070C7C(struct StaticShaderObject* pObj);
+void fn_80070CD0(struct StaticShaderObject* pObj, struct ShaderCmds* pCmds);
+void fn_80070D04(struct StaticShaderObject* pObj);
+void fn_80070D28(struct StaticShaderObject* pObj);
+void fn_80070D7C(f32* pfWeight);
+void fn_80070D88(struct StaticShaderObject* pObj, struct ShaderCmds* pCmds);
+void fn_80070DBC(struct StaticShaderObject* pObj);
+void fn_80070DF4(struct StaticShaderObject* pObj);
 
 // A shader object that draws through a dynamic rendering buffer, as the hooks of rows 0 and 19 of
 // lbl_80188E88 see it: the ShaderObject with its row's data.
@@ -1125,6 +1153,8 @@ void fn_80076BC4(void);             // free it
 void TexAnim_Update(f32 fFrame);    // set the clock and move every matrix
 f32  fn_80076E18(void);             // the clock
 void TexAnim_RemoveAll(void);       // forget every animation, clock back to 0
+void fn_80076BF0(void);
+u16  fn_80076D68(f32 fU, f32 fV, f32 fScale, f32 fInv);
 
 // A shader object that scrolls its texture (GoShaderObject_PrelitUVAnimation_Gc.c, row 5 of
 // lbl_80188E88): a DynRenderObject with its own texture matrix, loaded as matrix 0x39.
@@ -1165,6 +1195,7 @@ void RenderSurface_InitOnce(void);      // start-up: every slot cleared, surface
 int  fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurface);   // 0: no memory
 void fn_8002F38C(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18);
 s32  fn_8002F454(s32 nSurface);     // the surface's buffer size, 0 if the slot is free
+void fn_8002F32C(s32 nSurface);
 
 // The graphics helpers (GxUtil.c; the rest are in gx.h)
 void* fn_8002A624(void);            // the screen copy's pixels (gpScreenCopy->pPixels)
@@ -1385,6 +1416,22 @@ typedef struct UFontContext {
 UFontContext* FO_spGetCurrentPacket(void);        // UFont.c: the current text settings
 void UFont_DrawString(char* sz, f32 x, f32 y);       // UFont.c: draw a string
 void UFont_PackColor(const f32* pColor, u8* pOut);       // UFont.c: pack an RGBA colour into pOut
+void FO_vInitModule(void);
+void FO_vCloseModule(void);
+void UFont_ResetContext(void);
+void UFont_LoadFont(u32 uSlot, void* pData, s32 bFlag);
+void UFont_FreeFont(int nSlot);
+void UFont_SetFont(s32 nFont);
+void FO_vSetCurrentAddMode(s32 nMode);
+s32  FO_eGetCurrentAddMode(void);
+void UFont_DrawQueue(void);
+void fn_80012B2C(f32 x0, f32 x1);
+void fn_80012B6C(f32 x0);
+void fn_80012B9C(f32 x0, f32 x1);
+void fn_80012C54_SetWordWrap(s32 v);
+void fn_80012C84_SetFlags(s32 v);
+void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3);
+s32  UFont_FindFreeSlot(void);
 void fn_8006A9AC(f32* pColor);                  // target.c: draw text in this colour
 
 // The header of an 'sfn ' font stream object. Stored little-endian when n0C reads above 100;
@@ -1507,6 +1554,9 @@ f32  fn_80011C90(LLFont* pFont, UFontContext* pCtx, char* sz); // a string's wid
 int  fn_80011D0C(LLFont* pFont, UFontContext* pCtx, u8 bDraw, char* sz); // word-wrapped text
 extern u32 lbl_80186A80[19];            // LLFont.c: the text colours (GXColor bytes) by UFontContext.nA4
 void fn_80012438(LLFont* pFont);
+void fn_800124A8(void);
+void fn_800124CC(void);
+void fn_80012520(u32 ePrim, u32 eFormat, u16 nVerts);
 
 // ---- controller input ------------------------------------------------------------------------
 
@@ -1595,6 +1645,13 @@ void RenderView_SetUseCurrentMatrices(int a);
 void RenderView_DrawPrimitive(int a, f32* pXY, f32* pColour, f32* pUV, int c);
 void RenderView_SetViewport(f32 fLeft, f32 fTop, f32 fWidth, f32 fHeight);  // fractions of the screen
 void RenderView_FrameEmpty(void);       // Code80016198.c: empty
+void fn_80016198(void);
+void fn_800162A0(void);
+void fn_800162A4(int nField);
+void fn_80016948(void);
+void fn_800169AC(void);
+void fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
+void fn_80016B6C(f32 fX, f32 fY);
 // LLVideo.c's render helpers (the movies and the menus draw pictures with them).
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom);  // both edges inclusive
 void RenderState_SetPicture(struct LLPict* pPict);           // texture the next draw with pPict
@@ -1615,6 +1672,9 @@ int  Gaud_InitOnce(void);              // GameAudio.c: start-up, through Gaud_Re
 void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitters and the queued sound
 u8   DiscError_WaitForDrive(void);      // Code800B7210.c: show the disc-error screen while the drive
                                         // reports a problem; 1: it was shown
+void fn_800B7684(u8 b);
+void fn_800B768C(u8 b);
+void fn_800B7694(u8 b);
 
 // A node of Code8009B340.c's list (lbl_80281FA0): glows queued by fn_8009B260 that fade out
 // (fAlpha falls by fAlphaSpeed a second) and is freed once it has faded.
@@ -1651,6 +1711,8 @@ typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   
 // Through the event table gEventHandlers. pData: the ball, a position, or NULL; nArg goes to the
 // handler (the landings: 1 the real ball, else the AI's simulated one; most callers pass -1).
 void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg);
+void EVENT_InitForGame(void);
+void GUI_ClubSelected(void);
 void TARGET_SetupTarget(int nPlayer);
 u8   TARGET_UpdateMomentums(int nPlayer);
 void PlaceBall_Set(int nPlayer, f32* pPos);
@@ -1663,6 +1725,11 @@ void fn_8006ACF8(int nPlayer, int a);
 void Emotion_UpdatePlayerEmotion(int nPlayer);
 void fn_8006B2C4(int nPlayer, u8 bBefore);   // the shot's outcome from the ball (bBefore: ballBefore)
 void fn_8006BAA8(int nPlayer);
+int  fn_8006AA70(int nPlayer);
+int  fn_8006AA84(int nPlayer);
+u8   fn_8006BAD8(int nPlayer, s32* pOut);
+void fn_8006BB5C(int nPlayer);
+u8   fn_8006BEA4(void);
 void REPLAY_Save(int nPlayer);          // the replay recorder
 void REPLAY_Play(int nPlayer);
 void REPLAY_Stop(void);                 // clears gSession.bReplay: a saved replay's playback ends
@@ -1701,11 +1768,47 @@ void fn_800106A0(int n);
 void fn_80010608(int n);
 void TG_vRegisterStreamClients(void);
 void TG_vUnregisterStreamClients(void);
+void fn_800103C0(void);
+void fn_8001049C(void);
+void fn_8001052C(int nSlot);
+void fn_8001058C(void);
+void fn_800106AC(int n);
+void fn_800106B8(u8 b);
+int  fn_800106F0(TexBank* pBank);
 // GoPostFx.c
 void fn_80037E50(void);
+void fn_80037DD8(void);
+void fn_80037F80(void);
+void fn_80037FB4(u8 b, f32* pColour);
+void fn_800380A8(u8 b, f32* pColour, u8 bCopy, int nView, f32 fX, f32 fY);
+void fn_80038128(void);
+void fn_800382E0(void);
+void fn_80038624(f32* pColour);
+void fn_800386F0(int nView, f32* pOut);
+void fn_80038968(void);
+void fn_800389C0(void);
+void fn_800392D0(void);
+void fn_80039344(int nView, f32 f);
+void fn_80039358(int nView);
 // UFstPart.c
 void fn_80098C28(void);
 // UKernel.c
 void Kernel_RemoveAllObjects(void);
+
+// DepthField.c
+void fn_80045660(void);
+void fn_800457B8(int n, f32 fAmount);
+void fn_80045824(int n);
+void fn_80045848(int n);
+
+// GoShaderObject_Particle_Gc.c
+void  fn_8009414C(void);
+void  fn_80094214(void);
+void  fn_80094274(void);
+void  fn_80094278(void);
+void  fn_8009428C(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate);
+void  fn_800944F8(SD_SShaderObject_Static* pObject);
+void  fn_800949D0(SD_SShaderObject_Static* pObject);
+void  fn_80095088(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg);
 
 #endif

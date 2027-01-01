@@ -10,6 +10,7 @@
 #include "core/startup.h"
 #include "frontend/uisvec.h"
 #include "unsorted/cull.h"
+#include "game.h"
 
 // Per 'txf2' texture bank (gFEtmBanks): nonzero marks the bank's gUITxf2BankState at the menus'
 // shutdown (uiProcessInterface.c UI_CloseInterface); nothing writes it.
@@ -29,19 +30,9 @@ void LLMath_Add(f32* pA, f32* pB, f32* pOut);
 void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
 void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep);
 void UIPoly_Draw(FEQuad* pQuad);
-void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
-void UI_LoadEntryPicture(s16 nTable, s16 nEntry);
-void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry);
-f32* UITransform_GetViewParams(void); // uiTransform.c
-void UI_GetPictureUVScale(f32* pOut, LLPict* pPict);
-void UI_InitForHole(void);
 void UI_DrawLoadingBarTile(int nPoint);
 void UI_ShowLoadingBarTile(s32 nTile);
 void UI_FadeInLoadingScreen(int nFrames);
-void UI_ShowLoadingScreen(void);
-void UI_OnFrontEndStart(void);
-void UI_RestoreAfterMovie(void);
-f32 UI_GetDrawDepth(void);
 static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p);
 
 u8 gbUIFirstMenuDraw = 1;               // cleared on the first menu draw (UI_ClearFirstMenuDraw)
@@ -231,8 +222,9 @@ void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32*
 
 // When a screen loads (message -1 of the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry (flag 2 set, flag 1 clear), decode its picture (UI_DecodeEntryPicture:
-// entry nEntry of the picture table). nTable -1: no entry, nothing to do.
-void UI_LoadEntryPicture(s16 nTable, s16 nEntry) {
+// entry nEntry of the picture table). nTable -1: no entry, nothing to do. The last three arguments
+// are not read.
+void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
@@ -251,8 +243,8 @@ void UI_ClearFirstMenuDraw(void) {
 // When a screen unloads (message -3 of the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry (flag 2 set, flag 1 clear), wait for the GPU (DL_vWaitForEndOfDrawing) and mark
 // its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it on the
-// next frame).
-void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry) {
+// next frame). The last three arguments are not read.
+void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
@@ -274,18 +266,14 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
 
     switch (nMsg) {
     case -1:
-        // UI_LoadEntryPicture uses only the first two arguments
-        ((void (*)(s16, s16, s16, int, int))UI_LoadEntryPicture)(pQuad->nTable, pQuad->nEntry,
-                                                               pQuad->nA, 0, 0);
+        UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nA, 0, 0);
         break;
     case -2:
         // UIPoly_Draw uses only the first argument
         ((void (*)(FEQuad*, int, int))UIPoly_Draw)(pQuad, 0, 0);
         break;
     case -3:
-        // UI_ReleaseEntryPicture uses only the first two arguments
-        ((void (*)(s16, s16, s16, int, int))UI_ReleaseEntryPicture)(pQuad->nTable, pQuad->nEntry,
-                                                                  pQuad->nA, 0, 0);
+        UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nA, 0, 0);
         break;
     case 0:
         pQuad->aVtx[pArgs[0].n].fX = pArgs[1].f;

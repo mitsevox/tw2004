@@ -5,9 +5,7 @@
 #include "game.h"
 #include "golfer.h"
 #include "engine.h"
-
-int    GameMode4_GetCurrentEvent(void);
-void   Ter_UpdateFlagForWind(void);
+#include "game/modes/ladder.h"
 
 f32 gWindDirs[8][4] = {                          // unit vectors, 45 degrees apart
     {0.0f, 0.0f, 1.0f, 0.0f},

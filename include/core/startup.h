@@ -28,6 +28,8 @@ int    OSRestoreInterrupts(int bEnabled);
 void   DCFlushRange(void* p, u32 uLen);         // write the CPU cache back and drop it
 void   DCStoreRange(void* p, u32 uLen);         // write the CPU cache back to memory
 void   DCInvalidateRange(void* p, u32 uLen);    // drop the CPU cache over a range
+
+// The sound processor (AX) and the audio interface (AI).
 AXVPB* AXAcquireVoice(u32 uPriority, void (*pfnDropped)(void* pVpb), u32 uUser);
 void   AXSetVoiceSrcType(AXVPB* pVpb, u32 uType);
 void   AXSetVoiceState(AXVPB* pVpb, u16 uState);   // 0 stopped, 1 running
@@ -35,6 +37,26 @@ void   AXSetVoiceState(AXVPB* pVpb, u16 uState);   // 0 stopped, 1 running
 // MIX: set a new voice's input, aux A and aux B levels (dB x 10), pan, surround pan and fader.
 void   MIXInitChannel(AXVPB* pVpb, u32 uMode, int nInput, int nAuxA, int nAuxB, int nPan, int nSPan,
                       int nFader);
+void   AISetStreamVolLeft(u8 uVol);
+void   AISetStreamVolRight(u8 uVol);
+void   AIInit(u8* pStack);
+void   AXInit(void);
+void   MIXInit(void);
+void   AXSetMode(u32 uMode);
+u32    OSGetSoundMode(void);
+void   MIXSetSoundMode(u32 uMode);      // the output mode (mono, stereo, surround)
+void   AXRegisterCallback(void (*pfn)(void));  // the callback run after each audio frame
+void   AXSetVoiceSrcRatio(AXVPB* pVpb, f32 fRatio);     // the playback rate
+void   AXSetVoiceAdpcm(AXVPB* pVpb, u32* pCoefs);
+void   AXSetVoiceAdpcmLoop(AXVPB* pVpb, u16* pLoop);
+void   AXSetVoiceType(AXVPB* pVpb, u32 uType);
+void   MIXSetInput(AXVPB* pVpb, int nDb);
+void   MIXSetAuxA(AXVPB* pVpb, int nDb);
+void   MIXSetPan(AXVPB* pVpb, int nPan);
+void   MIXSetSPan(AXVPB* pVpb, int nSPan);
+void   MIXMute(AXVPB* pVpb);
+void   MIXUnMute(AXVPB* pVpb);
+void   MIXUpdateSettings(void);         // MIX: pass the settings to the hardware
 
 // Keeps a global the code never uses in the program (startUp.c's data has three).
 #ifdef __MWERKS__
@@ -250,5 +272,13 @@ u32  AudAram_AllocStreamBuffer(void);                // an ARAM stream buffer
 void AudAram_FreeStreamBuffer(u32 uAddr);            // give an ARAM buffer back
 void startup_RegisterStreamClients(void);
 void startup_UnregisterStreamClients(void);
+u8   HwVoice_InitModule(void);
+void HwVoice_Cycle(void);
+u8   AudDma_InitModule(void);
+u8   AudAram_InitModule(void);
+u8   BootSound_InitModule(void);
+void BootSound_CopyToAram(void);
+void BootSound_Play(u8 nSound);
+void Startup_Update(void);
 
 #endif

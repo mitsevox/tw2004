@@ -6,10 +6,6 @@
 
 void FO_vClearPacketLists(void);
 void UFont_LoadFontFromStream(TStreamData* pObject);
-void UFont_ResetContext(void);
-void UFont_LoadFont(u32 uSlot, void* pData, s32 bFlag);
-void UFont_SetFont(s32 nFont);
-void FO_vSetCurrentAddMode(s32 nMode);
 char* FO_chpCopyString(char* sz);
 f32  UFont_GetStringWidth(char* sz, int nFont);
 void FO_vSetFontContext(void);
@@ -262,7 +258,7 @@ void fn_80012C84_SetFlags(s32 v) {
     pCtx->n9C = v;
 }
 
-void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3, s32 n) {
+void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3) {
     UFontContext* pCtx;
 
     pCtx = FO_spGetCurrentPacket();

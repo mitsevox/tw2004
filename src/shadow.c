@@ -5,30 +5,15 @@
 #include "ball.h"
 #include "shadow.h"
 #include "unsorted/cull.h"
-
-void  SD_InitShaderObject(void* pMesh, int n, s32* pDesc);   // Skin.c: set up a mesh object
-void  SD_FreeShaderObject(void* pMesh);                      // Skin.c: free it
-void  fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
-void  fn_80016948(void);
-void  fn_800169AC(void);
+#include "charstate.h"
 
 void fn_800B2360(u8 nIntensity);
 void fn_800B24D0(int nWidth, int nHeight);
-void fn_800B2724(void);
 void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ);
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void RC_vUpdateCurrentRenderCtxTransformationMatrices(void); // GoTerrain.c
-void RC_UpdateCurrentScreenMatrices(void);
-void CharacterRender_RenderSetup(void); // GoTerrain.c
-void SKN_DrawCharacter(Character* pChar, u32 uFlags);
-u8   Character_IsGolfer(Character* pChar);
-void RC_vSetCurrentRenderCtx(void* pCamera);        // makes it the current render camera
-f32  Math_Tan(f32 x);                // tan, as a float
 void fn_800B2470(void);
 void fn_800B281C(void);
 void fn_800B3460(f32* pA, f32* pB, f32* pOut);
 void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]);
-void SD_DrawShaderObject(u8* pMesh);
 
 Shadow lbl_801F5E20;
 
@@ -146,7 +131,7 @@ void fn_800B251C_ShadowInit(u8 bHigh) {
     aDesc[0] = SHADOW_NUM_VERTS;
     aDesc[1] = SHADOW_NUM_STRIPS;
     for (i = 0; i < 2; i++) {
-        SD_InitShaderObject(p->aMesh[i], 0, aDesc);
+        SD_InitShaderObject(&p->aMesh[i], 0, aDesc);
     }
 }
 
@@ -165,7 +150,7 @@ void fn_800B2734(void) {
     int i;
 
     for (i = 0; i < 2; i++) {
-        SD_FreeShaderObject(p->aMesh[i]);
+        SD_FreeShaderObject(&p->aMesh[i]);
     }
     if (p->pFrameBuf != NULL) {
         FB_vReleaseFrameBuffer(p->pFrameBuf);
@@ -429,8 +414,8 @@ void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     desc.pPos = aPos[0];
     desc.pColour = aColour;
     desc.pTexCoord = aUV[0];
-    SD_FillShaderObject((ShaderObject*)p->aMesh[0], &desc, 1);
-    SD_DrawShaderObject(p->aMesh[0]);
+    SD_FillShaderObject(&p->aMesh[0], &desc, 1);
+    SD_DrawShaderObject(&p->aMesh[0]);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_GEQUAL);
     DS_vEnableZBufferUpdate(1);
@@ -566,8 +551,8 @@ void fn_800B2FB0(Character* pChar, int nView, u8 bFlat) {
     desc.pPos = lbl_80282170;
     desc.pColour = lbl_8028216C;
     desc.pTexCoord = lbl_80282168;
-    SD_FillShaderObject((ShaderObject*)p->aMesh[nView], &desc, 1);
-    SD_DrawShaderObject(p->aMesh[nView]);
+    SD_FillShaderObject(&p->aMesh[nView], &desc, 1);
+    SD_DrawShaderObject(&p->aMesh[nView]);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     RenderState_SetRenderSurface(0, 0x200, 0x1C0, lbl_80281B88 & 1, 1, 1);

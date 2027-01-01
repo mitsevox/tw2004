@@ -12,6 +12,8 @@
 #include "game.h"
 #include "engine.h"
 #include "dynobj.h"
+#include "charstate.h"
+#include "uiobject.h"
 
 // The swing module's data (gpSwing): the trail textures, meshes and buffers and the tuning
 // values. Set up in SW_vInitModule and SW_vUIInit.
@@ -21,7 +23,7 @@ typedef struct SwingState {
     TexEntry* pClubDown;        // 0x008  texture "clubdown": the downswing trail's
     TexEntry* pTBall;           // 0x00C  texture "tball"
     u8   unk10[0x44 - 0x10];
-    u8   mesh[2][0x28];         // 0x044  the trail mesh, per view
+    ShaderObject mesh[2];       // 0x044  the trail mesh, per view
     f32* p94[2];               // 0x094  the trail's vertex positions, per view
     u8*  p9C[2];               // 0x09C  its vertex colours (RGBA)
     f32* pA4[2];               // 0x0A4  its texture coordinates
@@ -111,27 +113,17 @@ f32   Math_Atan(f32 fTan);                     // atanf
 void  SW_vImpactForController8(int nPlayer);
 void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // 0x8005CBF4  a - b
 void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // 0x8005CBD0  a + b
-void  SW_vUIBlurReset(int nPlayer);
-void  SD_FreeShaderObject(void* p);
 void  SW_vUIInit(int nPlayer);
-void  SD_InitShaderObject(void* p, int a, s32* pDesc);
-void  SW_vSetDisplayBoostUI(int nPlayer, int bDisplay);
-void  UI_Obj_ResetBoostRings(int nPlayer);
 u8*   SW_vGetStickInfo(int nPlayer, int nController);   // [0]/[1] C stick x/y, [2]/[3] main stick
 int   SW_vGetStickX(int nPlayer, u8* pPad);             // main or C stick by nStickUsed
 int   SW_vGetStickY(int nPlayer, u8* pPad);
 f32   SW_vGetControllerTopOfSwing(SwingData* pSw);      // fTimeSwingTop - 0.0076
 f32   SW_vGetControllerStartOfSwing(SwingData* pSw);    // fTimeSwingStart + 0.0076
-int   SKA_SampleBlendClip(Clip* pBlend, f32* pOut, f32 fTime);   // samples pBlend->pD8 at fTime
-void  Character_UpdateAnimation(Character* pObj, int a, f32 f);
 void  SW_vSetSwingStrength(int nPlayer);
 void  SW_vCheckForSwingBoost(int nPlayer);
 void  SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX);
 int   GM_GetCurrentLesson(void);
-void  UI_Obj_RenderBoostUI(int nView);
-void  SD_DrawShaderObject(u8* pMesh);
 void  SW_vStateInitBackSwingFigit(int nPlayer);
-void  SW_vImpact(int nPlayer);
 f32   SW_vCalculateShotPower(int nPlayer);
 f32   SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle);
 f32   SW_fPowerAdjustForDraw(int nPlayer, f32 fPower);
@@ -140,7 +132,6 @@ void  SW_vUpdateSpinControl(int nPlayer);
 void  SW_vCalculateSpinFactor(int nPlayer);
 void  SW_vAdjustMishitFromAttribute(int nPlayer);
 void  SW_vAdjustVibrationFromAttribute(int nPlayer);
-f32   Vec4_LengthSqClamped(f32* pV);
 u8    SW_vStateIdleSwing(int nPlayer);
 u8    SW_vStateBackSwing(int nPlayer);
 u8    SW_vStateBackSwingFigit(int nPlayer);
@@ -254,8 +245,8 @@ void SW_vInitModule(void) {
     gpSwing->fPuttFullPower = 0.75f;
     desc[0] = 0x1A;
     desc[1] = 1;
-    SD_InitShaderObject(gpSwing->mesh[0], 0, desc);
-    SD_InitShaderObject(gpSwing->mesh[1], 0, desc);
+    SD_InitShaderObject(&gpSwing->mesh[0], 0, desc);
+    SD_InitShaderObject(&gpSwing->mesh[1], 0, desc);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         SW_vUIInit(i);
         SW_vClearBoosts(i);
@@ -275,8 +266,8 @@ void SW_vInitModule(void) {
 // two trail meshes and the three trail buffers per view.
 void SW_vCloseModule(void) {
     int i;
-    SD_FreeShaderObject(gpSwing->mesh[0]);
-    SD_FreeShaderObject(gpSwing->mesh[1]);
+    SD_FreeShaderObject(&gpSwing->mesh[0]);
+    SD_FreeShaderObject(&gpSwing->mesh[1]);
     for (i = 0; i < 2; i++) {
         Circular_MemFreeFunc(gpSwing->p94[i]);
         Circular_MemFreeFunc(gpSwing->p9C[i]);
@@ -1078,8 +1069,8 @@ void SW_vUIRender3D(int nPlayer) {
             mesh.pPos      = gpSwing->p94[nView];
             mesh.pColour   = gpSwing->p9C[nView];
             mesh.pTexCoord = gpSwing->pA4[nView];
-            SD_FillShaderObject((ShaderObject*)gpSwing->mesh[nView], &mesh, 1);
-            SD_DrawShaderObject(gpSwing->mesh[nView]);
+            SD_FillShaderObject(&gpSwing->mesh[nView], &mesh, 1);
+            SD_DrawShaderObject(&gpSwing->mesh[nView]);
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
             DS_vEnableZBufferUpdate(1);
             RenderState_Flush();

@@ -12,17 +12,11 @@
 #include "character.h"
 #include "charstate.h"
 #include "golfer.h"
-
-f32  SKA_GetTagTime(Clip* pBlend, u64 uEvent);   // an event's time (by its 64-bit id)
-void MtaLib_Free(void* pItem);          // mtalib.c
-void fn_800977CC(void* p);              // (sweep code) frees a clip: its Clip.pC0 memory
-// Skeleton.c
-void SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose* pOut, f32 fT);
+#include "morphanim.h"
 
 int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
 int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
 f32  SKABlender_GetStartTime(SKABlendNode* pNode);
-void SKATime_Pause(u8* pAnim);
 f32  SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd);
 int  SKABlender_NumSKAsInBlender(SKABlendNode* pNode);
 f32  SKATime_CalcStep(TSKATime* pPlayer, f32 fT);
