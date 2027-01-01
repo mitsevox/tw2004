@@ -1,11 +1,9 @@
-// Ball physics enums. Names and values from the Tiger Woods PGA Tour 06 Xbox beta PDB (2005),
-// same studio and engine lineage (see references/README.md).
-// Every value used here was checked against this game's code; the rest are TW06's list.
+// physics.h: the ball physics' enumerations: lies, the ball's states, clubs, shot kinds and
+// mishits.
 #ifndef PHYSICS_H
 #define PHYSICS_H
 
-// Ball->nLie. This game already uses 3/4/5 (the roughs), 12 (in the cup) and 16 (out of bounds,
-// which it also uses for water).
+// Ball->nLie. A ball out of play in water gets LIE_OUT_OF_BOUNDS_e too (Physics_OutOfBounds).
 typedef enum Lie_t {
     LIE_TEE_e = 0,
     LIE_FAIRWAY_e = 1,
@@ -28,7 +26,7 @@ typedef enum Lie_t {
     LIE_MAX_e = 18
 } Lie_t;
 
-// Ball->nState. State 5 is also where water leaves the ball in this game.
+// Ball->nState. State 5 is also where water leaves the ball.
 typedef enum physicsBallState_t {
     PHYSICS_BALLSTATE_BallDead_e = 0,
     PHYSICS_BALLSTATE_BallWaiting_e = 1,
@@ -51,8 +49,8 @@ typedef enum Club_t {
     CLUB_MAX_e = 26
 } Club_t;
 
-// Player.nShotKind. This game uses 0..3 as named (1 is every full swing, not only the driver) and
-// 5..7 for recovery shots, where TW06 has FLOP at 5.
+// Player.nShotKind. 0..3 are as named (1 is every full swing, not only the driver) and 5..7 are
+// recovery shots.
 typedef enum ShotType_t {
     SHOT_TYPE_PUTT_e = 0,
     SHOT_TYPE_DRIVE_e = 1,

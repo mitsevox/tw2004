@@ -1,8 +1,6 @@
-// terrain.h (our name): the terrain renderer of GoTerrain.c (TW06: Ter_TerrainRendererMgr): the
-// current hole's ground and objects as they are loaded from the 'ter ' chunk, the lists they are
-// sorted into and drawn from, and the renderer-state setters that share the file. ball.h includes
-// it. Type and field names are TW06's (its PDB) where the offsets and the use agree; this game's
-// versions of the list entries are larger than TW06's, so only their first fields carry its names.
+// terrain.h: the terrain renderer of GoTerrain.c: the current hole's ground and objects as they are
+// loaded from the 'ter ' chunk, the lists they are sorted into and drawn from, and the
+// renderer-state setters that share the file. ball.h includes it.
 
 #ifndef TERRAIN_H
 #define TERRAIN_H
@@ -15,67 +13,62 @@ struct TStreamData;
 struct UObjMesh;                    // dynobj.h: the hole data is a tree of them
                                     // (Ter_GetMeshNext..Ter_GetHoleModelRoot)
 
-// A patch of ground to draw (0x34 bytes; TW06: Ter_PatchReference, 0x2C, the same up to 0x10).
-// Ter_BuildPatchLists fills Ter_TerrainRendererMgr.pPatchList with them and chains each into
-// pSortedPatchList by the bits of n1C.
+// A patch of ground to draw (0x34 bytes). Ter_BuildPatchLists fills
+// Ter_TerrainRendererMgr.pPatchList with them and chains each into pSortedPatchList by the bits of
+// n1C.
 typedef struct Ter_PatchReference {
-    void*  pGround;             // 0x00  TW06: pGround
-    void*  pObjects;            // 0x04  TW06: pObjects
-    f32    fDistance;           // 0x08  from the camera, less the radius. TW06: fDistance
-    f32    fBoundingRadius;     // 0x0C  TW06: fBoundingRadius
-    s32    eClipMethod;         // 0x10  how it is clipped (0..2; 3, off screen, is not listed): the last
-                                //       index of its pSortedPatchList rows. TW06: eClipMethod (at 0x24)
-    s32    iRenderPass;         // 0x14  0..2: the first index of its pSortedPatchList rows. TW06:
-                                //       iRenderPass (at 0x20)
+    void*  pGround;             // 0x00
+    void*  pObjects;            // 0x04
+    f32    fDistance;           // 0x08  from the camera, less the radius
+    f32    fBoundingRadius;     // 0x0C
+    s32    eClipMethod;         // 0x10  how it is clipped (0..2; 3, off screen, is not listed): the
+                                //       last index of its pSortedPatchList rows
+    s32    iRenderPass;         // 0x14  0..2: the first index of its pSortedPatchList rows
     s32    n18;                 // 0x18  } bytes of its model (Ter_GetMeshFlags 3, 2, 1)
     s32    n1C;                 // 0x1C  }   bits 0x1, 0x2, 0x4: the passes it is drawn in; with 0x80,
     s32    n20;                 // 0x20  }   the lists it goes in
-    struct Ter_PatchReference* pNext[4];   // 0x24  the next in each of its lists. TW06: pNext
+    struct Ter_PatchReference* pNext[4];   // 0x24  the next in each of its lists
 } Ter_PatchReference;
 LAYOUT_ASSERT(Ter_PatchReference, 0x34);
 
-// An object to sort by distance (0x30 bytes; TW06: Ter_ObjectReference, 0x24, the same up to 0x14).
-// From 0x1C on the fields carry TW06's names by their use (Ter_SelectObjectLODs); TW06 keeps them elsewhere.
+// An object to sort by distance (0x30 bytes).
 typedef struct Ter_ObjectReference {
-    struct UObjMesh* apObject[3];   // 0x00  its model at each level of detail (Ter_BuildObjectDrawLists).
-                                    //       TW06:
-                                //       pObject
-    struct Ter_PatchReference* pContainerPatch; // 0x0C  the patch it is in (Ter_AddPatchObjects). TW06: the
-                                                //       same
-    f32  fDistanceSquared;      // 0x10  the sort key (Ter_SortObjects, smallest first). TW06: the same
+    struct UObjMesh* apObject[3];   // 0x00  its model at each level of detail
+                                    //       (Ter_BuildObjectDrawLists)
+    struct Ter_PatchReference* pContainerPatch; // 0x0C  the patch it is in (Ter_AddPatchObjects)
+    f32  fDistanceSquared;      // 0x10  the sort key (Ter_SortObjects, smallest first)
     f32  f14;                   // 0x14  } Ter_BuildObjectDrawLists draws it opaque when f14 is beyond
     f32  f18;                   // 0x18  }   fXZDistanceToClosestBallSquared and f18 is above 0
-    s8   nLODs;                 // 0x1C  how many levels of detail its model has. TW06: nLODs
-    s8   iOpaqueLOD;            // 0x1D  the level drawn opaque. TW06: iOpaqueLOD
-    s8   iTranslucentLOD;       // 0x1E  the level faded in over it. TW06: iTranslucentLOD
+    s8   nLODs;                 // 0x1C  how many levels of detail its model has
+    s8   iOpaqueLOD;            // 0x1D  the level drawn opaque
+    s8   iTranslucentLOD;       // 0x1E  the level faded in over it
     u8   unk1F;
-    f32  fAlpha;                // 0x20  how far the fade has gone, 0..1. TW06: fAlpha
-    s32  iGlobalObjectIndex;    // 0x24  its row of pObjectStateList. TW06: iGlobalObjectIndex
-    s32  eClipMethod;           // 0x28  TW06: eClipMethod
+    f32  fAlpha;                // 0x20  how far the fade has gone, 0..1
+    s32  iGlobalObjectIndex;    // 0x24  its row of pObjectStateList
+    s32  eClipMethod;           // 0x28
     u8   unk2C[0x30 - 0x2C];
 } Ter_ObjectReference;
 LAYOUT_ASSERT(Ter_ObjectReference, 0x30);
 
-// An object in a draw list (0x20 bytes; TW06: Ter_ObjectDrawData, the same size); Ter_DrawObjectList draws a
-// list of them.
+// An object in a draw list (0x20 bytes); Ter_DrawObjectList draws a list of them.
 typedef struct Ter_ObjectDrawData {
-    struct UObjMesh* pObject;   // 0x00  its model (Ter_AddObjectDraw). TW06: pObject
-    f32    fAlpha;              // 0x04  TW06: fAlpha
-    f32    fMipmapBias;         // 0x08  TW06: fMipmapBias
-    f32    fDistanceSquared;    // 0x0C  TW06: fDistanceSquared
-    s32    iGlobalObjectIndex;  // 0x10  its row of pObjectStateList. TW06: iGlobalObjectIndex
-    s32    eClipMethod;         // 0x14  TW06: eClipMethod (DC_EClippingMethod)
-    s32    eShaderObjectType;   // 0x18  TW06: eShaderObjectType (SD_EShaderObjectType)
-    u8     bUseFog;             // 0x1C  TW06: bUseFog
-    u8     bSetsPrimField;      // 0x1D  TW06: bSetsPrimField
+    struct UObjMesh* pObject;   // 0x00  its model (Ter_AddObjectDraw)
+    f32    fAlpha;              // 0x04
+    f32    fMipmapBias;         // 0x08
+    f32    fDistanceSquared;    // 0x0C
+    s32    iGlobalObjectIndex;  // 0x10  its row of pObjectStateList
+    s32    eClipMethod;         // 0x14
+    s32    eShaderObjectType;   // 0x18
+    u8     bUseFog;             // 0x1C
+    u8     bSetsPrimField;      // 0x1D
     u8     unk1E[2];
 } Ter_ObjectDrawData;
 LAYOUT_ASSERT(Ter_ObjectDrawData, 0x20);
 
 #define TER_NUM_OBJECTS 650     // Ter_TerrainRendererMgr.pObjectStateList's length
 
-// The state of one course object (0x40 bytes; TW06: Ter_ObjectState, 0x2C, laid out differently).
-// Found by patch: iPatchFirstObjectInstanceIndex[patch] + the object's number in it.
+// The state of one course object (0x40 bytes). Found by patch:
+// iPatchFirstObjectInstanceIndex[patch] + the object's number in it.
 typedef struct Ter_ObjectState {
     f32  f0;                    // 0x00  Ter_vInitModule: fTreeMinPeriod plus a random share of
                                 //       fTreeDiffPeriod
@@ -96,7 +89,7 @@ typedef struct Ter_ObjectState {
 } Ter_ObjectState;
 LAYOUT_ASSERT(Ter_ObjectState, 0x40);
 
-// A level of detail's distance range (TW06: Ter_LODPlane).
+// A level of detail's distance range.
 typedef struct Ter_LODPlane {
     f32  fBegin;                // 0x0
     f32  fEnd;                  // 0x4
@@ -125,10 +118,7 @@ typedef struct TerLODData {
     f32  f10;                   // 0x10 }
 } TerLODData;
 
-// The terrain renderer (0x11C8 bytes): TW06's Ter_TerrainRendererMgr up to its 0x11C8 (TW06's goes
-// on to 0x1238). Every field from 0x10 on has TW06's name and offset, and the code here uses each
-// named one the way its name says; 0x8 and 0xC differ (TW06 keeps its sky there; here it is the
-// course, which TW06 keeps in Ter_TerrainGameDataMgr: GetTGD, Ter_GetTGD, returns pCourse).
+// The terrain renderer (0x11C8 bytes). Ter_GetTGD returns pCourse.
 typedef struct Ter_TerrainRendererMgr {
     void*        pCurrentHoleData;              // 0x000  made from the 'ter ' chunk's data (fn_800073B4)
     struct TStreamData* pCurrentHoleDataStreamData;     // 0x004  the 'ter ' chunk

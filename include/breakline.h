@@ -1,5 +1,5 @@
-// breakline.h (our name): GoBreakLine.c's state, the putt's break line (gpBreakLine, 0xAB40
-// bytes, allocated by BreakLine_InitModule). Only the fields read so far.
+// breakline.h: GoBreakLine.c's state, the putt's break line (gpBreakLine, 0xAB40 bytes, allocated
+// by BreakLine_InitModule).
 
 #ifndef BREAKLINE_H
 #define BREAKLINE_H

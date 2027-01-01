@@ -1,5 +1,5 @@
-// morphanim.h (our name): GoShaderObjectCommon_MorphAnimManager_Gc.c (EA's name, from its asserts),
-// the list of morph animations the shader objects play.
+// morphanim.h: GoShaderObjectCommon_MorphAnimManager_Gc.c, the list of morph animations the shader
+// objects play.
 
 #ifndef MORPHANIM_H
 #define MORPHANIM_H

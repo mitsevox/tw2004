@@ -1,6 +1,6 @@
-// lighting.h (our name): the light-fog environments of GoLightFogEnv.c (TW07: GoLightFogEnv.h) and
-// the lights of GoLighting.c they are built from. There are four environments, each a fog and a group
-// of lights; one is current, and the renderer lights and fogs the scene with it.
+// lighting.h: the light-fog environments of GoLightFogEnv.c and the lights of GoLighting.c they are
+// built from. There are four environments, each a fog and a group of lights; one is current, and
+// the renderer lights and fogs the scene with it.
 
 #ifndef LIGHTING_H
 #define LIGHTING_H
@@ -46,14 +46,14 @@ typedef struct LightGroup {
 } LightGroup;
 LAYOUT_ASSERT(LightGroup, 0x38);
 
-// A light-fog environment (TW07: LF_SLightFogEnvironment): a fog and the lights lit with it.
+// A light-fog environment: a fog and the lights lit with it.
 typedef struct LF_SLightFogEnvironment {
     FG_SFogEnvironment fog;     // 0x00  copied to the renderer's fog when the environment is used
     LightGroup group;           // 0x54
 } LF_SLightFogEnvironment;
 LAYOUT_ASSERT(LF_SLightFogEnvironment, 0x8C);
 
-// Every light-fog environment and the current one (TW06: LF_SLightFogEnvMgr).
+// Every light-fog environment and the current one.
 typedef struct LF_SLightFogEnvMgr {
     LF_SLightFogEnvironment aSet[NUM_LIGHT_SETS];   // 0x000
     LF_SLightFogEnvironment* pCur;  // 0x230

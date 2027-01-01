@@ -1,7 +1,7 @@
-// engine.h (our name): the services under the game code that more than one file calls: memory
-// and strings, math, the random streams, the file streamer (UStream.c), controller input, events,
-// sound and effects. Views and cameras are in camera.h, the golfer's character in character.h, the
-// game itself in game.h.
+// engine.h: the services under the game code that more than one file calls: memory and strings,
+// math, the random streams, the file streamer (UStream.c), controller input, events, sound and
+// effects. Views and cameras are in camera.h, the golfer's character in character.h, the game
+// itself in game.h.
 
 #ifndef ENGINE_H
 #define ENGINE_H
@@ -147,7 +147,7 @@ MemPoolPtr CreateMemPool(int numToPreallocate, u32 sizeOfEntry, TTypeAcces memor
 void  DeleteMemPool(MemPoolPtr memPool);                  // frees the pool and all its nodes
 void* AllocPoolMem(MemPoolPtr memPool);                   // a node, NULL when none is free
 void  ReturnPoolMem(MemPoolPtr memPool, void* poolEntry); // gives a node back
-// Sorts nCount items of nSize bytes with pfnCompare (MSL, 0x8015929C).
+// Sorts nCount items of nSize bytes with pfnCompare.
 void  qsort(void* pBase, u32 nCount, u32 nSize, s32 (*pfnCompare)(const void* pA, const void* pB));
 
 // ---- time ------------------------------------------------------------------------------------
@@ -168,8 +168,8 @@ void RTClock_GetDateTimeString(char* s);
 #define TWOPI 6.28318531f
 #define DEG(x) ((x) * (PI / 180.0f))
 
-void Vec3Copy(const f32* pSrc, f32* pDst);   // 0x80008304 (const: see LLObj_Gc.c)
-extern f32 __float_max[];               // FLT_MAX (MSL's)
+void Vec3Copy(const f32* pSrc, f32* pDst);
+extern f32 __float_max[];               // FLT_MAX
 
 // UMatFlt.c: 4x4 float matrices and four-float vectors. A vector is a row times a matrix, so a
 // matrix's row 3 is its translation.
@@ -203,10 +203,10 @@ void MF_vInitOnce(void);                // makes a table of log2 (1 + i / 1024),
 void MF_vCloseOnce(void);               // frees it
 f32  logf(f32 x);                       // log() rounded to a float
 
-double acos(double x);                  // 0x8015F784 (MSL)
-double asin(double x);                  // 0x8015F7A4 (MSL)
-double atan2(double y, double x);       // 0x8015F7C4 (MSL)
-double log(double x);                   // 0x8015F804 (MSL)
+double acos(double x);
+double asin(double x);
+double atan2(double y, double x);
+double log(double x);
 
 // urandom.c: the game's random numbers, three independent streams.
 typedef enum eRandomType {
@@ -238,8 +238,8 @@ f32  Math_Tan(f32 x);                  // tan, as a float (GoRenderCtx_Gc.c)
 void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul x B (x, y, z)
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
 void LLMath_Interpolate(f32* pA, f32* pB, f32 fT, f32* pOut);    // out = a + (b - a) x fT (four floats)
-double pow(double x, double y);         // 0x8015F824 (MSL)
-f32  powf(f32 x, f32 y);                // 0x8002C8D0 (Golfer.c): pow rounded to a float
+double pow(double x, double y);
+f32  powf(f32 x, f32 y);                // pow rounded to a float
 void vec4flt_CrossProduct(f32* pA, f32* pB, f32* pOut);   // cross product
 
 // MathQuat.c: quaternions, four floats x, y, z, w. A quaternion turns a vector as Quat_RotateVector
@@ -290,7 +290,7 @@ f32  LLMath_DistanceBetween3(f32* A, f32* B);         // distance between two po
 
 // ---- textures --------------------------------------------------------------------------------
 
-// A texture in a bank (0x50 bytes; the bank's pTextures is an array of them). Only what the game code reads.
+// A texture in a bank (0x50 bytes; the bank's pTextures is an array of them).
 // One level of a texture (12 bytes; char.c Character_SwapTexEntries byte-swaps four of them).
 typedef struct TexMip {
     u32  uPixels;               // 0x0  where its pixels start in the bank's pPixels
@@ -350,7 +350,7 @@ typedef struct TexGXTlut {
 } TexGXTlut;
 
 // A TexBank's first 8 bytes, as TX_spParseTextureGroupFromStream reads and copies them in one
-// struct copy (TW07's type for them: TX_STextureGroupHeader).
+// struct copy.
 typedef struct TexBankHeader {
     u8   unk0[2];
     s16  n2;                    // 0x2  TexBank.n2
@@ -380,8 +380,8 @@ typedef struct TexBank {
 } TexBank;
 LAYOUT_ASSERT(TexBank, 0x30);
 
-// LLTex.c: the items lbl_80281C60 lists (a count, then that many item pointers), which
-// fn_8000E884 steps by message. The type names are ours.
+// LLTex.c: the items lbl_80281C60 lists (a count, then that many item pointers), which fn_8000E884
+// steps by message.
 typedef struct LLTexItemDef {
     s32  n0;                    // 0x00  its id: a DynObj's nActorId (fn_8000E830), fn_8000E948's id
     u8   unk4[0x18 - 0x4];
@@ -516,7 +516,7 @@ int  fn_800107C0(struct TStreamData* pObject, TexBank* pBank, int n);     // loa
 
 // ---- disc reads (LLFileIO_Gc.c) ------------------------------------------------------------------
 
-// The SDK's open disc file (0x3C bytes); only what the game reads.
+// The SDK's open disc file (0x3C bytes).
 typedef struct DVDFileInfo {
     u8    unk0[0x18];
     void* pAddr;                // 0x18  the running read's buffer
@@ -636,8 +636,8 @@ void Displ_DisableInterrupts(void);     // LLDisp_Gc.c: interrupts off, counting
 s32  Displ_OpenOnce(void);              // LLDisp_Gc.c: start the display; returns 0
 s32  Displ_CloseOnce(void);             // LLDisp_Gc.c: does nothing; returns 0
 
-// LLDisp_Gc.c's frame sync (lbl_801A2350, our name): the FIFO break points the GPU is stopped at,
-// so the CPU knows when a frame's commands have been drawn.
+// LLDisp_Gc.c's frame sync (lbl_801A2350): the FIFO break points the GPU is stopped at, so the CPU
+// knows when a frame's commands have been drawn.
 typedef struct DispSync {
     void* aBreakPt[3];          // 0x00  a ring of FIFO write pointers
     s8   nNext;                 // 0x0C  the next one to enable (0..2)
@@ -669,11 +669,10 @@ typedef enum DS_FChangeFlag {
     DS_CHANGED_ALPHA_TEST_MODE = 0x4    // eAlphaCompare, nAlphaRef, bAlphaTest (DS_vSetAlphaTestMode)
 } DS_FChangeFlag;
 
-// The renderer's state (gRenderState, 0x118 bytes; TW07's LLDisSt display state): only what the
-// game code writes. Each setter (the DS_v... and RenderState_Set... functions) writes one group of
-// fields and sets that group's bit in uChanged; RenderState_Apply hands the changed groups to GX.
-// The defaults are DS_vInitModule's. Enumerated values are GX's (GXCompare, GXBlendFactor,
-// GXBlendMode, GXFogType).
+// The renderer's state (gRenderState, 0x118 bytes). Each setter (the DS_v... and RenderState_Set...
+// functions) writes one group of fields and sets that group's bit in uChanged; RenderState_Apply
+// hands the changed groups to GX. The defaults are DS_vInitModule's. Enumerated values are GX's
+// (GXCompare, GXBlendFactor, GXBlendMode, GXFogType).
 typedef struct RenderState {
     DS_ECompareFunctions eDepthCompare;   // 0x000  the depth test; DS_COMPARE_LEQUAL at reset
     u8   bDepthWrite;           // 0x004  depth-buffer writes on; 1 at reset
@@ -735,9 +734,9 @@ LAYOUT_ASSERT(RenderState, 0x118);
 extern RenderState gRenderState;
 void RenderState_Apply(void);                 // hand GX the groups of gRenderState that changed
 
-// A pool of 20 blocks of 0x1000 bytes (our names; gBufferPool, 0x14080 bytes, reached through
-// the pointer gpBufferPool). BufferPool_FreeAll frees them all; BufferPool_GetFreeBlock moves
-// nNext past the used ones.
+// A pool of 20 blocks of 0x1000 bytes (gBufferPool, 0x14080 bytes, reached through the pointer
+// gpBufferPool). BufferPool_FreeAll frees them all; BufferPool_GetFreeBlock moves nNext past the
+// used ones.
 typedef struct BufferPoolBlock {
     u8   unk0[0x1000];
     u32  u1000;                 // 0x1000  nonzero: in use (UObject3D.c: the size of the display
@@ -757,8 +756,8 @@ LAYOUT_ASSERT(BufferPool, 0x14080);
 extern BufferPool* gpBufferPool;
 BufferPoolBlock* BufferPool_GetFreeBlock(void);     // the first block not in use (UObject3D.c fills it)
 
-// The view being drawn to (our name; lbl_801B8A98, 0x110 bytes, reached through the pointer
-// lbl_80280E08; the renderer state gRenderState sits just before it). Only what the code reads.
+// The view being drawn to (lbl_801B8A98, 0x110 bytes, reached through the pointer lbl_80280E08; the
+// renderer state gRenderState sits just before it).
 typedef struct ViewState {
     f32  m0[4][4];              // 0x000  the projection (fn_80016208: orthographic 0..1)
     f32  m40[3][4];             // 0x040  fn_80016208: identity; fn_800169AC sets its scale
@@ -791,15 +790,15 @@ void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);  // set the tex
 
 // ---- shader objects ----------------------------------------------------------------------------
 
-// A shader object as the shader object table's callbacks get it (TW06: SD_SShaderObject_Static).
+// A shader object as the shader object table's callbacks get it.
 typedef struct SD_SShaderObject_Static {
     u32   unk0;
     void* pData;                // 0x4  the object's render data (for the grass, a node of the pool)
 } SD_SShaderObject_Static;
 
-// A particle system's settings, as the particle shader's create callback (fn_8009428C) reads
-// them. Only the fields read there are named. 0x120 bytes: UFstPart.c's emitters (PsEmitter.params,
-// psmgr.h) are started from these, and PsBallFx.c's 25 at lbl_8018CA98 are its settings.
+// A particle system's settings, as the particle shader's create callback (fn_8009428C) reads them.
+// 0x120 bytes: UFstPart.c's emitters (PsEmitter.params, psmgr.h) are started from these, and
+// PsBallFx.c's 25 at lbl_8018CA98 are its settings.
 typedef struct ParticleParams {
     s32  n0;                    // 0x00
     f32  f4;                   // 0x04  the particles' lifetime: older ones are dropped (fn_80094B84)
@@ -884,7 +883,7 @@ typedef struct ParticleShape {
 } ParticleShape;
 
 // A particle in the particle buffers' vertex halves (apBuffers[0] and [1], 0x24 bytes each); the
-// other halves hold an f32 per particle. Only the fields fn_80094534 reads are named.
+// other halves hold an f32 per particle.
 typedef struct ParticleVertex {
     f32  v0[3];                 // 0x00
     f32  vC[3];                 // 0x0C
@@ -932,7 +931,7 @@ typedef struct ParticleSystem {
 } ParticleSystem;
 LAYOUT_ASSERT(ParticleSystem, 0xAC);
 
-// A shader object (our name; 0x28 bytes): a mesh a module fills and draws each frame through the
+// A shader object (0x28 bytes): a mesh a module fills and draws each frame through the
 // shader-object hooks of its row of lbl_80188E88 (Skin.c's SD_InitShaderObject sets it up,
 // SD_FreeShaderObject frees it, SD_FillShaderObject fills it, SD_DrawShaderObject draws it).
 typedef struct ShaderObject ShaderObject;
@@ -972,10 +971,9 @@ typedef struct UObjSetFuncs {
     void (*p4)(struct UObjArraySet* pSet);                 // 0x4  fn_80008214, when not NULL
 } UObjSetFuncs;
 
-// One row of lbl_80188E88 (our name; 20 rows of 0x44 bytes): a module's hooks. The main loop
-// (gomainloop.c) calls each row's pfnC..pfn20 at six points of a frame (fn_8006DDA8 and its
-// neighbours), skipping NULL ones; SD_SetShaderTypeParameters calls a row's pfn8 with data. Rows 0 and 1 hold
-// functions of 0x8006FED4-0x80070FB0 from +0x24 on.
+// One row of lbl_80188E88 (20 rows of 0x44 bytes): a module's hooks. The main loop (gomainloop.c)
+// calls each row's pfnC..pfn20 at six points of a frame (fn_8006DDA8 and its neighbours), skipping
+// NULL ones; SD_SetShaderTypeParameters calls a row's pfn8 with data.
 typedef struct ModuleHooks {
     void  (*pfn0)(void);          // 0x00  the type's init (row 17: SD_vShaderObject_Grass_Type_Init),
                                   //       run by fn_80071A54 for rows in use (lbl_801893D8)
@@ -999,8 +997,7 @@ void SD_SetShaderTypeParameters(int nRow, void* pData);
 extern ModuleHooks lbl_80188E88[20];
 extern u8 lbl_801893D8[20];         // per row: its pfn0/pfn4 run outside game types 4..8 too
 
-// lbl_80188E78 (our name): one more set of four hooks, run before the rows' (fn_800717AC,
-// fn_800717E8).
+// lbl_80188E78: one more set of four hooks, run before the rows' (fn_800717AC, fn_800717E8).
 typedef struct HookRow {
     void  (*pfn0)(void);          // 0x00
     void  (*pfn4)(void);          // 0x04
@@ -1009,8 +1006,7 @@ typedef struct HookRow {
 
 extern HookRow lbl_80188E78[1];
 
-// A dynamic rendering buffer (DynamicRenderingBuffer.c; our name, after the header its allocations
-// name, "GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h"): vertices a shader object rewrites every
+// A dynamic rendering buffer (DynamicRenderingBuffer.c): vertices a shader object rewrites every
 // frame. The vertex arrays are double-buffered (nBuffer picks the pair being filled); indices and
 // the list of draws are single.
 typedef struct DynRenderDraw {
@@ -1065,7 +1061,7 @@ void DynRenderBuffer_AddDraws(DynRenderBuffer* pBuf, const DynRenderDrawIn* pDra
 void SD_CallDisplayList(void* pList, u32 nSize);
 
 // A shader object that draws through a dynamic rendering buffer, as the hooks of rows 0 and 19 of
-// lbl_80188E88 see it (our names): the ShaderObject with its row's data.
+// lbl_80188E88 see it: the ShaderObject with its row's data.
 typedef struct DynRenderObject {
     s32   nRow;                     // 0x00  its row of lbl_80188E88
     DynRenderBuffer* pBuf;          // 0x04
@@ -1104,9 +1100,8 @@ void SD_vShaderObject_PrelitTexturedLine_Dynamic_Render(DynRenderObject* pObj);
 void SD_vShaderObject_PrelitTexturedLine_Dynamic_Refresh(DynRenderObject* pObj, DynRenderFill* pFill,
                                                          u8 bRestart);
 
-// A scrolling texture animation (GoShaderObjectCommon_TexAnimManager_Gc.c; our names, after
-// fn_80074BE0's). Each frame its texture matrix is moved by the fraction of fU and fV times the
-// clock, snapped to fScale steps of fInv.
+// A scrolling texture animation (GoShaderObjectCommon_TexAnimManager_Gc.c). Each frame its texture
+// matrix is moved by the fraction of fU and fV times the clock, snapped to fScale steps of fInv.
 typedef struct TexAnim {
     f32   fU;                       // 0x00  scroll rate across
     f32   fV;                       // 0x04  scroll rate down
@@ -1145,8 +1140,8 @@ typedef struct PrelitUVFill {
     TexAnim anim;                   // 0x18
 } PrelitUVFill;
 
-// A render surface (GoRenderSurface.c; our name, after the file): one of five 0x2C-byte slots at
-// lbl_801D3950. A slot whose n0 is not 1 owns a buffer of nSize bytes. Only what the code reads.
+// A render surface (GoRenderSurface.c): one of five 0x2C-byte slots at lbl_801D3950. A slot whose
+// n0 is not 1 owns a buffer of nSize bytes.
 typedef struct RenderSurface {
     s32   n0;                   // 0x00  given when it is made; 0: the slot is free
     s32   nWidth;               // 0x04  in pixels (512 x 448 for surface 0)
@@ -1171,7 +1166,7 @@ int  fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurfa
 void fn_8002F38C(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18);
 s32  fn_8002F454(s32 nSurface);     // the surface's buffer size, 0 if the slot is free
 
-// The graphics helpers (GxUtil.c, 0x80029FC8; the rest are in gx.h)
+// The graphics helpers (GxUtil.c; the rest are in gx.h)
 void* fn_8002A624(void);            // the screen copy's pixels (gpScreenCopy->pPixels)
 
 // The screen copy (gScreenCopy, reached through gpScreenCopy): render surface 1, set up by gomainloop
@@ -1191,7 +1186,7 @@ extern s32* lbl_802811F8;       // points at lbl_80281E80, a copy of lbl_80281B8
 
 // ---- the depth-of-field blur (DepthField.c) -------------------------------------------------
 
-// One blur layer (0x18 bytes; our name). lbl_801D5110 holds five, set up by fn_80045660.
+// One blur layer (0x18 bytes). lbl_801D5110 holds five, set up by fn_80045660.
 typedef struct DFLayer {
     u8   b0;                    // 0x00  set: the layer is drawn (fn_80045848)
     u8   unk1[3];
@@ -1201,7 +1196,7 @@ typedef struct DFLayer {
 } DFLayer;
 LAYOUT_ASSERT(DFLayer, 0x18);
 
-// What lbl_80281110 points at (lbl_801D5188, 0x10 bytes; our name).
+// What lbl_80281110 points at (lbl_801D5188, 0x10 bytes).
 typedef struct DFBuffer {
     u8    unk0[8];
     void* p8;                   // 0x08  the screen copy's pixels (fn_8002A624)
@@ -1223,7 +1218,7 @@ extern f32 lbl_80281120[2];     // 1, 0
 
 // ---- the screen effects (GoPostFx.c) ---------------------------------------------------------
 
-// Three effects per view (four views each; our names), each drawn once when set, then cleared.
+// Three effects per view (four views each), each drawn once when set, then cleared.
 // A colour drawn over the view (PostFx_SetFade sets it, fn_80038438 draws it).
 typedef struct PostFxTint {
     u8   b0;                    // 0x00  set: draw it this frame
@@ -1340,7 +1335,7 @@ void Resources_UpdateOldResourceTime(TStreamData* pRes);
 
 f32  fn_80012C30(char* sz);             // UFont.c: a string's width
 
-// A stop of a text colour gradient (fn_8001208C; UFontStop is our name).
+// A stop of a text colour gradient (fn_8001208C).
 typedef struct UFontStop {
     f32     fPos;                 // 0x00  where along the gradient (0..1) this colour is reached
     GXColor color;                // 0x04
@@ -1393,7 +1388,7 @@ void UFont_PackColor(const f32* pColor, u8* pOut);       // UFont.c: pack an RGB
 void fn_8006A9AC(f32* pColor);                  // target.c: draw text in this colour
 
 // The header of an 'sfn ' font stream object. Stored little-endian when n0C reads above 100;
-// FO_spLoadFontFromStream swaps it in place. LLFontFile is our name.
+// FO_spLoadFontFromStream swaps it in place.
 typedef struct LLFontFile {
     s32   n00;                    // 0x00
     u32   u04;                    // 0x04
@@ -1407,7 +1402,7 @@ typedef struct LLFontFile {
     s32   uBitmap;                // 0x1C  offset of the bitmap (an LLFontBitmap, then 4-bit texels)
 } LLFontFile;
 
-// A glyph record as the stream stores it, copied 0x10 bytes at a time (LLGlyphRec is our name).
+// A glyph record as the stream stores it, copied 0x10 bytes at a time.
 // Multi-byte values are little-endian bytes.
 typedef struct LLGlyphRec {
     u8    aCode[2];               // 0x00  the character code
@@ -1421,7 +1416,7 @@ typedef struct LLGlyphRec {
     u8    pad0B[0x10 - 0xB];      // 0x0B
 } LLGlyphRec;
 
-// The bitmap's header in the stream (0x10 bytes; LLFontBitmap is our name). Little-endian.
+// The bitmap's header in the stream (0x10 bytes). Little-endian.
 typedef struct LLFontBitmap {
     u8    pad00[4];               // 0x00
     s16   nWidth;                 // 0x04  in texels
@@ -1432,13 +1427,13 @@ typedef struct LLFontBitmap {
     s16   n0E;                    // 0x0E
 } LLFontBitmap;
 
-// Two 4-bit texels of a C4 texture (LLTexelPair is our name).
+// Two 4-bit texels of a C4 texture.
 typedef struct LLTexelPair {
     u8    uFirst : 4;
     u8    uSecond : 4;
 } LLTexelPair;
 
-// A glyph of a loaded font (0x28 bytes each, LLFont.pGlyphs; LLGlyph is our name).
+// A glyph of a loaded font (0x28 bytes each, LLFont.pGlyphs).
 typedef struct LLGlyph {
     f32   fWidth;                 // 0x00  uWidth / 512
     f32   fHeight;                // 0x04  uHeight / 448
@@ -1452,8 +1447,8 @@ typedef struct LLGlyph {
     LLGlyphRec* pRec;             // 0x24  its record
 } LLGlyph;
 
-// A loaded font, from an 'sfn ' stream object (FO_spLoadFontFromStream). LLFont is our name.
-// Its glyph records and glyphs follow it in the same block.
+// A loaded font, from an 'sfn ' stream object (FO_spLoadFontFromStream). Its glyph records and
+// glyphs follow it in the same block.
 typedef struct LLFont {
     f32   f00;                    // 0x00  its line height (fn_80011D0C steps down a line by it)
     s32   n04;                    // 0x04
@@ -1604,7 +1599,7 @@ void RenderView_FrameEmpty(void);       // Code80016198.c: empty
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom);  // both edges inclusive
 void RenderState_SetPicture(struct LLPict* pPict);           // texture the next draw with pPict
 void RenderView_MakePictUV(f32* pUV, struct LLPict* pPict);  // a quad's UVs covering pPict
-void FO_vSetCurrentColor(s32 nColor);           // the next strings' colour (TW07: in UFont.c)
+void FO_vSetCurrentColor(s32 nColor);           // the next strings' colour
 void ScreenClear_DarkenScreen(u8 bFade);    // ScreenClear.c: a black quad over 1, 2 or 30 frames
 u32  Input_uiMap(int nButton, u8 bShift);                // a button's mask (bShift: moved up 16 bits)
 extern s8   gnInputControlSet;          // GoRenderCtx_Gc.c: the row of gauInputButtonMap in use
@@ -1693,7 +1688,7 @@ void Gaud_SetMusicLevel(f32 f);                // }
 void fn_800B5918(const f32* pSrc, f32* pDst);   // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int nSound, int a);      // SitDevTrigger.c: Gaud_StartComment(0, nSound, a)
 void BreakLine_Reset(int nView);
-// The EA Sports Bio, game side (EASportsBio.c; TW06's names)
+// The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bFlag);
 void EASBio_IncrementGamesWon(u32 uCount);
 void EASBio_SetCurrentGameWon(u8 bWon);

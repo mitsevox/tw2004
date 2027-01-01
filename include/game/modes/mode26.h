@@ -1,5 +1,5 @@
-// mode26.h (our name): the state of game mode 26 (GameMode26.c). The same values as game mode 22's
-// state struct (mode22.h), kept here in separate .sdata/.sbss variables.
+// mode26.h: the state of game mode 26 (GameMode26.c). The same values as game mode 22's state
+// struct (mode22.h), kept here in separate variables.
 
 #ifndef GAME_MODES_MODE26_H
 #define GAME_MODES_MODE26_H

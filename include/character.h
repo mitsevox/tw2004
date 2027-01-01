@@ -1,6 +1,5 @@
-// character.h (our name): the golfer's character object, the animated golfer on screen (TW06's
-// Character_* and CharacterState_* functions take it), its skeleton and animation state, and the
-// functions that take one. Player.pChar points at the player's.
+// character.h: the golfer's character object, the animated golfer on screen, its skeleton and
+// animation state, and the functions that take one. Player.pChar points at the player's.
 
 #ifndef CHARACTER_H
 #define CHARACTER_H
@@ -46,7 +45,7 @@ typedef struct IKChain {
 } IKChain;
 LAYOUT_ASSERT(IKChain, 0x20);
 
-// An IK link's setup (our name): what SKEL_CreateIKChain copies into an IKLink.
+// An IK link's setup: what SKEL_CreateIKChain copies into an IKLink.
 typedef struct IKLinkDef {
     s32  nBone;                 // 0x00  a bone id (CharModel_GetBoneIndexMapped gives its index)
     f32  fTurnShare;            // 0x04  } IKLink's fTurnShare, nLockedAxis, fC and f10
@@ -56,7 +55,7 @@ typedef struct IKLinkDef {
 } IKLinkDef;
 LAYOUT_ASSERT(IKLinkDef, 0x14);
 
-// An IK chain's setup (our name): what SKEL_CreateIKChain builds an IKChain from.
+// An IK chain's setup: what SKEL_CreateIKChain builds an IKChain from.
 typedef struct IKChainDef {
     IKLinkDef* pLinks;          // 0x00
     s32  nLinks;                // 0x04
@@ -72,9 +71,10 @@ typedef struct BonePose {
 } BonePose;
 LAYOUT_ASSERT(BonePose, 0x20);
 
-// A blend node's pose buffer (SKABlendNode.pPose; our name): bit arrays over the 128 bones
-// (Character_InitBoneState clears the first two with BitArray_ClearArray and the next two with BitArray_FillArray), then a pose
-// per bone. Format 0 is exactly this (0x1040 bytes); format 1 has 0x10C bytes more.
+// A blend node's pose buffer (SKABlendNode.pPose): bit arrays over the 128 bones
+// (Character_InitBoneState clears the first two with BitArray_ClearArray and the next two with
+// BitArray_FillArray), then a pose per bone. Format 0 is exactly this (0x1040 bytes); format 1 has
+// 0x10C bytes more.
 typedef struct SkelPose {
     u32      a0[4];             // 0x000  bones the pose sets (BitArray_TestBit tests them)
     u32      a10[4];            // 0x010
@@ -106,8 +106,8 @@ LAYOUT_ASSERT(SkelPose1, 0x114C);
 void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight);  // Skin.c: blends two poses' channels
 void BitArray_MergeArrayWithOr(u32* aA, u32* aB, u32* aOut, u32 nBits);   // ska_shared.c: aOut = aA | aB, bit arrays
 
-// A character's skeleton data (CharModel.pSkel; the SKEL_ functions take it): its IK chains and
-// how strongly their solution is applied (the IK weight, 0..1); only what the code reads.
+// A character's skeleton data (CharModel.pSkel; the SKEL_ functions take it): its IK chains and how
+// strongly their solution is applied (the IK weight, 0..1).
 typedef struct Skeleton {
     s32  n0;                    // 0x0000  cleared by SKEL_CreateIKSkeleton
     s32  nChains;               // 0x0004
@@ -164,7 +164,7 @@ typedef struct Bone {
 } Bone;
 LAYOUT_ASSERT(Bone, 0x30);
 
-// A character's model: its bones; only what the game code reads.
+// A character's model: its bones.
 typedef struct CharModel {
     s32       nBones;           // 0x000
     Bone*     pBones;           // 0x004
@@ -206,8 +206,8 @@ typedef struct CharModel {
     s32       n76C;             // 0x76C  matrices in p768
 } CharModel;
 
-// DynChain.c (EA's name; our type names): a chain of bones that swings on its own, from a bone
-// down through its children (fn_80114270).
+// DynChain.c: a chain of bones that swings on its own, from a bone down through its children
+// (fn_80114270).
 typedef struct DynChainLink {
     f32  fLength;               // 0x00  to its parent bone in the rest pose (0.5 unless type 0)
     f32  v04[4];                // 0x04  its matrix's position when set up; the updates move it
@@ -272,12 +272,12 @@ typedef struct DynChainSettings {
 } DynChainSettings;
 LAYOUT_ASSERT(DynChainSettings, 0xC0);
 
-// mtalib.c (Skeleton.c reads it): EA's bone names, by bone id (the first is empty);
+// mtalib.c (Skeleton.c reads it): the bone names, by bone id (the first is empty);
 // SKEL_GenerateBoneLookupTable finds the model's bones by them. The ids the golfer code uses: 0x15
 // rwrst (the right wrist), 0x36 rhip, 0x38 rknee, 0x39 rankl, 0x3A rtoe, 0x44-0x48 the left leg's
-// (lhip, lthitwst, lknee, lankl, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead,
-// 0x54 GBall1. The model loader (SKEL_LoadFromMem) copies bone 0x54's first 8 bytes into each bone
-// it adds as the bone's uId.
+// (lhip, lthitwst, lknee, lankl, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead, 0x54 GBall1. The model
+// loader (SKEL_LoadFromMem) copies bone 0x54's first 8 bytes into each bone it adds as the bone's
+// uId.
 extern char* gSkelBoneNames[90];
 // Bone ids: indexes into gSkelBoneNames, named for their entry.
 typedef enum SkelBoneId {
@@ -290,7 +290,7 @@ extern struct Character* gSkelIKCharacter;   // Skeleton.c: the character SKEL_A
 extern u8 gSkelPantBones[6];      // Skeleton.c: the bone ids of the model's kind 2 dynamic chains
 extern u8 gSkelSleeveBones[6];      // Skeleton.c: the bone ids of its kind 3 dynamic chains
 
-// A clip's header (the fields used here). A clip's bone rotations come in two frame streams: the
+// A clip's header. A clip's bone rotations come in two frame streams: the
 // 16-bit one (u16 angles, at uAram) and the 8-bit one (bytes added to base angles, at
 // p8BitFrames); SKAUtil_ExpandSingleFrameToDest decodes a frame of each. In a file, pD0 marks the
 // end of the header and uAram points at the end of the key data; once a clip's frames are streamed
@@ -440,7 +440,7 @@ struct SKABlendNode {
     s32  bPooled;               // 0x00  taken from a pool, so SKABlendData_Shutdown gives it back
     s32  nType;                 // 0x04  0: plays a source, 1: blends apChild
     s32  nFormat;               // 0x08  its pose buffer's format, 0 (0x1040 bytes) or 1 (0x114C bytes)
-    u8   bFreeASAP;             // 0x0C  EA's _bFreeASAP: give it back as soon as it has ended
+    u8   bFreeASAP;             // 0x0C  give it back as soon as it has ended
     u8   padD[3];
     f32  fStart;                // 0x10  a blend's is its children's earliest (SKABlender_GetStartTime)
     f32  fEnd;                  // 0x14  a blend's is its children's latest (SKABlender_GetEndTime)
@@ -509,7 +509,7 @@ typedef struct CharBuffer {
 } CharBuffer;
 LAYOUT_ASSERT(CharBuffer, 0x1C);
 
-// One of an animation player's ten entries (our name; 0x18 bytes).
+// One of an animation player's ten entries (0x18 bytes).
 typedef struct AnimPlayerEntry {
     struct AnimPlayerEntry* pNext;  // 0x00  } SKATime_Init chains the ten in order
     struct AnimPlayerEntry* pPrev;  // 0x04  }
@@ -517,9 +517,8 @@ typedef struct AnimPlayerEntry {
 } AnimPlayerEntry;
 LAYOUT_ASSERT(AnimPlayerEntry, 0x18);
 
-// An animation player (EA's TSKATime, 0x138 bytes; animblender.c's SKATime_ functions); only what
-// is read. Character has two: the one at 0x164, whose fields are named in Character directly, and
-// morphAnim.
+// An animation player (0x138 bytes; animblender.c's SKATime_ functions). Character has two: the one
+// at 0x164, whose fields are named in Character directly, and morphAnim.
 typedef struct TSKATime {
     s32   n00;                  // 0x00  reset to 0 by Character_PlayClip and SKATime_Init
     s32   uFlags;               // 0x04  0x1 held (not moved), 0x2 paused (SKATime_Pause; the
@@ -564,8 +563,9 @@ typedef struct CharEntry44 {
 } CharEntry44;
 LAYOUT_ASSERT(CharEntry44, 0x30);
 
-// What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model (our name):
-// gCharModelDefs, or gCharModelDefsSplit in split screen; a table of 0x10-byte entries and their count.
+// What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model:
+// gCharModelDefs, or gCharModelDefsSplit in split screen; a table of 0x10-byte entries and their
+// count.
 typedef struct CharModelDefs {
     IKChainDef* pDefs;          // 0x0  (SKEL_CreateIKSkeleton builds a chain from each)
     s32   nDefs;                // 0x4
@@ -580,9 +580,9 @@ extern IKChainDef gIKChainDefsSplit[2];   // gCharModelDefsSplit's chains
 // float follows the six).
 extern f32 gClubStanceOffsets[6][3];
 
-// The golfer's character object (0x1798 bytes or more); only the fields read so far. SKATime_SetTimeScale,
-// SKATime_SetTime and SKATime_UnPause take the address of its animation player at 0x164, whose fields
-// from 0x168 on are named here directly.
+// The golfer's character object (0x1798 bytes or more). SKATime_SetTimeScale, SKATime_SetTime and
+// SKATime_UnPause take the address of its animation player at 0x164, whose fields from 0x168 on are
+// named here directly.
 typedef struct Character {
     s32   nIndex;               // 0x000  its entry in gCharacters (Character_Add)
     s32   nPlayer;              // 0x004  the player it belongs to (Player_SetGolfer); 1000 for the
@@ -612,8 +612,7 @@ typedef struct Character {
                                 //        Character_ComputeMaxVisableDistance first
     s32   uSKAFlags;            // 0x018  bit 0: a body state change is waiting
                                 //        (CharacterState_UpdateSKAState)
-    s32   nTargetState;         // 0x01C  the body state wanted (EA's CharacterAnimStateE: 6
-                                //        backswing, 7 downswing)
+    s32   nTargetState;         // 0x01C  the body state wanted (6 backswing, 7 downswing)
     s32   nCurState;            // 0x020  the body state playing (nTargetState once changed)
     s8    nAmbientFidgets;      // 0x024  } counters the idle update
     s8    nIdleFidgets;         // 0x025  }   (CharacterState_UpdateFidgetState) runs down: the
@@ -658,13 +657,11 @@ typedef struct Character {
     u8    bTexLoaded;           // 0x0E0  its textures are in: set by Character_EndLoadTexturesCallbackIG,
                                 //        cleared by CharacterTex_ReleasePoolEntries
     char  szTexFile[0x164 - 0xE1];  // 0x0E1  its texture file's name, opened into hFile
-                                //        (Character_LoadTextures); the size is unknown (up to the
-                                //        next known field)
+                                //        (Character_LoadTextures)
     u8    anim[4];              // 0x164  the animation player (+0x14 is its playback rate)
     s32   uFlags;               // 0x168  TSKATime.uFlags; bit 0x40: runs backward (the backswing
                                 //        being backed down); 0x200 / 0x400: the clip lookup fell
-                                //        back (Char_SetClip). Signed: the original tests it with
-                                //        cmpwi
+                                //        back (Char_SetClip)
     s32   nPlays;               // 0x16C  TSKATime.nPlays: 1 (CharacterState_AddSKABlendData), -1
                                 //        (plays on) from Character_PlayClip and
                                 //        Character_GolferStreamCallbackFE
@@ -691,8 +688,7 @@ typedef struct Character {
     SKABlendNode blend;         // 0x40C  the root of its blend tree
     s32   nGroup;               // 0x438  the clip group CharacterState_AddSKABlendData last added
     CharBuffer buffers[4];      // 0x43C
-    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  EA's SKA tags (TW07
-                                //         Character_InitSKATags): the clip's timed events, by id
+    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's timed events, by id
                                 //         (whether set, and the time it comes)
     s32   nClampEvent;          // 0x5CC  SKA_Update holds the clip at this event's time once
                                 //        (the swing sets 2, the ball hit), then sets it to -1
@@ -704,7 +700,7 @@ typedef struct Character {
                                 //         frame of the backswing; the swing's power is its square root)
     f32   f162C;                // 0x162C  } 1, 0.5 and 0.2 from Character_Create; Swing.c's
     f32   f1630;                // 0x1630  }   Character_Set162C / 1630 / 1634 write them; nothing
-    f32   f1634;                // 0x1634  }   reads them in this build
+    f32   f1634;                // 0x1634  }   reads them
     f32   afSwingTop[6];        // 0x1638  the backswing clip's BlendClip sampled at the top of
                                 //         the swing (SKA_SampleBlendClip, Swing.c): [1] where the
                                 //         downswing clip starts (CharacterState_AddSKABlendData's
@@ -744,11 +740,12 @@ typedef struct Character {
                                 //         (Player_SetGolfer)
     s32   nStyle;               // 0x16E0  the animation style (Character_SetEmotion); at -1
                                 //         CharacterState_AddSKABlendData does nothing
-    f32   aTestPoints[5][4];    // 0x16E4  EA's test points (Character_UpdateTestPoints): 0 the right toe,
-                                //         1 the left toe, 2 the right ankle, 3 the left ankle (bones
-                                //         0x3A, 0x48, 0x39, 0x47, swapped for a left-hander), 4 the club
-                                //         point; Character_PlaceFeetOnGround sets their heights, the
-                                //         skeleton code (0x80027FF8) moves them in x and z
+    f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
+                                //         toe, 1 the left toe, 2 the right ankle, 3 the left ankle
+                                //         (bones 0x3A, 0x48, 0x39, 0x47, swapped for a
+                                //         left-hander), 4 the club point;
+                                //         Character_PlaceFeetOnGround sets their heights, the
+                                //         skeleton code moves them in x and z
     f32   aGroundNormal[4][4];  // 0x1734  } the ground under points 0-3 (Character_UpdateFeetTerrainInfo)
     f32   afGroundHeight[4];    // 0x1774  }
     s32   nFootPointStart;      // 0x1784  the first foot point Character_UpdateFeetTerrainInfo
@@ -786,13 +783,13 @@ typedef struct Character {
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
                                                 // body skin its render data; nothing sets it
 
-// The players' characters (gViewSlots, 0x80187124): Player_SetGolfer takes the player's from here.
+// The players' characters (gViewSlots): Player_SetGolfer takes the player's from here.
 typedef struct ViewSlot {
     void*      pUnk;            // 0x0
     Character* pChar;           // 0x4
 } ViewSlot;
 
-extern ViewSlot gViewSlots[5];          // 0x80187124  per player
+extern ViewSlot gViewSlots[5];          // per player
 
 // Club names as 64-bit ids ("IGdriver", [1] unset, "IGputter", "IGiron3", "IGiron7", "IGwedge"),
 // set by Legacy_Character_InitModule; FEgolferanim compares ids against them.
@@ -1200,10 +1197,10 @@ typedef struct MalBank {
 } MalBank;
 LAYOUT_ASSERT(MalBank, 0x1C);
 
-// An animation library as MtaLib_SwapAndLink byte-swaps and links it in place (MtaLib, MtaRecord and
-// MtaEntry are our names): a 0x34-byte header, its records, each record's entries, then each
-// entry's data (4-byte aligned). An entry is a track of one value per frame, a byte each: frame
-// byte b gives fLo + (fHi - fLo) * b / 256 (MtaLib_GetEntryFrames).
+// An animation library as MtaLib_SwapAndLink byte-swaps and links it in place: a 0x34-byte header,
+// its records, each record's entries, then each entry's data (4-byte aligned). An entry is a track
+// of one value per frame, a byte each: frame byte b gives fLo + (fHi - fLo) * b / 256
+// (MtaLib_GetEntryFrames).
 typedef struct MtaEntry {
     u8     unk00[0x20];
     s32    nMorph;              // 0x20  the morph whose weight it drives (SkelPoseBlock.afMorphWeights);
@@ -1239,7 +1236,8 @@ typedef struct MtaLib {
 LAYOUT_ASSERT(MtaLib, 0x34);
 
 MtaLib* MtaLib_SwapAndLink(MtaLib* pLib, s32* pnSize);    // char.c: swap and link a library; *pnSize: its bytes
-void    MtaLib_Link(MtaLib* pLib);                  // mtalib.c: link a library already in our byte order
+void    MtaLib_Link(MtaLib* pLib);                  // mtalib.c: link a library already in the
+                                                    // game's byte order
 
 MalBank* MtaLib_GetBank(int nBank);
 void*    MtaLib_GetRandom(MalBank* pBank, int nGroup, int n);

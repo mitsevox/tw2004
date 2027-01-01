@@ -1,6 +1,6 @@
-// game.h (our name): the round and the game modes: the current hole, the golfer states, and the
-// game manager and game-mode code at 0x800D0000..0x80100000 that more than one file calls.
-// Players and golfers are in golfer.h, the ball in ball.h.
+// game.h: the round and the game modes: the current hole, the golfer states, and the game manager
+// and game-mode code that more than one file calls. Players and golfers are in golfer.h, the ball
+// in ball.h.
 
 #ifndef GAME_H
 #define GAME_H
@@ -17,14 +17,14 @@ extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitS
                                         // 22 and 26 put it back as they start
 
 // Replay (a saved shot) is in game/save.h: the save profile holds five.
-extern Replay gReplayData;              // 0x801D6030
+extern Replay gReplayData;
 
 #define NUM_COURSES 30
 extern char* gCourseNames[NUM_COURSES]; // each course's name ("Pebble Beach", ...), by course number;
                                         // the menus show it (a replay's, a bio's course)
 
-// The replay recorder's buffer (our name; 0x15260 bytes, made by REPLAY_InitModule at the start of a
-// round): what REPLAY_Save saves before a shot besides gReplayData, put back when it replays.
+// The replay recorder's buffer (0x15260 bytes, made by REPLAY_InitModule at the start of a round):
+// what REPLAY_Save saves before a shot besides gReplayData, put back when it replays.
 typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
     SaveRecords records;        // 0x10600  the session's record tables
@@ -36,7 +36,7 @@ typedef struct ReplayBuffer {
 } ReplayBuffer;
 LAYOUT_ASSERT(ReplayBuffer, 0x15260);
 
-extern ReplayBuffer* lbl_80281E48;      // 0x80281E48
+extern ReplayBuffer* lbl_80281E48;
 
 // gomainloop.c
 extern u8    lbl_80281B8E;              // the reset button was pressed (OSGetResetButtonState)
@@ -57,7 +57,7 @@ void REPLAY_RecordStart(void);
 void REPLAY_RecordStop(void);
 
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
-int  Game_GetCourse(void);              // 0x80008830
+int  Game_GetCourse(void);
 int  Game_CurHoleIndex(void);           // 0..17 in the round (Golfer.c)
 int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (Golfer.c)
 void Session_SetNumPlayers(int n);      // Golfer.c
@@ -143,9 +143,8 @@ void fn_80062D0C(int nPlayer);
 void GameMsg_Send2Ints(int nMsg, int nA, int nB);    // send message nMsg with two values (GameMsg_Send2)
 void GameMsg_SendInt(int nMsg, int nValue);        // send message nMsg with one value (GameMsg_Send1)
 
-// What lbl_802811F0 points to (its code, around 0x8006F650, is not decompiled; fn_8006F608 clears
-// it). GameMode5's PlayNow_ForceWeather sets f18 and flags it in b1C; SitDevStateVector.c tests
-// the flags.
+// What lbl_802811F0 points to (fn_8006F608 clears it). GameMode5's PlayNow_ForceWeather sets f18
+// and flags it in b1C; SitDevStateVector.c tests the flags.
 typedef struct Unk802811F0 {
     u32 uFlags;                 // 0x00  bit 0x2: Weather_IsRaining
     u32 u04;                    // 0x04  bit 0x2: SitDev_WeatherEffectWasOn
@@ -157,8 +156,8 @@ typedef struct Unk802811F0 {
     f32 f18;                    // 0x18
     u8  b1C;                    // 0x1C
 } Unk802811F0;
-extern Unk802811F0 lbl_801D7100;        // 0x801D7100 (lbl_802811F0's initial value points here)
-extern Unk802811F0* lbl_802811F0;       // 0x802811F0
+extern Unk802811F0 lbl_801D7100;        // lbl_802811F0's initial value points here
+extern Unk802811F0* lbl_802811F0;
 
 // lbl_80188900: five choices per course (fn_8006F650). A roll picks choice n with chance fShare
 // (setting bit n of lbl_802811F0->uFlags); in game option mode 2 it then lasts nMin..nMax calls.
@@ -232,8 +231,8 @@ typedef struct GM_CompilationCourseData_t {
 } GM_CompilationCourseData_t;
 LAYOUT_ASSERT(GM_CompilationCourseData_t, 0x24);
 
-extern GM_CompilationCourseData_t gCompilationCourses[NUM_COMPILATION_COURSES];   // 0x801FA1F8
-extern CourseData gCourseInfo[NUM_COURSE_DATA];     // 0x801FA2F4
+extern GM_CompilationCourseData_t gCompilationCourses[NUM_COMPILATION_COURSES];
+extern CourseData gCourseInfo[NUM_COURSE_DATA];
 
 void GM_CourseInfo_DeInit(void);
 void GM_CourseInfo_RegisterStreamClients(void);
@@ -370,8 +369,7 @@ typedef struct GameEffects {
     u8   unk1[3];
     f32  fSlowMo;               // 0x04  its rate (below 1 slows down)
     u8   unk8;
-    u8   bSpeedyTime;           // 0x09  double speed for fSpeedyTime seconds (nothing in this
-                                //       build sets it; TW07: GameEffects_SpeedyTimeStart)
+    u8   bSpeedyTime;           // 0x09  double speed for fSpeedyTime seconds (nothing sets it)
     u8   unkA[2];
     f32  fSpeedyTime;           // 0x0C  seconds left of it
     u8   bDoubleTime;           // 0x10  double speed: twice the physics ticks (gocamscripts.c)
@@ -399,28 +397,26 @@ typedef struct GameEffects {
     u8   bPaused;               // 0x46
     u8   bPostGBNegLine;        // 0x47  nPostGBNegLine is kept
     u16  nPostGBNegLine;        // 0x48  the commentary line to play when a scripted GameBreaker
-                                //       ends without doing it (TW07 SetPostGBNegativeCommentary)
+                                //       ends without doing it
     u8   bPostGBLine;           // 0x4A  nPostGBLine is kept
     u8   unk4B;
     u16  nPostGBLine;           // 0x4C  the commentary line to play when a predicted GameBreaker
-                                //       ends, or a scripted one that worked (TW07
-                                //       SetPostGBCommentary)
+                                //       ends, or a scripted one that worked
     u8   bPostGBCrowdLevel;     // 0x4E  nPostGBCrowdLevel is kept (set and cleared, never read)
     u8   nPostGBCrowdLevel;     // 0x4F  the crowd reaction (Gaud_InitCrowdReactionSound) to play
-                                //       when a scripted GameBreaker ends without doing it (TW07
-                                //       SetPostGBCrowdLevel's crowdLevel)
+                                //       when a scripted GameBreaker ends without doing it
     u32  uFlags;                // 0x50  bit 0x4000: an eagle on a par 5 counts
     f32  fUITimeFactor;         // 0x54  1 at setup; set by UI command 157 (GM_vSetUITimeFactor);
                                 //       nothing reads it
 } GameEffects;
 LAYOUT_ASSERT(GameEffects, 0x58);
 
-extern GameEffects gGameEffects;        // 0x80202898
+extern GameEffects gGameEffects;
 
 int  GameEffects_IsScriptedGameBreaker(int nPlayer);          // the putt about to be played is a big one
                                                               // (GameEffects.c)
 u8   GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext);
-u8   GameEffects_SkipOtherCommentary(void);                 // TW06: GameEffects_SkipOtherCommentary
+u8   GameEffects_SkipOtherCommentary(void);
 void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason);
 void GameEffects_InFlightGameBreakerTrigger(int nPlayer);
 GameEffects* GameEffects_ResetGameEffectTimeSettings(void);
@@ -845,10 +841,10 @@ u8   SpeedGolf_CheckControllerPulled(void);
 
 // GameModeStroke.c: stroke play (mode 0)
 void GameModeStroke_SetupNextGolfer(void);
-s32  GameModeStroke_GetHonors(int nPlayer);          // TW06 GetHonors: who plays next (5: nobody)
-u8   GameModeStroke_HoleFinished(int nPlayer, u8 bCheck);   // TW06 HoleFinished
-u8   GameModeStroke_GameFinished(u8 bCheck);                // TW06 GameFinished
-u8   GameModeStroke_GoToPlayoff(u8 bCheck);            // TW06 GoToPlayoff: stroke play has none
+s32  GameModeStroke_GetHonors(int nPlayer);          // who plays next (5: nobody)
+u8   GameModeStroke_HoleFinished(int nPlayer, u8 bCheck);
+u8   GameModeStroke_GameFinished(u8 bCheck);
+u8   GameModeStroke_GoToPlayoff(u8 bCheck);            // stroke play has none
 
 // GetHonors' tee-order sort (GameModeStroke.c, GameModeStableford.c): appends nPlayer to aList
 // (*pnCount entries) if their score on hole nHole is nScore.

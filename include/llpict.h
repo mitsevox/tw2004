@@ -1,6 +1,6 @@
-// llpict.h (our name): EA's low-level pictures (LLPict_Gc.c, LLPictInt.c): a picture in memory
-// (0x74 bytes, its pixels as three planes, Y then U then V), and the picture file LLPictInt.c
-// decodes into one ("MADk", EA's MAD codec, stored little-endian).
+// llpict.h: EA's low-level pictures (LLPict_Gc.c, LLPictInt.c): a picture in memory (0x74 bytes,
+// its pixels as three planes, Y then U then V), and the picture file LLPictInt.c decodes into one
+// ("MADk", EA's MAD codec, stored little-endian).
 
 #ifndef LLPICT_H
 #define LLPICT_H
@@ -39,8 +39,7 @@ typedef struct PictFrame {
     u32  nRefs;                 // 0x0C  1 or 2 when handed out; back to the free list at 0
 } PictFrame;
 
-// The MAD movie decoder (rcmp_mad_codec.c; 0x50 bytes, our name): six frames, each either in use
-// or free.
+// The MAD movie decoder (rcmp_mad_codec.c; 0x50 bytes): six frames, each either in use or free.
 typedef struct MadDecoder {
     u8   bFirst;                // 0x00  the frames are not allocated yet
     f32  fFrameTime;            // 0x04  milliseconds per frame

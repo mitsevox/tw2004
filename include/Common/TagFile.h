@@ -1,8 +1,7 @@
 #ifndef COMMON_TAGFILE_H
 #define COMMON_TAGFILE_H
 
-// EA shared file library: the tag file, the save-data container on top of SharedFileIO
-// (TagFile.c, EA's file name). The asserts give _TagFile_pData; the TagFile_ function names are ours.
+// EA shared file library: the tag file, the save-data container on top of SharedFileIO (TagFile.c).
 
 #include "Common/SharedFileIO.h"
 

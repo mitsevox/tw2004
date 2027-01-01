@@ -1,7 +1,5 @@
-// gx.h (our name): the GameCube graphics library (GX) calls the game code makes, declared once for
-// every file. Only the calls the game uses, with parameter types from how the game calls them: GX's
-// on/off switches are a byte, its enumerations an int, sizes and positions in pixels a u16. Add a
-// call here when a file needs it, never a local declaration.
+// gx.h: the GameCube graphics library (GX) calls the game code makes, declared once for every file.
+// GX's on/off switches are a byte, its enumerations an int, sizes and positions in pixels a u16.
 
 #ifndef GX_H
 #define GX_H
@@ -195,8 +193,8 @@ u32  GXGetTexBufferSize(u16 nWidth, u16 nHeight, int eFormat, u8 bMipmap, u8 nMa
 
 // ---- the game's own GX helpers (GxUtil.c) ----------------------------------------------------
 
-// A texture ready to draw (0x30 bytes; our name): GX's texture object and, for a palette
-// (colour-index) texture, its palette object. fn_8002A528 fills one in.
+// A texture ready to draw (0x30 bytes): GX's texture object and, for a palette (colour-index)
+// texture, its palette object. fn_8002A528 fills one in.
 typedef struct GxTexture {
     GXTexObj  tex;              // 0x00
     GXTlutObj tlut;             // 0x20  only for a palette texture

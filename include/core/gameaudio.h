@@ -1,5 +1,4 @@
-// gameaudio.h (our name): GameAudio.c's data, the game's side of the sound engine. Only the fields
-// the matched code proves are named; the rest keep their offsets.
+// gameaudio.h: GameAudio.c's data, the game's side of the sound engine.
 
 #ifndef CORE_GAMEAUDIO_H
 #define CORE_GAMEAUDIO_H

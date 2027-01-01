@@ -1,14 +1,13 @@
-// pgatoursim.h (our name): the PGA TOUR simulation (PGATourSimulation.c, TW06's
-// pgatoursimulation.c): the season statistics kept for every tour golfer.
+// pgatoursim.h: the PGA TOUR simulation (PGATourSimulation.c): the season statistics kept for every
+// tour golfer.
 
 #ifndef GAME_MODES_PGATOURSIM_H
 #define GAME_MODES_PGATOURSIM_H
 
 #include "game/save.h"     // the tour golfers, PgaStatCounts, PgaEntrantMC
 
-// The tour statistics, in the order of every per-statistic table (TW06's GM_Pga_StatTypes_t,
-// which has one more, the tour ranking). The first 28 are worked out from one golfer's counts;
-// the last three add up rankings in the others.
+// The tour statistics, in the order of every per-statistic table. The first 28 are worked out from
+// one golfer's counts; the last three add up rankings in the others.
 typedef enum GM_Pga_StatTypes_t {
     GM_PGA_STAT_DRIVING = 0,
     GM_PGA_STAT_FAIRWAYS = 1,
@@ -63,17 +62,16 @@ typedef struct PgaPro {
     f32  fPar3Avg;              // 0x58  scoring average on par 3s (GM_PgaTourSim_SimEntrantScoresOnHole)
     f32  fPar4Avg;              // 0x5C  on par 4s
     f32  fPar5Avg;              // 0x60  on par 5s
-    s32  nCareerWinnings;       // 0x64  before the game's first season (0x801176C0)
+    s32  nCareerWinnings;       // 0x64  before the game's first season
 } PgaPro;
 LAYOUT_ASSERT(PgaPro, 0x68);
 extern PgaPro gPgaPros[PGA_NUM_PROS];
 
 // An entrant of the tournament being played, in memory (0x50 bytes; GetEntrantNonMCPtr).
-// TW06: PgaTourSim_Entrant_NonMC_t, the same layout.
 typedef struct PgaEntrant {
-    s32  nCurrentHole;          // 0x00  TW06: currentHole
-    s32  aHoleStrokes[18];      // 0x04  TW06: holeScore
-    s32  bInPlayoff;            // 0x4C  TW06: inPlayoff
+    s32  nCurrentHole;          // 0x00
+    s32  aHoleStrokes[18];      // 0x04
+    s32  bInPlayoff;            // 0x4C
 } PgaEntrant;
 LAYOUT_ASSERT(PgaEntrant, 0x50);
 extern PgaEntrant gPgaEntrants[PGA_MAX_ENTRANTS];
@@ -123,8 +121,7 @@ extern u8  gbScoresDirty;         // the score ranking needs sorting again
 extern u8  gbPgaUserQuit;
 extern s32 gPgaUserPlayoffScore;  // the player's playoff strokes (GM_PgaTourSim_SetUserEntrantHoleStrokes)
 
-// PGATourSimulation.c functions other files call (EA's names, from TW07's PGATourSimulation.c,
-// where the code matches).
+// PGATourSimulation.c functions other files call.
 void  PGATourSimulation_OpenONCE(void);
 void  PGATourSimulation_CloseONCE(void);
 void  GM_PgaTourSim_ClearAllSeasons(TourSeason* pTour);
@@ -178,7 +175,7 @@ s32   GM_PgaTourSim_GetNRoundsFromGolferID(int nPlayer, int nGolfer);  // the go
 
 // ---- fe_stats.c: the tour statistics screen ----
 
-// How a statistic's value is printed (TW06's StatsUnits_t).
+// How a statistic's value is printed.
 typedef enum StatsUnits {
     UNITS_NONE = 0,
     UNITS_MONEY = 1,

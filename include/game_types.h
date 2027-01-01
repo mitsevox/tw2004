@@ -1,12 +1,10 @@
 #ifndef GAME_TYPES_H
 #define GAME_TYPES_H
 
-// Basic types for the game-side units, which do not see the SDK headers. For the GameCube build
-// (CodeWarrior, and ProDG for the Common library) s32 and u32 are `long`, as the original was
-// built: CodeWarrior treats int and long as different types, and some functions only match with
-// long. A port defines TW_PORT and gets the fixed-size <stdint.h> types instead, so a 64-bit build
-// keeps 32-bit fields 32 bits wide. uptr is an unsigned integer as wide as a pointer, for address
-// arithmetic (alignment, offsets stored in pointer fields).
+// Basic types for the game-side units, which do not see the SDK headers. s32 and u32 are `long` on
+// the GameCube, which the compiler treats as a different type from int; with TW_PORT defined they
+// are the fixed-size <stdint.h> types. uptr is an unsigned integer as wide as a pointer, for
+// address arithmetic (alignment, offsets stored in pointer fields).
 #ifndef TW_PORT
 typedef unsigned char      u8;
 typedef unsigned short     u16;
@@ -29,7 +27,7 @@ typedef uint64_t           u64;
 typedef int64_t            s64;
 typedef uintptr_t          uptr;
 
-// CodeWarrior's intrinsics, as plain C (port: untested). __cntlzw counts the leading zero bits.
+// __cntlzw counts the leading zero bits.
 static inline u32 __cntlzw(u32 x) {
     u32 n = 0;
     if (x == 0) {
@@ -61,7 +59,7 @@ static inline double __fabs(double x) {
     return v.d;
 }
 
-// __abs is an int's absolute value (CW computes it inline: srawi, add, xor).
+// __abs is an int's absolute value.
 static inline int __abs(int x) {
     return x < 0 ? -x : x;
 }

@@ -1,6 +1,5 @@
-// obfdata.h (our name): GoShaderObjectContainer_OBFData_Gc.c (EA's name, from its asserts). An
-// OBFData (our name) holds eight buffers loaded from chunks: five by index (kind 2) and one each
-// for kinds 0, 1 and 3, with each buffer's n02.
+// obfdata.h: GoShaderObjectContainer_OBFData_Gc.c. An OBFData holds eight buffers loaded from
+// chunks: five by index (kind 2) and one each for kinds 0, 1 and 3, with each buffer's n02.
 
 #ifndef OBFDATA_H
 #define OBFDATA_H
