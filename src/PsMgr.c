@@ -1,6 +1,6 @@
 // PsMgr.c: the manager of the weather particle effects (include/psmgr.h). Only kind 0, the rain, is
 // made on the GameCube: fn_800A2A80 creates it and rescales the hole's light colours to match
-// (directional x 1 + 0.55 s, point x 0.45 + 0.55 s: brighter at the default 0.9), fn_800A2BBC and
+// (ambient x 1 + 0.55 s, directional x 0.45 + 0.55 s: brighter at the default 0.9), fn_800A2BBC and
 // fn_800A2C08 run and draw it.
 
 #include "psmgr.h"
@@ -18,7 +18,7 @@ PsMgrState* gpPsMgrState = &gPsMgrState;
 
 PsMgrState gPsMgrState;
 
-// Scales the colour of the hole's directional lights by fDir and of its point lights by fPoint,
+// Scales the color of the hole's ambient lights by fDir and of its directional lights by fPoint,
 // then hands the lights to the light sets again.
 void fn_800A27FC(f32 fDir, f32 fPoint) {
     int i;

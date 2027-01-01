@@ -206,8 +206,7 @@ LAYOUT_ASSERT(UITxf2BankState, 0x8);
 
 extern UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
 // One word per gUITxf2BankState entry: nonzero sets that entry's bUnreadMarkedOnExit (and clears its bUnread)
-// when the front
-// end is shut down in game type 3 (uiProcessInterface.c UI_CloseInterface).
+// when the front end is shut down in game type 3 (uiProcessInterface.c UI_CloseInterface).
 extern u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
@@ -216,7 +215,8 @@ typedef struct FEProfile {
     u8  bAwardReplay;           // 0x00000  the replay played is a trophy ball's
                                 //          (GM_vShowAwardReplay); with game mode 10 the menus then
                                 //          start in mode 27
-    s8  nMenuScriptValue1;      // 0x00001  -1 when it is set up
+    s8  nMenuScriptValue1;      // 0x00001  -1 when it is set up; only menu messages 267 and 268 read and set
+                                //          it
     s8  nSlot;                  // 0x00002  the player slot whose profile it is
     s8  nCustomRoundSlot;       // 0x00003  the save slot whose custom round the menus edit
     s8  nCustomRound;           // 0x00004  that custom round (0..2; GM_vGetHolePar reads its holes)
@@ -225,8 +225,9 @@ typedef struct FEProfile {
     SaveProfile profile;        // 0x00010  a working copy
     u8  unk10610[0x1061C - 0x10610];
     s32 nUnreadAwardReplay;     // 0x1061C  the award whose replay is shown (GM_vShowAwardReplay)
-    s8  nNumAttributeLevelUps;  // 0x10620  read and cleared by menu messages
-    s8  aAttributeLevelUps[15][2]; // 0x10621  pairs a menu message reads (GM_vGetAttributeLevelUp)
+    s8  nNumAttributeLevelUps;  // 0x10620  how many aAttributeLevelUps pairs are in use; menu messages read
+                                //          and clear it
+    s8  aAttributeLevelUps[15][2]; // 0x10621  a pair per level-up (GM_vGetAttributeLevelUp)
     u8  bCopy;                  // 0x1063F  the working copy is the profile, not the slot's own
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
@@ -255,13 +256,13 @@ extern FEProfile* gpFEProfile;
 // GM_vFindGolferBio, GM_vGetBioTexts, GM_vGetBioLines).
 typedef struct FEBio {
     s32  nId;                   // 0x000  the golfer it describes (GM_vFindGolferBio searches on it)
-    char szName[0x20];          // 0x004  } texts the menus show
-    char szNickname[0x10];      // 0x024  }
-    s32  aHeightWeightBirthdate[6]; // 0x034  numbers the menus show
+    char szName[0x20];          // 0x004
+    char szNickname[0x10];      // 0x024
+    s32  aHeightWeightBirthdate[6]; // 0x034  feet, inches, pounds, month, day, year
     char szHometown[0x1C];      // 0x04C
-    s32  nMenuNumber;           // 0x068
+    s32  nMenuNumber;           // 0x068  handed to the menus (GM_vFindGolferBio)
     s32  nCourse;               // 0x06C  shown as the course's name (gCourseNames); -1: "N/A"
-    char szStrength[0x28];      // 0x070
+    char szStrength[0x28];      // 0x070  such as "Power / Forging Drivers"
     char szBiography[0x160];    // 0x098  up to five lines, split at '\n'
 } FEBio;
 LAYOUT_ASSERT(FEBio, 0x1F8);
@@ -428,7 +429,7 @@ void FE_CrAP_UnRegisterStreamClients(void);
 void FE_CrAP_SetCurrentGender(s8 n);
 s8   FE_CrAP_GetAssetGender(int nAsset);                       // an asset's nGender
 s8   FE_CrAP_GetCurrentGender(void);                           // the database's nGender
-// The profile's aAF80[nSlot], an asset (-1 past slot 52)
+// The profile's aEquippedAssets[nSlot], an asset (-1 past slot 52)
 int  FE_CrAP_GetEquippedAsset(s16 nSlot);
 int  FE_CrAP_GetNumberOfSubcategoryIndicesForCategory(s16 nPart);
 void FE_CrAP_RestoreLastRemovedAsset(void);
@@ -440,7 +441,7 @@ int  FE_CrAP_GetNumberUniqueGeometries(s16 nPart, int b);
 void FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID(int nAsset, s16* pnPart, s32* pnEntry,
                                                           s32* pnPlace);
 u8   FE_IsValidCurrentGender(s8 n);                            // an asset of this gender is offered
-// The asset in the first slot of aAF80 whose asset is of the part (-1: none)
+// The asset in the first slot of aEquippedAssets whose asset is of the part (-1: none)
 int  FE_CrAP_GetFirstEquippedIndexForCategory(s16 nPart);
 u8   FE_CrAP_GetColorNameFromID(int nOffset, char* pDst);      // copy a 'CR_S' name ("" for "NONE")
 // Count a part's assets offered for the current gender: locked, owned, new and all
@@ -497,7 +498,7 @@ void FE_CrAP_GetSubcategoryNameFromAssetID(int nAsset, char* pDst);
 void FE_CrAP_GetAssetNameFromAssetID(int nAsset, char* pDst);  // copy an asset's name
 // The asset's place in the list of the part's offered assets that fit its entry n
 void FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory(int nAsset, s16 nPart, int n, s32* pnPlace);
-// The asset in the first slot of aAF80 of the part that fits its entry n (-1: none)
+// The asset in the first slot of aEquippedAssets of the part that fits its entry n (-1: none)
 int  FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(s16 nPart, int n);
 
 void FE_MakeMoviePath(char* pName, char* pPath);        // "data/movies/<name>.NGC"
@@ -580,8 +581,7 @@ void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queuei
 void FE_InitGameMessages(void);                 // fill the table
 void MC_SetCurrentFileType(int n);      // sets gMCCurrentFileType
 extern s32 gMCCurrentFileType;          // set by MC_SetCurrentFileType: the gMCFileTypeOps set (memcard.h)
-                                        // the
-                                        // menus' memory-card messages use
+                                        // the menus' memory-card messages use
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) ------------------------------------
 

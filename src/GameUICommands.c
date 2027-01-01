@@ -788,7 +788,7 @@ void GM_vRestartCurHole(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vIGMessage131_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Message 26: the money in player pArgs[0]'s save profile (n6C), 0 when the profile is not active.
+// Message 26: the money in player pArgs[0]'s save profile (nCurrentCash), 0 when the profile is not active.
 void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[gPlayers[pArgs[0].i].nIndex].bActive != 1) {
         pResult->i = 0;
@@ -872,8 +872,9 @@ void GM_vGetSpeedGolfTotalTimeScore(MsgArg* pArgs, MsgArg* pResult) {
 // Message 116: one of the special modes' values for player pArgs[0], picked by pArgs[1]: 1..4
 // GameMode12's hole points, round points, shot multiplier and bonus meter; 9 and 13..19, 21, 26 the
 // target games' (13 also sounds the ten-second warning and answers 0); 27
-// GameModeSkillZoneBase_GetCupCount; the rest Player fields (nDD8, aDC4, nDC0, nDDC, nDE0, nE88,
-// nE8C, nE94; 25 is aDC4[1] + 5). Any other pArgs[1] leaves the answer as it was.
+// GameModeSkillZoneBase_GetCupCount; the rest Player fields (nSkillZonePoints, aSkillZoneStats, nBalls,
+// nSkillZoneLongestDrive, nBullseyes, nHorseLetters, nBestHitStreak, nSteals; 25 is aSkillZoneStats[1]
+// + 5). Any other pArgs[1] leaves the answer as it was.
 void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 0:
@@ -1007,9 +1008,8 @@ void GM_vGetCurrentSkinNum(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeSkins_CurrentHoleNumberSkins();
 }
 
-// Message 40: how much the lie of player pArgs[0]'s ball can vary: the surface's range (impactV_Modifier)
-// times
-// (100 - RECOVERY).
+// Message 40: how much the lie of player pArgs[0]'s ball can vary: the surface's range
+// (impactV_Modifier) times (100 - RECOVERY).
 void GM_vGetLieModifier(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV_Modifier *
                  (100.0f - (s8)Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
@@ -1260,12 +1260,10 @@ void GM_vGetTipStat(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // One game option for the in-round menu, picked by pArgs[0] (command 71): 0 vibration
-// (options.aOptionFlags[0], which fn_8002EBA4 sets), 1 gimmes, 2 the effects level, 3 the commentary level in
-// the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.aOptionFlags[1], 5
-// aOnOffOptions[6], 6
-// aOnOffOptions[4], 7 the music level, 8 aOnOffOptions[1]. The on/off options answer 0 or 1; another pArgs[0]
-// leaves
-// *pResult alone.
+// (options.aOptionFlags[0], which fn_8002EBA4 sets), 1 gimmes, 2 the effects level, 3 the commentary
+// level in the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.aOptionFlags[1], 5
+// aOnOffOptions[6], 6 aOnOffOptions[4], 7 the music level, 8 aOnOffOptions[1]. The on/off options
+// answer 0 or 1; another pArgs[0] leaves *pResult alone.
 void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
@@ -1341,10 +1339,10 @@ void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Sets one game option from the in-round menu: pArgs[0] picks it, pArgs[1] is the value (command
-// 72). 0 vibration (fn_8002EBA4: on for all four controllers or off), 1 gimmes, 2 the effects level
-// (and the mixer, 0.2 x level), 3 the commentary level from the menu's 1..6 (1 is level 5, 2..6 are
-// levels 0..4; the mixer is set even for another value), 4 options.aOptionFlags[1], 5 the music level (stored
+// Sets one game option from the in-round menu: pArgs[0] picks it, pArgs[1] is the value (command 72).
+// 0 vibration (fn_8002EBA4: on for all four controllers or off), 1 gimmes, 2 the effects level (and
+// the mixer, 0.2 x level), 3 the commentary level from the menu's 1..6 (1 is level 5, 2..6 are levels
+// 0..4; the mixer is set even for another value), 4 options.aOptionFlags[1], 5 the music level (stored
 // only: the music volume is not set here). Past 4 the numbering is not GM_vGetOption's.
 void GM_vSetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
@@ -1837,10 +1835,10 @@ void GM_vGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // A record holder's name into pArgs[3]; pArgs[2] is the place (0..4) (command 124). pArgs[0] 3: the
-// hole contest's result table; 0: the all-time records of kind pArgs[1] (aAllTimeRecords); else by mode: 16,
-// 17 and 13 the current hole's records (aSkillZoneRecords kinds 0, 1, 2), 22 the long-drive hole's
-// (aLongDriveRecords, by the
-// mode's variant 0 or 1), any other the course's records of kind pArgs[1].
+// hole contest's result table; 0: the all-time records of kind pArgs[1] (aAllTimeRecords); else by
+// mode: 16, 17 and 13 the current hole's records (aSkillZoneRecords kinds 0, 1, 2), 22 the long-drive
+// hole's (aLongDriveRecords, by the mode's variant 0 or 1), any other the course's records of kind
+// pArgs[1].
 void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 3) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s", HoleContest_GetPlaceName(pArgs[2].i));
@@ -1920,17 +1918,16 @@ void GM_vFormatWithCommas(MsgArg* pArgs, MsgArg* pResult) {
     UI_GetMoneyString(pArgs[0].i, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// The end-of-round money screen's numbers for player pArgs[0], picked by pArgs[1] (command 127): 0
-// the points, 1 the payout, 2..5 what the course, pin set, tee and TOUR card multipliers added, 6
-// money.sideGamesMoneyThisCourse, 7 money.wagerMoneyThisCourse, 8..15 money.totalBonusMoneyThisCourse to
-// specialsMoneyThisCourse (8 the payout, 9 a tournament's prize, 10 bonuses,
-// 11 a ladder prize, 12 to 15 money.marginBonusMoneyThisCourse to specialsMoneyThisCourse, the match, skins
-// and speed golf money); 16 his
-// profile's money less this payout; 100 the course multiplier less 1; 101 the hole's pin set; 102
-// the tee multiplier's row (EARN_MULT_TEE's 2 - tee set; tee set 3 as 1); 103 the TOUR card
-// percentage for his card level; 104 that level, 1..6 (0 counts as 1); 200 2 when any of
-// money.tournMoneyThisCourse
-// to specialsMoneyThisCourse is set, else 1. 16, 103 and 104 answer 0 without a profile in use.
+// The end-of-round money screen's numbers for player pArgs[0], picked by pArgs[1] (command 127): 0 the
+// points, 1 the payout, 2..5 what the course, pin set, tee and TOUR card multipliers added, 6
+// money.sideGamesMoneyThisCourse, 7 money.wagerMoneyThisCourse, 8..15 money.totalBonusMoneyThisCourse
+// to specialsMoneyThisCourse (8 the payout, 9 a tournament's prize, 10 bonuses, 11 a ladder prize, 12
+// to 15 money.marginBonusMoneyThisCourse to specialsMoneyThisCourse, the match, skins and speed golf
+// money); 16 his profile's money less this payout; 100 the course multiplier less 1; 101 the hole's
+// pin set; 102 the tee multiplier's row (EARN_MULT_TEE's 2 - tee set; tee set 3 as 1); 103 the TOUR
+// card percentage for his card level; 104 that level, 1..6 (0 counts as 1); 200 2 when any of
+// money.tournMoneyThisCourse to specialsMoneyThisCourse is set, else 1. 16, 103 and 104 answer 0
+// without a profile in use.
 void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
     int nMult;
 
@@ -2102,8 +2099,8 @@ void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// A record holder's name into pArgs[3], and its length into pArgs[3]'s nLen (command 128): pArgs[0]
-// 0 the all-time records (aAllTimeRecords), else the course's; pArgs[1] is the kind, pArgs[2] the place.
+// A record holder's name into pArgs[3], and its length into pArgs[3]'s nLen (command 128): pArgs[0] 0
+// the all-time records (aAllTimeRecords), else the course's; pArgs[1] is the kind, pArgs[2] the place.
 void GM_vGetRecordHolderName(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 0) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
@@ -2353,8 +2350,8 @@ void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Command 149: ends the main loop: gSession.nC 2, which GO_bMainLoopDone (gomainloop.c) checks each
-// frame.
+// Command 149: ends the main loop: gSession.nExitMode 2, which GO_bMainLoopDone (gomainloop.c) checks
+// each frame.
 void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = 2;
 }
@@ -2857,8 +2854,8 @@ void IG_vGetLocalUserIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 199: whether the putting tip is shown: on/off game option aOnOffOptions[1], which the menus set
-// (FE_MessageTable.c GM_vSetPuttingTipOption).
+// Command 199: whether the putting tip is shown: on/off game option aOnOffOptions[1], which the menus
+// set (FE_MessageTable.c GM_vSetPuttingTipOption).
 void IG_vShow_Putting_Tip(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.options.aOnOffOptions[1] != 0) {
         pResult->i = 1;

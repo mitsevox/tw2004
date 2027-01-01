@@ -153,7 +153,7 @@ void fn_8001058C(void) {
     }
 }
 
-// Frees the banks that came in while the list's n8 was n.
+// Frees the banks that came in while the list's nCurrentClass was n.
 void fn_80010608(int n) {
     int i;
 

@@ -69,13 +69,12 @@ void* AnimLib_FindByName(AnimLib* pLib, const char* pName) {
     return NULL;
 }
 
-// Starts the animation library module (Legacy_Character_InitModule): no library or clip bank in any
-// of the three slots, every slot's overlay list empty (entries inactive, stream ids -1, no copies),
-// gAnimLibClearedBuffer[0] cleared, gAnimLibClearedInMenus cleared in game types 3 and 10, the last-played
-// reaction
-// table (four players) allocated and cleared, and ska_shared.c's four ARAM staging buffers (a frame
-// of each of a clip's two frame streams, the tracks' ranges and the tracks' keys) pointed into this
-// file's .bss, each at the first 32-byte boundary after its array's start.
+// Starts the animation library module (Legacy_Character_InitModule): no library or clip bank in any of
+// the three slots, every slot's overlay list empty (entries inactive, stream ids -1, no copies),
+// gAnimLibClearedBuffer[0] cleared, gAnimLibClearedInMenus cleared in game types 3 and 10, the
+// last-played reaction table (four players) allocated and cleared, and ska_shared.c's four ARAM
+// staging buffers (a frame of each of a clip's two frame streams, the tracks' ranges and the tracks'
+// keys) pointed into this file's .bss, each at the first 32-byte boundary after its array's start.
 void SKALIB_InitModule(void) {
     int i;
     s32 j;
@@ -345,7 +344,7 @@ int AnimLib_MergeSizeCb(AnimLib* pLibA, AnimLib* pLib, AnimLeaf* pLeaf, AnimLeaf
 
 // Merge walk, release pass (AnimLib_PlanBank): each clip of a leaf marked 2 (unused by the merged
 // library: replaced, streamed, or an overlay's group 20) loses a user (ClipRecord.nUsers); a clip no
-// leaf uses any more comes off the context's clip count and byte total (its n14 bytes). Always 0.
+// leaf uses any more comes off the context's clip count and byte total (its nBytes). Always 0.
 int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
                            int nLevel, int nIndex) {
     ClipRecord* pRec;
@@ -944,7 +943,7 @@ int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB
 }
 
 // Copies record nRec of a library into pOut, following it to where it was moved; flags the copy
-// 2 when it was moved, 4 (keeping the original's n20 unless it moved) when the original was
+// 2 when it was moved, 4 (keeping the original's nFileOffset unless it moved) when the original was
 // linked (4) and bLink is set. Returns the clip, or NULL for a linked record.
 void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink) {
     ClipRecord* pRec    = &pLib->pRecords[nRec];

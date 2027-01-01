@@ -107,8 +107,8 @@ void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = nNode;
 }
 
-// FE message 579: field n0 of the event at node pArgs[0] (GameMode4_GetEventN0: the first word of the
-// event's 'TCM ' record, read nowhere else).
+// FE message 579: nMenuOnlyValue of the event at node pArgs[0] (GameMode4_GetEventN0: the first word
+// of the event's 'TCM ' record, read nowhere else).
 void LadderMenu_GetNodeEventN0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameMode4_GetEventN0(gLadderNodeEvents[pArgs[0].i]);
 }

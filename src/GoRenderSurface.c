@@ -1,7 +1,7 @@
-// GoRenderSurface.c: the render surfaces, five slots of off-screen
-// buffers (RenderSurface, gRenderSurfaces). Surface 0 is made at start-up for the 512 x 448 screen;
-// the others get a buffer of their own. The renderer selects one, with which of the colour and
-// alpha channels are written, through fn_8002F38C.
+// GoRenderSurface.c: the render surfaces, five slots of off-screen buffers (RenderSurface,
+// gRenderSurfaces). Surface 0 is made at start-up for the 512 x 448 screen; the others get a buffer of
+// their own. The renderer selects one, with which of the colour and alpha channels are written,
+// through fn_8002F38C.
 
 #include "engine.h"
 #include "gx.h"

@@ -216,12 +216,11 @@ void SKEL_ResetIKSkeleton(Skeleton* pSkel) {
 }
 
 // Sets the chain's links up from the model's current pose: each link's rotation (qRot) and offset
-// (vOffset) from the link before it, taken from its bone's own local ones when that link's bone is its
-// parent, else worked out from the two poses (and kept in qKeptRot/vKeptOffset, with uFlags bit 1, when the
-// bone's
-// parent comes before the chain's first bone); the first link takes its bone's pose. Every turn
-// (vTurn) is cleared and each turning link's bone (fTurnShare above 0) joins the skeleton's IK set
-// (aIKBones). vEnd takes the chain end's position.
+// (vOffset) from the link before it, taken from its bone's own local ones when that link's bone is
+// its parent, else worked out from the two poses (and kept in qKeptRot/vKeptOffset, with uFlags bit
+// 1, when the bone's parent comes before the chain's first bone); the first link takes its bone's
+// pose. Every turn (vTurn) is cleared and each turning link's bone (fTurnShare above 0) joins the
+// skeleton's IK set (aIKBones). vEnd takes the chain end's position.
 void SKEL_InitIKChain(CharModel* pModel, IKChain* pChain) {
     f32 qInv[4];
     f32 vDelta[4];
@@ -297,9 +296,9 @@ void SKEL_SolveIKChain(CharModel* pModel, IKChain* pChain, f32* pTarget, s32 nIt
 }
 
 // Re-poses the chain's bones and their matrices from the link before each: a link with uFlags bit 1
-// from its kept rotation and offset (qKeptRot, vKeptOffset), any other, once the link before it was redone,
-// from
-// its bone's own local rotation and position (qLocalRot, vLocalPos), so without the IK rotations.
+// from its kept rotation and offset (qKeptRot, vKeptOffset), any other, once the link before it was
+// redone, from its bone's own local rotation and position (qLocalRot, vLocalPos), so without the IK
+// rotations.
 void SKEL_TransformIKChainFromBones(CharModel* pModel, IKChain* pChain) {
     f32 vOffset[4];
     IKLink* pLink;
@@ -461,13 +460,12 @@ void SKEL_TransitionIK(Skeleton* pSkel, u8 bRelax, f32 fTime) {
 // weight: takes the extra right-shoulder rotation (qShoulderRot) back off while nShoulderFrames
 // counts down; re-poses the first chain from its bones' own rotations
 // (SKEL_TransformIKChainFromBones), and while the character's flag 0x4000 is set and the weight is
-// between 0 and 1, blends the club bone from its pose before that toward the new one by the
-// weight. Then solves the second chain (the left arm) so the left wrist (0x28) reaches its place on
-// the club (vLeftHandFromGrip, SKEL_SaveLeftHandGrip), turns the wrist to its rotation on the club
-// (qLeftHandFromGrip),
-// rebuilds the bones from the left collarbone (0x23) down, keeping the wrist's rotation, and the
-// club head's test point from the club's matrix, and resets the left arm's chain. Bone ids go
-// through the left-handed map.
+// between 0 and 1, blends the club bone from its pose before that toward the new one by the weight.
+// Then solves the second chain (the left arm) so the left wrist (0x28) reaches its place on the
+// club (vLeftHandFromGrip, SKEL_SaveLeftHandGrip), turns the wrist to its rotation on the club
+// (qLeftHandFromGrip), rebuilds the bones from the left collarbone (0x23) down, keeping the wrist's
+// rotation, and the club head's test point from the club's matrix, and resets the left arm's chain.
+// Bone ids go through the left-handed map.
 void SKEL_PostTransformIKSkeleton(Character* pChar) {
     f32 vGrip[4];
     f32 qGrip[4];
@@ -544,11 +542,9 @@ void SKEL_PostTransformIKSkeleton(Character* pChar) {
 }
 
 // Records where the left wrist (0x28) sits on the club (SKEL_BONE_IGDRIVER, mirrored in x for a
-// left-hander): its rotation relative to the club's into the skeleton's qLeftHandFromGrip and its position
-// into
-// vLeftHandFromGrip, where SKEL_PostTransformIKSkeleton puts it back each frame. Nothing without a skeleton
-// or
-// while the IK is off.
+// left-hander): its rotation relative to the club's into the skeleton's qLeftHandFromGrip and its
+// position into vLeftHandFromGrip, where SKEL_PostTransformIKSkeleton puts it back each frame.
+// Nothing without a skeleton or while the IK is off.
 void SKEL_SaveLeftHandGrip(Character* pChar) {
     f32 mInv[4][4];
     f32 mRel[4][4];
@@ -862,14 +858,13 @@ void SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale) {
 // Rebuilds the pose and matrix of every bone in aBits and every bone below one (a rebuilt bone adds
 // its bit to aBits, so its children follow), walking the bones in order with aCur holding the
 // current bone's bit. A bone's pose comes from its parent's and its own local rotation and
-// position, each only where the model's aRotUpdateBits (rotation) and aPosUpdateBits (position) bits allow
-// (both are set
-// again at the end); its IK rotation (pUsedRots) goes first while the IK has weight and the bone is
-// in the IK set, and bone 1 (the root) is moved by the IK's hip offset (vHipOffsetWeighted). Its
-// matrix takes the bone's scale (aBoneScales; the club's x negated for a left-hander), and its skinning
-// matrix is updated. On the way the shoulders' half joints are set (SKEL_SetHalfJoint) and redone
-// with their shoulders: at rshlddef (0x22) from qRightShoulderRest, and at lshlddef (0x35), where 0x22 is set
-// again, from qLeftShoulderRest.
+// position, each only where the model's aRotUpdateBits (rotation) and aPosUpdateBits (position)
+// bits allow (both are set again at the end); its IK rotation (pUsedRots) goes first while the IK
+// has weight and the bone is in the IK set, and bone 1 (the root) is moved by the IK's hip offset
+// (vHipOffsetWeighted). Its matrix takes the bone's scale (aBoneScales; the club's x negated for a
+// left-hander), and its skinning matrix is updated. On the way the shoulders' half joints are set
+// (SKEL_SetHalfJoint) and redone with their shoulders: at rshlddef (0x22) from qRightShoulderRest,
+// and at lshlddef (0x35), where 0x22 is set again, from qLeftShoulderRest.
 void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
     f32 mScale[4][4];
     f32 mOut[4][4];
@@ -1057,10 +1052,9 @@ void SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform) {
 }
 
 // Blends poses pA and pB into pOut by fT (0: pA, 1: pB) for nCount bones from nBone: a rotation
-// where both carry the bone's rotation (their aRotBlendBits bits), a position where both carry its position
-// (aPosBlendBits bits); pOut's aRotBits and aPosBits bits say which bones got a rotation and a position. The
-// animation
-// blender's two-child blend.
+// where both carry the bone's rotation (their aRotBlendBits bits), a position where both carry its
+// position (aPosBlendBits bits); pOut's aRotBits and aPosBits bits say which bones got a rotation
+// and a position. The animation blender's two-child blend.
 void SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose* pOut, f32 fT) {
     u32 aCur[4];
     u32 aPos[4];
@@ -1214,10 +1208,10 @@ void SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 fDelta)
     fn_8011443C(pModel, pChain, fDelta);
 }
 
-// Keeps the rest rotation of the right shoulder's half joint (rshlddef, 0x22) in pPose as qRightShoulderRest
-// and
-// qLeftShoulderRest, for SKEL_TransformBones, when the model has that bone. Both look bone 0x22 up (the left
-// one, lshlddef, is 0x35), as SKEL_TransformBones sets 0x22 from both.
+// Keeps the rest rotation of the right shoulder's half joint (rshlddef, 0x22) in pPose as
+// qRightShoulderRest and qLeftShoulderRest, for SKEL_TransformBones, when the model has that bone.
+// Both look bone 0x22 up (the left one, lshlddef, is 0x35), as SKEL_TransformBones sets 0x22 from
+// both.
 void SKEL_InitHalfJoints(CharModel* pModel, SkelPose* pPose) {
     int nFirst = CharModel_GetBoneIndex(pModel, 0x22);
     int nSecond = CharModel_GetBoneIndex(pModel, 0x22);
@@ -1256,10 +1250,9 @@ void SKEL_SetDefaultWorld2BoneMatrices(CharModel* pModel, f32 (*pMatrices)[4][4]
     pModel->pWorld2Bone = pMatrices;
 }
 
-// Updates bone nBone's skinning matrix (pSkinMatrices): its default world-to-bone matrix (pWorld2Bone)
-// through the
-// bone's matrix pMtx. Nothing for a bone past nSkinMatrices or until the skin's poses and both matrix sets
-// are handed over (Character_SetPreferedPos).
+// Updates bone nBone's skinning matrix (pSkinMatrices): its default world-to-bone matrix
+// (pWorld2Bone) through the bone's matrix pMtx. Nothing for a bone past nSkinMatrices or until the
+// skin's poses and both matrix sets are handed over (Character_SetPreferedPos).
 void SKEL_UpdateSkinningMatrix(CharModel* pModel, f32 (*pMtx)[4], int nBone) {
     if (nBone >= pModel->nSkinMatrices || pModel->pSkinPoses == NULL || pModel->pSkinMatrices == NULL
         || pModel->pWorld2Bone == NULL) {

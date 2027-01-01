@@ -53,8 +53,8 @@ TStreamData* gpMCIconObject;
 s32   gMCUnreadOperationSize;
 s32   gMCNumFoundFiles;
 
-// Before a mount, read, write, delete or format: note the operation's size (gMCUnreadOperationSize) and the
-// CARD library's transfer count so far (nXferStart).
+// Before a mount, read, write, delete or format: note the operation's size (gMCUnreadOperationSize)
+// and the CARD library's transfer count so far (nXferStart).
 void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
     gMCCards[nPort][nSlot].nXferStart = CARDGetXferredBytes(nPort);
     gMCUnreadOperationSize = nSize;
@@ -101,8 +101,8 @@ void fn_8009CC88(void) {
 }
 
 // Reset: gbMCMultitapPluggedIn 0 and gMCUnreadSlotsPerPort 1 for both ports, no I/O error noted
-// (gbMCCardIOError); then
-// mount slot 0 of each port once and unmount it again, which notes what is in it.
+// (gbMCCardIOError); then mount slot 0 of each port once and unmount it again, which notes what is in
+// it.
 void MC_Connect(void) {
     int i;
     gbMCMultitapPluggedIn[0] = 0;
@@ -368,9 +368,9 @@ void fn_8009D728(s32 nPort, s32 nResult) {
     }
 }
 
-// Mount the card (unmounting it first if it was mounted: the answer is then MC_ERR_MOUNTED), check
-// it and note what it holds: its encoding, free space and free directory entries. The flags start
-// again from present and formatted; b94 is cleared, but put back when the card is broken. A card
+// Mount the card (unmounting it first if it was mounted: the answer is then MC_ERR_MOUNTED), check it
+// and note what it holds: its encoding, free space and free directory entries. The flags start again
+// from present and formatted; bFormatIOError is cleared, but put back when the card is broken. A card
 // with an I/O error is not touched. Brings the save file images back (fn_8009F02C).
 s32 MC_MountCard(s32 nPort, s32 nSlot) {
     int nChan;
@@ -854,7 +854,7 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
     }
 }
 
-// Format the card (it must be there and mounted). An I/O error also sets b94.
+// Format the card (it must be there and mounted). An I/O error also sets bFormatIOError.
 s32 fn_8009E918(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
@@ -1165,8 +1165,8 @@ s32 MC_GetNumFreeEntries(s32 nPort, s32 nSlot, const char* pName, s32* pnFreeFil
     return 0;
 }
 
-// Open the file MC_FindFiles or MC_CreateDirectory noted last (gMCCurrentFile) and start at its beginning.
-// pName "EASB" also hands it to the EA Sports Bio's code (fn_8012CCCC). uFlags is not used.
+// Open the file MC_FindFiles or MC_CreateDirectory noted last (gMCCurrentFile) and start at its
+// beginning. pName "EASB" also hands it to the EA Sports Bio's code (fn_8012CCCC). uFlags is not used.
 s32 MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile) {
     CARDFileInfo file;
     s32 nResult;

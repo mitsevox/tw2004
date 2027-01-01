@@ -330,7 +330,7 @@ void GM_vFEMessage560_Return25(MsgArg* pArgs, MsgArg* pResult) {
 // slots (SaveProfile.aSponsor) not yet signed whose required progress
 // (GameModeDriverPGATour_GetSponsorshipProgress) the profile has reached (GM_GetGameProgress). Its
 // sponsor is drawn at random from gPgaSponsorChoices, again until no earlier signed slot has it,
-// and its start cash is paid into the profile's money (n6C). Then *pArgs[0] = 0, *pArgs[1] the
+// and its start cash is paid into the profile's money (nCurrentCash). Then *pArgs[0] = 0, *pArgs[1] the
 // sponsor, *pArgs[2] its bonus cash, *pArgs[3] its start cash, and it gives 1; 0 when there is none
 // to sign.
 void PGASponsor_SignNext(MsgArg* pArgs, MsgArg* pResult) {
@@ -493,10 +493,10 @@ void TrophyRoom_GetPlayerOfMonthStatus(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = bWon;
 }
 
-// FE message 701: a tournament pArgs[0] the current profile won: the day won into the text
-// pArgs[1], the profile's name into pArgs[2], the tournament's purse
-// (GameModeDriverPGATour_GetPurseString) into pArgs[3], the prize won (TourWin.nPrizeThousands thousands of
-// dollars, as money text) into pArgs[4] and the profile's score there into *pArgs[5].
+// FE message 701: a tournament pArgs[0] the current profile won: the day won into the text pArgs[1],
+// the profile's name into pArgs[2], the tournament's purse (GameModeDriverPGATour_GetPurseString) into
+// pArgs[3], the prize won (TourWin.nPrizeThousands thousands of dollars, as money text) into pArgs[4]
+// and the profile's score there into *pArgs[5].
 void PGATourWins_GetDetails(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEvent = pArgs[0].i;
     char* szName = ((MsgString*)pArgs[2].p)->pStr;

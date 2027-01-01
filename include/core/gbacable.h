@@ -14,11 +14,11 @@
 typedef struct GbaContext {
     u8   bLinkOpen;             // 0x00  in the GBA's: 0 before the link is opened
     u8   nChan;                 // 0x01  the port
-    u8   nEcho1;                // 0x02
+    u8   nEcho1;                // 0x02  } the GBA's values, sent back to it unchanged
     u8   bHasContext;           // 0x03  1 once a context is made; 0 in the GBA's: none yet
     u32  uStart;                // 0x04  the tick the link code started at (gGbaInitTick)
     u32  uTick;                 // 0x08  the tick the context was made at
-    s32  nEcho2;                // 0x0C
+    s32  nEcho2;                // 0x0C  }
     u8   unk10[0x20 - 0x10];
 } GbaContext;
 

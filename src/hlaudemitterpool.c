@@ -72,7 +72,7 @@ void Aud_EmiExitSession(void) {
 
 // Once a frame (Gaud_Cycle): hands every instance's queued commands (tracks on / off, controller
 // values, position) to its sound source through Emi_UpdInstance and clears them (an instance
-// with n24 1 sends its position again every frame), then ticks the tracks (Trk_Cycle) and voices
+// with nPosType 1 sends its position again every frame), then ticks the tracks (Trk_Cycle) and voices
 // (Voc_Cycle) and counts the frame (gAudFrameCount).
 void Aud_EmiCycle(void) {
     AudInstance* pInst;
@@ -272,7 +272,7 @@ void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams) {
 }
 
 // Moves instance nId to pPos (NULL: where it is), its old position into pLast (when not NULL),
-// and works out where each view in use hears it: with n28 0 in the view's camera space, else as
+// and works out where each view in use hears it: with nPosMode 0 in the view's camera space, else as
 // it is for view nView and far above (0, 10000, 0) for the other.
 void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView) {
     int i;

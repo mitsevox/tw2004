@@ -288,9 +288,9 @@ void fn_8006B250(int nPlayer) {
 }
 
 // The shot's outcome from where the ball ended (bBefore: from the look-ahead ball, and only the
-// kept copy nPredictedType, nPredictedStrength, nPredictedAnimationType is set): out of bounds or the stroke
-// limit 4, a GameBreaker 2 (a
-// scripted one only when GameEffects_ScriptedGBDidIt passes it), anything else 5.
+// kept copy nPredictedType, nPredictedStrength, nPredictedAnimationType is set): out of bounds or
+// the stroke limit 4, a GameBreaker 2 (a scripted one only when GameEffects_ScriptedGBDidIt passes
+// it), anything else 5.
 void fn_8006B2C4(int nPlayer, u8 bBefore) {
     Ball* pBall;
 

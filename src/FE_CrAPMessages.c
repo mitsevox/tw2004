@@ -21,8 +21,8 @@ void GM_vGetNumCrAPItems(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(pArgs[0].i, pArgs[1].i);
 }
 
-// Menu message 382: value pArgs[3] (the asset's a4A[n], FE_CrAP_GetPartValue) of choice pArgs[2]
-// under entry pArgs[1] of part pArgs[0]; 0 when there is no such choice.
+// Menu message 382: value pArgs[3] (the asset's aPartValues[n], FE_CrAP_GetPartValue) of choice
+// pArgs[2] under entry pArgs[1] of part pArgs[0]; 0 when there is no such choice.
 void GM_vGetCrAPItemValue(MsgArg* pArgs, MsgArg* pResult) {
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
@@ -1325,8 +1325,8 @@ void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 739: the profile slot (0..52, -1: none) choice pArgs[2] under entry pArgs[1] of part
-// pArgs[0] goes into when worn (the asset's itemSlot). No range check: a missing choice reads the record
-// before the first asset.
+// pArgs[0] goes into when worn (the asset's itemSlot). No range check: a missing choice reads the
+// record before the first asset.
 void GM_vGetCrAPItemSlot(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetAssetFromAssetIndex(FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i))->itemSlot;
 }

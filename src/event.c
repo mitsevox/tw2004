@@ -476,10 +476,10 @@ void EVENT_CollisionActor(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 42 (emotion.c: the player's emotion changed; nArg -1): nothing in the lessons (mode 11)
-// unless nArg is 1. For an emotion (PlayerEmotion.nEmotionType) of 0..4 the golfer's character gets reaction
-// 1 (fn_800957B0); for emotion 0 the crowd animates too, by PlayerEmotion.nEmotionStrength: 0.3 of it for 3
-// seconds, 0.5 for 6, 0.8 for 8, all of it for 10 (3 and above).
+// Event 42 (emotion.c: the player's emotion changed; nArg -1): nothing in the lessons (mode 11) unless
+// nArg is 1. For an emotion (PlayerEmotion.nEmotionType) of 0..4 the golfer's character gets reaction
+// 1 (fn_800957B0); for emotion 0 the crowd animates too, by PlayerEmotion.nEmotionStrength: 0.3 of it
+// for 3 seconds, 0.5 for 6, 0.8 for 8, all of it for 10 (3 and above).
 void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int nArg) {
     int nA;
     int nB;
@@ -812,9 +812,9 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
 // The landings, events 35..38 (EVENT_Collision the ground, EVENT_CollisionObject a course object,
 // EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1): camera
 // event 7 for the player's view, Gaud_BallBounce, the surface's collision effect (fn_800A3348),
-// emotion event 1; on an object that object's n1C (Ter_SetObjectHit) and Player.bHitObject set; on the
-// flagstick Player.bHitPin set and Gaud_BallHitPole; commentary situation event 27 for a tree, 16
-// for an object or a tree, 21 for the flagstick; then the game mode's landing hook
+// emotion event 1; on an object that object's nTargetPose (Ter_SetObjectHit) and Player.bHitObject
+// set; on the flagstick Player.bHitPin set and Gaud_BallHitPole; commentary situation event 27 for a
+// tree, 16 for an object or a tree, 21 for the flagstick; then the game mode's landing hook
 // (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
 // (AI_SimAbort).
 void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
@@ -848,13 +848,12 @@ void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// The next shot kind for EVENT_NextShotType, with the club remembered for it (nClubPerKind): putt
-// to pitch; drive to punch; punch to pitch; pitch to a chip aimed at the pin on or near the green
-// (the green within 1.5 yards toward the pin), otherwise flop; flop to a putt with the putter aimed
-// at the pin on or near the green, otherwise out of sand a chip aimed at the pin, in sand a drive;
-// chip to a putt on the green, otherwise a drive; anything else to a drive. Then the target is set
-// up again with its move input (distanceTargetMomentum) zeroed, fitted to the club, the power worked out,
-// front-end
+// The next shot kind for EVENT_NextShotType, with the club remembered for it (nClubPerKind): putt to
+// pitch; drive to punch; punch to pitch; pitch to a chip aimed at the pin on or near the green (the
+// green within 1.5 yards toward the pin), otherwise flop; flop to a putt with the putter aimed at the
+// pin on or near the green, otherwise out of sand a chip aimed at the pin, in sand a drive; chip to a
+// putt on the green, otherwise a drive; anything else to a drive. Then the target is set up again with
+// its move input (distanceTargetMomentum) zeroed, fitted to the club, the power worked out, front-end
 // message 7 sent and the golfer re-set for the club and shot.
 // fake match: EA reads a few fields as gPlayers[nPlayer] beside pPlayer (the asm recomputes the
 // address there), so those stay in that form.

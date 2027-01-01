@@ -9,11 +9,10 @@
 #include "platform.h"
 #include "gx.h"
 
-// An entry of a table in the UI file's second list; u0 is the entry's kind. In the colour table
-// (kind 0x10, UI_FindColorTable) p8 points at four bytes, alpha first (uiText.c).
-// UI_ResolveFileEntries resolves kind 1 to a texture (p4) and kind 2, a picture entry, to its
-// record in the picture list (p4, a UIPictureData). The polygon element (uiProcessPolygon.c) reads
-// u0 as flags: 1 a texture (p4 its data), 2 a picture (p8 its decoded LLPict, Code80090940.c).
+// An entry of a table in the UI file's second list; uFlags says what it is. In the color table (0x10,
+// UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For 1, a texture,
+// UI_ResolveFileEntries points pResource at the texture; for 2, a picture, at its record in the picture list
+// (a UIPictureData), and pColorOrPict is the picture once decoded (an LLPict, Code80090940.c).
 typedef struct UIFileEntry {
     u32  uFlags;                // 0x0
     void* pResource;            // 0x4
@@ -34,9 +33,9 @@ typedef struct UIColorTable {
     UIFileEntry* apEntries[1];  // 0x4  nCount of them
 } UIColorTable;
 
-// A pair in the UI file's first list. UI_ResLoad hands p4 to the studio as a screen's data.
+// A pair in the UI file's first list. UI_ResLoad hands pScreenData to the studio.
 typedef struct UIFilePair {
-    void* pName;                // 0x0
+    void* pName;                // 0x0    the screen's name
     void* pScreenData;          // 0x4
 } UIFilePair;
 
@@ -55,8 +54,8 @@ typedef struct UIFileTables {
 // file's start until UI_RelocateFile adds the file's address to them.
 typedef struct UIFile {
     u32  unk0;                  // 0x0
-    UIFilePairs*  pScreens;     // 0x4  its pairs
-    UIFileTables* pTables;      // 0x8  its tables
+    UIFilePairs*  pScreens;     // 0x4  the first list: the screens, by name
+    UIFileTables* pTables;      // 0x8  the second list
 } UIFile;
 
 // The picture list at FrontEnd.pPictureList ('GRPS' / 'MPCS', UI_GetPictureList): a count, then pointers to
@@ -167,14 +166,14 @@ typedef struct UIArc {
     s16  nEntry;                // 0x00  } passed to uiProcessPolygon.c's UI_LoadEntryPicture and
     s16  nTable;                // 0x02  } UI_ReleaseEntryPicture (-1: none)
     u8   unk4[4];
-    u16  nBankOffset;           // 0x08
+    u16  nBankOffset;           // 0x08  added to nEntry to pick the texture bank (gFEtmBanks)
     u16  uFlags;                // 0x0A
     u16  nSegments;             // 0x0C  message 8
     u16  nQuarterTurns;         // 0x0E  message 11: a rotation in degrees, as quarter turns 0..3
     GXColor colorA;             // 0x10  message 6 (UIArc_Draw copies it whole)
     GXColor colorB;             // 0x14  message 7
-    f32  vTexOffset[2];         // 0x18  message 5
-    f32  vInnerRadii[2];        // 0x20  message 1
+    f32  vTexOffset[2];         // 0x18  message 5: added to the texture coordinates
+    f32  vInnerRadii[2];        // 0x20  message 1: the inner edge, as fractions of vOuterRadii
     f32  vOuterRadii[2];        // 0x28  message 2
     f32  fStart;                // 0x30  message 3: degrees
     f32  fEnd;                  // 0x34  message 4: degrees
@@ -242,7 +241,7 @@ typedef struct UIColorScale {
 // multiplied into the matrix; the other fields keep running totals of what was applied.
 typedef struct UITransform {
     f32      m[4][4];           // 0x00  row 3 is the translation
-    UIColorScale colorScale;        // 0x40  copied from the element (UITransformDesc.colorScale)
+    UIColorScale colorScale;    // 0x40  copied from the element (UITransformDesc.colorScale)
     f32      vColorAdd[3];      // 0x50  the element's vColorAdd[0..2] / 511
     f32      fAlphaAdd;         // 0x5C  sum of the elements' vColorAdd[3] / 511
     f32      fAngle;            // 0x60  sum of the third rotations, radians
@@ -270,7 +269,7 @@ typedef struct UITransformDesc {
     f32      vRotate[3];        // 0x18  degrees, one per axis
     f32      vScale[3];         // 0x24
     s32      nUnread;           // 0x30  cleared by op 3
-    UIColorScale colorScale;        // 0x34
+    UIColorScale colorScale;    // 0x34  copied to UITransform.colorScale
     f32      vColorAdd[4];      // 0x44  divided by 511 when pushed
 } UITransformDesc;
 

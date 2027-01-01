@@ -337,10 +337,9 @@ u8 SW_vUpdateSwing(int nPlayer) {
 
 // Reset a player's swing to state 0 (waiting for the backswing): the sticks' rest positions centred
 // (128), character animation 5 asked for, rumble stopped, boosts cleared, the spin stick centred,
-// the turn angles and the club twist smoothing (fClubOffScale, fClubOffTargetScale) zeroed, and the boost
-// display reset.
-// Called as the golfer steps up (STATEFUNC_SwingInit, STATEFUNC_ShotSetupInit) and by the lessons
-// mode.
+// the turn angles and the club twist smoothing (fClubOffScale, fClubOffTargetScale) zeroed, and the
+// boost display reset. Called as the golfer steps up (STATEFUNC_SwingInit, STATEFUNC_ShotSetupInit)
+// and by the lessons mode.
 void SW_vInitSwing(int nPlayer) {
     gPlayers[nPlayer].swing.nState = 0;
     gPlayers[nPlayer].swing.nRestCX = gPlayers[nPlayer].swing.nRestCY = 0x80;
@@ -892,7 +891,7 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
 // the trail is blue with the stick left of centre and yellow right of it, more opaque the further
 // out; on the downswing it takes gpSwing's colours and fades to nothing over 1.0 of animation time
 // after the ball-hit mark, and the twist uses the stick x recorded at the top. Not for putts (shot
-// kind 0), nor when n1698 is set or the clip result is 2. A CPU only does this in lessons 8 and 9
+// kind 0), nor when bPosed is set or the clip result is 2. A CPU only does this in lessons 8 and 9
 // of the lessons mode (11), with the stick hard left (8) or right (9).
 void SW_vUIUpdateIK(int nPlayer) {
     Character*   pObj  = gPlayers[nPlayer].pChar;

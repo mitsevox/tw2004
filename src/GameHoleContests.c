@@ -208,7 +208,7 @@ void HoleContest_InitForHole(void) {
 // hole a first stroke onto the green records its distance from the pin in feet (3 x
 // GameAnalysis_GetCurrentDistanceToPin), holed 0; both then re-rank (HoleContest_RankResults). On
 // the hole-in-one prize hole a holed first stroke wins $100,000 (message 0x74 for an active
-// profile) and marks a contest won. A mulligan's shot (bC2F) does not count.
+// profile) and marks a contest won. A mulligan's shot (bUsedMulliganThisHole) does not count.
 void HoleContest_PlayerTookShot(int nPlayer) {
     CourseMoneyTracking money;
     s32 nIndex;

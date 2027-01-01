@@ -142,12 +142,10 @@ static inline f32 fn_80094534_Calc(f32 x, f32 y) {
     return x;
 }
 
-// Draws n particles as camera-facing quads. Each one's position runs from v0 along vTerminalVelocity with
-// time,
-// plus its own velocity's difference from vTerminalVelocity eased out by 1 / (1 + fQuarterDrag t)^4; it is
-// skipped when
-// it ends up behind the camera. Its size, colour and alpha run linearly with time within limits,
-// and it spins by fInitialAngle + fRotSpeed t turns.
+// Draws n particles as camera-facing quads. Each one's position runs from its start (vPos) along
+// vTerminalVelocity with time, plus its own velocity's difference from vTerminalVelocity eased out by
+// 1 / (1 + fQuarterDrag t)^4; it is skipped when it ends up behind the camera. Its size, colour and
+// alpha run linearly with time within limits, and it spins by fInitialAngle + fRotSpeed t turns.
 void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
                  u32 n) {
     // fake match: this declaration order (found by search) sets the float register allocation

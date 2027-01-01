@@ -110,8 +110,7 @@ void UITransform_RotateZ(UITransform* p, f32 fAngle) {
 // in degrees: about x, then y, then z) and scale (vScale) about the pivot vPivot. The level's
 // running totals add the move and the pivot (x and y) and the z rotation, and multiply the scale (x
 // and y). The level also takes the element's colorScale (as colorScale) and its vColorAdd over 511
-// (vColorAdd[0..2]; vColorAdd[3] /
-// 511 is added to fAlphaAdd).
+// (vColorAdd[0..2]; vColorAdd[3] / 511 is added to fAlphaAdd).
 void UITransform_Apply(UITransformDesc* p) {
     UITransform_Translate(&gpUITransformStack->aLevel[gpUITransformStack->nTop], p->vMove[0], p->vMove[1],
                           p->vMove[2]);

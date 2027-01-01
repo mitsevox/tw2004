@@ -80,7 +80,7 @@ void SitDev_SwapHeader(void) {
 
 // Byte-swaps the scripts' tables in place: the situations (pSituations), actions (pActions) and
 // responses (pResponses) by their layouts (gSitDevSituationSwap, gSitDevActionSwap,
-// gSitDevResponseSwap), and the pNames block. Then stores each situation's and response's b2
+// gSitDevResponseSwap), and the pNames block. Then stores each situation's and response's source
 // halfword back as its two bit-fields (the low 11 bits and the top 5).
 void SitDev_SwapTables(void) {
     void* pSrc;

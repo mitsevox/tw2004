@@ -381,8 +381,9 @@ void Ter_RenderView(void* pHoleData, int nView) {
 
 // Builds the patch lists: clears the counts and pSortedPatchList, then takes each patch of the hole
 // data that is used with the current pin position (or with any) and is not off screen, fills its
-// Ter_PatchReference (Ter_FillPatchReference) and objects (Ter_AddPatchObjects) and chains it into
-// the lists its n1C bits ask for. In object test mode the whole object tree goes in as one patch.
+// Ter_PatchReference (Ter_FillPatchReference) and objects (Ter_AddPatchObjects) and chains it into the
+// lists its uGroundFlags2 bits ask for. In object test mode the whole object tree goes in as one
+// patch.
 void Ter_BuildPatchLists(void* pHoleData) {
     Ter_PatchReference* pPatch;
     s32 nCount;
@@ -991,7 +992,7 @@ u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
 
 // Adds a draw of pModel to a draw list: fills pDraw and counts it in *pCount. A model whose flags
 // (bytes 0 and 3) ask for it is skipped in modes 6-8 (GM_IsSpeedGolfMode); one with bits 0 and 1 of byte 0
-// is otherwise drawn as its node chosen by the object's state (n18).
+// is otherwise drawn as its node chosen by the object's state (nPose).
 void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel, f32 fAlpha,
                  f32 fMipmapBias, f32 fDistanceSquared, s32 iObject, s32 eClipMethod, u8 bUseFog,
                  u8 bSetsPrimField) {
@@ -1104,8 +1105,8 @@ void Ter_SetZWrite(int n) {
 }
 
 // Draws render pass 0's fourth patch lists (pSortedPatchList[0][3]), if it has any, without z
-// writes; the lens's far clip distance (0xAC) is raised by 25 while the renderer is set up, then
-// put back. In split screen, patches with bit 0x8 of n1C are left out.
+// writes; the lens's far clip distance (fFarZ) is raised by 25 while the renderer is set up, then
+// put back. In split screen, patches with bit 0x8 of uGroundFlags2 are left out.
 // fake match: the (u32) casts on the clip index, as in Ter_DrawPatchPass.
 void Ter_DrawFarClipPatches(void) {
     u8 bFirst = 1;
@@ -1183,7 +1184,8 @@ void Ter_DrawObjects(void) {
     RenderState_Flush();
 }
 
-// Draws the post-draw terrain patches, each in every pass (bits 0..2 of n1C) it takes part in.
+// Draws the post-draw terrain patches, each in every pass (bits 0..2 of uGroundFlags2) it takes part
+// in.
 void Ter_DrawPostDrawPatches(void) {
     u8 bFirst = 1;
     int i;
@@ -1358,10 +1360,10 @@ static inline void Ter_FlagBits(u32 uFlags) {
 
 // Draws nCount objects of a draw list, switching the renderer state only when it changes from one
 // object to the next: the clip method, the mipmap bias, and the flags (0x40, fog 0x20, and 0x10 for
-// shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has
-// bit 0x1 hand their fInterpValue to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without bit
-// 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not at
-// all from the squared distance fTreeDampingDistance on). The filters are not read.
+// shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has bit
+// 0x1 hand their fInterpValue to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without
+// bit 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not
+// at all from the squared distance fTreeDampingDistance on). The filters are not read.
 void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
     f32 fWave2;
     f32 fWave3;
@@ -1552,8 +1554,8 @@ void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
     }
 }
 
-// Stops the crowd's animation and puts every object with bits 0 and 1 of aFlags[0] back: n1C to 0,
-// and f14 to f10, or with bReset f14 and n18 to 0.
+// Stops the crowd's animation and puts every object with bits 0 and 1 of aFlags[0] back: nTargetPose
+// to 0, and fPoseChangeTimer to fPoseChangeDelay, or with bReset fPoseChangeTimer and nPose to 0.
 void Ter_StopCrowdAnimation(u8 bReset) {
     int i;
 
@@ -1595,8 +1597,8 @@ f32 Ter_GetCrowdAnimationDelayedStartPercentage(void) {
     return gTerRenderer.fCrowdAnimationDelayedStartPercentage;
 }
 
-// The ball hit object nObject of patch nPatch (event.c): its state's n1C becomes 1 when bit 0x1 of
-// its word 3 is set (Ter_AnimateObjects then raises that object).
+// The ball hit object nObject of patch nPatch (event.c): its state's nTargetPose becomes 1 when bit
+// 0x1 of its word 3 is set (Ter_AnimateObjects then raises that object).
 void Ter_SetObjectHit(u16 nPatch, u16 nObject) {
     Ter_ObjectState* pState =
         &gTerRenderer.pObjectStateList[gTerRenderer.iPatchFirstObjectInstanceIndex[nPatch] + nObject];
@@ -1626,8 +1628,8 @@ TerPoseStep gTerCrowdPoseStepsFlag40[2] = {
 // countdowns, fades each object's views in (state 2) or out (state 0), and moves each object with
 // bit 0x1 of word 0: crowd members (bit 0x2) held in iCrowdPose, swaying in their pose or easing to
 // the next one through gTerCrowdPoseSteps (gTerCrowdPoseStepsFlag40 with bit 0x40 of word 3); bit
-// 0x1 of word 3 rises to 1 once n1C is 1; the trees sway by their period with noise.
-// fake match: `3 == n18` in the two pose-step tests (register order; found by the permuter).
+// 0x1 of word 3 rises to 1 once nTargetPose is 1; the trees sway by their period with noise.
+// fake match: `3 == nPose` in the two pose-step tests (register order; found by the permuter).
 void Ter_AnimateObjects(void) {
     f32 fTime;
     s32 i;
@@ -1954,11 +1956,10 @@ void Ter_HoleDataLoadCallback(TStreamData* pObject) {
 
 // The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_TeeLoadCallback and
 // Ter_PinLoadCallback fill them), readies the collision data, fills light sets 2, 0 and 1 from the
-// hole's lights and makes set 3 current, and hands the glows the course's values (pGlow, or
-// defaults). The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
-// (vShadowLightPosition) when it has one, else
-// the glows' vector; it is raised to at least its distance across the ground and made at least 2000
-// long.
+// hole's lights and makes set 3 current, and hands the glows the course's values (pGlow, or defaults).
+// The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
+// (vShadowLightPosition) when it has one, else the glows' vector; it is raised to at least its
+// distance across the ground and made at least 2000 long.
 void Ter_CourseLoadCallback(TStreamData* pObject) {
     f32 v18[4];
     f32 v8[4];
@@ -2225,11 +2226,11 @@ void Ter_RenderGrass(void) {
     Ter_DrawGrassPatchesPass3();
 }
 
-// Draws the grass list's patches of render pass nRenderPass that take part in the first pass (bit 0
-// of n1C), from the end of the list, one clip method at a time (clip mode 0 for method 0, 1 for 1
-// and 2); then alpha test back on and z writes on. Ter_RenderGrass calls it with 0.
-// fake match: the one-pass loop over the passes (as in Ter_DrawPostDrawPatches) keeps the pass bit
-// in a register for the `and.` test of bit 0.
+// Draws the grass list's patches of render pass nRenderPass that take part in the first pass (bit 0 of
+// uGroundFlags2), from the end of the list, one clip method at a time (clip mode 0 for method 0, 1 for
+// 1 and 2); then alpha test back on and z writes on. Ter_RenderGrass calls it with 0.
+// fake match: the one-pass loop over the passes (as in Ter_DrawPostDrawPatches) keeps the pass bit in
+// a register for the `and.` test of bit 0.
 void Ter_DrawGrassPatches(int nRenderPass) {
     u8 bFirst = 1;
     int i;
@@ -2272,9 +2273,9 @@ void Ter_DrawGrassPatches(int nRenderPass) {
     RenderState_Flush();
 }
 
-// Draws the grass list's patches in list 0x80 of n1C as pass 3 with z writes off, from the end of
-// the list, one clip method at a time; then alpha test and z writes back on. Ter_RenderGrass calls
-// it after Ter_DrawGrassPatches.
+// Draws the grass list's patches in list 0x80 of uGroundFlags2 as pass 3 with z writes off, from the
+// end of the list, one clip method at a time; then alpha test and z writes back on. Ter_RenderGrass
+// calls it after Ter_DrawGrassPatches.
 void Ter_DrawGrassPatchesPass3(void) {
     u8 bFirst = 1;
     int i;
@@ -2313,8 +2314,8 @@ void Ter_DrawGrassPatchesPass3(void) {
     RenderState_Flush();
 }
 
-// Builds the grass list: every patch of this frame in list 0x80 of n1C, or whose ground's drawn
-// mesh (Ter_GetGroundDrawMesh) has flag 8 in flag byte 3, and whose drawn mesh is not off screen
+// Builds the grass list: every patch of this frame in list 0x80 of uGroundFlags2, or whose ground's
+// drawn mesh (Ter_GetGroundDrawMesh) has flag 8 in flag byte 3, and whose drawn mesh is not off screen
 // (clip method 3), is copied to xpGrassPatchList with that clip method and its distance from the
 // camera less its radius (at least 0).
 void Ter_BuildGrassPatchList(void* pUnused) {
@@ -2550,7 +2551,7 @@ asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32* pOut)
     blr
 }
 
-// Sets the lens's far clip distance (fAC, which CA_fGetCameraFarZ reads). Ter_DrawFarClipPatches and
+// Sets the lens's far clip distance (fFarZ, which CA_fGetCameraFarZ reads). Ter_DrawFarClipPatches and
 // GoGreenGrid.c push it out for a draw and put it back.
 void Camera_SetLensFarClip(u8* p, f32 v) {
     *(f32*)(p + 0xAC) = v;

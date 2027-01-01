@@ -25,9 +25,8 @@ u8   GameModeSkins_GoToPlayoff(u8 bCheck);
 void GameModeSkins_EndHole(void);
 void GameModeSkins_EndGame(void);
 
-// Mode 2's setup (GM_SetModeType): this file's callbacks, bDefaultScorecard cleared, CPU players may concede,
-// no
-// mulligans, no split screen, and nothing carried over.
+// Mode 2's setup (GM_SetModeType): this file's callbacks, bDefaultScorecard cleared, CPU players
+// may concede, no mulligans, no split screen, and nothing carried over.
 void GameModeSkins_Init(void) {
     gpGame->pfnInit = GameModeSkins_Init;
     gpGame->pfnSetupNextGolfer = GameModeSkins_SetupNextGolfer;
@@ -349,10 +348,9 @@ void GameModeSkins_EndHole(void) {
 
 // Mode 2's end of game (pfnEndGame), outside a Play Now challenge unless it is a ladder event: each
 // human player with an active profile is paid their skins money (nSkinsTotal), booked in
-// money.skinsMoneyThisCourse,
-// with a message (0x6C) when it is not 0; the first such winner counts a game won for the EA Sports
-// Bio. In a ladder event, player 0 with more skins money than every other player wins it
-// (GameMode4_WinSkinsEvent).
+// money.skinsMoneyThisCourse, with a message (0x6C) when it is not 0; the first such winner counts
+// a game won for the EA Sports Bio. In a ladder event, player 0 with more skins money than every
+// other player wins it (GameMode4_WinSkinsEvent).
 void GameModeSkins_EndGame(void) {
     int i;
     int nProfile;

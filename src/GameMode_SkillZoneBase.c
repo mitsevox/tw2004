@@ -169,9 +169,9 @@ s32 GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface) {
 
 // Clears all five players' target-game state for a new hole: shots taken (nBalls), the counters
 // aSkillZoneStats, the winnings (nSkillZonePoints), the longest drive (nSkillZoneLongestDrive),
-// bullseyes (nBullseyes), nHorseLetters..lastbonuscounter, the flags timerOut and bAllTargetsHit, and each
-// target's
-// hit count (nTargetHits); each player is aimed at target 0 (SetCup). Then ClearPerShotData.
+// bullseyes (nBullseyes), nHorseLetters..lastbonuscounter, the flags timerOut and bAllTargetsHit,
+// and each target's hit count (nTargetHits); each player is aimed at target 0 (SetCup). Then
+// ClearPerShotData.
 void GameModeSkillZoneBase_ClearPerHoleData(void) {
     int i;
     int j;
@@ -228,11 +228,10 @@ s32 GameModeSkillZoneBase_CountGreensHit(int nPlayer) {
 }
 
 // Before a shot (SetupNextGolfer of modes 13 and 16): unless FirstShot says to skip it, a random
-// multiplier for the shot (shotmultiplier, which ClearPerShotData set to 1): x5 on a roll of 0..5, x3 on
-// 6..10, x2 on 11..20, the roll taken from 0..99, or from 0..19 (so a multiplier is certain) once
-// 10 shots in a row had none (lastbonuscounter, the count this keeps). A multiplier plays
-// Gaud_MultiplierBonus
-// and comment 0x3A, 0x3B or 0x3D.
+// multiplier for the shot (shotmultiplier, which ClearPerShotData set to 1): x5 on a roll of 0..5,
+// x3 on 6..10, x2 on 11..20, the roll taken from 0..99, or from 0..19 (so a multiplier is certain)
+// once 10 shots in a row had none (lastbonuscounter, the count this keeps). A multiplier plays
+// Gaud_MultiplierBonus and comment 0x3A, 0x3B or 0x3D.
 void GameModeSkillZoneBase_SetupBonusBall(int nPlayer) {
     s32 nMsg = -1;
     s32 r;

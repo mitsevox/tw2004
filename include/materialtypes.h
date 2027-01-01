@@ -58,12 +58,12 @@ typedef struct TGD_MaterialInfo {
     f32  fSkidSlopeDamping;     // 0x14  skid: 1 - this scales the slope pull
     f32  fSkidFriction;         // 0x18  skid: friction building roll spin
     f32  fBreakStrength;        // 0x1C  0.375 on surfaces a ball may stop on; roll: break strength.
-    f32  fRollingFriction;      // 0x20  roll: rolling friction
+    f32  fRollingFriction;      // 0x20  Physics_BallRolling
     f32  terminalVy;            // 0x24  bounce: how hard a landing it takes to bend the normal
                                 //       (softness)
     f32  fBaseSoftness;         // 0x28  bounce: base softness
     u32  nClass;                // 0x2C  surface class (SurfaceClass_t), not a Lie_t
-    u32  nSoundId;              // 0x30
+    u32  nSoundId;              // 0x30  the landing sound (GameAudio.c)
     u32  uFlags;                // 0x34  MATERIAL_BALL_CAN_LIE; 0x2: taking the ball out sets the
                                 //       player's bPenaltyShot; 0x10: event 0x25 on landing;
                                 //       MATERIAL_NO_SHADOW; MATERIAL_COLLIDES_AS_OBJECT

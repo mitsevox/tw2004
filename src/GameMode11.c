@@ -82,7 +82,7 @@ s32 gLessonHintSwapTimer;           // frames until the two swing hints swap (59
 s32 gLessonHighlightTimer;          // frames until the next HUD item is highlighted (389, then 83)
 s32 gLessonHighlight;               // lessons 6 and 7: which of HUD items 4..7 is lit (4 = none yet)
 u8  gLessonSavedCommentLevel;       // options aSoundLevels[4] (the commentary level), saved
-u8  gLessonSavedPuttGrid;           // options b84 (the putting grid), saved
+u8  gLessonSavedPuttGrid;           // options.bPuttingGrid, saved
 u8  gLessonSavedBoost;              // the boost option, saved
 u8  gLessonSavedSpin;               // the spin option, saved
 s32 gLessonController;              // player 0's controller, kept while the CPU demonstrates
@@ -124,14 +124,13 @@ void Lessons_AskContinue(void);
 void Lessons_HighlightHudItem(int nItem, int bOn);
 
 // Mode 11 starts (pfnInit): its callbacks; the yardage, the stroke limit, gimmes, the flyovers
-// (bDoFlyBy, bDoMidholeFlyBy), caddie tips, the re-plan button, the flight speed buttons and
-// in-flight replays off, with bDisplayScorecard, bRecordShotStats..bRecordGameStats, bAllowGameBreakers and
-// bAllowSpecialSwings; the pre-shot
-// animations always (GM_ANIMS_ON), nMaxGolfers, nMinGolfers and bAIPreshotSetup (re-plan as the swing
-// begins) set to 1; the ball's random rolls off (Physics_SetNoRandomRolls: lies and bounces
-// come out as in a simulation). The options the lessons change are saved and set: commentary level
-// 4, the putting grid off, power boost and spin on. RANDOM_GAME is seeded with 69, so the
-// lessons play the same each time.
+// (bDoFlyBy, bDoMidholeFlyBy), caddie tips, the re-plan button, the flight speed buttons and in-flight
+// replays off, with bDisplayScorecard, bRecordShotStats..bRecordGameStats, bAllowGameBreakers and
+// bAllowSpecialSwings; the pre-shot animations always (GM_ANIMS_ON), nMaxGolfers, nMinGolfers and
+// bAIPreshotSetup (re-plan as the swing begins) set to 1; the ball's random rolls off
+// (Physics_SetNoRandomRolls: lies and bounces come out as in a simulation). The options the lessons
+// change are saved and set: commentary level 4, the putting grid off, power boost and spin on.
+// RANDOM_GAME is seeded with 69, so the lessons play the same each time.
 void Lessons_Init(void) {
     gpGame->pfnInit = Lessons_Init;
     gpGame->pfnShutdown = Lessons_Shutdown;
@@ -218,7 +217,7 @@ void Lessons_StartGamePreData(void) {
     gLessonQuitChosen = 0;
 }
 
-// The mode ends (pfnShutdown): the options it changed go back (nC, wind, commentary level, putting
+// The mode ends (pfnShutdown): the options it changed go back (weather, wind, commentary level, putting
 // grid, power boost, spin) and the ball's random rolls come back on.
 void Lessons_Shutdown(void) {
     Session* pSession;

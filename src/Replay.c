@@ -108,8 +108,9 @@ void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin) {
     }
 }
 
-// Starts replaying nPlayer's saved shot: the seed, the player (keeping his ball, uFlags and fEEC,
-// and setting uFlags bit 0), the record tables, his save profile and the UI queues come back.
+// Starts replaying nPlayer's saved shot: the seed, the player (keeping his ball, uFlags and
+// timedReactionDist, and setting uFlags bit 0), the record tables, his save profile and the UI queues
+// come back.
 void REPLAY_Play(int nPlayer) {
     Ball ball;
     u32 uFlags;

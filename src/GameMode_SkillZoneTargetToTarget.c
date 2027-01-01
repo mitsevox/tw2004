@@ -41,9 +41,9 @@ s32   GameModeSkillZoneTargetToTarget_GreenType(int nPlayer, int nTarget);
 void  GameModeSkillZoneTargetToTarget_EndGame(void);
 
 // Game mode 17's setup (pfnInit, from GM_SetModeType): its hooks (its own target pickers, which
-// keep the aim on the next target), no wind, no gimmes, no mulligans, no GameBreakers (b285), bTargetCycling
-// set (the re-plan button calls PickTarget), pin set 0, the target list emptied (the hole's targets
-// fill it as they load) and the current hole 0.
+// keep the aim on the next target), no wind, no gimmes, no mulligans, no GameBreakers
+// (bAllowGameBreakers), bTargetCycling set (the re-plan button calls PickTarget), pin set 0, the
+// target list emptied (the hole's targets fill it as they load) and the current hole 0.
 void GameModeSkillZoneTargetToTarget_Init(void) {
     gpGame->pfnInit = GameModeSkillZoneTargetToTarget_Init;
     gpGame->pfnShutdown = GameModeSkillZoneTargetToTarget_Shutdown;
@@ -452,8 +452,8 @@ u8 GameModeSkillZoneTargetToTarget_HoleFinished(int nPlayer, u8 bCheck) {
 }
 
 // The points (mode 17's column, nTargetToTargetPoints) and extra balls (nBallsOrMultiplier) of the
-// gEarningsTable.aMini row for
-// surface nSurface; both 0 when there is none (the last matching of the 20 rows wins).
+// gEarningsTable.aMini row for surface nSurface; both 0 when there is none (the last matching of
+// the 20 rows wins).
 void GameModeSkillZoneTargetToTarget_GetIDScore(s32 nSurface, s32* pPoints, s32* pBalls) {
     int i;
     *pPoints = 0;

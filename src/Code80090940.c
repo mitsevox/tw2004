@@ -14,7 +14,7 @@ void UI_FreeEntryPicture(int nEntry);
 // Make the picture of entry nEntry of the UI file's picture table (the table of kind-2 entries,
 // uiProcessInterface.c UI_ResolveFileEntries notes it): bring the menus' data back from ARAM if
 // they are out (UI_RestoreMenuPictures), decode the entry's picture file (its UIPictureData record)
-// into an LLPict kept in the entry's p8. Returns the entry.
+// into an LLPict kept in the entry's pColorOrPict. Returns the entry.
 UIFileEntry* UI_DecodeEntryPicture(int nEntry) {
     UIFileEntry* pEntry;
     UIPictureData* pData;

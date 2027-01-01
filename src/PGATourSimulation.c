@@ -334,15 +334,15 @@ void GM_PgaTourSim_SimTournamentWinner(int nPlayer) {
 }
 
 // The player's awards after a tournament. bUser: the player played it; bFirst: entrant 0 was placed
-// first. A major placed first adds to the profile's nMajorWins; the win streak goes up with a win
-// and back to 0 when the player plays and does not win. Leading every pro's career winnings, being
-// in the top 5 or in the top 25 wins the a200 career-money awards (all three, the last two, the
+// first. A major placed first adds to the profile's nMajorWins; the win streak goes up with a win and
+// back to 0 when the player plays and does not win. Leading every pro's career winnings, being in the
+// top 5 or in the top 25 wins the career-money awards (aMoneyListAward: all three, the last two, the
 // last one), the highest one's movie playing the first time it is won. After the season's last
-// tournament: aTourAward[12] two or more wins in the first season, [13] leading the Player of the
-// Year points, [14] leading the season's winnings, [15] leading the scoring average with 15
-// tournaments or more. When a month ends (the next tournament ends in another month, or the season
-// is over), no pro ahead of the player's winnings for the month (nMonthWinnings) wins that month's
-// award aTourAward[month - 1], and every golfer's month winnings start again.
+// tournament: aTourAward[12] two or more wins in the first season, [13] leading the Player of the Year
+// points, [14] leading the season's winnings, [15] leading the scoring average with 15 tournaments or
+// more. When a month ends (the next tournament ends in another month, or the season is over), no pro
+// ahead of the player's winnings for the month (nMonthWinnings) wins that month's award
+// aTourAward[month - 1], and every golfer's month winnings start again.
 void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bFirst) {
     int i;
     s32 nAhead;
@@ -518,8 +518,8 @@ s32 IntCompareIncreasing(const void* pA, const void* pB) {
     return *(const s32*)pA - *(const s32*)pB;
 }
 
-// A sort comparison for entrant ids (GM_PgaTourSim_DetermineTargetScores): by their pro's
-// historical score rank (PgaPro f50), lowest first; the player's golfer counts as 10000, last. It
+// A sort comparison for entrant ids (GM_PgaTourSim_DetermineTargetScores): by their pro's historical
+// score rank (PgaPro.fHistoricalRank), lowest first; the player's golfer counts as 10000, last. It
 // reads profile 0's field.
 s32 HistoricalScoreRankCompareIncreasing(const void* pA, const void* pB) {
     s32 nEntrantB = *(const s32*)pB;
@@ -944,9 +944,9 @@ s32 FindFirstCutEntrantIndex(int nPlayer) {
     return nRow;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 0.0
-// right after the int-to-float constant, before GM_PgaTourSim_SimEntrantScoresOnHole's 0.25; its body is unknown, this
-// one only reproduces the order.
+// fake match: stands in for a function the original linker stripped. The file's pool has 0.0 right
+// after the int-to-float constant, before GM_PgaTourSim_SimEntrantScoresOnHole's 0.25; its body is
+// unknown, this one only reproduces the order.
 static f32 PGATourSimulation_StrippedFn(f32 x) {
     if (x > 0.0f) return x;
     return 0.0f;

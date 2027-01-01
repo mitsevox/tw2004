@@ -296,8 +296,8 @@ u8 FE_CrAP_IsCustomAnimationSelected(SaveProfile* pProfile, int nKind, char* pNa
     return 0;
 }
 
-// Signs sponsor n (a Create-A-Player asset's n2C) into gStartingSponsor, the sponsorship a new profile
-// starts with; the profile setup (PasswordManager.c) copies it into the profile's first slot.
+// Signs sponsor n (a Create-A-Player asset's sponsorID) into gStartingSponsor, the sponsorship a new
+// profile starts with; the profile setup (PasswordManager.c) copies it into the profile's first slot.
 // Called by PGASponsor_PickStartingSponsor.
 void FE_SetStartingSponsor(s16 n) {
     gStartingSponsor.bSigned = 1;
@@ -330,9 +330,9 @@ int UserInfo_GetPar5EagleStat(SaveProfile* pProfile, int nKind, int i) {
     return -1;
 }
 
-// Sets par-5 eagle record i of the profile to nValue: kind 0 the eagled flag (stored as a byte),
-// kind 1 the eagle's date; another kind is ignored. Records 0..70 go to bPar5Eagled/nPar5EagleDate, 71..74 to
-// bPar5EagledExtra/nPar5EagleDateExtra.
+// Sets par-5 eagle record i of the profile to nValue: kind 0 the eagled flag (stored as a byte), kind
+// 1 the eagle's date; another kind is ignored. Records 0..70 go to bPar5Eagled/nPar5EagleDate, 71..74
+// to bPar5EagledExtra/nPar5EagleDateExtra.
 void UserInfo_SetPar5EagleStat(SaveProfile* pProfile, int nKind, int i, int nValue) {
     u8 bFirst = i < 71;
 

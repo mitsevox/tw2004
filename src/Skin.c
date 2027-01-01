@@ -153,11 +153,12 @@ static f32 Skin_StrippedFn(f32 x) {
     return (x < 0.0f) ? -x : x;
 }
 
-// Draws the character's skin and its club's. uFlags bit 2: only their "shadow" parts, with shader
-// type 10's parameters set to 128 grey (shadow.c). Otherwise every other part, lit: bit 4 picks
-// light set 3; without it light set 0 with the character's lighting entry for this course
-// (Character.pCourseLights, SKN_GetLightCourse) and LF_vSetDynamicLightModifiers. The lights' brightness is
-// 0.5 plus half the ground's light under the character (Ter_GetAmbientLight). Clip mode 1 either way.
+// Draws the character's skin and its club's. uFlags bit 2: only their "shadow" parts, with shader type
+// 10's parameters set to 128 grey (shadow.c). Otherwise every other part, lit: bit 4 picks light set
+// 3; without it light set 0 with the character's lighting entry for this course
+// (Character.pCourseLights, SKN_GetLightCourse) and LF_vSetDynamicLightModifiers. The lights'
+// brightness is 0.5 plus half the ground's light under the character (Ter_GetAmbientLight). Clip mode
+// 1 either way.
 void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     static f32 aShadowParams[4] = { 128.0f, 128.0f, 128.0f, 128.0f };
     f32 vPos[3];
@@ -235,8 +236,8 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     LI_ResetLights();
 }
 
-// The course whose lighting entry (Character.pCourseLights) SKN_DrawCharacter lights a character with: the
-// current course, except on course 7 (the target games), where the hole (from 0) picks: 0 itself,
+// The course whose lighting entry (Character.pCourseLights) SKN_DrawCharacter lights a character with:
+// the current course, except on course 7 (the target games), where the hole (from 0) picks: 0 itself,
 // 1-7 courses 22, 23, 13, 9, 16, 20 and 8, 15-17 course 24, any other 13.
 int SKN_GetLightCourse(void) {
     int nCourse;
@@ -272,7 +273,7 @@ int SKN_GetLightCourse(void) {
 }
 
 // Poses the character's skin for this frame: blends its changed morph targets (single view or game
-// type 3 only), builds its matrices from the model's and points its drawn meshes at them (override
+// type 3 only), builds its matrices from the model's and points its drawn channels at them (override
 // table nView); then the same for its current club's skin, from the club bone (SKEL_BONE_IGDRIVER) on. Sets
 // bPosed to 1 (posed), except for player 1000. n: every caller passes 0; unused.
 void SKN_PoseCharacter(Character* pChar, int n) {
@@ -442,13 +443,14 @@ void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n) {
     pObj->pHooks->pfnFill(pObj, pData, n);
 }
 
-// Loads the group's lights (fn_8006E7A4): the directional light becomes the ambient colour, the
-// point lights fill the point slots.
+// Loads the group's lights (fn_8006E7A4): the ambient light becomes the ambient color, the
+// directional lights fill the directional slots.
 void LI_LoadLightGroup(LightGroup* pGroup) {
     fn_8006E7A4(pGroup);
 }
 
-// Copies the character's position (its root bone's, Bone.vLocalPos) to pOut; nothing without a character.
+// Copies the character's position (its root bone's, Bone.vLocalPos) to pOut; nothing without a
+// character.
 void SKN_GetCharPosition(Character* pChar, f32* pOut) {
     if (pChar != NULL) {
         LLMath_CopyVec(pChar->pModel->pBones[0].vLocalPos, pOut);
@@ -485,7 +487,7 @@ void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fW
     }
 }
 
-// Byte-swaps nEntries SkinMatrixList entries (the meshes the model draws), in place.
+// Byte-swaps nEntries SkinMatrixList entries (the channels the model draws), in place.
 void SKN_SwapMeshEntries(SkinMatrixList* pEntries, s32 nEntries) {
     SwapField aFormat[5] = { { 4, 4 }, { 4, 4 }, { 2, 2 }, { 2, 2 }, { 4, 2 } };
     void* pSrc;
@@ -500,9 +502,8 @@ void SKN_SwapMeshEntries(SkinMatrixList* pEntries, s32 nEntries) {
     }
 }
 
-// Byte-swaps each of nEntries SkinMatrixList entries' pMatrixIndexes array (n8 words), in place;
-// pMatrixIndexes must already
-// be a pointer.
+// Byte-swaps each of nEntries SkinMatrixList entries' pMatrixIndexes array (nMatrices words), in
+// place; pMatrixIndexes must already be a pointer.
 void SKN_SwapMeshEntryLists(SkinMatrixList* pEntries, s32 nEntries) {
     u8* pData;
     u8* pSrc;
@@ -551,7 +552,7 @@ void SKN_BeginFrame(void) {
 }
 
 // Makes a model copied from its file usable, once (bit 31 of uFlags marks it done): its offsets become
-// pointers, its mesh entries and matrix blends are byte-swapped. A model that is not version 4
+// pointers, its matrix lists and matrix blends are byte-swapped. A model that is not version 4
 // (nVersion) is cleared to an empty version 4 one instead.
 void SKN_FixupModel(SkinModel* pModel) {
     int i;
@@ -601,12 +602,12 @@ void SKN_FixupModel(SkinModel* pModel) {
     pModel->uFlags = pModel->uFlags | 0x80000000;
 }
 
-// Builds the skin's matrices (p108C) for this frame; nothing without its render data
-// (SKIN_HAS_RENDER_DATA). The first SkinModel.nBones, one per bone, are the character model's
-// skinning matrices (pSkinMatrices), from nFirst on, each taken nSkip further along there (not copied when
-// p108C is pSkinMatrices). Each later one whose bit is set in aMtxBits (SkinPart_UpdateMarks: those the
-// chosen meshes use) is a weighted sum of up to three others (SkinModel.pMatrixBlends). nView: both callers
-// pass the character's nView; unused.
+// Builds the skin's matrices (pSkinMtx) for this frame; nothing without its render data
+// (SKIN_HAS_RENDER_DATA). The first SkinModel.nBones, one per bone, are the character model's skinning
+// matrices (pSkinMatrices), from nFirst on, each taken nSkip further along there (not copied when
+// pSkinMtx is pSkinMatrices). Each later one whose bit is set in aMtxBits (SkinPart_UpdateMarks: those
+// the chosen channels use) is a weighted sum of up to three others (SkinModel.pMatrixBlends). nView:
+// both callers pass the character's nView; unused.
 void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst, int nView) {
     int j;
     SkinMatrixBlend* pEntry;
@@ -648,9 +649,9 @@ void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst
     }
 }
 
-// Points the override (in table n, Skin.apOverride[n]) of each mesh the skin draws (bit set in
-// aMatrixListBits; the mesh is SkinMatrixList.nChannel) at the skin's matrices, pSkinMtx; nothing without the
-// table or render data.
+// Points the override (in table n, Skin.apOverride[n]) of each channel the skin draws (bit set in
+// aMatrixListBits; the channel is SkinMatrixList.nChannel) at the skin's matrices, pSkinMtx; nothing
+// without the table or render data.
 void SKN_SetMeshMatrices(Skin* pSkin, int n) {
     int i;
     s32 nEntries;
@@ -696,15 +697,15 @@ void SKN_SwapDescHeader(SkinDesc* pDesc) {
     ByteSwap_Records(&pSrc, &pDst, aFormat, 48, 1);
 }
 
-// fake match: EA takes the mesh through an inline; &pDesc->pChannels[j] in place allocates pMesh r19, not r18
+// fake match: the channel is taken through an inline; &pDesc->pChannels[j] in place gives pMesh r19
 static inline SkinChannel* fn_800368FC_Read(SkinDesc* pDesc, int j) {
     return &pDesc->pChannels[j];
 }
 
-// Byte-swaps a skin description's arrays (its header is SKN_SwapDescHeader's), in place, and turns
-// the offsets of its pPassLists entries' data and its meshes' bit data into pointers. Version 8
-// descriptions with n04 0 have the old pMaterialEntries layout (SkinOldMaterialEntry) and are converted to
-// the new one (n04 becomes 1).
+// Byte-swaps a skin description's arrays (its header is SKN_SwapDescHeader's), in place, and turns the
+// offsets of its pPassLists entries' data and its channels' data into pointers. Version 8 descriptions
+// with nMinorVersion 0 have the old pMaterialEntries layout (SkinOldMaterialEntry) and are converted
+// to the new one (nMinorVersion becomes 1).
 void SKN_SwapDesc(SkinDesc* pDesc) {
     SwapField aDesc14[10] = { { 8, -8 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 2, 2 }, { 2, 2 }, { 4, 4 },
                               { 4, 4 }, { 8, 4 }, { 8, 4 } };
@@ -730,13 +731,14 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
     int i;
     int j;
     u8* p;
-    void* pSrc;                 // port: BYTESWAP_SWAPDATA takes it as a u8** too (one stack slot in EA's code)
+    void* pSrc;
     void* pDst;
     s32 n;
 
     if (pDesc->nVersion > 8 || (pDesc->nVersion == 8 && pDesc->nMinorVersion == 1)) {
         // fake match: this walk alone uses p and j, every other one pData and i. With pData and i here
-        // its registers swap; the mesh-bits loop needs a counter set before it (i) for EA's `mr` start
+        // its registers swap; the channel-data loop needs a counter set before it (i) for EA's `mr`
+        // start
         p = (u8*)pDesc->pMaterialEntries;
         for (j = 0; j < pDesc->nMaterials; j++) {
             pSrc = pDst = p;
@@ -806,7 +808,7 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
         }
     }
 
-    // Each mesh's bit data: its layout depends on the mesh's flags.
+    // Each channel's data: its layout depends on the channel's flags.
     for (i = 0; i < pDesc->nChannels; i++) {
         if (pDesc->pChannels[i].pData != NULL) {
             pDesc->pChannels[i].pData = (SkinVertPos*)((u8*)pDesc + (uptr)pDesc->pChannels[i].pData);
@@ -968,11 +970,10 @@ void SKN_SwapBonePoses(BonePose* pBones, s32 nBones) {
 }
 
 // Gives a skin what posing and drawing it needs (SKIN_HAS_RENDER_DATA marks a skin that has it); 0
-// when it already had it, else 1: its matrices (p108C, SkinModel.nMatrices of them) and the aMtxBits and
-// aMatrixListBits
-// bit arrays, cleared; with a description, its morph memory (a1098[0]) and mesh override table
-// (a10A0[0]), and uFlags bit 1 (choices changed). Every morph target is marked changed. b: also
-// calls SkinPart_InitSkin (empty in this build).
+// when it already had it, else 1: its matrices (pSkinMtx, SkinModel.nMatrices of them) and the aMtxBits
+// and aMatrixListBits bit arrays, cleared; with a description, its morph memory (apMemBlock[0]) and channel
+// override table (apOverride[0]), and uFlags bit 1 (choices changed). Every morph target is marked changed.
+// b: also calls SkinPart_InitSkin (empty in this build).
 s32 SKN_AllocRenderData(Skin* pSkin, u8 b) {
     SkinModel* pModel;
     SkinDesc* pDesc;
@@ -1009,8 +1010,8 @@ s32 SKN_AllocRenderData(Skin* pSkin, u8 b) {
     return 1;
 }
 
-// Frees what SKN_AllocRenderData gave the skin, after waiting for the GPU to finish drawing; 0 when
-// it had none, else 1. With a description, also pUnusedMemBlock and the description's own mesh bit data
+// Frees what SKN_AllocRenderData gave the skin, after waiting for the GPU to finish drawing; 0 when it
+// had none, else 1. With a description, also pUnusedMemBlock and the channel data the description owns
 // (SKN_FreeDescMeshBits).
 s32 SKN_FreeRenderData(Skin* pSkin) {
     SkinModel* pModel;

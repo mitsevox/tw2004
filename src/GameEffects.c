@@ -41,9 +41,9 @@ GameEffects gGameEffects;   // the effects state (game.h; GameManager, GoGolfCam
         EVENT_Trigger((nWho), 0x3D, 0, -1);                                                           \
     }
 
-// Once, as the game starts (GO_vInitIG): double time (b10), half time (b11), super slow motion and
-// the timed double speed (b9) off, the half-time frame count nSlowFrames cleared, no GameBreaker, not
-// paused, no rumble or heartbeats, and f54 (a menu command sets it, GameUICommands.c) back to 1.
+// Once, as the game starts (GO_vInitIG): double time, half time, super slow motion and the timed
+// double speed off, the half-time frame count nSlowFrames cleared, no GameBreaker, not paused, no
+// rumble or heartbeats, and fUITimeFactor (a menu command sets it, GameUICommands.c) back to 1.
 void GameEffects_InitGameEffectSettings(void) {
     gGameEffects.bDoubleTime = 0;
     gGameEffects.bHalfTime = 0;
@@ -100,12 +100,12 @@ GameEffects* GameEffects_ResetGameEffectTimeSettings(void) {
 }
 
 // The game's time step for a frame that took fFrameTime seconds (the main loop asks once a frame,
-// fn_8006D8E8). FRAME_TIME when the fixed step is on or a single step is pending (the request is
-// used up), 0 while the golfer state is frozen, and 0 outright when GolfCamera_bIs3ScreenFreezeOn
-// says so. Otherwise the frame is rounded to whole 60 Hz ticks (0 to 3; a longer frame counts as
-// 1), then scaled: to 3/4 while the golf cameras' bComicCam is set (GolfCamera_bIs3ScreenCamOn) and the
-// golfer has not passed animation tag 2 (ComicCam_HasBallBeenHit); else doubled while the timed
-// double speed runs (b9, until fC counts down below 0); else doubled with double time and halved
+// fn_8006D8E8). FRAME_TIME when the fixed step is on or a single step is pending (the request is used
+// up), 0 while the golfer state is frozen, and 0 outright when GolfCamera_bIs3ScreenFreezeOn says so.
+// Otherwise the frame is rounded to whole 60 Hz ticks (0 to 3; a longer frame counts as 1), then
+// scaled: to 3/4 while the golf cameras' bComicCam is set (GolfCamera_bIs3ScreenCamOn) and the golfer
+// has not passed animation tag 2 (ComicCam_HasBallBeenHit); else doubled while the timed double speed
+// runs (bSpeedyTime, until fSpeedyTime counts down below 0); else doubled with double time and halved
 // with half time (counting nSlowFrames). Super slow motion then multiplies it by fSlowMo.
 f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
     f32 fTicks = 1.0f;
@@ -163,9 +163,9 @@ f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
 
 // How many physics steps the ball takes this frame: 1 in game type 3 or while the camera's script
 // matrix mode is on, 0 when the frame time is 0, 1 outside the ball's flight (golfer state not
-// GS_SIMULATE). With half time on and a frame shorter than FRAME_TIME, 1 only on every n2C-th frame
-// (GameEffects_StartOfSlowMoFrame), else 0. Otherwise one step per FRAME_TIME of frame time,
-// rounded, at least 1 (twice that, at least 2, in mode 26).
+// GS_SIMULATE). With half time on and a frame shorter than FRAME_TIME, 1 only on every
+// nSlowFrameInterval-th frame (GameEffects_StartOfSlowMoFrame), else 0. Otherwise one step per
+// FRAME_TIME of frame time, rounded, at least 1 (twice that, at least 2, in mode 26).
 int GameEffects_BallUpdatesThisFrame(int nPlayer) {
     if (gSession.nGameType == GAMESTATE_FE_RUN || GolfCamera_IsScriptMatrixModeOn()) {
         return 1;
@@ -280,8 +280,8 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
 // and double time off, and the player's view gets a CAMSTATE_GAMEBREAKER_HIT camera sequence
 // (DynamicCam_ChooseSequence, from the lie the ball is hit from) for the shot's full distance
 // (AI_MaxDistance times the lie's power times the swing's power). bBallHit is set, which starts the
-// letterbox (GameEffects_RenderScriptedGB), and fPreHitTime is held to 0.8 at most. On course 7 there is no
-// camera, only bBallHit.
+// letterbox (GameEffects_RenderScriptedGB), and fPreHitTime is held to 0.8 at most. On course 7 there
+// is no camera, only bBallHit.
 void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
     int nLie;
     f32 fDist;

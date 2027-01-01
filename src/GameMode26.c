@@ -52,11 +52,12 @@ void GameMode26_PreSwing(void);
 u8   GameMode26_GetWinner(s32* pnWinner);
 
 // Game mode 26's setup (GM_SetModeType): its callbacks; no gimmes, mulligans, stroke limit,
-// GameBreakers (b285), flight speed buttons or in-flight replays (bAllowSpeedSlowButtons, bAllowReplays),
-// yardage or bumped obstructions; two players (Session_SetNumPlayers), split screen as chosen (gSplitScreen;
-// GM_SetSplitScreenForMode turns it on for this mode). No longest drive yet, the 120-frame winner
-// countdown and the intro comment reset, and the per-player score sounds (400 / 800 / 1200)
-// cleared. The winner is not reset here (GameMode26_StartEvent, GameMode26_RestartHole).
+// GameBreakers (bAllowGameBreakers), flight speed buttons or in-flight replays
+// (bAllowSpeedSlowButtons, bAllowReplays), yardage or bumped obstructions; two players
+// (Session_SetNumPlayers), split screen as chosen (gSplitScreen; GM_SetSplitScreenForMode turns it
+// on for this mode). No longest drive yet, the 120-frame winner countdown and the intro comment
+// reset, and the per-player score sounds (400 / 800 / 1200) cleared. The winner is not reset here
+// (GameMode26_StartEvent, GameMode26_RestartHole).
 void GameMode26_Init(void) {
     s32 i;
 

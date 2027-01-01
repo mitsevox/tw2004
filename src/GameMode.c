@@ -63,10 +63,9 @@ u8 GM_IsPuttForLead(int nPlayer) {
     return gpGame->pfnIsPuttForLead(nPlayer);
 }
 
-// Whether the ball moves on this frame of the half-time slow motion: yes on every nSlowFrameInterval-th frame
-// of
-// it (the count nSlowFrames), and on every frame when nSlowFrameInterval is 0.
-// GameEffects_BallUpdatesThisFrame asks it.
+// Whether the ball moves on this frame of the half-time slow motion: yes on every
+// nSlowFrameInterval-th frame of it (the count nSlowFrames), and on every frame when
+// nSlowFrameInterval is 0. GameEffects_BallUpdatesThisFrame asks it.
 u8 GameEffects_StartOfSlowMoFrame(void) {
     if (gGameEffects.nSlowFrameInterval == 0) {
         return 1;
@@ -158,11 +157,10 @@ int GM_GotoNextSelectedHole(void) {
 
 // A new hole: views 2 and 3 off, the balls to the tee, new wind, the mode's hole-start hook
 // (pfnLoadHole), effects and HUD reset, the hole contests cleared, the flyover when the mode has
-// one (bDoFlyBy), each player's flags that GM_RecordBonusShotStats carries from shot to shot cleared,
-// the player up set to the mode's first (GetHonors), event 0 (player 0xFF); then for all five
-// players the button hold counters (nFlybyButtonCounter, nAltCameraCounter) and the shot-limit and
-// mulligan-this-hole flags
-// (bShotLimitExceeded, bUsedMulliganThisHole) cleared.
+// one (bDoFlyBy), each player's flags that GM_RecordBonusShotStats carries from shot to shot
+// cleared, the player up set to the mode's first (GetHonors), event 0 (player 0xFF); then for all
+// five players the button hold counters (nFlybyButtonCounter, nAltCameraCounter) and the shot-limit
+// and mulligan-this-hole flags (bShotLimitExceeded, bUsedMulliganThisHole) cleared.
 void GM_InitForHole(void) {
     int i;
     ViewController_TurnOnViewController(2, 0);
@@ -251,14 +249,14 @@ void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
     GM_HoleFinished_GameNotFinished(nPlayer);
 }
 
-// The game is over: event 5, the game marked finished (bUnreadGameFinished), the won flag cleared before the
-// mode's EndGame decides it, and a win counted in EASBio outside the demo (gSession.bDemo). With
-// bPayRoundGoals every player gets the end-of-round payout (GM_Earnings_PayRoundGoals, bRoundOver 1). Outside
-// the demo and while the round is not already ending (gSession.bEndLoop), the end-of-game scorecard
-// is shown when the mode has scorecards (bDisplayScorecard; bHuman 1 unless bDefaultScorecard is set outside
-// a GameMode5
-// challenge), the golfer waits and the view goes to camera mode 17; otherwise gSession.bEndLoop is
-// set, which ends the round.
+// The game is over: event 5, the game marked finished (bUnreadGameFinished), the won flag cleared
+// before the mode's EndGame decides it, and a win counted in EASBio outside the demo
+// (gSession.bDemo). With bPayRoundGoals every player gets the end-of-round payout
+// (GM_Earnings_PayRoundGoals, bRoundOver 1). Outside the demo and while the round is not already
+// ending (gSession.bEndLoop), the end-of-game scorecard is shown when the mode has scorecards
+// (bDisplayScorecard; bHuman 1 unless bDefaultScorecard is set outside a GameMode5 challenge), the
+// golfer waits and the view goes to camera mode 17; otherwise gSession.bEndLoop is set, which ends
+// the round.
 void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
     int i;
     int nView;
@@ -659,7 +657,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
 // 0.1 with the ground more than 0.2 below the ball. With session flags 0x4000 and 0x8000 both set:
 // only when holed, from surface 16, or for outcomes 1 and 2. Then: with bPlanReady only for outcome
 // 2; always when GameEffects_IsGameBreakerOn says so or animation 9 is playing; with a scripted
-// reaction (uFlags bit 0) when the character has one (p1790). Otherwise by the outcome
+// reaction (uFlags bit 0) when the character has one (pReactionClip). Otherwise by the outcome
 // (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after other shots 35%,
 // always, always, 70%, 90%, else 50%.
 int GM_ShowPostShotAnimation(int nPlayer) {
@@ -791,9 +789,8 @@ void GM_FlyByMode_Init(void) {
 
 // Every frame of a round (game type 6): the mode's pfnUpdate; then queued UI messages are shown
 // when one is waiting or the pause menu is open with flag GUI_IsEndGameUiShowing set, else, when
-// the mode says so (bAutoSetupNextGolfer) and no scorecard is up, the next golfer is set up once everyone
-// waits
-// (GM_SetupGolfer_IfAllWaiting). The frame count is kept in nLastUpdateFrame.
+// the mode says so (bAutoSetupNextGolfer) and no scorecard is up, the next golfer is set up once
+// everyone waits (GM_SetupGolfer_IfAllWaiting). The frame count is kept in nLastUpdateFrame.
 void GM_Update(void) {
     if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
         gpGame->pfnUpdate();
@@ -839,11 +836,10 @@ f32 GM_GetGolferDistanceToPin(int nPlayer) {
     return GameAnalysis_GetCurrentDistanceToPin(nPlayer);
 }
 
-// A ball that must be dropped (hitWaterThisShot), or one in bounds (Ter_PointInOOBNetwork) after a shot with
-// no
-// penalty, is dropped at a legal point nearby when there is one. Otherwise (out of bounds, or after
-// a penalty) it goes back where it was before the shot (vPreShot) and, when vTeePos matches vBall in x
-// and z, is set up there again (Physics_InitBall).
+// A ball that must be dropped (hitWaterThisShot), or one in bounds (Ter_PointInOOBNetwork) after a
+// shot with no penalty, is dropped at a legal point nearby when there is one. Otherwise (out of
+// bounds, or after a penalty) it goes back where it was before the shot (vPreShot) and, when
+// vTeePos matches vBall in x and z, is set up there again (Physics_InitBall).
 void GM_ReplaceOOBBall(int nPlayer) {
     f32   v[4];
     f32*  pPre;
@@ -949,11 +945,10 @@ void GM_MovePlayerToBall(int nPlayer) {
 
 // A human's buttons while setting up a shot. Outside the green morph: buttons 9, 10 and 30 fire
 // events 0xD-0xF and show the HUD (in modes 22 and 26 they end the check); then the zoom camera,
-// the elevator camera (modes without bTargetCycling) or, with bTargetCycling, the re-plan button 47 when the
-// mode
-// allows it (pfnPickTarget: a fresh default target and shot), the next alternate swing camera, or
-// the mid-hole flyover (unless cameras are skipped). Held buttons 11-14 fire events 0x12-0x15; any
-// of that, or the target's momentum moving, updates the golfer's emotion.
+// the elevator camera (modes without bTargetCycling) or, with bTargetCycling, the re-plan button 47
+// when the mode allows it (pfnPickTarget: a fresh default target and shot), the next alternate
+// swing camera, or the mid-hole flyover (unless cameras are skipped). Held buttons 11-14 fire
+// events 0x12-0x15; any of that, or the target's momentum moving, updates the golfer's emotion.
 void GM_CheckForShotChanges(int nPlayer) {
     u8 bChanged = 0;
     if (Player_IsCPU(nPlayer)) {
@@ -1293,9 +1288,8 @@ u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
 }
 
 // Whether button 8 has been held for the zoom camera: a press starts the player's count
-// (nFlybyButtonCounter),
-// each frame it stays held adds the frames that passed (FRAME_RATE a second, rounded), and at 6 the
-// count resets and the answer is yes.
+// (nFlybyButtonCounter), each frame it stays held adds the frames that passed (FRAME_RATE a second,
+// rounded), and at 6 the count resets and the answer is yes.
 u8 GM_bIsZoomButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(8, 0))
         && gpGame->nFlybyButtonCounter[nPlayer] == 0) {
@@ -1314,10 +1308,9 @@ u8 GM_bIsZoomButtonPressed(int nPlayer) {
     return 0;
 }
 
-// Whether button 47 was tapped: released after 2 to 19 frames of holding (the count nAltCameraCounter is kept
-// by
-// GM_bIsElevatorCamButtonPressed), which switches to the next alternate swing camera. A tap resets
-// the count.
+// Whether button 47 was tapped: released after 2 to 19 frames of holding (the count
+// nAltCameraCounter is kept by GM_bIsElevatorCamButtonPressed), which switches to the next
+// alternate swing camera. A tap resets the count.
 u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 0)) ||
         (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 1))) {
@@ -1358,11 +1351,10 @@ u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
 #define RECORD_AT_LEAST(a, b) ((a) >= (b) && (a) >= (b) && (a) >= (b))
 
 // How many all-time records the profile's golfer holds, matched by name: in the first table
-// (gSession.aAllTimeRecords, 8 records of 5 places) a place with the record's own value; in the other two
-// (aSkillZoneRecords, 3 blocks of 3 records; aLongDriveRecords, 5 blocks of 2 records; 5 places each) a place
-// whose value is
-// at least the record of any of the first three blocks. Each record counts once.
-// GM_GetBonusProgress gives half a point for each.
+// (gSession.aAllTimeRecords, 8 records of 5 places) a place with the record's own value; in the
+// other two (aSkillZoneRecords, 3 blocks of 3 records; aLongDriveRecords, 5 blocks of 2 records; 5
+// places each) a place whose value is at least the record of any of the first three blocks. Each
+// record counts once. GM_GetBonusProgress gives half a point for each.
 int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     int n = 0;
     int j, i, k, b;
@@ -1491,9 +1483,8 @@ f32 GM_GetBonusProgress(SaveProfile* pProfile) {
     return f;
 }
 
-// Sets whether GM_Pick_PlayOffHole has to build the playoff hole list (gpGame->bNeedToBuildPlayoffHoleList):
-// 1 at the
-// start of a game, 0 once the list is built.
+// Sets whether GM_Pick_PlayOffHole has to build the playoff hole list
+// (gpGame->bNeedToBuildPlayoffHoleList): 1 at the start of a game, 0 once the list is built.
 void GM_SetNeedToBuildPlayoffHoleList(u8 v) {
     gpGame->bNeedToBuildPlayoffHoleList = v;
 }

@@ -227,8 +227,8 @@ void GUI_MuteForScoreCard(void) {
     Gaud_OnScoreCard(1, 0);
 }
 
-// Set by the UI (menu command 208, b 0 or 1) and cleared by GUI_Init; nothing reads
-// the flag (gbUnreadUIFlag).
+// Set by the UI (menu command 208, b 0 or 1) and cleared by GUI_Init; nothing reads the flag
+// (gbUnreadUIFlag).
 void GUI_SetUnreadFlag(u8 b) {
     gbUnreadUIFlag = b;
 }

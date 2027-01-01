@@ -17,16 +17,15 @@
 typedef struct GoLight {
     struct GoLight* pNext;      // 0x00  } a ring: the pool's free or used lights
     struct GoLight* pPrev;      // 0x04  }
-    s32  nType;                 // 0x08  1: directional (no position), 2: a point light; 0 when
-                                //       just taken from the pool
+    s32  nType;                 // 0x08  1: ambient, 2: directional; 0 when just taken from the pool
     union {
         struct {
-            f32  fScale;        // 0x0C
-            f32  fIntensity;    // 0x10
+            f32  fScale;        // 0x0C  always set to 1
+            f32  fIntensity;    // 0x10  the color is multiplied by both
             f32  vColor[4];     // 0x14  half the course light's colour
         } ambient;
         struct {
-            f32  fIntensity;    // 0x0C
+            f32  fIntensity;    // 0x0C  the color is multiplied by it
             f32  fUnread1;      // 0x10
             f32  fUnread2;      // 0x14
             f32  fUnread3;      // 0x18
@@ -80,31 +79,31 @@ extern LF_SLightFogEnvMgr* gpLightFogEnvMgr;    // gLightFogEnvMgr
 extern LF_SLightFogEnvMgr gLightFogEnvMgr;
 
 // GoLighting.c's state (gLighting, 0x150 bytes, reached through gpLighting): the pool of
-// lights, and the colours and positions of the group last loaded (fn_8006E7A4), up to four point
-// lights and an ambient colour.
+// lights, and the colors and directions of the group last loaded (fn_8006E7A4), up to four directional lights
+// and an ambient color.
 #define NUM_POOL_LIGHTS  25
 #define NUM_DIRECTIONAL_LIGHTS 4
 typedef struct GoLighting {
-    GoLight* pFirstLight;       // 0x000  the pool's first light
+    GoLight* pFirstLight;       // 0x000  where the free ring is built from
     GoLight* pUsed;             // 0x004  } the rings of taken and free lights
     GoLight* pFree;             // 0x008  }
     GoLight* pPool;             // 0x00C  the pool (NUM_POOL_LIGHTS lights)
     s32  nPool;                 // 0x010
     s32  nUsed;                 // 0x014
     s32  nFree;                 // 0x018
-    f32  vUnread1[3];           // 0x01C
+    f32  vUnread1[3];           // 0x01C  0, 0, 0
     u8   unk28[4];
     f32  aDirectionalColors[NUM_DIRECTIONAL_LIGHTS][4]; // 0x02C  0..255
     f32  vAmbient[4];           // 0x06C  0..255 (from the group's ambient light)
-    f32  aScaledDirectionalColors[NUM_DIRECTIONAL_LIGHTS][4]; // 0x07C  aDirectionalColors through
-                                                              //        LLMath_MultiplyVec
-    f32  vScaledAmbient[4];     // 0x0BC  vAmbient through LLMath_MultiplyVec
-    f32  aUnreadDirectionX[NUM_DIRECTIONAL_LIGHTS]; // 0x0CC  } the directional lights' directions
+    f32  aScaledDirectionalColors[NUM_DIRECTIONAL_LIGHTS][4]; // 0x07C  those times the group's brightness:
+                                                              //        what GX is given
+    f32  vScaledAmbient[4];     // 0x0BC  vAmbient times the group's brightness
+    f32  aUnreadDirectionX[NUM_DIRECTIONAL_LIGHTS]; // 0x0CC  } aDirections again, by axis
     f32  aUnreadDirectionY[NUM_DIRECTIONAL_LIGHTS]; // 0x0DC  }
     f32  aUnreadDirectionZ[NUM_DIRECTIONAL_LIGHTS]; // 0x0EC  }
     f32  vUnread2[4];           // 0x0FC  set by vec4flt_Zero
-    f32  aDirections[NUM_DIRECTIONAL_LIGHTS][4];  // 0x10C
-    s32  nDirectionals;         // 0x14C  directional lights loaded
+    f32  aDirections[NUM_DIRECTIONAL_LIGHTS][4]; // 0x10C  toward each light
+    s32  nDirectionals;         // 0x14C  how many directional lights are loaded
 } GoLighting;
 LAYOUT_ASSERT(GoLighting, 0x150);
 extern GoLighting* gpLighting;

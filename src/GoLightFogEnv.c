@@ -31,7 +31,7 @@ void LF_vCloseModule(void) {
 }
 
 // Lights the current environment from the hole's light descriptions: light 4 takes the first
-// directional light, and lights 0-3 the point lights in order, stepping over the directional one.
+// ambient light, and lights 0-3 the directional lights in order, stepping over the ambient one.
 // Every colour is halved.
 void LF_vSetLightingEnvironment(TGD_LightingData* pLighting) {
     LF_SLightFogEnvironment* pEnv;

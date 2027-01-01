@@ -592,9 +592,9 @@ void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
     }
 }
 
-// Keep each view's emitter from fn_800A2FFC at the ball of the player that view follows, then
-// draw the sand trail: the indices from n40 up to n38 in the ring of 600 (two draws when they
-// wrap), once it has more than two vertices.
+// Keep each view's emitter from fn_800A2FFC at the ball of the player that view follows, then draw the
+// sand trail: the indices from aFirstIndices up to aNextIndices in the ring of 600 (two draws when
+// they wrap), once it has more than two vertices.
 void fn_800A3A84(void) {
     DynRenderDrawIn aDraws[2];
     DynRenderFill fill;

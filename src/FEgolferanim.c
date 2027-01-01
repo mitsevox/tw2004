@@ -36,8 +36,8 @@ s32 gFEGolferCycle[4][5] = {
 // there, char.c's front-end golfer stream callback a golfer that has just come in.
 f32 gFEGolferPos[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-// Per screen kind: two vectors copied into CrAPState.vUnreadScreenVector1 and vUnreadScreenVector2 (all three
-// are the same).
+// Per screen kind: two vectors copied into CrAPState.vUnreadScreenVector1 and vUnreadScreenVector2
+// (all three are the same).
 f32 lbl_80189A40[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
 f32 lbl_80189A60[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
 f32 lbl_80189A80[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
@@ -205,12 +205,11 @@ void FE_CharMgrClose(void) {
     gpCrAPState = NULL;
 }
 
-// Show golfer nGolfer (the menus' message GM_vCharStream): the loader is interrupted
-// and sent back to idle; if the shown slot's pNext or pPrev holds him, that becomes the shown slot,
-// else the shown slot gets his id to load. Golfers 7 and 29 (as nGolfer, nOtherA or nOtherB) set
-// bFreeAllBeforeLoad: every slot's character is freed before the next load (FE_StreamManageCRaPMemory). On
-// screen
-// kind 3 his animation starts again (FE_vLoadNextCrAPAnim).
+// Show golfer nGolfer (the menus' message GM_vCharStream): the loader is interrupted and sent back to
+// idle; if the shown slot's pNext or pPrev holds him, that becomes the shown slot, else the shown slot
+// gets his id to load. Golfers 7 and 29 (as nGolfer, nOtherA or nOtherB) set bFreeAllBeforeLoad: every
+// slot's character is freed before the next load (FE_StreamManageCRaPMemory). On screen kind 3 his
+// animation starts again (FE_vLoadNextCrAPAnim).
 void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     FE_StreamInterruptState();
     FE_StreamSetNextState(1);
@@ -245,8 +244,9 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     }
 }
 
-// Before golfer 7 or 29 loads (bFreeAllBeforeLoad): flag every slot that still holds a character to be freed
-// (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1 when loading may go on.
+// Before golfer 7 or 29 loads (bFreeAllBeforeLoad): flag every slot that still holds a character to be
+// freed (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1 when loading
+// may go on.
 u8 FE_StreamManageCRaPMemory(void) {
     u8 bAllFree;
     int i;
@@ -276,12 +276,11 @@ void FE_StreamFunc_IdleClose(void) {
 
 // The idle state's update: pick the next golfer to load, the shown one first, then its pNext and
 // pPrev, skipping one already loaded (bLoaded) or with no id. The pick becomes pLoadingGolfer
-// (nUnreadLoadingSlot says
-// which); a slot that still holds a character is flagged to be freed first (bFree), and once the
-// memory is free (FE_StreamManageCRaPMemory) the state finishes, on to the skin state. A golfer
-// another slot already has is not loaded again (for the shown one, FE_vClearGolferCache stops the
-// loader). Nothing happens while the loader is being stopped (bClearCache) or slot 0 waits to be
-// freed; an interrupt finishes the state at once.
+// (nUnreadLoadingSlot says which); a slot that still holds a character is flagged to be freed first
+// (bFree), and once the memory is free (FE_StreamManageCRaPMemory) the state finishes, on to the skin
+// state. A golfer another slot already has is not loaded again (for the shown one,
+// FE_vClearGolferCache stops the loader). Nothing happens while the loader is being stopped
+// (bClearCache) or slot 0 waits to be freed; an interrupt finishes the state at once.
 void FE_StreamFunc_IdleUpdate(void) {
     CrAPGolfer* pGolfer;
 
@@ -526,10 +525,9 @@ int FE_StreamGetCurrentState(void) {
 }
 
 // Each front-end frame, after FE_vUpdateGolferAll: update the current view and take its camera into
-// the golfer display: an identity matrix in mModel, the camera's position and look point (View vOrigin,
-// vLookPoint) in vUnreadCamPos and vUnreadCamLook, and the screen kind's (nScreenKind) pair of vectors
-// (lbl_80189A40, 60, 80)
-// in vUnreadScreenVector1 and vUnreadScreenVector2.
+// the golfer display: an identity matrix in mModel, the camera's position and look point (View
+// vOrigin, vLookPoint) in vUnreadCamPos and vUnreadCamLook, and the screen kind's (nScreenKind) pair
+// of vectors (lbl_80189A40, 60, 80) in vUnreadScreenVector1 and vUnreadScreenVector2.
 void FE_SetupCamera(void) {
     View* pView;
 
@@ -556,13 +554,12 @@ void FE_SetupCamera(void) {
     }
 }
 
-// Each front-end frame, before FE_SetupCamera and the render passes: fade the golfer display
-// (fAlpha, 0..0.5) in and out with his animation; on screen kind 3 (create-a-player) run its queued
-// animation (nQueuedState), and let the pad turn him (FE_RotateCrAPModel) and zoom
-// (FE_ZoomCrAPModel); set him up again for a new screen kind (FE_SetupCharState) and place him
-// (gFEGolferPos; in the club close-up raised by his club's offset); turn to the next golfer when
-// his animation ends (bCycleGolfers); give a golfer shown afresh his ball logo and textures; then animate,
-// pose and light him.
+// Each front-end frame, before FE_SetupCamera and the render passes: fade the golfer display (fAlpha,
+// 0..0.5) in and out with his animation; on screen kind 3 (create-a-player) run its queued animation
+// (nQueuedState), and let the pad turn him (FE_RotateCrAPModel) and zoom (FE_ZoomCrAPModel); set him
+// up again for a new screen kind (FE_SetupCharState) and place him (gFEGolferPos; in the club close-up
+// raised by his club's offset); turn to the next golfer when his animation ends (bCycleGolfers); give
+// a golfer shown afresh his ball logo and textures; then animate, pose and light him.
 void FE_vUpdateGolferAll(void) {
     f32 vSaved[4];
     LightParams params;
@@ -1063,12 +1060,12 @@ void FE_RenderGolfer(u8 bFull) {
 }
 
 // Set the golfer shown up for the screen kind (nScreenKind; nSetupKind notes the kind he was set up
-// for): facing front, and on kinds 0, 1, 2 and 4 his morph state reset, a club selected (5 or 3),
-// his first clip (Char_SetClip 0) played and the club switched to the one that clip holds (its uClubBoneId
+// for): facing front, and on kinds 0, 1, 2 and 4 his morph state reset, a club selected (5 or 3), his
+// first clip (Char_SetClip 0) played and the club switched to the one that clip holds (its uClubBoneId
 // in gClubBoneIds; 0 if none); kinds 1 and 4 take the profile's handedness
-// (FE_CRAPSetHandednessForScreen). Kind 3 (create-a-player) clears its queued animation and
-// close-up state and starts his idle animation (FE_vLoadNextCrAPAnim). The display then fades in
-// from 0 (fAlpha).
+// (FE_CRAPSetHandednessForScreen). Kind 3 (create-a-player) clears its queued animation and close-up
+// state and starts his idle animation (FE_vLoadNextCrAPAnim). The display then fades in from 0
+// (fAlpha).
 void FE_SetupCharState(void) {
     Clip* pClip;
     int i;
@@ -1179,8 +1176,8 @@ void FE_SetupCharState(void) {
     gpCrAPState->fAlpha = 0.0f;
 }
 
-// The shown golfer's pre-bones callback (pfnPreBones, set by FE_vUpdateGolferAll), with bPinnedToSpot set:
-// pins him to his spot by zeroing the waist bone's (bone 1) x, z and w, and moves the club bone
+// The shown golfer's pre-bones callback (pfnPreBones, set by FE_vUpdateGolferAll), with bPinnedToSpot
+// set: pins him to his spot by zeroing the waist bone's (bone 1) x, z and w, and moves the club bone
 // (when the character's bit 0x4000 is set) and the ball bone (0x54, when he holds the ball:
 // Character_IsHoldingBall) with it, keeping their offsets from the waist.
 void FE_CharPositionOverwrite(void) {
@@ -1577,14 +1574,14 @@ int FE_IsGolferReady(void) {
     return gpCrAPState->pShown->bLoaded != 0;
 }
 
-// Play animation szAnim on the golfer shown and switch the CrAP camera to shot szShot, both blended
-// in when bBlend (else cut). The camera takes the club (render state 1) or ball (2) screen's shot
-// kind 3 or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). Golfer 29, the female
-// created golfer, falls back to the 'f' version of an animation he lacks. A clip with pBlendClip set plays
+// Play animation szAnim on the golfer shown and switch the CrAP camera to shot szShot, both blended in
+// when bBlend (else cut). The camera takes the club (render state 1) or ball (2) screen's shot kind 3
+// or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). Golfer 29, the female created
+// golfer, falls back to the 'f' version of an animation he lacks. A clip with pBlendClip set plays
 // with the profile's handedness (choices.bLeftHanded; a right-hander is turned round to PI for a
-// left-handed profile), any other right-handed. Returns 1 when the animation started (its name is
-// kept in szCurAnim); 0 when asset animations are off (FE_CrAP_GetTriggerAnims: the camera does not
-// switch either), or without a character, szAnim or such a clip.
+// left-handed profile), any other right-handed. Returns 1 when the animation started (its name is kept
+// in szCurAnim); 0 when asset animations are off (FE_CrAP_GetTriggerAnims: the camera does not switch
+// either), or without a character, szAnim or such a clip.
 u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
     char szName[0x20];
     View* pView;
@@ -1833,7 +1830,7 @@ u8 FE_IsTextureSwapDue(void) {
     return gpCrAPState->bTexSwapDue;
 }
 
-// The slider asset last shown (its n0; -1: none): sApplySlider turns the golfer to the front when
+// The slider asset last shown (its ID; -1: none): sApplySlider turns the golfer to the front when
 // another comes.
 void FE_SetLastCrAPAsset(int nAsset) {
     gpCrAPState->nLastAsset = nAsset;

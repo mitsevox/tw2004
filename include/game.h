@@ -29,8 +29,8 @@ typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
     SaveRecords records;        // 0x10600  the session's record tables
     s32  aQueueCount[12];       // 0x1522C  the UI queues' counts, gNumRecordMessages down to
-                                //          gNumLadderMessages
-                                //          (GameUI.c; gDeferredPostShotMessage is not kept)
+                                //          gNumLadderMessages (GameUI.c; gDeferredPostShotMessage is not
+                                //          kept)
     u8   bUnreadRecording;      // 0x1525C  set by REPLAY_RecordStart, cleared by REPLAY_RecordStop
                                 //          (not in a replay)
     u8   unk1525D[3];
@@ -50,7 +50,7 @@ extern void*       lbl_80281E60;        // }   and CA_spCreateCamera when a game
 // Replay.c
 void REPLAY_InitModule(void);                 // make the replay buffer
 void REPLAY_CloseModule(void);                 // free it
-void REPLAY_Init(void);                 // in-flight replays off (gReplayData.bF10)
+void REPLAY_Init(void);                 // no shot saved (gReplayData.bShotSaved)
 void REPLAY_ResetController(int nPlayer, int nController);
 void REPLAY_SaveSpin(int nPlayer, f32 fForwardSpin, f32 fSideSpin);
 void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin);
@@ -152,14 +152,14 @@ void fn_80062E20(void);
 // and flags it in bForced; SitDevStateVector.c tests the flags.
 typedef struct WeatherState {
     u32 uFlags;                 // 0x00  bit 0x2: Weather_IsRaining
-    u32 uPreviousFlags;         // 0x04  bit 0x2: SitDev_WeatherEffectWasOn
-    s32 nChoice;                // 0x08
-    s32 nDuration;              // 0x0C
-    s32 nHolesPlayed;           // 0x10
-    u8  bNewRound;              // 0x14  1 after fn_8006F608
+    u32 uPreviousFlags;         // 0x04  the last hole's uFlags (bit 0x2: SitDev_WeatherEffectWasOn)
+    s32 nChoice;                // 0x08  the WeatherChoice last rolled, a bit number of uFlags
+    s32 nDuration;              // 0x0C  how many holes it lasts
+    s32 nHolesPlayed;           // 0x10  and how many it has lasted so far
+    u8  bNewRound;              // 0x14  no weather has been rolled since the round began
     u8  unk15[3];
-    f32 fAmount;                // 0x18
-    u8  bForced;                // 0x1C
+    f32 fAmount;                // 0x18  how strong the weather is, 0.1..1
+    u8  bForced;                // 0x1C  the next hole gets rain at fAmount (PlayNow_ForceWeather)
 } WeatherState;
 extern WeatherState lbl_801D7100;        // lbl_802811F0's initial value points here
 extern WeatherState* lbl_802811F0;
@@ -404,9 +404,10 @@ typedef struct GameEffects {
     u8   unk1A[2];
     f32  fGBTime;               // 0x1C  seconds the letterbox has been opening (or left closing)
     u8   unk20[4];
-    f32  fPreHitTime;           // 0x24
+    f32  fPreHitTime;           // 0x24  a scripted GameBreaker: seconds spent waiting for the ball to be hit,
+                                //       which run down again (from 0.8 at most) once it is
     s32  nSlowFrames;           // 0x28  frames at the slow rate
-    s32  nSlowFrameInterval;    // 0x2C  every nSlowFrameInterval-th of them the ball moves
+    s32  nSlowFrameInterval;    // 0x2C  the ball moves on every so many of them (2)
     s32  nPlayer;               // 0x30  whose shot
     u8   unk34[8];
     u8   bSpinWindowDone;       // 0x3C
@@ -577,9 +578,9 @@ void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears it
 // queues of display items, each with its count; the pump shows the newest item of the first
 // non-empty queue.
 typedef struct UIQueueItem {
-    s32  nMessage;              // 0x0  three values whose meaning depends on the queue
-    s32  nValue;                // 0x4
-    s32  nProfile;              // 0x8
+    s32  nMessage;              // 0x0  what to show; the numbers depend on the queue
+    s32  nValue;                // 0x4  the money, the record place or a variant
+    s32  nProfile;              // 0x8  the save profile it is for
 } UIQueueItem;
 
 #define UI_QUEUE_LEN 10         // items a display queue holds

@@ -64,18 +64,16 @@ u8* gSKAAram16BitFrame;
 u8* gSKAAram8BitFrame;
 u8  gSKALeftHanded;
 
-// Poses pPose from pClip at fTime (seconds). The keys before and after fTime (fFrameTime apart; nLastFrame is
-// the
-// last) are decoded by SKAUtil_ExpandSingleFrameToDest into two of the character's four key-frame
-// buffers (Character.buffers, reused while they still hold that key of that clip), and each track
-// is blended between them by where fTime falls: its rotation (track flag 4: the clip's fixed
-// rotation, decoded from pFixedRots once per buffer; flag 8: the 8-bit stream's with flag 0x20,
-// else the 16-bit stream's) and, for a track with keys, its position. pPose's aRotBits gets a bit for
-// each bone rotated and aPosBits one for each bone moved; aBits, if not NULL, gets both. With the clip's
-// data in ARAM (clip flag 4) the tracks' ranges and keys are fetched first. A time at or past the
-// character's pending event nClampEvent is held there once (nClampEvent then -1); the clip's
-// fBlendClipFraction is
-// updated when it has a BlendClip.
+// Poses pPose from pClip at fTime (seconds). The keys before and after fTime (fFrameTime apart;
+// nLastFrame is the last) are decoded by SKAUtil_ExpandSingleFrameToDest into two of the
+// character's four key-frame buffers (Character.buffers, reused while they still hold that key of
+// that clip), and each track is blended between them by where fTime falls: its rotation (track flag
+// 4: the clip's fixed rotation, decoded from pFixedRots once per buffer; flag 8: the 8-bit stream's
+// with flag 0x20, else the 16-bit stream's) and, for a track with keys, its position. pPose's
+// aRotBits gets a bit for each bone rotated and aPosBits one for each bone moved; aBits, if not
+// NULL, gets both. With the clip's data in ARAM (clip flag 4) the tracks' ranges and keys are
+// fetched first. A time at or past the character's pending event nClampEvent is held there once
+// (nClampEvent then -1); the clip's fBlendClipFraction is updated when it has a BlendClip.
 void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 fTime) {
     // fake match: the declaration order (found by tools/matching/declsearch.py) sets the registers
     u8* pKeys;
@@ -267,9 +265,8 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
 // SKAUtil_EulerAnglesToQTs8 when b8BitFrames is not 0, and its 16-bit frame (n16BitStride halfwords
 // per frame at uAram, n16BitBones bones) into pPose1 with SKAUtil_EulerAnglesToQTs16 when
 // b16BitFrames is not 0. With the clip's data in ARAM (flag 4) the frames are first fetched into
-// the staging buffers, and then, when pKeys is set, nExtraBytes bytes at offset nExtraOffset of the 16-bit
-// frame are
-// also copied to pExtra. Always returns 1.
+// the staging buffers, and then, when pKeys is set, nExtraBytes bytes at offset nExtraOffset of the
+// 16-bit frame are also copied to pExtra. Always returns 1.
 u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pPose1, u8* pExtra) {
     ARAMTransfer* pTransfer = NULL;
     u8* pFrame2;
@@ -555,11 +552,11 @@ void SKA_SwapTracks(void* pRecords, int nCount) {
 
 // Byte-swaps the clip read from disc at p in place: header, events, BlendClip and tracks, then the
 // data blocks after them (SKA_DistributePointers's layout, all in memory), its pMtaLib library
-// (MtaLib_SwapAndLink) and two bit arrays of 2 * nTracks bits. It sets pTracks, pTracksEnd/pFrameData and the
-// later
-// blocks' pointers (uAram, p8BitFrames, pRanges, pKeys, pMtaLib, p8BitAxes, p16BitAxes), not pEvents,
-// pBlendClip, pFixedRots or pBaseAngles. AnimLib_MergeOverlay runs it on an overlay library's clips,
-// copies each one's header out and finishes it with SKA_PatchMemory.
+// (MtaLib_SwapAndLink) and two bit arrays of 2 * nTracks bits. It sets pTracks,
+// pTracksEnd/pFrameData and the later blocks' pointers (uAram, p8BitFrames, pRanges, pKeys,
+// pMtaLib, p8BitAxes, p16BitAxes), not pEvents, pBlendClip, pFixedRots or pBaseAngles.
+// AnimLib_MergeOverlay runs it on an overlay library's clips, copies each one's header out and
+// finishes it with SKA_PatchMemory.
 void SKA_SwapClip(u8* p) {
     Clip* pClip = (Clip*)p;
     u8* pSrc;
@@ -685,12 +682,11 @@ Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
     return pSKA;
 }
 
-// Sets up in place a clip already in this machine's byte order (SKA_SwapClip): points pEvents, pBlendClip
-// and pTracks at the events, BlendClip and tracks after the header, lays out the rest with
-// SKA_DistributePointers (its frame data in ARAM from uAram when that is not 0) and links its
-// morph library pMtaLib when nMtaLibBytes is not 0. Returns pClip. AnimLib_MergeOverlay uses it for an
-// overlay
-// library's clips.
+// Sets up in place a clip already in this machine's byte order (SKA_SwapClip): points pEvents,
+// pBlendClip and pTracks at the events, BlendClip and tracks after the header, lays out the rest
+// with SKA_DistributePointers (its frame data in ARAM from uAram when that is not 0) and links its
+// morph library pMtaLib when nMtaLibBytes is not 0. Returns pClip. AnimLib_MergeOverlay uses it for
+// an overlay library's clips.
 Clip* SKA_PatchMemory(Clip* pClip, u32 uAram) {
     u8* p = (u8*)pClip + sizeof(Clip);
 
@@ -855,7 +851,7 @@ void SKAUtil_EulerAnglesToQTs8(u8* p, f32* pOut, s32 nBones, u32* pBits, u16* aB
 
 // Sets gSKALeftHanded, which makes the frame decoders (SKAUtil_EulerAnglesToQTs16 and
 // SKAUtil_EulerAnglesToQTs8) mirror the angles for a left-handed golfer. Character_UpdateAnimation
-// and Character_SetupForShot pass the model's bEE (Character_IsLeftHanded) before posing a clip.
+// and Character_SetupForShot pass the model's bLeftHanded (Character_IsLeftHanded) before posing a clip.
 void SKA_SetLeftHanded(u8 v) {
     gSKALeftHanded = v;
 }
@@ -870,9 +866,8 @@ void BitArray_MergeArrayWithOr(u32* aA, u32* aB, u32* aOut, u32 nBits) {
 }
 
 // How far along pClip's BlendClip fTime is: SKA_SampleBlendClipProgress's value over the last key's
-// (0 when the clip has none). SKA_Update keeps it in the clip's fBlendClipFraction, which the swing reads as
-// how
-// far along the backswing is (Character.fBackswing).
+// (0 when the clip has none). SKA_Update keeps it in the clip's fBlendClipFraction, which the swing
+// reads as how far along the backswing is (Character.fBackswing).
 f32 SKA_GetBlendClipFraction(Clip* pClip, f32 fTime) {
     BlendClip* pBlend = pClip->pBlendClip;
 

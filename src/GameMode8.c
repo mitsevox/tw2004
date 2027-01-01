@@ -301,9 +301,8 @@ u8 SpeedGolfMatch_GameFinished(u8 bCheck) {
 
 // Mode 6's pfnEndGame, for a full round only: the player with more holes won is the winner (player
 // 1 when level), GM_Earnings_GetStrokeWinnings works out the money for the margin, and a human
-// winner with an active profile gets it (GM_Earnings_AwardMoney, money.specialsMoneyThisCourse), with UI
-// message 0x6B
-// for the prize when there is one.
+// winner with an active profile gets it (GM_Earnings_AwardMoney, money.specialsMoneyThisCourse),
+// with UI message 0x6B for the prize when there is one.
 void SpeedGolfMatch_EndGame(void) {
     int nPrize;
     int nWinner;
@@ -950,12 +949,10 @@ void SpeedGolf_ReadSticks(int nPlayer) {
 // (SpeedGolf_ShowRunTip): with nSGFlags bit 21 (the first hole) tip 1 at once unless the stick is
 // already moving; with bit 22 or 23, tip 2 or 3 as soon as the stick moves, shown for 239 frames
 // (bit 24); otherwise tip 1 comes back after 179 frames without the stick and goes when it moves.
-// The pace fRunPace rises by gSpeedGolfPaceBoost with button 0x24 (nRunPaceIdleFrames back to 0), else falls
-// a frame
-// by gSpeedGolfPaceDecay, or gSpeedGolfPaceIdleDecay once nRunPaceIdleFrames passes gSpeedGolfPaceIdleTime
-// seconds, scaled by the frame time; nRunPaceIdleFrames only counts up in mode 7 (SpeedGolf_UpdatePlayers),
-// so in
-// mode 8 the pace always falls at the slow rate.
+// The pace fRunPace rises by gSpeedGolfPaceBoost with button 0x24 (nRunPaceIdleFrames back to 0),
+// else falls a frame by gSpeedGolfPaceDecay, or gSpeedGolfPaceIdleDecay once nRunPaceIdleFrames
+// passes gSpeedGolfPaceIdleTime seconds, scaled by the frame time; nRunPaceIdleFrames only counts
+// up in mode 7 (SpeedGolf_UpdatePlayers), so in mode 8 the pace always falls at the slow rate.
 void SpeedGolf_UpdateHumanRun(int nPlayer) {
     f32 fStep;
     if (!SpeedGolfPoints_HoleFinished(nPlayer, 1)) {
@@ -1075,20 +1072,19 @@ void SpeedGolf_UpdateCpuRun(Player* p) {
 // SpeedGolf_OnBallAtRest counts the stroke. Holed in mode 7: the shot's length and the hole's
 // result are scored (SpeedGolfPoints_ScoreHoledShotLength, SpeedGolfPoints_ScoreHoleResult), event
 // 29 for a replay holed while the other still plays, event 37 for fewer strokes than the other; the
-// first time a player holes out (nSGFlags bits 3 and 8, nSGHoleOutStrokes the strokes) the ball goes back to
-// the
-// tee for a replay (event 2) unless the other has finished, when both go to state 26. Holed in
-// modes 6 and 8: the clock stops (message 17, 0), game message 18 and state 13, and the run tips
-// move on (gSpeedGolfFirstHoleTips to gSpeedGolfSecondHoleTip). Not holed: in mode 7 event 37 for
-// the other when they holed out in no more strokes; outside the course the ball is replaced
-// (GM_ReplaceOOBBall); otherwise it rests (ballBefore), and in mode 7 a ball on the green scores
-// first on the green (3), green in or under regulation (21, 22), nearer the pin (7, 26, 27) and the
-// replay's green (28), and a ball in sand event 6 (32 on the replay; nSGFlags bit 10). While the
-// ball flies the swing still updates (SW_vUpdateSwing). Then the run: when SpeedGolf_TickRunDelay's
-// wait ends the runner (the placement point) starts at the shot's spot (nSGFlags bit 0, camera 9,
-// swing HUD off, pace gSpeedGolfPaceMin, heading at the ball); every frame after, the controls
-// (SpeedGolf_UpdateHumanRun or SpeedGolf_UpdateCpuRun), the pace kept within
-// gSpeedGolfPaceMin..gSpeedGolfPaceMax and scaled by the speed attribute moves the runner
+// first time a player holes out (nSGFlags bits 3 and 8, nSGHoleOutStrokes the strokes) the ball
+// goes back to the tee for a replay (event 2) unless the other has finished, when both go to state
+// 26. Holed in modes 6 and 8: the clock stops (message 17, 0), game message 18 and state 13, and
+// the run tips move on (gSpeedGolfFirstHoleTips to gSpeedGolfSecondHoleTip). Not holed: in mode 7
+// event 37 for the other when they holed out in no more strokes; outside the course the ball is
+// replaced (GM_ReplaceOOBBall); otherwise it rests (ballBefore), and in mode 7 a ball on the green
+// scores first on the green (3), green in or under regulation (21, 22), nearer the pin (7, 26, 27)
+// and the replay's green (28), and a ball in sand event 6 (32 on the replay; nSGFlags bit 10).
+// While the ball flies the swing still updates (SW_vUpdateSwing). Then the run: when
+// SpeedGolf_TickRunDelay's wait ends the runner (the placement point) starts at the shot's spot
+// (nSGFlags bit 0, camera 9, swing HUD off, pace gSpeedGolfPaceMin, heading at the ball); every
+// frame after, the controls (SpeedGolf_UpdateHumanRun or SpeedGolf_UpdateCpuRun), the pace kept
+// within gSpeedGolfPaceMin..gSpeedGolfPaceMax and scaled by the speed attribute moves the runner
 // (PlaceBall_UpdateMomentums), the arrow to the ball is updated (SpeedGolf_ShowBallDirection), and
 // the ball's distance to the runner or the camera, whichever is less, is checked: within 5 of a
 // ball at rest the golfer arrives (vBall, run flag off, swing HUD on, prompts off, state 1, in mode
@@ -1445,13 +1441,13 @@ u8 SpeedGolf_IsStartXYHeld(int nPlayer) {
 
 // Every unpaused frame (SpeedGolf_Update, the pfnUpdate of modes 7 and 8). Mode 7, unless a player
 // is out or going out (nSGFlags bits 13, 14): a player who has holed out (bit 8) takes 5 points a
-// second (every 60 frames, nSGPointsTimer) from one still playing, which can knock that one out (both to
-// state 26); the pace's idle count nRunPaceIdleFrames goes up; a human who has not finished and can afford
-// event
-// 39 may press button 0x25 (not while Start, X and Y are held, SpeedGolf_IsStartXYHeld) in state
-// 24, or with the ball off the tee, not holed and in bounds outside states 2, 3, 4, 8 and 10, to
-// pay event 39 and start the hole again from the tee (state 1). Mode 8: player 0 may do the same
-// for free, with only the tee, cup and out-of-bounds test. Last, gSpeedGolfCanSwitchToShot is set.
+// second (every 60 frames, nSGPointsTimer) from one still playing, which can knock that one out
+// (both to state 26); the pace's idle count nRunPaceIdleFrames goes up; a human who has not
+// finished and can afford event 39 may press button 0x25 (not while Start, X and Y are held,
+// SpeedGolf_IsStartXYHeld) in state 24, or with the ball off the tee, not holed and in bounds
+// outside states 2, 3, 4, 8 and 10, to pay event 39 and start the hole again from the tee (state
+// 1). Mode 8: player 0 may do the same for free, with only the tee, cup and out-of-bounds test.
+// Last, gSpeedGolfCanSwitchToShot is set.
 void SpeedGolf_UpdatePlayers(void) {
     PlayerNumber_t i;
     PlayerNumber_t nOther;
@@ -1806,11 +1802,11 @@ static inline s32 SG_Score(s32 nSeconds, s32 nStrokes) {
     return nStrokes * 3 + nSeconds;
 }
 
-// The round's winner and prize (the UI's command), paid each time it
-// is asked (GM_Earnings_AwardMoney and money.specialsMoneyThisCourse). Only for a full round (else -1 and
-// *pMoney 0).
-// Mode 8: player 0's total of time plus 3 a stroke over the selected holes before the current one
-// and the current one, under the course's limits (SpeedGolf_GetPrizeScores), wins 5000, 2500 or
+// The round's winner and prize (the UI's command), paid each time it is asked
+// (GM_Earnings_AwardMoney and money.specialsMoneyThisCourse). Only for a full round (else -1 and
+// *pMoney 0). Mode 8: player 0's total of time plus 3 a stroke over the selected holes before the
+// current one and the current one, under the course's limits (SpeedGolf_GetPrizeScores), wins 5000,
+// 2500 or
 // 1000. Two players: whoever is ahead of 3000 points (by player 0's points) takes the margin, 4500
 // from 3000 up. Returns the winner (-1 for none) and the money in *pMoney.
 s32 SpeedGolf_GetWinner(s32* pMoney) {

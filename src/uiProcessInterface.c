@@ -66,7 +66,7 @@ void UI_RelocateOffsets(u32* p, uptr uBase, int nStride, u32 n) {
     }
 }
 
-// fake match: MWCC evaluates p8->nCount before p8->apTables unless apTables is evaluated in a
+// fake match: MWCC evaluates pTables->nCount before pTables->apTables unless apTables is evaluated in a
 // boolean condition first
 static inline void* fn_8008F488_Read(void* p) {
     if (!p && !p) {
@@ -363,8 +363,8 @@ void UI_UpdateInterface(u32 uEvent) {
     }
 }
 
-// Find the UI file's colour table, the table whose first entry is of kind 0x10 (the last, if
-// several): keep it in pFE->pColorTable (the colours uiText.c draws text in) and turn its entries' p8
+// Find the UI file's colour table, the table whose first entry is of kind 0x10 (the last, if several):
+// keep it in pFE->pColorTable (the colours uiText.c draws text in) and turn its entries' pColorOrPict
 // offsets into pointers; with none, pColorTable is NULL.
 void UI_FindColorTable(FrontEnd* pFE) {
     uptr uBase = (uptr)pFE->pFile;
@@ -393,10 +393,11 @@ void UI_FindColorTable(FrontEnd* pFE) {
     }
 }
 
-// Resolve the UI file's entries by name. Kind 1, outside the menus: the texture of that name (p4)
-// in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. Kind 2, while the
-// picture list (pFE->pPictureList) is loaded: the picture record of the same name (p4), its decoded picture
-// (p8) cleared, and gUIState.nPictureTable notes that table.
+// Resolve the UI file's entries by name. Kind 1, outside the menus: the texture of that name
+// (pResource) in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. Kind 2,
+// while the picture list (pFE->pPictureList) is loaded: the picture record of the same name
+// (pResource), its decoded picture (pColorOrPict) cleared, and gUIState.nPictureTable notes that
+// table.
 void UI_ResolveFileEntries(FrontEnd* pFE) {
     u32 k;
     UIColorTable* pTable;
@@ -435,9 +436,9 @@ void UI_ResolveFileEntries(FrontEnd* pFE) {
     }
 }
 
-// The texture bank (an index into gpFrontEnd->p8->ap4) a UI texture name is in: a name starting
-// "tu" is in bank 1 while a lesson runs and in none (-1) otherwise; every other name, and every
-// name in start-up (game type 1), is in bank 0.
+// The texture bank (an index into gpFrontEnd->pTextureBanks->apTextureBanks) a UI texture name is in:
+// a name starting "tu" is in bank 1 while a lesson runs and in none (-1) otherwise; every other name,
+// and every name in start-up (game type 1), is in bank 0.
 int UI_GetTextureBankIndex(const char* szName) {
     if (gSession.nGameType == GAMESTATE_STARTUP) return 0;
     if (szName[0] == 't' && szName[1] == 'u') {
@@ -519,15 +520,14 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     return gpFrontEnd;
 }
 
-// Shut the UI pFE down. First the movie entries' pictures are freed (UI_FreeAllEntryPictures);
-// leaving start-up with no nExitMode plays the start-up movies and legal screen (UI_PlayStartUpMovies);
-// leaving the
-// menus sets bUnreadMarkedOnExit and clears bUnread of every gUITxf2BankState entry whose
-// gUITxf2BankMarkOnExit word is
-// set, clears gbUIFirstMenuDraw (set, then cleared by UI_ClearFirstMenuDraw), and brings the
-// picture list back from ARAM and frees it (UI_RestoreMenuPictures, UI_FreeMenuPictures). Then the
-// studio is shut down, the fonts, picture list, texture banks and UI file are freed, and the studio
-// and the front end with them; gpFrontEnd is NULL after.
+// Shut the UI pFE down. First the movie entries' pictures are freed (UI_FreeAllEntryPictures); leaving
+// start-up with no nExitMode plays the start-up movies and legal screen (UI_PlayStartUpMovies);
+// leaving the menus sets bUnreadMarkedOnExit and clears bUnread of every gUITxf2BankState entry whose
+// gUITxf2BankMarkOnExit word is set, clears gbUIFirstMenuDraw (set, then cleared by
+// UI_ClearFirstMenuDraw), and brings the picture list back from ARAM and frees it
+// (UI_RestoreMenuPictures, UI_FreeMenuPictures). Then the studio is shut down, the fonts, picture
+// list, texture banks and UI file are freed, and the studio and the front end with them; gpFrontEnd is
+// NULL after.
 void UI_CloseInterface(FrontEnd* pFE) {
     int i;
 

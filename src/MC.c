@@ -92,13 +92,12 @@ void MC_MergeRecords(SaveRecords* pRecords) {
             }
         }
     }
-    // fake match: the aSkillZoneRecords and aLongDriveRecords loops walk a SaveRecords* view one RecordEntry
-    // at a time, so
-    // pRow->aSkillZoneRecords[0][0][0] is pRecords->aSkillZoneRecords[nHole][j2][k2] and
-    // pRow3->aLongDriveRecords[0][0][0] is
-    // pRecords->aLongDriveRecords[nHole3][j3][k3]. Written with indexes (as the first loop), the frontend's
-    // pointer temps take their registers before the counters, and each k loop starts li, add
-    // (EA: add, li; the copy into the walked pointer makes that block scheduled).
+    // fake match: the aSkillZoneRecords and aLongDriveRecords loops walk a SaveRecords* view one
+    // RecordEntry at a time, so pRow->aSkillZoneRecords[0][0][0] is
+    // pRecords->aSkillZoneRecords[nHole][j2][k2] and pRow3->aLongDriveRecords[0][0][0] is
+    // pRecords->aLongDriveRecords[nHole3][j3][k3]. Written with indexes (as the first loop), the
+    // frontend's pointer temps take their registers before the counters, and each k loop starts li,
+    // add (EA: add, li; the copy into the walked pointer makes that block scheduled).
     gpGame->nMode = GM_SkillZoneTarget_mode;
     for (nHole = 0; nHole < 3; nHole++) {
         gpGame->nCurHoleNum = nHole;
@@ -323,7 +322,7 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
     return 0;
 }
 
-// Load replay pPos->n8 of the save on the card into gReplayData: -16 when the save has none there.
+// Load replay pPos->nIndex of the save on the card into gReplayData: -16 when the save has none there.
 s32 MC_LoadReplay(MCCardPos* pPos) {
     s32 nMount;
     s32 nResult;
@@ -362,8 +361,8 @@ s32 MC_LoadReplay(MCCardPos* pPos) {
     return nResult;
 }
 
-// Save gReplayData as replay pPos->n8 of the save on the card (-1: the first free one; -17 when none
-// is). With no save file on the card, one is made first (MC_SaveOptions).
+// Save gReplayData as replay pPos->nIndex of the save on the card (-1: the first free one; -17 when
+// none is). With no save file on the card, one is made first (MC_SaveOptions).
 s32 MC_SaveReplay(MCCardPos* pPos) {
     s32 nMount;
     s32 nResult;
@@ -596,7 +595,7 @@ s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, Save
     return -36;
 }
 
-// Load the profile named pPos->szName from the save on the card into profile pPos->pos.n8, and the
+// Load the profile named pPos->szName from the save on the card into profile pPos->pos.nIndex, and the
 // save's records into the game. A save marked "@BD" gets the profile's CrAP info reset and its
 // created golfer's model set to 7 (as MC_LoadLastUser).
 s32 MC_LoadUser(MCCardPosStr* pPos) {
@@ -660,7 +659,7 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
     return nRead;
 }
 
-// Save profile pPos->n8 (gpSaveData) to the card, over the saved profile of the same name or into a
+// Save profile pPos->nIndex (gpSaveData) to the card, over the saved profile of the same name or into a
 // free slot, with the options and the records; the save then remembers it as the last one saved
 // (nLastSavedProfile). With no save file on the card, one is made first (MC_SaveOptions).
 s32 MC_SaveUser(MCCardPos* pPos) {
@@ -770,9 +769,9 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
     return nResult;
 }
 
-// Load the save on the card and take the profile it was last saved from (nLastSavedProfile) into profile
-// nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets its
-// CrAP info reset and its created golfer's model set to 7.
+// Load the save on the card and take the profile it was last saved from (nLastSavedProfile) into
+// profile nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets
+// its CrAP info reset and its created golfer's model set to 7.
 s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     s32 nMount;
     s32 nResult;

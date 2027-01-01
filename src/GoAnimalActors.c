@@ -23,13 +23,11 @@ void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // message 2: 
 void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);            // message 6: pArg holds the frame
                                                                 // time's bits
 
-// Places the animal on its route at fRoutePosition (0..1 round it): a spline through the four points around
-// that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its position and
-// heading, dropped onto the ground when bFollowGround is set and raised by fHeightOffset. Then the matrix
-// faces the
-// heading, and a spin fSpinSpeed turns the animal (fSpinAngle the angle so far, fDt the frame time) until it
-// is
-// near 0 or 180 degrees.
+// Places the animal on its route at fRoutePosition (0..1 round it): a spline through the four
+// points around that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its
+// position and heading, dropped onto the ground when bFollowGround is set and raised by
+// fHeightOffset. Then the matrix faces the heading, and a spin fSpinSpeed turns the animal
+// (fSpinAngle the angle so far, fDt the frame time) until it is near 0 or 180 degrees.
 void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     f32 aPos[4][4];
     f32 aTan[4][4];
@@ -305,10 +303,9 @@ void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
 #define ANIMAL_WAVE(nFrame, fRate) \
     (0.5f * sinf(6.2831855f * (fRate) * Ter_GetTimeInCycle((nFrame), 1.0f / (fRate))) + 0.5f)
 
-// Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it
-// down (bMoving: moving), counts down its moving (fMoveTimeLeft) and resting (fNextMoveTime) times, and
-// animates its
-// pose (nPose, blended by fPoseBlend) by its kind nPoseKind.
+// Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it down
+// (bMoving: moving), counts down its moving (fMoveTimeLeft) and resting (fNextMoveTime) times, and
+// animates its pose (nPose, blended by fPoseBlend) by its kind nPoseKind.
 void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     f32 fDt;
     f32 fDiff;

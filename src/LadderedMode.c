@@ -112,10 +112,9 @@ int GameMode4_GetCurrentEventKind(void) {
     return GameMode4_GetEventKind(GameMode4_GetCurrentEvent());
 }
 
-// The kind of event nEvent, tested in this order: 0 when its bNotPlayedHere is set (not played here), 1 a
-// Play
-// Now challenge (nChallenge set), 2 a region final (events 3, 7, 11, 15, 19 and 23) or the World
-// final (24), 3 any other match.
+// The kind of event nEvent, tested in this order: 0 when its bNotPlayedHere is set (not played
+// here), 1 a Play Now challenge (nChallenge set), 2 a region final (events 3, 7, 11, 15, 19 and 23)
+// or the World final (24), 3 any other match.
 int GameMode4_GetEventKind(int nEvent) {
     if (gLadderEvents[nEvent].bNotPlayedHere != 0) {
         return 0;
@@ -270,8 +269,8 @@ u8 GameMode4_IsEventRunning(void) {
 // an active profile: the game counts as won for the EA Sports Bio, the prize message (0x6E with the
 // event's base prize) is queued, GM_Earnings_GetLadderWinnings's amount (the base prize plus so
 // much a hole of the margin, at most 5 holes; 0 with mulligans) is paid and booked in
-// money.worldTourPurseMoneyThisCourse and
-// money.marginBonusMoneyThisCourse, and GameMode4_WinEvent scores the event. A loss changes nothing.
+// money.worldTourPurseMoneyThisCourse and money.marginBonusMoneyThisCourse, and GameMode4_WinEvent
+// scores the event. A loss changes nothing.
 void GameMode4_EndGame(void) {
     int nMargin;
     int nMoney;
@@ -300,9 +299,8 @@ void GameMode4_EndGame(void) {
 
 // Player 0 won a ladder event played as Skins (GameModeSkins_EndGame): the event's base prize
 // (GM_Earnings_GetLadderWinnings with no margin; 0 with mulligans), when it is not 0 and player 0's
-// profile is active, is announced (message 0x6E), paid and booked in money.worldTourPurseMoneyThisCourse.
-// Then
-// GameMode4_WinEvent scores the event.
+// profile is active, is announced (message 0x6E), paid and booked in
+// money.worldTourPurseMoneyThisCourse. Then GameMode4_WinEvent scores the event.
 void GameMode4_WinSkinsEvent(void) {
     s32 nPrize;
     int nMoney = GM_Earnings_GetLadderWinnings(0, 1, 0, &nPrize);
@@ -349,8 +347,7 @@ void GameMode4_QueueRegionFinalMessage(void) {
 // nReward - 1 unlocked, with a message (queue 3, 0x16); the bonus (gLadderEventBonus) paid twice.
 // For a final (kind 2): the World final (24) queues message 0x1A (queue 5) and, when trophy ball 15
 // is newly given, pays gEarningsTable.nLadderDone with its message and books it in
-// money.trophyBallMoneyThisCourse; a
-// region final queues message 20 + nEvent / 4 (queue 5).
+// money.trophyBallMoneyThisCourse; a region final queues message 20 + nEvent / 4 (queue 5).
 void GameMode4_WinEvent(void) {
     int nProfile = gPlayers[0].nIndex;
     int nEvent;

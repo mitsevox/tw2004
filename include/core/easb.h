@@ -79,7 +79,7 @@ typedef struct EASBAccomplishment {
     u16 szName[EASB_ACCOMPLISHMENT_NAME_SIZE];  // 0x00: wide text
     u32 uTime;                      // 0x80: when it was set, within 2003-2023
     u16 uLanguage;                  // 0x84: the language of szName (fn_801298FC)
-    u8 nImportance;                // 0x86: 1 to 250; the first sort key unless sorting by time
+    u8 nImportance;                 // 0x86: 1 to 250; the first sort key unless sorting by time
     u8 bValid;                      // 0x87
 } EASBAccomplishment;               // size 0x88
 LAYOUT_ASSERT(EASBAccomplishment, 0x88);
@@ -107,12 +107,12 @@ typedef struct EASBProduct {
     u32 nGamesPlayed;               // 0x0058: counter raised by fn_8012D8C4
     u32 nGamesWon;                  // 0x005C: counter raised by fn_8012D93C
     EASBAccomplishment aAccomplishments[EASB_MAX_ACCOMPLISHMENTS];  // 0x0060: cleared by fn_8012CD8C
-    u16 nStartLevel;                // 0x1160
+    u16 nStartLevel;                // 0x1160: the Bio's level when this game took its slot; 1 at first
     u16 nNextLevel;                 // 0x1162: the next Bio level that unlocks something here; only rises, up
-                                    // to EASB_MAX_LEVEL + 1
+                                    //         to EASB_MAX_LEVEL + 1
     u16 uGamesPlayedTypeLanguage;   // 0x1164: EASBInitParams.uGamesPlayedTypeLanguage
     u8 bValid;                      // 0x1166
-    u8 nImageSlot;                  // 0x1167
+    u8 nImageSlot;                  // 0x1167: which of EASBState.pImageBuffer's pictures is its own
 } EASBProduct;                      // size 0x1168
 LAYOUT_ASSERT(EASBProduct, 0x1168);
 
@@ -217,9 +217,11 @@ typedef struct EASBStorage {
     SFIOFuncTable callbacks;        // 0x000: a copy of EASBInitParams.pCallbacks
     TagSession savedSession;        // 0x044: the open file's session, kept between operations
     u32 uHeapID;                    // 0x08C
-    u8 bOpenedBefore;               // 0x090
+    u8 bOpenedBefore;               // 0x090: the save file has been opened or created; the next open picks
+                                    //        its operation by it
     u8 bFileOpen;                   // 0x091
-    u8 bCanReopen;                  // 0x092
+    u8 bCanReopen;                  // 0x092: set as the file is opened or created, cleared by a delete; while
+                                    //        it is 0 opening it again fails (EASB_ERROR_CANNOT_REOPEN)
     u8 unk93;
     s32 nSlotKind;                  // 0x094: how the game's slot was picked (fn_8012A4C4): 3 its own
                                     //        record, 2 an empty one, 1 the oldest; fn_80129F98's mode

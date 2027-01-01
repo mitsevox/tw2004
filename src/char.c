@@ -1308,7 +1308,7 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
 }
 
 // The front end's end callback of a texture load (the golfer that came in): passes the skins'
-// choices down to copy 0, puts the profile's logos on the model in use, and sets the menu's b81
+// choices down to copy 0, puts the profile's logos on the model in use, and sets the menu's bNewTextures
 // (FE_SetNewTexturesFlag).
 void Character_EndLoadTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
@@ -1449,8 +1449,8 @@ void CharacterTex_Close(void) {
     }
 }
 
-// Gives the character's dynamic texture pool entries back (a64 and a6C cleared) and marks its
-// textures not loaded (bTexLoaded).
+// Gives the character's dynamic texture pool entries back (apDynTex and aDynTexSlot cleared) and marks
+// its textures not loaded (bTexLoaded).
 void CharacterTex_ReleasePoolEntries(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nDynTex; i++) {
@@ -1463,8 +1463,8 @@ void CharacterTex_ReleasePoolEntries(Character* pChar) {
     pChar->bTexLoaded = 0;
 }
 
-// Takes free dynamic texture pool entries for the character until it has nDynTex of them: a64 gets each
-// entry's dynamic texture, a6C its index. It takes fewer when the pool runs out.
+// Takes free dynamic texture pool entries for the character until it has nDynTex of them: apDynTex
+// gets each entry's dynamic texture, aDynTexSlot its index. It takes fewer when the pool runs out.
 void CharacterTex_TakePoolEntries(Character* pChar) {
     int i;
     int n = 0;
@@ -1674,13 +1674,13 @@ void Character_PostInit(void) {
 }
 
 // Builds a character from its 'CHR ' object at pData: a header (its animation slot, a skin value, a
-// flag for bit 0x400 of uCharFlags, a model flag and five model values), its skin, the pCourseLights entries,
-// its model (SKEL_LoadFromMem; a golfer outside the front end gets the golfer model definitions),
-// its own animation library (kept when its clips are its own or in a bank, else queued as an
-// overlay of its slot), and its slider definitions. A golfer then gets club skin set nSet
-// (gClubSkinSets), and with bLook its look from pChoices. nId: the golfer id (nGolferId). nUnused:
-// not read. NULL when no character could be made.
-// The object is little-endian on disc; each value is swapped as it is read.
+// flag for bit 0x400 of uCharFlags, a model flag and five model values), its skin, the
+// pCourseLights entries, its model (SKEL_LoadFromMem; a golfer outside the front end gets the
+// golfer model definitions), its own animation library (kept when its clips are its own or in a
+// bank, else queued as an overlay of its slot), and its slider definitions. A golfer then gets club
+// skin set nSet (gClubSkinSets), and with bLook its look from pChoices. nId: the golfer id
+// (nGolferId). nUnused: not read. NULL when no character could be made. The object is little-endian
+// on disc; each value is swapped as it is read.
 Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8 bLook,
                                    SkinChoices* pChoices) {
     int nSize;
@@ -1863,7 +1863,7 @@ Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8
     return pChar;
 }
 
-// Fills a club skin's record: n0 = n (its caller passes the record's size, 8) and the skin.
+// Fills a club skin's record: nUnreadSize = n (its caller passes the record's size, 8) and the skin.
 void CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n) {
     pRef->nUnreadSize = n;
     pRef->pSkin = pSkin;
@@ -1873,10 +1873,10 @@ void CharSkinRef_Free(void* p) {
     Circular_MemFreeFunc(p);
 }
 
-// Makes a club skin set from a 'CLB ' object: per entry its club class, that class's aHeadHeights (the club
-// head bone's height), the entry's size and, 4 bytes on, its skin (SKN_Create) and a CharSkinRef
-// for it; aClubPoints gets the class's fixed club point (one for drivers and fairway woods, one each for
-// putters, 3 irons, 7 irons and wedges). NULL when out of memory.
+// Makes a club skin set from a 'CLB ' object: per entry its club class, that class's aHeadHeights (the
+// club head bone's height), the entry's size and, 4 bytes on, its skin (SKN_Create) and a CharSkinRef
+// for it; aClubPoints gets the class's fixed club point (one for drivers and fairway woods, one each
+// for putters, 3 irons, 7 irons and wedges). NULL when out of memory.
 CharSkinSet* Character_CreateClubSkinSet(u8* pData) {
     CharSkinSet* pSet;
     s32 nSize;
@@ -1941,8 +1941,8 @@ CharSkinSet* Character_CreateClubSkinSet(u8* pData) {
     return pSet;
 }
 
-// Frees the club skin sets (gClubSkinSets): each one's skins and apSkinRefs blocks, then the set. pSet is
-// not used: Legacy_Character_CloseModule passes the set it found, but both are freed here.
+// Frees the club skin sets (gClubSkinSets): each one's skins and apSkinRefs blocks, then the set. pSet
+// is not used: Legacy_Character_CloseModule passes the set it found, but both are freed here.
 void Character_FreeClubSkinSets(CharSkinSet* pSet) {
     int j;
     int i;
@@ -2423,10 +2423,10 @@ int Character_IsCrAPGolfer(int nPlayer) {
     return b;
 }
 
-// With a club set, sets the character's club class (0 the drivers, 1 the fairway woods, 2 the
-// putter, 3 irons 1-5, 4 irons 6-9, 5 the wedges; Character_SelectGameClub maps the clubs) and
-// moves the club head bone (0x53) to the club's length for that class (the set's aHeadHeights, the bone's y
-// offset). Nothing without a model or club set, or for a slot outside 0-2.
+// With a club set, sets the character's club class (0 the drivers, 1 the fairway woods, 2 the putter,
+// 3 irons 1-5, 4 irons 6-9, 5 the wedges; Character_SelectGameClub maps the clubs) and moves the club
+// head bone (0x53) to the club's length for that class (the set's aHeadHeights, the bone's y offset).
+// Nothing without a model or club set, or for a slot outside 0-2.
 void Character_SelectClub(Character* pChar, int nClass) {
     int nClubHeadBone;
 
@@ -2441,8 +2441,8 @@ void Character_SelectClub(Character* pChar, int nClass) {
 }
 
 // Sets the key the character's clips are looked up by (nClipKey, Char_SetClip) to nShotType. With
-// pNeverSet's mode (nTrackBytes) 6 and nShotType 0 it first stores 4, which the next line overwrites at once:
-// the key always ends as nShotType (Character_SetupForShot's same test keeps its 4).
+// pNeverSet's mode (nTrackBytes) 6 and nShotType 0 it first stores 4, which the next line overwrites
+// at once: the key always ends as nShotType (Character_SetupForShot's same test keeps its 4).
 void Character_SelectShotType(Character* pChar, int nShotType) {
     // fake match: nTrackBytes is compared unsigned here
     if (pChar->pNeverSet != NULL && (u32)pChar->pNeverSet->nTrackBytes == 6 && nShotType == 0) {
@@ -2734,14 +2734,14 @@ void Character_RegisterGolferStreamClientIG(void) {
 }
 
 // The front end's 'CHR ' stream handler, for the golfer the create-a-player menu is loading
-// (gpCrAPState->pLoadingGolfer): the UI file is parked in ARAM so its buffer can take a copy of the object
-// (header and data), and the object is freed; the character is made from the copy (the static heap
-// counting what it takes) and its textures loaded, then the UI file is brought back. The character
-// is placed at gFEGolferPos facing f19C, given the profile's created-golfer look for golfers 7 and
-// 29 (Character_ApplyCrAPSettings), set to club class 5 (the wedges) and its first clip. When it
-// is still the golfer the menu wants (pLoadingGolfer->nGolferId is nStreamingGolferId), its body and six club
-// skins are
-// listed on it (created golfers with one texture pool entry get two) and it takes its pool entries.
+// (gpCrAPState->pLoadingGolfer): the UI file is parked in ARAM so its buffer can take a copy of the
+// object (header and data), and the object is freed; the character is made from the copy (the static
+// heap counting what it takes) and its textures loaded, then the UI file is brought back. The
+// character is placed at gFEGolferPos facing fFacing, given the profile's created-golfer look for
+// golfers 7 and 29 (Character_ApplyCrAPSettings), set to club class 5 (the wedges) and its first clip.
+// When it is still the golfer the menu wants (pLoadingGolfer->nGolferId is nStreamingGolferId), its
+// body and six club skins are listed on it (created golfers with one texture pool entry get two) and
+// it takes its pool entries.
 void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     TStreamData* pCopy;
     Character* pChar;
@@ -2906,9 +2906,8 @@ void Character_UpdateClothesFE(void) {
     }
 }
 
-// Asks for player n's golfer to be dressed again (gSession.bClothesUpdateIG[n]; Character_UpdateClothesIG
-// does
-// it).
+// Asks for player n's golfer to be dressed again (gSession.bClothesUpdateIG[n];
+// Character_UpdateClothesIG does it).
 void Character_RequestClothesUpdateIG(int n) {
     gSession.bClothesUpdateIG[n] = 1;
 }
@@ -3051,7 +3050,7 @@ void Character_GetEndOfAnimationPosition(Character* pChar, f32* pOut) {
 }
 
 // Empties the character's four key-frame buffers (ska_shared.c's cache of a clip's decoded keys:
-// n00 -1, no clip), so the next pose decodes its keys again; AnimStream calls it when it hands out
+// nFrame -1, no clip), so the next pose decodes its keys again; AnimStream calls it when it hands out
 // the player's streamed clip data. The buffers' memory is kept.
 void Character_ClearKeyFrameBuffers(Character* pChar) {
     int i;
@@ -3098,7 +3097,7 @@ void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
 
 // Byte-swaps the character file's texture table in place (nBytes of 0x50-byte TexEntry rows), once:
 // bit 0x40 of the first row's uFlags marks it done. In each row the 8-byte name hash stays; the four
-// mip records (a 4-byte field, four 2-byte ones), nWidth, nHeight, nPalette and n3E are swapped,
+// mip records (a 4-byte field, four 2-byte ones), nWidth, nHeight, nPalette and nGXObj are swapped,
 // the nine single bytes after them stay and the last seven bytes are reversed as one field. A row
 // with nFormat 0 has its name unpacked (into a buffer nothing reads) and, when the row before has the
 // same name and uFlags bit 0 (the next texture goes with it), takes that bit too.
@@ -3163,7 +3162,7 @@ void Character_SwapTexPalettes(u8* pData, int nBytes) {
 // golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 while
 // gSession.uFlags has 0x4000), each class's part variant and its head, shaft and grip sets; then
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
-// menu golfer's b1D1 is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is not
+// menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is not
 // used; nothing without a character or its club set.
 void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, SkinChoices* pChoices) {
     int nGolfer;

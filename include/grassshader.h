@@ -28,11 +28,12 @@ typedef struct GrassShell {
 // The grass parameters SD_vShaderObject_Grass_Type_SetParameters is given (what the drawing reads).
 typedef struct GrassParams {
     u32 uUnreadDrawParam;
-    f32 aOriginAndTexWidth[3];  // 0x04  [0] and [1]: the x and z the fade is measured from; [nAxis]
-                                //       also the base of the grass texture's s
+    f32 aOriginAndTexWidth[3];  // 0x04  [0] and [1]: the cell's x and z; [2]: the width of one repeat of the
+                                //       blade texture. [0] (set 0) or [2] (set 1) is also subtracted for the
+                                //       texture's s
     f32 aSetAlphas[2];          // 0x10  per shell set: the opacity
     s32 aSetRuns[2];            // 0x18  per shell set: which of its two vertex runs to draw
-    f32 fBladeHeight;           // 0x20  the height of the upper vertices
+    f32 fBladeHeight;           // 0x20  how far the upper vertices are raised
     s32 nSet;                   // 0x24  which shell set to draw
 } GrassParams;
 
@@ -44,8 +45,8 @@ typedef struct GrassRenderData {
 
 // The grass type's data.
 typedef struct SD_SShaderTypeData_Grass_Static {
-    u16        aRowPoints[2][128]; // 0x000
-    u8         aRowSteps[2][128]; // 0x200
+    u16        aRowPoints[2][128]; // 0x000  the terrain points of the row being built and of the row before
+    u8         aRowSteps[2][128]; // 0x200  per point: the 0/1 step to its edge's other end
     GrassShell aShells[10];     // 0x300
     GrassWord* pBase;           // 0x350  the start of the packet being built
     GrassWord* pCur;            // 0x354  the next free vertex
@@ -56,7 +57,8 @@ typedef struct SD_SShaderTypeData_Grass_Static {
     MemPoolPtr pPool;           // 0x368  32 render records
     GrassParams* pParams;       // 0x36C  set by SD_vShaderObject_Grass_Type_SetParameters
     f32        fUnreadBladeHeight; // 0x370
-    s8         nRowOffset;      // 0x374
+    s8         nRowOffset;      // 0x374  the row's number % 8, kept in its vertices: picks the row's texture
+                                //        offset
     u8         unk375[3];
 } SD_SShaderTypeData_Grass_Static;
 LAYOUT_ASSERT(SD_SShaderTypeData_Grass_Static, 0x378);
@@ -66,26 +68,25 @@ extern SD_SShaderTypeData_Grass_Static* SD_gpGrassTypeData;
 
 // The data after the last node of a grass network (Grass_LoadNetworkData).
 typedef struct GrassChunkData {
-    s32 nTexture;               // 0x0
+    s32 nTexture;               // 0x0    row of gGrassTextureNames
     f32 fBladeHeight;           // 0x4
 } GrassChunkData;
 
 // The grass file ('gras' stream object, Grass_LoadStreamFile): a word giving the size of the part after its
-// 16-byte header, then this header, n0 halfwords, a word count and 16 bytes on, the records.
+// 16-byte header, then this header, nCells halfwords, a word count and 16 bytes on, the records.
 typedef struct GrassFileHeader {
-    s32 nCells;                 // 0x0
+    s32 nCells;                 // 0x0  the grid's cells, a halfword each
     u16 uVersion;               // 0x4  100: nGridMinX/nGridMinZ/nGridWidth are given
     s16 nGridMinX;              // 0x6
     s16 nGridMinZ;              // 0x8
-    s16 nGridWidth;             // 0xA
+    s16 nGridWidth;             // 0xA  cells along x
     u8  unkC[4];
 } GrassFileHeader;
 
 typedef struct GrassTile {
     s32 nVerts;                 // 0x0  its buffer needs (nVerts * 32 + 0x580) / 16 vertices (Grass_PlaceCell)
-    f32 fMinHeight;             // 0x4  } heights: the cell's bounding sphere spans fMinHeight to fMaxHeight +
-                                //      fBladeHeight
-    f32 fMaxHeight;             // 0x8  } (Grass_BuildVisibleList)
+    f32 fMinHeight;             // 0x4  } the cell's bounding sphere spans fMinHeight to fMaxHeight +
+    f32 fMaxHeight;             // 0x8  } the blade height (Grass_BuildVisibleList)
     u8  unkC[0x10 - 0xC];
     u32 aSetData[2];            // 0x10  per shell set: offsets from the file's start (after its first
                                 //       16 bytes), made into addresses on load
@@ -98,11 +99,11 @@ typedef struct GrassBuffer {
     f32   fZ;                   // 0x04  } Grass_DrawBuffers
     f32   fDistanceSquared;     // 0x08  its squared distance from the camera (Grass_PlaceCell's fourth
                                 //       argument)
-    s32   nPlacedKind;          // 0x0C  1 (Grass_PlaceCell)
-    u8    bPlaced;              // 0x10  1 when placed
+    s32   nPlacedKind;          // 0x0C  always 1 (Grass_PlaceCell)
+    u8    bPlaced;              // 0x10  in this frame's list; one left at 0 is queued for release
     u8    unk11[0x14 - 0x11];
-    u8    aMeshPart[0x40 - 0x14]; // 0x14  a render object: fn_8000827C sets it up (type 17),
-                                //       fn_80008248 when the buffer is put back
+    u8    aMeshPart[0x40 - 0x14]; // 0x14  a render object: fn_8000827C sets it up (type 17), fn_80008248 when
+                                  //       the buffer is put back
     void* pVerts;               // 0x40  nVerts 16-byte vertices (Grass_AllocBuffers); freed with the buffers
     s32   nVerts;               // 0x44  its vertex count: Grass_TakeFreeBuffer picks the smallest big enough
     struct GrassTile* pTile;    // 0x48  the file record it was built from
@@ -123,13 +124,14 @@ LAYOUT_ASSERT(GrassBuffer, 0x4C);
 typedef struct GrassManager {
     TexEntry*    pTex;          // 0x00  } the grass texture named by nTexture (akgras1..4), found by
     TexBank*     pBank;         // 0x04  } GrassRender_vBuildAndUploadOneTimeData
-    s16*         pCellTiles;    // 0x08  the grass file's n0 halfwords (Grass_LoadStreamFile)
-    struct GrassTile* pTiles;   // 0x0C  the grass file's nTiles records
+    s16*         pCellTiles;    // 0x08   per cell of the grid (nGridWidth x nGridLength): its row of pTiles,
+                                //        -1 for no grass
+    struct GrassTile* pTiles;   // 0x0C   the grass file's records
     s32          nTiles;        // 0x10
     s16          nGridMinX;     // 0x14  from a version-100 file's header, else -500
     s16          nGridMinZ;     // 0x16  from a version-100 file's header, else -500
     s16          nGridWidth;    // 0x18  from a version-100 file's header, else 400
-    s16          nGridLength;   // 0x1A  the header's n0 / nGridWidth
+    s16          nGridLength;   // 0x1A   the header's nCells / nGridWidth
     s32          nNetworks;     // 0x1C  the chunks added (Grass_LoadNetworkData); cleared when the grass is
                                 //       freed
     struct GrassChunkData* apNetworkData[10]; // 0x20  each chunk's data, byte-swapped in place
@@ -146,25 +148,26 @@ typedef struct GrassManager {
     f32          fMaxZ;         // 0xBC  }
     s32          nUnread1;      // 0xC0  10 at start
     u8           unkC4[0xD8 - 0xC4];
-    GrassBuffer** apReleaseQueue; // 0xD8  a stack of buffers (Grass_QueueRelease pushes, Grass_ReleaseQueued
-                                //       empties)
-    GrassBuffer** apFreeBuffers; // 0xDC  16 free buffers (Grass_AddFreeBuffer puts one back,
-                                //       Grass_TakeFreeBuffer takes the best fit)
+    GrassBuffer** apReleaseQueue; // 0xD8   a stack of buffers (Grass_QueueRelease pushes, Grass_ReleaseQueued
+                                  //        empties)
+    GrassBuffer** apFreeBuffers; // 0xDC   16 free buffers (Grass_AddFreeBuffer puts one back,
+                                 //        Grass_TakeFreeBuffer takes the best fit)
     s32          nBuffers;      // 0xE0  the records at pBuffers
     u32          nReleaseQueued; // 0xE4  apReleaseQueue's depth
-    u32          nFreeBuffers;  // 0xE8  apFreeBuffers's used slots
+    u32          nFreeBuffers;  // 0xE8   apFreeBuffers' used slots
     GrassBuffer* pBuffers;      // 0xEC  the nBuffers buffers
-    GrassBuffer** apVisibleBuffers[2]; // 0xF0  two buffer lists; nCurrentList picks the one in use
+    GrassBuffer** apVisibleBuffers[2]; // 0xF0   the placed buffers: this frame's list and the last one's
     s32          aNumVisibleBuffers[2]; // 0xF8  their lengths
-    s32          nCurrentList;  // 0x100
-    s32          nUnread2;      // 0x104
+    s32          nCurrentList;  // 0x100  which of the two is being drawn
+    s32          nUnread2;      // 0x104  0 at start
     // 0x108..0x230: the parameters GrassRender_vBuildAndUploadOneTimeData hands to
     // SD_vSetGrassParamsOnce.
-    f32          aTopTexGen[2][4]; // 0x108  from the grass lens: 1 + (its position - half its view) /
-                                //        its view, then -1 / its view
+    f32          aTopTexGen[2][4]; // 0x108  from the grass lens: 1 + (its position - half its view) / its
+                                   //        view, then -1 / its view
     u8           unk128[0x148 - 0x128];
     f32          aFade[2][4];   // 0x148  0, 0, 0, 1 + fFadeStart, then 1, 1, 1, -1 / fFadeLength
-    f32          aRowOffsets[8]; // 0x168  eight tuning values set at start (Grass_InitModule)
+    f32          aRowOffsets[8]; // 0x168  added to the blade texture's s, by row % 8; made at random
+                                 //        (Grass_UpdateView)
     u8           unk188[0x208 - 0x188];
     f32          vUnreadColor[4]; // 0x208  fColorLevel / 255 three times, then 0.5
     f32          vUnreadLookColor[4]; // 0x218  fLookColorLevel * fLookYFraction / 255 three times, then 0.5
@@ -177,7 +180,7 @@ typedef struct GrassManager {
     // per buffer and pass.
     f32          fUnreadDrawParam; // 0x348  fUnreadDrawSetting
     f32          fDrawX;        // 0x34C  the buffer's fX
-    f32          fDrawZ;        // 0x350  the buffer's f4
+    f32          fDrawZ;        // 0x350  the buffer's fZ
     f32          fDrawTexWidth; // 0x354  fBladeTexWidth
     f32          fDrawSet0Alpha; // 0x358  |z| of the camera's flattened direction
     f32          fDrawSet1Alpha; // 0x35C  |x| of it
@@ -185,7 +188,8 @@ typedef struct GrassManager {
     s32          nDrawSet1Run;  // 0x364  0 when its x is below 0, else 1
     f32          fDrawBladeHeight; // 0x368  fBladeHeight
     s32          nDrawSet;      // 0x36C  the pass (0 or 1)
-    void*        pStreamData;   // 0x370  an allocation; set while the grass is on (Grass_IsLoaded)
+    void*        pStreamData;   // 0x370  the 'gras' stream object; NULL while no grass is loaded
+                                //        (Grass_IsLoaded)
     u8           unk374[0x3A4 - 0x374];
     s32          nTexture;      // 0x3A4  the last chunk's GrassChunkData.nTexture
     // 0x3A8..0x420: values Grass_InitModule sets at start (given there).
@@ -193,32 +197,33 @@ typedef struct GrassManager {
     f32          fUnreadCellSizeZ; // 0x3AC  2.5
     f32          fTopCameraHeight; // 0x3B0  the height the grass lens looks down from (Grass_AimTopCamera);
                                    //        500
-    f32          fBladeTexWidth; // 0x3B4  0.6
+    f32          fBladeTexWidth; // 0x3B4  0.6: what one repeat of the blade texture covers
     f32          fBladeHeight;  // 0x3B8  the last chunk's GrassChunkData.fBladeHeight; 0.13
     f32          fColorLevel;   // 0x3BC  128
     f32          fLookColorLevel; // 0x3C0  128
-    f32          fFadeLength;   // 0x3C4  1.5
-    f32          fFadeStart;    // 0x3C8  2.6
-    s32          bDebugTopTexture; // 0x3CC  0
+    f32          fFadeLength;   // 0x3C4  1.5: the grass fades out over this distance
+    f32          fFadeStart;    // 0x3C8  2.6: where the fade starts, in fade lengths
+    s32          bDebugTopTexture; // 0x3CC  0; set: the top texture is drawn on the screen (Grass_Render)
     f32          fUnreadDrawSetting; // 0x3D0  128
-    f32          fRowOffsetRange; // 0x3D4  2.5914
-    f32          fLastRowOffsetRange; // 0x3D8  2.5914
-    s32          bUpdateOn;     // 0x3DC  1
-    s32          bDrawOn;       // 0x3E0  1
-    s32          bTopTextureOn; // 0x3E4  1
-    f32          fDrawRadius;   // 0x3E8  4.9
-    f32          fCenterAhead;  // 0x3EC  0
+    f32          fRowOffsetRange; // 0x3D4  2.5914: new row offsets are this times a random 0..1
+    f32          fLastRowOffsetRange; // 0x3D8  2.5914: new row offsets are made when fRowOffsetRange differs
+    s32          bUpdateOn;     // 0x3DC  1 (Grass_UpdateView)
+    s32          bDrawOn;       // 0x3E0  1 (Grass_Render)
+    s32          bTopTextureOn; // 0x3E4  1: the top texture is rendered (Grass_UpdateView)
+    f32          fDrawRadius;   // 0x3E8  4.9: how far around the center cells are placed
+    f32          fCenterAhead;  // 0x3EC  0: how far that center is ahead of the camera
     s32          nUnread3;      // 0x3F0  1
     u8           unk3F4[0x3F8 - 0x3F4];
-    f32          fLookYFraction; // 0x3F8
+    f32          fLookYFraction; // 0x3F8  where the y of the camera's direction lies from fLookYMin to
+                                 //        fLookYMax, 0..1
     f32          fLookYMax;     // 0x3FC  0
     f32          fLookYMin;     // 0x400  -0.36
     s32          nUnreadPlaced; // 0x404  } buffers placed with nPlacedKind 1 / otherwise (Grass_PlaceCell)
     s32          nUnreadPlacedOther; // 0x408  }
-    f32          fSwayAngle;    // 0x40C  0.78
+    f32          fSwayAngle;    // 0x40C  0.78: the direction the grass sways in
     f32          fSwayStepScale; // 0x410  0.16
-    f32          fSwayPhase;    // 0x414  0
-    f32          fSwaySpeed;    // 0x418  0.025
+    f32          fSwayPhase;    // 0x414  0: goes up by fSwaySpeed, wraps at 2 pi
+    f32          fSwaySpeed;    // 0x418  0.025: per 60th of a second
     f32          fSwayAmplitude; // 0x41C  0.025
 } GrassManager;
 

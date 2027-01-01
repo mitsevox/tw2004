@@ -191,11 +191,9 @@ void UIText_OnScreenLoad(UIText* pText) {
 // -2 draws it, -3 is taken and ignored; 0 sets its colour and 1 its shadow's colour (pArgs[0..3],
 // red, green, blue, alpha); 3 sets its string (kept as an offset from the element) and 4 answers
 // it; 5 its alignment (0 centred, 1 right, else left); 6 its position (pArgs[0..2]); 8 its
-// colour-table colour nColor (the low 16 bits of pArgs[0]) and nUnreadColorHigh (the high 16); 16 / 17 set /
-// answer
-// nMenuValue; 18 / 19 set its box's width / height (fBoxWidth, fBoxHeight) from an integer, 20 / 21 answer
-// them as
-// integers.
+// colour-table colour nColor (the low 16 bits of pArgs[0]) and nUnreadColorHigh (the high 16); 16 /
+// 17 set / answer nMenuValue; 18 / 19 set its box's width / height (fBoxWidth, fBoxHeight) from an
+// integer, 20 / 21 answer them as integers.
 void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult) {
     u32 uValue;
 

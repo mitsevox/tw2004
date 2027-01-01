@@ -20,7 +20,7 @@ typedef struct StrokePrize {
 // A skin's value at one rating (GM_Earnings_GetSkinsHoleValue).
 typedef struct SkinsValue {
     s32  aValue[4];             // 0x00  holes 1..6, 7..12, 13..17, 18
-    s32  nMenuPrize;            // 0x10
+    s32  nMenuPrize;            // 0x10  the prize the menus show for a skins game
 } SkinsValue;
 
 // A ladder event's prize (LadderedMode.c).
@@ -170,7 +170,7 @@ typedef struct CoursePrice {
 #define EARN_NUM_MULTS   29
 
 // A row of the first table (12 bytes): a range of values and what it maps to. A menu message
-// (GM_vLookUpEarningsRange) looks a value up: the first row with nMin - 1 <= value <= n4 gives n8.
+// (GM_vLookUpEarningsRange) looks a value up: the first row with nMin - 1 <= value <= nMax gives nResult.
 typedef struct EarningsRange {
     s32  nMin;                  // 0x0
     s32  nMax;                  // 0x4
@@ -188,12 +188,15 @@ typedef struct EarningsTable {
     MatchPrize aLadderPrize[25];    // 0x5E4  per ladder event
     MiniPrize aMini[20];            // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
-    s32  aAwardPrizes[12];      // 0x9B4  read by index by a menu message (GM_vGetEarningsTableA9B4)
-    s32  nAllMedalsPrize;       // 0x9E4  paid with award 0xC, once every challenge has a medal (GameMode5)
+    s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read
+                                //        it
+    s32  nAllMedalsPrize;       // 0x9E4  paid with award 0xC, once every challenge has a medal
+                                //        (PlayNowMode.c)
     u8   unk9E8[0x9F0 - 0x9E8];
     s32  nLadderDone;           // 0x9F0  paid when the last ladder event is won
     u8   unk9F4[0xA24 - 0x9F4];
-    s32  nCalendarMedalPrize;   // 0xA24  paid with award 0x1C after a challenge (GameMode5)
+    s32  nCalendarMedalPrize;   // 0xA24  paid with award 0x1C, for a best medal on the calendar's challenge
+                                //        (PlayNowMode.c)
     u8   unkA28[0xA54 - 0xA28];
     BioAccomplishment aBio[NUM_BIO_ACCOMPLISHMENTS];    // 0xA54
     u8   unk181C[0x1860 - 0x181C];
@@ -226,17 +229,18 @@ int  GM_GetHighestRatedGolfer(void);                         // the best rating 
 s32  GM_Earnings_GetSkinsHoleValue(int nRating, int nHole);  // a skin's value
 u8   GM_Earnings_AwardTrophyBall(int nPlayer, int nAward);   // gives the award unless the player has it
 // Whether nValue and szName are already among the top five of a record: kind i of course k's
-// records, or table i of recB[k] / recC[k] (HighScoreRecords_GetSkillZoneRecordType and
-// Earnings_GetLongDriveRecordType give the table). MC.c tests the u8 result.
+// records, or table i of aSkillZoneRecords[k] / aLongDriveRecords[k] (HighScoreRecords_GetSkillZoneRecordType
+// and Earnings_GetLongDriveRecordType give the table). MC.c tests the u8 result.
 u8   HighScoreRecords_RecordExist(int i, int nValue, const char* szName, int k);
 u8   HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName, int k);
 u8   HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, int k);
 // Offer nValue and szName to record kind nKind of the table that the game mode and
-// gpGame->nCurHoleNum pick (MC.c sets both to reach recB and recC, and passes nPlayer 5).
-// Earnings.c tests for 2 or 4, a new best.
+// gpGame->nCurHoleNum pick (MC.c sets both to reach aSkillZoneRecords and aLongDriveRecords, and
+// passes nPlayer 5). Earnings.c tests for 2 or 4, a new best.
 int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
 void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags bHitObject..bBunkerThisShot
-void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (bBunkerThisHole..b312)
+void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (bBunkerThisHole..
+                                           // madeittogreen)
 void GM_ClearGameBonusStats(int nPlayer);  // clear the player's money breakdown for the round
 u8   Earnings_IsTourAwardEarned(int nPlayer, int nAward);
 void EarningsInfo_RegisterStreamClients(void);
