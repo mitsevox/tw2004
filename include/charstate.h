@@ -207,6 +207,7 @@ LAYOUT_ASSERT(SkinMaterial, 0x1C);
 typedef struct SkinBlock {
     u8   aUnread[0x50];
 } SkinBlock;
+LAYOUT_ASSERT(SkinBlock, 0x50);
 
 // A skin's description (SkinModel.pDesc), as loaded from its file.
 typedef struct SkinDesc {
@@ -598,8 +599,8 @@ typedef struct HwsBurn {
     HwsOverrideTable* pOverride; // 0x04  channel data used instead of the description's
                                  //       (HwsBurn_SetOverrideTable)
     s32  nParts;                // 0x08  pDesc->nParts
-    s32* aVariant;              // 0x0C  per part: its variant, -1 all (HwsBurn_SetPartVariant)
-    s32* aOption;               // 0x10  per part: its option, -1 all (HwsBurn_SetPartOption)
+    s32* aVariants;             // 0x0C  per part: its variant, -1 all (HwsBurn_SetPartVariant)
+    s32* aOptions;              // 0x10  per part: its option, -1 all (HwsBurn_SetPartOption)
     u8   unk14[4];
     s32  nMorphs;               // 0x18  SkinMorph_GetNumTargets(pDesc)
     s32* aDroppedMorphs;        // 0x1C  per morph target: leave it out (HwsBurn_DropMorphTarget)
@@ -877,16 +878,15 @@ void  HwsOverrideTable_SetChannel(HwsOverrideTable* pTable, int nChannel, void* 
 void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int nChannel,
                                     u8 bKeep);
 
-// hwsBurn.c: pfn is called with pSkin on each SkinDesc.pMaterialEntries entry the burn copies; HwsBurn_Burn
-// makes the burnt skin's description.
+// hwsBurn.c: makes a new skin description with only what the chosen look needs.
 HwsBurn* HwsBurn_Create(SkinDesc* pDesc);
 void  HwsBurn_Destroy(HwsBurn* pBurn);
-void  HwsBurn_SetMaterialCallback(HwsBurn* pBurn, void (*pfn)(Skin* pSkin, SkinMaterialEntry* pEntry),
-                                  Skin* pSkin);
+void  HwsBurn_SetMaterialCallback(HwsBurn* pBurn,
+                                  void (*pfnCallback)(Skin* pSkin, SkinMaterialEntry* pEntry), Skin* pSkin);
 void  HwsBurn_SetPartVariant(HwsBurn* pBurn, int nPart, s32 nVariant);
 void  HwsBurn_SetPartOption(HwsBurn* pBurn, int nPart, s32 nOption);
-void  HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pOverride);
-void  HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n);
+void  HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pTable);
+void  HwsBurn_DropMorphTarget(HwsBurn* pBurn, int nMorph);
 SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 
 // SkinBurn.c: shrinks a skin to the look chosen for it.
