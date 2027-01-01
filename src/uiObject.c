@@ -1,9 +1,6 @@
-// uiObject.c (EA's uiObject.c, golf/ui core/istudio runtime in TW06 and TW07): the 3D objects the
-// in-round UI draws for Swing.c: the power-boost display (a quad grown by the boost level and a
-// ring per level) and the spin display (a model tilted and rolled by the spin asked for), drawn by
-// UI_Obj_RenderBoostUI through a camera of its own. TW07's uiObject.c has UI_Obj_InitModule,
-// UI_Obj_CloseModule, UI_Obj_InitForRender, UI_Obj_ResetBoostRings, ... UI_Obj_RenderBoostUI in
-// this order and shape (TW07 adds the "tappa spinna" set-up between them).
+// uiObject.c: the 3D objects the in-round UI draws for Swing.c: the power-boost display (a quad
+// grown by the boost level and a ring per level) and the spin display (a model tilted and rolled by
+// the spin asked for), drawn by UI_Obj_RenderBoostUI through a camera of its own.
 
 #include "game_types.h"
 #include "engine.h"
@@ -339,7 +336,6 @@ void UI_Obj_RenderBoostUI(int nObj) {
             LLMath_CopyVec(vPos, gpUIObjModel->mObjToWorld[3]);
             gpUIObjModel->mObjToWorld[3][3] = 1.0f;
             UI_Obj_DrawSpinModel();
-            // EA bug: mRotation's copy goes back into mScale and mScale's into mRotation
             LLMath_CopyMat44(mSave0, gpUIObjModel->mScale);
             LLMath_CopyMat44(mSave40, gpUIObjModel->mRotation);
             LLMath_CopyMat44(mSave80, gpUIObjModel->mObjToWorld);
