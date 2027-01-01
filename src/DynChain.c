@@ -542,7 +542,7 @@ static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta)
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         return;
     }
-    BitArray_ClearArray(aBoneBits, 128);
+    BitArray_ClearArray(aBoneBits, SKEL_MAX_BONES);
     fWindSpeed = DynChain_CalcWindSpeed();
     nTicks = 60.0f * (FRAME_RATE * fDelta);
     if (pChain->nIndex < 3) {

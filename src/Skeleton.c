@@ -206,7 +206,7 @@ void SKEL_ResetIKSkeleton(Skeleton* pSkel) {
     int i;
 
     pSkel->fIKBlendLeft = 0.0f;
-    BitArray_ClearArray(pSkel->aIKBones, 0x80);
+    BitArray_ClearArray(pSkel->aIKBones, SKEL_MAX_BONES);
     vec4flt_Zero(pSkel->vHipOffset);
     vec4flt_Zero(pSkel->vHipOffsetWeighted);
     pSkel->fHipOffsetWeight = 1.0f;
@@ -534,7 +534,7 @@ void SKEL_PostTransformIKSkeleton(Character* pChar) {
     }
     Quat_Multiply(pSkel->qLeftHandFromGrip, pGrip->qRot, pWrist->qRot);
     BitArray_ClearBit(pModel->aRotUpdateBits, nWrist);
-    BitArray_ClearArray(aBits, 0x80);
+    BitArray_ClearArray(aBits, SKEL_MAX_BONES);
     BitArray_SetBit(aBits, CharModel_GetBoneIndexMapped(pModel, 0x23));
     SKEL_TransformBones(pModel, aBits);
     LLMath_mat44fltMultiply(pModel->pMatrices[nGrip], (Vec4*)pChar->pClubSet->aClubPoints[pChar->nClubClass],
@@ -717,7 +717,7 @@ static Skeleton* SKEL_CreateIKSkeleton(CharModel* pModel, CharModelDefs* pDefs) 
     pSkel->pUsedRots = pSkel->pIKRots;
     pSkel->nIKClubClass = -1;
     pSkel->nIKClipKey = -1;
-    BitArray_ClearArray(pSkel->aIKBones, 0x80);
+    BitArray_ClearArray(pSkel->aIKBones, SKEL_MAX_BONES);
     pSkel->nUnread = 0;
     pSkel->fHipRaiseMax = 0.1f;
     pSkel->fHipLowerMax = 0.2f;
@@ -796,8 +796,8 @@ CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLef
     for (i = 0; i < pModel->nBones; i++) {
         Quat_IdentifyForMul(pModel->pBones[i].qLocalRot);
     }
-    BitArray_FillArray(pModel->aRotUpdateBits, 0x80);
-    BitArray_FillArray(pModel->aPosUpdateBits, 0x80);
+    BitArray_FillArray(pModel->aRotUpdateBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pModel->aPosUpdateBits, SKEL_MAX_BONES);
     pModel->bLeftHanded = bLeftHanded;
     SKEL_GenerateBoneLookupTable(pModel);
     SKEL_GenerateLeftHandedTable(pModel);
@@ -806,7 +806,7 @@ CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLef
     } else {
         pModel->pSkel = NULL;
     }
-    BitArray_FillArray(aAll, 0x80);
+    BitArray_FillArray(aAll, SKEL_MAX_BONES);
     SKEL_TransformBones(pModel, aAll);
     pModel->pPonytailChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_TAIL1),
                                              DYNCHAIN_TAIL, 0);
@@ -886,22 +886,22 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
     f32 (*pSkelRot)[4];
     int i;
 
-    BitArray_ClearArray(aCur, 0x80);
+    BitArray_ClearArray(aCur, SKEL_MAX_BONES);
     BitArray_SetBit(aCur, 0);
     if (pModel->pSkel != NULL) {
         if (0.0f == pModel->pSkel->fIKWeight) {
-            BitArray_ClearArray(aSkel, 0x80);
+            BitArray_ClearArray(aSkel, SKEL_MAX_BONES);
         } else {
-            BitArray_CopyArray(pModel->pSkel->aIKBones, aSkel, 0x80);
+            BitArray_CopyArray(pModel->pSkel->aIKBones, aSkel, SKEL_MAX_BONES);
         }
         pSkelRot = pModel->pSkel->pUsedRots;
     } else {
-        BitArray_ClearArray(aSkel, 0x80);
+        BitArray_ClearArray(aSkel, SKEL_MAX_BONES);
         pSkelRot = NULL;
     }
-    BitArray_MergeArrayWithOr(pModel->aRotUpdateBits, pModel->aPosUpdateBits, aModel, 0x80);
+    BitArray_MergeArrayWithOr(pModel->aRotUpdateBits, pModel->aPosUpdateBits, aModel, SKEL_MAX_BONES);
     LLMath_IdentifyMat(mScale);
-    if (BitArray_Intersects(aBits, aCur, 0x80)) {
+    if (BitArray_Intersects(aBits, aCur, SKEL_MAX_BONES)) {
         Quat_Copy(pModel->pBones[0].qLocalRot, pModel->pPoses[0].qRot);
         Quat_Copy(pModel->pBones[0].vLocalPos, pModel->pPoses[0].vPos);
         Quat_QuatToMatrix(pModel->pPoses[0].qRot, pModel->pMatrices[0]);
@@ -917,7 +917,7 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
 
     for (i = 1; i < pModel->nBones; i++) {
         pBone = &pModel->pBones[i];
-        BitArray_ClearArray(aParent, 0x80);
+        BitArray_ClearArray(aParent, SKEL_MAX_BONES);
         BitArray_SetBit(aParent, pBone->nParent);
         if (i == CharModel_GetBoneIndex(pModel, 0x22)) {
             SKEL_SetHalfJoint(pModel, CharModel_GetBoneIndex(pModel, 0x22),
@@ -949,11 +949,12 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
                 BitArray_SetBit(pModel->aRotUpdateBits, CharModel_GetBoneIndex(pModel, 0x35));
             }
         }
-        if (BitArray_Intersects(aBits, aCur, 0x80) || BitArray_Intersects(aBits, aParent, 0x80)) {
+        if (BitArray_Intersects(aBits, aCur, SKEL_MAX_BONES) ||
+            BitArray_Intersects(aBits, aParent, SKEL_MAX_BONES)) {
             pPose = &pModel->pPoses[i];
-            if (BitArray_Intersects(aModel, aCur, 0x80)) {
+            if (BitArray_Intersects(aModel, aCur, SKEL_MAX_BONES)) {
                 pParentPose = &pModel->pPoses[pBone->nParent];
-                if (BitArray_Intersects(pModel->aPosUpdateBits, aCur, 0x80)) {
+                if (BitArray_Intersects(pModel->aPosUpdateBits, aCur, SKEL_MAX_BONES)) {
                     Quat_RotateVector(pParentPose->qRot, pBone->vLocalPos, vPos);
                     Quat_Add(pParentPose->vPos, vPos, pPose->vPos);
                     pPose->vPos[3] = 0.0f;
@@ -964,8 +965,8 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
                         }
                     }
                 }
-                if (BitArray_Intersects(pModel->aRotUpdateBits, aCur, 0x80)) {
-                    if (BitArray_Intersects(aSkel, aCur, 0x80)) {
+                if (BitArray_Intersects(pModel->aRotUpdateBits, aCur, SKEL_MAX_BONES)) {
+                    if (BitArray_Intersects(aSkel, aCur, SKEL_MAX_BONES)) {
                         Quat_Multiply(pSkelRot[i], pBone->qLocalRot, qRot);
                         Quat_Multiply(qRot, pParentPose->qRot, pPose->qRot);
                     } else {
@@ -984,12 +985,12 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
             LLMath_CopyMat44(mOut, pModel->pMatrices[i]);
             Vec4_CopyPoint(pPose->vPos, pModel->pMatrices[i][3]);
             SKEL_UpdateSkinningMatrix(pModel, pModel->pMatrices[i], i);
-            BitArray_MergeArrayWithOr(aBits, aCur, aBits, 0x80);
+            BitArray_MergeArrayWithOr(aBits, aCur, aBits, SKEL_MAX_BONES);
         }
-        BitArray_ShiftUp(aCur, aCur, 0x80, 1);
+        BitArray_ShiftUp(aCur, aCur, SKEL_MAX_BONES, 1);
     }
-    BitArray_FillArray(pModel->aRotUpdateBits, 0x80);
-    BitArray_FillArray(pModel->aPosUpdateBits, 0x80);
+    BitArray_FillArray(pModel->aRotUpdateBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pModel->aPosUpdateBits, SKEL_MAX_BONES);
 }
 
 // Copies pPose's local rotations (bones in its aRotBits) and positions (aPosBits) into
@@ -1005,8 +1006,8 @@ void SKEL_UpdateState(CharModel* pModel, TSkeletonState* pPose, u8 bTransform) {
     f32 qTurn[4];
     int i;
 
-    BitArray_CopyArray(pPose->aRotBits, aRot, 0x80);
-    BitArray_CopyArray(pPose->aPosBits, aPos, 0x80);
+    BitArray_CopyArray(pPose->aRotBits, aRot, SKEL_MAX_BONES);
+    BitArray_CopyArray(pPose->aPosBits, aPos, SKEL_MAX_BONES);
     for (i = 0; i < pModel->nBones; i++) {
         if (BitArray_TestBit(aRot, i)) {
             if (pModel->bLeftHanded) {
@@ -1052,7 +1053,7 @@ void SKEL_UpdateState(CharModel* pModel, TSkeletonState* pPose, u8 bTransform) {
         }
     }
     if (bTransform) {
-        BitArray_MergeArrayWithOr(pPose->aPosBits, pPose->aRotBits, aAll, 0x80);
+        BitArray_MergeArrayWithOr(pPose->aPosBits, pPose->aRotBits, aAll, SKEL_MAX_BONES);
         SKEL_TransformBones(pModel, aAll);
     }
 }
@@ -1069,23 +1070,23 @@ void SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonState* 
     int i;
     int nLast;
 
-    BitArray_MergeArrayWithAnd(pA->aPosBlendBits, pB->aPosBlendBits, aPos, 0x80);
-    BitArray_MergeArrayWithAnd(pA->aRotBlendBits, pB->aRotBlendBits, aRot, 0x80);
-    BitArray_ClearArray(aCur, 0x80);
+    BitArray_MergeArrayWithAnd(pA->aPosBlendBits, pB->aPosBlendBits, aPos, SKEL_MAX_BONES);
+    BitArray_MergeArrayWithAnd(pA->aRotBlendBits, pB->aRotBlendBits, aRot, SKEL_MAX_BONES);
+    BitArray_ClearArray(aCur, SKEL_MAX_BONES);
     BitArray_SetBit(aCur, nBone);
     nLast = nBone + nCount - 1;
-    BitArray_ClearArray(pOut->aRotBits, 0x80);
-    BitArray_ClearArray(pOut->aPosBits, 0x80);
+    BitArray_ClearArray(pOut->aRotBits, SKEL_MAX_BONES);
+    BitArray_ClearArray(pOut->aPosBits, SKEL_MAX_BONES);
     for (i = nBone; i <= nLast; i++) {
-        if (BitArray_Intersects(aRot, aCur, 0x80)) {
+        if (BitArray_Intersects(aRot, aCur, SKEL_MAX_BONES)) {
             SKA_BlendQuat(pA->aBones[i].qRot, pB->aBones[i].qRot, pOut->aBones[i].qRot, fT);
-            BitArray_MergeArrayWithOr(pOut->aRotBits, aCur, pOut->aRotBits, 0x80);
+            BitArray_MergeArrayWithOr(pOut->aRotBits, aCur, pOut->aRotBits, SKEL_MAX_BONES);
         }
-        if (BitArray_Intersects(aPos, aCur, 0x80)) {
+        if (BitArray_Intersects(aPos, aCur, SKEL_MAX_BONES)) {
             SKA_BlendVec3(pA->aBones[i].vPos, pB->aBones[i].vPos, pOut->aBones[i].vPos, fT);
-            BitArray_MergeArrayWithOr(pOut->aPosBits, aCur, pOut->aPosBits, 0x80);
+            BitArray_MergeArrayWithOr(pOut->aPosBits, aCur, pOut->aPosBits, SKEL_MAX_BONES);
         }
-        BitArray_ShiftUp(aCur, aCur, 0x80, 1);
+        BitArray_ShiftUp(aCur, aCur, SKEL_MAX_BONES, 1);
     }
 }
 

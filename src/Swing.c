@@ -477,7 +477,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         pObj->pModel->pSkel->nShoulderFrames = 4;
     }
     if (pObj->pBlend != NULL) {
-        pObj->fBackswing = pObj->pBlend->fBlendClipFraction;
+        pObj->fBackswing = pObj->pBlend->fSwingArcFraction;
     } else {
         pObj->fBackswing = 0.0f;
     }
@@ -493,14 +493,15 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         if (fAnimTime >= pSw->fTimeSwingStart + fFrac * (pSw->fTimeSwingTop - pSw->fTimeSwingStart)) {
             SKATime_SetTimeScale(pObj->anim, 1.0f);
             CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
-            if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
-                            pObj->pBlend->pBlendClip->fStartTime
-                                    + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
-                pSw->fTimeBallHit = pObj->fAnimTime + (pObj->pBlend->pEvents[2].fTime - pObj->afSwingTop[1])
-                                  + pObj->afSwingTop[3];
+            if (SKA_SampleSwingProfile(pObj->pBlend, &pObj->swingTop,
+                                       pObj->pBlend->pSwingProfile->fStartTime +
+                                           (pObj->fAnimTime - pSw->fTimeSwingStart))) {
+                pSw->fTimeBallHit = pObj->fAnimTime +
+                                    (pObj->pBlend->pTags[2].fTime - pObj->swingTop.fDownswingTime) +
+                                    pObj->swingTop.fDownswingLag;
             }
             CharacterState_UpdateSKAState(pObj);
-            pObj->nClampEvent = 2;
+            pObj->nClampTag = 2;
             pSw->fTimeSwingTop = pObj->fAnimTime;
             Character_Set1634(pObj, 0.0f);
             Character_Set1630(pObj, 0.0f);
@@ -578,13 +579,15 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         SW_vSetSwingStrength(nPlayer);
         SKATime_SetTimeScale(pObj->anim, 1.0f);
         CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
-        if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
-                        pObj->pBlend->pBlendClip->fStartTime + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
-            pSw->fTimeBallHit = pObj->fAnimTime + (pObj->pBlend->pEvents[2].fTime - pObj->afSwingTop[1])
-                              + pObj->afSwingTop[3];
+        if (SKA_SampleSwingProfile(pObj->pBlend, &pObj->swingTop,
+                                   pObj->pBlend->pSwingProfile->fStartTime +
+                                       (pObj->fAnimTime - pSw->fTimeSwingStart))) {
+            pSw->fTimeBallHit = pObj->fAnimTime +
+                                (pObj->pBlend->pTags[2].fTime - pObj->swingTop.fDownswingTime) +
+                                pObj->swingTop.fDownswingLag;
         }
         CharacterState_UpdateSKAState(pObj);
-        pObj->nClampEvent = 2;
+        pObj->nClampTag = 2;
         pSw->fTimeSwingTop = pObj->fAnimTime;
         Character_Set1634(pObj, 0.0f);
         Character_Set1630(pObj, 0.0f);
@@ -683,7 +686,7 @@ static u8 SW_vStateBackSwingFigit(int nPlayer) {
 // the replay mode), each frame the stick is forward (y at most 96) and more than about 17 units
 // (squared distance over 300) from the centre sample, that reading becomes the follow-through and
 // mis-hit sample, so what counts is the last such reading before impact. When the animation reports
-// impact (nClampEvent < 0): IK relaxed, state 5, SW_vImpact, spin allowed for a human outside a
+// impact (nClampTag < 0): IK relaxed, state 5, SW_vImpact, spin allowed for a human outside a
 // replay, the mis-hit rumble on a pad outside a replay, and event 0x2B on a putt.
 static u8 SW_vStateDownSwing(int nPlayer) {
     Player*    p;
@@ -716,7 +719,7 @@ static u8 SW_vStateDownSwing(int nPlayer) {
             pSw->nMishitY = nY;
         }
     }
-    if (pObj->nClampEvent < 0) {
+    if (pObj->nClampTag < 0) {
         SKEL_RelaxIK(pObj->pModel->pSkel);
         gPlayers[nPlayer].swing.nState = 5;
         SW_vImpact(nPlayer);

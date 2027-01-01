@@ -1018,7 +1018,7 @@ void Gaud_SwingBallHit(u8 nPlayer) {
                     pClip = gPlayers[nPlayer].pChar->pCurClip;
                     if (pClip != NULL) {
                         // the clip name's first 8 characters as one u64
-                        uName = *(u64*)pClip->name;
+                        uName = *(u64*)pClip->szName;
                         if (uName == 0x67646C66756C3332ULL || uName == 0x66646C66756C3332ULL) {
                             nCrowd = 2;
                         }

@@ -1383,7 +1383,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 // repeats are left, else the camera kind's idle clip (FE_CrapGetIdleAnim); nIdleCount counts the
 // idles, and after the fifth (not zoomed) the clip is picked with club 2 instead of 0, the zoom is
 // reset and on camera kinds 0 and 2 he turns back to face front (bPadLocked keeps the pad from
-// turning him meanwhile). A clip with pBlendClip set takes the profile's handedness
+// turning him meanwhile). A clip with pSwingProfile set takes the profile's handedness
 // (FE_CRAPSetHandednessForScreen; he is turned to face PI when he becomes left-handed), any other
 // is played right-handed.
 static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
@@ -1427,7 +1427,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
     } else {
         pClip = FE_CrapGetIdleAnim();
     }
-    if (pClip->pBlendClip != NULL) {
+    if (pClip->pSwingProfile != NULL) {
         if (!Character_IsLeftHanded(gpCrAPState->pShown->pChar) && FE_GetCurrentProfile()->choices.bLeftHanded
             != 0) {
             FE_SetCrapRotation(0, PI);
@@ -1557,11 +1557,11 @@ void FE_SetCrAPCameraIdleState(int nState) {
         pClip = FE_CrapGetIdleAnim();
         if (pClip != NULL) {
             if (gpCrAPState->nQueuedState != 1 && gpCrAPState->nQueuedState != 0) {
-                FE_QueueCrAPAnim(pClip->name, NULL, 0, 0);
+                FE_QueueCrAPAnim(pClip->szName, NULL, 0, 0);
                 FE_SetDelayTextureSwap(0, 0.0f);
                 gpCrAPState->nUnlockState = 2;
             } else {
-                strncpy(gpCrAPState->szQueuedAnim, pClip->name, sizeof(gpCrAPState->szQueuedAnim));
+                strncpy(gpCrAPState->szQueuedAnim, pClip->szName, sizeof(gpCrAPState->szQueuedAnim));
                 gpCrAPState->nUnlockState = 2;
             }
         }
@@ -1588,7 +1588,7 @@ int FE_IsGolferReady(void) {
 // Play animation szAnim on the golfer shown and switch the CrAP camera to shot szShot, both blended in
 // when bBlend (else cut). The camera takes the club (render state 1) or ball (2) screen's shot kind 3
 // or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). Golfer 29, the female created
-// golfer, falls back to the 'f' version of an animation he lacks. A clip with pBlendClip set plays
+// golfer, falls back to the 'f' version of an animation he lacks. A clip with pSwingProfile set plays
 // with the profile's handedness (choices.bLeftHanded; a right-hander is turned round to PI for a
 // left-handed profile), any other right-handed. Returns 1 when the animation started (its name is kept
 // in szCurAnim); 0 when asset animations are off (FE_CrAP_GetTriggerAnims: the camera does not switch
@@ -1621,7 +1621,7 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
         if (pClip == NULL) {
             return 0;
         }
-        if (pClip->pBlendClip != NULL) {
+        if (pClip->pSwingProfile != NULL) {
             if (!Character_IsLeftHanded(gpCrAPState->pShown->pChar)
                 && FE_GetCurrentProfile()->choices.bLeftHanded
                 != 0) {

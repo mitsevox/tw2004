@@ -1059,10 +1059,10 @@ Skin* SKN_Create(u8* pData, u8 bHighMem) {
     pSkin->bFootPoints = 0;
     pBones = pModel->pPoses;
     SKN_SwapBonePoses(pBones, pModel->nBones);
-    BitArray_FillArray(pSkin->pose.aRotBits, 0x80);
-    BitArray_FillArray(pSkin->pose.aPosBits, 0x80);
-    BitArray_FillArray(pSkin->pose.aPosBlendBits, 0x80);
-    BitArray_FillArray(pSkin->pose.aRotBlendBits, 0x80);
+    BitArray_FillArray(pSkin->pose.aRotBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkin->pose.aPosBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkin->pose.aPosBlendBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkin->pose.aRotBlendBits, SKEL_MAX_BONES);
     for (i = 0; i < pModel->nBones; i++) {
         Quat_Copy(pBones[i].qRot, pSkin->pose.aBones[i].qRot);
         Quat_Copy(pBones[i].vPos, pSkin->pose.aBones[i].vPos);

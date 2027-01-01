@@ -104,17 +104,17 @@ void SKABlendData_Init(TSKABlendData** ppNode, int nType, int nFormat, SKABlendF
     if ((*ppNode)->nFormat == 0) {
         (*ppNode)->pPose = AllocPoolMem(gSkelPosePool);
         if ((*ppNode)->pPose == NULL) return;
-        BitArray_ClearArray((*ppNode)->pPose->aRotBits, 128);
-        BitArray_ClearArray((*ppNode)->pPose->aPosBits, 128);
-        BitArray_FillArray((*ppNode)->pPose->aPosBlendBits, 128);
-        BitArray_FillArray((*ppNode)->pPose->aRotBlendBits, 128);
+        BitArray_ClearArray((*ppNode)->pPose->aRotBits, SKEL_MAX_BONES);
+        BitArray_ClearArray((*ppNode)->pPose->aPosBits, SKEL_MAX_BONES);
+        BitArray_FillArray((*ppNode)->pPose->aPosBlendBits, SKEL_MAX_BONES);
+        BitArray_FillArray((*ppNode)->pPose->aRotBlendBits, SKEL_MAX_BONES);
     } else if ((*ppNode)->nFormat == 1) {
         (*ppNode)->pPose = AllocPoolMem(gMorphPosePool);
         if ((*ppNode)->pPose == NULL) return;
-        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.aRotBits, 128);
-        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.aPosBits, 128);
-        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.aPosBlendBits, 128);
-        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.aRotBlendBits, 128);
+        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.aRotBits, SKEL_MAX_BONES);
+        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.aPosBits, SKEL_MAX_BONES);
+        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.aPosBlendBits, SKEL_MAX_BONES);
+        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.aRotBlendBits, SKEL_MAX_BONES);
         for (i = 0; i < 3; i++) {
             BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].aBits, SKELPOSE_NUM_MORPHS);
             for (j = 0; j < SKELPOSE_NUM_MORPHS; j++) {
@@ -373,7 +373,8 @@ void SKABlender_Update(Character* pChar, TSKABlendData* pNode, CharModel* pModel
                         pClipOther = pSwap;
                         pFirst = pB;
                     }
-                    if ((pClipFirst->uFlags & 0x10) && !(pClipOther->uFlags & 0x10)) {
+                    if ((pClipFirst->uFlags & SKA_CLUB_IN_HAND) &&
+                        !(pClipOther->uFlags & SKA_CLUB_IN_HAND)) {
                         pPose = pFirst->pPose;
                         LLMath_CopyVec(pChar->qGripFromRoot, pPose->aBones[pChar->nGripBone].qRot);
                         LLMath_CopyVec(pChar->vGripFromRoot, pPose->aBones[pChar->nGripBone].vPos);

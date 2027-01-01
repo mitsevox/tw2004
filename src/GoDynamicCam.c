@@ -1483,10 +1483,10 @@ u8 DynamicCam_ChoosePairedSequenceOrCamera(int ePlayerID, u8 checkReaction, Came
     *pSequence = NULL;
     *pLink = NULL;
     if (checkReaction && gPlayers[ePlayerID].pChar->pReactionClip != NULL) {
-        animName = gPlayers[ePlayerID].pChar->pReactionClip->name;
+        animName = gPlayers[ePlayerID].pChar->pReactionClip->szName;
     }
     if (animName == NULL && gPlayers[ePlayerID].pChar->pCurClip != NULL) {
-        animName = gPlayers[ePlayerID].pChar->pCurClip->name;
+        animName = gPlayers[ePlayerID].pChar->pCurClip->szName;
     }
     if (animName != NULL) {
         if (GameEffects_IsLetterboxOn()) {

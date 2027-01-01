@@ -62,7 +62,7 @@ u8             gSlotsDoubleBuffered;
 void* AnimLib_FindByName(AnimLib* pLib, const char* pName) {
     int i;
     for (i = 0; i < pLib->nClips; i++) {
-        if (pLib->ppClips[i] != NULL && strcmp(((TSkeletonAnimation*)pLib->ppClips[i])->name, pName) == 0) {
+        if (pLib->ppClips[i] != NULL && strcmp(((TSkeletonAnimation*)pLib->ppClips[i])->szName, pName) == 0) {
             return pLib->ppClips[i];
         }
     }
@@ -106,14 +106,14 @@ void SKALIB_InitModule(void) {
     gLastReactionClips =
         Circular_MemAllocFunc(4 * sizeof(*gLastReactionClips), MEMTYPE_LOW, 0, "skalib.c", 508);
     Mem_set(gLastReactionClips, 0, 4 * sizeof(*gLastReactionClips));
-    gSKAAram8BitFrame = gSkaFrame2Space;
-    gSKAAram8BitFrame = (u8*)((((uptr)gSKAAram8BitFrame >> 5) + 1) << 5);
-    gSKAAram16BitFrame = gSkaFrame1Space;
-    gSKAAram16BitFrame = (u8*)((((uptr)gSKAAram16BitFrame >> 5) + 1) << 5);
-    gSKAAramRanges = gSkaRangeSpace;
-    gSKAAramRanges = (u8*)((((uptr)gSKAAramRanges >> 5) + 1) << 5);
-    gSKAAramKeys = gSkaKeySpace;
-    gSKAAramKeys = (u8*)((((uptr)gSKAAramKeys >> 5) + 1) << 5);
+    gpSKAAram8BitFrame = gSkaFrame2Space;
+    gpSKAAram8BitFrame = (u8*)((((uptr)gpSKAAram8BitFrame >> 5) + 1) << 5);
+    gpSKAAram16BitFrame = gSkaFrame1Space;
+    gpSKAAram16BitFrame = (u8*)((((uptr)gpSKAAram16BitFrame >> 5) + 1) << 5);
+    gpSKAAramRanges = gSkaRangeSpace;
+    gpSKAAramRanges = (u8*)((((uptr)gpSKAAramRanges >> 5) + 1) << 5);
+    gpSKAAramKeys = gSkaKeySpace;
+    gpSKAAramKeys = (u8*)((((uptr)gpSKAAramKeys >> 5) + 1) << 5);
 }
 
 static void ClipBank_Free(ClipBank* pBank);
@@ -176,8 +176,8 @@ static void ClipBank_Free(ClipBank* pBank) {
 
     for (i = 0; i < pBank->nClips; i++) {
         pClip = pBank->ppClips[i];
-        if (pClip != NULL && (pClip->uFlags & 4)) {
-            GoARAM_Free(pClip->uAram);
+        if (pClip != NULL && (pClip->uFlags & SKA_IN_ARAM)) {
+            GoARAM_Free((uptr)pClip->p16BitFrames);
         }
     }
     if (pBank->pFile != NULL) {
@@ -1452,7 +1452,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             // a clip of an overlay library ('SAL '/'SAC ') is little-endian on disc
             SKA_SwapClip(pData + (uptr)pSrc->pRecords[i].pClip);
             pClipSrc = pData + (uptr)pSrc->pRecords[i].pClip;
-            nHdr     = ((TSkeletonAnimation*)pClipSrc)->pTracks - pClipSrc;
+            nHdr     = (u8*)((TSkeletonAnimation*)pClipSrc)->pTracks - pClipSrc;
             Mem_cpy(pHdr, pClipSrc, nHdr);
             nCopied = nHdr;
             pOut    = (u8*)pHdr + nHdr;
@@ -1473,7 +1473,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             }
             n = ((TSkeletonAnimation*)pClipSrc)->nFixedRotBytes +
                 ((TSkeletonAnimation*)pClipSrc)->nBaseAngleBytes;
-            Mem_cpy(pOut, (u8*)((TSkeletonAnimation*)pClipSrc)->uAram - n, n);
+            Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->p16BitFrames - n, n);
             pOut += n;
             nCopied += n;
             if (((TSkeletonAnimation*)pClipSrc)->nMtaLibBytes != 0) {
@@ -1486,11 +1486,11 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             }
             n = (pHdr->nTracks * 2 + 31) / 32 * 4;
             Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->p8BitAxes, n);
-            pHdr->p8BitAxes = pOut;
+            pHdr->p8BitAxes = (u32*)pOut;
             pOut += n;
             nCopied += n;
             Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->p16BitAxes, n);
-            pHdr->p16BitAxes = pOut;
+            pHdr->p16BitAxes = (u32*)pOut;
             nCopied += n;
             // fake match: the four sizes are rounded up to 32 through one u32 scratch, tested and
             // rounded from the size itself (a local per size, or rounding the local in place, gives
@@ -1505,7 +1505,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
                 uAl = ((pHdr->n8BitStride >> 5) + 1) << 5;
             }
             nStride2   = uAl;
-            pSrc1      = (u8*)((TSkeletonAnimation*)pClipSrc)->uAram;
+            pSrc1      = ((TSkeletonAnimation*)pClipSrc)->p16BitFrames;
             pSrc2      = ((TSkeletonAnimation*)pClipSrc)->p8BitFrames;
             pHdr->n16BitBytes = nStride1 * pHdr->nFrames;
             pHdr->n8BitBytes = nStride2 * pHdr->nFrames;
@@ -1526,16 +1526,16 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             uAramStart = uAram;
             if (pHdr->n16BitBytes != 0) {
                 for (f = 0; f < pHdr->nFrames; f++) {
-                    Mem_cpy(gSKAAram16BitFrame, pSrc1, pHdr->n16BitStride * 2);
-                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAram16BitFrame, uAram, nStride1));
+                    Mem_cpy(gpSKAAram16BitFrame, pSrc1, pHdr->n16BitStride * 2);
+                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAram16BitFrame, uAram, nStride1));
                     uAram += nStride1;
                     pSrc1 += pHdr->n16BitStride * 2;
                 }
             }
             if (pHdr->n8BitBytes != 0) {
                 for (f = 0; f < pHdr->nFrames; f++) {
-                    Mem_cpy(gSKAAram8BitFrame, pSrc2, pHdr->n8BitStride);
-                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAram8BitFrame, uAram, nStride2));
+                    Mem_cpy(gpSKAAram8BitFrame, pSrc2, pHdr->n8BitStride);
+                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAram8BitFrame, uAram, nStride2));
                     uAram += nStride2;
                     pSrc2 += pHdr->n8BitStride;
                 }
@@ -1545,14 +1545,14 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             pHdr->n16BitStride = (s32)nStride1 / 2;
             pHdr->n8BitStride = nStride2;
             if (n50 != 0) {
-                Mem_cpy(gSKAAramRanges, ((TSkeletonAnimation*)pClipSrc)->pRanges, pHdr->nRangeBytes);
-                GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAramRanges, uAram, n50Al));
+                Mem_cpy(gpSKAAramRanges, ((TSkeletonAnimation*)pClipSrc)->pRanges, pHdr->nRangeBytes);
+                GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAramRanges, uAram, n50Al));
                 uAram += n50Al;
             }
             pHdr->nRangeBytes = n50Al;
             if (n4C != 0) {
-                Mem_cpy(gSKAAramKeys, ((TSkeletonAnimation*)pClipSrc)->pKeys, pHdr->nKeyBytes);
-                GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAramKeys, uAram, n4CAl));
+                Mem_cpy(gpSKAAramKeys, ((TSkeletonAnimation*)pClipSrc)->pKeys, pHdr->nKeyBytes);
+                GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAramKeys, uAram, n4CAl));
             }
             pHdr->nKeyBytes = n4CAl;
             SKA_PatchMemory(pHdr, uAramStart);
@@ -1721,8 +1721,8 @@ void AnimLib_ReloadSlot(void) {
 
     for (i = 0; i < gClipBanks[nSlot]->nClips; i++) {
         pClip = gClipBanks[nSlot]->ppClips[i];
-        if (pClip != NULL && (pClip->uFlags & 4)) {
-            GoARAM_Free(pClip->uAram);
+        if (pClip != NULL && (pClip->uFlags & SKA_IN_ARAM)) {
+            GoARAM_Free((uptr)pClip->p16BitFrames);
         }
     }
     pSlot = &gLibSlots[nSlot];
@@ -1880,7 +1880,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
                 pSlot = NULL;
                 nPick = AnimLib_RandomIndex(*pUsed, nCount);
                 if (nCount > 1
-                    && AnimLib_WasLastPlayed(nPlayer, ((TSkeletonAnimation*)ppClips[nPick])->name, &pSlot,
+                    && AnimLib_WasLastPlayed(nPlayer, ((TSkeletonAnimation*)ppClips[nPick])->szName, &pSlot,
                                                         nGroup, nStyle, nClub)) {
                     if (++nPick >= nCount) {
                         nPick = 0;
@@ -1905,7 +1905,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
                         }
                     }
                     if (pSlot != NULL) {
-                        strcpy(pSlot, ((TSkeletonAnimation*)ppClips[nPick])->name);
+                        strcpy(pSlot, ((TSkeletonAnimation*)ppClips[nPick])->szName);
                     }
                     *pUsed |= uUsed;
                 }

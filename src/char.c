@@ -167,12 +167,12 @@ void Character_InitSKATags(Character* pChar, TSkeletonAnimation* pBlend, f32 fSt
     int i;
 
     Character_ResetSKATags(pChar);
-    if (pBlend->pEvents != NULL) {
-        for (i = 0; i < pBlend->nEvents; i++) {
-            uId = pBlend->pEvents[i].uId;
-            if (uId < 5 || uId > 14 || pBlend->pEvents[i].fTime > 0.0f) {
+    if (pBlend->pTags != NULL) {
+        for (i = 0; i < pBlend->nTags; i++) {
+            uId = pBlend->pTags[i].uId;
+            if (uId < 5 || uId > 14 || pBlend->pTags[i].fTime > 0.0f) {
                 pChar->aTags[uId].bSet = 1;
-                pChar->aTags[uId].fTime = fStart + pBlend->pEvents[i].fTime;
+                pChar->aTags[uId].fTime = fStart + pBlend->pTags[i].fTime;
             }
         }
     }
@@ -224,10 +224,10 @@ void Character_InitBoneState(Character* pChar, TSkeletonState* pPose) {
     Skin* pSkin = pChar->pSkin;
 
     if (pSkin != NULL) {
-        BitArray_ClearArray(pPose->aRotBits, 0x80);
-        BitArray_ClearArray(pPose->aPosBits, 0x80);
-        BitArray_FillArray(pPose->aPosBlendBits, 0x80);
-        BitArray_FillArray(pPose->aRotBlendBits, 0x80);
+        BitArray_ClearArray(pPose->aRotBits, SKEL_MAX_BONES);
+        BitArray_ClearArray(pPose->aPosBits, SKEL_MAX_BONES);
+        BitArray_FillArray(pPose->aPosBlendBits, SKEL_MAX_BONES);
+        BitArray_FillArray(pPose->aRotBlendBits, SKEL_MAX_BONES);
         for (i = 0; i < pChar->pModel->nBones; i++) {
             Quat_Copy(pSkin->pose.aBones[i].qRot, pPose->aBones[i].qRot);
             Quat_Copy(pSkin->pose.aBones[i].vPos, pPose->aBones[i].vPos);
@@ -239,10 +239,10 @@ void Character_InitBoneState(Character* pChar, TSkeletonState* pPose) {
 // two cleared.
 void Character_InitBoneStateBits(Character* pChar, TSkeletonState* pPose) {
     if (pChar->pSkin != NULL) {
-        BitArray_FillArray(pPose->aPosBlendBits, 0x80);
-        BitArray_FillArray(pPose->aRotBlendBits, 0x80);
-        BitArray_ClearArray(pPose->aRotBits, 0x80);
-        BitArray_ClearArray(pPose->aPosBits, 0x80);
+        BitArray_FillArray(pPose->aPosBlendBits, SKEL_MAX_BONES);
+        BitArray_FillArray(pPose->aRotBlendBits, SKEL_MAX_BONES);
+        BitArray_ClearArray(pPose->aRotBits, SKEL_MAX_BONES);
+        BitArray_ClearArray(pPose->aPosBits, SKEL_MAX_BONES);
     }
 }
 
@@ -536,7 +536,7 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
     if (pChar->pfnPreBones != NULL) {
         pChar->pfnPreBones();
     }
-    BitArray_FillArray(auBits, 0x80);
+    BitArray_FillArray(auBits, SKEL_MAX_BONES);
     SKEL_TransformBones(pChar->pModel, auBits);
     if (Character_IsGolfer(pChar)) {
         Character_UpdateTestPoints(pChar);
@@ -753,7 +753,7 @@ static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg
     if (pChar == NULL) {
         return;
     }
-    BitArray_ClearArray(auBits, 0x80);
+    BitArray_ClearArray(auBits, SKEL_MAX_BONES);
     if (!Character_IsGolfer(pChar)) {
         return;
     }
@@ -779,7 +779,7 @@ static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg
         BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x44));
         BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x47));
     }
-    if (BitArray_Intersects(auBits, auBits, 0x80)) {
+    if (BitArray_Intersects(auBits, auBits, SKEL_MAX_BONES)) {
         SKEL_TransformBones(pChar->pModel, auBits);
     }
 }
@@ -958,7 +958,7 @@ static void Character_IKLegToGround(Character* pChar, TGD_TerrainInfo* pCourse, 
 void Character_SetPosition(Character* pChar, f32* pPos, u8 bPlace) {
     u32 auBits[4];
 
-    BitArray_FillArray(auBits, 0x80);
+    BitArray_FillArray(auBits, SKEL_MAX_BONES);
     if (pChar != NULL) {
         LLMath_CopyVec(pPos, pChar->pModel->pBones->vLocalPos);
         if (bPlace) {
@@ -1017,13 +1017,13 @@ static Character* Character_Create(void) {
     pNode = NULL;
     pChar = Circular_MemAllocFunc(sizeof(Character), MEMTYPE_LOW, 0x40, "char.c", 0x8A4);
     pChar->pfnPreBones = NULL;
-    for (i = 0; i < 4; i++) {
-        pChar->buffers[i].nFrame = -1;
-        pChar->buffers[i].pClip = NULL;
-        pChar->buffers[i].pFixedRots = NULL;
-        pChar->buffers[i].p8BitRots = NULL;
-        pChar->buffers[i].p16BitRots = NULL;
-        pChar->buffers[i].pBuf = Circular_MemAllocFunc(0x890, MEMTYPE_LOW, 0x40, "char.c", 0x8AF);
+    for (i = 0; i < CHARACTER_NUM_EXPANDED_FRAMES; i++) {
+        pChar->aExpandedFrames[i].nFrame = -1;
+        pChar->aExpandedFrames[i].pClip = NULL;
+        pChar->aExpandedFrames[i].pFixedRots = NULL;
+        pChar->aExpandedFrames[i].p8BitRots = NULL;
+        pChar->aExpandedFrames[i].p16BitRots = NULL;
+        pChar->aExpandedFrames[i].pRots = Circular_MemAllocFunc(0x890, MEMTYPE_LOW, 0x40, "char.c", 0x8AF);
     }
     pNode = &pChar->blend;
     SKATime_Init((TSKATime*)pChar->anim);
@@ -1058,7 +1058,7 @@ static Character* Character_Create(void) {
     pChar->pBlend = NULL;
     pChar->fBackswing = 0.0f;
     pChar->nGroup = -1;
-    pChar->nClampEvent = -1;
+    pChar->nClampTag = -1;
     pChar->pReactionClip = NULL;
     pChar->nFootPointStart = -1;
     pChar->nView = 0;
@@ -1091,8 +1091,8 @@ void Character_PreHoleInit(void) {
     CharacterTex_PreHoleInit();
 }
 
-// Poses the character at the moment of impact: the blend's time set to its event 2 (the ball hit;
-// fAnimTime from fAnimStart, that event's time in the blend and afSwingTop[1]), uCharFlags bits
+// Poses the character at the moment of impact: the blend's time set to its tag 2 (the ball hit;
+// fAnimTime from fAnimStart, that tag's time and swingTop.fDownswingTime), uCharFlags bits
 // 0x10000, 8 and 4 set (4: the update sets it up for the shot), then one animation update of no
 // length with the skeleton's clip cleared.
 void Character_AlignCharacterForShotImpact(Character* pChar) {
@@ -1101,7 +1101,8 @@ void Character_AlignCharacterForShotImpact(Character* pChar) {
         pChar->uCharFlags |= 8;
         pChar->uCharFlags |= 4;
         pChar->pModel->pSkel->pClip = NULL;
-        pChar->fAnimTime = pChar->fAnimStart + SKA_GetTagTime(pChar->pBlend, 2) - pChar->afSwingTop[1];
+        pChar->fAnimTime = pChar->fAnimStart + SKA_GetTagTime(pChar->pBlend, 2) -
+                           pChar->swingTop.fDownswingTime;
         Character_UpdateAnimation(pChar, 0, 0.0f);
         pChar->pModel->pSkel->pClip = NULL;
     }
@@ -2144,7 +2145,7 @@ int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) 
     f32 qGrip[4];
     f32 qTurn[4];
 
-    if (pClip->uFlags & 0x10) {
+    if (pClip->uFlags & SKA_CLUB_IN_HAND) {
         if (pChar->uCharFlags & 0x4000) {
             pChar->uCharFlags &= ~0x4000;
             pChar->pModel->pBones[pChar->nGripBone].nParent = pChar->nWristBone;
@@ -2260,8 +2261,8 @@ void Character_Free(Character* pChar) {
         }
         SKEL_Free(pChar->pModel);
         pChar->pModel = NULL;
-        for (i = 0; i < 4; i++) {
-            Circular_MemFreeFunc(pChar->buffers[i].pBuf);
+        for (i = 0; i < CHARACTER_NUM_EXPANDED_FRAMES; i++) {
+            Circular_MemFreeFunc(pChar->aExpandedFrames[i].pRots);
         }
         if (pChar->pCourseLights != NULL) {
             Circular_MemFreeFunc(pChar->pCourseLights);
@@ -2591,7 +2592,7 @@ static void Character_SetupForShot(Character* pChar) {
         CharModel_GetBoneIndex(pChar->pModel, 1);      // the results are not used
         CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_IGDRIVER);
         pClip = Char_SetClip(pChar, IGSKA_SWING, pChar->nStyle, NULL);
-        if (pClip->pBlendClip == NULL) {
+        if (pClip->pSwingProfile == NULL) {
             SKEL_ResetIKSkeleton(pSkel);
             SKEL_SetIKSolutionWeight(pChar->pModel->pSkel, 0.0f);
             pChar->pModel->pSkel->fIKBlendLeft = 0.0f;
@@ -2601,7 +2602,7 @@ static void Character_SetupForShot(Character* pChar) {
             pSkel->pClip = pClip;
             SKA_SetLeftHanded(pChar->pModel->bLeftHanded);
             if (bClipTime) {
-                SKA_Update(pChar, pClip, &pSkel->pose, 0, pClip->pEvents[2].fTime);
+                SKA_Update(pChar, pClip, &pSkel->pose, NULL, pClip->pTags[2].fTime);
             } else {
                 SKA_Update(pChar, pClip, &pSkel->pose, 0, 0.0f);
             }
@@ -3058,17 +3059,17 @@ void Character_GetEndOfAnimationPosition(Character* pChar, f32* pOut) {
     Character_GetBonePos(pChar, 0, pOut);
 }
 
-// Empties the character's four key-frame buffers (ska_shared.c's cache of a clip's decoded keys:
-// nFrame -1, no clip), so the next pose decodes its keys again; AnimStream calls it when it hands out
-// the player's streamed clip data. The buffers' memory is kept.
+// Forgets the frames the character has decoded from its clips (aExpandedFrames), so the next pose
+// decodes its frames again; AnimStream calls it when it hands out the player's streamed clip data.
+// The buffers' memory is kept.
 void Character_ClearKeyFrameBuffers(Character* pChar) {
     int i;
-    for (i = 0; i < 4; i++) {
-        pChar->buffers[i].nFrame = -1;
-        pChar->buffers[i].pClip = NULL;
-        pChar->buffers[i].pFixedRots = NULL;
-        pChar->buffers[i].p8BitRots = NULL;
-        pChar->buffers[i].p16BitRots = NULL;
+    for (i = 0; i < CHARACTER_NUM_EXPANDED_FRAMES; i++) {
+        pChar->aExpandedFrames[i].nFrame = -1;
+        pChar->aExpandedFrames[i].pClip = NULL;
+        pChar->aExpandedFrames[i].pFixedRots = NULL;
+        pChar->aExpandedFrames[i].p8BitRots = NULL;
+        pChar->aExpandedFrames[i].p16BitRots = NULL;
     }
 }
 
@@ -3572,9 +3573,9 @@ CamLens* Camera_GetCurrentLens(void) {
 f32 SKA_GetTagTime(TSkeletonAnimation* pBlend, u64 uEvent) {
     int i;
 
-    for (i = 0; i < pBlend->nEvents; i++) {
-        if (pBlend->pEvents[i].uId == uEvent) {
-            return pBlend->pEvents[i].fTime;
+    for (i = 0; i < pBlend->nTags; i++) {
+        if (pBlend->pTags[i].uId == uEvent) {
+            return pBlend->pTags[i].fTime;
         }
     }
     return 0.0f;
