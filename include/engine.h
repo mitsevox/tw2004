@@ -910,7 +910,7 @@ typedef struct ParticleParams {
                                 //       fn_80099758 replaces it with pi/2 minus it
     f32  fDispersionAngleRange; // 0x3C
     f32  fYaw;                  // 0x40  } the emitter's rotation (fn_80099758 makes its matrix from it);
-    f32  fPitch;                // 0x44  }   fn_800A30E4 writes fYaw
+    f32  fPitch;                // 0x44  }   PsBallFx_PlayEffect writes fYaw
     f32  fRoll;                 // 0x48  }
     f32  fYawRotSpeed;          // 0x4C  added to fYaw per unit of time (fn_8009912C)
     f32  fUnreadPitchRotSpeed;  // 0x50  not read

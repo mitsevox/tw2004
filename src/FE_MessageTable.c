@@ -2647,7 +2647,7 @@ static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
 
     n = 0;
     for (i = 0; i < 29; i++, n++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 3) break;
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_NONE) break;
     }
     pResult->i = n;
 }
@@ -3035,7 +3035,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     int  n;
 
     n = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[nProfile].aLadderAward[i].bWon) {
             n++;
         }
@@ -3142,7 +3142,7 @@ static void GM_vGetProfileNumLadderEventsWon(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[pArgs[0].i].aLadderAward[i].bWon != 0) {
             n++;
         }
@@ -3161,7 +3161,7 @@ static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
         n = 1;
     }
     for (i = 0; i < 29; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] != 3) {
+        if (gpSaveData[pArgs[0].i].aMedal[i] != CHALLENGE_MEDAL_NONE) {
             n++;
         }
     }

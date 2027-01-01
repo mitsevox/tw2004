@@ -204,7 +204,7 @@ void PasswordManager_SetDefaults(void) {
     gpPasswordUnlocks->nLongestPutt = 0;
     gpPasswordUnlocks->nBestRound = 0;
     gpPasswordUnlocks->bChanged = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         gpPasswordUnlocks->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {
@@ -217,14 +217,14 @@ void PasswordManager_SetDefaults(void) {
         gpPasswordUnlocks->aMoneyListAward[i].bWon = 0;
     }
     // runs past the 75 awards, as in SaveProfile_InitNew
-    for (i = 0; i < 118; i++) {
+    for (i = 0; i < RTE_NUM_EVENTS; i++) {
         gpPasswordUnlocks->aRTEAward[i].bWon = 0;
     }
     for (i = 0; i < 75; i++) {
         UserInfo_SetPar5EagleStat(gpPasswordUnlocks, 0, i, 0);
     }
     for (i = 0; i < 29; i++) {
-        gpPasswordUnlocks->aMedal[i] = 3;
+        gpPasswordUnlocks->aMedal[i] = CHALLENGE_MEDAL_NONE;
     }
     gpPasswordUnlocks->nUnreadMedal = 3;
 
@@ -340,7 +340,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     pProfile->nLongestPutt = 0;
     pProfile->nBestRound = 0;
     pProfile->bChanged = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         pProfile->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {
@@ -354,14 +354,14 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     }
     // 118 (the real-time event count) runs past the 75 awards into aLadderAward and aAward, which
     // are cleared anyway
-    for (i = 0; i < 118; i++) {
+    for (i = 0; i < RTE_NUM_EVENTS; i++) {
         pProfile->aRTEAward[i].bWon = 0;
     }
     for (i = 0; i < 75; i++) {
         UserInfo_SetPar5EagleStat(pProfile, 0, i, 0);
     }
     for (i = 0; i < 29; i++) {
-        pProfile->aMedal[i] = 3;
+        pProfile->aMedal[i] = CHALLENGE_MEDAL_NONE;
     }
     pProfile->nUnreadMedal = 3;
 

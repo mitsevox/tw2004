@@ -332,7 +332,7 @@ void GO_vCloseFE(void) {
     MC_DeInit();
     PostFx_DeInit();
     FEObj_CloseModule();
-    GameMode4_CloseFE();
+    GameMode4_CloseFE_Empty();
     Aud_ExitSession(1);
     GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();

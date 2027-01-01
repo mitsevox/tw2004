@@ -179,7 +179,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `while (i < N) a[i++] = v;` and `for` unroll differently.** Clearing an 18-entry
   array (GameMode2 `fn_800F8B08`), the `while (h < 18)` form unrolls by 9 and the `for` form by
   6; count the stores per iteration to tell which one EA wrote. Likewise a five-player reset in GameMode16
-  `GameModeSkillZoneTarget_ClearPerHoleData` matched only as `i = 0; while (i < 5) gPlayers[i++].nDC0 = 20;`, not as a `for`
+  `GameModeSkillZoneTarget_ClearPerHoleData` matched only as `i = 0; while (i < NUM_PLAYER_SLOTS) gPlayers[i++].ballsHit = 20;`, not as a `for`
   or a pointer walk.
 - **[verified] `x = f(); if (x == NULL) { while (x == NULL) {...} }` gives CodeWarrior's "test the result,
   then jump to the loop test" shape** (`cmplwi r3,0; bne end; b test`). UCirc.c's Circular_CreateBuffer 96.15 ->

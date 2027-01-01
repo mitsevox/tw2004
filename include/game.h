@@ -159,7 +159,7 @@ void STATEFUNC_SimulateExit(int nPlayer);
 void fn_80062B70(void);
 void fn_80062B74(int nPlayer);
 void fn_80062B78(int nPlayer);
-void fn_80062C38(void);
+void GUI_UpdateShotUIData(void);
 void fn_80062C5C(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
 void fn_80062CB0(int a, u8 b);
@@ -907,44 +907,68 @@ u16  GetDateFromCellIndex(u32 nCell);            // the date in a grid cell
 s32  GetCellIndexFromDate(u16 nDate);
 
 // GameMode_SkillZoneBase.c: what the target games (modes 13..17) share
-extern f32 gSkillZoneCups[40][4];         // the target list: gSkillZoneNumCups points (w = 1)
-extern s8  gSkillZoneNumCups;                // the number of targets
+
+#define SKILLZONE_MAX_TARGET_HITS         4     // modes 13 and 16: how often a target scores
+#define SKILLZONETARGET_NUM_BALLS         20    // mode 16: the balls a player starts with
+#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17
+
+// Which part of a target a surface is (GameModeSkillZoneBase_GetBullsEyeColor).
+typedef enum SZ_BullsEyeColors_t {
+    SKILLZONE_RING_BULLSEYE = 0,
+    SKILLZONE_RING_1 = 1,
+    SKILLZONE_RING_2 = 2,
+    SKILLZONE_RING_3 = 3,
+    SKILLZONE_RING_4 = 4,
+    SKILLZONE_RING_NONE = 5     // not a target
+} SZ_BullsEyeColors_t;
+
+// What message 0x33 says a shot scored: a surface (SURFACE_*), or one of these.
+enum {
+    SKILLZONE_TEXT_CLOSED_OUT = 200,    // a target that pays no more
+    SKILLZONE_TEXT_NEW_TARGET = 201,    // mode 13: a target not hit before
+    SKILLZONE_TEXT_ALL_TARGETS = 202,   // the prize for hitting every target
+    SKILLZONE_TEXT_SHORT_DRIVE = 203,   // a drive shorter than the player's longest
+    SKILLZONE_TEXT_LONG_DRIVE = 214     // past the drive line
+};
+
+extern f32 gSkillZoneCups[SKILLZONE_MAX_TARGETS][4];    // the targets' positions (w = 1)
+extern s8  gSkillZoneNumCups;
 int  GameModeSkillZoneBase_GetCupCount(void);
-void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut);
+void GameModeSkillZoneBase_GetCupPosition(int iGreenIndex, f32* xPosition);
 void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
-void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void);       // sort the targets by distance from the tee
-void GameModeSkillZoneBase_SetCup(int nPlayer, s8 n);
-void GameModeSkillZoneBase_SetCup_AlignGolfer(int nPlayer, s8 n);
-u8   GameModeSkillZoneBase_PickPrevTarget(int nPlayer);          // previous target
-u8   GameModeSkillZoneBase_PickTarget(int nPlayer);          // next target
-s8   GameModeSkillZoneBase_GetGreenIndexHit(int nPlayer);          // the target nearest the ball
-int  GameModeSkillZoneBase_GetGreenTargetted(int nPlayer);        // the target nearest the player's aim point
-s32  GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface);
-void GameModeSkillZoneBase_ClearPerHoleData(void);                 // every player's target-game state cleared
+void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void);
+void GameModeSkillZoneBase_SetCup(int PlayerID, s8 cupID);
+void GameModeSkillZoneBase_SetCup_AlignGolfer(int PlayerID, s8 cupID);
+u8   GameModeSkillZoneBase_PickPrevTarget(int PlayerID);
+u8   GameModeSkillZoneBase_PickTarget(int PlayerID);
+s8   GameModeSkillZoneBase_GetGreenIndexHit(int PlayerID);
+int  GameModeSkillZoneBase_GetGreenTargetted(int PlayerID);
+SZ_BullsEyeColors_t GameModeSkillZoneBase_GetBullsEyeColor(s32 surfaceID);
+void GameModeSkillZoneBase_ClearPerHoleData(void);
 void GameModeSkillZoneBase_ClearPerShotData(void);
-s32  GameModeSkillZoneBase_CountGreensHit(int nPlayer);          // how many targets the player has hit
-void GameModeSkillZoneBase_SetupBonusBall(int nPlayer);   // after a shot, maybe a multiplier for the next one
-s32  GameModeSkillZoneBase_GetHitAllTargetsBonus(void);                 // the target game's prize
-void GameModeSkillZoneBase_StartComment(s32 nMsg);
-void GameModeSkillZoneBase_PostShotAwards1(int nPlayer);
-void GameModeSkillZoneBase_PostShotAwards2(int nPlayer);
-s32  GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget); // by the target's factor on this hole
-u8   GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength); // past the player's tees' drive line
-s32  GameModeSkillZoneBase_GetBonusIndex(s32 nId);
-void GameModeSkillZoneBase_PlayComment(s32 nMsg, s32 a);
+s32  GameModeSkillZoneBase_CountGreensHit(int PlayerID);
+void GameModeSkillZoneBase_SetupBonusBall(int PlayerID);
+s32  GameModeSkillZoneBase_GetHitAllTargetsBonus(void);
+void GameModeSkillZoneBase_StartComment(s32 commentID);
+void GameModeSkillZoneBase_PostShotAwards1_Empty(int nPlayer);
+void GameModeSkillZoneBase_PostShotAwards2_Empty(int nPlayer);
+s32  GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget);
+u8   GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength);
+s32  GameModeSkillZoneBase_GetBonusIndex(s32 nActorId);
+void GameModeSkillZoneBase_PlayComment(s32 nComment, TCommentPlayMode mode);
 void GameModeSkillZoneBase_TimerOut(void);
 void GameModeSkillZoneBase_ShotClockOut(void);
-s32  GameModeSkillZoneBase_GetShotEarned(s32 nPlayer);
-s32  GameModeSkillZoneBase_GetTimeEarned(s32 nPlayer);
-s32  GameModeSkillZoneBase_GetDriveMultiplier(s32 nPlayer);
-s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer);
+s32  GameModeSkillZoneBase_GetShotEarned(s32 PlayerID);
+s32  GameModeSkillZoneBase_GetTimeEarned(s32 PlayerID);
+s32  GameModeSkillZoneBase_GetDriveMultiplier(s32 PlayerID);
+s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID);
 // The modes' own getters behind the dispatchers GameModeSkillZoneBase_GetShotEarned ..
 // GameModeSkillZoneBase_GetExtraBallsEarned, which pass their argument on; the getters ignore it
 // (not GameModeSkillZoneCapture_GetTotalTargetsHit: it is called directly, per player).
 int  GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer);         // GameMode_SkillZoneCapture.c
 s32  GameModeSkillZoneCapture_GetShotEarned(s32 nPlayer);              // GameMode_SkillZoneCapture.c
-s32  GameModeSkillZoneTarget_GetShotEarned(s32 nPlayer);               // GameMode_SkillZoneTarget.c
-s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 nPlayer);          // GameMode_SkillZoneTarget.c
+s32  GameModeSkillZoneTarget_GetShotEarned(s32 PlayerID);              // GameMode_SkillZoneTarget.c
+s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 PlayerID);         // GameMode_SkillZoneTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 nPlayer);       // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 nPlayer); // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTimed_GetShotEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c

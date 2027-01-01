@@ -48,6 +48,8 @@ typedef struct Challenge {
 } Challenge;
 LAYOUT_ASSERT(Challenge, 0x80);
 
+#define CHALLENGE_MEDAL_NONE 3     // a medal is 0 (the best) to 2
+
 // Where a challenge places the ball (12 bytes), when its bPlaceBall is set.
 typedef struct ChallengeSpot {
     f32 fX;                     // 0x0

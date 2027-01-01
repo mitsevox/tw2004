@@ -102,7 +102,7 @@ void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult) {
     nCount = 0;
     nMonth = pArgs[0].i + 1;
     pProfile = FE_GetCurrentProfile();
-    for (i = 0; i < 118; i++) {
+    for (i = 0; i < RTE_NUM_EVENTS; i++) {
         nDate = GM_RealtimeMode_GetStartDate(i);
         CalDate_GetMDY(&nDate, &nEventMonth, &nDay, &nDay);
         if (nEventMonth == nMonth && pProfile->aRTETrophyFlags[i]) {
@@ -139,7 +139,7 @@ void TrophyRoom_GetMedalDate(MsgArg* pArgs, MsgArg* pResult) {
         szOut[0] = '\0';
         return;
     }
-    if (pProfile->aMedal[nGroup - 1] != 3) {
+    if (pProfile->aMedal[nGroup - 1] != CHALLENGE_MEDAL_NONE) {
         CalDate_ToString(pProfile->aMedalDate[nGroup - 1], szOut);
         return;
     }

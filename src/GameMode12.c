@@ -107,11 +107,11 @@ static void GameMode12_BallLanded(int nPlayer) {
                 GameMsg_Send3Ints(0x35, nMultiplier, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY);
             }
             if (nPoints != 0) {
-                gPlayers[nPlayer].aShotSurfaces[gPlayers[nPlayer].nShotSurfaceCount] = gGameMode12Surface;
-                gPlayers[nPlayer].nShotSurfaceCount++;
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = gGameMode12Surface;
+                gPlayers[nPlayer].collisionCount++;
+                gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
                 nScore = nPoints * (nHits + 1);
-                gPlayers[nPlayer].nShotPoints += nScore * gPlayers[nPlayer].shotmultiplier;
+                gPlayers[nPlayer].currentshotcash += nScore * gPlayers[nPlayer].shotmultiplier;
                 if (!gSession.bReplay) {
                     GameMsg_Send5Ints(0x33, nScore, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY,
                                       gGameMode12Surface, nHits + 1);
@@ -155,8 +155,8 @@ static void GameMode12_GetSurfacePrize(s32 nSurface, s32* pPoints, s32* pMeterPo
 static s32 GameMode12_CountSurfaceHits(int nPlayer, s32 nSurface) {
     s32 nHits = 0;
     int i;
-    for (i = 0; i < gPlayers[nPlayer].nShotSurfaceCount; i++) {
-        if (nSurface == gPlayers[nPlayer].aShotSurfaces[i]) {
+    for (i = 0; i < gPlayers[nPlayer].collisionCount; i++) {
+        if (nSurface == gPlayers[nPlayer].collision[i]) {
             nHits++;
         }
     }
@@ -263,11 +263,11 @@ static void GameMode12_SetupNextGolfer(void) {
     int i;
     int j;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        PLAYER(i)->nShotSurfaceCount = 0;
+        PLAYER(i)->collisionCount = 0;
         PLAYER(i)->shotmultiplier = 1;
-        PLAYER(i)->nShotPoints = 0;
+        PLAYER(i)->currentshotcash = 0;
         for (j = 0; j < MAX_SHOT_SURFACES; j++) {
-            PLAYER(i)->aShotSurfaces[j] = 0;
+            PLAYER(i)->collision[j] = 0;
         }
     }
     GameModeStroke_SetupNextGolfer();
@@ -297,7 +297,7 @@ s32 GameMode12_GetRoundPoints(int nPlayer) {
 // A shot that stayed in bounds is over: its points go to the hole. Not reached when the round allows
 // mulligans (GM_Earnings_PayShotGoals).
 static void GameMode12_AddShotPoints(int nPlayer) {
-    gPlayers[nPlayer].nHolePoints[Game_CurHoleIndex()] += gPlayers[nPlayer].nShotPoints;
+    gPlayers[nPlayer].nHolePoints[Game_CurHoleIndex()] += gPlayers[nPlayer].currentshotcash;
 }
 
 // The HUD reads the list GameMode12_ListScoredSurfaces made with these three.
