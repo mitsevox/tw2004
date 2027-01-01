@@ -16,7 +16,7 @@ The code does this, and the effect can happen in play.
 | GameMode_BestBall.c GameModeBestBall_EndHole | the ball that does not count is given 9 strokes even when the one that counts took more (a ball at the stroke limit has 11): GM_BestBallMode_GetTeamHoleScore then gives the team 9 |
 | GameModeDriverPGATour.c GameModeDriverPGATour_SetTournament | the player's green speed option (options.nGreenSpeed) is saved but never put back after a tour round |
 | FE_CalendarPopups.c FE_GetDateTimeIfClockEarly | `nYear < 2003 && nMonth < 10` is no date cutoff (Oct-Dec of an earlier year is not "early") |
-| GameAnalysis.c GameAnalysis_GetTipStat | fairway percentage divides by all holes, par 3s too |
+| SpudUI.c GUI_GetSPUDStat | fairway percentage divides by all holes, par 3s too |
 | PGATourSimulation.c GM_PgaTourSim_CheckEndOfTournamentAward | the major-win count skips the bUser test: a major won by the pro in slot 0 of a skipped tournament counts as the player's (award 36) |
 | PGATourSimulation.c GM_PgaTourSim_DistributeWinnings | no new place starts after row 70: entrants below it who made the cut share the last paid place's prize |
 | PGATourSimulation.c CalcParBreakers | nBirdies already includes eagles and the formula adds nEagles again |
@@ -245,7 +245,7 @@ cannot be NULL there); GameMode.c raw 0x1EC / 0x1F0 hook calls (EA form vs fake,
 PlayNow_GameFinished bCheck (only caller passes 0); Earnings gpSaveData by player number
 (Player.nIndex always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
 redundant tests); event.c PracticeSwing 21 / PrevClub 13 / TopOfArc 13 (no visible effect);
-GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); tips 11 and 13 (never shown, nothing
+GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and GUI_SPUD_NO_STAT (never shown, nothing
 breaks); GameModeSkillZoneHorse_HoleFinished u8 cast; gSpeedGolfLogCycle
 (overwritten before read); GoARAM_HeapWalk and GoARAM_HeapFree reading through an empty used list
 (pUsed NULL: both heaps hold blocks from start-up on, the sound heap in the main heap and the

@@ -1243,20 +1243,18 @@ static void GM_vGetPlayNowScoreToTarget(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetScoreToTarget();
 }
 
-// Queues the statistic tip GameAnalysis_PickTip picks for the HUD (command 69); nothing when it
-// picks none (14).
+// Shows a statistic worth showing on the HUD, if there is one (command 69).
 static void GM_vShowAnalysisTip(MsgArg* pArgs, MsgArg* pResult) {
-    int nTip = GameAnalysis_PickTip();
+    int nStat = GUI_ChooseARelevantStatForSPUD();
 
-    if (nTip != 14) {
-        GUI_QueueTip(nTip);
+    if (nStat != GUI_SPUD_NONE) {
+        GUI_TriggerSpecialHUD(nStat);
     }
 }
 
-// Player pArgs[0]'s statistic pArgs[1] for the tips, as a float (command 70):
-// GameAnalysis_GetTipStat's fairways, greens in regulation, putts, pars, birdies and the like.
+// Player pArgs[0]'s number for statistic pArgs[1] (GUI_SpecialHudStats_t), as a float (command 70).
 static void GM_vGetTipStat(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = GameAnalysis_GetTipStat(pArgs[0].i, pArgs[1].i);
+    pResult->f = GUI_GetSPUDStat(pArgs[0].i, pArgs[1].i);
 }
 
 // One game option for the in-round menu, picked by pArgs[0] (command 71): 0 vibration

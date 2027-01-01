@@ -1120,14 +1120,14 @@ GameUI.c:
 	.sdata2     start:0x80284628 end:0x80284630
 
 GameMessages.c:
-	.text       start:0x800E4FFC end:0x800E5E54
-	.bss        start:0x80203138 end:0x80203148
+	.text       start:0x800E4FFC end:0x800E5DA0
 	.sbss       start:0x802822E0 end:0x802822E8
 	.sdata2     start:0x80284630 end:0x80284638
 
-GameAnalysis.c:
-	.text       start:0x800E5E54 end:0x800E68F0
+SpudUI.c:
+	.text       start:0x800E5DA0 end:0x800E68F0
 	.data       start:0x80192588 end:0x801925B8
+	.bss        start:0x80203138 end:0x80203148
 	.sdata2     start:0x80284638 end:0x80284648
 
 GameModeAlternateShot.c:

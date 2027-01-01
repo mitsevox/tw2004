@@ -594,7 +594,7 @@ void GUI_PostShotUIFinished(int i);
 void GUI_ShowSwingTip(u8 a, int b);
 void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its gControllerPulled mark
 
-// The display state (GameUI.c's data; GameMessages.c and GameAnalysis.c use some of it). Twelve
+// The display state (GameUI.c's data; GameMessages.c uses some of it). Twelve
 // queues of display items, each with its count; the pump shows the newest item of the first
 // non-empty queue.
 typedef struct UIQueueItem {
@@ -618,7 +618,6 @@ extern UIQueueItem gQueue9Messages[UI_QUEUE_LEN]; // queue 9 (gNumQueue9Messages
 extern UIQueueItem gEventWonMessages[UI_QUEUE_LEN]; // queue 10 (gNumEventWonMessages)
 extern UIQueueItem gLadderMessages[UI_QUEUE_LEN]; // queue 11 (gNumLadderMessages)
 extern u8          gControllerPulled[9];        // per controller: pulled out (GameMessages.c)
-extern u8          gTipShown[14];            // the tips already shown (GameMessages.c, GameAnalysis.c)
 
 extern u8  gbUnreadUIFlag;
 extern u8  gbEndOfHolePending;              // a next hole is pending (end-of-hole screen)
@@ -684,6 +683,8 @@ void GUI_ShowUnlockMessage(int nA, int nB, int nC);
 void GUI_ShowRecordMessage(int nA, int nB, int nC);
 void GUI_ShowTrophyMessage(int nA, int nB, int nC);
 void GUI_ShowPrizeMessage(int nA, int nB, int nC);
+// A GameMsg_SetPending bit: show the pending value, a GUI_SpecialHudStats_t, on the special HUD.
+#define GAMEMSG_PENDING_SPECIAL_HUD 0x20
 void GameMsg_SetPending(int nBits);
 void GameMsg_SetPendingValue(int nValue);
 void GameMsg_Send(int nMsg);             // send a message with no values
@@ -699,7 +700,6 @@ void GUI_UpdateLongDriveScore(int nPlayer, int nScore, int nLength, int nKind, i
                               int nPoints, f32 fValue6);
 void GUI_SendLongDriveVariant(int nVariant);                // message 89 with a value
 void GUI_SendLongDriveText(char* pStr);           // message 90 with a string
-void GUI_ClearShownTips(void);
 void GUI_CaddieTipWindowIsOpen(void);
 void GUI_CaddieTipWindowClosed(void);
 void GUI_MoveTargetInfo(int nX, int nY, int nPlayer);
@@ -714,7 +714,6 @@ void GUI_SetUnreadFlag(u8 b);
 void GameMsg_ClearPending(void);
 void GameMsg_SendPendingMenus(void);
 void GameMsg_SendPending(void);
-void GUI_QueueTip(int nTip);
 
 // ---- the game modes --------------------------------------------------------------------------
 
@@ -1065,8 +1064,32 @@ void DEMO_Restore(void);
 // CaddieTips.c
 void CTIP_ShowCaddieTip(int nPlayer);
 
-// GameAnalysis.c
-int GameAnalysis_PickTip(void);
-f32 GameAnalysis_GetTipStat(int nPlayer, u32 nStat);
+// SpudUI.c
+// What the HUD's special display can show. The numbers are over the round's holes before the current one,
+// except the longest drive and putt, which are the round's so far.
+typedef enum GUI_SpecialHudStats_t {
+    GUI_SPUD_LONGEST_DRIVE = 0,         // yards
+    GUI_SPUD_FAIRWAYS = 1,              // fairways hit, a percentage of all the holes
+    GUI_SPUD_GREENS = 2,                // greens in regulation, a percentage
+    GUI_SPUD_GIR_PUTTS = 3,             // putts on the greens hit in regulation
+    GUI_SPUD_PUTTS_PER_HOLE = 4,
+    GUI_SPUD_LONGEST_PUTT = 5,          // feet
+    GUI_SPUD_PARS = 6,
+    GUI_SPUD_BIRDIES = 7,
+    GUI_SPUD_EAGLES = 8,
+    GUI_SPUD_ALBATROSSES = 9,
+    GUI_SPUD_BOGEYS = 10,
+    GUI_SPUD_DOUBLE_BOGEYS = 11,        // or worse; never picked
+    GUI_SPUD_PGATOUR = 12,              // only in the PGA TOUR season, with no number from the game
+    GUI_SPUD_NO_STAT = 13,              // always 0, so never picked
+    GUI_SPUD_NUM_STATS = 14,
+    GUI_SPUD_NONE = 14,                 // nothing to show
+    GUI_SPUD_GAMEBREAKER = 15           // plus the GameBreaker's reason
+} GUI_SpecialHudStats_t;
+
+void GUI_ClearSpecialHUDCounters(void);
+void GUI_TriggerSpecialHUD(GUI_SpecialHudStats_t stat);
+GUI_SpecialHudStats_t GUI_ChooseARelevantStatForSPUD(void);
+f32  GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat);
 
 #endif
