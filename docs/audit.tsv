@@ -161,7 +161,7 @@ ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
 SitDevFile.c	done	a0fae2f2	claude-review
-SitDevMisc.c	open		
+SitDevMisc.c	done	26204c58	claude-review
 SitDevSignedValues.c	done	78bf4509	claude-review
 SitDevStateVector.c	open		
 SitDevTrigger.c	open		
