@@ -296,7 +296,7 @@ order	area	file	task	scope	state
 291	Rendering	GoViewport.c	pass	the whole file	done
 292	Rendering	GoFrameBuf.c	pass	the whole file	done
 293	Rendering	GoRenderSurface.c	pass	the whole file	open
-294	Rendering	GoFog.c	pass	the whole file	open
+294	Rendering	GoFog.c	pass	the whole file	done
 295	Rendering	LLFont.c	pass	the whole file	open
 296	Rendering	RenderAccessors.c	pass	the whole file	done
 297	Rendering	LLTexGrp.c	pass	the whole file	open
@@ -314,10 +314,10 @@ order	area	file	task	scope	state
 309	Rendering	LLDynTex.c	pass	the whole file	open
 310	Rendering	GlowMgr.c	pass	the whole file	done
 311	Rendering	Code800BA940.c	pass	the whole file	open
-312	Rendering	GoLightFogEnv.c	pass	the whole file	open
+312	Rendering	GoLightFogEnv.c	pass	the whole file	done
 313	Rendering	LLDisSt_Gc.c	pass	the whole file	open
-314	Rendering	GoBallShadow.c	pass	the whole file	open
-315	Rendering	goballfx.c	pass	the whole file	open
+314	Rendering	GoBallShadow.c	pass	the whole file	done
+315	Rendering	goballfx.c	pass	the whole file	done
 316	Rendering	SunFlr.c	pass	the whole file	open
 317	Rendering	LLPrims_Gc.c	pass	the whole file	open
 318	Rendering	GoGreenGrid.c	pass	the whole file	open

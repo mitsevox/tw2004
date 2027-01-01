@@ -83,7 +83,7 @@ GameUICommands.c	open
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	open		
-GoBallShadow.c	open		
+GoBallShadow.c	done	69337c97	claude-review
 GoBreakLine.c	open		
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
@@ -94,13 +94,13 @@ GoDynObjBase.c	open
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
 GoEntry.c	open		
-GoFog.c	open		
+GoFog.c	done	e9e76655	claude-review
 GoFrameBuf.c	done	8c0e7adf	claude-review
 GoGolfCam.c	open		
 GoGrass.c	open		
 GoGreenGrid.c	open		
 GoHoleLoader.c	open		
-GoLightFogEnv.c	open		
+GoLightFogEnv.c	done	f7d1a45a	claude-review
 GoLighting.c	open		
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
@@ -215,7 +215,7 @@ event.c	open
 fe_craputils.c	open		
 fe_stats.c	open		
 gbacable.c	open		
-goballfx.c	open		
+goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
 hlaudemitter.c	done	6e08fca1b823	claude-review
