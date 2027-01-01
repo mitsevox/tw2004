@@ -14,8 +14,8 @@
 
 s32 gMatchPlayoffHonors = 5;            // who has the honor in the playoff (5 = nobody yet)
 
-int  GameModeMatch_GetTeeHonors(int nPlayer);
-void GameModeMatch_EndGame(void);
+static int  GameModeMatch_GetTeeHonors(int nPlayer);
+static void GameModeMatch_EndGame(void);
 
 // Mode 1's setup (GM_SetModeType): this file's callbacks, two players (nMaxGolfers and nMinGolfers
 // 2), CPU players may concede, no mulligans, no split screen, and nobody holds the playoff honor
@@ -60,7 +60,7 @@ void GameModeMatch_SetupNextGolfer(void) {
 // the playoff: the player who had it when the playoff started (gMatchPlayoffHonors), unless that is
 // nPlayer. Otherwise, of the players other than nPlayer, the one who won the latest hole any of
 // them won (nModePoints), else the first of them.
-int GameModeMatch_GetTeeHonors(int nPlayer) {
+static int GameModeMatch_GetTeeHonors(int nPlayer) {
     int h;
     int i;
     if (gpGame->bInPlayoff && nPlayer != gMatchPlayoffHonors) {
@@ -313,7 +313,7 @@ void GameModeMatch_EndHole(void) {
 // GM_Earnings_GetStrokeWinnings gives money, has the prize message (0x6B) queued, the money paid
 // and booked (the prize added to money.matchPlayMoneyThisCourse, money.marginBonusMoneyThisCourse set to
 // money.totalMoneyThisCourse minus the prize).
-void GameModeMatch_EndGame(void) {
+static void GameModeMatch_EndGame(void) {
     int nPrize;
     int nWinner;
     int nLoser;

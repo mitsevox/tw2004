@@ -23,27 +23,27 @@ s32 gTimedBonusMultiplier;      // the points multiplier from bonus objects: 1 e
 s32 gTimedSavedWind;            // options.nWind from before the game (StartGamePreData; Shutdown puts
                                 //   it back)
 
-void  GameModeSkillZoneTimed_Shutdown(void);
-void  GameModeSkillZoneTimed_StartGamePreData(void);
-u8    GameModeSkillZoneTimed_GoToPlayoff(u8 bCheck);
-s32   GameModeSkillZoneTimed_GetHonors(int nPlayer);
-void  GameModeSkillZoneTimed_EndGolferTurn(int nPlayer);
-void  GameModeSkillZoneTimed_CheckShotAwards(int nPlayer);
-void  GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* pTime, s32* pBalls);
-void  GameModeSkillZoneTimed_SetupNextGolfer(void);
-void  GameModeSkillZoneTimed_LoadHole(void);
-void  GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer);
-void  GameModeSkillZoneTimed_RestartHole(void);
-void  GameModeSkillZoneTimed_ClearPerHoleData(void);
-void  GameModeSkillZoneTimed_UpdateSwingUI(int nPlayer);
-u8    GameModeSkillZoneTimed_GameFinished(u8 bCheck);
-void  GameModeSkillZoneTimed_BallOOB(int nPlayer);
-void  GameModeSkillZoneTimed_Mulligan(int nPlayer);
-void  GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime);
-u8    GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck);
-void  GameModeSkillZoneTimed_CollisionActor(int nPlayer, int nId);
-s32   GameModeSkillZoneTimed_GreenType(int nPlayer, int nTarget);
-void  GameModeSkillZoneTimed_EndGame(void);
+static void  GameModeSkillZoneTimed_Shutdown(void);
+static void  GameModeSkillZoneTimed_StartGamePreData(void);
+static u8    GameModeSkillZoneTimed_GoToPlayoff(u8 bCheck);
+static s32   GameModeSkillZoneTimed_GetHonors(int nPlayer);
+static void  GameModeSkillZoneTimed_EndGolferTurn(int nPlayer);
+static void  GameModeSkillZoneTimed_CheckShotAwards(int nPlayer);
+static void  GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* pTime, s32* pBalls);
+static void  GameModeSkillZoneTimed_SetupNextGolfer(void);
+static void  GameModeSkillZoneTimed_LoadHole(void);
+static void  GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer);
+static void  GameModeSkillZoneTimed_RestartHole(void);
+static void  GameModeSkillZoneTimed_ClearPerHoleData(void);
+static void  GameModeSkillZoneTimed_UpdateSwingUI(int nPlayer);
+static u8    GameModeSkillZoneTimed_GameFinished(u8 bCheck);
+static void  GameModeSkillZoneTimed_BallOOB(int nPlayer);
+static void  GameModeSkillZoneTimed_Mulligan(int nPlayer);
+static void  GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime);
+static u8    GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck);
+static void  GameModeSkillZoneTimed_CollisionActor(int nPlayer, int nId);
+static s32   GameModeSkillZoneTimed_GreenType(int nPlayer, int nTarget);
+static void  GameModeSkillZoneTimed_EndGame(void);
 
 // Game mode 13's setup (pfnInit, from GM_SetModeType): its hooks (the target list ones from
 // GameMode_SkillZoneBase.c), one view, no wind, no gimmes, any number of mulligans
@@ -102,14 +102,14 @@ void GameModeSkillZoneTimed_Init(void) {
 }
 
 // Puts back the two options StartGamePreData changed for the game: options.nWeather and the wind.
-void GameModeSkillZoneTimed_Shutdown(void) {
+static void GameModeSkillZoneTimed_Shutdown(void) {
     gSession.options.nWeather = gTimedSavedWeather;
     gSession.options.nWind = gTimedSavedWind;
 }
 
 // As a round starts (pfnStartGamePreData, GM_InitModule_PreDataStream): saves options.nWeather and
 // the wind setting (Shutdown puts them back) and sets them to 4 and 0, no wind.
-void GameModeSkillZoneTimed_StartGamePreData(void) {
+static void GameModeSkillZoneTimed_StartGamePreData(void) {
     gTimedSavedWeather = gSession.options.nWeather;
     gTimedSavedWind = gSession.options.nWind;
     gSession.options.nWeather = 4;
@@ -117,14 +117,14 @@ void GameModeSkillZoneTimed_StartGamePreData(void) {
 }
 
 // Never a playoff: returns 0.
-u8 GameModeSkillZoneTimed_GoToPlayoff(u8 bCheck) {
+static u8 GameModeSkillZoneTimed_GoToPlayoff(u8 bCheck) {
     return 0;
 }
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has time
 // (timetaken); 5 when there is none.
-s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
+static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
     int i;
     int n;
     u8 bFirst = 1;
@@ -153,7 +153,7 @@ s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
 // on the player's tee (with in-flight replays on, gReplayData.bShotSaved, the replay's saved ball is
 // copied back instead); the shots taken (nBalls) are counted, and aSkillZoneStats[0] when the shot
 // had a multiplier.
-void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
+static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
     PlayNow_SendMessage18(nPlayer);
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
@@ -183,7 +183,7 @@ void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
 // added to an empty one is 10 seconds or less. If time ran out in flight (timerOut), time earned saves
 // the player, else comment 0x14. Target streaks (nHitStreak, best nBestHitStreak), bullseyes
 // (nBullseyes) and target hits (aSkillZoneStats[3]) are counted.
-void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
+static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     s32 nBalls;
     s32 nSurface;
     int nTarget;
@@ -447,7 +447,7 @@ void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
 // The points (nTimedPoints), seconds (nTimeOrMeter) and fourth value (nBallsOrMultiplier; mode 13
 // does not use it) of the gEarningsTable.aMini row for surface nSurface; all 0 when there is none
 // (the last matching of the 20 rows wins).
-void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* pTime, s32* pBalls) {
+static void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* pTime, s32* pBalls) {
     int i;
     *pPoints = 0;
     *pTime = 0;
@@ -466,7 +466,7 @@ void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* pTime, s
 // chance of a shot multiplier (SetupBonusBall), their time on the HUD clock and, before their first
 // shot, their target set up (SetCup_AlignGolfer). The bonus multiplier (gTimedBonusMultiplier) goes back to
 // 1.
-void GameModeSkillZoneTimed_SetupNextGolfer(void) {
+static void GameModeSkillZoneTimed_SetupNextGolfer(void) {
     int i;
     GameModeSkillZoneBase_ClearPerShotData();
     GameModeStroke_SetupNextGolfer();
@@ -484,14 +484,14 @@ void GameModeSkillZoneTimed_SetupNextGolfer(void) {
 
 // Hole start (pfnLoadHole): the targets sorted nearest the tee first (SortCupsByDistanceFromTee),
 // then ClearPerHoleData.
-void GameModeSkillZoneTimed_LoadHole(void) {
+static void GameModeSkillZoneTimed_LoadHole(void) {
     GameModeSkillZoneBase_SortCupsByDistanceFromTee();
     GameModeSkillZoneTimed_ClearPerHoleData();
 }
 
 // After the hole flyover (pfnInitialFlyByDone): the HUD clock and all five players' time for the
 // hole are set to 90 seconds (5400 frames).
-void GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer) {
+static void GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer) {
     int i;
     GameModeSkillZoneTimed_SetHudClock(5400);
     for (i = 0; i < 5; i++) {
@@ -502,7 +502,7 @@ void GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer) {
 // The hole restarts (pfnRestartHole, GM_RestartHole): the per-hole data cleared with everyone's
 // time back to 90 seconds (ClearPerHoleData), player 0's default aim, the HUD clock hidden (-1) and
 // the ticking stopped.
-void GameModeSkillZoneTimed_RestartHole(void) {
+static void GameModeSkillZoneTimed_RestartHole(void) {
     GameModeSkillZoneTimed_ClearPerHoleData();
     AI_DefaultTarget(0);
     GameModeSkillZoneTimed_SetHudClock(-1);
@@ -511,7 +511,7 @@ void GameModeSkillZoneTimed_RestartHole(void) {
 
 // The shared per-hole clear (GameModeSkillZoneBase_ClearPerHoleData), then all five players' time
 // for the hole set to 90 seconds (5400 frames).
-void GameModeSkillZoneTimed_ClearPerHoleData(void) {
+static void GameModeSkillZoneTimed_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
     for (i = 0; i < 5; i++) {
@@ -521,14 +521,14 @@ void GameModeSkillZoneTimed_ClearPerHoleData(void) {
 
 // Every frame of the swing state (pfnSwingUpdate): once the swing has begun (SwingData.nState not
 // SW_IDLE_SWING), UI message 0x36 (no value) is sent.
-void GameModeSkillZoneTimed_UpdateSwingUI(int nPlayer) {
+static void GameModeSkillZoneTimed_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != 0) {
         GameMsg_Send(0x36);
     }
 }
 
 // The game is over once its one hole is: always 1.
-u8 GameModeSkillZoneTimed_GameFinished(u8 bCheck) {
+static u8 GameModeSkillZoneTimed_GameFinished(u8 bCheck) {
     return 1;
 }
 
@@ -577,26 +577,26 @@ void GameModeSkillZoneTimed_TimerOut(void) {
 }
 
 // The ball went out of bounds (pfnBallOOB): the shot is scored as usual (CheckShotAwards).
-void GameModeSkillZoneTimed_BallOOB(int nPlayer) {
+static void GameModeSkillZoneTimed_BallOOB(int nPlayer) {
     GameModeSkillZoneTimed_CheckShotAwards(nPlayer);
 }
 
 // A mulligan was taken (pfnMulligan): the shot's multiplier (shotmultiplier) goes back to 1 and the target
 // streak (nHitStreak) to 0.
-void GameModeSkillZoneTimed_Mulligan(int nPlayer) {
+static void GameModeSkillZoneTimed_Mulligan(int nPlayer) {
     gPlayers[nPlayer].shotmultiplier = 1;
     gPlayers[nPlayer].nHitStreak = 0;
 }
 
 // Sets the player's time left on the current hole (timetaken), in frames (pfnSetTimer, from a UI
 // command).
-void GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime) {
+static void GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime) {
     gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] = nTime;
 }
 
 // The hole (and so the game) is over once every player's time (timetaken) is 0; nPlayer and bCheck are
 // not used.
-u8 GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (PLAYER(i)->timetaken[Game_CurHoleIndex()] != 0) {
@@ -609,7 +609,7 @@ u8 GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck) {
 // The ball hit a bonus object (pfnCollisionActor, with its id, DynObj.nActorId): the bullseye ball effect
 // plays and the bonus multiplier (gTimedBonusMultiplier) goes up by 2 plus the object's index
 // (GameModeSkillZoneBase_GetBonusIndex), so by 2 to 6.
-void GameModeSkillZoneTimed_CollisionActor(int nPlayer, int nId) {
+static void GameModeSkillZoneTimed_CollisionActor(int nPlayer, int nId) {
     s32 n = GameModeSkillZoneBase_GetBonusIndex(nId);
     fn_800A30E4(8, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
     gTimedBonusMultiplier += n + 2;
@@ -617,7 +617,7 @@ void GameModeSkillZoneTimed_CollisionActor(int nPlayer, int nId) {
 
 // Which marker model target nTarget shows for the player (pfnGreenType, GoDynObj.c): 1 once they
 // have hit it 4 times (closed out, it pays no more), else 0.
-s32 GameModeSkillZoneTimed_GreenType(int nPlayer, int nTarget) {
+static s32 GameModeSkillZoneTimed_GreenType(int nPlayer, int nTarget) {
     if (gPlayers[nPlayer].nTargetHits[nTarget] > 3) {
         return 1;
     }
@@ -631,7 +631,7 @@ s32 GameModeSkillZoneTimed_GetDriveMultiplier(s32 nPlayer) {
 
 // End of the game (pfnEndGame): the game counts as won in the bio (EASBio_SetCurrentGameWon) and
 // the full-screen UI is switched off.
-void GameModeSkillZoneTimed_EndGame(void) {
+static void GameModeSkillZoneTimed_EndGame(void) {
     EASBio_SetCurrentGameWon(1);
     GUI_ShowToggleFullScreenUI(0);
 }

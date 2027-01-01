@@ -143,10 +143,6 @@ void LF_vSetLightingEnvironment(struct TGD_LightingData* pLighting);
 void LF_vSetDynamicLightModifiers(void);
 void LF_vSetLightModifiers(LightParams* pParams);
 void LF_vSetFoggingEnvironment(struct TGD_FoggingData* pFogging);
-void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* pEnv);
-void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* pEnv);
-f32  LF_fComputeAngleBetweenLightAndCamera(s32 nLight, struct CamLens* pLens);
-f32  LF_fComputeAngleToLight(GoLight* pLight, struct CamLens* pLens);
 
 // ---- goballfx.c's ball marker: a quad drawn on the ground under the ball ("marker" texture) ----
 

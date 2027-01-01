@@ -8,8 +8,8 @@
 #include "lighting.h"
 #include "rain.h"
 
-void fn_800A27FC(f32 fLight1, f32 fLight2);
-void fn_800A29B4(TStreamData* pObject);
+static void fn_800A27FC(f32 fLight1, f32 fLight2);
+static void fn_800A29B4(TStreamData* pObject);
 
 void* gPsMgrEffects[PS_NUM_KINDS];
 char gPsMgrTextureNames[20][9];
@@ -20,7 +20,7 @@ PsMgrState gPsMgrState;
 
 // Scales the color of the hole's ambient lights by fDir and of its directional lights by fPoint,
 // then hands the lights to the light sets again.
-void fn_800A27FC(f32 fDir, f32 fPoint) {
+static void fn_800A27FC(f32 fDir, f32 fPoint) {
     int i;
 
     for (i = 0; i < Ter_GetTGD()->lights.nLights; i++) {
@@ -66,7 +66,7 @@ void PsMgr_UnregisterStreamClients(void) {
 
 // The 'sfxd' stream handler: each word (sscanf %s) after an '=' before the first '}' of its text
 // goes into gPsMgrTextureNames in turn.
-void fn_800A29B4(TStreamData* pObject) {
+static void fn_800A29B4(TStreamData* pObject) {
     char* pEnd;
     char* p;
     int i;

@@ -12,25 +12,25 @@
 
 #define TIBEXT_MAX_FOUND 10     // save files one probe looks at
 
-void SFIO_vSetCurrentError(s32 nCardError);
-void SFIO_vSetCurrentResult(s32 n);
-void SFIO_vFindCallback(char* pSearchName, int eDevice);
-void SFIO_vFreeSpaceCallback(int eDevice);
-void SFIO_vFreeEntryCallback(int eDevice);
-void SFIO_vMountCallback(int eDevice);
-void SFIO_vUnMountCallback(int eDevice);
-void SFIO_vOpenCallback(const char* pDirName, char* pFileName, int eDevice, u32 uFlags);
-void SFIO_vCloseCallback(int uHandle);
-void SFIO_vCreateCallback(char* pFileName, u32 uSize, int eDevice);
-void SFIO_vDeleteCallback(char* pDirName, char* pFileName, int eDevice);
-void SFIO_vDestroyCallback(char* pDirName, int eDevice);
-void SFIO_vReadCallback(int uHandle, void* pBuffer, u32 uSize);
-void SFIO_vWriteCallback(int uHandle, void* pBuffer, u32 uSize);
-void SFIO_vSeekCallback(int uHandle, u32 uOffset, u32 uWhence);
-void fn_80122834(int uHandle);
-void fn_80122868(int uHandle, u32 uValue);
-int  SFIO_eProcessCallback(int* pProcess, int* pResult);
-void SFIO_vGetFileCallback(char* pFileName);
+static void SFIO_vSetCurrentError(s32 nCardError);
+static void SFIO_vSetCurrentResult(s32 n);
+static void SFIO_vFindCallback(char* pSearchName, int eDevice);
+static void SFIO_vFreeSpaceCallback(int eDevice);
+static void SFIO_vFreeEntryCallback(int eDevice);
+static void SFIO_vMountCallback(int eDevice);
+static void SFIO_vUnMountCallback(int eDevice);
+static void SFIO_vOpenCallback(const char* pDirName, char* pFileName, int eDevice, u32 uFlags);
+static void SFIO_vCloseCallback(int uHandle);
+static void SFIO_vCreateCallback(char* pFileName, u32 uSize, int eDevice);
+static void SFIO_vDeleteCallback(char* pDirName, char* pFileName, int eDevice);
+static void SFIO_vDestroyCallback(char* pDirName, int eDevice);
+static void SFIO_vReadCallback(int uHandle, void* pBuffer, u32 uSize);
+static void SFIO_vWriteCallback(int uHandle, void* pBuffer, u32 uSize);
+static void SFIO_vSeekCallback(int uHandle, u32 uOffset, u32 uWhence);
+static void fn_80122834(int uHandle);
+static void fn_80122868(int uHandle, u32 uValue);
+static int  SFIO_eProcessCallback(int* pProcess, int* pResult);
+static void SFIO_vGetFileCallback(char* pFileName);
 
 TibExtCard lbl_80260D88;
 TibExtCard* gpTibExtCard = &lbl_80260D88;
@@ -93,7 +93,7 @@ SFIOFuncTable* SFIO_spGetCallbacks(void) {
 
 // Looks for the save file: the first of the card's files named like pSearchName that the library
 // takes as a save file name is kept in szFileName, with a result of 1.
-void SFIO_vFindCallback(char* pSearchName, int eDevice) {
+static void SFIO_vFindCallback(char* pSearchName, int eDevice) {
     char aszName[TIBEXT_MAX_FOUND][64];
     char* apName[TIBEXT_MAX_FOUND];
     s32 nFound;
@@ -128,16 +128,16 @@ s32 gTibExtCardErrorMap[46] __attribute__((aligned(8))) = {
     17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 14, 3,  14, 17, 17, 17, 17, 17, 17, 17, 17, 17,
 };
 
-void SFIO_vSetCurrentError(s32 nCardError) {
+static void SFIO_vSetCurrentError(s32 nCardError) {
     gpTibExtCard->nError = gTibExtCardErrorMap[-nCardError];
 }
 
-void SFIO_vSetCurrentResult(s32 n) {
+static void SFIO_vSetCurrentResult(s32 n) {
     gpTibExtCard->nResult = n;
 }
 
 // The card's free space.
-void SFIO_vFreeSpaceCallback(int eDevice) {
+static void SFIO_vFreeSpaceCallback(int eDevice) {
     s32 nFree;
 
     SFIO_vSetCurrentError(MC_GetFreeSpace(eDevice / 4, eDevice % 4, &nFree));
@@ -145,7 +145,7 @@ void SFIO_vFreeSpaceCallback(int eDevice) {
 }
 
 // The card's free directory entries.
-void SFIO_vFreeEntryCallback(int eDevice) {
+static void SFIO_vFreeEntryCallback(int eDevice) {
     s32 nFree;
 
     SFIO_vSetCurrentError(MC_GetNumFreeEntries(eDevice / 4, eDevice % 4, ".", &nFree));
@@ -153,7 +153,7 @@ void SFIO_vFreeEntryCallback(int eDevice) {
 }
 
 // Mounts the card.
-void SFIO_vMountCallback(int eDevice) {
+static void SFIO_vMountCallback(int eDevice) {
     s32 nErr = MC_MountCard(eDevice / 4, eDevice % 4);
 
     SFIO_vSetCurrentError(nErr);
@@ -163,12 +163,12 @@ void SFIO_vMountCallback(int eDevice) {
 }
 
 // Unmounts the card.
-void SFIO_vUnMountCallback(int eDevice) {
+static void SFIO_vUnMountCallback(int eDevice) {
     SFIO_vSetCurrentError(MC_UnmountCard(eDevice / 4, eDevice % 4));
 }
 
 // Opens the save file; the result is its file number.
-void SFIO_vOpenCallback(const char* pDirName, char* pFileName, int eDevice, u32 uFlags) {
+static void SFIO_vOpenCallback(const char* pDirName, char* pFileName, int eDevice, u32 uFlags) {
     s32 nFile;
     s32 nErr = MC_OpenFile(eDevice / 4, eDevice % 4, pFileName, uFlags, &nFile);
 
@@ -179,19 +179,19 @@ void SFIO_vOpenCallback(const char* pDirName, char* pFileName, int eDevice, u32 
 }
 
 // Closes it.
-void SFIO_vCloseCallback(int uHandle) {
+static void SFIO_vCloseCallback(int uHandle) {
     SFIO_vSetCurrentError(MC_CloseFile(uHandle));
 }
 
 // Creates it with uSize bytes.
-void SFIO_vCreateCallback(char* pFileName, u32 uSize, int eDevice) {
+static void SFIO_vCreateCallback(char* pFileName, u32 uSize, int eDevice) {
     s32 nErr = MC_CreateDirectory(eDevice / 4, eDevice % 4, pFileName, uSize);
 
     SFIO_vSetCurrentError(nErr);
     if (nErr != 0) return;
 }
 
-void SFIO_vDeleteCallback(char* pDirName, char* pFileName, int eDevice) {
+static void SFIO_vDeleteCallback(char* pDirName, char* pFileName, int eDevice) {
     s32 nErr = MC_DeleteFile(eDevice / 4, eDevice % 4, pFileName);
 
     SFIO_vSetCurrentError(nErr);
@@ -199,12 +199,12 @@ void SFIO_vDeleteCallback(char* pDirName, char* pFileName, int eDevice) {
 }
 
 // Deletes the save file.
-void SFIO_vDestroyCallback(char* pDirName, int eDevice) {
+static void SFIO_vDestroyCallback(char* pDirName, int eDevice) {
     SFIO_vSetCurrentError(MC_DeleteDirectory(eDevice / 4, eDevice % 4, pDirName));
 }
 
 // Reads from the open file; the result is the bytes read.
-void SFIO_vReadCallback(int uHandle, void* pBuffer, u32 uSize) {
+static void SFIO_vReadCallback(int uHandle, void* pBuffer, u32 uSize) {
     s32 nErr = MC_ReadFile(uHandle, pBuffer, uSize, 0);
 
     SFIO_vSetCurrentError(nErr);
@@ -216,7 +216,7 @@ void SFIO_vReadCallback(int uHandle, void* pBuffer, u32 uSize) {
 }
 
 // Writes to the open file; the result is the bytes written.
-void SFIO_vWriteCallback(int uHandle, void* pBuffer, u32 uSize) {
+static void SFIO_vWriteCallback(int uHandle, void* pBuffer, u32 uSize) {
     s32 nErr = MC_WriteFile(uHandle, pBuffer, uSize);
 
     SFIO_vSetCurrentError(nErr);
@@ -227,33 +227,33 @@ void SFIO_vWriteCallback(int uHandle, void* pBuffer, u32 uSize) {
     }
 }
 
-void SFIO_vSeekCallback(int uHandle, u32 uOffset, u32 uWhence) {
+static void SFIO_vSeekCallback(int uHandle, u32 uOffset, u32 uWhence) {
     s32 nErr = MC_SeekFile(uHandle, uOffset, uWhence == 0);
 
     SFIO_vSetCurrentError(nErr);
     if (nErr != 0) return;
 }
 
-void fn_80122834(int uHandle) {
+static void fn_80122834(int uHandle) {
     s32 nErr = MC_FlushFile();
 
     SFIO_vSetCurrentError(nErr);
     if (nErr != 0) return;
 }
 
-void fn_80122868(int uHandle, u32 uValue) {
+static void fn_80122868(int uHandle, u32 uValue) {
     SFIO_vSetCurrentError(MC_SetAttributesOnFile());
 }
 
 // The library's update call: every card call here finishes at once, so the process is always
 // done (2); the error and result are the last call's.
-int SFIO_eProcessCallback(int* pProcess, int* pResult) {
+static int SFIO_eProcessCallback(int* pProcess, int* pResult) {
     *pResult = gpTibExtCard->nResult;
     *pProcess = 2;
     return gpTibExtCard->nError;
 }
 
 // The save file's name, as the probe found it.
-void SFIO_vGetFileCallback(char* pFileName) {
+static void SFIO_vGetFileCallback(char* pFileName) {
     snprintf(pFileName, 64, "%s", gpTibExtCard->szFileName);
 }

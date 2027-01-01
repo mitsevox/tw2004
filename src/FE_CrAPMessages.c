@@ -1328,7 +1328,9 @@ void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
 // pArgs[0] goes into when worn (the asset's itemSlot). No range check: a missing choice reads the
 // record before the first asset.
 void GM_vGetCrAPItemSlot(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = FE_CrAP_GetAssetFromAssetIndex(FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i))->itemSlot;
+    pResult->i = FE_CrAP_GetAssetFromAssetIndex(
+            FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i,
+                    pArgs[2].i))->itemSlot;
 }
 
 // Menu message 740: undo the last asset put on the created golfer

@@ -13,10 +13,10 @@
 #include "frontend/fe.h"
 #include "frontend/uistudio.h"
 
-void  GUI_SetControllerPulled(int nController);
-void  GameMsg_TogglePending(int nBits);
-void  GameMsg_OnSend(int nMsg);
-u8    GUI_GetFadeToBlack(void);
+static void  GUI_SetControllerPulled(int nController);
+static void  GameMsg_TogglePending(int nBits);
+static void  GameMsg_OnSend(int nMsg);
+static u8    GUI_GetFadeToBlack(void);
 
 u8  gGameMsgPending;        // messages held for the UI's next update (GameMsg_SetPending's bits)
 s32 gGameMsgPendingValue;   // the one value sent with pending bits 1, 0x10 and 0x20
@@ -131,7 +131,7 @@ void GUI_DetectControllerPull(void) {
 
 // Marks controller nController as pulled out (gControllerPulled: nine slots, 0..3 used), for
 // GUI_OnControllerPresent to clear when it is back.
-void GUI_SetControllerPulled(int nController) {
+static void GUI_SetControllerPulled(int nController) {
     gControllerPulled[nController] = 1;
 }
 
@@ -347,7 +347,7 @@ void GameMsg_SetPendingValue(int nValue) {
 
 // Flips pending bits nBits (an exclusive or); the senders call it with a bit they have just sent,
 // which clears it.
-void GameMsg_TogglePending(int nBits) {
+static void GameMsg_TogglePending(int nBits) {
     gGameMsgPending = (gGameMsgPending ^ nBits);
 }
 
@@ -416,7 +416,7 @@ void GameMsg_Send(int nMsg) {
 }
 
 // Empty: every GameMsg_ sender calls it with the message number before it sends.
-void GameMsg_OnSend(int nMsg) {
+static void GameMsg_OnSend(int nMsg) {
 }
 
 // Sends front-end message nMsg with one value, read through pA: a float when bit 0 of uFloats is
@@ -568,7 +568,7 @@ void GUI_SendLongDriveText(char* pStr) {
 
 // The front end's fade-to-black flag (gUIState.bFadeToBlack): set when the round or the menus
 // are left, and UI_ExitFade darkens the screen while it is.
-u8 GUI_GetFadeToBlack(void) {
+static u8 GUI_GetFadeToBlack(void) {
     return gUIState.bFadeToBlack;
 }
 

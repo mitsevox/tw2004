@@ -178,8 +178,9 @@ void fn_8006FB10(void) {
         fn_800B24E0(1.0f);
     }
     if (lbl_802811F0->uFlags & 2) {
-        fAmount = lbl_802811F0->fAmount
-                < 0.1f ? 0.1f : (lbl_802811F0->fAmount > 1.0f ? 1.0f : lbl_802811F0->fAmount);
+        fAmount = lbl_802811F0->fAmount < 0.1f
+                      ? 0.1f
+                      : (lbl_802811F0->fAmount > 1.0f ? 1.0f : lbl_802811F0->fAmount);
         fn_800A2A80(0, &fAmount, 2);
         fn_800A2A80(2, NULL, 2);
         fn_800A2A80(1, NULL, 2);

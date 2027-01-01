@@ -21,6 +21,13 @@
 HoleLoaderState  gHoleLoader;
 HoleLoaderState* gpHoleLoader = &gHoleLoader;
 
+static void HoleLoader_PreHoleInit(void);
+static void HoleLoader_PostHoleInit(void);
+static void HoleLoader_OnLoadQueuedHole(void);
+static void HoleLoader_OnQueueNextHole(void);
+static void HoleLoader_OnPreHoleInit(void);
+static void HoleLoader_OnPostHoleInit(void);
+
 void HoleLoader_vLoadQueuedHole(void) {
     HoleLoader_OnLoadQueuedHole();
     if (gpHoleLoader->bHoleQueued != 0) {
@@ -47,13 +54,13 @@ void HoleLoader_ResetQueueNextHole(void) {
     gpHoleLoader->bHoleQueued = 0;
 }
 
-void HoleLoader_PreHoleInit(void) {
+static void HoleLoader_PreHoleInit(void) {
     HoleLoader_OnPreHoleInit();
     SitDev_vInitBeforeHole();
     fn_8006A89C();
 }
 
-void HoleLoader_PostHoleInit(void) {
+static void HoleLoader_PostHoleInit(void) {
     GR_vInitForHole();
     BreakLine_InitForHole();
     fn_8002BC6C();
@@ -94,14 +101,14 @@ void HoleLoader_CloseCurrentHole(void) {
     }
 }
 
-void HoleLoader_OnLoadQueuedHole(void) {
+static void HoleLoader_OnLoadQueuedHole(void) {
 }
 
-void HoleLoader_OnQueueNextHole(void) {
+static void HoleLoader_OnQueueNextHole(void) {
 }
 
-void HoleLoader_OnPreHoleInit(void) {
+static void HoleLoader_OnPreHoleInit(void) {
 }
 
-void HoleLoader_OnPostHoleInit(void) {
+static void HoleLoader_OnPostHoleInit(void) {
 }

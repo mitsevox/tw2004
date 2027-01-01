@@ -9,7 +9,7 @@ MovieSound gMovieSound;                 // the movie's two voices and their ring
 // DMA-done callback of Mov_SendSoundBlock while the movie plays: nChannel is the channel of the
 // finished transfer (0 left, 1 right). The left one's arrival counts the block as sent and moves
 // nSendBlock on round the ring.
-void Mov_BlockSentCB(u32 nChannel) {
+static void Mov_BlockSentCB(u32 nChannel) {
     if (gMovieSound.nState == 2 && nChannel == 0) {
         gMovieSound.uSent += MOVIE_BLOCK_SIZE;
         if (++gMovieSound.nSendBlock >= MOVIE_BLOCKS) {

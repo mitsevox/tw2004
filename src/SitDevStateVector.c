@@ -14,7 +14,7 @@
 u32 gSitDevPredictedHitClass;   // at situation event 29 (the look-ahead ball's first bounce): the
                                 // class of what that ball hit (state value 64)
 
-u8 SitDev_CompareConditions(SitDevSituation* pEntry, int nTest, SitDevData* pData, int nValue);
+static u8 SitDev_CompareConditions(SitDevSituation* pEntry, int nTest, SitDevData* pData, int nValue);
 
 // Whether every condition of a situation holds for the player: for each state value n whose bit is
 // set in auTests, in order, the situation's next test compares value n (SitDev_CompareConditions).
@@ -45,7 +45,7 @@ u8 SitDev_ConditionsMatch(SitDevSituation* pEntry, SitDevData* pData, int nPlaye
 // Test nTest of the situation against state value nValue, by the test's operator (aOp): 0 always
 // true, 1 equal to the argument, 2 not equal, 3 the value greater, 4 the value less, 5 any bit in
 // common. Values gSitDevValueIsSigned marks are compared as signed 16-bit. An unknown operator fails.
-u8 SitDev_CompareConditions(SitDevSituation* pEntry, int nTest, SitDevData* pData, int nValue) {
+static u8 SitDev_CompareConditions(SitDevSituation* pEntry, int nTest, SitDevData* pData, int nValue) {
     if (gSitDevValueIsSigned[nValue]) {
         switch (pEntry->aOp[nTest]) {
         case 0:
@@ -87,14 +87,14 @@ void SitDev_SetupClubCondition(int nValue) {
 
 // ---- the values the scripts test -----------------------------------------------------------
 
-void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlayer);
-void modifyInitialLie(s32* pClass, int nSurface);
-int  SitDev_GetWeatherChangeCondition(void);
-u8   SitDev_WeatherEffectEnded(void);
-u8   SitDev_WeatherEffectWasOn(void);
-u8   SitDev_WeatherEffectBegan(void);
-s32  GM_GetPotentialEventLead(int nPlayer);
-s32  GM_GetCurrentRound(void);
+static void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlayer);
+static void modifyInitialLie(s32* pClass, int nSurface);
+static int  SitDev_GetWeatherChangeCondition(void);
+static u8   SitDev_WeatherEffectEnded(void);
+static u8   SitDev_WeatherEffectWasOn(void);
+static u8   SitDev_WeatherEffectBegan(void);
+static s32  GM_GetPotentialEventLead(int nPlayer);
+static s32  GM_GetCurrentRound(void);
 
 // Whether n is a row of gSurfaceTypes.
 static inline int SurfaceType_IsValid(int n) {
@@ -320,7 +320,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
 // course outline, or on ground a ball may not stay on, is SURFCLASS_NOT_PLAYABLE_e unless it is
 // water; a ball that must be dropped counts as SURFCLASS_WATER_e; surface 151 is 21, a class only
 // the scripts see; SURFCLASS_CUP_GREEN_e reads as SURFCLASS_CUP_e.
-void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlayer) {
+static void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlayer) {
     u8 bWater;
     u8 bNoLie;
     bWater = nSurface >= 0 && nSurface < NUM_SURFACE_TYPES &&
@@ -344,7 +344,7 @@ void modifyFinalLie(s32* pClass, int nSurface, Ball* pBall, Player* pPlayer) {
 }
 
 // The start-of-shot counterpart of modifyFinalLie: surface 151 is class 21.
-void modifyInitialLie(s32* pClass, int nSurface) {
+static void modifyInitialLie(s32* pClass, int nSurface) {
     if (nSurface == 151) {
         *pClass = 21;
     }
@@ -353,7 +353,7 @@ void modifyInitialLie(s32* pClass, int nSurface) {
 // State value 32: how the hole's weather effect bit 1 (lbl_802811F0 flag 0x2, Weather_IsRaining; rolled
 // per hole by fn_8006F650) changed from the last hole: 1 it began (SitDev_WeatherEffectBegan), 3 it
 // ended (SitDev_WeatherEffectEnded), 2 it goes on, 0 it is off.
-int SitDev_GetWeatherChangeCondition(void) {
+static int SitDev_GetWeatherChangeCondition(void) {
     int nResult;
     u8 bFlag;
     if (SitDev_WeatherEffectBegan()) {
@@ -373,7 +373,7 @@ int SitDev_GetWeatherChangeCondition(void) {
 // Whether weather effect bit 1 ended with this hole: off now, on for the last hole
 // (SitDev_WeatherEffectWasOn), and bNewRound clear (set at round start, cleared by the first normal
 // weather pick).
-u8 SitDev_WeatherEffectEnded(void) {
+static u8 SitDev_WeatherEffectEnded(void) {
     int bResult = 0;
     if (!Weather_IsRaining() && !lbl_802811F0->bNewRound && SitDev_WeatherEffectWasOn()) {
         bResult = 1;
@@ -382,13 +382,13 @@ u8 SitDev_WeatherEffectEnded(void) {
 }
 
 // Whether weather effect bit 1 was on for the last hole (uPreviousFlags, the flags fn_8006FBF8 kept).
-u8 SitDev_WeatherEffectWasOn(void) {
+static u8 SitDev_WeatherEffectWasOn(void) {
     return lbl_802811F0->uPreviousFlags & 2;
 }
 
 // Whether weather effect bit 1 began with this hole: on now, and off for the last hole
 // (SitDev_WeatherEffectWasOn) or bNewRound still set (no normal weather pick since the round began).
-u8 SitDev_WeatherEffectBegan(void) {
+static u8 SitDev_WeatherEffectBegan(void) {
     int bResult = 0;
     if (Weather_IsRaining() && (!SitDev_WeatherEffectWasOn() || lbl_802811F0->bNewRound)) {
         bResult = 1;
@@ -397,7 +397,7 @@ u8 SitDev_WeatherEffectBegan(void) {
 }
 
 // The mode's lead for the player if this ball drops (gpGame->pfnGetPotentialLead): state value 50.
-s32 GM_GetPotentialEventLead(int nPlayer) {
+static s32 GM_GetPotentialEventLead(int nPlayer) {
     return gpGame->pfnGetPotentialLead(nPlayer);
 }
 
@@ -426,6 +426,6 @@ u8 GM_IsPlayoff(void) {
 
 // The tour event's current round, from 0 (gpGame->nCurrentRound): SitDev_SetupStateVector sets value 62 to it
 // plus 1 and value 14 to the score of the round before.
-s32 GM_GetCurrentRound(void) {
+static s32 GM_GetCurrentRound(void) {
     return gpGame->nCurrentRound;
 }

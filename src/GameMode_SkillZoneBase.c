@@ -24,7 +24,7 @@ f32 gSkillZoneHole2TargetScale[15] = {
     1.1f, 1.1f, 1.0f, 1.0f, 1.0f, 1.1f, 1.2f, 1.3f, 1.0f, 1.3f, 1.4f, 1.4f, 1.3f, 1.0f, 1.0f,
 };
 
-u8   GameModeSkillZoneBase_FirstShot(int nPlayer);
+static u8   GameModeSkillZoneBase_FirstShot(int nPlayer);
 
 // Sorts the target list (gSkillZoneCups, gSkillZoneNumCups points) by distance from player 0's tee (the
 // tee of gSession.nTeeSet[0]), nearest first, by swapping pairs. Each target mode's hole start
@@ -277,7 +277,7 @@ void GameModeSkillZoneBase_SetupBonusBall(int nPlayer) {
 
 // Whether SetupBonusBall skips the multiplier roll for this shot: in mode 16 when 20 shots have
 // been taken (Player.nBalls), in mode 17 at 5, in the other modes before the first shot.
-u8 GameModeSkillZoneBase_FirstShot(int nPlayer) {
+static u8 GameModeSkillZoneBase_FirstShot(int nPlayer) {
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
         if (gPlayers[nPlayer].nBalls == 20) {
             return 1;

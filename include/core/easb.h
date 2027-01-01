@@ -293,14 +293,6 @@ s32 fn_8012CCC0(void);              // the operation that failed (EASBStorage.nL
 void fn_8012CCCC(int uHandle);
 
 // EASB.c
-EASBErrorE EASB_CheckState(s32 nNeed);
-EASBErrorE fn_8012CD8C(void);
-EASBErrorE fn_8012CF00(void);
-EASBErrorE fn_8012CF64(void);
-EASBErrorE fn_8012D030(void);
-EASBErrorE fn_8012D0D4(void);
-EASBErrorE fn_8012D1A0(void);
-EASBErrorE fn_8012D290(u8 nProduct, EASBProduct** ppProduct);
 EASBErrorE fn_8012D394(EASBInitParams* pParams);
 EASBErrorE fn_8012D560(void);
 EASBErrorE fn_8012D5B0(void);

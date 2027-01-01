@@ -11,6 +11,8 @@ FG_SFogEnvironment* gpFogEnvironment = &gFogEnvironment;
 
 FG_SFogEnvironment gFogEnvironment;
 
+static asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut);
+
 // Blends the fog for the camera's heading: the heading (plus the fog's rotation) picks the two
 // directions either side of it, and the fog colour and distance are mixed between them. The colour
 // comes out 0..255 for the renderer.
@@ -84,7 +86,8 @@ void FG_vSetDefaultFog(FG_SFogEnvironment* pFog) {
     FG_spSetFogDirection(pFog, 3, aColour, 125.0f);
 }
 
-asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut) {
+// *pOut = *pA + (*pB - *pA) x fT (four floats).
+static asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut) {
     nofralloc
     fmr      f4, fT
     psq_l    f0, 0(pA), 0, 0

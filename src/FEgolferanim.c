@@ -42,22 +42,22 @@ f32 lbl_80189A40[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f 
 f32 lbl_80189A60[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
 f32 lbl_80189A80[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
 
-void FE_StreamFunc_IdleInit(void);
-void FE_StreamFunc_IdleUpdate(void);
-void FE_StreamFunc_IdleClose(void);
-void FE_StreamFunc_IdleInterrupt(void);
-void FE_StreamFunc_SkinInit(void);
-void FE_StreamFunc_SkinUpdate(void);
-void FE_StreamFunc_SkinClose(void);
-void FE_StreamFunc_SkinInterrupt(void);
-void FE_StreamFunc_TexturesInit(void);
-void FE_StreamFunc_TexturesUpdate(void);
-void FE_StreamFunc_TexturesClose(void);
-void FE_StreamFunc_TexturesInterrupt(void);
-void FE_StreamFunc_SwapTexturesInit(void);
-void FE_StreamFunc_SwapTexturesUpdate(void);
-void FE_StreamFunc_SwapTexturesClose(void);
-void FE_StreamFunc_SwapTexturesInterrupt(void);
+static void FE_StreamFunc_IdleInit(void);
+static void FE_StreamFunc_IdleUpdate(void);
+static void FE_StreamFunc_IdleClose(void);
+static void FE_StreamFunc_IdleInterrupt(void);
+static void FE_StreamFunc_SkinInit(void);
+static void FE_StreamFunc_SkinUpdate(void);
+static void FE_StreamFunc_SkinClose(void);
+static void FE_StreamFunc_SkinInterrupt(void);
+static void FE_StreamFunc_TexturesInit(void);
+static void FE_StreamFunc_TexturesUpdate(void);
+static void FE_StreamFunc_TexturesClose(void);
+static void FE_StreamFunc_TexturesInterrupt(void);
+static void FE_StreamFunc_SwapTexturesInit(void);
+static void FE_StreamFunc_SwapTexturesUpdate(void);
+static void FE_StreamFunc_SwapTexturesClose(void);
+static void FE_StreamFunc_SwapTexturesInterrupt(void);
 
 // The loader's states: 1 wait for a golfer to load, 2 stream him in, 3 set him up, 4 set up the
 // golfer already loaded.
@@ -92,28 +92,28 @@ Character* gFEGolferChars[CRAP_NUM_GOLFERS];    // per golfer slot: its starting
 TGD_LightingData* gFEGolferLights;  // the golfer's lights ('LITE' stream object, FE_lite_vStreamCallback)
 CrAPState* gpCrAPState;             // the menu golfer's state (allocated by FE_CharMgrInit)
 
-void FE_StreamInitStateMgr(void);
-void FE_StreamStopForClose(void);
-void FE_StreamPopState(void);
-void FE_BeginRenderGolferPhase1(void);
-void FE_ClearGolferFrame(void);
-void FE_DrawGolferTexture(void);
-void FE_DrawGolferAlphaMask(void);
-void FE_CopyGolferToTexture(void);
-void FE_RenderGolfer(u8 bFull);
-void FE_SetupCharState(void);
-void FE_CharPositionOverwrite(void);
-void FE_RotateCrAPModel(f32 fTurn);
-void FE_lite_vStreamCallback(TStreamData* pObject);
-u8   FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer);
-void FE_vLoadNextCrAPAnim(u8 bNoBlend);
-Clip* FE_CrapGetIdleAnim(void);
-void FE_ZoomCrAPModel(u8 bZoom);
-void FE_CRAPSetHandednessForScreen(u8 bLefty);
-void FE_OpenGolferStream(void);
-void FE_CloseGolferStream(void);
-void FE_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void FE_CharMgrInit(void);
+static void FE_StreamInitStateMgr(void);
+static void FE_StreamStopForClose(void);
+static void FE_StreamPopState(void);
+static void FE_BeginRenderGolferPhase1(void);
+static void FE_ClearGolferFrame(void);
+static void FE_DrawGolferTexture(void);
+static void FE_DrawGolferAlphaMask(void);
+static void FE_CopyGolferToTexture(void);
+static void FE_RenderGolfer(u8 bFull);
+static void FE_SetupCharState(void);
+static void FE_CharPositionOverwrite(void);
+static void FE_RotateCrAPModel(f32 fTurn);
+static void FE_lite_vStreamCallback(TStreamData* pObject);
+static u8   FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer);
+static void FE_vLoadNextCrAPAnim(u8 bNoBlend);
+static Clip* FE_CrapGetIdleAnim(void);
+static void FE_ZoomCrAPModel(u8 bZoom);
+static void FE_CRAPSetHandednessForScreen(u8 bLefty);
+static void FE_OpenGolferStream(void);
+static void FE_CloseGolferStream(void);
+static void FE_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void FE_CharMgrInit(void);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0, before the 0.5 and 0.0 FE_CharMgrInit uses first; its body is unknown, this one only
@@ -125,7 +125,7 @@ static void FEgolferanim_StrippedFn(f32* pValue) {
 // Allocate and set up the menu golfer's state (gpCrAPState): every golfer slot empty and given the
 // next golfer of gFEGolferCycle (a random row), slot 0 shown and loading first; then the loader's
 // state machine starts in its idle state.
-void FE_CharMgrInit(void) {
+static void FE_CharMgrInit(void) {
     int i;
     int nPrev;
     int nNext;
@@ -247,7 +247,7 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
 // Before golfer 7 or 29 loads (bFreeAllBeforeLoad): flag every slot that still holds a character to be
 // freed (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1 when loading
 // may go on.
-u8 FE_StreamManageCRaPMemory(void) {
+static u8 FE_StreamManageCRaPMemory(void) {
     u8 bAllFree;
     int i;
 
@@ -268,10 +268,10 @@ u8 FE_StreamManageCRaPMemory(void) {
     return 1;
 }
 
-void FE_StreamFunc_IdleInit(void) {
+static void FE_StreamFunc_IdleInit(void) {
 }
 
-void FE_StreamFunc_IdleClose(void) {
+static void FE_StreamFunc_IdleClose(void) {
 }
 
 // The idle state's update: pick the next golfer to load, the shown one first, then its pNext and
@@ -281,7 +281,7 @@ void FE_StreamFunc_IdleClose(void) {
 // state. A golfer another slot already has is not loaded again (for the shown one,
 // FE_vClearGolferCache stops the loader). Nothing happens while the loader is being stopped
 // (bClearCache) or slot 0 waits to be freed; an interrupt finishes the state at once.
-void FE_StreamFunc_IdleUpdate(void) {
+static void FE_StreamFunc_IdleUpdate(void) {
     CrAPGolfer* pGolfer;
 
     if (gFEStreamStateMgr.bAbort) {
@@ -330,13 +330,13 @@ void FE_StreamFunc_IdleUpdate(void) {
     }
 }
 
-void FE_StreamFunc_IdleInterrupt(void) {
+static void FE_StreamFunc_IdleInterrupt(void) {
 }
 
 // The skin state's start: open the stream of the front-end character file of the golfer being
 // loaded (pLoadingGolfer; StreamManagerFEChar_SetupFileStream, FE_OpenGolferStream) and note his id as
 // streamed (nStreamedId, nStreamingGolferId); nUnreadLoads counts the loads.
-void FE_StreamFunc_SkinInit(void) {
+static void FE_StreamFunc_SkinInit(void) {
     StreamManagerFEChar_SetupFileStream(gpCrAPState->pLoadingGolfer->nGolferId,
                                         gpCrAPState->pLoadingGolfer->nIndex);
     FE_OpenGolferStream();
@@ -346,13 +346,13 @@ void FE_StreamFunc_SkinInit(void) {
 }
 
 // Close the golfer's stream (FE_CloseGolferStream).
-void FE_StreamFunc_SkinClose(void) {
+static void FE_StreamFunc_SkinClose(void) {
     FE_CloseGolferStream();
 }
 
 // Run the stream until it has nothing left to do, then finish the state; after an interrupt the
 // golfer is marked not loaded (bLoaded).
-void FE_StreamFunc_SkinUpdate(void) {
+static void FE_StreamFunc_SkinUpdate(void) {
     if (!Stream_Progress()) {
         if (gFEStreamStateMgr.bAbort) {
             gpCrAPState->pLoadingGolfer->bLoaded = 0;
@@ -361,14 +361,14 @@ void FE_StreamFunc_SkinUpdate(void) {
     }
 }
 
-void FE_StreamFunc_SkinInterrupt(void) {
+static void FE_StreamFunc_SkinInterrupt(void) {
     Stream_StopLoading();
 }
 
 // The texture state's start, for the golfer just streamed in (pLoadingGolfer): profiles set up, his clubs and
 // clothes set for the current profile's slot (golfers 7 and 29 first get FE_CrAP_EquipDefaults's parts), his
 // dynamic textures emptied and a texture load requested (the front end's load callbacks).
-void FE_StreamFunc_TexturesInit(void) {
+static void FE_StreamFunc_TexturesInit(void) {
     int nGolfer;
 
     Session_SetupProfiles();
@@ -384,13 +384,13 @@ void FE_StreamFunc_TexturesInit(void) {
                                     Character_EndLoadTexturesCallbackFE);
 }
 
-void FE_StreamFunc_TexturesClose(void) {
+static void FE_StreamFunc_TexturesClose(void) {
 }
 
 // Wait for the texture load (fn_8010BFE0); then the golfer is loaded (bLoaded, and the display
 // draws him afresh: gFELastDrawnGolfer and gFELastDrawnSlot reset), or after an interrupt not, and
 // the state finishes.
-void FE_StreamFunc_TexturesUpdate(void) {
+static void FE_StreamFunc_TexturesUpdate(void) {
     if (!fn_8010BFE0()) {
         if (gFEStreamStateMgr.bAbort) {
             gpCrAPState->pLoadingGolfer->bLoaded = 0;
@@ -406,27 +406,27 @@ void FE_StreamFunc_TexturesUpdate(void) {
 }
 
 // Drop the texture jobs (fn_8010B9BC).
-void FE_StreamFunc_TexturesInterrupt(void) {
+static void FE_StreamFunc_TexturesInterrupt(void) {
     fn_8010B9BC();
 }
 
 // The texture-swap state's start, for the golfer shown (pShown): his clubs and clothes set for the
 // current profile's slot and his textures loaded again with the front end's swap callbacks (into
 // his other texture set, then switched).
-void FE_StreamFunc_SwapTexturesInit(void) {
+static void FE_StreamFunc_SwapTexturesInit(void) {
     Character_SetClubsAndClothes(gpCrAPState->pShown->pChar, gpFEProfile->nSlot);
     Character_AddTextureLoadRequest(gpCrAPState->pShown->pChar, Character_BeginSwapTexturesCallbackFE,
                                     Character_EndSwapTexturesCallbackFE);
 }
 
 // Clear the texture loader's list of textures in use (fn_8010BEC4).
-void FE_StreamFunc_SwapTexturesClose(void) {
+static void FE_StreamFunc_SwapTexturesClose(void) {
     fn_8010BEC4();
 }
 
 // Wait for the texture load (fn_8010BFE0), then finish the state; after an interrupt the shown
 // golfer is marked not loaded (bLoaded).
-void FE_StreamFunc_SwapTexturesUpdate(void) {
+static void FE_StreamFunc_SwapTexturesUpdate(void) {
     if (!fn_8010BFE0()) {
         if (gFEStreamStateMgr.bAbort) {
             gpCrAPState->pShown->bLoaded = 0;
@@ -436,7 +436,7 @@ void FE_StreamFunc_SwapTexturesUpdate(void) {
 }
 
 // Drop the texture jobs (fn_8010B9BC).
-void FE_StreamFunc_SwapTexturesInterrupt(void) {
+static void FE_StreamFunc_SwapTexturesInterrupt(void) {
     fn_8010B9BC();
 }
 
@@ -459,7 +459,7 @@ void FE_StreamStopAllStreaming(void) {
 }
 
 // Start the loader's state machine in its idle state (1), not paused.
-void FE_StreamInitStateMgr(void) {
+static void FE_StreamInitStateMgr(void) {
     gFEStreamStateMgr.nState = 1;
     gFEStreamStateMgr.nNext = gFEStreamStates[gFEStreamStateMgr.nState].nNext;
     gFEStreamStateMgr.bDone = 0;
@@ -479,14 +479,14 @@ void FE_StreamWaitForState(int nState) {
 
 // The same as FE_StreamStopAllStreaming (interrupt the loader and wait until it is idle), in a copy
 // of its own that only FE_CharMgrClose calls.
-void FE_StreamStopForClose(void) {
+static void FE_StreamStopForClose(void) {
     FE_StreamSetNextState(1);
     FE_StreamInterruptState();
     FE_StreamWaitForState(1);
 }
 
 // Mark the loader's running state finished: FE_StreamUpdateState leaves it for the next one.
-void FE_StreamPopState(void) {
+static void FE_StreamPopState(void) {
     gFEStreamStateMgr.bDone = 1;
 }
 
@@ -917,13 +917,13 @@ void FE_vRenderGolferAllPhase2(void) {
 
 // Empty: FE_vRenderGolferAllPhase1 calls it first when it draws the menu golfer off
 // screen, before FE_ClearGolferFrame.
-void FE_BeginRenderGolferPhase1(void) {
+static void FE_BeginRenderGolferPhase1(void) {
 }
 
 // Clear the 512 x 448 frame to transparent black: a full-frame quad of (0, 0, 0, 0) with colour and
 // alpha written and the depth test always passing (and writing). Then the frame is set up again the
 // usual way (colour writes only, as gomainloop.c does).
-void FE_ClearGolferFrame(void) {
+static void FE_ClearGolferFrame(void) {
     f32 xy[8] = { 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     f32 colour[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -946,7 +946,7 @@ void FE_ClearGolferFrame(void) {
 
 // Draw the golfer's screen copy (gFEScreenCopyTex) over the menu as a textured quad, grey with alpha
 // fAlpha (the display's fade, 0..0.5).
-void FE_DrawGolferTexture(void) {
+static void FE_DrawGolferTexture(void) {
     f32 xy[8] = { 0.25f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
     f32 colour[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
     f32 uv[8] = { 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
@@ -973,7 +973,7 @@ void FE_DrawGolferTexture(void) {
 // with only alpha written, draw a quad of black at half alpha with the depth test off, then a
 // full-frame one of (0, 0, 0, 0) tested against the depth he left (less or equal). Then the frame is
 // set up again the usual way.
-void FE_DrawGolferAlphaMask(void) {
+static void FE_DrawGolferAlphaMask(void) {
     f32 xy2[8] = { 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     f32 xy1[8] = { 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f };
     f32 colour1[4] = { 0.0f, 0.0f, 0.0f, 0.5f };
@@ -1003,7 +1003,7 @@ void FE_DrawGolferAlphaMask(void) {
 }
 
 // Copy the frame buffer's golfer (from (128, 0), 384 x 448) into the screen-copy texture.
-void FE_CopyGolferToTexture(void) {
+static void FE_CopyGolferToTexture(void) {
     GXPixModeSync();
     GXSetTexCopySrc(128, 0, 384, 448);
     GXSetTexCopyDst(384, 448, 6, 0);           // RGBA8, no mipmap
@@ -1017,7 +1017,7 @@ void FE_CopyGolferToTexture(void) {
 // keeps the top lbl_80281348 of the frame. bFull: into a 384 x 528 surface instead of the 512 x 448
 // frame (both passes pass 0). Then note which golfer and profile slot were drawn
 // (gFELastDrawnGolfer, gFELastDrawnSlot).
-void FE_RenderGolfer(u8 bFull) {
+static void FE_RenderGolfer(u8 bFull) {
     if (gFEGolferEnabled == 0) {
         return;
     }
@@ -1066,7 +1066,7 @@ void FE_RenderGolfer(u8 bFull) {
 // (FE_CRAPSetHandednessForScreen). Kind 3 (create-a-player) clears its queued animation and close-up
 // state and starts his idle animation (FE_vLoadNextCrAPAnim). The display then fades in from 0
 // (fAlpha).
-void FE_SetupCharState(void) {
+static void FE_SetupCharState(void) {
     Clip* pClip;
     int i;
 
@@ -1180,7 +1180,7 @@ void FE_SetupCharState(void) {
 // set: pins him to his spot by zeroing the waist bone's (bone 1) x, z and w, and moves the club bone
 // (when the character's bit 0x4000 is set) and the ball bone (0x54, when he holds the ball:
 // Character_IsHoldingBall) with it, keeping their offsets from the waist.
-void FE_CharPositionOverwrite(void) {
+static void FE_CharPositionOverwrite(void) {
     f32 vClubPos[4];
     f32 vBallPos[4];
     CharModel* pModel;
@@ -1257,7 +1257,7 @@ void FE_lite_vRegisterStreamClients(void) {
 
 // A 'LITE' object: copy its lights (little-endian) into gFEGolferLights, swapping each value's
 // bytes, and make them light set 0's.
-void FE_lite_vStreamCallback(TStreamData* pObject) {
+static void FE_lite_vStreamCallback(TStreamData* pObject) {
     SwapField aLightHeaderDef[] = {
         { 4, 4 },                                           // nLights
         { 12, 4 },
@@ -1351,7 +1351,7 @@ void FE_vFreeUnusedCharacters(void) {
 // Whether a golfer slot other than pGolfer holds golfer nGolfer, loaded (bLoaded) or streamed
 // (nStreamedId). Only slot 0 is looked at; with the game's one slot (CRAP_NUM_GOLFERS) every caller
 // passes slot 0, so it returns 0.
-u8 FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer) {
+static u8 FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer) {
     if (&gpCrAPState->aGolfer[0] != pGolfer
         && ((gpCrAPState->aGolfer[0].nGolferId == nGolfer && gpCrAPState->aGolfer[0].bLoaded)
             || gpCrAPState->aGolfer[0].nStreamedId == nGolfer)) {
@@ -1375,7 +1375,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 // turning him meanwhile). A clip with pBlendClip set takes the profile's handedness
 // (FE_CRAPSetHandednessForScreen; he is turned to face PI when he becomes left-handed), any other
 // is played right-handed.
-void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
+static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
     View* pView;
     Clip* pClip;
 
@@ -1436,7 +1436,7 @@ void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
 
 // The shown golfer's idle clip for the CrAP camera kind (nCamIdleState): clip 11 for kind 1, 7 for
 // kind 2, else 1 (Char_SetClip).
-Clip* FE_CrapGetIdleAnim(void) {
+static Clip* FE_CrapGetIdleAnim(void) {
     if (gpCrAPState->nCamIdleState == 1) {
         return Char_SetClip(gpCrAPState->pShown->pChar, 11, 0, NULL);
     }
@@ -1448,7 +1448,7 @@ Clip* FE_CrapGetIdleAnim(void) {
 
 // Turn the golfer by fTurn radians: fTargetFacing is where he should face, fFacing where he faces;
 // fFacing follows it 0.05 a frame, the short way round.
-void FE_RotateCrAPModel(f32 fTurn) {
+static void FE_RotateCrAPModel(f32 fTurn) {
     f32 fDiff;
 
     gpCrAPState->fFacing += fTurn;
@@ -1493,7 +1493,7 @@ void FE_ResetCrAPZoom(void) {
 
 // Zoom the CrAP camera in (bZoom) or out: on a change, bZoom follows it and the camera is switched,
 // blending.
-void FE_ZoomCrAPModel(u8 bZoom) {
+static void FE_ZoomCrAPModel(u8 bZoom) {
     View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
 
     if (bZoom) {
@@ -1792,7 +1792,7 @@ void FE_SetNewTexturesFlag(u8 bNew) {
 
 // Make the golfer shown left-handed (bLefty) or right-handed and rebuild his skeleton to match;
 // only the created golfers (7 and 29) change hands.
-void FE_CRAPSetHandednessForScreen(u8 bLefty) {
+static void FE_CRAPSetHandednessForScreen(u8 bLefty) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL) {
         if (gpCrAPState->pShown->pChar->nGolferId != 7) {
             // fake match: a one-case switch keeps the original's branch over a branch
@@ -1874,17 +1874,17 @@ void FE_ResetCrAPGolferFromPreview(void) {
 
 // Open the stream of the FE character list, the front-end golfer file
 // StreamManagerFEChar_SetupFileStream puts there, and keep it in gpStreamManagerLists->nStream.
-void FE_OpenGolferStream(void) {
+static void FE_OpenGolferStream(void) {
     gpStreamManagerLists->nStream =
         Stream_OpenStreamFiles(&STREAM_LIST(STREAM_FILE_FECHAR));
 }
 
-void FE_CloseGolferStream(void) {
+static void FE_CloseGolferStream(void) {
     Stream_CloseStreamFile(gpStreamManagerLists->nStream);
 }
 
 // Four floats: pOut gets pA minus pB.
-asm void FE_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void FE_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0

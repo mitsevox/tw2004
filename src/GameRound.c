@@ -14,10 +14,10 @@
 #include "game/modes/mode26.h"
 #include "game/modes/pgatour.h"
 
-void GM_SetSplitScreen(u8 b);
+static void GM_SetSplitScreen(u8 b);
 
-void  GM_BuildDream18(void);
-void  GM_BuildRegionalRound(int nCourse);
+static void  GM_BuildDream18(void);
+static void  GM_BuildRegionalRound(int nCourse);
 
 GameState  lbl_802028F0;                    // the game state (reached through gpGame)
 GameState* gpGame = &lbl_802028F0;
@@ -25,21 +25,21 @@ u8   gSplitScreen;
 s32  gCurrentPlayer;
 char lbl_80282270[8];                       // the hole name
 
-void  GM_DefaultNoOp(void);
-s32   GM_DefaultGetHonors(int a);
-u8    GM_DefaultHoleFinished(int nPlayer, u8 bCheck);
-u8    GM_DefaultGameFinished(u8 bCheck);
-u8    GM_DefaultGoToPlayoff(u8 bCheck);
-void  GM_DefaultNoOpPlayer(int nPlayer);
-u8    GM_DefaultFalsePlayer(int nPlayer);
-u8    GM_DefaultTrue(void);
-u8    GM_DefaultTruePlayer(int nPlayer);
-s32   GM_DefaultZeroPlayer(int nPlayer);
-void  GM_DefaultSetTimeLeft(int nPlayer, int nTime);
-void  GM_DefaultBonusCollected(int nPlayer, int nId);
-s32   GM_DefaultTargetState(int a, int nTarget);
+static void  GM_DefaultNoOp(void);
+static s32   GM_DefaultGetHonors(int a);
+static u8    GM_DefaultHoleFinished(int nPlayer, u8 bCheck);
+static u8    GM_DefaultGameFinished(u8 bCheck);
+static u8    GM_DefaultGoToPlayoff(u8 bCheck);
+static void  GM_DefaultNoOpPlayer(int nPlayer);
+static u8    GM_DefaultFalsePlayer(int nPlayer);
+static u8    GM_DefaultTrue(void);
+static u8    GM_DefaultTruePlayer(int nPlayer);
+static s32   GM_DefaultZeroPlayer(int nPlayer);
+static void  GM_DefaultSetTimeLeft(int nPlayer, int nTime);
+static void  GM_DefaultBonusCollected(int nPlayer, int nId);
+static s32   GM_DefaultTargetState(int a, int nTarget);
 
-u8    GM_GetNeedToBuildPlayoffHoleList(void);
+static u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
 // Four floats: pOut gets pA minus pB.
 asm void GM_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
@@ -823,7 +823,7 @@ int GM_GetMinPlayersForMode(int nMode) {
 
 // Turns split screen on or off (gSession.nSplitScreen), keeping the choice in gSplitScreen, which
 // modes 6, 7, 8, 22 and 26 put back as they start.
-void GM_SetSplitScreen(u8 b) {
+static void GM_SetSplitScreen(u8 b) {
     gSplitScreen = b;
     gSession.nSplitScreen = b;
 }
@@ -1076,7 +1076,7 @@ void GM_SetupDefaultProfile(void) {
 // Builds the compilation course "Tiger's Dream 18" (course 22): each hole's course and hole number
 // from row 0 of the 'CMPS' table (GM_CourseInfo_GetCompilationCourse,
 // GM_CourseInfo_GetCompilationHole; the table counts holes from 1).
-void GM_BuildDream18(void) {
+static void GM_BuildDream18(void) {
     int i;
     for (i = 0; i < 18; i++) {
         gpGame->nHoleCourse[i] = GM_CourseInfo_GetCompilationCourse(COURSE_TIGERS_DREAM_18, i);
@@ -1086,7 +1086,7 @@ void GM_BuildDream18(void) {
 
 // Builds compilation course nCourse (24..29, Compilation 1..6: US Northwest, US Southwest, US East,
 // Europe, Pacific, S. Hemisphere) from its row of the 'CMPS' table, as GM_BuildDream18 does.
-void GM_BuildRegionalRound(int nCourse) {
+static void GM_BuildRegionalRound(int nCourse) {
     int i;
     for (i = 0; i < 18; i++) {
         gpGame->nHoleCourse[i] = GM_CourseInfo_GetCompilationCourse(nCourse, i);
@@ -1330,57 +1330,57 @@ u8 GM_IsSpeedGolfMode(void) {
 }
 
 // The default mode callbacks GM_SetModeType installs.
-s32 GM_DefaultTargetState(int a, int nTarget) {
+static s32 GM_DefaultTargetState(int a, int nTarget) {
     return 0;
 }
 
-void GM_DefaultBonusCollected(int nPlayer, int nId) {
+static void GM_DefaultBonusCollected(int nPlayer, int nId) {
 }
 
-void GM_DefaultSetTimeLeft(int nPlayer, int nTime) {
+static void GM_DefaultSetTimeLeft(int nPlayer, int nTime) {
 }
 
-s32 GM_DefaultZeroPlayer(int nPlayer) {
+static s32 GM_DefaultZeroPlayer(int nPlayer) {
     return 0;
 }
 
-u8 GM_DefaultTruePlayer(int nPlayer) {
+static u8 GM_DefaultTruePlayer(int nPlayer) {
     return 1;
 }
 
-u8 GM_DefaultTrue(void) {
+static u8 GM_DefaultTrue(void) {
     return 1;
 }
 
-u8 GM_DefaultFalsePlayer(int nPlayer) {
+static u8 GM_DefaultFalsePlayer(int nPlayer) {
     return 0;
 }
 
-void GM_DefaultNoOpPlayer(int nPlayer) {
+static void GM_DefaultNoOpPlayer(int nPlayer) {
 }
 
-u8 GM_DefaultGoToPlayoff(u8 bCheck) {
+static u8 GM_DefaultGoToPlayoff(u8 bCheck) {
     return 0;
 }
 
-u8 GM_DefaultGameFinished(u8 bCheck) {
+static u8 GM_DefaultGameFinished(u8 bCheck) {
     return 0;
 }
 
-u8 GM_DefaultHoleFinished(int nPlayer, u8 bCheck) {
+static u8 GM_DefaultHoleFinished(int nPlayer, u8 bCheck) {
     return 0;
 }
 
-s32 GM_DefaultGetHonors(int a) {
+static s32 GM_DefaultGetHonors(int a) {
     return 0;
 }
 
-void GM_DefaultNoOp(void) {
+static void GM_DefaultNoOp(void) {
 }
 
 // Whether GM_Pick_PlayOffHole still has to save the round's hole selection as the playoff holes
 // (gpGame->bNeedToBuildPlayoffHoleList).
-u8 GM_GetNeedToBuildPlayoffHoleList(void) {
+static u8 GM_GetNeedToBuildPlayoffHoleList(void) {
     return gpGame->bNeedToBuildPlayoffHoleList;
 }
 

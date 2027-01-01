@@ -18,7 +18,7 @@ SitDevData gSitDevData;                     // the commentary scripts' state (Si
 SitDevData* gpSitDevData = &gSitDevData;    // every SitDev file reaches it through this
 
 
-void SitDev_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void SitDev_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
 u8 gSitDevBreaklinePassedCupQueued;    // situation event 26 (the putt's break line passed the cup)
                                        // has been queued since the last event 2 or 3
@@ -219,7 +219,7 @@ void _SetStateVecAndCondition(u16* pValues, int nIndex, u16 uValue, u32* pSetBit
 }
 
 // Three floats: pOut gets pA minus pB.
-asm void SitDev_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void SitDev_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

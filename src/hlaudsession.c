@@ -4,7 +4,7 @@
 #include "core/audtrack.h"
 #include "core/startup.h"
 
-void Ses_ResetModule(void);
+static void Ses_ResetModule(void);
 
 s32 gSesStreamFile = -1;                // the stream file's handle, -1 until it is opened
 
@@ -23,7 +23,7 @@ AudStreamFile* gSesStreamFileHdr;       // the stream file's header
 
 // Takes the one read buffer every streamed track shares (Ses_GetStreamBuffer hands it out) from the sound
 // engine's memory: Ses_GetStreamBufferSize bytes (0x10000).
-void Ses_AllocStreamBuffer(void) {
+static void Ses_AllocStreamBuffer(void) {
     gSesStreamBuffer = AudMem_Alloc(Ses_GetStreamBufferSize(0));
 }
 
@@ -37,7 +37,7 @@ u8 Ses_InitModule(void) {
 
 // Clears the session's state: no banks, no stream file header, nothing loaded, no ids, no stream
 // buffer.
-void Ses_ResetModule(void) {
+static void Ses_ResetModule(void) {
     gSesStreamFileHdr = NULL;
     gSesBank1 = NULL;
     gSesBank0 = NULL;

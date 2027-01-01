@@ -10,7 +10,7 @@ RenderSurface gRenderSurfaces[5];
 
 s32 gCurrentRenderSurface;
 
-s32  fn_8002F480(s32 nSurface);
+static s32  fn_8002F480(s32 nSurface);
 
 // Clears every slot and makes surface 0, the screen.
 void RenderSurface_InitOnce(void) {
@@ -84,7 +84,7 @@ s32 fn_8002F454(s32 nSurface) {
 }
 
 // The size of slot nSurface's buffer in bytes, from its size and pixel kind.
-s32 fn_8002F480(s32 nSurface) {
+static s32 fn_8002F480(s32 nSurface) {
     s32 nBytes = 0;
 
     if (gRenderSurfaces[nSurface].nPixelFormat == 1) {

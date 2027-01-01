@@ -9,7 +9,7 @@
 #include "terrain.h"
 #include "charstate.h"
 
-void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir);     // below
+static void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir);     // below
 
 PsBallFxEmit gPsBallFxEffectEmitters[14][5] = {
     { {-1, 0.0f}, {-1, 0.0f}, {-1, 0.0f}, {-1, 0.0f}, {-1, 0.0f} },
@@ -466,7 +466,7 @@ void fn_800A3348(Ball* pBall, int nPlayer) {
 // in a ring of 600. A pair far from the last one (squared 0.1) or a turn of more than 90 degrees first
 // gets two indices that break the strip. Once the ring is full, the indices that used the pair being
 // overwritten are dropped from the front.
-void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir) {
+static void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir) {
     s32 nVert;
     s32 nIndex;
     s32 nCur;

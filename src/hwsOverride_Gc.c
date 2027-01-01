@@ -6,10 +6,10 @@
 #include "platform.h"
 #include "charstate.h"
 
-s32 fn_80112964(SkinDesc* pDesc);
+static s32 fn_80112964(SkinDesc* pDesc);
 
 // The memory the channels of pDesc with flag 0x100000 need together.
-s32 fn_80112804(SkinDesc* pDesc) {
+static s32 fn_80112804(SkinDesc* pDesc) {
     s32 nSize = 0;
     int i;
 
@@ -22,7 +22,7 @@ s32 fn_80112804(SkinDesc* pDesc) {
 }
 
 // A memory block of nSize bytes (0: what pDesc's overridden channels need).
-HwsMemBlock* fn_80112848(SkinDesc* pDesc, s32 nSize, int nMode) {
+static HwsMemBlock* fn_80112848(SkinDesc* pDesc, s32 nSize, int nMode) {
     HwsMemBlock* pBlock;
 
     if (nSize == 0) {
@@ -53,7 +53,7 @@ void fn_80112910(HwsMemBlock* pBlock) {
 }
 
 // The next nSize bytes of the block, or NULL when it has no more.
-void* fn_80112938(HwsMemBlock* pBlock, s32 nSize) {
+static void* fn_80112938(HwsMemBlock* pBlock, s32 nSize) {
     s32 nUsed = pBlock->nUsed;
     void* p = NULL;
     s32 nEnd = nUsed + nSize;
@@ -65,12 +65,12 @@ void* fn_80112938(HwsMemBlock* pBlock, s32 nSize) {
     return p;
 }
 
-s32 fn_80112964(SkinDesc* pDesc) {
+static s32 fn_80112964(SkinDesc* pDesc) {
     return pDesc->nOverrideChannels;
 }
 
 // An override table for nChannels channels (0: all of pDesc's), every entry empty.
-HwsOverrideTable* fn_8011296C(SkinDesc* pDesc, s32 nMeshes, int nMode) {
+static HwsOverrideTable* fn_8011296C(SkinDesc* pDesc, s32 nMeshes, int nMode) {
     HwsOverrideTable* pTable;
     s32 n = nMeshes;
 

@@ -35,7 +35,7 @@ u32  gDiscChangedTick;
 u8   gbDiscJustChanged;
 
 // Draw the message for the drive status nStatus.
-void fn_800B7210(s32 nStatus) {
+static void fn_800B7210(s32 nStatus) {
     char szText[64];
 
     VIWaitForRetrace();

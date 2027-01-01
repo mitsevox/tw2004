@@ -12,7 +12,7 @@ s32 idctinput[64];              // a block's coefficients, dequantized (madvlcde
 s32 gMadIdctColumns[64];        // the inverse DCT's first pass (IdctColumn), read back as rows
 
 // The inverse DCT's first pass: eight coefficients in, a column of dest (8 apart) out.
-void IdctColumn(s32* src, s32* dest) {
+static void IdctColumn(s32* src, s32* dest) {
     s32 t10;
     s32 z11;
     s32 z13;
@@ -73,7 +73,7 @@ void IdctColumn(s32* src, s32* dest) {
 }
 
 // The second pass: a row of the first pass's output into eight 16.16 values.
-void IdctRow(s32* src, s32* dest) {
+static void IdctRow(s32* src, s32* dest) {
     s32 t10;
     s32 z11;
     s32 z13;

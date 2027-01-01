@@ -26,8 +26,8 @@ s32* gPgaScheduleEvents;                // the tournaments held this season, in 
 // (GM_PgaTourSim_GetTotalScoreFromEntrantID with flag 1); szRounds the round scores so far
 // separated by spaces (a round scored 0 is left out); szMoney "$" and the money won as text
 // (UI_GetMoneyString), empty when none.
-void PGALeaderboard_FormatRow(char* szPlace, char* szName, char* szScore, char* szRounds,
-                              char* szMoney, int nEntrant) {
+static void PGALeaderboard_FormatRow(char* szPlace, char* szName, char* szScore, char* szRounds,
+                                     char* szMoney, int nEntrant) {
     int i;
     s32 nRoundScore;
     char szAmount[128];

@@ -6,15 +6,15 @@
 
 PlayerEmotion gPlayerEmotions[5];
 
-void fn_8006AE50(int nPlayer);
-void fn_8006B0B8(int nPlayer);
-void fn_8006B250(int nPlayer);
-void fn_8006B57C(int nPlayer);
-void fn_8006B6D0(int nPlayer);
-void fn_8006B6F0(int nPlayer);
-void fn_8006B87C(int nPlayer);
-u8   fn_8006BDC8(int nPlayer, u8 bBefore);
-void fn_8006BE80(f32* pA, f32* pB, f32* pOut);
+static void fn_8006AE50(int nPlayer);
+static void fn_8006B0B8(int nPlayer);
+static void fn_8006B250(int nPlayer);
+static void fn_8006B57C(int nPlayer);
+static void fn_8006B6D0(int nPlayer);
+static void fn_8006B6F0(int nPlayer);
+static void fn_8006B87C(int nPlayer);
+static u8   fn_8006BDC8(int nPlayer, u8 bBefore);
+static void fn_8006BE80(f32* pA, f32* pB, f32* pOut);
 
 int fn_8006AA70(int nPlayer) {
     return gPlayerEmotions[nPlayer].nEmotionType;
@@ -157,7 +157,7 @@ void Emotion_UpdatePlayerEmotion(int nPlayer) {
 }
 
 // Before the shot: the emotion from the ball's lie.
-void fn_8006AE50(int nPlayer) {
+static void fn_8006AE50(int nPlayer) {
     switch (gPlayers[nPlayer].ball.nLie) {
     case LIE_TEE_e:
         gPlayerEmotions[nPlayer].nEmotionType = 2;
@@ -221,7 +221,7 @@ void fn_8006AE50(int nPlayer) {
 
 // Over the ball: the emotion from the distance to the target (ignoring height). A GameBreaker lie
 // is always 2.
-void fn_8006B0B8(int nPlayer) {
+static void fn_8006B0B8(int nPlayer) {
     f32 vToTarget[3];
     f32 fDist;
 
@@ -270,7 +270,7 @@ void fn_8006B0B8(int nPlayer) {
     }
 }
 
-void fn_8006B250(int nPlayer) {
+static void fn_8006B250(int nPlayer) {
     switch (gPlayerEmotions[nPlayer].nBallEvent) {
     case 0:
         fn_8006B57C(nPlayer);
@@ -369,7 +369,7 @@ void fn_8006B2C4(int nPlayer, u8 bBefore) {
 }
 
 // Reaction 0: from how the swing's power compares with the power the target asked for.
-void fn_8006B57C(int nPlayer) {
+static void fn_8006B57C(int nPlayer) {
     f32 fWanted = AI_PowerForTarget(nPlayer);
     f32 fMiss;
 
@@ -395,13 +395,13 @@ void fn_8006B57C(int nPlayer) {
 }
 
 // Reaction 1.
-void fn_8006B6D0(int nPlayer) {
+static void fn_8006B6D0(int nPlayer) {
     gPlayerEmotions[nPlayer].nEmotionType = 1;
     gPlayerEmotions[nPlayer].nEmotionStrength = 1;
 }
 
 // Reaction 2: from the surface class under the ball.
-void fn_8006B6F0(int nPlayer) {
+static void fn_8006B6F0(int nPlayer) {
     TGD_MaterialInfo* pSurface = Ter_GetSupportingGroundMaterial(Ter_GetTGD(), gPlayers[nPlayer].ball.vPos);
 
     if (pSurface == NULL) {
@@ -434,7 +434,7 @@ void fn_8006B6F0(int nPlayer) {
 // Reaction 3: from how straight the ball is going, the cosine between the aim and where the ball
 // is now (both flat): straighter moves nEmotionStrength up, wider moves it down and may flip nEmotionType
 // between 0 and 1.
-void fn_8006B87C(int nPlayer) {
+static void fn_8006B87C(int nPlayer) {
     f32 vAim[4];
     f32 vShot[4];
     f32 fDot;
@@ -603,7 +603,7 @@ void fn_8006BB5C(int nPlayer) {
 
 // With bBefore, whether one more stroke reaches the hole's stroke limit (GM_IsShotOverLimit), unless the
 // ball is already in the cup; without it, the player's bShotLimitExceeded.
-u8 fn_8006BDC8(int nPlayer, u8 bBefore) {
+static u8 fn_8006BDC8(int nPlayer, u8 bBefore) {
     if (bBefore) {
         if (gPlayers[nPlayer].ballBefore.nLie != LIE_INCUP_e) {
             return GM_IsShotOverLimit(nPlayer, gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1) != 0;
@@ -614,7 +614,7 @@ u8 fn_8006BDC8(int nPlayer, u8 bBefore) {
 }
 
 // a - b into out (three floats)
-asm void fn_8006BE80(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void fn_8006BE80(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

@@ -34,7 +34,7 @@ static f32 uiArc_StrippedFn2(f32 x) {
 // by nQuarterTurns. Its colour is colorA (flag 0x20: shaded from colorA to colorB along the arc; with
 // flag 4 and not 2, white with only the colours' alpha). Drawing stops at the first segment whose four
 // corners are all transparent. a and b are unused: UIArc_ProcessMessage passes 0, 0.
-void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
+static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     FEVertex aVtx[4];
     Vec4 aPos[4];
     Vec4 aOut[4];

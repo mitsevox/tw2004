@@ -10,13 +10,13 @@ UITransform       gUICurTransform;      // a copy of the current level
 f32               gUIViewParams[3];     // the UI view: field of view, tan of half of it, distance
 UITransformStack* gpUITransformStack;   // the stack (UITransform_Init)
 
-void UITransform_Translate(UITransform* p, f32 x, f32 y, f32 z);
-void UITransform_Scale(UITransform* p, f32 x, f32 y, f32 z);
-void UITransform_RotateX(UITransform* p, f32 fAngle);
-void UITransform_RotateY(UITransform* p, f32 fAngle);
-void UITransform_RotateZ(UITransform* p, f32 fAngle);
+static void UITransform_Translate(UITransform* p, f32 x, f32 y, f32 z);
+static void UITransform_Scale(UITransform* p, f32 x, f32 y, f32 z);
+static void UITransform_RotateX(UITransform* p, f32 fAngle);
+static void UITransform_RotateY(UITransform* p, f32 fAngle);
+static void UITransform_RotateZ(UITransform* p, f32 fAngle);
 
-void         UITransform_Apply(UITransformDesc* p);
+static void         UITransform_Apply(UITransformDesc* p);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f and then 0.0f (0x80283C20), before the constants the functions below use first; its body is
@@ -28,7 +28,7 @@ static void uiTransform_StrippedFn(f32* p) {
 
 // Multiply a translation by (x, y, z) into level p's matrix: p->m becomes p->m times a matrix whose
 // row 3 is the move.
-void UITransform_Translate(UITransform* p, f32 x, f32 y, f32 z) {
+static void UITransform_Translate(UITransform* p, f32 x, f32 y, f32 z) {
     f32 mMove[4][4];
     f32 mOut[4][4];
     LLMath_IdentifyMat(mMove);
@@ -41,7 +41,7 @@ void UITransform_Translate(UITransform* p, f32 x, f32 y, f32 z) {
 
 // Multiply a scale by (x, y, z) into level p's matrix; only its first three rows are multiplied and
 // written back, so the translation row is kept.
-void UITransform_Scale(UITransform* p, f32 x, f32 y, f32 z) {
+static void UITransform_Scale(UITransform* p, f32 x, f32 y, f32 z) {
     f32 mScale[4][4];
     f32 mOut[4][4];
     LLMath_IdentifyMat(mScale);
@@ -54,7 +54,7 @@ void UITransform_Scale(UITransform* p, f32 x, f32 y, f32 z) {
 
 // Multiply a rotation of fAngle radians about the x axis into level p's matrix (the first three
 // rows only, as UITransform_Scale).
-void UITransform_RotateX(UITransform* p, f32 fAngle) {
+static void UITransform_RotateX(UITransform* p, f32 fAngle) {
     f32 mRot[4][4];
     f32 mOut[4][4];
     f32 fSin;
@@ -72,7 +72,7 @@ void UITransform_RotateX(UITransform* p, f32 fAngle) {
 
 // Multiply a rotation of fAngle radians about the y axis into level p's matrix (the first three
 // rows only, as UITransform_Scale).
-void UITransform_RotateY(UITransform* p, f32 fAngle) {
+static void UITransform_RotateY(UITransform* p, f32 fAngle) {
     f32 mRot[4][4];
     f32 mOut[4][4];
     f32 fSin;
@@ -90,7 +90,7 @@ void UITransform_RotateY(UITransform* p, f32 fAngle) {
 
 // Multiply a rotation of fAngle radians about the z axis into level p's matrix (the first three
 // rows only, as UITransform_Scale).
-void UITransform_RotateZ(UITransform* p, f32 fAngle) {
+static void UITransform_RotateZ(UITransform* p, f32 fAngle) {
     f32 mRot[4][4];
     f32 mOut[4][4];
     f32 fSin;
@@ -111,7 +111,7 @@ void UITransform_RotateZ(UITransform* p, f32 fAngle) {
 // running totals add the move and the pivot (x and y) and the z rotation, and multiply the scale (x
 // and y). The level also takes the element's colorScale (as colorScale) and its vColorAdd over 511
 // (vColorAdd[0..2]; vColorAdd[3] / 511 is added to fAlphaAdd).
-void UITransform_Apply(UITransformDesc* p) {
+static void UITransform_Apply(UITransformDesc* p) {
     UITransform_Translate(&gpUITransformStack->aLevel[gpUITransformStack->nTop], p->vMove[0], p->vMove[1],
                           p->vMove[2]);
     UITransform_Translate(&gpUITransformStack->aLevel[gpUITransformStack->nTop], p->vPivot[0], p->vPivot[1],

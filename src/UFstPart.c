@@ -14,11 +14,11 @@ f32 gPsEmitterSortOrigin[4];
 s32 gPsEmitterPoolNext;
 PsEmitter* gpPsEmitterList;
 
-void fn_80098BDC(PsEmitter* pEmitter);
-u32  fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep);
-void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB));
-int  fn_80099E34(void* pA, void* pB);
-void fn_80099EB4(f32* pA, f32* pB, f32* pOut);
+static void fn_80098BDC(PsEmitter* pEmitter);
+static u32  fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep);
+static void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB));
+static int  fn_80099E34(void* pA, void* pB);
+static void fn_80099EB4(f32* pA, f32* pB, f32* pOut);
 
 // Make the six fixed emitters, each with a 128-particle system (row 9, the particle shader).
 void fn_80098A98(void) {
@@ -56,7 +56,7 @@ void fn_80098B5C(void) {
     }
 }
 
-void fn_80098BDC(PsEmitter* pEmitter) {
+static void fn_80098BDC(PsEmitter* pEmitter) {
     pEmitter->bInUse = 0;
     if (pEmitter->params.nParticleReservoir < 0) {
         SD_FreeShaderObject(&pEmitter->mesh);
@@ -211,7 +211,7 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
 
 // Emit n particles through the emitter's matrix (ages spread over fAgeSpread), and add n to its
 // nEmitted.
-void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
+static void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
     ParticleMsg msg;
 
     msg.nWhat = 1;
@@ -228,7 +228,7 @@ void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
 // timed burst with flag 0x10000 on the first pass; a stream while fBurstTimeLeft runs, restarted each
 // time fTimeToNextBurst runs out). Returns 1 when it has no live particles left and has emitted all it
 // may (nParticleReservoir). n is not used (fn_80099344 passes the emitter's nFramesSinceDrawn).
-u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
+static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     u32 nLive;
     ParticleMsg msg;
     u32 bEmpty;
@@ -512,7 +512,7 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
 
 // Whether fn_80099BA0 passes the emitter: always with a radius over 1000, else unless fn_80007D74
 // gives 2 for its sphere (params.vBoundingCenter in view space, radius params.fBoundingRadius).
-u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
+static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
     Vec4 vView;
     Sphere sphere;
 
@@ -525,7 +525,7 @@ u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
     return fn_80007D74(&sphere, pCamera, 0) != 2;
 }
 
-void fn_80099B74(PsEmitter* pEmitter) {
+static void fn_80099B74(PsEmitter* pEmitter) {
     pEmitter->nFramesSinceDrawn = 0;
     SD_DrawShaderObject(&pEmitter->mesh);
 }
@@ -552,7 +552,7 @@ void fn_80099BA0(Camera* pCamera) {
 // Sort a list whose nodes link through their word nLink, in pfnCompare's order (a node goes after
 // one it compares above 0 with): a merge sort that deals the nodes out to two queues, then merges
 // runs of 1, 2, 4... between the pairs of queues until one queue holds them all.
-void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB)) {
+static void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB)) {
     PsSortRun aRun[4];
     int iFrom;
     u32 nSize;
@@ -632,7 +632,7 @@ void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB))
 }
 
 // fn_80099BA0's sort order: pB's squared distance from gPsEmitterSortOrigin minus pA's.
-int fn_80099E34(void* pA, void* pB) {
+static int fn_80099E34(void* pA, void* pB) {
     f32 fA = LLMath_SquareDistanceBetween3(gPsEmitterSortOrigin, ((PsEmitter*)pA)->params.vPos);
     return LLMath_SquareDistanceBetween3(gPsEmitterSortOrigin, ((PsEmitter*)pB)->params.vPos) - fA;
 }
@@ -643,7 +643,7 @@ void fn_80099EA4(PsEmitter* pEmitter) {
 }
 
 // b + a into out (three floats); the same as Ball.c's Ball_Vec3Add.
-asm void fn_80099EB4(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void fn_80099EB4(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

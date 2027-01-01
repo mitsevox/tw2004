@@ -10,14 +10,14 @@
 
 s8 gSkillZoneNumCups;                   // how many targets gSkillZoneCups holds
 
-void GameModeReplay_LoadHole(void);
-void GameModeReplay_RestartHole(void);
-void GameModeReplay_StartGamePreData(void);
-void GameModeReplay_SetupNextGolfer(void);
-void GameModeReplay_RestoreWeather(void);
-u8   GameModeReplay_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeReplay_GameFinished(u8 bCheck);
-void GameModeReplay_EndGame(void);
+static void GameModeReplay_LoadHole(void);
+static void GameModeReplay_RestartHole(void);
+static void GameModeReplay_StartGamePreData(void);
+static void GameModeReplay_SetupNextGolfer(void);
+static void GameModeReplay_RestoreWeather(void);
+static u8   GameModeReplay_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModeReplay_GameFinished(u8 bCheck);
+static void GameModeReplay_EndGame(void);
 
 f32 gSkillZoneCups[40][4];              // the target games' targets (x, y, z, w = 1)
 
@@ -55,7 +55,7 @@ void GameModeReplay_Init(void) {
 // Mode 10's hole start (pfnLoadHole): the saved wind (direction and speed) and the saved course
 // settings nGreenSpeed, nFairwaySpeed (the fairway setting) and nRough go back in
 // (Physics_SetGreenSpeedByType, Physics_SetFairwaySpeedByType, Physics_SetRoughLengthByType).
-void GameModeReplay_LoadHole(void) {
+static void GameModeReplay_LoadHole(void) {
     Wind_SetPhysicsWind(gReplayData.nWindDir, gReplayData.nWindSpeed);
     Physics_SetGreenSpeedByType(gReplayData.nGreenSpeed);
     Physics_SetFairwaySpeedByType(gReplayData.nFairwaySpeed);
@@ -64,7 +64,7 @@ void GameModeReplay_LoadHole(void) {
 
 // Mode 10's hole restart (pfnRestartHole): the saved weather is forced again
 // (GameModeReplay_RestoreWeather).
-void GameModeReplay_RestartHole(void) {
+static void GameModeReplay_RestartHole(void) {
     GameModeReplay_RestoreWeather();
 }
 
@@ -77,7 +77,7 @@ static inline s8 Replay_SetPinSet(void) {
 // replay; the saved course with the saved hole as the only one selected; one player; the replay
 // flag (gSession.bReplay) set; the saved weather option (nWeather), with its amount
 // (nWeatherAmount / 100) forced for option 3; player 0's tee set.
-void GameModeReplay_StartGamePreData(void) {
+static void GameModeReplay_StartGamePreData(void) {
     int i;
     for (i = 0; i < 18; i++) {
         gpGame->nPinSet[i] = Replay_SetPinSet();
@@ -103,7 +103,7 @@ void GameModeReplay_StartGamePreData(void) {
 // then saved again (REPLAY_Save with the replay flag off, so it saves), the saved timing values,
 // seed, wind and weather put back over what that save wrote, the random seed set from it, and
 // player 0 switched to the pre-shot state (1).
-void GameModeReplay_SetupNextGolfer(void) {
+static void GameModeReplay_SetupNextGolfer(void) {
     Ball ball;
     f32 fF08;
     f32 fF0C;
@@ -166,24 +166,24 @@ void GameModeReplay_SetupNextGolfer(void) {
 
 // For a replay whose weather option (nWeather) is 1, 2 or 3, forces its saved weather amount
 // (nWeatherAmount / 100) again (PlayNow_ForceWeather).
-void GameModeReplay_RestoreWeather(void) {
+static void GameModeReplay_RestoreWeather(void) {
     if (gReplayData.nWeather == 1 || gReplayData.nWeather == 2 || gReplayData.nWeather == 3) {
         PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
     }
 }
 
 // Mode 10's hole-over test (pfnHoleFinished): always 1.
-u8 GameModeReplay_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeReplay_HoleFinished(int nPlayer, u8 bCheck) {
     return 1;
 }
 
 // Mode 10's game-over test (pfnGameFinished): always 1.
-u8 GameModeReplay_GameFinished(u8 bCheck) {
+static u8 GameModeReplay_GameFinished(u8 bCheck) {
     return 1;
 }
 
 // Mode 10's end of game (pfnEndGame): the game loop ends (gSession.bEndLoop).
-void GameModeReplay_EndGame(void) {
+static void GameModeReplay_EndGame(void) {
     gSession.bEndLoop = 1;
 }
 

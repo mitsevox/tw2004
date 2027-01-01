@@ -246,7 +246,6 @@ int  GM_GetHolePar(int course, int hole);           // hole (0-based) of a cours
 int  GM_GetHoleIndexPar(int holeindex);             // the round's hole 0..17
 int  GM_GetCurrentHolePar(void);
 s32  GM_GetHoleIndexHandicap(int holeindex);
-s32  GM_GetHoleTeeDistance(int course, int hole, int tee);    // yards from tee 0..3, else 0
 s32  GM_GetHoleIndexTeeDistance(int holeindex, int tee);
 s32  GM_GetCurrentHoleTeeDistance(int tee);
 int  GM_GetCurrentHolePrevailingWindDir(void);

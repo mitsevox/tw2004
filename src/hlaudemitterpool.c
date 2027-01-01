@@ -10,8 +10,8 @@
 #include "unsorted/cull.h"
 #include "core/startup.h"
 
-AudInstance* Aud_CheckEmitterInstance(u8 nId);
-void vec4flt_Zero3(f32* pVec);
+static AudInstance* Aud_CheckEmitterInstance(u8 nId);
+static void vec4flt_Zero3(f32* pVec);
 
 AudInstance gAudInstances[256];
 AudEmitters gAudEmitters;
@@ -224,7 +224,7 @@ u8 Aud_EmiGetTrackStatus(u8 nId, u8 nTrack) {
 }
 
 // The instance with an id; id 0xFF is none.
-AudInstance* Aud_CheckEmitterInstance(u8 nId) {
+static AudInstance* Aud_CheckEmitterInstance(u8 nId) {
     AudInstance* pInst = &gAudInstances[nId];
     if (nId == 0xFF) {
         return NULL;
@@ -423,7 +423,7 @@ void Aud_EmiTrkCB(u8 nId, u8 nBit, s32 n) {
 }
 
 // Sets a four-float vector to (0, 0, 0, 1).
-void vec4flt_Zero3(f32* pVec) {
+static void vec4flt_Zero3(f32* pVec) {
     pVec[2] = 0.0f;
     pVec[1] = 0.0f;
     pVec[0] = 0.0f;

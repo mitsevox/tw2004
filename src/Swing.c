@@ -106,39 +106,43 @@ enum {
 
 extern f32           __float_max[];              // FLT_MAX
 
-void  SW_vGetClubDirection(int nPlayer, f32* pOut);
-f32   SW_vCalculateMishitAngle(int nPlayer);
-void  SW_vGetStrokeDirection(int nPlayer, f32* pOut);
-f32   Math_Atan(f32 fTan);                     // atanf
-void  SW_vImpactForController8(int nPlayer);
-void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // 0x8005CBF4  a - b
-void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // 0x8005CBD0  a + b
-void  SW_vUIInit(int nPlayer);
-u8*   SW_vGetStickInfo(int nPlayer, int nController);   // [0]/[1] C stick x/y, [2]/[3] main stick
-int   SW_vGetStickX(int nPlayer, u8* pPad);             // main or C stick by nStickUsed
-int   SW_vGetStickY(int nPlayer, u8* pPad);
-f32   SW_vGetControllerTopOfSwing(SwingData* pSw);      // fTimeSwingTop - 0.0076
-f32   SW_vGetControllerStartOfSwing(SwingData* pSw);    // fTimeSwingStart + 0.0076
-void  SW_vSetSwingStrength(int nPlayer);
-void  SW_vCheckForSwingBoost(int nPlayer);
-void  SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX);
-int   GM_GetCurrentLesson(void);
-void  SW_vStateInitBackSwingFigit(int nPlayer);
-f32   SW_vCalculateShotPower(int nPlayer);
-f32   SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle);
-f32   SW_fPowerAdjustForDraw(int nPlayer, f32 fPower);
-f32   SW_fPowerBoostAdjustment(int nPlayer, f32 fPower);
-void  SW_vUpdateSpinControl(int nPlayer);
-void  SW_vCalculateSpinFactor(int nPlayer);
-void  SW_vAdjustMishitFromAttribute(int nPlayer);
-void  SW_vAdjustVibrationFromAttribute(int nPlayer);
-u8    SW_vStateIdleSwing(int nPlayer);
-u8    SW_vStateBackSwing(int nPlayer);
-u8    SW_vStateBackSwingFigit(int nPlayer);
-u8    SW_vStateDownSwing(int nPlayer);
-u8    SW_vStateThroughSwing(int nPlayer);
-u8    SW_vStatePostSwing(int nPlayer);
-u8    SW_vStateCancelSwing(int nPlayer);
+static void Character_Set162C(Character* pChar, f32 f);
+static f32 Character_GetBackswing(Character* pChar);
+static void Character_Set1630(Character* pChar, f32 f);
+static void Character_Set1634(Character* pChar, f32 f);
+static void  SW_vGetClubDirection(int nPlayer, f32* pOut);
+static f32   SW_vCalculateMishitAngle(int nPlayer);
+static void  SW_vGetStrokeDirection(int nPlayer, f32* pOut);
+static f32   Math_Atan(f32 fTan);                     // atanf
+static void  SW_vImpactForController8(int nPlayer);
+static void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // 0x8005CBF4  a - b
+static void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // 0x8005CBD0  a + b
+static void  SW_vUIInit(int nPlayer);
+static u8*   SW_vGetStickInfo(int nPlayer, int nController);   // [0]/[1] C stick x/y, [2]/[3] main stick
+static int   SW_vGetStickX(int nPlayer, u8* pPad);             // main or C stick by nStickUsed
+static int   SW_vGetStickY(int nPlayer, u8* pPad);
+static f32   SW_vGetControllerTopOfSwing(SwingData* pSw);      // fTimeSwingTop - 0.0076
+static f32   SW_vGetControllerStartOfSwing(SwingData* pSw);    // fTimeSwingStart + 0.0076
+static void  SW_vSetSwingStrength(int nPlayer);
+static void  SW_vCheckForSwingBoost(int nPlayer);
+static void  SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX);
+static int   GM_GetCurrentLesson(void);
+static void  SW_vStateInitBackSwingFigit(int nPlayer);
+static f32   SW_vCalculateShotPower(int nPlayer);
+static f32   SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle);
+static f32   SW_fPowerAdjustForDraw(int nPlayer, f32 fPower);
+static f32   SW_fPowerBoostAdjustment(int nPlayer, f32 fPower);
+static void  SW_vUpdateSpinControl(int nPlayer);
+static void  SW_vCalculateSpinFactor(int nPlayer);
+static void  SW_vAdjustMishitFromAttribute(int nPlayer);
+static void  SW_vAdjustVibrationFromAttribute(int nPlayer);
+static u8    SW_vStateIdleSwing(int nPlayer);
+static u8    SW_vStateBackSwing(int nPlayer);
+static u8    SW_vStateBackSwingFigit(int nPlayer);
+static u8    SW_vStateDownSwing(int nPlayer);
+static u8    SW_vStateThroughSwing(int nPlayer);
+static u8    SW_vStatePostSwing(int nPlayer);
+static u8    SW_vStateCancelSwing(int nPlayer);
 
 // The swing module's data; always reached through gpSwing.
 SwingState gSwingState;
@@ -286,13 +290,13 @@ void SW_vDeInitForHole(void) {
 // The animation time a stick pulled fully back maps to: the swing animation's top-of-backswing mark
 // less 0.0076, so a full pull stops just short of the top. Used by the backswing and the hold at
 // the top.
-f32 SW_vGetControllerTopOfSwing(SwingData* pSw) {
+static f32 SW_vGetControllerTopOfSwing(SwingData* pSw) {
     return pSw->fTimeSwingTop - 0.0076f;
 }
 
 // The animation time a stick at rest maps to: the swing animation's start-of-backswing mark plus
 // 0.0076, just after the start.
-f32 SW_vGetControllerStartOfSwing(SwingData* pSw) {
+static f32 SW_vGetControllerStartOfSwing(SwingData* pSw) {
     return 0.0076f + pSw->fTimeSwingStart;
 }
 
@@ -302,7 +306,7 @@ u8 lbl_80281194[8] = {0x80, 0x80, 0x80, 0x80};    // a neutral pad: both sticks 
 // and [1] the C stick's x and y, [2] and [3] the main stick's; y grows as the stick is pulled
 // back), or a neutral pad (both sticks centred at 128) when there is none or
 // Lessons_UseNeutralPad() says so (it always returns 0). nPlayer is unused.
-u8* SW_vGetStickInfo(int nPlayer, int nController) {
+static u8* SW_vGetStickInfo(int nPlayer, int nController) {
     u8* pPad = (u8*)Input_sGetStickInfo(nController);
     if (pPad == NULL || Lessons_UseNeutralPad()) {
         return lbl_80281194;
@@ -312,7 +316,7 @@ u8* SW_vGetStickInfo(int nPlayer, int nController) {
 
 // The swing stick's x (0..255, 128 centre): the main stick (pad byte 2) when the swing was started
 // with it (nStickUsed), else the C stick (byte 0).
-int SW_vGetStickX(int nPlayer, u8* pPad) {
+static int SW_vGetStickX(int nPlayer, u8* pPad) {
     if (gPlayers[nPlayer].swing.nStickUsed != 0) {
         return pPad[2];
     }
@@ -321,7 +325,7 @@ int SW_vGetStickX(int nPlayer, u8* pPad) {
 
 // The swing stick's y (0..255, 128 centre, larger is pulled further back): the main stick (pad byte
 // 3) when the swing was started with it (nStickUsed), else the C stick (byte 1).
-int SW_vGetStickY(int nPlayer, u8* pPad) {
+static int SW_vGetStickY(int nPlayer, u8* pPad) {
     if (gPlayers[nPlayer].swing.nStickUsed != 0) {
         return pPad[3];
     }
@@ -361,7 +365,7 @@ void SW_vInitSwing(int nPlayer) {
 // backswing, top, ball hit: fTimeSwingStart, fTimeSwingTop, fTimeBallHit), the 25-sample stick
 // history filled with the centre sample (nCalibrateX/Y), spin cleared (bSpun, bSpinning), boosts
 // cleared, the spin stick centred and the turn angles zeroed.
-void SW_vStateInitBackSwing(int nPlayer) {
+static void SW_vStateInitBackSwing(int nPlayer) {
     Player*    p      = &gPlayers[nPlayer];
     Character* pChar  = p->pChar;
     SwingData* pSw    = &p->swing;
@@ -397,7 +401,7 @@ void SW_vStateInitBackSwing(int nPlayer) {
 // position becomes the centre sample (nCalibrateX/Y), event 0x2C fires, the backswing starts, the
 // trail is emptied and replay recording starts. While neither is pulled every rest position is held
 // at 128.
-u8 SW_vStateIdleSwing(int nPlayer) {
+static u8 SW_vStateIdleSwing(int nPlayer) {
     Player* p          = &gPlayers[nPlayer];
     int     nController = p->nController;
     Character* pChar   = p->pChar;
@@ -458,7 +462,7 @@ static inline int Swing_DeadZone(int v) {
 // comes forward to 96 or less (and the backswing is at least 0.1 along), the top is the ring's
 // furthest-back sample, the downswing animation (7) starts, event 0x2F fires, and it is state 3
 // with the impact sample seeded from this frame.
-u8 SW_vStateBackSwing(int nPlayer) {
+static u8 SW_vStateBackSwing(int nPlayer) {
     Player*    p;
     Character*   pObj;
     SwingData* pSw;
@@ -602,7 +606,7 @@ u8 SW_vStateBackSwing(int nPlayer) {
 // Enter the hold at the top of the backswing (state 2): the animation is set to the time it settled
 // at (fFidgetPauseTime, the waggle's first target) and runs backwards (character flag 0x40) at rate
 // 0.008; the hold timers are cleared.
-void SW_vStateInitBackSwingFigit(int nPlayer) {
+static void SW_vStateInitBackSwingFigit(int nPlayer) {
     Player*    p    = &gPlayers[nPlayer];
     Character* pObj = p->pChar;
     SwingData* pSw  = &p->swing;
@@ -624,7 +628,7 @@ void SW_vStateInitBackSwingFigit(int nPlayer) {
 // centre (y at most 160, x within 64..192) for over 0.1 s the swing is abandoned: state 0,
 // animation 5, normal speed, event 9. The power (SW_vSetSwingStrength) is updated every frame, so a
 // long hold costs power.
-u8 SW_vStateBackSwingFigit(int nPlayer) {
+static u8 SW_vStateBackSwingFigit(int nPlayer) {
     Player*    p;
     Character*   pObj;
     SwingData* pSw;
@@ -680,7 +684,7 @@ u8 SW_vStateBackSwingFigit(int nPlayer) {
 // mis-hit sample, so what counts is the last such reading before impact. When the animation reports
 // impact (nClampEvent < 0): IK relaxed, state 5, SW_vImpact, spin allowed for a human outside a
 // replay, the mis-hit rumble on a pad outside a replay, and event 0x2B on a putt.
-u8 SW_vStateDownSwing(int nPlayer) {
+static u8 SW_vStateDownSwing(int nPlayer) {
     Player*    p;
     int        nController;
     Character* pObj;
@@ -762,14 +766,14 @@ void SW_UpdateVibration(int nPlayer) {
 
 // Swing state 4, the through-swing: does nothing and returns false. Nothing sets
 // state 4 (the downswing goes straight to 5).
-u8 SW_vStateThroughSwing(int nPlayer) {
+static u8 SW_vStateThroughSwing(int nPlayer) {
     return 0;
 }
 
 // Swing state 5, after the ball is struck; always returns false. For a human outside a replay: the
 // sticks are read (the values unused), the mis-hit rumble counts down (SW_UpdateVibration) and spin
 // can be put on the ball (SW_vUpdateSpinControl, SW_vCalculateSpinFactor).
-u8 SW_vStatePostSwing(int nPlayer) {
+static u8 SW_vStatePostSwing(int nPlayer) {
     int nController = gPlayers[nPlayer].nController;
     u8* pPad;
     if (Player_IsCPU(nPlayer) || gSession.bReplay != 0) {
@@ -786,14 +790,14 @@ u8 SW_vStatePostSwing(int nPlayer) {
 
 // Swing state 6, a cancelled swing: does nothing and returns false. Nothing sets
 // state 6.
-u8 SW_vStateCancelSwing(int nPlayer) {
+static u8 SW_vStateCancelSwing(int nPlayer) {
     return 0;
 }
 
 // Look up the club trail's textures by name hash, "clubback" (the backswing's), "clubdown" (the
 // downswing's) and "tball", into gpSwing (all three in one bank, gpSwing->pBank). nPlayer is
 // unused: gpSwing holds one set for everyone.
-void SW_vUIInit(int nPlayer) {
+static void SW_vUIInit(int nPlayer) {
     u64 uHash;
     uHash = FEtm_PackName("clubback");
     TG_iFindTextureGroupAndTexture(uHash, &gpSwing->pBank, &gpSwing->pClubBack);
@@ -1090,7 +1094,7 @@ static f32 Swing_StrippedFn2(f32 x) {
 // downswing (7, eased out) the animation is, times 0.75 and a smoothed copy of the stick's X,
 // becomes a Z rotation on the model (SKEL_SetExtraRightShoulderRotation), negated when
 // Character_IsLeftHanded().
-void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
+static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
     f32 fAmount = 0.0f;
     f32 fDelta;
     f32 fRate;
@@ -1200,7 +1204,7 @@ void SW_vImpact(int nPlayer) {
 // square root of how far along the backswing the animation is (a CPU takes it straight), snapping
 // to 1 within 0.03 of the top. Holding at the top of a full backswing for over 0.05 s costs (hold -
 // 0.05)^2, at most 0.3, except on a putt.
-void SW_vSetSwingStrength(int nPlayer) {
+static void SW_vSetSwingStrength(int nPlayer) {
     f32  fPower = gPlayers[nPlayer].pChar->fBackswing;
     f32  fPenalty;
     if (!Player_IsCPU(nPlayer)) {
@@ -1235,7 +1239,7 @@ void SW_vSetSwingStrength(int nPlayer) {
 // (both from gSwingAttributeTable by the recovery rating for kinds 5-7 or a ball in the rough, lies
 // 3-4, or sand, 6-8; else by driving accuracy). The result is kept within 0.05..1.5, except on a
 // tap-in.
-f32 SW_vCalculateShotPower(int nPlayer) {
+static f32 SW_vCalculateShotPower(int nPlayer) {
     f32     fPower, fError;
     f32*    pPower;
     int     nRowScale, nRowThresh;
@@ -1345,7 +1349,7 @@ f32 SW_vGetShotPower(int nPlayer) {
 // SW_fCalculateSliceAmount: (-sin a, 0, cos a). On a putt fControllerSliceAngle is 0 and the
 // sideways part is the stick's sideways offset times how far toward that edge it went times
 // gPuttXScale (0.03).
-void SW_vGetClubDirection(int nPlayer, f32* pOut) {
+static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
     f32     fTopY, fTopX, fCentreX, fDY;
     f32     fAngle, fSin, fCos, fK;
 
@@ -1401,7 +1405,7 @@ void SW_vGetClubDirection(int nPlayer, f32* pOut) {
 // The swing path direction at impact (Player.vLaunchB), which carries the shot's shape: for a CPU
 // or a perfect shot the planned shape's direction (fn_8002D560_ShapeDir), for a human straight, (0,
 // 0, 1).
-void SW_vGetStrokeDirection(int nPlayer, f32* pOut) {
+static void SW_vGetStrokeDirection(int nPlayer, f32* pOut) {
     if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].bPerfect) {
         fn_8002D560_ShapeDir(nPlayer, pOut);
     } else {
@@ -1419,7 +1423,7 @@ void SW_vGetStrokeDirection(int nPlayer, f32* pOut) {
 // goes through a three-piece linear curve, (0, 0) to (fKnot1X, fKnot1Y) to (fKnot2X, fKnot2Y) to
 // (1, 1) (gpSwing), then is scaled by a quarter turn and by the club's shaping range,
 // fCurveMin..fCurveMax by gClubCurve[club] / 26. pClub points at Player.nClub.
-f32 SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle) {
+static f32 SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle) {
     f32 fOut;
     f32 fT;
     f32 fRange;
@@ -1456,7 +1460,7 @@ f32 SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle) {
 // back, clamped to +-gpSwing->fMaxError, so a straight back-and-through gives about 0. Both x
 // samples first get a random +-15 (the stick reads 0..255), and the x differences are scaled by
 // gSwingXScale (0.03 on a putt, 0.2 otherwise).
-f32 SW_vCalculateMishitAngle(int nPlayer) {
+static f32 SW_vCalculateMishitAngle(int nPlayer) {
     f32 fTopX;
     f32 fTopY;
     f32 fImpactX;
@@ -1513,7 +1517,7 @@ f32 SW_vCalculateMishitAngle(int nPlayer) {
 // fControllerSliceAngle) gains up to gpSwing->fTeeBonus (0.1), the most when the stick's angle as a
 // fraction of a quarter turn sits midway between the curve's knots fKnot1X (0.4) and fKnot2X (0.6),
 // nothing at or outside them. Any other shot gets fPower back unchanged.
-f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
+static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
     Player* p = &gPlayers[nPlayer];
     f32     fT, fHalf;
     if (p->ball.nLie == 0 && p->nClub == 0 && p->swing.fControllerSliceAngle < 0.0f) {
@@ -1536,7 +1540,7 @@ f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
 // (nPowerBoost) rises one a frame up to 8, sending event 0x2D at each step. A running
 // fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
 // and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
-void SW_vCheckForSwingBoost(int nPlayer) {
+static void SW_vCheckForSwingBoost(int nPlayer) {
     u32  uButtons;
     int  nX, nY;
     f32  fMag;
@@ -1578,7 +1582,7 @@ void SW_vClearBoosts(int nPlayer) {
 // fPower plus the power boost: the step of the level pressed (gBoostSteps: 1, 2, 4 ... 20 for
 // levels 1..8) times a scale from the POWER BOOST attribute's base value (0.005 at 0, 0.01 at 100,
 // 0.011 at 110; per-player modifiers do not count). Level 0 adds nothing.
-f32 SW_fPowerBoostAdjustment(int nPlayer, f32 fPower) {
+static f32 SW_fPowerBoostAdjustment(int nPlayer, f32 fPower) {
     int nAttr  = Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_POWER_BOOST, ATTR_BASE);
     int nLevel = gPlayers[nPlayer].swing.nPowerBoost;
     s8  nBoost = nAttr;
@@ -1631,7 +1635,7 @@ void SW_vCloseSpinWindow(int nPlayer) {
 // second for full spin), and takes the stick as the direction (nSpinCtrlX/Y) whenever either axis
 // is outside 96..160. The direction starts at x 128, y 255 (full y deflection) until the stick
 // leaves the dead zone.
-void SW_vUpdateSpinControl(int nPlayer) {
+static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
     int     nX, nY;
     if (Player_IsCPU(nPlayer)) return;
@@ -1663,7 +1667,7 @@ f32 SW_GetSpinScale(int nSpin) {
 // asked for (nSpinBoost / 20) times the SPIN scale (SW_GetSpinScale: 0.15 at 0, 0.6 at 100, 1.0 at
 // 110) gives fSideSpin (x) and fForwardSpin (y, sign flipped). No input gives no spin; a replay
 // keeps the recorded spin.
-void SW_vCalculateSpinFactor(int nPlayer) {
+static void SW_vCalculateSpinFactor(int nPlayer) {
     SwingData* pSw = &gPlayers[nPlayer].swing;
     f32        fInv = 1.0f / 128.0f;
     int        nSpin;
@@ -1693,7 +1697,7 @@ void SW_vCalculateSpinFactor(int nPlayer) {
 // 5..7, PUTTING on a putt, APPROACH on a chip or pitch, otherwise DRIVING ACCURACY for clubs 0..8
 // and BALL STRIKING (three rows by club) for the rest. A putt from under 2 units loses its miss
 // entirely. CPU and perfect shots are left alone.
-void SW_vAdjustMishitFromAttribute(int nPlayer) {
+static void SW_vAdjustMishitFromAttribute(int nPlayer) {
     if (Player_IsCPU(nPlayer)) return;
     if (gPlayers[nPlayer].bPerfect) return;
     {
@@ -1779,7 +1783,7 @@ void SW_vAdjustMishitFromAttribute(int nPlayer) {
 // (135 frames per radian at 0, 35 at 100, 30 at 110; PUTTING on a putt, APPROACH on a chip or
 // pitch, RECOVERY for shot kinds 5..7, BALL STRIKING otherwise), at most 30; any at all starts the
 // buzz and the wave (0xFF) and sets bVibrating. Called from the downswing (SW_vStateDownSwing).
-void SW_vAdjustVibrationFromAttribute(int nPlayer) {
+static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
     int nPad = gPlayers[nPlayer].nController;
     int nAttr;
     f32 fScale;
@@ -1829,40 +1833,40 @@ f32 Character_GetTagTime(Character* pChar, u64 uEvent) {
 // Sets Character.fUnread1 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 1.4 x Character_GetBackswing at the top of the swing;
 // Character_Create starts it at 1.0. No code reads it.
-void Character_Set162C(Character* pObj, f32 f) {
-    if (pObj != NULL) {
-        pObj->fUnread1 = f;
+static void Character_Set162C(Character* pChar, f32 f) {
+    if (pChar != NULL) {
+        pChar->fUnread1 = f;
     }
 }
 
 // How far along the backswing the character is (Character.fBackswing, 0..1); 0 without a character.
-f32 Character_GetBackswing(Character* pObj) {
-    if (pObj == NULL) {
+static f32 Character_GetBackswing(Character* pChar) {
+    if (pChar == NULL) {
         return 0.0f;
     }
-    return pObj->fBackswing;
+    return pChar->fBackswing;
 }
 
 // Sets Character.fUnread2 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.5.
 // No code reads it.
-void Character_Set1630(Character* pObj, f32 f) {
-    if (pObj != NULL) {
-        pObj->fUnread2 = f;
+static void Character_Set1630(Character* pChar, f32 f) {
+    if (pChar != NULL) {
+        pChar->fUnread2 = f;
     }
 }
 
 // Sets Character.fUnread3 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.2.
 // No code reads it.
-void Character_Set1634(Character* pObj, f32 f) {
-    if (pObj != NULL) {
-        pObj->fUnread3 = f;
+static void Character_Set1634(Character* pChar, f32 f) {
+    if (pChar != NULL) {
+        pChar->fUnread3 = f;
     }
 }
 
 // Paired-single vector add over four floats (the fourth is carried along).
-asm void Vec_Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Vec_Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -1876,7 +1880,7 @@ asm void Vec_Add(register f32* pA, register f32* pB, register f32* pOut) {
 }
 
 // Paired-single vector subtract over four floats: pOut = pA - pB.
-asm void Vec_Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Vec_Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -1900,7 +1904,7 @@ f32 Vec4_LengthSqClamped(f32* pV) {
 
 // The lesson being played in game mode 11 (gLessonNum: 1..11, 12 when all are done). The swing's
 // trail and IK read it to pull a CPU demonstrator's stick hard to one side in lessons 8 and 9.
-int GM_GetCurrentLesson(void) {
+static int GM_GetCurrentLesson(void) {
     return gLessonNum;
 }
 
@@ -1912,12 +1916,12 @@ void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex) {
     gRenderState.uFlags |= 1;
 }
 
-f32 Math_Atan(f32 fTan) {
+static f32 Math_Atan(f32 fTan) {
     return atan(fTan);
 }
 
 // Empty. SW_vImpact calls it only for a player on controller 8 (neither a pad nor the
 // CPU) and re-reads the player's club, trajectory and shot kind after it, so it presumably once set
 // them.
-void SW_vImpactForController8(int nPlayer) {
+static void SW_vImpactForController8(int nPlayer) {
 }

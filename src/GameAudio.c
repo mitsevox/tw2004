@@ -13,33 +13,33 @@
 #include "game/modes/mode26.h"
 #include "trax.h"
 
-void Gaud_ExitSlowMo(u8 nPlayer);
-void Gaud_ExitWindSound(void);
-void Gaud_ExitTreeSound(void);
-void Gaud_ExitRainSound(void);
+static void Gaud_ExitSlowMo(u8 nPlayer);
+static void Gaud_ExitWindSound(void);
+static void Gaud_ExitTreeSound(void);
+static void Gaud_ExitRainSound(void);
 
-void Aud_SetSubmixAttn(u8 nCurve, f32 fVolume);
-void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes);
-void FirstFrameInit(void);
-void UpdateCommentVolDucking(void);
-void UpdateCrowdBuildup(void);
-void StartBackgroundMusic(void);
-void StartAmbientStreamer(void);
-void UpdateStreaming(void);
-void InitCrowdBuildup(u8 n);
-void Gaud_InitRainSound(f32 fAmount);
-void Aud_Mute(u8 bLow, u8 bHigh);
-void Aud_SetOutputmode(u8 n);
-void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue);
-void Aud_SesTmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn);
-void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n);
-void Gaud_InitSlowMo(u8 nPlayer, u8 n);
-u8   GetAmbientStreamRange(s32 nCourse, int n);
-u8   Gaud_ReInit(void);
-void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, u8 a, u16 b, s32 c);
-u8   Gaud_GetAmbientStmStatus(void);
-void Gaud_InitWindSound(int n);
-void Gaud_InitTreeSound(int n);
+static void Aud_SetSubmixAttn(u8 nCurve, f32 fVolume);
+static void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes);
+static void FirstFrameInit(void);
+static void UpdateCommentVolDucking(void);
+static void UpdateCrowdBuildup(void);
+static void StartBackgroundMusic(void);
+static void StartAmbientStreamer(void);
+static void UpdateStreaming(void);
+static void InitCrowdBuildup(u8 n);
+static void Gaud_InitRainSound(f32 fAmount);
+static void Aud_Mute(u8 bLow, u8 bHigh);
+static void Aud_SetOutputmode(u8 n);
+static void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue);
+static void Aud_SesTmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn);
+static void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n);
+static void Gaud_InitSlowMo(u8 nPlayer, u8 n);
+static u8   GetAmbientStreamRange(s32 nCourse, int n);
+static u8   Gaud_ReInit(void);
+static void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, u8 a, u16 b, s32 c);
+static u8   Gaud_GetAmbientStmStatus(void);
+static void Gaud_InitWindSound(int n);
+static void Gaud_InitTreeSound(int n);
 
 // Each volume curve's volume (Gaud_ReInit hands them to HLAudMaster.c).
 f32 lbl_8018E988[MAS_NUM_SUBMIX_CHANS] = {
@@ -123,7 +123,7 @@ u8 lbl_80282028;
 u8 lbl_80282024[4];                     // Aud_MicInitOnce clears only two
 u8 lbl_80282020;
 
-u8   Aud_MicInitOnce(void);
+static u8   Aud_MicInitOnce(void);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80283F48), before the 0.2f and the int-to-float double UpdateCommentVolDucking uses first; its
@@ -134,7 +134,7 @@ static f32 GameAudio_StrippedFn(f32 x) {
 
 // Starts the sound engine one step after another; stops at the first step that fails and
 // returns 0, else 1.
-u8 Aud_InitOnce(u8 nRate) {
+static u8 Aud_InitOnce(u8 nRate) {
     u8 bOk;
 
     AudMem_Init();
@@ -160,7 +160,7 @@ void Aud_Pause(u8 b, u8 b2) {
 
 // Sets the master mute mask: bLow mutes the low 16 channels, bHigh the high 16; a flag of 0 unmutes
 // its half.
-void Aud_Mute(u8 bLow, u8 bHigh) {
+static void Aud_Mute(u8 bLow, u8 bHigh) {
     s32 nMask;
 
     nMask = 0;
@@ -175,51 +175,51 @@ void Aud_Mute(u8 bLow, u8 bHigh) {
 
 // Stores sound output mode n (HLAudMaster.c's gMasOutputMode: 2 from start-up, and GameAudio passes 2
 // again). Nothing reads it.
-void Aud_SetOutputmode(u8 n) {
+static void Aud_SetOutputmode(u8 n) {
     Mas_SetOutputMode(n);
 }
 
 // Sets the volume of submix (curve) nCurve, 0..31, 1.0 being full (Mas_SetSubmixChan); every track
 // played through that curve is scaled by it (Mas_GetSubmix). GameAudio sets them from the options'
 // volume levels times the start-up table lbl_8018E988.
-void Aud_SetSubmixAttn(u8 nCurve, f32 fVolume) {
+static void Aud_SetSubmixAttn(u8 nCurve, f32 fVolume) {
     Mas_SetSubmixChan(nCurve, fVolume);
 }
 
 // Sets the volumes of submixes 0..nCurves-1 from pVolumes (Mas_SetSubmixAll); at start-up all 32
 // from the table lbl_8018E988.
-void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes) {
+static void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes) {
     Mas_SetSubmixAll(nCurves, pVolumes);
 }
 
 // The listeners' (microphones') set-up at boot, the last step of Aud_InitOnce: no listeners and
 // reverb preset 0 for both. Always 1.
-u8 Aud_MicInitOnce(void) {
+static u8 Aud_MicInitOnce(void) {
     Mem_set(lbl_80282024, 0, 2);
     lbl_80282020 = 0;
     return 1;
 }
 
 // A session (the front end or a hole) has n listeners, one per view (Aud_InitSession). Always 1.
-s32 Aud_MicInitSession(u8 n) {
+static s32 Aud_MicInitSession(u8 n) {
     lbl_80282020 = n;
     return 1;
 }
 
-void Aud_MicExitSession(void) {
+static void Aud_MicExitSession(void) {
     lbl_80282020 = 0;
 }
 
 // Gives listener nIndex reverb preset nValue, passing it on to hlaudmic.c (Mic_SetRvbPreset) only when
 // it changes. Gaud_InitHole uses preset 17 on course 7's hole index 2.
-void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue) {
+static void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue) {
     if (lbl_80282024[nIndex] != nValue) {
         lbl_80282024[nIndex] = nValue;
         Mic_SetRvbPreset(nIndex, nValue);
     }
 }
 
-void Aud_MicCycle(void) {
+static void Aud_MicCycle(void) {
 }
 
 // On a hole's first frame (Gaud_Monitor): outside start-up and the front end (game types 0, 1, 3)
@@ -227,7 +227,7 @@ void Aud_MicCycle(void) {
 // trees at the wind option's strength, the rain when Weather_IsRaining (at fn_8006C630's strength), and
 // the flag flapping at the pin (sound 9, lbl_80281420, by the wind). Then lets Gaud_Monitor run the
 // rest (lbl_80282029).
-void FirstFrameInit(void) {
+static void FirstFrameInit(void) {
     u8 nWind;
 
     if (gSession.nGameType != GAMESTATE_FE_RUN && gSession.nGameType != GAMESTATE_STARTUP
@@ -251,7 +251,7 @@ void FirstFrameInit(void) {
 // of track 2, the heartbeat, rumbles the controller of view 0's player once (GameEffects.c
 // GameEffects_VibrateControllerForHeartbeat, up to 40 beats). Gaud_InitGameBreaker calls it for the
 // first beat.
-void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n) {
+static void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n) {
     if (nTrack == 2) {
         GameEffects_VibrateControllerForHeartbeat(ViewController_GetActivePlayerNumber(0));
     }
@@ -260,7 +260,7 @@ void HeartBeatLoopCallback(u8 nId, u8 nTrack, s32 n) {
 // Once a frame (Gaud_Monitor): while commentary plays, the music (curve 15) drops to lbl_80281434
 // (0.6) of its option volume, and goes back when it ends. The volume only changes while music is
 // what streams (gGameAudioStreamContext 1).
-void UpdateCommentVolDucking(void) {
+static void UpdateCommentVolDucking(void) {
     if (Gaud_GetCommentStatus()) {
         if (lbl_80282031 == 0) {
             if (gGameAudioStreamContext == 1) {
@@ -280,7 +280,7 @@ void UpdateCommentVolDucking(void) {
 // The crowd's build-up as the ball nears the hole: variation range n on tracks 2 and 3 of both
 // crowd emitters (lbl_8028141C / lbl_8028141D). Not during the GameBreaker (lbl_8028202F) or in a
 // mode without a crowd (lbl_80282040 0).
-void InitCrowdBuildup(u8 n) {
+static void InitCrowdBuildup(u8 n) {
     if (lbl_8028202F || !lbl_80282040) return;
     Aud_EmiSetTrackVarRange(lbl_8028141C, 2, n);
     Aud_EmiSetTrackVarRange(lbl_8028141D, 2, n);
@@ -293,7 +293,7 @@ void InitCrowdBuildup(u8 n) {
 }
 
 // Stops the crowd's build-up (tracks 2 and 3 of both crowd emitters), in a mode with a crowd.
-void ExitCrowdBuildup(void) {
+static void ExitCrowdBuildup(void) {
     if (lbl_80282040) {
         Aud_EmiSetTrackStatus(lbl_8028141C, 2, 0);
         Aud_EmiSetTrackStatus(lbl_8028141D, 2, 0);
@@ -306,7 +306,7 @@ void ExitCrowdBuildup(void) {
 // crowd reaction is due or held: asks emotion.c (fn_8006BAD8) how the current player's ball is
 // doing near the hole. When it has the result, plays crowd reaction n + 4 (once a shot,
 // lbl_80282030); else, when the closeness n changed, raises the build-up to n - 1 (at least 0).
-void UpdateCrowdBuildup(void) {
+static void UpdateCrowdBuildup(void) {
     s32 n;
 
     if (lbl_80282040 && lbl_80282033 && !lbl_80282030 && !lbl_8028202F && !lbl_80282032
@@ -427,7 +427,7 @@ void Gaud_SetStreamingContext(void) {
 }
 
 // Steps to the next track switched on in the options' row lbl_8028142C (19 tracks) and plays it.
-void StartBackgroundMusic(void) {
+static void StartBackgroundMusic(void) {
     u8 i;
     int nCount = 0;
 
@@ -454,7 +454,7 @@ void StartBackgroundMusic(void) {
 // When ambience is what streams (gGameAudioStreamContext 2): starts the ambience emitter's tracks 0
 // and 1, track 2 when Weather_IsRaining (the course flag that also starts the rain sound), track 3 by
 // course and track 4 by course and hole (GetAmbientStreamRange).
-void StartAmbientStreamer(void) {
+static void StartAmbientStreamer(void) {
     int nCourse;
     u8 n;
     u8 nSound;
@@ -479,7 +479,7 @@ void StartAmbientStreamer(void) {
 
 // Once a frame: for ambience, starts its tracks when asked (lbl_80282041) and no ambient stream is
 // playing; for music, starts the next track when the current one has ended.
-void UpdateStreaming(void) {
+static void UpdateStreaming(void) {
     switch (gGameAudioStreamContext) {
     case 2:
         if (lbl_80282041 != 0 && lbl_8028202D == 0 && !Gaud_GetAmbientStmStatus()) {
@@ -496,7 +496,7 @@ void UpdateStreaming(void) {
 }
 
 // Stops the ambience's tracks; track 0 too unless bKeepFirst.
-void StopAmbientStreamer(u8 bKeepFirst) {
+static void StopAmbientStreamer(u8 bKeepFirst) {
     if (gGameAudioStreamContext == 2) {
         if (!bKeepFirst) {
             Aud_EmiSetTrackStatus(lbl_8028141A, 0, 0);
@@ -511,7 +511,7 @@ void StopAmbientStreamer(u8 bKeepFirst) {
 // The variation range the ambience's track 4 plays on course nCourse, hole index n
 // (StartAmbientStreamer passes Game_GetCurHoleNum(); the table gGameAudioCourseSounds lists hole
 // numbers, n + 1), or 0xFF when the hole has none.
-u8 GetAmbientStreamRange(s32 nCourse, int n) {
+static u8 GetAmbientStreamRange(s32 nCourse, int n) {
     u8 nSound;
     int i;
 
@@ -530,7 +530,7 @@ u8 GetAmbientStreamRange(s32 nCourse, int n) {
 // crowd volume 1, music ducking 0.6, crowd pair 21 either side), then starts the sound engine
 // (Aud_InitOnce, 60 frames a second) and gives every volume curve its level (lbl_8018E988). Always
 // 1.
-u8 Gaud_ReInit(void) {
+static u8 Gaud_ReInit(void) {
     int i;
 
     for (i = 0; i < 2; i++) {
@@ -1520,7 +1520,7 @@ void Gaud_ExitSpecialShot(u8 nPlayer) {
 
 // Slow motion's sound: variation range n of track 3 on the player's view's emitters 2 and 3 (not in
 // speed golf, modes 6 to 8).
-void Gaud_InitSlowMo(u8 nPlayer, u8 n) {
+static void Gaud_InitSlowMo(u8 nPlayer, u8 n) {
     GameAudioView* pView;
 
     pView = &gGameAudioViews[gPlayers[nPlayer].nView[0]];
@@ -1534,7 +1534,7 @@ void Gaud_InitSlowMo(u8 nPlayer, u8 n) {
 
 // Stops the slow-motion sound (track 3 of the player's view's effects pair), outside speed golf
 // (modes 6 to 8).
-void Gaud_ExitSlowMo(u8 nPlayer) {
+static void Gaud_ExitSlowMo(u8 nPlayer) {
     GameAudioView* pView;
 
     pView = &gGameAudioViews[gPlayers[nPlayer].nView[0]];
@@ -1628,7 +1628,7 @@ void Gaud_ExitTopOfArcBuildup(void) {
 
 // The wind, when gpGame->bAllowEnvironmentSounds: emitter 0's track 0, and its track 1 at variation range n
 // (FirstFrameInit passes the wind option).
-void Gaud_InitWindSound(int n) {
+static void Gaud_InitWindSound(int n) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackStatus(0, 0, 1);
         Aud_EmiAliasSetTrackVarRange(0, 1, n);
@@ -1637,7 +1637,7 @@ void Gaud_InitWindSound(int n) {
 }
 
 // Stops the wind (emitter 0's tracks 0 and 1), when gpGame->bAllowEnvironmentSounds.
-void Gaud_ExitWindSound(void) {
+static void Gaud_ExitWindSound(void) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackStatus(0, 0, 0);
         Aud_EmiAliasSetTrackStatus(0, 1, 0);
@@ -1646,7 +1646,7 @@ void Gaud_ExitWindSound(void) {
 
 // The trees in the wind, when gpGame->bAllowEnvironmentSounds: sets emitter 1's track 0 to variation range n
 // (FirstFrameInit passes the wind option) and switches its track 1 on.
-void Gaud_InitTreeSound(int n) {
+static void Gaud_InitTreeSound(int n) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackVarRange(1, 0, n);
         Aud_EmiAliasSetTrackStatus(1, 1, 1);
@@ -1654,7 +1654,7 @@ void Gaud_InitTreeSound(int n) {
 }
 
 // Stops the trees (emitter 1's track 1), when gpGame->bAllowEnvironmentSounds.
-void Gaud_ExitTreeSound(void) {
+static void Gaud_ExitTreeSound(void) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackStatus(1, 1, 0);
     }
@@ -1662,7 +1662,7 @@ void Gaud_ExitTreeSound(void) {
 
 // The rain, when gpGame->bAllowEnvironmentSounds: emitter 0's track 2 at variation range
 // 3 x fAmount (the course's rain strength, fn_8006C630), at most 2.
-void Gaud_InitRainSound(f32 fAmount) {
+static void Gaud_InitRainSound(f32 fAmount) {
     u32 n;
 
     n = (u8)(int)(3.0f * fAmount);
@@ -1674,7 +1674,7 @@ void Gaud_InitRainSound(f32 fAmount) {
 
 // Stops the rain, when gpGame->bAllowEnvironmentSounds: emitter 0's track 2, and the ambience's
 // track 2 when the ambience streams.
-void Gaud_ExitRainSound(void) {
+static void Gaud_ExitRainSound(void) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackStatus(0, 2, 0);
         if (gGameAudioStreamContext == 2) {
@@ -1841,7 +1841,7 @@ u8 Gaud_GetCommentStatus(void) {
     return Aud_EmiGetTrackStatus(lbl_80281419, 0);
 }
 
-u8 Gaud_GetAmbientStmStatus(void) {
+static u8 Gaud_GetAmbientStmStatus(void) {
     return Aud_EmiGetTrackStatus(lbl_8028141A, 0);
 }
 
@@ -1900,7 +1900,7 @@ void Gaud_RestartMusic(void) {
 // Picks what a streamed track of instance nId plays: play list a, stream b, play mode c, packed
 // into the track's controller value (mode in the top byte, list in the next, stream in the low 16
 // bits) for hlaudemitter.c to hand to the streamer.
-void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, u8 a, u16 b, s32 c) {
+static void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, u8 a, u16 b, s32 c) {
     Aud_EmiSetControllerInt(nId, nTrack, (c << 24) | (a << 16) | b);
 }
 
@@ -1951,6 +1951,6 @@ void Aud_ExitSession(s32 n) {
 
 // Turns reverb on (bOn 1) or off for track nTrack of sound nSound's template, so for every instance
 // of that sound.
-void Aud_SesTmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn) {
+static void Aud_SesTmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn) {
     Ses_TmplOvrTrackRvbMode(nSound, nTrack, bOn);
 }

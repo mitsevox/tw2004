@@ -781,8 +781,9 @@ typedef struct Character {
                                 //         Character_PlayClip
     Clip* pReactionClip;        // 0x1790  the clip kept for clip groups 5, 6 and 10 (the reaction):
                                 //         CharacterState_AddSKABlendData picks it once and plays it
-                                //         again; cleared by fn_80062BFC
-    void* pTapInClip;           // 0x1794  the same for group 9, the tap-in; cleared by fn_80062BE8
+                                //         again; cleared by STATEFUNC_ClearReactionClip
+    void* pTapInClip;           // 0x1794  the same for group 9, the tap-in; cleared by
+                                //         STATEFUNC_ClearTapInClip
     Clip* pNeverSet;            // 0x1798  always NULL, so the tests on it never pass: with nTrackBytes 6,
                                 //         Character_SelectShotType and Character_SetupForShot would make
                                 //         nClipKey 0 into 4
@@ -830,8 +831,6 @@ extern char gClubHeadSetNames[6][13];        // "EA_Driver" ... sets
 extern char gClubHeadVariantNames[6][13];        // "Defaults"
 extern char gClubGripSetNames[6][13];        // "fwd_grip", "pwi_grip" sets
 extern char gClubGripVariantNames[6][13];        // "Defaults"
-
-void  Character_SetClubStatesForCharacter(Character* pChar, int nSlot, struct SkinChoices* pChoices);
 
 // Skeleton.c
 extern f32 gSkelIdentityQuat[4];             // the identity rotation (quaternion), set by SKEL_InitModule
@@ -1218,14 +1217,8 @@ void      ClipBank_Restore(int nSlot);
 
 // Swing.c
 f32   Character_GetTagTime(Character* pChar, u64 uEvent);    // the time of an animation event
-void  Character_Set162C(Character* pChar, f32 f);       // sets fUnread1, which nothing reads
-f32   Character_GetBackswing(Character* pChar);       // fBackswing (0 without a character)
-void  Character_Set1630(Character* pChar, f32 f);       // sets fUnread2, which nothing reads
-void  Character_Set1634(Character* pChar, f32 f);       // sets fUnread3, which nothing reads
 int   fn_80062B98(Character* pChar, u64 uEvent);
 int   fn_80062BB0(Character* pChar, u64 uEvent);   // event uEvent is set and its time has come
-void  fn_80062BE8(Character* pChar);
-void  fn_80062BFC(Character* pChar);
 int   fn_80062C10(Character* pChar);    // uFlags & 4
 int   fn_80062C1C(Character* pChar);    // uFlags & 1
 f32   fn_80062C28(Character* pChar);    // how far the animation still has to run

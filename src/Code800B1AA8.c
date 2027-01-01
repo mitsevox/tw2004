@@ -5,11 +5,11 @@
 #include "ball.h"
 #include "dynobj.h"
 
-void   DynObj_Vec3Add(f32* pA, f32* pB, f32* pOut);
-void   DynObj_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void   DynObj_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void   DynObj_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
 // Whether the ball can hit the object; every object can.
-u32 DynObj_CanBallHit(TObject* pObj, f32* pPos) {
+static u32 DynObj_CanBallHit(TObject* pObj, f32* pPos) {
     return 1;
 }
 
@@ -85,7 +85,7 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
 }
 
 // a + b into out (three floats)
-asm void DynObj_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void DynObj_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -99,7 +99,7 @@ asm void DynObj_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) 
 }
 
 // a - b into out (three floats)
-asm void DynObj_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void DynObj_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

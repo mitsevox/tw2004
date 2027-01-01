@@ -23,86 +23,88 @@ u8            lbl_80281E12;
 u8            lbl_80281E11;
 u8            lbl_80281E10;
 
-void  fn_80062B64(int nPlayer);
-void  fn_80062B60(int nPlayer);
-u8    fn_80062B90(void);
-u8    fn_80062B88(int nPlayer);
-u8    fn_80062B7C(void);
-void  fn_80062D98(void);
-void  fn_80062DDC(f32* pA, f32* pB, f32* pOut);  // a - b
-void  fn_80062B68(int nPlayer);
-void  fn_80062B6C(int nPlayer);
-void  fn_80062DB8(View* pView, int a);
-void  fn_80062DC0(View* pView);
-f32   fn_80062DCC(View* pView);
-u8    fn_80062DD4(View* pView);
+static void STATEFUNC_ClearTapInClip(Character* pChar);
+static void STATEFUNC_ClearReactionClip(Character* pChar);
+static void  fn_80062B64(int nPlayer);
+static void  fn_80062B60(int nPlayer);
+static u8    fn_80062B90(void);
+static u8    fn_80062B88(int nPlayer);
+static u8    fn_80062B7C(void);
+static void  fn_80062D98(void);
+static void  fn_80062DDC(f32* pA, f32* pB, f32* pOut);  // a - b
+static void  fn_80062B68(int nPlayer);
+static void  fn_80062B6C(int nPlayer);
+static void  fn_80062DB8(View* pView, int a);
+static void  fn_80062DC0(View* pView);
+static f32   fn_80062DCC(View* pView);
+static u8    fn_80062DD4(View* pView);
 
 #define CPU_TOLERANCE (0.05f * 0.05f)       // 0.05 yd squared: land within 1.8 in of the target
 
-void  STATEFUNC_PreShotInit(int nPlayer);
-void  STATEFUNC_PreShotUpdate(int nPlayer);
-void  STATEFUNC_PreShotExit(int nPlayer);
-void  STATEFUNC_ShotSetupInit(int nPlayer);
-void  STATEFUNC_ShotSetupUpdate(int nPlayer);
-void  STATEFUNC_ShotSetupExit(int nPlayer);
-void  STATEFUNC_ZoomInit(int nPlayer);
-void  STATEFUNC_ZoomUpdate(int nPlayer);
-void  STATEFUNC_ZoomExit(int nPlayer);
-void  STATEFUNC_ElevatorInit(int nPlayer);
-void  STATEFUNC_ElevatorUpdate(int nPlayer);
-void  STATEFUNC_ElevatorExit(int nPlayer);
-void  STATEFUNC_GreenInit(int nPlayer);
-void  STATEFUNC_GreenUpdate(int nPlayer);
-void  STATEFUNC_GreenExit(int nPlayer);
-void  STATEFUNC_GreenWatchRollInit(int nPlayer);
-void  STATEFUNC_GreenWatchRollUpdate(int nPlayer);
-void  STATEFUNC_GreenWatchRollExit(int nPlayer);
-void  STATEFUNC_GreenReversePuttInit(int nPlayer);
-void  STATEFUNC_GreenReversePuttUpdate(int nPlayer);
-void  STATEFUNC_GreenReversePuttExit(int nPlayer);
-void  STATEFUNC_KneeCamInit(int nPlayer);
-void  STATEFUNC_KneeCamUpdate(int nPlayer);
-void  STATEFUNC_KneeCamExit(int nPlayer);
-void  STATEFUNC_GreenMorphInit(int nPlayer);
-void  STATEFUNC_GreenMorphUpdate(int nPlayer);
-void  STATEFUNC_GreenMorphExit(int nPlayer);
-void  STATEFUNC_SwingInit(int nPlayer);
-void  STATEFUNC_SwingUpdate(int nPlayer);
-void  STATEFUNC_SwingExit(int nPlayer);
-void  STATEFUNC_ReplaySwingInit(int nPlayer);
-void  STATEFUNC_ReplaySwingUpdate(int nPlayer);
-void  STATEFUNC_ReplaySwingExit(int nPlayer);
-void  STATEFUNC_InTheHoleInit(int nPlayer);
-void  STATEFUNC_InTheHoleUpdate(int nPlayer);
-void  STATEFUNC_ShowYardageInit(int nPlayer);
-void  STATEFUNC_ShowYardageUpdate(int nPlayer);
-void  STATEFUNC_ShowYardageExit(int nPlayer);
-void  STATEFUNC_FadeToTapInInit(int nPlayer);
-void  STATEFUNC_FadeToTapInUpdate(int nPlayer);
-void  STATEFUNC_FadeToTapInExit(int nPlayer);
-void  STATEFUNC_TapInInit(int nPlayer);
-void  STATEFUNC_TapInUpdate(int nPlayer);
-void  STATEFUNC_TapInExit(int nPlayer);
-void  STATEFUNC_FadeToRemoveBallInit(int nPlayer);
-void  STATEFUNC_FadeToRemoveBallUpdate(int nPlayer);
-void  STATEFUNC_FadeToRemoveBallExit(int nPlayer);
-void  STATEFUNC_RemoveBallInit(int nPlayer);
-void  STATEFUNC_RemoveBallUpdate(int nPlayer);
-void  STATEFUNC_RemoveBallExit(int nPlayer);
-void  STATEFUNC_WaitInit(int nPlayer);
-void  STATEFUNC_WaitUpdate(int nPlayer);
-void  STATEFUNC_InitialFlyByInit(int nPlayer);
-void  STATEFUNC_InitialFlyByUpdate(int nPlayer);
-void  STATEFUNC_InitialFlyByExit(int nPlayer);
-void  STATEFUNC_MidHoleFlyByInit(int nPlayer);
-void  STATEFUNC_MidHoleFlyByUpdate(int nPlayer);
-void  STATEFUNC_MidHoleFlyByExit(int nPlayer);
-void  STATEFUNC_PlaceBallInit(int nPlayer);
-void  STATEFUNC_PlaceBallUpdate(int nPlayer);
-void  STATEFUNC_PlaceBallExit(int nPlayer);
-void  STATEFUNC_ConcededInit(int nPlayer);
-void  STATEFUNC_ConcededUpdate(int nPlayer);
-void  STATEFUNC_ConcededExit(int nPlayer);
+static void  STATEFUNC_PreShotInit(int nPlayer);
+static void  STATEFUNC_PreShotUpdate(int nPlayer);
+static void  STATEFUNC_PreShotExit(int nPlayer);
+static void  STATEFUNC_ShotSetupInit(int nPlayer);
+static void  STATEFUNC_ShotSetupUpdate(int nPlayer);
+static void  STATEFUNC_ShotSetupExit(int nPlayer);
+static void  STATEFUNC_ZoomInit(int nPlayer);
+static void  STATEFUNC_ZoomUpdate(int nPlayer);
+static void  STATEFUNC_ZoomExit(int nPlayer);
+static void  STATEFUNC_ElevatorInit(int nPlayer);
+static void  STATEFUNC_ElevatorUpdate(int nPlayer);
+static void  STATEFUNC_ElevatorExit(int nPlayer);
+static void  STATEFUNC_GreenInit(int nPlayer);
+static void  STATEFUNC_GreenUpdate(int nPlayer);
+static void  STATEFUNC_GreenExit(int nPlayer);
+static void  STATEFUNC_GreenWatchRollInit(int nPlayer);
+static void  STATEFUNC_GreenWatchRollUpdate(int nPlayer);
+static void  STATEFUNC_GreenWatchRollExit(int nPlayer);
+static void  STATEFUNC_GreenReversePuttInit(int nPlayer);
+static void  STATEFUNC_GreenReversePuttUpdate(int nPlayer);
+static void  STATEFUNC_GreenReversePuttExit(int nPlayer);
+static void  STATEFUNC_KneeCamInit(int nPlayer);
+static void  STATEFUNC_KneeCamUpdate(int nPlayer);
+static void  STATEFUNC_KneeCamExit(int nPlayer);
+static void  STATEFUNC_GreenMorphInit(int nPlayer);
+static void  STATEFUNC_GreenMorphUpdate(int nPlayer);
+static void  STATEFUNC_GreenMorphExit(int nPlayer);
+static void  STATEFUNC_SwingInit(int nPlayer);
+static void  STATEFUNC_SwingUpdate(int nPlayer);
+static void  STATEFUNC_SwingExit(int nPlayer);
+static void  STATEFUNC_ReplaySwingInit(int nPlayer);
+static void  STATEFUNC_ReplaySwingUpdate(int nPlayer);
+static void  STATEFUNC_ReplaySwingExit(int nPlayer);
+static void  STATEFUNC_InTheHoleInit(int nPlayer);
+static void  STATEFUNC_InTheHoleUpdate(int nPlayer);
+static void  STATEFUNC_ShowYardageInit(int nPlayer);
+static void  STATEFUNC_ShowYardageUpdate(int nPlayer);
+static void  STATEFUNC_ShowYardageExit(int nPlayer);
+static void  STATEFUNC_FadeToTapInInit(int nPlayer);
+static void  STATEFUNC_FadeToTapInUpdate(int nPlayer);
+static void  STATEFUNC_FadeToTapInExit(int nPlayer);
+static void  STATEFUNC_TapInInit(int nPlayer);
+static void  STATEFUNC_TapInUpdate(int nPlayer);
+static void  STATEFUNC_TapInExit(int nPlayer);
+static void  STATEFUNC_FadeToRemoveBallInit(int nPlayer);
+static void  STATEFUNC_FadeToRemoveBallUpdate(int nPlayer);
+static void  STATEFUNC_FadeToRemoveBallExit(int nPlayer);
+static void  STATEFUNC_RemoveBallInit(int nPlayer);
+static void  STATEFUNC_RemoveBallUpdate(int nPlayer);
+static void  STATEFUNC_RemoveBallExit(int nPlayer);
+static void  STATEFUNC_WaitInit(int nPlayer);
+static void  STATEFUNC_WaitUpdate(int nPlayer);
+static void  STATEFUNC_InitialFlyByInit(int nPlayer);
+static void  STATEFUNC_InitialFlyByUpdate(int nPlayer);
+static void  STATEFUNC_InitialFlyByExit(int nPlayer);
+static void  STATEFUNC_MidHoleFlyByInit(int nPlayer);
+static void  STATEFUNC_MidHoleFlyByUpdate(int nPlayer);
+static void  STATEFUNC_MidHoleFlyByExit(int nPlayer);
+static void  STATEFUNC_PlaceBallInit(int nPlayer);
+static void  STATEFUNC_PlaceBallUpdate(int nPlayer);
+static void  STATEFUNC_PlaceBallExit(int nPlayer);
+static void  STATEFUNC_ConcededInit(int nPlayer);
+static void  STATEFUNC_ConcededUpdate(int nPlayer);
+static void  STATEFUNC_ConcededExit(int nPlayer);
 
 MainStateFunctionList_t gMainStateTable[MAINSTATE_NUM] = {
     {NULL, NULL, NULL},
@@ -152,7 +154,7 @@ static f32 stateFunc_StrippedFn(f32 x) {
 // and 3; GUI_ToggleUI(n, 1) for a CPU outside game type 8; and if GM_DoPreshotAnimation says so,
 // the pre-shot animation - 10 with a low-IQ penalty away from the tee (unless Lessons_IsRunning()),
 // else 1 - and camera 11.
-void STATEFUNC_PreShotInit(int nPlayer) {
+static void STATEFUNC_PreShotInit(int nPlayer) {
     Ball* pBall;
     int   nView, k;
 
@@ -231,7 +233,7 @@ void STATEFUNC_PreShotInit(int nPlayer) {
 // Button 0 (any pad for a CPU) starts a fade out; a CPU also rehearses here once its ball is still.
 // Once CameraController_IsFadeOutDone(view) holds (and the camera allows) the ball is put in place
 // and it is state 2; after 10 s on a camera it is state 2 anyway.
-void STATEFUNC_PreShotUpdate(int nPlayer) {
+static void STATEFUNC_PreShotUpdate(int nPlayer) {
     Vec4    vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     u8      bInHand = 0;
     View*   pV;
@@ -351,7 +353,7 @@ void STATEFUNC_PreShotUpdate(int nPlayer) {
 
 // Leaving pre-shot: the ball is put back from ballBefore; while the view's colour fade is fading
 // out, held or done fading out, a quarter-second fade in.
-void STATEFUNC_PreShotExit(int nPlayer) {
+static void STATEFUNC_PreShotExit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     View* pView   = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     int   nFade;
@@ -366,7 +368,7 @@ void STATEFUNC_PreShotExit(int nPlayer) {
 // nPreShotAnimationsMode) or 12; with them the golfer plays animation 2. The ball is kept as it
 // lies and marked stopped, the live ball's state cleared, the swing reset (SW_vInitSwing), the
 // target set up, distanceToPin stored and event 6 fired.
-void STATEFUNC_ShotSetupInit(int nPlayer) {
+static void STATEFUNC_ShotSetupInit(int nPlayer) {
     s32   nView;
     Ball* pBall;
     if (Player_IsCPU(nPlayer) && gpGame->nPreShotAnimationsMode != GM_ANIMS_OFF) {
@@ -409,7 +411,7 @@ void STATEFUNC_ShotSetupInit(int nPlayer) {
 // GolfCamera_IsSetUpCameraDone(view) agrees - or when its time is up: 4 s; in modes 6 and 7 (which wait while
 // SpeedGolfPoints_HoleFinished) 1.5 s on the hole's first stroke and 3.5 s after. Out of time, an unfinished
 // rehearsal is finished (nRehearseState 3); then AI_ApplyError and state 10.
-void STATEFUNC_ShotSetupUpdate(int nPlayer) {
+static void STATEFUNC_ShotSetupUpdate(int nPlayer) {
     View*   pView;
     u8      bDone;
     f32     fMax;
@@ -454,7 +456,7 @@ void STATEFUNC_ShotSetupUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_ShotSetupExit(int nPlayer) {
+static void STATEFUNC_ShotSetupExit(int nPlayer) {
     if (gSession.nGameType != GAMESTATE_IG_SHUTDOWN && gPlayers[nPlayer].ball.nLie != LIE_INCUP_e
         && !Player_IsCPU(nPlayer)) {
         GUI_ToggleUI(nPlayer, 1);
@@ -466,7 +468,7 @@ void STATEFUNC_ShotSetupExit(int nPlayer) {
 // a human (GUI_ShowHoleContestIntro 0/1/2 or CTIP_ShowCaddieTip, with gpGame+0x281); the caddie
 // starts; on the tee the tee goes in and every player's ball markers are set; the shot flags are
 // cleared; event 7.
-void STATEFUNC_SwingInit(int nPlayer) {
+static void STATEFUNC_SwingInit(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     int   nView;
     Ball* pBall;
@@ -479,8 +481,8 @@ void STATEFUNC_SwingInit(int nPlayer) {
     fn_80095744(gPlayers[nPlayer].pChar, 5);
     Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
     Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
-    fn_80062BFC(gPlayers[nPlayer].pChar);
-    fn_80062BE8(gPlayers[nPlayer].pChar);
+    STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
+    STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
     SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
     if (gPlayers[nPlayer].swing.tcsInitialized == 0) {
         SW_vInitSwing(nPlayer);
@@ -554,7 +556,7 @@ void STATEFUNC_SwingInit(int nPlayer) {
 // replay before the swing starts: the caddie updates; button 6 re-plans the shot (the 0x264 hook
 // or a putt uses AI_DefaultTarget, else AI_ChooseTarget) with the break line and HUD redone;
 // button 5 on a putt pushes the reverse-putt camera (state 7); else GM_CheckForShotChanges.
-void STATEFUNC_SwingUpdate(int nPlayer) {
+static void STATEFUNC_SwingUpdate(int nPlayer) {
     int   nClub = gPlayers[nPlayer].nClub;
     u8    bSwung;
 
@@ -645,7 +647,7 @@ void STATEFUNC_SwingUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_SwingExit(int nPlayer) {
+static void STATEFUNC_SwingExit(int nPlayer) {
     if (gPlayers[nPlayer].swing.tcsInitialized != 0) {
         gPlayers[nPlayer].swing.tcsInitialized = 0;
     }
@@ -656,7 +658,7 @@ void STATEFUNC_SwingExit(int nPlayer) {
 // tap-in state, anything else a swing blend (CharacterState_AddSKABlendData, two variants by
 // camera) with full IK weight; the ball is teed up on the tee, super slow-mo goes on and the live
 // ball's state is cleared for the launch.
-void STATEFUNC_ReplaySwingInit(int nPlayer) {
+static void STATEFUNC_ReplaySwingInit(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Ball* pBall;
 
@@ -715,7 +717,7 @@ void STATEFUNC_ReplaySwingInit(int nPlayer) {
 // GolfCamera_NumCompletedReplayCams(view) reaches GolfCamera_HowManyReplaySwings(view) event 0xA
 // fires, the ball launches and it is state 12; before that the slow-mo camera advances
 // (GolfCamera_PickNextSwingReplayCam) and one of two swing blends restarts.
-void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
+static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     u8    bSpecial = 0;
     GameEffects_SetSuperSlowMo(1, nPlayer,
@@ -757,7 +759,7 @@ void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_ReplaySwingExit(int nPlayer) {
+static void STATEFUNC_ReplaySwingExit(int nPlayer) {
     GameEffects_SetHalfTime(0, nPlayer);
     GameEffects_SetSuperSlowMo(0, nPlayer, 0.0f);
     GolfCamera_DisableSlowMoSingCam();
@@ -768,7 +770,7 @@ void STATEFUNC_ReplaySwingExit(int nPlayer) {
     }
 }
 
-void STATEFUNC_ZoomInit(int nPlayer) {
+static void STATEFUNC_ZoomInit(int nPlayer) {
     int nView;
     if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
         nView = gPlayers[nPlayer].nView[0];
@@ -785,7 +787,7 @@ void STATEFUNC_ZoomInit(int nPlayer) {
 // State 3: held while button 8 is down (the caddie keeps updating). Buttons 9/10, 30 and 11..14
 // fire events 0xD/0xE, 0xF and 0x12..0x15; once GolfCamera_IsZoomCamDone reports (flag from the
 // enter) message 0x67 is posted, once.
-void STATEFUNC_ZoomUpdate(int nPlayer) {
+static void STATEFUNC_ZoomUpdate(int nPlayer) {
     Caddie_Update(nPlayer);
     if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(8, 1))) {
         GOLFERSTATE_Pop(nPlayer);
@@ -824,7 +826,7 @@ void STATEFUNC_ZoomUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_ZoomExit(int nPlayer) {
+static void STATEFUNC_ZoomExit(int nPlayer) {
     int nView;
     EVENT_Trigger(nPlayer, 0x31, 0, -1);
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
@@ -838,7 +840,7 @@ void STATEFUNC_ZoomExit(int nPlayer) {
     GameMsg_SetPendingValue(nPlayer);
 }
 
-void STATEFUNC_ElevatorInit(int nPlayer) {
+static void STATEFUNC_ElevatorInit(int nPlayer) {
     int nView;
     if (gpCamTuning->bSteepSlopeCam != 0) {
         if (GolfCamera_NeedSteepSlopeCam(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]),
@@ -854,7 +856,7 @@ void STATEFUNC_ElevatorInit(int nPlayer) {
 
 // State 4: held while button 7 is down (the caddie keeps updating). Buttons 9/10 and 11..14 fire
 // events 0xD/0xE and 0x12..0x15.
-void STATEFUNC_ElevatorUpdate(int nPlayer) {
+static void STATEFUNC_ElevatorUpdate(int nPlayer) {
     Caddie_Update(nPlayer);
     if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(7, 1))) {
         GOLFERSTATE_Pop(nPlayer);
@@ -885,7 +887,7 @@ void STATEFUNC_ElevatorUpdate(int nPlayer) {
 }
 
 // Leaving the aiming states 4, 5 and 7: back to camera 12 if state 10 is underneath, else 0.
-void STATEFUNC_ElevatorExit(int nPlayer) {
+static void STATEFUNC_ElevatorExit(int nPlayer) {
     int nView;
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].nView[0];
@@ -897,14 +899,14 @@ void STATEFUNC_ElevatorExit(int nPlayer) {
     GUI_ToggleUI(nPlayer, 1);
 }
 
-void STATEFUNC_GreenInit(int nPlayer) {
+static void STATEFUNC_GreenInit(int nPlayer) {
     int nView = gPlayers[nPlayer].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_GREEN, nPlayer, nView);
     GUI_ToggleUI(nPlayer, 0);
 }
 
 // Pop the state once neither button 2 nor button 3 is held.
-void STATEFUNC_GreenUpdate(int nPlayer) {
+static void STATEFUNC_GreenUpdate(int nPlayer) {
     if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(2, 1))) {
         if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(3, 1))) {
             GOLFERSTATE_Pop(nPlayer);
@@ -912,7 +914,7 @@ void STATEFUNC_GreenUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_GreenExit(int nPlayer) {
+static void STATEFUNC_GreenExit(int nPlayer) {
     int nView;
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].nView[0];
@@ -928,7 +930,7 @@ void STATEFUNC_GreenExit(int nPlayer) {
 // one call so SW_vImpact fires it clean (no error), and the launched ball is
 // kept in ballBefore as nobody's ball - the ghost that draws the preview. Everything the
 // player had (shot block, ball, controller) is put back afterwards.
-void STATEFUNC_GreenWatchRollInit(int nPlayer) {
+static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     u8    shotSaved[0x5C];
     Ball  ballSaved;
     Ball* pBall;
@@ -959,7 +961,7 @@ void STATEFUNC_GreenWatchRollInit(int nPlayer) {
 // simulating flag up; a quarter-second fade-out starts once the ghost has stopped, come within 0.5
 // of the pin or started running away from it (0.1 past its closest), and the state pops when the
 // fade completes.
-void STATEFUNC_GreenWatchRollUpdate(int nPlayer) {
+static void STATEFUNC_GreenWatchRollUpdate(int nPlayer) {
     Vec4        vOffset = {0.45f, 0.45f, 0.45f, 0.5f};
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int         nSteps;
@@ -1012,7 +1014,7 @@ void STATEFUNC_GreenWatchRollUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_GreenWatchRollExit(int nPlayer) {
+static void STATEFUNC_GreenWatchRollExit(int nPlayer) {
     int nView;
     Mem_cpy(&gPlayers[nPlayer].ballBefore, &gPlayers[nPlayer].ball, sizeof(Ball));
     gPlayers[nPlayer].ballBefore.nPlayer = -1;     // nobody's ball
@@ -1027,12 +1029,12 @@ void STATEFUNC_GreenWatchRollExit(int nPlayer) {
     GUI_ToggleUI(nPlayer, 1);
 }
 
-void STATEFUNC_GreenReversePuttInit(int nPlayer) {
+static void STATEFUNC_GreenReversePuttInit(int nPlayer) {
     int nView = gPlayers[nPlayer].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 6, nPlayer, nView);
 }
 
-void STATEFUNC_GreenReversePuttUpdate(int nPlayer) {
+static void STATEFUNC_GreenReversePuttUpdate(int nPlayer) {
     if (!Player_IsCPU(nPlayer)
         && !(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(5, 1))) {
         GOLFERSTATE_Pop(nPlayer);
@@ -1041,7 +1043,7 @@ void STATEFUNC_GreenReversePuttUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_GreenReversePuttExit(int nPlayer) {
+static void STATEFUNC_GreenReversePuttExit(int nPlayer) {
     int nView;
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].nView[0];
@@ -1053,7 +1055,7 @@ void STATEFUNC_GreenReversePuttExit(int nPlayer) {
     GUI_ToggleUI(nPlayer, 1);
 }
 
-void STATEFUNC_KneeCamInit(int nPlayer) {
+static void STATEFUNC_KneeCamInit(int nPlayer) {
     int nView = gPlayers[nPlayer].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 7, nPlayer, nView);
     Emotion_UpdatePlayerEmotion(nPlayer);
@@ -1061,7 +1063,7 @@ void STATEFUNC_KneeCamInit(int nPlayer) {
 
 // State 8 (camera 7): pops once button 19 is released; while it is held, buttons 11/12 and 13/14
 // fire events 0x12..0x15. Button 4 held calls GolfCamera_ZoomGreenCamera, else GolfCamera_UnZoomGreenCamera.
-void STATEFUNC_KneeCamUpdate(int nPlayer) {
+static void STATEFUNC_KneeCamUpdate(int nPlayer) {
     if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x13, 1))) {
         GOLFERSTATE_Pop(nPlayer);
     } else {
@@ -1088,7 +1090,7 @@ void STATEFUNC_KneeCamUpdate(int nPlayer) {
     TARGET_UpdateMomentums(nPlayer);
 }
 
-void STATEFUNC_KneeCamExit(int nPlayer) {
+static void STATEFUNC_KneeCamExit(int nPlayer) {
     int nView;
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].nView[0];
@@ -1099,7 +1101,7 @@ void STATEFUNC_KneeCamExit(int nPlayer) {
     }
 }
 
-void STATEFUNC_GreenMorphInit(int nPlayer) {
+static void STATEFUNC_GreenMorphInit(int nPlayer) {
     int nView = gPlayers[nPlayer].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_GREEN, nPlayer, nView);
     GUI_ToggleUI(nPlayer, 0);
@@ -1109,7 +1111,7 @@ void STATEFUNC_GreenMorphInit(int nPlayer) {
 // is 1.0. For a human outside a replay, before the swing starts, the caddie updates and
 // button 6 re-plans: the game's 0x264 callback (with gpGame+0x284) or a putt aims at the pin,
 // anything else re-chooses a target; then Shot_Prepare, the break line, animation 5.
-void STATEFUNC_GreenMorphUpdate(int nPlayer) {
+static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
     if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2E, 1))) {
         if (!(Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x30, 1))) {
             if (1.0f == ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[1]) {
@@ -1147,7 +1149,7 @@ void STATEFUNC_GreenMorphUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_GreenMorphExit(int nPlayer) {
+static void STATEFUNC_GreenMorphExit(int nPlayer) {
     int  nView;
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[0] = 1.0f;
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vViewScale[1] = 1.0f;
@@ -1303,7 +1305,7 @@ void STATEFUNC_SimulateExit(int nPlayer) {
     fn_80062DB8(pViewObj, 0);
 }
 
-void STATEFUNC_InTheHoleInit(int nPlayer) {
+static void STATEFUNC_InTheHoleInit(int nPlayer) {
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Mem_cpy(&gPlayers[nPlayer].ballBefore, &gPlayers[nPlayer].ball, sizeof(Ball));
     Emotion_UpdatePlayerEmotion(nPlayer);
@@ -1320,7 +1322,7 @@ void STATEFUNC_InTheHoleInit(int nPlayer) {
 // is set and the camera is not 16, flag bit 2 is set and it is state 17 (fade to remove ball).
 // While animation 9 plays, camera 16 is taken once the animation allows, and the reaction shot
 // lines up.
-void STATEFUNC_InTheHoleUpdate(int nPlayer) {
+static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
 
     if (lbl_80281E12 != 0) {
@@ -1363,7 +1365,7 @@ void STATEFUNC_InTheHoleUpdate(int nPlayer) {
     GM_DoPostShotInHoleUI(nPlayer);
 }
 
-void STATEFUNC_ConcededInit(int nPlayer) {
+static void STATEFUNC_ConcededInit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     GolfCamera_AbortAllSpecialSwings(pV, nPlayer);
@@ -1374,16 +1376,16 @@ void STATEFUNC_ConcededInit(int nPlayer) {
     }
 }
 
-void STATEFUNC_ConcededUpdate(int nPlayer) {
+static void STATEFUNC_ConcededUpdate(int nPlayer) {
     GM_DoPostShotInHoleUI(nPlayer);
 }
 
-void STATEFUNC_ConcededExit(int nPlayer) {
+static void STATEFUNC_ConcededExit(int nPlayer) {
 }
 
 // Show-yardage enter: keep a copy of the ball where it came to rest, update the emotion and raise
 // the first-frame flag (lbl_80281E13).
-void STATEFUNC_ShowYardageInit(int nPlayer) {
+static void STATEFUNC_ShowYardageInit(int nPlayer) {
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Mem_cpy(&gPlayers[nPlayer].ballBefore, &gPlayers[nPlayer].ball, sizeof(Ball));
     Emotion_UpdatePlayerEmotion(nPlayer);
@@ -1402,7 +1404,7 @@ const Vec4    lbl_80183620 = {0.0f, 0.0f, 0.0f, 0.5f};
 // GUI_IsPostShotUIAnimating: a human outside split screen can take a mulligan (button 25, if
 // allowed), watch the replay (button 24, if recorded and allowed) or continue (button 0,
 // GUI_AdvancePostShotUI); a CPU continues on any pad's button 0.
-void STATEFUNC_ShowYardageUpdate(int nPlayer) {
+static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Vec4  vOffset;
 
@@ -1488,7 +1490,7 @@ void STATEFUNC_ShowYardageUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_ShowYardageExit(int nPlayer) {
+static void STATEFUNC_ShowYardageExit(int nPlayer) {
     if (gPlayers[nPlayer].bUsedMulligan == 0 && lbl_80281E10 == 0) {
         GM_BumpBallForObstructions(nPlayer);
     }
@@ -1498,7 +1500,7 @@ void STATEFUNC_ShowYardageExit(int nPlayer) {
 // State 15 (fade to tap-in), entered only when a gimme is allowed: plan the tap-in from where the
 // ball lies. The ball position is saved, the player's ball is moved to the lie, Shot_Plan runs,
 // and the ball position is put back.
-void STATEFUNC_FadeToTapInInit(int nPlayer) {
+static void STATEFUNC_FadeToTapInInit(int nPlayer) {
     Vec4 vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     f32  vSaved[4];
     fn_80062B64(nPlayer);
@@ -1517,7 +1519,7 @@ void STATEFUNC_FadeToTapInInit(int nPlayer) {
 // human or not, made a CPU for the call, with Physics_SetSimFullCup on - until it solves the tap-in. When the
 // camera finishes: solved -> camera move and state 16 (the tap-in is played for the player);
 // not yet -> the turn ends (GM_EndOfGolferTurn) unless it had been solved before.
-void STATEFUNC_FadeToTapInUpdate(int nPlayer) {
+static void STATEFUNC_FadeToTapInUpdate(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     f32   vSaved[4];
 
@@ -1548,14 +1550,14 @@ void STATEFUNC_FadeToTapInUpdate(int nPlayer) {
     Physics_SetSimFullCup(0);
 }
 
-void STATEFUNC_FadeToTapInExit(int nPlayer) {
+static void STATEFUNC_FadeToTapInExit(int nPlayer) {
 }
 
-void STATEFUNC_TapInInit(int nPlayer) {
+static void STATEFUNC_TapInInit(int nPlayer) {
     GM_MovePlayerToBall(nPlayer);
     fn_80095744(gPlayers[nPlayer].pChar, 11);
-    fn_80062BFC(gPlayers[nPlayer].pChar);
-    fn_80062BE8(gPlayers[nPlayer].pChar);
+    STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
+    STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
     Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
     Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
@@ -1568,7 +1570,7 @@ void STATEFUNC_TapInInit(int nPlayer) {
 // State 16: a shot the game plays for the player. With animation 11 running and camera 12 set
 // (not on script cameras 1, 3, 4), at the ball-hit event (2; at once if there is none) the launch
 // is made with the controller set to the CPU for the call (so no error), then it is state 12.
-void STATEFUNC_TapInUpdate(int nPlayer) {
+static void STATEFUNC_TapInUpdate(int nPlayer) {
     int        nController;
     Vec4       vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     View*      pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
@@ -1603,16 +1605,16 @@ void STATEFUNC_TapInUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_TapInExit(int nPlayer) {
+static void STATEFUNC_TapInExit(int nPlayer) {
 }
 
-void STATEFUNC_FadeToRemoveBallInit(int nPlayer) {
+static void STATEFUNC_FadeToRemoveBallInit(int nPlayer) {
     Vec4 vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     CameraController_FadeOut(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 0.5f,
                              (f32*)&vOffset);
 }
 
-void STATEFUNC_FadeToRemoveBallUpdate(int nPlayer) {
+static void STATEFUNC_FadeToRemoveBallUpdate(int nPlayer) {
     Vec4 vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     if (CameraController_IsFadeDone(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]))) {
         CameraController_HoldFadeColor(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]),
@@ -1621,11 +1623,11 @@ void STATEFUNC_FadeToRemoveBallUpdate(int nPlayer) {
     }
 }
 
-void STATEFUNC_FadeToRemoveBallExit(int nPlayer) {
+static void STATEFUNC_FadeToRemoveBallExit(int nPlayer) {
 }
 
 // State 18: holed out. The ball goes to the pin, the lie becomes LIE_INCUP_e, animation 12.
-void STATEFUNC_RemoveBallInit(int nPlayer) {
+static void STATEFUNC_RemoveBallInit(int nPlayer) {
     Ball* pBall       = &gPlayers[nPlayer].ball;
     Ball* pBallBefore = &gPlayers[nPlayer].ballBefore;
     int  nPinSet;
@@ -1650,7 +1652,7 @@ void STATEFUNC_RemoveBallInit(int nPlayer) {
 // x FRAME_RATE x (yards moved / 1760) - the hand's speed in miles per hour, halved. Then the thrown
 // ball is stepped 20 ticks a frame and the live ball follows it. Camera 16 (with a fade in) once
 // animation 12 runs.
-void STATEFUNC_RemoveBallUpdate(int nPlayer) {
+static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     Ball* pBall;
@@ -1722,7 +1724,7 @@ void STATEFUNC_RemoveBallUpdate(int nPlayer) {
 
 const Vec4    lbl_80183690 = {0.0f, 0.0f, 0.0f, 0.5f};
 
-void STATEFUNC_RemoveBallExit(int nPlayer) {
+static void STATEFUNC_RemoveBallExit(int nPlayer) {
     View* pV;
     Vec4  vOffset;
     pV      = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
@@ -1734,7 +1736,7 @@ void STATEFUNC_RemoveBallExit(int nPlayer) {
     }
 }
 
-void STATEFUNC_WaitInit(int nPlayer) {
+static void STATEFUNC_WaitInit(int nPlayer) {
     if (ViewController_GetActivePlayerNumber(gPlayers[nPlayer].nView[0]) == nPlayer) {
         int nView = gPlayers[nPlayer].nView[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x19, nPlayer, nView);
@@ -1742,14 +1744,14 @@ void STATEFUNC_WaitInit(int nPlayer) {
     Emotion_UpdatePlayerEmotion(nPlayer);
 }
 
-void STATEFUNC_WaitUpdate(int nPlayer) {
+static void STATEFUNC_WaitUpdate(int nPlayer) {
     CameraController_IsFadeOn(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]));
 }
 
 // State 20: the hole flyover. Event 0x4A, camera 10 full screen with a fade in on this player's
 // view, every other player's views detached, this player attached to both of its views, moved to
 // the ball, Shot_Plan with the HUD told, animation 1.
-void STATEFUNC_InitialFlyByInit(int nPlayer) {
+static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     int   i, k;
 
@@ -1792,7 +1794,7 @@ void STATEFUNC_InitialFlyByInit(int nPlayer) {
 
 // State 20 (the hole flyover): pops when the option skips cameras, the camera finishes, or button 0
 // is pressed on any pad (Input_AnyPadPressed); the confirm hooks (fn_80062B88, fn_80062B7C) return 1.
-void STATEFUNC_InitialFlyByUpdate(int nPlayer) {
+static void STATEFUNC_InitialFlyByUpdate(int nPlayer) {
     u8 bDone = 0;
     if (gSession.bDemo == 0 || !Input_AnyPadPressed(0)) {
         if (gSession.options.bSkipCameras) {
@@ -1818,7 +1820,7 @@ void STATEFUNC_InitialFlyByUpdate(int nPlayer) {
 }
 
 // Leaving state 20: every set-up player's view takes this view's camera.
-void STATEFUNC_InitialFlyByExit(int nPlayer) {
+static void STATEFUNC_InitialFlyByExit(int nPlayer) {
     int   i;
     View* pSrc;
     View* pDst;
@@ -1836,7 +1838,7 @@ void STATEFUNC_InitialFlyByExit(int nPlayer) {
 }
 
 // State 21: each of the player's views saves its camera and takes camera 10.
-void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
+static void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
     View* pV;
     int   nView;
     int   k, j;
@@ -1865,7 +1867,7 @@ void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
 // State 21 (a camera flyover): over when the option skips cameras, the camera finishes, or a
 // button is pressed (any pad for a CPU's shot). While Lessons_IsRunning() it waits
 // for the camera unless cameras are skipped.
-void STATEFUNC_MidHoleFlyByUpdate(int nPlayer) {
+static void STATEFUNC_MidHoleFlyByUpdate(int nPlayer) {
     u8  bDone = 0;
     u32 uMask;
     if (gSession.options.bSkipCameras) {
@@ -1893,7 +1895,7 @@ void STATEFUNC_MidHoleFlyByUpdate(int nPlayer) {
 
 // Each of the player's two views goes back to its saved camera, unless an earlier view of the
 // player's is the same view.
-void STATEFUNC_MidHoleFlyByExit(int nPlayer) {
+static void STATEFUNC_MidHoleFlyByExit(int nPlayer) {
     View* pV;
     int   nView;
     int   k, j;
@@ -1920,7 +1922,7 @@ void STATEFUNC_MidHoleFlyByExit(int nPlayer) {
 // two ground heights under it, unless there is none or it is more than 0.25 above the ball; then
 // the lower one (or the ball's own height if that is missing too). Then Shot_Plan with the HUD
 // told, the think timer cleared, camera 8, boost and spin reset.
-void STATEFUNC_PlaceBallInit(int nPlayer) {
+static void STATEFUNC_PlaceBallInit(int nPlayer) {
     f32         fTmp[4];
     f32         fLow, fHigh;
     int         i;
@@ -1970,7 +1972,7 @@ void STATEFUNC_PlaceBallInit(int nPlayer) {
 // placement point (the tee box gets Physics_InitBall too), vBall follows it, and it is state
 // 1 (pre-shot). Otherwise the cursor moves, buttons 26..29 fire events 0x16..0x19, and button 25
 // off the tee takes a mulligan (if allowed).
-void STATEFUNC_PlaceBallUpdate(int nPlayer) {
+static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     if (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x23, 0)) {
         Ball*   pBall;
         Player* p = &gPlayers[nPlayer];
@@ -2009,20 +2011,20 @@ void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     PlaceBall_UpdateMomentums(nPlayer, 1.0f);
 }
 
-void STATEFUNC_PlaceBallExit(int nPlayer) {
+static void STATEFUNC_PlaceBallExit(int nPlayer) {
     GUI_ShowToggleFullScreenUI(1);
 }
 
-void fn_80062B60(int nPlayer) {
+static void fn_80062B60(int nPlayer) {
 }
 
-void fn_80062B64(int nPlayer) {
+static void fn_80062B64(int nPlayer) {
 }
 
-void fn_80062B68(int nPlayer) {
+static void fn_80062B68(int nPlayer) {
 }
 
-void fn_80062B6C(int nPlayer) {
+static void fn_80062B6C(int nPlayer) {
 }
 
 void fn_80062B70(void) {
@@ -2034,18 +2036,18 @@ void fn_80062B74(int nPlayer) {
 void fn_80062B78(int nPlayer) {
 }
 
-u8 fn_80062B7C(void) {
+static u8 fn_80062B7C(void) {
     return 1;
 }
 
 void fn_80062B84(int a) {
 }
 
-u8 fn_80062B88(int nPlayer) {
+static u8 fn_80062B88(int nPlayer) {
     return 1;
 }
 
-u8 fn_80062B90(void) {
+static u8 fn_80062B90(void) {
     return 0;
 }
 
@@ -2063,13 +2065,15 @@ int fn_80062BB0(Character* pChar, u64 uEvent) {
     return 0;
 }
 
-void fn_80062BE8(Character* pChar) {
+// Forgets the character's tap-in clip, so the next tap-in picks one again.
+static void STATEFUNC_ClearTapInClip(Character* pChar) {
     if (pChar != NULL) {
         pChar->pTapInClip = NULL;
     }
 }
 
-void fn_80062BFC(Character* pChar) {
+// Forgets the character's reaction clip, so the next reaction picks one again.
+static void STATEFUNC_ClearReactionClip(Character* pChar) {
     if (pChar != NULL) {
         pChar->pReactionClip = NULL;
     }
@@ -2121,28 +2125,28 @@ void GameMsg_SendInt(int nMsg, int nValue) {
     GameMsg_Send1(nMsg, 0, &nValue);
 }
 
-void fn_80062D98(void) {
+static void fn_80062D98(void) {
     fn_80098C70();
 }
 
-void fn_80062DB8(View* pView, int a) {
+static void fn_80062DB8(View* pView, int a) {
     pView->bFade = a;
 }
 
-void fn_80062DC0(View* pView) {
+static void fn_80062DC0(View* pView) {
     pView->fFade = 0.0f;
 }
 
-f32 fn_80062DCC(View* pView) {
+static f32 fn_80062DCC(View* pView) {
     return pView->fFade;
 }
 
-u8 fn_80062DD4(View* pView) {
+static u8 fn_80062DD4(View* pView) {
     return pView->bFade;
 }
 
 // a - b over three floats (paired singles; the third is a single).
-asm void fn_80062DDC(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void fn_80062DDC(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

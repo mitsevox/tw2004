@@ -16,14 +16,14 @@
 #include "game/save.h"
 #include "core/memcard.h"
 
-void  AnimLib_ApplyCustomAnims(struct LibOverlay* pOv, int nSlot, s32 n);
-void  AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle, int nKey,
-                                 char* pNames, int nNames);
-u32   Skalib_NextSlot(void);
-void  Skalib_SetBudgets(void);
-u32   AnimLib_PlanBank(u32 nSlot);
-void  AnimLib_FreeCopies(void);
-void  ClipBank_FreeAram(void);
+static void  AnimLib_ApplyCustomAnims(struct LibOverlay* pOv, int nSlot, s32 n);
+static void  AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle,
+                                        int nKey, char* pNames, int nNames);
+static u32   Skalib_NextSlot(void);
+static void  Skalib_SetBudgets(void);
+static u32   AnimLib_PlanBank(u32 nSlot);
+static void  AnimLib_FreeCopies(void);
+static void  ClipBank_FreeAram(void);
 
 TStreamData* gClipBankFiles[3];
 u32            gClipBankAramSizes[3];
@@ -116,7 +116,7 @@ void SKALIB_InitModule(void) {
     gSKAAramKeys = (u8*)((((uptr)gSKAAramKeys >> 5) + 1) << 5);
 }
 
-void ClipBank_Free(ClipBank* pBank);
+static void ClipBank_Free(ClipBank* pBank);
 
 // Shuts the animation library module down (Legacy_Character_CloseModule): frees the slots' pristine
 // library copies (AnimLib_FreeCopies), the last-played reaction table, each slot's bank library and
@@ -170,7 +170,7 @@ void AnimLib_Free(AnimLib* pLib) {
 }
 
 // Frees a bank, and the ARAM of any of its clips that live there.
-void ClipBank_Free(ClipBank* pBank) {
+static void ClipBank_Free(ClipBank* pBank) {
     u32   i;
     Clip* pClip;
 
@@ -215,7 +215,7 @@ static inline s16* fn_80021F50_Get(AnimLib* pLib) {
 // (group), gWalkStyle (style), gWalkClub (club) and gWalkKey (key), -1 for levels above
 // it, for the callbacks. Stops at the first callback result above 0 and returns it; 0 when the walk
 // ends.
-int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* pCtx) {
+static int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* pCtx) {
     int  nRet;
     int  nGroup;
     int  nStyle;
@@ -289,8 +289,8 @@ int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* pCtx) {
 // the overlay's leaf is not flagged 1, the library's clips come off the overlay's nClips, and the
 // library's leaf is marked 2 (replaced) unless either leaf is flagged 1, then 1 (both kept). A
 // library leaf alone is marked 1, or 2 at a streamed position. Always 0.
-int AnimLib_MergeSizeCb(AnimLib* pLibA, AnimLib* pLib, AnimLeaf* pLeaf, AnimLeaf* pOver, MergeCtx* pCtx,
-                        int nLevel, int nIndex) {
+static int AnimLib_MergeSizeCb(AnimLib* pLibA, AnimLib* pLib, AnimLeaf* pLeaf, AnimLeaf* pOver,
+                               MergeCtx* pCtx, int nLevel, int nIndex) {
     int bAny = 0;
 
     if (pLeaf != NULL || pOver != NULL) {
@@ -345,8 +345,8 @@ int AnimLib_MergeSizeCb(AnimLib* pLibA, AnimLib* pLib, AnimLeaf* pLeaf, AnimLeaf
 // Merge walk, release pass (AnimLib_PlanBank): each clip of a leaf marked 2 (unused by the merged
 // library: replaced, streamed, or an overlay's group 20) loses a user (ClipRecord.nUsers); a clip no
 // leaf uses any more comes off the context's clip count and byte total (its nBytes). Always 0.
-int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
-                           int nLevel, int nIndex) {
+static int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
+                                  MergeCtx* pCtx, int nLevel, int nIndex) {
     ClipRecord* pRec;
     int         i;
     s16*        pIdx;
@@ -379,14 +379,14 @@ int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLeafA, Ani
 // Whether slots 0 and 1 are double buffered (Skalib_SetBudgets: both have overlays and there is
 // more than one player): their libraries are then reloaded in turn and the bank memory is split
 // between them.
-u8 Skalib_IsDoubleBuffered(void) {
+static u8 Skalib_IsDoubleBuffered(void) {
     return gSlotsDoubleBuffered;
 }
 
 // Picks the slot whose libraries the next hole reloads (AnimLib_ReloadSlot), makes it the current
 // slot (Skalib_CurSlot) and returns it: double buffered, it alternates between 0 and 1; otherwise
 // it is slot 0 when that has overlays, else slot 1.
-u32 Skalib_NextSlot(void) {
+static u32 Skalib_NextSlot(void) {
     if (Skalib_IsDoubleBuffered()) {
         gCurLibSlot = (gCurLibSlot == 0);
     } else if (Skalib_HasOverlays(ANIM_SLOT_MALE)) {
@@ -408,7 +408,7 @@ u32 Skalib_CurSlot(void) {
 // overlays and there is more than one player they are double buffered, and the 920 KB is split
 // between them by the clip bytes (AnimLib.nClipBytes) of each slot's library and overlays: slot 0's
 // share goes into gSlot0BankShare, kept to 44..56%. The current slot starts at random.
-void Skalib_SetBudgets(void) {
+static void Skalib_SetBudgets(void) {
     s32      aKeepSingle[4] = {100000, 10, 10, 10};
     s32      aKeepDouble[4] = {100000, 10, 10, 10};
     s32      aBytes[4];
@@ -453,7 +453,7 @@ void Skalib_SetBudgets(void) {
     }
 }
 
-f32 Skalib_Random(void);
+static f32 Skalib_Random(void);
 
 // Merge walk, trim pass (AnimLib_PlanBank, before the clips are matched): cuts each leaf down to
 // the round's per-leaf limit (gClipsPerLeaf), keeping a run of that many clips from a random start
@@ -461,8 +461,8 @@ f32 Skalib_Random(void);
 // any more comes off its clip count and byte total. A streamed position (AnimStream_IsStreamed) keeps
 // everything; when pA's leaf is marked 2 (unused) none are kept. Clips cut from pB's leaf also come
 // off pB's nClips. Always 0.
-int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel,
-                   int nIndex) {
+static int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
+                          int nLevel, int nIndex) {
     s32         nKeep;
     s32         nCountA;
     s32         nCountB;
@@ -526,7 +526,7 @@ int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
 
 // A random fraction in [0, 1) (Misc_RandFuncf, RANDOM_PRESENTATION): where AnimLib_TrimCb starts a
 // leaf's kept run.
-f32 Skalib_Random(void) {
+static f32 Skalib_Random(void) {
     return Misc_RandFuncf(RANDOM_PRESENTATION);
 }
 
@@ -544,8 +544,8 @@ f32 Skalib_Random(void) {
 // lesson animation (Lessons_IsLessonAnim) is never flagged but still counts as a pick. The picks it could
 // not make are tried again through merged records, following each to the record it points to.
 // Always 0.
-int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
-                         int nLevel, int nIndex) {
+static int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
+                                    MergeCtx* pCtx, int nLevel, int nIndex) {
     AnimLeaf*   pLeaf;
     AnimLib*    pLib;
     s16*        pIdx;
@@ -637,8 +637,8 @@ int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLea
 // Trim walk, mark pass (AnimLib_TrimToFit, retry): flags surplus clips for AnimLib_DropCb as
 // AnimLib_MarkDropRandomCb does, but each pick is the markable clip of the leaf with the highest
 // ClipRecord.nFileBytes instead of a random one. Always 0.
-int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
-                       int nLevel, int nIndex) {
+static int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
+                                     MergeCtx* pCtx, int nLevel, int nIndex) {
     int         i;
     int         nMarked;
     AnimLeaf*   pLeaf;
@@ -713,8 +713,8 @@ int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLe
 }
 
 // Merge walk: the largest clip count of any leaf still in play goes into gClipsPerLeaf.
-int AnimLib_MaxCountCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
-                       int nLevel, int nIndex) {
+static int AnimLib_MaxCountCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
+                              int nLevel, int nIndex) {
     AnimLeaf* pLeaf;
     AnimLib*  pLib;
 
@@ -740,8 +740,8 @@ int AnimLib_MaxCountCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLe
 // user; one nobody uses any more is dropped (pClip NULL, users -1) and comes off the context's byte
 // total and clip count. Returns 1 (stopping the walk) once the bytes fall under pCtx->nTarget, else
 // 0.
-int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel,
-                   int nIndex) {
+static int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
+                          int nLevel, int nIndex) {
     int         bDone = 0;
     AnimLeaf*   pLeaf;
     AnimLib*    pLib;
@@ -793,7 +793,7 @@ int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
     return 0;
 }
 
-void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink);
+static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink);
 
 // Space for a node or leaf at the end of the tree being built.
 #define SKA_ALLOC(pLib, p, nSize)                  \
@@ -808,8 +808,8 @@ void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink)
 // replaces the library's (as AnimLib_MergeSizeCb marked them), or from both, the library's first.
 // Group 20 takes only the library's. Copies taken from the library alone are flagged 2, as are the
 // library's in a combined leaf at a streamed position. Always 0.
-int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, BuildCtx* pCtx, int nLevel,
-                    int nIndex) {
+static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, BuildCtx* pCtx,
+                           int nLevel, int nIndex) {
     AnimLib*    pLib    = pCtx->pLib;
     ClipRecord* pRecs   = pCtx->pRecords;
     AnimLeaf*   pSrc    = NULL;
@@ -945,7 +945,7 @@ int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB
 // Copies record nRec of a library into pOut, following it to where it was moved; flags the copy
 // 2 when it was moved, 4 (keeping the original's nFileOffset unless it moved) when the original was
 // linked (4) and bLink is set. Returns the clip, or NULL for a linked record.
-void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink) {
+static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink) {
     ClipRecord* pRec    = &pLib->pRecords[nRec];
     u8          bMoved  = 0;
     u8          bLinked = 0;
@@ -985,7 +985,7 @@ int Skalib_HasOverlays(int nSlot) {
 // the per-leaf limit, marking the surplus clips to drop (highest nFileBytes first, or at random), and
 // dropping the marked ones from leaves longer than gTrimMinLeafClips (3 down to 1). First the overlays'
 // clips are marked, then the library's. TRUE when the target was reached.
-u8 AnimLib_TrimToFit(MergeCtx* pCtx, AnimLib* pLib, LibOverlay* pOvs, int nOvs, u8 bBest) {
+static u8 AnimLib_TrimToFit(MergeCtx* pCtx, AnimLib* pLib, LibOverlay* pOvs, int nOvs, u8 bBest) {
     int      nRet = 0;
     int      i;
     AnimLib* pOvLib;
@@ -1058,7 +1058,7 @@ static f32 skalib_StrippedFn(f32 x) {
 // is left (and slot 0's share is recomputed when both slots have overlays). What was spent goes
 // into gClipBankStats. Allocates the bank (slots other than 2 keep one they already have), sets up
 // its clip table and record area, and returns its size.
-u32 AnimLib_PlanBank(u32 nSlot) {
+static u32 AnimLib_PlanBank(u32 nSlot) {
     s32         nHdr;
     s32         nIndexSize;
     LibSlot*    pSlot = &gLibSlots[nSlot];
@@ -1647,7 +1647,7 @@ void AnimLib_FreeWorkCopies(void) {
 
 // Frees the pristine (as-loaded, unswapped) copies of each slot's library and overlays that
 // AnimLib_ReloadSlot rebuilds from, and empties every slot's overlay list.
-void AnimLib_FreeCopies(void) {
+static void AnimLib_FreeCopies(void) {
     LibSlot*    pSlot;
     LibOverlay* pOv;
     u32         i;
@@ -1819,7 +1819,8 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
 
 // For reactions (groups 1 and 5): whether this clip is the one the player last played for this
 // group, style and club class; *ppSlot gets that slot so the caller can record the new one.
-u8 AnimLib_WasLastPlayed(int nPlayer, const char* pName, char** ppSlot, int nGroup, int nStyle, int nClub) {
+static u8 AnimLib_WasLastPlayed(int nPlayer, const char* pName, char** ppSlot, int nGroup, int nStyle,
+                                int nClub) {
     int nKind;
     int nOff;
     *ppSlot = NULL;
@@ -1844,7 +1845,7 @@ u8 AnimLib_WasLastPlayed(int nPlayer, const char* pName, char** ppSlot, int nGro
     return strcmp(pName, (char*)gLastReactionClips + nOff) == 0;
 }
 
-int   AnimLib_RandomIndex(u32 uUsed, int nCount);
+static int   AnimLib_RandomIndex(u32 uUsed, int nCount);
 
 // The clip a player plays for an animation group, style, club class and key (NULL when the group is
 // out of range or the leaf is empty). At a streamed position (AnimStream_IsStreamed, the key taken as the
@@ -1914,7 +1915,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
 }
 
 // A random clip index under nCount, re-rolled up to twice when it has been played already.
-int AnimLib_RandomIndex(u32 uUsed, int nCount) {
+static int AnimLib_RandomIndex(u32 uUsed, int nCount) {
     int nTries = 0;
     u32 nPick;
     do {
@@ -1926,7 +1927,7 @@ int AnimLib_RandomIndex(u32 uUsed, int nCount) {
 
 // Byte-swaps a clip bank file's header in place: its 64-bit id, then the next four words (clip
 // count onwards).
-void ClipBank_SwapHeader(void* p) {
+static void ClipBank_SwapHeader(void* p) {
     SwapField fmt[5] = {{8, -8}, {4, 4}, {4, 4}, {4, 4}, {4, 4}};
     void*     pSrc = p;
     void*     pDst = p;
@@ -1935,34 +1936,34 @@ void ClipBank_SwapHeader(void* p) {
 
 // Byte-swaps a group node of a library's clip tree from pSrc into pDst: its default leaf and eight
 // style node offsets (halfwords), then two bytes left as they are.
-void AnimLib_SwapGroupNode(void* pSrc, void* pDst) {
+static void AnimLib_SwapGroupNode(void* pSrc, void* pDst) {
     SwapField fmt[3] = {{2, 2}, {0x10, 2}, {2, 1}};
     ByteSwap_Records(&pSrc, &pDst, fmt, 3, 1);
 }
 
 // Byte-swaps a style node of a library's clip tree from pSrc into pDst: its six club node offsets
 // (halfwords), then two bytes left as they are.
-void AnimLib_SwapStyleNode(void* pSrc, void* pDst) {
+static void AnimLib_SwapStyleNode(void* pSrc, void* pDst) {
     SwapField fmt[2] = {{12, 2}, {2, 1}};
     ByteSwap_Records(&pSrc, &pDst, fmt, 2, 1);
 }
 
 // Byte-swaps a club node of a library's clip tree (AnimClubNode, 0x20 bytes) from pSrc into pDst:
 // its halfwords (the default leaf and the eleven keys' leaves among them), then its flags word.
-void AnimLib_SwapClubNode(void* pSrc, void* pDst) {
+static void AnimLib_SwapClubNode(void* pSrc, void* pDst) {
     SwapField fmt[5] = {{2, 2}, {2, 2}, {0x16, 2}, {2, 2}, {4, 4}};
     ByteSwap_Records(&pSrc, &pDst, fmt, 5, 1);
 }
 
 // Byte-swaps a leaf of a library's clip tree (AnimLeaf) from pSrc into pDst: clip count, first
 // entry, played mask.
-void AnimLib_SwapLeaf(void* pSrc, void* pDst) {
+static void AnimLib_SwapLeaf(void* pSrc, void* pDst) {
     SwapField fmt[3] = {{2, 2}, {2, 2}, {4, 4}};
     ByteSwap_Records(&pSrc, &pDst, fmt, 3, 1);
 }
 
 // Swaps the whole clip tree, walking it the way AnimLib_Find does.
-void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
+static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
     int  nGroup;
     int  nStyle;
     int  nClub;
@@ -2102,7 +2103,7 @@ AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank) {
 // Sets up a clip bank file at pFile in place and returns it: the header at the first uAlign
 // boundary is byte-swapped, and each clip offset of the table after it turned into its clip
 // (SKA_LoadFromMem, from the 16-aligned data after the table).
-ClipBank* ClipBank_Load(u8* pFile, u32 uAlign) {
+static ClipBank* ClipBank_Load(u8* pFile, u32 uAlign) {
     u32       uUnused;
     u8*       pSrc;
     u32       uPad;
@@ -2142,7 +2143,7 @@ ClipBank* ClipBank_Load(u8* pFile, u32 uAlign) {
 // yet: keeps a pristine copy of the file (for AnimLib_ReloadSlot), sets it up (AnimLib_Load against
 // the slot's bank) and files it as the slot's bank library when its clips are in the bank, else as
 // the slot's own library that overlays are merged over. Any other object is freed.
-void AnimLib_OnLoaded(TStreamData* pFile) {
+static void AnimLib_OnLoaded(TStreamData* pFile) {
     u8       bFree = 1;
     u32      nSlot = pFile->uId;
     AnimLib* pLib;
@@ -2165,11 +2166,11 @@ void AnimLib_OnLoaded(TStreamData* pFile) {
     }
 }
 
-void ClipBank_Stash(int nSlot);
+static void ClipBank_Stash(int nSlot);
 
 // The 'BNK ' stream chunk handler (Skalib_Register): the clip bank file of slot uId goes to ARAM
 // (ClipBank_Stash) until a character needs it (ClipBank_Restore).
-void ClipBank_OnLoaded(TStreamData* pFile) {
+static void ClipBank_OnLoaded(TStreamData* pFile) {
     u32 nSlot = pFile->uId;
     gClipBankFiles[nSlot] = pFile;
     ClipBank_Stash(nSlot);
@@ -2177,7 +2178,7 @@ void ClipBank_OnLoaded(TStreamData* pFile) {
 
 // Makes a clip bank file the bank of slot uId (ClipBank_Load), the bank owning the file; when the
 // slot is out of range or already has a bank the file is freed instead.
-void ClipBank_Install(TStreamData* pFile) {
+static void ClipBank_Install(TStreamData* pFile) {
     u8  bFree = 1;
     u32 nSlot = pFile->uId;
 
@@ -2212,7 +2213,7 @@ void ClipBank_Release(int nSlot) {
 // Copies slot nSlot's clip bank file (the stream object with its 0x80-byte header) to ARAM,
 // allocated the first time, and frees it unless it is the restore buffer; for slot 0, when there is
 // no restore buffer yet, allocates it at the file's size. Nothing without a file.
-void ClipBank_Stash(int nSlot) {
+static void ClipBank_Stash(int nSlot) {
     if (gClipBankFiles[nSlot] != NULL) {
         gClipBankAramSizes[nSlot] = ((gClipBankFiles[nSlot]->uSize + 0x80) / 32 + 1) * 32;
         if (gClipBankAram[nSlot] == 0) {
@@ -2245,7 +2246,7 @@ void ClipBank_Restore(int nSlot) {
 }
 
 // Frees the banks' ARAM and the restore buffer.
-void ClipBank_FreeAram(void) {
+static void ClipBank_FreeAram(void) {
     int i;
     for (i = 0; i < 3; i++) {
         if (gClipBankAram[i] != 0) {
@@ -2278,9 +2279,8 @@ void Skalib_Unregister(void) {
 // pool is left. The leaf is group nGroup, style nStyle, club class nClub and key nKey (the club's
 // default leaf when nKey < 0). Nothing when there are no names or a node on either path is missing;
 // nSlot is not used.
-void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle, int nKey,
-                                char* pNames,
-                 int nNames) {
+static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle,
+                                       int nKey, char* pNames, int nNames) {
     int i;
     int j;
     s16* pToIdx;
@@ -2344,7 +2344,7 @@ void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClu
 // group 5 style 7, list 1 (aszCustomAnims1) those of group 5 style 1 (both club class 2, the
 // default leaf), and list 2 (szCustomAnim2, one name) the clips of group 0, style 0, club 0, key 0
 // (AnimLib_SetLeafClipsByName).
-void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
+static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
     AnimLib_SetLeafClipsByName(pOv, nSlot, 5, 2, 7, -1, gpSaveData[n].choices.aszCustomAnims0[0],
                                gpSaveData[n].choices.nCustomAnims0);
     AnimLib_SetLeafClipsByName(pOv, nSlot, 5, 2, 1, -1, gpSaveData[n].choices.aszCustomAnims1[0],

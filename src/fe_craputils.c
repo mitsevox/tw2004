@@ -12,8 +12,8 @@
 
 char gszNoLogoName[] = "NoLogoName";  // a user logo's name until the player names it
 
-void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile);
-void FE_CrAP_ResetSliders(SaveProfile* pProfile);
+static void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile);
+static void FE_CrAP_ResetSliders(SaveProfile* pProfile);
 
 // Resets a profile's Create-A-Player data: clears 0x5500..0xB634 (the choices, the date, the asset
 // slots and the four asset bit arrays), sets every part and set choice to -1 (none) and the 26
@@ -43,7 +43,7 @@ void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile) {
 // aAssetMarkedNew are cleared, and aAssetLocked is set as FE_CrAP_IsItemLocked answers with the asset's own
 // gender made current (the current gender is put back after). Then the five user logos' bSaved are
 // cleared and the 53 asset slots (aEquippedAssets) emptied (-1).
-void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
+static void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
     s8 nOffered;
     s32 nAssets;
     s32 i;
@@ -77,7 +77,7 @@ void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
 }
 
 // Puts the created golfer's 26 sliders (choices.aSliders) at 50, the middle.
-void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
+static void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
     pProfile->choices.aSliders[0] = 50;
     pProfile->choices.aSliders[1] = 50;
     pProfile->choices.aSliders[2] = 50;

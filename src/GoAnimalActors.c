@@ -15,20 +15,20 @@ AnimalStep gAnimalPoseSteps[6] = {
     { 1, 0, 0, 0.0f, 0.5f },
 };
 
-void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 f);
-int  ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i);
-UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i);
-UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot);
-void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // message 2: sets it up
-void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);            // message 6: pArg holds the frame
-                                                                // time's bits
+static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 f);
+static int  ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i);
+static UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i);
+static UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot);
+static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // message 2: sets it up
+static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);    // message 6: pArg holds the
+                                                                    // frame time's bits
 
 // Places the animal on its route at fRoutePosition (0..1 round it): a spline through the four
 // points around that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its
 // position and heading, dropped onto the ground when bFollowGround is set and raised by
 // fHeightOffset. Then the matrix faces the heading, and a spin fSpinSpeed turns the animal
 // (fSpinAngle the angle so far, fDt the frame time) until it is near 0 or 180 degrees.
-void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
+static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     f32 aPos[4][4];
     f32 aTan[4][4];
     AnimalNode* apNodes[5];
@@ -167,7 +167,7 @@ void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
 }
 
 // Divides fMaxSpeed and fAcceleration by the length of the animal's route (once round its points).
-void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
+static void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
     f32 vStep[4];
     f32 fLength = 0.0f;
     AnimalNode* pNode;
@@ -193,7 +193,7 @@ void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
 // Message 2: sets the animal up from its definition (type 0's setup first), picks its nPoseKind from
 // its model's mesh bits and its route from the second stream object, then places it: along the
 // route, or at the definition's position raised by fHeightOffset.
-void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
+static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
     f32 vPos[4];
     DynObjModel* pModel;
     int i;
@@ -306,7 +306,7 @@ void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
 // Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it down
 // (bMoving: moving), counts down its moving (fMoveTimeLeft) and resting (fNextMoveTime) times, and
 // animates its pose (nPose, blended by fPoseBlend) by its kind nPoseKind.
-void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
+static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     f32 fDt;
     f32 fDiff;
     f32 fMaxA;
@@ -482,15 +482,15 @@ int ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
 }
 
 // The same as UObject.c's Object_GetMeshFlags.
-int ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i) {
+static int ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i) {
     return pMesh->pInfo->aFlags[i];
 }
 
 // The same as UObject.c's Object_GetMeshChild.
-UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i) {
+static UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i) {
     return pMesh->ppChildren[i];
 }
 
-UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot) {
+static UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot) {
     return pRoot->pMesh;
 }

@@ -45,21 +45,21 @@ s32 gPlayNowSelectedChallenge;          // the challenge a restart goes back to
 s32 gCurChallenge;                      // the current challenge, an index into gChallengeList
 s32 gPlayNowSavedWind;                  // gSession.options.nWind saved while a challenge runs
 
-void PlayNow_LoadPLYFromStream(TStreamData* pObject);
+static void PlayNow_LoadPLYFromStream(TStreamData* pObject);
 
-int   PlayNow_GetChallengeTarget(int i);
-void  PlayNow_ApplyChallengeSetup(void);
-void  PlayNow_Shutdown(void);
-void  PlayNow_HoleStart(void);
-void  PlayNow_EndGame(void);
-void  PlayNow_HoleOver(int nPlayer);
-void  PlayNow_LoadPLYsFromStream(TStreamData* pObject);
-int   PlayNow_GetGroupTarget(int iUnused);
-void  PlayNow_QueueMedalMessage(int nMedal);
-u8    PlayNow_HasAllMedals(int nProfile);
-u8    PlayNow_GameFinished(u8 bCheck);
-int   PlayNow_CountGroupChallenges(int nGroup);
-u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck);
+static int   PlayNow_GetChallengeTarget(int i);
+static void  PlayNow_ApplyChallengeSetup(void);
+static void  PlayNow_Shutdown(void);
+static void  PlayNow_HoleStart(void);
+static void  PlayNow_EndGame(void);
+static void  PlayNow_HoleOver(int nPlayer);
+static void  PlayNow_LoadPLYsFromStream(TStreamData* pObject);
+static int   PlayNow_GetGroupTarget(int iUnused);
+static void  PlayNow_QueueMedalMessage(int nMedal);
+static u8    PlayNow_HasAllMedals(int nProfile);
+static u8    PlayNow_GameFinished(u8 bCheck);
+static int   PlayNow_CountGroupChallenges(int nGroup);
+static u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck);
 
 // Game mode 5 (the Play Now challenges) starts, from GM_SetModeType: its own shutdown, hole-start,
 // end-game, hole-finished and hole-over callbacks go in, nMaxGolfers and nMinGolfers become 1, no restart is
@@ -82,7 +82,7 @@ void PlayNow_Init(void) {
 // Mode 5's shutdown (pfnShutdown): the played mode's own shutdown runs once (then it is forgotten),
 // nMaxGolfers and nMinGolfers go back to 1, the options nWeather and wind that PlayNow_StartChallenge saved
 // are put back, and no challenge is running any more (PlayNow_IsChallengeRunning).
-void PlayNow_Shutdown(void) {
+static void PlayNow_Shutdown(void) {
     if (gPlayNowModeShutdown) {
         gPlayNowModeShutdown();
         gPlayNowModeShutdown = NULL;
@@ -148,14 +148,14 @@ void PlayNow_UnregisterStreamClients(void) {
 
 // The 'PLY ' stream object (DATA\PLAYNOW_GC.BIN): the 83 challenges, copied into
 // gPlayNowChallenges.
-void PlayNow_LoadPLYFromStream(TStreamData* pObject) {
+static void PlayNow_LoadPLYFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gPlayNowChallenges), gPlayNowChallenges);
 }
 
 // The 'PLYs' stream object (PLAYNOW.STR): the groups' names and descriptions, the text block
 // Challenge.nGroupName and nGroupDesc are offsets into, copied into a new 16-byte aligned block at
 // gPlayNowText; the stream's copy is freed. An empty object leaves gPlayNowText as it was.
-void PlayNow_LoadPLYsFromStream(TStreamData* pObject) {
+static void PlayNow_LoadPLYsFromStream(TStreamData* pObject) {
     void* pData;
     u32 nSize = Stream_StreamLoadVariableSize(pObject, &pData);
     if (nSize) {
@@ -464,7 +464,7 @@ void PlayNow_StartChallenge(void) {
 // Mode 5's hole start (pfnLoadHole, from GM_InitForHole): the between-holes scorecard is turned on
 // (bDisplayScorecard), the played mode's own hole start runs, then the challenge's ball spot, bag
 // and weather go in (PlayNow_ApplyChallengeSetup).
-void PlayNow_HoleStart(void) {
+static void PlayNow_HoleStart(void) {
     gpGame->bDisplayScorecard = 1;
     gPlayNowModeHoleStart();
     PlayNow_ApplyChallengeSetup();
@@ -477,7 +477,7 @@ void PlayNow_HoleStart(void) {
 // otherwise that challenge becomes current and starts (in a real-time event as mode 24 through
 // GameModeDriverRTE_StartNextChallenge, else as mode 5 through PlayNow_StartChallenge) and bNextHoleSet is
 // set. 1 only after the group's last challenge. The totals are added even when bCheck only asks.
-u8 PlayNow_GameFinished(u8 bCheck) {
+static u8 PlayNow_GameFinished(u8 bCheck) {
     int h;
     int nStrokes;
     int i;
@@ -523,7 +523,7 @@ u8 PlayNow_GameFinished(u8 bCheck) {
 // player 0's bag (uBagMask): bag bit 25 always, challenge bit 0 gives bag bit 0, bits 1..14 bag
 // bits 6..19, bit 15 bag bit 21 and bit 16 bag bit 23; with bForceWeather the weather amount
 // fWeatherAmount is forced (PlayNow_ForceWeather).
-void PlayNow_ApplyChallengeSetup(void) {
+static void PlayNow_ApplyChallengeSetup(void) {
     f32 v[4];
     if (gChallengeList[gCurChallenge].bPlaceBall) {
         v[0] = gPlayNowBallSpots[gCurChallenge].fX;
@@ -602,7 +602,7 @@ s32 gPlayNowMedalMessages[3][3] = {
 
 // Queues a message for medal nMedal (0 best .. 2): one of its three ids in gPlayNowMedalMessages,
 // picked at random, as GUI message kind 7.
-void PlayNow_QueueMedalMessage(int nMedal) {
+static void PlayNow_QueueMedalMessage(int nMedal) {
     s32 nMsg = gPlayNowMedalMessages[nMedal][Misc_RandFunc(RANDOM_GAME) % 3];
     GUI_QueueMessage(7, nMsg, 0, 0);
 }
@@ -616,7 +616,7 @@ void PlayNow_QueueMedalMessage(int nMedal) {
 // in money.trophyBallMoneyThisCourse) only when newly given: 0x1C when the calendar flag is set and
 // award 0x1C is earned (a best medal, Earnings.c), and 0xC once the profile has a medal in every
 // group (PlayNow_HasAllMedals).
-void PlayNow_EndGame(void) {
+static void PlayNow_EndGame(void) {
     s32 aOut[18];               // the payout's breakdown, handed on as a CourseMoneyTracking
     int nReward;
     int nMedal;
@@ -677,7 +677,7 @@ void PlayNow_EndGame(void) {
 
 // Whether profile nProfile has a medal in every one of the 29 challenge groups (no aMedal is 3) and
 // a TOUR card (level 1 or more).
-u8 PlayNow_HasAllMedals(int nProfile) {
+static u8 PlayNow_HasAllMedals(int nProfile) {
     SaveProfile* p = &gpSaveData[nProfile];
     int i;
     if (p->nTourCardLevel < 1) {
@@ -1009,7 +1009,7 @@ int PlayNow_GetScoreToTarget(void) {
 
 // The total of PlayNow_GetChallengeTarget over every challenge in the current challenge's group.
 // The argument is not read (PlayNow_GetMedalMark passes the current index).
-int PlayNow_GetGroupTarget(int iUnused) {
+static int PlayNow_GetGroupTarget(int iUnused) {
     int n = 0;
     int i;
     for (i = 0; i < gNumChallenges; i++) {
@@ -1025,7 +1025,7 @@ int PlayNow_GetGroupTarget(int iUnused) {
 // bogey on each; 7 player 1's strokes on the selected holes played so far (the current one too once
 // the scorecard is up). The challenge hole adds, by nHoleKind: 1 nHoleExtra, 2 its par plus
 // nHoleExtra, 3/4/5 birdie, par or bogey.
-int PlayNow_GetChallengeTarget(int i) {
+static int PlayNow_GetChallengeTarget(int i) {
     int nTarget = 0;
     int nHole = gChallengeList[i].nHole - 1;
     int k;               // a loop counter, and in case 7 the current hole once it is over
@@ -1184,7 +1184,7 @@ int PlayNow_GetHolesLeft(void) {
 }
 
 // How many challenges of the list being played belong to group nGroup.
-int PlayNow_CountGroupChallenges(int nGroup) {
+static int PlayNow_CountGroupChallenges(int nGroup) {
     int n = 0;
     int i;
     for (i = 0; i < gNumChallenges; i++) {
@@ -1230,7 +1230,7 @@ void PlayNow_Restart(void) {
 
 // Mode 5's hole-finished test (pfnHoleFinished; bCheck 1 only asks): always over while a restart is
 // pending (PlayNow_Restart), otherwise the played mode's own test.
-u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck) {
     if (gPlayNowRestarting) {
         return 1;
     }
@@ -1240,7 +1240,7 @@ u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck) {
 // Mode 5's hook for a hole that is over while the game goes on (pfnEndTurnEndHoleNotGame): after a
 // restart the end-of-hole screen is flagged pending (GUI_SetEndOfHolePending) and the restart flag
 // and bDisplayScorecard (the between-holes scorecard) are cleared; otherwise the played mode's own hook runs.
-void PlayNow_HoleOver(int nPlayer) {
+static void PlayNow_HoleOver(int nPlayer) {
     if (gPlayNowRestarting) {
         GUI_SetEndOfHolePending();
         gPlayNowRestarting = 0;

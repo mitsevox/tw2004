@@ -584,9 +584,6 @@ extern u8 gStmLastReadId;       // the last read id handed out (hlaudtrackstm.c)
 extern AudTrack* gStmDmaTrack;  // the track whose block is being DMA'd (hlaudtrackstm.c)
 
 // hlaudtrack.c
-void TrkRender3D(AudSource* pSource, AudTrack* pTrack, f32 fVolume);   // placed sounds
-void TrkRenderStereo(AudSource* pSource, AudTrack* pTrack, f32 fVolume);   // the others
-void InsertSortWorldPerf(AudTrack* pTrack);
 u8   Trk_InitModule(void);
 u8   Trk_InitSession(u8 nSession, u8 nSubsession);  // Ses_Init's; not read
 void Trk_ExitSession(void);
@@ -595,28 +592,15 @@ AudTrack* Trk_AllocPerf(AudSource* pSource, AudTrackTmpl* pTmpl, u8 nChannel, f3
 s32  Trk_FreePerf(AudTrack* pTrack);
 void Trk_UpdatePerf(AudSource* pSource, AudTrack* pTrack, AudTrackTmpl* pTmpl, u8 nChannel, u8 bOn,
                  u8 bOff, f32 fDistAttn);
-void Trk_Start(AudTrack* pTrack);
-void Trk_Stop(AudTrack* pTrack);
 void Trk_StopAllVoices(AudTrack* pTrack, int bNow);
-u8   Trk_Tick(AudTrack* pTrack);
 void Trk_Step(AudTrack* pTrack, u8 n, u8 bCheck);
 void Trk_SelectVariation(AudTrack* pTrack, u8 n);
 void Trk_SetVariationRange(AudTrack* pTrack, u8 n);
-void Trk_Render(AudTrack* pTrack);
 void Trk_Check(AudTrackTmpl* pTmpl);
 void Trk_VoiceEndCB(AudVoice* pVoice, int nReason);
-void Seq_SelectVariation(AudTrack* pTrack, u8 n);
 f32  Mas_GetSubmix(u8 nCurve);
-u8   Mas_IsChanMuted(u8 nCurve);
 
 // hlaudtrackseq.c
-void AutoSelectVariation(AudTrack* pTrack);
-void VoiceEndCB(AudVoice* pVoice, int nReason);
-void CheckForStolenLoopers(AudTrack* pTrack);
-void OnKeyOn(AudSeqEvent* pEvent, AudTrack* pTrack);
-void ResetSequencerPerf(AudTrack* pTrack);
-void SetVarCmdBounds(AudTrack* pTrack, AudSeqEvent** ppEvent, AudSeqEvent** ppEnd);
-AudSeqTone* Ses_GetInstrumentTone(AudSeqBank* pBank, u8 nTone);
 u8   Seq_InitModule(void);
 void Seq_Init(AudTrack* pTrack);
 void Seq_Exit(AudTrack* pTrack);
@@ -627,8 +611,6 @@ void Seq_Step(AudTrack* pTrack, u8 n, u8 bCheck);
 void Seq_SetVariationRange(AudTrack* pTrack, u8 n);
 void Seq_Check(AudTrackTmpl* pTmpl);
 u32  Aud_RandomBelow(u32 nRange);           // a random number below nRange
-u8   Ses_IsSessionZero(void);
-f32  Mas_GetUpdateRateScale(void);
 
 // hlaudtrackstm.c
 u8   Stm_InitModule(void);

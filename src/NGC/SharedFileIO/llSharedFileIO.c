@@ -27,7 +27,7 @@ void fn_80171308(int eDevice, u8* pDeviceInfo) {
 
 // Set up a new save's directory entry: no banner, one RGB5A3 icon frame shown slowly, the icon
 // image at 0x40 and the comment at the start of the file.
-void fn_80171400(s32 nFileNo, int eDevice) {
+static void fn_80171400(s32 nFileNo, int eDevice) {
     u8 uChan;
     s32 uErr = 0;
     CARDStat stat;
@@ -224,7 +224,8 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
                 fn_80171744(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, &_SFIO_pDevice->desc,
                             _SFIO_pData->Session.szName);
                 _SFIO_pData->eOperation = 5;
-                _SFIO_pDevice->fn.CreateCallback(_SFIO_pData->Session.szFileName, _SFIO_pDevice->uFileSize, _SFIO_pData->Session.eDevice);
+                _SFIO_pDevice->fn.CreateCallback(_SFIO_pData->Session.szFileName, _SFIO_pDevice->uFileSize,
+                                                 _SFIO_pData->Session.eDevice);
             } else {
                 SFIOSetLastError(0xE);  // no free directory entry
                 _SFIO_pData->eOperation = 0x1A;
@@ -238,7 +239,8 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
     case 5:
         if (eError == 0) {
             _SFIO_pData->eOperation = 6;
-            _SFIO_pDevice->fn.OpenCallback("", _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice, 4);
+            _SFIO_pDevice->fn.OpenCallback("", _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice,
+                                           4);
         } else {
             SFIOSetLastError(eError);
             return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);

@@ -238,7 +238,6 @@ f32  Math_Sqrtf(f32 x);                // square root (Skeleton.c); x itself whe
 f32  Math_Tan(f32 x);                  // tan, as a float (GoRenderCtx_Gc.c)
 void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul x B (x, y, z)
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
-void LLMath_Interpolate(f32* pA, f32* pB, f32 fT, f32* pOut);    // out = a + (b - a) x fT (four floats)
 double pow(double x, double y);
 f32  powf(f32 x, f32 y);                // pow rounded to a float
 void vec4flt_CrossProduct(f32* pA, f32* pB, f32* pOut);   // cross product

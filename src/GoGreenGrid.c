@@ -14,10 +14,10 @@
 #include "greengrid.h"
 #include "charstate.h"
 
-void GR_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void GR_BuildGridRenderData(s32 nView);
-u8   GR_ShouldDrawGrid(int nPlayer);
-u8   GR_PlayerIsTargetingGreen(int nPlayer);
+static void GR_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void GR_BuildGridRenderData(s32 nView);
+static u8   GR_ShouldDrawGrid(int nPlayer);
+static u8   GR_PlayerIsTargetingGreen(int nPlayer);
 
 GreenGrid gGreenGrid;                   // the grid's state
 GreenGrid* gpGreenGrid = &gGreenGrid;   // every GR_ function reads the grid through it
@@ -153,7 +153,7 @@ void GR_ResetGreenGrid(int nView) {
 // Whether the grid shows for the player: never with GM_Currently_SkillZoneMode; with the putter when
 // options.bPuttingGrid is set; otherwise when the player's ground (nSurface) is of a class that
 // GR_PlayerIsTargetingGreen lists.
-u8 GR_ShouldDrawGrid(int nPlayer) {
+static u8 GR_ShouldDrawGrid(int nPlayer) {
     if (GM_Currently_SkillZoneMode()) {
         return 0;
     }
@@ -165,7 +165,7 @@ u8 GR_ShouldDrawGrid(int nPlayer) {
 
 // Whether the ground under the player's target (Player.nSurface) is the green, the fringe, the cup
 // or the green at the cup.
-u8 GR_PlayerIsTargetingGreen(int nPlayer) {
+static u8 GR_PlayerIsTargetingGreen(int nPlayer) {
     int bOn = 0;
     int nSurface;
     nSurface = gPlayers[nPlayer].nSurface;
@@ -234,7 +234,7 @@ void GR_UpdateGreenGrid(int nView) {
 // along. Each point gives two vertices (a line strip drawn doubled back); a point with no ground
 // (the -65536.125 marker) breaks the line, and the end of each line fades out. The texture scrolls
 // with the frame count.
-void GR_BuildGridRenderData(s32 nView) {
+static void GR_BuildGridRenderData(s32 nView) {
     // fake match: this declaration order (found by search) sets the register allocation
     f32 fAlong;
     int n;
@@ -492,7 +492,7 @@ void GR_DrawGreenGrid(int nView) {
 }
 
 // a - b into out (four floats)
-asm void GR_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void GR_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0

@@ -122,7 +122,7 @@ s32 gMadLumaBlock[256];         // a macroblock's 16x16 Y block, 16.16 values
 s32 gMadChromaBlocks[2][64];    // a macroblock's U and V blocks, 16.16 values
 u8 gMadClamp[512];              // a value (-256..255, by its low 9 bits) clamped to a pixel 0..255
 
-void madinit(void);
+static void madinit(void);
 
 // A code's table entry: its length in the low byte, the run in bits 16-21, the level on top.
 #define MAD_ENTRY(nLen, nValue) ((nLen) | ((((u32)(nValue) & 0x3FF) << 22) | (((nValue) & 0xFC00) << 6)))
@@ -134,7 +134,7 @@ static inline u32 fn_800B769C_Read(u32 uEntry) {
 }
 
 // Build the decoder's tables: the pixel clamp, the coefficient code lookups and the DC codes.
-void madinit(void) {
+static void madinit(void) {
     s32 nCode;
     s32 nValue;
     s32 nValue2;                        // fake match: the second table's value in its own local
@@ -229,7 +229,7 @@ void madinit(void) {
 }
 
 // Drop the top `bits` bits of the buffer, refilling 16 at a time.
-void discardbits(int bits) {
+static void discardbits(int bits) {
     madshiftreg <<= bits;
     madbitcount -= bits;
     if (madbitcount < 16) {
@@ -242,7 +242,7 @@ void discardbits(int bits) {
 // Reads one delta code from the bit buffer (madvlctbl4, by its top 6 bits): a 0 bit is 0; a 1 bit
 // and five more are 1..16 or -16..-1. MAD_decodemacroblock reads a macroblock's motion (x, then y)
 // and a reference block's level change with it.
-s32 getdelta(void) {
+static s32 getdelta(void) {
     s32 nCode = madvlctbl4[madshiftreg >> 26];
     discardbits(nCode & 0xFF);
     return nCode >> 22;
@@ -250,7 +250,7 @@ s32 getdelta(void) {
 
 // Fills an 8x8 block (rows stride words apart) with the DC value idctinput[0]: what the inverse DCT
 // gives a block whose only coefficient is the DC one (madvlcdecode returned 1), without running it.
-void dcblock(s32* dest, int stride) {
+static void dcblock(s32* dest, int stride) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -269,7 +269,7 @@ void dcblock(s32* dest, int stride) {
 // Copies an 8x8 block of reference pixels (rows stride bytes apart) into the 16-wide luma block as
 // 16.16 values, correction added to each (MAD_decodemacroblock passes a delta x 2 - 128: the
 // block's level change, and the -128 that centres pixels on 0).
-void getluma(const u8* src, int stride, s32* dest, int correction) {
+static void getluma(const u8* src, int stride, s32* dest, int correction) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -287,7 +287,7 @@ void getluma(const u8* src, int stride, s32* dest, int correction) {
 }
 
 // getluma for a U or V block: into an 8-wide block.
-void getchroma(const u8* src, int stride, s32* dest, int correction) {
+static void getchroma(const u8* src, int stride, s32* dest, int correction) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -306,7 +306,7 @@ void getchroma(const u8* src, int stride, s32* dest, int correction) {
 
 // Turns the 16x16 luma block of 16.16 values (centred on 0) back into pixels 0..255 through
 // gMadClamp, rows stride bytes apart.
-void setluma(const s32* src, u8* dest, int stride) {
+static void setluma(const s32* src, u8* dest, int stride) {
     int i;
 
     for (i = 0; i < 16; i++) {
@@ -332,7 +332,7 @@ void setluma(const s32* src, u8* dest, int stride) {
 }
 
 // setluma for a U or V block: 8x8.
-void setchroma(const s32* src, u8* dest, int stride) {
+static void setchroma(const s32* src, u8* dest, int stride) {
     int i;
 
     for (i = 0; i < 8; i++) {

@@ -12,7 +12,7 @@
 u32 gPasswordEnteredBits[8];    // the cheats entered, one bit each (bits 0..6 used)
 u32 gSponsorPasswordBits[16];   // the sponsors whose code was entered, bit n for sponsor n (0..15)
 
-void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile);
+static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile);
 
 // Sponsor n's code sets bit n of gSponsorPasswordBits. "lsfkajfd" (3, 4, 8) and "CXCbr883" (12, 14)
 // are listed more than once, and TestPassword stops at the first match, so bits 4, 8 and 14 have no
@@ -410,7 +410,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 
 // The created golfer of a new profile: available, model 0, last name "NoName", nickname "NA", the
 // bag 0x02A7FC44 and every attribute 10 (105 with bit 0x4000 of the session's flags).
-void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
+static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     int i;
 
     memset(&pProfile->createdGolfer, 0, sizeof(GolferRecord));

@@ -31,25 +31,25 @@ f32 gGameMode26LongestLength;
 u8 gGameMode26SplitScreenShot;      // set when the session is split screen (GameMode26_NoteSplitScreenShot)
 u8  gGameMode26IntroSaid;
 
-void GameMode26_Shutdown(void);
-void GameMode26_SetupNextGolfer(void);
-void GameMode26_EndGame(void);
-void GameMode26_UpdateFrame(void);
-void GameMode26_StartSwing(int nPlayer);
-u8   GameMode26_GoToPlayoff(u8 bCheck);
-s32  GameMode26_GetHonors(int nPlayer);
-u8   GameMode26_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameMode26_GameFinished(u8 bCheck);
-void GameMode26_BallOutOfBounds(int nPlayer);
-void GameMode26_EndGolferTurn(int nPlayer);
-s32  GameMode26_GetLieGroup(int nLie);
-void GameMode26_ScoreShot(PlayerNumber_t nPlayer);
-void GameMode26_HoleStart(void);
-void GameMode26_RestartHole(void);
-void GameMode26_ClearPlayerStats(void);
-void GameMode26_AfterClearStats(void);
-void GameMode26_PreSwing(void);
-u8   GameMode26_GetWinner(s32* pnWinner);
+static void GameMode26_Shutdown(void);
+static void GameMode26_SetupNextGolfer(void);
+static void GameMode26_EndGame(void);
+static void GameMode26_UpdateFrame(void);
+static void GameMode26_StartSwing(int nPlayer);
+static u8   GameMode26_GoToPlayoff(u8 bCheck);
+static s32  GameMode26_GetHonors(int nPlayer);
+static u8   GameMode26_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameMode26_GameFinished(u8 bCheck);
+static void GameMode26_BallOutOfBounds(int nPlayer);
+static void GameMode26_EndGolferTurn(int nPlayer);
+static s32  GameMode26_GetLieGroup(int nLie);
+static void GameMode26_ScoreShot(PlayerNumber_t nPlayer);
+static void GameMode26_HoleStart(void);
+static void GameMode26_RestartHole(void);
+static void GameMode26_ClearPlayerStats(void);
+static void GameMode26_AfterClearStats(void);
+static void GameMode26_PreSwing(void);
+static u8   GameMode26_GetWinner(s32* pnWinner);
 
 // Game mode 26's setup (GM_SetModeType): its callbacks; no gimmes, mulligans, stroke limit,
 // GameBreakers (bAllowGameBreakers), flight speed buttons or in-flight replays
@@ -114,7 +114,7 @@ void GameMode26_Init(void) {
 }
 
 // The mode's pfnShutdown: empty.
-void GameMode26_Shutdown(void) {
+static void GameMode26_Shutdown(void) {
 }
 
 // Starts a mode-26 event: from the menus (FE_MessageTable.c GM_vStartEventCheckDisc, as GameMode22_StartEvent
@@ -128,12 +128,12 @@ void GameMode26_StartEvent(void) {
 }
 
 // The mode's pfnSetupNextGolfer: empty (GameMode22's calls stroke play's).
-void GameMode26_SetupNextGolfer(void) {
+static void GameMode26_SetupNextGolfer(void) {
 }
 
 // The game is over (pfnEndGame): the EA SPORTS Bio counts a won game (EASBio_SetCurrentGameWon). No
 // money is paid.
-void GameMode26_EndGame(void) {
+static void GameMode26_EndGame(void) {
     EASBio_SetCurrentGameWon(1);
 }
 
@@ -143,7 +143,7 @@ void GameMode26_EndGame(void) {
 // player), and it stops once the length stops changing. Once somebody has won (gGameMode26Winner
 // not 5) the winner countdown runs down. On the first frame the mode's intro comment (line 0) is
 // said.
-void GameMode26_UpdateFrame(void) {
+static void GameMode26_UpdateFrame(void) {
     s32 i;
     s32 nLength;
 
@@ -174,24 +174,24 @@ void GameMode26_UpdateFrame(void) {
 }
 
 // As a swing begins (pfnPreShotInit): GameMode26_PreSwing (empty). nPlayer is not read.
-void GameMode26_StartSwing(int nPlayer) {
+static void GameMode26_StartSwing(int nPlayer) {
     GameMode26_PreSwing();
 }
 
 // The mode's pfnGoToPlayoff: never a playoff (0).
-u8 GameMode26_GoToPlayoff(u8 bCheck) {
+static u8 GameMode26_GoToPlayoff(u8 bCheck) {
     return 0;
 }
 
 // Who plays next (pfnGetHonors): always 5, nobody; the mode never hands the turn to a player.
 // nPlayer is not read.
-s32 GameMode26_GetHonors(int nPlayer) {
+static s32 GameMode26_GetHonors(int nPlayer) {
     return 5;
 }
 
 // The hole is over (pfnHoleFinished) once somebody has won (GameMode26_GameFinished) and the
 // 120-frame winner countdown (gGameMode26WinnerCountdown) has run out. nPlayer is not read.
-u8 GameMode26_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameMode26_HoleFinished(int nPlayer, u8 bCheck) {
     s32 bRet = 0;
 
     if (GameMode26_GameFinished(bCheck) && gGameMode26WinnerCountdown < 0) {
@@ -202,19 +202,19 @@ u8 GameMode26_HoleFinished(int nPlayer, u8 bCheck) {
 
 // The game is over (pfnGameFinished) once somebody has reached the target score
 // (GameMode26_GetWinner). bCheck is not read.
-u8 GameMode26_GameFinished(u8 bCheck) {
+static u8 GameMode26_GameFinished(u8 bCheck) {
     return GameMode26_GetWinner(NULL);
 }
 
 // The ball went out of bounds (pfnBallOOB): the drive is scored like any other
 // (GameMode26_ScoreShot).
-void GameMode26_BallOutOfBounds(int nPlayer) {
+static void GameMode26_BallOutOfBounds(int nPlayer) {
     GameMode26_ScoreShot(nPlayer);
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (his tee set)
 // for the next drive.
-void GameMode26_EndGolferTurn(int nPlayer) {
+static void GameMode26_EndGolferTurn(int nPlayer) {
     Physics_InitBall(&gPlayers[nPlayer].ball,
                 &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
 }
@@ -222,7 +222,7 @@ void GameMode26_EndGolferTurn(int nPlayer) {
 // The contest's scoring group of lie nLie, as GameMode22_GetLieGroup: 0 the tee; 1 the fairways and
 // the fringe (and any lie not listed: cart path, water, out of bounds); 2 the roughs, ice, snow and
 // misc; 3 the sands; 4 the green; 5 in the cup.
-s32 GameMode26_GetLieGroup(int nLie) {
+static s32 GameMode26_GetLieGroup(int nLie) {
     switch (nLie) {
     case 0:
         return 0;
@@ -268,7 +268,7 @@ s32 GameMode26_GetLieGroup(int nLie) {
 // message 0x4C when it beats the other player's. The first to gGameMode26TargetScore points wins
 // (gGameMode26Winner) with one of four winning lines; otherwise one line is said at random from
 // those the drive earned (a new longest drive, a long one, a bad one, taking the lead).
-void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
+static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
     s32 nKind;
     Player* pPlayer = &gPlayers[nPlayer];
     u8 bCounts = 0;
@@ -461,13 +461,13 @@ void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
 
 // The hole starts (pfnLoadHole): every player's contest values cleared
 // (GameMode26_ClearPlayerStats).
-void GameMode26_HoleStart(void) {
+static void GameMode26_HoleStart(void) {
     GameMode26_ClearPlayerStats();
 }
 
 // The hole restarts (pfnRestartHole): every player's contest values cleared, and no winner
 // (gGameMode26Winner 5).
-void GameMode26_RestartHole(void) {
+static void GameMode26_RestartHole(void) {
     GameMode26_ClearPlayerStats();
     gGameMode26Winner = 5;
 }
@@ -476,7 +476,7 @@ void GameMode26_RestartHole(void) {
 // average, total and the counts per kind (0xEA0..0xEDC; vBestDrivePos stays), each score sent to
 // the scoreboard (message 0x42); then GameMode26_AfterClearStats (empty). Unlike
 // GameMode22_ClearPlayerStats it leaves the current player (gCurrentPlayer) as it is.
-void GameMode26_ClearPlayerStats(void) {
+static void GameMode26_ClearPlayerStats(void) {
     s32 i;
 
     for (i = 0; i < 5; i++) {
@@ -498,11 +498,11 @@ void GameMode26_ClearPlayerStats(void) {
 }
 
 // Empty; GameMode26_ClearPlayerStats calls it last.
-void GameMode26_AfterClearStats(void) {
+static void GameMode26_AfterClearStats(void) {
 }
 
 // Empty; GameMode26_StartSwing calls it.
-void GameMode26_PreSwing(void) {
+static void GameMode26_PreSwing(void) {
 }
 
 // The score that wins (gGameMode26TargetScore, 10000 until set), from the menu (FE_MessageTable.c
@@ -513,7 +513,7 @@ void GameMode26_SetTargetScore(s32 nScore) {
 
 // Whether somebody has won (gGameMode26Winner not 5); the winner (5 none) into *pnWinner when
 // pnWinner is not NULL.
-u8 GameMode26_GetWinner(s32* pnWinner) {
+static u8 GameMode26_GetWinner(s32* pnWinner) {
     if (pnWinner != NULL) {
         *pnWinner = gGameMode26Winner;
     }

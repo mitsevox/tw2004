@@ -27,13 +27,13 @@ GolferRecord gGolferTable[34];
 GolferRecord gCurGolferRecord;
 Player       gPlayers[5];
 
-void Golfer_OnStatsLoaded(TStreamData* pObject);
-void Golfer_TableByteSwap(void);
-int  Golfer_TierBonus(int nTier);
+static void Golfer_OnStatsLoaded(TStreamData* pObject);
+static void Golfer_TableByteSwap(void);
+static int  Golfer_TierBonus(int nTier);
 
 // ---- the golfer table's arrival ---------------------------------------------------------------
 
-void Golfer_TableSetup(void);
+static void Golfer_TableSetup(void);
 
 // ---- setting up the players ---------------------------------------------------------------------
 
@@ -169,7 +169,7 @@ void Golfer_UnregisterStatsHandler(void) {
 }
 
 // The 'stat' handler: copy the file over the table, fix its endianness, set it up.
-void Golfer_OnStatsLoaded(TStreamData* pObject) {
+static void Golfer_OnStatsLoaded(TStreamData* pObject) {
     Mem_cpy(gGolferTable, pObject->pData, pObject->uSize);
     Golfer_TableByteSwap();
     Circular_MemFreeFunc(pObject);
@@ -178,7 +178,7 @@ void Golfer_OnStatsLoaded(TStreamData* pObject) {
 
 // The table after the 'stat' file arrives: the created golfer being edited goes into slot 30
 // when it has one, and the debug "105%" flag (session bit 0x4000) maxes everyone out.
-void Golfer_TableSetup(void) {
+static void Golfer_TableSetup(void) {
     int i, k;
     gNumPlayersSetUp = 0;
     if ((s8)gCurGolferRecord.bAvailable != 0) {
@@ -460,7 +460,7 @@ int Bag_CountClubs(int nPlayer) {
 }
 
 // An attribute's tier -> bonus points: tiers 1..4 give 1..4, anything else 0.
-int Golfer_TierBonus(int nTier) {
+static int Golfer_TierBonus(int nTier) {
     int nBonus = 0;
     switch (nTier) {
     case 1: nBonus = 1; break;
@@ -482,7 +482,7 @@ int Golfer_FindById(int nId) {
 
 // The 0xA8 bytes at +0x98 of every record are 21 eight-byte values stored little-endian:
 // swap them in place.
-void Golfer_TableByteSwap(void) {
+static void Golfer_TableByteSwap(void) {
     u8* pSrc;
     int i;
     for (i = 0; i < NUM_GOLFERS; i++) {
@@ -492,7 +492,7 @@ void Golfer_TableByteSwap(void) {
 }
 
 // The 'rcrd' handler: the courses' records into the session.
-void Session_OnRecordsLoaded(TStreamData* pObject) {
+static void Session_OnRecordsLoaded(TStreamData* pObject) {
     Mem_cpy(gSession.aCourseRecord, pObject->pData, pObject->uSize);
     Circular_MemFreeFunc(pObject);
 }

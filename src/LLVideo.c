@@ -18,15 +18,15 @@ VideoSlots* gpVideoSlots = &gVideoSlots;    // every slot access goes through it
 u8 gbVideoFrameWasOpen;         // a frame was started and not ended when the last movie began
                                 // (LLVideo_PlayFile ends it first); nothing else reads it
 
-u8   LLVideo_UpdateStream(Video* pVideo, int* pnQueued);
-void LLVideo_PreloadQueue(Video* pVideo);
-void LLVideo_ChunkAddBufferRef(VideoChunk* pChunk);
-void LLVideo_ChunkReleaseBuffer(VideoChunk* pChunk);
-void LLVideo_QueueReset(VideoQueue* pQueue);
-int  LLVideo_QueueAdd(VideoQueue* pQueue, VideoChunk* pChunk);
-VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue);
-int  LLVideo_QueueGetCount(VideoQueue* pQueue);
-u8   LLVideo_QueueIsEmpty(VideoQueue* pQueue);
+static u8   LLVideo_UpdateStream(Video* pVideo, int* pnQueued);
+static void LLVideo_PreloadQueue(Video* pVideo);
+static void LLVideo_ChunkAddBufferRef(VideoChunk* pChunk);
+static void LLVideo_ChunkReleaseBuffer(VideoChunk* pChunk);
+static void LLVideo_QueueReset(VideoQueue* pQueue);
+static int  LLVideo_QueueAdd(VideoQueue* pQueue, VideoChunk* pChunk);
+static VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue);
+static int  LLVideo_QueueGetCount(VideoQueue* pQueue);
+static u8   LLVideo_QueueIsEmpty(VideoQueue* pQueue);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80283A50), before the 0.0f, 0.1f and 0.5f LLVideo_DarkenScreen uses first; its body is unknown.
@@ -38,7 +38,7 @@ static f32 LLVideo_StrippedFn(f32 x) {
 // LLVideo_HandleChunk); pnQueued, if given, gets how many chunks are now queued. Returns 0 once the
 // stream has nothing left to do: no stream open, or the file read to its end and no buffer still in
 // use (queued chunks hold theirs).
-u8 LLVideo_UpdateStream(Video* pVideo, int* pnQueued) {
+static u8 LLVideo_UpdateStream(Video* pVideo, int* pnQueued) {
     u8 bRet = Stream_Progress();
     if (pnQueued != NULL) {
         *pnQueued = LLVideo_QueueGetCount(&pVideo->queue);
@@ -48,7 +48,7 @@ u8 LLVideo_UpdateStream(Video* pVideo, int* pnQueued) {
 
 // Runs the stream loader until 16 chunks are queued, before the movie starts (LLVideo_Start). The
 // loader's end is not checked: a movie of fewer than 16 chunks would never get past it.
-void LLVideo_PreloadQueue(Video* pVideo) {
+static void LLVideo_PreloadQueue(Video* pVideo) {
     int nQueued;
     do {
         LLVideo_UpdateStream(pVideo, &nQueued);
@@ -56,17 +56,17 @@ void LLVideo_PreloadQueue(Video* pVideo) {
 }
 
 // A queued chunk holds on to its stream buffer.
-void LLVideo_ChunkAddBufferRef(VideoChunk* pChunk) {
+static void LLVideo_ChunkAddBufferRef(VideoChunk* pChunk) {
     UStream_AddBufferRef(&pChunk->pBuffer);
 }
 
 // A chunk is done with: let go of its stream buffer.
-void LLVideo_ChunkReleaseBuffer(VideoChunk* pChunk) {
+static void LLVideo_ChunkReleaseBuffer(VideoChunk* pChunk) {
     UStream_ReleaseBufferRef(&pChunk->pBuffer);
 }
 
 // Empties the queue.
-void LLVideo_QueueReset(VideoQueue* pQueue) {
+static void LLVideo_QueueReset(VideoQueue* pQueue) {
     s32 i;
     pQueue->nHead = 0;
     pQueue->nTail = 0;
@@ -79,7 +79,7 @@ void LLVideo_QueueReset(VideoQueue* pQueue) {
 // Queues a chunk at the head of the ring (its stream buffer stays in use meanwhile,
 // LLVideo_ChunkAddBufferRef); returns the slot it went in. A full queue (1024 chunks) is not
 // tested: the oldest chunk would be overwritten.
-int LLVideo_QueueAdd(VideoQueue* pQueue, VideoChunk* pChunk) {
+static int LLVideo_QueueAdd(VideoQueue* pQueue, VideoChunk* pChunk) {
     int nSlot = pQueue->nHead;
     pQueue->nHead++;
     if (pQueue->nHead == VIDEO_QUEUE_SIZE) {
@@ -92,7 +92,7 @@ int LLVideo_QueueAdd(VideoQueue* pQueue, VideoChunk* pChunk) {
 }
 
 // Takes the oldest chunk off the queue (NULL when it is empty).
-VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue) {
+static VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue) {
     VideoChunk* pChunk;
     if (pQueue->nCount == 0) return NULL;
     pChunk = pQueue->apChunk[pQueue->nTail];
@@ -108,7 +108,7 @@ VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue) {
 // the movie's next MAD file off the queue (a chunk and the nMore chunks after it) and returns it
 // copied into one new buffer, which MAD_GetNextFrame frees. When the queue runs dry first, the
 // chunks taken so far are given back (the file is lost), bStarved is set and NULL is returned.
-PictFile* LLVideo_ReadNextFile(void* pArg) {
+static PictFile* LLVideo_ReadNextFile(void* pArg) {
     Video* pVideo = pArg;
     VideoChunk* apChunk[32];
     u8* pData;
@@ -146,29 +146,29 @@ PictFile* LLVideo_ReadNextFile(void* pArg) {
     return (PictFile*)pData;
 }
 
-Video* LLVideo_Create(void);
-void   LLVideo_SetFrameRate(Video* pVideo, int nRate);
-void   LLVideo_Destroy(Video* pVideo);
-Video* LLVideo_SetSlot(int nSlot, Video* pVideo);
-void   LLVideo_Stop(Video* pVideo);
-void   LLVideo_Start(Video* pVideo);
-void   LLVideo_SetLastFrameTime(Video* pVideo);
-void   LLVideo_UpdateAll(void);
-u8     LLVideo_IsFrameDue(Video* pVideo);
+static Video* LLVideo_Create(void);
+static void   LLVideo_SetFrameRate(Video* pVideo, int nRate);
+static void   LLVideo_Destroy(Video* pVideo);
+static Video* LLVideo_SetSlot(int nSlot, Video* pVideo);
+static void   LLVideo_Stop(Video* pVideo);
+static void   LLVideo_Start(Video* pVideo);
+static void   LLVideo_SetLastFrameTime(Video* pVideo);
+static void   LLVideo_UpdateAll(void);
+static u8     LLVideo_IsFrameDue(Video* pVideo);
 
-void LLVideo_BeginPlayback(void);
-void LLVideo_EndPlayback(void);
-void LLVideo_SetupRender(void);
-void LLVideo_RestoreRender(void);
-int  LLVideo_GetFrame(Video* pVideo);
-u8   LLVideo_HasEnded(Video* pVideo);
+static void LLVideo_BeginPlayback(void);
+static void LLVideo_EndPlayback(void);
+static void LLVideo_SetupRender(void);
+static void LLVideo_RestoreRender(void);
+static int  LLVideo_GetFrame(Video* pVideo);
+static u8   LLVideo_HasEnded(Video* pVideo);
 
 // Draws a full-screen black quad (alpha 0.5) over the screen for one frame, two when nFlags bit 0
 // is set. With bit 1 it first fades to black over 30 frames (alpha 0.1 each, 0.5 for the last two),
 // then runs again with bit 0 alone. Bit 0 also picks which of LLDisp_Gc.c's two frame hooks runs
 // (Displ_WaitFrameEmpty or Displ_EndFrameEmpty, both empty). Used before a movie
 // (LLVideo_PlayFile) and after it (LLVideo_RunPlayback, 6: the fade, then one frame).
-void LLVideo_DarkenScreen(int nFlags) {
+static void LLVideo_DarkenScreen(int nFlags) {
     f32 xy[8];
     f32 colour[4];
     int bFade;
@@ -239,7 +239,7 @@ void LLVideo_InitModule(void) {
 // Makes a movie: the Video (0x10B0 bytes) with its picture and MAD decoder (Pict_OpenMovie, reading
 // through LLVideo_ReadNextFile), in no slot, not running, at 33 frames a second. LLVideo_Destroy
 // frees it.
-Video* LLVideo_Create(void) {
+static Video* LLVideo_Create(void) {
     Video* pVideo = Circular_MemAllocFunc(sizeof(Video), MEMTYPE_LOW, 0x40, "LLVideo.c", 0x5C1);
     Pict_OpenMovie(&pVideo->pict, &pVideo->stream, LLVideo_ReadNextFile, pVideo);
     pVideo->nSlot = -1;
@@ -251,13 +251,13 @@ Video* LLVideo_Create(void) {
 
 // Sets the movie to nRate frames a second (fFrameTime = 1 / nRate seconds, LLVideo_IsFrameDue's
 // step).
-void LLVideo_SetFrameRate(Video* pVideo, int nRate) {
+static void LLVideo_SetFrameRate(Video* pVideo, int nRate) {
     pVideo->fFrameTime = 1.0f / nRate;
 }
 
 // Frees a movie LLVideo_Create made: takes it out of its slot, closes its picture and decoder
 // (Pict_CloseMovie) and frees it.
-void LLVideo_Destroy(Video* pVideo) {
+static void LLVideo_Destroy(Video* pVideo) {
     if (pVideo->nSlot != -1) {
         LLVideo_SetSlot(pVideo->nSlot, NULL);
     }
@@ -267,7 +267,7 @@ void LLVideo_Destroy(Video* pVideo) {
 
 // Puts pVideo (or NULL) in slot nSlot (0..7) and returns the movie that was there, which no longer
 // has a slot (nSlot -1). UStream.c's MPG2 chunks find their movie by slot (LLVideo_HandleChunk).
-Video* LLVideo_SetSlot(int nSlot, Video* pVideo) {
+static Video* LLVideo_SetSlot(int nSlot, Video* pVideo) {
     Video* pOld = gpVideoSlots->apVideo[nSlot];
     if (pOld != NULL) {
         pOld->nSlot = -1;
@@ -290,7 +290,7 @@ void LLVideo_HandleChunk(VideoChunk* pChunk) {
 
 // Stops a running movie: ends its sound (Aud_ExitMovie), stops queueing its chunks and gives back
 // every chunk it still holds. Nothing when it is not running.
-void LLVideo_Stop(Video* pVideo) {
+static void LLVideo_Stop(Video* pVideo) {
     if (pVideo->bRunning) {
         Aud_ExitMovie();
         pVideo->bRunning = 0;
@@ -308,7 +308,7 @@ void LLVideo_Stop(Video* pVideo) {
 // (Gaud_GetStreamingStatus), sets the movie's sound up (Aud_InitMovie), empties the queue, marks
 // the movie running with no frame yet, then reads ahead until 16 chunks are queued
 // (LLVideo_PreloadQueue).
-void LLVideo_Start(Video* pVideo) {
+static void LLVideo_Start(Video* pVideo) {
     do {
         Gaud_Cycle();
     } while (Gaud_GetStreamingStatus());
@@ -327,7 +327,7 @@ void LLVideo_Start(Video* pVideo) {
 
 // Stamps now (the real-time counter) as the movie's last frame time; LLVideo_IsFrameDue measures
 // from it.
-void LLVideo_SetLastFrameTime(Video* pVideo) {
+static void LLVideo_SetLastFrameTime(Video* pVideo) {
     pVideo->tLast = TI_sReadCounter(TI_COUNTER_REALTIME);
 }
 
@@ -338,7 +338,7 @@ void LLVideo_SetLastFrameTime(Video* pVideo) {
 // end test beside it (Pict_IsMovieAtEnd) always answers 0 (rcmp_mad_codec.c's MAD_ReadNextFile
 // never sets the end count), so a movie ends only when it is starved: normally once the stream has
 // delivered the whole file, but also mid-movie if the disc falls behind the decoder.
-void LLVideo_UpdateAll(void) {
+static void LLVideo_UpdateAll(void) {
     Video* pVideo;
     s32 i;
     Aud_CycleMovie();
@@ -364,7 +364,7 @@ void LLVideo_UpdateAll(void) {
 }
 
 // 1 once the movie's frame time (fFrameTime seconds) has passed since its last frame (tLast).
-u8 LLVideo_IsFrameDue(Video* pVideo) {
+static u8 LLVideo_IsFrameDue(Video* pVideo) {
     if (TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), pVideo->tLast)
         < pVideo->fFrameTime) {
         return 0;
@@ -373,12 +373,12 @@ u8 LLVideo_IsFrameDue(Video* pVideo) {
 }
 
 // LLVideo_RunPlayback's first call: calls LLDisp_Gc.c's Displ_WaitFrameEmpty, which is empty.
-void LLVideo_BeginPlayback(void) {
+static void LLVideo_BeginPlayback(void) {
     Displ_WaitFrameEmpty();
 }
 
 // LLVideo_RunPlayback's last call: calls LLDisp_Gc.c's Displ_WaitFrameEmpty, which is empty.
-void LLVideo_EndPlayback(void) {
+static void LLVideo_EndPlayback(void) {
     Displ_WaitFrameEmpty();
 }
 
@@ -386,7 +386,7 @@ void LLVideo_EndPlayback(void) {
 // no depth writes or test and no alpha test, the scissor and view over the whole screen, no colour.
 // Saves the font add mode (gVideoSlots.nSavedAddMode) and sets add mode 1, fn_80012B2C(1, 1) and text
 // colour 10 on the current font packet. LLVideo_RestoreRender puts it back.
-void LLVideo_SetupRender(void) {
+static void LLVideo_SetupRender(void) {
     DL_vWaitForEndOfDrawing();
     RenderState_SetRenderSurface(0, 512, 448, 0, 8, 1);
     RenderState_SetDrawFlags(0x10);
@@ -406,7 +406,7 @@ void LLVideo_SetupRender(void) {
 // Puts the renderer back after a movie (undoes LLVideo_SetupRender): the saved font add mode, depth
 // writes on, depth compare GX_LEQUAL, the whole-screen view, drawn through one frame (Displ_FrameStart
 // to Displ_FrameEnd).
-void LLVideo_RestoreRender(void) {
+static void LLVideo_RestoreRender(void) {
     DL_vWaitForEndOfDrawing();
     Displ_FrameStart();
     fn_80012B2C(1.0f, 1.0f);
@@ -428,7 +428,7 @@ void LLVideo_RestoreRender(void) {
 // movie's end stops the stream and the movie, and the loop ends once the stream loader has nothing
 // left (LLVideo_UpdateStream). Then fades to black (LLVideo_DarkenScreen(6)) and puts the renderer
 // back.
-void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg) {
+static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg) {
     f32 xy[8];
     f32 uv[8];
     u64 tFrame;
@@ -515,22 +515,22 @@ void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg),
 }
 
 // How many chunks are queued.
-int LLVideo_QueueGetCount(VideoQueue* pQueue) {
+static int LLVideo_QueueGetCount(VideoQueue* pQueue) {
     return pQueue->nCount;
 }
 
 // The queue is empty.
-u8 LLVideo_QueueIsEmpty(VideoQueue* pQueue) {
+static u8 LLVideo_QueueIsEmpty(VideoQueue* pQueue) {
     return pQueue->nCount == 0;
 }
 
 // The number of the last frame decoded (0 for the first; -1 before it).
-int LLVideo_GetFrame(Video* pVideo) {
+static int LLVideo_GetFrame(Video* pVideo) {
     return pVideo->nFrame;
 }
 
 // The movie has ended: LLVideo_UpdateAll found it starved and stopped it (bEnded).
-u8 LLVideo_HasEnded(Video* pVideo) {
+static u8 LLVideo_HasEnded(Video* pVideo) {
     return pVideo->bEnded;
 }
 

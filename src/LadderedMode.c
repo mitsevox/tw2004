@@ -47,12 +47,12 @@ s32 gLadderCurrentEvent;                // the current event, 0..24
 u8  gLadderEventRunning;                // a ladder event is being played
 s32 gLadderSavedWind;                   // the wind option, saved while an event is played
 
-void GameMode4_Shutdown(void);
-int  GameMode4_GetEventKind(int nEvent);
-void GameMode4_LoadTCMFromStream(TStreamData* pObject);
-void GameMode4_LoadTCMSFromStream(TStreamData* pObject);
-void GameMode4_EndGame(void);
-void GameMode4_QueueRegionFinalMessage(void);
+static void GameMode4_Shutdown(void);
+static int  GameMode4_GetEventKind(int nEvent);
+static void GameMode4_LoadTCMFromStream(TStreamData* pObject);
+static void GameMode4_LoadTCMSFromStream(TStreamData* pObject);
+static void GameMode4_EndGame(void);
+static void GameMode4_QueueRegionFinalMessage(void);
 
 // Mode 4's setup (GM_SetModeType): GameModeMatch's match-play callbacks with this file's own
 // shutdown and end of game; no mulligans, no split screen. Unlike GameModeMatch_Init it leaves
@@ -108,14 +108,14 @@ int GameMode4_GetCurrentEventHoles(void) {
 
 // The current event's kind (GameMode4_GetEventKind: 0 not played here, 1 challenge, 2 region or
 // World final, 3 match).
-int GameMode4_GetCurrentEventKind(void) {
+static int GameMode4_GetCurrentEventKind(void) {
     return GameMode4_GetEventKind(GameMode4_GetCurrentEvent());
 }
 
 // The kind of event nEvent, tested in this order: 0 when its bNotPlayedHere is set (not played
 // here), 1 a Play Now challenge (nChallenge set), 2 a region final (events 3, 7, 11, 15, 19 and 23)
 // or the World final (24), 3 any other match.
-int GameMode4_GetEventKind(int nEvent) {
+static int GameMode4_GetEventKind(int nEvent) {
     if (gLadderEvents[nEvent].bNotPlayedHere != 0) {
         return 0;
     }
@@ -185,13 +185,13 @@ void GameMode4_UnregisterStreamClients(void) {
 }
 
 // The 'TCM ' chunk: the 25 events, copied over gLadderEvents.
-void GameMode4_LoadTCMFromStream(TStreamData* pObject) {
+static void GameMode4_LoadTCMFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gLadderEvents), gLadderEvents);
 }
 
 // The 'TCMS' chunk: the events' names, copied into a new 16-byte-aligned block (Mem_AllocFunc) that
 // gLadderNames keeps with its size. A NULL object is ignored.
-void GameMode4_LoadTCMSFromStream(TStreamData* pObject) {
+static void GameMode4_LoadTCMSFromStream(TStreamData* pObject) {
     if (pObject) {
         gLadderNames.uSize = pObject->uSize;
         gLadderNames.pText = Mem_AllocFunc(gLadderNames.uSize, 0x10, 1);
@@ -203,7 +203,7 @@ void GameMode4_LoadTCMSFromStream(TStreamData* pObject) {
 // which it calls first (gLadderChallengeShutdown). Then nMaxGolfers and nMinGolfers go back to 1,
 // the weather and wind options saved by GameMode4_StartEvent are restored, and no ladder event is
 // running any more.
-void GameMode4_Shutdown(void) {
+static void GameMode4_Shutdown(void) {
     if (gLadderChallengeShutdown) {
         gLadderChallengeShutdown();
     }
@@ -271,7 +271,7 @@ u8 GameMode4_IsEventRunning(void) {
 // much a hole of the margin, at most 5 holes; 0 with mulligans) is paid and booked in
 // money.worldTourPurseMoneyThisCourse and money.marginBonusMoneyThisCourse, and GameMode4_WinEvent
 // scores the event. A loss changes nothing.
-void GameMode4_EndGame(void) {
+static void GameMode4_EndGame(void) {
     int nMargin;
     int nMoney;
     int nProfile;
@@ -318,7 +318,7 @@ void GameMode4_WinSkinsEvent(void) {
 // Queues the ladder message for a won region final (display queue 11, shown by
 // GUI_ShowLadderMessage): kind 4 for event 3, 7 for event 7, 3 for event 11, 8 for event 15, 5 for
 // event 19 and 13 for event 23. Any other event queues nothing.
-void GameMode4_QueueRegionFinalMessage(void) {
+static void GameMode4_QueueRegionFinalMessage(void) {
     switch (GameMode4_GetCurrentEvent()) {
     case 11:
         GUI_QueueMessage(11, 3, 0, 0);

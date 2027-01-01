@@ -7,25 +7,25 @@
 #include "game.h"
 #include "game/save.h"
 
-u8 CTIP_CheckGeneralWindTrigger(int nPlayer);
-u8 CTIP_CheckIntoWindTrigger(int nPlayer);
-u8 CTIP_CheckWithWindTrigger(int nPlayer);
-u8 CTIP_CheckPenaltyLieTrigger(int nPlayer);
-u8 CTIP_CheckRoughLieTrigger(int nPlayer);
-u8 CTIP_CheckSandLieTrigger(int nPlayer);
-u8 CTIP_CheckDownhillLieTrigger(int nPlayer);
-u8 CTIP_CheckUphillLieTrigger(int nPlayer);
-u8 CTIP_CheckWeatherTrigger(void);
-u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer);
-u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer);
-u8 CTIP_SpinnaShotTrigger(int nPlayer);
-u8 CTIP_TeeSpinnaShotTrigger(int nPlayer);
-u8 CTIP_CheckDisabledTrigger(void);
-u8 CTIP_FlopShotTrigger(int nPlayer);
+static u8 CTIP_CheckGeneralWindTrigger(int nPlayer);
+static u8 CTIP_CheckIntoWindTrigger(int nPlayer);
+static u8 CTIP_CheckWithWindTrigger(int nPlayer);
+static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer);
+static u8 CTIP_CheckRoughLieTrigger(int nPlayer);
+static u8 CTIP_CheckSandLieTrigger(int nPlayer);
+static u8 CTIP_CheckDownhillLieTrigger(int nPlayer);
+static u8 CTIP_CheckUphillLieTrigger(int nPlayer);
+static u8 CTIP_CheckWeatherTrigger(void);
+static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer);
+static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer);
+static u8 CTIP_SpinnaShotTrigger(int nPlayer);
+static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer);
+static u8 CTIP_CheckDisabledTrigger(void);
+static u8 CTIP_FlopShotTrigger(int nPlayer);
 
 // The general wind tip's test (tip 0, two short versions): true for any shot but a putt when the
 // wind's speed (Wind_GetPhysicsWindVelocity) is over 6.
-u8 CTIP_CheckGeneralWindTrigger(int nPlayer) {
+static u8 CTIP_CheckGeneralWindTrigger(int nPlayer) {
     if (gPlayers[nPlayer].nShotKind == 0) return 0;
     return Wind_GetPhysicsWindVelocity(NULL) > 6.0f;
 }
@@ -33,7 +33,7 @@ u8 CTIP_CheckGeneralWindTrigger(int nPlayer) {
 // The into-the-wind tip's test (tip 2, four short versions): a shot other than a putt, in a wind
 // over 6 whose vector (Wind_GetPhysicsWindVelocity) lies 135 to 225 degrees off the aim (the angle
 // measured like the aim's, from +z).
-u8 CTIP_CheckIntoWindTrigger(int nPlayer) {
+static u8 CTIP_CheckIntoWindTrigger(int nPlayer) {
     f32 fAim;
     f32 fAngle;
     f32 vWind[4];
@@ -59,7 +59,7 @@ u8 CTIP_CheckIntoWindTrigger(int nPlayer) {
 
 // The downwind tip's test (tip 6, two short versions): as CTIP_CheckIntoWindTrigger, with the
 // wind's vector 0 to 45 degrees off the aim.
-u8 CTIP_CheckWithWindTrigger(int nPlayer) {
+static u8 CTIP_CheckWithWindTrigger(int nPlayer) {
     f32 fAim;
     f32 fAngle;
     f32 vWind[4];
@@ -88,7 +88,7 @@ u8 CTIP_CheckWithWindTrigger(int nPlayer) {
 // power. The share the surface under the ball keeps (TGD_MaterialInfo.impactV, plus the ball's
 // fLieModifier times the golfer's recovery / 100), in percent, plus the lie's random spread
 // (TGD_MaterialInfo.impactV_Modifier times 100 less the recovery) is under 75.
-u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
+static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
     f32 fQuality;
     f32 fSpread;
 
@@ -103,7 +103,7 @@ u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
 
 // The rough lie tip's test (tip 11, two short versions): the ball lies in the rough (lie 3, 4 or 5:
 // LIE_ROUGH_HIGH_e to LIE_THICK_ROUGH_e).
-u8 CTIP_CheckRoughLieTrigger(int nPlayer) {
+static u8 CTIP_CheckRoughLieTrigger(int nPlayer) {
     if (gPlayers[nPlayer].ball.nLie == 3 || gPlayers[nPlayer].ball.nLie == 4 ||
         gPlayers[nPlayer].ball.nLie == 5) {
         return 1;
@@ -113,7 +113,7 @@ u8 CTIP_CheckRoughLieTrigger(int nPlayer) {
 
 // The sand lie tip's test (tip 13, two short versions): the ball lies in sand (lie 6, 7 or 8:
 // LIE_SAND_HIGH_e to LIE_SAND_DEEP_e).
-u8 CTIP_CheckSandLieTrigger(int nPlayer) {
+static u8 CTIP_CheckSandLieTrigger(int nPlayer) {
     if (gPlayers[nPlayer].ball.nLie == 6 || gPlayers[nPlayer].ball.nLie == 7 ||
         gPlayers[nPlayer].ball.nLie == 8) {
         return 1;
@@ -123,26 +123,26 @@ u8 CTIP_CheckSandLieTrigger(int nPlayer) {
 
 // The downhill tip's test (tip 15, two short versions): the target is more than 17 feet below the
 // ball (world units are yards).
-u8 CTIP_CheckDownhillLieTrigger(int nPlayer) {
+static u8 CTIP_CheckDownhillLieTrigger(int nPlayer) {
     return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) < -17.0f;
 }
 
 // The uphill tip's test (tip 17, two short versions): the target is more than 17 feet above the
 // ball.
-u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
+static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
     return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) > 17.0f;
 }
 
 // The weather tip's test (tip 19, three short versions): the hole's weather has flag 0x2
 // (lbl_802811F0; fn_8006F650 rolls it per course, and fn_8006FB10 then starts particle effects 0 to
 // 2 at a strength and sets the turf speed). Takes no player, though CTIP_ShowCaddieTip passes one.
-u8 CTIP_CheckWeatherTrigger(void) {
+static u8 CTIP_CheckWeatherTrigger(void) {
     return Weather_IsRaining() != 0;
 }
 
 // The long tee shot tip's test (tip 22, three short versions): the player's first shot on a par 5
 // of 500 yards or more (the hole's length from the player's tees).
-u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
+static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
     s32 nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
     int nPar = GM_GetCurrentHolePar();
     s32 nHoleYardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
@@ -154,7 +154,7 @@ u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
 
 // The medium tee shot tip's test (tip 25, one short version): the player's first shot on a par 4 of
 // 325 yards or less.
-u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
+static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
     s32 nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
     int nPar = GM_GetCurrentHolePar();
     s32 nHoleYardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
@@ -166,14 +166,14 @@ u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
 
 // The spin shot tip's test (tip 26, two short versions): the club can hit the ball farther
 // (AI_MaxDistance for the shot and club) than the ball lies from the pin.
-u8 CTIP_SpinnaShotTrigger(int nPlayer) {
+static u8 CTIP_SpinnaShotTrigger(int nPlayer) {
     f32 fClubDistance = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
     return fClubDistance > GameAnalysis_GetCurrentDistanceToPin(nPlayer);
 }
 
 // The tee spin shot tip's test (tip 28, one short version): the player's first shot on a par 4 of
 // 425 yards or more.
-u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
+static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
     s32 nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
     int nPar = GM_GetCurrentHolePar();
     s32 nHoleYardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
@@ -185,13 +185,13 @@ u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
 
 // Tip 29's test: always false, so tip 29 is never shown. Takes no player, though
 // CTIP_ShowCaddieTip passes one.
-u8 CTIP_CheckDisabledTrigger(void) {
+static u8 CTIP_CheckDisabledTrigger(void) {
     return 0;
 }
 
 // The flop shot tip's test (tip 30, two short versions): the target is 25 to 33 yards away
 // (fDistance) and no more than 3 feet above or below the ball.
-u8 CTIP_FlopShotTrigger(int nPlayer) {
+static u8 CTIP_FlopShotTrigger(int nPlayer) {
     f32 fTargetHeight = 3.0f * (gPlayers[nPlayer].vTarget[1] - gPlayers[nPlayer].vBall[1]);
     if (gPlayers[nPlayer].fDistance >= 25.0f && gPlayers[nPlayer].fDistance <= 33.0f &&
         fTargetHeight >= -3.0f && fTargetHeight <= 3.0f) {

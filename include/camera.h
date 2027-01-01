@@ -1368,7 +1368,6 @@ u8     GolfCamera_IsFreezeTimeActive(void);
 void   GolfCamera_DisableMatrixCam(void);
 void   GolfCamera_DisableSuperZoomCam(void);
 void   GolfCamera_DisableSlowMoSingCam(void);
-void   GolfCamera_DisableHeartBeatCam(void);
 u8     GolfCamera_IsThereACameraGoingToBeTimeTriggered(View* pView, int nPlayer);
 u8     GolfCamera_IsPreShotCamReadyForFade(View* pView, int nPlayer, f32 fLeft);
 void   GolfCamera_ForcePreShotEnding(View* pView);

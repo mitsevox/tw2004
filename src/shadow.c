@@ -7,13 +7,13 @@
 #include "unsorted/cull.h"
 #include "charstate.h"
 
-void fn_800B2360(u8 nIntensity);
-void fn_800B24D0(int nWidth, int nHeight);
-void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ);
-void fn_800B2470(void);
-void fn_800B281C(void);
-void fn_800B3460(f32* pA, f32* pB, f32* pOut);
-void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]);
+static void fn_800B2360(u8 nIntensity);
+static void fn_800B24D0(int nWidth, int nHeight);
+static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ);
+static void fn_800B2470(void);
+static void fn_800B281C(void);
+static void fn_800B3460(f32* pA, f32* pB, f32* pOut);
+static void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]);
 
 Shadow gShadow;
 
@@ -30,18 +30,18 @@ s32 gShadowMostVerts;
 s32 gShadowMostStrips;
 
 // Where the frame buffer is copied to: the screen copy's buffer.
-void fn_800B2314(void) {
+static void fn_800B2314(void) {
     Shadow* p = gpShadow;
 
     GXGetTexBufferSize(256, 256, 9, 0, 0);
     p->pImage = fn_8002A624();
 }
 
-void fn_800B235C(void) {
+static void fn_800B235C(void) {
 }
 
 // The palette: entry 0 clear, every other entry nIntensity.
-void fn_800B2360(u8 nIntensity) {
+static void fn_800B2360(u8 nIntensity) {
     Shadow* p = gpShadow;
     u32 uValue = nIntensity;   // fake match: a wider copy gives the original's clrlwi on entry
     int i;
@@ -61,7 +61,7 @@ void fn_800B2360(u8 nIntensity) {
     }
 }
 
-void fn_800B2438(u8 bHigh) {
+static void fn_800B2438(u8 bHigh) {
     int nIntensity = 0x20;
 
     if (bHigh) {
@@ -70,11 +70,11 @@ void fn_800B2438(u8 bHigh) {
     fn_800B2360(nIntensity);
 }
 
-void fn_800B246C(void) {
+static void fn_800B246C(void) {
 }
 
 // Copy what was drawn into the shadow's texture.
-void fn_800B2470(void) {
+static void fn_800B2470(void) {
     Shadow* p = gpShadow;
 
     GXSetTexCopySrc(0, 0, 256, 256);
@@ -83,7 +83,7 @@ void fn_800B2470(void) {
     GXPixModeSync();
 }
 
-void fn_800B24D0(int nWidth, int nHeight) {
+static void fn_800B24D0(int nWidth, int nHeight) {
     Shadow* p = gpShadow;
 
     p->nWidth = nWidth;
@@ -178,7 +178,7 @@ void fn_800B2734(void) {
 }
 
 // Clear the texture's area to black with a full-screen quad.
-void fn_800B281C(void) {
+static void fn_800B281C(void) {
     f32 aXY[8];
     f32 aColour[4];
 
@@ -364,7 +364,7 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
 // The flat shadow: the square pQuad (four corners around pCentre, 2*fHalfX by 2*fHalfZ) as one
 // strip, lifted by gShadowFlatLift and mapped onto the whole shadow texture. pCentre is moved to the
 // square's far corner.
-void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
+static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     u16           aIndex[4] = {0, 1, 2, 3};
     u32           aColour[4];
     DynRenderFill desc;
@@ -567,7 +567,7 @@ void VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeight
 }
 
 // Four floats: pOut gets pA plus pB.
-asm void fn_800B3460(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void fn_800B3460(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -582,7 +582,7 @@ asm void fn_800B3460(register f32* pA, register f32* pB, register f32* pOut) {
 
 // Give a lens its world-to-camera matrix pMtx (mWorldToView) and the inverse (mViewToWorld); NULL
 // resets both to the identity.
-void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]) {
+static void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]) {
     if (pMtx == NULL) {
         LLMath_IdentifyMat(pLens->mViewToWorld);
         LLMath_IdentifyMat(pLens->mWorldToView);

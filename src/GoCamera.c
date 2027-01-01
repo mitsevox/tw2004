@@ -5,11 +5,11 @@
 #include "camera.h"
 #include "terrain.h"
 
-void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]);
-void CA_vSetCameraNearFarZ(CamLens* pLens, f32 fA8, f32 fAC);
-void CA_vSetCameraNearZ(CamLens* pLens, f32 fA8);
-void Camera_Subtract3(f32* pA, f32* pB, f32* pOut);
-void Camera_Invert3(f32* pA, f32* pOut);
+static void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]);
+static void CA_vSetCameraNearFarZ(CamLens* pLens, f32 fA8, f32 fAC);
+static void CA_vSetCameraNearZ(CamLens* pLens, f32 fA8);
+static void Camera_Subtract3(f32* pA, f32* pB, f32* pOut);
+static void Camera_Invert3(f32* pA, f32* pOut);
 
 // Called once as the game starts and once when its outer loop ends (with the other systems'
 // once-only set-up and close); both do nothing.
@@ -181,7 +181,7 @@ void CA_vSetCameraFlatSize(CamLens* pLens, f32 fB4, f32 fB8) {
 }
 
 // Sets the lens's camera-to-world matrix (pMtx, or the identity when NULL) and its inverse.
-void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]) {
+static void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]) {
     if (pMtx == NULL) {
         LLMath_IdentifyMat(pLens->mViewToWorld);
         LLMath_IdentifyMat(pLens->mWorldToView);
@@ -192,12 +192,12 @@ void CA_vSetCameraViewToWorldMatrix(CamLens* pLens, f32 (*pMtx)[4]) {
     CA_vSetDefaultScalingVectors(pLens);
 }
 
-void CA_vSetCameraNearFarZ(CamLens* pLens, f32 fA8, f32 fAC) {
+static void CA_vSetCameraNearFarZ(CamLens* pLens, f32 fA8, f32 fAC) {
     CA_vSetCameraNearZ(pLens, fA8);
     Camera_SetLensFarClip((u8*)pLens, fAC);
 }
 
-void CA_vSetCameraNearZ(CamLens* pLens, f32 fA8) {
+static void CA_vSetCameraNearZ(CamLens* pLens, f32 fA8) {
     pLens->fNearZ = fA8;
 }
 
@@ -207,7 +207,7 @@ void CA_vSetCameraProjectionMode(CamLens* pLens, s32 nType) {
 }
 
 // a - b into out (three floats)
-asm void Camera_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Camera_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -221,7 +221,7 @@ asm void Camera_Subtract3(register f32* pA, register f32* pB, register f32* pOut
 }
 
 // 1 / a into out, each of the three floats (ps_res: the hardware's reciprocal estimate)
-asm void Camera_Invert3(register f32* pA, register f32* pOut) {
+static asm void Camera_Invert3(register f32* pA, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
