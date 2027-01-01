@@ -157,7 +157,7 @@ typedef void (*MsgHandler)(MsgArg* pArgs, MsgArg* pResult);
 void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (DiscCheck.c
                                         // calls it directly, with no values)
 
-// Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISScreen.c; its
+// Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISUtils.c; its
 // prototype is in frontend/uistudio.h). The values are passed as an s32 array.
 
 // A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour colorA

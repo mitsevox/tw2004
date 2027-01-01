@@ -1,5 +1,4 @@
-// UISStack.c (EA's file name: Madden NFL 2003's STABS, Source/Common/UIStudio\UISStack.c):
-// the UI Studio's script interpreter, split from UIStudio.c.
+// UISStack.c: the script interpreter of EA's UI Studio library, the menu screens' runtime.
 
 #include "frontend/uistudio.h"
 
@@ -25,7 +24,6 @@ static inline u8* _UISPatchFncPC(UISInfoT* pInfo, UISScrDataT* pScrData, u32 uOf
 // (ints, floats and pointers) that grows up from pStackState->pStack. It stops at the script's end
 // (returns 0) or when the script waits for another screen (returns 3; UISInternalUnloadModal resumes it
 // from the ModalStack record it keeps). Immediates are big-endian; opcodes not listed do nothing.
-// port: the stack keeps pointers in 32-bit words, like the rest of the studio.
 s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState, UISScreenT* pScreen,
                    UISControlInfoT* pControlInfo) {
     s32* pStack;
@@ -175,7 +173,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                 pVar = NULL;
             }
             pArgs = pStackState->pStack - n;
-            // port: the last argument is the word below the arguments, passed as an address
             pInfo->Plugins[i].pFnc(pVar, n2, n, pArgs, (s32)(pArgs - 1));
             break;
         }
@@ -202,7 +199,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             n = *--pStackState->pStack;
             pStackState->pStack--;
             pArgs = pStackState->pStack - n;
-            // port: pointers passed as the callback's words
             pInfo->pMessageFnc(pArgs[0], uGroup, uScreen, n, (s32)(pArgs + 1), (s32)(pArgs - 1));
             break;
         }
@@ -304,7 +300,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStackState->pStack -= 2;
             break;
         case UIS_ADDR_S:  // the address of a local
-            pStack[-1] = (s32)&pStack[pStack[-1] - 1];  // port: a stack word holds the pointer
+            pStack[-1] = (s32)&pStack[pStack[-1] - 1];
             break;
         case UIS_GET_S:  // load a local
             pStack[-1] = pStack[pStack[-1] - 1];
@@ -564,7 +560,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             nArgs = *pStackState->pPC;
             pStackState->pPC++;
             n = *--pStackState->pStack;
-            u = *(u32*)(*(u32*)n + (u32)pScreen->pScrData);  // port: EA sums the pointer as a u32
+            u = *(u32*)(*(u32*)n + (u32)pScreen->pScrData);
             if (u != 0xFFFFFFFF) {
                 // fake match: a same-value ?: on the test just made (both arms equal, no
                 // compare left): this address phi keeps &ThreadInfo.ScreenInfo.ParentScreenID in a
@@ -624,7 +620,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             s32 nEntry;
 
             nEntry = *--pStackState->pStack;
-            pnList = (s32*)(*pList + (u32)pScreen->pScrData);  // port: EA sums the pointer as a u32
+            pnList = (s32*)(*pList + (u32)pScreen->pScrData);
             if (nEntry < pnList[0]) {
                 // fake match: the same for &ThreadInfo.ActivateInfo.pTableEntry.
                 s32** pA2 = (nEntry < pnList[0]) ? &ThreadInfo.ActivateInfo.pTableEntry
@@ -837,7 +833,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             uOffset += pStackState->pStack[(s16)n];
             pArgs = (s32*)uOffset;
             if (OpCode == UIS_ADDR_D_THIS) {
-                *pStackState->pStack = (s32)pArgs;  // port: a stack word holds the pointer
+                *pStackState->pStack = (s32)pArgs;
                 pStackState->pStack++;
             } else {
                 *pStackState->pStack = *pArgs;
@@ -981,7 +977,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             }
             if (OpCode == UIS_ADDR_ELEMENT_S || OpCode == UIS_ADDR_ELEMENT_D
                 || OpCode == UIS_ADDR_ELEMENT_D_THIS) {
-                // port: a stack word holds the pointer
                 pStack[-(nDims + bOnStack)] = (s32)&pArr[nDims + 1 + nIndex];
             } else {
                 pStack[-(nDims + bOnStack)] = pArr[nDims + 1 + nIndex];
@@ -1191,7 +1186,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
 
             u = pStack[-1];
             if (u < pScreen->pScrData->NumStrings) {
-                pStack[-1] = (s32)&pScreen->pScrData->Strings[u];  // port: a stack word holds the pointer
+                pStack[-1] = (s32)&pScreen->pScrData->Strings[u];
             } else {
                 pStack[-1] = 0;
             }
@@ -1221,7 +1216,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             nIndex = (uByte0 << 8) | uByte1;
             uByte0 = *pStackState->pPC;
             pStackState->pPC++;
-            u += pStackState->pStack[nIndex];  // port: the sum is a 32-bit address
+            u += pStackState->pStack[nIndex];
             UISUpdateVisibility(pInfo, pScreen, uByte0, (void*)u, pStack[-1]);
             pStackState->pStack--;
             break;
@@ -1396,7 +1391,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
 
             pText = (UISStringT*)*--pStackState->pStack;
             if (pText != NULL && pInfo->pScreenDrawDebugFnc != NULL && pScreen != NULL) {
-                // port: the text's address passed as the callback's word
                 pInfo->pScreenDrawDebugFnc(pScreen->GroupID, pScreen->ScreenID, (s32)pText->ptr);
             }
             break;

@@ -1142,23 +1142,18 @@ config.libs = [
             Object(Matching, "SkinBurn.c"),
             Object(Matching, "EASBStorage.c"),
             Object(Matching, "EASB.c"),
-            # The UIS units are EA Tiburon's IStudio library (TW2005's paths: Code/Tiburon/IStudio/),
-            # built with one library setting, as a real team sets flags per library. This one set
-            # scores exactly as four per-file sets would:
-            # - pool_data on: fn_80165E9C 82.1 -> 94.2%.
-            # - -inline auto,deferred: fn_80168DB0 88.9 -> 98.7%; fn_8016A830 and fn_8016B188 have
-            #   their own recursion inlined three deep. Deferred emits the functions in reverse order,
-            #   so UISScreen.c is written last address first, and it would paste fn_8016C614/
-            #   fn_8016C674 and the fn_8016C15C accessors into their callers, which the original
-            #   calls: those six sit in `#pragma auto_inline off`. UISApi/UISEvent/UIStudio are in
-            #   address order and give the same code either way.
-            # - Read-only strings: the original's string pool is in .rodata (lbl_801860D8), apart
-            #   from the switch tables in .data; the string offsets in fn_80165E9C match.
+            # EA Tiburon's UI Studio library (Source/Common/UIStudio), its six files in EA's link order,
+            # built with one library setting:
+            # - pool_data on: a file's strings are reached through one base register.
+            # - -inline auto,deferred: _ParseTransforms and _ParseHints have their own recursion inlined
+            #   three deep, and a file's functions come out last first.
+            # - Read-only strings: the string pool is in .rodata.
+            Object(Matching, "UISActionProcess.c", extra_cflags=UIS_CFLAGS),
+            Object(Matching, "UISError.c", extra_cflags=UIS_CFLAGS),
             Object(Matching, "UISEvent.c", extra_cflags=UIS_CFLAGS),
             Object(Matching, "UISStack.c", extra_cflags=UIS_CFLAGS),
             Object(Matching, "UIStudio.c", extra_cflags=UIS_CFLAGS),
-            Object(Matching, "UISApi.c", extra_cflags=UIS_CFLAGS),
-            Object(Matching, "UISScreen.c", extra_cflags=UIS_CFLAGS),
+            Object(Matching, "UISUtils.c", extra_cflags=UIS_CFLAGS),
             Object(Matching, "GoDynObjTypes.c"),
             Object(Matching, "GoDynObjBase.c"),
             Object(Matching, "GoShaderObject_PrelitTextured_Gc.c"),
