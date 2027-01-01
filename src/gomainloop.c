@@ -64,7 +64,7 @@ static void GO_ClearCurrentRenderCtxScreen(u32 uFlags);
 static void GO_ApplyCurrentRenderCtx(void);
 static void GO_InitGameType_Empty(int bFrontEnd);
 static void GO_CloseGameType_Empty(int bFrontEnd);
-static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind);
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nPixelFormat);
 static void GO_DestroyScreenCopy(void);
 static void GO_SendCloseIGMessage(void);
 static void GO_RunFrameEndHooks(void);
@@ -256,7 +256,8 @@ static void GO_vSetGenericFrameStates(void) {
     f32 fBlue = 128.0f;
 
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetFogStart(46.875f);
     RenderState_SetFogEnd(560.25f);
     RenderState_SetFogColour(fRed, fGreen, fBlue);
@@ -268,7 +269,7 @@ void GO_vInitFE(void) {
     int nView;
 
     GO_vInitModules();
-    GO_CreateScreenCopy(384, 528, 4, 1);
+    GO_CreateScreenCopy(384, 528, 4, RENDERSURFACE_FORMAT_32BIT);
     GxUtil_InitAlphaMask();
     MC_Init();
     UI_vInitModule();
@@ -341,7 +342,7 @@ void GO_vCloseFE(void) {
 // Starts a round.
 void GO_vInitIG(void) {
     GO_vInitModules();
-    GO_CreateScreenCopy(256, 224, 2, 4);
+    GO_CreateScreenCopy(256, 224, 2, RENDERSURFACE_FORMAT_16BIT);
     GxUtil_InitAlphaMask();
     DynTex_InitModule(0x6000);
     Shadow_Init(0);
@@ -491,7 +492,7 @@ void GO_vInitStartup(void) {
     StreamManagerStartup_StreamFiles();
     StreamManagerStartup_UnregisterStreamClients();
     Player_SetGolfer(0, 0, 0, 0, 0);
-    GO_CreateScreenCopy(0, 0, 0, 4);
+    GO_CreateScreenCopy(0, 0, 0, RENDERSURFACE_FORMAT_16BIT);
     PostFx_Init();
     nView = gPlayers[0].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, 0, nView);
@@ -944,7 +945,7 @@ static void GO_CloseGameType_Empty(int bFrontEnd) {
 
 // Makes the screen copy, the buffer the screen is copied into to be used as a texture. A size of 0
 // leaves it without a buffer.
-static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind) {
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nPixelFormat) {
     gpScreenCopy->nWidth = nWidth;
     gpScreenCopy->nHeight = nHeight;
     gpScreenCopy->nUnread = nUnread;
@@ -953,7 +954,8 @@ static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind)
         gpScreenCopy->pPixels = NULL;
         return;
     }
-    RenderSurface_Create(2, gpScreenCopy->nWidth, gpScreenCopy->nHeight, nKind, 8, RENDERSURFACE_OFFSCREEN);
+    RenderSurface_Create(RENDERSURFACE_TYPE_BUFFER, gpScreenCopy->nWidth, gpScreenCopy->nHeight, nPixelFormat,
+                         8, RENDERSURFACE_OFFSCREEN);
     gpScreenCopy->nSize = RenderSurface_GetSize(RENDERSURFACE_OFFSCREEN);
     gpScreenCopy->pPixels = gRenderSurfaces[RENDERSURFACE_OFFSCREEN].pBuffer;
 }

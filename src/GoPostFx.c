@@ -587,7 +587,8 @@ static void PostFx_DrawFocusScreenCopy(int nField, RenderCamera* pCamera) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetTexture(nField ? &gPostFxScreenTextures[1] : &gPostFxScreenTextures[0]);
-    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 224, 0, DS_WRITE_ALL, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 224, 0, DS_WRITE_ALL,
+                                 RENDERSURFACE_FORMAT_32BIT);
     RenderView_SetScreenSize(POSTFX_FOCUS_WIDTH, POSTFX_FOCUS_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_UpdateViewport();
@@ -604,7 +605,8 @@ static void PostFx_DrawFocusScreenCopy(int nField, RenderCamera* pCamera) {
     RenderView_SetUseCurrentMatrices(0);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, aUVs, 2);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);

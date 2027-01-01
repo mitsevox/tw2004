@@ -335,7 +335,8 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     fn_800B3484(Camera_GetCurrentLens(), aMtx);
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
-    RenderState_SetRenderSurface(0, p->nWidth, p->nHeight, 0, DS_WRITE_ALPHA, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, p->nWidth, p->nHeight, 0, DS_WRITE_ALPHA,
+                                 RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
     RenderState_SetDrawFlags(0);
@@ -353,7 +354,8 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetScissor(0, 0, 0x200, 0x1C0);
     RC_vSetCurrentRenderCtx(pOldCamera);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -499,7 +501,8 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetTexture(&p->tex);
     RenderState_Flush();
 
@@ -554,7 +557,8 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     SD_DrawShaderObject(&p->aMesh[nView]);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_ALL, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     RenderState_Flush();
 }
 
