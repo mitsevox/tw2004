@@ -1601,10 +1601,10 @@ void FO_vSetCurrentAddMode(s32 nMode);  // 1: strings are drawn at once, 0: queu
 s32  FO_eGetCurrentAddMode(void);
 void UFont_DrawQueue(void);
 void fn_80012B2C(f32 x0, f32 x1);
-void fn_80012B6C(f32 x0);
+void FO_vSetCurrentSpacingScaleFactor(f32 fSpacingScaleFactor_p);
 void FO_vSetCurrentScaleFactor(f32 fWidthScaleFactor_p, f32 fHeightScaleFactor_p);
 void fn_80012C54_SetWordWrap(s32 v);
-void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3);
+void UFont_SetWordWrapBox(f32 fX, f32 fY, f32 fWidth, f32 fHeight);
 s32  UFont_FindFreeSlot(void);
 void FO_vSetCurrentColorRGB(f32* pColor);                  // target.c: draw text in this colour
 

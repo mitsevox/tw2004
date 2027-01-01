@@ -5,7 +5,7 @@
 #include "frontend/uistudio.h"
 
 // Runs the screen file's start entries that have not run yet, then every handler under node
-// idxControl; a handler run with message -1 is marked as run.
+// idxControl; a handler run with UISPLUGIN_INITIALIZE is marked as run.
 static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
     UISControlT* pControl;
     u32 idxLayer;
@@ -16,7 +16,7 @@ static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxContro
 
     if (pScreen->pScrData != NULL) {
         pControl = &pScreen->pScrData->Controls[idxControl];
-        bInit = FncID == -1;
+        bInit = FncID == UISPLUGIN_INITIALIZE;
         for (idxObj = 0; idxObj < pScreen->pScrData->NumStaticObjects; idxObj++) {
             pObj = &pScreen->pScrData->StaticObjects[idxObj];
             if (pObj->bInitialized == 0) {
@@ -114,8 +114,8 @@ static s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s
     return -1;
 }
 
-// Runs every handler under a node (uChangeType 8) or a group (uChangeType 7) with message -4 and a
-// pointer to uNewVisibility. Without bFirstPass, nodes and groups whose info has no owner are skipped.
+// Runs every handler under a node (uChangeType 8) or a group (uChangeType 7) with UISPLUGIN_SET_VISIBILITY
+// and a pointer to uNewVisibility. Without bFirstPass, nodes and groups whose info has no owner are skipped.
 static void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, s32 uChangeType,
                              void* pChange, u8 bFirstPass) {
     UISControlT* pControl;
@@ -158,7 +158,8 @@ static void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisib
                 } else if (pObj->PluginIndex < pInfo->NumPlugins) {
                     UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
                     if (pfnHandler != NULL) {
-                        pfnHandler((u8*)pScreen->pScrData + *pObj->pData, -4, 1, &uNewVisibility, 0);
+                        pfnHandler((u8*)pScreen->pScrData + *pObj->pData, UISPLUGIN_SET_VISIBILITY, 1,
+                                   &uNewVisibility, 0);
                     }
                 }
             }
@@ -707,7 +708,7 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
     bNotLoaded = PatchScrData(pScreen->pScrData);
     // fake match: bNotLoaded goes through a 64-bit shift up and back down.
     bNotLoaded = (s32)((s64)((u64)bNotLoaded << 32) >> 32);
-    _ParseInitialize(pInfo, pScreen, 0, -1);
+    _ParseInitialize(pInfo, pScreen, 0, UISPLUGIN_INITIALIZE);
     pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
     if (bNotLoaded) {
         bProcess = 0;
@@ -911,7 +912,7 @@ u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetV
         _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -3, 0, NULL, &bProcess);
         pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
         UISThreadProcessHints(pInfo, GroupID, ScreenID);
-        _ParseInitialize(pInfo, pScreen, 0, -3);
+        _ParseInitialize(pInfo, pScreen, 0, UISPLUGIN_SHUTDOWN);
         _ParseTransforms(pInfo, UISTransformShutdown, pScreen, 0);
         nRateFnc = pInfo->NumRateFncs;
         while (nRateFnc-- != 0) {
@@ -1073,7 +1074,7 @@ void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks) {
     _ParseRateFncs(pInfo, ticks);
     numScreens = pInfo->NumScreens;
     for (idxScreen = 0; idxScreen < numScreens; idxScreen++) {
-        _ParseObjects(pInfo, &pInfo->Screens[idxScreen], NULL, -2);
+        _ParseObjects(pInfo, &pInfo->Screens[idxScreen], NULL, UISPLUGIN_DRAW);
     }
 }
 

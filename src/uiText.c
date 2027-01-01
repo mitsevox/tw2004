@@ -1,291 +1,282 @@
-// uiText.c: the menu UI's text element (UIText, the UI studio's plugin 7: UIText_ProcessMessage):
-// its string drawn in a font (UFont.c), in its own colour or one of the front end's colour table,
-// placed, turned and scaled by the UI transform, aligned and optionally shadowed (UIText_Draw); and
-// the font settings it sets for that (the shadow, the align point, the angle, drawing at once or
-// queued).
+// uiText.c: the menu UI's text element, a string on a screen. It is drawn in a font, in a color of its own
+// or one of the UI file's color table, where the UI's transform puts it, with an optional shadow and
+// word-wrap box.
 
 #include "unsorted/cull.h"
 #include "game/frontend.h"
 #include "frontend/uisvec.h"
 
-// The UI studio's colour add and multiply (UISGetColorAdditive, UISGetColorMultipler), taken again
-// at each UIText_Draw.
-UISColorVectorT* gpUITextColourAdd;
-UISColorVectorT* gpUITextColourMul;
+// What UIText_Draw adds to a text's colors, then multiplies them by, as the controls around it set.
+UISColorVectorT* gpUITextColorAdd;
+UISColorVectorT* gpUITextColorMul;
 
-static void UIText_SetFontShadowColour(f32* pColor);
+static void UIText_SetFontShadowColor(f32* pColor);
 static void UIText_SetFontShadowOffset(f32 fX, f32 fY);
 static void UIText_SetFontAlignPoint(f32 fX, f32 fY);
 static void UIText_SetFontAngle(f32 fAngle);
 
-static f32 uiText_StrippedFn(f32 f) {  // fake match: never called, orders the float constants
-    return f + 1.0f;
+static f32 UIText_OrderConstants(f32 fValue) {  // fake match: never called, orders the float constants
+    return fValue + 1.0f;
 }
 
-// Draw pText, a text element of the menu UI: its string (nText, an offset from the element) in font
-// nFont, placed and sized through the current UI transform (screen units of 512 x 448) and turned by
-// the transform's angle (fAngle) about its point (fPivotX, fPivotY). Flags 0x100 / 0x200 give a box fBoxWidth
-// wide / fBoxHeight high to word-wrap in; flag 1 centres it (across its box with 0x100), flag 2 aligns it
-// right; flag 0x10 draws a shadow in aShadowColor, moved by fShadowX, fShadowY. Its colour is colour-table
-// colour nColor (not -1) or aColor, tinted by the UI studio's multiply and add, the alpha offset by the
-// transform's (fAlphaAdd) and held to 0..0.5; nothing is drawn at alpha 0.
+// Draws a text. Its place goes through the UI's transform, which also scales it, turns it and sets how
+// far apart its characters are. It is word-wrapped from there in the element's box; a side the element
+// does not give is as long as the screen's. Centered text is centered across its box, or about its place
+// if the box has no width of its own. The shadow's and the text's alpha are both held between 0 and 0.5;
+// when the text's is 0 neither is drawn.
 static void UIText_Draw(UIText* pText) {
-    UITransform t;
-    f32 m[4][4];
-    f32 aColor[4];
+    UITransform transform;
+    f32 mTransform[4][4];
+    f32 vColor[4];
     Vec4 vPos;
-    Vec4 vOut;
-    Vec4 vEnd;
-    Vec4 vEndOut;
+    Vec4 vScreenPos;
+    Vec4 vBoxEnd;
+    Vec4 vScreenBoxEnd;
     char* szText;
     FO_ETextFlags uFlags;
-    f32 fInvH;
+    f32 fInvScreenHeight;
     f32 fX;
     f32 fY;
-    f32 fW;
-    f32 fH;
-    f32 fR;
-    f32 fG;
-    f32 fA;
-    f32 fB;
-    UIFileTable* pTable;
+    f32 fWidth;
+    f32 fHeight;
+    f32 fRed;
+    f32 fGreen;
+    f32 fAlpha;
+    f32 fBlue;
+    UIFileTable* pColorTable;
     s16 nColor;
-    u8* pRGBA;
+    u8* pTableColor;
 
     uFlags = 0;
-    szText = ((MsgString*)((u8*)pText + pText->nText))->pStr;
-    t = *UITransform_GetCurrent();
-    gpUITextColourMul = UISGetColorMultipler();
-    gpUITextColourAdd = UISGetColorAdditive();
-    t.m[3][0] = SCREEN_WIDTH * (t.m[3][0] / SCREEN_WIDTH);
-    t.m[3][1] = SCREEN_HEIGHT * (t.m[3][1] / SCREEN_HEIGHT);
-    LLMath_CopyVec(t.m[0], m[0]);
-    LLMath_CopyVec(t.m[1], m[1]);
-    LLMath_CopyVec(t.m[2], m[2]);
-    LLMath_CopyVec(t.m[3], m[3]);
+    szText = ((MsgString*)((u8*)pText + pText->nTextOffset))->pStr;
+    transform = *UITransform_GetCurrent();
+    gpUITextColorMul = UISGetColorMultipler();
+    gpUITextColorAdd = UISGetColorAdditive();
+    transform.m[3][0] = SCREEN_WIDTH * (transform.m[3][0] / SCREEN_WIDTH);
+    transform.m[3][1] = SCREEN_HEIGHT * (transform.m[3][1] / SCREEN_HEIGHT);
+    LLMath_CopyVec(transform.m[0], mTransform[0]);
+    LLMath_CopyVec(transform.m[1], mTransform[1]);
+    LLMath_CopyVec(transform.m[2], mTransform[2]);
+    LLMath_CopyVec(transform.m[3], mTransform[3]);
     vPos.x = SCREEN_WIDTH * (pText->vPosition[0] / SCREEN_WIDTH);
     vPos.y = SCREEN_HEIGHT * (pText->vPosition[1] / SCREEN_HEIGHT);
     vPos.z = 1.0f;
     vPos.w = 1.0f;
-    FO_vSetCurrentScaleFactor(t.fScaleX, t.fScaleY);
-    fn_80012B6C(m[2][2]);
-    UIText_SetFontAngle(-t.fAngle);
-    UIText_SetFontAlignPoint(t.fPivotX / SCREEN_WIDTH, t.fPivotY / SCREEN_HEIGHT);
-    if (t.fAngle > 0.0f) {
+    FO_vSetCurrentScaleFactor(transform.fScaleX, transform.fScaleY);
+    FO_vSetCurrentSpacingScaleFactor(mTransform[2][2]);
+    UIText_SetFontAngle(-transform.fAngle);
+    UIText_SetFontAlignPoint(transform.fPivotX / SCREEN_WIDTH, transform.fPivotY / SCREEN_HEIGHT);
+    if (transform.fAngle > 0.0f) {
         uFlags |= FO_TEXT_ALIGN_POINT_X;
         uFlags |= FO_TEXT_ALIGN_POINT_Y;
     }
-    LLMath_mat44fltMultiply(m, &vPos, &vOut);
-    LLMath_mat44fltMultiply(m, &vPos, &vOut);
+    LLMath_mat44fltMultiply(mTransform, &vPos, &vScreenPos);
+    LLMath_mat44fltMultiply(mTransform, &vPos, &vScreenPos);
     UFont_SetFont(pText->nFont);
-    fW = 1.0f;
-    fH = fW;
-    fInvH = 1.0f / SCREEN_HEIGHT;
-    fX = vOut.x / SCREEN_WIDTH;
-    vEnd.x = 0.0f;
-    vEnd.y = 0.0f;
-    vEnd.z = 0.0f;
-    vEnd.w = fW;
-    fY = vOut.y * fInvH;
-    if (pText->nFlags & 0x100) {
-        vEnd.x = SCREEN_WIDTH * (pText->vPosition[0] / SCREEN_WIDTH) +
-                 SCREEN_WIDTH * (pText->fBoxWidth / SCREEN_WIDTH);
+    fWidth = 1.0f;
+    fHeight = fWidth;
+    fInvScreenHeight = 1.0f / SCREEN_HEIGHT;
+    fX = vScreenPos.x / SCREEN_WIDTH;
+    vBoxEnd.x = 0.0f;
+    vBoxEnd.y = 0.0f;
+    vBoxEnd.z = 0.0f;
+    vBoxEnd.w = fWidth;
+    fY = vScreenPos.y * fInvScreenHeight;
+    if (pText->uFlags & UITEXT_BOX_WIDTH) {
+        vBoxEnd.x = SCREEN_WIDTH * (pText->vPosition[0] / SCREEN_WIDTH) +
+                    SCREEN_WIDTH * (pText->fBoxWidth / SCREEN_WIDTH);
     }
-    if (pText->nFlags & 0x200) {
-        vEnd.y = SCREEN_HEIGHT * (pText->vPosition[1] / SCREEN_HEIGHT) +
-                 SCREEN_HEIGHT * (pText->fBoxHeight / SCREEN_HEIGHT);
+    if (pText->uFlags & UITEXT_BOX_HEIGHT) {
+        vBoxEnd.y = SCREEN_HEIGHT * (pText->vPosition[1] / SCREEN_HEIGHT) +
+                    SCREEN_HEIGHT * (pText->fBoxHeight / SCREEN_HEIGHT);
     }
-    if ((pText->nFlags & 0x200) || (pText->nFlags & 0x200)) {
-        LLMath_mat44fltMultiply(m, &vEnd, &vEndOut);
+    if ((pText->uFlags & UITEXT_BOX_HEIGHT) || (pText->uFlags & UITEXT_BOX_HEIGHT)) {
+        LLMath_mat44fltMultiply(mTransform, &vBoxEnd, &vScreenBoxEnd);
     }
-    if (pText->nFlags & 0x100) {
-        vEndOut.x /= SCREEN_WIDTH;
+    if (pText->uFlags & UITEXT_BOX_WIDTH) {
+        vScreenBoxEnd.x /= SCREEN_WIDTH;
     }
-    if (pText->nFlags & 0x200) {
-        vEndOut.y *= 1.0f / SCREEN_HEIGHT;
+    if (pText->uFlags & UITEXT_BOX_HEIGHT) {
+        vScreenBoxEnd.y *= 1.0f / SCREEN_HEIGHT;
     }
-    if (pText->nFlags & 0x100) {
-        fW = vEndOut.x - fX;
+    if (pText->uFlags & UITEXT_BOX_WIDTH) {
+        fWidth = vScreenBoxEnd.x - fX;
     }
-    if (pText->nFlags & 0x200) {
-        fH = vEndOut.y - fY;
+    if (pText->uFlags & UITEXT_BOX_HEIGHT) {
+        fHeight = vScreenBoxEnd.y - fY;
     }
-    if ((pText->nFlags & 1) && (pText->nFlags & 0x100)) {
-        fX += (vEndOut.x - fX) / 2.0f;
+    if ((pText->uFlags & UITEXT_CENTERED) && (pText->uFlags & UITEXT_BOX_WIDTH)) {
+        fX += (vScreenBoxEnd.x - fX) / 2.0f;
     }
-    if (pText->nFlags & 0x10) {
-        aColor[0] = (u8)(gpUITextColourMul->r * (pText->aShadowColor[0] + gpUITextColourAdd->r)) / 255.0f;
-        aColor[1] = (u8)(gpUITextColourMul->g * (pText->aShadowColor[1] + gpUITextColourAdd->g)) / 255.0f;
-        aColor[2] = (u8)(gpUITextColourMul->b * (pText->aShadowColor[2] + gpUITextColourAdd->b)) / 255.0f;
-        aColor[3] = t.fAlphaAdd +
-                    (u8)(gpUITextColourMul->a * (pText->aShadowColor[3] + gpUITextColourAdd->a)) / 255.0f;
-        if (aColor[3] < 0.0f) {
-            aColor[3] = 0.0f;
+    if (pText->uFlags & UITEXT_SHADOW) {
+        vColor[0] = (u8)(gpUITextColorMul->r * (pText->vShadowColor[0] + gpUITextColorAdd->r)) / 255.0f;
+        vColor[1] = (u8)(gpUITextColorMul->g * (pText->vShadowColor[1] + gpUITextColorAdd->g)) / 255.0f;
+        vColor[2] = (u8)(gpUITextColorMul->b * (pText->vShadowColor[2] + gpUITextColorAdd->b)) / 255.0f;
+        vColor[3] = transform.fAlphaAdd +
+                    (u8)(gpUITextColorMul->a * (pText->vShadowColor[3] + gpUITextColorAdd->a)) / 255.0f;
+        if (vColor[3] < 0.0f) {
+            vColor[3] = 0.0f;
         }
-        if (aColor[3] > 0.5f) {
-            aColor[3] = 0.5f;
+        if (vColor[3] > 0.5f) {
+            vColor[3] = 0.5f;
         }
         UIText_SetFontShadowOffset(pText->fShadowX / SCREEN_WIDTH, pText->fShadowY / SCREEN_WIDTH);
         uFlags |= FO_TEXT_SHADOW;
-        UIText_SetFontShadowColour(aColor);
+        UIText_SetFontShadowColor(vColor);
     }
     nColor = pText->nColor;
-    pTable = gpFrontEnd->pColorTable;
-    if (pTable != NULL && nColor < (s16)pTable->nCount && nColor != -1) {
-        pRGBA = pTable->apEntries[nColor]->pColorOrPict;
-        fA = pRGBA[0];
-        fB = pRGBA[1];
-        fG = pRGBA[2];
-        fR = pRGBA[3];
+    pColorTable = gpFrontEnd->pColorTable;
+    if (pColorTable != NULL && nColor < (s16)pColorTable->nCount && nColor != -1) {
+        // alpha, blue, green, red
+        pTableColor = pColorTable->apEntries[nColor]->pColorOrPict;
+        fAlpha = pTableColor[0];
+        fBlue = pTableColor[1];
+        fGreen = pTableColor[2];
+        fRed = pTableColor[3];
     } else {
-        fR = pText->aColor[0];
-        fG = pText->aColor[1];
-        fB = pText->aColor[2];
-        fA = pText->aColor[3];
+        fRed = pText->vColor[0];
+        fGreen = pText->vColor[1];
+        fBlue = pText->vColor[2];
+        fAlpha = pText->vColor[3];
     }
-    aColor[0] = (u8)(gpUITextColourMul->r * (fR + gpUITextColourAdd->r)) / 255.0f;
-    aColor[1] = (u8)(gpUITextColourMul->g * (fG + gpUITextColourAdd->g)) / 255.0f;
-    aColor[2] = (u8)(gpUITextColourMul->b * (fB + gpUITextColourAdd->b)) / 255.0f;
-    aColor[3] = (u8)(gpUITextColourMul->a * (fA + gpUITextColourAdd->a)) / 512.0f + t.fAlphaAdd;
-    if (aColor[3] < 0.0f) {
-        aColor[3] = 0.0f;
+    vColor[0] = (u8)(gpUITextColorMul->r * (fRed + gpUITextColorAdd->r)) / 255.0f;
+    vColor[1] = (u8)(gpUITextColorMul->g * (fGreen + gpUITextColorAdd->g)) / 255.0f;
+    vColor[2] = (u8)(gpUITextColorMul->b * (fBlue + gpUITextColorAdd->b)) / 255.0f;
+    vColor[3] = (u8)(gpUITextColorMul->a * (fAlpha + gpUITextColorAdd->a)) / 512.0f + transform.fAlphaAdd;
+    if (vColor[3] < 0.0f) {
+        vColor[3] = 0.0f;
     }
-    if (aColor[3] > 0.5f) {
-        aColor[3] = 0.5f;
+    if (vColor[3] > 0.5f) {
+        vColor[3] = 0.5f;
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    FO_vSetCurrentColorRGB(aColor);
-    fn_80012CB4_SetWordWrapBox(fX, fY, fW, fH);
-    if (pText->nFlags & 1) {
+    FO_vSetCurrentColorRGB(vColor);
+    UFont_SetWordWrapBox(fX, fY, fWidth, fHeight);
+    if (pText->uFlags & UITEXT_CENTERED) {
         uFlags |= FO_TEXT_CENTER_X;
-    } else if (pText->nFlags & 2) {
+    } else if (pText->uFlags & UITEXT_RIGHT_ALIGNED) {
         uFlags |= FO_TEXT_RIGHT;
     }
     FO_vSetCurrentTextMode(uFlags);
-    if (0.0f != aColor[3]) {
+    if (0.0f != vColor[3]) {
         UFont_DrawString(szText, 0.0f, 0.0f);
-        RenderState_SetScissor(0, 0, 0x200, 0x1C0);
+        RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         RenderState_Flush();
     }
 }
 
-// The text element's step when its screen loads (message -1 of UIText_ProcessMessage); empty.
-static void UIText_OnScreenLoad(UIText* pText) {
+// A screen with the text on it loads.
+static void UIText_OnScreenLoad_Empty(UIText* pText) {
 }
 
-// The text element's messages (the UI studio's plugin 7): -1 (its screen loads) does nothing here,
-// -2 draws it, -3 is taken and ignored; 0 sets its colour and 1 its shadow's colour (pArgs[0..3],
-// red, green, blue, alpha); 3 sets its string (kept as an offset from the element) and 4 answers
-// it; 5 its alignment (0 centred, 1 right, else left); 6 its position (pArgs[0..2]); 8 its
-// colour-table colour nColor (the low 16 bits of pArgs[0]) and nUnreadColorHigh (the high 16); 16 /
-// 17 set / answer nMenuValue; 18 / 19 set its box's width / height (fBoxWidth, fBoxHeight) from an
-// integer, 20 / 21 answer them as integers.
-void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult) {
+// Handles a text's messages: the UI Studio library's own, and those a screen's script sends to set up the
+// text or read it back (UITextMessage). pArgs holds the values that come with the message, pResult takes
+// the answer.
+void UIText_ProcessMessage(UIText* pText, int nMsg, s32 nParams, MsgArg* pArgs, MsgArg* pResult) {
     u32 uValue;
 
     switch (nMsg) {
-    case -1:
-        UIText_OnScreenLoad(pText);
+    case UISPLUGIN_INITIALIZE:
+        UIText_OnScreenLoad_Empty(pText);
         return;
-    case -2:
+    case UISPLUGIN_DRAW:
         UIText_Draw(pText);
         return;
-    case 0:
-        pText->aColor[0] = pArgs[0].i;
-        pText->aColor[1] = pArgs[1].i;
-        pText->aColor[2] = pArgs[2].i;
-        pText->aColor[3] = pArgs[3].i;
+    case UITEXT_SET_COLOR:
+        pText->vColor[0] = pArgs[0].i;
+        pText->vColor[1] = pArgs[1].i;
+        pText->vColor[2] = pArgs[2].i;
+        pText->vColor[3] = pArgs[3].i;
         return;
-    case 1:
-        pText->aShadowColor[0] = pArgs[0].i;
-        pText->aShadowColor[1] = pArgs[1].i;
-        pText->aShadowColor[2] = pArgs[2].i;
-        pText->aShadowColor[3] = pArgs[3].i;
+    case UITEXT_SET_SHADOW_COLOR:
+        pText->vShadowColor[0] = pArgs[0].i;
+        pText->vShadowColor[1] = pArgs[1].i;
+        pText->vShadowColor[2] = pArgs[2].i;
+        pText->vShadowColor[3] = pArgs[3].i;
         return;
-    case 3:
-        pText->nText = (u8*)pArgs[0].p - (u8*)pText;
+    case UITEXT_SET_STRING:
+        pText->nTextOffset = (u8*)pArgs[0].p - (u8*)pText;
         return;
-    case 4:
-        pResult->p = (u8*)pText + pText->nText;
+    case UITEXT_GET_STRING:
+        pResult->p = (u8*)pText + pText->nTextOffset;
         return;
-    case 5:
-        pText->nFlags &= ~3;
-        if (pArgs[0].i == 0) {
-            pText->nFlags |= 1;
-        } else if (pArgs[0].i == 1) {
-            pText->nFlags |= 2;
+    case UITEXT_SET_ALIGNMENT:
+        pText->uFlags &= ~UITEXT_ALIGNMENT_MASK;
+        if (pArgs[0].i == UITEXT_ALIGN_CENTER) {
+            pText->uFlags |= UITEXT_CENTERED;
+        } else if (pArgs[0].i == UITEXT_ALIGN_RIGHT) {
+            pText->uFlags |= UITEXT_RIGHT_ALIGNED;
         }
         return;
-    case 6:
+    case UITEXT_SET_POSITION:
         pText->vPosition[0] = pArgs[0].f;
         pText->vPosition[1] = pArgs[1].f;
         pText->vPosition[2] = pArgs[2].f;
         return;
-    case 8:
+    case UITEXT_SET_TABLE_COLOR:
         uValue = pArgs[0].i;
         pText->nColor = uValue;
         pText->nUnreadColorHigh = uValue >> 16;
         return;
-    case 16:
+    case UITEXT_SET_MENU_VALUE:
         pText->nMenuValue = pArgs[0].i;
         return;
-    case 17:
+    case UITEXT_GET_MENU_VALUE:
         pResult->i = pText->nMenuValue;
         return;
-    case 18:
+    case UITEXT_SET_BOX_WIDTH:
         pText->fBoxWidth = pArgs[0].i;
         return;
-    case 19:
+    case UITEXT_SET_BOX_HEIGHT:
         pText->fBoxHeight = pArgs[0].i;
         return;
-    case 20:
+    case UITEXT_GET_BOX_WIDTH:
         pResult->i = pText->fBoxWidth;
         return;
-    case 21:
+    case UITEXT_GET_BOX_HEIGHT:
         pResult->i = pText->fBoxHeight;
         return;
-    case -3:                    // taken, and ignored
+    case UISPLUGIN_SHUTDOWN:
         break;
     }
 }
 
-// Strings are drawn at once from now on, not queued (FO_ADD_AT_ONCE); uiProcessInterface.c
-// calls it when it resets the UI.
+// Strings are drawn at once from now on: the UI module starts.
 void UIText_SetFontDrawAtOnce(void) {
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
 }
 
-// Strings are queued again (FO_ADD_QUEUED); uiProcessInterface.c calls it as the UI closes.
+// Strings are queued again, to be drawn together (UFont_DrawQueue): the UI module closes.
 void UIText_SetFontDrawQueued(void) {
     FO_vSetCurrentAddMode(FO_ADD_QUEUED);
 }
 
-// The text shadow's colour: pColor packed into the font settings' shadowColor.
-static void UIText_SetFontShadowColour(f32* pColor) {
+// The color of the next strings' shadows (red, green, blue, alpha).
+static void UIText_SetFontShadowColor(f32* pColor) {
     FO_spGetCurrentPacket()->nShadowColor = FO_COLOR_CUSTOM;
     UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->shadowColor);
 }
 
-// How far the text shadow is moved: fX across, fY down.
+// How far the next strings' shadows are moved from them, right and down.
 static void UIText_SetFontShadowOffset(f32 fX, f32 fY) {
-    FO_SFontPacket* pCtx;
-    pCtx = FO_spGetCurrentPacket();
-    pCtx->fShadowOffsetX = fX;
-    pCtx->fShadowOffsetY = fY;
+    FO_SFontPacket* pPacket;
+    pPacket = FO_spGetCurrentPacket();
+    pPacket->fShadowOffsetX = fX;
+    pPacket->fShadowOffsetY = fY;
 }
 
-// The point text is aligned on with FO_TEXT_ALIGN_POINT_X and _Y (as fractions of the text's size):
-// UIText_Draw sets it to the pivot of a turned text.
+// The point of the next strings that is put at their place under FO_TEXT_ALIGN_POINT_X and _Y, as
+// fractions of a string's width and height.
 static void UIText_SetFontAlignPoint(f32 fX, f32 fY) {
-    FO_SFontPacket* pCtx;
-    pCtx = FO_spGetCurrentPacket();
-    pCtx->fAlignPointX = fX;
-    pCtx->fAlignPointY = fY;
+    FO_SFontPacket* pPacket;
+    pPacket = FO_spGetCurrentPacket();
+    pPacket->fAlignPointX = fX;
+    pPacket->fAlignPointY = fY;
 }
 
-// The angle text is turned by (0: not turned).
+// How far the next strings are turned, in radians, counterclockwise.
 static void UIText_SetFontAngle(f32 fAngle) {
-    FO_SFontPacket* pCtx;
-    pCtx = FO_spGetCurrentPacket();
-    pCtx->fAngle = fAngle;
+    FO_SFontPacket* pPacket;
+    pPacket = FO_spGetCurrentPacket();
+    pPacket->fAngle = fAngle;
 }

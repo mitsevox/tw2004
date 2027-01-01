@@ -81,7 +81,7 @@ typedef struct FrontEnd {
     UINamedList* pPictureList;  // 0xC  the picture list (UI_GetPictureList); uiLoadFile.c
                                 //      frees it (UI_FreeMenuPictures)
     u32*  pFonts;               // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
-    UIFileTable* pColorTable;   // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
+    UIFileTable* pColorTable;   // 0x14  the colors a text or a polygon can pick from, NULL: none
     f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
 } FrontEnd;
 
@@ -187,27 +187,56 @@ typedef struct UIArc {
     f32  fEnd;                  // 0x34  message 4: degrees
 } UIArc;
 
-// A menu UI text element (uiText.c): a string drawn in a font, in a colour of its own or of the
-// front end's colour table, optionally with a shadow.
+// A text on a menu UI screen (uiText.c), as the screen's file holds it. Places and sizes are in the UI's
+// units, a 512 x 448 screen.
 typedef struct UIText {
-    s32  nText;                 // 0x00  messages 3 and 4: its string (a MsgString), as an offset
-                                //       from the element
+    s32  nTextOffset;           // 0x00  where its string (a MsgString) is, as an offset from the element
     s16  nFont;                 // 0x04  its font (UFont_SetFont)
     u8   unk6[2];
-    s16  nColor;                // 0x08  message 8, low half: an entry of the colour table, -1: aColor
-    s16  nUnreadColorHigh;      // 0x0A  message 8, high half
-    s16  nFlags;                // 0x0C  bits 0/1: message 5; 0x10: a shadow; 0x100/0x200:
-                                //       fBoxWidth/fBoxHeight
-    s16  nMenuValue;            // 0x0E  messages 16 and 17
-    u8   aColor[4];             // 0x10  message 0: red, green, blue, alpha
-    u8   aShadowColor[4];       // 0x14  message 1
-    f32  vPosition[3];          // 0x18  message 6
-    f32  fShadowX;              // 0x24  } passed to UIText_SetFontShadowOffset when it has a shadow
+    s16  nColor;                // 0x08  an entry of the front end's color table, or -1: vColor
+    s16  nUnreadColorHigh;      // 0x0A  the high half of the number nColor was set from
+    s16  uFlags;                // 0x0C  UITEXT_*
+    s16  nMenuValue;            // 0x0E  a number the screen's script keeps with the text
+    u8   vColor[4];             // 0x10  red, green, blue, alpha
+    u8   vShadowColor[4];       // 0x14
+    f32  vPosition[3];          // 0x18  (z is not used)
+    f32  fShadowX;              // 0x24  } how far the shadow is moved from the text, right and down
     f32  fShadowY;              // 0x28  }
     u8   unk2C[4];
-    f32  fBoxWidth;             // 0x30  messages 18 and 20, as an int
-    f32  fBoxHeight;            // 0x34  messages 19 and 21, as an int
+    f32  fBoxWidth;             // 0x30  } the box it is word-wrapped in, from vPosition; each side
+    f32  fBoxHeight;            // 0x34  } counts only with its flag
 } UIText;
+
+// UIText.uFlags. Text that is not turned, centered or right-aligned has its left edge on its place.
+#define UITEXT_CENTERED       0x1
+#define UITEXT_RIGHT_ALIGNED  0x2
+#define UITEXT_ALIGNMENT_MASK 0x3
+#define UITEXT_SHADOW         0x10
+#define UITEXT_BOX_WIDTH      0x100
+#define UITEXT_BOX_HEIGHT     0x200
+
+// What a screen's script can send a text (UIText_ProcessMessage).
+typedef enum UITextMessage {
+    UITEXT_SET_COLOR = 0,           // red, green, blue, alpha
+    UITEXT_SET_SHADOW_COLOR = 1,    // the same
+    UITEXT_SET_STRING = 3,          // a MsgString
+    UITEXT_GET_STRING = 4,
+    UITEXT_SET_ALIGNMENT = 5,       // a UITextAlignment
+    UITEXT_SET_POSITION = 6,        // x, y, z
+    UITEXT_SET_TABLE_COLOR = 8,     // nColor in the low half, nUnreadColorHigh in the high half
+    UITEXT_SET_MENU_VALUE = 16,
+    UITEXT_GET_MENU_VALUE = 17,
+    UITEXT_SET_BOX_WIDTH = 18,      // whole numbers, these four
+    UITEXT_SET_BOX_HEIGHT = 19,
+    UITEXT_GET_BOX_WIDTH = 20,
+    UITEXT_GET_BOX_HEIGHT = 21,
+} UITextMessage;
+
+// UITEXT_SET_ALIGNMENT's value; any other aligns the text left.
+typedef enum UITextAlignment {
+    UITEXT_ALIGN_CENTER = 0,
+    UITEXT_ALIGN_RIGHT = 1,
+} UITextAlignment;
 
 // The menu UI's commands go to one of these, by the session's game type (uiProcessInterface.c's
 // UI_RunGameMessage): each runs the handler for message nMsg of its table.
@@ -278,7 +307,7 @@ UIViewParams* UITransform_GetViewParams(void);
 void UITransform_Shutdown(void);
 
 // The studio's message handlers the front end registers (uiProcessInterface.c UI_OpenInterface).
-void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
+void UIText_ProcessMessage(UIText* pText, int nMsg, s32 nParams, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
 void UIText_SetFontDrawAtOnce(void);
 void UIText_SetFontDrawQueued(void);
 void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 n, MsgArg* pArgs);                     // uiArc.c

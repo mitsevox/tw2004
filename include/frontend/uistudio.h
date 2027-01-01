@@ -251,6 +251,16 @@ typedef void UISScreenDrawDebugFncT(u16 uGroup, u16 uScreen, s32 n);
 // message, then nParams arguments at pParams and the answer's address as a word.
 typedef void UISPluginFncT(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
 
+// The messages the studio itself sends the handlers; a screen's script sends the rest
+// (UIS_PROCESS_OBJECT), each handler's own.
+typedef enum UISPluginMessage {
+    UISPLUGIN_SET_VISIBILITY = -4,  // one argument, whether the control is shown now; never sent, as
+                                    // UISUpdateVisibility never finds its control
+    UISPLUGIN_SHUTDOWN = -3,        // the screen unloads
+    UISPLUGIN_DRAW = -2,
+    UISPLUGIN_INITIALIZE = -1,      // the screen has loaded
+} UISPluginMessage;
+
 typedef struct UISPlugin_t {
     UISPluginFncT* pFnc;            // 0x00
 } UISPluginT;

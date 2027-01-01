@@ -221,7 +221,7 @@ void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32*
     LLMath_Add(pColour, pAdd, pColour);
 }
 
-// When a screen loads (message -1 of the polygon and arc elements): if UI file entry (nTable,
+// When a screen loads (UISPLUGIN_INITIALIZE, to the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry and not a texture, decode its picture (UI_DecodeEntryPicture:
 // entry nEntry of the picture table). nTable -1: no entry, nothing to do. The last three arguments
 // are not read.
@@ -241,7 +241,7 @@ void UI_ClearFirstMenuDraw(void) {
     gbUIFirstMenuDraw = 0;
 }
 
-// When a screen unloads (message -3 of the polygon and arc elements): if UI file entry (nTable,
+// When a screen unloads (UISPLUGIN_SHUTDOWN, to the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry and not a texture, wait for the GPU (DL_vWaitForEndOfDrawing) and mark
 // its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it at the
 // end of the frame). The last three arguments are not read.
@@ -256,8 +256,8 @@ void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nU
     }
 }
 
-// The polygon element's messages (the UI studio's plugin 0): -1 (its screen loads) decodes its
-// picture, -2 draws it, -3 (its screen unloads) marks the picture to be freed; 0 sets corner
+// The polygon element's messages (the UI studio's plugin 0): UISPLUGIN_INITIALIZE decodes its
+// picture, UISPLUGIN_DRAW draws it, UISPLUGIN_SHUTDOWN marks the picture to be freed; 0 sets corner
 // pArgs[0]'s position (pArgs[1..3]), 1 its texture coordinates (pArgs[1..2]); 2 sets the colour
 // (pArgs[1..3], red, green, blue) and 3 the alpha (pArgs[1]) of corner pArgs[0], or of all four for
 // -1; 5 sets the UI file entry, unless pArgs[0] is -1: with bSplit 1 from one number (low 16 bits
@@ -266,13 +266,13 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
     s16 nOld;
 
     switch (nMsg) {
-    case -1:
+    case UISPLUGIN_INITIALIZE:
         UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
-    case -2:
+    case UISPLUGIN_DRAW:
         UIPoly_Draw(pQuad, 0, 0);
         break;
-    case -3:
+    case UISPLUGIN_SHUTDOWN:
         UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
     case 0:

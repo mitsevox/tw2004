@@ -405,7 +405,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | uiProcessInterface.c | EA | runs the UI: controllers, commands, fades, number formatting |
 | uiPicture.c | ours | decodes and frees the pictures in the UI file's picture table *(both ends unverified)* |
 | uiProcessPolygon.c | T7 | the UI's polygon element, the loading screen and its progress bar, the start-up movies |
-| uiText.c | ours | a UI text element |
+| uiText.c | ours | the UI's text element *(last function's file unverified)* |
 | uiTransform.c | EA | the UI's transform stack *(first function's file unverified)* |
 | uiObject.c | T7 | 3D objects the in-round UI draws: the power boost and spin display |
 | StartupMessages.c | ours | the start-up screens' messages (23 slots): card checks, built-in sounds, the disc change |

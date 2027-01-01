@@ -216,11 +216,12 @@ void fn_80012B2C(f32 x0, f32 x1) {
     pCtx->fScreenScaleY = x1;
 }
 
-void fn_80012B6C(f32 x0) {
+// How far apart the characters of the next strings are, as a multiple of the font's own spacing.
+void FO_vSetCurrentSpacingScaleFactor(f32 fSpacingScaleFactor_p) {
     FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->fSpacingScale = x0;
+    pCtx->fSpacingScale = fSpacingScaleFactor_p;
 }
 
 // Sets how wide and tall the next strings are drawn, as a multiple of the font's own size.
@@ -260,14 +261,16 @@ void FO_vSetCurrentTextMode(s32 uMode) {
     pCtx->uTextFlags = uMode;
 }
 
-void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3) {
+// The box the next strings are word-wrapped in, when word wrap is on: its left and top, width and
+// height, as fractions of the screen.
+void UFont_SetWordWrapBox(f32 fX, f32 fY, f32 fWidth, f32 fHeight) {
     FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->aWrapBox[0] = f0;
-    pCtx->aWrapBox[1] = f1;
-    pCtx->aWrapBox[2] = f2;
-    pCtx->aWrapBox[3] = f3;
+    pCtx->aWrapBox[0] = fX;
+    pCtx->aWrapBox[1] = fY;
+    pCtx->aWrapBox[2] = fWidth;
+    pCtx->aWrapBox[3] = fHeight;
 }
 
 // The first free font slot, or -1.
