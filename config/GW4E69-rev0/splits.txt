@@ -625,7 +625,7 @@ uiProcessInterface.c:
 	.sbss       start:0x80281F18 end:0x80281F20
 	.sdata2     start:0x80283B78 end:0x80283B90
 
-Code80090940.c:
+uiPicture.c:
 	.text       start:0x80090940 end:0x80090B80
 
 uiProcessPolygon.c:
@@ -881,7 +881,7 @@ Code800B1AA8.c:
 	.text       start:0x800B1AA8 end:0x800B1D3C
 	.sdata2     start:0x802840B0 end:0x802840B8
 
-Code800B1D3C.c:
+StartupMessages.c:
 	.text       start:0x800B1D3C end:0x800B2314
 	.bss        start:0x801F5DA8 end:0x801F5E20
 

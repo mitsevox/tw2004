@@ -48,7 +48,7 @@ static void UIText_Draw(UIText* pText) {
     f32 fG;
     f32 fA;
     f32 fB;
-    UIColorTable* pTable;
+    UIFileTable* pTable;
     s16 nColor;
     u8* pRGBA;
 
@@ -67,7 +67,7 @@ static void UIText_Draw(UIText* pText) {
     vPos.y = SCREEN_HEIGHT * (pText->vPosition[1] / SCREEN_HEIGHT);
     vPos.z = 1.0f;
     vPos.w = 1.0f;
-    fn_80012B9C(t.fScaleX, t.fScaleY);
+    FO_vSetCurrentScaleFactor(t.fScaleX, t.fScaleY);
     fn_80012B6C(m[2][2]);
     UIText_SetFontAngle(-t.fAngle);
     UIText_SetFontAlignPoint(t.fPivotX / SCREEN_WIDTH, t.fPivotY / SCREEN_HEIGHT);

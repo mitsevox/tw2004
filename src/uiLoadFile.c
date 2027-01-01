@@ -244,7 +244,7 @@ static u8 UI_TestTextureGroupChkRef(int nKind) {
     return 1;
 }
 
-// Free the menus' picture data if the front end has it: the movie entries' decoded pictures
+// Free the menus' picture data if the front end has it: the decoded pictures
 // (UI_FreeAllEntryPictures) and the picture list (FrontEnd.pPictureList, NULL after);
 // UI_RestoreMenuPictures brings it back from ARAM. FEgolferanim.c's FE_vUpdateGolferAll and
 // UI_CloseInterface call it.
@@ -258,7 +258,7 @@ void UI_FreeMenuPictures(void) {
 
 // If the front end has no picture list, bring the menus' copy back from ARAM (gUIPicturesAram),
 // relocate it, hand it to the front end (FrontEnd.pPictureList) and resolve the UI file's entries again
-// (UI_RefreshFileEntries). Code80090940.c calls it before decoding a movie entry's picture.
+// (UI_RefreshFileEntries). UI_DecodeEntryPicture calls it before decoding a picture.
 void UI_RestoreMenuPictures(void) {
     UINamedList* pData;
 

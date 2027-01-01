@@ -197,11 +197,11 @@ order	area	file	task	scope	state
 194	Game modes	GameMode22.c	pass	the whole file	open
 195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	open
 196	Career	Calendar.c	pass	the whole file	done
-197	Career	LadderMap.c	pass	the whole file	open
-198	Career	GameMode4Menu.c	pass	the whole file	open
-199	Career	fe_stats.c	pass	the whole file	open
+197	Career	LadderMap.c	pass	the whole file	done
+198	Career	GameMode4Menu.c	pass	the whole file	done
+199	Career	fe_stats.c	pass	the whole file	done
 200	Career	FE_CalendarPopups.c	pass	the whole file	done
-201	Career	CalendarScreen.c	pass	the whole file	open
+201	Career	CalendarScreen.c	pass	the whole file	done
 202	Career	PGATourSimulation.c	chunk 1/3	GetEntrantMCPtr .. GM_PgaTourSim_GetGolferIDFromEntrantID	open
 203	Career	PGATourSimulation.c	chunk 2/3	GetLastHoleToScore .. CalcRankingsForStat	open
 204	Career	PGATourSimulation.c	chunk 3/3	CalcSimplePlayerStats .. GM_PgaTourSim_SetScoresDirty	open
@@ -344,13 +344,13 @@ order	area	file	task	scope	state
 339	EA UI Studio library	UIStudio.c	whole-file review	the whole file	open
 340	EA UI Studio library	UISStack.c	chunk 1/1	_UISPatchFncPC .. UISStackProcess	open
 341	EA UI Studio library	UISStack.c	whole-file review	the whole file	open
-342	Front end and UI	uiTransform.c	pass	the whole file	open
-343	Front end and UI	FEObject.c	pass	the whole file	open
+342	Front end and UI	uiTransform.c	pass	the whole file	done
+343	Front end and UI	FEObject.c	pass	the whole file	done
 344	Front end and UI	uiObject.c	pass	the whole file	open
-345	Front end and UI	Code80090940.c	pass	the whole file	open
-346	Front end and UI	Code800B1D3C.c	pass	the whole file	open
-347	Front end and UI	uiEATrax.c	pass	the whole file	open
-348	Front end and UI	FE_LogoDesign.c	pass	the whole file	open
+345	Front end and UI	uiPicture.c	pass	the whole file	done
+346	Front end and UI	StartupMessages.c	pass	the whole file	done
+347	Front end and UI	uiEATrax.c	pass	the whole file	done
+348	Front end and UI	FE_LogoDesign.c	pass	the whole file	done
 349	Front end and UI	uiText.c	pass	the whole file	open
 350	Front end and UI	PasswordManager.c	pass	the whole file	open
 351	Front end and UI	uiLoadFile.c	pass	the whole file	open

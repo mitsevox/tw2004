@@ -543,8 +543,10 @@ int  TG_iAddTextureGroup(TexBank* pBank); // puts a bank made elsewhere in a fre
 void TG_vRemoveTextureGroupID(int nSlot); // empties slot nSlot, the bank not freed
 void TG_vFreeTextureGroupID(int nSlot); // frees the bank in slot nSlot and empties the slot
 void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup); // LLTex.c: empty
-TexBank* fn_800106C4(int nSlot);        // the bank in slot nSlot
-int  fn_800107C0(struct TStreamData* pObject, TexBank* pBank, int n);     // loads a bank: its slot
+TexBank* TG_spGetTextureGroup(int nSlot); // the bank in slot nSlot
+// loads a stream object's bank into a slot; gives the slot
+int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
+                                       int iVRAMOffset_p);
 
 // ---- disc reads (LLFileIO_Gc.c) ------------------------------------------------------------------
 
@@ -1578,6 +1580,8 @@ typedef enum FO_ETextFlags {
 } FO_ETextFlags;
 
 // FO_SFontPacket.nColor: the packet's own color; the values below it pick one of gFontColors.
+#define FO_COLOR_GRAY   10
+#define FO_COLOR_WHITE  11
 #define FO_COLOR_CUSTOM 18
 #define FO_NUM_COLORS   19
 
@@ -1595,7 +1599,7 @@ s32  FO_eGetCurrentAddMode(void);
 void UFont_DrawQueue(void);
 void fn_80012B2C(f32 x0, f32 x1);
 void fn_80012B6C(f32 x0);
-void fn_80012B9C(f32 x0, f32 x1);
+void FO_vSetCurrentScaleFactor(f32 fWidthScaleFactor_p, f32 fHeightScaleFactor_p);
 void fn_80012C54_SetWordWrap(s32 v);
 void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3);
 s32  UFont_FindFreeSlot(void);
@@ -1839,7 +1843,7 @@ void RenderView_SetUseCurrentMatrices(int a);
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom);  // both edges inclusive
 void RenderState_SetPicture(struct LLPict* pPict);           // texture the next draw with pPict
 void RenderView_MakePictUV(f32* pUV, struct LLPict* pPict);  // a quad's UVs covering pPict
-void FO_vSetCurrentColor(s32 nColor);           // the next strings' colour
+void FO_vSetCurrentColor(s32 nColor);           // the next strings' color
 void ScreenClear_DarkenScreen(u8 bFade);    // ScreenClear.c: a black quad over 1, 2 or 30 frames
 void Input_vSelectControlSet(s8 set);                   // the row of gInputButtonMap to use
 u32  Input_uiMap(int nButton, u8 held);                  // a button's mask, for the pressed or held half

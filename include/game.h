@@ -800,23 +800,41 @@ void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriv
 u8   GM_Currently_RealtimeMode(void);                 // GameModeDriverRTE.c
 
 // FE_Calendar.c: the career calendar. Its functions come in tables of three, indexed by
-// CareerCalendar.nDriver: no career, the PGA TOUR season (GameModeDriverPGATour.c), the real-time
-// events (GameModeDriverRTE.c). The calendar shows one month as a grid of 35 day cells.
+// CareerCalendar.nDriver (CALENDAR_DRIVER_*): the online tournaments (stubs), the PGA TOUR season
+// (GameModeDriverPGATour.c), the real-time events (GameModeDriverRTE.c). The calendar shows one
+// month as a grid of 35 day cells.
 typedef struct CareerCalendar {
     u16  nToday;                // 0x00  the career's current day (ResetCalendarState)
-    u16  nSelected;             // 0x02  the day the cursor is on
+    u16  nSelected;             // 0x02  the day selected (Calendar_SelectCell)
     s32  nMonth;                // 0x04  the month shown, 1..12
     u32  nYear;                 // 0x08  and its year
     u32  nFirstCell;            // 0x0C  the cell of the month's first day
     u32  nEndCell;              // 0x10  the cell after its last day
     u32  nPrevMonthDays;        // 0x14  the days in the month before
-    s32  nDriver;               // 0x18  0 none, 1 PGA TOUR, 2 real-time events
+    s32  nDriver;               // 0x18  whose events it shows (CALENDAR_DRIVER_*)
     s32  nPopupType;            // 0x1C  which panel the day's details show (CALENDAR_POPUP_*;
                                 //       Calendar_SelectCell)
     u8   bSeasonOver;           // 0x20  the PGA TOUR season has no event left
     u8   unk21[0x28 - 0x21];
 } CareerCalendar;
 LAYOUT_ASSERT(CareerCalendar, 0x28);
+
+// CareerCalendar.nDriver: whose events the calendar shows.
+enum {
+    CALENDAR_DRIVER_ONLINE = 0,             // the online tournaments: stubs, no day has an event
+    CALENDAR_DRIVER_PGATOUR = 1,            // the PGA TOUR season
+    CALENDAR_DRIVER_REALTIME = 2            // the real-time events
+};
+
+// The color of a day cell (Calendar_FillCell). Only the PGA TOUR driver sets the last four.
+enum {
+    CALENDAR_CELLCOLOR_NO_EVENT = 0,        // no event, or not the PGA TOUR calendar
+    CALENDAR_CELLCOLOR_OTHER_MONTH = 1,     // a day of the month before or after the one shown
+    CALENDAR_CELLCOLOR_PAST_EVENT = 2,      // a past tournament
+    CALENDAR_CELLCOLOR_UPCOMING_EVENT = 3,  // a tournament to come
+    CALENDAR_CELLCOLOR_CURRENT_EVENT = 4,   // the player's current tournament
+    CALENDAR_CELLCOLOR_WON_EVENT = 5        // a past tournament the player won
+};
 
 // CareerCalendar.nPopupType: the day-details panel, each with its rows in FE_CalendarPopups.c.
 enum {
@@ -834,8 +852,8 @@ extern CareerCalendar CalendarState;
 extern char* (*gCalendarGetEventName[3])(u16 nDate);    // the name of the event on a day ("" none)
 extern u16 (*gCalendarGetCurrentDay[3])(void);           // the career's current day
 // The calendar screen's (CalendarScreen.c) per-driver tables.
-extern u8 (*gCalendarAtEarliest[3])(void);             // the month before; 0: the calendar may move there
-extern u8 (*gCalendarAtLatest[3])(void);             // the month after
+extern u8 (*gCalendarAtEarliest[3])(void);             // 1: no month before the one shown
+extern u8 (*gCalendarAtLatest[3])(void);             // 1: no month after it
 // A day cell: its text, color and button state; returns its icon (-1 none; Calendar_FillCell).
 extern s32 (*gCalendarFillCell[3])(char* sz, u16 nDate, s32* pCellColor, s32* pCellState);
 extern void (*gCalendarGetLine[3])(int nLine, char* sz);

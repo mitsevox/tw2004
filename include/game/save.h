@@ -178,11 +178,17 @@ LAYOUT_ASSERT(SponsorSlot, 4);
 // A logo's shape: 64 x 64 (drawn into the texture "__LogoSquare") or 128 x 32 ("__LogoRect").
 #define LOGO_SQUARE 0
 #define LOGO_RECT   1
+#define LOGO_SQUARE_WIDTH   64
+#define LOGO_SQUARE_HEIGHT  64
+#define LOGO_RECT_WIDTH     128
+#define LOGO_RECT_HEIGHT    32
+#define LOGO_NUM_PIXELS     0x1000      // the same for both shapes
+#define LOGO_NUM_COLORS     256         // in the palette all logos share
 
 // A saved user logo (0x1022 bytes): the profile holds five and the logo editor (FE_LogoDesign.c,
-// FE_LogoDesign_GetCurrentLogo) edits the one its LogoEdit.nLogo names.
+// FE_LogoDesign_GetCurrentLogo) edits the one its FE_LogoDesignMgr_t.nLogo names.
 typedef struct LogoRecord {
-    u8   aPixels[0x1000];       // 0x0000  64 x 64 or 128 x 32 colour indexes
+    u8   aPixels[LOGO_NUM_PIXELS];  // 0x0000  palette indexes, row by row
     char szName[0x20];          // 0x1000
     u8   bSaved;                // 0x1020  kept by GM_vSaveLogo (clear: not made yet)
     u8   nShape;                // 0x1021  LOGO_SQUARE or LOGO_RECT
@@ -410,6 +416,10 @@ extern SaveProfile* gpSaveData;         // the save profiles, SAVE_NUM_SLOTS of 
 extern SaveProfile* gpPasswordUnlocks;  // unlocks that hold for every profile: the starting ones
                                         // (PasswordManager_SetDefaults) and the cheat codes'
 extern SponsorSlot gStartingSponsor;    // a new profile's first sponsor (see SponsorSlot)
+// The cheat codes' bits in gPasswordEnteredBits.
+enum {
+    PASSWORD_SHERWOOD_TARGET = 6            // "SHERWOOD TARGET"
+};
 extern u32 gPasswordEnteredBits[8];     // the cheat codes entered, one bit each (0..6;
                                         // PasswordManager_IsPasswordEntered);
                                         // FE_CrAP_IsItemLocked's lock kind 6 tests bits 1..5
