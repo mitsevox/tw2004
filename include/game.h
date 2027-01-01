@@ -908,6 +908,7 @@ s32  GetCellIndexFromDate(u16 nDate);
 
 // GameMode_SkillZoneBase.c: what the target games (modes 13..17) share
 
+#define SKILLZONE_MAX_TARGET_HITS         4     // modes 13 and 16: how often a target scores
 #define SKILLZONETARGET_NUM_BALLS         20    // mode 16: the balls a player starts with
 #define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17
 
@@ -966,8 +967,8 @@ s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID);
 // (not GameModeSkillZoneCapture_GetTotalTargetsHit: it is called directly, per player).
 int  GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer);         // GameMode_SkillZoneCapture.c
 s32  GameModeSkillZoneCapture_GetShotEarned(s32 nPlayer);              // GameMode_SkillZoneCapture.c
-s32  GameModeSkillZoneTarget_GetShotEarned(s32 nPlayer);               // GameMode_SkillZoneTarget.c
-s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 nPlayer);          // GameMode_SkillZoneTarget.c
+s32  GameModeSkillZoneTarget_GetShotEarned(s32 PlayerID);              // GameMode_SkillZoneTarget.c
+s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 PlayerID);         // GameMode_SkillZoneTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 nPlayer);       // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 nPlayer); // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTimed_GetShotEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c

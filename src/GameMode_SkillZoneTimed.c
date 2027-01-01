@@ -284,7 +284,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 break;
             }
         }
-        if (gPlayers[nPlayer].greensHit[nTarget] > 3) {
+        if (gPlayers[nPlayer].greensHit[nTarget] > SKILLZONE_MAX_TARGET_HITS - 1) {
             fScale = 0.0f;
             gTimedShotPoints = 0;
             gTimedShotSeconds = 0;
@@ -622,7 +622,7 @@ static void GameModeSkillZoneTimed_CollisionActor(int nPlayer, int nId) {
 // Which marker model target nTarget shows for the player (pfnGreenType, GoDynObj.c): 1 once they
 // have hit it 4 times (closed out, it pays no more), else 0.
 static s32 GameModeSkillZoneTimed_GreenType(int nPlayer, int nTarget) {
-    if (gPlayers[nPlayer].greensHit[nTarget] > 3) {
+    if (gPlayers[nPlayer].greensHit[nTarget] > SKILLZONE_MAX_TARGET_HITS - 1) {
         return 1;
     }
     return 0;
