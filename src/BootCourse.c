@@ -121,8 +121,8 @@ u8 fn_8009A1EC(void) {
 void DEMO_Restore(void) {
     s32 n28;
     if (gSession.bDemo != 0) {
-        n28 = gSession.n28;
+        n28 = gSession.nRoundsStarted;
         Mem_cpy(&gSession, &lbl_801DB8A0, sizeof(Session));
-        gSession.n28 = n28;
+        gSession.nRoundsStarted = n28;
     }
 }

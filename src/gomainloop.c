@@ -300,7 +300,7 @@ static f32 gomainloop_StrippedFn(f32 x) {
 }
 
 f32 fn_8006C630(void) {
-    return lbl_802811F0->f18;
+    return lbl_802811F0->fAmount;
 }
 
 // Run inside wait loops (memory card, AnimStream): the sound (Gaud_Cycle), the GBA cable
@@ -310,19 +310,19 @@ void fn_8006C63C(void) {
     if (Gba_GetState() != -1 && Gba_GetState() != 0x12 && Gba_GetState() != 0x11) {
         Gba_PollLink();
     }
-    if (!lbl_80281B8E) {
-        lbl_80281B8E = OSGetResetButtonState();
+    if (!gbResetButtonPressed) {
+        gbResetButtonPressed = OSGetResetButtonState();
     }
     Displ_WaitFrameEmpty();
 }
 
-// Hands the frame parity (lbl_80281B88 & 1) to fn_8006DC40 and fn_800162A4 (both empty) and,
+// Hands the frame parity (gDispFrameCount & 1) to fn_8006DC40 and fn_800162A4 (both empty) and,
 // outside start-up (game type 1), to CharacterRender_SetCurrentBuffer.
 void fn_8006C69C(void) {
-    fn_8006DC40(lbl_80281B88 & 1);
-    fn_800162A4(lbl_80281B88 & 1);
+    fn_8006DC40(gDispFrameCount & 1);
+    fn_800162A4(gDispFrameCount & 1);
     if (gSession.nGameType != GAMESTATE_STARTUP) {
-        CharacterRender_SetCurrentBuffer(lbl_80281B88 & 1);
+        CharacterRender_SetCurrentBuffer(gDispFrameCount & 1);
     }
 }
 
@@ -457,7 +457,7 @@ void fn_8006C968(void) {
     f32 fB = 128.0f;
 
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
     RenderState_SetFogStart(46.875f);
     RenderState_SetFogEnd(560.25f);
     RenderState_SetFogColour(fRG, fRG, fB);
@@ -606,10 +606,10 @@ void GO_vInitIG(void) {
     Grass_InitModule();
     TI_vResetCounter(TI_COUNTER_GAME);
     TI_vStartCounter(TI_COUNTER_GAME);
-    if (gSession.nC == 3) {
+    if (gSession.nExitMode == 3) {
         GM_SetModeType(GM_PlayNow_mode);
         PlayNow_StartChallenge();
-        gSession.nC = 0;
+        gSession.nExitMode = 0;
     }
     GM_SetupDefaultProfile();
     GUI_ClearControllersPulled();
@@ -719,7 +719,7 @@ void fn_8006CFC8(void) {
 static u8 GO_bMainLoopDone(void) {
     u8 bDone = 0;
 
-    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && (gSession.bEndLoop || gSession.nC == 2)) {
+    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && (gSession.bEndLoop || gSession.nExitMode == 2)) {
         bDone = 1;
         gSession.bEndLoop = 0;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && fn_8006DC34()) {
@@ -740,13 +740,13 @@ static u8 GO_bMainLoopDone(void) {
             bDone = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        if (gSession.nC == 2) {
+        if (gSession.nExitMode == 2) {
             bDone = 1;
         }
         if (UI_IsClosed()) {
             bDone = 1;
         }
-    } else if (gSession.nGameType == GAMESTATE_STARTUP && (gSession.bEndLoop || gSession.nC == 2)) {
+    } else if (gSession.nGameType == GAMESTATE_STARTUP && (gSession.bEndLoop || gSession.nExitMode == 2)) {
         ScreenClear_DarkenScreen(1);
         bDone = 1;
         gSession.bEndLoop = 0;
@@ -784,9 +784,9 @@ void fn_8006D27C(void) {
     fn_800A2BA8();
     if (gSession.nSplitScreen && ViewController_IsActive(0) && ViewController_IsActive(1)
         && GM_GetCurrentHoleSplitScreenLowDetail()) {
-        gSession.b11 = 1;
+        gSession.bLowDetail = 1;
     } else {
-        gSession.b11 = 0;
+        gSession.bLowDetail = 0;
     }
     fn_80093AD4();
     Character_UpdateAll(gSession.fFrameTime);
@@ -803,7 +803,7 @@ void fn_8006D27C(void) {
         ViewController_Update(nView);
         if (nView < 2) {
             fn_800A2BBC(nView);
-            if (!gSession.nSplitScreen && !gSession.b11 && nView < 2) {
+            if (!gSession.nSplitScreen && !gSession.bLowDetail && nView < 2) {
                 Grass_UpdateView();
             }
             Ter_DrawHoleView(nView);
@@ -842,7 +842,7 @@ void fn_8006D27C(void) {
         fn_8006DEA8();
         Character_PreRenderAll();
         SKN_DrawBoneTris(nView);
-        if (!gSession.b11 && nView < 2) {
+        if (!gSession.bLowDetail && nView < 2) {
             for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
                 Character_ClipTest(gPlayers[nPlayer].pChar, nPlayer);
                 if (Character_GetShadowClipResult(gPlayers[nPlayer].pChar) != 2 && nPlayer
@@ -858,7 +858,7 @@ void fn_8006D27C(void) {
         } else {
             Character_RenderAll(0);
         }
-        if (!gSession.b11 && nView < 2) {
+        if (!gSession.bLowDetail && nView < 2) {
             for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
                 Character_ClipTest(gPlayers[nPlayer].pChar, nPlayer);
                 if (Character_GetShadowClipResult(gPlayers[nPlayer].pChar) != 2 && nPlayer
@@ -882,7 +882,7 @@ void fn_8006D27C(void) {
         if (!fn_8006D1C0(nView) || nState == GS_GREEN_MORPH) {
             gPlayers[ViewController_GetActivePlayerNumber(nView)].pChar->uCharFlags &= ~1;
         }
-        if (!gSession.nSplitScreen && !gSession.b11 && nView < 2) {
+        if (!gSession.nSplitScreen && !gSession.bLowDetail && nView < 2) {
             Grass_Render();
         }
         fn_80039358(nView);
@@ -1014,13 +1014,13 @@ void fn_8006D8E8(void) {
             gSession.fFrameTime = 0.0f;
         }
         if (gSession.nGameType != GAMESTATE_STARTUP) {
-            gSession.n20 += (u32)(16.0f * (FRAME_RATE * gSession.fFrameTime));
+            gSession.nFrameCount16ths += (u32)(16.0f * (FRAME_RATE * gSession.fFrameTime));
             uLast = uNow;
-            gSession.nFrameCount = (u32)gSession.n20 >> 4;
-            gSession.f1C += gSession.fFrameTime;
-            if (gSession.f1C >= 1.0f) {
+            gSession.nFrameCount = (u32)gSession.nFrameCount16ths >> 4;
+            gSession.fSecondTimer += gSession.fFrameTime;
+            if (gSession.fSecondTimer >= 1.0f) {
                 EVENT_Trigger(0xFF, 0x1A, NULL, -1);
-                gSession.f1C = 0.0f;
+                gSession.fSecondTimer = 0.0f;
             }
         }
         fn_800080D0();
@@ -1107,7 +1107,7 @@ void fn_8006DBD4(void) {
 
 void fn_8006DC20(f32 f) {
     if (gpFrontEnd != NULL) {
-        gpFrontEnd->f18 = f;
+        gpFrontEnd->fDrawDepth = f;
     }
 }
 
@@ -1151,7 +1151,7 @@ void fn_8006DCA8(s32 nWidth, s32 nHeight, s32 nC, s32 nKind) {
     }
     fn_8002F260(2, gpScreenCopy->nWidth, gpScreenCopy->nHeight, nKind, 8, 1);
     gpScreenCopy->nSize = fn_8002F454(1);
-    gpScreenCopy->pPixels = lbl_801D3950[1].pBuffer;
+    gpScreenCopy->pPixels = gRenderSurfaces[1].pBuffer;
 }
 
 // Frees the screen copy's surface, if it has one.
@@ -1286,11 +1286,11 @@ void fn_8006E0B8(void) {
 void fn_8006E0BC(void) {
 }
 
-// 1 when gSession.options.nWeather is 2 and lbl_802811F0's n10 equals its n0C, else 0.
+// 1 when gSession.options.nWeather is 2 and lbl_802811F0's nHolesPlayed equals its nDuration, else 0.
 u8 fn_8006E0C0(void) {
     int b = 0;
 
-    if (gSession.options.nWeather == 2 && lbl_802811F0->n10 == lbl_802811F0->n0C) {
+    if (gSession.options.nWeather == 2 && lbl_802811F0->nHolesPlayed == lbl_802811F0->nDuration) {
         b = 1;
     }
     return b;

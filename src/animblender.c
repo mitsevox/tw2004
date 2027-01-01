@@ -104,17 +104,17 @@ void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn
     if ((*ppNode)->nFormat == 0) {
         (*ppNode)->pPose = AllocPoolMem(gSkelPosePool);
         if ((*ppNode)->pPose == NULL) return;
-        BitArray_ClearArray((*ppNode)->pPose->a0, 128);
-        BitArray_ClearArray((*ppNode)->pPose->a10, 128);
-        BitArray_FillArray((*ppNode)->pPose->a20, 128);
-        BitArray_FillArray((*ppNode)->pPose->a30, 128);
+        BitArray_ClearArray((*ppNode)->pPose->aRotBits, 128);
+        BitArray_ClearArray((*ppNode)->pPose->aPosBits, 128);
+        BitArray_FillArray((*ppNode)->pPose->aPosBlendBits, 128);
+        BitArray_FillArray((*ppNode)->pPose->aRotBlendBits, 128);
     } else if ((*ppNode)->nFormat == 1) {
         (*ppNode)->pPose = AllocPoolMem(gMorphPosePool);
         if ((*ppNode)->pPose == NULL) return;
-        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.a0, 128);
-        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.a10, 128);
-        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.a20, 128);
-        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.a30, 128);
+        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.aRotBits, 128);
+        BitArray_ClearArray(((SkelPose1*)(*ppNode)->pPose)->pose.aPosBits, 128);
+        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.aPosBlendBits, 128);
+        BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->pose.aRotBlendBits, 128);
         for (i = 0; i < 3; i++) {
             BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].aBits, SKELPOSE_NUM_MORPHS);
             for (j = 0; j < SKELPOSE_NUM_MORPHS; j++) {
@@ -125,7 +125,7 @@ void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn
     pNode = *ppNode;
     if (pNode->nType == 0) {
         pNode->u.src.pSrc = NULL;
-        ((SKASourceNode*)pNode)->n30 = 0;
+        ((SKASourceNode*)pNode)->nUnread = 0;
         pNode->u.src.fFrom = pNode->u.src.fTo = 0.0f;
     } else if (pNode->nType == 1) {
         pNode->u.blend.pfnBlend = pfnBlend;
@@ -309,13 +309,13 @@ void SKAChannel_SetChannel(SKABlendNode* pNode, SKABlendNode* pNew, void* pClip,
     }
     pNew->nType = 0;
     pNew->u.src.pSrc = pClip;
-    ((SKASourceNode*)pNew)->f2C = 0.0f;
+    ((SKASourceNode*)pNew)->fUnreadClipTime = 0.0f;
     pNew->u.src.fFrom = 0.0f;
     pNew->fStart = 0.0f;
     if (pNew->nFormat == 0) {
-        pNew->fEnd = pNew->u.src.fTo = ((Clip*)pClip)->f18;
+        pNew->fEnd = pNew->u.src.fTo = ((Clip*)pClip)->fDuration;
     } else if (pNew->nFormat == 1) {
-        pNew->fEnd = pNew->u.src.fTo = ((MtaLib*)pClip)->f1C;
+        pNew->fEnd = pNew->u.src.fTo = ((MtaLib*)pClip)->fDuration;
     }
     pNew->fWeight = fWeight;
 }
@@ -335,7 +335,8 @@ void SKABlender_SetBlender(SKABlendNode* pNode, SKABlendFn pfnBlend, f32 fWeight
 // Poses the tree at pNode at fTime (its player's time): takes its times from its children; gives
 // back a child marked to be freed once it has ended (bFreeASAP) when it has, while the other plays;
 // poses each channel at its clip time (fTime's place between fStart and fEnd carried over to
-// fFrom..fTo, clamped, kept in f2C; a format 0 channel past its clip's end keeps its last pose) and
+// fFrom..fTo, clamped, kept in fUnreadClipTime; a format 0 channel past its clip's end keeps its last pose)
+// and
 // each blender the same way; then mixes the children with pfnBlend. In a gap between two format 0
 // channels, when only the earlier one's clip holds the club in the hand (clip flag 0x10,
 // Character_UpdateClubAttachment), its grip bone takes the grip held from the root (qGripFromRoot,
@@ -405,7 +406,7 @@ void SKABlender_Update(Character* pChar, SKABlendNode* pNode, CharModel* pModel,
                 } else if (fClip < pChild->u.src.fFrom) {
                     fClip = pChild->u.src.fFrom;
                 }
-                ((SKASourceNode*)pChild)->f2C = fClip;
+                ((SKASourceNode*)pChild)->fUnreadClipTime = fClip;
                 if (pChild->nFormat == 0) {
                     if (bInside) {
                         SKA_Update(pChar, pChild->u.src.pSrc, pChild->pPose, 0, fClip);
@@ -600,7 +601,7 @@ f32 SKABlender_GetTagTime(SKABlendNode* pNode, u64 uEvent) {
 }
 
 // Resets an animation player: time, flags, play count and queued transition 0, time
-// scale (fTimeScale) 1, and its ten entries chained both ways from p44.
+// scale (fTimeScale) 1, and its ten entries chained both ways from pUnreadFirstEntry.
 void SKATime_Init(TSKATime* pPlayer) {
     int i;
     AnimPlayerEntry* pPrev;
@@ -608,18 +609,18 @@ void SKATime_Init(TSKATime* pPlayer) {
     pPlayer->fTime = 0.0f;
     pPlayer->nPlays = 0;
     pPlayer->uFlags = 0;
-    pPlayer->n00 = 0;
+    pPlayer->nUnread1 = 0;
     pPlayer->fTimeScale = 1.0f;
     pPlayer->nTransitionState = 0;
     pPlayer->fTransitionTime = 0.0f;
-    pPlayer->n3C = 0;
-    pPlayer->n40 = 0;
-    pPlayer->p44 = &pPlayer->a48[0];
+    pPlayer->nUnread2 = 0;
+    pPlayer->nUnread3 = 0;
+    pPlayer->pUnreadFirstEntry = &pPlayer->aEntries[0];
     pPrev = NULL;
     for (i = 0; i < 10; i++) {
-        pPlayer->a48[i].pNext = (i < 9) ? &pPlayer->a48[i + 1] : NULL;
-        pPlayer->a48[i].pPrev = pPrev;
-        pPrev = &pPlayer->a48[i];
+        pPlayer->aEntries[i].pNext = (i < 9) ? &pPlayer->aEntries[i + 1] : NULL;
+        pPlayer->aEntries[i].pPrev = pPrev;
+        pPrev = &pPlayer->aEntries[i];
     }
 }
 
@@ -679,7 +680,7 @@ void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
                 if (pPlayer->uFlags & 0x100) {
                     pPlayer->fTime = 0.0f;
                     pPlayer->uFlags &= ~0x105;
-                    pPlayer->n00 = 0;
+                    pPlayer->nUnread1 = 0;
                     pPlayer->nPlays = 1;
                     return;
                 }

@@ -17,31 +17,31 @@ static void fn_800B6CD8(int nX, int nY, u8* szText);
 static int  fn_800B6DA4(const char* szText);
 static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph);
 
-DiscGlyph lbl_801F66A8[107];
+DiscGlyph gDiscErrorGlyphs[107];
 
-u8 lbl_802814D0 = 1;
-u8 lbl_802814D1 = 1;
-u8 lbl_802814D2 = 1;
+u8 gbDiscErrorFillBackground = 1;
+u8 gbDiscErrorFixedWidth = 1;
+u8 gbDiscErrorCellPositions = 1;
 
-u32  lbl_80282198;
-u16* lbl_80282194;
-u16  lbl_80282190;
-s32  lbl_8028218C;
-s32  lbl_80282188;
+u32  gDiscErrorFrameBufferSize;
+u16* gpDiscErrorFrameBuffer;
+u16  gDiscErrorTextColor;
+s32  gDiscErrorScreenWidth;
+s32  gDiscErrorScreenHeight;
 
 // The font: 107 glyphs of 8 x 8 pixels, one nibble per pixel.
-u32 lbl_8018FFE0[107 * 8] __attribute__((aligned(32))) = {
+u32 gDiscErrorFont[107 * 8] __attribute__((aligned(32))) = {
 #include "DiscError_font.inc"
 };
 
-DiscColor lbl_80190D40[9] = {
+DiscColor gDiscErrorColors[9] = {
     {0xB4, 0x80, 0x80}, {0xA2, 0x2C, 0x8E}, {0x83, 0x9C, 0x2C}, {0x70, 0x48, 0x3A}, {0x54, 0xB8, 0xC6},
     {0x41, 0x64, 0xD4}, {0x23, 0xD4, 0x72}, {0x10, 0x80, 0x80}, {0x80, 0x80, 0x80},
 };
 
 // Write the drawn screen back from the CPU cache.
 void fn_800B6924(void) {
-    DCStoreRange(lbl_80282194, lbl_80282198);
+    DCStoreRange(gpDiscErrorFrameBuffer, gDiscErrorFrameBufferSize);
 }
 
 // Set the frame buffer's size and measure every glyph of the font: its first and last lit
@@ -56,13 +56,13 @@ void fn_800B694C(s32 nWidth, s32 nHeight, u32 uSize) {
     int bDrop;
     int j;
 
-    lbl_8028218C = nWidth;
-    lbl_80282188 = nHeight;
-    lbl_80282198 = uSize;
+    gDiscErrorScreenWidth = nWidth;
+    gDiscErrorScreenHeight = nHeight;
+    gDiscErrorFrameBufferSize = uSize;
     for (n = 0; n < 107; n++) {
         uBits = 0;
         for (i = 0; i < 8; i++) {
-            uBits |= lbl_8018FFE0[n * 8 + i];
+            uBits |= gDiscErrorFont[n * 8 + i];
         }
         if (uBits != 0) {
             u = uBits;
@@ -91,17 +91,17 @@ void fn_800B694C(s32 nWidth, s32 nHeight, u32 uSize) {
             nLeft = 0;
             nRight = 3;
         }
-        lbl_801F66A8[n].nLeft = nLeft;
-        lbl_801F66A8[n].nRight = nRight;
-        lbl_801F66A8[n].nWidth = nRight + 1 - nLeft;
+        gDiscErrorGlyphs[n].nLeft = nLeft;
+        gDiscErrorGlyphs[n].nRight = nRight;
+        gDiscErrorGlyphs[n].nWidth = nRight + 1 - nLeft;
         bDrop = (n == 'g' - 0x20 || n == ',' - 0x20 || n == ';' - 0x20 || n == 'j' - 0x20 ||
                  n == 'p' - 0x20 || n == 'q' - 0x20 || n == 'y' - 0x20);
-        lbl_801F66A8[n].nDrop = bDrop ? 2 : 0;
+        gDiscErrorGlyphs[n].nDrop = bDrop ? 2 : 0;
     }
 }
 
 void fn_800B6C0C(void* pFrameBuffer) {
-    lbl_80282194 = pFrameBuffer;
+    gpDiscErrorFrameBuffer = pFrameBuffer;
 }
 
 // printf onto the screen at (nX, nY).
@@ -116,7 +116,7 @@ static void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
 }
 
 static void fn_800B6CD0(u16 nColor) {
-    lbl_80282190 = nColor;
+    gDiscErrorTextColor = nColor;
 }
 
 // Draw a string, characters outside 0x20..0x8A as spaces.
@@ -126,7 +126,7 @@ static void fn_800B6CD8(int nX, int nY, u8* szText) {
     u8 c;
 
     c = *szText;
-    if (lbl_802814D2) {
+    if (gbDiscErrorCellPositions) {
         nX *= 8;
     }
     while (c != 0) {
@@ -136,12 +136,12 @@ static void fn_800B6CD8(int nX, int nY, u8* szText) {
             c = 0x20;
         }
         n = c - 0x20;
-        pGlyph = &lbl_801F66A8[n];
-        if (lbl_802814D1) {
+        pGlyph = &gDiscErrorGlyphs[n];
+        if (gbDiscErrorFixedWidth) {
             pGlyph = NULL;
         }
         fn_800B6E1C(nX, nY, n * 8, pGlyph);
-        if (lbl_802814D1) {
+        if (gbDiscErrorFixedWidth) {
             nX += 8;
         } else {
             nX += pGlyph->nWidth;
@@ -158,7 +158,7 @@ static int fn_800B6DA4(const char* szText) {
 
     nWidth = 0;
     while ((c = *szText++) != 0) {
-        if (lbl_802814D1) {
+        if (gbDiscErrorFixedWidth) {
             nWidth += 8;
         } else {
             if (c < 0x20) {
@@ -167,13 +167,13 @@ static int fn_800B6DA4(const char* szText) {
                 c = 0x20;
             }
             n = c - 0x20;
-            nWidth += lbl_801F66A8[n].nWidth;
+            nWidth += gDiscErrorGlyphs[n].nWidth;
         }
     }
     return nWidth;
 }
 
-// Draw one glyph (its bitmap rows from lbl_8018FFE0[nRow]) at twice the height; without a
+// Draw one glyph (its bitmap rows from gDiscErrorFont[nRow]) at twice the height; without a
 // DiscGlyph every column is drawn (fixed width).
 static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
     u16* pPixel;
@@ -191,19 +191,19 @@ static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
     int nLine;
     int nCol;
 
-    if (lbl_802814D2) {
+    if (gbDiscErrorCellPositions) {
         nY *= 8;
     }
     if (pGlyph != NULL) {
         nY += pGlyph->nDrop;
     }
-    uForeCb = (lbl_80190D40[lbl_80282190].uY << 8) + lbl_80190D40[lbl_80282190].uCb;
-    uBackCb = (lbl_80190D40[7].uY << 8) + lbl_80190D40[7].uCb;
-    uForeCr = (lbl_80190D40[lbl_80282190].uY << 8) + lbl_80190D40[lbl_80282190].uCr;
-    uBackCr = (lbl_80190D40[7].uY << 8) + lbl_80190D40[7].uCr;
+    uForeCb = (gDiscErrorColors[gDiscErrorTextColor].uY << 8) + gDiscErrorColors[gDiscErrorTextColor].uCb;
+    uBackCb = (gDiscErrorColors[7].uY << 8) + gDiscErrorColors[7].uCb;
+    uForeCr = (gDiscErrorColors[gDiscErrorTextColor].uY << 8) + gDiscErrorColors[gDiscErrorTextColor].uCr;
+    uBackCr = (gDiscErrorColors[7].uY << 8) + gDiscErrorColors[7].uCr;
     uFore = uForeCb;
     uBack = uBackCb;
-    pBits = &lbl_8018FFE0[nRow];
+    pBits = &gDiscErrorFont[nRow];
     nY2 = nY * 2;
     bOdd = 0;
     for (nLine = 0; nLine < 8; nLine++) {
@@ -212,13 +212,13 @@ static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
         for (nCol = 0; nCol < 8; nCol++) {
             if (pGlyph == NULL || (nCol >= pGlyph->nLeft && nCol <= pGlyph->nRight)) {
                 if (uBits & 0xF0000000) {
-                    pPixel = lbl_80282194 + nX2 + lbl_8028218C * nY2;
+                    pPixel = gpDiscErrorFrameBuffer + nX2 + gDiscErrorScreenWidth * nY2;
                     pPixel[0] = uFore;
-                    pPixel[lbl_8028218C] = uFore;
-                } else if (lbl_802814D0) {
-                    pPixel = lbl_80282194 + nX2 + lbl_8028218C * nY2;
+                    pPixel[gDiscErrorScreenWidth] = uFore;
+                } else if (gbDiscErrorFillBackground) {
+                    pPixel = gpDiscErrorFrameBuffer + nX2 + gDiscErrorScreenWidth * nY2;
                     pPixel[0] = uBack;
-                    pPixel[lbl_8028218C] = uBack;
+                    pPixel[gDiscErrorScreenWidth] = uBack;
                 }
             }
             if (pGlyph == NULL || (nCol >= pGlyph->nLeft && nCol <= pGlyph->nRight)) {

@@ -72,7 +72,7 @@ void fn_80007524(UObjMesh* pMesh) {
         Circular_MemFreeFunc(pMesh->pParts);
     }
     pChild = pMesh->p10;
-    for (i = 0; i < pMesh->pInfo->n0; i++) {
+    for (i = 0; i < pMesh->pInfo->nChildren; i++) {
         fn_80007524(pChild);
         pChild = pChild->p14;
     }
@@ -95,7 +95,7 @@ void fn_800075CC(UObjModelRoot* pRoot) {
     Circular_MemFreeFunc(pRoot);
 }
 
-// Makes a mesh's parts from the model data at pData: the first gets its type (pInfo->n88) set up
+// Makes a mesh's parts from the model data at pData: the first gets its type (pInfo->nPartType) set up
 // from a UObjPartDesc; when that part is used, the others are copies of it, each on its own array
 // set (made from set 0 when it is not yet). n is not used: fn_8000799C, the only caller, passes it.
 void fn_80007658(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pData, int nCount, int n) {
@@ -105,19 +105,19 @@ void fn_80007658(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pData, int nCount, i
     if (nCount == 0) {
         return;
     }
-    pMesh->pParts = Circular_MemAllocFunc(pMesh->pInfo->n8C * sizeof(UObjMeshPart), MEMTYPE_LOW, 32,
+    pMesh->pParts = Circular_MemAllocFunc(pMesh->pInfo->nParts * sizeof(UObjMeshPart), MEMTYPE_LOW, 32,
                                        "LLObj_Gc.c", 398);
-    Mem_set(pMesh->pParts, 0, pMesh->pInfo->n8C * sizeof(UObjMeshPart));
+    Mem_set(pMesh->pParts, 0, pMesh->pInfo->nParts * sizeof(UObjMeshPart));
     Mem_set(pMesh->abPartUsed, 0, sizeof(pMesh->abPartUsed));
-    desc.n0 = pMesh->pInfo->n8C;
+    desc.n0 = pMesh->pInfo->nParts;
     desc.n4 = nCount;
     desc.u0A = 0;
     desc.pC = pData;
-    desc.u8 = pMesh->pInfo->u8E;
-    if (pMesh->pInfo->b8B & 1) {
+    desc.u8 = pMesh->pInfo->nFrame;
+    if (pMesh->pInfo->uDrawFlags & 1) {
         desc.u0A |= 1;
     }
-    fn_8000827C(pMesh->pParts, &pRoot->aSets[0], pMesh->pInfo->n88, &desc);
+    fn_8000827C(pMesh->pParts, &pRoot->aSets[0], pMesh->pInfo->nPartType, &desc);
     if (pMesh->pParts->u8 != 0) {
         pMesh->abPartUsed[0] = 1;
         pMesh->n20 = pMesh->pParts->u8;
@@ -180,20 +180,20 @@ int fn_8000799C(UObjModelRoot* pRoot, UObjMesh* pMesh, int n, u8** ppData, u8** 
     pMesh->pParts = NULL;
     pMesh->nDrawPart = 0;
     Mem_set(pMesh->abPartUsed, 0, sizeof(pMesh->abPartUsed));
-    if (pMesh->pInfo->n4 != 0) {
+    if (pMesh->pInfo->nCommandWords != 0) {
         pChunk = *ppData;
         *ppData += 8;
         *ppData += 0x78;
-        fn_80007658(pRoot, pMesh, *ppData, pMesh->pInfo->n4 * 2, n);
+        fn_80007658(pRoot, pMesh, *ppData, pMesh->pInfo->nCommandWords * 2, n);
         *ppData = &(*ppData)[((u32*)pChunk)[1] - 0x78];   // past the chunk (its size at [1])
     }
     pMesh->ppChildren = NULL;
-    if (pMesh->pInfo->n0 != 0) {
+    if (pMesh->pInfo->nChildren != 0) {
         pMesh->ppChildren = (UObjMesh**)*ppNext;
-        *ppNext += pMesh->pInfo->n0 * sizeof(UObjMesh*);
+        *ppNext += pMesh->pInfo->nChildren * sizeof(UObjMesh*);
         pChild = pMesh + 1;
-        for (i = 0; i < pMesh->pInfo->n0; i++) {
-            pMesh->ppChildren[pMesh->pInfo->n0 - i - 1] = pChild;
+        for (i = 0; i < pMesh->pInfo->nChildren; i++) {
+            pMesh->ppChildren[pMesh->pInfo->nChildren - i - 1] = pChild;
             if (i != 0) {
                 pChild->p14 = pMesh->p10;
             } else {

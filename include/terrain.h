@@ -24,9 +24,9 @@ typedef struct Ter_PatchReference {
     s32    eClipMethod;         // 0x10  how it is clipped (0..2; 3, off screen, is not listed): the
                                 //       last index of its pSortedPatchList rows
     s32    iRenderPass;         // 0x14  0..2: the first index of its pSortedPatchList rows
-    s32    n18;                 // 0x18  } bytes of its model (Ter_GetMeshFlags 3, 2, 1)
-    s32    n1C;                 // 0x1C  }   bits 0x1, 0x2, 0x4: the passes it is drawn in; with 0x80,
-    s32    n20;                 // 0x20  }   the lists it goes in
+    s32    uGroundFlags3;       // 0x18  } bytes of its model (Ter_GetMeshFlags 3, 2, 1)
+    s32    uGroundFlags2;       // 0x1C  }   bits 0x1, 0x2, 0x4: the passes it is drawn in; with 0x80,
+    s32    uPatchFlags1;        // 0x20  }   the lists it goes in
     struct Ter_PatchReference* pNext[4];   // 0x24  the next in each of its lists
 } Ter_PatchReference;
 LAYOUT_ASSERT(Ter_PatchReference, 0x34);
@@ -37,8 +37,9 @@ typedef struct Ter_ObjectReference {
                                     //       (Ter_BuildObjectDrawLists)
     struct Ter_PatchReference* pContainerPatch; // 0x0C  the patch it is in (Ter_AddPatchObjects)
     f32  fDistanceSquared;      // 0x10  the sort key (Ter_SortObjects, smallest first)
-    f32  f14;                   // 0x14  } Ter_BuildObjectDrawLists draws it opaque when f14 is beyond
-    f32  f18;                   // 0x18  }   fXZDistanceToClosestBallSquared and f18 is above 0
+    f32  fXZDistanceSquared;    // 0x14  } Ter_BuildObjectDrawLists draws it opaque when fXZDistanceSquared is
+                                //       beyond
+    f32  fDistanceAhead;        // 0x18  }   fXZDistanceToClosestBallSquared and fDistanceAhead is above 0
     s8   nLODs;                 // 0x1C  how many levels of detail its model has
     s8   iOpaqueLOD;            // 0x1D  the level drawn opaque
     s8   iTranslucentLOD;       // 0x1E  the level faded in over it
@@ -70,21 +71,23 @@ LAYOUT_ASSERT(Ter_ObjectDrawData, 0x20);
 // The state of one course object (0x40 bytes). Found by patch:
 // iPatchFirstObjectInstanceIndex[patch] + the object's number in it.
 typedef struct Ter_ObjectState {
-    f32  f0;                    // 0x00  Ter_vInitModule: fTreeMinPeriod plus a random share of
+    f32  fPeriod;               // 0x00  Ter_vInitModule: fTreeMinPeriod plus a random share of
                                 //       fTreeDiffPeriod
-    f32  f4;                    // 0x04  handed to row 2 or 3 of SD_SetShaderTypeParameters
+    f32  fInterpValue;          // 0x04  handed to row 2 or 3 of SD_SetShaderTypeParameters
                                 //       (Ter_DrawObjectList), 0.5 the rest; fTreeOverdrive at first
-    f32  f8;                    // 0x08
-    s32  nC;                    // 0x0C
-    f32  f10;                   // 0x10  } Ter_StopCrowdAnimation resets f14 to f10, or to 0 with n18
-    f32  f14;                   // 0x14  }
-    s32  n18;                   // 0x18
-    s32  n1C;                   // 0x1C
-    s32  a20[4];                // 0x20  four flag words read from the object's model (Ter_GetMeshFlags, 0..3)
+    f32  fUnread;               // 0x08
+    s32  nPoseFrames;           // 0x0C
+    f32  fPoseChangeDelay;      // 0x10  } Ter_StopCrowdAnimation resets fPoseChangeTimer to fPoseChangeDelay,
+                                //       or to 0 with nPose
+    f32  fPoseChangeTimer;      // 0x14  }
+    s32  nPose;                 // 0x18
+    s32  nTargetPose;           // 0x1C
+    s32  aFlags[4];             // 0x20  four flag words read from the object's model (Ter_GetMeshFlags, 0..3)
     struct {
-        f32  f0;                // 0x0   Ter_BuildObjectDrawLists sets 1 and n4 3 when it draws the object
+        f32  fFade;             // 0x0   Ter_BuildObjectDrawLists sets 1 and nFadeState 3 when it draws the
+                                //       object
                                 //       opaque
-        s32  n4;                // 0x4
+        s32  nFadeState;        // 0x4
     } aView[2];                 // 0x30  one per view (Ter_TerrainRendererMgr.iCurrentViewContext)
 } Ter_ObjectState;
 LAYOUT_ASSERT(Ter_ObjectState, 0x40);
@@ -114,8 +117,8 @@ typedef struct TerWaveData {
 // The data of the 'tLOD' chunk (Ter_LODLoadCallback); only two values are read.
 typedef struct TerLODData {
     u8   unk0[0xC];
-    f32  fC;                    // 0xC  } made whole numbers into gTerLODDataNear and gTerLODDataFar
-    f32  f10;                   // 0x10 }
+    f32  fNear;                 // 0xC  } made whole numbers into gTerLODDataNear and gTerLODDataFar
+    f32  fFar;                  // 0x10 }
 } TerLODData;
 
 // The terrain renderer (0x11C8 bytes). Ter_GetTGD returns pCourse.
@@ -196,13 +199,14 @@ LAYOUT_ASSERT(Ter_TerrainRendererMgr, 0x11C8);
 extern Ter_TerrainRendererMgr gTerRenderer;
 
 // A step of a crowd member's move from one pose state to another (0x14 bytes; Ter_AnimateObjects): when its
-// states are n0 and n4, f4 is eased toward fC, and once there it goes to state n8 with f4 = f10.
+// states are nPose and n4, fInterpValue is eased toward fC, and once there it goes to state nNextPose with
+// fInterpValue = f10.
 typedef struct TerPoseStep {
-    s32  n0;                    // 0x00
-    s32  n4;                    // 0x04
-    s32  n8;                    // 0x08
-    f32  fC;                    // 0x0C
-    f32  f10;                   // 0x10
+    s32  nPose;                 // 0x00
+    s32  nTargetPose;           // 0x04
+    s32  nNextPose;             // 0x08
+    f32  fEndValue;             // 0x0C
+    f32  fNextStartValue;       // 0x10
 } TerPoseStep;
 
 extern TerPoseStep gTerCrowdPoseSteps[6]; // Ter_AnimateObjects: for objects without bit 0x40 of word 3

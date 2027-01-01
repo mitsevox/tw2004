@@ -56,9 +56,9 @@ void  LI_SetObjectLights(TObject* pObj);
 void  LF_SetCurrentBrightness(f32 f);
 void  SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst, int nView);
 void  SKN_SetMeshMatrices(Skin* pSkin, int n);
-void  SKN_SwapMeshEntries(SkinModel44* pEntries, s32 nEntries);
-void  SKN_SwapMeshEntryLists(SkinModel44* pEntries, s32 nEntries);
-void  SKN_SwapMatrixBlends(SkinModel54* pEntries, s32 nEntries);
+void  SKN_SwapMeshEntries(SkinMatrixList* pEntries, s32 nEntries);
+void  SKN_SwapMeshEntryLists(SkinMatrixList* pEntries, s32 nEntries);
+void  SKN_SwapMatrixBlends(SkinMatrixBlend* pEntries, s32 nEntries);
 void  SKN_FixupModel(SkinModel* pModel);
 void  SKN_SwapModelHeader(SkinModel* pModel);
 void  SKN_SwapDescHeader(SkinDesc* pDesc);
@@ -156,19 +156,19 @@ static f32 Skin_StrippedFn(f32 x) {
 // Draws the character's skin and its club's. uFlags bit 2: only their "shadow" parts, with shader
 // type 10's parameters set to 128 grey (shadow.c). Otherwise every other part, lit: bit 4 picks
 // light set 3; without it light set 0 with the character's lighting entry for this course
-// (Character.p44, SKN_GetLightCourse) and LF_vSetDynamicLightModifiers. The lights' brightness is
+// (Character.pCourseLights, SKN_GetLightCourse) and LF_vSetDynamicLightModifiers. The lights' brightness is
 // 0.5 plus half the ground's light under the character (Ter_GetAmbientLight). Clip mode 1 either way.
 void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     static f32 aShadowParams[4] = { 128.0f, 128.0f, 128.0f, 128.0f };
     f32 vPos[3];
     f32 aParams[4];
-    CharEntry44* pEntry;
+    CharLightParams* pEntry;
     u32 uSet3;
     int nMode;
     u32 uShadow;
 
-    if (pChar->p44 != NULL) {
-        pEntry = &pChar->p44[SKN_GetLightCourse()];
+    if (pChar->pCourseLights != NULL) {
+        pEntry = &pChar->pCourseLights[SKN_GetLightCourse()];
     } else {
         pEntry = NULL;
     }
@@ -180,7 +180,7 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
         } else {
             LF_vSetCurrentLightFogEnvironment(0);
             if (pEntry != NULL) {
-                // port: Character.p44's entries are what lighting.h calls LightParams
+                // port: Character.pCourseLights's entries are what lighting.h calls LightParams
                 LF_vSetLightModifiers((LightParams*)pEntry);
             }
         }
@@ -235,7 +235,7 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     LI_ResetLights();
 }
 
-// The course whose lighting entry (Character.p44) SKN_DrawCharacter lights a character with: the
+// The course whose lighting entry (Character.pCourseLights) SKN_DrawCharacter lights a character with: the
 // current course, except on course 7 (the target games), where the hole (from 0) picks: 0 itself,
 // 1-7 courses 22, 23, 13, 9, 16, 20 and 8, 15-17 course 24, any other 13.
 int SKN_GetLightCourse(void) {
@@ -411,9 +411,9 @@ void LF_LoadCurrentLights(void) {
 }
 
 // Sets the current light set's brightness: the factor its lights' colours are scaled by
-// (LightGroup.v18[0], 1 by default).
+// (LightGroup.vBrightness[0], 1 by default).
 void LF_SetCurrentBrightness(f32 f) {
-    LF_spGetCurrentLightFogEnvironment()->group.v18[0] = f;
+    LF_spGetCurrentLightFogEnvironment()->group.vBrightness[0] = f;
 }
 
 // Sets up a shader object of row nRow of the shader table (lbl_80188E88): takes the row's hooks and
@@ -448,10 +448,10 @@ void LI_LoadLightGroup(LightGroup* pGroup) {
     fn_8006E7A4(pGroup);
 }
 
-// Copies the character's position (its root bone's, Bone.v1C) to pOut; nothing without a character.
+// Copies the character's position (its root bone's, Bone.vLocalPos) to pOut; nothing without a character.
 void SKN_GetCharPosition(Character* pChar, f32* pOut) {
     if (pChar != NULL) {
-        LLMath_CopyVec(pChar->pModel->pBones[0].v1C, pOut);
+        LLMath_CopyVec(pChar->pModel->pBones[0].vLocalPos, pOut);
     }
 }
 
@@ -485,13 +485,13 @@ void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fW
     }
 }
 
-// Byte-swaps nEntries SkinModel44 entries (the meshes the model draws), in place.
-void SKN_SwapMeshEntries(SkinModel44* pEntries, s32 nEntries) {
+// Byte-swaps nEntries SkinMatrixList entries (the meshes the model draws), in place.
+void SKN_SwapMeshEntries(SkinMatrixList* pEntries, s32 nEntries) {
     SwapField aFormat[5] = { { 4, 4 }, { 4, 4 }, { 2, 2 }, { 2, 2 }, { 4, 2 } };
     void* pSrc;
     void* pDst;
     int i;
-    SkinModel44* pEntry = pEntries;
+    SkinMatrixList* pEntry = pEntries;
 
     for (i = 0; i < nEntries; i++) {
         pSrc = pDst = pEntry;
@@ -500,28 +500,29 @@ void SKN_SwapMeshEntries(SkinModel44* pEntries, s32 nEntries) {
     }
 }
 
-// Byte-swaps each of nEntries SkinModel44 entries' p4 array (n8 words), in place; p4 must already
+// Byte-swaps each of nEntries SkinMatrixList entries' pMatrixIndexes array (n8 words), in place;
+// pMatrixIndexes must already
 // be a pointer.
-void SKN_SwapMeshEntryLists(SkinModel44* pEntries, s32 nEntries) {
+void SKN_SwapMeshEntryLists(SkinMatrixList* pEntries, s32 nEntries) {
     u8* pData;
     u8* pSrc;
     int i;
 
     for (i = 0; i < nEntries; i++) {
-        pData = (u8*)pEntries->p4;
+        pData = (u8*)pEntries->pMatrixIndexes;
         pSrc = pData;
-        BYTESWAP_SWAPDATA(&pSrc, pData, pEntries->n8 * 4, 4);
+        BYTESWAP_SWAPDATA(&pSrc, pData, pEntries->nMatrices * 4, 4);
         pEntries++;
     }
 }
 
-// Byte-swaps nEntries SkinModel54 entries (the blended matrices' recipes), in place.
-void SKN_SwapMatrixBlends(SkinModel54* pEntries, s32 nEntries) {
+// Byte-swaps nEntries SkinMatrixBlend entries (the blended matrices' recipes), in place.
+void SKN_SwapMatrixBlends(SkinMatrixBlend* pEntries, s32 nEntries) {
     SwapField aFormat[3] = { { 2, 2 }, { 6, 2 }, { 12, 4 } };
     void* pSrc;
     void* pDst;
     int i;
-    SkinModel54* pEntry = pEntries;
+    SkinMatrixBlend* pEntry = pEntries;
 
     for (i = 0; i < nEntries; i++) {
         pSrc = pDst = pEntry;
@@ -551,63 +552,63 @@ void SKN_BeginFrame(void) {
 
 // Makes a model copied from its file usable, once (bit 31 of uFlags marks it done): its offsets become
 // pointers, its mesh entries and matrix blends are byte-swapped. A model that is not version 4
-// (n00) is cleared to an empty version 4 one instead.
+// (nVersion) is cleared to an empty version 4 one instead.
 void SKN_FixupModel(SkinModel* pModel) {
     int i;
 
     if (pModel->uFlags & 0x80000000) {
         return;
     }
-    if (pModel->n00 != 4) {
+    if (pModel->nVersion != 4) {
         memset(pModel, 0, sizeof(SkinModel));
-        pModel->n00 = 4;
-        pModel->n04 = 0;
-        pModel->n18 = pModel->n1A = pModel->n1C = pModel->n1E = -1;
-        pModel->n20 = pModel->n24 = -1;
-        pModel->n28 = pModel->n2C = -1;
+        pModel->nVersion = 4;
+        pModel->nUnread1 = 0;
+        pModel->nUnread2 = pModel->nUnread3 = pModel->nUnread4 = pModel->nUnread5 = -1;
+        pModel->nUnread6 = pModel->nUnread7 = -1;
+        pModel->nUnread8 = pModel->nUnread9 = -1;
         pModel->uFlags = 0x80000000;
         return;
     }
     if (pModel->pPoses != NULL) {
         pModel->pPoses = (BonePose*)((u8*)pModel + (uptr)pModel->pPoses);
     }
-    if (pModel->p38 != NULL) {
-        pModel->p38 = (u8*)pModel + (uptr)pModel->p38;
+    if (pModel->pUnreadRecord != NULL) {
+        pModel->pUnreadRecord = (u8*)pModel + (uptr)pModel->pUnreadRecord;
     }
-    if (pModel->p3C != NULL) {
-        pModel->p3C = (u8*)pModel + (uptr)pModel->p3C;
+    if (pModel->pUnreadRecords != NULL) {
+        pModel->pUnreadRecords = (u8*)pModel + (uptr)pModel->pUnreadRecords;
     }
-    if (pModel->p44 != NULL) {
-        pModel->p44 = (SkinModel44*)((u8*)pModel + (uptr)pModel->p44);
+    if (pModel->pMatrixLists != NULL) {
+        pModel->pMatrixLists = (SkinMatrixList*)((u8*)pModel + (uptr)pModel->pMatrixLists);
     }
     if (pModel->pDesc != NULL) {
         pModel->pDesc = (SkinDesc*)((u8*)pModel + (uptr)pModel->pDesc);
     }
-    if (pModel->p54 != NULL) {
-        pModel->p54 = (SkinModel54*)((u8*)pModel + (uptr)pModel->p54);
+    if (pModel->pMatrixBlends != NULL) {
+        pModel->pMatrixBlends = (SkinMatrixBlend*)((u8*)pModel + (uptr)pModel->pMatrixBlends);
     }
-    SKN_SwapMeshEntries(pModel->p44, pModel->n40);
-    SKN_SwapMatrixBlends(pModel->p54, pModel->n50);
-    for (i = 0; i < pModel->n40; i++) {
-        if (pModel->p44[i].p4 != NULL) {
-            pModel->p44[i].p4 = (s32*)((u8*)pModel + (uptr)pModel->p44[i].p4);
+    SKN_SwapMeshEntries(pModel->pMatrixLists, pModel->nMatrixLists);
+    SKN_SwapMatrixBlends(pModel->pMatrixBlends, pModel->nMatrices);
+    for (i = 0; i < pModel->nMatrixLists; i++) {
+        if (pModel->pMatrixLists[i].pMatrixIndexes != NULL) {
+            pModel->pMatrixLists[i].pMatrixIndexes = (s32*)((u8*)pModel + (uptr)pModel->pMatrixLists[i].pMatrixIndexes);
         }
-        // EA bug: swaps every entry's array once per entry, and reaches entries whose p4 is
+        // EA bug: swaps every entry's array once per entry, and reaches entries whose pMatrixIndexes is
         // still an offset; right only for a single entry.
-        SKN_SwapMeshEntryLists(pModel->p44, pModel->n40);
+        SKN_SwapMeshEntryLists(pModel->pMatrixLists, pModel->nMatrixLists);
     }
     pModel->uFlags = pModel->uFlags | 0x80000000;
 }
 
 // Builds the skin's matrices (p108C) for this frame; nothing without its render data
 // (SKIN_HAS_RENDER_DATA). The first SkinModel.nBones, one per bone, are the character model's
-// skinning matrices (p768), from nFirst on, each taken nSkip further along there (not copied when
-// p108C is p768). Each later one whose bit is set in aMtxBits (SkinPart_UpdateMarks: those the
-// chosen meshes use) is a weighted sum of up to three others (SkinModel.p54). nView: both callers
+// skinning matrices (pSkinMatrices), from nFirst on, each taken nSkip further along there (not copied when
+// p108C is pSkinMatrices). Each later one whose bit is set in aMtxBits (SkinPart_UpdateMarks: those the
+// chosen meshes use) is a weighted sum of up to three others (SkinModel.pMatrixBlends). nView: both callers
 // pass the character's nView; unused.
 void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst, int nView) {
     int j;
-    SkinModel54* pEntry;
+    SkinMatrixBlend* pEntry;
     s32 nMatrices;
     f32 (*pDst)[4];
     f32 (*pSrc)[4];
@@ -620,19 +621,19 @@ void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst
     if (pSkin->pModel == NULL) {
         return;
     }
-    nMatrices = pSkin->pModel->n50;
+    nMatrices = pSkin->pModel->nMatrices;
     if (!(pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
         return;
     }
     SkinPart_UpdateMarks(pSkin);
-    if (pSkin->pSkinMtx != pCharModel->p768) {
-        Mem_cpy(pSkin->pSkinMtx[nFirst], pCharModel->p768[nFirst + nSkip],
+    if (pSkin->pSkinMtx != pCharModel->pSkinMatrices) {
+        Mem_cpy(pSkin->pSkinMtx[nFirst], pCharModel->pSkinMatrices[nFirst + nSkip],
                 (pSkin->pModel->nBones - nFirst) * sizeof(*pSkin->pSkinMtx));
     }
     aMtx = pSkin->pSkinMtx;
     for (i = pSkin->pModel->nBones; i < nMatrices; i++) {
         if (BitArray_TestBit(pSkin->aMtxBits, i)) {
-            pEntry = &pSkin->pModel->p54[i];
+            pEntry = &pSkin->pModel->pMatrixBlends[i];
             nBones = pEntry->nBones;
             memset(aMtx[i], 0, sizeof(aMtx[i]));
             for (j = 0; j < nBones; j++) {
@@ -647,7 +648,7 @@ void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst
 }
 
 // Points the override (in table n, Skin.apOverride[n]) of each mesh the skin draws (bit set in
-// aMeshBits; the mesh is SkinModel44.n0) at the skin's matrices, pSkinMtx; nothing without the
+// aMatrixListBits; the mesh is SkinMatrixList.nChannel) at the skin's matrices, pSkinMtx; nothing without the
 // table or render data.
 void SKN_SetMeshMatrices(Skin* pSkin, int n) {
     int i;
@@ -656,10 +657,10 @@ void SKN_SetMeshMatrices(Skin* pSkin, int n) {
 
     if (pSkin->apOverride[n] != NULL && (pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
         pTable = pSkin->apOverride[n];
-        nEntries = pSkin->pModel->n40;
+        nEntries = pSkin->pModel->nMatrixLists;
         for (i = 0; i < nEntries; i++) {
-            if (BitArray_TestBit(pSkin->aMeshBits, i)) {
-                fn_80112B18(pTable, pSkin->pModel->p44[i].n0, pSkin->pSkinMtx);
+            if (BitArray_TestBit(pSkin->aMatrixListBits, i)) {
+                fn_80112B18(pTable, pSkin->pModel->pMatrixLists[i].nChannel, pSkin->pSkinMtx);
             }
         }
     }
@@ -694,14 +695,14 @@ void SKN_SwapDescHeader(SkinDesc* pDesc) {
     ByteSwap_Records(&pSrc, &pDst, aFormat, 48, 1);
 }
 
-// fake match: EA takes the mesh through an inline; &pDesc->pMeshes[j] in place allocates pMesh r19, not r18
-static inline SkinMesh* fn_800368FC_Read(SkinDesc* pDesc, int j) {
-    return &pDesc->pMeshes[j];
+// fake match: EA takes the mesh through an inline; &pDesc->pChannels[j] in place allocates pMesh r19, not r18
+static inline SkinChannel* fn_800368FC_Read(SkinDesc* pDesc, int j) {
+    return &pDesc->pChannels[j];
 }
 
 // Byte-swaps a skin description's arrays (its header is SKN_SwapDescHeader's), in place, and turns
-// the offsets of its p28 entries' data and its meshes' bit data into pointers. Version 8
-// descriptions with n04 0 have the old pMaterialEntries layout (SkinDesc14Old) and are converted to
+// the offsets of its pPassLists entries' data and its meshes' bit data into pointers. Version 8
+// descriptions with n04 0 have the old pMaterialEntries layout (SkinOldMaterialEntry) and are converted to
 // the new one (n04 becomes 1).
 void SKN_SwapDesc(SkinDesc* pDesc) {
     SwapField aDesc14[10] = { { 8, -8 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 2, 2 }, { 2, 2 }, { 4, 4 },
@@ -721,9 +722,9 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
     SwapField aLink[2] = { { 8, -8 }, { 4, 4 } };
     SwapField aDesc94[3] = { { 64, 4 }, { 12, 4 }, { 4, 4 } };
     SwapField aDescB8[2] = { { 8, 4 }, { 8, 4 } };
-    SkinDesc14Old old;
-    SkinDesc14* pEntry;
-    SkinMesh* pMesh;
+    SkinOldMaterialEntry old;
+    SkinMaterialEntry* pEntry;
+    SkinChannel* pMesh;
     u8* pData;
     int i;
     int j;
@@ -732,37 +733,37 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
     void* pDst;
     s32 n;
 
-    if (pDesc->nVersion > 8 || (pDesc->nVersion == 8 && pDesc->n04 == 1)) {
+    if (pDesc->nVersion > 8 || (pDesc->nVersion == 8 && pDesc->nMinorVersion == 1)) {
         // fake match: this walk alone uses p and j, every other one pData and i. With pData and i here
         // its registers swap; the mesh-bits loop needs a counter set before it (i) for EA's `mr` start
         p = (u8*)pDesc->pMaterialEntries;
         for (j = 0; j < pDesc->nMaterials; j++) {
             pSrc = pDst = p;
             ByteSwap_Records(&pSrc, &pDst, aDesc14, 10, 1);
-            p += sizeof(SkinDesc14);
+            p += sizeof(SkinMaterialEntry);
         }
-    } else if (pDesc->nVersion == 8 && pDesc->n04 == 0) {
+    } else if (pDesc->nVersion == 8 && pDesc->nMinorVersion == 0) {
         pData = (u8*)pDesc->pMaterialEntries;
         if (pData != NULL) {
             for (i = 0; i < pDesc->nMaterials; i++) {
                 pSrc = pDst = pData;
                 ByteSwap_Records(&pSrc, &pDst, aOld14, 9, 1);
-                pData += sizeof(SkinDesc14);
+                pData += sizeof(SkinMaterialEntry);
             }
             for (i = 0; i < pDesc->nMaterials; i++) {
                 pEntry = &pDesc->pMaterialEntries[i];
-                memcpy(&old, pEntry, sizeof(SkinDesc14Old));
+                memcpy(&old, pEntry, sizeof(SkinOldMaterialEntry));
                 pEntry->uId = old.uId;
                 pEntry->uFlags = old.uFlags;
-                pEntry->u0C = old.u0C;
-                pEntry->u10 = old.u14;
-                pEntry->n14 = old.n10;
-                pEntry->n16 = old.n18;
-                pEntry->n18 = -1;
-                pEntry->n1C = old.n1C;
+                pEntry->uUnread1 = old.uUnread1;
+                pEntry->uUnread2 = old.uUnread2;
+                pEntry->nUnread3 = old.nUnread3;
+                pEntry->nUVTransforms = old.nUVTransforms;
+                pEntry->nSetOption = -1;
+                pEntry->nFirstUVTransform = old.nFirstUVTransform;
                 pEntry->uvScaleOffset = old.uvScaleOffset;
             }
-            pDesc->n04 = 1;
+            pDesc->nMinorVersion = 1;
         }
     }
 
@@ -771,49 +772,49 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
         for (i = 0; i < pDesc->nMaterials; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aDesc18, 3, 1);
-            pData += sizeof(SkinDesc18);
+            pData += sizeof(SkinMaterial);
         }
     }
 
-    pData = (u8*)pDesc->p20;
-    if (pData != NULL && pDesc->n1C != 0) {
+    pData = (u8*)pDesc->pMaterialIndexes;
+    if (pData != NULL && pDesc->nMaterialIndexes != 0) {
         pSrc = pDst = pData;
-        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->n1C * 4, 4);
+        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nMaterialIndexes * 4, 4);
     }
 
-    pData = (u8*)pDesc->p28;
-    if (pData != NULL && pDesc->n24 != 0) {
-        for (i = 0; i < pDesc->n24; i++) {
+    pData = (u8*)pDesc->pPassLists;
+    if (pData != NULL && pDesc->nPassLists != 0) {
+        for (i = 0; i < pDesc->nPassLists; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aDesc28, 5, 1);
-            pData += sizeof(SkinDesc28);
+            pData += sizeof(SkinPassList);
         }
-        for (i = 0; i < pDesc->n24; i++) {
-            if (pDesc->p28[i].p10 != NULL) {
-                pDesc->p28[i].p10 = (u8*)pDesc + (uptr)pDesc->p28[i].p10;
+        for (i = 0; i < pDesc->nPassLists; i++) {
+            if (pDesc->pPassLists[i].pExtraData != NULL) {
+                pDesc->pPassLists[i].pExtraData = (u8*)pDesc + (uptr)pDesc->pPassLists[i].pExtraData;
             }
         }
     }
 
-    pData = (u8*)pDesc->pMeshes;
-    if (pData != NULL && pDesc->nMeshes != 0) {
-        for (i = 0; i < pDesc->nMeshes; i++) {
+    pData = (u8*)pDesc->pChannels;
+    if (pData != NULL && pDesc->nChannels != 0) {
+        for (i = 0; i < pDesc->nChannels; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aMesh, 4, 1);
-            pData += sizeof(SkinMesh);
+            pData += sizeof(SkinChannel);
         }
     }
 
     // Each mesh's bit data: its layout depends on the mesh's flags.
-    for (i = 0; i < pDesc->nMeshes; i++) {
-        if (pDesc->pMeshes[i].pBits != NULL) {
-            pDesc->pMeshes[i].pBits = (SkinMeshBit*)((u8*)pDesc + (uptr)pDesc->pMeshes[i].pBits);
+    for (i = 0; i < pDesc->nChannels; i++) {
+        if (pDesc->pChannels[i].pData != NULL) {
+            pDesc->pChannels[i].pData = (SkinVertPos*)((u8*)pDesc + (uptr)pDesc->pChannels[i].pData);
         }
         pMesh = fn_800368FC_Read(pDesc, i);
-        pData = (u8*)pMesh->pBits;
-        n = pMesh->n8;
+        pData = (u8*)pMesh->pData;
+        n = pMesh->nItems;
         if (pData == NULL) {
-            pMesh->pBits = NULL;
+            pMesh->pData = NULL;
         } else if (pMesh->uFlags & 0x30) {
             pSrc = pDst = pData;
             // fake match: n * 8 as (n * 4) << 1 computes n * 4 once, before the first swap, as EA does
@@ -845,17 +846,17 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
         }
     }
 
-    pData = (u8*)pDesc->p3C;
-    if (pData != NULL && pDesc->n38 != 0) {
+    pData = (u8*)pDesc->pChannelIndexes;
+    if (pData != NULL && pDesc->nChannelIndexes != 0) {
         pSrc = pDst = pData;
-        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->n38 * 4, 4);
+        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nChannelIndexes * 4, 4);
     }
 
-    pData = (u8*)pDesc->p44;
-    for (i = 0; i < pDesc->n40; i++) {
+    pData = (u8*)pDesc->pGeoms;
+    for (i = 0; i < pDesc->nGeoms; i++) {
         pSrc = pDst = pData;
         ByteSwap_Records(&pSrc, &pDst, aDesc44, 12, 1);
-        pData += sizeof(SkinDesc44);
+        pData += sizeof(SkinGeom);
     }
 
     pData = (u8*)pDesc->pParts;
@@ -876,11 +877,11 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
         }
     }
 
-    pData = (u8*)pDesc->p5C;
+    pData = (u8*)pDesc->pOptions;
     if (pData != NULL) {
-        if (pDesc->n58 != 0 && pData != NULL && pDesc->n58 != 0) {
+        if (pDesc->nOptions != 0 && pData != NULL && pDesc->nOptions != 0) {
             pSrc = pDst = pData;
-            BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->n58 * 8, 4);
+            BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nOptions * 8, 4);
         }
     }
 
@@ -893,66 +894,66 @@ void SKN_SwapDesc(SkinDesc* pDesc) {
         }
     }
 
-    pData = (u8*)pDesc->p6C;
-    if (pData != NULL && pDesc->n68 != 0) {
+    pData = (u8*)pDesc->pGeomIndexes;
+    if (pData != NULL && pDesc->nGeomIndexes != 0) {
         pSrc = pDst = pData;
-        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->n68 * 4, 4);
+        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nGeomIndexes * 4, 4);
     }
 
-    pData = (u8*)pDesc->p74;
-    if (pData != NULL && pDesc->n70 != 0) {
-        for (i = 0; i < pDesc->n70; i++) {
+    pData = (u8*)pDesc->pSets;
+    if (pData != NULL && pDesc->nSets != 0) {
+        for (i = 0; i < pDesc->nSets; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aDesc74, 5, 1);
-            pData += sizeof(SkinDesc74);
+            pData += sizeof(SkinSet);
         }
     }
 
-    pData = (u8*)pDesc->p7C;
-    if (pData != NULL && pDesc->n78 != 0) {
-        for (i = 0; i < pDesc->n78; i++) {
+    pData = (u8*)pDesc->pSetVariants;
+    if (pData != NULL && pDesc->nSetVariants != 0) {
+        for (i = 0; i < pDesc->nSetVariants; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aDesc7C, 4, 1);
-            pData += sizeof(SkinDesc7C);
+            pData += sizeof(SkinSetVariant);
         }
     }
 
-    pData = (u8*)pDesc->p8C;
-    if (pData != NULL && pDesc->n88 != 0) {
-        for (i = 0; i < pDesc->n88; i++) {
+    pData = (u8*)pDesc->pSetOptions;
+    if (pData != NULL && pDesc->nSetOptions != 0) {
+        for (i = 0; i < pDesc->nSetOptions; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aDesc8C, 5, 1);
-            pData += sizeof(SkinDesc8C);
+            pData += sizeof(SkinSetOption);
         }
     }
 
-    pData = pDesc->p94;
-    if (pData != NULL && pDesc->n90 != 0) {
-        for (i = 0; i < pDesc->n90; i++) {
+    pData = pDesc->pUnreadRecords;
+    if (pData != NULL && pDesc->nUnreadRecords != 0) {
+        for (i = 0; i < pDesc->nUnreadRecords; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aDesc94, 3, 1);
             pData += 0x50;
         }
     }
 
-    pData = (u8*)pDesc->pA4;
-    if (pData != NULL && pDesc->nA0 != 0) {
+    pData = (u8*)pDesc->pDrawStarts;
+    if (pData != NULL && pDesc->nDrawStarts != 0) {
         pSrc = pDst = pData;
-        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nA0 * 2, 2);
+        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nDrawStarts * 2, 2);
     }
 
-    pData = (u8*)pDesc->pAC;
-    if (pData != NULL && pDesc->nA8 != 0) {
+    pData = (u8*)pDesc->pDrawCounts;
+    if (pData != NULL && pDesc->nDrawCounts != 0) {
         pSrc = pDst = pData;
-        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nA8 * 2, 2);
+        BYTESWAP_SWAPDATA((u8**)&pSrc, pData, pDesc->nDrawCounts * 2, 2);
     }
 
-    pData = (u8*)pDesc->pB8;
-    if (pData != NULL && pDesc->nB4 != 0) {
-        for (i = 0; i < pDesc->nB4; i++) {
+    pData = (u8*)pDesc->pUVTransforms;
+    if (pData != NULL && pDesc->nUVTransforms != 0) {
+        for (i = 0; i < pDesc->nUVTransforms; i++) {
             pSrc = pDst = pData;
             ByteSwap_Records(&pSrc, &pDst, aDescB8, 2, 1);
-            pData += sizeof(SkinDescB8);
+            pData += sizeof(SkinUVTransform);
         }
     }
 }
@@ -966,7 +967,8 @@ void SKN_SwapBonePoses(BonePose* pBones, s32 nBones) {
 }
 
 // Gives a skin what posing and drawing it needs (SKIN_HAS_RENDER_DATA marks a skin that has it); 0
-// when it already had it, else 1: its matrices (p108C, SkinModel.n50 of them) and the aMtxBits and aMeshBits
+// when it already had it, else 1: its matrices (p108C, SkinModel.nMatrices of them) and the aMtxBits and
+// aMatrixListBits
 // bit arrays, cleared; with a description, its morph memory (a1098[0]) and mesh override table
 // (a10A0[0]), and uFlags bit 1 (choices changed). Every morph target is marked changed. b: also
 // calls SkinPart_InitSkin (empty in this build).
@@ -980,12 +982,12 @@ s32 SKN_AllocRenderData(Skin* pSkin, u8 b) {
     }
     pModel = pSkin->pModel;
     pDesc = pModel->pDesc;
-    pSkin->pSkinMtx = Circular_MemAllocFunc(pModel->n50 * sizeof(*pSkin->pSkinMtx), MEMTYPE_LOW, 0x80,
+    pSkin->pSkinMtx = Circular_MemAllocFunc(pModel->nMatrices * sizeof(*pSkin->pSkinMtx), MEMTYPE_LOW, 0x80,
                                             "Skin.c", 0x500);
-    pSkin->aMtxBits = Circular_MemAllocFunc((pModel->n50 + 31) / 32 * 4, MEMTYPE_LOW, 0, "Skin.c", 0x50C);
-    pSkin->aMeshBits = Circular_MemAllocFunc((pModel->n40 + 31) / 32 * 4, MEMTYPE_LOW, 0, "Skin.c", 0x50D);
-    BitArray_ClearArray(pSkin->aMtxBits, pModel->n50);
-    BitArray_ClearArray(pSkin->aMeshBits, pModel->n40);
+    pSkin->aMtxBits = Circular_MemAllocFunc((pModel->nMatrices + 31) / 32 * 4, MEMTYPE_LOW, 0, "Skin.c", 0x50C);
+    pSkin->aMatrixListBits = Circular_MemAllocFunc((pModel->nMatrixLists + 31) / 32 * 4, MEMTYPE_LOW, 0, "Skin.c", 0x50D);
+    BitArray_ClearArray(pSkin->aMtxBits, pModel->nMatrices);
+    BitArray_ClearArray(pSkin->aMatrixListBits, pModel->nMatrixLists);
     if (pDesc != NULL) {
         SkinPart_GetMaxOptionsSize(pSkin);
         nSize = SkinMorph_GetBlendSize(pSkin);
@@ -1005,7 +1007,7 @@ s32 SKN_AllocRenderData(Skin* pSkin, u8 b) {
 }
 
 // Frees what SKN_AllocRenderData gave the skin, after waiting for the GPU to finish drawing; 0 when
-// it had none, else 1. With a description, also p1090 and the description's own mesh bit data
+// it had none, else 1. With a description, also pUnusedMemBlock and the description's own mesh bit data
 // (SKN_FreeDescMeshBits).
 s32 SKN_FreeRenderData(Skin* pSkin) {
     SkinModel* pModel;
@@ -1016,8 +1018,8 @@ s32 SKN_FreeRenderData(Skin* pSkin) {
     DL_vWaitForEndOfDrawing();
     pModel = pSkin->pModel;
     if (pModel != NULL && pModel->pDesc != NULL) {
-        fn_80112910(pSkin->p1090);
-        pSkin->p1090 = NULL;
+        fn_80112910(pSkin->pUnusedMemBlock);
+        pSkin->pUnusedMemBlock = NULL;
         fn_80112910(pSkin->apMemBlock[0]);
         pSkin->apMemBlock[0] = NULL;
         fn_80112A58(pSkin->apOverride[0]);
@@ -1034,10 +1036,10 @@ s32 SKN_FreeRenderData(Skin* pSkin) {
         Circular_MemFreeFunc(pSkin->aMtxBits);
     }
     pSkin->aMtxBits = NULL;
-    if (pSkin->aMeshBits != NULL) {
-        Circular_MemFreeFunc(pSkin->aMeshBits);
+    if (pSkin->aMatrixListBits != NULL) {
+        Circular_MemFreeFunc(pSkin->aMatrixListBits);
     }
-    pSkin->aMeshBits = NULL;
+    pSkin->aMatrixListBits = NULL;
     pSkin->uFlags = pSkin->uFlags & ~SKIN_HAS_RENDER_DATA;
     return 1;
 }
@@ -1073,7 +1075,7 @@ Skin* SKN_Create(u8* pData, u8 b) {
     } else {
         bSwap = 0;
     }
-    if (pModel->n00 == 4) {
+    if (pModel->nVersion == 4) {
         pDesc = pModel->pDesc;
         if (pDesc != NULL) {
             pDesc = (SkinDesc*)((u8*)pModel + (uptr)pDesc);
@@ -1081,8 +1083,8 @@ Skin* SKN_Create(u8* pData, u8 b) {
         if (bSwap) {
             SKN_SwapDescHeader(pDesc);
         }
-        nDescSize = (pDesc != NULL) ? pDesc->n08 : 0;
-        nSize = pModel->n08 - nDescSize;
+        nDescSize = (pDesc != NULL) ? pDesc->nSize : 0;
+        nSize = pModel->nSize - nDescSize;
     } else {
         nSize = sizeof(SkinModel);
         nDescSize = 0;
@@ -1095,7 +1097,7 @@ Skin* SKN_Create(u8* pData, u8 b) {
     memcpy(pSkin->pModel, pModel, nSize);
     pModel = pSkin->pModel;
     SKN_FixupModel(pModel);
-    pModel->n08 = nSize;
+    pModel->nSize = nSize;
     if (nDescSize != 0) {
         if (b) {
             pModel->pDesc = Circular_MemAllocFunc(nDescSize, MEMTYPE_HIGH, 0x80, "Skin.c", 0x604);
@@ -1112,10 +1114,10 @@ Skin* SKN_Create(u8* pData, u8 b) {
     pSkin->bFootPoints = 0;
     pBones = pModel->pPoses;
     SKN_SwapBonePoses(pBones, pModel->nBones);
-    BitArray_FillArray(pSkin->pose.a0, 0x80);
-    BitArray_FillArray(pSkin->pose.a10, 0x80);
-    BitArray_FillArray(pSkin->pose.a20, 0x80);
-    BitArray_FillArray(pSkin->pose.a30, 0x80);
+    BitArray_FillArray(pSkin->pose.aRotBits, 0x80);
+    BitArray_FillArray(pSkin->pose.aPosBits, 0x80);
+    BitArray_FillArray(pSkin->pose.aPosBlendBits, 0x80);
+    BitArray_FillArray(pSkin->pose.aRotBlendBits, 0x80);
     for (i = 0; i < pModel->nBones; i++) {
         Quat_Copy(pBones[i].qRot, pSkin->pose.aBones[i].qRot);
         Quat_Copy(pBones[i].vPos, pSkin->pose.aBones[i].vPos);

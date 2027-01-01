@@ -163,7 +163,7 @@ const TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES] = {
 };
 
 const f32 gRealBallRadiusIn = 0.84f;
-const f32 lbl_80283304 = 0.7056f;
+const f32 gRealBallRadiusInSquared = 0.7056f;
 
 // A surface's row in gSurfaceTypes; -1 for NULL or a pointer outside the table.
 s32 MaterialTypes_getMaterialID(const TGD_MaterialInfo* material) {

@@ -42,7 +42,7 @@ s32 gClipsPerLeaf = 6;
 u32 gCurLibSlot = ANIM_SLOT_FEMALE;
 
 f32            gSlot0BankShare;
-u32            lbl_80281D18;
+u32            gAnimLibClearedInMenus;
 char (*gLastReactionClips)[2][8][6][16];
 u32            gLentBankAramSizes[2];
 u32            gLentBankAram[2];
@@ -71,7 +71,8 @@ void* AnimLib_FindByName(AnimLib* pLib, const char* pName) {
 
 // Starts the animation library module (Legacy_Character_InitModule): no library or clip bank in any
 // of the three slots, every slot's overlay list empty (entries inactive, stream ids -1, no copies),
-// lbl_801D9908[0] cleared, lbl_80281D18 cleared in game types 3 and 10, the last-played reaction
+// gAnimLibClearedBuffer[0] cleared, gAnimLibClearedInMenus cleared in game types 3 and 10, the last-played
+// reaction
 // table (four players) allocated and cleared, and ska_shared.c's four ARAM staging buffers (a frame
 // of each of a clip's two frame streams, the tracks' ranges and the tracks' keys) pointed into this
 // file's .bss, each at the first 32-byte boundary after its array's start.
@@ -85,7 +86,7 @@ void SKALIB_InitModule(void) {
     gClipBanks[1] = NULL;
     gBankLibs[2] = NULL;
     gClipBanks[2] = NULL;
-    lbl_801D9908[0] = 0;
+    gAnimLibClearedBuffer[0] = 0;
     for (i = 0; i < 3; i++) {
         gLibSlots[i].nCopied   = 0;
         gLibSlots[i].nOverlays = 0;
@@ -100,7 +101,7 @@ void SKALIB_InitModule(void) {
         }
     }
     if (gSession.nGameType == GAMESTATE_FE_RUN || gSession.nGameType == GAMESTATE_FE_SETUP) {
-        lbl_80281D18 = 0;
+        gAnimLibClearedInMenus = 0;
     }
     // four players
     gLastReactionClips =
@@ -343,7 +344,7 @@ static int AnimLib_MergeSizeCb(AnimLib* pLibA, AnimLib* pLib, AnimLeaf* pLeaf, A
 }
 
 // Merge walk, release pass (AnimLib_PlanBank): each clip of a leaf marked 2 (unused by the merged
-// library: replaced, streamed, or an overlay's group 20) loses a user (ClipRecord.n10); a clip no
+// library: replaced, streamed, or an overlay's group 20) loses a user (ClipRecord.nUsers); a clip no
 // leaf uses any more comes off the context's clip count and byte total (its n14 bytes). Always 0.
 static int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
                                   MergeCtx* pCtx, int nLevel, int nIndex) {
@@ -355,8 +356,8 @@ static int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLea
         pIdx = pLibA->pIndex + pLeafA->nFirst;
         for (i = 0; i < pLeafA->nCount; pIdx++, i++) {
             pRec = &pLibA->pRecords[*pIdx];
-            pRec->n10--;
-            if (pRec->n10 == 0) {
+            pRec->nUsers--;
+            if (pRec->nUsers == 0) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
             }
@@ -366,8 +367,8 @@ static int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLea
         pIdx = pLibB->pIndex + pLeafB->nFirst;
         for (i = 0; i < pLeafB->nCount; pIdx++, i++) {
             pRec = &pLibB->pRecords[*pIdx];
-            pRec->n10--;
-            if (pRec->n10 == 0) {
+            pRec->nUsers--;
+            if (pRec->nUsers == 0) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
             }
@@ -457,7 +458,7 @@ static f32 Skalib_Random(void);
 
 // Merge walk, trim pass (AnimLib_PlanBank, before the clips are matched): cuts each leaf down to
 // the round's per-leaf limit (gClipsPerLeaf), keeping a run of that many clips from a random start
-// (Skalib_Random); every clip cut loses a user (ClipRecord.n10), and with a context one nobody uses
+// (Skalib_Random); every clip cut loses a user (ClipRecord.nUsers), and with a context one nobody uses
 // any more comes off its clip count and byte total. A streamed position (AnimStream_IsStreamed) keeps
 // everything; when pA's leaf is marked 2 (unused) none are kept. Clips cut from pB's leaf also come
 // off pB's nClips. Always 0.
@@ -481,16 +482,16 @@ static int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
         nStart = (nCountA - nKeep) * Skalib_Random();
         for (i = 0; i < nStart; i++) {
             pRec = &pA->pRecords[pA->pIndex[pLeafA->nFirst + i]];
-            pRec->n10--;
-            if (pRec->n10 == 0 && pCtx != NULL) {
+            pRec->nUsers--;
+            if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
             }
         }
         for (i = nStart + nKeep; i < pLeafA->nCount; i++) {
             pRec = &pA->pRecords[pA->pIndex[pLeafA->nFirst + i]];
-            pRec->n10--;
-            if (pRec->n10 == 0 && pCtx != NULL) {
+            pRec->nUsers--;
+            if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
             }
@@ -502,18 +503,18 @@ static int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
         nStart = (nCountB - nKeep) * Skalib_Random();
         for (i = 0; i < nStart; i++) {
             pRec = &pB->pRecords[pB->pIndex[pLeafB->nFirst + i]];
-            pRec->n10--;
+            pRec->nUsers--;
             pB->nClips--;
-            if (pRec->n10 == 0 && pCtx != NULL) {
+            if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
             }
         }
         for (i = nStart + nKeep; i < pLeafB->nCount; i++) {
             pRec = &pB->pRecords[pB->pIndex[pLeafB->nFirst + i]];
-            pRec->n10--;
+            pRec->nUsers--;
             pB->nClips--;
-            if (pRec->n10 == 0 && pCtx != NULL) {
+            if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
             }
@@ -533,8 +534,8 @@ static f32 Skalib_Random(void) {
 // A clip that can still be flagged for dropping: not merged into another record (2, 0x10), not
 // flagged already (1), and used by between 1 and nMaxUsers leaves.
 #define SKA_MARKABLE(pRec, pCtx) \
-    (!((pRec)->uFlags & 2) && !((pRec)->uFlags & 0x10) && !((pRec)->uFlags & 1) && (pRec)->n10 > 0 && \
-     (pRec)->n10 <= (pCtx)->nMaxUsers)
+    (!((pRec)->uFlags & 2) && !((pRec)->uFlags & 0x10) && !((pRec)->uFlags & 1) && (pRec)->nUsers > 0 && \
+     (pRec)->nUsers <= (pCtx)->nMaxUsers)
 
 // Trim walk, mark pass (AnimLib_TrimToFit, first try): for the one leaf given (pA's, else pB's)
 // when it is in use (not marked 2) and holds more than pCtx->nKeep clips, flags that many surplus
@@ -604,7 +605,7 @@ static int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, 
                     while ((pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
                         pRec = (ClipRecord*)pRec->pClip;
                     }
-                    if (!(pRec->uFlags & 1) && pRec->n10 > 0 && pRec->n10 <= pCtx->nMaxUsers) {
+                    if (!(pRec->uFlags & 1) && pRec->nUsers > 0 && pRec->nUsers <= pCtx->nMaxUsers) {
                         // fake match: skips the other search (breaks and a test: 169 differ, not 0)
                         goto found2;
                     }
@@ -614,7 +615,7 @@ static int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, 
                     while ((pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
                         pRec = (ClipRecord*)pRec->pClip;
                     }
-                    if (!(pRec->uFlags & 1) && pRec->n10 > 0 && pRec->n10 <= pCtx->nMaxUsers) {
+                    if (!(pRec->uFlags & 1) && pRec->nUsers > 0 && pRec->nUsers <= pCtx->nMaxUsers) {
                         // fake match: skips the other search (breaks and a test: 169 differ, not 0)
                         goto found2;
                     }
@@ -636,7 +637,7 @@ static int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, 
 
 // Trim walk, mark pass (AnimLib_TrimToFit, retry): flags surplus clips for AnimLib_DropCb as
 // AnimLib_MarkDropRandomCb does, but each pick is the markable clip of the leaf with the highest
-// ClipRecord.n18 instead of a random one. Always 0.
+// ClipRecord.nFileBytes instead of a random one. Always 0.
 static int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
                                      MergeCtx* pCtx, int nLevel, int nIndex) {
     int         i;
@@ -667,7 +668,7 @@ static int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA,
                 for (j = 0; j < pLeaf->nCount; j++) {
                     pRec = &pLib->pRecords[pIdx[j]];
                     if (SKA_MARKABLE(pRec, pCtx)) {
-                        if (pBest == NULL || pRec->n18 > pBest->n18) {
+                        if (pBest == NULL || pRec->nFileBytes > pBest->nFileBytes) {
                             pBest = pRec;
                         }
                     }
@@ -691,8 +692,8 @@ static int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA,
                     while ((pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
                         pRec = (ClipRecord*)pRec->pClip;
                     }
-                    if (!(pRec->uFlags & 1) && pRec->n10 > 0 && pRec->n10 <= pCtx->nMaxUsers) {
-                        if (pBest == NULL || pRec->n18 > pBest->n18) {
+                    if (!(pRec->uFlags & 1) && pRec->nUsers > 0 && pRec->nUsers <= pCtx->nMaxUsers) {
+                        if (pBest == NULL || pRec->nFileBytes > pBest->nFileBytes) {
                             pBest = pRec;
                         }
                     }
@@ -771,10 +772,10 @@ static int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
                 }
             }
             if (pRec->uFlags & 1) {
-                pRec->n10--;
-                if (pRec->n10 == 0) {
+                pRec->nUsers--;
+                if (pRec->nUsers == 0) {
                     pRec->pClip = NULL;
-                    pRec->n10--;
+                    pRec->nUsers--;
                     pCtx->nBytes -= pRec->nBytes;
                     (*pCtx->pCount)--;
                     if (pCtx->nBytes < pCtx->nTarget) {
@@ -955,7 +956,7 @@ static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8
     if ((pRec->uFlags & 4) && bLink) {
         bLinked = 1;
     }
-    n20 = pRec->n20;
+    n20 = pRec->nFileOffset;
     while ((bMove = pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
         if (bMove) {
             bMoved = 1;
@@ -970,7 +971,7 @@ static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8
         pOut->uFlags |= 4;
     }
     if (bLinked && !bMoved) {
-        pOut->n20 = n20;
+        pOut->nFileOffset = n20;
     }
     if (bLinked) return NULL;
     return pRec->pClip;
@@ -982,7 +983,7 @@ int Skalib_HasOverlays(int nSlot) {
 }
 
 // Cuts a library and its overlays down until their clips fit pCtx->nTarget: rounds of lowering
-// the per-leaf limit, marking the surplus clips to drop (highest n18 first, or at random), and
+// the per-leaf limit, marking the surplus clips to drop (highest nFileBytes first, or at random), and
 // dropping the marked ones from leaves longer than gTrimMinLeafClips (3 down to 1). First the overlays'
 // clips are marked, then the library's. TRUE when the target was reached.
 static u8 AnimLib_TrimToFit(MergeCtx* pCtx, AnimLib* pLib, LibOverlay* pOvs, int nOvs, u8 bBest) {
@@ -1150,7 +1151,7 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
         nLeft = pOvLib->nRecords;
         for (j = 0; j < pOvLib->nRecords; j++) {
             pRec = &pOvLib->pRecords[j];
-            if (pRec->n10 != 0) {
+            if (pRec->nUsers != 0) {
                 nBytes += pRec->nBytes;
                 k      = -1;
                 pOther = pLib;
@@ -1159,12 +1160,12 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                         for (m = 0; m < pOther->nRecords; m++) {
                             pRecO = &pOther->pRecords[m];
                             if (strcmp(pRec->name, pRecO->name) == 0) {
-                                if (pRecO->n10 != 0) {
+                                if (pRecO->nUsers != 0) {
                                     nLeft--;
                                     nBytes -= pRec->nBytes;
                                 }
-                                pRecO->n10 += pRec->n10;
-                                pRec->n10   = 0;
+                                pRecO->nUsers += pRec->nUsers;
+                                pRec->nUsers   = 0;
                                 pRec->pClip = pRecO;
                                 if (k != -1) {
                                     pRec->uFlags |= 0x10;
@@ -1187,9 +1188,9 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                         for (m = 0; m < pOther->nRecords; m++) {
                             pRecO = &pOther->pRecords[m];
                             if (strcmp(pRec->name, pRecO->name) == 0) {
-                                pRecO->n10 += pRec->n10;
+                                pRecO->nUsers += pRec->nUsers;
                                 nLeft--;
-                                pRec->n10   = 0;
+                                pRec->nUsers   = 0;
                                 pRec->pClip = pRecO;
                                 // fake match: leaves both search loops, as above
                                 goto next;
@@ -1246,8 +1247,8 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
             pRecordsCopy = Circular_MemAllocFunc(pLib->nRecords * sizeof(ClipRecord), MEMTYPE_HIGH, 0,
                                                  "skalib.c", 2078);
             Mem_cpy(pRecordsCopy, pLib->pRecords, pLib->nRecords * sizeof(ClipRecord));
-            pIndexCopy = Circular_MemAllocFunc(pLib->nClips2 * 2, MEMTYPE_HIGH, 0, "skalib.c", 2080);
-            Mem_cpy(pIndexCopy, pLib->pIndex, pLib->nClips2 * 2);
+            pIndexCopy = Circular_MemAllocFunc(pLib->nIndexEntries * 2, MEMTYPE_HIGH, 0, "skalib.c", 2080);
+            Mem_cpy(pIndexCopy, pLib->pIndex, pLib->nIndexEntries * 2);
             pTreeCopy = Circular_MemAllocFunc(pLib->nTreeSize, MEMTYPE_HIGH, 0, "skalib.c", 2082);
             Mem_cpy(pTreeCopy, pLib->pTree, pLib->nTreeSize);
             for (i = 0; i < nOvs; i++) {
@@ -1255,9 +1256,9 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                     Circular_MemAllocFunc(pOvs[i].pWork->nRecords * sizeof(ClipRecord), MEMTYPE_HIGH, 0,
                                           "skalib.c", 2086);
                 Mem_cpy(apRecords[i], pOvs[i].pWork->pRecords, pOvs[i].pWork->nRecords * sizeof(ClipRecord));
-                apIndex[i] = Circular_MemAllocFunc(pOvs[i].pWork->nClips2 * 2, MEMTYPE_HIGH, 0,
+                apIndex[i] = Circular_MemAllocFunc(pOvs[i].pWork->nIndexEntries * 2, MEMTYPE_HIGH, 0,
                                                    "skalib.c", 2088);
-                Mem_cpy(apIndex[i], pOvs[i].pWork->pIndex, pOvs[i].pWork->nClips2 * 2);
+                Mem_cpy(apIndex[i], pOvs[i].pWork->pIndex, pOvs[i].pWork->nIndexEntries * 2);
                 apTree[i] = Circular_MemAllocFunc(pOvs[i].nTree, MEMTYPE_HIGH, 0, "skalib.c", 2090);
                 Mem_cpy(apTree[i], pOvs[i].pWork->pTree, pOvs[i].nTree);
             }
@@ -1270,12 +1271,12 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                 ctx.nBytes       = nBytesBefore;
                 nBytesBefore2    = ctx.nBytes;
                 Mem_cpy(pLib->pRecords, pRecordsCopy, pLib->nRecords * sizeof(ClipRecord));
-                Mem_cpy(pLib->pIndex, pIndexCopy, pLib->nClips2 * 2);
+                Mem_cpy(pLib->pIndex, pIndexCopy, pLib->nIndexEntries * 2);
                 Mem_cpy(pLib->pTree, pTreeCopy, pLib->nTreeSize);
                 for (i = 0; i < nOvs; i++) {
                     Mem_cpy(pOvs[i].pWork->pRecords, apRecords[i],
                             pOvs[i].pWork->nRecords * sizeof(ClipRecord));
-                    Mem_cpy(pOvs[i].pWork->pIndex, apIndex[i], pOvs[i].pWork->nClips2 * 2);
+                    Mem_cpy(pOvs[i].pWork->pIndex, apIndex[i], pOvs[i].pWork->nIndexEntries * 2);
                     Mem_cpy(pOvs[i].pWork->pTree, apTree[i], pOvs[i].nTree);
                 }
                 if (!AnimLib_TrimToFit(&ctx, pLib, pOvs, nOvs, 1)) {
@@ -1301,7 +1302,7 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
             gClipBankStats[nSlot].nMaxUsers = ctx.nMaxUsers;
         }
         gClipBankStats[nSlot].nBudget = nBudget;
-        gClipBankStats[nSlot].n04     = 0;
+        gClipBankStats[nSlot].nUnreadCopiedBytes     = 0;
         pBank = gClipBanks[nSlot];
         if (pBank == NULL) {
             pBank = Circular_MemAllocFunc(nBudget, MEMTYPE_LOW, 0x40, "skalib.c", 2159);
@@ -1370,7 +1371,7 @@ void Skalib_ReclaimBankMemory(int n) {
 // Copies the clips of a sac file (pData, the 'SAC ' object Character_LoadSacFromStream got) into
 // its slot's clip bank, when the slot has overlays. nSlot 0..2 is the slot's own library (malesac /
 // femsac); 3 and up the stream id of a golfer's overlay (LibOverlay.nStreamId: golfer id + 3; -1
-// once merged). Each clip still in use (users above 0, n18 not 0) is byte-swapped and its header
+// once merged). Each clip still in use (users above 0, nFileBytes not 0) is byte-swapped and its header
 // and the parts kept in main memory (tracks, the pBaseAngles / pFixedRots data, its morph library,
 // the tracks' two bit arrays) copied to the end of the bank's records (LibSlot.pEnd); its frame
 // streams, ranges and keys go to ARAM through the staging buffers, each padded to 32 bytes. The
@@ -1447,19 +1448,19 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             s32 n50Al;
 
             pRec = &pSrc->pRecords[i];
-            if (pRec->n10 <= 0 || pRec->n18 == 0) continue;
+            if (pRec->nUsers <= 0 || pRec->nFileBytes == 0) continue;
             pBank->ppClips[pSlot->nCopied] = pHdr;
             // a clip of an overlay library ('SAL '/'SAC ') is little-endian on disc
             SKA_SwapClip(pData + (uptr)pSrc->pRecords[i].pClip);
             pClipSrc = pData + (uptr)pSrc->pRecords[i].pClip;
-            nHdr     = ((Clip*)pClipSrc)->pD0 - pClipSrc;
+            nHdr     = ((Clip*)pClipSrc)->pTracks - pClipSrc;
             Mem_cpy(pHdr, pClipSrc, nHdr);
             nCopied = nHdr;
             pOut    = (u8*)pHdr + nHdr;
-            if (((Clip*)pClipSrc)->n2C != 0) {
-                Mem_cpy(pOut, ((Clip*)pClipSrc)->pD0, ((Clip*)pClipSrc)->n2C);
-                pOut += ((Clip*)pClipSrc)->n2C;
-                nCopied = nHdr + ((Clip*)pClipSrc)->n2C;
+            if (((Clip*)pClipSrc)->nTrackBytes != 0) {
+                Mem_cpy(pOut, ((Clip*)pClipSrc)->pTracks, ((Clip*)pClipSrc)->nTrackBytes);
+                pOut += ((Clip*)pClipSrc)->nTrackBytes;
+                nCopied = nHdr + ((Clip*)pClipSrc)->nTrackBytes;
             }
             uPad = 16 - ((uptr)pOut & 15);
             if (uPad == 16) {
@@ -1474,15 +1475,15 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             Mem_cpy(pOut, (u8*)((Clip*)pClipSrc)->uAram - n, n);
             pOut += n;
             nCopied += n;
-            if (((Clip*)pClipSrc)->n64 != 0) {
-                Mem_cpy(pOut, ((Clip*)pClipSrc)->pMtaLib, pHdr->n64);
+            if (((Clip*)pClipSrc)->nMtaLibBytes != 0) {
+                Mem_cpy(pOut, ((Clip*)pClipSrc)->pMtaLib, pHdr->nMtaLibBytes);
                 pHdr->pMtaLib = pOut;
-                pOut += pHdr->n64;
-                nCopied += pHdr->n64;
+                pOut += pHdr->nMtaLibBytes;
+                nCopied += pHdr->nMtaLibBytes;
             } else {
                 pHdr->pMtaLib = NULL;
             }
-            n = (pHdr->n1C * 2 + 31) / 32 * 4;
+            n = (pHdr->nTracks * 2 + 31) / 32 * 4;
             Mem_cpy(pOut, ((Clip*)pClipSrc)->p8BitAxes, n);
             pHdr->p8BitAxes = pOut;
             pOut += n;
@@ -1508,13 +1509,13 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             pHdr->n16BitBytes = nStride1 * pHdr->nFrames;
             pHdr->n8BitBytes = nStride2 * pHdr->nFrames;
             nSize      = pHdr->n16BitBytes + pHdr->n8BitBytes;
-            n4C        = pHdr->n4C;
+            n4C        = pHdr->nKeyBytes;
             uAl        = n4C;
             if (n4C & 31) {
                 uAl = ((n4C >> 5) + 1) << 5;
             }
             n4CAl = uAl;
-            n50   = pHdr->n50;
+            n50   = pHdr->nRangeBytes;
             uAl   = n50;
             if (n50 & 31) {
                 uAl = ((n50 >> 5) + 1) << 5;
@@ -1543,20 +1544,20 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             pHdr->n16BitStride = (s32)nStride1 / 2;
             pHdr->n8BitStride = nStride2;
             if (n50 != 0) {
-                Mem_cpy(gSKAAramRanges, ((Clip*)pClipSrc)->pEC, pHdr->n50);
+                Mem_cpy(gSKAAramRanges, ((Clip*)pClipSrc)->pRanges, pHdr->nRangeBytes);
                 GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAramRanges, uAram, n50Al));
                 uAram += n50Al;
             }
-            pHdr->n50 = n50Al;
+            pHdr->nRangeBytes = n50Al;
             if (n4C != 0) {
-                Mem_cpy(gSKAAramKeys, ((Clip*)pClipSrc)->pF0, pHdr->n4C);
+                Mem_cpy(gSKAAramKeys, ((Clip*)pClipSrc)->pKeys, pHdr->nKeyBytes);
                 GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAramKeys, uAram, n4CAl));
             }
-            pHdr->n4C = n4CAl;
+            pHdr->nKeyBytes = n4CAl;
             SKA_PatchMemory(pHdr, uAramStart);
             pBank->uId += nCopied;
             pHdr = (Clip*)((u8*)pHdr + nCopied);
-            gClipBankStats[k].n04 += nCopied;
+            gClipBankStats[k].nUnreadCopiedBytes += nCopied;
             pSrc->pRecords[i].pClip = pBank->ppClips[pSlot->nCopied];
             pSrc->pRecords[i].uFlags |= 8;
             pSlot->nCopied++;
@@ -1569,7 +1570,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             // store's li before the size's slwi, which changes the registers
             nRet += 0x2800;
             Mem_cpy(pNew, pSrc, 21 * 4);
-            pNew->n108      = pSrc->n108;
+            pNew->nUnread      = pSrc->nUnread;
             pNew->nDefault  = pSrc->nDefault;
             pNew->pTree     = (u8*)pNew + sizeof(AnimLib);
             pNew->ppClips   = (void**)(pNew->pTree + pSrc->nTreeSize);
@@ -2044,7 +2045,7 @@ AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank) {
         pLib->pClipData = NULL;
         pLib->ppClips   = (void**)pData;
         pData += pLib->nClips * 4;
-        pLib->nClips2   = pLib->nClips;
+        pLib->nIndexEntries   = pLib->nClips;
         pLib->pTree = pData;
         pDst = pSrc = pLib->ppClips;
         // the library's clip numbers into its bank
@@ -2062,7 +2063,7 @@ AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank) {
     } else {
         pLib->pIndex  = (s16*)pData;
         pData += pLib->nClips * 2;
-        pLib->nClips2 = pLib->nClips;
+        pLib->nIndexEntries = pLib->nClips;
         if ((uptr)pData & 15) {
             pData = (u8*)((((uptr)pData >> 4) + 1) << 4);
         }
@@ -2332,7 +2333,7 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
             pRec = &pOv->pWork->pRecords[pFromIdx[j]];
             if (strcmp(pRec->name, &pNames[(i % nNames) * 16]) == 0) {
                 pToIdx[i] = pFromIdx[j];
-                pRec->n10++;
+                pRec->nUsers++;
                 break;
             }
         }

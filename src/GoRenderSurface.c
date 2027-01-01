@@ -1,14 +1,14 @@
 // GoRenderSurface.c: the render surfaces, five slots of off-screen
-// buffers (RenderSurface, lbl_801D3950). Surface 0 is made at start-up for the 512 x 448 screen;
+// buffers (RenderSurface, gRenderSurfaces). Surface 0 is made at start-up for the 512 x 448 screen;
 // the others get a buffer of their own. The renderer selects one, with which of the colour and
 // alpha channels are written, through fn_8002F38C.
 
 #include "engine.h"
 #include "gx.h"
 
-RenderSurface lbl_801D3950[5];
+RenderSurface gRenderSurfaces[5];
 
-s32 lbl_80281D50;
+s32 gCurrentRenderSurface;
 
 static s32  fn_8002F480(s32 nSurface);
 
@@ -17,29 +17,29 @@ void RenderSurface_InitOnce(void) {
     int i;
 
     for (i = 0; i < 5; i++) {
-        Mem_set(&lbl_801D3950[i], 0, sizeof(RenderSurface));
-        lbl_801D3950[i].n0 = 0;
+        Mem_set(&gRenderSurfaces[i], 0, sizeof(RenderSurface));
+        gRenderSurfaces[i].nType = 0;
     }
-    lbl_80281D50 = 0;
+    gCurrentRenderSurface = 0;
     fn_8002F260(1, 512, 448, 1, 8, 0);
 }
 
 // Fills in slot nSurface and, unless n0 is 1, gives it a buffer. Returns 0 if there was no memory.
 int fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurface) {
-    lbl_801D3950[nSurface].n0 = n0;
-    lbl_801D3950[nSurface].nWidth = nWidth;
-    lbl_801D3950[nSurface].nHeight = nHeight;
-    lbl_801D3950[nSurface].nC = nWidth;
-    lbl_801D3950[nSurface].n10 = nHeight;
-    lbl_801D3950[nSurface].n14 = 0;
-    lbl_801D3950[nSurface].n18 = nKind;
-    lbl_801D3950[nSurface].n1C = nKind;
-    lbl_801D3950[nSurface].n20 = n20;
-    lbl_801D3950[nSurface].nSize = fn_8002F480(nSurface);
+    gRenderSurfaces[nSurface].nType = n0;
+    gRenderSurfaces[nSurface].nWidth = nWidth;
+    gRenderSurfaces[nSurface].nHeight = nHeight;
+    gRenderSurfaces[nSurface].nUnreadSelectedWidth = nWidth;
+    gRenderSurfaces[nSurface].nUnreadSelectedHeight = nHeight;
+    gRenderSurfaces[nSurface].nUnreadField = 0;
+    gRenderSurfaces[nSurface].nUnreadPixelFormat = nKind;
+    gRenderSurfaces[nSurface].nPixelFormat = nKind;
+    gRenderSurfaces[nSurface].nUnread = n20;
+    gRenderSurfaces[nSurface].nSize = fn_8002F480(nSurface);
     if (n0 != 1) {
-        lbl_801D3950[nSurface].pBuffer =
-            Circular_MemAllocFunc(lbl_801D3950[nSurface].nSize, MEMTYPE_LOW, 32, "GoRenderSurface.c", 198);
-        if ((s32)lbl_801D3950[nSurface].pBuffer == 0) {
+        gRenderSurfaces[nSurface].pBuffer =
+            Circular_MemAllocFunc(gRenderSurfaces[nSurface].nSize, MEMTYPE_LOW, 32, "GoRenderSurface.c", 198);
+        if ((s32)gRenderSurfaces[nSurface].pBuffer == 0) {
             return 0;
         }
     }
@@ -48,15 +48,15 @@ int fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurfac
 
 // Frees slot nSurface's buffer and clears the slot.
 void fn_8002F32C(s32 nSurface) {
-    Circular_MemFreeFunc(lbl_801D3950[nSurface].pBuffer);
-    Mem_set(&lbl_801D3950[nSurface], 0, sizeof(RenderSurface));
-    lbl_801D3950[nSurface].n0 = 0;
+    Circular_MemFreeFunc(gRenderSurfaces[nSurface].pBuffer);
+    Mem_set(&gRenderSurfaces[nSurface], 0, sizeof(RenderSurface));
+    gRenderSurfaces[nSurface].nType = 0;
 }
 
 // Selects surface nSurface. The lowest set bit of uFlags picks the channels drawing writes:
 // 1 both, 2 neither, 4 alpha only, 8 colour only.
 void fn_8002F38C(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18) {
-    lbl_80281D50 = nSurface;
+    gCurrentRenderSurface = nSurface;
     if (uFlags & 1) {
         GXSetAlphaUpdate(1);
         GXSetColorUpdate(1);
@@ -70,31 +70,31 @@ void fn_8002F38C(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18) {
         GXSetAlphaUpdate(0);
         GXSetColorUpdate(1);
     }
-    lbl_801D3950[nSurface].nC = nC;
-    lbl_801D3950[nSurface].n10 = n10;
-    lbl_801D3950[nSurface].n14 = n14;
-    lbl_801D3950[nSurface].n18 = n18;
+    gRenderSurfaces[nSurface].nUnreadSelectedWidth = nC;
+    gRenderSurfaces[nSurface].nUnreadSelectedHeight = n10;
+    gRenderSurfaces[nSurface].nUnreadField = n14;
+    gRenderSurfaces[nSurface].nUnreadPixelFormat = n18;
 }
 
 s32 fn_8002F454(s32 nSurface) {
-    if (lbl_801D3950[nSurface].n0 == 0) {
+    if (gRenderSurfaces[nSurface].nType == 0) {
         return 0;
     }
-    return lbl_801D3950[nSurface].nSize;
+    return gRenderSurfaces[nSurface].nSize;
 }
 
 // The size of slot nSurface's buffer in bytes, from its size and pixel kind.
 static s32 fn_8002F480(s32 nSurface) {
     s32 nBytes = 0;
 
-    if (lbl_801D3950[nSurface].n1C == 1) {
+    if (gRenderSurfaces[nSurface].nPixelFormat == 1) {
         nBytes = 4;
-    } else if (lbl_801D3950[nSurface].n1C == 2) {
+    } else if (gRenderSurfaces[nSurface].nPixelFormat == 2) {
         nBytes = 4;
-    } else if (lbl_801D3950[nSurface].n1C == 4) {
+    } else if (gRenderSurfaces[nSurface].nPixelFormat == 4) {
         nBytes = 2;
-    } else if (lbl_801D3950[nSurface].n1C == 8 || lbl_801D3950[nSurface].n1C == 16) {
+    } else if (gRenderSurfaces[nSurface].nPixelFormat == 8 || gRenderSurfaces[nSurface].nPixelFormat == 16) {
         nBytes = 1;
     }
-    return nBytes * (lbl_801D3950[nSurface].nWidth * lbl_801D3950[nSurface].nHeight);
+    return nBytes * (gRenderSurfaces[nSurface].nWidth * gRenderSurfaces[nSurface].nHeight);
 }

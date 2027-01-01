@@ -35,8 +35,8 @@ int fn_8016CFF8_SetSaveDescriptor(void* pHeader) {
     int eError = 0;
     if (pHeader == NULL) return 3;
     desc.pHeader = pHeader;
-    desc.uSize04 = 0x2000;
-    desc.uSize08 = 0;
+    desc.uFirstPartSize = 0x2000;
+    desc.uSecondPartSize = 0;
     fn_8012C8D0(&desc.uDataSize, 0);
     eTagError = TagFile_SetDescriptor(&desc);
     eError = EASB_ErrorFromTagError(eTagError);
@@ -135,7 +135,7 @@ int SFIOStartOp18(int* pDescriptor, int* pProcess) {
     *pProcess = 1;
     _SFIO_pData->eState = SFIO_STATE_BUSY_A;
     _SFIO_pData->eOperation = 0x18;
-    _SFIO_pDevice->fn.pfnOp18(_SFIO_pData->Session.uHandle);
+    _SFIO_pDevice->fn.FlushCallback(_SFIO_pData->Session.uHandle);
     return 0;
 }
 
@@ -146,7 +146,7 @@ int SFIOStartOp19(int* pDescriptor, int* pProcess) {
     *pProcess = 1;
     _SFIO_pData->eState = SFIO_STATE_BUSY_B;
     _SFIO_pData->eOperation = 0x19;
-    _SFIO_pDevice->fn.pfnOp19(_SFIO_pData->Session.uHandle);
+    _SFIO_pDevice->fn.CloseCallback(_SFIO_pData->Session.uHandle);
     return 0;
 }
 
@@ -157,7 +157,7 @@ int fn_8016DA84_StartUnmount(int eDevice, int* pProcess) {
     *pProcess = 1;
     _SFIO_pData->eState = SFIO_STATE_BUSY_C;
     _SFIO_pData->eOperation = 0x1A;
-    _SFIO_pDevice->fn.pfnSelectDevice(eDevice);
+    _SFIO_pDevice->fn.UnMountCallback(eDevice);
     return 0;
 }
 
@@ -368,13 +368,13 @@ static int fn_8016EA94_ContinueOpen(int eError, int* pProcess, int* pResult) {
         if (eError == 0) {
             fn_801715B8(szSearchName, &_SFIO_pDevice->desc, _SFIO_pData->Session.szName);
             _SFIO_pData->eOperation = 2;
-            _SFIO_pDevice->fn.pfnProbe(szSearchName, _SFIO_pData->Session.eDevice);
+            _SFIO_pDevice->fn.FindCallback(szSearchName, _SFIO_pData->Session.eDevice);
         } else if (eError == 3) {
             if (_SFIO_pData->eState == 3) {
                 _SFIO_pData->Session.eDevice = SFIONextDeviceFromMask(_SFIO_pDevice->uAvailableMask, _SFIO_pData->uSearchDirection);
                 if (_SFIO_pData->Session.eDevice != SFIO_DEVICE_INVALID) {
                     _SFIO_pData->eOperation = 1;
-                    _SFIO_pDevice->fn.pfnStartProbe(_SFIO_pData->Session.eDevice);
+                    _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
                     return 0;
                 }
             }
@@ -391,12 +391,12 @@ static int fn_8016EA94_ContinueOpen(int eError, int* pProcess, int* pResult) {
                 fn_80171744(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, &_SFIO_pDevice->desc,
                             _SFIO_pData->Session.szName);
                 _SFIO_pData->eOperation = 0x16;
-                _SFIO_pDevice->fn.pfnMount(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice,
+                _SFIO_pDevice->fn.OpenCallback(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice,
                                            0x80000004);
             } else if (*pResult == 0) {
                 SFIOSetLastError(4);
                 _SFIO_pData->eOperation = 0x1A;
-                _SFIO_pDevice->fn.pfnSelectDevice(_SFIO_pData->Session.eDevice);
+                _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
             } else {
                 *pProcess = 2;
                 return 0xA;
@@ -434,7 +434,7 @@ static int fn_8016EA94_ContinueOpen(int eError, int* pProcess, int* pResult) {
                 _SFIO_pData->Session.eDevice = SFIONextDeviceFromMask(_SFIO_pDevice->uAvailableMask, _SFIO_pData->uSearchDirection);
                 if (_SFIO_pData->Session.eDevice != SFIO_DEVICE_INVALID) {
                     _SFIO_pData->eOperation = 1;
-                    _SFIO_pDevice->fn.pfnStartProbe(_SFIO_pData->Session.eDevice);
+                    _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
                     return 0;
                 } else {
                     *pProcess = 2;
@@ -473,7 +473,7 @@ static int fn_8016EF90_ContinueSeekReadWrite(int eError, int* pProcess, int* pRe
     case 0x1C:
     case 0x1D:
         if (eError == 0) {
-            if (_SFIO_pData->uExpected54 == *pResult) {
+            if (_SFIO_pData->uExpectedResult == *pResult) {
                 *pProcess = 2;
                 return 0;
             } else {
@@ -503,7 +503,7 @@ static int fn_8016F148_ContinueClose(int eError, int* pProcess, int* pResult) {
     case 0x18:
         if (eError == 0) {
             _SFIO_pData->eOperation = 0x19;
-            _SFIO_pDevice->fn.pfnOp19(_SFIO_pData->Session.uHandle);
+            _SFIO_pDevice->fn.CloseCallback(_SFIO_pData->Session.uHandle);
         } else {
             SFIOSetLastError(eError);
             return SFIOStartOp19(&_SFIO_pData->Session.uHandle, pProcess);
@@ -512,7 +512,7 @@ static int fn_8016F148_ContinueClose(int eError, int* pProcess, int* pResult) {
     case 0x19:
         if (eError == 0) {
             _SFIO_pData->eOperation = 0x1A;
-            _SFIO_pDevice->fn.pfnSelectDevice(_SFIO_pData->Session.eDevice);
+            _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
         } else {
             SFIOSetLastError(eError);
             return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);
@@ -545,11 +545,11 @@ static int SFIOContinueAbort(int eError, int* pProcess, int* pResult) {
     switch (_SFIO_pData->eOperation) {
     case 0x18:
         _SFIO_pData->eOperation = 0x19;
-        _SFIO_pDevice->fn.pfnOp19(_SFIO_pData->Session.uHandle);
+        _SFIO_pDevice->fn.CloseCallback(_SFIO_pData->Session.uHandle);
         break;
     case 0x19:
         _SFIO_pData->eOperation = 0x1A;
-        _SFIO_pDevice->fn.pfnSelectDevice(_SFIO_pData->Session.eDevice);
+        _SFIO_pDevice->fn.UnMountCallback(_SFIO_pData->Session.eDevice);
         break;
     case 0x1A:
         *pProcess = 2;
@@ -575,10 +575,10 @@ int SFIOInit(int* pDevices, const SFIOFuncTable* pFuncs, void* pAllocator) {
     if (pDevices == NULL) return 0xC;
     if (*pDevices == -1) return 0xC;
     if (pFuncs == NULL) return 0xC;
-    if (!(pFuncs->pfnProbe && pFuncs->pfn08 && pFuncs->pfn0C && pFuncs->pfnStartProbe &&
-          pFuncs->pfnSelectDevice && pFuncs->pfnMount && pFuncs->pfnOp19 && pFuncs->pfn20 && pFuncs->pfn24 &&
-          pFuncs->pfn28 && pFuncs->pfnRead && pFuncs->pfnWrite && pFuncs->pfnSeek && pFuncs->pfnOp18 &&
-          pFuncs->pfn3C && pFuncs->pfnUpdate && pFuncs->pfn44)) return 0xC;
+    if (!(pFuncs->FindCallback && pFuncs->FreeSpaceCallback && pFuncs->FreeEntryCallback && pFuncs->MountCallback &&
+          pFuncs->UnMountCallback && pFuncs->OpenCallback && pFuncs->CloseCallback && pFuncs->CreateCallback && pFuncs->DeleteCallback &&
+          pFuncs->DestroyCallback && pFuncs->ReadCallback && pFuncs->WriteCallback && pFuncs->SeekCallback && pFuncs->FlushCallback &&
+          pFuncs->SetAttrCallback && pFuncs->ProcessCallback && pFuncs->GetFileCallback)) return 0xC;
     if (_SFIO_pDevice != NULL || _SFIO_pData != NULL) return 1;
 #line 2157
     _SFIO_pDevice = TibExtMemAlloc(pAllocator, sizeof(SFIODevice), 4, __FILE__, __LINE__);
@@ -603,25 +603,25 @@ int SFIOInit(int* pDevices, const SFIOFuncTable* pFuncs, void* pAllocator) {
         pEntry++;
         uCount++;
     }
-    _SFIO_pDevice->fn.pfnProbe = pFuncs->pfnProbe;
-    _SFIO_pDevice->fn.pfn08 = pFuncs->pfn08;
-    _SFIO_pDevice->fn.pfn0C = pFuncs->pfn0C;
-    _SFIO_pDevice->fn.pfnStartProbe = pFuncs->pfnStartProbe;
-    _SFIO_pDevice->fn.pfnSelectDevice = pFuncs->pfnSelectDevice;
-    _SFIO_pDevice->fn.pfnMount = pFuncs->pfnMount;
-    _SFIO_pDevice->fn.pfnOp19 = pFuncs->pfnOp19;
-    _SFIO_pDevice->fn.pfn20 = pFuncs->pfn20;
-    _SFIO_pDevice->fn.pfn24 = pFuncs->pfn24;
-    _SFIO_pDevice->fn.pfn28 = pFuncs->pfn28;
-    _SFIO_pDevice->fn.pfnRead = pFuncs->pfnRead;
-    _SFIO_pDevice->fn.pfnWrite = pFuncs->pfnWrite;
-    _SFIO_pDevice->fn.pfnSeek = pFuncs->pfnSeek;
-    _SFIO_pDevice->fn.pfnOp18 = pFuncs->pfnOp18;
-    _SFIO_pDevice->fn.pfn3C = pFuncs->pfn3C;
-    _SFIO_pDevice->fn.pfnUpdate = pFuncs->pfnUpdate;
-    _SFIO_pDevice->fn.pfn44 = pFuncs->pfn44;
-    _SFIO_pDevice->pData48 = gSFIOContinueTable;
-    _SFIO_pDevice->pData4C = gSFIOValidateTable;
+    _SFIO_pDevice->fn.FindCallback = pFuncs->FindCallback;
+    _SFIO_pDevice->fn.FreeSpaceCallback = pFuncs->FreeSpaceCallback;
+    _SFIO_pDevice->fn.FreeEntryCallback = pFuncs->FreeEntryCallback;
+    _SFIO_pDevice->fn.MountCallback = pFuncs->MountCallback;
+    _SFIO_pDevice->fn.UnMountCallback = pFuncs->UnMountCallback;
+    _SFIO_pDevice->fn.OpenCallback = pFuncs->OpenCallback;
+    _SFIO_pDevice->fn.CloseCallback = pFuncs->CloseCallback;
+    _SFIO_pDevice->fn.CreateCallback = pFuncs->CreateCallback;
+    _SFIO_pDevice->fn.DeleteCallback = pFuncs->DeleteCallback;
+    _SFIO_pDevice->fn.DestroyCallback = pFuncs->DestroyCallback;
+    _SFIO_pDevice->fn.ReadCallback = pFuncs->ReadCallback;
+    _SFIO_pDevice->fn.WriteCallback = pFuncs->WriteCallback;
+    _SFIO_pDevice->fn.SeekCallback = pFuncs->SeekCallback;
+    _SFIO_pDevice->fn.FlushCallback = pFuncs->FlushCallback;
+    _SFIO_pDevice->fn.SetAttrCallback = pFuncs->SetAttrCallback;
+    _SFIO_pDevice->fn.ProcessCallback = pFuncs->ProcessCallback;
+    _SFIO_pDevice->fn.GetFileCallback = pFuncs->GetFileCallback;
+    _SFIO_pDevice->pContinueTable = gSFIOContinueTable;
+    _SFIO_pDevice->pValidateTable = gSFIOValidateTable;
     _SFIO_pData->eState = 0;
     _SFIO_pData->eOperation = 0;
     return 0;
@@ -630,23 +630,23 @@ int SFIOInit(int* pDevices, const SFIOFuncTable* pFuncs, void* pAllocator) {
 int SFIOShutdown(void) {
     if (!SFIOIsInitialized()) return 2;
     if (!(_SFIO_pDevice != NULL && _SFIO_pData != NULL)) return 2;
-    _SFIO_pDevice->fn.pfnProbe = NULL;
-    _SFIO_pDevice->fn.pfn08 = NULL;
-    _SFIO_pDevice->fn.pfn0C = NULL;
-    _SFIO_pDevice->fn.pfnStartProbe = NULL;
-    _SFIO_pDevice->fn.pfnSelectDevice = NULL;
-    _SFIO_pDevice->fn.pfnMount = NULL;
-    _SFIO_pDevice->fn.pfnOp19 = NULL;
-    _SFIO_pDevice->fn.pfn20 = NULL;
-    _SFIO_pDevice->fn.pfn24 = NULL;
-    _SFIO_pDevice->fn.pfn28 = NULL;
-    _SFIO_pDevice->fn.pfnRead = NULL;
-    _SFIO_pDevice->fn.pfnWrite = NULL;
-    _SFIO_pDevice->fn.pfnSeek = NULL;
-    _SFIO_pDevice->fn.pfnOp18 = NULL;
-    _SFIO_pDevice->fn.pfn3C = NULL;
-    _SFIO_pDevice->fn.pfnUpdate = NULL;
-    _SFIO_pDevice->fn.pfn44 = NULL;
+    _SFIO_pDevice->fn.FindCallback = NULL;
+    _SFIO_pDevice->fn.FreeSpaceCallback = NULL;
+    _SFIO_pDevice->fn.FreeEntryCallback = NULL;
+    _SFIO_pDevice->fn.MountCallback = NULL;
+    _SFIO_pDevice->fn.UnMountCallback = NULL;
+    _SFIO_pDevice->fn.OpenCallback = NULL;
+    _SFIO_pDevice->fn.CloseCallback = NULL;
+    _SFIO_pDevice->fn.CreateCallback = NULL;
+    _SFIO_pDevice->fn.DeleteCallback = NULL;
+    _SFIO_pDevice->fn.DestroyCallback = NULL;
+    _SFIO_pDevice->fn.ReadCallback = NULL;
+    _SFIO_pDevice->fn.WriteCallback = NULL;
+    _SFIO_pDevice->fn.SeekCallback = NULL;
+    _SFIO_pDevice->fn.FlushCallback = NULL;
+    _SFIO_pDevice->fn.SetAttrCallback = NULL;
+    _SFIO_pDevice->fn.ProcessCallback = NULL;
+    _SFIO_pDevice->fn.GetFileCallback = NULL;
     _SFIO_pData->eState = 0;
     _SFIO_pData->eOperation = 0;
     TibExtMemFree(_SFIO_pDevice->pAllocator, _SFIO_pData, sizeof(SFIOData), 4);
@@ -694,7 +694,7 @@ int fn_8016FBB8_DeleteStart(const char* pName, int eDevice, int uSearchDirection
     strcpy(_SFIO_pData->Session.szName, pName);
     _SFIO_pData->uSearchDirection = uSearchDirection;
     fn_80172FA4(1);
-    _SFIO_pDevice->fn.pfnStartProbe(_SFIO_pData->Session.eDevice);
+    _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
     _SFIO_pData->eOperation = 1;
     return 0;
 }
@@ -732,7 +732,7 @@ int SFIOCreateStart(const char* pName, int eDevice, int uSearchDirection) {
     strcpy(_SFIO_pData->Session.szName, pName);
     _SFIO_pData->uSearchDirection = uSearchDirection;
     fn_80172FA4(1);
-    _SFIO_pDevice->fn.pfnStartProbe(_SFIO_pData->Session.eDevice);
+    _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
     _SFIO_pData->eOperation = 1;
     return 0;
 }
@@ -768,7 +768,7 @@ int fn_8017009C_OpenStart(const char* pName, int eDevice, int uSearchDirection) 
     strcpy(_SFIO_pData->Session.szName, pName);
     _SFIO_pData->uSearchDirection = uSearchDirection;
     fn_80172FA4(1);
-    _SFIO_pDevice->fn.pfnStartProbe(_SFIO_pData->Session.eDevice);
+    _SFIO_pDevice->fn.MountCallback(_SFIO_pData->Session.eDevice);
     _SFIO_pData->eOperation = 1;
     return 0;
 }
@@ -781,7 +781,7 @@ int SFIOEnd(SFIOSession* pSession) {
     memcpy(&_SFIO_pData->Session, pSession, sizeof(SFIOSession));
     _SFIO_pData->eState = 7;
     _SFIO_pData->eOperation = 0x18;
-    _SFIO_pDevice->fn.pfnOp18(pSession->uHandle);
+    _SFIO_pDevice->fn.FlushCallback(pSession->uHandle);
     return 0;
 }
 
@@ -795,11 +795,11 @@ int SFIOSeek(SFIOSession* pSession, u32 uOffset, u32 uWhence) {
     SFIOSetLastError(0);
     memcpy(&_SFIO_pData->Session, pSession, sizeof(SFIOSession));
     if (uWhence == 0) {
-        _SFIO_pData->uExpected54 = uOffset + SFIOGetHeaderSize();
-        _SFIO_pDevice->fn.pfnSeek(_SFIO_pData->Session.uHandle, uOffset + SFIOGetHeaderSize(), uWhence);
+        _SFIO_pData->uExpectedResult = uOffset + SFIOGetHeaderSize();
+        _SFIO_pDevice->fn.SeekCallback(_SFIO_pData->Session.uHandle, uOffset + SFIOGetHeaderSize(), uWhence);
     } else {
-        _SFIO_pData->uExpected54 = uOffset;
-        _SFIO_pDevice->fn.pfnSeek(_SFIO_pData->Session.uHandle, uOffset, uWhence);
+        _SFIO_pData->uExpectedResult = uOffset;
+        _SFIO_pDevice->fn.SeekCallback(_SFIO_pData->Session.uHandle, uOffset, uWhence);
     }
     return 0;
 }
@@ -812,8 +812,8 @@ int SFIORead(SFIOSession* pSession, void* pBuffer, u32 uSize) {
     _SFIO_pData->eOperation = 0x1D;
     SFIOSetLastError(0);
     memcpy(&_SFIO_pData->Session, pSession, sizeof(SFIOSession));
-    _SFIO_pData->uExpected54 = uSize;
-    _SFIO_pDevice->fn.pfnRead(pSession->uHandle, pBuffer, uSize);
+    _SFIO_pData->uExpectedResult = uSize;
+    _SFIO_pDevice->fn.ReadCallback(pSession->uHandle, pBuffer, uSize);
     return 0;
 }
 
@@ -825,8 +825,8 @@ int SFIOWrite(SFIOSession* pSession, void* pBuffer, u32 uSize) {
     _SFIO_pData->eOperation = 0x1C;
     SFIOSetLastError(0);
     memcpy(&_SFIO_pData->Session, pSession, sizeof(SFIOSession));
-    _SFIO_pData->uExpected54 = uSize;
-    _SFIO_pDevice->fn.pfnWrite(pSession->uHandle, pBuffer, uSize);
+    _SFIO_pData->uExpectedResult = uSize;
+    _SFIO_pDevice->fn.WriteCallback(pSession->uHandle, pBuffer, uSize);
     return 0;
 }
 
@@ -835,20 +835,20 @@ int SFIOWrite(SFIOSession* pSession, void* pBuffer, u32 uSize) {
 int SFIOUpdate(int* pProcess, int* pResult) {
     int eError = 0;
     if (!SFIOIsInitialized()) return 2;
-    if (_SFIO_pDevice->fn.pfnUpdate == NULL) return 0xD;
+    if (_SFIO_pDevice->fn.ProcessCallback == NULL) return 0xD;
     if (pProcess == NULL) return 0xC;
     if (pResult == NULL) return 0xC;
-    eError = _SFIO_pDevice->fn.pfnUpdate(pProcess, pResult);
+    eError = _SFIO_pDevice->fn.ProcessCallback(pProcess, pResult);
     if (*pProcess == 0 && _SFIO_pData->eState != 0) return 0xF;
     if (*pProcess == 2) {
-        eError = ((int (**)(int, int, int))_SFIO_pDevice->pData4C)[_SFIO_pData->eOperation](eError, *pProcess, *pResult);
+        eError = ((int (**)(int, int, int))_SFIO_pDevice->pValidateTable)[_SFIO_pData->eOperation](eError, *pProcess, *pResult);
         if (eError == 0xA) {
             _SFIO_pData->eState = 0;
             _SFIO_pData->eOperation = 0;
             return eError;
         }
         if (eError == 0x10) return eError;
-        eError = ((int (**)(int, int*, int*))_SFIO_pDevice->pData48)[_SFIO_pData->eState](eError, pProcess, pResult);
+        eError = ((int (**)(int, int*, int*))_SFIO_pDevice->pContinueTable)[_SFIO_pData->eState](eError, pProcess, pResult);
         if (*pProcess == 2) {
             if (_SFIO_pData->eState == 5 || _SFIO_pData->eState == 2 || _SFIO_pData->eState == 7 ||
                 _SFIO_pData->eState == SFIO_STATE_BUSY_A || _SFIO_pData->eState == SFIO_STATE_BUSY_B ||

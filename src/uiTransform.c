@@ -109,32 +109,33 @@ static void UITransform_RotateZ(UITransform* p, f32 fAngle) {
 // Apply UI element p's transform to the stack's current level: move by vMove, then rotate (vRotate,
 // in degrees: about x, then y, then z) and scale (vScale) about the pivot vPivot. The level's
 // running totals add the move and the pivot (x and y) and the z rotation, and multiply the scale (x
-// and y). The level also takes the element's w34 (as w40) and its f44 over 511 (f50[0..2]; f44[3] /
-// 511 is added to f5C).
+// and y). The level also takes the element's colorScale (as colorScale) and its vColorAdd over 511
+// (vColorAdd[0..2]; vColorAdd[3] /
+// 511 is added to fAlphaAdd).
 static void UITransform_Apply(UITransformDesc* p) {
     UITransform_Translate(&gpUITransformStack->aLevel[gpUITransformStack->nTop], p->vMove[0], p->vMove[1],
                           p->vMove[2]);
     UITransform_Translate(&gpUITransformStack->aLevel[gpUITransformStack->nTop], p->vPivot[0], p->vPivot[1],
                 p->vPivot[2]);
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f74 += p->vMove[0];
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f78 += p->vMove[1];
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f64 += p->vPivot[0];
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f68 += p->vPivot[1];
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fUnreadMoveX += p->vMove[0];
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fUnreadMoveY += p->vMove[1];
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fPivotX += p->vPivot[0];
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fPivotY += p->vPivot[1];
     UITransform_RotateX(&gpUITransformStack->aLevel[gpUITransformStack->nTop], PI * p->vRotate[0] / 180.0f);
     UITransform_RotateY(&gpUITransformStack->aLevel[gpUITransformStack->nTop], PI * p->vRotate[1] / 180.0f);
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f60 += PI * p->vRotate[2] / 180.0f;
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fAngle += PI * p->vRotate[2] / 180.0f;
     UITransform_RotateZ(&gpUITransformStack->aLevel[gpUITransformStack->nTop], PI * p->vRotate[2] / 180.0f);
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f6C *= p->vScale[0];
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f70 *= p->vScale[1];
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fScaleX *= p->vScale[0];
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fScaleY *= p->vScale[1];
     UITransform_Scale(&gpUITransformStack->aLevel[gpUITransformStack->nTop], p->vScale[0], p->vScale[1],
                 p->vScale[2]);
     UITransform_Translate(&gpUITransformStack->aLevel[gpUITransformStack->nTop], -p->vPivot[0], -p->vPivot[1],
                 -p->vPivot[2]);
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].w40 = p->w34;
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f50[0] = p->f44[0] / 511.0f;
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f50[1] = p->f44[1] / 511.0f;
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f50[2] = p->f44[2] / 511.0f;
-    gpUITransformStack->aLevel[gpUITransformStack->nTop].f5C += p->f44[3] / 511.0f;
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].colorScale = p->colorScale;
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].vColorAdd[0] = p->vColorAdd[0] / 511.0f;
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].vColorAdd[1] = p->vColorAdd[1] / 511.0f;
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].vColorAdd[2] = p->vColorAdd[2] / 511.0f;
+    gpUITransformStack->aLevel[gpUITransformStack->nTop].fAlphaAdd += p->vColorAdd[3] / 511.0f;
 }
 
 // The UI view (gUIViewParams, set by op 0 of UITransform_HandleOp): the field of view in radians,
@@ -150,22 +151,22 @@ UITransform* UITransform_GetCurrent(void) {
 }
 
 // The studio's transform callback (UISTransformFncT, registered by UI_OpenInterface). Op 0: reset
-// the current level's running totals (the moves, pivots, z rotation and f5C to 0, the scales to 1)
+// the current level's running totals (the moves, pivots, z rotation and fAlphaAdd to 0, the scales to 1)
 // and set up the view: a 50-degree field of view, 512 units wide at distance 256 / tan(25 degrees)
 // (gUIViewParams). Op 1: push element p's transform (a copy of the current level, then
-// UITransform_Apply); nothing checks the stack's eight levels. Op 2: pop. Op 3: clear p->n30. After
+// UITransform_Apply); nothing checks the stack's eight levels. Op 2: pop. Op 3: clear p->nUnread. After
 // a push or a pop gUICurTransform holds the new current level.
 void UITransform_HandleOp(int nOp, UITransformDesc* p) {
     switch (nOp) {
     case 0:
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f60 = 0.0f;
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f5C = 0.0f;
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f64 = 0.0f;
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f68 = 0.0f;
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f74 = 0.0f;
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f78 = 0.0f;
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f6C = 1.0f;
-        gpUITransformStack->aLevel[gpUITransformStack->nTop].f70 = 1.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fAngle = 0.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fAlphaAdd = 0.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fPivotX = 0.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fPivotY = 0.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fUnreadMoveX = 0.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fUnreadMoveY = 0.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fScaleX = 1.0f;
+        gpUITransformStack->aLevel[gpUITransformStack->nTop].fScaleY = 1.0f;
         gUIViewParams[0] = DEG(50.0f);
         gUIViewParams[1] = Math_Tan(0.5f * gUIViewParams[0]);
         gUIViewParams[2] = 256.0f * (1.0f / gUIViewParams[1]);
@@ -182,7 +183,7 @@ void UITransform_HandleOp(int nOp, UITransformDesc* p) {
         gUICurTransform = gpUITransformStack->aLevel[gpUITransformStack->nTop];
         break;
     case 3:
-        p->n30 = 0;
+        p->nUnread = 0;
         break;
     }
 }

@@ -64,15 +64,17 @@ u8* gSKAAram16BitFrame;
 u8* gSKAAram8BitFrame;
 u8  gSKALeftHanded;
 
-// Poses pPose from pClip at fTime (seconds). The keys before and after fTime (f10 apart; n0E is the
+// Poses pPose from pClip at fTime (seconds). The keys before and after fTime (fFrameTime apart; nLastFrame is
+// the
 // last) are decoded by SKAUtil_ExpandSingleFrameToDest into two of the character's four key-frame
 // buffers (Character.buffers, reused while they still hold that key of that clip), and each track
 // is blended between them by where fTime falls: its rotation (track flag 4: the clip's fixed
 // rotation, decoded from pFixedRots once per buffer; flag 8: the 8-bit stream's with flag 0x20,
-// else the 16-bit stream's) and, for a track with keys, its position. pPose's a0 gets a bit for
-// each bone rotated and a10 one for each bone moved; aBits, if not NULL, gets both. With the clip's
+// else the 16-bit stream's) and, for a track with keys, its position. pPose's aRotBits gets a bit for
+// each bone rotated and aPosBits one for each bone moved; aBits, if not NULL, gets both. With the clip's
 // data in ARAM (clip flag 4) the tracks' ranges and keys are fetched first. A time at or past the
-// character's pending event nClampEvent is held there once (nClampEvent then -1); the clip's fCC is
+// character's pending event nClampEvent is held there once (nClampEvent then -1); the clip's
+// fBlendClipFraction is
 // updated when it has a BlendClip.
 void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 fTime) {
     // fake match: the declaration order (found by tools/matching/declsearch.py) sets the registers
@@ -106,24 +108,24 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
             pChar->nClampEvent = -1;
         }
     }
-    if (pClip->pD8 != NULL) {
-        pClip->fCC = SKA_GetBlendClipFraction(pClip, fTime);
+    if (pClip->pBlendClip != NULL) {
+        pClip->fBlendClipFraction = SKA_GetBlendClipFraction(pClip, fTime);
     }
-    BitArray_ClearArray(pPose->a0, 0x80);
-    BitArray_ClearArray(pPose->a10, 0x80);
+    BitArray_ClearArray(pPose->aRotBits, 0x80);
+    BitArray_ClearArray(pPose->aPosBits, 0x80);
     if (fTime < 0.0f) {
         fTime = 0.0f;
     }
-    fPos = fTime / pClip->f10;
+    fPos = fTime / pClip->fFrameTime;
     nKey = (int)fPos;
     nNext = nKey + 1;
     fFrac = fPos - nKey;
-    if (nKey > pClip->n0E) {
+    if (nKey > pClip->nLastFrame) {
         fFrac = 0.0f;
-        nNext = pClip->n0E;
-        nKey = pClip->n0E;
-    } else if (nNext > pClip->n0E) {
-        nNext = pClip->n0E;
+        nNext = pClip->nLastFrame;
+        nKey = pClip->nLastFrame;
+    } else if (nNext > pClip->nLastFrame) {
+        nNext = pClip->nLastFrame;
         fFrac = 0.0f;
     }
 
@@ -140,14 +142,14 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
             aSlot[1] = aSlot[0];
             break;
         }
-        if (pChar->buffers[i].p04 == pClip) {
-            if (pChar->buffers[i].n00 == nKey) {
+        if (pChar->buffers[i].pClip == pClip) {
+            if (pChar->buffers[i].nFrame == nKey) {
                 aSlot[0] = i;
             }
-            if (pChar->buffers[i].n00 == nNext) {
+            if (pChar->buffers[i].nFrame == nNext) {
                 aSlot[1] = i;
             }
-            if (pChar->buffers[i].n00 != nKey && pChar->buffers[i].n00 != nNext) {
+            if (pChar->buffers[i].nFrame != nKey && pChar->buffers[i].nFrame != nNext) {
                 pFree[1] = pFree[0];
                 pFree[0] = i;
             }
@@ -163,28 +165,28 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
         if (aSlot[i] < 0) {
             aSlot[i] = aFree[0];
             aFree[0] = aFree[1];
-            pChar->buffers[aSlot[i]].n00 = aFrame[i];
-            if (pChar->buffers[aSlot[i]].p04 != pClip) {
-                pChar->buffers[aSlot[i]].p04 = pClip;
-                pChar->buffers[aSlot[i]].p0C = pChar->buffers[aSlot[i]].pBuf;
+            pChar->buffers[aSlot[i]].nFrame = aFrame[i];
+            if (pChar->buffers[aSlot[i]].pClip != pClip) {
+                pChar->buffers[aSlot[i]].pClip = pClip;
+                pChar->buffers[aSlot[i]].pFixedRots = pChar->buffers[aSlot[i]].pBuf;
                 if (i == 1) {
-                    Mem_cpy(pChar->buffers[aSlot[1]].p0C, pChar->buffers[aSlot[0]].p0C,
+                    Mem_cpy(pChar->buffers[aSlot[1]].pFixedRots, pChar->buffers[aSlot[0]].pFixedRots,
                             pClip->nFixedBones * 16);
-                    pChar->buffers[aSlot[i]].p10 = pChar->buffers[aSlot[i]].pBuf + pClip->nFixedBones * 16;
+                    pChar->buffers[aSlot[i]].p8BitRots = pChar->buffers[aSlot[i]].pBuf + pClip->nFixedBones * 16;
                 } else if (pClip->pFixedRots != NULL) {
                     BitArray_ClearArray(aTmp, 0x80);
-                    SKAUtil_EulerAnglesToQTs16((u16*)pClip->pFixedRots, (f32*)pChar->buffers[aSlot[i]].p0C,
+                    SKAUtil_EulerAnglesToQTs16((u16*)pClip->pFixedRots, (f32*)pChar->buffers[aSlot[i]].pFixedRots,
                                                pClip->nFixedBones, aTmp);
-                    pChar->buffers[aSlot[i]].p10 = pChar->buffers[aSlot[i]].pBuf + pClip->nFixedBones * 16;
+                    pChar->buffers[aSlot[i]].p8BitRots = pChar->buffers[aSlot[i]].pBuf + pClip->nFixedBones * 16;
                 } else {
-                    pChar->buffers[aSlot[i]].p10 = pChar->buffers[aSlot[i]].pBuf;
+                    pChar->buffers[aSlot[i]].p8BitRots = pChar->buffers[aSlot[i]].pBuf;
                 }
-                pChar->buffers[aSlot[i]].p14 = pChar->buffers[aSlot[i]].p10 + pClip->n8BitBones * 16;
-                pChar->buffers[aSlot[i]].p18 = pChar->buffers[aSlot[i]].p14 + pClip->n16BitBones * 16;
+                pChar->buffers[aSlot[i]].p16BitRots = pChar->buffers[aSlot[i]].p8BitRots + pClip->n8BitBones * 16;
+                pChar->buffers[aSlot[i]].pExtra = pChar->buffers[aSlot[i]].p16BitRots + pClip->n16BitBones * 16;
             }
-            if (SKAUtil_ExpandSingleFrameToDest(pClip, aFrame[i], (f32*)pChar->buffers[aSlot[i]].p10,
-                                                (f32*)pChar->buffers[aSlot[i]].p14,
-                                                pChar->buffers[aSlot[i]].p18) == 0 &&
+            if (SKAUtil_ExpandSingleFrameToDest(pClip, aFrame[i], (f32*)pChar->buffers[aSlot[i]].p8BitRots,
+                                                (f32*)pChar->buffers[aSlot[i]].p16BitRots,
+                                                pChar->buffers[aSlot[i]].pExtra) == 0 &&
                 aBits != NULL) {
                 BitArray_ClearArray(aBits, 0x80);
             }
@@ -195,21 +197,21 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
         }
     }
 
-    pRot = (f32*)pChar->buffers[aSlot[0]].p0C;
-    pA10 = (f32*)pChar->buffers[aSlot[0]].p10;
-    pA14 = (f32*)pChar->buffers[aSlot[0]].p14;
-    pB10 = (f32*)pChar->buffers[aSlot[1]].p10;
-    pB14 = (f32*)pChar->buffers[aSlot[1]].p14;
+    pRot = (f32*)pChar->buffers[aSlot[0]].pFixedRots;
+    pA10 = (f32*)pChar->buffers[aSlot[0]].p8BitRots;
+    pA14 = (f32*)pChar->buffers[aSlot[0]].p16BitRots;
+    pB10 = (f32*)pChar->buffers[aSlot[1]].p8BitRots;
+    pB14 = (f32*)pChar->buffers[aSlot[1]].p16BitRots;
 
     // keys kept in ARAM: fetch the tracks' ranges and keys, and point the tracks at them
-    if (pClip->n4C != 0 && (pClip->uFlags & 4)) {
-        // pEC and pF0 hold ARAM addresses here
-        SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pEC, gSKAAramRanges, pClip->n50));
+    if (pClip->nKeyBytes != 0 && (pClip->uFlags & 4)) {
+        // pRanges and pKeys hold ARAM addresses here
+        SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pRanges, gSKAAramRanges, pClip->nRangeBytes));
         pRange = gSKAAramRanges;
-        SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pF0, gSKAAramKeys, pClip->n4C));
+        SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pKeys, gSKAAramKeys, pClip->nKeyBytes));
         pKeys = gSKAAramKeys;
-        for (j = 0; j < pClip->n1C; j++) {
-            pTrack = &((ClipTrack*)pClip->pD0)[j];
+        for (j = 0; j < pClip->nTracks; j++) {
+            pTrack = &((ClipTrack*)pClip->pTracks)[j];
             if (pTrack->uFlags & 0x10) {
                 pTrack->pKeys = (u16*)pKeys;
                 pKeys += pClip->nFrames * 6;
@@ -222,8 +224,8 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
         }
     }
 
-    for (i = 0; i < pClip->n1C; i++) {
-        pTrack = &((ClipTrack*)pClip->pD0)[i];
+    for (i = 0; i < pClip->nTracks; i++) {
+        pTrack = &((ClipTrack*)pClip->pTracks)[i];
         pBone = &pPose->aBones[i];
         uFlags = pTrack->uFlags;
         if (uFlags & 4) {
@@ -242,16 +244,16 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
         } else {
             continue;
         }
-        BitArray_SetBit(pPose->a0, i);
+        BitArray_SetBit(pPose->aRotBits, i);
         if (pTrack->pKeys != NULL) {
             SKA_Expand16BitPoint(pTrack->pKeys + nKey * 3, pTrack->aRange, aA);
             SKA_Expand16BitPoint(pTrack->pKeys + nNext * 3, pTrack->aRange, aB);
             SKA_BlendVec3(aA, aB, pBone->vPos, fFrac);
-            BitArray_SetBit(pPose->a10, i);
+            BitArray_SetBit(pPose->aPosBits, i);
         }
     }
     if (aBits != NULL) {
-        BitArray_MergeArrayWithOr(pPose->a0, pPose->a10, aBits, 0x80);
+        BitArray_MergeArrayWithOr(pPose->aRotBits, pPose->aPosBits, aBits, 0x80);
     }
 }
 
@@ -260,7 +262,8 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
 // SKAUtil_EulerAnglesToQTs8 when b8BitFrames is not 0, and its 16-bit frame (n16BitStride halfwords
 // per frame at uAram, n16BitBones bones) into pPose1 with SKAUtil_EulerAnglesToQTs16 when
 // b16BitFrames is not 0. With the clip's data in ARAM (flag 4) the frames are first fetched into
-// the staging buffers, and then, when pF0 is set, n28 bytes at offset n2A of the 16-bit frame are
+// the staging buffers, and then, when pKeys is set, nExtraBytes bytes at offset nExtraOffset of the 16-bit
+// frame are
 // also copied to pExtra. Always returns 1.
 static u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pPose1, u8* pExtra) {
     ARAMTransfer* pTransfer = NULL;
@@ -295,8 +298,8 @@ static u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, 
             }
             SKA_WaitAramRead(pTransfer);
             pFrame1 = (u16*)gSKAAram16BitFrame;
-            if (pClip->pF0 != NULL) {
-                Mem_cpy(pExtra, gSKAAram16BitFrame + pClip->n2A, pClip->n28);
+            if (pClip->pKeys != NULL) {
+                Mem_cpy(pExtra, gSKAAram16BitFrame + pClip->nExtraOffset, pClip->nExtraBytes);
             }
         } else {
             // uAram holds a RAM address here
@@ -311,19 +314,19 @@ static u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, 
 // two keys around it. Returns 1, or 0 when the clip has none. SW_vStateBackSwing samples the
 // backswing clip's at the top of the swing into Character.afSwingTop.
 int SKA_SampleBlendClip(Clip* pClip, f32* pOut, f32 fTime) {
-    BlendClip* pBlend = pClip->pD8;
+    BlendClip* pBlend = pClip->pBlendClip;
     f32 fPos;
     f32 fFrac;
     int nKey;
     int nNext;
 
     if (pBlend != NULL) {
-        if (fTime < pBlend->f08) {
-            fTime = pBlend->f08;
-        } else if (fTime > pBlend->f0C) {
-            fTime = pBlend->f0C;
+        if (fTime < pBlend->fStartTime) {
+            fTime = pBlend->fStartTime;
+        } else if (fTime > pBlend->fEndTime) {
+            fTime = pBlend->fEndTime;
         }
-        fPos = (fTime - pBlend->f08) / pBlend->f04;
+        fPos = (fTime - pBlend->fStartTime) / pBlend->fKeyTime;
         nKey = (int)fPos;
         nNext = nKey + 1;
         fFrac = fPos - nKey;
@@ -335,18 +338,18 @@ int SKA_SampleBlendClip(Clip* pClip, f32* pOut, f32 fTime) {
             nNext = 19;
             fFrac = 0.0f;
         }
-        pOut[2] = fFrac * (pClip->pD8->aKeys[nNext].a[2] - pClip->pD8->aKeys[nKey].a[2]) +
-                  pClip->pD8->aKeys[nKey].a[2];
-        pOut[1] = fFrac * (pClip->pD8->aKeys[nNext].a[1] - pClip->pD8->aKeys[nKey].a[1]) +
-                  pClip->pD8->aKeys[nKey].a[1];
-        pOut[0] = fFrac * (pClip->pD8->aKeys[nNext].a[0] - pClip->pD8->aKeys[nKey].a[0]) +
-                  pClip->pD8->aKeys[nKey].a[0];
-        pOut[3] = fFrac * (pClip->pD8->aKeys[nNext].a[3] - pClip->pD8->aKeys[nKey].a[3]) +
-                  pClip->pD8->aKeys[nKey].a[3];
-        pOut[4] = fFrac * (pClip->pD8->aKeys[nNext].a[4] - pClip->pD8->aKeys[nKey].a[4]) +
-                  pClip->pD8->aKeys[nKey].a[4];
-        pOut[5] = fFrac * (pClip->pD8->aKeys[nNext].a[5] - pClip->pD8->aKeys[nKey].a[5]) +
-                  pClip->pD8->aKeys[nKey].a[5];
+        pOut[2] = fFrac * (pClip->pBlendClip->aKeys[nNext].aValues[2] - pClip->pBlendClip->aKeys[nKey].aValues[2]) +
+                  pClip->pBlendClip->aKeys[nKey].aValues[2];
+        pOut[1] = fFrac * (pClip->pBlendClip->aKeys[nNext].aValues[1] - pClip->pBlendClip->aKeys[nKey].aValues[1]) +
+                  pClip->pBlendClip->aKeys[nKey].aValues[1];
+        pOut[0] = fFrac * (pClip->pBlendClip->aKeys[nNext].aValues[0] - pClip->pBlendClip->aKeys[nKey].aValues[0]) +
+                  pClip->pBlendClip->aKeys[nKey].aValues[0];
+        pOut[3] = fFrac * (pClip->pBlendClip->aKeys[nNext].aValues[3] - pClip->pBlendClip->aKeys[nKey].aValues[3]) +
+                  pClip->pBlendClip->aKeys[nKey].aValues[3];
+        pOut[4] = fFrac * (pClip->pBlendClip->aKeys[nNext].aValues[4] - pClip->pBlendClip->aKeys[nKey].aValues[4]) +
+                  pClip->pBlendClip->aKeys[nKey].aValues[4];
+        pOut[5] = fFrac * (pClip->pBlendClip->aKeys[nNext].aValues[5] - pClip->pBlendClip->aKeys[nKey].aValues[5]) +
+                  pClip->pBlendClip->aKeys[nKey].aValues[5];
         return 1;
     }
     return 0;
@@ -355,20 +358,20 @@ int SKA_SampleBlendClip(Clip* pClip, f32* pOut, f32 fTime) {
 // The sixth value of pClip's BlendClip at fTime, blending the two keys around it (the first or
 // last key's outside the key range); 0 when the clip has none.
 static f32 SKA_SampleBlendClipProgress(Clip* pClip, f32 fTime) {
-    BlendClip* pBlend = pClip->pD8;
+    BlendClip* pBlend = pClip->pBlendClip;
     f32 fPos;
     f32 fFrac;
     int nKey;
     int nNext;
 
     if (pBlend != NULL) {
-        if (fTime <= pBlend->f08) {
-            return pBlend->aKeys[0].a[5];
+        if (fTime <= pBlend->fStartTime) {
+            return pBlend->aKeys[0].aValues[5];
         }
-        if (fTime >= pBlend->f0C) {
-            return pBlend->aKeys[19].a[5];
+        if (fTime >= pBlend->fEndTime) {
+            return pBlend->aKeys[19].aValues[5];
         }
-        fPos = (fTime - pBlend->f08) / pBlend->f04;
+        fPos = (fTime - pBlend->fStartTime) / pBlend->fKeyTime;
         nKey = (int)fPos;
         nNext = nKey + 1;
         fFrac = fPos - nKey;
@@ -380,20 +383,20 @@ static f32 SKA_SampleBlendClipProgress(Clip* pClip, f32 fTime) {
             nNext = 19;
             fFrac = 0.0f;
         }
-        return fFrac * (pClip->pD8->aKeys[nNext].a[5] - pClip->pD8->aKeys[nKey].a[5]) +
-               pClip->pD8->aKeys[nKey].a[5];
+        return fFrac * (pClip->pBlendClip->aKeys[nNext].aValues[5] - pClip->pBlendClip->aKeys[nKey].aValues[5]) +
+               pClip->pBlendClip->aKeys[nKey].aValues[5];
     }
     return 0.0f;
 }
 
 // Points a clip's data pointers at its blocks, laid out after its tracks: the fixed rotations
-// pFixedRots and the 8-bit stream's base angles pBaseAngles from pC8 (rounded up to 16 bytes), then
+// pFixedRots and the 8-bit stream's base angles pBaseAngles from pFrameData (rounded up to 16 bytes), then
 // the 16-bit frame stream (uAram), the 8-bit frame stream (p8BitFrames) and the tracks' ranges and
-// keys (pEC, pF0). With uAram not 0, everything from the 16-bit stream on is in ARAM from that
+// keys (pRanges, pKeys). With uAram not 0, everything from the 16-bit stream on is in ARAM from that
 // address: flag 4 is set and every track's key pointers stay NULL (SKA_Update fetches them).
 // Otherwise tracks with flag 0x10 get their keys and ranges.
 static void SKA_DistributePointers(Clip* pClip, u32 uAram) {
-    u8* p = pClip->pC8;
+    u8* p = pClip->pFrameData;
     ClipTrack* pTrack;
     int i;
     u16* pKeys;
@@ -429,19 +432,19 @@ static void SKA_DistributePointers(Clip* pClip, u32 uAram) {
     } else {
         pClip->p8BitFrames = NULL;
     }
-    if (pClip->n4C != 0) {
-        pClip->pEC = p;
-        p += pClip->n50;
-        pClip->pF0 = p;
+    if (pClip->nKeyBytes != 0) {
+        pClip->pRanges = p;
+        p += pClip->nRangeBytes;
+        pClip->pKeys = p;
     } else {
-        pClip->pF0 = NULL;
-        pClip->pEC = NULL;
+        pClip->pKeys = NULL;
+        pClip->pRanges = NULL;
     }
     if (uAram == 0) {
-        pKeys = (u16*)pClip->pF0;
-        aRange = (f32*)pClip->pEC;
-        for (i = 0; i < pClip->n1C; i++) {
-            pTrack = (ClipTrack*)pClip->pD0 + i;
+        pKeys = (u16*)pClip->pKeys;
+        aRange = (f32*)pClip->pRanges;
+        for (i = 0; i < pClip->nTracks; i++) {
+            pTrack = (ClipTrack*)pClip->pTracks + i;
             if (pTrack->uFlags & 0x10) {
                 pTrack->pKeys = pKeys;
                 pKeys += pClip->nFrames * 3;
@@ -453,8 +456,8 @@ static void SKA_DistributePointers(Clip* pClip, u32 uAram) {
             }
         }
     } else {
-        for (i = 0; i < pClip->n1C; i++) {
-            pTrack = (ClipTrack*)pClip->pD0 + i;
+        for (i = 0; i < pClip->nTracks; i++) {
+            pTrack = (ClipTrack*)pClip->pTracks + i;
             pTrack->pKeys = NULL;
             pTrack->aRange = NULL;
         }
@@ -478,11 +481,11 @@ static void SKA_SwapFrameData(Clip* pClip) {
         pSrc = pClip->pFixedRots;
         BYTESWAP_SWAPDATA(&pSrc, pSrc, pClip->nFixedRotBytes, 2);
     }
-    if (pClip->n4C != 0) {
-        pSrc = pClip->pEC;
-        BYTESWAP_SWAPDATA(&pSrc, pSrc, pClip->n50, 4);
-        pSrc = pClip->pF0;
-        BYTESWAP_SWAPDATA(&pSrc, pSrc, pClip->n4C, 2);
+    if (pClip->nKeyBytes != 0) {
+        pSrc = pClip->pRanges;
+        BYTESWAP_SWAPDATA(&pSrc, pSrc, pClip->nRangeBytes, 4);
+        pSrc = pClip->pKeys;
+        BYTESWAP_SWAPDATA(&pSrc, pSrc, pClip->nKeyBytes, 2);
     }
 }
 
@@ -540,9 +543,10 @@ static void SKA_SwapTracks(void* pRecords, int nCount) {
 
 // Byte-swaps the clip read from disc at p in place: header, events, BlendClip and tracks, then the
 // data blocks after them (SKA_DistributePointers's layout, all in memory), its pMtaLib library
-// (MtaLib_SwapAndLink) and two bit arrays of 2 * n1C bits. It sets pD0, pC4/pC8 and the later
-// blocks' pointers (uAram, p8BitFrames, pEC, pF0, pMtaLib, p8BitAxes, p16BitAxes), not pEvents,
-// pD8, pFixedRots or pBaseAngles. AnimLib_MergeOverlay runs it on an overlay library's clips,
+// (MtaLib_SwapAndLink) and two bit arrays of 2 * nTracks bits. It sets pTracks, pTracksEnd/pFrameData and the
+// later
+// blocks' pointers (uAram, p8BitFrames, pRanges, pKeys, pMtaLib, p8BitAxes, p16BitAxes), not pEvents,
+// pBlendClip, pFixedRots or pBaseAngles. AnimLib_MergeOverlay runs it on an overlay library's clips,
 // copies each one's header out and finishes it with SKA_PatchMemory.
 void SKA_SwapClip(u8* p) {
     Clip* pClip = (Clip*)p;
@@ -559,11 +563,11 @@ void SKA_SwapClip(u8* p) {
         SKA_SwapBlendClip((BlendClip*)p);
         p += sizeof(BlendClip);
     }
-    SKA_SwapTracks(p, pClip->n1C);
-    pClip->pD0 = p;
-    p += pClip->n2C;
-    pClip->pC4 = p;
-    pClip->pC8 = p;
+    SKA_SwapTracks(p, pClip->nTracks);
+    pClip->pTracks = p;
+    p += pClip->nTrackBytes;
+    pClip->pTracksEnd = p;
+    pClip->pFrameData = p;
     if ((uptr)p & 15) {
         p = (u8*)(((uptr)p & ~15) + 16);
     }
@@ -585,24 +589,24 @@ void SKA_SwapClip(u8* p) {
         pClip->p8BitFrames = p;
         p += pClip->n8BitBytes;
     }
-    if (pClip->n4C != 0) {
+    if (pClip->nKeyBytes != 0) {
         pSrc = p;
-        pClip->pEC = p;
-        BYTESWAP_SWAPDATA(&pSrc, pSrc, pClip->n50, 4);
-        p += pClip->n50;
-        pClip->pF0 = p;
+        pClip->pRanges = p;
+        BYTESWAP_SWAPDATA(&pSrc, pSrc, pClip->nRangeBytes, 4);
+        p += pClip->nRangeBytes;
+        pClip->pKeys = p;
         pSrc = p;
-        BYTESWAP_SWAPDATA(&pSrc, p, pClip->n4C, 2);
-        p += pClip->n4C;
+        BYTESWAP_SWAPDATA(&pSrc, p, pClip->nKeyBytes, 2);
+        p += pClip->nKeyBytes;
     }
-    if (pClip->n64 != 0) {
+    if (pClip->nMtaLibBytes != 0) {
         pClip->pMtaLib = p;
         MtaLib_SwapAndLink((MtaLib*)pClip->pMtaLib, NULL);
-        p += pClip->n64;
+        p += pClip->nMtaLibBytes;
     } else {
         pClip->pMtaLib = NULL;
     }
-    nBytes = (pClip->n1C * 2 + 31) / 32 * 4;
+    nBytes = (pClip->nTracks * 2 + 31) / 32 * 4;
     pClip->p8BitAxes = p;
     pSrc = p;
     BYTESWAP_SWAPDATA(&pSrc, p, nBytes, 4);
@@ -612,9 +616,9 @@ void SKA_SwapClip(u8* p) {
     BYTESWAP_SWAPDATA(&pSrc, p, nBytes, 4);
 }
 
-// Takes the clip at pData rounded up to align bytes (pC0 keeps pData), byte-swaps it in place and
+// Takes the clip at pData rounded up to align bytes (pUnreadLoadedAt keeps pData), byte-swaps it in place and
 // lays it out with its frame data in memory (SKA_DistributePointers with no ARAM address). Returns
-// the clip; *iSize gets its u30 when iSize is not NULL. skalib.c and AnimStream.c run it on clips
+// the clip; *iSize gets its nBytes when iSize is not NULL. skalib.c and AnimStream.c run it on clips
 // just read from disc.
 Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
     Clip* pSKA;
@@ -628,7 +632,7 @@ Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
     }
     pSKA = (Clip*)(pData + iOffset);
     SKA_SwapHeader((Clip*)(pData + iOffset));  // fake match: the sum passed again, not pSKA (register order)
-    pSKA->pC0 = pData;
+    pSKA->pUnreadLoadedAt = pData;
     pData = (u8*)pSKA + sizeof(Clip);
     if (pSKA->nEvents != 0) {
         pSKA->pEvents = (ClipEvent*)pData;
@@ -636,26 +640,26 @@ Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
         pData += pSKA->nEvents * sizeof(ClipEvent);
     }
     if (pSKA->uFlags & 2) {
-        pSKA->pD8 = (BlendClip*)pData;
+        pSKA->pBlendClip = (BlendClip*)pData;
         SKA_SwapBlendClip((BlendClip*)pData);
         pData += sizeof(BlendClip);
     }
-    pSKA->pD0 = pData;
-    SKA_SwapTracks(pData, pSKA->n1C);
-    pData += pSKA->n2C;
-    pSKA->pC4 = pData;
-    pData += pSKA->n54;
-    pSKA->pC8 = pSKA->pC4;
+    pSKA->pTracks = pData;
+    SKA_SwapTracks(pData, pSKA->nTracks);
+    pData += pSKA->nTrackBytes;
+    pSKA->pTracksEnd = pData;
+    pData += pSKA->nFrameDataBytes;
+    pSKA->pFrameData = pSKA->pTracksEnd;
     SKA_DistributePointers(pSKA, 0);
     SKA_SwapFrameData(pSKA);
-    if (pSKA->n64 != 0) {
+    if (pSKA->nMtaLibBytes != 0) {
         pSKA->pMtaLib = pData;
         MtaLib_SwapAndLink((MtaLib*)pSKA->pMtaLib, NULL);
-        pData += pSKA->n64;
+        pData += pSKA->nMtaLibBytes;
     } else {
         pSKA->pMtaLib = NULL;
     }
-    nBytes = (pSKA->n1C * 2 + 31) / 32 * 4;
+    nBytes = (pSKA->nTracks * 2 + 31) / 32 * 4;
     pSKA->p8BitAxes = pData;
     pSrc = pData;
     BYTESWAP_SWAPDATA(&pSrc, pData, nBytes, 4);
@@ -664,34 +668,35 @@ Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
     pSrc = pData;
     BYTESWAP_SWAPDATA(&pSrc, pData, nBytes, 4);
     if (iSize != NULL) {
-        *iSize = pSKA->u30;
+        *iSize = pSKA->nBytes;
     }
     return pSKA;
 }
 
-// Sets up in place a clip already in this machine's byte order (SKA_SwapClip): points pEvents, pD8
-// and pD0 at the events, BlendClip and tracks after the header, lays out the rest with
+// Sets up in place a clip already in this machine's byte order (SKA_SwapClip): points pEvents, pBlendClip
+// and pTracks at the events, BlendClip and tracks after the header, lays out the rest with
 // SKA_DistributePointers (its frame data in ARAM from uAram when that is not 0) and links its
-// morph library pMtaLib when n64 is not 0. Returns pClip. AnimLib_MergeOverlay uses it for an overlay
+// morph library pMtaLib when nMtaLibBytes is not 0. Returns pClip. AnimLib_MergeOverlay uses it for an
+// overlay
 // library's clips.
 Clip* SKA_PatchMemory(Clip* pClip, u32 uAram) {
     u8* p = (u8*)pClip + sizeof(Clip);
 
-    pClip->pC0 = pClip;
+    pClip->pUnreadLoadedAt = pClip;
     if (pClip->nEvents != 0) {
         pClip->pEvents = (ClipEvent*)p;
         p += pClip->nEvents * sizeof(ClipEvent);
     }
     if (pClip->uFlags & 2) {
-        pClip->pD8 = (BlendClip*)p;
+        pClip->pBlendClip = (BlendClip*)p;
         p += sizeof(BlendClip);
     }
-    pClip->pD0 = p;
-    p += pClip->n2C;
-    pClip->pC4 = p;
-    pClip->pC8 = pClip->pC4;
+    pClip->pTracks = p;
+    p += pClip->nTrackBytes;
+    pClip->pTracksEnd = p;
+    pClip->pFrameData = pClip->pTracksEnd;
     SKA_DistributePointers(pClip, uAram);
-    if (pClip->n64 != 0) {
+    if (pClip->nMtaLibBytes != 0) {
         MtaLib_Link((MtaLib*)pClip->pMtaLib);
     }
     return pClip;
@@ -853,13 +858,14 @@ void BitArray_MergeArrayWithOr(u32* aA, u32* aB, u32* aOut, u32 nBits) {
 }
 
 // How far along pClip's BlendClip fTime is: SKA_SampleBlendClipProgress's value over the last key's
-// (0 when the clip has none). SKA_Update keeps it in the clip's fCC, which the swing reads as how
+// (0 when the clip has none). SKA_Update keeps it in the clip's fBlendClipFraction, which the swing reads as
+// how
 // far along the backswing is (Character.fBackswing).
 static f32 SKA_GetBlendClipFraction(Clip* pClip, f32 fTime) {
-    BlendClip* pBlend = pClip->pD8;
+    BlendClip* pBlend = pClip->pBlendClip;
 
     if (pBlend != NULL) {
-        return SKA_SampleBlendClipProgress(pClip, fTime) / pBlend->aKeys[19].a[5];
+        return SKA_SampleBlendClipProgress(pClip, fTime) / pBlend->aKeys[19].aValues[5];
     }
     return 0.0f;
 }

@@ -40,10 +40,10 @@ static u8     Startup_AreAllSlotsEmpty(void);
 static void   Startup_LoadLegalPicture(TStreamData* pObject);
 
 // The two built-in sounds' ADPCM data.
-u8 lbl_8018F040[0x600] = {
+u8 gBootSoundData0[0x600] = {
 #include "startUp_sound0.inc"
 };
-u8 lbl_8018F640[0x858] = {
+u8 gBootSoundData1[0x858] = {
 #include "startUp_sound1.inc"
 };
 
@@ -51,11 +51,11 @@ u8 lbl_8018F640[0x858] = {
 // 0.5 and 0.25) and its header, with the addresses counted from the data's start
 // (BootSound_CopyToAram rebases them into ARAM).
 BootSound gBootSounds[2] = {
-    {lbl_8018F040, 0x600, 0, 0x8000,
+    {gBootSoundData0, 0x600, 0, 0x8000,
      {2, 0xBC9, 0x8002, 0,
       {0x024302E8, 0x0C3BF9E6, 0x0807FE3A, 0x0E9DF887, 0x00420786, 0x0CC7FA46, 0x0A2FFD3B, 0x0E53F921},
       0x40, 0, 0, 0}},
-    {lbl_8018F640, 0x860, 0, 0x4000,
+    {gBootSoundData1, 0x860, 0, 0x4000,
      {2, 0x10AA, 0x8002, 0,
       {0x0E77F80C, 0x0FAEF80D, 0x0F44F808, 0x0FD7F818, 0x0EABF858, 0x0FC7F813, 0x0F7FF80C, 0x0FDDF81B},
       0x37, 0, 0, 0}},
@@ -121,19 +121,19 @@ static void HwVoice_MixerCallback(void) {
     for (i = 0; i < NUM_VOICES; i++, p++) {
         bMoved = 0;
         if (p->flags.b.bLost) {
-            p->flags.b.n6_7F8--;
-            if (p->flags.b.n6_7F8 != 0) continue;
+            p->flags.b.nReacquireDelay--;
+            if (p->flags.b.nReacquireDelay != 0) continue;
             if (HwVoice_Acquire(i)) {
                 HwVoice_Reset(i);
                 p->flags.b.bLost = 0;
             } else {
-                p->flags.b.n6_7F8 = 0xFF;
+                p->flags.b.nReacquireDelay = 0xFF;
             }
         }
         // both reads are a u32 at a 2-byte boundary (see HwVoice_GetPlayPos).
         pVpb = p->pVpb;
-        if (pVpb->n146 != 0 && *(u32*)&pVpb->n1AE - *(u32*)&pVpb->n1B2 > 0x40000 &&
-            *(u32*)&pVpb->n1B2 > 0x8800) {
+        if (pVpb->state != 0 && *(u32*)&pVpb->endAddressHi - *(u32*)&pVpb->currentAddressHi > 0x40000 &&
+            *(u32*)&pVpb->currentAddressHi > 0x8800) {
             AXSetVoiceState(pVpb, 0);
             HwVoice_Reset(i);
         }
@@ -149,7 +149,7 @@ static void HwVoice_MixerCallback(void) {
         }
         if (p->flags.b.bSetSrc) {
             p->flags.b.bSetSrc = 0;
-            AXSetVoiceSrcRatio(p->pVpb, (1.0f / 65536.0f) * p->u40);
+            AXSetVoiceSrcRatio(p->pVpb, (1.0f / 65536.0f) * p->uRate);
         }
         if (p->flags.b.bSetAuxA) {
             p->flags.b.bSetAuxA = 0;
@@ -157,26 +157,26 @@ static void HwVoice_MixerCallback(void) {
         }
         if (p->flags.b.bSetAdpcm) {
             p->flags.b.bSetAdpcm = 0;
-            p->flags.b.b6_10 = 1;
-            AXSetVoiceAdpcm(p->pVpb, p->a18);
+            p->flags.b.bAdpcmSet = 1;
+            AXSetVoiceAdpcm(p->pVpb, p->aCoefficients);
         }
         if (p->flags.b.bSetLoop) {
             p->flags.b.bSetLoop = 0;
-            AXSetVoiceAdpcmLoop(p->pVpb, &p->n50);
+            AXSetVoiceAdpcmLoop(p->pVpb, &p->nLoopPredScale);
         }
         if ((p->flags.b.nState == 3 || p->flags.b.nState == 4 || p->flags.b.nState == 6) &&
-            p->pVpb->n146 == 0) {
+            p->pVpb->state == 0) {
             HwVoice_Reset(i);
         }
         if (p->flags.b.bStart) {
-            if (!bMoved && p->u40 != 0) {
+            if (!bMoved && p->uRate != 0) {
                 pVpb = p->pVpb;
-                if (p->flags.b.b6_40 && !p->flags.b.b6_10) {
+                if (p->flags.b.bStreamed && !p->flags.b.bAdpcmSet) {
                     HwVoice_Reset(i);
                 } else {
                     // 0x4C bytes copied as words to a 2-byte boundary.
-                    pDst = (u32*)&pVpb->n1A6;
-                    pSrc = (u32*)&p->n8;
+                    pDst = (u32*)&pVpb->loopFlag;
+                    pSrc = (u32*)&p->bLoop;
                     pDst[0] = pSrc[0];
                     pDst[1] = pSrc[1];
                     pDst[2] = pSrc[2];
@@ -196,23 +196,23 @@ static void HwVoice_MixerCallback(void) {
                     pDst[16] = pSrc[16];
                     pDst[17] = pSrc[17];
                     pDst[18] = pSrc[18];
-                    p->pVpb->u1C |= 0x161000;
+                    p->pVpb->sync |= 0x161000;
                     p->flags.b.bStart = 0;
                     p->flags.b.nState = 3;
                     p->flags.b.nEnvStage = 0;
-                    p->n64 = 0;
-                    p->n66 = 0xFFFF;
-                    AXSetVoiceType(p->pVpb, p->flags.b.b6_40 != 0);
+                    p->nEnvLevel = 0;
+                    p->nEnvTarget = 0xFFFF;
+                    AXSetVoiceType(p->pVpb, p->flags.b.bStreamed != 0);
                     AXSetVoiceState(p->pVpb, 1);
                 }
             }
         } else if (p->flags.b.bRelease) {
             p->flags.b.bRelease = 0;
             p->flags.b.nEnvStage = 3;
-            p->n66 = 0;
-        } else if (p->flags.b.n5_03 != 0) {
+            p->nEnvTarget = 0;
+        } else if (p->flags.b.nPausePasses != 0) {
             // a pause: the first pass mutes the voice, the next stops it
-            switch (p->flags.b.n5_03) {
+            switch (p->flags.b.nPausePasses) {
             case 2:
                 p->flags.b.nState = 4;
                 MIXMute(p->pVpb);
@@ -222,10 +222,10 @@ static void HwVoice_MixerCallback(void) {
                 p->flags.b.nState = 5;
                 break;
             }
-            p->flags.b.n5_03--;
+            p->flags.b.nPausePasses--;
         } else if (p->flags.b.bResume && !bMoved && p->flags.b.nState >= 3) {
             p->flags.b.bResume = 0;
-            if (*(u32*)&p->pVpb->n1B2 > 0x8800) {
+            if (*(u32*)&p->pVpb->currentAddressHi > 0x8800) {
                 if (p->flags.b.nEnvStage != 3) {
                     p->flags.b.nState = 3;
                 } else {
@@ -236,14 +236,14 @@ static void HwVoice_MixerCallback(void) {
             }
         }
         if (p->flags.b.nState == 3 || p->flags.b.nState == 4 || p->flags.b.nState == 6) {
-            nOld = p->n64;
+            nOld = p->nEnvLevel;
             nLevel = nOld;
             bStage = 0;
-            if (nOld == p->n66) {
+            if (nOld == p->nEnvTarget) {
                 if (p->flags.b.nEnvStage < 2) {
                     p->flags.b.nEnvStage++;
                     if (p->flags.b.nEnvStage == 1) {
-                        p->n66 = (p->env.nSustain << 12) | 0xFFF;
+                        p->nEnvTarget = (p->env.nSustain << 12) | 0xFFF;
                     }
                     bStage = 1;
                 } else if (p->flags.b.nEnvStage == 3) {
@@ -259,8 +259,8 @@ static void HwVoice_MixerCallback(void) {
                 break;
             case 1:
                 nLevel -= p->env.nDecay * 0x1000;
-                if (nLevel < p->n66) {
-                    nLevel = p->n66;
+                if (nLevel < p->nEnvTarget) {
+                    nLevel = p->nEnvTarget;
                 }
                 break;
             case 2:
@@ -273,10 +273,10 @@ static void HwVoice_MixerCallback(void) {
                 break;
             }
             if (bStage || nLevel != nOld || p->flags.b.bSetInput) {
-                p->n64 = nLevel;
+                p->nEnvLevel = nLevel;
                 p->flags.b.bSetInput = 0;
-                // the envelope's level (0..0xFFFF) scales the voice's volume (n58, dB x 10)
-                nLevel *= p->n58 + 0x400;
+                // the envelope's level (0..0xFFFF) scales the voice's volume (nVolumeDb, dB x 10)
+                nLevel *= p->nVolumeDb + 0x400;
                 MIXSetInput(p->pVpb, nLevel / 0x10000 - 0x3FF);
             }
         }
@@ -293,7 +293,7 @@ static void HwVoice_DroppedCallback(void* pVpb) {
         p = &gpHwVoices[i];
         if (p->pVpb == pVpb) {
             p->flags.b.bLost = 1;
-            p->flags.b.n6_7F8 = 0xFF;
+            p->flags.b.nReacquireDelay = 0xFF;
             AXSetVoiceState(p->pVpb, 0);
             return;
         }
@@ -315,10 +315,10 @@ static u8 HwVoice_Acquire(s16 nVoice) {
 static void HwVoice_Reset(s16 nVoice) {
     Voice* p = &gpHwVoices[nVoice];
     p->flags.u = 0;
-    p->n56 = 0;
-    p->n58 = VOLUME_MIN;
+    p->nVolume = 0;
+    p->nVolumeDb = VOLUME_MIN;
     p->nAuxA = VOLUME_MIN;
-    p->u40 = 0;
+    p->uRate = 0;
     p->nPan = 64;
     p->nSPan = 127;
     MIXInitChannel(p->pVpb, 0, VOLUME_MIN, VOLUME_MIN, VOLUME_MIN, 64, 127, 0);
@@ -393,7 +393,7 @@ void HwVoice_Pause(u16 nVoice, u8 bPause) {
             if (p->flags.b.nState == 6) {
                 HwVoice_SetVolume(nVoice, 0, 0, 0);
             } else {
-                p->flags.b.n5_03 = 2;
+                p->flags.b.nPausePasses = 2;
                 p->flags.b.bResume = 0;
             }
         } else {
@@ -407,49 +407,49 @@ void HwVoice_Pause(u16 nVoice, u8 bPause) {
 u32 HwVoice_GetPlayPos(u16 nVoice) {
     Voice* p = &gpHwVoices[nVoice];
     if (p->flags.b.nState <= 2) {
-        return p->u14 >> 1;
+        return p->uStart >> 1;
     }
     // fake match: one 32-bit load across both halves (combining them in C loads each alone).
-    return *(u32*)&p->pVpb->n1B2 >> 1;
+    return *(u32*)&p->pVpb->currentAddressHi >> 1;
 }
 
 // Set a voice up to play the sound pHdr describes (state 1, for HwVoice_StartOrRelease to start):
 // its ARAM addresses and loop settings and, for a sound whose start is at nibble 0x106800 (ARAM
 // byte 0x83400) or above, its ADPCM coefficients and first frame header. One that starts below is
-// flagged b6_40 instead: it plays as AX voice type 1, and the mixer resets it rather than start it
+// flagged bStreamed instead: it plays as AX voice type 1, and the mixer resets it rather than start it
 // until HwVoice_SetStreamDecoder or HwVoice_SetMovieDecoder has passed its coefficients on.
 void HwVoice_SetSound(u16 nVoice, SoundHeader* pHdr) {
     Voice* p = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
-    p->n8 = pHdr->bLoop;
-    p->nA = 0;
-    p->uC = pHdr->uLoop;
-    p->u10 = pHdr->uEnd;
-    p->u14 = pHdr->uStart;
+    p->bLoop = pHdr->bLoop;
+    p->nFormat = 0;
+    p->uLoop = pHdr->uLoop;
+    p->uEnd = pHdr->uEnd;
+    p->uStart = pHdr->uStart;
     if (pHdr->uStart < 0x106800) {
-        p->flags.b.b6_40 = 1;
+        p->flags.b.bStreamed = 1;
     } else {
-        p->a18[0] = pHdr->a10[0];
-        p->a18[1] = pHdr->a10[1];
-        p->a18[2] = pHdr->a10[2];
-        p->a18[3] = pHdr->a10[3];
-        p->a18[4] = pHdr->a10[4];
-        p->a18[5] = pHdr->a10[5];
-        p->a18[6] = pHdr->a10[6];
-        p->a18[7] = pHdr->a10[7];
-        p->n3A = pHdr->n30;
-        p->flags.b.b6_40 = 0;
+        p->aCoefficients[0] = pHdr->aCoefficients[0];
+        p->aCoefficients[1] = pHdr->aCoefficients[1];
+        p->aCoefficients[2] = pHdr->aCoefficients[2];
+        p->aCoefficients[3] = pHdr->aCoefficients[3];
+        p->aCoefficients[4] = pHdr->aCoefficients[4];
+        p->aCoefficients[5] = pHdr->aCoefficients[5];
+        p->aCoefficients[6] = pHdr->aCoefficients[6];
+        p->aCoefficients[7] = pHdr->aCoefficients[7];
+        p->nPredScale = pHdr->nPredScale;
+        p->flags.b.bStreamed = 0;
     }
-    p->n50 = pHdr->n32;
-    p->n52 = pHdr->n34;
-    p->n54 = pHdr->n36;
+    p->nLoopPredScale = pHdr->nLoopPredScale;
+    p->nLoopYn1 = pHdr->nLoopYn1;
+    p->nLoopYn2 = pHdr->nLoopYn2;
     p->flags.b.nState = 1;
     OSRestoreInterrupts(bEnabled);
 }
 
 // A voice's volume as last set (0..0x3FFF, HwVoice_SetVolume).
 s16 HwVoice_GetVolume(u16 nVoice) {
-    return gpHwVoices[nVoice].n56;
+    return gpHwVoices[nVoice].nVolume;
 }
 
 // Set a voice's volume, clamped to 0..0x3FFF; its dB value (HwVoice_VolumeToDb) goes to the mixer
@@ -463,9 +463,9 @@ void HwVoice_SetVolume(u16 nVoice, s16 nVolume, int a, int b) {
     } else if (nVolume > 0x3FFF) {
         nVolume = 0x3FFF;
     }
-    if (p->n56 != nVolume) {
-        p->n56 = nVolume;
-        p->n58 = HwVoice_VolumeToDb(nVolume);
+    if (p->nVolume != nVolume) {
+        p->nVolume = nVolume;
+        p->nVolumeDb = HwVoice_VolumeToDb(nVolume);
         p->flags.b.bSetInput = 1;
     }
     OSRestoreInterrupts(bEnabled);
@@ -506,8 +506,8 @@ void HwVoice_SetPan(u16 nVoice, u8 nPan, int nMode, int bPlaying) {
 void HwVoice_SetRate(u16 nVoice, u32 u, int a) {
     Voice* p = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
-    if (p->u40 != u && u != 0) {
-        p->u40 = u;
+    if (p->uRate != u && u != 0) {
+        p->uRate = u;
         p->flags.b.bSetSrc = 1;
     }
     OSRestoreInterrupts(bEnabled);
@@ -540,11 +540,11 @@ void HwVoice_SetReverb(u16 nVoice, u8 bA, u8 bB) {
     if (bA || bB) {
         p->nAuxA = -150;
         p->flags.b.bSetAuxA = 1;
-        p->flags.b.b6_20 = 1;
+        p->flags.b.bAuxA = 1;
     } else {
         p->nAuxA = VOLUME_MIN;
         p->flags.b.bSetAuxA = 1;
-        p->flags.b.b6_20 = 0;
+        p->flags.b.bAuxA = 0;
     }
     OSRestoreInterrupts(bEnabled);
 }
@@ -556,17 +556,17 @@ void HwVoice_SetStreamDecoder(u16 nVoice, StmBlock* pChunk, u32 uSize, int nBuff
     if (nBuffer == 0) {
         u8 nHeader = pChunk->aData[0];
         int bEnabled = OSDisableInterrupts();
-        p->a18[0] = pChunk->a0[0];
-        p->a18[1] = pChunk->a0[1];
-        p->a18[2] = pChunk->a0[2];
-        p->a18[3] = pChunk->a0[3];
-        p->a18[4] = pChunk->a0[4];
-        p->a18[5] = pChunk->a0[5];
-        p->a18[6] = pChunk->a0[6];
-        p->a18[7] = pChunk->a0[7];
-        p->n3A = nHeader;
-        p->n50 = nHeader;
-        if (!p->flags.b.b6_10) {
+        p->aCoefficients[0] = pChunk->aCoefficients[0];
+        p->aCoefficients[1] = pChunk->aCoefficients[1];
+        p->aCoefficients[2] = pChunk->aCoefficients[2];
+        p->aCoefficients[3] = pChunk->aCoefficients[3];
+        p->aCoefficients[4] = pChunk->aCoefficients[4];
+        p->aCoefficients[5] = pChunk->aCoefficients[5];
+        p->aCoefficients[6] = pChunk->aCoefficients[6];
+        p->aCoefficients[7] = pChunk->aCoefficients[7];
+        p->nPredScale = nHeader;
+        p->nLoopPredScale = nHeader;
+        if (!p->flags.b.bAdpcmSet) {
             p->flags.b.bSetAdpcm = 1;
         }
         p->flags.b.bSetLoop = 1;
@@ -583,26 +583,26 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
     u16 nHeader;
     // the coefficients are copied as words from a 2-byte boundary
     if (nChannel == 0) {
-        pCoefs = (u32*)pBlock->a1A;
+        pCoefs = (u32*)pBlock->aCoefficientsL;
         nHeader = pBlock->aDataL[0];
     } else {
-        pCoefs = (u32*)pBlock->a3C;
+        pCoefs = (u32*)pBlock->aCoefficientsR;
         nHeader = pBlock->aDataR[0];
     }
-    p->a18[0] = pCoefs[0];
-    p->a18[1] = pCoefs[1];
-    p->a18[2] = pCoefs[2];
-    p->a18[3] = pCoefs[3];
-    p->a18[4] = pCoefs[4];
-    p->a18[5] = pCoefs[5];
-    p->a18[6] = pCoefs[6];
-    p->a18[7] = pCoefs[7];
-    if (!p->flags.b.b6_10) {
+    p->aCoefficients[0] = pCoefs[0];
+    p->aCoefficients[1] = pCoefs[1];
+    p->aCoefficients[2] = pCoefs[2];
+    p->aCoefficients[3] = pCoefs[3];
+    p->aCoefficients[4] = pCoefs[4];
+    p->aCoefficients[5] = pCoefs[5];
+    p->aCoefficients[6] = pCoefs[6];
+    p->aCoefficients[7] = pCoefs[7];
+    if (!p->flags.b.bAdpcmSet) {
         p->flags.b.bSetAdpcm = 1;
     }
-    p->n3A = nHeader;
+    p->nPredScale = nHeader;
     if (nMode == 0) {
-        p->n50 = nHeader;
+        p->nLoopPredScale = nHeader;
         p->flags.b.bSetLoop = 1;
     }
     OSRestoreInterrupts(bEnabled);
@@ -781,7 +781,7 @@ void BootSound_Play(u8 nSound) {
     env.nRelease = 0x200;
     HwVoice_SetSound(gBootSoundVoice, &gBootSounds[nSound].hdr);
     HwVoice_SetVolume(gBootSoundVoice, 0x3FFF, 0, 0);
-    HwVoice_SetRate(gBootSoundVoice, gBootSounds[nSound].uC, 0);
+    HwVoice_SetRate(gBootSoundVoice, gBootSounds[nSound].uRate, 0);
     HwVoice_SetEnvelope(gBootSoundVoice, &env);
     HwVoice_StartOrRelease(gBootSoundVoice, 1);
     HwVoice_SetReverb(gBootSoundVoice, 1, 1);

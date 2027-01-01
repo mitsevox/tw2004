@@ -186,12 +186,12 @@ typedef struct StrmCBS {
     u8    bEOF;              // 0x10  the file is read to its end (or reading was stopped)
     u8    bEndAtSWVR;        // 0x11  a buffer starting with an SWVR chunk ends the reading; set
                              //       whenever a file is open
-    u8    pad12[2];
+    u8    unk12[2];
     int   nReadBudget;       // 0x14  -1: no limit; else buffers left to read before bEOF (nothing
                              //       sets one)
     int   nFileIndex;        // 0x18
     StreamFileList params;   // 0x1C
-    u8    pad2A0[0x40];
+    u8    unk2A0[0x40];
 } StrmCB;
 LAYOUT_ASSERT(StrmCB, 0x2E0);
 

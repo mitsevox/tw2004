@@ -1,11 +1,11 @@
 // EASBStorage.c: the storage half of the EA Sports Bio library (the player profile shared across EA
 // games), under EASB.c's public calls: checking, sorting and packing the product records, the level
-// formula, and the memory-card steps through the tag-file library (state at lbl_802825B0).
+// formula, and the memory-card steps through the tag-file library (state at gpEASBStorage).
 
 #include "core/easb.h"
 #include "platform.h"
 
-EASBStorageOp lbl_80195520[EASB_OPERATION_NONE + 1] = {
+EASBStorageOp gEASBStorageOps[EASB_OPERATION_NONE + 1] = {
     { 0, 1, 1, {0, 0}, {0xB, 0, 0xC, 8, 0xD, 2, EASB_STEP_END, 0} },
     { 1, 1, 1, {0, 0}, {0xF, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
     { 2, 1, 1, {0, 0}, {0, 0x10, 0x11, 0x12, 2, EASB_STEP_END, 0, 0} },
@@ -20,7 +20,7 @@ EASBStorageOp lbl_80195520[EASB_OPERATION_NONE + 1] = {
     { EASB_OPERATION_NONE, 0, 0, {0, 0}, {EASB_STEP_END, 0, 0, 0, 0, 0, 0, 0} },
 };
 
-EASBStorage* lbl_802825B0;
+EASBStorage* gpEASBStorage;
 
 // The two-letter language codes the library knows (EASBInitParams.uGamesPlayedTypeLanguage).
 #define EASB_LANGUAGE(a, b) (((a) << 8) | (b))
@@ -57,7 +57,7 @@ static s32 fn_80127D84(EASBProduct* pA, EASBProduct* pB) {
 }
 
 // The order of accomplishments (fn_8012872C): valid ones first, then (unless nSort is set) the
-// higher u86, then the more recent, then by name. Negative when pA goes first.
+// higher nImportance, then the more recent, then by name. Negative when pA goes first.
 static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, s32 nSort) {
     s32 nOrder;
     u8 bAFirst;
@@ -66,9 +66,9 @@ static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, s32 nSort
         bAFirst = 0;
     } else if (fn_80128054(pB) != EASB_ERROR_NONE) {
         bAFirst = 1;
-    } else if (pA->u86 > pB->u86 && nSort == 0) {
+    } else if (pA->nImportance > pB->nImportance && nSort == 0) {
         bAFirst = 1;
-    } else if (pB->u86 > pA->u86 && nSort == 0) {
+    } else if (pB->nImportance > pA->nImportance && nSort == 0) {
         bAFirst = 0;
     } else if (pA->uTime > pB->uTime) {
         bAFirst = 1;
@@ -94,7 +94,7 @@ static u8 fn_80127F40(u32 uYear) {
     return 1;
 }
 
-// Checks a product record: in use, updated within 2003-2023, u58 at least u5C, and both names
+// Checks a product record: in use, updated within 2003-2023, nGamesPlayed at least nGamesWon, and both names
 // of a usable length.
 EASBErrorE fn_80127F88(EASBProduct* pProduct) {
     u32 uLength;
@@ -104,7 +104,7 @@ EASBErrorE fn_80127F88(EASBProduct* pProduct) {
     if (pProduct->uTime < EASB_TIME_FIRST || pProduct->uTime > EASB_TIME_LAST) {
         return EASB_ERROR_INVALID_PRODUCT;
     }
-    if (pProduct->u58 < pProduct->u5C) return EASB_ERROR_INVALID_PRODUCT;
+    if (pProduct->nGamesPlayed < pProduct->nGamesWon) return EASB_ERROR_INVALID_PRODUCT;
     if (fn_8012835C(pProduct->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE, &uLength) != EASB_ERROR_NONE) {
         return EASB_ERROR_INVALID_PRODUCT;
     }
@@ -114,7 +114,7 @@ EASBErrorE fn_80127F88(EASBProduct* pProduct) {
     return EASB_ERROR_NONE;
 }
 
-// Checks an accomplishment: in use, set within 2003-2023, u86 in 1-250 and a usable name.
+// Checks an accomplishment: in use, set within 2003-2023, nImportance in 1-250 and a usable name.
 EASBErrorE fn_80128054(const EASBAccomplishment* pAccomplishment) {
     u32 uLength;
 
@@ -123,7 +123,7 @@ EASBErrorE fn_80128054(const EASBAccomplishment* pAccomplishment) {
     if (pAccomplishment->uTime < EASB_TIME_FIRST || pAccomplishment->uTime > EASB_TIME_LAST) {
         return EASB_ERROR_INVALID_ACCOMPLISHMENT;
     }
-    if (pAccomplishment->u86 < 1 || pAccomplishment->u86 > 250) {
+    if (pAccomplishment->nImportance < 1 || pAccomplishment->nImportance > 250) {
         return EASB_ERROR_INVALID_ACCOMPLISHMENT;
     }
     if (fn_8012835C(pAccomplishment->szName, EASB_ACCOMPLISHMENT_NAME_SIZE, &uLength) != EASB_ERROR_NONE) {
@@ -270,43 +270,43 @@ void fn_80128488(EASBProduct* pProduct, u8 bValid, char* szName, u16* szGamesPla
     fn_80128BF8(pProduct->szName, szName, EASB_PRODUCT_NAME_SIZE - 1);
     pProduct->uGamesPlayedTypeLanguage = uLanguage;
     pProduct->bValid = bValid;
-    pProduct->u58 = 0;
-    pProduct->u5C = 0;
-    pProduct->u1160 = 1;
-    pProduct->uLevel = 1;
-    pProduct->u50 = 0;
-    pProduct->u54 = 0;
+    pProduct->nGamesPlayed = 0;
+    pProduct->nGamesWon = 0;
+    pProduct->nStartLevel = 1;
+    pProduct->nNextLevel = 1;
+    pProduct->nGamePlaySeconds = 0;
+    pProduct->nOtherSeconds = 0;
     pProduct->uTime = fn_80128BC4(TibExtCurrentTimeGet());
 }
 
 // Starts the totals from one product record (all zero when it is not in use).
 void fn_80128528(EASBTotals* pTotals, EASBProduct* pProduct) {
     if (pProduct->bValid) {
-        pTotals->u0 = pProduct->u50;
-        pTotals->u4 = pProduct->u54;
-        pTotals->u8 = pProduct->u58;
-        pTotals->uC = pProduct->u5C;
+        pTotals->nGamePlaySeconds = pProduct->nGamePlaySeconds;
+        pTotals->nOtherSeconds = pProduct->nOtherSeconds;
+        pTotals->nGamesPlayed = pProduct->nGamesPlayed;
+        pTotals->nGamesWon = pProduct->nGamesWon;
         pTotals->nProducts = 1;
-        pProduct->u1160 = 1;
+        pProduct->nStartLevel = 1;
         return;
     }
-    pTotals->u0 = 0;
-    pTotals->u4 = 0;
-    pTotals->u8 = 0;
-    pTotals->uC = 0;
+    pTotals->nGamePlaySeconds = 0;
+    pTotals->nOtherSeconds = 0;
+    pTotals->nGamesPlayed = 0;
+    pTotals->nGamesWon = 0;
     pTotals->nProducts = 0;
 }
 
 // Adds one product record into the totals.
 static void fn_80128580(EASBTotals* pTotals, const EASBProduct* pProduct) {
     if (pProduct->bValid) {
-        pTotals->u0 = EASB_AddSaturated(pTotals->u0, pProduct->u50);
-        pTotals->u4 = EASB_AddSaturated(pTotals->u4, pProduct->u54);
-        pTotals->u8 = EASB_AddSaturated(pTotals->u8, pProduct->u58);
-        pTotals->uC = EASB_AddSaturated(pTotals->uC, pProduct->u5C);
+        pTotals->nGamePlaySeconds = EASB_AddSaturated(pTotals->nGamePlaySeconds, pProduct->nGamePlaySeconds);
+        pTotals->nOtherSeconds = EASB_AddSaturated(pTotals->nOtherSeconds, pProduct->nOtherSeconds);
+        pTotals->nGamesPlayed = EASB_AddSaturated(pTotals->nGamesPlayed, pProduct->nGamesPlayed);
+        pTotals->nGamesWon = EASB_AddSaturated(pTotals->nGamesWon, pProduct->nGamesWon);
         pTotals->nProducts = EASB_AddSaturated(pTotals->nProducts, 1);
-        if (pTotals->uC > pTotals->u8) {
-            pTotals->u8 = pTotals->uC;
+        if (pTotals->nGamesWon > pTotals->nGamesPlayed) {
+            pTotals->nGamesPlayed = pTotals->nGamesWon;
         }
     }
 }
@@ -609,13 +609,13 @@ EASBErrorE fn_80128FD4(const EASBTotals* pTotals, u16* puLevel, f32* pfProgress)
     if (puLevel == NULL || pfProgress == NULL) return EASB_ERROR_NULL_PARAMETERS;
     *puLevel = 0;
     *pfProgress = 0.0f;
-    nHours0 = pTotals->u0 / 3600;
-    nHours4 = pTotals->u4 / 3600;
+    nHours0 = pTotals->nGamePlaySeconds / 3600;
+    nHours4 = pTotals->nOtherSeconds / 3600;
     uProducts = fn_80128F58(pTotals->nProducts, 600, 5, 1500);
     uHours0 = fn_80128F58(nHours0, 50, 50, 150);
     uHours4 = fn_80128F58(nHours4, 5, 1, 0);
-    u8Points = fn_80128F58(pTotals->u8, 50, 1, 0);
-    uCPoints = fn_80128F58(pTotals->uC, 150, 1, 0);
+    u8Points = fn_80128F58(pTotals->nGamesPlayed, 50, 1, 0);
+    uCPoints = fn_80128F58(pTotals->nGamesWon, 150, 1, 0);
     uPoints = EASB_AddSaturated(uProducts, uHours0);
     uPoints = EASB_AddSaturated(uPoints, uHours4);
     uPoints = EASB_AddSaturated(uPoints, u8Points);
@@ -638,7 +638,7 @@ EASBErrorE fn_80128FD4(const EASBTotals* pTotals, u16* puLevel, f32* pfProgress)
     return EASB_ERROR_NONE;
 }
 
-// The level after a drop: uLevel less (u1160 - 5), kept within 1..EASB_MAX_LEVEL; the top level
+// The level after a drop: nNextLevel less (u1160 - 5), kept within 1..EASB_MAX_LEVEL; the top level
 // never drops.
 EASBErrorE fn_801291A8(u16 uLevel, u16 u1160, u16* puLevel) {
     s32 nDrop;
@@ -663,7 +663,7 @@ EASBErrorE fn_801291A8(u16 uLevel, u16 u1160, u16* puLevel) {
     return EASB_ERROR_NONE;
 }
 
-// The level after a rise: uLevel plus (u1160 - 5), kept within 1..EASB_MAX_LEVEL; EASB_MAX_LEVEL + 1
+// The level after a rise: nNextLevel plus (u1160 - 5), kept within 1..EASB_MAX_LEVEL; EASB_MAX_LEVEL + 1
 // stays as it is.
 EASBErrorE fn_80129218(u16 uLevel, u16 u1160, u16* puLevel) {
     s32 nRise;
@@ -788,10 +788,10 @@ static void fn_80129754(EASBTotals* pTotals, u8* pBuffer, u32 uSize) {
 
     nOffset = 0;
     memset(pBuffer, 0, uSize);
-    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->u0, 0, 0xFFFFFFFF);
-    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->u4, 0, 0xFFFFFFFF);
-    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->u8, 0, 0xFFFFFFFF);
-    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->uC, 0, pTotals->u8);
+    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->nGamePlaySeconds, 0, 0xFFFFFFFF);
+    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->nOtherSeconds, 0, 0xFFFFFFFF);
+    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->nGamesPlayed, 0, 0xFFFFFFFF);
+    EASB_PackValue(pBuffer, &nOffset, 4, pTotals->nGamesWon, 0, pTotals->nGamesPlayed);
     EASB_PackValue(pBuffer, &nOffset, 1, pTotals->nProducts, 1, 250);
 }
 
@@ -801,10 +801,10 @@ static void fn_80129828(EASBTotals* pTotals, u8* pBuffer, u32 uSize) {
 
     nOffset = 0;
     memset(pTotals, 0, sizeof(EASBTotals));
-    pTotals->u0 = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
-    pTotals->u4 = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
-    pTotals->u8 = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
-    pTotals->uC = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, pTotals->u8);
+    pTotals->nGamePlaySeconds = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
+    pTotals->nOtherSeconds = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
+    pTotals->nGamesPlayed = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
+    pTotals->nGamesWon = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, pTotals->nGamesPlayed);
     pTotals->nProducts = EASB_UnpackValue(pBuffer, &nOffset, 1, 0, 250);
 }
 
@@ -822,12 +822,12 @@ static void fn_801298FC(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
     fn_80129644(pBuffer, &nOffset, (EASB_GAMES_PLAYED_TYPE_SIZE - 1) * sizeof(u16),
                 pProduct->szGamesPlayedType, pProduct->uGamesPlayedTypeLanguage);
     EASB_PackValue(pBuffer, &nOffset, 4, pProduct->uTime, EASB_TIME_FIRST, EASB_TIME_LAST);
-    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->u50, 0, 0xFFFFFFFF);
-    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->u54, 0, 0xFFFFFFFF);
-    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->u58, 0, 0xFFFFFFFF);
-    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->u5C, 0, pProduct->u58);
-    EASB_PackValue(pBuffer, &nOffset, 2, pProduct->u1160, 0, EASB_MAX_LEVEL);
-    EASB_PackValue(pBuffer, &nOffset, 2, pProduct->uLevel, 0, EASB_MAX_LEVEL + 1);
+    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nGamePlaySeconds, 0, 0xFFFFFFFF);
+    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nOtherSeconds, 0, 0xFFFFFFFF);
+    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nGamesPlayed, 0, 0xFFFFFFFF);
+    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nGamesWon, 0, pProduct->nGamesPlayed);
+    EASB_PackValue(pBuffer, &nOffset, 2, pProduct->nStartLevel, 0, EASB_MAX_LEVEL);
+    EASB_PackValue(pBuffer, &nOffset, 2, pProduct->nNextLevel, 0, EASB_MAX_LEVEL + 1);
     EASB_PackValue(pBuffer, &nOffset, 1, pProduct->bValid, 0, 1);
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         pAccomplishment = &pProduct->aAccomplishments[i];
@@ -836,7 +836,7 @@ static void fn_801298FC(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
                     pAccomplishment->szName, pAccomplishment->uLanguage);
         EASB_PackValue(pBuffer, &nOffset, 4, pAccomplishment->uTime, EASB_TIME_FIRST, EASB_TIME_LAST);
         if (pAccomplishment->bValid == 1) {
-            EASB_PackValue(pBuffer, &nOffset, 1, pAccomplishment->u86, 1, 250);
+            EASB_PackValue(pBuffer, &nOffset, 1, pAccomplishment->nImportance, 1, 250);
         } else {
             EASB_PackValue(pBuffer, &nOffset, 1, 0, 0, 0);
         }
@@ -844,7 +844,7 @@ static void fn_801298FC(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
 }
 
 // Unpacks a product record from pBuffer (fn_801298FC's layout), ending the names; an
-// accomplishment is in use when its u86 is not 0. uSize is not used.
+// accomplishment is in use when its nImportance is not 0. uSize is not used.
 static void fn_80129B30(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
     s32 nOffset;
     u32 i;
@@ -859,12 +859,12 @@ static void fn_80129B30(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
                 pProduct->szGamesPlayedType, pProduct->uGamesPlayedTypeLanguage);
     pProduct->szGamesPlayedType[EASB_GAMES_PLAYED_TYPE_SIZE - 1] = 0;
     pProduct->uTime = EASB_UnpackValue(pBuffer, &nOffset, 4, EASB_TIME_FIRST, EASB_TIME_LAST);
-    pProduct->u50 = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
-    pProduct->u54 = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
-    pProduct->u58 = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
-    pProduct->u5C = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, pProduct->u58);
-    pProduct->u1160 = EASB_UnpackValue(pBuffer, &nOffset, 2, 0, EASB_MAX_LEVEL);
-    pProduct->uLevel = EASB_UnpackValue(pBuffer, &nOffset, 2, 0, EASB_MAX_LEVEL + 1);
+    pProduct->nGamePlaySeconds = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
+    pProduct->nOtherSeconds = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
+    pProduct->nGamesPlayed = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
+    pProduct->nGamesWon = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, pProduct->nGamesPlayed);
+    pProduct->nStartLevel = EASB_UnpackValue(pBuffer, &nOffset, 2, 0, EASB_MAX_LEVEL);
+    pProduct->nNextLevel = EASB_UnpackValue(pBuffer, &nOffset, 2, 0, EASB_MAX_LEVEL + 1);
     pProduct->bValid = EASB_UnpackValue(pBuffer, &nOffset, 1, 0, 1);
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         pAccomplishment = &pProduct->aAccomplishments[i];
@@ -873,8 +873,8 @@ static void fn_80129B30(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
                     pAccomplishment->szName, pAccomplishment->uLanguage);
         pProduct->aAccomplishments[i].szName[EASB_ACCOMPLISHMENT_NAME_SIZE - 1] = 0;
         pAccomplishment->uTime = EASB_UnpackValue(pBuffer, &nOffset, 4, EASB_TIME_FIRST, EASB_TIME_LAST);
-        pAccomplishment->u86 = EASB_UnpackValue(pBuffer, &nOffset, 1, 0, 250);
-        if (pAccomplishment->u86 == 0) {
+        pAccomplishment->nImportance = EASB_UnpackValue(pBuffer, &nOffset, 1, 0, 250);
+        if (pAccomplishment->nImportance == 0) {
             pAccomplishment->bValid = 0;
         } else {
             pAccomplishment->bValid = 1;
@@ -921,15 +921,15 @@ static void fn_80129E88(EASBImageSlot* pSlot, u8* pBuffer, u32 uSize) {
     }
 }
 
-// Adds pAdd into pTotals, keeping u8 at least uC; the record count comes from pAdd, one more
+// Adds pAdd into pTotals, keeping u8 at least nGamesWon; the record count comes from pAdd, one more
 // (up to 250) unless nMode is 3.
 static void fn_80129F98(EASBTotals* pTotals, const EASBTotals* pAdd, s32 nMode) {
-    pTotals->u0 = EASB_AddSaturated(pTotals->u0, pAdd->u0);
-    pTotals->u4 = EASB_AddSaturated(pTotals->u4, pAdd->u4);
-    pTotals->u8 = EASB_AddSaturated(pTotals->u8, pAdd->u8);
-    pTotals->uC = EASB_AddSaturated(pTotals->uC, pAdd->uC);
-    if (pTotals->uC > pTotals->u8) {
-        pTotals->u8 = pTotals->uC;
+    pTotals->nGamePlaySeconds = EASB_AddSaturated(pTotals->nGamePlaySeconds, pAdd->nGamePlaySeconds);
+    pTotals->nOtherSeconds = EASB_AddSaturated(pTotals->nOtherSeconds, pAdd->nOtherSeconds);
+    pTotals->nGamesPlayed = EASB_AddSaturated(pTotals->nGamesPlayed, pAdd->nGamesPlayed);
+    pTotals->nGamesWon = EASB_AddSaturated(pTotals->nGamesWon, pAdd->nGamesWon);
+    if (pTotals->nGamesWon > pTotals->nGamesPlayed) {
+        pTotals->nGamesPlayed = pTotals->nGamesWon;
     }
     pTotals->nProducts = pAdd->nProducts;
     if (nMode != 3 && pTotals->nProducts < 250) {
@@ -938,28 +938,28 @@ static void fn_80129F98(EASBTotals* pTotals, const EASBTotals* pAdd, s32 nMode) 
 }
 
 // Adds pFrom's record into pInto when both are in use: the counters, every valid
-// accomplishment (through fn_8012DB30), b1167, u1160 and the higher level.
+// accomplishment (through fn_8012DB30), nImageSlot, u1160 and the higher level.
 static void fn_8012A050(EASBProduct* pInto, const EASBProduct* pFrom) {
     u32 i;
 
     if (!pInto->bValid || !pFrom->bValid) return;
-    pInto->u50 = EASB_AddSaturated(pInto->u50, pFrom->u50);
-    pInto->u54 = EASB_AddSaturated(pInto->u54, pFrom->u54);
-    pInto->u58 = EASB_AddSaturated(pInto->u58, pFrom->u58);
-    pInto->u5C = EASB_AddSaturated(pInto->u5C, pFrom->u5C);
-    if (pInto->u5C > pInto->u58) {
-        pInto->u58 = pInto->u5C;
+    pInto->nGamePlaySeconds = EASB_AddSaturated(pInto->nGamePlaySeconds, pFrom->nGamePlaySeconds);
+    pInto->nOtherSeconds = EASB_AddSaturated(pInto->nOtherSeconds, pFrom->nOtherSeconds);
+    pInto->nGamesPlayed = EASB_AddSaturated(pInto->nGamesPlayed, pFrom->nGamesPlayed);
+    pInto->nGamesWon = EASB_AddSaturated(pInto->nGamesWon, pFrom->nGamesWon);
+    if (pInto->nGamesWon > pInto->nGamesPlayed) {
+        pInto->nGamesPlayed = pInto->nGamesWon;
     }
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         if (fn_80128054(&pFrom->aAccomplishments[i]) == EASB_ERROR_NONE) {
-            fn_8012DB30(pFrom->aAccomplishments[i].szName, pFrom->aAccomplishments[i].u86,
+            fn_8012DB30(pFrom->aAccomplishments[i].szName, pFrom->aAccomplishments[i].nImportance,
                         pFrom->aAccomplishments[i].uLanguage, pFrom->aAccomplishments[i].uTime);
         }
     }
-    pInto->b1167 = pFrom->b1167;
-    pInto->u1160 = pFrom->u1160;
-    if (pInto->uLevel < pFrom->uLevel) {
-        pInto->uLevel = pFrom->uLevel;
+    pInto->nImageSlot = pFrom->nImageSlot;
+    pInto->nStartLevel = pFrom->nStartLevel;
+    if (pInto->nNextLevel < pFrom->nNextLevel) {
+        pInto->nNextLevel = pFrom->nNextLevel;
     }
 }
 
@@ -1006,11 +1006,11 @@ static EASBErrorE fn_8012A164(TagSession* pSession, u32 uTag, u32 nCount, u32 uS
 static u8 EASB_IsAnyRecordInState(s32 nState) {
     s32 i;
 
-    if (lbl_802825B0->nHeadState == nState) {
+    if (gpEASBStorage->nHeadState == nState) {
         return 1;
     }
     for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-        if (lbl_802825B0->anProductState[i] == nState) {
+        if (gpEASBStorage->anProductState[i] == nState) {
             return 1;
         }
     }
@@ -1032,10 +1032,10 @@ static EASBErrorE fn_8012A2A8(EASBProcessE* peProcess) {
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
         if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-            eError = EASB_ErrorFromTagError(TagFile_GetSession(&lbl_802825B0->session));
-            lbl_802825B0->bFileOpen = 1;
-            lbl_802825B0->b92 = 1;
-            lbl_802825B0->b90 = 1;
+            eError = EASB_ErrorFromTagError(TagFile_GetSession(&gpEASBStorage->session));
+            gpEASBStorage->bFileOpen = 1;
+            gpEASBStorage->bCanReopen = 1;
+            gpEASBStorage->bOpenedBefore = 1;
         }
     }
     return eError;
@@ -1049,20 +1049,20 @@ static EASBErrorE fn_8012A364(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->b92 == 0) {
+    if (gpEASBStorage->bCanReopen == 0) {
         return EASB_ERROR_CANNOT_REOPEN;
     }
-    if (lbl_802825B0->b90 == 0) {
+    if (gpEASBStorage->bOpenedBefore == 0) {
         return EASB_ERROR_CANNOT_REOPEN;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFile_Reopen(&lbl_802825B0->session));
+        eError = EASB_ErrorFromTagError(TagFile_Reopen(&gpEASBStorage->session));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
         if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-            eError = EASB_ErrorFromTagError(TagFile_GetSession(&lbl_802825B0->session));
-            lbl_802825B0->bFileOpen = 1;
+            eError = EASB_ErrorFromTagError(TagFile_GetSession(&gpEASBStorage->session));
+            gpEASBStorage->bFileOpen = 1;
         }
     }
     return eError;
@@ -1077,13 +1077,13 @@ static EASBErrorE fn_8012A434(EASBProcessE* peProcess) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFile_End(&lbl_802825B0->session));
+        eError = EASB_ErrorFromTagError(TagFile_End(&gpEASBStorage->session));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (*peProcess == EASB_PROCESS_COMPLETE) {
-        lbl_802825B0->bFileOpen = 0;
+        gpEASBStorage->bFileOpen = 0;
     }
     return eError;
 }
@@ -1098,72 +1098,72 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        memset(&lbl_802825B0->nHeadState, 0, sizeof(lbl_802825B0->nHeadState));
-        memset(lbl_802825B0->anProductState, 0, sizeof(lbl_802825B0->anProductState));
-        lbl_802825B0->n94 = 0;
-        lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
-        lbl_802825B0->nFoundKind = 0;
-        lbl_802825B0->nFoundSlot = EASB_PRODUCT_NONE;
-        lbl_802825B0->uOldestTime = EASB_TIME_LAST;
-        lbl_802825B0->nRecord = EASB_PRODUCT_NONE;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_HEAD, 0,
-                                                     lbl_802825B0->pBuffer,
+        memset(&gpEASBStorage->nHeadState, 0, sizeof(gpEASBStorage->nHeadState));
+        memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
+        gpEASBStorage->nSlotKind = 0;
+        gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
+        gpEASBStorage->nFoundKind = 0;
+        gpEASBStorage->nFoundSlot = EASB_PRODUCT_NONE;
+        gpEASBStorage->uOldestTime = EASB_TIME_LAST;
+        gpEASBStorage->nRecord = EASB_PRODUCT_NONE;
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                     gpEASBStorage->pBuffer,
                                           EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
-    if (*peProcess == EASB_PROCESS_COMPLETE && lbl_802825B0->nRecord == EASB_PRODUCT_NONE) {
+    if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord == EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
-            lbl_802825B0->nHeadState = 1;
+            gpEASBStorage->nHeadState = 1;
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
-            lbl_802825B0->nHeadState = 2;
+            gpEASBStorage->nHeadState = 2;
         } else {
             return eError;
         }
-        lbl_802825B0->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                     lbl_802825B0->nRecord,
-                                          lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        gpEASBStorage->nRecord = 0;
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                     gpEASBStorage->nRecord,
+                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
-    } else if (*peProcess == EASB_PROCESS_COMPLETE && lbl_802825B0->nRecord != EASB_PRODUCT_NONE) {
+    } else if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord != EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
-            fn_80129B30(&product, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-            lbl_802825B0->anProductState[lbl_802825B0->nRecord] = 1;
+            fn_80129B30(&product, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
             eError = EASB_ERROR_NONE;
-            lbl_802825B0->anProductState[lbl_802825B0->nRecord] = 2;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 2;
         } else {
             return eError;
         }
-        if (lbl_802825B0->anProductState[lbl_802825B0->nRecord] == 1 && lbl_802825B0->nFoundKind != 3) {
-            if (product.bValid == 1 && fn_80128CA0(product.szName, lbl_802825B0->args.szName, 1) == 0) {
-                lbl_802825B0->nFoundSlot = lbl_802825B0->nRecord;
-                lbl_802825B0->nFoundKind = 3;
+        if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == 1 && gpEASBStorage->nFoundKind != 3) {
+            if (product.bValid == 1 && fn_80128CA0(product.szName, gpEASBStorage->args.szName, 1) == 0) {
+                gpEASBStorage->nFoundSlot = gpEASBStorage->nRecord;
+                gpEASBStorage->nFoundKind = 3;
             } else if (product.bValid == 0
-                       && (lbl_802825B0->nFoundKind == 1 || lbl_802825B0->nFoundKind == 0)) {
-                lbl_802825B0->nFoundSlot = lbl_802825B0->nRecord;
-                lbl_802825B0->nFoundKind = 2;
-            } else if (product.bValid == 1 && product.uTime <= lbl_802825B0->uOldestTime
-                       && lbl_802825B0->nFoundKind != 2) {
-                lbl_802825B0->uOldestTime = product.uTime;
-                lbl_802825B0->nFoundSlot = lbl_802825B0->nRecord;
-                lbl_802825B0->nFoundKind = 1;
+                       && (gpEASBStorage->nFoundKind == 1 || gpEASBStorage->nFoundKind == 0)) {
+                gpEASBStorage->nFoundSlot = gpEASBStorage->nRecord;
+                gpEASBStorage->nFoundKind = 2;
+            } else if (product.bValid == 1 && product.uTime <= gpEASBStorage->uOldestTime
+                       && gpEASBStorage->nFoundKind != 2) {
+                gpEASBStorage->uOldestTime = product.uTime;
+                gpEASBStorage->nFoundSlot = gpEASBStorage->nRecord;
+                gpEASBStorage->nFoundKind = 1;
             }
         }
-        if (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS - 1) {
-            lbl_802825B0->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                         lbl_802825B0->nRecord,
-                                              lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
+            gpEASBStorage->nRecord++;
+            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                         gpEASBStorage->nRecord,
+                                              gpEASBStorage->pBuffer, EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
-        } else if (lbl_802825B0->nRecord == EASB_MAX_PRODUCTS - 1) {
-            lbl_802825B0->nSlot = lbl_802825B0->nFoundSlot;
-            lbl_802825B0->n94 = lbl_802825B0->nFoundKind;
+        } else if (gpEASBStorage->nRecord == EASB_MAX_PRODUCTS - 1) {
+            gpEASBStorage->nSlot = gpEASBStorage->nFoundSlot;
+            gpEASBStorage->nSlotKind = gpEASBStorage->nFoundKind;
         }
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE && EASB_IsAnyRecordInState(2)) {
@@ -1183,13 +1183,13 @@ static EASBErrorE fn_8012A848(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012A164(&lbl_802825B0->session, EASB_TAG_HEAD, 1, EASB_HEAD_SIZE);
+            eError = fn_8012A164(&gpEASBStorage->session, EASB_TAG_HEAD, 1, EASB_HEAD_SIZE);
         }
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012A164(&lbl_802825B0->session, EASB_TAG_PROD, EASB_MAX_PRODUCTS, EASB_PROD_SIZE);
+            eError = fn_8012A164(&gpEASBStorage->session, EASB_TAG_PROD, EASB_MAX_PRODUCTS, EASB_PROD_SIZE);
         }
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012A164(&lbl_802825B0->session, EASB_TAG_IMAG, 0, EASB_IMAG_SIZE);
+            eError = fn_8012A164(&gpEASBStorage->session, EASB_TAG_IMAG, 0, EASB_IMAG_SIZE);
         }
         *peProcess = EASB_PROCESS_COMPLETE;
     }
@@ -1202,7 +1202,7 @@ static EASBErrorE fn_8012A900(EASBProcessE* peProcess) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        fn_80128528(lbl_802825B0->args.pTotals, lbl_802825B0->args.pProduct);
+        fn_80128528(gpEASBStorage->args.pTotals, gpEASBStorage->args.pProduct);
         *peProcess = EASB_PROCESS_COMPLETE;
     }
     return EASB_ERROR_NONE;
@@ -1216,32 +1216,32 @@ static EASBErrorE fn_8012A95C(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
-    if (lbl_802825B0->nSlot == EASB_PRODUCT_NONE) {
+    if (gpEASBStorage->nSlot == EASB_PRODUCT_NONE) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        lbl_802825B0->nHeadState = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_HEAD, 0,
-                                                     lbl_802825B0->pBuffer,
+        gpEASBStorage->nHeadState = 0;
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                     gpEASBStorage->pBuffer,
                                           EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-        fn_80129828(&lbl_802825B0->totals, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-        lbl_802825B0->nHeadState = 1;
+        fn_80129828(&gpEASBStorage->totals, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+        gpEASBStorage->nHeadState = 1;
     } else if (eError == EASB_ERROR_SECTION_CORRUPT && *peProcess == EASB_PROCESS_COMPLETE) {
-        lbl_802825B0->nHeadState = 2;
+        gpEASBStorage->nHeadState = 2;
     }
     return eError;
 }
 
 // Step: reads the game's PROD record from its slot and merges it into the game's record, with
-// the totals; a record with another name is refused. If the slot is not the game's own (n94 not
+// the totals; a record with another name is refused. If the slot is not the game's own (nSlotKind not
 // 3), only the totals merge and the record takes the slot and, in u1160, the file's level.
 static EASBErrorE fn_8012AA7C(EASBProcessE* peProcess) {
     EASBProduct product;
@@ -1252,10 +1252,10 @@ static EASBErrorE fn_8012AA7C(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
-    if (lbl_802825B0->nSlot == EASB_PRODUCT_NONE) {
+    if (gpEASBStorage->nSlot == EASB_PRODUCT_NONE) {
         return EASB_ERROR_INTERNAL;
     }
     if (EASB_IsAnyRecordInState(0)) {
@@ -1264,27 +1264,27 @@ static EASBErrorE fn_8012AA7C(EASBProcessE* peProcess) {
     if (EASB_IsAnyRecordInState(2)) {
         return EASB_ERROR_SECTION_CORRUPT;
     }
-    if (lbl_802825B0->n94 != 3) {
-        fn_80129F98(lbl_802825B0->args.pTotals, &lbl_802825B0->totals, lbl_802825B0->n94);
-        lbl_802825B0->args.pProduct->b1167 = lbl_802825B0->nSlot;
-        eError = fn_80128FD4(&lbl_802825B0->totals, &lbl_802825B0->args.pProduct->u1160, &fProgress);
+    if (gpEASBStorage->nSlotKind != 3) {
+        fn_80129F98(gpEASBStorage->args.pTotals, &gpEASBStorage->totals, gpEASBStorage->nSlotKind);
+        gpEASBStorage->args.pProduct->nImageSlot = gpEASBStorage->nSlot;
+        eError = fn_80128FD4(&gpEASBStorage->totals, &gpEASBStorage->args.pProduct->nStartLevel, &fProgress);
         *peProcess = EASB_PROCESS_COMPLETE;
         return eError;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                     lbl_802825B0->nSlot,
-                                          lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                     gpEASBStorage->nSlot,
+                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-        fn_80129B30(&product, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-        if (product.bValid == 1 && fn_80128CA0(product.szName, lbl_802825B0->args.szName, 1) == 0) {
-            product.b1167 = lbl_802825B0->nSlot;
-            fn_80129F98(lbl_802825B0->args.pTotals, &lbl_802825B0->totals, lbl_802825B0->n94);
-            fn_8012A050(lbl_802825B0->args.pProduct, &product);
+        fn_80129B30(&product, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+        if (product.bValid == 1 && fn_80128CA0(product.szName, gpEASBStorage->args.szName, 1) == 0) {
+            product.nImageSlot = gpEASBStorage->nSlot;
+            fn_80129F98(gpEASBStorage->args.pTotals, &gpEASBStorage->totals, gpEASBStorage->nSlotKind);
+            fn_8012A050(gpEASBStorage->args.pProduct, &product);
         } else {
             eError = EASB_ERROR_INVALID_PRODUCT;
         }
@@ -1300,39 +1300,39 @@ static EASBErrorE fn_8012AC40(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (EASB_IsAnyRecordInState(0)) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        lbl_802825B0->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                     lbl_802825B0->nRecord,
-                                          lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        gpEASBStorage->nRecord = 0;
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                     gpEASBStorage->nRecord,
+                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (*peProcess == EASB_PROCESS_COMPLETE) {
         if (eError == EASB_ERROR_NONE) {
-            fn_80129B30(&lbl_802825B0->args.pProduct[lbl_802825B0->nRecord], lbl_802825B0->pBuffer,
-                        lbl_802825B0->uBufferSize);
-            lbl_802825B0->args.pProduct[lbl_802825B0->nRecord].b1167 = lbl_802825B0->nRecord;
+            fn_80129B30(&gpEASBStorage->args.pProduct[gpEASBStorage->nRecord], gpEASBStorage->pBuffer,
+                        gpEASBStorage->uBufferSize);
+            gpEASBStorage->args.pProduct[gpEASBStorage->nRecord].nImageSlot = gpEASBStorage->nRecord;
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
-            memset(&lbl_802825B0->args.pProduct[lbl_802825B0->nRecord], 0, sizeof(EASBProduct));
+            memset(&gpEASBStorage->args.pProduct[gpEASBStorage->nRecord], 0, sizeof(EASBProduct));
             eError = EASB_ERROR_NONE;
-            lbl_802825B0->args.pProduct[lbl_802825B0->nRecord].bValid = 0;
-            lbl_802825B0->anProductState[lbl_802825B0->nRecord] = 2;
+            gpEASBStorage->args.pProduct[gpEASBStorage->nRecord].bValid = 0;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 2;
         } else {
             return eError;
         }
-        if (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS - 1) {
-            lbl_802825B0->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                         lbl_802825B0->nRecord,
-                                              lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
+            gpEASBStorage->nRecord++;
+            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                         gpEASBStorage->nRecord,
+                                              gpEASBStorage->pBuffer, EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1351,7 +1351,7 @@ static EASBErrorE fn_8012AE40(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (EASB_IsAnyRecordInState(0)) {
@@ -1361,30 +1361,30 @@ static EASBErrorE fn_8012AE40(EASBProcessE* peProcess) {
         return EASB_ERROR_SECTION_CORRUPT;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        lbl_802825B0->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_IMAG,
-                                                     lbl_802825B0->nRecord,
-                                          lbl_802825B0->pBuffer, EASB_IMAG_SIZE));
+        gpEASBStorage->nRecord = 0;
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                     gpEASBStorage->nRecord,
+                                          gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (*peProcess == EASB_PROCESS_COMPLETE) {
         if (eError == EASB_ERROR_NONE) {
-            fn_80129E88(&lbl_802825B0->args.pImageSlots[lbl_802825B0->nRecord], lbl_802825B0->pBuffer,
-                        lbl_802825B0->uBufferSize);
+            fn_80129E88(&gpEASBStorage->args.pImageSlots[gpEASBStorage->nRecord], gpEASBStorage->pBuffer,
+                        gpEASBStorage->uBufferSize);
         } else if (eError == EASB_ERROR_NOFILE || eError == EASB_ERROR_NODEVICE) {
             return eError;
         } else {
-            memset(&lbl_802825B0->args.pImageSlots[lbl_802825B0->nRecord], 0, sizeof(EASBImageSlot));
+            memset(&gpEASBStorage->args.pImageSlots[gpEASBStorage->nRecord], 0, sizeof(EASBImageSlot));
             eError = EASB_ERROR_NONE;
-            lbl_802825B0->args.pImageSlots[lbl_802825B0->nRecord].bLoaded = 0;
+            gpEASBStorage->args.pImageSlots[gpEASBStorage->nRecord].bLoaded = 0;
         }
-        if (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS - 1) {
-            lbl_802825B0->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_IMAG,
-                                                         lbl_802825B0->nRecord,
-                                              lbl_802825B0->pBuffer, EASB_IMAG_SIZE));
+        if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
+            gpEASBStorage->nRecord++;
+            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                         gpEASBStorage->nRecord,
+                                              gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1399,20 +1399,20 @@ static EASBErrorE fn_8012B004(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        fn_80129754(lbl_802825B0->args.pTotals, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-        eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_HEAD, 0,
-                                                      lbl_802825B0->pBuffer,
+        fn_80129754(gpEASBStorage->args.pTotals, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                      gpEASBStorage->pBuffer,
                                            EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
-        lbl_802825B0->nHeadState = 1;
+        gpEASBStorage->nHeadState = 1;
     }
     return eError;
 }
@@ -1425,14 +1425,14 @@ static EASBErrorE fn_8012B0D8(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        fn_80129D70(lbl_802825B0->args.pImage, 1, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-        eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_IMAG,
-                                                      lbl_802825B0->nSlot,
-                                           lbl_802825B0->pBuffer, EASB_IMAG_SIZE));
+        fn_80129D70(gpEASBStorage->args.pImage, 1, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                      gpEASBStorage->nSlot,
+                                           gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1448,21 +1448,21 @@ static EASBErrorE fn_8012B190(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        fn_801298FC(lbl_802825B0->args.pProduct, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-        eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                      lbl_802825B0->nSlot,
-                                           lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        fn_801298FC(gpEASBStorage->args.pProduct, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                      gpEASBStorage->nSlot,
+                                           gpEASBStorage->pBuffer, EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
-        lbl_802825B0->n94 = 3;
-        lbl_802825B0->anProductState[lbl_802825B0->nSlot] = 1;
+        gpEASBStorage->nSlotKind = 3;
+        gpEASBStorage->anProductState[gpEASBStorage->nSlot] = 1;
     }
     return eError;
 }
@@ -1476,27 +1476,27 @@ static EASBErrorE fn_8012B27C(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 1) {
+    if (gpEASBStorage->bFileOpen == 1) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = fn_8016CFF8_SetSaveDescriptor(lbl_802825B0->args.pHeader);
+        eError = fn_8016CFF8_SetSaveDescriptor(gpEASBStorage->args.pHeader);
         if (eError == EASB_ERROR_NONE) {
-            eError = EASB_ErrorFromTagError(TagFile_Create("EASB", lbl_802825B0->args.eDevice, 0));
+            eError = EASB_ErrorFromTagError(TagFile_Create("EASB", gpEASBStorage->args.eDevice, 0));
         }
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-        eError = EASB_ErrorFromTagError(TagFile_GetSession(&lbl_802825B0->session));
-        memset(&lbl_802825B0->nHeadState, 0, sizeof(lbl_802825B0->nHeadState));
-        memset(lbl_802825B0->anProductState, 0, sizeof(lbl_802825B0->anProductState));
-        lbl_802825B0->n94 = 0;
-        lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
-        lbl_802825B0->b90 = 1;
-        lbl_802825B0->bFileOpen = 0;
-        lbl_802825B0->b92 = 1;
+        eError = EASB_ErrorFromTagError(TagFile_GetSession(&gpEASBStorage->session));
+        memset(&gpEASBStorage->nHeadState, 0, sizeof(gpEASBStorage->nHeadState));
+        memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
+        gpEASBStorage->nSlotKind = 0;
+        gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
+        gpEASBStorage->bOpenedBefore = 1;
+        gpEASBStorage->bFileOpen = 0;
+        gpEASBStorage->bCanReopen = 1;
     }
     return eError;
 }
@@ -1510,7 +1510,7 @@ static EASBErrorE fn_8012B3B0(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 1) {
+    if (gpEASBStorage->bFileOpen == 1) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
@@ -1519,13 +1519,13 @@ static EASBErrorE fn_8012B3B0(EASBProcessE* peProcess) {
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
         if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-            memset(&lbl_802825B0->session, 0, sizeof(TagSession));
-            memset(&lbl_802825B0->nHeadState, 0, sizeof(lbl_802825B0->nHeadState));
-            memset(lbl_802825B0->anProductState, 0, sizeof(lbl_802825B0->anProductState));
-            lbl_802825B0->bFileOpen = 0;
-            lbl_802825B0->b92 = 0;
-            lbl_802825B0->n94 = 0;
-            lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
+            memset(&gpEASBStorage->session, 0, sizeof(TagSession));
+            memset(&gpEASBStorage->nHeadState, 0, sizeof(gpEASBStorage->nHeadState));
+            memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
+            gpEASBStorage->bFileOpen = 0;
+            gpEASBStorage->bCanReopen = 0;
+            gpEASBStorage->nSlotKind = 0;
+            gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
         }
     }
     return eError;
@@ -1541,50 +1541,50 @@ static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        memset(&lbl_802825B0->nHeadState, 0, sizeof(lbl_802825B0->nHeadState));
-        memset(lbl_802825B0->anProductState, 0, sizeof(lbl_802825B0->anProductState));
-        memset(&lbl_802825B0->totals, 0, sizeof(EASBTotals));
-        lbl_802825B0->nRecord = EASB_PRODUCT_NONE;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_HEAD, 0,
-                                                     lbl_802825B0->pBuffer,
+        memset(&gpEASBStorage->nHeadState, 0, sizeof(gpEASBStorage->nHeadState));
+        memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
+        memset(&gpEASBStorage->totals, 0, sizeof(EASBTotals));
+        gpEASBStorage->nRecord = EASB_PRODUCT_NONE;
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                     gpEASBStorage->pBuffer,
                                           EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
-    if (*peProcess == EASB_PROCESS_COMPLETE && lbl_802825B0->nRecord == EASB_PRODUCT_NONE) {
+    if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord == EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
-            lbl_802825B0->nHeadState = 1;
+            gpEASBStorage->nHeadState = 1;
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
-            lbl_802825B0->nHeadState = 2;
+            gpEASBStorage->nHeadState = 2;
         } else {
             return eError;
         }
-        lbl_802825B0->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                     lbl_802825B0->nRecord,
-                                          lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        gpEASBStorage->nRecord = 0;
+        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                     gpEASBStorage->nRecord,
+                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
-    } else if (*peProcess == EASB_PROCESS_COMPLETE && lbl_802825B0->nRecord != EASB_PRODUCT_NONE) {
+    } else if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord != EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
-            fn_80129B30(&product, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-            lbl_802825B0->anProductState[lbl_802825B0->nRecord] = 1;
-            fn_80128580(&lbl_802825B0->totals, &product);
+            fn_80129B30(&product, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
+            fn_80128580(&gpEASBStorage->totals, &product);
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
             eError = EASB_ERROR_NONE;
-            lbl_802825B0->anProductState[lbl_802825B0->nRecord] = 2;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 2;
         } else {
             return eError;
         }
-        if (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS - 1) {
-            lbl_802825B0->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                         lbl_802825B0->nRecord,
-                                              lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
+            gpEASBStorage->nRecord++;
+            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                         gpEASBStorage->nRecord,
+                                              gpEASBStorage->pBuffer, EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1601,18 +1601,18 @@ static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (EASB_IsAnyRecordInState(0)) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        lbl_802825B0->nRecord = EASB_PRODUCT_NONE;
-        if (lbl_802825B0->nHeadState == 2) {
-            fn_80129754(&lbl_802825B0->totals, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-            eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_HEAD, 0,
-                                               lbl_802825B0->pBuffer, EASB_HEAD_SIZE));
+        gpEASBStorage->nRecord = EASB_PRODUCT_NONE;
+        if (gpEASBStorage->nHeadState == 2) {
+            fn_80129754(&gpEASBStorage->totals, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+            eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                               gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         } else {
             *peProcess = EASB_PROCESS_COMPLETE;
@@ -1624,25 +1624,25 @@ static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
-        nNext = lbl_802825B0->nRecord;
+        nNext = gpEASBStorage->nRecord;
         if (nNext == EASB_PRODUCT_NONE) {
-            lbl_802825B0->nHeadState = 1;
+            gpEASBStorage->nHeadState = 1;
             nNext = 0;
         } else {
-            lbl_802825B0->anProductState[nNext] = 1;
+            gpEASBStorage->anProductState[nNext] = 1;
             nNext++;
         }
-        lbl_802825B0->nRecord = nNext;
-        while (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS) {
-            if (lbl_802825B0->anProductState[lbl_802825B0->nRecord] == 2) {
-                memset(lbl_802825B0->pBuffer, 0, EASB_PROD_SIZE);
-                eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                   lbl_802825B0->nRecord, lbl_802825B0->pBuffer,
+        gpEASBStorage->nRecord = nNext;
+        while (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS) {
+            if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == 2) {
+                memset(gpEASBStorage->pBuffer, 0, EASB_PROD_SIZE);
+                eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                   gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
                                                    EASB_PROD_SIZE));
                 *peProcess = EASB_PROCESS_CONTINUE;
                 break;
             }
-            lbl_802825B0->nRecord++;
+            gpEASBStorage->nRecord++;
         }
     }
     return eError;
@@ -1658,7 +1658,7 @@ static EASBErrorE fn_8012B8E4(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (EASB_IsAnyRecordInState(0)) {
@@ -1672,26 +1672,26 @@ static EASBErrorE fn_8012B8E4(EASBProcessE* peProcess) {
         if (*peProcess == EASB_PROCESS_NONE) {
             nNext = 0;
         } else {
-            nNext = lbl_802825B0->nRecord;
-            lbl_802825B0->anProductState[lbl_802825B0->nRecord] = 1;
+            nNext = gpEASBStorage->nRecord;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
             nNext++;
         }
-        lbl_802825B0->nRecord = nNext;
-        while (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS) {
-            if (lbl_802825B0->anProductState[lbl_802825B0->nRecord] == 2) {
-                if (lbl_802825B0->nRecord == lbl_802825B0->nSlot) {
-                    fn_801298FC(lbl_802825B0->args.pProduct, lbl_802825B0->pBuffer,
-                                lbl_802825B0->uBufferSize);
+        gpEASBStorage->nRecord = nNext;
+        while (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS) {
+            if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == 2) {
+                if (gpEASBStorage->nRecord == gpEASBStorage->nSlot) {
+                    fn_801298FC(gpEASBStorage->args.pProduct, gpEASBStorage->pBuffer,
+                                gpEASBStorage->uBufferSize);
                 } else {
-                    memset(lbl_802825B0->pBuffer, 0, EASB_PROD_SIZE);
+                    memset(gpEASBStorage->pBuffer, 0, EASB_PROD_SIZE);
                 }
-                eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                   lbl_802825B0->nRecord, lbl_802825B0->pBuffer,
+                eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                   gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
                                                    EASB_PROD_SIZE));
                 *peProcess = EASB_PROCESS_CONTINUE;
                 break;
             }
-            lbl_802825B0->nRecord++;
+            gpEASBStorage->nRecord++;
         }
     }
     return eError;
@@ -1706,32 +1706,32 @@ static EASBErrorE fn_8012BA58(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        memset(lbl_802825B0->anProductState, 0, sizeof(lbl_802825B0->anProductState));
-        fn_801298FC(lbl_802825B0->args.pProduct, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-        lbl_802825B0->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                      lbl_802825B0->nRecord,
-                                           lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
+        fn_801298FC(gpEASBStorage->args.pProduct, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+        gpEASBStorage->nRecord = 0;
+        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                      gpEASBStorage->nRecord,
+                                           gpEASBStorage->pBuffer, EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-        lbl_802825B0->anProductState[lbl_802825B0->nRecord] = 1;
-        if (lbl_802825B0->nRecord == 0) {
-            lbl_802825B0->n94 = 3;
-            lbl_802825B0->nSlot = 0;
+        gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
+        if (gpEASBStorage->nRecord == 0) {
+            gpEASBStorage->nSlotKind = 3;
+            gpEASBStorage->nSlot = 0;
         }
-        if (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS - 1) {
-            lbl_802825B0->nRecord++;
-            memset(lbl_802825B0->pBuffer, 0, EASB_PROD_SIZE);
-            eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_PROD,
-                                                          lbl_802825B0->nRecord,
-                                               lbl_802825B0->pBuffer, EASB_PROD_SIZE));
+        if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
+            gpEASBStorage->nRecord++;
+            memset(gpEASBStorage->pBuffer, 0, EASB_PROD_SIZE);
+            eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                          gpEASBStorage->nRecord,
+                                               gpEASBStorage->pBuffer, EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1747,26 +1747,26 @@ static EASBErrorE fn_8012BBD8(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0->bFileOpen == 0) {
+    if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        fn_80129D70(lbl_802825B0->args.pImage, 1, lbl_802825B0->pBuffer, lbl_802825B0->uBufferSize);
-        lbl_802825B0->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_IMAG,
-                                                      lbl_802825B0->nRecord,
-                                           lbl_802825B0->pBuffer, EASB_IMAG_SIZE));
+        fn_80129D70(gpEASBStorage->args.pImage, 1, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
+        gpEASBStorage->nRecord = 0;
+        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                      gpEASBStorage->nRecord,
+                                           gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-        if (lbl_802825B0->nRecord < EASB_MAX_PRODUCTS - 1) {
-            lbl_802825B0->nRecord++;
-            memset(lbl_802825B0->pBuffer, 0, EASB_IMAG_SIZE);
-            eError = EASB_ErrorFromTagError(TagFile_Write(&lbl_802825B0->session, EASB_TAG_IMAG,
-                                                          lbl_802825B0->nRecord,
-                                               lbl_802825B0->pBuffer, EASB_IMAG_SIZE));
+        if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
+            gpEASBStorage->nRecord++;
+            memset(gpEASBStorage->pBuffer, 0, EASB_IMAG_SIZE);
+            eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                          gpEASBStorage->nRecord,
+                                               gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1776,35 +1776,35 @@ static EASBErrorE fn_8012BBD8(EASBProcessE* peProcess) {
 // Starts the storage code: the state, with no file, slot or operation, and a copy of the
 // memory-card callbacks.
 EASBErrorE fn_8012BD0C(u32 uHeapID, SFIOFuncTable* pCallbacks) {
-    if (lbl_802825B0 != NULL) {
+    if (gpEASBStorage != NULL) {
         return EASB_ERROR_INITIALIZED;
     }
-    lbl_802825B0 = TibExtMemAlloc(uHeapID, sizeof(EASBStorage), 4);
-    if (lbl_802825B0 == NULL) {
+    gpEASBStorage = TibExtMemAlloc(uHeapID, sizeof(EASBStorage), 4);
+    if (gpEASBStorage == NULL) {
         return EASB_ERROR_OUT_OF_MEMORY;
     }
-    memset(lbl_802825B0, 0, sizeof(EASBStorage));
-    lbl_802825B0->uHeapID = uHeapID;
-    lbl_802825B0->b90 = 0;
-    lbl_802825B0->bFileOpen = 0;
-    lbl_802825B0->b92 = 0;
-    lbl_802825B0->nOperation = EASB_OPERATION_NONE;
-    lbl_802825B0->eStepProcess = EASB_PROCESS_NONE;
-    lbl_802825B0->pnSteps = NULL;
-    lbl_802825B0->n94 = 0;
-    lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
-    lbl_802825B0->pBuffer = NULL;
-    memset(&lbl_802825B0->nHeadState, 0, sizeof(lbl_802825B0->nHeadState));
-    memset(lbl_802825B0->anProductState, 0, sizeof(lbl_802825B0->anProductState));
+    memset(gpEASBStorage, 0, sizeof(EASBStorage));
+    gpEASBStorage->uHeapID = uHeapID;
+    gpEASBStorage->bOpenedBefore = 0;
+    gpEASBStorage->bFileOpen = 0;
+    gpEASBStorage->bCanReopen = 0;
+    gpEASBStorage->nOperation = EASB_OPERATION_NONE;
+    gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
+    gpEASBStorage->pnSteps = NULL;
+    gpEASBStorage->nSlotKind = 0;
+    gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
+    gpEASBStorage->pBuffer = NULL;
+    memset(&gpEASBStorage->nHeadState, 0, sizeof(gpEASBStorage->nHeadState));
+    memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
     // The buffer holds the biggest record.
-    lbl_802825B0->uBufferSize = EASB_HEAD_SIZE;
-    if (lbl_802825B0->uBufferSize < EASB_PROD_SIZE) {
-        lbl_802825B0->uBufferSize = EASB_PROD_SIZE;
+    gpEASBStorage->uBufferSize = EASB_HEAD_SIZE;
+    if (gpEASBStorage->uBufferSize < EASB_PROD_SIZE) {
+        gpEASBStorage->uBufferSize = EASB_PROD_SIZE;
     }
-    if (lbl_802825B0->uBufferSize < EASB_IMAG_SIZE) {
-        lbl_802825B0->uBufferSize = EASB_IMAG_SIZE;
+    if (gpEASBStorage->uBufferSize < EASB_IMAG_SIZE) {
+        gpEASBStorage->uBufferSize = EASB_IMAG_SIZE;
     }
-    lbl_802825B0->callbacks = *pCallbacks;
+    gpEASBStorage->callbacks = *pCallbacks;
     return EASB_ERROR_NONE;
 }
 
@@ -1812,22 +1812,22 @@ EASBErrorE fn_8012BD0C(u32 uHeapID, SFIOFuncTable* pCallbacks) {
 EASBErrorE fn_8012BE74(void) {
     EASBErrorE eError;
 
-    if (lbl_802825B0 == NULL) {
+    if (gpEASBStorage == NULL) {
         return EASB_ERROR_NOT_INITIALIZED;
     }
-    if (lbl_802825B0->bFileOpen == 1) {
+    if (gpEASBStorage->bFileOpen == 1) {
         return EASB_ERROR_FILE_OPEN;
     }
-    if (lbl_802825B0->pBuffer != NULL) {
-        eError = EASB_ErrorFromTagError(TagFile_FreeBuffer(lbl_802825B0->pBuffer,
-                                                           (void*)lbl_802825B0->uHeapID,
-                                                lbl_802825B0->uBufferSize, 0));
-        lbl_802825B0->pBuffer = NULL;
+    if (gpEASBStorage->pBuffer != NULL) {
+        eError = EASB_ErrorFromTagError(TagFile_FreeBuffer(gpEASBStorage->pBuffer,
+                                                           (void*)gpEASBStorage->uHeapID,
+                                                gpEASBStorage->uBufferSize, 0));
+        gpEASBStorage->pBuffer = NULL;
     } else {
         eError = EASB_ERROR_NONE;
     }
-    TibExtMemFree(lbl_802825B0->uHeapID, lbl_802825B0, sizeof(EASBStorage), 4);
-    lbl_802825B0 = NULL;
+    TibExtMemFree(gpEASBStorage->uHeapID, gpEASBStorage, sizeof(EASBStorage), 4);
+    gpEASBStorage = NULL;
     return eError;
 }
 
@@ -1837,21 +1837,21 @@ static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
-    if (lbl_802825B0->nOperation == EASB_OPERATION_NONE) {
-        if (lbl_80195520[nOperation].bStartTagFile) {
-            eError = fn_8012CAA8(&lbl_802825B0->callbacks, aDevices);
+    if (gpEASBStorage->nOperation == EASB_OPERATION_NONE) {
+        if (gEASBStorageOps[nOperation].bStartTagFile) {
+            eError = fn_8012CAA8(&gpEASBStorage->callbacks, aDevices);
         }
         if (eError == EASB_ERROR_NONE) {
-            lbl_802825B0->nOperation = nOperation;
-            lbl_802825B0->eStepProcess = EASB_PROCESS_NONE;
-            lbl_802825B0->pnSteps = lbl_80195520[nOperation].anSteps;
-            lbl_802825B0->nResult = EASB_ERROR_NONE;
-            lbl_802825B0->nLastOperation = EASB_OPERATION_NONE;
-            if (lbl_802825B0->nOperation != EASB_OPERATION_ERROR) {
-                memcpy(&lbl_802825B0->session, &lbl_802825B0->savedSession, sizeof(TagSession));
+            gpEASBStorage->nOperation = nOperation;
+            gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
+            gpEASBStorage->pnSteps = gEASBStorageOps[nOperation].anSteps;
+            gpEASBStorage->nResult = EASB_ERROR_NONE;
+            gpEASBStorage->nLastOperation = EASB_OPERATION_NONE;
+            if (gpEASBStorage->nOperation != EASB_OPERATION_ERROR) {
+                memcpy(&gpEASBStorage->session, &gpEASBStorage->savedSession, sizeof(TagSession));
             }
-            lbl_802825B0->nRecord = 0;
-            memcpy(&lbl_802825B0->args, pArgs, sizeof(EASBStorageArgs));
+            gpEASBStorage->nRecord = 0;
+            memcpy(&gpEASBStorage->args, pArgs, sizeof(EASBStorageArgs));
         }
     } else {
         eError = EASB_ERROR_PROCESS_IN_PROGRESS;
@@ -1865,35 +1865,35 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
-    if (nOperation == lbl_802825B0->nOperation) {
-        lbl_802825B0->nOperation = EASB_OPERATION_NONE;
-        lbl_802825B0->eStepProcess = EASB_PROCESS_NONE;
-        lbl_802825B0->pnSteps = NULL;
-        lbl_802825B0->nRecord = 0;
-        if (lbl_80195520[nOperation].bStopTagFile) {
+    if (nOperation == gpEASBStorage->nOperation) {
+        gpEASBStorage->nOperation = EASB_OPERATION_NONE;
+        gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
+        gpEASBStorage->pnSteps = NULL;
+        gpEASBStorage->nRecord = 0;
+        if (gEASBStorageOps[nOperation].bStopTagFile) {
             eError = fn_8012CC48();
-            lbl_802825B0->bFileOpen = 0;
+            gpEASBStorage->bFileOpen = 0;
         }
         if (nOperation == EASB_OPERATION_ERROR) {
-            if (lbl_802825B0->nLastOperation == 0 || lbl_802825B0->nLastOperation == 4) {
-                memset(&lbl_802825B0->session, 0, sizeof(TagSession));
-                lbl_802825B0->bFileOpen = 0;
-                lbl_802825B0->b90 = 0;
-                lbl_802825B0->b92 = 0;
-                lbl_802825B0->n94 = 0;
-                lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
+            if (gpEASBStorage->nLastOperation == 0 || gpEASBStorage->nLastOperation == 4) {
+                memset(&gpEASBStorage->session, 0, sizeof(TagSession));
+                gpEASBStorage->bFileOpen = 0;
+                gpEASBStorage->bOpenedBefore = 0;
+                gpEASBStorage->bCanReopen = 0;
+                gpEASBStorage->nSlotKind = 0;
+                gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
             }
-            eError = lbl_802825B0->nResult;
+            eError = gpEASBStorage->nResult;
         } else if (nOperation == 2) {
-            lbl_802825B0->bFileOpen = 0;
-            lbl_802825B0->b90 = 0;
-            lbl_802825B0->b92 = 0;
-            lbl_802825B0->n94 = 0;
-            lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
+            gpEASBStorage->bFileOpen = 0;
+            gpEASBStorage->bOpenedBefore = 0;
+            gpEASBStorage->bCanReopen = 0;
+            gpEASBStorage->nSlotKind = 0;
+            gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
         } else {
-            memcpy(&lbl_802825B0->savedSession, &lbl_802825B0->session, sizeof(TagSession));
+            memcpy(&gpEASBStorage->savedSession, &gpEASBStorage->session, sizeof(TagSession));
         }
-    } else if (lbl_802825B0->nOperation == EASB_OPERATION_NONE) {
+    } else if (gpEASBStorage->nOperation == EASB_OPERATION_NONE) {
         eError = EASB_ERROR_NO_PROCESS_IN_PROGRESS;
     } else {
         eError = EASB_ERROR_PROCESS_IN_PROGRESS;
@@ -1909,13 +1909,13 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     s32 nOperation;
     u8 bCleanUp;
 
-    nOperation = lbl_802825B0->nOperation;
+    nOperation = gpEASBStorage->nOperation;
     if (nOperation == EASB_OPERATION_NONE) {
         return;
     }
     if (nOperation != EASB_OPERATION_ERROR && nOperation != 6) {
         if (nOperation == 0 || nOperation == 4 || nOperation == 5) {
-            if (lbl_802825B0->nLastError < 100 || lbl_802825B0->nLastError > 118) {
+            if (gpEASBStorage->nLastError < 100 || gpEASBStorage->nLastError > 118) {
                 bCleanUp = 1;
             } else {
                 bCleanUp = 0;
@@ -1927,36 +1927,36 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
         bCleanUp = 0;
     }
     if (bCleanUp == 1) {
-        lbl_802825B0->nOperation = EASB_OPERATION_NONE;
+        gpEASBStorage->nOperation = EASB_OPERATION_NONE;
         memset(&args, 0, sizeof(EASBStorageArgs));
         EASB_StartOperation(EASB_OPERATION_ERROR, &args);
         *peProcess = EASB_PROCESS_CONTINUE;
-        lbl_802825B0->nLastOperation = nOperation;
-        lbl_802825B0->nResult = *peError;
+        gpEASBStorage->nLastOperation = nOperation;
+        gpEASBStorage->nResult = *peError;
         *peError = EASB_ERROR_NONE;
         return;
     }
     *peProcess = EASB_PROCESS_COMPLETE;
-    lbl_802825B0->nOperation = EASB_OPERATION_NONE;
-    lbl_802825B0->eStepProcess = EASB_PROCESS_NONE;
-    lbl_802825B0->pnSteps = NULL;
-    lbl_802825B0->nRecord = 0;
-    if (lbl_80195520[nOperation].bStartTagFile || lbl_80195520[nOperation].bStopTagFile) {
+    gpEASBStorage->nOperation = EASB_OPERATION_NONE;
+    gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
+    gpEASBStorage->pnSteps = NULL;
+    gpEASBStorage->nRecord = 0;
+    if (gEASBStorageOps[nOperation].bStartTagFile || gEASBStorageOps[nOperation].bStopTagFile) {
         if ((BOOL)TagFile_IsInitialised()) {  // fake match: tested as a byte (clrlwi.)
             fn_8012CC48();
         }
-        lbl_802825B0->bFileOpen = 0;
+        gpEASBStorage->bFileOpen = 0;
     }
     if (nOperation == EASB_OPERATION_ERROR) {
-        if (lbl_802825B0->nLastOperation == 0 || lbl_802825B0->nLastOperation == 4) {
-            memset(&lbl_802825B0->session, 0, sizeof(TagSession));
-            lbl_802825B0->bFileOpen = 0;
-            lbl_802825B0->b90 = 0;
-            lbl_802825B0->b92 = 0;
-            lbl_802825B0->n94 = 0;
-            lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
+        if (gpEASBStorage->nLastOperation == 0 || gpEASBStorage->nLastOperation == 4) {
+            memset(&gpEASBStorage->session, 0, sizeof(TagSession));
+            gpEASBStorage->bFileOpen = 0;
+            gpEASBStorage->bOpenedBefore = 0;
+            gpEASBStorage->bCanReopen = 0;
+            gpEASBStorage->nSlotKind = 0;
+            gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
         }
-        *peError = lbl_802825B0->nResult;
+        *peError = gpEASBStorage->nResult;
     }
 }
 
@@ -1966,87 +1966,87 @@ EASBErrorE fn_8012C388(EASBProcessE* peProcess, s32* pnOperation) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
-    if (lbl_802825B0->nOperation != EASB_OPERATION_NONE && lbl_802825B0->pnSteps == NULL) {
+    if (gpEASBStorage->nOperation != EASB_OPERATION_NONE && gpEASBStorage->pnSteps == NULL) {
         return EASB_ERROR_INTERNAL;
     }
-    *pnOperation = lbl_802825B0->nOperation;
-    if (lbl_802825B0->nOperation == EASB_OPERATION_NONE) {
+    *pnOperation = gpEASBStorage->nOperation;
+    if (gpEASBStorage->nOperation == EASB_OPERATION_NONE) {
         *peProcess = EASB_PROCESS_NONE;
         return EASB_ERROR_NONE;
     }
-    switch (*lbl_802825B0->pnSteps) {
+    switch (*gpEASBStorage->pnSteps) {
     case 0:
-        eError = fn_8012A2A8(&lbl_802825B0->eStepProcess);
+        eError = fn_8012A2A8(&gpEASBStorage->eStepProcess);
         break;
     case 1:
-        eError = fn_8012A364(&lbl_802825B0->eStepProcess);
+        eError = fn_8012A364(&gpEASBStorage->eStepProcess);
         break;
     case 2:
-        eError = fn_8012A434(&lbl_802825B0->eStepProcess);
+        eError = fn_8012A434(&gpEASBStorage->eStepProcess);
         break;
     case 3:
-        eError = fn_8012A4C4(&lbl_802825B0->eStepProcess);
+        eError = fn_8012A4C4(&gpEASBStorage->eStepProcess);
         break;
     case 4:
-        eError = fn_8012A95C(&lbl_802825B0->eStepProcess);
+        eError = fn_8012A95C(&gpEASBStorage->eStepProcess);
         break;
     case 5:
-        eError = fn_8012AA7C(&lbl_802825B0->eStepProcess);
+        eError = fn_8012AA7C(&gpEASBStorage->eStepProcess);
         break;
     case 6:
-        eError = fn_8012AC40(&lbl_802825B0->eStepProcess);
+        eError = fn_8012AC40(&gpEASBStorage->eStepProcess);
         break;
     case 9:
-        eError = fn_8012B190(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B190(&gpEASBStorage->eStepProcess);
         break;
     case 7:
-        eError = fn_8012AE40(&lbl_802825B0->eStepProcess);
+        eError = fn_8012AE40(&gpEASBStorage->eStepProcess);
         break;
     case 10:
-        eError = fn_8012B0D8(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B0D8(&gpEASBStorage->eStepProcess);
         break;
     case 8:
-        eError = fn_8012B004(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B004(&gpEASBStorage->eStepProcess);
         break;
     case 11:
-        eError = fn_8012B27C(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B27C(&gpEASBStorage->eStepProcess);
         break;
     case 12:
-        eError = fn_8012A900(&lbl_802825B0->eStepProcess);
+        eError = fn_8012A900(&gpEASBStorage->eStepProcess);
         break;
     case 15:
-        eError = fn_8012B3B0(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B3B0(&gpEASBStorage->eStepProcess);
         break;
     case 17:
-        eError = fn_8012B4C0(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B4C0(&gpEASBStorage->eStepProcess);
         break;
     case 18:
-        eError = fn_8012B708(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B708(&gpEASBStorage->eStepProcess);
         break;
     case 19:
-        eError = fn_8012B8E4(&lbl_802825B0->eStepProcess);
+        eError = fn_8012B8E4(&gpEASBStorage->eStepProcess);
         break;
     case 13:
-        eError = fn_8012BA58(&lbl_802825B0->eStepProcess);
+        eError = fn_8012BA58(&gpEASBStorage->eStepProcess);
         break;
     case 14:
-        eError = fn_8012BBD8(&lbl_802825B0->eStepProcess);
+        eError = fn_8012BBD8(&gpEASBStorage->eStepProcess);
         break;
     case 16:
-        eError = fn_8012A848(&lbl_802825B0->eStepProcess);
+        eError = fn_8012A848(&gpEASBStorage->eStepProcess);
         break;
     default:
         eError = EASB_ERROR_UNKNOWN;
         break;
     }
-    *peProcess = lbl_802825B0->eStepProcess;
-    if (lbl_802825B0->eStepProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
-        lbl_802825B0->pnSteps++;
-        if (*lbl_802825B0->pnSteps != EASB_STEP_END) {
-            lbl_802825B0->eStepProcess = EASB_PROCESS_NONE;
+    *peProcess = gpEASBStorage->eStepProcess;
+    if (gpEASBStorage->eStepProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
+        gpEASBStorage->pnSteps++;
+        if (*gpEASBStorage->pnSteps != EASB_STEP_END) {
+            gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
             *peProcess = EASB_PROCESS_CONTINUE;
         } else {
-            eError = fn_8012C03C(lbl_802825B0->nOperation);
+            eError = fn_8012C03C(gpEASBStorage->nOperation);
         }
     }
     if (eError != EASB_ERROR_NONE) {
@@ -2056,19 +2056,19 @@ EASBErrorE fn_8012C388(EASBProcessE* peProcess, s32* pnOperation) {
 }
 
 // Operations 4 and 5 (fn_8012D560's): 4 when no file has been opened yet, else 5, which needs
-// b92.
+// bCanReopen.
 EASBErrorE fn_8012C5F8(EASBTotals* pTotals, EASBProduct* pProduct, char* szName) {
     EASBStorageArgs args;
 
     memset(&args, 0, sizeof(EASBStorageArgs));
-    if (lbl_802825B0->b90 == 0) {
-        lbl_802825B0->nSlot = EASB_PRODUCT_NONE;
+    if (gpEASBStorage->bOpenedBefore == 0) {
+        gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
         args.pTotals = pTotals;
         args.pProduct = pProduct;
         args.szName = szName;
         return EASB_StartOperation(4, &args);
     }
-    if (lbl_802825B0->b92 == 0) {
+    if (gpEASBStorage->bCanReopen == 0) {
         return EASB_ERROR_CANNOT_REOPEN;
     }
     return EASB_StartOperation(5, &args);
@@ -2114,7 +2114,7 @@ EASBErrorE fn_8012C774(EASBProduct* pProducts) {
 EASBErrorE fn_8012C7BC(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage* pImage) {
     EASBStorageArgs args;
 
-    if (lbl_802825B0->nSlot >= EASB_MAX_PRODUCTS) {
+    if (gpEASBStorage->nSlot >= EASB_MAX_PRODUCTS) {
         return EASB_ERROR_INVALID_PRODUCT;
     }
     memset(&args, 0, sizeof(EASBStorageArgs));
@@ -2125,21 +2125,21 @@ EASBErrorE fn_8012C7BC(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage* pI
 }
 
 u8 fn_8012C83C(void) {
-    return lbl_802825B0->bFileOpen;
+    return gpEASBStorage->bFileOpen;
 }
 
 u8 fn_8012C848(void) {
-    return lbl_802825B0->b92;
+    return gpEASBStorage->bCanReopen;
 }
 
 EASBErrorE fn_8012C854(u8* pnSlot) {
     if (pnSlot == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0 == NULL) {
+    if (gpEASBStorage == NULL) {
         return EASB_ERROR_NOT_INITIALIZED;
     }
-    *pnSlot = lbl_802825B0->nSlot;
+    *pnSlot = gpEASBStorage->nSlot;
     return EASB_ERROR_NONE;
 }
 
@@ -2150,10 +2150,10 @@ EASBErrorE fn_8012C888(u32* pOut) {
     if (pOut == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    if (lbl_802825B0 == NULL) {
+    if (gpEASBStorage == NULL) {
         return EASB_ERROR_NOT_INITIALIZED;
     }
-    *pOut = lbl_802825B0->n94;
+    *pOut = gpEASBStorage->nSlotKind;
     if ((s32)*pOut == 0) {  // fake match: the original compares signed (cmpwi)
         eError = EASB_ERROR_NOFILE;
     }
@@ -2177,7 +2177,7 @@ EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
     }
     if (bCard == 1) {
         desc.uDataSize = *puSize;
-        desc.uSize04 = 0x2000;
+        desc.uFirstPartSize = 0x2000;
         fn_8017124C(&desc, puSize, &uEntries);
     }
     return EASB_ERROR_NONE;
@@ -2231,7 +2231,7 @@ EASBErrorE EASB_ErrorFromTagError(int eTagError) {
         eError = EASB_ERROR_UNKNOWN;
         break;
     }
-    lbl_802825B0->nLastError = eTagError;
+    gpEASBStorage->nLastError = eTagError;
     return eError;
 }
 
@@ -2248,13 +2248,13 @@ static EASBErrorE fn_8012CAA8(SFIOFuncTable* pCallbacks, int* pDevices) {
     params.pKey = (u8*)szKey;
     params.uKeyLen = sizeof(szKey);
     params.pCipher = CryptXORQueryType();
-    params.pAllocator = (void*)lbl_802825B0->uHeapID;
+    params.pAllocator = (void*)gpEASBStorage->uHeapID;
     eError = EASB_ErrorFromTagError(TagFile_Init(&params));
-    if (eError == EASB_ERROR_NONE && lbl_802825B0->pBuffer == NULL) {
-        eError = TagFile_AllocBuffer((void**)&lbl_802825B0->pBuffer, (void*)lbl_802825B0->uHeapID,
-                                     lbl_802825B0->uBufferSize, 0);
+    if (eError == EASB_ERROR_NONE && gpEASBStorage->pBuffer == NULL) {
+        eError = TagFile_AllocBuffer((void**)&gpEASBStorage->pBuffer, (void*)gpEASBStorage->uHeapID,
+                                     gpEASBStorage->uBufferSize, 0);
         if (eError == 0) {
-            if (lbl_802825B0->pBuffer == NULL) {
+            if (gpEASBStorage->pBuffer == NULL) {
                 eError = EASB_ERROR_OUT_OF_MEMORY;
             } else {
                 eError = EASB_ErrorFromTagError(eError);
@@ -2308,11 +2308,11 @@ static EASBErrorE fn_8012CC48(void) {
     EASBErrorE eError;
 
     eTagError = 0;
-    if (lbl_802825B0->pBuffer != NULL) {
-        eTagError = TagFile_FreeBuffer(lbl_802825B0->pBuffer, (void*)lbl_802825B0->uHeapID,
-                                       lbl_802825B0->uBufferSize, 0);
+    if (gpEASBStorage->pBuffer != NULL) {
+        eTagError = TagFile_FreeBuffer(gpEASBStorage->pBuffer, (void*)gpEASBStorage->uHeapID,
+                                       gpEASBStorage->uBufferSize, 0);
         eError = EASB_ErrorFromTagError(eTagError);
-        lbl_802825B0->pBuffer = NULL;
+        gpEASBStorage->pBuffer = NULL;
     } else {
         eError = EASB_ERROR_UNKNOWN;
     }
@@ -2325,9 +2325,9 @@ static EASBErrorE fn_8012CC48(void) {
 }
 
 s32 fn_8012CCC0(void) {
-    return lbl_802825B0->nLastOperation;
+    return gpEASBStorage->nLastOperation;
 }
 
 void fn_8012CCCC(int uHandle) {
-    lbl_802825B0->session.Sfio.uHandle = uHandle;
+    gpEASBStorage->session.Sfio.uHandle = uHandle;
 }

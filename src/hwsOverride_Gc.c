@@ -13,9 +13,9 @@ static s32 fn_80112804(SkinDesc* pDesc) {
     s32 nSize = 0;
     int i;
 
-    for (i = 0; i < pDesc->nOverrideMeshes; i++) {
-        if (pDesc->pMeshes[i].uFlags & 0x100000) {
-            nSize += pDesc->pMeshes[i].nSize;
+    for (i = 0; i < pDesc->nOverrideChannels; i++) {
+        if (pDesc->pChannels[i].uFlags & 0x100000) {
+            nSize += pDesc->pChannels[i].nSize;
         }
     }
     return nSize;
@@ -66,10 +66,10 @@ static void* fn_80112938(HwsMemBlock* pBlock, s32 nSize) {
 }
 
 static s32 fn_80112964(SkinDesc* pDesc) {
-    return pDesc->nOverrideMeshes;
+    return pDesc->nOverrideChannels;
 }
 
-// An override table for nMeshes meshes (0: all of pDesc's), every entry empty.
+// An override table for nChannels meshes (0: all of pDesc's), every entry empty.
 static HwsOverrideTable* fn_8011296C(SkinDesc* pDesc, s32 nMeshes, int nMode) {
     HwsOverrideTable* pTable;
     s32 n = nMeshes;
@@ -81,10 +81,10 @@ static HwsOverrideTable* fn_8011296C(SkinDesc* pDesc, s32 nMeshes, int nMode) {
         return NULL;
     }
     pTable = Circular_MemAllocFunc(n * 4 + sizeof(HwsOverrideTable), nMode, 16, "hwsOverride_Gc.c", 129);
-    pTable->nMeshes = n;
+    pTable->nChannels = n;
     pTable->pDesc = pDesc;
-    pTable->apMesh = (void**)(pTable + 1);
-    memset(pTable->apMesh, 0, n * sizeof(void*));
+    pTable->apChannelData = (void**)(pTable + 1);
+    memset(pTable->apChannelData, 0, n * sizeof(void*));
     return pTable;
 }
 
@@ -106,27 +106,27 @@ void fn_80112A58(HwsOverrideTable* pTable) {
 void* fn_80112A80(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int i, u8 bKeep) {
     void* p;
 
-    if (pBlock == NULL || i >= pTable->nMeshes) {
+    if (pBlock == NULL || i >= pTable->nChannels) {
         return NULL;
     }
-    if (bKeep && pTable->apMesh[i] != NULL) {
-        return pTable->apMesh[i];
+    if (bKeep && pTable->apChannelData[i] != NULL) {
+        return pTable->apChannelData[i];
     }
-    p = fn_80112938(pBlock, pTable->pDesc->pMeshes[i].nSize);
-    pTable->apMesh[i] = p;
+    p = fn_80112938(pBlock, pTable->pDesc->pChannels[i].nSize);
+    pTable->apChannelData[i] = p;
     return p;
 }
 
 void fn_80112B18(HwsOverrideTable* pTable, int i, void* p) {
-    if (i < pTable->nMeshes) {
-        pTable->apMesh[i] = p;
+    if (i < pTable->nChannels) {
+        pTable->apChannelData[i] = p;
     }
 }
 
 void fn_80112B34(void) {
-    HwsRender10* p = &lbl_80223BB0.s10;
+    HwsDrawState* p = &gHwsRenderState.draw;
 
     memset(p, 0, 4);
-    p->p48 = &p->refs;
-    p->p4C = p->a24;
+    p->pRefs = &p->refs;
+    p->pUnread = p->aUnread;
 }

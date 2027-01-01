@@ -159,11 +159,11 @@ static void GM_vStartupPlaySound(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Command 18: whether a format of the card at port pArgs[0], slot pArgs[1] failed with an I/O error
-// (MCCardState.b94).
+// (MCCardState.bFormatIOError).
 static void GM_vStartupFormatHadIOError(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState state;
     MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
-    pResult->i = state.b94;
+    pResult->i = state.bFormatIOError;
 }
 
 // Command 11 of the start-up table (Startup_InitGameMessages): answers 0.
@@ -192,10 +192,10 @@ static void GM_vStartupGetFilesNeeded(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Command 16: end start-up's main loop (gSession.nC 2, which gomainloop.c GO_bMainLoopDone checks each
+// Command 16: end start-up's main loop (gSession.nExitMode 2, which gomainloop.c GO_bMainLoopDone checks each
 // frame), as the menus' GM_vEndGameLoop.
 static void GM_vStartupEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.nC = 2;
+    gSession.nExitMode = 2;
 }
 
 // Command 17: delete the game's save from the card at port pArgs[0], slot pArgs[1]

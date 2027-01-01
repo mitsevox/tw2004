@@ -41,7 +41,7 @@ static s32   GameModeSkillZoneTargetToTarget_GreenType(int nPlayer, int nTarget)
 static void  GameModeSkillZoneTargetToTarget_EndGame(void);
 
 // Game mode 17's setup (pfnInit, from GM_SetModeType): its hooks (its own target pickers, which
-// keep the aim on the next target), no wind, no gimmes, no mulligans, no GameBreakers (b285), b28D
+// keep the aim on the next target), no wind, no gimmes, no mulligans, no GameBreakers (b285), bTargetCycling
 // set (the re-plan button calls PickTarget), pin set 0, the target list emptied (the hole's targets
 // fill it as they load) and the current hole 0.
 void GameModeSkillZoneTargetToTarget_Init(void) {
@@ -63,22 +63,22 @@ void GameModeSkillZoneTargetToTarget_Init(void) {
     gpGame->pfnPickTarget = GameModeSkillZoneTargetToTarget_PickTarget;
     gpGame->pfnGreenType = GameModeSkillZoneTargetToTarget_GreenType;
     gpGame->pfnEndGame = GameModeSkillZoneTargetToTarget_EndGame;
-    gpGame->b276 = 0;
+    gpGame->bAIPreshotSetup = 0;
     gpGame->bGimmesAllowed = 0;
     gpGame->bDoMidholeFlyBy = 0;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
     gpGame->bAllowGameBreakers = 0;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->bAllowSpeedSlowButtons = 1;
-    gpGame->b287 = 0;
+    gpGame->bAllowReplays = 0;
     gpGame->bAllowEnvironmentSounds = 0;
-    gpGame->b289 = 0;
-    gpGame->b28A = 0;
+    gpGame->bAllowCameraCollision = 0;
+    gpGame->bAllowSpecialSwings = 0;
     gpGame->bNoWind = 1;
     gpGame->bBumpObstructions = 0;
-    gpGame->b28D = 1;
+    gpGame->bTargetCycling = 1;
     gpGame->nScoringType = GM_SCORING_STROKES;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
     gpGame->nMinGolfers = 1;
@@ -112,7 +112,7 @@ static u8 GameModeSkillZoneTargetToTarget_GoToPlayoff(u8 bCheck) {
 }
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
-// next player in turn after the current golfer (lbl_80282278) who is not nPlayer and still has
+// next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has
 // balls (nBalls); 5 when there is none.
 static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
     int i;
@@ -126,7 +126,7 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
     if (bFirst) {
         return 0;
     }
-    nNext = lbl_80282278;
+    nNext = gCurrentPlayer;
     for (i = 0; i < 5; i++) {
         nNext++;
         if (nNext >= gNumPlayersSetUp) {
@@ -140,10 +140,10 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
-// replays on, gReplayData.bF10, the replay's saved ball is copied back instead) and one ball fewer
+// replays on, gReplayData.bShotSaved, the replay's saved ball is copied back instead) and one ball fewer
 // is left (nBalls).
 static void GameModeSkillZoneTargetToTarget_EndGolferTurn(int nPlayer) {
-    if (gReplayData.bF10) {
+    if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
     } else {
         Physics_InitBall(&gPlayers[nPlayer].ball,
@@ -302,13 +302,13 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
                 pBall = &gPlayers[nPlayer].ball;
                 fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
                 nMsg = 0x1D;
-                nMult = gPlayers[nPlayer].nDBC;
+                nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
                     fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
                 }
             } else {
                 Gaud_ScoreInRing();
-                nMult = gPlayers[nPlayer].nDBC;
+                nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
                     fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
                 }
@@ -451,7 +451,8 @@ static u8 GameModeSkillZoneTargetToTarget_HoleFinished(int nPlayer, u8 bCheck) {
     return 1;
 }
 
-// The points (mode 17's column, nC) and extra balls (n18) of the gEarningsTable.aMini row for
+// The points (mode 17's column, nTargetToTargetPoints) and extra balls (nBallsOrMultiplier) of the
+// gEarningsTable.aMini row for
 // surface nSurface; both 0 when there is none (the last matching of the 20 rows wins).
 static void GameModeSkillZoneTargetToTarget_GetIDScore(s32 nSurface, s32* pPoints, s32* pBalls) {
     int i;
@@ -459,8 +460,8 @@ static void GameModeSkillZoneTargetToTarget_GetIDScore(s32 nSurface, s32* pPoint
     *pBalls = 0;
     for (i = 0; i < 20; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
-            *pPoints = gEarningsTable.aMini[i].nC;
-            *pBalls = gEarningsTable.aMini[i].n18;
+            *pPoints = gEarningsTable.aMini[i].nTargetToTargetPoints;
+            *pBalls = gEarningsTable.aMini[i].nBallsOrMultiplier;
         }
     }
 }

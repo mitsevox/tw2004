@@ -10,10 +10,10 @@
 void Physics_SetWetScaleByType(int n);        // Ball.c
 void fn_800B24E0(f32 f);        // shadow.c
 
-Unk802811F0 lbl_801D7100;
-Unk802811F0* lbl_802811F0 = &lbl_801D7100;
+WeatherState lbl_801D7100;
+WeatherState* lbl_802811F0 = &lbl_801D7100;
 
-Unk80188900 lbl_80188900[NUM_COURSE_DATA][5] = {
+WeatherChoice lbl_80188900[NUM_COURSE_DATA][5] = {
     {{0.9f, 5, 8}, {0.1f, 5, 10}, {0.0f, 0, 0}, {0.0f, 0, 0}, {0.0f, 0, 0}},
     {{0.88f, 5, 8}, {0.12f, 3, 5}, {0.0f, 0, 0}, {0.0f, 0, 0}, {0.0f, 0, 0}},
     {{0.92f, 5, 8}, {0.08f, 3, 7}, {0.0f, 0, 0}, {0.0f, 0, 0}, {0.0f, 0, 0}},
@@ -50,12 +50,12 @@ void fn_8006FCD8(void);
 
 void fn_8006F608(void) {
     lbl_802811F0->uFlags = 0;
-    lbl_802811F0->u04 = 0;
-    lbl_802811F0->b14 = 1;
-    lbl_802811F0->n10 = 0;
-    lbl_802811F0->n0C = 0;
-    lbl_802811F0->n08 = 0;
-    lbl_802811F0->b1C = 0;
+    lbl_802811F0->uPreviousFlags = 0;
+    lbl_802811F0->bNewRound = 1;
+    lbl_802811F0->nHolesPlayed = 0;
+    lbl_802811F0->nDuration = 0;
+    lbl_802811F0->nChoice = 0;
+    lbl_802811F0->bForced = 0;
 }
 
 void fn_8006F64C(void) {
@@ -65,10 +65,10 @@ void fn_8006F64C(void) {
 
 // Picks lbl_802811F0's flags for the hole, then reseeds RANDOM_PRESENTATION and applies them
 // (fn_8006FB10). Split screen (or session flag 0x4000) gets bit 0 only; else a wind over 6 (wind
-// option on) on courses 0, 1, 2 and 6 sets bit 4, then b1C sets bit 1, or the game option nWeather
-// picks (not on course 4's hole 18): a roll over the course's lbl_80188900 choices with f18 rolled
-// 0.25..1 (mode 1; mode 2 keeps a choice for a rolled number of calls while f18 rises then falls
-// by 0.3), bit 1 with f18 rolled (mode 3) or bit 0 (modes 0 and 4).
+// option on) on courses 0, 1, 2 and 6 sets bit 4, then bForced sets bit 1, or the game option nWeather
+// picks (not on course 4's hole 18): a roll over the course's lbl_80188900 choices with fAmount rolled
+// 0.25..1 (mode 1; mode 2 keeps a choice for a rolled number of calls while fAmount rises then falls
+// by 0.3), bit 1 with fAmount rolled (mode 3) or bit 0 (modes 0 and 4).
 void fn_8006F650(void) {
     u32 uSeed;
 
@@ -81,7 +81,7 @@ void fn_8006F650(void) {
                 lbl_802811F0->uFlags |= 0x10;
             }
         }
-        if (lbl_802811F0->b1C) {
+        if (lbl_802811F0->bForced) {
             lbl_802811F0->uFlags |= 2;
         } else if (Game_GetCourse() != 4 || Game_GetCurHoleNum() != 17) {
             switch (gSession.options.nWeather) {
@@ -94,37 +94,37 @@ void fn_8006F650(void) {
                 f32 fRoll;
                 int i;
 
-                if (lbl_802811F0->n10 >= lbl_802811F0->n0C || lbl_802811F0->b14) {
+                if (lbl_802811F0->nHolesPlayed >= lbl_802811F0->nDuration || lbl_802811F0->bNewRound) {
                     fSum = 0.0f;
                     fRoll = Misc_RandFuncf(RANDOM_PRESENTATION);
-                    lbl_802811F0->n08 = 0;
+                    lbl_802811F0->nChoice = 0;
                     for (i = 0; fRoll > fSum; i++) {
                         fSum += lbl_80188900[Game_GetCourse()][i].fShare;
                         if (fRoll <= fSum) {
                             lbl_802811F0->uFlags |= 1 << i;
-                            lbl_802811F0->n08 = i;
+                            lbl_802811F0->nChoice = i;
                             break;
                         }
                     }
-                    lbl_802811F0->n0C = Misc_RandFuncf(RANDOM_PRESENTATION) * (f32)(
+                    lbl_802811F0->nDuration = Misc_RandFuncf(RANDOM_PRESENTATION) * (f32)(
                             lbl_80188900[Game_GetCourse()][i].nMax - lbl_80188900[Game_GetCourse()][i].nMin) +
                                         (f32)lbl_80188900[Game_GetCourse()][i].nMin;
-                    lbl_802811F0->b14 = 0;
-                    lbl_802811F0->n10 = 1;
-                    lbl_802811F0->f18 = 0.3f;
+                    lbl_802811F0->bNewRound = 0;
+                    lbl_802811F0->nHolesPlayed = 1;
+                    lbl_802811F0->fAmount = 0.3f;
                 } else {
-                    lbl_802811F0->n10++;
-                    lbl_802811F0->uFlags |= 1 << lbl_802811F0->n08;
-                    if (lbl_802811F0->n0C % 2 == 0) {
-                        if (lbl_802811F0->n10 <= lbl_802811F0->n0C / 2) {
-                            lbl_802811F0->f18 += 0.3f;
-                        } else if (lbl_802811F0->n10 != lbl_802811F0->n0C / 2 + 1) {
-                            lbl_802811F0->f18 -= 0.3f;
+                    lbl_802811F0->nHolesPlayed++;
+                    lbl_802811F0->uFlags |= 1 << lbl_802811F0->nChoice;
+                    if (lbl_802811F0->nDuration % 2 == 0) {
+                        if (lbl_802811F0->nHolesPlayed <= lbl_802811F0->nDuration / 2) {
+                            lbl_802811F0->fAmount += 0.3f;
+                        } else if (lbl_802811F0->nHolesPlayed != lbl_802811F0->nDuration / 2 + 1) {
+                            lbl_802811F0->fAmount -= 0.3f;
                         }
-                    } else if (lbl_802811F0->n10 <= lbl_802811F0->n0C / 2 + 1) {
-                        lbl_802811F0->f18 += 0.3f;
+                    } else if (lbl_802811F0->nHolesPlayed <= lbl_802811F0->nDuration / 2 + 1) {
+                        lbl_802811F0->fAmount += 0.3f;
                     } else {
-                        lbl_802811F0->f18 -= 0.3f;
+                        lbl_802811F0->fAmount -= 0.3f;
                     }
                 }
                 break;
@@ -140,22 +140,22 @@ void fn_8006F650(void) {
                     fSum += lbl_80188900[Game_GetCourse()][i].fShare;
                     if (fRoll <= fSum) {
                         lbl_802811F0->uFlags |= 1 << i;
-                        lbl_802811F0->n08 = i;
+                        lbl_802811F0->nChoice = i;
                         break;
                     }
                 }
-                lbl_802811F0->f18 = 0.75f * Misc_RandFuncf(RANDOM_PRESENTATION) + 0.25f;
+                lbl_802811F0->fAmount = 0.75f * Misc_RandFuncf(RANDOM_PRESENTATION) + 0.25f;
                 break;
             }
             case 3:
                 lbl_802811F0->uFlags |= 2;
-                lbl_802811F0->f18 = 0.75f * Misc_RandFuncf(RANDOM_PRESENTATION) + 0.25f;
+                lbl_802811F0->fAmount = 0.75f * Misc_RandFuncf(RANDOM_PRESENTATION) + 0.25f;
                 break;
             case 5:
             case 6:
                 break;
             }
-            lbl_802811F0->b14 = 0;
+            lbl_802811F0->bNewRound = 0;
         }
     }
     if (fn_8006FCCC()) {
@@ -168,8 +168,9 @@ void fn_8006F650(void) {
     fn_8006FB10();
 }
 
-// Applies lbl_802811F0's flags: bit 0 calls fn_800B24E0 with 1; bit 1 starts effects 0 (with f18
-// kept to 0.1..1), 2 and 1 and calls Physics_SetWetScaleByType with whether f18 is under 0.5; bit 4 starts
+// Applies lbl_802811F0's flags: bit 0 calls fn_800B24E0 with 1; bit 1 starts effects 0 (with fAmount
+// kept to 0.1..1), 2 and 1 and calls Physics_SetWetScaleByType with whether fAmount is under 0.5; bit 4
+// starts
 // effect 3.
 void fn_8006FB10(void) {
     f32 fAmount;
@@ -178,11 +179,11 @@ void fn_8006FB10(void) {
         fn_800B24E0(1.0f);
     }
     if (lbl_802811F0->uFlags & 2) {
-        fAmount = lbl_802811F0->f18 < 0.1f ? 0.1f : (lbl_802811F0->f18 > 1.0f ? 1.0f : lbl_802811F0->f18);
+        fAmount = lbl_802811F0->fAmount < 0.1f ? 0.1f : (lbl_802811F0->fAmount > 1.0f ? 1.0f : lbl_802811F0->fAmount);
         fn_800A2A80(0, &fAmount, 2);
         fn_800A2A80(2, NULL, 2);
         fn_800A2A80(1, NULL, 2);
-        if (lbl_802811F0->f18 < 0.5f) {
+        if (lbl_802811F0->fAmount < 0.5f) {
             Physics_SetWetScaleByType(1);
         } else {
             Physics_SetWetScaleByType(0);
@@ -193,12 +194,12 @@ void fn_8006FB10(void) {
     }
 }
 
-// Ends fn_8006FB10's flags: keeps them in u04; bit 1 stops effects 0, 2 and 1 and calls
+// Ends fn_8006FB10's flags: keeps them in uPreviousFlags; bit 1 stops effects 0, 2 and 1 and calls
 // Physics_SetWetScaleByType with 2, bit 4 stops effect 3; clears bits 0, 1, 2 and 4 (bit 0's fn_800B24E0 call
 // is not undone).
 void fn_8006FBF8(void) {
-    lbl_802811F0->b1C = 0;
-    lbl_802811F0->u04 = lbl_802811F0->uFlags;
+    lbl_802811F0->bForced = 0;
+    lbl_802811F0->uPreviousFlags = lbl_802811F0->uFlags;
     if (lbl_802811F0->uFlags & 1) {
         lbl_802811F0->uFlags &= ~1;
     }

@@ -107,7 +107,7 @@ static u32 Gba_CalcCheckByte(u32 uValue) {
 
 // Unlinks every port (step 0) and makes its key (uKey): 0x40 + the port in the top byte, then 0xDF
 // for ports 1 and 3, then 0x8F for ports 2 and 3, then the check byte of those two
-// (Gba_CalcCheckByte). Also clears nHandshakeCode, n50 and the new-pad-word flag bNewPadWord, marks
+// (Gba_CalcCheckByte). Also clears nHandshakeCode, nUnread and the new-pad-word flag bNewPadWord, marks
 // the probe result uProbe as SI_ERROR_UNKNOWN (0x40), and sets link state 0x12 once per port.
 // Called by Gba_Init.
 static void Gba_InitChannels(void) {
@@ -119,7 +119,7 @@ static void Gba_InitChannels(void) {
         gGbaChannels[i].uProbe = 0x40;
         gGbaChannels[i].bNewPadWord = 0;
         gGbaChannels[i].nHandshakeCode = 0;
-        gGbaChannels[i].n50 = 0;
+        gGbaChannels[i].nUnread = 0;
         gGbaChannels[i].uKey = (i + 0x40) << 24;
         gGbaChannels[i].uKey |= (i % 2 ? 0xDF : 0) << 16;
         gGbaChannels[i].uKey |= (i / 2 ? 0x8F : 0) << 8;
@@ -298,11 +298,12 @@ static s32 GbaReadContext(s32 nChan) {
 }
 
 // Opens the link on a port from the context the GBA sent (got) ("GbaOpen"); got's tick is first
-// replaced with ours. With got.b0 clear: a GBA with no context (got.b3 0) gets a new one (the port,
-// gGbaInitTick, got's b2 and nC, a fresh tick) and the port goes to step 3 (GbaSetport sends it); a
+// replaced with ours. With got.bLinkOpen clear: a GBA with no context (got.bHasContext 0) gets a new one (the
+// port,
+// gGbaInitTick, got's nEcho1 and nEcho2, a fresh tick) and the port goes to step 3 (GbaSetport sends it); a
 // GBA whose context equals ours, with the tick we sent or last used, is sent a new tick and is
 // linked once it echoes it (step 2, link state 4); any other is sent its own tick back and the port
-// goes to step 4 (Gba_SendContextDiffer). With got.b0 set nothing happens and the port stays in
+// goes to step 4 (Gba_SendContextDiffer). With got.bLinkOpen set nothing happens and the port stays in
 // step 1.
 static void GbaOpen(s32 nChan) {
     GbaChannel* pCh;
@@ -319,14 +320,14 @@ static void GbaOpen(s32 nChan) {
     pSentTick = &pCh->sent.uTick;
     uOld = pCh->got.uTick;
     pCh->got.uTick = *pSentTick;
-    if (pCh->got.b0 == 0) {
-        if (pCh->got.b3 == 0) {
+    if (pCh->got.bLinkOpen == 0) {
+        if (pCh->got.bHasContext == 0) {
             memset(&pCh->sent, 0, sizeof(GbaContext));
             gGbaChannels[nChan].sent.nChan = nChan;
-            gGbaChannels[nChan].sent.b3 = 1;
+            gGbaChannels[nChan].sent.bHasContext = 1;
             gGbaChannels[nChan].sent.uStart = gGbaInitTick;
-            gGbaChannels[nChan].sent.b2 = gGbaChannels[nChan].got.b2;
-            gGbaChannels[nChan].sent.nC = gGbaChannels[nChan].got.nC;
+            gGbaChannels[nChan].sent.nEcho1 = gGbaChannels[nChan].got.nEcho1;
+            gGbaChannels[nChan].sent.nEcho2 = gGbaChannels[nChan].got.nEcho2;
             gGbaChannels[nChan].uContextTick = OSGetTick();
             *pSentTick = gGbaChannels[nChan].uContextTick;
             pCh->nStep = 3;

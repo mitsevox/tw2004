@@ -20,7 +20,7 @@ typedef struct StrokePrize {
 // A skin's value at one rating (GM_Earnings_GetSkinsHoleValue).
 typedef struct SkinsValue {
     s32  aValue[4];             // 0x00  holes 1..6, 7..12, 13..17, 18
-    s32  n10;                   // 0x10
+    s32  nMenuPrize;            // 0x10
 } SkinsValue;
 
 // A ladder event's prize (LadderedMode.c).
@@ -49,11 +49,11 @@ typedef struct ShotGoal {
     u8   uShotKinds;            // 0x0A  a bit per Player.nShotKind
     u8   uLies;                 // 0x0B  a bit per Earnings_GetSurfaceClassBit class of the ground
                                 //        the shot left
-    f32  f0C;                   // 0x0C  the most GameAnalysis_GetInitialDistanceToPin may return
+    f32  fMinInitialPinDistance; // 0x0C  the most GameAnalysis_GetInitialDistanceToPin may return
     u8   uBallLies;             // 0x10  a bit per Earnings_GetLieBit class of the ball's lie
-    f32  f14;                   // 0x14  the least GameAnalysis_GetCurrentBallFlightDistance (the shot's
+    f32  fMinShotDistance;      // 0x14  the least GameAnalysis_GetCurrentBallFlightDistance (the shot's
                                 //       length) may return
-    f32  f18;                   // 0x18  the most GameAnalysis_GetCurrentDistanceToPin (the distance from the
+    f32  fMaxFinalPinDistance;  // 0x18  the most GameAnalysis_GetCurrentDistanceToPin (the distance from the
                                 //       pin) may return, 0 any
     u32  uClubs;                // 0x1C  a bit per Player.nClub
     u16  uFlags;                // 0x20  more tests, a bit each (GM_Earnings_CheckShotGoals)
@@ -63,7 +63,7 @@ typedef struct ShotGoal {
     u8   unk28;                 // 0x28
     s8   nAward;                // 0x29  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
                                 //        0x27 a money prize
-    s8   n2A;                   // 0x2A  kept with a money prize (gShotPrizeMsgs)
+    s8   nPrizeMessage;         // 0x2A  kept with a money prize (gShotPrizeMsgs)
     u8   unk2B;                 // 0x2B
     u8   bEnabled;              // 0x2C
     u8   unk2D[3];              // 0x2D
@@ -82,7 +82,7 @@ typedef struct PuttGoal {
     u8   uShotKinds;            // 0x0A  a bit per Player.nShotKind
     u8   uLies;                 // 0x0B  a bit per Earnings_GetSurfaceClassBit class of the ground
                                 //        the shot left
-    f32  f0C;                   // 0x0C  the most GameAnalysis_GetInitialDistanceToPin may return
+    f32  fMinInitialPinDistance; // 0x0C  the most GameAnalysis_GetInitialDistanceToPin may return
     u32  uClubs;                // 0x10  a bit per Player.nClub
     u8   uFlags;                // 0x14  more tests, a bit each (GM_Earnings_CheckPuttGoals)
     s8   nMaxPutts;             // 0x15  the most putts on the hole, 0 any
@@ -92,7 +92,7 @@ typedef struct PuttGoal {
     s32  nValue;                // 0x18  the prize (award 0x27), else what ranks goals with the same id
     s8   nAward;                // 0x1C  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
                                 //        0x27 a money prize
-    s8   n1D;                   // 0x1D  kept with a money prize (gPuttPrizeMsgs)
+    s8   nPrizeMessage;         // 0x1D  kept with a money prize (gPuttPrizeMsgs)
     u8   unk1E;                 // 0x1E
     u8   bEnabled;              // 0x1F
     s32  nBio;                  // 0x20  the EA Sports Bio accomplishment it posts (aBio), -1 none
@@ -110,14 +110,14 @@ typedef struct HoleGoal {
                                 //       (GameAnalysis_CountHoleScoresOrBetter)
     s8   aRun[5];               // 0x0E  the same as runs of holes in a row
                                 //       (GameAnalysis_CountStreakHoleScores)
-    s8   n13;                   // 0x13  holes counted by GameAnalysis_CountTotalFairways (at most the
+    s8   nFairways;             // 0x13  holes counted by GameAnalysis_CountTotalFairways (at most the
                                 //       course's GM_CurrentCourseTotalPar4andPar5Holes)
-    s8   n14;                   // 0x14  holes counted by GameAnalysis_CountTotalGIRs
-    s8   n15;                   // 0x15  the run GameAnalysis_CountStreakFairways finds
-    s8   n16;                   // 0x16  the run GameAnalysis_CountStreakGIRs finds
-    s8   n17;                   // 0x17  putts over the round (GameAnalysis_CountTotalPutts)
+    s8   nGreensHit;            // 0x14  holes counted by GameAnalysis_CountTotalGIRs
+    s8   nFairwayRun;           // 0x15  the run GameAnalysis_CountStreakFairways finds
+    s8   nGreenRun;             // 0x16  the run GameAnalysis_CountStreakGIRs finds
+    s8   nPutts;                // 0x17  putts over the round (GameAnalysis_CountTotalPutts)
     s8   nMaxStrokes;           // 0x18  the most strokes over the round (GM_GetPlayerRoundStrokes)
-    u8   b19;                   // 0x19  counts on every hole; clear, only at the end (the full round's 18th
+    u8   bMidRound;             // 0x19  counts on every hole; clear, only at the end (the full round's 18th
                                 //       hole, or after the round)
     u8   unk1A;                 // 0x1A
     s8   nKind;                 // 0x1B  a whole-round test: 1 GM_Earnings_CheckEagleEveryPar5,
@@ -129,7 +129,7 @@ typedef struct HoleGoal {
     s32  nValue;                // 0x20  the prize (award 0x27), else what ranks goals with the same id
     s8   nAward;                // 0x24  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
                                 //        0x27 a money prize
-    s8   n25;                   // 0x25  kept with a money prize (gHolePrizeMsgs)
+    s8   nPrizeMessage;         // 0x25  kept with a money prize (gHolePrizeMsgs)
     u8   unk26;                 // 0x26
     u8   bEnabled;              // 0x27
     s32  nBio;                  // 0x28  the EA Sports Bio accomplishment it posts (aBio), -1 none
@@ -141,12 +141,12 @@ typedef struct HoleGoal {
 // games (modes 12, 13, 15, 16, 17). The row with nId 999 holds the target games' prizes instead.
 typedef struct MiniPrize {
     s32  nId;                   // 0x00  a surface id (0x85..0x90 are the target rings), or 999
-    s32  n4;                    // 0x04  points in modes 12 and 13; mode 13's prize in row 999
-    s32  n8;                    // 0x08  points in mode 16; its prize in row 999
-    s32  nC;                    // 0x0C  points in mode 17; its prize in row 999
-    s32  n10;                   // 0x10  points in mode 15
-    s32  n14;                   // 0x14  seconds in mode 13, bonus-meter points in mode 12
-    s32  n18;                   // 0x18  balls in modes 13 and 17, the shot multiplier in mode 12
+    s32  nTimedPoints;          // 0x04  points in modes 12 and 13; mode 13's prize in row 999
+    s32  nTargetPoints;         // 0x08  points in mode 16; its prize in row 999
+    s32  nTargetToTargetPoints; // 0x0C  points in mode 17; its prize in row 999
+    s32  nHorsePoints;          // 0x10  points in mode 15
+    s32  nTimeOrMeter;          // 0x14  seconds in mode 13, bonus-meter points in mode 12
+    s32  nBallsOrMultiplier;    // 0x18  balls in modes 13 and 17, the shot multiplier in mode 12
 } MiniPrize;
 
 // What unlocks a course (8 bytes): the money it takes, and the EA Sports Bio accomplishment
@@ -170,11 +170,11 @@ typedef struct CoursePrice {
 #define EARN_NUM_MULTS   29
 
 // A row of the first table (12 bytes): a range of values and what it maps to. A menu message
-// (GM_vLookUpEarningsRange) looks a value up: the first row with n0 - 1 <= value <= n4 gives n8.
+// (GM_vLookUpEarningsRange) looks a value up: the first row with nMin - 1 <= value <= n4 gives n8.
 typedef struct EarningsRange {
-    s32  n0;                    // 0x0
-    s32  n4;                    // 0x4
-    s32  n8;                    // 0x8
+    s32  nMin;                  // 0x0
+    s32  nMax;                  // 0x4
+    s32  nResult;               // 0x8
 } EarningsRange;
 
 #define NUM_EARNINGS_RANGES 23
@@ -188,12 +188,12 @@ typedef struct EarningsTable {
     MatchPrize aLadderPrize[25];    // 0x5E4  per ladder event
     MiniPrize aMini[20];            // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
-    s32  a9B4[12];              // 0x9B4  read by index by a menu message (GM_vGetEarningsTableA9B4)
-    s32  n9E4;                  // 0x9E4  paid with award 0xC, once every challenge has a medal (GameMode5)
+    s32  aAwardPrizes[12];      // 0x9B4  read by index by a menu message (GM_vGetEarningsTableA9B4)
+    s32  nAllMedalsPrize;       // 0x9E4  paid with award 0xC, once every challenge has a medal (GameMode5)
     u8   unk9E8[0x9F0 - 0x9E8];
     s32  nLadderDone;           // 0x9F0  paid when the last ladder event is won
     u8   unk9F4[0xA24 - 0x9F4];
-    s32  nA24;                  // 0xA24  paid with award 0x1C after a challenge (GameMode5)
+    s32  nCalendarMedalPrize;   // 0xA24  paid with award 0x1C after a challenge (GameMode5)
     u8   unkA28[0xA54 - 0xA28];
     BioAccomplishment aBio[NUM_BIO_ACCOMPLISHMENTS];    // 0xA54
     u8   unk181C[0x1860 - 0x181C];

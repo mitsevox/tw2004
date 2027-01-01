@@ -9,8 +9,8 @@
 #include "unsorted/cull.h"
 #include "character.h"
 
-GoLighting lbl_801D6F58;
-GoLighting* lbl_802811D8 = &lbl_801D6F58;
+GoLighting gLighting;
+GoLighting* gpLighting = &gLighting;
 
 static void    fn_8006E460(LightGroup* pGroup);
 static GoLight* fn_8006EFB8(void);
@@ -33,38 +33,38 @@ void fn_8006E2A4(void) {
     GoLight* pLight;
     s32 i;
 
-    lbl_802811D8->nPool = NUM_POOL_LIGHTS;
-    lbl_802811D8->pPool = Circular_MemAllocFunc(NUM_POOL_LIGHTS * sizeof(GoLight), MEMTYPE_LOW, 0x10,
+    gpLighting->nPool = NUM_POOL_LIGHTS;
+    gpLighting->pPool = Circular_MemAllocFunc(NUM_POOL_LIGHTS * sizeof(GoLight), MEMTYPE_LOW, 0x10,
                                                 "GoLighting.c", 0xF8);
-    lbl_802811D8->p0 = lbl_802811D8->pPool;
-    lbl_802811D8->pUsed = NULL;
-    lbl_802811D8->pFree = NULL;
-    pLight = lbl_802811D8->p0;
+    gpLighting->pFirstLight = gpLighting->pPool;
+    gpLighting->pUsed = NULL;
+    gpLighting->pFree = NULL;
+    pLight = gpLighting->pFirstLight;
     for (i = 0; i < NUM_POOL_LIGHTS; i++) {
         pLight->pNext = pLight;
         pLight->pPrev = pLight;
-        if (lbl_802811D8->pFree != NULL) {
-            pLight->pNext = lbl_802811D8->pFree;
-            pLight->pPrev = lbl_802811D8->pFree->pPrev;
-            if (lbl_802811D8->pFree->pPrev != NULL) {
-                lbl_802811D8->pFree->pPrev->pNext = pLight;
+        if (gpLighting->pFree != NULL) {
+            pLight->pNext = gpLighting->pFree;
+            pLight->pPrev = gpLighting->pFree->pPrev;
+            if (gpLighting->pFree->pPrev != NULL) {
+                gpLighting->pFree->pPrev->pNext = pLight;
             }
-            lbl_802811D8->pFree->pPrev = pLight;
+            gpLighting->pFree->pPrev = pLight;
         }
-        lbl_802811D8->pFree = pLight;
+        gpLighting->pFree = pLight;
         pLight++;
     }
-    lbl_802811D8->nFree = NUM_POOL_LIGHTS;
-    lbl_802811D8->nUsed = 0;
-    lbl_802811D8->vAmbient[3] = 128.0f;
-    lbl_802811D8->v1C[0] = 0.0f;
-    lbl_802811D8->v1C[1] = 0.0f;
-    lbl_802811D8->v1C[2] = 0.0f;
-    lbl_802811D8->aPointColour2[0][3] = 0.0f;
-    lbl_802811D8->aPointColour2[1][3] = 0.0f;
-    lbl_802811D8->aPointColour2[2][3] = 0.0f;
-    lbl_802811D8->aPointColour2[3][3] = 0.0f;
-    vec4flt_Zero(lbl_802811D8->vFC);
+    gpLighting->nFree = NUM_POOL_LIGHTS;
+    gpLighting->nUsed = 0;
+    gpLighting->vAmbient[3] = 128.0f;
+    gpLighting->vUnread1[0] = 0.0f;
+    gpLighting->vUnread1[1] = 0.0f;
+    gpLighting->vUnread1[2] = 0.0f;
+    gpLighting->aScaledDirectionalColors[0][3] = 0.0f;
+    gpLighting->aScaledDirectionalColors[1][3] = 0.0f;
+    gpLighting->aScaledDirectionalColors[2][3] = 0.0f;
+    gpLighting->aScaledDirectionalColors[3][3] = 0.0f;
+    vec4flt_Zero(gpLighting->vUnread2);
     fn_8006E7A4(NULL);
     amb = lbl_80283904;
     mat = lbl_80283904;
@@ -74,35 +74,36 @@ void fn_8006E2A4(void) {
 
 // Frees the pool.
 void fn_8006E424(void) {
-    if (lbl_802811D8->pPool != NULL) {
-        Circular_MemFreeFunc(lbl_802811D8->pPool);
-        lbl_802811D8->pPool = NULL;
+    if (gpLighting->pPool != NULL) {
+        Circular_MemFreeFunc(gpLighting->pPool);
+        gpLighting->pPool = NULL;
     }
 }
 
-// Scales the loaded colours by the group's v18[0] (white without a group) into aPointColour2 and
-// vAmbient2, point light 0 by v28 times v18[0] instead; the unused point lights get
+// Scales the loaded colours by the group's vBrightness[0] (white without a group) into
+// aScaledDirectionalColors and
+// vScaledAmbient, point light 0 by vKeyLightColor times vBrightness[0] instead; the unused point lights get
 // vec4flt_Zero's vector.
 static void fn_8006E460(LightGroup* pGroup) {
     f32 vScale[4];
     s32 n;
-    f32* pColour = lbl_802811D8->aPointColour[0];
-    f32* pOut = lbl_802811D8->aPointColour2[0];
+    f32* pColour = gpLighting->aDirectionalColors[0];
+    f32* pOut = gpLighting->aScaledDirectionalColors[0];
 
     if (pGroup != NULL) {
         vScale[0] = 1.0f;
         vScale[1] = 1.0f;
         vScale[2] = 1.0f;
         vScale[3] = 1.0f;
-        Vec3_Scale(pGroup->v18[0], vScale, vScale);
+        Vec3_Scale(pGroup->vBrightness[0], vScale, vScale);
     } else {
         vScale[0] = 1.0f;
         vScale[1] = 1.0f;
         vScale[2] = 1.0f;
         vScale[3] = 1.0f;
     }
-    LLMath_MultiplyVec(lbl_802811D8->vAmbient, vScale, lbl_802811D8->vAmbient2);
-    for (n = lbl_802811D8->nPoints; n > 0; n--) {
+    LLMath_MultiplyVec(gpLighting->vAmbient, vScale, gpLighting->vScaledAmbient);
+    for (n = gpLighting->nDirectionals; n > 0; n--) {
         LLMath_MultiplyVec(pColour, vScale, pOut);
         pColour += 4;
         pOut += 4;
@@ -112,12 +113,12 @@ static void fn_8006E460(LightGroup* pGroup) {
     vScale[2] = 1.0f;
     vScale[3] = 1.0f;
     if (pGroup != NULL) {
-        pGroup->v28[3] = 1.0f;
-        LLMath_MultiplyVec(pGroup->v28, vScale, vScale);
-        Vec3_Scale(pGroup->v18[0], vScale, vScale);
+        pGroup->vKeyLightColor[3] = 1.0f;
+        LLMath_MultiplyVec(pGroup->vKeyLightColor, vScale, vScale);
+        Vec3_Scale(pGroup->vBrightness[0], vScale, vScale);
     }
-    LLMath_MultiplyVec(lbl_802811D8->aPointColour[0], vScale, lbl_802811D8->aPointColour2[0]);
-    for (n = lbl_802811D8->nPoints; n < NUM_POINT_LIGHTS; n++) {
+    LLMath_MultiplyVec(gpLighting->aDirectionalColors[0], vScale, gpLighting->aScaledDirectionalColors[0]);
+    for (n = gpLighting->nDirectionals; n < NUM_DIRECTIONAL_LIGHTS; n++) {
         vec4flt_Zero(pOut);
         pOut += 4;
     }
@@ -133,14 +134,14 @@ void fn_8006E5A8(LightGroup* pGroup, s32 nLights) {
         *ppLight = fn_8006EFB8();
         ppLight++;
     }
-    pGroup->v28[0] = 1.0f;
-    pGroup->v28[1] = 1.0f;
-    pGroup->v28[2] = 1.0f;
-    pGroup->v28[3] = 1.0f;
-    pGroup->v18[0] = 1.0f;
-    pGroup->v18[1] = 1.0f;
-    pGroup->v18[2] = 1.0f;
-    pGroup->v18[3] = 1.0f;
+    pGroup->vKeyLightColor[0] = 1.0f;
+    pGroup->vKeyLightColor[1] = 1.0f;
+    pGroup->vKeyLightColor[2] = 1.0f;
+    pGroup->vKeyLightColor[3] = 1.0f;
+    pGroup->vBrightness[0] = 1.0f;
+    pGroup->vBrightness[1] = 1.0f;
+    pGroup->vBrightness[2] = 1.0f;
+    pGroup->vBrightness[3] = 1.0f;
 }
 
 // Gives the group's lights back to the pool.
@@ -188,7 +189,7 @@ void fn_8006E7A4(LightGroup* pGroup) {
     s32 i;
     u8 bAmbient = 0;
 
-    lbl_802811D8->nPoints = 0;
+    gpLighting->nDirectionals = 0;
     if (pGroup != NULL) {
         n = pGroup->nLights;
         ppLight = pGroup->apLight;
@@ -199,41 +200,41 @@ void fn_8006E7A4(LightGroup* pGroup) {
                 break;
             case 1:
                 bAmbient = 1;
-                lbl_802811D8->vAmbient[0] =
-                    255.0f * (pLight->u.dir.fC * (pLight->u.dir.vColor[0] * pLight->u.dir.f10));
-                lbl_802811D8->vAmbient[1] =
-                    255.0f * (pLight->u.dir.fC * (pLight->u.dir.vColor[1] * pLight->u.dir.f10));
-                lbl_802811D8->vAmbient[2] =
-                    255.0f * (pLight->u.dir.fC * (pLight->u.dir.vColor[2] * pLight->u.dir.f10));
+                gpLighting->vAmbient[0] =
+                    255.0f * (pLight->u.ambient.fScale * (pLight->u.ambient.vColor[0] * pLight->u.ambient.fIntensity));
+                gpLighting->vAmbient[1] =
+                    255.0f * (pLight->u.ambient.fScale * (pLight->u.ambient.vColor[1] * pLight->u.ambient.fIntensity));
+                gpLighting->vAmbient[2] =
+                    255.0f * (pLight->u.ambient.fScale * (pLight->u.ambient.vColor[2] * pLight->u.ambient.fIntensity));
                 break;
             case 2:
-                lbl_802811D8->aPointColour[lbl_802811D8->nPoints][0] =
-                    255.0f * (pLight->u.point.vColor[0] * pLight->u.point.fC);
-                lbl_802811D8->aPointColour[lbl_802811D8->nPoints][1] =
-                    255.0f * (pLight->u.point.vColor[1] * pLight->u.point.fC);
-                lbl_802811D8->aPointColour[lbl_802811D8->nPoints][2] =
-                    255.0f * (pLight->u.point.vColor[2] * pLight->u.point.fC);
-                lbl_802811D8->afPointX[lbl_802811D8->nPoints] = pLight->u.point.vPos[0];
-                lbl_802811D8->afPointY[lbl_802811D8->nPoints] = pLight->u.point.vPos[1];
-                lbl_802811D8->afPointZ[lbl_802811D8->nPoints] = pLight->u.point.vPos[2];
-                Vec3Copy(pLight->u.point.vPos, lbl_802811D8->aPointPos[lbl_802811D8->nPoints]);
-                lbl_802811D8->nPoints++;
+                gpLighting->aDirectionalColors[gpLighting->nDirectionals][0] =
+                    255.0f * (pLight->u.directional.vColor[0] * pLight->u.directional.fIntensity);
+                gpLighting->aDirectionalColors[gpLighting->nDirectionals][1] =
+                    255.0f * (pLight->u.directional.vColor[1] * pLight->u.directional.fIntensity);
+                gpLighting->aDirectionalColors[gpLighting->nDirectionals][2] =
+                    255.0f * (pLight->u.directional.vColor[2] * pLight->u.directional.fIntensity);
+                gpLighting->aUnreadDirectionX[gpLighting->nDirectionals] = pLight->u.directional.vDirection[0];
+                gpLighting->aUnreadDirectionY[gpLighting->nDirectionals] = pLight->u.directional.vDirection[1];
+                gpLighting->aUnreadDirectionZ[gpLighting->nDirectionals] = pLight->u.directional.vDirection[2];
+                Vec3Copy(pLight->u.directional.vDirection, gpLighting->aDirections[gpLighting->nDirectionals]);
+                gpLighting->nDirectionals++;
                 break;
             }
         }
     }
     if (!bAmbient) {
-        lbl_802811D8->vAmbient[0] = 63.75f;
-        lbl_802811D8->vAmbient[1] = 63.75f;
-        lbl_802811D8->vAmbient[2] = 63.75f;
+        gpLighting->vAmbient[0] = 63.75f;
+        gpLighting->vAmbient[1] = 63.75f;
+        gpLighting->vAmbient[2] = 63.75f;
     }
-    for (i = lbl_802811D8->nPoints; i < NUM_POINT_LIGHTS; i++) {
-        lbl_802811D8->afPointX[i] = 0.0f;
-        lbl_802811D8->afPointY[i] = 0.0f;
-        lbl_802811D8->afPointZ[i] = 0.0f;
-        lbl_802811D8->aPointColour[i][0] = 0.0f;
-        lbl_802811D8->aPointColour[i][1] = 0.0f;
-        lbl_802811D8->aPointColour[i][2] = 0.0f;
+    for (i = gpLighting->nDirectionals; i < NUM_DIRECTIONAL_LIGHTS; i++) {
+        gpLighting->aUnreadDirectionX[i] = 0.0f;
+        gpLighting->aUnreadDirectionY[i] = 0.0f;
+        gpLighting->aUnreadDirectionZ[i] = 0.0f;
+        gpLighting->aDirectionalColors[i][0] = 0.0f;
+        gpLighting->aDirectionalColors[i][1] = 0.0f;
+        gpLighting->aDirectionalColors[i][2] = 0.0f;
     }
     fn_8006E460(pGroup);
 }
@@ -246,20 +247,20 @@ void fn_8006EADC(TObject* pObj) {
     GXColor colour;
     f32 vPos[4];
     f32 mInv[4][4];
-    f32 aPos[3][NUM_POINT_LIGHTS];   // the lights' x, y and z
+    f32 aPos[3][NUM_DIRECTIONAL_LIGHTS];   // the lights' x, y and z
     GXLightObj light;
     f32 (*pPoint)[4];
     u32 uMask = 0;
     int i;
 
     colour.a = 0x80;
-    colour.r = lbl_802811D8->vAmbient2[0];
-    colour.g = lbl_802811D8->vAmbient2[1];
-    colour.b = lbl_802811D8->vAmbient2[2];
+    colour.r = gpLighting->vScaledAmbient[0];
+    colour.g = gpLighting->vScaledAmbient[1];
+    colour.b = gpLighting->vScaledAmbient[2];
     GXSetChanAmbColor(4, colour);
     if (pObj == NULL) {
-        pPoint = lbl_802811D8->aPointPos;
-        for (i = 0; i < lbl_802811D8->nPoints; i++) {
+        pPoint = gpLighting->aDirections;
+        for (i = 0; i < gpLighting->nDirectionals; i++) {
             uMask |= 1 << i;
             LLMath_mat44fltMultiply33(pCamera->viewMtx, *pPoint, vPos);
             aPos[0][i] = vPos[0];
@@ -269,8 +270,8 @@ void fn_8006EADC(TObject* pObj) {
         }
     } else {
         LLMath_InvertNormalized(pObj->mRotation, mInv);
-        pPoint = lbl_802811D8->aPointPos;
-        for (i = 0; i < lbl_802811D8->nPoints; i++) {
+        pPoint = gpLighting->aDirections;
+        for (i = 0; i < gpLighting->nDirectionals; i++) {
             uMask |= 1 << i;
             LLMath_mat44fltMultiply33(mInv, *pPoint, vPos);
             LLMath_mat44fltMultiply33(pCamera->viewMtx, vPos, vPos);
@@ -280,11 +281,11 @@ void fn_8006EADC(TObject* pObj) {
             pPoint++;
         }
     }
-    for (i = 0; i < lbl_802811D8->nPoints; i++) {
+    for (i = 0; i < gpLighting->nDirectionals; i++) {
         // red, green and blue all come from the red channel: the point lights are grey
-        colour.r = lbl_802811D8->aPointColour2[i][0];
-        colour.g = lbl_802811D8->aPointColour2[i][0];
-        colour.b = lbl_802811D8->aPointColour2[i][0];
+        colour.r = gpLighting->aScaledDirectionalColors[i][0];
+        colour.g = gpLighting->aScaledDirectionalColors[i][0];
+        colour.b = gpLighting->aScaledDirectionalColors[i][0];
         GXInitLightPos(&light, -999999.0f * aPos[0][i], 999999.0f * aPos[1][i],
                        -999999.0f * aPos[2][i]);
         GXInitLightColor(&light, colour);
@@ -315,106 +316,106 @@ void fn_8006EDC0(LightGroup* pGroup) {
     f32 v3[4];
     GoLight* pLight;
 
-    pGroup->v28[0] = 1.0f;
-    pGroup->v28[1] = 1.0f;
-    pGroup->v28[2] = 1.0f;
+    pGroup->vKeyLightColor[0] = 1.0f;
+    pGroup->vKeyLightColor[1] = 1.0f;
+    pGroup->vKeyLightColor[2] = 1.0f;
 
     pLight = pGroup->apLight[4];
     pLight->nType = 1;
-    pLight->u.dir.vColor[0] = 0.075f;
-    pLight->u.dir.vColor[1] = 0.075f;
-    pLight->u.dir.vColor[2] = 0.075f;
-    pLight->u.dir.f10 = 0.8f;
-    pLight->u.dir.fC = 1.0f;
+    pLight->u.ambient.vColor[0] = 0.075f;
+    pLight->u.ambient.vColor[1] = 0.075f;
+    pLight->u.ambient.vColor[2] = 0.075f;
+    pLight->u.ambient.fIntensity = 0.8f;
+    pLight->u.ambient.fScale = 1.0f;
 
     pLight = pGroup->apLight[0];
     pLight->nType = 2;
-    pLight->u.point.vColor[0] = 0.5f;
-    pLight->u.point.vColor[1] = 0.49f;
-    pLight->u.point.vColor[2] = 0.4f;
+    pLight->u.directional.vColor[0] = 0.5f;
+    pLight->u.directional.vColor[1] = 0.49f;
+    pLight->u.directional.vColor[2] = 0.4f;
     v0[0] = 0.0f;
     v0[1] = 0.0f;
     v0[2] = 1.0f;
     // the angles are degrees / 180 * PI: DEG(x) rounds 175, -17 and -5 one bit differently
     LI_vEulerAnglesRYP(m0, 175.0f / 180.0f * PI, -17.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m0, v0, pLight->u.point.vPos);
-    pLight->u.point.fC = 1.0f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_mat44fltMultiply33(m0, v0, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 1.0f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 
     pLight = pGroup->apLight[1];
     pLight->nType = 2;
-    pLight->u.point.vColor[0] = 0.5f;
-    pLight->u.point.vColor[1] = 0.5f;
-    pLight->u.point.vColor[2] = 0.5f;
+    pLight->u.directional.vColor[0] = 0.5f;
+    pLight->u.directional.vColor[1] = 0.5f;
+    pLight->u.directional.vColor[2] = 0.5f;
     v1[0] = 0.0f;
     v1[1] = 0.0f;
     v1[2] = 1.0f;
     LI_vEulerAnglesRYP(m1, 63.0f / 180.0f * PI, -5.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m1, v1, pLight->u.point.vPos);
-    pLight->u.point.fC = 0.5f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_mat44fltMultiply33(m1, v1, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 0.5f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 
     pLight = pGroup->apLight[2];
     pLight->nType = 2;
-    pLight->u.point.vColor[0] = 0.5f;
-    pLight->u.point.vColor[1] = 0.5f;
-    pLight->u.point.vColor[2] = 0.5f;
+    pLight->u.directional.vColor[0] = 0.5f;
+    pLight->u.directional.vColor[1] = 0.5f;
+    pLight->u.directional.vColor[2] = 0.5f;
     v2[0] = 0.0f;
     v2[1] = 0.0f;
     v2[2] = 1.0f;
     LI_vEulerAnglesRYP(m2, -71.0f / 180.0f * PI, -30.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m2, v2, pLight->u.point.vPos);
-    pLight->u.point.fC = 0.58f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_mat44fltMultiply33(m2, v2, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 0.58f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 
     pLight = pGroup->apLight[3];
     pLight->nType = 2;
-    pLight->u.point.vColor[0] = 0.5f;
-    pLight->u.point.vColor[1] = 0.5f;
-    pLight->u.point.vColor[2] = 0.5f;
+    pLight->u.directional.vColor[0] = 0.5f;
+    pLight->u.directional.vColor[1] = 0.5f;
+    pLight->u.directional.vColor[2] = 0.5f;
     v3[0] = 0.0f;
     v3[1] = 0.0f;
     v3[2] = 1.0f;
     LI_vEulerAnglesRYP(m3, -5.0f / 180.0f * PI, 90.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m3, v3, pLight->u.point.vPos);
-    pLight->u.point.fC = 0.4f;
-    pLight->u.point.f10 = 1.0f;
-    pLight->u.point.f14 = 1.0f;
-    pLight->u.point.f18 = 1.0f;
+    LLMath_mat44fltMultiply33(m3, v3, pLight->u.directional.vDirection);
+    pLight->u.directional.fIntensity = 0.4f;
+    pLight->u.directional.fUnread1 = 1.0f;
+    pLight->u.directional.fUnread2 = 1.0f;
+    pLight->u.directional.fUnread3 = 1.0f;
 }
 
 // Takes a light from the pool (its type 0).
 static GoLight* fn_8006EFB8(void) {
-    GoLight* pLight = lbl_802811D8->pFree;
+    GoLight* pLight = gpLighting->pFree;
 
     if (pLight == pLight->pNext) {
-        lbl_802811D8->pFree = NULL;
+        gpLighting->pFree = NULL;
     } else {
-        if (pLight == lbl_802811D8->pFree) {
-            lbl_802811D8->pFree = pLight->pNext;
+        if (pLight == gpLighting->pFree) {
+            gpLighting->pFree = pLight->pNext;
         }
         pLight->pPrev->pNext = pLight->pNext;
         pLight->pNext->pPrev = pLight->pPrev;
         pLight->pPrev = pLight;
         pLight->pNext = pLight;
     }
-    lbl_802811D8->nFree--;
-    if (lbl_802811D8->pUsed != NULL) {
-        pLight->pNext = lbl_802811D8->pUsed;
-        pLight->pPrev = lbl_802811D8->pUsed->pPrev;
-        if (lbl_802811D8->pUsed->pPrev != NULL) {
-            lbl_802811D8->pUsed->pPrev->pNext = pLight;
+    gpLighting->nFree--;
+    if (gpLighting->pUsed != NULL) {
+        pLight->pNext = gpLighting->pUsed;
+        pLight->pPrev = gpLighting->pUsed->pPrev;
+        if (gpLighting->pUsed->pPrev != NULL) {
+            gpLighting->pUsed->pPrev->pNext = pLight;
         }
-        lbl_802811D8->pUsed->pPrev = pLight;
+        gpLighting->pUsed->pPrev = pLight;
     }
-    lbl_802811D8->pUsed = pLight;
-    lbl_802811D8->nUsed++;
+    gpLighting->pUsed = pLight;
+    gpLighting->nUsed++;
     pLight->nType = 0;
     return pLight;
 }
@@ -422,27 +423,27 @@ static GoLight* fn_8006EFB8(void) {
 // Gives a light back to the pool.
 static void fn_8006F080(GoLight* pLight) {
     if (pLight == pLight->pNext) {
-        lbl_802811D8->pUsed = NULL;
+        gpLighting->pUsed = NULL;
     } else {
-        if (pLight == lbl_802811D8->pUsed) {
-            lbl_802811D8->pUsed = pLight->pNext;
+        if (pLight == gpLighting->pUsed) {
+            gpLighting->pUsed = pLight->pNext;
         }
         pLight->pPrev->pNext = pLight->pNext;
         pLight->pNext->pPrev = pLight->pPrev;
         pLight->pPrev = pLight;
         pLight->pNext = pLight;
     }
-    lbl_802811D8->nUsed--;
-    if (lbl_802811D8->pFree != NULL) {
-        pLight->pNext = lbl_802811D8->pFree;
-        pLight->pPrev = lbl_802811D8->pFree->pPrev;
-        if (lbl_802811D8->pFree->pPrev != NULL) {
-            lbl_802811D8->pFree->pPrev->pNext = pLight;
+    gpLighting->nUsed--;
+    if (gpLighting->pFree != NULL) {
+        pLight->pNext = gpLighting->pFree;
+        pLight->pPrev = gpLighting->pFree->pPrev;
+        if (gpLighting->pFree->pPrev != NULL) {
+            gpLighting->pFree->pPrev->pNext = pLight;
         }
-        lbl_802811D8->pFree->pPrev = pLight;
+        gpLighting->pFree->pPrev = pLight;
     }
-    lbl_802811D8->pFree = pLight;
-    lbl_802811D8->nFree++;
+    gpLighting->pFree = pLight;
+    gpLighting->nFree++;
 }
 
 void fn_8006F144(LF_SLightFogEnvironment* pSet) {

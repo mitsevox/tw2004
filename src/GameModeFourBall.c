@@ -154,13 +154,13 @@ static int GameModeFourBall_TeamMatchWins(int nTeam) {
 }
 
 // The next shot (pfnSetupNextGolfer): the golfer the mode's honors pick (pfnGetHonors(5), nobody
-// left out) becomes the player whose turn it is (lbl_80282278) and gets ready (GS_PRE_SHOT); the
+// left out) becomes the player whose turn it is (gCurrentPlayer) and gets ready (GS_PRE_SHOT); the
 // others wait (GS_WAIT). GameModeBestBall_SetupNextGolfer without its split-screen path.
 static void GameModeFourBall_SetupNextGolfer(void) {
     int i;
-    lbl_80282278 = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i == lbl_80282278) {
+        if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
         } else {
             GOLFERSTATE_Set(GS_WAIT, i);
@@ -324,14 +324,14 @@ static u8 GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck) {
             P(i)->nPutts[h] = 0;                    \
             P(i)->nModePoints[h] = 0;               \
             P(i)->nSkinsWon[h] = 0;                      \
-            P(i)->n290[h] = 0;                      \
+            P(i)->timetaken[h] = 0;                      \
             P(i)->bGreenInReg[h] = 0;                      \
             P(i)->bFairwayHit[h] = 0;                      \
         }                                           \
-        P(i)->n2D8 = 0;                             \
+        P(i)->playoffrelscore = 0;                             \
         P(i)->nLongestDrive = 0;                             \
         P(i)->nLongestPutt = 0;                             \
-        P(i)->n308 = 0;                             \
+        P(i)->roundEventFlag = 0;                             \
     }
 
 // The match is over (pfnGameFinished). In the playoff: once the teams have won different numbers of
@@ -439,7 +439,7 @@ static void GameModeFourBall_EndHole(void) {
 // winners are all human, the team winnings (GM_Earnings_GetStrokeWinningsTeam: nonzero only against
 // an all-CPU team and without mulligans) go to each of them with an active profile: the prize
 // message (0x6B, with the average base prize) queued, the money paid (GM_Earnings_AwardMoney) and
-// added to money.n14. Unlike GameModeMatch_EndGame no EA SPORTS Bio win is counted.
+// added to money.matchPlayMoneyThisCourse. Unlike GameModeMatch_EndGame no EA SPORTS Bio win is counted.
 static void GameModeFourBall_EndGame(void) {
     int nPrize;
     Player* p;
@@ -477,7 +477,7 @@ static void GameModeFourBall_EndGame(void) {
                 if (gpSaveData[p->nIndex].bActive && nMoney) {
                     GUI_QueueMessage(0, 0x6B, nPrize, p->nIndex);
                     GM_Earnings_AwardMoney(i, nMoney, 0);
-                    p->money.n14 += nMoney;
+                    p->money.matchPlayMoneyThisCourse += nMoney;
                 }
             }
         }

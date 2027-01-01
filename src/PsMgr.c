@@ -11,12 +11,12 @@
 static void fn_800A27FC(f32 fLight1, f32 fLight2);
 static void fn_800A29B4(TStreamData* pObject);
 
-void* lbl_801F16F4[PS_NUM_KINDS];
-char lbl_801F1640[20][9];
+void* gPsMgrEffects[PS_NUM_KINDS];
+char gPsMgrTextureNames[20][9];
 
-PsMgrState* lbl_802813F8 = &lbl_80282010;
+PsMgrState* gpPsMgrState = &gPsMgrState;
 
-PsMgrState lbl_80282010;
+PsMgrState gPsMgrState;
 
 // Scales the colour of the hole's directional lights by fDir and of its point lights by fPoint,
 // then hands the lights to the light sets again.
@@ -45,9 +45,9 @@ static void fn_800A27FC(f32 fDir, f32 fPoint) {
 
 void fn_800A2934(void) {
     int i;
-    lbl_802813F8->n4 = 0;
+    gpPsMgrState->nFrameToggle = 0;
     for (i = 0; i < PS_NUM_KINDS; i++) {
-        lbl_801F16F4[i] = NULL;
+        gPsMgrEffects[i] = NULL;
     }
 }
 
@@ -65,7 +65,7 @@ void PsMgr_UnregisterStreamClients(void) {
 }
 
 // The 'sfxd' stream handler: each word (sscanf %s) after an '=' before the first '}' of its text
-// goes into lbl_801F1640 in turn.
+// goes into gPsMgrTextureNames in turn.
 static void fn_800A29B4(TStreamData* pObject) {
     char* pEnd;
     char* p;
@@ -81,7 +81,7 @@ static void fn_800A29B4(TStreamData* pObject) {
         sscanf(p, "%s", szName);
         p += strlen(szName);
         p = strchr(p, '=');
-        strcpy(lbl_801F1640[i], szName);
+        strcpy(gPsMgrTextureNames[i], szName);
         i++;
     }
     Circular_MemFreeFunc(pObject);
@@ -102,13 +102,13 @@ s32 fn_800A2A80(s32 nKind, f32* pArg, s32 n3) {
         }
         break;
     case 0:
-        lbl_801F16F4[0] = Circular_MemAllocFunc(0x28, MEMTYPE_LOW, 32, "PsMgr.c", 530);    // the rain object
+        gPsMgrEffects[0] = Circular_MemAllocFunc(0x28, MEMTYPE_LOW, 32, "PsMgr.c", 530);    // the rain object
         if (pArg != NULL) {
             fStrength = *pArg;
         } else {
             fStrength = 0.9f;
         }
-        SD_vShaderObject_Rain_Dynamic_Init(lbl_801F16F4[0], &fStrength);
+        SD_vShaderObject_Rain_Dynamic_Init(gPsMgrEffects[0], &fStrength);
         fn_800A27FC(1.0f + 0.55f * fStrength, 0.45f + 0.55f * fStrength);
         break;
     }
@@ -120,29 +120,29 @@ void fn_800A2B34(s32 nKind) {
     case 1:
         return;
     case 0:
-        if (lbl_801F16F4[nKind] != NULL) {
-            fn_800B4F24(lbl_801F16F4[nKind]);
-            Circular_MemFreeFunc(lbl_801F16F4[nKind]);
-            lbl_801F16F4[nKind] = NULL;
+        if (gPsMgrEffects[nKind] != NULL) {
+            fn_800B4F24(gPsMgrEffects[nKind]);
+            Circular_MemFreeFunc(gPsMgrEffects[nKind]);
+            gPsMgrEffects[nKind] = NULL;
         }
         break;
     }
 }
 
 void fn_800A2BA8(void) {
-    lbl_802813F8->n4 = 1 - lbl_802813F8->n4;
+    gpPsMgrState->nFrameToggle = 1 - gpPsMgrState->nFrameToggle;
 }
 
 void fn_800A2BBC(int nView) {
     f32 fFrameTime;
-    if (lbl_801F16F4[0] != NULL) {
+    if (gPsMgrEffects[0] != NULL) {
         fFrameTime = gSession.fFrameTime;
-        fn_800B52D4(lbl_801F16F4[0], &fFrameTime, 0);
+        fn_800B52D4(gPsMgrEffects[0], &fFrameTime, 0);
     }
 }
 
 void fn_800A2C08(int nView) {
-    if (lbl_801F16F4[0] != NULL) {
-        fn_800B4FA4(lbl_801F16F4[0]);
+    if (gPsMgrEffects[0] != NULL) {
+        fn_800B4FA4(gPsMgrEffects[0]);
     }
 }

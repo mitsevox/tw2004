@@ -450,7 +450,7 @@ void PGASponsor_GetName(MsgArg* pArgs, MsgArg* pResult) {
 
 // Trophy room, kind 0 of GM_vTrophyRoomGetStatus's award messages: tournament pArgs[2] of profile slot
 // pArgs[1]: its name into the text pArgs[4], its icon (GameModeDriverPGATour_GetTextureID) into
-// *pArgs[5] and, when the profile has won it (aC8[].award), the day won (month/day/year) into the
+// *pArgs[5] and, when the profile has won it (aTourWins[].award), the day won (month/day/year) into the
 // text pArgs[3], else an empty text. Gives whether it was won.
 void TrophyRoom_GetTourWinStatus(MsgArg* pArgs, MsgArg* pResult) {
     int nPlayer = pArgs[1].i;
@@ -462,9 +462,9 @@ void TrophyRoom_GetTourWinStatus(MsgArg* pArgs, MsgArg* pResult) {
 
     strcpy(szName, GameModeDriverPGATour_GetName(nEvent));
     *pOut = GameModeDriverPGATour_GetTextureID(nEvent);
-    bWon = gpSaveData[nPlayer].aC8[nEvent].award.bWon;
+    bWon = gpSaveData[nPlayer].aTourWins[nEvent].award.bWon;
     if (bWon) {
-        CalDate_ToString(gpSaveData[nPlayer].aC8[nEvent].award.nDate, szDate);
+        CalDate_ToString(gpSaveData[nPlayer].aTourWins[nEvent].award.nDate, szDate);
     } else {
         szDate[0] = '\0';
     }
@@ -495,7 +495,7 @@ void TrophyRoom_GetPlayerOfMonthStatus(MsgArg* pArgs, MsgArg* pResult) {
 
 // FE message 701: a tournament pArgs[0] the current profile won: the day won into the text
 // pArgs[1], the profile's name into pArgs[2], the tournament's purse
-// (GameModeDriverPGATour_GetPurseString) into pArgs[3], the prize won (TourWin.n6 thousands of
+// (GameModeDriverPGATour_GetPurseString) into pArgs[3], the prize won (TourWin.nPrizeThousands thousands of
 // dollars, as money text) into pArgs[4] and the profile's score there into *pArgs[5].
 void PGATourWins_GetDetails(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEvent = pArgs[0].i;
@@ -504,11 +504,11 @@ void PGATourWins_GetDetails(MsgArg* pArgs, MsgArg* pResult) {
     char* szMoney = ((MsgString*)pArgs[4].p)->pStr;
     s32* pScore = (s32*)pArgs[5].p;
 
-    CalDate_ToString(FE_GetCurrentProfile()->aC8[nEvent].award.nDate, ((MsgString*)pArgs[1].p)->pStr);
+    CalDate_ToString(FE_GetCurrentProfile()->aTourWins[nEvent].award.nDate, ((MsgString*)pArgs[1].p)->pStr);
     strcpy(szName, FE_GetCurrentProfile()->szName);
     GameModeDriverPGATour_GetPurseString(nEvent, szEarnings);
-    UI_GetMoneyString(FE_GetCurrentProfile()->aC8[nEvent].n6 * 1000, szMoney);
-    *pScore = FE_GetCurrentProfile()->aC8[nEvent].nScore;
+    UI_GetMoneyString(FE_GetCurrentProfile()->aTourWins[nEvent].nPrizeThousands * 1000, szMoney);
+    *pScore = FE_GetCurrentProfile()->aTourWins[nEvent].nScore;
 }
 
 // FE message 718: after a tour round, profile 0's tournament is moved on

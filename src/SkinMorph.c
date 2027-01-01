@@ -15,7 +15,7 @@ SkinMorphWork gSkinMorphWork;                        // the one morph work area
 SkinMorphWork* gpSkinMorphWork = &gSkinMorphWork;   // what SkinMorph_GetWork hands out
 
 // Unpacks nVerts vertices into the work area in 16.16 fixed point: positions (four s16 each: x, y,
-// z and the vertex's matrix bit, SkinMeshBit.nBit) and normals (four s8 each).
+// z and the vertex's matrix bit, SkinVertPos.nMatrix) and normals (four s8 each).
 static void SkinMorph_UnpackVerts(SkinMorphWork* pWork, s16* pPos, s8* pNrm, u32 nVerts) {
     SkinMorphVert* pVert = pWork->aVerts;
     u32 i;
@@ -93,20 +93,20 @@ static void SkinMorph_SwapTargets(SkinMorphWork* pWork) {
     pWork->pNextTarget = p;
 }
 
-// Makes a target mesh's data (its pBits) the work area's next target; gives how many vertices it
+// Makes a target mesh's data (its pData) the work area's next target; gives how many vertices it
 // moves (its n8).
-static s32 SkinMorph_SetNextTarget(SkinMorphWork* pWork, SkinMesh* pMesh) {
-    s32 nVerts = pMesh->n8;
+static s32 SkinMorph_SetNextTarget(SkinMorphWork* pWork, SkinChannel* pMesh) {
+    s32 nVerts = pMesh->nItems;
 
-    pWork->pNextTarget = pMesh->pBits;
+    pWork->pNextTarget = pMesh->pData;
     return nVerts;
 }
 
-// Unpacks a morphed mesh into the work area (SkinMorph_UnpackVerts): its n8 vertices (SkinMeshBit,
+// Unpacks a morphed mesh into the work area (SkinMorph_UnpackVerts): its n8 vertices (SkinVertPos,
 // 8 bytes each) and the normals stored after them.
-static void SkinMorph_LoadMesh(SkinMorphWork* pWork, SkinMesh* pMesh) {
-    s32 nVerts = pMesh->n8;
-    SkinMeshBit* aVerts = pMesh->pBits;
+static void SkinMorph_LoadMesh(SkinMorphWork* pWork, SkinChannel* pMesh) {
+    s32 nVerts = pMesh->nItems;
+    SkinVertPos* aVerts = pMesh->pData;
 
     pWork->nVerts = nVerts;
     SkinMorph_UnpackVerts(pWork, (s16*)aVerts, (s8*)(aVerts + nVerts), nVerts);
@@ -155,15 +155,15 @@ static void SkinMorph_SetWorkMemBlock(SkinMorphWork* pWork, HwsMemBlock* pBlock)
     pWork->pBlock = pBlock;
 }
 
-// Picks the target meshes to add to morphed mesh nSet of entry pEntry (SkinDesc.p44): of each of
-// the entry's morph targets (weights from its n18 on, at most as many as the work area has) with a
+// Picks the target meshes to add to morphed mesh nSet of entry pEntry (SkinDesc.pGeoms): of each of
+// the entry's morph targets (weights from its nFirstMorph on, at most as many as the work area has) with a
 // weight other than 0, its mesh nSet, if it has one. Fills apTargets and afTargets; gives how many.
-static s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinDesc44* pEntry, int nSet) {
+static s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinGeom* pEntry, int nSet) {
     s32 i;
     s32 nPicked = 0;
     s32 nFirst;
-    SkinDesc44* pTarget;
-    SkinMesh* aMeshes;
+    SkinGeom* pTarget;
+    SkinChannel* aMeshes;
     s32* aIndexes;
     s32 nCount;
     SkinDesc* pDesc;
@@ -171,21 +171,21 @@ static s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinDesc44* pEntry, int n
     f32 fWeight;
     s32 nLeft;
 
-    nFirst = pEntry->n18;
+    nFirst = pEntry->nFirstMorph;
     pDesc = pWork->pDesc;
-    aMeshes = pDesc->pMeshes;
-    aIndexes = pDesc->p3C;
-    pTarget = &pDesc->p44[pEntry->n10];
+    aMeshes = pDesc->pChannels;
+    aIndexes = pDesc->pChannelIndexes;
+    pTarget = &pDesc->pGeoms[pEntry->nFirstMorphGeom];
     nLeft = pWork->nMorphs - nFirst;
-    nCount = pEntry->n14;
+    nCount = pEntry->nMorphs;
     if (nCount > nLeft) {
         nCount = nLeft;
     }
     for (i = 0; i < nCount; i++, pTarget++) {
-        if (nSet < pTarget->n8) {
+        if (nSet < pTarget->nDraws) {
             fWeight = pWork->afWeights[nFirst + i];
             if (fWeight != 0.0f) {
-                nMesh = aIndexes[pTarget->n0 + nSet];
+                nMesh = aIndexes[pTarget->nFirstChannelIndex + nSet];
                 if (nMesh >= 0) {
                     pWork->apTargets[nPicked] = &aMeshes[nMesh];
                     pWork->afTargets[nPicked] = fWeight;
@@ -197,7 +197,7 @@ static s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinDesc44* pEntry, int n
     return nPicked;
 }
 
-// Blends the morph targets of entry nEntry (SkinDesc.p44; one with morph targets, u24 & 2) into
+// Blends the morph targets of entry nEntry (SkinDesc.pGeoms; one with morph targets, uFlags & 2) into
 // its morphed meshes. Each of its meshes with flags 0x100000 and 0x10 gets its override memory
 // (the work area's table and block; kept from before) filled with its own vertices plus every
 // picked target (SkinMorph_PickTargets) times its weight, or a plain copy of them when no target
@@ -207,8 +207,8 @@ static void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
     SkinIterArgs args;
     u8 aBuf[0x20];      // the iterator's buffer
     SkinIter* pIter;
-    SkinDesc44* pEntry;
-    SkinMesh* pMesh;
+    SkinGeom* pEntry;
+    SkinChannel* pMesh;
     s32 nSet;
     s32 nPicked;
     u8* pDst;
@@ -216,11 +216,11 @@ static void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
     s32 nVerts;
     s32 nNext;
 
-    if (pDesc == NULL || nEntry < 0 || nEntry >= pDesc->n40) {
+    if (pDesc == NULL || nEntry < 0 || nEntry >= pDesc->nGeoms) {
         return;
     }
-    pEntry = &pDesc->p44[nEntry];
-    if (!(pEntry->u24 & 2)) {
+    pEntry = &pDesc->pGeoms[nEntry];
+    if (!(pEntry->uFlags & 2)) {
         return;
     }
     args.pDesc = pDesc;
@@ -235,7 +235,7 @@ static void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
             pDst = fn_80112A80(pWork->pBlock, pWork->pTable, SkinIter_GetIndex(pIter), 1);
             if (pDst != NULL) {
                 if (nPicked == 0) {
-                    memcpy(pDst, pMesh->pBits, pMesh->nSize);
+                    memcpy(pDst, pMesh->pData, pMesh->nSize);
                 } else {
                     SkinMorph_LoadMesh(pWork, pMesh);
                     nVerts = SkinMorph_SetNextTarget(pWork, pWork->apTargets[0]);
@@ -259,54 +259,55 @@ static void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
 static void SkinMorph_EndWork(SkinMorphWork* pWork) {
 }
 
-// How many morph target weights a skin description uses: the highest n18 + n14 (its first target's
-// number plus its count) of its SkinDesc.p44 entries that have morph targets and meshes; 0: none.
+// How many morph target weights a skin description uses: the highest nFirstMorph + nMorphs (its first
+// target's
+// number plus its count) of its SkinDesc.pGeoms entries that have morph targets and meshes; 0: none.
 s32 SkinMorph_GetNumTargets(SkinDesc* pDesc) {
-    SkinDesc44* pEntry;
+    SkinGeom* pEntry;
     s32 nMax;
     s32 i;
 
     nMax = 0;
-    for (i = 0; i < pDesc->n40; i++) {
-        pEntry = &pDesc->p44[i];
-        if ((pEntry->u24 & 2) && pEntry->n8 > 0 && pEntry->n18 + pEntry->n14 > nMax) {
-            nMax = pEntry->n18 + pEntry->n14;
+    for (i = 0; i < pDesc->nGeoms; i++) {
+        pEntry = &pDesc->pGeoms[i];
+        if ((pEntry->uFlags & 2) && pEntry->nDraws > 0 && pEntry->nFirstMorph + pEntry->nMorphs > nMax) {
+            nMax = pEntry->nFirstMorph + pEntry->nMorphs;
         }
     }
     return nMax;
 }
 
-// Whether entry nEntry (SkinDesc.p44) needs blending for view nView: it has morph targets, and one
+// Whether entry nEntry (SkinDesc.pGeoms) needs blending for view nView: it has morph targets, and one
 // that changed since that view last blended moves at least one vertex.
 static u8 SkinMorph_EntryNeedsBlend(Skin* pSkin, int nView, int nEntry) {
     SkinDesc* pDesc;
-    SkinDesc44* pEntry;
+    SkinGeom* pEntry;
     SkinMorphState* pMorphState;
     s32 i;
     s32 nFirst;
     s32 nCount;
-    SkinDesc44* pTarget;
+    SkinGeom* pTarget;
     s32 j;
     s32 nMesh;
 
     pMorphState = pSkin->pMorph;
     pDesc = pSkin->pModel->pDesc;
-    pEntry = &pDesc->p44[nEntry];
-    if (!(pEntry->u24 & 2)) {
+    pEntry = &pDesc->pGeoms[nEntry];
+    if (!(pEntry->uFlags & 2)) {
         return 0;
     }
-    nFirst = pEntry->n18;
-    nCount = pEntry->n14;
+    nFirst = pEntry->nFirstMorph;
+    nCount = pEntry->nMorphs;
     for (i = 0; i < nCount; i++) {
         if (BitArray_TestBit(pMorphState->aChanged[nView], nFirst + i)) {
-            pTarget = &pDesc->p44[pEntry->n10 + i];
-            for (j = 0; j < pTarget->n8; j++) {
-                nMesh = pDesc->p3C[pTarget->n0 + j];
-                if (nMesh >= 0 && pDesc->pMeshes[nMesh].n8 > 0) {
+            pTarget = &pDesc->pGeoms[pEntry->nFirstMorphGeom + i];
+            for (j = 0; j < pTarget->nDraws; j++) {
+                nMesh = pDesc->pChannelIndexes[pTarget->nFirstChannelIndex + j];
+                if (nMesh >= 0 && pDesc->pChannels[nMesh].nItems > 0) {
                     break;
                 }
             }
-            if (j != pTarget->n8) {
+            if (j != pTarget->nDraws) {
                 return 1;
             }
         }
@@ -373,7 +374,7 @@ void SkinMorph_Update(Skin* pSkin, int nView) {
     SkinMorph_SetWorkWeights(pWork, pSkin->pMorph->afWeights, pSkin->pMorph->nMorphs);
     SkinMorph_SetWorkOverrideTable(pWork, pSkin->apOverride[nView]);
     SkinMorph_SetWorkMemBlock(pWork, pSkin->apMemBlock[nView]);
-    nEntries = pSkin->pModel->pDesc->n40;
+    nEntries = pSkin->pModel->pDesc->nGeoms;
     for (i = 0; i < nEntries; i++) {
         if (SkinMorph_EntryNeedsBlend(pSkin, nView, i)) {
             SkinMorph_BlendEntry(pWork, i);
@@ -409,7 +410,7 @@ void SkinMorph_CreateBlended(Skin* pSkin, HwsMemBlock** ppBlock, HwsOverrideTabl
     SkinMorph_SetWorkWeights(pWork, pSkin->pMorph->afWeights, pSkin->pMorph->nMorphs);
     SkinMorph_SetWorkOverrideTable(pWork, pTable);
     SkinMorph_SetWorkMemBlock(pWork, pBlock);
-    nEntries = pDesc->n40;
+    nEntries = pDesc->nGeoms;
     for (i = 0; i < nEntries; i++) {
         SkinMorph_BlendEntry(pWork, i);
     }
@@ -443,7 +444,7 @@ void SkinMorph_Destroy(Skin* pSkin) {
 // memory block for their blended copies. 0 without a skin or description.
 s32 SkinMorph_GetBlendSize(Skin* pSkin) {
     SkinDesc* pDesc;
-    SkinMesh* pMesh;
+    SkinChannel* pMesh;
     s32 nSize;
     s32 i;
 
@@ -451,8 +452,8 @@ s32 SkinMorph_GetBlendSize(Skin* pSkin) {
         return 0;
     }
     nSize = 0;
-    for (i = 0; i < pDesc->nOverrideMeshes; i++) {
-        pMesh = &pDesc->pMeshes[i];
+    for (i = 0; i < pDesc->nOverrideChannels; i++) {
+        pMesh = &pDesc->pChannels[i];
         if ((pMesh->uFlags & 0x100010) == 0x100010) {
             nSize += pMesh->nSize;
         }

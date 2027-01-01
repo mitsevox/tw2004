@@ -81,7 +81,7 @@ s32 gLessonDownswingHint;           // the value message 15 shows with the downs
 s32 gLessonHintSwapTimer;           // frames until the two swing hints swap (59)
 s32 gLessonHighlightTimer;          // frames until the next HUD item is highlighted (389, then 83)
 s32 gLessonHighlight;               // lessons 6 and 7: which of HUD items 4..7 is lit (4 = none yet)
-u8  gLessonSavedCommentLevel;       // options a0[4] (the commentary level), saved
+u8  gLessonSavedCommentLevel;       // options aSoundLevels[4] (the commentary level), saved
 u8  gLessonSavedPuttGrid;           // options b84 (the putting grid), saved
 u8  gLessonSavedBoost;              // the boost option, saved
 u8  gLessonSavedSpin;               // the spin option, saved
@@ -125,8 +125,9 @@ static void Lessons_HighlightHudItem(int nItem, int bOn);
 
 // Mode 11 starts (pfnInit): its callbacks; the yardage, the stroke limit, gimmes, the flyovers
 // (bDoFlyBy, bDoMidholeFlyBy), caddie tips, the re-plan button, the flight speed buttons and
-// in-flight replays off, with b275, b27B..b27D, bAllowGameBreakers and b28A; the pre-shot
-// animations always (GM_ANIMS_ON), nMaxGolfers, nMinGolfers and b276 (re-plan as the swing
+// in-flight replays off, with bDisplayScorecard, bRecordShotStats..bRecordGameStats, bAllowGameBreakers and
+// bAllowSpecialSwings; the pre-shot
+// animations always (GM_ANIMS_ON), nMaxGolfers, nMinGolfers and bAIPreshotSetup (re-plan as the swing
 // begins) set to 1; the ball's random rolls off (Physics_SetNoRandomRolls: lies and bounces
 // come out as in a simulation). The options the lessons change are saved and set: commentary level
 // 4, the putting grid off, power boost and spin on. RANDOM_GAME is seeded with 69, so the
@@ -144,29 +145,29 @@ void Lessons_Init(void) {
     gpGame->pfnEndGame = Lessons_EndGame;
     gpGame->bShowYardage = 0;
     gpGame->bStrokeLimit = 0;
-    gpGame->b275 = 0;
+    gpGame->bDisplayScorecard = 0;
     gpGame->bGimmesAllowed = 0;
-    gpGame->b27B = 0;
-    gpGame->b27C = 0;
-    gpGame->b27D = 0;
+    gpGame->bRecordShotStats = 0;
+    gpGame->bRecordHoleStats = 0;
+    gpGame->bRecordGameStats = 0;
     gpGame->bDoFlyBy = 0;
     gpGame->bDoMidholeFlyBy = 0;
     gpGame->bAllowCaddieTips = 0;
-    gpGame->b284 = 0;
+    gpGame->bAllowShotReset = 0;
     gpGame->bAllowGameBreakers = 0;
     gpGame->bAllowSpeedSlowButtons = 0;
-    gpGame->b287 = 0;
-    gpGame->b28A = 0;
+    gpGame->bAllowReplays = 0;
+    gpGame->bAllowSpecialSwings = 0;
     gpGame->nPreShotAnimationsMode = GM_ANIMS_ON;
     gpGame->nMaxGolfers = 1;
     gpGame->nMinGolfers = 1;
-    gpGame->b276 = 1;
+    gpGame->bAIPreshotSetup = 1;
     Physics_SetNoRandomRolls(1);
-    gLessonSavedCommentLevel = gSession.options.a0[4];
+    gLessonSavedCommentLevel = gSession.options.aSoundLevels[4];
     gLessonSavedPuttGrid = gSession.options.bPuttingGrid;
     gLessonSavedBoost = gSession.options.bBoostEnabled;
     gLessonSavedSpin = gSession.options.bSpinEnabled;
-    gSession.options.a0[4] = 4;
+    gSession.options.aSoundLevels[4] = 4;
     gSession.options.bPuttingGrid = 0;
     gSession.options.bBoostEnabled = 1;
     gSession.options.bSpinEnabled = 1;
@@ -226,7 +227,7 @@ static void Lessons_Shutdown(void) {
     Physics_SetNoRandomRolls(0);
     // fake match: &gSession re-taken inside the first store after the call, as the original
     // recomputes it
-    (pSession = &gSession)->options.a0[4] = gLessonSavedCommentLevel;
+    (pSession = &gSession)->options.aSoundLevels[4] = gLessonSavedCommentLevel;
     (pSession)->options.bPuttingGrid = gLessonSavedPuttGrid;
     (pSession)->options.bBoostEnabled = gLessonSavedBoost;
     (pSession)->options.bSpinEnabled = gLessonSavedSpin;

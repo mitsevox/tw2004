@@ -26,8 +26,8 @@ extern void TibExt_AssertHandler(const char* pFile, int uLine, const char* pExpr
 // with one card block holding the banner, icon and comment, followed by the data.
 typedef struct {
     void* pHeader;           // 0x00  the header block's image; 32-byte aligned (fn_80173024)
-    u32   uSize04;           // 0x04  \ the header block's two parts; together exactly one
-    u32   uSize08;           // 0x08  / 8 KiB card block (fn_80173024)
+    u32   uFirstPartSize;    // 0x04  \ the header block's two parts; together exactly one
+    u32   uSecondPartSize;   // 0x08  / 8 KiB card block (fn_80173024)
     u32   uDataSize;         // 0x0C  the save data after the header block
 } SFIODescriptor;
 
@@ -49,38 +49,38 @@ typedef struct {
     int   eLastError;        // 0x08
     SFIOSession Session;     // 0x0C
     int   uSearchDirection;  // 0x50  passed to SFIONextDeviceFromMask
-    int   uExpected54;       // 0x54  compared with the close result
+    int   uExpectedResult;   // 0x54  compared with the close result
 } SFIOData;
 
 // The 17 platform functions the host passes to SFIOInit (TibExt.c's on GameCube). Each one starts
-// an operation and returns nothing; pfnUpdate then gives the operation's error and result.
+// an operation and returns nothing; ProcessCallback then gives the operation's error and result.
 typedef struct {
-    void (*pfnProbe)(char* pSearchName, int eDevice);                   // 0x04 in SFIODevice
-    void (*pfn08)(int eDevice);                                         // 0x08  result: free space
-    void (*pfn0C)(int eDevice);                                         // 0x0C  result: free entries
-    void (*pfnStartProbe)(int eDevice);                                 // 0x10
-    void (*pfnSelectDevice)(int eDevice);                               // 0x14
-    void (*pfnMount)(const char* pDirName, char* pFileName, int eDevice, u32 uFlags); // 0x18
-    void (*pfnOp19)(int uHandle);                                       // 0x1C
-    void (*pfn20)(char* pFileName, u32 uSize, int eDevice);             // 0x20
-    void (*pfn24)(char* pDirName, char* pFileName, int eDevice);        // 0x24
-    void (*pfn28)(char* pDirName, int eDevice);                         // 0x28
-    void (*pfnRead)(int uHandle, void* pBuffer, u32 uSize);             // 0x2C
-    void (*pfnWrite)(int uHandle, void* pBuffer, u32 uSize);            // 0x30
-    void (*pfnSeek)(int uHandle, u32 uOffset, u32 uWhence);             // 0x34
-    void (*pfnOp18)(int uHandle);                                       // 0x38
-    void (*pfn3C)(int uHandle, u32 uValue);                             // 0x3C
-    int  (*pfnUpdate)(int* pProcess, int* pResult);                     // 0x40
-    void (*pfn44)(char* pFileName);                                     // 0x44
+    void (*FindCallback)(char* pSearchName, int eDevice);               // 0x04 in SFIODevice
+    void (*FreeSpaceCallback)(int eDevice);                             // 0x08  result: free space
+    void (*FreeEntryCallback)(int eDevice);                             // 0x0C  result: free entries
+    void (*MountCallback)(int eDevice);                                 // 0x10
+    void (*UnMountCallback)(int eDevice);                               // 0x14
+    void (*OpenCallback)(const char* pDirName, char* pFileName, int eDevice, u32 uFlags); // 0x18
+    void (*CloseCallback)(int uHandle);                                 // 0x1C
+    void (*CreateCallback)(char* pFileName, u32 uSize, int eDevice);    // 0x20
+    void (*DeleteCallback)(char* pDirName, char* pFileName, int eDevice); // 0x24
+    void (*DestroyCallback)(char* pDirName, int eDevice);               // 0x28
+    void (*ReadCallback)(int uHandle, void* pBuffer, u32 uSize);        // 0x2C
+    void (*WriteCallback)(int uHandle, void* pBuffer, u32 uSize);       // 0x30
+    void (*SeekCallback)(int uHandle, u32 uOffset, u32 uWhence);        // 0x34
+    void (*FlushCallback)(int uHandle);                                 // 0x38
+    void (*SetAttrCallback)(int uHandle, u32 uValue);                   // 0x3C
+    int  (*ProcessCallback)(int* pProcess, int* pResult);               // 0x40
+    void (*GetFileCallback)(char* pFileName);                           // 0x44
 } SFIOFuncTable;
 
 // Platform-layer state, 0x6C bytes, allocated by SFIOInit.
 typedef struct {
     u16            uAvailableMask;   // 0x00
-    u8             pad2[2];
+    u8             unk2[2];
     SFIOFuncTable  fn;               // 0x04 .. 0x47 (17 entries)
-    void*          pData48;          // 0x48  -> gSFIOContinueTable
-    void*          pData4C;          // 0x4C  -> gSFIOValidateTable
+    void*          pContinueTable;   // 0x48  -> gSFIOContinueTable
+    void*          pValidateTable;   // 0x4C  -> gSFIOValidateTable
     SFIODescriptor desc;             // 0x50  copied in by SFIOSetDescriptor
     u32            uFileSize;        // 0x60  the save file's size on the device (fn_80172D7C)
     u32            uNumFiles;        // 0x64  directory entries a save needs (fn_80172D7C)

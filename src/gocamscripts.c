@@ -173,7 +173,7 @@ void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings
         f88 = pScript->pShot->fDepthOfField;
         fn_800457B8(nPlayer, f88 + GameEffects_DepthOfFieldChange(f88));
         f8C = pScript->pShot->fBlur;
-        f90 = pScript->pShot->f90;
+        f90 = pScript->pShot->fScreenShake;
         if (f8C > 0.0f || f90 > 0.0f) {
             if (CamScript_IsSecondViewShot(pScript->pShot)) {
                 PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f8C);
@@ -241,11 +241,11 @@ void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings
         CamScript_Fade(pScript, fTime);
     }
     if (CameraScript_SnapToScript(pScript, pScript->pShot)) {
-        pScript->v60[0] = 0.0f;
-        pScript->v60[1] = 0.0f;
-        pScript->v60[2] = 0.0f;
+        pScript->vCamMove[0] = 0.0f;
+        pScript->vCamMove[1] = 0.0f;
+        pScript->vCamMove[2] = 0.0f;
     } else {
-        Vec3_Sub(pCam, vPrev, pScript->v60);
+        Vec3_Sub(pCam, vPrev, pScript->vCamMove);
     }
     bFirstFrame = CameraScript_SnapToScript(pScript, pScript->pShot);
     fStep = CamScript_AccelerateTime(pScript, fTime);
@@ -275,7 +275,7 @@ void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings
             }
             if (fStep > 0.0f) {
                 Vec3_Sub(vPrev, pCam, vMove);
-                pScript->fD4 = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fStep;
+                pScript->fEntrySpeed = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fStep;
             }
         }
     }
@@ -385,7 +385,7 @@ void CamScript_RunFEScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettin
         }
         if (fTime > 0.0f) {
             Vec3_Sub(vPrev, pCam, vMove);
-            pScript->fD4 = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fTime;
+            pScript->fEntrySpeed = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fTime;
         }
     }
 }
@@ -473,11 +473,11 @@ void CamScript_RunFlybyCamera(int nPlayer, f32* pCam, f32* pSub, CameraScriptSet
         CamScript_Fade(pScript, fTime);
     }
     if (CameraScript_SnapToScript(pScript, pScript->pShot)) {
-        pScript->v60[0] = 0.0f;
-        pScript->v60[1] = 0.0f;
-        pScript->v60[2] = 0.0f;
+        pScript->vCamMove[0] = 0.0f;
+        pScript->vCamMove[1] = 0.0f;
+        pScript->vCamMove[2] = 0.0f;
     } else {
-        Vec3_Sub(pCam, vPrev, pScript->v60);
+        Vec3_Sub(pCam, vPrev, pScript->vCamMove);
     }
     CameraScript_SnapToScript(pScript, pScript->pShot);   // its answer is not used
     fStep = CamScript_AccelerateTime(pScript, fTime);
@@ -492,7 +492,7 @@ void CamScript_RunFlybyCamera(int nPlayer, f32* pCam, f32* pSub, CameraScriptSet
         CameraScript_SnapToScript(pScript, pScript->pShot);   // its answer is not used
         if (fStep > 0.0f) {
             Vec3_Sub(vPrev, pCam, vMove);
-            pScript->fD4 = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fStep;
+            pScript->fEntrySpeed = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fStep;
         }
     }
 }
@@ -552,9 +552,9 @@ static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* pScript, f32* 
 }
 
 // The script's time step this frame: fTime, except on a fly-by shot (nStateType 0) with shots before and
-// after it (pPrev, pNext) when the camera's speed fD4 is not between the spline speeds
+// after it (pPrev, pNext) when the camera's speed fEntrySpeed is not between the spline speeds
 // (CamScript_GetFlybyCamRate) at the start of the move and this frame; then
-// CamScript_GetFlybyTimeStep gives a step that eases the speed from fD4 towards the spline's (with
+// CamScript_GetFlybyTimeStep gives a step that eases the speed from fEntrySpeed towards the spline's (with
 // the shot's fInterpTime and fLength).
 static f32 CamScript_AccelerateTime(CameraScriptSettings_t* pScript, f32 fTime) {
     f32 fSpeed;
@@ -564,7 +564,7 @@ static f32 CamScript_AccelerateTime(CameraScriptSettings_t* pScript, f32 fTime) 
     if (pScript == NULL || pScript->pShot == NULL
         || pScript->pShot->nStateType != CAMSTATE_FLYBY) return fTime;
     if (pScript->pShot->pPrev == NULL || pScript->pShot->pNext == NULL) return fTime;
-    fSpeed = pScript->fD4;
+    fSpeed = pScript->fEntrySpeed;
     fNow = CamScript_GetFlybyCamRate(pScript->pShot, pScript->fCamTime / pScript->fInterpTime,
                        (pScript->fCamTime + fTime) / pScript->fInterpTime, fTime);
     fStart = CamScript_GetFlybyCamRate(pScript->pShot, 0.0f, fTime / pScript->fInterpTime, fTime);
@@ -702,7 +702,7 @@ static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScrip
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -714,11 +714,11 @@ static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScrip
 }
 
 // The blend's share so far: fCamTime over the blend's length fInterpTime, eased to (1 - cos(pi t)) / 2 when
-// bCE is set or past the middle.
+// bSmoothBlend is set or past the middle.
 static f32 CameraScript_GetSmoothTimeParam(CameraScriptSettings_t* pScript) {
     f32 fT = pScript->fCamTime / pScript->fInterpTime;
 
-    if (pScript->bCE || fT > 0.5f) {
+    if (pScript->bSmoothBlend || fT > 0.5f) {
         fT = 1.0f - (0.5f * cosf(PI * fT) + 0.5f);
     }
     return fT;
@@ -771,7 +771,7 @@ static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pS
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -827,7 +827,7 @@ static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -911,7 +911,7 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -973,7 +973,7 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -1049,7 +1049,7 @@ static void CamScript_SplineCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -1099,7 +1099,7 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -1157,7 +1157,7 @@ static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     f += GameEffects_DepthOfFieldChange(f);
     fn_800457B8(nPlayer, f);
     f = fShare * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fShare * (pNext->f90 - pShot->f90) + pShot->f90;
+    f90 = fShare * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
     if (f > 0.0f || f90 > 0.0f) {
         if (CamScript_IsSecondViewShot(pShot)) {
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[1], f90, f);
@@ -1796,14 +1796,14 @@ void CameraScript_RecordCurrentCam(CamShot* pShot, f32* pCam, f32* pSub, int nPl
     if (pScript->pShot != NULL) {
         pShot->nStateType = pScript->pShot->nStateType;
         pShot->fBlur = pScript->pShot->fBlur;
-        pShot->f90 = pScript->pShot->f90;
+        pShot->fScreenShake = pScript->pShot->fScreenShake;
         pShot->fDepthOfField = pScript->pShot->fDepthOfField;
         pShot->nTimeMode = pScript->pShot->nTimeMode;
         pShot->fMinHeight = pScript->pShot->fMinHeight;
         pShot->fMinHeight = pScript->pShot->fMaxHeight;
     } else {
         pShot->fBlur = 0.0f;
-        pShot->f90 = 0.0f;
+        pShot->fScreenShake = 0.0f;
         pShot->fDepthOfField = 0.0f;
         pShot->nTimeMode = SHOTTIME_NORMAL;
         pShot->fMinHeight = 0.0f;
@@ -1924,12 +1924,12 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CamShot*
     }
     if (pScript->pNextShot->nLookAtKind == CAMPOINT_BALL) {
         if (pScript->nInterpType != CAMINTERP_CUT) {
-            pScript->bCD = 0;
+            pScript->bUnreadBallCut = 0;
         } else {
-            pScript->bCD = 1;
+            pScript->bUnreadBallCut = 1;
         }
     } else {
-        pScript->bCD = 0;
+        pScript->bUnreadBallCut = 0;
     }
     if (pScript->nInterpType != CAMINTERP_CUT && (pScript->nInterpType != 4 || pShot->nInterpType == 4)) {
         pScript->bBlendPending = 1;
@@ -1964,7 +1964,7 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CamShot*
         pScript->fCutEaseTime += 0.001f;
         pScript->fScriptTime = 0.0f;
     }
-    pScript->bCE = 1;
+    pScript->bSmoothBlend = 1;
     if ((pScript->nInterpType == 6 || pScript->nInterpType == 8 || pScript->nInterpType == 9
          || pScript->nInterpType == 10)
         && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SWING
@@ -2031,12 +2031,12 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CamShot* pS
     if (pShot->nLookAtKind == CAMPOINT_BALL) {
         if (nInterpType != CAMINTERP_CUT || pShot->nFromPoint == CAMPOINT_BALL || pShot->nToPoint
             == CAMPOINT_BALL) {
-            pScript->bCD = 0;
+            pScript->bUnreadBallCut = 0;
         } else {
-            pScript->bCD = 1;
+            pScript->bUnreadBallCut = 1;
         }
     } else {
-        pScript->bCD = 0;
+        pScript->bUnreadBallCut = 0;
     }
     if (nInterpType == 4) {
         pScript->pShot = pShot;
@@ -2107,7 +2107,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CamShot* pS
         pScript->bBlendPending = 0;
         pScript->fBallUpdates = GameEffects_BallUpdatesThisFrame(nPlayer);
     }
-    pScript->bCE = 1;
+    pScript->bSmoothBlend = 1;
     pScript->nTriggerKind = nTimeTrigger;
     pScript->fTriggerTime = fTimeTriggerTime;
     if (gSession.nSplitScreen == 0 && pScript->pShot != NULL) {
@@ -2560,7 +2560,7 @@ void CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32*
     pScript->pShot->fMaxHeight = 1000.0f;
     pScript->pShot->fLength = 2.0f;
     pScript->pShot->fBlur = 0.0f;
-    pScript->pShot->f90 = 0.0f;
+    pScript->pShot->fScreenShake = 0.0f;
     pScript->pShot->fDepthOfField = 0.0f;
     pScript->pShot->nTimeMode = SHOTTIME_NORMAL;
     pScript->pShot->nHeightRef = CAMHEIGHT_NONE;
@@ -3047,15 +3047,16 @@ void CA_vSetCameraFieldOfView(CamLens* pLens, f32 fFov) {
 }
 
 // Turns half time on or off (GameEffects.bHalfTime, the half-speed slow motion), triggering event
-// 0x35 (on) or 0x36 (off) at Player.vBall when it changes, and restarting n28 when it goes on; n2C
+// 0x35 (on) or 0x36 (off) at Player.vBall when it changes, and restarting nSlowFrames when it goes on;
+// nSlowFrameInterval
 // is set to 2 either way.
 void GameEffects_SetHalfTime(u8 bOn, int nPlayer) {
-    gGameEffects.n2C = 2;
+    gGameEffects.nSlowFrameInterval = 2;
     if (bOn) {
         if (!gGameEffects.bHalfTime) {
             EVENT_Trigger(nPlayer, 0x35, gPlayers[nPlayer].vBall, -1);
             gGameEffects.bHalfTime = bOn;
-            gGameEffects.n28 = 0;
+            gGameEffects.nSlowFrames = 0;
         }
     } else if (gGameEffects.bHalfTime) {
         EVENT_Trigger(nPlayer, 0x36, gPlayers[nPlayer].vBall, -1);

@@ -52,7 +52,7 @@ typedef struct RainData {
     RainSplash* apB[2];         // 0x18  [RainState.n0], cleared
 } RainData;
 
-// A rain effect object (PsMgr.c's lbl_801F16F4[0]).
+// A rain effect object (PsMgr.c's gPsMgrEffects[0]).
 typedef struct RainObject {
     u32      u0;                // 0x00
     RainData data;              // 0x04

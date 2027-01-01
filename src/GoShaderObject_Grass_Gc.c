@@ -112,11 +112,11 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
     GrassWord* pLast;
 
     pObject->pData = pRender;
-    SD_gpGrassTypeData->f370 = pDesc->f14;
+    SD_gpGrassTypeData->fUnreadBladeHeight = pDesc->fBladeHeight;
     GrassPacket_vSetBuffer(pDesc->pVerts, pDesc->nVerts);
     for (nSet = 0; nSet < 2; nSet++) {
         // the tile's data: a bit count, then (word-aligned) the bits, then the rows
-        pRows = (u16*)pDesc->pTile->au10[nSet];
+        pRows = (u16*)pDesc->pTile->aSetData[nSet];
         nBits = *pRows++;
         while ((uptr)pRows & 3) {
             pRows++;
@@ -138,7 +138,7 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
         }
         GrassPacket_vBeginPacket(&pRender->apVerts[nSet][0]);
         for (nRow = 0; nRow < 10; nRow++) {
-            SD_gpGrassTypeData->n374 = nRow % 8;
+            SD_gpGrassTypeData->nRowOffset = nRow % 8;
             GrassPacket_vSetNewRow();
             SD_gpGrassTypeData->aShells[nRow].pStart = GrassPacket_pGetNextAvailableVertSlot();
             if (nSet == 0) {
@@ -152,13 +152,13 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
             nCur = 1 - nCur;
             uHead = *pRows;
             nOther = 1 - nOther;
-            pNew = SD_gpGrassTypeData->a000[nOther];
+            pNew = SD_gpGrassTypeData->aRowPoints[nOther];
             nBit = nBitBase;
             pCur = pRows + 1;
             nPrev = nCount;
-            pOld = SD_gpGrassTypeData->a000[nCur];
-            pNewStep = SD_gpGrassTypeData->a200[nOther];
-            pOldStep = SD_gpGrassTypeData->a200[nCur];
+            pOld = SD_gpGrassTypeData->aRowPoints[nCur];
+            pNewStep = SD_gpGrassTypeData->aRowSteps[nOther];
+            pOldStep = SD_gpGrassTypeData->aRowSteps[nCur];
             nCount = 0;
             nOldRows = (uHead >> 8) & 0xFF;
             pEnd = pCur + nOldRows;
@@ -339,7 +339,7 @@ static void GrassPacket_vAddVert(f32* pPos, int nInRow) {
     pVert[0].f = pPos[0];
     pVert[1].f = pPos[1];
     pVert[2].f = pPos[2];
-    pVert[3].b[0] = SD_gpGrassTypeData->n374;
+    pVert[3].b[0] = SD_gpGrassTypeData->nRowOffset;
     pVert[3].b[1] = 1;
     pVert[3].b[3] = (nInRow == 0);
     SD_gpGrassTypeData->pCur += 4;
@@ -396,7 +396,7 @@ static GrassWord* GrassPacket_pGetNextAvailableVertSlot(void) {
 static void GrassPacket_vSetNewRow(void) {
     GrassWord* pCur = SD_gpGrassTypeData->pCur;
     SD_gpGrassTypeData->pRow = pCur;
-    SD_gpGrassTypeData->p35C = pCur;
+    SD_gpGrassTypeData->pUnreadRowStart = pCur;
 }
 
 // A packet starts at the next 64-byte boundary; *ppStart gets its first vertex.
@@ -452,8 +452,8 @@ void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8,
 void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
     GrassRenderData* pData = pObject->pData;
     GrassParams* pParams = SD_gpGrassTypeData->pParams;
-    s32 nSet = pParams->n24;
-    s32 nRun = pParams->a18[nSet];
+    s32 nSet = pParams->nSet;
+    s32 nRun = pParams->aSetRuns[nSet];
     // fake match: this declaration order (found by search) sets the register allocation
     int nDone;
     int nPass;
@@ -493,21 +493,21 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
 
     // How fast the camera distance changes along x and along z, from 2.5-unit steps.
     LLMath_CopyVec(Camera_GetCurrentLens()->mViewToWorld[3], vEye);
-    vAt[0] = pParams->a04[0];
+    vAt[0] = pParams->aOriginAndTexWidth[0];
     vAt[1] = pVert[1].f;
-    vAt[2] = pParams->a04[1];
+    vAt[2] = pParams->aOriginAndTexWidth[1];
     fDist = LLMath_DistanceBetween3(vEye, vAt);
-    vAt[0] = 2.5f + pParams->a04[0];
+    vAt[0] = 2.5f + pParams->aOriginAndTexWidth[0];
     fPerX = LLMath_DistanceBetween3(vEye, vAt) - fDist;
-    vAt[0] = pParams->a04[0];
-    vAt[2] = 2.5f + pParams->a04[1];
+    vAt[0] = pParams->aOriginAndTexWidth[0];
+    vAt[2] = 2.5f + pParams->aOriginAndTexWidth[1];
     fPerZ = LLMath_DistanceBetween3(vEye, vAt) - fDist;
     fPerX /= 2.5f;
     fPerZ /= 2.5f;
 
     nAxis = (nSet == 0) ? 0 : 2;
-    fBase = pParams->a04[nAxis];
-    fInvScale = 1.0f / pParams->a04[2];
+    fBase = pParams->aOriginAndTexWidth[nAxis];
+    fInvScale = 1.0f / pParams->aOriginAndTexWidth[2];
     nWind = 0;
     nDone = 0;
     while (nDone < nVerts) {
@@ -522,8 +522,8 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
         }
         GXBegin(0x98, 3, nRow * 2);
         for (nInRow = 0; nInRow < nRow; nInRow++, nDone++) {
-            fFade = fDist + (fPerX * (pVert[0].f - pParams->a04[0]) +
-                             fPerZ * (pVert[2].f - pParams->a04[1]));
+            fFade = fDist + (fPerX * (pVert[0].f - pParams->aOriginAndTexWidth[0]) +
+                             fPerZ * (pVert[2].f - pParams->aOriginAndTexWidth[1]));
             fFade = fFade * SD_gafGrassFade[1][3] + SD_gafGrassFade[0][3];
             if (fFade < 0.0f) {
                 fFade = 0.0f;
@@ -532,13 +532,13 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
                 fFade = 1.0f;
             }
             fShade = fInvScale * ((pVert[nAxis].f - fBase) + SD_gafGrassRowOffset[pVert[3].b[0]]);
-            nAlpha = 255.0f * pParams->a10[nSet] * fFade;
+            nAlpha = 255.0f * pParams->aSetAlphas[nSet] * fFade;
             fTexS = pVert[0].f * SD_gafGrassTexGen[1][0] + SD_gafGrassTexGen[0][0];
             fTexT = pVert[2].f * SD_gafGrassTexGen[1][1] + SD_gafGrassTexGen[0][1];
             for (nPass = 0; nPass < 2; nPass++) {
                 if (nPass == 1) {
                     GrassShader_GXPosition3f32(pVert[0].f + SD_gavGrassSway[nWind][0],
-                                               pVert[1].f + pParams->f20,
+                                               pVert[1].f + pParams->fBladeHeight,
                                                pVert[2].f + SD_gavGrassSway[nWind][2]);
                     fBladeT = 0.025f;
                     nWind = (nWind + 1) & 15;

@@ -46,22 +46,22 @@ typedef enum SurfaceClass_t {
 
 // A row of gSurfaceTypes (0x44 bytes): how a ball behaves on one kind of ground.
 typedef struct TGD_MaterialInfo {
-    f32  f00;                   // 0x00  launch: share of the speed kept; + the ball's fLieModifier
+    f32  impactV;               // 0x00  launch: share of the speed kept; + the ball's fLieModifier
                                 //       (Physics_GetLiePowerPercentage)
-    f32  f04;                   // 0x04  lie: size of the random lie quality (Physics_SetLie).
-    f32  f08;                   // 0x08  launch: spin factor
+    f32  impactV_Modifier;      // 0x04  lie: size of the random lie quality (Physics_SetLie).
+    f32  fLaunchSpinScale;      // 0x08  launch: spin factor
     f32  fRestitution;          // 0x0C  bounce restitution. Below 0 (rows 96 and 97): a random one,
                                 //       swayed by ATTR_LUCK, when the ball's rolls are random
                                 //       (Physics_HandleCollision); Ter_CheckForSolidWorldCollision
                                 //       ignores the surface
-    f32  f10;                   // 0x10  bounce: friction at the contact
-    f32  f14;                   // 0x14  skid: 1 - this scales the slope pull
-    f32  f18;                   // 0x18  skid: friction building roll spin
-    f32  f1C;                   // 0x1C  0.375 on surfaces a ball may stop on; roll: break strength.
-    f32  f20;                   // 0x20  roll: rolling friction
-    f32  f24;                   // 0x24  bounce: how hard a landing it takes to bend the normal
+    f32  grip;                  // 0x10  bounce: friction at the contact
+    f32  fSkidSlopeDamping;     // 0x14  skid: 1 - this scales the slope pull
+    f32  fSkidFriction;         // 0x18  skid: friction building roll spin
+    f32  fBreakStrength;        // 0x1C  0.375 on surfaces a ball may stop on; roll: break strength.
+    f32  fRollingFriction;      // 0x20  roll: rolling friction
+    f32  terminalVy;            // 0x24  bounce: how hard a landing it takes to bend the normal
                                 //       (softness)
-    f32  f28;                   // 0x28  bounce: base softness
+    f32  fBaseSoftness;         // 0x28  bounce: base softness
     u32  nClass;                // 0x2C  surface class (SurfaceClass_t), not a Lie_t
     u32  nSoundId;              // 0x30
     u32  uFlags;                // 0x34  MATERIAL_BALL_CAN_LIE; 0x2: taking the ball out sets the

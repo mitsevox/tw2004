@@ -12,7 +12,7 @@
 
 extern TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES];
 extern const f32 gRealBallRadiusIn;     // 0.84: a real golf ball, in inches
-extern const f32 lbl_80283304;          // 0.7056 (0.84 squared); GoDynObj.c DynObj_DrawGolfBalls
+extern const f32 gRealBallRadiusInSquared; // 0.7056 (0.84 squared); GoDynObj.c DynObj_DrawGolfBalls
 
 // A point on the course: x, y (up), z, and w = 1.
 typedef struct PinPos {
@@ -69,7 +69,7 @@ typedef struct TGD_LightDesc {
     u8   nType;                 // 0x00  1: directional, 2: a point light
     u8   unk1[0x10 - 0x1];
     f32  vColor[4];             // 0x10
-    f32  vPos[4];               // 0x20
+    f32  vDirection[4];         // 0x20
 } TGD_LightDesc;
 
 // A hole's lights as the course data stores them. Only the first five descriptions are ever read.
@@ -82,9 +82,9 @@ typedef struct TGD_LightingData {
 // The optional block at TGD_TerrainInfo.pGlow: what Ter_CourseLoadCallback hands the glows (glows.h)
 // when a hole is loaded; without it the glows get 0.8, 0.8, 0.4 / 0, 150, -400 / 1.
 typedef struct CourseGlowBlock {
-    f32  v0[3];                 // 0x00  to SF_vSetSunPosition (GlowState.v4), and gSession.f5B3C..f5B44
-    u32  nC;                    // 0x0C  to SF_vSetFlareType (GlowState.n1930) when 0..3, else 1
-    f32  v10[4];                // 0x10  to SF_vSetSunColor (GlowState.v14)
+    f32  vSunPosition[3];       // 0x00  to SF_vSetSunPosition (GlowState.v4), and gSession.f5B3C..f5B44
+    u32  nFlareType;            // 0x0C  to SF_vSetFlareType (GlowState.n1930) when 0..3, else 1
+    f32  vSunColor[4];          // 0x10  to SF_vSetSunColor (GlowState.v14)
 } CourseGlowBlock;
 
 // One direction of a hole's fog as the course data stores it.
@@ -124,7 +124,7 @@ typedef struct TGD_TerrainInfo {
     TGD_PolygonReference* pPolyRefs;   // 0x4C  the strips, listed cell by cell (TGD_Cell.uRefs)
     u16*   pObjRefs;            // 0x50  per cell, the objects in it (indices)
     u8     unk54[0x60 - 0x54];
-    f32    v60[3];              // 0x60  the hole's own gSession.f5B3C..f5B44 when not all 0
+    f32    vShadowLightPosition[3]; // 0x60  the hole's own gSession.f5B3C..f5B44 when not all 0
                                 //       (Ter_CourseLoadCallback)
     f32    fFloor;              // 0x6C  a ball in the air above this with no ground under it is still in play
     PinPos pin[4];              // 0x70  the hole's four pin positions: gpGame->nPinSet[] picks one
@@ -161,9 +161,9 @@ typedef struct Ball {
     f32  vPrev[3];              // 0x10  position last step
     u8   unk1C[4];
     f32  vVel[3];               // 0x20
-    f32  f2C;                   // 0x2C
+    f32  fUnreadVelocityW;      // 0x2C
     f32  vSpin[3];              // 0x30
-    f32  f3C;                   // 0x3C
+    f32  fUnreadSpinW;          // 0x3C
     f32  vStart[3];             // 0x40  where the shot started
     u8   unk4C[4];
     f32  fSpeed;                // 0x50
@@ -198,7 +198,7 @@ typedef struct Ball {
     u8   bGotFirstSandPos;      // 0x9C  landed in sand (SURFCLASS_SAND_e) this shot
     u8   unk9D[0xA0 - 0x9D];
     f32  vFirstSandPos[3];      // 0xA0  where it first landed in sand
-    f32  fAC;                   // 0xAC  ticks spent with no ground under a rolling ball
+    f32  fTicksWithoutGround;   // 0xAC  ticks spent with no ground under a rolling ball
     f32  fFirstSandVMag;        // 0xB0  how hard it landed there (sqrt of Physics_HandleCollision's
                                 //       result)
     f32  fLastDistFromInitShotPos; // 0xB4  distance from the start at the last stall check
@@ -220,13 +220,13 @@ typedef struct TNodeS {
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);
 
-// The placement outline's nodes (target.c fn_8006A7A8 fills pNode; lbl_80281E44 counts them).
+// The placement outline's nodes (target.c fn_8006A7A8 fills pNode; gNumPlaceBallNodes counts them).
 typedef struct TPlaceNode {
     TNode* pNode;               // 0x0
     u8   unk4[4];
 } TPlaceNode;
-extern TPlaceNode lbl_801D5CCC[85];
-extern s32 lbl_80281E44;
+extern TPlaceNode gPlaceBallNodes[85];
+extern s32 gNumPlaceBallNodes;
 
 // A network: a set of linked nodes on the course, from the hole's 'Cnet' stream objects
 // (UNetwork.c). Most are closed outlines (out of bounds, free-drop areas, commentary zones, where

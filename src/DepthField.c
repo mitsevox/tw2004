@@ -1,5 +1,5 @@
 // DepthField.c: the depth-of-field blur. It copies the screen into a half-size texture and draws it
-// back over the scene (DF_vDrawBufferToScreen), by the settings of five layers (lbl_801D5110).
+// back over the scene (DF_vDrawBufferToScreen), by the settings of five layers (gDFLayers).
 
 #include "engine.h"
 #include "gx.h"
@@ -11,19 +11,19 @@ static void DF_vDrawBufferToScreen(int n);
 static void fn_80045880(int n);
 static void fn_800458B4(void);
 
-GxTexture lbl_801D51C8[2];
-GxTexture lbl_801D5198;
-DFBuffer lbl_801D5188;
-DFLayer lbl_801D5110[5];
+GxTexture gDFBufferTextures[2];
+GxTexture gDFScreenCopyTex;
+DFBuffer gDFBuffer;
+DFLayer gDFLayers[5];
 
-DFBuffer* lbl_80281110 = &lbl_801D5188;
-f32 lbl_80281114 = 0.011f;
-f32 lbl_80281118 = 0.00315f;
-f32 lbl_8028111C = 3.13f;
-f32 lbl_80281120[2] = {1.0f, 0.0f};
+DFBuffer* gpDFBuffer = &gDFBuffer;
+f32 gDFPassShift = 0.011f;
+f32 gDFPassDepthScale = 0.00315f;
+f32 gDFPassShiftDivisor = 3.13f;
+f32 gDFPassAlphaDivisor[2] = {1.0f, 0.0f};
 
-f32 lbl_80281D94;
-f32 lbl_80281D90;
+f32 gDFUnread;
+f32 gDFPassDepthOffset;
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x80283148), before the 0.0f fn_80045660 uses first; its body is unknown.
@@ -33,41 +33,41 @@ static f32 DepthField_StrippedFn(f32 x) {
 
 // Sets up the five layers (off, grey) and the textures of the image buffers and the screen copy.
 void fn_80045660(void) {
-    lbl_80281D94 = 0.0f;
-    lbl_80281110->p8 = fn_8002A624();
-    lbl_801D5110[0].b0 = 0;
-    lbl_801D5110[0].f4 = 0.0f;
-    lbl_801D5110[0].f14 = 1.0f;
-    lbl_801D5110[0].aColour[0] = 0.5f;
-    lbl_801D5110[0].aColour[1] = 0.5f;
-    lbl_801D5110[0].aColour[2] = 0.5f;
-    lbl_801D5110[1].b0 = 0;
-    lbl_801D5110[1].f4 = 0.0f;
-    lbl_801D5110[1].f14 = 1.0f;
-    lbl_801D5110[1].aColour[0] = 0.5f;
-    lbl_801D5110[1].aColour[1] = 0.5f;
-    lbl_801D5110[1].aColour[2] = 0.5f;
-    lbl_801D5110[2].b0 = 0;
-    lbl_801D5110[2].f4 = 0.0f;
-    lbl_801D5110[2].f14 = 1.0f;
-    lbl_801D5110[2].aColour[0] = 0.5f;
-    lbl_801D5110[2].aColour[1] = 0.5f;
-    lbl_801D5110[2].aColour[2] = 0.5f;
-    lbl_801D5110[3].b0 = 0;
-    lbl_801D5110[3].f4 = 0.0f;
-    lbl_801D5110[3].f14 = 1.0f;
-    lbl_801D5110[3].aColour[0] = 0.5f;
-    lbl_801D5110[3].aColour[1] = 0.5f;
-    lbl_801D5110[3].aColour[2] = 0.5f;
-    lbl_801D5110[4].b0 = 0;
-    lbl_801D5110[4].f4 = 0.0f;
-    lbl_801D5110[4].f14 = 1.0f;
-    lbl_801D5110[4].aColour[0] = 0.5f;
-    lbl_801D5110[4].aColour[1] = 0.5f;
-    lbl_801D5110[4].aColour[2] = 0.5f;
-    fn_8002A528(&lbl_801D51C8[0], 512, 448, lbl_80281BA4[0], NULL, 6, 0, 0, 0);
-    fn_8002A528(&lbl_801D51C8[1], 512, 448, lbl_80281BA4[1], NULL, 6, 0, 0, 0);
-    fn_8002A528(&lbl_801D5198, 256, 224, lbl_80281110->p8, NULL, 4, 0, 0, 0);
+    gDFUnread = 0.0f;
+    gpDFBuffer->pPixels = fn_8002A624();
+    gDFLayers[0].bOn = 0;
+    gDFLayers[0].fMaxAlpha = 0.0f;
+    gDFLayers[0].fAmount = 1.0f;
+    gDFLayers[0].aColour[0] = 0.5f;
+    gDFLayers[0].aColour[1] = 0.5f;
+    gDFLayers[0].aColour[2] = 0.5f;
+    gDFLayers[1].bOn = 0;
+    gDFLayers[1].fMaxAlpha = 0.0f;
+    gDFLayers[1].fAmount = 1.0f;
+    gDFLayers[1].aColour[0] = 0.5f;
+    gDFLayers[1].aColour[1] = 0.5f;
+    gDFLayers[1].aColour[2] = 0.5f;
+    gDFLayers[2].bOn = 0;
+    gDFLayers[2].fMaxAlpha = 0.0f;
+    gDFLayers[2].fAmount = 1.0f;
+    gDFLayers[2].aColour[0] = 0.5f;
+    gDFLayers[2].aColour[1] = 0.5f;
+    gDFLayers[2].aColour[2] = 0.5f;
+    gDFLayers[3].bOn = 0;
+    gDFLayers[3].fMaxAlpha = 0.0f;
+    gDFLayers[3].fAmount = 1.0f;
+    gDFLayers[3].aColour[0] = 0.5f;
+    gDFLayers[3].aColour[1] = 0.5f;
+    gDFLayers[3].aColour[2] = 0.5f;
+    gDFLayers[4].bOn = 0;
+    gDFLayers[4].fMaxAlpha = 0.0f;
+    gDFLayers[4].fAmount = 1.0f;
+    gDFLayers[4].aColour[0] = 0.5f;
+    gDFLayers[4].aColour[1] = 0.5f;
+    gDFLayers[4].aColour[2] = 0.5f;
+    fn_8002A528(&gDFBufferTextures[0], 512, 448, gDispImageBuffers[0], NULL, 6, 0, 0, 0);
+    fn_8002A528(&gDFBufferTextures[1], 512, 448, gDispImageBuffers[1], NULL, 6, 0, 0, 0);
+    fn_8002A528(&gDFScreenCopyTex, 256, 224, gpDFBuffer->pPixels, NULL, 4, 0, 0, 0);
 }
 
 // Turns layer n on with an amount clamped to 0..1 (off at 0).
@@ -78,24 +78,24 @@ void fn_800457B8(int n, f32 fAmount) {
     if (fAmount < 0.0f) {
         fAmount = 0.0f;
     }
-    lbl_801D5110[n].f4 = 0.8f;
+    gDFLayers[n].fMaxAlpha = 0.8f;
     if (0.0f == fAmount) {
-        lbl_801D5110[n].b0 = 0;
+        gDFLayers[n].bOn = 0;
     } else {
-        lbl_801D5110[n].b0 = 1;
+        gDFLayers[n].bOn = 1;
     }
-    lbl_801D5110[n].f14 = fAmount;
+    gDFLayers[n].fAmount = fAmount;
 }
 
 // Turns layer n off.
 void fn_80045824(int n) {
-    lbl_801D5110[n].f4 = 0.0f;
-    lbl_801D5110[n].b0 = 0;
+    gDFLayers[n].fMaxAlpha = 0.0f;
+    gDFLayers[n].bOn = 0;
 }
 
 // Draws layer n if it is on.
 void fn_80045848(int n) {
-    if (lbl_801D5110[n].b0) {
+    if (gDFLayers[n].bOn) {
         fn_80045880(n);
     }
 }
@@ -136,16 +136,16 @@ static void DF_vDrawBufferToScreen(int n) {
     f32 fX1;
     f32 fY1;
 
-    aColour[0] = lbl_801D5110[n].aColour[0];
-    aColour[1] = lbl_801D5110[n].aColour[1];
-    aColour[2] = lbl_801D5110[n].aColour[2];
-    aColour[3] = lbl_801D5110[n].f4 * lbl_801D5110[n].f14;
+    aColour[0] = gDFLayers[n].aColour[0];
+    aColour[1] = gDFLayers[n].aColour[1];
+    aColour[2] = gDFLayers[n].aColour[2];
+    aColour[3] = gDFLayers[n].fMaxAlpha * gDFLayers[n].fAmount;
     pRect = ((RenderCamera*)RC_spGetCurrentRenderCtx())->pRect;
     fX0 = pRect->fLeft;
     fY0 = pRect->fTop;
     fX1 = fX0 + pRect->fWidth;
     fY1 = fY0 + pRect->fHeight;
-    fn_8002A608(&lbl_801D5198);
+    fn_8002A608(&gDFScreenCopyTex);
     RenderView_SetUseCurrentMatrices(0);
     RenderState_SetDrawFlags(0x50);
     DS_vEnableZBufferUpdate(0);
@@ -156,11 +156,11 @@ static void DF_vDrawBufferToScreen(int n) {
         RenderView_MakeQuad(aXY, aUV, 0.0f, 0.0f, 1.0f, 1.0f);
         bOdd = i % 2;
         aUV[0] = fX0;
-        fOffset = lbl_80281114 * ((f32)(5 - i) / (lbl_8028111C * (f32)(i + 1)));
+        fOffset = gDFPassShift * ((f32)(5 - i) / (gDFPassShiftDivisor * (f32)(i + 1)));
         aUV[1] = fY0;
         aUV[4] = fX1;
         aUV[5] = fY1;
-        fZ = 1.0f - ((f32)i * ((f32)i * (lbl_80281118 * (f32)i)) + lbl_80281D90);
+        fZ = 1.0f - ((f32)i * ((f32)i * (gDFPassDepthScale * (f32)i)) + gDFPassDepthOffset);
 
         for (j = 0; j < 2; j++) {
             aXY[j * 4 + 2] = fZ;
@@ -174,17 +174,17 @@ static void DF_vDrawBufferToScreen(int n) {
             }
         }
 
-        aColour[0] = lbl_801D5110[n].aColour[0];
-        aColour[1] = lbl_801D5110[n].aColour[1];
-        aColour[2] = lbl_801D5110[n].aColour[2];
-        aColour[3] = lbl_801D5110[n].f4 * lbl_801D5110[n].f14 / (lbl_80281120[0] * (f32)(i + 1));
+        aColour[0] = gDFLayers[n].aColour[0];
+        aColour[1] = gDFLayers[n].aColour[1];
+        aColour[2] = gDFLayers[n].aColour[2];
+        aColour[3] = gDFLayers[n].fMaxAlpha * gDFLayers[n].fAmount / (gDFPassAlphaDivisor[0] * (f32)(i + 1));
         RenderView_SetColor(aColour);
         RenderState_SetConstantAlpha(255.0f * aColour[3]);
         RenderState_Flush();
         RenderView_DrawPrimitive(0xA1, aXY, NULL, aUV, 2);
     }
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
     fn_80016B54(512, 448, 1.0f, 1.0f);
     RC_ApplyCurrentViewport();
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);

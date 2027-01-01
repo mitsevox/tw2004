@@ -161,25 +161,25 @@ void Ter_vInitModule(void) {
     gTerRenderer.fTreeNoisePeriodScale = 1.0f;
     gTerRenderer.fTreeNoiseAmplitudeScale = 0.0f;
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        gTerRenderer.pObjectStateList[i].a20[0] = 0;
-        gTerRenderer.pObjectStateList[i].a20[1] = 0;
-        gTerRenderer.pObjectStateList[i].a20[2] = 0;
-        gTerRenderer.pObjectStateList[i].a20[3] = 0;
-        gTerRenderer.pObjectStateList[i].f0 =
+        gTerRenderer.pObjectStateList[i].aFlags[0] = 0;
+        gTerRenderer.pObjectStateList[i].aFlags[1] = 0;
+        gTerRenderer.pObjectStateList[i].aFlags[2] = 0;
+        gTerRenderer.pObjectStateList[i].aFlags[3] = 0;
+        gTerRenderer.pObjectStateList[i].fPeriod =
             gTerTreePeriodRandom * gTerRenderer.fTreeDiffPeriod + gTerRenderer.fTreeMinPeriod;
         gTerTreePeriodRandom *= 131.2934f;
         gTerTreePeriodRandom += 82.459f;
         gTerTreePeriodRandom -= Math_Floor(gTerTreePeriodRandom);
-        gTerRenderer.pObjectStateList[i].f4 = gTerRenderer.fTreeOverdrive;
-        gTerRenderer.pObjectStateList[i].f8 = 0.0f;
-        gTerRenderer.pObjectStateList[i].nC = 0;
-        gTerRenderer.pObjectStateList[i].n18 = 0;
-        gTerRenderer.pObjectStateList[i].n1C = 0;
-        gTerRenderer.pObjectStateList[i].f10 = gTerTreePeriodRandom;
-        gTerRenderer.pObjectStateList[i].aView[0].n4 = 3;
-        gTerRenderer.pObjectStateList[i].aView[0].f0 = 1.0f;
-        gTerRenderer.pObjectStateList[i].aView[1].n4 = 3;
-        gTerRenderer.pObjectStateList[i].aView[1].f0 = 1.0f;
+        gTerRenderer.pObjectStateList[i].fInterpValue = gTerRenderer.fTreeOverdrive;
+        gTerRenderer.pObjectStateList[i].fUnread = 0.0f;
+        gTerRenderer.pObjectStateList[i].nPoseFrames = 0;
+        gTerRenderer.pObjectStateList[i].nPose = 0;
+        gTerRenderer.pObjectStateList[i].nTargetPose = 0;
+        gTerRenderer.pObjectStateList[i].fPoseChangeDelay = gTerTreePeriodRandom;
+        gTerRenderer.pObjectStateList[i].aView[0].nFadeState = 3;
+        gTerRenderer.pObjectStateList[i].aView[0].fFade = 1.0f;
+        gTerRenderer.pObjectStateList[i].aView[1].nFadeState = 3;
+        gTerRenderer.pObjectStateList[i].aView[1].fFade = 1.0f;
     }
     gTerRenderer.pCurrentHoleData = NULL;
     gTerRenderer.pCourse = NULL;
@@ -458,19 +458,19 @@ static void Ter_BuildPatchLists(void* pHoleData) {
                     if (pPatch->pObjects != NULL) {
                         Ter_AddPatchObjects(pPatch, nFirstObject);
                     }
-                    if (pPatch->n1C & 1) {
+                    if (pPatch->uGroundFlags2 & 1) {
                         pPatch->pNext[0] = gTerRenderer.pSortedPatchList[iRenderPass][0][eClipMethod];
                         gTerRenderer.pSortedPatchList[iRenderPass][0][eClipMethod] = pPatch;
                     }
-                    if (pPatch->n1C & 2) {
+                    if (pPatch->uGroundFlags2 & 2) {
                         pPatch->pNext[1] = gTerRenderer.pSortedPatchList[iRenderPass][1][eClipMethod];
                         gTerRenderer.pSortedPatchList[iRenderPass][1][eClipMethod] = pPatch;
                     }
-                    if (pPatch->n1C & 4) {
+                    if (pPatch->uGroundFlags2 & 4) {
                         pPatch->pNext[2] = gTerRenderer.pSortedPatchList[iRenderPass][2][eClipMethod];
                         gTerRenderer.pSortedPatchList[iRenderPass][2][eClipMethod] = pPatch;
                     }
-                    if (pPatch->n1C & 0x80) {
+                    if (pPatch->uGroundFlags2 & 0x80) {
                         pPatch->pNext[3] = gTerRenderer.pSortedPatchList[0][3][eClipMethod];
                         gTerRenderer.pSortedPatchList[0][3][eClipMethod] = pPatch;
                     }
@@ -495,9 +495,9 @@ static void Ter_FillPatchReference(UObjMesh* pNode, s32 eClipMethod, s32 iRender
     pPatch->iRenderPass = iRenderPass;
     nNodes = Ter_GetMeshChildCount(pNode);
     pPatch->pGround = Ter_GetMeshChild(pNode, 0);
-    pPatch->n18 = Ter_GetMeshFlags(pPatch->pGround, 3);
-    pPatch->n1C = Ter_GetMeshFlags(pPatch->pGround, 2);
-    pPatch->n20 = Ter_GetMeshFlags(pNode, 1);
+    pPatch->uGroundFlags3 = Ter_GetMeshFlags(pPatch->pGround, 3);
+    pPatch->uGroundFlags2 = Ter_GetMeshFlags(pPatch->pGround, 2);
+    pPatch->uPatchFlags1 = Ter_GetMeshFlags(pNode, 1);
     if (nNodes >= 2) {
         pPatch->pObjects = Ter_GetMeshNext(pPatch->pGround);
         return;
@@ -658,17 +658,17 @@ static void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
             if (eClipMethod != DC_CLIP_OUT_OF_VIEW) {
                 pRef = &gTerRenderer.pObjectSortList[gTerRenderer.iTotalSortObjects];
                 pRef->fDistanceSquared = fDistanceSquared;
-                pRef->f14 = LLMath_LengthSquared3(v48);
+                pRef->fXZDistanceSquared = LLMath_LengthSquared3(v48);
                 LLMath_Subtract3(pBounds, gTerRenderer.xCameraReferencePos, v38);
-                pRef->f18 = LLMath_DotProduct3(gTerRenderer.xCameraLookVector, v38);
+                pRef->fDistanceAhead = LLMath_DotProduct3(gTerRenderer.xCameraLookVector, v38);
                 iObject = nLast - i;
                 pRef->eClipMethod = eClipMethod;
                 pRef->pContainerPatch = pPatch;
                 pRef->iGlobalObjectIndex = iObject;
-                gTerRenderer.pObjectStateList[iObject].a20[0] = Ter_GetMeshFlags(pLOD0, 0);
-                gTerRenderer.pObjectStateList[iObject].a20[1] = Ter_GetMeshFlags(pLOD0, 1);
-                gTerRenderer.pObjectStateList[iObject].a20[2] = Ter_GetMeshFlags(pLOD0, 2);
-                gTerRenderer.pObjectStateList[iObject].a20[3] = Ter_GetMeshFlags(pLOD0, 3);
+                gTerRenderer.pObjectStateList[iObject].aFlags[0] = Ter_GetMeshFlags(pLOD0, 0);
+                gTerRenderer.pObjectStateList[iObject].aFlags[1] = Ter_GetMeshFlags(pLOD0, 1);
+                gTerRenderer.pObjectStateList[iObject].aFlags[2] = Ter_GetMeshFlags(pLOD0, 2);
+                gTerRenderer.pObjectStateList[iObject].aFlags[3] = Ter_GetMeshFlags(pLOD0, 3);
                 if ((uFlags2 & 0x40) || (Ter_GetMeshFlags(pLOD0, 3) & 0x10)
                     || (Ter_GetMeshFlags(pLOD0, 3) & 0x20)) {
                     pRef->nLODs = 1;
@@ -688,9 +688,9 @@ static void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
     }
 }
 
-// Sorts pObjectSortList by distance, except when gSession.b11 is set.
+// Sorts pObjectSortList by distance, except when gSession.bLowDetail is set.
 static void Ter_SortObjects(void) {
-    if (gSession.b11 == 0) {
+    if (gSession.bLowDetail == 0) {
         qsort(gTerRenderer.pObjectSortList, gTerRenderer.iTotalSortObjects, sizeof(Ter_ObjectReference),
               Ter_CompareObjectDistance);
     }
@@ -754,7 +754,7 @@ static f32 GoTerrain_StrippedFn4(f32 x) {
 // inside. Once the 'tLOD' chunk is loaded, objects whose flags (bits 0x4, 0x10, 0x20 of the model's
 // word 3) ask for it always get level 0, and the others never get level 0 when
 // CameraController_IsFlybyDone is 0 for the view.
-// Unless gSession.b11 is set, an object between two planes fades from one level into the next.
+// Unless gSession.bLowDetail is set, an object between two planes fades from one level into the next.
 static void Ter_SelectObjectLODs(void) {
     Ter_LODPlane* pPlanes = gTerRenderer.LODPlanes;
     f32 fT;
@@ -766,16 +766,16 @@ static void Ter_SelectObjectLODs(void) {
     s32 nLOD;
     s32 i;
 
-    if (gSession.b11 != 0) {
+    if (gSession.bLowDetail != 0) {
         fAlpha = 0.0f;
         for (i = gTerRenderer.iTotalSortObjects - 1; i >= 0; i--) {
             s32 iObject;
             iObject = gTerRenderer.pObjectSortList[i].iGlobalObjectIndex;
             fDistanceSquared = gTerRenderer.pObjectSortList[i].fDistanceSquared;
             nLast = gTerRenderer.pObjectSortList[i].nLODs - 1;
-            if (((gTerRenderer.pObjectStateList[iObject].a20[3] & 4) ||
-                 (gTerRenderer.pObjectStateList[iObject].a20[3] & 0x10) ||
-                 (gTerRenderer.pObjectStateList[iObject].a20[3] & 0x20)) &&
+            if (((gTerRenderer.pObjectStateList[iObject].aFlags[3] & 4) ||
+                 (gTerRenderer.pObjectStateList[iObject].aFlags[3] & 0x10) ||
+                 (gTerRenderer.pObjectStateList[iObject].aFlags[3] & 0x20)) &&
                 Ter_IsLODDataLoaded()) {
                 nLOD = 0;
             } else {
@@ -784,7 +784,7 @@ static void Ter_SelectObjectLODs(void) {
                 }
                 if (!CameraController_IsFlybyDone(
                         ViewController_GetCameraControl(gTerRenderer.iCurrentViewContext))) {
-                    uFlags = gTerRenderer.pObjectStateList[iObject].a20[3];
+                    uFlags = gTerRenderer.pObjectStateList[iObject].aFlags[3];
                     if (!(uFlags & 4) && !(uFlags & 0x10) && !(uFlags & 0x20) && Ter_IsLODDataLoaded()
                         && nLOD == 0) {
                         nLOD = 1;
@@ -807,7 +807,7 @@ static void Ter_SelectObjectLODs(void) {
         }
         if (!CameraController_IsFlybyDone(
                 ViewController_GetCameraControl(gTerRenderer.iCurrentViewContext))) {
-            uFlags = gTerRenderer.pObjectStateList[iObject].a20[3];
+            uFlags = gTerRenderer.pObjectStateList[iObject].aFlags[3];
             if (!(uFlags & 4) && !(uFlags & 0x10) && !(uFlags & 0x20) && Ter_IsLODDataLoaded() && nLOD == 0) {
                 nLOD = 1;
             }
@@ -831,7 +831,7 @@ static void Ter_SelectObjectLODs(void) {
             if (fAlpha > 1.0f) {
                 fAlpha = 1.0f;
             }
-            uFlags = gTerRenderer.pObjectStateList[iObject].a20[3];
+            uFlags = gTerRenderer.pObjectStateList[iObject].aFlags[3];
             if (((uFlags & 4) || (uFlags & 0x10) || (uFlags & 0x20)) && Ter_IsLODDataLoaded()) {
                 fAlpha = 0.0f;
                 nTranslucent = 0;
@@ -839,7 +839,7 @@ static void Ter_SelectObjectLODs(void) {
             }
         } else {
             fAlpha = 0.0f;
-            uFlags = gTerRenderer.pObjectStateList[iObject].a20[3];
+            uFlags = gTerRenderer.pObjectStateList[iObject].aFlags[3];
             if (((uFlags & 4) || (uFlags & 0x10) || (uFlags & 0x20)) && Ter_IsLODDataLoaded()) {
                 nLOD = 0;
             }
@@ -920,12 +920,12 @@ static void Ter_BuildObjectDrawLists(void) {
             fDistance = Math_Sqrt(gTerRenderer.pObjectSortList[i].fDistanceSquared);
             if (fDistance > fFar || (uFlags0 & UOBJMESH_F0_NO_FADE)
                 || (uCrowd == 0
-                    && ((gTerRenderer.pObjectSortList[i].f14 > gTerRenderer.fXZDistanceToClosestBallSquared
-                         && gTerRenderer.pObjectSortList[i].f18 > 0.0f)
+                    && ((gTerRenderer.pObjectSortList[i].fXZDistanceSquared > gTerRenderer.fXZDistanceToClosestBallSquared
+                         && gTerRenderer.pObjectSortList[i].fDistanceAhead > 0.0f)
                         || Ter_IsBallStoppedInModel(gTerRenderer.pObjectSortList[i].apObject[0])))) {
                 iObject = gTerRenderer.pObjectSortList[i].iGlobalObjectIndex;
-                gTerRenderer.pObjectStateList[iObject].aView[gTerRenderer.iCurrentViewContext].n4 = 3;
-                gTerRenderer.pObjectStateList[iObject].aView[gTerRenderer.iCurrentViewContext].f0 = 1.0f;
+                gTerRenderer.pObjectStateList[iObject].aView[gTerRenderer.iCurrentViewContext].nFadeState = 3;
+                gTerRenderer.pObjectStateList[iObject].aView[gTerRenderer.iCurrentViewContext].fFade = 1.0f;
                 pRef = &gTerRenderer.pObjectSortList[i];
                 Ter_AddObjectDraw(&gTerRenderer.pOpaqueObjectList[gTerRenderer.iOpaqueObjects],
                             &gTerRenderer.iOpaqueObjects, 650, pRef->apObject[pRef->iOpaqueLOD], 1.0f,
@@ -948,14 +948,14 @@ static void Ter_BuildObjectDrawLists(void) {
         } else {
             pRef = &gTerRenderer.pObjectSortList[i];
             gTerRenderer.pObjectStateList[pRef->iGlobalObjectIndex]
-                .aView[gTerRenderer.iCurrentViewContext].n4 = 3;
+                .aView[gTerRenderer.iCurrentViewContext].nFadeState = 3;
             pRef = &gTerRenderer.pObjectSortList[i];
             Ter_AddObjectDraw(&gTerRenderer.pOpaqueObjectList[gTerRenderer.iOpaqueObjects],
                         &gTerRenderer.iOpaqueObjects, 650, pRef->apObject[pRef->iOpaqueLOD], 1.0f,
                         gTerRenderer.fDefaultObjectMipmapBias[pRef->iOpaqueLOD], pRef->fDistanceSquared,
                         pRef->iGlobalObjectIndex, pRef->eClipMethod, pRef->fDistanceSquared > 0.0f, 0);
         }
-        if (gSession.b11 == 0) {
+        if (gSession.bLowDetail == 0) {
             pRef = &gTerRenderer.pObjectSortList[i];
             if (pRef->fAlpha != 0.0f && !(uFlags0 & UOBJMESH_F0_NO_FADE)) {
                 Ter_AddObjectDraw(&gTerRenderer.pTranslucentObjectList[gTerRenderer.iTranslucentObjects],
@@ -1008,7 +1008,7 @@ static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnuse
     if (uFlags0 & UOBJMESH_F0_ANIMATED) {
         if (uFlags0 & UOBJMESH_F0_POSES) {
             if (GM_IsSpeedGolfMode()) return;
-            pDraw->pObject = Ter_GetMeshChild(pModel, gTerRenderer.pObjectStateList[iObject].n18);
+            pDraw->pObject = Ter_GetMeshChild(pModel, gTerRenderer.pObjectStateList[iObject].nPose);
         }
     } else if ((uFlags3 & 4) || (uFlags3 & 0x10) || (uFlags3 & 0x20)) {
         if (GM_IsSpeedGolfMode()) return;
@@ -1071,8 +1071,8 @@ static void Ter_DrawPatchPass(int nRenderPass) {
                     for (pPatch =
                              gTerRenderer.pSortedPatchList[nRenderPass][nList][(u32)nClip];
                          pPatch != NULL; pPatch = pPatch->pNext[nList]) {
-                        Ter_DrawPatchGround(pPatch->pGround, nClip, nList, pPatch->n1C, pPatch->n18,
-                                            pPatch->n20,
+                        Ter_DrawPatchGround(pPatch->pGround, nClip, nList, pPatch->uGroundFlags2, pPatch->uGroundFlags3,
+                                            pPatch->uPatchFlags1,
                                     &bFirst, 0, 0, pPatch->fDistance,
                                     pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
                     }
@@ -1147,8 +1147,8 @@ static void Ter_DrawFarClipPatches(void) {
                 for (pPatch =
                          gTerRenderer.pSortedPatchList[0][3][(u32)nClip];
                      pPatch != NULL; pPatch = pPatch->pNext[3]) {
-                    if (!gSession.nSplitScreen || !(pPatch->n1C & 8)) {
-                        Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->n1C, pPatch->n18, pPatch->n20,
+                    if (!gSession.nSplitScreen || !(pPatch->uGroundFlags2 & 8)) {
+                        Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2, pPatch->uGroundFlags3, pPatch->uPatchFlags1,
                                             &bFirst,
                                     0, 0, pPatch->fDistance,
                                     pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
@@ -1200,12 +1200,12 @@ void Ter_DrawPostDrawPatches(void) {
         }
         RenderState_Flush();
         for (nPass = 0, nPassBit = 1; nPass <= 2; nPass++, nPassBit <<= 1) {
-            if (nPassBit & gTerRenderer.pPostDrawTerrainList[i].n1C) {
+            if (nPassBit & gTerRenderer.pPostDrawTerrainList[i].uGroundFlags2) {
                 Ter_DrawPatchGround(gTerRenderer.pPostDrawTerrainList[i].pGround,
                             gTerRenderer.pPostDrawTerrainList[i].eClipMethod, nPass,
-                            gTerRenderer.pPostDrawTerrainList[i].n1C,
-                            gTerRenderer.pPostDrawTerrainList[i].n18,
-                            gTerRenderer.pPostDrawTerrainList[i].n20, &bFirst, 1, 0,
+                            gTerRenderer.pPostDrawTerrainList[i].uGroundFlags2,
+                            gTerRenderer.pPostDrawTerrainList[i].uGroundFlags3,
+                            gTerRenderer.pPostDrawTerrainList[i].uPatchFlags1, &bFirst, 1, 0,
                             gTerRenderer.pPostDrawTerrainList[i].fDistance,
                             gTerRenderer.pPostDrawTerrainList[i].fDistance
                                 + 2.0f * gTerRenderer.pPostDrawTerrainList[i].fBoundingRadius);
@@ -1351,7 +1351,7 @@ static inline void Ter_FlagBits(u32 uFlags) {
 // Draws nCount objects of a draw list, switching the renderer state only when it changes from one
 // object to the next: the clip method, the mipmap bias, and the flags (0x40, fog 0x20, and 0x10 for
 // shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has
-// bit 0x1 hand their f4 to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without bit
+// bit 0x1 hand their fInterpValue to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without bit
 // 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not at
 // all from the squared distance fTreeDampingDistance on). The filters are not read.
 static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
@@ -1394,7 +1394,7 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
             fBias = pDraw->fMipmapBias;
             bDirty = 1;
         }
-        bNewBit5 = (gTerRenderer.pObjectStateList[iObject].a20[1] >> 5) & 1;
+        bNewBit5 = (gTerRenderer.pObjectStateList[iObject].aFlags[1] >> 5) & 1;
         bNewShaded = pDraw->eShaderObjectType != 1 && pDraw->eShaderObjectType != 3;
         if (pDraw->bSetsPrimField == 0
             && (bUseFog != pDraw->bUseFog || bBit5 != bNewBit5 || bShaded != bNewShaded || bForce)) {
@@ -1408,8 +1408,8 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
         if (Ter_SetObjectRenderState(pDraw, 0)) {
             bDirty = 1;
         }
-        if ((gTerRenderer.pObjectStateList[iObject].a20[0] & UOBJMESH_F0_ANIMATED)
-            && !(gTerRenderer.pObjectStateList[iObject].a20[0] & UOBJMESH_F0_POSES)) {
+        if ((gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_ANIMATED)
+            && !(gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_POSES)) {
             fDamp = 1.0f;
             if (gTerRenderer.fTreeDampingMaxForce) {
                 fDamp = gTerRenderer.fTreeDampingMaxForce
@@ -1424,23 +1424,23 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
                 bDirty = 0;
             }
             if (pDraw->eShaderObjectType == 2) {
-                fWave2 = fDamp * (gTerRenderer.pObjectStateList[iObject].f4 - 0.5f) + 0.5f;
+                fWave2 = fDamp * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
                 SD_SetShaderTypeParameters(2, &fWave2);
             } else if (pDraw->eShaderObjectType == 3) {
-                fWave3 = fDamp * (gTerRenderer.pObjectStateList[iObject].f4 - 0.5f) + 0.5f;
+                fWave3 = fDamp * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
                 SD_SetShaderTypeParameters(3, &fWave3);
             }
-        } else if ((gTerRenderer.pObjectStateList[iObject].a20[0] & UOBJMESH_F0_ANIMATED)
-                   && (gTerRenderer.pObjectStateList[iObject].a20[0] & UOBJMESH_F0_POSES)) {
+        } else if ((gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_ANIMATED)
+                   && (gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_POSES)) {
             if (bDirty) {
                 RenderState_Flush();
                 bDirty = 0;
             }
             if (pDraw->eShaderObjectType == 2) {
-                fWave2 = gTerRenderer.pObjectStateList[iObject].f4;
+                fWave2 = gTerRenderer.pObjectStateList[iObject].fInterpValue;
                 SD_SetShaderTypeParameters(2, &fWave2);
             } else if (pDraw->eShaderObjectType == 3) {
-                fWave3 = gTerRenderer.pObjectStateList[iObject].f4;
+                fWave3 = gTerRenderer.pObjectStateList[iObject].fInterpValue;
                 SD_SetShaderTypeParameters(3, &fWave3);
             }
         } else if (bDirty) {
@@ -1517,22 +1517,22 @@ void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
     gTerRenderer.fCrowdAnimationCountdown = fDuration;
     gTerRenderer.fCrowdAnimationDelayedStartPercentage = fPercentage;
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        s32 nFlags = gTerRenderer.pObjectStateList[i].a20[0];
-        s32 nFlags3 = gTerRenderer.pObjectStateList[i].a20[3];
+        s32 nFlags = gTerRenderer.pObjectStateList[i].aFlags[0];
+        s32 nFlags3 = gTerRenderer.pObjectStateList[i].aFlags[3];
 
         if (nFlags & UOBJMESH_F0_ANIMATED) {
             if ((nFlags & UOBJMESH_F0_POSES) && !(nFlags3 & 0x40)) {
                 if (fPercentage >= fRand) {
-                    gTerRenderer.pObjectStateList[i].n1C = 3;
-                    gTerRenderer.pObjectStateList[i].f14 = gTerRenderer.pObjectStateList[i].f10;
+                    gTerRenderer.pObjectStateList[i].nTargetPose = 3;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
                 fRand *= 131.2934f;
                 fRand += 82.459f;
                 fRand -= Math_Floor(fRand);
             } else if ((nFlags & UOBJMESH_F0_POSES) && (nFlags3 & 0x40)) {
                 if (fPercentage >= fRand) {
-                    gTerRenderer.pObjectStateList[i].n1C = 1;
-                    gTerRenderer.pObjectStateList[i].f14 = gTerRenderer.pObjectStateList[i].f10;
+                    gTerRenderer.pObjectStateList[i].nTargetPose = 1;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
                 fRand *= 131.2934f;
                 fRand += 82.459f;
@@ -1542,7 +1542,7 @@ void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
     }
 }
 
-// Stops the crowd's animation and puts every object with bits 0 and 1 of a20[0] back: n1C to 0,
+// Stops the crowd's animation and puts every object with bits 0 and 1 of aFlags[0] back: n1C to 0,
 // and f14 to f10, or with bReset f14 and n18 to 0.
 void Ter_StopCrowdAnimation(u8 bReset) {
     int i;
@@ -1550,25 +1550,25 @@ void Ter_StopCrowdAnimation(u8 bReset) {
     gTerRenderer.fCrowdAnimationDelayedStartTimer = -1.0f;
     gTerRenderer.fCrowdAnimationCountdown = 0.0f;
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        s32 nFlags = gTerRenderer.pObjectStateList[i].a20[0];
-        s32 nFlags3 = gTerRenderer.pObjectStateList[i].a20[3];
+        s32 nFlags = gTerRenderer.pObjectStateList[i].aFlags[0];
+        s32 nFlags3 = gTerRenderer.pObjectStateList[i].aFlags[3];
 
         if (nFlags & UOBJMESH_F0_ANIMATED) {
             if ((nFlags & UOBJMESH_F0_POSES) && !(nFlags3 & 0x40)) {
-                gTerRenderer.pObjectStateList[i].n1C = 0;
+                gTerRenderer.pObjectStateList[i].nTargetPose = 0;
                 if (bReset) {
-                    gTerRenderer.pObjectStateList[i].f14 = 0.0f;
-                    gTerRenderer.pObjectStateList[i].n18 = 0;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = 0.0f;
+                    gTerRenderer.pObjectStateList[i].nPose = 0;
                 } else {
-                    gTerRenderer.pObjectStateList[i].f14 = gTerRenderer.pObjectStateList[i].f10;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
             } else if ((nFlags & UOBJMESH_F0_POSES) && (nFlags3 & 0x40)) {
-                gTerRenderer.pObjectStateList[i].n1C = 0;
+                gTerRenderer.pObjectStateList[i].nTargetPose = 0;
                 if (bReset) {
-                    gTerRenderer.pObjectStateList[i].f14 = 0.0f;
-                    gTerRenderer.pObjectStateList[i].n18 = 0;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = 0.0f;
+                    gTerRenderer.pObjectStateList[i].nPose = 0;
                 } else {
-                    gTerRenderer.pObjectStateList[i].f14 = gTerRenderer.pObjectStateList[i].f10;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
             }
         }
@@ -1589,8 +1589,8 @@ void Ter_SetObjectHit(u16 nPatch, u16 nObject) {
     Ter_ObjectState* pState =
         &gTerRenderer.pObjectStateList[gTerRenderer.iPatchFirstObjectInstanceIndex[nPatch] + nObject];
 
-    if (pState->a20[3] & 1) {
-        pState->n1C = 1;
+    if (pState->aFlags[3] & 1) {
+        pState->nTargetPose = 1;
     }
 }
 
@@ -1651,65 +1651,65 @@ void Ter_AnimateObjects(void) {
     }
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
         for (v = 0; v < 2; v++) {
-            if (gTerRenderer.pObjectStateList[i].aView[v].n4 == 2) {
-                gTerRenderer.pObjectStateList[i].aView[v].f0 += 4.0f * gSession.fFrameTime;
-                if (gTerRenderer.pObjectStateList[i].aView[v].f0 >= 1.0f) {
-                    gTerRenderer.pObjectStateList[i].aView[v].f0 = 1.0f;
-                    gTerRenderer.pObjectStateList[i].aView[v].n4 = 3;
+            if (gTerRenderer.pObjectStateList[i].aView[v].nFadeState == 2) {
+                gTerRenderer.pObjectStateList[i].aView[v].fFade += 4.0f * gSession.fFrameTime;
+                if (gTerRenderer.pObjectStateList[i].aView[v].fFade >= 1.0f) {
+                    gTerRenderer.pObjectStateList[i].aView[v].fFade = 1.0f;
+                    gTerRenderer.pObjectStateList[i].aView[v].nFadeState = 3;
                 }
             }
-            if (gTerRenderer.pObjectStateList[i].aView[v].n4 == 0) {
-                gTerRenderer.pObjectStateList[i].aView[v].f0 -= 4.0f * gSession.fFrameTime;
-                if (gTerRenderer.pObjectStateList[i].aView[v].f0 <= 0.0f) {
-                    gTerRenderer.pObjectStateList[i].aView[v].f0 = 0.0f;
-                    gTerRenderer.pObjectStateList[i].aView[v].n4 = 1;
+            if (gTerRenderer.pObjectStateList[i].aView[v].nFadeState == 0) {
+                gTerRenderer.pObjectStateList[i].aView[v].fFade -= 4.0f * gSession.fFrameTime;
+                if (gTerRenderer.pObjectStateList[i].aView[v].fFade <= 0.0f) {
+                    gTerRenderer.pObjectStateList[i].aView[v].fFade = 0.0f;
+                    gTerRenderer.pObjectStateList[i].aView[v].nFadeState = 1;
                 }
             }
         }
-        uFlags0 = gTerRenderer.pObjectStateList[i].a20[0];
-        uFlags3 = gTerRenderer.pObjectStateList[i].a20[3];
+        uFlags0 = gTerRenderer.pObjectStateList[i].aFlags[0];
+        uFlags3 = gTerRenderer.pObjectStateList[i].aFlags[3];
         if (!(uFlags0 & UOBJMESH_F0_ANIMATED)) {
             continue;
         }
         if ((uFlags0 & UOBJMESH_F0_POSES) && gTerRenderer.iCrowdPose != 0) {
             if (gTerRenderer.iCrowdPose == 1) {
-                gTerRenderer.pObjectStateList[i].n18 = 0;
-                gTerRenderer.pObjectStateList[i].n1C = 0;
+                gTerRenderer.pObjectStateList[i].nPose = 0;
+                gTerRenderer.pObjectStateList[i].nTargetPose = 0;
             } else {
-                gTerRenderer.pObjectStateList[i].n18 = 3;
-                gTerRenderer.pObjectStateList[i].n1C = 3;
+                gTerRenderer.pObjectStateList[i].nPose = 3;
+                gTerRenderer.pObjectStateList[i].nTargetPose = 3;
             }
-            gTerRenderer.pObjectStateList[i].f4 = gTerRenderer.fCrowdInterpValue;
+            gTerRenderer.pObjectStateList[i].fInterpValue = gTerRenderer.fCrowdInterpValue;
         } else if ((uFlags0 & UOBJMESH_F0_POSES) && !(uFlags3 & 0x40)) {
-            gTerRenderer.pObjectStateList[i].nC += (u32)(FRAME_RATE * fTime);
-            if (gTerRenderer.pObjectStateList[i].n18 == gTerRenderer.pObjectStateList[i].n1C
-                || gTerRenderer.pObjectStateList[i].f14 > 0.0f) {
-                fPeriod = 4.0f * (gTerRenderer.pObjectStateList[i].f0 - gTerRenderer.fTreeMinPeriod) + 1.5f;
-                if (gTerRenderer.pObjectStateList[i].n18 == 3) {
-                    gTerRenderer.pObjectStateList[i].f4 =
+            gTerRenderer.pObjectStateList[i].nPoseFrames += (u32)(FRAME_RATE * fTime);
+            if (gTerRenderer.pObjectStateList[i].nPose == gTerRenderer.pObjectStateList[i].nTargetPose
+                || gTerRenderer.pObjectStateList[i].fPoseChangeTimer > 0.0f) {
+                fPeriod = 4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod) + 1.5f;
+                if (gTerRenderer.pObjectStateList[i].nPose == 3) {
+                    gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(10.0f
                                            * (6.2831855f
-                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nC,
+                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 10.0f)
                                               / fPeriod))
                         + 0.5f;
                 } else {
-                    gTerRenderer.pObjectStateList[i].f4 =
+                    gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(0.5f
                                            * (6.2831855f
-                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nC,
+                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 0.5f)
                                               / fPeriod))
                         + 0.5f;
                 }
-                gTerRenderer.pObjectStateList[i].f14 -= fTime;
+                gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
             } else {
                 for (k = 0; k < sizeof(gTerCrowdPoseSteps) / sizeof(gTerCrowdPoseSteps[0]); k++) {
-                    if (gTerRenderer.pObjectStateList[i].n18 == gTerCrowdPoseSteps[k].n0
-                        && gTerRenderer.pObjectStateList[i].n1C == gTerCrowdPoseSteps[k].n4) {
-                        fStep = gTerCrowdPoseSteps[k].fC - gTerRenderer.pObjectStateList[i].f4;
-                        if (gTerRenderer.pObjectStateList[i].n18 == 2
-                            || 3 == gTerRenderer.pObjectStateList[i].n18) {
+                    if (gTerRenderer.pObjectStateList[i].nPose == gTerCrowdPoseSteps[k].nPose
+                        && gTerRenderer.pObjectStateList[i].nTargetPose == gTerCrowdPoseSteps[k].nTargetPose) {
+                        fStep = gTerCrowdPoseSteps[k].fEndValue - gTerRenderer.pObjectStateList[i].fInterpValue;
+                        if (gTerRenderer.pObjectStateList[i].nPose == 2
+                            || 3 == gTerRenderer.pObjectStateList[i].nPose) {
                             if (fStep > 6.0f * fTime) {
                                 fStep = 6.0f * fTime;
                             }
@@ -1724,55 +1724,55 @@ void Ter_AnimateObjects(void) {
                                 fStep = -4.0f * fTime;
                             }
                         }
-                        gTerRenderer.pObjectStateList[i].f4 += fStep;
-                        if (fabsf(gTerRenderer.pObjectStateList[i].f4 - gTerCrowdPoseSteps[k].fC) < 0.01f) {
-                            gTerRenderer.pObjectStateList[i].n18 = gTerCrowdPoseSteps[k].n8;
-                            gTerRenderer.pObjectStateList[i].f4 = gTerCrowdPoseSteps[k].f10;
-                            gTerRenderer.pObjectStateList[i].nC = 0;
+                        gTerRenderer.pObjectStateList[i].fInterpValue += fStep;
+                        if (fabsf(gTerRenderer.pObjectStateList[i].fInterpValue - gTerCrowdPoseSteps[k].fEndValue) < 0.01f) {
+                            gTerRenderer.pObjectStateList[i].nPose = gTerCrowdPoseSteps[k].nNextPose;
+                            gTerRenderer.pObjectStateList[i].fInterpValue = gTerCrowdPoseSteps[k].fNextStartValue;
+                            gTerRenderer.pObjectStateList[i].nPoseFrames = 0;
                             break;
                         }
                     }
                 }
             }
         } else if ((uFlags0 & UOBJMESH_F0_POSES) && (uFlags3 & 0x40)) {
-            gTerRenderer.pObjectStateList[i].nC += (u32)(FRAME_RATE * fTime);
-            if (gTerRenderer.pObjectStateList[i].n18 == gTerRenderer.pObjectStateList[i].n1C
-                || gTerRenderer.pObjectStateList[i].f14 > 0.0f) {
-                if (gTerRenderer.pObjectStateList[i].n18 == 0) {
-                    gTerRenderer.pObjectStateList[i].f4 -= 5.0f * fTime;
-                    if (gTerRenderer.pObjectStateList[i].f4 < 0.0f) {
-                        gTerRenderer.pObjectStateList[i].f4 = 0.0f;
+            gTerRenderer.pObjectStateList[i].nPoseFrames += (u32)(FRAME_RATE * fTime);
+            if (gTerRenderer.pObjectStateList[i].nPose == gTerRenderer.pObjectStateList[i].nTargetPose
+                || gTerRenderer.pObjectStateList[i].fPoseChangeTimer > 0.0f) {
+                if (gTerRenderer.pObjectStateList[i].nPose == 0) {
+                    gTerRenderer.pObjectStateList[i].fInterpValue -= 5.0f * fTime;
+                    if (gTerRenderer.pObjectStateList[i].fInterpValue < 0.0f) {
+                        gTerRenderer.pObjectStateList[i].fInterpValue = 0.0f;
                     }
-                    gTerRenderer.pObjectStateList[i].f14 -= fTime;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
                 } else {
                     fPeriod =
-                        4.0f * (gTerRenderer.pObjectStateList[i].f0 - gTerRenderer.fTreeMinPeriod) + 1.5f;
-                    if (gTerRenderer.pObjectStateList[i].n18 == 1) {
-                        gTerRenderer.pObjectStateList[i].f4 =
+                        4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod) + 1.5f;
+                    if (gTerRenderer.pObjectStateList[i].nPose == 1) {
+                        gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(10.0f
                                                * (6.2831855f
-                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nC,
+                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 10.0f)
                                                   / fPeriod))
                             + 0.5f;
                     } else {
-                        gTerRenderer.pObjectStateList[i].f4 =
+                        gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(0.5f
                                                * (6.2831855f
-                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nC,
+                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 0.5f)
                                                   / fPeriod))
                             + 0.5f;
                     }
-                    gTerRenderer.pObjectStateList[i].f14 -= fTime;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
                 }
             } else {
                 for (k = 0; k < sizeof(gTerCrowdPoseStepsFlag40) / sizeof(gTerCrowdPoseStepsFlag40[0]); k++) {
-                    if (gTerRenderer.pObjectStateList[i].n18 == gTerCrowdPoseStepsFlag40[k].n0
-                        && gTerRenderer.pObjectStateList[i].n1C == gTerCrowdPoseStepsFlag40[k].n4) {
-                        fStep = gTerCrowdPoseStepsFlag40[k].fC - gTerRenderer.pObjectStateList[i].f4;
-                        if (gTerRenderer.pObjectStateList[i].n18 == 2
-                            || 3 == gTerRenderer.pObjectStateList[i].n18) {
+                    if (gTerRenderer.pObjectStateList[i].nPose == gTerCrowdPoseStepsFlag40[k].nPose
+                        && gTerRenderer.pObjectStateList[i].nTargetPose == gTerCrowdPoseStepsFlag40[k].nTargetPose) {
+                        fStep = gTerCrowdPoseStepsFlag40[k].fEndValue - gTerRenderer.pObjectStateList[i].fInterpValue;
+                        if (gTerRenderer.pObjectStateList[i].nPose == 2
+                            || 3 == gTerRenderer.pObjectStateList[i].nPose) {
                             if (fStep > 6.0f * fTime) {
                                 fStep = 6.0f * fTime;
                             }
@@ -1787,45 +1787,45 @@ void Ter_AnimateObjects(void) {
                                 fStep = -4.0f * fTime;
                             }
                         }
-                        gTerRenderer.pObjectStateList[i].f4 += fStep;
-                        if (fabsf(gTerRenderer.pObjectStateList[i].f4 - gTerCrowdPoseStepsFlag40[k].fC)
+                        gTerRenderer.pObjectStateList[i].fInterpValue += fStep;
+                        if (fabsf(gTerRenderer.pObjectStateList[i].fInterpValue - gTerCrowdPoseStepsFlag40[k].fEndValue)
                             < 0.01f) {
-                            gTerRenderer.pObjectStateList[i].n18 = gTerCrowdPoseStepsFlag40[k].n8;
-                            gTerRenderer.pObjectStateList[i].f4 = gTerCrowdPoseStepsFlag40[k].f10;
-                            gTerRenderer.pObjectStateList[i].nC = 0;
+                            gTerRenderer.pObjectStateList[i].nPose = gTerCrowdPoseStepsFlag40[k].nNextPose;
+                            gTerRenderer.pObjectStateList[i].fInterpValue = gTerCrowdPoseStepsFlag40[k].fNextStartValue;
+                            gTerRenderer.pObjectStateList[i].nPoseFrames = 0;
                             break;
                         }
                     }
                 }
             }
         } else if (uFlags3 & 1) {
-            if (gTerRenderer.pObjectStateList[i].n1C == 1) {
-                gTerRenderer.pObjectStateList[i].f4 += fTime;
-                if (gTerRenderer.pObjectStateList[i].f4 > 1.0f) {
-                    gTerRenderer.pObjectStateList[i].f4 = 1.0f;
+            if (gTerRenderer.pObjectStateList[i].nTargetPose == 1) {
+                gTerRenderer.pObjectStateList[i].fInterpValue += fTime;
+                if (gTerRenderer.pObjectStateList[i].fInterpValue > 1.0f) {
+                    gTerRenderer.pObjectStateList[i].fInterpValue = 1.0f;
                 }
             } else {
-                gTerRenderer.pObjectStateList[i].f4 = 0.0f;
+                gTerRenderer.pObjectStateList[i].fInterpValue = 0.0f;
             }
         } else {
             fSum = 1.0f + gTerRenderer.fTreeNoiseAmplitudeScale;
             fScale = 1.0f / fSum;
             fNoise = gTerRenderer.fTreeNoiseAmplitudeScale;
-            gTerRenderer.pObjectStateList[i].f4 =
+            gTerRenderer.pObjectStateList[i].fInterpValue =
                 0.5f * fScale
                     * sinf(6.2831855f
                                   * Ter_GetTimeInCycle(gSession.nFrameCount,
-                                                       gTerRenderer.pObjectStateList[i].f0)
-                                  / gTerRenderer.pObjectStateList[i].f0)
+                                                       gTerRenderer.pObjectStateList[i].fPeriod)
+                                  / gTerRenderer.pObjectStateList[i].fPeriod)
                 + 0.5f * (fScale * fNoise)
                       * sinf(6.2831855f
                                     * Ter_GetTimeInCycle(gSession.nFrameCount,
                                                   gTerRenderer.fTreeNoisePeriodScale
-                                                      * gTerRenderer.pObjectStateList[i].f0)
+                                                      * gTerRenderer.pObjectStateList[i].fPeriod)
                                     / (gTerRenderer.fTreeNoisePeriodScale
-                                       * gTerRenderer.pObjectStateList[i].f0));
-            gTerRenderer.pObjectStateList[i].f4 *= gTerRenderer.fTreeOverdrive;
-            gTerRenderer.pObjectStateList[i].f4 += 0.5f;
+                                       * gTerRenderer.pObjectStateList[i].fPeriod));
+            gTerRenderer.pObjectStateList[i].fInterpValue *= gTerRenderer.fTreeOverdrive;
+            gTerRenderer.pObjectStateList[i].fInterpValue += 0.5f;
         }
     }
 }
@@ -1900,8 +1900,8 @@ static void Ter_LODLoadCallback(TStreamData* pObject) {
     TerLODData* pData = (TerLODData*)pObject->pData;
     s32 nRem;
 
-    gTerLODDataNear = pData->fC;
-    gTerLODDataFar = pData->f10;
+    gTerLODDataNear = pData->fNear;
+    gTerLODDataFar = pData->fFar;
     Circular_MemFreeFunc(pObject);
     // A value that is not a multiple of gTerLODStepSize gets its remainder added (a multiple only
     // when the remainder was half of it).
@@ -1933,7 +1933,8 @@ static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
 // The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_TeeLoadCallback and
 // Ter_PinLoadCallback fill them), readies the collision data, fills light sets 2, 0 and 1 from the
 // hole's lights and makes set 3 current, and hands the glows the course's values (pGlow, or
-// defaults). The light vector gSession.f5B3C..f5B48 is the hole's own (v60) when it has one, else
+// defaults). The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
+// (vShadowLightPosition) when it has one, else
 // the glows' vector; it is raised to at least its distance across the ground and made at least 2000
 // long.
 static void Ter_CourseLoadCallback(TStreamData* pObject) {
@@ -1971,16 +1972,16 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     LF_ResetCurrentFogSettings();
     pGlow = gTerRenderer.pCourse->pGlow;
     if (pGlow != NULL) {
-        v18[0] = pGlow->v10[0];
-        v18[1] = pGlow->v10[1];
-        v18[2] = pGlow->v10[2];
-        v18[3] = pGlow->v10[3];
-        v8[0] = pGlow->v0[0];
-        v8[1] = pGlow->v0[1];
-        v8[2] = pGlow->v0[2];
+        v18[0] = pGlow->vSunColor[0];
+        v18[1] = pGlow->vSunColor[1];
+        v18[2] = pGlow->vSunColor[2];
+        v18[3] = pGlow->vSunColor[3];
+        v8[0] = pGlow->vSunPosition[0];
+        v8[1] = pGlow->vSunPosition[1];
+        v8[2] = pGlow->vSunPosition[2];
         v8[3] = 1.0f;
-        if (pGlow->nC <= 3) {
-            nGlow = pGlow->nC;
+        if (pGlow->nFlareType <= 3) {
+            nGlow = pGlow->nFlareType;
         } else {
             nGlow = 1;
         }
@@ -1998,25 +1999,25 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     SF_vSetSunColor(v18);
     SF_vSetSunPosition(v8);
     SF_vSetFlareType(nGlow);
-    if (gTerRenderer.pCourse->v60[0] || gTerRenderer.pCourse->v60[1] || gTerRenderer.pCourse->v60[2]) {
-        gSession.f5B3C = gTerRenderer.pCourse->v60[0];
-        gSession.f5B40 = gTerRenderer.pCourse->v60[1];
-        gSession.f5B44 = gTerRenderer.pCourse->v60[2];
-        gSession.f5B48 = 1.0f;
+    if (gTerRenderer.pCourse->vShadowLightPosition[0] || gTerRenderer.pCourse->vShadowLightPosition[1] || gTerRenderer.pCourse->vShadowLightPosition[2]) {
+        gSession.fShadowLightX = gTerRenderer.pCourse->vShadowLightPosition[0];
+        gSession.fShadowLightY = gTerRenderer.pCourse->vShadowLightPosition[1];
+        gSession.fShadowLightZ = gTerRenderer.pCourse->vShadowLightPosition[2];
+        gSession.fUnreadShadowLightW = 1.0f;
     } else {
-        gSession.f5B3C = v8[0];
-        gSession.f5B40 = v8[1];
-        gSession.f5B44 = v8[2];
-        gSession.f5B48 = v8[3];
+        gSession.fShadowLightX = v8[0];
+        gSession.fShadowLightY = v8[1];
+        gSession.fShadowLightZ = v8[2];
+        gSession.fUnreadShadowLightW = v8[3];
     }
-    fLength = Math_Sqrt(gSession.f5B3C * gSession.f5B3C + gSession.f5B44 * gSession.f5B44);
-    if (gSession.f5B40 < fLength) {
-        gSession.f5B40 = fLength;
+    fLength = Math_Sqrt(gSession.fShadowLightX * gSession.fShadowLightX + gSession.fShadowLightZ * gSession.fShadowLightZ);
+    if (gSession.fShadowLightY < fLength) {
+        gSession.fShadowLightY = fLength;
     }
-    // f5B3C and the two floats after it are read as one vector
-    fLength = Math_Sqrt(LLMath_LengthSquared3(&gSession.f5B3C));
+    // fShadowLightX and the two floats after it are read as one vector
+    fLength = Math_Sqrt(LLMath_LengthSquared3(&gSession.fShadowLightX));
     if (fLength < 2000.0f && fLength > 0.0f) {
-        Vec3_Scale(2000.0f / fLength, &gSession.f5B3C, &gSession.f5B3C);
+        Vec3_Scale(2000.0f / fLength, &gSession.fShadowLightX, &gSession.fShadowLightX);
     }
     i = Game_GetCourse();
     if (i >= 21) {
@@ -2232,8 +2233,8 @@ static void Ter_DrawGrassPatches(int nRenderPass) {
             for (i = gTerRenderer.iNumGrassPatches - 1; i >= 0; i--) {
                 pPatch = &gTerRenderer.xpGrassPatchList[i];
                 if (pPatch->eClipMethod == nClip && pPatch->iRenderPass == nRenderPass
-                    && (pPatch->n1C & nPassBit)) {
-                    Ter_DrawPatchGround(pPatch->pGround, nClip, nPass, pPatch->n1C, pPatch->n18, pPatch->n20,
+                    && (pPatch->uGroundFlags2 & nPassBit)) {
+                    Ter_DrawPatchGround(pPatch->pGround, nClip, nPass, pPatch->uGroundFlags2, pPatch->uGroundFlags3, pPatch->uPatchFlags1,
                                         &bFirst,
                                 0, 1, pPatch->fDistance, pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
                 }
@@ -2273,8 +2274,8 @@ static void Ter_DrawGrassPatchesPass3(void) {
         RenderState_Flush();
         for (i = gTerRenderer.iNumGrassPatches - 1; i >= 0; i--) {
             pPatch = &gTerRenderer.xpGrassPatchList[i];
-            if (pPatch->eClipMethod == nClip && (pPatch->n1C & 0x80)) {
-                Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->n1C, pPatch->n18, pPatch->n20,
+            if (pPatch->eClipMethod == nClip && (pPatch->uGroundFlags2 & 0x80)) {
+                Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2, pPatch->uGroundFlags3, pPatch->uPatchFlags1,
                                     &bFirst, 0,
                             1, pPatch->fDistance, pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
             }
@@ -2306,7 +2307,7 @@ static void Ter_BuildGrassPatchList(void* pUnused) {
     pGrass = gTerRenderer.xpGrassPatchList;
     for (i = 0; i < gTerRenderer.iTotalPatches; i++) {
         pPatch = &gTerRenderer.pPatchList[i];
-        if ((pPatch->n1C & 0x80) || (Ter_GetMeshFlags(Ter_GetGroundDrawMesh(pPatch->pGround), 3) & 8)) {
+        if ((pPatch->uGroundFlags2 & 0x80) || (Ter_GetMeshFlags(Ter_GetGroundDrawMesh(pPatch->pGround), 3) & 8)) {
             fRadius = Ter_GetMeshBoundingSphere(Ter_GetGroundDrawMesh(pPatch->pGround))[3];
             fDist = LLMath_DistanceBetween3(gTerRenderer.xCameraReferencePos,
                                              Ter_GetMeshBoundingSphere(
@@ -2533,9 +2534,9 @@ static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode) {
     return pNode->p14;
 }
 
-// The node's bounding sphere: centre (v58), then radius (f64).
+// The node's bounding sphere: centre (vCenter), then radius (f64).
 static f32* Ter_GetMeshBoundingSphere(UObjMesh* pNode) {
-    return pNode->pInfo->v58;
+    return pNode->pInfo->vCenter;
 }
 
 // A flag byte of the node (aFlags); this file reads bytes 0-3.
@@ -2549,7 +2550,7 @@ static UObjMesh* Ter_GetMeshChild(UObjMesh* pNode, s32 n) {
 
 // How many nodes the node holds.
 static s32 Ter_GetMeshChildCount(UObjMesh* pNode) {
-    return pNode->pInfo->n0;
+    return pNode->pInfo->nChildren;
 }
 
 // The root of the hole data's model tree (the pointer at offset 0xEC of the hole data, whose layout
@@ -2558,9 +2559,9 @@ static UObjMesh* Ter_GetHoleModelRoot(u8* pHoleData) {
     return *(UObjMesh**)(pHoleData + 0xEC);
 }
 
-// A terrain object's bounds (pInfo->a68): its centre [0..2], a radius [3] and a height [7].
+// A terrain object's bounds (pInfo->aBounds): its centre [0..2], a radius [3] and a height [7].
 static f32* Ter_GetMeshBounds(UObjMesh* pMesh) {
-    return pMesh->pInfo->a68;
+    return pMesh->pInfo->aBounds;
 }
 
 // Draws the mesh's part nDrawPart, when that part is in use (ObjPart_Draw), as Object_DrawMesh
@@ -2571,15 +2572,15 @@ static void Ter_DrawMeshCurrentPart(UObjMesh* pMesh) {
     }
 }
 
-// A terrain object's draw flag byte (pInfo->b8B): bit 1, drawn without z writes
+// A terrain object's draw flag byte (pInfo->uDrawFlags): bit 1, drawn without z writes
 // (Ter_SetObjectRenderState).
 static s32 Ter_GetMeshDrawFlags(UObjMesh* pMesh) {
-    return pMesh->pInfo->b8B;
+    return pMesh->pInfo->uDrawFlags;
 }
 
-// What a terrain object's mipmap bias is scaled by (pInfo->f54).
+// What a terrain object's mipmap bias is scaled by (pInfo->fMipmapBiasScale).
 static f32 Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh) {
-    return pMesh->pInfo->f54;
+    return pMesh->pInfo->fMipmapBiasScale;
 }
 
 // The mesh drawn for a patch's ground (pC): Ter_BuildGrassPatchList tests its flags and bounds for
@@ -2612,14 +2613,14 @@ void SF_vSetSunColor(f32* p0) {
 }
 
 // Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):
-// gomainloop.c passes the video field's parity (lbl_80281B88 & 1) each frame outside start-up; when
+// gomainloop.c passes the video field's parity (gDispFrameCount & 1) each frame outside start-up; when
 // the value equals that parity, which with that one caller is always, the stored value flips
 // instead. Nothing reads it.
 void CharacterRender_SetCurrentBuffer(s32 iBuffer) {
     s32 iNew;
 
     iNew = iBuffer;
-    if (iNew == (s32)(lbl_80281B88 & 1)) {
+    if (iNew == (s32)(gDispFrameCount & 1)) {
         iNew = gCharRendCurrentBuffer ^ 1;
     }
     gCharRendCurrentBuffer = iNew;

@@ -293,7 +293,7 @@ static s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellStat
         }
         if (bSelected) {
             *pCellColor = 4;
-        } else if (FE_GetCurrentProfile()->aC8[nId].award.bWon &&
+        } else if (FE_GetCurrentProfile()->aTourWins[nId].award.bWon &&
                    (nDate < CalendarState.nToday ||
                     (CalendarState.bSeasonOver && nDate == CalendarState.nToday))) {
             *pCellColor = 5;

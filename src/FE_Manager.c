@@ -63,8 +63,9 @@ static f32 FE_Manager_StrippedFn(f32 x) {
 }
 
 // Sets the front end's state up once, at start-up (gomainloop fn_8006C720): no player slot loaded
-// or CPU, no backup rows (aBackup -1), no profile backups (p658), no movie queued, the menus' start
-// mode (nMode) -1; bFirstTime, b10 and bTourCardWithheld set, bDemoStarting and nMCRewardMoney
+// or CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
+// start
+// mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and nMCRewardMoney
 // cleared. Then the points uiProcessPolygon.c draws the loading bar's tiles at
 // (UI_InitLoadingBarTilePos) and no loading picture (gUILoadingScreen).
 void FE_vOpenONCE(void) {
@@ -75,14 +76,14 @@ void FE_vOpenONCE(void) {
         gFEState.aBackup[i] = -1;
     }
     gFEState.bFirstTime = 1;
-    gFEState.b10 = 1;
+    gFEState.bMenuScriptFlag = 1;
     gFEState.nMode = -1;
     gFEState.bDemoStarting = 0;
     gFEState.bTourCardWithheld = 1;
     gFEState.nMCRewardMoney = 0;
     gFEState.nMovieNext = 0;
     gFEState.nMovieFree = 0;
-    gFEState.p658 = NULL;
+    gFEState.pProfileBackups = NULL;
     UI_InitLoadingBarTilePos();
     gUILoadingScreen.pPicture = NULL;
 }
@@ -293,7 +294,7 @@ void FE_vCloseModule(void) {
 }
 
 // Allocates the profile the menus work on (gpFEProfile), cleared: slot 0, the slot's own profile
-// (not the working copy), n1 -1; clears every gUITxf2BankState entry and gUILoadingScreen
+// (not the working copy), nMenuScriptValue1 -1; clears every gUITxf2BankState entry and gUILoadingScreen
 // (bRunning, its picture); keeps the hashes of the logo textures "__LogoSquare" and "__LogoRect".
 static void FE_InitManager(void) {
     int i;
@@ -302,11 +303,11 @@ static void FE_InitManager(void) {
     gpFEProfile->bCopy = 0;
     gpFEProfile->bEditingCopy = 0;
     gpFEProfile->nSlot = 0;
-    gpFEProfile->n1 = -1;
+    gpFEProfile->nMenuScriptValue1 = -1;
     for (i = 0; i < FETM_NUM_BANKS; i++) {
-        gUITxf2BankState[i].b0 = 0;
+        gUITxf2BankState[i].bUnreadMarkedOnExit = 0;
         gUITxf2BankState[i].nFreeBeforeMovie = 0;
-        gUITxf2BankState[i].b1 = 0;
+        gUITxf2BankState[i].bUnread = 0;
     }
     gUILoadingScreen.bRunning = 0;
     gUILoadingScreen.pPicture = NULL;
@@ -350,17 +351,17 @@ static void FE_CloseManager(void) {
 }
 
 // Backs up every active save slot's profile (gpSaveData[0..3]) into the row of the same number of
-// the backups (gFEState.p658; menu message GM_vBackupAllProfiles).
+// the backups (gFEState.pProfileBackups; menu message GM_vBackupAllProfiles).
 void FE_BackupAllProfiles(void) {
     int i;
     for (i = 0; i < 4; i++) {
         if (gpSaveData[i].bActive) {
-            Mem_cpy(&gFEState.p658[i], &gpSaveData[i], sizeof(SaveProfile));
+            Mem_cpy(&gFEState.pProfileBackups[i], &gpSaveData[i], sizeof(SaveProfile));
         }
     }
 }
 
-// Backs up save slot nSlot's profile into the backups (gFEState.p658). A slot with a backup row
+// Backs up save slot nSlot's profile into the backups (gFEState.pProfileBackups). A slot with a backup row
 // (aBackup) overwrites it. A slot without one takes row nSlot: when some row is free (not bActive)
 // and it is not row nSlot, the two rows are swapped first (FE_SwapBackupRows), so what sat in row
 // nSlot moves to the free row (no aBackup is changed for it); with no free row, row nSlot is
@@ -370,39 +371,39 @@ void FE_BackupProfileClaimRow(int nSlot) {
     int i;
     if (gFEState.aBackup[nSlot] == -1) {
         for (i = 0; i < 4; i++) {
-            if (!gFEState.p658[i].bActive) {
+            if (!gFEState.pProfileBackups[i].bActive) {
                 nFree = i;
                 break;
             }
         }
         if (nFree == -1) {
-            Mem_cpy(&gFEState.p658[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
+            Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
             gFEState.aBackup[nSlot] = nSlot;
         } else if (nSlot == nFree) {
-            Mem_cpy(&gFEState.p658[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
+            Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
             gFEState.aBackup[nSlot] = nSlot;
         } else {
             FE_SwapBackupRows(nFree, nSlot);
-            Mem_cpy(&gFEState.p658[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
+            Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
             gFEState.aBackup[nSlot] = nSlot;
         }
     } else {
-        Mem_cpy(&gFEState.p658[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
+        Mem_cpy(&gFEState.pProfileBackups[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
     }
 }
 
 // Backs up save slot nSlot's profile into its backup row (gFEState.aBackup[nSlot], menu message
 // GM_vBackupProfile). The slot must have a row: -1 is not checked.
 void FE_BackupProfile(int nSlot) {
-    Mem_cpy(&gFEState.p658[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
+    Mem_cpy(&gFEState.pProfileBackups[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
 }
 
-// Swaps backup rows a and b (gFEState.p658) through a temporary block.
+// Swaps backup rows a and b (gFEState.pProfileBackups) through a temporary block.
 void FE_SwapBackupRows(int a, int b) {
     SaveProfile* pTemp = Circular_MemAllocFunc(sizeof(SaveProfile), MEMTYPE_HIGH, 32, "FE_Manager.c", 1194);
-    Mem_cpy(pTemp, &gFEState.p658[b], sizeof(SaveProfile));
-    Mem_cpy(&gFEState.p658[b], &gFEState.p658[a], sizeof(SaveProfile));
-    Mem_cpy(&gFEState.p658[a], pTemp, sizeof(SaveProfile));
+    Mem_cpy(pTemp, &gFEState.pProfileBackups[b], sizeof(SaveProfile));
+    Mem_cpy(&gFEState.pProfileBackups[b], &gFEState.pProfileBackups[a], sizeof(SaveProfile));
+    Mem_cpy(&gFEState.pProfileBackups[a], pTemp, sizeof(SaveProfile));
     Circular_MemFreeFunc(pTemp);
 }
 
@@ -575,7 +576,7 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
 // lock kind (FE_CrAP_GetPartGMLockIDByAssetNum) and a value n (FE_CrAP_GetPartGMLockValByAssetNum).
 // Unlocked by kind:
 //   0 bit n of aAssetOwned (bought)       2 bit 1 of aUserFlags (UserInfo_GetUserFlag)
-//   6 cheat bit n + 1 (codes "A".."E")    7 award aC8[n] won; 8 n of those 31 won
+//   6 cheat bit n + 1 (codes "A".."E")    7 award aTourWins[n] won; 8 n of those 31 won
 //   9 PGA TOUR season n reached           10 sponsor n's code entered
 //                                            (PasswordManager_IsSponsorshipPasswordEntered) or signed
 //   11 n sponsors signed                  12 an EA Sports Bio of level n or more
@@ -619,12 +620,12 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         bLocked = BitArray_TestBit(gPasswordEnteredBits, aBits[n]) == 0;
         break;
     case 7:
-        bLocked = !pProfile->aC8[n].award.bWon;
+        bLocked = !pProfile->aTourWins[n].award.bWon;
         break;
     case 8:
         bLocked = 1;
         for (i = 0; i < 31; i++) {
-            if (pProfile->aC8[i].award.bWon) {
+            if (pProfile->aTourWins[i].award.bWon) {
                 nCount++;
             }
         }
@@ -1349,30 +1350,31 @@ void FE_vExitUI(void) {
 
 // ---- the profile backups in ARAM ---------------------------------------------------------------
 
-// Moves the profile backups (gFEState.p658) out to ARAM (allocated once, kept in gFEBackupAramAddr)
+// Moves the profile backups (gFEState.pProfileBackups) out to ARAM (allocated once, kept in
+// gFEBackupAramAddr)
 // and frees their main memory; nothing when they are not in main memory (FE_vCloseModule).
 static void FE_MoveBackupsToARAM(void) {
-    if (gFEState.p658 != NULL) {
+    if (gFEState.pProfileBackups != NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
         if (gFEBackupAramAddr == 0) {
             gFEBackupAramAddr = GoARAM_Alloc(FE_BACKUP_SIZE);
         }
-        GoARAM_WaitTransfer(GoARAM_CopyToAram(gFEState.p658, gFEBackupAramAddr, gFEBackupSize));
-        Circular_MemFreeFunc(gFEState.p658);
-        gFEState.p658 = NULL;
+        GoARAM_WaitTransfer(GoARAM_CopyToAram(gFEState.pProfileBackups, gFEBackupAramAddr, gFEBackupSize));
+        Circular_MemFreeFunc(gFEState.pProfileBackups);
+        gFEState.pProfileBackups = NULL;
     }
 }
 
-// Gives the profile backups (gFEState.p658) main memory again, cleared, and copies them back from
+// Gives the profile backups (gFEState.pProfileBackups) main memory again, cleared, and copies them back from
 // ARAM if they were there, freeing the ARAM (FE_vInitModule). Nothing when they are already in main
 // memory.
 static void FE_RestoreBackupsFromARAM(void) {
-    if (gFEState.p658 == NULL) {
+    if (gFEState.pProfileBackups == NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
-        gFEState.p658 = Circular_MemAllocFunc(gFEBackupSize, MEMTYPE_LOW, 32, "FE_Manager.c", 2778);
-        memset(gFEState.p658, 0, gFEBackupSize);
+        gFEState.pProfileBackups = Circular_MemAllocFunc(gFEBackupSize, MEMTYPE_LOW, 32, "FE_Manager.c", 2778);
+        memset(gFEState.pProfileBackups, 0, gFEBackupSize);
         if (gFEBackupAramAddr != 0) {
-            GoARAM_WaitTransfer(GoARAM_CopyFromAram(gFEState.p658, gFEBackupAramAddr, gFEBackupSize));
+            GoARAM_WaitTransfer(GoARAM_CopyFromAram(gFEState.pProfileBackups, gFEBackupAramAddr, gFEBackupSize));
             GoARAM_Free(gFEBackupAramAddr);
             gFEBackupAramAddr = 0;
         }

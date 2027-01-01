@@ -180,7 +180,7 @@ static f32 UI_EATraxFadeAlpha(f32 fAlpha) {
     return fAlpha;
 }
 
-// The song's three lines (gEATraxSongs[nTrack]: sz0, the song's name in quotes, sz100), one under
+// The song's three lines (gEATraxSongs[nTrack]: szArtist, the song's name in quotes, szAlbum), one under
 // the other in the box, drawn at once in black at the box's alpha in font nFont.
 static void UI_EATraxDrawSongNames(void) {
     f32 vColour[4] = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -192,12 +192,12 @@ static void UI_EATraxDrawSongNames(void) {
     fn_80012B9C(0.8f, 0.8f);
     fn_8006A9AC(vColour);
     UFont_SetFont(gEATraxDisplay.nFont);
-    UFont_DrawString(gEATraxSongs[nTrack].sz0, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
+    UFont_DrawString(gEATraxSongs[nTrack].szArtist, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
                 UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY());
     sprintf(szSong, "\"%s\"", gEATraxSongs[nTrack].szSong);
     UFont_DrawString(szSong, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
                 0.029f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
-    UFont_DrawString(gEATraxSongs[nTrack].sz100, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
+    UFont_DrawString(gEATraxSongs[nTrack].szAlbum, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
                 0.058f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
     FO_vSetCurrentAddMode(0);
     FO_vSetCurrentColor(11);

@@ -36,7 +36,8 @@ s32 gFEGolferCycle[4][5] = {
 // there, char.c's front-end golfer stream callback a golfer that has just come in.
 f32 gFEGolferPos[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-// Per screen kind: two vectors copied into CrAPState.v120 and v130 (all three are the same).
+// Per screen kind: two vectors copied into CrAPState.vUnreadScreenVector1 and vUnreadScreenVector2 (all three
+// are the same).
 f32 lbl_80189A40[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
 f32 lbl_80189A60[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
 f32 lbl_80189A80[2][4] = { { 0.5f, 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f } };
@@ -72,7 +73,7 @@ FEGolferState gFEStreamStates[FE_NUM_GOLFER_STATES] = {
       FE_StreamFunc_SwapTexturesClose, FE_StreamFunc_SwapTexturesInterrupt, 1 },
 };
 
-GxTexture gFEBufferTextures[2];     // over lbl_80281BA4's two image buffers (FE_InitGolferTextures)
+GxTexture gFEBufferTextures[2];     // over gDispImageBuffers's two image buffers (FE_InitGolferTextures)
 // the golfer copied out of the frame (FE_CopyGolferToTexture; fn_8002A624's pixels), drawn faded
 // by FE_DrawGolferTexture
 GxTexture gFEScreenCopyTex;
@@ -80,7 +81,8 @@ FEGolferMachine gFEStreamStateMgr;  // the loader's state machine (FE_StreamInit
 
 s32 gFEOffscreenBufferRender = 1;   // draw the golfer through gFEScreenCopyTex (FE_SetOffscreenBufferRender)
 f32 gFEDimAlphaMax = 0.17f;         // while bDimmed is set: the most the display's alpha fAlpha may be
-f32 lbl_80281338 = 0.1f;            // while bDimmed is set: f140, f144 and f148 (written only)
+f32 lbl_80281338 = 0.1f;            // while bDimmed is set: fUnreadRed, fUnreadGreen and fUnreadBlue (written
+                                    // only)
 u8  gFEGolferEnabled = 1;           // never cleared; 0 would stop animating and drawing the golfer
 s32 gFELastDrawnGolfer = -1;        // } the golfer and profile slot last drawn (FE_RenderGolfer); -1 after
 s32 gFELastDrawnSlot = -1;          // } a load, so he is given his ball and textures again
@@ -135,25 +137,25 @@ static void FE_CharMgrInit(void) {
     gpCrAPState->nTempClub = -1;
     gpCrAPState->nIdleCount = 0;
     gpCrAPState->szCurAnim[0] = '\0';
-    gpCrAPState->b85 = 1;
+    gpCrAPState->bPinnedToSpot = 1;
     gpCrAPState->bHidden = 0;
-    gpCrAPState->b91 = 1;
-    gpCrAPState->b88 = 0;
-    gpCrAPState->b89 = 0;
-    gpCrAPState->b84 = 1;
-    gpCrAPState->b82 = 0;
+    gpCrAPState->bCycleGolfers = 1;
+    gpCrAPState->bDrawDisabled = 0;
+    gpCrAPState->bUnread2 = 0;
+    gpCrAPState->bUnread1 = 1;
+    gpCrAPState->bNextClipStarted = 0;
     gpCrAPState->bDimmed = 0;
     gpCrAPState->fAlpha = 0.5f;
-    gpCrAPState->nBC = 0;
-    gpCrAPState->b87 = 0;
+    gpCrAPState->nUnreadLoadingSlot = 0;
+    gpCrAPState->bRefreshGolfer = 0;
     gpCrAPState->bClearCache = 0;
-    gpCrAPState->n8C = -1;
-    gpCrAPState->n194 = 0;
-    gpCrAPState->n198 = Misc_RandFunc(RANDOM_GAME) & 3;
+    gpCrAPState->nStreamingGolferId = -1;
+    gpCrAPState->nCycleColumn = 0;
+    gpCrAPState->nCycleRow = Misc_RandFunc(RANDOM_GAME) & 3;
     gpCrAPState->fFacing = 0.0f;
     gpCrAPState->fTargetFacing = 0.0f;
-    gpCrAPState->b1B0 = 0;
-    gpCrAPState->b90 = 0;
+    gpCrAPState->bUnread3 = 0;
+    gpCrAPState->bFreeAllBeforeLoad = 0;
     gpCrAPState->bClubStatesAllowed = 1;
     gpCrAPState->bTexSwapDue = 0;
     gpCrAPState->bZoom = 0;
@@ -176,20 +178,20 @@ static void FE_CharMgrInit(void) {
         gpCrAPState->aGolfer[i].pPrev = &gpCrAPState->aGolfer[nPrev];
         gpCrAPState->aGolfer[i].pNext = &gpCrAPState->aGolfer[nNext];
         gpCrAPState->aGolfer[i].bLoaded = 0;
-        gpCrAPState->aGolfer[i].nGolferId = gFEGolferCycle[gpCrAPState->n198][gpCrAPState->n194];
-        gpCrAPState->n194++;
-        if (gpCrAPState->n194 >= 5) {
-            gpCrAPState->n194 = 0;
-            gpCrAPState->n198++;
-            if (gpCrAPState->n198 >= 4) {
-                gpCrAPState->n198 = 0;
+        gpCrAPState->aGolfer[i].nGolferId = gFEGolferCycle[gpCrAPState->nCycleRow][gpCrAPState->nCycleColumn];
+        gpCrAPState->nCycleColumn++;
+        if (gpCrAPState->nCycleColumn >= 5) {
+            gpCrAPState->nCycleColumn = 0;
+            gpCrAPState->nCycleRow++;
+            if (gpCrAPState->nCycleRow >= 4) {
+                gpCrAPState->nCycleRow = 0;
             }
         }
     }
     gpCrAPState->pShown = &gpCrAPState->aGolfer[0];
     gPlayers[0].pChar = gpCrAPState->pShown->pChar;
     gpCrAPState->pLoadingGolfer = &gpCrAPState->aGolfer[0];
-    gpCrAPState->n190 = 0;
+    gpCrAPState->nUnreadLoads = 0;
     FE_StreamInitStateMgr();
     gpCrAPState->nTexSwapState = 0;
 }
@@ -206,7 +208,8 @@ void FE_CharMgrClose(void) {
 // Show golfer nGolfer (the menus' message GM_vCharStream): the loader is interrupted
 // and sent back to idle; if the shown slot's pNext or pPrev holds him, that becomes the shown slot,
 // else the shown slot gets his id to load. Golfers 7 and 29 (as nGolfer, nOtherA or nOtherB) set
-// b90: every slot's character is freed before the next load (FE_StreamManageCRaPMemory). On screen
+// bFreeAllBeforeLoad: every slot's character is freed before the next load (FE_StreamManageCRaPMemory). On
+// screen
 // kind 3 his animation starts again (FE_vLoadNextCrAPAnim).
 void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     FE_StreamInterruptState();
@@ -214,13 +217,13 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     if (nGolfer == 7 || nGolfer == 29) {
         nOtherA = -1;
         nOtherB = -1;
-        gpCrAPState->b90 = 1;
+        gpCrAPState->bFreeAllBeforeLoad = 1;
     }
     if (nOtherB == 7 || nOtherB == 29) {
-        gpCrAPState->b90 = 1;
+        gpCrAPState->bFreeAllBeforeLoad = 1;
     }
     if (nOtherA == 7 || nOtherA == 29) {
-        gpCrAPState->b90 = 1;
+        gpCrAPState->bFreeAllBeforeLoad = 1;
     }
     if (gpCrAPState->pShown->nGolferId != nGolfer) {
         if (gpCrAPState->pShown->pNext->nGolferId == nGolfer) {
@@ -235,20 +238,20 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
             gpCrAPState->pShown->nSetupKind = -1;
         }
     }
-    gpCrAPState->b87 = 1;
+    gpCrAPState->bRefreshGolfer = 1;
     FE_vFreeUnusedCharacters();
     if (gpCrAPState->nScreenKind == 3) {
         FE_vLoadNextCrAPAnim(0);
     }
 }
 
-// Before golfer 7 or 29 loads (b90): flag every slot that still holds a character to be freed
-// (bFree) and return 0 until none does, then clear b90. Returns 1 when loading may go on.
+// Before golfer 7 or 29 loads (bFreeAllBeforeLoad): flag every slot that still holds a character to be freed
+// (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1 when loading may go on.
 static u8 FE_StreamManageCRaPMemory(void) {
     u8 bAllFree;
     int i;
 
-    if (gpCrAPState->b90) {
+    if (gpCrAPState->bFreeAllBeforeLoad) {
         bAllFree = 1;
         for (i = 0; i < CRAP_NUM_GOLFERS; i++) {
             if (gpCrAPState->aGolfer[i].pChar != NULL) {
@@ -257,7 +260,7 @@ static u8 FE_StreamManageCRaPMemory(void) {
             }
         }
         if (bAllFree) {
-            gpCrAPState->b90 = 0;
+            gpCrAPState->bFreeAllBeforeLoad = 0;
             return 1;
         }
         return 0;
@@ -272,7 +275,8 @@ static void FE_StreamFunc_IdleClose(void) {
 }
 
 // The idle state's update: pick the next golfer to load, the shown one first, then its pNext and
-// pPrev, skipping one already loaded (bLoaded) or with no id. The pick becomes pLoadingGolfer (nBC says
+// pPrev, skipping one already loaded (bLoaded) or with no id. The pick becomes pLoadingGolfer
+// (nUnreadLoadingSlot says
 // which); a slot that still holds a character is flagged to be freed first (bFree), and once the
 // memory is free (FE_StreamManageCRaPMemory) the state finishes, on to the skin state. A golfer
 // another slot already has is not loaded again (for the shown one, FE_vClearGolferCache stops the
@@ -294,7 +298,7 @@ static void FE_StreamFunc_IdleUpdate(void) {
             return;
         }
         gpCrAPState->pLoadingGolfer = gpCrAPState->pShown;
-        gpCrAPState->nBC = 0;
+        gpCrAPState->nUnreadLoadingSlot = 0;
         if (gpCrAPState->pLoadingGolfer->pChar != NULL) {
             gpCrAPState->pLoadingGolfer->bFree = 1;
             return;
@@ -305,7 +309,7 @@ static void FE_StreamFunc_IdleUpdate(void) {
     } else if (pGolfer->pNext->bLoaded == 0 && pGolfer->pNext->nGolferId != -1) {
         if (FE_IsGolferInOtherSlot(pGolfer->pNext->nGolferId, pGolfer->pNext)) return;
         gpCrAPState->pLoadingGolfer = gpCrAPState->pShown->pNext;
-        gpCrAPState->nBC = 1;
+        gpCrAPState->nUnreadLoadingSlot = 1;
         if (gpCrAPState->pLoadingGolfer->pChar != NULL) {
             gpCrAPState->pLoadingGolfer->bFree = 1;
             return;
@@ -316,7 +320,7 @@ static void FE_StreamFunc_IdleUpdate(void) {
     } else if (pGolfer->pPrev->bLoaded == 0 && pGolfer->pPrev->nGolferId != -1) {
         if (FE_IsGolferInOtherSlot(pGolfer->pPrev->nGolferId, pGolfer->pPrev)) return;
         gpCrAPState->pLoadingGolfer = gpCrAPState->pShown->pPrev;
-        gpCrAPState->nBC = 2;
+        gpCrAPState->nUnreadLoadingSlot = 2;
         if (gpCrAPState->pLoadingGolfer->pChar != NULL) {
             gpCrAPState->pLoadingGolfer->bFree = 1;
             return;
@@ -332,14 +336,14 @@ static void FE_StreamFunc_IdleInterrupt(void) {
 
 // The skin state's start: open the stream of the front-end character file of the golfer being
 // loaded (pLoadingGolfer; StreamManagerFEChar_SetupFileStream, FE_OpenGolferStream) and note his id as
-// streamed (nStreamedId, n8C); n190 counts the loads.
+// streamed (nStreamedId, nStreamingGolferId); nUnreadLoads counts the loads.
 static void FE_StreamFunc_SkinInit(void) {
     StreamManagerFEChar_SetupFileStream(gpCrAPState->pLoadingGolfer->nGolferId,
                                         gpCrAPState->pLoadingGolfer->nIndex);
     FE_OpenGolferStream();
     gpCrAPState->pLoadingGolfer->nStreamedId = gpCrAPState->pLoadingGolfer->nGolferId;
-    gpCrAPState->n8C = gpCrAPState->pLoadingGolfer->nGolferId;
-    gpCrAPState->n190++;
+    gpCrAPState->nStreamingGolferId = gpCrAPState->pLoadingGolfer->nGolferId;
+    gpCrAPState->nUnreadLoads++;
 }
 
 // Close the golfer's stream (FE_CloseGolferStream).
@@ -397,7 +401,7 @@ static void FE_StreamFunc_TexturesUpdate(void) {
             gFELastDrawnGolfer = -1;
             gpCrAPState->pLoadingGolfer->nSetupKind = -1;
         }
-        gpCrAPState->n8C = -1;
+        gpCrAPState->nStreamingGolferId = -1;
         FE_StreamPopState();
     }
 }
@@ -522,31 +526,32 @@ int FE_StreamGetCurrentState(void) {
 }
 
 // Each front-end frame, after FE_vUpdateGolferAll: update the current view and take its camera into
-// the golfer display: an identity matrix in mC0, the camera's position and look point (View vOrigin,
-// vLookPoint) in v100 and v110, and the screen kind's (nScreenKind) pair of vectors (lbl_80189A40, 60, 80)
-// in v120 and v130.
+// the golfer display: an identity matrix in mModel, the camera's position and look point (View vOrigin,
+// vLookPoint) in vUnreadCamPos and vUnreadCamLook, and the screen kind's (nScreenKind) pair of vectors
+// (lbl_80189A40, 60, 80)
+// in vUnreadScreenVector1 and vUnreadScreenVector2.
 void FE_SetupCamera(void) {
     View* pView;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     ViewController_Update(ViewController_GetCurrentViewControllerID());
-    LLMath_IdentifyMat(gpCrAPState->mC0);
-    LLMath_CopyVec(pView->vOrigin, gpCrAPState->v100);
-    LLMath_CopyVec(pView->vLookPoint, gpCrAPState->v110);
+    LLMath_IdentifyMat(gpCrAPState->mModel);
+    LLMath_CopyVec(pView->vOrigin, gpCrAPState->vUnreadCamPos);
+    LLMath_CopyVec(pView->vLookPoint, gpCrAPState->vUnreadCamLook);
     switch (gpCrAPState->nScreenKind) {
     case 0:
-        LLMath_CopyVec(lbl_80189A40[0], gpCrAPState->v120);
-        LLMath_CopyVec(lbl_80189A40[1], gpCrAPState->v130);
+        LLMath_CopyVec(lbl_80189A40[0], gpCrAPState->vUnreadScreenVector1);
+        LLMath_CopyVec(lbl_80189A40[1], gpCrAPState->vUnreadScreenVector2);
         break;
     case 1:
     case 3:
     case 4:
-        LLMath_CopyVec(lbl_80189A60[0], gpCrAPState->v120);
-        LLMath_CopyVec(lbl_80189A60[1], gpCrAPState->v130);
+        LLMath_CopyVec(lbl_80189A60[0], gpCrAPState->vUnreadScreenVector1);
+        LLMath_CopyVec(lbl_80189A60[1], gpCrAPState->vUnreadScreenVector2);
         break;
     case 2:
-        LLMath_CopyVec(lbl_80189A80[0], gpCrAPState->v120);
-        LLMath_CopyVec(lbl_80189A80[1], gpCrAPState->v130);
+        LLMath_CopyVec(lbl_80189A80[0], gpCrAPState->vUnreadScreenVector1);
+        LLMath_CopyVec(lbl_80189A80[1], gpCrAPState->vUnreadScreenVector2);
         break;
     }
 }
@@ -556,7 +561,7 @@ void FE_SetupCamera(void) {
 // animation (nQueuedState), and let the pad turn him (FE_RotateCrAPModel) and zoom
 // (FE_ZoomCrAPModel); set him up again for a new screen kind (FE_SetupCharState) and place him
 // (gFEGolferPos; in the club close-up raised by his club's offset); turn to the next golfer when
-// his animation ends (b91); give a golfer shown afresh his ball logo and textures; then animate,
+// his animation ends (bCycleGolfers); give a golfer shown afresh his ball logo and textures; then animate,
 // pose and light him.
 void FE_vUpdateGolferAll(void) {
     f32 vSaved[4];
@@ -718,13 +723,13 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->fAlpha > gFEDimAlphaMax) {
             gpCrAPState->fAlpha = gFEDimAlphaMax;
         }
-        gpCrAPState->f140 = lbl_80281338;
-        gpCrAPState->f144 = lbl_80281338;
-        gpCrAPState->f148 = lbl_80281338;
+        gpCrAPState->fUnreadRed = lbl_80281338;
+        gpCrAPState->fUnreadGreen = lbl_80281338;
+        gpCrAPState->fUnreadBlue = lbl_80281338;
     } else {
-        gpCrAPState->f140 = 0.5f;
-        gpCrAPState->f144 = 0.5f;
-        gpCrAPState->f148 = 0.5f;
+        gpCrAPState->fUnreadRed = 0.5f;
+        gpCrAPState->fUnreadGreen = 0.5f;
+        gpCrAPState->fUnreadBlue = 0.5f;
     }
     if (fEnd - f180 < 0.5f) {
         fBlend = (fEnd - f180) / 2.0f;
@@ -732,16 +737,16 @@ void FE_vUpdateGolferAll(void) {
     fLeft = fEnd - fTime;
     fHalf = fBlend / 2.0f;
     if (fLeft > fHalf) {
-        gpCrAPState->b82 = 0;
+        gpCrAPState->bNextClipStarted = 0;
     }
     if (gpCrAPState->pShown->pChar != NULL
         && (gpCrAPState->nScreenKind == 2 || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind == 4)
-        && fLeft < fHalf && gpCrAPState->b82 == 0 && gpCrAPState->pShown->pChar->nClubClass == 3) {
-        gpCrAPState->b82 = 1;
+        && fLeft < fHalf && gpCrAPState->bNextClipStarted == 0 && gpCrAPState->pShown->pChar->nClubClass == 3) {
+        gpCrAPState->bNextClipStarted = 1;
         Character_PlayClip(gpCrAPState->pShown->pChar, gpCrAPState->pShown->pChar->pCurClip, 0, 0.5f);
     } else if (gpCrAPState->pShown->pChar != NULL && gpCrAPState->nScreenKind == 3 && fLeft < fHalf
-               && gpCrAPState->b82 == 0 && gpCrAPState->nQueuedState == 4 && gpCrAPState->nRenderState == 0) {
-        gpCrAPState->b82 = 1;
+               && gpCrAPState->bNextClipStarted == 0 && gpCrAPState->nQueuedState == 4 && gpCrAPState->nRenderState == 0) {
+        gpCrAPState->bNextClipStarted = 1;
         FE_vLoadNextCrAPAnim(1);
     }
     // Screen kind 3: the pad turns the golfer (buttons 0x33 and 0x34) and button 0x35 does
@@ -792,7 +797,7 @@ void FE_vUpdateGolferAll(void) {
     }
     // His animation has ended: show the next golfer of the ring and pick the one after it from
     // gFEGolferCycle.
-    if (gpCrAPState->b91 && fLeft < FRAME_TIME) {
+    if (gpCrAPState->bCycleGolfers && fLeft < FRAME_TIME) {
         if (gpCrAPState->pShown->pNext->bLoaded) {
             if (gpCrAPState->pShown->nGolferId != gpCrAPState->pShown->pNext->nGolferId) {
                 gpCrAPState->pShown = gpCrAPState->pShown->pNext;
@@ -808,13 +813,13 @@ void FE_vUpdateGolferAll(void) {
             gpCrAPState->pShown = gpCrAPState->pLoadingGolfer;
             gpCrAPState->pShown->bLoaded = 0;
         }
-        gpCrAPState->pShown->pNext->nGolferId = gFEGolferCycle[gpCrAPState->n198][gpCrAPState->n194];
-        gpCrAPState->n194 = gpCrAPState->n194 + 1;
-        if (gpCrAPState->n194 >= 5) {
-            gpCrAPState->n194 = 0;
-            gpCrAPState->n198 = gpCrAPState->n198 + 1;
-            if (gpCrAPState->n198 >= 4) {
-                gpCrAPState->n198 = 0;
+        gpCrAPState->pShown->pNext->nGolferId = gFEGolferCycle[gpCrAPState->nCycleRow][gpCrAPState->nCycleColumn];
+        gpCrAPState->nCycleColumn = gpCrAPState->nCycleColumn + 1;
+        if (gpCrAPState->nCycleColumn >= 5) {
+            gpCrAPState->nCycleColumn = 0;
+            gpCrAPState->nCycleRow = gpCrAPState->nCycleRow + 1;
+            if (gpCrAPState->nCycleRow >= 4) {
+                gpCrAPState->nCycleRow = 0;
             }
         }
         gpCrAPState->pShown->pNext->bLoaded = 0;
@@ -827,7 +832,7 @@ void FE_vUpdateGolferAll(void) {
     }
     // Another golfer or profile slot than last drawn: give him his ball and textures.
     if ((gFELastDrawnGolfer != gpCrAPState->pShown->nGolferId || gFELastDrawnSlot != gpFEProfile->nSlot
-         || gpCrAPState->b87)
+         || gpCrAPState->bRefreshGolfer)
         && gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0) {
         pChar = gpCrAPState->pShown->pChar;
         if (gpCrAPState->nScreenKind == 0) {
@@ -835,16 +840,16 @@ void FE_vUpdateGolferAll(void) {
         }
         DL_vWaitForEndOfDrawing();
         if (gpCrAPState->pShown->nGolferId == 7 || gpCrAPState->pShown->nGolferId == 29) {
-            if (FE_GetCurrentProfile()->nGolferOutfit >= 0) {
-                FE_CrAPBall_SetLogo(DynObj_GetGolfBallLogoTextureName(FE_GetCurrentProfile()->nGolferOutfit));
+            if (FE_GetCurrentProfile()->nGolferBallLogo >= 0) {
+                FE_CrAPBall_SetLogo(DynObj_GetGolfBallLogoTextureName(FE_GetCurrentProfile()->nGolferBallLogo));
             } else {
                 FE_CrAPBall_SetLogo(NULL);
             }
         } else {
             FE_CrAPBall_SetLogo(
-                    DynObj_GetGolfBallLogoTextureName(gGolferTable[gpCrAPState->pShown->nGolferId].nOutfit));
+                    DynObj_GetGolfBallLogoTextureName(gGolferTable[gpCrAPState->pShown->nGolferId].nBallLogo));
         }
-        gpCrAPState->b87 = 0;
+        gpCrAPState->bRefreshGolfer = 0;
         Character_ExecuteTextureSwapFE(pChar);
         for (i = 0; i < pChar->nSkins; i++) {
             SkinPart_SetupMaterials(pChar->apSkins[i], pChar->apDynTex[pChar->nCurDynTex]);
@@ -858,10 +863,10 @@ void FE_vUpdateGolferAll(void) {
             SKN_PoseCharacter(gpCrAPState->pShown->pChar, 0);
         }
         LF_vSetCurrentLightFogEnvironment(0);
-        if (gpCrAPState->pShown->pChar->p44 != NULL) {
+        if (gpCrAPState->pShown->pChar->pCourseLights != NULL) {
             // Screen kind 1 with bDimmed set lights him with all-zero settings; otherwise with his
-            // own, which sit in p44's entry 21.
-            pLight = (LightParams*)&gpCrAPState->pShown->pChar->p44[21];
+            // own, which sit in pCourseLights's entry 21.
+            pLight = (LightParams*)&gpCrAPState->pShown->pChar->pCourseLights[21];
             if (gpCrAPState->nScreenKind == 1 && gpCrAPState->bDimmed) {
                 Mem_set(&params, 0, sizeof(params));
                 LF_vSetLightModifiers(&params);
@@ -878,11 +883,11 @@ void FE_vUpdateGolferAll(void) {
 // by bHidden) and drawn off screen (gFEOffscreenBufferRender): clear the frame
 // (FE_ClearGolferFrame), draw him and the ball he holds, set the frame's alpha
 // (FE_DrawGolferAlphaMask), copy him into the screen-copy texture (FE_CopyGolferToTexture) and
-// clear the frame again. b18C notes that this pass drew him.
+// clear the frame again. bUnreadDrawnOffscreen notes that this pass drew him.
 void FE_vRenderGolferAllPhase1(void) {
-    if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0 && gpCrAPState->b88 == 0
+    if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0 && gpCrAPState->bDrawDisabled == 0
         && gFEOffscreenBufferRender != 0) {
-        gpCrAPState->b18C = 1;
+        gpCrAPState->bUnreadDrawnOffscreen = 1;
         FE_BeginRenderGolferPhase1();
         FE_ClearGolferFrame();
         FE_RenderGolfer(0);
@@ -897,12 +902,12 @@ void FE_vRenderGolferAllPhase1(void) {
 // FE_vRenderGolferAllPhase1 over the menu (FE_DrawGolferTexture) or, when he is not drawn off
 // screen (gFEOffscreenBufferRender), draw him and his ball straight into the frame.
 void FE_vRenderGolferAllPhase2(void) {
-    if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0 && gpCrAPState->b88 == 0) {
+    if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0 && gpCrAPState->bDrawDisabled == 0) {
         if (gFEOffscreenBufferRender != 0) {
             FE_DrawGolferTexture();
             return;
         }
-        gpCrAPState->b18C = 0;
+        gpCrAPState->bUnreadDrawnOffscreen = 0;
         FE_RenderGolfer(0);
         FE_CrAPBall_Render(0);
     }
@@ -923,7 +928,7 @@ static void FE_ClearGolferFrame(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 1, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 1, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour);
@@ -932,7 +937,7 @@ static void FE_ClearGolferFrame(void) {
     RenderView_DrawPrimitive(0xA1, xy, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -948,7 +953,7 @@ static void FE_DrawGolferTexture(void) {
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetConstantAlphaOn(0);
     RenderState_SetBlendFactors(4, 5);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetDrawFlags(0x50);
     RenderView_SetUseCurrentMatrices(0);
@@ -977,7 +982,7 @@ static void FE_DrawGolferAlphaMask(void) {
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBlendFactors(4, 5);
     RenderState_SetConstantAlphaOn(0);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 4, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 4, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour1);
@@ -990,7 +995,7 @@ static void FE_DrawGolferAlphaMask(void) {
     RenderView_DrawPrimitive(0xA1, xy2, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -1005,7 +1010,7 @@ static void FE_CopyGolferToTexture(void) {
     GXInvalidateTexAll();
 }
 
-// Draw the golfer shown (loaded, bLoaded, and not hidden, bHidden) with the display's camera (mC0):
+// Draw the golfer shown (loaded, bLoaded, and not hidden, bHidden) with the display's camera (mModel):
 // his body, or only his club in the club close-up (nRenderState 1); on screen kind 3 the scissor
 // keeps the top lbl_80281348 of the frame. bFull: into a 384 x 528 surface instead of the 512 x 448
 // frame (both passes pass 0). Then note which golfer and profile slot were drawn
@@ -1016,7 +1021,7 @@ static void FE_RenderGolfer(u8 bFull) {
     }
     if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0) {
         LI_SetObjectLights(NULL);
-        RC_vSetCurrentRenderCtxTransformationMatrix(gpCrAPState->mC0);
+        RC_vSetCurrentRenderCtxTransformationMatrix(gpCrAPState->mModel);
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
         RenderState_SetCameraMatrices();
@@ -1025,7 +1030,7 @@ static void FE_RenderGolfer(u8 bFull) {
         if (bFull) {
             RenderState_SetRenderSurface(1, 384, 528, 0, 1, 1);
         } else {
-            RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 1, 1);
+            RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 1, 1);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
@@ -1042,7 +1047,7 @@ static void FE_RenderGolfer(u8 bFull) {
             SKN_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
-        RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }
@@ -1054,7 +1059,7 @@ static void FE_RenderGolfer(u8 bFull) {
 
 // Set the golfer shown up for the screen kind (nScreenKind; nSetupKind notes the kind he was set up
 // for): facing front, and on kinds 0, 1, 2 and 4 his morph state reset, a club selected (5 or 3),
-// his first clip (Char_SetClip 0) played and the club switched to the one that clip holds (its u90
+// his first clip (Char_SetClip 0) played and the club switched to the one that clip holds (its uClubBoneId
 // in gClubBoneIds; 0 if none); kinds 1 and 4 take the profile's handedness
 // (FE_CRAPSetHandednessForScreen). Kind 3 (create-a-player) clears its queued animation and
 // close-up state and starts his idle animation (FE_vLoadNextCrAPAnim). The display then fades in
@@ -1080,7 +1085,7 @@ static void FE_SetupCharState(void) {
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
-            if (pClip->u90 == gClubBoneIds[i]) {
+            if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
@@ -1089,9 +1094,9 @@ static void FE_SetupCharState(void) {
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
         Character_SetOrientation(gpCrAPState->pShown->pChar, gpCrAPState->fFacing);
-        gpCrAPState->b85 = 1;
-        gpCrAPState->b91 = 1;
-        gpCrAPState->b84 = 1;
+        gpCrAPState->bPinnedToSpot = 1;
+        gpCrAPState->bCycleGolfers = 1;
+        gpCrAPState->bUnread1 = 1;
         gpCrAPState->bDimmed = 0;
         break;
     case 1:
@@ -1105,7 +1110,7 @@ static void FE_SetupCharState(void) {
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
-            if (pClip->u90 == gClubBoneIds[i]) {
+            if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
@@ -1114,16 +1119,16 @@ static void FE_SetupCharState(void) {
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
         Character_SetOrientation(gpCrAPState->pShown->pChar, gpCrAPState->fFacing);
-        gpCrAPState->b85 = 0;
-        gpCrAPState->b91 = 0;
-        gpCrAPState->b84 = 0;
+        gpCrAPState->bPinnedToSpot = 0;
+        gpCrAPState->bCycleGolfers = 0;
+        gpCrAPState->bUnread1 = 0;
         break;
     case 3:
         gpCrAPState->bDelayTexSwap = 1;
         gpCrAPState->fTexSwapDelay = 0.0f;
-        gpCrAPState->b85 = 0;
-        gpCrAPState->b91 = 0;
-        gpCrAPState->b84 = 0;
+        gpCrAPState->bPinnedToSpot = 0;
+        gpCrAPState->bCycleGolfers = 0;
+        gpCrAPState->bUnread1 = 0;
         gpCrAPState->nIdleCount = 0;
         gpCrAPState->nClub = 0;
         gpCrAPState->nTempClub = -1;
@@ -1151,7 +1156,7 @@ static void FE_SetupCharState(void) {
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
-            if (pClip->u90 == gClubBoneIds[i]) {
+            if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
@@ -1160,16 +1165,16 @@ static void FE_SetupCharState(void) {
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
         Character_SetOrientation(gpCrAPState->pShown->pChar, gpCrAPState->fFacing);
-        gpCrAPState->b85 = 0;
-        gpCrAPState->b91 = 0;
-        gpCrAPState->b84 = 0;
+        gpCrAPState->bPinnedToSpot = 0;
+        gpCrAPState->bCycleGolfers = 0;
+        gpCrAPState->bUnread1 = 0;
         gpCrAPState->bDimmed = 0;
         break;
     }
     gpCrAPState->fAlpha = 0.0f;
 }
 
-// The shown golfer's pre-bones callback (pfnPreBones, set by FE_vUpdateGolferAll), with b85 set:
+// The shown golfer's pre-bones callback (pfnPreBones, set by FE_vUpdateGolferAll), with bPinnedToSpot set:
 // pins him to his spot by zeroing the waist bone's (bone 1) x, z and w, and moves the club bone
 // (when the character's bit 0x4000 is set) and the ball bone (0x54, when he holds the ball:
 // Character_IsHoldingBall) with it, keeping their offsets from the waist.
@@ -1187,41 +1192,41 @@ static void FE_CharPositionOverwrite(void) {
     pClubBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER)];
     CharModel_GetBoneIndex(pModel, 0x54);              // the bone found is not used
     bBallExists = Character_IsHoldingBall(gpCrAPState->pShown->pChar);
-    if (gpCrAPState->b85 == 0) {
+    if (gpCrAPState->bPinnedToSpot == 0) {
         return;
     }
     if (bBallExists) {
         pBallBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, 0x54)];
     }
     if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
-        FE_Vec4Sub(pClubBone->v1C, pWaistBone->v1C, vClubPos);
+        FE_Vec4Sub(pClubBone->vLocalPos, pWaistBone->vLocalPos, vClubPos);
     }
     if (bBallExists) {
-        FE_Vec4Sub(pBallBone->v1C, pWaistBone->v1C, vBallPos);
+        FE_Vec4Sub(pBallBone->vLocalPos, pWaistBone->vLocalPos, vBallPos);
     }
     // Each value minus itself: zero.
     if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
-        pClubBone->v1C[0] -= pClubBone->v1C[0];
-        pClubBone->v1C[2] -= pClubBone->v1C[2];
-        pClubBone->v1C[3] -= pClubBone->v1C[3];
+        pClubBone->vLocalPos[0] -= pClubBone->vLocalPos[0];
+        pClubBone->vLocalPos[2] -= pClubBone->vLocalPos[2];
+        pClubBone->vLocalPos[3] -= pClubBone->vLocalPos[3];
     }
     if (bBallExists) {
-        pBallBone->v1C[0] -= pBallBone->v1C[0];
-        pBallBone->v1C[2] -= pBallBone->v1C[2];
-        pBallBone->v1C[3] -= pBallBone->v1C[3];
+        pBallBone->vLocalPos[0] -= pBallBone->vLocalPos[0];
+        pBallBone->vLocalPos[2] -= pBallBone->vLocalPos[2];
+        pBallBone->vLocalPos[3] -= pBallBone->vLocalPos[3];
     }
-    pWaistBone->v1C[0] -= pWaistBone->v1C[0];
-    pWaistBone->v1C[2] -= pWaistBone->v1C[2];
-    pWaistBone->v1C[3] -= pWaistBone->v1C[3];
+    pWaistBone->vLocalPos[0] -= pWaistBone->vLocalPos[0];
+    pWaistBone->vLocalPos[2] -= pWaistBone->vLocalPos[2];
+    pWaistBone->vLocalPos[3] -= pWaistBone->vLocalPos[3];
     if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
-        pClubBone->v1C[0] += vClubPos[0];
-        pClubBone->v1C[2] += vClubPos[2];
-        pClubBone->v1C[3] += vClubPos[3];
+        pClubBone->vLocalPos[0] += vClubPos[0];
+        pClubBone->vLocalPos[2] += vClubPos[2];
+        pClubBone->vLocalPos[3] += vClubPos[3];
     }
     if (bBallExists) {
-        pBallBone->v1C[0] += vBallPos[0];
-        pBallBone->v1C[2] += vBallPos[2];
-        pBallBone->v1C[3] += vBallPos[3];
+        pBallBone->vLocalPos[0] += vBallPos[0];
+        pBallBone->vLocalPos[2] += vBallPos[2];
+        pBallBone->vLocalPos[3] += vBallPos[3];
     }
 }
 
@@ -1234,12 +1239,12 @@ void FE_vInitFECharModule(void) {
     FE_InitGolferTextures();
 }
 
-// Make the golfer display's textures, all 384 x 448 RGBA8: one on each of lbl_80281BA4's two
+// Make the golfer display's textures, all 384 x 448 RGBA8: one on each of gDispImageBuffers's two
 // buffers and the screen copy (gFEScreenCopyTex, on fn_8002A624's pixels). Made again after a movie
 // (FE_Manager) and when the create-a-player screen loads (uiProcessInterface.c).
 void FE_InitGolferTextures(void) {
-    fn_8002A528(&gFEBufferTextures[0], 384, 448, lbl_80281BA4[0], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gFEBufferTextures[1], 384, 448, lbl_80281BA4[1], NULL, 6, 0, 0, 0);
+    fn_8002A528(&gFEBufferTextures[0], 384, 448, gDispImageBuffers[0], NULL, 6, 0, 0, 0);
+    fn_8002A528(&gFEBufferTextures[1], 384, 448, gDispImageBuffers[1], NULL, 6, 0, 0, 0);
     fn_8002A528(&gFEScreenCopyTex, 384, 448, fn_8002A624(), NULL, 6, 0, 0, 0);
 }
 
@@ -1279,23 +1284,23 @@ static void FE_lite_vStreamCallback(TStreamData* pObject) {
 
 // Drop the golfers loaded for the menus: bClearCache has FE_vFreeUnusedCharacters free them once
 // the loader is idle, and meanwhile the loader is interrupted and sent back to idle, the load count
-// (n190) cleared and the golfer shown marked not loaded. On screen kind 0 slot 0 gets the next
+// (nUnreadLoads) cleared and the golfer shown marked not loaded. On screen kind 0 slot 0 gets the next
 // golfer of gFEGolferCycle to load, on kind 4 none. The menus call it when the screen kind changes
 // to 0 or 3, and before a movie.
 void FE_vClearGolferCache(void) {
     gpCrAPState->bClearCache = 1;
     FE_StreamInterruptState();
     FE_StreamSetNextState(1);
-    gpCrAPState->n190 = 0;
+    gpCrAPState->nUnreadLoads = 0;
     gpCrAPState->pShown->bLoaded = 0;
     if (gpCrAPState->nScreenKind == 0) {
-        gpCrAPState->aGolfer[0].nGolferId = gFEGolferCycle[gpCrAPState->n198][gpCrAPState->n194 % 5];
-        gpCrAPState->n194++;
-        if (gpCrAPState->n194 >= 5) {
-            gpCrAPState->n194 = 0;
-            gpCrAPState->n198++;
-            if (gpCrAPState->n198 >= 4) {
-                gpCrAPState->n198 = 0;
+        gpCrAPState->aGolfer[0].nGolferId = gFEGolferCycle[gpCrAPState->nCycleRow][gpCrAPState->nCycleColumn % 5];
+        gpCrAPState->nCycleColumn++;
+        if (gpCrAPState->nCycleColumn >= 5) {
+            gpCrAPState->nCycleColumn = 0;
+            gpCrAPState->nCycleRow++;
+            if (gpCrAPState->nCycleRow >= 4) {
+                gpCrAPState->nCycleRow = 0;
             }
         }
     } else if (gpCrAPState->nScreenKind == 4) {
@@ -1364,7 +1369,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 // repeats are left, else the camera kind's idle clip (FE_CrapGetIdleAnim); nIdleCount counts the
 // idles, and after the fifth (not zoomed) the clip is picked with club 2 instead of 0, the zoom is
 // reset and on camera kinds 0 and 2 he turns back to face front (bPadLocked keeps the pad from
-// turning him meanwhile). A clip with pD8 set takes the profile's handedness
+// turning him meanwhile). A clip with pBlendClip set takes the profile's handedness
 // (FE_CRAPSetHandednessForScreen; he is turned to face PI when he becomes left-handed), any other
 // is played right-handed.
 static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
@@ -1408,7 +1413,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
     } else {
         pClip = FE_CrapGetIdleAnim();
     }
-    if (pClip->pD8 != NULL) {
+    if (pClip->pBlendClip != NULL) {
         if (!Character_IsLeftHanded(gpCrAPState->pShown->pChar) && FE_GetCurrentProfile()->choices.bLeftHanded
             != 0) {
             FE_SetCrapRotation(0, PI);
@@ -1569,7 +1574,7 @@ int FE_IsGolferReady(void) {
 // Play animation szAnim on the golfer shown and switch the CrAP camera to shot szShot, both blended
 // in when bBlend (else cut). The camera takes the club (render state 1) or ball (2) screen's shot
 // kind 3 or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). Golfer 29, the female
-// created golfer, falls back to the 'f' version of an animation he lacks. A clip with pD8 set plays
+// created golfer, falls back to the 'f' version of an animation he lacks. A clip with pBlendClip set plays
 // with the profile's handedness (choices.bLeftHanded; a right-hander is turned round to PI for a
 // left-handed profile), any other right-handed. Returns 1 when the animation started (its name is
 // kept in szCurAnim); 0 when asset animations are off (FE_CrAP_GetTriggerAnims: the camera does not
@@ -1602,7 +1607,7 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
         if (pClip == NULL) {
             return 0;
         }
-        if (pClip->pD8 != NULL) {
+        if (pClip->pBlendClip != NULL) {
             if (!Character_IsLeftHanded(gpCrAPState->pShown->pChar)
                 && FE_GetCurrentProfile()->choices.bLeftHanded
                 != 0) {
@@ -1843,12 +1848,12 @@ int FE_GetLastCrAPCategory(void) {
 }
 
 // Whether the menu golfer is updated and drawn this frame (gomainloop): the golfer shown is ready
-// (bLoaded) and bHidden, b88, gbUICloseRequested, gUIState.bFadeToBlack and .bHideMenuGolfer
+// (bLoaded) and bHidden, bDrawDisabled, gbUICloseRequested, gUIState.bFadeToBlack and .bHideMenuGolfer
 // are all 0.
 u8 FE_IsGolferRenderAllowed(void) {
     u8 bResult = 0;
 
-    if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0 && gpCrAPState->b88 == 0
+    if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0 && gpCrAPState->bDrawDisabled == 0
         && gbUICloseRequested == 0 && gUIState.bFadeToBlack == 0 && gUIState.bHideMenuGolfer == 0) {
         bResult = 1;
     }

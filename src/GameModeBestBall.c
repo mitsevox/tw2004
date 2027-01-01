@@ -85,7 +85,7 @@ static int GameModeBestBall_GetPartner(int nPlayer) {
 }
 
 // The next shot (pfnSetupNextGolfer): in split screen every golfer gets ready at once
-// (GS_PRE_SHOT); otherwise the golfer the mode's honors picks (pfnGetHonors, kept in lbl_80282278)
+// (GS_PRE_SHOT); otherwise the golfer the mode's honors picks (pfnGetHonors, kept in gCurrentPlayer)
 // gets ready and the others wait (GS_WAIT).
 static void GameModeBestBall_SetupNextGolfer(void) {
     int i;
@@ -95,9 +95,9 @@ static void GameModeBestBall_SetupNextGolfer(void) {
         }
         return;
     }
-    lbl_80282278 = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i == lbl_80282278) {
+        if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
         } else {
             GOLFERSTATE_Set(GS_WAIT, i);

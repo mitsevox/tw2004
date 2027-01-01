@@ -15,19 +15,19 @@ static void fn_80012E1C(LLFont* pFont, s32 v);
 static void fn_80012E24(LLFont* pFont, UFontContext* pCtx);
 static s32  fn_80012E4C(LLFont* pFont);
 
-UFontState lbl_801A34C0 __attribute__((aligned(32)));
-UFontState* lbl_80280DE0 = &lbl_801A34C0;
+UFontState gUFontState __attribute__((aligned(32)));
+UFontState* gpUFontState = &gUFontState;
 
 // Empties every font's queue and both pools.
 static void FO_vClearPacketLists(void) {
-    lbl_80280DE0->apQueue[0] = NULL;
-    lbl_80280DE0->apQueue[1] = NULL;
-    lbl_80280DE0->apQueue[2] = NULL;
-    lbl_80280DE0->apQueue[3] = NULL;
-    lbl_80280DE0->apQueue[4] = NULL;
-    lbl_80280DE0->apQueue[5] = NULL;
-    lbl_80280DE0->pQueueNext = lbl_80280DE0->pQueuePool;
-    lbl_80280DE0->pStringNext = lbl_80280DE0->pStrings;
+    gpUFontState->apQueue[0] = NULL;
+    gpUFontState->apQueue[1] = NULL;
+    gpUFontState->apQueue[2] = NULL;
+    gpUFontState->apQueue[3] = NULL;
+    gpUFontState->apQueue[4] = NULL;
+    gpUFontState->apQueue[5] = NULL;
+    gpUFontState->pQueueNext = gpUFontState->pQueuePool;
+    gpUFontState->pStringNext = gpUFontState->pStrings;
 }
 
 // The 'sfn ' stream handler: loads the font into the slot its id names (bit 0x80 is a flag).
@@ -46,31 +46,31 @@ static void UFont_LoadFontFromStream(TStreamData* pObject) {
 
 void FO_vInitModule(void) {
     Stream_RegisterLoadChunkCallback('sfn ', UFont_LoadFontFromStream);
-    fn_80011034(lbl_80280DE0);
-    lbl_80280DE0->pQueuePool = Circular_MemAllocFunc(50 * sizeof(UFontContext), MEMTYPE_LOW, 0x10,
+    fn_80011034(gpUFontState);
+    gpUFontState->pQueuePool = Circular_MemAllocFunc(50 * sizeof(UFontContext), MEMTYPE_LOW, 0x10,
                                                      "UFont.c", 0x125);
-    lbl_80280DE0->pStrings = Circular_MemAllocFunc(0x1F4, MEMTYPE_LOW, 0x10, "UFont.c", 0x12F);
+    gpUFontState->pStrings = Circular_MemAllocFunc(0x1F4, MEMTYPE_LOW, 0x10, "UFont.c", 0x12F);
     FO_vClearPacketLists();
     UFont_ResetContext();
-    lbl_80280DE0->apFonts[0] = NULL;
-    lbl_80280DE0->apFonts[1] = NULL;
-    lbl_80280DE0->apFonts[2] = NULL;
-    lbl_80280DE0->apFonts[3] = NULL;
-    lbl_80280DE0->apFonts[4] = NULL;
-    lbl_80280DE0->apFonts[5] = NULL;
+    gpUFontState->apFonts[0] = NULL;
+    gpUFontState->apFonts[1] = NULL;
+    gpUFontState->apFonts[2] = NULL;
+    gpUFontState->apFonts[3] = NULL;
+    gpUFontState->apFonts[4] = NULL;
+    gpUFontState->apFonts[5] = NULL;
 }
 
 void FO_vCloseModule(void) {
     int i;
 
     for (i = 0; i < 6; i++) {
-        if (lbl_80280DE0->apFonts[i] != NULL) {
-            fn_800111A4(lbl_80280DE0->apFonts[i]);
+        if (gpUFontState->apFonts[i] != NULL) {
+            fn_800111A4(gpUFontState->apFonts[i]);
         }
     }
-    fn_80011160(lbl_80280DE0);
-    Circular_MemFreeFunc(lbl_80280DE0->pQueuePool);
-    Circular_MemFreeFunc(lbl_80280DE0->pStrings);
+    fn_80011160(gpUFontState);
+    Circular_MemFreeFunc(gpUFontState->pQueuePool);
+    Circular_MemFreeFunc(gpUFontState->pStrings);
 }
 
 // Sets mode 0 (queued) and resets most text settings (u5C, a14, f70/f74, a8C and nC4 to fD0
@@ -107,12 +107,12 @@ void UFont_ResetContext(void) {
 
 // bFlag is read from the stream id but not used.
 void UFont_LoadFont(u32 uSlot, void* pData, s32 bFlag) {
-    lbl_80280DE0->apFonts[uSlot] = FO_spLoadFontFromStream(pData, lbl_80280DE0);
+    gpUFontState->apFonts[uSlot] = FO_spLoadFontFromStream(pData, gpUFontState);
 }
 
 void UFont_FreeFont(int nSlot) {
-    fn_800111A4(lbl_80280DE0->apFonts[nSlot]);
-    lbl_80280DE0->apFonts[nSlot] = NULL;
+    fn_800111A4(gpUFontState->apFonts[nSlot]);
+    gpUFontState->apFonts[nSlot] = NULL;
 }
 
 void UFont_SetFont(s32 nFont) {
@@ -123,11 +123,11 @@ void UFont_SetFont(s32 nFont) {
 }
 
 void FO_vSetCurrentAddMode(s32 nMode) {
-    lbl_80280DE0->n1B8 = nMode;
+    gpUFontState->nAddMode = nMode;
 }
 
 s32 FO_eGetCurrentAddMode(void) {
-    return lbl_80280DE0->n1B8;
+    return gpUFontState->nAddMode;
 }
 
 // Copies a string into the text pool and returns the copy.
@@ -135,13 +135,13 @@ static char* FO_chpCopyString(char* sz) {
     char* szCopy;
     char* pDst;
 
-    szCopy = lbl_80280DE0->pStringNext;
+    szCopy = gpUFontState->pStringNext;
     pDst = szCopy;
     while (*sz != '\0') {
         *pDst++ = *sz++;
     }
     *pDst++ = '\0';
-    lbl_80280DE0->pStringNext = pDst;
+    gpUFontState->pStringNext = pDst;
     return szCopy;
 }
 
@@ -152,16 +152,16 @@ void UFont_DrawString(char* sz, f32 fX, f32 fY) {
     UFontContext* pRec;
     LLFont* pFont;
 
-    switch (lbl_80280DE0->n1B8) {
+    switch (gpUFontState->nAddMode) {
     case 1:
         pCtx = FO_spGetCurrentPacket();
-        pFont = lbl_80280DE0->apFonts[pCtx->nFont];
+        pFont = gpUFontState->apFonts[pCtx->nFont];
         pCtx->f70 = fX;
         pCtx->f74 = fY;
         nOld = fn_80012E4C(pFont);
         fn_80012E24(pFont, pCtx);
         FO_vSetFontContext();
-        fn_80011310(pFont, lbl_80280DE0);
+        fn_80011310(pFont, gpUFontState);
         fn_8001144C(pFont, pCtx, sz);
         fn_80011C8C(pFont);
         fn_80012E1C(pFont, nOld);
@@ -169,15 +169,15 @@ void UFont_DrawString(char* sz, f32 fX, f32 fY) {
         break;
     case 0:
         pCtx = FO_spGetCurrentPacket();
-        pRec = lbl_80280DE0->pQueueNext++;
+        pRec = gpUFontState->pQueueNext++;
         Mem_cpy(pRec, pCtx, sizeof(UFontContext));
-        pRec->pNext = lbl_80280DE0->apQueue[pCtx->nFont];
-        lbl_80280DE0->apQueue[pCtx->nFont] = pRec;
+        pRec->pNext = gpUFontState->apQueue[pCtx->nFont];
+        gpUFontState->apQueue[pCtx->nFont] = pRec;
         pRec->szText = FO_chpCopyString(sz);
         pRec->f70 = fX;
         pRec->f74 = fY;
         fn_80012E00_CalcGradientScale(pRec);
-        fn_80012E24(lbl_80280DE0->apFonts[pCtx->nFont], pCtx);
+        fn_80012E24(gpUFontState->apFonts[pCtx->nFont], pCtx);
         break;
     }
 }
@@ -190,11 +190,11 @@ void UFont_DrawQueue(void) {
 
     FO_vSetFontContext();
     for (i = 0; i < 6; i++) {
-        pFont = lbl_80280DE0->apFonts[i];
+        pFont = gpUFontState->apFonts[i];
         if (pFont != NULL) {
-            pRec = lbl_80280DE0->apQueue[i];
+            pRec = gpUFontState->apQueue[i];
             if (pRec != NULL) {
-                fn_80011310(pFont, lbl_80280DE0);
+                fn_80011310(pFont, gpUFontState);
                 do {
                     fn_8001144C(pFont, pRec, NULL);
                     pRec = pRec->pNext;
@@ -237,7 +237,7 @@ static f32 UFont_GetStringWidth(char* sz, int nFont) {
 
     UFont_SetFont(nFont);
     pCtx = FO_spGetCurrentPacket();
-    return fn_80011C90(lbl_80280DE0->apFonts[pCtx->nFont], pCtx, sz);
+    return fn_80011C90(gpUFontState->apFonts[pCtx->nFont], pCtx, sz);
 }
 
 f32 fn_80012C30(char* sz) {
@@ -273,7 +273,7 @@ s32 UFont_FindFreeSlot(void) {
     int i;
 
     for (i = 0; i < 6; i++) {
-        if (lbl_80280DE0->apFonts[i] == NULL) {
+        if (gpUFontState->apFonts[i] == NULL) {
             return i;
         }
     }
@@ -322,5 +322,5 @@ void UFont_PackColor(const f32* pColor, u8* pOut) {
 }
 
 UFontContext* FO_spGetCurrentPacket(void) {
-    return &lbl_80280DE0->ctx;
+    return &gpUFontState->ctx;
 }
