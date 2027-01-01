@@ -31,9 +31,9 @@ Names
   related EA build in `references/`), use it; otherwise name it from a careful reading of the code.
   Either way the name is ours to stand behind: it is not cited anywhere, and it never claims more
   than the code shows. Before naming a function, look for it in `references/`.
-- Renames go through `tools/naming/name.py` (functions) or `tools/naming/rename.py` (globals),
-  which change `config/GW4E69-rev0/symbols.txt`, the C and the headers together, so the C and the
-  assembly agree; never alias with `#define`. They also update the "Now" column of
+- Renames go through `tools/naming/name.py` (functions), `tools/naming/rename.py` (globals) and
+  `tools/naming/fields.py` (struct fields; it also lists every use of one). The first two change
+  `config/GW4E69-rev0/symbols.txt`, the C and the headers together, so the C and the assembly agree; never alias with `#define`. They also update the "Now" column of
   `docs/evidence/tw06-names.md`; nothing else in `docs/evidence/` changes with a rename.
 - **Whose name.** EA's real name comes from the game's own text, or from a `references/` build whose
   names came from debug information or its own text. Another decompilation counts only for names it

@@ -11,7 +11,7 @@ Nothing is written unless every line passes:
     capture or shadow it);
   - no two lines share a current name or a new name.
 Then the name is replaced on its symbols.txt line and as a whole word in every .c/.h/.inc file under
-src/ and include/ (comments too), except right after "TW06:", "TW06's" or "TW06 " (optionally with
+src/ and include/ and in tools/build/gendata.py (comments too), except right after "TW06:", "TW06's" or "TW06 " (optionally with
 a return type): that records TW06's own name and stays. Line endings and encoding are kept. The build proves the rest:
 run configure + ninja (main.dol: OK) and compare the exact functions by address.
 
@@ -32,6 +32,7 @@ def source_files():
         for p in sorted((ROOT / top).rglob('*')):
             if p.suffix in ('.c', '.h', '.inc') and p.is_file():
                 yield p
+    yield ROOT / 'tools/build/gendata.py'        # names the globals whose data it writes out
 
 
 def read(p):
