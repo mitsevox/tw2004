@@ -406,10 +406,10 @@ void GO_vInitIG(void) {
     Grass_InitModule();
     TI_vResetCounter(TI_COUNTER_GAME);
     TI_vStartCounter(TI_COUNTER_GAME);
-    if (gSession.nExitMode == 3) {
+    if (gSession.nExitMode == EXITMODE_PLAY_NOW) {
         GM_SetModeType(GM_PlayNow_mode);
         PlayNow_StartChallenge();
-        gSession.nExitMode = 0;
+        gSession.nExitMode = EXITMODE_NORMAL;
     }
     GM_SetupDefaultProfile();
     GUI_ClearControllersPulled();
@@ -514,14 +514,15 @@ void GO_vCloseStartup(void) {
     GO_vCloseModules();
 }
 
-// Whether the main loop ends now, so that the next game type can start. gSession.nExitMode is 2 once the
-// console is to be reset. A round ends when its end was asked for or another hole is queued. With
-// session flag 0x4000 it also ends when the demo's two minutes are up, and a button starts them over; a
-// demo (bDemo) ends at any button instead. The menus end when the interface has closed.
+// Whether the main loop ends now, so that the next game type can start. gSession.nExitMode is
+// EXITMODE_RESET once the console is to be reset. A round ends when its end was asked for or another hole
+// is queued. With session flag 0x4000 it also ends when the demo's two minutes are up, and a button starts
+// them over; a demo (bDemo) ends at any button instead. The menus end when the interface has closed.
 static u8 GO_vSwitchGameMode(void) {
     u8 return_value = 0;
 
-    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && (gSession.bEndLoop || gSession.nExitMode == 2)) {
+    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE
+        && (gSession.bEndLoop || gSession.nExitMode == EXITMODE_RESET)) {
         return_value = 1;
         gSession.bEndLoop = 0;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && GO_IsHoleQueued()) {
@@ -542,13 +543,14 @@ static u8 GO_vSwitchGameMode(void) {
             return_value = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        if (gSession.nExitMode == 2) {
+        if (gSession.nExitMode == EXITMODE_RESET) {
             return_value = 1;
         }
         if (UI_IsClosed()) {
             return_value = 1;
         }
-    } else if (gSession.nGameType == GAMESTATE_STARTUP && (gSession.bEndLoop || gSession.nExitMode == 2)) {
+    } else if (gSession.nGameType == GAMESTATE_STARTUP
+               && (gSession.bEndLoop || gSession.nExitMode == EXITMODE_RESET)) {
         ScreenClear_DarkenScreen(1);
         return_value = 1;
         gSession.bEndLoop = 0;

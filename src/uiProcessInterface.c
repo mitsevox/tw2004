@@ -522,7 +522,7 @@ FrontEnd* UI_OpenInterface(char* szSet) {
 }
 
 // Shut the UI pFE down. First the decoded pictures are freed (UI_FreeAllEntryPictures); leaving
-// start-up with no nExitMode plays the start-up movies and legal screen (UI_PlayStartUpMovies);
+// start-up with EXITMODE_NORMAL plays the start-up movies and legal screen (UI_PlayStartUpMovies);
 // leaving the menus sets bUnreadMarkedOnExit and clears bUnread of every gUITxf2BankState entry whose
 // gUITxf2BankMarkOnExit word is set, clears gbUIFirstMenuDraw (set, then cleared by
 // UI_ClearFirstMenuDraw), and brings the picture list back from ARAM and frees it
@@ -533,7 +533,7 @@ static void UI_CloseInterface(FrontEnd* pFE) {
     int i;
 
     UI_FreeAllEntryPictures();
-    if (gSession.nGameType == GAMESTATE_STARTUP && gSession.nExitMode == 0) {
+    if (gSession.nGameType == GAMESTATE_STARTUP && gSession.nExitMode == EXITMODE_NORMAL) {
         UI_PlayStartUpMovies();
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
         for (i = 0; i < FETM_NUM_BANKS; i++) {

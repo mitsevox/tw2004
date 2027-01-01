@@ -407,7 +407,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | uiText.c | ours | a UI text element |
 | uiTransform.c | EA | the UI's transform stack *(first function's file unverified)* |
 | uiObject.c | T7 | 3D objects the in-round UI draws: the power boost and spin display |
-| Code800B1D3C.c | ph | the start-up UI commands (23 slots): card checks, built-in sounds, the disc change |
+| StartupMessages.c | ours | the start-up screens' messages (23 slots): card checks, built-in sounds, the disc change |
 | uiEATrax.c | T03/T7 | the EA Trax music display (song names sliding in) |
 | FEObject.c | T7 | the ball models and logo on the Create-A-Player golfer (`'TEO '`, `'BALF'`) |
 | uiArc.c | ours | a UI arc or circle element |

@@ -546,6 +546,13 @@ typedef enum GAME_MODE_e {
     GAMESTATE_QUIT = 13         // leaves the loop
 } GAME_MODE_e;
 
+// How the main loop is left (Session.nExitMode), which decides the next game state.
+typedef enum ExitMode {
+    EXITMODE_NORMAL = 0,        // on to the next state
+    EXITMODE_RESET = 2,         // reset the console
+    EXITMODE_PLAY_NOW = 3       // from a round into a Play Now challenge; no code sets it
+} ExitMode;
+
 // Session.uFlags bits.
 #define SESSION_DEMO_SETUP  0x4000  // the demo set-up; no code sets it
 #define SESSION_DEMO_STAGED 0x8000  // with SESSION_DEMO_SETUP, a staged demo on one hole; no code sets it
@@ -563,8 +570,7 @@ typedef struct Session {
                                 //        menus fade out): no GameBreakers, hole contests, EASBio
                                 //        wins or end-of-game scorecard
     u8   unk9[3];
-    s32  nExitMode;             // 0x00C  how the main loop was left (GO_vSwitchGameMode): 0 normally, 2 to
-                                //        reset, 3 into a Play Now challenge
+    s32  nExitMode;             // 0x00C  how the main loop was left (ExitMode)
     u8   nSplitScreen;          // 0x010  0 single view, else split screen (2 = side by side); no
                                 //        luck, no caddie
     u8   bLowDetail;            // 0x011  split screen on a low-detail hole: no shadows or grass, and objects

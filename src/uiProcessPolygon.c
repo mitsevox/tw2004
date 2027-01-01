@@ -595,7 +595,7 @@ void UI_ShowDemoLoadingScreen(void) {
 void UI_OnFrontEndStart(void) {
 }
 
-// The start-up movies, as the start-up UI (game type 1, nExitMode 0) shuts down (uiProcessInterface.c
+// The start-up movies, as the start-up UI (game type 1, EXITMODE_NORMAL) shuts down (uiProcessInterface.c
 // UI_CloseInterface): "eas", then, unless the session has flag 0x4000, one of the two cameo movies
 // "tigcam01" / "tigcam02" at random (any button skips it); then the first 'LEGL' picture startUp.c
 // kept, shown for 180 frames (fading in over 30) and freed.

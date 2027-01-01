@@ -4679,10 +4679,10 @@ static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[6].p = 0;
 }
 
-// Front-end message 281: ends the menus' main loop: gSession.nExitMode 2, which gomainloop.c
+// Front-end message 281: ends the menus' main loop: EXITMODE_RESET, which gomainloop.c
 // GO_vSwitchGameMode checks each frame (the round's IG_vEndGameLoop is the same).
 static void GM_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.nExitMode = 2;
+    gSession.nExitMode = EXITMODE_RESET;
 }
 
 // Front-end message 282: course pArgs[0]'s name (gCourseNames: "Pebble Beach", ...), copied into
@@ -5088,12 +5088,12 @@ static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 337: for the card in port pArgs[0], slot pArgs[1] (connected for the look), the
-// new files a save of the game needs (fn_8009D3DC: 1 when the save file or its backup is not on the
-// card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40 when the
-// file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
+// new files a save of the game needs (MC_GetSaveFilesNeeded: 1 when the save file or its backup is
+// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40
+// when the file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[2].p = fn_8009D3DC(pArgs[0].i, pArgs[1].i);
+    *(s32*)pArgs[2].p = MC_GetSaveFilesNeeded(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, 0);
     MC_Disconnect();
 }
@@ -6079,9 +6079,9 @@ static void GM_vEASBioCheck(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 761: the space the game's save and the EA Sports Bio need together on the card
-// in port pArgs[0], slot pArgs[1] (fn_8009D390).
+// in port pArgs[0], slot pArgs[1] (MC_GetTotalBlocksNeeded).
 static void GM_vMCGetBlocksNeeded(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_8009D390(pArgs[0].i, pArgs[1].i);
+    pResult->i = MC_GetTotalBlocksNeeded(pArgs[0].i, pArgs[1].i);
 }
 
 // Front-end message 762: empty.

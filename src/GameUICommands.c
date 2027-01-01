@@ -2353,10 +2353,10 @@ static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Command 149: ends the main loop: gSession.nExitMode 2, which GO_vSwitchGameMode (gomainloop.c) checks
+// Command 149: ends the main loop: EXITMODE_RESET, which GO_vSwitchGameMode (gomainloop.c) checks
 // each frame.
 static void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.nExitMode = 2;
+    gSession.nExitMode = EXITMODE_RESET;
 }
 
 // Command 150: how close the hole contest winner's ball is (HoleContest_GetWinnerShotKind: 1 in the

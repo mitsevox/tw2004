@@ -1041,7 +1041,7 @@ config.libs = [
             Object(Matching, "startUp.c"),
             Object(Matching, "UAudVector.c"),
             Object(Matching, "Code800B1AA8.c"),
-            Object(Matching, "Code800B1D3C.c"),
+            Object(Matching, "StartupMessages.c"),
             Object(Matching, "shadow.c"),
             Object(Matching, "GoComicCam.c"),
             Object(Matching, "GoShaderObject_Rain_Gc.c"),
