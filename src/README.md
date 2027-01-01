@@ -420,7 +420,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 ### EA UI Studio library
 
 EA Tiburon's IStudio library (TW2005's paths: `Code/Tiburon/IStudio/`), the runtime the menu
-screens are built on: loaded screens, an event stack, byte-code scripts, rate functions. Built
+screens are built on: loaded screens, an action stack, byte-code scripts, rate functions. Built
 with one library-wide flag set (`UIS_CFLAGS` in `configure.py`). Header: `include/frontend/uistudio.h`.
 
 | File | Name | What it is |

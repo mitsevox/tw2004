@@ -355,7 +355,7 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
     uMsCopy = (u32)((u64)uMsCopy | ((u64)uMsCopy << 32));
     UISRemoveUnNessaryRateFncs(pInfo);
     pStackInfo = &pInfo->RateStack;
-    pInfo->CriticalRegions |= 4;
+    pInfo->CriticalRegions |= UISINFO_RUNNING_RATEFNCS;
     numRateFncs = pInfo->NumRateFncs;
     for (idxRateFnc = 0; idxRateFnc < numRateFncs; idxRateFnc++) {
         pRateFnc = &pInfo->RateFncs[idxRateFnc];
@@ -424,7 +424,7 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
             }
         }
     }
-    pInfo->CriticalRegions &= ~4;
+    pInfo->CriticalRegions &= ~UISINFO_RUNNING_RATEFNCS;
     UISRemoveUnNessaryRateFncs(pInfo);
 }
 
@@ -656,23 +656,23 @@ static inline s32 _UISInternalReInitScreen(UISInfoT* pInfo, u16 GroupID, u16 Scr
     i = UISFindScreen(pInfo, GroupID, ScreenID);
     pScreen = &pInfo->Screens[i];
     UISRemoveUnNessaryRateFncs(pInfo);
-    pInfo->CriticalRegions |= 4;
+    pInfo->CriticalRegions |= UISINFO_RUNNING_RATEFNCS;
     n = pInfo->NumRateFncs;
     for (i = 0; i < n; i++) {
         if (pInfo->RateFncs[i].pScreen == pScreen) {
             pInfo->RateFncs[i].State = UISRATE_UNLOAD;
         }
     }
-    pInfo->CriticalRegions &= ~4;
+    pInfo->CriticalRegions &= ~UISINFO_RUNNING_RATEFNCS;
     UISRemoveUnNessaryRateFncs(pInfo);
     pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
     bProcess = 0;
     if (nParams == 0xFF) {
         nParams = pParams[10];
     }
-    pInfo->CriticalRegions |= 2;
+    pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
     _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -2, nParams, pParams, &bProcess);
-    pInfo->CriticalRegions &= ~2;
+    pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     return 0;
 }
 
@@ -711,18 +711,18 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
     pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
     if (bNotLoaded) {
         bProcess = 0;
-        pInfo->CriticalRegions |= 2;
+        pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
         _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -9, 0, NULL, &bProcess);
-        pInfo->CriticalRegions &= ~2;
+        pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     }
     _ParseTransforms(pInfo, UISTransformInit, pScreen, 0);
     bProcess = 0;
     if (nParams == 0xFF) {
         nParams = pParams[10];
     }
-    pInfo->CriticalRegions |= 2;
+    pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
     _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -2, nParams, pParams, &bProcess);
-    pInfo->CriticalRegions &= ~2;
+    pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     return 1;
 }
 
@@ -813,7 +813,7 @@ s32 UISLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams, s32* p
 
     uGroup = GroupID;
     uScreen = ScreenID;
-    if (pInfo->CriticalRegions & 2) {
+    if (pInfo->CriticalRegions & UISINFO_SENDING_EVENT) {
         ThreadInfo.ScreenInfo.GroupID = uGroup;
         ThreadInfo.ScreenInfo.ScreenID = uScreen;
         ThreadInfo.ScreenInfo.ParentGroupID = 0xFFFF;
@@ -907,9 +907,9 @@ u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetV
             }
         }
         bProcess = 0;
-        pInfo->CriticalRegions |= 2;
+        pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
         _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -3, 0, NULL, &bProcess);
-        pInfo->CriticalRegions &= ~2;
+        pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
         UISThreadProcessHints(pInfo, GroupID, ScreenID);
         _ParseInitialize(pInfo, pScreen, 0, -3);
         _ParseTransforms(pInfo, UISTransformShutdown, pScreen, 0);
@@ -975,7 +975,7 @@ void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
     ThreadInfo.ScreenInfo.GroupID = GroupID;
     ThreadInfo.ScreenInfo.ScreenID = ScreenID;
     UISAddThreadAction(GroupID, ScreenID, pInfo, UISThreadAction_ScreenActivate, &ThreadInfo, 0, NULL);
-    if (!(pInfo->CriticalRegions & 2)) {
+    if (!(pInfo->CriticalRegions & UISINFO_SENDING_EVENT)) {
         UISProcessThreadAction(pInfo, 0);
     }
 }
@@ -1027,15 +1027,15 @@ void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void
         bDontProcessEvent = pScreen->ControllerDisable & (1 << Channel);
         if ((bDontProcessEvent == 1 && Message < 0) || bDontProcessEvent == 0) {
             bProcess = 0;
-            pInfo->CriticalRegions |= 2;
+            pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
             _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, Channel, Message, nParam, pParam, &bProcess);
-            pInfo->CriticalRegions &= ~2;
+            pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
         }
     }
 }
 
-// Sends Message to the current screen, or to every screen when AllScreens is set. Message -8 skips
-// a screen that is being unloaded.
+// Sends Message to the current screen, or to every screen when AllScreens is set. UISEVENT_UPDATE
+// skips a screen that waits to be unloaded.
 void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Channel, u32 Message,
                               s32 nParam, void* pParam, u8 AllScreens) {
     u32 idxScreen;
@@ -1054,7 +1054,7 @@ void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Ch
     }
     for (; idxScreen < numScreens; idxScreen++) {
         pScreen = &pInfo->Screens[idxScreen];
-        if (Message != -8 || pScreen->bWaitingToBeUnloaded != 1) {
+        if (Message != UISEVENT_UPDATE || pScreen->bWaitingToBeUnloaded != 1) {
             bProcess = 0;
             _ParseMaps(pInfo, pScreen, pStackInfo, 0, Channel, Message, nParam, pParam, &bProcess);
         }
@@ -1089,19 +1089,18 @@ void UISIdleProcess(UISInfoT* pInfo, u32 uEvent) {
     for (idxScreen = 0; idxScreen < numScreens; idxScreen++) {
         pScreen = &pInfo->Screens[idxScreen];
         bProcess = 0;
-        pInfo->CriticalRegions |= 2;
+        pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
         _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, uEvent, -10, 0, NULL, &bProcess);
-        pInfo->CriticalRegions &= ~2;
+        pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     }
 }
 
 // Switches (bActivate) the node with info pControlInfo in a screen on or off and runs its scripts
 // for event -6 (on) or -7 (off), and those of the node that links to it by index. Switching one on
 // first switches off the one UISFindSiblingEnableControl finds set. The scripts get iDir and
-// pControlInfo's place in the list pTableEntry (a count, a word, then file offsets; -1 when not
-// there).
+// pControlInfo's place in the list pTableEntry (-1 when not there).
 void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISControlInfoT* pControlInfo,
-                                s32* pTableEntry, u16 uScreen, u16 uGroup) {
+                                UISControlListT* pTableEntry, u16 uScreen, u16 uGroup) {
     u32 idxControl;
     UISScreenT* pScreen;
     UISControlT* pParentControls;
@@ -1164,9 +1163,9 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
     pInfoAlias = pControlInfo;
     if (pTableEntry != NULL) {
         pFind = (UISControlInfoT*)((uptr)pInfoAlias | (uptr)pControlInfo);
-        nSlot = pTableEntry[0];
+        nSlot = pTableEntry->nList;
         while (nSlot-- != 0) {
-            if (pFind == (UISControlInfoT*)((pTableEntry + 2)[nSlot] + (uptr)pScreen->pScrData)) {
+            if (pFind == (UISControlInfoT*)(pTableEntry->Offsets[nSlot] + (uptr)pScreen->pScrData)) {
                 break;
             }
         }
@@ -1196,9 +1195,9 @@ void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 S
     u32 idxActiveScreen;
 
     if (pInfo->NumModals == 0) {
-        pInfo->CriticalRegions |= 2;
+        pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
         UIStudio_Send(pInfo, &pInfo->EventStack, 0, -5, 0, NULL, 0);
-        pInfo->CriticalRegions &= ~2;
+        pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     }
     if (bActivate && !(u8)pInfo->bShuttingDown) {
         idxActiveScreen = UISFindScreen(pInfo, GroupID, ScreenID);
@@ -1211,9 +1210,9 @@ void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 S
                 if (pInfo->pScreenActivatedFnc != NULL) {
                     pInfo->pScreenActivatedFnc(pScreen->GroupID, pScreen->ScreenID);
                 }
-                pInfo->CriticalRegions |= 2;
+                pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
                 UIStudio_Send(pInfo, &pInfo->EventStack, 0, -4, 0, NULL, 0);
-                pInfo->CriticalRegions &= ~2;
+                pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
             } else {
                 sprintf(strBuffer,
                         "Attempting to activate screen (Group ID: %d, Screen ID: %d) which is waiting to be "
