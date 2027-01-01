@@ -11,7 +11,11 @@
 // Course numbers (gCourseNames, game.h, has their names). 0..20 are the courses of the course table
 // (gCourseInfo); the numbers after them are rounds whose 18 holes come from those courses.
 typedef enum GM_CourseType_t {
+    COURSE_PEBBLE = 0,
+    COURSE_PRINCEVILLE = 1,
+    COURSE_SAWGRASS = 2,
     COURSE_BLACK_ROCK_COVE = 3,
+    COURSE_PENGUIN_FALLS = 4,
     COURSE_ROYAL_BIRKDALE = 6,
     COURSE_SAINTANDREWS = 15,
     COURSE_TIGERS_DREAM_18 = 22,    // "Tiger's Dream 18": row 0 of the compilation table

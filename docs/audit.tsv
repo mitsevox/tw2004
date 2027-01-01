@@ -12,6 +12,7 @@ CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
 CharSliders.c	done	5c42e219	claude-review
 Code8002DB80.c	open		
+ColGlow.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		

@@ -171,11 +171,12 @@ void fn_80062B84(int a);
 void CameraController_Init(void);
 void CameraController_DeInit(void);
 
-// The hole's weather (weather.c).
+// The hole's weather (weather.c): a flag for each kind (0x8 is not used).
 #define WEATHER_CLEAR  0x1
 #define WEATHER_RAIN   0x2
-#define WEATHER_UNUSED 0x4      // stopped with the others, never started
-#define WEATHER_WINDY  0x10
+#define WEATHER_UNUSED 0x4      // cleared with the others, never set
+#define WEATHER_WINDY  0x10     // only weather.c tests it, and the effect it asks for is not made
+#define WEATHER_NUM_KINDS 5
 
 // The weather option (options.nWeather). The menu sets CLEAR, CHANGING or RAIN.
 enum {
@@ -183,7 +184,9 @@ enum {
     WEATHER_OPTION_RANDOM = 1,      // picked anew each hole, by the course's odds
     WEATHER_OPTION_CHANGING = 2,    // picked by the course's odds and kept for several holes
     WEATHER_OPTION_RAIN = 3,
-    WEATHER_OPTION_MODE_CLEAR = 4   // clear, set by game modes while they run
+    WEATHER_OPTION_MODE_CLEAR = 4,  // clear, set by game modes while they run
+    WEATHER_OPTION_UNUSED_5 = 5,    // } nothing sets these; they would pick no weather
+    WEATHER_OPTION_UNUSED_6 = 6     // }
 };
 
 typedef struct WE_sWeatherMgr {
@@ -198,14 +201,17 @@ typedef struct WE_sWeatherMgr {
                                 //       0.1..1 for the rain it starts
     u8  bForceRain;             // 0x1C  the next hole is rainy at fStrength (PlayNow_ForceWeather)
 } WE_sWeatherMgr;
+LAYOUT_ASSERT(WE_sWeatherMgr, 0x20);
 extern WE_sWeatherMgr* gpWeatherMgr;
 
-// How often a course has each kind of weather, and for how many holes it lasts.
+// How often a course has a kind of weather, and for how many holes changing weather keeps it: a
+// random number from nMinHoles to nMaxHoles, rounded down.
 typedef struct CourseWeather {
     f32 fShare;                 // 0x0  of the picks, 0..1
     s32 nMinHoles;              // 0x4
     s32 nMaxHoles;              // 0x8
 } CourseWeather;
+LAYOUT_ASSERT(CourseWeather, 0xC);
 
 u8   Weather_IsRaining(void);           // whether the hole's weather has WEATHER_RAIN
 

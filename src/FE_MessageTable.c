@@ -1251,7 +1251,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         gSession.options.nCommentaryVolume = 0;
         for (i = 0; i < 18; i++) {
-            gpGame->nHoleCourse[i] = 0;
+            gpGame->nHoleCourse[i] = COURSE_PEBBLE;
             gpGame->nHoleNum[i] = 17;
             gpGame->bHoleSelected[i] = 1;
         }

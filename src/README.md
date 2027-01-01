@@ -173,10 +173,10 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 
 | File | Name | What it is |
 |---|---|---|
-| weather.c | T6 | the hole's weather: rolls per-course choices and starts/stops effects, the rain among them (PsMgr.c) |
+| weather.c | T6 | the hole's weather: picked from the option and the course's odds; starts and stops the rain (PsMgr.c) and the wet turf *(last two functions' file unverified)* |
 | GoShaderObjectContainer_OBFData_Gc.c | EA | a model's vertex arrays, copied from its file's chunks; the static hooks of the prelit textured type *(the last three functions' file unverified)* |
 | GoShaderObject_PrelitTextured_Gc.c | ours (after TW06) | its dynamic hooks: a prelit, textured mesh on a dynamic rendering buffer |
-| DynamicRenderingBuffer.c | ours | vertices a shader object rewrites each frame (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified)* |
+| DynamicRenderingBuffer.c | ours | the vertices of meshes their owners rewrite as they are drawn; the static hooks of four shader types (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified; TW06 has a file for each of the four types)* |
 | GoShaderObject_PrelitRGBAUVAnimation_Gc.c | ours (after TW06) | its static hooks: a display list whose texture scrolls *(last function's file unverified: the split from the next file follows TW06's file per shader type, not this game's data)* |
 | GoShaderObject_PrelitTexturedMorph_Gc.c | ours (after TW06) | its static hooks: a display list whose vertices morph *(first function's file unverified, as above)* |
 | GoShaderObject_PrelitUVAnimation_Gc.c | EA | prelit geometry with scrolling textures; the shader object system's start and shutdown, and its table of hooks |
@@ -185,6 +185,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
 | GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
+| ColGlow.c | T6 | the list of glows to draw this frame, drawn through a glow shader object |
 | UFstPart.c | EA | particle emitters |
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
 | PsBallFx.c | EA | the ball's particle effects and sand trail |
