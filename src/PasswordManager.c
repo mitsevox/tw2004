@@ -204,7 +204,7 @@ void PasswordManager_SetDefaults(void) {
     gpPasswordUnlocks->nLongestPutt = 0;
     gpPasswordUnlocks->nBestRound = 0;
     gpPasswordUnlocks->bChanged = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         gpPasswordUnlocks->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {
@@ -340,7 +340,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     pProfile->nLongestPutt = 0;
     pProfile->nBestRound = 0;
     pProfile->bChanged = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         pProfile->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {

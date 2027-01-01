@@ -8,6 +8,7 @@
 
 #include "game_types.h"
 #include "platform.h"
+#include "game/modes/ladder.h"
 
 #define NUM_EARNINGS_RATINGS 26  // GM_Earnings_CapRating caps a rating at 25
 
@@ -188,7 +189,7 @@ typedef struct EarningsTable {
     StrokePrize aStrokePrize[NUM_EARNINGS_RATINGS];  // 0x1D4  per rating of the beaten golfer
     SkinsValue aSkins[NUM_EARNINGS_RATINGS];         // 0x2A4  per best rating in the game
     u8   unk4AC[0x5E4 - 0x4AC];
-    MatchPrize aLadderPrize[25];    // 0x5E4  per ladder event
+    MatchPrize aLadderPrize[LADDER_NUM_EVENTS];     // 0x5E4  per ladder event
     MiniPrize aMini[NUM_MINI_PRIZES]; // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
     s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read

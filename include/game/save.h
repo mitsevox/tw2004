@@ -7,6 +7,7 @@
 #define GAME_SAVE_H
 
 #include "golfer.h"
+#include "game/modes/ladder.h"
 
 // Course numbers (gCourseNames, game.h, has their names). 0..20 are the courses of the course table
 // (gCourseInfo); the numbers after them are rounds whose 18 holes come from those courses.
@@ -347,9 +348,7 @@ typedef struct SaveProfile {
                                 //          the top 25 of the tour's money list
                                 //          (GM_PgaTourSim_CheckEndOfTournamentAward)
     Award aRTEAward[SAVE_NUM_RTE_AWARDS];  // 0x0020C  per real-time event award id
-    Award aLadderAward[25];     // 0x00338  per ladder event (LadderedMode.c);
-                                //          UserInfo_GetNumLadderEventsWon's earnings rating counts
-                                //          the won ones
+    Award aLadderAward[LADDER_NUM_EVENTS];  // 0x00338  per ladder event
     Award aAward[39];           // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
