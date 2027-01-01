@@ -140,7 +140,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     aMarkerQuad[3][0] = 0.0f;
     aMarkerQuad[3][1] = 0.0f;
     aMarkerQuad[3][2] = gTargetMarkers[nPlayer].fSize;
-    fDist = gPlayers[nPlayer].fDistance2;
+    fDist = gPlayers[nPlayer].bounceDistance;
     fShadow = gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[0][0] = fShadow;
     aShadowQuad[0][1] = 0.0f;
@@ -154,7 +154,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     aShadowQuad[3][0] = -fShadow;
     aShadowQuad[3][1] = 0.0f;
     aShadowQuad[3][2] = fShadow;
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vPos);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vPos);
     if (gPlayers[nPlayer].uTargetFlags & 2) {
         aShadowQuad[0][1] -= 1.0f / 9.0f;
         aShadowQuad[1][1] -= 1.0f / 9.0f;
@@ -311,7 +311,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();
 
-    nX = 512.0f * fX;
+    nX = SCREEN_WIDTH * fX;
     nY = 416.0f * fY;
     if (nY > 285) {
         nY = 285;
@@ -428,7 +428,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         gPlayers[nPlayer].vTarget[0] = fDX + gPlayers[nPlayer].vBall[0];
         gPlayers[nPlayer].vTarget[2] = fDZ + gPlayers[nPlayer].vBall[2];
         fn_8002BDEC_SetTarget(nPlayer, gPlayers[nPlayer].vTarget);
-        LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
+        LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].originalTargetPos);
         Character_AlignShotWithTarget(nPlayer, 0, 1);
         fn_80062C38();
         GUI_UpdateWindUIData();
@@ -493,7 +493,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             gPlayers[nPlayer].vTarget[0] = fDX + gPlayers[nPlayer].vBall[0];
             gPlayers[nPlayer].vTarget[2] = fDZ + gPlayers[nPlayer].vBall[2];
             fn_8002BDEC_SetTarget(nPlayer, gPlayers[nPlayer].vTarget);
-            LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
+            LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].originalTargetPos);
             if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e) {
                 nClub = gPlayers[nPlayer].nClub;
                 gPlayers[nPlayer].nClub = AI_ClubForShot(nPlayer, gPlayers[nPlayer].nShotKind, 1,

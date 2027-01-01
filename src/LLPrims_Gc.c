@@ -30,7 +30,7 @@ void PR_vInitModule(void) {
     gpRenderView->fScaleX = 1.0f;
     gpRenderView->fScaleY = 1.0f;
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderView_ResetMatrices();
 }
 

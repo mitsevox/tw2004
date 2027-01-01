@@ -426,8 +426,8 @@ static void Grass_RenderTopTexture(void) {
     RenderState_SetCameraMatrices();
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
-    RenderState_SetScissor(0, 0, 512, 448);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RC_ApplyCurrentViewport();
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 128);
     DS_vEnableZBufferUpdate(1);
