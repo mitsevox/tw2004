@@ -463,7 +463,8 @@ extern f32 gHwsTexMtx[3][4];        // the texture matrix HwsRender_DrawGeom loa
 // morph targets, each over a range of the value.
 
 #define CHARSLIDER_RANGEEFFECT_LOW   1      // raises the low end of the other slider's travel
-#define CHARSLIDER_RANGEEFFECT_HIGH  2      // raises the high end
+#define CHARSLIDER_RANGEEFFECT_HIGH  2      // meant for the high end, but changes nothing: that end is
+                                            // already at its limit, 1
 
 // A slider whose travel another one changes while that one is between fStart and fEnd (either can be
 // the greater).

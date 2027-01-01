@@ -19,7 +19,7 @@ static SwapField gCharSliderGroupSwap[10] = { { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4,
                                               { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 } };
 static SwapField gCharSliderMorphIdSwap[1] = { { 8, 8 } };
 
-// Frees slider definitions and every table they own; NULL is ignored.
+// Frees slider definitions and every table they own.
 void CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs) {
     int i;
     int j;

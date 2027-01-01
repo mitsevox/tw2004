@@ -7,7 +7,8 @@
 #define MTALIB_NUM_BANKS 2
 
 static MalBank* gMtaLibBanks[MTALIB_NUM_BANKS];     // by the 'MAL ' object's id
-static int gMtaLibBytes;                // bytes allocated for the banks and libraries, not the item arrays
+static int gMtaLibBytes;                // bytes allocated for the banks and libraries, not the arrays of
+                                        // pointers to them; never read
 static u8 gMtaLibUnread[200];
 
 char* gSkelBoneNames[SKEL_NUM_BONE_IDS + 1] = {

@@ -170,7 +170,7 @@ LAYOUT_ASSERT(Bone, 0x30);
 #define DYNCHAIN_NUM_PANTS    6
 #define DYNCHAIN_NUM_SLEEVES  6
 
-#define SKEL_NUM_BONE_IDS  0x59     // the bones with a name in gSkelBoneNames
+#define SKEL_NUM_BONE_IDS  0x59     // the entries of gSkelBoneNames before its NULL
 
 // A character's model: its bones.
 typedef struct CharModel {
