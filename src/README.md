@@ -182,7 +182,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObjectCommon_ShaderObjectsData_Gc.c | EA | builds the display lists that draw shader objects |
 | GoShaderObjectCommon_TexAnimManager_Gc.c | EA | scrolling-texture matrices |
 | GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
-| GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the list of morph animations *(last function's file unverified)* |
+| GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
 | UFstPart.c | EA | particle emitters |
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
@@ -275,6 +275,7 @@ choice, and the golfer's streamed textures and clothes.
 | char.c | EA | the character object: built from `'CHR '`, animation, bones, ground placement, leg IK, textures and clothes |
 | char_tex_manager.c | T6 | `#include`d into char.c: puts the user logos on a golfer's model |
 | mtalib.c | EA | animation helpers; `'MAL '` banks of items picked at random |
+| SKA.c | EA | a function that frees a clip; nothing reaches it in play |
 | ska_shared.c | T6 | decoding clip frames into bone rotations, blending; loading a clip from disc |
 | skalib.c | EA | the animation library: SAL libraries and BNK clip banks in three slots, clip choice |
 | Skeleton.c | EA | the skeleton: IK chains and weights, per-bone factors |

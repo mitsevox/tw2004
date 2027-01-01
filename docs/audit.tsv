@@ -103,7 +103,7 @@ GoLighting.c	open
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
 GoRenderSurface.c	done	4906e192	claude-review
-GoShaderObjectCommon_MorphAnimManager_Gc.c	open		
+GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
 GoShaderObjectCommon_TexAnimManager_Gc.c	done	60d959bc	claude-review
 GoShaderObjectContainer_OBFData_Gc.c	done	1629c076	claude-review
@@ -158,6 +158,7 @@ PsBallFx.c	open
 PsMgr.c	done	560f1c8e	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	open		
+SKA.c	done	f4451101	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
