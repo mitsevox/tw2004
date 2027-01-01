@@ -1,22 +1,14 @@
-// maddec.c (EA's name: TW06's PDB puts madinit..MAD_decodemacroblock in Golf\rcmp\maddec.c, and
-// NFSMW's copy of EA's rcmp package has them, in this order, in maddec.cpp): the core of EA's MAD
-// picture and movie decoder: the bit reader, the decoder's tables and the macroblock decoder, which
-// MAD_DecodeFrame (rcmp_mad_codec.c) and PictInt_Decode (LLPictInt.c) run 16x16 pixels at a time.
-// A block's coefficients are decoded by madvlcdecode (maddeca.c) and turned back into pixels by
-// idctcompute (madidct.c).
+// maddec.c: the core of the MAD picture and movie decoder: the bit reader, the decoder's tables and
+// the macroblock decoder, which MAD_DecodeFrame (rcmp_mad_codec.c) and PictInt_Decode (LLPictInt.c)
+// run 16x16 pixels at a time. A block's coefficients are decoded by madvlcdecode (maddeca.c) and
+// turned back into pixels by idctcompute (madidct.c).
 //
 // A MAD file is a picture: 'MADk' a key frame, 'MADm' and 'MADe' frames coded against the last
 // key or 'MADm' frame. The coded data is read 16 bits at a time, little-endian, into a 32-bit
 // bit buffer.
 //
-// MAD_ReadLittleEndian and MAD_FixedMul come last, after MAD_decodemacroblock, and serve all three
-// files (maddeca.c's discardbits reads through the first, madidct.c's passes multiply with the
-// second): most likely helpers of a shared header that the compiler emitted once, at the end of
-// the first file using them (NFSMW's maddec.cpp inlines realcore getm.inl, MAD_ReadLittleEndian's
-// job, in discardbits and MAD_initdecode; neither is known by name).
-// Data: the decoder's whole .sbss (the bit reader, 0x802821A8..0x802821C0, padded after
-// maddataptr), its .bss up to 0x801F8258 (madidct.c's after), the codes and the intra matrix
-// (.rodata up to 0x80184B68; maddeca.c's scan order after) and idctprescale (.data).
+// MAD_ReadLittleEndian and MAD_FixedMul, at the end, serve all three files: maddeca.c's
+// MAD_DiscardBitsVlc reads through the first, madidct.c's passes multiply with the second.
 
 #include "engine.h"
 #include "dynobj.h"
@@ -25,7 +17,6 @@
 #include "terrain.h"
 #include "llpict.h"
 
-// .sbss and .bss: defined in reverse address order (CodeWarrior lays them out last-defined-first)
 u8* maddataptr;                 // the next coded byte
 u32 madshiftreg;                // the bit buffer, next bit at the top
 s32 madbitcount;                // bits left in madshiftreg
@@ -131,11 +122,7 @@ s32 gMadLumaBlock[256];         // a macroblock's 16x16 Y block, 16.16 values
 s32 gMadChromaBlocks[2][64];    // a macroblock's U and V blocks, 16.16 values
 u8 gMadClamp[512];              // a value (-256..255, by its low 9 bits) clamped to a pixel 0..255
 
-void madinit(void);
-u32 MAD_ReadLittleEndian(u8* pData, int nBytes);
-s32 MAD_FixedMul(s32 a, s32 b);
-int madvlcdecode(void);
-void idctcompute(s32* dest, int stride);
+static void madinit(void);
 
 // A code's table entry: its length in the low byte, the run in bits 16-21, the level on top.
 #define MAD_ENTRY(nLen, nValue) ((nLen) | ((((u32)(nValue) & 0x3FF) << 22) | (((nValue) & 0xFC00) << 6)))
@@ -147,7 +134,7 @@ static inline u32 fn_800B769C_Read(u32 uEntry) {
 }
 
 // Build the decoder's tables: the pixel clamp, the coefficient code lookups and the DC codes.
-void madinit(void) {
+static void madinit(void) {
     s32 nCode;
     s32 nValue;
     s32 nValue2;                        // fake match: the second table's value in its own local
@@ -160,9 +147,7 @@ void madinit(void) {
     int j;
     int n;
 
-    // EA bug: the loop stops at 254, so gMadClamp[255] stays 0: a value of +255 comes out as pixel
-    // 0 (black) where +128..+254 give 255 (white). (Values from +256 wrap to the table's negative
-    // end by their low 9 bits and come out black as well.)
+    // fills the entries for -256..254; the one for 255 is left 0
     for (i = -256; i < 255; i++) {
         n = i;
         if (n < -128) {
@@ -244,7 +229,7 @@ void madinit(void) {
 }
 
 // Drop the top `bits` bits of the buffer, refilling 16 at a time.
-void discardbits(int bits) {
+static void discardbits(int bits) {
     madshiftreg <<= bits;
     madbitcount -= bits;
     if (madbitcount < 16) {
@@ -257,7 +242,7 @@ void discardbits(int bits) {
 // Reads one delta code from the bit buffer (madvlctbl4, by its top 6 bits): a 0 bit is 0; a 1 bit
 // and five more are 1..16 or -16..-1. MAD_decodemacroblock reads a macroblock's motion (x, then y)
 // and a reference block's level change with it.
-s32 getdelta(void) {
+static s32 getdelta(void) {
     s32 nCode = madvlctbl4[madshiftreg >> 26];
     discardbits(nCode & 0xFF);
     return nCode >> 22;
@@ -265,7 +250,7 @@ s32 getdelta(void) {
 
 // Fills an 8x8 block (rows stride words apart) with the DC value idctinput[0]: what the inverse DCT
 // gives a block whose only coefficient is the DC one (madvlcdecode returned 1), without running it.
-void dcblock(s32* dest, int stride) {
+static void dcblock(s32* dest, int stride) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -284,7 +269,7 @@ void dcblock(s32* dest, int stride) {
 // Copies an 8x8 block of reference pixels (rows stride bytes apart) into the 16-wide luma block as
 // 16.16 values, correction added to each (MAD_decodemacroblock passes a delta x 2 - 128: the
 // block's level change, and the -128 that centres pixels on 0).
-void getluma(const u8* src, int stride, s32* dest, int correction) {
+static void getluma(const u8* src, int stride, s32* dest, int correction) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -302,7 +287,7 @@ void getluma(const u8* src, int stride, s32* dest, int correction) {
 }
 
 // getluma for a U or V block: into an 8-wide block.
-void getchroma(const u8* src, int stride, s32* dest, int correction) {
+static void getchroma(const u8* src, int stride, s32* dest, int correction) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -321,7 +306,7 @@ void getchroma(const u8* src, int stride, s32* dest, int correction) {
 
 // Turns the 16x16 luma block of 16.16 values (centred on 0) back into pixels 0..255 through
 // gMadClamp, rows stride bytes apart.
-void setluma(const s32* src, u8* dest, int stride) {
+static void setluma(const s32* src, u8* dest, int stride) {
     int i;
 
     for (i = 0; i < 16; i++) {
@@ -347,7 +332,7 @@ void setluma(const s32* src, u8* dest, int stride) {
 }
 
 // setluma for a U or V block: 8x8.
-void setchroma(const s32* src, u8* dest, int stride) {
+static void setchroma(const s32* src, u8* dest, int stride) {
     int i;
 
     for (i = 0; i < 8; i++) {

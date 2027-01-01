@@ -1,8 +1,8 @@
 #ifndef DISCERROR_H
 #define DISCERROR_H
 
-// DiscError.c (our name): the disc-error screen, drawn straight into the frame buffer with its own
-// 8x8 font while the drive reports a problem.
+// DiscError.c: the disc-error screen, drawn straight into the frame buffer with its own 8x8 font
+// while the drive reports a problem.
 
 #include "game_types.h"
 
@@ -42,5 +42,8 @@ extern u32        lbl_802821A4;            // when (OSGetTick)
 
 void fn_800B694C(s32 nWidth, s32 nHeight, u32 uSize);  // set the frame buffer's size, measure the font
 void fn_800B6C0C(void* pFrameBuffer);                  // set the frame buffer to draw into
+void fn_800B6924(void);
+void fn_800B6FCC(int nLines);
+void fn_800B70E8(int nLine, int nLines, int nSpan, const char* szText);
 
 #endif

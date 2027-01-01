@@ -1,6 +1,4 @@
-// GBARead.c (Nintendo's name for the library file): reads a word the GBA has put out for us.
-//
-// port: GameCube only (the Game Boy Advance link cable).
+// GBARead.c: reads a word the GBA has put out for us.
 
 #include <dolphin/GBAPriv.h>
 #include <string.h>

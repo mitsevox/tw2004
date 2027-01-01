@@ -1,4 +1,4 @@
-// holeloader.h (TW07: golf/HoleLoader/Headers/GoHoleLoader.h): loading a hole (GoHoleLoader.c).
+// holeloader.h: loading a hole (GoHoleLoader.c).
 
 #ifndef HOLELOADER_H
 #define HOLELOADER_H
@@ -16,12 +16,6 @@ extern HoleLoaderState  gHoleLoader;
 void HoleLoader_vLoadQueuedHole(void);
 void HoleLoader_QueueNextHole(void);
 void HoleLoader_ResetQueueNextHole(void);
-void HoleLoader_PreHoleInit(void);
-void HoleLoader_PostHoleInit(void);
 void HoleLoader_CloseCurrentHole(void);
-void HoleLoader_OnLoadQueuedHole(void);
-void HoleLoader_OnQueueNextHole(void);
-void HoleLoader_OnPreHoleInit(void);
-void HoleLoader_OnPostHoleInit(void);
 
 #endif

@@ -1,7 +1,6 @@
-// Code800BA940.c (our name): glows around each view's ball. fn_800BA940 fills the settings when
-// the game objects are initialised (the block lbl_80281518 points at), fn_800BAB80 moves and
-// grows the glows each frame and fn_800BAA50 queues and draws them. Its own constants are
-// 0x80284248..0x80284278.
+// Code800BA940.c: glows around each view's ball. fn_800BA940 fills the settings when the game objects
+// are initialised (the block lbl_80281518 points at), fn_800BAB80 moves and grows the glows each frame
+// and fn_800BAA50 queues and draws them.
 
 #include "game_types.h"
 #include "engine.h"
@@ -9,16 +8,10 @@
 #include "unsorted/cull.h"
 #include "golfer.h"
 #include "glows.h"
+#include "game.h"
 
 BallGlowState lbl_801FA0F0;
 BallGlowState* lbl_80281518 = &lbl_801FA0F0;
-
-void fn_800BA940(void);
-void fn_800BAA4C(void);
-void fn_800BAA50(int nPlayer);
-void fn_800BAB80(int nPlayer);
-void fn_8006DEA8(void);                 // gomainloop.c
-void fn_8006DF28(void);                 // gomainloop.c
 
 // The size fT of the way from the start size to the largest.
 static inline f32 GlowSize(f32 fT) {

@@ -1,4 +1,4 @@
-// GameMode11.c (our name): game mode 11, the lessons. One player (golfer 1) on hole 14 of course 10
+// GameMode11.c: game mode 11, the lessons. One player (golfer 1) on hole 14 of course 10
 // works through eleven lessons (gLessonNum, 1..11; 12 when all are done), each a shot from a set
 // spot with its own shot kind, club and shape (gLessons): 1 a drive to the fairway, 2..6 shots to
 // the green (a pitch, shot kind 5, a 5-iron punch, a short lob-wedge swing, a sand-wedge chip), 7
@@ -15,6 +15,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "core/gameaudio.h"
 
 // One lesson: where the ball is placed and the shot kind, club and shape it sets (lessons 1..11;
 // 12 is the end).
@@ -101,30 +102,26 @@ u8  gLessonWaitingForLine;          // step 1 is waiting for the coach's line to
 u8  gLessonBoostUsed;               // this try used a power boost (event 45): lesson 10
 u8  gLessonSpinUsed;                // this try used spin (event 46): lesson 11
 
-void  Gaud_ExitCrowdReactionSound(void);
-void  GUI_ShowLessonText(int a);
-u8    Gaud_GetCommentStatus(void);
-
-void Lessons_LoadHole(void);
-void Lessons_RestartHole(void);
-void Lessons_Reset(void);
-void Lessons_StartGamePreData(void);
-void Lessons_Shutdown(void);
-void Lessons_StopWaitingForLine(void);
-void Lessons_PlaceBall(void);
-int  Lessons_PlayLine(int nList, int nCount);
-void Lessons_SetHintPhase(int nPhase);
-void Lessons_ShowSwingHint(u8 bShow, int nHint);
-void Lessons_StartLine(int nLine, int a);
-void Lessons_AfterReplan(int nPlayer);
-void Lessons_Update(void);
-u8   Lessons_HoleFinished(int nPlayer, u8 bCheck);
-u8   Lessons_GameFinished(u8 bCheck);
-void Lessons_EndGame(void);
-void Lessons_JudgeShot(void);
-void Lessons_StartTry(void);
-void Lessons_AskContinue(void);
-void Lessons_HighlightHudItem(int nItem, int bOn);
+static void Lessons_LoadHole(void);
+static void Lessons_RestartHole(void);
+static void Lessons_Reset(void);
+static void Lessons_StartGamePreData(void);
+static void Lessons_Shutdown(void);
+static void Lessons_StopWaitingForLine(void);
+static void Lessons_PlaceBall(void);
+static int  Lessons_PlayLine(int nList, int nCount);
+static void Lessons_SetHintPhase(int nPhase);
+static void Lessons_ShowSwingHint(u8 bShow, int nHint);
+static void Lessons_StartLine(int nLine, int a);
+static void Lessons_AfterReplan(int nPlayer);
+static void Lessons_Update(void);
+static u8   Lessons_HoleFinished(int nPlayer, u8 bCheck);
+static u8   Lessons_GameFinished(u8 bCheck);
+static void Lessons_EndGame(void);
+static void Lessons_JudgeShot(void);
+static void Lessons_StartTry(void);
+static void Lessons_AskContinue(void);
+static void Lessons_HighlightHudItem(int nItem, int bOn);
 
 // Mode 11 starts (pfnInit): its callbacks; the yardage, the stroke limit, gimmes, the flyovers
 // (bDoFlyBy, bDoMidholeFlyBy), caddie tips, the re-plan button, the flight speed buttons and
@@ -177,18 +174,18 @@ void Lessons_Init(void) {
 }
 
 // Hole start (pfnLoadHole): the lessons start over (Lessons_Reset).
-void Lessons_LoadHole(void) {
+static void Lessons_LoadHole(void) {
     Lessons_Reset();
 }
 
 // The hole restarts (pfnRestartHole): the lessons start over (Lessons_Reset).
-void Lessons_RestartHole(void) {
+static void Lessons_RestartHole(void) {
     Lessons_Reset();
 }
 
 // Back to the start: lesson 1 at step 2 (where the lessons begin), its row of lines, and the
 // flyover mode reset (GM_FlyByMode_Init).
-void Lessons_Reset(void) {
+static void Lessons_Reset(void) {
     gLessonStep = 2;
     gLessonNum = 1;
     gLessonLineRow = 0;
@@ -199,7 +196,7 @@ void Lessons_Reset(void) {
 // tee set 0 and pin 0; the options' nWeather saved and set to 4 and the wind saved and set to calm
 // (0); one player, golfer 1, played by the CPU (who demonstrates each lesson); no mulligans; the
 // continue / stop answers cleared.
-void Lessons_StartGamePreData(void) {
+static void Lessons_StartGamePreData(void) {
     GM_SetCurrentCourse(10);
     GM_SelectHoleSet(0);
     gpGame->bHoleSelected[13] = 1;
@@ -222,7 +219,7 @@ void Lessons_StartGamePreData(void) {
 
 // The mode ends (pfnShutdown): the options it changed go back (nC, wind, commentary level, putting
 // grid, power boost, spin) and the ball's random rolls come back on.
-void Lessons_Shutdown(void) {
+static void Lessons_Shutdown(void) {
     Session* pSession;
     gSession.options.nWeather = gLessonSavedOptionC;
     gSession.options.nWind = gLessonSavedWind;
@@ -255,7 +252,7 @@ void Lessons_StopWaiting(void) {
 
 // If the step is waiting for the coach's line to end (step 1), it waits no more: on to
 // gLessonNextStep.
-void Lessons_StopWaitingForLine(void) {
+static void Lessons_StopWaitingForLine(void) {
     if (gLessonWaitingForLine) {
         gLessonWaitingForLine = 0;
         gLessonStep = gLessonNextStep;
@@ -267,7 +264,7 @@ void Lessons_StopWaitingForLine(void) {
 // and 1 in lesson 9), the putting grid option on from lesson 7 and off again from lesson 10,
 // gLessonSwingCommitted set for lesson 11, and gLessonPanel = the lesson - 1. After the last lesson
 // (12) the hints are hidden and the closing line plays.
-void Lessons_NextLesson(void) {
+static void Lessons_NextLesson(void) {
     switch (++gLessonNum) {
     case 1:
         gLessonLineRow = 0x00;
@@ -342,7 +339,7 @@ void Lessons_NextLesson(void) {
 // height comes from the ground) and drops it; clears the player's attribute modifiers 0, 2, 3, 5..8
 // and 11 and idles the swing; and hands the player to the CPU for the demonstration, keeping a
 // human's controller in gLessonController.
-void Lessons_PlaceBall(void) {
+static void Lessons_PlaceBall(void) {
     int n = gLessonNum - 1;
     f32 fHeight;
     TGD_TerrainInfo* pCourse;
@@ -360,7 +357,6 @@ void Lessons_PlaceBall(void) {
     LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].vPreShot);
     LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].ball.vPos);
     Physics_InitBall(&gPlayers[0].ball, gPlayers[0].vBall, 0);
-    // EA bug: always true (|| where && was meant), so the ball is always dropped.
     if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
         Physics_DropBall(&gPlayers[0].ball, gPlayers[0].vBall);
     }
@@ -411,7 +407,7 @@ int Lessons_GetShotKind(void) {
 // short shot, 13..14 several faults), the one gLessonFailedTries picks or the next one that is not
 // empty. Nonzero if a line played. In lesson 7 the missed-shot line also picks the panel shown (12,
 // 11 or 6).
-int Lessons_PlayLine(int nList, int nCount) {
+static int Lessons_PlayLine(int nList, int nCount) {
     s16* pList = &gLessonLines[gLessonLineRow] + nList;
     u32 i = gLessonFailedTries % nCount;
     int n = 0;
@@ -453,7 +449,7 @@ char* Lessons_GetAnimName(void) {
 // at, the shot prepared, the putt line reset, the golfer lined up and the swing reset (and
 // animation 1 played, unless after a failed try). The boost and spin flags clear, the step becomes
 // 7, and DynObj_ShotDivotHoleHide / DynObj_DivotHide are called with no ball.
-void Lessons_StartTry(void) {
+static void Lessons_StartTry(void) {
     Lessons_ShowSwingHint(0, 0);
     GUI_ShowLessonText(-1);
     Lessons_SetHintPhase(0);
@@ -485,7 +481,7 @@ void Lessons_StartTry(void) {
 // After a re-plan (pfnResetShot): player 0's target is picked again (the default one for a putt,
 // else the AI's choice) and the shot prepared, keeping the club and shot kind the lesson set; the
 // putt line, the golfer's aim and animation 5 are set up again. nPlayer is unused.
-void Lessons_AfterReplan(int nPlayer) {
+static void Lessons_AfterReplan(int nPlayer) {
     s32 nShotKind = gPlayers[0].nShotKind;
     s32 nClub = gPlayers[0].nClub;
     if (nShotKind == 0) {
@@ -539,8 +535,7 @@ void Lessons_RestartLesson(void) {
     }
 }
 
-// Whether the swing reads a neutral pad instead of the player's sticks (SW_vGetStickInfo): always 0
-// in this build.
+// Whether the swing reads a neutral pad instead of the player's sticks (SW_vGetStickInfo): always 0.
 u8 Lessons_UseNeutralPad(void) {
     return 0;
 }
@@ -574,7 +569,7 @@ static inline int Hint(void) {
 // profile 0 its first TOUR card level and asks whether to go on (17: on to lesson 8 or quit), and
 // after the last lesson waits for the closing line, fades out and quits. After the pause menu
 // closes, message 39 is sent first.
-void Lessons_Update(void) {
+static void Lessons_Update(void) {
     f32 v[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     int nView;
     if (gLessonPauseClosed) {
@@ -915,8 +910,8 @@ u8 Lessons_AllowFlightCamera(void) {
 // lesson 11 spin (else missed) and the green or the cup (else a fault). Two failings or more go to
 // step 11, a short shot to 9, a miss to 8, a fault to 10, each with crowd reaction sound 5 and one
 // more failed try; a pass goes to step 12 (crowd reaction sound 3 after lessons 7 and 11, else 1).
-// Lesson 6 is never tested (see the EA bug below), so its every try passes.
-void Lessons_JudgeShot(void) {
+// Lesson 6 is never tested, so its every try passes.
+static void Lessons_JudgeShot(void) {
     u8 bShort = 0;
     u8 bMissed = 0;
     u8 bFault = 0;
@@ -961,7 +956,7 @@ void Lessons_JudgeShot(void) {
             bMissed = 1;
         }
         break;
-    case 80:            // EA bug: 80 for 6 (asm 8010185C cmpwi 0x50), so lesson 6 is never judged
+    case 80:            // no lesson has this number
         if (nLie != LIE_GREEN_e && nLie != 12) {
             bMissed = 1;
         }
@@ -1086,7 +1081,7 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
 
 // The hole is over (pfnHoleFinished) once the lessons are done (lesson 12) and the closing camera
 // (step 19) has finished. nPlayer and bCheck are unused.
-u8 Lessons_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 Lessons_HoleFinished(int nPlayer, u8 bCheck) {
     if (gLessonNum == 12 && gLessonStep != 19) {
         return 1;
     }
@@ -1094,12 +1089,12 @@ u8 Lessons_HoleFinished(int nPlayer, u8 bCheck) {
 }
 
 // The game is over (pfnGameFinished) once the lessons are done (lesson 12).
-u8 Lessons_GameFinished(u8 bCheck) {
+static u8 Lessons_GameFinished(u8 bCheck) {
     return gLessonNum == 12;
 }
 
 // Game finished (pfnEndGame): one more game won in the EA Sports Bio.
-void Lessons_EndGame(void) {
+static void Lessons_EndGame(void) {
     EASBio_IncrementGamesWon(1);
 }
 
@@ -1169,30 +1164,30 @@ void Lessons_StartFromMenu(void) {
 
 // Front-end message 43: which swing hint phase shows: 0 none, 1 the backswing, 2 the downswing, 3
 // the spin of lesson 11.
-void Lessons_SetHintPhase(int nPhase) {
+static void Lessons_SetHintPhase(int nPhase) {
     GameMsg_SendInt(43, nPhase);
 }
 
 // Front-end message 15: the swing hint shown (bShow 1) with its value (gLessonBackswingHint or
 // gLessonDownswingHint; 0 in the demonstration's other swing states) or hidden (0, 0).
-void Lessons_ShowSwingHint(u8 bShow, int nHint) {
+static void Lessons_ShowSwingHint(u8 bShow, int nHint) {
     GameMsg_Send2Ints(15, bShow, nHint);
 }
 
 // Front-end message 40, sent after lesson 7: the question whether to go on, answered by
 // Lessons_ChooseContinue or Lessons_ChooseQuit.
-void Lessons_AskContinue(void) {
+static void Lessons_AskContinue(void) {
     GameMsg_Send(40);
 }
 
 // Front-end message 38: HUD item nItem (0..8) highlighted (bOn 1) or not. The lessons use item 0
 // (lesson 10), 2 (lessons 10 and 11), 4..7 (the four hints of lessons 6 and 7; 5 in lesson 8, 4 in
 // lesson 9) and 8 (lesson 2).
-void Lessons_HighlightHudItem(int nItem, int bOn) {
+static void Lessons_HighlightHudItem(int nItem, int bOn) {
     GameMsg_Send2Ints(38, nItem, bOn);
 }
 
 // Plays the coach's line nLine (commentary kind 9); a goes on to Gaud_StartComment (always 0 here).
-void Lessons_StartLine(int nLine, int a) {
+static void Lessons_StartLine(int nLine, int a) {
     Gaud_StartComment(9, nLine, a);
 }

@@ -1,13 +1,10 @@
-// ska_shared.c (TW06's golf/animation/ska_shared.c, beside ska.c and ska_util.c): EA's SKA
-// skeletal-animation clips, the code the golfer's character shares. A clip (Clip) holds one track
-// per bone, timed events, an optional BlendClip, and its frames as Euler angles in two streams (16
-// bits per angle, and 8 bits per angle off a base angle), plus packed positions for the tracks that
-// move. The loaders byte-swap a clip read from disc and point its fields at its blocks
+// ska_shared.c: SKA skeletal-animation clips, the code the golfer's character shares. A clip (Clip)
+// holds one track per bone, timed events, an optional BlendClip, and its frames as Euler angles in two
+// streams (16 bits per angle, and 8 bits per angle off a base angle), plus packed positions for the
+// tracks that move. The loaders byte-swap a clip read from disc and point its fields at its blocks
 // (SKA_LoadFromMem; or SKA_SwapClip then SKA_PatchMemory, with the frame data in ARAM).
 // SKA_Update poses a skeleton from a clip at a time: it decodes the two keys around that time into
-// quaternions (SKAUtil_ExpandSingleFrameToDest) and blends them. EA's names come from 007
-// Everything or Nothing's SKA.cpp and SKA_Util.cpp (references/007eon-ps2), TW07's
-// SKA_Base.c / SKA_Util.c / UBitArray.h and TW06's map; the rest are read from the code.
+// quaternions (SKAUtil_ExpandSingleFrameToDest) and blends them.
 
 #include "game_types.h"
 #include "core/goaram.h"
@@ -40,7 +37,7 @@ void SKA_BlendVec3(f32* pA, f32* pB, f32* pOut, f32 fT) {
 }
 
 // Expands a point packed as three u16s back into the range aRange gives per axis (min, max pairs).
-void SKA_Expand16BitPoint(u16* pPacked, f32* aRange, f32* pOut) {
+static void SKA_Expand16BitPoint(u16* pPacked, f32* aRange, f32* pOut) {
     pOut[0] = (pPacked[0] / 65535.0f) * (aRange[1] - aRange[0]) + aRange[0];
     pOut[1] = (pPacked[1] / 65535.0f) * (aRange[3] - aRange[2]) + aRange[2];
     pOut[2] = (pPacked[2] / 65535.0f) * (aRange[5] - aRange[4]) + aRange[4];
@@ -48,20 +45,19 @@ void SKA_Expand16BitPoint(u16* pPacked, f32* aRange, f32* pOut) {
 
 // Starts copying uSize bytes from ARAM address uAram to pDst and returns the transfer;
 // SKA_WaitAramRead waits for it.
-ARAMTransfer* SKA_StartAramRead(u32 uAram, void* pDst, u32 uSize) {
+static ARAMTransfer* SKA_StartAramRead(u32 uAram, void* pDst, u32 uSize) {
     return GoARAM_CopyFromAram(pDst, uAram, uSize);
 }
 
-void SKA_WaitAramRead(ARAMTransfer* pTransfer) {
+static void SKA_WaitAramRead(ARAMTransfer* pTransfer) {
     GoARAM_WaitTransfer(pTransfer);
 }
 
-void SKAUtil_EulerAnglesToQTs16(u16* pFrame, f32* pOut, s32 nBones, u32* pBits);
-void SKAUtil_EulerAnglesToQTs8(u8* pFrame, f32* pOut, s32 nBones, u32* pBits, u16* aBase);
-u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pPose1, u8* pExtra);
-f32 SKA_GetBlendClipFraction(Clip* pClip, f32 fTime);
+static void SKAUtil_EulerAnglesToQTs16(u16* pFrame, f32* pOut, s32 nBones, u32* pBits);
+static void SKAUtil_EulerAnglesToQTs8(u8* pFrame, f32* pOut, s32 nBones, u32* pBits, u16* aBase);
+static u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pPose1, u8* pExtra);
+static f32 SKA_GetBlendClipFraction(Clip* pClip, f32 fTime);
 
-// This file's .sbss (character.h), in reverse address order as the compiler lays it out.
 u8* gSKAAramKeys;
 u8* gSKAAramRanges;
 u8* gSKAAram16BitFrame;
@@ -207,7 +203,7 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
 
     // keys kept in ARAM: fetch the tracks' ranges and keys, and point the tracks at them
     if (pClip->n4C != 0 && (pClip->uFlags & 4)) {
-        // port: pEC and pF0 hold ARAM addresses here
+        // pEC and pF0 hold ARAM addresses here
         SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pEC, gSKAAramRanges, pClip->n50));
         pRange = gSKAAramRanges;
         SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pF0, gSKAAramKeys, pClip->n4C));
@@ -266,7 +262,7 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
 // b16BitFrames is not 0. With the clip's data in ARAM (flag 4) the frames are first fetched into
 // the staging buffers, and then, when pF0 is set, n28 bytes at offset n2A of the 16-bit frame are
 // also copied to pExtra. Always returns 1.
-u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pPose1, u8* pExtra) {
+static u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pPose1, u8* pExtra) {
     ARAMTransfer* pTransfer = NULL;
     u8* pFrame2;
     u16* pFrame1;
@@ -274,7 +270,7 @@ u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pP
 
     if (pClip->b8BitFrames != 0) {
         if (pClip->uFlags & 4) {
-            // port: p8BitFrames holds an ARAM address here
+            // p8BitFrames holds an ARAM address here
             SKA_WaitAramRead(
                 SKA_StartAramRead((uptr)pClip->p8BitFrames + pClip->n8BitStride * nFrame, gSKAAram8BitFrame,
                                   pClip->n8BitStride));
@@ -303,7 +299,7 @@ u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pP
                 Mem_cpy(pExtra, gSKAAram16BitFrame + pClip->n2A, pClip->n28);
             }
         } else {
-            // port: uAram holds a RAM address here
+            // uAram holds a RAM address here
             pFrame1 = (u16*)(pClip->uAram + pClip->n16BitStride * nFrame * 2);
         }
         SKAUtil_EulerAnglesToQTs16(pFrame1, pPose1, pClip->n16BitBones, (u32*)pClip->p16BitAxes);
@@ -358,7 +354,7 @@ int SKA_SampleBlendClip(Clip* pClip, f32* pOut, f32 fTime) {
 
 // The sixth value of pClip's BlendClip at fTime, blending the two keys around it (the first or
 // last key's outside the key range); 0 when the clip has none.
-f32 SKA_SampleBlendClipProgress(Clip* pClip, f32 fTime) {
+static f32 SKA_SampleBlendClipProgress(Clip* pClip, f32 fTime) {
     BlendClip* pBlend = pClip->pD8;
     f32 fPos;
     f32 fFrac;
@@ -396,7 +392,7 @@ f32 SKA_SampleBlendClipProgress(Clip* pClip, f32 fTime) {
 // keys (pEC, pF0). With uAram not 0, everything from the 16-bit stream on is in ARAM from that
 // address: flag 4 is set and every track's key pointers stay NULL (SKA_Update fetches them).
 // Otherwise tracks with flag 0x10 get their keys and ranges.
-void SKA_DistributePointers(Clip* pClip, u32 uAram) {
+static void SKA_DistributePointers(Clip* pClip, u32 uAram) {
     u8* p = pClip->pC8;
     ClipTrack* pTrack;
     int i;
@@ -419,7 +415,7 @@ void SKA_DistributePointers(Clip* pClip, u32 uAram) {
         pClip->pBaseAngles = NULL;
     }
     if (uAram != 0) {
-        // port: an ARAM address, not a pointer; the field holds either
+        // an ARAM address, not a pointer; the field holds either
         p = (u8*)uAram;
         pClip->uFlags |= 4;
     } else {
@@ -468,7 +464,7 @@ void SKA_DistributePointers(Clip* pClip, u32 uAram) {
 // Byte-swaps a laid-out clip's data blocks in place (SKA_LoadFromMem): the 16-bit frame stream, the
 // base angles pBaseAngles and fixed rotations pFixedRots (halfwords), the tracks' ranges (words)
 // and keys (halfwords); the 8-bit frame stream needs none.
-void SKA_SwapFrameData(Clip* pClip) {
+static void SKA_SwapFrameData(Clip* pClip) {
     u8* pSrc;
 
     pSrc = (u8*)pClip->uAram;
@@ -491,7 +487,7 @@ void SKA_SwapFrameData(Clip* pClip) {
 }
 
 // Byte-swaps a clip's 0x100-byte header in place.
-void SKA_SwapHeader(Clip* pClip) {
+static void SKA_SwapHeader(Clip* pClip) {
     void* pSrc = pClip;
     void* pDst = pClip;
     SwapField aHeader[57] = {
@@ -508,7 +504,7 @@ void SKA_SwapHeader(Clip* pClip) {
 }
 
 // Byte-swaps nCount of a clip's events (four words each) in place.
-void SKA_SwapEvents(ClipEvent* pEvents, int nCount) {
+static void SKA_SwapEvents(ClipEvent* pEvents, int nCount) {
     SwapField aEvent[4] = { { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 } };
     void* pSrc;
     void* pDst;
@@ -519,7 +515,7 @@ void SKA_SwapEvents(ClipEvent* pEvents, int nCount) {
 }
 
 // Byte-swaps a clip's BlendClip in place: its four header words, then its 20 keys.
-void SKA_SwapBlendClip(BlendClip* pBlend) {
+static void SKA_SwapBlendClip(BlendClip* pBlend) {
     SwapField aHeader[4] = { { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 } };
     SwapField aKey[6] = { { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 } };
     void* pSrc;
@@ -532,7 +528,7 @@ void SKA_SwapBlendClip(BlendClip* pBlend) {
 }
 
 // Byte-swaps nCount of a clip's tracks (ClipTrack, four words each) in place.
-void SKA_SwapTracks(void* pRecords, int nCount) {
+static void SKA_SwapTracks(void* pRecords, int nCount) {
     SwapField aRecord[4] = { { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 } };
     void* pSrc;
     void* pDst;
@@ -703,8 +699,7 @@ Clip* SKA_PatchMemory(Clip* pClip, u32 uAram) {
 
 // Builds into pOut the rotation quaternion (x, y, z, w) of the Euler angles fX, fY and fZ
 // (radians). The frame decoders pass a bone's three stored angles last first (p[2], p[1], p[0]).
-// EA's 007 build has this step inline, as SKAUtil_EulerAnglesRPY(ex, ey, ez, Q).
-void SKAUtil_EulerAnglesRPY(f32* pOut, f32 fX, f32 fY, f32 fZ) {
+static void SKAUtil_EulerAnglesRPY(f32* pOut, f32 fX, f32 fY, f32 fZ) {
     f32 fHalfX;
     f32 fHalfZ;
     f32 fHalfY;
@@ -737,7 +732,7 @@ void SKAUtil_EulerAnglesRPY(f32* pOut, f32 fX, f32 fY, f32 fZ) {
 // about z (1), about x (2) or about y (3), or three angles (0). The angle passed on is negated for
 // a lone x angle always, for a lone z or y angle while gSKALeftHanded (the left-handed flag) is
 // clear, and for the second and third of three while it is set.
-void SKAUtil_EulerAnglesToQTs16(u16* p, f32* pOut, s32 nBones, u32* pBits) {
+static void SKAUtil_EulerAnglesToQTs16(u16* p, f32* pOut, s32 nBones, u32* pBits) {
     int nBit;   // fake match: 2 * i kept in its own counter for the second bit (the first is (u32)i * 2)
     int i;
     u64 uKind;  // fake match: a 64-bit switch value (the asm compares register pairs)
@@ -788,7 +783,7 @@ void SKAUtil_EulerAnglesToQTs16(u16* p, f32* pOut, s32 nBones, u32* pBits) {
 
 // Like SKAUtil_EulerAnglesToQTs16, for frames stored as one byte per angle: each angle is the
 // bone's base angle in aBase (three u16 angles per bone) minus the byte times 16 (same units).
-void SKAUtil_EulerAnglesToQTs8(u8* p, f32* pOut, s32 nBones, u32* pBits, u16* aBase) {
+static void SKAUtil_EulerAnglesToQTs8(u8* p, f32* pOut, s32 nBones, u32* pBits, u16* aBase) {
     int nBit;   // fake match: as in SKAUtil_EulerAnglesToQTs16
     int i;
     u64 uKind;  // fake match: a 64-bit switch value (the asm compares register pairs)
@@ -860,7 +855,7 @@ void BitArray_MergeArrayWithOr(u32* aA, u32* aB, u32* aOut, u32 nBits) {
 // How far along pClip's BlendClip fTime is: SKA_SampleBlendClipProgress's value over the last key's
 // (0 when the clip has none). SKA_Update keeps it in the clip's fCC, which the swing reads as how
 // far along the backswing is (Character.fBackswing).
-f32 SKA_GetBlendClipFraction(Clip* pClip, f32 fTime) {
+static f32 SKA_GetBlendClipFraction(Clip* pClip, f32 fTime) {
     BlendClip* pBlend = pClip->pD8;
 
     if (pBlend != NULL) {

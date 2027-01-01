@@ -1,6 +1,6 @@
-// dynobj.h (our name): the course's dynamic objects (GoDynObj.c) and their types. Each type has
-// a message handler, found by the type number (DynObj_GetTypeHandler), that answers the messages
-// sent to the type's objects (DynObjMessage).
+// dynobj.h: the course's dynamic objects (GoDynObj.c) and their types. Each type has a message
+// handler, found by the type number (DynObj_GetTypeHandler), that answers the messages sent to the
+// type's objects (DynObjMessage).
 
 #ifndef DYNOBJ_H
 #define DYNOBJ_H
@@ -42,7 +42,7 @@ typedef struct DynObjDef {
     u8   unk19;
     s16  nUnread;               // 0x1A  -> DynObj.nUnread2
 } DynObjDef;
-LAYOUT_ASSERT(DynObjDef, 0x1C);     // GoDynObj.c builds one on the stack: 0x1C bytes there
+LAYOUT_ASSERT(DynObjDef, 0x1C);
 
 // Type 2's definition: a DynObjDef and its turning speed.
 typedef struct DynObjTurningDef {
@@ -117,9 +117,9 @@ typedef struct UObjMeshInfo {
     u8   unk2[0x4 - 0x2];
     s32  n4;                    // 0x04  not 0: a chunk follows; fn_8000799C passes n4 * 2 to fn_80007658
     u8   unk8[0x24 - 0x8];
-    s8   aFlags[0x54 - 0x24];   // 0x24  the mesh's flag bytes, read one at a time (Object_GetMeshFlags,
-                                //       GoTerrain.c Ter_GetMeshFlags); length unknown, at most this.
-                                //       Bytes 0 and 2 of an object's mesh: UOBJMESH_F0_*, UOBJMESH_F2_*
+    s8   aFlags[0x54 - 0x24];   // 0x24  the mesh's flag bytes, read one at a time
+                                //       (Object_GetMeshFlags, GoTerrain.c Ter_GetMeshFlags). Bytes
+                                //       0 and 2 of an object's mesh: UOBJMESH_F0_*, UOBJMESH_F2_*
     f32  f54;                   // 0x54  scales a terrain object's mipmap bias (GoTerrain.c
                                 //       Ter_GetMeshMipmapBiasScale)
     f32  v58[3];                // 0x58  copied to UObjModel.v2C by type 0's setup; with f64 the
@@ -160,7 +160,7 @@ typedef struct UObjMeshPart {
     UObjPartFuncs* pFuncs;      // 0x28  its type's functions (fn_8000827C)
 } UObjMeshPart;
 
-// What fn_80007658 hands a mesh's first part's type function (our name; 0x10 bytes on the stack).
+// What fn_80007658 hands a mesh's first part's type function (0x10 bytes on the stack).
 typedef struct UObjPartDesc {
     s16  n0;                    // 0x00  how many parts (UObjMeshInfo.n8C)
     u8   unk2[0x4 - 0x2];
@@ -195,7 +195,7 @@ typedef struct UObjMesh {
                                 //       fn_8000799C), and nothing changes it
 } UObjMesh;
 
-// What UObjModel.p10 points to (our view): a mesh tree at 0xEC (GoAnimalActors.c ActAnimal_GetRootMesh).
+// What UObjModel.p10 points to: a mesh tree at 0xEC (GoAnimalActors.c ActAnimal_GetRootMesh).
 // One of its four array sets (0x38 bytes; LLObj_Gc.c): set 0 is the model's own, sets 1-3 copies of
 // set 0's arrays that fn_80007824 makes.
 typedef struct UObjArraySet {
@@ -207,14 +207,13 @@ typedef struct UObjArraySet {
     UObjSetFuncs* pFuncs;       // 0x34  its mode's functions (fn_800081C8)
 } UObjArraySet;
 
-// The 'ARRA' chunks fn_800073B4 finds before a model's 'HEAD' chunk (our name). Its size is from
-// fn_800073B4's stack frame: at most 15 chunks fit.
+// The 'ARRA' chunks fn_800073B4 finds before a model's 'HEAD' chunk. At most 15 chunks fit.
 typedef struct UObjArrayList {
     s32  n;                     // 0x00  how many
     u8*  ap[15];                // 0x04  each chunk's data
 } UObjArrayList;
 
-// A model's 'HEAD' chunk (our name; 0x70 bytes, the mesh chunks follow it).
+// A model's 'HEAD' chunk (0x70 bytes, the mesh chunks follow it).
 typedef struct UObjModelHead {
     s16  nMeshes;               // 0x00  how many meshes the tree has (fn_800073B4 makes room for them)
     u8   unk2[0x70 - 0x2];
@@ -244,11 +243,10 @@ typedef struct UObjModel {
 } UObjModel;
 LAYOUT_ASSERT(UObjModel, 0x7C);     // UObject3D.c fn_80045D80 allocates 0x7C bytes
 
-// UObject3D.c: a model made from its stream data, and the mesh-tree readers it uses.
+// UObject3D.c: a model made from its stream data.
 UObjModel* fn_80045D80(u8* pData);
-int        fn_80045F50(UObjMesh* pMesh);            // how many child meshes pMesh has
-UObjMesh*  fn_80045F5C(UObjMesh* pMesh, int i);     // pMesh's child mesh i
-UObjMesh*  fn_80045F6C(UObjModelRoot* pRoot);       // pRoot->pMesh
+void       fn_80045D18(void);
+void       fn_80045D5C(void);
 UObjModelRoot* fn_800073B4(u8* pData, int n);       // builds a model's mesh tree from stream data
 
 // LLObj_Gc.c: the parts' type functions and the array sets' mode functions.
@@ -364,7 +362,7 @@ typedef struct DynObjTurning {
 } DynObjTurning;
 LAYOUT_ASSERT(DynObjTurning, 0x194);
 
-// A point of an animal's route (our name; 0x30 bytes).
+// A point of an animal's route (0x30 bytes).
 typedef struct AnimalNode {
     f32  vPos[4];               // 0x00
     s16  nNext;                 // 0x10  the point after it
@@ -372,7 +370,7 @@ typedef struct AnimalNode {
 } AnimalNode;
 LAYOUT_ASSERT(AnimalNode, 0x30);
 
-// An animal's route (our name): points chained through nNext.
+// An animal's route: points chained through nNext.
 typedef struct AnimalRoute {
     u8   unk0[2];
     s16  nNodes;                // 0x02
@@ -406,8 +404,8 @@ typedef struct DynObjAnimal {
 } DynObjAnimal;
 LAYOUT_ASSERT(DynObjAnimal, 0x1C0);
 
-// A change of an animal's pose (our name; GoAnimalActors.c's gAnimalPoseSteps, 6 of them): in pose
-// nFrom heading for nTo, f1B4 moves to fTarget, then the animal takes pose nNext at fStart.
+// A change of an animal's pose (GoAnimalActors.c's gAnimalPoseSteps, 6 of them): in pose nFrom
+// heading for nTo, f1B4 moves to fTarget, then the animal takes pose nNext at fStart.
 typedef struct AnimalStep {
     u32  nFrom;                 // 0x00
     u32  nTo;                   // 0x04
@@ -428,8 +426,8 @@ LAYOUT_ASSERT(DynObjSlot, 0xC);
 
 extern DynObjSlot gKernelOverflowSlots[32];
 
-// GoDynObj.c's two records per player (our names; 0x104 and 0x100 bytes, GoDynObjMgr.aTee and
-// aDivot): the tee the ball sits on, knocked flying by the shot, and the divot a shot throws up.
+// GoDynObj.c's two records per player (0x104 and 0x100 bytes, GoDynObjMgr.aTee and aDivot): the tee
+// the ball sits on, knocked flying by the shot, and the divot a shot throws up.
 typedef struct GoDynObjTee {
     u8   b0;                    // 0x00  set by DynObj_TeeAdd; DynObj_UpdateTee moves pF4 while it is set
     u8   unk1[0xC - 0x1];
@@ -504,8 +502,7 @@ extern char gGolfBallLogoTextureNames[27][13];       // GoDynObj.c: 27 names (Dy
                                                      // finds one)
 extern char gGolfBallLogoSlotNames[4][13];        // GoDynObj.c: each player's ball logo texture ("logoea",
                                                   // ...)
-extern f32  gGolfBallScale;               // 1.0: scales the ball's radius (DynObj_GetBallPixels); owner
-                                          // unknown
+extern f32  gGolfBallScale;               // 1.0: scales the ball's radius (DynObj_GetBallPixels)
 
 // UKernel.c's list of the objects, first and last, the last id given out (DynObj.n134), a bit
 // mask of the used entries of gKernelOverflowSlots (Kernel_PostPairToOverflowSlot; 16 at most), and two
@@ -532,7 +529,6 @@ int  DynObj_GetGolfBallLogoIndex(const char* szName);   // the index of the name
 // UKernel.c
 DynObj* Kernel_GetFirstObject(void);                                 // the first object
 DynObj* Kernel_FindObjectById(int nId);                               // the object with this id, or NULL
-void Kernel_AppendObject(DynObj* pObj);                             // adds it at the end of the list
 s32  Kernel_CreateObjectId(DynObjSetup* pSetup);                      // a new object's id, -2 when none
 void Kernel_SweepDeadObjects(void);                                     // sweeps out the objects given up
 void Kernel_ReleaseObject(DynObj* pObj);
@@ -544,6 +540,10 @@ void Kernel_PostPairByKey(int nKey, int a, int b);      // ... with this nKey
 int  Kernel_QueryActorById(int nKey, uptr nWhat);     // asks the first object whose nActorId is nKey
                                                       // (message 9)
 void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2);     // sends nMsg to every object with id > 0
+void Kernel_InitModule(void);
+void Kernel_CloseModule(void);
+void Kernel_InitOnStartup(void);
+void Kernel_CloseOnShutdown(void);
 
 // UObject.c. A dynamic object passes its object part (&DynObj.obj).
 void Object_Init(TObject* pObject, UObjModel* pModel, u32 Flags);
@@ -586,5 +586,19 @@ void DynObj_InitForHole(void);
 void DynObj_DeInitForHole(void);
 void DynObj_RegisterStreamClients(void);
 void DynObj_UnRegisterStreamClients(void);
+void  DynObj_InitModule(void);
+void  DynObj_CloseModule(void);
+void  DynObj_UpdateDynamicObjects(void);
+void  DynObj_RenderDynamicObjects(int nView);
+void  DynObj_RenderBalls(int nView);
+void  DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bReset);
+char* DynObj_GetGolfBallLogoTextureName(int i);
+void  DynObj_InitModuleEmpty(void);
+void  DynObj_CloseModuleEmpty(void);
+
+// Code800B1AA8.c
+void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius);
+u8   DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal,
+                        struct HitObject** ppWhat);
 
 #endif

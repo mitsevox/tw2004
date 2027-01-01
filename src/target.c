@@ -92,7 +92,6 @@ void fn_80067CD4(int nPlayer) {
     }
 }
 
-void fn_80012C84_SetFlags(int a);
 void GUI_MoveTargetInfo(int a, int b, int nPlayer);                       // GameMessages.c
 void GUI_UpdateTargetInfo(int nPlayer, f32 a, f32 b, f32 c, f32 d);          // GameMessages.c
 

@@ -1,17 +1,17 @@
-// GoDynObjBase.c (our name; TW06's and TW07's file lists name no file for it): the course's dynamic
-// objects (dynobj.h): type 0, the base type, whose message handler (DynObjBase_MessageHandler) is
-// also the default of types 2 and 11; type 2, an object that turns at a steady speed
-// (DynObjTurning_*); and the table of the types' handlers (DynObj_GetTypeHandler).
+// GoDynObjBase.c: the course's dynamic objects (dynobj.h): type 0, the base type, whose message
+// handler (DynObjBase_MessageHandler) is also the default of types 2 and 11; type 2, an object that
+// turns at a steady speed (DynObjTurning_*); and the table of the types' handlers
+// (DynObj_GetTypeHandler).
 
 #include "dynobj.h"
 #include "camera.h"
 #include "golfer.h"
 
-int  DynObjTurning_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
+static int  DynObjTurning_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 
 // Sets DYNOBJ_REMOVED once; the first time, with bNotify, also gives the object up
 // (Kernel_ReleaseObject). 1: it was set now; nUnused is not read.
-int DynObjBase_SetRemoved(DynObj* pObj, u8 bNotify, int nUnused) {
+static int DynObjBase_SetRemoved(DynObj* pObj, u8 bNotify, int nUnused) {
     u32 uFlags = pObj->uFlags;
 
     if (uFlags & DYNOBJ_REMOVED) {
@@ -25,8 +25,8 @@ int DynObjBase_SetRemoved(DynObj* pObj, u8 bNotify, int nUnused) {
 }
 
 // Messages 8 and 10: take an amount off nPoints. Message 8 takes pArg's (another object's)
-// nHitAmount; message 10 takes the message number itself, 10, and pArg is a number (EA's code).
-int DynObjBase_TakeAmount(int nMsg, DynObj* pObj, void* pArg) {
+// nHitAmount; message 10 takes the message number itself, 10, and pArg is a number.
+static int DynObjBase_TakeAmount(int nMsg, DynObj* pObj, void* pArg) {
     int nAmount;
     uptr nId;
     DynObj* pOther;
@@ -36,8 +36,7 @@ int DynObjBase_TakeAmount(int nMsg, DynObj* pObj, void* pArg) {
         nId = (uptr)pArg;
         if (nMsg != 10) {
             pOther = pArg;
-            // fake match: EA tests the argument as a signed number, not the pointer (port: a
-            // 64-bit pointer must be tested whole)
+            // fake match: EA tests the argument as a signed number, not the pointer
             if ((s32)nId != 0) {
                 nAmount = pOther->nHitAmount;
                 nId = pOther->nActorId;
@@ -59,7 +58,7 @@ int DynObjBase_TakeAmount(int nMsg, DynObj* pObj, void* pArg) {
 
 // Message 9: one of the object's values by nWhat (0: nPoints, 4: fValue, 6: nType, 7: nGroup, 8:
 // nKey; else 0).
-int DynObjBase_GetValue(DynObj* pObj, u32 nWhat) {
+static int DynObjBase_GetValue(DynObj* pObj, u32 nWhat) {
     switch (nWhat) {
     case 0:
         return pObj->nPoints;
@@ -154,7 +153,7 @@ DynObjHandler DynObj_GetTypeHandler(int nType) {
 
 // Type 2's DYNOBJ_MSG_INIT: sets up the object as type 0 does (Kernel_InitObjectFromDef), then
 // takes its turning speed from its definition.
-void DynObjTurning_Init(DynObjTurning* pObj, DynObjSetup* pSetup) {
+static void DynObjTurning_Init(DynObjTurning* pObj, DynObjSetup* pSetup) {
     DynObjTurningDef* pDef = (DynObjTurningDef*)pSetup->pDef;
 
     Kernel_InitObjectFromDef(&pObj->base, pSetup);
@@ -162,7 +161,7 @@ void DynObjTurning_Init(DynObjTurning* pObj, DynObjSetup* pSetup) {
 }
 
 // Type 2's DYNOBJ_MSG_UPDATE: turns the object by fSpeed degrees a second, a frame being 1/60 s.
-void DynObjTurning_Update(DynObjTurning* pObj, void* pArg) {
+static void DynObjTurning_Update(DynObjTurning* pObj, void* pArg) {
     f32 mTurn[4][4];
 
     LLMath_IdentifyMat(mTurn);
@@ -173,7 +172,7 @@ void DynObjTurning_Update(DynObjTurning* pObj, void* pArg) {
 
 // Type 2's message handler (an object that turns at a steady speed): its size, DynObjTurning_Init
 // and DynObjTurning_Update; the rest as type 0 (DynObjBase_MessageHandler).
-int DynObjTurning_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
+static int DynObjTurning_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
     switch (nMsg) {
     case DYNOBJ_MSG_SIZE:
         return sizeof(DynObjTurning);

@@ -1,6 +1,6 @@
-// lighting.h (our name): the light-fog environments of GoLightFogEnv.c (TW07: GoLightFogEnv.h) and
-// the lights of GoLighting.c they are built from. There are four environments, each a fog and a group
-// of lights; one is current, and the renderer lights and fogs the scene with it.
+// lighting.h: the light-fog environments of GoLightFogEnv.c and the lights of GoLighting.c they are
+// built from. There are four environments, each a fog and a group of lights; one is current, and
+// the renderer lights and fogs the scene with it.
 
 #ifndef LIGHTING_H
 #define LIGHTING_H
@@ -46,14 +46,14 @@ typedef struct LightGroup {
 } LightGroup;
 LAYOUT_ASSERT(LightGroup, 0x38);
 
-// A light-fog environment (TW07: LF_SLightFogEnvironment): a fog and the lights lit with it.
+// A light-fog environment: a fog and the lights lit with it.
 typedef struct LF_SLightFogEnvironment {
     FG_SFogEnvironment fog;     // 0x00  copied to the renderer's fog when the environment is used
     LightGroup group;           // 0x54
 } LF_SLightFogEnvironment;
 LAYOUT_ASSERT(LF_SLightFogEnvironment, 0x8C);
 
-// Every light-fog environment and the current one (TW06: LF_SLightFogEnvMgr).
+// Every light-fog environment and the current one.
 typedef struct LF_SLightFogEnvMgr {
     LF_SLightFogEnvironment aSet[NUM_LIGHT_SETS];   // 0x000
     LF_SLightFogEnvironment* pCur;  // 0x230
@@ -113,8 +113,16 @@ void fn_8006E62C(LightGroup* pGroup);               // and give them back
 void fn_8006EDC0(LightGroup* pGroup);               // the default lights
 void fn_8006F144(struct LF_SLightFogEnvironment* pEnv);
 void fn_8006F148(struct LF_SLightFogEnvironment* pEnv);
+void fn_8006E2A4(void);
+void fn_8006E424(void);
+void fn_8006E7A4(LightGroup* pGroup);
+void fn_8006ED70(void);
+void fn_8006F14C(void);
+void fn_8006F150(void);
 
 struct TObjectS;
+
+void fn_8006EADC(struct TObjectS* pObj);         // loads the lights for drawing pObj, in its space
 
 // Skin.c
 void LF_LoadCurrentLights(void);
@@ -134,22 +142,21 @@ void LF_vSetLightingEnvironment(struct TGD_LightingData* pLighting);
 void LF_vSetDynamicLightModifiers(void);
 void LF_vSetLightModifiers(LightParams* pParams);
 void LF_vSetFoggingEnvironment(struct TGD_FoggingData* pFogging);
-void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* pEnv);
-void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* pEnv);
-f32  LF_fComputeAngleBetweenLightAndCamera(s32 nLight, struct CamLens* pLens);
-f32  LF_fComputeAngleToLight(GoLight* pLight, struct CamLens* pLens);
 
 // ---- goballfx.c's ball marker: a quad drawn on the ground under the ball ("marker" texture) ----
 
 extern u8    lbl_80281F40;      // set by fn_80093AD4; BFX_vRender passes it on and clears it
 extern TexBank*  lbl_80281F44;  // the "marker" texture's bank (BFX_vInit)
 extern TexEntry* lbl_80281F48;  // and the texture
-extern u8    lbl_801D94B0[0x28];    // the marker's mesh object (Skin.c's SD_InitShaderObject sets it up)
+extern ShaderObject lbl_801D94B0;    // the marker's mesh object (Skin.c's SD_InitShaderObject sets it up)
 extern u8    lbl_80189CB0[6][4];    // each player's marker colour (the last two are 0)
 extern f32   lbl_801D94D8[5][8];    // per player: the marker's texture coordinates
 extern u8    lbl_801D9578[5][16];   // per player: its vertex colours
 extern f32   lbl_801D95C8[5][12];   // per player: its four corners
 
 void BFX_vInit(void);
+void fn_80093AD4(void);
+void BFX_vRender(struct Ball* pBall, int nPlayer);
+void fn_80093D14(void);
 
 #endif

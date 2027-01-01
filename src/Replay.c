@@ -1,6 +1,6 @@
-// Replay.c (EA's name, from its asserts; TW06): the shot replay. Before a shot it saves the
-// player as he was and the conditions (gReplayData, game.h, and the buffer at lbl_80281E48),
-// keeps the spin he put on the ball, and puts it all back to replay the shot or to take it back.
+// Replay.c: the shot replay. Before a shot it saves the player as he was and the conditions
+// (gReplayData, game.h, and the buffer at lbl_80281E48), keeps the spin he put on the ball, and
+// puts it all back to replay the shot or to take it back.
 
 #include "game.h"
 #include "terrain.h"
@@ -8,13 +8,6 @@
 Replay gReplayData;
 
 ReplayBuffer* lbl_80281E48;
-
-int  Physics_GetGreenSpeedType(void);                 // Ball.c
-int  Physics_GetFairwaySpeedType(void);                 // Ball.c
-int  Physics_GetRoughLengthType(void);                 // Ball.c
-int  Wind_GetPhysicsDirection(void);                 // Ball.c: the wind's direction
-f32  Wind_GetPhysicsSpeed(void);                 // Ball.c: the wind's speed
-f32  fn_8006C630(void);                 // gomainloop.c
 
 void REPLAY_InitModule(void) {
     lbl_80281E48 = Circular_MemAllocFunc(sizeof(ReplayBuffer), MEMTYPE_LOW, 0, "Replay.c", 77);

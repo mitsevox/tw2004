@@ -1,16 +1,12 @@
-// startup.h (our name): the types and data of startUp.c, the boot-time systems: the sound voices
-// (gpHwVoices, 50 of them, each wrapping one hardware voice) and the audio-RAM (ARAM) heap.
-//
-// port: almost everything here drives the GameCube's audio hardware through Nintendo's libraries
-//       (AX voices, the MIX mixer, ARAM DMA, the CPU data cache). A PC build keeps the voice table
-//       and its state machine and replaces those calls with its own sound back end.
+// startup.h: the types and data of startUp.c, the boot-time systems: the sound voices (gpHwVoices,
+// 50 of them, each wrapping one hardware voice) and the audio-RAM (ARAM) heap.
 
 #ifndef CORE_STARTUP_H
 #define CORE_STARTUP_H
 
 #include "engine.h"
 
-// ---- the GameCube libraries (port: GameCube only) ---------------------------------------------
+// ---- the GameCube libraries ---------------------------------------------
 
 // A hardware voice (AX): only the fields this code touches.
 typedef struct AXVPB {
@@ -32,6 +28,8 @@ int    OSRestoreInterrupts(int bEnabled);
 void   DCFlushRange(void* p, u32 uLen);         // write the CPU cache back and drop it
 void   DCStoreRange(void* p, u32 uLen);         // write the CPU cache back to memory
 void   DCInvalidateRange(void* p, u32 uLen);    // drop the CPU cache over a range
+
+// The sound processor (AX) and the audio interface (AI).
 AXVPB* AXAcquireVoice(u32 uPriority, void (*pfnDropped)(void* pVpb), u32 uUser);
 void   AXSetVoiceSrcType(AXVPB* pVpb, u32 uType);
 void   AXSetVoiceState(AXVPB* pVpb, u16 uState);   // 0 stopped, 1 running
@@ -39,9 +37,28 @@ void   AXSetVoiceState(AXVPB* pVpb, u16 uState);   // 0 stopped, 1 running
 // MIX: set a new voice's input, aux A and aux B levels (dB x 10), pan, surround pan and fader.
 void   MIXInitChannel(AXVPB* pVpb, u32 uMode, int nInput, int nAuxA, int nAuxB, int nPan, int nSPan,
                       int nFader);
+void   AISetStreamVolLeft(u8 uVol);
+void   AISetStreamVolRight(u8 uVol);
+void   AIInit(u8* pStack);
+void   AXInit(void);
+void   MIXInit(void);
+void   AXSetMode(u32 uMode);
+u32    OSGetSoundMode(void);
+void   MIXSetSoundMode(u32 uMode);      // the output mode (mono, stereo, surround)
+void   AXRegisterCallback(void (*pfn)(void));  // the callback run after each audio frame
+void   AXSetVoiceSrcRatio(AXVPB* pVpb, f32 fRatio);     // the playback rate
+void   AXSetVoiceAdpcm(AXVPB* pVpb, u32* pCoefs);
+void   AXSetVoiceAdpcmLoop(AXVPB* pVpb, u16* pLoop);
+void   AXSetVoiceType(AXVPB* pVpb, u32 uType);
+void   MIXSetInput(AXVPB* pVpb, int nDb);
+void   MIXSetAuxA(AXVPB* pVpb, int nDb);
+void   MIXSetPan(AXVPB* pVpb, int nPan);
+void   MIXSetSPan(AXVPB* pVpb, int nSPan);
+void   MIXMute(AXVPB* pVpb);
+void   MIXUnMute(AXVPB* pVpb);
+void   MIXUpdateSettings(void);         // MIX: pass the settings to the hardware
 
-// Keeps a global the code never uses through the linker's dead-stripping (startUp.c's data has
-// three). `#pragma force_active` does not mark uninitialised data; this does.
+// Keeps a global the code never uses in the program (startUp.c's data has three).
 #ifdef __MWERKS__
 #define KEEP_UNUSED __declspec(export)
 #else
@@ -206,14 +223,13 @@ typedef struct BootSound {
 } BootSound;
 LAYOUT_ASSERT(BootSound, 0x48);
 
-extern u8    lbl_8018F040[0x600];   // } the two sounds' ADPCM data: game data, so it stays in the
-extern u8    lbl_8018F640[0x858];   // } DOL's own data (split before startUp.c's)
+extern u8    lbl_8018F040[0x600];   // } the two sounds' ADPCM data
+extern u8    lbl_8018F640[0x858];   // }
 
 // ---- the memory-card status table -------------------------------------------------------------
 
 // A card port and slot (core/memcard.h), as the save-kind functions (MC_CallActionFnMemoryRequired)
-// take them.
-// 12 bytes: the size Startup_ReadCardStatus's stack frame proves; the last word is never read there.
+// take them (12 bytes).
 typedef struct CardPos {
     s32  nPort;                 // 0x0
     s32  nSlot;                 // 0x4
@@ -256,5 +272,13 @@ u32  AudAram_AllocStreamBuffer(void);                // an ARAM stream buffer
 void AudAram_FreeStreamBuffer(u32 uAddr);            // give an ARAM buffer back
 void startup_RegisterStreamClients(void);
 void startup_UnregisterStreamClients(void);
+u8   HwVoice_InitModule(void);
+void HwVoice_Cycle(void);
+u8   AudDma_InitModule(void);
+u8   AudAram_InitModule(void);
+u8   BootSound_InitModule(void);
+void BootSound_CopyToAram(void);
+void BootSound_Play(u8 nSound);
+void Startup_Update(void);
 
 #endif

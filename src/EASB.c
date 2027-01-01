@@ -1,6 +1,6 @@
-// EASB.c (our name, after the library's "EASB" file tag): the public calls of the EA Sports Bio
-// library (the ones EASportsBio.c makes) and their helpers. Most first check the library's state
-// (lbl_802825B8) and the card session (EASB_CheckState); file operations go to the storage code before it.
+// EASB.c: the public calls of the EA Sports Bio library (the ones EASportsBio.c makes) and their
+// helpers. Most first check the library's state (lbl_802825B8) and the card session
+// (EASB_CheckState); file operations go to EASBStorage.c.
 
 #include "core/easb.h"
 #include "platform.h"
@@ -9,7 +9,7 @@ EASBState* lbl_802825B8;
 
 // Checks that the library is running with a valid product, and that the Bio file is open or
 // closed as the call needs (EASB_NEED_*).
-EASBErrorE EASB_CheckState(s32 nNeed) {
+static EASBErrorE EASB_CheckState(s32 nNeed) {
     if (lbl_802825B8 == NULL) return EASB_ERROR_NOT_INITIALIZED;
     if (lbl_802825B8->product.bValid == 0) return EASB_ERROR_INVALID_PRODUCT;
     if (fn_8012C83C() == 1 && !fn_8012C848()) return EASB_ERROR_UNKNOWN;
@@ -19,7 +19,7 @@ EASBErrorE EASB_CheckState(s32 nNeed) {
 }
 
 // Allocates the buffer the Bio's product records are loaded into, every record marked empty.
-EASBErrorE fn_8012CD8C(void) {
+static EASBErrorE fn_8012CD8C(void) {
     EASBErrorE eError;
     u8 i;
     u8 j;
@@ -42,7 +42,7 @@ EASBErrorE fn_8012CD8C(void) {
 }
 
 // Frees the product buffer.
-EASBErrorE fn_8012CF00(void) {
+static EASBErrorE fn_8012CF00(void) {
     if (lbl_802825B8->pProductBuffer == NULL) return EASB_ERROR_PRODUCT_NOT_LOADED;
     TibExtMemFree(lbl_802825B8->uHeapID, lbl_802825B8->pProductBuffer, EASB_PRODUCT_BUFFER_SIZE, 4);
     lbl_802825B8->pProductBuffer = NULL;
@@ -52,7 +52,7 @@ EASBErrorE fn_8012CF00(void) {
 
 // Puts this game's record into its slot in the loaded Bio, sorts the records, then finds where
 // this game's record ended up.
-EASBErrorE fn_8012CF64(void) {
+static EASBErrorE fn_8012CF64(void) {
     EASBErrorE eError;
     u8 nSlot;
     u32 i;
@@ -75,7 +75,7 @@ EASBErrorE fn_8012CF64(void) {
 }
 
 // Copies this game's picture into the picture slot its record names.
-EASBErrorE fn_8012D030(void) {
+static EASBErrorE fn_8012D030(void) {
     u32 nImage;
 
     nImage = EASB_PRODUCT_NONE;
@@ -93,7 +93,7 @@ EASBErrorE fn_8012D030(void) {
 }
 
 // After operation 0 (create): the product buffer holds only this game's record, image slot 0 its picture.
-EASBErrorE fn_8012D0D4(void) {
+static EASBErrorE fn_8012D0D4(void) {
     lbl_802825B8->product.b1167 = 0;
     if (lbl_802825B8->pProductBuffer != NULL) {
         memset(lbl_802825B8->pProductBuffer, 0, EASB_PRODUCT_BUFFER_SIZE);
@@ -101,7 +101,6 @@ EASBErrorE fn_8012D0D4(void) {
         lbl_802825B8->b11D0 = 0;
     }
     if (lbl_802825B8->pImageBuffer != NULL) {
-        // EA bug: clears 0 bytes; the copies below fill the buffer anyway
         memset(lbl_802825B8->pImageBuffer, 0, 0);
         memcpy(lbl_802825B8->pImageBuffer->aColorTable, lbl_802825B8->pImage->aColorTable,
                sizeof(lbl_802825B8->pImage->aColorTable));
@@ -114,7 +113,7 @@ EASBErrorE fn_8012D0D4(void) {
 
 // Adds the time since the last call to the play-time counters (the Bio's and this game's) and
 // stamps the product record.
-EASBErrorE fn_8012D1A0(void) {
+static EASBErrorE fn_8012D1A0(void) {
     EASBErrorE eError;
     u32 uNow;
     u32 uStamp;
@@ -144,7 +143,7 @@ EASBErrorE fn_8012D1A0(void) {
 
 // Finds a product record: one of the games in the loaded Bio (0 to EASB_MAX_PRODUCTS - 1) or
 // EASB_PRODUCT_OURS. This game's slot in the Bio gives its live record.
-EASBErrorE fn_8012D290(u8 nProduct, EASBProduct** ppProduct) {
+static EASBErrorE fn_8012D290(u8 nProduct, EASBProduct** ppProduct) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
@@ -321,7 +320,7 @@ EASBErrorE fn_8012D794(void* pImage) {
     }
 }
 
-// Images are not supported on this platform.
+// Images are not supported.
 EASBErrorE fn_8012D7F0(void) {
     return EASB_ERROR_IMAGE_NOT_SUPPORTED;
 }
@@ -781,7 +780,7 @@ EASBErrorE fn_8012E670(u8 nProduct, s32 nSort, u8* pnCount) {
     return eError;
 }
 
-// Images are not supported on this platform.
+// Images are not supported.
 EASBErrorE fn_8012E818(u8 n, void* pImage) {
     return EASB_ERROR_IMAGE_NOT_SUPPORTED;
 }

@@ -1,5 +1,5 @@
-// GxUtil.c (our name): graphics helpers. A 256 x 224 copy of the screen used as a texture (made at
-// start-up, filled by fn_8002A164, drawn through TEV stage 0), the alpha clear of a rectangle, and
+// GxUtil.c: graphics helpers. A 256 x 224 copy of the screen used as a texture (made at start-up,
+// filled by fn_8002A164, drawn through TEV stage 0), the alpha clear of a rectangle, and
 // fn_8002A528, which fills in a texture object for GoPostFx, DepthField and the front end.
 
 #include "engine.h"
@@ -129,7 +129,7 @@ void fn_8002A528(GxTexture* pTex, int nWidth, int nHeight, void* pImage, void* p
             nEntries = 16;
         } else if (eFormat == 9) {
             nEntries = 256;
-        } else if (eFormat == 9) {  // EA bug: tests C8 again, so the 128 is never used
+        } else if (eFormat == 9) {
             nEntries = 128;
         } else {
             nEntries = 256;

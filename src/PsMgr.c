@@ -1,32 +1,26 @@
-// PsMgr.c (EA's name, from its asserts; also in EA's 2002 source tree): the manager of the weather
-// particle effects (include/psmgr.h). Only kind 0, the rain, is made on the GameCube: fn_800A2A80
-// creates it and rescales the hole's light colours to match (directional x 1 + 0.55 s, point
-// x 0.45 + 0.55 s: brighter at the default 0.9), fn_800A2BBC and fn_800A2C08 run and draw it.
+// PsMgr.c: the manager of the weather particle effects (include/psmgr.h). Only kind 0, the rain, is
+// made on the GameCube: fn_800A2A80 creates it and rescales the hole's light colours to match
+// (directional x 1 + 0.55 s, point x 0.45 + 0.55 s: brighter at the default 0.9), fn_800A2BBC and
+// fn_800A2C08 run and draw it.
 
 #include "psmgr.h"
 #include "golfer.h"
 #include "lighting.h"
+#include "rain.h"
 
-void fn_800A27FC(f32 fLight1, f32 fLight2);
-void fn_800A29B4(TStreamData* pObject);
-
-// GoShaderObject_Rain_Gc.c
-void SD_vShaderObject_Rain_Dynamic_Init(void* pRain, f32* pStrength);
-void fn_800B4F24(void* pRain);
-void fn_800B4FA4(void* pRain);
-void fn_800B52D4(void* pRain, f32* pFrameTime, s32 n);
+static void fn_800A27FC(f32 fLight1, f32 fLight2);
+static void fn_800A29B4(TStreamData* pObject);
 
 void* lbl_801F16F4[PS_NUM_KINDS];
 char lbl_801F1640[20][9];
 
 PsMgrState* lbl_802813F8 = &lbl_80282010;
 
-// This file's .sbss (psmgr.h).
 PsMgrState lbl_80282010;
 
 // Scales the colour of the hole's directional lights by fDir and of its point lights by fPoint,
 // then hands the lights to the light sets again.
-void fn_800A27FC(f32 fDir, f32 fPoint) {
+static void fn_800A27FC(f32 fDir, f32 fPoint) {
     int i;
 
     for (i = 0; i < Ter_GetTGD()->lights.nLights; i++) {
@@ -72,7 +66,7 @@ void PsMgr_UnregisterStreamClients(void) {
 
 // The 'sfxd' stream handler: each word (sscanf %s) after an '=' before the first '}' of its text
 // goes into lbl_801F1640 in turn.
-void fn_800A29B4(TStreamData* pObject) {
+static void fn_800A29B4(TStreamData* pObject) {
     char* pEnd;
     char* p;
     int i;

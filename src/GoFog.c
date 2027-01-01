@@ -1,6 +1,6 @@
-// GoFog.c (TW06's hi-rendering/gofog.c, by its FG_ types): the distance fog. The fog has a colour
-// and distance for four directions; each frame the two the camera faces are blended into the fog the
-// renderer draws with, so the haze can change colour and depth as the camera turns.
+// GoFog.c: the distance fog. The fog has a colour and distance for four directions; each frame the
+// two the camera faces are blended into the fog the renderer draws with, so the haze can change
+// colour and depth as the camera turns.
 
 #include "game_types.h"
 #include "engine.h"
@@ -10,6 +10,8 @@
 FG_SFogEnvironment* gpFogEnvironment = &gFogEnvironment;
 
 FG_SFogEnvironment gFogEnvironment;
+
+static asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut);
 
 // Blends the fog for the camera's heading: the heading (plus the fog's rotation) picks the two
 // directions either side of it, and the fog colour and distance are mixed between them. The colour
@@ -84,7 +86,8 @@ void FG_vSetDefaultFog(FG_SFogEnvironment* pFog) {
     FG_spSetFogDirection(pFog, 3, aColour, 125.0f);
 }
 
-asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut) {
+// *pOut = *pA + (*pB - *pA) x fT (four floats).
+static asm void LLMath_Interpolate(register f32* pA, register f32* pB, register f32 fT, register f32* pOut) {
     nofralloc
     fmr      f4, fT
     psq_l    f0, 0(pA), 0, 0

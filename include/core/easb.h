@@ -1,14 +1,13 @@
 #ifndef CORE_EASB_H
 #define CORE_EASB_H
 
-// The EA Sports Bio library ("EASB"): EA's cross-game player profile on the memory card. The
-// game side is EASportsBio.c; the library is the code after SkinBurn.c (0x80127D84-0x8012E950).
-// Error codes and the image layout are TW06's (its PDB keeps the EASB types).
+// The EA Sports Bio library ("EASB"): EA's cross-game player profile on the memory card. The game
+// side is EASportsBio.c.
 
 #include "game_types.h"
 #include "Common/TagFile.h"
 
-// Every library call returns one of these (TW06's EASBErrorE).
+// Every library call returns one of these.
 typedef enum EASBErrorE {
     EASB_ERROR_NONE = 0,
     EASB_ERROR_NOFILE = 1,
@@ -47,7 +46,7 @@ typedef enum EASBErrorE {
     EASB_ERROR_UNKNOWN = 34
 } EASBErrorE;
 
-// Where a memory-card operation the library runs in steps has got to (TW06's EASBProcessE).
+// Where a memory-card operation the library runs in steps has got to.
 typedef enum EASBProcessE {
     EASB_PROCESS_NONE = 0,
     EASB_PROCESS_CONTINUE = 1,
@@ -59,7 +58,7 @@ typedef enum EASBProcessE {
 #define EASB_NEED_NO_FILE 1     // no file may be open
 #define EASB_NEED_ANY 2         // either
 
-// A game's picture in the Bio: a Windows BMP (TW06's EASBImage_t).
+// A game's picture in the Bio: a Windows BMP.
 typedef struct EASBImage {
     u8 aBitMapFileHeader[0x36];     // 0x0000
     u8 aColorTable[0x400];          // 0x0036: 256 BGRA entries
@@ -153,7 +152,7 @@ typedef struct EASBState {
 
 #define EASB_PRODUCT_BUFFER_SIZE (EASB_MAX_PRODUCTS * sizeof(EASBProduct))     // 0x1B328
 
-// What the game passes to fn_8012D394 to start the library (TW06's EASBInitParams_t).
+// What the game passes to fn_8012D394 to start the library.
 typedef struct EASBInitParams {
     char* szProductName;            // 0x00: this game's name in the Bio
     u16* szGamesPlayedType;         // 0x04: what the Bio counts this game's games in (wide text)
@@ -165,7 +164,7 @@ typedef struct EASBInitParams {
 extern EASBState* lbl_802825B8;
 
 // TibExt.c: the library's memory and clock glue.
-// The library's allocator (TW06's signatures). The heap id is not used: the game's current heap
+// The library's allocator. The heap id is not used: the game's current heap
 // (Circular_GetCurrentMemType) is.
 void* TibExtMemAlloc(u32 uHeapID, u32 uSize, u32 uAlign);
 void TibExtMemFree(u32 uHeapID, void* p, u32 uSize, u32 uAlign);
@@ -288,16 +287,9 @@ EASBErrorE fn_8012C388(EASBProcessE* peProcess, s32* pnOperation);
 EASBErrorE fn_8012C6D4(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,
                        EASBImage* pImage);
 s32 fn_8012CCC0(void);              // the operation that failed (EASBStorage.nLastOperation)
+void fn_8012CCCC(int uHandle);
 
 // EASB.c
-EASBErrorE EASB_CheckState(s32 nNeed);
-EASBErrorE fn_8012CD8C(void);
-EASBErrorE fn_8012CF00(void);
-EASBErrorE fn_8012CF64(void);
-EASBErrorE fn_8012D030(void);
-EASBErrorE fn_8012D0D4(void);
-EASBErrorE fn_8012D1A0(void);
-EASBErrorE fn_8012D290(u8 nProduct, EASBProduct** ppProduct);
 EASBErrorE fn_8012D394(EASBInitParams* pParams);
 EASBErrorE fn_8012D560(void);
 EASBErrorE fn_8012D5B0(void);
@@ -340,7 +332,7 @@ EASBErrorE fn_8012E8A8(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8* pnHou
 
 // ---- EASportsBio.c: the game's side ----
 
-// The game's Bio manager (TW06's EASBio_MgrT; same fields at the same offsets).
+// The game's Bio manager.
 typedef struct EASBioMgr {
     void* pCurrentGameImage;        // 0x00
     void* pOurGameImage;            // 0x04
@@ -353,7 +345,7 @@ typedef struct EASBioMgr {
     s32 eCurrentRewardMessage;      // 0x14
 } EASBioMgr;
 
-// What the front end tells the player after a round (TW06's EASBio_eReward).
+// What the front end tells the player after a round.
 typedef enum EASBio_eReward {
     EASBio_eReward_None = -1,
     EASBio_eReward_LeveledUpAndUnlocked = 0,
@@ -389,6 +381,14 @@ void fn_80125648(s32 p0, s32 p1, s32 p2);
 void fn_8012566C(s32 p0);
 void fn_80125680(s32 p0);
 s32  fn_80125928(void);             // the Bio's level (0: none loaded)
+void EASBio_InitOnce(void);
+void fn_80124B54(void);
+void fn_80124C10(void);
+void fn_801250C0(void);
+s32  fn_8012555C(s32* pArgs);
+s32  fn_801255C4(s32* pArgs);
+s32  fn_801255F8(void);
+s32  fn_801258E8(void);
 
 extern EASBioMgr* lbl_80281988;
 extern EASBInitParams lbl_80261040;

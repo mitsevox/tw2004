@@ -1,6 +1,6 @@
-// lldyntex.h (our name): LLDynTex.c (EA's name, from its asserts), textures whose pixels the game
-// rewrites while they are shown (GXInitTexObj on buffers it flushes with DCFlushRange). The menu
-// golfer (FEgolferanim.c) drives it.
+// lldyntex.h: LLDynTex.c, textures whose pixels the game rewrites while they are shown
+// (GXInitTexObj on buffers it flushes with DCFlushRange). The menu golfer (FEgolferanim.c) drives
+// it.
 
 #ifndef LLDYNTEX_H
 #define LLDYNTEX_H
@@ -25,8 +25,8 @@ typedef struct DynTexJob {
 } DynTexJob;
 LAYOUT_ASSERT(DynTexJob, 0x14);
 
-// A texture of *DynTexState.p8's bank that a skin uses (0x10 bytes; our name): fn_8010BCFC adds
-// them, two for a texture paired with the next one (TexEntry.b47 bit 0).
+// A texture of *DynTexState.p8's bank that a skin uses (0x10 bytes): fn_8010BCFC adds them, two for
+// a texture paired with the next one (TexEntry.b47 bit 0).
 typedef struct DynTexUse {
     struct TexEntry* pTex;      // 0x0
     void* p4;                   // 0x4  } fn_8010BCFC's p and n
@@ -35,7 +35,7 @@ typedef struct DynTexUse {
 } DynTexUse;
 LAYOUT_ASSERT(DynTexUse, 0x10);
 
-// Its state (0xA9C bytes, allocated by fn_8010A448); only what the code reads so far.
+// Its state (0xA9C bytes, allocated by fn_8010A448).
 typedef struct DynTexState {
     u8*   p0;                   // 0x000  the read buffer (fn_8010A448's nSize bytes)
     u8*   p4;                   // 0x004  where fn_8010BFE0 copies the next piece read
@@ -93,7 +93,7 @@ typedef struct DynTexBlock {
 } DynTexBlock;
 LAYOUT_ASSERT(DynTexBlock, 0xC);
 
-// Per texture (0x50 bytes, DynTexHeader.p8): its id, its blocks, then more not read yet.
+// Per texture (0x50 bytes, DynTexHeader.p8): its id, its blocks.
 typedef struct DynTexObj {
     u64   uId;                  // 0x00  copied to DynTexEntry.uId (fn_8010B0C0)
     DynTexBlock aBlocks[4];     // 0x08  DynTexEntry.n8 of them
@@ -129,9 +129,8 @@ typedef struct DynTex18 {
     u8    unkC[0xC];
 } DynTex18;
 
-// What DynTex.p4 points at; only what the code reads so far.
-// It has TexBank's layout (engine.h) and fn_8010A520 hands it to LLTexGrp.c's fn_800106F0 as one;
-// the two are not merged yet.
+// What DynTex.p4 points at. It has TexBank's layout (engine.h) and fn_8010A520 hands it to
+// LLTexGrp.c's fn_800106F0 as one.
 typedef struct DynTexHeader {
     s16   n0;                   // 0x00  fn_8010A520's n3
     s16   n2;                   // 0x02  } counts fn_8010ADA4 sets and fn_8010B098 clears
@@ -140,7 +139,7 @@ typedef struct DynTexHeader {
     s8    n7;                   // 0x07  fn_8010A520's n4
     DynTexObj* p8;              // 0x08
     DynTexPalette* pC;          // 0x0C
-    struct DynTex40* p10;       // 0x10  } per texture, not read yet
+    struct DynTex40* p10;       // 0x10  } per texture, not read
     struct DynTex18* p14;       // 0x14  }
     u8*   p18;                  // 0x18  the textures' pixels (at their blocks' nOffset)
     u8    unk1C[4];
@@ -152,7 +151,7 @@ typedef struct DynTexHeader {
 } DynTexHeader;
 LAYOUT_ASSERT(DynTexHeader, 0x30);
 
-// A dynamic texture (made by fn_8010A520, freed by fn_8010A668); only what the code reads so far.
+// A dynamic texture (made by fn_8010A520, freed by fn_8010A668).
 typedef struct DynTex {
     DynTexEntry* p0;            // 0x00
     DynTexHeader* p4;           // 0x04
@@ -178,5 +177,13 @@ void  fn_8010AD50(DynTex* pTex, u64 uId);   // drop the textures named uId
 void  DynTex_UpdateTexturePixels(DynTex* pTex, int nTex, u8* pPixels, void* pMtx, s32 nMode); // new pixels
 void  DynTex_UpdateTexturePalette(DynTex* pTex, int nTex, s16* pPalette, void* pMtx,
                                   s32 nMode);  // a new palette
+void  fn_8010A448(int nSize);
+void  fn_8010A4E8(void);
+void  fn_8010A668(DynTex* pTex);
+void  fn_8010B098(void* p);
+void  fn_8010B9BC(void);
+s32   fn_8010BA2C(DynTex* pTex);
+void  fn_8010BF68(void);
+u8    fn_8010BFE0(void);
 
 #endif

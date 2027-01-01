@@ -1,7 +1,7 @@
-// earnings.h (our name): the prize table (gEarningsTable, 0x22F0 bytes, loaded from the 'ERN '
-// stream by Earnings.c) and the Earnings.c functions the game modes call. Multipliers are
-// percentages (100 = x1). Prizes that depend on a golfer are indexed by earnings rating
-// (GM_Earnings_RateGolfer, 0..25).
+// earnings.h: the prize table (gEarningsTable, 0x22F0 bytes, loaded from the 'ERN ' stream by
+// Earnings.c) and the Earnings.c functions the game modes call. Multipliers are percentages (100 =
+// x1). Prizes that depend on a golfer are indexed by earnings rating (GM_Earnings_RateGolfer,
+// 0..25).
 
 #ifndef GAME_EARNINGS_H
 #define GAME_EARNINGS_H
@@ -241,5 +241,15 @@ void GM_ClearGameBonusStats(int nPlayer);  // clear the player's money breakdown
 u8   Earnings_IsTourAwardEarned(int nPlayer, int nAward);
 void EarningsInfo_RegisterStreamClients(void);
 void EarningsInfo_UnRegisterStreamClients(void);
+void GM_Earnings_FreeStreamMemory(void);
+void GM_Earnings_AwardDoubleMoney(int nPlayer, int nMoney);
+int  GM_GetGolferMoneyRating(int nGolfer);
+void GM_Earnings_PayShotGoals(int nPlayer);
+void GM_Earnings_PayHoledGoals(int nPlayer);
+f32  GM_Earnings_GetCourseModifier(void);
+void GM_RecordIndividualShotStats(int nPlayer);
+void GM_RecordBonusShotStats(int nPlayer);
+void GM_RecordIndividualHoleStats(int nPlayer);
+void GM_RecordIndividualRoundStats(int nPlayer);
 
 #endif

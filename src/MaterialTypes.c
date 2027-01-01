@@ -1,10 +1,5 @@
-// MaterialTypes.c (EA's name: TW06 has golf/physics/materialtypes.c and TW07 Golf/Physics/
-// MaterialTypes.c, whose TGD_MaterialInfo table this is): the surface table and a surface's row in
-// it (MaterialTypes_getMaterialID). Its
-// .rodata lies between GoTerrainCollision.c's code and Ball.c's .rodata, where TW06's
-// golf/physics files come in link order (materialtypes, physics, wind). The table is const
-// (.rodata) while every user reads it through ball.h's non-const extern, so this file includes
-// materialtypes.h, not ball.h.
+// MaterialTypes.c: the surface table (gSurfaceTypes) and a surface's row in it
+// (MaterialTypes_getMaterialID).
 
 #include "materialtypes.h"
 
@@ -167,7 +162,6 @@ const TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES] = {
     {0.99f, 0.01f, 0.95f, 0.068f, 0.25f, 0.7f, 0.7f, 0.375f, 0.3f, 60.0f, 0.22f, 2, 14, 0x9, 0, 0, 0},
 };
 
-// This file's .sdata2 (ball.h).
 const f32 gRealBallRadiusIn = 0.84f;
 const f32 lbl_80283304 = 0.7056f;
 

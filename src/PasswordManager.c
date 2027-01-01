@@ -1,9 +1,7 @@
-// PasswordManager.c (TW06's and TW07's golf/earnings/passwordmanager.cpp, a C++ class there; our
-// spelling): the cheat codes typed in the menus (PasswordManager_TestPassword) and the unlocks they
-// set, which hold for every profile (gpPasswordUnlocks, and the bit arrays gPasswordEnteredBits and
-// gSponsorPasswordBits): IsPasswordEntered, IsSponsorshipPasswordEntered, TestPassword and
-// SetDefaults, which TW07's class also has (TestPassword last there). Then, with no TW07
-// counterpart in this file, the set-up of a new save profile (SaveProfile_*).
+// PasswordManager.c: the cheat codes typed in the menus (PasswordManager_TestPassword) and the
+// unlocks they set, which hold for every profile (gpPasswordUnlocks, and the bit arrays
+// gPasswordEnteredBits and gSponsorPasswordBits): IsPasswordEntered, IsSponsorshipPasswordEntered,
+// TestPassword and SetDefaults. Then the set-up of a new save profile (SaveProfile_*).
 
 #include "game/save.h"
 #include "frontend/fe.h"
@@ -14,8 +12,7 @@
 u32 gPasswordEnteredBits[8];    // the cheats entered, one bit each (bits 0..6 used)
 u32 gSponsorPasswordBits[16];   // the sponsors whose code was entered, bit n for sponsor n (0..15)
 
-void SaveProfile_InitNew(SaveProfile* pProfile);
-void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile);
+static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile);
 
 // Sponsor n's code sets bit n of gSponsorPasswordBits. "lsfkajfd" (3, 4, 8) and "CXCbr883" (12, 14)
 // are listed more than once, and TestPassword stops at the first match, so bits 4, 8 and 14 have no
@@ -219,7 +216,7 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 3; i++) {
         gpPasswordUnlocks->aMoneyListAward[i].bWon = 0;
     }
-    // EA bug: runs past the 75 awards, as in SaveProfile_InitNew.
+    // runs past the 75 awards, as in SaveProfile_InitNew
     for (i = 0; i < 118; i++) {
         gpPasswordUnlocks->aRTEAward[i].bWon = 0;
     }
@@ -355,8 +352,8 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 3; i++) {
         pProfile->aMoneyListAward[i].bWon = 0;
     }
-    // EA bug: 118 (the real-time event count) runs past the 75 awards into aLadderAward and
-    // aAward, which are cleared anyway.
+    // 118 (the real-time event count) runs past the 75 awards into aLadderAward and aAward, which
+    // are cleared anyway
     for (i = 0; i < 118; i++) {
         pProfile->aRTEAward[i].bWon = 0;
     }
@@ -413,7 +410,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 
 // The created golfer of a new profile: available, model 0, last name "NoName", nickname "NA", the
 // bag 0x02A7FC44 and every attribute 10 (105 with bit 0x4000 of the session's flags).
-void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
+static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     int i;
 
     memset(&pProfile->createdGolfer, 0, sizeof(GolferRecord));

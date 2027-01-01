@@ -1,25 +1,19 @@
-// GoObjShadow.c (our name): shadows drawn with the "shadow" texture into five mesh objects
-// (lbl_801D96B8); fn_80093DB8 is called from GoDynObj.c. Its data starts on its own 8-byte
-// boundaries (.sdata 0x80281390, .sdata2 0x80283C68).
+// GoObjShadow.c: shadows drawn with the "shadow" texture into five mesh objects (lbl_801D96B8);
+// fn_80093DB8 is called from GoDynObj.c.
 
 #include "engine.h"
 #include "golfer.h"
 #include "ball.h"
 #include "camera.h"
 #include "terrain.h"
-
-// Skin.c
-void SD_InitShaderObject(void* pMesh, int n, s32* pDesc);
-void SD_FreeShaderObject(void* pMesh);
-void SD_DrawShaderObject(u8* pMesh);
+#include "charstate.h"
 
 #define NUM_SHADOW_MESHES 5
 
-// The uninitialised globals are defined last-first: CodeWarrior lays them out in reverse.
 f32 lbl_801D97B0[12];           // the shadow quad's four corners
 u8  lbl_801D97A0[4][4];         // its vertex colours
 f32 lbl_801D9780[8];            // its texture coordinates
-u8 lbl_801D96B8[NUM_SHADOW_MESHES][0x28];  // mesh objects, as Swing.c keeps its trail meshes
+ShaderObject lbl_801D96B8[NUM_SHADOW_MESHES];  // mesh objects, as Swing.c keeps its trail meshes
 s32 lbl_80281390 = 4;           // vertices to colour
 TexEntry* lbl_80281F54;         // the "shadow" texture
 TexBank*  lbl_80281F50;         // and its bank
@@ -31,11 +25,10 @@ void BS_vInit(void) {
     desc[0] = 4;
     desc[1] = 1;
     for (i = 0; i < NUM_SHADOW_MESHES; i++) {
-        SD_InitShaderObject(lbl_801D96B8[i], 0, desc);
+        SD_InitShaderObject(&lbl_801D96B8[i], 0, desc);
     }
 }
 
-// Defined after BS_vInit: its "shadow" string sits before them in .sdata.
 f32 lbl_8028139C = 0.07f;       // half the quad's size
 f32 lbl_802813A0 = 0.01f;       // how far the shadow is pushed from the light point
 
@@ -97,8 +90,8 @@ void fn_80093DB8(Ball* pBall, int nPlayer) {
         desc.pPos = lbl_801D97B0;
         desc.pColour = lbl_801D97A0[0];
         desc.pTexCoord = lbl_801D9780;
-        SD_FillShaderObject((ShaderObject*)lbl_801D96B8[nPlayer], &desc, 1);
-        SD_DrawShaderObject(lbl_801D96B8[nPlayer]);
+        SD_FillShaderObject(&lbl_801D96B8[nPlayer], &desc, 1);
+        SD_DrawShaderObject(&lbl_801D96B8[nPlayer]);
         DS_vEnableZBufferUpdate(1);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -109,6 +102,6 @@ void fn_80093DB8(Ball* pBall, int nPlayer) {
 void BS_vClose(void) {
     int i;
     for (i = 0; i < NUM_SHADOW_MESHES; i++) {
-        SD_FreeShaderObject(lbl_801D96B8[i]);
+        SD_FreeShaderObject(&lbl_801D96B8[i]);
     }
 }

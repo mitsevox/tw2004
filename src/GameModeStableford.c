@@ -1,4 +1,4 @@
-// GameModeStableford.c (TW06's GameModeStableford): game mode 18, modified Stableford. Each hole
+// GameModeStableford.c: game mode 18, modified Stableford. Each hole
 // scores points by strokes against par from gStablefordPointTable (albatross or better 8, eagle 5,
 // birdie 2, par 0, bogey -1, double bogey or worse -3; the points go in nModePoints). A player who
 // can no longer beat double bogey is done with the hole and is scored a double bogey. The prize
@@ -10,17 +10,16 @@
 #include "game/earnings.h"
 
 // The points for 3 or more under par .. 2 or more over (GameModeStableford_EndHole clamps).
-// TW06: GameModeStableford::stablefordPointTable.
 s8  gStablefordPointTable[6] = {8, 5, 2, 0, -1, -3};
 
-u8   GameModeStableford_PlayerDoneHole(int nPlayer);
-void GameModeStableford_SetupNextGolfer(void);
-s32  GameModeStableford_GetHonors(int nPlayer);
-u8   GameModeStableford_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeStableford_GameFinished(u8 bCheck);
-u8   GameModeStableford_GoToPlayoff(u8 bCheck);
-void GameModeStableford_EndHole(void);
-void GameModeStableford_EndGame(void);
+static u8   GameModeStableford_PlayerDoneHole(int nPlayer);
+static void GameModeStableford_SetupNextGolfer(void);
+static s32  GameModeStableford_GetHonors(int nPlayer);
+static u8   GameModeStableford_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModeStableford_GameFinished(u8 bCheck);
+static u8   GameModeStableford_GoToPlayoff(u8 bCheck);
+static void GameModeStableford_EndHole(void);
+static void GameModeStableford_EndGame(void);
 
 // Game mode 18's setup: installs Stableford's callbacks (GameModeStableford_GoToPlayoff: no
 // playoff), lets a CPU concede a hole, one mulligan per player per nine
@@ -47,7 +46,7 @@ void GameModeStableford_Init(void) {
 
 // Holed, cut, or already at par + 1 strokes: the best
 // left is double bogey, which scores no better than giving up.
-u8 GameModeStableford_PlayerDoneHole(int nPlayer) {
+static u8 GameModeStableford_PlayerDoneHole(int nPlayer) {
     if (!Player_IsHoled(nPlayer) && !gPlayers[nPlayer].bPlayerCut &&
         gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] < GM_GetCurrentHolePar() + 1) {
         return 0;
@@ -58,7 +57,7 @@ u8 GameModeStableford_PlayerDoneHole(int nPlayer) {
 // pfnSetupNextGolfer: with nSplitScreen 1 every player gets ready at once (GS_PRE_SHOT); otherwise
 // the next player (the mode's pfnGetHonors, kept in lbl_80282278) gets ready and the others wait
 // (GS_WAIT).
-void GameModeStableford_SetupNextGolfer(void) {
+static void GameModeStableford_SetupNextGolfer(void) {
     int i;
     if (gSession.nSplitScreen == 1) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -80,7 +79,7 @@ void GameModeStableford_SetupNextGolfer(void) {
 // played so far (the latest hole first, ties by the hole before); otherwise to the player farthest
 // from the pin, off the green first. A player done with the hole
 // (GameModeStableford_PlayerDoneHole) never plays.
-s32 GameModeStableford_GetHonors(int nPlayer) {
+static s32 GameModeStableford_GetHonors(int nPlayer) {
     s32 aOrder[4] = {0, 1, 2, 3};
     s32 aSorted[4];
     int n;
@@ -173,7 +172,7 @@ s32 GameModeStableford_GetHonors(int nPlayer) {
 }
 
 // The hole is over when every player is done with it.
-u8 GameModeStableford_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeStableford_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (!GameModeStableford_PlayerDoneHole(i)) {
@@ -184,7 +183,7 @@ u8 GameModeStableford_HoleFinished(int nPlayer, u8 bCheck) {
 }
 
 // Whether the round is over: no selected hole is left after the current one.
-u8 GameModeStableford_GameFinished(u8 bCheck) {
+static u8 GameModeStableford_GameFinished(u8 bCheck) {
     int h;
     for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
@@ -194,14 +193,14 @@ u8 GameModeStableford_GameFinished(u8 bCheck) {
     return 1;
 }
 
-// pfnGoToPlayoff: Stableford has no playoff, always 0. Nothing in this build calls the slot.
-u8 GameModeStableford_GoToPlayoff(u8 bCheck) {
+// pfnGoToPlayoff: Stableford has no playoff, always 0. Nothing calls the slot.
+static u8 GameModeStableford_GoToPlayoff(u8 bCheck) {
     return 0;
 }
 
 // A player who did not hole out is scored par + 2 (double
 // bogey); every player gets the points for the hole.
-void GameModeStableford_EndHole(void) {
+static void GameModeStableford_EndHole(void) {
     int nHole;
     s32 nPar;
     int i;
@@ -225,7 +224,7 @@ void GameModeStableford_EndHole(void) {
 // prize for the margin, up to 5 (gEarningsTable.aStrokePrize). So fewer points than a CPU golfer is
 // paid, though a higher Stableford total is the better one. The first such human has a game counted
 // as won (EASBio_IncrementGamesWon); a nonzero base prize is announced (GUI message 0x75).
-void GameModeStableford_EndGame(void) {
+static void GameModeStableford_EndGame(void) {
     int i;
     int j;
     int nBest;
@@ -251,9 +250,8 @@ void GameModeStableford_EndGame(void) {
                 for (j = 0; j < gNumPlayersSetUp; j++) {
                     if (i != j && Player_IsCPU(j)) {
                         nTheirs = GM_GetPlayerRoundScore(j);
-                        // EA bug: stroke play's test on Stableford points (GameRound.c's
-                        // GM_GetPlayerRoundScoreThroughHole sums nModePoints in mode 18), so the
-                        // human is paid for FEWER points than the CPU golfer, the losing side
+                        // The human is paid for fewer points than the CPU
+                        // golfer: in Stableford, the losing side.
                         if (nOurs < nTheirs) {
                             nRating = GM_Earnings_RateGolfer(j);
                             if (nRating > nBest) {

@@ -1,21 +1,17 @@
-// EASportsBio.c (EA's name, from its asserts): the game's side of the EA Sports Bio, EA's
-// cross-game player profile. It starts the library with this game's name, turns the memory-card
-// screens' requests into library calls (EASB.c), and reports level-ups and accomplishments to the
-// front end. Its state is the manager lbl_80281988 (TW06's EASBio_MgrT).
+// EASportsBio.c: the game's side of the EA Sports Bio, EA's cross-game player profile. It starts the
+// library with this game's name, turns the memory-card screens' requests into library calls (EASB.c),
+// and reports level-ups and accomplishments to the front end. Its state is the manager lbl_80281988.
 
 #include "engine.h"
 #include "core/memcard.h"
 #include "core/easb.h"
 #include "frontend/fe.h"
 
-s32 FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 arg0, s32 nLevel);
-s32 FE_CrAP_GetNextUnlockVal(s32 arg0, s32 nLevel);
-s32 EASBio_ConvertError(EASBErrorE eError);
-s32 EASBio_WaitForAsyncProcessToComplete(void);
-s32 fn_80125520(u8 b);
-s32 fn_801258E8(void);
-u8 fn_801257A0(void);
-void fn_80124B10(TStreamData* pObject);
+static s32 EASBio_ConvertError(EASBErrorE eError);
+static s32 EASBio_WaitForAsyncProcessToComplete(void);
+static s32 fn_80125520(u8 b);
+static u8 fn_801257A0(void);
+static void fn_80124B10(TStreamData* pObject);
 
 // This game's name and its "games played" label (16-bit characters) for the Bio library.
 char lbl_80195308[28] = "Tiger Woods PGA TOUR\xAE 2004";
@@ -27,7 +23,6 @@ s32 EASB_gErrorMap[35] = {
     -43, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18,
 };
 
-// Defined here, last address first (CodeWarrior lays out .bss in reverse).
 EASBInitParams lbl_80261040;
 EASBioMgr lbl_80261028;
 u8 lbl_8028257D;
@@ -72,12 +67,12 @@ void EASBio_UnregisterStreamClients(void) {
 }
 
 // The memory-card screens' error code for a library error.
-s32 EASBio_ConvertError(EASBErrorE eError) {
+static s32 EASBio_ConvertError(EASBErrorE eError) {
     return EASB_gErrorMap[eError];
 }
 
 // Runs the library's memory-card operation step by step until it is complete.
-s32 EASBio_WaitForAsyncProcessToComplete(void) {
+static s32 EASBio_WaitForAsyncProcessToComplete(void) {
     EASBProcessE eProcess;
     EASBErrorE eError;
 
@@ -91,7 +86,7 @@ s32 EASBio_WaitForAsyncProcessToComplete(void) {
 }
 
 // Copies the 'EASI' icon into the manager's buffer.
-void fn_80124B10(TStreamData* pObject) {
+static void fn_80124B10(TStreamData* pObject) {
     Mem_cpy(lbl_80281988->pIcon, pObject->pData, pObject->uSize);
     Circular_MemFreeFunc(pObject);
 }
@@ -132,7 +127,7 @@ void fn_80124C10(void) {
     u16 szGamesPlayedType[EASB_GAMES_PLAYED_TYPE_SIZE];
     char szGamesPlayed[0x40];
     s32 nPlayed;
-    u32 nDays;              // EA bug: fn_8012E820 stores a u16 into it (the high half here)
+    u32 nDays;
     u32 uUnused;
     s32 nWon;
     u32 uTimeB;
@@ -395,7 +390,7 @@ s32 fn_801254EC(void) {
     return 0;
 }
 
-s32 fn_80125520(u8 b) {
+static s32 fn_80125520(u8 b) {
     return 0;
 }
 
@@ -403,7 +398,6 @@ s32 fn_80125520(u8 b) {
 u8 fn_80125528(s32 nPort, s32 nSlot) {
     u32 uStatus;
 
-    // EA bug: the error is ignored, so uStatus is read unset when the library is not running
     fn_8012D744(&uStatus);
     return uStatus == 1;
 }
@@ -467,7 +461,7 @@ s32 EASBio_GetCurrentRewardMessage(void) {
 }
 
 // Which reward message to show: a new accomplishment, a level-up (which replaces it), or a
-// level-up that unlocked something (TW06's EASBio_eReward values).
+// level-up that unlocked something.
 EASBio_eReward fn_801256B8(void) {
     EASBio_eReward eReward;
     u16 uLevel;
@@ -494,7 +488,7 @@ EASBio_eReward fn_801256B8(void) {
     return eReward;
 }
 
-u8 fn_801257A0(void) {
+static u8 fn_801257A0(void) {
     s32 nLevel;
     s32 nUnlocked;
     s32 nNext;

@@ -343,7 +343,7 @@ typedef struct UISScrData_t {
 
 // A loaded screen (0x14 bytes, in the studio's screen table; the global script is one too).
 typedef struct UISScreen_t {
-    u32 ControllerDisable;          // 0x00: one bit per event kind the screen has already taken
+    u32 ControllerDisable;          // 0x00: one bit per controller the screen ignores
     u16 GroupID;                    // 0x04: the screen's group ID
     u16 ScreenID;                   // 0x06: its ID within the group
     u16 ParentGroupID;              // 0x08: with ParentScreenID, the screen made current when this

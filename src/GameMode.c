@@ -1,48 +1,29 @@
-// GameMode.c (EA's name: GM_vInitModuleONCE to GM_GetBonusProgress come in the order and with the
-// names of TW07's GameMode.c): the round's flow - the game manager's setup and teardown, the start
-// of each hole, the end of a golfer's turn, of the hole and of the game (payouts, scorecards, CPU
-// concessions), strokes and penalties after a shot, mulligans, drops, the pre- and post-shot
-// animations, walking to the ball, the in-the-hole display, the aiming buttons and the profile's
-// completion score. The eight functions before GM_vInitModuleONCE and the four after
-// GM_GetBonusProgress include TW07 header inlines (GameEffects.h, GameModeCore.h, GameUI.h), most
-// likely header functions kept out of line here; the GameEffects ones serve only GameEffects.c.
+// GameMode.c: the round's flow - the game manager's setup and teardown, the start of each hole, the end
+// of a golfer's turn, of the hole and of the game (payouts, scorecards, CPU concessions), strokes and
+// penalties after a shot, mulligans, drops, the pre- and post-shot animations, walking to the ball, the
+// in-the-hole display, the aiming buttons and the profile's completion score.
 
 #include "golfer.h"
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "game/earnings.h"
+#include "game/modes/pgatoursim.h"
+#include "sitdev.h"
 
-void  GM_Earnings_FreeStreamMemory(void);
-void  GM_ClearHoleBonusStats(int nPlayer);
-u8    GM_IsRoundForcedOver(int nPlayer);
-void  GM_RecordIndividualRoundStats(int nPlayer);
-void  GM_PgaTourSim_SetUserEntrantHoleStrokes(int nPlayer, int nStrokes);
-void  GM_GolferConcede_Hole(int nPlayer);
-void  GM_EndOfGolferTurn_HoleFinished(int nPlayer);
-void  GM_EndOfGolferTurn_GameFinished(int nPlayer);
-void  GM_HoleFinished_GameNotFinished(int nPlayer);
-u8    GM_CheckForAIConcede(int nPlayer);
+static u8    GM_IsRoundForcedOver(int nPlayer);
+static void  GM_EndOfGolferTurn_HoleFinished(int nPlayer);
+static void  GM_EndOfGolferTurn_GameFinished(int nPlayer);
+static void  GM_HoleFinished_GameNotFinished(int nPlayer);
+static u8    GM_CheckForAIConcede(int nPlayer);
 
-void  GM_RecordIndividualShotStats(int nPlayer);
-void  GM_Earnings_PayShotGoals(int nPlayer);
-void  GM_RecordIndividualHoleStats(int nPlayer);
-void  GM_Earnings_PayHoledGoals(int nPlayer);
-void  GM_CheckBallForUIHints(int nPlayer);
-u8    OnlineGolf_bIsOnlineGame(void);
-void  GM_RecordBonusShotStats(int nPlayer);
-void  SitDev_OnMulligan(void);
-void  REPLAY_Restore(int nPlayer);
+static void  GM_CheckBallForUIHints(int nPlayer);
 
-u8    GM_bIsZoomButtonPressed(int nPlayer);
-u8    GM_bIsElevatorCamButtonPressed(int nPlayer);
-u8    GM_bIsAltSwingButtonPressed(int nPlayer);
-u8    GM_bIsMidholeFlybyButtonPressed(int nPlayer);
-
-u8    SitDev_PredictedEmotionAvailable(int nPlayer);
-
-int   GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
-f32   GM_GetBonusProgress(SaveProfile* pProfile);
+static u8    GM_bIsZoomButtonPressed(int nPlayer);
+static u8    GM_bIsElevatorCamButtonPressed(int nPlayer);
+static u8    GM_bIsAltSwingButtonPressed(int nPlayer);
+static u8    GM_bIsMidholeFlybyButtonPressed(int nPlayer);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802845C0), before every constant the functions below use first (only the progress
@@ -57,19 +38,19 @@ void GameEffects_SendMessage50(void) {
     GameMsg_Send(50);
 }
 
-// Empty in this build. The time-rate code (GameEffects_AdjustTimeRate) calls it after it has used a pending
+// Empty. The time-rate code (GameEffects_AdjustTimeRate) calls it after it has used a pending
 // one-frame fixed step (GameEffects_IsSingleStepPending), so it would clear that request.
 void GameEffects_ClearSingleStep(void) {
 }
 
-// Always 0 in this build. When true, the time-rate code (GameEffects_AdjustTimeRate) makes this
+// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) makes this
 // frame exactly one 60 Hz tick (FRAME_TIME, unless the frame time is 0) and clears the request
 // (GameEffects_ClearSingleStep).
 u8 GameEffects_IsSingleStepPending(void) {
     return 0;
 }
 
-// Always 0 in this build. When true, the time-rate code (GameEffects_AdjustTimeRate) counts every
+// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) counts every
 // frame with a nonzero frame time as exactly one 60 Hz tick (FRAME_TIME).
 u8 GameEffects_IsFixedTimeStepOn(void) {
     return 0;
@@ -92,14 +73,13 @@ u8 GameEffects_StartOfSlowMoFrame(void) {
 }
 
 // Whether half-time slow motion is on (GameEffects.bHalfTime: the time step is halved and the slow
-// frames are counted). Nothing in this build turns it on.
+// frames are counted). Nothing turns it on.
 u8 GameEffects_IsHalfTimeOn(void) {
     return gGameEffects.bHalfTime;
 }
 
 // Three floats: pOut gets pA minus pB. GameEffects' own copy of the helper (GameRound.c has
 // GM_Vec3Sub); only GameEffects calls it.
-#ifdef __MWERKS__
 asm void GameEffects_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -112,14 +92,6 @@ asm void GameEffects_Vec3Sub(register f32* pA, register f32* pB, register f32* p
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void GameEffects_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // Once at boot (gomainloop's once-only init list): the split-screen choice (gSplitScreen) goes to
 // one screen and the player up (lbl_80282278) to player 0.
@@ -128,7 +100,7 @@ void GM_vInitModuleONCE(void) {
     lbl_80282278 = 0;
 }
 
-// Empty (as in TW07): the first call of gomainloop's once-only close list.
+// Empty: the first call of gomainloop's once-only close list.
 void GM_vCloseModuleONCE(void) {
 }
 
@@ -145,14 +117,13 @@ void GM_InitModule_PreDataStream(void) {
 }
 
 // Late in a round's start (GO_vInitIG, after the players are set up): calls the mode's
-// pfnStartGamePostData hook (GameModeBattle saves the golfers' bags there). TW07 has
-// GM_CheckForAndReturnWager next; this build does not.
+// pfnStartGamePostData hook (GameModeBattle saves the golfers' bags there).
 void GM_InitModule_PostDataStream(void) {
     (*(s32 (**)(void*))((u8*)(gpGame) + 0x1F0))(gpGame);
 }
 
 // A round is torn down (gomainloop): the mode's Shutdown (pfnShutdown) and the HUD (GUI_DeInit),
-// then four frees that are empty in this build: the PGA TOUR one
+// then four frees that are empty: the PGA TOUR one
 // (GameModeDriverPGATour_FreeStreamMemory), the GameMode5 one (PlayNow_DeInit), the earnings' stream
 // memory (GM_Earnings_FreeStreamMemory) and the course data (GM_CourseInfo_DeInit).
 void GM_DeInitModule(void) {
@@ -260,7 +231,7 @@ void GM_EndOfGolferTurn(int nPlayer) {
 // (bInPlayoff), each player's round goals are paid out (GM_Earnings_PayRoundGoals) and the round
 // counted in the profile (GM_RecordIndividualRoundStats). Then GM_EndOfGolferTurn_GameFinished when
 // the mode says the game is over (or GM_IsRoundForcedOver), else GM_HoleFinished_GameNotFinished.
-void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
+static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
     int i;
     EVENT_Trigger(nPlayer, 1, 0, -1);
     gpGame->pfnEndHole();
@@ -284,7 +255,7 @@ void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
 // is shown when the mode has scorecards (b275; bHuman 1 unless b274 is set outside a GameMode5
 // challenge), the golfer waits and the view goes to camera mode 17; otherwise gSession.bEndLoop is
 // set, which ends the round.
-void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
+static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
     int i;
     int nView;
     EVENT_Trigger(nPlayer, 5, 0, -1);
@@ -319,7 +290,7 @@ void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
 // between-holes scorecard when the mode has scorecards (b275) and none is up (bHuman as in
 // GM_EndOfGolferTurn_GameFinished), the golfer waits, the view goes to camera mode 17 and the HUD's
 // toggles are hidden.
-void GM_HoleFinished_GameNotFinished(int nPlayer) {
+static void GM_HoleFinished_GameNotFinished(int nPlayer) {
     int nView;
     gpGame->pfnEndTurnEndHoleNotGame(nPlayer);
     if (gpGame->b275 && !GUI_ScoreCardUp()) {
@@ -339,7 +310,7 @@ void GM_HoleFinished_GameNotFinished(int nPlayer) {
 // in a row (nOBCount above 2); otherwise yes when one of the players before it in the order is on
 // the green while it is not and it has already taken more than 3 strokes more than them on this
 // hole.
-u8 GM_CheckForAIConcede(int nPlayer) {
+static u8 GM_CheckForAIConcede(int nPlayer) {
     u8  bConcede = 0;
     int i;
     if (Player_IsCPU(nPlayer)) {
@@ -447,7 +418,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
 
 // The score message after holing out: a hole in one (4), or strokes against par from albatross (-3,
 // message 5) to triple bogey (+3, message 11), else message 12 with the difference.
-void GM_CheckBallForUIHints(int nPlayer) {
+static void GM_CheckBallForUIHints(int nPlayer) {
     int nDiff;
     if (gPlayers[nPlayer].nStrokes[gpGame->nCurHole] == 1) {
         GUI_StartPostShotUI(4, nPlayer, 0.0f);
@@ -468,7 +439,7 @@ void GM_CheckBallForUIHints(int nPlayer) {
 
 // With the mode's yardage display on (bShowYardage): post-shot message 1 with how far the ball
 // went, measured flat from where the player stood to address it (vBall).
-void GM_ShowYardage(int nPlayer) {
+static void GM_ShowYardage(int nPlayer) {
     if (gpGame->bShowYardage) {
         Player* p = &gPlayers[nPlayer];
         f32     dx;
@@ -1270,7 +1241,7 @@ void GM_SimulateBallMovement(int nPlayer) {
 // Every frame of a round (gomainloop): when the mode's pfnCheckControllerPulled allows it (by
 // default always; speed golf only late in the countdown or while player 0's view is not fading) and
 // player 0's view is not fading, calls GUI_DetectControllerPull, an empty function beside the pause
-// requests of GameMessages.c: the controller-pulled check is stubbed out in this build.
+// requests of GameMessages.c: the controller-pulled check is stubbed out.
 void GM_CheckControllerPulled(void) {
     if (gpGame->pfnCheckControllerPulled()) {
         if (!CameraController_IsFadeOn(ViewController_GetCameraControl(gPlayers[0].nView[0]))) {
@@ -1294,7 +1265,7 @@ void GM_SetupCustomHoleSelection(void) {
 // Whether button 8 was tapped: released after 2 to 5 frames of holding (the count is kept by
 // GM_bIsZoomButtonPressed), which asks for the mid-hole flyover; only when the mode has one
 // (bDoMidholeFlyBy). A tap resets the count.
-u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
+static u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
     if (!gpGame->bDoMidholeFlyBy) {
         return 0;
     }
@@ -1316,7 +1287,7 @@ u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
 // Whether button 8 has been held for the zoom camera: a press starts the player's count (n144),
 // each frame it stays held adds the frames that passed (FRAME_RATE a second, rounded), and at 6 the
 // count resets and the answer is yes.
-u8 GM_bIsZoomButtonPressed(int nPlayer) {
+static u8 GM_bIsZoomButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(8, 0))
         && gpGame->n144[nPlayer] == 0) {
         gpGame->n144[nPlayer]++;
@@ -1337,7 +1308,7 @@ u8 GM_bIsZoomButtonPressed(int nPlayer) {
 // Whether button 47 was tapped: released after 2 to 19 frames of holding (the count n158 is kept by
 // GM_bIsElevatorCamButtonPressed), which switches to the next alternate swing camera. A tap resets
 // the count.
-u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
+static u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 0)) ||
         (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 1))) {
         return 0;
@@ -1355,7 +1326,7 @@ u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
 
 // Whether button 47 has been held for the elevator camera: counted as in GM_bIsZoomButtonPressed
 // (in n158), yes at 20 frames.
-u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
+static u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 0))
         && gpGame->n158[nPlayer] == 0) {
         gpGame->n158[nPlayer]++;
@@ -1373,9 +1344,7 @@ u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
     return 0;
 }
 
-// GM_vGetAllTimeRecordsHeld's test that a place's value reaches a record. The original compares
-// three times over (the three branches are in the binary): most likely a macro written for a
-// record of several fields, all of which are the one value here.
+// GM_vGetAllTimeRecordsHeld's test that a place's value reaches a record (it compares three times).
 #define RECORD_AT_LEAST(a, b) ((a) >= (b) && (a) >= (b) && (a) >= (b))
 
 // How many all-time records the profile's golfer holds, matched by name: in the first table
@@ -1430,7 +1399,7 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     return n;
 }
 
-// TW06: GM_GetGameProgress (by position). The profile's completion score: a point for each ladder
+// The profile's completion score: a point for each ladder
 // event and each PGA TOUR tournament won; half a point for a TOUR card, for each challenge group
 // with a medal, each of the first 23 awards, each of the 75 par-5 holes eagled
 // (UserInfo_GetPar5EagleStat), and 14 golfers and 6 courses unlocked (the lists
@@ -1515,10 +1484,10 @@ void GM_SetNeedToBuildPlayoffHoleList(u8 v) {
     gpGame->b135 = v;
 }
 
-// Always 0 in this build. When set, GM_EndOfGolferTurn treats the hole as finished and
+// Always 0. When set, GM_EndOfGolferTurn treats the hole as finished and
 // GM_EndOfGolferTurn_HoleFinished skips the last-hole payouts and ends the game, whatever the mode
 // says.
-u8 GM_IsRoundForcedOver(int nPlayer) {
+static u8 GM_IsRoundForcedOver(int nPlayer) {
     return 0;
 }
 

@@ -1,6 +1,5 @@
-// psmgr.h (our name): PsMgr.c (EA's name, from its asserts), the manager of the weather particle
-// effects. Its callers ask for an effect by kind (0-3); on the GameCube only kind 0, the rain
-// (GoShaderObject_Rain_Gc.c), does anything.
+// psmgr.h: PsMgr.c, the manager of the weather particle effects. Its callers ask for an effect by
+// kind (0-3); on the GameCube only kind 0, the rain (GoShaderObject_Rain_Gc.c), does anything.
 
 #ifndef PSMGR_H
 #define PSMGR_H
@@ -32,11 +31,10 @@ void fn_800A2BA8(void);
 void fn_800A2BBC(int nView);    // move the rain on by a frame (the view is not used)
 void fn_800A2C08(int nView);    // draw it (the view is not used)
 
-// ---- PsBallFx.c (EA's name, from its asserts): the ball's particle effects ----------------------
+// ---- PsBallFx.c: the ball's particle effects ----------------------
 
-// One of UFstPart.c's particle emitters (PsBallFx.c starts them); only the fields read so far.
-// 0x1A8 bytes: fn_80098A98 allocates the six fixed ones at that size. Its mesh is a row 9 shader
-// object (the particle shader, GoShaderObject_Particle_Gc.c) made from its params.
+// One of UFstPart.c's particle emitters (PsBallFx.c starts them), 0x1A8 bytes. Its mesh is a row 9
+// shader object (the particle shader, GoShaderObject_Particle_Gc.c) made from its params.
 typedef struct PsEmitter {
     f32  mtx[4][4];             // 0x00  the new particles go through it (ParticleMsg.u.emit.pMtx);
                                 //       row 3 is its position (fn_800A3D6C)
@@ -54,9 +52,9 @@ typedef struct PsEmitter {
 } PsEmitter;
 LAYOUT_ASSERT(PsEmitter, 0x1A8);
 
-// A type 7 actor's stream record (our name; UKernel.c's Kernel_DownloadActors hands it to fn_8009943C): a
-// particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last three fields. Each
-// field goes to the ParticleParams field named after it.
+// A type 7 actor's stream record (UKernel.c's Kernel_DownloadActors hands it to fn_8009943C): a
+// particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last three fields. Each field
+// goes to the ParticleParams field named after it.
 typedef struct PsEmitterRecord {
     u8   unk0[8];
     s32  n8;                    // 0x08  -> n90
@@ -104,7 +102,7 @@ typedef struct PsEmitterRecord {
 } PsEmitterRecord;
 LAYOUT_ASSERT(PsEmitterRecord, 0xFC);
 
-// One of the four queues UFstPart.c's list sort (fn_80099C50) merges between (our name).
+// One of the four queues UFstPart.c's list sort (fn_80099C50) merges between.
 typedef struct PsSortRun {
     void* pHead;                // 0x0
     void* pTail;                // 0x4  the last node appended
@@ -158,10 +156,23 @@ extern PsEmitter* lbl_80281F88;             // UFstPart.c's list head (fn_80099E
 PsEmitter* fn_80099758(ParticleParams* pParams);  // make an emitter from pParams (may return NULL)
 void fn_80099EA4(PsEmitter* pEmitter);       // push pEmitter onto the list at lbl_80281F88
 void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize);  // start the emitter a stream record places
+void fn_80098A98(void);
+void fn_80098B5C(void);
+void fn_80098C70(void);
+void fn_80099344(f32 fTime);
+void fn_80099BA0(struct Camera* pCamera);
 
 void fn_800A3D6C(f32* pPos, int nPlayer);
 void fn_800A3DF4(int nPlayer);
 
 void fn_800A2E68(void);
+void PsBallFx_InitModule(void);
+void fn_800A2E14(void);
+void fn_800A2FFC(int nPlayer, int bOn);
+void fn_800A31E0(struct Ball* pBall, int nPlayer);
+void fn_800A3348(struct Ball* pBall, int nPlayer);
+void PsBallFx_TriggerTrail(struct Ball* pBall, int nPlayer);
+void fn_800A3A84(void);
+void fn_800A3CB0(f32* pPos, int nPlayer);
 
 #endif

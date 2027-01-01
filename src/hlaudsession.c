@@ -1,24 +1,13 @@
-// hlaudsession.c (EA's name: TW06 lists golf/audio/engine/hl/hlaudsession.c, and TW07's
-// HLAudSession.c has these Ses_ functions, among others): the sound engine's sessions, started,
-// paused and ended, the sound banks and the stream file loaded through UStream.c, and the stream
-// buffer. Its data: gSesStreamFile (.sdata 0x80281468), the session's globals (.sbss
-// 0x80282070-0x80282095, after hlaudmic.c's) and the stream file's name (.data 0x8018EB60). It
-// ends where TrkRender3D begins (0x800A9590), which TW07 has at the start of HLAudTrack.c.
-// Ses_GetEmitterTemplateFromID (TW07: HLAudSession.c's) sits at the start of HLAudMaster.c.
+// hlaudsession.c: the sound engine's sessions, started, paused and ended, the sound banks and the
+// stream file loaded through UStream.c, and the stream buffer.
 
 #include "core/audtrack.h"
 #include "core/startup.h"
 
-void Voc_PauseAll(u8 bPause, u8 bStreams);      // hlaudvoice.c
-u8   Rvb_InitSession(u8 nSession, u8 nSubsession);      // AudReverb.c
-void Rvb_ExitSession(void);
-void Rvb_Pause(u8 bMute);
-
-void Ses_ResetModule(void);
+static void Ses_ResetModule(void);
 
 s32 gSesStreamFile = -1;                // the stream file's handle, -1 until it is opened
 
-// Defined last-address-first, as CodeWarrior lays out .sbss.
 u8 gSesUnread95;                        // these four: cleared by Ses_ResetModule, read nowhere
 u8 gSesUnread94;
 s32 gSesUnread90;
@@ -34,7 +23,7 @@ AudStreamFile* gSesStreamFileHdr;       // the stream file's header
 
 // Takes the one read buffer every streamed track shares (Ses_GetStreamBuffer hands it out) from the sound
 // engine's memory: Ses_GetStreamBufferSize bytes (0x10000).
-void Ses_AllocStreamBuffer(void) {
+static void Ses_AllocStreamBuffer(void) {
     gSesStreamBuffer = AudMem_Alloc(Ses_GetStreamBufferSize(0));
 }
 
@@ -48,7 +37,7 @@ u8 Ses_InitModule(void) {
 
 // Clears the session's state: no banks, no stream file header, nothing loaded, no ids, no stream
 // buffer.
-void Ses_ResetModule(void) {
+static void Ses_ResetModule(void) {
     gSesStreamFileHdr = NULL;
     gSesBank1 = NULL;
     gSesBank0 = NULL;
@@ -63,9 +52,9 @@ void Ses_ResetModule(void) {
 }
 
 // Ends a sound session (Aud_ExitSession): the master, voice, track, emitter, listener and reverb
-// session steps (most empty in this build), then startUp.c's: the boot DMA buffer freed if still
+// session steps (most empty), then startUp.c's: the boot DMA buffer freed if still
 // held (AudAram_ExitSession) and every hardware voice stopped (HwVoice_ExitSession). The subsession
-// id EA passes is not read.
+// id the caller passes is not read.
 void Ses_Exit(void) {
     Mas_ExitSession();
     Voc_ExitSession();
@@ -141,8 +130,7 @@ void* Ses_AllocBankHdr(u32 uSize, u32 uMemory) {
     case 1:
         return gSesBank1 = AudMem_Alloc(uSize);
     }
-    // EA bug: no return for any other memory (UStream.c passes the chunk's id: 0 or 1 here)
-    // port: return NULL for any other
+    // UStream.c passes the chunk's id, 0 or 1 here
 }
 
 // Bank uMemory's header is loaded (UStream.c): turns its stored offsets into pointers: the group
@@ -172,7 +160,7 @@ void Ses_ProcessArticulationData(u32 uMemory) {
     pSounds = (u8*)&pBank->apSounds[pBank->nSounds];
     pData = pSounds + pBank->n2C + pBank->nGroups * 4;
     pSampleData = pData + pBank->n14;
-    // port: the offsets are stored in the pointer fields
+    // the offsets are stored in the pointer fields
     pBank->ppGroups = (AudGroup**)((u8*)pBank + (uptr)pBank->ppGroups);
     pBank->pSamples = (AudSample*)(pSampleData + pBank->n24);
     for (nGroup = 0; nGroup < pBank->nGroups; nGroup++) {
@@ -277,7 +265,7 @@ void Ses_ProcessStreamFileHdr(void) {
         hFile = File_Open("/AudioStm_GC.sab");
         pLists = (u8*)gSesStreamFileHdr->apLists + gSesStreamFileHdr->nPlayLists * sizeof(AudPlayList*);
         for (i = 0; i < gSesStreamFileHdr->nPlayLists; i++) {
-            // port: the offsets are stored in the pointer fields
+            // the offsets are stored in the pointer fields
             gSesStreamFileHdr->apLists[i] = (AudPlayList*)(pLists + (uptr)gSesStreamFileHdr->apLists[i]);
         }
         gSesStreamFile = hFile;

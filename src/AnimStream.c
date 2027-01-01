@@ -1,36 +1,34 @@
-// AnimStream.c (EA's name, from its asserts): the golfer animation stream. Instead of keeping
-// every clip of animation groups 1 and 5 (the reactions) in memory, it keeps one clip per player,
-// style and club class in one of two buffer slots (the first two players to play hold one each)
-// and reads the next clip from disc (data\CharStrm\*.sac) in the background while the current one
-// plays, so the clips take turns. char.c sets it up (AnimStream_Init, AnimStream_SizeSlotClips,
-// AnimStream_AllocBuffers, AnimStream_ReadFirstClips), skalib.c's AnimLib_Pick plays from it
-// (AnimStream_GetClip) and the main loop drives the reads (AnimStream_Update). In this build
-// AnimStream_Init turns streaming off in every case, so no clip is streamed. The file also holds the
-// base-40 name codes (SKA_PackName, SKA_UnpackName, SKA_UnpackSwappedName). The types are in
-// character.h.
+// AnimStream.c: the golfer animation stream. Instead of keeping every clip of animation groups 1 and
+// 5 (the reactions) in memory, it keeps one clip per player, style and club class in one of two
+// buffer slots (the first two players to play hold one each) and reads the next clip from disc
+// (data\CharStrm\*.sac) in the background while the current one plays, so the clips take turns.
+// char.c sets it up (AnimStream_Init, AnimStream_SizeSlotClips, AnimStream_AllocBuffers,
+// AnimStream_ReadFirstClips), skalib.c's AnimLib_Pick plays from it (AnimStream_GetClip) and the main
+// loop drives the reads (AnimStream_Update). AnimStream_Init turns streaming off in every case, so no
+// clip is streamed. The file also holds the base-40 name codes (SKA_PackName, SKA_UnpackName,
+// SKA_UnpackSwappedName).
 
 #include "game.h"
 #include "endian.h"
 
-void fn_8006C63C(void);                 // called while waiting for a read
-u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub);
-void AnimStream_OnReadDone(int nBytes, int nError);
-void AnimStream_EndRead(u8 bForce);
-void AnimStream_OnReadNowDone(int nBytes, int nError);
-void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib);
-void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark);
-void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int nLast, int nStyleFirst,
-                             int nStyleLast, int nClubFirst, int nClubLast);
-void AnimStream_ReadPlayerClips(int nPlayer);
-void AnimStream_ReadSharedClips(int nSlot);
-void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOffset);
-void AnimStream_GetFilePath(u8 bGlobal, int bFemale, int nPlayer, char* szPath);
-int AnimStream_FindSlotPlayer(int nId);
-u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip);
+static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub);
+static void AnimStream_OnReadDone(int nBytes, int nError);
+static void AnimStream_EndRead(u8 bForce);
+static void AnimStream_OnReadNowDone(int nBytes, int nError);
+static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib);
+static void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark);
+static void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int nLast, int nStyleFirst,
+                                    int nStyleLast, int nClubFirst, int nClubLast);
+static void AnimStream_ReadPlayerClips(int nPlayer);
+static void AnimStream_ReadSharedClips(int nSlot);
+static void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOffset);
+static void AnimStream_GetFilePath(u8 bGlobal, int bFemale, int nPlayer, char* szPath);
+static int AnimStream_FindSlotPlayer(int nId);
+static u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip);
 
 char gAnimStreamRoot[8] = "";          // the folder the stream files' paths start from (empty)
 
-// The stream's state (character.h), allocated by AnimStream_Init; the file's .sbss.
+// The stream's state, allocated by AnimStream_Init.
 AnimStream* gpAnimStream;
 
 // The animation groups the stream handles and each one's index in its tables.
@@ -141,7 +139,7 @@ u8 AnimStream_IsStreamed(int nGroup, int nStyle, int nClub, int nKey) {
 }
 
 // The index of an animation group in the stream's tables, -1 when it is not streamed.
-int AnimStream_GetGroupIndex(int nGroup) {
+static int AnimStream_GetGroupIndex(int nGroup) {
     int i;
     for (i = 0; i < 2; i++) {
         if (nGroup == gAnimStreamGroups[i].nGroup) {
@@ -152,7 +150,7 @@ int AnimStream_GetGroupIndex(int nGroup) {
 }
 
 // The animation group at an index of the stream's tables, -1 for none.
-int AnimStream_GetGroup(int nIndex) {
+static int AnimStream_GetGroup(int nIndex) {
     int i;
     for (i = 0; i < 2; i++) {
         if (nIndex == gAnimStreamGroups[i].nIndex) {
@@ -255,7 +253,7 @@ void AnimStream_WaitForRead(void) {
 // background and AnimStream_OnReadDone ends it. Returns 1 when the read started, 0 when the set has
 // fewer than two clips or the read could not start (the file is closed again; nState stays 1). The
 // caller has set the buffer and the clip set (p0, p4); nSlot is not used.
-u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub) {
+static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub) {
     Character* pChar;
     AnimLib* pLib;
     ClipRecord* pRec;
@@ -300,7 +298,7 @@ u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClu
 
 // AnimStream_StartRead's completion callback: the read is done (nState 2) and got nBytes bytes.
 // nError is not looked at.
-void AnimStream_OnReadDone(int nBytes, int nError) {
+static void AnimStream_OnReadDone(int nBytes, int nError) {
     gpAnimStream->nState  = 2;
     gpAnimStream->nResult = nBytes;
 }
@@ -309,7 +307,7 @@ void AnimStream_OnReadDone(int nBytes, int nError) {
 // free to replace (AnimStream_CanReplaceClip), copies what was read (if anything) into that buffer,
 // prepares it (SKA_LoadFromMem), clears the set's read mark (bReadNext) and goes idle (nState 0).
 // Otherwise the read stays done (nState 2) and a later call stores it.
-void AnimStream_EndRead(u8 bForce) {
+static void AnimStream_EndRead(u8 bForce) {
     if (gpAnimStream->hFile >= 0) {
         File_Close(gpAnimStream->hFile);
         gpAnimStream->hFile = -1;
@@ -395,7 +393,7 @@ void AnimStream_AssignSlots(void) {
 // Sets the read mark (bReadNext) of each of a player's streamed clip sets that has buffers to
 // bMark. AnimStream_AssignSlots marks them all (bMark = 1) when a player's slot changes hands, so
 // the new slot's buffers get the player's clips.
-void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark) {
+static void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark) {
     int i;
     int nStyle;
     int nClub;
@@ -417,7 +415,7 @@ void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark) {
 // Marks a player's clip set for a group, style and club class to have its next clip read (bReadNext
 // = 1); nothing for a group that is not streamed. nSlot (the player's slot) is not used, and the
 // club class comes before the style.
-void AnimStream_MarkClips(int nPlayer, int nSlot, int nGroup, int nClub, int nStyle) {
+static void AnimStream_MarkClips(int nPlayer, int nSlot, int nGroup, int nClub, int nStyle) {
     int nIndex = AnimStream_GetGroupIndex(nGroup);
     if (nIndex >= 0) {
         gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].bReadNext = 1;
@@ -428,7 +426,7 @@ void AnimStream_MarkClips(int nPlayer, int nSlot, int nGroup, int nClub, int nSt
 // clip sets, flagging the clips' records as streamed (flag 4): from the overlay library's default
 // clips where it has the set, and from the base library's (AnimStream_SizeLibClips) for every
 // group, style or club class the overlay lacks or whose club node asks for them too (flag 1).
-void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib) {
+static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib) {
     int i;
     int nGroup;
     int nStyle;
@@ -499,8 +497,8 @@ void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib) {
 // With streaming on, goes through a player's library over a range of the stream's groups (by
 // index), styles and club classes: marks the records of each streamed clip set's default clips
 // (flag 4) and keeps the set's largest clip size, rounded up to 0x800 bytes.
-void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int nLast, int nStyleFirst,
-                             int nStyleLast, int nClubFirst, int nClubLast) {
+static void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int nLast, int nStyleFirst,
+                                    int nStyleLast, int nClubFirst, int nClubLast) {
     int nGroup;
     int i;
     int nStyle;
@@ -631,7 +629,6 @@ void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub) {
                 nOther = AnimStream_FindSlotPlayer(i);
                 if (nOther != nPlayer) {
                     gpAnimStream->players[nPlayer].nSlot = i;
-                    // EA bug: when no player has slot i, nOther is -1 and this writes before players[0]
                     gpAnimStream->players[nOther].nSlot = -1;
                     break;
                 }
@@ -685,7 +682,7 @@ void AnimStream_RandomizeClips(void) {
 // With streaming on, reads the current clip of each of a player's marked clip sets (bReadNext) into
 // the buffers of the player's slot and clears the mark, waiting for each read: first the clips from
 // the golfer's own stream file, then those from the shared file of the character's animation slot.
-void AnimStream_ReadPlayerClips(int nPlayer) {
+static void AnimStream_ReadPlayerClips(int nPlayer) {
     Character* pChar;
     AnimLib* pLib;
     ClipRecord* pRecords;
@@ -825,7 +822,7 @@ void AnimStream_ReadFirstClips(void) {
 
 // With streaming on, reads the current clip of each streamed clip set that sits in shared stream
 // file nSlot, for the first two players whose character uses that animation slot.
-void AnimStream_ReadSharedClips(int nSlot) {
+static void AnimStream_ReadSharedClips(int nSlot) {
     Character* pChar;
     int nPlayer;
     AnimLib* pLib;
@@ -881,7 +878,7 @@ void AnimStream_ReadSharedClips(int nSlot) {
 
 // Reads from a file and waits for it. A read past the end of the file is cut to what is left,
 // rounded down to 2 KB.
-void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOffset) {
+static void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOffset) {
     if (uFileSize < uOffset + uLen) {
         uLen = uFileSize - uOffset;
         uLen -= uLen & 0x7FF;
@@ -895,13 +892,13 @@ void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOff
 
 // AnimStream_ReadNow's completion callback: sets bReadDone and keeps the byte count. nError is not
 // looked at.
-void AnimStream_OnReadNowDone(int nBytes, int nError) {
+static void AnimStream_OnReadNowDone(int nBytes, int nError) {
     gpAnimStream->bReadDone = 1;
     gpAnimStream->nResult   = nBytes;
 }
 
 // The player holding stream slot nId (0 or 1), -1 for none.
-int AnimStream_FindSlotPlayer(int nId) {
+static int AnimStream_FindSlotPlayer(int nId) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (gpAnimStream->players[i].nSlot == nId) {
@@ -913,7 +910,7 @@ int AnimStream_FindSlotPlayer(int nId) {
 
 // Whether a streamed clip may be replaced: always for players other than the one whose turn it
 // is; for that player, only while the golfer is not playing it.
-u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip) {
+static u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip) {
     if (lbl_80282278 != nPlayer) return 1;
     if (SKABlender_HasClip(&gPlayers[nPlayer].pChar->blend, pClip)) return 0;
     if (SKABlender_HasMtaLib(&gPlayers[nPlayer].pChar->morphBlend, pClip->pMtaLib)) return 0;
@@ -924,7 +921,7 @@ u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip) {
 
 // The path of a stream file: the male or female animations every golfer shares, or the ones of
 // the player's own golfer model.
-void AnimStream_GetFilePath(u8 bGlobal, int bFemale, int nPlayer, char* szPath) {
+static void AnimStream_GetFilePath(u8 bGlobal, int bFemale, int nPlayer, char* szPath) {
     if (bGlobal) {
         if (bFemale == 0) {
             sprintf(szPath, "%sdata\\CharStrm\\AnimGlob\\male.sac", gAnimStreamRoot);
@@ -969,7 +966,6 @@ int SKA_PackName(u64* pId, const char* pName) {
         if (*pName != '\0') {
             c = *pName;
             bValid = 0;
-            // EA bug: char is signed, so a character above 127 is negative and reads before the table
             if (c < 128 && gSKANameCodes[c] != -1) {
                 bValid = 1;
             }

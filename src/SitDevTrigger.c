@@ -1,10 +1,7 @@
-// SitDevTrigger.c (EA's name: TW06's and TW07's SitDevTrigger.c; TW07 has these functions in this
-// order): running a matched situation's actions. Each action fires by its chance unless it is held
-// back; a sound action plays a line drawn from its bank, any other plays its responses, one per
-// kind: commentary lines, crowd reactions, GameBreakers, the golfer's emotions. Its tail is the
-// inlines it uses from TW07's GameEffects.h and GameAudio.h: the lines and crowd reaction kept for
-// a GameBreaker's end, and two commentary playlists. Own unit; its .data starts at 0x801912D0 (4
-// pad bytes at 0x801912CC).
+// SitDevTrigger.c: running a matched situation's actions. Each action fires by its chance unless it
+// is held back; a sound action plays a line drawn from its bank, any other plays its responses, one
+// per kind: commentary lines, crowd reactions, GameBreakers, the golfer's emotions. Its tail: the
+// lines and crowd reaction kept for a GameBreaker's end, and two commentary playlists.
 
 #include "game_types.h"
 #include "engine.h"
@@ -14,21 +11,17 @@
 #include "game/modes/pgatoursim.h"
 #include "game/modes/pgatour.h"
 
-int SitDev_NumEntries(u16* pList, int nCount);
-int SitDev_NumEntriesUnused(u16* pList, int nCount);
-u32 SitDev_ChooseRandomResponseNoRepeat(u16* pList, int nCount, int nLeft, u32 nPick);
-
-void GameEffects_SetPostGBNegativeCommentary(int nSound);
-void GameEffects_SetPostGBCrowdLevel(u8 nCrowdLevel);
-void GameEffects_SetPostGBCommentary(u16 uSound);
-void Gaud_StartPlaylist2Comment(int nSound, int a);
+static void GameEffects_SetPostGBNegativeCommentary(int nSound);
+static void GameEffects_SetPostGBCrowdLevel(u8 nCrowdLevel);
+static void GameEffects_SetPostGBCommentary(u16 uSound);
+static void Gaud_StartPlaylist2Comment(int nSound, int a);
 
 // ---- running a script's actions ------------------------------------------------------------
 
-u8   SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent);
-u8   SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent);
-u8   SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u8 nEvent);
-void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent);
+static u8   SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent);
+static u8   SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent);
+static u8   SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u8 nEvent);
+static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent);
 
 // Runs a matched situation's actions for the player (up to four, to the first 0xFFF0): each fires
 // by its percent chance unless SitDev_SuppressAction holds it back, a sound action through
@@ -64,7 +57,7 @@ void SitDev_InvokeMultipleActions(SitDevSituation* pEntry, int nFile, int nPlaye
 // holds commentary back (GameEffects_SkipOtherCommentary) the drawn line is not played; at
 // situation event 8 it is kept for the end of a scripted GameBreaker that fails. Returns whether it
 // played.
-u8 SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent) {
+static u8 SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent) {
     u32 nLeft;
     int nCount;
     u32 nSound;
@@ -92,7 +85,7 @@ u8 SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent) {
 // one response plays it unless it is the last line played; a kind with more draws one at random,
 // skipping those already drawn (bit 15; when every one is, the marks are cleared) and stepping one
 // on past the last line played, and marks it drawn. Returns whether anything played.
-u8 SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent) {
+static u8 SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent) {
     s32 anCount[14];
     s32 aaIndex[14][50];
     SitDevResponse* pDo;
@@ -175,7 +168,7 @@ u8 SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent) {
 // (PlayNow_IsChallengeRunning; file 22 only for a ball not on lie 0). Situation events 20 and 31
 // while a GameBreaker is up, except script file 2. Commentary actions (kinds 1 and 2) during a
 // replay, in modes 6 to 8, when GM_Currently_SkillZoneMode says so, and in mode 11.
-u8 SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u8 nEvent) {
+static u8 SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u8 nEvent) {
     int nMode = GM_GetModeType();
     if (nFile == 22 || nFile == 21) {
         if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nRegionalRound) return 1;
@@ -201,7 +194,7 @@ u8 SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u8 nEven
 // commentary back; 4 a GameBreaker for a player whose controller is 8 or lower (fn_8002E8B4): in
 // flight for argument 0, else scripted with it; 12 and 13 set the player's shot emotion
 // (fn_8006AAB4) or its predicted emotion (fn_8006ACE0) and note that the scripts did.
-void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent) {
+static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent) {
     int bNot30;
     int nArg;
     switch (pDo->nKind) {
@@ -271,7 +264,7 @@ void SitDev_ClearGroupFlags(void) {
 // Keeps a commentary line for the end of a scripted GameBreaker the shot did not achieve
 // (gGameEffects.nPostGBNegLine; GameEffects_EndGameBreaker plays it), unless one is kept already;
 // not in mode 11.
-void GameEffects_SetPostGBNegativeCommentary(int nSound) {
+static void GameEffects_SetPostGBNegativeCommentary(int nSound) {
     if (GM_GetModeType() != GM_Lessons_mode && !gGameEffects.bPostGBNegLine) {
         gGameEffects.nPostGBNegLine = nSound;
         gGameEffects.bPostGBNegLine = 1;
@@ -280,7 +273,7 @@ void GameEffects_SetPostGBNegativeCommentary(int nSound) {
 
 // Keeps a crowd reaction (gGameEffects.nPostGBCrowdLevel) for the end of a scripted GameBreaker the
 // shot did not achieve (GameEffects_EndGameBreaker).
-void GameEffects_SetPostGBCrowdLevel(u8 nCrowdLevel) {
+static void GameEffects_SetPostGBCrowdLevel(u8 nCrowdLevel) {
     gGameEffects.bPostGBCrowdLevel = 1;
     gGameEffects.nPostGBCrowdLevel = nCrowdLevel;
 }
@@ -288,7 +281,7 @@ void GameEffects_SetPostGBCrowdLevel(u8 nCrowdLevel) {
 // Keeps a commentary line for the end of a GameBreaker that works (gGameEffects.nPostGBLine: a
 // predicted one, or a scripted one the shot achieved; GameEffects_EndGameBreaker plays it), unless
 // one is kept already; not in mode 11.
-void GameEffects_SetPostGBCommentary(u16 uSound) {
+static void GameEffects_SetPostGBCommentary(u16 uSound) {
     if (GM_GetModeType() != GM_Lessons_mode && !gGameEffects.bPostGBLine) {
         gGameEffects.nPostGBLine = uSound;
         gGameEffects.bPostGBLine = 1;
@@ -303,6 +296,6 @@ void Gaud_StartRegularComment(int nSound, int a) {
 
 // Plays commentary line nSound of playlist 2 (Gaud_StartComment; a is its play mode): response kind
 // 11.
-void Gaud_StartPlaylist2Comment(int nSound, int a) {
+static void Gaud_StartPlaylist2Comment(int nSound, int a) {
     Gaud_StartComment(2, nSound, a);
 }

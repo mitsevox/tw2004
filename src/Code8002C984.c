@@ -1,7 +1,5 @@
-// Code8002C984.c (our name): split off Golfer.c at 0x8002C984-0x8002D8A8. Compiled alone it
-// reproduces its own .sdata2 pool (0x80282E80-0x80282EE8) byte for byte; as one file with its
-// neighbours, the compiler merged their duplicated constants. Data: .data
-// 0x801874B0-0x80187650 (the club tables).
+// Code8002C984.c: planning a shot: which clubs suit a shot kind, how far each reaches, the CPU's shot
+// kind and club for a distance, the power and the aim.
 
 #include "golfer.h"
 #include "endian.h"
@@ -11,8 +9,7 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-// Declared in golfer.h; the values are the DOL's.
-u8 gClubKindTable[8][CLUB_MAX_e] = {        // 0x801874B0
+u8 gClubKindTable[8][CLUB_MAX_e] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
@@ -22,11 +19,11 @@ u8 gClubKindTable[8][CLUB_MAX_e] = {        // 0x801874B0
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
 };
-f32 gClubDistAtPower0[CLUB_MAX_e] = {       // 0x80187580
+f32 gClubDistAtPower0[CLUB_MAX_e] = {
     245.0f, 245.0f, 245.0f, 245.0f, 245.0f, 245.0f, 225.0f, 205.0f, 190.0f, 185.0f, 180.0f, 175.0f, 170.0f,
     165.0f, 160.0f, 150.0f, 140.0f, 130.0f, 120.0f, 100.0f, 95.0f,  90.0f,  85.0f,  80.0f,  75.0f,  10.0f,
 };
-f32 gClubPowerStep[CLUB_MAX_e] = {          // 0x801875E8
+f32 gClubPowerStep[CLUB_MAX_e] = {
     6.0f, 6.0f, 6.0f, 6.0f, 6.0f, 6.0f, 5.0f, 4.0f, 4.0f, 3.0f, 3.0f, 3.0f, 2.0f,
     2.0f, 2.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
 };
@@ -154,7 +151,7 @@ u8 AI_GreenTowardPin(int nPlayer, f32 fDist) {
     return bGreen;
 }
 
-// 0 in lies 6, 7 and 8 (TW06's three sand lies), else 1; no chip is planned from them.
+// 0 in lies 6, 7 and 8 (the three sand lies), else 1; no chip is planned from them.
 u8 Player_NotInSand(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
     if (p->ball.nLie == 6 || p->ball.nLie == 7 || p->ball.nLie == 8) return 0;

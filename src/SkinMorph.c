@@ -1,25 +1,22 @@
-// SkinMorph.c (EA's name, from its asserts; TW07's golf/animation/SkinMorph.c keeps
-// SkinMorph_SetTargetWeight, SkinMorph_Destroy and SkinMorph_UpdateAllTargets): the morph targets
-// of a skin, such as the golfer's body shape the character sliders set (CharSliders.c). A target
-// moves some vertices of some of the skin's meshes by offsets; the skin keeps a weight per target
-// (Skin.pMorph, SkinMorphState) and, per view, a bit per target whose weight changed. Each frame
-// SkinMorph_Update blends a view's changed targets into that view's copies of the morphed meshes
-// (hwsOverride_Gc.c's override table and memory block), in a work area of 16.16 fixed-point
-// vertices. SkinBurn.c blends them in for good (SkinMorph_CreateBlended).
+// SkinMorph.c: the morph targets of a skin, such as the golfer's body shape the character sliders
+// set (CharSliders.c). A target moves some vertices of some of the skin's meshes by offsets; the
+// skin keeps a weight per target (Skin.pMorph, SkinMorphState) and, per view, a bit per target
+// whose weight changed. Each frame SkinMorph_Update blends a view's changed targets into that
+// view's copies of the morphed meshes (hwsOverride_Gc.c's override table and memory block), in a
+// work area of 16.16 fixed-point vertices. SkinBurn.c blends them in for good
+// (SkinMorph_CreateBlended).
 
 #include "game_types.h"
 #include "platform.h"
 #include "engine.h"
 #include "charstate.h"
 
-s32  SkinMorph_GetBlendSize(Skin* pSkin);
-
 SkinMorphWork gSkinMorphWork;                        // the one morph work area
 SkinMorphWork* gpSkinMorphWork = &gSkinMorphWork;   // what SkinMorph_GetWork hands out
 
 // Unpacks nVerts vertices into the work area in 16.16 fixed point: positions (four s16 each: x, y,
 // z and the vertex's matrix bit, SkinMeshBit.nBit) and normals (four s8 each).
-void SkinMorph_UnpackVerts(SkinMorphWork* pWork, s16* pPos, s8* pNrm, u32 nVerts) {
+static void SkinMorph_UnpackVerts(SkinMorphWork* pWork, s16* pPos, s8* pNrm, u32 nVerts) {
     SkinMorphVert* pVert = pWork->aVerts;
     u32 i;
 
@@ -40,7 +37,7 @@ void SkinMorph_UnpackVerts(SkinMorphWork* pWork, s16* pPos, s8* pNrm, u32 nVerts
 
 // Packs the work area's nVerts vertices back out of 16.16 fixed point, in the layout
 // SkinMorph_UnpackVerts reads: positions as four s16 each, normals as four s8 each.
-void SkinMorph_PackVerts(SkinMorphWork* pWork, s16* pPos, s8* pNrm, u32 nVerts) {
+static void SkinMorph_PackVerts(SkinMorphWork* pWork, s16* pPos, s8* pNrm, u32 nVerts) {
     SkinMorphVert* pVert = pWork->aVerts;
     u32 i;
 
@@ -63,7 +60,7 @@ void SkinMorph_PackVerts(SkinMorphWork* pWork, s16* pPos, s8* pNrm, u32 nVerts) 
 // each), then nVerts normal offsets (four s8 each), then the numbers of the nVerts vertices they
 // move (s16 each). Each offset's x, y and z are added times fScale (the weight in 16.16 fixed
 // point: 65536 is 1.0); the fourth value (the matrix bit) is left alone.
-void SkinMorph_AddTarget(SkinMorphWork* pWork, void* pTarget, u32 nVerts, f32 fScale) {
+static void SkinMorph_AddTarget(SkinMorphWork* pWork, void* pTarget, u32 nVerts, f32 fScale) {
     s16* pPos = pTarget;
     uptr uNrmSize = nVerts * 4;
     s8* pNrm = (s8*)(pPos + nVerts * 4);
@@ -89,7 +86,7 @@ void SkinMorph_AddTarget(SkinMorphWork* pWork, void* pTarget, u32 nVerts, f32 fS
 
 // Swaps the work area's current target (pCurTarget, the one SkinMorph_AddCurrentTarget adds) and
 // next target (pNextTarget, the one SkinMorph_SetNextTarget sets).
-void SkinMorph_SwapTargets(SkinMorphWork* pWork) {
+static void SkinMorph_SwapTargets(SkinMorphWork* pWork) {
     void* p = pWork->pCurTarget;
 
     pWork->pCurTarget = pWork->pNextTarget;
@@ -98,7 +95,7 @@ void SkinMorph_SwapTargets(SkinMorphWork* pWork) {
 
 // Makes a target mesh's data (its pBits) the work area's next target; gives how many vertices it
 // moves (its n8).
-s32 SkinMorph_SetNextTarget(SkinMorphWork* pWork, SkinMesh* pMesh) {
+static s32 SkinMorph_SetNextTarget(SkinMorphWork* pWork, SkinMesh* pMesh) {
     s32 nVerts = pMesh->n8;
 
     pWork->pNextTarget = pMesh->pBits;
@@ -107,7 +104,7 @@ s32 SkinMorph_SetNextTarget(SkinMorphWork* pWork, SkinMesh* pMesh) {
 
 // Unpacks a morphed mesh into the work area (SkinMorph_UnpackVerts): its n8 vertices (SkinMeshBit,
 // 8 bytes each) and the normals stored after them.
-void SkinMorph_LoadMesh(SkinMorphWork* pWork, SkinMesh* pMesh) {
+static void SkinMorph_LoadMesh(SkinMorphWork* pWork, SkinMesh* pMesh) {
     s32 nVerts = pMesh->n8;
     SkinMeshBit* aVerts = pMesh->pBits;
 
@@ -117,7 +114,7 @@ void SkinMorph_LoadMesh(SkinMorphWork* pWork, SkinMesh* pMesh) {
 
 // Packs the work area's vertices (SkinMorph_PackVerts) into pDst: nVerts vertices of 8 bytes, then
 // their normals.
-void SkinMorph_StoreMesh(SkinMorphWork* pWork, u8* pDst) {
+static void SkinMorph_StoreMesh(SkinMorphWork* pWork, u8* pDst) {
     u32 nVerts = pWork->nVerts;
 
     SkinMorph_PackVerts(pWork, (s16*)pDst, (s8*)(pDst + (nVerts << 3)), nVerts);  // 8 bytes a vertex
@@ -126,13 +123,13 @@ void SkinMorph_StoreMesh(SkinMorphWork* pWork, u8* pDst) {
 // Adds the work area's current target (pCurTarget), which moves nVerts vertices, at weight fWeight:
 // SkinMorph_AddTarget's scale is fWeight in 16.16 fixed point, rounded to a whole number (fWeight *
 // 65536 + 0.5).
-void SkinMorph_AddCurrentTarget(SkinMorphWork* pWork, s32 nVerts, f32 fWeight) {
+static void SkinMorph_AddCurrentTarget(SkinMorphWork* pWork, s32 nVerts, f32 fWeight) {
     SkinMorph_AddTarget(pWork, pWork->pCurTarget, nVerts, (s32)(65536.0f * fWeight + 0.5f));
 }
 
 // The morph work area (there is one, gpSkinMorphWork), with its description and weights cleared:
 // the caller sets them, the override table and the memory block before blending.
-SkinMorphWork* SkinMorph_GetWork(void) {
+static SkinMorphWork* SkinMorph_GetWork(void) {
     SkinMorphWork* pWork = gpSkinMorphWork;
 
     pWork->pDesc = NULL;
@@ -141,27 +138,27 @@ SkinMorphWork* SkinMorph_GetWork(void) {
     return pWork;
 }
 
-void SkinMorph_SetWorkDesc(SkinMorphWork* pWork, SkinDesc* pDesc) {
+static void SkinMorph_SetWorkDesc(SkinMorphWork* pWork, SkinDesc* pDesc) {
     pWork->pDesc = pDesc;
 }
 
-void SkinMorph_SetWorkWeights(SkinMorphWork* pWork, f32* afWeights, s32 nMorphs) {
+static void SkinMorph_SetWorkWeights(SkinMorphWork* pWork, f32* afWeights, s32 nMorphs) {
     pWork->afWeights = afWeights;
     pWork->nMorphs = nMorphs;
 }
 
-void SkinMorph_SetWorkOverrideTable(SkinMorphWork* pWork, HwsOverrideTable* pTable) {
+static void SkinMorph_SetWorkOverrideTable(SkinMorphWork* pWork, HwsOverrideTable* pTable) {
     pWork->pTable = pTable;
 }
 
-void SkinMorph_SetWorkMemBlock(SkinMorphWork* pWork, HwsMemBlock* pBlock) {
+static void SkinMorph_SetWorkMemBlock(SkinMorphWork* pWork, HwsMemBlock* pBlock) {
     pWork->pBlock = pBlock;
 }
 
 // Picks the target meshes to add to morphed mesh nSet of entry pEntry (SkinDesc.p44): of each of
 // the entry's morph targets (weights from its n18 on, at most as many as the work area has) with a
 // weight other than 0, its mesh nSet, if it has one. Fills apTargets and afTargets; gives how many.
-s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinDesc44* pEntry, int nSet) {
+static s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinDesc44* pEntry, int nSet) {
     s32 i;
     s32 nPicked = 0;
     s32 nFirst;
@@ -205,10 +202,10 @@ s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinDesc44* pEntry, int nSet) {
 // (the work area's table and block; kept from before) filled with its own vertices plus every
 // picked target (SkinMorph_PickTargets) times its weight, or a plain copy of them when no target
 // has a weight.
-void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
+static void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
     SkinDesc* pDesc = pWork->pDesc;
     SkinIterArgs args;
-    u8 aBuf[0x20];      // the iterator's buffer; its size is not known
+    u8 aBuf[0x20];      // the iterator's buffer
     SkinIter* pIter;
     SkinDesc44* pEntry;
     SkinMesh* pMesh;
@@ -259,7 +256,7 @@ void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
 }
 
 // Does nothing: called with the work area when a blend is done (pWork is unused).
-void SkinMorph_EndWork(SkinMorphWork* pWork) {
+static void SkinMorph_EndWork(SkinMorphWork* pWork) {
 }
 
 // How many morph target weights a skin description uses: the highest n18 + n14 (its first target's
@@ -281,7 +278,7 @@ s32 SkinMorph_GetNumTargets(SkinDesc* pDesc) {
 
 // Whether entry nEntry (SkinDesc.p44) needs blending for view nView: it has morph targets, and one
 // that changed since that view last blended moves at least one vertex.
-u8 SkinMorph_EntryNeedsBlend(Skin* pSkin, int nView, int nEntry) {
+static u8 SkinMorph_EntryNeedsBlend(Skin* pSkin, int nView, int nEntry) {
     SkinDesc* pDesc;
     SkinDesc44* pEntry;
     SkinMorphState* pMorphState;

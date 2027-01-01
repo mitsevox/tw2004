@@ -1,8 +1,5 @@
-// Code8002DB80.c (our name): own unit, split off Golfer.c at 0x8002DB80: the caddie's putt tip,
-// the golfer table, the players, bags and options. Its .sdata2 starts on the 8-aligned address
-// after Golfer.c's padding at 0x80282EEC..0x80282EF0 and ends padded at 0x80282F1C..0x80282F20;
-// its .sbss (0x80281D48..0x80281D50) is used only by these functions. The cut is before
-// Caddie_Start: it and Caddie_Stop use only this unit's .sbss, as Caddie_Update does.
+// Code8002DB80.c: the caddie's putt tip, the lucky shot, the golfer table, the players, bags and
+// options.
 
 #include "golfer.h"
 #include "endian.h"
@@ -11,7 +8,6 @@
 #include "engine.h"
 #include "game/save.h"
 #include "frontend/fe.h"
-
 
 // ---- the caddie ---------------------------------------------------------------------------------
 // The putt tip is the CPU's shot rehearsal run on a copy of the human in player slot 4: the copy
@@ -22,37 +18,28 @@
 #define CADDIE_TOLERANCE  (0.05f * 0.05f)   // 0.05 squared
 #define CADDIE_MAX_FRAMES 599
 
-// Defined here, last address first (CodeWarrior lays out .sbss in reverse); gNumPlayersSetUp
-// (0x80281D48) is declared in golfer.h.
-s32 gCaddieFrames;           // 0x80281D4C
-u8  gCaddieActive;           // 0x80281D4A
-u8  gCaddieDone;             // 0x80281D49
+s32 gCaddieFrames;
+u8  gCaddieActive;
+u8  gCaddieDone;
 u8  gNumPlayersSetUp;
 
-// Defined here, last address first (CodeWarrior lays out .bss in reverse); all three are declared
-// in golfer.h. They sit between Code8002BBB0.c's .bss and Code8002EE1C.c's gSession; this file
-// alone uses gCurGolferRecord and gGolferTable of the files around it.
-GolferRecord gGolferTable[34];      // 0x801CB300
-GolferRecord gCurGolferRecord;      // 0x801CB1C0
-Player       gPlayers[5];           // 0x801C66E8
+GolferRecord gGolferTable[34];
+GolferRecord gCurGolferRecord;
+Player       gPlayers[5];
 
-void Luck_ResetOdds(int nPlayer);
-void Golfer_OnStatsLoaded(TStreamData* pObject);
-void Golfer_TableByteSwap(void);
-int  Golfer_TierBonus(int nTier);
-void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide);
+static void Golfer_OnStatsLoaded(TStreamData* pObject);
+static void Golfer_TableByteSwap(void);
+static int  Golfer_TierBonus(int nTier);
 
 // ---- the golfer table's arrival ---------------------------------------------------------------
 
-void Golfer_TableSetup(void);
+static void Golfer_TableSetup(void);
 
 // ---- setting up the players ---------------------------------------------------------------------
 
 #define BAG_ALL      0x03FFFFFF     // every club
-#define BAG_DEFAULT  0x01FFFC7F     // a bag with no clubs 7, 8, 9 (TW06's 5-wood, 7-wood, 1-iron)
+#define BAG_DEFAULT  0x01FFFC7F     // a bag with no clubs 7, 8, 9 (5-wood, 7-wood, 1-iron)
                                     // or 25 (the putter)
-
-
 
 void Caddie_Start(int nPlayer) {
     if ((!gPlayers[nPlayer].bPerfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
@@ -182,7 +169,7 @@ void Golfer_UnregisterStatsHandler(void) {
 }
 
 // The 'stat' handler: copy the file over the table, fix its endianness, set it up.
-void Golfer_OnStatsLoaded(TStreamData* pObject) {
+static void Golfer_OnStatsLoaded(TStreamData* pObject) {
     Mem_cpy(gGolferTable, pObject->pData, pObject->uSize);
     Golfer_TableByteSwap();
     Circular_MemFreeFunc(pObject);
@@ -191,7 +178,7 @@ void Golfer_OnStatsLoaded(TStreamData* pObject) {
 
 // The table after the 'stat' file arrives: the created golfer being edited goes into slot 30
 // when it has one, and the debug "105%" flag (session bit 0x4000) maxes everyone out.
-void Golfer_TableSetup(void) {
+static void Golfer_TableSetup(void) {
     int i, k;
     gNumPlayersSetUp = 0;
     if ((s8)gCurGolferRecord.bAvailable != 0) {
@@ -473,7 +460,7 @@ int Bag_CountClubs(int nPlayer) {
 }
 
 // An attribute's tier -> bonus points: tiers 1..4 give 1..4, anything else 0.
-int Golfer_TierBonus(int nTier) {
+static int Golfer_TierBonus(int nTier) {
     int nBonus = 0;
     switch (nTier) {
     case 1: nBonus = 1; break;
@@ -495,22 +482,17 @@ int Golfer_FindById(int nId) {
 
 // The 0xA8 bytes at +0x98 of every record are 21 eight-byte values stored little-endian:
 // swap them in place.
-void Golfer_TableByteSwap(void) {
+static void Golfer_TableByteSwap(void) {
     u8* pSrc;
     int i;
     for (i = 0; i < NUM_GOLFERS; i++) {
         pSrc = (u8*)&gGolferTable[i] + 0x98;
-        // port: 'stat' is little-endian on disc; a little-endian port does not swap here. Only
-        //       0x98..0x140 of each record is swapped, in 8-byte units (the u32 at 0x90 is not);
-        //       the records are then read in place as GolferRecord.
         BYTESWAP_SWAPDATA(&pSrc, (u8*)&gGolferTable[i] + 0x98, 0xA8, 8);
     }
 }
 
 // The 'rcrd' handler: the courses' records into the session.
-void Session_OnRecordsLoaded(TStreamData* pObject) {
-    // port: the records are big-endian on disc and copied straight over the course-record structs;
-    //       a little-endian port converts them field by field here.
+static void Session_OnRecordsLoaded(TStreamData* pObject) {
     Mem_cpy(gSession.aCourseRecord, pObject->pData, pObject->uSize);
     Circular_MemFreeFunc(pObject);
 }

@@ -1,8 +1,7 @@
-// FE_Calendar.c (EA's name: TW07 PS3's FE_Calendar.c has every function here in the same order):
-// the front end's calendar, the month grid a career is played from. The calendar screen
+// FE_Calendar.c: the front end's calendar, the month grid a career is played from. The calendar screen
 // (CalendarScreen.c) asks the driver CalendarState.nDriver for everything it shows, through the
 // per-driver tables gCalendarAtEarliest..gCalendarIsSimulationNecessary: 0 the online tournaments
-// (Online_: stubs in this build), 1 the PGA TOUR season (PGATour_, game mode 23,
+// (Online_: stubs), 1 the PGA TOUR season (PGATour_, game mode 23,
 // GameModeDriverPGATour.c) and 2 the real-time events (RealTime_, game mode 24,
 // GameModeDriverRTE.c). Each driver says whether the month can move (AtEarliest / AtLatest), fills
 // a day cell (FillCell), the header lines and the line under the selected day, picks and fills the
@@ -20,76 +19,76 @@
 #include "game/modes/pgatoursim.h"
 #include "frontend/fe.h"
 
-void GetRankText(int nRank, char* sz);
-void Calendar_GetEventNameLine(u16 nDate, char* sz);
-u8   IsAMonthAhead(u32 nMonth, u32 nOther);
-u8   IsAMonthBehind(u32 nMonth, u32 nOther);
+static void GetRankText(int nRank, char* sz);
+static void Calendar_GetEventNameLine(u16 nDate, char* sz);
+static u8   IsAMonthAhead(u32 nMonth, u32 nOther);
+static u8   IsAMonthBehind(u32 nMonth, u32 nOther);
 
-// ---- the online tournaments: stubs in this build ----------------------------------------------
+// ---- the online tournaments: stubs ----------------------------------------------
 
 // The online calendar driver's entry in the event-on-a-date table: always NULL, no day has an event
-// (the online driver is a stub in this build). The PGA TOUR and real-time drivers' entries return
+// (the online driver is a stub). The PGA TOUR and real-time drivers' entries return
 // the tournament or event on the date.
-void* Online_GetEventInfoByDate(u16 nDate) {
+static void* Online_GetEventInfoByDate(u16 nDate) {
     return NULL;
 }
 
 // Sets the online calendar driver up when the calendar screen switches to it: empty (the online
-// driver is a stub in this build).
-void Online_Init(void) {
+// driver is a stub).
+static void Online_Init(void) {
 }
 
 // Whether the online calendar is at its earliest month (then it cannot go back one): never, 0
 // (stub).
-u8 Online_AtEarliest(void) {
+static u8 Online_AtEarliest(void) {
     return 0;
 }
 
 // Whether the online calendar is at its latest month (then it cannot go on one): never, 0 (stub).
-u8 Online_AtLatest(void) {
+static u8 Online_AtLatest(void) {
     return 0;
 }
 
 // The online calendar's day cell: leaves the text, color and state as they are and returns -1, no
 // icon (stub).
-s32 Online_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
+static s32 Online_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
     return -1;
 }
 
 // The online calendar's header lines: leaves the text as it is (stub).
-void Online_GetLine(int nLine, char* sz) {
+static void Online_GetLine(int nLine, char* sz) {
 }
 
 // The online calendar's line under "Selected Day:": leaves the text as it is (stub).
-void Online_GetBottomLine(u16 nDate, int nLine, char* sz) {
+static void Online_GetBottomLine(u16 nDate, int nLine, char* sz) {
 }
 
 // The online calendar's day-details popup for a date: -1, none (stub).
-s32 Online_GetPopupType(u16 nDate) {
+static s32 Online_GetPopupType(u16 nDate) {
     return CALENDAR_POPUP_NONE;
 }
 
 // A row of the online calendar's day-details popup: leaves the title and text as they are (stub).
-void Online_GetPopupRow(int nRow, char* szTitle, char* szText) {
+static void Online_GetPopupRow(int nRow, char* szTitle, char* szText) {
 }
 
 // The online calendar's current day: today's date from the clock (CalDate_GetToday).
-u16 Online_GetCurrentDay(void) {
+static u16 Online_GetCurrentDay(void) {
     return CalDate_GetToday();
 }
 
 // The name of the online event on a date: always "" (stub).
-char* Online_GetEventName(u16 nDate) {
+static char* Online_GetEventName(u16 nDate) {
     return "";
 }
 
 // The online calendar's play button: empty (stub).
-void Online_Play(void) {
+static void Online_Play(void) {
 }
 
 // Whether events must be simulated before the online calendar's selected day can be played: never,
 // 0 (stub).
-u8 Online_IsSimulationNecessary(void) {
+static u8 Online_IsSimulationNecessary(void) {
     return 0;
 }
 
@@ -97,13 +96,13 @@ u8 Online_IsSimulationNecessary(void) {
 
 // Sets the PGA TOUR calendar driver up when the calendar screen switches to it: empty in this
 // build.
-void PGATour_Init(void) {
+static void PGATour_Init(void) {
 }
 
 // Whether the PGA TOUR calendar shows January of the year of the career's current day
 // (CalendarState.nToday): the season's first month, the calendar cannot go back from it. 1 there,
 // else 0.
-u8 PGATour_AtEarliest(void) {
+static u8 PGATour_AtEarliest(void) {
     s32 nMonth;
     s32 nDay;
     s32 nYear;
@@ -119,7 +118,7 @@ u8 PGATour_AtEarliest(void) {
 
 // Whether the PGA TOUR calendar shows December of the year of the career's current day: the
 // season's last month, the calendar cannot go on from it. 1 there, else 0.
-u8 PGATour_AtLatest(void) {
+static u8 PGATour_AtLatest(void) {
     s32 nMonth;
     s32 nDay;
     s32 nYear;
@@ -133,31 +132,30 @@ u8 PGATour_AtLatest(void) {
     return b;
 }
 
-void  PGATour_GetLine(int nLine, char* sz);
-void  PGATour_GetBottomLine(u16 nDate, int nLine, char* sz);
-s32   PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState);
-s32   PGATour_GetPopupType(u16 nDate);
-void  PGATour_GetPopupRow(int nRow, char* szTitle, char* szText);
-u16   PGATour_GetCurrentDay(void);
-char* PGATour_GetEventName(u16 nDate);
-void  PGATour_Play(void);
-u8    PGATour_IsSimulationNecessary(void);
-void  RealTime_Init(void);
-u8    RealTime_AtEarliest(void);
-u8    RealTime_AtLatest(void);
-s32   RealTime_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState);
-void  RealTime_GetLine(int nLine, char* sz);
-void  RealTime_GetBottomLine(u16 nDate, int nLine, char* sz);
-s32   RealTime_GetPopupType(u16 nDate);
-void  RealTime_GetPopupRow(int nRow, char* szTitle, char* szText);
-u16   RealTime_GetCurrentDay(void);
-char* RealTime_GetEventName(u16 nDate);
-void  RealTime_Play(void);
-u8    RealTime_IsSimulationNecessary(void);
+static void  PGATour_GetLine(int nLine, char* sz);
+static void  PGATour_GetBottomLine(u16 nDate, int nLine, char* sz);
+static s32   PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState);
+static s32   PGATour_GetPopupType(u16 nDate);
+static void  PGATour_GetPopupRow(int nRow, char* szTitle, char* szText);
+static u16   PGATour_GetCurrentDay(void);
+static char* PGATour_GetEventName(u16 nDate);
+static void  PGATour_Play(void);
+static u8    PGATour_IsSimulationNecessary(void);
+static void  RealTime_Init(void);
+static u8    RealTime_AtEarliest(void);
+static u8    RealTime_AtLatest(void);
+static s32   RealTime_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState);
+static void  RealTime_GetLine(int nLine, char* sz);
+static void  RealTime_GetBottomLine(u16 nDate, int nLine, char* sz);
+static s32   RealTime_GetPopupType(u16 nDate);
+static void  RealTime_GetPopupRow(int nRow, char* szTitle, char* szText);
+static u16   RealTime_GetCurrentDay(void);
+static char* RealTime_GetEventName(u16 nDate);
+static void  RealTime_Play(void);
+static u8    RealTime_IsSimulationNecessary(void);
 
 // The calendar screen's per-driver tables, indexed by CalendarState.nDriver: 0 online, 1 the PGA
-// TOUR season, 2 the real-time events. (Defined here, before the strings below, to keep EA's data
-// order.)
+// TOUR season, 2 the real-time events.
 u8 (*gCalendarAtEarliest[3])(void) = { Online_AtEarliest, PGATour_AtEarliest, RealTime_AtEarliest };
 u8 (*gCalendarAtLatest[3])(void) = { Online_AtLatest, PGATour_AtLatest, RealTime_AtLatest };
 s32 (*gCalendarFillCell[3])(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) = {
@@ -182,7 +180,7 @@ void (*gCalendarInit[3])(void) = { Online_Init, PGATour_Init, RealTime_Init };
 char* (*gCalendarGetEventName[3])(u16 nDate) = {
     Online_GetEventName, PGATour_GetEventName, RealTime_GetEventName
 };
-// port: the PGA TOUR and real-time drivers return their own event types through this void* entry
+// the PGA TOUR and real-time drivers return their own event types through this void* entry
 void* (*gCalendarGetEventInfoByDate[3])(u16 nDate) = {
     Online_GetEventInfoByDate,
     (void* (*)(u16))GM_PgaTourMode_GetEventInfoByDate,
@@ -194,13 +192,13 @@ u8 (*gCalendarIsSimulationNecessary[3])(void) = {
 };
 
 // The calendar: its driver, the current and selected days, the month shown and its layout on the
-// 35-cell grid, the day-details popup shown (EA's CalendarState, TW07).
+// 35-cell grid, the day-details popup shown.
 CareerCalendar CalendarState;
 
 // The PGA TOUR calendar's header lines: line 1 today's tournament and round
 // (Calendar_GetEventNameLine), or "Season Complete" once the season has no tournament left; line 2
 // empty. Other lines leave the text as it is.
-void PGATour_GetLine(int nLine, char* sz) {
+static void PGATour_GetLine(int nLine, char* sz) {
     switch (nLine) {
     case 1:
         if (CalendarState.bSeasonOver) {
@@ -217,7 +215,7 @@ void PGATour_GetLine(int nLine, char* sz) {
 
 // The PGA TOUR calendar's line under "Selected Day:" for a date: "Event: <name>, Round <n>" (the
 // round the tournament plays that day), or "No Event Scheduled". The line number is not used.
-void PGATour_GetBottomLine(u16 nDate, int nLine, char* sz) {
+static void PGATour_GetBottomLine(u16 nDate, int nLine, char* sz) {
     char* szName = gCalendarGetEventName[CalendarState.nDriver](nDate);
     s32 nId;
     s32 nRound;
@@ -231,8 +229,7 @@ void PGATour_GetBottomLine(u16 nDate, int nLine, char* sz) {
 }
 
 // A finishing place as text: "1st", "2nd", "3rd", "4th"..., by its last digit; 0 gives "".
-// EA bug: 11, 12 and 13 come out as "11st", "12nd" and "13rd".
-void GetRankText(int nRank, char* sz) {
+static void GetRankText(int nRank, char* sz) {
     if (nRank == 0) {
         sz[0] = 0;
         return;
@@ -262,7 +259,7 @@ void GetRankText(int nRank, char* sz) {
 // tournament the profile won, 2 other past days (today too once the season is over), 3 days to
 // come. Returns the tournament's calendar icon (GameModeDriverPGATour_GetTextureID, its n10) on its
 // last day, else -1. A day without a tournament gets empty text, *pCellState 0 and -1.
-s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
+static s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
     s32 nId;
     s32 nRound;
     s32 nSelRound;
@@ -321,7 +318,7 @@ s32 PGATour_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
 // tournament's: 1 results (an earlier tournament, or any while player 1 has no current tournament,
 // GameModeDriverPGATour_GetUsersCurrentEventID(0) == -1), 3 the current one before it starts (today
 // is its first round), 0 the current one in progress, 2 upcoming (a later one).
-s32 PGATour_GetPopupType(u16 nDate) {
+static s32 PGATour_GetPopupType(u16 nDate) {
     s32 nId;
     s32 nTodayId;
     s32 nTodayRound;
@@ -355,7 +352,7 @@ s32 PGATour_GetPopupType(u16 nDate) {
 // <end>"); the other rows come from the popup CalendarState.nPopupType names (0 in progress
 // PGATourPopup_GetRow_EventInProgress, 1 results PGATourPopup_GetRow_EventResults, 2 upcoming
 // PGATourPopup_GetRow_EventUpcoming, 3 before it starts PGATourPopup_GetRow_EventNextEvent).
-void PGATour_GetPopupRow(int nRow, char* szTitle, char* szText) {
+static void PGATour_GetPopupRow(int nRow, char* szTitle, char* szText) {
     s32 nId;
     s32 nRound;
     char szStart[12];
@@ -399,7 +396,7 @@ void PGATour_GetPopupRow(int nRow, char* szTitle, char* szText) {
 // The PGA TOUR career's current day: the first day of player 1's current tournament plus the round
 // they are on. 0xFFFF once the season has no tournament left (GameModeDriverPGATour_GetStartDate of
 // none), which ResetCalendarState checks for.
-u16 PGATour_GetCurrentDay(void) {
+static u16 PGATour_GetCurrentDay(void) {
     s32 nRound;
     u16 nDate;
 
@@ -409,7 +406,7 @@ u16 PGATour_GetCurrentDay(void) {
 }
 
 // The name of the PGA TOUR tournament on a date, or "" when none is played that day.
-char* PGATour_GetEventName(u16 nDate) {
+static char* PGATour_GetEventName(u16 nDate) {
     s32 nId;
     s32 nRound;
 
@@ -422,7 +419,7 @@ char* PGATour_GetEventName(u16 nDate) {
 // The PGA TOUR calendar's play button: player 0 plays the first created golfer (30), the game mode
 // becomes 23 (the PGA TOUR season), and the season skips ahead to the selected day's tournament
 // (GameModeDriverPGATour_SkipToEvent: the tournaments before it are played out).
-void PGATour_Play(void) {
+static void PGATour_Play(void) {
     s32 nId;
     s32 nRound;
 
@@ -435,7 +432,7 @@ void PGATour_Play(void) {
 // Whether tournaments must be simulated before the PGA TOUR calendar's selected day can be played:
 // 1 when the selected day's tournament is not player 1's current one (PGATour_Play then plays out
 // the ones before it).
-u8 PGATour_IsSimulationNecessary(void) {
+static u8 PGATour_IsSimulationNecessary(void) {
     s32 nId;
     s32 nSel;
     s32 nRound;
@@ -447,14 +444,13 @@ u8 PGATour_IsSimulationNecessary(void) {
 
 // ---- the real-time events ---------------------------------------------------------------------
 
-// Sets the real-time events calendar driver up when the calendar screen switches to it: empty in
-// this build.
-void RealTime_Init(void) {
+// Sets the real-time events calendar driver up when the calendar screen switches to it: empty.
+static void RealTime_Init(void) {
 }
 
 // Whether the real-time events calendar shows January of the year of the current day
 // (CalendarState.nToday): its first month, the calendar cannot go back from it. 1 there, else 0.
-u8 RealTime_AtEarliest(void) {
+static u8 RealTime_AtEarliest(void) {
     s32 nMonth;
     s32 nDay;
     s32 nYear;
@@ -470,7 +466,7 @@ u8 RealTime_AtEarliest(void) {
 
 // Whether the real-time events calendar shows January of the year after the current day's: its last
 // month, the calendar cannot go on from it. 1 there, else 0.
-u8 RealTime_AtLatest(void) {
+static u8 RealTime_AtLatest(void) {
     s32 nMonth;
     s32 nDay;
     s32 nYear;
@@ -487,7 +483,7 @@ u8 RealTime_AtLatest(void) {
 // The real-time events calendar's day cell: never any text (color and state are left as they are);
 // returns the event's calendar icon (GameModeDriverRTE_UI_GetEventIconIndexOnCal, its nIcon), or -1
 // on a day without an event. The event's GameModeDriverRTE_GetCalData is fetched and not used.
-s32 RealTime_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
+static s32 RealTime_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
     s32 nId;
     s32 nRound;
 
@@ -503,7 +499,7 @@ s32 RealTime_FillCell(char* sz, u16 nDate, s32* pCellColor, s32* pCellState) {
 // The real-time events calendar's header lines: line 1 "Today: " and the clock's date and time
 // (RTClock_GetDateTimeString), line 2 today's event (Calendar_GetEventNameLine). Other lines leave
 // the text as it is.
-void RealTime_GetLine(int nLine, char* sz) {
+static void RealTime_GetLine(int nLine, char* sz) {
     char szDate[32];
 
     switch (nLine) {
@@ -519,15 +515,15 @@ void RealTime_GetLine(int nLine, char* sz) {
 
 // The real-time events calendar's line under "Selected Day:": the date's event
 // (Calendar_GetEventNameLine). The line number is not used.
-void RealTime_GetBottomLine(u16 nDate, int nLine, char* sz) {
+static void RealTime_GetBottomLine(u16 nDate, int nLine, char* sz) {
     Calendar_GetEventNameLine(nDate, sz);
 }
 
 // Which day-details popup the real-time events calendar shows for a date (the calendar screen keeps
 // it in CalendarState.nPopupType for RealTime_GetPopupRow): 5 results for a past day; 4 today's
-// event, or 5 once it is completed (GM_RealtimeMode_TodaysEventCompleted, always 0 in this build);
+// event, or 5 once it is completed (GM_RealtimeMode_TodaysEventCompleted, always 0);
 // 6 upcoming for a day to come.
-s32 RealTime_GetPopupType(u16 nDate) {
+static s32 RealTime_GetPopupType(u16 nDate) {
     if (nDate < CalendarState.nToday) {
         return CALENDAR_POPUP_RTE_RESULTS;
     }
@@ -541,7 +537,7 @@ s32 RealTime_GetPopupType(u16 nDate) {
 // screen's): row 1 "Date:" and the selected day, row 2 blank; the other rows come from the popup
 // CalendarState.nPopupType names (4 today's event RealtimePopup_GetRow_TodaysEvent, 5 results
 // RealtimePopup_GetRow_EventResults, 6 upcoming RealtimePopup_GetRow_EventUpcoming).
-void RealTime_GetPopupRow(int nRow, char* szTitle, char* szText) {
+static void RealTime_GetPopupRow(int nRow, char* szTitle, char* szText) {
     char szDate[12];
 
     switch (nRow) {
@@ -571,12 +567,12 @@ void RealTime_GetPopupRow(int nRow, char* szTitle, char* szText) {
 }
 
 // The real-time events calendar's current day: today's date from the clock (CalDate_GetToday).
-u16 RealTime_GetCurrentDay(void) {
+static u16 RealTime_GetCurrentDay(void) {
     return CalDate_GetToday();
 }
 
 // The name of the real-time event on a date, or "" when there is none that day.
-char* RealTime_GetEventName(u16 nDate) {
+static char* RealTime_GetEventName(u16 nDate) {
     s32 nId;
     s32 nRound;
 
@@ -589,7 +585,7 @@ char* RealTime_GetEventName(u16 nDate) {
 // The real-time events calendar's play button: player 0 plays the first created golfer (30), the
 // game mode becomes 24 (the real-time events), and today's event by the clock becomes the current
 // one (GM_RealtimeMode_SelectEventToday).
-void RealTime_Play(void) {
+static void RealTime_Play(void) {
     Session_SetGolfer(30, 0);
     GM_SetModeType(GM_Realtime_mode);
     GM_RealtimeMode_SelectEventToday();
@@ -597,7 +593,7 @@ void RealTime_Play(void) {
 
 // Whether events must be simulated before the real-time events calendar's selected day can be
 // played: never, 0.
-u8 RealTime_IsSimulationNecessary(void) {
+static u8 RealTime_IsSimulationNecessary(void) {
     return 0;
 }
 
@@ -633,7 +629,7 @@ void ResetCalendarState(void) {
 
 // A day's event as text: "No Event Scheduled", on the PGA TOUR "Active Event: <name>, Round <n>"
 // (the round of the event on nToday, not nDate), else "Event: <name>".
-void Calendar_GetEventNameLine(u16 nDate, char* sz) {
+static void Calendar_GetEventNameLine(u16 nDate, char* sz) {
     char* szName = gCalendarGetEventName[CalendarState.nDriver](nDate);
     s32 nId;
     s32 nRound;
@@ -694,7 +690,7 @@ u16 GetDateFromCellIndex(u32 nCell) {
 }
 
 // nOther is the month after nMonth (December to January included).
-u8 IsAMonthAhead(u32 nMonth, u32 nOther) {
+static u8 IsAMonthAhead(u32 nMonth, u32 nOther) {
     int b = 0;
     if (nMonth + 1 == nOther || (nMonth == 12 && nOther == 1)) {
         b = 1;
@@ -703,7 +699,7 @@ u8 IsAMonthAhead(u32 nMonth, u32 nOther) {
 }
 
 // nOther is the month before nMonth (January to December included).
-u8 IsAMonthBehind(u32 nMonth, u32 nOther) {
+static u8 IsAMonthBehind(u32 nMonth, u32 nOther) {
     int b = 0;
     if (nMonth - 1 == nOther || (nMonth == 1 && nOther == 12)) {
         b = 1;

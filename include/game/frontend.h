@@ -1,6 +1,6 @@
-// frontend.h (our name): the front end (the HUD and menu screens) as the game code sees it.
-// GameMessages.c sends its messages to the front end's handler; startUp.c uses it too. Also the
-// menu UI's transform stack (uiTransform.c).
+// frontend.h: the front end (the HUD and menu screens) as the game code sees it. GameMessages.c
+// sends its messages to the front end's handler; startUp.c uses it too. Also the menu UI's
+// transform stack (uiTransform.c).
 
 #ifndef GAME_FRONTEND_H
 #define GAME_FRONTEND_H
@@ -18,11 +18,11 @@ typedef struct UIFileEntry {
     u32  u0;                    // 0x0
     void* p4;                   // 0x4
     u8*  p8;                    // 0x8
-    char szC[4];                // 0xC  its name (UI_GetTextureBankIndex reads it); the length is not known
+    char szC[4];                // 0xC  its name (UI_GetTextureBankIndex reads it)
 } UIFileEntry;
 
-// A picture entry's record in the picture list (UIFileEntry.p4; our name): uSize bytes of a picture
-// file at aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
+// A picture entry's record in the picture list (UIFileEntry.p4): uSize bytes of a picture file at
+// aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
 typedef struct UIPictureData {
     u8   unk0[0x1C];
     u32  uSize;                 // 0x1C
@@ -122,6 +122,10 @@ u32* UI_GetFonts(char* szUnused);           // the 'FONS' data
 // files stream.
 void UI_RegisterStreamClients(void);
 void UI_UnregisterStreamClients(void);
+void  UI_ResetLoadedFiles(void);
+void  UI_ParkFileInAram(void);
+void* UI_GetFileBuffer(void);
+void  UI_RestoreFileFromAram(void);
 
 // One font in the 'FONS' object (uiLoadFile.c UI_StreamLoadFonts): the font's data starts at 0x20; once
 // it is loaded into a font slot, its first word holds the slot.
@@ -157,8 +161,8 @@ void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE
 // Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISUtils.c; its
 // prototype is in frontend/uistudio.h). The values are passed as an s32 array.
 
-// A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour
-// colorA to colorB. Only what the code reads so far.
+// A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour colorA
+// to colorB.
 typedef struct UIArc {
     s16  n0;                    // 0x00  } passed to uiProcessPolygon.c's UI_LoadEntryPicture and
     s16  n2;                    // 0x02  } UI_ReleaseEntryPicture (-1: none)
@@ -177,7 +181,7 @@ typedef struct UIArc {
 } UIArc;
 
 // A menu UI text element (uiText.c): a string drawn in a font, in a colour of its own or of the
-// front end's colour table, optionally with a shadow. Only what the code reads so far.
+// front end's colour table, optionally with a shadow.
 typedef struct UIText {
     s32  nText;                 // 0x00  messages 3 and 4: its string (a MsgString), as an offset
                                 //       from the element
@@ -202,6 +206,7 @@ typedef struct UIText {
 void FE_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // the menus (FE_MessageTable.c)
 void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // a round (GameUICommands.c)
 void Startup_RunGameMessage(int nCmd, MsgArg* pArgs, MsgArg* pResult);    // start-up (Code800B1D3C.c)
+void Startup_InitGameMessages(void);
 
 extern MsgHandler gStartupMessageHandlers[30];     // start-up's handlers (Startup_InitGameMessages fills
                                                    // 0..22)
@@ -220,6 +225,7 @@ void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCDeleteSave(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult);
+s32  MC_CallActionFnMemoryRequired(void* pArg);
 
 extern u8 gbPausedWithoutScoreCard;         // set by the pause handler (GameUICommands.c GM_vPauseGame)
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed
@@ -270,9 +276,13 @@ typedef struct UITransformDesc {
 UITransform* UITransform_GetCurrent(void);         // the current level (uiTransform.c)
 void UITransform_HandleOp(int nOp, UITransformDesc* p);  // uiTransform.c: the studio's transform callback
 void UITransform_Init(void);                         // uiTransform.c: allocate the stack
+f32* UITransform_GetViewParams(void);
+void UITransform_Shutdown(void);
 
 // The studio's message handlers the front end registers (uiProcessInterface.c UI_OpenInterface).
 void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
+void UIText_SetFontDrawAtOnce(void);
+void UIText_SetFontDrawQueued(void);
 void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 n, MsgArg* pArgs);                     // uiArc.c
 
 // uiProcessInterface.c: start the front end with the UI set szSet ("frontend", "ingame" or
@@ -284,9 +294,17 @@ void UI_DrawInterface(s32 nTicks);
 
 // uiProcessInterface.c: for a UI name starting "tu", 1 in a lesson and -1 otherwise; else 0.
 int UI_GetTextureBankIndex(const char* szName);
+u8   UI_IsClosed(void);
+void UI_SetControllerEnabled(s32 n, s32 b);
+void UI_vInitModule(void);
+void UI_SendPendingMessages(void);
+void UI_vCloseModule(void);
+void UI_ExitFade(void);
+void UI_RefreshFileEntries(void);
 
 // Code80090940.c: the picture entries' pictures (the polygon element, uiProcessPolygon.c).
 UIFileEntry* UI_DecodeEntryPicture(int nEntry);   // make entry nEntry's picture
 void UI_MarkEntryPictureForFree(int nEntry);           // mark entry nEntry (flag 0x10) to be freed
+void UI_FreeMarkedEntryPictures(void);
 
 #endif

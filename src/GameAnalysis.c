@@ -1,14 +1,12 @@
-// GameAnalysis.c (TW06's name, GameAnalysis_*; TW07 keeps them in AnalysisUtilities.c): a
-// player's statistics over the round's holes played so far (putts, pars, birdies and the like,
-// fairways hit, greens in regulation, the longest drive and putt) and the pick of the statistic
-// tip the HUD shows.
+// GameAnalysis.c: a player's statistics over the round's holes played so far (putts, pars, birdies and
+// the like, fairways hit, greens in regulation, the longest drive and putt) and the pick of the
+// statistic tip the HUD shows.
 
 #include "golfer.h"
 #include "game.h"
 
-u8  GameAnalysis_IsTipForMode(int nMode, int nTip);
-u8  GameAnalysis_AnyoneHasTipStat(u32 nTip);
-f32 GameAnalysis_GetTipStat(int nPlayer, u32 nStat);
+static u8  GameAnalysis_IsTipForMode(int nMode, int nTip);
+static u8  GameAnalysis_AnyoneHasTipStat(u32 nTip);
 
 // Picks the statistic tip the HUD shows next (a UI command queues it with GUI_QueueTip); 14 means
 // none. None during a GameMode5 challenge or outside modes 0, 1, 2, 4 and 23; mode 23 shows tip 12
@@ -55,7 +53,7 @@ int GameAnalysis_PickTip(void) {
 // Whether a statistic tip (GameAnalysis_GetTipStat) fits the game mode: never tip 11 (double bogeys
 // or worse); mode 0 all but tip 12; modes 1, 2 and 4 only tips 0 (longest drive), 1 (fairways), 5
 // (longest putt) and 13; mode 23 all; other modes none.
-u8 GameAnalysis_IsTipForMode(int nMode, int nTip) {
+static u8 GameAnalysis_IsTipForMode(int nMode, int nTip) {
     if (nTip == 11) {
         return 0;
     }
@@ -79,7 +77,7 @@ u8 GameAnalysis_IsTipForMode(int nMode, int nTip) {
 
 // Whether any player in the round has a nonzero statistic for the tip (GameAnalysis_GetTipStat).
 // Tip 12 needs none and is always allowed; tip 13 has no statistic, so it never is.
-u8 GameAnalysis_AnyoneHasTipStat(u32 nTip) {
+static u8 GameAnalysis_AnyoneHasTipStat(u32 nTip) {
     int i;
     if ((int)nTip == 12) {
         return 1;
@@ -94,7 +92,7 @@ u8 GameAnalysis_AnyoneHasTipStat(u32 nTip) {
 
 // The player's putts on the round's holes before the current one; a hole whose putt count is 10 or
 // more is skipped.
-int GameAnalysis_CountTotalPuttsSoFarThisRound(int nPlayer) {
+static int GameAnalysis_CountTotalPuttsSoFarThisRound(int nPlayer) {
     int n = 0;
     int h;
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
@@ -107,7 +105,7 @@ int GameAnalysis_CountTotalPuttsSoFarThisRound(int nPlayer) {
 
 // How many of the round's holes before the current one the player scored at exactly par + nRel (0
 // pars, -1 birdies, -2 eagles, 1 bogeys).
-int GameAnalysis_CountTotalHoleScores(int nPlayer, int nRel) {
+static int GameAnalysis_CountTotalHoleScores(int nPlayer, int nRel) {
     int h;
     int n = 0;
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
@@ -120,7 +118,7 @@ int GameAnalysis_CountTotalHoleScores(int nPlayer, int nRel) {
 
 // How many of the round's holes before the current one the player scored above par + nRel;
 // GameAnalysis_GetTipStat passes 1 (double bogeys or worse).
-int GameAnalysis_CountBogeysOrWorse(int nPlayer, int nRel) {
+static int GameAnalysis_CountBogeysOrWorse(int nPlayer, int nRel) {
     int h;
     int n = 0;
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
@@ -133,7 +131,7 @@ int GameAnalysis_CountBogeysOrWorse(int nPlayer, int nRel) {
 
 // The round's holes before the current one where the player hit the green in regulation
 // (Player.bGreenInReg).
-int GameAnalysis_CountTotalGIRsSoFarThisRound(int nPlayer) {
+static int GameAnalysis_CountTotalGIRsSoFarThisRound(int nPlayer) {
     int n = 0;
     int h;
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
@@ -145,7 +143,7 @@ int GameAnalysis_CountTotalGIRsSoFarThisRound(int nPlayer) {
 }
 
 // The round's holes before the current one where the player hit the fairway (Player.bFairwayHit).
-int GameAnalysis_CountTotalFairwaysSoFarThisRound(int nPlayer) {
+static int GameAnalysis_CountTotalFairwaysSoFarThisRound(int nPlayer) {
     int n = 0;
     int h;
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
@@ -158,7 +156,7 @@ int GameAnalysis_CountTotalFairwaysSoFarThisRound(int nPlayer) {
 
 // How many of the round's holes come before the current one (no player: the holes everyone has
 // played).
-int GameAnalysis_CountCompletedHoles(void) {
+static int GameAnalysis_CountCompletedHoles(void) {
     int n = 0;
     int h;
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
@@ -171,7 +169,7 @@ int GameAnalysis_CountCompletedHoles(void) {
 
 // The round's holes before the current one with a putt count below 10 for the player: the holes the
 // putts-per-hole statistic divides by.
-int GameAnalysis_CountHolesWithPuttsSoFarThisRound(int nPlayer) {
+static int GameAnalysis_CountHolesWithPuttsSoFarThisRound(int nPlayer) {
     int n = 0;
     int h;
     for (h = Game_CurHoleIndex() - 1; h >= 0; h--) {
@@ -184,7 +182,7 @@ int GameAnalysis_CountHolesWithPuttsSoFarThisRound(int nPlayer) {
 
 // A player's statistic for tip nStat over the round's holes before the current one: 0 the longest
 // drive (Player.nLongestDrive), 1 fairways hit as a percentage of the holes played (par 3s count in
-// the total: see the EA bug), 2 greens in regulation as a percentage, 3 putts on greens hit in
+// the total), 2 greens in regulation as a percentage, 3 putts on greens hit in
 // regulation, 4 putts per hole, 5 the longest putt (Player.nLongestPutt), 6 pars, 7 birdies, 8
 // eagles, 9 albatrosses, 10 bogeys, 11 double bogeys or worse; 0 for any other tip (12, 13).
 f32 GameAnalysis_GetTipStat(int nPlayer, u32 nStat) {
@@ -199,9 +197,6 @@ f32 GameAnalysis_GetTipStat(int nPlayer, u32 nStat) {
         break;
     case 1:
         if (nHoles != 0) {
-            // EA bug: divides by every hole played, par 3s too, though only a par 4 or 5 can have
-            // its fairway hit (Earnings.c sets bFairwayHit only there; the PGA TOUR round statistics
-            // count par 4s and 5s only), so after a par 3 hitting every fairway shows below 100%
             f = 100.0f * ((f32)GameAnalysis_CountTotalFairwaysSoFarThisRound(nPlayer) / (f32)nHoles);
         }
         break;

@@ -1,22 +1,18 @@
-// LLTexGrp.c (EA's name, from its asserts; also in EA's 2002 source tree): the list of loaded
-// texture banks. Each 'txf ' stream object becomes a bank in a free slot of the list, and a
-// texture is found by its name's hash in every bank of the list (TG_iFindTextureGroupAndTexture).
+// LLTexGrp.c: the list of loaded texture banks. Each 'txf ' stream object becomes a bank in a free
+// slot of the list, and a texture is found by its name's hash in every bank of the list
+// (TG_iFindTextureGroupAndTexture).
 
 #include "engine.h"
 
 static TexGrpList lbl_801A3458;
 static TexGrpList* lbl_80280DD8 = &lbl_801A3458;
 
-void fn_80010028(TexBank* pBank);                  // LLTex.c: free a bank
-
-int  fn_800106F0(TexBank* pBank);
-void fn_800106B8(u8 b);
-void fn_800106D8(int nSlot, int n);
-void fn_80010754(u8 b);
-int  fn_80010760(u32 uId, int nAfter);
+static void fn_800106D8(int nSlot, int n);
+static void fn_80010754(u8 b);
+static int  fn_80010760(u32 uId, int nAfter);
 
 // The last free slot, or -1 if the list is full.
-int fn_8001013C(void) {
+static int fn_8001013C(void) {
     TexGrpSlot* aSlots;
     int i;
 
@@ -29,7 +25,7 @@ int fn_8001013C(void) {
 
 // The 'txf ' stream handler: loads the object's bank into the list (once for each record that
 // asks for it, when records are in use), then frees the object.
-void fn_80010180(TStreamData* pObject) {
+static void fn_80010180(TStreamData* pObject) {
     TexGrpRec* pRec;
     int nC;
     int nRec;
@@ -184,7 +180,7 @@ TexBank* fn_800106C4(int nSlot) {
     return lbl_80280DD8->pSlots[nSlot].pBank;
 }
 
-void fn_800106D8(int nSlot, int n) {
+static void fn_800106D8(int nSlot, int n) {
     lbl_80280DD8->pSlots[nSlot].n8 = n;
 }
 
@@ -199,12 +195,12 @@ int fn_800106F0(TexBank* pBank) {
     return nSlot;
 }
 
-void fn_80010754(u8 b) {
+static void fn_80010754(u8 b) {
     lbl_80280DD8->bUseRecs = b;
 }
 
 // The first unused record after nAfter for the object id uId, or -1.
-int fn_80010760(u32 uId, int nAfter) {
+static int fn_80010760(u32 uId, int nAfter) {
     TexGrpRec* pRec;
     int i;
 

@@ -1,9 +1,6 @@
-// uiObject.c (EA's uiObject.c, golf/ui core/istudio runtime in TW06 and TW07): the 3D objects the
-// in-round UI draws for Swing.c: the power-boost display (a quad grown by the boost level and a
-// ring per level) and the spin display (a model tilted and rolled by the spin asked for), drawn by
-// UI_Obj_RenderBoostUI through a camera of its own. TW07's uiObject.c has UI_Obj_InitModule,
-// UI_Obj_CloseModule, UI_Obj_InitForRender, UI_Obj_ResetBoostRings, ... UI_Obj_RenderBoostUI in
-// this order and shape (TW07 adds the "tappa spinna" set-up between them).
+// uiObject.c: the 3D objects the in-round UI draws for Swing.c: the power-boost display (a quad
+// grown by the boost level and a ring per level) and the spin display (a model tilted and rolled by
+// the spin asked for), drawn by UI_Obj_RenderBoostUI through a camera of its own.
 
 #include "game_types.h"
 #include "engine.h"
@@ -13,6 +10,7 @@
 #include "uiobject.h"
 #include "game.h"
 #include "golfer.h"
+#include "charstate.h"
 
 #pragma explicit_zero_data on
 f32        gUIObjLookAtTarget[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // where the display's camera looks
@@ -30,23 +28,10 @@ TexEntry*  gpUIObjRingTexture;          // "ring": the boost rings
 TexBank*   gpUIObjTexBank;              // the bank of the three textures
 f32        gUIObjLightRed;              // the light's red (0: nothing writes it)
 
-void RC_vSetRenderCtxCamera(u8* p, s32 v); // GoRenderCtx_Gc.c
-void UI_Obj_InitModule(void);
-void UI_Obj_CloseModule(void);
-void UI_Obj_InitForRender(void);
-void UI_Obj_ResetBoostRings(int nPlayer);
-void UI_Obj_RenderBoostUI(int nObj);
-void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens);
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void RC_ApplyCurrentViewport(void);
-void RC_UpdateCurrentScreenMatrices(void);
-void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);   // Swing.c: the spin asked for
-void UI_Obj_DrawSpinModel(void);
-void UI_Obj_DrawMesh(UObjMesh* pMesh);
-void LI_LoadLightGroup(LightGroup* pGroup);   // Skin.c: load the group's lights (fn_8006E7A4)
-void fn_8006EADC(TObject* pObj);        // GoLighting.c: light the object
-void fn_8006ED70(void);                 // GoLighting.c
-void RC_vUpdateCurrentRenderCtxTransformationMatrices(void); // GoTerrain.c
+static void UI_Obj_InitForRender(void);
+static void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens);
+static void UI_Obj_DrawSpinModel(void);
+static void UI_Obj_DrawMesh(UObjMesh* pMesh);
 
 f32 gUIObjLightGreen = 0.05f;           // the light's green
 f32 gUIObjLightBlue = 0.476f;           // the light's blue
@@ -111,7 +96,7 @@ void UI_Obj_CloseModule(void) {
 
 // Make the spin display's model from its 'TEO ' model object (id 10003), unless it is made already.
 // A 'TEO ' object's uHandlerData holds its model (DynObj_LoadTeoModel keeps it there).
-void UI_Obj_InitForRender(void) {
+static void UI_Obj_InitForRender(void) {
     if (gpUIObjModel == NULL) {
         gpUIObjModel = Object_Create((UObjModel*)Resources_Get('TEO ', 10003)->uHandlerData);
     }
@@ -351,7 +336,6 @@ void UI_Obj_RenderBoostUI(int nObj) {
             LLMath_CopyVec(vPos, gpUIObjModel->mObjToWorld[3]);
             gpUIObjModel->mObjToWorld[3][3] = 1.0f;
             UI_Obj_DrawSpinModel();
-            // EA bug: mRotation's copy goes back into mScale and mScale's into mRotation
             LLMath_CopyMat44(mSave0, gpUIObjModel->mScale);
             LLMath_CopyMat44(mSave40, gpUIObjModel->mRotation);
             LLMath_CopyMat44(mSave80, gpUIObjModel->mObjToWorld);
@@ -374,7 +358,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
 // Draw the spin display's model: its light in the display's colour (gUIObjLightRed,
 // gUIObjLightGreen, gUIObjLightBlue), constant alpha 255 times gUIObjAlpha, the model's own matrix
 // (mObjToWorld) as the transform, then the mesh of its first level of detail (UI_Obj_DrawMesh).
-void UI_Obj_DrawSpinModel(void) {
+static void UI_Obj_DrawSpinModel(void) {
     gUIObjLights.apLight[0]->u.dir.vColor[0] = gUIObjLightRed;
     gUIObjLights.apLight[0]->u.dir.vColor[1] = gUIObjLightGreen;
     gUIObjLights.apLight[0]->u.dir.vColor[2] = gUIObjLightBlue;
@@ -395,13 +379,12 @@ void UI_Obj_DrawSpinModel(void) {
 }
 
 // Make pLens the current render context's lens (GoRenderCtx_Gc.c RC_vSetRenderCtxCamera).
-void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens) {
-    // port: RC_vSetRenderCtxCamera (GoRenderCtx_Gc.c, still sweep code) takes the lens as an s32
-    RC_vSetRenderCtxCamera((u8*)*gppCurrentRenderCtx, (s32)pLens);
+static void UI_Obj_SetCurrentRenderCtxLens(CamLens* pLens) {
+    RC_vSetRenderCtxCamera(*gppCurrentRenderCtx, pLens);
 }
 
 // Draw the mesh's current part, if it is used (UObject.c's Object_DrawMesh again).
-void UI_Obj_DrawMesh(UObjMesh* pMesh) {
+static void UI_Obj_DrawMesh(UObjMesh* pMesh) {
     if (pMesh->abPartUsed[pMesh->nDrawPart] != 0) {
         ObjPart_Draw(&pMesh->pParts[pMesh->nDrawPart]);
     }

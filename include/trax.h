@@ -1,4 +1,4 @@
-// trax.h (our name): uiEATrax.c's data, the EA Trax music display.
+// trax.h: uiEATrax.c's data, the EA Trax music display.
 
 #ifndef TRAX_H
 #define TRAX_H
@@ -31,5 +31,9 @@ extern TraxTrack gEATraxSongs[TRAX_NUM_TRACKS];
 
 void UI_vEATraxRegisterStreamClients(void);
 void UI_vEATraxUnRegisterStreamClients(void);
+void UI_EATraxReset(void);
+void UI_EATraxFreeLogo(void);
+void UI_EATraxDraw(void);
+void UI_EATraxShowSong(int bShow, s8 nTrack);
 
 #endif

@@ -1,22 +1,17 @@
-// hlaudemitterpool.c: the sound
-// engine's emitter instances, the game's handles on playing sounds. A pool of 256 (0x34 bytes
-// each, lbl_801F2740) found by id (Aud_CheckEmitterInstance; 0xFF: none); instances of the same
-// sound can be grouped under an emitter (EA: an alias) and driven together (Aud_EmiAlias*). Most
-// calls check the id, then queue the command in the instance's sound source (its pCmd, the same
-// number in hlaudemitter.c) or pass it on to its Emi_ function; Aud_EmiCycle hands the queued commands
-// over once a frame. Its extent is its data: it is the first to use the .bss at 0x801F2668 and the
-// .sdata2 block 0x80284008-0x80284018.
+// hlaudemitterpool.c: the sound engine's emitter instances, the game's handles on playing sounds. A
+// pool of 256 (0x34 bytes each, lbl_801F2740) found by id (Aud_CheckEmitterInstance; 0xFF: none);
+// instances of the same sound can be grouped under an emitter (an alias) and driven together
+// (Aud_EmiAlias*). Most calls check the id, then queue the command in the instance's sound source (its
+// pCmd, the same number in hlaudemitter.c) or pass it on to its Emi_ function; Aud_EmiCycle hands the
+// queued commands over once a frame.
 
 #include "core/audtrack.h"
 #include "golfer.h"
 #include "unsorted/cull.h"
+#include "core/startup.h"
 
-AudInstance* Aud_CheckEmitterInstance(u8 nId);
-void vec4flt_Zero3(f32* pVec);
-void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView);
-void Voc_Cycle(void);                 // hlaudvoice.c
-void Rvb_Cycle(void);
-void HwVoice_Cycle(void);                 // startUp.c
+static AudInstance* Aud_CheckEmitterInstance(u8 nId);
+static void vec4flt_Zero3(f32* pVec);
 
 AudInstance lbl_801F2740[256];
 AudEmitters lbl_801F2668;
@@ -229,7 +224,7 @@ u8 Aud_EmiGetTrackStatus(u8 nId, u8 nTrack) {
 }
 
 // The instance with an id; id 0xFF is none.
-AudInstance* Aud_CheckEmitterInstance(u8 nId) {
+static AudInstance* Aud_CheckEmitterInstance(u8 nId) {
     AudInstance* pInst = &lbl_801F2740[nId];
     if (nId == 0xFF) {
         return NULL;
@@ -279,7 +274,6 @@ void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams) {
 // Moves instance nId to pPos (NULL: where it is), its old position into pLast (when not NULL),
 // and works out where each view in use hears it: with n28 0 in the view's camera space, else as
 // it is for view nView and far above (0, 10000, 0) for the other.
-// EA bug: with pPos NULL and no view in use, pPos is still NULL at the last Vec3Copy.
 void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView) {
     int i;
     AudInstance* pInst;
@@ -429,7 +423,7 @@ void Aud_EmiTrkCB(u8 nId, u8 nBit, s32 n) {
 }
 
 // Sets a four-float vector to (0, 0, 0, 1).
-void vec4flt_Zero3(f32* pVec) {
+static void vec4flt_Zero3(f32* pVec) {
     pVec[2] = 0.0f;
     pVec[1] = 0.0f;
     pVec[0] = 0.0f;

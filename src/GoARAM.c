@@ -47,7 +47,7 @@ ARAMHeap* GoARAM_HeapInit(u32 uSize, u32 uBase, u32 nBlocks, ARAMHeap* pHeap) {
     return pHeap;
 }
 
-// Frees the heap's block of the game's heap, if it has one; nothing in this build gives it one.
+// Frees the heap's block of the game's heap, if it has one; nothing gives it one.
 static void GoARAM_HeapClose(ARAMHeap* pHeap) {
     if (pHeap->pCircularMem != NULL) {
         Circular_MemFreeFunc(pHeap->pCircularMem);
@@ -335,11 +335,11 @@ void GoARAM_CloseOnce(void) {
     gpARAMState->pHeapMem = NULL;
 }
 
-// Empty in this build: the main loop's start-up list for the systems each game mode needs calls it.
+// Empty: the main loop's start-up list for the systems each game mode needs calls it.
 void GoARAM_InitModule(void) {
 }
 
-// Empty in this build: the matching shut-down list calls it.
+// Empty: the matching shut-down list calls it.
 void GoARAM_CloseModule(void) {
 }
 

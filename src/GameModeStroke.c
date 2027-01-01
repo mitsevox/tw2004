@@ -1,14 +1,13 @@
-// GameModeStroke.c (TW06's GameModeStroke, matched by method order): game mode 0, stroke play for
-// up to four players. The lowest score on the last hole played has the honor, the farthest from the
-// pin plays next, and a human who beats CPU golfers wins the best one's prize. Modes 9, 12..17, 22
-// and 23 reuse some of these callbacks.
+// GameModeStroke.c: game mode 0, stroke play for up to four players. The lowest score on the last
+// hole played has the honor, the farthest from the pin plays next, and a human who beats CPU
+// golfers wins the best one's prize. Modes 9, 12..17, 22 and 23 reuse some of these callbacks.
 
 #include "golfer.h"
 #include "game.h"
 #include "game/save.h"
 #include "game/earnings.h"
 
-void GameModeStroke_EndGame(void);
+static void GameModeStroke_EndGame(void);
 
 // Game mode 0's setup: installs stroke play's callbacks (no end-hole callback;
 // GameModeStroke_GoToPlayoff gives no playoff), one mulligan per player per nine (GM_MULLIGANS_ONE_PER_NINE),
@@ -169,7 +168,7 @@ u8 GameModeStroke_GameFinished(u8 bCheck) {
     return 1;
 }
 
-// pfnGoToPlayoff: stroke play has no playoff, always 0. Nothing in this build calls the slot.
+// pfnGoToPlayoff: stroke play has no playoff, always 0. Nothing calls the slot.
 u8 GameModeStroke_GoToPlayoff(u8 bCheck) {
     return 0;
 }
@@ -179,7 +178,7 @@ u8 GameModeStroke_GoToPlayoff(u8 bCheck) {
 // (GM_Earnings_RateGolfer): its base prize plus its per-stroke prize for the margin, up to 5
 // strokes (gEarningsTable.aStrokePrize). The first such human has a game counted as won
 // (EASBio_IncrementGamesWon); a nonzero base prize is announced (GUI message 0x6A).
-void GameModeStroke_EndGame(void) {
+static void GameModeStroke_EndGame(void) {
     int i;
     int j;
     int nScore;

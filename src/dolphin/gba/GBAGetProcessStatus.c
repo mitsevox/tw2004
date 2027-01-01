@@ -1,7 +1,4 @@
-// GBAGetProcessStatus.c (Nintendo's name for the library file): how far a port's program download
-// has got.
-//
-// port: GameCube only (the Game Boy Advance link cable).
+// GBAGetProcessStatus.c: how far a port's program download to a Game Boy Advance has got.
 
 #include <dolphin/GBAPriv.h>
 

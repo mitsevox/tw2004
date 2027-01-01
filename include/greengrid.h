@@ -1,6 +1,6 @@
-// greengrid.h (our name): GoGreenGrid.c's state, the grid drawn over the putting green
-// (gGreenGrid, 0x118 bytes, reached through gpGreenGrid). Per view: a mesh object and its
-// vertex arrays, the grid's corner and direction, and the ground heights sampled so far.
+// greengrid.h: GoGreenGrid.c's state, the grid drawn over the putting green (gGreenGrid, 0x118
+// bytes, reached through gpGreenGrid). Per view: a mesh object and its vertex arrays, the grid's
+// corner and direction, and the ground heights sampled so far.
 
 #ifndef GREENGRID_H
 #define GREENGRID_H
@@ -8,7 +8,7 @@
 #include "engine.h"
 
 typedef struct GreenGrid {
-    u8   aMesh[2][0x28];        // 0x000  a mesh object per view (Skin.c's SD_InitShaderObject sets it up,
+    ShaderObject aMesh[2];      // 0x000  a mesh object per view (Skin.c's SD_InitShaderObject sets it up,
                                 //        SD_FreeShaderObject frees it); the second only in split screen
     f32* apVert[2];             // 0x050  vertex positions, three floats each
     f32* apUV[2];               // 0x058  texture coordinates, two floats each
@@ -35,5 +35,9 @@ LAYOUT_ASSERT(GreenGrid, 0x118);
 extern GreenGrid* gpGreenGrid;
 
 void GR_vInitForHole(void);
+void GR_vInit(void);
+void GR_vClose(void);
+void GR_UpdateGreenGrid(int nView);
+void GR_DrawGreenGrid(int nView);
 
 #endif

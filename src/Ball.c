@@ -1,19 +1,16 @@
-// Ball.c (our name; EA's Physics.c, Golf/Physics/ in TW07: its functions run here in TW07's
-// order, Physics_ForceBallInHole to Physics_CloseModule, with the few small helpers TW07 inlines
-// at the end; Wind.c follows): the ball's flight, bounce and roll, the shot tables that turn club,
-// shot kind and power into a launch, the drop and the course settings (turf, green, fairway,
-// rough). No assert names this file (the leaked list's PsBallFx.c is elsewhere). Units are yards
-// and seconds. Many constants are inches or miles per hour converted to yards (INCHES, MPH): the
-// original's float bits are exactly those quotients, not the rounded decimals. The cup is real
-// geometry: the ball is holed when it is on a cup surface (the cup classes, or SURFACE_FLAGSTICK
-// within 2 yd of the pin) more than 2 in (rolling) or 2.5 in (landing) below the pin. The pull toward the cup
-// (Physics_ApplySuperSucka) is written up in docs/game/gameplay.md.
+// Ball.c: the ball's flight, bounce and roll, the shot tables that turn club, shot kind and power into
+// a launch, the drop and the course settings (turf, green, fairway, rough). Units are yards and
+// seconds. Many constants are inches or miles per hour converted to yards (INCHES, MPH). The cup is
+// real geometry: the ball is holed when it is on a cup surface (the cup classes, or SURFACE_FLAGSTICK
+// within 2 yd of the pin) more than 2 in (rolling) or 2.5 in (landing) below the pin.
 
 #include "golfer.h"
 #include "physics.h"
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "dynobj.h"
+#include "psmgr.h"
 
 #define INCHES(x) ((x) / 36.0f)                  // inches to yards
 #define MPH(x)    ((x) * (1760.0f / 3600.0f))    // miles per hour to yards per second
@@ -21,18 +18,19 @@
 #define BALL_RADIUS  INCHES(0.924f)   // 1.1 x a real ball's 0.84 in
 #define CUP_DIAMETER 0.10717f         // 3.86 in (a real cup is 4.25)
 
-void   Physics_StopBall(Ball* pBall);                   // 0x80054340
-void   Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface);
-void   Physics_QuickSimulate(Ball* pBall, f32 fTicks);
-void   Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
-u8     Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow, s32* pSurface);
-u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA,
-                           f32* pB, f32* pVel, f32* pSpin);
+static void   Physics_StopBall(Ball* pBall);                   // 0x80054340
+static void   Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface);
+static void   Physics_QuickSimulate(Ball* pBall, f32 fTicks);
+static void   Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
+static u8     Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
+                                               s32* pSurface);
+static u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
+                                  int nTrajectory, f32* pA, f32* pB, f32* pVel, f32* pSpin);
 
-// ---- the club and shot tables (0x80181328 - 0x801834C0, in the original's order) -------------
-// Shot kinds are ShotType_t (0 putt, 1 full swing, 2 chip, 3 pitch, 4 punch, 5 flop; 6 and 7 are
-// unnamed); clubs are Club_t (0..24 the bag, 25 the putter). Speeds are launch speeds before
-// Physics_GetShotData's scaling, angles are in degrees (the values are exact as DEG(x)).
+// ---- the club and shot tables -----------------------------------------------------------------
+// Shot kinds are ShotType_t (0 putt, 1 full swing, 2 chip, 3 pitch, 4 punch, 5 flop, then 6 and 7);
+// clubs are Club_t (0..24 the bag, 25 the putter). Speeds are launch speeds before
+// Physics_GetShotData's scaling, angles are in degrees.
 
 // Per shot kind: launch speed x, launch angle +, spin x.
 const f32 gKindSpeed[8] = {
@@ -179,7 +177,7 @@ const ClubRow gClubRows1[25] = {
     {{1.8f, 6.5f, 13.6f, 22.7f, 32.9f, 43.8f, 55.3f, 67.1f, 78.8f, 90.0f, 100.9f}},  // lob wedge
     {{1.5f, 5.6f, 11.7f, 19.3f, 28.5f, 38.4f, 48.6f, 59.1f, 69.9f, 80.1f, 90.0f}}    // high lob wedge
 };
-// Kind 2, the chip: 5 iron and up (the rows before are -0.0 in the original).
+// Kind 2, the chip: 5 iron and up (the rows before are -0.0).
 const ClubRow gClubRows2[25] = {
     {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 1
     {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 2
@@ -363,51 +361,45 @@ const f32 gFairwaySpeedMul[3] = {
 const f32 gRoughMul[3] = {
     1.3f, 1.0f, 0.7f
 };
-void   PsBallFx_TriggerTrail(Ball* pBall, int nPlayer);    // rolling sound / effect
-void   Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
-void   Ball_Vec3Add(f32* pA, f32* pB, f32* pOut);
-void   Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void   Ball_Vec3DotMul(f32* pA, f32* pB, f32* pOut);
-void   Ball_Vec3Negate(f32* pA, f32* pOut);
-f32    Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal);
-f32    Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNormal);
+static void   Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
+static void   Ball_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void   Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void   Ball_Vec3DotMul(f32* pA, f32* pB, f32* pOut);
+static void   Ball_Vec3Negate(f32* pA, f32* pOut);
+static f32    Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal);
+static f32    Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNormal);
 
-f32    Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos);
-f32    Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos);
-void   Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos);
-void   Physics_OutOfBounds(Ball* pBall, u8 bSound);
-f32    Physics_GetDistanceToCup(f32* pPos);
-void   Physics_ForceBallInHole(Ball* pBall);
-void   Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
+static f32    Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos);
+static f32    Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos);
+static void   Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos);
+static void   Physics_OutOfBounds(Ball* pBall, u8 bSound);
+static f32    Physics_GetDistanceToCup(f32* pPos);
+static void   Physics_ForceBallInHole(Ball* pBall);
+static void   Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
 
-u8     DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal, HitObject** ppWhat);
-u8     Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal);
-u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
-                                TGD_ObjectInstanceInfo* pObj,
-                                f32* pFrac, f32 fTicks);
-u8     Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks);
+static u8     Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal);
+static u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
+                                       TGD_ObjectInstanceInfo* pObj,
+                                       f32* pFrac, f32 fTicks);
+static u8     Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks);
 // the bounce; returns the impact
-f32    Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurface);
-// the flagstick's position and radius
-void   DynObj_GetBoundingSphere(HitObject* pObj, f32* pPos, f32* pRadius);
-u8     Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks);
-void   Physics_BallRolling(Ball* pBall, f32 fTicks);
-void   Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks);
-void   Physics_BallFlying(Ball* pBall, f32 fTicks);
-f32    Physics_GetBallAltitude(Ball* pBall);
-u8     Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
+static f32    Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurface);
+static u8     Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks);
+static void   Physics_BallRolling(Ball* pBall, f32 fTicks);
+static void   Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks);
+static void   Physics_BallFlying(Ball* pBall, f32 fTicks);
+static f32    Physics_GetBallAltitude(Ball* pBall);
+static u8     Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
 
 // 0..4, default 2; rain sets 1 (light) or 0 (heavy): the putt table and friction
 s32 gTurfSpeed = 2;
 // options +0x1C (ROUGH LENGTH?), 0..2: SURFCLASS_ROUGH_e friction x 0.7, 1, 1.3
 s32 gRoughSetting = 1;
-// .bss: defined in reverse address order.
 // Per player 0..3: the ball's last position over ground Ter_CheckForDropLocation calls a preferred
 // lie, and its last position on a good drop spot (Physics_Simulate, each step; both also set at a
 // strike, a drop and a new ball). A drop (GoTerrainCollision.c, GameMode8.c) goes back to one.
 f32 gBallPreferredLieSpot[4][4];
 f32 gBallDropSpot[4][4];
-// .sbss: defined in reverse address order.
 u8  gBallGroundValid;                     // the two ground heights below are current
 f32 gBallGroundHeight;                    // ground height under the ball
 f32 gBallGroundHeight2;                   // the other ground height (Ter_GetEnclosingGroundData)
@@ -417,7 +409,7 @@ s32 gGreenSpeedSetting;
 u8  gNoRandomRolls;                       // lie, bounce and tree rolls come out 0 (the lessons)
 u8  gSimFullCup;                          // a sim that still gets the cup pull and near-cup gravity
                                           // (state 15, look-ahead)
-u8  gSimulating;                          // 0x80281DD0  a rehearsal: no sounds or effects
+u8  gSimulating;                          // a rehearsal: no sounds or effects
 
 static inline u8 Ball_NoGround(f32 fHeight) {
     return fHeight < -60000.0f;
@@ -454,9 +446,8 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
         EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
     }
 
-
 // The ball dropped in: park it in the cup and stop it.
-void Physics_ForceBallInHole(Ball* pBall) {
+static void Physics_ForceBallInHole(Ball* pBall) {
     Vec3Copy(PIN(pBall), pBall->vPos);
     pBall->vPos[0] += INCHES(0.5f);
     pBall->vPos[1] -= INCHES(3.0f);
@@ -468,7 +459,7 @@ void Physics_ForceBallInHole(Ball* pBall) {
 // The ball is out of play (out of bounds or in water): state 5
 // (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, event 0x22 for a
 // player's ball. On surfaces 98 and 105 it is holed instead (Physics_ForceBallInHole).
-void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
+static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
     if (pBall->nSurface == 105 || pBall->nSurface == 98) {
         Physics_ForceBallInHole(pBall);
         return;
@@ -525,9 +516,9 @@ static f32 Ball_StrippedFn(f32 x) {
 
 // A club's distance row for a shot kind (1..7; clubs 0..24) in *ppRow, and in *pSurface (may be
 // NULL) the surface the table was measured on: 45, or 14 for the chip table (kind 2). Returns 0 for
-// a putt, another kind or a bad club. The third argument (TW07's getBounceTable) is not used in
-// this build.
-u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow, s32* pSurface) {
+// a putt, another kind or a bad club. The third argument is not used.
+static u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
+                                           s32* pSurface) {
     if (nClub < 0 || nClub >= 25) return 0;
     switch (nKind) {
     case 1:
@@ -588,8 +579,7 @@ f32 Physics_EstimateShotDistance100(int nKind, int nClub) {
     return 1.0f;
 }
 
-// A row's distance at column i (an accessor in the original: reading the array directly gives
-// different registers).
+// A row's distance at column i.
 static inline f32 ClubRow_Dist(const ClubRow* pRow, int i) {
     return pRow->fDist[i];
 }
@@ -613,8 +603,6 @@ f32 Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub) {
         pSurface = &gSurfaceTypes[14];
     }
     fAdj = fBase - pSurface->f00;
-    // EA bug: a row has 11 entries (0..10), but a distance beyond fDist[10] reads fDist[11]: the
-    // next club's first carry (for club 24, the start of whatever follows the table)
     for (i = 1; i < 12; i++) {
         if (fDist <= ClubRow_Dist(pRow, i)) {
             fFrac = (fDist - ClubRow_Dist(pRow, i - 1)) / (ClubRow_Dist(pRow, i) - ClubRow_Dist(pRow, i - 1));
@@ -640,7 +628,7 @@ f32 Physics_GetLiePowerPercentage(Ball* pBall) {
 // The slope across the aim (sidehill, radians): the ground normal turned into the aim's frame, the
 // angle of its x against its y, clamped to +-44 degrees (+-90 before the clamp when the normal lies
 // flat). pBall is not used.
-f32 Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal) {
+static f32 Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal) {
     f32 vN[4];
     f32 fSin, fCos;
     f32 fAngle;
@@ -666,7 +654,7 @@ f32 Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal) {
 // The slope along the aim (uphill or downhill, radians): as Physics_GetFeetAngle_RightLeft with the
 // normal's z. When the normal lies flat (y within 1e-6) the +-90 degrees takes its sign from x, not
 // z, as in the RightLeft version; pBall is not used.
-f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNormal) {
+static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNormal) {
     f32 vN[4];
     f32 fSin, fCos;
     f32 fAngle;
@@ -712,8 +700,8 @@ f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNormal) {
 // - spin = cross(the part of the direction off the axis, the axis turned by 0.9 of the side
 //   slope) x club spin x kind spin x 0.85 x the lie's spin / 0.84.
 // Velocity and spin are then turned to the aim.
-u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA,
-               f32* pB, f32* pVel, f32* pSpin) {
+static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory,
+                              f32* pA, f32* pB, f32* pVel, f32* pSpin) {
     f32          vNormal[4];
     f32          vDir[4];
     f32          vAxis[4];
@@ -997,7 +985,7 @@ static f32 Ball_StrippedFn2(f32 x) {
 // spin; lift is along spin x air velocity. Gravity 0.10717 - and, for a real ball (or a sim
 // with gSimFullCup set), three times that within 2.25 in of the top of the cup. Event 0x1C
 // at the top of the flight. Spin decays 0.3% a tick, faster flying into the wind.
-void Physics_BallFlying(Ball* pBall, f32 fTicks) {
+static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     f32 vWind[4];
     f32 vRel[4];
     f32 vDrag[4];
@@ -1065,8 +1053,7 @@ void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     Vec3_Scale(1.0f - fTicks * (0.003f * (1.0f + fExtra)), pBall->vSpin, pBall->vSpin);
 }
 
-// The player a ball belongs to, 4 for a ball with none. An inline in the original: its early
-// exit is what gives the branch layout.
+// The player a ball belongs to, 4 for a ball with none.
 static inline int Ball_Owner(Ball* pBall) {
     if (pBall->nPlayer >= 0) return pBall->nPlayer;
     return 4;
@@ -1074,9 +1061,9 @@ static inline int Ball_Owner(Ball* pBall) {
 
 // The ground under a rolling ball: its surface and normal. No ground: if there is none under
 // the other source either (or it is more than 1 in above the ball), the ball may coast on for
-// up to two ticks on surface 109 (or its own) as if on flat ground - unless GM_IsBallOOB says
+// up to two ticks on surface 109 as if on flat ground - unless GM_IsBallOOB says
 // otherwise - and is a hazard after that. Returns 0 for a hazard.
-u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNormal) {
+static u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNormal) {
     TGD_MaterialInfo* pSurface;
     TGD_MaterialInfo* pSurface2;
     f32          vNormal[4];
@@ -1093,8 +1080,6 @@ u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNorma
         if (gBallGroundHeight2 < -60000.0f || fDrop > 0.028f) {
             nPlayer = Ball_Owner(pBall);
             if (gBallGroundHeight2 < -60000.0f && pBall->fAC < 2.0f && !GM_IsBallOOB(nPlayer, pBall)) {
-                // EA bug: meant as a range check (nSurface >= 156); as written any valid surface
-                // becomes 109 and one past the table is kept and read below
                 if (pBall->nSurface < 0 || pBall->nSurface < 156) {
                     pBall->nSurface = 109;
                 }
@@ -1128,7 +1113,7 @@ check:
 // kept on the plane at its speed; friction (1.5 x surface +0x18 x the normal force, same
 // settings) builds roll spin about dir x normal. Once 0.84 x the spin reaches the speed it
 // is rolling (state 4).
-void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
+static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
     f32          vNormal[4];
     f32          vAccel[4];
     f32          vTmp[4];
@@ -1209,7 +1194,7 @@ void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
 //   hit, backspin makes it check or spin back (x 13.3 x friction; a tenth of that if the spin
 //   stick was used or the spin is not backspin).
 // - Short grass with a soft landing speed (+0x24 of 80 or less) loses up to 35% of its rise.
-f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurface) {
+static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurface) {
     f32 vBent[4];
     f32 vDown[4];
     f32 vCon[4];
@@ -1474,7 +1459,7 @@ f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurfac
 // bounds (600 yd from the start) is a hazard. Within 10 ft of the pin the detailed test
 // (Ter_CheckForPinCollision) runs, elsewhere Ter_CheckForObjectCollision. On a hit: the landing
 // events, the bounce, and a nudge along the velocity. Returns 1 on a hit.
-u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
+static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
     f32          vHit[4];
     f32          vNormal[4];
     f32          vFrom[4];
@@ -1532,10 +1517,9 @@ u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
 //     from where and how hard it landed and three LUCK rolls; SURFCLASS_SAND_KEEPS_ROW_e keeps 146.
 //   The cup: holed (event 0x21 the first time).  Anything else: lie 17.
 // Then a random lie quality (+0x70), +-(Misc_RandFuncf - LUCK/200, not below 0) x surface +0x04.
-// The cases share code through gotos, as the original's branches do: a roll can move a lie up a
-// level (thick rough to rough; plugged to 7 to clean). Copies of the shared code do not match
-// (the rough code copied into the thick rough case: 91.8%).
-void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
+// The cases share code through gotos: a roll can move a lie up a level (thick rough to rough; plugged
+// to 7 to clean).
+static void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
     TGD_MaterialInfo* pLie;
     u32          uLuck;
     u32          r;
@@ -1692,8 +1676,7 @@ void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
     }
 }
 
-// The stick spin's weight, 1 - nSolidCollideCount (an inline in the original: written out
-// twice, the registers come out differently).
+// The stick spin's weight, 1 - nSolidCollideCount.
 static inline f32 Ball_SpinKeep(Ball* pBall) {
     return (f32)(1 - pBall->nSolidCollideCount);
 }
@@ -1706,8 +1689,8 @@ static inline f32 Ball_SpinKeep(Ball* pBall) {
 // given back for the part of the tick not flown. First bounce of a shot in flight: event 0x1D,
 // and the spin stick's input becomes the ball's spin (backspin x (1.9 - green setting), side x
 // (1.95 - green setting)), turned to the direction of travel; event 0x1F.
-u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
-                            TGD_ObjectInstanceInfo* pObj, f32* pFrac, f32 fTicks) {
+static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
+                                   TGD_ObjectInstanceInfo* pObj, f32* pFrac, f32 fTicks) {
     f32 vSpin[4];
     f32 fSin, fCos;
     s32 r;
@@ -1803,7 +1786,7 @@ u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialIn
 // swaying. A hit is within the pole's radius (at least 1 in) plus 2 ft and within
 // 8 in of it along z; the ball is stopped against it along z (normal +-z), and a real ball sets
 // the flag swaying by how far off centre and how fast it hit.
-u8 Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal) {
+static u8 Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal) {
     HitObject* pObj = (HitObject*)pv;   // fake match: typed here, not in the parameter (that: 95.5%)
     f32 vPole[4];
     f32 fRadius;
@@ -1812,7 +1795,7 @@ u8 Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal) {
     if (0.0f != pObj->fSway) return 0;
     fDist2 = (pHit[0] - pBall->vPos[0]) * (pHit[0] - pBall->vPos[0])
              + (pHit[2] - pBall->vPos[2]) * (pHit[2] - pBall->vPos[2]);
-    DynObj_GetBoundingSphere(pObj, vPole, &fRadius);
+    DynObj_GetBoundingSphere((DynObj*)pObj, vPole, &fRadius);
     if (fRadius < 0.027777778f || fDist2 >= fRadius * fRadius + 0.444444478f) return 0;
     fDZ = vPole[2] - pBall->vPos[2];
     if (fabsf(fDZ) > 0.222222224f) return 0;
@@ -1839,7 +1822,7 @@ u8 Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal) {
 // Did the ball hit something (a tree, an object) between last tick and this one? DynObj_FindBallHit
 // sweeps the path, Physics_CheckFlagstickHit and Physics_ProcessCollision decide; then event 0x27
 // and the bounce off it as surface 13. Returns 1 on a hit.
-u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
+static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     f32          vHit[4];
     f32          vNormal[4];
     f32          vFrom[4];
@@ -1867,7 +1850,7 @@ u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
 // hazard). Unless settling, Physics_CheckObjectCollisions may throw it back into the air. More than
 // 1.68 in above the ground: take the other ground height if it is within 2.5 in, else look again once, else
 // (unless settling) it is in the air. Then sit it on the ground.
-void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
+static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
     u8  bRetried;
     f32 fGround;
     if (pBall->bHoled || pBall->nState == 2) return;
@@ -1910,7 +1893,7 @@ void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
 // The ball has stopped. Holed: state 1, lie 12, events 0x21 and 0x20. Otherwise it is settled
 // (Physics_FixBallHeight) and given the lie of the surface under it - a surface whose +0x1C is not 0.375
 // counts as surface 14 - or, with no surface at all, it is a hazard.
-void Physics_StopBall(Ball* pBall) {
+static void Physics_StopBall(Ball* pBall) {
     TGD_MaterialInfo* pSurface;
     if (pBall->bHoled) {
         pBall->nState    = 1;
@@ -1946,7 +1929,7 @@ void Physics_StopBall(Ball* pBall) {
 // tick (Ter_CheckForSolidWorldCollision for a second hit). Water: surfaces 47, 41
 // and 104 let a ball that bounces up faster than 2.93 and moves on more than 1.71 x that (and over
 // 5.87) skip, its rise quartered; anything else is a hazard.
-u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
+static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     f32          vHit[4];
     f32          vNormal[4];
     f32          vFrom[4];
@@ -2040,7 +2023,7 @@ u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
 }
 
 // Distance from a point to the pin, 1000 when there is no course.
-f32 Physics_GetDistanceToCup(f32* pPos) {
+static f32 Physics_GetDistanceToCup(f32* pPos) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     if (pCourse != NULL) {
         return LLMath_DistanceBetween3(pPos, &pCourse->pin[Game_CurrentPinSet()].x);
@@ -2061,7 +2044,7 @@ void Physics_InitShotData(Ball* pBall) {
 // 0.455 x dt x (pin - ball) added to its velocity - but never on an axis where that would speed
 // it up while it already moves faster than 0.6 mph along that axis. A ball crossing over the cup
 // faster than 0.75 mph and off line loses up to 67% of its speed instead: the lip.
-void Physics_ApplySuperSucka(Ball* pBall, f32 fDt) {
+static void Physics_ApplySuperSucka(Ball* pBall, f32 fDt) {
     f32 vPin[3];
     f32 fDist;
 
@@ -2120,7 +2103,7 @@ void Physics_ApplySuperSucka(Ball* pBall, f32 fDt) {
 //   x 0.575 on a green, x the course settings, x the tick; when the speed is below it the ball
 //   stops;
 // - spin set to pure roll.
-void Physics_BallRolling(Ball* pBall, f32 fTicks) {
+static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
     f32          vNormal[4];
     f32          vAccel[4];
     f32          vTmp[4];
@@ -2253,7 +2236,7 @@ void Physics_BallRolling(Ball* pBall, f32 fTicks) {
 // under it: within 8 ft of the pin it is set on the other ground height; if that is less than
 // 1.68 in above it, that is the ground; else above the course floor it is still in play
 // (surface -1), and below it a hazard.
-f32 Physics_GetBallAltitude(Ball* pBall) {
+static f32 Physics_GetBallAltitude(Ball* pBall) {
     f32          vNormal[4];
     f32          vNormal2[4];
     f32          vPin[4];
@@ -2293,7 +2276,7 @@ f32 Physics_GetBallAltitude(Ball* pBall) {
 // still in play is kept on the ground or collided, checked against objects, and every 4 s
 // (0.0167 a tick) it must have moved 4 in, or it stops. Then its speed (x 60 / 36), its height
 // and its closest approach to the pin.
-void Physics_QuickSimulate(Ball* pBall, f32 fTicks) {
+static void Physics_QuickSimulate(Ball* pBall, f32 fTicks) {
     f32 fDist;
     gBallGroundValid = 0;
     switch (pBall->nState) {
@@ -2371,7 +2354,7 @@ int Physics_Simulate(Ball* pBall, int nMs) {
 
 // Run a ball ahead silently: ticks of fTick for fSeconds x 60 ticks' worth, or until it is no
 // longer in the air or rolling.
-void Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick) {
+static void Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick) {
     gSimulating = 1;
     fSeconds *= 60.0f;
     do {
@@ -2583,7 +2566,7 @@ void Physics_InitModule(void) {
     gNoRandomRolls = 0;
 }
 
-// Empty in this build; the round's shut-down list (gomainloop.c) calls it.
+// Empty; the round's shut-down list (gomainloop.c) calls it.
 void Physics_CloseModule(void) {
 }
 
@@ -2595,24 +2578,23 @@ void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos) {
 }
 
 // a x cos + b x sin: Ball_RotatePair's new second component (called with the pair swapped).
-f32 Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos) {
+static f32 Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos) {
     return a * fCos + b * fSin;
 }
 
 // a x cos - b x sin: Ball_RotatePair's new first component.
-f32 Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos) {
+static f32 Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos) {
     return a * fCos - b * fSin;
 }
 
 // The sine and cosine of an angle in radians.
-void Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos) {
+static void Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos) {
     *pSin = sinf(fAngle);
     *pCos = cosf(fAngle);
 }
 
 // b + a into out (three floats)
-#ifdef __MWERKS__
-asm void Ball_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Ball_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -2624,18 +2606,9 @@ asm void Ball_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
-asm void Ball_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Ball_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -2647,18 +2620,9 @@ asm void Ball_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // b scaled by a . b into out (b's fourth float included)
-#ifdef __MWERKS__
-asm void Ball_Vec3DotMul(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Ball_Vec3DotMul(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l    f0, 0(pA), 0, 0
     psq_l    f1, 8(pA), 1, 0
@@ -2674,20 +2638,9 @@ asm void Ball_Vec3DotMul(register f32* pA, register f32* pB, register f32* pOut)
     psq_st   f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3DotMul(f32* pA, f32* pB, f32* pOut) {
-    f32 fDot = pA[2] * pB[2] + (pA[0] * pB[0] + pA[1] * pB[1]);
-    pOut[0] = pB[0] * fDot;
-    pOut[1] = pB[1] * fDot;
-    pOut[2] = pB[2] * fDot;
-    pOut[3] = pB[3] * fDot;
-}
-#endif
 
 // -a into out (three floats)
-#ifdef __MWERKS__
-asm void Ball_Vec3Negate(register f32* pA, register f32* pOut) {
+static asm void Ball_Vec3Negate(register f32* pA, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -2697,11 +2650,3 @@ asm void Ball_Vec3Negate(register f32* pA, register f32* pOut) {
     psq_st f1, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3Negate(f32* pA, f32* pOut) {
-    pOut[0] = -pA[0];
-    pOut[1] = -pA[1];
-    pOut[2] = -pA[2];
-}
-#endif

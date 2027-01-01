@@ -1,11 +1,12 @@
-// UFstPart.c (EA's name, from its asserts; also in EA's 2002 source tree): the particle emitters
-// (PsEmitter in include/psmgr.h), which PsBallFx.c and the course's type 7 actors start.
+// UFstPart.c: the particle emitters (PsEmitter in include/psmgr.h), which PsBallFx.c and the
+// course's type 7 actors start.
 
 #include "game_types.h"
 #include "psmgr.h"
 #include "camera.h"
 #include "golfer.h"
 #include "unsorted/cull.h"
+#include "charstate.h"
 
 PsEmitter* lbl_801DB888[6];
 f32 lbl_801DB878[4];
@@ -13,18 +14,11 @@ f32 lbl_801DB878[4];
 s32 lbl_80281F8C;
 PsEmitter* lbl_80281F88;
 
-// Skin.c
-void SD_InitShaderObject(ShaderObject* pObj, int nRow, const void* pDesc);
-void SD_FreeShaderObject(ShaderObject* pObj);
-void SD_DrawShaderObject(ShaderObject* pObj);
-
-f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);                   // GoTerrain.c
-
-void fn_80098BDC(PsEmitter* pEmitter);
-u32  fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep);
-void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB));
-int  fn_80099E34(void* pA, void* pB);
-void fn_80099EB4(f32* pA, f32* pB, f32* pOut);
+static void fn_80098BDC(PsEmitter* pEmitter);
+static u32  fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep);
+static void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB));
+static int  fn_80099E34(void* pA, void* pB);
+static void fn_80099EB4(f32* pA, f32* pB, f32* pOut);
 
 // Make the six fixed emitters, each with a 128-particle system (row 9, the particle shader).
 void fn_80098A98(void) {
@@ -62,7 +56,7 @@ void fn_80098B5C(void) {
     }
 }
 
-void fn_80098BDC(PsEmitter* pEmitter) {
+static void fn_80098BDC(PsEmitter* pEmitter) {
     pEmitter->b5C = 0;
     if (pEmitter->params.n54 < 0) {
         SD_FreeShaderObject(&pEmitter->mesh);
@@ -214,7 +208,7 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
 }
 
 // Emit n particles through the emitter's matrix (ages spread over fAgeSpread), and add n to its n50.
-void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
+static void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
     ParticleMsg msg;
 
     msg.nWhat = 1;
@@ -231,7 +225,7 @@ void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
 // timed burst with flag 0x10000 on the first pass; a stream while f44 runs, restarted each time
 // f48 runs out). Returns 1 when it has no live particles left and has emitted all it may (n54).
 // n is not used (fn_80099344 passes the emitter's n58).
-u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
+static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     u32 nLive;
     ParticleMsg msg;
     u32 bEmpty;
@@ -501,7 +495,7 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
 
 // Whether fn_80099BA0 passes the emitter: always with a radius over 1000, else unless
 // fn_80007D74 gives 2 for its sphere (params.v70 in view space, radius params.f24).
-u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
+static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
     Vec4 vView;
     Sphere sphere;
 
@@ -514,7 +508,7 @@ u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
     return fn_80007D74(&sphere, pCamera, 0) != 2;
 }
 
-void fn_80099B74(PsEmitter* pEmitter) {
+static void fn_80099B74(PsEmitter* pEmitter) {
     pEmitter->n58 = 0;
     SD_DrawShaderObject(&pEmitter->mesh);
 }
@@ -529,7 +523,7 @@ void fn_80099BA0(Camera* pCamera) {
     lbl_801DB878[1] = pLens->mViewToWorld[3][1];
     lbl_801DB878[2] = pLens->mViewToWorld[3][2];
     lbl_801DB878[3] = 1.0f;
-    // port: 16 is p40's index in words; with 64-bit pointers it would be offsetof / sizeof(void*)
+    // 16 is p40's index in words
     lbl_80281F88 = fn_80099C50(lbl_80281F88, 16, fn_80099E34);
     for (pEmitter = lbl_80281F88; pEmitter != NULL; pEmitter = pEmitter->p40) {
         if (!(pEmitter->params.u58 & 0x80000000) && fn_80099AE4(pEmitter, pCamera)) {
@@ -541,7 +535,7 @@ void fn_80099BA0(Camera* pCamera) {
 // Sort a list whose nodes link through their word nLink, in pfnCompare's order (a node goes after
 // one it compares above 0 with): a merge sort that deals the nodes out to two queues, then merges
 // runs of 1, 2, 4... between the pairs of queues until one queue holds them all.
-void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB)) {
+static void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB)) {
     PsSortRun aRun[4];
     int iFrom;
     u32 nSize;
@@ -621,7 +615,7 @@ void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, void* pB))
 }
 
 // fn_80099BA0's sort order: pB's squared distance from lbl_801DB878 minus pA's.
-int fn_80099E34(void* pA, void* pB) {
+static int fn_80099E34(void* pA, void* pB) {
     f32 fA = LLMath_SquareDistanceBetween3(lbl_801DB878, ((PsEmitter*)pA)->params.v80);
     return LLMath_SquareDistanceBetween3(lbl_801DB878, ((PsEmitter*)pB)->params.v80) - fA;
 }
@@ -632,8 +626,7 @@ void fn_80099EA4(PsEmitter* pEmitter) {
 }
 
 // b + a into out (three floats); the same as Ball.c's Ball_Vec3Add.
-#ifdef __MWERKS__
-asm void fn_80099EB4(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void fn_80099EB4(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -645,11 +638,3 @@ asm void fn_80099EB4(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_80099EB4(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif

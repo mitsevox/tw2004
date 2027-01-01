@@ -1,10 +1,8 @@
-// char.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): the character object
-// (character.h): the golfers and the other skinned characters ('SKLO', player 1000). Building one
-// from its 'CHR ' object, its animation, bones, ground placement and leg IK, the set-up for a
-// shot, clipping and drawing every character, its clubs, clothes and streamed textures, and the
-// stream handlers that make them; TW07 keeps the same file (golf/animation/char.c). At the end, the
-// small helpers EA's headers define (bit arrays as in TW07's UBitArray.h, the bone getters of
-// char.h, paired-single vector sums) and the animation library byte-swap (MtaLib_SwapAndLink).
+// char.c: the character object (character.h): the golfers and the other skinned characters ('SKLO',
+// player 1000). Building one from its 'CHR ' object, its animation, bones, ground placement and leg
+// IK, the set-up for a shot, clipping and drawing every character, its clubs, clothes and streamed
+// textures, and the stream handlers that make them. At the end, small helpers (bit arrays, the bone
+// getters, paired-single vector sums) and the animation library byte-swap (MtaLib_SwapAndLink).
 // char_tex_manager.c is compiled inside it (#include below).
 
 #include "game.h"
@@ -15,9 +13,9 @@
 #include "game_types.h"
 #include "endian.h"
 #include "ustream.h"
+#include "shadow.h"
+#include "sitdev.h"
 
-// data order: these lead the unity's .data (0x80186CC8), ahead of char_tex_manager.c's
-// "_usrtextr", so they are defined before its #include.
 // The golfer's IK chains (bone ids as in mtalib.c's names): the spine and right arm down to the
 // club head (root, waist, s4, rshld, rwrst, IGdriver, clubhead; gIKRightArmLinks adds s1, rcolr
 // and r4rm) and the left arm (s4, lcolr, lshld, l4rm, lwrst). The short right arm is split
@@ -69,137 +67,59 @@ char gClubHeadVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaul
 char gClubGripSetNames[6][13] = {"fwd_grip", "fwd_grip", "pwi_grip", "pwi_grip", "pwi_grip", "pwi_grip"};
 char gClubGripVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"};
 
-// char_tex_manager.c and char.c were one translation unit (a unity build: TW07 compiles both in
-// golf2_unity.cpp): the .data of both is one 8-aligned block from 0x801870F0 ("_usrtextr", then
-// char.c's first string at 0x801870FC, which a separate char.o could not start at).
 #include "../src/char_tex_manager.c"
 
-void  Character_ExecuteTextureSwapFE(Character* pChar);
-void  CharacterTex_Init(void);
-void  CharacterTex_Close(void);
-void  CharacterTex_ReleasePoolEntries(Character* pChar);
-void  CharacterTex_PreHoleInit(void);
-void  CharacterTex_StartStreamingPlayers(int nPlayer);
-void  Character_LoadSacFromStream(TStreamData* pObject);
-void  Character_RegisterSacStreamClient(void);
-void  Character_UnregisterSacStreamClient(void);
-Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8 bLook,
-                                   SkinChoices* pChoices);
-CharSkinSet* Character_CreateClubSkinSet(u8* pData);
-Character* Character_Create(void);
-s32   CharacterState_ResetFidgetState(Character* pChar);                            // CharAnim.c
-void  Character_SetSkin(Character* pChar, Skin* pSkin);
-void  Character_SetPreferedPos(Character* pChar);
-void  ClipBank_Restore(int nSlot);                  // skalib.c
-ClipBank* ClipBank_Get(u32 nSlot);                  // skalib.c
-AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank);  // skalib.c
-CharModel* SKEL_LoadFromMem(u8* pData, s8 n, CharModelDefs* pDefs, int b);   // Skeleton.c
-void  SkinPart_BurnBodySkin(Character* pChar);                // SkinPart.c
-CharSliderDefs* CharSlider_CreateDefinitionsFromMem(u8** ppData);
-void  Character_FreeClubSkinSets(CharSkinSet* pSet);
-void  Character_ClipTest(Character* pChar, int nPlayer);
+static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, SkinChoices* pChoices);
+static f32 Vec4_Dot(f32* pA, f32* pB);
+static void  CharacterTex_Init(void);
+static void  CharacterTex_Close(void);
+static void  CharacterTex_ReleasePoolEntries(Character* pChar);
+static void  CharacterTex_PreHoleInit(void);
+static void  CharacterTex_StartStreamingPlayers(int nPlayer);
+static void  Character_LoadSacFromStream(TStreamData* pObject);
+static void  Character_RegisterSacStreamClient(void);
+static void  Character_UnregisterSacStreamClient(void);
+static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8 bLook,
+                                          SkinChoices* pChoices);
+static CharSkinSet* Character_CreateClubSkinSet(u8* pData);
+static Character* Character_Create(void);
+static void  Character_SetSkin(Character* pChar, Skin* pSkin);
+static void  Character_SetPreferedPos(Character* pChar);
+static void  Character_FreeClubSkinSets(CharSkinSet* pSet);
 f32 (*Character_GetRootMatrix(Character* pChar))[4];                        // bone 1's matrix
-Character* Character_Add(Character* pChar);
-void  Character_UpdateAnimation(Character* pChar, int a, f32 f);
-void  Character_UpdateTestPoints(Character* pChar);
-void  Character_UpdateFeetTerrainInfo(Character* pChar, int bNormals);
-f32   Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32** ppNormal);
-void  Character_PlaceFeetOnGround(Character* pChar);
-void  SKEL_TransformBones(CharModel* pModel, u32* auBits);
-void  fn_800B28D4(Character* pChar, int a, int b);
-void  fn_800B2FB0(Character* pChar, int a, int b);
-void  Character_ClubStreamCallbackIG(TStreamData* pObject);
-void  Character_ClubStreamCallbackFE(TStreamData* pObject);
-void  Character_GolferStreamCallbackIG(TStreamData* pObject);
-void  Character_GolferStreamCallbackFE(TStreamData* pObject);
-void  SkeletalObject_StreamCallback(TStreamData* pObject);
-void  Character_ResetBlenders(Character* pChar);
-void  SitDev_SetupClubCondition(int nValue);         // SitDevStateVector.c
-void  Character_GetBonePos_FromIndex(Character* pChar, int nBone, f32* pPos);
-u8    Character_IsGolfer(Character* pChar);
-f32   Character_ComputeMaxVisableDistance(Character* pChar, int bSplitScreen);
-f32   Character_ComputeMaxVisableShadowDistance(Character* pChar, int bSplitScreen);
-void  Character_KeepClubOutOfGround(Character* pChar);
-void  Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg);
-void  Character_IKLegToGround(Character* pChar, TGD_TerrainInfo* pCourse, int nLeg, int nHip, int nKnee,
-                              int nAnkle, int nToe, int nAnklePoint, int nToePoint);
-void  Character_CalculateClipPoints(Character* pChar);
-void  Character_SetupForShot(Character* pChar);
-void  SKA_SetLeftHanded(u8 v);                                        // ska_shared.c
-void  SKEL_PreTransformIKSkeleton(CharModel* pModel);                           // Skeleton.c
-void  SKEL_PostTransformIKSkeleton(Character* pChar);                            // Skeleton.c
-void  SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform);   // Skeleton.c
-void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);   // CharAnim.c
-void  CharacterState_UpdateMorphState(Character* pChar);                            // CharAnim.c
-int   Character_UpdateClubAttachment(Character* pChar, Clip* pClip);
-f32   SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals);  // Skeleton.c
-void  Char_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void  Character_BeginLoadTexturesCallbackIG(Character* pChar);
-void  Character_RequestClothesUpdateIG(int n);
-void  fn_8010B098(void* pModel);                                // LLDynTex.c
-void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);     // CharAnim.c
-void  SKEL_InitHalfJoints(CharModel* pModel, SkelPose* pPose);          // Skeleton.c
-void  Character_GetBonePosSwapIfLefty(Character* pChar, int nBone, f32* pPos);
-void  Char_Vec3Add(f32* pA, f32* pB, f32* pOut);
-void  Char_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void  AnimLib_ApplySlotCustomAnims(int nSlot);                         // skalib.c
-void  Skalib_PlanBanks(void);                                        // skalib.c
-void  AnimStream_AllocBuffers(void);                                        // AnimStream.c
-void  AnimStream_RandomizeClips(void);                                        // AnimStream.c
-void  AnimStream_ReadFirstClips(void);                                        // AnimStream.c
-void  Character_SwapTexEntries(u8* pData, int nBytes);
-void  Character_SwapTexPalettes(u8* pData, int nBytes);
-s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);   // SkinPart.c
-void  SkinPart_InitTextures(void);                                        // SkinPart.c: empty
-void  fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
-                  int nNumPalettes);                            // LLTex.c
-void  Char_Vec4Add(f32* pA, f32* pB, f32* pOut);
+static Character* Character_Add(Character* pChar);
+static void  Character_UpdateTestPoints(Character* pChar);
+static f32   Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32** ppNormal);
+static void  Character_ClubStreamCallbackIG(TStreamData* pObject);
+static void  Character_ClubStreamCallbackFE(TStreamData* pObject);
+static void  Character_GolferStreamCallbackIG(TStreamData* pObject);
+static void  Character_GolferStreamCallbackFE(TStreamData* pObject);
+static void  SkeletalObject_StreamCallback(TStreamData* pObject);
+static void  Character_ResetBlenders(Character* pChar);
+static void  Character_GetBonePos_FromIndex(Character* pChar, int nBone, f32* pPos);
+static f32   Character_ComputeMaxVisableDistance(Character* pChar, int bSplitScreen);
+static f32   Character_ComputeMaxVisableShadowDistance(Character* pChar, int bSplitScreen);
+static void  Character_KeepClubOutOfGround(Character* pChar);
+static void  Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg);
+static void  Character_IKLegToGround(Character* pChar, TGD_TerrainInfo* pCourse, int nLeg, int nHip,
+                                     int nKnee, int nAnkle, int nToe, int nAnklePoint, int nToePoint);
+static void  Character_CalculateClipPoints(Character* pChar);
+static void  Character_SetupForShot(Character* pChar);
+static void  Char_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void  Character_BeginLoadTexturesCallbackIG(Character* pChar);
+static void  Character_RequestClothesUpdateIG(int n);
+static void  Character_GetBonePosSwapIfLefty(Character* pChar, int nBone, f32* pPos);
+static void  Char_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void  Char_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void  Character_SwapTexEntries(u8* pData, int nBytes);
+static void  Character_SwapTexPalettes(u8* pData, int nBytes);
+static void  Char_Vec4Add(f32* pA, f32* pB, f32* pOut);
 f32 (*Character_GetBoneMatrixSwapIfLefty(Character* pChar, int nBone))[4];
 f32 (*Character_GetBoneMatrix_FromIndex(Character* pChar, int nBone))[4];
-f32   Camera_GetLensFovScale(CamLens* pLens);
-void  SKEL_EnableIK(u8 bOn);
-void  SKN_InitTris(void);
-void  SKN_FreeTris(void);
-void  SKN_InitModule(int n);
-void  SKN_CloseModule(void);
-void  fn_8010BA2C(void* p);
-void  FE_StreamInterruptState(void);               // FEgolferanim.c
-void  FE_StreamSetNextState(int nNext);           // FEgolferanim.c
-u8    FE_IsTextureSwapDone(void);                // FEgolferanim.c
-void  FE_SetTextureSwapState(int nState);
-u8    FE_GetDelayTextureSwap(void);
-void  FE_SetTextureSwapDue(u8 bDue);
-void  AnimStream_Init(void);
-void  AnimStream_Close(void);
-void  AnimStream_AssignSlots(void);
-void  SkinPart_Init(void);
-void  SkinPart_Shutdown(void);
-void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
-s32   SkinPart_GetNumSets(Skin* pSkin);         // SkinPart.c: how many choices aSets[3] holds
-void  SkinPart_SetChangeAllCopies(u8 b);
-u8    SpeedGolf_IsStartXYHeld(int nPlayer);
-void  fn_8010A668(void* p);
-void  fn_800106AC(int n);               // LLTexGrp.c
-void  fn_800106B8(u8 b);                // LLTexGrp.c
-void  UI_ParkFileInAram(void);         // uiLoadFile.c: park the UI file's data in ARAM
-void* UI_GetFileBuffer(void);          // uiLoadFile.c: the UI file's buffer
-void  UI_RestoreFileFromAram(void);    // uiLoadFile.c: bring the UI file's data back
-void  fn_801141F8(struct DynChain* pChain, CharModel* pModel);                         // DynChain.c
-void  CharacterRender_StartNewFrame(void); // GoTerrain.c
-void  CharacterRender_RenderSetup(void); // GoTerrain.c
-void  SKN_DrawCharacter(Character* pChar, u32 uFlags);
-void  SKN_PoseCharacter(Character* pChar, int n);
-void  SKN_BeginFrame(void);                // Skin.c
-int   CameraController_GetClippedGolfer(void);                // GoCamCont.c
-void  fn_8010BF68(void);
-void  fn_8010BFE0(void);
-void  fn_80112C64(int n);
-void  fn_80112CEC(void);
-void  CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n);
-void  CharSkinRef_Free(void* p);
-void  Character_SelectShotType(Character* pChar, int nShotType);
+static void  CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n);
+static void  CharSkinRef_Free(void* p);
+static void  Character_SelectShotType(Character* pChar, int nShotType);
 
-// This file's .sbss (charstate.h), in reverse address order as the compiler lays it out.
 // the player whose textures Character_PrepareForRendering streamed last; -1 none
 s32 gCharTexStreamedPlayer;
 s32 gNumCharacters;             // how many characters gCharacters holds
@@ -228,7 +148,7 @@ static void char_StrippedFn(void) {
 
 // Clears the character's SKA tags (its animation events, Character.aTags): none set, each at time
 // 2^30 (never).
-void Character_ResetSKATags(Character* pChar) {
+static void Character_ResetSKATags(Character* pChar) {
     s32 i;
 
     for (i = 0; i < 18; i++) {
@@ -265,8 +185,7 @@ void* Character_GetRandomMtaLib(Character* pChar, int nGroup, int n) {
     MalBank* pBank;
 
     if ((pBank = MtaLib_GetBank(pChar->nSlot)) != NULL) {
-        // port: EA passes MtaLib_GetGroup's arguments (with the count's address) to MtaLib_GetRandom, which
-        //       takes three: the count's address arrives as its unused n, and n is ignored
+        // only pBank and nGroup matter: MtaLib_GetRandom does nothing with the rest
         pItem = ((void* (*)(MalBank*, int, int*, int))MtaLib_GetRandom)(pBank, nGroup, &nNum, n);
     }
     return pItem;
@@ -377,7 +296,7 @@ void Character_UpdateFeetTerrainInfo(Character* pChar, int bNormals) {
 // supporting ground (just below the point) and the covering ground (just above it), the covering
 // one is taken when it is the only one, or the supporting one is on water or not playable, or the
 // two are less than 0.05 apart, or it is less than 1 above the point.
-f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32** ppNormal) {
+static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32** ppNormal) {
     f32 vPos[4];
     f32 fSupportingHeight;
     f32 fCoveringHeight;
@@ -426,7 +345,7 @@ f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32** ppNor
 // points Character_SetSkin kept in the skin, or before that set out along the bones' axes by the
 // model's leg sizes (fRightFootLen right, fLeftFootLen left); 4 the club class's club point through
 // the club bone (SKEL_BONE_IGDRIVER).
-void Character_UpdateTestPoints(Character* pChar) {
+static void Character_UpdateTestPoints(Character* pChar) {
     f32 (*pClubMtx)[4];
     f32 (*pMtxLToe)[4];
     f32 (*pMtxRToe)[4];
@@ -472,7 +391,7 @@ void Character_UpdateTestPoints(Character* pChar) {
 // has y above 0.9), when the club point (test point 4) is below the terrain and the club bone
 // SKEL_BONE_IGDRIVER's y axis points into the slope, that axis is shortened by how far the point is under,
 // measured against the club class's head height (not below 3/4 of it).
-void Character_KeepClubOutOfGround(Character* pChar) {
+static void Character_KeepClubOutOfGround(Character* pChar) {
     f32 vNormal[4];
     f32 (*pMtx)[4];
     TGD_TerrainInfo* pCourse;
@@ -654,11 +573,11 @@ void Character_SetSkeleton(Character* pChar, CharModel* pModel) {
 }
 
 // Gives the character its body's skin and poses the skeleton from it (Character_SetPreferedPos).
-// For a golfer it then keeps the four foot test points in the skin (TW07 has this part as
-// Character_SetTestPointsFeet): each toe bone's position moved by vBoneToToe and each ankle bone's
-// by vBoneToHeel (larger offsets for animation slot 0), taken into the frame of its bone (through
-// its inverted matrix) into Skin.aFootPoints, and bFootPoints set.
-void Character_SetSkin(Character* pChar, Skin* pSkin) {
+// For a golfer it then keeps the four foot test points in the skin: each toe bone's position moved
+// by vBoneToToe and each ankle bone's by vBoneToHeel (larger offsets for animation slot 0), taken
+// into the frame of its bone (through its inverted matrix) into Skin.aFootPoints, and bFootPoints
+// set.
+static void Character_SetSkin(Character* pChar, Skin* pSkin) {
     f32 mLToeInv[4][4];
     f32 mRToeInv[4][4];
     f32 mLFootInv[4][4];
@@ -725,7 +644,7 @@ void Character_SetSkin(Character* pChar, Skin* pSkin) {
 // Poses the character's skeleton in its body skin's rest pose (SKEL_UpdateState, SKEL_InitHalfJoints) and,
 // when the skin has a model, hands the skeleton the skin's matrices. Needs a character, a skin and
 // a model.
-void Character_SetPreferedPos(Character* pChar) {
+static void Character_SetPreferedPos(Character* pChar) {
     if (pChar != NULL && pChar->pSkin != NULL && pChar->pModel != NULL) {
         SKEL_UpdateState(pChar->pModel, &pChar->pSkin->pose, 1);
         SKEL_InitHalfJoints(pChar->pModel, &pChar->pSkin->pose);
@@ -812,7 +731,7 @@ void Character_PlaceFeetOnGround(Character* pChar) {
 // Puts a golfer's legs on the ground by IK: with bRightLeg the right leg (hip 0x36, knee 0x38,
 // ankle 0x39, toe 0x3A), with bLeftLeg the left (0x44-0x48); the bones they move are then
 // transformed again.
-void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg) {
+static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg) {
     TGD_TerrainInfo* pCourse;
     u32 auBits[4];
 
@@ -854,8 +773,8 @@ void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg) {
 // points) so its foot stands on the ground: the knee and hip are turned so the ankle reaches the
 // ground height under the ankle point, then the ankle is tilted towards the ground's slope, more
 // the deeper the foot sat.
-void Character_IKLegToGround(Character* pChar, TGD_TerrainInfo* pCourse, int nLeg, int nHip, int nKnee,
-                             int nAnkle, int nToe, int nAnklePoint, int nToePoint) {
+static void Character_IKLegToGround(Character* pChar, TGD_TerrainInfo* pCourse, int nLeg, int nHip, int nKnee,
+                                    int nAnkle, int nToe, int nAnklePoint, int nToePoint) {
     f32 vOld[4];
     f32 vAnkle[4];
     f32 vPoint[4];
@@ -1038,7 +957,7 @@ void Character_SetPosition(Character* pChar, f32* pPos, u8 bPlace) {
 }
 
 // Turns the character's root bone to yaw fAngle (radians about y). A left-handed golfer is turned
-// half a turn more in game type 3 (a front-end type; TW07 asks GM_IsFrontEnd here).
+// half a turn more in game type 3 (a front-end type).
 void Character_SetOrientation(Character* pChar, f32 fAngle) {
     if (pChar != NULL) {
         if (gSession.nGameType == GAMESTATE_FE_RUN && Character_IsLeftHanded(pChar)) {
@@ -1075,7 +994,7 @@ void Character_SetOrientationVec(Character* pChar, f32* pDir, f32 fAngle) {
 
 // Allocates a character (static memory) and sets it up: its four data buffers, both blend trees and
 // animation players, its SKA tags reset, and every field that starts at a value.
-Character* Character_Create(void) {
+static Character* Character_Create(void) {
     Character* pChar;
     SKABlendNode* pNode;
     int i;
@@ -1175,7 +1094,7 @@ void Character_AlignCharacterForShotImpact(Character* pChar) {
 
 // Frees the character's textures: gives back its dynamic texture pool entries, frees the texture
 // and palette tables Character_LoadTextures made, and closes its texture file.
-void Character_FreeTextures(Character* pChar) {
+static void Character_FreeTextures(Character* pChar) {
     CharacterTex_ReleasePoolEntries(pChar);
     if (pChar->pTexEntries != NULL) {
         Circular_MemFreeFunc(pChar->pTexEntries);
@@ -1198,7 +1117,7 @@ void Character_FreeTextures(Character* pChar) {
 // bank78: in the front end (game types 10 and 3) all of them; otherwise, for each name the skins
 // use (SkinPart_ListAllTextures), the texture of that name (and the one after it when it goes with
 // it) with its palette, or an empty one. Then it opens the golfer's texture file.
-void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins) {
+static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins) {
     TexEntry* pTexData;
     TexPalette* pPalData;
     int nTex;
@@ -1311,7 +1230,6 @@ void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins) {
     fn_800100B0(&pChar->bank78, pChar->pTexEntries, pChar->pPalettes, pChar->pB8, pChar->pBC,
                 pChar->nTexEntries, pChar->nPalettes);
     pChar->pBank = &pChar->bank78;
-    // port: EA passes arguments SkinPart_InitTextures (empty) ignores
     ((void (*)(Skin*, TexBank*, int, int))SkinPart_InitTextures)(pChar->pSkin, &pChar->bank78, 0xBF600,
             0xCDA);
     sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
@@ -1320,7 +1238,7 @@ void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins) {
 
 // Copies every skin's newest choices (copy 3, see SkinPart_SetChangeAllCopies) down to copy 2, as a
 // texture load starts.
-void Character_CopySkinChoices3To2(Character* pChar) {
+static void Character_CopySkinChoices3To2(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
         SkinPart_CopyChoices(pChar->apSkins[i], 3, 2);
@@ -1328,7 +1246,7 @@ void Character_CopySkinChoices3To2(Character* pChar) {
 }
 
 // Copies every skin's choices from copy 2 down to copy 1, as a texture load ends.
-void Character_CopySkinChoices2To1(Character* pChar) {
+static void Character_CopySkinChoices2To1(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
         SkinPart_CopyChoices(pChar->apSkins[i], 2, 1);
@@ -1337,7 +1255,7 @@ void Character_CopySkinChoices2To1(Character* pChar) {
 
 // Copies every skin's choices from copy 1 down to copy 0, the one shown, and flags each skin's
 // choices changed (bit 0x1 of uFlags).
-void Character_CopySkinChoices1To0(Character* pChar) {
+static void Character_CopySkinChoices1To0(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
         SkinPart_CopyChoices(pChar->apSkins[i], 1, 0);
@@ -1376,12 +1294,10 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
     FE_SetTextureSwapDue(0);
     pChar->pDynTex = pModel;
     fn_8010BC88(&pChar->pBank);
-    // port: EA passes an argument fn_8010BEC4 ignores
     ((void (*)(void*))fn_8010BEC4)(pModel);
     Character_CopySkinChoices3To2(pChar);
     SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    // port: EA passes an argument fn_8010BED4 ignores
     ((void (*)(void*))fn_8010BED4)(pModel);
 }
 
@@ -1413,7 +1329,6 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     fn_8010A6A8(pChar->apDynTex[pChar->nCurDynTex], pModel);
     pChar->pDynTex = pModel;
     fn_8010BC88(&pChar->pBank);
-    // port: EA passes an argument fn_8010BEC4 ignores
     ((void (*)(void*))fn_8010BEC4)(pModel);
     for (i = 0; i < pChar->nSkins; i++) {
         pSkin = pChar->apSkins[i];
@@ -1427,7 +1342,6 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     Character_CopySkinChoices3To2(pChar);
     SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    // port: EA passes an argument fn_8010BED4 ignores
     ((void (*)(void*))fn_8010BED4)(pModel);
 }
 
@@ -1470,7 +1384,7 @@ void Character_EndSwapTexturesCallbackFE(Character* pChar) {
 // model in use (fn_8010B098), dresses it (Character_SetClubsAndClothes) and hands its dynamic
 // textures the name codes the skins' newest choices need (SkinPart_QueueMissingTextures, given the
 // "Glove" part's id); the last marked player (gCharTexStreamedPlayer) is dressed again.
-void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
+static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     // fake match: a copy of the parameter through void* (a plain copy is merged into it)
     Character* pChar = (Character*)(void*)pArg;
     u64 uGlove;
@@ -1480,7 +1394,6 @@ void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     pChar->pDynTex = pModel;
     fn_8010BC88(&pChar->pBank);
     fn_8010B098(pModel);
-    // port: EA passes an argument fn_8010BEC4 ignores
     ((void (*)(void*))fn_8010BEC4)(pModel);
     Character_SetClubsAndClothes(pChar, pChar->nPlayer);
     Character_CopySkinChoices3To2(pChar);
@@ -1489,14 +1402,13 @@ void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     if (gCharTexStreamedPlayer >= 0) {
         Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pChar, gCharTexStreamedPlayer);
     }
-    // port: EA passes an argument fn_8010BED4 ignores
     ((void (*)(void*))fn_8010BED4)(pModel);
 }
 
 // The in-game end callback of a texture load: passes the skins' choices down to copy 0, puts the
 // created golfer's logos on the model in use, marks the character's textures loaded (bTexLoaded) and
 // clears the pool's queued character.
-void Character_EndLoadTexturesCallbackIG(Character* pChar) {
+static void Character_EndLoadTexturesCallbackIG(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
     sApplyUserLogos(pChar, pChar->apDynTex[pChar->nCurDynTex], pChar->pChoices);
@@ -1508,7 +1420,7 @@ void Character_EndLoadTexturesCallbackIG(Character* pChar) {
 // Fills the characters' dynamic texture pool: two entries (the game-type test gives two either
 // way), each a dynamic texture (LLDynTex.c) for 0x46 textures with a 0x87000-byte pixel buffer, all
 // free. Called when a round or the front end starts.
-void CharacterTex_Init(void) {
+static void CharacterTex_Init(void) {
     int i;
 
     if (gSession.nGameType == GAMESTATE_FE_SETUP || gSession.nGameType == GAMESTATE_FE_RUN) {
@@ -1523,7 +1435,7 @@ void CharacterTex_Init(void) {
 }
 
 // Free every pool entry's dynamic texture (fn_8010A668) and mark the entry free.
-void CharacterTex_Close(void) {
+static void CharacterTex_Close(void) {
     int i;
     for (i = 0; i < gCharDynTexPool.nEntries; i++) {
         fn_8010A668(gCharDynTexPool.a[i].pDynTex);
@@ -1533,7 +1445,7 @@ void CharacterTex_Close(void) {
 
 // Gives the character's dynamic texture pool entries back (a64 and a6C cleared) and marks its
 // textures not loaded (bTexLoaded).
-void CharacterTex_ReleasePoolEntries(Character* pChar) {
+static void CharacterTex_ReleasePoolEntries(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nDynTex; i++) {
         if (pChar->apDynTex[i] != NULL) {
@@ -1547,7 +1459,7 @@ void CharacterTex_ReleasePoolEntries(Character* pChar) {
 
 // Takes free dynamic texture pool entries for the character until it has nDynTex of them: a64 gets each
 // entry's dynamic texture, a6C its index. It takes fewer when the pool runs out.
-void CharacterTex_TakePoolEntries(Character* pChar) {
+static void CharacterTex_TakePoolEntries(Character* pChar) {
     int i;
     int n = 0;
     for (i = 0; i < gCharDynTexPool.nEntries; i++) {
@@ -1563,10 +1475,10 @@ void CharacterTex_TakePoolEntries(Character* pChar) {
     }
 }
 
-// Empty in this build: CharacterTex_PreHoleInit and CharacterTex_StartStreamingPlayers call it with
+// Empty: CharacterTex_PreHoleInit and CharacterTex_StartStreamingPlayers call it with
 // a character just before that character gives its dynamic-texture pool entries back
 // (CharacterTex_ReleasePoolEntries).
-void CharacterTex_PreReleasePoolEntries(Character* pChar) {
+static void CharacterTex_PreReleasePoolEntries(Character* pChar) {
 }
 
 // Runs one step of the dynamic texture loader (fn_8010BFE0) each frame from the main loop, with
@@ -1580,7 +1492,7 @@ void CharacterTex_TextureLoader(void) {
 // Before a hole: no player marked (gCharTexStreamedPlayer -1); with more than two players only the player
 // with the honor keeps pool entries: every player's character gives its back, then that player's
 // takes them and its dynamic textures are loaded now (fn_8010BF68 runs the loader to the end).
-void CharacterTex_PreHoleInit(void) {
+static void CharacterTex_PreHoleInit(void) {
     Character* pChar;
     int i;
 
@@ -1607,7 +1519,7 @@ void CharacterTex_PreHoleInit(void) {
 // loaded giving its back first) and its textures are loaded now (fn_8010BF68); when it is the one
 // being loaded, the loader is just run to the end. The next player's character is then queued the
 // same way, its textures left to CharacterTex_TextureLoader.
-void CharacterTex_StartStreamingPlayers(int nPlayer) {
+static void CharacterTex_StartStreamingPlayers(int nPlayer) {
     int i;
     Character* pChar;
     Character* pQueued;
@@ -1663,25 +1575,24 @@ void CharacterTex_WaitEndOfTextureLoader(void) {
 }
 
 // The 'SAC ' handler: an animation library merged over the one of the slot the object's id names.
-// port: the overlay library is little-endian on disc and AnimLib_MergeOverlay swaps it
-//       (SKA_SwapClip > BYTESWAP_SWAPDATA): a little-endian port does not swap there.
-void Character_LoadSacFromStream(TStreamData* pObject) {
+// The overlay library is little-endian on disc; AnimLib_MergeOverlay swaps it.
+static void Character_LoadSacFromStream(TStreamData* pObject) {
     AnimLib_MergeOverlay(pObject->pData, pObject->uId);
     Circular_MemFreeFunc(pObject);
 }
 
-void Character_RegisterSacStreamClient(void) {
+static void Character_RegisterSacStreamClient(void) {
     Stream_RegisterLoadChunkCallback('SAC ', Character_LoadSacFromStream);
 }
 
-void Character_UnregisterSacStreamClient(void) {
+static void Character_UnregisterSacStreamClient(void) {
     Stream_UnregisterLoadChunkCallback('SAC ');
 }
 
 // Loads the round's sac animation files, merging each as it arrives (Character_LoadSacFromStream):
 // StreamManagerIngame_SetupSacFiles fills stream list 0 with the slots' malesac / femsac and every
 // player's CharSac file, StreamManagerIngame_StreamSacFiles loads until done.
-void Character_LoadSacFiles(void) {
+static void Character_LoadSacFiles(void) {
     Character_RegisterSacStreamClient();
     StreamManagerIngame_SetupSacFiles();
     StreamManagerIngame_StreamSacFiles();
@@ -1763,10 +1674,9 @@ void Character_PostInit(void) {
 // overlay of its slot), and its slider definitions. A golfer then gets club skin set nSet
 // (gClubSkinSets), and with bLook its look from pChoices. nId: the golfer id (nGolferId). nUnused:
 // not read. NULL when no character could be made.
-// port: the object is little-endian on disc and BYTESWAP_SWAPDATA swaps each value as it reads it:
-//       a little-endian port does not swap there.
-Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8 bLook,
-                                   SkinChoices* pChoices) {
+// The object is little-endian on disc; each value is swapped as it is read.
+static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8 bLook,
+                                          SkinChoices* pChoices) {
     int nSize;
     int bLib;
     int nFlag400;
@@ -1947,12 +1857,12 @@ Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8
 }
 
 // Fills a club skin's record: n0 = n (its caller passes the record's size, 8) and the skin.
-void CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n) {
+static void CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n) {
     pRef->n0 = n;
     pRef->pSkin = pSkin;
 }
 
-void CharSkinRef_Free(void* p) {
+static void CharSkinRef_Free(void* p) {
     Circular_MemFreeFunc(p);
 }
 
@@ -1960,7 +1870,7 @@ void CharSkinRef_Free(void* p) {
 // head bone's height), the entry's size and, 4 bytes on, its skin (SKN_Create) and a CharSkinRef
 // for it; a3C gets the class's fixed club point (one for drivers and fairway woods, one each for
 // putters, 3 irons, 7 irons and wedges). NULL when out of memory.
-CharSkinSet* Character_CreateClubSkinSet(u8* pData) {
+static CharSkinSet* Character_CreateClubSkinSet(u8* pData) {
     CharSkinSet* pSet;
     s32 nSize;
     s32 nClass;
@@ -2025,7 +1935,7 @@ CharSkinSet* Character_CreateClubSkinSet(u8* pData) {
 
 // Frees the club skin sets (gClubSkinSets): each one's skins and a9C blocks, then the set. pSet is
 // not used: Legacy_Character_CloseModule passes the set it found, but both are freed here.
-void Character_FreeClubSkinSets(CharSkinSet* pSet) {
+static void Character_FreeClubSkinSets(CharSkinSet* pSet) {
     int j;
     int i;
 
@@ -2051,7 +1961,7 @@ void Character_FreeClubSkinSets(CharSkinSet* pSet) {
 // The character's bounding box (vMin / vMax: its bones from bone 1 on, grown by 0.33 each way) and
 // the sphere around it that Character_ClipTest tests (vSphereCentre its centre, fSphereRadius half
 // its diagonal). Nothing for a model of fewer than two bones.
-void Character_CalculateClipPoints(Character* pChar) {
+static void Character_CalculateClipPoints(Character* pChar) {
     f32 vCentre[4];
     f32 vDiff[4];
     int i;
@@ -2359,7 +2269,7 @@ void Character_Free(Character* pChar) {
 }
 
 // Add a character to the table of characters (up to five); NULL when it is full.
-Character* Character_Add(Character* pChar) {
+static Character* Character_Add(Character* pChar) {
     if (gNumCharacters >= 5) {
         return NULL;
     }
@@ -2432,8 +2342,6 @@ ViewSlot gViewSlots[5] = { 0 };
 // libraries, the 'MAL ' banks and the skeleton module up, the blend tree pools made, no club skin
 // sets, the club names read as 64-bit ids, no characters in the front end's or the players' slots,
 // and no player marked (gCharTexStreamedPlayer).
-// port: the names are read as big-endian 64-bit words from their strings (FEgolferanim compares
-//       them with ids read the same way)
 void Legacy_Character_InitModule(void) {
     int i;
 
@@ -2499,7 +2407,7 @@ int Character_GetGolferModelID(int nPlayer) {
 
 // Whether the player's golfer is a created one (golfer table slots 30 to 33, FIRST_CREATED_GOLFER
 // on).
-int Character_IsCrAPGolfer(int nPlayer) {
+static int Character_IsCrAPGolfer(int nPlayer) {
     int b = 0;
     if (gSession.nGolfer[nPlayer] >= 30 && gSession.nGolfer[nPlayer] <= 33) {
         b = 1;
@@ -2527,7 +2435,7 @@ void Character_SelectClub(Character* pChar, int nClass) {
 // Sets the key the character's clips are looked up by (nClipKey, Char_SetClip) to nShotType. With
 // p1798's mode (n2C) 6 and nShotType 0 it first stores 4, which the next line overwrites at once:
 // the key always ends as nShotType (Character_SetupForShot's same test keeps its 4).
-void Character_SelectShotType(Character* pChar, int nShotType) {
+static void Character_SelectShotType(Character* pChar, int nShotType) {
     // fake match: n2C is compared unsigned here
     if (pChar->p1798 != NULL && (u32)pChar->p1798->n2C == 6 && nShotType == 0) {
         pChar->nClipKey = 4;
@@ -2628,7 +2536,7 @@ static inline f32* fn_8001C860_Get(int nPlayer) { return gPlayers[nPlayer].ball.
 // updated, the feet placed and both leg chains moved with the root, and the IK weight set (1 in the
 // swing's states 5 and 7). Bits 4, 8, 0x200 and 0x10000 of uCharFlags are cleared; with 0x200 the
 // ground under the feet is sampled again first.
-void Character_SetupForShot(Character* pChar) {
+static void Character_SetupForShot(Character* pChar) {
     f32 vDir[4];
     f32 vOffsetX[4];
     f32 vOffsetZ[4];
@@ -2733,7 +2641,7 @@ void Character_SetupForShot(Character* pChar) {
 // The in-game 'CLB ' (club models) stream handler: unless a club skin set is loaded already
 // (gClubSkinSets[0]), makes one from the object (Character_CreateClubSkinSet), and in split screen a
 // second one for the second view (gClubSkinSets[1], else NULL). The object is freed either way.
-void Character_ClubStreamCallbackIG(TStreamData* pObject) {
+static void Character_ClubStreamCallbackIG(TStreamData* pObject) {
     if (gClubSkinSets[0] == NULL) {
         if (gSession.nSplitScreen) {
             gClubSkinSets[0] = Character_CreateClubSkinSet(pObject->pData);
@@ -2747,7 +2655,7 @@ void Character_ClubStreamCallbackIG(TStreamData* pObject) {
 }
 
 // The front end's 'CLB ' stream handler: as Character_ClubStreamCallbackIG, with one set only.
-void Character_ClubStreamCallbackFE(TStreamData* pObject) {
+static void Character_ClubStreamCallbackFE(TStreamData* pObject) {
     if (gClubSkinSets[0] == NULL) {
         gClubSkinSets[0] = Character_CreateClubSkinSet(pObject->pData);
         gClubSkinSets[1] = NULL;
@@ -2774,7 +2682,7 @@ void Character_UnregisterClubStreamClient(void) {
 // group meanwhile (fn_800106AC, fn_800106B8). A golfer with a body skin is dressed
 // (Character_SetClubsAndClothes), its seven skins (the body, then the club set's six) listed and
 // their textures loaded. The object is freed.
-void Character_GolferStreamCallbackIG(TStreamData* pObject) {
+static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
     u32 uModel = pObject->uId;
     int i;
     int nSet;
@@ -2824,7 +2732,7 @@ void Character_RegisterGolferStreamClientIG(void) {
 // 29 (Character_ApplyCrAPSettings), set to club class 5 (the wedges) and its first clip. When it
 // is still the golfer the menu wants (pLoadingGolfer->nGolferId is n8C), its body and six club skins are
 // listed on it (created golfers with one texture pool entry get two) and it takes its pool entries.
-void Character_GolferStreamCallbackFE(TStreamData* pObject) {
+static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     TStreamData* pCopy;
     Character* pChar;
     Clip* pClip;
@@ -2916,9 +2824,7 @@ void SkeletalObject_ClipTestAll(void) {
 
 // The 'SKLO' handler: a character built from the object with no player (1000), keyed by the
 // object's id.
-// port: the skeleton is little-endian on disc and Character_CreateFromMem swaps it
-//       (BYTESWAP_SWAPDATA): a little-endian port does not swap there.
-void SkeletalObject_StreamCallback(TStreamData* pObject) {
+static void SkeletalObject_StreamCallback(TStreamData* pObject) {
     Character* pChar =
         Character_Add(Character_CreateFromMem(pObject->pData, 0, 0, pObject->uId, 0, NULL));
     pChar->nPlayer = 1000;
@@ -2939,7 +2845,7 @@ void SkeletalObject_UnregisterStreamClient(void) {
 // so), then the "shirt" set (only when Character_IsCrAPGolfer says no) and the "glove" set, as
 // "shirt<n>" / "glove<n>" with n from the slot's profile (no number when it is 0 or less).
 void Character_SetClubsAndClothes(Character* pChar, int nSlot) {
-    char szName[32];            // the size is not known
+    char szName[32];
 
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         if (pChar->nGolferId == 7 || pChar->nGolferId == 29) {
@@ -2992,7 +2898,7 @@ void Character_UpdateClothesFE(void) {
 
 // Asks for player n's golfer to be dressed again (gSession.aD28[n]; Character_UpdateClothesIG does
 // it).
-void Character_RequestClothesUpdateIG(int n) {
+static void Character_RequestClothesUpdateIG(int n) {
     gSession.aD28[n] = 1;
 }
 
@@ -3034,7 +2940,7 @@ void Character_Sleep(Character* pChar) {
 // weight 0.5 (pose format 0 for the first, 1 for the second), both animation players are set back
 // to animation 0 at time 0, and the animation state (nMorphTargetState, nMorphCurState,
 // nTargetState, nCurState, uSKAFlags, uMorphFlags) is cleared.
-void Character_ResetBlenders(Character* pChar) {
+static void Character_ResetBlenders(Character* pChar) {
     SKABlendNode* pNode;
 
     pNode = &pChar->blend;
@@ -3185,11 +3091,11 @@ void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
 // the nine single bytes after them stay and the last seven bytes are reversed as one field. A row
 // with b40 0 has its name unpacked (into a buffer nothing reads) and, when the row before has the
 // same name and b47 bit 0 (the next texture goes with it), takes that bit too.
-void Character_SwapTexEntries(u8* pData, int nBytes) {
+static void Character_SwapTexEntries(u8* pData, int nBytes) {
     SwapField aRecord[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
     SwapField aTail[14] = { { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 1, 1 }, { 1, 1 }, { 1, 1 },
                             { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 7, 7 } };
-    char szName[64];            // the size is not known
+    char szName[64];
     void* pSrc;
     void* pDst;
     TexEntry* pEntry;
@@ -3227,7 +3133,7 @@ void Character_SwapTexEntries(u8* pData, int nBytes) {
 
 // Byte-swaps the character file's palette table in place (nBytes of 12-byte TexPalette rows): a
 // 4-byte field, then four 2-byte ones.
-void Character_SwapTexPalettes(u8* pData, int nBytes) {
+static void Character_SwapTexPalettes(u8* pData, int nBytes) {
     SwapField aFormat[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
     void* pSrc;
     void* pDst;
@@ -3248,7 +3154,7 @@ void Character_SwapTexPalettes(u8* pData, int nBytes) {
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
 // menu golfer's b1D1 is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is not
 // used; nothing without a character or its club set.
-void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, SkinChoices* pChoices) {
+static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, SkinChoices* pChoices) {
     int nGolfer;
     u64 uName;
     u64 uVariant;
@@ -3427,7 +3333,7 @@ void Character_GetBonePos(Character* pChar, int nBone, f32* pPos) {
 
 // The position of the bone at index nBone of the model (row 3 of its matrix) into pPos; a character
 // that is not a golfer (Character_IsGolfer) gives index 1's instead. Nothing without a character.
-void Character_GetBonePos_FromIndex(Character* pChar, int nBone, f32* pPos) {
+static void Character_GetBonePos_FromIndex(Character* pChar, int nBone, f32* pPos) {
     if (pChar != NULL) {
         if (Character_IsGolfer(pChar) == 0) {
             nBone = 1;
@@ -3474,7 +3380,7 @@ f32 (*Character_GetBoneMatrix(Character* pChar, int nBone))[4] {
 // non-golfer) over the lens's field-of-view scale, so farther when zoomed in, and half that when
 // bSplitScreen. Past it Character_ClipTest marks the body out of view, and
 // Character_UpdateAnimation stops animating a character that is not a golfer.
-f32 Character_ComputeMaxVisableDistance(Character* pChar, int bSplitScreen) {
+static f32 Character_ComputeMaxVisableDistance(Character* pChar, int bSplitScreen) {
     if (bSplitScreen != 0) {
         return pChar->fMaxVisibleDist * (0.5f / Camera_GetLensFovScale(Camera_GetCurrentLens()));
     }
@@ -3483,7 +3389,7 @@ f32 Character_ComputeMaxVisableDistance(Character* pChar, int bSplitScreen) {
 
 // A bone's position by bone id; for a left-handed golfer the bone of the other side
 // (CharModel_GetBoneIndexMapped).
-void Character_GetBonePosSwapIfLefty(Character* pChar, int nBone, f32* pPos) {
+static void Character_GetBonePosSwapIfLefty(Character* pChar, int nBone, f32* pPos) {
     Character_GetBonePos_FromIndex(pChar, CharModel_GetBoneIndexMapped(pChar->pModel, nBone), pPos);
 }
 
@@ -3496,7 +3402,7 @@ u8 Character_IsLeftHanded(Character* pChar) {
 // How far along the camera's view the character's shadow is still drawn: fMaxShadowDist (100, or 50
 // for a non-golfer) over the lens's field-of-view scale, and half that when bSplitScreen. Past it
 // Character_ClipTest marks the shadow out of view.
-f32 Character_ComputeMaxVisableShadowDistance(Character* pChar, int bSplitScreen) {
+static f32 Character_ComputeMaxVisableShadowDistance(Character* pChar, int bSplitScreen) {
     if (bSplitScreen != 0) {
         return pChar->fMaxShadowDist * (0.5f / Camera_GetLensFovScale(Camera_GetCurrentLens()));
     }
@@ -3524,7 +3430,7 @@ void Character_SetLeftHanded(Character* pChar, u8 bLeftHanded) {
 }
 
 // The dot product of two 4-vectors.
-f32 Vec4_Dot(f32* pA, f32* pB) {
+static f32 Vec4_Dot(f32* pA, f32* pB) {
     return pA[0] * pB[0] + pA[1] * pB[1] + pA[2] * pB[2] + pA[3] * pB[3];
 }
 
@@ -3544,8 +3450,7 @@ int CharModel_GetBoneIndexMapped(CharModel* pModel, int nBone) {
 }
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
-asm void Char_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Char_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -3557,17 +3462,8 @@ asm void Char_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // in scaled by f into out (three floats)
-#ifdef __MWERKS__
 asm void Vec3_Scale(register f32 f, register f32* pIn, register f32* pOut) {
     nofralloc
     fmr      f2, f
@@ -3579,18 +3475,9 @@ asm void Vec3_Scale(register f32 f, register f32* pIn, register f32* pOut) {
     psq_st   f1, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Vec3_Scale(f32 f, f32* pIn, f32* pOut) {
-    pOut[0] = pIn[0] * f;
-    pOut[1] = pIn[1] * f;
-    pOut[2] = pIn[2] * f;
-}
-#endif
 
 // b + a into out (three floats)
-#ifdef __MWERKS__
-asm void Char_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Char_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -3602,17 +3489,8 @@ asm void Char_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // a x b into out; out's fourth float is set to 0.
-#ifdef __MWERKS__
 asm void vec4flt_CrossProduct(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l      f0, 0(pA), 0, 0
@@ -3631,23 +3509,9 @@ asm void vec4flt_CrossProduct(register f32* pA, register f32* pB, register f32* 
     psq_st     f4, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void vec4flt_CrossProduct(f32* pA, f32* pB, f32* pOut) {
-    f32 fX = pA[1] * pB[2] - pA[2] * pB[1];
-    f32 fY = pA[2] * pB[0] - pA[0] * pB[2];
-    f32 fZ = pA[0] * pB[1] - pA[1] * pB[0];
-
-    pOut[0] = fX;
-    pOut[1] = fY;
-    pOut[2] = fZ;
-    pOut[3] = 0.0f;
-}
-#endif
 
 // a - b into out (four floats)
-#ifdef __MWERKS__
-asm void Char_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Char_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -3659,19 +3523,9 @@ asm void Char_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
 // b + a into out (four floats)
-#ifdef __MWERKS__
-asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -3683,15 +3537,6 @@ asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec4Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-    pOut[3] = pB[3] + pA[3];
-}
-#endif
 
 // The lens's field-of-view scale, tan(fov / 2) / tan(30 degrees) (GoCamera.c): 1 for a 60-degree
 // lens, smaller when zoomed in. Visibility and camera distances are scaled by it.
@@ -3733,7 +3578,6 @@ void ByteSwap_Records(void** ppSrc, void** ppDst, SwapField* pFormat, int nField
         do {
             pField = pFormat;
             for (i = 0; i < nFields; i++) {
-                // port: *ppSrc is read and advanced as a u8* (BYTESWAP_SWAPDATA's parameter)
                 BYTESWAP_SWAPDATA((u8**)ppSrc, *ppDst, pField->nBytes, pField->nSize);
                 *ppDst = (u8*)*ppDst + pField->nBytes;
                 pField++;

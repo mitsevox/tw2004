@@ -1,25 +1,22 @@
-// GoBreakLine.c (EA's name, from its asserts; TW07 golf/hi-rendering/GoBreakLine.c): the putt's
-// break line, a line on the green from the ball that shows how the putt will break (BreakLine,
-// breakline.h). When the player stands over a putt, a copy of the ball is launched with the
-// putt's power for the distance and stepped a little each frame, laying a textured strip behind
-// it; the point where it came nearest the cup is kept for GameAnalysis_GetPuttBreakAngle. Also the
-// caddie's putt read in feet (BreakLine_GetCaddyTipInfo).
+// GoBreakLine.c: the putt's break line, a line on the green from the ball that shows how the putt
+// will break (BreakLine, breakline.h). When the player stands over a putt, a copy of the ball is
+// launched with the putt's power for the distance and stepped a little each frame, laying a
+// textured strip behind it; the point where it came nearest the cup is kept for
+// GameAnalysis_GetPuttBreakAngle. Also the caddie's putt read in feet (BreakLine_GetCaddyTipInfo).
 
 #include "golfer.h"
 #include "game.h"
 #include "camera.h"
 #include "breakline.h"
+#include "charstate.h"
 
 u8 gbBreakLineOn;            // a line was started (BreakLine_Reset); BreakLine_Update steps it
 BreakLine* gpBreakLine;      // the line's state, allocated by BreakLine_InitModule
 
-void SD_InitShaderObject(void* pMesh, int n, s32* pDesc);    // Skin.c: sets up a mesh object
-void SD_FreeShaderObject(void* pMesh);         // Skin.c: frees a mesh object
-void SD_DrawShaderObject(u8* pMesh);           // Skin.c
-void BreakLine_Vec3Add(f32* pA, f32* pB, f32* pOut);
-void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void SD_SetShaderTypeParameters(int nRow, void* pData);   // GoTerrain.c: calls row nRow's function with pData
+static void BreakLine_Render(int nView);
+static void BreakLine_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802843F8), before the 27.0f BreakLine_InitModule uses first; its body is unknown.
@@ -65,9 +62,9 @@ void BreakLine_InitForHole(void) {
     gpBreakLine->anColor[3] = 0x33;
     desc[0] = gSession.nSplitScreen ? 450 : 900;
     desc[1] = 1;
-    SD_InitShaderObject(gpBreakLine->aMesh[0], 5, desc);
+    SD_InitShaderObject(&gpBreakLine->aMesh[0], 5, desc);
     if (gSession.nSplitScreen) {
-        SD_InitShaderObject(gpBreakLine->aMesh[1], 5, desc);
+        SD_InitShaderObject(&gpBreakLine->aMesh[1], 5, desc);
     }
     uHash = FEtm_PackName("brkline");
     TG_iFindTextureGroupAndTexture(uHash, &gpBreakLine->pBank, &gpBreakLine->pTex);
@@ -83,16 +80,16 @@ void BreakLine_InitForHole(void) {
 
 // Frees the meshes BreakLine_InitForHole made (one per view) and turns the line off (gbBreakLineOn).
 void BreakLine_CloseAfterHole(void) {
-    SD_FreeShaderObject(gpBreakLine->aMesh[0]);
+    SD_FreeShaderObject(&gpBreakLine->aMesh[0]);
     if (gSession.nSplitScreen) {
-        SD_FreeShaderObject(gpBreakLine->aMesh[1]);
+        SD_FreeShaderObject(&gpBreakLine->aMesh[1]);
     }
     gbBreakLineOn = 0;
 }
 
 // Steps view nView's line (BreakLine_Render) while the line is on (gbBreakLineOn) and its player, a
 // human, stands over a putt within 75 of the hole with the target (vTarget) within an inch of the
-// pin (EA's test; distances in yards). A view's first call after the line is set up only clears
+// pin (distances in yards). A view's first call after the line is set up only clears
 // its abSkip.
 void BreakLine_Update(int nView) {
     int nPlayer = ViewController_GetActivePlayerNumber(nView);
@@ -114,11 +111,11 @@ void BreakLine_Update(int nView) {
 // Draws view nView's line, first growing it by one step: while the ball copy rolls, step it, lay
 // the next pair of vertices across its path, fade the line's alpha from fAB30 at the ball to fAB34
 // at the end, and trigger events 0x28 / 0x29 when it stops or starts to move away from the pin.
-void BreakLine_Render(int nView) {
+static void BreakLine_Render(int nView) {
     f32 vAxis[4] = {0.0f, 0.0f, 1.0f, 0.0f};
     int nPlayer = ViewController_GetActivePlayerNumber(nView);
     PrelitUVFill desc;
-    u16 aIndex[BREAKLINE_VERTS];        // the frame fits at least this many; the size is not known
+    u16 aIndex[BREAKLINE_VERTS];
     s32 nFrame;
     f32 vCross[4];
     f32 vDir[4];
@@ -161,7 +158,6 @@ void BreakLine_Render(int nView) {
                 // The ball's heading on the ground, as an angle about y from the z axis.
                 BreakLine_Vec4Sub(gpBreakLine->aBall[nView].vPos, gpBreakLine->aBall[nView].vPrev, vDir);
                 vDir[1] = 0.0f;
-                // EA bug: tests y, just cleared, where z was surely meant
                 if (vDir[0] != 0.0f || vDir[1] != 0.0f) {
                     LLMath_Normalize3(vDir, vDir);
                 }
@@ -207,8 +203,6 @@ void BreakLine_Render(int nView) {
                 if (gpBreakLine->anAAF0[nView] > gpBreakLine->nAAEC) {
                     gpBreakLine->anAAF0[nView] = 1;
                 }
-                // EA bug: a misplaced parenthesis compares the split-screen test's truth value with
-                // 450, so in split screen the line is never stopped at its length
                 if ((!gSession.nSplitScreen && gpBreakLine->anVerts[nView] + 2 >= 900) ||
                     (gSession.nSplitScreen && gpBreakLine->anVerts[nView] + 2) >= 450) {
                     gpBreakLine->abA91C[nView] = 0;
@@ -239,8 +233,8 @@ void BreakLine_Render(int nView) {
             desc.anim.fInv = 1.0f / gpBreakLine->fAB18;
             nFrame = gSession.nFrameCount;
             SD_SetShaderTypeParameters(5, &nFrame);
-            SD_FillShaderObject((ShaderObject*)gpBreakLine->aMesh[nView], &desc, 1);
-            SD_DrawShaderObject(gpBreakLine->aMesh[nView]);
+            SD_FillShaderObject(&gpBreakLine->aMesh[nView], &desc, 1);
+            SD_DrawShaderObject(&gpBreakLine->aMesh[nView]);
         }
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(1);
@@ -412,8 +406,7 @@ void BreakLine_GetCaddyTipInfo(int nView, f32* pLong, f32* pSide) {
 }
 
 // a + b into out (three floats)
-#ifdef __MWERKS__
-asm void BreakLine_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void BreakLine_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -425,18 +418,9 @@ asm void BreakLine_Vec3Add(register f32* pA, register f32* pB, register f32* pOu
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void BreakLine_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // a - b into out (four floats)
-#ifdef __MWERKS__
-asm void BreakLine_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void BreakLine_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -448,19 +432,9 @@ asm void BreakLine_Vec4Sub(register f32* pA, register f32* pB, register f32* pOu
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void BreakLine_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
-asm void BreakLine_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void BreakLine_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -472,11 +446,3 @@ asm void BreakLine_Vec3Sub(register f32* pA, register f32* pB, register f32* pOu
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void BreakLine_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif

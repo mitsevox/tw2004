@@ -1,4 +1,4 @@
-// mode22.h (our name): the state of game mode 22 (GameMode22.c).
+// mode22.h: the state of game mode 22 (GameMode22.c).
 
 #ifndef GAME_MODES_MODE22_H
 #define GAME_MODES_MODE22_H
@@ -6,7 +6,7 @@
 #include "game_types.h"
 #include "platform.h"
 
-// Game mode 22's state (gGameMode22, 0x1C bytes in .data).
+// Game mode 22's state (gGameMode22, 0x1C bytes).
 typedef struct GameMode22State {
     s32 nVariant;               // 0x0  0 the drives' points add up, 1 only the best drive counts
                                 //      (GameMode22_SetVariant, from the menu)
@@ -36,5 +36,11 @@ extern char gGameMode22DrivesLeftText[];
 // GameMode22.c: what the post-shot UI asks (GameUI.c GUI_IsPostShotUIAnimating)
 u8   GameMode22_IsActive(void);          // game mode 22 is being played
 u8   GameMode22_IsShowingWinner(void);   // a winner is decided and his 120 frames still run
+void GameMode22_Init(void);
+void GameMode22_StartEvent(void);
+void GameMode22_SetNumDrives(s32 nDrives);
+void GameMode22_SetVariant(s32 nVariant);
+s32  GameMode22_GetVariant(void);
+s32  GameMode22_GetHoleRecordIndex(s32 nHole);
 
 #endif

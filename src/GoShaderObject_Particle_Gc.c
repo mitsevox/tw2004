@@ -1,9 +1,6 @@
-// GoShaderObject_Particle_Gc.c (EA's name, from its asserts; also in EA's 2002 source tree): the
-// particle shader's buffers and drawing, and at its end the game's main-memory heap (made from the
-// OS arena by Mem_InitOnce) and a clock with five stopwatches that the main loop, golfer, UI and
-// audio code time things with. The heap and the stopwatches are this file's by their data: its
-// .sdata (0x802813A8-0x802813B8) and .sbss (0x80281F58-0x80281F70). Where it ends between
-// 0x8009554C and char_state.c is not proven.
+// GoShaderObject_Particle_Gc.c: the particle shader's buffers and drawing, and at its end the
+// game's main-memory heap (made from the OS arena by Mem_InitOnce) and a clock with five
+// stopwatches that the main loop, golfer, UI and audio code time things with.
 
 #include "engine.h"
 #include "gx.h"
@@ -12,7 +9,7 @@
 #include "psmgr.h"
 #include "unsorted/cull.h"
 
-// The main-memory heap's globals (Mem_InitOnce, Mem_AllocFunc), defined last-address-first.
+// The main-memory heap's globals (Mem_InitOnce, Mem_AllocFunc).
 s32 lbl_80281F68;                       // the heap's size
 int lbl_80281F64;                       // the heap
 u8* lbl_80281F60;                       // the end of the last block allocated
@@ -117,10 +114,9 @@ void fn_800944F8(SD_SShaderObject_Static* pObject) {
     Circular_MemFreeFunc(pSys);
 }
 
-void fn_800950CC(f32 s, f32 t);
-void fn_800950DC(int r, int g, int b, int a);
-void fn_800950F4(f32 x, f32 y, f32 z);
-void fn_800124A8(void);                                 // LLFont.c: end the primitive
+static void fn_800950CC(f32 s, f32 t);
+static void fn_800950DC(int r, int g, int b, int a);
+static void fn_800950F4(f32 x, f32 y, f32 z);
 
 // fake match: an identity inline for fn_80094534's colour bytes; its parameter is a frontend
 // variable numbered above the (u8) argument temps, which gives the original's registers for them
@@ -132,7 +128,7 @@ static inline u8 fn_80094534_Get(u8 x) {
 // colour channels. Their parameters are frontend temps: the value's copy into the second one's
 // parameter survives to register allocation and is coalesced there, one more allocator neighbour
 // per channel for t, the size and the constants, which gives the original's saved float
-// registers. port: `x = expr; if (x <= y) x = y;`
+// registers.
 static inline f32 fn_80094534_Read(f32 x) {
     return x;
 }
@@ -148,8 +144,8 @@ static inline f32 fn_80094534_Calc(f32 x, f32 y) {
 // plus its own velocity's difference from v60 eased out by 1 / (1 + f50 t)^4; it is skipped when
 // it ends up behind the camera. Its size, colour and alpha run linearly with time within limits,
 // and it spins by f18 + f1C t turns.
-void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
-                 u32 n) {
+static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
+                        u32 n) {
     // fake match: this declaration order (found by search) sets the float register allocation
     f32 fSin;
     f32 fDiff;
@@ -299,7 +295,7 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
         n = pSys->nCount - nStart;
         // fake match: n compared through a dead 64-bit round trip (the low word is n itself); the
         // dead sign word, deleted after allocation, moves the first scheduling pass to the
-        // original's order. port: a plain `nLive <= n`.
+        // original's order.
         if (nLive <= (u32)(s64)(s32)n) {
             n = nLive;
         }
@@ -319,7 +315,7 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
 // The buffer not being drawn is rebuilt from the one drawn last: its own live particles age by
 // fStep and those past the lifetime are dropped; then the particles the other buffer has beyond
 // them are carried over, aged by fCarried.
-void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+static void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     f32* pAge;
     u32 nStart;
     u32 i;
@@ -367,7 +363,7 @@ void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     while (i != nEnd) {
         pAge = (f32*)lbl_802813A8->apBuffers[nOther + 2] + pSys->nFirst + i;
         *((f32*)lbl_802813A8->apBuffers[nBuf + 2] + pSys->nFirst + i) = *pAge + pMsg->u.age.fCarried;
-        // EA copies four slots from each particle's on; the next three are other particles'
+        // Copies four slots from each particle's on; the next three are other particles'
         pSrc = (ParticleVertex*)lbl_802813A8->apBuffers[nOther] + pSys->nFirst + i;
         pDst = (ParticleVertex*)lbl_802813A8->apBuffers[nBuf] + pSys->nFirst + i;
         pDst[0] = pSrc[0];
@@ -387,7 +383,7 @@ void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 // Emits pMsg's particles after the live ones of the buffer not being drawn (at most as many as
 // fit, less one). Their ages run from fAgeSpread down; unless the settings' flag 0x1000 keeps a
 // slot whose f18 is not 1024, each gets a new position and velocity through the matrix.
-void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+static void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     u32 i;
     u32 nTotal;
     ParticleSystem* pSys;
@@ -460,19 +456,19 @@ void fn_80095088(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 
 // The vertex writes for fn_80094534's quads, straight to the GX FIFO: a texture coordinate, a
 // colour and a position.
-void fn_800950CC(f32 s, f32 t) {
+static void fn_800950CC(f32 s, f32 t) {
     *(f32*)0xCC008000 = s;
     *(f32*)0xCC008000 = t;
 }
 
-void fn_800950DC(int r, int g, int b, int a) {
+static void fn_800950DC(int r, int g, int b, int a) {
     *(volatile u8*)0xCC008000 = r;
     *(volatile u8*)0xCC008000 = g;
     *(volatile u8*)0xCC008000 = b;
     *(volatile u8*)0xCC008000 = a;
 }
 
-void fn_800950F4(f32 x, f32 y, f32 z) {
+static void fn_800950F4(f32 x, f32 y, f32 z) {
     *(f32*)0xCC008000 = x;
     *(f32*)0xCC008000 = y;
     *(f32*)0xCC008000 = z;
@@ -496,7 +492,7 @@ void Mem_InitOnce(void) {
     lbl_80281F68 = pEnd - pLo;
     pLo = OSInitAlloc(pLo, pEnd, 1);
     OSSetArenaLo(pLo);
-    // port: the heap's bounds rounded to 32 bytes
+    // the heap's bounds, each brought in to a multiple of 32 bytes
     lbl_80281F64 = OSCreateHeap((void*)(((uptr)pLo + 0x1F) & ~0x1F), (void*)((uptr)pEnd & ~0x1F));
     OSSetCurrentHeap(lbl_80281F64);
     OSSetArenaLo(pEnd);
@@ -521,7 +517,6 @@ void* Mem_AllocFunc(u32 uSize, u16 nAlign, int n) {
     pData = OSAllocFromHeap(__OSCurrHeap, uTotal);
     if (pData == NULL) return NULL;
     pBlock = pData;
-    // port: aligned by the address
     uOff = ((uptr)pBlock + sizeof(HeapBlockHead)) % nAlign;
     if (uOff != 0) {
         uOff = nAlign - uOff;

@@ -28,7 +28,7 @@ typedef struct ARAMHeap {
     u32        uBase;           // 0x18   the ARAM address of offset 0
     u32        nBlocks;         // 0x1C   block records
     void*      pCircularMem;    // 0x20   a block of the game's heap, freed with the heap
-                                //        (GoARAM_HeapClose); nothing in this build sets one
+                                //        (GoARAM_HeapClose); nothing sets one
 } ARAMHeap;
 LAYOUT_ASSERT(ARAMHeap, 0x24);
 
@@ -58,6 +58,7 @@ LAYOUT_ASSERT(ARQRequest, 0x20);
 u32  ARInit(u32* pStack, u32 nEntries);
 u32  ARGetBaseAddress(void);    // the first ARAM address past what the ARAM library keeps
 u32  ARGetSize(void);           // the ARAM's size, so the end of the ARAM GoARAM.c manages
+void ARQInit(void);
 void ARQPostRequest(ARQRequest* pRequest, u32 uOwner, u32 uType, u32 uPriority, u32 uSource, u32 uDest,
                     u32 uLength, void (*pfnCallback)(ARQRequest* pRequest));
 void ARQRemoveRequest(ARQRequest* pRequest);

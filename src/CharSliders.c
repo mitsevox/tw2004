@@ -1,11 +1,8 @@
-// CharSliders.c (EA's name: the file string of its Circular_MemAllocFunc calls; TW07 has it as
-// golf/animation/CharSliders.c, with CharSlider_Free in CharSliders_shared.c): a character's body
-// and face sliders, the created golfer's settings. CharSlider_CreateDefinitionsFromMem reads a
-// character's slider definitions from its file data and CharSlider_Free frees them;
-// CharSlider_UpdateCharacterBasedOnSliderValues takes the slider values (signed percentages),
-// lets the sliders limit and move each other, then scales the model's bones and weights the skin's
-// morph targets by them. The unit runs from CharSlider_Free (after GameMode26.c) to
-// CharSlider_UpdateCharacterBasedOnSliderValues; FE_PGATourMessages.c follows at 0x8010E58C.
+// CharSliders.c: a character's body and face sliders, the created golfer's settings.
+// CharSlider_CreateDefinitionsFromMem reads a character's slider definitions from its file data and
+// CharSlider_Free frees them; CharSlider_UpdateCharacterBasedOnSliderValues takes the slider values
+// (signed percentages), lets the sliders limit and move each other, then scales the model's bones and
+// weights the skin's morph targets by them.
 
 #include "engine.h"
 #include "character.h"
@@ -203,7 +200,7 @@ CharSliderDefs* CharSlider_CreateDefinitionsFromMem(u8** ppData) {
 }
 
 // The index of the slider whose id is nId, or -1 (also for NULL pDefs).
-int CharSlider_GetSliderIndex(CharSliderDefs* pDefs, s32 nId) {
+static int CharSlider_GetSliderIndex(CharSliderDefs* pDefs, s32 nId) {
     int i;
 
     if (pDefs == NULL) {
@@ -218,7 +215,7 @@ int CharSlider_GetSliderIndex(CharSliderDefs* pDefs, s32 nId) {
 }
 
 // Every slider back to its defaults: range 0..1, value 0, not fixed. NULL is ignored.
-void CharSlider_ResetGameSettings(CharSliderDefs* pDefs) {
+static void CharSlider_ResetGameSettings(CharSliderDefs* pDefs) {
     int i;
 
     if (pDefs != NULL) {
@@ -233,7 +230,7 @@ void CharSlider_ResetGameSettings(CharSliderDefs* pDefs) {
 
 // Set the sliders with ids 0..nSliders-1 from aValues, signed percentages (value = aValues[id] /
 // 100); an id no slider has is skipped.
-void CharSlider_SetInitialVirtualValues(CharSliderDefs* pDefs, int nSliders, u8* aValues) {
+static void CharSlider_SetInitialVirtualValues(CharSliderDefs* pDefs, int nSliders, u8* aValues) {
     int i;
     int n;
 
@@ -246,7 +243,7 @@ void CharSlider_SetInitialVirtualValues(CharSliderDefs* pDefs, int nSliders, u8*
 }
 
 // Keep every value in 0..0.99999.
-void CharSlider_ClampVirtualValues(CharSliderDefs* pDefs) {
+static void CharSlider_ClampVirtualValues(CharSliderDefs* pDefs) {
     int i;
     CharSliderValue* pValue;
 
@@ -265,7 +262,7 @@ void CharSlider_ClampVirtualValues(CharSliderDefs* pDefs) {
 // partner is not fixed either and the two values, taken as a 2-D vector, are longer than the
 // limit's fLength, both are scaled down to that length, so two sliders of a pair cannot both be
 // near full. NULL is ignored.
-void CharSlider_NormalizePairs(CharSliderDefs* pDefs) {
+static void CharSlider_NormalizePairs(CharSliderDefs* pDefs) {
     int i;
     int j;
     CharSliderDef* pDef;
@@ -305,7 +302,7 @@ void CharSlider_NormalizePairs(CharSliderDefs* pDefs) {
 // times the span's length is added to the linked slider's low end (link flag 1) or high end (flag
 // 2), clamped to 0..1, and the linked slider's value is moved to keep its place in its new range.
 // NULL is ignored.
-void CharSlider_PropogateEffects(CharSliderDefs* pDefs) {
+static void CharSlider_PropogateEffects(CharSliderDefs* pDefs) {
     int i;
     int j;
     CharSliderDef* pDef;
@@ -370,9 +367,8 @@ void CharSlider_PropogateEffects(CharSliderDefs* pDefs) {
 
 // fX's place between fFrom and fTo (0..1, clamped) as a blend from fA to fB; 0 when fFrom equals
 // fTo. Gives a slider bone's scale or a morph target's weight for a slider value.
-// EA bug: when fTo < fFrom the place is measured from fFrom instead of fTo, so any fX between them
-// comes out 1 (fB); both callers only pass fFrom < fTo.
-f32 CharSlider_CalculateActualModAmount(f32 fFrom, f32 fTo, f32 fX, f32 fA, f32 fB) {
+// Both callers only pass fFrom < fTo.
+static f32 CharSlider_CalculateActualModAmount(f32 fFrom, f32 fTo, f32 fX, f32 fA, f32 fB) {
     f32 fT;
 
     if (fFrom == fTo) {
@@ -392,7 +388,7 @@ f32 CharSlider_CalculateActualModAmount(f32 fFrom, f32 fTo, f32 fX, f32 fA, f32 
 // not including, fEnd), each of the range's bones, found by name id, is scaled on its axes (uAxes)
 // by the value's place in the range blended from the bone's fFrom to fTo
 // (CharSlider_CalculateActualModAmount, SKEL_ScaleBone). NULL either way does nothing.
-void CharSlider_SetBoneModifiers(CharSliderDefs* pDefs, CharModel* pModel) {
+static void CharSlider_SetBoneModifiers(CharSliderDefs* pDefs, CharModel* pModel) {
     int i;
     int j;
     int k;
@@ -433,7 +429,7 @@ void CharSlider_SetBoneModifiers(CharSliderDefs* pDefs, CharModel* pModel) {
 // (SkinMorph_SetTargetWeight, by its index in aMorphIds); the first 20 are also unmarked in the
 // blend node (SKABlender_ClearMorph) so the animation no longer sets them. NULL pDefs or pSkin does
 // nothing.
-void CharSlider_SetMorphTargets(CharSliderDefs* pDefs, Skin* pSkin, SKABlendNode* pNode) {
+static void CharSlider_SetMorphTargets(CharSliderDefs* pDefs, Skin* pSkin, SKABlendNode* pNode) {
     int i;
     int j;
     int k;

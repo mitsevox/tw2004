@@ -1,11 +1,9 @@
-// FE_PGATourMessages.c (EA's name, from its asserts): the PGA TOUR mode's front-end message
-// handlers (registered in FE_MessageTable.c): the tournament leaderboard, the season schedule, the
-// season wrap-up, starting the next season (PGADriver_ShowCalendar_AdvanceSeason, TW07's name), the
-// sponsorships (the profile's 11 sponsorship slots, SaveProfile.aSponsor: a sponsor signed as the
-// profile progresses, paying its start cash once and its bonus cash for every worn item of its
-// brand), the trophy room's tournament wins and Player of the Month awards, and the details of a
-// tournament won. The file starts at PGALeaderboard_FormatRow; the slider blending before it is
-// CharSliders.c's.
+// FE_PGATourMessages.c: the PGA TOUR mode's front-end message handlers (registered in
+// FE_MessageTable.c): the tournament leaderboard, the season schedule, the season wrap-up, starting the
+// next season (PGADriver_ShowCalendar_AdvanceSeason), the sponsorships (the profile's 11 sponsorship
+// slots, SaveProfile.aSponsor: a sponsor signed as the profile progresses, paying its start cash once
+// and its bonus cash for every worn item of its brand), the trophy room's tournament wins and Player of
+// the Month awards, and the details of a tournament won.
 
 #include "golfer.h"
 #include "game.h"
@@ -18,7 +16,6 @@
 #include "game/modes/pgatoursim.h"
 
 
-// .sbss is laid out last-defined-first, so these are in reverse address order.
 s32 gPgaScheduleCount;                  // how many tournaments gPgaScheduleEvents holds
 s32* gPgaScheduleEvents;                // the tournaments held this season, in order
                                         // (PGASchedule_Build; static memory, never freed)
@@ -29,11 +26,11 @@ s32* gPgaScheduleEvents;                // the tournaments held this season, in 
 // (GM_PgaTourSim_GetTotalScoreFromEntrantID with flag 1); szRounds the round scores so far
 // separated by spaces (a round scored 0 is left out); szMoney "$" and the money won as text
 // (UI_GetMoneyString), empty when none.
-void PGALeaderboard_FormatRow(char* szPlace, char* szName, char* szScore, char* szRounds,
-                              char* szMoney, int nEntrant) {
+static void PGALeaderboard_FormatRow(char* szPlace, char* szName, char* szScore, char* szRounds,
+                                     char* szMoney, int nEntrant) {
     int i;
     s32 nRoundScore;
-    char szAmount[128];                 // sizes unknown
+    char szAmount[128];
     char szRound[4];
     int nPlayer = FE_GetCurrUserID();
     s32 nGolfer = GM_PgaTourSim_GetGolferIDFromEntrantID(nPlayer, nEntrant);
@@ -524,14 +521,12 @@ void PGATourMsg_CheckAdvanceTournament(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 742: marks the tour statistics as needing an update (GM_PgaTourSim_SetStatsDirty(1); TW06:
-// GM_PgaTourSim_SetStatsDirty).
+// FE message 742: marks the tour statistics as needing an update (GM_PgaTourSim_SetStatsDirty(1)).
 void PGATourMsg_SetStatsDirty(MsgArg* pArgs, MsgArg* pResult) {
     GM_PgaTourSim_SetStatsDirty(1);
 }
 
-// FE message 743: marks the tour scores as needing an update (GM_PgaTourSim_SetScoresDirty(1); TW06:
-// GM_PgaTourSim_SetScoresDirty).
+// FE message 743: marks the tour scores as needing an update (GM_PgaTourSim_SetScoresDirty(1)).
 void PGATourMsg_SetScoresDirty(MsgArg* pArgs, MsgArg* pResult) {
     GM_PgaTourSim_SetScoresDirty(1);
 }
@@ -539,7 +534,6 @@ void PGATourMsg_SetScoresDirty(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 749: whether the player quit the tour round (the tour simulation's user-quit flag,
 // GM_PgaTourSim_DidUserQuit).
 void PGATourMsg_DidUserQuit(MsgArg* pArgs, MsgArg* pResult) {
-    // port: EA passes an argument GM_PgaTourSim_DidUserQuit ignores
     pResult->i = ((u8 (*)(int))GM_PgaTourSim_DidUserQuit)(0);
 }
 
@@ -567,7 +561,7 @@ void PGASponsor_GetSlot(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 755: the bonus cash of every worn item of a signed sponsor added up (the records of
 // FE_CrAP_CollectSponsorshipItems, which it fills first).
 void PGASponsor_GetTotalItemBonus(MsgArg* pArgs, MsgArg* pResult) {
-    char szName[0x34];                  // a CrAPRecord's name (0x24); size unknown, the frame fits 0x34
+    char szName[0x34];                  // a CrAPRecord's name
     s32 nBonusCash;
     s16 nSponsor;
     s32 nRecords = FE_CrAP_CollectSponsorshipItems();

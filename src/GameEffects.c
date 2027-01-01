@@ -1,6 +1,5 @@
-// GameEffects.c (EA's name: TW06's and TW07's golf/gamemode/GameEffects.c, GameEffects_*; both keep
-// this file's function order, which gives the names): the game's time rate (double time, half
-// time, super slow motion), the GameBreaker, and the heartbeat rumble.
+// GameEffects.c: the game's time rate (double time, half time, super slow motion), the GameBreaker, and
+// the heartbeat rumble.
 //
 // A GameBreaker is the dramatic moment of a shot: black letterbox bars, a wider field of view, its
 // own camera and a slow-down near the end, with its start and end sound events (0x3D..0x40). A
@@ -16,14 +15,13 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "comiccam.h"
+#include "game/earnings.h"
+#include "sitdev.h"
 
-u8    ComicCam_HasBallBeenHit(void);
-void  GameEffects_RenderPredictedGB(void);
-void  GameEffects_RenderScriptedGB(void);
-void  GameEffects_DrawLetterBoxes(f32 fHeight);
-// szName: a profile's name
-int   HighScoreRecords_CheckRecord(int a, int b, int c, char* szName, int nPlayer);
-u8    GM_IsPuttForWin(int nPlayer);
+static void  GameEffects_RenderPredictedGB(void);
+static void  GameEffects_RenderScriptedGB(void);
+static void  GameEffects_DrawLetterBoxes(f32 fHeight);
 
 GameEffects gGameEffects;   // the effects state (game.h; GameManager, GoGolfCam and others read it)
 
@@ -193,8 +191,7 @@ int GameEffects_BallUpdatesThisFrame(int nPlayer) {
     return 0.5f + gSession.fFrameTime / FRAME_TIME;
 }
 
-// The target nearest the player's aim point (an inline in EA's source; calling
-// GameModeSkillZoneBase_GetGreenTargetted directly does not match).
+// The target nearest the player's aim point.
 static inline int GE_CurrentTarget(int nPlayer) {
     return GameModeSkillZoneBase_GetGreenTargetted(nPlayer);
 }
@@ -509,7 +506,7 @@ void GameEffects_RenderGameBreakerEffects(void) {
 // putt) or 4 (any other shot) of the look-ahead ball across the ground and the letterbox is not
 // closing, off otherwise; the letterbox drawn (growing to 0.15 of the screen over the first 0.8 s);
 // fGBTime advanced, or run down while closing until the GameBreaker is over (half time off).
-void GameEffects_RenderPredictedGB(void) {
+static void GameEffects_RenderPredictedGB(void) {
     f32 fHeight;
     f32 fDist;
     f32 v[3];
@@ -554,7 +551,7 @@ void GameEffects_RenderPredictedGB(void) {
 // GameEffects_ScriptedGameBreakerBallHitTrigger), then down. From bBallHit on the letterbox is drawn
 // (growing to 0.15 of the screen over 0.8 s) and fGBTime advances, or runs down while closing until
 // the GameBreaker is over.
-void GameEffects_RenderScriptedGB(void) {
+static void GameEffects_RenderScriptedGB(void) {
     f32 fHeight;
     if (gGameEffects.bBallHit) {
         gGameEffects.f24 -= gSession.fFrameTime;
@@ -581,7 +578,7 @@ void GameEffects_RenderScriptedGB(void) {
 
 // The letterbox: two half-transparent black bars fHeight high (a fraction of the screen) at the top
 // and the bottom, drawn without depth writes; the depth and alpha-test modes are put back after.
-void GameEffects_DrawLetterBoxes(f32 fHeight) {
+static void GameEffects_DrawLetterBoxes(f32 fHeight) {
     f32 colour[4];
     f32 xy[8];
     f32 uv[8];
@@ -635,8 +632,8 @@ f32 GameEffects_FieldOfViewChange(void) {
     return 0.0f;
 }
 
-// The GameBreaker's depth-of-field change, which the camera scripts add: always 0 in this build.
-// fCurDof, the current depth of field, is not read (every caller passes it; TW07's takes curDOF).
+// The GameBreaker's depth-of-field change, which the camera scripts add: always 0.
+// fCurDof, the current depth of field, is not read (every caller passes it).
 f32 GameEffects_DepthOfFieldChange(f32 fCurDof) {
     return 0.0f;
 }
@@ -787,7 +784,7 @@ u8 GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext) {
 
 // Pauses or resumes a GameBreaker that is up (the pause menu, the mid-hole fly-by, GameMessages.c):
 // bPaused toggles, with the end event as it pauses (0x3E scripted, 0x40 predicted) and the start
-// event as it resumes (0x3D, 0x3F). The argument is not read (TW07's is bool pauseOn).
+// event as it resumes (0x3D, 0x3F). The argument is not read.
 void GameEffects_Pause(int a) {
     if (gGameEffects.bGameBreaker) {
         if (gGameEffects.bPaused) {

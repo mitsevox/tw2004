@@ -1,9 +1,7 @@
 #ifndef UNSORTED_CULL_H
 #define UNSORTED_CULL_H
 
-// Types shared by the camera / visibility code around 0x80007BC4 - 0x800083A4.
-// Original names unknown. Field names are unkOFFSET until their meaning is confirmed.
-// The render camera's lens (CameraSub here before) is camera.h's CamLens.
+// Types shared by the camera and visibility code. The render camera's lens is camera.h's CamLens.
 
 #include "camera.h"
 
@@ -91,5 +89,9 @@ float fn_80008360(Camera* cam);
 float fn_80008368(Camera* cam);
 CamLens* Camera_GetLens(Camera* cam);
 int fn_80008378(CamLens* sub);
+int  fn_80007CE8(RenderObj* obj, Camera* cam, int mode, float scale);
+void fn_800080D0(void);
+void fn_800080D4(void);
+void fn_800081C4(void);
 
 #endif

@@ -1,8 +1,6 @@
-// uiArc.c (our name; no TW06 or TW07 file has this code): the menu UI's arc element (UIArc, the UI
-// studio's plugin 8: UIArc_ProcessMessage): an arc, ring, pie or circle drawn as nSegments quads
-// from fStart to fEnd degrees, textured like uiProcessPolygon.c's polygons and shaded from one colour to
-// another (UIArc_Draw). It links far from the other UI runtime files, among the front end's
-// FE_CrAPDB.c neighbours.
+// uiArc.c: the menu UI's arc element (UIArc, the UI studio's plugin 8: UIArc_ProcessMessage): an arc,
+// ring, pie or circle drawn as nSegments quads from fStart to fEnd degrees, textured like
+// uiProcessPolygon.c's polygons and shaded from one colour to another (UIArc_Draw).
 
 #include "game_types.h"
 #include "llpict.h"
@@ -12,18 +10,8 @@
 #include "unsorted/cull.h"
 #include "camera.h"
 
-// uiProcessPolygon.c
-// port: declared as EA calls them: they take only (nTable, nEntry) and ignore the other three.
-void UI_LoadEntryPicture(s16 n2, s16 n0, s16 n8, s32 a, s32 b);
-void UI_ReleaseEntryPicture(s16 n2, s16 n0, s16 n8, s32 a, s32 b);
-void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
-void UI_GetPictureUVScale(f32* pOut, LLPict* pPict);
-f32  UI_GetDrawDepth(void);
-f32* UITransform_GetViewParams(void);   // uiTransform.c
-
 // The UI studio's colour add and multiply as of the last UIArc_Draw (like uiProcessPolygon.c's
 // gpUIPolyColourAdd, gpUIPolyColourMul); nothing reads them.
-// .sbss: defined in reverse address order (CodeWarrior lays it out last-defined-first).
 f32* gpUIArcColourAdd;
 f32* gpUIArcColourMul;
 
@@ -46,7 +34,7 @@ static f32 uiArc_StrippedFn2(f32 x) {
 // colour is colorA (flag 0x20: shaded from colorA to colorB along the arc; with flag 4 and not 2,
 // white with only the colours' alpha). Drawing stops at the first segment whose four corners are
 // all transparent. a and b are unused: UIArc_ProcessMessage passes 0, 0.
-void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
+static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     FEVertex aVtx[4];
     Vec4 aPos[4];
     Vec4 aOut[4];
@@ -61,9 +49,9 @@ void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     // fake match: the texture corners, colour, and far edge's sine and cosine are one-element
     // arrays: CodeWarrior turns each into a compiler temporary (numbered in order of first use),
     // which puts them after the other locals in the register allocator's order, as in the
-    // original. port: plain locals.
+    // original.
     f32 fCos2[1];
-    f64 fU0[1];         // f64: the original keeps these in 8-byte stack slots
+    f64 fU0[1];
     f32 fStep;
     f32 fStart;
     f32 fEnd;
@@ -158,7 +146,7 @@ void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     // fake match: uFlags through a dead 64-bit round trip (the low word is uFlags itself): its
     // high word's srawi takes an issue slot in the first scheduling pass, which moves fV0's add
     // after the other corners' conversions (EA's float registers); it is deleted after
-    // allocation. port: plain pArc->uFlags.
+    // allocation.
     fStart = PI * (((s32)(s64)(s32)pArc->uFlags & 0x10) ? 0.0f : pArc->fStart) / 180.0f;
     fEnd = PI * (((s32)(s64)(s32)pArc->uFlags & 0x10) ? 360.0f : pArc->fEnd) / 180.0f;
     colorA = pArc->colorA;

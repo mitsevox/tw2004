@@ -1,5 +1,5 @@
-// morphanim.h (our name): GoShaderObjectCommon_MorphAnimManager_Gc.c (EA's name, from its asserts),
-// the list of morph animations the shader objects play.
+// morphanim.h: GoShaderObjectCommon_MorphAnimManager_Gc.c, the list of morph animations the shader
+// objects play.
 
 #ifndef MORPHANIM_H
 #define MORPHANIM_H
@@ -7,7 +7,7 @@
 #include "engine.h"
 
 // A morph animation, which also holds its shader object's display list (StaticShaderObject.anim,
-// built by ShaderData_BuildDisplayList); only the fields known.
+// built by ShaderData_BuildDisplayList).
 typedef struct MorphAnim {
     u32  nListSize;             // 0x00  the display list's size in bytes
     void* pList;                // 0x04  the display list
@@ -41,5 +41,8 @@ void fn_8009727C(MorphAnim* pAnim);
 void fn_80097330(MorphAnim* pAnim, u16 nVert, s8* pDelta);
 void fn_80097474(MorphAnim* pAnim);
 void MorphAnim_Update(MorphAnim* pAnim, f32 fWeight);
+void fn_80097208(void);
+void fn_80097250(void);
+void fn_800977CC(void* arg0);
 
 #endif

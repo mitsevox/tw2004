@@ -81,8 +81,6 @@ void fn_80112C64(int bSplit) {
 
 void fn_80112CEC(void);
 void SKN_CloseModule(void);
-s32 fn_80037F80();
-s32 Grass_FreeTopTexture();
 void fn_80112DA0(void);
 
 void fn_80112CEC(void) {

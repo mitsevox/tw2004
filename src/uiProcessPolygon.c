@@ -1,16 +1,6 @@
-// uiProcessPolygon.c (EA's name, part of the UI studio runtime; fe_movies.c before 2026-09-29, a
-// filemap guess from a TW06 call-graph pairing): the menu UI's polygon element (the UI
-// studio's plugin 0: UIPoly_ProcessMessage, UIPoly_Draw), the pictures its elements load with their
-// screens, the loading screen and its progress bar of eight tiles, the start-up movies and the
-// full-screen pictures shown between them.
-// Why uiProcessPolygon.c: TW07's uiProcessPolygon.c holds UI_InitLoadingBar and
-// UI_DrawLoadingScreenAndProgressBar, the jobs of UI_InitLoadingBar and
-// UI_DrawLoadingScreenAndProgressBar here; TW07's uiProcessPolygon.h is included from Golf/MainLoop,
-// Golf/entry and golf/streaming, where this file's callers are (gomainloop.c, GoEntry.c,
-// StreamManager.c); TW06 lists uiprocesspolygon.c among the iStudio runtime files; and it links
-// between uiProcessInterface.c and uiText.c / uiTransform.c, in the UI runtime's alphabetical order.
-// EA's FE_Movies.c (TW06, TW07: FE_MakeMoviePath, FE_movieFade, FE_PlayIntroMovies) is
-// FE_Manager.c's movie code in this build.
+// uiProcessPolygon.c: the menu UI's polygon element (the UI studio's plugin 0: UIPoly_ProcessMessage,
+// UIPoly_Draw), the pictures its elements load with their screens, the loading screen and its progress
+// bar of eight tiles, the start-up movies and the full-screen pictures shown between them.
 
 #include "game_types.h"
 #include "llpict.h"
@@ -20,12 +10,13 @@
 #include "core/startup.h"
 #include "frontend/uisvec.h"
 #include "unsorted/cull.h"
+#include "game.h"
 
 // Per 'txf2' texture bank (gFEtmBanks): nonzero marks the bank's gUITxf2BankState at the menus'
-// shutdown (uiProcessInterface.c UI_CloseInterface); nothing in this build writes it.
+// shutdown (uiProcessInterface.c UI_CloseInterface); nothing writes it.
 u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 // Per 'txf2' texture bank: UI_FreeTxf2BankPixels frees a bank's pixels before a movie when its
-// nFreeBeforeMovie is positive (nothing sets it positive in this build).
+// nFreeBeforeMovie is positive (nothing sets it positive).
 UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
 UILoadingScreen gUILoadingScreen;       // the loading screen and its progress bar (UI_InitLoadingBar)
 f32 gUILoadingBarTilePos[8][2];         // the bar's tiles' x, y (UI_InitLoadingBarTilePos)
@@ -35,23 +26,13 @@ f32* gpUIPolyColourMul;                 // } UIPoly_Draw for UIPoly_TintVertex
 struct TexEntry* gpUILoadingBarTexture; // } the loading bar's texture and its bank
 struct TexBank*  gpUILoadingBarBank;    // } (UI_LoadLoadingBarTexture)
 
-void LLMath_Add(f32* pA, f32* pB, f32* pOut);
-void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
-void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep);
-void UIPoly_Draw(FEQuad* pQuad);
-void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
-void UI_LoadEntryPicture(s16 nTable, s16 nEntry);
-void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry);
-f32* UITransform_GetViewParams(void); // uiTransform.c
-void UI_GetPictureUVScale(f32* pOut, LLPict* pPict);
-void UI_InitForHole(void);
-void UI_DrawLoadingBarTile(int nPoint);
-void UI_ShowLoadingBarTile(s32 nTile);
-void UI_FadeInLoadingScreen(int nFrames);
-void UI_ShowLoadingScreen(void);
-void UI_OnFrontEndStart(void);
-void UI_RestoreAfterMovie(void);
-f32 UI_GetDrawDepth(void);
+static void LLMath_Add(f32* pA, f32* pB, f32* pOut);
+static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
+static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep);
+static void UIPoly_Draw(FEQuad* pQuad);
+static void UI_DrawLoadingBarTile(int nPoint);
+static void UI_ShowLoadingBarTile(s32 nTile);
+static void UI_FadeInLoadingScreen(int nFrames);
 static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p);
 
 u8 gbUIFirstMenuDraw = 1;               // cleared on the first menu draw (UI_ClearFirstMenuDraw)
@@ -69,7 +50,7 @@ static f32 fe_movies_StrippedFn(f32 x) {
 
 // Copy pSrc to pDst with its colour tinted to gpUIPolyColourMul * (colour + gpUIPolyColourAdd);
 // without bTint the colour is white and only the alpha is tinted.
-void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
+static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
     memcpy(pDst, pSrc, sizeof(FEVertex));
     if (bTint) {
         pDst->auColour[0] = gpUIPolyColourMul[0] * (pSrc->auColour[0] + gpUIPolyColourAdd[0]);
@@ -94,7 +75,7 @@ void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
 // and add, scaled by the transform's colour level and offset; the corners go through the current UI
 // transform, a perspective divide by the view distance, and are put at the front end's draw depth.
 // Nothing is drawn when all four corners are transparent.
-void UIPoly_Draw(FEQuad* pQuad) {
+static void UIPoly_Draw(FEQuad* pQuad) {
     FEVertex aVtx[4];
     Vec4 aPos[4];
     Vec4 aOut[4];
@@ -102,7 +83,7 @@ void UIPoly_Draw(FEQuad* pQuad) {
     f32 aColour[4][4];
     f32 vScale[4];
     f32 vAdd[4];
-    f32 vPictUV[4];     // UI_GetPictureUVScale fills all four, two are used; EA's buffer is 16 bytes
+    f32 vPictUV[4];     // UI_GetPictureUVScale fills all four, two are used
     f32 fDist;
     f32 fZ;
     f32 fProj;
@@ -241,8 +222,9 @@ void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32*
 
 // When a screen loads (message -1 of the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry (flag 2 set, flag 1 clear), decode its picture (UI_DecodeEntryPicture:
-// entry nEntry of the picture table). nTable -1: no entry, nothing to do.
-void UI_LoadEntryPicture(s16 nTable, s16 nEntry) {
+// entry nEntry of the picture table). nTable -1: no entry, nothing to do. The last three arguments
+// are not read.
+void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
@@ -253,7 +235,7 @@ void UI_LoadEntryPicture(s16 nTable, s16 nEntry) {
 }
 
 // Clear gbUIFirstMenuDraw (uiProcessInterface.c calls it on the first menu draw and at the menus'
-// shutdown; nothing else happens there in this build).
+// shutdown; nothing else happens there).
 void UI_ClearFirstMenuDraw(void) {
     gbUIFirstMenuDraw = 0;
 }
@@ -261,8 +243,8 @@ void UI_ClearFirstMenuDraw(void) {
 // When a screen unloads (message -3 of the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry (flag 2 set, flag 1 clear), wait for the GPU (DL_vWaitForEndOfDrawing) and mark
 // its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it on the
-// next frame).
-void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry) {
+// next frame). The last three arguments are not read.
+void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
@@ -284,18 +266,14 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
 
     switch (nMsg) {
     case -1:
-        // port: EA passes arguments UI_LoadEntryPicture ignores
-        ((void (*)(s16, s16, s16, int, int))UI_LoadEntryPicture)(pQuad->nTable, pQuad->nEntry,
-                                                               pQuad->nA, 0, 0);
+        UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nA, 0, 0);
         break;
     case -2:
-        // port: EA passes arguments UIPoly_Draw ignores
+        // UIPoly_Draw uses only the first argument
         ((void (*)(FEQuad*, int, int))UIPoly_Draw)(pQuad, 0, 0);
         break;
     case -3:
-        // port: EA passes arguments UI_ReleaseEntryPicture ignores
-        ((void (*)(s16, s16, s16, int, int))UI_ReleaseEntryPicture)(pQuad->nTable, pQuad->nEntry,
-                                                                  pQuad->nA, 0, 0);
+        UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nA, 0, 0);
         break;
     case 0:
         pQuad->aVtx[pArgs[0].n].fX = pArgs[1].f;
@@ -357,7 +335,7 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
     }
 }
 
-// Run with the other set-ups before each hole (HoleLoader_PostHoleInit); empty in this build.
+// Run with the other set-ups before each hole (HoleLoader_PostHoleInit); empty.
 void UI_InitForHole(void) {
 }
 
@@ -400,7 +378,7 @@ void UI_LoadLoadingBarTexture(void) {
 
 // Decode the loading screen's picture from the 'load' object's data into gUILoadingScreen.pPicture,
 // unless one is there.
-void UI_DecodeLoadingPicture(void) {
+static void UI_DecodeLoadingPicture(void) {
     if (gUILoadingScreen.pPicture == NULL) {
         gUILoadingScreen.pPicture = Pict_CreateFromMemory(gpFEtmLoadScreenData, gFEtmLoadScreenInfo.uSize);
     }
@@ -509,7 +487,7 @@ void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state) {
 
 // Draw loading-bar tile nTile in a frame of its own (start the frame, draw the tile, end the frame,
 // step the audio).
-void UI_ShowLoadingBarTile(s32 nTile) {
+static void UI_ShowLoadingBarTile(s32 nTile) {
     Displ_FrameStart();
     UI_DrawLoadingBarTile(nTile);
     Displ_FrameEnd();
@@ -521,7 +499,7 @@ void UI_ShowLoadingBarTile(s32 nTile) {
 // Draw tile nPoint of the loading bar at point nPoint of gUILoadingBarTilePos, an eighth of the
 // screen wide and 0.142 high, from the loading bar's texture: tiles 0-3 come from its top half, 4-7
 // from its bottom half (their u runs past 1 and wraps).
-void UI_DrawLoadingBarTile(int nPoint) {
+static void UI_DrawLoadingBarTile(int nPoint) {
     f32 afColour[4];
     f32 afXY[8];
     f32 afUV[8];
@@ -536,7 +514,7 @@ void UI_DrawLoadingBarTile(int nPoint) {
     RenderState_SetDrawFlags(0x50);
     RenderState_Flush();
     afColour[0] = 0.5f;
-    afColour[3] = 0.25f;        // EA code: overwritten at once
+    afColour[3] = 0.25f;        // overwritten at once
     afColour[1] = 0.5f;
     afColour[2] = 0.5f;
     afColour[3] = 0.5f;
@@ -576,7 +554,7 @@ void UI_ShowLoadingScreen(void) {
 
 // Decode the loading screen's picture from the 'load' object's data, show it for nFrames frames
 // fading in over 30 (UI_ShowPictureFadingIn), wait for the GPU (DL_vWaitForEndOfDrawing), then free it.
-void UI_FadeInLoadingScreen(int nFrames) {
+static void UI_FadeInLoadingScreen(int nFrames) {
     LLPict* pPict;
 
     pPict = Pict_CreateFromMemory(gpFEtmLoadScreenData, gFEtmLoadScreenInfo.uSize);
@@ -613,8 +591,7 @@ void UI_ShowDemoLoadingScreen(void) {
     RenderState_Flush();
 }
 
-// Called by GoEntry.c each time the menus start (game type 3), before the intro movie; empty in
-// this build.
+// Called by GoEntry.c each time the menus start (game type 3), before the intro movie; empty.
 void UI_OnFrontEndStart(void) {
 }
 
@@ -623,8 +600,8 @@ void UI_OnFrontEndStart(void) {
 // "tigcam01" / "tigcam02" at random (any button skips it); then the first 'LEGL' picture startUp.c
 // kept, shown for 180 frames (fading in over 30) and freed.
 void UI_PlayStartUpMovies(void) {
-    char szPath[0x40];          // the size is unknown: the frame leaves 0x40 bytes for it
-    char szName[0x40];          // the size is unknown: the frame leaves 0x40 bytes for it
+    char szPath[0x40];
+    char szName[0x40];
     LLPict* pPict;
 
     FE_MakeMoviePath("eas", szPath);
@@ -644,7 +621,7 @@ void UI_PlayStartUpMovies(void) {
 
 // Show pPict over the whole screen for nFrames frames, a frame each (with the audio stepped and the
 // disc checked, DiscError_WaitForDrive), its alpha rising by fStep a frame from 0 up to 1.
-void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
+static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
     f32 fAlpha = 0.0f;
     int i;
 
@@ -666,7 +643,7 @@ void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
 // Draw pPict over the whole 512 x 448 screen at alpha fAlpha (colour 0.5, the renderer's full
 // strength, alpha 0.5 * fAlpha), through a frame buffer of its own, then put the previous frame
 // buffer back.
-void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
+static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     f32 afColour[4];
     f32 afXY[8];
     f32 afUV[8];
@@ -696,7 +673,7 @@ void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
 
 // Before a movie (FE_Manager.c FE_PreMovieSetup): free the pixel data
 // (TX_vFreeTextureDataInTextureGroup) of each 'txf2' texture bank whose gUITxf2BankState
-// nFreeBeforeMovie is positive, waiting for the GPU first. Nothing in this build makes it positive
+// nFreeBeforeMovie is positive, waiting for the GPU first. Nothing makes it positive
 // (FE_Manager.c only clears it), so nothing is freed.
 void UI_FreeTxf2BankPixels(void) {
     int i;
@@ -709,7 +686,7 @@ void UI_FreeTxf2BankPixels(void) {
     }
 }
 
-// Called after a movie (FE_Manager.c FE_PostMovieSetup); empty in this build.
+// Called after a movie (FE_Manager.c FE_PostMovieSetup); empty.
 void UI_RestoreAfterMovie(void) {
 }
 
@@ -732,8 +709,7 @@ void UI_GetPictureUVScale(f32* pOut, LLPict* pPict) {
 }
 
 // b + a into out (four floats)
-#ifdef __MWERKS__
-asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -745,15 +721,6 @@ asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void LLMath_Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-    pOut[3] = pB[3] + pA[3];
-}
-#endif
 
 // Makes spFrameBuffer_p the current render context's frame buffer (GoRenderCtx_Gc.c
 // RC_vSetRenderCtxFrameBuffer).

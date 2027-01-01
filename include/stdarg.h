@@ -1,10 +1,5 @@
-// stdarg.h (our copy): variable argument lists for game code, the way MSL defines them. Under
-// CodeWarrior a va_list is the PowerPC EABI save area record, filled by the compiler's own
-// __builtin_va_info; va_arg goes through MSL's __va_arg. SN ProDG (GCC 2.95, the shared file
-// library) predates __builtin_va_list, so it gets the same record and no macros: none of its code
-// takes variable arguments. Any other compiler gets its builtins.
-// The guard is the SDK C library's (extern/sdk/libc/stdarg.h): MSL sources reach both copies, and
-// whichever comes first must stand for the other.
+// stdarg.h: variable argument lists for game code. A va_list records where a function's arguments
+// were saved and which one is read next; va_arg steps through them with __va_arg.
 
 #ifndef _STDARG_H_
 #define _STDARG_H_
@@ -15,7 +10,7 @@ typedef struct {
     char fpr;                   // 0x01  next float register to read
     char reserved[2];           // 0x02
     char* input_arg_area;       // 0x04  the caller's stack arguments
-    char* reg_save_area;        // 0x08  where the prologue saved r3-r10 and f1-f8
+    char* reg_save_area;        // 0x08  where the arguments passed in registers were saved
 } __va_list[1];
 typedef __va_list va_list;
 #endif

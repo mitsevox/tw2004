@@ -1,6 +1,6 @@
-// GoHoleLoader.c (EA's name, from TW07's golf/HoleLoader/GoHoleLoader.c): loading a hole. The game
-// queues a hole load (a new hole, a playoff, a disc swap); the main loop then closes the current
-// hole, streams the new hole's files in and runs every system's per-hole set-up.
+// GoHoleLoader.c: loading a hole. The game queues a hole load (a new hole, a playoff, a disc swap);
+// the main loop then closes the current hole, streams the new hole's files in and runs every
+// system's per-hole set-up.
 
 #include "game.h"
 #include "engine.h"
@@ -20,6 +20,13 @@
 
 HoleLoaderState  gHoleLoader;
 HoleLoaderState* gpHoleLoader = &gHoleLoader;
+
+static void HoleLoader_PreHoleInit(void);
+static void HoleLoader_PostHoleInit(void);
+static void HoleLoader_OnLoadQueuedHole(void);
+static void HoleLoader_OnQueueNextHole(void);
+static void HoleLoader_OnPreHoleInit(void);
+static void HoleLoader_OnPostHoleInit(void);
 
 void HoleLoader_vLoadQueuedHole(void) {
     HoleLoader_OnLoadQueuedHole();
@@ -47,13 +54,13 @@ void HoleLoader_ResetQueueNextHole(void) {
     gpHoleLoader->bHoleQueued = 0;
 }
 
-void HoleLoader_PreHoleInit(void) {
+static void HoleLoader_PreHoleInit(void) {
     HoleLoader_OnPreHoleInit();
     SitDev_vInitBeforeHole();
     fn_8006A89C();
 }
 
-void HoleLoader_PostHoleInit(void) {
+static void HoleLoader_PostHoleInit(void) {
     GR_vInitForHole();
     BreakLine_InitForHole();
     fn_8002BC6C();
@@ -94,14 +101,14 @@ void HoleLoader_CloseCurrentHole(void) {
     }
 }
 
-void HoleLoader_OnLoadQueuedHole(void) {
+static void HoleLoader_OnLoadQueuedHole(void) {
 }
 
-void HoleLoader_OnQueueNextHole(void) {
+static void HoleLoader_OnQueueNextHole(void) {
 }
 
-void HoleLoader_OnPreHoleInit(void) {
+static void HoleLoader_OnPreHoleInit(void) {
 }
 
-void HoleLoader_OnPostHoleInit(void) {
+static void HoleLoader_OnPostHoleInit(void) {
 }

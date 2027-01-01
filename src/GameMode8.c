@@ -1,13 +1,11 @@
-// GameMode8.c (our name): speed golf, the code of game modes 6, 7 and 8 (GM_IsSpeedGolfMode). EA's
-// own words: TW06's events SpeedgolfReady / SpeedgolfGo (0x44 / 0x45 here) and TW07's UI calls
-// GM_vGetSpeedGolfHoleScore, GM_vGetSpeedGolfWinner and GM_vTimerOut. After each shot the golfer
-// runs to the ball as the ball-placement cursor (PlaceBall_UpdateMomentums), faster with a button:
-// speed golf's golfer states replace the ball flight (12, and 24), and add a countdown before each
-// hole (25) and the end of a player's hole (26). Mode 8 (SpeedGolf_Init) is solo against the clock:
-// a hole scores its seconds (Player.n290) plus 3 a stroke, and a full round under the course's
-// limits wins a prize (SpeedGolf_GetWinner). Mode 6 (GameMode6.c) is two players at match play: the
-// first to hole out wins the hole (SpeedGolfMatch_*). Mode 7 (GameMode7.c) is two players who start
-// with 3000 points each and trade points on 42 events (SpeedGolfPoints_*,
+// GameMode8.c: speed golf, the code of game modes 6, 7 and 8 (GM_IsSpeedGolfMode). After each shot
+// the golfer runs to the ball as the ball-placement cursor (PlaceBall_UpdateMomentums), faster with
+// a button: speed golf's golfer states replace the ball flight (12, and 24), and add a countdown
+// before each hole (25) and the end of a player's hole (26). Mode 8 (SpeedGolf_Init) is solo
+// against the clock: a hole scores its seconds (Player.n290) plus 3 a stroke, and a full round
+// under the course's limits wins a prize (SpeedGolf_GetWinner). Mode 6 (GameMode6.c) is two players
+// at match play: the first to hole out wins the hole (SpeedGolfMatch_*). Mode 7 (GameMode7.c) is
+// two players who start with 3000 points each and trade points on 42 events (SpeedGolfPoints_*,
 // SpeedGolf_TradeEventPoints): one who holes out drains the other's points and plays the hole again
 // from the tee until the other finishes, and one whose points run out loses.
 
@@ -18,6 +16,7 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 #include "unsorted/cull.h"
+#include "core/gameaudio.h"
 
 // A course's limits for mode 8's prize (SpeedGolf_GetWinner): a round's seconds plus 3 a stroke
 // under nLimit5000 wins 5000, under nLimit2500 2500, under nLimit1000 1000.
@@ -45,7 +44,7 @@ typedef struct SGEvent {
 // out of bounds, hazard and sand on the replay; 33 three holes won in a row, 34 more; 35 a win after
 // three or more losses; 37 fewer strokes than the other on the hole; 38 the replay's first shot; 39
 // back to the tee (button 0x25); 40 lost (points ran out) and 41 won that way. 15, 16 and 36 are
-// not given in this build.
+// not given.
 SGEvent gSpeedGolfEvents[42] = {
     {(u64)1 << 0, 50}, {(u64)1 << 1, 100}, {(u64)1 << 2, 150},
     {(u64)1 << 3, 150}, {(u64)1 << 4, -50}, {(u64)1 << 5, -75},
@@ -88,8 +87,7 @@ u8  gSpeedGolfFirstHoleTips;
 // Set every unpaused frame (SpeedGolf_UpdatePlayers); the first mode 7 player to go back to the
 // shot state (1) in a frame clears it, and the other waits for the next frame (nSGFlags bit 20).
 u8  gSpeedGolfCanSwitchToShot;
-u8    Gaud_GetCommentStatus(void);
-void  SpeedGolf_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void  SpeedGolf_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 // The run's pace (fCB4): a button press adds gSpeedGolfPaceBoost; it falls by gSpeedGolfPaceDecay
 // a frame, or gSpeedGolfPaceIdleDecay once the button has not been pressed for
 // gSpeedGolfPaceIdleTime seconds; it stays within gSpeedGolfPaceMin..gSpeedGolfPaceMax.
@@ -106,35 +104,34 @@ SGLog gSpeedGolfEventLog[100];
 // instead of folding in its own 1.0f (the original has this constant first in the file's .sdata2)
 const f32 lbl_80284708[1] = {1.0f};
 
-void  SpeedGolf_ShowEvent(s32 nSlot, s32 nEvent, s32 nPoints);
-void  SpeedGolf_ResetRunDelay(int nPlayer);
+static void  SpeedGolf_ShowEvent(s32 nSlot, s32 nEvent, s32 nPoints);
+static void  SpeedGolf_ResetRunDelay(int nPlayer);
 
-u8    SpeedGolf_HoleFinished(int nPlayer, u8 bCheck);
-u8    SpeedGolf_GameFinished(u8 bCheck);
-void  SpeedGolf_EndHole(void);
-s32   SpeedGolf_GetHoleTimeScore(int nPlayer, int nHole);
-s32   SpeedGolf_GetTotalTimeScore(int nPlayer);
-void  SpeedGolf_CountdownInit(int nPlayer);
-void  SpeedGolf_CountdownUpdate(int nPlayer);
-void  SpeedGolf_CountdownExit(int nPlayer);
-void  SpeedGolf_RunInit(int nPlayer);
-void  SpeedGolfPoints_ScoreHoledShotLength(int nPlayer, int nOther);
-f32   SpeedGolf_GroundDistance(f32* pA, f32* pB);
-void  SpeedGolf_RunUpdate(int nPlayer);
-void  SpeedGolf_RunExit(int nPlayer);
-void  SpeedGolf_UpdatePlayers(void);
-void  SpeedGolf_HoleOverInit(int nPlayer);
-void  SpeedGolf_HoleOverUpdate(int nPlayer);
-void  SpeedGolf_HoleOverExit(int nPlayer);
-void  SpeedGolf_ShowPoints(s32 nSlot, s32 nPoints, s32 bReset);
-void  SpeedGolf_SendMessage19(s32 nSlot, s32 n);
-void  SpeedGolf_ShowReady(void);
-void  SpeedGolf_ShowStopBallPrompt(s32 nSlot, s32 bShow);
-void  SpeedGolf_ShowRunTip(s32 nSlot, s32 nTip);
-void  SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir);
-void  SpeedGolf_ShowGo(void);
-void  SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints);
-void  SpeedGolf_StartComment(s32 nLine, s32 a);
+static u8    SpeedGolf_HoleFinished(int nPlayer, u8 bCheck);
+static u8    SpeedGolf_GameFinished(u8 bCheck);
+static void  SpeedGolf_EndHole(void);
+static s32   SpeedGolf_GetHoleTimeScore(int nPlayer, int nHole);
+static void  SpeedGolf_CountdownInit(int nPlayer);
+static void  SpeedGolf_CountdownUpdate(int nPlayer);
+static void  SpeedGolf_CountdownExit(int nPlayer);
+static void  SpeedGolf_RunInit(int nPlayer);
+static void  SpeedGolfPoints_ScoreHoledShotLength(int nPlayer, int nOther);
+static f32   SpeedGolf_GroundDistance(f32* pA, f32* pB);
+static void  SpeedGolf_RunUpdate(int nPlayer);
+static void  SpeedGolf_RunExit(int nPlayer);
+static void  SpeedGolf_UpdatePlayers(void);
+static void  SpeedGolf_HoleOverInit(int nPlayer);
+static void  SpeedGolf_HoleOverUpdate(int nPlayer);
+static void  SpeedGolf_HoleOverExit(int nPlayer);
+static void  SpeedGolf_ShowPoints(s32 nSlot, s32 nPoints, s32 bReset);
+static void  SpeedGolf_SendMessage19(s32 nSlot, s32 n);
+static void  SpeedGolf_ShowReady(void);
+static void  SpeedGolf_ShowStopBallPrompt(s32 nSlot, s32 bShow);
+static void  SpeedGolf_ShowRunTip(s32 nSlot, s32 nTip);
+static void  SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir);
+static void  SpeedGolf_ShowGo(void);
+static void  SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints);
+static void  SpeedGolf_StartComment(s32 nLine, s32 a);
 
 // Game mode 8, solo speed golf, starts (GM_SetModeType): its callbacks go in, all shared with modes
 // 6 and 7 (GameMode6.c, GameMode7.c) apart from this setup, the hole's end (SpeedGolf_HoleFinished,
@@ -264,8 +261,6 @@ void SpeedGolfMatch_EndHole(void) {
             return;
         }
         if (Player_IsHoled(1)) {
-            // EA bug: player 1's win is marked in player 0's nModePoints (asm 800F9CDC stores
-            // through gPlayers, not gPlayers + 1)
             gPlayers[0].nModePoints[Game_CurHoleIndex()] = 1;
             gPlayers[1].nHolesWon++;
         }
@@ -405,7 +400,7 @@ u8 SpeedGolfPoints_GameFinished(u8 bCheck) {
 // (GM_GetElapsedHoleTime) goes into n290 if none is stored yet (even when bCheck only asks); the
 // hole is over when holed or when the time ran out (nSGFlags bit 26, SpeedGolf_TimerOut). nPlayer
 // and bCheck are not read.
-u8 SpeedGolf_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 SpeedGolf_HoleFinished(int nPlayer, u8 bCheck) {
     if (gPlayers[0].n290[Game_CurHoleIndex()] == 0 && Player_IsHoled(0)) {
         gPlayers[0].n290[Game_CurHoleIndex()] = GM_GetElapsedHoleTime();
     }
@@ -417,7 +412,7 @@ u8 SpeedGolf_HoleFinished(int nPlayer, u8 bCheck) {
 
 // Mode 8's pfnGameFinished: over when no selected hole is left after the current one. bCheck is not
 // read.
-u8 SpeedGolf_GameFinished(u8 bCheck) {
+static u8 SpeedGolf_GameFinished(u8 bCheck) {
     int h;
     for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
@@ -436,7 +431,7 @@ u8 SpeedGolf_GoToPlayoff(u8 bCheck) {
 // (SpeedGolf_GetHoleTimeScore) is worked out and thrown away; with nScoringType
 // GM_SCORING_HOLES_WON (what mode 8 sets) each of players 0 and 1 who holed out wins the hole
 // (nModePoints 1, nHolesWon + 1).
-void SpeedGolf_EndHole(void) {
+static void SpeedGolf_EndHole(void) {
     if (gpGame->nScoringType == GM_SCORING_STROKES) {
         SpeedGolf_GetHoleTimeScore(0, Game_CurHoleIndex());
         if (gNumPlayersSetUp > 1) {
@@ -483,7 +478,7 @@ void SpeedGolf_EndGame(void) {
 
 // A hole's time score: its seconds (n290) plus 30 a stroke. Only SpeedGolf_GetTotalTimeScore's sum
 // is ever used (by the UI); the scorecard, SG_Score and the prize count 3 a stroke instead.
-s32 SpeedGolf_GetHoleTimeScore(int nPlayer, int nHole) {
+static s32 SpeedGolf_GetHoleTimeScore(int nPlayer, int nHole) {
     return gPlayers[nPlayer].n290[nHole] + gPlayers[nPlayer].nStrokes[nHole] * 30;
 }
 
@@ -501,7 +496,7 @@ s32 SpeedGolf_GetTotalTimeScore(int nPlayer) {
 // The wait before the run to the ball (nC38, 59 frames from SpeedGolf_ResetRunDelay): counts it
 // down a frame, stopping at -1. Returns 1 while waiting, 0 on the frame it runs out (the run
 // starts), -1 every frame after (running).
-s32 SpeedGolf_TickRunDelay(int nPlayer) {
+static s32 SpeedGolf_TickRunDelay(int nPlayer) {
     if (gPlayers[nPlayer].nC38 != -1) {
         gPlayers[nPlayer].nC38--;
     }
@@ -513,7 +508,7 @@ s32 SpeedGolf_TickRunDelay(int nPlayer) {
 
 // Starts the wait before the run to the ball: nC38 59 frames (SpeedGolf_TickRunDelay counts it
 // down).
-void SpeedGolf_ResetRunDelay(int nPlayer) {
+static void SpeedGolf_ResetRunDelay(int nPlayer) {
     gPlayers[nPlayer].nC38 = 59;
 }
 
@@ -540,7 +535,7 @@ void SpeedGolf_StartHole(void) {
 // (nC54, nSGFlags bit 1) with "ready" shown (SpeedGolf_ShowReady), the clock reset (message 17, 3),
 // the player's panel and HUD messages sent, the run and deferred-switch flags (bits 0 and 20) off
 // and the points shown; the event log starts again (gSpeedGolfEventLogCount 0).
-void SpeedGolf_CountdownInit(int nPlayer) {
+static void SpeedGolf_CountdownInit(int nPlayer) {
     int i;
     if (nPlayer == 0) {
         gPlayers[nPlayer].nUISlot = 2;
@@ -586,13 +581,12 @@ void SpeedGolf_CountdownInit(int nPlayer) {
     gSpeedGolfEventLogCount = 0;
 }
 
-// Golfer state 25, update: the countdown (nC54) runs; player 0 triggers event 0x44 (TW06's
-// SpeedgolfReady) once (nSGFlags bit 12) and plays comment 0x27 with 59 frames left. At 0 player 0
-// shows "go" (SpeedGolf_ShowGo), starts the clock (message 17, 2), plays comment 0x26 and triggers
-// event 0x45 (SpeedgolfGo); every player then gets 44 frames with bit 2 in place of bit 1
-// (SpeedGolfPoints_ClearStartFlags ends them in mode 7) and goes to the shot setup (state 2) with
-// the swing HUD on.
-void SpeedGolf_CountdownUpdate(int nPlayer) {
+// Golfer state 25, update: the countdown (nC54) runs; player 0 triggers event 0x44 once (nSGFlags
+// bit 12) and plays comment 0x27 with 59 frames left. At 0 player 0 shows "go" (SpeedGolf_ShowGo),
+// starts the clock (message 17, 2), plays comment 0x26 and triggers event 0x45; every player then
+// gets 44 frames with bit 2 in place of bit 1 (SpeedGolfPoints_ClearStartFlags ends them in mode 7)
+// and goes to the shot setup (state 2) with the swing HUD on.
+static void SpeedGolf_CountdownUpdate(int nPlayer) {
     gPlayers[nPlayer].nC54--;
     if (gPlayers[nPlayer].nC54 == 59 && nPlayer == 0) {
         SpeedGolf_StartComment(0x27, 2);
@@ -618,8 +612,8 @@ void SpeedGolf_CountdownUpdate(int nPlayer) {
     }
 }
 
-// Golfer state 25 (the countdown), exit: empty in this build.
-void SpeedGolf_CountdownExit(int nPlayer) {
+// Golfer state 25 (the countdown), exit: empty.
+static void SpeedGolf_CountdownExit(int nPlayer) {
 }
 
 // Mode 7's pfnSwingUpdate (every frame of the swing state): counts nC54 down, and once it runs out
@@ -635,7 +629,7 @@ void SpeedGolfPoints_ClearStartFlags(int nPlayer) {
 // player), the ball's reaction event and emotion flags are cleared (fn_8006ACF8, fn_8006BAA8), the
 // wait before the run starts (SpeedGolf_ResetRunDelay) and nRunStartLie keeps the ball's lie (not
 // read anywhere).
-void SpeedGolf_RunInit(int nPlayer) {
+static void SpeedGolf_RunInit(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
     Mem_cpy(&p->ballBefore, &p->ball, sizeof(Ball));
     p->ballBefore.nPlayer = -1;
@@ -647,7 +641,7 @@ void SpeedGolf_RunInit(int nPlayer) {
 
 // The commentary line for event nEvent (gSpeedGolfEventComments, playlist 4): only events 0 to 36
 // have one, and 0xFFFF is none.
-void SpeedGolf_PlayEventComment(int nEvent) {
+static void SpeedGolf_PlayEventComment(int nEvent) {
     // Read before the range check, but in bounds: the table has 44 entries and no caller passes an
     // event above 41 (0x29).
     u16 nSound = gSpeedGolfEventComments[nEvent];
@@ -665,7 +659,7 @@ void SpeedGolf_PlayEventComment(int nEvent) {
 // 6000 for the other, both flagged (the loser nSGFlags bits 14 and 15, the winner 14 and 16) and
 // sent to state 26. Event 37 is also counted (gSpeedGolfHoleWinEvents) and event 39 turns the swing
 // HUD on.
-void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
+static void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
     int nOther;
     s32 nPoints;
     // gSpeedGolfEvents has 42 rows, so the bound 0x2A lets one past the end through; no caller passes
@@ -734,7 +728,7 @@ void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
 // length in fDriveLength (nSGFlags bit 5): the longer first drive on a par 4 or 5 gets event 1; the
 // replay's drive gets event 24 when longer than the other's best (taking their drive flags) or 25
 // when longer than one's own. Returns 0 when the golfer goes back to state 1 (or waits to), else 1.
-u8 SpeedGolf_OnBallAtRest(int nPlayer) {
+static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
     int nOther;
     f32 fDist;
     TGD_MaterialInfo* pSurf;
@@ -847,7 +841,7 @@ u8 SpeedGolf_OnBallAtRest(int nPlayer) {
 // one is event 12 on a par 3 and 13 otherwise, plus 14 when the player already had one on this hole
 // (the first sets nSGFlags bit 9; the flags are cleared as each hole starts); otherwise par,
 // birdie, eagle or albatross are events 8 to 11.
-void SpeedGolfPoints_ScoreHoleResult(int nPlayer, int nStrokes) {
+static void SpeedGolfPoints_ScoreHoleResult(int nPlayer, int nStrokes) {
     int nPar;
     int nUnder;
     nPar = GM_GetCurrentHolePar();
@@ -886,10 +880,9 @@ void SpeedGolfPoints_ScoreHoleResult(int nPlayer, int nStrokes) {
 }
 
 // Mode 7: the holing shot's length (from vPreShot to the ball): a putt of 20/3 or more is event 17;
-// any other shot of 10 or more is event 18, or 19 from 60. The unit is not proven (in yards, 20/3
-// would be 20 feet). SpeedGolf_GroundDistance always returns 0, so none of these fire. nOther is
-// not read.
-void SpeedGolfPoints_ScoreHoledShotLength(int nPlayer, int nOther) {
+// any other shot of 10 or more is event 18, or 19 from 60. SpeedGolf_GroundDistance always returns
+// 0, so none of these fire. nOther is not read.
+static void SpeedGolfPoints_ScoreHoledShotLength(int nPlayer, int nOther) {
     f32 fDist = SpeedGolf_GroundDistance(gPlayers[nPlayer].vPreShot, gPlayers[nPlayer].ball.vPos);
     if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
         if (fDist >= 20.0f / 3.0f) {
@@ -905,9 +898,9 @@ void SpeedGolfPoints_ScoreHoledShotLength(int nPlayer, int nOther) {
 }
 
 // Meant as the distance from pA to pB on the ground (x and z); it is always 0 (see below).
-f32 SpeedGolf_GroundDistance(f32* pA, f32* pB) {
+static f32 SpeedGolf_GroundDistance(f32* pA, f32* pB) {
     f32 v[4];
-    SpeedGolf_Vec4Sub(pB, pB, v);     // EA bug: pB less itself, so the distance is always 0
+    SpeedGolf_Vec4Sub(pB, pB, v);     // pB less itself: always 0
     return Math_Sqrt(v[0] * v[0] + v[2] * v[2]);
 }
 
@@ -916,7 +909,7 @@ f32 SpeedGolf_GroundDistance(f32* pA, f32* pB) {
 // fMomentumX, fMomentumTurn and fA8C (the last two negated); 0 inside the dead zone.
 // PlaceBall_UpdateMomentums moves the runner (the placement point) by fMomentumX and fMomentumZ and
 // turns its heading by fMomentumTurn.
-void SpeedGolf_ReadSticks(int nPlayer) {
+static void SpeedGolf_ReadSticks(int nPlayer) {
     Controller_StickInfo* pStickInfo = Input_sGetStickInfo(gPlayers[nPlayer].nController);
     if (pStickInfo) {
         if (pStickInfo->nStickY < 96.0f) {
@@ -960,7 +953,7 @@ void SpeedGolf_ReadSticks(int nPlayer) {
 // by gSpeedGolfPaceDecay, or gSpeedGolfPaceIdleDecay once nCB8 passes gSpeedGolfPaceIdleTime
 // seconds, scaled by the frame time; nCB8 only counts up in mode 7 (SpeedGolf_UpdatePlayers), so in
 // mode 8 the pace always falls at the slow rate.
-void SpeedGolf_UpdateHumanRun(int nPlayer) {
+static void SpeedGolf_UpdateHumanRun(int nPlayer) {
     f32 fStep;
     if (!SpeedGolfPoints_HoleFinished(nPlayer, 1)) {
         SpeedGolf_ReadSticks(nPlayer);
@@ -1027,7 +1020,7 @@ void SpeedGolf_UpdateHumanRun(int nPlayer) {
 // fMomentumTurn turns the heading too (0 otherwise). The pace fCB4 rises by gSpeedGolfPaceBoost
 // while under a level between gSpeedGolfPaceMin and gSpeedGolfPaceMax set by the golfer's speed
 // attribute (half way at 100).
-void SpeedGolf_UpdateCpuRun(Player* p) {
+static void SpeedGolf_UpdateCpuRun(Player* p) {
     f32 v[4];
     f32 fAngle;
     f32 fDistSq;
@@ -1097,7 +1090,7 @@ void SpeedGolf_UpdateCpuRun(Player* p) {
 // ball at rest the golfer arrives (vBall, run flag off, swing HUD on, prompts off, state 1, in mode
 // 7 when gSpeedGolfCanSwitchToShot allows); within 5 of a moving ball a human's button 0x23 stops
 // it at the last droppable spot (the prompt shows until then).
-void SpeedGolf_RunUpdate(int nPlayer) {
+static void SpeedGolf_RunUpdate(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
     int nOther = nPlayer ? 0 : 1;
     f32 vStart[4];
@@ -1421,7 +1414,7 @@ void SpeedGolf_RunUpdate(int nPlayer) {
 
 // Golfer states 12 and 24 (the shot and the run), exit: the player's first view goes to camera mode
 // 25.
-void SpeedGolf_RunExit(int nPlayer) {
+static void SpeedGolf_RunExit(int nPlayer) {
     int nView = gPlayers[nPlayer].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 25, nPlayer, nView);
 }
@@ -1451,7 +1444,7 @@ u8 SpeedGolf_IsStartXYHeld(int nPlayer) {
 // 24, or with the ball off the tee, not holed and in bounds outside states 2, 3, 4, 8 and 10, to
 // pay event 39 and start the hole again from the tee (state 1). Mode 8: player 0 may do the same
 // for free, with only the tee, cup and out-of-bounds test. Last, gSpeedGolfCanSwitchToShot is set.
-void SpeedGolf_UpdatePlayers(void) {
+static void SpeedGolf_UpdatePlayers(void) {
     PlayerNumber_t i;
     PlayerNumber_t nOther;
     int nPlayer;
@@ -1551,7 +1544,7 @@ void SpeedGolf_UpdatePlayers(void) {
 // points on it (1 won, 0 halved, 2 lost; 3000 before the first): a run of wins up to this hole is
 // event 33 (three) or 34 (more), one win after three or more losses event 35, each adding 119
 // frames to the wait.
-void SpeedGolf_HoleOverInit(int nPlayer) {
+static void SpeedGolf_HoleOverInit(int nPlayer) {
     int aResult[18];
     int nHole;
     s32 nOther;
@@ -1621,7 +1614,6 @@ void SpeedGolf_HoleOverInit(int nPlayer) {
                         nLost++;
                     }
                 }
-                // EA bug: on the first hole (nHole 0) nLost is never set
                 if (nLost > 2) {
                     gPlayers[nPlayer].nSGFlags |= 0x80000;
                 }
@@ -1648,8 +1640,8 @@ void SpeedGolf_HoleOverInit(int nPlayer) {
 // is over and no commentary line plays, a pending game over (bit 14) becomes bit 13 (out,
 // SpeedGolfPoints_GameFinished), the player has finished the hole (bit 3) and the turn ends
 // (GM_EndOfGolferTurn); if the other player is not in state 26 and their ball is at rest, both are
-// marked finished and the turn is ended again (see the EA bug below).
-void SpeedGolf_HoleOverUpdate(int nPlayer) {
+// marked finished and the turn is ended again.
+static void SpeedGolf_HoleOverUpdate(int nPlayer) {
     int nOther;
     if (gPlayers[nPlayer].nSGFlags & 0x8000) {
         SpeedGolf_TradeEventPoints(nPlayer, 0x28);
@@ -1671,15 +1663,13 @@ void SpeedGolf_HoleOverUpdate(int nPlayer) {
             && gPlayers[nOther].ball.nState == 0) {
             gPlayers[nOther].nSGFlags |= 8;
             gPlayers[nPlayer].nSGFlags |= 8;
-            // EA bug: nPlayer's turn is ended a second time; the other player's is never ended here
-            // (asm 800FD618 and 800FD664 both load r3 from r29, nPlayer)
             GM_EndOfGolferTurn(nPlayer);
         }
     }
 }
 
-// Golfer state 26 (the hole is over), exit: empty in this build.
-void SpeedGolf_HoleOverExit(int nPlayer) {
+// Golfer state 26 (the hole is over), exit: empty.
+static void SpeedGolf_HoleOverExit(int nPlayer) {
 }
 
 // Whether the golfer is running to the ball (nSGFlags bit 0), in modes 7 and 8 only (0 in mode 6
@@ -1691,7 +1681,7 @@ s32 SpeedGolf_IsRunning(int nPlayer) {
     return 0;
 }
 
-// A hole's score for the scorecard (the UI's command, TW07's GM_vGetSpeedGolfHoleScore). Mode 8:
+// A hole's score for the scorecard (the UI's command). Mode 8:
 // nSGHoleScore (seconds plus 3 a stroke), *pWon 0. Otherwise the points after the hole
 // (nSGHoleScore), with *pWon 1 when the player gained points on it (3000 before the first selected
 // hole); the current hole counts from nSGPoints once both have finished it, and before that returns
@@ -1770,7 +1760,7 @@ void SpeedGolf_SetHoleTime(int nPlayer, int nFrames) {
     gPlayers[nPlayer].nSGHoleScore[Game_CurHoleIndex()] = n;
 }
 
-// The hole's time ran out (the UI's timer-out command, TW07's GM_vTimerOut; skill zone mode has its
+// The hole's time ran out (the UI's timer-out command; skill zone mode has its
 // own): when both golfers are between shots (states 1 to 4 or 10), player 0's hole ends: the ball
 // in the cup, nSGFlags bit 26 (which SpeedGolf_HoleFinished ends the hole on), the clock stopped
 // (message 17, 0), game message 18 and state 13.
@@ -1808,7 +1798,7 @@ static inline s32 SG_Score(s32 nSeconds, s32 nStrokes) {
     return nStrokes * 3 + nSeconds;
 }
 
-// The round's winner and prize (the UI's command, TW07's GM_vGetSpeedGolfWinner), paid each time it
+// The round's winner and prize (the UI's command), paid each time it
 // is asked (GM_Earnings_AwardMoney and money.n1C). Only for a full round (else -1 and *pMoney 0).
 // Mode 8: player 0's total of time plus 3 a stroke over the selected holes before the current one
 // and the current one, under the course's limits (SpeedGolf_GetPrizeScores), wins 5000, 2500 or
@@ -1877,8 +1867,8 @@ s32 SpeedGolf_GetWinner(s32* pMoney) {
 // The solo total for the scorecard: nSGHoleScore (seconds plus 3 a stroke, SpeedGolf_SetHoleTime)
 // of the selected holes before the current one, plus the current hole's score (SG_Score of its
 // seconds and strokes); the current hole's seconds, strokes and score also go out through the
-// pointers. nPlayer is not read: it is player 0.
-s32 SpeedGolf_GetRoundScore(int nPlayer, s32* pSeconds, s32* pStrokes, s32* pScore) {
+// pointers. szPlayer is not read: it is player 0.
+s32 SpeedGolf_GetRoundScore(char* szPlayer, s32* pSeconds, s32* pStrokes, s32* pScore) {
     int nHole;
     int n;
     int h;
@@ -1907,9 +1897,9 @@ u8 SpeedGolf_RenderBallTarget(int nPlayer) {
     return 0;
 }
 
-// The pfnCheckControllerPulled of modes 6, 7 and 8, which GM_CheckControllerPulled asks (TW06's
-// CheckControllerPulled): 1 during the countdown (nSGFlags bit 1) once under 71 frames are left,
-// and otherwise unless player 0's view is in a colour fade (CameraController_IsFadeOn).
+// The pfnCheckControllerPulled of modes 6, 7 and 8, which GM_CheckControllerPulled asks: 1 during
+// the countdown (nSGFlags bit 1) once under 71 frames are left, and otherwise unless player 0's
+// view is in a colour fade (CameraController_IsFadeOn).
 u8 SpeedGolf_CheckControllerPulled(void) {
     if (gPlayers[0].nSGFlags & 2) {
         if (gPlayers[0].nC54 < 71) {
@@ -1923,68 +1913,66 @@ u8 SpeedGolf_CheckControllerPulled(void) {
 
 // Game message 21: a player's points on the HUD, with the player's HUD slot (Player.nUISlot), the
 // points (nSGPoints) and 1 as a hole starts or ends, 0 for a change.
-void SpeedGolf_ShowPoints(s32 nSlot, s32 nPoints, s32 bReset) {
+static void SpeedGolf_ShowPoints(s32 nSlot, s32 nPoints, s32 bReset) {
     GameMsg_Send3Ints(21, nSlot, nPoints, bReset);
 }
 
 // Game message 19 with a HUD slot (Player.nUISlot) and a byte: sent with 1 as the countdown starts
 // (SpeedGolf_CountdownInit), after the player's panel is shown.
-void SpeedGolf_SendMessage19(s32 nSlot, s32 n) {
+static void SpeedGolf_SendMessage19(s32 nSlot, s32 n) {
     GameMsg_Send2Ints(19, nSlot, (n & 0xFF));
 }
 
 // Game message 16 with 1: the countdown's "ready" as a hole starts (SpeedGolf_CountdownInit;
 // SpeedGolf_ShowGo sends 2 when it ends).
-void SpeedGolf_ShowReady(void) {
+static void SpeedGolf_ShowReady(void) {
     GameMsg_SendInt(16, 1);
 }
 
 // Game message 44: the prompt to stop the ball (button 0x23) for a HUD slot (Player.nUISlot): 1
 // shows it while the runner is within 5 of a moving ball, 0 hides it.
-void SpeedGolf_ShowStopBallPrompt(s32 nSlot, s32 bShow) {
+static void SpeedGolf_ShowStopBallPrompt(s32 nSlot, s32 bShow) {
     GameMsg_Send2Ints(44, nSlot, bShow);
 }
 
 // Game message 41: the run's tip for a HUD slot (Player.nUISlot): 0 none, 1 after 179 frames
 // without the stick, 2 and 3 the extra tips of the round's first and second hole
 // (SpeedGolf_UpdateHumanRun).
-void SpeedGolf_ShowRunTip(s32 nSlot, s32 nTip) {
+static void SpeedGolf_ShowRunTip(s32 nSlot, s32 nTip) {
     GameMsg_Send2Ints(41, nSlot, nTip);
 }
 
 // Game message 37: where the ball is from the runner's heading, for a HUD slot (Player.nUISlot): 0
 // ahead, 1 and 3 to either side, 2 behind (SpeedGolf_RunUpdate); 0 also when the run is not on.
-void SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir) {
+static void SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir) {
     GameMsg_Send2Ints(37, nSlot, nDir);
 }
 
-// Game message 16 with 2: "go" as the countdown ends (SpeedGolf_CountdownUpdate, with event 0x45,
-// TW06's SpeedgolfGo).
-void SpeedGolf_ShowGo(void) {
+// Game message 16 with 2: "go" as the countdown ends (SpeedGolf_CountdownUpdate, with event 0x45).
+static void SpeedGolf_ShowGo(void) {
     GameMsg_SendInt(16, 2);
 }
 
 // Game message 23: an event's popup for a HUD slot (Player.nUISlot), with the event (0..41) and its
 // points (SpeedGolf_TradeEventPoints).
-void SpeedGolf_ShowEvent(s32 nSlot, s32 nEvent, s32 nPoints) {
+static void SpeedGolf_ShowEvent(s32 nSlot, s32 nEvent, s32 nPoints) {
     GameMsg_Send3Ints(23, nSlot, nEvent, nPoints);
 }
 
 // Game message 22: points gained, for a HUD slot (Player.nUISlot): the 5 a second a holed player
 // takes from the one still playing (SpeedGolf_UpdatePlayers).
-void SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints) {
+static void SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints) {
     GameMsg_Send2Ints(22, nSlot, nPoints);
 }
 
 // Plays a line of commentary playlist 4 (speed golf's) through Gaud_StartComment: the line and
 // Gaud_StartComment's third argument are passed on as given.
-void SpeedGolf_StartComment(s32 nLine, s32 a) {
+static void SpeedGolf_StartComment(s32 nLine, s32 a) {
     Gaud_StartComment(4, nLine, a);
 }
 
 // Four floats of pA less pB into pOut.
-#ifdef __MWERKS__
-asm void SpeedGolf_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void SpeedGolf_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -1996,12 +1984,3 @@ asm void SpeedGolf_Vec4Sub(register f32* pA, register f32* pB, register f32* pOu
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void SpeedGolf_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif

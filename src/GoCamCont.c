@@ -1,27 +1,21 @@
-// GoCamCont.c (TW06's golf/cameras/gocamcont.c, TW07's GoCamCont.c, the CameraController_
-// functions in TW07's order): the camera controller of each view (View, TW07's
-// CameraController_t): setting it up, its frame (CameraController_Idle runs the current camera
-// mode's process from GoGolfCam.c), switching camera modes (CameraController_SetCameraMode),
-// camera events that ask for shots (CameraController_PostEvent), the colour fades, camera shake,
-// the on-screen tests, which golfer the current view hides, and putting a camera that runs into
-// an object back on the fairway. RC_vComputeRenderCtxWorldToPrimitiveCoordinate, a GoRenderCtx.h
-// inline in TW07, is compiled here as a function.
+// GoCamCont.c: the camera controller of each view (View): setting it up, its frame
+// (CameraController_Idle runs the current camera mode's process from GoGolfCam.c), switching camera
+// modes (CameraController_SetCameraMode), camera events that ask for shots
+// (CameraController_PostEvent), the colour fades, camera shake, the on-screen tests, which golfer
+// the current view hides, and putting a camera that runs into an object back on the fairway.
 
 #include "golfer.h"
 #include "game.h"
 #include "camera.h"
 #include "unsorted/cull.h"
+#include "core/gameaudio.h"
 
-u8   GolfCamera_IsGolferDoneAnimating(View* pView);
-u8   CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin);
-u8   CameraController_HideGolfer(int nPlayer, int nView);
-void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount);
-void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void fn_80045824(int n);                                // DepthField.c: turns depth-of-field layer n off
-void Gaud_CameraShake(u8 nPlayer, u8 bLimit);                // GameAudio.c
-f32  Vec4_LengthSqClamped(f32* pV);                              // Swing.c
-void CameraController_ShakeCamera(View* pView);
-void CameraController_ComputeCurrentSideVector(View* pView);
+static u8   CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin);
+static u8   CameraController_HideGolfer(int nPlayer, int nView);
+static void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount);
+static void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void CameraController_ShakeCamera(View* pView);
+static void CameraController_ComputeCurrentSideVector(View* pView);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f (0x802836E8), before the 0.0f CameraController_InitOneCamera uses first; its body is unknown.
@@ -181,7 +175,7 @@ void CameraController_Idle(View* pView, int nPlayer) {
     case 25:
         nMove = pView->script.nFade;
         if (gSession.nPaused == 0) {
-            // port: one NTSC frame a call, not gSession.fFrameTime
+            // One frame a call at the 59.94 rate, not gSession.fFrameTime.
             CamScript_Fade(&pView->script, FRAME_TIME);
             // A colour fade that just faded out (CAMFADE_OUT_DONE) stays on instead of ending.
             if (nMove == CAMFADE_OUT_DONE && pView->script.nFade == CAMFADE_NONE) {
@@ -354,7 +348,7 @@ static f32 GoCamCont_StrippedFn2(f32 x) {
 }
 
 // pPos is on the player's screen, at least fMargin in from every edge.
-u8 CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin) {
+static u8 CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin) {
     f32 fX;
     f32 fY;
     f32 fZ;
@@ -408,7 +402,7 @@ int CameraController_GetClippedShadow(void) {
 // the golfer (bShowGolfer 0) and neither does the next shot it blends to (unless interp type 5), or the
 // camera is in mode 15 or 16 and GolfCamera_IsGolferDoneAnimating holds; with no shot, only in the
 // green camera (CAMMODE_GREEN).
-u8 CameraController_HideGolfer(int nPlayer, int nView) {
+static u8 CameraController_HideGolfer(int nPlayer, int nView) {
     View* pView;
 
     if (gPlayers[nPlayer].nView[0] == nView && ViewController_GetActivePlayerNumber(nView) == nPlayer) {
@@ -664,7 +658,7 @@ void CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut) {
 
 // The view's side vector vSide: square to its flat look direction (vOrigin to vLookPoint) and
 // turned about that direction by the script's roll fRoll (0 without a shot).
-void CameraController_ComputeCurrentSideVector(View* pView) {
+static void CameraController_ComputeCurrentSideVector(View* pView) {
     f32 vDir[4];
     f32 vUp[4] = {0.0f, 1.0f, 0.0f, 0.0f};
     f32 vSide[4];
@@ -690,7 +684,7 @@ void CameraController_ComputeCurrentSideVector(View* pView) {
 
 // Shakes the camera: moves its position a random amount, up to half the shake strength (the
 // script's fShakeAmount, CameraController_SetShakeAmount) each way.
-void CameraController_ShakeCamera(View* pView) {
+static void CameraController_ShakeCamera(View* pView) {
     pView->vOrigin[0] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
     pView->vOrigin[1] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
     pView->vOrigin[2] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
@@ -698,7 +692,7 @@ void CameraController_ShakeCamera(View* pView) {
 
 // Starts a camera shake lasting fTime (the script's fShakeTime, counted down by
 // CameraController_Idle) at strength fAmount (fShakeAmount).
-void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount) {
+static void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount) {
     pView->script.fShakeTime = fTime;
     pView->script.fShakeAmount = fAmount;
 }
@@ -752,8 +746,7 @@ u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32*
 }
 
 // a - b into out, three floats; the same helper as Ball.c's Ball_Vec3Sub.
-#ifdef __MWERKS__
-asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0
@@ -765,11 +758,3 @@ asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif

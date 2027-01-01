@@ -1,13 +1,10 @@
-// mtalib.c (EA's name, from its asserts; TW2003 has the file too, and TW2005 puts it at
-// c:/dev/Golf_2005/Tigercode/Code/Golf/Animation/mtalib.c): the morph animation libraries
-// (MtaLib; MTA and the struct names are our reading). A library has records, each for one block of
-// a format 1 pose buffer (SkelPose1), and each record entries: tracks of a byte per frame that
-// drive one morph's weight (MtaLib_ApplyToPose), played on a character's second animation player
-// through its morph blend tree (AnimBlender.c). The libraries come in 'MAL ' banks from the
-// stream files (two slots, gMtaLibBanks), three groups each, one picked at random
-// (Character_GetRandomMtaLib); a clip can also carry its own (Clip.pMtaLib, MtaLib_Link). The file
-// also holds EA's bone name table (gSkelBoneNames). MtaLib_SwapAndLink and ByteSwap_Records, at the
-// end of char.c right before this file, may belong here.
+// mtalib.c: the morph animation libraries (MtaLib). A library has records, each for one block of a
+// format 1 pose buffer (SkelPose1), and each record entries: tracks of a byte per frame that drive one
+// morph's weight (MtaLib_ApplyToPose), played on a character's second animation player through its
+// morph blend tree (AnimBlender.c). The libraries come in 'MAL ' banks from the stream files (two
+// slots, gMtaLibBanks), three groups each, one picked at random (Character_GetRandomMtaLib); a clip
+// can also carry its own (Clip.pMtaLib, MtaLib_Link). The file also holds the bone name table
+// (gSkelBoneNames).
 
 #include "charstate.h"
 
@@ -29,11 +26,11 @@ char* gSkelBoneNames[90] = {
     "tail5", "tail6", "rboob", "lboob", NULL,
 };
 
-void MtaLib_FreeBank(MalBank* pBank);
+static void MtaLib_FreeBank(MalBank* pBank);
 
 // The entry's values at the two frames around fTime (clamped to its last frame) into *pfA and *pfB;
 // returns how far fTime is from the first frame to the second (0 when clamped).
-f32 MtaLib_GetEntryFrames(MtaEntry* pEntry, f32* pfA, f32* pfB, f32 fTime) {
+static f32 MtaLib_GetEntryFrames(MtaEntry* pEntry, f32* pfA, f32* pfB, f32 fTime) {
     f32 fFrame;
     int nLast;
     int nA;
@@ -69,8 +66,8 @@ f32 MtaLib_GetEntryFrames(MtaEntry* pEntry, f32* pfA, f32* pfB, f32 fTime) {
 }
 
 // Sets morph nMorph's weight in pBlock from the entry at fTime and marks the morph set.
-void MtaLib_ApplyEntry(MtaEntry* pEntry, SkelPoseBlock* pBlock, int nMorph, SkelPose1* pPose, f32 fTime,
-                 f32 fWeight) {
+static void MtaLib_ApplyEntry(MtaEntry* pEntry, SkelPoseBlock* pBlock, int nMorph, SkelPose1* pPose,
+                              f32 fTime, f32 fWeight) {
     f32 fA;
     f32 fB;
     f32 fT;
@@ -163,7 +160,7 @@ void MtaLib_CloseModule(void) {
 }
 
 // Frees a bank: the libraries of its three groups, each group's item array, then the bank.
-void MtaLib_FreeBank(MalBank* pBank) {
+static void MtaLib_FreeBank(MalBank* pBank) {
     int i;
     int j;
 
@@ -178,15 +175,14 @@ void MtaLib_FreeBank(MalBank* pBank) {
     Circular_MemFreeFunc(pBank);
 }
 
-// The bank of slot nBank, NULL outside slots 0 and 1.
-// EA bug: nBank is only range-checked; bank 0 is returned either way.
+// Slot 0's bank for either slot; NULL when nBank is not 0 or 1.
 MalBank* MtaLib_GetBank(int nBank) {
     if (nBank < 0 || nBank >= 2) return NULL;
     return gMtaLibBanks[0];
 }
 
 // The libraries of the bank's group nGroup; *pnNum gets how many. n is not used.
-void** MtaLib_GetGroup(MalBank* pBank, int nGroup, int* pnNum, int n) {
+static void** MtaLib_GetGroup(MalBank* pBank, int nGroup, int* pnNum, int n) {
     MalGroup* pGroup;
 
     pGroup = &pBank->aGroup[nGroup];
@@ -210,7 +206,7 @@ void* MtaLib_GetRandom(MalBank* pBank, int nGroup, int n) {
 // Builds a bank from a 'MAL ' object's data (little-endian): its group count, then per group its
 // index, its item count and its items, each a library (MtaLib) starting on a 16-byte boundary.
 // Each library is copied out, byte-swapped and linked.
-MalBank* MtaLib_LoadBank(u8* pData) {
+static MalBank* MtaLib_LoadBank(u8* pData) {
     SwapField aHeader[10] = {
         { 16, 1 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 2, 2 }, { 6, -1 },
         { 4, 4 },
@@ -262,7 +258,7 @@ MalBank* MtaLib_LoadBank(u8* pData) {
 }
 
 // The 'MAL ' stream handler: the object's id is the bank slot; a slot already filled is kept.
-void MtaLib_OnLoaded(TStreamData* pObject) {
+static void MtaLib_OnLoaded(TStreamData* pObject) {
     u32 uSlot;
 
     uSlot = pObject->uId;

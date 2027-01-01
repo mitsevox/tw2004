@@ -1,8 +1,7 @@
-// GoGreenGrid.c (EA's name, from its asserts; TW06; TW07 golf/hi-rendering/GoGreenGrid.c): the grid
-// drawn over the putting green (and around a target on the green or fringe). It is laid out from
-// the target back towards the ball (GR_ResetGreenGrid), the ground height under each point is
-// sampled a few points a frame (GR_UpdateGreenGrid), and the lines are built into a mesh per view
-// and drawn (GR_DrawGreenGrid).
+// GoGreenGrid.c: the grid drawn over the putting green (and around a target on the green or
+// fringe). It is laid out from the target back towards the ball (GR_ResetGreenGrid), the ground
+// height under each point is sampled a few points a frame (GR_UpdateGreenGrid), and the lines are
+// built into a mesh per view and drawn (GR_DrawGreenGrid).
 
 #include "game_types.h"
 #include "game.h"
@@ -13,21 +12,12 @@
 #include "terrain.h"
 #include "unsorted/cull.h"
 #include "greengrid.h"
+#include "charstate.h"
 
-// Skin.c
-void SD_InitShaderObject(void* pMesh, int n, s32* pDesc);
-void SD_FreeShaderObject(void* pMesh);
-void SD_DrawShaderObject(u8* pMesh);
-void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
-void RC_UpdateCurrentScreenMatrices(void);
-void Camera_SetLensFarClip(u8* p, f32 v); // sets the lens's far clip distance, fAC (CA_fGetCameraFarZ reads
-                                          // it)
-f32  CA_fGetCameraFarZ(u8* p);
-
-void GR_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void GR_BuildGridRenderData(s32 nView);
-u8   GR_ShouldDrawGrid(int nPlayer);
-u8   GR_PlayerIsTargetingGreen(int nPlayer);
+static void GR_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void GR_BuildGridRenderData(s32 nView);
+static u8   GR_ShouldDrawGrid(int nPlayer);
+static u8   GR_PlayerIsTargetingGreen(int nPlayer);
 
 GreenGrid gGreenGrid;                   // the grid's state
 GreenGrid* gpGreenGrid = &gGreenGrid;   // every GR_ function reads the grid through it
@@ -59,7 +49,7 @@ void GR_vInit(void) {
     }
     desc[1] = 1;
     for (i = 0; i < nViews; i++) {
-        SD_InitShaderObject(gpGreenGrid->aMesh[i], 0x13, desc);
+        SD_InitShaderObject(&gpGreenGrid->aMesh[i], 0x13, desc);
         gpGreenGrid->apVert[i] = Circular_MemAllocFunc(desc[0] * 12, MEMTYPE_LOW, 16, "GoGreenGrid.c", 94);
         gpGreenGrid->apUV[i] = Circular_MemAllocFunc(desc[0] * 8, MEMTYPE_LOW, 16, "GoGreenGrid.c", 99);
         gpGreenGrid->apColor[i] = Circular_MemAllocFunc(desc[0] * 4, MEMTYPE_LOW, 16, "GoGreenGrid.c", 104);
@@ -84,8 +74,7 @@ void GR_vInit(void) {
     TG_iFindTextureGroupAndTexture(FEtm_PackName("gridpt"), &gpGreenGridTexBank, &gpGreenGridTex);
 }
 
-// The grid's per-hole set-up, called in the per-hole list just before BreakLine_InitForHole; empty
-// in this build.
+// The grid's per-hole set-up, called in the per-hole list just before BreakLine_InitForHole; empty.
 void GR_vInitForHole(void) {
 }
 
@@ -94,7 +83,7 @@ void GR_vClose(void) {
     int nViews = gSession.nSplitScreen ? 2 : 1;
     int i;
     for (i = 0; i < nViews; i++) {
-        SD_FreeShaderObject(gpGreenGrid->aMesh[i]);
+        SD_FreeShaderObject(&gpGreenGrid->aMesh[i]);
         Circular_MemFreeFunc(gpGreenGrid->apVert[i]);
         Circular_MemFreeFunc(gpGreenGrid->apUV[i]);
         Circular_MemFreeFunc(gpGreenGrid->apColor[i]);
@@ -164,7 +153,7 @@ void GR_ResetGreenGrid(int nView) {
 // Whether the grid shows for the player: never with GM_Currently_SkillZoneMode; with the putter when
 // options.bPuttingGrid is set; otherwise when the player's ground (nSurface) is of a class that
 // GR_PlayerIsTargetingGreen lists.
-u8 GR_ShouldDrawGrid(int nPlayer) {
+static u8 GR_ShouldDrawGrid(int nPlayer) {
     if (GM_Currently_SkillZoneMode()) {
         return 0;
     }
@@ -176,12 +165,10 @@ u8 GR_ShouldDrawGrid(int nPlayer) {
 
 // Whether the ground under the player's target (Player.nSurface) is the green, the fringe, the cup
 // or the green at the cup.
-u8 GR_PlayerIsTargetingGreen(int nPlayer) {
+static u8 GR_PlayerIsTargetingGreen(int nPlayer) {
     int bOn = 0;
     int nSurface;
     nSurface = gPlayers[nPlayer].nSurface;
-    // EA bug: only the first test checks for no surface (-1); the others read the row before
-    // gSurfaceTypes.
     if ((nSurface >= 0 && gSurfaceTypes[nSurface].nClass == SURFCLASS_GREEN_e)
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_FRINGE_e
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_CUP_e
@@ -247,7 +234,7 @@ void GR_UpdateGreenGrid(int nView) {
 // along. Each point gives two vertices (a line strip drawn doubled back); a point with no ground
 // (the -65536.125 marker) breaks the line, and the end of each line fades out. The texture scrolls
 // with the frame count.
-void GR_BuildGridRenderData(s32 nView) {
+static void GR_BuildGridRenderData(s32 nView) {
     // fake match: this declaration order (found by search) sets the register allocation
     f32 fAlong;
     int n;
@@ -496,16 +483,15 @@ void GR_DrawGreenGrid(int nView) {
     desc.pPos = gpGreenGrid->apVert[nView];
     desc.pColour = gpGreenGrid->apColor[nView];
     desc.pTexCoord = gpGreenGrid->apUV[nView];
-    SD_FillShaderObject((ShaderObject*)gpGreenGrid->aMesh[nView], &desc, 1);
-    SD_DrawShaderObject(gpGreenGrid->aMesh[nView]);
+    SD_FillShaderObject(&gpGreenGrid->aMesh[nView], &desc, 1);
+    SD_DrawShaderObject(&gpGreenGrid->aMesh[nView]);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();
 }
 
 // a - b into out (four floats)
-#ifdef __MWERKS__
-asm void GR_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void GR_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -517,12 +503,3 @@ asm void GR_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void GR_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif

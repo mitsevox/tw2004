@@ -1,7 +1,5 @@
-// GBA.c (Nintendo's name, from its assert): the GBA library's core: the four ports' state, the
+// GBA.c: the core of the GBA library (the Game Boy Advance link cable): the four ports' state, the
 // setup, and the two short commands (read the GBA's status, reset it).
-//
-// port: GameCube only (the Game Boy Advance link cable).
 
 #include <dolphin/GBAPriv.h>
 
@@ -37,7 +35,6 @@ void GBAInit(void) {
         gba->delay = OSMicrosecondsToTicks(60);
         OSInitThreadQueue(&gba->threadQueue);
         gba->param = &SecParams[chan];
-// The debug library's assert carries Nintendo's source line and spelling ("(u32) gba").
 #line 90
         ASSERT((u32) gba->param % 32 == 0);
     }

@@ -1,14 +1,13 @@
-// camera.h (our name): the views on screen and their cameras: the view structs, camera shots and
-// sequences, a view's camera script, the camera tuning values, the golf cameras' (GoGolfCam.c)
-// shared state, and the view and camera functions.
+// camera.h: the views on screen and their cameras: the view structs, camera shots and sequences, a
+// view's camera script, the camera tuning values, the golf cameras' (GoGolfCam.c) shared state, and
+// the view and camera functions.
 
 #ifndef CAMERA_H
 #define CAMERA_H
 
 #include "engine.h"
 
-// A render camera's lens (our name; unsorted/cull.h called it CameraSub): what Camera_GetLens returns,
-// the pointer at the render camera's +0x10. Only the fields read so far; its size is unknown.
+// A render camera's lens: what Camera_GetLens returns, the pointer at the render camera's +0x10.
 typedef struct CamLens {
     s32  nType;                 // 0x00  0: a perspective camera, else flat (LLObj_Gc.c)
     f32  mViewToWorld[4][4];    // 0x04  camera to world space (shadow.c fn_800B3484 hands it on as a
@@ -514,8 +513,7 @@ typedef struct CameraScriptSettings_t {
                                 //       fCamTime passes it
     f32  fFadeTime;             // 0x90  the fade's time so far (stepped by the frame time)
     f32  fFadeLength;           // 0x94  and its length
-    f32  fScriptTime;           // 0x98  time on the current script (0 when a new one starts; TW07's
-                                //       scriptTime)
+    f32  fScriptTime;           // 0x98  time on the current script (0 when a new one starts)
     f32  fPrevScriptTime;       // 0x9C  fScriptTime before this frame's step: CamScript_GetLookAtPoint
                                 //       takes the shoulder shake at it off, and adds the one at fScriptTime
     f32  fSegmentShare;         // 0xA0  } a fly-by: the share of the current shot's spline segment and
@@ -538,7 +536,7 @@ typedef struct CameraScriptSettings_t {
     u8   bBlendPending;         // 0xCC  a blend into a new shot started and has not stepped a frame yet
     u8   bCD;                   // 0xCD  set for a cut (interp type 5) to a shot looking at the ball;
                                 //       nothing reads it
-    u8   bCE;                   // 0xCE  set by every new script, never cleared in this build
+    u8   bCE;                   // 0xCE  set by every new script, never cleared
     u8   bFairwayFix;           // 0xCF  the camera was put back on the fairway (CAMPOINT_FAIRWAY_CAM,
                                 //       DynamicCam_GetLocation; CamScript_PutBackOnFairway)
     s32  nArcDir;               // 0xD0  the way round an arced blend swings, a CameraArcMode_e
@@ -586,9 +584,8 @@ typedef enum CameraMode_t {
                                         // around View.vViewOffset
 } CameraMode_t;
 
-// A view's camera controller (CameraController_SetCameraMode, EA's name in TW06 and TW07): the
-// camera mode, its shots and script. It sits at +4 in a ViewController_t; only the fields read so
-// far.
+// A view's camera controller (CameraController_SetCameraMode): the camera mode, its shots and
+// script. It sits at +4 in a ViewController_t.
 typedef struct View {
     f32      vOrigin[4];        // 0x000  the camera's position (CameraController_GetCameraOrigin)
     f32      vLookPoint[4];     // 0x010  where it looks (CameraController_GetCameraLookPoint; the
@@ -891,13 +888,13 @@ typedef struct GolfCamState {
     u8      bMatrixCam;         // 0x054  the matrix camera is running (freezes time)
     u8      bScriptMatrixMode;  // 0x055  the camera script's matrix mode (freezes time)
     u8      bComicCam;          // 0x056  the comic (3-screen) camera is on
-    u8      b57;                // 0x057  only ever cleared in this build
+    u8      b57;                // 0x057  only ever cleared
     u8      bSuperZoomCam;      // 0x058  the super zoom is running (freezes time)
     u8      bSlowMoSwingCam;    // 0x059  the slow-motion swing camera is on
     u8      bHeartBeatCam;      // 0x05A  the heart beat camera is beating
     u8      bShutterCam;        // 0x05B  the shutter camera was started (GolfCamera_InitShutterCamera;
                                 //        the swing camera clears it; nothing reads it)
-    u8      b5C;                // 0x05C  only ever cleared in this build
+    u8      b5C;                // 0x05C  only ever cleared
     u8      bGameBreakerCamPicked; // 0x05D  a shot was picked while the GameBreaker is predicted (until
                                 //        then one is picked at once); the swing camera clears it
     u8      unk5E[2];
@@ -1067,8 +1064,7 @@ void          VM_vReleaseViewport(VM_SViewport* pViewport);      // free it
 
 // ---- the views ------------------------------------------------------------------------------
 
-// A render camera: TW07's render context RC_SRenderCtx (GoRenderCtx.h); only what the cleaned
-// code reads here (the fuller layout is Camera in unsorted/cull.h).
+// A render camera (the fuller layout is Camera in unsorted/cull.h).
 typedef struct RenderCamera {
     u8   unk0[0x14];
     VM_SViewport* pRect;        // 0x14  its viewport (RC_spGetRenderCtxViewport)
@@ -1142,7 +1138,7 @@ void   DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamSho
 // as a flag; the shot is not read.
 u8     CameraScript_FlipCameraForLefty(int nPlayer, CamShot* pShot);
 
-// ---- the camera scripts (gocamscripts.c, 0x8003DCE8..) ----------------------------------------
+// ---- the camera scripts (gocamscripts.c) ----------------------------------------
 
 f32      CamScript_GetBallToPinPercent(int nPlayer, CameraScriptSettings_t* pScript);
 // pCam and pSub are the view's camera position and where it looks
@@ -1294,7 +1290,7 @@ void   GolfCamera_ProcessShutterCamera(View* pView, int nPlayer);               
 void   GolfCamera_ProcessFECamera(View* pView, int nPlayer);                       // 23
 void   GolfCamera_ProcessGolferBoneCamera(View* pView, int nPlayer);                       // 24
 
-// ---- the camera controller (0x80062F38..) ---------------------------------------------------
+// ---- the camera controller ---------------------------------------------------
 
 void   CameraController_InitOneCamera(View* pView);             // set up a view's camera controller
 void   CameraController_Idle(View* pView, int nPlayer);         // run it for a frame
@@ -1317,6 +1313,12 @@ u8     CameraController_bDontClearFrameBuffer(void);               // GolfCamera
                                                                    // (gomainloop tests it)
 void   CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut);   // the green zoom-to-aim camera:
                                                                       // View.vSide as pA and pOut
+void   CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind);
+u8     CameraController_TargetIsOnScreen(int nPlayer);
+u8     CameraController_BallIsOnScreen(int nPlayer);
+int    CameraController_GetClippedGolfer(void);
+int    CameraController_GetClippedShadow(void);
+void   CameraController_CheckForEvents(View* pView, int nPlayer);
 
 // ---- the golf cameras (GoGolfCam.c) ---------------------------------------------------------
 
@@ -1351,7 +1353,6 @@ u8     GolfCamera_IsFreezeTimeActive(void);
 void   GolfCamera_DisableMatrixCam(void);
 void   GolfCamera_DisableSuperZoomCam(void);
 void   GolfCamera_DisableSlowMoSingCam(void);
-void   GolfCamera_DisableHeartBeatCam(void);
 u8     GolfCamera_IsThereACameraGoingToBeTimeTriggered(View* pView, int nPlayer);
 u8     GolfCamera_IsPreShotCamReadyForFade(View* pView, int nPlayer, f32 fLeft);
 void   GolfCamera_ForcePreShotEnding(View* pView);
@@ -1426,6 +1427,15 @@ CamLens* Camera_GetCurrentLens(void);                     // char.c
 // GoRenderCtx_Gc.c: a render camera made from a lens, a frame buffer and a viewport.
 void*    RC_spCreateRenderCtx(CamLens* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
 void     RC_vReleaseRenderCtx(void* pCamera);            // free it
+void     fn_800136F4(void);
+void     fn_80013718(void);
+void     RC_vApplyRenderCtxToRenderState(struct Camera* pCamera);
+void     RC_vClearRenderCtxScreen(struct Camera* pCamera, u32 uFlags);
+void     RC_vSetCurrentRenderCtx(void* pCamera);
+void     RC_vSetRenderCtxCamera(struct Camera* pCamera, CamLens* pLens);
+void     RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
+f32      CA_fGetCameraFarZ(u8* p);
+void     Input_vSelectControlSet(s8 v);
 
 // ---- the views (GoViewCont.c) ----------------------------------------------------------------
 
@@ -1455,5 +1465,8 @@ f32*             CameraController_GetCameraLookPoint(View* pCameraController);  
 f32*             CameraController_GetCameraOrigin(View* pCameraController);     // View.vOrigin
 
 void GolfCamera_ResetSpecialCameraStates(void);
+u8   GolfCamera_IsPostShotCamDone(View* pView);
+u8   GolfCamera_IsCameraTrackingPlayer(View* pView);
+u8   GolfCamera_IsGolferDoneAnimating(View* pView);
 
 #endif

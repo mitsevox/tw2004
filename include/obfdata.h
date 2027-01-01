@@ -1,6 +1,5 @@
-// obfdata.h (our name): GoShaderObjectContainer_OBFData_Gc.c (EA's name, from its asserts). An
-// OBFData (our name) holds eight buffers loaded from chunks: five by index (kind 2) and one each
-// for kinds 0, 1 and 3, with each buffer's n02.
+// obfdata.h: GoShaderObjectContainer_OBFData_Gc.c. An OBFData holds eight buffers loaded from
+// chunks: five by index (kind 2) and one each for kinds 0, 1 and 3, with each buffer's n02.
 
 #ifndef OBFDATA_H
 #define OBFDATA_H
@@ -38,5 +37,10 @@ LAYOUT_ASSERT(OBFData, 0x30);
 void fn_8006FCDC(OBFData* pData, OBFChunk* pChunk);
 void fn_8006FDD4(OBFData* pData, OBFChunkList* pList);
 void fn_8006FE44(OBFData* pData);
+void fn_8006FDCC(void);
+void fn_8006FDD0(void);
+void fn_8006FED4(struct StaticShaderObject* pObj, struct ShaderCmds* pCmds);
+void fn_8006FF08(struct StaticShaderObject* pObj);
+void fn_8006FF2C(struct StaticShaderObject* pObj);
 
 #endif

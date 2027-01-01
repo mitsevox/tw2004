@@ -1,5 +1,5 @@
-// shaderdata.h (our name): GoShaderObjectCommon_ShaderObjectsData_Gc.c (EA's name, from its asserts),
-// which turns a shader object's drawing commands into a GX display list.
+// shaderdata.h: GoShaderObjectCommon_ShaderObjectsData_Gc.c, which turns a shader object's drawing
+// commands into a GX display list.
 
 #ifndef SHADERDATA_H
 #define SHADERDATA_H
@@ -32,8 +32,8 @@ typedef struct ShaderCmds {
 // + 0x0).
 void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim* pAnim, ShaderCmds* pCmds);
 
-// A static shader object (our name, after row 17's SD_vShaderObject_Grass_Static_Init/_Close/
-// _Render at +0x24..+0x2C of its row of lbl_80188E88): drawn from a display list.
+// A static shader object, drawn from a display list (several rows' static init, close and
+// render functions take one).
 typedef struct StaticShaderObject {
     s32  eType;                 // 0x00  its shader type
     MorphAnim anim;             // 0x04  its display list and morph animation
@@ -43,6 +43,7 @@ typedef struct StaticShaderObject {
 extern f32 lbl_80281E70;        // row 3's morph weight, handed in by fn_80070D7C
 
 void ShaderData_CloseDisplayList(MorphAnim* pAnim);
+void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst);
 
 struct TerWaveData;
 
@@ -57,5 +58,10 @@ void SD_vShaderObject_PrelitTexturedMorph_Type_SetParameters(f32* pfWeight);
 void SD_vShaderObject_PrelitTexturedMorph_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds);
 void SD_vShaderObject_PrelitTexturedMorph_Static_Close(StaticShaderObject* pObj);
 void SD_vShaderObject_PrelitTexturedMorph_Static_Render(StaticShaderObject* pObj);
+
+// GoShaderObject_PrelitUVAnimation_Gc.c
+void fn_8007185C(void);
+void fn_80071890(void);
+void fn_800718C4(void);
 
 #endif

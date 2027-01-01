@@ -1,20 +1,15 @@
-// Code80090940.c (our name): the pictures of the UI file's picture table (its kind-2 entries, each a
-// named record holding a picture file; uiProcessInterface.c UI_ResolveFileEntries notes the table in
+// Code80090940.c: the pictures of the UI file's picture table (its kind-2 entries, each a named record
+// holding a picture file; uiProcessInterface.c UI_ResolveFileEntries notes the table in
 // gUIState.nPictureTable): decode an entry's picture, mark it to be freed, free it, and free the
 // marked ones or all of them. The polygon and arc elements load and release them with their screens
 // (uiProcessPolygon.c UI_LoadEntryPicture, UI_ReleaseEntryPicture).
-// Which file it belongs to is not known: it lies between uiProcessInterface.c and uiProcessPolygon.c
-// (EA's uiProcessPolygon.c), has no data or float constants of its own, and TW2003 has the same
-// code in the same place, so no pooled constant or string marks a boundary. Both neighbours use
-// gUIState.nPictureTable (uiProcessPolygon.c UI_ShowDemoLoadingScreen) and both call into it.
 
 #include "game_types.h"
 #include "llpict.h"
 #include "frontend/fe.h"
 #include "game/frontend.h"
 
-void UI_FreeEntryPicture(int nEntry);
-void UI_FreeMarkedEntryPictures(void);
+static void UI_FreeEntryPicture(int nEntry);
 
 // Make the picture of entry nEntry of the UI file's picture table (the table of kind-2 entries,
 // uiProcessInterface.c UI_ResolveFileEntries notes it): bring the menus' data back from ARAM if
@@ -38,7 +33,7 @@ void UI_MarkEntryPictureForFree(int nEntry) {
 }
 
 // Free the picture of entry nEntry of the UI file's picture table, if it has one.
-void UI_FreeEntryPicture(int nEntry) {
+static void UI_FreeEntryPicture(int nEntry) {
     UIFileEntry* pEntry = gpFrontEnd->pFile->p8->apTables[gUIState.nPictureTable]->apEntries[nEntry];
 
     if (pEntry->p8 != NULL) {

@@ -1,6 +1,5 @@
-// pad.h (our name): the GameCube controller library (PAD, and SI for what is plugged in) calls the
-// game code makes, declared once for every file. Parameter types are from how the game calls them.
-// Add a call here when a file needs it, never a local declaration.
+// pad.h: the GameCube controller library (PAD, and SI for what is plugged in) calls the game code
+// makes, declared once for every file.
 
 #ifndef PAD_H
 #define PAD_H
@@ -48,5 +47,6 @@ void PADClamp(PADStatus* pStatus);      // all four pads' sticks and triggers in
 int  PADReset(u32 uMask);               // uMask: PAD_CHAN0_BIT >> n for pad n
 void PADControlMotor(int nChan, u32 uCommand);  // PAD_MOTOR_STOP or PAD_MOTOR_RUMBLE
 u32  SIProbe(int nChan);                // the device type on a port
+int  PADRecalibrate(u32 uMask);
 
 #endif

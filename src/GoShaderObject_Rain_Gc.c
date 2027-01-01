@@ -29,7 +29,6 @@ void fn_800B4C00(RainList* pList, int nDrops);
 void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength);
 void fn_800B4F24(RainObject* pRain);
 void fn_800B4FA4(RainObject* pRain);
-void fn_800B52D4(RainObject* pRain, f32* pTime);
 
 RainState lbl_801F6320;
 RainState* lbl_802814B8 = &lbl_801F6320;
@@ -226,7 +225,7 @@ void fn_800B4FA4(RainObject* pRain) {
 // Move the rain with the camera: the points sit on a 35 x 25 x 35 grid around it (hidden when
 // culled), the drops fall, and each splash grows until it restarts at a random spot on the ground
 // near the lens, tilted to the ground's slope.
-void fn_800B52D4(RainObject* pRain, f32* pTime) {
+void fn_800B52D4(RainObject* pRain, f32* pTime, int n) {
     Vec4 vCenter;
     Vec4 vPos;                  // also the ground's normal at a splash
     Sphere sphere;

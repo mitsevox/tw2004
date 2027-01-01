@@ -1,7 +1,7 @@
-// fe.h (our name): the front end, the game's menus: the menu screens (FE_Manager.c), the
-// Create-A-Player database (FE_CrAPDB.c), the golfers animated on menu screens (FEgolferanim.c),
-// the PGA Tour messages (FE_PGATourMessages.c), the logo editor (FE_LogoDesign.c) and the career
-// calendar's day-details popups (FE_CalendarPopups.c).
+// fe.h: the front end, the game's menus: the menu screens (FE_Manager.c), the Create-A-Player
+// database (FE_CrAPDB.c), the golfers animated on menu screens (FEgolferanim.c), the PGA Tour
+// messages (FE_PGATourMessages.c), the logo editor (FE_LogoDesign.c) and the career calendar's
+// day-details popups (FE_CalendarPopups.c).
 
 #ifndef FRONTEND_FE_H
 #define FRONTEND_FE_H
@@ -18,8 +18,8 @@
 typedef struct FEMovie {
     s32 nKind;                  // 0x000  FE_MOVIE_CREDITS or FE_MOVIE_BIO
     u8  unk4[0x104 - 0x4];
-    s32 nBio;                   // 0x104  FE_MOVIE_BIO: which one, from 0 ("bio01"); nothing in
-                                //        this build writes it (GM_vQueueMovie): always bio01
+    s32 nBio;                   // 0x104  FE_MOVIE_BIO: which one, from 0 ("bio01"); nothing writes
+                                //        it (GM_vQueueMovie): always bio01
 } FEMovie;
 LAYOUT_ASSERT(FEMovie, 0x108);
 
@@ -27,15 +27,15 @@ LAYOUT_ASSERT(FEMovie, 0x108);
 #define FE_MOVIE_BIO     3      // "bios/bio<nn>"
 #define FE_NUM_MOVIES    6      // the length of the movie queue
 
-// The front end's state (gFEState, 0x660 bytes). Only what the cleaned code reads.
+// The front end's state (gFEState, 0x660 bytes).
 typedef struct FEState {
     u8  aLoaded[5];             // 0x000  per player slot: a profile is loaded (its name is shown)
     u8  aCPU[5];                // 0x005  per player slot: a CPU player (FE_vExitUI gives it
                                 //        CONTROLLER_CPU and no profile)
     s8  aBackup[5];             // 0x00A  per player slot: its row in p658 (-1: none)
-    u8  bFirstTime;             // 0x00F  the menus' first start (TW07 firstTime): the intro movie
-                                //        plays and the front end loads without the loading
-                                //        screen; set by FE_vOpenONCE and front-end message 150
+    u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
+                                //        front end loads without the loading screen; set by
+                                //        FE_vOpenONCE and front-end message 150
     u8  b10;                    // 0x010  a flag of the menu scripts (front-end messages 333 /
                                 //        334 read and set it); set by FE_vOpenONCE
     u8  bDemoStarting;          // 0x011  the menus start the demo (GM_vStartDemo); cleared as a
@@ -62,10 +62,9 @@ extern FEState gFEState;
 
 // GM_vIsGolferUnlocked and GM_vIsGolferUnlockedByDefault set it to 0.2 for a locked golfer, else 0
 // (also for one that is not available).
-extern f32 gFELockedGolferShade;        // uiProcessPolygon.c's (= 0.25f); nothing in this build reads it
+extern f32 gFELockedGolferShade;        // uiProcessPolygon.c's (= 0.25f); nothing reads it
 
-// The UI's controller input and fade state (gUIState, 0x4C bytes; our name). Only what the
-// cleaned code reads.
+// The UI's controller input and fade state (gUIState, 0x4C bytes).
 typedef struct UIState {
     u8  bFadeToBlack;           // 0x00  the fade to black runs (set when the round or the menus
                                 //       are left; uiProcessInterface.c draws it and clears it)
@@ -101,9 +100,9 @@ LAYOUT_ASSERT(UIState, 0x4C);
 
 extern UIState gUIState;
 
-// The loading screen and its bar of eight tiles (gUILoadingScreen, 0x38 bytes; our name):
-// uiProcessPolygon.c UI_InitLoadingBar sets it up and UI_DrawLoadingScreenAndProgressBar steps it;
-// FE_Manager.c clears bRunning and pPicture. Only what the cleaned code reads.
+// The loading screen and its bar of eight tiles (gUILoadingScreen, 0x38 bytes): uiProcessPolygon.c
+// UI_InitLoadingBar sets it up and UI_DrawLoadingScreenAndProgressBar steps it; FE_Manager.c clears
+// bRunning and pPicture.
 typedef struct UILoadingScreen {
     s32 n0;                     // 0x00  set to 0 by UI_InitLoadingBar; nothing reads it
     f32 fNextTile;              // 0x04  when fElapsed passes it the next tile is shown and it moves
@@ -139,7 +138,7 @@ void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state);
 void UI_FreeLoadingPicture(void);
 
 // A corner of a quad uiProcessPolygon.c UIPoly_UnpackVertex turns into draw arrays (uiArc.c builds
-// them too). Our name.
+// them too).
 typedef struct FEVertex {
     f32 fU;                     // 0x00  texture coordinates
     f32 fV;                     // 0x04
@@ -151,7 +150,7 @@ typedef struct FEVertex {
 LAYOUT_ASSERT(FEVertex, 0x18);
 
 // A textured quad of the front end that uiProcessPolygon.c UIPoly_ProcessMessage takes messages
-// for. Our name; only what the cleaned code reads (its size is not known).
+// for.
 typedef struct FEQuad {
     s16 nEntry;                 // 0x00  } its UI file entry: entry nEntry of table nTable (-1:
     s16 nTable;                 // 0x02  } none, untextured); message 5 sets them
@@ -163,7 +162,7 @@ typedef struct FEQuad {
     FEVertex aVtx[4];           // 0x0C  the corners (UIPoly_Draw draws them)
 } FEQuad;
 
-// A message argument of UIPoly_ProcessMessage: a number or a float, by message. Our name.
+// A message argument of UIPoly_ProcessMessage: a number or a float, by message.
 typedef union FEMsgArg {
     s32 n;
     f32 f;
@@ -180,9 +179,9 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
 extern f32* gpUIPolyColourMul;
 extern f32* gpUIPolyColourAdd;
 
-// A value handed back to the UI as a hint a few frames later (gUIDelayedHint, 0xC bytes; our
-// name): front-end message 53 (GM_vMCfunction) and round command 84 (GM_vIG_MCfunction) set it,
-// uiProcessInterface.c UI_DrawInterface counts the frames and sends it.
+// A value handed back to the UI as a hint a few frames later (gUIDelayedHint, 0xC bytes): front-end
+// message 53 (GM_vMCfunction) and round command 84 (GM_vIG_MCfunction) set it, uiProcessInterface.c
+// UI_DrawInterface counts the frames and sends it.
 typedef struct UIDelayedHint {
     s32 nFrames;                // 0x0  -1: nothing waiting; the command sets 0, UI_DrawInterface
                                 //      counts it up each frame; past 2 it sends nValue, back to -1
@@ -193,7 +192,7 @@ LAYOUT_ASSERT(UIDelayedHint, 0xC);
 
 extern UIDelayedHint gUIDelayedHint;
 
-// The state of one 'txf2' texture bank (gUITxf2BankState, one per bank of gFEtmBanks; our name).
+// The state of one 'txf2' texture bank (gUITxf2BankState, one per bank of gFEtmBanks).
 typedef struct UITxf2BankState {
     u8  b0;                     // 0x0  set (and b1 cleared) at the menus' shutdown for the banks
                                 //      gUITxf2BankMarkOnExit marks; cleared by FE_InitManager;
@@ -201,7 +200,7 @@ typedef struct UITxf2BankState {
     u8  b1;                     // 0x1  only cleared (with b0)
     u8  unk2[2];
     s32 nFreeBeforeMovie;       // 0x4  > 0: the bank's pixels are freed before a movie
-                                //      (UI_FreeTxf2BankPixels); only ever cleared in this build
+                                //      (UI_FreeTxf2BankPixels); only ever cleared
 } UITxf2BankState;
 LAYOUT_ASSERT(UITxf2BankState, 0x8);
 
@@ -235,7 +234,7 @@ typedef struct FEProfile {
     // its assets as list entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
     s32 nDateSeed;              // 0x10644  the seed (today's date, packed)
     s16 aSalePart[2][3];        // 0x10648  the part on sale
-    s16 aSaleEntry[2][3][5];    // 0x10654  its items' list entries (EA's subcategories)
+    s16 aSaleEntry[2][3][5];    // 0x10654  its items' list entries
     s16 aSaleChoice[2][3][5];   // 0x10690  and choices
     u8  unk106CC[0x106D0 - 0x106CC];
     u64 uSquareHash;            // 0x106D0  the hash of "__LogoSquare" (the square logo's texture)
@@ -314,7 +313,7 @@ void FE_lite_vRegisterStreamClients(void);
 #define CRAP_NUM_PARTS 24
 
 // A Create-A-Player asset (0x118 bytes): a hat, a shirt, a colour... The 'CR_A' stream object is
-// the array of them all (FE_CrAP_LoadAssetsFromStream). Only what the cleaned code reads.
+// the array of them all (FE_CrAP_LoadAssetsFromStream).
 typedef struct CrAPAsset {
     s32  n0;                    // 0x000  part 18's assets pass it to FE_SetLastCrAPAsset (sApplySlider)
     char szName[0x28 - 0x4];    // 0x004  "White", "Bright Red", "... backwards" ...
@@ -322,9 +321,9 @@ typedef struct CrAPAsset {
     s16  nCategory;             // 0x02A  its category: where the category's name ("Hats",
                                 //        "Visors") starts in the 'CR_S' strings (FE_CrAP_GetStringFromTable)
     s16  n2C;                   // 0x02C  its sponsor: an index into the brand names lbl_801935C8
-                                //        (FE_CrAP_GetPartSponsor; TW06 sponsorID)
-    s16  n2E;                   // 0x02E  its slot: the SaveProfile.aAF80 entry that holds it when worn
-                                //        (0..52; -1: none; FE_CrAP_EquipAsset; TW06 itemSlot)
+                                //        (FE_CrAP_GetPartSponsor)
+    s16  n2E;                   // 0x02E  its slot: the SaveProfile.aAF80 entry that holds it when
+                                //        worn (0..52; -1: none; FE_CrAP_EquipAsset)
     s32  n30;                   // 0x030  its price (FE_CrAP_GetPartRetailPrice)
     s32  n34;                   // 0x034  its sale price (FE_CrAP_GetPartSalePrice)
     s32  nLevel;                // 0x038  its level (FE_CrAP_GetPartLevel): level 0 assets are owned from
@@ -338,8 +337,8 @@ typedef struct CrAPAsset {
                                 //        FE_IsValidCurrentGender)
     s8   nLockKind;             // 0x041  } how it is unlocked and the number that goes with it
     s16  nLock;                 // 0x042  } (FE_CrAP_IsItemLocked)
-    s16  n44;                   // 0x044  } its three colour ids (FE_CrAP_GetPartColor1..3;
-    s16  n46;                   // 0x046  } TW06 color1..color3)
+    s16  n44;                   // 0x044  } its three colour ids (FE_CrAP_GetPartColor1..3)
+    s16  n46;                   // 0x046  }
     s16  n48;                   // 0x048  }
     s8   a4A[6];                // 0x04A  indexed by FE_CrAP_GetPartValue's last argument
     s8   aColorKind[6];         // 0x050  per colour: 0..2 take the skin option's colour of that
@@ -416,10 +415,6 @@ extern s32 lbl_802816EC;             // } FE_CrAP_RestoreLastRemovedAsset runs (
 // Per part: the name of its "All ..." entry that lists every category ("All Headwear"), or ""
 extern char lbl_801932C8[CRAP_NUM_PARTS][32];
 
-// The asset nAsset takes its attributes from (itself, or for lock kind 28 the asset its nLock
-// names)
-int  sGetLinkedAssetID(int nAsset);
-CrAPAsset* sGetLinkedAsset(CrAPAsset* pAsset);                 // the same, by asset
 u8   FE_CrAP_GetTriggerAnims(void);                            // the database's b14
 void FE_CrAP_RegisterStreamClients(void);
 void FE_CrAP_UnRegisterStreamClients(void);
@@ -530,6 +525,12 @@ int  FE_SendHintString(char* sz, int nMsg);
 void FE_SendHint7Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, f32 fG);
 void FE_SendHint10Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, s32 nG, s32 nH, s32 nI,
                  s32 nJ);
+void FE_CrAP_InitModule(void);
+void FE_CrAP_CloseModule(void);
+void FE_CrAP_SetTriggerAnims(u8 b);
+s32  FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 nKind, s32 nLock);
+s32  FE_CrAP_GetNextUnlockVal(s32 nKind, s32 nAfter);
+void FE_CrAP_UnequipSlot(s16 nSlot);
 SaveProfile* FE_GetCurrentProfile(void);         // the profile being worked on
 u8   FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile);  // the asset is locked (FE_Manager.c)
 int  FE_DateToInt(int nMonth, int nDay, int nYear);  // nDay * 1000000 + nMonth * 10000 + nYear
@@ -555,7 +556,17 @@ void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (p658)
 GolferRecord* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
 void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
-void Gaud_StopMusic(void);                 // (0x800A75B4) FE_Manager.c calls it after queueing a movie
+void FE_vOpenONCE(void);
+void FE_movieFade(void);
+void FE_PlayPGATourMovie(void);
+void FE_PlayRTEMovie(void);
+void FE_PlayLadderMovie(void);
+void FE_PlayIntroMovies(void);
+void FE_PlayTrophyBallHighlight(Replay* pReplay);
+void FE_vInitModule(void);
+void FE_vCloseModule(void);
+void FE_CrAP_EquipDefaults(void);
+void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queueing a movie
 
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
 
@@ -599,6 +610,26 @@ int  FE_GetLastCrAPAsset(void);
 void FE_SetLastCrAPCategory(int nPart);
 int  FE_GetLastCrAPCategory(void);
 void FE_ResetCrAPGolferFromPreview(void);
+void FE_CharMgrClose(void);
+void FE_StreamInterruptState(void);
+void FE_StreamSetNextState(int nNext);
+void FE_StreamWaitForState(int nState);
+void FE_StreamUpdateState(void);
+void FE_SetupCamera(void);
+void FE_vUpdateGolferAll(void);
+void FE_vRenderGolferAllPhase1(void);
+void FE_vRenderGolferAllPhase2(void);
+void FE_vInitFECharModule(void);
+void FE_vExecuteClearGolferCache(void);
+void FE_vFreeUnusedCharacters(void);
+void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded);
+void FE_OnGolferHiddenChanged(void);
+void FE_SetOffscreenBufferRender(u8 bOn);
+void FE_SetTextureSwapState(int nState);
+u8   FE_IsTextureSwapDone(void);
+u8   FE_GetDelayTextureSwap(void);
+void FE_SetTextureSwapDue(u8 bDue);
+u8   FE_IsGolferRenderAllowed(void);
 // Code800B9944.c: the ball the Create-A-Player menu golfer holds.
 void FE_CrAPBall_RegisterStreamClients(void);     // its 'TEO ' models and 'BALF' logo bank
 void FE_CrAPBall_UnRegisterStreamClients(void);
@@ -623,7 +654,7 @@ LAYOUT_ASSERT(LogoEdit, 0xC);
 
 extern LogoEdit* gpLogoEdit;
 extern s16* gpLogoClut;               // the palette: 256 colours, 1-bit alpha (the sign bit)
-                                        // and 5-5-5 RGB; read signed (lha)
+                                        // and 5-5-5 RGB
 extern u8 gbLogoClutLoaded;                 // the palette has been copied from "__LogoSquare"
 
 void FE_LogoDesign_SetCurrentLogoNumber(s32 n);           // pick the logo to edit (LogoEdit.nLogo)
@@ -638,10 +669,13 @@ LogoRecord* FE_LogoDesign_GetCurrentLogo(void);           // the logo being edit
 s16* FE_LogoDesign_GetClut(void);                         // the palette
 // A pixel's colour index, and its colour as FE_LogoDesign_GetClutEntry gives it
 int  FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32* pA);
-// Copy pixels: bToTexture 0 from a texture into the logo, 1 from the logo into one.
-void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight);
 // The logo's pixels as a texture (in gLogoTexturePixels).
 u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogo, int nWidth, int nHeight);
+void FE_LogoDesign_OpenOnce(void);
+void FE_LogoDesign_CloseOnce(void);
+void FE_LogoDesign_InitModule(void);
+void FE_LogoDesign_CloseModule(void);
+void FE_LogoDesign_UploadCustomLogo(void);
 
 extern u8 gLogoTexturePixels[64 * 64];  // a logo's pixels laid out as a texture
                                         // (FE_LogoDesign_GetLogoAsTexture); 64 x 64 or 128 x 32
@@ -670,5 +704,187 @@ extern u8 gbUIFirstMenuDraw;       // UI_ClearFirstMenuDraw clears it; the front
 void UI_FreeAllEntryPictures(void);
 void UI_ClearFirstMenuDraw(void);
 void UI_PlayStartUpMovies(void);
+void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
+void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1);
+void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1);
+void UI_InitLoadingBarTilePos(void);
+void UI_FreeLoadingBarTexture(void);
+void UI_ShowLoadingScreen(void);
+void UI_ShowDemoLoadingScreen(void);
+void UI_OnFrontEndStart(void);
+void UI_FreeTxf2BankPixels(void);
+void UI_RestoreAfterMovie(void);
+f32  UI_GetDrawDepth(void);
+void UI_GetPictureUVScale(f32* pOut, struct LLPict* pPict);
+
+// CalendarScreen.c
+void Calendar_FillCell(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetLine(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetBottomLine(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetMonthShown(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_PrevMonth(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_NextMonth(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetTodayCell(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_SetDriver(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_SelectCell(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetPopupRow(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage511_Empty(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_Play(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_IsSimulationNecessary(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetRTEDescription(MsgArg* pArgs, MsgArg* pResult);
+void FE_Sqrt(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_IsSherwoodTargetEntered(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_SetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
+void Calendar_GetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
+
+// FE_CrAPMessages.c
+void GM_vGetNumCrAPItems(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemValue(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemColor(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage404_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage405_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCRAPSlider(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNumCrAPGeometries(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemAttributes(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemPriceAndLock(MsgArg* pArgs, MsgArg* pResult);
+void GM_vCRAPTryOnItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vPreviewItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNumCrAPSubcategories(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPGolferInfo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPGolferInfo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemLocked(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemOwned(MsgArg* pArgs, MsgArg* pResult);
+void GM_vPurchaseCrAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPCategoryWorn(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemEquipped(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPSaleSubcategories(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSelectLogo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoEditorShape(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoPaletteColor(MsgArg* pArgs, MsgArg* pResult);
+void GM_vLoadLogoFromTexture(MsgArg* pArgs, MsgArg* pResult);
+void GM_vMarkLogoChanged(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoPixel(MsgArg* pArgs, MsgArg* pResult);
+void GM_vCheckCrAPUnlocks(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemNew(MsgArg* pArgs, MsgArg* pResult);
+void GM_vMarkNewCrAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vClearMarkedNewCrAPItems(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsAnyPadHoldingA(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetDPadHeld(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetProfileFlag(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetProfileFlag(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNewCrAPItemsText(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetTodaysDate(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetRandom1To99(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsProfileLogoMade(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSaveLogo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetGolferAttributeTier(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPSubcategoryName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPColorName(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemUnlockText(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage534_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPCameraIdleState(MsgArg* pArgs, MsgArg* pResult);
+void GM_vHasMenuGolfer(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsMenuGolferReady(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsGolferLoaderIdle(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage539_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult);
+void GM_vCRAPCreatingLogo(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoPaletteEntry(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoPixel(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetLogoShape(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetLogoShape(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage609_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPTriggerAnims(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRestartCrAPAnim(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPRenderStateForSubcategory(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSetCrAPClub(MsgArg* pArgs, MsgArg* pResult);
+void GM_vClearGolferCache(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage598_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage566_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vSellCrAPItem(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPCategoryCounts(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetNumCrAPSaleItemsOwned(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRandomizeCrAPBody(MsgArg* pArgs, MsgArg* pResult);
+void GM_vClearQueuedCrAPAnim(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetEquippedCrAPItemInSubcategory(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetCrAPItemSlot(MsgArg* pArgs, MsgArg* pResult);
+void GM_vRestoreAfterPreview(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage741_Empty(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsLeapYear(MsgArg* pArgs, MsgArg* pResult);
+void GM_vIsCrAPItemRemovable(MsgArg* pArgs, MsgArg* pResult);
+
+// FE_PGATourMessages.c
+void PGALeaderboard_GetRow(MsgArg* pArgs, MsgArg* pResult);
+void PGALeaderboard_GetNumRows(MsgArg* pArgs, MsgArg* pResult);
+void PGASchedule_GetRow(MsgArg* pArgs, MsgArg* pResult);
+void PGASchedule_Build(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_GetLastEventLine(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_IsSeasonOver(MsgArg* pArgs, MsgArg* pResult);
+void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult);
+void PGADriver_ShowCalendar_AdvanceSeason(void);
+void PGATourMsg_GetTestText(MsgArg* pArgs, MsgArg* pResult);
+void GM_vFEMessage560_Return25(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_SignNext(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetItemBonus(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_PickStartingSponsor(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_CollectItems(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetItem(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetName(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetTourWinStatus(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetPlayerOfMonthStatus(MsgArg* pArgs, MsgArg* pResult);
+void PGATourWins_GetDetails(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_CheckAdvanceTournament(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_SetStatsDirty(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_SetScoresDirty(MsgArg* pArgs, MsgArg* pResult);
+void PGATourMsg_DidUserQuit(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetSlot(MsgArg* pArgs, MsgArg* pResult);
+void PGASponsor_GetTotalItemBonus(MsgArg* pArgs, MsgArg* pResult);
+
+// GameMode22.c
+void TrophyRoom_GetTourTrophy(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetTourTrophyText(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetPlaceholderText(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetIndexMod4(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetMedalDate(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetLadderAward(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetLadderEventCourse(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetRTEAwardIcon(MsgArg* pArgs, MsgArg* pResult);
+void TrophyRoom_GetAwardEarnedText(MsgArg* pArgs, MsgArg* pResult);
+
+// GameMode4Menu.c
+void LadderMenu_SetNodePos(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodePos(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodeEventN0(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetFirstAndCursorNodePos(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_StartEvent(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetAngleBetween(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodeState(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetEventName(MsgArg* pArgs, MsgArg* pResult);
+
+// fe_stats.c
+void UIStatsRankings_GetRow(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetProfileName(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_SetActiveStat(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetIndStatsRow(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetIndStatsNumRows(MsgArg* pArgs, MsgArg* pResult);
+void UIStatsRankings_GetNumRows(MsgArg* pArgs, MsgArg* pResult);
 
 #endif

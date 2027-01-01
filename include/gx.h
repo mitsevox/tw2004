@@ -1,7 +1,5 @@
-// gx.h (our name): the GameCube graphics library (GX) calls the game code makes, declared once for
-// every file. Only the calls the game uses, with parameter types from how the game calls them: GX's
-// on/off switches are a byte, its enumerations an int, sizes and positions in pixels a u16. Add a
-// call here when a file needs it, never a local declaration.
+// gx.h: the GameCube graphics library (GX) calls the game code makes, declared once for every file.
+// GX's on/off switches are a byte, its enumerations an int, sizes and positions in pixels a u16.
 
 #ifndef GX_H
 #define GX_H
@@ -65,6 +63,8 @@ void GXSetCopyFilter(u8 bAA, u8 aSamples[12][2], u8 bVFilter, u8 aVFilter[7]);
 void GXSetCopyClear(GXColor cClear, u32 uZ);
 void GXSetDither(u8 bDither);
 void GXSetPixelFmt(int ePixelFmt, int eZFmt);
+void GXSetBreakPtCallback(void (*pCallback)(void));
+void GXSetDispCopyGamma(int eGamma);
 
 // ---- the matrix library (MTX), for the matrices GX takes -------------------------------------
 
@@ -195,8 +195,8 @@ u32  GXGetTexBufferSize(u16 nWidth, u16 nHeight, int eFormat, u8 bMipmap, u8 nMa
 
 // ---- the game's own GX helpers (GxUtil.c) ----------------------------------------------------
 
-// A texture ready to draw (0x30 bytes; our name): GX's texture object and, for a palette
-// (colour-index) texture, its palette object. fn_8002A528 fills one in.
+// A texture ready to draw (0x30 bytes): GX's texture object and, for a palette (colour-index)
+// texture, its palette object. fn_8002A528 fills one in.
 typedef struct GxTexture {
     GXTexObj  tex;              // 0x00
     GXTlutObj tlut;             // 0x20  only for a palette texture
@@ -214,6 +214,8 @@ void fn_8002A164(int nMode);
 void fn_8002A2FC(void);             // the end of fn_8002A164's drawing
 u8   fn_8002A3A4(void);             // fn_8002A164's screen copy is being drawn with
 void fn_8002A3AC(u8 b);
+void fn_80029FC8(void);
+void fn_8002A020(void);
 
 // DepthField.c's textures: the half-size screen copy, and the two full-size image buffers.
 extern GxTexture lbl_801D5198;

@@ -1,25 +1,19 @@
-// AudReverb.c (our name; EA's own, if the GameCube build had one, is not known): the sound's aux A
-// effect, run by the effects library. Rvb_InitModule takes a 128 KB buffer for the library's
-// memory, each session picks its effect (Rvb_InitSession: a high-quality reverb, short or long,
-// or a delay) and Rvb_Pause takes the effect off while the sound is paused. It has a step for each
-// of the sound engine's calls (session start and end, listener preset, frame), the empty ones
-// included. Between uiObject.c and startUp.c.
+// AudReverb.c: the sound's aux A effect, run by the effects library. Rvb_InitModule takes a 128 KB
+// buffer for the library's memory, each session picks its effect (Rvb_InitSession: a high-quality
+// reverb, short or long, or a delay) and Rvb_Pause takes the effect off while the sound is paused. It
+// has a step for each of the sound engine's calls (session start and end, listener preset, frame),
+// the empty ones included.
 
 #include "game_types.h"
 #include "platform.h"
 #include "golfer.h"
 #include "core/startup.h"
 #include "core/audcontainers.h"
+#include "core/audtrack.h"
 
-void* Rvb_FxAlloc(u32 uSize);
-void Rvb_FxFree(void* p);
-void Rvb_SetMode(s8 nMode);
-u8 Rvb_InitModule(void);
-u8 Rvb_InitSession(u8 nSession, u8 nSubsession);
-void Rvb_ExitSession(void);
-void Rvb_Pause(u8 bMute);
-void Rvb_SetPreset(u8 nPreset);
-void Rvb_Cycle(void);
+static void* Rvb_FxAlloc(u32 uSize);
+static void Rvb_FxFree(void* p);
+static void Rvb_SetMode(s8 nMode);
 
 #define RVB_FX_MEMORY_SIZE      0x20000 // the effect memory: 128 KB
 #define RVB_FX_MEMORY_ALIGN     4       // every block's alignment in the effect memory
@@ -31,7 +25,6 @@ AXFX_REVERBHI gRvbReverbShort = { {0}, 0, 0.5f, 1.0f, 2.5f, 0.6f, 0.0f, 0.5f };
 AXFX_DELAY gRvbDelay = { {0}, {499, 501, 10}, {15, 15, 0}, {100, 100, 0} };
 AXFX_REVERBHI gRvbReverbLong = { {0}, 0, 0.9f, 1.0f, 4.0f, 0.2f, 0.0f, 0.5f };
 
-// Uninitialised data, defined last-first (CodeWarrior lays it out in reverse).
 AudMemStack gRvbMemStack;               // the effect memory, a stack over gRvbFxMemory
 MemStackBlock gRvbMemBlocks[RVB_NUM_MEM_BLOCKS]; // its block table
 s8 gRvbMode = -1;                       // the mode set up (-1: none yet)
@@ -41,18 +34,18 @@ u8* gRvbFxMemory;                       // the effect memory's 128 KB buffer
 
 // The effects library's allocator hook (AXFXSetHooks): uSize bytes of the effect memory, which
 // Rvb_SetMode starts over at each change.
-void* Rvb_FxAlloc(u32 uSize) {
+static void* Rvb_FxAlloc(u32 uSize) {
     return AudMemStack_AllocTop(&gRvbMemStack, uSize);
 }
 
 // The effects library's free hook: empty, as the effect memory is never freed piecemeal.
-void Rvb_FxFree(void* p) {
+static void Rvb_FxFree(void* p) {
 }
 
 // Switches the aux A effect to nMode: 1 the delay, 0 the 2.5 s reverb, 2 the 4 s reverb. Nothing
 // when it is already in nMode; otherwise the effect memory starts over and the new effect is set up
 // and installed (only if its set-up succeeded) with interrupts off.
-void Rvb_SetMode(s8 nMode) {
+static void Rvb_SetMode(s8 nMode) {
     AXFX_REVERBHI* pReverb;
     int bEnabled;
     int bOk;
@@ -107,7 +100,7 @@ u8 Rvb_InitSession(u8 nSession, u8 nSubsession) {
     return 1;
 }
 
-// The reverb's step in Ses_Exit: empty in this build.
+// The reverb's step in Ses_Exit: empty.
 void Rvb_ExitSession(void) {
 }
 
@@ -121,11 +114,11 @@ void Rvb_Pause(u8 bMute) {
     AXRegisterAuxACallback(gRvbFxCallback, gRvbFxState);
 }
 
-// A listener's reverb preset (Mic_SetRvbPreset): empty in this build, so the presets change
+// A listener's reverb preset (Mic_SetRvbPreset): empty, so the presets change
 // nothing. nPreset is not read.
 void Rvb_SetPreset(u8 nPreset) {
 }
 
-// The reverb's per-frame step (Aud_EmiCycle, after Trk_Cycle and Voc_Cycle): empty in this build.
+// The reverb's per-frame step (Aud_EmiCycle, after Trk_Cycle and Voc_Cycle): empty.
 void Rvb_Cycle(void) {
 }

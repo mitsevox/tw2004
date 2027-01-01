@@ -1,35 +1,19 @@
-// shadow.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): the golfer's shadow,
-// drawn into a 256x256 palette texture with its own render camera (the state at lbl_802814A8,
-// shadow.h), then copied out of the frame buffer.
+// shadow.c: the golfer's shadow, drawn into a 256x256 palette texture with its own render camera (the
+// state at lbl_802814A8, shadow.h), then copied out of the frame buffer.
 
 #include "golfer.h"
 #include "ball.h"
 #include "shadow.h"
 #include "unsorted/cull.h"
+#include "charstate.h"
 
-void  SD_InitShaderObject(void* pMesh, int n, s32* pDesc);   // Skin.c: set up a mesh object
-void  SD_FreeShaderObject(void* pMesh);                      // Skin.c: free it
-void  fn_80016B54(int nWidth, int nHeight, f32 fX, f32 fY);
-void  fn_80016948(void);
-void  fn_800169AC(void);
-
-void fn_800B2360(u8 nIntensity);
-void fn_800B24D0(int nWidth, int nHeight);
-void fn_800B2724(void);
-void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ);
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void RC_vUpdateCurrentRenderCtxTransformationMatrices(void); // GoTerrain.c
-void RC_UpdateCurrentScreenMatrices(void);
-void CharacterRender_RenderSetup(void); // GoTerrain.c
-void SKN_DrawCharacter(Character* pChar, u32 uFlags);
-u8   Character_IsGolfer(Character* pChar);
-void RC_vSetCurrentRenderCtx(void* pCamera);        // makes it the current render camera
-f32  Math_Tan(f32 x);                // tan, as a float
-void fn_800B2470(void);
-void fn_800B281C(void);
-void fn_800B3460(f32* pA, f32* pB, f32* pOut);
-void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]);
-void SD_DrawShaderObject(u8* pMesh);
+static void fn_800B2360(u8 nIntensity);
+static void fn_800B24D0(int nWidth, int nHeight);
+static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ);
+static void fn_800B2470(void);
+static void fn_800B281C(void);
+static void fn_800B3460(f32* pA, f32* pB, f32* pOut);
+static void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]);
 
 Shadow lbl_801F5E20;
 
@@ -37,7 +21,6 @@ Shadow* lbl_802814A8 = &lbl_801F5E20;
 f32 lbl_802814AC = 0.01f;
 f32 lbl_802814B0 = 0.08f;
 
-// .sbss, defined in reverse address order
 f32* lbl_80282170;
 u8* lbl_8028216C;
 f32* lbl_80282168;
@@ -47,18 +30,18 @@ s32 lbl_8028215C;
 s32 lbl_80282158;
 
 // Where the frame buffer is copied to: the screen copy's buffer.
-void fn_800B2314(void) {
+static void fn_800B2314(void) {
     Shadow* p = lbl_802814A8;
 
     GXGetTexBufferSize(256, 256, 9, 0, 0);
     p->pImage = fn_8002A624();
 }
 
-void fn_800B235C(void) {
+static void fn_800B235C(void) {
 }
 
 // The palette: entry 0 clear, every other entry nIntensity.
-void fn_800B2360(u8 nIntensity) {
+static void fn_800B2360(u8 nIntensity) {
     Shadow* p = lbl_802814A8;
     u32 uValue = nIntensity;   // fake match: a wider copy gives the original's clrlwi on entry
     int i;
@@ -78,7 +61,7 @@ void fn_800B2360(u8 nIntensity) {
     }
 }
 
-void fn_800B2438(u8 bHigh) {
+static void fn_800B2438(u8 bHigh) {
     int nIntensity = 0x20;
 
     if (bHigh) {
@@ -87,11 +70,11 @@ void fn_800B2438(u8 bHigh) {
     fn_800B2360(nIntensity);
 }
 
-void fn_800B246C(void) {
+static void fn_800B246C(void) {
 }
 
 // Copy what was drawn into the shadow's texture.
-void fn_800B2470(void) {
+static void fn_800B2470(void) {
     Shadow* p = lbl_802814A8;
 
     GXSetTexCopySrc(0, 0, 256, 256);
@@ -100,7 +83,7 @@ void fn_800B2470(void) {
     GXPixModeSync();
 }
 
-void fn_800B24D0(int nWidth, int nHeight) {
+static void fn_800B24D0(int nWidth, int nHeight) {
     Shadow* p = lbl_802814A8;
 
     p->nWidth = nWidth;
@@ -148,7 +131,7 @@ void fn_800B251C_ShadowInit(u8 bHigh) {
     aDesc[0] = SHADOW_NUM_VERTS;
     aDesc[1] = SHADOW_NUM_STRIPS;
     for (i = 0; i < 2; i++) {
-        SD_InitShaderObject(p->aMesh[i], 0, aDesc);
+        SD_InitShaderObject(&p->aMesh[i], 0, aDesc);
     }
 }
 
@@ -167,7 +150,7 @@ void fn_800B2734(void) {
     int i;
 
     for (i = 0; i < 2; i++) {
-        SD_FreeShaderObject(p->aMesh[i]);
+        SD_FreeShaderObject(&p->aMesh[i]);
     }
     if (p->pFrameBuf != NULL) {
         FB_vReleaseFrameBuffer(p->pFrameBuf);
@@ -195,7 +178,7 @@ void fn_800B2734(void) {
 }
 
 // Clear the texture's area to black with a full-screen quad.
-void fn_800B281C(void) {
+static void fn_800B281C(void) {
     f32 aXY[8];
     f32 aColour[4];
 
@@ -286,7 +269,6 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
             }
             vPos[1] = fGround;
         }
-        // EA bug: with no course loaded fGround is used uninitialised below
     }
     // project along the light onto the plane y = fGround
     aLight[0][0] = gSession.f5B40 - fGround;
@@ -344,7 +326,7 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
     aView[0][0] = 1.0f / fHalfX;
     aView[2][2] = 0.0f;
     aView[1][1] = 0.0f;
-    aView[2][2] = 0.0f;   // EA sets it twice
+    aView[2][2] = 0.0f;
     aView[2][1] = 1.0f / fHalfZ;
     aView[3][0] = -vCentre[0] / fHalfX;
     aView[3][1] = -vCentre[2] / fHalfZ;
@@ -364,8 +346,8 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
     fn_800B281C();
     RenderState_SetScissor(1, 1, p->nWidth - 1, p->nHeight - 1);
     RenderState_Flush();
-    ((void (*)(int))CharacterRender_RenderSetup)(2); // port: EA passes an argument
-                                                     // CharacterRender_RenderSetup ignores
+    // CharacterRender_RenderSetup ignores the argument
+    ((void (*)(int))CharacterRender_RenderSetup)(2);
     SKN_DrawCharacter(pChar, 2);
     fn_800B2470();
     fn_80016B54(0x200, 0x1C0, 1.0f, 1.0f);
@@ -382,7 +364,7 @@ void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
 // The flat shadow: the square pQuad (four corners around pCentre, 2*fHalfX by 2*fHalfZ) as one
 // strip, lifted by lbl_802814B0 and mapped onto the whole shadow texture. pCentre is moved to the
 // square's far corner.
-void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
+static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     u16           aIndex[4] = {0, 1, 2, 3};
     u32           aColour[4];
     DynRenderFill desc;
@@ -407,8 +389,7 @@ void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
         pPos[0] = pQuad[i][0];
         pPos[1] = lbl_802814B0 + pQuad[i][1];
         pPos[2] = pQuad[i][2];
-        // EA bug: a fourth coordinate, written past each vertex (the next vertex overwrites it;
-        // the last one lands past the array)
+        // a fourth coordinate, one past the vertex (the next vertex overwrites it)
         pPos[3] = 1.0f;
         pUV[0] = fScaleX * (pCentre[0] - pPos[0]);
         pUV[1] = fScaleZ * (pCentre[2] - pPos[2]);
@@ -433,8 +414,8 @@ void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     desc.pPos = aPos[0];
     desc.pColour = aColour;
     desc.pTexCoord = aUV[0];
-    SD_FillShaderObject((ShaderObject*)p->aMesh[0], &desc, 1);
-    SD_DrawShaderObject(p->aMesh[0]);
+    SD_FillShaderObject(&p->aMesh[0], &desc, 1);
+    SD_DrawShaderObject(&p->aMesh[0]);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_GEQUAL);
     DS_vEnableZBufferUpdate(1);
@@ -570,8 +551,8 @@ void fn_800B2FB0(Character* pChar, int nView, u8 bFlat) {
     desc.pPos = lbl_80282170;
     desc.pColour = lbl_8028216C;
     desc.pTexCoord = lbl_80282168;
-    SD_FillShaderObject((ShaderObject*)p->aMesh[nView], &desc, 1);
-    SD_DrawShaderObject(p->aMesh[nView]);
+    SD_FillShaderObject(&p->aMesh[nView], &desc, 1);
+    SD_DrawShaderObject(&p->aMesh[nView]);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     RenderState_SetRenderSurface(0, 0x200, 0x1C0, lbl_80281B88 & 1, 1, 1);
@@ -586,8 +567,7 @@ void VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeight
 }
 
 // Four floats: pOut gets pA plus pB.
-#ifdef __MWERKS__
-asm void fn_800B3460(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void fn_800B3460(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0
@@ -599,19 +579,10 @@ asm void fn_800B3460(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_800B3460(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-    pOut[3] = pB[3] + pA[3];
-}
-#endif
 
 // Give a lens its world-to-camera matrix pMtx (mWorldToView) and the inverse (mViewToWorld); NULL
 // resets both to the identity.
-void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]) {
+static void fn_800B3484(CamLens* pLens, f32 (*pMtx)[4]) {
     if (pMtx == NULL) {
         LLMath_IdentifyMat(pLens->mViewToWorld);
         LLMath_IdentifyMat(pLens->mWorldToView);

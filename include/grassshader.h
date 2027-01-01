@@ -1,6 +1,6 @@
-// grassshader.h (our name): the grass shader object (GoShaderObject_Grass_Gc.c): the grass drawn in
-// shells over the hole's terrain. Its type data holds the vertex buffer the shells are packed into
-// (TW06's GrassPacket calls) and a pool of per-object render records.
+// grassshader.h: the grass shader object (GoShaderObject_Grass_Gc.c): the grass drawn in shells
+// over the hole's terrain. Its type data holds the vertex buffer the shells are packed into and a
+// pool of per-object render records.
 
 #ifndef GRASSSHADER_H
 #define GRASSSHADER_H
@@ -42,7 +42,7 @@ typedef struct GrassRenderData {
     s32        anVerts[2][2];   // 0x10
 } GrassRenderData;
 
-// The grass type's data (TW06: SD_SShaderTypeData_Grass_Static, SD_gGrassTypeData).
+// The grass type's data.
 typedef struct SD_SShaderTypeData_Grass_Static {
     u16        a000[2][128];    // 0x000
     u8         a200[2][128];    // 0x200
@@ -106,7 +106,7 @@ typedef struct GrassBuffer {
     struct GrassTile* p48;      // 0x48  the file record it was built from
 } GrassBuffer;
 
-// What Grass_PlaceCell hands to a buffer's render object when it builds it (our name).
+// What Grass_PlaceCell hands to a buffer's render object when it builds it.
 typedef struct GrassBufferDesc {
     struct GrassTile* pTile;    // 0x00
     void*             pVerts;   // 0x04  GrassBuffer.p40
@@ -117,7 +117,7 @@ typedef struct GrassBufferDesc {
 } GrassBufferDesc;
 LAYOUT_ASSERT(GrassBuffer, 0x4C);
 
-// GoGrass.c's state (*gpGrassMgr). Only the fields the decompiled code uses; its size is not known.
+// GoGrass.c's state (*gpGrassMgr).
 typedef struct GrassManager {
     TexEntry*    pTex;          // 0x00  } the grass texture named by n3A4 (akgrass1..4), found by
     TexBank*     pBank;         // 0x04  } GrassRender_vBuildAndUploadOneTimeData
@@ -231,6 +231,12 @@ extern UObjMeshInfo gGrassCellMeshInfo;
 
 void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8, f32 (*b2)[4],
                             f32 (*a16)[4], f32 fA, f32 fB);
+void SD_vShaderObject_Grass_Type_Init(void);
+void SD_vShaderObject_Grass_Type_Close(void);
+void SD_vShaderObject_Grass_Type_SetParameters(void* pParams);
+void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassBufferDesc* pDesc);
+void SD_vShaderObject_Grass_Static_Close(SD_SShaderObject_Static* pObject);
+void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject);
 
 // The grass parameters GoGrass.c hands over once per hole (SD_vSetGrassParamsOnce).
 extern f32 SD_gavGrassSway[16][4];
@@ -242,5 +248,12 @@ extern f32 SD_gafGrassTexGen[2][4];
 void Grass_DeInitForHole(void);
 void Grass_RegisterStreamClients(void);
 void Grass_UnRegisterStreamClients(void);
+void Grass_InitModule(void);
+void Grass_CloseModule(void);
+void Grass_UpdateView(void);
+void Grass_Render(void);
+void Grass_CreateTopTexture(void);
+void Grass_FreeTopTexture(void);
+u8   Grass_IsLoaded(void);
 
 #endif

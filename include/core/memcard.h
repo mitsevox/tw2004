@@ -1,15 +1,12 @@
-// memcard.h (our name): the memory card. MC.c is the game side (finding a card, loading and saving
-// the save profile, the messages for no card, card full, damaged card...); MC_Gc.c is the GameCube
-// layer under it, over the CARD library. Both files are EA's (asserts).
+// memcard.h: the memory card. MC.c is the game side (finding a card, loading and saving the save
+// profile, the messages for no card, card full, damaged card...); MC_Gc.c is the GameCube layer
+// under it, over the CARD library.
 //
-// A card is addressed as (nPort, nSlot), EA's PlayStation 2 scheme: nPort is the GameCube's card
-// slot (0 = slot A, 1 = slot B; the CARD library's channel) and nSlot a multitap slot, always 0 here
-// (one per port: MC_Connect sets lbl_80282000[nPort] to 1 and lbl_80282008[nPort], "has a
-// multitap", to 0).
+// A card is addressed as (nPort, nSlot): nPort is the GameCube's card slot (0 = slot A, 1 = slot B;
+// the CARD library's channel) and nSlot a multitap slot, always 0 here (one per port; MC_Connect
+// sets lbl_80282000[nPort] to 1 and lbl_80282008[nPort], "has a multitap", to 0).
 //
-// port: MC_Gc.c is the layer a PC build replaces with file I/O; the functions below it marked
-//       "GameCube only" are the CARD library. The save data is written and read as raw big-endian
-//       bytes (docs/game/formats/byte-order.md).
+// The save data is written and read as raw big-endian bytes (docs/game/formats/byte-order.md).
 
 #ifndef CORE_MEMCARD_H
 #define CORE_MEMCARD_H
@@ -118,11 +115,10 @@ typedef struct MCOpCardName {   // op 4's payload
 } MCOpCardName;
 LAYOUT_ASSERT(MCOpCardName, 0xC);
 
-// The save file's names on the card: EA kept the PlayStation 2 names (SLUS-20757 is the PS2
-// release), the second a backup copy.
+// The save file's names on the card, the second a backup copy.
 #define MC_FILE_NAME    "BASLUS-20757"
 #define MC_BACKUP_NAME  "BU_BASLUS-20757"
-#define MC_DIR_NAME     "../BASLUS-20757"   // the PS2 save directory; here it stands for the file
+#define MC_DIR_NAME     "../BASLUS-20757"   // stands for the save file
 
 #define MC_BUFFER_SIZE  0x50000     // one save file image in memory
 
@@ -140,7 +136,6 @@ LAYOUT_ASSERT(SaveTrailer, 0x8);
 // The save file, as it is read and written whole (MC_BUFFER_SIZE bytes). It starts with the
 // GameCube's comment strings, banner and icon (fn_8009E544 fills them); uFlags says which of the
 // parts after it hold data.
-// port: raw big-endian bytes on the card; a port reads and writes it field by field.
 typedef struct SaveImage {
     char szGameName[32];        // 0x00000  the card's comment strings (fn_8009E544)
     char szComment[32];         // 0x00020
@@ -220,7 +215,7 @@ s32  MC_GotoDirectory(s32 nPort, s32 nSlot, const char* pName);
 s32  MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen);  // read a file
 // Fill in the file's comment strings (szGameName, szComment), banner and icon.
 void fn_8009E544(char* pGameName, char* pComment, u8* pIcon, u8* pBanner);
-// Write a file. pBackupName (the PS2's backup copy) is not used here.
+// Write a file. pBackupName is not used.
 s32  MC_SaveFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen,
                  const char* pBackupName);
 s32  MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName);
@@ -260,6 +255,10 @@ s32  fn_8009F728(int nPort);        // lbl_80281FD0[nPort] (the menus read it as
 u8   MC_IsMultitapPluggedIn(int nPort);        // lbl_80282008[nPort]
 void MC_GetMC(MCCardState* pState, int nPort, int nSlot);   // copy out lbl_801F1510[nPort][nSlot]
 MCCardState* MC_pGetMC(s32 nPort, s32 nSlot);                 // &lbl_801F1510[nPort][nSlot]
+void         MC_ConnectCard(s32 nPort, s32 nSlot);
+s32          MC_NumEASaveGames(s32 nPort, s32 nSlot);
+void         fn_8009F780(void);
+void         fn_8009F7E4(void);
 
 // ---- MC.c ---------------------------------------------------------------------------------------
 
@@ -275,13 +274,10 @@ s32  MC_FormatCard(s32 nPort, s32 nSlot);
 s32  fn_800A218C(s32 nPort, s32 nSlot);    // always MC_ERR_NOFILE
 s32  fn_800A2194(s32 nPort, s32 nSlot);
 
-// ---- the save file's checksum (0x800A233C) -------------------------------------------------------
+// ---- the save file's checksum -------------------------------------------------------
 
 // Whether the data from pData up to pTrailer is a good save: the mark, then the checksum.
 u8   MC_SaveGameIsValid(void* pData, SaveTrailer* pTrailer);
-// The checksum (a CRC-32) of pData up to pTrailer's uChecksum, the mark included. uChecksum is
-// set to 0 while it runs and put back after, though the sum stops short of it.
-u32  MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer);
 
 // ---- the 'eagm' list and string helpers (MC.c) ----------------------------------------------------
 
@@ -293,6 +289,18 @@ s32   fn_800A27F4(void);            // lbl_80281FF8
 // terminator included. A character above 0xFF becomes 0xAC.
 void  MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax);
 void  fn_800A27BC(const char* szSrc, u16* szDst, s32 nMax);
+s32   MC_LoadOptions(MCCardPos* pPos);
+s32   MC_SaveOptions(MCCardPos* pPos);
+s32   MC_LoadReplay(MCCardPos* pPos);
+s32   MC_SaveReplay(MCCardPos* pPos);
+s32   fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay);
+s32   fn_800A09EC(MCCardPos* pPos);
+s32   MC_LoadUser(MCCardPosStr* pPos);
+s32   MC_SaveUser(MCCardPos* pPos);
+s32   fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile);
+s32   MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName);
+s32   MC_GetNumUser(MCCardPos* pPos);
+void  fn_800A2064(void);
 
 // ---- MC_Gc.c's CARD state (the CARD library itself is in core/card.h) ----------------------------
 

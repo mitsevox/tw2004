@@ -1,9 +1,7 @@
-// MC_Gc.c (EA's name, from its asserts; also in EA's 2002 source tree): the GameCube memory card
-// layer under MC.c: mounting, checking and formatting the cards and reading and writing the save
-// file through the CARD library, turning its results into the game's error codes, and keeping
-// what it learns about each card in lbl_801F1510 (include/core/memcard.h).
-//
-// port: a PC build replaces this file with file I/O.
+// MC_Gc.c: the GameCube memory card layer under MC.c: mounting, checking and formatting the cards
+// and reading and writing the save file through the CARD library, turning its results into the
+// game's error codes, and keeping what it learns about each card in lbl_801F1510
+// (include/core/memcard.h).
 //
 // The CARD library calls take the port through an int copy, nChan (and fn_8009E280 its file
 // number, nFileNo). The copies do nothing, but EA's code evidently had them: the int-to-long copy
@@ -12,24 +10,18 @@
 #include "core/memcard.h"
 #include "frontend/fe.h"
 #include "core/goaram.h"
+#include "core/easb.h"
 
-void fn_8006C63C(void);         // called in every wait for a CARD library result (not yet known)
-void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult);
-void fn_8009DCE8(void);
-void fn_8009EB30(TStreamData* pObject);
-void fn_8009EB38(TStreamData* pObject);
-void MC_OnBusy(s32 nPort, s32 nSlot);
-s32  fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat);
-s32  fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName);
-s32  fn_8009EECC(s32 nPort, s32 nSlot, const char* pName);
-s32  fn_8009EF68(s32 nPort, s32 nSlot);
-s32  fn_8009F4D8(const void* pA, const void* pB);
-s32  fn_80125194(s32 a, s32 b);         // EA Sports Bio (0x80125194)
-s32  fn_801255C4(s32* pPos);            // EASportsBio.c
-s32  fn_801255F8(void);                 // EASportsBio.c: the EA Sports Bio file's size
-void fn_8012CCCC(int uHandle);          // EASBStorage.c
-u8*  Skalib_LendBankMemory(int n);       // skalib.c
-void Skalib_ReclaimBankMemory(int n);     // skalib.c
+static void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult);
+static void fn_8009DCE8(void);
+static void fn_8009EB30(TStreamData* pObject);
+static void fn_8009EB38(TStreamData* pObject);
+static void MC_OnBusy(s32 nPort, s32 nSlot);
+static s32  fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat);
+static s32  fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName);
+static s32  fn_8009EECC(s32 nPort, s32 nSlot, const char* pName);
+static s32  fn_8009EF68(s32 nPort, s32 nSlot);
+static s32  fn_8009F4D8(const void* pA, const void* pB);
 
 void* lbl_802813D0 = lbl_801E7100;
 u8    lbl_802813D4 = 1;
@@ -39,8 +31,6 @@ u8    lbl_801E7100[0xA000];
 CARDStat lbl_801E3B6C[127];
 CARDFileInfo lbl_801E3180[127];
 
-// This file's .sbss (core/memcard.h, frontend/fe.h), in reverse address order as the compiler
-// lays it out.
 u8    lbl_80282008[MC_NUM_PORTS];
 s32   lbl_80282000[MC_NUM_PORTS];
 s32   lbl_80281FFC;
@@ -53,8 +43,7 @@ SaveImage* lbl_80281FE4;
 SaveImage* lbl_80281FE0;
 SaveImage* lbl_80281FDC;
 SaveImage* lbl_80281FD8;
-u8    lbl_80281FD0[8];                  // 8 bytes in the original (the next object is at +8); only
-                                        // [0] and [1] are used
+u8    lbl_80281FD0[8];                  // only [0] and [1] are used
 s32   lbl_80281FCC;
 s32   lbl_80281FC8;
 u32   lbl_80281FC4;
@@ -66,7 +55,7 @@ s32   lbl_80281FB0;
 
 // Before a mount, read, write, delete or format: note the operation's size (lbl_80281FB4) and the
 // CARD library's transfer count so far (nXferStart).
-void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
+static void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
     lbl_801F1510[nPort][nSlot].nXferStart = CARDGetXferredBytes(nPort);
     lbl_80281FB4 = nSize;
 }
@@ -138,7 +127,7 @@ void MC_ConnectCard(s32 nPort, s32 nSlot) {
 }
 
 // Rename file pOldName on the card to pNewName.
-s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* pNewName) {
+static s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* pNewName) {
     int nChan = nPort;
     s32 nResult;
     CARDRenameAsync(nChan, pOldName, pNewName, NULL);
@@ -172,7 +161,7 @@ s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* pNewName
 }
 
 // Open file pName on the card into pFile.
-s32 MC_CardOpen(int nPort, s32 nSlot, const char* pName, CARDFileInfo* pFile) {
+static s32 MC_CardOpen(int nPort, s32 nSlot, const char* pName, CARDFileInfo* pFile) {
     s32 nResult;
     int nChan = nPort;
     do {
@@ -201,7 +190,7 @@ s32 MC_CardOpen(int nPort, s32 nSlot, const char* pName, CARDFileInfo* pFile) {
 }
 
 // Close pFile.
-s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
+static s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     s32 nResult;
     do {
         Gaud_Cycle();
@@ -222,7 +211,7 @@ s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
 }
 
 // See whether there is a card in the port, and note its size and sector size.
-s32 MC_CardProbe(s32 nPort, s32 nSlot) {
+static s32 MC_CardProbe(s32 nPort, s32 nSlot) {
     s32 nMemSize;
     s32 nSectorSize;
     s32 nResult;
@@ -254,7 +243,7 @@ s32 MC_CardProbe(s32 nPort, s32 nSlot) {
 
 // The space a save of kind nKind needs: 40 when its file is not on the card yet (the EA Sports
 // Bio's own size for kind 3), else 0; 40 also when there is no card. Mounts the card for the look
-// if needed. The EA bug of fn_8009D50C is here too.
+// if needed.
 s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
@@ -314,7 +303,6 @@ s32 fn_8009D390(s32 nPort, s32 nSlot) {
 
 // How many new files a save of the game needs: 1 when the save file or its backup is not on the
 // card yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
-// The EA bug of fn_8009D50C is here too.
 s32 fn_8009D3DC(s32 nPort, s32 nSlot) {
     u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
@@ -331,8 +319,6 @@ s32 fn_8009D3DC(s32 nPort, s32 nSlot) {
 // How many new files a save of the EA Sports Bio needs on the card: 1 when there is no "EASB" file
 // yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
 s32 fn_8009D50C(s32 nPort, s32 nSlot) {
-    // EA bug: the flags are read before the test for port and slot -1, which reads 0x130 bytes
-    // before the table.
     u32 uFlags = lbl_801F1510[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     if (nPort == -1 && nSlot == -1) return 1;
@@ -366,7 +352,7 @@ s32 MC_FileExists(s32 nPort, s32 nSlot, const char* pName) {
 }
 
 // Look for the save file, then for its backup: 0 when one is there.
-s32 fn_8009D6CC(s32 nPort, s32 nSlot) {
+static s32 fn_8009D6CC(s32 nPort, s32 nSlot) {
     s32 nResult = MC_FileExists(nPort, nSlot, MC_FILE_NAME);
     if (nResult != 0) {
         nResult = MC_FileExists(nPort, nSlot, MC_BACKUP_NAME);
@@ -375,8 +361,7 @@ s32 fn_8009D6CC(s32 nPort, s32 nSlot) {
 }
 
 // The detach callback given to CARDMountAsync: the card was pulled out, so it is no longer mounted.
-// port: GameCube only.
-void fn_8009D728(s32 nPort, s32 nResult) {
+static void fn_8009D728(s32 nPort, s32 nResult) {
     if (nResult == CARD_RESULT_NOCARD) {
         lbl_801F1510[nPort][0].uFlags &= ~MC_CARD_MOUNTED;
     }
@@ -537,7 +522,7 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
 }
 
 // Note a mount's result: an I/O error marks the card damaged (lbl_80281FD0).
-void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult) {
+static void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult) {
     fn_8009DCE8();
     switch (nResult) {
     case MC_ERR_LIMIT:
@@ -563,7 +548,7 @@ void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult) {
     }
 }
 
-void fn_8009DCE8(void) {
+static void fn_8009DCE8(void) {
 }
 
 // Mount the card to see what is there, note the result, and unmount it.
@@ -636,7 +621,7 @@ s32 MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen) {
 }
 
 // Create file pName of uSize bytes on the card, open in pFile.
-s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDFileInfo* pFile) {
+static s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDFileInfo* pFile) {
     int nChan = nPort;
     s32 nResult;
     CARDCreateAsync(nChan, pName, uSize, pFile, NULL);
@@ -670,7 +655,7 @@ s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDFileInfo
 }
 
 // Write nLen bytes from pBuf to open file pFile at nOffset.
-s32 fn_8009E130(s32 nPort, s32 nSlot, CARDFileInfo* pFile, const void* pBuf, s32 nLen, s32 nOffset) {
+static s32 fn_8009E130(s32 nPort, s32 nSlot, CARDFileInfo* pFile, const void* pBuf, s32 nLen, s32 nOffset) {
     int nChan = nPort;
     s32 nResult;
     CARDWriteAsync(pFile, pBuf, nLen, nOffset, NULL);
@@ -704,7 +689,7 @@ s32 fn_8009E130(s32 nPort, s32 nSlot, CARDFileInfo* pFile, const void* pBuf, s32
 }
 
 // Read the directory entry of file nFile into pStat.
-s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
+static s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     s32 nResult;
     int nChan = nPort;
     int nFileNo = nFile;
@@ -731,7 +716,7 @@ s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
 }
 
 // Write pStat back as the directory entry of file nFile.
-s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
+static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     int nChan = nPort;
     s32 nResult;
     CARDSetStatus(nChan, nFile, pStat);
@@ -762,7 +747,7 @@ s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
 // Describe the open file's banner and icon in its directory entry: the banner and icon images
 // start at 0x40 (SaveImage.aBanner), both in format 2, the icon shown at speed 3 and looping, and
 // the comment strings at the start.
-s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
+static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     CARDStat stat;
     s32 nFile = pFile->fileNo;
     s32 nResult = fn_8009E280(nPort, nSlot, nFile, &stat);
@@ -918,23 +903,23 @@ void MC_UnRegisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('eagm');
 }
 
-void fn_8009EB30(TStreamData* pObject) {
+static void fn_8009EB30(TStreamData* pObject) {
     lbl_80281FB8 = pObject;
 }
 
-void fn_8009EB38(TStreamData* pObject) {
+static void fn_8009EB38(TStreamData* pObject) {
     lbl_80281FBC = pObject;
 }
 
 // Called while waiting for the CARD library.
-void MC_OnBusy(s32 nPort, s32 nSlot) {
+static void MC_OnBusy(s32 nPort, s32 nSlot) {
 }
 
 // Look at every file on the card and mark the 'eagm' entries (MC.c) whose names match the file's
 // game code; return how many are marked. Mounts the card for the look if needed.
 s32 MC_NumEASaveGames(s32 nPort, s32 nSlot) {
     CARDStat stat;
-    char szGameCode[5];     // size unknown (at most 8)
+    char szGameCode[5];
     s32 nMount;
     int i;
     s32 nResult;
@@ -963,7 +948,7 @@ s32 MC_NumEASaveGames(s32 nPort, s32 nSlot) {
 
 // Make the backup the save file: when both are on the card, delete pName first; then load the
 // backup, and if it is good rename it to pName. A bad backup is deleted (-38). No backup: -37.
-s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
+static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
     s32 nResult = MC_FileExists(nPort, nSlot, pBackupName);
     if (nResult == 0) {
         if (MC_FileExists(nPort, nSlot, pName) == 0) {
@@ -986,7 +971,7 @@ s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName
 // good backup alone becomes the save file (fn_8009EC30). Both bad, or one bad and the other
 // missing: MC_ERR_BADDATA. pName and pBackupName are not used; the names are always MC_FILE_NAME
 // and MC_BACKUP_NAME.
-s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
+static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
     s32 nMain = fn_8009EECC(nPort, nSlot, MC_FILE_NAME);
     s32 nBackup = fn_8009EECC(nPort, nSlot, MC_BACKUP_NAME);
     if ((nMain == MC_ERR_BADDATA && nBackup == MC_ERR_BADDATA) ||
@@ -1024,7 +1009,7 @@ s32 fn_8009EE28(s32 nPort, s32 nSlot) {
 
 // Load the save file pName into the first image and check it (MC_SaveGameIsValid): MC_ERR_BADDATA when it
 // is not a good save.
-s32 fn_8009EECC(s32 nPort, s32 nSlot, const char* pName) {
+static s32 fn_8009EECC(s32 nPort, s32 nSlot, const char* pName) {
     s32 nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
     if (nResult == 0) {
         nResult = MC_LoadFile(nPort, nSlot, pName, lbl_80281FE8, MC_BUFFER_SIZE);
@@ -1037,7 +1022,7 @@ s32 fn_8009EECC(s32 nPort, s32 nSlot, const char* pName) {
 }
 
 // Read the backup copy of the save file into the first image.
-s32 fn_8009EF68(s32 nPort, s32 nSlot) {
+static s32 fn_8009EF68(s32 nPort, s32 nSlot) {
     return fn_8009EECC(nPort, nSlot, MC_BACKUP_NAME);
 }
 
@@ -1205,11 +1190,9 @@ s32 MC_CloseFile(s32 nFile) {
     return 0;
 }
 
-// MC_FindFiles's qsort order, meant as newest first by the entries' time stamps (see the EA bug).
-s32 fn_8009F4D8(const void* pA, const void* pB) {
-    // EA bug: the time stamps are read through the addresses of the two parameters, not through
-    // the entries they point to, so this compares whatever is on the stack there and the order is
-    // arbitrary. A port should read ((const CARDStat*)pA)->time.
+// MC_FindFiles's qsort order. It reads the time stamps through the addresses of its two parameters,
+// not through the entries they point to, so the order does not follow the entries' times.
+static s32 fn_8009F4D8(const void* pA, const void* pB) {
     u32 uTimeA = ((const CARDStat*)&pA)->time;
     u32 uTimeB = ((const CARDStat*)&pB)->time;
     if (uTimeA > uTimeB) return -1;
@@ -1277,7 +1260,6 @@ s32 MC_CheckCardReady(s32 nPort, s32 nSlot) {
 }
 
 // Vertex format 2: position (x, y, z floats), colour (RGBA8) and a texture coordinate (s, t floats).
-// port: GameCube only.
 void fn_8009F780(void) {
     GXSetVtxAttrFmt(2, GX_VA_POS, 1, 4, 0);
     GXSetVtxAttrFmt(2, 11, 1, 5, 0);
@@ -1293,8 +1275,7 @@ u8 MC_IsMultitapPluggedIn(int nPort) {
     return lbl_80282008[nPort];
 }
 
-// Copies the card's noted state (MCCardState) into pState. EA's MC_GetMC returns the struct by
-// value; pState is where that value goes.
+// Copies the card's noted state (MCCardState) into pState.
 void MC_GetMC(MCCardState* pState, int nPort, int nSlot) {
     *pState = lbl_801F1510[nPort][nSlot];
 }

@@ -13,9 +13,8 @@
 // ---- state -------------------------------------------------------------------------------
 // A buffer goes from the free ring to the read in flight, then to the ready ring once read, to the
 // current list while its chunks are parsed, and back to the free ring (through gpFreeList), or to
-// the used list first while the movie player still holds chunks in it. The chunks are described in
-// docs/game/formats/ctrl-container.md. The DVD-read callback (myAsyncReadCallback) writes the
-// volatile ones while the main thread runs.
+// the used list first while the movie player still holds chunks in it. The DVD-read callback
+// (myAsyncReadCallback) writes the volatile ones while the main thread runs.
 
 static char             gSWVRName[0x14];                // the stream's name from its SWVR chunk,
                                                         // without ".stream"; nothing reads it afterwards
@@ -640,7 +639,7 @@ static void Stream_ParseBufs(void) {
 
 // ---- files ------------------------------------------------------------------------------
 
-// Empty in this build: Stream_CloseModule calls it when it shuts the loader down, once it has marked
+// Empty: Stream_CloseModule calls it when it shuts the loader down, once it has marked
 // the current stream's file closed.
 static void UStream_OnShutdown(void) {
 }

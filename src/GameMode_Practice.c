@@ -1,10 +1,9 @@
-// GameMode_Practice.c (TW07's name, GameMode_Practice.cpp there; TW06's mode list has
-// GM_Practice_mode, 9): game mode 9, practice. The chosen holes (bHoleSelected) are played with
-// the ball placed by hand before every shot (player 0 goes to GS_PLACE_BALL, InitCamera), any
-// number of mulligans, and no GameBreakers, profile statistics or flyover at the hole start. The
-// player can end a hole early (FinishHole, from a UI command). It borrows mode 0's GetHonors and
-// GoToPlayoff (GameModeStroke_GetHonors, GameModeStroke_GoToPlayoff). The pad reading for placing
-// the ball in every mode (GameModePractice_ReadPlaceBallSticks) is here too.
+// GameMode_Practice.c: game mode 9, practice. The chosen holes (bHoleSelected) are played with the
+// ball placed by hand before every shot (player 0 goes to GS_PLACE_BALL, InitCamera), any number of
+// mulligans, and no GameBreakers, profile statistics or flyover at the hole start. The player can
+// end a hole early (FinishHole, from a UI command). It borrows mode 0's GetHonors and GoToPlayoff
+// (GameModeStroke_GetHonors, GameModeStroke_GoToPlayoff). The pad reading for placing the ball in
+// every mode (GameModePractice_ReadPlaceBallSticks) is here too.
 
 #include "golfer.h"
 #include "game.h"
@@ -13,16 +12,16 @@
 u8 gPracticeHoleEndedEarly;     // the player ended the hole early (FinishHole); cleared once the hole
                                 //   is over (EndTurnEndHoleNotGame) and by Init
 
-void GameModePractice_LoadHole(void);
-void GameModePractice_RestartHole(void);
-void GameModePractice_SetupNextGolfer(void);
-u8   GameModePractice_IsHoleEndedEarly(void);
-u8   GameModePractice_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModePractice_GameFinished(u8 bCheck);
-void GameModePractice_ClearHoleEndedEarly(void);
-void GameModePractice_EndGame(void);
-void GameModePractice_EndTurnEndHoleNotGame(int nPlayer);
-void GameModePractice_InitCamera(void);
+static void GameModePractice_LoadHole(void);
+static void GameModePractice_RestartHole(void);
+static void GameModePractice_SetupNextGolfer(void);
+static u8   GameModePractice_IsHoleEndedEarly(void);
+static u8   GameModePractice_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModePractice_GameFinished(u8 bCheck);
+static void GameModePractice_ClearHoleEndedEarly(void);
+static void GameModePractice_EndGame(void);
+static void GameModePractice_EndTurnEndHoleNotGame(int nPlayer);
+static void GameModePractice_InitCamera(void);
 
 // Game mode 9's (practice) setup (pfnInit, from GM_SetModeType): its hooks (stroke play's GetHonors
 // and GameModeStroke_GoToPlayoff as GoToPlayoff), any number of mulligans (GM_MULLIGANS_ANY), no
@@ -63,31 +62,31 @@ void GameModePractice_Init(void) {
 
 // Hole start (pfnLoadHole): player 0 goes to placing the ball with the camera faded in (InitCamera)
 // and the HUD is hidden.
-void GameModePractice_LoadHole(void) {
+static void GameModePractice_LoadHole(void) {
     GameModePractice_InitCamera();
     GUI_ShowToggleFullScreenUI(0);
 }
 
 // The hole restarts (pfnRestartHole, GM_RestartHole): as at the hole start, player 0 goes to
 // placing the ball (InitCamera) and the HUD is hidden.
-void GameModePractice_RestartHole(void) {
+static void GameModePractice_RestartHole(void) {
     GameModePractice_InitCamera();
     GUI_ShowToggleFullScreenUI(0);
 }
 
 // Before each shot (pfnSetupNextGolfer): player 0 goes to placing the ball again (InitCamera), so
 // every shot is played from where the player puts the ball.
-void GameModePractice_SetupNextGolfer(void) {
+static void GameModePractice_SetupNextGolfer(void) {
     GameModePractice_InitCamera();
 }
 
-u8 GameModePractice_IsHoleEndedEarly(void) {
+static u8 GameModePractice_IsHoleEndedEarly(void) {
     return gPracticeHoleEndedEarly;
 }
 
 // The hole is over when the player ended it early (FinishHole) or once every player has holed out;
 // nPlayer and bCheck are not used.
-u8 GameModePractice_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModePractice_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     if (GameModePractice_IsHoleEndedEarly()) {
         return 1;
@@ -107,13 +106,13 @@ void GameModePractice_FinishHole(void) {
     GM_EndOfGolferTurn(0);
 }
 
-void GameModePractice_ClearHoleEndedEarly(void) {
+static void GameModePractice_ClearHoleEndedEarly(void) {
     gPracticeHoleEndedEarly = 0;
 }
 
 // The game is over when no hole after the current one is among the chosen holes
 // (gpGame->bHoleSelected); bCheck is not used.
-u8 GameModePractice_GameFinished(u8 bCheck) {
+static u8 GameModePractice_GameFinished(u8 bCheck) {
     int h;
     for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
@@ -125,7 +124,7 @@ u8 GameModePractice_GameFinished(u8 bCheck) {
 
 // End of the game (pfnEndGame): the game counts as won in the bio (EASBio_SetCurrentGameWon), then
 // the end-of-game scorecard (GUI_EndOfGameScorecard).
-void GameModePractice_EndGame(void) {
+static void GameModePractice_EndGame(void) {
     EASBio_SetCurrentGameWon(1);
     GUI_EndOfGameScorecard(0);
 }
@@ -134,7 +133,7 @@ void GameModePractice_EndGame(void) {
 // (IsHoleEndedEarly) the end-of-hole screen is marked up without showing (GUI_SetEndOfHolePending)
 // and the pause menu closed, which moves on to the next hole; otherwise the end-of-hole scorecard.
 // The ended-early flag is cleared.
-void GameModePractice_EndTurnEndHoleNotGame(int nPlayer) {
+static void GameModePractice_EndTurnEndHoleNotGame(int nPlayer) {
     if (GameModePractice_IsHoleEndedEarly()) {
         GUI_SetEndOfHolePending();
         GUI_PauseMenuClosed();
@@ -147,7 +146,7 @@ void GameModePractice_EndTurnEndHoleNotGame(int nPlayer) {
 // Player 0's golfer state is set to placing the ball (GS_PLACE_BALL) and their view's camera fades
 // in (CameraController_FadeIn, time 0.5, fade colour {0, 0, 0, 0.5}). LoadHole, RestartHole and
 // SetupNextGolfer call it.
-void GameModePractice_InitCamera(void) {
+static void GameModePractice_InitCamera(void) {
     f32 vFadeColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     GOLFERSTATE_Set(GS_PLACE_BALL, 0);
     CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[0].nView[0]), 0.5f, vFadeColor);

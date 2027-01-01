@@ -1,5 +1,5 @@
-// mode26.h (our name): the state of game mode 26 (GameMode26.c). The same values as game mode 22's
-// state struct (mode22.h), kept here in separate .sdata/.sbss variables.
+// mode26.h: the state of game mode 26 (GameMode26.c). The same values as game mode 22's state
+// struct (mode22.h), kept here in separate variables.
 
 #ifndef GAME_MODES_MODE26_H
 #define GAME_MODES_MODE26_H
@@ -27,5 +27,8 @@ void GameMode26_SetTargetScore(s32 nScore);
 // GameMode26.c: what the post-shot UI asks (GameUI.c GUI_IsPostShotUIAnimating)
 u8   GameMode26_IsActive(void);         // game mode 26 is being played
 u8   GameMode26_IsShowingWinner(void);  // somebody has won and the 120 frames still run
+void GameMode26_Init(void);
+void GameMode26_NoteSplitScreenShot(int nPlayer);
+void GameMode26_BallBounceSound(int nPlayer);
 
 #endif

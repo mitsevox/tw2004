@@ -1,8 +1,8 @@
 #ifndef RAIN_H
 #define RAIN_H
 
-// rain.h (our name): GoShaderObject_Rain_Gc.c's state, the rain shader object (the only weather
-// effect PsMgr.c drives on the GameCube). Only the fields read so far.
+// rain.h: GoShaderObject_Rain_Gc.c's state, the rain shader object (the only weather effect PsMgr.c
+// drives on the GameCube).
 
 #include "engine.h"
 
@@ -45,7 +45,7 @@ LAYOUT_ASSERT(RainSplash, 0x28);
 #define RAIN_BUF_A_SIZE (RAIN_NUM_POINTS * sizeof(RainPoint))     // 0x1B0: RainData.apA's buffers
 #define RAIN_BUF_B_SIZE (RAIN_NUM_SPLASHES * sizeof(RainSplash))  // 1000: RainData.apB's buffers
 
-// A rain effect object's render data. Its size is not known yet.
+// A rain effect object's render data.
 typedef struct RainData {
     RainList    list;           // 0x00  900 drops
     RainPoint*  apA[4];         // 0x08  [RainState.n0 * 2 + RainState.n4], cleared
@@ -57,5 +57,17 @@ typedef struct RainObject {
     u32      u0;                // 0x00
     RainData data;              // 0x04
 } RainObject;
+
+// GoShaderObject_Rain_Gc.c
+void fn_800B4B5C(void);
+void fn_800B4BB0(void);
+void fn_800B4BB4(void);
+void fn_800B4BB8(void);
+void fn_800B4BD8(void);
+void fn_800B4BFC(void);
+void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength);
+void fn_800B4F24(RainObject* pRain);
+void fn_800B4FA4(RainObject* pRain);
+void fn_800B52D4(RainObject* pRain, f32* pTime, int n);
 
 #endif

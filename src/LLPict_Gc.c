@@ -1,15 +1,14 @@
-// LLPict_Gc.c (EA's name, from its asserts; the 2002 source tree has its Xbox twin,
-// Legacy\LL\Xbox\LLPict_Xbox.c): the GameCube side of EA's pictures (LLPict, llpict.h: Y, U and V
-// planes drawn as three I8 textures). It makes pictures from "MADk" files for the menus and
-// loading screens, and shows a movie's decoded frames for LLVideo.c: each plane is copied into the
-// GPU's 8 x 4 tile order.
+// LLPict_Gc.c: the GameCube side of the pictures (LLPict, llpict.h: Y, U and V planes drawn as
+// three I8 textures). It makes pictures from "MADk" files for the menus and loading screens, and
+// shows a movie's decoded frames for LLVideo.c: each plane is copied into the GPU's 8 x 4 tile
+// order.
 
 #include "llpict.h"
 #include "core/startup.h"
 
-void Pict_TilePlane(u8* pSrc, u8* pDst, int nWidth, int nHeight);
-void Pict_InitTextures(LLPict* pPict);
-void Pict_TilePlaneInPlace(u8* pPlane, void* pWork, int nWidth, int nHeight);
+static void Pict_TilePlane(u8* pSrc, u8* pDst, int nWidth, int nHeight);
+static void Pict_InitTextures(LLPict* pPict);
+static void Pict_TilePlaneInPlace(u8* pPlane, void* pWork, int nWidth, int nHeight);
 
 void* gPictWorkBuffer;          // 2048 bytes from Pict_InitModule: a band of four rows being tiled
 void** gpPictWorkBuffer = &gPictWorkBuffer;     // every use of the work buffer goes through it
@@ -34,7 +33,7 @@ void Pict_CloseModule(void) {
 // into GameCube I8 tile order. Each band of four rows (nWidth * 4 bytes: the 2048-byte work buffer
 // holds rows up to 512 wide) is copied to pWork first and tiled back from there; the first 8 bytes
 // are already where they belong.
-void Pict_TilePlaneInPlace(u8* pPlane, void* pWork, int nWidth, int nHeight) {
+static void Pict_TilePlaneInPlace(u8* pPlane, void* pWork, int nWidth, int nHeight) {
     int i;
     int y;
     int nOff;
@@ -53,7 +52,7 @@ void Pict_TilePlaneInPlace(u8* pPlane, void* pWork, int nWidth, int nHeight) {
 
 // Copies a plane of nWidth x nHeight bytes into GameCube I8 tile order: tiles of 8 x 4 bytes, each
 // row of a tile being 8 bytes of one source row.
-void Pict_TilePlane(u8* pSrc, u8* pDst, int nWidth, int nHeight) {
+static void Pict_TilePlane(u8* pSrc, u8* pDst, int nWidth, int nHeight) {
     int i;
     int y;
     int nOff;
@@ -70,7 +69,7 @@ void Pict_TilePlane(u8* pSrc, u8* pDst, int nWidth, int nHeight) {
 }
 
 // Makes the picture's three planes into I8 textures (U and V at half the width and height).
-void Pict_InitTextures(LLPict* pPict) {
+static void Pict_InitTextures(LLPict* pPict) {
     GXInitTexObj(&pPict->aTex[0], Pict_GetPlaneY(pPict), pPict->nWidth, pPict->nHeight, 1, 0, 0, 0);
     GXInitTexObjLOD(&pPict->aTex[0], 0, 0, 0.0f, 0.0f, 0.0f, 0, 0, 0);
     GXInitTexObj(&pPict->aTex[1], Pict_GetPlaneU(pPict), pPict->nWidth / 2, pPict->nHeight / 2, 1, 0, 0, 0);
@@ -111,7 +110,7 @@ void Pict_Free(LLPict* pPict) {
     }
 }
 
-// Empty in this build. Called right after a picture is freed (uiProcessPolygon.c) and once a frame
+// Empty. Called right after a picture is freed (uiProcessPolygon.c) and once a frame
 // after the menus free their marked pictures (gomainloop.c).
 void Pict_AfterFree(void) {
 }
@@ -143,7 +142,7 @@ void Pict_CloseMovie(LLPict* pPict, PictStream* pStream) {
     Circular_MemFreeFunc(pStream->pDecoder);
 }
 
-// Empty in this build. LLVideo_Start calls it when a movie starts playing.
+// Empty. LLVideo_Start calls it when a movie starts playing.
 void Pict_StartMovie(LLPict* pPict, PictStream* pStream) {
 }
 
@@ -159,7 +158,7 @@ void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream) {
 }
 
 // The decoder has reached the movie's end (MAD_IsAtEnd). Always 0 in this game: MAD_ReadNextFile
-// never sets the end count (its EA bug), so LLVideo.c ends a movie only when it is starved.
+// never sets the end count, so LLVideo.c ends a movie only when it is starved.
 u8 Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream) {
     return MAD_IsAtEnd(pStream->pDecoder);
 }
@@ -175,7 +174,7 @@ u8 Pict_NextMovieFrame(LLPict* pPict, PictStream* pStream) {
     return pStream->pFrame != NULL;
 }
 
-// Empty in this build. LLVideo_UpdateAll calls it with n2 = 0 on a movie's first frame, right after
+// Empty. LLVideo_UpdateAll calls it with n2 = 0 on a movie's first frame, right after
 // Pict_SizeToMovie.
 void Pict_OnFirstMovieFrame(LLPict* pPict, PictStream* pStream, int n2) {
 }

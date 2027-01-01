@@ -1,10 +1,8 @@
-// gbacable.c (EA's name, from its OSPanic): the Game Boy Advance link through the GameCube link
-// cable, for the menus' GBA screens: cash moved from the GBA game into the profile, the four stats
-// (best round, holes in one, longest drive, longest putt) swapped with it, and the link's one-time
-// unlocks (a course and 18 rewards). From the bottom up:
+// gbacable.c: the Game Boy Advance link through the GameCube link cable, for the menus' GBA screens:
+// cash moved from the GBA game into the profile, the four stats (best round, holes in one, longest
+// drive, longest putt) swapped with it, and the link's one-time unlocks (a course and 18 rewards).
+// From the bottom up:
 // - one word at a time over Nintendo's GBA library (core/gba.h): GbaWriteOnline, GbaReadOnline.
-//   These and GbaReadContext, GbaOpen, GbaSetport and GbaCommunication are EA's names, from its
-//   OSReport text; so are the command names (FROMGC_..., FROMGBA_...).
 // - each port's link steps (GbaChannel.nStep: 0 wait for a GBA, 1 handshake and open, 2 linked,
 //   3 send our context, 4 the contexts differ), moved on by Gba_StepPorts; Gba_ReadPads probes the
 //   ports.
@@ -12,9 +10,8 @@
 //   getters and setters FE_MessageTable.c's GM_vGba* handlers call (menu messages 592-594, 611,
 //   612, 623, 624, 629, 633, 653, 654, 748).
 // A command is one 32-bit word: the command byte on top, a 24-bit value (cash, a stat) below.
-// Never used in this build: sending cash to the GBA, restoring the stats and the undo on a failed
+// Never used: sending cash to the GBA, restoring the stats and the undo on a failed
 // link (their flags are never set), request 0xD1 (the GBA's unlock mask), the pads in gGbaPads.
-// TW06 (Xbox) and TW07 (PS3) have no GBA link, so no EA names beyond this file's own text.
 
 #include "game_types.h"
 #include "platform.h"
@@ -24,18 +21,16 @@
 #include "frontend/fe.h"
 #include "core/gba.h"
 
-s32  Gba_ReadHandshakeCode(s32 nChan);
-s32  Gba_SendGameCode(s32 nChan);
-s32  GbaReadOnline(s32 nChan, u32* pWord);
-s32  GbaWriteOnline(s32 nChan, u32* pCmd);
-void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat);
-void GbaSetport(s32 nChan);
-void Gba_SendContextDiffer(s32 nChan);
-void Gba_StepPorts(s32 nCmd, s32 nArg);
-void Gba_ReadPads(void);
-s32  GbaReadContext(s32 nChan);
-void GbaOpen(s32 nChan);
-void Gba_SetState(s32 v);
+static s32  Gba_ReadHandshakeCode(s32 nChan);
+static s32  Gba_SendGameCode(s32 nChan);
+static s32  GbaReadOnline(s32 nChan, u32* pWord);
+static s32  GbaWriteOnline(s32 nChan, u32* pCmd);
+static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat);
+static void GbaSetport(s32 nChan);
+static void Gba_SendContextDiffer(s32 nChan);
+static void Gba_ReadPads(void);
+static s32  GbaReadContext(s32 nChan);
+static void GbaOpen(s32 nChan);
 
 // Each port's PADReset bit, for Gba_ReadPads.
 const u32 gGbaPadResetBits[GBA_NUM_CHANNELS] = {
@@ -45,8 +40,6 @@ const u32 gGbaPadResetBits[GBA_NUM_CHANNELS] = {
 s32 gGbaLinkState = -1;    // the link state (Gba_SetState lists them); -1: never started
 s32 gGbaPortInUse = -1;    // the port a GBA answered on (Gba_StepPorts); -1: none
 
-// data order: .bss and .sbss are defined in reverse address order (CodeWarrior lays them out
-// last-defined-first)
 PADStatus gGbaPads[GBA_NUM_CHANNELS];         // Gba_ReadPads' pad buffer; nothing else reads it
 GbaChannel gGbaChannels[GBA_NUM_CHANNELS];    // each controller port's link
 
@@ -59,12 +52,12 @@ s32 gGbaSavedLongestPutt;         // }
 u32 gGbaSearchStartTick;          // OSGetTick() at link state 0; state 1 gives up 4 s after it
 u32 gGbaSearchDelayFrames;        // frames link state 1 waits before its first poll (15)
 s32 gGbaResetPressed;             // the reset button is held: Gba_PollLink resets once it is let go
-s32 gGbaStatsUnsaved;             // state 0x12 restores the saved stats; only ever 0 in this build
-s32 gGbaCashUnsaved;              // state 0x12 takes the moved cash back; only ever 0 in this build
+s32 gGbaStatsUnsaved;             // state 0x12 restores the saved stats; only ever 0
+s32 gGbaCashUnsaved;              // state 0x12 takes the moved cash back; only ever 0
 s32 gGbaUndoTransfer;             // GM_vGbaReadCashAndStats: state 7 / 9 -> 0xC / 0xD; only ever 0
 s32 gGbaSaveStatsPending;         // request: the GBA saves its stats (0xD3; state 0xF)
 s32 gGbaSaveCashPending;          // request: the GBA saves its cash (0x71; state 0xE)
-s32 gGbaReadPending;              // answered by GM_vGbaIsReadPending; only ever 0 in this build
+s32 gGbaReadPending;              // answered by GM_vGbaIsReadPending; only ever 0
 s32 gGbaRestoreStatsPending;      // request: the saved stats go back into the profile (state 0xD)
 s32 gGbaSendCashPending;          // request: the cash to move goes to the GBA (0xD0; state 0xC)
 s32 gGbaRewardsUnlocked;          // set by Gba_UnlockProfileRewards; never read
@@ -73,7 +66,7 @@ s32 gGbaUnlocksGranted;           // set by Gba_MarkUnlocksGranted; never read
 // The check byte of the two bytes in the low 16 bits of uValue: a CRC-8 with the polynomial 0xCD
 // (0x1CD with its top bit), the low byte first, each byte from its top bit, then eight zero bits.
 // It guards the port keys (Gba_InitChannels) and the GBA's pad words (Gba_ReadPads).
-u32 Gba_CalcCheckByte(u32 uValue) {
+static u32 Gba_CalcCheckByte(u32 uValue) {
     u32 uSum = 0;
     u32 uBit;
     int i;
@@ -117,7 +110,7 @@ u32 Gba_CalcCheckByte(u32 uValue) {
 // (Gba_CalcCheckByte). Also clears nHandshakeCode, n50 and the new-pad-word flag bNewPadWord, marks
 // the probe result uProbe as SI_ERROR_UNKNOWN (0x40), and sets link state 0x12 once per port.
 // Called by Gba_Init.
-void Gba_InitChannels(void) {
+static void Gba_InitChannels(void) {
     int i;
 
     for (i = 0; i < GBA_NUM_CHANNELS; i++) {
@@ -139,7 +132,7 @@ void Gba_InitChannels(void) {
 // exactly 0x28 (GBA_JSTAT_PSF1 | GBA_JSTAT_SEND: a word waiting), then reads that word, the code
 // the GBA answers with, into nHandshakeCode. 1: read; 0: a status call or the read failed, or the
 // wait ran out.
-s32 Gba_ReadHandshakeCode(s32 nChan) {
+static s32 Gba_ReadHandshakeCode(s32 nChan) {
     u32 uWord;
     u32 uStart = OSGetTick();
 
@@ -165,7 +158,7 @@ s32 Gba_ReadHandshakeCode(s32 nChan) {
 // exactly 0x20 (GBA_JSTAT_PSF1), sends it the first word of the disc's ID (gGbaDiscID: its game
 // code), then waits up to 100 ms for the status 0x30 (GBA_JSTAT_PSF1 | GBA_JSTAT_PSF0). 1: done; 0:
 // a call failed or a wait ran out.
-s32 Gba_SendGameCode(s32 nChan) {
+static s32 Gba_SendGameCode(s32 nChan) {
     u32 uStart = OSGetTick();
 
     for (;;) {
@@ -201,7 +194,7 @@ s32 Gba_SendGameCode(s32 nChan) {
 // GBA_JSTAT_PSF1 | GBA_JSTAT_PSF0, the GBA program is running the link), writes the word and checks
 // the flags again. 1: sent; 0: a call failed, the flags dropped or the wait ran out (each reported
 // with OSReport).
-s32 GbaWriteOnline(s32 nChan, u32* pCmd) {
+static s32 GbaWriteOnline(s32 nChan, u32* pCmd) {
     u32 uStart = OSGetTick();
 
     for (;;) {
@@ -236,7 +229,7 @@ s32 GbaWriteOnline(s32 nChan, u32* pCmd) {
 // the GBA to have a word waiting (GBA_JSTAT_SEND) while both general flags hold (0x30:
 // GBA_JSTAT_PSF1 | GBA_JSTAT_PSF0), reads it and checks the flags again. 1: read; 0: a call failed,
 // the flags dropped or the wait ran out (each reported with OSReport).
-s32 GbaReadOnline(s32 nChan, u32* pWord) {
+static s32 GbaReadOnline(s32 nChan, u32* pWord) {
     u32 uStart = OSGetTick();
 
     for (;;) {
@@ -271,7 +264,7 @@ s32 GbaReadOnline(s32 nChan, u32* pWord) {
 // code or the four letters BTWE (0x42545745) (Gba_ReadHandshakeCode); it is sent the game code
 // (Gba_SendGameCode) and the context request (0x60000000, FROMGC_REQUEST_CONTEXT), and its
 // 0x20-byte context is read in eight words into got. 1: read; 0: a step failed.
-s32 GbaReadContext(s32 nChan) {
+static s32 GbaReadContext(s32 nChan) {
     u32* pWord;
     u32 uCmd;
     GbaChannel* pCh;
@@ -311,7 +304,7 @@ s32 GbaReadContext(s32 nChan) {
 // linked once it echoes it (step 2, link state 4); any other is sent its own tick back and the port
 // goes to step 4 (Gba_SendContextDiffer). With got.b0 set nothing happens and the port stays in
 // step 1.
-void GbaOpen(s32 nChan) {
+static void GbaOpen(s32 nChan) {
     GbaChannel* pCh;
     u32* pSentTick;
     u32 uOld;
@@ -377,7 +370,7 @@ void GbaOpen(s32 nChan) {
 // Port step 1 (a GBA answered): resets the GBA (GBAReset); when that works, runs the handshake
 // (GbaReadContext) and opens the link (GbaOpen), or sets link state 3 when the context could not be
 // read. A failed reset or handshake leaves the port in step 1, tried again on the next poll.
-void Gba_ResetAndOpen(s32 nChan) {
+static void Gba_ResetAndOpen(s32 nChan) {
     if (GBAReset(nChan, &gGbaChannels[nChan].uStatus) == 0) {
         if (GbaReadContext(nChan)) {
             GbaOpen(nChan);
@@ -396,9 +389,9 @@ void Gba_ResetAndOpen(s32 nChan) {
 // nCashToMove becoming the amount it confirms; 0xB0 sends the current profile's stat nStat (0 best
 // round, 1 holes in one, 2 longest drive, 3 longest putt, else 0) and puts the GBA's value of it in
 // nGbaStat; 0x71 and 0xD3 ask the GBA to save its cash and its stats; 0xD1 reads its unlock mask
-// into nUnlockMask (nothing sends 0xD1 in this build); 0 sends nothing more. A failed command
+// into nUnlockMask (nothing sends 0xD1); 0 sends nothing more. A failed command
 // unlinks the port (step 0) and sets link state 0x12.
-void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
+static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
     u32 uCmd = 0x10000000;
     u32 uWord;
     s32 i;
@@ -451,7 +444,7 @@ void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             return;
         }
         gGbaChannels[nChan].uGbaCash = uWord & 0xFFFFFF;
-        if (nCmd == 0x70U) {    // EA compared unsigned here (cmplwi), unlike the switch
+        if (nCmd == 0x70U) {
             break;
         }
         if (gGbaChannels[nChan].uGbaCash == 0) {
@@ -494,7 +487,7 @@ void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
         gGbaChannels[nChan].nCashToMove = uWord & 0xFFFFFF;
         break;
     case 0xB0:
-        // EA keeps the stat number in nWhich and reuses nStat for the stat's value.
+        // nWhich keeps the stat number; nStat is reused for the stat's value.
         nWhich = nStat;
         switch (nStat) {
         case 0:
@@ -589,7 +582,7 @@ void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
 // Port step 3 ("GbaSetport"): sends the GBA the set-port command (0x30000000, FROMGC_SETPORT) and
 // our new context (sent) in eight words, then reads its context back into got; the port is linked
 // (step 2, link state 4). A failed command unlinks it (step 0, link state 0x12).
-void GbaSetport(s32 nChan) {
+static void GbaSetport(s32 nChan) {
     u32 uCmd = 0x30000000;
     u32 i;
 
@@ -624,7 +617,7 @@ void GbaSetport(s32 nChan) {
 // Port step 4: tells the GBA its context is not ours (0x50000000, FROMGC_CONTEXT_DIFFER) and
 // unlinks the port (step 0) with link state 0x10, whether the command went through or not. Its
 // error text says "GbaSetport", copied from there.
-void Gba_SendContextDiffer(s32 nChan) {
+static void Gba_SendContextDiffer(s32 nChan) {
     u32 uCmd = 0x50000000;
 
     if (GbaWriteOnline(nChan, &uCmd) == 0) {
@@ -705,7 +698,7 @@ static inline u32* fn_80123E34_Read(GbaChannel* pCh) {
 // uProbe): with no port in use the probe is repeated for up to 800 ms until it finds a GBA
 // (SI_GBA), else ports other than the one in use are probed once. Unlinked ports whose last probe
 // gave SI_ERROR_NO_RESPONSE (8) or SI_ERROR_UNKNOWN (0x40) are reset (PADReset).
-void Gba_ReadPads(void) {
+static void Gba_ReadPads(void) {
     int nChan;
     u32 uReset = 0;
     GbaChannel* pCh;
@@ -802,7 +795,7 @@ s32 Gba_GetState(void) {
     return gGbaLinkState;
 }
 
-// Sets gGbaUnlocksGranted (GM_vGbaGrantUnlocks); nothing in this build reads it.
+// Sets gGbaUnlocksGranted (GM_vGbaGrantUnlocks); nothing reads it.
 void Gba_MarkUnlocksGranted(void) {
     gGbaUnlocksGranted = 1;
 }
@@ -851,7 +844,7 @@ void Gba_SetCashToMove(s32 n) {
 
 // Zeroes the cash to move (nCashToMove of the port in use). With no port in use (gGbaPortInUse -1)
 // it indexes gGbaChannels[-1]: it writes into TibExt.c's card state.
-void Gba_ClearCashToMove(void) {
+static void Gba_ClearCashToMove(void) {
     gGbaChannels[gGbaPortInUse].nCashToMove = 0;
 }
 
@@ -869,26 +862,26 @@ s32 Gba_GetGbaStat(void) {
 
 // Raises (1, link state 0xC) or clears the request that Gba_UpdateLinkState's state 5 sends: the
 // cash to move goes to the GBA (0xD0) and off the profile.
-void Gba_SetSendCashPending(s32 v) {
+static void Gba_SetSendCashPending(s32 v) {
     gGbaSendCashPending = v;
 }
 
-s32 Gba_IsSendCashPending(void) {
+static s32 Gba_IsSendCashPending(void) {
     return gGbaSendCashPending;
 }
 
 // Raises (1, link state 0xD) or clears the request that Gba_UpdateLinkState's state 5 carries out:
 // the four stats saved before the last swap (Gba_SaveProfileStat) are copied back into the profile.
-void Gba_SetRestoreStatsPending(s32 v) {
+static void Gba_SetRestoreStatsPending(s32 v) {
     gGbaRestoreStatsPending = v;
 }
 
-s32 Gba_IsRestoreStatsPending(void) {
+static s32 Gba_IsRestoreStatsPending(void) {
     return gGbaRestoreStatsPending;
 }
 
 // gGbaReadPending, which the menus ask for (GM_vGbaIsReadPending). Only ever 0: nothing sets it
-// non-zero in this build.
+// non-zero.
 s32 Gba_IsReadPending(void) {
     return gGbaReadPending;
 }
@@ -900,41 +893,41 @@ void Gba_SetReadPending(s32 v) {
 
 // Raises (1, link state 0xE) or clears the request that Gba_UpdateLinkState's state 5 sends: the
 // GBA saves its cash (0x71).
-void Gba_SetSaveCashPending(s32 v) {
+static void Gba_SetSaveCashPending(s32 v) {
     gGbaSaveCashPending = v;
 }
 
-s32 Gba_IsSaveCashPending(void) {
+static s32 Gba_IsSaveCashPending(void) {
     return gGbaSaveCashPending;
 }
 
 // Raises (1, link state 0xF) or clears the request that Gba_UpdateLinkState's state 5 sends: the
 // GBA saves its stats (0xD3).
-void Gba_SetSaveStatsPending(s32 v) {
+static void Gba_SetSaveStatsPending(s32 v) {
     gGbaSaveStatsPending = v;
 }
 
-s32 Gba_IsSaveStatsPending(void) {
+static s32 Gba_IsSaveStatsPending(void) {
     return gGbaSaveStatsPending;
 }
 
 // Sets gGbaCashUnsaved: while it is set, link state 0x12 takes the cash to move back off the
-// profile. Every call clears it, so that undo never runs in this build.
-void Gba_SetCashUnsaved(s32 v) {
+// profile. Every call clears it, so that undo never runs.
+static void Gba_SetCashUnsaved(s32 v) {
     gGbaCashUnsaved = v;
 }
 
-s32 Gba_IsCashUnsaved(void) {
+static s32 Gba_IsCashUnsaved(void) {
     return gGbaCashUnsaved;
 }
 
 // Sets gGbaStatsUnsaved: while it is set, link state 0x12 copies the stats saved before the swap
-// back into the profile. Every call clears it, so that undo never runs in this build.
-void Gba_SetStatsUnsaved(s32 v) {
+// back into the profile. Every call clears it, so that undo never runs.
+static void Gba_SetStatsUnsaved(s32 v) {
     gGbaStatsUnsaved = v;
 }
 
-s32 Gba_IsStatsUnsaved(void) {
+static s32 Gba_IsStatsUnsaved(void) {
     return gGbaStatsUnsaved;
 }
 
@@ -944,20 +937,20 @@ void Gba_SetUndoTransfer(s32 v) {
     gGbaUndoTransfer = v;
 }
 
-// gGbaUndoTransfer (GM_vGbaReadCashAndStats); only ever 0 in this build.
+// gGbaUndoTransfer (GM_vGbaReadCashAndStats); only ever 0.
 s32 Gba_IsUndoTransfer(void) {
     return gGbaUndoTransfer;
 }
 
 // No port in use (gGbaPortInUse -1): every port may be searched for a GBA again. Link state 0 calls
 // it.
-void Gba_ClearPortInUse(void) {
+static void Gba_ClearPortInUse(void) {
     gGbaPortInUse = -1;
 }
 
 // Keeps nValue as the profile's stat nStat (0 best round, 1 holes in one, 2 longest drive, 3
 // longest putt) as it was before a stat swap with the GBA; other numbers are ignored.
-void Gba_SaveProfileStat(s32 nStat, s32 nValue) {
+static void Gba_SaveProfileStat(s32 nStat, s32 nValue) {
     switch (nStat) {
     case 0:
         gGbaSavedBestRound = nValue;
@@ -976,7 +969,7 @@ void Gba_SaveProfileStat(s32 nStat, s32 nValue) {
 
 // The profile's stat nStat (0 best round, 1 holes in one, 2 longest drive, 3 longest putt) as
 // Gba_SaveProfileStat kept it; 0 for other numbers.
-s32 Gba_GetSavedProfileStat(s32 nStat) {
+static s32 Gba_GetSavedProfileStat(s32 nStat) {
     switch (nStat) {
     case 0:
         return gGbaSavedBestRound;
@@ -1002,7 +995,7 @@ s32 Gba_GetSavedProfileStat(s32 nStat) {
 // for the best round the lower one that is set (0 and 0xFF from the GBA mean unset only while the
 // profile has none), adding the GBA's holes in one, and keeping the longer drive and putt; when no
 // command failed it has the GBA save them (0xD3) and goes to 9. 0x12 undoes what gGbaCashUnsaved
-// and gGbaStatsUnsaved mark (neither is set in this build). 0xC-0xF raise the send-cash,
+// and gGbaStatsUnsaved mark (neither is set). 0xC-0xF raise the send-cash,
 // restore-stats, save-cash and save-stats requests and go back to 5; only 0xC and 0xD are ever set
 // (GM_vGbaReadCashAndStats), and only while gGbaUndoTransfer is set, which it never is.
 void Gba_UpdateLinkState(void) {
@@ -1146,7 +1139,7 @@ void Gba_UpdateLinkState(void) {
         Gba_SetSaveStatsPending(1);
         Gba_SetState(5);
     } else {
-        // the state is read once more with nothing done (an empty test in the original)
+        // the state is read once more with nothing done
         Gba_GetState();
     }
 }

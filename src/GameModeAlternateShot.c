@@ -1,7 +1,6 @@
-// GameModeAlternateShot.c (TW06's GameModeAlternateShot; TW07's GameMode_AlternateShot.cpp): game
-// mode 21, two-against-two match play where partners take turns hitting one ball and tee off on
-// alternate holes. Team 0 is players 0 and 1, team 1 players 2 and 3; a team's holes won are kept
-// on its first player (0 or 2).
+// GameModeAlternateShot.c: game mode 21, two-against-two match play where partners take turns
+// hitting one ball and tee off on alternate holes. Team 0 is players 0 and 1, team 1 players 2 and
+// 3; a team's holes won are kept on its first player (0 or 2).
 
 #include "golfer.h"
 #include "ball.h"
@@ -11,20 +10,20 @@
 
 u8 gAltShotTeamHonors[2] = {0, 0};      // per team: 1 when the second partner (1 or 3) hits next
 
-u8  GameModeAlternateShot_TeamDone(int nTeam);
-int GameModeAlternateShot_GetPartner(int nPlayer);
-u8  GameModeAlternateShot_PlayerHasTeamHonors(int nPlayer);
-int GetGamePlayerTeam(int nPlayer);
-int GameModeAlternateShot_TeamBestPossibleScore(int nTeam);
-int GameModeAlternateShot_TeamMatchWins(int nTeam);
-void GameModeAlternateShot_SetupNextGolfer(void);
-s32  GameModeAlternateShot_GetHonors(int nPlayer);
-void GameModeAlternateShot_EndGolferTurn(int nPlayer);
-u8   GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeAlternateShot_GameFinished(u8 bCheck);
-u8   GameModeAlternateShot_GoToPlayoff(u8 bCheck);
-void GameModeAlternateShot_EndHole(void);
-void GameModeAlternateShot_EndGame(void);
+static u8  GameModeAlternateShot_TeamDone(int nTeam);
+static int GameModeAlternateShot_GetPartner(int nPlayer);
+static u8  GameModeAlternateShot_PlayerHasTeamHonors(int nPlayer);
+static int GetGamePlayerTeam(int nPlayer);
+static int GameModeAlternateShot_TeamBestPossibleScore(int nTeam);
+static int GameModeAlternateShot_TeamMatchWins(int nTeam);
+static void GameModeAlternateShot_SetupNextGolfer(void);
+static s32  GameModeAlternateShot_GetHonors(int nPlayer);
+static void GameModeAlternateShot_EndGolferTurn(int nPlayer);
+static u8   GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModeAlternateShot_GameFinished(u8 bCheck);
+static u8   GameModeAlternateShot_GoToPlayoff(u8 bCheck);
+static void GameModeAlternateShot_EndHole(void);
+static void GameModeAlternateShot_EndGame(void);
 
 // Game mode 21 (alternate shot) starts, from GameRound's mode switch: this file's golfer order,
 // honors, turn, hole, game-over, playoff and end-of-game callbacks; no gimmes, no mulligans,
@@ -50,7 +49,7 @@ void GameModeAlternateShot_Init(void) {
 
 // Whether team nTeam (0: players 0 and 1, 1: players 2 and 3) has holed out: either partner holed
 // counts, as they share one ball.
-u8 GameModeAlternateShot_TeamDone(int nTeam) {
+static u8 GameModeAlternateShot_TeamDone(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int a;
     int bDone;
@@ -71,7 +70,7 @@ u8 GameModeAlternateShot_TeamDone(int nTeam) {
 }
 
 // The partner of player 0..3 (0 and 1, 2 and 3); 5 (nobody) for any other number.
-int GameModeAlternateShot_GetPartner(int nPlayer) {
+static int GameModeAlternateShot_GetPartner(int nPlayer) {
     switch (nPlayer) {
     case 0:
         return 1;
@@ -87,20 +86,20 @@ int GameModeAlternateShot_GetPartner(int nPlayer) {
 }
 
 // Whether it is this player's turn to hit the team's ball.
-u8 GameModeAlternateShot_PlayerHasTeamHonors(int nPlayer) {
+static u8 GameModeAlternateShot_PlayerHasTeamHonors(int nPlayer) {
     int bSecond = (nPlayer == 1 || nPlayer == 3) ? 1 : 0;
     return bSecond == gAltShotTeamHonors[GetGamePlayerTeam(nPlayer)];
 }
 
 // A player's team.
-int GetGamePlayerTeam(int nPlayer) {
+static int GetGamePlayerTeam(int nPlayer) {
     return nPlayer / 2;
 }
 
 // The best score team nTeam can still make on this hole, read from its first player (0 or 2), who
 // holds the team's strokes: its strokes plus one (holing the next shot), at most 9; once holed, its
 // strokes (also at most 9).
-int GameModeAlternateShot_TeamBestPossibleScore(int nTeam) {
+static int GameModeAlternateShot_TeamBestPossibleScore(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int a;
     int n;
@@ -121,7 +120,7 @@ int GameModeAlternateShot_TeamBestPossibleScore(int nTeam) {
 
 // The holes team nTeam has won in the match: both partners' nHolesWon
 // (GameModeAlternateShot_EndHole credits the first).
-int GameModeAlternateShot_TeamMatchWins(int nTeam) {
+static int GameModeAlternateShot_TeamMatchWins(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int b;
     int a;
@@ -137,7 +136,7 @@ int GameModeAlternateShot_TeamMatchWins(int nTeam) {
 }
 
 // Whoever plays next (the mode's honors) gets ready, the others wait.
-void GameModeAlternateShot_SetupNextGolfer(void) {
+static void GameModeAlternateShot_SetupNextGolfer(void) {
     int i;
     lbl_80282278 = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -155,7 +154,7 @@ void GameModeAlternateShot_SetupNextGolfer(void) {
 // (GameModeAlternateShot_PlayerHasTeamHonors) and whose team has not holed out. Otherwise, of the
 // players whose turn it is on a team still playing, the one farthest from the pin (flat distance)
 // and off the green; if all are on the green, the farthest of them.
-s32 GameModeAlternateShot_GetHonors(int nPlayer) {
+static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
     s32 aOrder[4] = {0, 1, 2, 3};  // the tee order before anyone has won a hole
     int nBest;
     TGD_TerrainInfo* pCourse;
@@ -240,7 +239,7 @@ s32 GameModeAlternateShot_GetHonors(int nPlayer) {
 
 // After nPlayer's shot the partner takes over the team's ball: the Ball, the low-IQ penalty flag
 // and this hole's strokes are copied to the partner, and it becomes the partner's turn.
-void GameModeAlternateShot_EndGolferTurn(int nPlayer) {
+static void GameModeAlternateShot_EndGolferTurn(int nPlayer) {
     int nPartner = GameModeAlternateShot_GetPartner(nPlayer);
     int nTeam;
     Mem_cpy(&gPlayers[nPartner].ball, &gPlayers[nPlayer].ball, sizeof(Ball));
@@ -255,7 +254,7 @@ void GameModeAlternateShot_EndGolferTurn(int nPlayer) {
 // the other can no longer beat its score; or can at best tie it when a tie would lose the match
 // (the holed team is ahead by the holes left, this one included). While gbTestingHoleEnd is set, a
 // holed team's own players (nPlayer) do not end it this way.
-u8 GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck) {
     int nLeft;
     int h;
     if (GameModeAlternateShot_TeamDone(0) && GameModeAlternateShot_TeamDone(1)) {
@@ -320,7 +319,7 @@ u8 GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck) {
 // counted, hole picked, every player's scores cleared, the tied message). In the round: after the
 // last hole it is over unless a playoff starts (GameModeAlternateShot_GoToPlayoff); before, when a
 // team leads by more than the holes left.
-u8 GameModeAlternateShot_GameFinished(u8 bCheck) {
+static u8 GameModeAlternateShot_GameFinished(u8 bCheck) {
     int nLeft;
     int h;
     int i;
@@ -357,7 +356,7 @@ u8 GameModeAlternateShot_GameFinished(u8 bCheck) {
 // picked, every player's scores are cleared, bInPlayoff (in a playoff) is set, nPlayoffHoles
 // counted and the tied message queued. Returns 1 for a playoff, 0 while holes are left or a team is
 // ahead.
-u8 GameModeAlternateShot_GoToPlayoff(u8 bCheck) {
+static u8 GameModeAlternateShot_GoToPlayoff(u8 bCheck) {
     int h;
     int i;
     for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
@@ -389,7 +388,7 @@ u8 GameModeAlternateShot_GoToPlayoff(u8 bCheck) {
 // it (nModePoints and nHolesWon on its first player, 0 or 2). Then both teams' turn flags are set
 // from this hole's number: after an odd-numbered hole (1, 3, ...) the second partners (1 and 3) tee
 // off next, after an even-numbered one the first partners (0 and 2).
-void GameModeAlternateShot_EndHole(void) {
+static void GameModeAlternateShot_EndHole(void) {
     int nHole = Game_CurHoleIndex();
     if (GameModeAlternateShot_TeamDone(0) &&
         GameModeAlternateShot_TeamBestPossibleScore(0) < GameModeAlternateShot_TeamBestPossibleScore(1)) {
@@ -409,7 +408,7 @@ void GameModeAlternateShot_EndHole(void) {
 // an active profile counts the game as won (EASBio) and, when the team's winnings
 // (GM_Earnings_GetStrokeWinningsTeam) are not 0, gets the prize message (queue 0, 0x6B), the money
 // (GM_Earnings_AwardMoney) and the money added to money.n14.
-void GameModeAlternateShot_EndGame(void) {
+static void GameModeAlternateShot_EndGame(void) {
     int nPrize;
     Player* p;
     int nLoser;

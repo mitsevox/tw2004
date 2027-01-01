@@ -1,23 +1,17 @@
-// goballfx.c (TW06's golf/hi-rendering/goballfx.c; BFX_vInit is paired with TW06's): the scene's
-// light sets and the ball marker (include/lighting.h). It keeps four sets of five lights (four point
-// lights and a directional one), fills the current set from the hole's lights
+// goballfx.c: the scene's light sets and the ball marker (include/lighting.h). It keeps four sets of
+// five lights (four point lights and a directional one), fills the current set from the hole's lights
 // (LF_vSetLightingEnvironment) or from a caller's settings (LF_vSetLightModifiers), and draws a
 // small marker quad on the ground under the ball.
 
 #include "lighting.h"
 #include "camera.h"
 #include "ball.h"
+#include "charstate.h"
 
-// Skin.c
-void SD_InitShaderObject(void* pMesh, int n, s32* pDesc);
-void SD_FreeShaderObject(void* pMesh);
-void SD_DrawShaderObject(u8* pMesh);
-
-// .bss and .sbss in reverse address order (CodeWarrior lays them out last-defined-first).
 f32       lbl_801D95C8[5][12];
 u8        lbl_801D9578[5][16];
 f32       lbl_801D94D8[5][8];
-u8        lbl_801D94B0[0x28];
+ShaderObject lbl_801D94B0;
 TexEntry* lbl_80281F48;
 TexBank*  lbl_80281F44;
 u8        lbl_80281F40;
@@ -31,7 +25,7 @@ void BFX_vInit(void) {
     TG_iFindTextureGroupAndTexture(FEtm_PackName("marker"), &lbl_80281F44, &lbl_80281F48);
     desc[0] = 0x10;
     desc[1] = 4;
-    SD_InitShaderObject(lbl_801D94B0, 0, desc);
+    SD_InitShaderObject(&lbl_801D94B0, 0, desc);
 }
 
 void fn_80093AD4(void) {
@@ -76,7 +70,6 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         // nPlayer * 4 and the sign word of (s64)nPlayer live past the UV row setup (blue in r8,
         // nPlayer * 32 in r10), and the third's (s64)nPlayer makes that sign word a late-coloured
         // frontend temp (r9 in the original, where nothing else uses r9).
-        // port: truncates pPos to 32 bits; a port leaves all three lines out.
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(s32)lbl_801D9578[nPlayer] >> 32 |
                                                (u64)(u32)lbl_801D94D8[nPlayer]) << 32));
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(nPlayer * 4 | (s32)((s64)nPlayer >> 32)) >> 32 |
@@ -94,7 +87,7 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         lbl_801D9578[nPlayer][14] = lbl_80189CB0[nPlayer][2];
         lbl_801D9578[nPlayer][15] = lbl_80189CB0[nPlayer][3];
         lbl_801D94D8[nPlayer][0] = 0.0f;
-        // fake match: pPos unchanged (see above). port: leave it out.
+        // fake match: pPos unchanged (see above).
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)nPlayer >> 32 | (u64)(u32)nPlayer) << 32));
         lbl_801D94D8[nPlayer][1] = 0.0f;
         lbl_801D94D8[nPlayer][2] = 0.0f;
@@ -113,12 +106,12 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         desc.pPos = pPos;
         desc.pColour = lbl_801D9578[nPlayer];
         desc.pTexCoord = lbl_801D94D8[nPlayer];
-        SD_FillShaderObject((ShaderObject*)lbl_801D94B0, &desc, lbl_80281F40);
-        SD_DrawShaderObject(lbl_801D94B0);
+        SD_FillShaderObject(&lbl_801D94B0, &desc, lbl_80281F40);
+        SD_DrawShaderObject(&lbl_801D94B0);
         lbl_80281F40 = 0;
     }
 }
 
 void fn_80093D14(void) {
-    SD_FreeShaderObject(lbl_801D94B0);
+    SD_FreeShaderObject(&lbl_801D94B0);
 }

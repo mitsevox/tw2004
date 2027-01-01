@@ -1,7 +1,5 @@
-// GoAnimalActors.c (TW06's golf/hi-rendering/goanimalactors.c; our spelling): the animals on the
-// course (ActAnimal_*), dynamic objects of type 11 (dynobj.h) that walk their route and animate
-// their pose. The unit covers the file's certain core, whose functions share its constant block
-// (0x80283218-0x80283280).
+// GoAnimalActors.c: the animals on the course (ActAnimal_*), dynamic objects of type 11 (dynobj.h)
+// that walk their route and animate their pose.
 
 #include "dynobj.h"
 #include "ball.h"
@@ -17,21 +15,20 @@ AnimalStep gAnimalPoseSteps[6] = {
     { 1, 0, 0, 0.0f, 0.5f },
 };
 
-void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 f);
-f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);                   // GoTerrain.c
-int  ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i);
-UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i);
-UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot);
-void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // message 2: sets it up
-void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);            // message 6: pArg holds the frame
-                                                                // time's bits
+static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 f);
+static int  ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i);
+static UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i);
+static UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot);
+static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // message 2: sets it up
+static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);    // message 6: pArg holds the
+                                                                    // frame time's bits
 
 // Places the animal on its route at f194 (0..1 round it): a spline through the four points around
 // that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its position and
 // heading, dropped onto the ground when b1BD is set and raised by f198. Then the matrix faces the
 // heading, and a spin f19C turns the animal (f1A0 the angle so far, fDt the frame time) until it is
 // near 0 or 180 degrees.
-void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
+static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     f32 aPos[4][4];
     f32 aTan[4][4];
     AnimalNode* apNodes[5];
@@ -170,7 +167,7 @@ void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
 }
 
 // Divides f16C and f174 by the length of the animal's route (once round its points).
-void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
+static void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
     f32 vStep[4];
     f32 fLength = 0.0f;
     AnimalNode* pNode;
@@ -196,7 +193,7 @@ void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
 // Message 2: sets the animal up from its definition (type 0's setup first), picks its n1A4 from
 // its model's mesh bits and its route from the second stream object, then places it: along the
 // route, or at the definition's position raised by f198.
-void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
+static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
     f32 vPos[4];
     DynObjModel* pModel;
     int i;
@@ -302,15 +299,14 @@ void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
     ActAnimal_ScaleSpeedsByRouteLength(pAnimal);
 }
 
-// A wave from 0 to 1 and back, fRate times a second, at frame nFrame (our macro: EA's code reads
-// fRate twice at each use, which an inline function would not).
+// A wave from 0 to 1 and back, fRate times a second, at frame nFrame.
 #define ANIMAL_WAVE(nFrame, fRate) \
     (0.5f * sinf(6.2831855f * (fRate) * Ter_GetTimeInCycle((nFrame), 1.0f / (fRate))) + 0.5f)
 
 // Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it
 // down (b1BC: moving), counts down its moving (f190) and resting (f18C) times, and animates its
 // pose (n1AC, blended by f1B4) by its kind n1A4.
-void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
+static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     f32 fDt;
     f32 fDiff;
     f32 fMaxA;
@@ -319,10 +315,10 @@ void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     f32 fMinB;
     u32 i;
 
-    fDt = *(f32*)&pArg;  // port: the frame time's float bits arrive as the message argument
-    // at most 30 frames (port: at the NTSC rate)
+    fDt = *(f32*)&pArg;  // the frame time's float bits arrive as the message argument
+    // at most 30 frames at the NTSC rate
     if (fDt > 30.0f * (1.0f / 59.94f)) {
-        fDt = 30.0f * (1.0f / 59.94f);  // port: NTSC rate
+        fDt = 30.0f * (1.0f / 59.94f);
     }
     if (fDt < 0.0f) {
         fDt = 0.0f;
@@ -378,7 +374,7 @@ void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
         }
         pAnimal->f18C = pAnimal->a178[3] * Misc_RandFuncf(RANDOM_PRESENTATION) + pAnimal->a178[2];
     }
-    pAnimal->n1B8 += (u32)(59.94f * fDt);  // port: frames at the NTSC rate
+    pAnimal->n1B8 += (u32)(59.94f * fDt);  // the frames that passed
 
     switch (pAnimal->n1A4) {
     case 3:
@@ -482,16 +478,16 @@ int ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
     }
 }
 
-// The same as UObject.c's Object_GetMeshFlags, compiled into this file too.
-int ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i) {
+// The same as UObject.c's Object_GetMeshFlags.
+static int ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i) {
     return pMesh->pInfo->aFlags[i];
 }
 
-// The same as UObject.c's Object_GetMeshChild, compiled into this file too.
-UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i) {
+// The same as UObject.c's Object_GetMeshChild.
+static UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i) {
     return pMesh->ppChildren[i];
 }
 
-UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot) {
+static UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot) {
     return pRoot->pMesh;
 }

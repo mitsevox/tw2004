@@ -1,11 +1,9 @@
-// GameModeBestBall.c (TW06's class GameModeBestBall, gamemode_bestball.cpp; TW07's
-// GameMode_BestBall.cpp): game mode 19, two-against-two stroke play where each team counts its
-// better ball on every hole. Team 0 is players 0 and 1, team 1 players 2 and 3. The mode's callbacks
-// in TW06's method order (Init, TeamDone, GetPartner, SetupNextGolfer, GetHonors, ...), then the
-// team scores the scorecard and the round total use (GM_BestBallMode_GetTeamHoleScore,
-// GM_BestBallMode_GetTeamRelativeScore). At the end of each hole the ball that does not count gets 9
-// strokes (GameModeBestBall_EndHole); a human team that beats an all-CPU team over a full round is
-// paid from the CPU golfers' stroke prizes (GameModeBestBall_EndGame).
+// GameModeBestBall.c: game mode 19, two-against-two stroke play where each team counts its better
+// ball on every hole. Team 0 is players 0 and 1, team 1 players 2 and 3. The mode's callbacks, then
+// the team scores the scorecard and the round total use (GM_BestBallMode_GetTeamHoleScore,
+// GM_BestBallMode_GetTeamRelativeScore). At the end of each hole the ball that does not count gets
+// 9 strokes (GameModeBestBall_EndHole); a human team that beats an all-CPU team over a full round
+// is paid from the CPU golfers' stroke prizes (GameModeBestBall_EndGame).
 
 #include "golfer.h"
 #include "ball.h"
@@ -14,16 +12,16 @@
 #include "game/save.h"
 #include "game/earnings.h"
 
-u8   GameModeBestBall_TeamDone(int nTeam);
-int  GameModeBestBall_GetPartner(int nPlayer);
-void GameModeBestBall_SetupNextGolfer(void);
-s32  GameModeBestBall_GetHonors(int nPlayer);
-int  GameModeBestBall_GetPlayerTeam(int nPlayer);
-u8   GameModeBestBall_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeBestBall_GameFinished(u8 bCheck);
-u8   GameModeBestBall_GoToPlayoff(u8 bCheck);
-void GameModeBestBall_EndHole(void);
-void GameModeBestBall_EndGame(void);
+static u8   GameModeBestBall_TeamDone(int nTeam);
+static int  GameModeBestBall_GetPartner(int nPlayer);
+static void GameModeBestBall_SetupNextGolfer(void);
+static s32  GameModeBestBall_GetHonors(int nPlayer);
+static int  GameModeBestBall_GetPlayerTeam(int nPlayer);
+static u8   GameModeBestBall_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModeBestBall_GameFinished(u8 bCheck);
+static u8   GameModeBestBall_GoToPlayoff(u8 bCheck);
+static void GameModeBestBall_EndHole(void);
+static void GameModeBestBall_EndGame(void);
 
 // Game mode 19's setup (GM_SetModeType): its callbacks; scored in strokes, one mulligan per player
 // per nine, nMaxGolfers and nMinGolfers 4 as in the other team modes, nCurrentRound 0, the current
@@ -49,7 +47,7 @@ void GameModeBestBall_Init(void) {
 // Whether team nTeam (0: players 0 and 1; 1: players 2 and 3) is done on the current hole: one
 // partner has holed out in no more strokes than the other has so far plus one, so the other can no
 // longer beat it.
-u8 GameModeBestBall_TeamDone(int nTeam) {
+static u8 GameModeBestBall_TeamDone(int nTeam) {
     int nHole = Game_CurHoleIndex();
     int a;
     int bDone;
@@ -71,7 +69,7 @@ u8 GameModeBestBall_TeamDone(int nTeam) {
 }
 
 // The partner of player nPlayer: 0 and 1 play together, 2 and 3; 5 for any other player.
-int GameModeBestBall_GetPartner(int nPlayer) {
+static int GameModeBestBall_GetPartner(int nPlayer) {
     switch (nPlayer) {
     case 0:
         return 1;
@@ -89,7 +87,7 @@ int GameModeBestBall_GetPartner(int nPlayer) {
 // The next shot (pfnSetupNextGolfer): in split screen every golfer gets ready at once
 // (GS_PRE_SHOT); otherwise the golfer the mode's honors picks (pfnGetHonors, kept in lbl_80282278)
 // gets ready and the others wait (GS_WAIT).
-void GameModeBestBall_SetupNextGolfer(void) {
+static void GameModeBestBall_SetupNextGolfer(void) {
     int i;
     if (gSession.nSplitScreen == 1) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -113,7 +111,7 @@ void GameModeBestBall_SetupNextGolfer(void) {
 // not done (GameModeBestBall_TeamDone). Otherwise the player farthest from the pin among those off
 // the green, then among those on it, leaving out nPlayer, holed-out and cut players and done teams;
 // 5 when that is nPlayer.
-s32 GameModeBestBall_GetHonors(int nPlayer) {
+static s32 GameModeBestBall_GetHonors(int nPlayer) {
     s32 aOrder[4] = {0, 1, 2, 3};  // the tee order before anyone has a lower team score
     s32* pOrder;        // fake match: the within-team compares read aOrder through a pointer
     int a;
@@ -217,15 +215,14 @@ s32 GameModeBestBall_GetHonors(int nPlayer) {
     return nBest;
 }
 
-// The team of player nPlayer: 0 for players 0 and 1, 1 for 2 and 3 (TW06 has this as
-// GameModeFourBall::GetPlayerTeam; its best ball mode has none).
-int GameModeBestBall_GetPlayerTeam(int nPlayer) {
+// The team of player nPlayer: 0 for players 0 and 1, 1 for 2 and 3.
+static int GameModeBestBall_GetPlayerTeam(int nPlayer) {
     return nPlayer / 2;
 }
 
 // The hole is over (pfnHoleFinished) once both teams are done (GameModeBestBall_TeamDone). nPlayer
 // and bCheck are not read.
-u8 GameModeBestBall_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeBestBall_HoleFinished(int nPlayer, u8 bCheck) {
     int bDone = 0;
     if (GameModeBestBall_TeamDone(0) && GameModeBestBall_TeamDone(1)) {
         bDone = 1;
@@ -235,7 +232,7 @@ u8 GameModeBestBall_HoleFinished(int nPlayer, u8 bCheck) {
 
 // The game is over (pfnGameFinished) when no selected hole is left after the current one. bCheck is
 // not read.
-u8 GameModeBestBall_GameFinished(u8 bCheck) {
+static u8 GameModeBestBall_GameFinished(u8 bCheck) {
     int h;
     for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
@@ -245,16 +242,15 @@ u8 GameModeBestBall_GameFinished(u8 bCheck) {
     return 1;
 }
 
-// The mode's pfnGoToPlayoff: never a playoff (TW06's GameModeBestBall keeps
-// GameModeBase::GoToPlayoff). bCheck is not read.
-u8 GameModeBestBall_GoToPlayoff(u8 bCheck) {
+// The mode's pfnGoToPlayoff: never a playoff. bCheck is not read.
+static u8 GameModeBestBall_GoToPlayoff(u8 bCheck) {
     return 0;
 }
 
 // The hole is over (pfnEndHole): on each team the ball that does not count gets 9 strokes on the
 // hole: of two holed balls the worse (the first player's on a tie), else the one not holed (the
 // first player's when neither is).
-void GameModeBestBall_EndHole(void) {
+static void GameModeBestBall_EndHole(void) {
     int nHole = Game_CurHoleIndex();
     if (Player_IsHoled(0)) {
         if (Player_IsHoled(1)) {
@@ -290,9 +286,9 @@ void GameModeBestBall_EndHole(void) {
 // (gEarningsTable.aStrokePrize by GM_Earnings_RateGolfer) plus half of their per-stroke prizes
 // times the margin (at most 5 strokes). Each of the team's players with an active profile is paid
 // (GM_Earnings_AwardMoney), gets a won game in the EA SPORTS Bio and, when the base half is
-// nonzero, message 0x76 with it. EA reuses the team loop's counter for the inner loop, so the team
+// nonzero, message 0x76 with it. The inner loop reuses the team loop's counter, so the team
 // loop ends after a team is paid.
-void GameModeBestBall_EndGame(void) {
+static void GameModeBestBall_EndGame(void) {
     int i;
     int nFirst;
     int nSum;

@@ -1,5 +1,4 @@
-// glows.h (our name): GoShaderObject_Glows_Gc.c (EA's name, from its asserts), the glow shader
-// objects.
+// glows.h: GoShaderObject_Glows_Gc.c, the glow shader objects.
 
 #ifndef GLOWS_H
 #define GLOWS_H
@@ -8,7 +7,7 @@
 
 #define NUM_GLOWS 13
 
-// A glow's display list (our name): _StartGlowStrip starts one, _EndGlowStrip ends it.
+// A glow's display list: _StartGlowStrip starts one, _EndGlowStrip ends it.
 typedef struct GlowList {
     s32   n0;                   // 0x0  the list's size
     void* p4;                   // 0x4  the list; freed by GlowsRenderData_CloseModule
@@ -46,7 +45,7 @@ LAYOUT_ASSERT(GlowQueued, 0x30);
 typedef struct GlowQueue {
     GlowQueued a[NUM_GLOW_QUEUE];   // 0x0000
     s32  nCount;                    // 0x1E00
-    u8   unk1E04[0x1E10 - 0x1E04];  // no code found reads these
+    u8   unk1E04[0x1E10 - 0x1E04];  // never read
 } GlowQueue;
 // 0x1E10 bytes: ColGlow_SetCurrentList steps through gaGlowLists by 0x1E10 a list.
 LAYOUT_ASSERT(GlowQueue, 0x1E10);
@@ -58,8 +57,8 @@ LAYOUT_ASSERT(GlowQueue, 0x1E10);
 extern GlowQueue gaGlowLists[NUM_GLOW_LISTS];
 extern GlowQueue* gpCurrentGlowList;
 
-// What ColGlow_RenderAllGlowInCurrentList hands the glow mesh (our name): Skin.c's
-// SD_FillShaderObject passes it on, fn_80098884 copies it and fn_8009884C draws the queue with it.
+// What ColGlow_RenderAllGlowInCurrentList hands the glow mesh: Skin.c's SD_FillShaderObject passes
+// it on, fn_80098884 copies it and fn_8009884C draws the queue with it.
 typedef struct GlowDrawDesc {
     GlowQueue* pQueue;          // 0x0
     s32  bFirst;                // 0x4  1 on the first pass, 0 on the second (fn_8009884C: bOnTop =
@@ -67,7 +66,7 @@ typedef struct GlowDrawDesc {
     f32  (*pMtx)[4];            // 0x8  the lens's world-to-camera matrix
 } GlowDrawDesc;
 
-// A part of a SunFlrView (0x20 bytes; our name): one of four images, one per video field mod 4.
+// A part of a SunFlrView (0x20 bytes): one of four images, one per video field mod 4.
 typedef struct SunFlrPart {
     s32  n0;                    // 0x00  } where fn_8009A754 starts reading p1C's pixels (x, y)
     s32  n4;                    // 0x04  }
@@ -99,7 +98,7 @@ LAYOUT_ASSERT(SunFlrView, 0xA8);
 // SunFlr_Gc.c's weights for fn_8009A754 (6 rows of 8).
 extern f32 lbl_80189DA8[6][8];
 
-// An element of a SunFlrSet (0x40 bytes; our name).
+// An element of a SunFlrSet (0x40 bytes).
 typedef struct SunFlrDesc {
     u8   unk0[0x10];
     f32  f10;                   // 0x10
@@ -115,7 +114,7 @@ typedef struct SunFlrDesc {
 } SunFlrDesc;
 LAYOUT_ASSERT(SunFlrDesc, 0x40);
 
-// An entry of Code8009AA28.c's table lbl_80189E78 (0x90 bytes; our name): up to two elements.
+// An entry of Code8009AA28.c's table lbl_80189E78 (0x90 bytes): up to two elements.
 typedef struct SunFlrSet {
     SunFlrDesc a[2];            // 0x00
     s32  nCount;                // 0x80  how many of a[] are used
@@ -123,12 +122,12 @@ typedef struct SunFlrSet {
 } SunFlrSet;
 LAYOUT_ASSERT(SunFlrSet, 0x90);
 
-// Code8009AA28.c's tables (.data), handed to its state by SF_vInitModule.
+// Code8009AA28.c's tables, handed to its state by SF_vInitModule.
 extern SunFlrSet lbl_80189E78[3];
 extern u8 lbl_8018A028[0x4B0];
 extern u8 lbl_8018A4D8[];
 
-// Code8009AA28.c's state (our name), reached through lbl_802813B8. Only the fields read are named.
+// Code8009AA28.c's state, reached through lbl_802813B8.
 typedef struct SunFlrState {
     f32  f0;                    // 0x0000  scales fn_8009A754's sum
     f32  v4[3];                 // 0x0004  set by GoTerrain.c's SF_vSetSunPosition
@@ -153,8 +152,8 @@ typedef struct SunFlrState {
 extern SunFlrState  lbl_801E1470;
 extern SunFlrState* lbl_802813B8;
 
-// Code800BA940.c's glows: two at each view's ball (our names). Each grows from fStartSize to
-// fMaxSize, fading out past fFadeSize, and is drawn larger the further the camera is.
+// Code800BA940.c's glows: two at each view's ball. Each grows from fStartSize to fMaxSize, fading
+// out past fFadeSize, and is drawn larger the further the camera is.
 typedef struct BallGlow {
     f32  vPos[3];               // 0x00  the ball's position
     f32  fScale;                // 0x0C  fDistScale times the camera's distance to the ball
@@ -187,11 +186,18 @@ void fn_8009B260(f32* pPos, u32 uColorA, u32 uColorB, u8 n25, u8 n24, u8 n26, f3
 void SF_vInitModule(s32 nViews);
 void SF_vCloseModule(void);
 void SF_vUpdateSunFlare(s32 nView);
+void fn_8009B134(void);
 
 // GoShaderObject_Glows_Gc.c: the glow list's shader object.
 void ColGlow_InitModule(void);
 void ColGlow_CloseModule(void);
 void ColGlow_RenderAllGlowInCurrentList(void);
+void GlowsRenderData_InitModule(void);
+void GlowsRenderData_CloseModule(void);
+void fn_80098844(void);
+void fn_80098848(void);
+void fn_8009884C(u8* p0);
+void fn_80098884(u8* p0, u8* p1);
 
 // Code8009B340.c: the fading glow nodes.
 void FadeGlow_UpdateAll(f32 fTime);
@@ -205,5 +211,20 @@ void GLW_vCloseModule(void);
 void GLW_vUpdateGlows(int iViewportID);
 void GLW_vRenderGlows(int iViewportID);
 void ColGlow_ResetCurrentList(void);    // empties the current glow list
+
+// Code800BA940.c
+void fn_800BA940(void);
+void fn_800BAA4C(void);
+void fn_800BAA50(int nPlayer);
+void fn_800BAB80(int nPlayer);
+
+// SunFlr_Gc.c
+void fn_8009A250(void);
+void fn_8009A340(void);
+void fn_8009A344(s32 nView, SunFlrView* pView);
+void fn_8009A3D0(s32 nView, SunFlrView* pView);
+void fn_8009A3F4(s32 nView);
+void fn_8009A704(s32 nView);
+f32  fn_8009A754(s32 nView, SunFlrView* pView);
 
 #endif

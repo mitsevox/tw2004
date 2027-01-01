@@ -1,28 +1,23 @@
-// GameModeReplay.c (TW06's GameModeReplay): game mode 10, playing back a saved shot (gReplayData):
-// the saved course, hole, pins, tees, wind, weather and player are put back and the shot starts
-// again.
-// The file ends with the target games' target list (gSkillZoneCups, gSkillZoneNumCups points):
-// GameModeSkillZoneBase_GetCupCount, GetCupPosition and AddCup are TW07's
-// GameMode_SkillZoneBase.cpp methods of those names, which TW07's source order puts right before
-// SortCupsByDistanceFromTee, GameMode_SkillZoneBase.c's first function. They belong to that EA file;
-// they stay here because the bytes cannot prove where the split falls (see GameMode_SkillZoneBase.c).
+// GameModeReplay.c: game mode 10, playing back a saved shot (gReplayData): the saved course, hole,
+// pins, tees, wind, weather and player are put back and the shot starts again. The file ends with
+// the target games' target list (gSkillZoneCups, gSkillZoneNumCups points): how many targets it
+// holds, where each one is, and adding one.
 
 #include "golfer.h"
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
 
-// This file's .sbss (game.h).
 s8 gSkillZoneNumCups;                   // how many targets gSkillZoneCups holds
 
-void GameModeReplay_LoadHole(void);
-void GameModeReplay_RestartHole(void);
-void GameModeReplay_StartGamePreData(void);
-void GameModeReplay_SetupNextGolfer(void);
-void GameModeReplay_RestoreWeather(void);
-u8   GameModeReplay_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeReplay_GameFinished(u8 bCheck);
-void GameModeReplay_EndGame(void);
+static void GameModeReplay_LoadHole(void);
+static void GameModeReplay_RestartHole(void);
+static void GameModeReplay_StartGamePreData(void);
+static void GameModeReplay_SetupNextGolfer(void);
+static void GameModeReplay_RestoreWeather(void);
+static u8   GameModeReplay_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModeReplay_GameFinished(u8 bCheck);
+static void GameModeReplay_EndGame(void);
 
 f32 gSkillZoneCups[40][4];              // the target games' targets (x, y, z, w = 1)
 
@@ -59,7 +54,7 @@ void GameModeReplay_Init(void) {
 // Mode 10's hole start (pfnLoadHole): the saved wind (direction and speed) and the saved course
 // settings nF1A, nF1C (the fairway setting) and nF1E go back in (Physics_SetGreenSpeedByType,
 // Physics_SetFairwaySpeedByType, Physics_SetRoughLengthByType).
-void GameModeReplay_LoadHole(void) {
+static void GameModeReplay_LoadHole(void) {
     Wind_SetPhysicsWind(gReplayData.nWindDir, gReplayData.nWindSpeed);
     Physics_SetGreenSpeedByType(gReplayData.nF1A);
     Physics_SetFairwaySpeedByType(gReplayData.nF1C);
@@ -68,11 +63,11 @@ void GameModeReplay_LoadHole(void) {
 
 // Mode 10's hole restart (pfnRestartHole): the saved weather is forced again
 // (GameModeReplay_RestoreWeather).
-void GameModeReplay_RestartHole(void) {
+static void GameModeReplay_RestartHole(void) {
     GameModeReplay_RestoreWeather();
 }
 
-// Sets the session's pin set from the replay and returns it (an inline in EA's source).
+// Sets the session's pin set from the replay and returns it.
 static inline s8 Replay_SetPinSet(void) {
     return gSession.nPinSet = gReplayData.nPinSet;
 }
@@ -81,7 +76,7 @@ static inline s8 Replay_SetPinSet(void) {
 // replay; the saved course with the saved hole as the only one selected; one player; the replay
 // flag (gSession.bReplay) set; the saved weather option (nWeather), with its amount
 // (nWeatherAmount / 100) forced for option 3; player 0's tee set.
-void GameModeReplay_StartGamePreData(void) {
+static void GameModeReplay_StartGamePreData(void) {
     int i;
     for (i = 0; i < 18; i++) {
         gpGame->nPinSet[i] = Replay_SetPinSet();
@@ -107,7 +102,7 @@ void GameModeReplay_StartGamePreData(void) {
 // then saved again (REPLAY_Save with the replay flag off, so it saves), the saved timing values,
 // seed, wind and weather put back over what that save wrote, the random seed set from it, and
 // player 0 switched to the pre-shot state (1).
-void GameModeReplay_SetupNextGolfer(void) {
+static void GameModeReplay_SetupNextGolfer(void) {
     Ball ball;
     f32 fF08;
     f32 fF0C;
@@ -119,16 +114,14 @@ void GameModeReplay_SetupNextGolfer(void) {
 
     Mem_cpy(&gPlayers[0].golfer, &gReplayData.player.golfer, sizeof(gPlayers[0].golfer));
     Mem_cpy(gPlayers[0].attrMod, gReplayData.player.attrMod, 0xC);
-    // port: the score block from nStrokes to bHitObject (0x154..0x30C), copied whole
+    // The score block, from nStrokes up to bHitObject.
     Mem_cpy(gPlayers[0].nStrokes, gReplayData.player.nStrokes, 0x1B8);
-    // bHitObject up to the shot block at 0x354: the flags and the round's money.
-    // port: 0x48 bytes copied whole; sized as the distance between the two fields the copy
-    //       scores 96.4%
+    // bHitObject up to the shot block (nClub): the flags and the round's money.
     Mem_cpy(&gPlayers[0].bHitObject, &gReplayData.player.bHitObject, 0x48);
-    // port: the shot block from nClub to nShotKind2 (0x354..0x3B0), copied whole
+    // The shot block, from nClub up to nShotKind2.
     Mem_cpy(&gPlayers[0].nClub, &gReplayData.player.nClub, 0x5C);
     Mem_cpy(&gPlayers[0].nShotKind2, &gReplayData.player.nShotKind2, 4);
-    // port: the swing data up to (not including) its byte 0x630
+    // The swing data, up to its byte 0x630.
     Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
     gPlayers[0].uFlags = gReplayData.player.uFlags;
     LLMath_CopyVec(gReplayData.player.vBall, gPlayers[0].vBall);
@@ -172,24 +165,24 @@ void GameModeReplay_SetupNextGolfer(void) {
 
 // For a replay whose weather option (nWeather) is 1, 2 or 3, forces its saved weather amount
 // (nWeatherAmount / 100) again (PlayNow_ForceWeather).
-void GameModeReplay_RestoreWeather(void) {
+static void GameModeReplay_RestoreWeather(void) {
     if (gReplayData.nWeather == 1 || gReplayData.nWeather == 2 || gReplayData.nWeather == 3) {
         PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
     }
 }
 
 // Mode 10's hole-over test (pfnHoleFinished): always 1.
-u8 GameModeReplay_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeReplay_HoleFinished(int nPlayer, u8 bCheck) {
     return 1;
 }
 
 // Mode 10's game-over test (pfnGameFinished): always 1.
-u8 GameModeReplay_GameFinished(u8 bCheck) {
+static u8 GameModeReplay_GameFinished(u8 bCheck) {
     return 1;
 }
 
 // Mode 10's end of game (pfnEndGame): the game loop ends (gSession.bEndLoop).
-void GameModeReplay_EndGame(void) {
+static void GameModeReplay_EndGame(void) {
     gSession.bEndLoop = 1;
 }
 
@@ -201,8 +194,7 @@ void GameModeReplay_EndGame(void) {
 const f32 lbl_80284694 = 0.0f;
 #pragma force_active reset
 
-// How many targets the target games' list holds (gSkillZoneNumCups). With the next two functions it
-// belongs to GameMode_SkillZoneBase.c's EA file (TW07 GameMode_SkillZoneBase.cpp) though it sits in this one.
+// How many targets the target games' list holds (gSkillZoneNumCups).
 int GameModeSkillZoneBase_GetCupCount(void) {
     return gSkillZoneNumCups;
 }

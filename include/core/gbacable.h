@@ -22,7 +22,7 @@ typedef struct GbaContext {
     u8   unk10[0x20 - 0x10];
 } GbaContext;
 
-// One port's link state (gGbaChannels[4], 0x78 bytes each). Only what the cleaned code uses.
+// One port's link state (gGbaChannels[4], 0x78 bytes each).
 typedef struct GbaChannel {
     s32  nStep;                 // 0x00  the port's link step (Gba_StepPorts): 0 wait for a GBA,
                                 //       1 handshake and open, 2 linked, 3 send our context, 4 the
@@ -55,8 +55,8 @@ extern u32 gGbaInitTick;        // the tick the link code started at (Gba_Init)
 extern PADStatus gGbaPads[GBA_NUM_CHANNELS];   // the pads as Gba_ReadPads reads them
 extern const u32 gGbaPadResetBits[GBA_NUM_CHANNELS];   // each port's PADReset bit (PAD_CHANn_BIT)
 
-// Time-base ticks in a millisecond (the time base runs at a quarter of the bus clock, which the OS
-// keeps at 0x800000F8). A GBA command waits 100 ms for the GBA.
+// Time-base ticks in a millisecond (the time base runs at a quarter of the bus clock). A GBA
+// command waits 100 ms for the GBA.
 #define GBA_TICKS_PER_MS  (*(u32*)0x800000F8 / 4 / 1000)
 #define GBA_TIMEOUT_TICKS (GBA_TICKS_PER_MS * 100)
 extern s32 gGbaPortInUse;        // the port being worked on (-1: none, Gba_ClearPortInUse)
@@ -77,9 +77,9 @@ s32  Gba_GetCashToMove(void);           // } nCashToMove of the port in use
 void Gba_SetCashToMove(s32 n);          // }
 s32  Gba_GetCashOnGba(void);            // uGbaCash of the port in use
 s32  Gba_GetGbaStat(void);              // nGbaStat of the port in use
-s32  Gba_IsReadPending(void);           // } gGbaReadPending: only ever 0 in this build
+s32  Gba_IsReadPending(void);           // } gGbaReadPending: only ever 0
 void Gba_SetReadPending(s32 v);         // }
-void Gba_SetUndoTransfer(s32 v);        // } gGbaUndoTransfer: only ever 0 in this build
+void Gba_SetUndoTransfer(s32 v);        // } gGbaUndoTransfer: only ever 0
 s32  Gba_IsUndoTransfer(void);          // }
 
 #endif

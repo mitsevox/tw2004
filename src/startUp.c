@@ -1,17 +1,11 @@
-// startUp.c (EA's name, from its asserts; in Golf\Entry\ in EA's 2002 source tree, in
-// Golf/UI Core/Startup/ in TW2005's): the boot-time systems.
+// startUp.c: the boot-time systems.
 // - The sound's GameCube layer, under hlaudvoice.c's voices: the hardware voices (HwVoice_:
 //   gpHwVoices, NUM_VOICES wrappers around the AX library's voices, run from the mixer callback
 //   HwVoice_MixerCallback), the DMA into audio RAM (AudDma_), the sound's ARAM heap with its eight
-//   stream buffers (AudAram_) and the two built-in sounds (BootSound_). TW06 and TW07 have no
-//   counterpart: it is platform code.
+//   stream buffers (AudAram_) and the two built-in sounds (BootSound_).
 // - The boot-time memory-card checks (Startup_: a status per card, and the hint each sends the
 //   front end); the start-up UI commands that run them are in Code800B1D3C.c.
 // - The 'LEGL' stream: two legal-screen pictures (uiProcessPolygon.c shows the first at boot).
-//   TW07's startUp.c has only two functions, startup_RegisterStreamClients and
-//   startup_UnregisterStreamClients (empty there).
-// Linked after it: UAudVector.c (the sound engine's vector length estimate), Code800B1AA8.c (the
-// ball-against-object test) and Code800B1D3C.c (the start-up UI commands).
 // The sound code talks to the GameCube's audio libraries; see core/startup.h.
 
 #include "core/startup.h"
@@ -23,59 +17,29 @@
 #include "frontend/uistudio.h"
 #include "frontend/fe.h"
 
-void   HwVoice_MixerCallback(void);
-void   HwVoice_DroppedCallback(void* pVpb);
-u8     HwVoice_Acquire(s16 nVoice);
-void   HwVoice_Reset(s16 nVoice);
-void   HwVoice_StartOrRelease(u16 nVoice, u8 bOn);
-void   HwVoice_SetSound(u16 nVoice, SoundHeader* pHdr);
-void   HwVoice_SetVolume(u16 nVoice, s16 nVolume, int a, int b);
-s16    HwVoice_VolumeToDb(s16 nVolume);
-void   HwVoice_SetRate(u16 nVoice, u32 u, int a);
-void   HwVoice_SetEnvelope(u16 nVoice, VoiceEnvelope* pEnv);
-void   HwVoice_SetReverb(u16 nVoice, u8 bA, u8 bB);
-void   AudAram_ZeroBlockDone(u32 n);
-s32    Startup_ReadCardStatus(int nPort, int nSlot);
-void   Startup_HintCardWrongSectorSize(void);
-void   Startup_HintCardNotMemoryCard(void);
-void   Startup_HintCardIoError(void);
-void   Startup_HintCardBroken(void);
-void   Startup_HintCardStatus11(void);
-void   Startup_HintCardUnformatted(void);
-void   Startup_SendNoCardsMsg(void);
-void   Startup_SendSlotBEmptyMsg(void);
-void   Startup_SendCardReadyMsg(void);
-void   Startup_SendCardFullMsg(void);
-void   Startup_SendSaveDamagedMsg(void);
-void   Startup_UpdateCardStatuses(void);
-u8     Startup_AreAllSlotsEmpty(void);
-void   Startup_LoadLegalPicture(TStreamData* pObject);
+static void   HwVoice_MixerCallback(void);
+static void   HwVoice_DroppedCallback(void* pVpb);
+static u8     HwVoice_Acquire(s16 nVoice);
+static void   HwVoice_Reset(s16 nVoice);
+static s16    HwVoice_VolumeToDb(s16 nVolume);
+static void   AudAram_ZeroBlockDone(u32 n);
+static s32    Startup_ReadCardStatus(int nPort, int nSlot);
+static void   Startup_HintCardWrongSectorSize(void);
+static void   Startup_HintCardNotMemoryCard(void);
+static void   Startup_HintCardIoError(void);
+static void   Startup_HintCardBroken(void);
+static void   Startup_HintCardStatus11(void);
+static void   Startup_HintCardUnformatted(void);
+static void   Startup_SendNoCardsMsg(void);
+static void   Startup_SendSlotBEmptyMsg(void);
+static void   Startup_SendCardReadyMsg(void);
+static void   Startup_SendCardFullMsg(void);
+static void   Startup_SendSaveDamagedMsg(void);
+static void   Startup_UpdateCardStatuses(void);
+static u8     Startup_AreAllSlotsEmpty(void);
+static void   Startup_LoadLegalPicture(TStreamData* pObject);
 
-// port: the GameCube's audio and ARAM libraries and their set-up.
-void   AIInit(u8* pStack);
-void   ARQInit(void);
-void   AXInit(void);
-void   MIXInit(void);
-void   AXSetMode(u32 uMode);
-u32    OSGetSoundMode(void);
-void   MIXSetSoundMode(u32 uMode);      // the output mode (mono, stereo, surround)
-void   AXRegisterCallback(void (*pfn)(void));  // the callback run after each audio frame
-void   AXSetVoiceSrcRatio(AXVPB* pVpb, f32 fRatio);     // the playback rate
-void   AXSetVoiceAdpcm(AXVPB* pVpb, u32* pCoefs);
-void   AXSetVoiceAdpcmLoop(AXVPB* pVpb, u16* pLoop);
-void   AXSetVoiceType(AXVPB* pVpb, u32 uType);
-void   MIXSetInput(AXVPB* pVpb, int nDb);
-void   MIXSetAuxA(AXVPB* pVpb, int nDb);
-void   MIXSetPan(AXVPB* pVpb, int nPan);
-void   MIXSetSPan(AXVPB* pVpb, int nSPan);
-void   MIXMute(AXVPB* pVpb);
-void   MIXUnMute(AXVPB* pVpb);
-void   MIXUpdateSettings(void);         // MIX: pass the settings to the hardware
-
-// The save kinds (a table of functions at lbl_8018C7D8).
-s32    MC_CallActionFnMemoryRequired(CardPos* pPos);      // the picked save kind's size on that card
-
-// The sounds' ADPCM data is game data: tools/build/gendata.py writes the initializers from main.dol.
+// The two built-in sounds' ADPCM data.
 u8 lbl_8018F040[0x600] = {
 #include "startUp_sound0.inc"
 };
@@ -101,9 +65,6 @@ s32 gStartupCardSlot = -1;      // } the slot and port the card checks and repor
 s32 gStartupCardPort = -1;      // } start again
 u8  gbStartupCardLoad = 1;      // the boot-time load goes ahead: set by Startup_ReadCardStatus,
                                 // cleared by Startup_SkipCardLoad, tested by Startup_LoadFromCard
-
-// The rest is defined last-address-first: the compiler lays an object's uninitialised data out in
-// reverse.
 
 // The memory-card status table: for each port, gStartupCardSlotsPerPort[port] slots (always 1),
 // each with the status Startup_ReadCardStatus read (gStartupCardStatus), the status last reported
@@ -146,7 +107,7 @@ Voice* gpHwVoices;              // the voices, NUM_VOICES of them (HwVoice_InitM
 // unsigned) while above nibble 0x8800; pass changed settings on to the hardware; reset one whose
 // hardware voice has stopped (states 3, 4 and 6); start, release, pause and resume it; step its
 // volume envelope.
-void HwVoice_MixerCallback(void) {
+static void HwVoice_MixerCallback(void) {
     s16 i;
     Voice* p;
     u8 bMoved;
@@ -169,7 +130,7 @@ void HwVoice_MixerCallback(void) {
                 p->flags.b.n6_7F8 = 0xFF;
             }
         }
-        // port: both reads are a u32 at a 2-byte boundary (see HwVoice_GetPlayPos).
+        // both reads are a u32 at a 2-byte boundary (see HwVoice_GetPlayPos).
         pVpb = p->pVpb;
         if (pVpb->n146 != 0 && *(u32*)&pVpb->n1AE - *(u32*)&pVpb->n1B2 > 0x40000 &&
             *(u32*)&pVpb->n1B2 > 0x8800) {
@@ -213,7 +174,7 @@ void HwVoice_MixerCallback(void) {
                 if (p->flags.b.b6_40 && !p->flags.b.b6_10) {
                     HwVoice_Reset(i);
                 } else {
-                    // port: 0x4C bytes copied as words to a 2-byte boundary.
+                    // 0x4C bytes copied as words to a 2-byte boundary.
                     pDst = (u32*)&pVpb->n1A6;
                     pSrc = (u32*)&p->n8;
                     pDst[0] = pSrc[0];
@@ -325,7 +286,7 @@ void HwVoice_MixerCallback(void) {
 
 // The hardware dropped a voice (to play one of higher priority): mark ours lost and stop it. The
 // mixer callback asks for it back after 255 passes.
-void HwVoice_DroppedCallback(void* pVpb) {
+static void HwVoice_DroppedCallback(void* pVpb) {
     u16 i;
     Voice* p;
     for (i = 0; i < NUM_VOICES; i++) {
@@ -340,7 +301,7 @@ void HwVoice_DroppedCallback(void* pVpb) {
 }
 
 // Take a hardware voice for voice nVoice; returns whether one was free.
-u8 HwVoice_Acquire(s16 nVoice) {
+static u8 HwVoice_Acquire(s16 nVoice) {
     AXVPB* pVpb = AXAcquireVoice(1, HwVoice_DroppedCallback, nVoice);
     Voice* p = &gpHwVoices[nVoice];
     if (pVpb) {
@@ -351,7 +312,7 @@ u8 HwVoice_Acquire(s16 nVoice) {
 }
 
 // Reset a voice: silent, centred, all flags clear.
-void HwVoice_Reset(s16 nVoice) {
+static void HwVoice_Reset(s16 nVoice) {
     Voice* p = &gpHwVoices[nVoice];
     p->flags.u = 0;
     p->n56 = 0;
@@ -449,8 +410,6 @@ u32 HwVoice_GetPlayPos(u16 nVoice) {
         return p->u14 >> 1;
     }
     // fake match: one 32-bit load across both halves (combining them in C loads each alone).
-    // port: this reads a u32 at a 2-byte boundary and assumes big-endian; a port should use
-    //       ((u32)n1B2 << 16 | n1B4).
     return *(u32*)&p->pVpb->n1B2 >> 1;
 }
 
@@ -513,7 +472,7 @@ void HwVoice_SetVolume(u16 nVoice, s16 nVolume, int a, int b) {
 }
 
 // A volume (0..0x3FFF) in dB x 10, for the mixer: each halving takes 6 dB off, down to VOLUME_MIN.
-s16 HwVoice_VolumeToDb(s16 nVolume) {
+static s16 HwVoice_VolumeToDb(s16 nVolume) {
     s16 nDb;
     f32 fDb;
     nVolume >>= 1;
@@ -622,8 +581,7 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
     int bEnabled = OSDisableInterrupts();
     u32* pCoefs;
     u16 nHeader;
-    // port: the coefficients sit at a 2-byte boundary and EA copies them as words, which the
-    //       GameCube allows; a port should copy the 32 bytes with memcpy.
+    // the coefficients are copied as words from a 2-byte boundary
     if (nChannel == 0) {
         pCoefs = (u32*)pBlock->a1A;
         nHeader = pBlock->aDataL[0];
@@ -650,27 +608,27 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
     OSRestoreInterrupts(bEnabled);
 }
 
-// Called by Voc_Cycle for each voice it frees (with the hardware voice and a flag, which this build
-// does not take); empty.
+// Called by Voc_Cycle for each voice it frees (with the hardware voice and a flag, which it does
+// not take); empty.
 void HwVoice_OnVoiceFreed(void) {
 }
 
-// Once a frame, from Aud_EmiCycle after Voc_Cycle; empty in this build.
+// Once a frame, from Aud_EmiCycle after Voc_Cycle; empty.
 void HwVoice_Cycle(void) {
 }
 
 // Aud_InitOnce's step between the voices and the ARAM heap, next to the DMA functions: nothing to
-// set up in this build; returns 1.
+// set up; returns 1.
 u8 AudDma_InitModule(void) {
     return 1;
 }
 
-// Ses_Init's step between the voices and the ARAM heap: nothing to set up in this build; returns 1.
+// Ses_Init's step between the voices and the ARAM heap: nothing to set up; returns 1.
 u8 AudDma_InitSession(void) {
     return 1;
 }
 
-// The sound session exit's step between the ARAM heap and the voices; empty in this build.
+// The sound session exit's step between the ARAM heap and the voices; empty.
 void AudDma_ExitSession(void) {
 }
 
@@ -716,7 +674,7 @@ void AudDma_CacheBeforeTransfer(void* p, u32 uLen, int nDir) {
 }
 
 // AudAram_InitModule's DMA callback: the silent block is filled, its zero buffer can go.
-void AudAram_ZeroBlockDone(u32 n) {
+static void AudAram_ZeroBlockDone(u32 n) {
     gbAudAramZeroDone = 1;
 }
 
@@ -778,8 +736,7 @@ u32 AudAram_AllocStreamBuffer(void) {
         }
         uBit <<= 1;
     }
-    // EA bug: the original has no return here, so when all eight blocks are taken the caller
-    // (which tests for 0) gets the loop's address, the end of the blocks. This keeps that value.
+    // all eight are taken: the answer is the end of the buffers, not 0
     return uAddr;
 }
 
@@ -803,7 +760,7 @@ int AudAram_GetMovieBuffer(void) {
     return 0x4400;
 }
 
-// Aud_InitOnce's step next to the built-in sounds' code: nothing to set up in this build; returns 1
+// Aud_InitOnce's step next to the built-in sounds' code: nothing to set up; returns 1
 // (BootSound_CopyToAram copies the sounds once every step has succeeded).
 u8 BootSound_InitModule(void) {
     return 1;
@@ -867,7 +824,7 @@ void Startup_LoadFromCard(void) {
 // has the free blocks and directory entries a save needs (the game's save and the EA Sports Bio:
 // save kinds 0 and 3, and the new files fn_8009D3DC and fn_8009D50C count), else 2. Also sets
 // gbStartupCardLoad (the boot-time load goes ahead).
-s32 Startup_ReadCardStatus(int nPort, int nSlot) {
+static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
     MCCardState card;
     CardPos pos;
     s32 nStatus = 0;
@@ -916,7 +873,7 @@ s32 Startup_ReadCardStatus(int nPort, int nSlot) {
 // (the multitap test gives a port one slot either way), and send the front end the hint for the
 // first card that needs one, keeping its port and slot in gStartupCardPort and gStartupCardSlot: status 1
 // hint 0x83, 2 0x82, 6 0x87, 7 0x88, 8 0x89, 9 0x8A, 10 and 11 0x8C. Status 0 is passed over (its
-// hint 0x8B is never sent: see the EA bug below). Any other status (3: a card ready for the save)
+// hint 0x8B is never sent). Any other status (3: a card ready for the save)
 // ends the search with hint 0x80; when no card stops it, hint 0x81, and the port and slot go back
 // to -1.
 void Startup_CheckCards(void) {
@@ -947,9 +904,8 @@ void Startup_CheckCards(void) {
         for (j = 0; j < MC_NUM_SLOTS; j++) {
             switch (gStartupCardStatus[i][j]) {
             case 0:
-                // port 1's status 0 is reported only when port 0's is not 0
-                // EA bug: never true: the search gets to port 1 only when port 0's status is 0
-                // (every other port-0 status returns or jumps out first), so hint 0x8B is never sent.
+                // never true: the search gets to port 1 only when port 0's status is 0 (every other
+                // port-0 status returns or jumps out first)
                 if (i == 1 && gStartupCardStatus[0][0] != 0) {
                     gStartupCardSlot = j;
                     gStartupCardPort = i;
@@ -1032,43 +988,43 @@ done:
 // The messages below have no values: their one value is cleared and not counted.
 
 // Hint 0x87 to the front end: the card's sector size is not 0x2000 (status 6).
-void Startup_HintCardWrongSectorSize(void) {
+static void Startup_HintCardWrongSectorSize(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x87, 0, (s32*)&arg);
 }
 
 // Hint 0x88 to the front end: the device in the slot is not a memory card (status 7).
-void Startup_HintCardNotMemoryCard(void) {
+static void Startup_HintCardNotMemoryCard(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x88, 0, (s32*)&arg);
 }
 
 // Hint 0x89 to the front end: the card has an I/O error (status 8).
-void Startup_HintCardIoError(void) {
+static void Startup_HintCardIoError(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x89, 0, (s32*)&arg);
 }
 
 // Hint 0x8A to the front end: the card is broken (status 9).
-void Startup_HintCardBroken(void) {
+static void Startup_HintCardBroken(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x8A, 0, (s32*)&arg);
 }
 
 // Hint 0x8C to the front end for status 11, the hint status 10 (a damaged save) also sends.
-// Startup_ReadCardStatus never answers 11, so nothing reaches this in this build.
-void Startup_HintCardStatus11(void) {
+// Startup_ReadCardStatus never answers 11, so nothing reaches this.
+static void Startup_HintCardStatus11(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x8C, 0, (s32*)&arg);
 }
 
 // Hint 0x83 to the front end: the card is unformatted or has an encoding error (status 1).
-void Startup_HintCardUnformatted(void) {
+static void Startup_HintCardUnformatted(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x83, 0, (s32*)&arg);
@@ -1076,7 +1032,7 @@ void Startup_HintCardUnformatted(void) {
 
 // The start-up card check's message 0x81 to the front end: no card in either slot (Startup_CheckCards
 // sends it when every card status is 0).
-void Startup_SendNoCardsMsg(void) {
+static void Startup_SendNoCardsMsg(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x81, 0, (s32*)&arg);
@@ -1085,7 +1041,7 @@ void Startup_SendNoCardsMsg(void) {
 // The start-up card check's message 0x8B to the front end, meant for port 1 (slot B) empty while
 // port 0 has a card. Never sent: Startup_CheckCards tests for it only after port 0's status was found to
 // be 0 (every other status of port 0 returns or leaves the loops first).
-void Startup_SendSlotBEmptyMsg(void) {
+static void Startup_SendSlotBEmptyMsg(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x8B, 0, (s32*)&arg);
@@ -1094,7 +1050,7 @@ void Startup_SendSlotBEmptyMsg(void) {
 // The start-up card check's message 0x80 to the front end: a card is ready for the save
 // (Startup_CheckCards: status 3, formatted with room for the game's save and the EA Sports Bio; also 4, 5
 // or out of range, which Startup_ReadCardStatus never gives).
-void Startup_SendCardReadyMsg(void) {
+static void Startup_SendCardReadyMsg(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x80, 0, (s32*)&arg);
@@ -1102,7 +1058,7 @@ void Startup_SendCardReadyMsg(void) {
 
 // The start-up card check's message 0x82 to the front end: a formatted card without the free blocks
 // or directory entries the game's save and the EA Sports Bio need (status 2).
-void Startup_SendCardFullMsg(void) {
+static void Startup_SendCardFullMsg(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x82, 0, (s32*)&arg);
@@ -1111,7 +1067,7 @@ void Startup_SendCardFullMsg(void) {
 // The start-up card check's message 0x8C to the front end: the card's save file is damaged (status
 // 10: neither the save file nor its backup is a good save, MC_ERR_BADDATA).
 // Startup_HintCardStatus11 sends the same message for status 11.
-void Startup_SendSaveDamagedMsg(void) {
+static void Startup_SendSaveDamagedMsg(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
     UISDoHint(gpFrontEnd->pHandler, 0x8C, 0, (s32*)&arg);
@@ -1119,9 +1075,9 @@ void Startup_SendSaveDamagedMsg(void) {
 
 // Re-read every card's status (Startup_ReadCardStatus) into the status table; a status that changed is marked
 // not yet reported, and a port whose slot count changed has its entries cleared first. Here and in
-// Startup_AreAllSlotsEmpty and Startup_FindNextCardWithStatus EA tests for a multitap
+// Startup_AreAllSlotsEmpty and Startup_FindNextCardWithStatus the code tests for a multitap
 // (MC_IsMultitapPluggedIn) but gives the port one slot either way.
-void Startup_UpdateCardStatuses(void) {
+static void Startup_UpdateCardStatuses(void) {
     int j;
     int i;
     s32 n;
@@ -1148,7 +1104,7 @@ void Startup_UpdateCardStatuses(void) {
 }
 
 // Whether every card status is 0: no card in any port.
-u8 Startup_AreAllSlotsEmpty(void) {
+static u8 Startup_AreAllSlotsEmpty(void) {
     int i;
     int j;
     s32 n;
@@ -1168,7 +1124,7 @@ u8 Startup_AreAllSlotsEmpty(void) {
 // Re-read the statuses, then report again the card the reports reached (port gStartupCardPort, slot
 // gStartupCardSlot): mark it reported, answer its port and slot (the slot from 0) and return its
 // status. 5 when every status is 0; when no card has been reported yet, Startup_GetNextCardStatus's
-// answer. Start-up command 9. (The EA bug in its last test is labelled where it happens.)
+// answer. Start-up command 9.
 s32 Startup_GetCurrentCardStatus(s32* pnPort, s32* pnSlot) {
     Startup_UpdateCardStatuses();
     if (Startup_AreAllSlotsEmpty()) return 5;
@@ -1180,8 +1136,7 @@ s32 Startup_GetCurrentCardStatus(s32* pnPort, s32* pnSlot) {
         gStartupCardStatus[gStartupCardPort][gStartupCardSlot];
     *pnPort = gStartupCardPort;
     *pnSlot = gStartupCardSlot;
-    // EA bug: the port is used for both indexes; for port 1 this reads past the table (the word
-    // after it, lbl_80282158).
+    // the port is used for both indexes
     if (gStartupCardStatus[gStartupCardPort][gStartupCardPort] == 0 && Startup_AreAllSlotsEmpty()) return 5;
     return gStartupCardStatus[gStartupCardPort][gStartupCardSlot];
 }
@@ -1284,7 +1239,7 @@ void Startup_DeleteSaveGame(s32 nPort, s32 nSlot) {
 }
 
 // Start-up's per-frame update: the main loop (gomainloop.c fn_8006D8E8) calls it each frame of game
-// type 1, in place of STATEMAIN_Update. Empty in this build.
+// type 1, in place of STATEMAIN_Update. Empty.
 void Startup_Update(void) {
 }
 
@@ -1303,7 +1258,7 @@ void startup_UnregisterStreamClients(void) {
 // uiProcessPolygon.c UI_PlayStartUpMovies shows the first after the start-up movies and frees it)
 // and free each object. A copy's size is rounded up to 128 bytes (a size already a multiple of 128
 // gets 128 more).
-void Startup_LoadLegalPicture(TStreamData* pObject) {
+static void Startup_LoadLegalPicture(TStreamData* pObject) {
     s32 nPad = 128 - (s32)pObject->uSize % 128;
     if (gnLegalPictures == 0) {
         gLegalPictureSize = pObject->uSize + nPad;

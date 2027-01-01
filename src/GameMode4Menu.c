@@ -1,4 +1,4 @@
-// GameMode4Menu.c (our name): the front-end messages of the map screen of game mode 4's ladder
+// GameMode4Menu.c: the front-end messages of the map screen of game mode 4's ladder
 // (LadderedMode.c). They place the map's nodes, move the cursor (gLadderMap) with the rules in
 // LadderMap.c, fill the panel's text for the event under it (region and tour stop, opponent,
 // course, name, stage and holes) and start that event.
@@ -35,7 +35,7 @@ void LadderMenu_GetNodePos(MsgArg* pArgs, MsgArg* pResult) {
 
 // The opponent's name as the ladder map shows it: the golfer's nickname in quotes when there is one
 // (not "NA", two letters or more), else the last name. Golfer 18 always goes by the last name.
-void LadderMenu_GetOpponentName(int nGolfer, char* szOut) {
+static void LadderMenu_GetOpponentName(int nGolfer, char* szOut) {
     GolferRecord* pRecord = FE_spGetGolfer(nGolfer);
     int bNick = strcmp(pRecord->szNick, "NA") != 0 && strlen(pRecord->szNick) > 1 && nGolfer != 18;
 
@@ -108,7 +108,7 @@ void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 579: field n0 of the event at node pArgs[0] (GameMode4_GetEventN0: the first word of the
-// event's 'TCM ' record, read nowhere else; what it holds is not known).
+// event's 'TCM ' record, read nowhere else).
 void LadderMenu_GetNodeEventN0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameMode4_GetEventN0(gLadderNodeEvents[pArgs[0].i]);
 }

@@ -1,7 +1,5 @@
-// gba.h (our name): the parts of Nintendo's GBA library (the Game Boy Advance link cable) that
-// EA's code calls: gbacable.c (core/gbacable.h).
-//
-// port: GameCube only. A PC build has no link cable and drops the callers' layer.
+// gba.h: the parts of Nintendo's GBA library (the Game Boy Advance link cable) that EA's code
+// calls: gbacable.c (core/gbacable.h).
 
 #ifndef CORE_GBA_H
 #define CORE_GBA_H

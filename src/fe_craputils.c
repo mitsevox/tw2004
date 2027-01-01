@@ -1,10 +1,8 @@
-// fe_craputils.c (TW06's golf/ui core/frontend/fe_craputils.c; TW07's FE_CrAPUtils.c): a save
-// profile's Create-A-Player (CrAP) data and its unlocks. FE_CrAP_InitCrAPInfo resets the created
-// golfer (choices, sliders, asset bits, logos); the FE_CrAP_*CustomAnimation functions keep its
-// custom animation lists. The UserInfo_ functions unlock and test golfers, courses and rewards,
-// keep the profile's flag bits and par-5 eagle records and count its ladder wins: TW07 has them
-// as methods of its profile class, UserInfo (UserInfo.cpp), under these names. The starting
-// sponsor of a new profile (FE_SetStartingSponsor) is kept here too.
+// fe_craputils.c: a save profile's Create-A-Player (CrAP) data and its unlocks. FE_CrAP_InitCrAPInfo
+// resets the created golfer (choices, sliders, asset bits, logos); the FE_CrAP_*CustomAnimation
+// functions keep its custom animation lists. The UserInfo_ functions unlock and test golfers, courses
+// and rewards, keep the profile's flag bits and par-5 eagle records and count its ladder wins. The
+// starting sponsor of a new profile (FE_SetStartingSponsor) is kept here too.
 
 #include "golfer.h"
 #include "engine.h"
@@ -14,8 +12,8 @@
 
 char gszNoLogoName[] = "NoLogoName";  // a user logo's name until the player names it
 
-void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile);
-void FE_CrAP_ResetSliders(SaveProfile* pProfile);
+static void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile);
+static void FE_CrAP_ResetSliders(SaveProfile* pProfile);
 
 // Resets a profile's Create-A-Player data: clears 0x5500..0xB634 (the choices, the date, the asset
 // slots and the four asset bit arrays), sets every part and set choice to -1 (none) and the 26
@@ -44,7 +42,7 @@ void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile) {
 // aAssetMarkedNew are cleared, and aAssetLocked is set as FE_CrAP_IsItemLocked answers with the asset's own
 // gender made current (the current gender is put back after). Then the five user logos' bSaved are
 // cleared and the 53 asset slots (aAF80) emptied (-1).
-void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
+static void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
     s8 nOffered;
     s32 nAssets;
     s32 i;
@@ -77,9 +75,8 @@ void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
     }
 }
 
-// Puts the created golfer's 26 sliders (choices.a9B4) at 50, the middle. EA sets them one by one,
-// 25 before 24.
-void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
+// Puts the created golfer's 26 sliders (choices.a9B4) at 50, the middle.
+static void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
     pProfile->choices.a9B4[0] = 50;
     pProfile->choices.a9B4[1] = 50;
     pProfile->choices.a9B4[2] = 50;

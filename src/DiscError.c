@@ -1,4 +1,4 @@
-// DiscError.c (our name): the disc-error screens ("The Disc Cover is open.", "Please insert the
+// DiscError.c: the disc-error screens ("The Disc Cover is open.", "Please insert the
 // ... Game Disc", "An error has occurred.") shown from DiscError_WaitForDrive when the drive reports a
 // problem. They are drawn straight into the frame buffer (YCbCr pixels, every row doubled) with
 // the game's own 8x8 font, one nibble per pixel.
@@ -11,38 +11,25 @@
 #include "discerror.h"
 #include "core/startup.h"
 
-void Aud_Pause(u8 b, u8 b2);
-void VIWaitForRetrace(void);
-void fn_800B6924(void);
-void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...);
-void fn_800B6CD0(u16 nColor);
-void fn_800B6CD8(int nX, int nY, u8* szText);
-int  fn_800B6DA4(const char* szText);
-void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph);
-void fn_800B6FCC(int nLines);
-void fn_800B70E8(int nLine, int nLines, int nSpan, const char* szText);
-void fn_800B7684(u8 b);
-void fn_800B768C(u8 b);
-void fn_800B7694(u8 b);
+static void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...);
+static void fn_800B6CD0(u16 nColor);
+static void fn_800B6CD8(int nX, int nY, u8* szText);
+static int  fn_800B6DA4(const char* szText);
+static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph);
 
-// .bss (discerror.h)
 DiscGlyph lbl_801F66A8[107];
 
-// .sdata (discerror.h)
 u8 lbl_802814D0 = 1;
 u8 lbl_802814D1 = 1;
 u8 lbl_802814D2 = 1;
 
-// .sbss (discerror.h), in reverse address order as the compiler lays it out.
 u32  lbl_80282198;
 u16* lbl_80282194;
 u16  lbl_80282190;
 s32  lbl_8028218C;
 s32  lbl_80282188;
 
-// .data. Section note: the font is 32-aligned (0x8018FFE0); the 24 zero bytes before it (after
-// GoARAM.c's .data, nothing refers to them) are that alignment's padding.
-// The font's bitmap is game data: tools/build/gendata.py writes its initializer from main.dol.
+// The font: 107 glyphs of 8 x 8 pixels, one nibble per pixel.
 u32 lbl_8018FFE0[107 * 8] __attribute__((aligned(32))) = {
 #include "DiscError_font.inc"
 };
@@ -118,8 +105,8 @@ void fn_800B6C0C(void* pFrameBuffer) {
 }
 
 // printf onto the screen at (nX, nY).
-void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
-    char szText[256];           // size not proven by the frame (0x100..0x110 bytes)
+static void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
+    char szText[256];
     va_list args;
 
     va_start(args, pFmt);
@@ -128,12 +115,12 @@ void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
     fn_800B6CD8(nX, nY, (u8*)szText);
 }
 
-void fn_800B6CD0(u16 nColor) {
+static void fn_800B6CD0(u16 nColor) {
     lbl_80282190 = nColor;
 }
 
 // Draw a string, characters outside 0x20..0x8A as spaces.
-void fn_800B6CD8(int nX, int nY, u8* szText) {
+static void fn_800B6CD8(int nX, int nY, u8* szText) {
     DiscGlyph* pGlyph;
     int n;
     u8 c;
@@ -164,7 +151,7 @@ void fn_800B6CD8(int nX, int nY, u8* szText) {
 }
 
 // A string's width in pixels.
-int fn_800B6DA4(const char* szText) {
+static int fn_800B6DA4(const char* szText) {
     int nWidth;
     int n;
     u8 c;
@@ -188,7 +175,7 @@ int fn_800B6DA4(const char* szText) {
 
 // Draw one glyph (its bitmap rows from lbl_8018FFE0[nRow]) at twice the height; without a
 // DiscGlyph every column is drawn (fixed width).
-void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
+static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
     u16* pPixel;
     u16 uForeCb;
     u32* pBits;

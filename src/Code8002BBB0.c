@@ -1,7 +1,5 @@
-// Code8002BBB0.c (our name): split off Golfer.c at 0x8002BBB0-0x8002C984. Compiled alone it
-// reproduces its own .sdata2 pool (0x80282E40-0x80282E80) byte for byte; as one file with its
-// neighbours, the compiler merged their duplicated constants. Data: .bss
-// 0x801C65B8-0x801C66E8 (gAITargets), .sbss 0x80281D40-0x80281D48.
+// Code8002BBB0.c: where a golfer aims. It loads the hole's aim points (gAITargets), plans the target
+// and nudges it, and picks the CPU's target.
 
 #include "golfer.h"
 #include "endian.h"
@@ -11,20 +9,16 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-void AI_TargetsClear(void);
-void AI_TargetsLoad(TNetwork* netPtr);
-void fn_8002C8B4(void);
+static void AI_TargetsLoad(TNetwork* netPtr);
+static void fn_8002C8B4(void);
 
 // ---- the aim point table --------------------------------------------------------------------------
 // Loaded from a course chunk: s16, s16 count, count x AITargetDef (0x30 each), then count x 8 bytes
 // of requirements (tee set, pin position, skill, aggression, priority, type, power, pad).
 
-// Defined here, last address first (CodeWarrior lays out .sbss in reverse); gAITargets
-// (0x801C65B8) and gNumAITargets (0x80281D44) are declared in golfer.h.
 AITarget gAITargets[25];
 s32      gNumAITargets;
-u8       gAITargetsLoaded;              // 0x80281D40
-
+u8       gAITargetsLoaded;
 
 void AI_TargetsInit(void) {
     gAITargetsLoaded = 0;
@@ -47,7 +41,7 @@ void fn_8002BC6C(void) {
     fn_8002C8B4();
 }
 
-void AI_TargetsLoad(TNetwork* netPtr) {
+static void AI_TargetsLoad(TNetwork* netPtr) {
     int          i, k;
     AITargetDef* pDef;
     u8*          pReq;
@@ -342,7 +336,7 @@ void AI_ChooseTarget(int nPlayer) {
 }
 
 // Empty.
-void fn_8002C8B4(void) {
+static void fn_8002C8B4(void) {
 }
 
 // The current hole's pin position, 0..3: which of TGD_TerrainInfo.pin it uses.
@@ -352,7 +346,7 @@ int Game_CurrentPinSet(void) {
 
 // ---- the CPU golfer ---------------------------------------------------------------------------
 
-// The binary's only powf: the SDK's reverb effect (reverb_hi.c) calls this same function.
+// x to the power y.
 f32 powf(f32 x, f32 y) {
     return pow(x, y);
 }

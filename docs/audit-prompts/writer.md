@@ -20,8 +20,8 @@ EA's; rename only on proof. Files already marked done in `docs/audit.tsv` show t
 
 Look in `references/` for EA's names before naming anything, and search every build there. Where
 `references/` has EA's name for a function, global, type, field, enum, parameter or local, use it
-as EA spelled it (style.md, "EA's naming style"). Locals with no reference name get Hungarian
-names (not `d`, `s`, `p`, `t0`).
+as EA spelled it. Everything else follows style.md, "Conventions for our own names" (no locals
+called `d`, `s`, `p`, `t0`). `python tools/naming/unnamed.py src/{FILE}` lists what has no name yet.
 
 Stay out of `{OTHERS}` unless your pass truly needs them. If a call site you must name is there,
 keep the edit to that one call and say so.

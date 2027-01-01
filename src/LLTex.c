@@ -1,17 +1,14 @@
-// LLTex.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): texture banks, made
-// from the 'txf ' objects of the stream files, and the byte-code scripts that drive the texture
-// items (RPN_RunScript).
+// LLTex.c: texture banks, made from the 'txf ' objects of the stream files, and the byte-code
+// scripts that drive the texture items (RPN_RunScript).
 
 #include "engine.h"
 #include "gx.h"
 #include "dynobj.h"
 
-void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx);
+static void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx);
 
-// .sbss and .bss, defined in reverse address order (CodeWarrior lays them out last-defined-first).
 // fake match: EA's .sbss has 4 zero bytes before lbl_80281C68 and before lbl_80281C80, which one
-// object does not make (the u8s pack after the words); aligned(8) stands in for them. They look
-// like object boundaries: this unit may be two or three of EA's files.
+// object does not make (the u8s pack after the words); aligned(8) stands in for them.
 static u8 lbl_80281C80 __attribute__((aligned(8)));
 int* lbl_80281C78;
 int* lbl_80281C74;
@@ -24,7 +21,7 @@ int lbl_801A3438[8];
 u8* lbl_80280DC8 = &lbl_80281C80;
 
 // Builds a bank from a 'txf ' object's data, into pInto or, when it is NULL, a new allocation.
-TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
+static TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
 
 // A DynObj is going: every item whose def has its id counts one fewer (n1A).
 void fn_8000E830(DynObj* pObj) {
@@ -47,7 +44,7 @@ void fn_8000E830(DynObj* pObj) {
 
 // Message 0x46 turns n16 bit 0 on (bOn 0) or off, clearing u10; message 0x47 counts one of n16's
 // two 4-bit counters up (bits 8-11 when bOn, else 12-15) while n1A is below n14 and n18 is set.
-void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
+static void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
     LLTexItemState* pState = pItem->p4;
     int n;
 
@@ -79,7 +76,7 @@ void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
 }
 
 // Sends a message to the first item whose def has this id.
-void fn_8000E948(int nId, int nMsg, int bOn) {
+static void fn_8000E948(int nId, int nMsg, int bOn) {
     LLTexItem** ppItem = (LLTexItem**)(lbl_80281C60 + 1);
     LLTexItem* pItem;
     int n;
@@ -94,7 +91,7 @@ void fn_8000E948(int nId, int nMsg, int bOn) {
 }
 
 // Sends a message to every item whose def's n18 is this id.
-void fn_8000E9A8(int nId, int nMsg, int bOn) {
+static void fn_8000E9A8(int nId, int nMsg, int bOn) {
     LLTexItem** ppItem = (LLTexItem**)(lbl_80281C60 + 1);
     LLTexItem* pItem;
     int n;
@@ -177,7 +174,7 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
                 a = lbl_80281C6C[a];
                 break;
             case 17:
-                // port: entries from 7 on hold 32-bit addresses (also in case 30)
+                // entries from 7 on hold addresses (also in case 30)
                 a = *(int*)lbl_80281C6C[a + 7];
                 break;
             case 18:
@@ -261,7 +258,7 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
 
                     b = (int)Misc_RandFunc(RANDOM_GAME);
                     nSign = b >> 31;
-                    b = (nSign + b) ^ nSign;   // EA's abs
+                    b = (nSign + b) ^ nSign;   // abs(b)
                     a = b % -a;
                 }
                 break;
@@ -555,14 +552,14 @@ TexBank* TX_spDownloadData(TStreamData* pObject, TexBank* pBank, int n) {
     return TX_spParseTextureGroupFromStream(pObject->pData, pBank, n);
 }
 
-void fn_8000FBAC(void) {
+void fn_8000FBAC(s32 n) {
 }
 
 // The data (after a 0x10-byte header) is the bank's first 8 bytes, then four sections: the
 // textures, the palette rows, the pixels and the palette colours. With n -2 the bank keeps
 // pointing into the data; otherwise it copies the pixels and colours and sets up the GX objects.
 // n is added to every level's n8 and every palette's n6.
-TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
+static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     int k;
     TexBankHeader* pHead;
     TexSection* pSection;
@@ -576,9 +573,7 @@ TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     TexBank* pBank;
     int j;
 
-    // port: `((T*)p)++` (a cast used as an lvalue) is a CodeWarrior extension, not ISO C; it means
-    //       `x = (T*)p; p += sizeof(T);`. Written the plain way, the compiler folds every step into
-    //       offsets from the parameter instead of keeping the cursor.
+    // `((T*)p)++` gives the T at p and moves p past it
     p += 0x10;
     pHead = ((TexBankHeader*)p)++;
     nSize = sizeof(TexBank) + pHead->n2 * sizeof(TexEntry) + pHead->n4 * sizeof(TexPalette);
@@ -687,6 +682,7 @@ void TX_vFreeTextureDataInTextureGroup(TexBank* pBank) {
     }
 }
 
+// Frees a texture bank: its pixel data, then the bank itself.
 void fn_80010028(TexBank* pBank) {
     TX_vFreeTextureDataInTextureGroup(pBank);
     Circular_MemFreeFunc(pBank);
@@ -715,6 +711,6 @@ void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* 
     pBank->n4 = nNumPalettes;
 }
 
-void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx) {
+static void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx) {
     GXSetTexCoordGen2(nDst, nFunc, nSrc, nMtx, 0, 125);   // no normalizing, GX_PTIDENTITY
 }

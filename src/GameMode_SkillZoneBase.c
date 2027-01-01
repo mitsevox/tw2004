@@ -1,23 +1,16 @@
-// GameMode_SkillZoneBase.c (TW07's name, GameMode_SkillZoneBase.cpp there: the base of its five
-// skill-zone modes, which are our target games, modes 13..17): the code those modes share. The
-// target list sorted by distance from the tee and aimed at (the pin and flag move to the player's
-// target), the target nearest the ball or the aim point, which ring of a target a landing surface
-// is, each player's per-hole and per-shot target-game state, the random shot multiplier, the
-// all-targets prize, each hole's per-target points factor, the drive line, the bonus objects'
-// index, the commentary, and dispatchers into each mode's own file (TW07's virtual methods). Split
-// from GameModeReplay.c (mode 10) because the two halves each have their own copy of the
-// int-to-float constant; the bytes cannot prove the exact split point. TW07's source order puts
-// GetCupCount, GetCupPosition and AddCup right before SortCupsByDistanceFromTee, and
-// GameModeReplay.c ends with three functions that do exactly that
-// (GameModeSkillZoneBase_GetCupCount, GameModeSkillZoneBase_GetCupPosition,
-// GameModeSkillZoneBase_AddCup, the last the only user of the 1.0f at .sdata2 0x80284698, which
-// could as well open this file's .sdata2): the file probably starts there.
+// GameMode_SkillZoneBase.c: the code the target games (modes 13..17) share. The target list sorted
+// by distance from the tee and aimed at (the pin and flag move to the player's target), the target
+// nearest the ball or the aim point, which ring of a target a landing surface is, each player's
+// per-hole and per-shot target-game state, the random shot multiplier, the all-targets prize, each
+// hole's per-target points factor, the drive line, the bonus objects' index, the commentary, and
+// dispatchers into each mode's own file.
 
 #include "golfer.h"
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
 #include "game/earnings.h"
+#include "core/gameaudio.h"
 
 // Each target's points factor on holes 0, 1 and 2 (Game_GetCurHoleNum), by its place in the list
 // sorted nearest the tee first (GameModeSkillZoneBase_ScaleTargetPoints).
@@ -31,9 +24,7 @@ f32 gSkillZoneHole2TargetScale[15] = {
     1.1f, 1.1f, 1.0f, 1.0f, 1.0f, 1.1f, 1.2f, 1.3f, 1.0f, 1.3f, 1.4f, 1.4f, 1.3f, 1.0f, 1.0f,
 };
 
-void  Gaud_MultiplierBonus(void);
-
-u8   GameModeSkillZoneBase_FirstShot(int nPlayer);
+static u8   GameModeSkillZoneBase_FirstShot(int nPlayer);
 
 // Sorts the target list (gSkillZoneCups, gSkillZoneNumCups points) by distance from player 0's tee (the
 // tee of gSession.nTeeSet[0]), nearest first, by swapping pairs. Each target mode's hole start
@@ -285,7 +276,7 @@ void GameModeSkillZoneBase_SetupBonusBall(int nPlayer) {
 
 // Whether SetupBonusBall skips the multiplier roll for this shot: in mode 16 when 20 shots have
 // been taken (Player.nBalls), in mode 17 at 5, in the other modes before the first shot.
-u8 GameModeSkillZoneBase_FirstShot(int nPlayer) {
+static u8 GameModeSkillZoneBase_FirstShot(int nPlayer) {
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
         if (gPlayers[nPlayer].nBalls == 20) {
             return 1;
@@ -373,12 +364,12 @@ void GameModeSkillZoneBase_StartComment(s32 nMsg) {
     GameModeSkillZoneBase_PlayComment((nMsg & 0xFFFF), 1);
 }
 
-// Empty in this build. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
+// Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
 // before GameModeSkillZoneBase_PostShotAwards2.
 void GameModeSkillZoneBase_PostShotAwards1(int nPlayer) {
 }
 
-// Empty in this build. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
+// Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
 // after GameModeSkillZoneBase_PostShotAwards1.
 void GameModeSkillZoneBase_PostShotAwards2(int nPlayer) {
 }

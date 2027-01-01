@@ -1,6 +1,6 @@
 // AudLock.c: the sound engine's two locks, a mutex that the file reads share with the streamed tracks
 // and the movie sound, and a one-count semaphore over the stream read queue (hlaudtrackstm.c). Every
-// lock call passes a label for its caller ("Mov_Tick", "File_Open"), which this build ignores.
+// lock call passes a label for its caller ("Mov_Tick", "File_Open"), which the locks ignore.
 
 #include "game_types.h"
 #include "platform.h"

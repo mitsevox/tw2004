@@ -1,16 +1,14 @@
-// FE_Manager.c (EA's name, from its Circular_MemAllocFunc file names): the front end's manager. TW07
-// spreads the same functions over FE_Manager.c, FE_Movies.c, FE_UserMgr.c and FE_CrAPUtils.c; here
-// they come in this order:
+// FE_Manager.c: the front end's manager. In order:
 //  - start-up (FE_vOpenONCE) and the golfers' bios from the stream (FE_CharBios_*);
-//  - FE_Movies.c's part: movie paths, the movie queue the menus fill and FE_movieFade plays after a
-//    fade to black, the intro movie, a trophy ball's replay;
+//  - movies: their paths, the movie queue the menus fill and FE_movieFade plays after a fade to black,
+//    the intro movie, a trophy ball's replay;
 //  - the module's start and shut-down (FE_vInitModule / FE_vCloseModule, FE_InitManager /
 //    FE_CloseManager, which copies the created golfers into the golfer table);
-//  - the profile backups the menus keep (FE_BackupProfile...), then FE_UserMgr.c's getters
-//    (FE_spGetGolfer, FE_GetCurrentProfile, FE_GetCurrUserID) and FE_bIsLicensedGolfer;
-//  - FE_CrAPUtils.c's part: Create-A-Player's daily sale, the item lock check
-//    (FE_CrAP_IsItemLocked; FE_DateToInt / FE_IntToDate sit among them), the equipment tiers, the
-//    random created golfer and its default choices;
+//  - the profile backups the menus keep (FE_BackupProfile...), then the getters (FE_spGetGolfer,
+//    FE_GetCurrentProfile, FE_GetCurrUserID) and FE_bIsLicensedGolfer;
+//  - Create-A-Player's daily sale, the item lock check (FE_CrAP_IsItemLocked; FE_DateToInt /
+//    FE_IntToDate sit among them), the equipment tiers, the random created golfer and its default
+//    choices;
 //  - FE_vExitUI, which sets the players up when the menus start a game, and the profile backups'
 //    moves out to ARAM and back while a game runs.
 
@@ -22,59 +20,28 @@
 #include "frontend/fe.h"
 #include "core/goaram.h"
 #include "llvideo.h"
+#include "core/gameaudio.h"
+#include "game/modes/ladder.h"
 
-// Outside this file.
-void fn_80037FB4(u8 a, f32* pColor);    // a full-screen colour (GoPostFx.c)
-void FE_StreamInterruptState(void);
-void FE_StreamSetNextState(int a);
-void FE_StreamWaitForState(int a);
-void FE_vInitFECharModule(void);
-void FE_vExecuteClearGolferCache(void);
-void UI_FreeTxf2BankPixels(void);
-void UI_RestoreAfterMovie(void);
-void Gaud_StartFEMusic(int a);
-void Gaud_ExitFE(void);
-void GameMode4_ExitFE(void);
-void FE_CrAP_SetTriggerAnims(u8 b);
-void FE_CrAP_UnequipSlot(s16 nSlot);            // FE_CrAPDB.c
-u8   PasswordManager_IsPasswordEntered(int a);
-u8   PasswordManager_IsSponsorshipPasswordEntered(int n);
-s32  fn_801258E8(void);                 // EASportsBio.c
-void UI_InitLoadingBarTilePos(void);
+// This file's functions.
+static void FE_CharBios_FreeStreamMemory(void);
+static void FE_Manager_FreeStreamMemory(void);
+static void FE_CharBios_LoadBIOfromStream(TStreamData* pObject);
+static void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath);
+static void FE_MakeBioMoviePath(char* pName, char* pPath);
+static void FE_PreMovieSetup(void);
+static void FE_PostMovieSetup(void);
+static void FE_InitManager(void);
+static void FE_CloseManager(void);
+static void FE_CrAP_UpdateSaleInfo(int a, int b);
+static u8   FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset);
+static u8   FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset);
+static u8   FE_CrAP_IsCrazyHat(CrAPAsset* pAsset);
+static u8   FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset);
+static void FE_MoveBackupsToARAM(void);
+static void FE_RestoreBackupsFromARAM(void);
+static u8   FE_IsHiddenAttribute(int nAttr);
 
-// This file, in address order.
-void FE_vOpenONCE(void);
-void FE_CharBios_FreeStreamMemory(void);
-void FE_Manager_FreeStreamMemory(void);
-void FE_CharBios_RegisterStreamClients(void);
-void FE_Manager_RegisterStreamClients(void);
-void FE_CharBios_UnRegisterStreamClients(void);
-void FE_CharBios_LoadBIOfromStream(TStreamData* pObject);
-void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath);
-void FE_MakeBioMoviePath(char* pName, char* pPath);
-void FE_movieFade(void);
-void FE_PreMovieSetup(void);
-void FE_PostMovieSetup(void);
-void FE_PlayPGATourMovie(void);
-void FE_PlayRTEMovie(void);
-void FE_PlayLadderMovie(void);
-void FE_PlayIntroMovies(void);
-void FE_PlayTrophyBallHighlight(Replay* pReplay);
-void FE_vInitModule(void);
-void FE_vCloseModule(void);
-void FE_InitManager(void);
-void FE_CloseManager(void);
-void FE_CrAP_UpdateSaleInfo(int a, int b);
-u8   FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset);
-u8   FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset);
-u8   FE_CrAP_IsCrazyHat(CrAPAsset* pAsset);
-u8   FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset);
-void FE_CrAP_EquipDefaults(void);
-void FE_MoveBackupsToARAM(void);
-void FE_RestoreBackupsFromARAM(void);
-u8   FE_IsHiddenAttribute(int nAttr);
-
-// This file's globals (fe.h), each section in reverse address order as the compiler lays it out.
 FEState gFEState;               // the front end's state: player slots, backup rows, the movie queue
 FEProfile* gpFEProfile;         // the profile the menus work on (FE_InitManager .. FE_CloseManager)
 u32 gFEBackupAramAddr;          // the profile backups' ARAM address while they are there (0: not)
@@ -122,15 +89,15 @@ void FE_vOpenONCE(void) {
 
 // Frees the golfers' bios (gpFEBios, the copy FE_CharBios_LoadBIOfromStream made), if there are
 // any.
-void FE_CharBios_FreeStreamMemory(void) {
+static void FE_CharBios_FreeStreamMemory(void) {
     if (gpFEBios != NULL) {
         Circular_MemFreeFunc(gpFEBios);
         gpFEBios = NULL;
     }
 }
 
-// Empty in this build. Called only by FE_CloseManager, right after FE_CharBios_FreeStreamMemory.
-void FE_Manager_FreeStreamMemory(void) {
+// Empty. Called only by FE_CloseManager, right after FE_CharBios_FreeStreamMemory.
+static void FE_Manager_FreeStreamMemory(void) {
 }
 
 // Has the stream loader hand 'BIO ' objects (the golfers' bios) to FE_CharBios_LoadBIOfromStream.
@@ -140,7 +107,7 @@ void FE_CharBios_RegisterStreamClients(void) {
     Stream_RegisterLoadChunkCallback(TAG('B', 'I', 'O', ' '), FE_CharBios_LoadBIOfromStream);
 }
 
-// Empty in this build. Called by the front end's stream-client registration (StreamManager.c
+// Empty. Called by the front end's stream-client registration (StreamManager.c
 // StreamManagerFrontend_RegisterStreamClients), right after FE_CharBios_RegisterStreamClients.
 void FE_Manager_RegisterStreamClients(void) {
 }
@@ -153,7 +120,7 @@ void FE_CharBios_UnRegisterStreamClients(void) {
 
 // The 'BIO ' stream object's handler: copies its data (the golfers' bios, FEBio records) into a new
 // block, gpFEBios, and frees the object.
-void FE_CharBios_LoadBIOfromStream(TStreamData* pObject) {
+static void FE_CharBios_LoadBIOfromStream(TStreamData* pObject) {
     gpFEBios = Circular_MemAllocFunc(pObject->uSize, MEMTYPE_LOW, 32, "FE_Manager.c", 285);
     Mem_cpy(gpFEBios, pObject->pData, pObject->uSize);
     Circular_MemFreeFunc(pObject);
@@ -178,7 +145,7 @@ void FE_MakeMoviePath(char* pName, char* pPath) {
 }
 
 // A movie's path in a subfolder of the movies folder: "data/movies/<dir>/<name>.NGC".
-void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath) {
+static void FE_MakeMoviePathWithSubDir(char* pName, char* pDir, char* pPath) {
     sprintf(pPath, "data/movies/%s/%s.%s", pDir, pName, "NGC");
 }
 
@@ -188,7 +155,7 @@ void FE_MakeCameoMoviePath(char* pName, char* pPath) {
 }
 
 // A golfer's bio movie's path: "data/movies/bios/<name>.NGC" (FE_movieFade, for "bio<nn>").
-void FE_MakeBioMoviePath(char* pName, char* pPath) {
+static void FE_MakeBioMoviePath(char* pName, char* pPath) {
     FE_MakeMoviePathWithSubDir(pName, "bios", pPath);
 }
 
@@ -255,7 +222,7 @@ void FE_movieFade(void) {
 // Makes room before a movie plays (FE_movieFade): the menu golfers' streaming is stopped
 // (FE_StreamSetNextState(1), interrupted, waited for), the golfer cache cleared, and the pixel data
 // of the menus' texture banks freed (UI_FreeTxf2BankPixels).
-void FE_PreMovieSetup(void) {
+static void FE_PreMovieSetup(void) {
     FE_StreamSetNextState(1);
     FE_StreamInterruptState();
     FE_StreamWaitForState(1);
@@ -266,22 +233,22 @@ void FE_PreMovieSetup(void) {
 
 // After a movie (FE_movieFade): UI_RestoreAfterMovie (empty) and the menu golfers' textures set up again
 // (FE_InitGolferTextures).
-void FE_PostMovieSetup(void) {
+static void FE_PostMovieSetup(void) {
     UI_RestoreAfterMovie();
     FE_InitGolferTextures();
 }
 
-// Empty (in TW07 too). Called when the menus' fade to black ends and game mode 23, the PGA TOUR
+// Empty. Called when the menus' fade to black ends and game mode 23, the PGA TOUR
 // season, starts (uiProcessInterface.c UI_ExitFade).
 void FE_PlayPGATourMovie(void) {
 }
 
-// Empty in this build (TW07's plays a movie). Called when the menus' fade to black ends and game
+// Empty. Called when the menus' fade to black ends and game
 // mode 24, the real-time events, starts (uiProcessInterface.c UI_ExitFade).
 void FE_PlayRTEMovie(void) {
 }
 
-// Empty in this build. Called when the menus' fade to black ends and game mode 4, the ladder,
+// Empty. Called when the menus' fade to black ends and game mode 4, the ladder,
 // starts (uiProcessInterface.c UI_ExitFade).
 void FE_PlayLadderMovie(void) {
 }
@@ -328,7 +295,7 @@ void FE_vCloseModule(void) {
 // Allocates the profile the menus work on (gpFEProfile), cleared: slot 0, the slot's own profile
 // (not the working copy), n1 -1; clears every gUITxf2BankState entry and gUILoadingScreen
 // (bRunning, its picture); keeps the hashes of the logo textures "__LogoSquare" and "__LogoRect".
-void FE_InitManager(void) {
+static void FE_InitManager(void) {
     int i;
     gpFEProfile = Circular_MemAllocFunc(sizeof(FEProfile), MEMTYPE_LOW, 16, "FE_Manager.c", 1035);
     Mem_set(gpFEProfile, 0, sizeof(FEProfile));
@@ -353,9 +320,8 @@ void FE_InitManager(void) {
 // Closes the manager (FE_vCloseModule). First every player on a created golfer gets its save slot's
 // created golfer (gpSaveData[i].createdGolfer) copied over its golfer-table entry, keeping the
 // table's hidden attributes (FE_IsHiddenAttribute: aggression, IQ, speed) in both attribute
-// blocks; TW07 has this part as FE_TransferUserStatsToGolferStats. Then the bios
-// (FE_CharBios_FreeStreamMemory) and the menus' profile (gpFEProfile) are freed.
-void FE_CloseManager(void) {
+// blocks. Then the bios (FE_CharBios_FreeStreamMemory) and the menus' profile (gpFEProfile) are freed.
+static void FE_CloseManager(void) {
     int i;
     int j;
     int nGolfer;
@@ -364,7 +330,7 @@ void FE_CloseManager(void) {
     for (i = 0; i < gSession.nNumPlayers; i++) {
         nGolfer = gSession.nGolfer[i];
         if (nGolfer >= FIRST_CREATED_GOLFER) {
-            gSession.nGolfer[i] = nGolfer;      // the original stores it back unchanged
+            gSession.nGolfer[i] = nGolfer;      // stored back unchanged
             for (j = 0; j < NUM_ATTRS; j++) {
                 aAttr[j] = gGolferTable[nGolfer].attr[j];
                 aAttrAlt[j] = gGolferTable[nGolfer].attrAlt[j];
@@ -512,7 +478,7 @@ int FE_GetSaleIDFromSaleCategory(int n) {
 // current profile (FE_CrAP_IsItemLocked) and have a level above 0. They go in gpFEProfile's
 // aSalePart, aSaleEntry and aSaleChoice (-1: none). The draws come from RANDOM_GAME, seeded with the
 // date; after them it is seeded from the clock (a new gSession.nSeed).
-void FE_CrAP_UpdateSaleInfo(int a, int b) {
+static void FE_CrAP_UpdateSaleInfo(int a, int b) {
     int aFound[3000];
     int aKinds[88];         // fake match: 4 are used; 88 gives the original's stack frame
     s32 nMonth;
@@ -615,9 +581,10 @@ void FE_CrAP_UpdateSaleInfo(int a, int b) {
 //   11 n sponsors signed                  12 an EA Sports Bio of level n or more
 //   14 ladder award n; 15 n of the 25     16 game progress n (GM_GetGameProgress)
 //   17 real-time event award n; 18 n of the 75
-//   19 the best medal (0) in challenge group n; 20 n challenge groups counted (EA bug there)
+//   19 the best medal (0) in challenge group n
+//   20 n challenge groups whose aMedal is not 0 (a TOUR card counts as one more)
 //   21 award n; 22 n of the first 23      23 award 23 + n (a bonus trophy ball)
-//   24 n bonus trophy balls, but the count never runs (EA bug there)
+//   24 n bonus trophy balls, but the count never runs
 //   25 aTourAward[12 + n]; 26 n of aTourAward[12..15] 27 TOUR card level n
 // Kinds 3 and 13 are always locked; -1, 4, 28 and the rest never.
 u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
@@ -739,10 +706,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         if (pProfile->nTourCardLevel >= 1) {
             nCount = 1;
         }
-        // EA bug: counts the groups whose aMedal is not 0, the best medal. aMedal is 3 for no medal
-        // (SaveProfile_InitNew sets all 29 to 3), so a new profile already counts 29 and unlocks
-        // every item of this kind with n up to 29, and each best medal won lowers the count. The
-        // menus' count of groups with a medal (FE_MessageTable.c message 175) tests aMedal != 3.
+        // aMedal: 0 the best medal, 3 none (SaveProfile_InitNew sets all 29 to 3)
         for (i = 0; i < 29; i++) {
             if (pProfile->aMedal[i]) {
                 nCount++;
@@ -772,8 +736,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 24:
         bLocked = 1;
-        // EA bug: i starts at 23 and runs while i < 16, so nothing is counted and only n <= 0
-        // unlocks; kind 23 reads bonus trophy ball n as aAward[23 + n] (awards 23..38).
+        // never runs: i starts past its end
         for (i = 23; i < 16; i++) {
             if (pProfile->aAward[i].bWon) {
                 nCount++;
@@ -888,7 +851,7 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
 }
 
 // Only part 10 (the face) has undesirable choices: scars, tattoos, acne, old age and make-up.
-u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
     switch (nPart) {
     case 10:
         if (stricmp(pAsset->szName, "Cheek Scar & Tat") == 0) {
@@ -930,7 +893,7 @@ u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
         if (stricmp(pAsset->szName, "Old Makeup") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Old") == 0) {      // EA's list tests "Old" twice
+        if (stricmp(pAsset->szName, "Old") == 0) {      // "Old" is tested twice
             return 1;
         }
         break;
@@ -967,7 +930,7 @@ void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 nPart, int nChance) {
 
 // The asset is named one of eight bright colours (White, Bright Red, Orange, Pink, Yellow, Green,
 // Purple, Blue).
-u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -999,7 +962,7 @@ u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
 }
 
 // Anything worn on the head but a plain hat (one worn backwards counts) or a visor.
-u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -1014,7 +977,7 @@ u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
 }
 
 // The same test as FE_CrAP_IsCrazyHairColor.
-u8 FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -1113,7 +1076,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
             if (nCount > 1) {
                 nPick = Misc_RandFunc(RANDOM_GAME) % (nCount - 1);
             } else {
-                nPick = Misc_RandFunc(RANDOM_GAME) % (nCount - 1);   // EA bug: divides by zero for one choice
+                nPick = Misc_RandFunc(RANDOM_GAME) % (nCount - 1);
                 nPick++;
             }
             FE_CrAP_TurnOnPart(6, 0, nPick);
@@ -1388,7 +1351,7 @@ void FE_vExitUI(void) {
 
 // Moves the profile backups (gFEState.p658) out to ARAM (allocated once, kept in gFEBackupAramAddr)
 // and frees their main memory; nothing when they are not in main memory (FE_vCloseModule).
-void FE_MoveBackupsToARAM(void) {
+static void FE_MoveBackupsToARAM(void) {
     if (gFEState.p658 != NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
         if (gFEBackupAramAddr == 0) {
@@ -1403,7 +1366,7 @@ void FE_MoveBackupsToARAM(void) {
 // Gives the profile backups (gFEState.p658) main memory again, cleared, and copies them back from
 // ARAM if they were there, freeing the ARAM (FE_vInitModule). Nothing when they are already in main
 // memory.
-void FE_RestoreBackupsFromARAM(void) {
+static void FE_RestoreBackupsFromARAM(void) {
     if (gFEState.p658 == NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
         gFEState.p658 = Circular_MemAllocFunc(gFEBackupSize, MEMTYPE_LOW, 32, "FE_Manager.c", 2778);
@@ -1418,7 +1381,7 @@ void FE_RestoreBackupsFromARAM(void) {
 
 // Whether attribute nAttr is one of the hidden ones (ATTR_AGGRESSION, ATTR_IQ, ATTR_SPEED), which
 // FE_CloseManager keeps from the golfer table when it copies a created golfer in.
-u8 FE_IsHiddenAttribute(int nAttr) {
+static u8 FE_IsHiddenAttribute(int nAttr) {
     int bHidden = 0;
     if (nAttr == ATTR_AGGRESSION || nAttr == ATTR_IQ || nAttr == ATTR_SPEED) {
         bHidden = 1;

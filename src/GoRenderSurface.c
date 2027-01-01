@@ -1,4 +1,4 @@
-// GoRenderSurface.c (EA's name, from its asserts): the render surfaces, five slots of off-screen
+// GoRenderSurface.c: the render surfaces, five slots of off-screen
 // buffers (RenderSurface, lbl_801D3950). Surface 0 is made at start-up for the 512 x 448 screen;
 // the others get a buffer of their own. The renderer selects one, with which of the colour and
 // alpha channels are written, through fn_8002F38C.
@@ -10,8 +10,7 @@ RenderSurface lbl_801D3950[5];
 
 s32 lbl_80281D50;
 
-void fn_8002F32C(s32 nSurface);
-s32  fn_8002F480(s32 nSurface);
+static s32  fn_8002F480(s32 nSurface);
 
 // Clears every slot and makes surface 0, the screen.
 void RenderSurface_InitOnce(void) {
@@ -40,7 +39,6 @@ int fn_8002F260(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurfac
     if (n0 != 1) {
         lbl_801D3950[nSurface].pBuffer =
             Circular_MemAllocFunc(lbl_801D3950[nSurface].nSize, MEMTYPE_LOW, 32, "GoRenderSurface.c", 198);
-        // port: EA tested the pointer as a signed integer (cmpwi); a port tests it against NULL
         if ((s32)lbl_801D3950[nSurface].pBuffer == 0) {
             return 0;
         }
@@ -86,7 +84,7 @@ s32 fn_8002F454(s32 nSurface) {
 }
 
 // The size of slot nSurface's buffer in bytes, from its size and pixel kind.
-s32 fn_8002F480(s32 nSurface) {
+static s32 fn_8002F480(s32 nSurface) {
     s32 nBytes = 0;
 
     if (lbl_801D3950[nSurface].n1C == 1) {

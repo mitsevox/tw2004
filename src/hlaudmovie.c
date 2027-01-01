@@ -1,9 +1,5 @@
-// hlaudmovie.c (EA's name: TW06 lists golf/audio/engine/hl/hlaudmovie.c; TW07 has neither the
-// file nor the Mov_ functions, whose names are EA's, from the strings they hand to the audio
-// lock): the movie player's sound, which plays each chunk of a movie's stereo sound on two
-// voices. Its extent: the Mov_ functions between TW07's HLAudMic.c functions (hlaudmic.c) and
-// HLAudSession.c's (hlaudsession.c); its data is gMovieSound (.bss 0x801F1850) and the four lock
-// names (.data 0x8018EB30-0x8018EB5D).
+// hlaudmovie.c: the movie player's sound, which plays each chunk of a movie's stereo sound on two
+// voices.
 
 #include "core/audtrack.h"
 #include "core/startup.h"
@@ -13,7 +9,7 @@ MovieSound gMovieSound;                 // the movie's two voices and their ring
 // DMA-done callback of Mov_SendSoundBlock while the movie plays: nChannel is the channel of the
 // finished transfer (0 left, 1 right). The left one's arrival counts the block as sent and moves
 // nSendBlock on round the ring.
-void Mov_BlockSentCB(u32 nChannel) {
+static void Mov_BlockSentCB(u32 nChannel) {
     if (gMovieSound.nState == 2 && nChannel == 0) {
         gMovieSound.uSent += MOVIE_BLOCK_SIZE;
         if (++gMovieSound.nSendBlock >= MOVIE_BLOCKS) {

@@ -1,10 +1,6 @@
-// uiEATrax.c (EA's name; Trax.c before 2026-09-29): the EA Trax music display: the 'TRAX' and 'TRXT' stream
-// objects (the song list and the EA Trax logo) and, for 240 frames after a song starts, its names
-// in a box that slides in from the left and fades out.
-// Why uiEATrax.c: TW2003's data names "uiEATrax.c" right after "crcmp_mad_codec.c", and this file
-// links right after rcmp_mad_codec.c and the Create-A-Player ball's Code800B9944.c; TW07's
-// uiEATrax.c starts UI_vEATraxRegisterStreamClients, UI_vEATraxUnRegisterStreamClients,
-// UI_vEATraxLoadfromStream, in this file's order.
+// uiEATrax.c: the EA Trax music display: the 'TRAX' and 'TRXT' stream objects (the song list and the
+// EA Trax logo) and, for 240 frames after a song starts, its names in a box that slides in from the
+// left and fades out.
 
 #include "engine.h"
 #include "golfer.h"
@@ -13,24 +9,20 @@
 #include "frontend/fe.h"
 #include "trax.h"
 
-// Defined in reverse address order: CodeWarrior lays out .bss last-defined first.
 TraxTrack gEATraxSongs[TRAX_NUM_TRACKS];        // the song list ('TRAX')
 TraxState gEATraxDisplay;                       // the song display now
 
-u8 UI_EATraxIsLogoLoaded(void);
-void UI_vEATraxLoadfromStream(TStreamData* pObject);
-void UI_vEATraxLoadLogoFromStream(TStreamData* pObject);
-f32 UI_EATraxGetBoxHeight(void);
-f32 UI_EATraxGetBoxWidth(void);
-f32 UI_EATraxGetBoxTop(void);
-f32 UI_EATraxGetBoxLeft(void);
-f32 UI_EATraxFadeAlpha(f32 fAlpha);
-void UI_EATraxDrawSongNames(void);
-f32 UI_EATraxGetTextOffsetY(void);
-f32 UI_EATraxGetTextOffsetX(void);
-void FO_vSetCurrentAddMode(s32 v);
-void fn_80012B9C(f32 fX, f32 fY);
-void UFont_SetFont(s32 nFont);
+static u8 UI_EATraxIsLogoLoaded(void);
+static void UI_vEATraxLoadfromStream(TStreamData* pObject);
+static void UI_vEATraxLoadLogoFromStream(TStreamData* pObject);
+static f32 UI_EATraxGetBoxHeight(void);
+static f32 UI_EATraxGetBoxWidth(void);
+static f32 UI_EATraxGetBoxTop(void);
+static f32 UI_EATraxGetBoxLeft(void);
+static f32 UI_EATraxFadeAlpha(f32 fAlpha);
+static void UI_EATraxDrawSongNames(void);
+static f32 UI_EATraxGetTextOffsetY(void);
+static f32 UI_EATraxGetTextOffsetX(void);
 
 // Reset the EA Trax song display: hidden, song 0, no logo (-1), font 2 in game type 10, else 1.
 // uiProcessInterface.c calls it when it resets the UI.
@@ -56,7 +48,7 @@ void UI_EATraxFreeLogo(void) {
 }
 
 // Whether the EA Trax logo is loaded (its texture slot, gEATraxDisplay.nLogo, is not -1).
-u8 UI_EATraxIsLogoLoaded(void) {
+static u8 UI_EATraxIsLogoLoaded(void) {
     return ((u32)((-1 - gEATraxDisplay.nLogo) | (gEATraxDisplay.nLogo + 1)) >> 31);
 }
 
@@ -73,14 +65,14 @@ void UI_vEATraxUnRegisterStreamClients(void) {
 
 // The 'TRAX' stream object's loader: copy its song list into gEATraxSongs (19 songs), then free the
 // object.
-void UI_vEATraxLoadfromStream(TStreamData* pObject) {
+static void UI_vEATraxLoadfromStream(TStreamData* pObject) {
     Mem_cpy(gEATraxSongs, pObject->pData, sizeof(gEATraxSongs));
     Circular_MemFreeFunc(pObject);
 }
 
 // The 'TRXT' stream object's loader: load its texture bank (the EA Trax logo) into a texture slot
 // (gEATraxDisplay.nLogo), then free the object.
-void UI_vEATraxLoadLogoFromStream(TStreamData* pObject) {
+static void UI_vEATraxLoadLogoFromStream(TStreamData* pObject) {
     gEATraxDisplay.nLogo = fn_800107C0(pObject, NULL, 0);
     Circular_MemFreeFunc(pObject);
 }
@@ -141,7 +133,7 @@ void UI_EATraxDraw(void) {
 }
 
 // The box's height: 0.13, with or without the logo.
-f32 UI_EATraxGetBoxHeight(void) {
+static f32 UI_EATraxGetBoxHeight(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.13f;
     }
@@ -149,7 +141,7 @@ f32 UI_EATraxGetBoxHeight(void) {
 }
 
 // The box's width: 0.4 with the logo, else 0.3.
-f32 UI_EATraxGetBoxWidth(void) {
+static f32 UI_EATraxGetBoxWidth(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.4f;
     }
@@ -157,7 +149,7 @@ f32 UI_EATraxGetBoxWidth(void) {
 }
 
 // The box's top: 0.79 with the logo, else 0.83.
-f32 UI_EATraxGetBoxTop(void) {
+static f32 UI_EATraxGetBoxTop(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.79f;
     }
@@ -165,7 +157,7 @@ f32 UI_EATraxGetBoxTop(void) {
 }
 
 // The box's left edge: it slides in from minus its width to 0.02 over the first 30 frames.
-f32 UI_EATraxGetBoxLeft(void) {
+static f32 UI_EATraxGetBoxLeft(void) {
     if (UI_EATraxIsLogoLoaded()) {
         if (gEATraxDisplay.nFrames <= 30) {
             return (0.02f - -0.4f) * (gEATraxDisplay.nFrames / 30.0f) + -0.4f;
@@ -179,7 +171,7 @@ f32 UI_EATraxGetBoxLeft(void) {
 }
 
 // fAlpha, faded out over the display's last 15 frames.
-f32 UI_EATraxFadeAlpha(f32 fAlpha) {
+static f32 UI_EATraxFadeAlpha(f32 fAlpha) {
     int nLeft = 240 - gEATraxDisplay.nFrames;
 
     if (nLeft <= 15) {
@@ -190,10 +182,10 @@ f32 UI_EATraxFadeAlpha(f32 fAlpha) {
 
 // The song's three lines (gEATraxSongs[nTrack]: sz0, the song's name in quotes, sz100), one under
 // the other in the box, drawn at once in black at the box's alpha in font nFont.
-void UI_EATraxDrawSongNames(void) {
+static void UI_EATraxDrawSongNames(void) {
     f32 vColour[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     s8 nTrack = gEATraxDisplay.nTrack;
-    char szSong[0xA0];          // size unknown: the frame leaves room for this much
+    char szSong[0xA0];
 
     vColour[3] = UI_EATraxFadeAlpha(0.5f);
     FO_vSetCurrentAddMode(1);
@@ -212,7 +204,7 @@ void UI_EATraxDrawSongNames(void) {
 }
 
 // The text's offset down from the box's top: 0.025.
-f32 UI_EATraxGetTextOffsetY(void) {
+static f32 UI_EATraxGetTextOffsetY(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.025f;
     }
@@ -221,7 +213,7 @@ f32 UI_EATraxGetTextOffsetY(void) {
 
 // The text's offset right from the box's left: 0.1 with the logo (the text goes past it), else
 // 0.02.
-f32 UI_EATraxGetTextOffsetX(void) {
+static f32 UI_EATraxGetTextOffsetX(void) {
     if (UI_EATraxIsLogoLoaded()) {
         return 0.1f;
     }
@@ -236,9 +228,7 @@ void UI_EATraxShowSong(int bShow, s8 nTrack) {
     gEATraxDisplay.nFrames = 0;
 }
 
-// data-order note: defined after the functions, so this .sdata pointer follows the file's string
-// literal "\"%s\"" (0x80281508), as in the original. They are LLDisp_Gc.c's (its
-// Displ_DisableInterrupts and Displ_RestoreInterrupts count how deep interrupts are turned off
-// through the pointer), but lie in this file's .sbss / .sdata.
+// LLDisp_Gc.c's Displ_DisableInterrupts and Displ_RestoreInterrupts count how deep interrupts are
+// turned off through the pointer.
 s32 gInterruptsOffDepth;
 s32* gpInterruptsOffDepth = &gInterruptsOffDepth;

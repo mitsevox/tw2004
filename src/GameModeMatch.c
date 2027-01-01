@@ -1,9 +1,9 @@
-// GameModeMatch.c (TW06's GameModeMatch, TW07's GameMode_Match.cpp): game mode 1, one-against-one
-// match play. A hole goes to the player who holes out in fewer strokes; the match ends once one
-// player leads by more holes than are left, with a sudden-death playoff when it is tied after the
-// last hole. LadderedMode.c (the ladder's matches), GameModeBattle.c and GameModeDriverRTE.c reuse
-// most of these callbacks. The file ends with two Play Now helpers on PlayNowMode.c's challenge list
-// (PlayNow_GetCurrentGroup, PlayNow_GetGroupFirstChallenge).
+// GameModeMatch.c: game mode 1, one-against-one match play. A hole goes to the player who holes out
+// in fewer strokes; the match ends once one player leads by more holes than are left, with a
+// sudden-death playoff when it is tied after the last hole. LadderedMode.c (the ladder's matches),
+// GameModeBattle.c and GameModeDriverRTE.c reuse most of these callbacks. The file ends with two
+// Play Now helpers on PlayNowMode.c's challenge list (PlayNow_GetCurrentGroup,
+// PlayNow_GetGroupFirstChallenge).
 
 #include "golfer.h"
 #include "ball.h"
@@ -14,8 +14,8 @@
 
 s32 gMatchPlayoffHonors = 5;            // who has the honor in the playoff (5 = nobody yet)
 
-int  GameModeMatch_GetTeeHonors(int nPlayer);
-void GameModeMatch_EndGame(void);
+static int  GameModeMatch_GetTeeHonors(int nPlayer);
+static void GameModeMatch_EndGame(void);
 
 // Mode 1's setup (GM_SetModeType): this file's callbacks, two players (nMaxGolfers and nMinGolfers
 // 2), CPU players may concede, no mulligans, no split screen, and nobody holds the playoff honor
@@ -60,7 +60,7 @@ void GameModeMatch_SetupNextGolfer(void) {
 // the playoff: the player who had it when the playoff started (gMatchPlayoffHonors), unless that is
 // nPlayer. Otherwise, of the players other than nPlayer, the one who won the latest hole any of
 // them won (nModePoints), else the first of them.
-int GameModeMatch_GetTeeHonors(int nPlayer) {
+static int GameModeMatch_GetTeeHonors(int nPlayer) {
     int h;
     int i;
     if (gpGame->bInPlayoff && nPlayer != gMatchPlayoffHonors) {
@@ -312,7 +312,7 @@ void GameModeMatch_EndHole(void) {
 // winner with an active profile counts a game won for the EA Sports Bio and, when
 // GM_Earnings_GetStrokeWinnings gives money, has the prize message (0x6B) queued, the money paid
 // and booked (the prize added to money.n14, money.n10 set to money.n24 minus the prize).
-void GameModeMatch_EndGame(void) {
+static void GameModeMatch_EndGame(void) {
     int nPrize;
     int nWinner;
     int nLoser;
@@ -359,8 +359,7 @@ s32 PlayNow_GetCurrentGroup(void) {
 }
 
 // The index in the challenge list (gChallengeList, gNumChallenges entries) of group n's first
-// challenge; 0, not -1, when no challenge has that group (PlayNow_GetGroupName tests for -1: see
-// the EA bug there).
+// challenge; 0, not -1, when no challenge has that group.
 int PlayNow_GetGroupFirstChallenge(int n) {
     int i;
     int nFound = 0;

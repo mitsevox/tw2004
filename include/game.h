@@ -1,6 +1,6 @@
-// game.h (our name): the round and the game modes: the current hole, the golfer states, and the
-// game manager and game-mode code at 0x800D0000..0x80100000 that more than one file calls.
-// Players and golfers are in golfer.h, the ball in ball.h.
+// game.h: the round and the game modes: the current hole, the golfer states, and the game manager
+// and game-mode code that more than one file calls. Players and golfers are in golfer.h, the ball
+// in ball.h.
 
 #ifndef GAME_H
 #define GAME_H
@@ -17,14 +17,14 @@ extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitS
                                         // 22 and 26 put it back as they start
 
 // Replay (a saved shot) is in game/save.h: the save profile holds five.
-extern Replay gReplayData;              // 0x801D6030
+extern Replay gReplayData;
 
 #define NUM_COURSES 30
 extern char* gCourseNames[NUM_COURSES]; // each course's name ("Pebble Beach", ...), by course number;
                                         // the menus show it (a replay's, a bio's course)
 
-// The replay recorder's buffer (our name; 0x15260 bytes, made by REPLAY_InitModule at the start of a
-// round): what REPLAY_Save saves before a shot besides gReplayData, put back when it replays.
+// The replay recorder's buffer (0x15260 bytes, made by REPLAY_InitModule at the start of a round):
+// what REPLAY_Save saves before a shot besides gReplayData, put back when it replays.
 typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
     SaveRecords records;        // 0x10600  the session's record tables
@@ -36,7 +36,7 @@ typedef struct ReplayBuffer {
 } ReplayBuffer;
 LAYOUT_ASSERT(ReplayBuffer, 0x15260);
 
-extern ReplayBuffer* lbl_80281E48;      // 0x80281E48
+extern ReplayBuffer* lbl_80281E48;
 
 // gomainloop.c
 extern u8    lbl_80281B8E;              // the reset button was pressed (OSGetResetButtonState)
@@ -55,9 +55,10 @@ void REPLAY_SaveSpin(int nPlayer, f32 fForwardSpin, f32 fSideSpin);
 void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin);
 void REPLAY_RecordStart(void);
 void REPLAY_RecordStop(void);
+void REPLAY_Restore(int nPlayer);
 
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
-int  Game_GetCourse(void);              // 0x80008830
+int  Game_GetCourse(void);
 int  Game_CurHoleIndex(void);           // 0..17 in the round (Golfer.c)
 int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (Golfer.c)
 void Session_SetNumPlayers(int n);      // Golfer.c
@@ -142,10 +143,12 @@ void fn_80062CE0(u8 a);
 void fn_80062D0C(int nPlayer);
 void GameMsg_Send2Ints(int nMsg, int nA, int nB);    // send message nMsg with two values (GameMsg_Send2)
 void GameMsg_SendInt(int nMsg, int nValue);        // send message nMsg with one value (GameMsg_Send1)
+void fn_80062B84(int a);
+void fn_80062E00(void);
+void fn_80062E20(void);
 
-// What lbl_802811F0 points to (its code, around 0x8006F650, is not decompiled; fn_8006F608 clears
-// it). GameMode5's PlayNow_ForceWeather sets f18 and flags it in b1C; SitDevStateVector.c tests
-// the flags.
+// What lbl_802811F0 points to (fn_8006F608 clears it). GameMode5's PlayNow_ForceWeather sets f18
+// and flags it in b1C; SitDevStateVector.c tests the flags.
 typedef struct Unk802811F0 {
     u32 uFlags;                 // 0x00  bit 0x2: Weather_IsRaining
     u32 u04;                    // 0x04  bit 0x2: SitDev_WeatherEffectWasOn
@@ -157,8 +160,8 @@ typedef struct Unk802811F0 {
     f32 f18;                    // 0x18
     u8  b1C;                    // 0x1C
 } Unk802811F0;
-extern Unk802811F0 lbl_801D7100;        // 0x801D7100 (lbl_802811F0's initial value points here)
-extern Unk802811F0* lbl_802811F0;       // 0x802811F0
+extern Unk802811F0 lbl_801D7100;        // lbl_802811F0's initial value points here
+extern Unk802811F0* lbl_802811F0;
 
 // lbl_80188900: five choices per course (fn_8006F650). A roll picks choice n with chance fShare
 // (setting bit n of lbl_802811F0->uFlags); in game option mode 2 it then lasts nMin..nMax calls.
@@ -232,8 +235,8 @@ typedef struct GM_CompilationCourseData_t {
 } GM_CompilationCourseData_t;
 LAYOUT_ASSERT(GM_CompilationCourseData_t, 0x24);
 
-extern GM_CompilationCourseData_t gCompilationCourses[NUM_COMPILATION_COURSES];   // 0x801FA1F8
-extern CourseData gCourseInfo[NUM_COURSE_DATA];     // 0x801FA2F4
+extern GM_CompilationCourseData_t gCompilationCourses[NUM_COMPILATION_COURSES];
+extern CourseData gCourseInfo[NUM_COURSE_DATA];
 
 void GM_CourseInfo_DeInit(void);
 void GM_CourseInfo_RegisterStreamClients(void);
@@ -242,7 +245,6 @@ int  GM_GetHolePar(int course, int hole);           // hole (0-based) of a cours
 int  GM_GetHoleIndexPar(int holeindex);             // the round's hole 0..17
 int  GM_GetCurrentHolePar(void);
 s32  GM_GetHoleIndexHandicap(int holeindex);
-s32  GM_GetHoleTeeDistance(int course, int hole, int tee);    // yards from tee 0..3, else 0
 s32  GM_GetHoleIndexTeeDistance(int holeindex, int tee);
 s32  GM_GetCurrentHoleTeeDistance(int tee);
 int  GM_GetCurrentHolePrevailingWindDir(void);
@@ -296,6 +298,14 @@ int  GameAnalysis_CountTotalGIRs(int nPlayer, u8 bOnlyFlagged); // HoleScore.c
 int  GameAnalysis_CountStreakGIRs(int nPlayer); // HoleScore.c
 int  GameAnalysis_vGetPlayerWindDirection(int nPlayer); // HoleScore.c
 int  GameAnalysis_GetSidehillLie(int nPlayer); // HoleScore.c
+f32  GameAnalysis_GetInitialDistanceToPin(int nPlayer);
+u32  GameAnalysis_GetInitialStartingLie(int nPlayer);
+u8   GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie);
+u8   GameAnalysis_GetFairwayDrive(int nPlayer);
+int  GameAnalysis_CountHoleScoresOrBetter(int nPlayer, int nToPar);
+int  GameAnalysis_CountHolesOverPar(int nPlayer);
+int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
+int  GameAnalysis_CountTotalPutts(int nPlayer);
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
 int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
 s32  GameModeBattle_GetClubLostOnLastHole(int nPlayer);          // GameModeBattle.c
@@ -344,6 +354,8 @@ int  HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCo
 s32  GM_GetScoringType(void);                 // GameUICommands.c
 s32  GM_GetNumHolesRemainingInRound(void);                 // GameUICommands.c: the round's holes left, the
                                                            // current one included
+void IG_InitGameMessages(void);
+u8   OnlineGolf_bIsOnlineGame(void);
 
 // GameHoleContests.c: the longest-drive, closest-to-the-pin and hole-in-one contests
 u8   HoleContest_IsLongestDriveHole(void);                 // the longest drive is played on this hole
@@ -354,6 +366,11 @@ u8   HoleContest_IsReadyToDecide(void);                 // every player has teed
 void HoleContest_InitForHole(void);
 void HoleContest_PlayerTookShot(int nPlayer);
 void HoleContest_PayWinner(void);                 // pay the contest's winner
+char* HoleContest_GetPlaceName(int nPlace);
+s32   HoleContest_GetPlaceDistance(int nPlace);
+u8    HoleContest_IsWonThisRound(void);
+s32   HoleContest_WasEverWon(void);
+s32   HoleContest_GetWinnerShotKind(void);
 
 // GameEffects.c: slow motion, the GameBreaker (letterbox), the heartbeat rumble.
 
@@ -370,8 +387,7 @@ typedef struct GameEffects {
     u8   unk1[3];
     f32  fSlowMo;               // 0x04  its rate (below 1 slows down)
     u8   unk8;
-    u8   bSpeedyTime;           // 0x09  double speed for fSpeedyTime seconds (nothing in this
-                                //       build sets it; TW07: GameEffects_SpeedyTimeStart)
+    u8   bSpeedyTime;           // 0x09  double speed for fSpeedyTime seconds (nothing sets it)
     u8   unkA[2];
     f32  fSpeedyTime;           // 0x0C  seconds left of it
     u8   bDoubleTime;           // 0x10  double speed: twice the physics ticks (gocamscripts.c)
@@ -399,28 +415,26 @@ typedef struct GameEffects {
     u8   bPaused;               // 0x46
     u8   bPostGBNegLine;        // 0x47  nPostGBNegLine is kept
     u16  nPostGBNegLine;        // 0x48  the commentary line to play when a scripted GameBreaker
-                                //       ends without doing it (TW07 SetPostGBNegativeCommentary)
+                                //       ends without doing it
     u8   bPostGBLine;           // 0x4A  nPostGBLine is kept
     u8   unk4B;
     u16  nPostGBLine;           // 0x4C  the commentary line to play when a predicted GameBreaker
-                                //       ends, or a scripted one that worked (TW07
-                                //       SetPostGBCommentary)
+                                //       ends, or a scripted one that worked
     u8   bPostGBCrowdLevel;     // 0x4E  nPostGBCrowdLevel is kept (set and cleared, never read)
     u8   nPostGBCrowdLevel;     // 0x4F  the crowd reaction (Gaud_InitCrowdReactionSound) to play
-                                //       when a scripted GameBreaker ends without doing it (TW07
-                                //       SetPostGBCrowdLevel's crowdLevel)
+                                //       when a scripted GameBreaker ends without doing it
     u32  uFlags;                // 0x50  bit 0x4000: an eagle on a par 5 counts
     f32  fUITimeFactor;         // 0x54  1 at setup; set by UI command 157 (GM_vSetUITimeFactor);
                                 //       nothing reads it
 } GameEffects;
 LAYOUT_ASSERT(GameEffects, 0x58);
 
-extern GameEffects gGameEffects;        // 0x80202898
+extern GameEffects gGameEffects;
 
 int  GameEffects_IsScriptedGameBreaker(int nPlayer);          // the putt about to be played is a big one
                                                               // (GameEffects.c)
 u8   GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext);
-u8   GameEffects_SkipOtherCommentary(void);                 // TW06: GameEffects_SkipOtherCommentary
+u8   GameEffects_SkipOtherCommentary(void);
 void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason);
 void GameEffects_InFlightGameBreakerTrigger(int nPlayer);
 GameEffects* GameEffects_ResetGameEffectTimeSettings(void);
@@ -434,6 +448,14 @@ void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate);
 f32  GameEffects_FieldOfViewChange(void);                 // the GameBreaker's field-of-view change
 u8   GameEffects_IsSlowDownSwingOn(int nPlayer);         // super slow motion is on (nPlayer unused)
 void GameEffects_Pause(int a);                // pause or resume a GameBreaker
+void GameEffects_InitGameEffectSettings(void);
+f32  GameEffects_AdjustTimeRate(f32 fFrameTime);
+void GameEffects_RenderGameBreakerEffects(void);
+f32  GameEffects_DepthOfFieldChange(f32 fCurDof);
+u8   GameEffects_SimulateBall(int nPlayer);
+void GameEffects_SpinWindowDone(int nPlayer);
+void GameEffects_UpdateGameEffects(int nPlayer);
+void GameEffects_VibrateControllerForHeartbeat(int nPlayer);
 u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c: the letterbox is up
 
 // GameMode.c
@@ -507,6 +529,14 @@ u8   GM_RenderBallTarget(int nPlayer);          // placing the ball (state 22), 
 u8   GM_Currently_SkillZoneMode(void);
 u8   GM_IsSpeedGolfMode(void);                 // modes 6, 7 and 8
 void GUI_SendMessage31(void);
+int  GM_GetNextSelectedHole(void);
+int  GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles);
+u8   GM_UserHasEagledHole(int nSlot, int a, int b);
+int  GM_GetPar5EagleDate(int nSlot, int a, int b);
+int  GM_GetMinPlayersForMode(int nMode);
+void GM_SetSplitScreenForMode(void);
+void GM_SetupDefaultProfile(void);
+void GM_BuildRandom18(void);
 
 // GameUI.c
 void GUI_Init(void);
@@ -534,6 +564,11 @@ void GUI_BetweenHolesScorecard(u8 bHuman);            // opens the end-of-hole s
 void GUI_SetEndOfHolePending(void);
 void GUI_EndOfGameScorecard(u8 bHuman);            // opens the end-of-round screen, or defers it
 void GUI_SendButtonHeld(int nPlayer);
+void GUI_OpenPauseMenu(void);
+void GUI_SetEndOfGamePending(void);
+void GUI_PostShotUIStart(int i);
+void GUI_PostShotUIFinished(int i);
+void GUI_ShowSwingTip(u8 a, int b);
 void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its lbl_80202B88 mark
 
 // The display state (GameUI.c's data; GameMessages.c and GameAnalysis.c use some of it). Twelve
@@ -642,6 +677,21 @@ void GUI_UpdateLongDriveScore(int nPlayer, int nScore, int nLength, int nKind, i
 void GUI_SendLongDriveVariant(int nVariant);                // message 89 with a value
 void GUI_SendLongDriveText(char* pStr);           // message 90 with a string
 void GUI_ClearShownTips(void);
+void GUI_CaddieTipWindowIsOpen(void);
+void GUI_CaddieTipWindowClosed(void);
+void GUI_MoveTargetInfo(int nX, int nY, int nPlayer);
+void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInches,
+                          f32 fPowerPercent);
+void GUI_ShowLessonText(int nText);
+void GUI_ClearControllersPulled(void);
+void GUI_SetMessageQueHeld(u8 bHeld);
+void GUI_StartAwardUI(void);
+void GUI_MuteForScoreCard(void);
+void GUI_SetUnreadFlag(u8 b);
+void GameMsg_ClearPending(void);
+void GameMsg_SendPendingMenus(void);
+void GameMsg_SendPending(void);
+void GUI_QueueTip(int nTip);
 
 // ---- the game modes --------------------------------------------------------------------------
 
@@ -670,7 +720,32 @@ void GameModeStroke_Init(void);                 // mode 0 (GameModeStroke.c)
 void Lessons_Init(void);                 // mode 11 (GameMode11.c)
 void GameMode4_Init(void);                 // mode 4 (LadderedMode.c)
 
+// GameModeBattle.c
+int  GameModeBattle_NumRemovableClubsLeft(int nPlayer);
+u8   GameModeBattle_RemoveClub(int nPlayer, int nClub);
+void GameModeBattle_AddClub(int nPlayer, int nClub);
+s32  GameModeBattle_GetNumberStartingClubs(int nPlayer);
+int  GameModeBattle_CanAddClub(int nPlayer, int nClub);
+u8   GameModeBattle_ShowEndOfHole_ClubAddRemove_UI(void);
+s32  GameModeBattle_GetHoleWinner(void);
+
+// GameModeReplay.c
+int  GameModeSkillZoneBase_GetCupCount(void);
+void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut);
+void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
+
+// GameMode12.c
+s32  GameMode12_GetShotMultiplier(int nPlayer);
+s32  GameMode12_GetBonusMeter(int nPlayer);
+s32  GameMode12_GetHolePoints(int nPlayer);
+s32  GameMode12_GetRoundPoints(int nPlayer);
+s32  GameMode12_GetNumScoredSurfaces(int nPlayer);
+s32  GameMode12_GetScoredSurface(int nPlayer, int i);
+s32  GameMode12_GetScoredSurfaceHits(int nPlayer, int i);
+void GameMode12_ListScoredSurfaces(int nPlayer);
+
 int  GM_BestBallMode_GetTeamHoleScore(int nPlayer, int nHole);   // GameModeBestBall.c
+int  GM_BestBallMode_GetTeamRelativeScore(int nPlayer, u8 bCurrent);
 
 // GameModeMatch.c: match play, which the other two-player modes build on
 extern u8  gbTestingHoleEnd;            // the hole-finished test excuses the holed side's own players
@@ -700,6 +775,7 @@ void PlayNow_RegisterStreamClients(void);
 void PlayNow_UnregisterStreamClients(void);
 
 void GameModePractice_ReadPlaceBallSticks(int nPlayer);          // GameMode_Practice.c
+void GameModePractice_FinishHole(void);
 void GameModeDriverPGATour_FreeStreamMemory(void);                 // GameModeDriverPGATour.c
 u8   GM_Currently_PgaTourMode(void);                 // GameModeDriverPGATour.c
 void GameModeDriverRTE_StartEvent(void);                 // GameModeDriverRTE.c
@@ -783,6 +859,12 @@ s32  GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget); // by th
 u8   GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength); // past the player's tees' drive line
 s32  GameModeSkillZoneBase_GetBonusIndex(s32 nId);
 void GameModeSkillZoneBase_PlayComment(s32 nMsg, s32 a);
+void GameModeSkillZoneBase_TimerOut(void);
+void GameModeSkillZoneBase_ShotClockOut(void);
+s32  GameModeSkillZoneBase_GetShotEarned(s32 nPlayer);
+s32  GameModeSkillZoneBase_GetTimeEarned(s32 nPlayer);
+s32  GameModeSkillZoneBase_GetDriveMultiplier(s32 nPlayer);
+s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer);
 // The modes' own getters behind the dispatchers GameModeSkillZoneBase_GetShotEarned ..
 // GameModeSkillZoneBase_GetExtraBallsEarned, which pass their argument on; the getters ignore it
 // (not GameModeSkillZoneCapture_GetTotalTargetsHit: it is called directly, per player).
@@ -799,13 +881,22 @@ s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 nPlayer);           // GameMo
 void GameModeSkillZoneCapture_ShotClockOut(void);                    // GameMode_SkillZoneCapture.c
 void GameMsg_Send5Ints(int nMsg, s32 a, s32 b, s32 c, s32 d, s32 e); // GameMode_SkillZoneCapture.c
 void GameModeSkillZoneCapture_SetShotClock(s32 nClock);              // GameMode_SkillZoneCapture.c
+s32  GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer);
+s32  GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer);
+s32  GameModeSkillZoneCapture_GetRingOwnerFromIndex(int nTarget);
+s32  GameModeSkillZoneCapture_GetCapturedRingFromIndex(s32 nTarget);
+s32  GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int nTarget);
 void GameModeSkillZoneHorse_ShotClockOut(void);                      // GameMode_SkillZoneHorse.c
+s8   GameModeSkillZoneHorse_GetCurrentLeaderRing(void);
+s32  GameModeSkillZoneHorse_GetLastShotExceeded(void);
 void GameModeSkillZoneTimed_TimerOut(void);                          // GameMode_SkillZoneTimed.c
 void GameModeSkillZoneTimed_SetHudClock(s32 nTime);                  // GameMode_SkillZoneTimed.c
+void GameModeSkillZoneTimed_TenSecWarning(void);
 s32  GameModeSkins_CurrentHoleValue(void);                 // GameMode_Skins.c: the skin on this hole
 s32  SpeedGolf_GetFirstSelectedHole(void);             // GameMode_Skins.c: the first selected hole (-1: none)
 s32  SpeedGolf_GetNextSelectedHole(int h);                // the next selected hole after h (-1: none)
 s32  SpeedGolf_GetPrevSelectedHole(int h);                // the selected hole before h (-1: none)
+s32  GameModeSkins_CurrentHoleNumberSkins(void);
 
 // GameMode7.c
 void SpeedGolf_LoadHole(void);
@@ -842,13 +933,22 @@ void SpeedGolf_SetHoleTime(int nPlayer, int nFrames);
 void SpeedGolf_Update(void);
 u8   SpeedGolf_RenderBallTarget(int nPlayer);
 u8   SpeedGolf_CheckControllerPulled(void);
+s32  SpeedGolf_GetTotalTimeScore(int nPlayer);
+u8   SpeedGolf_IsStartXYHeld(int nPlayer);
+s32  SpeedGolf_IsRunning(int nPlayer);
+s32  SpeedGolf_GetHoleScore(int nPlayer, int nHole, s32* pWon);
+s32  SpeedGolfPoints_GetNamesAndPoints(char* szName1, s32* pPoints1, char* szName2, s32* pPoints2);
+void SpeedGolf_TimerOut(void);
+void SpeedGolf_GetPrizeScores(s32* pLimit1000, s32* pLimit2500, s32* pLimit5000);
+s32  SpeedGolf_GetWinner(s32* pMoney);
+s32  SpeedGolf_GetRoundScore(char* szPlayer, s32* pSeconds, s32* pStrokes, s32* pScore);
 
 // GameModeStroke.c: stroke play (mode 0)
 void GameModeStroke_SetupNextGolfer(void);
-s32  GameModeStroke_GetHonors(int nPlayer);          // TW06 GetHonors: who plays next (5: nobody)
-u8   GameModeStroke_HoleFinished(int nPlayer, u8 bCheck);   // TW06 HoleFinished
-u8   GameModeStroke_GameFinished(u8 bCheck);                // TW06 GameFinished
-u8   GameModeStroke_GoToPlayoff(u8 bCheck);            // TW06 GoToPlayoff: stroke play has none
+s32  GameModeStroke_GetHonors(int nPlayer);          // who plays next (5: nobody)
+u8   GameModeStroke_HoleFinished(int nPlayer, u8 bCheck);
+u8   GameModeStroke_GameFinished(u8 bCheck);
+u8   GameModeStroke_GoToPlayoff(u8 bCheck);            // stroke play has none
 
 // GetHonors' tee-order sort (GameModeStroke.c, GameModeStableford.c): appends nPlayer to aList
 // (*pnCount entries) if their score on hole nHole is nScore.
@@ -870,6 +970,12 @@ u8   Lessons_OnEvent(int nPlayer, int nEvent);  // an event (event.c's numbers) 
 u8   Lessons_IsLucky(int nPlayer);          // a CPU in game mode 11 is always lucky
 u8   Lessons_IsLessonAnim(char* szName);         // one of the lessons' animations
 void Lessons_PauseMenuClosed(void);
+void  Lessons_StopWaiting(void);
+char* Lessons_GetAnimName(void);
+void  Lessons_RestartLesson(void);
+void  Lessons_ChooseQuit(void);
+void  Lessons_ChooseContinue(void);
+void  Lessons_StartFromMenu(void);
 
 u8   GameMode4_IsEventRunning(void);
 
@@ -889,6 +995,20 @@ u8   fn_801100AC(char* szName);         // the file is on the disc in the drive
 void fn_80110178(u8 b);
 int  fn_80110180(void);                 // the current hole's course is on the disc in the drive
 void fn_8006DBD4(void);                 // gomainloop.c: the frame of the current game type
+f32  fn_8006C630(void);
+void fn_8006C63C(void);
+void fn_8006C6F0(void);
+void fn_8006C720(void);
+void fn_8006C770(void);
+void GO_vInitFE(void);
+void fn_8006CB2C(void);
+void GO_vInitIG(void);
+void fn_8006CDC4(void);
+void fn_8006CEFC(void);
+void fn_8006CFC8(void);
+void fn_8006D8E8(void);
+void fn_8006DEA8(void);
+void fn_8006DF28(void);
 s32  fn_8011027C(void);                 // the disc in the drive is not disc 1 (its disk number is not 0)
 void fn_801102AC(void);                 // ask for the other disc and wait for it
 int  fn_80110450(void);                 // the disc change has finished (lbl_802824D0)
@@ -896,22 +1016,67 @@ void fn_80110458(u8 b);
 int  fn_80110460(void);                 // lbl_802824D1 (its one caller, Code800B1D3C.c, tests a whole word)
 int  fn_80110468(void);                 // the disc in the drive (its disk number; 0: disc 1)
 DVDCommandBlock* fn_801104A0(void);     // the disc change's command block
+void fn_80110390(void);
 extern DVDDiskID lbl_80213B60;          // the disc asked for by fn_80110390
 extern DVDCommandBlock lbl_80213B80;    // fn_80110390's disc change
 extern u8 lbl_802824D8;                 // fn_801102AC left a disc change for fn_80110390 to ask for
 
 // target.c
 void fn_8006A89C(void);
+void TARGET_Init(void);
+void fn_80067CD4(int nPlayer);
+void TARGET_ResetMomentums(int nPlayer);
+void fn_800690C0(int nPlayer);
+void fn_80069104(int nPlayer);
+void fn_80069148(int nPlayer);
+void fn_800691B0(int nPlayer);
+void PlaceBall_ResetMomentums(int nPlayer);
+void fn_80069A84(int nPlayer);
+void fn_80069AFC(int nPlayer);
+void fn_80069B74(int nPlayer);
+void fn_80069BEC(int nPlayer);
+void fn_8006A8B0(void);
 // Code8002BBB0.c
 void fn_8002BC6C(void);
 // Code8006F608.c
 void fn_8006F650(void);
 void fn_8006FBF8(void);
+void fn_8006F608(void);
+void fn_8006F64C(void);
+void fn_8006FCD4(void);
+void fn_8006FCD8(void);
 // Swing.c
 void SW_vDeInitForHole(void);
 // uiProcessPolygon.c
 void UI_InitForHole(void);
 // GameMode.c
 void GM_InitForHole(void);
+void GM_vInitModuleONCE(void);
+void GM_vCloseModuleONCE(void);
+void GM_InitModule_PreDataStream(void);
+void GM_InitModule_PostDataStream(void);
+void GM_DeInitModule(void);
+void GM_Update(void);
+void GM_RestartHole(void);
+f32  GM_GetGolferDistanceToPin(int nPlayer);
+void GM_GolferConcede_Hole(int nPlayer);
+void GM_CheckControllerPulled(void);
+void GM_SetupCustomHoleSelection(void);
+int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
+f32  GM_GetBonusProgress(SaveProfile* pProfile);
+
+// BootCourse.c
+void DEMO_Start(void);
+void fn_8009A16C(void);
+u8   fn_8009A180(void);
+u8   fn_8009A1EC(void);
+void DEMO_Restore(void);
+
+// CaddieTips.c
+void CTIP_ShowCaddieTip(int nPlayer);
+
+// GameAnalysis.c
+int GameAnalysis_PickTip(void);
+f32 GameAnalysis_GetTipStat(int nPlayer, u32 nStat);
 
 #endif
