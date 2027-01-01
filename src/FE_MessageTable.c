@@ -2647,7 +2647,7 @@ static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
 
     n = 0;
     for (i = 0; i < 29; i++, n++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 3) break;
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_NONE) break;
     }
     pResult->i = n;
 }
@@ -3161,7 +3161,7 @@ static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
         n = 1;
     }
     for (i = 0; i < 29; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] != 3) {
+        if (gpSaveData[pArgs[0].i].aMedal[i] != CHALLENGE_MEDAL_NONE) {
             n++;
         }
     }

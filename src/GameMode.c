@@ -1426,7 +1426,7 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
         f += 0.5f;
     }
     for (i = 0; i < 29; i++) {
-        if (pProfile->aMedal[i] != 3) {
+        if (pProfile->aMedal[i] != CHALLENGE_MEDAL_NONE) {
             f += 0.5f;
         }
     }

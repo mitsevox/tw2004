@@ -77,10 +77,10 @@ Objects delivered by UStream
 | `PLYs` | PlayNow_LoadPLYsFromStream | PlayNowMode.c | none seen | bytes: a string block, copied |
 | `PGAc`, `PGAt`, `PGAp` | fn_800EDF34, fn_800EDF60, fn_800EDF90 | GameModeDriverPGATour.c | none seen | yes: copied over `gPgaData.aTournament`, `.aTourEvent`, `.aTriple` (`Tournament`, `TourEvent`, `PgaTriple`, include/game/modes/pgatour.h) |
 | `PGAn` | fn_800EDFC0 | GameModeDriverPGATour.c | none seen | bytes: names, copied |
-| `RTEc`, `RTEs` | fn_800F05B0, fn_800F05DC | GameModeDriverRTE.c | none seen | yes: copied over `gRTEs.aEvent`, `.aChallenge` (`RTEvent`, `Challenge`, include/game/modes/rte.h) |
-| `RTEn` | fn_800F060C | GameModeDriverRTE.c | none seen | bytes: names, copied |
-| `TCM ` | fn_8010237C | LadderedMode.c | none seen | yes: copied over `lbl_802124B8` (`LadderEvent[25]`, LadderedMode.c) |
-| `TCMS` | fn_801023A8 | LadderedMode.c | none seen | bytes: text, copied |
+| `RTEc`, `RTEs` | GameModeDriverRTE_Locale_LoadRTEcFromStream, GameModeDriverRTE_LoadRTEsFromStream | GameModeDriverRTE.c | none seen | yes: copied over `gRTEs.aEvent`, `.aChallenge` (`CalendarEntry_t`, `Challenge`, include/game/modes/rte.h) |
+| `RTEn` | GameModeDriverRTE_Locale_LoadRTEnFromStream | GameModeDriverRTE.c | none seen | bytes: names, copied |
+| `TCM ` | Locale_LadderedMode_LoadTCMfromStream | LadderedMode.c | none seen | yes: copied over `gLadderEvents` (`LadderEvent[25]`, LadderedMode.c) |
+| `TCMS` | Locale_LadderedMode_LoadTCMStrfromStream | LadderedMode.c | none seen | bytes: text, copied |
 | `CR_A` | FE_CrAP_LoadAssetsFromStream | FE_CrAPDB.c | swapped: CrAPAssetsByteSwap > ByteSwap_Records | little-endian on disc |
 | `CR_S` | FE_CrAP_LoadStringsFromStream | FE_CrAPDB.c | none seen | asm |
 | `PGST` | PGATourSimulation_LoadPGSTFromStream | sweep | none seen | asm |

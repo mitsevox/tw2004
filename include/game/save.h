@@ -8,6 +8,7 @@
 
 #include "golfer.h"
 #include "game/modes/ladder.h"
+#include "game/modes/rte.h"
 
 // Course numbers (gCourseNames, game.h, has their names). 0..20 are the courses of the course table
 // (gCourseInfo); the numbers after them are rounds whose 18 holes come from those courses.
@@ -406,7 +407,7 @@ typedef struct SaveProfile {
     u32  aAssetMarkedNew[94];   // 0x0B4BC  a new one the menus marked (GM_vMarkNewCrAPItem);
                                 //          GM_vClearMarkedNewCrAPItems clears both bits
     TourSeason tour;            // 0x0B634
-    u8   aRTETrophyFlags[118];  // 0x104D0  per real-time event, by the ids of
+    u8   aRTETrophyFlags[RTE_NUM_EVENTS];  // 0x104D0  per real-time event, by the ids of
                                 //          GM_RealtimeMode_GetStartDate (0..117):
                                 //          TrophyRoom_CountEventsInMonth counts the nonzero ones in
                                 //          a month

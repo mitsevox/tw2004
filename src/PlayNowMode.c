@@ -645,7 +645,7 @@ static void PlayNow_EndGame(void) {
     gPlayNowModeEndGame();
     if (!GM_Currently_RealtimeMode()) {
         nMedal = PlayNow_GetMedal();
-        if (!GameMode4_IsEventRunning() && nMedal != 3) {
+        if (!GameMode4_IsEventRunning() && nMedal != CHALLENGE_MEDAL_NONE) {
             if (nMedal < gpSaveData[gPlayers[0].nIndex].aMedal[PlayNow_GetCurrentGroup()]) {
                 gpSaveData[gPlayers[0].nIndex].aMedal[PlayNow_GetCurrentGroup()] = nMedal;
                 gpSaveData[gPlayers[0].nIndex].aMedalDate[PlayNow_GetCurrentGroup()] = CalDate_GetToday();
@@ -704,7 +704,7 @@ static u8 PlayNow_HasAllMedals(int nProfile) {
         return 0;
     }
     for (i = 0; i < 29; i++) {
-        if (p->aMedal[i] == 3) {
+        if (p->aMedal[i] == CHALLENGE_MEDAL_NONE) {
             return 0;
         }
     }
@@ -903,7 +903,7 @@ int PlayNow_GetMedal(void) {
             break;
         }
     }
-    return 3;
+    return CHALLENGE_MEDAL_NONE;
 }
 
 // Whether the game mode is 8, speed golf (a UI command asks).
