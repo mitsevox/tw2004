@@ -4,7 +4,7 @@
 //   HwVoice_MixerCallback), the DMA into audio RAM (AudDma_), the sound's ARAM heap with its eight
 //   stream buffers (AudAram_) and the two built-in sounds (BootSound_).
 // - The boot-time memory-card checks (Startup_: a status per card, and the hint each sends the
-//   front end); the start-up UI commands that run them are in Code800B1D3C.c.
+//   front end); the start-up screens' messages that run them are in StartupMessages.c.
 // - The 'LEGL' stream: two legal-screen pictures (uiProcessPolygon.c shows the first at boot).
 // The sound code talks to the GameCube's audio libraries; see core/startup.h.
 
@@ -816,8 +816,8 @@ void Startup_LoadFromCard(void) {
 // memory card, 6 a sector size other than 0x2000, 8 an I/O error, 9 broken, 1 unformatted or with
 // an encoding error, 10 its save file is damaged (fn_8009EE28 answers MC_ERR_BADDATA), 3 when it
 // has the free blocks and directory entries a save needs (the game's save and the EA Sports Bio:
-// save kinds 0 and 3, and the new files fn_8009D3DC and fn_8009D50C count), else 2. Also sets
-// gbStartupCardLoad (the boot-time load goes ahead).
+// save kinds 0 and 3, and the new files MC_GetSaveFilesNeeded and fn_8009D50C count), else 2. Also
+// sets gbStartupCardLoad (the boot-time load goes ahead).
 static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
     MCCardState card;
     CardPos pos;
@@ -849,7 +849,7 @@ static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
                 nBlocks3 = MC_CallActionFnMemoryRequired(&pos);
                 MC_SetCurrentFileType(0);
                 nBlocks += nBlocks3;
-                nFiles = fn_8009D50C(nPort, nSlot) + fn_8009D3DC(nPort, nSlot);
+                nFiles = fn_8009D50C(nPort, nSlot) + MC_GetSaveFilesNeeded(nPort, nSlot);
                 if (fn_8009EE28(nPort, nSlot) == MC_ERR_BADDATA) {
                     nStatus = 10;
                 } else if (card.nFreeBlocks >= nBlocks && card.nFreeFiles >= nFiles) {

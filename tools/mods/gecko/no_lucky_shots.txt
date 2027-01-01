@@ -4,6 +4,6 @@ $No Lucky Shots [mits]
 *Why disable it: every shot then plays the swing you made under the real slope physics, so your reads (like aiming off for a ball above or below your feet) always behave the same way. Good for honest practice, fair head-to-head play, or if you'd rather not have hidden assists. The cost is losing the occasional free near-perfect shot.
 *Lesson mode's scripted CPU lucky shot is kept.
 *Tiger Woods PGA Tour 2004 (USA, GW4E69).
-*How: Golfer_IsLucky (0x8002D994) always takes its "not lucky" exit after the CPU /
+*How: EXPERT_Perfect (0x8002D994) always takes its "not lucky" exit after the CPU /
 *split-screen test (bne -> b at 0x8002D9CC).
 0402D9CC 48000018

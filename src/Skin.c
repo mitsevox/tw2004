@@ -110,15 +110,15 @@ static f32 Skin_StrippedFn(f32 x) {
 }
 
 // Draws the character's skin and its club's. SKIN_DRAW_SHADOW: only their "shadow" parts, in mid
-// gray (shadow.c). Otherwise every other part, lit: by light set 3 with SKIN_DRAW_LIGHT_SET_3, else
-// by light set 0 with the character's lighting entry for this course (SKN_GetLightCourse) and
-// LF_vSetDynamicLightModifiers. The lights' brightness is 0.5 plus half the ground's light under
-// the character (Ter_GetAmbientLight). Clipping is off either way.
+// gray (shadow.c). Otherwise every other part, lit: by LF_ENV_DEFAULT with SKIN_DRAW_LIGHT_SET_3, else
+// by LF_ENV_CHARACTERS with the character's lighting entry for this course (SKN_GetLightCourse). The
+// lights' brightness is 0.5 plus half the ground's light under the character (Ter_GetAmbientLight).
+// Clipping is off either way.
 void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     static f32 vShadowColor[4] = { 128.0f, 128.0f, 128.0f, 128.0f };
     f32 vPos[3];
     f32 vColor[4];
-    CharLightParams* pEntry;
+    LightParams* pEntry;
     u32 uLightSet3;
     int nClipMode;
     u32 uShadow;
@@ -132,11 +132,11 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     if (!uShadow) {
         uLightSet3 = uFlags & SKIN_DRAW_LIGHT_SET_3;
         if (uLightSet3) {
-            LF_vSetCurrentLightFogEnvironment(3);
+            LF_vSetCurrentLightFogEnvironment(LF_ENV_DEFAULT);
         } else {
-            LF_vSetCurrentLightFogEnvironment(0);
+            LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
             if (pEntry != NULL) {
-                LF_vSetLightModifiers((LightParams*)pEntry);
+                LF_vSetLightModifiers(pEntry);
             }
         }
         if (!uLightSet3) {
@@ -312,7 +312,7 @@ static void SKN_DrawBoneTri(Character* pChar, int nView) {
     fill.pDraws = NULL;
     fill.pIndices = gSkinBoneTris.aIndices[nView];
     fill.pPos = gSkinBoneTris.aPositions[nView];
-    fill.pColour = gSkinBoneTris.aColors[nView];
+    fill.pColor = gSkinBoneTris.aColors[nView];
     fill.pTexCoord = gSkinBoneTris.aUVs[nView];
     RenderState_SetDrawFlags(0);
     RenderState_SetClipMode(GX_CLIP_ENABLE);
@@ -357,13 +357,13 @@ void LI_SetObjectLights(TObject* pObj) {
     fn_8006EADC(pObj);
 }
 
-// Loads the current light set's lights.
+// Loads the current light-fog environment's lights.
 void LF_LoadCurrentLights(void) {
     LI_LoadLightGroup(&LF_spGetCurrentLightFogEnvironment()->group);
 }
 
-// Sets the current light set's brightness: the factor its lights' colors are scaled by (1 by
-// default).
+// Sets the current light-fog environment's brightness: the factor its lights' colors are scaled by
+// (1 by default).
 void LF_SetCurrentBrightness(f32 fBrightness) {
     LF_spGetCurrentLightFogEnvironment()->group.vBrightness[0] = fBrightness;
 }
@@ -427,9 +427,9 @@ void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fW
         BitArray_CopyArray(aBits, pBlockOut->aBits, SKELPOSE_NUM_MORPHS);
         for (j = 0; j < SKELPOSE_NUM_MORPHS; j++) {
             if (BitArray_TestBit(aBits, j)) {
-                pBlockOut->afMorphWeights[j] = fWeight * (pBlockB->afMorphWeights[j] -
-                                                          pBlockA->afMorphWeights[j]) +
-                                               pBlockA->afMorphWeights[j];
+                pBlockOut->aMorphWeights[j] = fWeight * (pBlockB->aMorphWeights[j] -
+                                                         pBlockA->aMorphWeights[j]) +
+                                              pBlockA->aMorphWeights[j];
             }
         }
         BitArray_ClearArray(pBlockA->aBits, SKELPOSE_NUM_MORPHS);

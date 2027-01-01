@@ -86,8 +86,9 @@ void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     if (pChar == NULL) {
         return;
     }
-    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                  pChoices->aSliders, &pChar->morphBlend);
+    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+                                                  CRAP_NUM_SLIDERS, pChoices->aSliders,
+                                                  &pChar->morphBlend);
     FE_CrAP_TurnOnPart(18, 0, nSlider);
 }
 
@@ -188,11 +189,10 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders, read
-// signed).
+// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders).
 void GM_vGetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    pResult->i = (s8)pProfile->choices.aSliders[pArgs[0].i];
+    pResult->i = pProfile->choices.aSliders[pArgs[0].i];
 }
 
 // Menu message 410: how many different choices entry pArgs[1] of part pArgs[0] offers, assets of
@@ -208,8 +208,8 @@ void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Menu message 412: choice pArgs[2] under entry pArgs[1] of part pArgs[0]: its name into the string
 // pArgs[3], and its three colour ids, sponsor and level into *pArgs[4..8]. With no such choice the
-// name is "Coming Soon" in the session's 0x4000 mode, else "No Entry Found", and the five numbers
-// are 0.
+// name is "Coming Soon" in the demo set-up (SESSION_DEMO_SETUP), else "No Entry Found", and the
+// five numbers are 0.
 void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
@@ -217,7 +217,7 @@ void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
     int nChoice = pArgs[2].i;
 
     if (nChoice < 0 || nChoice >= nChoices) {
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_DEMO_SETUP) {
             strcpy(((MsgString*)pArgs[3].p)->pStr, "Coming Soon");
         } else {
             strcpy(((MsgString*)pArgs[3].p)->pStr, "No Entry Found");
@@ -399,14 +399,14 @@ void GM_vSetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 460: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is still locked for the
-// profile (FE_CrAP_IsItemLocked); never in the session's 0x4000 mode.
+// profile (FE_CrAP_IsItemLocked); never in the demo set-up (SESSION_DEMO_SETUP).
 void GM_vIsCrAPItemLocked(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
     int nChoice = pArgs[2].i;
 
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 0;
     } else {
         pResult->i = FE_CrAP_IsItemLocked(
@@ -555,10 +555,10 @@ void GM_vSelectLogo(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetCurrentLogoNumber(pArgs[0].i);
 }
 
-// Menu message 490: the logo editor edits a square logo (pArgs[0] 0) or a rectangular one (anything
-// else). Only the editor's shape; GM_vSetLogoShape also sets the logo's.
+// Menu message 490: the logo editor edits a square logo (pArgs[0] LOGO_SQUARE) or a rectangular one
+// (anything else). Only the editor's shape; GM_vSetLogoShape also sets the logo's.
 void GM_vSetLogoEditorShape(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 0) {
+    if (pArgs[0].i == LOGO_SQUARE) {
         FE_LogoDesign_SetCurrentLogoMode(LOGO_SQUARE);
         return;
     }
@@ -940,7 +940,7 @@ void GM_vCRAPCreatingLogo(MsgArg* pArgs, MsgArg* pResult) {
         sprintf(szName, "MyLogo %d", nLogo + 1);
         strcpy(gpFEProfile->logoCopy.szName, szName);
         gpFEProfile->logoCopy.bSaved = 0;
-        gpFEProfile->logoCopy.nShape = 0;
+        gpFEProfile->logoCopy.nShape = LOGO_SQUARE;
         memset(gpFEProfile->logoCopy.aPixels, 0x1C, sizeof(gpFEProfile->logoCopy.aPixels));
     }
     gpFEProfile->bEditingCopy = 1;

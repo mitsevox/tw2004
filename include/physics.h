@@ -37,7 +37,7 @@ typedef enum physicsBallState_t {
     PHYSICS_BALLSTATE_BallScripted_e = 6
 } physicsBallState_t;
 
-// Player.nClub: 0..24 the bag, 25 the putter (CLUB_MAX_e clubs in all).
+// Player.club: 0..24 the bag, 25 the putter (CLUB_MAX_e clubs in all).
 typedef enum Club_t {
     CLUB_DRIVER1_e = 0, CLUB_DRIVER2_e, CLUB_DRIVER3_e, CLUB_DRIVER4_e, CLUB_DRIVER5_e, CLUB_DRIVER6_e,
     CLUB_3WOOD_e, CLUB_5WOOD_e, CLUB_7WOOD_e,
@@ -49,16 +49,26 @@ typedef enum Club_t {
     CLUB_MAX_e = 26
 } Club_t;
 
-// Player.nShotKind. 0..3 are as named (1 is every full swing, not only the driver) and 5..7 are
-// recovery shots.
+// Player.type. SHOT_TYPE_DRIVE_e is every full swing, not only the driver. Nothing picks the last
+// two, full swings as well (Shot_Prepare only works out a club for them).
 typedef enum ShotType_t {
     SHOT_TYPE_PUTT_e = 0,
     SHOT_TYPE_DRIVE_e = 1,
     SHOT_TYPE_CHIP_e = 2,
     SHOT_TYPE_PITCH_e = 3,
     SHOT_TYPE_PUNCH_e = 4,
-    SHOT_TYPE_FLOP_e = 5
+    SHOT_TYPE_FLOP_e = 5,
+    SHOT_TYPE_UNUSED1_e = 6,
+    SHOT_TYPE_UNUSED2_e = 7,
+    SHOT_TYPES_MAX_e = 8
 } ShotType_t;
+
+// Player.stance: the trajectory of the shot (gTrajLoft, Ball.c, has each one's extra loft).
+typedef enum ShotStance_t {
+    STANCE_LOW = 0,
+    STANCE_NORMAL = 1,
+    STANCE_HIGH = 2
+} ShotStance_t;
 
 typedef enum PhysicsMishitType {
     PMT_NONE = 0,

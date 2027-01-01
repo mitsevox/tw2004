@@ -62,7 +62,7 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { 18, 18, 2 },
 };
 
-// Gaud_SwingBallHit: the swing sound per club (Player.nClub) and per lie (Ball.nLie).
+// Gaud_SwingBallHit: the swing sound per club (Player.club) and per lie (Ball.nLie).
 const u8 lbl_80183AD8[28] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 0, 0,
 };
@@ -153,7 +153,7 @@ static u8 Aud_InitOnce(u8 nRate) {
 }
 
 // Pauses (b 1) or resumes (b 0) all sound. b2 is the disc's spin-up delay: the disc-error check
-// (Code800B7210.c's DiscError_WaitForDrive) passes 1, this file 0; with it, resuming leaves the streamed
+// (DiscErrorMessages.c's DiscError_WaitForDrive) passes 1, this file 0; with it, resuming leaves the streamed
 // voices paused for Stm_Tick to resume once the drive is fine (Voc_PauseAll).
 void Aud_Pause(u8 b, u8 b2) {
     Ses_Pause(b, b2);
@@ -266,13 +266,13 @@ static void UpdateCommentVolDucking(void) {
         if (lbl_80282031 == 0) {
             if (gGameAudioStreamContext == 1) {
                 Aud_SetSubmixAttn(15, lbl_8018E988[15]
-                                  * (0.2f * (s8)gSession.options.aSoundLevels[1] * lbl_80281434));
+                                  * (0.2f * (s8)gSession.options.nMusicVolume * lbl_80281434));
             }
             lbl_80282031 = 1;
         }
     } else if (lbl_80282031 != 0) {
         if (gGameAudioStreamContext == 1) {
-            Aud_SetSubmixAttn(15, 0.2f * (s8)gSession.options.aSoundLevels[1] * lbl_8018E988[15]);
+            Aud_SetSubmixAttn(15, 0.2f * (s8)gSession.options.nMusicVolume * lbl_8018E988[15]);
         }
         lbl_80282031 = 0;
     }
@@ -325,12 +325,13 @@ static void UpdateCrowdBuildup(void) {
 }
 
 // Picks what streams, and records it in gGameAudioStreamContext (0 nothing, 1 music, 2 ambience). Sets
-// the music volume (curve 15, option aSoundLevels[1]) and the SFX level first. In the front end (game
+// the music volume (curve 15, option nMusicVolume) and the SFX level first. In the front end (game
 // types 3 and 10) the music is sound 2 on the options' row 0; in play, sound 6 on the game mode's row
 // (1 to 3), and only with two players at most and outside replays. The music plays when its volume is
-// above 0 and its row is on (the row is not asked when gSession.bDemo is set without flag 0x4000).
-// When in-game music does not play, the course ambience (sound 8, placed at (0, 0, 12)) streams
-// instead if gpGame->bAllowEnvironmentSounds and the SFX volume is above 0; UpdateStreaming starts it.
+// above 0 and its row is on (the row is not asked when gSession.bDemo is set outside the demo
+// set-up, SESSION_DEMO_SETUP). When in-game music does not play, the course ambience (sound 8,
+// placed at (0, 0, 12)) streams instead if gpGame->bAllowEnvironmentSounds and the SFX volume is
+// above 0; UpdateStreaming starts it.
 void Gaud_SetStreamingContext(void) {
     int nMode;
     f32 fVolume;
@@ -344,13 +345,13 @@ void Gaud_SetStreamingContext(void) {
     f32 vPos[3];
 
     nMode = GM_GetModeType();
-    fVolume = 0.2f * (s8)gSession.options.aSoundLevels[1];
+    fVolume = 0.2f * (s8)gSession.options.nMusicVolume;
     bFixed = gSession.nGameType == GAMESTATE_FE_RUN || gSession.nGameType == GAMESTATE_FE_SETUP;
     bNoBreaker = !bFixed && gSession.bDemo;
     nState = 0;
     bOn = fVolume > 0.0f;
     Aud_SetSubmixAttn(15, fVolume * lbl_8018E988[15]);
-    Gaud_SetSfxLevel(0.2f * (s8)gSession.options.aSoundLevels[0]);
+    Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
     if (bFixed) {
         nSound = 2;
         bMusic = 1;
@@ -389,7 +390,7 @@ void Gaud_SetStreamingContext(void) {
             break;
         }
     }
-    if (!bNoBreaker || (gSession.uFlags & 0x4000)) {
+    if (!bNoBreaker || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         bOn = bOn && gSession.options.abRowOn[nRow];
     }
     if (bOn) {
@@ -409,7 +410,7 @@ void Gaud_SetStreamingContext(void) {
             Aud_EmiDel(lbl_80281418);
             lbl_80281418 = 0xFF;
         }
-        if (bMusic && !bFixed && gpGame->bAllowEnvironmentSounds && (s8)gSession.options.aSoundLevels[0]
+        if (bMusic && !bFixed && gpGame->bAllowEnvironmentSounds && (s8)gSession.options.nSfxVolume
             > 0) {
             nState = 2;
             if (lbl_8028141A == 0xFF) {
@@ -427,20 +428,20 @@ void Gaud_SetStreamingContext(void) {
     gGameAudioStreamContext = nState;
 }
 
-// Steps to the next track switched on in the options' row lbl_8028142C (19 tracks) and plays it.
+// Steps to the next track switched on in the options' row lbl_8028142C and plays it.
 static void StartBackgroundMusic(void) {
     u8 i;
     int nCount = 0;
 
     if (gGameAudioStreamContext == 1) {
         // fake match: counts the tracks switched on, which nothing reads
-        for (i = 0; i < 19; i++) {
+        for (i = 0; i < TRAX_NUM_TRACKS; i++) {
             if (gSession.options.abTrackOn[lbl_8028142C][i]) {
                 nCount++;
             }
         }
-        for (i = 0; i < 19; i++) {
-            if (++lbl_8028142D >= 19) {
+        for (i = 0; i < TRAX_NUM_TRACKS; i++) {
+            if (++lbl_8028142D >= TRAX_NUM_TRACKS) {
                 lbl_8028142D = 0;
             }
             if (gSession.options.abTrackOn[lbl_8028142C][lbl_8028142D]) {
@@ -680,9 +681,9 @@ void Gaud_InitFE(void) {
     lbl_80281418 = 0xFF;
     if (lbl_80282028 == 0) {
         // the options' volumes, 0.2 per step
-        Gaud_SetSfxLevel(0.2f * (s8)gSession.options.aSoundLevels[0]);
-        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.aSoundLevels[4]);
-        Aud_SetSubmixAttn(15, 0.2f * (s8)gSession.options.aSoundLevels[1] * lbl_8018E988[15]);
+        Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
+        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.nCommentaryVolume);
+        Aud_SetSubmixAttn(15, 0.2f * (s8)gSession.options.nMusicVolume * lbl_8018E988[15]);
         Aud_SetOutputmode(2);
         lbl_80282028 = 1;
     }
@@ -722,7 +723,7 @@ void Gaud_ExitFE(void) {
 // the player, the effects pair lbl_80281454 either side, the first with HeartBeatLoopCallback), the
 // in-game UI sounds (sound 10, lbl_8028141B), the commentary (sound 5, lbl_80281419), the music or
 // ambience (Gaud_SetStreamingContext) and the crowd pair (sound 7, lbl_80281458 either side).
-// Course 7's hole index 2 gets reverb preset 17 and reverb on the ball's track 0 and the swing's
+// Hole 3 of Skillz gets reverb preset 17 and reverb on the ball's track 0 and the swing's
 // tracks 0 to 2. Then resumes the sound and resets the flags; the crowd plays in modes 0-2, 4, 5,
 // 10, 18-21 and 23-25 (lbl_80282040).
 void Gaud_InitHole(void) {
@@ -742,7 +743,7 @@ void Gaud_InitHole(void) {
     pView = gGameAudioViews;
     pPlayer = gPlayers;
     if (lbl_80282028 == 0) {
-        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.aSoundLevels[4]);
+        Gaud_SetCommentLevel(0.2f * (s8)gSession.options.nCommentaryVolume);
         Aud_SetOutputmode(2);
         lbl_80282028 = 1;
     }
@@ -751,7 +752,7 @@ void Gaud_InitHole(void) {
     vPos[2] = 0.0f;
     for (i = 0; i < nViews; i++, pPlayer++, pView++) {
         pView->nSwingEmitter = Aud_EmiAdd(1, -1, 0, 0, NULL);
-        Aud_EmiSet3DPos(pView->nSwingEmitter, pPlayer->vBall, NULL, 0);
+        Aud_EmiSet3DPos(pView->nSwingEmitter, pPlayer->Pos, NULL, 0);
         pView->nBallEmitter = Aud_EmiAdd(2, -1, 0, 0, NULL);
         Aud_EmiSet3DPos(pView->nBallEmitter, pPlayer->ball.vPos, NULL, 0);
         Aud_EmiSetTrackStatus(pView->nBallEmitter, 0, 1);
@@ -779,7 +780,7 @@ void Gaud_InitHole(void) {
     vPos[2] = 10.0f;
     lbl_80281419 = Aud_EmiAdd(5, -1, 1, 1, NULL);
     Aud_EmiSet3DPos(lbl_80281419, vPos, NULL, 0);
-    Gaud_SetSfxLevel(0.2f * (s8)gSession.options.aSoundLevels[0]);
+    Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
     Gaud_SetStreamingContext();
     lbl_8028141C = Aud_EmiAdd(7, -1, 1, 1, NULL);
     vPos[0] = lbl_80281458;
@@ -942,7 +943,7 @@ void Gaud_UpdtSwing(u8 nPlayer) {
                     fPitch = (fPitch <= lbl_80281448) ? fPitch : lbl_80281448;
                     fVolume = (fVolume <= lbl_80282044) ? lbl_80282044 : fVolume;
                     fVolume = (fVolume <= lbl_80281440) ? fVolume : lbl_80281440;
-                    if (pPlayer->nClub > 17) {
+                    if (pPlayer->club > 17) {
                         fVolume *= 0.35f;
                     }
                     if (pPlayer->swing.nState == 1) {
@@ -1055,7 +1056,7 @@ void Gaud_SwingBallHit(u8 nPlayer) {
         Aud_EmiSetTrackAttenuation(nIdSwing, 1, 1.0f);
     }
     Aud_EmiSet3DPos(nIdSwing, pPlayer->ball.vPos, NULL, 0);
-    Aud_EmiSetTrackVarRange(nIdSwing, 1, lbl_80183AD8[pPlayer->nClub]);
+    Aud_EmiSetTrackVarRange(nIdSwing, 1, lbl_80183AD8[pPlayer->club]);
     if ((nMode == GM_LongDrive_mode || nMode == GM_LongDriveRace_mode)
         && SW_vGetNonPowerAttributeAffectedShotPower(nPlayer) > 1.0f) {
         Aud_EmiSetTrackVariation(nIdSwing, 1, 5);
@@ -1814,7 +1815,7 @@ void Gaud_StartFEMusic(int bFirstTime) {
 // commentary volume option is 0. Within 15 frames of Gaud_StopComment the line is queued, and
 // Gaud_Cycle plays it when the wait runs out.
 void Gaud_StartComment(int nKind, int nMsg, int a) {
-    if ((s8)gSession.options.aSoundLevels[4] != 0) {
+    if ((s8)gSession.options.nCommentaryVolume != 0) {
         if (lbl_80282054 != 0) {
             lbl_80282052 = nKind;
             lbl_80282038 = 1;
@@ -1860,7 +1861,7 @@ u8 Gaud_GetStreamingStatus(void) {
 }
 
 // Scales the volume curves 1-6, 13 and 16-31 and emitter lbl_8028141B's tracks 0 and 1 (the
-// options menu passes 0.2 x options.aSoundLevels[0]).
+// options menu passes 0.2 x options.nSfxVolume).
 void Gaud_SetSfxLevel(f32 fVolume) {
     u8 i;
 
@@ -1877,14 +1878,14 @@ void Gaud_SetSfxLevel(f32 fVolume) {
     }
 }
 
-// The commentary volume: curve 14 at fVolume (the options pass 0.2 x options.aSoundLevels[4]) times its
+// The commentary volume: curve 14 at fVolume (the options pass 0.2 x options.nCommentaryVolume) times its
 // level.
 void Gaud_SetCommentLevel(f32 fVolume) {
     fVolume *= lbl_8018E988[14];
     Aud_SetSubmixAttn(14, fVolume);
 }
 
-// The music volume. f (the options pass 0.2 x options.aSoundLevels[1]) is not used:
+// The music volume. f (the options pass 0.2 x options.nMusicVolume) is not used:
 // Gaud_SetStreamingContext reads the option itself, and starts or stops the music by it.
 void Gaud_SetMusicLevel(f32 f) {
     Gaud_SetStreamingContext();

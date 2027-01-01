@@ -92,8 +92,8 @@ static void DynObj_LoadBallLogos(TStreamData* pObject) {
 
     pBank = TX_spDownloadData(pObject, NULL, -2);
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
-            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aProfile[i].nBallLogo]);
+        if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
+            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aCharacterStyles[i].nBallLogo]);
             SKA_PackName(&uSlot, gGolfBallLogoSlotNames[i]);
             TG_iFindTextureGroupAndTexture(uSlot, &pSlotBank, &pSlot);
             nLogo = TX_uiFindTextureIndexFromID(pBank, uLogo);
@@ -294,7 +294,7 @@ void DynObj_RenderDynamicObjects(int nView) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_Flush();
@@ -395,7 +395,7 @@ void DynObj_RenderBalls(int nView) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_Flush();
@@ -497,7 +497,7 @@ void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
     }
     LLMath_IdentifyMat(mTurn);
     LLMath_IdentifyMat(gpDynObjState->apDivotHole[nPlayer]->obj.mRotation);
-    mat44flt_EulerAngles(-gPlayers[nPlayer].fAim, 0.0f, 0.0f, mTurn);
+    mat44flt_EulerAngles(-gPlayers[nPlayer].direction, 0.0f, 0.0f, mTurn);
     LLMath_mat44fltMultiplyList(gpDynObjState->apDivotHole[nPlayer]->obj.mRotation, mTurn, mObj, 4);
     LLMath_CopyMat44(mObj, gpDynObjState->apDivotHole[nPlayer]->obj.mRotation);
     LLMath_CopyVec(vPos, gpDynObjState->apDivotHole[nPlayer]->obj.mObjToWorld[3]);
@@ -609,7 +609,7 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
         if (!DynObj_bDrawBall(i)) {
             continue;
         }
-        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
+        if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
             pLogoA = gpDynObjState->apBallLogoModel[i];
             pLogoB = gpDynObjState->apBallLogoSideModel[i];
         } else {
@@ -816,7 +816,7 @@ void DynObj_DivotAdd(f32* pPos, int nPlayer) {
     pMgr->vStart[1] = pPos[1];
     pMgr->vStart[2] = pPos[2];
     pMgr->vStart[3] = 1.0f;
-    pMgr->fHeading = -gPlayers[nPlayer].fAim;
+    pMgr->fHeading = -gPlayers[nPlayer].direction;
     pMgr->bLaunch = 1;
     pMgr->bActive = 1;
     if (!pMgr->bCreated) {
@@ -1021,7 +1021,7 @@ static void DynObj_UpdateTee(int nPlayer) {
     if (pMgr->bStruck && pMgr->bActive) {
         pMgr->bActive = 0;
         if (pMgr->bLaunch) {
-            pMgr->fHeading = -gPlayers[nPlayer].fAim + Misc_RandFuncf(RANDOM_PRESENTATION) - 0.5f;
+            pMgr->fHeading = -gPlayers[nPlayer].direction + Misc_RandFuncf(RANDOM_PRESENTATION) - 0.5f;
             LLMath_IdentifyMat(pMgr->mRotation);
             mat44flt_EulerAngles(pMgr->fHeading, 0.0f, 0.0f, pMgr->mRotation);
             LLMath_mat44fltMultiplyList(pMgr->pObj->obj.mRotation, pMgr->mRotation, mTmp, 4);

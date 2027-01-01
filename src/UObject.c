@@ -1,5 +1,5 @@
-// UObject.c: a drawable object (TObject), a model with up to four levels of detail and the matrices
-// that place it. Every dynamic object of the course holds one (DynObj.obj); the ball, its tee and
+// UObject.c: a drawable object (TObject), a model with up to three levels of detail and the
+// matrices that place it. Every dynamic object of the course holds one (DynObj.obj); the ball, its tee and
 // divot, and the front end's 3D objects are drawn as one too.
 
 #include "dynobj.h"
@@ -15,8 +15,9 @@ static int  Object_GetMeshFlags(UObjMesh* pMesh, int i);
 static int  Object_GetLod(TObject* pObj);
 
 // Sets the object up: its three matrices to the identity, its model and flags, level of detail 0.
-// A model whose four levels of detail are not all one mesh gets TOBJECT_HAS_LODS and a
-// level-of-detail scale of 0.5 / its radius, kept to 0.1..2.5.
+// A model whose first four apLod entries are not all the same gets TOBJECT_HAS_LODS and a
+// level-of-detail scale of 0.5 / its radius, kept to 0.1..2.5. The fourth entry is always NULL, so
+// that is any model with a first level of detail.
 void Object_Init(TObject* pObject, UObjModel* pModel, u32 Flags) {
     f32 fScale;
 

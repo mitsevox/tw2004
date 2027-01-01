@@ -6,16 +6,16 @@
 #include "game_types.h"
 
 typedef struct HoleLoaderState {
-    u8   bHoleLoaded;           // 0x00  a hole's files are in and set up
-    u8   bHoleQueued;           // 0x01  the main loop is to load a hole
+    u8   bHoleLoaded;           // 0x00  a hole's files are in and not yet freed
+    u8   bHoleQueued;           // 0x01  a hole load is asked for: the frame loop ends to do it
 } HoleLoaderState;
 
-extern HoleLoaderState* gpHoleLoader;      // gHoleLoader
 extern HoleLoaderState  gHoleLoader;
+extern HoleLoaderState* gpHoleLoader;      // always gHoleLoader
 
 void HoleLoader_vLoadQueuedHole(void);
-void HoleLoader_QueueNextHole(void);
-void HoleLoader_ResetQueueNextHole(void);
+void HoleLoader_QueueNextHole(void);        // asks for the current hole to be loaded
+void HoleLoader_ResetQueueNextHole(void);   // takes the request back
 void HoleLoader_CloseCurrentHole(void);
 
 #endif

@@ -1,55 +1,35 @@
-// CaddieTips.c: the caddie tips shown as a swing starts (CTIP_ShowCaddieTip, from
-// STATEFUNC_SwingInit). Each trigger (the wind, the lie, the slope to the target, the weather, the
-// hole's par and length on the tee shot, the club's reach, a short pitch) picks a tip; the first time
-// a save profile meets one it gets the full tip (and a flag in the save, SaveProfile.aTipSeen), later
-// a random short version.
+// CaddieTips.c: the caddie's tips as a swing starts (CTIP_ShowCaddieTip). Each trigger looks at one
+// thing about the shot: the wind, the lie, the slope to the target, the rain, the hole's length, the
+// club. The first time a player meets a trigger its full tip opens in a window; after that the caddie
+// gives one of its short versions.
 
 #include "game.h"
 #include "game/save.h"
 
-static u8 CTIP_CheckGeneralWindTrigger(int nPlayer);
-static u8 CTIP_CheckIntoWindTrigger(int nPlayer);
-static u8 CTIP_CheckWithWindTrigger(int nPlayer);
-static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer);
-static u8 CTIP_CheckRoughLieTrigger(int nPlayer);
-static u8 CTIP_CheckSandLieTrigger(int nPlayer);
-static u8 CTIP_CheckDownhillLieTrigger(int nPlayer);
-static u8 CTIP_CheckUphillLieTrigger(int nPlayer);
-static u8 CTIP_CheckWeatherTrigger(int nPlayer);
-static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer);
-static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer);
-static u8 CTIP_SpinnaShotTrigger(int nPlayer);
-static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer);
-static u8 CTIP_CheckDisabledTrigger(int nPlayer);
-static u8 CTIP_FlopShotTrigger(int nPlayer);
-
-// The general wind tip's test (tip 0, two short versions): true for any shot but a putt when the
-// wind's speed (Wind_GetPhysicsWindVelocity) is over 6.
+// Any shot but a putt in a wind over 6.
 static u8 CTIP_CheckGeneralWindTrigger(int nPlayer) {
-    if (gPlayers[nPlayer].nShotKind == 0) return 0;
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) return 0;
     return Wind_GetPhysicsWindVelocity(NULL) > 6.0f;
 }
 
-// The into-the-wind tip's test (tip 2, four short versions): a shot other than a putt, in a wind
-// over 6 whose vector (Wind_GetPhysicsWindVelocity) lies 135 to 225 degrees off the aim (the angle
-// measured like the aim's, from +z).
+// Any shot but a putt in a wind over 6 that blows against the aim: 135 to 225 degrees off it.
 static u8 CTIP_CheckIntoWindTrigger(int nPlayer) {
-    f32 fAim;
-    f32 fAngle;
-    f32 vWind[4];
+    f32 plrAngle;
+    f32 diff;
+    f32 windDir[4];
 
-    if (gPlayers[nPlayer].nShotKind == 0) return 0;
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) return 0;
     if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f) {
-        fAim = gPlayers[nPlayer].fAim;
-        Wind_GetPhysicsWindVelocity(vWind);
-        fAngle = (f32)atan2(-vWind[0], vWind[2]) - fAim;
-        while (fAngle < 0.0f) {
-            fAngle += TWOPI;
+        plrAngle = gPlayers[nPlayer].direction;
+        Wind_GetPhysicsWindVelocity(windDir);
+        diff = (f32)atan2(-windDir[0], windDir[2]) - plrAngle;
+        while (diff < 0.0f) {
+            diff += TWOPI;
         }
-        while (fAngle > TWOPI) {
-            fAngle -= TWOPI;
+        while (diff > TWOPI) {
+            diff -= TWOPI;
         }
-        if (fAngle > PI * 0.75f && fAngle < PI * 1.25f) {
+        if (diff > PI * 0.75f && diff < PI * 1.25f) {
             return 1;
         }
         return 0;
@@ -57,26 +37,25 @@ static u8 CTIP_CheckIntoWindTrigger(int nPlayer) {
     return 0;
 }
 
-// The downwind tip's test (tip 6, two short versions): as CTIP_CheckIntoWindTrigger, with the
-// wind's vector 0 to 45 degrees off the aim.
+// Any shot but a putt in a wind over 6 that blows along the aim, 0 to 45 degrees off it on one side.
 static u8 CTIP_CheckWithWindTrigger(int nPlayer) {
-    f32 fAim;
-    f32 fAngle;
-    f32 vWind[4];
+    f32 plrAngle;
+    f32 diff;
+    f32 windDir[4];
 
-    if (gPlayers[nPlayer].nShotKind == 0) return 0;
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) return 0;
     if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f) {
-        fAim = gPlayers[nPlayer].fAim;
-        Wind_GetPhysicsWindVelocity(vWind);
-        fAngle = (f32)atan2(-vWind[0], vWind[2]) - fAim;
-        while (fAngle < 0.0f) {
-            fAngle += TWOPI;
+        plrAngle = gPlayers[nPlayer].direction;
+        Wind_GetPhysicsWindVelocity(windDir);
+        diff = (f32)atan2(-windDir[0], windDir[2]) - plrAngle;
+        while (diff < 0.0f) {
+            diff += TWOPI;
         }
-        while (fAngle > TWOPI) {
-            fAngle -= TWOPI;
+        while (diff > TWOPI) {
+            diff -= TWOPI;
         }
-        // fAngle is 0..2pi here, so only 0 to 45 degrees pass
-        if (fAngle > -PI / 4.0f && fAngle < PI / 4.0f) {
+        // diff is 0..2 pi here, so the first test always passes
+        if (diff > -PI / 4.0f && diff < PI / 4.0f) {
             return 1;
         }
         return 0;
@@ -84,155 +63,145 @@ static u8 CTIP_CheckWithWindTrigger(int nPlayer) {
     return 0;
 }
 
-// The penalty lie tip's test (tip 8, three short versions): the lie keeps too little of the shot's
-// power. The share the surface under the ball keeps (TGD_MaterialInfo.impactV, plus the ball's
-// fLieModifier times the golfer's recovery / 100), in percent, plus the lie's random spread
-// (TGD_MaterialInfo.impactV_Modifier times 100 less the recovery) is under 75.
+// The lie keeps less than 75% of the shot's power. At RECOVERY 100 that is the lie as it was drawn
+// (fLieModifier), at 0 the best its surface can give, in between a mix of the two.
 static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
-    f32 fQuality;
+    f32 fPower;
     f32 fSpread;
 
-    fQuality = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV +
-                         0.01f * (gPlayers[nPlayer].ball.fLieModifier *
-                                  (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
-    // the surface's impactV_Modifier, times 100 less the recovery
+    fPower = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV +
+                       0.01f * (gPlayers[nPlayer].ball.fLieModifier *
+                                Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
     fSpread = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV_Modifier *
-              (100.0f - (s8)Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
-    return fQuality + fSpread < 75.0f;
+              (100.0f - Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
+    return fPower + fSpread < 75.0f;
 }
 
-// The rough lie tip's test (tip 11, two short versions): the ball lies in the rough (lie 3, 4 or 5:
-// LIE_ROUGH_HIGH_e to LIE_THICK_ROUGH_e).
 static u8 CTIP_CheckRoughLieTrigger(int nPlayer) {
-    if (gPlayers[nPlayer].ball.nLie == 3 || gPlayers[nPlayer].ball.nLie == 4 ||
-        gPlayers[nPlayer].ball.nLie == 5) {
+    if (gPlayers[nPlayer].ball.nLie == LIE_ROUGH_HIGH_e || gPlayers[nPlayer].ball.nLie == LIE_ROUGH_e ||
+        gPlayers[nPlayer].ball.nLie == LIE_THICK_ROUGH_e) {
         return 1;
     }
     return 0;
 }
 
-// The sand lie tip's test (tip 13, two short versions): the ball lies in sand (lie 6, 7 or 8:
-// LIE_SAND_HIGH_e to LIE_SAND_DEEP_e).
 static u8 CTIP_CheckSandLieTrigger(int nPlayer) {
-    if (gPlayers[nPlayer].ball.nLie == 6 || gPlayers[nPlayer].ball.nLie == 7 ||
-        gPlayers[nPlayer].ball.nLie == 8) {
+    if (gPlayers[nPlayer].ball.nLie == LIE_SAND_HIGH_e || gPlayers[nPlayer].ball.nLie == LIE_SAND_MEDIUM_e ||
+        gPlayers[nPlayer].ball.nLie == LIE_SAND_DEEP_e) {
         return 1;
     }
     return 0;
 }
 
-// The downhill tip's test (tip 15, two short versions): the target is more than 17 feet below the
-// ball (world units are yards).
+// The target is more than 17 feet below the ball.
 static u8 CTIP_CheckDownhillLieTrigger(int nPlayer) {
-    return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) < -17.0f;
+    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].Pos[1]);
+
+    return elevft < -17.0f;
 }
 
-// The uphill tip's test (tip 17, two short versions): the target is more than 17 feet above the
-// ball.
+// The target is more than 17 feet above the ball.
 static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
-    return 3.0f * (gPlayers[nPlayer].vTargetCopy[1] - gPlayers[nPlayer].vBall[1]) > 17.0f;
+    f32 elevft = 3.0f * (gPlayers[nPlayer].bouncePos[1] - gPlayers[nPlayer].Pos[1]);
+
+    return elevft > 17.0f;
 }
 
-// The weather tip's test (tip 19, three short versions): it rains on this hole. nPlayer is not read.
 static u8 CTIP_CheckWeatherTrigger(int nPlayer) {
     return Weather_IsRaining() != 0;
 }
 
-// The long tee shot tip's test (tip 22, three short versions): the player's first shot on a par 5
-// of 500 yards or more (the hole's length from the player's tees).
+// The first shot on a par 5 of 500 yards or more.
 static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
-    s32 nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
-    int nPar = GM_GetCurrentHolePar();
-    s32 nHoleYardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
-    if (nPar == 5 && nStrokes == 0 && nHoleYardage >= 500) {
+    s32 strokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    int par = GM_GetCurrentHolePar();
+    s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
+
+    if (par == 5 && strokes == 0 && holeyardage >= 500) {
         return 1;
     }
     return 0;
 }
 
-// The medium tee shot tip's test (tip 25, one short version): the player's first shot on a par 4 of
-// 325 yards or less.
+// The first shot on a par 4 of 325 yards or less.
 static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
-    s32 nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
-    int nPar = GM_GetCurrentHolePar();
-    s32 nHoleYardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
-    if (nPar == 4 && nStrokes == 0 && nHoleYardage <= 325) {
+    s32 strokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    int par = GM_GetCurrentHolePar();
+    s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
+
+    if (par == 4 && strokes == 0 && holeyardage <= 325) {
         return 1;
     }
     return 0;
 }
 
-// The spin shot tip's test (tip 26, two short versions): the club can hit the ball farther
-// (AI_MaxDistance for the shot and club) than the ball lies from the pin.
+// The club hits this kind of shot farther than the pin is.
 static u8 CTIP_SpinnaShotTrigger(int nPlayer) {
-    f32 fClubDistance = AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub);
-    return fClubDistance > GameAnalysis_GetCurrentDistanceToPin(nPlayer);
+    f32 clubdistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
+    f32 pindistance = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
+
+    return clubdistance > pindistance;
 }
 
-// The tee spin shot tip's test (tip 28, one short version): the player's first shot on a par 4 of
-// 425 yards or more.
+// The first shot on a par 4 of 425 yards or more.
 static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
-    s32 nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
-    int nPar = GM_GetCurrentHolePar();
-    s32 nHoleYardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
-    if (nPar == 4 && nStrokes == 0 && nHoleYardage >= 425) {
+    s32 strokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    int par = GM_GetCurrentHolePar();
+    s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
+
+    if (par == 4 && strokes == 0 && holeyardage >= 425) {
         return 1;
     }
     return 0;
 }
 
-// Tip 29's test: always false, so tip 29 is never shown. nPlayer is not read.
+// Never: its tip is not shown.
 static u8 CTIP_CheckDisabledTrigger(int nPlayer) {
     return 0;
 }
 
-// The flop shot tip's test (tip 30, two short versions): the target is 25 to 33 yards away
-// (fDistance) and no more than 3 feet above or below the ball.
+// The target is 25 to 33 yards away and within 3 feet of the ball's height.
 static u8 CTIP_FlopShotTrigger(int nPlayer) {
-    f32 fTargetHeight = 3.0f * (gPlayers[nPlayer].vTarget[1] - gPlayers[nPlayer].vBall[1]);
-    if (gPlayers[nPlayer].fDistance >= 25.0f && gPlayers[nPlayer].fDistance <= 33.0f &&
-        fTargetHeight >= -3.0f && fTargetHeight <= 3.0f) {
+    f32 targetHeight = 3.0f * (gPlayers[nPlayer].targetPos[1] - gPlayers[nPlayer].Pos[1]);
+
+    if (gPlayers[nPlayer].targetDistance >= 25.0f && gPlayers[nPlayer].targetDistance <= 33.0f &&
+        targetHeight >= -3.0f && targetHeight <= 3.0f) {
         return 1;
     }
     return 0;
 }
 
-// Which of a tip's nCount short versions to show.
-static inline u32 SwingTips_Pick(u32 nCount) {
-    return Misc_RandFunc(RANDOM_GAME) % nCount;
-}
-
-// The caddie tips as a swing starts (STATEFUNC_SwingInit): only when the tips option is on (options
-// aOnOffOptions[0]), session flag 0x4000 is clear, the shot is not a putt, the player's save profile is
-// active and every controller in use is plugged in. Each test that passes shows its tip: the full
-// tip the first time for this profile (unless bCaddieTipsOff is set; the profile's aTipSeen flag is
-// then set), else a random one of its short versions. After a full tip the round's UI is hidden
-// (GUI_ToggleUI) and fn_80062C80 is called with the player's nUISlot.
+// Shows nPlayer's caddie tips as a swing starts, one for every trigger that fires. None come up with the
+// option off, in the demo, for a putt, without an active save profile, or while a player's controller is
+// unplugged. Each full tip is given once per profile, and none once the player has turned them off
+// (bCaddieTipsOff); the HUD and the target info are hidden while one is up.
 void CTIP_ShowCaddieTip(int nPlayer) {
     u8 bTipShown;
     u8 bControllerIsPulled;
-    int nChan;
     int i;
-    int nProfile;
+    int j;
+    int userID;
+    int numtips;
+    int randomnum;
 
     bControllerIsPulled = 0;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return;
     }
-    if (!gSession.options.aOnOffOptions[0]) {
+    if (!gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {
         return;
     }
-    if (gPlayers[nPlayer].nShotKind == 0) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         return;
     }
-    nProfile = gPlayers[nPlayer].nIndex;
+    userID = gPlayers[nPlayer].nIndex;
     bTipShown = 0;
-    if (gpSaveData[nProfile].bActive != 1) {
+    if (gpSaveData[userID].bActive != 1) {
         return;
     }
-    for (nChan = 0; nChan < INPUT_NUM_PADS; nChan++) {
-        for (i = 0; i < gSession.nNumPlayers; i++) {
-            if (!Input_bDoesPadExist(nChan) && nChan == gSession.nController[i]) {
+    for (i = 0; i < INPUT_NUM_PADS; i++) {
+        for (j = 0; j < gSession.nNumPlayers; j++) {
+            if (!Input_bDoesPadExist(i) && i == gSession.nController[j]) {
                 bControllerIsPulled = 1;
             }
         }
@@ -241,142 +210,172 @@ void CTIP_ShowCaddieTip(int nPlayer) {
         return;
     }
     if (CTIP_CheckGeneralWindTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[0]) {
-            GUI_ShowSwingTip(1, 0);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_GENERAL_WIND]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_GENERAL_WIND);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[0] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_GENERAL_WIND] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 0);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_GENERAL_WIND);
         }
     }
     if (CTIP_CheckIntoWindTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[1]) {
-            GUI_ShowSwingTip(1, 2);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_INTO_WIND]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_INTO_WIND);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[1] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_INTO_WIND] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(4) + 2);
+            numtips = 4;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_INTO_WIND);
         }
     }
     if (CTIP_CheckWithWindTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[2]) {
-            GUI_ShowSwingTip(1, 6);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_WITH_WIND]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_WITH_WIND);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[2] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_WITH_WIND] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 6);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_WITH_WIND);
         }
     }
     if (CTIP_CheckPenaltyLieTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[3]) {
-            GUI_ShowSwingTip(1, 8);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_PENALTY_LIE]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_PENALTY_LIE);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[3] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_PENALTY_LIE] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(3) + 8);
+            numtips = 3;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_PENALTY_LIE);
         }
     }
     if (CTIP_CheckRoughLieTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[4]) {
-            GUI_ShowSwingTip(1, 11);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_ROUGH_LIE]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_ROUGH_LIE);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[4] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_ROUGH_LIE] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 11);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_ROUGH_LIE);
         }
     }
     if (CTIP_CheckSandLieTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[5]) {
-            GUI_ShowSwingTip(1, 13);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_SAND_LIE]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_SAND_LIE);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[5] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_SAND_LIE] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 13);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_SAND_LIE);
         }
     }
     if (CTIP_CheckDownhillLieTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[6]) {
-            GUI_ShowSwingTip(1, 15);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_DOWNHILL_LIE]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_DOWNHILL_LIE);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[6] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_DOWNHILL_LIE] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 15);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_DOWNHILL_LIE);
         }
     }
     if (CTIP_CheckUphillLieTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[7]) {
-            GUI_ShowSwingTip(1, 17);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_UPHILL_LIE]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_UPHILL_LIE);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[7] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_UPHILL_LIE] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 17);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_UPHILL_LIE);
         }
     }
     if (CTIP_CheckWeatherTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[8]) {
-            GUI_ShowSwingTip(1, 19);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_WEATHER]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_WEATHER);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[8] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_WEATHER] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(3) + 19);
+            numtips = 3;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_WEATHER);
         }
     }
     if (CTIP_LongDistanceTeeShotTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[9]) {
-            GUI_ShowSwingTip(1, 22);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_LONG_TEE_SHOT]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_LONG_TEE_SHOT);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[9] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_LONG_TEE_SHOT] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(3) + 22);
+            numtips = 3;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_LONG_TEE_SHOT);
         }
     }
     if (CTIP_MediumDistanceTeeShotTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[10]) {
-            GUI_ShowSwingTip(1, 25);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_MEDIUM_TEE_SHOT]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_MEDIUM_TEE_SHOT);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[10] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_MEDIUM_TEE_SHOT] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(1) + 25);
+            numtips = 1;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_MEDIUM_TEE_SHOT);
         }
     }
     if (CTIP_SpinnaShotTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[11]) {
-            GUI_ShowSwingTip(1, 26);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_SPIN_SHOT]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_SPIN_SHOT);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[11] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_SPIN_SHOT] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 26);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_SPIN_SHOT);
         }
     }
     if (CTIP_TeeSpinnaShotTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[12]) {
-            GUI_ShowSwingTip(1, 28);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_TEE_SPIN_SHOT]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_TEE_SPIN_SHOT);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[12] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_TEE_SPIN_SHOT] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(1) + 28);
+            numtips = 1;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_TEE_SPIN_SHOT);
         }
     }
     if (CTIP_CheckDisabledTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[13]) {
-            GUI_ShowSwingTip(1, 29);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_DISABLED]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_DISABLED);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[13] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_DISABLED] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(1) + 29);
+            numtips = 1;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_DISABLED);
         }
     }
     if (CTIP_FlopShotTrigger(nPlayer)) {
-        if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[14]) {
-            GUI_ShowSwingTip(1, 30);
+        if (!gpSaveData[userID].bCaddieTipsOff && !gpSaveData[userID].aTipsSeen[CADDIETIP_FLOP_SHOT]) {
+            GUI_ShowCaddieTipWindow(CADDIETIP_FULL, CADDIETIP_TEXT_FLOP_SHOT);
             bTipShown = 1;
-            gpSaveData[nProfile].aTipSeen[14] = 1;
+            gpSaveData[userID].aTipsSeen[CADDIETIP_FLOP_SHOT] = 1;
         } else {
-            GUI_ShowSwingTip(2, SwingTips_Pick(2) + 30);
+            numtips = 2;
+            randomnum = Misc_RandFunc(RANDOM_GAME) % numtips;
+            GUI_ShowCaddieTipWindow(CADDIETIP_SHORT, randomnum + CADDIETIP_TEXT_FLOP_SHOT);
         }
     }
     if (bTipShown) {
         GUI_ToggleUI(nPlayer, 0);
-        fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+        GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
     }
 }

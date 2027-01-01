@@ -47,7 +47,7 @@ u8 PasswordManager_TestPassword(char* szCode) {
     int i;
 
     if (strcmp(szCode, "THEKITCHENSINK") == 0) {
-        for (i = 0; i < 30; i++) {
+        for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
             gpPasswordUnlocks->aGolferUnlocked[i] = 1;
         }
         for (i = 0; i < 21; i++) {
@@ -74,14 +74,14 @@ u8 PasswordManager_TestPassword(char* szCode) {
         return 1;
     }
     if (strcmp(szCode, "CANYOUPICKONE") == 0) {
-        for (i = 0; i < 30; i++) {
+        for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
             gpPasswordUnlocks->aGolferUnlocked[i] = 1;
         }
         return 1;
     }
     // One golfer each.
     if (strcmp(szCode, "4REDSHIRTS") == 0) {
-        gpPasswordUnlocks->aGolferUnlocked[1] = 1;
+        gpPasswordUnlocks->aGolferUnlocked[GOLFER_SUPERTIGER_e] = 1;
         return 1;
     }
     if (strcmp(szCode, "ACEINTHEHOLE") == 0) {
@@ -137,7 +137,7 @@ u8 PasswordManager_TestPassword(char* szCode) {
         return 1;
     }
     if (stricmp(szCode, "SHERWOOD TARGET") == 0) {
-        BitArray_SetBit(gPasswordEnteredBits, 6);
+        BitArray_SetBit(gPasswordEnteredBits, PASSWORD_SHERWOOD_TARGET);
         return 1;
     }
     // This code does nothing: the test is made and its result is not used.
@@ -238,8 +238,8 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 39; i++) {
         gpPasswordUnlocks->aAward[i].bWon = 0;
     }
-    for (i = 0; i < 15; i++) {
-        gpPasswordUnlocks->aTipSeen[i] = 0;
+    for (i = 0; i < NUM_CADDIE_TIPS; i++) {
+        gpPasswordUnlocks->aTipsSeen[i] = 0;
     }
     gpPasswordUnlocks->bCaddieTipsOff = 0;
     gpPasswordUnlocks->nTourCardLevel = 0;
@@ -289,7 +289,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     }
     pProfile->szName[10] = 0;
 
-    for (i = 0; i < 30; i++) {
+    for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
         pProfile->aGolferUnlocked[i] = 0;
     }
     for (i = 0; i < 11; i++) {
@@ -375,8 +375,8 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 39; i++) {
         pProfile->aAward[i].bWon = 0;
     }
-    for (i = 0; i < 15; i++) {
-        pProfile->aTipSeen[i] = 0;
+    for (i = 0; i < NUM_CADDIE_TIPS; i++) {
+        pProfile->aTipsSeen[i] = 0;
     }
     pProfile->bCaddieTipsOff = 0;
     pProfile->nTourCardLevel = 0;
@@ -394,7 +394,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     pProfile->aUnread[0] = 0;
     pProfile->aUnread[1] = 0;
     pProfile->nGolferGlove = 0;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < NUM_STYLE_NAMES; i++) {
         SKA_PackName(&pProfile->aGolferNames[i], "");
     }
     pProfile->nGolferBallType = 0;
@@ -409,7 +409,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 }
 
 // The created golfer of a new profile: available, model 0, last name "NoName", nickname "NA", the
-// bag 0x02A7FC44 and every attribute 10 (105 with bit 0x4000 of the session's flags).
+// bag 0x02A7FC44 and every attribute 10 (105 in the demo set-up, SESSION_DEMO_SETUP).
 static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     int i;
 
@@ -422,7 +422,7 @@ static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     pProfile->createdGolfer.uBagMask = 0x02A7FC44;
     for (i = 0; i < NUM_ATTRS; i++) {
         pProfile->createdGolfer.attr[i] = 10;
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_DEMO_SETUP) {
             pProfile->createdGolfer.attr[i] = 105;
         }
     }

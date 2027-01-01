@@ -87,7 +87,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     int i;
     int j;
 
-    fDist = UITransform_GetViewParams()[2];
+    fDist = UITransform_GetViewParams()->fDistance;
     fZ = UI_GetDrawDepth();
     pMtx = UITransform_GetCurrent();
     pColour = UITransform_GetCurrent();
@@ -97,7 +97,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     if (pArc->nTable != -1) {
         pEntry = gpFrontEnd->pFile->pTables->apTables[pArc->nTable]->apEntries[pArc->nEntry];
         pName = pEntry->szName;
-        if (pEntry->uFlags & 1) {
+        if (pEntry->uFlags & UIFILEENTRY_TEXTURE) {
             if (gSession.nGameType == GAMESTATE_FE_RUN) {
                 pBank = gFEtmBanks[pArc->nEntry + pArc->nBankOffset];
                 RenderState_SetBankTexture(pBank, UI_GetTexBankFirstTexture(pBank));
@@ -106,7 +106,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
                 RenderState_SetBankTexture(gpFrontEnd->pTextureBanks->apTextureBanks[nBank],
                                            pEntry->pResource);
             }
-        } else if (pEntry->uFlags & 2) {
+        } else if (pEntry->uFlags & UIFILEENTRY_PICTURE) {
             pPict = (LLPict*)pEntry->pColorOrPict;
             RenderState_SetPicture(pPict);
         }
@@ -116,10 +116,10 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     fInnerX = fInnerY = 0.0f;
-    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.a[0];
-    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.a[1];
-    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.a[2];
-    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a[3];
+    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.r;
+    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.g;
+    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.b;
+    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a;
     vAdd[0] = pAdd->vColorAdd[0];
     vAdd[1] = pAdd->vColorAdd[1];
     vAdd[2] = pAdd->vColorAdd[2];
@@ -262,8 +262,8 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
         UIPoly_UnpackVertex(&aVtx[1], &aPos[1].x, aUV[1], aColour[1], vScale, vAdd);
         UIPoly_UnpackVertex(&aVtx[2], &aPos[2].x, aUV[2], aColour[2], vScale, vAdd);
         UIPoly_UnpackVertex(&aVtx[3], &aPos[3].x, aUV[3], aColour[3], vScale, vAdd);
-        if (pArc->nTable != -1 && (pEntry->uFlags & 2)) {
-            // a movie's picture fills only part of its texture
+        if (pArc->nTable != -1 && (pEntry->uFlags & UIFILEENTRY_PICTURE)) {
+            // a picture fills only part of its texture
             UI_GetPictureUVScale(vPictUV, pPict);
             aUV[0][0] *= vPictUV[0];
             aUV[0][1] *= vPictUV[1];

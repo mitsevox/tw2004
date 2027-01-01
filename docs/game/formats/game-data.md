@@ -155,11 +155,12 @@ container the course loader walks (not yet traced to a file). Per hole:
 
     0x00 s16 ?
     0x02 s16 count            (at most 25)
-    0x04 AITargetDef[count]   0x30 each: f32 x, y, z; u32 ?; s16 links[10] (indices, self = none);
+    0x04 TNode[count]         0x30 each: f32 x, y, z; u32 ?; s16 links[10] (indices, self = none);
                               12 unknown bytes
-    then u8[count][8]         tee set (-1 any), hole (-1 any), skill requirement, aggression
-                              requirement, priority flag, shot shape (0 straight, 1/2 curve,
-                              3/4 punch/lob, 5/6 big curve), power requirement, pad
+    then AITargetRules[count] 8 bytes each: tee set (-1 any), pin position (-1 any), skill,
+                              aggression, priority flag, shot shape (0 straight, 1/2 fade/draw,
+                              3/4 high/low, 5/6 slice/hook), power, pad; an attribute is the
+                              least needed, or, negative, the most allowed
 
 The CPU uses it in `AI_ChooseTarget`.
 

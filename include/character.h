@@ -92,7 +92,7 @@ LAYOUT_ASSERT(SkelPose, 0x1040);
 typedef struct SkelPoseBlock {
     u32  aBits[1];              // 0x00  a bit per morph: its weight was set
     u8   unk4[4];
-    f32  afMorphWeights[SKELPOSE_NUM_MORPHS];   // 0x08  0 when the buffer is taken (SKABlendData_Init)
+    f32  aMorphWeights[SKELPOSE_NUM_MORPHS];   // 0x08  0 when the buffer is taken (SKABlendData_Init)
 } SkelPoseBlock;
 LAYOUT_ASSERT(SkelPoseBlock, 0x58);
 
@@ -170,6 +170,8 @@ LAYOUT_ASSERT(Bone, 0x30);
 #define DYNCHAIN_NUM_PANTS    6
 #define DYNCHAIN_NUM_SLEEVES  6
 
+#define SKEL_NUM_BONE_IDS  0x59     // the entries of gSkelBoneNames before its NULL
+
 // A character's model: its bones.
 typedef struct CharModel {
     s32       nBones;           // 0x000
@@ -184,9 +186,10 @@ typedef struct CharModel {
     u32       aPosUpdateBits[4]; // 0x024  }   position only where the second is, then sets them all
     BonePose* pPoses;           // 0x034  one per bone; freed with the model
     Skeleton* pSkel;            // 0x038
-    u8        aBone[0x59];      // 0x03C  each bone id's index (CharModel_GetBoneIndex), 0xFF none; SKEL_GenerateBoneLookupTable
-                                //        fills it in by name
-    u8        aBone2[0x59];     // 0x095  by bone index, the index CharModel_GetBoneIndexMapped
+    u8        aBone[SKEL_NUM_BONE_IDS];   // 0x03C  each bone id's index
+                                //        (CharModel_GetBoneIndex), 0xFF none;
+                                //        SKEL_GenerateBoneLookupTable fills it in by name
+    u8        aBone2[SKEL_NUM_BONE_IDS];  // 0x095  by bone index, the index CharModel_GetBoneIndexMapped
                                 //        gives while bLeftHanded is set
                                 //        (SKEL_GenerateLeftHandedTable: itself, or the other bone
                                 //        of a pair)
@@ -303,13 +306,13 @@ void  DynChain_Destroy(DynChain* pChain);
 void  DynChain_Reset(DynChain* pChain, CharModel* pModel);
 void  DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta);
 
-// mtalib.c (Skeleton.c reads it): the bone names, by bone id (the first is empty);
+// The bone names, by bone id (the first is empty, and a NULL follows the last);
 // SKEL_GenerateBoneLookupTable finds the model's bones by them. The ids the golfer code uses: 0x15
 // rwrst (the right wrist), 0x36 rhip, 0x38 rknee, 0x39 rankl, 0x3A rtoe, 0x44-0x48 the left leg's
 // (lhip, lthitwst, lknee, lankl, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead,
 // SKEL_BONE_GBALL1. The model loader (SKEL_LoadFromMem) copies the first 8 bytes of SKEL_BONE_GBALL1's
 // name into each bone it adds as the bone's uId.
-extern char* gSkelBoneNames[90];
+extern char* gSkelBoneNames[SKEL_NUM_BONE_IDS + 1];
 // Bone ids: indexes into gSkelBoneNames, named for their entry.
 typedef enum SkelBoneId {
     SKEL_BONE_TAIL1 = 0xB,        // "tail1": a ponytail's first bone
@@ -373,8 +376,8 @@ typedef struct Clip {
     u64    uClubBoneId;         // 0x90  looked up in gClubBoneIds (FEgolferanim.c FE_SetupCharState)
     u8     unk98[8];
     char   name[0x20];          // 0xA0  (SKA_SwapHeader swaps 0xA0 and 0xB0 as 16 bytes each, then words)
-    void*  pUnreadLoadedAt;     // 0xC0  itself (SKA_PatchMemory), or the start of the buffer it was aligned
-                                //       up in (SKA_LoadFromMem); not read
+    void*  pMemory;             // 0xC0  what SKA_Free frees: the clip itself (SKA_PatchMemory), or the buffer
+                                //       it was aligned up in (SKA_LoadFromMem)
     u8*    pTracksEnd;          // 0xC4  just past the last track
     u8*    pFrameData;          // 0xC8  the same; SKA_DistributePointers lays out the streams from here
     f32    fBlendClipFraction;  // 0xCC  how far along the swing is, 0..1 (SKA_GetBlendClipFraction;
@@ -393,14 +396,16 @@ typedef struct Clip {
     u8*    pRanges;             // 0xEC  the tracks' ranges, 0x18 bytes each (ClipTrack.aRange)
     u8*    pKeys;               // 0xF0  the tracks' packed keys, nFrames * 6 bytes each
                                 //       (ClipTrack.pKeys)
-    u8*    pMtaLib;             // 0xF4  the clip's own morph library (an MtaLib; nMtaLibBytes non-zero:
-                                //       SKA_PatchMemory links it), played with the clip
+    struct MtaLib* pMtaLib;     // 0xF4  the clip's own morph library, played with the clip; NULL when
+                                //       nMtaLibBytes is 0
     u8*    p8BitAxes;           // 0xF8  } the axis masks (two bits a bone) of the 8-bit and the
     u8*    p16BitAxes;          // 0xFC  }   16-bit stream (SKAUtil_EulerAnglesToQTs8 / 16's pBits)
 } Clip;
 
-void SKA_FreeClip(Clip* pClip);         // GoShaderObjectCommon_MorphAnimManager_Gc.c
 LAYOUT_ASSERT(Clip, 0x100);
+
+// SKA.c
+void SKA_Free(Clip* pSKA);
 
 // One of a clip's tracks (Clip.pTracks; SKA_SwapTracks swaps them as four words). A track with flag
 // 0x10 has its own keys: nFrames points packed as three u16s (SKA_Expand16BitPoint expands one with
@@ -469,8 +474,7 @@ int   SKA_SampleBlendClip(Clip* pClip, f32* pOut, f32 fTime);
 void  SKA_SwapClip(u8* p);
 Clip* SKA_PatchMemory(Clip* pClip, u32 uAram);
 void  SKA_SetLeftHanded(u8 v);
-// mtalib.c (pUnused is not read)
-int  MtaLib_ApplyToPose(void* pUnused, struct MtaLib* pLib, SkelPose1* pPose, f32 fTime);
+int  MtaLib_ApplyToPose(struct Character* pChar, struct MtaLib* pLib, SkelPose1* pPose, f32 fTime);
 // animblender.c: make pNode a blend node that mixes its children with pfnBlend at fWeight.
 void SKABlender_SetBlender(SKABlendNode* pNode, SKABlendFn pfnBlend, f32 fWeight);
 f32  SKABlender_GetEndTime(SKABlendNode* pNode);  // animblender.c: the latest end time under pNode
@@ -610,16 +614,6 @@ LAYOUT_ASSERT(TSKATime, 0x138);
 
 void SKATime_Init(TSKATime* pPlayer);    // animblender.c: reset a player
 
-// How a character is lit on one course (an entry of Character.pCourseLights, 0x30 bytes): Skin.c hands
-// it to LF_vSetLightModifiers as a LightParams. Read from the CHR object by Character_CreateFromMem.
-typedef struct CharLightParams {
-    f32   vKeyLightColor[3];    // 0x00
-    f32   fUnread;              // 0x0C  1 when loaded; not read
-    u32   aLightIntensities[6]; // 0x10  f32s, swapped as words: the ambient light's, then directional lights
-                                //       3, 2, 1 and 0's; the last one has no effect
-    u8    unk28[0x30 - 0x28];
-} CharLightParams;
-LAYOUT_ASSERT(CharLightParams, 0x30);
 
 // What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model:
 // gCharModelDefs, or gCharModelDefsSplit in split screen; a table of 0x10-byte entries and their
@@ -758,8 +752,8 @@ typedef struct Character {
     CharModel* pModel;          // 0x038
     struct Skin* pSkin;         // 0x03C  its body's skin (Skin.c), the first of apSkins
     s32   nCourseLights;        // 0x040  entries in pCourseLights
-    struct CharLightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
-                                           //        the character (Character_Free)
+    struct LightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
+                                       //        the character (Character_Free)
     s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
@@ -898,10 +892,8 @@ typedef struct Character {
     f32   vAvgGroundNormal[4];  // 0x179C  the average ground normal under the four foot points
                                 //         (Character_PlaceFeetOnGround); Character_KeepClubOutOfGround
                                 //         acts only while its y is above 0.9
-    struct CharSliderDefs* pSliderDefs; // 0x17AC  its body sliders (CharSliders.c), made by
-                                //         CharSlider_CreateDefinitionsFromMem in
-                                //         Character_CreateFromMem; Character_ApplyCrAPSettings
-                                //         applies them
+    struct CharSlider_SliderDefinitions_t* pSliderDefs;    // 0x17AC  its body sliders
+                                //         (CharSliders.c), NULL when its file has none
     void (*pfnPreBones)(void);  // 0x17B0  called by Character_UpdateAnimation before the bones are
                                 //         transformed; cleared by Character_Create
     s8    nView;                // 0x17B4  the view Skin.c poses the skins for and picks their parts in
@@ -925,7 +917,7 @@ typedef struct ViewSlot {
     Character* pChar;           // 0x4
 } ViewSlot;
 
-extern ViewSlot gViewSlots[5];          // per player
+extern ViewSlot gViewSlots[NUM_PLAYER_SLOTS]; // per player
 
 // Club names as 64-bit ids ("IGdriver", [1] unset, "IGputter", "IGiron3", "IGiron7", "IGwedge"),
 // set by Legacy_Character_InitModule; FEgolferanim compares ids against them.
@@ -988,10 +980,10 @@ typedef struct AnimStream {
                                 //         AnimStream_EndRead); NULL: no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
     AnimStreamBuf bufs[2][2][8][6];     // 0x0008  [double buffer][group index][style][club class]
-    AnimStreamPlayer players[5];        // 0x0608
+    AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
     void* pRead;                // 0x1C9C  the read buffer
     s32   nReadSize;            // 0x1CA0
-    s32   aPlayerBytes[5];      // 0x1CA4  bytes each player's clips need
+    s32   aPlayerBytes[NUM_PLAYER_SLOTS]; // 0x1CA4  bytes each player's clips need
     s32   nBytes;               // 0x1CB8  bytes the stream uses in all
     s32   hFile;                // 0x1CBC  the open file, -1 none
     s32   nState;               // 0x1CC0  0 idle, 1 reading, 2 read (AnimStream_OnReadDone)
@@ -1058,7 +1050,10 @@ void  SKEL_SetExtraRightShoulderRotation(CharModel* pModel, f32* pRot);
 void  SKEL_RelaxIK(Skeleton* pSkel);
 void  SKEL_TransitionIK(Skeleton* pSkel, u8 b, f32 f);
 void  SKEL_ResetBoneScales(CharModel* pModel);
-void  SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 f);
+#define SKEL_SCALE_X  1     // SKEL_ScaleBone's uAxes
+#define SKEL_SCALE_Z  2
+#define SKEL_SCALE_Y  4
+void  SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale);
 void  SKEL_InitModule(void);
 void  SKEL_CloseModule(void);
 void  SKEL_Free(CharModel* pModel);
@@ -1338,34 +1333,21 @@ f32   fn_80062C28(Character* pChar);    // how far the animation still has to ru
 
 // ---- mtalib.c --------------------------------------------------------------------------------
 
-// A group of items of a 'MAL ' bank.
-typedef struct MalGroup {
-    int    nNum;                // 0x0
-    void** apItem;              // 0x4
-} MalGroup;
+// A morph animation library: records, one for a block of the pose buffer, of entries, each the track
+// of one morph's weight. In memory the header, the records, all their entries and then each entry's
+// data follow each other.
 
-// A bank loaded from a 'MAL ' stream object (0x1C bytes): up to three groups of items, one picked
-// at random by MtaLib_GetRandom.
-typedef struct MalBank {
-    int      nNumGroups;        // 0x00
-    MalGroup aGroup[3];         // 0x04
-} MalBank;
-LAYOUT_ASSERT(MalBank, 0x1C);
-
-// An animation library as MtaLib_SwapAndLink byte-swaps and links it in place: a 0x34-byte header,
-// its records, each record's entries, then each entry's data (4-byte aligned). An entry is a track
-// of one value per frame, a byte each: frame byte b gives fLo + (fHi - fLo) * b / 256
-// (MtaLib_GetEntryFrames).
+// One morph's weight over time, a byte per frame: byte b is fLow + (fHigh - fLow) * b / 256.
 typedef struct MtaEntry {
     u8     unk00[0x20];
-    s32    nMorph;              // 0x20  the morph whose weight it drives (SkelPoseBlock.afMorphWeights);
+    s32    nMorph;              // 0x20  the morph whose weight it drives (SkelPoseBlock.aMorphWeights);
                                 //       < 0: none
     s32    nBytes;              // 0x24  the bytes of its data
     s32    nLastFrame;          // 0x28
     f32    fFrameTime;          // 0x2C  the time per frame
     u8     unk30[4];
-    f32    fLo;                 // 0x34
-    f32    fHi;                 // 0x38
+    f32    fLow;                // 0x34
+    f32    fHigh;               // 0x38
     u8*    pData;               // 0x3C  a byte per frame
     u8     unk40[0x48 - 0x40];
 } MtaEntry;
@@ -1381,22 +1363,36 @@ LAYOUT_ASSERT(MtaRecord, 0x2C);
 
 typedef struct MtaLib {
     u8     unk00[0x14];
-    s32    nBytes;              // 0x14  the library's size (MtaLib_LoadBank allocates it)
+    s32    nBytes;              // 0x14  the library's size, with all its data
     u8     unk18[4];
-    f32    fDuration;           // 0x1C  its end time (CharacterState_AddMorphBlendData plays it up to this)
+    f32    fDuration;           // 0x1C  its end time
     s32    nRecords;            // 0x20
     u8     unk24[0x30 - 0x24];
     MtaRecord* pRecords;        // 0x30
 } MtaLib;
 LAYOUT_ASSERT(MtaLib, 0x34);
 
+#define MALBANK_NUM_GROUPS 3
+
+// The libraries of a 'MAL ' bank one is picked from at random (MtaLib_GetRandom).
+typedef struct MalGroup {
+    int      nLibs;             // 0x0
+    MtaLib** apLibs;            // 0x4
+} MalGroup;
+
+// A bank of morph animation libraries, loaded from a 'MAL ' stream object.
+typedef struct MalBank {
+    int      nGroups;           // 0x00  groups the object had; only those are set
+    MalGroup aGroups[MALBANK_NUM_GROUPS];   // 0x04
+} MalBank;
+LAYOUT_ASSERT(MalBank, 0x1C);
+
 MtaLib* MtaLib_SwapAndLink(MtaLib* pLib, s32* pnSize);    // char.c: swap and link a library; *pnSize: its bytes
-void    MtaLib_Link(MtaLib* pLib);                  // mtalib.c: link a library already in the
-                                                    // game's byte order
+void    MtaLib_Link(MtaLib* pLib);      // the same, for a library already in the GameCube's byte order
 
 MalBank* MtaLib_GetBank(int nBank);
-void*    MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnNum, int n);
-void     MtaLib_Free(void* pItem);
+MtaLib*  MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnUnused, int nUnused);
+void     MtaLib_Free(MtaLib* pLib);
 
 void Character_PreHoleInit(void);
 void Character_InitSKATags(Character* pChar, Clip* pBlend, f32 fStart);

@@ -146,9 +146,9 @@ typedef struct SaveImage {
     u8   aBanner[0x1800];       // 0x00040  from the 'MCB ' object
     u8   aIcon[0x800];          // 0x01840  from the 'MCI ' object
     u32  uFlags;                // 0x02040  MC_SAVE_* below
-    GameOptions options;        // 0x02044  gSession.options
+    GAME_OPTIONS_t options;     // 0x02044  gSession.options
     SaveRecords records;        // 0x020CC
-    Replay aReplay[NUM_SAVE_REPLAYS];           // 0x06CF8  saved shots (gReplayData)
+    REPLAY_MOMENT_t aReplay[NUM_SAVE_REPLAYS];  // 0x06CF8  saved shots (gReplayData)
     SaveProfile aProfile[NUM_SAVE_PROFILES];    // 0x0B8C0
     s32  nLastSavedProfile;     // 0x4D0C0  -> gMCLastSavedProfile when MC_SAVE_LAST_PROFILE is set
     SaveTrailer trailer;        // 0x4D0C4
@@ -210,8 +210,8 @@ void MC_Disconnect(void);
 // The space a save of kind nKind needs (0-2 the game's save, 3 the EA Sports Bio): compared with
 // MCCardState.nFreeBlocks. arg2 is not used.
 s32  MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind);
-s32  fn_8009D390(s32 nPort, s32 nSlot);
-s32  fn_8009D3DC(s32 nPort, s32 nSlot);
+s32  MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot);
+s32  MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot);
 s32  fn_8009D50C(s32 nPort, s32 nSlot);     // new files an EA Sports Bio save needs (0 or 1)
 s32  MC_FileExists(s32 nPort, s32 nSlot, const char* pName);
 s32  MC_MountCard(s32 nPort, s32 nSlot);     // mount the card; 0, or -22 when it was mounted already

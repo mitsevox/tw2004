@@ -1,75 +1,68 @@
 file	state	commit	reviewer
+AI_Core.c	done	b95df6aa	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
-BootCourse.c	open		
-CaddieTips.c	open		
+BallGlow.c	done	b1ad6664	claude-review
+CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
-CalendarScreen.c	open		
+CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
-CharSliders.c	open		
-Code8002BBB0.c	open		
-Code8002C984.c	open		
+CharSliders.c	done	5c42e219	claude-review
 Code8002DB80.c	open		
-Code8002EE1C.c	open		
-Code80090940.c	open		
-Code8009B340.c	open		
 DynObjBallHit.c	open		
-Code800B1D3C.c	open		
-Code800B7210.c	open		
-Code800BA940.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
 Common/TagFile/TagFile.c	open		
 CourseInfo.c	done	1e497408	claude-review
-DepthField.c	open		
+Demo.c	done	d45e541a	claude-review
+DepthField.c	done	d474e65a	claude-review
 DiscCheck.c	open		
 DiscError.c	open		
+DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	open		
 DynamicRenderingBuffer.c	open		
 EASB.c	open		
 EASBStorage.c	open		
 EASportsBio.c	open		
 Earnings.c	open		
-FEObject.c	open		
+Expert.c	done	7dcd99c1	claude-review
+FEObject.c	done	9afcaac2	claude-review
 FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	open		
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
 FE_CrAPDB.c	open		
 FE_CrAPMessages.c	open		
-FE_LogoDesign.c	open		
+FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
 FE_MessageTable.c	open		
 FE_PGATourMessages.c	open		
 FEgolferanim.c	open		
-GameAnalysis.c	open		
 GameAudio.c	open		
 GameEffects.c	open		
 GameHoleContests.c	open		
 GameMessages.c	open		
 GameMode.c	open		
 GameMode11.c	open		
-GameMode12.c	open		
+GameMode12.c	done	1aeed241	claude-review
 GameMode22.c	open		
 GameMode26.c	open		
-GameMode4Menu.c	open		
+GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
-GameMode7.c	open		
+GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
 GameModeAlternateShot.c	open		
-GameModeBattle.c	open		
-GameModeBestBall.c	open		
 GameModeDriverPGATour.c	open		
 GameModeDriverRTE.c	open		
 GameModeFourBall.c	open		
-GameModeMatch.c	open		
-GameModeReplay.c	open		
-GameModeStableford.c	open		
-GameModeStroke.c	open		
-GameMode_Practice.c	open		
+GameMode_Battle.c	done	396f100b	claude-review
+GameMode_BestBall.c	done	2b73d466	claude-review
+GameMode_Match.c	done	74c12877	claude-review
+GameMode_Practice.c	done	b675e0d1	claude-review
+GameMode_Replay.c	done	bb1c8ded	claude-review
 GameMode_SkillZoneBase.c	open		
 GameMode_SkillZoneCapture.c	open		
 GameMode_SkillZoneHorse.c	open		
@@ -77,12 +70,15 @@ GameMode_SkillZoneTarget.c	open
 GameMode_SkillZoneTargetToTarget.c	open		
 GameMode_SkillZoneTimed.c	open		
 GameMode_Skins.c	open		
+GameMode_Stableford.c	done	44f40d16	claude-review
+GameMode_Stroke.c	done	c0e6faf8	claude-review
 GameRound.c	open		
 GameUI.c	open		
 GameUICommands.c	open		
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	open		
+GoBallShadow.c	done	69337c97	claude-review
 GoBreakLine.c	open		
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
@@ -93,22 +89,21 @@ GoDynObjBase.c	open
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
 GoEntry.c	open		
-GoFog.c	open		
+GoFog.c	done	e9e76655	claude-review
 GoFrameBuf.c	done	8c0e7adf	claude-review
 GoGolfCam.c	open		
 GoGrass.c	open		
 GoGreenGrid.c	open		
-GoHoleLoader.c	open		
-GoLightFogEnv.c	open		
+GoHoleLoader.c	done	9bfb0d3b	claude-review
+GoLightFogEnv.c	done	f7d1a45a	claude-review
 GoLighting.c	open		
-GoObjShadow.c	open		
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
-GoRenderSurface.c	open		
-GoShaderObjectCommon_MorphAnimManager_Gc.c	open		
+GoRenderSurface.c	done	4906e192	claude-review
+GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
-GoShaderObjectCommon_TexAnimManager_Gc.c	open		
-GoShaderObjectContainer_OBFData_Gc.c	open		
+GoShaderObjectCommon_TexAnimManager_Gc.c	done	60d959bc	claude-review
+GoShaderObjectContainer_OBFData_Gc.c	done	1629c076	claude-review
 GoShaderObject_Glows_Gc.c	open		
 GoShaderObject_Grass_Gc.c	open		
 GoShaderObject_Particle_Gc.c	open		
@@ -118,13 +113,13 @@ GoShaderObject_PrelitTexturedMorph_Gc.c	done	3ca8191c	claude-review
 GoShaderObject_PrelitTextured_Gc.c	done	e9d81c8e	claude-review
 GoShaderObject_PrelitUVAnimation_Gc.c	open		
 GoShaderObject_Rain_Gc.c	open		
+GoSignature.c	done	d5de21af	claude-review
 GoStaticCam.c	done	3dfcfcd0	claude-review
 GoTerrain.c	open		
 GoTerrainCollision.c	done	889ca522	claude-review
 GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review
-Golfer.c	open		
-GxUtil.c	open		
+GxUtil.c	done	271e0b79	claude-review
 HLAudMaster.c	done	b381299d	claude-review
 HoleScore.c	open		
 LLDisSt_Gc.c	open		
@@ -145,7 +140,7 @@ LLTex.c	open
 LLTexGrp.c	open		
 LLTime.c	done	49974e64	claude-review
 LLVideo.c	open		
-LadderMap.c	open		
+LadderMap.c	done	8af28b75	claude-review
 LadderedMode.c	open		
 MC.c	open		
 MC_Gc.c	open		
@@ -157,9 +152,11 @@ PGATourSimulation.c	open
 PasswordManager.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	open		
-PsMgr.c	open		
+PsMgr.c	done	560f1c8e	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
-Replay.c	open		
+Replay.c	done	c84088a8	claude-review
+SFXGlow.c	done	4d7ecb7e	claude-review
+SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
@@ -170,10 +167,12 @@ SitDevStateVector.c	open
 SitDevTrigger.c	open		
 Skeleton.c	open		
 Skin.c	open		
-SkinBurn.c	open		
-SkinMorph.c	open		
+SkinBurn.c	done	d5de21af	claude-review
+SkinMorph.c	done	4be32240	claude-review
 SkinPart.c	open		
 SkinUtil.c	done	83bbdccf	claude-review
+SpudUI.c	done	30432b25	claude-review
+StartupMessages.c	done	0006c90c	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
 SunFlr.c	open		
@@ -201,7 +200,7 @@ UMath.c	done	db5f2ece	claude-review
 UMemPool.c	done	db5f2ece	claude-review
 UNetwork.c	done	e81334d8	claude-review
 UObject.c	done	23ee123c	claude-review
-UObject3D.c	open		
+UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	open		
@@ -213,9 +212,10 @@ char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	open		
 event.c	open		
 fe_craputils.c	open		
-fe_stats.c	open		
+fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
-goballfx.c	open		
+globals.c	done	f2c298ad	claude-review
+goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
 hlaudemitter.c	done	6e08fca1b823	claude-review
@@ -229,12 +229,12 @@ hlaudtrackstm.c	open
 hlaudvoice.c	open		
 hwsBurn.c	open		
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
-hwsOverride_Gc.c	open		
+hwsOverride_Gc.c	done	8d9e66aa	claude-review
 hwsRender_Gc.c	open		
 maddec.c	open		
-maddeca.c	open		
-madidct.c	open		
-mtalib.c	open		
+maddeca.c	done	b4f61878	claude-review
+madidct.c	done	f9d97c21	claude-review
+mtalib.c	done	a75d7ec7	claude-review
 rcmp_mad_codec.c	open		
 shadow.c	open		
 ska_shared.c	open		
@@ -244,13 +244,14 @@ stateFunc.c	open
 statemain.c	done	eee7aafb	claude-review
 target.c	open		
 uiArc.c	open		
-uiEATrax.c	open		
+uiEATrax.c	done	23240ea3	claude-review
 uiLoadFile.c	open		
 uiObject.c	open		
+uiPicture.c	done	98a74091	claude-review
 uiProcessInterface.c	open		
 uiProcessPolygon.c	open		
 uiText.c	open		
-uiTransform.c	open		
+uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
 user.c	done	d1383be8	claude-review
 weather.c	open		

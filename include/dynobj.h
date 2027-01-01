@@ -6,6 +6,7 @@
 #define DYNOBJ_H
 
 #include "engine.h"
+#include "obfdata.h"
 
 // A type's message handler: nMsg, the object (NULL for DYNOBJ_MSG_SIZE) and two message arguments
 // (UKernel.c passes 0 for the second when a message has one).
@@ -156,7 +157,7 @@ typedef struct UObjMeshInfo {
                                 //       without depth writes (GoTerrain.c Ter_SetObjectRenderState)
     s16  nParts;                // 0x8C  how many parts it has, each with an array set of its own
                                 //       (at most UOBJ_NUM_ARRAY_SETS)
-    u16  nFrame;                // 0x8E  the position array its first part draws
+    u16  nFrame;                // 0x8E  -> UObjPartDesc.nFrame
 } UObjMeshInfo;
 
 #define UOBJMESH_DRAW_CONSTANT_ALPHA 1      // drawn with the renderer's constant alpha
@@ -189,7 +190,8 @@ typedef struct UObjPartDesc {
     s16  nParts;                // 0x00  how many parts the mesh has
     u8   unk2[0x4 - 0x2];
     s32  nCmdHalfwords;         // 0x04  how many u16s pCmds holds
-    u16  nFrame;                // 0x08  the position array the part draws
+    u16  nFrame;                // 0x08  the position array the display list sets, when it sets one, and
+                                //       the one a morph rewrites
     u16  uFlags;                // 0x0A  UOBJMESH_DRAW_CONSTANT_ALPHA
     u8*  pCmds;                 // 0x0C  the drawing commands the display list is built from
 } UObjPartDesc;
@@ -217,35 +219,15 @@ typedef struct UObjMesh {
     s32  nDrawPart;             // 0x28  the part drawn (Object_DrawMesh): always 0
 } UObjMesh;
 
-#define UOBJ_NUM_FRAMES 5       // the most position arrays an array set holds
-
-// A set of a model's vertex arrays, each NULL when the model has none. A model has four: set 0 is its
-// own, and the others, made for meshes with more than one part, have their own copy of the positions
-// so that each part can move. The container type's functions see it as an
-// SD_SContainerData_OBFData (obfdata.h).
+// A set of a model's vertex arrays. A model has four: set 0 is its own, and the others, made for
+// meshes with more than one part, have their own copy of the positions.
 typedef struct UObjArraySet {
-    f32* apPos[UOBJ_NUM_FRAMES];    // 0x00  the positions (three f32s a vertex), an array a frame
-    void* pTexCoords;           // 0x14
-    void* pColors;              // 0x18
-    void* pNormals;             // 0x1C
-    u16  aPosCounts[UOBJ_NUM_FRAMES];   // 0x20  } how many elements each array has
-    u16  nTexCoords;            // 0x2A  }
-    u16  nColors;               // 0x2C  }
-    u16  nNormals;              // 0x2E  }
+    SD_SContainerData_OBFData arrays;   // 0x00  what the container type's functions see
     s32  nType;                 // 0x30  its container type, or UOBJARRAYSET_NOT_MADE
     UObjSetFuncs* pFuncs;       // 0x34  its type's functions
 } UObjArraySet;
 
 #define UOBJARRAYSET_NOT_MADE -1
-
-#define UOBJ_MAX_ARRAY_CHUNKS 15
-
-// The vertex array chunks at the start of a model's data. The container type's functions see it as an
-// SD_SContainerData_OBFData_Init (obfdata.h).
-typedef struct UObjArrayList {
-    s32  nChunks;               // 0x00
-    u8*  apChunks[UOBJ_MAX_ARRAY_CHUNKS];   // 0x04  each chunk's data
-} UObjArrayList;
 
 // The head of a chunk of a model's data.
 typedef struct UObjChunk {
@@ -269,13 +251,15 @@ typedef struct UObjModelRoot {
 } UObjModelRoot;
 LAYOUT_ASSERT(UObjModelRoot, 0xF0);
 
+// The most levels of detail a model has.
+#define UOBJ_NUM_LODS 3
+
 // A TObject's model (TObject.pModel).
 typedef struct UObjModel {
     u8   unk0[0x10];
     UObjModelRoot* pRoot;       // 0x10  its mesh tree and its arrays
-    UObjMesh* apLod[6];         // 0x14  its levels of detail (the first four all the same: it has
-                                //       none); UObject3D.c Object_CreateModel fills the first three from
-                                //       its mesh group and clears the last three
+    UObjMesh* apLod[UOBJ_NUM_LODS * 2];     // 0x14  its levels of detail, NULL past the last one: the
+                                //       first half from the model's data, the second half always NULL
     f32  vUnreadCenter[3];      // 0x2C  its first level of detail's UObjMeshInfo.vCenter
                                 //       (Kernel_InitObjectFromDef); not read
     u8   unk38[0x5C - 0x38];
@@ -283,13 +267,14 @@ typedef struct UObjModel {
                                 //       level of detail's (UObjMeshInfo.fRadius) here
     u8   unk60[0x7C - 0x60];
 } UObjModel;
-LAYOUT_ASSERT(UObjModel, 0x7C);     // UObject3D.c Object_CreateModel allocates 0x7C bytes
+LAYOUT_ASSERT(UObjModel, 0x7C);
 
-// UObject3D.c: a model made from its stream data.
+// UObject3D.c: a model made from its stream data, and the recorded display list's start-up and
+// shut-down.
 UObjModel* Object_CreateModel(u8* pData);
 UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused);   // builds a model from its stream data
-void       fn_80045D18(void);
-void       fn_80045D5C(void);
+void       Object_InitStateList(void);
+void       Object_ShutdownStateList(void);
 
 // LLObj_Gc.c: a mesh part, through its type's functions. pDesc is a UObjPartDesc.
 void ObjPart_Shutdown(UObjMeshPart* pPart);
@@ -331,7 +316,9 @@ LAYOUT_ASSERT(TObject, 0x118);
 // TObject.uFlags.
 #define TOBJECT_UNREAD_1  0x01  // } set by a dynamic object's setup (DYNOBJ_TOBJECT_FLAGS) and on
 #define TOBJECT_UNREAD_10 0x10  // }   GoDynObj.c's 'TEO ' 10000; nothing reads them
-#define TOBJECT_HAS_LODS  0x04  // the model's four levels of detail are not all the same
+#define TOBJECT_HAS_LODS  0x04  // the first four entries of the model's apLod are not all the same. The
+                                // fourth is always NULL, so any model with a first level of detail
+                                // gets it
 #define TOBJECT_UNREAD_40 0x40  // set by a dynamic object's setup (DYNOBJ_HIDE_WITH_FLAG_OUT); nothing
                                 // reads it
 
@@ -532,9 +519,9 @@ LAYOUT_ASSERT(DynObj_sDivotMgr, 0x100);
 // divot hole, the pitch marks, and the models drawn without an object of their own, which
 // DynObj_InitForHole makes from the 'TEO ' objects.
 typedef struct DynObj_sDynObjMgr {
-    DynObj_sTeeMgr aTeeMgr[5];          // 0x000
-    DynObj_sDivotMgr aDivotMgr[5];      // 0x514
-    DynObj* apDivotHole[5];             // 0xA14  each player's divot hole, NULL when there is none
+    DynObj_sTeeMgr aTeeMgr[NUM_PLAYER_SLOTS]; // 0x000
+    DynObj_sDivotMgr aDivotMgr[NUM_PLAYER_SLOTS]; // 0x514
+    DynObj* apDivotHole[NUM_PLAYER_SLOTS]; // 0xA14  each player's divot hole, NULL when there is none
     DynObj* apPitchMark[10];            // 0xA28  the pitch marks, used in turn ...
     s32  nNextPitchMark;                // 0xA50  ... the next one
     TObject* pBallModel;                // 0xA54  the ball, drawn for every player

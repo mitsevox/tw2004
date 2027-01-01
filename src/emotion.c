@@ -4,7 +4,7 @@
 #include "game.h"
 #include "physics.h"
 
-PlayerEmotion gPlayerEmotions[5];
+PlayerEmotion gPlayerEmotions[NUM_PLAYER_SLOTS];
 
 static void fn_8006AE50(int nPlayer);
 static void fn_8006B0B8(int nPlayer);
@@ -71,7 +71,7 @@ void fn_8006AAB4(int nPlayer, int nResult) {
     gPlayerEmotions[nPlayer].nPredictedType = gPlayerEmotions[nPlayer].nEmotionType;
     gPlayerEmotions[nPlayer].nPredictedStrength = gPlayerEmotions[nPlayer].nEmotionStrength;
 
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)
             && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) {
         gPlayerEmotions[nPlayer].nAnimationType = 2;
         gPlayerEmotions[nPlayer].nPredictedAnimationType = 2;
@@ -231,12 +231,12 @@ static void fn_8006B0B8(int nPlayer) {
         gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         return;
     }
-    fn_8006BE80(gPlayers[nPlayer].vBall, gPlayers[nPlayer].vTarget, vToTarget);
+    fn_8006BE80(gPlayers[nPlayer].Pos, gPlayers[nPlayer].targetPos, vToTarget);
     vToTarget[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(vToTarget));
     gPlayerEmotions[nPlayer].nEmotionType = 2;
-    switch (gPlayers[nPlayer].nShotKind) {
-    case 0:
+    switch (gPlayers[nPlayer].type) {
+    case SHOT_TYPE_PUTT_e:
         if (fDist > 20.0f) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         } else if (fDist > 10.0f) {
@@ -245,7 +245,7 @@ static void fn_8006B0B8(int nPlayer) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 0;
         }
         break;
-    case 1:
+    case SHOT_TYPE_DRIVE_e:
         if (fDist > 250.0f) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         } else if (fDist > 100.0f) {
@@ -254,14 +254,14 @@ static void fn_8006B0B8(int nPlayer) {
             gPlayerEmotions[nPlayer].nEmotionStrength = 0;
         }
         break;
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
+    case SHOT_TYPE_CHIP_e:
+    case SHOT_TYPE_PITCH_e:
+    case SHOT_TYPE_PUNCH_e:
+    case SHOT_TYPE_FLOP_e:
+    case SHOT_TYPE_UNUSED1_e:
         gPlayerEmotions[nPlayer].nEmotionStrength = 0;
         break;
-    case 7:
+    case SHOT_TYPE_UNUSED2_e:
         gPlayerEmotions[nPlayer].nEmotionStrength = 2;
         break;
     default:
@@ -370,7 +370,7 @@ void fn_8006B2C4(int nPlayer, u8 bBefore) {
 
 // Reaction 0: from how the swing's power compares with the power the target asked for.
 static void fn_8006B57C(int nPlayer) {
-    f32 fWanted = AI_PowerForTarget(nPlayer);
+    f32 fWanted = EXPERT_ChooseStrength(nPlayer);
     f32 fMiss;
 
     if (fWanted > 0.95f && SW_vGetShotPower(nPlayer) > 1.0f && SW_vGetShotPower(nPlayer) > 1.0f) {
@@ -441,8 +441,8 @@ static void fn_8006B87C(int nPlayer) {
     f32 fDot;
     int nLevel;
 
-    fn_8006BE80(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vBall, vAim);
-    fn_8006BE80(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].vBall, vShot);
+    fn_8006BE80(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].Pos, vAim);
+    fn_8006BE80(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos, vShot);
     vAim[1] = 0.0f;
     vShot[1] = 0.0f;
     if (0.0f != vAim[0] && 0.0f != vAim[2]) {

@@ -94,7 +94,7 @@ LAYOUT_ASSERT(TGD_MaterialInfo, 0x44);
 enum {
     SURFACE_OBJECT = 13,            // given to a ball that hits a world object (DynObj_FindBallHit)
     SURFACE_FAIRWAY = 14,           // also the ground the chip distances were measured on
-    SURFACE_GREEN = 16,
+    SURFACE_GREEN = 16,             // one of the greens' rows; what a target on the cup counts as
     SURFACE_THICK_ROUGH = 26,       // } the rows Physics_SetLie gives a ball in rough and sand, one
     SURFACE_ROUGH_HIGH = 27,        // } for each lie it can roll there (Lie_t)
     SURFACE_ROUGH = 28,             // }
@@ -109,10 +109,10 @@ enum {
     SURFACE_FLAGSTICK = 90,         // what Ter_CheckForPinCollision gives a ball that hits the stick:
                                     // it fires EVENT_CollisionPin, and a ball in the air loses its
                                     // spin (Physics_CheckTerrainCollisions)
-    SURFACE_CUP = 98,               // a ball that would go out of play on it is holed instead, as on
-                                    // SURFACE_CUP_BEVEL
+    SURFACE_CUP = 98,               // SURFCLASS_CUP_e's row: a ball that would go out of play on it is
+                                    // holed instead, as on SURFACE_CUP_BEVEL
     SURFACE_WATER_OOB = 104,
-    SURFACE_CUP_BEVEL = 105,        // the green at the edge of the cup
+    SURFACE_CUP_BEVEL = 105,        // SURFCLASS_CUP_GREEN_e's row: the rim of the cup
     SURFACE_OUT_OF_BOUNDS = 108,    // a ball that hits it is out of bounds
     SURFACE_NO_GROUND = 109,        // given to a rolling ball that has no ground under it
     SURFACE_TARGET3_BULLSEYE = 133, // the targets of the target games, of three, four and five rings

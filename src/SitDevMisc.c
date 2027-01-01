@@ -18,12 +18,12 @@ s32 gSitDevGameModeBits[28] = {
     -1, 0,
 };
 
-u8    gSitDevCupBevelFlag;      // the watched ball has lain on surface 105 (the cup bevel) this shot
+u8    gSitDevCupBevelFlag;      // the watched ball has lain on SURFACE_CUP_BEVEL this shot
 Ball* gSitDevBallThatWasHit;    // the watched ball, NULL for none
 u32   gSitDevBallHitTime;       // gSession.nFrameCount when it was struck
 
-s32 gSitDevPredictedEmotionSet[5];  // per player: 1 when response kind 13 set the predicted emotion
-s32 gSitDevEmotionSet[5];           // per player: 1 when response kind 12 set the shot's emotion
+s32 gSitDevPredictedEmotionSet[NUM_PLAYER_SLOTS]; // per player: response kind 13 set his predicted emotion
+s32 gSitDevEmotionSet[NUM_PLAYER_SLOTS]; // per player: 1 when response kind 12 set the shot's emotion
 
 // ---- the watched ball ----------------------------------------------------------------------
 
@@ -39,7 +39,7 @@ void SitDev_ClearBallThatWasHit(void) {
     gSitDevBallThatWasHit = NULL;
 }
 
-// Whether the watched ball has lain on surface 105, the cup bevel, this shot
+// Whether the watched ball has lain on the rim of the cup (SURFACE_CUP_BEVEL) this shot
 // (SitDev_ThrowBallHitDelayedEvent sets the flag): state value 95.
 u8 SitDev_GetCupBevelFlag(void) {
     return gSitDevCupBevelFlag;
@@ -52,8 +52,8 @@ void SitDev_ClearCupBevelFlag(void) {
 
 // Every frame from gomainloop.c (GO_vRunMainLoop), for the watched ball (nothing when none): while it
 // flies or rolls (nState 2..4), exactly 48 frames after it was hit it triggers event 75
-// (EVENT_BallHitDelayed: situation event 31); the first time it lies on surface 105 (the cup bevel)
-// it queues situation event 34 and sets the cup bevel flag.
+// (EVENT_BallHitDelayed: situation event 31); the first time it lies on the rim of the cup
+// (SURFACE_CUP_BEVEL) it queues situation event 34 and sets the cup bevel flag.
 void SitDev_ThrowBallHitDelayedEvent(void) {
     if (gSitDevBallThatWasHit == NULL) return;
     switch (gSitDevBallThatWasHit->nState) {
@@ -83,7 +83,7 @@ void SitDev_SetBallHitTime(Ball* pBall) {
 // events 2, 3 and 25.
 void SitDev_ClearEmotionStates(void) {
     int i;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gSitDevEmotionSet[i] = 0;
         gSitDevPredictedEmotionSet[i] = 0;
     }

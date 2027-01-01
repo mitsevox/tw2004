@@ -11,10 +11,11 @@
 
 #define NUM_EARNINGS_RATINGS 26  // GM_Earnings_CapRating caps a rating at 25
 
-// Beating a CPU golfer of one rating in stroke play (GM_Earnings_GetStrokeWinnings).
+// Beating a CPU golfer of one rating: in stroke play, Stableford and best ball, and in match play
+// (GM_Earnings_GetStrokeWinnings).
 typedef struct StrokePrize {
     s32  nBase;                 // 0x0  the prize for a win
-    s32  nPerStroke;            // 0x4  and for each stroke of the margin, up to 5
+    s32  nPerStroke;            // 0x4  and for each stroke, point or hole of the margin, up to 5
 } StrokePrize;
 
 // A skin's value at one rating (GM_Earnings_GetSkinsHoleValue).
@@ -46,7 +47,7 @@ typedef struct ShotGoal {
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
     u8   unk08;                 // 0x08
     u8   uPars;                 // 0x09  the hole's pars it counts on: bit 0 par 3, 1 par 4, 2 par 5
-    u8   uShotKinds;            // 0x0A  a bit per Player.nShotKind
+    u8   uShotKinds;            // 0x0A  a bit per Player.type
     u8   uLies;                 // 0x0B  a bit per Earnings_GetSurfaceClassBit class of the ground
                                 //        the shot left
     f32  fMinInitialPinDistance; // 0x0C  the least GameAnalysis_GetInitialDistanceToPin may return
@@ -55,7 +56,7 @@ typedef struct ShotGoal {
                                 //       length) may return
     f32  fMaxFinalPinDistance;  // 0x18  the most GameAnalysis_GetCurrentDistanceToPin (the distance from the
                                 //       pin) may return, 0 any
-    u32  uClubs;                // 0x1C  a bit per Player.nClub
+    u32  uClubs;                // 0x1C  a bit per Player.club
     u16  uFlags;                // 0x20  more tests, a bit each (GM_Earnings_CheckShotGoals)
     u8   uMults;                // 0x22  the multipliers a prize takes (as PuttGoal.uMults)
     u8   unk23;                 // 0x23
@@ -79,11 +80,11 @@ typedef struct PuttGoal {
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
     u8   unk08;                 // 0x08
     u8   uPars;                 // 0x09  the hole's pars it counts on: bit 0 par 3, 1 par 4, 2 par 5
-    u8   uShotKinds;            // 0x0A  a bit per Player.nShotKind
+    u8   uShotKinds;            // 0x0A  a bit per Player.type
     u8   uLies;                 // 0x0B  a bit per Earnings_GetSurfaceClassBit class of the ground
                                 //        the shot left
     f32  fMinInitialPinDistance; // 0x0C  the least GameAnalysis_GetInitialDistanceToPin may return
-    u32  uClubs;                // 0x10  a bit per Player.nClub
+    u32  uClubs;                // 0x10  a bit per Player.club
     u8   uFlags;                // 0x14  more tests, a bit each (GM_Earnings_CheckPuttGoals)
     s8   nMaxPutts;             // 0x15  the most putts on the hole, 0 any
     s8   nScore;                // 0x16  the score on the hole it takes (GM_Earnings_CheckPuttGoals), 0 any
@@ -136,6 +137,7 @@ typedef struct HoleGoal {
 } HoleGoal;
 
 #define NUM_HOLE_GOALS 29
+#define NUM_MINI_PRIZES 20
 
 // A row of the mini-game table (0x1C bytes): what landing on a surface is worth in the target
 // games (modes 12, 13, 15, 16, 17). The row with nId 999 holds the target games' prizes instead.
@@ -186,7 +188,7 @@ typedef struct EarningsTable {
     SkinsValue aSkins[NUM_EARNINGS_RATINGS];         // 0x2A4  per best rating in the game
     u8   unk4AC[0x5E4 - 0x4AC];
     MatchPrize aLadderPrize[25];    // 0x5E4  per ladder event
-    MiniPrize aMini[20];            // 0x710
+    MiniPrize aMini[NUM_MINI_PRIZES]; // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
     s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read
                                 //        it
@@ -236,7 +238,7 @@ u8   HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName
 u8   HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, int k);
 // Offer nValue and szName to record kind nKind of the table that the game mode and
 // gpGame->nCurHoleNum pick (MC.c sets both to reach aSkillZoneRecords and aLongDriveRecords, and
-// passes nPlayer 5). Earnings.c tests for 2 or 4, a new best.
+// passes nPlayer PLAYER_NONE). Earnings.c tests for 2 or 4, a new best.
 int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
 void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags bHitObject..bBunkerThisShot
 void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (bBunkerThisHole..

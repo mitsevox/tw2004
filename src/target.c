@@ -8,7 +8,7 @@
 // The hole's placement outline (PlaceBall_NetworkLoadCallback) is gpPlaceBallNetwork, NULL when the
 // hole has none; its nodes are listed in gPlaceBallNodes.
 TPlaceNode gPlaceBallNodes[85];
-TargetMarker gTargetMarkers[5];
+TargetMarker gTargetMarkers[NUM_PLAYER_SLOTS];
 s32 gNumPlaceBallNodes;
 TexEntry* gpTargetBallTex;
 TexBank* gpTargetBallTexBank;
@@ -44,7 +44,7 @@ void TARGET_Init(void) {
     TG_iFindTextureGroupAndTexture(textureID, &gpTargetBallTexBank, &gpTargetBallTex);
     textureID = FEtm_PackName("shadow");
     TG_iFindTextureGroupAndTexture(textureID, &gpTargetShadowTexBank, &gpTargetShadowTex);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gTargetMarkers[i].fBobSpeed = 0.01f;
         gTargetMarkers[i].fBob = 0.0f;
         gTargetMarkers[i].fPulseStep = 0.04f;
@@ -140,7 +140,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     aMarkerQuad[3][0] = 0.0f;
     aMarkerQuad[3][1] = 0.0f;
     aMarkerQuad[3][2] = gTargetMarkers[nPlayer].fSize;
-    fDist = gPlayers[nPlayer].fDistance2;
+    fDist = gPlayers[nPlayer].bounceDistance;
     fShadow = gTargetMarkers[nPlayer].fShadowSize;
     aShadowQuad[0][0] = fShadow;
     aShadowQuad[0][1] = 0.0f;
@@ -154,8 +154,8 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     aShadowQuad[3][0] = -fShadow;
     aShadowQuad[3][1] = 0.0f;
     aShadowQuad[3][2] = fShadow;
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vPos);
-    if (gPlayers[nPlayer].uTargetFlags & 2) {
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vPos);
+    if (gPlayers[nPlayer].BPtargetFlags & BPTARGET_ON_CUP) {
         aShadowQuad[0][1] -= 1.0f / 9.0f;
         aShadowQuad[1][1] -= 1.0f / 9.0f;
         aShadowQuad[2][1] -= 1.0f / 9.0f;
@@ -186,16 +186,17 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     FO_vSetCurrentColorRGB(vText);
     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(pCamera, vPos, &fX, &fY, NULL);
     RC_vCoordPrimitiveToFrame(pCamera, &fX, &fY);
-    fRise = vPos[1] - gPlayers[nPlayer].vBall[1];
-    fShare = 100.0f * (gPlayers[nPlayer].fDistance
-                       / AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind, gPlayers[nPlayer].nClub));
+    fRise = vPos[1] - gPlayers[nPlayer].Pos[1];
+    fShare = 100.0f * (gPlayers[nPlayer].targetDistance
+                       / EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type,
+                                                gPlayers[nPlayer].club));
     if (fShare < 1.0f) {
         fShare = 1.0f;
     }
     if (fShare > 100.0f) {
         fShare = 100.0f;
     }
-    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) {
+    if (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e) {
         if (fDist < 1.0f) {
             fDist = 1.0f;
         } else if (3.0f * fDist < 1.0f) {   // never true after the test above
@@ -276,7 +277,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
         for (i = 0; i < 4; i++) {
             aMarker[i][1] = aY0[i];
         }
-        if (bOnScreen && gPlayers[nPlayer].nSurface != -1) {
+        if (bOnScreen && gPlayers[nPlayer].targetedSurfaceID != -1) {
             RenderView_SetColor(vFaint);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
             for (i = 0; i < 4; i++) {
@@ -296,12 +297,12 @@ static void TARGET_RenderBallTarget(int nPlayer) {
         aMarker[1][1] -= fBob;
         aMarker[2][1] -= fBob;
         aMarker[3][1] -= fBob;
-        if (bOnScreen && gPlayers[nPlayer].nSurface != -1) {
+        if (bOnScreen && gPlayers[nPlayer].targetedSurfaceID != -1) {
             RenderView_SetColor(vSolid);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
         }
     }
-    if (bOnScreen && gPlayers[nPlayer].nSurface != -1) {
+    if (bOnScreen && gPlayers[nPlayer].targetedSurfaceID != -1) {
         RenderState_SetBankTexture(gpTargetShadowTexBank, gpTargetShadowTex);
         RenderState_Flush();
         PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aShadow[0], NULL, aUV, 4);
@@ -311,13 +312,13 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();
 
-    nX = 512.0f * fX;
+    nX = SCREEN_WIDTH * fX;
     nY = 416.0f * fY;
     if (nY > 285) {
         nY = 285;
     }
     if (bOnScreen != gTargetMarkers[nPlayer].bOnScreen) {
-        fn_80062C80(gPlayers[nPlayer].nUISlot, bOnScreen);
+        GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, bOnScreen);
         gTargetMarkers[nPlayer].bOnScreen = bOnScreen;
     }
     GUI_MoveTargetInfo(nX, nY, nPlayer);
@@ -326,7 +327,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
 // The aim marker's settings for the coming shot: small, still and close to the ground for putts and
 // chips, bigger and pulsing for everything else.
 void TARGET_SetupTarget(int nPlayer) {
-    if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e || gPlayers[nPlayer].nShotKind == SHOT_TYPE_CHIP_e) {
+    if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e || gPlayers[nPlayer].type == SHOT_TYPE_CHIP_e) {
         gTargetMarkers[nPlayer].fBobSpeed = 0.0f;
         gTargetMarkers[nPlayer].fBob = 0.0f;
         gTargetMarkers[nPlayer].fPulseStep = 0.0f;
@@ -385,7 +386,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     fStep = 0.5f;
     bInRange = 0;
     bMoved = 0;
-    Vec3Copy(gPlayers[nPlayer].vTarget, vSaved);
+    Vec3Copy(gPlayers[nPlayer].targetPos, vSaved);
     fZoom = Camera_GetLensFovScale(
             RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
 
@@ -404,37 +405,37 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     if (0.0f != gPlayers[nPlayer].rotationTargetMomentum) {
         bMoved = 1;
         fTurn = PI / 180.0f * gPlayers[nPlayer].rotationTargetMomentum;
-        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
+        if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
             fTurn = PI / 360.0f * gPlayers[nPlayer].rotationTargetMomentum;
         }
         LLMath_Subtract3(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vOrigin,
-                    gPlayers[nPlayer].vBall, vToCamera);
+                    gPlayers[nPlayer].Pos, vToCamera);
         vToCamera[1] = 0.0f;
         fCameraDist = 0.05f * (f32)Math_Sqrt(LLMath_LengthSquared3(vToCamera));
         if (fCameraDist > 1.0f) {
             fTurn /= fCameraDist;
         }
         fTurn *= fZoom;
-        gPlayers[nPlayer].fAim += 60.0f * fTurn * gSession.fFrameTime;
-        if (gPlayers[nPlayer].fAim < -PI) {
-            gPlayers[nPlayer].fAim += 2.0f * PI;
-        } else if (gPlayers[nPlayer].fAim > PI) {
-            gPlayers[nPlayer].fAim -= 2.0f * PI;
+        gPlayers[nPlayer].direction += 60.0f * fTurn * gSession.fFrameTime;
+        if (gPlayers[nPlayer].direction < -PI) {
+            gPlayers[nPlayer].direction += 2.0f * PI;
+        } else if (gPlayers[nPlayer].direction > PI) {
+            gPlayers[nPlayer].direction -= 2.0f * PI;
         }
-        fSin = sinf(gPlayers[nPlayer].fAim);
-        fCos = cosf(gPlayers[nPlayer].fAim);
-        fDX = -fSin * gPlayers[nPlayer].fDistance;
-        fDZ = fCos * gPlayers[nPlayer].fDistance;
-        gPlayers[nPlayer].vTarget[0] = fDX + gPlayers[nPlayer].vBall[0];
-        gPlayers[nPlayer].vTarget[2] = fDZ + gPlayers[nPlayer].vBall[2];
-        fn_8002BDEC_SetTarget(nPlayer, gPlayers[nPlayer].vTarget);
-        LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
+        fSin = sinf(gPlayers[nPlayer].direction);
+        fCos = cosf(gPlayers[nPlayer].direction);
+        fDX = -fSin * gPlayers[nPlayer].targetDistance;
+        fDZ = fCos * gPlayers[nPlayer].targetDistance;
+        gPlayers[nPlayer].targetPos[0] = fDX + gPlayers[nPlayer].Pos[0];
+        gPlayers[nPlayer].targetPos[2] = fDZ + gPlayers[nPlayer].Pos[2];
+        AICore_SetTarget(nPlayer, gPlayers[nPlayer].targetPos);
+        LLMath_CopyVec(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].originalTargetPos);
         Character_AlignShotWithTarget(nPlayer, 0, 1);
         fn_80062C38();
         GUI_UpdateWindUIData();
     }
 
-    Vec3Copy(gPlayers[nPlayer].vTarget, vSaved);
+    Vec3Copy(gPlayers[nPlayer].targetPos, vSaved);
     if (1000.0f == fabsf(gPlayers[nPlayer].distanceTargetMomentum)) {
         return bMoved;
     }
@@ -451,8 +452,8 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         }
     }
     if (0.0f != gPlayers[nPlayer].distanceTargetMomentum) {
-        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e
-            || gPlayers[nPlayer].nShotKind == SHOT_TYPE_CHIP_e) {
+        if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e
+            || gPlayers[nPlayer].type == SHOT_TYPE_CHIP_e) {
             fStep = 0.2f;
             fMin = 0.3f;
         } else {
@@ -460,51 +461,51 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         }
         bMoved = 1;
         fStep *= gSession.fFrameTime * (60.0f * gPlayers[nPlayer].distanceTargetMomentum);
-        fSin = sinf(gPlayers[nPlayer].fAim);
-        fCos = cosf(gPlayers[nPlayer].fAim);
+        fSin = sinf(gPlayers[nPlayer].direction);
+        fCos = cosf(gPlayers[nPlayer].direction);
         fDX = fStep * -fSin;
         fDZ = fStep * fCos;
-        gPlayers[nPlayer].vTarget[0] += fDX;
-        gPlayers[nPlayer].vTarget[2] += fDZ;
-        LLMath_Subtract3(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vBall, vDir);
+        gPlayers[nPlayer].targetPos[0] += fDX;
+        gPlayers[nPlayer].targetPos[2] += fDZ;
+        LLMath_Subtract3(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].Pos, vDir);
         vDir[1] = 0.0f;
         fAimDist = Math_Sqrt(LLMath_LengthSquared3(vDir));
         if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f && fAimDist >= fMin) {
             bInRange = 1;
         } else if (gPlayers[nPlayer].distanceTargetMomentum > 0.0f
-                   && ((gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e
-                        && 3.0f * gPlayers[nPlayer].fDistance < 180.0f)
-                       || (gPlayers[nPlayer].nShotKind == SHOT_TYPE_CHIP_e
-                           && gPlayers[nPlayer].fDistance < 30.0f)
-                       || (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e
-                           && gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e
-                           && gPlayers[nPlayer].fDistance
-                                  < AI_MaxDistance(nPlayer, gPlayers[nPlayer].nShotKind,
-                                                   AI_FirstUsableClub(nPlayer,
-                                                                      gPlayers[nPlayer].nShotKind))))) {
+                   && ((gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e
+                        && 3.0f * gPlayers[nPlayer].targetDistance < 180.0f)
+                       || (gPlayers[nPlayer].type == SHOT_TYPE_CHIP_e
+                           && gPlayers[nPlayer].targetDistance < 30.0f)
+                       || (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e
+                           && gPlayers[nPlayer].type != SHOT_TYPE_CHIP_e
+                           && gPlayers[nPlayer].targetDistance
+                                  < EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type,
+                                                           EXPERT_FindAnyClub(
+                                                               nPlayer, gPlayers[nPlayer].type))))) {
             bInRange = 1;
         }
         if (bInRange) {
-            fn_8002BDEC_SetTarget(nPlayer, gPlayers[nPlayer].vTarget);
-            fSin = sinf(gPlayers[nPlayer].fAim);
-            fCos = cosf(gPlayers[nPlayer].fAim);
-            fDX = -fSin * gPlayers[nPlayer].fDistance;
-            fDZ = fCos * gPlayers[nPlayer].fDistance;
-            gPlayers[nPlayer].vTarget[0] = fDX + gPlayers[nPlayer].vBall[0];
-            gPlayers[nPlayer].vTarget[2] = fDZ + gPlayers[nPlayer].vBall[2];
-            fn_8002BDEC_SetTarget(nPlayer, gPlayers[nPlayer].vTarget);
-            LLMath_CopyVec(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vTarget2);
-            if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_CHIP_e) {
-                nClub = gPlayers[nPlayer].nClub;
-                gPlayers[nPlayer].nClub = AI_ClubForShot(nPlayer, gPlayers[nPlayer].nShotKind, 1,
-                                                         gPlayers[nPlayer].fDistance);
-                if (nClub != gPlayers[nPlayer].nClub) {
+            AICore_SetTarget(nPlayer, gPlayers[nPlayer].targetPos);
+            fSin = sinf(gPlayers[nPlayer].direction);
+            fCos = cosf(gPlayers[nPlayer].direction);
+            fDX = -fSin * gPlayers[nPlayer].targetDistance;
+            fDZ = fCos * gPlayers[nPlayer].targetDistance;
+            gPlayers[nPlayer].targetPos[0] = fDX + gPlayers[nPlayer].Pos[0];
+            gPlayers[nPlayer].targetPos[2] = fDZ + gPlayers[nPlayer].Pos[2];
+            AICore_SetTarget(nPlayer, gPlayers[nPlayer].targetPos);
+            LLMath_CopyVec(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].originalTargetPos);
+            if (gPlayers[nPlayer].type != SHOT_TYPE_CHIP_e) {
+                nClub = gPlayers[nPlayer].club;
+                gPlayers[nPlayer].club = EXPERT_ChooseClub(nPlayer, gPlayers[nPlayer].type,
+                                                            gPlayers[nPlayer].targetDistance, 1);
+                if (nClub != gPlayers[nPlayer].club) {
                     GUI_ClubSelected();
                 }
             }
-            gPlayers[nPlayer].fPower = AI_PowerForTarget(nPlayer);
-            Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
-            Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
+            gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
+            Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].club);
+            Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
             Character_AlignShotWithTarget(nPlayer, 0, 1);
             fn_80062C38();
             GUI_UpdateWindUIData();
@@ -514,7 +515,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             } else {
                 gPlayers[nPlayer].distanceTargetMomentum = 1000.0f;
             }
-            Vec3Copy(vSaved, gPlayers[nPlayer].vTarget);
+            Vec3Copy(vSaved, gPlayers[nPlayer].targetPos);
         }
     }
     return bMoved;
@@ -599,9 +600,9 @@ void PlaceBall_ResetMomentums(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
     gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
     if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].vPlacement)) {
-        gPlayers[nPlayer].uTargetFlags |= 1;
+        gPlayers[nPlayer].BPtargetFlags |= BPTARGET_CAN_PLACE;
     } else {
-        gPlayers[nPlayer].uTargetFlags &= ~1;
+        gPlayers[nPlayer].BPtargetFlags &= ~BPTARGET_CAN_PLACE;
     }
 }
 
@@ -801,9 +802,9 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
         }
     }
     if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].vPlacement)) {
-        gPlayers[nPlayer].uTargetFlags |= 1;
+        gPlayers[nPlayer].BPtargetFlags |= BPTARGET_CAN_PLACE;
     } else {
-        gPlayers[nPlayer].uTargetFlags &= ~1;
+        gPlayers[nPlayer].BPtargetFlags &= ~BPTARGET_CAN_PLACE;
     }
     return bMoved;
 }
@@ -1086,7 +1087,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     if (!bBall) {
         // the distances, under the marker and kept on screen
         FO_vSetCurrentTextMode(0);
-        if (bInBounds && (gPlayers[nPlayer].uTargetFlags & 1)) {
+        if (bInBounds && (gPlayers[nPlayer].BPtargetFlags & BPTARGET_CAN_PLACE)) {
             FO_vSetCurrentColorRGB(gPlaceBallTextColor);
         } else {
             FO_vSetCurrentColorRGB(gPlaceBallBadTextColor);
@@ -1144,7 +1145,7 @@ static void PlaceBall_NetworkLoadCallback(TNetwork* netPtr) {
     gNumPlaceBallNodes = 0;
     for (i = 0; i < netPtr->nNumNodes; i++) {
         gPlaceBallNodes[i].pNode = pNode;
-        for (j = 0; j < 10; j++) {
+        for (j = 0; j < NUM_NODE_LINKS; j++) {
             if (pNode->aLinks[j] == i) {
                 pNode->aLinks[j] = -1;
             }

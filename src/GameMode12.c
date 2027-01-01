@@ -1,13 +1,6 @@
-// GameMode12.c: game mode 12, stroke play with points. Each time the ball lands on a
-// surface that has points in the mini-game prize table (gEarningsTable.aMini, at + 0x710), the
-// shot scores them times how many times it has now landed there this shot (up to 5 times; once for
-// a surface that costs points), times the shot's multiplier (the best one landed on so far this
-// shot); the row's bonus-meter points fill a meter (0..100, emptied each hole). At the end of the
-// shot its points go to the hole (nHolePoints); when the hole ends they are scaled by the score
-// against par (32 for a hole in one down to 0 beyond 3 over), and after a full round each human
-// player with an active profile is paid the round's total as money. The HUD reads the points, the
-// meter, the multiplier and the list of surfaces scored. The honors, hole-finished and
-// game-finished callbacks are stroke play's (mode 0, GameModeStroke).
+// GameMode12.c: game mode 12, stroke play with points for the surfaces a shot lands on, listed in the
+// mini-game prize table (gEarningsTable.aMini). At the end of a hole the points are scaled by the score
+// against par, and after a full round they are paid as money.
 
 #include "golfer.h"
 #include "game.h"
@@ -15,16 +8,21 @@
 #include "game/save.h"
 #include "game/earnings.h"
 
+// A surface stops scoring after this many landings in one shot; one that costs points, after the first.
+#define GAMEMODE12_MAX_SURFACE_HITS     5
+#define GAMEMODE12_MAX_PENALTY_HITS     1
+
+#define GAMEMODE12_MAX_BONUS_METER      100
+
 s32 gGameMode12Surface;             // the surface the ball last touched, a gSurfaceTypes index (-1: none)
 
-// The surfaces a player has scored on this shot, for the HUD (GameMode12_ListScoredSurfaces):
-// gGameMode12NumScored entries.
+// The surfaces the player has scored on this shot, for the HUD (GameMode12_ListScoredSurfaces).
 s32 gGameMode12NumScored;
-s32 gGameMode12ScoredSurfaces[20];  // the surface (a prize-table id)
-s32 gGameMode12ScoredHits[20];      // how many times it scored
+s32 gGameMode12ScoredSurfaces[NUM_MINI_PRIZES];
+s32 gGameMode12ScoredHits[NUM_MINI_PRIZES];
 
-static u8   GameMode12_GoToPlayoff(u8 bCheck);
-static void GameMode12_GetSurfacePrize(s32 nSurface, s32* pPoints, s32* pMeter, s32* pMult);
+static u8   GameMode12_GoToPlayoff(u8 predict);
+static void GameMode12_GetSurfacePrize(s32 nSurface, s32* pPoints, s32* pMeterPoints, s32* pMultiplier);
 static s32  GameMode12_CountSurfaceHits(int nPlayer, s32 nSurface);
 static void GameMode12_BallLanded(int nPlayer);
 static s32  GameMode12_BallHitSurface(int nPlayer);
@@ -33,12 +31,10 @@ static void GameMode12_EndGame(void);
 static void GameMode12_LoadHole(void);
 static void GameMode12_SetupNextGolfer(void);
 static void GameMode12_AddShotPoints(int nPlayer);
-static void GameMode12_ShotSetupUpdate(int nPlayer);
+static void GameMode12_UpdateSwingUI(int nPlayer);
 
-// Mode 12 starts (pfnInit): its callbacks (the honors, hole-finished and game-finished ones are
-// stroke play's, GameModeStroke), round flags bBallHitToggleUI, bAllowCaddieTips, bAllowEnvironmentSounds and
-// the stroke limit off, any number of mulligans, hole 1, no surface hit yet, no split screen, and
-// the options' nWeather 0.
+// Mode 12's callbacks and rules. Who plays first, and when a hole or the game is over, are decided as
+// in stroke play.
 void GameMode12_Init(void) {
     gpGame->pfnInit = GameMode12_Init;
     gpGame->pfnGetHonors = GameModeStroke_GetHonors;
@@ -52,7 +48,7 @@ void GameMode12_Init(void) {
     gpGame->pfnLoadHole = GameMode12_LoadHole;
     gpGame->pfnSetupNextGolfer = GameMode12_SetupNextGolfer;
     gpGame->pfnCheckShotAwards = GameMode12_AddShotPoints;
-    gpGame->pfnSwingUpdate = GameMode12_ShotSetupUpdate;
+    gpGame->pfnSwingUpdate = GameMode12_UpdateSwingUI;
     gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
@@ -68,53 +64,47 @@ void GameMode12_Init(void) {
     gSession.options.nWeather = WEATHER_OPTION_CLEAR;
 }
 
-// Never a playoff (pfnGoToPlayoff): always 0.
-static u8 GameMode12_GoToPlayoff(u8 bCheck) {
+// A tie is never played off.
+static u8 GameMode12_GoToPlayoff(u8 predict) {
     return 0;
 }
 
-// A surface is used up once it has scored 5 times this shot (1 time for one that costs points); one
-// with no points (0) always counts as used up, so its meter points and multiplier never count.
-static inline u8 SurfaceUsedUp(s32* pPoints, s32 nHits) {
-    u8 bUsed = 1;
+// Whether the surface has nothing more to give this shot. One worth no points never has anything, so its
+// meter points and multiplier don't count.
+static inline u8 GameMode12_IsSurfaceUsedUp(s32* pPoints, s32 nHits) {
+    u8 bUsedUp = 1;
     s32 nPoints = *pPoints;
-    if (nPoints < 0 && nHits < 1) {
-        bUsed = 0;
+    if (nPoints < 0 && nHits < GAMEMODE12_MAX_PENALTY_HITS) {
+        bUsedUp = 0;
     }
-    if (nPoints > 0 && nHits < 5) {
-        bUsed = 0;
+    if (nPoints > 0 && nHits < GAMEMODE12_MAX_SURFACE_HITS) {
+        bUsedUp = 0;
     }
-    return bUsed;
+    return bUsedUp;
 }
 
-// The ball has landed (pfnBallCollision) on gGameMode12Surface. If that surface still scores this
-// shot (it has points: up to 5 times, once for one that costs points; a surface with no points
-// never scores) its row of the prize table counts, each part with a message at the ball's place on
-// screen: a multiplier higher than the shot's becomes the shot's (message 0x35); the points times
-// the number of times the surface has now scored this shot are added to the shot's points
-// (nShotPoints) times the multiplier, the surface to the shot's list and one scoring landing to the
-// hole's count (nHoleHits; message 0x33, not in a replay); the bonus-meter points fill the meter
-// (nBonusMeter, at most 100; message 0x34).
+// The ball has landed: what the surface gives is added to the shot and shown where the ball is on
+// screen. The second landing on a surface is worth twice its points, the third three times, and so on.
 static void GameMode12_BallLanded(int nPlayer) {
     s32 nHits;
     s32 nScore;
     s32 nPoints;
-    s32 nMeter;
-    s32 nMult;
-    f32 x;
-    f32 y;
+    s32 nMeterPoints;
+    s32 nMultiplier;
+    f32 fScreenX;
+    f32 fScreenY;
     if (gGameMode12Surface >= 0) {
-        GameMode12_GetSurfacePrize(gGameMode12Surface, &nPoints, &nMeter, &nMult);
+        GameMode12_GetSurfacePrize(gGameMode12Surface, &nPoints, &nMeterPoints, &nMultiplier);
         nHits = GameMode12_CountSurfaceHits(nPlayer, gGameMode12Surface);
-        if (!SurfaceUsedUp(&nPoints, nHits)) {
+        if (!GameMode12_IsSurfaceUsedUp(&nPoints, nHits)) {
             RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
                     ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
-                        gPlayers[nPlayer].ball.vPrev,
-                        &x, &y, 0);
-            RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]), &x, &y);
-            if (nMult > gPlayers[nPlayer].shotmultiplier) {
-                gPlayers[nPlayer].shotmultiplier = nMult;
-                GameMsg_Send3Ints(0x35, nMult, 512.0f * x, 448.0f * y);
+                    gPlayers[nPlayer].ball.vPrev, &fScreenX, &fScreenY, NULL);
+            RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+                                      &fScreenX, &fScreenY);
+            if (nMultiplier > gPlayers[nPlayer].shotmultiplier) {
+                gPlayers[nPlayer].shotmultiplier = nMultiplier;
+                GameMsg_Send3Ints(0x35, nMultiplier, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY);
             }
             if (nPoints != 0) {
                 gPlayers[nPlayer].aShotSurfaces[gPlayers[nPlayer].nShotSurfaceCount] = gGameMode12Surface;
@@ -123,167 +113,160 @@ static void GameMode12_BallLanded(int nPlayer) {
                 nScore = nPoints * (nHits + 1);
                 gPlayers[nPlayer].nShotPoints += nScore * gPlayers[nPlayer].shotmultiplier;
                 if (!gSession.bReplay) {
-                    GameMsg_Send5Ints(0x33, nScore, 512.0f * x, 448.0f * y, gGameMode12Surface, nHits + 1);
+                    GameMsg_Send5Ints(0x33, nScore, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY,
+                                      gGameMode12Surface, nHits + 1);
                 }
             }
-            if (nMeter != 0) {
-                gPlayers[nPlayer].nBonusMeter += nMeter;
-                if (gPlayers[nPlayer].nBonusMeter > 100) {
-                    gPlayers[nPlayer].nBonusMeter = 100;
+            if (nMeterPoints != 0) {
+                gPlayers[nPlayer].nBonusMeter += nMeterPoints;
+                if (gPlayers[nPlayer].nBonusMeter > GAMEMODE12_MAX_BONUS_METER) {
+                    gPlayers[nPlayer].nBonusMeter = GAMEMODE12_MAX_BONUS_METER;
                 }
-                GameMsg_Send3Ints(0x34, nMeter, 512.0f * x, 448.0f * y);
+                GameMsg_Send3Ints(0x34, nMeterPoints, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY);
             }
         }
     }
 }
 
-// fake match: stands in for a function the original linker stripped. Its constants (0.0, then 0.5)
-// are still in this file's pool; its body is unknown.
-static f32 GameMode12_StrippedFn(f32 x) {
-    if (x > 0.5f) {
+// fake match: an unused function that keeps 0.0 and 0.5 in this file's constants, where the game has them
+static f32 GameMode12_StrippedFn(f32 fValue) {
+    if (fValue > 0.5f) {
         return 0.0f;
     }
-    return x;
+    return fValue;
 }
 
-// A surface's row in the prize table: its points, bonus-meter points and shot multiplier (all 0
-// when it has none).
-static void GameMode12_GetSurfacePrize(s32 nSurface, s32* pPoints, s32* pMeter, s32* pMult) {
+// What landing on a surface gives: all 0 when it has no row in the prize table.
+static void GameMode12_GetSurfacePrize(s32 nSurface, s32* pPoints, s32* pMeterPoints, s32* pMultiplier) {
     int i;
     *pPoints = 0;
-    *pMeter = 0;
-    *pMult = 0;
-    for (i = 0; i < 20; i++) {
+    *pMeterPoints = 0;
+    *pMultiplier = 0;
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
             *pPoints = gEarningsTable.aMini[i].nTimedPoints;
-            *pMeter = gEarningsTable.aMini[i].nTimeOrMeter;
-            *pMult = gEarningsTable.aMini[i].nBallsOrMultiplier;
+            *pMeterPoints = gEarningsTable.aMini[i].nTimeOrMeter;
+            *pMultiplier = gEarningsTable.aMini[i].nBallsOrMultiplier;
         }
     }
 }
 
-// How many times the player has scored on the surface nSurface this shot (the list
-// GameMode12_SetupNextGolfer empties each turn).
+// How many times the player has scored on a surface this shot.
 static s32 GameMode12_CountSurfaceHits(int nPlayer, s32 nSurface) {
-    s32 n = 0;
+    s32 nHits = 0;
     int i;
     for (i = 0; i < gPlayers[nPlayer].nShotSurfaceCount; i++) {
         if (nSurface == gPlayers[nPlayer].aShotSurfaces[i]) {
-            n++;
+            nHits++;
         }
     }
-    return n;
+    return nHits;
 }
 
-// The ball has touched a surface (pfnTriggerSplash, from the ball effects): its index in
-// gSurfaceTypes is kept for GameMode12_BallLanded (-1 for none). Returns the extra hit effect to
-// play, which is always 0 (none); it still looks the surface up as if a scoring surface had one.
+// The ball has touched a surface: remembers which, for GameMode12_BallLanded. Returns the mode's extra
+// hit effect, which is none even for a surface that scores.
 static s32 GameMode12_BallHitSurface(int nPlayer) {
     const TGD_MaterialInfo* pSurface;
     s32 nHits;
     s32 nPoints;
-    s32 nMeter;
-    s32 nMult;
+    s32 nMeterPoints;
+    s32 nMultiplier;
     pSurface = PLAYER(nPlayer)->ball.pHitSurface;
     gGameMode12Surface = -1;
     if (pSurface) {
         gGameMode12Surface = pSurface - gSurfaceTypes;
         nHits = GameMode12_CountSurfaceHits(nPlayer, gGameMode12Surface);
-        GameMode12_GetSurfacePrize(gGameMode12Surface, &nPoints, &nMeter, &nMult);
-        if (!SurfaceUsedUp(&nPoints, nHits) && nPoints != 0) {
+        GameMode12_GetSurfacePrize(gGameMode12Surface, &nPoints, &nMeterPoints, &nMultiplier);
+        if (!GameMode12_IsSurfaceUsedUp(&nPoints, nHits) && nPoints != 0) {
             return 0;
         }
     }
     return 0;
 }
 
-// Hole finished (pfnEndHole): each player's points for the hole are multiplied by the score: 32 for
-// a hole in one, else 16 for 3 under par, 8, 4, 2 for par, 0.66, 0.5, 0.33 for 3 over and 0 for
-// anything worse; the result is queued as message 0x73 for the player's profile.
+// The hole is over: each player's points for it are scaled by the score against par, a hole in one
+// best of all, and shown.
 static void GameMode12_EndHole(void) {
     int i;
-    f32 fMult;
+    f32 fScoreScale;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] == 1) {
-            fMult = 32.0f;
+            fScoreScale = 32.0f;
         } else {
             switch (PLAYER(i)->nStrokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar()) {
             case -3:
-                fMult = 16.0f;
+                fScoreScale = 16.0f;
                 break;
             case -2:
-                fMult = 8.0f;
+                fScoreScale = 8.0f;
                 break;
             case -1:
-                fMult = 4.0f;
+                fScoreScale = 4.0f;
                 break;
             case 0:
-                fMult = 2.0f;
+                fScoreScale = 2.0f;
                 break;
             case 1:
-                fMult = 0.66f;
+                fScoreScale = 0.66f;
                 break;
             case 2:
-                fMult = 0.5f;
+                fScoreScale = 0.5f;
                 break;
             case 3:
-                fMult = 0.33f;
+                fScoreScale = 0.33f;
                 break;
             default:
-                fMult = 0.0f;
+                fScoreScale = 0.0f;
                 break;
             }
         }
-        PLAYER(i)->nHolePoints[Game_CurHoleIndex()] = fMult * PLAYER(i)->nHolePoints[Game_CurHoleIndex()];
+        PLAYER(i)->nHolePoints[Game_CurHoleIndex()] =
+                fScoreScale * PLAYER(i)->nHolePoints[Game_CurHoleIndex()];
         GUI_QueueMessage(0, 0x73, PLAYER(i)->nHolePoints[Game_CurHoleIndex()], PLAYER(i)->nIndex);
     }
 }
 
-// Game finished (pfnEndGame), after a full round only: each human player's points for the round are
-// paid as money (GM_Earnings_AwardMoney, with message 0x6A when not 0) when the player's profile is
-// active; a CPU's profile is paid 0.
+// The game is over: a full round with no mulligans allowed pays each human player with an active
+// profile their points as money.
 static void GameMode12_EndGame(void) {
     int i;
-    int h;
+    int nHole;
     s32 nMoney;
     if (GM_FullRoundOfGolf()) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             nMoney = 0;
             if (!Player_IsCPU(i)) {
-                for (h = 0; h < 18; h++) {
-                    nMoney += PLAYER(i)->nHolePoints[h];
+                for (nHole = 0; nHole < 18; nHole++) {
+                    nMoney += PLAYER(i)->nHolePoints[nHole];
                 }
             }
             if (gpSaveData[PLAYER(i)->nIndex].bActive) {
                 if (nMoney) {
                     GUI_QueueMessage(0, 0x6A, nMoney, PLAYER(i)->nIndex);
                 }
-                GM_Earnings_AwardMoney(i, nMoney, 0);
+                GM_Earnings_AwardMoney(i, nMoney, NULL);
             }
         }
     }
 }
 
-// Hole start (pfnLoadHole): every player's bonus meter (nBonusMeter) empties.
+// Every player starts a hole with an empty bonus meter.
 static void GameMode12_LoadHole(void) {
-    int i;
-    i = 0;
-    while (i < 5) {
+    int i = 0;
+    while (i < NUM_PLAYER_SLOTS) {
         gPlayers[i++].nBonusMeter = 0;
     }
 }
 
-// Next turn (pfnSetupNextGolfer): every player's list of surfaces scored this shot is emptied, the
-// shot's points go to 0 and its multiplier to 1; then stroke play picks who plays
-// (GameModeStroke_SetupNextGolfer).
+// Clears what the last shot scored, then stroke play picks who plays next.
 static void GameMode12_SetupNextGolfer(void) {
     int i;
     int j;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         PLAYER(i)->nShotSurfaceCount = 0;
         PLAYER(i)->shotmultiplier = 1;
         PLAYER(i)->nShotPoints = 0;
-        for (j = 0; j < 20; j++) {
+        for (j = 0; j < MAX_SHOT_SURFACES; j++) {
             PLAYER(i)->aShotSurfaces[j] = 0;
         }
     }
@@ -294,67 +277,60 @@ s32 GameMode12_GetShotMultiplier(int nPlayer) {
     return gPlayers[nPlayer].shotmultiplier;
 }
 
-// The player's bonus meter, 0..100.
 s32 GameMode12_GetBonusMeter(int nPlayer) {
     return gPlayers[nPlayer].nBonusMeter;
 }
 
-// The player's points on this hole.
 s32 GameMode12_GetHolePoints(int nPlayer) {
     return gPlayers[nPlayer].nHolePoints[Game_CurHoleIndex()];
 }
 
-// The player's points for the round.
 s32 GameMode12_GetRoundPoints(int nPlayer) {
-    s32 n = 0;
-    int h;
-    for (h = 0; h < 18; h++) {
-        n += gPlayers[nPlayer].nHolePoints[h];
+    s32 nRoundPoints = 0;
+    int nHole;
+    for (nHole = 0; nHole < 18; nHole++) {
+        nRoundPoints += gPlayers[nPlayer].nHolePoints[nHole];
     }
-    return n;
+    return nRoundPoints;
 }
 
-// End of a shot (pfnCheckShotAwards, from GM_Earnings_PayShotGoals): the shot's points go to the
-// hole.
+// A shot that stayed in bounds is over: its points go to the hole. Not reached when the round allows
+// mulligans (GM_Earnings_PayShotGoals).
 static void GameMode12_AddShotPoints(int nPlayer) {
     gPlayers[nPlayer].nHolePoints[Game_CurHoleIndex()] += gPlayers[nPlayer].nShotPoints;
 }
 
-// The length of the list GameMode12_ListScoredSurfaces made (nPlayer is not read).
+// The HUD reads the list GameMode12_ListScoredSurfaces made with these three.
 s32 GameMode12_GetNumScoredSurfaces(int nPlayer) {
     return gGameMode12NumScored;
 }
 
-// Entry i of that list: a prize-table surface id. nPlayer is unused.
-s32 GameMode12_GetScoredSurface(int nPlayer, int i) {
-    return gGameMode12ScoredSurfaces[i];
+s32 GameMode12_GetScoredSurface(int nPlayer, int nEntry) {
+    return gGameMode12ScoredSurfaces[nEntry];
 }
 
-// How many times entry i of that list scored. nPlayer is unused.
-s32 GameMode12_GetScoredSurfaceHits(int nPlayer, int i) {
-    return gGameMode12ScoredHits[i];
+s32 GameMode12_GetScoredSurfaceHits(int nPlayer, int nEntry) {
+    return gGameMode12ScoredHits[nEntry];
 }
 
-// The HUD's list of the surfaces the player has scored on this shot, in prize-table order, and how
-// many times each (gGameMode12ScoredSurfaces, gGameMode12ScoredHits, gGameMode12NumScored).
+// Lists the surfaces the player has scored on this shot, in the prize table's order, for the HUD.
 void GameMode12_ListScoredSurfaces(int nPlayer) {
     int i;
-    s32 n;
+    s32 nHits;
     gGameMode12NumScored = 0;
-    for (i = 0; i < 20; i++) {
-        n = GameMode12_CountSurfaceHits(nPlayer, gEarningsTable.aMini[i].nId);
-        if (n != 0) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
+        nHits = GameMode12_CountSurfaceHits(nPlayer, gEarningsTable.aMini[i].nId);
+        if (nHits != 0) {
             gGameMode12ScoredSurfaces[gGameMode12NumScored] = gEarningsTable.aMini[i].nId;
-            gGameMode12ScoredHits[gGameMode12NumScored] = n;
+            gGameMode12ScoredHits[gGameMode12NumScored] = nHits;
             gGameMode12NumScored++;
         }
     }
 }
 
-// Every frame over the ball (pfnSwingUpdate): once the swing has started (swing state not idle),
-// front-end message 0x36 is sent.
-static void GameMode12_ShotSetupUpdate(int nPlayer) {
-    if (gPlayers[nPlayer].swing.nState != 0) {
+// Tells the front end, every frame, that the player's swing is under way.
+static void GameMode12_UpdateSwingUI(int nPlayer) {
+    if (gPlayers[nPlayer].swing.nState != SW_IDLE_SWING) {
         GameMsg_Send(0x36);
     }
 }

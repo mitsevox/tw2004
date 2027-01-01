@@ -24,10 +24,6 @@ static f32  VM_fGetFrameBufferHeightOverWidth(FB_SFrameBuffer* spFrameBuffer_p);
 static f32  FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p);
 static f32  CA_fGetCameraNearZ(CamLens* spCamera_p);
 
-// The screen, in pixels.
-#define SCREEN_WIDTH  512
-#define SCREEN_HEIGHT 448
-
 // The focal length, in pixels, of a view 640 pixels wide with a 60-degree field of view. A lens's near
 // clip distance is given for this one; a longer lens moves it away in proportion.
 #define NORMAL_FOCAL_LENGTH 554.256f
@@ -99,11 +95,11 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
         DS_vEnableZBufferUpdate(0);
     }
     if (!(uFlags & RC_CLEAR_WRITE_COLOR)) {
-        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
-                                     DS_WRITE_NOTHING, 1);
+        RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                     DS_WRITE_NOTHING, RENDERSURFACE_FORMAT_32BIT);
     } else {
-        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
-                                     DS_WRITE_ALL, 1);
+        RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                     DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     }
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -116,7 +112,8 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_Flush();
 }
 
@@ -311,14 +308,15 @@ void RenderState_SetViewport(void* pCamera) {
     gRenderState.uChanged |= DS_CHANGED_SCISSOR;
 }
 
-// Draws to render surface nSurface from the next RenderState_Apply on.
-void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites, int nKind) {
+// Selects render surface nSurface, and what drawing writes, at the next RenderState_Apply.
+void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites,
+                                  int nPixelFormat) {
     gRenderState.nSurface = nSurface;
     gRenderState.nSurfaceWidth = nWidth;
     gRenderState.nSurfaceHeight = nHeight;
     gRenderState.nSurfaceField = nField;
     gRenderState.uSurfaceWrites = uWrites;
-    gRenderState.nSurfaceKind = nKind;
+    gRenderState.nSurfacePixelFormat = nPixelFormat;
     gRenderState.uChanged |= DS_CHANGED_SURFACE;
 }
 

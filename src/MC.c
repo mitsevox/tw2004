@@ -5,6 +5,7 @@
 // Each operation here mounts the card if it is not mounted yet (MC_MountCard) and unmounts it
 // again after only in that case.
 
+#include "golfer.h"
 #include "charstate.h"
 #include "core/memcard.h"
 #include "frontend/fe.h"
@@ -88,13 +89,13 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
                                  pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, i)) {
                     HighScoreRecords_CheckRecord(j,
                                                  pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].nValue, 1,
-                                pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, 5);
+                                pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, PLAYER_NONE);
                 }
             }
         }
     }
     // fake match: the aSkillZoneRecords and aLongDriveRecords loops walk a SaveRecords* view one
-    // RecordEntry at a time, so pRow->aSkillZoneRecords[0][0][0] is
+    // GLOBAL_RECORD_t at a time, so pRow->aSkillZoneRecords[0][0][0] is
     // pRecords->aSkillZoneRecords[nHole][j2][k2] and pRow3->aLongDriveRecords[0][0][0] is
     // pRecords->aLongDriveRecords[nHole3][j3][k3]. Written with indexes (as the first loop), the
     // frontend's pointer temps take their registers before the counters, and each k loop starts li,
@@ -102,15 +103,15 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
     gpGame->nMode = GM_SkillZoneTarget_mode;
     for (nHole = 0; nHole < 3; nHole++) {
         gpGame->nCurHoleNum = nHole;
-        pHole = (SaveRecords*)((RecordEntry*)pRecords + (u32)nHole * 15);
+        pHole = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords + (u32)nHole * 15);
         for (j2 = 0; j2 < 3; j2++) {
-            pRow = (SaveRecords*)((RecordEntry*)pHole + (u32)j2 * 5);
-            for (k2 = 0; k2 < 5; k2++, pRow = (SaveRecords*)((RecordEntry*)pRow + 1)) {
+            pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pHole + (u32)j2 * 5);
+            for (k2 = 0; k2 < 5; k2++, pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pRow + 1)) {
                 if (!HighScoreRecords_SkillZoneRecordExist(j2, pRow->aSkillZoneRecords[0][0][0].nValue,
                                                            pRow->aSkillZoneRecords[0][0][0].szName,
                                  nHole)) {
                     HighScoreRecords_CheckRecord(j2, pRow->aSkillZoneRecords[0][0][0].nValue, 1,
-                                                 pRow->aSkillZoneRecords[0][0][0].szName, 5);
+                                                 pRow->aSkillZoneRecords[0][0][0].szName, PLAYER_NONE);
                 }
             }
         }
@@ -118,16 +119,15 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
     gpGame->nMode = GM_LongDrive_mode;
     for (nHole3 = 0; nHole3 < 5; nHole3++) {
         gpGame->nCurHoleNum = nHole3;
-        pHole3 = (SaveRecords*)((RecordEntry*)pRecords + (u32)nHole3 * 10);
+        pHole3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords + (u32)nHole3 * 10);
         for (j3 = 0; j3 < 2; j3++) {
-            pRow3 = (SaveRecords*)((RecordEntry*)pHole3 + (u32)j3 * 5);
-            for (k3 = 0; k3 < 5; k3++, pRow3 = (SaveRecords*)((RecordEntry*)pRow3 + 1)) {
+            pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pHole3 + (u32)j3 * 5);
+            for (k3 = 0; k3 < 5; k3++, pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRow3 + 1)) {
                 if (!HighScoreRecords_LongDriveRecordExist(j3, pRow3->aLongDriveRecords[0][0][0].nValue,
                                                            pRow3->aLongDriveRecords[0][0][0].szName,
                                  nHole3)) {
                     HighScoreRecords_CheckRecord(j3, pRow3->aLongDriveRecords[0][0][0].nValue, 1,
-                                                 pRow3->aLongDriveRecords[0][0][0].szName,
-                                5);
+                                                 pRow3->aLongDriveRecords[0][0][0].szName, PLAYER_NONE);
                 }
             }
         }
@@ -185,8 +185,8 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
         fn_8009F02C();
         Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
         if (gpMCWriteImage->uFlags & MC_SAVE_OPTIONS) {
-            Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GameOptions));
-            fn_8002EBA4((u8*)&gSession.options, gSession.options.aOptionFlags[0]);
+            Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GAME_OPTIONS_t));
+            Session_SetVibration(&gSession.options, gSession.options.bVibration);
         }
         if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
             MC_MergeRecords(&gpMCWriteImage->records);
@@ -240,8 +240,8 @@ s32 MC_LoadOptions(MCCardPos* pPos) {
             gMCLastSavedProfile = 0;
         }
         if (gpMCWriteImage->uFlags & MC_SAVE_OPTIONS) {
-            Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GameOptions));
-            fn_8002EBA4((u8*)&gSession.options, gSession.options.aOptionFlags[0]);
+            Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GAME_OPTIONS_t));
+            Session_SetVibration(&gSession.options, gSession.options.bVibration);
         }
         if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
             MC_MergeRecords(&gpMCWriteImage->records);
@@ -276,7 +276,7 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
         gpMCWriteImage->uFlags = 0;
         gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
         gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
-        Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+        Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
         Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
         gpMCWriteImage->trailer.aMagic[0] = '@';
         gpMCWriteImage->trailer.aMagic[1] = 'B';
@@ -306,7 +306,7 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
         Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
         gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
         gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
-        Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+        Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
         Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
         gpMCWriteImage->trailer.aMagic[0] = '@';
         gpMCWriteImage->trailer.aMagic[1] = 'B';
@@ -350,7 +350,7 @@ s32 MC_LoadReplay(MCCardPos* pPos) {
         if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
             nResult = MC_ERR_BADDATA;
         } else if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(nReplay)) {
-            Mem_cpy(&gReplayData, &gpMCReplayReadImage->aReplay[nReplay], sizeof(Replay));
+            Mem_cpy(&gReplayData, &gpMCReplayReadImage->aReplay[nReplay], sizeof(REPLAY_MOMENT_t));
             nResult = 0;
         } else {
             nResult = -16;
@@ -412,7 +412,7 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
         if (i == NUM_SAVE_REPLAYS) return -17;
         nReplay = i;
     }
-    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(Replay));
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(REPLAY_MOMENT_t));
     gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
     gpMCReplayWriteImage->trailer.aMagic[0] = '@';
     gpMCReplayWriteImage->trailer.aMagic[1] = 'B';
@@ -472,7 +472,7 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
         if (i == NUM_SAVE_REPLAYS) return -17;
         nReplay = i;
     }
-    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(Replay));
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(REPLAY_MOMENT_t));
     gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
     gpMCReplayWriteImage->trailer.aMagic[0] = '@';
     gpMCReplayWriteImage->trailer.aMagic[1] = 'B';
@@ -698,7 +698,7 @@ s32 MC_SaveUser(MCCardPos* pPos) {
     Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
     gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
     gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
-    Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+    Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
     Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
     nResult = MC_GetNextUserIndexInSaveGame(nPort, nSlot, gpSaveData[nProfile].szName, gpMCWriteImage);
     if (nResult < 0) return nResult;
@@ -757,7 +757,7 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
     gpMCWriteImage->uFlags |= MC_SAVE_LAST_PROFILE;
     gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
     gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
-    Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GameOptions));
+    Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
     Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
     gpMCWriteImage->trailer.aMagic[0] = '@';
     gpMCWriteImage->trailer.aMagic[1] = 'B';

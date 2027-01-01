@@ -195,11 +195,11 @@ s32 GM_Earnings_TournamentPayout(int nTotal, int n, int nRow) {
 void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney) {
     int nProfile;
 
-    if (nPlayer >= 5 || nPlayer == 4) return;
+    if (nPlayer >= NUM_PLAYER_SLOTS || nPlayer == CADDIE_SLOT) return;
     if (Player_IsCPU(nPlayer)) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
     nProfile = gPlayers[nPlayer].nIndex;
-    if (nProfile >= 5 || nProfile == 4) return;
+    if (nProfile >= NUM_PLAYER_SLOTS || nProfile == CADDIE_SLOT) return;
     if (gpSaveData[nProfile].bActive != 1) return;
     if (pMoney != NULL) {
         gPlayers[nPlayer].money.nBase += pMoney->nBase;
@@ -668,10 +668,10 @@ static s32 Earnings_GetLieBit(int n) {
 // (lbl_80282254 of them: lbl_80200330 as found, lbl_802003A8 after
 // GM_Earnings_ComputeBonusModifiers and, with uMults bit 3, GM_Earnings_ComputeTOURCardModifiers;
 // message ids lbl_80200420, breakdowns lbl_801FFAE8). Of goals with the same nonzero id only the
-// one with the biggest nValue is kept. Nothing is found with the session's debug flag 0x4000, for a
-// player who cannot earn (GM_Earnings_AwardShotBonusToUser), in a lesson or with mulligans; during
-// a challenge that is not a ladder event only goals with mode bit 5 count. With pBall the check
-// runs on that ball in place of the player's own. With bPreview (a what-if from HoleScore or
+// one with the biggest nValue is kept. Nothing is found in the demo set-up (SESSION_DEMO_SETUP),
+// for a player who cannot earn (GM_Earnings_AwardShotBonusToUser), in a lesson or with mulligans;
+// during a challenge that is not a ladder event only goals with mode bit 5 count. With pBall the
+// check runs on that ball in place of the player's own. With bPreview (a what-if from HoleScore or
 // Earnings_CheckShotAwards) the shot is not counted yet (one stroke fewer), the PGA TOUR awards
 // (23..38) are left out and no EA Sports Bio accomplishment is posted; with bPreview and no ball
 // the tests on the ball are skipped too.
@@ -691,7 +691,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return;
     if (Player_IsCPU(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Lessons_IsRunning()) return;
@@ -732,8 +732,8 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
         if (!bNoBall && gEarningsTable.aShotGoal[i].fMaxFinalPinDistance &&
             gEarningsTable.aShotGoal[i].fMaxFinalPinDistance
                     < GameAnalysis_GetCurrentDistanceToPin(nPlayer)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uShotKinds, gPlayers[nPlayer].nShotKind)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uClubs, gPlayers[nPlayer].nClub)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uShotKinds, gPlayers[nPlayer].type)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uClubs, gPlayers[nPlayer].club)) continue;
         if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 0)
             && !GameAnalysis_CurrentShotGIR(nPlayer, 1, bPreview)) continue;
         if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 1)
@@ -847,8 +847,8 @@ static u8 Earnings_TestBit(u32 uMask, int nBit) {
 // last shot's tests. It fills the putt tables as GM_Earnings_CheckShotGoals fills the shot tables
 // (awards lbl_80200290 with their values in lbl_80200218; prizes lbl_80200308 as found,
 // lbl_80200380 after the multipliers, message ids lbl_802003F8), keeping of goals with the same
-// nonzero id only the biggest nValue. Nothing is found with the session's debug flag 0x4000, for a
-// player who cannot earn (GM_Earnings_AwardShotBonusToUser), during a challenge that is not a
+// nonzero id only the biggest nValue. Nothing is found in the demo set-up (SESSION_DEMO_SETUP), for
+// a player who cannot earn (GM_Earnings_AwardShotBonusToUser), during a challenge that is not a
 // ladder event, or with mulligans. While it runs the holes still to come count 999 strokes and
 // putts (0 afterwards). With bPreview (a what-if from HoleScore or Earnings_CheckPuttAwards) the
 // hole counts one more stroke and putt (the ball dropping now), flag tests 2 and 5 are skipped, the
@@ -864,7 +864,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return;
     if (Player_IsCPU(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()) return;
@@ -892,8 +892,8 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
                                       GameAnalysis_GetInitialStartingLie(nPlayer)))) continue;
         if (gEarningsTable.aPuttGoal[i].fMinInitialPinDistance
             > GameAnalysis_GetInitialDistanceToPin(nPlayer)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uShotKinds, gPlayers[nPlayer].nShotKind)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uClubs, gPlayers[nPlayer].nClub)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uShotKinds, gPlayers[nPlayer].type)) continue;
+        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uClubs, gPlayers[nPlayer].club)) continue;
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 0)
             && !GameAnalysis_CurrentShotGIR(nPlayer, 1, 0)) continue;
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 1)
@@ -1024,7 +1024,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
 // lbl_802002E0 as found, lbl_80200358 after the multipliers, message ids lbl_802003D0). Without
 // bRoundOver (after a hole) only the goals marked bEachHole count, and those without bMidRound only on
 // the 18th hole of a full round; with bRoundOver (the game over) only the others. Nothing is found
-// with the session's debug flag 0x4000, for a player who cannot earn
+// in the demo set-up (SESSION_DEMO_SETUP), for a player who cannot earn
 // (GM_Earnings_AwardShotBonusToUser) or with mulligans. While it runs the holes still to come count
 // 999 strokes and putts (0 afterwards). With bPreview (a what-if from HoleScore) this hole counts
 // one more stroke and putt, the whole-round tests (GM_Earnings_CheckEagleEveryPar5 and the others)
@@ -1043,7 +1043,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
 
@@ -1275,7 +1275,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 16: nItem = 11; break;
                 }
                 break;
-            case 3:
+            case COURSE_BLACK_ROCK_COVE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 12; break;
                 case 9: nItem = 13; break;
@@ -1748,8 +1748,8 @@ u8 GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward) {
 // gShotRecordResults (the result) and gShotRecordKinds (kind 1).
 // bCountStroke counts the shot on the hole while it checks. Returns how many were
 // listed (gNumRecordHits): 0 in game modes 12, 22 and 26 and the skill-zone modes, in "Random 18",
-// with mulligans on, with gSession.uFlags 0x4000, for a CPU player or one without a profile, or for
-// a ball off the course (no pCourse).
+// with mulligans on, in the demo set-up (SESSION_DEMO_SETUP), for a CPU player or one without a
+// profile, or for a ball off the course (no pCourse).
 int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll) {
     char szName[32];
     int nProfile;
@@ -1761,7 +1761,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     int nResult;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
@@ -1778,8 +1778,8 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (bCountStroke) {
         gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
     }
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].vBall[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].vBall[2];
+    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
     if (pBall->pCourse == NULL) {
         if (bCountStroke) {
@@ -1818,7 +1818,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     int nResult;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
@@ -1835,10 +1835,10 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (bCountStroke) {
         gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()]++;
     }
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].vBall[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].vBall[2];
+    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
-    if (HighScoreRecords_CheckRecordGameSetting(2) && gPlayers[nPlayer].nClub == 25) {
+    if (HighScoreRecords_CheckRecordGameSetting(2) && gPlayers[nPlayer].club == 25) {
         nResult = HighScoreRecords_CheckRecord(2, (s32)(3.0f * fDist), a, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gPuttRecordResults[gNumRecordHits] = nResult;
@@ -1860,8 +1860,8 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
 // kind only while HighScoreRecords_CheckRecordGameSetting allows it. bSave writes a place in; with
 // bAll only a new best (2 or 4) is listed, else any place; a hit goes into gRoundRecordResults (the
 // result) and gRoundRecordKinds (the kind). bCountStroke counts the hole one stroke more while it
-// checks. Returns how many were listed (gNumRecordHits): 0 in game mode 12, with mulligans on, with
-// gSession.uFlags 0x4000, for a CPU player or one without a profile.
+// checks. Returns how many were listed (gNumRecordHits): 0 in game mode 12, with mulligans on, in
+// the demo set-up (SESSION_DEMO_SETUP), for a CPU player or one without a profile.
 static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCountStroke, u8 bAll) {
     char szName[32];
     int nProfile;
@@ -1872,7 +1872,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     int nPutts;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
@@ -1987,7 +1987,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
 // (MC_MergeRecords asks before merging a memory card's records in). Never for a round whose holes
 // are not one course's 1..18 (gpGame->bCustomRound).
 u8 HighScoreRecords_RecordExist(int i, int nValue, const char* szName, int k) {
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pRec;
     int j;
 
     if (gpGame->bCustomRound) return 0;
@@ -2009,7 +2009,7 @@ u8 HighScoreRecords_RecordExist(int i, int nValue, const char* szName, int k) {
 // The same for the skill-zone records: type i of aSkillZoneRecords[k] (the indexes
 // HighScoreRecords_CheckRecord gives kind 8).
 u8 HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName, int k) {
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pRec;
     int j;
 
     for (j = 0; j < 5; j++) {
@@ -2024,7 +2024,7 @@ u8 HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName, 
 // The same for the long-drive contest's records: type i of aLongDriveRecords[k] (the indexes
 // HighScoreRecords_CheckRecord gives kind 9).
 u8 HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, int k) {
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pRec;
     int j;
 
     for (j = 0; j < 5; j++) {
@@ -2097,10 +2097,10 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
     int nResult;
     int nPos;
     int n;
-    RecordEntry* pFrom;
-    RecordEntry* pTo;
-    RecordEntry* pLast;
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pFrom;
+    GLOBAL_RECORD_t* pTo;
+    GLOBAL_RECORD_t* pLast;
+    GLOBAL_RECORD_t* pRec;
     int j;
     PlayerNumber_t nProfile;
 
@@ -2220,7 +2220,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
             }
         }
     }
-    if (nPlayer != 5) {
+    if (nPlayer != PLAYER_NONE) {
         nProfile = gPlayers[nPlayer].nIndex;
         if (nResult != 0 && (u8)bSave) {
             if (gpSaveData[nProfile].bActive) {
@@ -2337,12 +2337,12 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     pBall = &gPlayers[nPlayer].ball;
     nPar = GM_GetCurrentHolePar();
     nClass = gSurfaceTypes[pBall->nStartSurface].lieID;
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].vBall[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].vBall[2];
+    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
     nLie = pBall->nLie;
     nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
-    pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, gPlayers[nPlayer].vBall);
+    pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, gPlayers[nPlayer].Pos);
     nProfile = gPlayers[nPlayer].nIndex;
     if ((nPar == 4 || nPar == 5) && nStrokes == 1 && nClass == SURFCLASS_TEE_e) {
         if (fDist > gPlayers[nPlayer].nLongestDrive) {
@@ -2371,7 +2371,7 @@ void GM_RecordIndividualShotStats(int nPlayer) {
         gpSaveData[nProfile].nDriveDistance += (s32)fDist;
         gpSaveData[nProfile].bChanged = 1;
     }
-    if (GM_CheckForBallInHole(nPlayer) && gPlayers[nPlayer].nClub == 25) {
+    if (GM_CheckForBallInHole(nPlayer) && gPlayers[nPlayer].club == 25) {
         nPutt = 3.0f * gPlayers[nPlayer].distanceToPin;
         if (nPutt > gPlayers[nPlayer].nLongestPutt) {
             gPlayers[nPlayer].nLongestPutt = nPutt;
@@ -2447,9 +2447,9 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
         if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
             f32* pPos = gPlayers[nPlayer].ball.vPos;
 
-            // How far the ball ended from vBall; the result is not used.
-            dx = pPos[0] - gPlayers[nPlayer].vBall[0];
-            dz = pPos[2] - gPlayers[nPlayer].vBall[2];
+            // How far the ball ended from Pos; the result is not used.
+            dx = pPos[0] - gPlayers[nPlayer].Pos[0];
+            dz = pPos[2] - gPlayers[nPlayer].Pos[2];
             Math_Sqrt(dx * dx + dz * dz);
             nProfile = gPlayers[nPlayer].nIndex;
             nPar = GM_GetCurrentHolePar();

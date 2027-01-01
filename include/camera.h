@@ -11,9 +11,9 @@
 typedef struct CamLens {
     s32  nType;                 // 0x00  0: a perspective camera, else flat (LLObj_Gc.c)
     f32  mViewToWorld[4][4];    // 0x04  camera to world space (shadow.c fn_800B3484 hands it on as a
-                                //       matrix): [2] is the view direction (goballfx.c
-                                //       LF_fComputeAngleToLight takes its angle to a light), [3]
-                                //       the camera's position (GameMode8 measures the ball's
+                                //       matrix): [2] is the view direction (GoLightFogEnv.c
+                                //       LI_fComputeAngleBetweenLightAndCamera takes its angle to a
+                                //       light), [3] the camera's position (GameMode8 measures the ball's
                                 //       distance to it); the green zoom-to-aim camera copies [0]
                                 //       to View.vSide
     f32  mWorldToView[4][4];    // 0x44  world to camera space, the inverse of mViewToWorld
@@ -105,7 +105,7 @@ typedef enum CameraEvent_e {
 typedef enum CameraTracking_e {
     CAMPOINT_BALL = 0,          // the ball (DynamicCam_GetSmoothBallLocation; the look-at trails it in
                                 // flight, CameraScript_LagBallFlight)
-    CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.vBall)
+    CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.Pos)
     CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (bones 0x39 and 0x47)
     CAMPOINT_GOLFER_FEET_LAGGED = 3,    // look-at only: the same, trailed (CameraScript_LagTargetPoint)
     CAMPOINT_GOLFER_WAIST = 4,  // the golfer's waist (bone 1)
@@ -113,8 +113,8 @@ typedef enum CameraTracking_e {
     CAMPOINT_GOLFER_HEAD = 6,   // the golfer's head (bone 10)
     CAMPOINT_GOLFER_HEAD_LAGGED = 7,    // look-at only: the same, trailed
     CAMPOINT_GOLFER_CHEST = 8,  // camera only: the golfer's chest (bone 7)
-    CAMPOINT_AIM = 9,           // the aim: Player.vTarget2 for the camera, Player.vTargetCopy (trailed,
-                                // CameraScript_LagAimMarker) for the look-at
+    CAMPOINT_AIM = 9,           // the aim: Player.originalTargetPos for the camera, Player.bouncePos
+                                // (trailed, CameraScript_LagAimMarker) for the look-at
     CAMPOINT_PIN = 10,          // the pin
     CAMPOINT_TEE = 11,          // the player's tee
     CAMPOINT_LANDING = 12,      // camera only: where the shot should land (the script's vLandingEstimate)
@@ -221,7 +221,7 @@ typedef struct CamShot {
     f32  fHeightOffset;         // 0x80  added to the camera's height (DynamicCam_AddHeightOffset)
     f32  fUnread;               // 0x84  only ever set to 0
     f32  fDepthOfField;         // 0x88  CamScript_RunScript hands it (plus
-                                //       GameEffects_DepthOfFieldChange of it) to fn_800457B8
+                                //       GameEffects_DepthOfFieldChange of it) to DF_SetAmount
     f32  fBlur;                 // 0x8C  } CamScript_RunScript passes both to PostFx_SetBlur when either
     f32  fScreenShake;          // 0x90  } is above 0, fBlur as the blur amount (the argument the golf
                                 //       cameras pass fZoomBlur in)
@@ -398,7 +398,7 @@ typedef enum CameraLie_e {
 } CameraLie_e;
 
 // The shots a camera sequence is for (CameraSequence_t.nShotType; DynamicCam_MatchSeqShot), by the
-// player's shot kind (Player.nShotKind, ShotType_t). The generic types fit only when the pick allows
+// player's shot kind (Player.type, ShotType_t). The generic types fit only when the pick allows
 // them (DynamicCam_ChooseSequence's allowGenericShotTypes). Type 9 fits no shot.
 typedef enum CameraShotType_e {
     CAMSHOT_GENERIC = 0,        // generic: any shot
@@ -917,8 +917,8 @@ typedef struct GolfCamState {
     f32     fUnread;            // 0x068
     CamShot customShotA;        // 0x06C  } shots filled in by code: the tutorial wait's two (camera 18),
     CamShot customShotB;        // 0x12C  }   and the matrix and super zoom cameras'
-    s32     nNextSpecialSwing[5]; // 0x1EC  per player: the next swing camera kind (View.nSpecialSwingType) to
-                                  //        use, 1..11 in turn
+    s32     nNextSpecialSwing[NUM_PLAYER_SLOTS]; // 0x1EC  per player: the next swing camera kind
+                                //        (View.nSpecialSwingType) to use, 1..11 in turn
 } GolfCamState;
 
 // The golfer shown on the menu screens (FEgolferanim.c): the create-a-player (CrAP) screen's

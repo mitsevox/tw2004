@@ -116,11 +116,11 @@ void SF_vCopyZBufferZone(s32 iViewport_p) {
     if (nTop < 0) {
         nTop = 0;
     }
-    if (nRight > 512) {
-        nBottom = 512;
+    if (nRight > SCREEN_WIDTH) {
+        nBottom = SCREEN_WIDTH;
     }
-    if (nBottom > 448) {
-        nBottom = 448;
+    if (nBottom > SCREEN_HEIGHT) {
+        nBottom = SCREEN_HEIGHT;
     }
 
     // Columns: the copy starts on a multiple of 4 and stays inside the 512-wide screen.
@@ -133,9 +133,9 @@ void SF_vCopyZBufferZone(s32 iViewport_p) {
         nWindowX = nLeft - nX;
         nReadX = nLeft - nCopyX;
         nWidth = SUNFLARE_WINDOW_WIDTH - nWindowX;
-    } else if (nEndX >= 512) {
-        nReadX = nX - (512 - SUNFLARE_ZCOPY_SIZE);
-        nCopyX = 512 - SUNFLARE_ZCOPY_SIZE;
+    } else if (nEndX >= SCREEN_WIDTH) {
+        nReadX = nX - (SCREEN_WIDTH - SUNFLARE_ZCOPY_SIZE);
+        nCopyX = SCREEN_WIDTH - SUNFLARE_ZCOPY_SIZE;
         nWindowX = 0;
         nWidth = SUNFLARE_WINDOW_WIDTH;
     } else {
@@ -154,9 +154,9 @@ void SF_vCopyZBufferZone(s32 iViewport_p) {
         nWindowY = nTop - nY;
         nReadY = nTop - nCopyY;
         nHeight = SUNFLARE_WINDOW_HEIGHT - nWindowY;
-    } else if (nEndY >= 448) {
-        nReadY = nY - (448 - SUNFLARE_ZCOPY_SIZE);
-        nCopyY = 448 - SUNFLARE_ZCOPY_SIZE;
+    } else if (nEndY >= SCREEN_HEIGHT) {
+        nReadY = nY - (SCREEN_HEIGHT - SUNFLARE_ZCOPY_SIZE);
+        nCopyY = SCREEN_HEIGHT - SUNFLARE_ZCOPY_SIZE;
         nWindowY = 0;
         nHeight = SUNFLARE_WINDOW_HEIGHT;
     } else {

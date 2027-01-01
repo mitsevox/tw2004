@@ -280,7 +280,7 @@ static void Ter_BeginRender(void) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(2);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_TERRAIN);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
@@ -345,7 +345,7 @@ static void Ter_RenderView(void* pHoleData, int nView) {
             gTerRenderer.fXZDistanceToClosestBallSquared = fDist;
         }
     }
-    LLMath_Subtract3(gPlayers[ViewController_GetActivePlayerNumber(gTerRenderer.iCurrentViewContext)].vBall,
+    LLMath_Subtract3(gPlayers[ViewController_GetActivePlayerNumber(gTerRenderer.iCurrentViewContext)].Pos,
                 &Ter_GetTGD()->pin[Game_CurrentPinSet()].x, vToPin);
     vToPin[1] = 0.0f;
     gTerRenderer.fGolferDistanceToCup = Math_Sqrt(LLMath_LengthSquared3(vToPin));
@@ -596,7 +596,7 @@ static void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
             } else if ((Ter_GetMeshFlags(pLOD0, 3) & 4) || (Ter_GetMeshFlags(pLOD0, 3) & 0x10)
                        || (Ter_GetMeshFlags(pLOD0, 3) & 0x20)) {
                 pBall = gPlayers[ViewController_GetActivePlayerNumber(
-                        gTerRenderer.iCurrentViewContext)].vBall;
+                        gTerRenderer.iCurrentViewContext)].Pos;
                 pPin = &Ter_GetTGD()->pin[Game_CurrentPinSet()].x;
                 LLMath_Subtract3(pBounds, pBall, v28);
                 v28[1] = 0.0f;
@@ -1955,9 +1955,10 @@ static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
 }
 
 // The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_TeeLoadCallback and
-// Ter_PinLoadCallback fill them), readies the collision data, fills light sets 2, 0 and 1 from the
-// hole's lights and makes set 3 current, and hands the glows the course's values (pGlow, or defaults).
-// The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
+// Ter_PinLoadCallback fill them), readies the collision data, fills LF_ENV_TERRAIN, _CHARACTERS and
+// _OBJECTS from the hole's lights and fog, gives LF_ENV_DEFAULT the defaults and leaves it current, and
+// hands the glows the course's values (pGlow, or defaults).
+// The light vector gSession.vSunPos is the hole's own
 // (vShadowLightPosition) when it has one, else the glows' vector; it is raised to at least its
 // distance across the ground and made at least 2000 long.
 static void Ter_CourseLoadCallback(TStreamData* pObject) {
@@ -1981,16 +1982,16 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
         gTerRenderer.pCourse->pin[i].w = 0.0f;
     }
     Ter_InitTGD(gTerRenderer.pCourse);
-    LF_vSetCurrentLightFogEnvironment(2);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_TERRAIN);
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
-    LF_vSetFoggingEnvironment(gTerRenderer.pCourse->pFog);
-    LF_vSetCurrentLightFogEnvironment(0);
+    LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
-    LF_vSetFoggingEnvironment(gTerRenderer.pCourse->pFog);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
-    LF_vSetFoggingEnvironment(gTerRenderer.pCourse->pFog);
-    LF_vSetCurrentLightFogEnvironment(3);
+    LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_DEFAULT);
     LF_SetCurrentDefaultLights();
     LF_ResetCurrentFogSettings();
     pGlow = gTerRenderer.pCourse->pGlow;
@@ -2024,25 +2025,24 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     SF_vSetFlareType(nGlow);
     if (gTerRenderer.pCourse->vShadowLightPosition[0] || gTerRenderer.pCourse->vShadowLightPosition[1]
         || gTerRenderer.pCourse->vShadowLightPosition[2]) {
-        gSession.fShadowLightX = gTerRenderer.pCourse->vShadowLightPosition[0];
-        gSession.fShadowLightY = gTerRenderer.pCourse->vShadowLightPosition[1];
-        gSession.fShadowLightZ = gTerRenderer.pCourse->vShadowLightPosition[2];
-        gSession.fUnreadShadowLightW = 1.0f;
+        gSession.vSunPos[0] = gTerRenderer.pCourse->vShadowLightPosition[0];
+        gSession.vSunPos[1] = gTerRenderer.pCourse->vShadowLightPosition[1];
+        gSession.vSunPos[2] = gTerRenderer.pCourse->vShadowLightPosition[2];
+        gSession.vSunPos[3] = 1.0f;
     } else {
-        gSession.fShadowLightX = v8[0];
-        gSession.fShadowLightY = v8[1];
-        gSession.fShadowLightZ = v8[2];
-        gSession.fUnreadShadowLightW = v8[3];
+        gSession.vSunPos[0] = v8[0];
+        gSession.vSunPos[1] = v8[1];
+        gSession.vSunPos[2] = v8[2];
+        gSession.vSunPos[3] = v8[3];
     }
-    fLength = Math_Sqrt(gSession.fShadowLightX * gSession.fShadowLightX + gSession.fShadowLightZ
-                        * gSession.fShadowLightZ);
-    if (gSession.fShadowLightY < fLength) {
-        gSession.fShadowLightY = fLength;
+    fLength = Math_Sqrt(gSession.vSunPos[0] * gSession.vSunPos[0] + gSession.vSunPos[2]
+                        * gSession.vSunPos[2]);
+    if (gSession.vSunPos[1] < fLength) {
+        gSession.vSunPos[1] = fLength;
     }
-    // fShadowLightX and the two floats after it are read as one vector
-    fLength = Math_Sqrt(LLMath_LengthSquared3(&gSession.fShadowLightX));
+    fLength = Math_Sqrt(LLMath_LengthSquared3(gSession.vSunPos));
     if (fLength < 2000.0f && fLength > 0.0f) {
-        Vec3_Scale(2000.0f / fLength, &gSession.fShadowLightX, &gSession.fShadowLightX);
+        Vec3_Scale(2000.0f / fLength, gSession.vSunPos, gSession.vSunPos);
     }
     i = Game_GetCourse();
     if (i >= 21) {
@@ -2473,8 +2473,8 @@ void LF_UpdateFog(void) {
     LF_ApplyFogToRenderState();
 }
 
-// Takes the current light set's fog settings (colours round the compass, fog distance) as the ones
-// the fog is made from (LF_SetFogSettings).
+// Takes the current light-fog environment's fog as the one the fog drawn with is blended from
+// (LF_SetFogSettings).
 void LF_UseCurrentFogSettings(void) {
     LF_SetFogSettings(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
@@ -2483,19 +2483,19 @@ LF_SLightFogEnvironment* LF_spGetCurrentLightFogEnvironment(void) {
     return gpLightFogEnvMgr->pCur;
 }
 
-// Makes light set nSet of gpLightFogEnvMgr the current one.
-void LF_vSetCurrentLightFogEnvironment(s32 nSet) {
-    gpLightFogEnvMgr->pCur = &gpLightFogEnvMgr->aSet[nSet];
+// Makes one of the light-fog environments (LF_ENV_*) the current one.
+void LF_vSetCurrentLightFogEnvironment(s32 iLightFogEnvironment_p) {
+    gpLightFogEnvMgr->pCur = &gpLightFogEnvMgr->aEnvironments[iLightFogEnvironment_p];
 }
 
-// Resets the current light set's fog settings to the defaults (FG_vSetDefaultFog: one grey-blue all
-// round, no turn).
+// Gives the current light-fog environment the default fog (FG_SetDefaultFog: the same gray in every
+// direction, no rotation).
 void LF_ResetCurrentFogSettings(void) {
-    FG_vSetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
+    FG_SetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
 
-// Gives the current light set's light group the default lights (fn_8006EDC0).
-// Ter_CourseLoadCallback calls it for set 3.
+// Gives the current light-fog environment the default lights (fn_8006EDC0).
+// Ter_CourseLoadCallback calls it for LF_ENV_DEFAULT.
 static void LF_SetCurrentDefaultLights(void) {
     fn_8006EDC0(&LF_spGetCurrentLightFogEnvironment()->group);
 }
@@ -2509,11 +2509,11 @@ static void LF_ApplyFogToRenderState(void) {
     RenderState_SetFogEnd(4.15f * (10.0f + gpFogEnvironment->vCurrent[3]));
 }
 
-// Blends the fog colour for the current camera's heading (FG_vBlendFogForCamera). The current render context
+// Blends the fog colour for the current camera's heading (FG_BlendFogForCamera). The current render context
 // it fetches first is not used.
 static void LF_UpdateFogColourForCamera(void) {
     RC_spGetCurrentRenderCtx();
-    FG_vBlendFogForCamera();
+    FG_BlendFogForCamera();
 }
 
 // Takes a copy of the fog settings (colours round the compass, turn, fog distance) that the fog

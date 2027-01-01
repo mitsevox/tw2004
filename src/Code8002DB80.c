@@ -1,5 +1,4 @@
-// Code8002DB80.c: the caddie's putt tip, the lucky shot, the golfer table, the players, bags and
-// options.
+// Code8002DB80.c: the caddie's putt tip, the lucky shot, the golfer table, the players and bags.
 
 #include "golfer.h"
 #include "endian.h"
@@ -14,7 +13,6 @@
 // is made a CPU, aimed at the pin, and AI_RehearseShot is stepped once per frame until the
 // simulated ball stops within 0.05 of the target. 600 frames and it gives up.
 
-#define CADDIE_SLOT       4
 #define CADDIE_TOLERANCE  (0.05f * 0.05f)   // 0.05 squared
 #define CADDIE_MAX_FRAMES 599
 
@@ -25,7 +23,7 @@ u8  gNumPlayersSetUp;
 
 GolferRecord gGolferTable[34];
 GolferRecord gCurGolferRecord;
-Player       gPlayers[5];
+Player       gPlayers[NUM_PLAYER_SLOTS];
 
 static void Golfer_OnStatsLoaded(TStreamData* pObject);
 static void Golfer_TableByteSwap(void);
@@ -42,7 +40,7 @@ static void Golfer_TableSetup(void);
                                     // or 25 (the putter)
 
 void Caddie_Start(int nPlayer) {
-    if ((!gPlayers[nPlayer].bPerfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
+    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e) ||
         Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         return;
     }
@@ -62,12 +60,12 @@ void Caddie_Stop(void) {
 
 void Caddie_Update(int nPlayer) {
     f32 fDist2;
-    if ((!gPlayers[nPlayer].bPerfect && gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e) ||
+    if ((!gPlayers[nPlayer].perfect && gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e) ||
         Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         return;
     }
     if (!gCaddieActive) return;
-    if (gPlayers[nPlayer].bPerfect) {
+    if (gPlayers[nPlayer].perfect) {
         AI_RehearseShot(CADDIE_SLOT, &fDist2, 0, CADDIE_TOLERANCE);
         if (fDist2 < 0.0625f) {
             gCaddieDone = 1;
@@ -84,7 +82,7 @@ void Caddie_Update(int nPlayer) {
 // Returns 0 when there is no tip for this shot or none yet, 1 when a tip is ready (the aim point
 // in pOut), 2 when it gave up.
 s8 Caddie_GetTip(int nPlayer, f32* pOut) {
-    if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e || Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
+    if (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e || Player_IsCPU(nPlayer) || gSession.nSplitScreen) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 0.0f;
@@ -99,12 +97,12 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
         gCaddieDone = 1;
         return 2;
     }
-    LLMath_CopyVec(gPlayers[CADDIE_SLOT].vTarget, pOut);
+    LLMath_CopyVec(gPlayers[CADDIE_SLOT].targetPos, pOut);
     return (s8)gCaddieDone;
 }
 
 // ---- the lucky shot ---------------------------------------------------------------------------
-// When a human wins the luck roll (Player.bPerfect), Caddie_Start has been running the CPU's
+// When a human wins the luck roll (Player.perfect), Caddie_Start has been running the CPU's
 // rehearsal on a copy of them in slot 4, aimed at the pin, since the shot was planned. At the
 // moment the ball is struck this swaps the rehearsed shot in for theirs, if the rehearsal is done -
 // club, trajectory, kind, power and aim - provided they were playing roughly the same shot: a club
@@ -114,21 +112,21 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
 void Luck_TakePerfectShot(int nPlayer) {
     f32  fDiff;
 
-    if (gPlayers[nPlayer].bPerfect == 0 || Player_IsCPU(nPlayer) || gSession.nSplitScreen != 0) return;
+    if (gPlayers[nPlayer].perfect == 0 || Player_IsCPU(nPlayer) || gSession.nSplitScreen != 0) return;
     {
-        if (gPlayers[nPlayer].nClub > gPlayers[CADDIE_SLOT].nClub + 2) {
-            gPlayers[nPlayer].bPerfect = 0;
+        if (gPlayers[nPlayer].club > gPlayers[CADDIE_SLOT].club + 2) {
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
-        if (gPlayers[CADDIE_SLOT].nClub > gPlayers[nPlayer].nClub + 2) {
-            gPlayers[nPlayer].bPerfect = 0;
+        if (gPlayers[CADDIE_SLOT].club > gPlayers[nPlayer].club + 2) {
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
-        if (gPlayers[CADDIE_SLOT].nShotKind != gPlayers[nPlayer].nShotKind) {
-            gPlayers[nPlayer].bPerfect = 0;
+        if (gPlayers[CADDIE_SLOT].type != gPlayers[nPlayer].type) {
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
-        fDiff = gPlayers[nPlayer].fAim - gPlayers[CADDIE_SLOT].fAim;
+        fDiff = gPlayers[nPlayer].direction - gPlayers[CADDIE_SLOT].direction;
         while (fDiff < -PI) {
             fDiff += 2 * PI;
         }
@@ -136,16 +134,16 @@ void Luck_TakePerfectShot(int nPlayer) {
             fDiff -= 2 * PI;
         }
         if (fabs(fDiff) > DEG(5.0f)) {
-            gPlayers[nPlayer].bPerfect = 0;
+            gPlayers[nPlayer].perfect = 0;
             return;
         }
         if (gCaddieDone) {
-            Luck_ResetOdds(nPlayer);
-            gPlayers[nPlayer].nClub = gPlayers[CADDIE_SLOT].nClub;
-            gPlayers[nPlayer].nTrajectory = gPlayers[CADDIE_SLOT].nTrajectory;
-            gPlayers[nPlayer].nShotKind = gPlayers[CADDIE_SLOT].nShotKind;
-            gPlayers[nPlayer].fPower = gPlayers[CADDIE_SLOT].fPower;
-            gPlayers[nPlayer].fAim = gPlayers[CADDIE_SLOT].fAim;
+            EXPERT_ResetBlingBling(nPlayer);
+            gPlayers[nPlayer].club = gPlayers[CADDIE_SLOT].club;
+            gPlayers[nPlayer].stance = gPlayers[CADDIE_SLOT].stance;
+            gPlayers[nPlayer].type = gPlayers[CADDIE_SLOT].type;
+            gPlayers[nPlayer].strength = gPlayers[CADDIE_SLOT].strength;
+            gPlayers[nPlayer].direction = gPlayers[CADDIE_SLOT].direction;
         }
         Caddie_Stop();
     }
@@ -153,11 +151,11 @@ void Luck_TakePerfectShot(int nPlayer) {
 
 // Take the caddie's solved shot (slot 4) as the player's own.
 void Caddie_ApplyTip(int nPlayer) {
-    gPlayers[nPlayer].nClub       = gPlayers[CADDIE_SLOT].nClub;
-    gPlayers[nPlayer].nTrajectory = gPlayers[CADDIE_SLOT].nTrajectory;
-    gPlayers[nPlayer].nShotKind   = gPlayers[CADDIE_SLOT].nShotKind;
-    gPlayers[nPlayer].fPower      = gPlayers[CADDIE_SLOT].fPower;
-    gPlayers[nPlayer].fAim        = gPlayers[CADDIE_SLOT].fAim;
+    gPlayers[nPlayer].club        = gPlayers[CADDIE_SLOT].club;
+    gPlayers[nPlayer].stance = gPlayers[CADDIE_SLOT].stance;
+    gPlayers[nPlayer].type        = gPlayers[CADDIE_SLOT].type;
+    gPlayers[nPlayer].strength    = gPlayers[CADDIE_SLOT].strength;
+    gPlayers[nPlayer].direction   = gPlayers[CADDIE_SLOT].direction;
 }
 
 void Golfer_RegisterStatsHandler(void) {
@@ -177,14 +175,14 @@ static void Golfer_OnStatsLoaded(TStreamData* pObject) {
 }
 
 // The table after the 'stat' file arrives: the created golfer being edited goes into slot 30
-// when it has one, and the debug "105%" flag (session bit 0x4000) maxes everyone out.
+// when it has one, and the demo set-up (SESSION_DEMO_SETUP) gives everyone 105 in every attribute.
 static void Golfer_TableSetup(void) {
     int i, k;
     gNumPlayersSetUp = 0;
     if ((s8)gCurGolferRecord.bAvailable != 0) {
         Mem_cpy(&gGolferTable[FIRST_CREATED_GOLFER], &gCurGolferRecord, sizeof(GolferRecord));
     }
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < NUM_GOLFERS; i++) {
             for (k = 0; k < NUM_ATTRS; k++) {
                 gGolferTable[i].attr[k] = 105;
@@ -195,21 +193,24 @@ static void Golfer_TableSetup(void) {
 }
 
 // A player's attribute. Base = the record value (attrAlt for a CPU pro in game mode 4 or with
-// session flag 2) plus the tier bonus; modifiers are the per-player adjustments; total, both.
-int Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
-    int nValue = 0;
+// SESSION_ALT_ATTRIBUTES) plus the tier bonus; modifiers are the per-player adjustments; total,
+// both.
+s8 Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
+    s8 nValue = 0;
+    s8 nBase;
+
     if (nMode == ATTR_BASE || nMode == ATTR_TOTAL) {
-        // fake match: the (s8) casts on the s8 record values keep the original's extsb before the add
         if (Controller_IsCPU(pPlayer->nController) && pPlayer->golfer.nIndex < FIRST_CREATED_GOLFER &&
-            (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & 2))) {
-            nValue =
-                (s8)((s8)pPlayer->golfer.attrAlt[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]));
+            (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & SESSION_ALT_ATTRIBUTES))) {
+            nBase = (s8)pPlayer->golfer.attrAlt[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]);
+            nValue = nBase;
         } else {
-            nValue = (s8)((s8)pPlayer->golfer.attr[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]));
+            nBase = (s8)pPlayer->golfer.attr[nAttr] + Golfer_TierBonus(pPlayer->golfer.tier[nAttr]);
+            nValue = nBase;
         }
     }
     if (nMode == ATTR_MODIFIERS || nMode == ATTR_TOTAL) {
-        nValue += pPlayer->attrMod[nAttr];
+        nValue += (s8)pPlayer->modStats[nAttr];
     }
     return nValue;
 }
@@ -234,8 +235,8 @@ void Players_SetupAll(void) {
 }
 
 // Fill a player slot from the golfer table and set up its view(s). uBag overrides the record's
-// bag when non-zero (or everything, with session flag 0x200); an empty bag gets the default.
-// In split screen, bRightSide picks the half; otherwise view 0, plus view 2 in game type 4.
+// bag when non-zero (or everything, with SESSION_FULL_BAGS); an empty bag gets the default. In
+// split screen, bRightSide picks the half; otherwise view 0, plus view 2 in game type 4.
 void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide) {
     Player* p = &gPlayers[nPlayer];
     s32     i;
@@ -243,7 +244,7 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     p->nIndex = nPlayer;
     Mem_cpy(&p->golfer, &gGolferTable[nGolfer], sizeof(GolferRecord));
     p->golfer.nIndex = nGolfer;
-    if (gSession.uFlags & 0x200) {
+    if (gSession.uFlags & SESSION_FULL_BAGS) {
         uBag |= BAG_ALL;
     }
     if (uBag != 0) {
@@ -253,22 +254,22 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
         p->golfer.uBagMask = BAG_DEFAULT;
     }
     for (i = 0; i < NUM_ATTRS; i++) {
-        p->attrMod[i] = 0;
+        p->modStats[i] = 0;
     }
-    p->nClub       = 0;
-    p->fAim        = 0.0f;
-    p->fPower      = 100.0f;
-    p->nShotKind   = SHOT_TYPE_DRIVE_e;
-    p->nTrajectory = 1;
-    p->vBall[0]      = 0.0f;
-    p->vBall[1]      = 0.0f;
-    p->vBall[2]      = 0.0f;
-    p->vBall[3]      = 0.0f;
+    p->club        = 0;
+    p->direction   = 0.0f;
+    p->strength    = 100.0f;
+    p->type        = SHOT_TYPE_DRIVE_e;
+    p->stance = STANCE_NORMAL;
+    p->Pos[0]        = 0.0f;
+    p->Pos[1]        = 0.0f;
+    p->Pos[2]        = 0.0f;
+    p->Pos[3]        = 0.0f;
     p->ball.nLie        = 0;
-    p->vTarget[0]    = 0.0f;
-    p->vTarget[1]    = 0.0f;
-    p->vTarget[2]    = 0.0f;
-    p->vTarget[3]    = 0.0f;
+    p->targetPos[0]  = 0.0f;
+    p->targetPos[1]  = 0.0f;
+    p->targetPos[2]  = 0.0f;
+    p->targetPos[3]  = 0.0f;
     Quat_IdentifyForMul(p->vOrient);
     p->nController = nController;
     p->bMulliganUsed = 0;
@@ -318,14 +319,14 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
             p->pChar->nUnreadPlayerOrder = gNumPlayersSetUp * 2;
         }
     }
-    p->swing.tcsInitialized = 0;
+    p->tcsInitialized = 0;
     p->bPenaltyShot = 0;
     p->nOBCount     = 0;
     p->delayTime         = 0.0f;
     p->bShotLimitExceeded = 0;
     p->bPlanReady       = 0;
     p->bRehearsalDone       = 0;
-    p->uFlags       = 0;
+    p->replayFlags = 0;
     gNumPlayersSetUp++;
 }
 
@@ -490,79 +491,4 @@ static void Golfer_TableByteSwap(void) {
         pSrc = (u8*)&gGolferTable[i] + 0x98;
         BYTESWAP_SWAPDATA(&pSrc, (u8*)&gGolferTable[i] + 0x98, 0xA8, 8);
     }
-}
-
-// The 'rcrd' handler: the courses' records into the session.
-static void Session_OnRecordsLoaded(TStreamData* pObject) {
-    Mem_cpy(gSession.aCourseRecord, pObject->pData, pObject->uSize);
-    Circular_MemFreeFunc(pObject);
-}
-
-void Session_RegisterRecordsHandler(void) {
-    Stream_RegisterLoadChunkCallback('rcrd', Session_OnRecordsLoaded);
-}
-
-void Session_UnregisterRecordsHandler(void) {
-    Stream_UnregisterLoadChunkCallback('rcrd');
-}
-
-void fn_8002EBA4(u8* pObj, u8 nValue) {
-    int i;
-    pObj[7] = nValue;
-    for (i = 0; i < INPUT_NUM_PADS; i++) {
-        Input_vSetVibrationStatus(i, pObj[7]);
-    }
-}
-
-// The default game options. With session flag 0x4000 every EA Trax track is switched off but four
-// (abTrackOn[0][13], [0][15], [0][17] and [1][0]) and fn_8002EBA4 gets 0 instead of 1.
-void Options_SetDefaults(GameOptions* pOpt) {
-    int i, j;
-    pOpt->aSoundLevels[0]  = 4;
-    pOpt->aSoundLevels[1]  = 4;
-    pOpt->aSoundLevels[2]  = 5;
-    pOpt->aSoundLevels[3]  = 1;
-    pOpt->aSoundLevels[4]  = 4;
-    pOpt->aOptionFlags[1]    = 1;
-    pOpt->aOptionFlags[2]    = 1;
-    pOpt->bGimmes  = 1;
-    pOpt->bSkipCameras = 0;
-    pOpt->nWeather = WEATHER_OPTION_CHANGING;
-    pOpt->nWind    = WIND_OPTION_CALM;
-    pOpt->nMenuOnlyOption      = 0;
-    pOpt->nGreenSpeed = 1;
-    pOpt->nRough   = 1;
-    for (i = 0; i < 8; i++) {
-        pOpt->aOnOffOptions[i] = 1;
-    }
-    pOpt->bBoostEnabled = 1;
-    pOpt->bSpinEnabled  = 1;
-    pOpt->bEATraxOption = 0;
-    pOpt->nEATraxOption = 1;
-    for (i = 0; i < 4; i++) {
-        for (j = 0; j < 19; j++) {
-            pOpt->abTrackOn[i][j] = 1;
-        }
-    }
-    pOpt->abRowOn[0] = 1;
-    pOpt->abRowOn[1] = 0;
-    pOpt->abRowOn[2] = 1;
-    pOpt->abRowOn[3] = 0;
-    pOpt->bPuttingGrid = 0;
-    fn_8002EBA4((u8*)pOpt, 1);
-    if (gSession.uFlags & 0x4000) {
-        for (i = 0; i < 4; i++) {
-            for (j = 0; j < 19; j++) {
-                pOpt->abTrackOn[i][j] = 0;
-            }
-        }
-        pOpt->abRowOn[0]  = 1;
-        pOpt->abTrackOn[0][13] = 1;
-        pOpt->abTrackOn[0][15] = 1;
-        pOpt->abTrackOn[0][17] = 1;
-        pOpt->abTrackOn[1][0]  = 1;
-        fn_8002EBA4((u8*)pOpt, 0);
-    }
-    Physics_SetGreenSpeedByType(pOpt->nGreenSpeed);
-    Physics_SetRoughLengthByType(pOpt->nRough);
 }

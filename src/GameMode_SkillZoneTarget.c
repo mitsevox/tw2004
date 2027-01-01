@@ -105,7 +105,7 @@ static void GameModeSkillZoneTarget_StartGamePreData(void) {
     gTargetSavedWeather = gSession.options.nWeather;
     gTargetSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = WIND_OPTION_CALM;
+    gSession.options.nWind = WIND_CALM;
 }
 
 // Never a playoff: returns 0.
@@ -115,7 +115,7 @@ static u8 GameModeSkillZoneTarget_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has
-// balls (nBalls); 5 when there is none.
+// balls (nBalls); PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
     int i;
     int nNext;
@@ -129,7 +129,7 @@ static s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
         return 0;
     }
     nNext = gCurrentPlayer;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         nNext++;
         if (nNext >= gNumPlayersSetUp) {
             nNext = 0;
@@ -138,12 +138,12 @@ static s32 GameModeSkillZoneTarget_GetHonors(int nPlayer) {
             return nNext;
         }
     }
-    return 5;
+    return PLAYER_NONE;
 }
 
-// End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
-// replays on, gReplayData.bShotSaved, the replay's saved ball is copied back instead); one ball fewer
-// left (nBalls), and aSkillZoneStats[0] counts the shot when it had a multiplier (shotmultiplier).
+// End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
+// shot when that is saved (gReplayData.bShotSaved), else on the player's tee; one ball fewer is left
+// (nBalls), and aSkillZoneStats[0] counts the shot when it had a multiplier (shotmultiplier).
 static void GameModeSkillZoneTarget_EndGolferTurn(int nPlayer) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
@@ -383,7 +383,7 @@ static void GameModeSkillZoneTarget_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
     i = 0;
-    while (i < 5) {
+    while (i < NUM_PLAYER_SLOTS) {
         gPlayers[i++].nBalls = 20;
     }
 }
@@ -423,7 +423,7 @@ static u8 GameModeSkillZoneTarget_HoleFinished(int nPlayer, u8 bCheck) {
 static void GameModeSkillZoneTarget_GetIDScore(s32 nSurface, s32* pPoints) {
     int i;
     *pPoints = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
             *pPoints = gEarningsTable.aMini[i].nTargetPoints;
         }

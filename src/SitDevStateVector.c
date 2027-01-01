@@ -133,7 +133,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         gpSitDevData->abPlayed[i] = 0;
     }
     if (nKind == 25) {
-        _SetStateVecAndCondition(pValues, 5, pPlayer->nClub, pSetBits);
+        _SetStateVecAndCondition(pValues, 5, pPlayer->club, pSetBits);
     }
     switch (nKind) {
     case 0:
@@ -177,7 +177,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 42, GameAnalysis_CountTotalGIRs(nPlayer, 0), pSetBits);
         _SetStateVecAndCondition(pValues, 6, pPlayer->pChar->nSlot, pSetBits);
         _SetStateVecAndCondition(pValues, 13, fn_8002E8E4(pPlayer->nController), pSetBits);
-        _SetStateVecAndCondition(pValues, 84, gSession.nGolfer[nPlayer] >= 30, pSetBits);
+        _SetStateVecAndCondition(pValues, 84, gSession.nGolfer[nPlayer] >= FIRST_CREATED_GOLFER, pSetBits);
         _SetStateVecAndCondition(pValues, 61, gSession.nGolfer[nPlayer], pSetBits);
         if (gSession.nNumPlayers == 2) {
             // the other golfer
@@ -188,15 +188,15 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
             }
         }
         // the attributes as signed bytes
-        _SetStateVecAndCondition(pValues, 68, (s16)(s8)Golfer_GetAttribute(pPlayer, 0, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 69, (s16)(s8)Golfer_GetAttribute(pPlayer, 1, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 70, (s16)(s8)Golfer_GetAttribute(pPlayer, 3, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 71, (s16)(s8)Golfer_GetAttribute(pPlayer, 4, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 72, (s16)(s8)Golfer_GetAttribute(pPlayer, 5, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 73, (s16)(s8)Golfer_GetAttribute(pPlayer, 6, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 74, (s16)(s8)Golfer_GetAttribute(pPlayer, 7, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 77, (s16)(s8)Golfer_GetAttribute(pPlayer, 10, 2), pSetBits);
-        _SetStateVecAndCondition(pValues, 78, (s16)(s8)Golfer_GetAttribute(pPlayer, 11, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 68, (s16)Golfer_GetAttribute(pPlayer, 0, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 69, (s16)Golfer_GetAttribute(pPlayer, 1, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 70, (s16)Golfer_GetAttribute(pPlayer, 3, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 71, (s16)Golfer_GetAttribute(pPlayer, 4, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 72, (s16)Golfer_GetAttribute(pPlayer, 5, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 73, (s16)Golfer_GetAttribute(pPlayer, 6, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 74, (s16)Golfer_GetAttribute(pPlayer, 7, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 77, (s16)Golfer_GetAttribute(pPlayer, 10, 2), pSetBits);
+        _SetStateVecAndCondition(pValues, 78, (s16)Golfer_GetAttribute(pPlayer, 11, 2), pSetBits);
         _SetStateVecAndCondition(pValues, 93, GameModeBattle_GetClubLostOnLastHole(nPlayer), pSetBits);
     case 3:
     case 4:
@@ -225,7 +225,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 17, nDeg, pSetBits);
         _SetStateVecAndCondition(pValues, 57, nDeg, pSetBits);
         // yards to inches
-        _SetStateVecAndCondition(pValues, 16, (s32)(36.0f * (pPlayer->vTarget[1] - pBall->vStart[1])),
+        _SetStateVecAndCondition(pValues, 16, (s32)(36.0f * (pPlayer->targetPos[1] - pBall->vStart[1])),
                                  pSetBits);
         _SetStateVecAndCondition(pValues, 66, GameAnalysis_vGetPlayerWindDirection(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 67, GameAnalysis_GetSidehillLie(nPlayer), pSetBits);
@@ -247,7 +247,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 48, GM_GetPotentialHoleResult(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 50, GM_GetPotentialEventLead(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 53, GameAnalysis_IsPuttFor(nPlayer), pSetBits);
-        _SetStateVecAndCondition(pValues, 10, pPlayer->nShotKind, pSetBits);
+        _SetStateVecAndCondition(pValues, 10, pPlayer->type, pSetBits);
         if (nKind == 33) {
             gpSitDevData->aValue[53]--;
         }
@@ -267,8 +267,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 3, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 4, nValue, pSetBits);
         // the class of the ground aimed at
-        nValue = SurfaceType_IsValid(pPlayer->nSurface) ?
-                 gSurfaceTypes[*(s32*)&pPlayer->nSurface].lieID : -1;  // fake match: reload
+        nValue = SurfaceType_IsValid(pPlayer->targetedSurfaceID) ?
+                 gSurfaceTypes[*(s32*)&pPlayer->targetedSurfaceID].lieID : -1;  // fake match: reload
         _SetStateVecAndCondition(pValues, 15, nValue, pSetBits);
         nValue = 36.0f * GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         _SetStateVecAndCondition(pValues, 18, nValue, pSetBits);

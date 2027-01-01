@@ -217,7 +217,7 @@ void CameraController_Idle(View* pView, int nPlayer) {
 
 // Switches the view to camera mode nCamera (CameraMode_t) for the player: nothing when it is
 // already in that mode; otherwise the mode's init runs with nView as the current view, and the
-// depth-of-field layer nPlayer is turned off (fn_80045824).
+// player's depth-of-field blur is turned off.
 void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int nView) {
     int nPrevView;
 
@@ -306,7 +306,7 @@ void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int n
         break;
     }
     pView->nCurCamera = nCamera;
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     ViewController_SetCurrentViewController(nPrevView);
 }
 
@@ -332,7 +332,7 @@ void CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind) {
 
 // The player's target is on screen, 0.1 in from the edges.
 u8 CameraController_TargetIsOnScreen(int nPlayer) {
-    return CameraController_PointIsOnScreen(nPlayer, gPlayers[nPlayer].vTarget, 0.1f);
+    return CameraController_PointIsOnScreen(nPlayer, gPlayers[nPlayer].targetPos, 0.1f);
 }
 
 // fake match: stands in for code the original compiled here and the linker stripped: the pool has
@@ -573,7 +573,7 @@ void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
     CamShot* pShot;
     int nAsked;
 
-    if (gPlayers[nPlayer].nClub == 25 && nKind != 0 && nKind != 8 && nKind != 5 && nKind != 11
+    if (gPlayers[nPlayer].club == 25 && nKind != 0 && nKind != 8 && nKind != 5 && nKind != 11
         && nKind != CAMEVENT_PRESHOT_TIMED) {
         return;
     }

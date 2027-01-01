@@ -20,7 +20,6 @@ static u8    GUI_GetFadeToBlack(void);
 
 u8  gGameMsgPending;        // messages held for the UI's next update (GameMsg_SetPending's bits)
 s32 gGameMsgPendingValue;   // the one value sent with pending bits 1, 0x10 and 0x20
-u8  gTipShown[14];          // per statistic tip: already shown this hole (GUI_QueueTip, GameAnalysis)
 
 // Opens the intro popup of a Play Now challenge in the caddie tip window: message 48 with the
 // challenge's group (PlayNow_GetCurrentGroup). STATEFUNC_SwingInit calls it at a human's first
@@ -49,7 +48,7 @@ void GUI_ShowHoleContestIntro(int nContest) {
 
 // The UI reports the caddie tip window open (menu command 74 with an argument other than 1, after
 // it hides the HUD and the target info): the swing is held (GUI_IsCaddieTipWindowOpen).
-// GUI_ShowSwingTip's full tip and the intro popups set the same flag.
+// GUI_ShowCaddieTipWindow's full tip and the intro popups set the same flag.
 void GUI_CaddieTipWindowIsOpen(void) {
     gbCaddieTipWindowOpen = 1;
 }
@@ -58,11 +57,11 @@ void GUI_CaddieTipWindowIsOpen(void) {
 // aim marker (TARGET_RenderMarker) and green grid are not drawn. On the first call after
 // GUI_CaddieTipWindowClosed it instead brings the HUD back (GUI_ShowToggleFullScreenUI(1), the
 // single-screen one even in split screen) and the current player's target info (message 0x1E
-// through fn_80062C80), and returns 1 once more.
+// through GUI_ToggleTargetInfo), and returns 1 once more.
 u8 GUI_IsCaddieTipWindowOpen(void) {
     if (gbCaddieTipWindowClosed) {
         GUI_ShowToggleFullScreenUI(1);
-        fn_80062C80(gPlayers[gCurrentPlayer].nUISlot, 1);
+        GUI_ToggleTargetInfo(gPlayers[gCurrentPlayer].nUISlot, 1);
         gbCaddieTipWindowClosed = 0;
         return 1;
     }
@@ -334,13 +333,14 @@ void GameMsg_ClearPending(void) {
 }
 
 // Flags messages to send on the UI's next update (GameMsg_SendPending): bit 1 a conceded hole, 2 a
-// restarted hole, 4 the pause menu opened, 8 it closed, 0x10 the zoom camera left, 0x20 a tip.
+// restarted hole, 4 the pause menu opened, 8 it closed, 0x10 the zoom camera left, 0x20 the
+// special HUD.
 void GameMsg_SetPending(int nBits) {
     gGameMsgPending = (gGameMsgPending | nBits);
 }
 
 // The value sent with pending messages 1 (the conceding player), 0x10 (the player) and 0x20 (the
-// tip). There is one slot: two set before the next update both go with the last value.
+// special HUD's statistic). There is one slot: two set before the next update both go with the last value.
 void GameMsg_SetPendingValue(int nValue) {
     gGameMsgPendingValue = nValue;
 }
@@ -371,7 +371,7 @@ void GameMsg_SendPendingMenus(void) {
 // 0.0, then the value, the player not counted from 1 as GUI_StartPostShotUI counts it), 2 a
 // restarted hole (message 0x3D, then message 1 with 1 hides the single-screen HUD), 4 the pause
 // menu opened (0x31), 8 closed (0x27), 0x10 the zoom camera left (0x62 with 0 and the player), 0x20
-// a tip (0x21 with the tip, GUI_QueueTip).
+// the special HUD (0x21 with the statistic, GUI_TriggerSpecialHUD).
 void GameMsg_SendPending(void) {
     MsgArg args[3];
     if ((s8)gGameMsgPending != 0) {
@@ -400,9 +400,9 @@ void GameMsg_SendPending(void) {
             GameMsg_Send2Ints(0x62, 0, gGameMsgPendingValue);
             GameMsg_TogglePending(0x10);
         }
-        if (gGameMsgPending & 0x20) {
+        if (gGameMsgPending & GAMEMSG_PENDING_SPECIAL_HUD) {
             GameMsg_SendInt(0x21, gGameMsgPendingValue);
-            GameMsg_TogglePending(0x20);
+            GameMsg_TogglePending(GAMEMSG_PENDING_SPECIAL_HUD);
         }
     }
 }
@@ -570,38 +570,4 @@ void GUI_SendLongDriveText(char* pStr) {
 // are left, and UI_ExitFade darkens the screen while it is.
 static u8 GUI_GetFadeToBlack(void) {
     return gUIState.bFadeToBlack;
-}
-
-// Marks every statistic tip as not shown yet (gTipShown), from GUI_Init at the start or restart
-// of a hole: each tip can come once a hole.
-void GUI_ClearShownTips(void) {
-    gTipShown[0] = 0;
-    gTipShown[1] = 0;
-    gTipShown[2] = 0;
-    gTipShown[3] = 0;
-    gTipShown[4] = 0;
-    gTipShown[5] = 0;
-    gTipShown[6] = 0;
-    gTipShown[7] = 0;
-    gTipShown[8] = 0;
-    gTipShown[9] = 0;
-    gTipShown[10] = 0;
-    gTipShown[11] = 0;
-    gTipShown[12] = 0;
-    gTipShown[13] = 0;
-}
-
-// Flags tip nTip to be shown on the UI's next update (pending bit 0x20: message 0x21 with nTip).
-// Below 15 a statistic tip (GameAnalysis_PickTip's pick, through the menu's tip command): dropped during a
-// playoff (gpGame->bInPlayoff), else marked shown (tip 12 excepted) so it is not picked again this
-// hole. 15 and up, a GameBreaker's tip (event.c: 15 plus the lowest effect bit set): always
-// flagged.
-void GUI_QueueTip(int nTip) {
-    if (!gpGame->bInPlayoff || nTip >= 15) {
-        if (nTip < 15 && nTip != 12) {
-            gTipShown[nTip] = 1;
-        }
-        GameMsg_SetPending(0x20);
-        GameMsg_SetPendingValue(nTip);
-    }
 }

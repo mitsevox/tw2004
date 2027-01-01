@@ -25,7 +25,7 @@ static void   Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
 static u8     Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
                                                s32* pSurface);
 static u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
-                                  int nTrajectory, f32* pA, f32* pB, f32* pVel, f32* pSpin);
+                                  int stance, f32* pA, f32* pB, f32* pVel, f32* pSpin);
 
 // ---- the club and shot tables -----------------------------------------------------------------
 // Shot kinds are ShotType_t (0 putt, 1 full swing, 2 chip, 3 pitch, 4 punch, 5 flop, then 6 and 7);
@@ -33,17 +33,17 @@ static u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower,
 // Physics_GetShotData's scaling, angles are in degrees.
 
 // Per shot kind: launch speed x, launch angle +, spin x.
-const f32 gKindSpeed[8] = {
+const f32 gKindSpeed[SHOT_TYPES_MAX_e] = {
     1.0f, 1.148f, 0.5f, 0.58f, 1.15f, 0.4f, 0.85f, 0.4f
 };
-const f32 gKindLoft[8] = {
+const f32 gKindLoft[SHOT_TYPES_MAX_e] = {
     0.0f, 0.0f, DEG(-4.0f), DEG(10.0f), DEG(-6.0f), DEG(17.0f), DEG(4.0f), DEG(26.0f)
 };
-const f32 gKindSpin[8] = {
+const f32 gKindSpin[SHOT_TYPES_MAX_e] = {
     1.0f, 1.0f, 1.0f, 1.0f, 1.5f, 0.01f, 1.0f, 1.0f
 };
 
-// The trajectory setting (low, normal, high) added to the launch angle.
+// Per stance (low, normal, high): the degrees added to the launch angle.
 const f32 gTrajLoft[3] = {
     DEG(-5.0f), 0.0f, DEG(5.0f)
 };
@@ -347,18 +347,18 @@ const ClubRow gClubRows7[25] = {
 };
 
 // The ground's pace by course setting: x gTurfSpeed's (0.6 .. 1.4) on the fairway, green and
-// fringe, then the green speed (options +0x18) on the green, the fairway's (gFairwaySetting) on the
-// fairway and the rough's (options +0x1C) on the rough.
+// fringe, then the green's (gGreenSpeedSetting) on the green, the fairway's (gFairwaySetting) on the
+// fairway and the rough's (gRoughSetting) on the rough.
 const f32 gTurfSpeedMul[5] = {
     0.6f, 0.8f, 1.0f, 1.2f, 1.4f
 };
-const f32 gGreenSpeedMul[3] = {
+const f32 gGreenSpeedMul[GREEN_SPEED_NUM] = {
     1.0f, 1.1f, 1.2f
 };
-const f32 gFairwaySpeedMul[3] = {
+const f32 gFairwaySpeedMul[FAIRWAY_SPEED_NUM] = {
     1.0f, 1.1f, 1.2f
 };
-const f32 gRoughMul[3] = {
+const f32 gRoughMul[ROUGH_LENGTH_NUM] = {
     1.3f, 1.0f, 0.7f
 };
 static void   Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
@@ -393,8 +393,8 @@ static u8     Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
 
 // 0..4, default 2; rain sets 1 (light) or 0 (heavy): the putt table and friction
 s32 gTurfSpeed = 2;
-// options +0x1C (ROUGH LENGTH?), 0..2: SURFCLASS_ROUGH_e friction x 0.7, 1, 1.3
-s32 gRoughSetting = 1;
+// a ROUGH_LENGTHS_e: SURFCLASS_ROUGH_e friction x 0.7, 1, 1.3
+s32 gRoughSetting = ROUGH_LENGTH_MEDIUM;
 // Per player 0..3: the ball's last position over ground Ter_CheckForDropLocation calls a preferred
 // lie, and its last position on a good drop spot (Physics_Simulate, each step; both also set at a
 // strike, a drop and a new ball). A drop (GoTerrainCollision.c, GameMode8.c) goes back to one.
@@ -403,8 +403,8 @@ f32 gBallDropSpot[4][4];
 u8  gBallGroundValid;                     // the two ground heights below are current
 f32 gBallGroundHeight;                    // ground height under the ball
 f32 gBallGroundHeight2;                   // the other ground height (Ter_GetEnclosingGroundData)
-s32 gFairwaySetting;                      // 0..2: fairway friction x 1.0 / 0.9 / 0.8
-// options +0x18 (GREEN SPEED?), 0..2: green friction x 1, 0.9, 0.8
+s32 gFairwaySetting;                      // a FAIRWAY_SPEEDS_e: fairway friction x 1, 0.9, 0.8
+// a GREEN_SPEEDS_e: green friction x 1, 0.9, 0.8
 s32 gGreenSpeedSetting;
 u8  gNoRandomRolls;                       // lie, bounce and tree rolls come out 0 (the lessons)
 u8  gSimFullCup;                          // a sim that still gets the cup pull and near-cup gravity
@@ -440,7 +440,7 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
         }                                                                                          \
     } else if ((pBall)->nCollideCount == 0) {                                                                \
         int nOwner;                                                                                \
-        for (nOwner = 0; nOwner < 5; nOwner++) {                                                   \
+        for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                    \
             if ((pBall) == &PLAYER(nOwner)->ballBefore) break;                                     \
         }                                                                                          \
         EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
@@ -515,49 +515,49 @@ static f32 Ball_StrippedFn(f32 x) {
 }
 
 // A club's distance row for a shot kind (1..7; clubs 0..24) in *ppRow, and in *pSurface (may be
-// NULL) the surface the table was measured on: the tee, or the fairway for the chip table (kind 2).
+// NULL) the surface the table was measured on: the tee, or the fairway for the chip table.
 // Returns 0 for a putt, another kind or a bad club. The third argument is not used.
 static u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
                                            s32* pSurface) {
     if (nClub < 0 || nClub >= 25) return 0;
     switch (nKind) {
-    case 1:
+    case SHOT_TYPE_DRIVE_e:
         *ppRow = &gClubRows1[nClub];
         if (pSurface != NULL) {
             *pSurface = SURFACE_TEE;
         }
         break;
-    case 2:
+    case SHOT_TYPE_CHIP_e:
         *ppRow = &gClubRows2[nClub];
         if (pSurface != NULL) {
             *pSurface = SURFACE_FAIRWAY;
         }
         break;
-    case 3:
+    case SHOT_TYPE_PITCH_e:
         *ppRow = &gClubRows3[nClub];
         if (pSurface != NULL) {
             *pSurface = SURFACE_TEE;
         }
         break;
-    case 4:
+    case SHOT_TYPE_PUNCH_e:
         *ppRow = &gClubRows4[nClub];
         if (pSurface != NULL) {
             *pSurface = SURFACE_TEE;
         }
         break;
-    case 5:
+    case SHOT_TYPE_FLOP_e:
         *ppRow = &gClubRows5[nClub];
         if (pSurface != NULL) {
             *pSurface = SURFACE_TEE;
         }
         break;
-    case 6:
+    case SHOT_TYPE_UNUSED1_e:
         *ppRow = &gClubRows6[nClub];
         if (pSurface != NULL) {
             *pSurface = SURFACE_TEE;
         }
         break;
-    case 7:
+    case SHOT_TYPE_UNUSED2_e:
         *ppRow = &gClubRows7[nClub];
         if (pSurface != NULL) {
             *pSurface = SURFACE_TEE;
@@ -570,7 +570,7 @@ static u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const Cl
 }
 
 // The distance a club carries at full power (1.0) for a shot kind: its row's tenth entry; 1 without
-// a row. Code8002C984 uses it for the CPU's shot planning.
+// a row. Expert.c uses it for shot planning.
 f32 Physics_EstimateShotDistance100(int nKind, int nClub) {
     const ClubRow* pRow;
     if (Physics_GetShotTableAndSurfaceID(nKind, nClub, 0, &pRow, NULL)) {
@@ -676,19 +676,19 @@ static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNor
     return fAngle;
 }
 
-// The strike: club, shot kind, power, aim, trajectory and the two launch blocks become the
-// ball's velocity and spin, on the ground under the ball (no ground: 0).
+// The strike: club, shot kind, power, aim, stance and the two launch blocks become the ball's
+// velocity and spin, on the ground under the ball (no ground: 0).
 //
-// Speed: a per-club (chips: per-club chip; pitches with clubs 18..24 and kinds 5..7: fixed)
-// speed, less 0.01 per club step for kind 4, x the kind's factor x 8.33 x power.
-// A putt (kind 0 or the putter) is x 7.2 along pB, turned to the aim, laid onto the ground
-// plane, x 1.8, no spin. Anything else is x 12.83 along pB, then:
+// Speed: a per-club (chips: per-club chip; pitches with clubs 18..24, flops and the two unused
+// kinds: fixed) speed, less 0.01 per club step for a punch, x the kind's factor x 8.33 x power. A
+// putt (or the putter) is x 7.2 along pB, turned to the aim, laid onto the ground plane, x 1.8, no
+// spin. Anything else is x 12.83 along pB, then:
 // - uphill along the aim (Physics_GetFeetAngle_ForwardBackward > 0) costs speed, (max - slope) /
 // max with max = 125
 //   degrees (75 for a pitch) - 1.8 per club step + 40 x the slope, and tilts the ball up;
-// - kind 5 is tilted up another 42 degrees;
+// - a flop is tilted up another 42 degrees;
 // - the launch angle is the club's loft (chips: their own), + the kind's, - 0.8 degrees per
-//   club step for kind 4, + the trajectory's (-5, 0, +5 degrees), clamped to 0..80 degrees,
+//   club step for a punch, + the stance's (-5, 0, +5 degrees), clamped to 0..80 degrees,
 //   and turns pA into the spin axis;
 // - a sidehill lie (Physics_GetFeetAngle_RightLeft, +-44 degrees) turns that axis by 0.2 of the
 // slope - not for
@@ -699,7 +699,7 @@ static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNor
 // - spin = cross(the part of the direction off the axis, the axis turned by 0.9 of the side
 //   slope) x club spin x kind spin x 0.85 x the lie's spin / 0.84.
 // Velocity and spin are then turned to the aim.
-static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory,
+static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
                               f32* pA, f32* pB, f32* pVel, f32* pSpin) {
     f32          vNormal[4];
     f32          vDir[4];
@@ -720,19 +720,19 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
     }
     switch (nKind) {
-    case 2:
+    case SHOT_TYPE_CHIP_e:
         fSpeed = gChipSpeed[nClub];
         break;
-    case 5:
+    case SHOT_TYPE_FLOP_e:
         fSpeed = 0.38f;
         break;
-    case 6:
+    case SHOT_TYPE_UNUSED1_e:
         fSpeed = 0.3f;
         break;
-    case 7:
+    case SHOT_TYPE_UNUSED2_e:
         fSpeed = 0.47f;
         break;
-    case 3:
+    case SHOT_TYPE_PITCH_e:
         switch (nClub) {
         case 18:
             fSpeed = 0.386f;
@@ -762,7 +762,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     default:
     normal:
         fSpeed = gClubSpeed[nClub];
-        if (nKind == 4) {
+        if (nKind == SHOT_TYPE_PUNCH_e) {
             fSpeed -= 0.01f * gClubStep[nClub];
         }
         break;
@@ -786,7 +786,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     Vec3Copy(pB, vDir);
     fSlope = Physics_GetFeetAngle_ForwardBackward(pBall, fAim, vNormal);
     if (fSlope > 0.0f) {
-        if (nKind == 3) {
+        if (nKind == SHOT_TYPE_PITCH_e) {
             fMax = 40.0f * fabsf(fSlope) + (75.0f - 1.8f * gClubStep[nClub]);
         } else {
             fMax = 40.0f * fabsf(fSlope) + (125.0f - 1.8f * gClubStep[nClub]);
@@ -797,26 +797,26 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         Ball_RotatePair(&vDir[2], &vDir[1], fSinF, fCosF);
     }
     Vec3_Scale(fSpeed, vDir, vDir);
-    if (nKind == 5) {
+    if (nKind == SHOT_TYPE_FLOP_e) {
         Ball_SinCos(0.7330383f, &fSin, &fCos);
         Ball_RotatePair(&vDir[2], &vDir[1], fSin, fCos);
     }
-    if (nKind == 2) {
+    if (nKind == SHOT_TYPE_CHIP_e) {
         fLaunch = gChipLoft[nClub];
     } else {
         fLaunch = gClubLoft[nClub];
     }
     fLaunch += gKindLoft[nKind];
-    if (nKind == 4) {
+    if (nKind == SHOT_TYPE_PUNCH_e) {
         fLaunch -= 0.013962634f * gClubStep[nClub];
     }
-    fLaunch += gTrajLoft[nTrajectory];
+    fLaunch += gTrajLoft[stance];
     Ball_SinCos(Ball_Clamp(fLaunch, 0.0f, 1.3962634f), &fSin, &fCos);
     Vec3Copy(pA, vAxis);
     vAxis[3] = 0.0f;
     Ball_RotatePair(&vAxis[2], &vAxis[1], fSin, fCos);
-    if (pBall->nPlayer == 4 ||
-        (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].bPerfect)) {
+    if (pBall->nPlayer == CADDIE_SLOT ||
+        (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
         fSide = 0.0f;
     } else {
         fSide = Physics_GetFeetAngle_RightLeft(pBall, fAim, vNormal);
@@ -909,10 +909,11 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
     pBall->bHitTopArc      = 1;
 }
 
-// Strike the ball: Physics_GetShotData turns club, kind, power, aim, trajectory and the two launch
-// blocks into its velocity and spin (failing that it is a hazard). A putt (kind 0, or the
-// putter) starts rolling (state 3), anything else is in the air (state 2). Event 10.
-void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA, f32* pB) {
+// Strike the ball: Physics_GetShotData turns club, kind, power, aim, stance and the two launch
+// blocks into its velocity and spin (failing that it is a hazard). A putt (or the putter) starts
+// rolling (state 3), anything else is in the air (state 2). Event 10.
+void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
+                        f32* pA, f32* pB) {
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
     pBall->fTicksWithoutGround    = 0.0f;
     pBall->fLastDistFromInitShotPos    = 0.0f;
@@ -922,7 +923,7 @@ void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
     pBall->nSolidCollideCount    = 0;
     pBall->nCollideCount    = 0;
     pBall->bGotFirstSandPos  = 0;
-    if (!Physics_GetShotData(pBall, nClub, nKind, fPower, fAim, nTrajectory, pA, pB, pBall->vVel,
+    if (!Physics_GetShotData(pBall, nClub, nKind, fPower, fAim, stance, pA, pB, pBall->vVel,
                              pBall->vSpin)) {
         Physics_OutOfBounds(pBall, 1);
         return;
@@ -1331,10 +1332,10 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         fRest = 0.5f;
     }
     if (fRest < 0.0f) {
-        if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == 4 ||
-              (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].bPerfect))) {
+        if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == CADDIE_SLOT ||
+              (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect))) {
             fK = 1.0f - 2.0f * Misc_RandFuncf(RANDOM_GAME);
-            fK -= 0.005f * (s8)Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
+            fK -= 0.005f * Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
             if (fK < -1.0f) {
                 fK = -1.0f;
             }
@@ -1532,7 +1533,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
     pBall->nSurface = MaterialTypes_getMaterialID(pSurface);
     uLuck = 0;
     if (pBall->nPlayer >= 0 && pBall->nPlayer <= 3) {
-        nLuck = (s8)Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
+        nLuck = Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
         if (nLuck < 0) {
             uLuck = 0;
         } else {
@@ -1700,8 +1701,8 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
     int nA, nB;
     f32 fPrev, fNow, fBack, fAngle, fS, fC;
     if (pSurface->lieID == SURFCLASS_TREE_e) {
-        if (gSimulating || gNoRandomRolls || pBall->nPlayer == 4 ||
-            (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].bPerfect)) {
+        if (gSimulating || gNoRandomRolls || pBall->nPlayer == CADDIE_SLOT ||
+            (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
             r = 0;
         } else {
             r = Misc_RandFunc(RANDOM_GAME);
@@ -2504,16 +2505,16 @@ void Physics_SetWetScaleByType(int n) {
     gTurfSpeed = n;
 }
 
-// The green speed setting (options.nGreenSpeed, 0..2, else 0); Royal Birkdale and St Andrews take
-// it one lower, not below 1.
+// The green speed setting (options.nGreenSpeed; slow for a value that is no GREEN_SPEEDS_e). Royal
+// Birkdale and St Andrews play fast greens as medium.
 void Physics_SetGreenSpeedByType(int n) {
-    if (n < 0 || n >= 3) {
-        n = 0;
+    if (n < GREEN_SPEED_SLOW || n >= GREEN_SPEED_NUM) {
+        n = GREEN_SPEED_SLOW;
     }
     switch (Game_GetCourse()) {
     case COURSE_ROYAL_BIRKDALE:
     case COURSE_SAINTANDREWS:
-        if (n > 1) {
+        if (n > GREEN_SPEED_MEDIUM) {
             n--;
         }
         break;
@@ -2526,10 +2527,10 @@ int Physics_GetGreenSpeedType(void) {
     return gGreenSpeedSetting;
 }
 
-// The fairway speed setting (options.nFairwaySpeed, 0..2, else 0).
+// The fairway speed setting (options.nFairwaySpeed; slow for a value that is no FAIRWAY_SPEEDS_e).
 void Physics_SetFairwaySpeedByType(int n) {
-    if (n < 0 || n >= 3) {
-        n = 0;
+    if (n < FAIRWAY_SPEED_SLOW || n >= FAIRWAY_SPEED_NUM) {
+        n = FAIRWAY_SPEED_SLOW;
     }
     gFairwaySetting = n;
 }
@@ -2539,16 +2540,16 @@ int Physics_GetFairwaySpeedType(void) {
     return gFairwaySetting;
 }
 
-// The rough setting (options.nRough, 0..2, else 1); Royal Birkdale and St Andrews take it one
-// higher, not above 2.
+// The rough setting (options.nRough; medium for a value that is no ROUGH_LENGTHS_e). Royal Birkdale and
+// St Andrews play it one longer, up to long.
 void Physics_SetRoughLengthByType(int n) {
-    if (n < 0 || n >= 3) {
-        n = 1;
+    if (n < ROUGH_LENGTH_SHORT || n >= ROUGH_LENGTH_NUM) {
+        n = ROUGH_LENGTH_MEDIUM;
     }
     switch (Game_GetCourse()) {
     case COURSE_ROYAL_BIRKDALE:
     case COURSE_SAINTANDREWS:
-        if (n < 2) {
+        if (n < ROUGH_LENGTH_LONG) {
             n++;
         }
         break;
@@ -2561,11 +2562,11 @@ int Physics_GetRoughLengthType(void) {
     return gRoughSetting;
 }
 
-// Once at start-up: the green and fairway speed settings 0, the rough setting 1.
+// Once at start-up: slow greens and fairways, medium rough.
 void Physics_InitOnce(void) {
-    gGreenSpeedSetting = 0;
-    gFairwaySetting = 0;
-    gRoughSetting = 1;
+    gGreenSpeedSetting = GREEN_SPEED_SLOW;
+    gFairwaySetting = FAIRWAY_SPEED_SLOW;
+    gRoughSetting = ROUGH_LENGTH_MEDIUM;
 }
 
 // At each round's start: the turf back to dry (gTurfSpeed 2), the ground-height cache marked stale

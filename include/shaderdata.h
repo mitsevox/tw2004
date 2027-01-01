@@ -13,10 +13,12 @@
 // A shader object's drawing commands: u16s, each command a code and its arguments
 // (ShaderData_BuildDisplayList).
 typedef struct ShaderCmds {
-    s16  nFrames;               // 0x0  above 1: the list sets no position array (MorphAnim.bNoPosArray)
+    s16  nParts;                // 0x0  how many parts the object's mesh has; above 1, the list sets no
+                                //      position array (MorphAnim.bNoPosArray)
     u8   unk2[2];
     u32  nWords;                // 0x4  the commands' length in u16s
-    u16  nFrame;                // 0x8  which SD_SContainerData_OBFData.apPos the list draws
+    u16  nFrame;                // 0x8  the SD_SContainerData_OBFData.apPos the list sets, when it sets
+                                //      one, and the one a morph rewrites
     u16  uFlags;                // 0xA  bit 0: RenderState_SetConstantAlphaActive(1) while the list is built
     u16* pCmds;                 // 0xC  the commands; the finished list is copied over them
 } ShaderCmds;

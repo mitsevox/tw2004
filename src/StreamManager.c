@@ -287,7 +287,7 @@ void StreamManagerStartup_StreamFiles(void) {
 // the real-time events' data.
 void StreamManagerGlobals_RegisterStreamClients(void) {
     Golfer_RegisterStatsHandler();
-    Session_RegisterRecordsHandler();
+    Session_RegisterStreamClients();
     UI_vEATraxRegisterStreamClients();
     GM_CourseInfo_RegisterStreamClients();
     PlayNow_RegisterStreamClients();
@@ -300,7 +300,7 @@ void StreamManagerGlobals_RegisterStreamClients(void) {
 
 void StreamManagerGlobals_UnregisterStreamClients(void) {
     Golfer_UnregisterStatsHandler();
-    Session_UnregisterRecordsHandler();
+    Session_UnRegisterStreamClients();
     UI_vEATraxUnRegisterStreamClients();
     GM_CourseInfo_UnRegisterStreamClients();
     PlayNow_UnregisterStreamClients();

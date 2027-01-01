@@ -78,25 +78,25 @@ void Wind_InitForHole(void) {
         case COURSE_ROYAL_BIRKDALE:
         case COURSE_SAINTANDREWS:
             if (GM_GetModeType() != GM_Laddered_mode || GameMode4_GetCurrentEvent() > 0) {
-                if (windCategory < WIND_OPTION_MODERATE) {
-                    windCategory = WIND_OPTION_MODERATE;
+                if (windCategory < WIND_MODERATE) {
+                    windCategory = WIND_MODERATE;
                 } else {
-                    windCategory = WIND_OPTION_STRONG;
+                    windCategory = WIND_STRONG;
                 }
             }
             break;
         }
         switch (windCategory) {
-        case WIND_OPTION_CALM:
+        case WIND_CALM:
             speed = Misc_RandFunc(RANDOM_GAME) % 7;
             break;
-        case WIND_OPTION_LIGHT:
+        case WIND_LIGHT:
             speed = 2.0f + Misc_RandFunc(RANDOM_GAME) % 11;
             break;
-        case WIND_OPTION_MODERATE:
+        case WIND_MODERATE:
             speed = 5.0f + Misc_RandFunc(RANDOM_GAME) % 16;
             break;
-        case WIND_OPTION_STRONG:
+        case WIND_STRONG:
             speed = 12.0f + Misc_RandFunc(RANDOM_GAME) % 20;
             break;
         }

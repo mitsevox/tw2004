@@ -20,25 +20,25 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
 
     bQuit = 0;
     GO_vOpenONCE();
-    SkinBurn_CheckSignatureFile();
+    Signature_CheckFile();
     do {
         switch (gSession.nGameType) {
         case GAMESTATE_BOOT:
-            if (gSession.uFlags & 0x400) {
+            if (gSession.uFlags & SESSION_SKIP_STARTUP) {
                 GO_vLoadGlobals();
-                if (gSession.uFlags & 5) {
+                if (gSession.uFlags & (SESSION_START_IN_ROUND | SESSION_NO_LOADING_SCREEN)) {
                     gSession.nGameType = GAMESTATE_IG_SETUP;
                 } else {
                     gSession.nGameType = GAMESTATE_FE_SETUP;
                 }
-            } else if (gSession.uFlags & 5) {
+            } else if (gSession.uFlags & (SESSION_START_IN_ROUND | SESSION_NO_LOADING_SCREEN)) {
                 GO_vLoadGlobals();
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
                 GO_vInitStartup();
                 gSession.nGameType = GAMESTATE_STARTUP;
             }
-            if (gSession.uFlags & 0x20000) {
+            if (gSession.uFlags & SESSION_DUMMY_PROFILE) {
                 SaveProfile_SetupDummy();
             }
             break;
@@ -46,7 +46,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             UI_OpenInterface("startup");
             GO_vRunMainLoop();
             GO_vCloseStartup();
-            if (gSession.nExitMode == 0) {
+            if (gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_FE_SETUP;
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
@@ -64,9 +64,9 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Gaud_StartFEMusic(gFEState.bFirstTime);
             UI_OpenInterface("frontend");
             GO_vRunMainLoop();
-            if (gSession.nExitMode == 0 && gSession.nGameType != GAMESTATE_QUIT) {
+            if (gSession.nExitMode == EXITMODE_NORMAL && gSession.nGameType != GAMESTATE_QUIT) {
                 FE_StreamStopAllStreaming();
-                if (gSession.uFlags & 0x4000) {
+                if (gSession.uFlags & SESSION_DEMO_SETUP) {
                     GameMode26_StartEvent();
                 }
                 FEtm_StreamLoadScreen();
@@ -75,7 +75,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             GO_vCloseFE();
             if (gSession.nGameType == GAMESTATE_QUIT) {
                 bQuit = 1;
-            } else if (gSession.nExitMode == 0) {
+            } else if (gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
@@ -101,7 +101,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             gSession.nGameType = GAMESTATE_IG_PLAY_HOLE;
             break;
         case GAMESTATE_IG_PLAY_HOLE:
-            if ((gSession.uFlags & 0x4000) && gSession.bDemo) {
+            if ((gSession.uFlags & SESSION_DEMO_SETUP) && gSession.bDemo) {
                 DEMO_ResetE3DemoTiming();
             }
             GO_vRunMainLoop();
@@ -116,14 +116,14 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Gaud_ExitHole();
             Character_ExitHole();
             HoleLoader_CloseCurrentHole();
-            Luck_TightenOdds();
-            if (fn_80008820() && gSession.nExitMode == 0) {
+            EXPERT_UpdateBlingBling();
+            if (fn_80008820() && gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_IG_LOAD_HOLE;
             } else {
                 gSession.nGameType = GAMESTATE_IG_SHUTDOWN;
             }
-            if (gSession.nExitMode == 0 || gSession.nExitMode == 3) {
-                if ((gSession.uFlags & 0x4000) && gSession.bDemo) {
+            if (gSession.nExitMode == EXITMODE_NORMAL || gSession.nExitMode == EXITMODE_PLAY_NOW) {
+                if ((gSession.uFlags & SESSION_DEMO_SETUP) && gSession.bDemo) {
                     UI_ShowDemoLoadingScreen();
                 } else {
                     UI_ShowLoadingScreen();
@@ -135,21 +135,21 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             break;
         case GAMESTATE_IG_SHUTDOWN:
             GO_vCloseIG();
-            if (gSession.nExitMode == 0) {
+            if (gSession.nExitMode == EXITMODE_NORMAL) {
                 gSession.nGameType = GAMESTATE_FE_SETUP;
-            } else if (gSession.nExitMode == 3) {
+            } else if (gSession.nExitMode == EXITMODE_PLAY_NOW) {
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
             }
-            if ((gSession.uFlags & 0x4000) && DEMO_EnterE3AttractMode()) {
+            if ((gSession.uFlags & SESSION_DEMO_SETUP) && DEMO_EnterE3AttractMode()) {
                 DEMO_Start();
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             }
             break;
         case GAMESTATE_RESET:
             // Reset: wait for the display to finish, black the screen for two frames,
-            // recalibrate all four pads and restart (nExitMode 2: a hot reset to the menu).
+            // recalibrate all four pads and restart (EXITMODE_RESET: a hot reset to the console's menu).
             Displ_WaitForBreakPoint();
             fn_800072E8();
             while (!fn_80007320()) {
@@ -166,11 +166,11 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             PADRecalibrate(0x40000000);
             PADRecalibrate(0x20000000);
             PADRecalibrate(0x10000000);
-            if (gSession.nExitMode == 2) {
-                OSResetSystem(1, 0, 1);
+            if (gSession.nExitMode == EXITMODE_RESET) {
+                OSResetSystem(OS_RESET_HOTRESET, 0, 1);
                 return;
             }
-            OSResetSystem(0, 1, 0);
+            OSResetSystem(OS_RESET_RESTART, 1, 0);
             return;
         case GAMESTATE_QUIT:
             bQuit = 1;

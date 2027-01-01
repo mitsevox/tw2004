@@ -10,6 +10,8 @@
 #include "engine.h"
 #include "gx.h"
 
+struct Ball;
+
 typedef struct Shadow {
     u8          aLut[256][4];   // 0x000  the texture's palette: entry 0 clear, the rest the shadow's
                                 //        intensity (fn_800B2360)
@@ -53,16 +55,16 @@ extern u8*   gpShadowColors;    // the colours, four bytes a vertex
 extern f32*  gpShadowPositions; // the positions, three a vertex
 
 void Shadow_SetStrength(f32 f); // how dark the shadows are, 0..1
-void fn_800B26DC(void);
+void Shadow_InitTexture(void);
 void Shadow_Init(u8 bHigh);
 void Shadow_StartFrame(void);
 void Shadow_Shutdown(void);
 void Shadow_DrawGolferIntoTexture(struct Character* pChar, int nView, u8 bFlat);
 void Shadow_DrawOnGround(struct Character* pChar, int nView, u8 bFlat);
 
-// GoObjShadow.c
+// GoBallShadow.c: the balls' shadows
 void BS_vInit(void);
-void BS_vRender(struct Ball* pBall, int nPlayer);
+void BS_vRender(struct Ball* pBall, int iPlayer_p); // the shadow of player iPlayer_p's ball
 void BS_vClose(void);
 
 #endif

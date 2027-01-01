@@ -64,7 +64,7 @@ static void GO_ClearCurrentRenderCtxScreen(u32 uFlags);
 static void GO_ApplyCurrentRenderCtx(void);
 static void GO_InitGameType_Empty(int bFrontEnd);
 static void GO_CloseGameType_Empty(int bFrontEnd);
-static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind);
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nPixelFormat);
 static void GO_DestroyScreenCopy(void);
 static void GO_SendCloseIGMessage(void);
 static void GO_RunFrameEndHooks(void);
@@ -181,12 +181,12 @@ static void GO_vInitModules(void) {
     TG_vInitModule();
     TI_vInitModule();
     Legacy_Character_InitModule();
-    Session_StartRealTimeCounter();
+    Session_Init();
     uSeed = Misc_CreateRandomSeed();
     gSession.nSeed = uSeed;
     Misc_InitModule(uSeed);
     Wind_vInitModule();
-    fn_80045D18();
+    Object_InitStateList();
     DynObj_InitModule_Empty();
     Kernel_InitOnStartup();
     LI_vInitModule();
@@ -207,7 +207,7 @@ static void GO_vCloseModules(void) {
     LI_CloseModules_Empty();
     LI_vCloseModule();
     Kernel_CloseOnShutdown();
-    fn_80045D5C();
+    Object_ShutdownStateList();
     DynObj_CloseModule_Empty();
     Wind_vCloseModule();
     Misc_CloseModule();
@@ -256,7 +256,8 @@ static void GO_vSetGenericFrameStates(void) {
     f32 fBlue = 128.0f;
 
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetFogStart(46.875f);
     RenderState_SetFogEnd(560.25f);
     RenderState_SetFogColour(fRed, fGreen, fBlue);
@@ -268,8 +269,8 @@ void GO_vInitFE(void) {
     int nView;
 
     GO_vInitModules();
-    GO_CreateScreenCopy(384, 528, 4, 1);
-    GxUtil_InitScreenCopyTexture();
+    GO_CreateScreenCopy(384, 528, 4, RENDERSURFACE_FORMAT_32BIT);
+    GxUtil_InitAlphaMask();
     MC_Init();
     UI_vInitModule();
     FE_CrAP_InitModule();
@@ -293,7 +294,7 @@ void GO_vInitFE(void) {
     FEObj_InitModule();
     StreamManagerFrontend_StreamFiles();
     StreamManagerFrontend_UnregisterStreamClients();
-    Player_SetGolfer(0, 0, 0, 0, 0);
+    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
     nView = gPlayers[0].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_FRONT_END, 0, nView);
     STATEMAIN_Set(MAINSTATE_FRONTEND);
@@ -333,7 +334,7 @@ void GO_vCloseFE(void) {
     FEObj_CloseModule();
     GameMode4_CloseFE();
     Aud_ExitSession(1);
-    GxUtil_ShutdownScreenCopyTexture_Empty();
+    GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();
     GO_vCloseModules();
 }
@@ -341,12 +342,12 @@ void GO_vCloseFE(void) {
 // Starts a round.
 void GO_vInitIG(void) {
     GO_vInitModules();
-    GO_CreateScreenCopy(256, 224, 2, 4);
-    GxUtil_InitScreenCopyTexture();
+    GO_CreateScreenCopy(256, 224, 2, RENDERSURFACE_FORMAT_16BIT);
+    GxUtil_InitAlphaMask();
     DynTex_InitModule(0x6000);
     Shadow_Init(0);
     UI_vInitModule();
-    Session_SetupProfiles();
+    Session_SetCharacterStyle();
     Character_InitIG();
     Physics_InitModule();
     gpGOCamera = CA_spCreateCamera();
@@ -405,14 +406,14 @@ void GO_vInitIG(void) {
     Grass_InitModule();
     TI_vResetCounter(TI_COUNTER_GAME);
     TI_vStartCounter(TI_COUNTER_GAME);
-    if (gSession.nExitMode == 3) {
+    if (gSession.nExitMode == EXITMODE_PLAY_NOW) {
         GM_SetModeType(GM_PlayNow_mode);
         PlayNow_StartChallenge();
-        gSession.nExitMode = 0;
+        gSession.nExitMode = EXITMODE_NORMAL;
     }
     GM_SetupDefaultProfile();
     GUI_ClearControllersPulled();
-    Luck_InitIG();
+    EXPERT_Init();
     DynChain_InitIG_Empty();
     EVENT_InitForGame();
 }
@@ -468,7 +469,7 @@ void GO_vCloseIG(void) {
     Ter_vCloseModule();
     DynTex_CloseModule();
     gSession.nSplitScreen = 0;
-    GxUtil_ShutdownScreenCopyTexture_Empty();
+    GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();
     GO_vCloseModules();
     DEMO_Restore();
@@ -490,8 +491,8 @@ void GO_vInitStartup(void) {
     StreamManagerStartup_RegisterStreamClients();
     StreamManagerStartup_StreamFiles();
     StreamManagerStartup_UnregisterStreamClients();
-    Player_SetGolfer(0, 0, 0, 0, 0);
-    GO_CreateScreenCopy(0, 0, 0, 4);
+    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
+    GO_CreateScreenCopy(0, 0, 0, RENDERSURFACE_FORMAT_16BIT);
     PostFx_Init();
     nView = gPlayers[0].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, 0, nView);
@@ -513,20 +514,22 @@ void GO_vCloseStartup(void) {
     GO_vCloseModules();
 }
 
-// Whether the main loop ends now, so that the next game type can start. gSession.nExitMode is 2 once the
-// console is to be reset. A round ends when its end was asked for or another hole is queued. With
-// session flag 0x4000 it also ends when the demo's two minutes are up, and a button starts them over; a
-// demo (bDemo) ends at any button instead. The menus end when the interface has closed.
+// Whether the main loop ends now, so that the next game type can start. gSession.nExitMode is
+// EXITMODE_RESET once the console is to be reset. A round ends when its end was asked for or another
+// hole is queued. In the demo set-up (SESSION_DEMO_SETUP) it also ends when the demo's two minutes are
+// up, and a button starts them over; a demo (bDemo) ends at any button instead. The menus end when
+// the interface has closed.
 static u8 GO_vSwitchGameMode(void) {
     u8 return_value = 0;
 
-    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && (gSession.bEndLoop || gSession.nExitMode == 2)) {
+    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE
+        && (gSession.bEndLoop || gSession.nExitMode == EXITMODE_RESET)) {
         return_value = 1;
         gSession.bEndLoop = 0;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && GO_IsHoleQueued()) {
         return_value = 1;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && !gSession.bDemo
-               && (gSession.uFlags & 0x4000)) {
+               && (gSession.uFlags & SESSION_DEMO_SETUP)) {
         if (Input_AnyPadPressed(0)) {
             DEMO_ResetE3DemoTiming();
         }
@@ -537,17 +540,18 @@ static u8 GO_vSwitchGameMode(void) {
         if (Input_AnyPadPressed(0)) {
             return_value = 1;
         }
-        if ((gSession.uFlags & 0x4000) && DEMO_IsE3DemoTimedOut()) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && DEMO_IsE3DemoTimedOut()) {
             return_value = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        if (gSession.nExitMode == 2) {
+        if (gSession.nExitMode == EXITMODE_RESET) {
             return_value = 1;
         }
         if (UI_IsClosed()) {
             return_value = 1;
         }
-    } else if (gSession.nGameType == GAMESTATE_STARTUP && (gSession.bEndLoop || gSession.nExitMode == 2)) {
+    } else if (gSession.nGameType == GAMESTATE_STARTUP
+               && (gSession.bEndLoop || gSession.nExitMode == EXITMODE_RESET)) {
         ScreenClear_DarkenScreen(1);
         return_value = 1;
         gSession.bEndLoop = 0;
@@ -623,7 +627,7 @@ static void GO_vRenderInGame(void) {
             FstPart_DrawAll(ViewController_GetRenderContext(viewport));
             PsBallFx_Draw();
             GO_RunViewSuspendHooks();
-            DF_DrawLayerIfOn(ViewController_GetActivePlayerNumber(viewport));
+            DF_DrawIfOn(ViewController_GetActivePlayerNumber(viewport));
             if (GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode) {
                 if ((u8)SpeedGolf_IsRunning(ViewController_GetActivePlayerNumber(viewport))) {
                     BallGlow_Update(ViewController_GetActivePlayerNumber(viewport));
@@ -886,7 +890,7 @@ void GO_vRunMainLoop(void) {
         }
         LLObj_EndFrame_Empty();
         if (gSession.nGameType == GAMESTATE_QUIT) {
-            if (gSession.uFlags & 0x1000) {
+            if (gSession.uFlags & SESSION_QUIT_WAIT) {
                 Gaud_ExitFE();
                 DynTex_WaitEndOfTextureLoad();
             }
@@ -944,7 +948,7 @@ static void GO_CloseGameType_Empty(int bFrontEnd) {
 
 // Makes the screen copy, the buffer the screen is copied into to be used as a texture. A size of 0
 // leaves it without a buffer.
-static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind) {
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nPixelFormat) {
     gpScreenCopy->nWidth = nWidth;
     gpScreenCopy->nHeight = nHeight;
     gpScreenCopy->nUnread = nUnread;
@@ -953,7 +957,8 @@ static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind)
         gpScreenCopy->pPixels = NULL;
         return;
     }
-    RenderSurface_Create(2, gpScreenCopy->nWidth, gpScreenCopy->nHeight, nKind, 8, RENDERSURFACE_OFFSCREEN);
+    RenderSurface_Create(RENDERSURFACE_TYPE_BUFFER, gpScreenCopy->nWidth, gpScreenCopy->nHeight, nPixelFormat,
+                         8, RENDERSURFACE_OFFSCREEN);
     gpScreenCopy->nSize = RenderSurface_GetSize(RENDERSURFACE_OFFSCREEN);
     gpScreenCopy->pPixels = gRenderSurfaces[RENDERSURFACE_OFFSCREEN].pBuffer;
 }

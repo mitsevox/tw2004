@@ -69,7 +69,7 @@ static f32 FE_Manager_StrippedFn(f32 x) {
 // (UI_InitLoadingBarTilePos) and no loading picture (gUILoadingScreen).
 void FE_vOpenONCE(void) {
     int i;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gFEState.aLoaded[i] = 0;
         gFEState.aCPU[i] = 0;
         gFEState.aBackup[i] = -1;
@@ -253,11 +253,11 @@ void FE_PlayRTEMovie(void) {
 void FE_PlayLadderMovie(void) {
 }
 
-// Plays the intro movie at boot (GoEntry.c), unless bit 0x4000 of the session's flags is set; any
+// Plays the intro movie at boot (GoEntry.c), except in the demo set-up (SESSION_DEMO_SETUP); any
 // button skips it (FE_IsMovieSkipPressed).
 void FE_PlayIntroMovies(void) {
     char szPath[64];
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         FE_MakeMoviePath("intro", szPath);
         LLVideo_PlayFile(szPath, FE_IsMovieSkipPressed, 0, 0);
     }
@@ -266,8 +266,8 @@ void FE_PlayIntroMovies(void) {
 // Sets a trophy ball's saved shot up to be replayed (the trophy room, menu message
 // GM_vShowAwardReplay): copies it into gReplayData, then game mode 10 (the replay) with its golfer
 // as player 0's and its course.
-void FE_PlayTrophyBallHighlight(Replay* pReplay) {
-    Mem_cpy(&gReplayData, pReplay, sizeof(Replay));
+void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay) {
+    Mem_cpy(&gReplayData, pReplay, sizeof(REPLAY_MOMENT_t));
     GM_SetModeType(GM_Replay_mode);
     Session_SetGolfer(gReplayData.player.golfer.nIndex, 0);
     GM_SetCurrentCourse(gReplayData.nCourse);
@@ -434,11 +434,12 @@ int FE_GetCurrUserID(void) {
 }
 
 // Whether golfer nGolfer is one of the 16 licensed golfers (ids 0, 1, 3, 4, 5, 7, 10, 11, 13, 14,
-// 18, 21, 22, 23, 24 and 28). Session_SetupProfiles gives them ball type 0 and the other golfers a
+// 18, 21, 22, 23, 24 and 28). Session_SetCharacterStyle gives them ball type 0 and the other golfers a
 // ball picked from their spin.
 u8 FE_bIsLicensedGolfer(int n) {
-    if (n == 0 || n == 1 || n == 3 || n == 4 || n == 5 || n == 7 || n == 10 || n == 11 || n == 13 ||
-        n == 14 || n == 18 || n == 21 || n == 22 || n == 23 || n == 24 || n == 28) {
+    if (n == GOLFER_WOODS_e || n == GOLFER_SUPERTIGER_e || n == 3 || n == 4 || n == 5 || n == 7 ||
+        n == 10 || n == 11 || n == 13 || n == 14 || n == 18 ||
+        n == 21 || n == 22 || n == 23 || n == 24 || n == 28) {
         return 1;
     }
     return 0;
@@ -570,10 +571,10 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
     Misc_SetSeedFunc(RANDOM_GAME, gSession.nSeed);
 }
 
-// Whether Create-A-Player asset nAsset is still locked for profile pProfile: never with bit 0x4000
-// of the session's flags or cheat bit 0 (PasswordManager_IsPasswordEntered(0)). The asset gives a
-// lock kind (FE_CrAP_GetPartGMLockIDByAssetNum) and a value n (FE_CrAP_GetPartGMLockValByAssetNum).
-// Unlocked by kind:
+// Whether Create-A-Player asset nAsset is still locked for profile pProfile: never in the demo
+// set-up (SESSION_DEMO_SETUP) or with cheat bit 0 (PasswordManager_IsPasswordEntered(0)). The asset
+// gives a lock kind (FE_CrAP_GetPartGMLockIDByAssetNum) and a value n
+// (FE_CrAP_GetPartGMLockValByAssetNum). Unlocked by kind:
 //   0 bit n of aAssetOwned (bought)       2 bit 1 of aUserFlags (UserInfo_GetUserFlag)
 //   6 cheat bit n + 1 (codes "A".."E")    7 award aTourWins[n] won; 8 n of those 31 won
 //   9 PGA TOUR season n reached           10 sponsor n's code entered
@@ -594,7 +595,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
     s16 n;
     u8 bLocked;
     int i;
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         return 0;
     }
     nKind = FE_CrAP_GetPartGMLockIDByAssetNum(nAsset);
@@ -1209,9 +1210,9 @@ int FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 nPa
 }
 
 // Part nPart, subcategory b at a random choice, which is returned (-1: nothing was picked). With a
-// chance of nChance percent the part is left alone, except with bit 0x4000 of the session's flags
-// (which also skips the intro movie), where it gets its first choice. Outside that mode only
-// choices FE_CrAP_IsAssetAvailableForUser allows are drawn (at most 250; none: the first choice).
+// chance of nChance percent the part is left alone, except in the demo set-up (SESSION_DEMO_SETUP),
+// where it gets its first choice. Outside that mode only choices FE_CrAP_IsAssetAvailableForUser
+// allows are drawn (at most 250; none: the first choice).
 int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 nPart, int b, int nChance) {
     int aChoices[250];
     int nFound = 0;
@@ -1220,13 +1221,13 @@ int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 n
     int nPick;
     FE_CrAP_GetNumEntriesInCrAPDB();
     if ((int)(Misc_RandFunc(RANDOM_GAME) % 100) + 1 <= nChance) {
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_DEMO_SETUP) {
             FE_CrAP_TurnOnPart(nPart, b, 0);
             return 0;
         }
         return -1;
     }
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, b);
         if (nCount != 0) {
             nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
@@ -1304,7 +1305,7 @@ void FE_vExitUI(void) {
                 Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
             }
         } else {
-            Session_SetGolfer(0, 0);
+            Session_SetGolfer(GOLFER_WOODS_e, 0);
         }
     }
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {

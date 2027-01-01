@@ -10,7 +10,7 @@ A host-side port of the putt physics in src/Ball.c, on a flat, tilted plane of g
 - fn_800512BC       the putt launch (x 7.2, laid on the green, x 1.8, no spin)
 - fn_80050D34       distance -> putt power (gPuttDist)
 
-and the CPU's rehearsal (AI_RehearseShot in src/Golfer.c): aim at the pin, launch at the power
+and the CPU's rehearsal (AI_RehearseShot in src/ai_brain.c): aim at the pin, launch at the power
 for the aim point's distance, run the ball with no cup pull until it stops, and move the aim
 point by 0.45 x the miss until it stops within 1.8 in (0.05 yd). Then the real putt: the skill
 error (AI_ApplyError) and x 1.05 power (Swing_ComputePower), with the cup pull on.

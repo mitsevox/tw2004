@@ -485,9 +485,9 @@ void CharacterState_SetTapInState(Character* pChar) {
 
 // The body's state change. Once the player's time reaches the queued transition (fTransitionTime),
 // nTransitionState becomes the target; while a change is waiting the target's clip group plays:
-// - the pre-shot is IGSKA_TEE_PRESHOT on the tee when the wind option is above calm and option
-//   aOnOffOptions[6] is off, or one time in ten with a driver; only the golfers of the male slot
-//   have one
+// - the pre-shot is IGSKA_TEE_PRESHOT on the tee when the wind option is above calm and
+//   OPTION_NO_WINDY_TEE_PRESHOT is off, or one time in ten with a driver; only the golfers
+//   of the male slot have one
 // - CHARANIM_STAND jumps to the end (or the start) of the clip already playing when it follows on
 // - CHARANIM_HOLD_END starts no clip: the player sways about the time it stopped at
 // - CHARANIM_WATCH_BALL looks its clip up with key 6 on the tee, 0 elsewhere.
@@ -514,12 +514,13 @@ void CharacterState_UpdateSKAState(Character* pChar) {
     switch (pChar->nTargetState) {
     case CHARANIM_PRESHOT:
         nGroup = IGSKA_PRESHOT;
-        if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e && gSession.options.aOnOffOptions[6] == 0 &&
-            gSession.options.nWind >= WIND_OPTION_LIGHT && pChar->nSlot == ANIM_SLOT_MALE) {
+        if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e &&
+            gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT] == 0 &&
+            gSession.options.nWind >= WIND_LIGHT && pChar->nSlot == ANIM_SLOT_MALE) {
             nGroup = IGSKA_TEE_PRESHOT;
         } else if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e &&
-                   gPlayers[pChar->nPlayer].nClub >= CLUB_DRIVER1_e &&
-                   gPlayers[pChar->nPlayer].nClub <= CLUB_DRIVER6_e &&
+                   gPlayers[pChar->nPlayer].club >= CLUB_DRIVER1_e &&
+                   gPlayers[pChar->nPlayer].club <= CLUB_DRIVER6_e &&
                    Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 10 && pChar->nSlot == ANIM_SLOT_MALE) {
             nGroup = IGSKA_TEE_PRESHOT;
         }
@@ -685,7 +686,7 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             bTransitionIK = 1;
             fIKTransitionTime = 0.5f;
         }
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
             if (gPlayers[i].pChar == pChar) {
                 EVENT_Trigger(i, 0xB, NULL, 0);
                 break;

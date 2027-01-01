@@ -7,6 +7,7 @@
 
 #include "game_types.h"
 #include "platform.h"
+#include "fog.h"       // FG_NUM_DIRECTIONS
 #include "terrain.h"   // the terrain manager (gTerRenderer)
 #include "materialtypes.h"   // TGD_MaterialInfo
 
@@ -63,24 +64,26 @@ LAYOUT_ASSERT(TGD_ObjectInstanceInfo, 0x24);
 
 // One of a hole's lights as the course data stores it.
 typedef struct TGD_LightDesc {
-    u8   nType;                 // 0x00  1: ambient, 2: a directional light
+    u8   nType;                 // 0x00  LI_TYPE_* (lighting.h)
     u8   unk1[0x10 - 0x1];
-    f32  vColor[4];             // 0x10
+    f32  vColor[4];             // 0x10  red, green, blue (0..1)
     f32  vDirection[4];         // 0x20  toward the light
 } TGD_LightDesc;
 
-// A hole's lights as the course data stores them. Only the first five descriptions are ever read.
+#define TGD_NUM_LIGHTS 5
+
+// A hole's lights as the course data stores them.
 typedef struct TGD_LightingData {
     s32  nLights;               // 0x00
     u8   unk4[0x10 - 0x4];
-    TGD_LightDesc aLight[5];    // 0x10
+    TGD_LightDesc aLights[TGD_NUM_LIGHTS];  // 0x10
 } TGD_LightingData;
 
 // The optional block at TGD_TerrainInfo.pGlow: what Ter_CourseLoadCallback hands the glows (glows.h)
 // when a hole is loaded; without it the glows get 0.8, 0.8, 0.4 / 0, 150, -400 / 1.
 typedef struct CourseGlowBlock {
     f32  vSunPosition[3];       // 0x00  to SF_vSetSunPosition; also where shadows are cast from
-                                //       (gSession.fShadowLightX..Z) when the hole's vShadowLightPosition is
+                                //       (gSession.vSunPos) when the hole's vShadowLightPosition is
                                 //       all 0
     u32  nFlareType;            // 0x0C  to SF_vSetFlareType when 0..3, else 1
     f32  vSunColor[4];          // 0x10  to SF_vSetSunColor
@@ -88,15 +91,15 @@ typedef struct CourseGlowBlock {
 
 // One direction of a hole's fog as the course data stores it.
 typedef struct TGD_FogDesc {
-    f32  vColour[4];            // 0x00  red, green, blue (0..1); the fourth is replaced by fDistance
+    f32  vColor[4];             // 0x00  red, green, blue (0..1); the fourth is replaced by fDistance
     f32  fDistance;             // 0x10
     u8   unk14[0x20 - 0x14];
 } TGD_FogDesc;
 
 // A hole's fog as the course data stores it: see fog.h.
 typedef struct TGD_FoggingData {
-    TGD_FogDesc aDirection[4];  // 0x00
-    f32  fRotation;             // 0x80
+    TGD_FogDesc aDirections[FG_NUM_DIRECTIONS]; // 0x00
+    f32  fRotation;             // 0x80  FG_SFogEnvironment.fRotation
 } TGD_FoggingData;
 
 // The current hole's terrain data (Ter_GetTGD): the ground as collision data. The ground is
@@ -115,15 +118,15 @@ typedef struct TGD_TerrainInfo {
                                 //       (Ter_GetAmbientLight)
     TGD_Cell* pGrid;            // 0x34  nGridWidth x nGridLength cells, row by row
     TGD_FoggingData* pFog;      // 0x38  four optional blocks, NULL when absent. The hole's fog
-                                //       (light sets 0 to 2), read without a NULL test
+                                //       (LF_ENV_CHARACTERS to LF_ENV_TERRAIN), read without a NULL test
     struct CourseGlowBlock* pGlow;  // 0x3C  what the glows get (Ter_CourseLoadCallback)
     u8*    pUnread;             // 0x40  made a pointer (Ter_InitTGD), never read
-    TGD_FoggingData* pRainFog;  // 0x44  the fog of light set 2 when rain starts
+    TGD_FoggingData* pRainFog;  // 0x44  the fog of LF_ENV_TERRAIN when rain starts
     TGD_ObjectInstanceInfo* pObjects;   // 0x48  the course objects
     TGD_PolygonReference* pPolyRefs;   // 0x4C  the strips, listed cell by cell (TGD_Cell.uRefs)
     u16*   pObjRefs;            // 0x50  per cell, the objects in it (indices)
     u8     unk54[0x60 - 0x54];
-    f32    vShadowLightPosition[3]; // 0x60  the hole's own gSession.fShadowLightX..Z; all 0: the sun's
+    f32    vShadowLightPosition[3]; // 0x60  the hole's own gSession.vSunPos; all 0: the sun's
                                     //       position (Ter_CourseLoadCallback)
     f32    fFloor;              // 0x6C  a ball in the air above this with no ground under it is still in play
     PinPos pin[4];              // 0x70  the hole's four pin positions: gpGame->nPinSet[] picks one
@@ -195,14 +198,16 @@ LAYOUT_ASSERT(Ball, 0xBC);
 
 // ---- the terrain ----------------------------------------------------------------------------
 
+#define NUM_NODE_LINKS 10
+
 // A node of a TNetwork outline (0x30 bytes). Each names its two neighbours; the outline is
 // walked from node 0 by taking the neighbour it did not come from.
 typedef struct TNodeS {
     f32  vPos[3];               // 0x00
     u8   unkC[4];
-    s16  aLinks[10];            // 0x10  linked node indexes (-1: none); an outline's first two
+    s16  aLinks[NUM_NODE_LINKS]; // 0x10  linked node indexes (-1: none); an outline's first two
                                 //       are its two neighbours. PlaceBall_NetworkLoadCallback
-                                //       clears those naming the node itself
+                                //       and AI_TargetsLoad clear those naming the node itself
     u8   unk24[0x30 - 0x24];
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);
@@ -406,7 +411,8 @@ f32  Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub);
 f32  Physics_GetLiePowerPercentage(Ball* pBall);          // the ball's fLieModifier + its surface's
                                                           // impactV; 1 without either
 void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom);
-void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA, f32* pB);
+void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
+                        f32* pA, f32* pB);
 void Physics_InitShotData(Ball* pBall);
 int  Physics_Simulate(Ball* pBall, int nMs);
 u8   Physics_DropBall(Ball* pBall, f32* pPos);          // put the ball on the ground at a point
@@ -439,5 +445,11 @@ void Physics_CloseModule(void);
 // An effect at the ball (the target games): PsBallFx.c starts effect nKind's emitters whose
 // threshold fValue reaches, pointing along the ball's flight (bFlight) or the player's aim.
 void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
+
+// goballfx.c: the ball markers
+void BFX_vInit(void);
+void BFX_StartFrame(void);                              // before the frame's first marker is drawn
+void BFX_vRender(Ball* pBall, int id);                  // player id's marker, under the ball
+void BFX_vClose(void);
 
 #endif

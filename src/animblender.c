@@ -9,7 +9,6 @@
 #include "character.h"
 #include "charstate.h"
 #include "golfer.h"
-#include "morphanim.h"
 
 static int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
 static int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
@@ -118,7 +117,7 @@ void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn
         for (i = 0; i < 3; i++) {
             BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].aBits, SKELPOSE_NUM_MORPHS);
             for (j = 0; j < SKELPOSE_NUM_MORPHS; j++) {
-                ((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].afMorphWeights[j] = 0.0f;
+                ((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].aMorphWeights[j] = 0.0f;
             }
         }
     }
@@ -159,7 +158,7 @@ void SKABlendData_Shutdown(SKABlendNode** ppNode, u8 bFreeSources) {
     } else if ((*ppNode)->nType == 0) {
         if ((*ppNode)->nFormat == 0) {
             if (bFreeSources) {
-                SKA_FreeClip((*ppNode)->u.src.pSrc);
+                SKA_Free((*ppNode)->u.src.pSrc);
             }
         } else if ((*ppNode)->nFormat == 1) {
             if (bFreeSources) {
@@ -712,7 +711,7 @@ void SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNode
                                   (cosf(5.0f * pPlayer->fIdleClock)
                                    + cosf(7.0f * pPlayer->fIdleClock / 3.0f)))) /
                              6.0f;
-    if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
+    if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         if (pChar->nGroup == IGSKA_TAP_IN) {
             fSmoothRand *= 0.033f;
         } else {
