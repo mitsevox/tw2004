@@ -85,8 +85,8 @@ typedef struct UIState {
     s32 nFramesNoPad;           // 0x34  frames with no controller plugged in (UI_ReadControllers)
     s32 nNumPluggedIn;          // 0x38  controllers plugged in, counted every frame
                                 //       (UI_ReadControllers; GM_vGetNumControllersPluggedIn)
-    s32 nPictureTable;          // 0x3C  the UI file table holding the picture entries (kind 2;
-                                //       UI_ResolveFileEntries)
+    s32 nPictureTable;          // 0x3C  the UI file table holding the picture entries
+                                //       (UI_ResolveFileEntries)
     u8  bButtonsBlocked;        // 0x40  no button reaches the UI: a two-player mode (7 or 26) in
                                 //       the menus has too few controllers (UI_ReadControllers)
     u8  unk41[0x44 - 0x41];
@@ -640,49 +640,35 @@ void FEObj_UnRegisterStreamClients(void);
 void FEObj_InitModule(void);
 void FEObj_CloseModule(void);
 void FEObj_InitForRender(void);
-void FEObj_UploadBallLogoTexture(char* texName);  // the logo on it (NULL: none)
-void FEObj_ObjectRender(u8 bTarget);              // the ball in the menu golfer's hand
+void FEObj_UploadBallLogoTexture(const char* texName);    // the logo on it (NULL: none)
+void FEObj_ObjectRender(u8 bOffscreen);     // the ball in the menu golfer's hand
 
 // ---- the logo editor (FE_LogoDesign.c) -------------------------------------------------------
 
-// A logo (LogoRecord, game/save.h) is 8-bit colour indexes into a 256-colour palette.
-
-// The logo being edited (12 bytes, allocated by FE_LogoDesign_InitModule).
-typedef struct LogoEdit {
+// What the logo editor is working on.
+typedef struct FE_LogoDesignMgr_t {
     s32 nLogo;                  // 0x0  the user logo edited (0..4): SkinChoices.aLogo[nLogo]
-                                //      (FE_LogoDesign_GetCurrentLogo)
     s32 nShape;                 // 0x4  LOGO_SQUARE or LOGO_RECT
     u8  bDirty;                 // 0x8  changed since it was last copied into its texture
-} LogoEdit;
-LAYOUT_ASSERT(LogoEdit, 0xC);
+} FE_LogoDesignMgr_t;
+LAYOUT_ASSERT(FE_LogoDesignMgr_t, 0xC);
 
-extern LogoEdit* gpLogoEdit;
-extern s16* gpLogoClut;               // the palette: 256 colours, 1-bit alpha (the sign bit)
-                                        // and 5-5-5 RGB
-extern u8 gbLogoClutLoaded;                 // the palette has been copied from "__LogoSquare"
-
-void FE_LogoDesign_SetCurrentLogoNumber(s32 n);           // pick the logo to edit (LogoEdit.nLogo)
-s32  FE_LogoDesign_GetCurrentLogoNumber(void);            // which logo is edited
-void FE_LogoDesign_SetCurrentLogoMode(s32 nShape);        // set its shape
-// A palette colour, 0-255 each
-void FE_LogoDesign_GetClutEntry(int nColor, u32* pR, u32* pG, u32* pB, u32* pA);
-void FE_LogoDesign_RefreshLogo(void);                     // mark the logo changed
-void FE_LogoDesign_SetLogoToPremadeTexture(char* pName);  // load the logo from a texture
-void FE_LogoDesign_SetPixel(int nX, int nY, int nColor);  // set a pixel
-LogoRecord* FE_LogoDesign_GetCurrentLogo(void);           // the logo being edited
-s16* FE_LogoDesign_GetClut(void);                         // the palette
-// A pixel's colour index, and its colour as FE_LogoDesign_GetClutEntry gives it
-int  FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32* pA);
-// The logo's pixels as a texture (in gLogoTexturePixels).
-u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogo, int nWidth, int nHeight);
 void FE_LogoDesign_OpenOnce(void);
 void FE_LogoDesign_CloseOnce(void);
 void FE_LogoDesign_InitModule(void);
 void FE_LogoDesign_CloseModule(void);
+void FE_LogoDesign_SetCurrentLogoNumber(s32 num);
+s32  FE_LogoDesign_GetCurrentLogoNumber(void);
+void FE_LogoDesign_SetCurrentLogoMode(s32 mode);            // LOGO_SQUARE or LOGO_RECT
+void FE_LogoDesign_GetClutEntry(int clutEntry, u32* red, u32* green, u32* blue, u32* alpha);
+void FE_LogoDesign_RefreshLogo(void);
+void FE_LogoDesign_SetLogoToPremadeTexture(char* textureName);
+void FE_LogoDesign_SetPixel(int x, int y, int clutEntry);
 void FE_LogoDesign_UploadCustomLogo(void);
-
-extern u8 gLogoTexturePixels[64 * 64];  // a logo's pixels laid out as a texture
-                                        // (FE_LogoDesign_GetLogoAsTexture); 64 x 64 or 128 x 32
+LogoRecord* FE_LogoDesign_GetCurrentLogo(void);
+s16* FE_LogoDesign_GetClut(void);                           // LOGO_NUM_COLORS colors
+int  FE_LogoDesign_GetPixelColor(int x, int y, u32* r, u32* g, u32* b, u32* a);
+u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogoPixels, int width, int height);
 
 // ---- the career calendar's day-details popups (FE_CalendarPopups.c) ---------------------------
 
@@ -705,7 +691,6 @@ void TrophyRoom_GetRTEAwardStatus(MsgArg* pArgs, MsgArg* pResult);
 
 extern u8 gbUIFirstMenuDraw;       // UI_ClearFirstMenuDraw clears it; the front end's shutdown in game type 3
                                 // sets it (uiProcessInterface.c UI_CloseInterface)
-void UI_FreeAllEntryPictures(void);
 void UI_ClearFirstMenuDraw(void);
 void UI_PlayStartUpMovies(void);
 void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
@@ -737,9 +722,9 @@ void Calendar_Play(MsgArg* pArgs, MsgArg* pResult);
 void Calendar_IsSimulationNecessary(MsgArg* pArgs, MsgArg* pResult);
 void Calendar_GetRTEDescription(MsgArg* pArgs, MsgArg* pResult);
 void FE_Sqrt(MsgArg* pArgs, MsgArg* pResult);
-void Calendar_IsSherwoodTargetEntered(MsgArg* pArgs, MsgArg* pResult);
-void Calendar_SetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
-void Calendar_GetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
+void FE_IsSherwoodTargetEntered(MsgArg* pArgs, MsgArg* pResult);
+void FE_SetPlayNowCalendarFlag(MsgArg* pArgs, MsgArg* pResult);
+void FE_GetPlayNowCalendarFlag(MsgArg* pArgs, MsgArg* pResult);
 
 // FE_CrAPMessages.c
 void GM_vGetNumCrAPItems(MsgArg* pArgs, MsgArg* pResult);
@@ -876,7 +861,7 @@ void LadderMenu_SetNodePos(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetNodePos(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult);
-void LadderMenu_GetNodeEventN0(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodeMenuOnlyValue(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetFirstAndCursorNodePos(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_StartEvent(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetAngleBetween(MsgArg* pArgs, MsgArg* pResult);

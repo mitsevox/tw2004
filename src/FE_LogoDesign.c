@@ -1,256 +1,234 @@
 // FE_LogoDesign.c: the Create-A-Player logo editor, where the player draws the five user logos of a
-// save profile. A logo is a 64 x 64 or 128 x 32 grid of colour indexes into a 256-colour palette
-// (the CLUT, copied from the texture "__LogoSquare"); the menus set and read its pixels through
-// FE_CrAPMessages.c, and FE_LogoDesign_UploadCustomLogo copies it into the texture "__LogoSquare"
-// or "__LogoRect" to be drawn. Last come the copy between a logo's rows and the texture layout and
-// the logo laid out as a texture for the golfer's clothes (char_tex_manager.c).
+// save profile. A logo is a grid of indexes into one 256-color palette; the one being edited is copied
+// into a texture to be shown, and a golfer's clothes get theirs laid out as a texture.
 
 #include "engine.h"
 #include "gx.h"
 #include "core/startup.h"
 #include "frontend/fe.h"
 
-static void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight);
-static int  FE_LogoDesign_GetPixelIndex(int nX, int nY);
+static u8 gLogoTexturePixels[LOGO_NUM_PIXELS];  // the logo FE_LogoDesign_GetLogoAsTexture laid out last
+static u8 gbLogoClutLoaded;                     // the palette has been copied from "__LogoSquare"
+static s16* gpLogoClut;                         // the palette: a bit of alpha, then 5-5-5 RGB
+static FE_LogoDesignMgr_t* gpLogoDesignMgr;
+
+static void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int width, int height);
+static int  FE_LogoDesign_GetPixelIndex(int x, int y);
 static void FE_LogoDesign_LoadClut(void);
 
-u8 gbLogoClutLoaded;            // the palette has been copied from "__LogoSquare"
-s16* gpLogoClut;                // the palette: 256 entries, 5-5-5 RGB with the top bit as alpha
-LogoEdit* gpLogoEdit;           // the editor's state while the front end runs
-
-// Allocates the logo editor's palette (256 colours, cleared) once at start-up (gomainloop's set-up
-// beside GOLFERSTATE_OpenONCE); FE_LogoDesign_LoadClut fills it later.
+// Allocates the palette, all zero until FE_LogoDesign_LoadClut fills it. It is kept until the game is
+// left.
 void FE_LogoDesign_OpenOnce(void) {
-    gpLogoClut = Circular_MemAllocFunc(256 * sizeof(s16), MEMTYPE_SYSTEM, 0, "FE_LogoDesign.c", 47);
-    Mem_set(gpLogoClut, 0, 256 * sizeof(s16));
+    gpLogoClut = Circular_MemAllocFunc(LOGO_NUM_COLORS * sizeof(s16), MEMTYPE_SYSTEM, 0,
+                                       "FE_LogoDesign.c", 47);
+    Mem_set(gpLogoClut, 0, LOGO_NUM_COLORS * sizeof(s16));
     gbLogoClutLoaded = 0;
 }
 
-// Frees the palette FE_LogoDesign_OpenOnce allocated and marks it not loaded.
 void FE_LogoDesign_CloseOnce(void) {
     Circular_MemFreeFunc(gpLogoClut);
     gpLogoClut = NULL;
     gbLogoClutLoaded = 0;
 }
 
-// Starts the logo editor when the front end starts (GO_vInitFE): its state (LogoEdit) allocated and
-// cleared (logo 0, square, unchanged), and the palette copied from "__LogoSquare" if that has not
-// been done yet (FE_LogoDesign_LoadClut).
+// Starts the editor on logo 0, square, for the start-up screens and again for the front end.
 void FE_LogoDesign_InitModule(void) {
-    gpLogoEdit = Circular_MemAllocFunc(sizeof(LogoEdit), MEMTYPE_LOW, 0, "FE_LogoDesign.c", 67);
-    Mem_set(gpLogoEdit, 0, sizeof(LogoEdit));
+    gpLogoDesignMgr = Circular_MemAllocFunc(sizeof(FE_LogoDesignMgr_t), MEMTYPE_LOW, 0,
+                                            "FE_LogoDesign.c", 67);
+    Mem_set(gpLogoDesignMgr, 0, sizeof(FE_LogoDesignMgr_t));
     FE_LogoDesign_LoadClut();
 }
 
-// Frees the logo editor's state (FE_LogoDesign_InitModule); the palette stays.
+// Frees the editor's state; the palette stays.
 void FE_LogoDesign_CloseModule(void) {
-    Circular_MemFreeFunc(gpLogoEdit);
-    gpLogoEdit = NULL;
+    Circular_MemFreeFunc(gpLogoDesignMgr);
+    gpLogoDesignMgr = NULL;
 }
 
-// The logo editor works on the profile's user logo n (0..4) from now on; it is marked changed so
-// its texture is redrawn (GM_vSelectLogo).
-void FE_LogoDesign_SetCurrentLogoNumber(s32 n) {
-    gpLogoEdit->nLogo = n;
-    gpLogoEdit->bDirty = 1;
+// Picks which of the profile's five logos is edited.
+void FE_LogoDesign_SetCurrentLogoNumber(s32 num) {
+    gpLogoDesignMgr->nLogo = num;
+    gpLogoDesignMgr->bDirty = 1;
 }
 
 s32 FE_LogoDesign_GetCurrentLogoNumber(void) {
-    return gpLogoEdit->nLogo;
+    return gpLogoDesignMgr->nLogo;
 }
 
-// Sets the logo editor's shape (LOGO_SQUARE: 64 x 64, LOGO_RECT: 128 x 32) and marks the logo
-// changed. Only the editor's; the logo record keeps its own nShape.
-void FE_LogoDesign_SetCurrentLogoMode(s32 nShape) {
-    gpLogoEdit->nShape = nShape;
-    gpLogoEdit->bDirty = 1;
+// Sets the shape the editor works in, LOGO_SQUARE or LOGO_RECT. The logo keeps its own in
+// LogoRecord.nShape, which this leaves alone.
+void FE_LogoDesign_SetCurrentLogoMode(s32 mode) {
+    gpLogoDesignMgr->nShape = mode;
+    gpLogoDesignMgr->bDirty = 1;
 }
 
-// Palette colour nColor as 0-255 components: the entry is 5-5-5 RGB (red in bits 10-14, green 5-9,
-// blue 0-4, each scaled by 8) with the top bit as alpha, given as 255 when set and 0 when clear.
-void FE_LogoDesign_GetClutEntry(int nColor, u32* pR, u32* pG, u32* pB, u32* pA) {
-    s16* pPalette = FE_LogoDesign_GetClut();
-    *pR = (pPalette[nColor] >> 7) & 0xF8;
-    *pB = (pPalette[nColor] << 3) & 0xF8;
-    *pG = (pPalette[nColor] >> 2) & 0xF8;
-    *pA = (pPalette[nColor] >> 15) & 1;
-    if (*pA) {
-        *pA = 0xFF;
+// Gives a palette color's parts: red, green and blue in steps of 8 up to 248, alpha 0 or 255.
+void FE_LogoDesign_GetClutEntry(int clutEntry, u32* red, u32* green, u32* blue, u32* alpha) {
+    s16* pCLUT = FE_LogoDesign_GetClut();
+    *red = (pCLUT[clutEntry] >> 7) & 0xF8;
+    *blue = (pCLUT[clutEntry] << 3) & 0xF8;
+    *green = (pCLUT[clutEntry] >> 2) & 0xF8;
+    *alpha = (pCLUT[clutEntry] >> 15) & 1;
+    if (*alpha) {
+        *alpha = 0xFF;
     }
 }
 
-// Marks the logo being edited changed, so FE_LogoDesign_UploadCustomLogo copies it into its texture
-// on the next frame.
+// Has the logo being edited copied into its texture again.
 void FE_LogoDesign_RefreshLogo(void) {
-    gpLogoEdit->bDirty = 1;
+    gpLogoDesignMgr->bDirty = 1;
 }
 
-// Fills the logo being edited with the pixels of the texture named pName (FEtm_GetTexturePixels), taken out
-// of the texture layout at the editor's shape's size (FE_LogoDesign_CopyLogoTexturePixels). Nothing
-// when there is no such texture. It does not mark the logo changed (the menus do,
-// GM_vMarkLogoChanged).
-void FE_LogoDesign_SetLogoToPremadeTexture(char* pName) {
-    u8* pLogo = FE_LogoDesign_GetCurrentLogo()->aPixels;
-    u8* pPixels;
-    int nWidth;
-    int nHeight;
-    if (FEtm_GetTexturePixels(pName, &pPixels)) {
-        if (gpLogoEdit->nShape == LOGO_SQUARE) {
-            nWidth = 64;
-            nHeight = 64;
+// Replaces the logo being edited with a ready-made one, a texture of the editor's shape; nothing
+// happens when no loaded bank has the texture. The logo is not marked changed.
+void FE_LogoDesign_SetLogoToPremadeTexture(char* textureName) {
+    u8* pLogoPixels = FE_LogoDesign_GetCurrentLogo()->aPixels;
+    u8* pTexturePixels;
+    int width;
+    int height;
+    if (FEtm_GetTexturePixels(textureName, &pTexturePixels)) {
+        if (gpLogoDesignMgr->nShape == LOGO_SQUARE) {
+            width = LOGO_SQUARE_WIDTH;
+            height = LOGO_SQUARE_HEIGHT;
         } else {
-            nWidth = 128;
-            nHeight = 32;
+            width = LOGO_RECT_WIDTH;
+            height = LOGO_RECT_HEIGHT;
         }
-        FE_LogoDesign_CopyLogoTexturePixels(pLogo, pPixels, 0, nWidth, nHeight);
+        FE_LogoDesign_CopyLogoTexturePixels(pLogoPixels, pTexturePixels, 0, width, height);
     }
 }
 
-// Sets pixel (nX, nY) of the logo being edited to palette colour nColor and marks the logo changed.
-// A pixel off the logo (FE_LogoDesign_GetPixelIndex returns -1) writes the byte before it.
-void FE_LogoDesign_SetPixel(int nX, int nY, int nColor) {
-    u8* pLogo;
-    int n;
-    pLogo = FE_LogoDesign_GetCurrentLogo()->aPixels;
-    n = FE_LogoDesign_GetPixelIndex(nX, nY);
-    pLogo[n] = nColor;
-    gpLogoEdit->bDirty = 1;
+// Paints one pixel of the logo being edited.
+void FE_LogoDesign_SetPixel(int x, int y, int clutEntry) {
+    u8* pLogoPixels;
+    int nPixel;
+    pLogoPixels = FE_LogoDesign_GetCurrentLogo()->aPixels;
+    nPixel = FE_LogoDesign_GetPixelIndex(x, y);
+    pLogoPixels[nPixel] = clutEntry;
+    gpLogoDesignMgr->bDirty = 1;
 }
 
-// Pixel (nX, nY)'s index in the logo's rows (LogoRecord.aPixels): nX + nY * 64 for a square logo,
-// nX + nY * 128 for a rectangular one; -1 when it is off the logo or the editor's shape is neither.
-static int FE_LogoDesign_GetPixelIndex(int nX, int nY) {
-    s32 nShape = gpLogoEdit->nShape;
+// A pixel's index in LogoRecord.aPixels for the editor's shape, or -1 when it is off the logo.
+static int FE_LogoDesign_GetPixelIndex(int x, int y) {
+    s32 nShape = gpLogoDesignMgr->nShape;
     if (nShape == LOGO_SQUARE) {
-        if (nX < 0 || nX >= 64 || nY < 0 || nY >= 64) {
+        if (x < 0 || x >= LOGO_SQUARE_WIDTH || y < 0 || y >= LOGO_SQUARE_HEIGHT) {
             return -1;
         }
-        return nX + (nY << 6);
+        return x + y * LOGO_SQUARE_WIDTH;
     }
     if (nShape == LOGO_RECT) {
-        if (nX < 0 || nX >= 128 || nY < 0 || nY >= 32) {
+        if (x < 0 || x >= LOGO_RECT_WIDTH || y < 0 || y >= LOGO_RECT_HEIGHT) {
             return -1;
         }
-        return nX + (nY << 7);
+        return x + y * LOGO_RECT_WIDTH;
     }
     return -1;
 }
 
-// Called once a frame (gomainloop): when the logo being edited has changed, it is copied into the
-// first level of the texture "__LogoSquare" or "__LogoRect" (by the editor's shape; found by its
-// hash, else by name) in the texture layout (FE_LogoDesign_CopyLogoTexturePixels), and that texture
-// is set for drawing (RenderState_SetBankTexture). Nothing when the texture is missing.
+// Each frame of the front end: when the logo being edited has changed, copies it into the texture the
+// menus show it with, the one for the editor's shape.
 void FE_LogoDesign_UploadCustomLogo(void) {
-    u8* pLogo = FE_LogoDesign_GetCurrentLogo()->aPixels;
-    char* pName;
+    u8* pLogoPixels = FE_LogoDesign_GetCurrentLogo()->aPixels;
+    char* szTextureName;
     TexBank* pBank;
     TexEntry* pTex;
-    u8* pPixels;
-    int nWidth;
-    int nHeight;
-    if (gpLogoEdit->bDirty) {
-        gpLogoEdit->bDirty = 0;
-        if (gpLogoEdit->nShape == LOGO_SQUARE) {
-            pName = "__LogoSquare";
+    u8* pTexturePixels;
+    int width;
+    int height;
+    if (gpLogoDesignMgr->bDirty) {
+        gpLogoDesignMgr->bDirty = 0;
+        if (gpLogoDesignMgr->nShape == LOGO_SQUARE) {
+            szTextureName = "__LogoSquare";
         } else {
-            pName = "__LogoRect";
+            szTextureName = "__LogoRect";
         }
-        TG_iFindTextureGroupAndTexture(FEtm_PackName(pName), &pBank, &pTex);
+        TG_iFindTextureGroupAndTexture(FEtm_PackName(szTextureName), &pBank, &pTex);
         if (pTex == NULL) {
-            FEtm_FindTexture(pName, &pBank, &pTex);
+            FEtm_FindTexture(szTextureName, &pBank, &pTex);
         }
         if (pTex != NULL) {
-            pPixels = pBank->pPixels + pTex->aMips[0].uPixels;
-            if (gpLogoEdit->nShape == LOGO_SQUARE) {
-                nWidth = 64;
-                nHeight = 64;
+            pTexturePixels = pBank->pPixels + pTex->aMips[0].uPixels;
+            if (gpLogoDesignMgr->nShape == LOGO_SQUARE) {
+                width = LOGO_SQUARE_WIDTH;
+                height = LOGO_SQUARE_HEIGHT;
             } else {
-                nWidth = 128;
-                nHeight = 32;
+                width = LOGO_RECT_WIDTH;
+                height = LOGO_RECT_HEIGHT;
             }
-            FE_LogoDesign_CopyLogoTexturePixels(pPixels, pLogo, 1, nWidth, nHeight);
+            FE_LogoDesign_CopyLogoTexturePixels(pTexturePixels, pLogoPixels, 1, width, height);
             RenderState_SetBankTexture(pBank, pTex);
         }
     }
 }
 
-// Copies the palette of the texture "__LogoSquare" (its bank's nColorsSize bytes) into the logo editor's
-// palette, once: nothing when it is already loaded, and nothing (to be tried again at the next
-// FE_LogoDesign_InitModule) when the texture is not there.
+// Copies the palette out of the texture "__LogoSquare", once. While no loaded bank has that texture, the
+// next FE_LogoDesign_InitModule tries again.
 static void FE_LogoDesign_LoadClut(void) {
     TexBank* pBank;
     TexEntry* pTex;
-    s16* pPalette;
+    s16* pCLUT;
     if (gbLogoClutLoaded == 0) {
         FEtm_FindTexture("__LogoSquare", &pBank, &pTex);
         if (pTex != NULL) {
-            pPalette = FE_LogoDesign_GetClut();
-            Mem_cpy(pPalette, pBank->pColors + pBank->pPalettes[pTex->nPalette].uColors, pBank->nColorsSize);
+            pCLUT = FE_LogoDesign_GetClut();
+            Mem_cpy(pCLUT, pBank->pColors + pBank->pPalettes[pTex->nPalette].uColors, pBank->nColorsSize);
             gbLogoClutLoaded = 1;
         }
     }
 }
 
-// The logo being edited: the menus' own copy while bEditingCopy is set, else the profile's user
-// logo that LogoEdit.nLogo names.
+// The logo being edited: the menus' own copy while one is being created, else the profile's.
 LogoRecord* FE_LogoDesign_GetCurrentLogo(void) {
     if (gpFEProfile->bEditingCopy) {
         return &gpFEProfile->logoCopy;
     }
-    return &FE_GetCurrentProfile()->choices.aLogo[gpLogoEdit->nLogo];
+    return &FE_GetCurrentProfile()->choices.aLogo[gpLogoDesignMgr->nLogo];
 }
 
-// The logo palette (CLUT): 256 colours of 16 bits (see FE_LogoDesign_GetClutEntry).
-// char_tex_manager.c gives it to the golfer's five user logo textures
-// (sGetUserLogoPalettePtr).
 s16* FE_LogoDesign_GetClut(void) {
     return gpLogoClut;
 }
 
-// Pixel (nX, nY) of the logo being edited: returns its palette colour index and gives that colour's
-// components as FE_LogoDesign_GetClutEntry does. A pixel off the logo reads the byte before it
-// (FE_LogoDesign_GetPixelIndex returns -1), as FE_LogoDesign_SetPixel writes it.
-int FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32* pA) {
-    u8* pLogo = FE_LogoDesign_GetCurrentLogo()->aPixels;
-    int nColor = pLogo[FE_LogoDesign_GetPixelIndex(nX, nY)];
-    FE_LogoDesign_GetClutEntry(nColor, pR, pG, pB, pA);
-    return nColor;
+// Returns the palette index of one pixel of the logo being edited, and gives its color's parts as
+// FE_LogoDesign_GetClutEntry does.
+int FE_LogoDesign_GetPixelColor(int x, int y, u32* r, u32* g, u32* b, u32* a) {
+    u8* pLogoPixels = FE_LogoDesign_GetCurrentLogo()->aPixels;
+    int clutEntry = pLogoPixels[FE_LogoDesign_GetPixelIndex(x, y)];
+    FE_LogoDesign_GetClutEntry(clutEntry, r, g, b, a);
+    return clutEntry;
 }
 
-// Copy a logo between its plain layout (rows of nWidth colour indexes) and the texture layout
-// (tiles of 8 x 4 pixels, 32 bytes each, a row of tiles after another): bToTexture 1 from the
-// logo in pSrc to the texture in pDst, 0 the other way. Then flush pDst for the GPU.
-static void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight) {
-    int nTileRow;
-    int i;
-    int nRow;
+// Copies a logo's pixels into a texture (bToTexture 1) or a texture's into a logo (0). A logo is stored
+// row by row; a texture is stored as tiles of 8 x 4 pixels, 32 bytes each, a row of tiles after another.
+static void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int width, int height) {
+    int nTileRowSize;
+    int nLogoPixel;
+    int nRowStart;
     int y;
     int x;
-    int nPos;
+    int nTexturePixel;
 
-    nTileRow = (nWidth == 64) ? 64 * 4 : 128 * 4;
-    for (y = 0, nRow = 0; y < nHeight; y++, nRow += nWidth) {
-        i = nRow;
-        for (x = 0; x < nWidth; x++) {
-            nPos = (x / 8) * 32 + ((y % 4) * 8 + (y / 4) * nTileRow) + x % 8;
+    nTileRowSize = (width == LOGO_SQUARE_WIDTH) ? LOGO_SQUARE_WIDTH * 4 : LOGO_RECT_WIDTH * 4;
+    for (y = 0, nRowStart = 0; y < height; y++, nRowStart += width) {
+        nLogoPixel = nRowStart;
+        for (x = 0; x < width; x++) {
+            nTexturePixel = (x / 8) * 32 + ((y % 4) * 8 + (y / 4) * nTileRowSize) + x % 8;
             if (bToTexture) {
-                pDst[nPos] = pSrc[i];
+                pDst[nTexturePixel] = pSrc[nLogoPixel];
             } else {
-                pDst[i] = pSrc[nPos];
+                pDst[nLogoPixel] = pSrc[nTexturePixel];
             }
-            i++;
+            nLogoPixel++;
         }
     }
-    DCFlushRange(pDst, 64 * 64);
+    DCFlushRange(pDst, LOGO_NUM_PIXELS);
     GXInvalidateTexAll();
 }
 
-u8 gLogoTexturePixels[64 * 64];
-
-// Logo pLogo (nWidth x nHeight colour indexes) laid out as a texture in gLogoTexturePixels
-// (FE_LogoDesign_CopyLogoTexturePixels), which it returns: one buffer shared by every call, so each
-// call overwrites the last (char_tex_manager.c, for a created golfer's user logo).
-u8* FE_LogoDesign_GetLogoAsTexture(u8* pLogo, int nWidth, int nHeight) {
-    FE_LogoDesign_CopyLogoTexturePixels(gLogoTexturePixels, pLogo, 1, nWidth, nHeight);
+// Lays a logo out as a texture for a golfer's clothes. Every call returns the same buffer, so the last
+// logo is overwritten.
+u8* FE_LogoDesign_GetLogoAsTexture(u8* pLogoPixels, int width, int height) {
+    FE_LogoDesign_CopyLogoTexturePixels(gLogoTexturePixels, pLogoPixels, 1, width, height);
     return gLogoTexturePixels;
 }

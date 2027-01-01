@@ -29,11 +29,11 @@ static u8* sGetUserLogoTexturePtr(u64 TexID, SkinChoices* pCrapInfo) {
     iUserTextureIdx = sGetUserTextureIdx(TexID);
     if (iUserTextureIdx < 0 || iUserTextureIdx >= SAVE_NUM_LOGOS) return NULL;
     if (pCrapInfo->aLogo[iUserTextureIdx].nShape == LOGO_SQUARE) {
-        nWidth = 64;
-        nHeight = 64;
+        nWidth = LOGO_SQUARE_WIDTH;
+        nHeight = LOGO_SQUARE_HEIGHT;
     } else {
-        nWidth = 128;
-        nHeight = 32;
+        nWidth = LOGO_RECT_WIDTH;
+        nHeight = LOGO_RECT_HEIGHT;
     }
     return FE_LogoDesign_GetLogoAsTexture(pCrapInfo->aLogo[iUserTextureIdx].aPixels, nWidth, nHeight);
 }

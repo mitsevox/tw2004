@@ -66,10 +66,10 @@ static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
 }
 
 // Draw pQuad, a polygon element of the menu UI. With a UI file entry (nTable its table, nEntry its
-// entry; nTable -1: none) it is textured: a texture entry (flag 1) binds its texture (in the menus,
+// entry; nTable -1: none) it is textured: a texture entry binds its texture (in the menus,
 // game type 3, the first texture of 'txf2' bank nEntry; else the entry's texture in the bank its
 // name picks, UI_GetTextureBankIndex) and keeps its corner colours only with nFlags bit 0 (else
-// they are white, alpha kept); a picture entry (flag 2) binds its decoded picture, and the texture
+// they are white, alpha kept); a picture entry binds its decoded picture, and the texture
 // coordinates are scaled to the part of the texture the picture fills. Colour-table colour nColour
 // (not -1) replaces the corners' colours first. The colours are tinted by the UI studio's multiply
 // and add, scaled by the transform's colour level and offset; the corners go through the current UI
@@ -100,7 +100,7 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     u8 bTint;
     int i;
 
-    fDist = UITransform_GetViewParams()[2];
+    fDist = UITransform_GetViewParams()->fDistance;
     fZ = UI_GetDrawDepth();
     pMtx = UITransform_GetCurrent();
     pColour = UITransform_GetCurrent();
@@ -111,7 +111,7 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     if (pQuad->nTable != -1) {
         pEntry = gpFrontEnd->pFile->pTables->apTables[pQuad->nTable]->apEntries[pQuad->nEntry];
         szName = pEntry->szName;
-        if (pEntry->uFlags & 1) {
+        if (pEntry->uFlags & UIFILEENTRY_TEXTURE) {
             if (gSession.nGameType == GAMESTATE_FE_RUN) {
                 pBank = gFEtmBanks[pQuad->nEntry];
                 pTex = UI_GetTexBankFirstTexture(pBank);
@@ -125,7 +125,7 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
             if (!(pQuad->nFlags & 1)) {
                 bTint = 0;
             }
-        } else if (pEntry->uFlags & 2) {
+        } else if (pEntry->uFlags & UIFILEENTRY_PICTURE) {
             pPict = (LLPict*)pEntry->pColorOrPict;
             RenderState_SetPicture(pPict);
         }
@@ -134,10 +134,10 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.a[0];
-    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.a[1];
-    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.a[2];
-    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a[3];
+    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.r;
+    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.g;
+    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.b;
+    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a;
     vAdd[0] = pAdd->vColorAdd[0];
     vAdd[1] = pAdd->vColorAdd[1];
     vAdd[2] = pAdd->vColorAdd[2];
@@ -170,7 +170,7 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     UIPoly_UnpackVertex(&aVtx[1], &aPos[1].x, aUV[1], aColour[1], vScale, vAdd);
     UIPoly_UnpackVertex(&aVtx[2], &aPos[2].x, aUV[2], aColour[2], vScale, vAdd);
     UIPoly_UnpackVertex(&aVtx[3], &aPos[3].x, aUV[3], aColour[3], vScale, vAdd);
-    if (pQuad->nTable != -1 && (pEntry->uFlags & 2)) {
+    if (pQuad->nTable != -1 && (pEntry->uFlags & UIFILEENTRY_PICTURE)) {
         // a picture fills only part of its texture
         UI_GetPictureUVScale(vPictUV, pPict);
         aUV[0][0] *= vPictUV[0];
@@ -222,7 +222,7 @@ void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32*
 }
 
 // When a screen loads (message -1 of the polygon and arc elements): if UI file entry (nTable,
-// nEntry) is a picture entry (flag 2 set, flag 1 clear), decode its picture (UI_DecodeEntryPicture:
+// nEntry) is a picture entry and not a texture, decode its picture (UI_DecodeEntryPicture:
 // entry nEntry of the picture table). nTable -1: no entry, nothing to do. The last three arguments
 // are not read.
 void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
@@ -230,7 +230,7 @@ void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnus
 
     if (nTable == -1) return;
     uFlags = gpFrontEnd->pFile->pTables->apTables[nTable]->apEntries[nEntry]->uFlags;
-    if (!(uFlags & 1) && (uFlags & 2)) {
+    if (!(uFlags & UIFILEENTRY_TEXTURE) && (uFlags & UIFILEENTRY_PICTURE)) {
         UI_DecodeEntryPicture(nEntry);
     }
 }
@@ -242,15 +242,15 @@ void UI_ClearFirstMenuDraw(void) {
 }
 
 // When a screen unloads (message -3 of the polygon and arc elements): if UI file entry (nTable,
-// nEntry) is a picture entry (flag 2 set, flag 1 clear), wait for the GPU (DL_vWaitForEndOfDrawing) and mark
-// its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it on the
-// next frame). The last three arguments are not read.
+// nEntry) is a picture entry and not a texture, wait for the GPU (DL_vWaitForEndOfDrawing) and mark
+// its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it at the
+// end of the frame). The last three arguments are not read.
 void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
     uFlags = gpFrontEnd->pFile->pTables->apTables[nTable]->apEntries[nEntry]->uFlags;
-    if (!(uFlags & 1) && (uFlags & 2)) {
+    if (!(uFlags & UIFILEENTRY_TEXTURE) && (uFlags & UIFILEENTRY_PICTURE)) {
         DL_vWaitForEndOfDrawing();
         UI_MarkEntryPictureForFree(nEntry);
     }
@@ -371,8 +371,8 @@ void UI_InitLoadingBarTilePos(void) {
 // take its first texture, unless the session has flag 4.
 void UI_LoadLoadingBarTexture(void) {
     if (gSession.uFlags & 4) return;
-    gUILoadingBarBankSlot = fn_800107C0(gpFEtmLoadingBarObject, NULL, 0);
-    gpUILoadingBarBank = fn_800106C4(gUILoadingBarBankSlot);
+    gUILoadingBarBankSlot = TG_iAddTextureGroupFromStreamData(gpFEtmLoadingBarObject, NULL, 0);
+    gpUILoadingBarBank = TG_spGetTextureGroup(gUILoadingBarBankSlot);
     gpUILoadingBarTexture = UI_GetTexBankFirstTexture(gpUILoadingBarBank);
 }
 
@@ -595,7 +595,7 @@ void UI_ShowDemoLoadingScreen(void) {
 void UI_OnFrontEndStart(void) {
 }
 
-// The start-up movies, as the start-up UI (game type 1, nExitMode 0) shuts down (uiProcessInterface.c
+// The start-up movies, as the start-up UI (game type 1, EXITMODE_NORMAL) shuts down (uiProcessInterface.c
 // UI_CloseInterface): "eas", then, unless the session has flag 0x4000, one of the two cameo movies
 // "tigcam01" / "tigcam02" at random (any button skips it); then the first 'LEGL' picture startUp.c
 // kept, shown for 180 frames (fading in over 30) and freed.
@@ -606,7 +606,7 @@ void UI_PlayStartUpMovies(void) {
 
     FE_MakeMoviePath("eas", szPath);
     LLVideo_PlayFile(szPath, NULL, 0, 0);
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         sprintf(szName, "tigcam%02d", (s16)((Misc_RandFunc(RANDOM_GAME) & 1) + 1));
         FE_MakeCameoMoviePath(szName, szPath);
         LLVideo_PlayFile(szPath, FE_IsMovieSkipPressed, 0, 0);

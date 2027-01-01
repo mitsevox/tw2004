@@ -1396,7 +1396,7 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
         pOut[2] = fDY;
         pOut[3] = 0.0f;
     }
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;

@@ -993,7 +993,7 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[573] = LadderMenu_GetNodePos;
     gFEMessageHandlers[575] = LadderMenu_GetEventText;
     gFEMessageHandlers[576] = LadderMenu_MoveCursor;
-    gFEMessageHandlers[579] = LadderMenu_GetNodeEventN0;
+    gFEMessageHandlers[579] = LadderMenu_GetNodeMenuOnlyValue;
     gFEMessageHandlers[580] = LadderMenu_GetFirstAndCursorNodePos;
     gFEMessageHandlers[592] = GM_vGbaStartLink;
     gFEMessageHandlers[593] = GM_vGbaTakeCash;
@@ -1071,9 +1071,9 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[686] = GM_vMCIsWrongDevice;
     gFEMessageHandlers[691] = LadderMenu_GetNodeState;
     gFEMessageHandlers[692] = GM_vSetLongDriveOptions;
-    gFEMessageHandlers[693] = Calendar_IsSherwoodTargetEntered;
-    gFEMessageHandlers[694] = Calendar_SetPlayNowFlag;
-    gFEMessageHandlers[695] = Calendar_GetPlayNowFlag;
+    gFEMessageHandlers[693] = FE_IsSherwoodTargetEntered;
+    gFEMessageHandlers[694] = FE_SetPlayNowCalendarFlag;
+    gFEMessageHandlers[695] = FE_GetPlayNowCalendarFlag;
     gFEMessageHandlers[696] = GM_vTrophyRoomGetStatus;
     gFEMessageHandlers[697] = PGASponsor_PickStartingSponsor;
     gFEMessageHandlers[698] = PGASponsor_CollectItems;
@@ -1248,7 +1248,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bHoleSelected[1] = 1;
     gpGame->bHoleSelected[2] = 1;
     gpGame->bHoleSelected[3] = 1;
-    if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         gSession.options.aSoundLevels[4] = 0;
         for (i = 0; i < 18; i++) {
             gpGame->nHoleCourse[i] = 0;
@@ -1259,9 +1259,9 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bCustomRound = 1;
 }
 
-// Front-end message 19: 1 when session flag 0x4000 (the demo set-up) is set.
+// Front-end message 19: 1 in the demo set-up.
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (gSession.uFlags >> 14) & 1;
+    pResult->i = (gSession.uFlags & SESSION_DEMO_SETUP) != 0;
 }
 
 // Front-end message 20: player pArgs[0] plays golfer pArgs[1] (Session_SetGolfer). In Play Now
@@ -2501,7 +2501,7 @@ static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
 
     pRecord = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
     nClub = pArgs[1].i;
-    if (!(gSession.uFlags & 0x4000)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         gSession.uBag[pArgs[0].i] ^= 1 << nClub;
         if (gSession.nGolfer[pArgs[0].i] >= FIRST_CREATED_GOLFER || GM_GetModeType() == GM_Laddered_mode) {
             GM_GetModeType();   // called again, the result not used
@@ -2726,7 +2726,7 @@ static void GM_vSetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 151: answers 60 in the demo set-up (session flag 0x4000), else 30. Nothing in
 // the code says what the menus use the number for.
 static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.uFlags & 0x4000) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 60;
         return;
     }
@@ -2959,7 +2959,7 @@ static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
 
-    if (!(gSession.uFlags & 0x4000) || gFEState.aLoaded[nSlot] == 0) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.aLoaded[nSlot] == 0) {
         Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
         gpSaveData[nSlot].bActive = 1;
         if (gpSaveData[nSlot].nTourCardLevel == 0 && gFEState.bTourCardWithheld == 0) {
@@ -3490,8 +3490,8 @@ static void GM_vGetGolferPrize(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (GM_GetModeType()) {
     case GM_Laddered_mode:
-        if (nEvent >= 25) {
-            pResult->i = gEarningsTable.aLadderPrize[24].nBase;
+        if (nEvent >= LADDER_NUM_EVENTS) {
+            pResult->i = gEarningsTable.aLadderPrize[LADDER_WORLD_FINAL_EVENT].nBase;
             return;
         }
         pResult->i = gEarningsTable.aLadderPrize[gLadderMap.nEvent].nBase;
@@ -4679,10 +4679,10 @@ static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[6].p = 0;
 }
 
-// Front-end message 281: ends the menus' main loop: gSession.nExitMode 2, which gomainloop.c
+// Front-end message 281: ends the menus' main loop: EXITMODE_RESET, which gomainloop.c
 // GO_vSwitchGameMode checks each frame (the round's IG_vEndGameLoop is the same).
 static void GM_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.nExitMode = 2;
+    gSession.nExitMode = EXITMODE_RESET;
 }
 
 // Front-end message 282: course pArgs[0]'s name (gCourseNames: "Pebble Beach", ...), copied into
@@ -4816,12 +4816,12 @@ static void GM_vSetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 311: whether EA Trax track pArgs[1] is on in music row pArgs[0]
-// (gSession.options.abTrackOn), and the track's two lines of text: the strings pArgs[2] and
-// pArgs[3] are pointed at its szArtist and its song name (uiEATrax.c's gEATraxSongs).
+// (gSession.options.abTrackOn), and the track's names: the strings pArgs[2] and pArgs[3] are pointed
+// at its artist and title (gEATraxSongs).
 static void GM_vGetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i];
     ((MsgString*)pArgs[2].p)->pStr = gEATraxSongs[pArgs[1].i].szArtist;
-    ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szSong;
+    ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szTitle;
 }
 
 // Front-end message 315: picks player slot pArgs[0] as the one whose saved custom round the menus
@@ -5088,12 +5088,12 @@ static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 337: for the card in port pArgs[0], slot pArgs[1] (connected for the look), the
-// new files a save of the game needs (fn_8009D3DC: 1 when the save file or its backup is not on the
-// card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40 when the
-// file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
+// new files a save of the game needs (MC_GetSaveFilesNeeded: 1 when the save file or its backup is
+// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40
+// when the file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[2].p = fn_8009D3DC(pArgs[0].i, pArgs[1].i);
+    *(s32*)pArgs[2].p = MC_GetSaveFilesNeeded(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, 0);
     MC_Disconnect();
 }
@@ -6079,9 +6079,9 @@ static void GM_vEASBioCheck(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 761: the space the game's save and the EA Sports Bio need together on the card
-// in port pArgs[0], slot pArgs[1] (fn_8009D390).
+// in port pArgs[0], slot pArgs[1] (MC_GetTotalBlocksNeeded).
 static void GM_vMCGetBlocksNeeded(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_8009D390(pArgs[0].i, pArgs[1].i);
+    pResult->i = MC_GetTotalBlocksNeeded(pArgs[0].i, pArgs[1].i);
 }
 
 // Front-end message 762: empty.

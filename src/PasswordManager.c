@@ -137,7 +137,7 @@ u8 PasswordManager_TestPassword(char* szCode) {
         return 1;
     }
     if (stricmp(szCode, "SHERWOOD TARGET") == 0) {
-        BitArray_SetBit(gPasswordEnteredBits, 6);
+        BitArray_SetBit(gPasswordEnteredBits, PASSWORD_SHERWOOD_TARGET);
         return 1;
     }
     // This code does nothing: the test is made and its result is not used.
@@ -422,7 +422,7 @@ static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     pProfile->createdGolfer.uBagMask = 0x02A7FC44;
     for (i = 0; i < NUM_ATTRS; i++) {
         pProfile->createdGolfer.attr[i] = 10;
-        if (gSession.uFlags & 0x4000) {
+        if (gSession.uFlags & SESSION_DEMO_SETUP) {
             pProfile->createdGolfer.attr[i] = 105;
         }
     }

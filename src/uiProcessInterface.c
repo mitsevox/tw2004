@@ -364,12 +364,12 @@ void UI_UpdateInterface(u32 uEvent) {
     }
 }
 
-// Find the UI file's colour table, the table whose first entry is of kind 0x10 (the last, if several):
+// Find the UI file's colour table, the table whose first entry is a color (the last, if several):
 // keep it in pFE->pColorTable (the colours uiText.c draws text in) and turn its entries' pColorOrPict
 // offsets into pointers; with none, pColorTable is NULL.
 static void UI_FindColorTable(FrontEnd* pFE) {
     uptr uBase = (uptr)pFE->pFile;
-    UIColorTable* pTable;
+    UIFileTable* pTable;
     u8 bFound = 0;
     int nTables;
     int i;
@@ -379,7 +379,7 @@ static void UI_FindColorTable(FrontEnd* pFE) {
         pTable = pFE->pFile->pTables->apTables[i];
 
         // fake match: the original tests the count unsigned here (cmplwi), signed below
-        if ((u32)pTable->nCount != 0 && pTable->apEntries[0]->uFlags == 0x10) {
+        if ((u32)pTable->nCount != 0 && pTable->apEntries[0]->uFlags == UIFILEENTRY_COLOR) {
             pFE->pColorTable = pTable;
             bFound = 1;
         }
@@ -394,14 +394,14 @@ static void UI_FindColorTable(FrontEnd* pFE) {
     }
 }
 
-// Resolve the UI file's entries by name. Kind 1, outside the menus: the texture of that name
-// (pResource) in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. Kind 2,
+// Resolve the UI file's entries by name. A texture, outside the menus: the texture of that name
+// (pResource) in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. A picture,
 // while the picture list (pFE->pPictureList) is loaded: the picture record of the same name
 // (pResource), its decoded picture (pColorOrPict) cleared, and gUIState.nPictureTable notes that
 // table.
 static void UI_ResolveFileEntries(FrontEnd* pFE) {
     u32 k;
-    UIColorTable* pTable;
+    UIFileTable* pTable;
     UIFileEntry* pEntry;
     u64 uHash;
     char* szName;
@@ -414,7 +414,7 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
         for (j = 0; j < pTable->nCount; j++) {
             pEntry = pTable->apEntries[j];
             szName = pEntry->szName;
-            if (pEntry->uFlags == 1) {
+            if (pEntry->uFlags == UIFILEENTRY_TEXTURE) {
                 if (gSession.nGameType != GAMESTATE_FE_RUN) {
                     uHash = FEtm_PackName(szName);
                     nBank = UI_GetTextureBankIndex(szName);
@@ -423,7 +423,7 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
                                                            uHash);
                     }
                 }
-            } else if (pEntry->uFlags == 2 && pFE->pPictureList != NULL) {
+            } else if (pEntry->uFlags == UIFILEENTRY_PICTURE && pFE->pPictureList != NULL) {
                 gUIState.nPictureTable = i;
                 for (k = 0; k < pFE->pPictureList->nCount; k++) {
                     if (strcmp(pEntry->szName, pFE->pPictureList->apNames[k]) == 0) {
@@ -496,7 +496,7 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     UISRegisterPluginFnc(gpFrontEnd->pHandler, 7, (UISPluginFncT*)UIText_ProcessMessage);
     UISRegisterPluginFnc(gpFrontEnd->pHandler, 8, (UISPluginFncT*)UIArc_ProcessMessage);
     UISRegisterResourceFncs(gpFrontEnd->pHandler, UI_ResLoad, UI_ResUnload);
-    UISRegisterTransformFncs(gpFrontEnd->pHandler, (UISTransformFncT*)UITransform_HandleOp);
+    UISRegisterTransformFncs(gpFrontEnd->pHandler, UITransform_ProcessActionCallback);
     UISRegisterMessageFnc(gpFrontEnd->pHandler, UI_RunGameMessage);
     // fake match: the original compares the count signed here (cmpw), unsigned in UI_ResLoad
     for (i = 0; i < (s32)gpFrontEnd->pFile->pScreens->nCount; i++) {
@@ -521,8 +521,8 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     return gpFrontEnd;
 }
 
-// Shut the UI pFE down. First the movie entries' pictures are freed (UI_FreeAllEntryPictures); leaving
-// start-up with no nExitMode plays the start-up movies and legal screen (UI_PlayStartUpMovies);
+// Shut the UI pFE down. First the decoded pictures are freed (UI_FreeAllEntryPictures); leaving
+// start-up with EXITMODE_NORMAL plays the start-up movies and legal screen (UI_PlayStartUpMovies);
 // leaving the menus sets bUnreadMarkedOnExit and clears bUnread of every gUITxf2BankState entry whose
 // gUITxf2BankMarkOnExit word is set, clears gbUIFirstMenuDraw (set, then cleared by
 // UI_ClearFirstMenuDraw), and brings the picture list back from ARAM and frees it
@@ -533,7 +533,7 @@ static void UI_CloseInterface(FrontEnd* pFE) {
     int i;
 
     UI_FreeAllEntryPictures();
-    if (gSession.nGameType == GAMESTATE_STARTUP && gSession.nExitMode == 0) {
+    if (gSession.nGameType == GAMESTATE_STARTUP && gSession.nExitMode == EXITMODE_NORMAL) {
         UI_PlayStartUpMovies();
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
         for (i = 0; i < FETM_NUM_BANKS; i++) {

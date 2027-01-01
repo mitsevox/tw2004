@@ -33,7 +33,7 @@ void Session_Init(void) {
     pSession->uFlags      = 0;
     pSession->nGameType   = GAMESTATE_BOOT;
     pSession->bDemo     = 0;
-    pSession->nExitMode          = 0;
+    pSession->nExitMode          = EXITMODE_NORMAL;
     pSession->nSplitScreen = 0;
     pSession->bLowDetail         = 0;
     pSession->bEndLoop    = 0;
