@@ -1,5 +1,5 @@
-// morphanim.h: GoShaderObjectCommon_MorphAnimManager_Gc.c, the list of morph animations the shader
-// objects play.
+// morphanim.h: GoShaderObjectCommon_MorphAnimManager_Gc.c, the manager of the shader objects' morph
+// animations.
 
 #ifndef MORPHANIM_H
 #define MORPHANIM_H
@@ -25,13 +25,13 @@ typedef struct MorphAnim {
 #define MORPHANIM_MAX_ANIMS 600
 
 // The manager.
-typedef struct MorphAnimMgr {
-    s32  nCount;                // 0x000
-    s32  nVerts;                // 0x004  the animations' morphed vertices together
+typedef struct MorphAnimManager {
+    s32  nAnims;                // 0x000
+    s32  nUnreadVerts;          // 0x004  the animations' morphed vertices together
     u32  aLastUpdateFrames[MORPHANIM_MAX_ANIMS]; // 0x008  per animation: the frame (gSession.nFrameCount) it
                                 //        was last brought up to date in
-} MorphAnimMgr;
-LAYOUT_ASSERT(MorphAnimMgr, 0x968);
+} MorphAnimManager;
+LAYOUT_ASSERT(MorphAnimManager, 0x968);
 
 void MorphAnim_Init(void);
 void MorphAnim_Shutdown(void);
@@ -40,7 +40,7 @@ u32  MorphAnim_GetLastUpdateFrame(u8 nIndex);
 void MorphAnim_Free(MorphAnim* pAnim);
 // Around the building of an object's display list, which records each vertex's offset.
 void MorphAnim_StartRecording(MorphAnim* pAnim);
-void MorphAnim_RecordVertex(MorphAnim* pAnim, u16 nVert, s8* pDelta);
+void MorphAnim_RecordVertex(MorphAnim* pAnim, u16 nVert, s8* pOffset);
 void MorphAnim_StopRecording(MorphAnim* pAnim);
 void MorphAnim_Update(MorphAnim* pAnim, f32 fWeight);
 

@@ -9,7 +9,6 @@
 #include "character.h"
 #include "charstate.h"
 #include "golfer.h"
-#include "morphanim.h"
 
 static int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
 static int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
@@ -159,7 +158,7 @@ void SKABlendData_Shutdown(SKABlendNode** ppNode, u8 bFreeSources) {
     } else if ((*ppNode)->nType == 0) {
         if ((*ppNode)->nFormat == 0) {
             if (bFreeSources) {
-                SKA_FreeClip((*ppNode)->u.src.pSrc);
+                SKA_Free((*ppNode)->u.src.pSrc);
             }
         } else if ((*ppNode)->nFormat == 1) {
             if (bFreeSources) {

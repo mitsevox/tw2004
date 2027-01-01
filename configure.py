@@ -1018,6 +1018,7 @@ config.libs = [
             Object(Matching, "LLTime.c"),
             Object(Matching, "CharAnim.c"),
             Object(Matching, "GoShaderObjectCommon_MorphAnimManager_Gc.c"),
+            Object(Matching, "SKA.c"),
             Object(Matching, "GoCamTuningVars.c"),
             Object(Matching, "GoShaderObject_Glows_Gc.c"),
             Object(Matching, "UFstPart.c"),
