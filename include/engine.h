@@ -1143,9 +1143,9 @@ typedef struct SD_SContainerInterface {
 
 extern SD_SContainerInterface gSDContainerInterfaces[SD_NUM_CONTAINER_TYPES];
 
-// A dynamic rendering buffer (DynamicRenderingBuffer.c): vertices a shader object rewrites every
-// frame. The vertex arrays are double-buffered (nBuffer picks the pair being filled); indices and
-// the list of draws are single.
+// A dynamic rendering buffer (DynamicRenderingBuffer.c): the vertices a shader object is refilled
+// with. The vertex arrays are double-buffered (nBuffer picks the set being filled and drawn); the
+// indices and the list of draws are single.
 typedef struct DynRenderDraw {
     s32   nStart;               // 0x00  first index
     s32   nCount;               // 0x04  indices
@@ -1175,10 +1175,10 @@ typedef struct DynRenderBuffer {
     DynRenderDrawList* pDraws;      // 0x00
     u16*  pIndices;                 // 0x04
     f32*  apPos[2];                 // 0x08  3 floats per vertex
-    u32*  apColour[2];              // 0x10  one RGBA colour per vertex
+    u32*  apColors[2];              // 0x10  4 bytes per vertex: red, green, blue, alpha
     f32*  apTexCoord[2];            // 0x18  2 floats per vertex
-    s32   nMaxVerts;                // 0x20
-    s32   nMaxDraws;                // 0x24
+    s32   nUnreadMaxVerts;          // 0x20
+    s32   nUnreadMaxDraws;          // 0x24
     s32   nIndices;                 // 0x28  indices written so far
     s32   nVerts;                   // 0x2C  vertices written so far
     u8    nBuffer;                  // 0x30  0 or 1
@@ -1188,10 +1188,10 @@ LAYOUT_ASSERT(DynRenderBuffer, 0x34);
 extern u32 gDynRenderGXPrimitives[4]; // the GX primitive for each DynRenderDraw nPrim
 
 DynRenderBuffer* DynRenderBuffer_Create(int nMaxVerts, int nMaxDraws);
-void DynRenderBuffer_Free(DynRenderBuffer* pBuf);
+void DynRenderBuffer_Destroy(DynRenderBuffer* pBuf);
 void DynRenderBuffer_Draw(DynRenderBuffer* pBuf, u32 nStart, u16 nCount, int nPrim);
-void DynRenderBuffer_AddVertices(DynRenderBuffer* pBuf, const void* pPos, const void* pColour,
-                                 const void* pTexCoord, int nVerts, u8 bFlip);
+void DynRenderBuffer_AddVertices(DynRenderBuffer* pBuf, const void* pPos, const void* pColor,
+                                 const void* pTexCoord, int nVerts, u8 bRestart);
 void DynRenderBuffer_AddIndices(DynRenderBuffer* pBuf, u16* pIndices, u32 nCount, u8 bRestart);
 void DynRenderBuffer_AddDraws(DynRenderBuffer* pBuf, const DynRenderDrawIn* pDraws, u16 nCount, int nPrim,
                               u8 bRestart);

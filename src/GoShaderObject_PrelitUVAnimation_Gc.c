@@ -104,7 +104,7 @@ static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Init(PrelitUVObject* pObj
 // Free the object's texture matrix and buffer.
 static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Close(PrelitUVObject* pObj) {
     Circular_MemFreeFunc(pObj->pMtx);
-    DynRenderBuffer_Free(pObj->pBuf);
+    DynRenderBuffer_Destroy(pObj->pBuf);
 }
 
 // Draw every draw in the object's buffer, texture coordinates through its matrix.
