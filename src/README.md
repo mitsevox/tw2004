@@ -286,7 +286,7 @@ choice, and the golfer's streamed textures and clothes.
 | char_skin.c | T03 | in a single view, which golfer's body skin has its render data; six empty hooks *(where the file starts is unverified)* |
 | AnimStream.c | EA | clip streaming for groups 1 and 5 (turned off in every case); base-40 name codes |
 | SkinPart.c | EA | a skin's parts (e.g. the glove), variants, options and sets |
-| CharSliders.c | EA | body sliders: definitions, bone and morph-target blending |
+| CharSliders.c | EA | the created golfer's body and face sliders: definitions, bone scales and morph-target weights |
 | hwsBurn.c | EA | "burns" a skin description into one block |
 | hwsMaterial_Gc.c | EA | a skin's materials and their textures |
 | hwsOverride_Gc.c | EA | per-channel overrides of a skin's channels |

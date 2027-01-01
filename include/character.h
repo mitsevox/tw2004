@@ -900,10 +900,8 @@ typedef struct Character {
     f32   vAvgGroundNormal[4];  // 0x179C  the average ground normal under the four foot points
                                 //         (Character_PlaceFeetOnGround); Character_KeepClubOutOfGround
                                 //         acts only while its y is above 0.9
-    struct CharSliderDefs* pSliderDefs; // 0x17AC  its body sliders (CharSliders.c), made by
-                                //         CharSlider_CreateDefinitionsFromMem in
-                                //         Character_CreateFromMem; Character_ApplyCrAPSettings
-                                //         applies them
+    struct CharSlider_SliderDefinitions_t* pSliderDefs;    // 0x17AC  its body sliders
+                                //         (CharSliders.c), NULL when its file has none
     void (*pfnPreBones)(void);  // 0x17B0  called by Character_UpdateAnimation before the bones are
                                 //         transformed; cleared by Character_Create
     s8    nView;                // 0x17B4  the view Skin.c poses the skins for and picks their parts in
@@ -1060,7 +1058,10 @@ void  SKEL_SetExtraRightShoulderRotation(CharModel* pModel, f32* pRot);
 void  SKEL_RelaxIK(Skeleton* pSkel);
 void  SKEL_TransitionIK(Skeleton* pSkel, u8 b, f32 f);
 void  SKEL_ResetBoneScales(CharModel* pModel);
-void  SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 f);
+#define SKEL_SCALE_X  1     // SKEL_ScaleBone's uAxes
+#define SKEL_SCALE_Z  2
+#define SKEL_SCALE_Y  4
+void  SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale);
 void  SKEL_InitModule(void);
 void  SKEL_CloseModule(void);
 void  SKEL_Free(CharModel* pModel);

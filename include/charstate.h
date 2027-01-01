@@ -456,92 +456,100 @@ LAYOUT_ASSERT(HwsRenderState, 0x64);
 
 extern f32 gHwsTexMtx[3][4];        // the texture matrix HwsRender_DrawGeom loads for a textured pass
 
-// A character's body sliders (Character.pSliderDefs, made by CharSlider_CreateDefinitionsFromMem).
-// CharSlider_UpdateCharacterBasedOnSliderValues sets each slider's value, lets the sliders push on
-// each other, then moves the model's bones and the skin's morph targets by them.
+// The sliders of CharSliders.c. A slider's value runs 0..1. It scales bones and weights the skin's
+// morph targets, each over a range of the value.
 
-// A slider that moves another's range when this one is between fFrom and fTo (CharSlider_PropogateEffects).
-typedef struct CharSliderLink {
-    s32  nSlider;               // 0x00  the slider it moves
-    u32  uFlags;                // 0x04  1: moves the other's low end, 2: its high end
-    f32  fFrom;                 // 0x08
-    f32  fTo;                   // 0x0C
+#define CHARSLIDER_RANGEEFFECT_LOW   1      // raises the low end of the other slider's travel
+#define CHARSLIDER_RANGEEFFECT_HIGH  2      // raises the high end
+
+// A slider whose travel another one changes while that one is between fStart and fEnd (either can be
+// the greater).
+typedef struct CharSlider_RangeEffect_t {
+    s32  nSliderId;             // 0x00  the slider changed
+    u32  uFlags;                // 0x04  CHARSLIDER_RANGEEFFECT_*
+    f32  fStart;                // 0x08
+    f32  fEnd;                  // 0x0C
     u8   unk10[0x18 - 0x10];
-} CharSliderLink;
+} CharSlider_RangeEffect_t;
+LAYOUT_ASSERT(CharSlider_RangeEffect_t, 0x18);
 
-// A slider this one shares a length with: the two values, as a vector, are cut to fLength
-// (CharSlider_NormalizePairs).
-typedef struct CharSliderLimit {
-    s32  nSlider;               // 0x0
-    f32  fLength;               // 0x4
-} CharSliderLimit;
+// A slider's partner: the two values, as a 2-D vector, can't be longer than fMaxLength.
+typedef struct CharSlider_PairedTo_t {
+    s32  nSliderId;             // 0x0
+    f32  fMaxLength;            // 0x4
+} CharSlider_PairedTo_t;
+LAYOUT_ASSERT(CharSlider_PairedTo_t, 0x8);
 
-// A bone a slider scales (SKEL_GetBoneIDFromNameID finds it by uId; SKEL_ScaleBone scales it on uAxes).
-typedef struct CharSliderBone {
-    u64  uId;                   // 0x00
-    f32  fFrom;                 // 0x08  the scale at the range's start
-    f32  fTo;                   // 0x0C  and at its end
-    u32  uAxes;                 // 0x10
+// A bone a slider scales.
+typedef struct CharSlider_BoneDef_t {
+    u64  uId;                   // 0x00  Bone.uId
+    f32  fMinScale;             // 0x08  the scale at the range's start
+    f32  fMaxScale;             // 0x0C  and at its end
+    u32  uAxes;                 // 0x10  SKEL_SCALE_*
     u8   unk14[4];
-} CharSliderBone;
+} CharSlider_BoneDef_t;
+LAYOUT_ASSERT(CharSlider_BoneDef_t, 0x18);
 
-// A morph target a slider weights (matched against CharSliderDefs.aMorphIds).
-typedef struct CharSliderMorph {
-    u64  uId;                   // 0x00
-    f32  fFrom;                 // 0x08
-    f32  fTo;                   // 0x0C
-} CharSliderMorph;
-
-// A part of a slider's travel, fStart to fEnd, over which its bones (or morph targets) change.
-typedef struct CharSliderRange {
+// A part of a slider's travel, up to but not including fEnd, and the bones it scales there.
+typedef struct CharSlider_BoneRange_t {
     f32  fStart;                // 0x0
     f32  fEnd;                  // 0x4
-    s32  nItems;                // 0x8
-    union {
-        CharSliderBone* pBones;     // in CharSliderDef.pBoneRanges
-        CharSliderMorph* pMorphs;   // in CharSliderDef.pMorphRanges
-    } items;                    // 0xC
-} CharSliderRange;
+    s32  nBones;                // 0x8
+    CharSlider_BoneDef_t* pBones;   // 0xC
+} CharSlider_BoneRange_t;
+LAYOUT_ASSERT(CharSlider_BoneRange_t, 0x10);
 
-typedef struct CharSliderDef {
-    s32  nId;                   // 0x00
-    s32  nLinks;                // 0x04
-    CharSliderLink* pLinks;     // 0x08
-    s32  nLimits;               // 0x0C
-    CharSliderLimit* pLimits;   // 0x10
+// A morph target a slider weights.
+typedef struct CharSlider_MorphScaleDef_t {
+    u64  uId;                   // 0x00  one of CharSlider_SliderDefinitions_t.pMorphIds
+    f32  fMinWeight;            // 0x08  the weight at the range's start
+    f32  fMaxWeight;            // 0x0C  and at its end
+} CharSlider_MorphScaleDef_t;
+LAYOUT_ASSERT(CharSlider_MorphScaleDef_t, 0x10);
+
+// The same as CharSlider_BoneRange_t, for morph targets.
+typedef struct CharSlider_MorphScaleRange_t {
+    f32  fStart;                // 0x0
+    f32  fEnd;                  // 0x4
+    s32  nMorphs;               // 0x8
+    CharSlider_MorphScaleDef_t* pMorphs;    // 0xC
+} CharSlider_MorphScaleRange_t;
+LAYOUT_ASSERT(CharSlider_MorphScaleRange_t, 0x10);
+
+// What one slider does.
+typedef struct CharSlider_SliderGroup_t {
+    s32  nId;                   // 0x00  its entry in SkinChoices.aSliders
+    s32  nEffects;              // 0x04
+    CharSlider_RangeEffect_t* pEffects;         // 0x08
+    s32  nPairs;                // 0x0C
+    CharSlider_PairedTo_t* pPairs;              // 0x10
     s32  nBoneRanges;           // 0x14
-    CharSliderRange* pBoneRanges;   // 0x18
+    CharSlider_BoneRange_t* pBoneRanges;        // 0x18
     s32  nMorphRanges;          // 0x1C
-    CharSliderRange* pMorphRanges;  // 0x20
+    CharSlider_MorphScaleRange_t* pMorphRanges; // 0x20
     u8   unk24[4];
-} CharSliderDef;
+} CharSlider_SliderGroup_t;
+LAYOUT_ASSERT(CharSlider_SliderGroup_t, 0x28);
 
-// A slider's state: its range and its value in it.
-typedef struct CharSliderValue {
-    f32  fLow;                  // 0x0
-    f32  fHigh;                 // 0x4
+// Where one slider stands.
+typedef struct CharSlider_GameSettings_t {
+    f32  fLow;                  // 0x0  } its travel: 0..1, until other sliders raise fLow
+    f32  fHigh;                 // 0x4  }
     f32  fValue;                // 0x8
-    u8   bFixed;                // 0xC  not cut by a CharSliderLimit
+    u8   bFixed;                // 0xC  a partner can't scale it down; always 0
     u8   unkD[3];
-} CharSliderValue;
+} CharSlider_GameSettings_t;
+LAYOUT_ASSERT(CharSlider_GameSettings_t, 0x10);
 
-typedef struct CharSliderDefs {
+// A character's sliders (Character.pSliderDefs).
+typedef struct CharSlider_SliderDefinitions_t {
     s32  nSliders;              // 0x00
-    CharSliderDef* pDefs;       // 0x04
-    CharSliderValue* pValues;   // 0x08
+    CharSlider_SliderGroup_t* pGroups;          // 0x04  } one per slider
+    CharSlider_GameSettings_t* pSettings;       // 0x08  }
     s32  nMorphs;               // 0x0C
-    u64* aMorphIds;             // 0x10  the skin's morph targets, in SkinMorph_SetTargetWeight's order
-} CharSliderDefs;
-
-// The byte-swap layouts CharSlider_CreateDefinitionsFromMem reads the definitions with.
-extern SwapField gCharSliderDefSwap[10];      // CharSliderDef
-extern SwapField gCharSliderLinkSwap[6];       // CharSliderLink
-extern SwapField gCharSliderLimitSwap[2];       // CharSliderLimit
-extern SwapField gCharSliderBoneRangeSwap[4];       // CharSliderRange of bones
-extern SwapField gCharSliderBoneSwap[5];       // CharSliderBone
-extern SwapField gCharSliderMorphRangeSwap[4];       // CharSliderRange of morph targets
-extern SwapField gCharSliderMorphSwap[3];       // CharSliderMorph
-extern SwapField gCharSliderMorphIdSwap[1];       // a morph target id (u64)
+    u64* pMorphIds;             // 0x10  the ids of the skin's morph targets, in the skin's order
+} CharSlider_SliderDefinitions_t;
+LAYOUT_ASSERT(CharSlider_SliderDefinitions_t, 0x14);
 
 // What the iterators below start with: the function that steps them, and what they are at. An
 // iterator is built in a buffer of the caller's.
@@ -756,11 +764,11 @@ s32   SkinPart_FindSetByName(Skin* pSkin, const char* pName);
 s32   SkinPart_FindSetVariant(Skin* pSkin, int nSet, u64 uId);
 s32   SkinPart_FindSetVariantByName(Skin* pSkin, int nSet, const char* pName);
 s32   SkinPart_FindSetOption(Skin* pSkin, int nSet, int nVariant, u64 uId);
-void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSliderDefs* pDefs, CharModel* pModel, Skin* pSkin, int nSliders, u8* aValues,
-                  struct SKABlendNode* pNode);
-                                        // applies slider values (the definitions at Character.pSliderDefs)
-void  CharSlider_Free(CharSliderDefs* pDefs);   // CharSliders.c: frees slider definitions
-CharSliderDefs* CharSlider_CreateDefinitionsFromMem(u8** ppData);
+void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
+                                                    CharModel* pModel, Skin* pSkin, int numSliders,
+                                                    s8* sliderValues, struct SKABlendNode* pNode);
+void  CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs);
+CharSlider_SliderDefinitions_t* CharSlider_CreateDefinitionsFromMem(u8** pData);
 void  SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget);
 void  SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices);
 void  SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption);

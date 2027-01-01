@@ -844,18 +844,18 @@ void SKEL_ResetBoneScales(CharModel* pModel) {
     }
 }
 
-// Multiplies bone nBone's scale (aBoneScales) by fScale on the axes in uAxes: bit 1 x, bit 4 y, bit 2 z.
+// Multiplies bone nBone's scale (aBoneScales) by fScale on the axes in uAxes (SKEL_SCALE_*).
 // The character sliders shape the body with it; SKEL_TransformBones applies it. A bone out of
 // range: nothing.
 void SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale) {
     if (nBone < 0 || nBone >= pModel->nBones) return;
-    if (uAxes & 1) {
+    if (uAxes & SKEL_SCALE_X) {
         pModel->aBoneScales[nBone][0] *= fScale;
     }
-    if (uAxes & 4) {
+    if (uAxes & SKEL_SCALE_Y) {
         pModel->aBoneScales[nBone][1] *= fScale;
     }
-    if (uAxes & 2) {
+    if (uAxes & SKEL_SCALE_Z) {
         pModel->aBoneScales[nBone][2] *= fScale;
     }
 }

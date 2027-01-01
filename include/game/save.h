@@ -198,6 +198,8 @@ typedef struct SkinChoice {
 } SkinChoice;
 LAYOUT_ASSERT(SkinChoice, 8);
 
+#define CRAP_NUM_SLIDERS 26     // the created golfer's body and face sliders
+
 // A golfer's look as kept outside the skins: SaveProfile.choices from 0x5500 (the created golfer),
 // or what Character.pChoices points at. SkinPart_ApplyBodyChoices fills it from the body's skin
 // or the skin from it; SkinPart_ApplyClubChoices gives the other six skins theirs;
@@ -220,8 +222,7 @@ typedef struct SkinChoices {
     SkinChoice aSets[116];      // 0x254  the body's, per set
     SkinChoice aSkinParts[6][10];   // 0x5F4  the six skins' of CharSkinSet
     SkinChoice aSkinSets[6][10];    // 0x7D4
-    u8   aSliders[26];          // 0x9B4  the 26 sliders (CharSlider_UpdateCharacterBasedOnSliderValues; a
-                                //        menu message reads slider n signed); set to 50 each when
+    s8   aSliders[CRAP_NUM_SLIDERS];    // 0x9B4  the sliders, in percent (CharSliders.c); set to 50 each when
                                 //        FE_CrAP_InitCrAPInfo clears the profile's 0x5500..0xB634
                                 //        (FE_CrAP_ResetSliders)
     u8   unk9CE[2];
