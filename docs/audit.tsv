@@ -132,7 +132,7 @@ LLMath_Gc.c	done	626ba02e	claude-review
 LLMem_Gc.c	done	4e15bbc0	claude-review
 LLObj_Gc.c	open		
 LLPictInt.c	done	24e66173	claude-review
-LLPict_Gc.c	open		
+LLPict_Gc.c	done	1e1d52b4	claude-review
 LLPrims_Gc.c	open		
 LLRTClock.c	done	2ffe6987	claude-review
 LLRTClock_Gc.c	done	2ffe6987	claude-review
