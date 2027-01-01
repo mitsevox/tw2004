@@ -410,7 +410,7 @@ void  HoleContest_PayWinner(void);
 char* HoleContest_GetPlaceName(int nPlace);         // nPlace counts from 0
 s32   HoleContest_GetPlaceDistance(int nPlace);     // yards or feet, by the contest; -1: no result
 u8    HoleContest_IsWonThisRound(void);
-s32   HoleContest_WasEverWon(void);
+s32   HoleContest_HasBeenWon(void);
 s32   HoleContest_GetWinnerShotKind(void);          // HOLECONTEST_SHOT_*
 
 // GameEffects.c: slow motion, the GameBreaker (letterbox), the heartbeat rumble.
