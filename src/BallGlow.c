@@ -73,7 +73,7 @@ void BallGlow_Draw(int nPlayer) {
 // Moves the glows of the player's view to the ball, sets their scale, color and alpha, and grows them;
 // one past the largest size starts again.
 void BallGlow_Update(int nPlayer) {
-    CamLens* pLens;
+    CA_SCamera* pLens;
     Ball* pBall;
     f32 fScale;
     f32 fAlpha;

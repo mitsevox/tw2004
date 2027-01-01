@@ -511,7 +511,7 @@ void FE_StreamUpdateState(void) {
     }
 }
 
-// Pause the golfer loader (or let it run on); returns the old setting. DiscCheck.c pauses it.
+// Pause the golfer loader (or let it run on); returns the old setting. SwapDisc.c pauses it.
 u8 FE_PauseFECharStreaming(u8 bPaused) {
     u8 bOld = gFEStreamStateMgr.bPaused;
 
@@ -937,7 +937,7 @@ static void FE_ClearGolferFrame(void) {
     RenderView_SetColor(colour);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
@@ -956,7 +956,7 @@ static void FE_DrawGolferTexture(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetConstantAlphaOn(0);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -967,7 +967,7 @@ static void FE_DrawGolferTexture(void) {
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderState_SetTexture(&gFEScreenCopyTex);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
     RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderState_Flush();
 }
@@ -985,7 +985,7 @@ static void FE_DrawGolferAlphaMask(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vEnableZBufferUpdate(0);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetConstantAlphaOn(0);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_ALPHA, RENDERSURFACE_FORMAT_32BIT);
@@ -994,11 +994,11 @@ static void FE_DrawGolferAlphaMask(void) {
     RenderView_SetColor(colour1);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, NULL, NULL, 2);
     RenderView_SetColor(colour2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, NULL, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,

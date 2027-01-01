@@ -1,5 +1,5 @@
 // GameMode_SkillZoneTargetToTarget.c: game mode 17, target to target, one hole. Each player starts
-// with 5 balls (nBalls) and must hit the targets in order, nearest the tee first (nNextTarget; the
+// with 5 balls (ballsHit) and must hit the targets in order, nearest the tee first (currentGreenIndex; the
 // target buttons keep the aim on it); a hit on any other target pays nothing. The surface a ball
 // lands on can pay points and extra balls. Hitting every target wins the all-targets prize (the id
 // 999 row) plus 100 points per ball left. There are no shot multipliers. The hole ends when player
@@ -113,7 +113,7 @@ static u8 GameModeSkillZoneTargetToTarget_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has
-// balls (nBalls); PLAYER_NONE when there is none.
+// balls (ballsHit); PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
     int i;
     int nNext;
@@ -132,7 +132,7 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
         if (nNext >= gNumPlayersSetUp) {
             nNext = 0;
         }
-        if (nNext != nPlayer && gPlayers[nNext].nBalls != 0) {
+        if (nNext != nPlayer && gPlayers[nNext].ballsHit != 0) {
             return nNext;
         }
     }
@@ -141,7 +141,7 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
 // shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and one ball fewer is left
-// (nBalls).
+// (ballsHit).
 static void GameModeSkillZoneTargetToTarget_EndGolferTurn(int nPlayer) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
@@ -149,23 +149,23 @@ static void GameModeSkillZoneTargetToTarget_EndGolferTurn(int nPlayer) {
         Physics_InitBall(&gPlayers[nPlayer].ball,
                     &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
     }
-    gPlayers[nPlayer].nBalls--;
+    gPlayers[nPlayer].ballsHit--;
 }
 
 // Scores a shot once the ball stops (pfnCheckShotAwards; BallOOB too). The landing surface's
 // gEarningsTable.aMini row gives points and extra balls (GetIDScore). A target hit short of the
 // drive line (GameModeSkillZoneBase_IsLongDrive) counts only when it is the player's next target
-// (nNextTarget): the next target moves on (back to 0 after the last), the streak (nHitStreak, best
-// nBestHitStreak), its hit count (nTargetHits) and aSkillZoneStats[3] go up; while every target has
+// (currentGreenIndex): the next target moves on (back to 0 after the last), the streak (currentStreak, best
+// bestStreak), its hit count (greensHit) and totalTargetsHit go up; while every target has
 // been hit, the all-targets prize plus 100 per ball left is paid instead of the points, with
-// comment 0x2B or 0x2C the first time (bAllTargetsHit). The comment says how many targets are left
-// (1 to 5), else how far along the player is; a bullseye is counted (nBullseyes), plays the
+// comment 0x2B or 0x2C the first time (allTargetsHit). The comment says how many targets are left
+// (1 to 5), else how far along the player is; a bullseye is counted (bullsEyes), plays the
 // bullseye sound and ball effect and gets comment 0x1D. Any other target pays nothing, no balls,
 // ends the streak (message 0xD0, comment 0xB or 0xD). A target surface past the drive line pays
 // nothing. Points get the earnings modifiers (no multipliers in this mode); a loss (comment 0 or
-// 0x4E) never takes the winnings (nSkillZonePoints) below 0, and the result goes to the HUD
-// (message 0x33) unless in a replay. Extra balls are added to nBalls and counted in
-// aSkillZoneStats[1].
+// 0x4E) never takes the winnings (totalMoney) below 0, and the result goes to the HUD
+// (message 0x33) unless in a replay. Extra balls are added to ballsHit and counted in
+// ballsEarned.
 static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
     s32 nSurface;
     s8 nTarget;
@@ -184,32 +184,32 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
         && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
         nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
         GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
-        if (nTarget == gPlayers[nPlayer].nNextTarget) {
-            gPlayers[nPlayer].nNextTarget++;
-            if (gPlayers[nPlayer].nNextTarget >= gSkillZoneNumCups) {
-                gPlayers[nPlayer].nNextTarget = 0;
+        if (nTarget == gPlayers[nPlayer].currentGreenIndex) {
+            gPlayers[nPlayer].currentGreenIndex++;
+            if (gPlayers[nPlayer].currentGreenIndex >= gSkillZoneNumCups) {
+                gPlayers[nPlayer].currentGreenIndex = 0;
             }
-            gPlayers[nPlayer].nHitStreak++;
-            if (gPlayers[nPlayer].nHitStreak > gPlayers[nPlayer].nBestHitStreak) {
-                gPlayers[nPlayer].nBestHitStreak = gPlayers[nPlayer].nHitStreak;
+            gPlayers[nPlayer].currentStreak++;
+            if (gPlayers[nPlayer].currentStreak > gPlayers[nPlayer].bestStreak) {
+                gPlayers[nPlayer].bestStreak = gPlayers[nPlayer].currentStreak;
             }
-            gPlayers[nPlayer].nTargetHits[nTarget]++;
-            gPlayers[nPlayer].aSkillZoneStats[3]++;
+            gPlayers[nPlayer].greensHit[nTarget]++;
+            gPlayers[nPlayer].totalTargetsHit++;
             if (gSkillZoneNumCups == GameModeSkillZoneBase_CountGreensHit(nPlayer)) {
                 gTargetToTargetShotPoints = GameModeSkillZoneBase_GetHitAllTargetsBonus();
-                gTargetToTargetShotPoints += gPlayers[nPlayer].nBalls * 100;
+                gTargetToTargetShotPoints += gPlayers[nPlayer].ballsHit * 100;
                 gTargetToTargetShotPoints = GM_Earnings_ComputeBonusModifiers(gTargetToTargetShotPoints,
                         nPlayer, 1, 1, 1, 0);
                 gTargetToTargetShotPoints = GM_Earnings_ComputeTOURCardModifiers(gTargetToTargetShotPoints,
                         nPlayer, 0);
                 GM_Earnings_AwardMoney(nPlayer, gTargetToTargetShotPoints, 0);
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
                 bDone = 1;
-                gPlayers[nPlayer].nSkillZonePoints += gTargetToTargetShotPoints;
-                GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, 0xCA, 1);
+                gPlayers[nPlayer].totalMoney += gTargetToTargetShotPoints;
+                GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTargetToTargetShotPoints = 0;
-                if ((s8)gPlayers[nPlayer].bAllTargetsHit == 0) {
-                    gPlayers[nPlayer].bAllTargetsHit = 1;
+                if (gPlayers[nPlayer].allTargetsHit == 0) {
+                    gPlayers[nPlayer].allTargetsHit = 1;
                     if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                         nMsg = 0x2B;
                     } else {
@@ -299,20 +299,21 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
             }
             if (nSurface == SURFACE_TARGET3_BULLSEYE || nSurface == SURFACE_TARGET4_BULLSEYE
                 || nSurface == SURFACE_TARGET5_BULLSEYE) {
-                gPlayers[nPlayer].nBullseyes++;
+                gPlayers[nPlayer].bullsEyes++;
                 Gaud_BullsEye();
                 pBall = &gPlayers[nPlayer].ball;
-                fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
+                PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, pBall, nPlayer, 0, 0.0f);
                 nMsg = 0x1D;
                 nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
-                    fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
+                    PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), pBall, nPlayer, 0, 0.0f);
                 }
             } else {
                 Gaud_ScoreInRing();
                 nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
-                    fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
+                    PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), &gPlayers[nPlayer].ball, nPlayer, 0,
+                                        0.0f);
                 }
             }
             if (bDone == 0) {
@@ -321,7 +322,7 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
         } else {
             GameMsg_Send5Ints(0x33, 0, 0, 0, 0xD0, 1);
             gTargetToTargetShotPoints = 0;
-            gPlayers[nPlayer].nHitStreak = 0;
+            gPlayers[nPlayer].currentStreak = 0;
             gTargetToTargetShotBalls = 0;
             if (Misc_RandFunc(RANDOM_GAME) & 1) {
                 nMsg = 0xB;
@@ -330,7 +331,7 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
             }
         }
     } else {
-        gPlayers[nPlayer].nHitStreak = 0;
+        gPlayers[nPlayer].currentStreak = 0;
     }
     if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
         && GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
@@ -350,17 +351,17 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
                 nMsg = 0x4E;
             }
         }
-        if (gTargetToTargetShotPoints + gPlayers[nPlayer].nSkillZonePoints < 0) {
-            GM_Earnings_AwardMoney(nPlayer, -gPlayers[nPlayer].nSkillZonePoints, 0);
+        if (gTargetToTargetShotPoints + gPlayers[nPlayer].totalMoney < 0) {
+            GM_Earnings_AwardMoney(nPlayer, -gPlayers[nPlayer].totalMoney, 0);
         } else {
             GM_Earnings_AwardMoney(nPlayer, gTargetToTargetShotPoints, 0);
         }
-        gPlayers[nPlayer].nSkillZonePoints += gTargetToTargetShotPoints;
-        if (gPlayers[nPlayer].nSkillZonePoints < 0) {
-            gPlayers[nPlayer].nSkillZonePoints = 0;
+        gPlayers[nPlayer].totalMoney += gTargetToTargetShotPoints;
+        if (gPlayers[nPlayer].totalMoney < 0) {
+            gPlayers[nPlayer].totalMoney = 0;
         } else if (!gSession.bReplay) {
             if (GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
-                GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, 0xD6, 1);
+                GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, SKILLZONE_TEXT_LONG_DRIVE, 1);
             } else {
                 GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, nSurface, 1);
             }
@@ -370,27 +371,27 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
         }
     }
     if (gTargetToTargetShotBalls != 0) {
-        gPlayers[nPlayer].nBalls += gTargetToTargetShotBalls;
-        gPlayers[nPlayer].aSkillZoneStats[1] += gTargetToTargetShotBalls;
+        gPlayers[nPlayer].ballsHit += gTargetToTargetShotBalls;
+        gPlayers[nPlayer].ballsEarned += gTargetToTargetShotBalls;
     }
     if (nMsg != -1) {
         GameModeSkillZoneBase_StartComment(nMsg);
     }
-    GameModeSkillZoneBase_PostShotAwards1(nPlayer);
-    GameModeSkillZoneBase_PostShotAwards2(nPlayer);
+    GameModeSkillZoneBase_PostShotAwards1_Empty(nPlayer);
+    GameModeSkillZoneBase_PostShotAwards2_Empty(nPlayer);
 }
 
 // Before each shot (pfnSetupNextGolfer): per-shot data cleared (ClearPerShotData) and stroke play's
 // golfer order (GameModeStroke_SetupNextGolfer); then the golfer about to play (GS_PRE_SHOT), when
-// not aimed at their next target (nNextTarget), is set up for it (SetCup_AlignGolfer).
+// not aimed at their next target (currentGreenIndex), is set up for it (SetCup_AlignGolfer).
 static void GameModeSkillZoneTargetToTarget_SetupNextGolfer(void) {
     int i;
     GameModeSkillZoneBase_ClearPerShotData();
     GameModeStroke_SetupNextGolfer();
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) == GS_PRE_SHOT) {
-            if (PLAYER(i)->nTarget != PLAYER(i)->nNextTarget) {
-                GameModeSkillZoneBase_SetCup_AlignGolfer(i, PLAYER(i)->nNextTarget);
+            if (PLAYER(i)->currentCup != PLAYER(i)->currentGreenIndex) {
+                GameModeSkillZoneBase_SetCup_AlignGolfer(i, PLAYER(i)->currentGreenIndex);
             }
         }
     }
@@ -411,13 +412,13 @@ static void GameModeSkillZoneTargetToTarget_RestartHole(void) {
 }
 
 // The shared per-hole clear (GameModeSkillZoneBase_ClearPerHoleData), then all five players get 5
-// balls (nBalls) and target 0 as their next (nNextTarget).
+// balls (ballsHit) and target 0 as their next (currentGreenIndex).
 static void GameModeSkillZoneTargetToTarget_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        gPlayers[i].nNextTarget = 0;
-        gPlayers[i].nBalls = 5;
+        gPlayers[i].currentGreenIndex = 0;
+        gPlayers[i].ballsHit = SKILLZONETARGETTOTARGET_NUM_BALLS;
     }
 }
 
@@ -440,14 +441,14 @@ static void GameModeSkillZoneTargetToTarget_BallOOB(int nPlayer) {
 }
 
 // The hole (and so the game) is over once player 0 has hit every target, or once no player has a
-// ball left (nBalls); nPlayer and bCheck are not used.
+// ball left (ballsHit); nPlayer and bCheck are not used.
 static u8 GameModeSkillZoneTargetToTarget_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     if (gSkillZoneNumCups == GameModeSkillZoneBase_CountGreensHit(0)) {
         return 1;
     }
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nBalls != 0) {
+        if (PLAYER(i)->ballsHit != 0) {
             return 0;
         }
     }
@@ -470,16 +471,16 @@ static void GameModeSkillZoneTargetToTarget_GetIDScore(s32 nSurface, s32* pPoint
 }
 
 // The previous-target button (pfnPickPrevTarget): the player stays aimed at their next target in
-// order (nNextTarget, SetCup); always returns 1.
+// order (currentGreenIndex, SetCup); always returns 1.
 static u8 GameModeSkillZoneTargetToTarget_PickPrevTarget(int nPlayer) {
-    GameModeSkillZoneBase_SetCup(nPlayer, gPlayers[nPlayer].nNextTarget);
+    GameModeSkillZoneBase_SetCup(nPlayer, gPlayers[nPlayer].currentGreenIndex);
     return 1;
 }
 
 // The next-target (re-plan) button (pfnPickTarget): the player stays aimed at their next target in
-// order (nNextTarget, SetCup); always returns 1.
+// order (currentGreenIndex, SetCup); always returns 1.
 static u8 GameModeSkillZoneTargetToTarget_PickTarget(int nPlayer) {
-    GameModeSkillZoneBase_SetCup(nPlayer, gPlayers[nPlayer].nNextTarget);
+    GameModeSkillZoneBase_SetCup(nPlayer, gPlayers[nPlayer].currentGreenIndex);
     return 1;
 }
 
@@ -489,9 +490,9 @@ s32 GameModeSkillZoneTargetToTarget_GetShotEarned(s32 nPlayer) {
 }
 
 // Which marker model target nTarget shows for the player (pfnGreenType, GoDynObj.c): 0 for their
-// next target in order (nNextTarget), 1 for every other.
+// next target in order (currentGreenIndex), 1 for every other.
 static s32 GameModeSkillZoneTargetToTarget_GreenType(int nPlayer, int nTarget) {
-    return nTarget != gPlayers[nPlayer].nNextTarget;
+    return nTarget != gPlayers[nPlayer].currentGreenIndex;
 }
 
 // The extra balls the last shot earned (gTargetToTargetShotBalls), whoever nPlayer is.

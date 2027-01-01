@@ -189,8 +189,8 @@ void LLMath_Transpose44(f32 (*src)[4], f32 (*dst)[4]);  // dst may be src
 // The inverse of a rotation-plus-translation matrix (no scale) into invA, which may be A.
 void LLMath_InvertNormalized(f32 (*A)[4], f32 (*invA)[4]);
 void mat44flt_Invert(f32 (*A)[4], f32 (*invA)[4]);     // any 4x4 inverse (Gauss-Jordan)
-// The render context's projections (row vectors, w = -z): Mtx_Perspective for a lens whose nType is
-// 0, else Mtx_OrthoScale's flat view times Mtx_PerspectiveDepthOverNear.
+// The render context's projections (row vectors, w = -z): Mtx_Perspective for a perspective
+// lens, else Mtx_OrthoScale's flat view times Mtx_PerspectiveDepthOverNear.
 void Mtx_OrthoScale(f32 (*pDst)[4], f32 fWidth, f32 fHeight);
 void Mtx_Perspective(f32 (*pDst)[4], f32 fScale, f32 fScaleX, f32 fScaleY, f32 fNear, f32 fFar);
 void Mtx_PerspectiveDepthOverNear(f32 (*pDst)[4], f32 fScaleX, f32 fScaleY, f32 fNear, f32 fFar);
@@ -442,9 +442,11 @@ struct DynObj;
 // script asks for values or sends messages (NULL for a stream object's scripts).
 int  RPN_RunScript(u8* pCode, int nArg, int nPush, struct DynObj* pObj);
 
-// Find a loaded texture by its packed name: its bank and entry (both NULL if none).
-int  TG_iFindTextureGroupAndTexture(u64 uHash, TexBank** ppBank, TexEntry** ppTex);
-TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* pBank, int nTex);   // the bank's texture nTex
+// LLTexGrp.c: find a loaded texture by its packed name: its bank and entry (both NULL if none).
+int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TexBank** sppTextureGroup_p,
+                                    TexEntry** sppTextureGroupTexture_p);
+// LLTexGrp.c: a bank's texture by its index.
+TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* spTextureGroup_p, int uiTextureIndex_p);
 // Makes a texture bank from a 'txf ' stream object's data (LLTex.c), in pBank or, when it is NULL,
 // a new allocation.
 TexBank* TX_spDownloadData(struct TStreamData* pObject, TexBank* pBank, int n);
@@ -490,63 +492,65 @@ extern LoadObjInfo gFEtmLoadScreenInfo;
 extern u8* gpFEtmLoadScreenData;
 extern struct TStreamData* gpFEtmLoadingBarObject;
 
-// LLTex.c: points at a flag byte RenderState_SetConstantAlphaActive (LLDisSt_Gc.c) sets; while
-// it is set, the shader objects' untextured stage takes its alpha from the constant colour, not
-// the vertex colour (GoShaderObjectCommon_ShaderObjectsData_Gc.c fn_800740F4).
+// LLTex.c: points at the flag RenderState_SetConstantAlphaActive sets. Stages set up while it is set
+// take a draw's alpha from the constant color, not from its vertices.
 extern u8* gpConstantAlphaActive;
-void RenderState_SetConstantAlphaActive(u8 bActive);
+void RenderState_SetConstantAlphaActive(u8 bActive);    // LLDisSt_Gc.c
 
-// The texture bank list (LLTexGrp.c): the banks loaded from 'txf ' stream objects, searched by
-// TG_iFindTextureGroupAndTexture. A bank's class says what it is freed with.
+// The texture group manager (LLTexGrp.c): a list of the loaded texture banks, those of 'txf ' stream
+// objects and those other files add. A bank's class says what it is freed with.
 typedef enum TG_ETextureGroupClass {
     TG_CLASS_DEFAULT,           // everything outside a hole's streaming
     TG_CLASS_HOLE               // what streams in for a hole (HoleLoader_vLoadQueuedHole)
 } TG_ETextureGroupClass;
 
-typedef struct TexGrpSlot {
+typedef struct TG_STextureGroupDesc {
     TexBank* pBank;             // 0x0  NULL: a free slot
-    TG_ETextureGroupClass nClass;   // 0x4  the list's nCurrentClass when the bank came in
+    TG_ETextureGroupClass nClass;   // 0x4  the manager's nCurrentClass when the bank came in
                                 //      (TG_vFreeClassTextureGroups frees by it)
-    int  nReferenceID;          // 0x8  -1, or the list's nCurrentReferenceID when the bank came in
-} TexGrpSlot;
-LAYOUT_ASSERT(TexGrpSlot, 0xC);
+    int  nReferenceID;          // 0x8  the manager's nCurrentReferenceID when the bank came in
+} TG_STextureGroupDesc;
+LAYOUT_ASSERT(TG_STextureGroupDesc, 0xC);
 
-// How to load a 'txf ' object whose id (modulo 100000) is 20000 or more (0x18 bytes).
-typedef struct TexGrpRec {
+// How to load a 'txf ' object by its associated check ref (its id modulo 100000), for check refs from
+// TG_FIRST_ASSOC_CHK_REF up. Nothing makes a table of these.
+#define TG_FIRST_ASSOC_CHK_REF 20000
+typedef struct TG_SAssocChkRefTableEntry {
     u8   bSkip;                 // 0x00  set: the object's bank is not loaded
     u8   unk1[3];
-    u32  uId;                   // 0x04  the object id (modulo 100000) it is for
+    u32  uAssocChkRef;          // 0x04  the check ref it is for
     int  nReferenceID;          // 0x08  goes to the slot's nReferenceID
     int  nVRAMOffset;           // 0x0C  passed on to TX_spDownloadData
-    int  nSlot;                 // 0x10  the slot the bank went into
+    int  nUnreadSlot;           // 0x10  the slot the bank went into
     u8   bUsed;                 // 0x14  set once an object took it
     u8   unk15[3];
-} TexGrpRec;
-LAYOUT_ASSERT(TexGrpRec, 0x18);
+} TG_SAssocChkRefTableEntry;
+LAYOUT_ASSERT(TG_SAssocChkRefTableEntry, 0x18);
 
-typedef struct TexGrpList {
-    TexGrpSlot* pSlots;         // 0x00
-    int  nNumSlots;             // 0x04  100
+typedef struct TG_STextureGroupManager {
+    TG_STextureGroupDesc* pSlots;           // 0x00
+    int  nNumSlots;             // 0x04
     TG_ETextureGroupClass nCurrentClass;    // 0x08  given to each new slot
-    u8   bUseRecs;              // 0x0C  set: objects are loaded as pRecs says
+    u8   bUseAssocChkRefTable;  // 0x0C  set: objects are loaded as pAssocChkRefTable says; only ever 0
     u8   unkD[3];
     int  nCurrentReferenceID;   // 0x10  given to each new slot
     u8   bUseReferenceIDs;      // 0x14  set: TG_iFindTextureGroupAndTexture only looks in slots whose
                                 //       nReferenceID is nCurrentReferenceID
     u8   unk15[3];
-    int  nNumRecs;              // 0x18
-    TexGrpRec* pRecs;           // 0x1C
-} TexGrpList;
-LAYOUT_ASSERT(TexGrpList, 0x20);
+    int  nNumAssocChkRefTableEntries;               // 0x18
+    TG_SAssocChkRefTableEntry* pAssocChkRefTable;   // 0x1C
+} TG_STextureGroupManager;
+LAYOUT_ASSERT(TG_STextureGroupManager, 0x20);
 
-int  TG_iAddTextureGroup(TexBank* pBank); // puts a bank made elsewhere in a free slot; gives the slot
-void TG_vRemoveTextureGroupID(int nSlot); // empties slot nSlot, the bank not freed
-void TG_vFreeTextureGroupID(int nSlot); // frees the bank in slot nSlot and empties the slot
-void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup); // LLTex.c: empty
-TexBank* TG_spGetTextureGroup(int nSlot); // the bank in slot nSlot
-// loads a stream object's bank into a slot; gives the slot
+// Puts a bank made elsewhere in a free slot; returns the slot.
+int  TG_iAddTextureGroup(TexBank* spTextureGroup_p);
+// Makes a stream object's data into a bank in a slot; returns the slot.
 int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
                                        int iVRAMOffset_p);
+TexBank* TG_spGetTextureGroup(int iTextureGroupDesc_p);     // the bank in a slot
+void TG_vRemoveTextureGroupID(int iTextureGroupDesc_p);     // empties a slot, the bank not freed
+void TG_vFreeTextureGroupID(int iTextureGroupDesc_p);       // frees a slot's bank and empties the slot
+void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup); // LLTex.c: empty
 
 // ---- disc reads (LLFileIO_Gc.c) ------------------------------------------------------------------
 
@@ -653,8 +657,8 @@ void* File_ReadFileToHeap(const char* filename, u32* fileLength, int align);
 #define SCREEN_WIDTH  512
 #define SCREEN_HEIGHT 448
 
-void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu); // LLDisp_Gc.c: reset the console
-                                        //       (OSResetSystem's arguments) unless a memory card is busy
+// LLDisp_Gc.c: reset the console (OSResetSystem's arguments) unless a memory card is busy.
+void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nResetCode, u8 bForceMenu);
 void Displ_FrameStart(void);            // LLDisp_Gc.c: start a frame, viewport on the whole frame
 void Displ_FrameEnd(void);              // LLDisp_Gc.c: end the frame, copy it to the image buffer
 void Displ_WaitFrameEmpty(void);        // LLDisp_Gc.c: empty; wait loops and frames outside the main
@@ -667,8 +671,8 @@ void LLObj_StartFrame_Empty(void);      // LLObj_Gc.c
 void LLObj_EndFrame_Empty(void);        // LLObj_Gc.c
 extern struct GXFifoObj* gpGXFifo; // LLDisp_Gc.c: the command FIFO (GXInit's)
 extern u32 gGXFifoPeak;                 // LLDisp_Gc.c: the most the FIFO has held (GxUtil_UpdateFifoPeak)
-extern void* gDispImageBuffers[2];           // LLDisp_Gc.c: two image buffers (DepthField.c and
-                                        //       FEgolferanim.c make textures of them)
+extern void* gDispImageBuffers[2];      // LLDisp_Gc.c: the image buffer, in both slots (DepthField.c
+                                        //       and FEgolferanim.c make textures of it)
 extern s32* gpInterruptsOffDepth;      // the interrupts-off depth that LLDisp_Gc.c's
                                         //       Displ_DisableInterrupts and Displ_RestoreInterrupts
                                         //       count (Main.c's start-up clears it)
@@ -676,26 +680,30 @@ void Displ_RestoreInterrupts(void);     // LLDisp_Gc.c: leave one level; interru
 void Displ_DisableInterrupts(void);     // LLDisp_Gc.c: interrupts off, counting the levels
 s32  Displ_OpenOnce(void);              // LLDisp_Gc.c: start the display; returns 0
 s32  Displ_CloseOnce(void);             // LLDisp_Gc.c: does nothing; returns 0
-void Displ_WaitForBreakPoint(void);     // wait until the GPU has drawn up to the last break point
-u8   fn_80007258(void);
-s32  Displ_GetDepthBits(void);
-void fn_800072E8(void);
-u8   fn_80007320(void);
+void Displ_WaitForBreakPoint(void);     // LLDisp_Gc.c: wait until the GPU has drawn the last frame ended
+u8   Displ_IsBetweenFrameStartAndEnd(void);     // LLDisp_Gc.c: a frame is started and not yet ended
+s32  Displ_GetDepthBits(void);          // LLDisp_Gc.c: the depth buffer's bits per pixel
+void Displ_StopDiscAndAudio(void);      // LLDisp_Gc.c: for a reset
+u8   Displ_IsDiscAndAudioStopped(void); // LLDisp_Gc.c
 
-// LLDisp_Gc.c's frame sync (gDispSync): the FIFO break points the GPU is stopped at, so the CPU
-// knows when a frame's commands have been drawn.
+// LLDisp_Gc.c's frame sync (gDispSync): the FIFO break point the GPU is stopped at, so the CPU knows
+// when a frame's commands have been drawn.
+#define DISPSYNC_NUM_BREAK_POINTS 3
 typedef struct DispSync {
-    void* aBreakPt[3];          // 0x00  a ring of FIFO write pointers
-    s8   nNext;                 // 0x0C  the next one to enable (0..2)
+    void* apBreakPoints[DISPSYNC_NUM_BREAK_POINTS];     // 0x00  a ring of FIFO write pointers, for
+                                //       break points to come; nothing adds to it
+    s8   nNextBreakPoint;       // 0x0C  the next one to enable (0..2)
     s8   nUnread;               // 0x0D  set to 0 with the ring; not read
-    s8   nPending;              // 0x0E  how many are queued
+    s8   nPendingBreakPoints;   // 0x0E  how many are queued; only ever 0
     s8   bBusy;                 // 0x0F  set while the GPU runs to a break point (Displ_WaitForBreakPoint
                                 //       waits on it)
-    u8   nBuf;                  // 0x10  the gDispImageBuffers buffer the frame is copied to
-    s8   nFramesDrawn;          // 0x11  counted up at each retrace with a break point hit
-    s8   nFramesStarted;        // 0x12  counted up at each jittered viewport
-    s8   bBreak;                // 0x13  the GPU reached a break point (fn_80006EC8, GX's callback)
+    u8   nImageBuffer;          // 0x10  the gDispImageBuffers buffer the frame is copied to; only ever 0
+    s8   nFramesDrawn;          // 0x11  counted up at each retrace with a break point hit; only
+                                //       the unused jittered viewport reads it
+    s8   nFramesStarted;        // 0x12  jittered viewports set; stays 0, as no mode uses them
+    s8   bBreakPointHit;        // 0x13  the GPU reached the break point; cleared at the next retrace
 } DispSync;
+LAYOUT_ASSERT(DispSync, 0x14);
 
 // The compare functions of the depth and alpha tests: GX's own values, handed to it unchanged.
 typedef enum DS_ECompareFunctions {
@@ -741,9 +749,10 @@ typedef enum DS_FChangeFlag {
 #define DS_WRITE_ALPHA   0x4            // alpha only
 #define DS_WRITE_COLOR   0x8            // color only
 
-// The renderer's state (gRenderState, 0x118 bytes): only what the game code writes. Each setter
-// (the DS_v... and RenderState_Set... functions) writes one group of fields and sets that group's
-// bit in uChanged; RenderState_Apply hands the changed groups to GX. The starting values are
+// The renderer's state (gRenderState, 0x118 bytes): only what the game code writes. Most
+// setters (the DS_v... and RenderState_Set... functions) write one group of fields and set that
+// group's bit in uChanged, and the texture setters set a DS_TEXTURE_* bit in uFlags instead;
+// RenderState_Apply hands the changed groups and the texture to GX. The starting values are
 // DS_vInitModule's. Enumerated values are GX's (gx.h).
 typedef struct RenderState {
     DS_ECompareFunctions eDepthCompare;   // 0x000  the depth test; DS_COMPARE_LEQUAL at reset
@@ -789,25 +798,27 @@ typedef struct RenderState {
     s32  uSurfaceWrites;        // 0x0F4  }
     s32  nSurfacePixelFormat;   // 0x0F8  }
     s32  nClipMode;             // 0x0FC  GX_CLIP_*; GX_CLIP_ENABLE at reset
-    TexBank*  pTexBank;         // 0x100  } the texture of the next draw (RenderState_SetBankTexture:
-    TexEntry* pTexEntry;        // 0x104  } the swing trail's, the logo editor's)
+    TexBank*  pTexBank;         // 0x100  } the texture of the next draw
+    TexEntry* pTexEntry;        // 0x104  } (RenderState_SetBankTexture)
     struct GxTexture* pTexture; // 0x108  or this texture (RenderState_SetTexture)
-    struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture: a movie's)
+    struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture): a
+                                //        movie's frame or a menu picture
     u32  uChanged;              // 0x110  which groups changed (DS_CHANGED_*)
     u32  uFlags;                // 0x114  DS_TEXTURE_*: which of the textures above is set
 } RenderState;
 LAYOUT_ASSERT(RenderState, 0x118);
 
+// LLDisSt_Gc.c
 extern RenderState gRenderState;
 void DS_vInitModule(void);
 void DS_vCloseModule(void);
-void RenderState_Apply(void);                 // hand GX the groups of gRenderState that changed
+void RenderState_Apply(void);   // hand GX the groups of gRenderState that changed, and the next texture
 // Use render surface nSurface from now on (GoRenderCtx_Gc.c).
 void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites,
                                   int nPixelFormat);
 
-// The pool of blocks UObject3D.c records display lists into (gBufferPool, reached through
-// gpBufferPool).
+// LLDisSt_Gc.c: the pool of blocks UObject3D.c records display lists into (gBufferPool, reached
+// through gpBufferPool).
 #define BUFFERPOOL_NUM_BLOCKS 20
 
 typedef struct BufferPoolBlock {
@@ -817,7 +828,8 @@ typedef struct BufferPoolBlock {
 LAYOUT_ASSERT(BufferPoolBlock, 0x1004);
 
 typedef struct BufferPool {
-    s32  nNext;                 // 0x00  the first block that may be free
+    s32  nNext;                 // 0x00  where the search for a free block starts; freeing a block
+                                //       does not move it back
     s32  nUnreadCount;          // 0x04  how many blocks have been handed out
     u8   unk8[0x20 - 0x8];
     BufferPoolBlock aBlocks[BUFFERPOOL_NUM_BLOCKS];     // 0x20
@@ -876,7 +888,8 @@ void RenderView_SetScale(f32 fX, f32 fY);
 void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p,
                                int iNumberOfVertices_p);
 
-void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);  // set the texture of the next draw
+// Swing.c: the texture of the next draw.
+void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);
 
 // ---- shader objects ----------------------------------------------------------------------------
 
@@ -910,7 +923,7 @@ typedef struct ParticleParams {
                                 //       fn_80099758 replaces it with pi/2 minus it
     f32  fDispersionAngleRange; // 0x3C
     f32  fYaw;                  // 0x40  } the emitter's rotation (fn_80099758 makes its matrix from it);
-    f32  fPitch;                // 0x44  }   fn_800A30E4 writes fYaw
+    f32  fPitch;                // 0x44  }   PsBallFx_PlayEffect writes fYaw
     f32  fRoll;                 // 0x48  }
     f32  fYawRotSpeed;          // 0x4C  added to fYaw per unit of time (fn_8009912C)
     f32  fUnreadPitchRotSpeed;  // 0x50  not read
@@ -1143,9 +1156,9 @@ typedef struct SD_SContainerInterface {
 
 extern SD_SContainerInterface gSDContainerInterfaces[SD_NUM_CONTAINER_TYPES];
 
-// A dynamic rendering buffer (DynamicRenderingBuffer.c): vertices a shader object rewrites every
-// frame. The vertex arrays are double-buffered (nBuffer picks the pair being filled); indices and
-// the list of draws are single.
+// A dynamic rendering buffer (GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c): the vertices a
+// shader object is refilled with. The vertex arrays are double-buffered (nBuffer picks the set
+// being filled and drawn); the indices and the list of draws are single.
 typedef struct DynRenderDraw {
     s32   nStart;               // 0x00  first index
     s32   nCount;               // 0x04  indices
@@ -1175,10 +1188,10 @@ typedef struct DynRenderBuffer {
     DynRenderDrawList* pDraws;      // 0x00
     u16*  pIndices;                 // 0x04
     f32*  apPos[2];                 // 0x08  3 floats per vertex
-    u32*  apColour[2];              // 0x10  one RGBA colour per vertex
+    u32*  apColors[2];              // 0x10  4 bytes per vertex: red, green, blue, alpha
     f32*  apTexCoord[2];            // 0x18  2 floats per vertex
-    s32   nMaxVerts;                // 0x20
-    s32   nMaxDraws;                // 0x24
+    s32   nUnreadMaxVerts;          // 0x20
+    s32   nUnreadMaxDraws;          // 0x24
     s32   nIndices;                 // 0x28  indices written so far
     s32   nVerts;                   // 0x2C  vertices written so far
     u8    nBuffer;                  // 0x30  0 or 1
@@ -1188,10 +1201,10 @@ LAYOUT_ASSERT(DynRenderBuffer, 0x34);
 extern u32 gDynRenderGXPrimitives[4]; // the GX primitive for each DynRenderDraw nPrim
 
 DynRenderBuffer* DynRenderBuffer_Create(int nMaxVerts, int nMaxDraws);
-void DynRenderBuffer_Free(DynRenderBuffer* pBuf);
+void DynRenderBuffer_Destroy(DynRenderBuffer* pBuf);
 void DynRenderBuffer_Draw(DynRenderBuffer* pBuf, u32 nStart, u16 nCount, int nPrim);
-void DynRenderBuffer_AddVertices(DynRenderBuffer* pBuf, const void* pPos, const void* pColour,
-                                 const void* pTexCoord, int nVerts, u8 bFlip);
+void DynRenderBuffer_AddVertices(DynRenderBuffer* pBuf, const void* pPos, const void* pColor,
+                                 const void* pTexCoord, int nVerts, u8 bRestart);
 void DynRenderBuffer_AddIndices(DynRenderBuffer* pBuf, u16* pIndices, u32 nCount, u8 bRestart);
 void DynRenderBuffer_AddDraws(DynRenderBuffer* pBuf, const DynRenderDrawIn* pDraws, u16 nCount, int nPrim,
                               u8 bRestart);
@@ -1338,7 +1351,7 @@ typedef struct ScreenCopy {
 
 extern ScreenCopy  gScreenCopy;
 extern ScreenCopy* gpScreenCopy;
-extern s32 gDispFrameCount;    // frames sent to the screen; bit 0: the video field being drawn
+extern s32 gDispFrameCount;    // frames ended (Displ_FrameEnd); bit 0 tells odd frames from even
 
 // ---- the depth-of-field blur (DepthField.c) -------------------------------------------------
 
@@ -1509,8 +1522,6 @@ void Resources_UpdateOldResourceTime(TStreamData* pRes);
 
 // ---- fonts -----------------------------------------------------------------------------------
 
-f32  fn_80012C30(char* sz);             // UFont.c: a string's width
-void FO_vSetCurrentTextMode(s32 uMode); // FO_TEXT_*: how the next strings are drawn
 
 // A stop of a text color gradient (FO_CalcGradientColor).
 typedef struct UFontStop {
@@ -1520,7 +1531,7 @@ typedef struct UFontStop {
 } UFontStop;                      // 0x0C
 
 // The text settings: how the next string is drawn. Each queued string keeps its own copy
-// (UFont_DrawString), linked through pNext. Positions and sizes are fractions of the text area.
+// (FO_vAddStringToDisplayList), linked through pNext. Positions and sizes are fractions of the text area.
 typedef struct FO_SFontPacket {
     struct FO_SFontPacket* pNext; // 0x00  the next string queued on the same font
     f32   fGradientStart;         // 0x04  where the gradient across the text starts ...
@@ -1570,7 +1581,7 @@ LAYOUT_ASSERT(FO_SFontPacket, 0xD8);
 
 // FO_SFontPacket.uTextFlags: how the text is drawn about fX, fY. Its left and top edges are on the
 // point unless one of these says otherwise.
-typedef enum FO_ETextFlags {
+typedef enum FO_FTextMode {
     FO_TEXT_RIGHT = 0x1,            // the right edge on the point
     FO_TEXT_CENTER_X = 0x2,
     FO_TEXT_ALIGN_POINT_X = 0x4,    // the fraction fAlignPointX of the width on the point
@@ -1580,7 +1591,7 @@ typedef enum FO_ETextFlags {
     FO_TEXT_ALIGN_POINT_Y = 0x400,  // the fraction fAlignPointY of the height on the point
     FO_TEXT_Y_MASK = 0xFF00,
     FO_TEXT_SHADOW = 0x10000,       // a shadow drawn first
-} FO_ETextFlags;
+} FO_FTextMode;
 
 // FO_SFontPacket.nColor: the packet's own color; the values below it pick one of gFontColors.
 #define FO_COLOR_GRAY   10
@@ -1588,24 +1599,33 @@ typedef enum FO_ETextFlags {
 #define FO_COLOR_CUSTOM 18
 #define FO_NUM_COLORS   19
 
-FO_SFontPacket* FO_spGetCurrentPacket(void);    // UFont.c: the current text settings
-void UFont_DrawString(char* sz, f32 x, f32 y);       // UFont.c: draw a string
-void UFont_PackColor(const f32* pColor, u8* pOut);       // UFont.c: pack an RGBA colour into pOut
+// What FO_vAddStringToDisplayList does with a string (UFontState.nAddMode).
+typedef enum FO_EAddMode {
+    FO_ADD_QUEUED = 0,            // queues it for FO_vAddAllToDisplayList
+    FO_ADD_AT_ONCE = 1            // draws it
+} FO_EAddMode;
+
+// UFont.c: the fonts' slots, the current text settings, and the calls that draw strings with them.
 void FO_vInitModule(void);
 void FO_vCloseModule(void);
-void UFont_ResetContext(void);
-void UFont_LoadFont(u32 uSlot, void* pData, s32 bFlag);
-void UFont_FreeFont(int nSlot);
-void UFont_SetFont(s32 nFont);
-void FO_vSetCurrentAddMode(s32 nMode);  // 1: strings are drawn at once, 0: queued
-s32  FO_eGetCurrentAddMode(void);
-void UFont_DrawQueue(void);
-void fn_80012B2C(f32 x0, f32 x1);
+s32  FO_FindFreeFontSlot(void);                 // the first free font slot, or -1
+void FO_LoadFontIntoSlot(u32 uSlot, void* pData, s32 bUnused);
+void FO_FreeFontInSlot(int nSlot);
+FO_SFontPacket* FO_spGetCurrentPacket(void);    // the current text settings
+void FO_vSetDefaultStates(void);
+void FO_SetCurrentFont(s32 nFont);              // the slot of the font the next strings are drawn with
+void FO_vSetCurrentAddMode(FO_EAddMode eAddMode_p);
+FO_EAddMode FO_eGetCurrentAddMode(void);
+void FO_SetScreenScale(f32 fScaleX, f32 fScaleY);
 void FO_vSetCurrentSpacingScaleFactor(f32 fSpacingScaleFactor_p);
 void FO_vSetCurrentScaleFactor(f32 fWidthScaleFactor_p, f32 fHeightScaleFactor_p);
-void fn_80012C54_SetWordWrap(s32 v);
-void UFont_SetWordWrapBox(f32 fX, f32 fY, f32 fWidth, f32 fHeight);
-s32  UFont_FindFreeSlot(void);
+void FO_SetWordWrap(s32 bWordWrap);
+void FO_SetWordWrapBox(f32 fX, f32 fY, f32 fWidth, f32 fHeight);
+void FO_vSetCurrentTextMode(FO_FTextMode flTextMode_p); // how the next strings are drawn
+f32  FO_fGetStringSize(char* chpString_p);      // a string's width in the font of slot 4
+void FO_vAddStringToDisplayList(f32 fPositionX_p, f32 fPositionY_p, char* chpString_p);
+void FO_vAddAllToDisplayList(void);             // draws the queued strings
+void FO_PackColor(const f32* vColor, u8* pOut); // packs an RGBA color into four bytes
 void FO_vSetCurrentColorRGB(f32* pColor);                  // target.c: draw text in this colour
 
 // The header of an 'sfn ' font stream object. A stream whose uFlags reads above 100 is stored
@@ -1715,14 +1735,10 @@ typedef enum FO_DrawMode {
     FO_DRAW_TURNED = 1            // the text is turned or has a gradient
 } FO_DrawMode;
 
-// What UFont_DrawString does with a string (UFontState.nAddMode).
-typedef enum FO_EAddMode {
-    FO_ADD_QUEUED = 0,            // queues it for UFont_DrawQueue
-    FO_ADD_AT_ONCE = 1            // draws it
-} FO_EAddMode;
-
-// UFont.c's state (gpUFontState points at the 0x1E0-byte block gUFontState).
-#define UFONT_NUM_FONTS 6
+// UFont.c's state.
+#define UFONT_NUM_FONTS 6           // font slots
+#define UFONT_MAX_QUEUED_STRINGS 50
+#define UFONT_QUEUED_TEXT_SIZE 500  // room for the queued strings' text, in bytes
 typedef struct UFontState {
     u32   aUnreadPaletteWords[FO_NUM_PALETTES]; // 0x00  one per palette; nothing sets them
     GXTlutObj aTluts[FO_NUM_PALETTES];      // 0x0C  the glyph palettes' GX objects
@@ -1731,13 +1747,13 @@ typedef struct UFontState {
                                                                 //       intensity)
     FO_SFont* apFonts[UFONT_NUM_FONTS];     // 0xA0  loaded fonts; NULL: a free slot
     FO_SFontPacket* apQueue[UFONT_NUM_FONTS];   // 0xB8  each font's queued strings, newest first
-    FO_SFontPacket* pQueuePool;   // 0xD0  room for 50 queued strings
+    FO_SFontPacket* pQueuePool;   // 0xD0  room for UFONT_MAX_QUEUED_STRINGS queued strings
     FO_SFontPacket* pQueueNext;   // 0xD4  the pool's next free entry
     u8    unkD8[0xE0 - 0xD8];
     FO_SFontPacket ctx;           // 0xE0  the current settings
-    s32   nAddMode;               // 0x1B8  FO_EAddMode
-    char* pStrings;               // 0x1BC  0x1F4 bytes of queued text
-    char* pStringNext;            // 0x1C0
+    FO_EAddMode nAddMode;         // 0x1B8
+    char* pStrings;               // 0x1BC  the queued strings' text
+    char* pStringNext;            // 0x1C0  where the next one's text goes
     u8    unk1C4[0x1E0 - 0x1C4];
 } UFontState;
 LAYOUT_ASSERT(UFontState, 0x1E0);
@@ -1876,6 +1892,8 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
+    EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     EVENT_UNLOCKED_NEW_CHARACTER = 66,
     EVENT_UNLOCKED_NEW_COURSE = 67,
     EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
@@ -1931,7 +1949,6 @@ void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_Message
 void Gaud_SetMusicLevel(f32 f);                // }
 void LLMath_CopyVec3(const f32* pSrc, f32* pDst); // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
-void BreakLine_Reset(int nView);
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bFlag);
 void EASBio_IncrementGamesWon(u32 uCount);
@@ -1948,8 +1965,8 @@ void TG_vUnregisterStreamClients(void);
 void TG_vInitModule(void);
 void TG_vCloseModule(void);
 void TG_vFreeAllTextureGroups(void);
-void fn_800106AC(int n);
-void fn_800106B8(u8 b);
+void TG_vSetCurrentReferenceID(int iCurrentReferenceID_p);
+void TG_vEnableReferenceIDManagement(u8 boEnableReferenceIDMgt_p);
 // UFstPart.c
 void FstPart_FreeAllEmitters(void);
 // UKernel.c

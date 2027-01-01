@@ -294,7 +294,7 @@ int LLObj_ClipSphere(Sphere* pSphere, Camera* pCamera, int eClipView) {
     f32 fAcross, fAlong, fDist;
     int eClip;
 
-    if (CA_GetCameraType(RC_spGetRenderCtxCamera(pCamera)) == 0) {
+    if (CA_GetCameraType(RC_spGetRenderCtxCamera(pCamera)) == CA_PROJECTION_PERSPECTIVE) {
         if (pSphere->z + pSphere->radius > RC_fGetRenderCtxFarZClip(pCamera)) {
             return CLIP_OUT_OF_VIEW;
         }
@@ -488,12 +488,12 @@ f32 RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p) {
     return spRenderCtx_p->fFarZ;
 }
 
-CamLens* RC_spGetRenderCtxCamera(Camera* spRenderCtx_p) {
+CA_SCamera* RC_spGetRenderCtxCamera(Camera* spRenderCtx_p) {
     return spRenderCtx_p->pLens;
 }
 
-int CA_GetCameraType(CamLens* pLens) {
-    return pLens->nType;
+CA_EProjectionMode CA_GetCameraType(CA_SCamera* pLens) {
+    return pLens->nProjectionMode;
 }
 
 void DL_vWaitForEndOfDrawing(void) {

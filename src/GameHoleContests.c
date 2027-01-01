@@ -1,73 +1,67 @@
-// GameHoleContests.c: the hole contests of a multiplayer full round in game mode 0 (stroke play), 1
-// (match play) or 2 (skins), without mulligans, a Play Now challenge or the calendar flag
-// (HoleContest_RoundHasContests). On the round's first hole up to three holes are drawn
-// (HoleContest_DrawHoles): a par 4 or 5 for the longest drive (gHoleContestLongestDriveHole), a par
-// 3 for closest to the pin (gHoleContestClosestToPinHole) and, one round in five, another par 3
-// with a $100,000 prize for a hole in one (gHoleContestHoleInOneHole). A human's tee shot on a
-// contest hole opens the contest's intro (STATEFUNC_SwingInit, GUI_ShowHoleContestIntro). Each
-// player's first stroke on the hole is entered by player (gHoleContestPlayerResult: the drive's
-// length, or the distance from the pin in feet) and ranked into a result table the UI shows
-// (gHoleContestPlaceName, gHoleContestPlaceDistance). Once every player has teed off the contest
-// is decided and the winner (gHoleContestWinner) is paid $2,500 (HoleContest_PayWinner). The
-// game-flow calls come from GameMode.c (GM_InitForHole, GM_PlayerTookShot).
+// GameHoleContests.c: the prizes on single holes of a round: the longest drive, closest to the pin and, now
+// and then, $100,000 for a hole in one. For the first two each player's tee shot is ranked into a table the
+// UI shows.
 
 #include "golfer.h"
 #include "game.h"
 #include "game/save.h"
 #include "frontend/fe.h"
 
-s32  gHoleContestLongestDriveHole = -1;     // the longest-drive hole (round index), -1 none
-s32  gHoleContestClosestToPinHole = -1;     // the closest-to-the-pin hole, -1 none
-s32  gHoleContestHoleInOneHole = -1;        // the hole-in-one prize hole, -1 none
-f32  gHoleContestPlayerResult[NUM_PLAYER_SLOTS]; // per player: the drive's length or the distance
-                                    // from the pin in feet (0 holed), -1.0 no result
-s32  gHoleContestPlaceDistance[5];  // by place: the result, -1 no result
-char gHoleContestPlaceName[5][14];  // by place: the name shown with the result
-s32  gHoleContestEverWon;           // set with gHoleContestWon and never cleared
-s32  gHoleContestWinner;            // the contest's winner (the first place), or PLAYER_NONE
-u8   gHoleContestDecided;           // the contest on this hole is decided (HoleContest_PayWinner)
-u8   gHoleContestWon;               // a contest has a winner this round (HoleContest_RankResults), or
-                                    // the hole in one was made
+#define HOLECONTEST_PRIZE             2500      // for the longest drive or closest to the pin
+#define HOLECONTEST_HOLE_IN_ONE_PRIZE 100000
+#define HOLECONTEST_NO_RESULT         (-1)      // no tee shot that counts yet
+
+// The holes the contests are on (0..17), -1 for a contest the round doesn't have.
+s32  gHoleContestLongestDriveHole = -1;
+s32  gHoleContestClosestToPinHole = -1;
+s32  gHoleContestHoleInOneHole = -1;
+
+// Per player: the drive's length in yards, or the distance from the pin in feet.
+f32  gHoleContestPlayerResult[NUM_PLAYER_SLOTS];
+
+// The result table, by place. A place past the last player has no name and distance 0.
+s32  gHoleContestPlaceDistance[NUM_PLAYER_SLOTS];
+char gHoleContestPlaceName[NUM_PLAYER_SLOTS][14];
+
+s32  gbHoleContestEverWon;              // like gbHoleContestWon, but never cleared
+PlayerNumber_t gHoleContestWinner;      // first place so far, or PLAYER_NONE
+u8   gbHoleContestDecided;              // everyone has teed off on this hole's contest
+u8   gbHoleContestWon;                  // since the contests were drawn: a contest had a first place, or
+                                        // the hole in one was made
 
 static u8   HoleContest_RoundHasContests(void);
 static void HoleContest_DrawHoles(void);
 static void HoleContest_RankResults(void);
 
-// A new round of hole contests (HoleContest_InitForHole on the round's first hole): no contest
-// holes and nothing won yet; when the round has contests (HoleContest_RoundHasContests) the holes
-// are drawn (HoleContest_DrawHoles).
-static void HoleContest_NewRound(void) {
+static void HoleContest_InitForRound(void) {
     gHoleContestLongestDriveHole = -1;
     gHoleContestClosestToPinHole = -1;
     gHoleContestHoleInOneHole = -1;
-    gHoleContestWon = 0;
-    gHoleContestDecided = 0;
+    gbHoleContestWon = 0;
+    gbHoleContestDecided = 0;
     if (HoleContest_RoundHasContests()) {
         HoleContest_DrawHoles();
     }
 }
 
-// Whether this round has hole contests: no mulligans, more than one player, a full round of golf,
-// gSession.bDemo clear, no Play Now challenge running (PlayNow_IsChallengeRunning) or calendar flag
-// (PlayNow_GetCalendarFlag), and game mode 0 (stroke play), 1 (match play) or 2 (skins).
+// Contests are for two or more players in a full round of stroke play, match play or skins, with no
+// mulligans allowed.
 static u8 HoleContest_RoundHasContests(void) {
     if (gpGame->nMulligans != GM_MULLIGANS_NONE) return 0;
     if (gSession.nNumPlayers == 1) return 0;
     if (!GM_FullRoundOfGolf()) return 0;
-    if (gSession.bDemo != 0) return 0;
+    if (gSession.bDemo) return 0;
     if (PlayNow_IsChallengeRunning()) return 0;
     if (PlayNow_GetCalendarFlag()) return 0;
-    if (GM_GetModeType() == GM_Stroke_mode || GM_GetModeType() == GM_Match_mode || GM_GetModeType()
-        == GM_Skins_mode) {
+    if (GM_GetModeType() == GM_Stroke_mode || GM_GetModeType() == GM_Match_mode
+        || GM_GetModeType() == GM_Skins_mode) {
         return 1;
     }
     return 0;
 }
 
-// Draws the contest holes at random among the round's 18 (Misc_RandFunc until one fits): the
-// longest drive on a par 4 or 5 whose course data allows it (GM_GetHoleIndexDrivingSideGame);
-// closest to the pin on a par 3; and one round in five (20 in 100) the hole-in-one prize on
-// another par 3. A contest with no hole that fits gets -1.
+// Draws the holes at random: a par 4 or 5 that suits the longest drive, a par 3 for closest to the pin and,
+// in one round out of five, another par 3 for the hole in one.
 static void HoleContest_DrawHoles(void) {
     u8 bFound;
     int i;
@@ -112,8 +106,8 @@ static void HoleContest_DrawHoles(void) {
         }
         if (bFound) {
             gHoleContestHoleInOneHole = Misc_RandFunc(RANDOM_GAME) % 18;
-            while (GM_GetHoleIndexPar(gHoleContestHoleInOneHole) > 3 || gHoleContestHoleInOneHole
-                   == gHoleContestClosestToPinHole) {
+            while (GM_GetHoleIndexPar(gHoleContestHoleInOneHole) > 3
+                   || gHoleContestHoleInOneHole == gHoleContestClosestToPinHole) {
                 gHoleContestHoleInOneHole = Misc_RandFunc(RANDOM_GAME) % 18;
             }
         } else {
@@ -122,46 +116,37 @@ static void HoleContest_DrawHoles(void) {
     }
 }
 
-// Whether the current hole is the longest-drive hole. While the calendar flag is set
-// (PlayNow_GetCalendarFlag) the 18th hole (index 17) always is, outside a playoff
-// (gpGame->bInPlayoff clear).
+// With the calendar screen's Play Now flag on, the 18th always is, except in a playoff.
 u8 HoleContest_IsLongestDriveHole(void) {
-    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 17 && gpGame->bInPlayoff == 0) {
+    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 17 && !gpGame->bInPlayoff) {
         return 1;
     }
     return gHoleContestLongestDriveHole == Game_CurHoleIndex();
 }
 
-// Whether the current hole is the closest-to-the-pin hole. While the calendar flag is set
-// (PlayNow_GetCalendarFlag) the 17th hole (index 16) always is, outside a playoff
-// (gpGame->bInPlayoff clear).
+// With the calendar screen's Play Now flag on, the 17th always is, except in a playoff.
 u8 HoleContest_IsClosestToPinHole(void) {
-    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 16 && gpGame->bInPlayoff == 0) {
+    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 16 && !gpGame->bInPlayoff) {
         return 1;
     }
     return gHoleContestClosestToPinHole == Game_CurHoleIndex();
 }
 
-// Whether the hole-in-one prize ($100,000) is on the current hole.
 u8 HoleContest_IsHoleInOneHole(void) {
     return Game_CurHoleIndex() == gHoleContestHoleInOneHole;
 }
 
-// Whether the player whose turn it is (gCurrentPlayer) has not played a stroke on the current hole
-// yet, so is on the tee (STATEFUNC_SwingInit shows a contest's intro only then).
 u8 HoleContest_IsCurrentPlayerOnTee(void) {
     return gPlayers[gCurrentPlayer].nStrokes[Game_CurHoleIndex()] == 0;
 }
 
-// Whether the contest on the current hole can be decided: a longest-drive or closest-to-the-pin
-// hole, not decided yet (gHoleContestDecided), and every player has played his tee shot.
-// GM_PlayerTookShot then pays the winner (HoleContest_PayWinner) and shows the result.
+// Whether every player has teed off on a longest drive or closest to the pin hole that is not decided yet.
 u8 HoleContest_IsReadyToDecide(void) {
     int i;
     u8 bDone;
 
     if (!HoleContest_IsLongestDriveHole() && !HoleContest_IsClosestToPinHole()) return 0;
-    if (gHoleContestDecided) return 0;
+    if (gbHoleContestDecided) return 0;
     bDone = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] == 0) {
@@ -171,111 +156,91 @@ u8 HoleContest_IsReadyToDecide(void) {
     return bDone;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 1.0
-// first, before HoleContest_InitForHole's -1.0 (HoleContest_GetWinnerShotKind, its only user, comes
-// last); its body is unknown, this one only reproduces the order.
-static f32 GameHoleContests_StrippedFn(f32 x) {
+static f32 HoleContest_OrderConstants(f32 x) {   // fake match: never called, pools 1.0f before -1.0f
     return x + 1.0f;
 }
 
-// A new hole (GM_InitForHole): every player's contest result cleared (-1.0), the result table
-// emptied, not decided and no winner (PLAYER_NONE); on the round's first hole (GM_OnFirstSelectedHole)
-// also a new round of contests (HoleContest_NewRound).
+// Each hole starts with no results; the round's first hole also draws the contests.
 void HoleContest_InitForHole(void) {
-    int i;
-    int n;
+    PlayerNumber_t i;
     int j;
 
-    n = gNumPlayersSetUp;
-    i = 0;
-    while (n-- > 0) {
-        gHoleContestPlayerResult[i++] = -1.0f;
+    for (i = 0; i < gNumPlayersSetUp; i++) {
+        gHoleContestPlayerResult[i] = HOLECONTEST_NO_RESULT;
     }
-    for (j = 0; j < 5; j++) {
+    for (j = 0; j < NUM_PLAYER_SLOTS; j++) {
         strcpy(gHoleContestPlaceName[j], "");
         gHoleContestPlaceDistance[j] = 0;
     }
-    gHoleContestDecided = 0;
+    gbHoleContestDecided = 0;
     gHoleContestWinner = PLAYER_NONE;
     if (GM_OnFirstSelectedHole()) {
-        HoleContest_NewRound();
+        HoleContest_InitForRound();
     }
 }
 
-// After a player's shot (GM_PlayerTookShot). On the longest-drive hole a first stroke that
-// GameAnalysis_GetFairwayDrive accepts (from fairway-class ground to the fairway, the green or the
-// cup) records its length (GameAnalysis_GetCurrentBallFlightDistance); on the closest-to-the-pin
-// hole a first stroke onto the green records its distance from the pin in feet (3 x
-// GameAnalysis_GetCurrentDistanceToPin), holed 0; both then re-rank (HoleContest_RankResults). On
-// the hole-in-one prize hole a holed first stroke wins $100,000 (message 0x74 for an active
-// profile) and marks a contest won. A mulligan's shot (bUsedMulliganThisHole) does not count.
+// Enters a tee shot in the hole's contest. A drive counts when it ends on the fairway, on the green or in
+// the hole; closest to the pin needs the green or the hole. The hole in one pays at once.
 void HoleContest_PlayerTookShot(int nPlayer) {
     CourseMoneyTracking money;
-    s32 nIndex;
+    s32 nProfile;
 
     if (HoleContest_IsLongestDriveHole()) {
         if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 && GameAnalysis_GetFairwayDrive(nPlayer) &&
-            gPlayers[nPlayer].bUsedMulliganThisHole == 0) {
+            !gPlayers[nPlayer].bUsedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         }
         HoleContest_RankResults();
     }
     if (HoleContest_IsClosestToPinHole()) {
-        if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 && gPlayers[nPlayer].ball.nLie == 9 &&
-            gPlayers[nPlayer].bUsedMulliganThisHole == 0) {
+        if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 &&
+            gPlayers[nPlayer].ball.nLie == LIE_GREEN_e && !gPlayers[nPlayer].bUsedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = 3.0f * GameAnalysis_GetCurrentDistanceToPin(nPlayer);
         }
         if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 &&
-            gPlayers[nPlayer].ball.nLie == LIE_INCUP_e && gPlayers[nPlayer].bUsedMulliganThisHole == 0) {
+            gPlayers[nPlayer].ball.nLie == LIE_INCUP_e && !gPlayers[nPlayer].bUsedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = 0.0f;
         }
         HoleContest_RankResults();
     }
     if (HoleContest_IsHoleInOneHole()) {
         if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 && GM_CheckForBallInHole(nPlayer) &&
-            gPlayers[nPlayer].bUsedMulliganThisHole == 0) {
-            gHoleContestWon = 1;
-            gHoleContestEverWon = 1;
+            !gPlayers[nPlayer].bUsedMulliganThisHole) {
+            gbHoleContestWon = 1;
+            gbHoleContestEverWon = 1;
             Mem_set(&money, 0, sizeof(money));
-            money.totalMoneyThisCourse = 100000;
-            money.totalBonusMoneyThisCourse = 100000;
-            money.sideGamesMoneyThisCourse = 100000;
-            GM_Earnings_AwardMoney(nPlayer, 100000, &money);
-            nIndex = gPlayers[nPlayer].nIndex;
-            if (gpSaveData[nIndex].bActive) {
-                GUI_QueueMessage(0, 0x74, 100000, nIndex);
+            money.totalMoneyThisCourse = HOLECONTEST_HOLE_IN_ONE_PRIZE;
+            money.totalBonusMoneyThisCourse = HOLECONTEST_HOLE_IN_ONE_PRIZE;
+            money.sideGamesMoneyThisCourse = HOLECONTEST_HOLE_IN_ONE_PRIZE;
+            GM_Earnings_AwardMoney(nPlayer, HOLECONTEST_HOLE_IN_ONE_PRIZE, &money);
+            nProfile = gPlayers[nPlayer].nIndex;
+            if (gpSaveData[nProfile].bActive) {
+                GUI_QueueMessage(0, 0x74, HOLECONTEST_HOLE_IN_ONE_PRIZE, nProfile);
             }
         }
     }
 }
 
-// Ranks the players on the contest hole into the result table (gHoleContestPlaceName,
-// gHoleContestPlaceDistance): the longest drives first (or the shots closest to the pin), then the
-// players with no result (distance -1). Each is named by a CPU golfer's nickname (the last name
-// when the nickname is "NA") or the player's profile name ("User n" while no profile is loaded).
-// The first place is the winner (gHoleContestWinner) and marks a contest won. Nothing on the
-// hole-in-one prize hole.
-// fake match: the (u32) casts on the player index; with a signed index the compiler walks one
-// pointer instead of keeping the array start and the offset apart (see GoTerrain Ter_DrawPatchPass).
+// Fills the result table, best first, with the players who have no result after the rest. A CPU golfer goes
+// by nickname, or by last name when it has none; a human by profile name, or "User n" with no profile
+// loaded.
 static void HoleContest_RankResults(void) {
-    s32 aRank[NUM_PLAYER_SLOTS]; // per player: the place in the table, -1 not placed yet
+    s32 nPlayerPlace[NUM_PLAYER_SLOTS];     // -1 until the player is in the table
     char szName[32];
-    int nRank;
-    int nBest;
+    int nPlace;
+    PlayerNumber_t nBest;
     f32 fBest;
-    int i;
+    PlayerNumber_t i;
     int j;
-    s32 nIndex;
+    s32 nProfile;
 
     if (HoleContest_IsHoleInOneHole()) return;
     gHoleContestWinner = PLAYER_NONE;
-    nRank = 0;
-    aRank[0] = -1;
-    aRank[1] = -1;
-    aRank[2] = -1;
-    aRank[3] = -1;
-    aRank[4] = -1;
-    for (j = 0; j < 5; j++) {
+    nPlace = 0;
+    for (j = 0; j < NUM_PLAYER_SLOTS; j++) {
+        nPlayerPlace[j] = -1;
+    }
+    for (j = 0; j < NUM_PLAYER_SLOTS; j++) {
         strcpy(gHoleContestPlaceName[j], "");
         gHoleContestPlaceDistance[j] = 0;
     }
@@ -284,56 +249,56 @@ static void HoleContest_RankResults(void) {
             fBest = 0.0f;
             nBest = PLAYER_NONE;
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                if (aRank[(u32)i] == -1 && gHoleContestPlayerResult[(u32)i] != -1.0f
-                    && gHoleContestPlayerResult[(u32)i] > fBest) {
+                if (nPlayerPlace[i] == -1 && gHoleContestPlayerResult[i] != HOLECONTEST_NO_RESULT
+                    && gHoleContestPlayerResult[i] > fBest) {
                     nBest = i;
-                    fBest = gHoleContestPlayerResult[(u32)i];
+                    fBest = gHoleContestPlayerResult[i];
                 }
             }
             if (nBest != PLAYER_NONE) {
                 if (Player_IsCPU(nBest)) {
                     if (strcmp(gPlayers[nBest].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].golfer.szNick);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szNick);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szLast);
                     }
                 } else {
-                    nIndex = gPlayers[nBest].nIndex;
-                    if (gFEState.aLoaded[nIndex] == 0) {
+                    nProfile = gPlayers[nBest].nIndex;
+                    if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", nBest + 1);
-                        strcpy(gHoleContestPlaceName[nRank], szName);
+                        strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gpSaveData[nIndex].szName);
+                        strcpy(gHoleContestPlaceName[nPlace], gpSaveData[nProfile].szName);
                     }
                 }
-                aRank[nBest] = nRank;
-                gHoleContestPlaceDistance[nRank] = fBest;
-                if (nRank == 0) {
+                nPlayerPlace[nBest] = nPlace;
+                gHoleContestPlaceDistance[nPlace] = fBest;
+                if (nPlace == 0) {
                     gHoleContestWinner = nBest;
                 }
-                nRank++;
+                nPlace++;
             }
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (gHoleContestPlayerResult[(u32)i] == -1.0f) {
+            if (gHoleContestPlayerResult[i] == HOLECONTEST_NO_RESULT) {
                 if (Player_IsCPU(i)) {
-                    if (strcmp(gPlayers[(u32)i].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[(u32)i].golfer.szNick);
+                    if (strcmp(gPlayers[i].golfer.szNick, "NA") != 0) {
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szNick);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[(u32)i].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szLast);
                     }
                 } else {
-                    nIndex = gPlayers[(u32)i].nIndex;
-                    if (gFEState.aLoaded[nIndex] == 0) {
+                    nProfile = gPlayers[i].nIndex;
+                    if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", i + 1);
-                        strcpy(gHoleContestPlaceName[nRank], szName);
+                        strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gpSaveData[nIndex].szName);
+                        strcpy(gHoleContestPlaceName[nPlace], gpSaveData[nProfile].szName);
                     }
                 }
-                gHoleContestPlaceDistance[nRank] = -1;
-                aRank[(u32)i] = nRank;
-                nRank++;
+                gHoleContestPlaceDistance[nPlace] = HOLECONTEST_NO_RESULT;
+                nPlayerPlace[i] = nPlace;
+                nPlace++;
             }
         }
     }
@@ -342,115 +307,104 @@ static void HoleContest_RankResults(void) {
             fBest = 9999.0f;
             nBest = PLAYER_NONE;
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                if (aRank[(u32)i] == -1 && gHoleContestPlayerResult[(u32)i] != -1.0f
-                    && gHoleContestPlayerResult[(u32)i] < fBest) {
+                if (nPlayerPlace[i] == -1 && gHoleContestPlayerResult[i] != HOLECONTEST_NO_RESULT
+                    && gHoleContestPlayerResult[i] < fBest) {
                     nBest = i;
-                    fBest = gHoleContestPlayerResult[(u32)i];
+                    fBest = gHoleContestPlayerResult[i];
                 }
             }
             if (nBest != PLAYER_NONE) {
                 if (Player_IsCPU(nBest)) {
                     if (strcmp(gPlayers[nBest].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].golfer.szNick);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szNick);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szLast);
                     }
                 } else {
-                    nIndex = gPlayers[nBest].nIndex;
-                    if (gFEState.aLoaded[nIndex] == 0) {
+                    nProfile = gPlayers[nBest].nIndex;
+                    if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", nBest + 1);
-                        strcpy(gHoleContestPlaceName[nRank], szName);
+                        strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gpSaveData[nIndex].szName);
+                        strcpy(gHoleContestPlaceName[nPlace], gpSaveData[nProfile].szName);
                     }
                 }
-                aRank[nBest] = nRank;
-                gHoleContestPlaceDistance[nRank] = fBest;
-                if (nRank == 0) {
+                nPlayerPlace[nBest] = nPlace;
+                gHoleContestPlaceDistance[nPlace] = fBest;
+                if (nPlace == 0) {
                     gHoleContestWinner = nBest;
                 }
-                nRank++;
+                nPlace++;
             }
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (gHoleContestPlayerResult[(u32)i] == -1.0f) {
+            if (gHoleContestPlayerResult[i] == HOLECONTEST_NO_RESULT) {
                 if (Player_IsCPU(i)) {
-                    if (strcmp(gPlayers[(u32)i].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[(u32)i].golfer.szNick);
+                    if (strcmp(gPlayers[i].golfer.szNick, "NA") != 0) {
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szNick);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gPlayers[(u32)i].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szLast);
                     }
                 } else {
-                    nIndex = gPlayers[(u32)i].nIndex;
-                    if (gFEState.aLoaded[nIndex] == 0) {
+                    nProfile = gPlayers[i].nIndex;
+                    if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", i + 1);
-                        strcpy(gHoleContestPlaceName[nRank], szName);
+                        strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {
-                        strcpy(gHoleContestPlaceName[nRank], gpSaveData[nIndex].szName);
+                        strcpy(gHoleContestPlaceName[nPlace], gpSaveData[nProfile].szName);
                     }
                 }
-                gHoleContestPlaceDistance[nRank] = -1;
-                nRank++;
+                gHoleContestPlaceDistance[nPlace] = HOLECONTEST_NO_RESULT;
+                nPlace++;
             }
         }
     }
     if (gHoleContestWinner != PLAYER_NONE) {
-        gHoleContestWon = 1;
-        gHoleContestEverWon = 1;
+        gbHoleContestWon = 1;
+        gbHoleContestEverWon = 1;
     }
 }
 
-// The name at place nPlace (0-based) of the contest's result table, for the UI's record list
-// (GameUICommands.c GM_vGetRecordName, record kind 3).
 char* HoleContest_GetPlaceName(int nPlace) {
     return gHoleContestPlaceName[nPlace];
 }
 
-// The result at place nPlace (0-based) of the contest's result table: the drive's length or the
-// distance from the pin in feet, -1 none (GameUICommands.c GM_vGetRecordScore, record kind 3).
 s32 HoleContest_GetPlaceDistance(int nPlace) {
     return gHoleContestPlaceDistance[nPlace];
 }
 
-// Whether a hole contest was won this round (a winner ranked, or the hole in one made); FE message
-// GM_vGetHoleContestWon case 0 asks.
 u8 HoleContest_IsWonThisRound(void) {
-    return gHoleContestWon;
+    return gbHoleContestWon;
 }
 
-// Whether a hole contest has been won since the game started: gHoleContestEverWon is set with
-// gHoleContestWon and never cleared (FE message GM_vGetHoleContestWon case 1).
-s32 HoleContest_WasEverWon(void) {
-    return gHoleContestEverWon;
+s32 HoleContest_HasBeenWon(void) {
+    return gbHoleContestEverWon;
 }
 
-// Decides the contest on the current hole (GM_PlayerTookShot, once HoleContest_IsReadyToDecide):
-// marked decided, and its winner, if any while a contest is won this round, is paid $2,500.
+// Closes the hole's contest and pays its winner, if it has one.
 void HoleContest_PayWinner(void) {
     CourseMoneyTracking money;
 
-    gHoleContestDecided = 1;
+    gbHoleContestDecided = 1;
     if (gHoleContestWinner == PLAYER_NONE) return;
-    if (!gHoleContestWon) return;
+    if (!gbHoleContestWon) return;
     Mem_set(&money, 0, sizeof(money));
-    money.totalMoneyThisCourse = 2500;
-    money.totalBonusMoneyThisCourse = 2500;
-    money.sideGamesMoneyThisCourse = 2500;
-    GM_Earnings_AwardMoney(gHoleContestWinner, 2500, &money);
+    money.totalMoneyThisCourse = HOLECONTEST_PRIZE;
+    money.totalBonusMoneyThisCourse = HOLECONTEST_PRIZE;
+    money.sideGamesMoneyThisCourse = HOLECONTEST_PRIZE;
+    GM_Earnings_AwardMoney(gHoleContestWinner, HOLECONTEST_PRIZE, &money);
 }
 
-// How close the contest winner's ball is, while a contest is won this round: 1 in the cup
-// (bPlanReady clear), 2 within a foot of the pin, else 0 (FE message IG_vHoleContest_GetWinnerShotKind).
+// Goes by where the winner's ball is now. A ball in the hole by a gimme counts as near the pin.
 s32 HoleContest_GetWinnerShotKind(void) {
-    if (gHoleContestWon) {
-        if (gPlayers[gHoleContestWinner].ball.nLie == LIE_INCUP_e &&
-            gPlayers[gHoleContestWinner].bPlanReady == 0) {
-            return 1;
+    if (gbHoleContestWon) {
+        if (gPlayers[gHoleContestWinner].ball.nLie == LIE_INCUP_e
+            && !gPlayers[gHoleContestWinner].bPlanReady) {
+            return HOLECONTEST_SHOT_HOLED;
         }
-        // fake match: reload
-        if (3.0f * GameAnalysis_GetCurrentDistanceToPin(*(s32*)&gHoleContestWinner) < 1.0f) {
-            return 2;
+        if (3.0f * GameAnalysis_GetCurrentDistanceToPin(gHoleContestWinner) < 1.0f) {
+            return HOLECONTEST_SHOT_NEAR_PIN;
         }
     }
-    return 0;
+    return HOLECONTEST_SHOT_OTHER;
 }

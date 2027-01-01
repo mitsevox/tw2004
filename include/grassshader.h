@@ -11,6 +11,9 @@
 #include "dynobj.h"
 #include "gx.h"
 
+// The width and height of the texture the grass is drawn into from above (Grass_RenderTopTexture).
+#define GRASS_TOP_TEXTURE_SIZE 256
+
 // One word of the grass vertex buffer. A vertex is four words: x, y, z, then four bytes: nRowOffset at
 // the time, 1, the row's vertex count (on a row's first vertex) and 1 on a row's first vertex.
 // The buffer is walked in words (GrassPacket_iEndPacket divides the word count by 4).
@@ -138,7 +141,7 @@ typedef struct GrassManager {
     struct TNetwork*       apNetworks[10]; // 0x48  the grass networks
     void*        pCamera;       // 0x70  the grass's render camera, made from the three below
                                 //       (Grass_CreateTopCamera)
-    CamLens*     pLens;         // 0x74  a flat lens, 20 x 20
+    CA_SCamera*  pLens;         // 0x74  a flat lens, 20 x 20
     FB_SFrameBuffer* pFrameBuf; // 0x78  256 x 256
     VM_SViewport* pRect;        // 0x7C  its viewport
     GxTexture    unreadTexture; // 0x80  a 256 x 256 texture Grass_InitModule sets up; nothing draws with it

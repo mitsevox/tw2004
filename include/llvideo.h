@@ -70,7 +70,8 @@ typedef struct VideoSlots {
 } VideoSlots;
 LAYOUT_ASSERT(VideoSlots, 0x28);
 extern VideoSlots* gpVideoSlots;
-extern u8 gbVideoFrameWasOpen;                 // fn_80007258()'s value when the last movie started
+extern u8 gbVideoFrameWasOpen;                 // a frame was started and not ended when the last movie
+                                               // started (Displ_IsBetweenFrameStartAndEnd)
 
 // Play the movie file pName; pfnStop(pVideo, nArg) nonzero stops it early.
 void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg, int nFlags);

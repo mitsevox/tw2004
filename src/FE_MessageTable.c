@@ -1155,7 +1155,7 @@ static void GM_vFEMessage8_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 3: sets up the session's players for the game the menus start (FE_vExitUI: CPU
-// players, loaded profiles, golfers and bags). DiscCheck.c also calls it directly, with no values.
+// players, loaded profiles, golfers and bags). SwapDisc.c also calls it directly, with no values.
 void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult) {
     FE_vExitUI();
 }
@@ -1251,7 +1251,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         gSession.options.nCommentaryVolume = 0;
         for (i = 0; i < 18; i++) {
-            gpGame->nHoleCourse[i] = 0;
+            gpGame->nHoleCourse[i] = COURSE_PEBBLE;
             gpGame->nHoleNum[i] = 17;
             gpGame->bHoleSelected[i] = 1;
         }
@@ -1774,10 +1774,10 @@ static void GM_vGetTapinsOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 61: the width of string pArgs[0] in font slot 4 (fn_80012C30,
-// UFont_GetStringWidth), times 512, as a float.
+// Front-end message 61: the width of string pArgs[0] in the font of slot 4 (FO_fGetStringSize), in
+// pixels (times SCREEN_WIDTH), as a float.
 static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * FO_fGetStringSize(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Front-end message 62: the space a profile save (save kind 1, the MC_SaveUser set of gMCFileTypeOps)
@@ -2647,7 +2647,7 @@ static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
 
     n = 0;
     for (i = 0; i < 29; i++, n++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 3) break;
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_NONE) break;
     }
     pResult->i = n;
 }
@@ -3161,7 +3161,7 @@ static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
         n = 1;
     }
     for (i = 0; i < 29; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] != 3) {
+        if (gpSaveData[pArgs[0].i].aMedal[i] != CHALLENGE_MEDAL_NONE) {
             n++;
         }
     }
@@ -5381,7 +5381,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 473: the state of the disc change the menus asked for (DVDGetCommandBlockStatus
-// of DiscCheck.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
+// of SwapDisc.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
 // IG_vGetDiscDriveStatus numbers the drive's: motor stopped 0 (disc 2 in the drive) or 1 (disc 1),
 // wrong disc 2 (disc 2) or 3 (disc 1), busy 4, anything else 5; 100 once the disc change has
 // finished (DiscCheck_IsChangeDone).

@@ -106,12 +106,11 @@ static void GameModeBestBall_SetupNextGolfer(void) {
 // the player farthest from the pin, those off the green before those on it. Teams that are done with
 // the hole do not play.
 static s32 GameModeBestBall_GetHonors(int ignore) {
-    s32 currentTeeHonors[4] = {0, 1, 2, 3};
-    s32* pTeeHonors;    // fake match: the within-team compares read currentTeeHonors through a pointer
+    PlayerNumber_t currentTeeHonors[4] = {PLR_1_e, PLR_2_e, PLR_3_e, PLR_4_e};
     int team0Score;
     int team1Score;
     int nextTeamTeeFirstHonors;
-    int swap;
+    PlayerNumber_t swap;
     int i;
     TGD_TerrainInfo* pTerrainGameData;
     int nPinSet;
@@ -123,7 +122,6 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
     f32 y;
     f32 dist;
     currentTeamTeeFirstHonors = 0;
-    pTeeHonors = currentTeeHonors;
     for (j = 0; j < Game_CurHoleIndex(); j++) {
         if (gpGame->bHoleSelected[j]) {
             team0Score = gPlayers[1].nStrokes[j];
@@ -150,13 +148,13 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
                 currentTeeHonors[1] = currentTeeHonors[3];
                 currentTeeHonors[3] = swap;
             }
-            swap = currentTeeHonors[0];
-            if (gPlayers[swap].nStrokes[j] > gPlayers[pTeeHonors[1]].nStrokes[j]) {
+            if (gPlayers[currentTeeHonors[0]].nStrokes[j] > gPlayers[currentTeeHonors[1]].nStrokes[j]) {
+                swap = currentTeeHonors[0];
                 currentTeeHonors[0] = currentTeeHonors[1];
                 currentTeeHonors[1] = swap;
             }
-            swap = currentTeeHonors[2];
-            if (gPlayers[swap].nStrokes[j] > gPlayers[pTeeHonors[3]].nStrokes[j]) {
+            if (gPlayers[currentTeeHonors[2]].nStrokes[j] > gPlayers[currentTeeHonors[3]].nStrokes[j]) {
+                swap = currentTeeHonors[2];
                 currentTeeHonors[2] = currentTeeHonors[3];
                 currentTeeHonors[3] = swap;
             }

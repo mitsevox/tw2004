@@ -8,11 +8,16 @@
 
 #include "golfer.h"
 #include "game/modes/ladder.h"
+#include "game/modes/rte.h"
 
 // Course numbers (gCourseNames, game.h, has their names). 0..20 are the courses of the course table
 // (gCourseInfo), 21 is no course, and from 22 on they are rounds whose 18 holes come from those courses.
 typedef enum GM_CourseType_t {
+    COURSE_PEBBLE = 0,
+    COURSE_PRINCEVILLE = 1,
+    COURSE_SAWGRASS = 2,
     COURSE_BLACK_ROCK_COVE = 3,
+    COURSE_PENGUIN_FALLS = 4,
     COURSE_ROYAL_BIRKDALE = 6,
     COURSE_SAINTANDREWS = 15,
     COURSE_NA = 21,                 // "NA": no course; its unlock is GM_vIsCourseChoiceUnlocked's choice 2
@@ -369,7 +374,7 @@ typedef struct SaveProfile {
                                 //          the top 25 of the tour's money list
                                 //          (GM_PgaTourSim_CheckEndOfTournamentAward)
     Award aRTEAward[SAVE_NUM_RTE_AWARDS];  // 0x0020C  per real-time event award id
-    Award aLadderAward[LADDER_NUM_EVENTS];  // 0x00338  per ladder event (LadderedMode.c)
+    Award aLadderAward[LADDER_NUM_EVENTS];  // 0x00338  per ladder event
     Award aAward[39];           // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
@@ -426,7 +431,7 @@ typedef struct SaveProfile {
     u32  aAssetMarkedNew[CRAP_NUM_ASSET_WORDS]; // 0x0B4BC  a new one the menus marked (GM_vMarkNewCrAPItem);
                                 //          GM_vClearMarkedNewCrAPItems clears both bits
     TourSeason tour;            // 0x0B634
-    u8   aRTETrophyFlags[118];  // 0x104D0  per real-time event, by the ids of
+    u8   aRTETrophyFlags[RTE_NUM_EVENTS];  // 0x104D0  per real-time event, by the ids of
                                 //          GM_RealtimeMode_GetStartDate (0..117):
                                 //          TrophyRoom_CountEventsInMonth counts the nonzero ones in
                                 //          a month

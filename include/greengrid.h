@@ -28,7 +28,7 @@ typedef struct GreenGrid {
     f32  fCellTexLength;        // 0x0FC  how much texture one cell's length takes
     f32  fScrollSpeed;          // 0x100  0.125: how far the texture scrolls a frame for each unit of height
                                 //        difference
-    s32  bTextured;             // 0x104  1; picks RenderState_SetDrawFlags(0x70) over 0x60
+    s32  bTextured;             // 0x104  1: the grid is drawn with its texture; always 1
     s32  anColor[4];            // 0x108  the vertex colour bytes, in order (0x80, 0x80, 0x40, 0x41)
 } GreenGrid;
 LAYOUT_ASSERT(GreenGrid, 0x118);

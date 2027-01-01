@@ -1,6 +1,6 @@
 // challenge.h: the challenges of game mode 5 (PlayNowMode.c), which game mode 24
-// (GameModeDriverRTE.c) and the ladder (LadderedMode.c) also run. A challenge is a round set up in
-// another game mode, with a target score and three medals.
+// (GameModeDriver_RealTimeEvents.c) and the ladder (LadderedMode.c) also run. A challenge is a round
+// set up in another game mode, with a target score and three medals.
 
 #ifndef GAME_MODES_CHALLENGE_H
 #define GAME_MODES_CHALLENGE_H
@@ -47,6 +47,8 @@ typedef struct Challenge {
     ChallengeMedal aMedal[3];   // 0x5C  0 the best
 } Challenge;
 LAYOUT_ASSERT(Challenge, 0x80);
+
+#define CHALLENGE_MEDAL_NONE 3     // a medal is 0 (the best) to 2
 
 // Where a challenge places the ball (12 bytes), when its bPlaceBall is set.
 typedef struct ChallengeSpot {

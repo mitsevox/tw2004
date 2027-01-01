@@ -44,7 +44,7 @@ void SD_vShaderObject_PrelitTextured_Static_Init(StaticShaderObject* pObj, Shade
 void SD_vShaderObject_PrelitTextured_Static_Close(StaticShaderObject* pObj);
 void SD_vShaderObject_PrelitTextured_Static_Render(StaticShaderObject* pObj);
 
-// DynamicRenderingBuffer.c: the hooks of SD_TYPE_BUMP_MAPPING...
+// GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c: the static hooks of SD_TYPE_BUMP_MAPPING...
 void SD_vShaderObject_BumpMapping_Type_SetParameters(void* pParams);
 void SD_vShaderObject_BumpMapping_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds);
 void SD_vShaderObject_BumpMapping_Static_Close(StaticShaderObject* pObj);

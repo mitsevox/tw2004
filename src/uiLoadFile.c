@@ -148,8 +148,8 @@ static void UI_LoadFontsCallback(TStreamData* pObject) {
         uFont = (u32)gpUIFonts->apFonts[i];
         uFont += (u32)pData;
         gpUIFonts->apFonts[i] = (UIFont*)uFont;
-        nSlot = UFont_FindFreeSlot();
-        UFont_LoadFont(nSlot, &gpUIFonts->apFonts[i]->nSlot, 0);
+        nSlot = FO_FindFreeFontSlot();
+        FO_LoadFontIntoSlot(nSlot, &gpUIFonts->apFonts[i]->nSlot, 0);
         gpUIFonts->apFonts[i]->nSlot = nSlot;
     }
     Circular_MemFreeFunc(pObject);
@@ -202,7 +202,7 @@ void UI_FreeFonts(UIFontTable* pFonts) {
 
     if (pFonts != NULL) {
         for (i = 0; i < pFonts->nCount; i++) {
-            UFont_FreeFont(pFonts->apFonts[i]->nSlot);
+            FO_FreeFontInSlot(pFonts->apFonts[i]->nSlot);
         }
         Circular_MemFreeFunc(pFonts);
     }

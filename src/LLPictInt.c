@@ -16,7 +16,7 @@ void PictInt_CloseModule(void) {
 // decoded 16x16 pixels at a time), or NULL when it is not a MADk file or the LLPict cannot be
 // allocated (the pixels' allocation is not checked). The file's header is little-endian: its rate,
 // width and height are swapped for the decode and swapped back after.
-LLPict* PictInt_Decode(PictFile* pFile) {
+LLPict* PictInt_Decode(MadChunk* pFile) {
     LLPict* pPict;
     u8* pY;
     u8* pU;
@@ -25,7 +25,7 @@ LLPict* PictInt_Decode(PictFile* pFile) {
     int nY;
     int nX;
 
-    if (pFile->uMagic != 'MADk') {
+    if (pFile->uType != 'MADk') {
         return NULL;
     }
     pFile->uRate = ((pFile->uRate & 0xFF000000) >> 24) | ((pFile->uRate & 0xFF0000) >> 8) |

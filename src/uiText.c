@@ -33,7 +33,7 @@ static void UIText_Draw(UIText* pText) {
     Vec4 vBoxEnd;
     Vec4 vScreenBoxEnd;
     char* szText;
-    FO_ETextFlags uFlags;
+    FO_FTextMode uFlags;
     f32 fInvScreenHeight;
     f32 fX;
     f32 fY;
@@ -72,7 +72,7 @@ static void UIText_Draw(UIText* pText) {
     }
     LLMath_mat44fltMultiply(mTransform, &vPos, &vScreenPos);
     LLMath_mat44fltMultiply(mTransform, &vPos, &vScreenPos);
-    UFont_SetFont(pText->nFont);
+    FO_SetCurrentFont(pText->nFont);
     fWidth = 1.0f;
     fHeight = fWidth;
     fInvScreenHeight = 1.0f / SCREEN_HEIGHT;
@@ -151,7 +151,7 @@ static void UIText_Draw(UIText* pText) {
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     FO_vSetCurrentColorRGB(vColor);
-    UFont_SetWordWrapBox(fX, fY, fWidth, fHeight);
+    FO_SetWordWrapBox(fX, fY, fWidth, fHeight);
     if (pText->uFlags & UITEXT_CENTERED) {
         uFlags |= FO_TEXT_CENTER_X;
     } else if (pText->uFlags & UITEXT_RIGHT_ALIGNED) {
@@ -159,7 +159,7 @@ static void UIText_Draw(UIText* pText) {
     }
     FO_vSetCurrentTextMode(uFlags);
     if (0.0f != vColor[3]) {
-        UFont_DrawString(szText, 0.0f, 0.0f);
+        FO_vAddStringToDisplayList(0.0f, 0.0f, szText);
         RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         RenderState_Flush();
     }
@@ -246,7 +246,7 @@ void UIText_SetFontDrawAtOnce(void) {
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
 }
 
-// Strings are queued again, to be drawn together (UFont_DrawQueue): the UI module closes.
+// Strings are queued again, to be drawn together (FO_vAddAllToDisplayList): the UI module closes.
 void UIText_SetFontDrawQueued(void) {
     FO_vSetCurrentAddMode(FO_ADD_QUEUED);
 }
@@ -254,7 +254,7 @@ void UIText_SetFontDrawQueued(void) {
 // The color of the next strings' shadows (red, green, blue, alpha).
 static void UIText_SetFontShadowColor(f32* pColor) {
     FO_spGetCurrentPacket()->nShadowColor = FO_COLOR_CUSTOM;
-    UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->shadowColor);
+    FO_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->shadowColor);
 }
 
 // How far the next strings' shadows are moved from them, right and down.
