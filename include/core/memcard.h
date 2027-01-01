@@ -203,8 +203,8 @@ extern TStreamData* gpMCBannerObject;   // the 'MCB ' object (fn_8009EB38)
 
 // ---- MC_Gc.c ------------------------------------------------------------------------------------
 
-void fn_8009CC00(void);
-void fn_8009CC88(void);
+void MC_Init(void);
+void MC_DeInit(void);
 void MC_Connect(void);
 void MC_Disconnect(void);
 // The space a save of kind nKind needs (0-2 the game's save, 3 the EA Sports Bio): compared with
@@ -263,12 +263,11 @@ void MC_GetMC(MCCardState* pState, int nPort, int nSlot);   // copy out gMCCards
 MCCardState* MC_pGetMC(s32 nPort, s32 nSlot);                 // &gMCCards[nPort][nSlot]
 void         MC_ConnectCard(s32 nPort, s32 nSlot);
 s32          MC_NumEASaveGames(s32 nPort, s32 nSlot);
-void         fn_8009F780(void);
-void         fn_8009F7E4(void);
 
 // ---- MC.c ---------------------------------------------------------------------------------------
 
 u8   MC_LoadInitialUser(void);             // at boot: MC_LoadLastUser on each card until one succeeds
+void MC_OpenONCE(void);
 
 s32  MC_LoadOptionsFromFirstCardFound(void);
 s32  MC_DeleteSaveGame(s32 nPort, s32 nSlot);
@@ -306,7 +305,6 @@ s32   MC_SaveUser(MCCardPos* pPos);
 s32   fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile);
 s32   MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName);
 s32   MC_GetNumUser(MCCardPos* pPos);
-void  fn_800A2064(void);
 
 // ---- MC_Gc.c's CARD state (the CARD library itself is in core/card.h) ----------------------------
 

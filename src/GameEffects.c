@@ -100,7 +100,7 @@ GameEffects* GameEffects_ResetGameEffectTimeSettings(void) {
 }
 
 // The game's time step for a frame that took fFrameTime seconds (the main loop asks once a frame,
-// fn_8006D8E8). FRAME_TIME when the fixed step is on or a single step is pending (the request is used
+// GO_vRunMainLoop). FRAME_TIME when the fixed step is on or a single step is pending (the request is used
 // up), 0 while the golfer state is frozen, and 0 outright when GolfCamera_bIs3ScreenFreezeOn says so.
 // Otherwise the frame is rounded to whole 60 Hz ticks (0 to 3; a longer frame counts as 1), then
 // scaled: to 3/4 while the golf cameras' bComicCam is set (GolfCamera_bIs3ScreenCamOn) and the golfer
@@ -428,8 +428,8 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
                 !CamScript_SkipLookBackCam(&pView->script, pShot, nPlayer)) {
                 if (nKind == 5 && CamScript_DoesScriptTrackGolfer(pShot)) {
                     if (gPlayers[nPlayer].nShotKind != SHOT_TYPE_PUTT_e &&
-                        fn_80095780(gPlayers[nPlayer].pChar) != 9) {
-                        fn_80095744(gPlayers[nPlayer].pChar, 14);
+                        CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION) {
+                        CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_WATCH_BALL);
                         if (0.0f == fTime) {
                             fTime = FRAME_TIME;
                         }
@@ -487,7 +487,7 @@ void GameEffects_EndGameBreaker(int nPlayer) {
     }
 }
 
-// Each frame (the main loop, fn_8006D27C), while a GameBreaker is up and neither the game nor the
+// Each frame (the main loop, GO_vRenderInGame), while a GameBreaker is up and neither the game nor the
 // GameBreaker is paused: its letterbox and timing, by its type (GameEffects_RenderPredictedGB or
 // GameEffects_RenderScriptedGB).
 void GameEffects_RenderGameBreakerEffects(void) {
@@ -595,10 +595,10 @@ static void GameEffects_DrawLetterBoxes(f32 fHeight) {
     colour[3] = 0.5f;
     RenderView_MakeQuad(xy, uv, 0.0f, 0.0f, 1.0f, fHeight);
     RenderView_SetColor(colour);
-    RenderView_DrawPrimitive(0xA1, xy, 0, uv, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
     RenderView_MakeQuad(xy, uv, 0.0f, 1.0f - fHeight, 1.0f, 1.0f);
     RenderView_SetColor(colour);
-    RenderView_DrawPrimitive(0xA1, xy, 0, uv, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -696,7 +696,7 @@ void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate) {
     }
 }
 
-// Each frame (the main loop, fn_8006D27C): a heartbeat rumble stops after 5 frames (vibration 0 on
+// Each frame (the main loop, GO_vRenderInGame): a heartbeat rumble stops after 5 frames (vibration 0 on
 // the player's pad).
 void GameEffects_UpdateGameEffects(int nPlayer) {
     int nController = gPlayers[nPlayer].nController;

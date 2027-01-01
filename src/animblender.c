@@ -159,7 +159,7 @@ void SKABlendData_Shutdown(SKABlendNode** ppNode, u8 bFreeSources) {
     } else if ((*ppNode)->nType == 0) {
         if ((*ppNode)->nFormat == 0) {
             if (bFreeSources) {
-                fn_800977CC((*ppNode)->u.src.pSrc);
+                SKA_FreeClip((*ppNode)->u.src.pSrc);
             }
         } else if ((*ppNode)->nFormat == 1) {
             if (bFreeSources) {
@@ -624,11 +624,11 @@ void SKATime_Init(TSKATime* pPlayer) {
 }
 
 // Advances a player by its step for fT (SKATime_CalcStep) across the times of the tree under pNode,
-// unless uFlags bit 0 holds it (with bit 7, fHoldTime counts down, then clears bits 0 and 7):
-// forward, or backward with bit 6. At an end nPlays counts the plays down (at 0 the player stops
-// there with bit 2 set; going forward with bit 8 it rewinds to 0 and clears bits 0, 2 and 8
-// instead); with bit 5 it turns round (bit 6 flips, bit 2 set), else it wraps to the other end and
-// sets bit 12.
+// unless SKATIME_HELD stops it (with bit 7, fHoldTime counts down, then clears both): forward, or
+// backward with SKATIME_BACKWARD. At an end nPlays counts the plays down (at 0 the player stops
+// there with bit 2 set; going forward with bit 8 it rewinds to 0 and clears SKATIME_HELD and bits 2
+// and 8 instead); with bit 5 it turns round (SKATIME_BACKWARD flips, bit 2 set), else it wraps to
+// the other end and sets bit 12.
 void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
     f32 fStep;
     f32 fEnd;
@@ -641,15 +641,15 @@ void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
         pPlayer->fHoldTime -= fT;
         if (pPlayer->fHoldTime <= 0.0f) {
             pPlayer->fHoldTime = 0.0f;
-            pPlayer->uFlags &= ~0x81;
+            pPlayer->uFlags &= ~(0x80 | SKATIME_HELD);
         }
     }
     pPlayer->uFlags &= ~4;
     fStep = SKATime_CalcStep(pPlayer, fT);
     fStart = pPlayer->fStart;
     fEnd = pPlayer->fEnd;
-    if (pPlayer->uFlags & 1) return;
-    if (pPlayer->uFlags & 0x40) {
+    if (pPlayer->uFlags & SKATIME_HELD) return;
+    if (pPlayer->uFlags & SKATIME_BACKWARD) {
         pPlayer->fTime -= fStep;
         if (pPlayer->fTime < fStart) {
             if (pPlayer->nPlays != 0 && pPlayer->nPlays > 0) {
@@ -662,7 +662,7 @@ void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
             }
             if (pPlayer->uFlags & 0x20) {
                 pPlayer->fTime = fStart;
-                pPlayer->uFlags ^= 0x40;
+                pPlayer->uFlags ^= SKATIME_BACKWARD;
                 pPlayer->uFlags |= 4;
                 return;
             }
@@ -678,7 +678,7 @@ void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
             if (pPlayer->nPlays == 0) {
                 if (pPlayer->uFlags & 0x100) {
                     pPlayer->fTime = 0.0f;
-                    pPlayer->uFlags &= ~0x105;
+                    pPlayer->uFlags &= ~(0x100 | 4 | SKATIME_HELD);
                     pPlayer->nUnread1 = 0;
                     pPlayer->nPlays = 1;
                     return;
@@ -689,7 +689,7 @@ void SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT) {
             }
             if (pPlayer->uFlags & 0x20) {
                 pPlayer->fTime = fEnd;
-                pPlayer->uFlags ^= 0x40;
+                pPlayer->uFlags ^= SKATIME_BACKWARD;
                 pPlayer->uFlags |= 4;
                 return;
             }
@@ -713,7 +713,7 @@ void SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNode
                                    + cosf(7.0f * pPlayer->fIdleClock / 3.0f)))) /
                              6.0f;
     if (gPlayers[nPlayer].nClub == CLUB_PUTTER_e) {
-        if (pChar->nGroup == 9) {
+        if (pChar->nGroup == IGSKA_TAP_IN) {
             fSmoothRand *= 0.033f;
         } else {
             fSmoothRand *= 0.3f;
@@ -724,38 +724,38 @@ void SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNode
     fDelta = (pPlayer->fIdleCentre - fSmoothRand) - pPlayer->fTime;
     if (fDelta < 0.0f) {
         fDelta = -fDelta;
-        pPlayer->uFlags |= 0x40;
+        pPlayer->uFlags |= SKATIME_BACKWARD;
     } else {
-        pPlayer->uFlags &= ~0x40;
+        pPlayer->uFlags &= ~SKATIME_BACKWARD;
     }
     SKATime_Update(pPlayer, pNode, fDelta);
 }
 
-// Pauses the player at pAnim: sets uFlags bit 1 (0x2), which Character_UpdateAnimation turns into
-// the hold bit 0 once it has posed the frame. Character.anim is still declared as bytes, so this
+// Pauses the player at pAnim: sets SKATIME_PAUSED, which Character_UpdateAnimation turns into
+// SKATIME_HELD once it has posed the frame. Character.anim is still declared as bytes, so this
 // and the next two take the player's address as a u8*.
 void SKATime_Pause(u8* pAnim) {
-    ((TSKATime*)pAnim)->uFlags |= 2;
+    ((TSKATime*)pAnim)->uFlags |= SKATIME_PAUSED;
 }
 
-// Lets the player at pAnim run again: clears its pause and hold bits (uFlags bits 1 and 0).
+// Lets the player at pAnim run again: clears SKATIME_PAUSED and SKATIME_HELD.
 void SKATime_UnPause(u8* pAnim) {
-    ((TSKATime*)pAnim)->uFlags &= ~3;
+    ((TSKATime*)pAnim)->uFlags &= ~(SKATIME_PAUSED | SKATIME_HELD);
 }
 
-// Sets the player's time to fTime, which may be a code (SKATime_MapTime: -10000 its end, -20000
-// now, -30000 its start).
+// Sets the player's time to fTime, which may be a code (SKATime_MapTime: ANIMTIME_END its end, ANIMTIME_NOW
+// now, ANIMTIME_START its start).
 void SKATime_SetTime(u8* pAnim, f32 fTime) {
     TSKATime* pPlayer = (TSKATime*)pAnim;
 
     pPlayer->fTime = SKATime_MapTime(fTime, pPlayer->fTime, pPlayer->fStart, pPlayer->fEnd);
 }
 
-// A time that may be a code: -10000 is the end, -20000 now, -30000 the start.
+// A time that may be a code: ANIMTIME_END is the end, ANIMTIME_NOW now, ANIMTIME_START the start.
 static f32 SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd) {
-    if (-10000.0f == fTime) return fEnd;
-    if (-20000.0f == fTime) return fNow;
-    if (-30000.0f == fTime) return fStart;
+    if (ANIMTIME_END == fTime) return fEnd;
+    if (ANIMTIME_NOW == fTime) return fNow;
+    if (ANIMTIME_START == fTime) return fStart;
     return fTime;
 }
 
@@ -927,7 +927,7 @@ static f32 SKATime_CalcStep(TSKATime* pPlayer, f32 fT) {
         }
         if (pPlayer->fEase <= 0.0f) {
             pPlayer->uFlags &= ~0x10;
-            pPlayer->uFlags |= 1;
+            pPlayer->uFlags |= SKATIME_HELD;
             pPlayer->fEase = 0.0f;
             return fStep;
         }

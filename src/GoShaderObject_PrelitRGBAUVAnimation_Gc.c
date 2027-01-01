@@ -1,4 +1,4 @@
-// GoShaderObject_PrelitRGBAUVAnimation_Gc.c: the static hooks of row 4 of the shader-object table,
+// GoShaderObject_PrelitRGBAUVAnimation_Gc.c: the static hooks of SD_TYPE_PRELIT_RGBA_UV_ANIMATION,
 // model parts drawn from a display list whose texture coordinates go through a texture
 // animation's matrix, so the texture scrolls.
 

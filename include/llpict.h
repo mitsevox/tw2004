@@ -111,6 +111,8 @@ u8*  PictFrame_GetPlaneU(PictFrame* pFrame);    // U
 u8*  PictFrame_GetPlaneY(PictFrame* pFrame);    // Y
 // A movie's picture and decoder (LLVideo.c): pfnRead(pArg) hands the decoder its next data.
 void Pict_Free(LLPict* pPict);        // frees the picture and its pixels (NULL: nothing)
+void Pict_InitModule(void);
+void Pict_CloseModule(void);
 void Pict_AfterFree(void);                 // empty
 void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, PictFile* (*pfnRead)(void* pArg),
                     void* pArg);
@@ -127,8 +129,6 @@ extern void** gpPictWorkBuffer;
 
 // A picture from a "MADk" file in memory (LLPict_Gc.c).
 LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize);
-void    Pict_InitModule(void);
-void    Pict_CloseModule(void);
 
 // LLPictInt.c
 void    PictInt_InitModule(void);           // nothing to do

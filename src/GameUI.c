@@ -205,7 +205,7 @@ static void GUI_UpdateAllUIData(void) {
     GUI_UpdateUIData6();
     fn_80062C38();
     fn_80062C5C();
-    fn_8006A8B0();
+    GUI_UpdateWindUIData();
 }
 
 // Opens the pause menu, once (nothing while already paused): pending UI message 0x31 flagged

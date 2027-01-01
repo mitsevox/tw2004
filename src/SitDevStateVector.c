@@ -347,9 +347,8 @@ static void modifyInitialLie(s32* pClass, int nSurface) {
     }
 }
 
-// State value 32: how the hole's weather effect bit 1 (lbl_802811F0 flag 0x2, Weather_IsRaining; rolled
-// per hole by fn_8006F650) changed from the last hole: 1 it began (SitDev_WeatherEffectBegan), 3 it
-// ended (SitDev_WeatherEffectEnded), 2 it goes on, 0 it is off.
+// State value 32: how the rain changed from the last hole: 1 it began (SitDev_WeatherEffectBegan), 3
+// it ended (SitDev_WeatherEffectEnded), 2 it goes on, 0 there is none.
 static int SitDev_GetWeatherChangeCondition(void) {
     int nResult;
     u8 bFlag;
@@ -367,27 +366,26 @@ static int SitDev_GetWeatherChangeCondition(void) {
     return nResult;
 }
 
-// Whether weather effect bit 1 ended with this hole: off now, on for the last hole
-// (SitDev_WeatherEffectWasOn), and bNewRound clear (set at round start, cleared by the first normal
-// weather pick).
+// Whether the rain ended with this hole: the last hole had it, this one does not, and weather has
+// been picked since the round began.
 static u8 SitDev_WeatherEffectEnded(void) {
     int bResult = 0;
-    if (!Weather_IsRaining() && !lbl_802811F0->bNewRound && SitDev_WeatherEffectWasOn()) {
+    if (!Weather_IsRaining() && !gpWeatherMgr->bNewRound && SitDev_WeatherEffectWasOn()) {
         bResult = 1;
     }
     return bResult;
 }
 
-// Whether weather effect bit 1 was on for the last hole (uPreviousFlags, the flags fn_8006FBF8 kept).
+// Whether it rained on the last hole.
 static u8 SitDev_WeatherEffectWasOn(void) {
-    return lbl_802811F0->uPreviousFlags & 2;
+    return gpWeatherMgr->uLastHoleFlags & WEATHER_RAIN;
 }
 
-// Whether weather effect bit 1 began with this hole: on now, and off for the last hole
-// (SitDev_WeatherEffectWasOn) or bNewRound still set (no normal weather pick since the round began).
+// Whether the rain began with this hole: it rains, and the last hole was dry or the round has just
+// begun.
 static u8 SitDev_WeatherEffectBegan(void) {
     int bResult = 0;
-    if (Weather_IsRaining() && (!SitDev_WeatherEffectWasOn() || lbl_802811F0->bNewRound)) {
+    if (Weather_IsRaining() && (!SitDev_WeatherEffectWasOn() || gpWeatherMgr->bNewRound)) {
         bResult = 1;
     }
     return bResult;

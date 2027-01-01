@@ -287,7 +287,7 @@ void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView) {
             if ((gSession.nGameType == GAMESTATE_FE_RUN || ViewController_IsActive(i))
                 && ViewController_GetRenderContext(i)
                 != NULL) {
-                pLens = ((Camera*)ViewController_GetRenderContext(i))->unk10;
+                pLens = ((Camera*)ViewController_GetRenderContext(i))->pLens;
                 if (pPos == NULL) {
                     pPos = pInst->vPos;
                 }

@@ -16,11 +16,10 @@ UISColorVectorT* gpUITextColourAdd;
 UISColorVectorT* gpUITextColourMul;
 
 // UFont.c's text state setters.
-void FO_vSetCurrentAddMode(s32 nMode);  // 1: strings are drawn at once, 0: queued
+void FO_vSetCurrentAddMode(s32 nMode);  // FO_ADD_*
 void UFont_SetFont(s32 nFont);
 void fn_80012B6C(f32 f);
 void fn_80012B9C(f32 fX, f32 fY);
-void fn_80012C84_SetFlags(s32 uFlags);                           // 1/2: the alignment
 
 void UIText_SetFontShadowColour(f32* pColor);
 void UIText_SetFontShadowOffset(f32 fX, f32 fY);
@@ -161,14 +160,14 @@ void UIText_Draw(UIText* pText) {
         aColor[3] = 0.5f;
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    fn_8006A9AC(aColor);
+    FO_vSetCurrentColorRGB(aColor);
     fn_80012CB4_SetWordWrapBox(fX, fY, fW, fH);
     if (pText->nFlags & 1) {
         uFlags |= FO_TEXT_CENTER_X;
     } else if (pText->nFlags & 2) {
         uFlags |= FO_TEXT_RIGHT;
     }
-    fn_80012C84_SetFlags(uFlags);
+    FO_vSetCurrentTextMode(uFlags);
     if (0.0f != aColor[3]) {
         UFont_DrawString(szText, 0.0f, 0.0f);
         RenderState_SetScissor(0, 0, 0x200, 0x1C0);
@@ -257,45 +256,43 @@ void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg
     }
 }
 
-// Strings are drawn at once from now on, not queued (FO_vSetCurrentAddMode 1); uiProcessInterface.c
+// Strings are drawn at once from now on, not queued (FO_ADD_AT_ONCE); uiProcessInterface.c
 // calls it when it resets the UI.
 void UIText_SetFontDrawAtOnce(void) {
-    FO_vSetCurrentAddMode(1);
+    FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
 }
 
-// Strings are queued again (FO_vSetCurrentAddMode 0); uiProcessInterface.c calls it as the UI
-// closes.
+// Strings are queued again (FO_ADD_QUEUED); uiProcessInterface.c calls it as the UI closes.
 void UIText_SetFontDrawQueued(void) {
-    FO_vSetCurrentAddMode(0);
+    FO_vSetCurrentAddMode(FO_ADD_QUEUED);
 }
 
-// The text shadow's colour: pColor packed into the font settings' uC8, with colour mode 0x12 (nC4),
-// which draws in that one colour.
+// The text shadow's colour: pColor packed into the font settings' shadowColor.
 void UIText_SetFontShadowColour(f32* pColor) {
-    FO_spGetCurrentPacket()->nC4 = 0x12;
-    UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->uC8);
+    FO_spGetCurrentPacket()->nShadowColor = FO_COLOR_CUSTOM;
+    UFont_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->shadowColor);
 }
 
-// How far the text shadow is moved (the font settings' fCC, fD0): fX across, fY down.
+// How far the text shadow is moved: fX across, fY down.
 void UIText_SetFontShadowOffset(f32 fX, f32 fY) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
     pCtx = FO_spGetCurrentPacket();
-    pCtx->fCC = fX;
-    pCtx->fD0 = fY;
+    pCtx->fShadowOffsetX = fX;
+    pCtx->fShadowOffsetY = fY;
 }
 
-// The point text is aligned on with alignment flags 4 and 0x400 (the font settings' fBC, fC0, as
-// fractions of the text's size): UIText_Draw sets it to the pivot of a turned text.
+// The point text is aligned on with FO_TEXT_ALIGN_POINT_X and _Y (as fractions of the text's size):
+// UIText_Draw sets it to the pivot of a turned text.
 void UIText_SetFontAlignPoint(f32 fX, f32 fY) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
     pCtx = FO_spGetCurrentPacket();
-    pCtx->fBC = fX;
-    pCtx->fC0 = fY;
+    pCtx->fAlignPointX = fX;
+    pCtx->fAlignPointY = fY;
 }
 
-// The angle text is turned by (the font settings' fB8; 0: not turned).
+// The angle text is turned by (0: not turned).
 void UIText_SetFontAngle(f32 fAngle) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
     pCtx = FO_spGetCurrentPacket();
-    pCtx->fB8 = fAngle;
+    pCtx->fAngle = fAngle;
 }

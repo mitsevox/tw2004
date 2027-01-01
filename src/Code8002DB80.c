@@ -214,10 +214,10 @@ int Golfer_GetAttribute(Player* pPlayer, int nAttr, int nMode) {
     return nValue;
 }
 
-void fn_8002E258(void) {
+void Players_OpenOnce_Empty(void) {
 }
 
-void fn_8002E25C(void) {
+void Players_CloseOnce_Empty(void) {
 }
 
 // Every player in the session, from the session's golfer, controller and bag arrays; odd
@@ -304,7 +304,8 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
             p->nView[1] = 2;
             ViewController_SetActivePlayerNumber(p->nView[1], nPlayer);
             nView = p->nView[1];
-            CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x19, nPlayer, nView);
+            CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, nPlayer,
+                                          nView);
         } else {
             p->nView[1] = 0;
             ViewController_SetActivePlayerNumber(p->nView[1], nPlayer);
@@ -526,7 +527,7 @@ void Options_SetDefaults(GameOptions* pOpt) {
     pOpt->aOptionFlags[2]    = 1;
     pOpt->bGimmes  = 1;
     pOpt->bSkipCameras = 0;
-    pOpt->nWeather = 2;
+    pOpt->nWeather = WEATHER_OPTION_CHANGING;
     pOpt->nWind    = 0;
     pOpt->nMenuOnlyOption      = 0;
     pOpt->nGreenSpeed = 1;

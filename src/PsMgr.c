@@ -1,7 +1,7 @@
 // PsMgr.c: the manager of the weather particle effects (include/psmgr.h). Only kind 0, the rain, is
-// made on the GameCube: fn_800A2A80 creates it and rescales the hole's light colours to match
-// (ambient x 1 + 0.55 s, directional x 0.45 + 0.55 s: brighter at the default 0.9), fn_800A2BBC and
-// fn_800A2C08 run and draw it.
+// made on the GameCube: PsMgr_StartEffect creates it and rescales the hole's light colours to match
+// (ambient x 1 + 0.55 s, directional x 0.45 + 0.55 s: brighter at the default 0.9), PsMgr_Update and
+// PsMgr_Draw run and draw it.
 
 #include "psmgr.h"
 #include "golfer.h"
@@ -43,7 +43,7 @@ static void fn_800A27FC(f32 fDir, f32 fPoint) {
     }
 }
 
-void fn_800A2934(void) {
+void PsMgr_Init(void) {
     int i;
     gpPsMgrState->nFrameToggle = 0;
     for (i = 0; i < PS_NUM_KINDS; i++) {
@@ -51,7 +51,7 @@ void fn_800A2934(void) {
     }
 }
 
-void fn_800A2958(void) {
+void PsMgr_Shutdown_Empty(void) {
 }
 
 // Has the stream loader hand 'sfxd' objects to this file's handler.
@@ -88,40 +88,41 @@ static void fn_800A29B4(TStreamData* pObject) {
 }
 
 // fake match: stands in for a function the original linker stripped. The file's pool has 1.0 before
-// fn_800A2A80's 0.9 (0x80283F18, 0x80283F1C); its body is unknown, this one only reproduces the order.
+// PsMgr_StartEffect's 0.9 (0x80283F18, 0x80283F1C); its body is unknown, this one only reproduces the order.
 static f32 PsMgr_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-s32 fn_800A2A80(s32 nKind, f32* pArg, s32 n3) {
+s32 PsMgr_StartEffect(s32 nKind, f32* pArg, s32 n3) {
     f32 fStrength;
     switch (nKind) {
-    case 1:
-        if (n3) {                       // fake match: prevents MWCC from collapsing case 1 into default
+    case PS_KIND_RAIN_1:
+        if (n3) {                       // fake match: prevents MWCC from collapsing this case into default
             break;
         }
         break;
-    case 0:
-        gPsMgrEffects[0] = Circular_MemAllocFunc(0x28, MEMTYPE_LOW, 32, "PsMgr.c", 530);    // the rain object
+    case PS_KIND_RAIN:
+        gPsMgrEffects[PS_KIND_RAIN] = Circular_MemAllocFunc(0x28, MEMTYPE_LOW, 32, "PsMgr.c",
+                                                       530);    // the rain object
         if (pArg != NULL) {
             fStrength = *pArg;
         } else {
             fStrength = 0.9f;
         }
-        SD_vShaderObject_Rain_Dynamic_Init(gPsMgrEffects[0], &fStrength);
+        SD_vShaderObject_Rain_Dynamic_Init(gPsMgrEffects[PS_KIND_RAIN], &fStrength);
         fn_800A27FC(1.0f + 0.55f * fStrength, 0.45f + 0.55f * fStrength);
         break;
     }
     return 0;
 }
 
-void fn_800A2B34(s32 nKind) {
+void PsMgr_StopEffect(s32 nKind) {
     switch (nKind) {
-    case 1:
+    case PS_KIND_RAIN_1:
         return;
-    case 0:
+    case PS_KIND_RAIN:
         if (gPsMgrEffects[nKind] != NULL) {
-            fn_800B4F24(gPsMgrEffects[nKind]);
+            SD_vShaderObject_Rain_Dynamic_Close(gPsMgrEffects[nKind]);
             Circular_MemFreeFunc(gPsMgrEffects[nKind]);
             gPsMgrEffects[nKind] = NULL;
         }
@@ -129,20 +130,20 @@ void fn_800A2B34(s32 nKind) {
     }
 }
 
-void fn_800A2BA8(void) {
+void PsMgr_StartFrame(void) {
     gpPsMgrState->nFrameToggle = 1 - gpPsMgrState->nFrameToggle;
 }
 
-void fn_800A2BBC(int nView) {
+void PsMgr_Update(int nView) {
     f32 fFrameTime;
-    if (gPsMgrEffects[0] != NULL) {
+    if (gPsMgrEffects[PS_KIND_RAIN] != NULL) {
         fFrameTime = gSession.fFrameTime;
-        fn_800B52D4(gPsMgrEffects[0], &fFrameTime, 0);
+        SD_vShaderObject_Rain_Dynamic_Refresh(gPsMgrEffects[PS_KIND_RAIN], &fFrameTime, 0);
     }
 }
 
-void fn_800A2C08(int nView) {
-    if (gPsMgrEffects[0] != NULL) {
-        fn_800B4FA4(gPsMgrEffects[0]);
+void PsMgr_Draw(int nView) {
+    if (gPsMgrEffects[PS_KIND_RAIN] != NULL) {
+        SD_vShaderObject_Rain_Dynamic_Render(gPsMgrEffects[PS_KIND_RAIN]);
     }
 }

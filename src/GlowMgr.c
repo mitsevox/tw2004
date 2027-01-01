@@ -12,13 +12,13 @@ static void ColGlow_SetCurrentList(int theListIndex);
 void GLW_vInitModule(int iNumberOfViewports) {
     ColGlow_InitModule();
     ColGlow_SetCurrentList(0);
-    FadeGlow_InitModule();
+    FadeGlow_Init();
     SF_vInitModule(iNumberOfViewports);
 }
 
 void GLW_vCloseModule(void) {
     SF_vCloseModule();
-    FadeGlow_CloseModule();
+    FadeGlow_Shutdown();
     ColGlow_CloseModule();
 }
 
@@ -33,7 +33,7 @@ void GLW_vUpdateGlows(int iViewportID) {
 // Queues the fading nodes' glows, draws the glow list, then gives the current render camera the
 // identity model matrix. iViewportID is not read.
 void GLW_vRenderGlows(int iViewportID) {
-    FadeGlow_RenderAll();
+    FadeGlow_DrawAll();
     RC_spGetCurrentRenderCtx();
     ColGlow_RenderAllGlowInCurrentList();
     RC_vSetRenderCtxTransformationMatrix(RC_spGetCurrentRenderCtx(), NULL);
@@ -41,7 +41,7 @@ void GLW_vRenderGlows(int iViewportID) {
 
 // Makes list theListIndex the one glows are queued on and drawn from.
 static void ColGlow_SetCurrentList(int theListIndex) {
-    gpCurrentGlowList = &gaGlowLists[theListIndex];
+    gpCurrentGlowList = &gGlowLists[theListIndex];
 }
 
 void ColGlow_ResetCurrentList(void) {

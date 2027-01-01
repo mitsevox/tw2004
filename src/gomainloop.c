@@ -1,311 +1,105 @@
-// gomainloop.c (TW06's gomainloop.c, golf/mainloop/gomainloop.c; GO_vInitIG): the game's main
-// loop: starting up and shutting down every system, the frame update and the render passes.
-// gSession.nGameType picks the loop's work: the start-up screens, the front end, a round, or
-// leaving the game (GAME_MODE_e).
+// gomainloop.c: the game's main loop: starting up and shutting down every system, the frame update
+// and the render passes. gSession.nGameType picks the loop's work: the start-up screens, the front
+// end or a round (GAME_MODE_e).
 
 #include "game.h"
+#include "dynobj.h"
 #include "psmgr.h"
 #include "lighting.h"
+#include "shadow.h"
+#include "comiccam.h"
+#include "breakline.h"
+#include "greengrid.h"
+#include "grassshader.h"
+#include "uiobject.h"
+#include "sitdev.h"
+#include "trax.h"
+#include "core/startup.h"
 #include "core/memcard.h"
 #include "core/gbacable.h"
 #include "core/goaram.h"
 #include "core/audcontainers.h"
+#include "core/gameaudio.h"
+#include "core/easb.h"
 #include "game/frontend.h"
+#include "game/modes/ladder.h"
 #include "frontend/fe.h"
+#include "lldyntex.h"
 #include "llpict.h"
+#include "llvideo.h"
 #include "ustream.h"
+#include "charstate.h"
+#include "shaderdata.h"
 #include "glows.h"
+#include "unsorted/cull.h"
 
-void*       lbl_80281E60;
-FB_SFrameBuffer* lbl_80281E5C;
-void*       lbl_80281E58;
-void*       lbl_80281E54;
-u8          lbl_80281E50;
+// The render context for what covers the whole screen, whatever views are open, and its three parts:
+// made when a game type starts, released when it ends (the start-up screens leave the camera).
+static CamLens*         gpGOCamera;
+static FB_SFrameBuffer* gpGOFrameBuffer;
+static VM_SViewport*    gpGOViewport;
+static void*            gpGORenderCtx;
 
-// The other systems' start-up, shut-down and per-frame calls, from their files (most are not
-// decompiled yet; the types are from the calls here).
-void fn_800080D0(void);
-void fn_800080D4(void);
-void fn_800081C4(void);
-void fn_8000F060(void);
-void fn_8000F0E8(void);
-void fn_800103C0(void);
-void fn_8001049C(void);
-void fn_8001058C(void);
-void FO_vInitModule(void);
-void FO_vCloseModule(void);
-void UFont_DrawQueue(void);
-void fn_800136F4(void);
-void fn_80013718(void);
-void RC_vSetCurrentRenderCtx(void* pCamera);        // the current render camera (gppCurrentRenderCtx)
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-void DS_vInitModule(void);
-void DS_vCloseModule(void);
-void fn_80016198(void);
-void fn_800162A0(void);
-void CharacterTex_TextureLoader(void);
-void Character_PostInit(void);
-void Character_ClipTest(Character* pChar, int nPlayer);
-void Character_PreRenderAll(void);
-void Character_UpdateAll(f32 fFrameTime);
-void Character_InitIG(void);
-void Character_CloseIG(void);
-void Character_InitFE(void);
-void Character_CloseFE(void);
-void Legacy_Character_InitModule(void);
-void Legacy_Character_CloseModule(void);
-void Character_FreeFEGolfers(void);
-void SkeletalObject_RenderShadowsAll(void);
-void SkeletalObject_ClipTestAll(void);
-void Character_UpdateClothesFE(void);
-void Character_UpdateClothesIG(void);
-void Character_ResetTimeScalesOnCombo(void);
-void fn_80029FC8(void);
-void fn_8002A020(void);
-void fn_8002E258(void);
-void fn_8002E25C(void);
-void fn_8002F180(void);
-void fn_8002F32C(s32 nSurface);
-void Pict_InitModule(void);
-void Pict_CloseModule(void);
-void Ter_vInitModule(void);
-void Ter_DrawPostDrawPatches(void);
-void Ter_DrawPostDrawObjects(void);
-void Ter_AnimateObjects(void);
-void Ter_DrawHoleView(int nView);
-void RenderState_SetFogEnd(f32 f);
-void RenderState_SetFogStart(f32 f);
-void RenderState_SetFogColour(u8 r, u8 g, u8 b);
-void CharacterRender_SetCurrentBuffer(s32 nField);
-void SKN_DrawBoneTris(int nView);
-void RC_ApplyCurrentViewport(void);
-void fn_80037F80(void);
-void fn_80038128(void);
-void fn_800382E0(void);
-void fn_80038968(void);
-void fn_800389C0(void);
-void fn_80039358(int nView);
-void fn_80045660(void);
-void fn_80045848(int nPlayer);
-void fn_80045D18(void);
-void fn_80045D5C(void);
-void DynObj_InitModule(void);
-void DynObj_CloseModule(void);
-void DynObj_UpdateDynamicObjects(void);
-void DynObj_RenderDynamicObjects(s32 nView);
-void DynObj_RenderBalls(int nView);
-void DynObj_InitModuleEmpty(void);
-void DynObj_CloseModuleEmpty(void);
-void Kernel_InitModule(void);
-void Kernel_CloseModule(void);
-void Kernel_InitOnStartup(void);
-void Kernel_CloseOnShutdown(void);
-void Physics_InitOnce(void);
-void Physics_InitModule(void);
-void Physics_CloseModule(void);
-void Wind_vInitModule(void);
-void Wind_vCloseModule(void);
-void SW_vInitModule(void);
-void SW_vCloseModule(void);
-void SW_vUIUpdateBlurBuffer(int nPlayer);
-void SW_vUIUpdateIK(int nPlayer);
-void SW_vUIRender2D(int nPlayer);
-void SW_vUIRender3D(int nPlayer);
-void fn_80062E00(void);
-void fn_80062E20(void);
-int  CameraController_GetClippedShadow(void);
-void EVENT_InitForGame(void);
-void SitDev_vInitModule(void);
-void SitDev_vCloseModule(void);
-void TARGET_Init(void);
-void fn_80067CD4(int nPlayer);
-void SitDev_ProcessEventQueue(void);
-void fn_8006E2A4(void);
-void fn_8006E424(void);
-void fn_8006F14C(void);
-void fn_8006F150(void);
-void fn_8006F608(void);
-void fn_8006F64C(void);
-void fn_8007185C(void);
-void fn_80071890(void);
-void fn_800718C4(void);
-void LLVideo_InitModule(void);
-void FE_vOpenONCE(void);
-void FE_vInitModule(void);
-void FE_vCloseModule(void);
-void IG_InitGameMessages(void);
-void FE_CharMgrClose(void);
-void FE_StreamUpdateState(void);
-void FE_SetupCamera(void);
-void FE_vRenderGolferAllPhase1(void);
-void FE_vRenderGolferAllPhase2(void);
-void FE_vFreeUnusedCharacters(void);
-u8   FE_IsGolferRenderAllowed(void);
-u8   UI_IsClosed(void);
-void UI_vInitModule(void);
-void UI_SendPendingMessages(void);
-void UI_vCloseModule(void);
-void UI_ExitFade(void);
-void UI_FreeMarkedEntryPictures(void);
-void UI_FreeLoadingBarTexture(void);
-void fn_80093AD4(void);
-void fn_80093D14(void);
-void BS_vInit(void);
-void BS_vClose(void);
-void fn_80098A98(void);
-void fn_80098B5C(void);
-void fn_80099344(f32 fFrameTime);
-void fn_8009A16C(void);
-u8   fn_8009A180(void);
-void DEMO_Restore(void);
-void fn_8009B134(void);
-void GR_vClose(void);
-void GR_UpdateGreenGrid(int nView);
-void GR_DrawGreenGrid(int nView);
-void fn_800A2064(void);
-void fn_800A2E14(void);
-void fn_800A3A84(void);
-void Gaud_Monitor(void);
-void Gaud_InitFE(void);
-void Gaud_ExitFE(void);
-s32  Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused);
-void UI_Obj_CloseModule(void);
-void Startup_Update(void);
-void Startup_InitGameMessages(void);
-void fn_800B2724(void);
-void fn_800B2734(void);
-void fn_800B28D4(Character* pChar, int nView, u8 bFlat);
-void fn_800B2FB0(Character* pChar, int nView, u8 bFlat);
-void ComicCam_InitComicCam(void);
-void ComicCam_CloseComicCam(void);
-void UI_EATraxDraw(void);
-void fn_800BA940(void);
-void fn_800BAA4C(void);
-void fn_800BAA50(int nPlayer);
-void fn_800BAB80(int nPlayer);
-void SitDev_ThrowBallHitDelayedEvent(void);
-void BreakLine_InitModule(void);
-void BreakLine_CloseModule(void);
-void AnimStream_Update(void);
-void GameEffects_InitGameEffectSettings(void);
-f32  GameEffects_AdjustTimeRate(f32 fFrameTime);
-void GameEffects_RenderGameBreakerEffects(void);
-void GameEffects_UpdateGameEffects(int nPlayer);
-void GM_vInitModuleONCE(void);
-void GM_vCloseModuleONCE(void);
-void GM_InitModule_PreDataStream(void);
-void GM_InitModule_PostDataStream(void);
-void GM_DeInitModule(void);
-void GM_SetupDefaultProfile(void);
-void GUI_ClearControllersPulled(void);
-s32  SpeedGolf_IsRunning(int nPlayer);
-void GameMode4_CloseFE(void);
-void FE_CrAP_InitModule(void);
-void FE_CrAP_CloseModule(void);
-void fn_8010A448(int nSize);
-void fn_8010A4E8(void);
-void fn_8010BF68(void);
-void FE_LogoDesign_OpenOnce(void);
-void FE_LogoDesign_CloseOnce(void);
-void FE_LogoDesign_InitModule(void);
-void FE_LogoDesign_CloseModule(void);
-void FE_LogoDesign_UploadCustomLogo(void);
-void fn_80110390(void);
-void fn_8011407C(void);
-void Grass_InitModule(void);
-void Grass_CloseModule(void);
-void Grass_UpdateView(void);
-void Grass_Render(void);
-void EASBio_InitOnce(void);
-void fn_80124B54(void);
-void fn_801250C0(void);
-void fn_80124C10(void);
-void AI_TargetsInit(void);
-void BreakLine_Update(int nView);
-void FE_movieFade(void);
-void GM_CheckControllerPulled(void);
-void GM_Update(void);
-void GR_vInit(void);
-void Luck_InitIG(void);
-void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide);
-void Players_Reset(void);
-void Players_SetupAll(void);
-void fn_80037DD8(void);
-void PsBallFx_InitModule(void);
-void fn_800B251C_ShadowInit(u8 bHigh);
-void UI_Obj_InitModule(void);
-void FE_vUpdateGolferAll(void);
+static u8 gbGOFEFrameDrawn;     // the front end has drawn a frame: its interface is drawn from the
+                                // second one on
 
-f32  fn_8006C630(void);
-void fn_8006C63C(void);
-void fn_8006C69C(void);
-void fn_8006C6F0(void);
-void fn_8006C720(void);
-void fn_8006C770(void);
-void fn_8006C7A8(void);
-void fn_8006C854(void);
-void fn_8006C8EC(int nView);
-void fn_8006C968(void);
-void GO_vInitFE(void);
-void fn_8006CB2C(void);
-void GO_vInitIG(void);
-void fn_8006CDC4(void);
-void fn_8006CEFC(void);
-void fn_8006CFC8(void);
-static u8 GO_bMainLoopDone(void);
-u8   fn_8006D1C0(int nView);
-void fn_8006D27C(void);
-void fn_8006D7E8(void);
-void fn_8006D838(void);
-void fn_8006D8E8(void);
-void fn_8006DC20(f32 f);
-u8   fn_8006DC34(void);
-void fn_8006DC40(int nField);
-void fn_8006DC44(void);
-void fn_8006DC48(void);
-void fn_8006DC4C(int n);
-void fn_8006DC78(void);
-void fn_8006DCA0(int n);
-void fn_8006DCA4(int n);
-void fn_8006DCA8(s32 nWidth, s32 nHeight, s32 nC, s32 nKind);
-void fn_8006DD44(void);
-void fn_8006DD84(void);
-void fn_8006DDA8(void);
-void fn_8006DDE8(s32 nRow);
-void fn_8006DE28(void);
-void fn_8006DE68(s32 nRow);
-void fn_8006DEA8(void);
-void fn_8006DEE8(s32 nRow);
-void fn_8006DF28(void);
-void fn_8006DF68(s32 nRow);
-void fn_8006DFA8(void);
-void fn_8006DFE8(s32 nRow);
-void fn_8006E028(void);
-void fn_8006E068(s32 nRow);
-void fn_8006E0A8(void);
-void fn_8006E0AC(void);
-void fn_8006E0B0(void);
-void fn_8006E0B4(void);
-void fn_8006E0B8(void);
-void fn_8006E0BC(void);
-u8   fn_8006E0C0(void);
-void fn_8006E0F8(void);
+static s32 gGOViewDrawOrder[VIEWCONTROLLER_NUM_VIEWS] = {0, 1, 2, 3};
 
-s32 lbl_801888D0[VIEWCONTROLLER_NUM_VIEWS] = {0, 1, 2, 3};     // the order the views are drawn in
+static void GO_vSwapAllBuffers(void);
+static void GO_vInitModules(void);
+static void GO_vCloseModules(void);
+static void GO_vSetGenericViewStates(int iViewID_p);
+static void GO_vSetGenericFrameStates(void);
+static u8   GO_vSwitchGameMode(void);
+static u8   GO_drawCharacterInViewPortTest(int viewport);
+static void GO_vRenderInGame(void);
+static void GO_vRenderStartup(void);
+static void GO_vRenderFE(void);
+static void GO_SetUIDrawDepth(f32 fDepth);
+static u8   GO_IsHoleQueued(void);
+static void GO_SwapAllBuffers_Empty(int nField);
+static void GO_InitModules_Empty(void);
+static void GO_CloseModules_Empty(void);
+static void GO_ClearCurrentRenderCtxScreen(u32 uFlags);
+static void GO_ApplyCurrentRenderCtx(void);
+static void GO_InitGameType_Empty(int bFrontEnd);
+static void GO_CloseGameType_Empty(int bFrontEnd);
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind);
+static void GO_DestroyScreenCopy(void);
+static void GO_SendCloseIGMessage(void);
+static void GO_RunFrameEndHooks(void);
+static void GO_RunFrameEndHook(s32 nType);
+static void GO_RunViewEndHooks(void);
+static void GO_RunViewEndHook(s32 nType);
+static void GO_RunViewResumeHook(s32 nType);
+static void GO_RunViewSuspendHook(s32 nType);
+static void GO_RunViewStartHooks(void);
+static void GO_RunViewStartHook(s32 nType);
+static void GO_RunFrameStartHooks(void);
+static void GO_RunFrameStartHook(s32 nType);
+static void GO_RunFrameEndHooks_Empty(void);
+static void GO_RunViewEndHooks_Empty(void);
+static void GO_RunViewResumeHooks_Empty(void);
+static void GO_RunViewSuspendHooks_Empty(void);
+static void GO_RunViewStartHooks_Empty(void);
+static void GO_RunFrameStartHooks_Empty(void);
+static u8   Weather_IsLastHoleOfSpell(void);
+static void GO_UpdateSunFlareAfterFrame(void);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802838C0), before the constants fn_8006C968 uses first; its body is unknown.
+// fake match: never called, puts 1.0 first among the file's float constants
 static f32 gomainloop_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-f32 fn_8006C630(void) {
-    return lbl_802811F0->fAmount;
+// How hard it rains: 0.25 to 1, but up to 1.5 in the middle of a long spell of changing weather
+// (only meaningful while Weather_IsRaining).
+f32 Weather_GetRainStrength(void) {
+    return gpWeatherMgr->fStrength;
 }
 
-// Run inside wait loops (memory card, AnimStream): the sound (Gaud_Cycle), the GBA cable
-// (Gba_PollLink, unless Gba_GetState is -1, 0x11 or 0x12) and the reset button (latched).
-void fn_8006C63C(void) {
+// What has to keep running inside a loop that waits (for the memory card, or for an animation to
+// stream in): the sound, the link to a Game Boy Advance, and the reset button, whose press is kept.
+void GO_vMinimalMainLoop(void) {
     Gaud_Cycle();
     if (Gba_GetState() != -1 && Gba_GetState() != 0x12 && Gba_GetState() != 0x11) {
         Gba_PollLink();
@@ -316,27 +110,29 @@ void fn_8006C63C(void) {
     Displ_WaitFrameEmpty();
 }
 
-// Hands the frame parity (gDispFrameCount & 1) to fn_8006DC40 and fn_800162A4 (both empty) and,
-// outside start-up (game type 1), to CharacterRender_SetCurrentBuffer.
-void fn_8006C69C(void) {
-    fn_8006DC40(gDispFrameCount & 1);
-    fn_800162A4(gDispFrameCount & 1);
+// Each frame's start: everything with one buffer per field turns to the one for the field about to be
+// drawn. The start-up screens have no characters.
+static void GO_vSwapAllBuffers(void) {
+    GO_SwapAllBuffers_Empty(gDisplFrameCount & 1);
+    RenderView_SetField_Empty(gDisplFrameCount & 1);
     if (gSession.nGameType != GAMESTATE_STARTUP) {
-        CharacterRender_SetCurrentBuffer(gDispFrameCount & 1);
+        CharacterRender_SetCurrentBuffer(gDisplFrameCount & 1);
     }
 }
 
-void fn_8006C6F0(void) {
-    fn_8006C7A8();
+// Streams in the globals, with every system up just for that.
+void GO_vLoadGlobals(void) {
+    GO_vInitModules();
     StreamManagerGlobals_RegisterStreamClients();
     StreamManagerGlobals_StreamFiles();
     StreamManagerGlobals_UnregisterStreamClients();
-    fn_8006C854();
+    GO_vCloseModules();
 }
 
-void fn_8006C720(void) {
+// Once, as the game boots.
+void GO_vOpenONCE(void) {
     Circular_InitBuffer();
-    fn_8002E258();
+    Players_OpenOnce_Empty();
     FE_vOpenONCE();
     CA_vInitOnce();
     Physics_InitOnce();
@@ -344,55 +140,56 @@ void fn_8006C720(void) {
     STATEMAIN_OpenONCE();
     GOLFERSTATE_OpenONCE();
     GM_vInitModuleONCE();
-    fn_800A2064();
+    MC_OpenONCE();
     FE_LogoDesign_OpenOnce();
     EASBio_InitOnce();
     Circular_CloseBuffer();
 }
 
-void fn_8006C770(void) {
+// Once, as the game is left.
+void GO_vCloseONCE(void) {
     GM_vCloseModuleONCE();
     STATEMAIN_CloseONCE();
     GOLFERSTATE_CloseONCE();
     CA_vCloseOnce();
     UserManager_CloseOnce();
-    fn_8002E25C();
+    Players_CloseOnce_Empty();
     FE_LogoDesign_CloseOnce();
 }
 
-// Starts the systems every mode needs; the session gets a new random seed.
-void fn_8006C7A8(void) {
+// Starts the systems every game type needs; the session gets a new random seed.
+static void GO_vInitModules(void) {
     u32 uSeed;
 
     REPLAY_Init();
     Circular_InitBuffer();
     AudMem_InitModule();
-    fn_800080D4();
+    LLObj_InitModule();
     Resources_InitModule();
     Stream_InitModule();
     GoARAM_InitModule();
-    fn_8000F060();
-    fn_8006DC44();
-    fn_80016198();
+    TX_vInitModule();
+    GO_InitModules_Empty();
+    PR_vInitModule();
     FO_vInitModule();
     DS_vInitModule();
     FB_vInitModule();
-    fn_8007185C();
+    SD_Init();
     VM_vInitModule();
-    fn_800136F4();
-    fn_800103C0();
+    RC_vInitModule();
+    TG_vInitModule();
     TI_vInitModule();
     Legacy_Character_InitModule();
-    fn_8002F180();
+    Session_StartRealTimeCounter();
     uSeed = Misc_CreateRandomSeed();
     gSession.nSeed = uSeed;
     Misc_InitModule(uSeed);
     Wind_vInitModule();
     fn_80045D18();
-    DynObj_InitModuleEmpty();
+    DynObj_InitModule_Empty();
     Kernel_InitOnStartup();
-    fn_8006E2A4();
-    fn_8006F14C();
+    LI_vInitModule();
+    LI_InitModules_Empty();
     LF_vInitModule();
     DynObj_InitModule();
     Network_InitModule();
@@ -400,123 +197,124 @@ void fn_8006C7A8(void) {
     LLVideo_InitModule();
 }
 
-// Shuts down what fn_8006C7A8 started.
-void fn_8006C854(void) {
+// Shuts down what GO_vInitModules started.
+static void GO_vCloseModules(void) {
     Aud_ExitSession(0);
     Network_CloseModule();
     DynObj_CloseModule();
     LF_vCloseModule();
-    fn_8006F150();
-    fn_8006E424();
+    LI_CloseModules_Empty();
+    LI_vCloseModule();
     Kernel_CloseOnShutdown();
     fn_80045D5C();
-    DynObj_CloseModuleEmpty();
+    DynObj_CloseModule_Empty();
     Wind_vCloseModule();
     Misc_CloseModule();
     Legacy_Character_CloseModule();
     TI_vCloseModule();
-    fn_8001049C();
-    fn_80013718();
+    TG_vCloseModule();
+    RC_vCloseModule();
     VM_vCloseModule();
     FB_vCloseModule();
     DS_vCloseModule();
     FO_vCloseModule();
-    fn_800162A0();
-    fn_8006DC48();
-    fn_8000F0E8();
+    PR_vCloseModule();
+    GO_CloseModules_Empty();
+    TX_vCloseModule();
     GoARAM_CloseModule();
     Stream_CloseModule();
     Resources_CloseModule();
-    fn_80071890();
-    fn_800081C4();
+    SD_Shutdown();
+    LLObj_CloseModule_Empty();
     Pict_CloseModule();
     AudMem_CloseModule();
     Circular_CloseBuffer();
 }
 
-// Makes view nView's camera the current render camera and applies it, then draws the full-screen
-// quad (fn_8006DC4C) with flags 3 in a round for views 0 and 1 while
-// CameraController_bDontClearFrameBuffer is 0, else 1.
-void fn_8006C8EC(int nView) {
-    ViewController_SetCurrentViewController(nView);
-    RC_vSetCurrentRenderCtx(ViewController_GetRenderContext(nView));
-    fn_8006DC78();
+// Gets a view ready to be drawn: its render context becomes the current one and its depth is
+// cleared. In a round the two players' views also clear the colour and alpha, except while the
+// camera asks for the picture of the last frame to be kept.
+static void GO_vSetGenericViewStates(int iViewID_p) {
+    ViewController_SetCurrentViewController(iViewID_p);
+    RC_vSetCurrentRenderCtx(ViewController_GetRenderContext(iViewID_p));
+    GO_ApplyCurrentRenderCtx();
     RC_ApplyCurrentViewport();
-    if (nView < 2 && !CameraController_bDontClearFrameBuffer() && gSession.nGameType
-        == GAMESTATE_IG_PLAY_HOLE) {
-        fn_8006DC4C(3);
+    if (iViewID_p < 2 && !CameraController_bDontClearFrameBuffer()
+        && gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
+        GO_ClearCurrentRenderCtxScreen(RC_CLEAR_KEEP_DEPTH_WRITE | RC_CLEAR_WRITE_COLOR);
         return;
     }
-    fn_8006DC4C(1);
+    GO_ClearCurrentRenderCtxScreen(RC_CLEAR_KEEP_DEPTH_WRITE);
 }
 
-// Each frame's render set-up, in every game type, before its frame is drawn: a 512 x 448 screen.
-void fn_8006C968(void) {
-    // fake match: the colour goes through float locals; the original converts them at run time
-    f32 fRG = 100.0f;
-    f32 fB = 128.0f;
+// The renderer's state before anything of a frame is drawn: the whole 512 x 448 screen, depth
+// writes on, color but not alpha written, and a blue-gray fog.
+static void GO_vSetGenericFrameStates(void) {
+    f32 fRed = 100.0f;
+    f32 fGreen = 100.0f;
+    f32 fBlue = 128.0f;
 
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetFogStart(46.875f);
     RenderState_SetFogEnd(560.25f);
-    RenderState_SetFogColour(fRG, fRG, fB);
+    RenderState_SetFogColour(fRed, fGreen, fBlue);
     RenderState_Flush();
 }
 
-// Starts the front end (game type 3).
+// Starts the front end.
 void GO_vInitFE(void) {
     int nView;
 
-    fn_8006C7A8();
-    fn_8006DCA8(384, 528, 4, 1);
-    fn_80029FC8();
-    fn_8009CC00();
+    GO_vInitModules();
+    GO_CreateScreenCopy(384, 528, 4, 1);
+    GxUtil_InitScreenCopyTexture();
+    MC_Init();
     UI_vInitModule();
     FE_CrAP_InitModule();
-    fn_8010A448(0x18000);
-    lbl_80281E60 = CA_spCreateCamera();
+    DynTex_InitModule(0x18000);
+    gpGOCamera = CA_spCreateCamera();
     CameraTuning_Init();
-    fn_80062E00();
+    CameraController_Init();
     DynamicCam_Init();
-    lbl_80281E5C = FB_spCreateFrameBuffer();
-    lbl_80281E58 = VM_spCreateViewport();
-    lbl_80281E54 = RC_spCreateRenderCtx(lbl_80281E60, lbl_80281E5C, lbl_80281E58);
-    RC_vSetCurrentRenderCtx(lbl_80281E54);
+    gpGOFrameBuffer = FB_spCreateFrameBuffer();
+    gpGOViewport = VM_spCreateViewport();
+    gpGORenderCtx = RC_spCreateRenderCtx(gpGOCamera, gpGOFrameBuffer, gpGOViewport);
+    RC_vSetCurrentRenderCtx(gpGORenderCtx);
     TI_vResetCounter(TI_COUNTER_FRONTEND);
     TI_vStartCounter(TI_COUNTER_FRONTEND);
     Aud_InitSession(0, 0, 1, 0);
     FEtm_InitFETextureMgr();
-    fn_80124B54();
+    EASBio_InitFE();
     FE_vInitModule();
     StreamManagerFrontend_RegisterStreamClients();
     Character_InitFE();
-    FE_CrAPBall_Init();
+    FEObj_InitModule();
     StreamManagerFrontend_StreamFiles();
     StreamManagerFrontend_UnregisterStreamClients();
     Player_SetGolfer(0, 0, 0, 0, 0);
     nView = gPlayers[0].nView[0];
-    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x17, 0, nView);
+    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_FRONT_END, 0, nView);
     STATEMAIN_Set(MAINSTATE_FRONTEND);
     GOLFERSTATE_Set(GS_NONE, 0);
     Gaud_InitFE();
-    FE_CrAPBall_MakeObjects();
-    fn_80037DD8();
+    FEObj_InitForRender();
+    PostFx_Init();
     FE_LogoDesign_InitModule();
-    fn_8006DCA0(1);
+    GO_InitGameType_Empty(1);
 }
 
 // Shuts the front end down.
-void fn_8006CB2C(void) {
-    fn_8006DCA4(1);
-    RC_vReleaseRenderCtx(lbl_80281E54);
+void GO_vCloseFE(void) {
+    GO_CloseGameType_Empty(1);
+    RC_vReleaseRenderCtx(gpGORenderCtx);
     FE_LogoDesign_CloseModule();
     FE_CharMgrClose();
     FE_vCloseModule();
-    VM_vReleaseViewport(lbl_80281E58);
-    FB_vReleaseFrameBuffer(lbl_80281E5C);
-    CA_vReleaseCamera(lbl_80281E60);
-    fn_80062E20();
+    VM_vReleaseViewport(gpGOViewport);
+    FB_vReleaseFrameBuffer(gpGOFrameBuffer);
+    CA_vReleaseCamera(gpGOCamera);
+    CameraController_DeInit();
     DynamicCam_DeInit();
     CameraTuning_Close();
     Character_CloseFE();
@@ -524,58 +322,58 @@ void fn_8006CB2C(void) {
     Players_Reset();
     TI_sStopCounter(TI_COUNTER_FRONTEND);
     FE_CrAP_CloseModule();
-    fn_8010A4E8();
+    DynTex_CloseModule();
     UI_vCloseModule();
     FEtm_CloseFETextureMgr();
-    fn_801250C0();
+    EASBio_ShutdownFE();
     ViewController_Delete(0);
-    fn_8009CC88();
-    fn_80037F80();
-    FE_CrAPBall_Free();
+    MC_DeInit();
+    PostFx_DeInit();
+    FEObj_CloseModule();
     GameMode4_CloseFE();
     Aud_ExitSession(1);
-    fn_8002A020();
-    fn_8006DD44();
-    fn_8006C854();
+    GxUtil_ShutdownScreenCopyTexture_Empty();
+    GO_DestroyScreenCopy();
+    GO_vCloseModules();
 }
 
-// Starts a round (game type 6). TW06: GO_vInitIG ("in game").
+// Starts a round.
 void GO_vInitIG(void) {
-    fn_8006C7A8();
-    fn_8006DCA8(256, 224, 2, 4);
-    fn_80029FC8();
-    fn_8010A448(0x6000);
-    fn_800B251C_ShadowInit(0);
+    GO_vInitModules();
+    GO_CreateScreenCopy(256, 224, 2, 4);
+    GxUtil_InitScreenCopyTexture();
+    DynTex_InitModule(0x6000);
+    Shadow_Init(0);
     UI_vInitModule();
     Session_SetupProfiles();
     Character_InitIG();
     Physics_InitModule();
-    lbl_80281E60 = CA_spCreateCamera();
-    lbl_80281E5C = FB_spCreateFrameBuffer();
-    lbl_80281E58 = VM_spCreateViewport();
-    lbl_80281E54 = RC_spCreateRenderCtx(lbl_80281E60, lbl_80281E5C, lbl_80281E58);
-    RC_vSetCurrentRenderCtx(lbl_80281E54);
+    gpGOCamera = CA_spCreateCamera();
+    gpGOFrameBuffer = FB_spCreateFrameBuffer();
+    gpGOViewport = VM_spCreateViewport();
+    gpGORenderCtx = RC_spCreateRenderCtx(gpGOCamera, gpGOFrameBuffer, gpGOViewport);
+    RC_vSetCurrentRenderCtx(gpGORenderCtx);
     Ter_vInitModule();
     Ter_Init();
     Aud_InitSession(1, 0, (gSession.nSplitScreen != 0) + 1, 0);
-    fn_8006F608();
+    Weather_Init();
     StreamManagerIngame_RegisterStreamClients();
     IG_InitGameMessages();
     STATEMAIN_Set(MAINSTATE_INGAME);
     GM_InitModule_PreDataStream();
     SitDev_vInitModule();
     CameraTuning_Init();
-    fn_80062E00();
+    CameraController_Init();
     DynamicCam_Init();
     StaticCam_Init();
     ComicCam_InitComicCam();
     Kernel_InitModule();
-    fn_8006DCA0(0);
+    GO_InitGameType_Empty(0);
     StreamManagerIngame_SetupFileStream();
     UI_LoadLoadingBarTexture();
     StreamManagerIngame_StreamFiles();
     StreamManagerIngame_UnregisterStreamClients();
-    fn_80045660();
+    DF_Init();
     TARGET_Init();
     AI_TargetsInit();
     UI_Obj_InitModule();
@@ -590,15 +388,15 @@ void GO_vInitIG(void) {
     }
     BreakLine_InitModule();
     BFX_vInit();
-    fn_800BA940();
-    fn_800A2934();
-    fn_80098A98();
-    fn_8009CC00();
+    BallGlow_Init();
+    PsMgr_Init();
+    FstPart_Init();
+    MC_Init();
     BS_vInit();
     GR_vInit();
     HoleLoader_QueueNextHole();
     UI_OpenInterface("ingame");
-    fn_8006DC20(1.0f);
+    GO_SetUIDrawDepth(1.0f);
     SW_vInitModule();
     REPLAY_InitModule();
     GameEffects_InitGameEffectSettings();
@@ -614,30 +412,30 @@ void GO_vInitIG(void) {
     GM_SetupDefaultProfile();
     GUI_ClearControllersPulled();
     Luck_InitIG();
-    fn_8011407C();
+    DynChain_InitIG_Empty();
     EVENT_InitForGame();
 }
 
 // Shuts a round down.
-void fn_8006CDC4(void) {
-    RC_vReleaseRenderCtx(lbl_80281E54);
-    VM_vReleaseViewport(lbl_80281E58);
-    FB_vReleaseFrameBuffer(lbl_80281E5C);
-    CA_vReleaseCamera(lbl_80281E60);
+void GO_vCloseIG(void) {
+    RC_vReleaseRenderCtx(gpGORenderCtx);
+    VM_vReleaseViewport(gpGOViewport);
+    FB_vReleaseFrameBuffer(gpGOFrameBuffer);
+    CA_vReleaseCamera(gpGOCamera);
     UI_FreeLoadingBarTexture();
     Grass_CloseModule();
-    fn_800A2E14();
-    fn_80093D14();
+    PsBallFx_CloseModule();
+    BFX_vClose();
     BreakLine_CloseModule();
     if (TI_bCounterIsRunning(TI_COUNTER_GAME)) {
         TI_sStopCounter(TI_COUNTER_GAME);
     }
     SitDev_vCloseModule();
-    fn_8006DCA4(0);
+    GO_CloseGameType_Empty(0);
     Players_Reset();
     GR_vClose();
     BS_vClose();
-    fn_8009CC88();
+    MC_DeInit();
     if (gSession.nSplitScreen) {
         ViewController_Delete(0);
         ViewController_Delete(1);
@@ -646,322 +444,329 @@ void fn_8006CDC4(void) {
         ViewController_Delete(2);
     }
     UI_Obj_CloseModule();
-    fn_80098B5C();
-    fn_800A2958();
+    FstPart_Shutdown();
+    PsMgr_Shutdown_Empty();
     Physics_CloseModule();
-    fn_800BAA4C();
+    BallGlow_Shutdown_Empty();
     GLW_vCloseModule();
-    fn_8006DD84();
-    fn_800B2734();
+    GO_SendCloseIGMessage();
+    Shadow_Shutdown();
     REPLAY_CloseModule();
     SW_vCloseModule();
     UI_vCloseModule();
     Character_CloseIG();
-    fn_8001058C();
+    TG_vFreeAllTextureGroups();
     Kernel_CloseModule();
     ComicCam_CloseComicCam();
-    fn_80062E20();
+    CameraController_DeInit();
     DynamicCam_DeInit();
     StaticCam_DeInit();
     CameraTuning_Close();
     GM_DeInitModule();
-    fn_8006F64C();
+    Weather_Shutdown_Empty();
     Ter_vCloseModule();
-    fn_8010A4E8();
+    DynTex_CloseModule();
     gSession.nSplitScreen = 0;
-    fn_8002A020();
-    fn_8006DD44();
-    fn_8006C854();
+    GxUtil_ShutdownScreenCopyTexture_Empty();
+    GO_DestroyScreenCopy();
+    GO_vCloseModules();
     DEMO_Restore();
 }
 
-// Starts the start-up screens (game type 1).
-void fn_8006CEFC(void) {
+// Starts the start-up screens.
+void GO_vInitStartup(void) {
     int nView;
 
-    fn_8006C7A8();
-    fn_8009CC00();
+    GO_vInitModules();
+    MC_Init();
     UI_vInitModule();
-    lbl_80281E60 = CA_spCreateCamera();
-    lbl_80281E5C = FB_spCreateFrameBuffer();
-    lbl_80281E58 = VM_spCreateViewport();
-    lbl_80281E54 = RC_spCreateRenderCtx(lbl_80281E60, lbl_80281E5C, lbl_80281E58);
-    RC_vSetCurrentRenderCtx(lbl_80281E54);
+    gpGOCamera = CA_spCreateCamera();
+    gpGOFrameBuffer = FB_spCreateFrameBuffer();
+    gpGOViewport = VM_spCreateViewport();
+    gpGORenderCtx = RC_spCreateRenderCtx(gpGOCamera, gpGOFrameBuffer, gpGOViewport);
+    RC_vSetCurrentRenderCtx(gpGORenderCtx);
     Startup_InitGameMessages();
     StreamManagerStartup_RegisterStreamClients();
     StreamManagerStartup_StreamFiles();
     StreamManagerStartup_UnregisterStreamClients();
     Player_SetGolfer(0, 0, 0, 0, 0);
-    fn_8006DCA8(0, 0, 0, 4);
-    fn_80037DD8();
+    GO_CreateScreenCopy(0, 0, 0, 4);
+    PostFx_Init();
     nView = gPlayers[0].nView[0];
-    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x19, 0, nView);
+    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, 0, nView);
     FE_LogoDesign_InitModule();
-    fn_8010FF9C();
+    DiscCheck_LoadFileLists();
 }
 
 // Shuts the start-up screens down.
-void fn_8006CFC8(void) {
+void GO_vCloseStartup(void) {
     UI_vCloseModule();
     FE_LogoDesign_CloseModule();
-    RC_vReleaseRenderCtx(lbl_80281E54);
-    VM_vReleaseViewport(lbl_80281E58);
-    FB_vReleaseFrameBuffer(lbl_80281E5C);
+    RC_vReleaseRenderCtx(gpGORenderCtx);
+    VM_vReleaseViewport(gpGOViewport);
+    FB_vReleaseFrameBuffer(gpGOFrameBuffer);
     ViewController_Delete(0);
-    fn_8009CC88();
-    fn_80037F80();
-    fn_8006DD44();
-    fn_8006C854();
+    MC_DeInit();
+    PostFx_DeInit();
+    GO_DestroyScreenCopy();
+    GO_vCloseModules();
 }
 
-// Whether the main loop should end this frame, by the game type's own tests: gSession's bEndLoop
-// and nExitMode, a queued hole load, the pads, fn_8009A180 and UI_IsClosed.
-static u8 GO_bMainLoopDone(void) {
-    u8 bDone = 0;
+// Whether the main loop ends now, so that the next game type can start. gSession.nExitMode is 2 once the
+// console is to be reset. A round ends when its end was asked for or another hole is queued. With
+// session flag 0x4000 it also ends when the demo's two minutes are up, and a button starts them over; a
+// demo (bDemo) ends at any button instead. The menus end when the interface has closed.
+static u8 GO_vSwitchGameMode(void) {
+    u8 return_value = 0;
 
     if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && (gSession.bEndLoop || gSession.nExitMode == 2)) {
-        bDone = 1;
+        return_value = 1;
         gSession.bEndLoop = 0;
-    } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && fn_8006DC34()) {
-        bDone = 1;
+    } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && GO_IsHoleQueued()) {
+        return_value = 1;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && !gSession.bDemo
                && (gSession.uFlags & 0x4000)) {
         if (Input_AnyPadPressed(0)) {
-            fn_8009A16C();
+            DEMO_ResetE3DemoTiming();
         }
-        if (fn_8009A180()) {
-            bDone = 1;
+        if (DEMO_IsE3DemoTimedOut()) {
+            return_value = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && gSession.bDemo) {
         if (Input_AnyPadPressed(0)) {
-            bDone = 1;
+            return_value = 1;
         }
-        if ((gSession.uFlags & 0x4000) && fn_8009A180()) {
-            bDone = 1;
+        if ((gSession.uFlags & 0x4000) && DEMO_IsE3DemoTimedOut()) {
+            return_value = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_FE_RUN) {
         if (gSession.nExitMode == 2) {
-            bDone = 1;
+            return_value = 1;
         }
         if (UI_IsClosed()) {
-            bDone = 1;
+            return_value = 1;
         }
     } else if (gSession.nGameType == GAMESTATE_STARTUP && (gSession.bEndLoop || gSession.nExitMode == 2)) {
         ScreenClear_DarkenScreen(1);
-        bDone = 1;
+        return_value = 1;
         gSession.bEndLoop = 0;
     }
-    return bDone;
+    return return_value;
 }
 
-// Whether view nView's golfer is drawn normally: in mode 9 except while placing the ball (state
-// 22); never while paused; in modes 7 and 8 not when nSGFlags has bit 0x1 or 0x02000000.
-u8 fn_8006D1C0(int nView) {
-    int nPlayer = ViewController_GetActivePlayerNumber(nView);
+// Whether the golfer a view follows is drawn in it: in practice, unless the ball is being placed; in
+// the other modes, not while paused, nor in speed golf while nSGFlags has bit 0x1 or 0x02000000.
+static u8 GO_drawCharacterInViewPortTest(int viewport) {
+    int PlayerID = ViewController_GetActivePlayerNumber(viewport);
 
     if (GM_GetModeType() == GM_Practice_mode) {
-        return (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_PLACE_BALL;
+        return (s8)GOLFERSTATE_GetCurrentState(PlayerID) != GS_PLACE_BALL;
     }
     if (gSession.nPaused) {
         return 0;
     }
     if ((GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode)
-        && ((gPlayers[nPlayer].nSGFlags & 1) || (gPlayers[nPlayer].nSGFlags & 0x02000000))) {
+        && ((gPlayers[PlayerID].nSGFlags & 1) || (gPlayers[PlayerID].nSGFlags & 0x02000000))) {
         return 0;
     }
     return 1;
 }
 
-// A round's frame: the world, then each active view (lbl_801888D0 gives their order) with its
-// golfers and effects, then the screen-wide passes.
-void fn_8006D27C(void) {
-    int  i;
-    s32  nView;
-    s8   nState;
-    int  nPlayer;
+// A round's frame: everything that moves is updated, then each open view is drawn, then what covers
+// the whole screen. Views 0 and 1 are the players' and show the course; the other views are extra
+// ones that show only golfers.
+static void GO_vRenderInGame(void) {
+    int i;
+    s32 viewport;
+    int currentState;
+    int playerNum;
 
-    fn_8006E028();
-    fn_800A2BA8();
+    GO_RunFrameStartHooks();
+    PsMgr_StartFrame();
     if (gSession.nSplitScreen && ViewController_IsActive(0) && ViewController_IsActive(1)
         && GM_GetCurrentHoleSplitScreenLowDetail()) {
         gSession.bLowDetail = 1;
     } else {
         gSession.bLowDetail = 0;
     }
-    fn_80093AD4();
+    BFX_StartFrame();
     Character_UpdateAll(gSession.fFrameTime);
     Ter_AnimateObjects();
     DynObj_UpdateDynamicObjects();
-    fn_80099344(gSession.fFrameTime);
-    fn_800B2724();
+    FstPart_UpdateAll(gSession.fFrameTime);
+    Shadow_StartFrame();
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
-        nView = lbl_801888D0[i];
-        if (!ViewController_IsActive(nView)) continue;
-        nState = GOLFERSTATE_GetCurrentState(ViewController_GetActivePlayerNumber(nView));
-        fn_8006DFA8();
-        fn_8006C8EC(nView);
-        ViewController_Update(nView);
-        if (nView < 2) {
-            fn_800A2BBC(nView);
-            if (!gSession.nSplitScreen && !gSession.bLowDetail && nView < 2) {
+        viewport = gGOViewDrawOrder[i];
+        if (!ViewController_IsActive(viewport)) continue;
+        currentState = GOLFERSTATE_GetCurrentState(ViewController_GetActivePlayerNumber(viewport));
+        GO_RunViewStartHooks();
+        GO_vSetGenericViewStates(viewport);
+        ViewController_Update(viewport);
+        if (viewport < 2) {
+            PsMgr_Update(viewport);
+            if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
                 Grass_UpdateView();
             }
-            Ter_DrawHoleView(nView);
-            if (nState != GS_GREEN_MORPH) {
-                GR_UpdateGreenGrid(nView);
-                GR_DrawGreenGrid(nView);
+            Ter_DrawHoleView(viewport);
+            if (currentState != GS_GREEN_MORPH) {
+                GR_UpdateGreenGrid(viewport);
+                GR_DrawGreenGrid(viewport);
             }
-            if (nState != GS_GREEN_MORPH) {
-                BreakLine_Update(nView);
+            if (currentState != GS_GREEN_MORPH) {
+                BreakLine_Update(viewport);
             }
-            DynObj_RenderDynamicObjects(nView);
-            if (nState != GS_GREEN_MORPH) {
-                DynObj_RenderBalls(nView);
+            DynObj_RenderDynamicObjects(viewport);
+            if (currentState != GS_GREEN_MORPH) {
+                DynObj_RenderBalls(viewport);
             }
-            fn_80099BA0(ViewController_GetRenderContext(nView));
-            fn_800A3A84();
-            fn_8006DF28();
-            fn_80045848(ViewController_GetActivePlayerNumber(nView));
+            FstPart_DrawAll(ViewController_GetRenderContext(viewport));
+            PsBallFx_Draw();
+            GO_RunViewSuspendHooks();
+            DF_DrawLayerIfOn(ViewController_GetActivePlayerNumber(viewport));
             if (GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode) {
-                if ((u8)SpeedGolf_IsRunning(ViewController_GetActivePlayerNumber(nView))) {
-                    fn_800BAB80(ViewController_GetActivePlayerNumber(nView));
-                    fn_800BAA50(ViewController_GetActivePlayerNumber(nView));
+                if ((u8)SpeedGolf_IsRunning(ViewController_GetActivePlayerNumber(viewport))) {
+                    BallGlow_Update(ViewController_GetActivePlayerNumber(viewport));
+                    BallGlow_Draw(ViewController_GetActivePlayerNumber(viewport));
                 }
             }
         }
-        if (!fn_8006D1C0(nView) || nState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(nView)].pChar->uCharFlags |= 1;
+        // hide this view's golfer while the view is drawn
+        if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pChar->uCharFlags |= 1;
         }
-        for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
-            Character_ClipTest(gPlayers[nPlayer].pChar, nPlayer);
+        for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
+            Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
         }
         SkeletalObject_ClipTestAll();
-        if (nView < 2) {
-            SW_vUIUpdateIK(ViewController_GetActivePlayerNumber(nView));
+        if (viewport < 2) {
+            SW_vUIUpdateIK(ViewController_GetActivePlayerNumber(viewport));
         }
-        fn_8006DEA8();
+        GO_RunViewResumeHooks();
         Character_PreRenderAll();
-        SKN_DrawBoneTris(nView);
-        if (!gSession.bLowDetail && nView < 2) {
-            for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
-                Character_ClipTest(gPlayers[nPlayer].pChar, nPlayer);
-                if (Character_GetShadowClipResult(gPlayers[nPlayer].pChar) != 2 && nPlayer
-                    != CameraController_GetClippedShadow()
-                    && !(gPlayers[nPlayer].pChar->uCharFlags & 0x40)
-                    && !(gPlayers[nPlayer].pChar->uCharFlags & 1)) {
-                    fn_800B28D4(gPlayers[nPlayer].pChar, 0, 0);
+        SKN_DrawBoneTris(viewport);
+        // the shadow of each golfer whose shadow is in view and who is neither asleep (0x40) nor hidden (1)
+        if (!gSession.bLowDetail && viewport < 2) {
+            for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
+                Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
+                if (Character_GetShadowClipResult(gPlayers[playerNum].pChar) != CLIP_OUT_OF_VIEW
+                    && playerNum != CameraController_GetClippedShadow()
+                    && !(gPlayers[playerNum].pChar->uCharFlags & 0x40)
+                    && !(gPlayers[playerNum].pChar->uCharFlags & 1)) {
+                    Shadow_DrawGolferIntoTexture(gPlayers[playerNum].pChar, 0, 0);
                 }
             }
         }
-        if (nView >= 2) {
-            Character_RenderAll(4);
+        if (viewport >= 2) {
+            Character_RenderAll(4);     // golfers only
         } else {
             Character_RenderAll(0);
         }
-        if (!gSession.bLowDetail && nView < 2) {
-            for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
-                Character_ClipTest(gPlayers[nPlayer].pChar, nPlayer);
-                if (Character_GetShadowClipResult(gPlayers[nPlayer].pChar) != 2 && nPlayer
-                    != CameraController_GetClippedShadow()
-                    && !(gPlayers[nPlayer].pChar->uCharFlags & 0x40)
-                    && !(gPlayers[nPlayer].pChar->uCharFlags & 1)) {
-                    fn_800B2FB0(gPlayers[nPlayer].pChar, 0, 0);
+        if (!gSession.bLowDetail && viewport < 2) {
+            for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
+                Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
+                if (Character_GetShadowClipResult(gPlayers[playerNum].pChar) != CLIP_OUT_OF_VIEW
+                    && playerNum != CameraController_GetClippedShadow()
+                    && !(gPlayers[playerNum].pChar->uCharFlags & 0x40)
+                    && !(gPlayers[playerNum].pChar->uCharFlags & 1)) {
+                    Shadow_DrawOnGround(gPlayers[playerNum].pChar, 0, 0);
                 }
             }
             if (!gSession.nSplitScreen) {
                 SkeletalObject_RenderShadowsAll();
             }
         }
-        fn_8006DF28();
-        fn_800A2C08(nView);
-        fn_8006DEA8();
-        if (nView < 2) {
-            SW_vUIUpdateBlurBuffer(ViewController_GetActivePlayerNumber(nView));
-            SW_vUIRender3D(ViewController_GetActivePlayerNumber(nView));
+        GO_RunViewSuspendHooks();
+        PsMgr_Draw(viewport);
+        GO_RunViewResumeHooks();
+        if (viewport < 2) {
+            SW_vUIUpdateBlurBuffer(ViewController_GetActivePlayerNumber(viewport));
+            SW_vUIRender3D(ViewController_GetActivePlayerNumber(viewport));
         }
-        if (!fn_8006D1C0(nView) || nState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(nView)].pChar->uCharFlags &= ~1;
+        if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pChar->uCharFlags &= ~1;
         }
-        if (!gSession.nSplitScreen && !gSession.bLowDetail && nView < 2) {
+        if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
             Grass_Render();
         }
-        fn_80039358(nView);
-        if (nView < 2) {
+        PostFx_DrawScreenDimming(viewport);
+        if (viewport < 2) {
             Ter_DrawPostDrawPatches();
         }
-        if (nView < 2) {
+        if (viewport < 2) {
             Ter_DrawPostDrawObjects();
         }
-        fn_8006DF28();
-        if (nView < 2) {
-            fn_80067CD4(ViewController_GetActivePlayerNumber(nView));
+        GO_RunViewSuspendHooks();
+        if (viewport < 2) {
+            TARGET_RenderMarker(ViewController_GetActivePlayerNumber(viewport));
         }
-        fn_8006DEA8();
-        if (nView < 2 && (!Weather_IsRaining() || (Weather_IsRaining() && fn_8006E0C0()))) {
-            GLW_vUpdateGlows(nView);
-            GLW_vRenderGlows(nView);
+        GO_RunViewResumeHooks();
+        // the sun glows when it is dry, and through the last of the rain
+        if (viewport < 2 && (!Weather_IsRaining() || (Weather_IsRaining() && Weather_IsLastHoleOfSpell()))) {
+            GLW_vUpdateGlows(viewport);
+            GLW_vRenderGlows(viewport);
         }
-        fn_8006DF28();
-        if (nView < 2) {
+        GO_RunViewSuspendHooks();
+        if (viewport < 2) {
             Weather_IsRaining();
         }
-        fn_8006DEA8();
-        if (nView < 2) {
-            SW_vUIRender2D(ViewController_GetActivePlayerNumber(nView));
+        GO_RunViewResumeHooks();
+        if (viewport < 2) {
+            SW_vUIRender2D(ViewController_GetActivePlayerNumber(viewport));
         }
-        fn_8006DE28();
+        GO_RunViewEndHooks();
     }
-    RC_vSetCurrentRenderCtx(lbl_80281E54);
-    fn_8006DC78();
+    RC_vSetCurrentRenderCtx(gpGORenderCtx);
+    GO_ApplyCurrentRenderCtx();
     RC_ApplyCurrentViewport();
-    fn_80038968();
+    PostFx_SetUpViewsForBlurring();
     if (gSession.nSplitScreen && ViewController_IsActive(0) && ViewController_IsActive(1)) {
-        fn_80038128();
+        PostFx_DrawSplitScreenLine();
     }
     UI_DrawInterface(1);
     UFont_DrawQueue();
     GameEffects_UpdateGameEffects(ViewController_GetActivePlayerNumber(0));
     GameEffects_RenderGameBreakerEffects();
-    fn_800389C0();
+    PostFx_RestoreViewsForBlurring();
     UI_ExitFade();
-    fn_800382E0();
+    PostFx_DrawPostFx();
     UI_UpdateInterface(1);
     UI_EATraxDraw();
-    fn_8006DDA8();
+    GO_RunFrameEndHooks();
 }
 
 // The start-up screens' frame.
-void fn_8006D7E8(void) {
+static void GO_vRenderStartup(void) {
     if (ViewController_IsActive(0)) {
-        fn_8006C8EC(0);
+        GO_vSetGenericViewStates(0);
         UI_DrawInterface(1);
     }
     UFont_DrawQueue();
     UI_UpdateInterface(1);
     UI_ExitFade();
-    fn_800382E0();
+    PostFx_DrawPostFx();
 }
 
-// The front end's frame.
-void fn_8006D838(void) {
-    u8 b;
+// The front end's frame: the menu golfers' two drawing phases go behind and in front of the
+// interface.
+static void GO_vRenderFE(void) {
+    u8 bRenderGolfer;
 
-    fn_8006E028();
-    fn_8006DFA8();
-    fn_800A2BA8();
+    GO_RunFrameStartHooks();
+    GO_RunViewStartHooks();
+    PsMgr_StartFrame();
     FE_StreamUpdateState();
     if (ViewController_IsActive(0)) {
-        fn_8006C8EC(0);
-        b = FE_IsGolferRenderAllowed();
-        if (b) {
+        GO_vSetGenericViewStates(0);
+        bRenderGolfer = FE_IsGolferRenderAllowed();
+        if (bRenderGolfer) {
             FE_vUpdateGolferAll();
             FE_SetupCamera();
             FE_vRenderGolferAllPhase1();
         }
-        if (lbl_80281E50) {
+        if (gbGOFEFrameDrawn) {
             UI_DrawInterface(1);
         }
-        if (b) {
+        if (bRenderGolfer) {
             FE_vRenderGolferAllPhase2();
         }
     }
@@ -969,37 +774,34 @@ void fn_8006D838(void) {
     UI_EATraxDraw();
     UI_ExitFade();
     UI_UpdateInterface(1);
-    fn_800382E0();
+    PostFx_DrawPostFx();
     FE_movieFade();
-    fn_8006DE28();
-    fn_8006DDA8();
+    GO_RunViewEndHooks();
+    GO_RunFrameEndHooks();
     Gba_UpdateLinkState();
 }
 
-// The main loop, until GO_bMainLoopDone says stop. Each frame's time is how far the game's counter
-// moved since the last frame, at most four frames (a bad reading counts as four): it stands still
-// while paused, and in the front end and the start-up screens it is 0, as that counter is reset
-// there and never started. Outside start-up it counts the frames and sends event 0x1A once a
-// second; then it runs the game type's frame.
-void fn_8006D8E8(void) {
+// The main loop, until GO_vSwitchGameMode says to stop or the game is being left (GAMESTATE_QUIT).
+// A frame's time is how far the game's counter moved since the last frame, at most four frames (a
+// negative reading counts as four). The counter stands still while the game is paused, and only
+// runs in a round: in the front end and the start-up screens the time is 0.
+void GO_vRunMainLoop(void) {
     u64 uLast = TI_sReadCounter(TI_COUNTER_GAME);
     u64 uNow;
     f32 fTime;
-    f64 dTime;
 
     TI_sReadCounter(TI_COUNTER_REALTIME);
-    while (!GO_bMainLoopDone()) {
-        fn_80110390();
+    while (!GO_vSwitchGameMode()) {
+        DiscCheck_StartPendingChange();
         DiscError_WaitForDrive();
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
             Character_ResetTimeScalesOnCombo();
         }
-        fn_8006C69C();
+        GO_vSwapAllBuffers();
         Displ_FrameStart();
         uNow = TI_sReadCounter(TI_COUNTER_GAME);
-        // fake match: the double step gives the original's frsp (EA's gomainloop.c saw a double
-        // return; every other file saw the float TI_fConvertTimeDifToSeconds returns).
-        fTime = dTime = gSession.fFrameTime = TI_fConvertTimeDifToSeconds(uNow, uLast);
+        // fake match: the (f64) only adds a rounding back to float before the comparisons
+        fTime = (f64)(gSession.fFrameTime = TI_fConvertTimeDifToSeconds(uNow, uLast));
         if (fTime > 4.0f * FRAME_TIME || fTime < 0.0f) {
             gSession.fFrameTime = 4.0f * FRAME_TIME;
         }
@@ -1014,16 +816,16 @@ void fn_8006D8E8(void) {
             gSession.fFrameTime = 0.0f;
         }
         if (gSession.nGameType != GAMESTATE_STARTUP) {
-            gSession.nFrameCount16ths += (u32)(16.0f * (FRAME_RATE * gSession.fFrameTime));
+            gSession.nFrameCount16ths += (u32)(16.0f * (FRAME_RATE * gSession.fFrameTime));  // in 1/16 frames
             uLast = uNow;
             gSession.nFrameCount = (u32)gSession.nFrameCount16ths >> 4;
             gSession.fSecondTimer += gSession.fFrameTime;
-            if (gSession.fSecondTimer >= 1.0f) {
+            if (gSession.fSecondTimer >= 1.0f) {     // event 0x1A goes out once a second
                 EVENT_Trigger(0xFF, 0x1A, NULL, -1);
                 gSession.fSecondTimer = 0.0f;
             }
         }
-        fn_800080D0();
+        LLObj_StartFrame_Empty();
         Gaud_Cycle();
         if (gSession.nGameType != GAMESTATE_STARTUP) {
             CharacterSkin_Update();
@@ -1040,27 +842,27 @@ void fn_8006D8E8(void) {
             GM_Update();
         }
         AnimStream_Update();
-        RC_vSetCurrentRenderCtx(lbl_80281E54);
-        fn_800718C4();
-        fn_8006C968();
-        fn_8006DC78();
+        RC_vSetCurrentRenderCtx(gpGORenderCtx);
+        SD_Update();
+        GO_vSetGenericFrameStates();
+        GO_ApplyCurrentRenderCtx();
         RC_ApplyCurrentViewport();
         if (gSession.nGameType != GAMESTATE_FE_RUN) {
-            lbl_80281E50 = 0;
+            gbGOFEFrameDrawn = 0;
         }
         switch (gSession.nGameType) {
         case GAMESTATE_FE_RUN:
-            fn_8006D838();
-            fn_80124C10();
-            lbl_80281E50 = 1;
+            GO_vRenderFE();
+            EASBio_UpdateFE();
+            gbGOFEFrameDrawn = 1;
             break;
         case GAMESTATE_IG_PLAY_HOLE:
-            fn_8006D27C();
+            GO_vRenderInGame();
             SitDev_ThrowBallHitDelayedEvent();
             SitDev_ProcessEventQueue();
             break;
         case GAMESTATE_STARTUP:
-            fn_8006D7E8();
+            GO_vRenderStartup();
             break;
         }
         DL_vWaitForEndOfDrawing();
@@ -1079,225 +881,219 @@ void fn_8006D8E8(void) {
         Displ_EndFrameEmpty();
         Gaud_Monitor();
         if (!gSession.nSplitScreen && gSession.nGameType != GAMESTATE_STARTUP) {
-            fn_8006E0F8();
+            GO_UpdateSunFlareAfterFrame();
         }
-        LLObj_FrameEmpty();
+        LLObj_EndFrame_Empty();
         if (gSession.nGameType == GAMESTATE_QUIT) {
             if (gSession.uFlags & 0x1000) {
                 Gaud_ExitFE();
-                fn_8010BF68();
+                DynTex_WaitEndOfTextureLoad();
             }
             return;
         }
     }
 }
 
-// The frame of the current game type.
-void fn_8006DBD4(void) {
+// Draws one frame of the current game type, for a loop that waits outside the main loop.
+void GO_DrawGameTypeFrame(void) {
     if (gSession.nGameType == GAMESTATE_STARTUP) {
-        fn_8006D7E8();
+        GO_vRenderStartup();
         return;
     }
     if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-        fn_8006D27C();
+        GO_vRenderInGame();
         return;
     }
-    fn_8006D838();
+    GO_vRenderFE();
 }
 
-void fn_8006DC20(f32 f) {
+// Sets the depth the menu UI is drawn at, when there is one.
+static void GO_SetUIDrawDepth(f32 fDepth) {
     if (gpFrontEnd != NULL) {
-        gpFrontEnd->fDrawDepth = f;
+        gpFrontEnd->fDrawDepth = fDepth;
     }
 }
 
-u8 fn_8006DC34(void) {
+static u8 GO_IsHoleQueued(void) {
     return gpHoleLoader->bHoleQueued;
 }
 
-void fn_8006DC40(int nField) {
+static void GO_SwapAllBuffers_Empty(int nField) {
 }
 
-void fn_8006DC44(void) {
+static void GO_InitModules_Empty(void) {
 }
 
-void fn_8006DC48(void) {
+static void GO_CloseModules_Empty(void) {
 }
 
-void fn_8006DC4C(int n) {
-    RC_vClearRenderCtxScreen(*gppCurrentRenderCtx, n);
+static void GO_ClearCurrentRenderCtxScreen(u32 uFlags) {
+    RC_ClearRenderCtxScreen(*gppCurrentRenderCtx, uFlags);
 }
 
-void fn_8006DC78(void) {
-    RC_vApplyRenderCtxToRenderState(*gppCurrentRenderCtx);
+static void GO_ApplyCurrentRenderCtx(void) {
+    RC_ApplyRenderCtxToRenderState(*gppCurrentRenderCtx);
 }
 
-void fn_8006DCA0(int n) {
+static void GO_InitGameType_Empty(int bFrontEnd) {
 }
 
-void fn_8006DCA4(int n) {
+static void GO_CloseGameType_Empty(int bFrontEnd) {
 }
 
-// Sets up the screen copy (gpScreenCopy): with a size, render surface 1 of that size and kind
-// becomes its buffer; with none, it has no buffer.
-void fn_8006DCA8(s32 nWidth, s32 nHeight, s32 nC, s32 nKind) {
+// Makes the screen copy, the buffer the screen is copied into to be used as a texture. A size of 0
+// leaves it without a buffer.
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nKind) {
     gpScreenCopy->nWidth = nWidth;
     gpScreenCopy->nHeight = nHeight;
-    gpScreenCopy->nC = nC;
+    gpScreenCopy->nUnread = nUnread;
     if (nWidth == 0 && nHeight == 0) {
         gpScreenCopy->nSize = 0;
         gpScreenCopy->pPixels = NULL;
         return;
     }
-    fn_8002F260(2, gpScreenCopy->nWidth, gpScreenCopy->nHeight, nKind, 8, 1);
-    gpScreenCopy->nSize = fn_8002F454(1);
-    gpScreenCopy->pPixels = gRenderSurfaces[1].pBuffer;
+    RenderSurface_Create(2, gpScreenCopy->nWidth, gpScreenCopy->nHeight, nKind, 8, RENDERSURFACE_OFFSCREEN);
+    gpScreenCopy->nSize = RenderSurface_GetSize(RENDERSURFACE_OFFSCREEN);
+    gpScreenCopy->pPixels = gRenderSurfaces[RENDERSURFACE_OFFSCREEN].pBuffer;
 }
 
-// Frees the screen copy's surface, if it has one.
-void fn_8006DD44(void) {
+static void GO_DestroyScreenCopy(void) {
     if (gpScreenCopy->nWidth != 0 && gpScreenCopy->nHeight != 0) {
-        fn_8002F32C(1);
+        RenderSurface_Destroy(RENDERSURFACE_OFFSCREEN);
     }
 }
 
-void fn_8006DD84(void) {
+static void GO_SendCloseIGMessage(void) {
     GameMsg_Send(3);
 }
 
-// The six points of a frame at which every module's hooks run (ModuleHooks, engine.h).
-void fn_8006DDA8(void) {
-    s32 i;
+// Each shader type (a row of gSDShaderObjectInterfaces) can have a hook for six points of a frame:
+// the frame's start and end, the start and end of each view, and between those the places where the
+// drawing of the view breaks off for a pass of another kind (suspend) and goes on after it
+// (resume). No type has a suspend or resume hook.
+static void GO_RunFrameEndHooks(void) {
+    s32 nType;
 
-    fn_8006E0A8();
-    i = 0;
-    do {
-        fn_8006DDE8(i);
-        i++;
-    } while (i < 20);
-}
-
-void fn_8006DDE8(s32 nRow) {
-    if (lbl_80188E88[nRow].pfn10 != NULL) {
-        lbl_80188E88[nRow].pfn10();
+    GO_RunFrameEndHooks_Empty();
+    for (nType = 0; nType < SD_NUM_TYPES; nType++) {
+        GO_RunFrameEndHook(nType);
     }
 }
 
-void fn_8006DE28(void) {
-    s32 i;
-
-    fn_8006E0AC();
-    i = 0;
-    do {
-        fn_8006DE68(i);
-        i++;
-    } while (i < 20);
-}
-
-void fn_8006DE68(s32 nRow) {
-    if (lbl_80188E88[nRow].pfn18 != NULL) {
-        lbl_80188E88[nRow].pfn18();
+static void GO_RunFrameEndHook(s32 nType) {
+    if (gSDShaderObjectInterfaces[nType].pfnEndFrame != NULL) {
+        gSDShaderObjectInterfaces[nType].pfnEndFrame();
     }
 }
 
-void fn_8006DEA8(void) {
-    s32 i;
+static void GO_RunViewEndHooks(void) {
+    s32 nType;
 
-    fn_8006E0B0();
-    i = 0;
-    do {
-        fn_8006DEE8(i);
-        i++;
-    } while (i < 20);
-}
-
-void fn_8006DEE8(s32 nRow) {
-    if (lbl_80188E88[nRow].pfn20 != NULL) {
-        lbl_80188E88[nRow].pfn20();
+    GO_RunViewEndHooks_Empty();
+    for (nType = 0; nType < SD_NUM_TYPES; nType++) {
+        GO_RunViewEndHook(nType);
     }
 }
 
-void fn_8006DF28(void) {
-    s32 i;
-
-    fn_8006E0B4();
-    i = 0;
-    do {
-        fn_8006DF68(i);
-        i++;
-    } while (i < 20);
-}
-
-void fn_8006DF68(s32 nRow) {
-    if (lbl_80188E88[nRow].pfn1C != NULL) {
-        lbl_80188E88[nRow].pfn1C();
+static void GO_RunViewEndHook(s32 nType) {
+    if (gSDShaderObjectInterfaces[nType].pfnEndView != NULL) {
+        gSDShaderObjectInterfaces[nType].pfnEndView();
     }
 }
 
-void fn_8006DFA8(void) {
-    s32 i;
+void GO_RunViewResumeHooks(void) {
+    s32 nType;
 
-    fn_8006E0B8();
-    i = 0;
-    do {
-        fn_8006DFE8(i);
-        i++;
-    } while (i < 20);
-}
-
-void fn_8006DFE8(s32 nRow) {
-    if (lbl_80188E88[nRow].pfn14 != NULL) {
-        lbl_80188E88[nRow].pfn14();
+    GO_RunViewResumeHooks_Empty();
+    for (nType = 0; nType < SD_NUM_TYPES; nType++) {
+        GO_RunViewResumeHook(nType);
     }
 }
 
-void fn_8006E028(void) {
-    s32 i;
-
-    fn_8006E0BC();
-    i = 0;
-    do {
-        fn_8006E068(i);
-        i++;
-    } while (i < 20);
-}
-
-void fn_8006E068(s32 nRow) {
-    if (lbl_80188E88[nRow].pfnC != NULL) {
-        lbl_80188E88[nRow].pfnC();
+static void GO_RunViewResumeHook(s32 nType) {
+    if (gSDShaderObjectInterfaces[nType].pfnResumeView != NULL) {
+        gSDShaderObjectInterfaces[nType].pfnResumeView();
     }
 }
 
-void fn_8006E0A8(void) {
-}
+void GO_RunViewSuspendHooks(void) {
+    s32 nType;
 
-void fn_8006E0AC(void) {
-}
-
-void fn_8006E0B0(void) {
-}
-
-void fn_8006E0B4(void) {
-}
-
-void fn_8006E0B8(void) {
-}
-
-void fn_8006E0BC(void) {
-}
-
-// 1 when gSession.options.nWeather is 2 and lbl_802811F0's nHolesPlayed equals its nDuration, else 0.
-u8 fn_8006E0C0(void) {
-    int b = 0;
-
-    if (gSession.options.nWeather == 2 && lbl_802811F0->nHolesPlayed == lbl_802811F0->nDuration) {
-        b = 1;
+    GO_RunViewSuspendHooks_Empty();
+    for (nType = 0; nType < SD_NUM_TYPES; nType++) {
+        GO_RunViewSuspendHook(nType);
     }
-    return b;
 }
 
-void fn_8006E0F8(void) {
-    fn_8009B134();
+static void GO_RunViewSuspendHook(s32 nType) {
+    if (gSDShaderObjectInterfaces[nType].pfnSuspendView != NULL) {
+        gSDShaderObjectInterfaces[nType].pfnSuspendView();
+    }
+}
+
+static void GO_RunViewStartHooks(void) {
+    s32 nType;
+
+    GO_RunViewStartHooks_Empty();
+    for (nType = 0; nType < SD_NUM_TYPES; nType++) {
+        GO_RunViewStartHook(nType);
+    }
+}
+
+static void GO_RunViewStartHook(s32 nType) {
+    if (gSDShaderObjectInterfaces[nType].pfnBeginView != NULL) {
+        gSDShaderObjectInterfaces[nType].pfnBeginView();
+    }
+}
+
+static void GO_RunFrameStartHooks(void) {
+    s32 nType;
+
+    GO_RunFrameStartHooks_Empty();
+    for (nType = 0; nType < SD_NUM_TYPES; nType++) {
+        GO_RunFrameStartHook(nType);
+    }
+}
+
+static void GO_RunFrameStartHook(s32 nType) {
+    if (gSDShaderObjectInterfaces[nType].pfnBeginFrame != NULL) {
+        gSDShaderObjectInterfaces[nType].pfnBeginFrame();
+    }
+}
+
+static void GO_RunFrameEndHooks_Empty(void) {
+}
+
+static void GO_RunViewEndHooks_Empty(void) {
+}
+
+static void GO_RunViewResumeHooks_Empty(void) {
+}
+
+static void GO_RunViewSuspendHooks_Empty(void) {
+}
+
+static void GO_RunViewStartHooks_Empty(void) {
+}
+
+static void GO_RunFrameStartHooks_Empty(void) {
+}
+
+// Whether this is the last hole of a spell of weather. With the weather option at 2 the weather
+// changes during a round: each spell lasts nSpellLength holes, and nSpellHole counts them.
+static u8 Weather_IsLastHoleOfSpell(void) {
+    int bLast = 0;
+
+    if (gSession.options.nWeather == WEATHER_OPTION_CHANGING &&
+        gpWeatherMgr->nSpellHole == gpWeatherMgr->nSpellLength) {
+        bLast = 1;
+    }
+    return bLast;
+}
+
+// The sun flare's step after a frame is on screen, in a single view: it does nothing on the GameCube.
+static void GO_UpdateSunFlareAfterFrame(void) {
+    SF_vDownloadZBufferData();
 }
 
 // Seconds between two time-base readings (40.5 million ticks a second).

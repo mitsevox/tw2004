@@ -92,7 +92,7 @@ static void fn_80124B10(TStreamData* pObject) {
 }
 
 // Sets up the manager for the front end: no pictures yet, room for the icon, nothing pending.
-void fn_80124B54(void) {
+void EASBio_InitFE(void) {
     gpEASBioMgr->pCurrentGameImage = NULL;
     gpEASBioMgr->pOurGameImage = NULL;
     gpEASBioMgr->pIcon = Circular_MemAllocFunc(0x2000, MEMTYPE_LOW, 32, "EASportsBio.c", 454);
@@ -120,7 +120,7 @@ f32 fn_80124BDC(void) {
 // Sends the Bio screens what they asked for (fn_80125600, fn_80125648, fn_8012566C, fn_80125680):
 // the list of games (each marked when the Bio's level has reached it), a game's accomplishments,
 // and every 16 frames the Bio's summary and one game's details.
-void fn_80124C10(void) {
+void EASBio_UpdateFE(void) {
     u16 szWide[EASB_ACCOMPLISHMENT_NAME_SIZE];
     char szName[EASB_PRODUCT_NAME_SIZE];
     char szAccomplishment[0x40];
@@ -243,7 +243,7 @@ void fn_80124C10(void) {
     }
 }
 
-void fn_801250C0(void) {
+void EASBio_ShutdownFE(void) {
     if (gpEASBioMgr->pCurrentGameImage != NULL) {
         Circular_MemFreeFunc(gpEASBioMgr->pCurrentGameImage);
     }

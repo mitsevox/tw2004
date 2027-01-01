@@ -14,6 +14,7 @@
 #include "dynobj.h"
 #include "charstate.h"
 #include "uiobject.h"
+#include "unsorted/cull.h"
 
 // The swing module's data (gpSwing): the trail textures, meshes and buffers and the tuning
 // values. Set up in SW_vInitModule and SW_vUIInit.
@@ -249,8 +250,8 @@ void SW_vInitModule(void) {
     gpSwing->fPuttFullPower = 0.75f;
     desc[0] = 0x1A;
     desc[1] = 1;
-    SD_InitShaderObject(&gpSwing->mesh[0], 0, desc);
-    SD_InitShaderObject(&gpSwing->mesh[1], 0, desc);
+    SD_InitShaderObject(&gpSwing->mesh[0], SD_TYPE_PRELIT_TEXTURED, desc);
+    SD_InitShaderObject(&gpSwing->mesh[1], SD_TYPE_PRELIT_TEXTURED, desc);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         SW_vUIInit(i);
         SW_vClearBoosts(i);
@@ -348,7 +349,7 @@ void SW_vInitSwing(int nPlayer) {
     gPlayers[nPlayer].swing.nState = 0;
     gPlayers[nPlayer].swing.nRestCX = gPlayers[nPlayer].swing.nRestCY = 0x80;
     gPlayers[nPlayer].swing.nRestX = gPlayers[nPlayer].swing.nRestY = 0x80;
-    fn_80095744(gPlayers[nPlayer].pChar, 5);
+    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
     SW_KillVibration(nPlayer);
     SW_vClearBoosts(nPlayer);
     gPlayers[nPlayer].swing.nSpinCtrlX = 0x80;
@@ -372,7 +373,7 @@ static void SW_vStateInitBackSwing(int nPlayer) {
     int        i;
 
     pSw->nState = 1;
-    fn_80095744(pChar, 6);
+    CharacterState_SetSKAState(pChar, CHARANIM_BACKSWING);
     CharacterState_UpdateSKAState(pChar);
     pSw->fClubOffScale = 0.0f;
     pSw->fClubOffTargetScale = 0.0f;
@@ -411,7 +412,7 @@ static u8 SW_vStateIdleSwing(int nPlayer) {
     if (Controller_IsCPU(nController) || GM_GetModeType() == GM_Replay_mode) {
         gPlayers[nPlayer].swing.nState = 1;
         SW_vStateInitBackSwing(nPlayer);
-        pChar->uFlags &= ~1;
+        pChar->uFlags &= ~SKATIME_HELD;
         SW_vUIBlurReset(nPlayer);
         return 0;
     }
@@ -494,7 +495,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         }
         if (fAnimTime >= pSw->fTimeSwingStart + fFrac * (pSw->fTimeSwingTop - pSw->fTimeSwingStart)) {
             SKATime_SetTimeScale(pObj->anim, 1.0f);
-            fn_80095744(pObj, 7);
+            CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
             if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
                             pObj->pBlend->pBlendClip->fStartTime
                                     + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
@@ -552,10 +553,10 @@ static u8 SW_vStateBackSwing(int nPlayer) {
             pSw->nFidgetPauseStickY = nY;
             SW_vStateInitBackSwingFigit(nPlayer);
             pSw->nState = 2;
-        } else if ((pObj->uFlags & 0x40) && fDelta > 0.0f) {
-            pObj->uFlags &= ~0x40;
-        } else if (!(pObj->uFlags & 0x40) && fDelta < 0.0f) {
-            pObj->uFlags |= 0x40;
+        } else if ((pObj->uFlags & SKATIME_BACKWARD) && fDelta > 0.0f) {
+            pObj->uFlags &= ~SKATIME_BACKWARD;
+        } else if (!(pObj->uFlags & SKATIME_BACKWARD) && fDelta < 0.0f) {
+            pObj->uFlags |= SKATIME_BACKWARD;
             pSw->fPowerBoostDieTime = 1.0f / 12.0f;
         }
         pSw->nCtrlListX[pSw->nCtrlListIndex] = nX;
@@ -578,7 +579,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         }
         SW_vSetSwingStrength(nPlayer);
         SKATime_SetTimeScale(pObj->anim, 1.0f);
-        fn_80095744(pObj, 7);
+        CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
         if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
                         pObj->pBlend->pBlendClip->fStartTime + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
             pSw->fTimeBallHit = pObj->fAnimTime + (pObj->pBlend->pEvents[2].fTime - pObj->afSwingTop[1])
@@ -614,7 +615,7 @@ static void SW_vStateInitBackSwingFigit(int nPlayer) {
     SKATime_SetTime(pObj->anim, pSw->fFidgetTargetTime);
     Character_UpdateAnimation(pObj, 0, 0.0f);
     SKATime_SetTimeScale(pObj->anim, 0.008f);
-    pObj->uFlags |= 0x40;
+    pObj->uFlags |= SKATIME_BACKWARD;
     pSw->fFidgetTimeElapsed = 0.0f;
     pSw->fFidgetWaitToIdle = 0.0f;
 }
@@ -653,23 +654,25 @@ static u8 SW_vStateBackSwingFigit(int nPlayer) {
     pSw->fFidgetTimeElapsed += gSession.fFrameTime;
     if (pSw->nFidgetPauseStickY != nY) {
         if (nY < gPlayers[nPlayer].swing.nFidgetPauseStickY) {
-            pObj->uFlags |= 0x40;
+            pObj->uFlags |= SKATIME_BACKWARD;
         } else {
-            pObj->uFlags &= ~0x40;
+            pObj->uFlags &= ~SKATIME_BACKWARD;
         }
         pSw->fPowerBoostDieTime = 1.0f / 12.0f;
         pSw->nState    = 1;
-    } else if (((pObj->uFlags & 0x40) && fAnimTime < pSw->fFidgetTargetTime) || fAnimTime < fStart) {
+    } else if (((pObj->uFlags & SKATIME_BACKWARD) && fAnimTime < pSw->fFidgetTargetTime)
+               || fAnimTime < fStart) {
         pSw->fFidgetTargetTime = 0.0076f + pSw->fFidgetPauseTime;
-        pObj->uFlags &= ~0x40;
-    } else if ((!(pObj->uFlags & 0x40) && fAnimTime > pSw->fFidgetTargetTime) || fAnimTime > fTop) {
+        pObj->uFlags &= ~SKATIME_BACKWARD;
+    } else if ((!(pObj->uFlags & SKATIME_BACKWARD) && fAnimTime > pSw->fFidgetTargetTime)
+               || fAnimTime > fTop) {
         pSw->fFidgetTargetTime = pSw->fFidgetPauseTime - 0.0076f;
-        pObj->uFlags |= 0x40;
+        pObj->uFlags |= SKATIME_BACKWARD;
     } else if (pSw->nFidgetPauseStickY <= 160 && nX <= 192 && nX >= 64) {
         pSw->fFidgetWaitToIdle += gSession.fFrameTime;
         if (pSw->fFidgetWaitToIdle > 0.1f) {
             pSw->nState = 0;
-            fn_80095744(pObj, 5);
+            CharacterState_SetSKAState(pObj, CHARANIM_ADDRESS);
             SKATime_SetTimeScale(pObj->anim, 1.0f);
             EVENT_Trigger(nPlayer, 9, 0, 0);
         }
@@ -916,12 +919,13 @@ void SW_vUIUpdateIK(int nPlayer) {
             }
         }
     }
-    if ((pObj->nTargetState != 6 && pObj->nTargetState != 7) || gPlayers[nPlayer].nShotKind == 0
+    if ((pObj->nTargetState != CHARANIM_BACKSWING && pObj->nTargetState != CHARANIM_DOWNSWING) ||
+        gPlayers[nPlayer].nShotKind == 0
         || pObj->bPosed != 0 ||
-        Character_GetClipResult(pObj) == 2) {
+        Character_GetClipResult(pObj) == CLIP_OUT_OF_VIEW) {
         return;
     }
-    if (pObj->nTargetState == 6 || pObj->nTargetState == 7) {
+    if (pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) {
         pSw = &gPlayers[nPlayer].swing;
         if (GM_GetModeType() == GM_Lessons_mode && Player_IsCPU(nPlayer)) {
             if (GM_GetCurrentLesson() == 8) {
@@ -935,7 +939,7 @@ void SW_vUIUpdateIK(int nPlayer) {
             SW_vGetStickY(nPlayer, pPad);
         }
         LLMath_CopyVec(pObj->pModel->pMatrices[nBone][3], vPos);
-        if (pObj->nTargetState == 6) {
+        if (pObj->nTargetState == CHARANIM_BACKSWING) {
             if (nStickX < pSw->nCalibrateX) {
                 pSw->fRedColor = 0.0f;
                 pSw->fGreenColor = 0.0f;
@@ -950,7 +954,7 @@ void SW_vUIUpdateIK(int nPlayer) {
                               (f32)(0xFF - pSw->nCalibrateX);
             }
             SW_vUIAdjustClub(pObj, pSw, nStickX);
-        } else if (pObj->nTargetState == 7) {
+        } else if (pObj->nTargetState == CHARANIM_DOWNSWING) {
             pSw->fBlueColor = gpSwing->fDownSwingBlue;
             pSw->fGreenColor = gpSwing->fDownSwingGreen;
             pSw->fRedColor = gpSwing->fDownSwingRed;
@@ -1021,7 +1025,8 @@ void SW_vUIRender3D(int nPlayer) {
         }
     }
     {
-        if ((pObj->nTargetState == 6 || pObj->nTargetState == 7) && Character_GetClipResult(pObj) != 2 &&
+        if ((pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) &&
+            Character_GetClipResult(pObj) != CLIP_OUT_OF_VIEW &&
             pSw->nNumInBlurQueue >= 2 && gSession.options.aOnOffOptions[7] != 0) {
             LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], vGrip);
             nBlue = 255.0f * pSw->fBlueColor;
@@ -1054,13 +1059,13 @@ void SW_vUIRender3D(int nPlayer) {
             RenderState_SetClipMode(GX_CLIP_ENABLE);
             RenderState_SetCameraMatrices();
             RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-            RenderState_SetDrawFlags(0x50);
+            RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
             RenderState_SetBlendFactors(4, 5);
             DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
             DS_vEnableZBufferUpdate(0);
-            if (pObj->nTargetState == 6) {
+            if (pObj->nTargetState == CHARANIM_BACKSWING) {
                 RenderState_SetBankTexture(gpSwing->pBank, gpSwing->pClubBack);
-            } else if (pObj->nTargetState == 7) {
+            } else if (pObj->nTargetState == CHARANIM_DOWNSWING) {
                 RenderState_SetBankTexture(gpSwing->pBank, gpSwing->pClubDown);
             }
             RenderState_Flush();
@@ -1101,10 +1106,10 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
     CharModel_GetBoneIndexMapped(pObj->pModel, 0x24);
     CharModel_GetBoneIndexMapped(pObj->pModel, 0x11);
     CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
-    if (pObj->nTargetState == 6) {
+    if (pObj->nTargetState == CHARANIM_BACKSWING) {
         fAmount = (pObj->fAnimTime - pSw->fTimeSwingStart) / (pSw->fTimeSwingTop - pSw->fTimeSwingStart);
         fAmount *= fAmount;
-    } else if (pObj->nTargetState == 7) {
+    } else if (pObj->nTargetState == CHARANIM_DOWNSWING) {
         fAmount = (pObj->fAnimTime - pSw->fTimeSwingTop) / (pSw->fTimeBallHit - pSw->fTimeSwingTop);
         fAmount *= fAmount;
         fAmount = 1.0f - fAmount;
@@ -1907,12 +1912,11 @@ static int GM_GetCurrentLesson(void) {
     return gLessonNum;
 }
 
-// The texture of the next draw: entry pTex of bank pBank (gRenderState.pTexBank, pTexEntry; uFlags
-// bit 1 says they are set).
+// The texture of the next draw: entry pTex of bank pBank.
 void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex) {
     gRenderState.pTexBank = pBank;
     gRenderState.pTexEntry = pTex;
-    gRenderState.uFlags |= 1;
+    gRenderState.uFlags |= DS_TEXTURE_BANK;
 }
 
 static f32 Math_Atan(f32 fTan) {

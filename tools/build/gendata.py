@@ -8,7 +8,7 @@ build.ninja reruns it when its inputs change) to write build/<version>/gen/<unit
 orig/<version>/sys/main.dol, which every build already needs. build/ is git-ignored.
 
 It also writes initializer fragments (FRAGMENTS) for game units whose data is a game asset (a
-font bitmap, sound samples, textures): the unit's own C defines the object and #includes the
+font bitmap, sound samples): the unit's own C defines the object and #includes the
 fragment, so those bytes never enter the repository either.
 
 Each symbol's section, address, size and alignment come from config/<version>/symbols.txt; the
@@ -35,16 +35,14 @@ UNITS = {
     ],
 }
 
-# Initializer fragments for game units whose data holds game assets (a font bitmap, sound samples,
-# textures): the unit's C defines the object and #includes the fragment between its braces, so the
+# Initializer fragments for game units whose data holds game assets (a font bitmap, sound
+# samples): the unit's C defines the object and #includes the fragment between its braces, so the
 # bytes come from the user's main.dol and never enter the repository. The game units' include path
 # has build/<version>/gen. fragment file -> (symbol, element size)
 FRAGMENTS = {
     "DiscError_font.inc": ("gDiscErrorFont", 4),      # DiscError.c: the disc-error screens' font
     "startUp_sound0.inc": ("gBootSoundData0", 1),      # startUp.c: the boot sounds' ADPCM data
     "startUp_sound1.inc": ("gBootSoundData1", 1),
-    "Code8009AA28_tex0.inc": ("lbl_8018A028", 1),   # Code8009AA28.c: two raw blobs (textures)
-    "Code8009AA28_tex1.inc": ("lbl_8018A4D8", 1),
 }
 
 SYMBOL_RE = re.compile(

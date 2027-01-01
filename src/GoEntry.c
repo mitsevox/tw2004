@@ -19,23 +19,23 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
     u8 bQuit;
 
     bQuit = 0;
-    fn_8006C720();
+    GO_vOpenONCE();
     SkinBurn_CheckSignatureFile();
     do {
         switch (gSession.nGameType) {
         case GAMESTATE_BOOT:
             if (gSession.uFlags & 0x400) {
-                fn_8006C6F0();
+                GO_vLoadGlobals();
                 if (gSession.uFlags & 5) {
                     gSession.nGameType = GAMESTATE_IG_SETUP;
                 } else {
                     gSession.nGameType = GAMESTATE_FE_SETUP;
                 }
             } else if (gSession.uFlags & 5) {
-                fn_8006C6F0();
+                GO_vLoadGlobals();
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             } else {
-                fn_8006CEFC();
+                GO_vInitStartup();
                 gSession.nGameType = GAMESTATE_STARTUP;
             }
             if (gSession.uFlags & 0x20000) {
@@ -44,8 +44,8 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             break;
         case GAMESTATE_STARTUP:
             UI_OpenInterface("startup");
-            fn_8006D8E8();
-            fn_8006CFC8();
+            GO_vRunMainLoop();
+            GO_vCloseStartup();
             if (gSession.nExitMode == 0) {
                 gSession.nGameType = GAMESTATE_FE_SETUP;
             } else {
@@ -63,7 +63,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             }
             Gaud_StartFEMusic(gFEState.bFirstTime);
             UI_OpenInterface("frontend");
-            fn_8006D8E8();
+            GO_vRunMainLoop();
             if (gSession.nExitMode == 0 && gSession.nGameType != GAMESTATE_QUIT) {
                 FE_StreamStopAllStreaming();
                 if (gSession.uFlags & 0x4000) {
@@ -72,7 +72,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
                 FEtm_StreamLoadScreen();
                 UI_ShowLoadingScreen();
             }
-            fn_8006CB2C();
+            GO_vCloseFE();
             if (gSession.nGameType == GAMESTATE_QUIT) {
                 bQuit = 1;
             } else if (gSession.nExitMode == 0) {
@@ -97,14 +97,14 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             }
             HoleLoader_vLoadQueuedHole();
             Gaud_InitHole();
-            fn_80112D20();
+            HwsRender_InitHole();
             gSession.nGameType = GAMESTATE_IG_PLAY_HOLE;
             break;
         case GAMESTATE_IG_PLAY_HOLE:
             if ((gSession.uFlags & 0x4000) && gSession.bDemo) {
-                fn_8009A16C();
+                DEMO_ResetE3DemoTiming();
             }
-            fn_8006D8E8();
+            GO_vRunMainLoop();
             if (gSession.nGameType == GAMESTATE_QUIT) {
                 bQuit = 1;
             } else {
@@ -112,7 +112,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             }
             break;
         case GAMESTATE_IG_EXIT_HOLE:
-            fn_80112DA0();
+            HwsRender_ShutdownHole();
             Gaud_ExitHole();
             Character_ExitHole();
             HoleLoader_CloseCurrentHole();
@@ -134,7 +134,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             Aud_ExitSession(1);
             break;
         case GAMESTATE_IG_SHUTDOWN:
-            fn_8006CDC4();
+            GO_vCloseIG();
             if (gSession.nExitMode == 0) {
                 gSession.nGameType = GAMESTATE_FE_SETUP;
             } else if (gSession.nExitMode == 3) {
@@ -142,7 +142,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             } else {
                 gSession.nGameType = GAMESTATE_RESET;
             }
-            if ((gSession.uFlags & 0x4000) && fn_8009A1EC()) {
+            if ((gSession.uFlags & 0x4000) && DEMO_EnterE3AttractMode()) {
                 DEMO_Start();
                 gSession.nGameType = GAMESTATE_IG_SETUP;
             }
@@ -150,7 +150,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
         case GAMESTATE_RESET:
             // Reset: wait for the display to finish, black the screen for two frames,
             // recalibrate all four pads and restart (nExitMode 2: a hot reset to the menu).
-            fn_800070DC();
+            Displ_WaitForBreakPoint();
             fn_800072E8();
             while (!fn_80007320()) {
             }
@@ -184,7 +184,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
         }
         DL_vWaitForEndOfDrawing();
     } while (!bQuit);
-    fn_8006C770();
+    GO_vCloseONCE();
 }
 
 // A hole load is queued (HoleLoader_QueueNextHole): the loop loads another hole.

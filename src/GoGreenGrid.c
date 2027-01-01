@@ -49,7 +49,7 @@ void GR_vInit(void) {
     }
     desc[1] = 1;
     for (i = 0; i < nViews; i++) {
-        SD_InitShaderObject(&gpGreenGrid->aMesh[i], 0x13, desc);
+        SD_InitShaderObject(&gpGreenGrid->aMesh[i], SD_TYPE_PRELIT_TEXTURED_LINE, desc);
         gpGreenGrid->apVert[i] = Circular_MemAllocFunc(desc[0] * 12, MEMTYPE_LOW, 16, "GoGreenGrid.c", 94);
         gpGreenGrid->apUV[i] = Circular_MemAllocFunc(desc[0] * 8, MEMTYPE_LOW, 16, "GoGreenGrid.c", 99);
         gpGreenGrid->apColor[i] = Circular_MemAllocFunc(desc[0] * 4, MEMTYPE_LOW, 16, "GoGreenGrid.c", 104);
@@ -418,14 +418,14 @@ void GR_DrawGreenGrid(int nView) {
     CamLens* pLens;
     f32 fAC;
     int nPlayer;
-    int nState;
+    s8 nState;
     nViewCopy = nView;
     if (!GR_ShouldDrawGrid(ViewController_GetActivePlayerNumber(nView))) {
         return;
     }
     nPlayer = ViewController_GetActivePlayerNumber(nViewCopy);
     nState = GOLFERSTATE_GetCurrentState(nPlayer);
-    if ((s8)nState == GS_WAIT) {
+    if (nState == GS_WAIT) {
         return;
     }
     if (Player_IsCPU(nPlayer)) {
@@ -437,58 +437,55 @@ void GR_DrawGreenGrid(int nView) {
     if (GUI_IsCaddieTipWindowOpen()) {
         return;
     }
-    // fake match: the state ranges written as EA's compiled range checks.
-    if (!((u8)(nState - GS_SHOT_SETUP) <= GS_ELEVATOR - GS_SHOT_SETUP || (s8)nState == GS_SWING
-          || (u8)(nState - GS_GREEN_REVERSE_PUTT) <= GS_KNEE_CAM - GS_GREEN_REVERSE_PUTT
-          || (s8)nState == GS_GREEN_MORPH)) {
-        return;
+    if (nState == GS_SHOT_SETUP || nState == GS_ZOOM || nState == GS_ELEVATOR || nState == GS_SWING
+        || nState == GS_GREEN_REVERSE_PUTT || nState == GS_KNEE_CAM || nState == GS_GREEN_MORPH) {
+        switch (gPlayers[nPlayer].swing.nState) {
+        case 0:
+            break;
+        default:
+            return;
+        }
+        if (gpGreenGrid->anDone[nView] != gpGreenGrid->nCols * gpGreenGrid->anRows[nView]) {
+            return;
+        }
+        GR_BuildGridRenderData(nView);
+        RenderState_SetCameraMatrices();
+        RenderState_SetBlendFactors(4, 5);
+        DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
+        DS_vEnableZBufferUpdate(0);
+        RenderState_SetBankTexture(gpGreenGridTexBank, gpGreenGridTex);
+        if (gpGreenGrid->bTextured) {
+            RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
+        } else {
+            RenderState_SetDrawFlags(DS_DRAW_FOG | DS_DRAW_BLENDED);
+        }
+        RenderState_SetClipMode(GX_CLIP_ENABLE);
+        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        fAC = CA_fGetCameraFarZ(pLens);
+        Camera_SetLensFarClip((u8*)pLens, 500.0f + fAC);
+        RC_UpdateCurrentScreenMatrices();
+        RC_vUpdateCurrentRenderCtxTransformationMatrices();
+        RenderState_SetCameraMatrices();
+        RenderState_SetCameraMatrices();
+        RenderState_SetCameraMatrices();
+        Camera_SetLensFarClip((u8*)pLens, fAC);
+        RenderState_Flush();
+        draw.nPrim = DYNRENDER_PRIM_LINE_STRIP;
+        draw.nStart = 0;
+        draw.nCount = gpGreenGrid->nIndices;
+        desc.nCount = 1;
+        desc.nVerts = gpGreenGrid->nVerts;
+        desc.pDraws = &draw;
+        desc.pIndices = gpGreenGrid->apIndex[nView];
+        desc.pPos = gpGreenGrid->apVert[nView];
+        desc.pColour = gpGreenGrid->apColor[nView];
+        desc.pTexCoord = gpGreenGrid->apUV[nView];
+        SD_FillShaderObject(&gpGreenGrid->aMesh[nView], &desc, 1);
+        SD_DrawShaderObject(&gpGreenGrid->aMesh[nView]);
+        DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
+        DS_vEnableZBufferUpdate(1);
+        RenderState_Flush();
     }
-    switch (gPlayers[nPlayer].swing.nState) {
-    case 0:
-        break;
-    default:
-        return;
-    }
-    if (gpGreenGrid->anDone[nView] != gpGreenGrid->nCols * gpGreenGrid->anRows[nView]) {
-        return;
-    }
-    GR_BuildGridRenderData(nView);
-    RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(4, 5);
-    DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
-    DS_vEnableZBufferUpdate(0);
-    RenderState_SetBankTexture(gpGreenGridTexBank, gpGreenGridTex);
-    if (gpGreenGrid->bTextured) {
-        RenderState_SetDrawFlags(0x70);
-    } else {
-        RenderState_SetDrawFlags(0x60);
-    }
-    RenderState_SetClipMode(GX_CLIP_ENABLE);
-    pLens = ((Camera*)*gppCurrentRenderCtx)->unk10;
-    fAC = CA_fGetCameraFarZ((u8*)pLens);
-    Camera_SetLensFarClip((u8*)pLens, 500.0f + fAC);
-    RC_UpdateCurrentScreenMatrices();
-    RC_vUpdateCurrentRenderCtxTransformationMatrices();
-    RenderState_SetCameraMatrices();
-    RenderState_SetCameraMatrices();
-    RenderState_SetCameraMatrices();
-    Camera_SetLensFarClip((u8*)pLens, fAC);
-    RenderState_Flush();
-    draw.nPrim = DYNRENDER_PRIM_LINE_STRIP;
-    draw.nStart = 0;
-    draw.nCount = gpGreenGrid->nIndices;
-    desc.nCount = 1;
-    desc.nVerts = gpGreenGrid->nVerts;
-    desc.pDraws = &draw;
-    desc.pIndices = gpGreenGrid->apIndex[nView];
-    desc.pPos = gpGreenGrid->apVert[nView];
-    desc.pColour = gpGreenGrid->apColor[nView];
-    desc.pTexCoord = gpGreenGrid->apUV[nView];
-    SD_FillShaderObject(&gpGreenGrid->aMesh[nView], &desc, 1);
-    SD_DrawShaderObject(&gpGreenGrid->aMesh[nView]);
-    DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
-    DS_vEnableZBufferUpdate(1);
-    RenderState_Flush();
 }
 
 // a - b into out (four floats)

@@ -1,5 +1,5 @@
 // UFont.c: the text layer over LLFont.c. It keeps six font slots and the current text settings
-// (UFontContext). In mode 0 a drawn string is queued with a copy of the settings and drawn in
+// (FO_SFontPacket). In mode 0 a drawn string is queued with a copy of the settings and drawn in
 // UFont_DrawQueue; in mode 1 it is drawn at once.
 
 #include "engine.h"
@@ -10,10 +10,10 @@ static char* FO_chpCopyString(char* sz);
 static f32  UFont_GetStringWidth(char* sz, int nFont);
 static void FO_vSetFontContext(void);
 static void FO_vRestoreFontContext(void);
-static void fn_80012E00_CalcGradientScale(UFontContext* pCtx);
-static void fn_80012E1C(LLFont* pFont, s32 v);
-static void fn_80012E24(LLFont* pFont, UFontContext* pCtx);
-static s32  fn_80012E4C(LLFont* pFont);
+static void fn_80012E00_CalcGradientScale(FO_SFontPacket* pCtx);
+static void fn_80012E1C(FO_SFont* pFont, s32 v);
+static void fn_80012E24(FO_SFont* pFont, FO_SFontPacket* pCtx);
+static s32  fn_80012E4C(FO_SFont* pFont);
 
 UFontState gUFontState __attribute__((aligned(32)));
 UFontState* gpUFontState = &gUFontState;
@@ -46,8 +46,8 @@ static void UFont_LoadFontFromStream(TStreamData* pObject) {
 
 void FO_vInitModule(void) {
     Stream_RegisterLoadChunkCallback('sfn ', UFont_LoadFontFromStream);
-    fn_80011034(gpUFontState);
-    gpUFontState->pQueuePool = Circular_MemAllocFunc(50 * sizeof(UFontContext), MEMTYPE_LOW, 0x10,
+    FO_InitPalettes(gpUFontState);
+    gpUFontState->pQueuePool = Circular_MemAllocFunc(50 * sizeof(FO_SFontPacket), MEMTYPE_LOW, 0x10,
                                                      "UFont.c", 0x125);
     gpUFontState->pStrings = Circular_MemAllocFunc(0x1F4, MEMTYPE_LOW, 0x10, "UFont.c", 0x12F);
     FO_vClearPacketLists();
@@ -65,43 +65,43 @@ void FO_vCloseModule(void) {
 
     for (i = 0; i < 6; i++) {
         if (gpUFontState->apFonts[i] != NULL) {
-            fn_800111A4(gpUFontState->apFonts[i]);
+            FO_vFreeFont(gpUFontState->apFonts[i]);
         }
     }
-    fn_80011160(gpUFontState);
+    FO_ClosePalettes_Empty(gpUFontState);
     Circular_MemFreeFunc(gpUFontState->pQueuePool);
     Circular_MemFreeFunc(gpUFontState->pStrings);
 }
 
-// Sets mode 0 (queued) and resets most text settings (u5C, a14, f70/f74, a8C and nC4 to fD0
-// keep theirs).
+// Sets mode 0 (queued) and resets most text settings (the color, the gradient stops, the
+// position, the wrap box and the shadow keep theirs).
 void UFont_ResetContext(void) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
-    FO_vSetCurrentAddMode(0);
+    FO_vSetCurrentAddMode(FO_ADD_QUEUED);
     pCtx = FO_spGetCurrentPacket();
-    pCtx->f78 = 1.0f;
-    pCtx->f7C = 1.0f;
-    pCtx->f80 = 1.0f;
-    pCtx->f84 = 1.0f;
-    pCtx->f88 = 1.0f;
+    pCtx->fSpacingScale = 1.0f;
+    pCtx->fWidthScale = 1.0f;
+    pCtx->fHeightScale = 1.0f;
+    pCtx->fUnreadScreenScaleX = 1.0f;
+    pCtx->fScreenScaleY = 1.0f;
     pCtx->nFont = 0;
-    pCtx->nA4 = 11;
-    pCtx->uA8 = 0;
-    pCtx->n9C = 0;
-    pCtx->n60 = 0;
-    pCtx->n64 = 0;
-    pCtx->n68 = 1;
-    pCtx->n6C = 1;
-    pCtx->nAC = 0;
-    pCtx->fB0 = 1.0f;
+    pCtx->nColor = 11;
+    pCtx->bWordWrap = 0;
+    pCtx->uTextFlags = 0;
+    pCtx->nAreaLeft = 0;
+    pCtx->nAreaTop = 0;
+    pCtx->nAreaWidth = 1;
+    pCtx->nAreaHeight = 1;
+    pCtx->bFixedPitch = 0;
+    pCtx->fFixedAdvance = 1.0f;
     pCtx->fLineSpacing = 1.0f;
-    pCtx->fB8 = 0.0f;
-    pCtx->fBC = 0.5f;
-    pCtx->fC0 = 0.5f;
-    pCtx->n10 = 0;
-    pCtx->f04 = 0.0f;
-    pCtx->f08 = 1.0f;
+    pCtx->fAngle = 0.0f;
+    pCtx->fAlignPointX = 0.5f;
+    pCtx->fAlignPointY = 0.5f;
+    pCtx->uGradientFlags = 0;
+    pCtx->fGradientStart = 0.0f;
+    pCtx->fGradientEnd = 1.0f;
     fn_80012E00_CalcGradientScale(pCtx);
 }
 
@@ -111,12 +111,12 @@ void UFont_LoadFont(u32 uSlot, void* pData, s32 bFlag) {
 }
 
 void UFont_FreeFont(int nSlot) {
-    fn_800111A4(gpUFontState->apFonts[nSlot]);
+    FO_vFreeFont(gpUFontState->apFonts[nSlot]);
     gpUFontState->apFonts[nSlot] = NULL;
 }
 
 void UFont_SetFont(s32 nFont) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
     pCtx->nFont = nFont;
@@ -148,34 +148,34 @@ static char* FO_chpCopyString(char* sz) {
 // Draws a string with the current settings: at once in mode 1, queued in mode 0.
 void UFont_DrawString(char* sz, f32 fX, f32 fY) {
     s32 nOld;
-    UFontContext* pCtx;
-    UFontContext* pRec;
-    LLFont* pFont;
+    FO_SFontPacket* pCtx;
+    FO_SFontPacket* pRec;
+    FO_SFont* pFont;
 
     switch (gpUFontState->nAddMode) {
-    case 1:
+    case FO_ADD_AT_ONCE:
         pCtx = FO_spGetCurrentPacket();
         pFont = gpUFontState->apFonts[pCtx->nFont];
-        pCtx->f70 = fX;
-        pCtx->f74 = fY;
+        pCtx->fX = fX;
+        pCtx->fY = fY;
         nOld = fn_80012E4C(pFont);
         fn_80012E24(pFont, pCtx);
         FO_vSetFontContext();
-        fn_80011310(pFont, gpUFontState);
-        fn_8001144C(pFont, pCtx, sz);
-        fn_80011C8C(pFont);
+        FO_InitFontTexture(pFont, gpUFontState);
+        FO_vAddPacketToFontSequence(pFont, pCtx, sz);
+        FO_vFlushText(pFont);
         fn_80012E1C(pFont, nOld);
         FO_vRestoreFontContext();
         break;
-    case 0:
+    case FO_ADD_QUEUED:
         pCtx = FO_spGetCurrentPacket();
         pRec = gpUFontState->pQueueNext++;
-        Mem_cpy(pRec, pCtx, sizeof(UFontContext));
+        Mem_cpy(pRec, pCtx, sizeof(FO_SFontPacket));
         pRec->pNext = gpUFontState->apQueue[pCtx->nFont];
         gpUFontState->apQueue[pCtx->nFont] = pRec;
         pRec->szText = FO_chpCopyString(sz);
-        pRec->f70 = fX;
-        pRec->f74 = fY;
+        pRec->fX = fX;
+        pRec->fY = fY;
         fn_80012E00_CalcGradientScale(pRec);
         fn_80012E24(gpUFontState->apFonts[pCtx->nFont], pCtx);
         break;
@@ -185,8 +185,8 @@ void UFont_DrawString(char* sz, f32 fX, f32 fY) {
 // Draws every queued string, font by font, then empties the queues.
 void UFont_DrawQueue(void) {
     int i;
-    UFontContext* pRec;
-    LLFont* pFont;
+    FO_SFontPacket* pRec;
+    FO_SFont* pFont;
 
     FO_vSetFontContext();
     for (i = 0; i < 6; i++) {
@@ -194,14 +194,14 @@ void UFont_DrawQueue(void) {
         if (pFont != NULL) {
             pRec = gpUFontState->apQueue[i];
             if (pRec != NULL) {
-                fn_80011310(pFont, gpUFontState);
+                FO_InitFontTexture(pFont, gpUFontState);
                 do {
-                    fn_8001144C(pFont, pRec, NULL);
+                    FO_vAddPacketToFontSequence(pFont, pRec, NULL);
                     pRec = pRec->pNext;
                 } while (pRec != NULL);
-                fn_80011C8C(pFont);
+                FO_vFlushText(pFont);
             }
-            fn_80012438(pFont);
+            FO_ResetDrawMode(pFont);
         }
     }
     FO_vClearPacketLists();
@@ -209,35 +209,35 @@ void UFont_DrawQueue(void) {
 }
 
 void fn_80012B2C(f32 x0, f32 x1) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->f84 = x0;
-    pCtx->f88 = x1;
+    pCtx->fUnreadScreenScaleX = x0;
+    pCtx->fScreenScaleY = x1;
 }
 
 void fn_80012B6C(f32 x0) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->f78 = x0;
+    pCtx->fSpacingScale = x0;
 }
 
 void fn_80012B9C(f32 x0, f32 x1) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->f7C = x0;
-    pCtx->f80 = x1;
+    pCtx->fWidthScale = x0;
+    pCtx->fHeightScale = x1;
 }
 
 // A string's width in font slot nFont (which becomes the current font).
 static f32 UFont_GetStringWidth(char* sz, int nFont) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
     UFont_SetFont(nFont);
     pCtx = FO_spGetCurrentPacket();
-    return fn_80011C90(gpUFontState->apFonts[pCtx->nFont], pCtx, sz);
+    return FO_fComputeStringSize(gpUFontState->apFonts[pCtx->nFont], pCtx, sz);
 }
 
 f32 fn_80012C30(char* sz) {
@@ -245,27 +245,28 @@ f32 fn_80012C30(char* sz) {
 }
 
 void fn_80012C54_SetWordWrap(s32 v) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->uA8 = v;
+    pCtx->bWordWrap = v;
 }
 
-void fn_80012C84_SetFlags(s32 v) {
-    UFontContext* pCtx;
+// Sets how the next strings are drawn (1/2: the alignment).
+void FO_vSetCurrentTextMode(s32 uMode) {
+    FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->n9C = v;
+    pCtx->uTextFlags = uMode;
 }
 
 void fn_80012CB4_SetWordWrapBox(f32 f0, f32 f1, f32 f2, f32 f3) {
-    UFontContext* pCtx;
+    FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->a8C[0] = f0;
-    pCtx->a8C[1] = f1;
-    pCtx->a8C[2] = f2;
-    pCtx->a8C[3] = f3;
+    pCtx->aWrapBox[0] = f0;
+    pCtx->aWrapBox[1] = f1;
+    pCtx->aWrapBox[2] = f2;
+    pCtx->aWrapBox[3] = f3;
 }
 
 // The first free font slot, or -1.
@@ -281,7 +282,7 @@ s32 UFont_FindFreeSlot(void) {
 }
 
 static void FO_vSetFontContext(void) {
-    fn_800111D8();
+    FO_SetGXFontContext();
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -289,28 +290,28 @@ static void FO_vSetFontContext(void) {
 }
 
 static void FO_vRestoreFontContext(void) {
-    fn_800112DC();
+    FO_RestoreGXFontContext();
     DS_vEnableZBufferUpdate(1);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
 }
 
-static void fn_80012E00_CalcGradientScale(UFontContext* pCtx) {
-    pCtx->f0C = 1.0f / (pCtx->f08 - pCtx->f04);
+static void fn_80012E00_CalcGradientScale(FO_SFontPacket* pCtx) {
+    pCtx->fGradientInvSpan = 1.0f / (pCtx->fGradientEnd - pCtx->fGradientStart);
 }
 
-static void fn_80012E1C(LLFont* pFont, s32 v) {
-    pFont->n474 = v;
+static void fn_80012E1C(FO_SFont* pFont, s32 v) {
+    pFont->nDrawMode = v;
 }
 
-static void fn_80012E24(LLFont* pFont, UFontContext* pCtx) {
-    if (pCtx->n10 != 0 || 0.0f != pCtx->fB8) {
-        pFont->n474 = 1;
+static void fn_80012E24(FO_SFont* pFont, FO_SFontPacket* pCtx) {
+    if (pCtx->uGradientFlags != 0 || 0.0f != pCtx->fAngle) {
+        pFont->nDrawMode = FO_DRAW_TURNED;
     }
 }
 
-static s32 fn_80012E4C(LLFont* pFont) {
-    return pFont->n474;
+static s32 fn_80012E4C(FO_SFont* pFont) {
+    return pFont->nDrawMode;
 }
 
 // A colour of four 0-1 floats as four bytes.
@@ -321,6 +322,6 @@ void UFont_PackColor(const f32* pColor, u8* pOut) {
     pOut[3] = (int)(255.0f * pColor[3]);
 }
 
-UFontContext* FO_spGetCurrentPacket(void) {
+FO_SFontPacket* FO_spGetCurrentPacket(void) {
     return &gpUFontState->ctx;
 }

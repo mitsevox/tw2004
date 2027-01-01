@@ -21,7 +21,7 @@ static int  fn_80099E34(void* pA, void* pB);
 static void fn_80099EB4(f32* pA, f32* pB, f32* pOut);
 
 // Make the six fixed emitters, each with a 128-particle system (row 9, the particle shader).
-void fn_80098A98(void) {
+void FstPart_Init(void) {
     ParticleCreate create;
     ParticleParams params;
     int i;
@@ -33,12 +33,12 @@ void fn_80098A98(void) {
         params.nCount = 128;
         create.bAlloc = 1;
         create.pParams = &params;
-        SD_InitShaderObject(&gPsEmitterPool[i]->mesh, 9, &create);
+        SD_InitShaderObject(&gPsEmitterPool[i]->mesh, SD_TYPE_PARTICLE, &create);
     }
 }
 
 // Free every emitter on the list, then the six fixed ones.
-void fn_80098B5C(void) {
+void FstPart_Shutdown(void) {
     PsEmitter* pEmitter;
     PsEmitter* pDone;
     int i;
@@ -227,7 +227,7 @@ static void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
 // Move the emitter on by fStep: age its particles, turn it by fYawRotSpeed, then emit what is due (a
 // timed burst with flag 0x10000 on the first pass; a stream while fBurstTimeLeft runs, restarted each
 // time fTimeToNextBurst runs out). Returns 1 when it has no live particles left and has emitted all it
-// may (nParticleReservoir). n is not used (fn_80099344 passes the emitter's nFramesSinceDrawn).
+// may (nParticleReservoir). n is not used (FstPart_UpdateAll passes the emitter's nFramesSinceDrawn).
 static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     u32 nLive;
     ParticleMsg msg;
@@ -286,7 +286,7 @@ static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
 // Move every emitter on the list on by fTime (one with flag 0x2000 only while it was drawn in the
 // last 119 passes). One that fn_8009912C reports (flag 0x80000000) is marked 0x40000000 on the
 // next pass and freed and unlinked on the one after.
-void fn_80099344(f32 fTime) {
+void FstPart_UpdateAll(f32 fTime) {
     PsEmitter* pEmitter;
     PsEmitter* pPrev;
     PsEmitter* pNext;
@@ -451,7 +451,7 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
         pEmitter = Circular_MemAllocFunc(sizeof(PsEmitter), MEMTYPE_LOW, 64, "UFstPart.c", 967);
         create.bAlloc = 1;
         create.pParams = pParams;
-        SD_InitShaderObject(&pEmitter->mesh, 9, &create);
+        SD_InitShaderObject(&pEmitter->mesh, SD_TYPE_PARTICLE, &create);
     } else {
         if (gPsEmitterPool[gPsEmitterPoolNext]->bInUse != 0) {
             return NULL;
@@ -506,11 +506,11 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
     pEmitter->params.fMinDispersionAngle = PI / 2 - pEmitter->params.fMinDispersionAngle;
     create.bAlloc = 0;
     create.pParams = pParams;
-    SD_InitShaderObject(&pEmitter->mesh, 9, &create);
+    SD_InitShaderObject(&pEmitter->mesh, SD_TYPE_PARTICLE, &create);
     return pEmitter;
 }
 
-// Whether fn_80099BA0 passes the emitter: always with a radius over 1000, else unless fn_80007D74
+// Whether FstPart_DrawAll passes the emitter: always with a radius over 1000, else unless LLObj_ClipSphere
 // gives 2 for its sphere (params.vBoundingCenter in view space, radius params.fBoundingRadius).
 static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
     Vec4 vView;
@@ -519,10 +519,10 @@ static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
     if (pEmitter->params.fBoundingRadius > 1000.0f) {
         return 1;
     }
-    LLMath_mat44fltMultiply(pCamera->viewMtx, (Vec4*)pEmitter->params.vBoundingCenter, &vView);
+    LLMath_mat44fltMultiply(pCamera->mModelToView, (Vec4*)pEmitter->params.vBoundingCenter, &vView);
     Vec3Copy(&vView.x, &sphere.x);
     sphere.radius = pEmitter->params.fBoundingRadius;
-    return fn_80007D74(&sphere, pCamera, 0) != 2;
+    return LLObj_ClipSphere(&sphere, pCamera, CLIP_TO_VIEW) != CLIP_OUT_OF_VIEW;
 }
 
 static void fn_80099B74(PsEmitter* pEmitter) {
@@ -532,8 +532,8 @@ static void fn_80099B74(PsEmitter* pEmitter) {
 
 // Sort the emitters by their distance from pCamera's lens (fn_80099E34), then fn_80099B74 each
 // one fn_80099AE4 passes (skipping those with flag 0x80000000).
-void fn_80099BA0(Camera* pCamera) {
-    CamLens* pLens = Camera_GetLens(pCamera);
+void FstPart_DrawAll(Camera* pCamera) {
+    CamLens* pLens = RC_spGetRenderCtxCamera(pCamera);
     PsEmitter* pEmitter;
 
     gPsEmitterSortOrigin[0] = pLens->mViewToWorld[3][0];
@@ -631,7 +631,7 @@ static void* fn_80099C50(void* pList, int nLink, int (*pfnCompare)(void* pA, voi
     return aRun[iFrom].pHead;
 }
 
-// fn_80099BA0's sort order: pB's squared distance from gPsEmitterSortOrigin minus pA's.
+// FstPart_DrawAll's sort order: pB's squared distance from gPsEmitterSortOrigin minus pA's.
 static int fn_80099E34(void* pA, void* pB) {
     f32 fA = LLMath_SquareDistanceBetween3(gPsEmitterSortOrigin, ((PsEmitter*)pA)->params.vPos);
     return LLMath_SquareDistanceBetween3(gPsEmitterSortOrigin, ((PsEmitter*)pB)->params.vPos) - fA;

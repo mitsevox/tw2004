@@ -374,7 +374,7 @@ u8 Stm_Tick(AudTrack* pTrack) {
     bFeed = 0;
     AudLock_Lock("Stm_Tick");
     pList = pTrack->pTmpl->data.pPlayList;
-    if (DVDGetDriveStatus() == 0) {
+    if (DVDGetDriveStatus() == DVD_STATE_END) {
         for (i = 0; i < pList->nChannels; i++) {
             if (pTrack->apVoices[i] != NULL && pTrack->apVoices[i]->flags.b.bHeld) {
                 pTrack->apVoices[i]->flags.b.bHeld = 0;

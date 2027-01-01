@@ -15,7 +15,8 @@
 #include "core/gameaudio.h"
 
 // Mode 13's state; only this file uses it.
-s32 gTimedSavedWeather = 4;    // options.nWeather before the game (StartGamePreData; Shutdown restores it)
+// options.nWeather before the game (StartGamePreData; Shutdown restores it)
+s32 gTimedSavedWeather = WEATHER_OPTION_MODE_CLEAR;
 s32 gTimedShotPoints;           // the points of the last shot (GetShotEarned)
 s32 gTimedShotSeconds;          // the seconds added by the last shot (GetTimeEarned)
 s32 gTimedBonusMultiplier;      // the points multiplier from bonus objects: 1 each shot, raised by
@@ -112,7 +113,7 @@ static void GameModeSkillZoneTimed_Shutdown(void) {
 static void GameModeSkillZoneTimed_StartGamePreData(void) {
     gTimedSavedWeather = gSession.options.nWeather;
     gTimedSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
 }
 

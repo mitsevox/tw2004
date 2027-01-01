@@ -1,5 +1,5 @@
 // GoObjShadow.c: shadows drawn with the "shadow" texture into five mesh objects (lbl_801D96B8);
-// fn_80093DB8 is called from GoDynObj.c.
+// BS_vRender is called from GoDynObj.c.
 
 #include "engine.h"
 #include "golfer.h"
@@ -25,7 +25,7 @@ void BS_vInit(void) {
     desc[0] = 4;
     desc[1] = 1;
     for (i = 0; i < NUM_SHADOW_MESHES; i++) {
-        SD_InitShaderObject(&lbl_801D96B8[i], 0, desc);
+        SD_InitShaderObject(&lbl_801D96B8[i], SD_TYPE_PRELIT_TEXTURED, desc);
     }
 }
 
@@ -34,7 +34,7 @@ f32 lbl_802813A0 = 0.01f;       // how far the shadow is pushed from the light p
 
 // Draws the player's ball shadow: a grey quad 0.14 across on the ground under the ball, pushed
 // 0.01 away from the session's light point (fShadowLightX, fShadowLightZ); nothing where there is no ground.
-void fn_80093DB8(Ball* pBall, int nPlayer) {
+void BS_vRender(Ball* pBall, int nPlayer) {
     u16 aIndex[4] = {0, 1, 2, 3};
     f32 vAway[4];
     DynRenderFill desc;
@@ -48,7 +48,7 @@ void fn_80093DB8(Ball* pBall, int nPlayer) {
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
         RenderState_SetBlendFactors(4, 5);
         RenderState_SetCameraMatrices();
-        RenderState_SetDrawFlags(0x70);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
         vAway[0] = pBall->vPos[0] - gSession.fShadowLightX;

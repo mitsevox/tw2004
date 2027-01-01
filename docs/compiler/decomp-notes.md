@@ -215,7 +215,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] How the calls before a loop are written can change how the loop unrolls:** TARGET_Init
   19 diffs -> 0 from passing a call's result through a `u64 textureID` local (EA's TW07 name) alone.
 - **[verified] `for` and the equivalent `do/while` load their loop constants in a different order**
-  (Glows fn_800981D0: do/while -> `for (j = 0; j <= 4; j++)` 95.78 -> 100; `j < 5` is not exact).
+  (Glows _CreateStarSmooth: do/while -> `for (j = 0; j <= 4; j++)` 95.78 -> 100; `j < 5` is not exact).
 - **[verified] The frontend's goto/label cleanup runs only for small functions and inlined code**:
   it moves loop preheaders to the function's end (EA's layout in UISScreen fn_8016B844). A few extra
   statements anywhere turn it off; the 'd'/'x' cases as inlines brought it back (226 -> 189). The
@@ -505,7 +505,7 @@ The fixes that come up most often. Each points to its full entry below.
   store (GoARAM fn_800B5C40 99.6 -> 100). Popping a list head re-reads through the head field:
   `pHeap->pSpare = pHeap->pSpare->pNext` (fn_800B5F4C 92.8 -> 100).
 - **[verified] Read fields into locals before a run of matrix stores**, or CW reloads them after each store
-  (Glows fn_80098408 80.6 -> 94.5).
+  (Glows _RenderGlow 80.6 -> 94.5).
 - **[verified] EA's message-list macro is `aMsgs[n] = x; n++;`**, not `aMsgs[n++] = x` (GameMode26
   GameMode26_ScoreShot, GameMode22 GameMode22_ScoreShot 91.4 -> 94.1). `PLAYER(i)->` instead of `gPlayers[i].` fixed both
   twins' loops (GameMode26_ClearPlayerStats, GameMode22_ClearPlayerStats, about 73 -> 100).
@@ -525,8 +525,8 @@ The fixes that come up most often. Each points to its full entry below.
   declaring the variable `u32` does not (GoTerrain Ter_DrawPatchPass 96.27 -> 100, Ter_DrawFarClipPatches 89.62 -> 100;
   also GameHoleContests).
 - **[verified] Write index loops, not pointer walks**: EA's pointer registers come from CodeWarrior
-  strength-reducing `p[i]`. LLFont fn_80011D0C 7 -> 0 (`pLine[n]` instead of a `pCut` walk),
-  LLDynTex fn_8010A930 123 -> 105 (`pIndices[i]`).
+  strength-reducing `p[i]`. LLFont FO_WordWrapString 7 -> 0 (`pLine[n]` instead of a `pCut` walk),
+  LLDynTex DynTex_RecolorTexture 123 -> 105 (`pIndices[i]`).
 
 ### Types, casts and sign extension
 
@@ -600,7 +600,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Writing a float's bits through a union drops an earlier dead store; a pointer cast
   (`*(u32*)&f = ...`) keeps it.** urandom Misc_RandFuncf 88.2 -> 100.
 - **[verified] `(old & 0xFFFFFF) | (v << 24)` gives `slwi` + `rlwimi` into old; the other operand order
-  inserts v the other way** (Code8009B340 fn_8009B340 96.7 -> 100). A bitfield store gives `stb` instead.
+  inserts v the other way** (Code8009B340 FadeGlow_Update 96.7 -> 100). A bitfield store gives `stb` instead.
 - **[verified] Test one flag bit as `(u & bit) >> n`, not `(u >> n) & 1`** (same `extrwi`, different
   epilogue order; FE_MessageTable GM_vMCIsCardPresent 99.3 -> 100).
 - **[verified] `(uptr)` casts give the same code as `(u32)` for address arithmetic**: use them, they are
@@ -648,7 +648,7 @@ The fixes that come up most often. Each points to its full entry below.
   original's temporary registers (skalib `SKALIB_InitModule`, 98.54 -> 100).
 - **[verified] A wrong prototype can hide the real call shape and still score in the 80s-90s.**
   Check each prototype against the real definition, then check r3/r4 are set or kept live
-  before each `bl`: `fn_80039344(View*, f32)` was really `(int nView, f32)` (Swing
+  before each `bl`: `PostFx_SetScreenDimmingPercentage(View*, f32)` was really `(int nView, f32)` (Swing
   `STATEFUNC_GreenMorphExit` 94.8% -> 100); `GM_BumpBallForObstructions(void)` really takes
   `nPlayer` (`STATEFUNC_ShowYardageExit` 88.8% -> 100). The routine at 0x8000AE94 is
   `double fabs(double)` (it was first taken for `fabsf`): an `f32` declaration changes Swing's
@@ -714,13 +714,13 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
   fn_80129F98 94.4 -> 100, fn_8012A050 90.2 -> 100, fn_80128580 83.8 -> 100).
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
-  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, Code800BA940 fn_800BAA50). Check before
+  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, Code800BA940 BallGlow_Draw). Check before
   adding parameters.
 - **[verified] A caller's `extsb` on a result means the callee returns `s8`** (Caddie_GetTip); a `u16`
   parameter fed `(s16)(s8)f()` gives `extsb; clrlwi 16`.
 - **[verified] `static const` locals for constant struct arguments** load just before each call where
   initialised locals load at entry; pass a global struct field by value directly, not through a local
-  (Code80015470.c RenderState_Apply).
+  (LLDisSt_Gc.c RenderState_Apply).
 - **[verified] EA's vector-scale helpers take the scale first** (TW07 `LLMath_Scale3(float, const float*,
   float*)`): Vec3_Scale / LLMath_Scale fixed in 149 calls; Physics_BallFlying became exact.
 - **[verified] The late `void*` parameter copy also fixes argument-setup order** (hlaudtrackstm
@@ -784,7 +784,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `bResult = a && b;` shares the `li rX,0` of an earlier zero store and narrows later;
   `bResult = 0; if (a && b) bResult = 1;` doesn't.** emotion fn_8006BB5C 98.2 -> 100.
 - **[verified] A range test on a state written as an unsigned byte: `(u8)(n - 2) <= 2`** gives
-  `subi; clrlwi 24; cmplwi 2`. target fn_80067CD4 92.8 -> 98.0.
+  `subi; clrlwi 24; cmplwi 2`. target TARGET_RenderMarker 92.8 -> 98.0.
 - **[verified] Comparing a call's result with a field: the inline form puts the field first (`cmplw r0,r3`);
   a local for the result puts it first (`cmplw r3,r0`).** MC MC_SaveGameIsValid 99.69 -> 100.
 - **[verified] `!(u & bit)` as an argument gives `rlwinm; cntlzw; srwi 5`; `(u & bit) == 0` gives
@@ -792,16 +792,16 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A param compare gives `cmpwi` only when both the parameter and the field it is stored to
   are `int`** (GoARAM fn_800B65C0: u32 99.3, int param only 97.2, both int 100).
 - **[verified] `!(a ^ b)`** gives the original's `xor.` where `a == b` gives `cmpw` (u8 field vs int
-  parameter; Glows fn_800985FC).
+  parameter; Glows _RenderGlows).
 - **[verified] Float tests: `if (f)` / `!f` put the value first in `fcmpu`**; `f != 0.0f` and `0.0f != f`
-  both put the zero first (GoTerrain Ter_CourseLoadCallback, UNetwork Network_DownloadDataPNB, GoPostFx fn_80039358). A float
+  both put the zero first (GoTerrain Ter_CourseLoadCallback, UNetwork Network_DownloadDataPNB, GoPostFx PostFx_DrawScreenDimming). A float
   `!(x < c)` gives a plain `blt` where `x >= c` gives `cror` (GoCamCont CameraController_PostEvent).
 - **[verified] `b = b != 0;`** before a test reproduces `clrlwi; neg; or; srwi.` (char Character_PreRenderAll).
 - **[verified] A local pointer to the array element flips `cmpw` operands** where swapping the `==`
   operands doesn't (GoTerrain Ter_DrawGrassPatchesPass3); `if (x) return 0; return 1;` in a `u8` function gives
-  `cntlzw; srwi` where `return x == 0;` adds a mask (hwsRender_Gc fn_80112B80).
+  `cntlzw; srwi` where `return x == 0;` adds a mask (hwsRender_Gc HwsRender_IsGrassAllowed).
 - **[verified] A caller's `cmpwi` on a returned pointer means EA tested it as a signed number**:
-  `(s32)f() != 0` (GoPostFx fn_80037E50).
+  `(s32)f() != 0` (GoPostFx PostFx_Reset).
 
 ### Returns, early exits and switch
 
@@ -872,7 +872,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A `switch` inside a loop lays out its case bodies in source order**, not case-value order
   (GoStaticCam StaticCam_CheckHotZone).
 - **[verified] A `u8` function returning an `int` local** gives the `li; li; clrlwi` join; a `u8` local lets
-  CW use `bnelr` (LLDynTex fn_8010BF3C 80 -> 100).
+  CW use `bnelr` (LLDynTex DynTex_IsAsyncLoadingDone 80 -> 100).
 - **[verified] A command reader returning the advanced pointer** wants the advance in its own local or as a
   post-increment in the `switch` (ShaderObjectsData fn_80074BE0, fn_80074CF4).
 - **[verified] Early exits:** `if (A || B) return;` compiles B as `bcond; b exit` while separate ifs
@@ -887,7 +887,7 @@ The fixes that come up most often. Each points to its full entry below.
   tree or jump table (event EVENT_PlayerEmotionUpdated, NextShotType), and extra empty cases make the tree test a value
   first (LLInput_Gc Input_vUpdate: `case -2: case -3: break;`).
 - **[verified] Return a local instead of an expression** so the register restores come before the last
-  arithmetic (LLDynTex fn_8010B6AC 90 -> 100); round up through a local written back
+  arithmetic (LLDynTex DynTex_GetMipmapBytes 90 -> 100); round up through a local written back
   (`n = a + *p; n = (n - 1) & ~(a - 1); *p = n;`, hwsBurn HwsBurn_CopyAligned); a round-up division only matches
   as `(size - 1 + n) / size` (MC_Gc MC_MountCard).
 
@@ -1002,7 +1002,7 @@ The fixes that come up most often. Each points to its full entry below.
   fn_8006EDC0).
 - **[verified] `(int)` before a float-to-u8 conversion** gives `fctiwz` + `clrlwi` (GoComicCam ComicCam_Init9ScreenRapidMode).
 - **[verified] `(u32)` of a float held in a local calls `__cvt_fp2unsigned`**; the same cast of a literal is
-  folded (DynChain fn_80116304 75.5 -> 95.4).
+  folded (DynChain DynChain_CalcSwaySpeed 75.5 -> 95.4).
 - **[verified] A divide EA kept (`fdivs` by 1.0)** was a local set to 1.0f (FEgolferanim).
 - **[verified] Divide by a power of two, not multiply by the reciprocal**: `/ 2.0f` gives `fmuls` with the
   dividend first (char Character_CalculateClipPoints). A stack vector can need `[4]` though only 3 are used, for the
@@ -1286,7 +1286,7 @@ Which lever first, by symptom (each has its entry below):
   touches the register just defined there), so the first pass's order changes, the registers
   follow from the new live ranges, and the srawi is deleted after allocation.
   `tools/matching/sched750.py deadsearch` predicts which value to put it on. GoShaderObject_Particle_Gc
-  fn_800949D0 97.89 -> 100: the round trip on n in `if (nLive <= (u32)(s64)(s32)n)` gave EA's
+  SD_vShaderObject_Particle_Dynamic_Render 97.89 -> 100: the round trip on n in `if (nLive <= (u32)(s64)(s32)n)` gave EA's
   order and registers (pVerts back to its plain form); the same round trip on nFirst * 36 had given
   every register but left 4 instructions out of order, and one on `n = ...` itself keeps a copy.
 - **[verified] Inside a block, only a dead `srawi` extends liveness.** The allocator's liveness
@@ -1403,14 +1403,14 @@ Which lever first, by symptom (each has its entry below):
   loops walking a named `SaveRecords*` view (labelled fake), 20 -> 0 aligned.
 - **[verified] The pre-RA scheduler breaks equal-height ties by block order** (the statement
   written first wins; pick order: critical-path urgent, then more successors made ready, then
-  height). GoShaderObject_Particle_Gc fn_800949D0; `sched750.py` models it.
+  height). GoShaderObject_Particle_Gc SD_vShaderObject_Particle_Dynamic_Render; `sched750.py` models it.
 - **[verified] Replay the allocator offline**: mwccdbg's `regalloc-*-pass-1-all/assigned.txt` are
-  enough to rebuild the priority list and colouring exactly (all 122 GPRs of LLDynTex fn_8010A930,
+  enough to rebuild the priority list and colouring exactly (all 122 GPRs of LLDynTex DynTex_RecolorTexture,
   all 98 FPRs of Particle fn_80094534); a search over declaration orders against the replay found
-  EA's registers where objdiff-score climbs stalled (fn_8010A930 aligned 30 -> 4, then exact). `rasim.py` does it.
+  EA's registers where objdiff-score climbs stalled (DynTex_RecolorTexture aligned 30 -> 4, then exact). `rasim.py` does it.
 - **[verified] One `rlwinm; srawi` fold per basic block per peephole-forward pass, the last one**:
   where EA keeps a srawi, EA's block had later signed candidates (the RGB565 decode written
-  mask-first, `(u & 0xF800) >> 8`: fn_8010A930 93.5 -> 99.05; FO_spLoadFontFromStream +1.8).
+  mask-first, `(u & 0xF800) >> 8`: DynTex_RecolorTexture 93.5 -> 99.05; FO_spLoadFontFromStream +1.8).
 - **[verified] The backend's second CSE turns `li rX,0` into `mr rX,<zero reg>` only for frontend
   temps**: a function-level variable the frontend splits gets EA's `mr`, a block-level one keeps
   `li` (Earnings GM_Earnings_CheckPuttGoals, with the field store `a[nSlot] = s.aPuttGoal[i].nValue`: exact).

@@ -14,7 +14,8 @@
 #include "game/earnings.h"
 
 // Mode 16's state; only this file uses it.
-s32 gTargetSavedWeather = 4;   // options.nWeather before the game (StartGamePreData; Shutdown restores it)
+// options.nWeather before the game (StartGamePreData; Shutdown restores it)
+s32 gTargetSavedWeather = WEATHER_OPTION_MODE_CLEAR;
 s32 gTargetShotPoints;          // the points of the last shot (GetShotEarned)
 s32 gTargetBonusMultiplier;     // the points multiplier from bonus objects: 1 each shot, raised by
                                 //   CollisionActor (GetDriveMultiplier)
@@ -103,7 +104,7 @@ static void GameModeSkillZoneTarget_Shutdown(void) {
 static void GameModeSkillZoneTarget_StartGamePreData(void) {
     gTargetSavedWeather = gSession.options.nWeather;
     gTargetSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
 }
 

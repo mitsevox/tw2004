@@ -1,12 +1,16 @@
-// SunFlr_Gc.c (EA's name, from its asserts): the sun flare's GameCube part: per view, a copy of
-// the depth around the sun and, from it, how much of the sun is visible (fn_8009A754).
+// SunFlr_Gc.c: the GameCube's part of the sun flare. Per view, it copies the depth buffer around
+// the sun to memory, and from a copy works out how much of the sun is visible.
 
 #include "glows.h"
 #include "camera.h"
 #include "core/startup.h"
+#include "gx.h"
 #include "unsorted/cull.h"
 
-f32 lbl_80189DA8[6][8] = {
+static u32  SF_uGetCopiedZ(u8* pImage, int x, int y);
+static void SF_vPrimitiveToFrameBufferCoordinate(void* pRenderCtx, f32* pIn, f32* pOut);
+
+f32 gSunFlareCoverageWeights[SUNFLARE_WINDOW_HEIGHT][SUNFLARE_WINDOW_WIDTH] = {
     {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},
     {1.0f, 2.0f, 2.0f, 3.0f, 3.0f, 2.0f, 2.0f, 1.0f},
     {1.0f, 2.0f, 3.0f, 4.0f, 4.0f, 3.0f, 2.0f, 1.0f},
@@ -15,87 +19,76 @@ f32 lbl_80189DA8[6][8] = {
     {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},
 };
 
-// Sets lbl_802813B8->f0 so that all of lbl_80189DA8's weights together make 1.
-void fn_8009A250(void) {
+// Works out the scale that makes all the coverage weights together count as 1.
+void SF_vPlatformInit(void) {
     int y;
     int x;
     f32 fSum;
 
     fSum = 0.0f;
-    for (y = 0; y < 6; y++) {
-        for (x = 0; x < 8; x++) {
-            fSum += lbl_80189DA8[y][x];
+    for (y = 0; y < SUNFLARE_WINDOW_HEIGHT; y++) {
+        for (x = 0; x < SUNFLARE_WINDOW_WIDTH; x++) {
+            fSum += gSunFlareCoverageWeights[y][x];
         }
     }
-    lbl_802813B8->f0 = 1.0f / fSum;
+    gpSunFlareMgr->fCoverageScale = 1.0f / fSum;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_8009A340(void);
-void fn_8009A344(s32 nView, SunFlrView* pView);
-void fn_8009A3D0(s32 nView, SunFlrView* pView);
-void fn_8009A704(s32 nView);
-void fn_8009A844(void* pCamera, u8* pIn, u8* pOut);
-
-void fn_8009A340(void) {
+void SF_vPlatformClose(void) {
 }
 
-// Sets up view nView's part (the view number is not used): a buffer of four 576-byte parts.
-void fn_8009A344(s32 nView, SunFlrView* pView) {
-    memset(pView->aPart, 0, 2 * sizeof(pView->aPart[0]));
-    pView->nC = 576;
-    pView->pBuffer = Circular_MemAllocFunc(4 * 576, MEMTYPE_LOW, 32, "SunFlr_Gc.c", 110);
-    pView->aPart[0].p1C = pView->pBuffer;
-    pView->aPart[1].p1C = pView->pBuffer + 576;
-    pView->aPart[2].p1C = pView->pBuffer + 2 * 576;
-    pView->aPart[3].p1C = pView->pBuffer + 3 * 576;
+// Gives a view its depth copies' memory. Only the first two copies' settings are cleared.
+void SF_vPlatformVPInit(s32 iViewport_p, SF_SSunFlareViewportInfo* pViewportInfo) {
+    memset(pViewportInfo->aZCopies, 0, 2 * sizeof(pViewportInfo->aZCopies[0]));
+    pViewportInfo->nZCopyBytes = SUNFLARE_ZCOPY_BYTES;
+    pViewportInfo->pBuffer = Circular_MemAllocFunc(SUNFLARE_NUM_ZCOPIES * SUNFLARE_ZCOPY_BYTES, MEMTYPE_LOW,
+                                                   32, "SunFlr_Gc.c", 110);
+    pViewportInfo->aZCopies[0].pImage = pViewportInfo->pBuffer;
+    pViewportInfo->aZCopies[1].pImage = pViewportInfo->pBuffer + SUNFLARE_ZCOPY_BYTES;
+    pViewportInfo->aZCopies[2].pImage = pViewportInfo->pBuffer + 2 * SUNFLARE_ZCOPY_BYTES;
+    pViewportInfo->aZCopies[3].pImage = pViewportInfo->pBuffer + 3 * SUNFLARE_ZCOPY_BYTES;
 }
 
-// Frees view nView's buffer (the view number is not used).
-void fn_8009A3D0(s32 nView, SunFlrView* pView) {
-    Circular_MemFreeFunc(pView->pBuffer);
+void SF_vPlatformVPClose(s32 iViewport_p, SF_SSunFlareViewportInfo* pViewportInfo) {
+    Circular_MemFreeFunc(pViewportInfo->pBuffer);
 }
 
-// ---- end of sweep code ----
-
-// Copies the depth buffer around the sun into view nView's part for the field three ahead: an 8 x 6
-// window of pixels centred on the sun, clipped to the view, in a 12 x 12 Z24X8 texture. u18 is the
-// sun's own depth, so fn_8009A754 later counts the pixels nothing is drawn in front of.
-void fn_8009A3F4(s32 nView) {
-    void* pCamera;
+// Copies the depth buffer around the sun into the view's copy for the field three ahead. The window
+// of pixels is centred on the sun and cut to the view.
+void SF_vCopyZBufferZone(s32 iViewport_p) {
+    void* pRenderCtx;
     int nSunX;
     f32 v[4];
     int nSunY;
-    int iPart = (gDispFrameCount + 3) % 4;
+    int iCopy = (gDisplFrameCount + 3) % SUNFLARE_NUM_ZCOPIES;
     int nLeft;
     int nTop;
-    SunFlrPart* pPart;
+    SunFlareZCopy* pCopy;
     int nX;
     int nY;
     int nEndY;
     int nEndX;
     int nRight;
-    SunFlrView* pView;
+    SF_SSunFlareViewportInfo* pViewportInfo;
     int nBottom;
     int nCopyX;
     int nReadX;
     int nReadY;
-    int nWeightX;
-    int nWeightY;
+    int nWindowX;
+    int nWindowY;
     int nWidth;
     int nCopyY;
     int nHeight;
 
-    pView = &lbl_802813B8->aView[nView];
-    pCamera = ViewController_GetRenderContext(nView);
+    pViewportInfo = &gpSunFlareMgr->viewportInfo[iViewport_p];
+    pRenderCtx = ViewController_GetRenderContext(iViewport_p);
 
-    // The sun on the screen, kept within +-500000.
-    v[0] = pView->f98;
-    v[1] = pView->f9C;
-    v[2] = pView->fA0;
+    // The sun on the screen in pixels; a coordinate more than 500000 from 0 becomes 500000.
+    v[0] = pViewportInfo->fSunX;
+    v[1] = pViewportInfo->fSunY;
+    v[2] = pViewportInfo->fSunZ;
     v[3] = 1.0f;
-    fn_8009A844(pCamera, (u8*)v, (u8*)v);
+    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, v, v);
     if (v[0] < -500000.0f || v[0] > 500000.0f) {
         v[0] = 500000.0f;
     }
@@ -105,15 +98,15 @@ void fn_8009A3F4(s32 nView) {
     nSunX = v[0];
     nSunY = v[1];
 
-    // The view's corners on the screen.
+    // The view's edges on the screen.
     v[0] = 0.0f;
     v[1] = 0.0f;
-    fn_8009A844(pCamera, (u8*)v, (u8*)v);
+    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, v, v);
     nLeft = v[0];
     nTop = v[1];
     v[0] = 1.0f;
     v[1] = 1.0f;
-    fn_8009A844(pCamera, (u8*)v, (u8*)v);
+    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, v, v);
     nRight = v[0];
     nBottom = v[1];
 
@@ -124,32 +117,32 @@ void fn_8009A3F4(s32 nView) {
         nTop = 0;
     }
     if (nRight > 512) {
-        nBottom = 512; // EA bug: clamps nBottom where nRight is meant
+        nBottom = 512;
     }
     if (nBottom > 448) {
         nBottom = 448;
     }
 
     // Columns: the copy starts on a multiple of 4 and stays inside the 512-wide screen.
-    nX = nSunX - 4;
-    nY = nSunY - 3;
-    nEndX = nX + 8;
-    nEndY = nY + 6;
+    nX = nSunX - SUNFLARE_WINDOW_WIDTH / 2;
+    nY = nSunY - SUNFLARE_WINDOW_HEIGHT / 2;
+    nEndX = nX + SUNFLARE_WINDOW_WIDTH;
+    nEndY = nY + SUNFLARE_WINDOW_HEIGHT;
     if (nX < nLeft) {
         nCopyX = nLeft & ~3;
-        nWeightX = nLeft - nX;
+        nWindowX = nLeft - nX;
         nReadX = nLeft - nCopyX;
-        nWidth = 8 - nWeightX;
+        nWidth = SUNFLARE_WINDOW_WIDTH - nWindowX;
     } else if (nEndX >= 512) {
-        nReadX = nX - 500;
-        nCopyX = 500;
-        nWeightX = 0;
-        nWidth = 8;
+        nReadX = nX - (512 - SUNFLARE_ZCOPY_SIZE);
+        nCopyX = 512 - SUNFLARE_ZCOPY_SIZE;
+        nWindowX = 0;
+        nWidth = SUNFLARE_WINDOW_WIDTH;
     } else {
         nCopyX = nX & ~3;
-        nWeightX = 0;
+        nWindowX = 0;
         nReadX = nX - nCopyX;
-        nWidth = 8;
+        nWidth = SUNFLARE_WINDOW_WIDTH;
     }
     if (nEndX > nRight) {
         nWidth -= nEndX - nRight;
@@ -158,138 +151,114 @@ void fn_8009A3F4(s32 nView) {
     // Rows, the same within the 448-high screen.
     if (nY < nTop) {
         nCopyY = nTop & ~3;
-        nWeightY = nTop - nY;
+        nWindowY = nTop - nY;
         nReadY = nTop - nCopyY;
-        nHeight = 6 - nWeightY;
+        nHeight = SUNFLARE_WINDOW_HEIGHT - nWindowY;
     } else if (nEndY >= 448) {
-        nReadY = nY - 436;
-        nCopyY = 436;
-        nWeightY = 0;
-        nHeight = 6;
+        nReadY = nY - (448 - SUNFLARE_ZCOPY_SIZE);
+        nCopyY = 448 - SUNFLARE_ZCOPY_SIZE;
+        nWindowY = 0;
+        nHeight = SUNFLARE_WINDOW_HEIGHT;
     } else {
         nCopyY = nY & ~3;
-        nWeightY = 0;
+        nWindowY = 0;
         nReadY = nY - nCopyY;
-        nHeight = 6;
+        nHeight = SUNFLARE_WINDOW_HEIGHT;
     }
     if (nEndY > nBottom) {
         nHeight -= nEndY - nBottom;
     }
 
-    pPart = &pView->aPart[iPart];
-    pPart->n8 = nWeightX;
-    pPart->nC = nWeightY;
-    pPart->n0 = nReadX;
-    pPart->n4 = nReadY;
-    pPart->n10 = nWidth;
-    pPart->n14 = nHeight;
+    pCopy = &pViewportInfo->aZCopies[iCopy];
+    pCopy->nWindowX = nWindowX;
+    pCopy->nWindowY = nWindowY;
+    pCopy->nReadX = nReadX;
+    pCopy->nReadY = nReadY;
+    pCopy->nWidth = nWidth;
+    pCopy->nHeight = nHeight;
 
-    // The sun's depth as a 24-bit Z value.
-    pPart->u18 = 16777216.0f * (1.0f - pView->fA0);
-    if (pPart->u18 & 0x80000000) {
-        pPart->u18 = 0;
+    // The sun's depth as a 24-bit Z value. Below 0 counts as 0, and a value of 2^24 or more becomes
+    // one that no pixel's depth is above.
+    pCopy->uSunZ = 16777216.0f * (1.0f - pViewportInfo->fSunZ);
+    if (pCopy->uSunZ & 0x80000000) {
+        pCopy->uSunZ = 0;
     }
-    if (pPart->u18 & 0x7F000000) {
-        pPart->u18 = 0x0FFFFFFF;
+    if (pCopy->uSunZ & 0x7F000000) {
+        pCopy->uSunZ = 0x0FFFFFFF;
     }
 
     if (nHeight > 0 && nWidth > 0) {
-        DCFlushRange(pPart->p1C, pView->nC);
-        GXSetTexCopySrc(nCopyX, nCopyY, 12, 12);
-        GXSetTexCopyDst(12, 12, 0x16, 0); // 0x16: GX's Z24X8 format
-        GXCopyTex(pPart->p1C, 0);
+        DCFlushRange(pCopy->pImage, pViewportInfo->nZCopyBytes);
+        GXSetTexCopySrc(nCopyX, nCopyY, SUNFLARE_ZCOPY_SIZE, SUNFLARE_ZCOPY_SIZE);
+        GXSetTexCopyDst(SUNFLARE_ZCOPY_SIZE, SUNFLARE_ZCOPY_SIZE, GX_TF_Z24X8, 0);
+        GXCopyTex(pCopy->pImage, 0);
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-// Does nothing (the view number is not used).
-void fn_8009A704(s32 nView) {
+// Does nothing here: SF_vUpdateSunFlare makes the depth copies with SF_vCopyZBufferZone.
+void SF_vStoreZBufferZone(s32 iViewport_p) {
 }
 
-// ---- end of sweep code ----
+// The 24-bit depth at pixel (x, y) of a depth copy. The texture is made of 4 x 4 pixel tiles; each
+// holds its pixels' high bytes (two bytes a pixel, the second one used), then their middle and low
+// bytes.
+static u32 SF_uGetCopiedZ(u8* pImage, int x, int y) {
+    SunFlareZTile* pTile;
+    u32 uZ;
 
-// The 24-bit depth at pixel (x, y) of the 12 x 12 Z24X8 copy fn_8009A3F4 makes: GX's 4 x 4 tiles
-// of 64 bytes (laid out as RGBA8), the high byte in the first 32, the middle and low in the next.
-u32 fn_8009A708(u8* pImage, int x, int y) {
-    u8* p;
-    u32 uColour;
-
-    // fake match: four empty tests, for the order the address is added up in
-    if ((x & 3) * 2) {
-    } else {
-    }
-    if ((y & 3) * 8) {
-    } else {
-    }
-    if (pImage + (x / 4 + y / 4 * 3) * 64) {
-    } else {
-    }
-    if (pImage + (x / 4 + y / 4 * 3) * 64 + (y & 3) * 8) {
-    } else {
-    }
-    p = pImage + (x / 4 + y / 4 * 3) * 64 + (y & 3) * 8 + (x & 3) * 2;
-    uColour = (p[1] << 16) | (p[0x20] << 8);
-    return uColour | p[0x21];
+    pTile = &((SunFlareZTile*)pImage)[x / 4 + y / 4 * (SUNFLARE_ZCOPY_SIZE / 4)];
+    uZ = pTile->aHigh[y & 3][x & 3][1] << 16;
+    uZ |= pTile->aMidLow[y & 3][x & 3][0] << 8;
+    return uZ | pTile->aMidLow[y & 3][x & 3][1];
 }
 
-// View nView's part for the field being drawn: the weights of the pixels read whose colour is
-// above the part's u18, added up and scaled by lbl_802813B8->f0.
-f32 fn_8009A754(s32 nView, SunFlrView* pView) {
+// How much of the sun is visible in the view, from 0 (hidden) to 1, by the depth copy of the field
+// being drawn: the weights of the window's pixels with nothing in front of the sun.
+f32 SF_fComputeZBufferCoverage(s32 iViewport_p, SF_SSunFlareViewportInfo* spSunFlareViewportInfo) {
     int y;
     int x;
     f32 fSum;
-    SunFlrPart* pPart;
+    SunFlareZCopy* pCopy;
     u8* pImage;
-    u32 uColour;
+    u32 uZ;
 
     fSum = 0.0f;
-    pPart = &pView->aPart[gDispFrameCount % 4];
-    pImage = pPart->p1C;
-    for (y = 0; y < pPart->n14; y++) {
-        for (x = 0; x < pPart->n10; x++) {
-            uColour = fn_8009A708(pImage, x + pPart->n0, y + pPart->n4);
-            if (uColour > pPart->u18) {
-                fSum += lbl_80189DA8[y + pPart->nC][x + pPart->n8];
+    pCopy = &spSunFlareViewportInfo->aZCopies[gDisplFrameCount % SUNFLARE_NUM_ZCOPIES];
+    pImage = pCopy->pImage;
+    for (y = 0; y < pCopy->nHeight; y++) {
+        for (x = 0; x < pCopy->nWidth; x++) {
+            uZ = SF_uGetCopiedZ(pImage, x + pCopy->nReadX, y + pCopy->nReadY);
+            if (uZ > pCopy->uSunZ) {
+                fSum += gSunFlareCoverageWeights[y + pCopy->nWindowY][x + pCopy->nWindowX];
             }
         }
     }
-    fSum *= lbl_802813B8->f0;
+    fSum *= gpSunFlareMgr->fCoverageScale;
     return fSum;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-// Moves a point from the camera's 0..1 screen rectangle units (pIn: x, y) into frame buffer units
-// (pOut), as RenderState_SetViewport does for the rectangle itself.
-void fn_8009A844(void* pCamera, u8* pIn, u8* pOut) {
-    VM_SViewport* pRect;
-    f32* pSrc = (f32*)pIn;
-    f32* pDst = (f32*)pOut;
+// Turns a point on a render context's screen (0..1 across and down) into frame buffer pixels. pOut
+// may be pIn.
+static void SF_vPrimitiveToFrameBufferCoordinate(void* pRenderCtx, f32* pIn, f32* pOut) {
+    VM_SViewport* pViewport;
+    FB_SFrameBuffer* pFrameBuffer;
     f32 fLeft;
     f32 fWidth;
     f32 fTop;
     f32 fHeight;
-    FB_SFrameBuffer* pBuf;
-    f32 f0;
-    f32 fBufWidth;
-    f32 f4;
-    f32 fBufHeight;
 
-    pRect = RC_spGetRenderCtxViewport(pCamera);
-    fLeft = VM_fGetViewportLeft(pRect);
-    fWidth = VM_fGetViewportWidth(pRect);
-    pDst[0] = pSrc[0] * fWidth + fLeft;
-    fTop = VM_fGetViewportTop(pRect);
-    fHeight = VM_fGetViewportHeight(pRect);
-    pDst[1] = pSrc[1] * fHeight + fTop;
-    pBuf = RC_spGetRenderCtxFrameBuffer(pCamera);
-    f0 = FB_fGetFrameBufferOffsetX(pBuf);
-    fBufWidth = FB_fGetFrameBufferWidth(pBuf);
-    pDst[0] = pDst[0] * fBufWidth + f0;
-    f4 = FB_fGetFrameBufferOffsetY(pBuf);
-    fBufHeight = FB_fGetFrameBufferHeight(pBuf);
-    pDst[1] = pDst[1] * fBufHeight + f4;
+    pViewport = RC_spGetRenderCtxViewport(pRenderCtx);
+    fLeft = VM_fGetViewportLeft(pViewport);
+    fWidth = VM_fGetViewportWidth(pViewport);
+    pOut[0] = pIn[0] * fWidth + fLeft;
+    fTop = VM_fGetViewportTop(pViewport);
+    fHeight = VM_fGetViewportHeight(pViewport);
+    pOut[1] = pIn[1] * fHeight + fTop;
+    pFrameBuffer = RC_spGetRenderCtxFrameBuffer(pRenderCtx);
+    fLeft = FB_fGetFrameBufferOffsetX(pFrameBuffer);
+    fWidth = FB_fGetFrameBufferWidth(pFrameBuffer);
+    pOut[0] = pOut[0] * fWidth + fLeft;
+    fTop = FB_fGetFrameBufferOffsetY(pFrameBuffer);
+    fHeight = FB_fGetFrameBufferHeight(pFrameBuffer);
+    pOut[1] = pOut[1] * fHeight + fTop;
 }
-
-// ---- end of sweep code ----

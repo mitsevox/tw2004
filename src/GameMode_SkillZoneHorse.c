@@ -15,7 +15,8 @@
 #include "core/gameaudio.h"
 
 // Mode 15's state; only this file uses it.
-s32 gHorseSavedWeather = 4;    // options.nWeather before the game (StartGamePreData; Shutdown restores it)
+s32 gHorseSavedWeather = WEATHER_OPTION_MODE_CLEAR; // options.nWeather before the game
+                                                    //   (StartGamePreData; Shutdown restores it)
 s32 gHorseLeader;               // the player whose shot is to be matched (5 = no leader)
 s32 gHorseLeaderRing;           // the leader's ring (0 the bullseye .. 4), read only while there is one
 s8  gHorseLeaderTarget;         // the target the leader landed on
@@ -111,7 +112,7 @@ static void GameModeSkillZoneHorse_Shutdown(void) {
 static void GameModeSkillZoneHorse_StartGamePreData(void) {
     gHorseSavedWeather = gSession.options.nWeather;
     gHorseSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
 }
 
@@ -212,7 +213,8 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                             ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
                                 gPlayers[nPlayer].ball.vPrev, &x, &y,
                                 0);
-                    fn_8006A8D4(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]), &x, &y);
+                    RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+                                              &x, &y);
                     GameMsg_Send5Ints(0x33, gHorseShotPoints, 512.0f * x, 448.0f * y, nSurface, 1);
                 }
             }

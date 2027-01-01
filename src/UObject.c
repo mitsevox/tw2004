@@ -125,7 +125,7 @@ static void Object_Render(TObject* pObj) {
         }
         RenderState_Flush();
         fParam = pObj->fShaderParam;
-        SD_SetShaderTypeParameters(3, &fParam);
+        SD_SetShaderTypeParameters(SD_TYPE_PRELIT_NON_TEXTURED_MORPH, &fParam);
     }
     switch (nClip) {
     case DC_CLIP_IN_VIEW:

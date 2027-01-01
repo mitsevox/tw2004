@@ -74,7 +74,7 @@ typedef struct FrontEnd {
                                 //      frees it (UI_FreeMenuPictures)
     u32*  pFonts;               // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
     UIColorTable* pColorTable;  // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
-    f32   fDrawDepth;           // 0x18  set to 1 when a round starts (gomainloop fn_8006DC20)
+    f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
 } FrontEnd;
 
 extern FrontEnd* gpFrontEnd;
@@ -291,15 +291,15 @@ FrontEnd* UI_OpenInterface(char* szSet);
 // uiProcessInterface.c: run the UI once a frame and draw it (gomainloop.c passes 1 to both).
 void UI_UpdateInterface(u32 uEvent);
 void UI_DrawInterface(s32 nTicks);
+void UI_vInitModule(void);
+void UI_vCloseModule(void);
+u8   UI_IsClosed(void);
+void UI_SendPendingMessages(void);
+void UI_ExitFade(void);
 
 // uiProcessInterface.c: for a UI name starting "tu", 1 in a lesson and -1 otherwise; else 0.
 int UI_GetTextureBankIndex(const char* szName);
-u8   UI_IsClosed(void);
 void UI_SetControllerEnabled(s32 n, s32 b);
-void UI_vInitModule(void);
-void UI_SendPendingMessages(void);
-void UI_vCloseModule(void);
-void UI_ExitFade(void);
 void UI_RefreshFileEntries(void);
 
 // Code80090940.c: the picture entries' pictures (the polygon element, uiProcessPolygon.c).

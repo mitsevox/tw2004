@@ -217,13 +217,14 @@ typedef struct TNodeS {
     f32  vPos[3];               // 0x00
     u8   unkC[4];
     s16  aLinks[10];            // 0x10  linked node indexes (-1: none); an outline's first two
-                                //       are its two neighbours. fn_8006A7A8 clears those naming
-                                //       the node itself
+                                //       are its two neighbours. PlaceBall_NetworkLoadCallback
+                                //       clears those naming the node itself
     u8   unk24[0x30 - 0x24];
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);
 
-// The placement outline's nodes (target.c fn_8006A7A8 fills pNode; gNumPlaceBallNodes counts them).
+// The placement outline's nodes (target.c PlaceBall_NetworkLoadCallback fills pNode;
+// gNumPlaceBallNodes counts them).
 typedef struct TPlaceNode {
     TNode* pNode;               // 0x0
     u8   unk4[4];
@@ -304,10 +305,9 @@ u8   Network_RayNetworkDoesIntersect(f32* start, f32* end, TNetwork* network, s3
 TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, NULL until loaded
 
 // target.c: placing the ball
-u8   PlaceBall_IsValidDropLocation(f32* pPos);            // a ball may be placed here
-u8   PlaceBall_CheckInBounds(f32* pPos);            // the point is in bounds
-TNetwork* PlaceBall_GetPlaceBallNetwork(void);            // the hole's placement outline (lbl_80281E30), if
-                                                          // any
+u8   PlaceBall_IsValidDropLocation(f32* pPos);      // a ball may be placed here
+u8   PlaceBall_CheckInBounds(f32* pPos);            // inside the hole's placement outline or in bounds
+TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
 f32  CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface);
 
 // TerrainGround.c: the ground under a quad or a point
@@ -425,6 +425,7 @@ void Physics_TimedSimulation(Ball* pBall, f32 fSeconds, f32 fTick);
 u8   Physics_SetBallPosition(Ball* pBall, f32* pPos);
 u8   Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer);  // a fresh ball for a player at a point
 void Physics_SetNoRandomRolls(u8 b);
+void Physics_SetWetScaleByType(int n);                  // how wet the turf is: 0 the wettest, 2 dry
 void Physics_SetGreenSpeedByType(int n);
 void Physics_SetFairwaySpeedByType(int n);
 void Physics_SetRoughLengthByType(int n);
@@ -439,7 +440,6 @@ f32  Wind_GetPhysicsSpeed(void);
 void Wind_GetDirection(f32* pOut);
 void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos);   // turns the pair (*pA, *pB) by an angle
 void Physics_SetSpin(Ball* pBall, f32 fX, f32 fY);
-void Physics_SetWetScaleByType(int n);
 int  Physics_GetGreenSpeedType(void);
 int  Physics_GetFairwaySpeedType(void);
 int  Physics_GetRoughLengthType(void);
@@ -447,8 +447,6 @@ void Physics_InitOnce(void);
 void Physics_InitModule(void);
 void Physics_CloseModule(void);
 
-void DynObj_ShotDivotHoleHide(Ball* pBall, int nPlayer);
-void DynObj_DivotHide(Ball* pBall, int nPlayer);
 // An effect at the ball (the target games): PsBallFx.c starts effect nKind's emitters whose
 // threshold fValue reaches, pointing along the ball's flight (bFlight) or the player's aim.
 void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);

@@ -118,7 +118,6 @@ typedef struct ChecksumType_t {
     ChecksumErrorE (*GetSize)(u32* pSize);
 } ChecksumTypeT;
 
-// ChecksumCRC32.c
 #define CHECKSUMCRC32_NUM_ENTRIES 256   // the lookup table: one entry per byte value
 #define CHECKSUMCRC32_SIZE 4            // a CRC32's size in bytes
 

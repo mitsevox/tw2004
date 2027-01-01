@@ -8,6 +8,7 @@
 #include "game.h"
 #include "charstate.h"
 #include "lldyntex.h"
+#include "shadow.h"
 #include "frontend/fe.h"
 #include "unsorted/cull.h"
 #include "game_types.h"
@@ -197,8 +198,8 @@ void* Char_SetClip(Character* pChar, int nGroup, int nStyle, const char* pName) 
     u32   uFlags = 0;
     int   nClub  = pChar->nClubClass;
     void* pClip;
-    if (nClub == 1) {
-        nClub = 0;
+    if (nClub == CLUBCLASS_FAIRWAY_WOOD) {
+        nClub = CLUBCLASS_DRIVER;
     }
     pClip = AnimLib_Pick(pChar->nPlayer, pChar->pLib, nGroup, nStyle, nClub, pChar->nClipKey, &uFlags, pName);
     if (uFlags & 1) {
@@ -441,7 +442,7 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
     if (pChar == NULL) {
         return;
     }
-    if (pChar->uFlags & 1) {
+    if (pChar->uFlags & SKATIME_HELD) {
         pChar->bPosed = 0;
         return;
     }
@@ -465,9 +466,9 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         Character_SetupForShot(pChar);
         bSetupForShot = 1;
     }
-    if (pChar->nCurState == 8 && pChar->nTargetState == 8) {
+    if (pChar->nCurState == CHARANIM_HOLD_END && pChar->nTargetState == CHARANIM_HOLD_END) {
         SKATime_Idle(pChar, pChar->nPlayer, (TSKATime*)pChar->anim, &pChar->blend, fTime);
-    } else if (pChar->uCharFlags & 0x100) {
+    } else if (pChar->uCharFlags & CHARACTER_FAST_ANIM) {
         SKATime_Update((TSKATime*)pChar->anim, &pChar->blend, 5.0f * fTime);
     } else {
         SKATime_Update((TSKATime*)pChar->anim, &pChar->blend, fTime);
@@ -527,8 +528,8 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         SKABlender_Update(pChar, &pChar->morphBlend, pChar->pModel, pChar->morphAnim.fTime);
         SKN_ApplyPoseMorphWeights(pChar->pSkin, pChar->morphBlend.pPose);
     }
-    if (pChar->uFlags & 2) {
-        pChar->uFlags |= 1;
+    if (pChar->uFlags & SKATIME_PAUSED) {
+        pChar->uFlags |= SKATIME_HELD;
         return;
     }
     if (pChar->pfnPreBones != NULL) {
@@ -538,11 +539,14 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
     SKEL_TransformBones(pChar->pModel, auBits);
     if (Character_IsGolfer(pChar)) {
         Character_UpdateTestPoints(pChar);
-        Character_UpdateFeetTerrainInfo(pChar, bSetupForShot || pChar->nCurState != 5 || pChar->bFidgeting
+        Character_UpdateFeetTerrainInfo(pChar, bSetupForShot || pChar->nCurState != CHARANIM_ADDRESS ||
+                                        pChar->bFidgeting
                                         == 1);
-        if (pChar->nCurState == 1 || pChar->nCurState == 0 || pChar->nCurState == 9 ||
-            (pChar->nCurState == 11 && !(pChar->uCharFlags & 0x8000)) || pChar->nCurState == 5
-                    || pChar->nCurState == 12) {
+        if (pChar->nCurState == CHARANIM_PRESHOT || pChar->nCurState == CHARANIM_NONE ||
+            pChar->nCurState == CHARANIM_REACTION ||
+            (pChar->nCurState == CHARANIM_TAP_IN &&
+             !(pChar->uCharFlags & CHARACTER_STANCE_ON_SLOPE)) || pChar->nCurState == CHARANIM_ADDRESS
+                    || pChar->nCurState == CHARANIM_REMOVE_BALL) {
             Character_PlaceFeetOnGround(pChar);
         }
         Character_IKLegsToGround(pChar, bRightLegIK, bLeftLegIK);
@@ -556,9 +560,9 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
     pChar->bPosed = 0;
     Character_CalculateClipPoints(pChar);
     if (Character_IsGolfer(pChar)) {
-        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pPonytailChain, fTime);
-        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pRightChestChain, fTime);
-        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pLeftChestChain, fTime);
+        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pTailChain, fTime);
+        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pRightBustChain, fTime);
+        SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pLeftBustChain, fTime);
         for (i = 0; i < 6; i++) {
             SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->apPantChains[i], fTime);
         }
@@ -659,7 +663,8 @@ static void Character_SetPreferedPos(Character* pChar) {
             SKN_InitDefaultPose(pChar->pSkin, pChar->pModel, 0, 0);
             SKEL_SetSkinBonePoses(pChar->pModel, pChar->pSkin->pModel->pPoses);
             SKEL_SetDefaultWorld2BoneMatrices(pChar->pModel, pChar->pSkin->pWorld2Bone);
-            SKEL_SetSkinningMatrices(pChar->pModel, pChar->pSkin->pSkinMtx, pChar->pSkin->pModel->nBones);
+            SKEL_SetSkinningMatrices(pChar->pModel, pChar->pSkin->pSkinMatrices,
+                                     pChar->pSkin->pModel->nBones);
         }
     }
 }
@@ -1029,19 +1034,19 @@ static Character* Character_Create(void) {
     pChar->nUnreadLibOffset = 0;
     pChar->pCourseLights = NULL;
     pChar->fNearestCamDist = 0.0f;
-    pChar->nTargetState = 0;
-    pChar->nCurState = 0;
+    pChar->nTargetState = CHARANIM_NONE;
+    pChar->nCurState = CHARANIM_NONE;
     pChar->uSKAFlags = 0;
     pChar->uCharFlags = 0x4000;
     pChar->fUnread1 = 1.0f;
     pChar->fUnread2 = 0.5f;
     pChar->fUnread3 = 0.2f;
     pChar->nUnread = 0;
-    pChar->nClipResult = 2;
-    pChar->nShadowClipResult = 2;
+    pChar->nClipResult = CLIP_OUT_OF_VIEW;
+    pChar->nShadowClipResult = CLIP_OUT_OF_VIEW;
     pChar->bPosed = 0;
     pChar->pClubSet = NULL;
-    pChar->nClubClass = 0;
+    pChar->nClubClass = CLUBCLASS_DRIVER;
     pChar->nClipKey = 0;
     pChar->nSlot = 0;
     pChar->nTexBankSlot = -1;
@@ -1178,7 +1183,7 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
         nPalBytes = pChar->nPalettes * sizeof(TexPalette);
         for (i = 0; i < pChar->nTexEntries; i++) {
             for (j = 0; j < nTex; j++) {
-                if (pList[i].uId == pTexData[j].uName && (pTexData[j].uFlags & 1)) {
+                if (pList[i].uId == pTexData[j].uName && (pTexData[j].uFlags & TEXENTRY_PAIRED)) {
                     nExtra++;
                     break;
                 }
@@ -1218,7 +1223,7 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
                         pChar->pTexEntries[nOut].nPalette = k;
                     }
                     nOut++;
-                    if (pTexData[m].uFlags & 1) {
+                    if (pTexData[m].uFlags & TEXENTRY_PAIRED) {
                         Mem_cpy(&pChar->pTexEntries[nOut], &pTexData[m + 1], sizeof(TexEntry));
                         nOut++;
                     }
@@ -1267,24 +1272,24 @@ static void Character_CopySkinChoices1To0(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
         SkinPart_CopyChoices(pChar->apSkins[i], 1, 0);
-        pChar->apSkins[i]->uFlags |= 1;
+        pChar->apSkins[i]->uFlags |= SKIN_CHOICES_CHANGED;
     }
 }
 
 // Queues a dynamic texture load (LLDynTex.c) for the character, with the callbacks run as it begins
 // and as it ends (the Begin/End ...Callback functions). The pool's pLoadingChar is set to the
-// character queued, or to NULL when no job is free.
+// character queued, or to NULL when no request is free.
 void Character_AddTextureLoadRequest(Character* pChar, void (*pfnBegin)(Character* pChar),
                                      void (*pfnEnd)(Character* pChar)) {
-    DynTexJob* pJob = fn_8010B8EC();
+    DynTexLoadRequestT* pRequest = DynTex_GetFreeLoadRequest();
 
-    if (pJob != NULL) {
+    if (pRequest != NULL) {
         gCharDynTexPool.pLoadingChar = pChar;
-        pJob->pfnBegin = pfnBegin;
-        pJob->pChar = pChar;
-        pJob->pfnEnd = pfnEnd;
-        pJob->ppBank = &pChar->pBank;
-        fn_8010B930(pJob);
+        pRequest->pfnBegin = pfnBegin;
+        pRequest->pChar = pChar;
+        pRequest->pfnEnd = pfnEnd;
+        pRequest->pLoadInfo = (DynTexLoadInfoT*)&pChar->pBank;
+        DynTex_AddLoadRequestToQueue(pRequest);
     } else {
         gCharDynTexPool.pLoadingChar = NULL;
     }
@@ -1300,12 +1305,12 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
 
     FE_SetTextureSwapDue(0);
     pChar->pDynTex = pModel;
-    fn_8010BC88(&pChar->pBank);
-    ((void (*)(void*))fn_8010BEC4)(pModel);
+    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pChar->pBank);
+    DynTex_ResetAsyncLoader(pModel);
     Character_CopySkinChoices3To2(pChar);
     SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    ((void (*)(void*))fn_8010BED4)(pModel);
+    DynTex_BeginAsyncLoading(pModel);
 }
 
 // The front end's end callback of a texture load (the golfer that came in): passes the skins'
@@ -1315,12 +1320,12 @@ void Character_EndLoadTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
     sApplyUserLogos(pChar, pChar->apDynTex[pChar->nCurDynTex], &FE_GetCurrentProfile()->choices);
-    fn_8010BA2C(pChar->apDynTex[pChar->nCurDynTex]);
+    DynTex_InitGXTextures(pChar->apDynTex[pChar->nCurDynTex]);
     FE_SetNewTexturesFlag(1);
 }
 
 // The front end's begin callback of a texture swap (the golfer shown): copies the model in use to
-// the character's other model (fn_8010A6A8), puts on it each skin choice that differs from the
+// the character's other model (DynTex_Copy), puts on it each skin choice that differs from the
 // skin's current one, and sets up its dynamic textures for the newest choices.
 // Character_ExecuteTextureSwapFE switches to it.
 void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
@@ -1332,10 +1337,10 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
 
     FE_SetTextureSwapState(1);
     pModel = pChar->apDynTex[1 - pChar->nCurDynTex];
-    fn_8010A6A8(pChar->apDynTex[pChar->nCurDynTex], pModel);
+    DynTex_Copy(pChar->apDynTex[pChar->nCurDynTex], pModel);
     pChar->pDynTex = pModel;
-    fn_8010BC88(&pChar->pBank);
-    ((void (*)(void*))fn_8010BEC4)(pModel);
+    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pChar->pBank);
+    DynTex_ResetAsyncLoader(pModel);
     for (i = 0; i < pChar->nSkins; i++) {
         pSkin = pChar->apSkins[i];
         for (j = 0; j < SkinPart_GetNumSets(pSkin); j++) {
@@ -1348,7 +1353,7 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     Character_CopySkinChoices3To2(pChar);
     SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    ((void (*)(void*))fn_8010BED4)(pModel);
+    DynTex_BeginAsyncLoading(pModel);
 }
 
 // Once a swap is due (FE_IsTextureSwapDue, set by Character_EndSwapTexturesCallbackFE): switches the
@@ -1366,12 +1371,12 @@ void Character_ExecuteTextureSwapFE(Character* pChar) {
         pModel = pChar->apDynTex[pChar->nCurDynTex];
         Character_CopySkinChoices1To0(pChar);
         sApplyUserLogos(pChar, pModel, &pProfile->choices);
-        fn_8010BA2C(pModel);
+        DynTex_InitGXTextures(pModel);
         DL_vWaitForEndOfDrawing();
         for (i = 0; i < pChar->nSkins; i++) {
             SkinPart_SetupMaterials(pChar->apSkins[i], pModel);
         }
-        fn_8010BC64(pModel);
+        DynTex_OnMaterialsSetUp(pModel);
     }
 }
 
@@ -1387,7 +1392,7 @@ void Character_EndSwapTexturesCallbackFE(Character* pChar) {
 }
 
 // The in-game begin callback of a texture load: sets up the dynamic textures of the character's
-// model in use (fn_8010B098), dresses it (Character_SetClubsAndClothes) and hands its dynamic
+// model in use (DynTex_Reset), dresses it (Character_SetClubsAndClothes) and hands its dynamic
 // textures the name codes the skins' newest choices need (SkinPart_QueueMissingTextures, given the
 // "Glove" part's id); the last marked player (gCharTexStreamedPlayer) is dressed again.
 static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
@@ -1397,9 +1402,9 @@ static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
 
     pModel = pChar->apDynTex[pChar->nCurDynTex];
     pChar->pDynTex = pModel;
-    fn_8010BC88(&pChar->pBank);
-    fn_8010B098(pModel);
-    ((void (*)(void*))fn_8010BEC4)(pModel);
+    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pChar->pBank);
+    DynTex_Reset(pModel);
+    DynTex_ResetAsyncLoader(pModel);
     Character_SetClubsAndClothes(pChar, pChar->nPlayer);
     Character_CopySkinChoices3To2(pChar);
     SKA_PackName(&uGlove, "Glove");
@@ -1407,7 +1412,7 @@ static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     if (gCharTexStreamedPlayer >= 0) {
         Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pChar, gCharTexStreamedPlayer);
     }
-    ((void (*)(void*))fn_8010BED4)(pModel);
+    DynTex_BeginAsyncLoading(pModel);
 }
 
 // The in-game end callback of a texture load: passes the skins' choices down to copy 0, puts the
@@ -1417,7 +1422,7 @@ static void Character_EndLoadTexturesCallbackIG(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
     sApplyUserLogos(pChar, pChar->apDynTex[pChar->nCurDynTex], pChar->pChoices);
-    fn_8010BA2C(pChar->apDynTex[pChar->nCurDynTex]);
+    DynTex_InitGXTextures(pChar->apDynTex[pChar->nCurDynTex]);
     pChar->bTexLoaded = 1;
     gCharDynTexPool.pLoadingChar = NULL;
 }
@@ -1434,16 +1439,16 @@ static void CharacterTex_Init(void) {
         gCharDynTexPool.nEntries = 2;
     }
     for (i = 0; i < gCharDynTexPool.nEntries; i++) {
-        gCharDynTexPool.aEntries[i].pDynTex = fn_8010A520(0x46, 0x87000, 0, 0x870, 4);
+        gCharDynTexPool.aEntries[i].pDynTex = DynTex_Create(0x46, 0x87000, 0, 0x870, 4);
         gCharDynTexPool.aEntries[i].bUsed = 0;
     }
 }
 
-// Free every pool entry's dynamic texture (fn_8010A668) and mark the entry free.
+// Free every pool entry's dynamic texture (DynTex_Free) and mark the entry free.
 static void CharacterTex_Close(void) {
     int i;
     for (i = 0; i < gCharDynTexPool.nEntries; i++) {
-        fn_8010A668(gCharDynTexPool.aEntries[i].pDynTex);
+        DynTex_Free(gCharDynTexPool.aEntries[i].pDynTex);
         gCharDynTexPool.aEntries[i].bUsed = 0;
     }
 }
@@ -1486,17 +1491,19 @@ static void CharacterTex_TakePoolEntries(Character* pChar) {
 static void CharacterTex_PreReleasePoolEntries(Character* pChar) {
 }
 
-// Runs one step of the dynamic texture loader (fn_8010BFE0) each frame from the main loop, with
-// more than two players (with two or fewer every character's textures are loaded at the start).
+// Runs one step of the dynamic texture loader (DynTex_ProgressAsyncLoading) each frame from the
+// main loop, with more than two players (with two or fewer every character's textures are loaded at
+// the start).
 void CharacterTex_TextureLoader(void) {
     if (gSession.nNumPlayers > 2) {
-        fn_8010BFE0();
+        DynTex_ProgressAsyncLoading();
     }
 }
 
 // Before a hole: no player marked (gCharTexStreamedPlayer -1); with more than two players only the player
 // with the honor keeps pool entries: every player's character gives its back, then that player's
-// takes them and its dynamic textures are loaded now (fn_8010BF68 runs the loader to the end).
+// takes them and its dynamic textures are loaded now (DynTex_WaitEndOfTextureLoad runs the loader
+// to the end).
 static void CharacterTex_PreHoleInit(void) {
     Character* pChar;
     int i;
@@ -1512,7 +1519,7 @@ static void CharacterTex_PreHoleInit(void) {
         CharacterTex_TakePoolEntries(pChar);
         Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                         Character_EndLoadTexturesCallbackIG);
-        fn_8010BF68();
+        DynTex_WaitEndOfTextureLoad();
     }
 }
 
@@ -1521,9 +1528,9 @@ static void CharacterTex_PreHoleInit(void) {
 // finishes drawing (DL_vWaitForEndOfDrawing), every other character holding pool entries (except
 // the one being loaded, the pool's pLoadingChar) gives them back and gets bit 0x40 (not drawn).
 // Unless nPlayer's textures are loaded (bTexLoaded), it takes the entries (the character being
-// loaded giving its back first) and its textures are loaded now (fn_8010BF68); when it is the one
-// being loaded, the loader is just run to the end. The next player's character is then queued the
-// same way, its textures left to CharacterTex_TextureLoader.
+// loaded giving its back first) and its textures are loaded now (DynTex_WaitEndOfTextureLoad); when
+// it is the one being loaded, the loader is just run to the end. The next player's character is
+// then queued the same way, its textures left to CharacterTex_TextureLoader.
 static void CharacterTex_StartStreamingPlayers(int nPlayer) {
     int i;
     Character* pChar;
@@ -1545,7 +1552,7 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
         if (!pChar->bTexLoaded) {
             pQueued = gCharDynTexPool.pLoadingChar;
             if (pChar != pQueued) {
-                fn_8010BF68();
+                DynTex_WaitEndOfTextureLoad();
                 if (pQueued != NULL) {
                     CharacterTex_PreReleasePoolEntries(pQueued);
                     CharacterTex_ReleasePoolEntries(pQueued);
@@ -1555,16 +1562,16 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
                 CharacterTex_TakePoolEntries(pChar);
                 Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                                 Character_EndLoadTexturesCallbackIG);
-                fn_8010BF68();
+                DynTex_WaitEndOfTextureLoad();
             } else {
-                fn_8010BF68();
+                DynTex_WaitEndOfTextureLoad();
             }
         }
         i = GM_GetSecondHonors();
         if (i < gSession.nNumPlayers) {
             pChar = gPlayers[i].pChar;
             if (!pChar->bTexLoaded && pChar != gCharDynTexPool.pLoadingChar) {
-                fn_8010BF68();
+                DynTex_WaitEndOfTextureLoad();
                 CharacterTex_TakePoolEntries(pChar);
                 Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                                 Character_EndLoadTexturesCallbackIG);
@@ -1573,10 +1580,10 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
     }
 }
 
-// Runs the dynamic texture loader until nothing is left to load (fn_8010BF68). Called at the end of
-// each hole.
+// Runs the dynamic texture loader until nothing is left to load (DynTex_WaitEndOfTextureLoad).
+// Called at the end of each hole.
 void CharacterTex_WaitEndOfTextureLoader(void) {
-    fn_8010BF68();
+    DynTex_WaitEndOfTextureLoad();
 }
 
 // The 'SAC ' handler: an animation library merged over the one of the slot the object's id names.
@@ -1640,8 +1647,8 @@ void Character_ReopenTextureFiles(void) {
 
 // The characters' set-up late in a round's start (GO_vInitIG, after the players are set up): with
 // two players or fewer, every player's character takes its pool entries and its dynamic textures
-// are loaded now (fn_8010BF68; in split screen Character_RequestClothesUpdateIG for its player
-// too). Then the saved choices of animation slots 0 and 1 are applied, the animation stream is set
+// are loaded now (DynTex_WaitEndOfTextureLoad; in split screen Character_RequestClothesUpdateIG for
+// its player too). Then the saved choices of animation slots 0 and 1 are applied, the animation stream is set
 // up (AnimStream_SizeSlotClips, AnimStream_AllocBuffers, AnimStream_RandomizeClips,
 // AnimStream_ReadFirstClips), the sac files are loaded (Character_LoadSacFiles) and the work copies freed.
 void Character_PostInit(void) {
@@ -1655,7 +1662,7 @@ void Character_PostInit(void) {
             CharacterTex_TakePoolEntries(pChar);
             Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                             Character_EndLoadTexturesCallbackIG);
-            fn_8010BF68();
+            DynTex_WaitEndOfTextureLoad();
             if (gSession.nSplitScreen) {
                 Character_RequestClothesUpdateIG(i);
             }
@@ -1780,11 +1787,11 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
     if (pChar->pSkin != NULL) {
         Character_SetSkin(pChar, pChar->pSkin);
     }
-    pChar->pModel->fChestSwing = f12C;
-    pChar->pModel->fPonytailStiffness = f130;
-    pChar->pModel->fPantWindEffect = f134;
+    pChar->pModel->fBustAmount = f12C;
+    pChar->pModel->fTailStiffness = f130;
+    pChar->pModel->fPantAmount = f134;
     pChar->pModel->fUnread = f138;
-    pChar->pModel->fSleeveBend = f13C;
+    pChar->pModel->fSleeveAmount = f13C;
     pData += nSize;
     pChar->nUnreadLibOffset = pData - pStart;
 
@@ -2000,12 +2007,12 @@ static void Character_CalculateClipPoints(Character* pChar) {
 
 // Tests the character against the current camera. Only for the active player of the current view
 // (nPlayer 1000: any character); for another player both answers are 2 (out of view). nClipResult
-// is fn_80007D74's answer for its bounding sphere (vSphereCentre, fSphereRadius; 2 = out of view)
-// and nShadowClipResult the same for a 3-unit sphere (its shadow); each is 2 as well past its
-// distance along the lens (Character_ComputeMaxVisableDistance,
-// Character_ComputeMaxVisableShadowDistance; halved in split screen). fNearestCamDist keeps the
-// nearest bone 1 has been to the camera; fNearFade is 1 up close, fading to 0 between 6 and 15
-// units deep (scaled by the lens's field of view).
+// is LLObj_ClipSphere's answer for its bounding sphere (vSphereCentre, fSphereRadius) and
+// nShadowClipResult the same for a 3-unit sphere (its shadow); each is 2 as well past its distance
+// along the lens (Character_ComputeMaxVisableDistance, Character_ComputeMaxVisableShadowDistance;
+// halved in split screen). fNearestCamDist keeps the nearest bone 1 has been to the camera;
+// fNearFade is 1 up close, fading to 0 between 6 and 15 units deep (scaled by the lens's field of
+// view).
 void Character_ClipTest(Character* pChar, int nPlayer) {
     f32 (*pMat)[4];
     f32 fDistInViewSpace;
@@ -2018,19 +2025,19 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     pMat = Character_GetRootMatrix(pChar);
     if (nPlayer != 1000 && nPlayer
         != ViewController_GetActivePlayerNumber(ViewController_GetCurrentViewControllerID())) {
-        pChar->nClipResult = pChar->nShadowClipResult = 2;
+        pChar->nClipResult = pChar->nShadowClipResult = CLIP_OUT_OF_VIEW;
         return;
     }
     Vec3Copy(pChar->vSphereCentre, &xSpherePosInCamSpace.x);
     xSpherePosInCamSpace.w = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)RC_spGetCurrentRenderCtx())->viewMtx, &xSpherePosInCamSpace,
+    LLMath_mat44fltMultiply(((Camera*)RC_spGetCurrentRenderCtx())->mModelToView, &xSpherePosInCamSpace,
                             &xSpherePosInCamSpace);
     Vec3Copy(&xSpherePosInCamSpace.x, &sSphereInCamSpace.x);
     sSphereInCamSpace.radius = pChar->fSphereRadius;
     fDistInViewSpace = sSphereInCamSpace.z;
-    pChar->nClipResult = fn_80007D74(&sSphereInCamSpace, RC_spGetCurrentRenderCtx(), 0);
+    pChar->nClipResult = LLObj_ClipSphere(&sSphereInCamSpace, RC_spGetCurrentRenderCtx(), CLIP_TO_VIEW);
     sSphereInCamSpace.radius = 3.0f;
-    pChar->nShadowClipResult = fn_80007D74(&sSphereInCamSpace, RC_spGetCurrentRenderCtx(), 0);
+    pChar->nShadowClipResult = LLObj_ClipSphere(&sSphereInCamSpace, RC_spGetCurrentRenderCtx(), CLIP_TO_VIEW);
     Char_Vec4Sub(pMat[3], Camera_GetCurrentLens()->mViewToWorld[3], vDir);
     fDot = LLMath_DotProduct3(Camera_GetCurrentLens()->mViewToWorld[2], vDir);
     fDist = (f32)Math_Sqrt(LLMath_LengthSquared3(vDir));
@@ -2038,13 +2045,13 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
         pChar->fNearestCamDist = fDist;
     }
     if (fDot > Character_ComputeMaxVisableDistance(pChar, gSession.nSplitScreen)) {
-        pChar->nClipResult = 2;
+        pChar->nClipResult = CLIP_OUT_OF_VIEW;
     }
     if (fDot > Character_ComputeMaxVisableShadowDistance(pChar, gSession.nSplitScreen)) {
-        pChar->nShadowClipResult = 2;
+        pChar->nShadowClipResult = CLIP_OUT_OF_VIEW;
     }
     fDistInViewSpace *= Camera_GetLensFovScale(Camera_GetCurrentLens());
-    if (pChar->nClipResult == 2) {
+    if (pChar->nClipResult == CLIP_OUT_OF_VIEW) {
         pChar->fNearFade = 0.0f;
     } else if (fDistInViewSpace > 15.0f) {
         pChar->fNearFade = 0.0f;
@@ -2078,8 +2085,8 @@ void Character_PreRenderAll(void) {
                 gCharacters[i]->uCharFlags &= ~1;
             }
         }
-        bState = Character_GetClipResult(gCharacters[i]) != 2;
-        bPreRender = bState || Character_GetShadowClipResult(gCharacters[i]) != 2;
+        bState = Character_GetClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW;
+        bPreRender = bState || Character_GetShadowClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW;
         bPreRender = bPreRender && iPlayer2Clip != gCharacters[i]->nPlayer;
         bPreRender = bPreRender && !(gCharacters[i]->uCharFlags & 0x1041);
         // fake match: the original turns bPreRender into 0/1 again (neg; or; srwi)
@@ -2102,7 +2109,8 @@ void Character_RenderAll(u32 uFlags) {
         CharacterRender_RenderSetup(uFlags);
         for (i = 0; i < gNumCharacters; i++) {
             iPlayer2Clip = CameraController_GetClippedGolfer();
-            if (Character_GetClipResult(gCharacters[i]) != 2 && iPlayer2Clip != gCharacters[i]->nPlayer &&
+            if (Character_GetClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW
+                && iPlayer2Clip != gCharacters[i]->nPlayer &&
                 !(gCharacters[i]->uCharFlags & 0x41) &&
                 (Character_IsGolfer(gCharacters[i]) || (uFlags & 4) == 0)) {
                 SKN_DrawCharacter(gCharacters[i], uFlags);
@@ -2221,9 +2229,9 @@ void Character_PlayClip(Character* pChar, Clip* pClip, int bNoBlend, f32 fTime) 
         CharacterState_PlayClipMorphs(pChar, pClip->pMtaLib, bNoBlend, fTime);
     }
     pChar->pCurClip = pClip;
-    fn_801141F8(pChar->pModel->pPonytailChain, pChar->pModel);
-    fn_801141F8(pChar->pModel->pRightChestChain, pChar->pModel);
-    fn_801141F8(pChar->pModel->pLeftChestChain, pChar->pModel);
+    DynChain_Reset(pChar->pModel->pTailChain, pChar->pModel);
+    DynChain_Reset(pChar->pModel->pRightBustChain, pChar->pModel);
+    DynChain_Reset(pChar->pModel->pLeftBustChain, pChar->pModel);
 }
 
 // Frees a character: its texture bank slot, both blend trees, its skin, library, model, buffers
@@ -2236,7 +2244,7 @@ void Character_Free(Character* pChar) {
     if (pChar != NULL) {
         nSlot = pChar->nSlot;
         if (pChar->nTexBankSlot >= 0) {
-            fn_80010544(pChar->nTexBankSlot);
+            TG_vFreeTextureGroupID(pChar->nTexBankSlot);
         }
         pNode = &pChar->blend;
         SKABlendData_Shutdown(&pNode, 0);
@@ -2305,7 +2313,7 @@ void Character_InitIG(void) {
 // Shuts down what Character_InitIG started: the skin meshes, the skin parts, the animation stream
 // and the dynamic texture pool.
 void Character_CloseIG(void) {
-    SKN_FreeTris();
+    SKN_ShutdownTris();
     SkinPart_Shutdown();
     AnimStream_Close();
     CharacterSkin_Close();
@@ -2320,29 +2328,29 @@ void Character_ExitHole(void) {
 
 // Starts the characters for the front end (GO_vInitFE): the dynamic texture pool, IK off, blend
 // trees of up to three clips (gMaxBlendClips), the skin parts (each copy changed on its own) and the
-// skinned-vertex buffer (fn_80112C64).
+// skinned-vertex buffer (HwsRender_AllocVertexBuffer).
 void Character_InitFE(void) {
     CharacterTex_Init();
     SKEL_EnableIK(0);
     gMaxBlendClips = 3;
     SkinPart_Init();
     SkinPart_SetChangeAllCopies(0);
-    SKN_InitModule(1800);
-    fn_80112C64(1);
+    SKN_Init_Empty(1800);
+    HwsRender_AllocVertexBuffer(1);
 }
 
 // Shuts down what Character_InitFE started: the dynamic texture pool and the skin parts go, and
-// SKN_CloseModule and fn_80112CEC free their buffers.
+// SKN_Shutdown and HwsRender_FreeVertexBuffer free their buffers.
 void Character_CloseFE(void) {
     CharacterTex_Close();
     SkinPart_Shutdown();
-    SKN_CloseModule();
-    fn_80112CEC();
+    SKN_Shutdown();
+    HwsRender_FreeVertexBuffer();
 }
 
 ViewSlot gViewSlots[5] = { 0 };
 
-// Starts the character module (fn_8006C7A8, when the front end or a round starts): the animation
+// Starts the character module (GO_vInitModules, when the front end or a round starts): the animation
 // libraries, the 'MAL ' banks and the skeleton module up, the blend tree pools made, no club skin
 // sets, the club names read as 64-bit ids, no characters in the front end's or the players' slots,
 // and no player marked (gCharTexStreamedPlayer).
@@ -2370,7 +2378,7 @@ void Legacy_Character_InitModule(void) {
     gCharTexStreamedPlayer = -1;
 }
 
-// Shuts the character module down (fn_8006C854): frees the club skin sets and every character made,
+// Shuts the character module down (GO_vCloseModules): frees the club skin sets and every character made,
 // then shuts down the animation libraries, the 'MAL ' banks, the skeleton module and the blend tree
 // pools.
 void Legacy_Character_CloseModule(void) {
@@ -2448,9 +2456,10 @@ static void Character_SelectShotType(Character* pChar, int nShotType) {
 }
 
 // The player's golfer takes the player's shot kind and club (Character_SelectGameShotType,
-// Character_SelectGameClub). When either changed, its animation restarts: nTargetState 0,
-// uCharFlags bit 0x80 set, animation 5 asked for (fn_80095744), and a full set-up for the shot
-// requested (Character_AlignShotWithTarget with both flags).
+// Character_SelectGameClub). When either changed, its animation restarts: nTargetState
+// CHARANIM_NONE, CHARACTER_CLUB_CHANGED set, CHARANIM_ADDRESS asked for
+// (CharacterState_SetSKAState), and a full set-up for the shot requested
+// (Character_AlignShotWithTarget with both flags).
 void Character_InitNewClubAndShotType(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
     Character* pChar = pPlayer->pChar;
@@ -2461,9 +2470,9 @@ void Character_InitNewClubAndShotType(int nPlayer) {
     nPrevClub = pChar->nClub;
     Character_SelectGameClub(pChar, pPlayer->nClub);
     if (nPrevClub != pPlayer->nClub || nPrevShotKind != pPlayer->nShotKind) {
-        pChar->nTargetState = 0;
-        pChar->uCharFlags |= 0x80;
-        fn_80095744(pChar, 5);
+        pChar->nTargetState = CHARANIM_NONE;
+        pChar->uCharFlags |= CHARACTER_CLUB_CHANGED;
+        CharacterState_SetSKAState(pChar, CHARANIM_ADDRESS);
         Character_AlignShotWithTarget(nPlayer, 1, 1);
     }
 }
@@ -2580,7 +2589,7 @@ static void Character_SetupForShot(Character* pChar) {
         pOldClip = pChar->pCurClip;
         CharModel_GetBoneIndex(pChar->pModel, 1);      // the results are not used
         CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_IGDRIVER);
-        pClip = Char_SetClip(pChar, 0, pChar->nStyle, NULL);
+        pClip = Char_SetClip(pChar, IGSKA_SWING, pChar->nStyle, NULL);
         if (pClip->pBlendClip == NULL) {
             SKEL_ResetIKSkeleton(pSkel);
             SKEL_SetIKSolutionWeight(pChar->pModel->pSkel, 0.0f);
@@ -2629,8 +2638,9 @@ static void Character_SetupForShot(Character* pChar) {
         SKEL_InitIKSkeleton(pChar, vPos, bResetPos);
         pChar->pModel->pSkel->nIKClipKey = pChar->nClipKey;
         pChar->pModel->pSkel->nIKClubClass = pChar->nClubClass;
-        if (((pChar->nCurState == 5 || pChar->nTargetState == 5) && CharacterState_IsNotFidgeting(pChar)) ||
-            pChar->nCurState == 7) {
+        if (((pChar->nCurState == CHARANIM_ADDRESS || pChar->nTargetState == CHARANIM_ADDRESS) &&
+             CharacterState_IsNotFidgeting(pChar)) ||
+            pChar->nCurState == CHARANIM_DOWNSWING) {
             SKEL_SetIKSolutionWeight(pChar->pModel->pSkel, 1.0f);
         } else {
             SKEL_SetIKSolutionWeight(pChar->pModel->pSkel, 0.0f);
@@ -2763,7 +2773,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         || gpCrAPState->pLoadingGolfer->pChar->nGolferId == 29) {
         Character_ApplyCrAPSettings(gpCrAPState->pLoadingGolfer->pChar, &FE_GetCurrentProfile()->choices);
     }
-    Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, 5);
+    Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, CLUBCLASS_WEDGE);
     pClip = Char_SetClip(gpCrAPState->pLoadingGolfer->pChar, 0, 0, NULL);
     Character_PlayClip(gpCrAPState->pLoadingGolfer->pChar, pClip, 1, 0.0f);
     if (gpCrAPState->pLoadingGolfer->nGolferId == gpCrAPState->nStreamingGolferId) {
@@ -2793,16 +2803,17 @@ void Character_UnregisterGolferStreamClient(void) {
 
 // Draws the shadow of every skeletal object (a character with no player, nPlayer 1000, from a
 // 'SKLO' object, such as the flag) that is not hidden (uCharFlags bits 0x01 and 0x40) and whose
-// shadow is in view (nShadowClipResult not 2): into the shadow texture (fn_800B28D4) and onto the
-// ground (fn_800B2FB0). gomainloop calls it in single view only.
+// shadow is in view (nShadowClipResult not 2): into the shadow texture
+// (Shadow_DrawGolferIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
+// single view only.
 void SkeletalObject_RenderShadowsAll(void) {
     int i;
 
     for (i = 0; i < gNumCharacters; i++) {
-        if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->nShadowClipResult != 2 &&
+        if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->nShadowClipResult != CLIP_OUT_OF_VIEW &&
             !(gCharacters[i]->uCharFlags & 0x41)) {
-            fn_800B28D4(gCharacters[i], 1, 0);
-            fn_800B2FB0(gCharacters[i], 1, 0);
+            Shadow_DrawGolferIntoTexture(gCharacters[i], 1, 0);
+            Shadow_DrawOnGround(gCharacters[i], 1, 0);
         }
     }
 }
@@ -2958,12 +2969,12 @@ static void Character_ResetBlenders(Character* pChar) {
     SKABlendData_Shutdown(&pNode, 0);
     SKABlendData_Init(&pNode, 1, 1, SKABlender_BlendLinear, 1);
     SKABlender_SetBlender(pNode, SKABlender_BlendLinear, 0.5f);
-    CharacterState_SetTransition(&pChar->morphAnim, 0, 0.0f);
-    pChar->nMorphTargetState = 0;
-    pChar->nMorphCurState = 0;
-    CharacterState_SetTransition((TSKATime*)pChar->anim, 0, 0.0f);
-    pChar->nTargetState = 0;
-    pChar->nCurState = 0;
+    CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
+    pChar->nMorphTargetState = CHARMORPH_NONE;
+    pChar->nMorphCurState = CHARMORPH_NONE;
+    CharacterState_SetTransition((TSKATime*)pChar->anim, CHARANIM_NONE, 0.0f);
+    pChar->nTargetState = CHARANIM_NONE;
+    pChar->nCurState = CHARANIM_NONE;
     pChar->uSKAFlags = 0;
     pChar->uMorphFlags = 0;
 }
@@ -3064,8 +3075,8 @@ void Character_ClearKeyFrameBuffers(Character* pChar) {
 // and the clip's track count (nTracks) reaches past its index. Its callers then put the ball at that
 // bone (stateFunc's ball removal, the create-a-player golfer's ball in hand).
 u8 Character_IsHoldingBall(Character* pChar) {
-    if (pChar->pCurClip != NULL && CharModel_GetBoneIndex(pChar->pModel, 0x54) != 0xFF &&
-        pChar->pCurClip->nTracks > CharModel_GetBoneIndex(pChar->pModel, 0x54)) {
+    if (pChar->pCurClip != NULL && CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_GBALL1) != 0xFF &&
+        pChar->pCurClip->nTracks > CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_GBALL1)) {
         return 1;
     }
     return 0;
@@ -3093,11 +3104,10 @@ void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
 }
 
 // Byte-swaps the character file's texture table in place (nBytes of 0x50-byte TexEntry rows), once:
-// bit 0x40 of the first row's uFlags marks it done. In each row the 8-byte name hash stays; the four
-// mip records (a 4-byte field, four 2-byte ones), nWidth, nHeight, nPalette and nGXObj are swapped,
-// the nine single bytes after them stay and the last seven bytes are reversed as one field. A row
-// with nFormat 0 has its name unpacked (into a buffer nothing reads) and, when the row before has the
-// same name and uFlags bit 0 (the next texture goes with it), takes that bit too.
+// TEXENTRY_SWAPPED on the first row marks it done. In each row the 8-byte name stays; the four level
+// records (a 4-byte field, four 2-byte ones), nWidth, nHeight, nPalette and nGXObj are swapped, the
+// nine single bytes after them stay and the last seven bytes are reversed as one field. A GX_TF_I4
+// row with the same name as the row before, a TEXENTRY_PAIRED one, is marked as paired too.
 static void Character_SwapTexEntries(u8* pData, int nBytes) {
     SwapField aRecord[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
     SwapField aTail[14] = { { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 1, 1 }, { 1, 1 }, { 1, 1 },
@@ -3110,7 +3120,7 @@ static void Character_SwapTexEntries(u8* pData, int nBytes) {
     int i;
     int j;
 
-    if (!(((TexEntry*)pData)->uFlags & 0x40)) {
+    if (!(((TexEntry*)pData)->uFlags & TEXENTRY_SWAPPED)) {
         pEntry = (TexEntry*)pData;
         nEntries = nBytes / (int)sizeof(TexEntry);
         for (i = 0; i < nEntries; i++) {
@@ -3128,11 +3138,11 @@ static void Character_SwapTexEntries(u8* pData, int nBytes) {
             ByteSwap_Records(&pSrc, &pDst, aTail, 14, 1);
             if (pEntry->nFormat == 0) {
                 SKA_UnpackName(&pEntry->uName, szName);
-                if (i != 0 && pEntry->uName == pEntry[-1].uName && (pEntry[-1].uFlags & 1)) {
-                    pEntry->uFlags |= 1;
+                if (i != 0 && pEntry->uName == pEntry[-1].uName && (pEntry[-1].uFlags & TEXENTRY_PAIRED)) {
+                    pEntry->uFlags |= TEXENTRY_PAIRED;
                 }
             }
-            pEntry->uFlags |= 0x40;
+            pEntry->uFlags |= TEXENTRY_SWAPPED;
             pEntry++;
         }
     }
@@ -3553,7 +3563,7 @@ f32 Camera_GetLensFovScale(CamLens* pLens) {
 
 // The current render camera's lens.
 CamLens* Camera_GetCurrentLens(void) {
-    return Camera_GetLens(*gppCurrentRenderCtx);
+    return RC_spGetRenderCtxCamera(*gppCurrentRenderCtx);
 }
 
 // The time into the clip of its SKA tag (timed event) uEvent, 0 when the clip has none. Tag 2 is

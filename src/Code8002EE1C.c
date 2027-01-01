@@ -107,7 +107,7 @@ void Session_SetupProfiles(void) {
     }
 }
 
-void fn_8002F180(void) {
+void Session_StartRealTimeCounter(void) {
     TI_vResetCounter(TI_COUNTER_REALTIME);
     TI_vStartCounter(TI_COUNTER_REALTIME);
 }

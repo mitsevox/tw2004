@@ -12,7 +12,7 @@ f32 lbl_80281EC4;                   // the frame count the clock was last set fr
 TexAnimManager* gpTexAnimManager;   // the manager
 
 // Make the manager, empty.
-void fn_80076B7C(void) {
+void TexAnim_Init(void) {
     TexAnimManager* pMgr;
 
     pMgr = Circular_MemAllocFunc(sizeof(TexAnimManager), MEMTYPE_LOW, 32,
@@ -22,7 +22,7 @@ void fn_80076B7C(void) {
 }
 
 // Free the manager.
-void fn_80076BC4(void) {
+void TexAnim_Shutdown(void) {
     Circular_MemFreeFunc(gpTexAnimManager);
     gpTexAnimManager = 0;
 }
@@ -89,7 +89,7 @@ u16 fn_80076D68(f32 fU, f32 fV, f32 fScale, f32 fInv) {
 }
 
 // The clock.
-f32 fn_80076E18(void) {
+f32 TexAnim_GetTime(void) {
     return gpTexAnimManager->fTime;
 }
 

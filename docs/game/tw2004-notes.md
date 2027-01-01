@@ -73,7 +73,7 @@ functions that name it, in link order. The prefixes group them:
 Culling and the widescreen fix
 ------------------------------
 
-`fn_80007D74` is the sphere-against-view-frustum test every drawable goes through, course scenery
+`LLObj_ClipSphere` is the sphere-against-view-frustum test every drawable goes through, course scenery
 included. It returns 1 (fully visible), 2 (outside), 4 (touching a side) or 8 (touching the near
 limit), with a separate path for a flat, non-perspective camera that only answers 2 or 4. Its
 callers only ask "was it 2?"; `LLObj_GetMeshClipMethod` retries a 4 or 8 against a second, looser

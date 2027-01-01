@@ -26,13 +26,13 @@ f32 gDFUnread;
 f32 gDFPassDepthOffset;
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283148), before the 0.0f fn_80045660 uses first; its body is unknown.
+// 1.0f (0x80283148), before the 0.0f DF_Init uses first; its body is unknown.
 static f32 DepthField_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
 // Sets up the five layers (off, grey) and the textures of the image buffers and the screen copy.
-void fn_80045660(void) {
+void DF_Init(void) {
     gDFUnread = 0.0f;
     gpDFBuffer->pPixels = fn_8002A624();
     gDFLayers[0].bOn = 0;
@@ -94,7 +94,7 @@ void fn_80045824(int n) {
 }
 
 // Draws layer n if it is on.
-void fn_80045848(int n) {
+void DF_DrawLayerIfOn(int n) {
     if (gDFLayers[n].bOn) {
         fn_80045880(n);
     }
@@ -147,7 +147,7 @@ static void DF_vDrawBufferToScreen(int n) {
     fY1 = fY0 + pRect->fHeight;
     fn_8002A608(&gDFScreenCopyTex);
     RenderView_SetUseCurrentMatrices(0);
-    RenderState_SetDrawFlags(0x50);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBlendFactors(4, 5);
     RenderState_SetConstantAlphaOn(1);
@@ -181,11 +181,11 @@ static void DF_vDrawBufferToScreen(int n) {
         RenderView_SetColor(aColour);
         RenderState_SetConstantAlpha(255.0f * aColour[3]);
         RenderState_Flush();
-        RenderView_DrawPrimitive(0xA1, aXY, NULL, aUV, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, NULL, aUV, 2);
     }
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
-    fn_80016B54(512, 448, 1.0f, 1.0f);
+    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
     RC_ApplyCurrentViewport();
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     RenderState_SetConstantAlphaOn(0);

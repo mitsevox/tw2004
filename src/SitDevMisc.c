@@ -50,7 +50,7 @@ void SitDev_ClearCupBevelFlag(void) {
     gSitDevCupBevelFlag = 0;
 }
 
-// Every frame from gomainloop.c (fn_8006D8E8), for the watched ball (nothing when none): while it
+// Every frame from gomainloop.c (GO_vRunMainLoop), for the watched ball (nothing when none): while it
 // flies or rolls (nState 2..4), exactly 48 frames after it was hit it triggers event 75
 // (EVENT_BallHitDelayed: situation event 31); the first time it lies on surface 105 (the cup bevel)
 // it queues situation event 34 and sets the cup bevel flag.

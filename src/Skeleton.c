@@ -786,7 +786,7 @@ CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLef
         pModel->pBones[i].vLocalPos[1] = 0.0f;
         pModel->pBones[i].vLocalPos[2] = 0.0f;
         pModel->pBones[i].vLocalPos[3] = 1.0f;
-        pModel->pBones[i].uId = *(u64*)gSkelBoneNames[0x54];  // the name's first 8 bytes
+        pModel->pBones[i].uId = *(u64*)gSkelBoneNames[SKEL_BONE_GBALL1];  // the name's first 8 bytes
     }
     pModel->nBones = nTotal;
     pModel->pMatrices = Circular_MemAllocFunc(pModel->nBones * sizeof(f32[4][4]), MEMTYPE_LOW, 64,
@@ -808,16 +808,20 @@ CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLef
     }
     BitArray_FillArray(aAll, 0x80);
     SKEL_TransformBones(pModel, aAll);
-    pModel->pPonytailChain = fn_80114270(pModel, CharModel_GetBoneIndex(pModel, 0xB), 0, 0);
-    pModel->pRightChestChain = fn_80114270(pModel, CharModel_GetBoneIndex(pModel, 0x57), 1, 0);
-    pModel->pLeftChestChain = fn_80114270(pModel, CharModel_GetBoneIndex(pModel, 0x58), 1, 1);
+    pModel->pTailChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_TAIL1),
+                                         DYNCHAIN_TAIL, 0);
+    pModel->pRightBustChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_RBOOB),
+                                              DYNCHAIN_BUST, 0);
+    pModel->pLeftBustChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_LBOOB),
+                                             DYNCHAIN_BUST, 1);
     for (i = 0; i < 6; i++) {
-        pModel->apPantChains[i] = fn_80114270(pModel, CharModel_GetBoneIndex(pModel, gSkelPantBones[i]), 2,
-                                              i);
+        pModel->apPantChains[i] = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, gSkelPantBones[i]),
+                                                  DYNCHAIN_PANT, i);
     }
     for (i = 0; i < 6; i++) {
-        pModel->apSleeveChains[i] = fn_80114270(pModel, CharModel_GetBoneIndex(pModel, gSkelSleeveBones[i]),
-                                                3, i);
+        pModel->apSleeveChains[i] = DynChain_Create(pModel,
+                                                    CharModel_GetBoneIndex(pModel, gSkelSleeveBones[i]),
+                                                    DYNCHAIN_SLEEVE, i);
     }
     for (i = 0; i < pModel->nBones; i++) {
         pModel->aBoneScales[i][0] = 1.0f;
@@ -988,12 +992,12 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
     BitArray_FillArray(pModel->aPosUpdateBits, 0x80);
 }
 
-// Copies pPose's local rotations (bones in its aRotBits bits) and positions (aPosBits bits) into the model's
-// bones; with bTransform, then rebuilds those bones (SKEL_TransformBones). For a left-handed golfer
-// (bLeftHanded) the pose is mirrored: each rotation goes to the bone's left/right partner (aBone2,
-// whose aRotBits bit is set), the root's (1) and a club bone hanging from the root turned half a turn
-// in pitch; the root's, GBall1's (0x54) and the club's positions have z negated (the club's x
-// instead when it has a parent).
+// Copies pPose's local rotations (bones in its aRotBits) and positions (aPosBits) into
+// the model's bones; with bTransform, then rebuilds those bones (SKEL_TransformBones). For a
+// left-handed golfer (bLeftHanded) the pose is mirrored: each rotation goes to the bone's
+// left/right partner (aBone2, whose aRotBits bit is set), the root's (1) and a club bone
+// hanging from the root turned half a turn in pitch; the root's, GBall1's and the club's positions
+// have z negated (the club's x instead when it has a parent).
 void SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform) {
     u32 aRot[4];
     u32 aPos[4];
@@ -1030,7 +1034,8 @@ void SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform) {
         }
         if (BitArray_TestBit(aPos, i)) {
             if (pModel->bLeftHanded
-                && (i == CharModel_GetBoneIndex(pModel, 1) || i == CharModel_GetBoneIndex(pModel, 0x54))) {
+                && (i == CharModel_GetBoneIndex(pModel, 1)
+                    || i == CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1))) {
                 Quat_Copy(pPose->aBones[i].vPos, pModel->pBones[i].vLocalPos);
                 pModel->pBones[i].vLocalPos[2] = -pModel->pBones[i].vLocalPos[2];
             } else if (pModel->bLeftHanded && i == CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER)) {
@@ -1053,9 +1058,9 @@ void SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform) {
 }
 
 // Blends poses pA and pB into pOut by fT (0: pA, 1: pB) for nCount bones from nBone: a rotation
-// where both carry the bone's rotation (their aRotBlendBits bits), a position where both carry its
-// position (aPosBlendBits bits); pOut's aRotBits and aPosBits bits say which bones got a rotation
-// and a position. The animation blender's two-child blend.
+// where both carry the bone's rotation (their aRotBlendBits), a position where both carry its
+// position (aPosBlendBits); pOut's aRotBits and aPosBits say which bones got a
+// rotation and a position. The animation blender's two-child blend.
 void SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose* pOut, f32 fT) {
     u32 aCur[4];
     u32 aPos[4];
@@ -1087,12 +1092,12 @@ void SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose
 // (DynChain.c).
 void SKEL_InitModule(void) {
     Quat_IdentifyForMul(gSkelIdentityQuat);
-    fn_80113E60();
+    DynChain_Init();
 }
 
 // Shuts down the dynamic chains.
 void SKEL_CloseModule(void) {
-    fn_80114080();
+    DynChain_Shutdown();
 }
 
 // Frees a model: its bones, matrices and poses, its dynamic chains, its IK skeleton and the model.
@@ -1102,23 +1107,23 @@ void SKEL_Free(CharModel* pModel) {
     Circular_MemFreeFunc(pModel->pBones);
     Circular_MemFreeFunc(pModel->pMatrices);
     Circular_MemFreeFunc(pModel->pPoses);
-    if (pModel->pPonytailChain != NULL) {
-        fn_80114398(pModel->pPonytailChain);
+    if (pModel->pTailChain != NULL) {
+        DynChain_Destroy(pModel->pTailChain);
     }
-    if (pModel->pRightChestChain != NULL) {
-        fn_80114398(pModel->pRightChestChain);
+    if (pModel->pRightBustChain != NULL) {
+        DynChain_Destroy(pModel->pRightBustChain);
     }
-    if (pModel->pLeftChestChain != NULL) {
-        fn_80114398(pModel->pLeftChestChain);
+    if (pModel->pLeftBustChain != NULL) {
+        DynChain_Destroy(pModel->pLeftBustChain);
     }
     for (i = 0; i < 6; i++) {
         if (pModel->apPantChains[i] != NULL) {
-            fn_80114398(pModel->apPantChains[i]);
+            DynChain_Destroy(pModel->apPantChains[i]);
         }
     }
     for (i = 0; i < 6; i++) {
         if (pModel->apSleeveChains[i] != NULL) {
-            fn_80114398(pModel->apSleeveChains[i]);
+            DynChain_Destroy(pModel->apSleeveChains[i]);
         }
     }
     if (pModel->pSkel != NULL) {
@@ -1206,7 +1211,7 @@ int SKEL_GetBoneIDFromNameID(CharModel* pModel, u64 uId) {
 // Steps one of the model's dynamic chains (hair, chest, trouser legs, sleeves) by fDelta
 // (DynChain.c).
 void SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 fDelta) {
-    fn_8011443C(pModel, pChain, fDelta);
+    DynChain_Update(pModel, pChain, fDelta);
 }
 
 // Keeps the rest rotation of the right shoulder's half joint (rshlddef, 0x22) in pPose as
@@ -1238,7 +1243,7 @@ void SKEL_SetSkinBonePoses(CharModel* pModel, void* pPoses) {
     pModel->pSkinPoses = pPoses;
 }
 
-// Hands the model the skin's nMatrices skinning matrices (Skin.pSkinMtx) that
+// Hands the model the skin's nMatrices skinning matrices (Skin.pSkinMatrices) that
 // SKEL_UpdateSkinningMatrix fills in; NULL and 0 take them back.
 void SKEL_SetSkinningMatrices(CharModel* pModel, f32 (*pMatrices)[4][4], s32 nMatrices) {
     pModel->pSkinMatrices = pMatrices;
@@ -1251,12 +1256,12 @@ void SKEL_SetDefaultWorld2BoneMatrices(CharModel* pModel, f32 (*pMatrices)[4][4]
     pModel->pWorld2Bone = pMatrices;
 }
 
-// Updates bone nBone's skinning matrix (pSkinMatrices): its default world-to-bone matrix
-// (pWorld2Bone) through the bone's matrix pMtx. Nothing for a bone past nSkinMatrices or until the
-// skin's poses and both matrix sets are handed over (Character_SetPreferedPos).
+// Updates bone nBone's skinning matrix (pSkinMatrices): its default world-to-bone matrix (pWorld2Bone)
+// through the bone's matrix pMtx. Nothing for a bone past nSkinMatrices or until the skin's poses
+// and both matrix sets are handed over (Character_SetPreferedPos).
 void SKEL_UpdateSkinningMatrix(CharModel* pModel, f32 (*pMtx)[4], int nBone) {
-    if (nBone >= pModel->nSkinMatrices || pModel->pSkinPoses == NULL || pModel->pSkinMatrices == NULL
-        || pModel->pWorld2Bone == NULL) {
+    if (nBone >= pModel->nSkinMatrices || pModel->pSkinPoses == NULL || pModel->pSkinMatrices == NULL ||
+        pModel->pWorld2Bone == NULL) {
         return;
     }
     LLMath_mat44fltMultiplyList(pMtx, pModel->pWorld2Bone[nBone], pModel->pSkinMatrices[nBone], 4);

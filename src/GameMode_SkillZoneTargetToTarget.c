@@ -13,8 +13,8 @@
 #include "game/earnings.h"
 
 // Mode 17's state; only this file uses it.
-s32 gTargetToTargetSavedWeather = 4;    // options.nWeather before the game (StartGamePreData;
-                                        //   Shutdown restores it)
+s32 gTargetToTargetSavedWeather = WEATHER_OPTION_MODE_CLEAR;  // options.nWeather before the
+                                        //   game (StartGamePreData; Shutdown restores it)
 s32 gTargetToTargetShotPoints;          // the points of the last shot (GetShotEarned)
 s32 gTargetToTargetShotBalls;           // the extra balls of the last shot (GetExtraBallsEarned)
 s32 gTargetToTargetSavedWind;           // options.nWind from before the game (StartGamePreData;
@@ -102,7 +102,7 @@ static void GameModeSkillZoneTargetToTarget_Shutdown(void) {
 static void GameModeSkillZoneTargetToTarget_StartGamePreData(void) {
     gTargetToTargetSavedWeather = gSession.options.nWeather;
     gTargetToTargetSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
 }
 

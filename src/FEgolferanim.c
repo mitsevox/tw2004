@@ -379,7 +379,8 @@ static void FE_StreamFunc_TexturesInit(void) {
     }
     Character_SetClubsAndClothes(gpCrAPState->pLoadingGolfer->pChar, gpFEProfile->nSlot);
     SkinPart_SetChangeAllCopies(0);
-    fn_8010B098(gpCrAPState->pLoadingGolfer->pChar->apDynTex[gpCrAPState->pLoadingGolfer->pChar->nCurDynTex]);
+    DynTex_Reset(
+            gpCrAPState->pLoadingGolfer->pChar->apDynTex[gpCrAPState->pLoadingGolfer->pChar->nCurDynTex]);
     Character_AddTextureLoadRequest(gpCrAPState->pLoadingGolfer->pChar, Character_BeginLoadTexturesCallbackFE,
                                     Character_EndLoadTexturesCallbackFE);
 }
@@ -387,11 +388,11 @@ static void FE_StreamFunc_TexturesInit(void) {
 static void FE_StreamFunc_TexturesClose(void) {
 }
 
-// Wait for the texture load (fn_8010BFE0); then the golfer is loaded (bLoaded, and the display
-// draws him afresh: gFELastDrawnGolfer and gFELastDrawnSlot reset), or after an interrupt not, and
-// the state finishes.
+// Wait for the texture load (DynTex_ProgressAsyncLoading); then the golfer is loaded (bLoaded, and
+// the display draws him afresh: gFELastDrawnGolfer and gFELastDrawnSlot reset), or after an
+// interrupt not, and the state finishes.
 static void FE_StreamFunc_TexturesUpdate(void) {
-    if (!fn_8010BFE0()) {
+    if (!DynTex_ProgressAsyncLoading()) {
         if (gFEStreamStateMgr.bAbort) {
             gpCrAPState->pLoadingGolfer->bLoaded = 0;
         } else {
@@ -405,9 +406,9 @@ static void FE_StreamFunc_TexturesUpdate(void) {
     }
 }
 
-// Drop the texture jobs (fn_8010B9BC).
+// Drop the texture load requests.
 static void FE_StreamFunc_TexturesInterrupt(void) {
-    fn_8010B9BC();
+    DynTex_RemoveAllLoadRequests();
 }
 
 // The texture-swap state's start, for the golfer shown (pShown): his clubs and clothes set for the
@@ -419,15 +420,15 @@ static void FE_StreamFunc_SwapTexturesInit(void) {
                                     Character_EndSwapTexturesCallbackFE);
 }
 
-// Clear the texture loader's list of textures in use (fn_8010BEC4).
+// Clear the texture loader's list of textures in use (DynTex_ResetAsyncLoader).
 static void FE_StreamFunc_SwapTexturesClose(void) {
-    fn_8010BEC4();
+    DynTex_ResetAsyncLoader();
 }
 
-// Wait for the texture load (fn_8010BFE0), then finish the state; after an interrupt the shown
-// golfer is marked not loaded (bLoaded).
+// Wait for the texture load (DynTex_ProgressAsyncLoading), then finish the state; after an
+// interrupt the shown golfer is marked not loaded (bLoaded).
 static void FE_StreamFunc_SwapTexturesUpdate(void) {
-    if (!fn_8010BFE0()) {
+    if (!DynTex_ProgressAsyncLoading()) {
         if (gFEStreamStateMgr.bAbort) {
             gpCrAPState->pShown->bLoaded = 0;
         }
@@ -435,9 +436,9 @@ static void FE_StreamFunc_SwapTexturesUpdate(void) {
     }
 }
 
-// Drop the texture jobs (fn_8010B9BC).
+// Drop the texture load requests.
 static void FE_StreamFunc_SwapTexturesInterrupt(void) {
-    fn_8010B9BC();
+    DynTex_RemoveAllLoadRequests();
 }
 
 // Interrupt the loader's running state: bAbort is set and the state's abort handler called; its
@@ -625,9 +626,9 @@ void FE_vUpdateGolferAll(void) {
                 if ((gpCrAPState->nRenderState == 2 && gpCrAPState->nTempRenderState != 1)
                     || gpCrAPState->nTempRenderState == 2) {
                     if (DynObj_GetGolfBallLogoIndex(gpCrAPState->szQueuedBall) >= 0) {
-                        FE_CrAPBall_SetLogo(gpCrAPState->szQueuedBall);
+                        FEObj_UploadBallLogoTexture(gpCrAPState->szQueuedBall);
                     } else {
-                        FE_CrAPBall_SetLogo(NULL);
+                        FEObj_UploadBallLogoTexture(NULL);
                     }
                     FE_SetCrapRotation(0, 0.0f);
                     FE_ResetCrAPZoom();
@@ -738,8 +739,8 @@ void FE_vUpdateGolferAll(void) {
     }
     if (gpCrAPState->pShown->pChar != NULL
         && (gpCrAPState->nScreenKind == 2 || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind == 4)
-        && fLeft < fHalf && gpCrAPState->bNextClipStarted == 0 && gpCrAPState->pShown->pChar->nClubClass
-                == 3) {
+        && fLeft < fHalf && gpCrAPState->bNextClipStarted == 0
+        && gpCrAPState->pShown->pChar->nClubClass == CLUBCLASS_IRON_3) {
         gpCrAPState->bNextClipStarted = 1;
         Character_PlayClip(gpCrAPState->pShown->pChar, gpCrAPState->pShown->pChar->pCurClip, 0, 0.5f);
     } else if (gpCrAPState->pShown->pChar != NULL && gpCrAPState->nScreenKind == 3 && fLeft < fHalf
@@ -779,13 +780,13 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->nRenderState == 1) {
             // Raise him by his club class's amount while he is placed, then put the spot back.
             LLMath_CopyVec(gFEGolferPos, vSaved);
-            if (gpCrAPState->pShown->pChar->nClubClass == 3) {
+            if (gpCrAPState->pShown->pChar->nClubClass == CLUBCLASS_IRON_3) {
                 gFEGolferPos[1] += 0.13166f;
-            } else if (gpCrAPState->pShown->pChar->nClubClass == 4) {
+            } else if (gpCrAPState->pShown->pChar->nClubClass == CLUBCLASS_IRON_7) {
                 gFEGolferPos[1] += 0.19583f;
-            } else if (gpCrAPState->pShown->pChar->nClubClass == 5) {
+            } else if (gpCrAPState->pShown->pChar->nClubClass == CLUBCLASS_WEDGE) {
                 gFEGolferPos[1] += 0.21944f;
-            } else if (gpCrAPState->pShown->pChar->nClubClass == 2) {
+            } else if (gpCrAPState->pShown->pChar->nClubClass == CLUBCLASS_PUTTER) {
                 gFEGolferPos[1] += 0.23167f;
             }
             Character_SetPosition(gpCrAPState->pShown->pChar, gFEGolferPos, 1);
@@ -841,13 +842,13 @@ void FE_vUpdateGolferAll(void) {
         DL_vWaitForEndOfDrawing();
         if (gpCrAPState->pShown->nGolferId == 7 || gpCrAPState->pShown->nGolferId == 29) {
             if (FE_GetCurrentProfile()->nGolferBallLogo >= 0) {
-                FE_CrAPBall_SetLogo(
+                FEObj_UploadBallLogoTexture(
                         DynObj_GetGolfBallLogoTextureName(FE_GetCurrentProfile()->nGolferBallLogo));
             } else {
-                FE_CrAPBall_SetLogo(NULL);
+                FEObj_UploadBallLogoTexture(NULL);
             }
         } else {
-            FE_CrAPBall_SetLogo(
+            FEObj_UploadBallLogoTexture(
                     DynObj_GetGolfBallLogoTextureName(
                             gGolferTable[gpCrAPState->pShown->nGolferId].nBallLogo));
         }
@@ -856,7 +857,7 @@ void FE_vUpdateGolferAll(void) {
         for (i = 0; i < pChar->nSkins; i++) {
             SkinPart_SetupMaterials(pChar->apSkins[i], pChar->apDynTex[pChar->nCurDynTex]);
         }
-        fn_8010BC64(pChar->apDynTex[pChar->nCurDynTex]);
+        DynTex_OnMaterialsSetUp(pChar->apDynTex[pChar->nCurDynTex]);
     }
     if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0) {
         CharacterRender_StartNewFrame();
@@ -893,7 +894,7 @@ void FE_vRenderGolferAllPhase1(void) {
         FE_BeginRenderGolferPhase1();
         FE_ClearGolferFrame();
         FE_RenderGolfer(0);
-        FE_CrAPBall_Render(0);
+        FEObj_ObjectRender(0);
         FE_DrawGolferAlphaMask();
         FE_CopyGolferToTexture();
         FE_ClearGolferFrame();
@@ -911,7 +912,7 @@ void FE_vRenderGolferAllPhase2(void) {
         }
         gpCrAPState->bUnreadDrawnOffscreen = 0;
         FE_RenderGolfer(0);
-        FE_CrAPBall_Render(0);
+        FEObj_ObjectRender(0);
     }
 }
 
@@ -930,16 +931,16 @@ static void FE_ClearGolferFrame(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 1, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_ALL, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    RenderView_DrawPrimitive(0xA1, xy, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -955,17 +956,17 @@ static void FE_DrawGolferTexture(void) {
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetConstantAlphaOn(0);
     RenderState_SetBlendFactors(4, 5);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    RenderState_SetDrawFlags(0x50);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderView_SetUseCurrentMatrices(0);
     colour[3] = gpCrAPState->fAlpha;
     RenderView_SetColor(colour);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     fn_8002A608(&gFEScreenCopyTex);
     RenderState_Flush();
-    RenderView_DrawPrimitive(0xA1, xy, 0, uv, 2);
-    fn_80016B54(512, 448, 1.0f, 1.0f);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
     RenderState_Flush();
 }
 
@@ -984,20 +985,20 @@ static void FE_DrawGolferAlphaMask(void) {
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBlendFactors(4, 5);
     RenderState_SetConstantAlphaOn(0);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 4, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_ALPHA, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour1);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    RenderView_DrawPrimitive(0xA1, xy1, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, 0, NULL, 2);
     RenderView_SetColor(colour2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
-    RenderView_DrawPrimitive(0xA1, xy2, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -1030,9 +1031,9 @@ static void FE_RenderGolfer(u8 bFull) {
         RenderState_SetClipMode(GX_CLIP_DISABLE);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
         if (bFull) {
-            RenderState_SetRenderSurface(1, 384, 528, 0, 1, 1);
+            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL, 1);
         } else {
-            RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 1, 1);
+            RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_ALL, 1);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
@@ -1049,7 +1050,7 @@ static void FE_RenderGolfer(u8 bFull) {
             SKN_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
-        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
+        RenderState_SetRenderSurface(0, 512, 448, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }
@@ -1082,8 +1083,8 @@ static void FE_SetupCharState(void) {
         gpCrAPState->fFacing = 0.0f;
         gpCrAPState->fTargetFacing = 0.0f;
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
-        fn_800957B0(gpCrAPState->pShown->pChar, 1);
-        Character_SelectClub(gpCrAPState->pShown->pChar, 5);
+        CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
+        Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
@@ -1107,8 +1108,8 @@ static void FE_SetupCharState(void) {
         gpCrAPState->fTargetFacing = 0.0f;
         FE_CRAPSetHandednessForScreen(FE_GetCurrentProfile()->choices.bLeftHanded);
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
-        fn_800957B0(gpCrAPState->pShown->pChar, 1);
-        Character_SelectClub(gpCrAPState->pShown->pChar, 3);
+        CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
+        Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
@@ -1153,8 +1154,8 @@ static void FE_SetupCharState(void) {
         gpCrAPState->fFacing = 0.0f;
         gpCrAPState->fTargetFacing = 0.0f;
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
-        fn_800957B0(gpCrAPState->pShown->pChar, 1);
-        Character_SelectClub(gpCrAPState->pShown->pChar, 3);
+        CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
+        Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
@@ -1192,13 +1193,13 @@ static void FE_CharPositionOverwrite(void) {
     pModel = gpCrAPState->pShown->pChar->pModel;
     pWaistBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, 1)];
     pClubBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER)];
-    CharModel_GetBoneIndex(pModel, 0x54);              // the bone found is not used
+    CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1);              // the bone found is not used
     bBallExists = Character_IsHoldingBall(gpCrAPState->pShown->pChar);
     if (gpCrAPState->bPinnedToSpot == 0) {
         return;
     }
     if (bBallExists) {
-        pBallBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, 0x54)];
+        pBallBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1)];
     }
     if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
         FE_Vec4Sub(pClubBone->vLocalPos, pWaistBone->vLocalPos, vClubPos);
@@ -1383,9 +1384,9 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
     if (gpCrAPState->pShown == NULL || gpCrAPState->pShown->pChar == NULL) return;
     if (gpCrAPState->nRenderState != 0) {
         if (gpCrAPState->nRenderState == 1) {
-            Character_SelectClub(gpCrAPState->pShown->pChar, 0);
+            Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_DRIVER);
         } else {
-            Character_SelectClub(gpCrAPState->pShown->pChar, 2);
+            Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_PUTTER);
         }
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, 0, NULL);
         gpCrAPState->szCurAnim[0] = '\0';
@@ -1399,7 +1400,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
         return;
     }
     if (gpCrAPState->nIdleCount == 5 && gpCrAPState->bZoom == 0) {
-        Character_SelectClub(gpCrAPState->pShown->pChar, 2);
+        Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_PUTTER);
         gpCrAPState->nIdleCount = -1;
         if (gpCrAPState->nCamIdleState == 0 || gpCrAPState->nCamIdleState == 2) {
             gpCrAPState->bPadLocked = 1;
@@ -1407,7 +1408,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
         }
         FE_ZoomCrAPModel(0);
     } else {
-        Character_SelectClub(gpCrAPState->pShown->pChar, 0);
+        Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_DRIVER);
         gpCrAPState->nIdleCount++;
         gpCrAPState->bPadLocked = 0;
     }
@@ -1756,8 +1757,9 @@ u8 FE_SetDelayTextureSwap(u8 bDelay, f32 fTime) {
     return bOld;
 }
 
-// Queue ball texture szTex (NULL: none) for the ball screen: it goes on the ball (FE_CrAPBall_SetLogo, or
-// none when the ball list lacks it) when the queued animation starts with the ball shown.
+// Queue ball texture szTex (NULL: none) for the ball screen: it goes on the ball
+// (FEObj_UploadBallLogoTexture, or none when the ball list lacks it) when the queued animation
+// starts with the ball shown.
 void FE_QueueBallChange(char* szTex) {
     if (szTex == NULL) {
         gpCrAPState->szQueuedBall[0] = '\0';
@@ -1776,7 +1778,7 @@ int FE_GetCrapRenderState(void) {
 void FE_RestartClubIdleAnim(void) {
     Clip* pClip;
 
-    Character_SelectClub(gpCrAPState->pShown->pChar, 5);
+    Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
     pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, 0, NULL);
     if (pClip != NULL) {
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 0, 0.5f);

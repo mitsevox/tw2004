@@ -9,12 +9,12 @@ GxTexture lbl_801C64A8;         // the screen copy
 s32 lbl_80281D2C;               // fn_8002A164's mode: 0, or blend by the copy's alpha
 u8  lbl_80281D28;               // the screen copy is set up for drawing
 
-void fn_80029FC8(void) {
+void GxUtil_InitScreenCopyTexture(void) {
     fn_8002A528(&lbl_801C64A8, 256, 224, fn_8002A624(), NULL, 1, 0, 0, 0);
     lbl_80281D28 = 0;
 }
 
-void fn_8002A020(void) {
+void GxUtil_ShutdownScreenCopyTexture_Empty(void) {
 }
 
 // With bOn, clear the alpha of the rectangle (x0, y0)-(x1, y1) (colour writes off meanwhile);
@@ -38,7 +38,7 @@ void GxUtil_ClearAlphaRect(u8 bOn, f32 x0, f32 y0, f32 x1, f32 y1) {
         RenderView_SetColor(colour);
         RenderView_SetUseCurrentMatrices(0);
         RenderState_Flush();
-        RenderView_DrawPrimitive(0xA1, xy, 0, NULL, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
         DS_vEnableZBufferUpdate(1);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -88,11 +88,11 @@ void fn_8002A2FC(void) {
     GXSetTevAlphaOp(1, 0, 0, 1, 1, 0);
 }
 
-u8 fn_8002A3A4(void) {
+u8 GxUtil_IsAlphaMaskOn(void) {
     return lbl_80281D28;
 }
 
-void fn_8002A3AC(u8 b) {
+void GxUtil_SetAlphaMaskStage(u8 b) {
     GXColor colour = {0, 0, 0, 255};
 
     GXSetTevColor(2, colour);
@@ -143,8 +143,8 @@ void fn_8002A528(GxTexture* pTex, int nWidth, int nHeight, void* pImage, void* p
 }
 
 void fn_8002A608(GxTexture* pTex) {
-    gRenderState.pTex108 = pTex;
-    gRenderState.uFlags |= 2;
+    gRenderState.pTexture = pTex;
+    gRenderState.uFlags |= DS_TEXTURE_SINGLE;
 }
 
 void* fn_8002A624(void) {

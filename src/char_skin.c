@@ -67,7 +67,7 @@ void CharacterSkin_LoadOnlyPlayer(int nPlayer) {
             SKN_AllocRenderData(gPlayers[nPlayer].pChar->pSkin, 1);
             gPlayers[nPlayer].pChar->uCharFlags &= ~CHARACTER_CLEARED_ON_SKIN_LOAD;
             SKEL_SetSkinningMatrices(gPlayers[nPlayer].pChar->pModel,
-                                     gPlayers[nPlayer].pChar->pSkin->pSkinMtx,
+                                     gPlayers[nPlayer].pChar->pSkin->pSkinMatrices,
                                      gPlayers[nPlayer].pChar->pSkin->pModel->nBones);
             SKEL_UpdateAllSkinningMatrices(gPlayers[nPlayer].pChar->pModel);
         }

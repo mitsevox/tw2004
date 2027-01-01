@@ -1126,7 +1126,7 @@ s32 MC_TalleyEATitlesFound(void) {
 
 // At start-up: point the images' spare pointers at the second image, build the CRC table, start the
 // CARD library and clear the per-card format failures and the 'eagm' bits.
-void fn_800A2064(void) {
+void MC_OpenONCE(void) {
     int nPort;
     int nSlot;
     fn_800A19F4();
@@ -1250,7 +1250,7 @@ static u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer) {
     return uCrc ^ 0xFFFFFFFF;
 }
 
-// Build the CRC table, at start-up (fn_800A2064). It shifts right but uses the polynomial's
+// Build the CRC table, at start-up (MC_OpenONCE). It shifts right but uses the polynomial's
 // unreflected form 0x04C11DB7 (the usual table takes 0xEDB88320), so this is not the standard
 // CRC-32; the game only ever checks its own sums with it.
 static void MC_FillCRCTable(void) {

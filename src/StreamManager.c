@@ -193,7 +193,7 @@ void StreamManagerFrontend_RegisterStreamClients(void) {
     UI_RegisterStreamClients();
     DynamicCam_RegisterStreamClientsFE();
     FE_lite_vRegisterStreamClients();
-    FE_CrAPBall_RegisterStreamClients();
+    FEObj_RegisterStreamClients();
     Character_RegisterGolferStreamClientFE();
     MC_RegisterStreamClients();
     FE_CharBios_RegisterStreamClients();
@@ -214,7 +214,7 @@ void StreamManagerFrontend_UnregisterStreamClients(void) {
     UI_UnregisterStreamClients();
     DynamicCam_UnRegisterStreamClientsFE();
     FEtm_vUnregisterStreamClients();
-    FE_CrAPBall_UnRegisterStreamClients();
+    FEObj_UnRegisterStreamClients();
     Character_UnregisterGolferStreamClient();
     FE_CharBios_UnRegisterStreamClients();
     FE_CrAP_UnRegisterStreamClients();

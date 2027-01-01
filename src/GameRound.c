@@ -1098,7 +1098,7 @@ static void GM_BuildRegionalRound(int nCourse) {
 // on neighbouring holes), then four par 5s the same way on holes still free (kept apart from each
 // other only), then par 4s everywhere else. Each hole comes from a random course among the first
 // nAvail entries of lbl_80184D40 (nAvail = how many of its courses any profile has unlocked) whose
-// data is on the disc in the drive (fn_80110180; it retries until one is); no course and hole
+// data is on the disc in the drive (DiscCheck_IsCourseOnDisc; it retries until one is); no course and hole
 // twice, and no course again while another is unused. Ends on the round's first hole.
 // fake match: nCourse starts at 0 though every path sets it before use; without the initializer the
 // par-4 loop's registers come out differently (found by the permuter).
@@ -1153,11 +1153,11 @@ void GM_BuildRandom18(void) {
         nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
         gpGame->nCurCourse = courses.a[nPick];
         gpGame->nCurHoleNum = 0;
-        while (!fn_80110180()) {
+        while (!DiscCheck_IsCourseOnDisc()) {
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
             gpGame->nCurCourse = courses.a[nPick];
             gpGame->nCurHoleNum = 0;
-            if (!fn_80110180()) {
+            if (!DiscCheck_IsCourseOnDisc()) {
                 bUsed[nPick] = 1;
             }
         }
@@ -1225,11 +1225,11 @@ void GM_BuildRandom18(void) {
         nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
         gpGame->nCurCourse = courses.a[nPick];
         gpGame->nCurHoleNum = 0;
-        while (!fn_80110180()) {
+        while (!DiscCheck_IsCourseOnDisc()) {
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
             gpGame->nCurCourse = courses.a[nPick];
             gpGame->nCurHoleNum = 0;
-            if (!fn_80110180()) {
+            if (!DiscCheck_IsCourseOnDisc()) {
                 bUsed[nPick] = 1;
             }
         }
@@ -1269,11 +1269,11 @@ void GM_BuildRandom18(void) {
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
             gpGame->nCurCourse = courses.a[nPick];
             gpGame->nCurHoleNum = 0;
-            while (!fn_80110180()) {
+            while (!DiscCheck_IsCourseOnDisc()) {
                 nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
                 gpGame->nCurCourse = courses.a[nPick];
                 gpGame->nCurHoleNum = 0;
-                if (!fn_80110180()) {
+                if (!DiscCheck_IsCourseOnDisc()) {
                     bUsed[nPick] = 1;
                 }
             }

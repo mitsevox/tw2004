@@ -62,9 +62,9 @@ void BreakLine_InitForHole(void) {
     gpBreakLine->anColor[3] = 0x33;
     desc[0] = gSession.nSplitScreen ? 450 : 900;
     desc[1] = 1;
-    SD_InitShaderObject(&gpBreakLine->aMesh[0], 5, desc);
+    SD_InitShaderObject(&gpBreakLine->aMesh[0], SD_TYPE_PRELIT_UV_ANIMATION, desc);
     if (gSession.nSplitScreen) {
-        SD_InitShaderObject(&gpBreakLine->aMesh[1], 5, desc);
+        SD_InitShaderObject(&gpBreakLine->aMesh[1], SD_TYPE_PRELIT_UV_ANIMATION, desc);
     }
     uHash = FEtm_PackName("brkline");
     TG_iFindTextureGroupAndTexture(uHash, &gpBreakLine->pBank, &gpBreakLine->pTex);
@@ -135,7 +135,7 @@ static void BreakLine_Render(int nView) {
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(0);
         RenderState_SetBankTexture(gpBreakLine->pBank, gpBreakLine->pTex);
-        RenderState_SetDrawFlags(0x70);
+        RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
         fDist = LLMath_DistanceBetween3(gpBreakLine->aBall[nView].vPos, gpBreakLine->vPin);
@@ -232,7 +232,7 @@ static void BreakLine_Render(int nView) {
             desc.anim.fScale = gpBreakLine->fScrollSteps;
             desc.anim.fInv = 1.0f / gpBreakLine->fScrollSteps;
             nFrame = gSession.nFrameCount;
-            SD_SetShaderTypeParameters(5, &nFrame);
+            SD_SetShaderTypeParameters(SD_TYPE_PRELIT_UV_ANIMATION, &nFrame);
             SD_FillShaderObject(&gpBreakLine->aMesh[nView], &desc, 1);
             SD_DrawShaderObject(&gpBreakLine->aMesh[nView]);
         }

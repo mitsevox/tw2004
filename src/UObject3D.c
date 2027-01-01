@@ -21,7 +21,7 @@ static void fn_80045F38(BufferPoolBlock* pBlock);
 
 BufferPoolBlock* lbl_80281D98;      // the block holding the display list
 
-// Startup (the game's startup, fn_8006C7A8): takes a free pool block and records into it the
+// Startup (the game's startup, GO_vInitModules): takes a free pool block and records into it the
 // display list that hands GX the renderer's state, after setting that state's b4 to 1.
 void fn_80045D18(void) {
     lbl_80281D98 = fn_80045E80();
@@ -31,21 +31,21 @@ void fn_80045D18(void) {
     fn_80045E3C(0);
 }
 
-// Shutdown (fn_8006C854): gives the block back to the pool.
+// Shutdown (GO_vCloseModules): gives the block back to the pool.
 void fn_80045D5C(void) {
     fn_80045EA0(lbl_80281D98);
 }
 
 // Builds a model from pData: its mesh tree, and up to three levels of detail from the tree's
 // first mesh group.
-UObjModel* fn_80045D80(u8* pData) {
+UObjModel* Object_CreateModel(u8* pData) {
     UObjMesh* pGroup;
     UObjModel* pModel;
     int nLods;
     int i;
 
     pModel = Circular_MemAllocFunc(sizeof(UObjModel), MEMTYPE_LOW, 0x80, "UObject3D.c", 506);
-    pModel->pRoot = fn_800073B4(pData, 0);
+    pModel->pRoot = LLObj_CreateModel(pData, 0);
     pGroup = UObjMesh_GetChild(UObjModelRoot_GetMesh(pModel->pRoot), 0);
     nLods = UObjMesh_GetNumChildren(pGroup);
     for (i = 0; i < 3; i++) {
@@ -79,15 +79,14 @@ static void fn_80045EA0(BufferPoolBlock* pBlock) {
     fn_80045F38(pBlock);
 }
 
-// Records RenderState_Apply's GX commands (the renderer state groups that changed) as a display list in
-// the block,
-// and keeps the list's size in uSize, which also marks the block as in use.
+// Records RenderState_Apply's GX commands (the renderer state groups that changed) as a display list
+// in the block, and keeps the list's size, which also marks the block as in use.
 static void fn_80045EC0(BufferPoolBlock* pBlock) {
     DCInvalidateRange(pBlock->aData, sizeof(pBlock->aData));
     GXBeginDisplayList(pBlock->aData, sizeof(pBlock->aData));
     RenderState_Apply();
-    pBlock->uSize = GXEndDisplayList();
-    DCFlushRange(pBlock->aData, pBlock->uSize);
+    pBlock->nSize = GXEndDisplayList();
+    DCFlushRange(pBlock->aData, pBlock->nSize);
 }
 
 static void fn_80045F14(BufferPoolBlock* pBlock) {
@@ -99,8 +98,8 @@ static BufferPoolBlock* fn_80045F18(void) {
 
 // Frees the block: a zero size marks it unused.
 static void fn_80045F38(BufferPoolBlock* pBlock) {
-    if (pBlock->uSize != 0) {
-        pBlock->uSize = 0;
+    if (pBlock->nSize != 0) {
+        pBlock->nSize = 0;
     }
 }
 

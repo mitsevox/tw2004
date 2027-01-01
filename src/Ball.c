@@ -2487,7 +2487,7 @@ void Physics_SetNoRandomRolls(u8 b) {
     gNoRandomRolls = b;
 }
 
-// The turf's wetness setting (gTurfSpeed, 0..4, else 2 for dry): the weather code (Code8006F608.c)
+// The turf's wetness setting (gTurfSpeed, 0..4, else 2 for dry): the weather code (weather.c)
 // sets 1 or 0 for rain and 2 when it stops.
 void Physics_SetWetScaleByType(int n) {
     if (n < 0 || n >= 5) {

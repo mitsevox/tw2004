@@ -67,8 +67,8 @@ void GameModeSkillZoneBase_SetCup_AlignGolfer(int nPlayer, s8 n) {
     AI_DefaultTarget(nPlayer);
     Shot_Prepare(nPlayer, 1);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
-    fn_800957D8(gPlayers[nPlayer].pChar);
-    fn_80095744(gPlayers[nPlayer].pChar, 5);
+    CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
+    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
     fn_80062C38();
 }
 

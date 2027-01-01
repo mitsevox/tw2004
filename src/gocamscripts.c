@@ -164,10 +164,12 @@ void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings
         fFov += GameEffects_FieldOfViewChange();
         if (CamScript_IsSecondViewShot(pScript->pShot)) {
             CA_vSetCameraFieldOfView(
-                    Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])), fFov);
+                    RC_spGetRenderCtxCamera(
+                            ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])), fFov);
         } else {
             CA_vSetCameraFieldOfView(
-                    Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])), fFov);
+                    RC_spGetRenderCtxCamera(
+                            ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])), fFov);
         }
         f88 = pScript->pShot->fDepthOfField;
         fn_800457B8(nPlayer, f88 + GameEffects_DepthOfFieldChange(f88));
@@ -325,10 +327,12 @@ void CamScript_RunFEScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettin
         fFov += GameEffects_FieldOfViewChange();
         if (CamScript_IsSecondViewShot(pScript->pShot)) {
             CA_vSetCameraFieldOfView(
-                    Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])), fFov);
+                    RC_spGetRenderCtxCamera(
+                            ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])), fFov);
         } else {
             CA_vSetCameraFieldOfView(
-                    Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])), fFov);
+                    RC_spGetRenderCtxCamera(
+                            ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])), fFov);
         }
         pScript->fRoll = pScript->pShot->fRoll;
     } else {
@@ -426,7 +430,8 @@ void CamScript_RunFlybyCamera(int nPlayer, f32* pCam, f32* pSub, CameraScriptSet
         }
         StaticCam_GetFlybyInformation(pScript, pScript->pShot->pick.nRoute, pCam, pSub, &fFov, nPlayer,
                                       CamScript_fEvaluateCurve(pPath, fShare));
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  fFov);
         if (pScript->nFade != CAMFADE_NONE) {
             CamScript_Fade(pScript, fTime);
@@ -463,7 +468,8 @@ void CamScript_RunFlybyCamera(int nPlayer, f32* pCam, f32* pSub, CameraScriptSet
         Vec3Copy(pScript->vCamPos, pCam);
         CamScript_GetLookAtPoint(pScript->pShot, nPlayer, pSub, pCam, pScript, vPrev, fTime);
         fFov = pScript->pShot->fFovStart;
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  fFov);
     } else {
         CamScript_SplineCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
@@ -608,7 +614,7 @@ static f32 CamScript_GetFlybyCamRate(CamShot* pShot, f32 fA, f32 fB, f32 fTime) 
 // The script's colour fade over the view (nFade; CameraController_FadeIn and
 // CameraController_FadeOut start it), drawn as the view's colour (GoPostFx.c PostFx_SetFade):
 // vFadeColor with its alpha rising from 0 to vFadeColor[3] over fFadeLength (1), falling from it to
-// 0 (2), held at it (3), or the view's current colour kept (4, fn_800386F0); 5 draws nothing. Once
+// 0 (2), held at it (3), or the view's current colour kept (4, PostFx_GetFadeColor); 5 draws nothing. Once
 // fFadeTime passes fFadeLength, 1 turns into 4 and 2 into 5; 4 and 5 end (0) on the next frame that
 // has time in it.
 void CamScript_Fade(CameraScriptSettings_t* pScript, f32 fTime) {
@@ -642,7 +648,7 @@ void CamScript_Fade(CameraScriptSettings_t* pScript, f32 fTime) {
         PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), v);
         break;
     case CAMFADE_OUT_DONE:
-        fn_800386F0(ViewController_GetCurrentViewControllerID(), v);
+        PostFx_GetFadeColor(ViewController_GetCurrentViewControllerID(), v);
         {
             f32 f = v[3];
             v[3] = f < 0.0f ? 0.0f : (f > pScript->vFadeColor[3] ? pScript->vFadeColor[3] : f);
@@ -691,10 +697,12 @@ static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScrip
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  f);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  f);
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -760,10 +768,12 @@ static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pS
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  f);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  f);
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -816,10 +826,12 @@ static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  f);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  f);
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -900,10 +912,12 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  f);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  f);
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -962,10 +976,12 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  f);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  f);
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -1038,10 +1054,12 @@ static void CamScript_SplineCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
                 pShot->fFovStart, pNext->fFovStart, fT);
     fFov += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  fFov);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  fFov);
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -1088,10 +1106,12 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  f);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  f);
     }
     f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -1146,10 +1166,12 @@ static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     f = fShare * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[1])),
                                  f);
     } else {
-        CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+        CA_vSetCameraFieldOfView(
+                RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                                  f);
     }
     f = fShare * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
@@ -1524,7 +1546,7 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CamShot* pShot
         Vec3_Sub(vGoal, pCam, vDir);
         fMin = gpCamTuning->fAimMarkerMinDist;
         fB = 1.0f / Camera_GetLensFovScale(
-                        Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
+                        RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
         fMin *= fB;
         fMin *= -vDir[1];
         vDir[1] = 0.0f;
@@ -1778,13 +1800,13 @@ void CameraScript_RecordCurrentCam(CamShot* pShot, f32* pCam, f32* pSub, int nPl
     if (bView1) {
         pShot->fFovStart
                 = CA_fGetCameraFieldOfView(
-                        Camera_GetLens(
+                        RC_spGetRenderCtxCamera(
                                 ViewController_GetIndexedViewController(
                                         gPlayers[nPlayer].nView[1])->pRenderContext));
     } else {
         pShot->fFovStart
                 = CA_fGetCameraFieldOfView(
-                        Camera_GetLens(
+                        RC_spGetRenderCtxCamera(
                                 ViewController_GetIndexedViewController(
                                         gPlayers[nPlayer].nView[0])->pRenderContext));
         pShot->fFovStart -= GameEffects_FieldOfViewChange();
@@ -2575,7 +2597,8 @@ void CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32*
                                    0.0f);
     CamScript_GetLookAtPoint(pScript->pShot, nPlayer, pSub, pCam, pScript, pPrev, 0.0f);
     fFov = pScript->pShot->fFovStart + GameEffects_FieldOfViewChange();
-    CA_vSetCameraFieldOfView(Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
+    CA_vSetCameraFieldOfView(
+            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])),
                              fFov);
     pScript->bFairwayFix = 1;
     pScript->fCamTime = 0.001f;

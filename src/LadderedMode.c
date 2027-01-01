@@ -37,7 +37,8 @@ typedef struct LadderNames {
     u32   uSize;
 } LadderNames;
 
-s32 gLadderSavedWeather = 4;            // the weather option, saved while an event is played
+// the weather option, saved while an event is played
+s32 gLadderSavedWeather = WEATHER_OPTION_MODE_CLEAR;
 void (*gLadderChallengeShutdown)(void); // a challenge event's own mode 5 shutdown (NULL for a match)
 s32 gLadderEventBonus;                  // paid twice by GameMode4_WinEvent (front-end message 66)
 s32 gLadderOpponent;                    // the current event's opponent (34 = none)
@@ -75,7 +76,7 @@ void GameMode4_Init(void) {
     gSession.nSplitScreen = 0;
 }
 
-// Empty; the front end's shutdown (fn_8006CB2C, gomainloop.c) calls it among the
+// Empty; the front end's shutdown (GO_vCloseFE, gomainloop.c) calls it among the
 // other systems' close calls.
 void GameMode4_CloseFE(void) {
 }
@@ -226,7 +227,7 @@ void GameMode4_StartEvent(void) {
     int nPins;
     gLadderSavedWeather = gSession.options.nWeather;
     gLadderSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
     gLadderEventRunning = 1;
     nEvent = GameMode4_GetCurrentEvent();

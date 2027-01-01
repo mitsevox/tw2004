@@ -21,7 +21,8 @@ typedef struct Claim {
 
 // Mode 14's state; only this file uses it.
 Claim gCaptureClaims[40];       // per target of the target list (gSkillZoneCups)
-s32 gCaptureSavedWeather = 4;  // options.nWeather before the game (StartGamePreData; Shutdown restores it)
+// options.nWeather before the game (StartGamePreData; Shutdown restores it)
+s32 gCaptureSavedWeather = WEATHER_OPTION_MODE_CLEAR;
 s32 gCaptureShotPoints;         // the points of the last claim (GetShotEarned)
 u8  gCaptureShotClockOut;       // the shot clock ran out (ShotClockOut): the shot claims nothing
 s32 gCaptureFirstGolfer;        // who plays first: player 0 or 1, at random (StartGamePreData)
@@ -113,7 +114,7 @@ static void GameModeSkillZoneCapture_Shutdown(void) {
 static void GameModeSkillZoneCapture_StartGamePreData(void) {
     gCaptureSavedWeather = gSession.options.nWeather;
     gCaptureSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
     gCaptureFirstGolfer = Misc_RandFunc(RANDOM_GAME) & 1;
 }

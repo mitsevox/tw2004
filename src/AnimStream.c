@@ -33,8 +33,8 @@ AnimStream* gpAnimStream;
 
 // The animation groups the stream handles and each one's index in its tables.
 AnimStreamGroup gAnimStreamGroups[2] = {
-    { 1, 0 },
-    { 5, 1 },
+    { IGSKA_PRESHOT, 0 },
+    { IGSKA_REACTION, 1 },
 };
 
 // Allocates the stream's state with no buffers and no player slots. Streaming is off with a
@@ -130,8 +130,8 @@ u8 AnimStream_IsStreamed(int nGroup, int nStyle, int nClub, int nKey) {
     if (gpAnimStream->bOn == 0) return 0;
     if (nStyle < 0 || nClub < 0) return 0;
     if (nKey >= 0) return 0;
-    if (nGroup == 5 && nClub != 2 && nStyle != 7) return 0;
-    if (nGroup == 1) return 1;
+    if (nGroup == IGSKA_REACTION && nClub != CLUBCLASS_PUTTER && nStyle != 7) return 0;
+    if (nGroup == IGSKA_PRESHOT) return 1;
     for (i = 0; i < 2; i++) {
         if (nGroup == gAnimStreamGroups[i].nGroup) return 1;
     }
@@ -233,14 +233,14 @@ void AnimStream_Update(void) {
     }
 }
 
-// In game type 6 with streaming on: waits (calling fn_8006C63C) while a read is in progress, then
+// In game type 6 with streaming on: waits (calling GO_vMinimalMainLoop) while a read is in progress, then
 // ends it with AnimStream_EndRead(1), so its clip is stored even if the golfer is playing the old
 // one. Called on the way out of a hole.
 void AnimStream_WaitForRead(void) {
     if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE || gpAnimStream == NULL || gpAnimStream->bOn
         == 0) return;
     while (gpAnimStream->nState == 1) {
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     if (gpAnimStream->nState == 2) {
         AnimStream_EndRead(1);
@@ -348,7 +348,7 @@ void AnimStream_AssignSlots(void) {
         AnimStream_EndRead(1);
     }
     while (gpAnimStream->nState == 1) {
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     }
     if (gpAnimStream->nState == 2) {
         AnimStream_EndRead(0);
@@ -887,7 +887,7 @@ static void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u
     gpAnimStream->bReadDone = 0;
     File_ReadAsync(hFile, pDst, uLen, uOffset, AnimStream_OnReadNowDone);
     do {
-        fn_8006C63C();
+        GO_vMinimalMainLoop();
     } while (gpAnimStream->bReadDone == 0);
 }
 

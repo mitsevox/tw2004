@@ -108,26 +108,25 @@ typedef struct GoLighting {
 LAYOUT_ASSERT(GoLighting, 0x150);
 extern GoLighting* gpLighting;
 
+struct TObjectS;
+
 // GoLighting.c
 void fn_8006E5A8(LightGroup* pGroup, s32 nLights);  // take the group's lights from the pool
 void fn_8006E62C(LightGroup* pGroup);               // and give them back
 void fn_8006EDC0(LightGroup* pGroup);               // the default lights
+void fn_8006E7A4(LightGroup* pGroup);               // load the group's lights
+void fn_8006EADC(struct TObjectS* pObj);            // give GX the loaded lights, in the object's space
+void fn_8006ED70(void);                             // lighting off
 void fn_8006F144(struct LF_SLightFogEnvironment* pEnv);
 void fn_8006F148(struct LF_SLightFogEnvironment* pEnv);
-void fn_8006E2A4(void);
-void fn_8006E424(void);
-void fn_8006E7A4(LightGroup* pGroup);
-void fn_8006ED70(void);
-void fn_8006F14C(void);
-void fn_8006F150(void);
-
-struct TObjectS;
-
-void fn_8006EADC(struct TObjectS* pObj);         // loads the lights for drawing pObj, in its space
+void LI_vInitModule(void);
+void LI_vCloseModule(void);
+void LI_InitModules_Empty(void);
+void LI_CloseModules_Empty(void);
 
 // Skin.c
 void LF_LoadCurrentLights(void);
-void LF_SetCurrentBrightness(f32 f);            // what the current set's light colours are scaled by
+void LF_SetCurrentBrightness(f32 fBrightness);  // what the current set's light colors are scaled by
 void LI_SetObjectLights(struct TObjectS* pObj); // loads the lights in pObj's space (NULL: world space)
 void LI_ResetLights(void);                      // lighting off after a lit draw
 
@@ -146,7 +145,7 @@ void LF_vSetFoggingEnvironment(struct TGD_FoggingData* pFogging);
 
 // ---- goballfx.c's ball marker: a quad drawn on the ground under the ball ("marker" texture) ----
 
-extern u8    gbBallMarkerRestartBuffer; // set by fn_80093AD4; BFX_vRender passes it on and clears it
+extern u8    gbBallMarkerRestartBuffer; // set by BFX_StartFrame; BFX_vRender passes it on and clears it
 extern TexBank*  gpBallMarkerBank; // the "marker" texture's bank (BFX_vInit)
 extern TexEntry* gpBallMarkerTex; // and the texture
 extern ShaderObject gBallMarkerMesh; // the marker's mesh object (Skin.c's SD_InitShaderObject sets it up)
@@ -156,8 +155,8 @@ extern u8    gBallMarkerVertColors[5][16]; // per player: its vertex colours
 extern f32   gBallMarkerVerts[5][12]; // per player: its four corners
 
 void BFX_vInit(void);
-void fn_80093AD4(void);
+void BFX_StartFrame(void);
 void BFX_vRender(struct Ball* pBall, int nPlayer);
-void fn_80093D14(void);
+void BFX_vClose(void);
 
 #endif

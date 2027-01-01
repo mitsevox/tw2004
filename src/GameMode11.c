@@ -13,6 +13,7 @@
 
 #include "golfer.h"
 #include "game.h"
+#include "dynobj.h"
 #include "engine.h"
 #include "game/save.h"
 #include "core/gameaudio.h"
@@ -72,7 +73,7 @@ s16 gLessonLines[12 * 16] = {
     60, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 };
 
-s32 gLessonSavedOptionC = 4;       // the options' nWeather, saved while the mode runs
+s32 gLessonSavedOptionC = WEATHER_OPTION_MODE_CLEAR;       // the options' nWeather, saved while the mode runs
 s32 gLessonStep;                    // the step Lessons_Update is at
 s32 gLessonNextStep;                // where a waiting step (0, 1, 18) goes next
 s32 gLessonLineRow;                 // the lesson's row in gLessonLines (a multiple of 16)
@@ -207,7 +208,7 @@ static void Lessons_StartGamePreData(void) {
     gpGame->nPinSet[Game_CurHoleIndex()] = 0;
     gLessonSavedOptionC = gSession.options.nWeather;
     gLessonSavedWind = gSession.options.nWind;
-    gSession.options.nWeather = 4;
+    gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = 0;
     Session_SetNumPlayers(1);
     Session_SetGolfer(1, 0);
@@ -444,11 +445,11 @@ char* Lessons_GetAnimName(void) {
 }
 
 // The player's try starts: the hints hidden, the ball back at the lesson's spot
-// (Lessons_PlaceBall), player 0 given back its controller and sent to pre-shot, and fn_800957D8 on
-// the golfer after a failed try (steps 8..11). In lesson 7 (the putt) the default target is aimed
-// at, the shot prepared, the putt line reset, the golfer lined up and the swing reset (and
-// animation 1 played, unless after a failed try). The boost and spin flags clear, the step becomes
-// 7, and DynObj_ShotDivotHoleHide / DynObj_DivotHide are called with no ball.
+// (Lessons_PlaceBall), player 0 given back its controller and sent to pre-shot, and
+// CharacterState_ResetSKAState on the golfer after a failed try (steps 8..11). In lesson 7 (the
+// putt) the default target is aimed at, the shot prepared, the putt line reset, the golfer lined up
+// and the swing reset (and animation 1 played, unless after a failed try). The boost and spin flags
+// clear, the step becomes 7, and DynObj_ShotDivotHoleHide / DynObj_DivotHide are called with no ball.
 static void Lessons_StartTry(void) {
     Lessons_ShowSwingHint(0, 0);
     GUI_ShowLessonText(-1);
@@ -457,7 +458,7 @@ static void Lessons_StartTry(void) {
     gPlayers[0].nController = gLessonController;
     GOLFERSTATE_Switch(GS_PRE_SHOT, 0);
     if (gLessonStep == 8 || gLessonStep == 9 || gLessonStep == 10 || gLessonStep == 11) {
-        fn_800957D8(gPlayers[0].pChar);
+        CharacterState_ResetSKAState(gPlayers[0].pChar);
     }
     if (gLessonNum == 7) {
         AI_DefaultTarget(0);
@@ -465,10 +466,10 @@ static void Lessons_StartTry(void) {
         BreakLine_Reset(gPlayers[0].nView[0]);
         GR_ResetGreenGrid(gPlayers[0].nView[0]);
         Character_AlignShotWithTarget(0, 1, 1);
-        fn_800957D8(gPlayers[0].pChar);
+        CharacterState_ResetSKAState(gPlayers[0].pChar);
         SW_vInitSwing(0);
         if (gLessonStep != 8 && gLessonStep != 9 && gLessonStep != 10 && gLessonStep != 11) {
-            fn_80095744(gPlayers[0].pChar, 1);
+            CharacterState_SetSKAState(gPlayers[0].pChar, CHARANIM_PRESHOT);
         }
     }
     gLessonSpinUsed = 0;
@@ -495,8 +496,8 @@ static void Lessons_AfterReplan(int nPlayer) {
     BreakLine_Reset(gPlayers[0].nView[0]);
     GR_ResetGreenGrid(gPlayers[0].nView[0]);
     Character_AlignShotWithTarget(0, 1, 1);
-    fn_800957D8(gPlayers[0].pChar);
-    fn_80095744(gPlayers[0].pChar, 5);
+    CharacterState_ResetSKAState(gPlayers[0].pChar);
+    CharacterState_SetSKAState(gPlayers[0].pChar, CHARANIM_ADDRESS);
     fn_80062C38();
 }
 

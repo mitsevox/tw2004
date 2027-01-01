@@ -68,8 +68,8 @@ Objects delivered by UStream
 | `eagm` | fn_800A1D4C | MC.c | none seen | asm |
 | `sfxd` | fn_800A29B4 | asm | none seen | asm |
 | `LEGL` | Startup_LoadLegalPicture | startUp.c | none seen | asm |
-| `TEO ` | FE_CrAPBall_LoadTEO | sweep | none seen | asm (a second `TEO ` handler) |
-| `BALF` | FE_CrAPBall_LoadBALF | sweep | none seen | asm |
+| `TEO ` | FETEO_LoadDatfromStream | sweep | none seen | asm (a second `TEO ` handler) |
+| `BALF` | FEObj_LoadBallTexfromStream | sweep | none seen | asm |
 | `TRAX`, `TRXT` | UI_vEATraxLoadfromStream, UI_vEATraxLoadLogoFromStream | sweep | none seen | asm |
 | `CRI `, `CMPS` | GM_CourseInfo_LoadCRIfromStream, GM_CourseInfo_LoadCMPSfromStream | CourseInfo.c | none seen | yes: copied over `gCourseInfo` (`CourseData[21]`) and `gCompilationCourses` (`GM_CompilationCourseData_t[7]`), include/game.h |
 | `ERN ` | EarningsInfo_LoadERNFromStream | Earnings.c | none seen | yes: copied over the prize table `lbl_80200538` (`EarningsTable`, include/game/earnings.h) |

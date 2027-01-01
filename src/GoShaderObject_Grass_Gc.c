@@ -1,6 +1,6 @@
-// GoShaderObject_Grass_Gc.c: the grass shader object, one row of the shader object table. Builds
+// GoShaderObject_Grass_Gc.c: the grass shader object, SD_TYPE_GRASS. Builds
 // the shells of grass over the hole's terrain into a vertex buffer (the GrassPacket calls) and
-// draws them through GX. Shader type 17: GoGrass.c builds one object per visible grid cell from the
+// draws them through GX. GoGrass.c builds one object per visible grid cell from the
 // cell's file record (SD_vShaderObject_Grass_Static_Init: two shell sets, along x and along z, ten
 // rows each, each with a forward and a reverse vertex run), and before each draw passes the cell's
 // position and which set and run to draw (SD_vShaderObject_Grass_Type_SetParameters). Each time the
@@ -55,9 +55,9 @@ void SD_vShaderObject_Grass_Type_Close(void) {
     DeleteMemPool(SD_gpGrassTypeData->pPool);
 }
 
-// The grass type's parameters (shader table row 17): Grass_DrawBuffers passes the manager's
-// GrassParams (from fUnreadDrawParam on) before each buffer is drawn;
-// SD_vShaderObject_Grass_Static_Render reads them.
+// The grass type's parameters: Grass_DrawBuffers passes the manager's GrassParams (from
+// fUnreadDrawParam on) before each buffer is drawn; SD_vShaderObject_Grass_Static_Render reads
+// them.
 void SD_vShaderObject_Grass_Type_SetParameters(void* pParams) {
     SD_gpGrassTypeData->pParams = pParams;
 }
@@ -252,11 +252,11 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
                 pLast = GrassPacket_pGetNextAvailableVertSlot();
                 if (pFirst[nAxis].f < fLo) {
                     GrassPacket_ClipPointAt(&pFirst[0].f, &pFirst[4].f, afClip, nSet, fLo);
-                    fn_800B5918(afClip, &pFirst[0].f);
+                    LLMath_CopyVec3(afClip, &pFirst[0].f);
                 }
                 if (pLast[nAxis - 4].f > fHi) {
                     GrassPacket_ClipPointAt(&pLast[-8].f, &pLast[-4].f, afClip, nSet, fHi);
-                    fn_800B5918(afClip, &pLast[-4].f);
+                    LLMath_CopyVec3(afClip, &pLast[-4].f);
                     if (pLast[-5].b[3] != 0 && pLast[-1].b[3] == 0) {
                         pLast[-5].b[2] = 1;
                         pLast[-1].b[2] = 1;
@@ -298,7 +298,7 @@ static void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f3
         fFrom = pA[0];
         fTo = pB[0];
         if (fFrom == fTo) {
-            fn_800B5918(pA, pOut);
+            LLMath_CopyVec3(pA, pOut);
             return;
         }
         pOut[0] = fAt;
@@ -309,7 +309,7 @@ static void GrassPacket_ClipPointAt(f32* pA, f32* pB, f32* pOut, int bAlongZ, f3
         fFrom = pA[2];
         fTo = pB[2];
         if (fFrom == fTo) {
-            fn_800B5918(pA, pOut);
+            LLMath_CopyVec3(pA, pOut);
             return;
         }
         pOut[0] = pA[0];

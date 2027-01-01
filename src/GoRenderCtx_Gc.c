@@ -1,75 +1,68 @@
-// GoRenderCtx_Gc.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): the render
-// context (TW07's RC_SRenderCtx, here the struct Camera): a lens (TW07's CA_SCamera, here CamLens),
-// a frame buffer and a screen rectangle, and the matrices made from them; which one is current;
-// clearing the screen and handing a render context's viewport and clip distances to the renderer.
-// Then GameCube copies of TW07's header inlines (GoCamera.h, GoFrameBuf.h, GoViewport.h getters),
-// renderer state setters and the 2D view's colour and quad helpers.
-// The last four functions and gauInputButtonMap are EA's LLInput.c, not this file: TW07's
-// legacy/ll/LLInput.c has Input_vSelectControlSet, Input_uiMap, Input_AnyPadPressed and
-// Input_vStopAllVibration in this order and with these signatures (two it has between them are
-// not in this build), and gauInputButtonMap starts a new 8-aligned block after this file's
-// "GoRenderCtx_Gc.c" string (its fake match note).
+// GoRenderCtx_Gc.c: the render contexts. A render context (Camera) is a camera's lens, the frame buffer
+// and the part of it to draw into, with the matrices and clipping values worked out from them. Here
+// are making one, choosing the current one, clearing its screen and handing its viewport and clip
+// distances to the renderer; then the color and quad helpers of the 2D view, and the map from the
+// game's buttons to the pads' ones.
 
 #include "game_types.h"
 #include "engine.h"
 #include "pad.h"
 #include "unsorted/cull.h"
 
-void RC_vOnRenderCtxScreenUpdated(Camera* pCamera);
-void RC_vUpdateRenderCtxScreen(Camera* pCamera);
-static void RC_vSetRenderCtxViewport(Camera* pCamera, VM_SViewport* pViewport);
-void RC_vSetRenderCtxFrameBuffer(Camera* pCamera, FB_SFrameBuffer* pBuf);
-void RC_vSetRenderCtxCamera(Camera* pCamera, CamLens* pLens);
-void RC_vSetDefaultRenderCtx(Camera* pCamera);
-void RenderState_SetClipZFromRenderCtx(Camera* pCamera);
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c);
-f32 CA_fGetCameraFarZ(u8* p);
-f32 CA_fGetCameraNearZ(u8* p);
-f32 Math_Tan(f32 x0);
+static void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* spRenderCtx_p);
+static void RC_OnRenderCtxScreenUpdated_Empty(Camera* spRenderCtx_p);
+static void RC_StoreRenderCtxTransformationMatrix(Camera* spRenderCtx_p, f32 (*xTransMatrix_p)[4]);
+static void RC_vSetRenderCtxViewport(Camera* spRenderCtx_p, VM_SViewport* spViewport_p);
+static void RC_SetDefaultRenderCtx(Camera* spRenderCtx_p);
+static void RenderState_SetClipZFromRenderCtx(Camera* pCamera);
+static f32  VM_GetViewportHeightRatio(VM_SViewport* spViewport_p);
+static f32  VM_GetViewportWidthRatio(VM_SViewport* spViewport_p);
+static f32  VM_fGetViewportOneOverHeightRatio(VM_SViewport* spViewport_p);
+static f32  VM_fGetViewportOneOverWidthRatio(VM_SViewport* spViewport_p);
+static f32  FB_fGetFrameBufferOneOverHeightRatio(FB_SFrameBuffer* spFrameBuffer_p);
+static f32  VM_fGetFrameBufferHeightOverWidth(FB_SFrameBuffer* spFrameBuffer_p);
+static f32  FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p);
+static f32  CA_fGetCameraNearZ(CamLens* spCamera_p);
 
-// This file's .sbss (engine.h), in reverse address order as the compiler lays it out.
-s8    gnInputControlSet;        // the row of gauInputButtonMap in use (Input_vSelectControlSet)
-void* gapCurrentRenderCtx[2];   // [0]: the current render context (RC_vSetCurrentRenderCtx); 8
-                                // bytes in the DOL (gnInputControlSet follows at +8), [1] unused
+// The screen, in pixels.
+#define SCREEN_WIDTH  512
+#define SCREEN_HEIGHT 448
 
-// This file's .sdata (camera.h). Points at gapCurrentRenderCtx[0]: RC_vSetCurrentRenderCtx and
-// RC_spGetCurrentRenderCtx go through it.
-void** gppCurrentRenderCtx = gapCurrentRenderCtx;
+// The focal length, in pixels, of a view 640 pixels wide with a 60-degree field of view. A lens's near
+// clip distance is given for this one; a longer lens moves it away in proportion.
+#define NORMAL_FOCAL_LENGTH 554.256f
 
-// ---- sweep code (not yet cleaned up) ----
+#define ONE_OVER_LN_2 1.442695f
 
-void RC_vSetCurrentRenderCtx(void* pCamera);
-void fn_800136F4(void);
-void fn_80013718(void);
+s8    gInputControlSet;        // the row of gInputButtonMap in use
+void* gpCurrentRenderCtx[2];    // [0]: the current render context; [1] is not used
 
-void fn_800136F4(void) {
-    RC_vSetCurrentRenderCtx(0);
+void** gppCurrentRenderCtx = gpCurrentRenderCtx;
+
+void RC_vInitModule(void) {
+    RC_vSetCurrentRenderCtx(NULL);
 }
 
-void fn_80013718(void) {
+void RC_vCloseModule(void) {
 }
 
-// ---- end of sweep code ----
+// Makes a render context with no model matrix and the default clear color, its screen matrices worked
+// out.
+void* RC_spCreateRenderCtx(CamLens* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,
+                           VM_SViewport* spViewport_p) {
+    Camera* spRenderCtx;
 
-// Makes a render context (0x234 bytes, TW07's RC_SRenderCtx) from a lens (TW07's CA_SCamera), a
-// frame buffer and a screen rectangle: the identity model matrix, the default clear values, and the
-// screen matrices worked out.
-void* RC_spCreateRenderCtx(CamLens* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport) {
-    Camera* pCamera;
-
-    pCamera = Circular_MemAllocFunc(0x234, MEMTYPE_LOW, 16, "GoRenderCtx_Gc.c", 96);
-    RC_vSetRenderCtxCamera(pCamera, pLens);
-    RC_vSetRenderCtxFrameBuffer(pCamera, pBuf);
-    RC_vSetRenderCtxViewport(pCamera, pViewport);
-    RC_vSetDefaultRenderCtx(pCamera);
-    RC_vUpdateRenderCtxScreen(pCamera);
-    return pCamera;
+    spRenderCtx = Circular_MemAllocFunc(sizeof(Camera), MEMTYPE_LOW, 16, "GoRenderCtx_Gc.c", 96);
+    RC_vSetRenderCtxCamera(spRenderCtx, spCamera_p);
+    RC_vSetRenderCtxFrameBuffer(spRenderCtx, spFrameBuffer_p);
+    RC_vSetRenderCtxViewport(spRenderCtx, spViewport_p);
+    RC_SetDefaultRenderCtx(spRenderCtx);
+    RC_UpdateRenderCtxScreen(spRenderCtx);
+    return spRenderCtx;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 0.0,
-// 0.5, 1.0, 16773216, 512, 448 in that order, before the functions below use them (they would
-// put 1.0 before 0.5, and 1.442695 first of the rest); its body is unknown, this one only
-// reproduces the order.
+// fake match: stands in for a function the linker stripped, whose constants come first in the file's
+// pool: 0.0, 0.5, 1.0, 16773216, 512, 448. Its real body is unknown.
 static f32 GoRenderCtx_Gc_StrippedFn(f32 x) {
     if (x < 0.5f) {
         x = 0.0f;
@@ -83,289 +76,275 @@ static f32 GoRenderCtx_Gc_StrippedFn(f32 x) {
     return x;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* pCamera);   // not decompiled yet
-void RC_vStoreRenderCtxTransformationMatrix(u8* arg0, f32 (*arg1)[4]);
-f32 VM_fGetViewportHeightRatio(VM_SViewport* pViewport);
-f32 VM_fGetViewportWidthRatio(VM_SViewport* pViewport);
-f32 VM_fGetViewportOneOverHeightRatio(VM_SViewport* pViewport);
-f32 VM_fGetViewportOneOverWidthRatio(VM_SViewport* pViewport);
-f32 FB_fGetFrameBufferOneOverHeightRatio(FB_SFrameBuffer* spFrameBuffer_p);
-f32 VM_fGetFrameBufferHeightOverWidth(FB_SFrameBuffer* spFrameBuffer_p);
-f32 FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p);
-
-void RC_vReleaseRenderCtx(void* pCamera) {
-    Circular_MemFreeFunc(pCamera);
+void RC_vReleaseRenderCtx(void* spRenderCtx_p) {
+    Circular_MemFreeFunc(spRenderCtx_p);
 }
 
-// Hands the render context's viewport and scissor rectangle to the renderer
-// (RenderState_SetViewport, flushed at once), then its near and far clip distances
-// (RenderState_SetClipZFromRenderCtx).
-void RC_vApplyRenderCtxToRenderState(Camera* pCamera) {
+// Hands the render context's viewport and clip distances to the renderer.
+void RC_ApplyRenderCtxToRenderState(Camera* pCamera) {
     RenderState_SetViewport(pCamera);
     RenderState_Flush();
     RenderState_SetClipZFromRenderCtx(pCamera);
 }
 
-// Clears the screen: draws a quad over all of it in the colour at the start of the render context
-// (its a0, r g b a; 0, 0, 0.5, 0 from RC_vSetDefaultRenderCtx), depth test off. uFlags bit 0: keep
-// DS_vEnableZBufferUpdate's setting (else depth writes off for the quad); bit 1: pass 1 instead of
-// 2 to the first RenderState_SetRenderSurface (colour and alpha written instead of neither). Depth
-// writes, z mode 3 and colour-only writes (8) are set afterwards.
-void RC_vClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
-    f32 aXY[8];
+// Clears the whole screen by drawing a rectangle over it: the color and alpha to the render
+// context's clear color with RC_CLEAR_WRITE_COLOR, the depth with RC_CLEAR_KEEP_DEPTH_WRITE. Then
+// leaves the renderer writing color only, with the usual depth test.
+void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
+    f32 aCorners[2][4];
 
     RenderView_SetUseCurrentMatrices(0);
     RenderState_SetDrawFlags(0);
-    if (!(uFlags & 1)) {
+    if (!(uFlags & RC_CLEAR_KEEP_DEPTH_WRITE)) {
         DS_vEnableZBufferUpdate(0);
     }
-    if (!(uFlags & 2)) {
-        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 2, 1);
+    if (!(uFlags & RC_CLEAR_WRITE_COLOR)) {
+        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDisplFrameCount & 1,
+                                     DS_WRITE_NOTHING, 1);
     } else {
-        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 1, 1);
+        RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDisplFrameCount & 1,
+                                     DS_WRITE_ALL, 1);
     }
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_Flush();
-    RenderView_MakeQuad(aXY, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
-    aXY[2] = 0.0f;
-    aXY[6] = 0.0f;
-    RenderView_SetColor(pCamera->a0);
-    RenderView_DrawPrimitive(0xA1, aXY, NULL, NULL, 2);
+    RenderView_MakeQuad(aCorners[0], NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+    aCorners[0][2] = 0.0f;
+    aCorners[1][2] = 0.0f;
+    RenderView_SetColor(pCamera->vClearColor);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, aCorners[0], NULL, NULL, 2);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
+    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDisplFrameCount & 1, DS_WRITE_COLOR, 1);
     RenderState_Flush();
 }
 
-// Works out the render context's screen values from its lens, screen rectangle and frame buffer:
-// tan of half the field of view (f224) and its inverse, the focal length in frame buffer pixels
-// (f1E0), the rectangle's centre, the near and far clip (unk1F4 scaled by f1E0 / 554.256, unk1F8),
-// and the sine and cosine of the half field of view across and down, and of double its tangent
-// (unk204..unk220; TW07's RC_fGetRenderCtxHalfFieldOfViewSinX and kin read them). Then the
-// projection m5C (perspective, or flat from the lens's fFlatWidth x fFlatHeight when fn_80008378
-// says the lens is not perspective), its transpose m9C, and world to screen mDC.
-void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* pCamera) {
-    CamLens* pLens;
-    VM_SViewport* pRect;
-    FB_SFrameBuffer* pBuf;
-    f32 f;
+// Works out everything that depends on the lens, the viewport and the frame buffer: the focal length,
+// the clip distances, the slopes of the view's sides for culling, and the projection matrices.
+static void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* spRenderCtx_p) {
+    CamLens* spCamera;
+    VM_SViewport* spViewport;
+    FB_SFrameBuffer* spFrameBuffer;
+    f32 fAspectRatio;
     f32 mFlat[4][4];
-    f32 mProj[4][4];
-    f32 aSrc[4];    // fake match: three are used; [4] gives the original's stack layout
-    f32 aDst[4];    // fake match: as aSrc
+    f32 mDepth[4][4];
+    f32 xTmpSrcPoint[4];
+    f32 xTmpNormPoint[4];
 
-    pLens = pCamera->unk10;
-    pRect = pCamera->pRect;
-    pBuf = pCamera->pBuf;
-    pCamera->f224 = Math_Tan(CA_fGetCameraFieldOfView(pLens) * 0.5f);
-    pCamera->f228 = 1.0f / pCamera->f224;
-    FB_fGetFrameBufferHeight(pBuf);
-    FB_fGetFrameBufferWidth(pBuf);
-    pCamera->f1E0 = pCamera->f228 * (VM_fGetViewportWidth(pRect) * FB_fGetFrameBufferWidth(pBuf) * 0.5f);
-    pCamera->n22C = 0;
-    pCamera->f230 = -(logf(pCamera->f1E0 * (1.0f / 554.256f)) * 1.442695f);
-    pCamera->f1E4 = VM_fGetViewportLeft(pRect) + VM_fGetViewportWidth(pRect) * 0.5f;
-    pCamera->f1E8 = 1.0f - (VM_fGetViewportTop(pRect) + VM_fGetViewportHeight(pRect) * 0.5f);
-    pCamera->unk1F4 = pCamera->f1E0 * (CA_fGetCameraNearZ((u8*)pLens) / 554.256f);
-    pCamera->unk1F8 = CA_fGetCameraFarZ((u8*)pLens);
-    pCamera->f1FC = pCamera->f224 * VM_fGetViewportOneOverWidthRatio(pRect)
-                    * FB_fGetFrameBufferOneOverWidthRatio(pBuf);
-    pCamera->f200 = VM_fGetFrameBufferHeightOverWidth(pBuf) * (VM_fGetViewportHeightOverWidth(pRect) *
-                    (pCamera->f224 * VM_fGetViewportOneOverHeightRatio(pRect)
-                     * FB_fGetFrameBufferOneOverHeightRatio(pBuf)));
+    spCamera = spRenderCtx_p->pLens;
+    spViewport = spRenderCtx_p->pRect;
+    spFrameBuffer = spRenderCtx_p->pBuf;
+    spRenderCtx_p->fTanHalfFov = Math_Tan(CA_fGetCameraFieldOfView(spCamera) * 0.5f);
+    spRenderCtx_p->fOneOverTanHalfFov = 1.0f / spRenderCtx_p->fTanHalfFov;
+    FB_fGetFrameBufferHeight(spFrameBuffer);
+    FB_fGetFrameBufferWidth(spFrameBuffer);
+    spRenderCtx_p->fFocalLength = spRenderCtx_p->fOneOverTanHalfFov
+            * (VM_fGetViewportWidth(spViewport) * FB_fGetFrameBufferWidth(spFrameBuffer) * 0.5f);
+    spRenderCtx_p->nUnread = 0;
+    spRenderCtx_p->fUnreadZoomLog2 =
+            -(logf(spRenderCtx_p->fFocalLength * (1.0f / NORMAL_FOCAL_LENGTH)) * ONE_OVER_LN_2);
+    spRenderCtx_p->fUnreadCenterX = VM_fGetViewportLeft(spViewport) + VM_fGetViewportWidth(spViewport) * 0.5f;
+    spRenderCtx_p->fUnreadCenterY =
+            1.0f - (VM_fGetViewportTop(spViewport) + VM_fGetViewportHeight(spViewport) * 0.5f);
+    spRenderCtx_p->fNearZ =
+            spRenderCtx_p->fFocalLength * (CA_fGetCameraNearZ(spCamera) / NORMAL_FOCAL_LENGTH);
+    spRenderCtx_p->fFarZ = CA_fGetCameraFarZ(spCamera);
 
-    aSrc[0] = 1.0f;
-    aSrc[1] = pCamera->f1FC;
-    aSrc[2] = 0.0f;
-    LLMath_Normalize3(aSrc, aDst);
-    pCamera->unk204 = aDst[1];
-    pCamera->unk20C = aDst[0];
-    aSrc[0] = 1.0f;
-    aSrc[1] = pCamera->f200;
-    aSrc[2] = 0.0f;
-    LLMath_Normalize3(aSrc, aDst);
-    pCamera->unk208 = aDst[1];
-    pCamera->unk210 = aDst[0];
-    aSrc[0] = 1.0f;
-    aSrc[1] = pCamera->f1FC * 2.0f;
-    aSrc[2] = 0.0f;
-    LLMath_Normalize3(aSrc, aDst);
-    pCamera->unk214 = aDst[1];
-    pCamera->unk218 = aDst[0];
-    aSrc[0] = 1.0f;
-    aSrc[1] = pCamera->f200 * 2.0f;
-    aSrc[2] = 0.0f;
-    LLMath_Normalize3(aSrc, aDst);
-    pCamera->unk21C = aDst[1];
-    pCamera->unk220 = aDst[0];
+    // How far the view reaches across and down at distance 1, for the screen's and the frame buffer's
+    // shape.
+    spRenderCtx_p->fTanHalfViewX = spRenderCtx_p->fTanHalfFov * VM_fGetViewportOneOverWidthRatio(spViewport)
+            * FB_fGetFrameBufferOneOverWidthRatio(spFrameBuffer);
+    spRenderCtx_p->fTanHalfViewY = VM_fGetFrameBufferHeightOverWidth(spFrameBuffer)
+            * (VM_fGetViewportHeightOverWidth(spViewport)
+               * (spRenderCtx_p->fTanHalfFov * VM_fGetViewportOneOverHeightRatio(spViewport)
+                  * FB_fGetFrameBufferOneOverHeightRatio(spFrameBuffer)));
 
-    if (fn_80008378(pLens) == 0) {
-        f = pRect->fWidth * (1.0f / VM_fGetViewportHeightRatio(pRect)) / pRect->fHeight;
-        Mtx_Perspective(pCamera->m5C, pCamera->f228, 1.0f / VM_fGetViewportWidthRatio(pRect), f,
-                    pCamera->unk1F4, pCamera->unk1F8);
+    // The sine and cosine of the angles to the view's sides, then to the sides of a view twice as wide.
+    xTmpSrcPoint[0] = 1.0f;
+    xTmpSrcPoint[1] = spRenderCtx_p->fTanHalfViewX;
+    xTmpSrcPoint[2] = 0.0f;
+    LLMath_Normalize3(xTmpSrcPoint, xTmpNormPoint);
+    spRenderCtx_p->fSinHalfViewX = xTmpNormPoint[1];
+    spRenderCtx_p->fCosHalfViewX = xTmpNormPoint[0];
+    xTmpSrcPoint[0] = 1.0f;
+    xTmpSrcPoint[1] = spRenderCtx_p->fTanHalfViewY;
+    xTmpSrcPoint[2] = 0.0f;
+    LLMath_Normalize3(xTmpSrcPoint, xTmpNormPoint);
+    spRenderCtx_p->fSinHalfViewY = xTmpNormPoint[1];
+    spRenderCtx_p->fCosHalfViewY = xTmpNormPoint[0];
+    xTmpSrcPoint[0] = 1.0f;
+    xTmpSrcPoint[1] = spRenderCtx_p->fTanHalfViewX * 2.0f;
+    xTmpSrcPoint[2] = 0.0f;
+    LLMath_Normalize3(xTmpSrcPoint, xTmpNormPoint);
+    spRenderCtx_p->fSinWideViewX = xTmpNormPoint[1];
+    spRenderCtx_p->fCosWideViewX = xTmpNormPoint[0];
+    xTmpSrcPoint[0] = 1.0f;
+    xTmpSrcPoint[1] = spRenderCtx_p->fTanHalfViewY * 2.0f;
+    xTmpSrcPoint[2] = 0.0f;
+    LLMath_Normalize3(xTmpSrcPoint, xTmpNormPoint);
+    spRenderCtx_p->fSinWideViewY = xTmpNormPoint[1];
+    spRenderCtx_p->fCosWideViewY = xTmpNormPoint[0];
+
+    if (CA_GetCameraType(spCamera) == 0) {
+        fAspectRatio =
+                spViewport->fWidth * (1.0f / VM_GetViewportHeightRatio(spViewport)) / spViewport->fHeight;
+        Mtx_Perspective(spRenderCtx_p->mViewToScreen, spRenderCtx_p->fOneOverTanHalfFov,
+                        1.0f / VM_GetViewportWidthRatio(spViewport), fAspectRatio, spRenderCtx_p->fNearZ,
+                        spRenderCtx_p->fFarZ);
     } else {
-        Mtx_OrthoScale(mFlat, pLens->fFlatWidth, pLens->fFlatHeight);
-        f = pRect->fWidth * (1.0f / VM_fGetViewportHeightRatio(pRect)) / pRect->fHeight;
-        Mtx_PerspectiveDepthOverNear(mProj, 1.0f / VM_fGetViewportWidthRatio(pRect), f, pCamera->unk1F4,
-                                     pCamera->unk1F8);
-        LLMath_mat44fltMultiplyList(mProj, mFlat, pCamera->m5C, 4);
+        Mtx_OrthoScale(mFlat, spCamera->fFlatWidth, spCamera->fFlatHeight);
+        fAspectRatio =
+                spViewport->fWidth * (1.0f / VM_GetViewportHeightRatio(spViewport)) / spViewport->fHeight;
+        Mtx_PerspectiveDepthOverNear(mDepth, 1.0f / VM_GetViewportWidthRatio(spViewport), fAspectRatio,
+                                     spRenderCtx_p->fNearZ, spRenderCtx_p->fFarZ);
+        LLMath_mat44fltMultiplyList(mDepth, mFlat, spRenderCtx_p->mViewToScreen, 4);
     }
-    LLMath_Transpose44(pCamera->m5C, pCamera->m9C);
-    LLMath_mat44fltMultiplyList(pCamera->m5C, pLens->mWorldToView, pCamera->mDC, 4);
+    LLMath_Transpose44(spRenderCtx_p->mViewToScreen, spRenderCtx_p->mViewToScreenTransposed);
+    LLMath_mat44fltMultiplyList(spRenderCtx_p->mViewToScreen, spCamera->mWorldToView,
+                                spRenderCtx_p->mWorldToScreen, 4);
 }
 
-// Rebuilds the matrices made from the model matrix at +0x1C: the lens's world-to-camera matrix with
-// it (viewMtx) and the world-to-screen matrix mDC with it (+0x19C), then viewMtx transposed (m15C).
-// With the identity model matrix (the byte at +0x1DC set) it copies the two instead of multiplying.
-void RC_vUpdateRenderCtxTransformationMatrices(void* pCamera) {
-    u8* arg0 = pCamera;
+// Rebuilds the matrices from the model to the view and to the screen, after the model matrix or the
+// lens changed.
+void RC_vUpdateRenderCtxTransformationMatrices(void* spRenderCtx_p) {
+    Camera* spRenderCtx = spRenderCtx_p;
 
-    if ((u8) (*(u8*)((u8*)(arg0) + 0x1DC)) != 0) {
-        LLMath_CopyMat44((f32 (*)[4])((*(s32*)((u8*)(arg0) + 0x10)) + 0x44), (f32 (*)[4])(arg0 + 0x11C));
-        LLMath_CopyMat44((f32 (*)[4])(arg0 + 0xDC), (f32 (*)[4])(arg0 + 0x19C));
+    if (spRenderCtx->bIdentityModel) {
+        LLMath_CopyMat44(spRenderCtx->pLens->mWorldToView, spRenderCtx->mModelToView);
+        LLMath_CopyMat44(spRenderCtx->mWorldToScreen, spRenderCtx->mModelToScreen);
     } else {
-        LLMath_mat44fltMultiplyList((f32 (*)[4])((*(s32*)((u8*)(arg0) + 0x10)) + 0x44),
-                                    (f32 (*)[4])(arg0 + 0x1C), (f32 (*)[4])(arg0 + 0x11C), 4);
-        LLMath_mat44fltMultiplyList((f32 (*)[4])(arg0 + 0xDC), (f32 (*)[4])(arg0 + 0x1C),
-                                    (f32 (*)[4])(arg0 + 0x19C), 4);
+        LLMath_mat44fltMultiplyList(spRenderCtx->pLens->mWorldToView, spRenderCtx->mModelToWorld,
+                                    spRenderCtx->mModelToView, 4);
+        LLMath_mat44fltMultiplyList(spRenderCtx->mWorldToScreen, spRenderCtx->mModelToWorld,
+                                    spRenderCtx->mModelToScreen, 4);
     }
-    LLMath_Transpose44((f32 (*)[4])(arg0 + 0x11C), (f32 (*)[4])(arg0 + 0x15C));
+    LLMath_Transpose44(spRenderCtx->mModelToView, spRenderCtx->mModelToViewTransposed);
 }
 
-// Empty in this build: RC_vUpdateRenderCtxScreen calls it right after the screen matrices are
-// rebuilt.
-void RC_vOnRenderCtxScreenUpdated(Camera* pCamera) {
+static void RC_OnRenderCtxScreenUpdated_Empty(Camera* spRenderCtx_p) {
 }
 
-// Makes pCamera the current render camera (the one RC_spGetCurrentRenderCtx returns).
-void RC_vSetCurrentRenderCtx(void* pCamera) {
-    *gppCurrentRenderCtx = pCamera;
+void RC_vSetCurrentRenderCtx(void* spCurrentRenderCtx_p) {
+    *gppCurrentRenderCtx = spCurrentRenderCtx_p;
 }
 
-// Rebuilds the render context's screen values and matrices
-// (RC_vUpdateRenderCtxScreenMatricesAndInfo) after its lens, rectangle or frame buffer changed.
-void RC_vUpdateRenderCtxScreen(Camera* pCamera) {
-    RC_vUpdateRenderCtxScreenMatricesAndInfo(pCamera);
-    RC_vOnRenderCtxScreenUpdated(pCamera);
+// Rebuilds the render context's screen values and matrices after its lens, viewport or frame buffer
+// changed.
+void RC_UpdateRenderCtxScreen(Camera* spRenderCtx_p) {
+    RC_vUpdateRenderCtxScreenMatricesAndInfo(spRenderCtx_p);
+    RC_OnRenderCtxScreenUpdated_Empty(spRenderCtx_p);
 }
 
-// Gives the camera the model matrix pMtx (NULL: the identity).
-void RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]) {
-    RC_vStoreRenderCtxTransformationMatrix(pCamera, pMtx);
-    RC_vUpdateRenderCtxTransformationMatrices(pCamera);
+// Draws from now on with the model matrix xTransMatrix_p (NULL: the identity).
+void RC_vSetRenderCtxTransformationMatrix(void* spRenderCtx_p, f32 (*xTransMatrix_p)[4]) {
+    RC_StoreRenderCtxTransformationMatrix(spRenderCtx_p, xTransMatrix_p);
+    RC_vUpdateRenderCtxTransformationMatrices(spRenderCtx_p);
 }
 
-// Stores the model matrix pMtx at +0x1C (NULL: the identity, and the flag at +0x1DC set so
-// RC_vUpdateRenderCtxTransformationMatrices copies instead of multiplying). Nothing is rebuilt
-// here.
-void RC_vStoreRenderCtxTransformationMatrix(u8* arg0, f32 (*arg1)[4]) {
-    if (arg1 == NULL) {
-        LLMath_IdentifyMat((f32 (*)[4])(arg0 + 0x1C));
-        (*(s8*)((u8*)(arg0) + 0x1DC)) = 1;
+static void RC_StoreRenderCtxTransformationMatrix(Camera* spRenderCtx_p, f32 (*xTransMatrix_p)[4]) {
+    if (xTransMatrix_p == NULL) {
+        LLMath_IdentifyMat(spRenderCtx_p->mModelToWorld);
+        spRenderCtx_p->bIdentityModel = 1;
         return;
     }
-    LLMath_CopyMat44(arg1, (f32 (*)[4])(arg0 + 0x1C));
-    (*(s8*)((u8*)(arg0) + 0x1DC)) = 0;
+    LLMath_CopyMat44(xTransMatrix_p, spRenderCtx_p->mModelToWorld);
+    spRenderCtx_p->bIdentityModel = 0;
 }
 
-static void RC_vSetRenderCtxViewport(Camera* pCamera, VM_SViewport* pViewport) {
-    pCamera->pRect = pViewport;
+static void RC_vSetRenderCtxViewport(Camera* spRenderCtx_p, VM_SViewport* spViewport_p) {
+    spRenderCtx_p->pRect = spViewport_p;
 }
 
-void RC_vSetRenderCtxFrameBuffer(Camera* pCamera, FB_SFrameBuffer* pBuf) {
-    pCamera->pBuf = pBuf;
+void RC_vSetRenderCtxFrameBuffer(Camera* spRenderCtx_p, FB_SFrameBuffer* spFrameBuffer_p) {
+    spRenderCtx_p->pBuf = spFrameBuffer_p;
 }
 
-void RC_vSetRenderCtxCamera(Camera* pCamera, CamLens* pLens) {
-    pCamera->unk10 = pLens;
+void RC_vSetRenderCtxCamera(Camera* spRenderCtx_p, CamLens* spCamera_p) {
+    spRenderCtx_p->pLens = spCamera_p;
 }
 
-FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(Camera* pCamera) {
-    return pCamera->pBuf;
+FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(Camera* spRenderCtx_p) {
+    return spRenderCtx_p->pBuf;
 }
 
-// A new render context's defaults: the identity model matrix, the clear colour a0 (0, 0, 0.5, 0;
-// RC_vClearRenderCtxScreen draws with it), f1EC 1.0 and f1F0 16773216.
-void RC_vSetDefaultRenderCtx(Camera* pCamera) {
-    RC_vSetRenderCtxTransformationMatrix(pCamera, NULL);
-    pCamera->a0[0] = 0.0f;
-    pCamera->a0[1] = 0.0f;
-    pCamera->a0[2] = 0.5f;
-    pCamera->a0[3] = 0.0f;
-    pCamera->f1EC = 1.0f;
-    pCamera->f1F0 = 16773216.0f;
+// No model matrix, and a dark blue clear color.
+static void RC_SetDefaultRenderCtx(Camera* spRenderCtx_p) {
+    RC_vSetRenderCtxTransformationMatrix(spRenderCtx_p, NULL);
+    spRenderCtx_p->vClearColor[0] = 0.0f;
+    spRenderCtx_p->vClearColor[1] = 0.0f;
+    spRenderCtx_p->vClearColor[2] = 0.5f;
+    spRenderCtx_p->vClearColor[3] = 0.0f;
+    spRenderCtx_p->fUnread1 = 1.0f;
+    spRenderCtx_p->fUnread2 = 16773216.0f;
 }
 
-// Hands the render context's near and far clip distances (fn_80008360, fn_80008368) to the renderer
-// (gRenderState.fNearZ, fFarZ).
-void RenderState_SetClipZFromRenderCtx(Camera* pCamera) {
-    gRenderState.fNearZ = fn_80008360(pCamera);
-    gRenderState.fFarZ = fn_80008368(pCamera);
+static void RenderState_SetClipZFromRenderCtx(Camera* pCamera) {
+    gRenderState.fNearZ = RC_fGetRenderCtxNearZClip(pCamera);
+    gRenderState.fFarZ = RC_fGetRenderCtxFarZClip(pCamera);
 }
 
-// Hands the renderer the camera's screen rectangle: in frame buffer units (bit 0x800), and in
-// 512 x 448 screen pixels, left, right, top, bottom (bit 0x200).
+// Hands the renderer the render context's viewport, in the frame buffer's units, and the same area in
+// screen pixels to clip drawing to.
 void RenderState_SetViewport(void* pCamera) {
-    VM_SViewport* pRect;
-    FB_SFrameBuffer* pBuf;
+    VM_SViewport* pViewport;
+    FB_SFrameBuffer* pFrameBuffer;
 
-    pRect = RC_spGetRenderCtxViewport(pCamera);
-    pBuf = RC_spGetRenderCtxFrameBuffer(pCamera);
-    gRenderState.fViewportLeft = FB_fGetFrameBufferOffsetX(pBuf) + VM_fGetViewportLeft(pRect) * FB_fGetFrameBufferWidth(pBuf);
-    gRenderState.fViewportTop = FB_fGetFrameBufferOffsetY(pBuf) + VM_fGetViewportTop(pRect) * FB_fGetFrameBufferHeight(pBuf);
-    gRenderState.fViewportWidth = VM_fGetViewportWidth(pRect) * FB_fGetFrameBufferWidth(pBuf);
-    gRenderState.fViewportHeight = VM_fGetViewportHeight(pRect) * FB_fGetFrameBufferHeight(pBuf);
+    pViewport = RC_spGetRenderCtxViewport(pCamera);
+    pFrameBuffer = RC_spGetRenderCtxFrameBuffer(pCamera);
+    gRenderState.fViewportLeft = FB_fGetFrameBufferOffsetX(pFrameBuffer)
+            + VM_fGetViewportLeft(pViewport) * FB_fGetFrameBufferWidth(pFrameBuffer);
+    gRenderState.fViewportTop = FB_fGetFrameBufferOffsetY(pFrameBuffer)
+            + VM_fGetViewportTop(pViewport) * FB_fGetFrameBufferHeight(pFrameBuffer);
+    gRenderState.fViewportWidth = VM_fGetViewportWidth(pViewport) * FB_fGetFrameBufferWidth(pFrameBuffer);
+    gRenderState.fViewportHeight = VM_fGetViewportHeight(pViewport) * FB_fGetFrameBufferHeight(pFrameBuffer);
     gRenderState.fViewportNear = 0.0f;
     gRenderState.fViewportFar = 1.0f;
-    gRenderState.uChanged |= 0x800;
-    gRenderState.nScissorLeft = VM_fGetViewportLeft(pRect) * 512.0f;
-    gRenderState.nScissorRight = (int)((VM_fGetViewportLeft(pRect) + VM_fGetViewportWidth(pRect)) * 512.0f) - 1;
-    gRenderState.nScissorTop = VM_fGetViewportTop(pRect) * 448.0f;
-    gRenderState.nScissorBottom = (int)((VM_fGetViewportTop(pRect) + VM_fGetViewportHeight(pRect)) * 448.0f) - 1;
-    gRenderState.uChanged |= 0x200;
+    gRenderState.uChanged |= DS_CHANGED_VIEWPORT;
+    gRenderState.nScissorLeft = VM_fGetViewportLeft(pViewport) * (f32)SCREEN_WIDTH;
+    gRenderState.nScissorRight =
+            (int)((VM_fGetViewportLeft(pViewport) + VM_fGetViewportWidth(pViewport)) * (f32)SCREEN_WIDTH) - 1;
+    gRenderState.nScissorTop = VM_fGetViewportTop(pViewport) * (f32)SCREEN_HEIGHT;
+    gRenderState.nScissorBottom =
+            (int)((VM_fGetViewportTop(pViewport) + VM_fGetViewportHeight(pViewport)) * (f32)SCREEN_HEIGHT)
+            - 1;
+    gRenderState.uChanged |= DS_CHANGED_SCISSOR;
 }
 
-// Selects render surface a (GoRenderSurface.c) with the next RenderState_Apply: its width, height
-// and field, and in b the channels drawing writes (1 both, 2 neither, 4 alpha only, 8 colour only).
-void RenderState_SetRenderSurface(int a, int nWidth, int nHeight, int nField, int b, int c) {
-    gRenderState.nSurface = a;
+// Draws to render surface nSurface from the next RenderState_Apply on.
+void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites, int nKind) {
+    gRenderState.nSurface = nSurface;
     gRenderState.nSurfaceWidth = nWidth;
     gRenderState.nSurfaceHeight = nHeight;
     gRenderState.nSurfaceField = nField;
-    gRenderState.nF4 = b;
-    gRenderState.nF8 = c;
-    gRenderState.uChanged |= 0x1000;
+    gRenderState.uSurfaceWrites = uWrites;
+    gRenderState.nSurfaceKind = nKind;
+    gRenderState.uChanged |= DS_CHANGED_SURFACE;
 }
 
-// Sets the draw flags (bit 0x10 textured, 0x40 blended); RenderState_Apply sets up the TEV stages
-// and blending from them.
-void RenderState_SetDrawFlags(int a) {
-    gRenderState.uDrawFlags = a;
-    gRenderState.uChanged |= 0x20;
+void RenderState_SetDrawFlags(int uFlags) {
+    gRenderState.uDrawFlags = uFlags;
+    gRenderState.uChanged |= DS_CHANGED_DRAW_FLAGS;
 }
 
-f32 VM_fGetViewportHeightRatio(VM_SViewport* pViewport) {
-    return pViewport->fHeightRatio;
+static f32 VM_GetViewportHeightRatio(VM_SViewport* spViewport_p) {
+    return spViewport_p->fHeightRatio;
 }
 
-f32 VM_fGetViewportWidthRatio(VM_SViewport* pViewport) {
-    return pViewport->fWidthRatio;
+static f32 VM_GetViewportWidthRatio(VM_SViewport* spViewport_p) {
+    return spViewport_p->fWidthRatio;
 }
 
-f32 VM_fGetViewportOneOverHeightRatio(VM_SViewport* pViewport) {
-    return pViewport->fOneOverHeightRatio;
+static f32 VM_fGetViewportOneOverHeightRatio(VM_SViewport* spViewport_p) {
+    return spViewport_p->fOneOverHeightRatio;
 }
 
-f32 VM_fGetViewportHeightOverWidth(VM_SViewport* pViewport) {
-    return pViewport->fHeightOverWidth;
+f32 VM_fGetViewportHeightOverWidth(VM_SViewport* spViewport_p) {
+    return spViewport_p->fHeightOverWidth;
 }
 
-f32 VM_fGetViewportOneOverWidthRatio(VM_SViewport* pViewport) {
-    return pViewport->fOneOverWidthRatio;
+static f32 VM_fGetViewportOneOverWidthRatio(VM_SViewport* spViewport_p) {
+    return spViewport_p->fOneOverWidthRatio;
 }
 
 f32 FB_fGetFrameBufferHeight(FB_SFrameBuffer* spFrameBuffer_p) {
@@ -384,97 +363,87 @@ f32 FB_fGetFrameBufferOffsetX(FB_SFrameBuffer* spFrameBuffer_p) {
     return spFrameBuffer_p->fOffsetX;
 }
 
-f32 FB_fGetFrameBufferOneOverHeightRatio(FB_SFrameBuffer* spFrameBuffer_p) {
+static f32 FB_fGetFrameBufferOneOverHeightRatio(FB_SFrameBuffer* spFrameBuffer_p) {
     return spFrameBuffer_p->fOneOverHeightRatio;
 }
 
-f32 VM_fGetFrameBufferHeightOverWidth(FB_SFrameBuffer* spFrameBuffer_p) {
+static f32 VM_fGetFrameBufferHeightOverWidth(FB_SFrameBuffer* spFrameBuffer_p) {
     return spFrameBuffer_p->fHeightOverWidth;
 }
 
-f32 FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p) {
+static f32 FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p) {
     return spFrameBuffer_p->fOneOverWidthRatio;
 }
 
-// ---- end of sweep code ----
-
-// Set the colour of the view's vertices (r, g, b, a); NULL: the default grey.
-void RenderView_SetColor(f32* pColour) {
-    if (pColour == NULL) {
+// The color of the view's vertices from now on (r, g, b, a); NULL: the default gray.
+void RenderView_SetColor(f32* pColor) {
+    if (pColor == NULL) {
         RenderView_SetDefaultColor();
         return;
     }
-    LLMath_CopyVec(pColour, lbl_80280E08->aColour);
+    LLMath_CopyVec(pColor, gpRenderView->vColor);
 }
 
-// The default vertex colour: half grey, opaque.
 void RenderView_SetDefaultColor(void) {
-    lbl_80280E08->aColour[0] = 0.5f;
-    lbl_80280E08->aColour[1] = 0.5f;
-    lbl_80280E08->aColour[2] = 0.5f;
-    lbl_80280E08->aColour[3] = 1.0f;
+    gpRenderView->vColor[0] = 0.5f;
+    gpRenderView->vColor[1] = 0.5f;
+    gpRenderView->vColor[2] = 0.5f;
+    gpRenderView->vColor[3] = 1.0f;
 }
 
-// Fill a screen quad's two corners (x0, y0)-(x1, y1) and its texture coordinates (0,0)-(1,1),
-// four floats per vertex.
-void RenderView_MakeQuad(f32* pXY, f32* pUV, f32 x0, f32 y0, f32 x1, f32 y1) {
-    if (pXY != NULL) {
-        pXY[0] = x0;
-        pXY[1] = y0;
-        pXY[2] = 0.0f;
-        pXY[3] = 1.0f;
-        pXY[4] = x1;
-        pXY[5] = y1;
-        pXY[6] = 0.0f;
-        pXY[7] = 1.0f;
+// Fills a rectangle's two corners and their texture coordinates, the whole texture across it: four
+// floats a vertex, as the view draws them. Either may be NULL.
+void RenderView_MakeQuad(f32* pCorners, f32* pUVs, f32 x0, f32 y0, f32 x1, f32 y1) {
+    if (pCorners != NULL) {
+        pCorners[0] = x0;
+        pCorners[1] = y0;
+        pCorners[2] = 0.0f;
+        pCorners[3] = 1.0f;
+        pCorners[4] = x1;
+        pCorners[5] = y1;
+        pCorners[6] = 0.0f;
+        pCorners[7] = 1.0f;
     }
-    if (pUV != NULL) {
-        pUV[0] = 0.0f;
-        pUV[1] = 0.0f;
-        pUV[2] = 0.0f;
-        pUV[3] = 1.0f;
-        pUV[4] = 1.0f;
-        pUV[5] = 1.0f;
-        pUV[6] = 0.0f;
-        pUV[7] = 1.0f;
+    if (pUVs != NULL) {
+        pUVs[0] = 0.0f;
+        pUVs[1] = 0.0f;
+        pUVs[2] = 0.0f;
+        pUVs[3] = 1.0f;
+        pUVs[4] = 1.0f;
+        pUVs[5] = 1.0f;
+        pUVs[6] = 0.0f;
+        pUVs[7] = 1.0f;
     }
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-double tan();
-void Input_vSelectControlSet(s8 v);
-
-// 1: RenderView_DrawPrimitive draws with the viewport and matrices already set (the camera's); 0:
-// with the view's own screen projection and viewport, put back after the draw.
-void RenderView_SetUseCurrentMatrices(int a) {
-    lbl_80280E08->nD0 = a;
+// Whether the view draws with the viewport and matrices already set (the render context's) instead of
+// its own, which span the screen.
+void RenderView_SetUseCurrentMatrices(int bUseCurrent) {
+    gpRenderView->bUseCurrentMatrices = bUseCurrent;
 }
 
-f32 CA_fGetCameraFarZ(u8* p) {
-    return *(f32*)(p + 0xAC);
+f32 CA_fGetCameraFarZ(CamLens* spCamera_p) {
+    return spCamera_p->fFarZ;
 }
 
-f32 CA_fGetCameraNearZ(u8* p) {
-    return *(f32*)(p + 0xA8);
+static f32 CA_fGetCameraNearZ(CamLens* spCamera_p) {
+    return spCamera_p->fNearZ;
 }
 
-f32 CA_fGetCameraFieldOfView(CamLens* pLens) {
-    return pLens->fFov;
+f32 CA_fGetCameraFieldOfView(CamLens* spCamera_p) {
+    return spCamera_p->fFov;
 }
 
-f32 Math_Tan(f32 x0) {
-    f32 t0;
-    t0 = tan(x0);
-    return t0;
+f32 Math_Tan(f32 x) {
+    f32 fTan;
+
+    fTan = tan(x);
+    return fTan;
 }
 
-// fake match: EA's table starts 8-aligned after the 17-byte "GoRenderCtx_Gc.c" (as TibExt.c's
-// gTibExtCardErrorMap after "TibExt.c"); plain u32 data is only 4-aligned. The table and the functions
-// from Input_vSelectControlSet on are EA's LLInput.c (TW07), another file, which would explain it.
-// The pads' button masks, one row per control set (gnInputControlSet; only row 0 in this build),
-// indexed by button: Input_uiMap reads them.
-u32 gauInputButtonMap[][0xE8 / 4] __attribute__((aligned(8))) = {
+// The pads' button mask for each of the game's buttons, a row per control set (there is only one).
+// fake match: aligned(8), which a table of u32 would not be.
+u32 gInputButtonMap[][INPUT_NUM_BUTTONS] __attribute__((aligned(8))) = {
     {
         0xFFFF, PAD_BUTTON_Y, PAD_BUTTON_Y, PAD_BUTTON_A, PAD_BUTTON_X, PAD_BUTTON_A, PAD_BUTTON_Y,
         PAD_BUTTON_A, PAD_BUTTON_X, PAD_TRIGGER_R, PAD_TRIGGER_L, PAD_BUTTON_LEFT, PAD_BUTTON_RIGHT,
@@ -488,44 +457,38 @@ u32 gauInputButtonMap[][0xE8 / 4] __attribute__((aligned(8))) = {
     },
 };
 
-// Selects the control set: the row of gauInputButtonMap that Input_uiMap reads (front-end message
-// 120, GM_vSetButtonConfig; the table has only row 0 in this build).
-void Input_vSelectControlSet(s8 v) {
-    gnInputControlSet = v;
+// Chooses the row of gInputButtonMap that Input_uiMap reads.
+void Input_vSelectControlSet(s8 set) {
+    gInputControlSet = set;
 }
 
-// A button's pad mask in the selected control set (gauInputButtonMap[gnInputControlSet][nButton]);
-// bShift (TW07's parameter name: held) moves it up 16 bits.
-u32 Input_uiMap(int nButton, u8 bShift) {
-    if (bShift) {
-        return gauInputButtonMap[gnInputControlSet][nButton] << 16;
+// The pads' button mask for one of the game's buttons, to test against Input_ReadControlPad: pressed
+// this frame, or held.
+u32 Input_uiMap(int nButton, u8 held) {
+    if (held) {
+        return gInputButtonMap[gInputControlSet][nButton] << 16;
     }
-    return gauInputButtonMap[gnInputControlSet][nButton];
+    return gInputButtonMap[gInputControlSet][nButton];
 }
 
-// Whether any of the four pads has any of the buttons in uMask (0: any button at all).
-u8 Input_AnyPadPressed(u32 uMask) {
-    u8 bPressed = 0;
-    int nController = 0;
+// Whether any pad has one of these buttons held or pressed (0: any button at all).
+u8 Input_AnyPadPressed(u32 whichbutton) {
+    u8 return_value = 0;
+    int i = 0;
 
     do {
-        if ((uMask == 0 && Input_ReadControlPad(nController) != 0) || (uMask & Input_ReadControlPad(nController))) {
-            bPressed = 1;
+        if ((whichbutton == 0 && Input_ReadControlPad(i) != 0) || (whichbutton & Input_ReadControlPad(i))) {
+            return_value = 1;
         }
-        nController++;
-    } while (nController < INPUT_NUM_PADS);
-    return bPressed;
+        i++;
+    } while (i < INPUT_NUM_PADS);
+    return return_value;
 }
 
-// Stops the rumble on all four pads (Input_vStopVibration).
 void Input_vStopAllVibration(void) {
-    s32 var_r31;
+    int i;
 
-    var_r31 = 0;
-    do {
-        Input_vStopVibration(var_r31);
-        var_r31 += 1;
-    } while (var_r31 < INPUT_NUM_PADS);
+    for (i = 0; i < INPUT_NUM_PADS; i++) {
+        Input_vStopVibration(i);
+    }
 }
-
-// ---- end of sweep code ----

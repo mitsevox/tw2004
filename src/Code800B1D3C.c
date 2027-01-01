@@ -42,7 +42,7 @@ void Startup_RunGameMessage(int nCmd, MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Fill in the start-up UI command table (gStartupMessageHandlers): commands 0..22, command 4 left empty
-// (NULL). Called once when start-up begins (gomainloop.c fn_8006CEFC).
+// (NULL). Called once when start-up begins (gomainloop.c GO_vInitStartup).
 void Startup_InitGameMessages(void) {
     int i;
     for (i = 0; i < 23; i++) {
@@ -192,8 +192,8 @@ static void GM_vStartupGetFilesNeeded(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Command 16: end start-up's main loop (gSession.nExitMode 2, which gomainloop.c GO_bMainLoopDone checks each
-// frame), as the menus' GM_vEndGameLoop.
+// Command 16: end start-up's main loop (gSession.nExitMode 2, which gomainloop.c GO_vSwitchGameMode
+// checks each frame), as the menus' GM_vEndGameLoop.
 static void GM_vStartupEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = 2;
 }
@@ -205,11 +205,11 @@ static void GM_vStartupDeleteSaveGame(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Command 20: load the options from a card (Startup_LoadOptionsFromCard), then answer 1 when the
-// disc in the drive is not disc 1 (fn_8011027C) and no options were loaded (fn_80110460 answers the
-// flag Startup_LoadOptionsFromCard left), else 0.
+// disc in the drive is not disc 1 (DiscCheck_IsSecondDisc) and no options were loaded
+// (DiscCheck_AreOptionsLoaded answers the flag Startup_LoadOptionsFromCard left), else 0.
 static void GM_vStartupLoadOptionsCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     Startup_LoadOptionsFromCard();
-    if (fn_8011027C() && !fn_80110460()) {
+    if (DiscCheck_IsSecondDisc() && !DiscCheck_AreOptionsLoaded()) {
         pResult->i = 1;
     } else {
         pResult->i = 0;
@@ -218,7 +218,7 @@ static void GM_vStartupLoadOptionsCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 21: ask for the other disc and wait for it.
 static void GM_vStartupChangeDisc(MsgArg* pArgs, MsgArg* pResult) {
-    fn_801102AC();
+    DiscCheck_RequestOtherDisc();
 }
 
 // Command 22: the disc change's progress, as the menus' GM_vGetDiscChangeStatus answers it.

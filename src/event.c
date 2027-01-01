@@ -109,15 +109,15 @@ static void EVENT_PracticeSwing(int nPlayer, int nEvent, void* pData, int nArg) 
 }
 
 // Event 10 (Ball.c: the ball is struck), only for the real ball (nArg 1; 0 is the AI's simulated
-// ball): in the demo (session flag 0x4000) of mode 26 the demo's timer restarts (fn_8009A16C); then
-// the mode's ball-hit hook (gpGame->pfnHitBall), the lessons (their crowd sound), the swing effect
-// at the ball (fn_800A31E0), SitDev starts watching the ball (SitDev_SetBallHitTime), commentary situation
-// event 5, and GameMode26's split-screen flag (GameMode26_NoteSplitScreenShot, which ignores the
-// player).
+// ball): in the demo (session flag 0x4000) of mode 26 the demo's timer restarts
+// (DEMO_ResetE3DemoTiming); then the mode's ball-hit hook (gpGame->pfnHitBall), the lessons (their
+// crowd sound), the swing effect at the ball (fn_800A31E0), SitDev starts watching the ball
+// (SitDev_SetBallHitTime), commentary situation event 5, and GameMode26's split-screen flag
+// (GameMode26_NoteSplitScreenShot, which ignores the player).
 static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         if (GM_GetModeType() == GM_LongDriveRace_mode && (gSession.uFlags & 0x4000)) {
-            fn_8009A16C();
+            DEMO_ResetE3DemoTiming();
         }
         gpGame->pfnHitBall(nPlayer);
         Lessons_OnEvent(nPlayer, 10);
@@ -270,62 +270,62 @@ static void EVENT_NextStance(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 19 (aiming): the aim point's turn input ramps toward +1 (fn_80069104) and the green grid of
+// Event 19 (aiming): the aim point's turn input ramps toward +1 (Target_RotateRight) and the green grid of
 // the player's view is laid out again; nothing when a lesson blocks it.
 static void EVENT_RotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 19)) {
-        fn_80069104(nPlayer);
+        Target_RotateRight(nPlayer);
         GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
     }
 }
 
-// Event 18 (aiming): the aim point's turn input ramps toward -1 (fn_800690C0) and the green grid of
+// Event 18 (aiming): the aim point's turn input ramps toward -1 (Target_RotateLeft) and the green grid of
 // the player's view is laid out again; nothing when a lesson blocks it.
 static void EVENT_RotateLeft(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 18)) {
-        fn_800690C0(nPlayer);
+        Target_RotateLeft(nPlayer);
         GR_ResetGreenGrid(gPlayers[nPlayer].nView[0]);
     }
 }
 
-// Event 20 (aiming): the aim point's move input ramps toward +1 (fn_80069148); nothing when a
+// Event 20 (aiming): the aim point's move input ramps toward +1 (Target_MoveForward); nothing when a
 // lesson blocks it.
 static void EVENT_MoveTargetForward(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 20)) {
-        fn_80069148(nPlayer);
+        Target_MoveForward(nPlayer);
     }
 }
 
-// Event 21 (aiming): the aim point's move input ramps toward -1 (fn_800691B0); nothing when a
+// Event 21 (aiming): the aim point's move input ramps toward -1 (Target_MoveBack); nothing when a
 // lesson blocks it.
 static void EVENT_MoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 21)) {
-        fn_800691B0(nPlayer);
+        Target_MoveBack(nPlayer);
     }
 }
 
 // Event 23 (placing the ball): the placement cursor's sideways move input (fMomentumX, not the
-// turn despite the event's name) ramps toward -1 (fn_80069BEC).
+// turn despite the event's name) ramps toward -1 (PlaceBall_MoveRight).
 static void EVENT_PlaceBallRotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
-    fn_80069BEC(nPlayer);
+    PlaceBall_MoveRight(nPlayer);
 }
 
 // Event 22 (placing the ball): the placement cursor's sideways move input (fMomentumX, not the
-// turn despite the event's name) ramps toward +1 (fn_80069B74).
+// turn despite the event's name) ramps toward +1 (PlaceBall_MoveLeft).
 static void EVENT_PlaceBallRotateLeft(int nPlayer, int nEvent, void* pData, int nArg) {
-    fn_80069B74(nPlayer);
+    PlaceBall_MoveLeft(nPlayer);
 }
 
 // Event 24 (placing the ball): the placement cursor's move input (fMomentumZ) ramps toward +1
-// (fn_80069A84).
+// (PlaceBall_MoveForward).
 static void EVENT_PlaceBallMoveTargetForward(int nPlayer, int nEvent, void* pData, int nArg) {
-    fn_80069A84(nPlayer);
+    PlaceBall_MoveForward(nPlayer);
 }
 
 // Event 25 (placing the ball): the placement cursor's move input (fMomentumZ) ramps toward -1
-// (fn_80069AFC).
+// (PlaceBall_MoveBack).
 static void EVENT_PlaceBallMoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg) {
-    fn_80069AFC(nPlayer);
+    PlaceBall_MoveBack(nPlayer);
 }
 
 // Event 26 (the main loop, once a second of game time, for player 0xFF): counts the second, then
@@ -341,12 +341,13 @@ static void EVENT_Idle(int nPlayer, int nEvent, void* pData, int nArg) {
 
 // Event 28 (Ball.c: the ball tops its arc), only for the real ball (nArg 1) and unless a lesson
 // blocks it: camera event 1 for the player's view (CameraController_PostEvent), emotion event 3
-// (fn_8006ACF8), and fn_80095744 with 13 on the golfer's character, which that function ignores.
+// (fn_8006ACF8), and CharacterState_SetSKAState with 13 on the golfer's character, which that
+// function ignores.
 static void EVENT_TopOfArc(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1 && !Lessons_OnEvent(nPlayer, 28)) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 1, nPlayer);
         fn_8006ACF8(nPlayer, 3);
-        fn_80095744(gPlayers[nPlayer].pChar, 13);
+        CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_IGNORED);
     }
 }
 
@@ -476,10 +477,11 @@ static void EVENT_CollisionActor(int nPlayer, int nEvent, void* pData, int nArg)
     }
 }
 
-// Event 42 (emotion.c: the player's emotion changed; nArg -1): nothing in the lessons (mode 11) unless
-// nArg is 1. For an emotion (PlayerEmotion.nEmotionType) of 0..4 the golfer's character gets reaction
-// 1 (fn_800957B0); for emotion 0 the crowd animates too, by PlayerEmotion.nEmotionStrength: 0.3 of it
-// for 3 seconds, 0.5 for 6, 0.8 for 8, all of it for 10 (3 and above).
+// Event 42 (emotion.c: the player's emotion changed; nArg -1): nothing in the lessons (mode 11)
+// unless nArg is 1. For an emotion (PlayerEmotion.nEmotionType) of 0..4 the golfer's character gets
+// morph state CHARMORPH_RANDOM_0 (CharacterState_SetMorphState); for emotion 0 the crowd animates
+// too, by PlayerEmotion.nEmotionStrength: 0.3 of it for 3 seconds, 0.5 for 6, 0.8 for 8, all of it
+// for 10 (3 and above).
 static void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int nArg) {
     int nA;
     int nB;
@@ -494,14 +496,14 @@ static void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int
         case 2:
         case 3:
         case 4:
-            nAnim = 1;
+            nAnim = CHARMORPH_RANDOM_0;
             break;
         default:
             nAnim = -1;
             break;
         }
         if (nAnim >= 0) {
-            fn_800957B0(gPlayers[nPlayer].pChar, nAnim);
+            CharacterState_SetMorphState(gPlayers[nPlayer].pChar, nAnim);
         }
         if (nA == 0) {
             switch (nB) {
@@ -694,8 +696,7 @@ static void EVENT_SpeedgolfGo(int nPlayer, int nEvent, void* pData, int nArg) {
 static void EVENT_ScoreCardDone(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
-// Event 71: only calls Weather_IsRaining (bit 2 of a terrain block's flags) and drops the answer. Nothing
-// fires the event.
+// Event 71: only calls Weather_IsRaining and drops the answer. Nothing fires the event.
 static void EVENT_AnimationSkinReset(int nPlayer, int nEvent, void* pData, int nArg) {
     Weather_IsRaining();
 }

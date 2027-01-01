@@ -1,7 +1,7 @@
-// GoShaderObject_PrelitTexturedLine_Gc.c: the hooks of row 19 of the shader-object table, a prelit,
+// GoShaderObject_PrelitTexturedLine_Gc.c: the hooks of SD_TYPE_PRELIT_TEXTURED_LINE, a prelit,
 // textured mesh drawn in lines (the grid over the green, a line between two of a character's bones)
-// through a dynamic rendering buffer (engine.h's DynRenderBuffer). Row 0's code, except that a fill
-// with no draw list is one line strip.
+// through a dynamic rendering buffer (engine.h's DynRenderBuffer). SD_TYPE_PRELIT_TEXTURED's code,
+// except that a fill with no draw list is one line strip.
 
 #include "game_types.h"
 #include "engine.h"

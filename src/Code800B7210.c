@@ -40,38 +40,38 @@ static void fn_800B7210(s32 nStatus) {
 
     VIWaitForRetrace();
     switch (nStatus) {
-    case 5:  // DVD_STATE_COVER_OPEN
+    case DVD_STATE_COVER_OPEN:
         fn_800B6FCC(6);
         fn_800B70E8(1, 3, 6, gppDiscErrorMessages[0]);
         fn_800B70E8(2, 3, 6, gppDiscErrorMessages[1]);
         fn_800B70E8(3, 3, 6, gppDiscErrorMessages[2]);
         break;
-    case 4:  // DVD_STATE_NO_DISK
+    case DVD_STATE_NO_DISK:
         fn_800B6FCC(6);
         fn_800B70E8(1, 2, 6, gppDiscErrorMessages[3]);
-        if (fn_80110468() == 0) {
+        if (DiscCheck_GetDisc() == 0) {
             fn_800B70E8(2, 2, 6, gppDiscErrorMessages[4]);
         } else {
             fn_800B70E8(2, 2, 6, gppDiscErrorMessages[14]);
         }
         break;
-    case 6:  // DVD_STATE_WRONG_DISK
+    case DVD_STATE_WRONG_DISK:
         fn_800B6FCC(6);
         fn_800B70E8(1, 2, 4, gppDiscErrorMessages[3]);
-        if (fn_80110468() == 0) {
+        if (DiscCheck_GetDisc() == 0) {
             fn_800B70E8(2, 2, 4, gppDiscErrorMessages[4]);
         } else {
             fn_800B70E8(2, 2, 4, gppDiscErrorMessages[14]);
         }
         break;
-    case 11:  // DVD_STATE_RETRY
+    case DVD_STATE_RETRY:
         fn_800B6FCC(6);
         fn_800B70E8(1, 4, 6, gppDiscErrorMessages[5]);
         fn_800B70E8(2, 4, 6, gppDiscErrorMessages[6]);
         fn_800B70E8(3, 4, 6, gppDiscErrorMessages[7]);
         fn_800B70E8(4, 4, 6, gppDiscErrorMessages[8]);
         break;
-    case -1:  // DVD_STATE_FATAL_ERROR
+    case DVD_STATE_FATAL_ERROR:
         fn_800B6FCC(6);
         fn_800B70E8(1, 4, 6, gppDiscErrorMessages[9]);
         fn_800B70E8(2, 4, 6, gppDiscErrorMessages[10]);
@@ -108,26 +108,29 @@ u8 DiscError_WaitForDrive(void) {
         if ((Input_ReadControlPad(0) & PAD_BUTTON_A << 16) ||
             (Input_ReadControlPad(1) & PAD_BUTTON_A << 16) ||
             (Input_ReadControlPad(2) & PAD_BUTTON_A << 16) ||
-            (Input_ReadControlPad(3) & PAD_BUTTON_A << 16) || nStatus == 6 || nStatus == 10) {
-            if (nStatus != -1) {
+            (Input_ReadControlPad(3) & PAD_BUTTON_A << 16) || nStatus == DVD_STATE_WRONG_DISK
+            || nStatus == DVD_STATE_CANCELED) {
+            if (nStatus != DVD_STATE_FATAL_ERROR) {
                 fn_800066E4(1, 1, 1, 0);
             }
         } else if (gbDiscJustChanged) {
-            if (nStatus != -1) {
+            if (nStatus != DVD_STATE_FATAL_ERROR) {
                 fn_800066E4(1, 1, 1, 0);
             }
-        } else if (nStatus != -1) {
+        } else if (nStatus != DVD_STATE_FATAL_ERROR) {
             fn_800066E4(1, 0, 1, 0);
         }
-        if ((nLast == 5 && nStatus != 5) || nStatus == 6) {
+        if ((nLast == DVD_STATE_COVER_OPEN && nStatus != DVD_STATE_COVER_OPEN)
+            || nStatus == DVD_STATE_WRONG_DISK) {
             gDiscChangedTick = OSGetTick();
             gbDiscJustChanged = 1;
         }
-        if ((u32)nStatus <= 1 || nStatus == 7) {
+        if ((u32)nStatus <= DVD_STATE_BUSY || nStatus == DVD_STATE_MOTOR_STOPPED) {
             break;
         }
         if (bShown == 0) {
-            if (nStatus != 4 && nStatus != 6 && nStatus != 11) {
+            if (nStatus != DVD_STATE_NO_DISK && nStatus != DVD_STATE_WRONG_DISK
+                && nStatus != DVD_STATE_RETRY) {
                 Aud_Pause(1, 1);
             }
             Input_vStopAllVibration();

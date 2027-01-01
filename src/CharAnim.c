@@ -1,5 +1,4 @@
-// CharAnim.c (our name; EA's char_State.c in TW06 and TW07, golf/animation; its functions are
-// CharacterState_*): the golfer's animation states. Each body state (Character.nTargetState) plays
+// CharAnim.c: the golfer's animation states. Each body state (Character.nTargetState) plays
 // a clip group on the first animation player (CharacterState_UpdateSKAState,
 // CharacterState_AddSKABlendData: the swing, the idle and its fidgets, the reactions, the tap-in);
 // the second player (Character.morphAnim) plays morph libraries (MtaLib, each track a morph weight)
@@ -12,97 +11,79 @@
 #include "frontend/fe.h"
 #include "game/save.h"
 
-f32   SKA_GetTagTime(Clip* pBlend, u64 uEvent);   // an event's time (by its 64-bit id)
+static void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset, int nGroup,
+                                             SKABlendFn pfnBlend, int bFreeASAP, int nTransitionState,
+                                             f32 fStart, f32 fFrom, f32 fTo, f32 fOffset,
+                                             f32 fTransitionTime);
+static s8  GET_AMBIENT_FIDGET_COUNT(void);
+static s32 GET_IDLE_FIDGET_COUNT(void);
+static int CharacterState_UpdateGameEmotionState(Character* pChar);
+static f32 CharacterState_GetLastSKAStateID(Character* pChar);
 
-void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);
-void  CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset, int nGroup,
-                                       SKABlendFn pfnBlend, int bFreeASAP, int nTransitionState,
-                                       f32 fStart, f32 fFrom, f32 fTo, f32 fOffset,
-                                       f32 fTransitionTime);
-void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);
-s8    GET_AMBIENT_FIDGET_COUNT(void);
-s32   CharacterState_ResetFidgetState(Character* pChar);
-s32   GET_IDLE_FIDGET_COUNT(void);
-int   CharacterState_UpdateGameEmotionState(Character* pChar);
-f32   CharacterState_GetLastSKAStateID(Character* pChar);
-u8    Character_IsGolfer(Character* pChar);                        // char.c
-void  Character_PlaceFeetOnGround(Character* pChar);        // char.c
-int   Character_UpdateClubAttachment(Character* pChar, Clip* pClip);           // char.c
-void  Character_InitSKATags(Character* pChar, Clip* pBlend, f32 fStart);   // char.c
-void  fn_801141F8(struct DynChain* pChain, CharModel* pModel);   // DynChain.c
-char* Lessons_GetAnimName(void);                                    // GameMode11.c
-
-// .bss (character.h). Section note: owner by link order only. Nothing here uses it (only skalib.c's
-// SKALIB_InitModule clears [0]); it lies between LLTime.c's .bss and GoShaderObject_Glows_Gc.c's, and of
-// the units between them this is the one from skalib.c's source directory (TW06/TW07
-// golf/animation) and the one with a stripped function (below).
+// SKALIB_InitModule clears the first byte; nothing else uses it.
 u8 gAnimLibClearedBuffer[0xC8];
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283CD8), before the 0.0f CharacterState_ResetMorphState uses first; its body is unknown.
+// fake match: stands in for a function the original linker stripped, whose 1.0f still opens the
+// file's constants; its body is unknown.
 static f32 CharAnim_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// ---- sweep code (not yet cleaned up) ----
-
-void fn_80095744(Character* arg0, int arg1);
-int fn_80095780(Character* arg0);
-int fn_80095798(Character* arg0);
-void fn_800957B0(Character* arg0, int arg1);
-void fn_800957D8(Character* arg0);
-
-void fn_80095744(Character* arg0, int arg1) {
-    if ((arg0 != NULL) && (arg1 != 0xD) && (arg1 != (s32) (*(s32*)((u8*)(arg0) + 0x1C)))) {
-        (*(s32*)((u8*)(arg0) + 0x1C)) = arg1;
-        (*(s32*)((u8*)(arg0) + 0x18)) = (s32) ((*(s32*)((u8*)(arg0) + 0x18)) | 1);
-        (*(s32*)((u8*)(arg0) + 0x168)) = (s32) ((*(s32*)((u8*)(arg0) + 0x168)) & 0xFFFFFFFC);
+// Ask for body state nState (CharacterAnimStateE): CharacterState_UpdateSKAState changes to it on the
+// next update, and the animation player runs again if it was held or paused.
+void CharacterState_SetSKAState(Character* pChar, int nState) {
+    if (pChar != NULL && nState != CHARANIM_IGNORED && nState != pChar->nTargetState) {
+        pChar->nTargetState = nState;
+        pChar->uSKAFlags |= CHARSTATE_CHANGE_WAITING;
+        pChar->uFlags &= ~(SKATIME_HELD | SKATIME_PAUSED);
     }
 }
 
-int fn_80095780(Character* arg0) {
-    if (arg0 == NULL) {
+// The body state playing, -1 without a character.
+int CharacterState_GetCurrentSKAState(Character* pChar) {
+    if (pChar == NULL) {
         return -1;
     }
-    return (*(s32*)((u8*)(arg0) + 0x20));
+    return pChar->nCurState;
 }
 
-int fn_80095798(Character* arg0) {
-    if (arg0 == NULL) {
+// The body state wanted, -1 without a character.
+int CharacterState_GetTargetSKAState(Character* pChar) {
+    if (pChar == NULL) {
         return -1;
     }
-    return (*(s32*)((u8*)(arg0) + 0x1C));
+    return pChar->nTargetState;
 }
 
-void fn_800957B0(Character* arg0, int arg1) {
-    if ((arg0 != NULL) && (arg1 != (s32) (*(s32*)((u8*)(arg0) + 0x2C)))) {
-        (*(s32*)((u8*)(arg0) + 0x2C)) = arg1;
-        (*(s32*)((u8*)(arg0) + 0x28)) = (s32) ((*(s32*)((u8*)(arg0) + 0x28)) | 1);
+// Ask for morph state nState (CHARMORPH_): CharacterState_UpdateMorphState changes to it.
+void CharacterState_SetMorphState(Character* pChar, int nState) {
+    if (pChar != NULL && nState != pChar->nMorphTargetState) {
+        pChar->nMorphTargetState = nState;
+        pChar->uMorphFlags |= CHARSTATE_CHANGE_WAITING;
     }
 }
 
-void fn_800957D8(Character* arg0) {
-    if (arg0 != NULL) {
-        (*(s32*)((u8*)(arg0) + 0x20)) = 0;
-        (*(s32*)((u8*)(arg0) + 0x1C)) = 0;
-        (*(s32*)((u8*)(arg0) + 0x18)) = (s32) ((*(s32*)((u8*)(arg0) + 0x18)) & 0xFFFFFFFE);
+// Forget the body's state and any change waiting; the clip playing goes on.
+void CharacterState_ResetSKAState(Character* pChar) {
+    if (pChar != NULL) {
+        pChar->nCurState = CHARANIM_NONE;
+        pChar->nTargetState = CHARANIM_NONE;
+        pChar->uSKAFlags &= ~CHARSTATE_CHANGE_WAITING;
     }
 }
-
-// ---- end of sweep code ----
 
 // Stop the morph animations (the second player, morphAnim, and its tree morphBlend): its current
 // and target states, its waiting change and its queued transition are cleared. With bReset the tree
-// is given back and set up again as an empty blend node. In the menus (game type 3) the created
+// is given back and set up again as an empty blend node. In the menus (GAMESTATE_FE_RUN) the created
 // golfer's slider values are applied to the tree again.
 void CharacterState_ResetMorphState(Character* pChar, u8 bReset) {
     SKABlendNode* pNode;
 
     if (pChar == NULL) return;
-    pChar->nMorphCurState = 0;
-    pChar->nMorphTargetState = 0;
-    pChar->uMorphFlags &= ~1;
-    CharacterState_SetTransition(&pChar->morphAnim, 0, 0.0f);
+    pChar->nMorphCurState = CHARMORPH_NONE;
+    pChar->nMorphTargetState = CHARMORPH_NONE;
+    pChar->uMorphFlags &= ~CHARSTATE_CHANGE_WAITING;
+    CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
     if (bReset) {
         pNode = &pChar->morphBlend;
         SKABlendData_Shutdown(&pNode, 0);
@@ -110,9 +91,10 @@ void CharacterState_ResetMorphState(Character* pChar, u8 bReset) {
         SKABlender_SetBlender(pNode, SKABlender_BlendLinear, 0.5f);
     }
     if (gSession.nGameType == GAMESTATE_FE_RUN && pChar->pSliderDefs != NULL) {
-        CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
+        CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+                                                      sizeof(FE_GetCurrentProfile()->choices.aSliders),
                                                       FE_GetCurrentProfile()->choices.aSliders,
-                    &pChar->morphBlend);
+                                                      &pChar->morphBlend);
     }
 }
 
@@ -124,34 +106,35 @@ void CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime) {
     pTime->fTransitionTime = fTime;
 }
 
-// Work out a clip's blend window aBlend (EA's TSKABlendInfo): [0] and [1] its start and end in the
-// clip, [2] its event 2 (ball hit) time (fFrom -70000 only, else [1]), [3] and [4] the start and
-// end on the player's clock, [5] fOffset. fFrom and fTo may be markers: -40000 and -50000 take the
-// clip's pBlendClip last and first key times, -90000 (fFrom) CharacterState_GetLastSKAStateID, -70000
-// (fFrom) afSwingTop[1], first cutting the body's tree off at its time (SKABlender_ClampT1); other
-// negatives take 0 and the clip's length (fDuration). fStart -10000 starts the window at the tree's end.
-// With aPrev, the window starts with the previous one and is scaled so its span up to event 2
-// matches the previous one's. The result is the window's length on the clock.
-f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* aBlend, f32 fFrom, f32 fTo,
-                                f32 fStart, f32 fOffset) {
+// Work out a clip's blend window aBlend: [0] and [1] its start and end in the clip, [2] its event 2
+// (ball hit) time (fFrom ANIMTIME_SWING_TOP only, else [1]), [3] and [4] the start and end on the
+// player's clock, [5] fOffset. fFrom and fTo may be markers: ANIMTIME_LAST_KEY and
+// ANIMTIME_FIRST_KEY take the clip's pBlendClip last and first key times, ANIMTIME_HALFWAY_TO_HIT (fFrom)
+// CharacterState_GetLastSKAStateID, ANIMTIME_SWING_TOP (fFrom) afSwingTop[1], first cutting the
+// body's tree off at its time (SKABlender_ClampT1); other negatives take 0 and the clip's
+// length. fStart ANIMTIME_END starts the window at the tree's end. With aPrev, the window starts
+// with the previous one and is scaled so its span up to event 2 matches the previous one's. The
+// result is the window's length on the clock.
+static f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* aBlend, f32 fFrom,
+                                       f32 fTo, f32 fStart, f32 fOffset) {
     aBlend[2] = -1.0f;
     if (pClip->pBlendClip != NULL) {
-        if (-40000.0f == fFrom) {
+        if (ANIMTIME_LAST_KEY == fFrom) {
             aBlend[0] = pClip->pBlendClip->fEndTime;
-        } else if (-50000.0f == fFrom) {
+        } else if (ANIMTIME_FIRST_KEY == fFrom) {
             aBlend[0] = pClip->pBlendClip->fStartTime;
-        } else if (-90000.0f == fFrom) {
+        } else if (ANIMTIME_HALFWAY_TO_HIT == fFrom) {
             aBlend[0] = CharacterState_GetLastSKAStateID(pChar);
-        } else if (-70000.0f == fFrom) {
+        } else if (ANIMTIME_SWING_TOP == fFrom) {
             aBlend[0] = pChar->afSwingTop[1];
             aBlend[2] = SKA_GetTagTime(pClip, 2);
             SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, pChar->fAnimTime);
         } else if (fFrom < 0.0f) {
             aBlend[0] = 0.0f;
         }
-        if (-40000.0f == fTo) {
+        if (ANIMTIME_LAST_KEY == fTo) {
             aBlend[1] = pClip->pBlendClip->fEndTime;
-        } else if (-50000.0f == fTo) {
+        } else if (ANIMTIME_FIRST_KEY == fTo) {
             aBlend[1] = pClip->pBlendClip->fStartTime;
         } else if (fTo < 0.0f) {
             aBlend[1] = pClip->fDuration;
@@ -167,7 +150,7 @@ f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* 
     if (aBlend[2] < 0.0f) {
         aBlend[2] = aBlend[1];
     }
-    if (-10000.0f == fStart) {
+    if (ANIMTIME_END == fStart) {
         aBlend[3] = fOffset + SKABlender_GetEndTime(&pChar->blend);
     } else {
         aBlend[3] = fStart + fOffset;
@@ -183,20 +166,21 @@ f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* 
     return aBlend[4] - aBlend[3];
 }
 
-// Play clip group nGroup (EA's eIGSkaStates) on the golfer's body; nothing at style -1. The clip is
-// pBlend again for fFrom -70000, the one kept for groups 5, 6, 10 and 9, or else Char_SetClip's
-// pick (in a lesson, group 1 by the lesson's name). The putting clip "gplptt12" first turns the
-// root bone square to the ground under the golfer. With bReset the blend tree starts over. The
-// window comes from SKABlend_CalculateBlendInfo (fStart -20000: the player's time now). The
-// transition to nTransitionState comes at fTransitionTime (-20000 the player's time, -10000 the
-// tree's end, -30000 its start) plus a negative fOffset. A clip with its own morph library
-// (pMtaLib) starts that too (CharacterState_PlayClipMorphs).
+// Play clip group nGroup (eIGSkaStates) on the golfer's body; nothing at style -1. The clip is
+// pBlend again for fFrom ANIMTIME_SWING_TOP, the one kept for the reactions, IGSKA_REMOVE_BALL and
+// IGSKA_TAP_IN, or else Char_SetClip's pick (in a lesson, IGSKA_PRESHOT by the lesson's name). The
+// putting clip "gplptt12" first turns the root bone square to the ground under the golfer. With
+// bReset the blend tree starts over. The window comes from SKABlend_CalculateBlendInfo (fStart
+// ANIMTIME_NOW: the player's time now). The transition to nTransitionState comes at fTransitionTime
+// (ANIMTIME_NOW the player's time, ANIMTIME_END the tree's end, ANIMTIME_START its start) plus a
+// negative fOffset. A clip with its own morph library (pMtaLib) starts that too
+// (CharacterState_PlayClipMorphs).
 void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKABlendFn pfnBlend,
                                     int bFreeASAP, int nTransitionState, f32 fStart, f32 fFrom,
                                     f32 fTo, f32 fOffset, f32 fTransitionTime) {
     SKABlendNode* pNode;
     SKABlendNode* pNew;
-    f32 aBlend[18];            // only [0]-[5] are used; EA's frame has room for 18 (true size unknown)
+    f32 aBlend[18];            // as in SKABlend_CalculateBlendInfo; only [0] to [5] are used
     f32 m[4][4];
     f32 vNormal[4];
     Clip* pClip;
@@ -207,25 +191,26 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
     if (pChar->nStyle == -1) return;
     pNode = &pChar->blend;
     pNew = NULL;
-    pChar->uCharFlags &= ~0x8000;
+    pChar->uCharFlags &= ~CHARACTER_STANCE_ON_SLOPE;
     pChar->nGroup = nGroup;
     pChar->uFlags &= 0x818;
-    if (-70000.0f == fFrom && pChar->pBlend != NULL) {
+    if (ANIMTIME_SWING_TOP == fFrom && pChar->pBlend != NULL) {
         pClip = pChar->pBlend;
     } else {
-        if ((nGroup == 5 || nGroup == 10 || nGroup == 6) && pChar->pReactionClip != NULL) {
+        if ((nGroup == IGSKA_REACTION || nGroup == IGSKA_REACTION_2 || nGroup == IGSKA_REMOVE_BALL) &&
+            pChar->pReactionClip != NULL) {
             pClip = pChar->pReactionClip;
-        } else if (nGroup == 9 && pChar->pTapInClip != NULL) {
+        } else if (nGroup == IGSKA_TAP_IN && pChar->pTapInClip != NULL) {
             pClip = pChar->pTapInClip;
         } else {
             pName = NULL;
-            if (Lessons_IsRunning() && nGroup == 1) {
+            if (Lessons_IsRunning() && nGroup == IGSKA_PRESHOT) {
                 pName = Lessons_GetAnimName();
             }
             pClip = Char_SetClip(pChar, nGroup, pChar->nStyle, pName);
-            if (nGroup == 5 || nGroup == 10 || nGroup == 6) {
+            if (nGroup == IGSKA_REACTION || nGroup == IGSKA_REACTION_2 || nGroup == IGSKA_REMOVE_BALL) {
                 pChar->pReactionClip = pClip;
-            } else if (nGroup == 9) {
+            } else if (nGroup == IGSKA_TAP_IN) {
                 pChar->pTapInClip = pClip;
             }
         }
@@ -241,7 +226,7 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
             m[3][3] = 1.0f;
             LLMath_CopyMat34(m, pChar->pModel->pMatrices[0]);
             Quat_BuildFromMatrix(m, pChar->pModel->pBones->qLocalRot);
-            pChar->uCharFlags |= 0x8000;
+            pChar->uCharFlags |= CHARACTER_STANCE_ON_SLOPE;
         }
         strcpy(pChar->szLastClip, pClip->name);
         EVENT_Trigger(pChar->nPlayer, 0x48, NULL, nGroup);
@@ -258,11 +243,11 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
         pChar->fAnimTime = 0.0f;
         SKABlendData_Shutdown(&pNode, 0);
         SKABlendData_Init(&pNode, 1, pNode->nFormat, pfnBlend, bFreeASAP);
-        fn_801141F8(pChar->pModel->pPonytailChain, pChar->pModel);
-        fn_801141F8(pChar->pModel->pRightChestChain, pChar->pModel);
-        fn_801141F8(pChar->pModel->pLeftChestChain, pChar->pModel);
+        DynChain_Reset(pChar->pModel->pTailChain, pChar->pModel);
+        DynChain_Reset(pChar->pModel->pRightBustChain, pChar->pModel);
+        DynChain_Reset(pChar->pModel->pLeftBustChain, pChar->pModel);
     }
-    if (-20000.0f == fStart) {
+    if (ANIMTIME_NOW == fStart) {
         fStart = pChar->fAnimTime;
     }
     SKABlend_CalculateBlendInfo(pChar, NULL, pClip, aBlend, fFrom, fTo, fStart, fOffset);
@@ -276,11 +261,11 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
     pChar->nPlays = 1;
     pChar->fAnimStart = pNode->fStart;
     pChar->fAnimEnd = pNode->fEnd;
-    if (-20000.0f == fTransitionTime) {
+    if (ANIMTIME_NOW == fTransitionTime) {
         fTransitionTime = pChar->fAnimTime;
-    } else if (-10000.0f == fTransitionTime) {
+    } else if (ANIMTIME_END == fTransitionTime) {
         fTransitionTime = pNode->fEnd;
-    } else if (-30000.0f == fTransitionTime) {
+    } else if (ANIMTIME_START == fTransitionTime) {
         fTransitionTime = pNode->fStart;
     }
     if (fOffset < 0.0f) {
@@ -294,16 +279,17 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
 }
 
 // Play pLib (a morph library: an item of a 'MAL ' bank, or a clip's pMtaLib) on the morph player
-// (morphAnim, tree morphBlend) from fFrom to fTo, starting at fStart on the player's clock (-20000:
-// its time now); negative fFrom and fTo mean 0 and the library's end. With bReset the tree starts
-// over. The transition to nTransitionState comes at fTransitionTime (-20000 the player's time,
-// -10000 the tree's end, -30000 its start) plus a negative fOffset. In the menus (game type 3) the
-// created golfer's slider values are applied again. nGroup is not used; every caller passes it
-// (CharacterState_UpdateMorphState: the MAL group pLib came from).
-void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset, int nGroup,
-                                      SKABlendFn pfnBlend, int bFreeASAP, int nTransitionState,
-                                      f32 fStart, f32 fFrom, f32 fTo, f32 fOffset,
-                                      f32 fTransitionTime) {
+// (morphAnim, tree morphBlend) from fFrom to fTo, starting at fStart on the player's clock
+// (ANIMTIME_NOW: its time now); negative fFrom and fTo mean 0 and the library's end. With bReset
+// the tree starts over. The transition to nTransitionState comes at fTransitionTime (ANIMTIME_NOW
+// the player's time, ANIMTIME_END the tree's end, ANIMTIME_START its start) plus a negative
+// fOffset. In the menus (GAMESTATE_FE_RUN) the created golfer's slider values are applied again.
+// nGroup is not used; every caller passes it (CharacterState_UpdateMorphState: the MAL group pLib
+// came from).
+static void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset, int nGroup,
+                                             SKABlendFn pfnBlend, int bFreeASAP, int nTransitionState,
+                                             f32 fStart, f32 fFrom, f32 fTo, f32 fOffset,
+                                             f32 fTransitionTime) {
     SKABlendNode* pNode = &pChar->morphBlend;
     SKABlendNode* pNew = NULL;
     f32 aBlend[6];
@@ -315,7 +301,7 @@ void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset,
         SKABlendData_Shutdown(&pNode, 0);
         SKABlendData_Init(&pNode, 1, pNode->nFormat, pfnBlend, bFreeASAP);
     }
-    if (-20000.0f == fStart) {
+    if (ANIMTIME_NOW == fStart) {
         fStart = pChar->morphAnim.fTime;
     }
     if (fFrom < 0.0f) {
@@ -337,11 +323,11 @@ void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset,
     pChar->morphAnim.nPlays = 1;
     pChar->morphAnim.fStart = pNode->fStart;
     pChar->morphAnim.fEnd = pNode->fEnd;
-    if (-20000.0f == fTransitionTime) {
+    if (ANIMTIME_NOW == fTransitionTime) {
         fTransitionTime = pChar->morphAnim.fTime;
-    } else if (-10000.0f == fTransitionTime) {
+    } else if (ANIMTIME_END == fTransitionTime) {
         fTransitionTime = pNode->fEnd;
-    } else if (-30000.0f == fTransitionTime) {
+    } else if (ANIMTIME_START == fTransitionTime) {
         fTransitionTime = pNode->fStart;
     }
     if (fOffset < 0.0f) {
@@ -350,14 +336,16 @@ void CharacterState_AddMorphBlendData(Character* pChar, MtaLib* pLib, u8 bReset,
     CharacterState_SetTransition(&pChar->morphAnim, nTransitionState, fTransitionTime);
     pChar->pMorphLib = pLib;
     if (gSession.nGameType == GAMESTATE_FE_RUN && pChar->pSliderDefs != NULL) {
-        CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
+        CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+                                                      sizeof(FE_GetCurrentProfile()->choices.aSliders),
                                                       FE_GetCurrentProfile()->choices.aSliders,
-                    &pChar->morphBlend);
+                                                      &pChar->morphBlend);
     }
 }
 
 // Play a body clip's own morph library pLib (Clip.pMtaLib) on the morph player, to its end, in
-// morph state 4; state 5 follows at the end (0.95 earlier while the body is in state 5). Without
+// CHARMORPH_CLIP; CHARMORPH_ENDED follows at the end (0.95 earlier while the body is in
+// CHARANIM_ADDRESS). Without
 // bReset the morph tree is first cut off at fOffset past the player's time (SKABlender_ClampT1) so
 // the library blends in; with it the tree starts over.
 void CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset) {
@@ -365,119 +353,117 @@ void CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 
     if (!bReset) {
         SKABlender_ClampT1(&pChar->morphBlend, &pChar->morphAnim, pChar->morphAnim.fTime + fOffset);
     }
-    CharacterState_AddMorphBlendData(pChar, pLib, bReset, 0, SKABlender_BlendLinear, 1, 5, -20000.0f,
-                                     -30000.0f,
-                                     -10000.0f, 0.0f, -10000.0f);
-    pChar->nMorphTargetState = 4;
-    pChar->nMorphCurState = 4;
-    pChar->uMorphFlags |= 1;
-    if (pChar->nCurState == 5) {
+    CharacterState_AddMorphBlendData(pChar, pLib, bReset, 0, SKABlender_BlendLinear, 1,
+                                     CHARMORPH_ENDED, ANIMTIME_NOW,
+                                     ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
+    pChar->nMorphTargetState = CHARMORPH_CLIP;
+    pChar->nMorphCurState = CHARMORPH_CLIP;
+    pChar->uMorphFlags |= CHARSTATE_CHANGE_WAITING;
+    if (pChar->nCurState == CHARANIM_ADDRESS) {
         pChar->morphAnim.fTransitionTime -= 0.95f;
     }
 }
 
 // Start the idle's fidget count over: GET_AMBIENT_FIDGET_COUNT ambient idles before the idle clip,
-// and no idle or fidget pending. Returns clip group 2, the ambient idle.
+// and no idle or fidget pending. Returns the ambient idle's clip group.
 s32 CharacterState_ResetFidgetState(Character* pChar) {
     pChar->nAmbientFidgets = GET_AMBIENT_FIDGET_COUNT();
     pChar->nIdleFidgets = 0;
     pChar->bFidgeting = 0;
-    return 2;
+    return IGSKA_AMBIENT_IDLE;
 }
 
-// A random count of 8 to 10: how many times the idle picks the ambient idle (group 2) before the
-// idle clip (group 3).
-s8 GET_AMBIENT_FIDGET_COUNT(void) {
+// A random count of 8 to 10: how many times the idle picks IGSKA_AMBIENT_IDLE before IGSKA_IDLE.
+static s8 GET_AMBIENT_FIDGET_COUNT(void) {
     return Misc_RandFunc(RANDOM_PRESENTATION) % 3 + 8;
 }
 
-// Whether the golfer is not playing a fidget (group 4, bFidgeting set): the idle (state 5) keeps
-// its IK on only then (CharacterState_UpdateSKAState, Character_SetupForShot).
+// Whether the golfer is not playing a fidget (bFidgeting): CHARANIM_ADDRESS keeps its IK on only
+// then (CharacterState_UpdateSKAState, Character_SetupForShot).
 u8 CharacterState_IsNotFidgeting(Character* pChar) {
     return pChar->bFidgeting != 1;
 }
 
-// The idle's clip group (EA's fidget cycle), picked each time state 5 starts in a round (game type
-// 6) with the body already in state 5: the ambient idle (group 2) until the ambient count
-// nAmbientFidgets runs out, then the idle (group 3) for the idle count nIdleFidgets
-// (GET_IDLE_FIDGET_COUNT), then a fidget (group 4, bFidgeting set) if the library has one for this
-// style, club class and clip key that is not flagged 1; after the fidget, or without one, the count
-// starts over. From another state the count starts over (CharacterState_ResetFidgetState); outside
-// a round it is always group 2.
-s32 CharacterState_UpdateFidgetState(Character* pChar) {
-    s32 nState;
+// The idle's clip group, picked each time CHARANIM_ADDRESS starts during a hole with the body already
+// in it: IGSKA_AMBIENT_IDLE until nAmbientFidgets runs out, then IGSKA_IDLE until nIdleFidgets does
+// (GET_IDLE_FIDGET_COUNT), then IGSKA_FIDGET (bFidgeting set) if the library has one for this style,
+// club class and clip key that is not flagged 1. After the fidget, or without one, the count starts
+// over, as it does coming from another state (CharacterState_ResetFidgetState). Outside a hole it is
+// always IGSKA_AMBIENT_IDLE.
+static s32 CharacterState_UpdateFidgetState(Character* pChar) {
+    s32 nGroup;
     u32 uFlags;
     s32 nCount;
     int nClub;
 
-    nState = 2;
-    if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE) return 2;
+    nGroup = IGSKA_AMBIENT_IDLE;
+    if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE) return IGSKA_AMBIENT_IDLE;
     switch (pChar->nCurState) {
-    case 5:
+    case CHARANIM_ADDRESS:
         if (pChar->nAmbientFidgets > 0) {
             if (--pChar->nAmbientFidgets <= 0) {
                 pChar->nAmbientFidgets = 0;
                 pChar->nIdleFidgets = GET_IDLE_FIDGET_COUNT();
-                nState = 3;
+                nGroup = IGSKA_IDLE;
             } else {
-                nState = 2;
+                nGroup = IGSKA_AMBIENT_IDLE;
             }
         } else if (pChar->nIdleFidgets > 0) {
             if (--pChar->nIdleFidgets <= 0) {
                 uFlags = 0;
                 nCount = 0;
                 pChar->nIdleFidgets = 0;
-                if (pChar->pLib->groups[4] >= 0) {
+                if (pChar->pLib->groups[IGSKA_FIDGET] >= 0) {
                     nClub = pChar->nClubClass;
-                    if (nClub == 1) {
-                        nClub = 0;
+                    if (nClub == CLUBCLASS_FAIRWAY_WOOD) {
+                        nClub = CLUBCLASS_DRIVER;
                     }
-                    AnimLib_Find(pChar->pLib, 4, pChar->nStyle, nClub, pChar->nClipKey, &nCount, &uFlags,
-                                 NULL, NULL);
+                    AnimLib_Find(pChar->pLib, IGSKA_FIDGET, pChar->nStyle, nClub, pChar->nClipKey,
+                                 &nCount, &uFlags, NULL, NULL);
                     if (!(uFlags & 1)) {
                         pChar->bFidgeting = 1;
-                        nState = 4;
+                        nGroup = IGSKA_FIDGET;
                         break;
                     }
                 }
                 pChar->bFidgeting = 0;
                 pChar->nAmbientFidgets = GET_AMBIENT_FIDGET_COUNT();
-                nState = 2;
+                nGroup = IGSKA_AMBIENT_IDLE;
             } else {
-                nState = 3;
+                nGroup = IGSKA_IDLE;
             }
         } else if (pChar->bFidgeting > 0) {
             pChar->bFidgeting = 0;
             pChar->nAmbientFidgets = GET_AMBIENT_FIDGET_COUNT();
-            nState = 2;
+            nGroup = IGSKA_AMBIENT_IDLE;
         }
         break;
     default:
-        nState = CharacterState_ResetFidgetState(pChar);
+        nGroup = CharacterState_ResetFidgetState(pChar);
     }
-    return nState;
+    return nGroup;
 }
 
-// Draws a random number it does not use and returns 1: how many times the idle clip (group 3) plays
-// before a fidget (group 4).
-s32 GET_IDLE_FIDGET_COUNT(void) {
+// Draws a random number it does not use and returns 1: how many times IGSKA_IDLE plays before a
+// fidget.
+static s32 GET_IDLE_FIDGET_COUNT(void) {
     Misc_RandFunc(RANDOM_PRESENTATION);
     return 1;
 }
 
-// TW06: CharacterState_UpdateGameEmotionState. Set the golfer's emotion (the style his clips are
+// Set the golfer's emotion (the style his clips are
 // picked with, Character_SetEmotion) from his player's reaction type (emotion.c, 0..9) through a
 // table, and return the type.
-int CharacterState_UpdateGameEmotionState(Character* pChar) {
+static int CharacterState_UpdateGameEmotionState(Character* pChar) {
     int aEmotion[10] = {5, 6, 7, 2, 1, 0, 3, 4, 5, 2};
     int nType = fn_8006AA9C(pChar->nPlayer);
     Character_SetEmotion(pChar, aEmotion[nType]);
     return nType;
 }
 
-// TW06: CharacterState_SetTapInState. Animation 11, the gimme tap-in: the style is the score the
+// The conceded tap-in: the style is the score the
 // tap-in will give (under par 6, par 5, over par 2; the style-0 branch repeats the par test and can
-// never be taken), then clip group 9 plays. Which clip that is comes from the golfer's animation
+// never be taken), then IGSKA_TAP_IN plays. Which clip that is comes from the golfer's animation
 // library (AnimLib_Pick): the two standard tap-ins, plus the pool-cue tap-in for a few golfers.
 void CharacterState_SetTapInState(Character* pChar) {
     int nScore;
@@ -492,21 +478,20 @@ void CharacterState_SetTapInState(Character* pChar) {
     } else {
         Character_SetEmotion(pChar, 2);
     }
-    CharacterState_AddSKABlendData(pChar, 1, 9, SKABlender_BlendLinear, 1, 8, -10000.0f, -30000.0f,
-                                   -10000.0f, 0.0f,
-                                   -10000.0f);
+    CharacterState_AddSKABlendData(pChar, 1, IGSKA_TAP_IN, SKABlender_BlendLinear, 1,
+                                   CHARANIM_HOLD_END, ANIMTIME_END,
+                                   ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
 }
 
-// The body's state change (EA's CharacterAnimStateE: nTargetState the target, nCurState the current
-// state). Once the player's time reaches the queued transition (nTransitionState at
-// fTransitionTime) that becomes the target; while a change is waiting (uSKAFlags bit 0) the
-// target's clip group plays: 1 group 1 (16 on the tee with options nWind >= 1 and aOnOffOptions[6] off, or 1
-// in 10 with club 0-5; slot 0 only), 2 the clip playing jumps to its end (or start), 3 group 8, 4
-// group 7, 5 the idle (CharacterState_UpdateFidgetState), 6 the backswing and 7 the downswing
-// (group 0), 8 no new clip (flag 0x40, event 0xB), 9 the reaction (group 5, or 10 for reaction
-// types 8 and 9), 10 group 14, 11 the tap-in, 12 group 6, 14 group 11 (clip key 6 on the tee, else
-// 0). Then the skeleton's IK is turned on or off (blended over fIKTransitionTime where the state
-// asks) and the target becomes the current state.
+// The body's state change. Once the player's time reaches the queued transition (fTransitionTime),
+// nTransitionState becomes the target; while a change is waiting the target's clip group plays:
+// - the pre-shot is IGSKA_TEE_PRESHOT on the tee when there is wind and option aOnOffOptions[6] is off, or
+//   one time in ten with a driver; only the golfers of the male slot have one
+// - CHARANIM_STAND jumps to the end (or the start) of the clip already playing when it follows on
+// - CHARANIM_HOLD_END starts no clip: the player sways about the time it stopped at
+// - CHARANIM_WATCH_BALL looks its clip up with key 6 on the tee, 0 elsewhere.
+// Then the skeleton's IK is turned on or off (blended over fIKTransitionTime where the state asks)
+// and the target becomes the current state.
 void CharacterState_UpdateSKAState(Character* pChar) {
     f32 fIKTransitionTime = 0.25f;
     u8 bEnableIK = 0;
@@ -520,80 +505,81 @@ void CharacterState_UpdateSKAState(Character* pChar) {
     f32 fOffset;
     f32 fLag;
 
-    if (pChar->nTransitionState != 0 && pChar->fAnimTime >= pChar->fTransitionTime) {
+    if (pChar->nTransitionState != CHARANIM_NONE && pChar->fAnimTime >= pChar->fTransitionTime) {
         pChar->nTargetState = pChar->nTransitionState;
-        pChar->uSKAFlags |= 1;
+        pChar->uSKAFlags |= CHARSTATE_CHANGE_WAITING;
     }
-    if (!(pChar->uSKAFlags & 1)) return;
+    if (!(pChar->uSKAFlags & CHARSTATE_CHANGE_WAITING)) return;
     switch (pChar->nTargetState) {
-    case 1:
-        nGroup = 1;
-        if (gPlayers[pChar->nPlayer].ball.nLie == 0 && gSession.options.aOnOffOptions[6] == 0 &&
+    case CHARANIM_PRESHOT:
+        nGroup = IGSKA_PRESHOT;
+        if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e && gSession.options.aOnOffOptions[6] == 0 &&
             gSession.options.nWind >= 1 && pChar->nSlot == ANIM_SLOT_MALE) {
-            nGroup = 16;
-        } else if (gPlayers[pChar->nPlayer].ball.nLie == 0 && gPlayers[pChar->nPlayer].nClub >= 0 &&
-                   gPlayers[pChar->nPlayer].nClub <= 5 && Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 10
-                           && pChar->nSlot == ANIM_SLOT_MALE) {
-            nGroup = 16;
+            nGroup = IGSKA_TEE_PRESHOT;
+        } else if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e &&
+                   gPlayers[pChar->nPlayer].nClub >= CLUB_DRIVER1_e &&
+                   gPlayers[pChar->nPlayer].nClub <= CLUB_DRIVER6_e &&
+                   Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 10 && pChar->nSlot == ANIM_SLOT_MALE) {
+            nGroup = IGSKA_TEE_PRESHOT;
         }
-        CharacterState_AddSKABlendData(pChar, 1, nGroup, SKABlender_BlendLinear, 1, 2, -10000.0f, -30000.0f,
-                                       -10000.0f,
-                                       0.0f, -10000.0f);
+        CharacterState_AddSKABlendData(pChar, 1, nGroup, SKABlender_BlendLinear, 1,
+                                       CHARANIM_STAND, ANIMTIME_END,
+                                       ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         break;
-    case 10:
-        CharacterState_AddSKABlendData(pChar, 1, 14, SKABlender_BlendLinear, 1, 0, -10000.0f, -30000.0f,
-                                       -10000.0f, 0.0f,
-                                       -10000.0f);
+    case CHARANIM_DROP_BALL:
+        CharacterState_AddSKABlendData(pChar, 1, IGSKA_DROP_BALL, SKABlender_BlendLinear, 1,
+                                       CHARANIM_NONE, ANIMTIME_END,
+                                       ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         Character_PlaceFeetOnGround(pChar);
         break;
-    case 2:
+    case CHARANIM_STAND:
         switch (pChar->nCurState) {
-        case 4:
-        case 1:
-            SKATime_SetTime(pChar->anim, -10000.0f);
-            CharacterState_SetTransition((TSKATime*)pChar->anim, 0, -10000.0f);
+        case CHARANIM_ADDRESS_TO_STAND:
+        case CHARANIM_PRESHOT:
+            SKATime_SetTime(pChar->anim, ANIMTIME_END);
+            CharacterState_SetTransition((TSKATime*)pChar->anim, CHARANIM_NONE, ANIMTIME_END);
             break;
-        case 3:
-            SKATime_SetTime(pChar->anim, -30000.0f);
-            CharacterState_SetTransition((TSKATime*)pChar->anim, 0, -10000.0f);
+        case CHARANIM_STAND_TO_ADDRESS:
+            SKATime_SetTime(pChar->anim, ANIMTIME_START);
+            CharacterState_SetTransition((TSKATime*)pChar->anim, CHARANIM_NONE, ANIMTIME_END);
             break;
         default:
-            CharacterState_AddSKABlendData(pChar, 1, 1, SKABlender_BlendLinear, 1, 0, -10000.0f, -30000.0f,
-                                           -10000.0f,
-                                           0.0f, -10000.0f);
-            SKATime_SetTime(pChar->anim, -10000.0f);
+            CharacterState_AddSKABlendData(pChar, 1, IGSKA_PRESHOT, SKABlender_BlendLinear, 1,
+                                           CHARANIM_NONE, ANIMTIME_END,
+                                           ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
+            SKATime_SetTime(pChar->anim, ANIMTIME_END);
             break;
         }
         break;
-    case 3:
+    case CHARANIM_STAND_TO_ADDRESS:
         bReset = 0;
-        if (pChar->nCurState != 2) {
+        if (pChar->nCurState != CHARANIM_STAND) {
             bReset = 1;
         }
-        CharacterState_AddSKABlendData(pChar, bReset, 8, SKABlender_BlendLinear, 1, 5, -10000.0f, -30000.0f,
-                                       -10000.0f,
-                                       0.0f, -10000.0f);
+        CharacterState_AddSKABlendData(pChar, bReset, IGSKA_STAND_TO_ADDRESS, SKABlender_BlendLinear, 1,
+                                       CHARANIM_ADDRESS, ANIMTIME_END,
+                                       ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         break;
-    case 4:
+    case CHARANIM_ADDRESS_TO_STAND:
         bReset = 0;
-        if (pChar->nCurState != 5) {
+        if (pChar->nCurState != CHARANIM_ADDRESS) {
             bReset = 1;
         }
-        CharacterState_AddSKABlendData(pChar, bReset, 7, SKABlender_BlendLinear, 1, 2, -20000.0f, -30000.0f,
-                                       -10000.0f,
-                                       0.0f, -10000.0f);
+        CharacterState_AddSKABlendData(pChar, bReset, IGSKA_ADDRESS_TO_STAND, SKABlender_BlendLinear, 1,
+                                       CHARANIM_STAND, ANIMTIME_NOW,
+                                       ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         break;
-    case 5:
+    case CHARANIM_ADDRESS:
         bReset = 0;
         fOffset = 0.0f;
-        if (pChar->uCharFlags & 0x80) {
-            pChar->uCharFlags &= ~0x80;
+        if (pChar->uCharFlags & CHARACTER_CLUB_CHANGED) {
+            pChar->uCharFlags &= ~CHARACTER_CLUB_CHANGED;
             switch (pChar->nCurState) {
-            case 6:
+            case CHARANIM_BACKSWING:
                 SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, pChar->fAnimTime);
                 fOffset = 0.35f;
                 break;
-            case 5:
+            case CHARANIM_ADDRESS:
                 SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, 0.25f + pChar->fAnimTime);
                 fOffset = 0.0f;
                 break;
@@ -604,55 +590,55 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             nGroup = CharacterState_ResetFidgetState(pChar);
         } else {
             switch (pChar->nCurState) {
-            case 6:
+            case CHARANIM_BACKSWING:
                 SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, pChar->fAnimTime);
                 fOffset = 0.35f;
                 break;
-            case 1:
-            case 3:
-            case 5:
+            case CHARANIM_PRESHOT:
+            case CHARANIM_STAND_TO_ADDRESS:
+            case CHARANIM_ADDRESS:
                 break;
-            case 2:
-            case 4:
+            case CHARANIM_STAND:
+            case CHARANIM_ADDRESS_TO_STAND:
             default:
                 bReset = 1;
                 break;
             }
             nGroup = CharacterState_UpdateFidgetState(pChar);
         }
-        CharacterState_AddSKABlendData(pChar, bReset, nGroup, SKABlender_BlendLinear, 1, 5, -20000.0f,
-                                       -30000.0f,
-                                       -10000.0f, fOffset, -10000.0f);
+        CharacterState_AddSKABlendData(pChar, bReset, nGroup, SKABlender_BlendLinear, 1,
+                                       CHARANIM_ADDRESS, ANIMTIME_NOW,
+                                       ANIMTIME_START, ANIMTIME_END, fOffset, ANIMTIME_END);
         bEnableIK = CharacterState_IsNotFidgeting(pChar);
         bTransitionIK = 1;
         pChar->fTransitionTime -= 1.0f;
         break;
-    case 6:
+    case CHARANIM_BACKSWING:
         bReset = 0;
         switch (pChar->nCurState) {
-        case 5:
+        case CHARANIM_ADDRESS:
             SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, 0.25f + pChar->fAnimTime);
             break;
         default:
             bReset = 1;
             break;
         }
-        CharacterState_AddSKABlendData(pChar, bReset, 0, SKABlender_BlendLinear, 1, 0, -20000.0f, -50000.0f,
-                                       -40000.0f,
-                                       0.0f, -10000.0f);
+        CharacterState_AddSKABlendData(pChar, bReset, IGSKA_SWING, SKABlender_BlendLinear, 1,
+                                       CHARANIM_NONE, ANIMTIME_NOW,
+                                       ANIMTIME_FIRST_KEY, ANIMTIME_LAST_KEY, 0.0f, ANIMTIME_END);
         bEnableIK = 1;
         bTransitionIK = 1;
-        CharacterState_SetTransition(&pChar->morphAnim, 0, 0.0f);
+        CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-            pChar->nMorphCurState = 0;
-            pChar->nMorphTargetState = 0;
-            fn_800957B0(pChar, 1);
+            pChar->nMorphCurState = CHARMORPH_NONE;
+            pChar->nMorphTargetState = CHARMORPH_NONE;
+            CharacterState_SetMorphState(pChar, CHARMORPH_RANDOM_0);
         }
         break;
-    case 7:
+    case CHARANIM_DOWNSWING:
         bReset = 0;
         switch (pChar->nCurState) {
-        case 6:
+        case CHARANIM_BACKSWING:
             fLag = pChar->afSwingTop[3];
             break;
         default:
@@ -660,42 +646,41 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             fLag = 0.0f;
             break;
         }
-        pChar->uFlags &= ~0x40;
+        pChar->uFlags &= ~SKATIME_BACKWARD;
         SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, pChar->fAnimTime);
-        CharacterState_AddSKABlendData(pChar, bReset, 0, SKABlender_BlendLinear, 1, 8, -20000.0f, -70000.0f,
-                                       -10000.0f,
-                                       fLag, -10000.0f);
+        CharacterState_AddSKABlendData(pChar, bReset, IGSKA_SWING, SKABlender_BlendLinear, 1,
+                                       CHARANIM_HOLD_END, ANIMTIME_NOW,
+                                       ANIMTIME_SWING_TOP, ANIMTIME_END, fLag, ANIMTIME_END);
         bEnableIK = 1;
         break;
-    case 14:
+    case CHARANIM_WATCH_BALL:
         nOldClipKey = pChar->nClipKey;
-        if (gPlayers[pChar->nPlayer].ball.nLie == 0) {
+        if (gPlayers[pChar->nPlayer].ball.nLie == LIE_TEE_e) {
             pChar->nClipKey = 6;
         } else {
             pChar->nClipKey = 0;
         }
-        // EA's code resets the blend tree either way
         switch (pChar->nCurState) {
-        case 7:
+        case CHARANIM_DOWNSWING:
             bReset = 1;
             break;
         default:
             bReset = 1;
             break;
         }
-        CharacterState_AddSKABlendData(pChar, bReset, 11, SKABlender_BlendLinear, 1, 8, -20000.0f, -30000.0f,
-                                       -10000.0f,
-                                       0.0f, -10000.0f);
+        CharacterState_AddSKABlendData(pChar, bReset, IGSKA_WATCH_BALL, SKABlender_BlendLinear, 1,
+                                       CHARANIM_HOLD_END, ANIMTIME_NOW,
+                                       ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         pChar->nClipKey = nOldClipKey;
         bEnableIK = 0;
         break;
-    case 8:
-        pChar->uFlags &= ~1;
-        pChar->uFlags |= 0x40;
+    case CHARANIM_HOLD_END:
+        pChar->uFlags &= ~SKATIME_HELD;
+        pChar->uFlags |= SKATIME_BACKWARD;
         pChar->fIdleClock = 0.0f;
         pChar->fIdleCentre = pChar->fAnimTime;
-        CharacterState_SetTransition((TSKATime*)pChar->anim, 0, -10000.0f);
-        if (pChar->nClubClass == 2) {
+        CharacterState_SetTransition((TSKATime*)pChar->anim, CHARANIM_NONE, ANIMTIME_END);
+        if (pChar->nClubClass == CLUBCLASS_PUTTER) {
             bTransitionIK = 1;
             fIKTransitionTime = 0.5f;
         }
@@ -706,51 +691,51 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             }
         }
         break;
-    case 9:
+    case CHARANIM_REACTION:
         bFromOtherState = 0;
         nType = CharacterState_UpdateGameEmotionState(pChar);
         switch (nType) {
         case 8:
         case 9:
-            nGroup = 10;
+            nGroup = IGSKA_REACTION_2;
             break;
         default:
-            nGroup = 5;
+            nGroup = IGSKA_REACTION;
             break;
         }
         switch (pChar->nCurState) {
-        case 7:
-        case 8:
-        case 14:
+        case CHARANIM_DOWNSWING:
+        case CHARANIM_HOLD_END:
+        case CHARANIM_WATCH_BALL:
             break;
         default:
             bFromOtherState = 1;
             break;
         }
-        pChar->uFlags &= ~0x40;
-        if (bFromOtherState || pChar->nClubClass != 2) {
-            CharacterState_AddSKABlendData(pChar, 1, 5, SKABlender_BlendLinear, 1, 0, -20000.0f, -30000.0f,
-                                           -10000.0f,
-                                           0.0f, -10000.0f);
+        pChar->uFlags &= ~SKATIME_BACKWARD;
+        if (bFromOtherState || pChar->nClubClass != CLUBCLASS_PUTTER) {
+            CharacterState_AddSKABlendData(pChar, 1, IGSKA_REACTION, SKABlender_BlendLinear, 1,
+                                           CHARANIM_NONE, ANIMTIME_NOW,
+                                           ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         } else {
             SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, pChar->fAnimTime);
-            CharacterState_AddSKABlendData(pChar, bFromOtherState, nGroup, SKABlender_BlendLinear, 1, 0,
-                                           -20000.0f,
-                                           -30000.0f, -10000.0f, 0.5f, -10000.0f);
+            CharacterState_AddSKABlendData(pChar, bFromOtherState, nGroup, SKABlender_BlendLinear, 1,
+                                           CHARANIM_NONE, ANIMTIME_NOW,
+                                           ANIMTIME_START, ANIMTIME_END, 0.5f, ANIMTIME_END);
             bTransitionIK = 1;
             fIKTransitionTime = 0.1f;
             pChar->fAnimTime += 0.0001f;
         }
         break;
-    case 11:
+    case CHARANIM_TAP_IN:
         CharacterState_SetTapInState(pChar);
         bTransitionIK = 1;
         break;
-    case 12:
+    case CHARANIM_REMOVE_BALL:
         CharacterState_UpdateGameEmotionState(pChar);
-        CharacterState_AddSKABlendData(pChar, 1, 6, SKABlender_BlendLinear, 1, 0, -10000.0f, -30000.0f,
-                                       -10000.0f, 0.0f,
-                                       -10000.0f);
+        CharacterState_AddSKABlendData(pChar, 1, IGSKA_REMOVE_BALL, SKABlender_BlendLinear, 1,
+                                       CHARANIM_NONE, ANIMTIME_END,
+                                       ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         break;
     }
     if (bTransitionIK) {
@@ -761,80 +746,81 @@ void CharacterState_UpdateSKAState(Character* pChar) {
         SKEL_SetIKSolutionWeight(pChar->pModel->pSkel, 0.0f);
     }
     pChar->nCurState = pChar->nTargetState;
-    pChar->uSKAFlags &= ~1;
-    if (pChar->nGroup != 4) {
+    pChar->uSKAFlags &= ~CHARSTATE_CHANGE_WAITING;
+    if (pChar->nGroup != IGSKA_FIDGET) {
         pChar->bFidgeting = 0;
-        pChar->uCharFlags &= ~0x100;
+        pChar->uCharFlags &= ~CHARACTER_FAST_ANIM;
     }
 }
 
-// The morph player's state change, as CharacterState_UpdateSKAState does for the body. Once its
-// time reaches the queued transition that becomes the target (nMorphTargetState); while a change is
-// waiting (uMorphFlags bit 0): state 5 clears the queue (in a round it signals event 0x2A and stays
-// waiting, current state 5); states 1 to 3 play a random library of MAL group 0 to 2, blended in
-// over 0.5 and repeating 0.5 before its end, but only while the body swings (state 6 or 7) and the
-// morph player is not playing a clip's own library (state 4); otherwise the change is dropped. The
-// target then becomes the current state (nMorphCurState).
+// The morph player's state change, as CharacterState_UpdateSKAState does for the body. The random
+// states play a library of their 'MAL ' group, blended in over 0.5 and repeating 0.5 before its end,
+// but only during the swing and while the morph player is not playing a clip's own library; otherwise
+// the change is dropped. CHARMORPH_ENDED clears the queue; during a hole it signals event 0x2A and
+// the change stays waiting.
 void CharacterState_UpdateMorphState(Character* pChar) {
     MtaLib* pLib;
 
-    if (pChar->morphAnim.nTransitionState != 0 &&
+    if (pChar->morphAnim.nTransitionState != CHARMORPH_NONE &&
         pChar->morphAnim.fTime >= pChar->morphAnim.fTransitionTime) {
         pChar->nMorphTargetState = pChar->morphAnim.nTransitionState;
-        pChar->uMorphFlags |= 1;
+        pChar->uMorphFlags |= CHARSTATE_CHANGE_WAITING;
     }
-    if (!(pChar->uMorphFlags & 1)) return;
+    if (!(pChar->uMorphFlags & CHARSTATE_CHANGE_WAITING)) return;
     switch (pChar->nMorphTargetState) {
-    case 5:
-        CharacterState_SetTransition(&pChar->morphAnim, 0, 0.0f);
+    case CHARMORPH_ENDED:
+        CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
             EVENT_Trigger(pChar->nPlayer, 0x2A, NULL, -1);
-            pChar->nMorphCurState = 5;
+            pChar->nMorphCurState = CHARMORPH_ENDED;
             return;
         }
         break;
-    case 2:
-        if (pChar->nMorphCurState == 4 || (pChar->nCurState != 6 && pChar->nCurState != 7)) {
-            goto skip;  // fake match: past the update to the shared clear (a copy here: 90.3%)
+    case CHARMORPH_RANDOM_1:
+        if (pChar->nMorphCurState == CHARMORPH_CLIP ||
+            (pChar->nCurState != CHARANIM_BACKSWING && pChar->nCurState != CHARANIM_DOWNSWING)) {
+            goto skip;  // fake match: past the update, to the shared clear
         }
         pLib = Character_GetRandomMtaLib(pChar, 1, -1);
         SKABlender_ClampT1(&pChar->morphBlend, &pChar->morphAnim, 0.5f + pChar->morphAnim.fTime);
-        CharacterState_AddMorphBlendData(pChar, pLib, 0, 1, SKABlender_BlendLinear, 1, 2, -20000.0f,
-                                         -30000.0f,
-                                         -10000.0f, 0.0f, -10000.0f);
+        CharacterState_AddMorphBlendData(pChar, pLib, 0, 1, SKABlender_BlendLinear, 1,
+                                         CHARMORPH_RANDOM_1, ANIMTIME_NOW,
+                                         ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         pChar->morphAnim.fTransitionTime -= 0.5f;
         break;
-    case 3:
-        if (pChar->nMorphCurState == 4 || (pChar->nCurState != 6 && pChar->nCurState != 7)) {
-            goto skip;  // fake match: as in case 2
+    case CHARMORPH_RANDOM_2:
+        if (pChar->nMorphCurState == CHARMORPH_CLIP ||
+            (pChar->nCurState != CHARANIM_BACKSWING && pChar->nCurState != CHARANIM_DOWNSWING)) {
+            goto skip;  // fake match: as in CHARMORPH_RANDOM_1
         }
         SKABlender_ClampT1(&pChar->morphBlend, &pChar->morphAnim, 0.5f + pChar->morphAnim.fTime);
         pLib = Character_GetRandomMtaLib(pChar, 2, -1);
-        CharacterState_AddMorphBlendData(pChar, pLib, 0, 2, SKABlender_BlendLinear, 1, 3, -20000.0f,
-                                         -30000.0f,
-                                         -10000.0f, 0.0f, -10000.0f);
+        CharacterState_AddMorphBlendData(pChar, pLib, 0, 2, SKABlender_BlendLinear, 1,
+                                         CHARMORPH_RANDOM_2, ANIMTIME_NOW,
+                                         ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         pChar->morphAnim.fTransitionTime -= 0.5f;
         break;
-    case 1:
-        if (pChar->nMorphCurState == 4 || (pChar->nCurState != 6 && pChar->nCurState != 7)) {
-            goto skip;  // fake match: as in case 2
+    case CHARMORPH_RANDOM_0:
+        if (pChar->nMorphCurState == CHARMORPH_CLIP ||
+            (pChar->nCurState != CHARANIM_BACKSWING && pChar->nCurState != CHARANIM_DOWNSWING)) {
+            goto skip;  // fake match: as in CHARMORPH_RANDOM_1
         }
         SKABlender_ClampT1(&pChar->morphBlend, &pChar->morphAnim, 0.5f + pChar->morphAnim.fTime);
         pLib = Character_GetRandomMtaLib(pChar, 0, -1);
-        CharacterState_AddMorphBlendData(pChar, pLib, 0, 0, SKABlender_BlendLinear, 1, 1, -20000.0f,
-                                         -30000.0f,
-                                         -10000.0f, 0.0f, -10000.0f);
+        CharacterState_AddMorphBlendData(pChar, pLib, 0, 0, SKABlender_BlendLinear, 1,
+                                         CHARMORPH_RANDOM_0, ANIMTIME_NOW,
+                                         ANIMTIME_START, ANIMTIME_END, 0.0f, ANIMTIME_END);
         pChar->morphAnim.fTransitionTime -= 0.5f;
         break;
     }
     pChar->nMorphCurState = pChar->nMorphTargetState;
 skip:
-    pChar->uMorphFlags &= ~1;
+    pChar->uMorphFlags &= ~CHARSTATE_CHANGE_WAITING;
 }
 
-// EA's name, though it returns a time: halfway between pBlend's last key time (pBlendClip's fEndTime) and its
-// event 2 (the ball hit). SKABlend_CalculateBlendInfo starts a window there for fFrom -90000.
-f32 CharacterState_GetLastSKAStateID(Character* pChar) {
+// A time, not a state id: halfway between pBlend's last key time (pBlendClip's fEndTime) and its event 2 (the
+// ball hit). SKABlend_CalculateBlendInfo starts a window there for fFrom ANIMTIME_HALFWAY_TO_HIT.
+static f32 CharacterState_GetLastSKAStateID(Character* pChar) {
     f32 fTime  = SKA_GetTagTime(pChar->pBlend, 2);
     f32 fStart = pChar->pBlend->pBlendClip->fEndTime;
     fTime = (fTime - fStart) / 2.0f + fStart;

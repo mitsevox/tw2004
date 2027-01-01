@@ -151,10 +151,10 @@ void GOLFERSTATE_Switch(s8 newState, int PlayerID) {
 }
 
 // The player's current golfer state (the top of the stack), or -1 when the stack is empty.
-GolferState GOLFERSTATE_GetCurrentState(int PlayerID) {
+s8 GOLFERSTATE_GetCurrentState(int PlayerID) {
     GolferStack* pStack = &gGolferStacks[PlayerID];
     if (pStack->nTop == -1) return -1;
-    return (u8)pStack->aStates[pStack->nTop];
+    return pStack->aStates[pStack->nTop];
 }
 
 // The state under the current one on the player's stack (the one a Pop returns to), or -1 when

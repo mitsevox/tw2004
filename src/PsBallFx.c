@@ -278,7 +278,7 @@ void PsBallFx_InitModule(void) {
     size.nMaxDraws = 2;
     // one pass: the arrays have one entry
     for (j = 0; j < 1; j++) {
-        SD_InitShaderObject(&gpPsBallFxState->mesh[j], 0, &size);
+        SD_InitShaderObject(&gpPsBallFxState->mesh[j], SD_TYPE_PRELIT_TEXTURED, &size);
         gpPsBallFxState->apTexCoords[j] = Circular_MemAllocFunc(0x640, MEMTYPE_LOW, 16, "PsBallFx.c", 1435);
         gpPsBallFxState->apColors[j] = Circular_MemAllocFunc(0x320, MEMTYPE_LOW, 16, "PsBallFx.c", 1440);
         gpPsBallFxState->apPositions[j] = Circular_MemAllocFunc(0x960, MEMTYPE_LOW, 16, "PsBallFx.c", 1445);
@@ -302,7 +302,7 @@ void PsBallFx_InitModule(void) {
     TG_iFindTextureGroupAndTexture(uHash, &gpPsBallFxState->pBank, &gpPsBallFxState->pTex);
 }
 
-void fn_800A2E14(void) {
+void PsBallFx_CloseModule(void) {
     SD_FreeShaderObject(&gpPsBallFxState->mesh[0]);
     Circular_MemFreeFunc(gpPsBallFxState->apPositions[0]);
     Circular_MemFreeFunc(gpPsBallFxState->apTexCoords[0]);
@@ -595,7 +595,7 @@ void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
 // Keep each view's emitter from fn_800A2FFC at the ball of the player that view follows, then draw the
 // sand trail: the indices from aFirstIndices up to aNextIndices in the ring of 600 (two draws when
 // they wrap), once it has more than two vertices.
-void fn_800A3A84(void) {
+void PsBallFx_Draw(void) {
     DynRenderDrawIn aDraws[2];
     DynRenderFill fill;
     PsEmitter* pEmitter;
@@ -615,7 +615,7 @@ void fn_800A3A84(void) {
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.vPos,
                        gpPsBallFxState->pBallTrailEmitter[1]->mtx[3]);
     }
-    RenderState_SetDrawFlags(0x70);
+    RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());

@@ -90,7 +90,7 @@ static void GameModeReplay_StartGamePreData(void) {
     // fake match: a no-op cast of &gSession; written plainly the address is scheduled
     // differently (96.9%)
     ((Session*)&gSession)->options.nWeather = gReplayData.nWeather;
-    if (gReplayData.nWeather == 3) {
+    if (gReplayData.nWeather == WEATHER_OPTION_RAIN) {
         PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
     }
     gSession.nTeeSet[0] = gReplayData.nTeeSet;
@@ -167,7 +167,8 @@ static void GameModeReplay_SetupNextGolfer(void) {
 // For a replay whose weather option (nWeather) is 1, 2 or 3, forces its saved weather amount
 // (nWeatherAmount / 100) again (PlayNow_ForceWeather).
 static void GameModeReplay_RestoreWeather(void) {
-    if (gReplayData.nWeather == 1 || gReplayData.nWeather == 2 || gReplayData.nWeather == 3) {
+    if (gReplayData.nWeather == WEATHER_OPTION_RANDOM ||
+        gReplayData.nWeather == WEATHER_OPTION_CHANGING || gReplayData.nWeather == WEATHER_OPTION_RAIN) {
         PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
     }
 }

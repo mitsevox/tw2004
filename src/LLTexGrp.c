@@ -52,7 +52,7 @@ static void fn_80010180(TStreamData* pObject) {
             }
         }
         if (!bSkip) {
-            nSlot = fn_800106F0(TX_spDownloadData(pObject, NULL, nC));
+            nSlot = TG_iAddTextureGroup(TX_spDownloadData(pObject, NULL, nC));
             if (pRec != NULL) {
                 pRec->nSlot = nSlot;
                 fn_800106D8(nSlot, pRec->nReferenceID);
@@ -99,7 +99,7 @@ int TG_iFindTextureGroupAndTexture(u64 uHash, TexBank** ppBank, TexEntry** ppTex
     return i;
 }
 
-void fn_800103C0(void) {
+void TG_vInitModule(void) {
     int i;
 
     lbl_80280DD8->nNumSlots = 100;
@@ -119,7 +119,7 @@ void fn_800103C0(void) {
 }
 
 // Frees every bank and the list itself.
-void fn_8001049C(void) {
+void TG_vCloseModule(void) {
     int i;
 
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
@@ -132,17 +132,17 @@ void fn_8001049C(void) {
     lbl_80280DD8->pSlots = NULL;
 }
 
-void fn_8001052C(int nSlot) {
+void TG_vRemoveTextureGroupID(int nSlot) {
     lbl_80280DD8->pSlots[nSlot].pBank = NULL;
 }
 
-void fn_80010544(int nSlot) {
+void TG_vFreeTextureGroupID(int nSlot) {
     fn_80010028(lbl_80280DD8->pSlots[nSlot].pBank);
     lbl_80280DD8->pSlots[nSlot].pBank = NULL;
 }
 
 // Frees every bank.
-void fn_8001058C(void) {
+void TG_vFreeAllTextureGroups(void) {
     int i;
 
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
@@ -186,7 +186,7 @@ static void fn_800106D8(int nSlot, int n) {
 }
 
 // Puts a bank in the last free slot; returns the slot.
-int fn_800106F0(TexBank* pBank) {
+int TG_iAddTextureGroup(TexBank* pBank) {
     int nSlot;
 
     nSlot = fn_8001013C();
@@ -214,7 +214,7 @@ static int fn_80010760(u32 uId, int nAfter) {
 }
 
 int fn_800107C0(TStreamData* pObject, TexBank* pBank, int n) {
-    return fn_800106F0(TX_spDownloadData(pObject, pBank, n));
+    return TG_iAddTextureGroup(TX_spDownloadData(pObject, pBank, n));
 }
 
 TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* pBank, int nTex) {

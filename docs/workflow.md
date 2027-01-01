@@ -108,8 +108,8 @@ Data built from your disc
 -------------------------
 
 A few objects are Nintendo data or game assets whose bytes can't be committed: the AX library's
-compressor table and DSP microcode (`AXComp.c`, `DSPCode.c`), DiscError.c's font, startUp.c's
-boot sounds and two textures. `tools/build/gendata.py` reads them from your own
+compressor table and DSP microcode (`AXComp.c`, `DSPCode.c`), DiscError.c's font, and startUp.c's
+boot sounds. `tools/build/gendata.py` reads them from your own
 `orig/GW4E69-rev0/sys/main.dol` into `build/GW4E69-rev0/gen/` before compiling, using the addresses and sizes
 in `symbols.txt`. To add one, add a line to its `FRAGMENTS` table and `#include` the generated
 fragment from the unit that defines the object.

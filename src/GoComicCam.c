@@ -80,7 +80,7 @@ u8 ComicCam_UpdateComicCam(View* pView, int nPlayer, f32 fFrameTime) {
     }
     if (gpComicCam->nBackdropFrames < 2) {
         ComicCam_SetViewportToSize(pRect, 0.0f, 0.0f, 1.0f, 1.0f);
-        fn_80038624(aColour);
+        PostFx_AddTintToFullScreenNow(aColour);
         if (gSession.nPaused == 0) {
             ComicCam_SetViewportToSize(pRect, pPanel->fTop, pPanel->fLeft, pPanel->fWidth, pPanel->fHeight);
         }
@@ -245,7 +245,7 @@ static void ComicCam_PerformFadeOuts(ComicPanel* pPanel, VM_SViewport* pRect, f3
             aColour[3] = 0.5f * (1.0f - gpComicCam->aFadeTimesLeft[i] / gpComicCam->aFadeTimes[i]);
             aColour[3] = aColour[3] < 0.0f ? 0.0f : (aColour[3] > 0.5f ? 0.5f : aColour[3]);
             gpComicCam->aFadeTimesLeft[i] = gpComicCam->aFadeTimesLeft[i] - fFrameTime;
-            fn_80038624(aColour);
+            PostFx_AddTintToFullScreenNow(aColour);
             if (gpComicCam->bScreenFrozen && gpComicCam->aFadeTimesLeft[i] <= 0.0f) {
                 gpComicCam->aFadeTimesLeft[i] += fFrameTime;
             }

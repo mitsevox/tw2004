@@ -71,9 +71,10 @@ u8  gSKALeftHanded;
 // 4: the clip's fixed rotation, decoded from pFixedRots once per buffer; flag 8: the 8-bit stream's
 // with flag 0x20, else the 16-bit stream's) and, for a track with keys, its position. pPose's
 // aRotBits gets a bit for each bone rotated and aPosBits one for each bone moved; aBits, if not
-// NULL, gets both. With the clip's data in ARAM (clip flag 4) the tracks' ranges and keys are
-// fetched first. A time at or past the character's pending event nClampEvent is held there once
-// (nClampEvent then -1); the clip's fBlendClipFraction is updated when it has a BlendClip.
+// NULL, gets both.
+// With the clip's data in ARAM (clip flag 4) the tracks' ranges and keys are fetched first. A time
+// at or past the character's pending event nClampEvent is held there once (nClampEvent then -1);
+// the clip's fBlendClipFraction is updated when it has a BlendClip.
 void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 fTime) {
     // fake match: the declaration order (found by tools/matching/declsearch.py) sets the registers
     u8* pKeys;

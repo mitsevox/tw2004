@@ -1,9 +1,10 @@
-// Code800BA940.c: glows around each view's ball. fn_800BA940 fills the settings when the game objects
-// are initialised (the block gpBallGlowState points at), fn_800BAB80 moves and grows the glows each frame
-// and fn_800BAA50 queues and draws them.
+// Code800BA940.c: glows around each view's ball. BallGlow_Init fills the settings when the game objects
+// are initialised (the block gpBallGlowState points at), BallGlow_Update moves and grows the glows each frame
+// and BallGlow_Draw queues and draws them.
 
 #include "game_types.h"
 #include "engine.h"
+#include "game.h"
 #include "camera.h"
 #include "unsorted/cull.h"
 #include "golfer.h"
@@ -18,7 +19,7 @@ static inline f32 GlowSize(f32 fT) {
     return fT * (gpBallGlowState->fMaxSize - gpBallGlowState->fStartSize) + gpBallGlowState->fStartSize;
 }
 
-void fn_800BA940(void) {
+void BallGlow_Init(void) {
     gpBallGlowState->fUnread1 = 0.1f;
     gpBallGlowState->fUnread2 = 0.2f;
     gpBallGlowState->fUnread3 = 0.1f;
@@ -42,18 +43,18 @@ void fn_800BA940(void) {
     gpBallGlowState->aColour[1][3] = 0.5f;
 }
 
-void fn_800BAA4C(void) {
+void BallGlow_Shutdown_Empty(void) {
 }
 
 // Queue and draw the player's two glows, unless the game is paused.
-void fn_800BAA50(int nPlayer) {
+void BallGlow_Draw(int nPlayer) {
     u32 uColour;
     f32 fScale;
     f32 fSize;
     int nView;
     int i;
 
-    Camera_GetLens(RC_spGetCurrentRenderCtx());
+    RC_spGetRenderCtxCamera(RC_spGetCurrentRenderCtx());
     if (gSession.nPaused == 0 && gpCurrentGlowList != NULL) {
         nView = gPlayers[nPlayer].nView[0];
         ColGlow_ResetCurrentList();
@@ -63,17 +64,19 @@ void fn_800BAA50(int nPlayer) {
             uColour = (gpBallGlowState->aRGBA[nView][i][3] << 24) |
                       (gpBallGlowState->aRGBA[nView][i][0] << 16) |
                       (gpBallGlowState->aRGBA[nView][i][1] << 8) | gpBallGlowState->aRGBA[nView][i][2];
-            fn_8009B260(gpBallGlowState->aGlow[nView][i].vPos, uColour, uColour, 3, 0, 0,
-                        0.1f * fScale + fSize, fSize, 0.0f);
+            ColGlow_AddGlowToCurrentListWithSortingInfo(gpBallGlowState->aGlow[nView][i].vPos, uColour,
+                                                        uColour,
+                                                        0.1f * fScale + fSize, fSize, GLOW_RING_32, 0.0f,
+                                                        0, 0);
         }
-        fn_8006DEA8();
+        GO_RunViewResumeHooks();
         ColGlow_RenderAllGlowInCurrentList();
-        fn_8006DF28();
+        GO_RunViewSuspendHooks();
     }
 }
 
 // Move the player's glows to the ball, set their colour and fade, and grow them.
-void fn_800BAB80(int nPlayer) {
+void BallGlow_Update(int nPlayer) {
     CamLens* pLens;
     Ball* pBall;
     f32 fScale;
@@ -81,7 +84,7 @@ void fn_800BAB80(int nPlayer) {
     int nView;
     int i;
 
-    pLens = Camera_GetLens(RC_spGetCurrentRenderCtx());
+    pLens = RC_spGetRenderCtxCamera(RC_spGetCurrentRenderCtx());
     pBall = &gPlayers[nPlayer].ball;
     nView = gPlayers[nPlayer].nView[0];
     fScale = gpBallGlowState->fDistScale * LLMath_DistanceBetween3(pLens->mViewToWorld[3], pBall->vPos);

@@ -224,9 +224,9 @@ static void Aud_MicCycle(void) {
 
 // On a hole's first frame (Gaud_Monitor): outside start-up and the front end (game types 0, 1, 3)
 // starts the course's ambient sounds: the crowd's idle murmur (crowd reaction 0), the wind and the
-// trees at the wind option's strength, the rain when Weather_IsRaining (at fn_8006C630's strength), and
-// the flag flapping at the pin (sound 9, lbl_80281420, by the wind). Then lets Gaud_Monitor run the
-// rest (lbl_80282029).
+// trees at the wind option's strength, the rain when Weather_IsRaining (at
+// Weather_GetRainStrength's strength), and the flag flapping at the pin (sound 9, lbl_80281420, by
+// the wind). Then lets Gaud_Monitor run the rest (lbl_80282029).
 static void FirstFrameInit(void) {
     u8 nWind;
 
@@ -238,7 +238,7 @@ static void FirstFrameInit(void) {
         Gaud_InitWindSound(nWind);
         Gaud_InitTreeSound(nWind);
         if (Weather_IsRaining()) {
-            Gaud_InitRainSound(fn_8006C630());
+            Gaud_InitRainSound(Weather_GetRainStrength());
         }
         lbl_80281420 = Aud_EmiAdd(9, -1, 1, 0, NULL);
         Aud_EmiSet3DPos(lbl_80281420, &gPlayers[0].ball.pCourse->pin[Game_CurrentPinSet()].x, NULL, 0);
@@ -1660,7 +1660,7 @@ static void Gaud_ExitTreeSound(void) {
 }
 
 // The rain, when gpGame->bAllowEnvironmentSounds: emitter 0's track 2 at variation range
-// 3 x fAmount (the course's rain strength, fn_8006C630), at most 2.
+// 3 x fAmount (the course's rain strength, Weather_GetRainStrength), at most 2.
 static void Gaud_InitRainSound(f32 fAmount) {
     u32 n;
 

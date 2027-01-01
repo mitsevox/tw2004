@@ -472,10 +472,7 @@ typedef struct GameOptions {
                                 //       options are set or loaded; [1] and [2] on/off options
                                 //       (default on) only the menus set and read ([1] also the
                                 //       round's menu)
-    s32  nWeather;              // 0x0C  the weather option (fn_8006F650 picks each hole's weather
-                                //       by it): 0 and 4 clear (weather bit 0), 1 a random pick per
-                                //       hole, 2 a pick kept for several holes, 3 weather bit 1; the
-                                //       menu sets 0, 2 or 3, several modes 4 while they run
+    s32  nWeather;              // 0x0C  the weather option (WEATHER_OPTION_*, game.h)
     s32  nWind;                 // 0x10  0..3 calm..gusty, 4+ none
     s32  nMenuOnlyOption;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
     s32  nGreenSpeed;           // 0x18  0..2 (default 1), applied by Physics_SetGreenSpeedByType
@@ -554,7 +551,7 @@ typedef struct Session {
                                 //        bit 9: every club in the bag; 0x4000 the demo set-up
                                 //        (GoEntry.c starts DEMO_Start with it): one player on
                                 //        controller 9, every attribute 105, no earnings, clear
-                                //        weather (fn_8006F650), caddie tips off; many tests want
+                                //        weather (Weather_StartForHole), caddie tips off; many tests want
                                 //        0x8000 with it
     s32  nGameType;             // 0x004  the game's outer state (GAME_MODE_e)
     u8   bDemo;                 // 0x008  the game the menus start is the demo (set by
@@ -562,14 +559,14 @@ typedef struct Session {
                                 //        menus fade out): no GameBreakers, hole contests, EASBio
                                 //        wins or end-of-game scorecard
     u8   unk9[3];
-    s32  nExitMode;             // 0x00C  how the main loop was left (GO_bMainLoopDone): 0 normally, 2 to
+    s32  nExitMode;             // 0x00C  how the main loop was left (GO_vSwitchGameMode): 0 normally, 2 to
                                 //        reset, 3 into a Play Now challenge
     u8   nSplitScreen;          // 0x010  0 single view, else split screen (2 = side by side); no
                                 //        luck, no caddie
     u8   bLowDetail;            // 0x011  split screen on a low-detail hole: no shadows or grass, and objects
                                 //        are not sorted (gomainloop.c)
     u8   bEndLoop;              // 0x012  ends the main loop of a round (game type 6) or the
-                                //        start-up (1): GO_bMainLoopDone (gomainloop.c) checks and clears
+                                //        start-up (1): GO_vSwitchGameMode (gomainloop.c) checks and clears
                                 //        it; set at the end of a game, by the end-of-round screen,
                                 //        a replay, the lessons and the fade to black
     u8   bReplay;               // 0x013  a saved replay is playing: no luck swap, no spin, instant launch
@@ -853,36 +850,35 @@ typedef struct AITarget {
     s8   nPowerReq;             // 0x0B
 } AITarget;
 
-// How a player's aim marker is drawn (0x2C bytes, one per player at lbl_801D5BF0, target.c): the
-// "tball" texture drawn at the target. Putts get a different set (TARGET_SetupTarget).
+// How a player's aim marker (or, while the ball is being placed, the placement marker) is drawn:
+// the "tball" texture standing at the spot, over a shadow. Sizes are in yards. TARGET_SetupTarget
+// and PlaceBall_SetupTarget fill it, with a smaller and still marker for putts and chips.
 typedef struct TargetMarker {
-    f32  f0;                    // 0x00
-    f32  f4;                    // 0x04
-    f32  f8;                    // 0x08
-    f32  fC;                    // 0x0C
-    s32  n10;                   // 0x10
-    f32  f14;                   // 0x14
-    f32  f18;                   // 0x18
-    f32  f1C;                   // 0x1C
-    f32  f20;                   // 0x20
-    f32  f24;                   // 0x24  twice this is a size (TARGET_RenderBallTarget)
-    u8   b28;                   // 0x28  the marker was on screen last frame (TARGET_RenderBallTarget)
+    f32  fBobSpeed;             // 0x00  how far the placement marker moves each frame; 0: it is still
+    f32  fBob;                  // 0x04  how far it is below its top now (0..fBobRange)
+    f32  fPulseStep;            // 0x08  how fast the aim marker's three copies change shades; 0: one copy
+    f32  fPulse;                // 0x0C  counts down from 0.5; below 0.125 the shades change places
+    s32  nPulsePhase;           // 0x10  which copy is the bright one (0..2)
+    f32  fDrop;                 // 0x14  how far the marker is lowered (negative: raised)
+    f32  fBobRange;             // 0x18  the bob's height; the three copies are half of it apart
+    f32  fShadowSize;           // 0x1C  half the shadow's width
+    f32  fShadowRaise;          // 0x20  how far the shadow is above the ground
+    f32  fSize;                 // 0x24  half the marker's width
+    u8   bOnScreen;             // 0x28  the aim marker was on screen last frame
     u8   unk29[3];
 } TargetMarker;
 LAYOUT_ASSERT(TargetMarker, 0x2C);
 
-extern TargetMarker lbl_801D5BF0[5];   // per player
-extern TNetwork*    lbl_80281E30;       // the hole's ball-placement network (fn_8006A7A8): an
-                                        // outline the placed ball must be inside, NULL when
-                                        // the hole has none
-extern TexBank*     lbl_80281E34;       // } the "shadow" texture
-extern TexEntry*    lbl_80281E38;       // }
-extern TexBank*     lbl_80281E3C;       // } the "tball" texture (the aim marker)
-extern TexEntry*    lbl_80281E40;       // }
-extern f32          lbl_801887CC[4];    // RGBA: the placement text where the ball can go
-                                        // (PlaceBall_RenderBallTarget)
-extern f32          lbl_801887DC[4];    // RGBA: the placement text where it can't
-extern f32          lbl_801887EC[4];    // RGBA: the placement marker
+extern TargetMarker gTargetMarkers[5];          // per player
+extern TNetwork*    gpPlaceBallNetwork;         // the outline the ball must be placed inside, NULL when
+                                                // the hole has none
+extern TexBank*     gpTargetShadowTexBank;      // } the "shadow" texture
+extern TexEntry*    gpTargetShadowTex;          // }
+extern TexBank*     gpTargetBallTexBank;        // } the "tball" texture, the marker's
+extern TexEntry*    gpTargetBallTex;            // }
+extern f32          gPlaceBallTextColor[4];     // RGBA: the distances' color where the ball can go
+extern f32          gPlaceBallBadTextColor[4];  // RGBA: and where it can't
+extern f32          gPlaceBallMarkerColor[4];   // RGBA: the placement marker's color
 
 // A player's emotion state (0x24 bytes, one per player at gPlayerEmotions): what the golfer feels
 // about the last shot, which picks his reaction.
@@ -1011,13 +1007,13 @@ int  Bag_CountClubs(int nPlayer);
 void Session_Init(void);
 void Session_SetGolfer(int nGolfer, int nPlayer);
 void Session_SetupProfiles(void);
-void fn_8002F180(void);
+void Session_StartRealTimeCounter(void);
 void Golfer_RegisterStatsHandler(void);
 void Golfer_UnregisterStatsHandler(void);
 void Session_RegisterRecordsHandler(void);
 void Session_UnregisterRecordsHandler(void);
-void fn_8002E258(void);
-void fn_8002E25C(void);
+void Players_OpenOnce_Empty(void);
+void Players_CloseOnce_Empty(void);
 void Players_SetupAll(void);
 void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int bRightSide);
 void Players_Reset(void);

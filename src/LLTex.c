@@ -361,7 +361,7 @@ int RPN_RunScript(u8* pCode, int nArg, int nPush, DynObj* pObj) {
 
 // Resets the constant-alpha flag, TEV stages 0-2's constant alpha selector (0x1C) and texture
 // coordinates 0-2 (from texture coordinate 0 through matrix 0x3C).
-void fn_8000F060(void) {
+void TX_vInitModule(void) {
     *gpConstantAlphaActive = 0;
     GXSetTevKAlphaSel(0, 0x1C);
     GXSetTevKAlphaSel(1, 0x1C);
@@ -371,13 +371,13 @@ void fn_8000F060(void) {
     fn_80010114(2, 1, 4, 0x3C);
 }
 
-void fn_8000F0E8(void) {
+void TX_vCloseModule(void) {
 }
 
-// Set up the texture stages for one of a bank's textures, after the stage fn_8002A3AC sets up when
-// fn_8002A3A4 says so. A texture with a second GX object (uFlags bit 0) gets two stages; a palettized
-// one (nFormat 9) loads its palette. With no bank, one untextured stage draws the vertex colour.
-void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
+// Set up the texture stages for one of a bank's textures, after the stage GxUtil_SetAlphaMaskStage
+// sets up when GxUtil_IsAlphaMaskOn says so. A TEXENTRY_PAIRED texture (two GX objects) gets two
+// stages; a palettized one loads its palette. With no bank, one untextured stage draws the vertex colour.
+void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex) {
     // The second texture's map and stage, or a palettized texture's. fake match: s32, so the copy
     // of the int nStage keeps its own register.
     s32 nMap;
@@ -385,12 +385,12 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
     int nStage;
 
     nStage = 0;
-    if (fn_8002A3A4()) {
+    if (GxUtil_IsAlphaMaskOn()) {
         nStage = 1;
     }
     if (pBank != NULL) {
         pObj = (GXTexObj*)&pBank->pGXObjs[pTex->nGXObj];
-        if (pTex->uFlags & 1) {
+        if (pTex->uFlags & TEXENTRY_PAIRED) {
             GXSetNumTexGens(nStage + 1);
             GXSetTevOrder(nStage, nStage, nStage, 4);
             nMap = nStage + 1;
@@ -402,8 +402,8 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
             GXLoadTexObj((GXTexObj*)((TexGXObj*)pObj + 1), nMap);
             GXSetNumTevStages(nStage + 2);
             if (*gpConstantAlphaActive) {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 0, 6, 7);
@@ -419,8 +419,8 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 GXSetTevAlphaIn(nMap, 4, 7, 6, 7);
                 GXSetTevAlphaOp(nMap, 0xE, 0, 1, 1, 0);
             } else {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 0, 6, 7);
@@ -438,14 +438,14 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
             }
             return;
         }
-        if (pTex->nFormat == 0 || pTex->nFormat == 1) {
+        if (pTex->nFormat == GX_TF_I4 || pTex->nFormat == GX_TF_I8) {
             GXSetNumTexGens(nStage + 1);
             GXSetTevOrder(nStage, nStage, nStage, 4);
             GXLoadTexObj(pObj, nStage);
             GXSetNumTevStages(nStage + 1);
             if (*gpConstantAlphaActive) {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     return;
                 }
                 GXSetTevColorIn(nStage, 0xF, 0xA, 0xC, 0xF);
@@ -453,8 +453,8 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 GXSetTevAlphaIn(nStage, 7, 4, 6, 7);
                 GXSetTevAlphaOp(nStage, 0, 0, 1, 1, 0);
             } else {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     return;
                 }
                 GXSetTevColorIn(nStage, 0xF, 0xA, 0xC, 0xF);
@@ -462,7 +462,7 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                 GXSetTevAlphaIn(nStage, 7, 4, 5, 7);
                 GXSetTevAlphaOp(nStage, 0, 0, 1, 1, 0);
             }
-        } else if (pTex->nFormat == 9) {
+        } else if (pTex->nFormat == GX_TF_C8) {
             GXSetNumTexGens(nStage + 1);
             nMap = nStage;
             GXSetTevOrder(nStage, nStage, nStage, 4);
@@ -472,8 +472,8 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
             GXLoadTexObj(pObj, nMap);
             GXSetNumTevStages(nStage + 1);
             if (*gpConstantAlphaActive) {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     GXSetTevColorIn(nMap, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nMap, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nMap, 7, 4, 0, 7);
@@ -485,8 +485,8 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                     GXSetTevAlphaOp(nMap, 0, 0, 1, 1, 0);
                 }
             } else {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     GXSetTevColorIn(nMap, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nMap, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nMap, 7, 4, 0, 7);
@@ -504,8 +504,8 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
             GXLoadTexObj(pObj, nStage);
             GXSetNumTevStages(nStage + 1);
             if (*gpConstantAlphaActive) {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 4, 0, 7);
@@ -517,8 +517,8 @@ void fn_8000F0EC(TexBank* pBank, TexEntry* pTex) {
                     GXSetTevAlphaOp(nStage, 0, 0, 1, 1, 0);
                 }
             } else {
-                if (fn_8002A3A4()) {
-                    fn_8002A3AC(*gpConstantAlphaActive);
+                if (GxUtil_IsAlphaMaskOn()) {
+                    GxUtil_SetAlphaMaskStage(*gpConstantAlphaActive);
                     GXSetTevColorIn(nStage, 0xF, 8, 0xA, 0xF);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 4, 0, 7);
@@ -553,13 +553,14 @@ TexBank* TX_spDownloadData(TStreamData* pObject, TexBank* pBank, int n) {
     return TX_spParseTextureGroupFromStream(pObject->pData, pBank, n);
 }
 
-void fn_8000FBAC(s32 n) {
+// Called for a character's dynamic textures once its skins' materials use them; does nothing.
+void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup) {
 }
 
 // The data (after a 0x10-byte header) is the bank's first 8 bytes, then four sections: the
 // textures, the palette rows, the pixels and the palette colours. With n -2 the bank keeps
 // pointing into the data; otherwise it copies the pixels and colours and sets up the GX objects.
-// n is added to every level's nUnreadVRAMAddress and every palette's nUnreadVRAMAddress.
+// n is added to every level's and every palette's nUnread.
 static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     int k;
     TexBankHeader* pHead;
@@ -585,7 +586,7 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
         pBank = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 0x10, "LLTex.c", 0x717);
         pInto = pBank;
     }
-    // the bank's first 8 bytes (its counts nTextures and nPalettes) as the data has them
+    // the bank's first 8 bytes, its counts with them, as the data has them
     *(TexBankHeader*)pBank = *pHead;
     pTables = (u8*)(pInto + 1);
     pBank->pTextures = (TexEntry*)pTables;
@@ -625,20 +626,20 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
         }
         if (n != -2) {
             if (pTex->nPalette == -1) {
-                GXInitTexObj((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels
-                             + pTex->aMips[0].uPixels,
-                             pTex->nWidth, pTex->nHeight, pTex->nFormat, (pTex->uWrapFlags & 1) ? 0 : 1,
-                             (pTex->uWrapFlags & 2) ? 0 : 1, pTex->nMips > 1 ? 1 : 0);
+                GXInitTexObj(&pBank->pGXObjs[pTex->nGXObj].tex, pBank->pPixels + pTex->aMips[0].uPixels,
+                             pTex->nWidth, pTex->nHeight, pTex->nFormat,
+                             (pTex->uWrapFlags & TEXENTRY_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
+                             (pTex->uWrapFlags & TEXENTRY_CLAMP_T) ? GX_CLAMP : GX_REPEAT,
+                             pTex->nMips > 1 ? 1 : 0);
             } else {
-                GXInitTexObjCI((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels
-                               + pTex->aMips[0].uPixels,
-                               pTex->nWidth, pTex->nHeight, pTex->nFormat, (pTex->uWrapFlags & 1) ? 0 : 1,
-                               (pTex->uWrapFlags & 2) ? 0 : 1, 0, 0);
+                GXInitTexObjCI(&pBank->pGXObjs[pTex->nGXObj].tex, pBank->pPixels + pTex->aMips[0].uPixels,
+                               pTex->nWidth, pTex->nHeight, pTex->nFormat,
+                               (pTex->uWrapFlags & TEXENTRY_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
+                               (pTex->uWrapFlags & TEXENTRY_CLAMP_T) ? GX_CLAMP : GX_REPEAT, 0, GX_TLUT0);
             }
             if (pTex->nMips > 1) {
-                GXInitTexObjLOD((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], 5, 1, 0.0f, pTex->nMips - 1.0f,
-                                -2.0f,
-                                0, 0, 0);
+                GXInitTexObjLOD(&pBank->pGXObjs[pTex->nGXObj].tex, GX_LIN_MIP_LIN, GX_LINEAR, 0.0f,
+                                pTex->nMips - 1.0f, -2.0f, 0, 0, GX_ANISO_1);
             }
         }
     }

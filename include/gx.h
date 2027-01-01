@@ -50,6 +50,182 @@ typedef struct GXTexRegion {
     u32 unk0[4];
 } GXTexRegion;                  // a texture cache region (0x10 bytes)
 
+// ---- GX's constants, by the SDK's names (its enumeration in brackets) ----------------------------
+
+// Comparisons (GXCompare), and how GXSetAlphaCompare joins two (GXAlphaOp).
+#define GX_ALWAYS  7
+#define GX_AOP_AND 0
+#define GX_LEQUAL  3
+
+// Which faces are not drawn (GXCullMode), and whether geometry is clipped against the view
+// (GXClipMode).
+#define GX_CLIP_ENABLE  0
+#define GX_CLIP_DISABLE 1
+#define GX_CULL_NONE    0
+
+// GXSetProjection's types (GXProjectionType).
+#define GX_ORTHOGRAPHIC 1
+#define GX_PERSPECTIVE  0
+
+// Blending: the types (GXBlendMode), factors (GXBlendFactor) and logic operations (GXLogicOp).
+#define GX_BL_ZERO        0
+#define GX_BL_ONE         1
+#define GX_BL_SRCALPHA    4
+#define GX_BL_INVSRCALPHA 5
+#define GX_BM_NONE        0
+#define GX_BM_BLEND       1
+#define GX_BM_SUBTRACT    3
+#define GX_LO_CLEAR       0
+#define GX_LO_SET         15
+
+// The fog's types (GXFogType).
+#define GX_FOG_NONE 0
+#define GX_FOG_LIN  2
+
+// The position matrices (GXPosNrmMtx).
+#define GX_PNMTX0 0
+#define GX_PNMTX1 3
+
+// The vertex attributes (GXAttr).
+#define GX_VA_PNMTXIDX 0          // which matrix moves the vertex, times three
+#define GX_VA_POS      9          // the position
+#define GX_VA_NRM      10         // the normal
+#define GX_VA_CLR0     11         // the color
+#define GX_VA_TEX0     13         // the texture coordinates
+#define GX_VA_TEX1     14         // the second texture's
+
+// How a vertex gives an attribute (GXAttrType): the value itself, or its index in the array.
+#define GX_DIRECT  1
+#define GX_INDEX8  2
+#define GX_INDEX16 3
+
+// The vertex formats (GXVtxFmt), an attribute's components (GXCompCnt) and their type (GXCompType).
+#define GX_CLR_RGBA 1
+#define GX_F32      4
+#define GX_NRM_XYZ  0
+#define GX_POS_XY   0
+#define GX_POS_XYZ  1
+#define GX_RGBA8    5
+#define GX_S8       1
+#define GX_S16      3
+#define GX_TEX_ST   1
+#define GX_VTXFMT0  0
+#define GX_VTXFMT1  1
+#define GX_VTXFMT2  2
+#define GX_VTXFMT4  4
+#define GX_VTXFMT7  7
+
+// GXBegin's primitives (GXPrimitive).
+#define GX_LINES         0xA8
+#define GX_QUADS         0x80
+#define GX_TRIANGLEFAN   0xA0
+#define GX_TRIANGLES     0x90
+#define GX_TRIANGLESTRIP 0x98
+
+// The texture formats (GXTexFmt, GXZTexFmt) and palette formats (GXTlutFmt), and the palette slots
+// (GXTlut).
+#define GX_TF_I4     0x0
+#define GX_TF_I8     0x1
+#define GX_TF_RGB565 0x4
+#define GX_TF_RGB5A3 0x5
+#define GX_TF_RGBA8  0x6
+#define GX_TF_C4     0x8
+#define GX_TF_C8     0x9
+#define GX_TF_CMPR   0xE
+#define GX_TF_Z24X8  0x16
+#define GX_TL_IA8    0x0
+#define GX_TL_RGB5A3 0x2
+#define GX_TLUT0     0
+
+// What is drawn outside a texture's 0..1 (GXTexWrapMode).
+#define GX_CLAMP  0
+#define GX_REPEAT 1
+
+// A texture's filters (GXTexFilter), and how far they follow a slope (GXAnisotropy).
+#define GX_ANISO_1     0
+#define GX_LINEAR      1
+#define GX_LIN_MIP_LIN 5
+
+// The texture coordinates (GXTexCoordID), how each is made (GXTexGenType) and what from
+// (GXTexGenSrc).
+#define GX_TEXCOORD0     0
+#define GX_TEXCOORD1     1
+#define GX_TEXCOORD_NULL 0xFF
+#define GX_TG_MTX2x4     1
+#define GX_TG_TEX0       4
+
+// The texture matrices (GXTexMtx, GXPTTexMtx) and their type (GXTexMtxType).
+#define GX_IDENTITY   0x3C        // no matrix
+#define GX_MTX2x4     1           // two rows
+#define GX_PTIDENTITY 0x7D        // no second matrix
+#define GX_TEXMTX0    30
+#define GX_TEXMTX9    0x39
+
+// The texture maps (GXTexMapID).
+#define GX_TEXMAP0     0
+#define GX_TEXMAP1     1
+#define GX_TEXMAP2     2
+#define GX_TEXMAP_NULL 0xFF
+
+// The TEV stages (GXTevStageID), and the registers they write (GXTevRegID).
+#define GX_TEVPREV   0
+#define GX_TEVREG0   1
+#define GX_TEVREG1   2
+#define GX_TEVSTAGE0 0
+#define GX_TEVSTAGE1 1
+
+// A stage's color inputs (GXTevColorArg) and alpha inputs (GXTevAlphaArg).
+#define GX_CA_APREV 0
+#define GX_CA_A0    1
+#define GX_CA_A1    2
+#define GX_CA_TEXA  4
+#define GX_CA_RASA  5
+#define GX_CA_KONST 6
+#define GX_CA_ZERO  7
+#define GX_CC_CPREV 0
+#define GX_CC_APREV 1
+#define GX_CC_C0    2
+#define GX_CC_C1    4
+#define GX_CC_TEXC  8
+#define GX_CC_RASC  10
+#define GX_CC_ONE   12
+#define GX_CC_KONST 14
+#define GX_CC_ZERO  15
+
+// A stage's operation (GXTevOp), bias (GXTevBias) and scale (GXTevScale).
+#define GX_CS_SCALE_1 0
+#define GX_CS_SCALE_2 1
+#define GX_TB_ZERO    0
+#define GX_TEV_ADD    0
+#define GX_TEV_SUB    1
+
+// The constant colors (GXTevKColorID), and which one a stage reads (GXTevKColorSel,
+// GXTevKAlphaSel).
+#define GX_KCOLOR0        0
+#define GX_KCOLOR1        1
+#define GX_KCOLOR2        2
+#define GX_TEV_KCSEL_K0   12
+#define GX_TEV_KCSEL_K1   13
+#define GX_TEV_KCSEL_K2   14
+#define GX_TEV_KASEL_K0_A 28
+#define GX_TEV_KASEL_K1_A 29
+
+// The order a stage takes a color's channels in (GXTevSwapSel, GXTevColorChan).
+#define GX_CH_RED    0
+#define GX_CH_GREEN  1
+#define GX_CH_BLUE   2
+#define GX_CH_ALPHA  3
+#define GX_TEV_SWAP0 0
+
+// The channels lighting makes (GXChannelID), where their colors come from (GXColorSrc), and their
+// lighting (GXDiffuseFn, GXAttnFn).
+#define GX_AF_NONE    2
+#define GX_COLOR0A0   4
+#define GX_COLOR_NULL 0xFF
+#define GX_DF_NONE    0
+#define GX_SRC_REG    0
+#define GX_SRC_VTX    1
+
 // ---- setting GX up and copying the frame out ------------------------------------------------------
 
 GXFifoObj* GXInit(void* pBase, u32 uSize);
@@ -122,18 +298,27 @@ void GXResetWriteGatherPipe(void);
 
 void GXLoadPosMtxImm(f32 (*pMtx)[4], int nId);
 void GXLoadNrmMtxImm(f32 (*pMtx)[4], int nId);
-// GXSetClipMode's modes (the SDK's GXClipMode): clipping against the view, or none for geometry
-// wholly in view.
-#define GX_CLIP_ENABLE  0
-#define GX_CLIP_DISABLE 1
 void GXSetClipMode(int eMode);
-// The vertex attributes GXSetArray, GXSetVtxDesc and GXSetVtxAttrFmt take (the SDK's GXAttr).
-#define GX_VA_POS 9             // the position
 void GXSetArray(int eAttr, void* pBase, u8 nStride);
 void GXClearVtxDesc(void);
 void GXSetVtxDesc(int eAttr, int eType);
 void GXSetVtxAttrFmt(int eFmt, int eAttr, int eCompCnt, int eCompType, u8 nFrac);
 void GXBegin(int ePrim, int eFmt, u16 nVerts);
+
+// Where the vertices after a GXBegin are written, whatever their type (the SDK's GXWGFifo).
+typedef union PPCWGPipe {
+    u8   u8;
+    u16  u16;
+    u32  u32;
+    f32  f32;
+} PPCWGPipe;
+#define GXWGFifo (*(volatile PPCWGPipe*)0xCC008000)
+
+// LLFont.c: GXBegin and GXEnd as the game calls them, and the check of how full the command FIFO
+// has been (raises gGXFifoPeak).
+void GxUtil_Begin(u32 ePrim, u32 eFormat, u16 nVerts);
+void GxUtil_End(void);
+void GxUtil_UpdateFifoPeak(void);
 
 // ---- textures ---------------------------------------------------------------------------------
 
@@ -212,17 +397,17 @@ void fn_8002A608(GxTexture* pTex);  // make pTex the texture of the next draw
 void GxUtil_ClearAlphaRect(u8 bOn, f32 x0, f32 y0, f32 x1, f32 y1);
 void fn_8002A164(int nMode);
 void fn_8002A2FC(void);             // the end of fn_8002A164's drawing
-u8   fn_8002A3A4(void);             // fn_8002A164's screen copy is being drawn with
-void fn_8002A3AC(u8 b);
-void fn_80029FC8(void);
-void fn_8002A020(void);
+u8   GxUtil_IsAlphaMaskOn(void);             // fn_8002A164's screen copy is being drawn with
+void GxUtil_SetAlphaMaskStage(u8 b);
+void GxUtil_InitScreenCopyTexture(void);
+void GxUtil_ShutdownScreenCopyTexture_Empty(void);
 
 // DepthField.c's textures: the half-size screen copy, and the two full-size image buffers.
 extern GxTexture gDFScreenCopyTex;
 extern GxTexture gDFBufferTextures[2];
 
 // GoPostFx.c's textures: of its own screen copy (twice), and of the shared one.
-extern GxTexture lbl_801D4F80;
-extern GxTexture lbl_801D4FB0[2];
+extern GxTexture gPostFxFocusTexture;
+extern GxTexture gPostFxScreenTextures[2];
 
 #endif
