@@ -1,6 +1,5 @@
-// FEgolferanim.c (EA's name, from its asserts; also in EA's 2002 source tree, TW06 and TW07, where it
-// sits in ui_core/istudio_runtime): the golfer shown on the menu screens, above all the
-// create-a-player (CrAP) screen's. His state is CrAPState (camera.h, gpCrAPState). In order:
+// FEgolferanim.c: the golfer shown on the menu screens, above all the create-a-player (CrAP) screen's.
+// His state is CrAPState (gpCrAPState). In order:
 // - the loader: a state machine (gFEStreamStateMgr, its states gFEStreamStates, FE_StreamFunc_*)
 //   that streams the next golfer's file in, loads his textures, and swaps them when his clothes
 //   change;
@@ -33,7 +32,7 @@ s32 gFEGolferCycle[4][5] = {
     { 1, 27, 4, 15, 25 },
 };
 
-// Where the menu golfer stands (TW07's defaultPos): FE_vUpdateGolferAll places him
+// Where the menu golfer stands: FE_vUpdateGolferAll places him
 // there, char.c's front-end golfer stream callback a golfer that has just come in.
 f32 gFEGolferPos[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -73,7 +72,6 @@ FEGolferState gFEStreamStates[FE_NUM_GOLFER_STATES] = {
       FE_StreamFunc_SwapTexturesClose, FE_StreamFunc_SwapTexturesInterrupt, 1 },
 };
 
-// .bss and .sbss are defined in reverse address order: CodeWarrior lays them out last-defined-first.
 GxTexture gFEBufferTextures[2];     // over lbl_80281BA4's two image buffers (FE_InitGolferTextures)
 // the golfer copied out of the frame (FE_CopyGolferToTexture; fn_8002A624's pixels), drawn faded
 // by FE_DrawGolferTexture
@@ -231,7 +229,7 @@ void FE_CharMgrClose(void) {
     gpCrAPState = NULL;
 }
 
-// Show golfer nGolfer (TW07's midModel; the menus' message GM_vCharStream): the loader is interrupted
+// Show golfer nGolfer (the menus' message GM_vCharStream): the loader is interrupted
 // and sent back to idle; if the shown slot's pNext or pPrev holds him, that becomes the shown slot,
 // else the shown slot gets his id to load. Golfers 7 and 29 (as nGolfer, nOtherA or nOtherB) set
 // b90: every slot's character is freed before the next load (FE_StreamManageCRaPMemory). On screen
@@ -469,9 +467,6 @@ void FE_StreamFunc_SwapTexturesInterrupt(void) {
 // update then finishes it early.
 void FE_StreamInterruptState(void) {
     gFEStreamStateMgr.bAbort = 1;
-    // port: EA passes an argument the abort handlers (FE_StreamFunc_IdleInterrupt,
-    //       FE_StreamFunc_SkinInterrupt, FE_StreamFunc_TexturesInterrupt,
-    //       FE_StreamFunc_SwapTexturesInterrupt) ignore
     ((void (*)(int))gFEStreamStates[gFEStreamStateMgr.nState].pfnAbort)(0);
 }
 
@@ -522,7 +517,6 @@ void FE_StreamPopState(void) {
 // state, update it, and when it is finished (FE_StreamPopState) leave it for the next one. Nothing
 // runs while it is paused or in state 0.
 void FE_StreamUpdateState(void) {
-    // port: EA passes an argument the state handlers (gFEStreamStates) ignore
     if (gFEStreamStateMgr.bPaused == 0 && gFEStreamStateMgr.nState != 0) {
         if (gFEStreamStateMgr.bEnter) {
             ((void (*)(int))gFEStreamStates[gFEStreamStateMgr.nState].pfnEnter)(0);
@@ -618,7 +612,6 @@ void FE_vUpdateGolferAll(void) {
     if (gpCrAPState->bClearCache || (gpCrAPState->pShown != NULL && gpCrAPState->pShown->bFree)) {
         gpCrAPState->pShown->bLoaded = 0;
     }
-    // EA bug: without a character fEnd, fTime and f180 (and fStart) are read unset below.
     if (gpCrAPState->pShown->pChar != NULL) {
         fEnd = gpCrAPState->pShown->pChar->fAnimEnd;
         fTime = gpCrAPState->pShown->pChar->fAnimTime;
@@ -893,7 +886,7 @@ void FE_vUpdateGolferAll(void) {
         LF_vSetCurrentLightFogEnvironment(0);
         if (gpCrAPState->pShown->pChar->p44 != NULL) {
             // Screen kind 1 with bDimmed set lights him with all-zero settings; otherwise with his
-            // own, which sit in p44's entry 21 (port: read as LightParams, both 0x30 bytes).
+            // own, which sit in p44's entry 21.
             pLight = (LightParams*)&gpCrAPState->pShown->pChar->p44[21];
             if (gpCrAPState->nScreenKind == 1 && gpCrAPState->bDimmed) {
                 Mem_set(&params, 0, sizeof(params));
@@ -941,7 +934,7 @@ void FE_vRenderGolferAllPhase2(void) {
     }
 }
 
-// Empty in this build: FE_vRenderGolferAllPhase1 calls it first when it draws the menu golfer off
+// Empty: FE_vRenderGolferAllPhase1 calls it first when it draws the menu golfer off
 // screen, before FE_ClearGolferFrame.
 void FE_BeginRenderGolferPhase1(void) {
 }
@@ -1218,7 +1211,7 @@ void FE_CharPositionOverwrite(void) {
     pModel = gpCrAPState->pShown->pChar->pModel;
     pWaistBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, 1)];
     pClubBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER)];
-    CharModel_GetBoneIndex(pModel, 0x54);              // EA looks bone 0x54 up here without using it
+    CharModel_GetBoneIndex(pModel, 0x54);              // the bone found is not used
     bBallExists = Character_IsHoldingBall(gpCrAPState->pShown->pChar);
     if (gpCrAPState->b85 == 0) {
         return;
@@ -1232,7 +1225,7 @@ void FE_CharPositionOverwrite(void) {
     if (bBallExists) {
         FE_Vec4Sub(pBallBone->v1C, pWaistBone->v1C, vBallPos);
     }
-    // EA's code subtracts each value from itself, which zeroes it.
+    // Each value minus itself: zero.
     if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
         pClubBone->v1C[0] -= pClubBone->v1C[0];
         pClubBone->v1C[2] -= pClubBone->v1C[2];
@@ -1460,7 +1453,7 @@ void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
 }
 
 // The shown golfer's idle clip for the CrAP camera kind (nCamIdleState): clip 11 for kind 1, 7 for
-// kind 2, else 1 (Char_SetClip). TW07's FE_CrapGetIdleAnimName returns its name instead.
+// kind 2, else 1 (Char_SetClip).
 Clip* FE_CrapGetIdleAnim(void) {
     if (gpCrAPState->nCamIdleState == 1) {
         return Char_SetClip(gpCrAPState->pShown->pChar, 11, 0, NULL);
@@ -1545,7 +1538,7 @@ void FE_SetCrapRotation(u8 bTarget, f32 fAngle) {
     }
 }
 
-// Empty in this build: the menu message FE_MessageTable.c GM_vHideCharacter calls it when it changes
+// Empty: the menu message FE_MessageTable.c GM_vHideCharacter calls it when it changes
 // gpCrAPState->bHidden (the golfer is not drawn while it is set) while the CrAP screen kind
 // nScreenKind is 3.
 void FE_OnGolferHiddenChanged(void) {
@@ -1810,7 +1803,7 @@ void FE_RestartClubIdleAnim(void) {
 }
 
 // Set bNewTextures, the flag for new textures on the golfer: a texture load's end and a new asset
-// or logo set it, switching a swap in clears it. Nothing reads it in this build.
+// or logo set it, switching a swap in clears it. Nothing reads it.
 void FE_SetNewTexturesFlag(u8 bNew) {
     gpCrAPState->bNewTextures = bNew;
 }
@@ -1865,7 +1858,7 @@ int FE_GetLastCrAPAsset(void) {
     return gpCrAPState->nLastAsset;
 }
 
-// The part (TW07's category) of the asset last put on (-1: none): FE_CrAP_TurnOnAsset turns the
+// The part of the asset last put on (-1: none): FE_CrAP_TurnOnAsset turns the
 // golfer to the front when the part changes.
 void FE_SetLastCrAPCategory(int nPart) {
     gpCrAPState->nLastCategory = nPart;
@@ -1909,7 +1902,6 @@ void FE_CloseGolferStream(void) {
 }
 
 // Four floats: pOut gets pA minus pB.
-#ifdef __MWERKS__
 asm void FE_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -1922,12 +1914,3 @@ asm void FE_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void FE_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif

@@ -1,14 +1,13 @@
-// PGATourSimulation.c (TW06's pgatoursimulation.c; TW07's PGATourSimulation.c, whose
-// GM_PgaTourSim_ functions pair with these in the same order): the PGA TOUR simulation behind game
-// mode 23 (GameModeDriverPGATour.c). For each tournament it picks the field (100 to 127 of the 174
-// tour pros, and the player) and gives every entrant a four-round target score; each round it
-// simulates the CPU entrants' holes toward that target, counts their season statistics and keeps
-// the round scores; it makes the cut after the second round, and at the end settles the playoff
-// and the winner, pays out the purse and gives the player's awards. It keeps the field (an entrant
-// table in the save profile and one in memory with the hole strokes and playoff state), the
-// entrants' score order, and the season statistics of every tour golfer: the counts in the save
-// profile (PgaStatCounts), each statistic worked out from them (driving distance, greens in
-// regulation, scoring average, ...), each statistic's ranking, and the text fe_stats.c prints.
+// PGATourSimulation.c: the PGA TOUR simulation behind game mode 23 (GameModeDriverPGATour.c). For
+// each tournament it picks the field (100 to 127 of the 174 tour pros, and the player) and gives
+// every entrant a four-round target score; each round it simulates the CPU entrants' holes toward
+// that target, counts their season statistics and keeps the round scores; it makes the cut after
+// the second round, and at the end settles the playoff and the winner, pays out the purse and gives
+// the player's awards. It keeps the field (an entrant table in the save profile and one in memory
+// with the hole strokes and playoff state), the entrants' score order, and the season statistics of
+// every tour golfer: the counts in the save profile (PgaStatCounts), each statistic worked out from
+// them (driving distance, greens in regulation, scoring average, ...), each statistic's ranking,
+// and the text fe_stats.c prints.
 
 #include "engine.h"
 #include "game.h"
@@ -16,7 +15,6 @@
 #include "game/modes/pgatoursim.h"
 #include "game/modes/pgatour.h"
 
-// A zero-initialised global (gPgaScoreSortPlayer) stays in .sdata, as in the original.
 #pragma explicit_zero_data on
 
 PgaEntrantMC* GetEntrantMCPtr(int nPlayer, int nEntrant);
@@ -71,7 +69,7 @@ s32 gPgaUserPlayoffScore;       // the player's strokes on the playoff hole bein
 u8  gbPgaUserQuit;              // the player quit the tour round (GM_PgaTourSim_DidUserQuit)
 
 // An entrant's record in the player's save profile (PgaEntrantMC: its golfer, target score, round
-// scores and cut), kept between sessions. TW07's also takes the caller's line number.
+// scores and cut), kept between sessions.
 PgaEntrantMC* GetEntrantMCPtr(int nPlayer, int nEntrant) {
     return &gpSaveData[nPlayer].tour.field.aEntrant[nEntrant];
 }
@@ -136,8 +134,7 @@ void GM_PgaTourSim_ClearSeason(TourSeason* pTour) {
 // uncommitted (no statistics, round scores or cut; that follows the player's round,
 // GameModeDriverPGATour_CheckAdvanceTournament), the player's entrant starts on hole 0 and the
 // others on random holes. Without 4 the round is finished here: statistics, every entrant on hole
-// 18, round scores committed, hole scores reset, and after the second round the cut. TW07 has more
-// arguments (field size, cut place).
+// 18, round scores committed, hole scores reset, and after the second round the cut.
 void GM_PgaTourSim_SimRound(int nPlayer, SeasonEvent* pEvent, int nRound, int n, int uFlags) {
     s32 nEntrants;
     PgaEntrant* pEntrant;
@@ -198,7 +195,7 @@ void GM_PgaTourSim_ResetTournament(int nPlayer) {
 
 // The cut (after the second round: GM_PgaTourSim_SimRound, GameModeDriverPGATour_EndGame): the
 // entrants in the score rows above CalculateCutRow's row pass (GM_PgaTourSim_PassEntrant), the rest
-// are cut (GM_PgaTourSim_CutEntrant). TW07 passes the cut place; here it is 70.
+// are cut (GM_PgaTourSim_CutEntrant).
 void GM_PgaTourSim_CutBadGolfers(int nPlayer) {
     s32 i;
     s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
@@ -240,7 +237,6 @@ void CommitEntrantRoundScore(int nPlayer, int nEntrant) {
     s32 i;
 
     pEntrantMC->aRoundStrokes[gpSaveData[nPlayer].tour.nRound] = 0;
-    // The (s16) is in the original (an extsh before each add).
     for (i = 0; i < pEntrant->nCurrentHole; i++) {
         pEntrantMC->aRoundStrokes[gpSaveData[nPlayer].tour.nRound] += (s16)pEntrant->aHoleStrokes[i];
     }
@@ -258,8 +254,7 @@ void GM_PgaTourSim_CommitRoundScores(int nPlayer) {
 }
 
 // Whether the player quit the tour round being played (GM_PgaTourSim_SetUserQuit);
-// GameModeDriverPGATour_CheckAdvanceTournament then throws the round away. TW07 takes the player;
-// this build keeps one flag and takes nothing (FE_PGATourMessages still passes 0).
+// GameModeDriverPGATour_CheckAdvanceTournament then throws the round away.
 u8 GM_PgaTourSim_DidUserQuit(void) {
     return gbPgaUserQuit;
 }
@@ -342,17 +337,16 @@ void GM_PgaTourSim_SimTournamentWinner(int nPlayer) {
     GM_PgaTourSim_CheckEndOfTournamentAward(nPlayer, bUser, bFirst);
 }
 
-// The player's awards after a tournament. bUser: the player played it (TW07 bUserEntered); bFirst:
-// entrant 0 was placed first (TW07 bUserWon). A major placed first adds to the profile's
-// nMajorWins; the win streak goes up with a win and back to 0 when the player plays and does not
-// win. Leading every pro's career winnings, being in the top 5 or in the top 25 wins the a200
-// career-money awards (all three, the last two, the last one), the highest one's movie playing the
-// first time it is won. After the season's last tournament: aTourAward[12] two or more wins in the
-// first season, [13] leading the Player of the Year points, [14] leading the season's winnings,
-// [15] leading the scoring average with 15 tournaments or more. When a month ends (the next
-// tournament ends in another month, or the season is over), no pro ahead of the player's winnings
-// for the month (nMonthWinnings) wins that month's award aTourAward[month - 1], and every golfer's
-// month winnings start again.
+// The player's awards after a tournament. bUser: the player played it; bFirst: entrant 0 was placed
+// first. A major placed first adds to the profile's nMajorWins; the win streak goes up with a win
+// and back to 0 when the player plays and does not win. Leading every pro's career winnings, being
+// in the top 5 or in the top 25 wins the a200 career-money awards (all three, the last two, the
+// last one), the highest one's movie playing the first time it is won. After the season's last
+// tournament: aTourAward[12] two or more wins in the first season, [13] leading the Player of the
+// Year points, [14] leading the season's winnings, [15] leading the scoring average with 15
+// tournaments or more. When a month ends (the next tournament ends in another month, or the season
+// is over), no pro ahead of the player's winnings for the month (nMonthWinnings) wins that month's
+// award aTourAward[month - 1], and every golfer's month winnings start again.
 void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bFirst) {
     int i;
     s32 nAhead;
@@ -360,9 +354,8 @@ void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bFirst) {
     TourSeason* pTour = &gpSaveData[nPlayer].tour;
     PgaStatCounts* pStats = &gpSaveData[nPlayer].tour.aStats[PGA_USER_GOLFER];
 
-    // EA bug: the test does not check bUser. A tournament the player skips
-    // (GameModeDriverPGATour_SkipToEvent) is simulated without the player, entrant 0 is then a
-    // random pro, and a major that pro wins still adds to the player's nMajorWins (award 36).
+    // not checked against bUser: in a tournament the player skips
+    // (GameModeDriverPGATour_SkipToEvent) entrant 0 is a random pro
     if (bFirst && GameModeDriverPGATour_GetEventInfo(gpSaveData[nPlayer].tour.nEvent)->bIsAMajor != 0) {
         pTour->nMajorWins++;
     }
@@ -494,7 +487,7 @@ void GM_PgaTourSim_GetStatValString(GM_Pga_StatTypes_t nStat, f32 fValue, char* 
 
 // Picks a tournament's field: 100 to 127 of the pros in random order (a shuffle of all of them),
 // the first replaced by the player's golfer when bUser is set; the rest of the table empty (golfer
-// -1). TW07 passes the field's size limits.
+// -1).
 void GM_PgaTourSim_SelectEntrants(PgaEntrantMC* aEntrant, s16* pnEntrants, u8 bUser) {
     s32 aGolfer[PGA_NUM_PROS];
     int i;
@@ -702,9 +695,9 @@ s32 GM_PgaTourSim_GetGolferIDFromEntrantID(int nPlayer, int nEntrant) {
     return GetEntrantMCPtr(nPlayer, nEntrant)->nGolfer;
 }
 
-// How many of the entrant's holes this round count in its score (b is TW07's includeCurrHole): its
-// current hole number, one more for the player with b (the hole being played), one fewer for
-// another entrant without b; at most 18.
+// How many of the entrant's holes this round count in its score: its current hole number, one more
+// for the player with b (the hole being played), one fewer for another entrant without b; at most
+// 18.
 s32 GetLastHoleToScore(int nPlayer, int nEntrant, u8 b) {
     s32 nHole;
     s32 nRet;
@@ -725,8 +718,8 @@ s32 GetLastHoleToScore(int nPlayer, int nEntrant, u8 b) {
 }
 
 // The entrant's strokes in the tournament so far: every round played plus the counted holes of the
-// current one (GetLastHoleToScore; b is TW07's includeCurrHole). In game type 3 before the first
-// round, all four rounds' saved scores.
+// current one (GetLastHoleToScore, which takes b). In game type 3 before the first round, all four
+// rounds' saved scores.
 s32 GM_PgaTourSim_GetTotalScoreFromEntrantID(int nPlayer, int nEntrant, u8 b) {
     PgaEntrant* pEntrant;
     s32 nStrokes;
@@ -834,7 +827,6 @@ s32 GM_PgaTourSim_GetRoundScoreFromEntrantID(int nPlayer, int nEntrant, int nRou
 
     if (nRound == gpSaveData[nPlayer].tour.nRound && gSession.nGameType != GAMESTATE_FE_RUN) {
         nStrokes = 0;
-        // The (s16) is in the original (an extsh before each add), as in CommitEntrantRoundScore.
         for (i = 0; i < pEntrant->nCurrentHole; i++) {
             nStrokes += (s16)pEntrant->aHoleStrokes[i];
         }
@@ -925,7 +917,7 @@ s32 GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(int nPlayer, int nEntrant)
 }
 
 // The cut row: the first score row placed below 70th (the top 70 and ties play on); if there is
-// none, the last row (so the last entrant is cut all the same). TW07 passes the cut place.
+// none, the last row (so the last entrant is cut all the same).
 s32 CalculateCutRow(int nPlayer) {
     s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
     s32 nRow = nEntrants - 1;
@@ -1004,7 +996,6 @@ void GM_PgaTourSim_SimEntrantScoresOnHole(int nPlayer, int nRound, int nEntrant,
         fStrokes = 0.7f * Misc_RandFuncg(RANDOM_GAME) + fPar5;
         break;
     }
-    // EA bug: fStrokes is never set on a hole whose par is not 3, 4 or 5.
     nStrokes = (s32)(0.5f + fStrokes);
     nStrokes = nStrokes > 1 ? nStrokes : 1;
     pEntrant->aHoleStrokes[nHole] = nStrokes > 10 ? 10 : nStrokes;
@@ -1665,9 +1656,8 @@ u8 CalcScoringAvg(PgaStatCounts* pCounts, f32* pfValue) {
     return SafeDivide(pCounts->nStrokes, pCounts->nRounds, pfValue);
 }
 
-// Par breakers: birdies plus eagles as a percent of the holes played.
-// EA bug: nBirdies already counts every hole under par, eagles included (GameModeDriverPGATour.c
-// and the simulated holes both count an eagle in nBirdies and nEagles), so each eagle counts twice.
+// Par breakers: birdies plus eagles as a percent of the holes played. nBirdies counts every hole under
+// par, eagles included, so each eagle counts twice.
 u8 CalcParBreakers(PgaStatCounts* pCounts, f32* pfValue) {
     return SafeDividePct(pCounts->nBirdies + pCounts->nEagles, pCounts->nHoles, pfValue);
 }
@@ -1819,10 +1809,8 @@ void GM_PgaTourSim_DistributeWinnings(int nPlayer, int nPurse, int nFirstPrize) 
         if (nRow < 70) {
             nPool += GM_Earnings_TournamentPayout(nPurse, nFirstPrize, nRow);
         }
-        // EA bug: after row 70 no new place starts, so an entrant below the 70th row who made the
-        // cut is counted into the last paid place even with a worse score, and takes a share of
-        // that place's prizes from the golfers who earned them. It happens when more than 70
-        // make the cut (ties at 70th all do, CalculateCutRow; the field is 100 to 127).
+        // after row 70 no new place starts: an entrant below it who made the cut is counted into
+        // the last paid place
         nTied++;
     }
     SplitWinnings(nPlayer, nPool, nFirstRow, nTied);
@@ -1858,9 +1846,6 @@ s32 StatRankIncreasing(const void* pA, const void* pB) {
                 nRet = 1;
             }
         }
-        // EA bug: nRet is never set when the texts differ but the values are equal. It cannot
-        // happen here: every value's text comes from GM_PgaTourSim_GetStatValString, so equal
-        // values print the same.
     } else {
         nRet = strcmp(GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferA),
                       GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferB));
@@ -1886,8 +1871,6 @@ s32 StatRankDecreasing(const void* pA, const void* pB) {
         } else if (fA < fB) {
             nRet = 1;
         }
-        // EA bug: nRet is never set when the texts differ but the values are equal (it cannot
-        // happen here, as in StatRankIncreasing).
     } else {
         nRet = strcmp(GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferA),
                       GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferB));
@@ -1957,9 +1940,8 @@ s32 TournamentRankIncreasingForCutEntrants(const void* pA, const void* pB) {
                   GM_PgaTourSim_GetNameFromGolferID(nPlayer, pEntrantB->nGolfer));
 }
 
-// Empty in this build. GM_PgaTourSim_CheckEndOfTournamentAward calls it each time the player wins
-// an award, with a movie number and a count (TW07's movieIndex and numRandom): TW07's name says it
-// plays the award's video.
+// Empty. GM_PgaTourSim_CheckEndOfTournamentAward calls it each time the player wins
+// an award, with a movie number and a count.
 void PlayPGAAwardVideo(int nMovie, int nNumRandom) {
 }
 

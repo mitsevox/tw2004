@@ -1,6 +1,5 @@
-// GameEffects.c (EA's name: TW06's and TW07's golf/gamemode/GameEffects.c, GameEffects_*; both keep
-// this file's function order, which gives the names): the game's time rate (double time, half
-// time, super slow motion), the GameBreaker, and the heartbeat rumble.
+// GameEffects.c: the game's time rate (double time, half time, super slow motion), the GameBreaker, and
+// the heartbeat rumble.
 //
 // A GameBreaker is the dramatic moment of a shot: black letterbox bars, a wider field of view, its
 // own camera and a slow-down near the end, with its start and end sound events (0x3D..0x40). A
@@ -193,8 +192,7 @@ int GameEffects_BallUpdatesThisFrame(int nPlayer) {
     return 0.5f + gSession.fFrameTime / FRAME_TIME;
 }
 
-// The target nearest the player's aim point (an inline in EA's source; calling
-// GameModeSkillZoneBase_GetGreenTargetted directly does not match).
+// The target nearest the player's aim point.
 static inline int GE_CurrentTarget(int nPlayer) {
     return GameModeSkillZoneBase_GetGreenTargetted(nPlayer);
 }
@@ -635,8 +633,8 @@ f32 GameEffects_FieldOfViewChange(void) {
     return 0.0f;
 }
 
-// The GameBreaker's depth-of-field change, which the camera scripts add: always 0 in this build.
-// fCurDof, the current depth of field, is not read (every caller passes it; TW07's takes curDOF).
+// The GameBreaker's depth-of-field change, which the camera scripts add: always 0.
+// fCurDof, the current depth of field, is not read (every caller passes it).
 f32 GameEffects_DepthOfFieldChange(f32 fCurDof) {
     return 0.0f;
 }
@@ -787,7 +785,7 @@ u8 GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext) {
 
 // Pauses or resumes a GameBreaker that is up (the pause menu, the mid-hole fly-by, GameMessages.c):
 // bPaused toggles, with the end event as it pauses (0x3E scripted, 0x40 predicted) and the start
-// event as it resumes (0x3D, 0x3F). The argument is not read (TW07's is bool pauseOn).
+// event as it resumes (0x3D, 0x3F). The argument is not read.
 void GameEffects_Pause(int a) {
     if (gGameEffects.bGameBreaker) {
         if (gGameEffects.bPaused) {

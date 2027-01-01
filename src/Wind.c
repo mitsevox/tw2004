@@ -1,10 +1,5 @@
-// Wind.c (EA's name: TW07's Golf/Physics/Wind.c holds the same functions in this order, from
-// Wind_vInitModule and Wind_vCloseModule (both empty, called at module init and close) to
-// Wind_GetDirection; only TW07's Wind_SetPhysicsWindSpeed has no copy here; TW06 has
-// golf/physics/wind.c): the wind of the ball's flight, a direction (one of eight, gWindDirs) and a
-// speed, set for each hole by Wind_InitForHole. Split off Ball.c at 0x80055F14. Its .sbss starts
-// on the 8-aligned address after Ball.c's padding at 0x80281DE5..0x80281DE8 and its .sdata2 after
-// the padding at 0x80283584..0x80283588.
+// Wind.c: the wind of the ball's flight, a direction (one of eight, gWindDirs) and a speed, set for
+// each hole by Wind_InitForHole.
 
 #include "ball.h"
 #include "game.h"
@@ -14,7 +9,7 @@
 int    GameMode4_GetCurrentEvent(void);
 void   Ter_UpdateFlagForWind(void);
 
-f32 gWindDirs[8][4] = {                          // 0x80187EF8  unit vectors, 45 degrees apart
+f32 gWindDirs[8][4] = {                          // unit vectors, 45 degrees apart
     {0.0f, 0.0f, 1.0f, 0.0f},
     {-0.7071067f, 0.0f, 0.7071067f, 0.0f},
     {-1.0f, 0.0f, 0.0f, 0.0f},
@@ -25,15 +20,14 @@ f32 gWindDirs[8][4] = {                          // 0x80187EF8  unit vectors, 45
     {0.7071067f, 0.0f, 0.7071067f, 0.0f},
 };
 
-// Defined here, last address first (CodeWarrior lays out .sbss in reverse).
-s32 gWindDir;                             // 0x80281DEC  0..7
-f32 gWindSpeed;                           // 0x80281DE8
+s32 gWindDir;                             // 0..7, a row of gWindDirs
+f32 gWindSpeed;
 
-// Wind module init, called by the main loop's module init: empty in this build.
+// Wind module init, called by the main loop's module init: empty.
 void Wind_vInitModule(void) {
 }
 
-// Wind module close, called by the main loop's module close: empty in this build.
+// Wind module close, called by the main loop's module close: empty.
 void Wind_vCloseModule(void) {
 }
 

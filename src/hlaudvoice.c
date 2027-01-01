@@ -1,11 +1,7 @@
-// hlaudvoice.c (TW06's golf/audio/engine/hl/hlaudvoice.c, the file after hlaudtrackstm.c; TW07's
-// HLAudVoice.c has these Voc_ functions in the same order): the sound engine's voices. Each wraps
-// one of startUp.c's hardware voices; a track (or the movie sound) takes one per channel
-// (Voc_Alloc), stealing a quieter one when few are free, and is called back when it ends. The
-// voices in use sit on three lists by how hard they are to steal; Voc_Cycle frees the ended ones
-// each frame. audfrac_MulU at the end is an out-of-line copy of a UAudFrac.h inline (TW07). Its
-// extent is its data: it is the first to use the .bss at 0x801F19B8 and the .sdata2 block
-// 0x80283FF8-0x80284008.
+// hlaudvoice.c: the sound engine's voices. Each wraps one of startUp.c's hardware voices; a track (or
+// the movie sound) takes one per channel (Voc_Alloc), stealing a quieter one when few are free, and is
+// called back when it ends. The voices in use sit on three lists by how hard they are to steal;
+// Voc_Cycle frees the ended ones each frame.
 
 #include "core/audtrack.h"
 #include "core/startup.h"
@@ -14,7 +10,7 @@ void Voc_ResetModule(void);
 u8   VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority);
 f32  audfrac_MulU(f32 fA, f32 fB);
 
-AudVoicePool gVocCores[1];              // the voices, their lists and free pool (EA: TVoCore)
+AudVoicePool gVocCores[1];              // the voices, their lists and free pool
 
 s32 gVocPauseOrder;                     // flipped by each pause: 1 walks the voices forwards
 u8  gVocInUse;                          // voices in use, counted by Voc_Cycle
@@ -58,7 +54,7 @@ u8 Voc_InitSession(void) {
     return 1;
 }
 
-// The voices' step in Ses_Exit: empty in this build.
+// The voices' step in Ses_Exit: empty.
 void Voc_ExitSession(void) {
 }
 
@@ -89,7 +85,7 @@ AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
         }
         for (; pList < pListEnd; pList++) {
             for (pCand = (AudVoice*)pList->pHead; pCand != NULL; pCand = (AudVoice*)pCand->link.pNext) {
-                // port: EA passes an argument HwVoice_GetVolume ignores
+                // HwVoice_GetVolume ignores the second argument
                 nVolume = ((s16 (*)(u16, int))HwVoice_GetVolume)(pCand->nHwVoice, 0);
                 if (VoicePowerCompare(pRequest, &nVolume)) {
                     pVoice = pCand;
@@ -174,8 +170,7 @@ void Voc_Start(AudVoice* pVoice, AudVoiceParams* pParams, u8 nVolume, f32 fPitch
     pVoice->nVolume = nVolume;
     pVoice->flags.b.bStart = 1;
     HwVoice_SetSound(nHwVoice, pTone->pHeader);
-    // EA bug: hands over the address of the pointer, so the voice's envelope is the pointer's bits;
-    // the tone's own envelope (changed above, for every voice that plays it) is never used.
+    // this is the pointer's address, not the tone's envelope
     HwVoice_SetEnvelope(nHwVoice, (VoiceEnvelope*)ppEnv);
 }
 
@@ -306,7 +301,7 @@ void Voc_Cycle(void) {
                 if (HwVoice_IsFree(pVoice->nHwVoice)) {
                     UList_DeleteAt(&pPool->aLists[0], &pVoice->link);
                     UPool_Free(&pPool->free, (TListSglLink*)pVoice);
-                    // port: EA passes arguments HwVoice_OnVoiceFreed (empty) ignores
+                    // HwVoice_OnVoiceFreed is empty and ignores its arguments
                     ((void (*)(u16, int))HwVoice_OnVoiceFreed)(pVoice->nHwVoice, pVoice->flags.b.bLoops != 0);
                     if (pVoice->flags.b.bStream) {
                         pVoice->flags.b.bHalf = 0;
@@ -393,8 +388,7 @@ u8 Voc_CheckStreamHalfDone(AudVoice* pVoice, u32* puPos) {
     return bCrossed;
 }
 
-// The engine's unsigned fraction product (EA's audfrac_MulU, a UAudFrac.h inline, here out of
-// line): a rate times a pitch factor.
+// The engine's unsigned fraction product: a rate times a pitch factor.
 f32 audfrac_MulU(f32 fA, f32 fB) {
     return fA * fB;
 }

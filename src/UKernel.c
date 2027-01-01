@@ -1,9 +1,7 @@
-// UKernel.c (EA's name: its Circular_MemAllocFunc passes "UKernel.c"; TW07's legacy/specif/UKernel.c
-// holds Kernel_DownloadActors, Kernel_InitModule and Kernel_CloseModule in this order; TW06 has
-// legacy\specif\ukernel.c): the kernel of the course's dynamic objects (actors, dynobj.h). It turns
-// each 'Cact' actor chunk into a dynamic object or hands it to its own system, keeps the objects in
-// a list chained through DynObj.pNext (gKernelFirstObject to gKernelLastObject) with ids and two
-// node pools, sends them messages, frees the released ones, and stores the (a, b) pairs the actor
+// UKernel.c: the kernel of the course's dynamic objects (actors, dynobj.h). It turns each 'Cact'
+// actor chunk into a dynamic object or hands it to its own system, keeps the objects in a list
+// chained through DynObj.pNext (gKernelFirstObject to gKernelLastObject) with ids and two node
+// pools, sends them messages, frees the released ones, and stores the (a, b) pairs the actor
 // byte-code posts to them (four per object, then gKernelOverflowSlots).
 
 #include "dynobj.h"
@@ -371,11 +369,11 @@ int Kernel_QueryActorById(int nKey, uptr nWhat) {
     return 0;
 }
 
-// The kernel's one-time init at startup (fn_8006C7A8): empty in this build.
+// The kernel's one-time init at startup (fn_8006C7A8): empty.
 void Kernel_InitOnStartup(void) {
 }
 
-// The kernel's one-time close at shutdown (fn_8006C854): empty in this build.
+// The kernel's one-time close at shutdown (fn_8006C854): empty.
 void Kernel_CloseOnShutdown(void) {
 }
 

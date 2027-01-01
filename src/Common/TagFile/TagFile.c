@@ -1,12 +1,10 @@
-// EA shared file library, SN ProDG (GCC 2.95) without optimization.
-// Original path: ../../../Source/Common/TagFile/TagFile.c
-// Line numbers are reproduced with #line so the assert calls match.
+// TagFile.c: the save-data container of EA's shared file library.
 //
-// A tag file is the save-data container: a sequence of records, each a 12-byte header
-// (tag, size, checksum) followed by the payload, padded to the device block size. An unused
-// header slot holds TAG_SENTINEL. Every record is CRC32-checked and XOR-ciphered through the
-// interfaces exposed by ChecksumCRC32.c and CryptXOR.c. A map of the records (tag, offset,
-// size, checksum) is kept in memory and its checksum is written into the session at TagFile_End.
+// A tag file is a sequence of records, each a 12-byte header (tag, size, checksum) followed by the
+// payload, padded to the device block size. An unused header slot holds TAG_SENTINEL. Every record is
+// CRC32-checked and XOR-ciphered through the interfaces exposed by ChecksumCRC32.c and CryptXOR.c. A
+// map of the records (tag, offset, size, checksum) is kept in memory and its checksum is written into
+// the session at TagFile_End.
 
 #include "Common/TagFile.h"
 
@@ -14,7 +12,6 @@
 #define TAG_ERROR_NONE 0
 #define SFIO_ERROR_NONE 0
 
-// Defined before the functions: in the binary it precedes the __FILE__ string in .rodata.
 static const char TAG_SENTINEL[] = "TAG SENTINEL" "TAG SENTINEL" "TAG SENTINEL";
 
 // Error codes returned by this module. Errors from the layers below are re-based so callers
@@ -70,11 +67,10 @@ typedef struct {
 } TagFileData;
 
 static TagFileData* _TagFile_pData;
-// The file's .sbss is 8 bytes: a second, never-referenced static follows the state pointer.
-// GCC 2.95 emits unused statics even at -O0. Name and type unknown; only its size matters.
+// fake match: never used, fills the file's .sbss to 8 bytes
 static u32 _TagFile_uUnused;
 
-// Host memory functions (CodeWarrior side).
+// Host memory functions.
 extern void* TibExtMemAlloc(void* pAllocator, u32 uSize, u32 uAlign, const char* pFile, int uLine);
 extern void  TibExtMemFree(void* pAllocator, void* p, u32 uSize, u32 uAlign);
 
@@ -107,7 +103,6 @@ static int TagFile_ChecksumError(int eError) {
 // Buffers ----------------------------------------------------------------------------------
 
 // Address alignment and block size for each buffer type.
-// eType is unsigned: the switch compiles to cmplwi.
 static void TagFile_GetAlignment(u32 eType, u32* pAlignAddr, u32* pAlignSize) {
     u32 uAlignAddr = 0x20;
     u32 uAlignSize = 0x2000;
@@ -277,9 +272,8 @@ static u32 TagFile_AddEntry(u32 uTag, u32 uSize, const void* pChecksum) {
         uBlockSize = 0x2000;
     } else if ((uBlockSize % 0x2000) == 0) {
     } else {
-        // Round up to the next 8 KiB. Written through a pointer cast (an alignment macro in
-        // the original, most likely): as plain integer arithmetic GCC reassociates it to
-        // (uBlockSize + 0x2000) - remainder, which is not what the binary has.
+        // Round up to the next 8 KiB.
+        // fake match: the pointer cast keeps the order of the sums
         uBlockSize = (u32)((u8*)uBlockSize - ((uBlockSize % 0x2000) - 0x2000));
     }
     _TagFile_pData->Map.uNextOffset = pEntry->uOffset + uBlockSize;
@@ -529,7 +523,7 @@ int TagFile_Init(const TagFileInitParams* pParams) {
     if (_TagFile_pData->Map.pList == NULL) {
         return TAG_ERROR_NO_MEMORY;
     }
-    // Note: pAllocator is read here before it is assigned below (as in the original).
+    // pAllocator is read here before it is assigned below.
     eError = TagFile_AllocBuffer((void**)&_TagFile_pData->pHeader, _TagFile_pData->pAllocator, 0, 1);
     if (eError != 0) {
         return eError;
@@ -733,7 +727,7 @@ int TagFile_GetSession(TagSession* pSession) {
 int TagFile_Update(int* pProcess, int* pResult) {
     int eError = 0;
     int eSFIOError = 0;
-    u32 eCipherError = 0;   // unsigned: the int result is stored straight from r3
+    u32 eCipherError = 0;
     u8* pHeader;
     if (!TagFile_IsInitialised()) {
         return TAG_ERROR_NOT_INITIALISED;
@@ -845,8 +839,7 @@ int TagFile_Update(int* pProcess, int* pResult) {
                     return TagFile_ProcessHeader();
                 }
             } else if (TRUE) {
-                // A folded-away condition, as in TagFile_FreeBuffer: the binary keeps the
-                // end-of-block jump and the unreachable assert of a trailing else.
+                // fake match: the always-true condition keeps the unreachable assert below
                 if (eSFIOError != 0) {
                     return TagFile_SFIOError(eSFIOError);
                 }
@@ -907,9 +900,7 @@ int TagFile_FreeBuffer(void* pBuffer, void* pAllocator, u32 uSize, int eType) {
     if (pBuffer == NULL) {
         return TAG_ERROR_BAD_PARAM;
     }
-    // A copy of TagFile_AllocBuffer's shape with the condition folded away: the binary keeps the
-    // dead else (return 4) and the unreachable trailing return, exactly as a constant-true if
-    // produces.
+    // fake match: the always-true condition keeps the unreachable returns
     if (TRUE) {
         pBuffer = (u8*)pBuffer - TAG_BUFFERSIZE;
         TibExtMemFree(pAllocator, pBuffer, uTotal, uAlignAddr);

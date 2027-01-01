@@ -1,4 +1,4 @@
-// GameMode11.c (our name): game mode 11, the lessons. One player (golfer 1) on hole 14 of course 10
+// GameMode11.c: game mode 11, the lessons. One player (golfer 1) on hole 14 of course 10
 // works through eleven lessons (gLessonNum, 1..11; 12 when all are done), each a shot from a set
 // spot with its own shot kind, club and shape (gLessons): 1 a drive to the fairway, 2..6 shots to
 // the green (a pitch, shot kind 5, a 5-iron punch, a short lob-wedge swing, a sand-wedge chip), 7
@@ -360,7 +360,6 @@ void Lessons_PlaceBall(void) {
     LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].vPreShot);
     LLMath_CopyVec(gPlayers[0].vBall, gPlayers[0].ball.vPos);
     Physics_InitBall(&gPlayers[0].ball, gPlayers[0].vBall, 0);
-    // EA bug: always true (|| where && was meant), so the ball is always dropped.
     if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
         Physics_DropBall(&gPlayers[0].ball, gPlayers[0].vBall);
     }
@@ -539,8 +538,7 @@ void Lessons_RestartLesson(void) {
     }
 }
 
-// Whether the swing reads a neutral pad instead of the player's sticks (SW_vGetStickInfo): always 0
-// in this build.
+// Whether the swing reads a neutral pad instead of the player's sticks (SW_vGetStickInfo): always 0.
 u8 Lessons_UseNeutralPad(void) {
     return 0;
 }
@@ -915,7 +913,7 @@ u8 Lessons_AllowFlightCamera(void) {
 // lesson 11 spin (else missed) and the green or the cup (else a fault). Two failings or more go to
 // step 11, a short shot to 9, a miss to 8, a fault to 10, each with crowd reaction sound 5 and one
 // more failed try; a pass goes to step 12 (crowd reaction sound 3 after lessons 7 and 11, else 1).
-// Lesson 6 is never tested (see the EA bug below), so its every try passes.
+// Lesson 6 is never tested, so its every try passes.
 void Lessons_JudgeShot(void) {
     u8 bShort = 0;
     u8 bMissed = 0;
@@ -961,7 +959,7 @@ void Lessons_JudgeShot(void) {
             bMissed = 1;
         }
         break;
-    case 80:            // EA bug: 80 for 6 (asm 8010185C cmpwi 0x50), so lesson 6 is never judged
+    case 80:            // no lesson has this number
         if (nLie != LIE_GREEN_e && nLie != 12) {
             bMissed = 1;
         }

@@ -1,10 +1,7 @@
-// SitDevStateVector.c (EA's name: TW06's and TW07's SitDevStateVector.c; TW07 has
-// SitDev_ConditionsMatch, SitDev_SetupClubCondition, SitDev_SetupStateVector, modifyFinalLie and
-// modifyInitialLie in this order): the state vector, the values the scripts test (the round, the
-// golfer, the shot, the ball, the hole), filled in at each frame's first situation event, and the
-// test of a situation's conditions against it. Its tail: the weather-change value and the game
-// mode's answers the vector asks for (GM_ functions TW07 has as inlines). Own unit; its .sbss
-// starts 8-aligned at 0x80282218.
+// SitDevStateVector.c: the state vector, the values the scripts test (the round, the golfer, the
+// shot, the ball, the hole), filled in at each frame's first situation event, and the test of a
+// situation's conditions against it. Its tail: the weather-change value and the game mode's answers
+// the vector asks for.
 
 #include "game_types.h"
 #include "engine.h"
@@ -104,7 +101,7 @@ s32  GM_GetPotentialEventLead(int nPlayer);
 u8   GM_IsPuttForWin(int nPlayer);
 s32  GM_GetCurrentRound(void);
 
-// Whether n is a row of gSurfaceTypes (our name; EA's code has it inlined).
+// Whether n is a row of gSurfaceTypes.
 static inline int SurfaceType_IsValid(int n) {
     int bValid = 0;
     if (n >= 0 && n < NUM_SURFACE_TYPES) {
@@ -299,7 +296,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         nValue = GameAnalysis_GetEstimatedLie(nPlayer);
         modifyFinalLie(&nValue, nBeforeSurface, pBefore, pPlayer);
         _SetStateVecAndCondition(pValues, 27, nValue, pSetBits);
-        // the lie, in percent (Physics_GetLiePowerPercentage inlined)
+        // the lie, in percent
         nValue = SurfaceType_IsValid(pBall->nStartSurface) ?
                  (u32)(100.0f
                        * (pBall->fLieModifier + gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].f00)) :

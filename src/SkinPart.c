@@ -1,11 +1,10 @@
-// SkinPart.c (EA's name, from its asserts; TW07 has no such file): the choosable pieces of the
-// golfer's skinned body and club skins. A skin's parts (such as the glove) each have variants
-// ("GloveOn", "GloveOff") and options; its sets (a club's shaft or grip, a logo) swap the texture
-// names of their first variant for the chosen variant's and recolour them with the chosen option.
-// Everything is found by name code (SKA_PackName). Each skin keeps four copies of its choices
-// (Skin.aParts, Skin.aSets): a new choice goes into copy 3, or into all four at once
-// (SkinPart_SetChangeAllCopies), and char.c moves it down copy by copy as the textures load; copy 2
-// is what the texture lists are built from (SkinPart_DropUnusedTextures,
+// SkinPart.c: the choosable pieces of the golfer's skinned body and club skins. A skin's parts
+// (such as the glove) each have variants ("GloveOn", "GloveOff") and options; its sets (a club's
+// shaft or grip, a logo) swap the texture names of their first variant for the chosen variant's and
+// recolour them with the chosen option. Everything is found by name code (SKA_PackName). Each skin
+// keeps four copies of its choices (Skin.aParts, Skin.aSets): a new choice goes into copy 3, or
+// into all four at once (SkinPart_SetChangeAllCopies), and char.c moves it down copy by copy as the
+// textures load; copy 2 is what the texture lists are built from (SkinPart_DropUnusedTextures,
 // SkinPart_QueueMissingTextures), copy 0 what is drawn (SkinPart_DrawPart) and burnt
 // (SkinPart_BurnBodySkin). A golfer's choices are also kept outside the skins (SkinChoices, the
 // save). The types are in charstate.h.
@@ -279,7 +278,7 @@ void SkinPart_Init(void) {
     SkinPart_InitChangeAllCopies();
 }
 
-// Empty in this build; char.c calls it from both of its shut-downs, the pairs of the start-ups that
+// Empty; char.c calls it from both of its shut-downs, the pairs of the start-ups that
 // call SkinPart_Init.
 void SkinPart_Shutdown(void) {
 }
@@ -699,7 +698,7 @@ void SkinPart_MarkMeshMatrices(Skin* pSkin, SkinMesh* pMesh) {
 // Skin.c draws; skipped while the skin has no aMeshBits) and, for its meshes with flags 1 and 0x10,
 // their matrices in aMtxBits. Nothing for n out of range.
 void SkinPart_MarkOption(Skin* pSkin, int n) {
-    u8 aBuf[0x38];              // the iterator's work space; its real size is not known
+    u8 aBuf[0x38];              // the iterator's work space
     SkinIterArgs args;
     SkinMesh* pMesh;
     SkinIter* pIter;
@@ -926,7 +925,6 @@ void SkinPart_BeginDraw(Skin* pSkin, int nView) {
         RenderState_SetClipMode(GX_CLIP_DISABLE);
         RenderState_SetCameraMatrices();
         RenderState_Flush();
-        // port: EA passes an argument fn_8011387C ignores
         ((void (*)(int))fn_8011387C)(0x400);
         fn_801138CC(pSkin->pModel->pDesc);
         fn_801138D8(pSkin->apOverride[nView]);
@@ -1307,7 +1305,7 @@ void SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, DynTex* pTex, u64
     pList = NULL;
     if (pTex == NULL) return;
     nList = SkinPart_ListChosenTextures(apSkins, nSkins, &pList, aIds, nIds, 2);
-    // port: a DynTexHeader has TexBank's layout (lldyntex.h); the two are not merged yet.
+    // a DynTexHeader has TexBank's layout (lldyntex.h)
     pBank = (TexBank*)fn_8010A780(pTex);
     for (i = 0; i < nList; i++) {
         uId = SkinPart_TexListGetId(i, pList, nList);
@@ -1397,7 +1395,6 @@ s32 SkinIter_GetIndex(SkinIter* pIter) {
 // Makes a loaded description usable: its offsets become pointers (once). One of another version
 // is cleared instead.
 void SkinPart_FixupDesc(SkinDesc* pDesc) {
-    // port: the file holds offsets from its start where the struct holds pointers
     if (pDesc->uFlags & 1) return;
     if (pDesc->nVersion != 8) {
         memset(pDesc, 0, sizeof(SkinDesc));

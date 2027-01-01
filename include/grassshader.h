@@ -1,6 +1,6 @@
-// grassshader.h (our name): the grass shader object (GoShaderObject_Grass_Gc.c): the grass drawn in
-// shells over the hole's terrain. Its type data holds the vertex buffer the shells are packed into
-// (TW06's GrassPacket calls) and a pool of per-object render records.
+// grassshader.h: the grass shader object (GoShaderObject_Grass_Gc.c): the grass drawn in shells
+// over the hole's terrain. Its type data holds the vertex buffer the shells are packed into and a
+// pool of per-object render records.
 
 #ifndef GRASSSHADER_H
 #define GRASSSHADER_H
@@ -42,7 +42,7 @@ typedef struct GrassRenderData {
     s32        anVerts[2][2];   // 0x10
 } GrassRenderData;
 
-// The grass type's data (TW06: SD_SShaderTypeData_Grass_Static, SD_gGrassTypeData).
+// The grass type's data.
 typedef struct SD_SShaderTypeData_Grass_Static {
     u16        a000[2][128];    // 0x000
     u8         a200[2][128];    // 0x200
@@ -106,7 +106,7 @@ typedef struct GrassBuffer {
     struct GrassTile* p48;      // 0x48  the file record it was built from
 } GrassBuffer;
 
-// What Grass_PlaceCell hands to a buffer's render object when it builds it (our name).
+// What Grass_PlaceCell hands to a buffer's render object when it builds it.
 typedef struct GrassBufferDesc {
     struct GrassTile* pTile;    // 0x00
     void*             pVerts;   // 0x04  GrassBuffer.p40
@@ -117,7 +117,7 @@ typedef struct GrassBufferDesc {
 } GrassBufferDesc;
 LAYOUT_ASSERT(GrassBuffer, 0x4C);
 
-// GoGrass.c's state (*gpGrassMgr). Only the fields the decompiled code uses; its size is not known.
+// GoGrass.c's state (*gpGrassMgr).
 typedef struct GrassManager {
     TexEntry*    pTex;          // 0x00  } the grass texture named by n3A4 (akgrass1..4), found by
     TexBank*     pBank;         // 0x04  } GrassRender_vBuildAndUploadOneTimeData

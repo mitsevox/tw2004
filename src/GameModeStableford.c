@@ -1,4 +1,4 @@
-// GameModeStableford.c (TW06's GameModeStableford): game mode 18, modified Stableford. Each hole
+// GameModeStableford.c: game mode 18, modified Stableford. Each hole
 // scores points by strokes against par from gStablefordPointTable (albatross or better 8, eagle 5,
 // birdie 2, par 0, bogey -1, double bogey or worse -3; the points go in nModePoints). A player who
 // can no longer beat double bogey is done with the hole and is scored a double bogey. The prize
@@ -10,7 +10,6 @@
 #include "game/earnings.h"
 
 // The points for 3 or more under par .. 2 or more over (GameModeStableford_EndHole clamps).
-// TW06: GameModeStableford::stablefordPointTable.
 s8  gStablefordPointTable[6] = {8, 5, 2, 0, -1, -3};
 
 u8   GameModeStableford_PlayerDoneHole(int nPlayer);
@@ -194,7 +193,7 @@ u8 GameModeStableford_GameFinished(u8 bCheck) {
     return 1;
 }
 
-// pfnGoToPlayoff: Stableford has no playoff, always 0. Nothing in this build calls the slot.
+// pfnGoToPlayoff: Stableford has no playoff, always 0. Nothing calls the slot.
 u8 GameModeStableford_GoToPlayoff(u8 bCheck) {
     return 0;
 }
@@ -251,9 +250,8 @@ void GameModeStableford_EndGame(void) {
                 for (j = 0; j < gNumPlayersSetUp; j++) {
                     if (i != j && Player_IsCPU(j)) {
                         nTheirs = GM_GetPlayerRoundScore(j);
-                        // EA bug: stroke play's test on Stableford points (GameRound.c's
-                        // GM_GetPlayerRoundScoreThroughHole sums nModePoints in mode 18), so the
-                        // human is paid for FEWER points than the CPU golfer, the losing side
+                        // The human is paid for fewer points than the CPU
+                        // golfer: in Stableford, the losing side.
                         if (nOurs < nTheirs) {
                             nRating = GM_Earnings_RateGolfer(j);
                             if (nRating > nBest) {

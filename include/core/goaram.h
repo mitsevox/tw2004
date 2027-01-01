@@ -28,7 +28,7 @@ typedef struct ARAMHeap {
     u32        uBase;           // 0x18   the ARAM address of offset 0
     u32        nBlocks;         // 0x1C   block records
     void*      pCircularMem;    // 0x20   a block of the game's heap, freed with the heap
-                                //        (GoARAM_HeapClose); nothing in this build sets one
+                                //        (GoARAM_HeapClose); nothing sets one
 } ARAMHeap;
 LAYOUT_ASSERT(ARAMHeap, 0x24);
 

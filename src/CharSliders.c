@@ -1,11 +1,8 @@
-// CharSliders.c (EA's name: the file string of its Circular_MemAllocFunc calls; TW07 has it as
-// golf/animation/CharSliders.c, with CharSlider_Free in CharSliders_shared.c): a character's body
-// and face sliders, the created golfer's settings. CharSlider_CreateDefinitionsFromMem reads a
-// character's slider definitions from its file data and CharSlider_Free frees them;
-// CharSlider_UpdateCharacterBasedOnSliderValues takes the slider values (signed percentages),
-// lets the sliders limit and move each other, then scales the model's bones and weights the skin's
-// morph targets by them. The unit runs from CharSlider_Free (after GameMode26.c) to
-// CharSlider_UpdateCharacterBasedOnSliderValues; FE_PGATourMessages.c follows at 0x8010E58C.
+// CharSliders.c: a character's body and face sliders, the created golfer's settings.
+// CharSlider_CreateDefinitionsFromMem reads a character's slider definitions from its file data and
+// CharSlider_Free frees them; CharSlider_UpdateCharacterBasedOnSliderValues takes the slider values
+// (signed percentages), lets the sliders limit and move each other, then scales the model's bones and
+// weights the skin's morph targets by them.
 
 #include "engine.h"
 #include "character.h"
@@ -370,8 +367,7 @@ void CharSlider_PropogateEffects(CharSliderDefs* pDefs) {
 
 // fX's place between fFrom and fTo (0..1, clamped) as a blend from fA to fB; 0 when fFrom equals
 // fTo. Gives a slider bone's scale or a morph target's weight for a slider value.
-// EA bug: when fTo < fFrom the place is measured from fFrom instead of fTo, so any fX between them
-// comes out 1 (fB); both callers only pass fFrom < fTo.
+// Both callers only pass fFrom < fTo.
 f32 CharSlider_CalculateActualModAmount(f32 fFrom, f32 fTo, f32 fX, f32 fA, f32 fB) {
     f32 fT;
 

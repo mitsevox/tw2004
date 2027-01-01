@@ -1,4 +1,4 @@
-// challenge.h (our name): the challenges of game mode 5 (PlayNowMode.c), which game mode 24
+// challenge.h: the challenges of game mode 5 (PlayNowMode.c), which game mode 24
 // (GameModeDriverRTE.c) and the ladder (LadderedMode.c) also run. A challenge is a round set up in
 // another game mode, with a target score and three medals.
 
@@ -28,8 +28,8 @@ typedef struct Challenge {
     s32 nHole;                  // 0x18  1-based
     s32 nTeeSet;                // 0x1C  for every player
     s32 nPins;                  // 0x20  the pin set plus 1 (gSession.nPinSet; 0 = leave it)
-    s32 nClubBits;              // 0x24  the bag, one bit per club (see PlayNow_ApplyChallengeSetup);
-                                //       0 = the golfer's own. Signed: the original tests it with cmpwi
+    s32 nClubBits;              // 0x24  the bag, one bit per club (see
+                                //       PlayNow_ApplyChallengeSetup); 0 = the golfer's own
     s32 nOpponents;             // 0x28  CPU players, 0..3
     s32 aOpponent[3];           // 0x2C  their golfers
     u8  unk38[0x3C - 0x38];

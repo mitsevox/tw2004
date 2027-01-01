@@ -1,6 +1,6 @@
-// EASB.c (our name, after the library's "EASB" file tag): the public calls of the EA Sports Bio
-// library (the ones EASportsBio.c makes) and their helpers. Most first check the library's state
-// (lbl_802825B8) and the card session (EASB_CheckState); file operations go to the storage code before it.
+// EASB.c: the public calls of the EA Sports Bio library (the ones EASportsBio.c makes) and their
+// helpers. Most first check the library's state (lbl_802825B8) and the card session
+// (EASB_CheckState); file operations go to EASBStorage.c.
 
 #include "core/easb.h"
 #include "platform.h"
@@ -101,7 +101,6 @@ EASBErrorE fn_8012D0D4(void) {
         lbl_802825B8->b11D0 = 0;
     }
     if (lbl_802825B8->pImageBuffer != NULL) {
-        // EA bug: clears 0 bytes; the copies below fill the buffer anyway
         memset(lbl_802825B8->pImageBuffer, 0, 0);
         memcpy(lbl_802825B8->pImageBuffer->aColorTable, lbl_802825B8->pImage->aColorTable,
                sizeof(lbl_802825B8->pImage->aColorTable));
@@ -321,7 +320,7 @@ EASBErrorE fn_8012D794(void* pImage) {
     }
 }
 
-// Images are not supported on this platform.
+// Images are not supported.
 EASBErrorE fn_8012D7F0(void) {
     return EASB_ERROR_IMAGE_NOT_SUPPORTED;
 }
@@ -781,7 +780,7 @@ EASBErrorE fn_8012E670(u8 nProduct, s32 nSort, u8* pnCount) {
     return eError;
 }
 
-// Images are not supported on this platform.
+// Images are not supported.
 EASBErrorE fn_8012E818(u8 n, void* pImage) {
     return EASB_ERROR_IMAGE_NOT_SUPPORTED;
 }

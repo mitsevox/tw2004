@@ -1,4 +1,4 @@
-// mode22.h (our name): the state of game mode 22 (GameMode22.c).
+// mode22.h: the state of game mode 22 (GameMode22.c).
 
 #ifndef GAME_MODES_MODE22_H
 #define GAME_MODES_MODE22_H
@@ -6,7 +6,7 @@
 #include "game_types.h"
 #include "platform.h"
 
-// Game mode 22's state (gGameMode22, 0x1C bytes in .data).
+// Game mode 22's state (gGameMode22, 0x1C bytes).
 typedef struct GameMode22State {
     s32 nVariant;               // 0x0  0 the drives' points add up, 1 only the best drive counts
                                 //      (GameMode22_SetVariant, from the menu)

@@ -1,11 +1,9 @@
-// GameModeBestBall.c (TW06's class GameModeBestBall, gamemode_bestball.cpp; TW07's
-// GameMode_BestBall.cpp): game mode 19, two-against-two stroke play where each team counts its
-// better ball on every hole. Team 0 is players 0 and 1, team 1 players 2 and 3. The mode's callbacks
-// in TW06's method order (Init, TeamDone, GetPartner, SetupNextGolfer, GetHonors, ...), then the
-// team scores the scorecard and the round total use (GM_BestBallMode_GetTeamHoleScore,
-// GM_BestBallMode_GetTeamRelativeScore). At the end of each hole the ball that does not count gets 9
-// strokes (GameModeBestBall_EndHole); a human team that beats an all-CPU team over a full round is
-// paid from the CPU golfers' stroke prizes (GameModeBestBall_EndGame).
+// GameModeBestBall.c: game mode 19, two-against-two stroke play where each team counts its better
+// ball on every hole. Team 0 is players 0 and 1, team 1 players 2 and 3. The mode's callbacks, then
+// the team scores the scorecard and the round total use (GM_BestBallMode_GetTeamHoleScore,
+// GM_BestBallMode_GetTeamRelativeScore). At the end of each hole the ball that does not count gets
+// 9 strokes (GameModeBestBall_EndHole); a human team that beats an all-CPU team over a full round
+// is paid from the CPU golfers' stroke prizes (GameModeBestBall_EndGame).
 
 #include "golfer.h"
 #include "ball.h"
@@ -217,8 +215,7 @@ s32 GameModeBestBall_GetHonors(int nPlayer) {
     return nBest;
 }
 
-// The team of player nPlayer: 0 for players 0 and 1, 1 for 2 and 3 (TW06 has this as
-// GameModeFourBall::GetPlayerTeam; its best ball mode has none).
+// The team of player nPlayer: 0 for players 0 and 1, 1 for 2 and 3.
 int GameModeBestBall_GetPlayerTeam(int nPlayer) {
     return nPlayer / 2;
 }
@@ -245,8 +242,7 @@ u8 GameModeBestBall_GameFinished(u8 bCheck) {
     return 1;
 }
 
-// The mode's pfnGoToPlayoff: never a playoff (TW06's GameModeBestBall keeps
-// GameModeBase::GoToPlayoff). bCheck is not read.
+// The mode's pfnGoToPlayoff: never a playoff. bCheck is not read.
 u8 GameModeBestBall_GoToPlayoff(u8 bCheck) {
     return 0;
 }
@@ -290,7 +286,7 @@ void GameModeBestBall_EndHole(void) {
 // (gEarningsTable.aStrokePrize by GM_Earnings_RateGolfer) plus half of their per-stroke prizes
 // times the margin (at most 5 strokes). Each of the team's players with an active profile is paid
 // (GM_Earnings_AwardMoney), gets a won game in the EA SPORTS Bio and, when the base half is
-// nonzero, message 0x76 with it. EA reuses the team loop's counter for the inner loop, so the team
+// nonzero, message 0x76 with it. The inner loop reuses the team loop's counter, so the team
 // loop ends after a team is paid.
 void GameModeBestBall_EndGame(void) {
     int i;

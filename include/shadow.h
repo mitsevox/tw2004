@@ -1,6 +1,6 @@
-// shadow.h (our name): shadow.c's state, the golfer's shadow (lbl_801F5E20, 0x500 bytes, reached
-// through lbl_802814A8): the render camera the golfer's shadow is drawn with and the 256x256 palette
-// texture it is drawn into. Only the fields read so far.
+// shadow.h: shadow.c's state, the golfer's shadow (lbl_801F5E20, 0x500 bytes, reached through
+// lbl_802814A8): the render camera the golfer's shadow is drawn with and the 256x256 palette
+// texture it is drawn into.
 
 #ifndef SHADOW_H
 #define SHADOW_H

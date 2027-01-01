@@ -1,8 +1,7 @@
-// LLPict_Gc.c (EA's name, from its asserts; the 2002 source tree has its Xbox twin,
-// Legacy\LL\Xbox\LLPict_Xbox.c): the GameCube side of EA's pictures (LLPict, llpict.h: Y, U and V
-// planes drawn as three I8 textures). It makes pictures from "MADk" files for the menus and
-// loading screens, and shows a movie's decoded frames for LLVideo.c: each plane is copied into the
-// GPU's 8 x 4 tile order.
+// LLPict_Gc.c: the GameCube side of the pictures (LLPict, llpict.h: Y, U and V planes drawn as
+// three I8 textures). It makes pictures from "MADk" files for the menus and loading screens, and
+// shows a movie's decoded frames for LLVideo.c: each plane is copied into the GPU's 8 x 4 tile
+// order.
 
 #include "llpict.h"
 #include "core/startup.h"
@@ -111,7 +110,7 @@ void Pict_Free(LLPict* pPict) {
     }
 }
 
-// Empty in this build. Called right after a picture is freed (uiProcessPolygon.c) and once a frame
+// Empty. Called right after a picture is freed (uiProcessPolygon.c) and once a frame
 // after the menus free their marked pictures (gomainloop.c).
 void Pict_AfterFree(void) {
 }
@@ -143,7 +142,7 @@ void Pict_CloseMovie(LLPict* pPict, PictStream* pStream) {
     Circular_MemFreeFunc(pStream->pDecoder);
 }
 
-// Empty in this build. LLVideo_Start calls it when a movie starts playing.
+// Empty. LLVideo_Start calls it when a movie starts playing.
 void Pict_StartMovie(LLPict* pPict, PictStream* pStream) {
 }
 
@@ -159,7 +158,7 @@ void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream) {
 }
 
 // The decoder has reached the movie's end (MAD_IsAtEnd). Always 0 in this game: MAD_ReadNextFile
-// never sets the end count (its EA bug), so LLVideo.c ends a movie only when it is starved.
+// never sets the end count, so LLVideo.c ends a movie only when it is starved.
 u8 Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream) {
     return MAD_IsAtEnd(pStream->pDecoder);
 }
@@ -175,7 +174,7 @@ u8 Pict_NextMovieFrame(LLPict* pPict, PictStream* pStream) {
     return pStream->pFrame != NULL;
 }
 
-// Empty in this build. LLVideo_UpdateAll calls it with n2 = 0 on a movie's first frame, right after
+// Empty. LLVideo_UpdateAll calls it with n2 = 0 on a movie's first frame, right after
 // Pict_SizeToMovie.
 void Pict_OnFirstMovieFrame(LLPict* pPict, PictStream* pStream, int n2) {
 }

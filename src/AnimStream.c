@@ -1,13 +1,12 @@
-// AnimStream.c (EA's name, from its asserts): the golfer animation stream. Instead of keeping
-// every clip of animation groups 1 and 5 (the reactions) in memory, it keeps one clip per player,
-// style and club class in one of two buffer slots (the first two players to play hold one each)
-// and reads the next clip from disc (data\CharStrm\*.sac) in the background while the current one
-// plays, so the clips take turns. char.c sets it up (AnimStream_Init, AnimStream_SizeSlotClips,
-// AnimStream_AllocBuffers, AnimStream_ReadFirstClips), skalib.c's AnimLib_Pick plays from it
-// (AnimStream_GetClip) and the main loop drives the reads (AnimStream_Update). In this build
-// AnimStream_Init turns streaming off in every case, so no clip is streamed. The file also holds the
-// base-40 name codes (SKA_PackName, SKA_UnpackName, SKA_UnpackSwappedName). The types are in
-// character.h.
+// AnimStream.c: the golfer animation stream. Instead of keeping every clip of animation groups 1 and
+// 5 (the reactions) in memory, it keeps one clip per player, style and club class in one of two
+// buffer slots (the first two players to play hold one each) and reads the next clip from disc
+// (data\CharStrm\*.sac) in the background while the current one plays, so the clips take turns.
+// char.c sets it up (AnimStream_Init, AnimStream_SizeSlotClips, AnimStream_AllocBuffers,
+// AnimStream_ReadFirstClips), skalib.c's AnimLib_Pick plays from it (AnimStream_GetClip) and the main
+// loop drives the reads (AnimStream_Update). AnimStream_Init turns streaming off in every case, so no
+// clip is streamed. The file also holds the base-40 name codes (SKA_PackName, SKA_UnpackName,
+// SKA_UnpackSwappedName).
 
 #include "game.h"
 #include "endian.h"
@@ -30,7 +29,7 @@ u8 AnimStream_CanReplaceClip(int nPlayer, Clip* pClip);
 
 char gAnimStreamRoot[8] = "";          // the folder the stream files' paths start from (empty)
 
-// The stream's state (character.h), allocated by AnimStream_Init; the file's .sbss.
+// The stream's state, allocated by AnimStream_Init.
 AnimStream* gpAnimStream;
 
 // The animation groups the stream handles and each one's index in its tables.
@@ -631,7 +630,6 @@ void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub) {
                 nOther = AnimStream_FindSlotPlayer(i);
                 if (nOther != nPlayer) {
                     gpAnimStream->players[nPlayer].nSlot = i;
-                    // EA bug: when no player has slot i, nOther is -1 and this writes before players[0]
                     gpAnimStream->players[nOther].nSlot = -1;
                     break;
                 }
@@ -969,7 +967,6 @@ int SKA_PackName(u64* pId, const char* pName) {
         if (*pName != '\0') {
             c = *pName;
             bValid = 0;
-            // EA bug: char is signed, so a character above 127 is negative and reads before the table
             if (c < 128 && gSKANameCodes[c] != -1) {
                 bValid = 1;
             }

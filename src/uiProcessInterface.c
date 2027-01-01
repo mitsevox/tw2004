@@ -1,13 +1,10 @@
-// uiProcessInterface.c (EA's name, from its asserts; also in EA's 2002 source tree; TW07's
-// successor is ui_core's uiAptProcessInterface.c, which keeps UI_OpenInterface, UI_vInitModule,
-// UI_vCloseModule, UI_ExitFade and UI_GetMoneyString): runs the UI of start-up, the menus and a
-// round on EA's UI Studio library. It opens a UI set (UI_OpenInterface: the loaded UI file made
-// ready, the studio set up with the game's callbacks), runs and draws it each frame
-// (UI_UpdateInterface, UI_DrawInterface), reads the controllers for it (UI_ReadControllers), passes
-// its commands to the part of the game that is running (UI_RunGameMessage: start-up's handlers,
-// FE_RunGameMessage in the menus, IG_RunGameMessage in a round), fades the screen out when it is
-// left (UI_ExitFade) and closes it (UI_CloseInterface). Also the comma formatting of amounts
-// (UI_GetMoneyString).
+// uiProcessInterface.c: runs the UI of start-up, the menus and a round on the UI Studio library. It
+// opens a UI set (UI_OpenInterface: the loaded UI file made ready, the studio set up with the game's
+// callbacks), runs and draws it each frame (UI_UpdateInterface, UI_DrawInterface), reads the
+// controllers for it (UI_ReadControllers), passes its commands to the part of the game that is running
+// (UI_RunGameMessage: start-up's handlers, FE_RunGameMessage in the menus, IG_RunGameMessage in a
+// round), fades the screen out when it is left (UI_ExitFade) and closes it (UI_CloseInterface). Also
+// the comma formatting of amounts (UI_GetMoneyString).
 
 #include "golfer.h"
 #include "game.h"
@@ -17,14 +14,12 @@
 #include "frontend/uistudio.h"
 #include "pad.h"
 
-// Defined here (declared in game/frontend.h); .sbss in reverse address order.
 FrontEnd* gpFrontEnd;           // the open UI (UI_OpenInterface), NULL when none
 u8 gbUIClosed;                  // the UI has shut down after its exit fade (UI_IsClosed)
 u8 gbUIRunning;                 // the UI is open: UI_UpdateInterface and UI_DrawInterface run it
 u8 gbUICloseRequested;          // the exit fade is black: UI_UpdateInterface closes the UI
 u8 gbPausedWithoutScoreCard;    // GameUICommands.c GM_vPauseGame: the scorecard was not up; not read
 
-// .bss, reverse address order (declared in frontend/fe.h)
 UIDelayedHint gUIDelayedHint;   // a value a message hands back to the UI as a hint 3 frames later
 UIState gUIState;               // the UI's controller input, exit fade and picture table
 
@@ -101,7 +96,6 @@ static inline void* fn_8008F488_Read(void* p) {
 // Turn the UI file's offsets into pointers: its pair list and table list, both words of every pair,
 // the table pointers and each table's entry pointers (the entries' own fields are done later by
 // UI_FindColorTable and UI_ResolveFileEntries).
-// port: the file stores 32-bit offsets in its pointer fields, as the GameCube's pointers are.
 void UI_RelocateFile(FrontEnd* pFE) {
     u32 i;
     uptr uBase = (uptr)pFE->pFile;
@@ -122,7 +116,7 @@ void UI_RelocateFile(FrontEnd* pFE) {
 // to 8) through IG_RunGameMessage; other game types drop it. The group, screen and argument count
 // are not used.
 void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr, s32 nResultAddr) {
-    // port: the studio passes the addresses of the command's values and answer as 32-bit words
+    // the studio passes the addresses of the command's values and answer as 32-bit words
     if (gSession.nGameType == GAMESTATE_STARTUP) {
         Startup_RunGameMessage(nCmd, (MsgArg*)nArgsAddr, (MsgArg*)nResultAddr);
     }
@@ -689,11 +683,11 @@ void UI_GetMoneyString(int nValue, char* szOut) {
         }
         nDigit++;
     }
-    sprintf(szOut, aBuf);       // EA: the result is used as a format; it holds only digits, '-' and ','
+    sprintf(szOut, aBuf);       // the result is used as a format; it holds only digits, '-' and ','
 }
 
 // The studio's runtime-error callback (UISRuntimeErrorFncT, UI_OpenInterface): the retail game
-// prints nothing, as Madden 2003's ReportUISError.
+// prints nothing.
 void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg) {
 }
 
@@ -708,27 +702,27 @@ void UI_RefreshFileEntries(void) {
     UI_ResolveFileEntries(gpFrontEnd);
 }
 
-// The studio's plugin 1 (UISPluginFncT, UI_OpenInterface): empty, as Madden 2003's _BlankProcess.
+// The studio's plugin 1 (UISPluginFncT, UI_OpenInterface): empty.
 void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
-// The studio's plugin 2 (UISPluginFncT, UI_OpenInterface): empty, as Madden 2003's _BlankProcess.
+// The studio's plugin 2 (UISPluginFncT, UI_OpenInterface): empty.
 void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
-// The studio's plugin 3 (UISPluginFncT, UI_OpenInterface): empty, as Madden 2003's _BlankProcess.
+// The studio's plugin 3 (UISPluginFncT, UI_OpenInterface): empty.
 void UI_BlankProcess3(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
-// The studio's plugin 4 (UISPluginFncT, UI_OpenInterface): empty, as Madden 2003's _BlankProcess.
+// The studio's plugin 4 (UISPluginFncT, UI_OpenInterface): empty.
 void UI_BlankProcess4(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
-// The studio's plugin 5 (UISPluginFncT, UI_OpenInterface): empty, as Madden 2003's _BlankProcess.
+// The studio's plugin 5 (UISPluginFncT, UI_OpenInterface): empty.
 void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
-// The studio's plugin 6 (UISPluginFncT, UI_OpenInterface): empty, as Madden 2003's _BlankProcess.
+// The studio's plugin 6 (UISPluginFncT, UI_OpenInterface): empty.
 void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
 }
 
@@ -744,7 +738,6 @@ void UI_SetTextLineSpacing(f32 fSpacing) {
 // The texture in pBank whose name hashes to uHash. A name not in the bank gives index 0x80000000,
 // which TX_spGetTextureGroupTextureFromIndex's 32-bit multiply by the entry size wraps to the
 // bank's first texture.
-// port: on 64 bits that index points far outside the bank.
 TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash) {
     int nTex = TX_uiFindTextureIndexFromID(pBank, uHash);
 

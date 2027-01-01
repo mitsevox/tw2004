@@ -1,13 +1,10 @@
-// ska_shared.c (TW06's golf/animation/ska_shared.c, beside ska.c and ska_util.c): EA's SKA
-// skeletal-animation clips, the code the golfer's character shares. A clip (Clip) holds one track
-// per bone, timed events, an optional BlendClip, and its frames as Euler angles in two streams (16
-// bits per angle, and 8 bits per angle off a base angle), plus packed positions for the tracks that
-// move. The loaders byte-swap a clip read from disc and point its fields at its blocks
+// ska_shared.c: SKA skeletal-animation clips, the code the golfer's character shares. A clip (Clip)
+// holds one track per bone, timed events, an optional BlendClip, and its frames as Euler angles in two
+// streams (16 bits per angle, and 8 bits per angle off a base angle), plus packed positions for the
+// tracks that move. The loaders byte-swap a clip read from disc and point its fields at its blocks
 // (SKA_LoadFromMem; or SKA_SwapClip then SKA_PatchMemory, with the frame data in ARAM).
 // SKA_Update poses a skeleton from a clip at a time: it decodes the two keys around that time into
-// quaternions (SKAUtil_ExpandSingleFrameToDest) and blends them. EA's names come from 007
-// Everything or Nothing's SKA.cpp and SKA_Util.cpp (references/007eon-ps2), TW07's
-// SKA_Base.c / SKA_Util.c / UBitArray.h and TW06's map; the rest are read from the code.
+// quaternions (SKAUtil_ExpandSingleFrameToDest) and blends them.
 
 #include "game_types.h"
 #include "core/goaram.h"
@@ -61,7 +58,6 @@ void SKAUtil_EulerAnglesToQTs8(u8* pFrame, f32* pOut, s32 nBones, u32* pBits, u1
 u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pPose1, u8* pExtra);
 f32 SKA_GetBlendClipFraction(Clip* pClip, f32 fTime);
 
-// This file's .sbss (character.h), in reverse address order as the compiler lays it out.
 u8* gSKAAramKeys;
 u8* gSKAAramRanges;
 u8* gSKAAram16BitFrame;
@@ -207,7 +203,7 @@ void SKA_Update(Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 
 
     // keys kept in ARAM: fetch the tracks' ranges and keys, and point the tracks at them
     if (pClip->n4C != 0 && (pClip->uFlags & 4)) {
-        // port: pEC and pF0 hold ARAM addresses here
+        // pEC and pF0 hold ARAM addresses here
         SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pEC, gSKAAramRanges, pClip->n50));
         pRange = gSKAAramRanges;
         SKA_WaitAramRead(SKA_StartAramRead((uptr)pClip->pF0, gSKAAramKeys, pClip->n4C));
@@ -274,7 +270,7 @@ u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pP
 
     if (pClip->b8BitFrames != 0) {
         if (pClip->uFlags & 4) {
-            // port: p8BitFrames holds an ARAM address here
+            // p8BitFrames holds an ARAM address here
             SKA_WaitAramRead(
                 SKA_StartAramRead((uptr)pClip->p8BitFrames + pClip->n8BitStride * nFrame, gSKAAram8BitFrame,
                                   pClip->n8BitStride));
@@ -303,7 +299,7 @@ u8 SKAUtil_ExpandSingleFrameToDest(Clip* pClip, int nFrame, f32* pPose2, f32* pP
                 Mem_cpy(pExtra, gSKAAram16BitFrame + pClip->n2A, pClip->n28);
             }
         } else {
-            // port: uAram holds a RAM address here
+            // uAram holds a RAM address here
             pFrame1 = (u16*)(pClip->uAram + pClip->n16BitStride * nFrame * 2);
         }
         SKAUtil_EulerAnglesToQTs16(pFrame1, pPose1, pClip->n16BitBones, (u32*)pClip->p16BitAxes);
@@ -419,7 +415,7 @@ void SKA_DistributePointers(Clip* pClip, u32 uAram) {
         pClip->pBaseAngles = NULL;
     }
     if (uAram != 0) {
-        // port: an ARAM address, not a pointer; the field holds either
+        // an ARAM address, not a pointer; the field holds either
         p = (u8*)uAram;
         pClip->uFlags |= 4;
     } else {
@@ -703,7 +699,6 @@ Clip* SKA_PatchMemory(Clip* pClip, u32 uAram) {
 
 // Builds into pOut the rotation quaternion (x, y, z, w) of the Euler angles fX, fY and fZ
 // (radians). The frame decoders pass a bone's three stored angles last first (p[2], p[1], p[0]).
-// EA's 007 build has this step inline, as SKAUtil_EulerAnglesRPY(ex, ey, ez, Q).
 void SKAUtil_EulerAnglesRPY(f32* pOut, f32 fX, f32 fY, f32 fZ) {
     f32 fHalfX;
     f32 fHalfZ;

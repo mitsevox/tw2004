@@ -1,10 +1,7 @@
-// SitDevTrigger.c (EA's name: TW06's and TW07's SitDevTrigger.c; TW07 has these functions in this
-// order): running a matched situation's actions. Each action fires by its chance unless it is held
-// back; a sound action plays a line drawn from its bank, any other plays its responses, one per
-// kind: commentary lines, crowd reactions, GameBreakers, the golfer's emotions. Its tail is the
-// inlines it uses from TW07's GameEffects.h and GameAudio.h: the lines and crowd reaction kept for
-// a GameBreaker's end, and two commentary playlists. Own unit; its .data starts at 0x801912D0 (4
-// pad bytes at 0x801912CC).
+// SitDevTrigger.c: running a matched situation's actions. Each action fires by its chance unless it
+// is held back; a sound action plays a line drawn from its bank, any other plays its responses, one
+// per kind: commentary lines, crowd reactions, GameBreakers, the golfer's emotions. Its tail: the
+// lines and crowd reaction kept for a GameBreaker's end, and two commentary playlists.
 
 #include "game_types.h"
 #include "engine.h"

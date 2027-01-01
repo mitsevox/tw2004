@@ -1,9 +1,9 @@
-// GameModeMatch.c (TW06's GameModeMatch, TW07's GameMode_Match.cpp): game mode 1, one-against-one
-// match play. A hole goes to the player who holes out in fewer strokes; the match ends once one
-// player leads by more holes than are left, with a sudden-death playoff when it is tied after the
-// last hole. LadderedMode.c (the ladder's matches), GameModeBattle.c and GameModeDriverRTE.c reuse
-// most of these callbacks. The file ends with two Play Now helpers on PlayNowMode.c's challenge list
-// (PlayNow_GetCurrentGroup, PlayNow_GetGroupFirstChallenge).
+// GameModeMatch.c: game mode 1, one-against-one match play. A hole goes to the player who holes out
+// in fewer strokes; the match ends once one player leads by more holes than are left, with a
+// sudden-death playoff when it is tied after the last hole. LadderedMode.c (the ladder's matches),
+// GameModeBattle.c and GameModeDriverRTE.c reuse most of these callbacks. The file ends with two
+// Play Now helpers on PlayNowMode.c's challenge list (PlayNow_GetCurrentGroup,
+// PlayNow_GetGroupFirstChallenge).
 
 #include "golfer.h"
 #include "ball.h"
@@ -359,8 +359,7 @@ s32 PlayNow_GetCurrentGroup(void) {
 }
 
 // The index in the challenge list (gChallengeList, gNumChallenges entries) of group n's first
-// challenge; 0, not -1, when no challenge has that group (PlayNow_GetGroupName tests for -1: see
-// the EA bug there).
+// challenge; 0, not -1, when no challenge has that group.
 int PlayNow_GetGroupFirstChallenge(int n) {
     int i;
     int nFound = 0;

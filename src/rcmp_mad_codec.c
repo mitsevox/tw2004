@@ -1,13 +1,6 @@
-// rcmp_mad_codec.c (EA's name: MAD_AllocFrame and MAD_GetNextFrame tag their allocations with EA's
-// file name "rcmp_mad_codec.c", the only copy of that string in the game; TW2005 keeps
-// Golf/Rcmp/rcmp_mad_codec.c, and EA's rcmp package, as NFSMW links it, has rcmp_mad_codec.cpp
-// apart from maddec, maddeca and madidct): the MAD movie decoder's frame handling (MadDecoder,
-// llpict.h): reading the movie's files, six frames handed out with references, and decoding each
-// file into one (the block decoder, MAD_decodemacroblock, is in maddec.c).
-// Its data: the string (.data), the read function and its argument (.sbss 0x802821C0..0x802821C8,
-// on the 8-aligned address after maddec.c's padding) and MAD_GetNextFrame's constants (.sdata2
-// 0x802841C8..0x802841D8). The Create-A-Player ball's code after it is a unit of its own
-// (Code800B9944.c).
+// rcmp_mad_codec.c: the MAD movie decoder's frame handling (MadDecoder, llpict.h): reading the
+// movie's files, six frames handed out with references, and decoding each file into one (the block
+// decoder, MAD_decodemacroblock, is in maddec.c).
 
 #include "engine.h"
 #include "dynobj.h"
@@ -16,7 +9,6 @@
 #include "terrain.h"
 #include "llpict.h"
 
-// Defined here, last address first (CodeWarrior lays out .sbss in reverse).
 PictFile* (*gpfnMadRead)(void* pArg);   // reads the movie's next MAD file (MAD_SetReadCallback)
 void* gpMadReadArg;             // what the read function is given
 
@@ -225,8 +217,7 @@ void MAD_AddFrameToList(PictFrame** apList, PictFrame* pFrame) {
 
 // The next MAD file from the read function (MAD_SetReadCallback), NULL when there is none; its rate
 // (uRate), width and height are swapped to big-endian and the decoder's file count goes up. The end
-// count (nEnd) is never set: see the EA bug inside.
-// port: the swaps assume a big-endian machine; a little-endian port reads the header as it is.
+// count (nEnd) is never set.
 PictFile* MAD_ReadNextFile(MadDecoder* p) {
     PictFile* pFile = gpfnMadRead(gpMadReadArg);
 
@@ -234,8 +225,7 @@ PictFile* MAD_ReadNextFile(MadDecoder* p) {
         return NULL;
     }
     p->nFiles++;
-    // EA bug: this test repeats the one above, so the end count is never set: nEnd stays 0,
-    // MAD_IsAtEnd never answers 1, and LLVideo.c stops a movie only once it is starved (bStarved)
+    // never true: pFile was tested above
     if (pFile == NULL) {
         if (p->nEnd == 0) {
             p->nEnd = 1;
@@ -316,8 +306,8 @@ void MAD_RemoveFrameFromLists(MadDecoder* p, PictFrame* pFrame) {
     }
 }
 
-// 1 once the decoder's end count (nEnd) reaches 2. It never does: nEnd is never set
-// (MAD_ReadNextFile's EA bug), so this always answers 0.
+// 1 once the decoder's end count (nEnd) reaches 2. It never does: nEnd is never set (see
+// MAD_ReadNextFile), so this always answers 0.
 u8 MAD_IsAtEnd(MadDecoder* p) {
     return p->nEnd == 2;
 }

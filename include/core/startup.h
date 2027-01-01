@@ -1,16 +1,12 @@
-// startup.h (our name): the types and data of startUp.c, the boot-time systems: the sound voices
-// (gpHwVoices, 50 of them, each wrapping one hardware voice) and the audio-RAM (ARAM) heap.
-//
-// port: almost everything here drives the GameCube's audio hardware through Nintendo's libraries
-//       (AX voices, the MIX mixer, ARAM DMA, the CPU data cache). A PC build keeps the voice table
-//       and its state machine and replaces those calls with its own sound back end.
+// startup.h: the types and data of startUp.c, the boot-time systems: the sound voices (gpHwVoices,
+// 50 of them, each wrapping one hardware voice) and the audio-RAM (ARAM) heap.
 
 #ifndef CORE_STARTUP_H
 #define CORE_STARTUP_H
 
 #include "engine.h"
 
-// ---- the GameCube libraries (port: GameCube only) ---------------------------------------------
+// ---- the GameCube libraries ---------------------------------------------
 
 // A hardware voice (AX): only the fields this code touches.
 typedef struct AXVPB {
@@ -40,8 +36,7 @@ void   AXSetVoiceState(AXVPB* pVpb, u16 uState);   // 0 stopped, 1 running
 void   MIXInitChannel(AXVPB* pVpb, u32 uMode, int nInput, int nAuxA, int nAuxB, int nPan, int nSPan,
                       int nFader);
 
-// Keeps a global the code never uses through the linker's dead-stripping (startUp.c's data has
-// three). `#pragma force_active` does not mark uninitialised data; this does.
+// Keeps a global the code never uses in the program (startUp.c's data has three).
 #ifdef __MWERKS__
 #define KEEP_UNUSED __declspec(export)
 #else
@@ -206,14 +201,13 @@ typedef struct BootSound {
 } BootSound;
 LAYOUT_ASSERT(BootSound, 0x48);
 
-extern u8    lbl_8018F040[0x600];   // } the two sounds' ADPCM data: game data, so it stays in the
-extern u8    lbl_8018F640[0x858];   // } DOL's own data (split before startUp.c's)
+extern u8    lbl_8018F040[0x600];   // } the two sounds' ADPCM data
+extern u8    lbl_8018F640[0x858];   // }
 
 // ---- the memory-card status table -------------------------------------------------------------
 
 // A card port and slot (core/memcard.h), as the save-kind functions (MC_CallActionFnMemoryRequired)
-// take them.
-// 12 bytes: the size Startup_ReadCardStatus's stack frame proves; the last word is never read there.
+// take them (12 bytes).
 typedef struct CardPos {
     s32  nPort;                 // 0x0
     s32  nSlot;                 // 0x4

@@ -2659,7 +2659,7 @@ void GolfCamera_SwitchCrAPCamera(View* pView, char* szName, int nShot, u8 bBlend
     }
 }
 
-// Camera 24, the golfer bone camera (nothing in this build switches to it): a
+// Camera 24, the golfer bone camera (nothing switches to it): a
 // CAMSTATE_ANY_SECOND_VIEW shot started from its beginning (CameraController_StartScriptOfKind).
 void GolfCamera_InitGolferBoneCamera(View* pView, int nPlayer) {
     CameraController_StartScriptOfKind(pView, nPlayer, CAMSTATE_ANY_SECOND_VIEW);

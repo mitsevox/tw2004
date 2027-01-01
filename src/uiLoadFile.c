@@ -1,17 +1,15 @@
-// uiLoadFile.c (EA's name, from its asserts; also in EA's 2002 source tree; TW07 keeps it in
-// ui_core/istudio_runtime with UI_RegisterStreamClients and UI_TestTextureGroupChkRef): loads the
-// UI's files for uiProcessInterface.c. Registers the stream handlers for the UI's objects ('DATS'
-// the UI file, 'TXFS' texture banks, 'FONS' fonts, 'GRPS'/'MPCS' the picture list), keeps what
-// they load for UI_OpenInterface and frees it again. The menus' picture list lives in ARAM between
-// uses (UI_RestoreMenuPictures, UI_FreeMenuPictures), and the UI file can be parked there while
-// char.c borrows its buffer to load a menu golfer (UI_ParkFileInAram, UI_RestoreFileFromAram).
+// uiLoadFile.c: loads the UI's files for uiProcessInterface.c. Registers the stream handlers for the
+// UI's objects ('DATS' the UI file, 'TXFS' texture banks, 'FONS' fonts, 'GRPS'/'MPCS' the picture
+// list), keeps what they load for UI_OpenInterface and frees it again. The menus' picture list lives
+// in ARAM between uses (UI_RestoreMenuPictures, UI_FreeMenuPictures), and the UI file can be parked
+// there while char.c borrows its buffer to load a menu golfer (UI_ParkFileInAram,
+// UI_RestoreFileFromAram).
 
 #include "game.h"
 #include "frontend/fe.h"
 #include "core/goaram.h"
 #include "game/frontend.h"
 
-// .sbss: defined in reverse address order (CodeWarrior lays them out last-defined-first).
 char* gUIInterfaceName;         // the name of the UI set: "frontend", "ingame" or "startup"
 void* gpUIFileData;             // the UI file's data, copied out of its stream object
 u32*  gpUIFonts;                // the 'FONS' data: a count, then that many UIFont offsets, turned
@@ -114,8 +112,6 @@ void UI_StreamLoadTextures(TStreamData* pObject) {
     Circular_MemFreeFunc(pObject);
 }
 
-// .sdata order: defined here, after UI_RegisterStreamClients's "ingame" and "startup", as in the
-// original.
 u8    gbUIPicturesToAram = 1;   // the menus' 'GRPS'/'MPCS' data has not been copied to ARAM yet
 
 // 'GRPS' and 'MPCS' handler: the picture list. In the menus ("frontend") the first copy that comes
@@ -148,7 +144,6 @@ void UI_StreamLoadPictures(TStreamData* pObject) {
 }
 
 // Make pList the picture list (gpUIPictureList) and turn its record offsets into pointers.
-// port: the data stores 32-bit offsets where the code expects pointers, as the GameCube's are.
 void UI_RelocatePictureList(UINamedList* pList) {
     u32 i;
     char* pName;
@@ -166,7 +161,6 @@ void UI_RelocatePictureList(UINamedList* pList) {
 // 'FONS' handler: keep a copy of the fonts (gpUIFonts: a count, then that many UIFont offsets),
 // turn the offsets into pointers, load each font into a free font slot and note the slot in the
 // font's nSlot; the stream object is freed.
-// port: the data stores 32-bit offsets where the code expects pointers, as the GameCube's are.
 void UI_StreamLoadFonts(TStreamData* pObject) {
     u32* pData;
     u32 i;
@@ -187,7 +181,7 @@ void UI_StreamLoadFonts(TStreamData* pObject) {
     Circular_MemFreeFunc(pObject);
 }
 
-// The UI file's data (gpUIFileData) for UI_OpenInterface. szUnused: EA passes the UI set's name to
+// The UI file's data (gpUIFileData) for UI_OpenInterface. szUnused: the caller passes the UI set's name to
 // this getter and the three like it.
 void* UI_GetFileData(char* szUnused) {
     return gpUIFileData;

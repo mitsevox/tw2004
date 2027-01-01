@@ -1,14 +1,13 @@
-// PlayNowMode.c (EA's name: the source paths Golf\GameMode\PlayNowMode.c in TW2003 and TW2005):
-// game mode 5, the Play Now challenges. Its data is the 'PLY ' stream
-// object, EA's DATA\PLAYNOW_GC.BIN: 83 challenges of 0x80 bytes (Challenge,
-// include/game/modes/challenge.h), with their names and descriptions in 'PLYs' (PLAYNOW.STR) and
-// their ball spots in the course's objects. The challenges come in 29 groups, one per entry of the
-// Play Now menu ("Lucky 7", "2 Down Comeback"); a group is played as one or more challenges in a
-// row, each a round set up in another game mode (stroke, match, skins, speed golf, a target game)
-// with a target score, and it earns one of three medals, the best kept per group in the save
-// profile, with money and trophy balls. Mode 5 runs the played mode with its own callbacks wrapped
-// around that mode's. The ladder (LadderedMode.c) plays some of these challenges as events, and the
-// real-time events (mode 24, GameModeDriverRTE.c) play their own list of 111 through this code.
+// PlayNowMode.c: game mode 5, the Play Now challenges. Its data is the 'PLY ' stream object,
+// DATA\PLAYNOW_GC.BIN: 83 challenges of 0x80 bytes (Challenge, include/game/modes/challenge.h),
+// with their names and descriptions in 'PLYs' (PLAYNOW.STR) and their ball spots in the course's
+// objects. The challenges come in 29 groups, one per entry of the Play Now menu ("Lucky 7", "2 Down
+// Comeback"); a group is played as one or more challenges in a row, each a round set up in another
+// game mode (stroke, match, skins, speed golf, a target game) with a target score, and it earns one
+// of three medals, the best kept per group in the save profile, with money and trophy balls. Mode 5
+// runs the played mode with its own callbacks wrapped around that mode's. The ladder
+// (LadderedMode.c) plays some of these challenges as events, and the real-time events (mode 24,
+// GameModeDriverRTE.c) play their own list of 111 through this code.
 
 #include "golfer.h"
 #include "ball.h"
@@ -108,8 +107,6 @@ void PlayNow_DeInit(void) {
 // nChallenge (1-based; 84 and up are ignored) places the ball is copied into gPlayNowBallSpots, and
 // the object is freed.
 void PlayNow_LoadBallSpot(void* pObj) {
-    // port: the course object is big-endian and read in place through ChallengeSpotRecord; a
-    //       little-endian port converts v[] (three floats) here
     ChallengeSpotRecord* pRecord = *(ChallengeSpotRecord**)pObj;
     int i = pRecord->nChallenge - 1;
     if (i < 83) {
@@ -153,16 +150,13 @@ void PlayNow_UnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('PLYs');
 }
 
-// The 'PLY ' stream object (EA's DATA\PLAYNOW_GC.BIN): the 83 challenges, copied into
+// The 'PLY ' stream object (DATA\PLAYNOW_GC.BIN): the 83 challenges, copied into
 // gPlayNowChallenges.
 void PlayNow_LoadPLYFromStream(TStreamData* pObject) {
-    // port: the 'PLY ' object is copied straight into the challenges (Challenge[83]); it is
-    //       big-endian on disc, so a little-endian port converts it field by field here
-    //       (docs/game/formats/byte-order.md)
     Stream_StreamLoadFixedSize(pObject, sizeof(gPlayNowChallenges), gPlayNowChallenges);
 }
 
-// The 'PLYs' stream object (EA's PLAYNOW.STR): the groups' names and descriptions, the text block
+// The 'PLYs' stream object (PLAYNOW.STR): the groups' names and descriptions, the text block
 // Challenge.nGroupName and nGroupDesc are offsets into, copied into a new 16-byte aligned block at
 // gPlayNowText; the stream's copy is freed. An empty object leaves gPlayNowText as it was.
 void PlayNow_LoadPLYsFromStream(TStreamData* pObject) {
@@ -819,8 +813,6 @@ int PlayNow_GetMedal(void) {
                             }
                         }
                     }
-                    // EA bug: with one player nSum is never set, so this compares whatever the
-                    // register holds.
                     if (nSum - nStrokes <= nMark) {
                         return m;
                     }
@@ -874,8 +866,6 @@ int PlayNow_GetMedal(void) {
                 }
                 break;
             case 6:
-                // EA bug: nTime is only set when the round's totals are scored (nScoring 0), so
-                // this compares whatever the register holds.
                 if (nTime < nMark) {
                     return m;
                 }
@@ -1110,8 +1100,7 @@ int PlayNow_GetChallengeTarget(int i) {
 // show it (a real-time event shows GameModeDriverRTE_GetName instead).
 char* PlayNow_GetGroupName(int nGroup) {
     int i = PlayNow_GetGroupFirstChallenge(nGroup);
-    // EA bug: PlayNow_GetGroupFirstChallenge returns 0, never -1, for a group it does not find, so
-    // this test never passes and an unknown group gets challenge 0's line.
+    // never -1: PlayNow_GetGroupFirstChallenge gives 0 for a group it does not find
     if (i == -1) {
         return 0;
     }
@@ -1122,7 +1111,7 @@ char* PlayNow_GetGroupName(int nGroup) {
 // PlayNow_GetGroupName reads the name.
 char* PlayNow_GetGroupDescription(int nGroup) {
     int i = PlayNow_GetGroupFirstChallenge(nGroup);
-    // EA bug: never -1, as above.
+    // never -1, as in PlayNow_GetGroupName
     if (i == -1) {
         return 0;
     }

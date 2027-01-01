@@ -1,13 +1,8 @@
-// hlaudtrackseq.c (TW06's name: golf/audio/engine/hl/hlaudtrackseq.c; TW07's HLAudTrackSeq.c has
-// its functions in the same order): the sequencer, the tracks that play events (EA's track
-// commands) instead of a stream. A template holds sets of variations of events; each frame the
-// track waits out the next event's delay, then runs it through the handler table Seq_InitModule
-// fills (gSeqCmdHandlers, OnNoOp .. OnRvbWetAttn). A stepped template (AUDTRACKTMPL_STEPPED) runs
-// only the events it is asked for (Seq_Step). Notes take a voice per channel, stealing one when all are
-// busy. ResetSequencerPerf and SetVarCmdBounds, inlines in TW07, are functions here; four small
-// helpers sit at its end (Aud_RandomBelow, Ses_IsSessionZero, Ses_GetInstrumentTone,
-// Mas_GetUpdateRateScale). Its extent is its data: OnKeyOn is the first to use its .sdata2 block
-// (0x80283FD8-0x80283FF8), and its handlers run up to 0x800AAD14.
+// hlaudtrackseq.c: the sequencer, the tracks that play events (track commands) instead of a stream. A
+// template holds sets of variations of events; each frame the track waits out the next event's delay,
+// then runs it through the handler table Seq_InitModule fills (gSeqCmdHandlers, OnNoOp ..
+// OnRvbWetAttn). A stepped template (AUDTRACKTMPL_STEPPED) runs only the events it is asked for
+// (Seq_Step). Notes take a voice per channel, stealing one when all are busy.
 
 #include "core/audtrack.h"
 
@@ -216,7 +211,7 @@ void OnKeyOff(AudSeqEvent* pEvent, AudTrack* pTrack) {
     }
     for (i = 0; i < pTmpl->n2; i++, nChannel++) {
         if (nChannel >= pTmpl->n2) {
-            nChannel -= (s8)pTmpl->n2;     // EA sign-extends the count here (extsb)
+            nChannel -= (s8)pTmpl->n2;
         }
         pVoice = pTrack->apVoices[nChannel];
         if (pVoice != NULL && pVoice->pTone == pTone) {
@@ -225,7 +220,7 @@ void OnKeyOff(AudSeqEvent* pEvent, AudTrack* pTrack) {
     }
 }
 
-// Event 4: empty (TW07's is too).
+// Event 4: empty.
 void OnPitchBend(AudSeqEvent* pEvent, AudTrack* pTrack) {
 }
 
@@ -329,7 +324,7 @@ void OnModStartOffset(AudSeqEvent* pEvent, AudTrack* pTrack) {
     pTrack->params.flags.b.bStartOffset = 1;
 }
 
-// Event 12: empty here (TW07's OnRvbWetAttn has a body).
+// Event 12: empty.
 void OnRvbWetAttn(AudSeqEvent* pEvent, AudTrack* pTrack) {
 }
 
@@ -479,7 +474,7 @@ void SetVarCmdBounds(AudTrack* pTrack, AudSeqEvent** ppEvent, AudSeqEvent** ppEn
 }
 
 // Asks a stepped template's track to run event n of its variation next (n below n3); with
-// bCheck (TW07's debounce), not when it is on that event already.
+// bCheck, not when it is on that event already.
 void Seq_Step(AudTrack* pTrack, u8 n, u8 bCheck) {
     AudTrackTmpl* pTmpl;
 

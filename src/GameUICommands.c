@@ -1,11 +1,9 @@
-// GameUICommands.c (our name): the in-game UI messages, the questions and orders the menu UI can
-// send while a round is on (session game types 4 to 8; uiProcessInterface.c's UI_RunGameMessage routes
-// them here). IG_InitGameMessages fills gIGMessageHandlers, 214 slots with 212 handlers (0 and 119
-// stay NULL), and IG_RunGameMessage runs one by number. Most answer a question about the round (a
+// GameUICommands.c: the in-game UI messages, the questions and orders the menu UI can send while a
+// round is on (session game types 4 to 8; uiProcessInterface.c's UI_RunGameMessage routes them
+// here). IG_InitGameMessages fills gIGMessageHandlers, 214 slots with 212 handlers (0 and 119 stay
+// NULL), and IG_RunGameMessage runs one by number. Most answer a question about the round (a
 // player's name and state, the score, the wind, the leaderboard, Battle mode's clubs, the PGA TOUR
-// event) or act on it (pause, restart the hole, leave). TW07's UI_Core/InGame/APT_IG_GameMessages.c
-// (a file TW06 also lists) has the same handlers, GM_v... / IG_v..., in the same order for long
-// runs: the EA names here come from it. This build's own file name is not known.
+// event) or act on it (pause, restart the hole, leave).
 
 #include "game.h"
 #include "game/frontend.h"
@@ -20,12 +18,11 @@
 // The in-game UI messages by number (IG_InitGameMessages fills it; slots 0 and 119 stay NULL).
 MsgHandler gIGMessageHandlers[UI_NUM_ROUND_COMMANDS];
 
-// in reverse address order: CodeWarrior lays .sbss out last-defined-first
 s32 gSpeedGolfLogCycle;         // -1..10, one step per GM_vGetSpeedGolfLogEntry call; the event
                                 // answer it writes is always overwritten after
 u8  gAlternateGolferUp;         // mode 26: the player the next golfer-up question answers (0 / 1)
 
-// The message handlers, in address order (IG_InitGameMessages gives their numbers).
+// The message handlers (IG_InitGameMessages gives their numbers).
 void GM_vGetRoundUIKind(MsgArg* pArgs, MsgArg* pResult);
 void GM_vGetPlayerName(MsgArg* pArgs, MsgArg* pResult);
 void GM_vGetPlayerShortName(MsgArg* pArgs, MsgArg* pResult);
@@ -700,8 +697,7 @@ void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 4: the round's course (Game_GetCourse); -1 when any of gpGame->bRandom18, bDream18 or
-// nRegionalRound is set (TW07 tests compilation and random courses here), -2 for a custom course
-// (bCustomRound).
+// nRegionalRound is set, -2 for a custom course (bCustomRound).
 void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
     if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nRegionalRound != 0) {
         pResult->i = -1;
@@ -733,7 +729,7 @@ void GM_vGetCurrentGolferIndex(MsgArg* pArgs, MsgArg* pResult) {
 // Message 7: leave the round: in mode 9 the end of the game is set pending
 // (GUI_SetEndOfGamePending), in any other the fade to black starts (gUIState.bFadeToBlack); in
 // the PGA TOUR (mode 23) GM_PgaTourSim_SetUserQuit(0, 1). The online branch
-// (OnlineGolf_bIsOnlineGame, always 0 in this build) never runs.
+// (OnlineGolf_bIsOnlineGame, always 0) never runs.
 void GM_vExitGame(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_Practice_mode) {
         GUI_SetEndOfGamePending();
@@ -794,8 +790,7 @@ void GM_vGetPlayerShotTypeIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nShotKind;
 }
 
-// Message 15: player pArgs[0]'s stance, as EA calls it: Player.nTrajectory (0 low, 1 normal, 2
-// high).
+// Message 15: player pArgs[0]'s stance: Player.nTrajectory (0 low, 1 normal, 2 high).
 void GM_vGetPlayerStanceIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nTrajectory;
 }
@@ -885,7 +880,7 @@ void GM_vRestartCurHole(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 131: empty in this build.
+// Message 131: empty.
 void GM_vIGMessage131_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -904,7 +899,7 @@ void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
 // (GolfCamera_IsCameraTrackingPlayer) or his animation is paused or has less than the camera
 // tuning's fFadeTime left.
 void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
-    u8 bPostShotCamDone;        // the locals are TW07's
+    u8 bPostShotCamDone;
     u8 bCamTrackingPlayer;
     u8 bAnimPaused;             // the golfer's uFlags bit 0
     u8 bNotReactionAnim;        // the golfer's nCurState is not 9, 11 or 12
@@ -954,7 +949,7 @@ void GM_vGetMatchWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nHolesWon;
 }
 
-// Message 31: the skins player pArgs[0] has won (Player.nSkinsTotal, TW06 skinwins).
+// Message 31: the skins player pArgs[0] has won (Player.nSkinsTotal).
 void GM_vGetSkinWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].nSkinsTotal;
 }
@@ -1241,12 +1236,10 @@ void GM_vIsGolferCPU(MsgArg* pArgs, MsgArg* pResult) {
 // Message 55: the caddie's putt read for player pArgs[0]'s view (BreakLine_GetCaddyTipInfo): how far past or
 // short, and how far to the side, into the floats pArgs[1] and pArgs[2] point to.
 void GM_vGetPuttHelp(MsgArg* pArgs, MsgArg* pResult) {
-    // port: the studio passes the addresses of the two answers as 32-bit words
     BreakLine_GetCaddyTipInfo(gPlayers[pArgs[0].i].nView[0], (f32*)pArgs[1].i, (f32*)pArgs[2].i);
 }
 
-// A tournament entrant in a profile: GetEntrantMCPtr's body (PGATourSimulation.c), pasted in.
-// Written out as gpSaveData[nPlayer].tour.field.aEntrant[n] it adds the entrant's offset last.
+// A tournament entrant in a profile.
 static inline PgaEntrantMC* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant) {
     return &gpSaveData[nPlayer].tour.field.aEntrant[nEntrant];
 }
@@ -1277,8 +1270,7 @@ void GM_vReturnTimer(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->pfnSetTimer(pArgs[0].i, pArgs[1].i);
 }
 
-// Message 60: whether gSession.bDemo is set (1 or 0); EA's name says the quick scorecard, which in
-// this build is the demo flag.
+// Message 60: whether gSession.bDemo is set (1 or 0).
 void GM_vQuickScorecard(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.bDemo != 0) {
         pResult->i = 1;
@@ -1533,9 +1525,8 @@ void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // The space a replay save still needs on the card in port pArgs[0], slot pArgs[1] (command 76): the
-// card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType(2); TW07's
-// MC_SetCurrentFileType) and their memory-required one asked (MC_CallActionFnMemoryRequired; TW07's
-// MC_CallActionFnMemoryRequired).
+// card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType(2))
+// and their memory-required one asked (MC_CallActionFnMemoryRequired).
 void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
     CardPos pos;
 
@@ -1663,7 +1654,7 @@ void GM_vPracticeNextHole(MsgArg* pArgs, MsgArg* pResult) {
     GameModePractice_FinishHole();
 }
 
-// Empty in this build: the UI's command 92, between GM_vPracticeNextHole and
+// Empty: the UI's command 92, between GM_vPracticeNextHole and
 // GM_vGetPlayerShotSetup.
 void GM_vIGMessage92_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
@@ -1749,11 +1740,11 @@ void GM_vGetChallengeHolesLeft(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetHolesLeft();
 }
 
-// Empty in this build: the UI's command 103.
+// Empty: the UI's command 103.
 void GM_vIGMessage103_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Empty in this build: the UI's command 104.
+// Empty: the UI's command 104.
 void GM_vIGMessage104_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1853,7 +1844,7 @@ void GM_vQuickCheer(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_FireQuickCheer();
 }
 
-// The UI's command 115: always answers 0 in this build.
+// The UI's command 115: always answers 0.
 void GM_vIGMessage115_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -1912,7 +1903,7 @@ void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Whether the round (game type 6) is paused for a pulled controller (gSession.nPaused 2, or 3,
-// which nothing in this build sets) (command 120).
+// which nothing sets) (command 120).
 void GM_vIsPausedForController(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && (gSession.nPaused == 2 || gSession.nPaused == 3)) {
         pResult->i = 1;
@@ -1929,7 +1920,7 @@ void GM_vShotClockOut(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Empty in this build: the UI's command 122.
+// Empty: the UI's command 122.
 void GM_vIGMessage122_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2125,8 +2116,7 @@ void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
             pResult->i = 0;
             return;
         }
-        // EA bug: a level outside 0..6 leaves nMult unset (here and in case 104). nMult is the
-        // index into the whole multiplier table (23..28: the TOUR card group).
+        // nMult is the index into the whole multiplier table (23..28: the TOUR card group).
         switch (gpSaveData[gPlayers[pArgs[0].i].nIndex].nTourCardLevel) {
         case 0:
         case 1:
@@ -2199,7 +2189,6 @@ void GM_vGetRecordHolderName(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 0) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s", gSession.recA[pArgs[1].i][pArgs[2].i].szName);
     } else {
-        // EA bug: passes the whole record to "%s", not its name
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aCourseRecord[Game_GetCourse()].aRecord[pArgs[1].i][pArgs[2].i]);
     }
@@ -2240,7 +2229,7 @@ void GM_vGetSpeedGolfLogEntry(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[2].p = gSpeedGolfEventLog[pArgs[0].i].nEvent;
 }
 
-// The UI's command 133: always answers 7 in this build.
+// The UI's command 133: always answers 7.
 void GM_vIGMessage133_Return7(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 7;
 }
@@ -2277,22 +2266,22 @@ void GM_vGetRandInt(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Misc_RandFunc(RANDOM_PRESENTATION);
 }
 
-// The UI's command 137: always answers 0 in this build.
+// The UI's command 137: always answers 0.
 void GM_vIGMessage137_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Empty in this build: the UI's command 138.
+// Empty: the UI's command 138.
 void GM_vIGMessage138_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// The UI's command 139: always writes 2 into *pArgs[0] and 1 into *pArgs[1] in this build.
+// The UI's command 139: always writes 2 into *pArgs[0] and 1 into *pArgs[1].
 void GM_vIGMessage139_Return2And1(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[0].p = 2;
     *(s32*)pArgs[1].p = 1;
 }
 
-// The UI's command 140: always answers 2 in this build.
+// The UI's command 140: always answers 2.
 void GM_vIGMessage140_Return2(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 2;
 }
@@ -2421,7 +2410,7 @@ void GM_vIG_MCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = card.nFreeFiles;
 }
 
-// Command 147: does nothing (empty in this build).
+// Command 147: does nothing (empty).
 void GM_vIGMessage147_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2462,11 +2451,11 @@ void GM_vIG_GetGameName(MsgArg* pArgs, MsgArg* pResult) {
     ((MsgString*)pArgs[0].p)->pStr = "TIGER WOODS PGA TOUR\xAE 2004";
 }
 
-// Command 153: does nothing (empty in this build).
+// Command 153: does nothing (empty).
 void GM_vIGMessage153_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 154: whether the event is played online: always 0 in this build.
+// Command 154: whether the event is played online: always 0.
 void GM_vIsOnlineEvent(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -2484,7 +2473,7 @@ void GM_vIG_MCDeleteSave(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Command 157: sets the UI's time factor gGameEffects.fUITimeFactor to the float pArgs[0]; a
-// negative one becomes 1 (written back into pArgs[0] too). Nothing else in this build reads it.
+// negative one becomes 1 (written back into pArgs[0] too). Nothing else reads it.
 void GM_vSetUITimeFactor(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].f < 0.0f) {
         pArgs[0].f = 1.0f;
@@ -2544,12 +2533,12 @@ void GM_vIG_MCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Command 167: sends chat text pArgs[0] from the player whose turn it is (OnlineGolf_SendChatData,
-// empty in this build).
+// empty).
 void GM_vIG_OnlineSendChat(MsgArg* pArgs, MsgArg* pResult) {
     OnlineGolf_SendChatData(lbl_80282278, ((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Command 168: whether this is an online game: always 0 in this build.
+// Command 168: whether this is an online game: always 0.
 void GM_vOnlineMode(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -2598,11 +2587,11 @@ void IG_vGetLongDriveStat(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 170: does nothing (empty in this build).
+// Command 170: does nothing (empty).
 void GM_vIGMessage170_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 172: does nothing (empty in this build).
+// Command 172: does nothing (empty).
 void GM_vIGMessage172_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2615,7 +2604,7 @@ void IG_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 175: does nothing (empty in this build).
+// Command 175: does nothing (empty).
 void GM_vIGMessage175_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2721,7 +2710,7 @@ void IG_vResumeCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     fn_80110178(0);
 }
 
-// Command 183: does nothing (empty in this build).
+// Command 183: does nothing (empty).
 void GM_vIGMessage183_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2737,7 +2726,7 @@ void IG_vGetChallengeDescription(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[0].p)->pStr, PlayNow_GetGroupDescription(pArgs[1].i));
 }
 
-// Command 186: takes an online player's menu input; empty in this build, which has no online play.
+// Command 186: takes an online player's menu input; empty: there is no online play.
 void IG_vAcceptOnlineInput(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2943,7 +2932,7 @@ void IG_vGetStringSize(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 512.0f * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Command 198: the local user's player index: always 0 in this build.
+// Command 198: the local user's player index: always 0.
 void IG_vGetLocalUserIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -2958,7 +2947,7 @@ void IG_vShow_Putting_Tip(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 200: the shot clock's action; empty in this build.
+// Command 200: the shot clock's action; empty.
 void IG_vShotClockAction(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2973,7 +2962,7 @@ void IG_vIsGameBreakerOn(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameEffects_IsLetterboxOn();
 }
 
-// Command 203: an online game's pause check; empty in this build, which has no online play.
+// Command 203: an online game's pause check; empty: there is no online play.
 void IG_vOnline_CheckPause(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -3013,8 +3002,8 @@ void IG_vPGATour_EndofHole_message(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 208: sets (pArgs[0] nonzero) or clears the HUD flag GUI_SetUnreadFlag keeps; nothing in
-// this build reads it.
+// Command 208: sets (pArgs[0] nonzero) or clears the HUD flag GUI_SetUnreadFlag keeps; nothing
+// reads it.
 void IG_vKeypopEnabled(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 0) {
         GUI_SetUnreadFlag(0);
@@ -3047,7 +3036,7 @@ void IG_vGetCurrentPlayerNumberStrokes(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 211: the disqualified golfer: always -1 (none) in this build.
+// Command 211: the disqualified golfer: always -1 (none).
 void IG_vGetDisqualifiedGolfer(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = -1;
 }
@@ -3099,19 +3088,18 @@ s32 GM_GetNumHolesRemainingInRound(void) {
 }
 
 // An online game's step when the game ends: the end-of-game command (GM_vExitGame) calls it with (0,
-// 1) in an online game. Empty in this build, which has no online play.
+// 1) in an online game. Empty: there is no online play.
 void OnlineGolf_OnEndOfGame(int a, int b) {
 }
 
-// Whether this is an online game: always 0, the GameCube build has no online play. When set, its
+// Whether this is an online game: always 0: there is no online play. When set, its
 // callers skip the mid-hole flyby, keep the pad from advancing the post-shot HUD, fix the ball
 // simulation's time budget and stop the demo timer.
 u8 OnlineGolf_bIsOnlineGame(void) {
     return 0;
 }
 
-// Sends chat text sz from player nPlayer to the online opponents. Empty in this build, which has no
-// online play.
+// Sends chat text sz from player nPlayer to the online opponents. Empty: there is no online play.
 void OnlineGolf_SendChatData(int nPlayer, char* sz) {
 }
 

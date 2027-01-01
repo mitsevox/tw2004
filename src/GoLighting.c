@@ -1,6 +1,6 @@
-// GoLighting.c (EA's name, from its asserts; also in EA's 2002 source tree): the scene's lights.
-// A pool of 25 lights (lighting.h, GoLighting) that light groups take their lights from, and the
-// loading of a group into the graphics chip: up to four point lights and an ambient colour.
+// GoLighting.c: the scene's lights. A pool of 25 lights (lighting.h, GoLighting) that light groups
+// take their lights from, and the loading of a group into the graphics chip: up to four point
+// lights and an ambient colour.
 
 #include "lighting.h"
 #include "camera.h"

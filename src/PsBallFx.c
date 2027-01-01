@@ -1,5 +1,5 @@
-// PsBallFx.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): the ball's
-// particle effects, one emitter per view, and the sand trail (PsBallFxState in include/psmgr.h).
+// PsBallFx.c: the ball's particle effects, one emitter per view, and the sand trail (PsBallFxState
+// in include/psmgr.h).
 
 #include "psmgr.h"
 #include "game.h"
@@ -265,9 +265,9 @@ f32 lbl_8018E6B8[21][2][4] = {
 
 f32 lbl_8018E958[2][4] = { {131.0f, 125.0f, 111.0f, 128.0f}, {176.0f, 173.0f, 160.0f, 64.0f} };
 
-PsBallFxState lbl_801F1708;                     // .bss
-PsBallFxState* lbl_80281408 = &lbl_801F1708;    // .sdata
-u32 lbl_80282018;                                // .sbss (core/audtrack.h)
+PsBallFxState lbl_801F1708;
+PsBallFxState* lbl_80281408 = &lbl_801F1708;
+u32 lbl_80282018;
 
 // Set up the mesh and its buffers (50 quads; the second buffer gets each quad's texture corners),
 // clear the emitters and find the "sandtrl" texture.
@@ -279,8 +279,7 @@ void PsBallFx_InitModule(void) {
 
     size.nMaxVerts = 400;
     size.nMaxDraws = 2;
-    // The loop over the one-entry arrays is EA's: it moves the file name and the two constants
-    // into saved registers ahead of every call.
+    // one pass: the arrays have one entry
     for (j = 0; j < 1; j++) {
         SD_InitShaderObject(&lbl_80281408->mesh[j], 0, &size);
         lbl_80281408->ap2C[j] = Circular_MemAllocFunc(0x640, MEMTYPE_LOW, 16, "PsBallFx.c", 1435);
@@ -539,7 +538,7 @@ void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir) {
         lbl_80281408->ap50[nTrail][nIndex + 1] = nCur + 1;
         nIndex += 2;
     } else {
-        nIndex = 2;     // EA's count: four indices were written
+        nIndex = 2;     // four indices are written, and the next pair goes over the last two
         lbl_80281408->ap50[nTrail][0] = lbl_80281408->ap50[nTrail][598];
         lbl_80281408->ap50[nTrail][1] = lbl_80281408->ap50[nTrail][599];
         lbl_80281408->ap50[nTrail][2] = nCur;
@@ -582,7 +581,6 @@ void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
     vPos[1] = pBall->vPos[1];
     vPos[2] = pBall->vPos[2];
     vPos[3] = 1.0f;
-    // EA compares the class signed here
     if (TER_NO_GROUND == Ter_GetSupportingGroundData(Ter_GetTGD(), vPos, &pSurface, vNormal) ||
         0.375f != pSurface->f1C || (int)pSurface->nClass != SURFCLASS_SAND_e) {
         return;

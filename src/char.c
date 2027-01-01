@@ -1,10 +1,8 @@
-// char.c (EA's name, from its asserts; also in EA's 2002 source tree; TW06): the character object
-// (character.h): the golfers and the other skinned characters ('SKLO', player 1000). Building one
-// from its 'CHR ' object, its animation, bones, ground placement and leg IK, the set-up for a
-// shot, clipping and drawing every character, its clubs, clothes and streamed textures, and the
-// stream handlers that make them; TW07 keeps the same file (golf/animation/char.c). At the end, the
-// small helpers EA's headers define (bit arrays as in TW07's UBitArray.h, the bone getters of
-// char.h, paired-single vector sums) and the animation library byte-swap (MtaLib_SwapAndLink).
+// char.c: the character object (character.h): the golfers and the other skinned characters ('SKLO',
+// player 1000). Building one from its 'CHR ' object, its animation, bones, ground placement and leg
+// IK, the set-up for a shot, clipping and drawing every character, its clubs, clothes and streamed
+// textures, and the stream handlers that make them. At the end, small helpers (bit arrays, the bone
+// getters, paired-single vector sums) and the animation library byte-swap (MtaLib_SwapAndLink).
 // char_tex_manager.c is compiled inside it (#include below).
 
 #include "game.h"
@@ -16,8 +14,6 @@
 #include "endian.h"
 #include "ustream.h"
 
-// data order: these lead the unity's .data (0x80186CC8), ahead of char_tex_manager.c's
-// "_usrtextr", so they are defined before its #include.
 // The golfer's IK chains (bone ids as in mtalib.c's names): the spine and right arm down to the
 // club head (root, waist, s4, rshld, rwrst, IGdriver, clubhead; gIKRightArmLinks adds s1, rcolr
 // and r4rm) and the left arm (s4, lcolr, lshld, l4rm, lwrst). The short right arm is split
@@ -69,9 +65,6 @@ char gClubHeadVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaul
 char gClubGripSetNames[6][13] = {"fwd_grip", "fwd_grip", "pwi_grip", "pwi_grip", "pwi_grip", "pwi_grip"};
 char gClubGripVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"};
 
-// char_tex_manager.c and char.c were one translation unit (a unity build: TW07 compiles both in
-// golf2_unity.cpp): the .data of both is one 8-aligned block from 0x801870F0 ("_usrtextr", then
-// char.c's first string at 0x801870FC, which a separate char.o could not start at).
 #include "../src/char_tex_manager.c"
 
 void  Character_ExecuteTextureSwapFE(Character* pChar);
@@ -199,7 +192,6 @@ void  CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n);
 void  CharSkinRef_Free(void* p);
 void  Character_SelectShotType(Character* pChar, int nShotType);
 
-// This file's .sbss (charstate.h), in reverse address order as the compiler lays it out.
 // the player whose textures Character_PrepareForRendering streamed last; -1 none
 s32 gCharTexStreamedPlayer;
 s32 gNumCharacters;             // how many characters gCharacters holds
@@ -265,8 +257,7 @@ void* Character_GetRandomMtaLib(Character* pChar, int nGroup, int n) {
     MalBank* pBank;
 
     if ((pBank = MtaLib_GetBank(pChar->nSlot)) != NULL) {
-        // port: EA passes MtaLib_GetGroup's arguments (with the count's address) to MtaLib_GetRandom, which
-        //       takes three: the count's address arrives as its unused n, and n is ignored
+        // only pBank and nGroup matter: MtaLib_GetRandom does nothing with the rest
         pItem = ((void* (*)(MalBank*, int, int*, int))MtaLib_GetRandom)(pBank, nGroup, &nNum, n);
     }
     return pItem;
@@ -654,10 +645,10 @@ void Character_SetSkeleton(Character* pChar, CharModel* pModel) {
 }
 
 // Gives the character its body's skin and poses the skeleton from it (Character_SetPreferedPos).
-// For a golfer it then keeps the four foot test points in the skin (TW07 has this part as
-// Character_SetTestPointsFeet): each toe bone's position moved by vBoneToToe and each ankle bone's
-// by vBoneToHeel (larger offsets for animation slot 0), taken into the frame of its bone (through
-// its inverted matrix) into Skin.aFootPoints, and bFootPoints set.
+// For a golfer it then keeps the four foot test points in the skin: each toe bone's position moved
+// by vBoneToToe and each ankle bone's by vBoneToHeel (larger offsets for animation slot 0), taken
+// into the frame of its bone (through its inverted matrix) into Skin.aFootPoints, and bFootPoints
+// set.
 void Character_SetSkin(Character* pChar, Skin* pSkin) {
     f32 mLToeInv[4][4];
     f32 mRToeInv[4][4];
@@ -1038,7 +1029,7 @@ void Character_SetPosition(Character* pChar, f32* pPos, u8 bPlace) {
 }
 
 // Turns the character's root bone to yaw fAngle (radians about y). A left-handed golfer is turned
-// half a turn more in game type 3 (a front-end type; TW07 asks GM_IsFrontEnd here).
+// half a turn more in game type 3 (a front-end type).
 void Character_SetOrientation(Character* pChar, f32 fAngle) {
     if (pChar != NULL) {
         if (gSession.nGameType == GAMESTATE_FE_RUN && Character_IsLeftHanded(pChar)) {
@@ -1311,7 +1302,6 @@ void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins) {
     fn_800100B0(&pChar->bank78, pChar->pTexEntries, pChar->pPalettes, pChar->pB8, pChar->pBC,
                 pChar->nTexEntries, pChar->nPalettes);
     pChar->pBank = &pChar->bank78;
-    // port: EA passes arguments SkinPart_InitTextures (empty) ignores
     ((void (*)(Skin*, TexBank*, int, int))SkinPart_InitTextures)(pChar->pSkin, &pChar->bank78, 0xBF600,
             0xCDA);
     sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
@@ -1376,12 +1366,10 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
     FE_SetTextureSwapDue(0);
     pChar->pDynTex = pModel;
     fn_8010BC88(&pChar->pBank);
-    // port: EA passes an argument fn_8010BEC4 ignores
     ((void (*)(void*))fn_8010BEC4)(pModel);
     Character_CopySkinChoices3To2(pChar);
     SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    // port: EA passes an argument fn_8010BED4 ignores
     ((void (*)(void*))fn_8010BED4)(pModel);
 }
 
@@ -1413,7 +1401,6 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     fn_8010A6A8(pChar->apDynTex[pChar->nCurDynTex], pModel);
     pChar->pDynTex = pModel;
     fn_8010BC88(&pChar->pBank);
-    // port: EA passes an argument fn_8010BEC4 ignores
     ((void (*)(void*))fn_8010BEC4)(pModel);
     for (i = 0; i < pChar->nSkins; i++) {
         pSkin = pChar->apSkins[i];
@@ -1427,7 +1414,6 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     Character_CopySkinChoices3To2(pChar);
     SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    // port: EA passes an argument fn_8010BED4 ignores
     ((void (*)(void*))fn_8010BED4)(pModel);
 }
 
@@ -1480,7 +1466,6 @@ void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     pChar->pDynTex = pModel;
     fn_8010BC88(&pChar->pBank);
     fn_8010B098(pModel);
-    // port: EA passes an argument fn_8010BEC4 ignores
     ((void (*)(void*))fn_8010BEC4)(pModel);
     Character_SetClubsAndClothes(pChar, pChar->nPlayer);
     Character_CopySkinChoices3To2(pChar);
@@ -1489,7 +1474,6 @@ void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     if (gCharTexStreamedPlayer >= 0) {
         Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pChar, gCharTexStreamedPlayer);
     }
-    // port: EA passes an argument fn_8010BED4 ignores
     ((void (*)(void*))fn_8010BED4)(pModel);
 }
 
@@ -1563,7 +1547,7 @@ void CharacterTex_TakePoolEntries(Character* pChar) {
     }
 }
 
-// Empty in this build: CharacterTex_PreHoleInit and CharacterTex_StartStreamingPlayers call it with
+// Empty: CharacterTex_PreHoleInit and CharacterTex_StartStreamingPlayers call it with
 // a character just before that character gives its dynamic-texture pool entries back
 // (CharacterTex_ReleasePoolEntries).
 void CharacterTex_PreReleasePoolEntries(Character* pChar) {
@@ -1663,8 +1647,7 @@ void CharacterTex_WaitEndOfTextureLoader(void) {
 }
 
 // The 'SAC ' handler: an animation library merged over the one of the slot the object's id names.
-// port: the overlay library is little-endian on disc and AnimLib_MergeOverlay swaps it
-//       (SKA_SwapClip > BYTESWAP_SWAPDATA): a little-endian port does not swap there.
+// The overlay library is little-endian on disc; AnimLib_MergeOverlay swaps it.
 void Character_LoadSacFromStream(TStreamData* pObject) {
     AnimLib_MergeOverlay(pObject->pData, pObject->uId);
     Circular_MemFreeFunc(pObject);
@@ -1763,8 +1746,7 @@ void Character_PostInit(void) {
 // overlay of its slot), and its slider definitions. A golfer then gets club skin set nSet
 // (gClubSkinSets), and with bLook its look from pChoices. nId: the golfer id (nGolferId). nUnused:
 // not read. NULL when no character could be made.
-// port: the object is little-endian on disc and BYTESWAP_SWAPDATA swaps each value as it reads it:
-//       a little-endian port does not swap there.
+// The object is little-endian on disc; each value is swapped as it is read.
 Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int nId, u8 bLook,
                                    SkinChoices* pChoices) {
     int nSize;
@@ -2432,8 +2414,6 @@ ViewSlot gViewSlots[5] = { 0 };
 // libraries, the 'MAL ' banks and the skeleton module up, the blend tree pools made, no club skin
 // sets, the club names read as 64-bit ids, no characters in the front end's or the players' slots,
 // and no player marked (gCharTexStreamedPlayer).
-// port: the names are read as big-endian 64-bit words from their strings (FEgolferanim compares
-//       them with ids read the same way)
 void Legacy_Character_InitModule(void) {
     int i;
 
@@ -2916,8 +2896,6 @@ void SkeletalObject_ClipTestAll(void) {
 
 // The 'SKLO' handler: a character built from the object with no player (1000), keyed by the
 // object's id.
-// port: the skeleton is little-endian on disc and Character_CreateFromMem swaps it
-//       (BYTESWAP_SWAPDATA): a little-endian port does not swap there.
 void SkeletalObject_StreamCallback(TStreamData* pObject) {
     Character* pChar =
         Character_Add(Character_CreateFromMem(pObject->pData, 0, 0, pObject->uId, 0, NULL));
@@ -2939,7 +2917,7 @@ void SkeletalObject_UnregisterStreamClient(void) {
 // so), then the "shirt" set (only when Character_IsCrAPGolfer says no) and the "glove" set, as
 // "shirt<n>" / "glove<n>" with n from the slot's profile (no number when it is 0 or less).
 void Character_SetClubsAndClothes(Character* pChar, int nSlot) {
-    char szName[32];            // the size is not known
+    char szName[32];
 
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         if (pChar->nGolferId == 7 || pChar->nGolferId == 29) {
@@ -3189,7 +3167,7 @@ void Character_SwapTexEntries(u8* pData, int nBytes) {
     SwapField aRecord[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
     SwapField aTail[14] = { { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 1, 1 }, { 1, 1 }, { 1, 1 },
                             { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 7, 7 } };
-    char szName[64];            // the size is not known
+    char szName[64];
     void* pSrc;
     void* pDst;
     TexEntry* pEntry;
@@ -3544,7 +3522,6 @@ int CharModel_GetBoneIndexMapped(CharModel* pModel, int nBone) {
 }
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
 asm void Char_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -3557,17 +3534,8 @@ asm void Char_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // in scaled by f into out (three floats)
-#ifdef __MWERKS__
 asm void Vec3_Scale(register f32 f, register f32* pIn, register f32* pOut) {
     nofralloc
     fmr      f2, f
@@ -3579,17 +3547,8 @@ asm void Vec3_Scale(register f32 f, register f32* pIn, register f32* pOut) {
     psq_st   f1, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Vec3_Scale(f32 f, f32* pIn, f32* pOut) {
-    pOut[0] = pIn[0] * f;
-    pOut[1] = pIn[1] * f;
-    pOut[2] = pIn[2] * f;
-}
-#endif
 
 // b + a into out (three floats)
-#ifdef __MWERKS__
 asm void Char_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -3602,17 +3561,8 @@ asm void Char_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // a x b into out; out's fourth float is set to 0.
-#ifdef __MWERKS__
 asm void vec4flt_CrossProduct(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l      f0, 0(pA), 0, 0
@@ -3631,22 +3581,8 @@ asm void vec4flt_CrossProduct(register f32* pA, register f32* pB, register f32* 
     psq_st     f4, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void vec4flt_CrossProduct(f32* pA, f32* pB, f32* pOut) {
-    f32 fX = pA[1] * pB[2] - pA[2] * pB[1];
-    f32 fY = pA[2] * pB[0] - pA[0] * pB[2];
-    f32 fZ = pA[0] * pB[1] - pA[1] * pB[0];
-
-    pOut[0] = fX;
-    pOut[1] = fY;
-    pOut[2] = fZ;
-    pOut[3] = 0.0f;
-}
-#endif
 
 // a - b into out (four floats)
-#ifdef __MWERKS__
 asm void Char_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -3659,18 +3595,8 @@ asm void Char_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
 // b + a into out (four floats)
-#ifdef __MWERKS__
 asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -3683,15 +3609,6 @@ asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Char_Vec4Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-    pOut[3] = pB[3] + pA[3];
-}
-#endif
 
 // The lens's field-of-view scale, tan(fov / 2) / tan(30 degrees) (GoCamera.c): 1 for a 60-degree
 // lens, smaller when zoomed in. Visibility and camera distances are scaled by it.
@@ -3733,7 +3650,6 @@ void ByteSwap_Records(void** ppSrc, void** ppDst, SwapField* pFormat, int nField
         do {
             pField = pFormat;
             for (i = 0; i < nFields; i++) {
-                // port: *ppSrc is read and advanced as a u8* (BYTESWAP_SWAPDATA's parameter)
                 BYTESWAP_SWAPDATA((u8**)ppSrc, *ppDst, pField->nBytes, pField->nSize);
                 *ppDst = (u8*)*ppDst + pField->nBytes;
                 pField++;

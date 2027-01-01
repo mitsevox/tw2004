@@ -1,6 +1,5 @@
-// audtrack.h (our name): the sound engine's playing tracks ("perfs" in TW06: Trk_AllocPerf,
-// ResetStreamPerf), the voices they play on, and the streamed tracks' disc reads
-// (hlaudtrackstm.c). Only the fields the matched code proves are named; the rest is padding.
+// audtrack.h: the sound engine's playing tracks ("perfs": Trk_AllocPerf, ResetStreamPerf), the
+// voices they play on, and the streamed tracks' disc reads (hlaudtrackstm.c).
 
 #ifndef CORE_AUDTRACK_H
 #define CORE_AUDTRACK_H
@@ -75,7 +74,7 @@ typedef struct AudVoiceParams {
                                 //        (event 10, OnModADSRVol)
     u8   unkA[0xC - 0xA];
     u16  nStartOffset;          // 0xC    where the note starts (event 11, OnModStartOffset); not
-                                //        read in this build
+                                //        read
     union {
         struct {
             u8 bVolume : 1;     //        nVolume, nPan and n7 are set
@@ -147,8 +146,8 @@ typedef struct AudStreamFile {
 typedef union AudTrackStmFlags {
     struct {
         u8 bStarved : 1;        // its voices are paused because the reads fell behind
-        u8 bHold : 1;           // when the buffer is full: hold (state 5) instead of playing;
-                                // never set in this build
+        u8 bHold : 1;           // when the buffer is full: hold (state 5) instead of playing; never
+                                // set
         u8 unk5 : 1;
         u8 bEnded : 1;          // the stream ended and does not loop
         u8 bSilenceQueued : 1;  // the silence after the end is queued (Stm_QueueSilence); the
@@ -172,7 +171,7 @@ LAYOUT_ASSERT(AudSeqTone, 0x14);
 typedef struct AudSeqBank {
     u8   unk0[0x3];
     u8   n3;                    // 0x3    its volume curve, as in AudPlayList
-    AudSeqTone aTones[1];       // 0x4    the count is not known
+    AudSeqTone aTones[1];       // 0x4
 } AudSeqBank;
 
 // A sequencer event (8 bytes). Its handler is gSeqCmdHandlers[nType].
@@ -328,7 +327,7 @@ typedef struct AudTrackSeq {
     u8   nNextEvent;            // 0x66   the next event in the variation (n3: done)
     u8   nStepEvent;            // 0x67   0xFF, or the event to run next (AUDTRACKTMPL_STEPPED templates)
     u8   nVarSet;               // 0x68   its set of variations
-    u8   n69;                   // 0x69   only ever cleared in this build
+    u8   n69;                   // 0x69   only ever cleared
     u8   unk6A[0x6C - 0x6A];
     AudSeqEvent* apEvents[8];   // 0x6C   the note playing on each channel
 } AudTrackSeq;
@@ -342,9 +341,8 @@ typedef struct AudTrack {
     AudVoiceParams params;      // 0x30   its flags are cleared when the track starts
     f32  f40;                  // 0x40   from its template
     f32  fVolume;               // 0x44   its volume (Aud_EmiSetTrackAttenuation), 1 at the start
-    f32  fDistAttn;             // 0x48   its distance attenuation (TW07's distAttn; TrkRender3D
-                                //        scales by it); the second list is sorted on it, highest
-                                //        first
+    f32  fDistAttn;             // 0x48   its distance attenuation (TrkRender3D scales by it); the
+                                //        second list is sorted on it, highest first
     f32  fPitch;                // 0x4C   its pitch factor, 1 at the start
     f32  fPitchRamp;            // 0x50   added to fPitch every tick (event 5, OnPitchRamp)
     u8   nIndex;                // 0x54   its slot in the pool
@@ -405,7 +403,7 @@ LAYOUT_ASSERT(AudSource, 0x7C);
 typedef void (*AudSeqHandler)(AudSeqEvent* pEvent, AudTrack* pTrack);
 extern AudSeqHandler gSeqCmdHandlers[13];
 
-// One of hlaudemitterpool.c's 256 emitter instances (lbl_801F2740); only the fields read so far.
+// One of hlaudemitterpool.c's 256 emitter instances (lbl_801F2740).
 typedef struct AudInstance {
     AudSource* pCmd;            // 0x0    its sound source (Emi_AddInstance, the same number)
     struct AudInstance* pPrevActive;   // 0x4    the previous in AudEmitters.pActive's list
@@ -427,7 +425,7 @@ LAYOUT_ASSERT(AudInstance, 0x34);
 extern AudInstance lbl_801F2740[256];   // the instances, by id (0xFF: none)
 
 // hlaudemitterpool.c's emitters (lbl_801F2668, 0xD8 bytes): per emitter, its list of instances and
-// a sound number. 32 fit the layout: the list heads end where the sound numbers begin.
+// a sound number.
 typedef struct AudEmitters {
     AudInstance* pFree;         // 0x0    the free instances, linked through pNextActive
     AudInstance* pFreeTail;     // 0x4
@@ -489,7 +487,7 @@ typedef struct MovieSound {
 LAYOUT_ASSERT(MovieSound, 0x18);
 
 // The listeners' block (hlaudmic.c's gMicData): Mic_InitModule allocates and clears it; nothing
-// reads it in this build.
+// reads it.
 typedef struct AudMicBlock {
     u8   unk0[0x48];
 } AudMicBlock;
@@ -557,7 +555,7 @@ void         Mic_ExitSession(void);
 void         Mic_SetRvbPreset(u8 micID, u8 presetID);
 
 // AudReverb.c
-void         Rvb_SetPreset(u8 nPreset);         // a listener's reverb preset (empty in this build)
+void         Rvb_SetPreset(u8 nPreset);         // a listener's reverb preset (empty)
 
 // hlaudsession.c
 u8*          Ses_GetStreamBuffer(u32 uSize, u8 nPlayList);                // the stream buffer

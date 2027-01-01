@@ -1,5 +1,5 @@
-// Code8002EE1C.c (our name): own unit, split off Golfer.c at 0x8002EE1C: the session. Its
-// .sdata2 starts after Code8002DB80.c's padding at 0x80282F1C..0x80282F20.
+// Code8002EE1C.c: the session: its start values, the players' profiles, and the setters for the number
+// of players and their golfers.
 
 #include "golfer.h"
 #include "endian.h"
@@ -11,14 +11,13 @@
 
 // ---- the session and its options ---------------------------------------------------------------
 
-char gszEmpty[8] = "";              // 0x802810B8  "" (small data)
-// 0x80187650: seven 13-byte club model names; entry 2 ("nike") is the default.
+char gszEmpty[8] = "";
+// Seven club model names; entry 2 ("nike") is the default.
 char lbl_80187650[7][13] = {
     "cl_bbsd", "cv_lnchr", "nike", "ping_si3", "tm_420", "tm_r580", "ts_z350",
 };
 
-// Defined here (declared in golfer.h): the .bss between Code8002DB80.c's and GoRenderSurface.c's.
-Session gSession;                   // 0x801CDD80
+Session gSession;
 
 void Options_SetDefaults(GameOptions* pOpt);
 

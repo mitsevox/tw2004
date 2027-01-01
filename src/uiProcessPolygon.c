@@ -1,16 +1,6 @@
-// uiProcessPolygon.c (EA's name, part of the UI studio runtime; fe_movies.c before 2026-09-29, a
-// filemap guess from a TW06 call-graph pairing): the menu UI's polygon element (the UI
-// studio's plugin 0: UIPoly_ProcessMessage, UIPoly_Draw), the pictures its elements load with their
-// screens, the loading screen and its progress bar of eight tiles, the start-up movies and the
-// full-screen pictures shown between them.
-// Why uiProcessPolygon.c: TW07's uiProcessPolygon.c holds UI_InitLoadingBar and
-// UI_DrawLoadingScreenAndProgressBar, the jobs of UI_InitLoadingBar and
-// UI_DrawLoadingScreenAndProgressBar here; TW07's uiProcessPolygon.h is included from Golf/MainLoop,
-// Golf/entry and golf/streaming, where this file's callers are (gomainloop.c, GoEntry.c,
-// StreamManager.c); TW06 lists uiprocesspolygon.c among the iStudio runtime files; and it links
-// between uiProcessInterface.c and uiText.c / uiTransform.c, in the UI runtime's alphabetical order.
-// EA's FE_Movies.c (TW06, TW07: FE_MakeMoviePath, FE_movieFade, FE_PlayIntroMovies) is
-// FE_Manager.c's movie code in this build.
+// uiProcessPolygon.c: the menu UI's polygon element (the UI studio's plugin 0: UIPoly_ProcessMessage,
+// UIPoly_Draw), the pictures its elements load with their screens, the loading screen and its progress
+// bar of eight tiles, the start-up movies and the full-screen pictures shown between them.
 
 #include "game_types.h"
 #include "llpict.h"
@@ -22,10 +12,10 @@
 #include "unsorted/cull.h"
 
 // Per 'txf2' texture bank (gFEtmBanks): nonzero marks the bank's gUITxf2BankState at the menus'
-// shutdown (uiProcessInterface.c UI_CloseInterface); nothing in this build writes it.
+// shutdown (uiProcessInterface.c UI_CloseInterface); nothing writes it.
 u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 // Per 'txf2' texture bank: UI_FreeTxf2BankPixels frees a bank's pixels before a movie when its
-// nFreeBeforeMovie is positive (nothing sets it positive in this build).
+// nFreeBeforeMovie is positive (nothing sets it positive).
 UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
 UILoadingScreen gUILoadingScreen;       // the loading screen and its progress bar (UI_InitLoadingBar)
 f32 gUILoadingBarTilePos[8][2];         // the bar's tiles' x, y (UI_InitLoadingBarTilePos)
@@ -102,7 +92,7 @@ void UIPoly_Draw(FEQuad* pQuad) {
     f32 aColour[4][4];
     f32 vScale[4];
     f32 vAdd[4];
-    f32 vPictUV[4];     // UI_GetPictureUVScale fills all four, two are used; EA's buffer is 16 bytes
+    f32 vPictUV[4];     // UI_GetPictureUVScale fills all four, two are used
     f32 fDist;
     f32 fZ;
     f32 fProj;
@@ -253,7 +243,7 @@ void UI_LoadEntryPicture(s16 nTable, s16 nEntry) {
 }
 
 // Clear gbUIFirstMenuDraw (uiProcessInterface.c calls it on the first menu draw and at the menus'
-// shutdown; nothing else happens there in this build).
+// shutdown; nothing else happens there).
 void UI_ClearFirstMenuDraw(void) {
     gbUIFirstMenuDraw = 0;
 }
@@ -284,16 +274,16 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
 
     switch (nMsg) {
     case -1:
-        // port: EA passes arguments UI_LoadEntryPicture ignores
+        // UI_LoadEntryPicture uses only the first two arguments
         ((void (*)(s16, s16, s16, int, int))UI_LoadEntryPicture)(pQuad->nTable, pQuad->nEntry,
                                                                pQuad->nA, 0, 0);
         break;
     case -2:
-        // port: EA passes arguments UIPoly_Draw ignores
+        // UIPoly_Draw uses only the first argument
         ((void (*)(FEQuad*, int, int))UIPoly_Draw)(pQuad, 0, 0);
         break;
     case -3:
-        // port: EA passes arguments UI_ReleaseEntryPicture ignores
+        // UI_ReleaseEntryPicture uses only the first two arguments
         ((void (*)(s16, s16, s16, int, int))UI_ReleaseEntryPicture)(pQuad->nTable, pQuad->nEntry,
                                                                   pQuad->nA, 0, 0);
         break;
@@ -357,7 +347,7 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
     }
 }
 
-// Run with the other set-ups before each hole (HoleLoader_PostHoleInit); empty in this build.
+// Run with the other set-ups before each hole (HoleLoader_PostHoleInit); empty.
 void UI_InitForHole(void) {
 }
 
@@ -536,7 +526,7 @@ void UI_DrawLoadingBarTile(int nPoint) {
     RenderState_SetDrawFlags(0x50);
     RenderState_Flush();
     afColour[0] = 0.5f;
-    afColour[3] = 0.25f;        // EA code: overwritten at once
+    afColour[3] = 0.25f;        // overwritten at once
     afColour[1] = 0.5f;
     afColour[2] = 0.5f;
     afColour[3] = 0.5f;
@@ -613,8 +603,7 @@ void UI_ShowDemoLoadingScreen(void) {
     RenderState_Flush();
 }
 
-// Called by GoEntry.c each time the menus start (game type 3), before the intro movie; empty in
-// this build.
+// Called by GoEntry.c each time the menus start (game type 3), before the intro movie; empty.
 void UI_OnFrontEndStart(void) {
 }
 
@@ -623,8 +612,8 @@ void UI_OnFrontEndStart(void) {
 // "tigcam01" / "tigcam02" at random (any button skips it); then the first 'LEGL' picture startUp.c
 // kept, shown for 180 frames (fading in over 30) and freed.
 void UI_PlayStartUpMovies(void) {
-    char szPath[0x40];          // the size is unknown: the frame leaves 0x40 bytes for it
-    char szName[0x40];          // the size is unknown: the frame leaves 0x40 bytes for it
+    char szPath[0x40];
+    char szName[0x40];
     LLPict* pPict;
 
     FE_MakeMoviePath("eas", szPath);
@@ -696,7 +685,7 @@ void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
 
 // Before a movie (FE_Manager.c FE_PreMovieSetup): free the pixel data
 // (TX_vFreeTextureDataInTextureGroup) of each 'txf2' texture bank whose gUITxf2BankState
-// nFreeBeforeMovie is positive, waiting for the GPU first. Nothing in this build makes it positive
+// nFreeBeforeMovie is positive, waiting for the GPU first. Nothing makes it positive
 // (FE_Manager.c only clears it), so nothing is freed.
 void UI_FreeTxf2BankPixels(void) {
     int i;
@@ -709,7 +698,7 @@ void UI_FreeTxf2BankPixels(void) {
     }
 }
 
-// Called after a movie (FE_Manager.c FE_PostMovieSetup); empty in this build.
+// Called after a movie (FE_Manager.c FE_PostMovieSetup); empty.
 void UI_RestoreAfterMovie(void) {
 }
 
@@ -732,7 +721,6 @@ void UI_GetPictureUVScale(f32* pOut, LLPict* pPict) {
 }
 
 // b + a into out (four floats)
-#ifdef __MWERKS__
 asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -745,15 +733,6 @@ asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void LLMath_Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-    pOut[3] = pB[3] + pA[3];
-}
-#endif
 
 // Makes spFrameBuffer_p the current render context's frame buffer (GoRenderCtx_Gc.c
 // RC_vSetRenderCtxFrameBuffer).

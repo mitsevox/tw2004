@@ -1,8 +1,7 @@
-// GoGreenGrid.c (EA's name, from its asserts; TW06; TW07 golf/hi-rendering/GoGreenGrid.c): the grid
-// drawn over the putting green (and around a target on the green or fringe). It is laid out from
-// the target back towards the ball (GR_ResetGreenGrid), the ground height under each point is
-// sampled a few points a frame (GR_UpdateGreenGrid), and the lines are built into a mesh per view
-// and drawn (GR_DrawGreenGrid).
+// GoGreenGrid.c: the grid drawn over the putting green (and around a target on the green or
+// fringe). It is laid out from the target back towards the ball (GR_ResetGreenGrid), the ground
+// height under each point is sampled a few points a frame (GR_UpdateGreenGrid), and the lines are
+// built into a mesh per view and drawn (GR_DrawGreenGrid).
 
 #include "game_types.h"
 #include "game.h"
@@ -84,8 +83,7 @@ void GR_vInit(void) {
     TG_iFindTextureGroupAndTexture(FEtm_PackName("gridpt"), &gpGreenGridTexBank, &gpGreenGridTex);
 }
 
-// The grid's per-hole set-up, called in the per-hole list just before BreakLine_InitForHole; empty
-// in this build.
+// The grid's per-hole set-up, called in the per-hole list just before BreakLine_InitForHole; empty.
 void GR_vInitForHole(void) {
 }
 
@@ -180,8 +178,6 @@ u8 GR_PlayerIsTargetingGreen(int nPlayer) {
     int bOn = 0;
     int nSurface;
     nSurface = gPlayers[nPlayer].nSurface;
-    // EA bug: only the first test checks for no surface (-1); the others read the row before
-    // gSurfaceTypes.
     if ((nSurface >= 0 && gSurfaceTypes[nSurface].nClass == SURFCLASS_GREEN_e)
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_FRINGE_e
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_CUP_e
@@ -504,7 +500,6 @@ void GR_DrawGreenGrid(int nView) {
 }
 
 // a - b into out (four floats)
-#ifdef __MWERKS__
 asm void GR_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -517,12 +512,3 @@ asm void GR_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void GR_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif

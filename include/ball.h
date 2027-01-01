@@ -1,7 +1,6 @@
-// ball.h (our name): the ball and the ground it lies on. The Ball struct and Ball.c's physics,
-// the surface types, the current hole's terrain data (its pins and tees) and the terrain queries
-// (GoTerrainCollision.c) that other files call. Players are in golfer.h, which
-// includes this file.
+// ball.h: the ball and the ground it lies on. The Ball struct and Ball.c's physics, the surface
+// types, the current hole's terrain data (its pins and tees) and the terrain queries
+// (GoTerrainCollision.c) that other files call. Players are in golfer.h, which includes this file.
 
 #ifndef BALL_H
 #define BALL_H
@@ -11,8 +10,8 @@
 #include "terrain.h"   // the terrain manager (gTerRenderer)
 #include "materialtypes.h"   // TGD_MaterialInfo
 
-extern TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES];   // 0x8017E9B8
-extern const f32 gRealBallRadiusIn;     // 0x80283300  0.84: a real golf ball, in inches
+extern TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES];
+extern const f32 gRealBallRadiusIn;     // 0.84: a real golf ball, in inches
 extern const f32 lbl_80283304;          // 0.7056 (0.84 squared); GoDynObj.c DynObj_DrawGolfBalls
 
 // A point on the course: x, y (up), z, and w = 1.
@@ -65,7 +64,7 @@ typedef struct TGD_ObjectInstanceInfo {
 } TGD_ObjectInstanceInfo;
 LAYOUT_ASSERT(TGD_ObjectInstanceInfo, 0x24);
 
-// One of a hole's lights as the course data stores it (TW07: TGD_LightDesc).
+// One of a hole's lights as the course data stores it.
 typedef struct TGD_LightDesc {
     u8   nType;                 // 0x00  1: directional, 2: a point light
     u8   unk1[0x10 - 0x1];
@@ -73,8 +72,7 @@ typedef struct TGD_LightDesc {
     f32  vPos[4];               // 0x20
 } TGD_LightDesc;
 
-// A hole's lights as the course data stores them (TW07: TGD_LightingData). Only the first five
-// descriptions are ever read.
+// A hole's lights as the course data stores them. Only the first five descriptions are ever read.
 typedef struct TGD_LightingData {
     s32  nLights;               // 0x00
     u8   unk4[0x10 - 0x4];
@@ -89,14 +87,14 @@ typedef struct CourseGlowBlock {
     f32  v10[4];                // 0x10  to SF_vSetSunColor (GlowState.v14)
 } CourseGlowBlock;
 
-// One direction of a hole's fog as the course data stores it (TW06: TGD_FogDesc).
+// One direction of a hole's fog as the course data stores it.
 typedef struct TGD_FogDesc {
     f32  vColour[4];            // 0x00  red, green, blue (0..1); the fourth is replaced by fDistance
     f32  fDistance;             // 0x10
     u8   unk14[0x20 - 0x14];
 } TGD_FogDesc;
 
-// A hole's fog as the course data stores it (TW06: TGD_FoggingData): see fog.h.
+// A hole's fog as the course data stores it: see fog.h.
 typedef struct TGD_FoggingData {
     TGD_FogDesc aDirection[4];  // 0x00
     f32  fRotation;             // 0x80
@@ -144,8 +142,8 @@ typedef struct TGD_TerrainInfo {
 #define TER_TRI_HIGHEST_CORNER(uFlags) (((uFlags) >> TER_TRI_HIGHEST_SHIFT) & 3)
 #define TER_TRI_LOWEST_CORNER(uFlags)  (((uFlags) >> TER_TRI_LOWEST_SHIFT) & 3)
 
-// An object in the world the ball can hit (a tree, a building, the flagstick), as DynObj_FindBallHit
-// reports it. Only the fields Ball.c reads are known; its size is not.
+// An object in the world the ball can hit (a tree, a building, the flagstick), as
+// DynObj_FindBallHit reports it.
 typedef struct HitObject {
     u8   unk0[0x140];
     u16  nActorId;              // 0x140  DynObj.nActorId: passed to gpGame->pfnCollisionActor when the
@@ -158,60 +156,53 @@ typedef struct HitObject {
 
 // A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.ballBefore hold one each.
 typedef struct Ball {
-    // Field names in the comments after "TW06:" are from Tiger Woods PGA Tour 06's PhysicsBall_t
-    // (0xCC bytes; see include/physics.h). TW06 added terrainHeight at 0x58, so from there on its
-    // offsets are 4 higher, and it folded the u8 flags at 0x98 into one bit field.
     f32  vPos[3];               // 0x00  where the ball is
     u8   unkC[4];
-    f32  vPrev[3];              // 0x10  position last step. TW06: lastLocation
+    f32  vPrev[3];              // 0x10  position last step
     u8   unk1C[4];
-    f32  vVel[3];               // 0x20  TW06: linearVelocity
+    f32  vVel[3];               // 0x20
     f32  f2C;                   // 0x2C
-    f32  vSpin[3];              // 0x30  TW06: angularVelocity
+    f32  vSpin[3];              // 0x30
     f32  f3C;                   // 0x3C
     f32  vStart[3];             // 0x40  where the shot started
     u8   unk4C[4];
-    f32  fSpeed;                // 0x50  TW06: speed
-    f32  fHeight;               // 0x54  height above the ground when dropped. TW06: altitude
-    f32  fSpinX;                // 0x58  spin input x 15. TW06: sideSpinOverride
-    f32  fSpinY;                // 0x5C  TW06: forwardSpinOverride
-    f32  fClosest;              // 0x60  closest approach to the pin so far. TW06: closestToCupThisShot
+    f32  fSpeed;                // 0x50
+    f32  fHeight;               // 0x54  height above the ground when dropped
+    f32  fSpinX;                // 0x58  spin input x 15
+    f32  fSpinY;                // 0x5C
+    f32  fClosest;              // 0x60  closest approach to the pin so far
     s32  nState;                // 0x64  physicsBallState_t: 0 dead, 1 waiting, 2 flying, 3/4 rolling, 5 out
                                 //       (OB or water)
     s32  nLie;                  // 0x68  Lie_t: 12 in the cup, 16 out of bounds (also water here)
     s32  nLieAngle;             // 0x6C  the UI can ask it (message 19,
-                                //       GM_vGetPlayerCurrentLieAngle); only ever set to 0. TW06
-                                //       has five lie fields here (initialLie, lie, lieAngle,
-                                //       lieModifier, lieReadOffset); this game has three
-    f32  fLieModifier;          // 0x70  the random lie quality (Physics_SetLie: up to +- the surface's
-                                //       f04, less with LUCK), added to its f00 at launch. TW06:
-                                //       lieModifier (next after lieAngle)
+                                //       GM_vGetPlayerCurrentLieAngle); only ever set to 0
+    f32  fLieModifier;          // 0x70  the random lie quality (Physics_SetLie: up to +- the
+                                //       surface's f04, less with LUCK), added to its f00 at launch
     s32  nSurface;              // 0x74  surface type under the ball (a row of gSurfaceTypes)
-    s32  nStartSurface;         // 0x78  surface at the start of the shot. TW06: initialSurfaceID
-    TGD_TerrainInfo* pCourse;        // 0x7C  TW06: pTerrainData (TGD_TerrainInfo*)
-    s32  nCollideCount;         // 0x80  TW06: collideCount
-    s32  nSolidCollideCount;    // 0x84  TW06: solidCollideCount
-    TGD_MaterialInfo* pHitSurface;   // 0x88  what it last hit. TW06: pLastCollisionSurface
-    TGD_ObjectInstanceInfo* pHitObject;   // 0x8C  the object it last hit. TW06: pLastCollisionObject
-    HitObject* pHitActor;       // 0x90  the world object it last hit (Physics_CheckDynObjCollisions). TW06:
-                                //       pLastCollisionActor
-    s32  nPlayer;               // 0x94  -1 when nobody's. TW06: playerID
-    u8   bHoled;                // 0x98  TW06: PBF_InHole
+    s32  nStartSurface;         // 0x78  surface at the start of the shot
+    TGD_TerrainInfo* pCourse;        // 0x7C
+    s32  nCollideCount;         // 0x80
+    s32  nSolidCollideCount;    // 0x84
+    TGD_MaterialInfo* pHitSurface;   // 0x88  what it last hit
+    TGD_ObjectInstanceInfo* pHitObject;   // 0x8C  the object it last hit
+    HitObject* pHitActor;       // 0x90  the world object it last hit
+                                //       (Physics_CheckDynObjCollisions)
+    s32  nPlayer;               // 0x94  -1 when nobody's
+    u8   bHoled;                // 0x98
     u8   bLanded;               // 0x99  first bounce on a solid surface done (event 0x1D); 1 from the
                                 //       start for a putt or a placed ball
     u8   bHitTopArc;            // 0x9A  set when the ball starts coming down (a putt starts with it
-                                //       set). TW06: PBF_HitTopArc
+                                //       set)
     u8   bSpinApplied;          // 0x9B  the spin-stick input went into the spin at that bounce
                                 //       (event 0x1F); 1 from the start for a putt
-    u8   bGotFirstSandPos;      // 0x9C  landed in sand (SURFCLASS_SAND_e) this shot.
-                                //       TW06: PBF_GotFirstSandPos
+    u8   bGotFirstSandPos;      // 0x9C  landed in sand (SURFCLASS_SAND_e) this shot
     u8   unk9D[0xA0 - 0x9D];
-    f32  vFirstSandPos[3];      // 0xA0  where it first landed in sand. TW06: firstSandPosition
+    f32  vFirstSandPos[3];      // 0xA0  where it first landed in sand
     f32  fAC;                   // 0xAC  ticks spent with no ground under a rolling ball
-    f32  fFirstSandVMag;        // 0xB0  how hard it landed there (sqrt of Physics_HandleCollision's result).
-                                //       TW06: firstSandVMag
-    f32  fLastDistFromInitShotPos; // 0xB4  distance from the start at the last stall check. TW06: same name
-    f32  fTimeSinceLastCheck;   // 0xB8  time since the last stall check. TW06: same name
+    f32  fFirstSandVMag;        // 0xB0  how hard it landed there (sqrt of Physics_HandleCollision's
+                                //       result)
+    f32  fLastDistFromInitShotPos; // 0xB4  distance from the start at the last stall check
+    f32  fTimeSinceLastCheck;   // 0xB8  time since the last stall check
 } Ball;
 LAYOUT_ASSERT(Ball, 0xBC);
 
@@ -230,7 +221,6 @@ typedef struct TNodeS {
 LAYOUT_ASSERT(TNode, 0x30);
 
 // The placement outline's nodes (target.c fn_8006A7A8 fills pNode; lbl_80281E44 counts them).
-// Only what the cleaned code reads; the table's full size (0x2AC) is not a whole number of these.
 typedef struct TPlaceNode {
     TNode* pNode;               // 0x0
     u8   unk4[4];
@@ -310,13 +300,12 @@ u8   Network_LineNetworkIntersection(f32* start, f32* end, TNetwork* network, s3
 u8   Network_RayNetworkDoesIntersect(f32* start, f32* end, TNetwork* network, s32 n);
 TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, NULL until loaded
 
-// target.c: placing the ball (TW06's PlaceBall_* functions, names not proven here)
-u8   PlaceBall_IsValidDropLocation(f32* pPos);            // a ball may be placed here. TW06:
-                                                          // PlaceBall_IsValidDropLocation?
-u8   PlaceBall_CheckInBounds(f32* pPos);            // the point is in bounds. TW06: PlaceBall_CheckInBounds?
+// target.c: placing the ball
+u8   PlaceBall_IsValidDropLocation(f32* pPos);            // a ball may be placed here
+u8   PlaceBall_CheckInBounds(f32* pPos);            // the point is in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);            // the hole's placement outline (lbl_80281E30), if
                                                           // any
-f32  CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface);   // 0x800447DC
+f32  CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface);
 
 // TerrainGround.c: the ground under a quad or a point
 // The ground strips under a quad, as runs of triangles, leaving out surfaces with uiIgnoreFlags

@@ -1,6 +1,5 @@
-// GoObjShadow.c (our name): shadows drawn with the "shadow" texture into five mesh objects
-// (lbl_801D96B8); fn_80093DB8 is called from GoDynObj.c. Its data starts on its own 8-byte
-// boundaries (.sdata 0x80281390, .sdata2 0x80283C68).
+// GoObjShadow.c: shadows drawn with the "shadow" texture into five mesh objects (lbl_801D96B8);
+// fn_80093DB8 is called from GoDynObj.c.
 
 #include "engine.h"
 #include "golfer.h"
@@ -15,7 +14,6 @@ void SD_DrawShaderObject(u8* pMesh);
 
 #define NUM_SHADOW_MESHES 5
 
-// The uninitialised globals are defined last-first: CodeWarrior lays them out in reverse.
 f32 lbl_801D97B0[12];           // the shadow quad's four corners
 u8  lbl_801D97A0[4][4];         // its vertex colours
 f32 lbl_801D9780[8];            // its texture coordinates
@@ -35,7 +33,6 @@ void BS_vInit(void) {
     }
 }
 
-// Defined after BS_vInit: its "shadow" string sits before them in .sdata.
 f32 lbl_8028139C = 0.07f;       // half the quad's size
 f32 lbl_802813A0 = 0.01f;       // how far the shadow is pushed from the light point
 

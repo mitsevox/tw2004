@@ -1,5 +1,5 @@
-// shaderdata.h (our name): GoShaderObjectCommon_ShaderObjectsData_Gc.c (EA's name, from its asserts),
-// which turns a shader object's drawing commands into a GX display list.
+// shaderdata.h: GoShaderObjectCommon_ShaderObjectsData_Gc.c, which turns a shader object's drawing
+// commands into a GX display list.
 
 #ifndef SHADERDATA_H
 #define SHADERDATA_H
@@ -32,8 +32,8 @@ typedef struct ShaderCmds {
 // + 0x0).
 void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim* pAnim, ShaderCmds* pCmds);
 
-// A static shader object (our name, after row 17's SD_vShaderObject_Grass_Static_Init/_Close/
-// _Render at +0x24..+0x2C of its row of lbl_80188E88): drawn from a display list.
+// A static shader object, drawn from a display list (several rows' static init, close and
+// render functions take one).
 typedef struct StaticShaderObject {
     s32  eType;                 // 0x00  its shader type
     MorphAnim anim;             // 0x04  its display list and morph animation

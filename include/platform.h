@@ -1,26 +1,13 @@
-// platform.h (our name): what differs between the GameCube build and a port. The C library
-// functions the game calls, declared once; compile-time layout checks; the rules for code only
-// CodeWarrior can build. game_types.h has the base types (u32 is `long` under CodeWarrior, a
-// <stdint.h> type in a port, which defines TW_PORT; uptr is an integer as wide as a pointer) and
-// plain-C versions of the compiler's intrinsics (__cntlzw).
-//
-// Paired-single asm: every `asm` function sits under `#ifdef __MWERKS__`, with a plain-C `#else`
-// version next to it that computes the same result (lint: port-asm-no-fallback).
+// platform.h: the C library and GameCube system library functions the game calls, declared once,
+// and compile-time layout checks. game_types.h has the base types.
 //
 // Layout checks: LAYOUT_ASSERT(Type, size) states a shared struct's size. The sizes are the
-// GameCube's 32-bit layouts (4-byte pointers, big-endian file images), so they are only checked when
-// TW_GC_LAYOUT is defined, which it is for the GameCube build (no TW_PORT). A 64-bit port leaves them
-// off (or keeps them for the structs it lays out the same way) and has a list of every struct whose
-// size the original code depends on.
+// GameCube's 32-bit layouts (4-byte pointers).
 
 #ifndef PLATFORM_H
 #define PLATFORM_H
 
 #include "game_types.h"
-
-#ifndef TW_PORT
-#define TW_GC_LAYOUT 1
-#endif
 
 // A compile-time check that costs no code or data: a typedef'd array whose size is -1 when cond is
 // false.
@@ -28,15 +15,10 @@
 #define TW_CONCAT(a, b)  TW_CONCAT_(a, b)
 #define STATIC_ASSERT(cond, name) typedef char TW_CONCAT(tw_assert_, name)[(cond) ? 1 : -1]
 
-#ifdef TW_GC_LAYOUT
 #define LAYOUT_ASSERT(type, size) STATIC_ASSERT(sizeof(type) == (size), type)
-#else
-#define LAYOUT_ASSERT(type, size)
-#endif
 
-// ---- the C library (MSL) --------------------------------------------------------------------
+// ---- the C library --------------------------------------------------------------------
 
-#ifndef TW_PORT
 #include <stdarg.h>
 void*  memcpy(void* pDst, const void* pSrc, u32 uLen);
 void*  memmove(void* pDst, const void* pSrc, u32 uLen);
@@ -48,17 +30,17 @@ char*  strncpy(char* pDst, const char* pSrc, u32 uLen);
 char*  strcat(char* pDst, const char* pSrc);
 int    strcmp(const char* a, const char* b);
 int    strncmp(const char* a, const char* b, u32 uLen);
-int    stricmp(const char* a, const char* b);   // 0x8015F844 (MSL): strcmp ignoring case
+int    stricmp(const char* a, const char* b);   // strcmp ignoring case
 char*  strstr(const char* pStr, const char* pFind);
 char*  strchr(const char* pStr, int c);
 char*  strtok(char* pStr, const char* pDelim);
 int    atoi(const char* p);
-int    isspace(int c);                          // 0x80155F70 (MSL)
+int    isspace(int c);
 int    sprintf(char* pBuf, const char* pFmt, ...);
 int    snprintf(char* pBuf, u32 uLen, const char* pFmt, ...);
 int    vsprintf(char* pBuf, const char* pFmt, va_list args);
 int    printf(const char* pFmt, ...);
-int    sscanf(const char* pStr, const char* pFmt, ...);   // 0x80159408, before MSL's __StringRead
+int    sscanf(const char* pStr, const char* pFmt, ...);
 double atan(double x);
 double sin(double x);
 double cos(double x);
@@ -71,17 +53,8 @@ extern f32 __float_nan[];
 extern f32 __float_huge[];
 #define TW_NAN      (__float_nan[0])
 #define TW_INFINITY (__float_huge[0])
-#else
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#define TW_NAN      NAN
-#define TW_INFINITY INFINITY
-#endif
 
 // ---- the GameCube OS library ------------------------------------------------------------------
-// A port supplies these: the clock and its conversion to a calendar date.
 
 typedef struct OSCalendarTime {
     s32 nSec;                  // 0x00  0-59
@@ -109,7 +82,7 @@ void OSResetSystem(int nReset, u32 uResetCode, int bForceMenu);
 
 // Threads wait on a queue; a mutex is owned by one thread, a semaphore counts.
 typedef struct OSThread {
-    f64  unk0[0x318 / 8];       // opaque; f64 only for its 8-byte alignment (LLFileIO_Gc.c's .bss pads to it)
+    f64  unk0[0x318 / 8];       // opaque; f64 for its 8-byte alignment
 } OSThread;                   // a thread (0x318 bytes; LLFileIO_Gc.c's reader is one)
 #define OS_THREAD_ATTR_DETACH 0x0001    // uAttr: no other thread waits for it to end
 int  OSCreateThread(OSThread* pThread, void* (*pfnMain)(void* pArg), void* pArg, void* pStackTop,

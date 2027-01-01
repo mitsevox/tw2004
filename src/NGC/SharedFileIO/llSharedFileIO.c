@@ -1,11 +1,6 @@
-// EA shared file library, SN ProDG (GCC 2.95) without optimization.
-// Original path: ../../../Source/NGC/SharedFileIO/llSharedFileIO.c
-// Line numbers are reproduced with #line so the assert calls match.
-//
-// The GameCube layer under SharedFileIO.c: maps SFIO devices to memory card slots, builds the
-// save's file name, sets the banner and icon of a new save, and runs the save and delete sequences
-// (probe, check free space, mount, write the header block). The library itself is cross-platform
-// (the icon names "View.ico" and "icon.sys" are the PlayStation 2's).
+// llSharedFileIO.c: the GameCube layer under SharedFileIO.c: maps SFIO devices to memory card
+// slots, builds the save's file name, sets the banner and icon of a new save, and runs the save and
+// delete sequences (probe, check free space, mount, write the header block).
 
 #include "Common/SharedFileIO.h"
 #include "core/card.h"
@@ -40,8 +35,8 @@ void fn_80171400(s32 nFileNo, int eDevice) {
     uErr = CARDGetStatus(uChan, nFileNo, &stat);
 #line 122
     SFIO_ASSERT(CARD_RESULT_READY == uErr);
-    // The CARD library's setter macros, expanded: clear the field, OR in the value (even a 0; the
-    // match needs the OR). n in "<< (2 * n)" is the icon frame.
+    // The CARD library's setter macros, expanded: clear the field, OR in the value.
+    // n in "<< (2 * n)" is the icon frame.
     stat.bannerFormat = (u8)((stat.bannerFormat & ~3) | 0);                            // no banner
     stat.iconFormat = (u16)((stat.iconFormat & ~(3 << (2 * 0))) | (2 << (2 * 0)));  // frame 0: RGB5A3
     stat.iconSpeed = (u16)((stat.iconSpeed & ~(3 << (2 * 0))) | (3 << (2 * 0)));    // frame 0: slow
@@ -83,7 +78,7 @@ void fn_80171744(char* pDirName, char* pFileName, SFIODescriptor* pSysData, cons
     p = p + strlen(pSharedName);
 }
 
-// The next three build "<directory>/<file>" paths (PlayStation 2 style; unused on the GameCube).
+// The next three build "<directory>/<file>" paths (not used on the GameCube).
 char* fn_8017193C(char* pSaveName, const char* pDirectory) {
     char* p = pSaveName;
     u8 i = 0;
@@ -345,8 +340,6 @@ int fn_801727C8(int eError, int* pProcess, int* pResult) {
             _SFIO_pData->eOperation = 2;
             _SFIO_pDevice->fn.pfnProbe(szSearchName, _SFIO_pData->Session.eDevice);
         } else if (eError == 3) {
-            // EA bug: tests the save state (1) in the delete continuation (states 2 and 5), so a
-            // failed probe ends the search instead of moving on to the next device.
             if (_SFIO_pData->eState == 1) {
                 _SFIO_pData->Session.eDevice = SFIONextDeviceFromMask(_SFIO_pDevice->uAvailableMask, _SFIO_pData->uSearchDirection);
                 if (_SFIO_pData->Session.eDevice != SFIO_DEVICE_INVALID) {

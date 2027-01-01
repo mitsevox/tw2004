@@ -1,10 +1,6 @@
-// maddeca.c (EA's name: TW06's PDB puts madvlcdecode in Golf\rcmp\maddeca.c; NFSMW's copy of EA's
-// rcmp package has maddeca.cpp with a static discardbits of its own, our MAD_DiscardBitsVlc, then
-// madvlcdecode): the MAD decoder's coefficient decoder. It reads one block's run and level codes
-// from maddec.c's bit buffer through that file's code tables (madvlctbl1..3, built by madinit) and
-// writes the block, dequantized (madquant), into idctinput for madidct.c's inverse DCT.
-// Its own data is the scan order (.rodata 0x80184B68..0x80184C68); the rest is maddec.c's, and
-// idctinput is madidct.c's.
+// maddeca.c: the MAD decoder's coefficient decoder. It reads one block's run and level codes from
+// maddec.c's bit buffer through that file's code tables (madvlctbl1..3, built by madinit) and writes
+// the block, dequantized (madquant), into idctinput for madidct.c's inverse DCT.
 
 #include "engine.h"
 #include "dynobj.h"
@@ -23,9 +19,7 @@ const s32 gMadScanOrder[64] = {
 
 u32 MAD_ReadLittleEndian(u8* pData, int nBytes);
 
-// The same as discardbits: madvlcdecode's own copy. NFSMW's maddeca.cpp (EA's rcmp package) keeps a
-// static discardbits beside madvlcdecode, so this is this file's own discardbits (EA's name; ours
-// keeps it apart from maddec.c's).
+// The same as discardbits: madvlcdecode's own copy.
 void MAD_DiscardBitsVlc(int nBits) {
     madshiftreg <<= nBits;
     madbitcount -= nBits;

@@ -1,5 +1,5 @@
-// stateFunc.c (EA's name: TW07's stateFunc.c holds the same STATEFUNC_* callbacks, 16 of them
-// paired in the same order from STATEFUNC_ShotSetupInit to STATEFUNC_PlaceBallUpdate).
+// stateFunc.c: the golfer states: the STATEFUNC_ callbacks run as a player's golfer enters, stays in
+// and leaves each state of a turn.
 
 #include "golfer.h"
 #include "ball.h"
@@ -14,7 +14,6 @@
 
 typedef struct Vec4 { f32 x, y, z, w; } Vec4;
 
-// Defined here, last address first (CodeWarrior lays out .sbss in reverse).
 u8            lbl_80281E13;
 u8            lbl_80281E12;
 u8            lbl_80281E11;
@@ -957,7 +956,7 @@ void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 5, nPlayer,
                                    gPlayers[nPlayer].nView[0]);
     pShot =(u8*)&gPlayers[nPlayer].nClub;
-    Mem_cpy(shotSaved, pShot, 0x5C);   // port: the shot block, nClub..unk3AD (no pointers)
+    Mem_cpy(shotSaved, pShot, 0x5C);   // the shot block, nClub..unk3AD
     Caddie_ApplyTip(nPlayer);
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&ballSaved, pBall, sizeof(Ball));
@@ -968,7 +967,7 @@ void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     Mem_cpy(&gPlayers[nPlayer].ballBefore, pBall, sizeof(Ball));
     gPlayers[nPlayer].ballBefore.nPlayer = -1;
     Mem_cpy(pBall, &ballSaved, sizeof(Ball));
-    Mem_cpy(pShot, shotSaved, 0x5C);   // port: as above
+    Mem_cpy(pShot, shotSaved, 0x5C);
     REPLAY_Save(nPlayer);
     GUI_ToggleUI(nPlayer, 0);
 }
@@ -1410,9 +1409,7 @@ void STATEFUNC_ShowYardageInit(int nPlayer) {
     lbl_80281E13 = 1;
 }
 
-// .rodata note: defined here, between the constants of the functions around it, to keep the
-// original's .rodata order.
-const Vec4    lbl_80183620 = {0.0f, 0.0f, 0.0f, 0.5f};   // 0, 0, 0, 0.5 (assigned)
+const Vec4    lbl_80183620 = {0.0f, 0.0f, 0.0f, 0.5f};
 
 // State 14: the ball has come to rest, not holed. First frame: the post-shot animation choice to
 // the view, the reaction (animation 9 or camera 15) and a rumble tick. Camera 15 once the animation
@@ -1741,9 +1738,6 @@ void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     GM_DoPostShotInHoleUI(nPlayer);
 }
 
-// .rodata note: defined here to keep the original's .rodata order.
-// 0, 0, 0, 0.5 (assigned, not an initialiser: as one,
-//   STATEFUNC_RemoveBallExit drops to 42.5%)
 const Vec4    lbl_80183690 = {0.0f, 0.0f, 0.0f, 0.5f};
 
 void STATEFUNC_RemoveBallExit(int nPlayer) {
@@ -2166,7 +2160,6 @@ u8 fn_80062DD4(View* pView) {
 }
 
 // a - b over three floats (paired singles; the third is a single).
-#ifdef __MWERKS__
 asm void fn_80062DDC(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -2179,14 +2172,6 @@ asm void fn_80062DDC(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_80062DDC(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 void fn_80062E00(void) {
     GolfCamera_Init();

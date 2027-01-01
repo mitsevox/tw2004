@@ -1,23 +1,15 @@
-// FE_MessageTable.c (our name): the front end's messages, the questions and orders the menu UI
-// sends while the menus run (game type 3; uiProcessInterface.c routes them to FE_RunGameMessage).
-// FE_InitGameMessages fills gFEMessageHandlers, 612 of 770 slots, with this file's handlers and those
-// of the other front-end files (Create-A-Player, the logo editor, the PGA TOUR screens, the
-// calendar, the ladder, the trophy room). This file's handlers set up the game the menus start
-// (mode, players, golfers, controllers, course, holes, tees, weather, custom rounds), work the
-// memory card screens (card state, loading and saving profiles, options and replays, profile
-// backups), set the options (course conditions, swing and putting aids, commentary, music and
-// sounds, vibration), and read the save profiles' stats and records for the menus; others run the
-// EA Sports Bio, the Game Boy Advance link, the disc swap and the Play Now groups. The handlers are
-// EA's GM_v... message functions: TW07's UI_Core/frontend/GameMessages/APT_FE_GameMessages.c
-// (TW06's apt_fe_gamemessages.c) has GetGolferName, GM_vGetGolferName, GM_vGetGameMode,
-// GM_vHideCharacter, GM_vSetCharState, GM_vSaveGolferModel, GM_vCharStream, GM_vSetMulligan,
-// GM_vSetMCRewardMoney, GM_vTrophyBallsWon, GM_vPar5Eagles and the options' GM_vSet/Get...Option
-// pairs (commentary, tap-ins, green grid, caddie tips, break line, power boost, spin control, swing
-// aid, music volume, sound effects), GM_vSet/GetVibration, and TW07's MC.h the MC_CallActionFn... and
-// MC_SetCurrentFileType helpers at the file's end, but in another order and mostly with other
-// handlers, so most names here are read from the code; a handler that is empty or answers a
-// constant is named after its message number (GM_vFEMessage<N>_Empty / _Return<value>). The
-// round's twin is GameUICommands.c (IG_RunGameMessage).
+// FE_MessageTable.c: the front end's messages, the questions and orders the menu UI sends while the
+// menus run (game type 3; uiProcessInterface.c routes them to FE_RunGameMessage). FE_InitGameMessages
+// fills gFEMessageHandlers, 612 of 770 slots, with this file's handlers and those of the other
+// front-end files (Create-A-Player, the logo editor, the PGA TOUR screens, the calendar, the ladder,
+// the trophy room). This file's handlers set up the game the menus start (mode, players, golfers,
+// controllers, course, holes, tees, weather, custom rounds), work the memory card screens (card state,
+// loading and saving profiles, options and replays, profile backups), set the options (course
+// conditions, swing and putting aids, commentary, music and sounds, vibration), and read the save
+// profiles' stats and records for the menus; others run the EA Sports Bio, the Game Boy Advance link,
+// the disc swap and the Play Now groups. A handler that is empty or answers a constant is named after
+// its message number (GM_vFEMessage<N>_Empty / _Return<value>). The round's twin is GameUICommands.c
+// (IG_RunGameMessage).
 
 #include "game.h"
 #include "camera.h"
@@ -255,7 +247,7 @@ s32  MC_CallActionFnDataCorrupt(void* pArg);
 s32  MC_CallActionFnLoad(void* pArg);
 s32  MC_CallActionFnSave(void* pArg);
 
-// This file's message handlers, in address order.
+// This file's message handlers.
 void GM_vGetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMessage4_GetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMessage6_GetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
@@ -1156,7 +1148,6 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[520] = PGATourMsg_GetLastEventLine;
     gFEMessageHandlers[551] = PGATourMsg_IsSeasonOver;
     gFEMessageHandlers[552] = PGASeasonWrapUp_GetLine;
-    // port: EA passes two arguments PGADriver_ShowCalendar_AdvanceSeason ignores (defined (void))
     gFEMessageHandlers[553] = (MsgHandler)PGADriver_ShowCalendar_AdvanceSeason;
     gFEMessageHandlers[559] = PGATourMsg_GetTestText;
     gFEMessageHandlers[560] = GM_vFEMessage560_Return25;
@@ -1367,7 +1358,7 @@ void GM_vSetNumPlayers(MsgArg* pArgs, MsgArg* pResult) {
     GM_SetSplitScreenForMode();
 }
 
-// Front-end message 8: empty in this build.
+// Front-end message 8: empty.
 void GM_vFEMessage8_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1388,7 +1379,7 @@ void GM_vStartDemo(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_ExitFE();
 }
 
-// Front-end message 10: empty in this build.
+// Front-end message 10: empty.
 void GM_vFEMessage10_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1425,7 +1416,7 @@ void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult) {
 
 // Golfer nGolfer's full name into szName: "First "Nick" Last" when the golfer's record has a
 // nickname (longer than one character and not "NA"), else "First Last". Golfer 18 never shows a
-// nickname. No buffer size (TW07's takes one).
+// nickname.
 void GetGolferName(int nGolfer, char* szName) {
     int bNick;
     GolferRecord* pRecord;
@@ -1439,7 +1430,7 @@ void GetGolferName(int nGolfer, char* szName) {
     }
 }
 
-// Front-end message 17: empty in this build.
+// Front-end message 17: empty.
 void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1520,7 +1511,7 @@ void GM_vGetGameMode(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetModeType();
 }
 
-// Front-end message 25: always answers 1 in this build.
+// Front-end message 25: always answers 1.
 void GM_vFEMessage25_Return1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
@@ -1596,7 +1587,7 @@ void GM_vMCIsCardPresent(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (state.uFlags & MC_CARD_PRESENT) >> 1;
 }
 
-// Front-end message 31: empty in this build.
+// Front-end message 31: empty.
 void GM_vFEMessage31_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1613,7 +1604,7 @@ void GM_vMCConnect(MsgArg* pArgs, MsgArg* pResult) {
     MC_Connect();
 }
 
-// Front-end message 34: ends the memory card work (MC_Disconnect, empty on the GameCube).
+// Front-end message 34: ends the memory card work (MC_Disconnect, which is empty).
 void GM_vMCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
@@ -1622,8 +1613,6 @@ void GM_vMCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
 // card in port pArgs[0], slot pArgs[1] into profile slot pArgs[2] (MC_LoadUser). Answers 1, or
 // MC_LoadUser's error. Then the slot's profile is backed up (FE_BackupProfileClaimRow) and marked loaded
 // (gFEState.aLoaded).
-// EA bug: the answer is never 0, so the backup and the loaded mark also happen when the load
-// failed.
 void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPosStr pos;
     s32 nError;
@@ -1744,7 +1733,7 @@ void GM_vGetFirstCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 30;
 }
 
-// Front-end message 43: always answers 1 in this build.
+// Front-end message 43: always answers 1.
 void GM_vFEMessage43_Return1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
@@ -1755,7 +1744,7 @@ void GM_vGetCreatedGolferIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = pArgs[0].i + 30;
 }
 
-// Front-end message 45: empty in this build.
+// Front-end message 45: empty.
 void GM_vFEMessage45_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1820,7 +1809,7 @@ void GM_vMCOptionsMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Front-end message 326: empty in this build.
+// Front-end message 326: empty.
 void GM_vFEMessage326_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1919,7 +1908,7 @@ void GM_vSetCommentaryOption(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_SetCommentLevel(0.2f * (s8)gSession.options.a0[4]);
 }
 
-// Front-end message 57: the gimmes option (options.bGimmes; EA's tap-ins) from the menu's choice
+// Front-end message 57: the gimmes option (options.bGimmes; tap-ins) from the menu's choice
 // pArgs[0]: 1 on, 2 off; other values change nothing. GM_vGetTapinsOption reads it back.
 void GM_vSetTapinsOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
@@ -2014,7 +2003,7 @@ void GM_vMCUserMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Front-end message 325: empty in this build.
+// Front-end message 325: empty.
 void GM_vFEMessage325_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2024,7 +2013,7 @@ void GM_vSelectFirstChallengeOfGroup(MsgArg* pArgs, MsgArg* pResult) {
     PlayNow_SelectChallenge(PlayNow_GetGroupFirstChallenge(pArgs[0].i));
 }
 
-// Front-end message 64: empty in this build.
+// Front-end message 64: empty.
 void GM_vFEMessage64_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2136,23 +2125,23 @@ void GM_vSetProfileSecondName(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].szName[10 + i + 1] = '\0';
 }
 
-// Front-end message 287: empty in this build.
+// Front-end message 287: empty.
 void GM_vFEMessage287_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 299: empty in this build.
+// Front-end message 299: empty.
 void GM_vFEMessage299_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 302: empty in this build.
+// Front-end message 302: empty.
 void GM_vFEMessage302_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 292: empty in this build.
+// Front-end message 292: empty.
 void GM_vFEMessage292_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 312: empty in this build.
+// Front-end message 312: empty.
 void GM_vFEMessage312_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2176,7 +2165,7 @@ void GM_vGetAllGolfersPickable(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 314: empty in this build.
+// Front-end message 314: empty.
 void GM_vFEMessage314_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2212,35 +2201,35 @@ void GM_vGetNumLadderEventsWon(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameMode4_GetNumEventsWon();
 }
 
-// Front-end message 218: empty in this build.
+// Front-end message 218: empty.
 void GM_vFEMessage218_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 217: empty in this build.
+// Front-end message 217: empty.
 void GM_vFEMessage217_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 216: empty in this build.
+// Front-end message 216: empty.
 void GM_vFEMessage216_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 222: empty in this build.
+// Front-end message 222: empty.
 void GM_vFEMessage222_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 301: empty in this build.
+// Front-end message 301: empty.
 void GM_vFEMessage301_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 75: empty in this build.
+// Front-end message 75: empty.
 void GM_vFEMessage75_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 76: empty in this build.
+// Front-end message 76: empty.
 void GM_vFEMessage76_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 77: empty in this build.
+// Front-end message 77: empty.
 void GM_vFEMessage77_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2300,11 +2289,11 @@ void GM_vIsCourseUnlockedOnAnyProfile(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 80: empty in this build.
+// Front-end message 80: empty.
 void GM_vFEMessage80_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 322: empty in this build.
+// Front-end message 322: empty.
 void GM_vFEMessage322_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2413,7 +2402,7 @@ void GM_vAddHoleToRound(MsgArg* pArgs, MsgArg* pResult) {
     GM_SelectSingleHole((u8)pArgs[0].i - 1);
 }
 
-// Front-end message 89: empty in this build.
+// Front-end message 89: empty.
 void GM_vFEMessage89_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2458,7 +2447,7 @@ void GM_vIsProfileActive(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].bActive;
 }
 
-// Front-end message 94: empty in this build.
+// Front-end message 94: empty.
 void GM_vFEMessage94_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2485,23 +2474,23 @@ void GM_vClearControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 98: empty in this build.
+// Front-end message 98: empty.
 void GM_vFEMessage98_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 99: empty in this build.
+// Front-end message 99: empty.
 void GM_vFEMessage99_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 100: empty in this build.
+// Front-end message 100: empty.
 void GM_vFEMessage100_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 101: empty in this build.
+// Front-end message 101: empty.
 void GM_vFEMessage101_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 102: empty in this build.
+// Front-end message 102: empty.
 void GM_vFEMessage102_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2651,7 +2640,7 @@ void GM_vSetPinSet(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 120: selects row pArgs[0] of the button-mask table (gauInputButtonMap) that
 // Input_uiMap reads (Input_vSelectControlSet keeps it in gnInputControlSet, an s8). The table has only
-// row 0 in this build.
+// row 0.
 void GM_vSetButtonConfig(MsgArg* pArgs, MsgArg* pResult) {
     Input_vSelectControlSet(pArgs[0].i);
 }
@@ -2690,7 +2679,7 @@ void GM_vSetMulligan(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->nMulligans = pArgs[0].i;
 }
 
-// Front-end message 124: empty in this build.
+// Front-end message 124: empty.
 void GM_vFEMessage124_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2707,7 +2696,7 @@ void GM_vGetGolferClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
     gSession.uBag[pArgs[0].i] = pRecord->uBagMask;
 }
 
-// Front-end message 126: empty in this build.
+// Front-end message 126: empty.
 void GM_vFEMessage126_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2723,13 +2712,13 @@ void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
     if (!(gSession.uFlags & 0x4000)) {
         gSession.uBag[pArgs[0].i] ^= 1 << nClub;
         if (gSession.nGolfer[pArgs[0].i] >= FIRST_CREATED_GOLFER || GM_GetModeType() == GM_Laddered_mode) {
-            GM_GetModeType();   // the original calls it again and ignores the result
+            GM_GetModeType();   // called again, the result not used
             pRecord->uBagMask = gSession.uBag[pArgs[0].i];
         }
     }
 }
 
-// Front-end message 305: empty in this build.
+// Front-end message 305: empty.
 void GM_vFEMessage305_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2849,11 +2838,11 @@ void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 139: empty in this build.
+// Front-end message 139: empty.
 void GM_vFEMessage139_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 140: empty in this build.
+// Front-end message 140: empty.
 void GM_vFEMessage140_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2870,7 +2859,7 @@ void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = n;
 }
 
-// Front-end message 142: empty in this build.
+// Front-end message 142: empty.
 void GM_vFEMessage142_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2914,12 +2903,12 @@ void GM_vMCOverwriteUser(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = n;
 }
 
-// Front-end message 146: always answers 1 in this build.
+// Front-end message 146: always answers 1.
 void GM_vFEMessage146_Return1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Front-end message 147: empty in this build.
+// Front-end message 147: empty.
 void GM_vFEMessage147_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -2930,7 +2919,7 @@ void GM_vIsProfileLoaded(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 149: gFEState.bFirstTime, set by the front end's setup (FE_vOpenONCE): while it is
 // set, entering the menus plays the intro movie (GoEntry.c, which also passes it to
-// Gaud_StartFEMusic, TW07's firstTime) and the front end's files load without the loading screen
+// Gaud_StartFEMusic) and the front end's files load without the loading screen
 // (StreamManagerFrontend_StreamFiles).
 void GM_vGetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.bFirstTime;
@@ -2961,18 +2950,18 @@ void GM_vSetGolferDimmed(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 153: tests the code typed in, the first pArgs[1] characters of the string
 // pArgs[0] (PasswordManager_TestPassword): 1 when it is a cheat code, whose unlocks are then set.
 void GM_vTestPassword(MsgArg* pArgs, MsgArg* pResult) {
-    char szCode[0x20];          // the size is unknown: the frame leaves 0x20 bytes for it
+    char szCode[0x20];
 
     strncpy(szCode, ((MsgString*)pArgs[0].p)->pStr, pArgs[1].i);
     szCode[pArgs[1].i] = '\0';
     pResult->i = PasswordManager_TestPassword(szCode);
 }
 
-// Front-end message 154: empty in this build.
+// Front-end message 154: empty.
 void GM_vFEMessage154_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 155: empty in this build.
+// Front-end message 155: empty.
 void GM_vFEMessage155_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -3160,7 +3149,7 @@ void GM_vGetVibration(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 166: empty in this build.
+// Front-end message 166: empty.
 void GM_vFEMessage166_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -3196,7 +3185,7 @@ void GM_vGetProfileMoney(MsgArg* pArgs, MsgArg* pResult) {
     *(u32*)pArgs[2].p = gpSaveData[pArgs[0].i].tour.aStats[PGA_USER_GOLFER].nCareerWinnings;
 }
 
-// Front-end message 169: empty in this build.
+// Front-end message 169: empty.
 void GM_vFEMessage169_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -3216,15 +3205,12 @@ void GM_vTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 723: how many of the bonus trophy balls, aAward[23..38] (the ones
-// GM_GetBonusProgress counts), save profile pArgs[0] has won; the loop runs on past them (the EA
-// bug below).
+// GM_GetBonusProgress counts), save profile pArgs[0] has won; the loop runs on past them, to 61.
 void GM_vBonusTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
-    // EA bug: counts 39 awards from award 23, so aAward[39..61] read the first saved replay's
-    // bytes (aReplay[0]); the 16 real ones end at aAward[38].
     for (i = 23; i < 62; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
             n++;
@@ -3445,8 +3431,7 @@ void GM_vGetTourCardLevel(MsgArg* pArgs, MsgArg* pResult) {
 // (aReplay[0..4] for awards 0, 6, 9, 3 and 13; another award only sets the flags): gpFEProfile->bAwardReplay
 // is set (FE_vExitUI then records game mode 27 for the menus) and n1061C keeps the award;
 // FE_PlayTrophyBallHighlight copies the replay into gReplayData and sets up game mode 10 with its golfer and
-// course. SaveProfile.aReplay is Replay[5]: copying the struct member gives the original's copy
-// order.
+// course.
 void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
     Replay replay0;
     Replay replay6;
@@ -3486,10 +3471,9 @@ void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
 // money. A slot with no profile loaded gets its money plus gFEState.nMCRewardMoney plus 25,000. The slot
 // is marked active and loaded and backed up (FE_BackupProfileClaimRow), gets TOUR card level 1 if
 // it has none, and its PGA TOUR seasons are cleared (GM_PgaTourSim_ClearAllSeasons). Its saved
-// replays' golfer and the all-time records held under its old name take the new name; the course
-// records were meant to as well (the EA bug below).
+// replays' golfer and the all-time records held under its old name take the new name.
 void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
-    char szOld[0x20];           // the size is unknown (0x20 gives the original's frame)
+    char szOld[0x20];
     int  nSlot;
     int  nMoney;
     int  k;
@@ -3527,8 +3511,7 @@ void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
             }
         }
     }
-    // EA bug: k is still 5 here, so each check reads the entry after [j][4] (the next kind's
-    // first; past the course's records for the last kind)
+    // k is still 5 here: each check reads the entry after a kind's five
     for (i = 0; i < NUM_COURSE_RECORDS; i++) {
         for (j = 0; j < 8; j++) {
             if (strcmp(gSession.aCourseRecord[i].aRecord[j][k].szName, szOld) == 0) {
@@ -3732,7 +3715,7 @@ void GM_vGetGolferPrize(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 198: empty in this build.
+// Front-end message 198: empty.
 void GM_vFEMessage198_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -3749,7 +3732,7 @@ void GM_vGetCreatedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 201: looks at the memory card in port pArgs[0], slot pArgs[1] once so its noted
-// state is fresh (MC_ConnectCard), then ends the card work (MC_Disconnect, empty on the GameCube).
+// state is fresh (MC_ConnectCard), then ends the card work (MC_Disconnect, which is empty).
 void GM_vMCCheckCard(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     MC_Disconnect();
@@ -3787,7 +3770,7 @@ void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 203: always answers 0 in this build.
+// Front-end message 203: always answers 0.
 void GM_vFEMessage203_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -3828,7 +3811,7 @@ void GM_vPlayCredits(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_StopMusic();
 }
 
-// Front-end message 206: empty in this build.
+// Front-end message 206: empty.
 void GM_vFEMessage206_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -3864,7 +3847,7 @@ void GM_vGetHighestRewardUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = n;
 }
 
-// Front-end message 209: always answers 0 in this build.
+// Front-end message 209: always answers 0.
 void GM_vFEMessage209_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -3933,8 +3916,7 @@ void GM_vGetFirstChar(MsgArg* pArgs, MsgArg* pResult) {
 // LLMath_mat44fltMultiply) and writes it back.
 void GM_vRotatePoint2D(MsgArg* pArgs, MsgArg* pResult) {
     Vec4 v;
-    f32 mtx[4][4];              // EA bug: only the 2x2 rotation is set; the rest is left unset
-                                // (z and w are 0, so it only matters if it holds a NaN)
+    f32 mtx[4][4];              // only the 2x2 rotation is set (v's z and w are 0)
     f32 fAngle = pArgs[0].f * PI / 180.0f;
     f32 fSin;
     f32 fCos;
@@ -4609,7 +4591,7 @@ void GM_vGetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 263: empty in this build.
+// Front-end message 263: empty.
 void GM_vFEMessage263_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -4809,7 +4791,7 @@ void GM_vClearAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 273: whether MC.c's fn_800A218C finds its file on the card in port pArgs[0],
-// slot pArgs[1]. fn_800A218C always returns MC_ERR_NOFILE in this build (the stub twin of
+// slot pArgs[1]. fn_800A218C always returns MC_ERR_NOFILE (the stub twin of
 // fn_800A2194's search), so the answer is always 0.
 void GM_vFEMessage273_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_800A218C(pArgs[0].i, pArgs[1].i) == 0;
@@ -4843,10 +4825,9 @@ void GM_vMCGetEASaveName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, MC_GetEASaveName(pArgs[0].i));
 }
 
-// Front-end message 277: the money the memory card rewards (TW07: GM_vSetMCRewardMoney(money,
-// oldUserLoaded)). pArgs[0] is kept in gFEState.nMCRewardMoney, which a new profile gets on top of its
-// 25000 start; when pArgs[1] is set (a profile is already loaded) it is also added now to player
-// slot 0's money to spend (nCurrentCash).
+// Front-end message 277: the money the memory card rewards. pArgs[0] is kept in
+// gFEState.nMCRewardMoney, which a new profile gets on top of its 25000 start; when pArgs[1] is set (a
+// profile is already loaded) it is also added now to player slot 0's money to spend (nCurrentCash).
 void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
     s32 nAmount;
 
@@ -4857,14 +4838,14 @@ void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 278: always writes 2 into *pArgs[0] and 1 into *pArgs[1] in this build (the
+// Front-end message 278: always writes 2 into *pArgs[0] and 1 into *pArgs[1] (the
 // round's GM_vIGMessage139_Return2And1 does the same).
 void GM_vFEMessage278_Return2And1(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[0].p = 2;
     *(s32*)pArgs[1].p = 1;
 }
 
-// Front-end message 279: always answers 7 in this build.
+// Front-end message 279: always answers 7.
 void GM_vFEMessage279_Return7(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 7;
 }
@@ -4916,11 +4897,11 @@ void GM_vGetCourseName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gCourseNames[pArgs[0].i]);
 }
 
-// Front-end message 284: empty in this build.
+// Front-end message 284: empty.
 void GM_vFEMessage284_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 285: empty in this build.
+// Front-end message 285: empty.
 void GM_vFEMessage285_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -4937,12 +4918,12 @@ void GM_vFEGetLetter(MsgArg* pArgs, MsgArg* pResult) {
     sprintf(((MsgString*)pArgs[2].p)->pStr, "%c", pArgs[0].i + 'A');
 }
 
-// Front-end message 290: always answers 2 in this build.
+// Front-end message 290: always answers 2.
 void GM_vFEMessage290_Return2(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 2;
 }
 
-// Front-end message 291: always answers 4 in this build.
+// Front-end message 291: always answers 4.
 void GM_vFEMessage291_Return4(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 4;
 }
@@ -4960,15 +4941,15 @@ void GM_vFEMessage295_Return0(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[0].p)->pStr, "");
 }
 
-// Front-end message 296: empty in this build.
+// Front-end message 296: empty.
 void GM_vFEMessage296_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 297: empty in this build.
+// Front-end message 297: empty.
 void GM_vFEMessage297_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 298: empty in this build.
+// Front-end message 298: empty.
 void GM_vFEMessage298_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -5018,7 +4999,7 @@ void GM_vEmptyProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aLoaded[pArgs[0].i] = 0;
 }
 
-// Front-end message 307: empty in this build.
+// Front-end message 307: empty.
 void GM_vFEMessage307_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -5229,13 +5210,13 @@ void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 324: empty in this build.
+// Front-end message 324: empty.
 void GM_vFEMessage324_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 327: queues a movie (FE_movieGetFreeEntry; FE_movieFade fades to black and plays it):
 // the credits when pArgs[0] is -1, else a bio movie; the music stops (Gaud_StopMusic). pArgs[0] is
-// not stored as the bio's number: nothing in this build writes FEMovie.nBio, so a bio movie always
+// not stored as the bio's number: nothing writes FEMovie.nBio, so a bio movie always
 // plays bios/bio01.
 void GM_vQueueMovie(MsgArg* pArgs, MsgArg* pResult) {
     FEMovie* pMovie;
@@ -5253,7 +5234,7 @@ void GM_vStopMusic(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_StopMusic();
 }
 
-// Front-end message 328: always answers 0 in this build.
+// Front-end message 328: always answers 0.
 void GM_vFEMessage328_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -5307,7 +5288,7 @@ void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_8009F728(pArgs[0].i);
 }
 
-// Front-end message 336: always answers 0 in this build.
+// Front-end message 336: always answers 0.
 void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -5333,16 +5314,16 @@ void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Front-end message 338: empty in this build.
+// Front-end message 338: empty.
 void GM_vFEMessage338_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 339: always answers 0 in this build.
+// Front-end message 339: always answers 0.
 void GM_vFEMessage339_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 340: always answers 0 in this build.
+// Front-end message 340: always answers 0.
 void GM_vFEMessage340_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -5378,48 +5359,48 @@ void GM_vSetSavedRoundInUse(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].aSavedRound[pArgs[1].i].bInUse = pArgs[2].i;
 }
 
-// Front-end message 344: always answers 150 in this build.
+// Front-end message 344: always answers 150.
 void GM_vFEMessage344_Return150(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 150;
 }
 
-// Front-end message 345: empty in this build.
+// Front-end message 345: empty.
 void GM_vFEMessage345_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 346: empty in this build.
+// Front-end message 346: empty.
 void GM_vFEMessage346_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 347: empty in this build.
+// Front-end message 347: empty.
 void GM_vFEMessage347_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 348: empty in this build.
+// Front-end message 348: empty.
 void GM_vFEMessage348_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 349: empty in this build.
+// Front-end message 349: empty.
 void GM_vFEMessage349_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 350: empty in this build.
+// Front-end message 350: empty.
 void GM_vFEMessage350_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 351: empty in this build.
+// Front-end message 351: empty.
 void GM_vFEMessage351_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 352: empty in this build.
+// Front-end message 352: empty.
 void GM_vFEMessage352_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 353: empty in this build.
+// Front-end message 353: empty.
 void GM_vFEMessage353_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 354: empty in this build.
+// Front-end message 354: empty.
 void GM_vFEMessage354_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -5429,51 +5410,51 @@ void GM_vCompareStrings(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = strcmp(((MsgString*)pArgs[0].p)->pStr, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// Front-end message 356: empty in this build.
+// Front-end message 356: empty.
 void GM_vFEMessage356_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 357: empty in this build.
+// Front-end message 357: empty.
 void GM_vFEMessage357_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 358: empty in this build.
+// Front-end message 358: empty.
 void GM_vFEMessage358_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 359: empty in this build.
+// Front-end message 359: empty.
 void GM_vFEMessage359_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 360: empty in this build.
+// Front-end message 360: empty.
 void GM_vFEMessage360_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 361: empty in this build.
+// Front-end message 361: empty.
 void GM_vFEMessage361_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 362: empty in this build.
+// Front-end message 362: empty.
 void GM_vFEMessage362_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 363: empty in this build.
+// Front-end message 363: empty.
 void GM_vFEMessage363_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 364: empty in this build.
+// Front-end message 364: empty.
 void GM_vFEMessage364_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 365: empty in this build.
+// Front-end message 365: empty.
 void GM_vFEMessage365_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 366: empty in this build.
+// Front-end message 366: empty.
 void GM_vFEMessage366_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 367: empty in this build.
+// Front-end message 367: empty.
 void GM_vFEMessage367_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -5488,7 +5469,7 @@ void GM_vFEMessage369_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 0.0f;
 }
 
-// Front-end message 370: empty in this build.
+// Front-end message 370: empty.
 void GM_vFEMessage370_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -5520,11 +5501,11 @@ void GM_vGetThreeLevelsOneRaised(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 372: empty in this build.
+// Front-end message 372: empty.
 void GM_vFEMessage372_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 380: empty in this build.
+// Front-end message 380: empty.
 void GM_vFEMessage380_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -5538,8 +5519,6 @@ void GM_vMaskString(MsgArg* pArgs, MsgArg* pResult) {
     for (i = 0; i < nLen; i++) {
         szStars[i] = '*';
     }
-    // EA bug: the terminator goes one past the stars (the buffer is zeroed, so the string still
-    // ends); for pArgs[1] of 63 it writes szStars[64], past the buffer (64 or more: the loop does)
     szStars[i + 1] = '\0';
     strcpy(((MsgString*)pArgs[0].p)->pStr, szStars);
 }
@@ -5661,13 +5640,13 @@ void GM_vGbaSwapStats(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(8);
 }
 
-// Front-end message 595: empty in this build.
+// Front-end message 595: empty.
 void GM_vFEMessage595_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 611: puts the Game Boy Advance link in state 18 (0x12), the state a failed
 // command leaves it in: Gba_UpdateLinkState stops working the link. Its undo of a pending request
-// never runs in this build (gGbaCashUnsaved and gGbaStatsUnsaved are only ever set to 0).
+// never runs (gGbaCashUnsaved and gGbaStatsUnsaved are only ever set to 0).
 void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(18);
 }
@@ -5772,16 +5751,16 @@ void GM_vGbaAddCashToMove(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetCashToMove(pResult->i);
 }
 
-// Front-end message 618: empty in this build.
+// Front-end message 618: empty.
 void GM_vFEMessage618_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 619: empty in this build.
+// Front-end message 619: empty.
 void GM_vFEMessage619_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 633: answers gbacable.c's flag gGbaReadPending (Gba_IsReadPending).
-// GM_vGbaReadCashAndStats clears it after reading the Game Boy Advance, and nothing in this build
+// GM_vGbaReadCashAndStats clears it after reading the Game Boy Advance, and nothing
 // sets it, so the answer is always 0.
 void GM_vGbaIsReadPending(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Gba_IsReadPending();
@@ -6006,13 +5985,12 @@ void GM_vEASBioCheckReward(MsgArg* pArgs, MsgArg* pResult) {
     EASBio_SetCurrentRewardMessage(eReward);
 }
 
-// Front-end message 667: empty in this build.
+// Front-end message 667: empty.
 void GM_vFEMessage667_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 668: frees the EA Sports Bio's loaded game records (fn_801254EC). The answer is
-// then replaced by fn_801254B8's, which is always -18 (pictures are not supported on this
-// platform).
+// then replaced by fn_801254B8's, which is always -18 (pictures are not supported).
 void GM_vEASBioUnloadProducts(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_801254EC();
     pResult->i = fn_801254B8();
@@ -6082,7 +6060,7 @@ void GM_vMCCallActionFn(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 675: empty in this build.
+// Front-end message 675: empty.
 void GM_vFEMessage675_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -6210,7 +6188,7 @@ void GM_vTrophyRoomGetStatus(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 715: empty in this build.
+// Front-end message 715: empty.
 void GM_vFEMessage715_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -6258,7 +6236,7 @@ void GM_vDefaultBlankUserName(MsgArg* pArgs, MsgArg* pResult) {
 // pArgs[1] (MC_GetUser; the name it reads is dropped): 1 when it is, -1 when the save read back is
 // not a good one (MC_ERR_BADDATA), else 0.
 void GM_vMCIsUserOnCard(MsgArg* pArgs, MsgArg* pResult) {
-    char sz[0x20];              // the size is unknown (0x20 gives the original's frame)
+    char sz[0x20];
     s32  nResult = MC_GetUser(pArgs[0].i, pArgs[1].i, pArgs[2].i, sz);
 
     if (nResult == 0) {
@@ -6312,11 +6290,11 @@ void GM_vMCGetBlocksNeeded(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_8009D390(pArgs[0].i, pArgs[1].i);
 }
 
-// Front-end message 762: empty in this build.
+// Front-end message 762: empty.
 void GM_vFEMessage762_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 763: empty in this build.
+// Front-end message 763: empty.
 void GM_vFEMessage763_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -6326,7 +6304,7 @@ void GM_vMCGetLastSavedUser(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_800A27F4();
 }
 
-// Front-end message 765: empty in this build.
+// Front-end message 765: empty.
 void GM_vFEMessage765_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 

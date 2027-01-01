@@ -1,4 +1,4 @@
-// holeloader.h (TW07: golf/HoleLoader/Headers/GoHoleLoader.h): loading a hole (GoHoleLoader.c).
+// holeloader.h: loading a hole (GoHoleLoader.c).
 
 #ifndef HOLELOADER_H
 #define HOLELOADER_H

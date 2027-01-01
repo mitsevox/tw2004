@@ -1,7 +1,7 @@
-// GoDynObjBase.c (our name; TW06's and TW07's file lists name no file for it): the course's dynamic
-// objects (dynobj.h): type 0, the base type, whose message handler (DynObjBase_MessageHandler) is
-// also the default of types 2 and 11; type 2, an object that turns at a steady speed
-// (DynObjTurning_*); and the table of the types' handlers (DynObj_GetTypeHandler).
+// GoDynObjBase.c: the course's dynamic objects (dynobj.h): type 0, the base type, whose message
+// handler (DynObjBase_MessageHandler) is also the default of types 2 and 11; type 2, an object that
+// turns at a steady speed (DynObjTurning_*); and the table of the types' handlers
+// (DynObj_GetTypeHandler).
 
 #include "dynobj.h"
 #include "camera.h"
@@ -25,7 +25,7 @@ int DynObjBase_SetRemoved(DynObj* pObj, u8 bNotify, int nUnused) {
 }
 
 // Messages 8 and 10: take an amount off nPoints. Message 8 takes pArg's (another object's)
-// nHitAmount; message 10 takes the message number itself, 10, and pArg is a number (EA's code).
+// nHitAmount; message 10 takes the message number itself, 10, and pArg is a number.
 int DynObjBase_TakeAmount(int nMsg, DynObj* pObj, void* pArg) {
     int nAmount;
     uptr nId;
@@ -36,8 +36,7 @@ int DynObjBase_TakeAmount(int nMsg, DynObj* pObj, void* pArg) {
         nId = (uptr)pArg;
         if (nMsg != 10) {
             pOther = pArg;
-            // fake match: EA tests the argument as a signed number, not the pointer (port: a
-            // 64-bit pointer must be tested whole)
+            // fake match: EA tests the argument as a signed number, not the pointer
             if ((s32)nId != 0) {
                 nAmount = pOther->nHitAmount;
                 nId = pOther->nActorId;

@@ -1,12 +1,10 @@
-// GameMessages.c (our name; probably EA's gameui_istudio.c, which TW06 has beside gameui.c in
-// golf/gamemode): the in-game UI's side of EA UI Studio, after GameUI.c. Every message the game
-// sends the front end (the HUD and menu screens) goes out here, as a message number with up to
-// eight int, float or string values handed to UISProcessHint (GameMsg_Send and its siblings).
-// Around the senders: the HUD pieces those messages drive (the target info box, the caddie tip
-// window that holds the swing, tips, the long-drive panel, the lessons' text), the handler
-// GUI_CheckMessageQue gives each display queue's item to, the messages held for the UI's next
-// update (GameMsg_SetPending), and the flags the UI's commands set (award display, scorecard,
-// controllers pulled). A file of its own: its 0.0f is pooled apart from GameUI.c's.
+// GameMessages.c: the in-game UI's side of EA UI Studio, after GameUI.c. Every message the game sends
+// the front end (the HUD and menu screens) goes out here, as a message number with up to eight int,
+// float or string values handed to UISProcessHint (GameMsg_Send and its siblings). Around the senders:
+// the HUD pieces those messages drive (the target info box, the caddie tip window that holds the swing,
+// tips, the long-drive panel, the lessons' text), the handler GUI_CheckMessageQue gives each display
+// queue's item to, the messages held for the UI's next update (GameMsg_SetPending), and the flags the
+// UI's commands set (award display, scorecard, controllers pulled).
 
 #include "golfer.h"
 #include "game.h"
@@ -29,7 +27,6 @@ void  GameMsg_SendPendingMenus(void);
 void  GameMsg_OnSend(int nMsg);
 u8    GUI_GetFadeToBlack(void);
 
-// GameMessages.c's data, defined last address first (CodeWarrior lays each section out in reverse).
 u8  gGameMsgPending;        // messages held for the UI's next update (GameMsg_SetPending's bits)
 s32 gGameMsgPendingValue;   // the one value sent with pending bits 1, 0x10 and 0x20
 u8  gTipShown[14];          // per statistic tip: already shown this hole (GUI_QueueTip, GameAnalysis)
@@ -114,8 +111,7 @@ void GUI_MoveTargetInfo(int nX, int nY, int nPlayer) {
 // The target info box's readouts (message 0x19, four floats and an int): the shot's distance, the
 // target's height above the ball in feet and in inches (TARGET_RenderBallTarget: 3 and 36 times the
 // rise, 0 within 0.015), the share of the club's range (1..100), and the view: 0 on one screen, 0
-// for player 0 and 1 for player 1 in split screen (not GUI_MoveTargetInfo's 2 and 3). TW07 takes
-// the four readouts first and the player last.
+// for player 0 and 1 for player 1 in split screen (not GUI_MoveTargetInfo's 2 and 3).
 void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInches, f32 fPowerPercent) {
     int nView;
     if (gSession.nSplitScreen) {
@@ -136,7 +132,7 @@ void GUI_ShowLessonText(int nText) {
     GameMsg_SendInt(60, nText);
 }
 
-// Empty in this build: GM_CheckControllerPulled calls it every frame of a round. Nothing else marks
+// Empty: GM_CheckControllerPulled calls it every frame of a round. Nothing else marks
 // a controller pulled (GUI_SetControllerPulled is called only from GUI_OnControllerPresent), so the
 // controller-pulled pause never starts.
 void GUI_DetectControllerPull(void) {
@@ -154,7 +150,7 @@ void GUI_SetControllerPulled(int nController) {
 // controller message goes (GUI_SendMessage31) and the pause ends: gSession.nPaused 2 (paused for
 // the controllers) is lifted - the game's counter restarted, the pause-menu flag cleared, a GameBreaker
 // resumed, the save images parked (fn_8009EF98) - and any other value becomes 1, the pause menu's
-// pause. In this build nothing marks a controller pulled (GUI_DetectControllerPull is empty).
+// pause. Nothing marks a controller pulled (GUI_DetectControllerPull is empty).
 void GUI_OnControllerPresent(int nController) {
     int i;
     u8* p;
@@ -240,7 +236,7 @@ void GUI_MuteForScoreCard(void) {
     Gaud_OnScoreCard(1, 0);
 }
 
-// Set by the UI (menu command 208, b 0 or 1) and cleared by GUI_Init; nothing in this build reads
+// Set by the UI (menu command 208, b 0 or 1) and cleared by GUI_Init; nothing reads
 // the flag (lbl_80282280).
 void GUI_SetUnreadFlag(u8 b) {
     lbl_80282280 = b;
@@ -252,8 +248,7 @@ void GameMsg_Send3Ints(int nMsg, int nA, int nB, int nC) {
 }
 
 // One of the five HUD readout refreshes GUI_UpdateAllUIData sends before a HUD comes up: message 6,
-// no values. TW07 inlines GUI_UpdateGolferUIData and GUI_UpdateCourseUIData among them; which of
-// messages 4 and 6 is which is not known.
+// no values.
 void GUI_UpdateUIData6(void) {
     GameMsg_Send(6);
 }
@@ -283,13 +278,13 @@ void GUI_ShowEventWonMessage(int nA, int nB, int nC) {
 }
 
 // Shows an item of display queue 9 (GUI_CheckMessageQue): message 94 with its three values. Nothing
-// queues to queue 9 in this build.
+// queues to queue 9.
 void GUI_ShowQueue9Message(int nA, int nB, int nC) {
     GameMsg_Send3Ints(94, nA, nB, nC);
 }
 
 // Shows an item of display queue 8 (GUI_CheckMessageQue, which reads its third value one item too
-// far): message 93 with its three values. Nothing queues to queue 8 in this build.
+// far): message 93 with its three values. Nothing queues to queue 8.
 void GUI_ShowQueue8Message(int nA, int nB, int nC) {
     GameMsg_Send3Ints(93, nA, nB, nC);
 }
@@ -429,7 +424,7 @@ void GameMsg_Send(int nMsg) {
     UISProcessHint(gpFrontEnd->pHandler, nMsg, 0, &arg);
 }
 
-// Empty in this build: every GameMsg_ sender calls it with the message number before it sends.
+// Empty: every GameMsg_ sender calls it with the message number before it sends.
 void GameMsg_OnSend(int nMsg) {
 }
 

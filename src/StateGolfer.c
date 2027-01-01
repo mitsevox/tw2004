@@ -19,7 +19,7 @@ void GOLFERSTATE_OpenONCE(void) {
 
 // Runs the current golfer state's update for every player that has one, once a frame (the update of
 // MAINSTATE_INGAME, which STATEMAIN_Update runs). Nothing runs while the pause menu is open, or
-// while GOLFERSTATE_IsFrozen says so (never, in this build).
+// while GOLFERSTATE_IsFrozen says so (never).
 void GOLFERSTATE_Update(void) {
     int PlayerID;
     if (GUI_IsPauseMenuOpen()) return;
@@ -166,7 +166,7 @@ s8 GOLFERSTATE_GetPreviousState(int PlayerID) {
     return pStack->aStates[pStack->nTop - 1];
 }
 
-// Whether the golfer states are frozen: never, in this build. GOLFERSTATE_Update runs the states
+// Whether the golfer states are frozen: never. GOLFERSTATE_Update runs the states
 // only when it is 0, and the game-effects time step (GameEffects_AdjustTimeRate) stops time while
 // it is set.
 u8 GOLFERSTATE_IsFrozen(void) {

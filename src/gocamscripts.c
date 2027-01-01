@@ -1,14 +1,11 @@
-// gocamscripts.c (TW06's golf/cameras/gocamscripts.c, TW07's GoCamScripts.c: the CameraScript_ and
-// CamScript_ functions, in TW07's order): the camera scripts. A view's script
-// (CameraScriptSettings_t) plays a camera shot (CamShot; the shots and sequences GoDynamicCam.c
-// picks) and blends into the next one (straight, turning, splined, arced or circling moves, picked
-// by the next shot's interp type); it aims the camera at the ball, the golfer, the pin or the aim
-// marker with lag and shoulder shake, keeps it above the ground, off the flagstick and on the
-// fairway, and runs the view's colour fade.
-// The file ends with small helpers TW07 has as header inlines, compiled here as functions
-// (CamScript_DoesScriptTrackBall from GoCamScripts.h, CA_vSetCameraFieldOfView from GoCamera.h,
-// the GameEffects_ half-time, double-time and GameBreaker switches from GameEffects.h), and the
-// file's own paired-single Vec3_Sub and Vec3_Add.
+// gocamscripts.c: the camera scripts. A view's script (CameraScriptSettings_t) plays a camera shot
+// (CamShot; the shots and sequences GoDynamicCam.c picks) and blends into the next one (straight,
+// turning, splined, arced or circling moves, picked by the next shot's interp type); it aims the
+// camera at the ball, the golfer, the pin or the aim marker with lag and shoulder shake, keeps it
+// above the ground, off the flagstick and on the fairway, and runs the view's colour fade.
+// The file ends with small helpers: Vec3_Sub and Vec3_Add (paired singles), the lens's field-of-view
+// setter, the GameEffects_ half-time, double-time and GameBreaker switches, and the test for a shot
+// that looks at the ball (CamScript_DoesScriptTrackBall).
 
 #include "golfer.h"
 #include "game.h"
@@ -673,8 +670,7 @@ void CamScript_Fade(CameraScriptSettings_t* pScript, f32 fTime) {
 // Interp type 0: the camera and the point it looks at move on straight lines from the current shot's
 // to the next one's, by CameraScript_GetSmoothTimeParam's share; the field of view (fFovStart), the
 // depth of field (fDepthOfField, DepthField.c fn_800457B8), the blur (fBlur and f90, GoPostFx.c
-// PostFx_SetBlur; TW07's CamScript_RunScript calls them dof and blur) and the roll (fRoll, into the
-// script's fRoll) blend the same.
+// PostFx_SetBlur) and the roll (fRoll, into the script's fRoll) blend the same.
 void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript, f32* pPrev,
                            f32 fTime) {
     f32 vMove[4];
@@ -1171,9 +1167,7 @@ void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSett
             PostFx_SetBlur(1, gPlayers[nPlayer].nView[0], f90, f);
         }
     }
-    // EA bug: the roll blends by fT (0..2), not fShare like everything else: with shots of
-    // different roll (fRoll) it runs on to twice the difference, then snaps back to the current
-    // shot's roll when the blend ends (CamScript_RunScript drops the next shot of a kind-7 blend)
+    // the roll blends by fT (0..2), the rest by fShare
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
@@ -1635,7 +1629,6 @@ void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CamShot* pSho
             }
             vDir[1] = 0.0f;
             fLen = Math_Sqrt(LLMath_LengthSquared3(vDir));
-            // EA bug: fDrop is not set when the script has no current shot
             if (0.0f != fLen && fDrop / fLen < -0.2f) {
                 fLimit = fBase - 0.2f * fLen;
                 if (fLen > gpCamTuning->fSteepAimMinDist) {
@@ -1723,7 +1716,7 @@ void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* pTarget
         fRange *= pShot->fFovStart / DEG(60.0f);
         fNear = gpCamTuning->fLookNearScale * fRange;
         if (fDist < fNear) {
-            fRate *= fRange / fNear;    // EA bug: fDist was likely meant (this is always 1 / fLookNearScale)
+            fRate *= fRange / fNear;    // always 1 / fLookNearScale
         }
         if (pScript->pNextShot != NULL && pScript->nInterpType != CAMINTERP_CUT && pShot == pScript->pNextShot
             && 0.0f == pScript->fCamTime) {
@@ -1764,8 +1757,8 @@ void CameraScript_OffsetLookVector(f32* pPos, f32* pTarget, f32 fUp, f32 fSide) 
 
 // Records the camera as it is now into pShot ("ON THE FLY CAM"): placed at pCam, looking at pSub
 // (nLookAtKind CAMPOINT_SHOT_POINT, nStateType CAMSTATE_BALL_FLIGHT), with the lens's field of view (less
-// GameEffects_FieldOfViewChange, except with bView1: the player's second view, nView[1], TW07's
-// PIP), the script's roll fRoll, and the current shot's kind nStateType, nTimeMode, depth of field
+// GameEffects_FieldOfViewChange, except with bView1: the player's second view, nView[1]), the
+// script's roll fRoll, and the current shot's kind nStateType, nTimeMode, depth of field
 // fDepthOfField and blur fBlur and f90 (none without a current shot). The script is left with no next
 // shot.
 void CameraScript_RecordCurrentCam(CamShot* pShot, f32* pCam, f32* pSub, int nPlayer,
@@ -1809,16 +1802,14 @@ void CameraScript_RecordCurrentCam(CamShot* pShot, f32* pCam, f32* pSub, int nPl
         pShot->fDepthOfField = pScript->pShot->fDepthOfField;
         pShot->nTimeMode = pScript->pShot->nTimeMode;
         pShot->fMinHeight = pScript->pShot->fMinHeight;
-        pShot->fMinHeight = pScript->pShot->fMaxHeight;  // EA bug: fMinHeight is stored twice; fMaxHeight was
-                                                         // likely meant
+        pShot->fMinHeight = pScript->pShot->fMaxHeight;
     } else {
         pShot->fBlur = 0.0f;
         pShot->f90 = 0.0f;
         pShot->fDepthOfField = 0.0f;
         pShot->nTimeMode = SHOTTIME_NORMAL;
         pShot->fMinHeight = 0.0f;
-        pShot->fMinHeight = 1000.0f;   // EA bug: likewise (CamScript_PutBackOnFairway puts 1000 in
-                                       // fMaxHeight)
+        pShot->fMinHeight = 1000.0f;
     }
     pShot->fShakeAmount = 0.0f;
     pShot->fShakeSpeed = 0.0f;
@@ -2006,7 +1997,7 @@ void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CamShot* pShot,
 }
 
 // Starts pShot on the script with interp type nInterpType over time fInterpTime at speed fMaxSpeed
-// at most (TW07's parameter names). Kind 4 (the swing camera's cut) takes it outright unless the
+// at most. Kind 4 (the swing camera's cut) takes it outright unless the
 // current shot is a kind-3 shot that is not the default swing camera; a blend with a time makes
 // pShot the next shot (when a blend is already running, the current camera is first recorded into
 // pRecordShot and the blend starts from there), its length fInterpTime at least the move's distance over
@@ -2056,7 +2047,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CamShot* pS
         if (pShot->pNext != NULL) {
             fInterpTime = pShot->pNext->fInterpTime;
         }
-        // both branches are the same in the original
+        // both branches are the same
         if (pScript->nInterpType == 4) {
             pScript->fCamTime = 0.01f;
             pScript->nInterpType = nInterpType;
@@ -2418,7 +2409,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     CamScript_GetNearestAIPoint(gPlayers[nPlayer].vTarget, vNearTarget);
     pPin = &pCourse->pin[nPin].x;
     Vec3_Sub(pPin, gPlayers[nPlayer].vBall, vPastPin);
-    vSpot[1] = 0.0f;    // EA bug: meant vPastPin[1]; the direction past the pin is not levelled
+    vSpot[1] = 0.0f;    // the direction past the pin is not levelled
     if (0.0f != vPastPin[0] || 0.0f != vPastPin[1] || 0.0f != vPastPin[2]) {
         LLMath_Normalize3(vPastPin, vPastPin);
     }
@@ -2726,7 +2717,6 @@ f32 CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface) {
                         nTop = nIdx;
                         break;
                     }
-                    // EA bug: fLower is read before it is set when no region has started yet
                     if (fLast - aHeights[nIdx] > gpCamTuning->fPlayableHeadroom && fLower < aHeights[nIdx]) {
                         fLower = aHeights[nIdx];
                         nLower = nIdx;
@@ -2838,7 +2828,7 @@ u8 CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u
         *pbRaised = 0;
     }
     if (pCourse == NULL) return 0;
-    pCourse = Ter_GetTGD();    // fetched a second time (two calls in the original)
+    pCourse = Ter_GetTGD();    // fetched a second time
     nHeights = Ter_GetTerrainLayers(pCourse, pNew, aSurfaces, aHeights, 20);
     if (nHeights == 0) {
         if (pbFound != NULL) {
@@ -2893,8 +2883,7 @@ u8 CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u
 }
 
 // Whether the camera may pass through surface n (a row of gSurfaceTypes) when
-// CamScript_KeepAboveGround tests its path: only surface 149 on course 7's hole 2. The misspelt
-// name is EA's (TW07).
+// CamScript_KeepAboveGround tests its path: only surface 149 on course 7's hole 2.
 u8 CamScript_IngoreCameraCollisionSurface(int n) {
     if (n == 149 && Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2) {
         return 1;
@@ -3025,7 +3014,6 @@ u8 CameraScript_FlipCameraForLefty(int nPlayer, CamShot* pShot) {
 }
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
 asm void Vec3_Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -3038,17 +3026,8 @@ asm void Vec3_Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Vec3_Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // a + b into out (three floats)
-#ifdef __MWERKS__
 asm void Vec3_Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -3061,14 +3040,6 @@ asm void Vec3_Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Vec3_Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // Sets the camera's field of view and updates what is derived from it
 // (CA_vUpdateInternalFieldOfViewData).

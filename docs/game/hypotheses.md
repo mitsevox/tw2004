@@ -37,8 +37,7 @@ CPU's shot rehearsal (`AI_RehearseShot`) run on a copy of you in player slot 4: 
 physics, randomness off, 0.2 s of ball time per frame (twelve real ticks), aim moved 45% of the
 miss each round until the simulated ball *stops within 1.8 in of the pin*. `Caddie_GetTip` gives up after 600 frames -
 ten seconds - and that is "unavailable". Systematic, not random: it solves for stopping at the
-hole rather than dropping, assuming a perfect stroke. Details in
-[`gameplay.md`](gameplay.md).
+hole rather than dropping, assuming a perfect stroke.
 
 **Status:** answered.
 
@@ -64,7 +63,7 @@ and the shot's skill. The *shot* to reach it is then solved by rehearsal (`AI_Re
 the real physics simulated with randomness off, the aim corrected by 45% of the miss each
 round until it lands. Only then does `AI_ApplyError` worsen the aim and distance by
 `(100 - skill)` per shot type, with a random blunder roll on approach shots. IQ inflates the
-CPU's idea of its own skill when choosing a target. Full detail in [`gameplay.md`](gameplay.md).
+CPU's idea of its own skill when choosing a target.
 
 **Status:** answered.
 
@@ -100,7 +99,7 @@ both directions.
 **Wind (later the same day):** read. Generated from the hole's authored wind, else the session's
 wind setting and the RNG, forced up on two courses; nothing about the score in it. One fixed
 CPU leniency: a CPU's ball has each wind axis clamped to +-15 in flight, a human's takes it
-all. See [`gameplay.md`](gameplay.md).
+all.
 
 **Status:** answered - refuted for the CPU, upheld for the human swing.
 
@@ -148,8 +147,7 @@ sites are mapped in [`formats/game-data.md`](formats/game-data.md). What that ma
   a table, e.g. at PUTTING 100 a miss under 0.436 shrinks to an eighth; at 0, no help). A CPU's
   perfect aim is *worsened* by `(100 - skill)` (`AI_ApplyError`); nothing reads an attribute on
   the CPU's swing. AGGRESSION and IQ are used only in target choice. LUCK, SPEED and POWER BOOST
-  are read elsewhere (lies/bounces, animation, the human power boost). Tables and formulas in
-  [`gameplay.md`](gameplay.md).
+  are read elsewhere (lies/bounces, animation, the human power boost).
 
 **Update:** every human-side reader is now decompiled: forgiveness,
 power, power boost, spin and the mis-hit rumble. Per attribute, on the human side: DRIVING
@@ -175,7 +173,7 @@ bounce. When the roll succeeds the game runs the CPU's shot rehearsal on a copy 
 at the pin, while you set up; at launch, if your club is within two of the rehearsed one, the
 shot kind matches and your aim is within 5 degrees, **your shot is replaced by the rehearsed
 one** and your swing error is zeroed. The human and CPU paths are not just different - the
-human's best shots *are* the CPU's solver. Full account in [`gameplay.md`](gameplay.md).
+human's best shots *are* the CPU's solver.
 
 **Update (`STATEFUNC_FadeToTapInUpdate` in C):** a gimme's tap-in is the CPU path too: the game runs
 the CPU rehearsal on the human (controller set to CPU for the call) and plays its solution. So
@@ -215,7 +213,7 @@ acceleration toward the cup - limited so it never speeds the ball up along an ax
 already moves faster than about 1.5 ft/s. A ball crossing the cup fast and off line loses up to 67% of its speed
 instead (the lip). The hole itself is geometry: holed means "dropped more than 2 in below the
 pin height" on a cup surface, no capture radius. The pull applies to every ball, human or CPU,
-with no attribute involved. Full numbers in [`gameplay.md`](gameplay.md).
+with no attribute involved.
 
 **Status:** answered.
 
@@ -282,7 +280,7 @@ at the hole that the rehearsal never counted; that only rescues putts that arriv
 **Update:** `tools/research/putt_sim.py` ports the skid, roll, break, cup
 pull and air physics from `Ball.c` and the CPU's rehearsal from `Golfer.c`, on a flat tilted
 green. It checks out: on a level green its roll distances match the game's own putt power
-table to within 0.6% (at green-speed setting 2; see gameplay.md). The only invented part is the
+table to within 0.6% (at green-speed setting 2). The only invented part is the
 cup's rim (the real cup is course geometry we have not decoded); the line the ball takes is the
 game's.
 
@@ -353,7 +351,7 @@ for writes of the boost level), and the meter drawing code that fills the ball.
 
 **Result (`Swing_BoostInput` re-read):** **refuted on the count, but the difficulty
 is real and has a different cause.** Each Z **tap** adds exactly one level, up to 8: a straight
-line. (Correction: `gameplay.md` said "held, one level per frame". The button word keeps held
+line. (It is not "held, one level per frame": the button word keeps held
 buttons in its top half and *newly pressed* ones in the bottom half, and the boost asks for the
 bottom half with action 0x1F = `PAD_TRIGGER_Z`. So holding Z adds one level; each new press
 adds one.) What makes a full ball hard:

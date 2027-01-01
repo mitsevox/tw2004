@@ -1,13 +1,12 @@
-// GoShaderObjectCommon_ShaderObjectsData_Gc.c (EA's name, from its asserts): builds the display
-// lists that draw the shader objects through GX texture and colour stages.
+// GoShaderObjectCommon_ShaderObjectsData_Gc.c: builds the display lists that draw the shader
+// objects through GX texture and colour stages.
 
 #include "engine.h"
 #include "gx.h"
 #include "core/startup.h"
 #include "shaderdata.h"
 
-// .sbss: defined in reverse address order (CodeWarrior lays them out last-defined-first);
-// EB3-EB5 are the vertex-array flags described with lbl_80281EA0 below.
+// The vertex-array flags described with lbl_80281EA0 below.
 u8 lbl_80281EB5;
 u8 lbl_80281EB4;
 u8 lbl_80281EB3;
@@ -24,8 +23,7 @@ int lbl_80281EA4;
 // vertex arrays the list has: texture coordinates, normals, colours.
 MorphAnim* lbl_80281EA0;
 
-// An int's absolute value as EA wrote it here: (sign + v) ^ sign (srawi, add, xor). The
-// compiler's own abs() and IABS give xor, subf; the sign in a local puts it first in the add.
+// An int's absolute value.
 static inline int AbsAddXor(int v) {
     int nSign = v >> 31;
 
@@ -68,17 +66,15 @@ int fn_80073878(TexBank* pBank, TexEntry* pTex) {
 // already set up. bFirst forgets what was set up. A texture with a pair (b47 bit 0) loads both,
 // in the order its b40 says; b40 9 is palettized (its palette loaded, alpha-tested and blended),
 // 0 and 1 and the others each have their own stage setup. A texture outside its bank decodes its
-// name (for a message the retail build left out) and draws untextured.
+// name, which nothing uses, and draws untextured.
 void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
-    char szName[20];            // the size is unknown: the frame leaves 20 bytes for it
+    char szName[20];
     TexGXObj* pObj;
     int nPair;
 
     if (bFirst) {
-        // data order: with the .sbss defined last-first, the chain is written low address first
-        // to keep EA's store order (EB2, EB1, EB0)
         lbl_80281EB0 = lbl_80281EB1 = lbl_80281EB2 = 0;
-        // port: an address no bank or texture has, so the test below fails; only compared
+        // An address no bank or texture has, so the test below fails.
         lbl_80281EAC = (TexBank*)&bFirst;
         lbl_80281EA8 = (TexEntry*)&bFirst;
         lbl_80281EA4 = 0;
@@ -375,7 +371,6 @@ u16* fn_80074628(u16* p, u16* pEnd) {
             }
             fn_8007525C(nColour);
             fn_80075250(nTex);
-            // port: the offset's bytes are read in the data's (big-endian) order
             fn_80097330(lbl_80281EA0, nPos, (s8*)auDelta);
             nVerts--;
         }
@@ -589,7 +584,7 @@ void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim*
 
     bTexMtx = 0;
     lbl_80281EA0 = NULL;
-    lbl_80281EB3 = lbl_80281EB4 = lbl_80281EB5 = 0;   // data order: see fn_800738DC's chain
+    lbl_80281EB3 = lbl_80281EB4 = lbl_80281EB5 = 0;
     bFirst = 1;
     if (pCmds->nFrames > 1) {
         pAnim->bNoPosArray = 1;
@@ -694,7 +689,7 @@ void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim*
             if (lbl_80281EA0 == NULL) {
                 lbl_80281EA0 = pAnim;
             }
-            // port: an f32 stored in two of the u16 commands, in the data's (big-endian) order
+            // an f32 stored in two of the u16 commands
             lbl_80281EA0->fC = *(f32*)p;
             p += 2;
             lbl_80281EA0->p1C = pArrays->apPos[pCmds->nFrame];
@@ -722,7 +717,7 @@ void ShaderData_CloseDisplayList(MorphAnim* pAnim) {
 }
 
 // Write a vertex's texture coordinate, colour, normal and position index to GX's FIFO (the GX
-// index writes, not inlined).
+// index writes).
 void fn_80075250(u16 nIndex) {
     *(volatile u16*)0xCC008000 = nIndex;
 }

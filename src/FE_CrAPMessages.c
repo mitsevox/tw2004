@@ -1,13 +1,10 @@
-// FE_CrAPMessages.c (EA's name in TW06 and TW07, whose GameMessages/FE_CrAPMessages.c holds the
-// same handlers: GM_vSetCRAPSlider, GM_vGetCRAPItem, GM_vIsCrAPItemLocked, GM_vIsCrAPItemOnSale,
-// GM_vIsCrAPItemOwned, GM_vPurchaseCrAPItem, GM_vCRAPCreatingLogo...): the Create-A-Player menus'
-// message handlers. The menu UI sends each one by its number through the front end's message table
-// (FE_MessageTable.c; every comment here says which), with its arguments and results as MsgArgs.
-// They read and change the golfer being created through the Create-A-Player database (FE_CrAPDB.c:
-// a part, the entries of its list and each entry's choices are EA's category, subcategory and
-// entry number), buy and sell its assets, list the day's sale items and the newly unlocked ones,
-// drive the logo editor (FE_LogoDesign.c) and the menu golfer's camera, animations and loader
-// (FEgolferanim.c), and make random golfers.
+// FE_CrAPMessages.c: the Create-A-Player menus' message handlers. The menu UI sends each one by its
+// number through the front end's message table (FE_MessageTable.c; every comment here says which), with
+// its arguments and results as MsgArgs. They read and change the golfer being created through the
+// Create-A-Player database (FE_CrAPDB.c: a part, the entries of its list and each entry's choices are
+// the category, subcategory and entry number of the function names), buy and sell its assets, list the
+// day's sale items and the newly unlocked ones, drive the logo editor (FE_LogoDesign.c) and the menu
+// golfer's camera, animations and loader (FEgolferanim.c), and make random golfers.
 
 #include "engine.h"
 #include "pad.h"
@@ -69,11 +66,11 @@ void GM_vGetCrAPItemColor(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 404: does nothing in this build.
+// Menu message 404: does nothing.
 void GM_vFEMessage404_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 405: does nothing in this build.
+// Menu message 405: does nothing.
 void GM_vFEMessage405_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -191,7 +188,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 408: does nothing in this build.
+// Menu message 408: does nothing.
 void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -208,7 +205,7 @@ void GM_vGetNumCrAPGeometries(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetNumberUniqueGeometries(pArgs[0].i, pArgs[1].i);
 }
 
-// Menu message 411: always answers 0 in this build.
+// Menu message 411: always answers 0.
 void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -464,7 +461,7 @@ void GM_vIsCrAPCategoryWorn(MsgArg* pArgs, MsgArg* pResult) {
 // (custom animations) its animation is in the profile's list pArgs[1]
 // (FE_CrAP_IsCustomAnimationSelected), for other parts it is the asset in its slot (FE_CrAP_IsItemEquipped).
 void GM_vIsCrAPItemEquipped(MsgArg* pArgs, MsgArg* pResult) {
-    char szName[16];                    // the size is unknown (the frame allows up to 20)
+    char szName[16];
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
@@ -495,7 +492,7 @@ void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[6].p = gpFEProfile->aSaleChoice[nGender][nSale][4];
 }
 
-// Menu message 476: the list entries (EA's subcategories) of the five sale items
+// Menu message 476: the list entries (subcategories) of the five sale items
 // GM_vGetCrAPSaleItems gives for sale category pArgs[0], into *pArgs[1..5] (-1: none).
 void GM_vGetCrAPSaleSubcategories(MsgArg* pArgs, MsgArg* pResult) {
     int nSale = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
@@ -595,7 +592,7 @@ void GM_vMarkLogoChanged(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 494: set pixel pArgs[0], pArgs[1] (x, y) of the logo being edited to palette colour
-// pArgs[2]. A pixel off the logo writes the byte before it (FE_LogoDesign_SetPixel's EA bug).
+// pArgs[2]. A pixel off the logo writes the byte before it.
 void GM_vSetLogoPixel(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetPixel(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
@@ -604,7 +601,7 @@ void GM_vSetLogoPixel(MsgArg* pArgs, MsgArg* pResult) {
 // locked before and is not now, and is offered for the current gender, gets its new bit (aAssetNew) set; the
 // result is how many there are.
 void GM_vCheckCrAPUnlocks(MsgArg* pArgs, MsgArg* pResult) {
-    u32 aWasLocked[94];                 // the size is unknown (the frame allows up to 97 words)
+    u32 aWasLocked[94];
     int nUnlocked = 0;
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s32 nAssets = FE_CrAP_GetNumEntriesInCrAPDB();
@@ -889,7 +886,7 @@ void GM_vGetCrAPItemUnlockText(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_GetUnlockMessageFrom(nPart, nEntry, nChoice, ((MsgString*)pArgs[3].p)->pStr);
 }
 
-// Menu message 534: does nothing in this build.
+// Menu message 534: does nothing.
 void GM_vFEMessage534_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -915,7 +912,7 @@ void GM_vIsGolferLoaderIdle(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_StreamGetCurrentState() == 1;
 }
 
-// Menu message 539: does nothing in this build.
+// Menu message 539: does nothing.
 void GM_vFEMessage539_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -932,7 +929,7 @@ void GM_vGetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult) {
 // works on the copy (bEditingCopy set) until GM_vSaveLogo keeps it; stopping goes back to the
 // profile's logo and drops the copy.
 void GM_vCRAPCreatingLogo(MsgArg* pArgs, MsgArg* pResult) {
-    char szName[32];                    // TW07's logoName is char[32] too
+    char szName[32];
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s32 bStart = pArgs[0].i;
     s32 nLogo = FE_LogoDesign_GetCurrentLogoNumber();
@@ -989,7 +986,7 @@ void GM_vGetLogoShape(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_LogoDesign_GetCurrentLogo()->nShape;
 }
 
-// Menu message 609: does nothing in this build.
+// Menu message 609: does nothing.
 void GM_vFEMessage609_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1063,7 +1060,7 @@ void GM_vClearGolferCache(MsgArg* pArgs, MsgArg* pResult) {
     FE_vClearGolferCache();
 }
 
-// Menu message 598: does nothing in this build.
+// Menu message 598: does nothing.
 void GM_vFEMessage598_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1190,7 +1187,7 @@ void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RandomizeFace(pProfile);
 }
 
-// Menu message 566: does nothing in this build.
+// Menu message 566: does nothing.
 void GM_vFEMessage566_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1316,7 +1313,7 @@ void GM_vGetEquippedCrAPItemInSubcategory(MsgArg* pArgs, MsgArg* pResult) {
 // entry pArgs[1] is in the menu golfer's animation library (AnimLib_FindByName); always 1 for other
 // parts, and when there is no menu golfer slot.
 void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
-    char szName[64];                    // the size is unknown (the frame allows up to 0x40)
+    char szName[64];
     u8 bFound = 1;
     s16 nPart = pArgs[0].i;
     int nEntry = pArgs[1].i;
@@ -1345,7 +1342,7 @@ void GM_vRestoreAfterPreview(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RestoreLastRemovedAsset();
 }
 
-// Menu message 741: does nothing in this build.
+// Menu message 741: does nothing.
 void GM_vFEMessage741_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 

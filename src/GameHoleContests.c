@@ -1,6 +1,5 @@
-// GameHoleContests.c (our name; no EA file or names found in TW06, TW07, TW2003 or TW2005): the
-// hole contests of a multiplayer full round in game mode 0 (stroke play), 1 (match play) or 2
-// (skins), without mulligans, a Play Now challenge or the calendar flag
+// GameHoleContests.c: the hole contests of a multiplayer full round in game mode 0 (stroke play), 1
+// (match play) or 2 (skins), without mulligans, a Play Now challenge or the calendar flag
 // (HoleContest_RoundHasContests). On the round's first hole up to three holes are drawn
 // (HoleContest_DrawHoles): a par 4 or 5 for the longest drive (gHoleContestLongestDriveHole), a par
 // 3 for closest to the pin (gHoleContestClosestToPinHole) and, one round in five, another par 3
@@ -20,7 +19,6 @@
 s32  gHoleContestLongestDriveHole = -1;     // the longest-drive hole (round index), -1 none
 s32  gHoleContestClosestToPinHole = -1;     // the closest-to-the-pin hole, -1 none
 s32  gHoleContestHoleInOneHole = -1;        // the hole-in-one prize hole, -1 none
-// .bss/.sbss: defined in reverse address order (CodeWarrior lays them out last-defined-first).
 f32  gHoleContestPlayerResult[5];   // per player: the drive's length or the distance from the pin in
                                     // feet (0 holed), -1.0 no result
 s32  gHoleContestPlaceDistance[5];  // by place: the result, -1 no result
@@ -265,7 +263,7 @@ void HoleContest_PlayerTookShot(int nPlayer) {
 // pointer instead of keeping the array start and the offset apart (see GoTerrain Ter_DrawPatchPass).
 void HoleContest_RankResults(void) {
     s32 aRank[5];               // per player: the place in the table, -1 not placed yet
-    char szName[32];            // the stack frame gives 32 bytes; the real size is not known
+    char szName[32];
     int nRank;
     int nBest;
     f32 fBest;

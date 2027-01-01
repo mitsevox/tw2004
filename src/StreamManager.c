@@ -133,7 +133,7 @@ void StreamManager_AddLoadScreenFile(int nFile) {
                                               StreamManagerLoadScreen_EndStreamCallback);
 }
 
-// Run once at shutdown; empty in this build.
+// Run once at shutdown; empty.
 void StreamManager_CloseOnce(void) {
 }
 
@@ -370,7 +370,7 @@ void StreamManagerHole_StreamFiles(void) {
     UI_FreeLoadingPicture();
 }
 
-// Empty in this build.
+// Empty.
 static void StreamManagerHole_InitModule(void) {
 }
 
@@ -466,7 +466,7 @@ void StreamManagerIngame_StreamSacFiles(void) {
     StreamManagerIngame_CloseStreamFiles();
 }
 
-// Empty in this build.
+// Empty.
 static void StreamManagerFEChar_InitModule(void) {
 }
 
@@ -483,7 +483,7 @@ void StreamManagerFEChar_SetupFileStream(s32 nGolferId, s32 nIndex) {
                                           StreamManagerFEChar_EndStreamCallback);
 }
 
-// The opened and closed calls of each list's files; all empty in this build.
+// The opened and closed calls of each list's files; all empty.
 static void StreamManagerIngame_BeginStreamCallbackIGChar(void* pData) {
 }
 

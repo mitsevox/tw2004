@@ -1,11 +1,10 @@
-// SkinMorph.c (EA's name, from its asserts; TW07's golf/animation/SkinMorph.c keeps
-// SkinMorph_SetTargetWeight, SkinMorph_Destroy and SkinMorph_UpdateAllTargets): the morph targets
-// of a skin, such as the golfer's body shape the character sliders set (CharSliders.c). A target
-// moves some vertices of some of the skin's meshes by offsets; the skin keeps a weight per target
-// (Skin.pMorph, SkinMorphState) and, per view, a bit per target whose weight changed. Each frame
-// SkinMorph_Update blends a view's changed targets into that view's copies of the morphed meshes
-// (hwsOverride_Gc.c's override table and memory block), in a work area of 16.16 fixed-point
-// vertices. SkinBurn.c blends them in for good (SkinMorph_CreateBlended).
+// SkinMorph.c: the morph targets of a skin, such as the golfer's body shape the character sliders
+// set (CharSliders.c). A target moves some vertices of some of the skin's meshes by offsets; the
+// skin keeps a weight per target (Skin.pMorph, SkinMorphState) and, per view, a bit per target
+// whose weight changed. Each frame SkinMorph_Update blends a view's changed targets into that
+// view's copies of the morphed meshes (hwsOverride_Gc.c's override table and memory block), in a
+// work area of 16.16 fixed-point vertices. SkinBurn.c blends them in for good
+// (SkinMorph_CreateBlended).
 
 #include "game_types.h"
 #include "platform.h"
@@ -208,7 +207,7 @@ s32 SkinMorph_PickTargets(SkinMorphWork* pWork, SkinDesc44* pEntry, int nSet) {
 void SkinMorph_BlendEntry(SkinMorphWork* pWork, int nEntry) {
     SkinDesc* pDesc = pWork->pDesc;
     SkinIterArgs args;
-    u8 aBuf[0x20];      // the iterator's buffer; its size is not known
+    u8 aBuf[0x20];      // the iterator's buffer
     SkinIter* pIter;
     SkinDesc44* pEntry;
     SkinMesh* pMesh;

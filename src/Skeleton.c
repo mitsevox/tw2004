@@ -1,14 +1,13 @@
-// Skeleton.c (EA's name, from its asserts; also in EA's 2002 source tree; TW07 splits the same code
-// into golf/animation/Skeleton.c and skeleton_shared.c): the golfer's skeleton. A character's model
-// (CharModel) is its bones, loaded by SKEL_LoadFromMem; SKEL_UpdateState copies an animation pose
-// into them (mirrored for a left-hander) and SKEL_TransformBones builds each bone's pose, matrix and
-// skinning matrix from its parent's, with the per-bone scales the character sliders set.
-// The swing IK (Skeleton): the first chain runs from the root up the spine and right arm to the club
-// head, the second is the left arm. SKEL_InitIKSkeleton solves the first onto the ball at address
-// by moving the hips (SKEL_AdjustHipPosition, SKEL_AdjustHipHeight); each frame
-// SKEL_PreTransformIKSkeleton and SKEL_PostTransformIKSkeleton keep the club twist on the right
-// shoulder and the left hand on the grip. The IK weight (0..1) sets how strongly the solution is
-// applied; SKEL_RelaxIK and SKEL_TransitionIK blend it out and in. The types are in character.h.
+// Skeleton.c: the golfer's skeleton. A character's model (CharModel) is its bones, loaded by
+// SKEL_LoadFromMem; SKEL_UpdateState copies an animation pose into them (mirrored for a
+// left-hander) and SKEL_TransformBones builds each bone's pose, matrix and skinning matrix from its
+// parent's, with the per-bone scales the character sliders set. The swing IK (Skeleton): the first
+// chain runs from the root up the spine and right arm to the club head, the second is the left arm.
+// SKEL_InitIKSkeleton solves the first onto the ball at address by moving the hips
+// (SKEL_AdjustHipPosition, SKEL_AdjustHipHeight); each frame SKEL_PreTransformIKSkeleton and
+// SKEL_PostTransformIKSkeleton keep the club twist on the right shoulder and the left hand on the
+// grip. The IK weight (0..1) sets how strongly the solution is applied; SKEL_RelaxIK and
+// SKEL_TransitionIK blend it out and in. The types are in character.h.
 
 #include "character.h"
 #include "charstate.h"
@@ -324,13 +323,12 @@ void SKEL_TransformIKChainFromBones(CharModel* pModel, IKChain* pChain) {
     BonePose* pPose;
     BonePose* pPrev;
 
-    CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER);  // EA drops the answer
+    CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER);  // the answer is not used
     uDone = 0;
     for (i = 0; i < pChain->nLinks; i++) {
         pLink = &pChain->pLinks[i];
         nBone = pLink->nBone;
         nPrevBone = pChain->pLinks[pLink->nPrev].nBone;
-        // EA bug: a bone past 63 shifts out of the 64-bit mask (the compiler's helper gives 0)
         uPrevBit = (u64)1 << nPrevBone;
         bKept = pLink->b0 & 1;
         if (bKept || (uDone & uPrevBit)) {
@@ -364,7 +362,7 @@ f32 SKEL_AdjustHipHeight(CharModel* pModel, IKChain* pChain, f32* pTarget) {
     Skeleton* pSkel = pModel->pSkel;
     f32 fDy;
 
-    CharModel_GetBoneIndex(pModel, 1);  // EA drops the answer
+    CharModel_GetBoneIndex(pModel, 1);  // the answer is not used
     fDy = pTarget[1] - pChain->v8[1];
     pSkel->vHipOffset[1] = fDy * pSkel->fHipFollow + pSkel->vHipOffset[1];
     if (pSkel->vHipOffset[1] > pSkel->fHipRaiseMax) {
@@ -534,7 +532,7 @@ void SKEL_PostTransformIKSkeleton(Character* pChar) {
         }
     }
     SKEL_InitIKChain(pModel, pChain);
-    CharModel_GetBoneIndexMapped(pModel, 0x15);  // EA drops the answer
+    CharModel_GetBoneIndexMapped(pModel, 0x15);  // the answer is not used
     nWrist = CharModel_GetBoneIndexMapped(pModel, 0x28);
     pWrist = &pModel->pPoses[nWrist];
     Quat_RotateVector(pGrip->qRot, pSkel->v108C, vTarget);
@@ -657,7 +655,7 @@ f32 SKEL_AdjustHipPosition(CharModel* pModel, IKChain* pChain, f32* pTarget, int
 f32 SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals) {
     CharModel* pModel = pChar->pModel;
     Skeleton* pSkel = pModel->pSkel;
-    IKChain* pChain = pModel->pSkel->pChains;   // EA bug: read before the NULL test below
+    IKChain* pChain = pModel->pSkel->pChains;
     f32 fDrop;
 
     if (pSkel == NULL || gSkelIKEnabled == 0) return 0.0f;
@@ -798,7 +796,7 @@ CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLef
         pModel->pBones[i].v1C[1] = 0.0f;
         pModel->pBones[i].v1C[2] = 0.0f;
         pModel->pBones[i].v1C[3] = 1.0f;
-        pModel->pBones[i].uId = *(u64*)gSkelBoneNames[0x54];  // port: reads 8 bytes of the name
+        pModel->pBones[i].uId = *(u64*)gSkelBoneNames[0x54];  // the name's first 8 bytes
     }
     pModel->nBones = nTotal;
     pModel->pMatrices = Circular_MemAllocFunc(pModel->nBones * sizeof(f32[4][4]), MEMTYPE_LOW, 64,
@@ -874,7 +872,7 @@ void SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale) {
 // in the IK set, and bone 1 (the root) is moved by the IK's hip offset (vHipOffsetWeighted). Its
 // matrix takes the bone's scale (a140; the club's x negated for a left-hander), and its skinning
 // matrix is updated. On the way the shoulders' half joints are set (SKEL_SetHalfJoint) and redone
-// with their shoulders: at rshlddef (0x22) from q740, and at lshlddef (0x35), where EA sets 0x22
+// with their shoulders: at rshlddef (0x22) from q740, and at lshlddef (0x35), where 0x22 is set
 // again, from q750.
 void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
     f32 mScale[4][4];
@@ -940,7 +938,7 @@ void SKEL_TransformBones(CharModel* pModel, u32* aBits) {
                 BitArray_SetBit(pModel->a14, CharModel_GetBoneIndex(pModel, 0x22));
             }
         } else if (i == CharModel_GetBoneIndex(pModel, 0x35)) {
-            // EA passes bone 0x22 here too
+            // bone 0x22 here too, not 0x35
             SKEL_SetHalfJoint(pModel, CharModel_GetBoneIndex(pModel, 0x22),
                               CharModel_GetBoneIndex(pModel, 0x11),
                         pModel->q750);
@@ -1219,8 +1217,8 @@ void SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 fDelta)
 }
 
 // Keeps the rest rotation of the right shoulder's half joint (rshlddef, 0x22) in pPose as q740 and
-// q750, for SKEL_TransformBones, when the model has that bone. EA looks bone 0x22 up for both (the
-// left one, lshlddef, is 0x35; SKEL_TransformBones makes the same slip).
+// q750, for SKEL_TransformBones, when the model has that bone. Both look bone 0x22 up (the left
+// one, lshlddef, is 0x35), as SKEL_TransformBones sets 0x22 from both.
 void SKEL_InitHalfJoints(CharModel* pModel, SkelPose* pPose) {
     int nFirst = CharModel_GetBoneIndex(pModel, 0x22);
     int nSecond = CharModel_GetBoneIndex(pModel, 0x22);
@@ -1277,8 +1275,7 @@ void SKEL_UpdateAllSkinningMatrices(CharModel* pModel) {
     }
 }
 
-// Square root of a float: MSL's inline sqrtf (math.h), emitted here out of line: three Newton steps
-// from the reciprocal-root estimate; x itself when x <= 0.
+// Square root of a float: three Newton steps from the reciprocal-root estimate; x itself when x <= 0.
 f32 Math_Sqrtf(f32 x) {
     volatile f32 y;     // fake match: the result goes through the stack
     f64 g;
@@ -1300,7 +1297,6 @@ void vec4flt_Zero(f32* pVec) {
 }
 
 // pA + pB into out, three floats (paired singles).
-#ifdef __MWERKS__
 asm void SKEL_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -1313,17 +1309,8 @@ asm void SKEL_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void SKEL_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // pA - pB into out, three floats (paired singles).
-#ifdef __MWERKS__
 asm void SKEL_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -1336,17 +1323,8 @@ asm void SKEL_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void SKEL_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // pA - pB into out, four floats (paired singles).
-#ifdef __MWERKS__
 asm void SKEL_VecSub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -1359,15 +1337,6 @@ asm void SKEL_VecSub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void SKEL_VecSub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
 // Shifts a bit array of nBits bits (whole words) from aSrc into aDst up by nShift places (bit i to
 // bit i + nShift): each word's top nShift bits carry into the bottom of the next word, and the last

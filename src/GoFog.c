@@ -1,6 +1,6 @@
-// GoFog.c (TW06's hi-rendering/gofog.c, by its FG_ types): the distance fog. The fog has a colour
-// and distance for four directions; each frame the two the camera faces are blended into the fog the
-// renderer draws with, so the haze can change colour and depth as the camera turns.
+// GoFog.c: the distance fog. The fog has a colour and distance for four directions; each frame the
+// two the camera faces are blended into the fog the renderer draws with, so the haze can change
+// colour and depth as the camera turns.
 
 #include "game_types.h"
 #include "engine.h"
