@@ -173,7 +173,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 
 | File | Name | What it is |
 |---|---|---|
-| weather.c | T6 | the hole's weather: rolls per-course choices and starts/stops effects, the rain among them (PsMgr.c) |
+| weather.c | T6 | the hole's weather: picked from the option and the course's odds; starts and stops the rain (PsMgr.c) and the wet turf *(last two functions' file unverified)* |
 | GoShaderObjectContainer_OBFData_Gc.c | EA | a model's vertex arrays, copied from its file's chunks; the static hooks of the prelit textured type *(the last three functions' file unverified)* |
 | GoShaderObject_PrelitTextured_Gc.c | ours (after TW06) | its dynamic hooks: a prelit, textured mesh on a dynamic rendering buffer |
 | DynamicRenderingBuffer.c | ours | vertices a shader object rewrites each frame (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified)* |
