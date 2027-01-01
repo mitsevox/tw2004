@@ -1,85 +1,77 @@
-// GoDynObjBase.c: the course's dynamic objects (dynobj.h): type 0, the base type, whose message
-// handler (DynObjBase_MessageHandler) is also the default of types 2 and 11; type 2, an object that
-// turns at a steady speed (DynObjTurning_*); and the table of the types' handlers
-// (DynObj_GetTypeHandler).
+// UActBase.c: the base type of the course's dynamic objects (dynobj.h), whose handling of a message
+// the turning objects and the animals fall back on; the objects that turn at a steady speed; and
+// which handler each type has.
 
 #include "dynobj.h"
 #include "camera.h"
 #include "golfer.h"
 
-static int  DynObjTurning_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
+static int DynObjTurning_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 
-// Sets DYNOBJ_REMOVED once; the first time, with bNotify, also gives the object up
-// (Kernel_ReleaseObject). 1: it was set now; nUnused is not read.
-static int DynObjBase_SetRemoved(DynObj* pObj, u8 bNotify, int nUnused) {
+// Marks the object removed and, with bRelease, gives it up to be freed. Returns 0 if it was marked
+// already.
+static int DynObjBase_SetRemoved(DynObj* pObj, u8 bRelease, int nUnused) {
     u32 uFlags = pObj->uFlags;
 
     if (uFlags & DYNOBJ_REMOVED) {
         return 0;
     }
     pObj->uFlags = uFlags | DYNOBJ_REMOVED;
-    if (bNotify) {
+    if (bRelease) {
         Kernel_ReleaseObject(pObj);
     }
     return 1;
 }
 
-// Messages 8 and 10: take an amount off nPoints. Message 8 takes pArg's (another object's)
-// nHitAmount; message 10 takes the message number itself, 10, and pArg is a number.
-static int DynObjBase_TakeAmount(int nMsg, DynObj* pObj, void* pArg) {
+// A hit takes points off the object and runs its hit script, which gets whether the points are now
+// below 0 and the hitter's actor id. For DYNOBJ_MSG_HIT_BY_OBJECT nHitter is the hitting object (its
+// nHitAmount is taken off); for DYNOBJ_MSG_HIT_BY_ACTOR_ID it is the id, and the hit takes the
+// message's own number, 10.
+static int DynObjBase_ApplyHit(int nMsg, DynObj* pObj, int nHitter) {
     int nAmount;
-    uptr nId;
-    DynObj* pOther;
 
     if (!(pObj->uFlags & DYNOBJ_INACTIVE)) {
         nAmount = nMsg;
-        nId = (uptr)pArg;
-        if (nMsg != 10) {
-            pOther = pArg;
-            // fake match: EA tests the argument as a signed number, not the pointer
-            if ((s32)nId != 0) {
-                nAmount = pOther->nHitAmount;
-                nId = pOther->nActorId;
+        if (nMsg != DYNOBJ_MSG_HIT_BY_ACTOR_ID) {
+            if (nHitter != 0) {
+                nAmount = ((DynObj*)nHitter)->nHitAmount;
+                nHitter = ((DynObj*)nHitter)->nActorId;
             } else {
                 nAmount = 0;
-                nId = 0;
+                nHitter = 0;
             }
         }
         if (nAmount > 0) {
-            pObj->uFlags |= 0x08000000;
+            pObj->uFlags |= DYNOBJ_UNREAD_8000000;
             pObj->nPoints -= (s16)nAmount;
             if (pObj->pHitScript != NULL) {
-                RPN_RunScript(pObj->pHitScript, (u32)pObj->nPoints >> 31, nId & 0x7FFF, pObj);
+                RPN_RunScript(pObj->pHitScript, pObj->nPoints < 0, nHitter & 0x7FFF, pObj);
             }
         }
     }
     return 0;
 }
 
-// Message 9: one of the object's values by nWhat (0: nPoints, 4: fValue, 6: nType, 7: nGroup, 8:
-// nKey; else 0).
+// One of the object's values, for the actor byte-code (DynObjValue); 0 for any other nWhat.
 static int DynObjBase_GetValue(DynObj* pObj, u32 nWhat) {
     switch (nWhat) {
-    case 0:
+    case DYNOBJ_VALUE_POINTS:
         return pObj->nPoints;
-    case 4:
+    case DYNOBJ_VALUE_FLOAT:
         return pObj->fValue;
-    case 6:
+    case DYNOBJ_VALUE_TYPE:
         return pObj->nType;
-    case 7:
+    case DYNOBJ_VALUE_GROUP:
         return pObj->nGroup;
-    case 8:
+    case DYNOBJ_VALUE_KEY:
         return pObj->nKey;
     default:
         return 0;
     }
 }
 
-// Type 0's message handler, and the default of types 2 and 11: 1 its size, 2 set up
-// (Kernel_InitObjectFromDef), 3 draw (DYNOBJ_HIDE_WITH_FLAG_OUT, DYNOBJ_NO_ZWRITE,
-// DYNOBJ_NO_ALPHA_TEST), 4 remove (DynObjBase_SetRemoved), 5 destroy, 6 update (nothing), 7
-// answers 1, 8 and 10 DynObjBase_TakeAmount, 9 DynObjBase_GetValue, 11 its heading (atan2 of
-// aRot), 12 answers 0; any other -1.
+// The base type's message handler, which also takes the messages the turning objects and the animals
+// don't handle themselves. -1: an unknown message.
 int DynObjBase_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
     switch (nMsg) {
     case DYNOBJ_MSG_SIZE:
@@ -110,49 +102,48 @@ int DynObjBase_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
             }
         }
         return 0;
-    case 5:
+    case DYNOBJ_MSG_DESTROY:
         Object_Destroy(&pObj->obj);
         return 0;
-    case 4:
+    case DYNOBJ_MSG_REMOVE:
         return DynObjBase_SetRemoved(pObj, 1, 1);
     case DYNOBJ_MSG_UPDATE:
         return 0;
-    case 7:
+    case DYNOBJ_MSG_UNSENT_7:
         return 1;
-    case 8:
-    case 10:
-        return DynObjBase_TakeAmount(nMsg, pObj, pArg);
-    case 9:
+    case DYNOBJ_MSG_HIT_BY_OBJECT:
+    case DYNOBJ_MSG_HIT_BY_ACTOR_ID:
+        return DynObjBase_ApplyHit(nMsg, pObj, (int)pArg);
+    case DYNOBJ_MSG_GET_VALUE:
         return DynObjBase_GetValue(pObj, (uptr)pArg);
-    case 11:
-        return atan2f(pObj->aRot[2], pObj->aRot[0]);
-    case 12:
+    case DYNOBJ_MSG_GET_HEADING:
+        return atan2f(pObj->vDirection[2], pObj->vDirection[0]);
+    case DYNOBJ_MSG_BALL_HIT:
         return 0;
     default:
         return -1;
     }
 }
 
-// The message handler of object type nType (0, 2, 6, 9 or 11), or NULL for any other.
+// The message handler of an object type (DynObjType), or NULL for a type that has none.
 DynObjHandler DynObj_GetTypeHandler(int nType) {
     switch (nType) {
-    case 0:
+    case DYNOBJ_TYPE_BASE:
         return DynObjBase_MessageHandler;
-    case 2:
+    case DYNOBJ_TYPE_TURNING:
         return DynObjTurning_MessageHandler;
     case DYNOBJ_TYPE_PIN:
         return DynObjPin_MessageHandler;
     case DYNOBJ_TYPE_SOUND:
         return DynObjSound_MessageHandler;
-    case 11:
+    case DYNOBJ_TYPE_ANIMAL:
         return ActAnimal_MessageHandler;
     default:
         return NULL;
     }
 }
 
-// Type 2's DYNOBJ_MSG_INIT: sets up the object as type 0 does (Kernel_InitObjectFromDef), then
-// takes its turning speed from its definition.
+// Sets a turning object up as the base type is, then takes its speed from its definition.
 static void DynObjTurning_Init(DynObjTurning* pObj, DynObjSetup* pSetup) {
     DynObjTurningDef* pDef = (DynObjTurningDef*)pSetup->pDef;
 
@@ -160,7 +151,8 @@ static void DynObjTurning_Init(DynObjTurning* pObj, DynObjSetup* pSetup) {
     pObj->fSpeed = pDef->fSpeed;
 }
 
-// Type 2's DYNOBJ_MSG_UPDATE: turns the object by fSpeed degrees a second, a frame being 1/60 s.
+// Turns the object one frame's worth (1/60 of a second) about its vertical axis. pArg, the frame time,
+// is not used.
 static void DynObjTurning_Update(DynObjTurning* pObj, void* pArg) {
     f32 mTurn[4][4];
 
@@ -170,8 +162,7 @@ static void DynObjTurning_Update(DynObjTurning* pObj, void* pArg) {
     Object_UpdateO2WComposed33(&pObj->base.obj);
 }
 
-// Type 2's message handler (an object that turns at a steady speed): its size, DynObjTurning_Init
-// and DynObjTurning_Update; the rest as type 0 (DynObjBase_MessageHandler).
+// A turning object's message handler: its own size, setup and update, and the base type's for the rest.
 static int DynObjTurning_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
     switch (nMsg) {
     case DYNOBJ_MSG_SIZE:

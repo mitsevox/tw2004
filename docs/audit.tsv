@@ -89,7 +89,6 @@ GoCamTuningVars.c	done	6923ea8d	claude-review
 GoCamera.c	open		
 GoComicCam.c	open		
 GoDynObj.c	open		
-GoDynObjBase.c	open		
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
 GoEntry.c	open		
@@ -181,6 +180,7 @@ SunFlr_Gc.c	open
 Swing.c	open		
 TerrainGround.c	done	ff3496ef	claude-review
 TibExt.c	open		
+UActBase.c	open		
 UAudContainers.c	done	b5058d88	claude-review
 UAudMem.c	done	c6fbaff8	claude-review
 UAudMemStack.c	done	6d2534bd	claude-review

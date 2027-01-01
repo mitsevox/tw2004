@@ -69,10 +69,10 @@ static void DynObjPin_Init(DynObj* pObj, DynObjSetup* pSetup) {
     pObj->obj.mObjToWorld[3][1] = pDef->aPos[1];
     pObj->obj.mObjToWorld[3][2] = pDef->aPos[2];
     pObj->obj.mObjToWorld[3][3] = 1.0f;
-    pObj->aRot[0] = 0.0f;
-    pObj->aRot[1] = 0.0f;
-    pObj->aRot[2] = 0.0f;
-    pObj->aRot[3] = 1.0f;
+    pObj->vDirection[0] = 0.0f;
+    pObj->vDirection[1] = 0.0f;
+    pObj->vDirection[2] = 0.0f;
+    pObj->vDirection[3] = 1.0f;
     pObj->fValue = 0.0f;
 }
 
@@ -143,10 +143,10 @@ static void DynObjSound_Init(DynObj* pObj, DynObjSetup* pSetup) {
     pObj->obj.mObjToWorld[3][1] = pDef->aPos[1];
     pObj->obj.mObjToWorld[3][2] = pDef->aPos[2];
     pObj->obj.mObjToWorld[3][3] = 1.0f;
-    pObj->aRot[0] = 0.0f;
-    pObj->aRot[1] = 0.0f;
-    pObj->aRot[2] = 0.0f;
-    pObj->aRot[3] = 1.0f;
+    pObj->vDirection[0] = 0.0f;
+    pObj->vDirection[1] = 0.0f;
+    pObj->vDirection[2] = 0.0f;
+    pObj->vDirection[3] = 1.0f;
     pObj->fValue = 0.0f;
 }
 

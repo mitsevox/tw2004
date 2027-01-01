@@ -222,7 +222,7 @@ all arriving as stream chunks when a hole loads.
 | GoDynObj.c | EA | the course's own objects around the dynamic objects: `'TEO '`/`'BALL'` handlers, per-player objects, drawing |
 | UObject.c | EA | a drawable object: three matrices, a model with up to four LODs |
 | UKernel.c | EA | the kernel's list of the course's dynamic objects |
-| GoDynObjBase.c | ours | dynamic object type 0 and the types' table; type 2 turns at a steady speed |
+| UActBase.c | T6 | the base type of dynamic object, the one that turns at a steady speed, and each type's handler |
 | GoAnimalActors.c | T6 | the animals on the course |
 | GoDynObjTypes.c | ours | the handlers of dynamic object types 6 (pin) and 9 (sound), which no object reaches |
 | GoTerrainCollision.c | T6 | the ground as collision data: drops, heights, normals, surfaces; the ball against ground, pin and objects |

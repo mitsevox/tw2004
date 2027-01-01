@@ -19,9 +19,9 @@ static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 f);
 static int  ActAnimal_GetMeshFlags(UObjMesh* pMesh, int i);
 static UObjMesh* ActAnimal_GetMeshAlternative(UObjMesh* pMesh, int i);
 static UObjMesh* ActAnimal_GetRootMesh(UObjModelRoot* pRoot);
-static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // message 2: sets it up
-static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);    // message 6: pArg holds the
-                                                                    // frame time's bits
+static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // DYNOBJ_MSG_INIT
+static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);    // DYNOBJ_MSG_UPDATE: pArg
+                                                                    // holds the frame time's bits
 
 // Places the animal on its route at fRoutePosition (0..1 round it): a spline through the four
 // points around that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its
@@ -190,7 +190,7 @@ static void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
     }
 }
 
-// Message 2: sets the animal up from its definition (type 0's setup first), picks its nPoseKind from
+// DYNOBJ_MSG_INIT: sets the animal up from its definition (type 0's setup first), picks its nPoseKind from
 // its model's mesh bits and its route from the second stream object, then places it: along the
 // route, or at the definition's position raised by fHeightOffset.
 static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
@@ -303,7 +303,7 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
 #define ANIMAL_WAVE(nFrame, fRate) \
     (0.5f * sinf(6.2831855f * (fRate) * Ter_GetTimeInCycle((nFrame), 1.0f / (fRate))) + 0.5f)
 
-// Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it down
+// DYNOBJ_MSG_UPDATE, the per-frame update: moves the animal along its route, speeds it up or slows it down
 // (bMoving: moving), counts down its moving (fMoveTimeLeft) and resting (fNextMoveTime) times, and
 // animates its pose (nPose, blended by fPoseBlend) by its kind nPoseKind.
 static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
@@ -456,7 +456,7 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     }
 }
 
-// Type 11's message handler (the animals): 1 its size, 2 ActAnimal_Init, 6 ActAnimal_Update, 3
+// Type 11's message handler (the animals): its size, ActAnimal_Init, ActAnimal_Update, and
 // draws it with its pose (nPose as the model's alternative, fPoseBlend as its blend); the rest as type 0
 // (DynObjBase_MessageHandler).
 int ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
