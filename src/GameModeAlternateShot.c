@@ -1,7 +1,6 @@
-// GameModeAlternateShot.c (TW06's GameModeAlternateShot; TW07's GameMode_AlternateShot.cpp): game
-// mode 21, two-against-two match play where partners take turns hitting one ball and tee off on
-// alternate holes. Team 0 is players 0 and 1, team 1 players 2 and 3; a team's holes won are kept
-// on its first player (0 or 2).
+// GameModeAlternateShot.c: game mode 21, two-against-two match play where partners take turns
+// hitting one ball and tee off on alternate holes. Team 0 is players 0 and 1, team 1 players 2 and
+// 3; a team's holes won are kept on its first player (0 or 2).
 
 #include "golfer.h"
 #include "ball.h"

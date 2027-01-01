@@ -1,7 +1,6 @@
-// GameMode22.c (our name; no EA name found): game mode 22, the long-drive contest, and before it
-// ten FE message handlers for the trophy room (TrophyRoom_*: the four tour trophies, Rookie of the
-// Year, Player of the Year, the money and scoring leaders; medal, ladder, real-time event and award
-// dates, "Earned on %s"). One file: both halves share its .data, .sdata and .sbss blocks.
+// GameMode22.c: game mode 22, the long-drive contest, and before it ten FE message handlers for the
+// trophy room (TrophyRoom_*: the four tour trophies, Rookie of the Year, Player of the Year, the
+// money and scoring leaders; medal, ladder, real-time event and award dates, "Earned on %s").
 //
 // The contest (GameMode22_*): GM_SetModeType sets it up with GameMode22_Init, the menus pick the
 // variant (0: every drive's points add up; 1: only the best drive counts) and the drives per
@@ -195,7 +194,7 @@ void TrophyRoom_GetRTEAwardIcon(MsgArg* pArgs, MsgArg* pResult) {
 void TrophyRoom_GetAwardEarnedText(MsgArg* pArgs, MsgArg* pResult) {
     s32 nAward = pArgs[0].i;
     char* szOut = ((MsgString*)pArgs[1].p)->pStr;
-    char szDate[12];    // the size is not known (the frame leaves room for 12 bytes)
+    char szDate[12];
 
     if (FE_GetCurrentProfile()->aAward[nAward].bWon == 1) {
         CalDate_ToString(FE_GetCurrentProfile()->aAward[nAward].nDate, szDate);
@@ -209,7 +208,6 @@ char gGameMode22DrivesLeftText[16] = "D";
 GameMode22State gGameMode22 = {0, 5, 5, 0, {0, 0, 0}, 0.0f, 5, 120};
 s32 gGameMode22LengthCheckFrames = 15;
 
-// Defined here, last address first (CodeWarrior lays out .bss in reverse).
 u8 gGameMode22Reached1200[5];
 u8 gGameMode22Reached800[5];
 u8 gGameMode22Reached400[5];
@@ -232,7 +230,6 @@ void GameMode22_Init(void) {
     gpGame->pfnBallOOB = GameMode22_BallOutOfBounds;
     gpGame->pfnHoleFinished = (u8 (*)(int, u8))GameMode22_HoleFinished;
     gpGame->pfnGameFinished = (u8 (*)(u8))GameMode22_GameFinished;
-    // port: EA passes an argument GameMode22_GoToPlayoff ignores
     gpGame->pfnGoToPlayoff = (u8 (*)(u8))GameMode22_GoToPlayoff;
     gpGame->pfnEndGolferTurn = GameMode22_EndGolferTurn;
     gpGame->pfnEndGame = GameMode22_EndGame;
@@ -277,7 +274,7 @@ void GameMode22_Init(void) {
 void GameMode22_Shutdown(void) {
 }
 
-// The mode's pfnStartGamePostData slot, which nothing in the binary calls: empty.
+// The mode's pfnStartGamePostData slot, which nothing calls: empty.
 void GameMode22_Unused1F0(void) {
 }
 
@@ -339,12 +336,10 @@ void GameMode22_UpdateFrame(void) {
         GameMsg_Send2Ints(0x4D, 0, nLength);
         if (nLength != 0 && nLength != gGameMode22LastLength) {
             if (gGameMode22LengthSoundOn == 0) {
-                // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
                 ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 1, 0, 1, 0);
                 gGameMode22LengthSoundOn = 1;
             }
         } else if (gGameMode22LengthSoundOn != 0) {
-            // port: EA passes an argument Gaud_LongDriveUi_Stop ignores
             ((void (*)(s32, int, int))Gaud_LongDriveUi_Stop)(0, 1, 0);
             gGameMode22LengthSoundOn = 0;
         }
@@ -473,8 +468,6 @@ void GameMode22_DecideWinner(void) {
     // nWinner is unchanged. The dead OR keeps pPlayer live to the end of the loop at register
     // allocation, which puts pPlayer and pScore in different registers (the original's r8 / r7:
     // the peephole then loads through pPlayer + 0xEBC), and it is deleted after allocation.
-    // port: reads pPlayer uninitialised when there are no players (the value is discarded);
-    //       truncates the pointer to 32 bits; a port leaves this line out.
     nWinner = (s32)((u64)(s64)nWinner | ((u64)(u32)pPlayer << 32));
     gGameMode22.nWinner = nWinner;
     gGameMode22.bDecided = 1;
@@ -521,8 +514,7 @@ s32 GameMode22_GetLieGroup(int nLie) {
     }
 }
 
-// Adds commentary line n to the drive's list, from which one is picked at random (20 at most). Our
-// name.
+// Adds commentary line n to the drive's list, from which one is picked at random (20 at most).
 #define ADD_MSG(n)                          \
     if (nMsgs < 20) {                       \
         aMsgs[nMsgs] = (n);                 \
@@ -621,10 +613,8 @@ void GameMode22_ScoreShot(int nPlayer) {
         break;
     case 4:
         if (Game_GetCurHoleNum() == 4) {
-            // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
             ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 2, 0, 0);
         } else {
-            // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
             ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 1, 0, 0);
         }
         ADD_MSG(0x1E);
@@ -695,17 +685,14 @@ void GameMode22_ScoreShot(int nPlayer) {
 
     // A track the first time the score reaches 1200, 800 and 400.
     if (!gGameMode22Reached1200[nPlayer] && gPlayers[nPlayer].nDriveScore >= 1200) {
-        // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
         ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 2, 0, 0);
         gGameMode22Reached1200[nPlayer] = 1;
     }
     if (!gGameMode22Reached800[nPlayer] && gPlayers[nPlayer].nDriveScore >= 800) {
-        // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
         ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 3, 0, 0);
         gGameMode22Reached800[nPlayer] = 1;
     }
     if (!gGameMode22Reached400[nPlayer] && gPlayers[nPlayer].nDriveScore >= 400) {
-        // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
         ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 4, 0, 0);
         gGameMode22Reached400[nPlayer] = 1;
     }
@@ -716,7 +703,6 @@ void GameMode22_ScoreShot(int nPlayer) {
         LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
             GameMsg_Send2Ints(0x4C, nLength, nPlayer);
-            // port: EA passes two arguments Gaud_LongDriveUi_Play ignores
             ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 0, 0, 0);
         }
     }

@@ -1,4 +1,4 @@
-// GameMode7.c (our name): the setup of game mode 7, two-player speed golf on event points
+// GameMode7.c: the setup of game mode 7, two-player speed golf on event points
 // (SpeedGolfPoints_* in GameMode8.c), and two hooks speed golf's modes share: the hole start
 // (modes 6, 7 and 8) and the round start (modes 7 and 8).
 

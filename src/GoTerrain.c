@@ -1,15 +1,13 @@
-// GoTerrain.c (EA's name, from its asserts; also in EA's 2002 source tree): the terrain renderer
-// (Ter_TerrainRendererMgr gTerRenderer, terrain.h): takes in the hole's ground and objects ('ter '),
-// the course data ('tgd ', with the tee and pin positions) and the LOD distances ('tLOD'); each
-// view, sorts the patches and objects into draw lists by distance and level of detail and draws
-// them in passes; animates the objects (trees, the crowd, the flag in the wind); draws the grass
-// patches for GoGrass.c. After the renderer come small functions of other systems (TW07 has most
-// of them as header inlines): the renderer's state setters (RenderState: fog, blend, clip, constant
-// alpha, draw flags), the current render context (RC_, GoRenderCtx.h), the light and fog
-// environment and the fog made from its settings (LF_, GoLightFogEnv.h), LLMath_Subtract3 and
-// LLMath_Subtract, the terrain model tree's accessors (Ter_GetMesh*), the sun flare's setters (SF_),
-// Weather_IsRaining, and last three functions of TW07's CharRend.c (CharacterRender_*), which may be
-// a unit of their own before Skin.c.
+// GoTerrain.c: the terrain renderer (Ter_TerrainRendererMgr gTerRenderer, terrain.h): takes in the
+// hole's ground and objects ('ter '), the course data ('tgd ', with the tee and pin positions) and
+// the LOD distances ('tLOD'); each view, sorts the patches and objects into draw lists by distance
+// and level of detail and draws them in passes; animates the objects (trees, the crowd, the flag in
+// the wind); draws the grass patches for GoGrass.c. After the renderer come small functions of
+// other systems: the renderer's state setters (RenderState: fog, blend, clip, constant alpha, draw
+// flags), the current render context (RC_, GoRenderCtx.h), the light and fog environment and the
+// fog made from its settings (LF_, GoLightFogEnv.h), LLMath_Subtract3 and LLMath_Subtract, the
+// terrain model tree's accessors (Ter_GetMesh*), the sun flare's setters (SF_), Weather_IsRaining,
+// and last three functions of the character drawing (CharacterRender_*).
 
 #include "golfer.h"
 #include "ball.h"
@@ -90,7 +88,6 @@ UObjMesh* Ter_GetHoleModelRoot(u8* pHoleData);
 UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround);
 s32       Ter_GetMeshDrawFlags(UObjMesh* pMesh);
 
-// .bss and .sbss in reverse address order
 Ter_TerrainRendererMgr gTerRenderer;   // the terrain renderer's state
 s32 gTerLowBitCounts[5][32];        // [n][k]: how many of k's lowest n bits are set
 s32 gCharRendCurrentBuffer;         // written by CharacterRender_SetCurrentBuffer, read nowhere
@@ -255,11 +252,6 @@ void Ter_vCloseModule(void) {
         gTerRenderer.pCurrentHoleData = NULL;
     }
     if (gTerRenderer.pCourse != NULL) {
-        // EA bug: pCourse is the 'tgd ' chunk's pData, which points past the stream object's
-        // header (UStream.c), not at the block Circular_MemAllocFunc gave; Circular_MemFreeFunc reads the two
-        // words before it as a block's start and size. Ter_UnloadHole frees pCourseStreamData
-        // instead; this is harmless only when Ter_UnloadHole has already run and cleared pCourse.
-        // port: free pCourseStreamData here, as Ter_UnloadHole does.
         Circular_MemFreeFunc(gTerRenderer.pCourse);
         gTerRenderer.pCourse = NULL;
     }
@@ -937,7 +929,6 @@ void Ter_BuildObjectDrawLists(void) {
             fFarSquared = 0.0f;
             fRange = 1.0f;
         }
-        // every draw re-reads the list pointer, as the original does
         if (uFlags2 & 0x80) {
             pRef = &gTerRenderer.pObjectSortList[i];
             Ter_AddObjectDraw(&gTerRenderer.pPostDrawItemsList[gTerRenderer.iPostDrawItems],
@@ -1532,7 +1523,7 @@ u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
 
 // Starts the crowd's animation: after fDelay seconds when that is above 0 (Ter_AnimateObjects counts it
 // down, then calls here again), otherwise now, for fDuration, each crowd object from a
-// pseudo-random point of its cycle. EA passes the share of the crowd that starts, but sets it to 1.
+// pseudo-random point of its cycle. The share of the crowd that starts (fPercentage) is always set to 1.
 void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
     f32 fRand = 0.0f;
     int i;
@@ -1934,7 +1925,7 @@ void Ter_LODLoadCallback(TStreamData* pObject) {
     gTerLODDataFar = pData->f10;
     Circular_MemFreeFunc(pObject);
     // A value that is not a multiple of gTerLODStepSize gets its remainder added (a multiple only
-    // when the remainder was half of it); EA's rounding as it is.
+    // when the remainder was half of it).
     nRem = gTerLODDataNear % (s32)gTerLODStepSize;
     if (nRem != 0) {
         gTerLODDataNear += nRem;
@@ -2043,7 +2034,7 @@ void Ter_CourseLoadCallback(TStreamData* pObject) {
     if (gSession.f5B40 < fLength) {
         gSession.f5B40 = fLength;
     }
-    // port: f5B3C..f5B48 are read as one vector
+    // f5B3C and the two floats after it are read as one vector
     fLength = Math_Sqrt(LLMath_LengthSquared3(&gSession.f5B3C));
     if (fLength < 2000.0f && fLength > 0.0f) {
         Vec3_Scale(2000.0f / fLength, &gSession.f5B3C, &gSession.f5B3C);
@@ -2529,7 +2520,6 @@ void LF_SetFogSettings(FG_SFogEnvironment* pSettings) {
 }
 
 // a - b into out, three floats; the same helper as Ball.c's Ball_Vec3Sub.
-#ifdef __MWERKS__
 asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -2542,17 +2532,8 @@ asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void LLMath_Subtract3(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // a - b into out, four floats.
-#ifdef __MWERKS__
 asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -2565,15 +2546,6 @@ asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32* pOut)
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void LLMath_Subtract(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
 // Sets the lens's far clip distance (fAC, which CA_fGetCameraFarZ reads). Ter_DrawFarClipPatches and
 // GoGreenGrid.c push it out for a draw and put it back.
@@ -2678,15 +2650,14 @@ void CharacterRender_SetCurrentBuffer(s32 iBuffer) {
     gCharRendCurrentBuffer = iNew;
 }
 
-// Starts a frame of character drawing: empty in this build (and in TW07). Character_PreRenderAll
+// Starts a frame of character drawing: empty in this build. Character_PreRenderAll
 // and FEgolferanim.c call it first.
 void CharacterRender_StartNewFrame(void) {
 }
 
 // Sets the renderer up for drawing the characters: the identity model matrix, the render context's
 // matrices and the camera's, blend source alpha over inverse source alpha. Character_RenderAll and
-// shadow.c call it first. EA's takes a flags word (TW07: uint32 flags); shadow.c passes 2, which
-// this build ignores.
+// shadow.c call it first.
 void CharacterRender_RenderSetup(void) {
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     RC_vUpdateCurrentRenderCtxTransformationMatrices();

@@ -1,8 +1,8 @@
-// GameModeBattle.c (TW06's and TW07's GameModeBattle): game mode 25, two-player match play for
-// clubs. The winner of a hole may take a club out of the other's bag, or put back one of their own
-// they have lost (GameModeBattle_CanAddClub); the bags are restored when the mode shuts down. The
-// 5-iron, the sand wedge and the putter can never be taken; a player left with one club or fewer
-// that can be taken loses as soon as the other wins a hole.
+// GameModeBattle.c: game mode 25, two-player match play for clubs. The winner of a hole may take a
+// club out of the other's bag, or put back one of their own they have lost
+// (GameModeBattle_CanAddClub); the bags are restored when the mode shuts down. The 5-iron, the sand
+// wedge and the putter can never be taken; a player left with one club or fewer that can be taken
+// loses as soon as the other wins a hole.
 
 #include "golfer.h"
 #include "game.h"

@@ -1,12 +1,11 @@
-// GameMode_SkillZoneHorse.c (TW07's name, GameMode_SkillZoneHorse.cpp there, the same methods in
-// the same order): game mode 15, HORSE on the targets, one hole, set up for two players. A shot
-// landing in a target's ring (0 the bullseye .. 4) with no leader makes its player the leader. The
-// next player must land on the leader's target in the same ring (a match: the lead stands) or a
-// closer one (they take the lead); anything else takes a letter (nHorseLetters) and ends the lead,
-// so the next shot sets a new one. The lead also ends when play comes back round to the leader.
-// Five letters and you are out; the last player in wins. Each shot on a target also pays its
-// surface's points, which the players still in are paid at the end. Each turn has a shot clock:
-// running out forfeits the shot and, against a leader, takes a letter.
+// GameMode_SkillZoneHorse.c: game mode 15, HORSE on the targets, one hole, set up for two players.
+// A shot landing in a target's ring (0 the bullseye .. 4) with no leader makes its player the
+// leader. The next player must land on the leader's target in the same ring (a match: the lead
+// stands) or a closer one (they take the lead); anything else takes a letter (nHorseLetters) and
+// ends the lead, so the next shot sets a new one. The lead also ends when play comes back round to
+// the leader. Five letters and you are out; the last player in wins. Each shot on a target also
+// pays its surface's points, which the players still in are paid at the end. Each turn has a shot
+// clock: running out forfeits the shot and, against a leader, takes a letter.
 
 #include "golfer.h"
 #include "ball.h"
@@ -14,8 +13,7 @@
 #include "engine.h"
 #include "game/earnings.h"
 
-// Mode 15's state; only this file uses it. The .sbss ones are defined last address first (the
-// compiler lays a file's .sbss out last definition first).
+// Mode 15's state; only this file uses it.
 s32 gHorseSavedWeather = 4;    // options.nWeather before the game (StartGamePreData; Shutdown restores it)
 s32 gHorseLeader;               // the player whose shot is to be matched (5 = no leader)
 s32 gHorseLeaderRing;           // the leader's ring (0 the bullseye .. 4), read only while there is one
@@ -62,8 +60,6 @@ void GameModeSkillZoneHorse_Init(void) {
     gpGame->pfnShutdown = GameModeSkillZoneHorse_Shutdown;
     gpGame->pfnSetupNextGolfer = GameModeSkillZoneHorse_SetupNextGolfer;
     gpGame->pfnGetHonors = GameModeSkillZoneHorse_GetHonors;
-    // The original's GameModeSkillZoneHorse_HoleFinished returns an s32 (0 or 1; a u8 return adds a
-    // clrlwi: 95%), so it goes in the u8 slot through a cast.
     gpGame->pfnHoleFinished = (u8 (*)(int, u8))GameModeSkillZoneHorse_HoleFinished;
     gpGame->pfnGameFinished = GameModeSkillZoneHorse_GameFinished;
     gpGame->pfnGoToPlayoff = GameModeSkillZoneHorse_GoToPlayoff;

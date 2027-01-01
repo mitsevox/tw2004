@@ -1,6 +1,4 @@
-// GameRound.c (our name; EA's file is GameModeCore.c: the functions it shares with TW07's
-// GameModeCore.c, GM_SetModeType to GM_RenderBallTarget, come in the same order): the round's
-// rules and state, after GameMode.c - a game mode's setup and default callbacks, the round's
+// GameRound.c: the round's rules and state - a game mode's setup and default callbacks, the round's
 // holes and courses (Random 18, Dream 18, the regional rounds), scores against par, mulligans, the
 // stroke limit, gimmes, honors, playoff holes, par-5 eagle records, course and hole folder names.
 
@@ -20,12 +18,10 @@ void  GM_BuildRandom18(void);
 void  GM_BuildDream18(void);
 void  GM_BuildRegionalRound(int nCourse);
 
-// GameRound.c's data. The uninitialised globals are defined last address first (CodeWarrior lays
-// each section out in reverse order of definition).
 GameState  lbl_802028F0;                    // the game state (reached through gpGame)
-GameState* gpGame = &lbl_802028F0;          // golfer.h
-u8   gSplitScreen;                          // game.h
-s32  lbl_80282278;                          // game.h
+GameState* gpGame = &lbl_802028F0;
+u8   gSplitScreen;
+s32  lbl_80282278;
 char lbl_80282270[8];                       // the hole name
 
 void  GM_DefaultNoOp(void);
@@ -48,7 +44,6 @@ void  GameMode22_Init(void);
 u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
 // Four floats: pOut gets pA minus pB.
-#ifdef __MWERKS__
 asm void GM_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -61,15 +56,6 @@ asm void GM_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void GM_Vec4Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-    pOut[3] = pA[3] - pB[3];
-}
-#endif
 
 // The 20 course ids the random mixed round picks from (lbl_80184D40).
 typedef struct CourseList {
@@ -81,7 +67,6 @@ const CourseList lbl_80184D40 = {{0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14,
 #define COURSE_UNLOCKED(c, k) (gpSaveData[k].aCourseUnlocked[c] || gpPasswordUnlocks->aCourseUnlocked[c])
 
 // Three floats: pOut gets pA minus pB.
-#ifdef __MWERKS__
 asm void GM_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -94,14 +79,6 @@ asm void GM_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void GM_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // Sets up a game mode: the rule flags and callbacks to their defaults (the callbacks are mostly
 // empty stubs), then the mode's own setup (26 modes; 3 has none), then the round as holes 1..18.
@@ -590,8 +567,8 @@ u8 GM_CurrentlyOnLastHole(void) {
 // A course's par 5 to its index in the profile's par-5 eagle records (0..74: two to five per
 // course, none on course 7), or -1 for a hole that is not one; nHole counts from 0.
 // GM_UserHasEagledHole and GM_GetPar5EagleDate read the records (UserInfo_GetPar5EagleStat) and
-// GM_GetGameProgress counts them. EA wrote the cases as 1-based hole numbers; the courses come in
-// the original's order, which numbers the records.
+// GM_GetGameProgress counts them. The cases are 1-based hole numbers; the order of the
+// courses numbers the records.
 int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
     switch (nCourse) {
     case 0:
@@ -928,12 +905,12 @@ int GM_GetElapsedHoleTime(void) {
     return (1.0f / FRAME_RATE) * (f32)(u32)(gSession.nFrameCount - gpGame->n12C);
 }
 
-// Whether the player may be given a gimme (TW07: GM_CanPlayerTapIn, at the same place in
-// GameModeCore.c): the Gimmes option is on, not split screen, not a saved replay, not both session
-// flags 0x4000 and 0x8000, the mode allows gimmes (gpGame->bGimmesAllowed), the mode's
-// pfnHoleFinished(nPlayer, 1) does not already end the hole, and the ball is within half a yard (18
-// inches) of the pin; with more than one player the putter must also be in hand. Swing state 14
-// asks it; yes leads to state 15 (the tap-in is planned) and 16 (played for the player).
+// Whether the player may be given a gimme: the Gimmes option is on, not split screen, not a saved
+// replay, not both session flags 0x4000 and 0x8000, the mode allows gimmes
+// (gpGame->bGimmesAllowed), the mode's pfnHoleFinished(nPlayer, 1) does not already end the hole,
+// and the ball is within half a yard (18 inches) of the pin; with more than one player the putter
+// must also be in hand. Swing state 14 asks it; yes leads to state 15 (the tap-in is planned) and
+// 16 (played for the player).
 u8 Gimme_Allowed(int nPlayer) {
     if (!gSession.options.bGimmes) return 0;
     if (gSession.nSplitScreen) return 0;
@@ -1080,8 +1057,7 @@ void GM_SetupDefaultProfile(void) {
     u8  bDead = 0;
     u8  bAny;
     if (gSession.bHoleFileOverride == 0) {
-        // Dead code in the original: a loop over the holes testing a flag that is always 0 here.
-        // Only the empty counting loop survives compilation, so the body is unknown.
+        // bDead is always 0 here, so this loop does nothing.
         for (i = 0; i < 18; i++) {
             if (bDead) {
                 SaveProfile_InitSlot(i);

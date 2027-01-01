@@ -1,4 +1,4 @@
-// GameMode12.c (our name): game mode 12, stroke play with points. Each time the ball lands on a
+// GameMode12.c: game mode 12, stroke play with points. Each time the ball lands on a
 // surface that has points in the mini-game prize table (gEarningsTable.aMini, at + 0x710), the
 // shot scores them times how many times it has now landed there this shot (up to 5 times; once for
 // a surface that costs points), times the shot's multiplier (the best one landed on so far this

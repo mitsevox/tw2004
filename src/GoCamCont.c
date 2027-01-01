@@ -1,11 +1,8 @@
-// GoCamCont.c (TW06's golf/cameras/gocamcont.c, TW07's GoCamCont.c, the CameraController_
-// functions in TW07's order): the camera controller of each view (View, TW07's
-// CameraController_t): setting it up, its frame (CameraController_Idle runs the current camera
-// mode's process from GoGolfCam.c), switching camera modes (CameraController_SetCameraMode),
-// camera events that ask for shots (CameraController_PostEvent), the colour fades, camera shake,
-// the on-screen tests, which golfer the current view hides, and putting a camera that runs into
-// an object back on the fairway. RC_vComputeRenderCtxWorldToPrimitiveCoordinate, a GoRenderCtx.h
-// inline in TW07, is compiled here as a function.
+// GoCamCont.c: the camera controller of each view (View): setting it up, its frame
+// (CameraController_Idle runs the current camera mode's process from GoGolfCam.c), switching camera
+// modes (CameraController_SetCameraMode), camera events that ask for shots
+// (CameraController_PostEvent), the colour fades, camera shake, the on-screen tests, which golfer
+// the current view hides, and putting a camera that runs into an object back on the fairway.
 
 #include "golfer.h"
 #include "game.h"
@@ -181,7 +178,7 @@ void CameraController_Idle(View* pView, int nPlayer) {
     case 25:
         nMove = pView->script.nFade;
         if (gSession.nPaused == 0) {
-            // port: one NTSC frame a call, not gSession.fFrameTime
+            // One frame a call at the 59.94 rate, not gSession.fFrameTime.
             CamScript_Fade(&pView->script, FRAME_TIME);
             // A colour fade that just faded out (CAMFADE_OUT_DONE) stays on instead of ending.
             if (nMove == CAMFADE_OUT_DONE && pView->script.nFade == CAMFADE_NONE) {
@@ -752,7 +749,6 @@ u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32*
 }
 
 // a - b into out, three floats; the same helper as Ball.c's Ball_Vec3Sub.
-#ifdef __MWERKS__
 asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -765,11 +761,3 @@ asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif

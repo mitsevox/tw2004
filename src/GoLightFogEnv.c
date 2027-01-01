@@ -1,6 +1,6 @@
-// GoLightFogEnv.c (EA's name, from TW07's golf/hi-rendering/GoLightFogEnv.c): the light-fog
-// environments. Each pairs a fog with a group of lights; one is current, and the scene is lit and
-// fogged with it. When a hole loads, its lighting and fog data fill the current environment.
+// GoLightFogEnv.c: the light-fog environments. Each pairs a fog with a group of lights; one is
+// current, and the scene is lit and fogged with it. When a hole loads, its lighting and fog data
+// fill the current environment.
 
 #include "lighting.h"
 #include "camera.h"

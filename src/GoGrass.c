@@ -1,4 +1,4 @@
-// GoGrass.c (EA's name, from its asserts; TW06 has gograss.c): the grass manager, the tufts of
+// GoGrass.c: the grass manager, the tufts of
 // grass drawn near the camera. It loads the hole's grass file (the 'gras' stream chunk: a grid of
 // 2.5 x 2.5 cells over the hole, each cell pointing at a record of shell rows) and keeps 16 vertex
 // buffers of built grass. Each frame, per view (gomainloop, one full-screen view only), before the
@@ -16,18 +16,16 @@
 #include "endian.h"
 #include "gx.h"
 
-// .bss, reverse address order.
 // fake match: EA's .bss has 4 zero bytes before gGrassMgr and 0x10 after gGrassCellMeshInfo's 0x90
 // (gGrassCellMesh on a 32-byte boundary), which these types alone do not make; the aligned
 // attributes stand in for them (a larger EA type, or objects no code uses).
-GrassManager gGrassMgr __attribute__((aligned(8)));    // the grass manager (TW06: Grass_SGrassMgr)
+GrassManager gGrassMgr __attribute__((aligned(8)));    // the grass manager
 GXTexObj gGrassTopTexObj;                                // the top texture (Grass_CreateTopTexture)
 UObjMesh gGrassCellMesh __attribute__((aligned(32)));   // culls each grid cell's bounding sphere
 UObjMeshInfo gGrassCellMeshInfo;                         // gGrassCellMesh's info (the sphere)
 
 GrassManager* gpGrassMgr = &gGrassMgr;
 
-// This file's .sbss (grassshader.h), in reverse address order as the compiler lays it out.
 s32   gbGrassFrameSkipped;  // set once Grass_UpdateView has skipped the first frame after load
 void* gpGrassTopTexBuf;     // the 256 x 256 top texture's pixels (Grass_CreateTopTexture)
 
@@ -238,7 +236,7 @@ void Grass_LoadStreamFile(TStreamData* pObject) {
     pCur += n * 2;
     gpGrassMgr->n10 = *(s32*)pCur;
     gpGrassMgr->pC = (GrassTile*)(pCur + 0x10);
-    // port: the file's offsets are made into 32-bit addresses in place
+    // the file's offsets are made into addresses in place
     for (i = 0; i < gpGrassMgr->n10; i++) {
         gpGrassMgr->pC[i].au10[0] += (u32)pBase;
         gpGrassMgr->pC[i].au10[1] += (u32)pBase;
@@ -281,7 +279,6 @@ void Grass_UpdateView(void) {
         gbGrassFrameSkipped = 1;
         return;
     }
-    // port: as in Grass_Render, EA's GoGrass.c saw GolfCamera_bIs3ScreenCamOn as returning int
     if (((int (*)(void))GolfCamera_bIs3ScreenCamOn)() != 0) {
         return;
     }
@@ -321,8 +318,6 @@ void Grass_UpdateView(void) {
 // (Grass_DrawBuffers), states back (Grass_EndRender), and the top texture's debug view when n3CC is
 // set (never, in this build).
 void Grass_Render(void) {
-    // port: EA's GoGrass.c saw GolfCamera_bIs3ScreenCamOn as returning int (its result is not
-    //       masked here); it returns u8
     if (gpGrassMgr->p370 != NULL && gpGrassMgr->n3E0 != 0 &&
         ((int (*)(void))GolfCamera_bIs3ScreenCamOn)() == 0) {
         Grass_BeginRender();
@@ -381,7 +376,7 @@ void Grass_AimTopCamera(void) {
     Camera_SetCameraPositionAndTarget(gpGrassMgr->pLens, aEye, aAt);
 }
 
-// The grass's 256 x 256 top texture: its buffer (allocated here, GoGrass.c line 1311) and texture
+// The grass's 256 x 256 top texture: its buffer (allocated here) and texture
 // object. fn_80112D20 calls it when the grass is on.
 void Grass_CreateTopTexture(void) {
     gpGrassTopTexBuf = Circular_MemAllocFunc(GXGetTexBufferSize(256, 256, 4, 0, 0), MEMTYPE_LOW, 32,
@@ -778,7 +773,6 @@ void Grass_BuildVisibleList(void) {
             Grass_PlaceCell(nX, nZ, nCull, LLMath_SquareDistanceBetween3(vSphere, vPos));
         }
     }
-    // port: Grass_CompareFarthestFirst compares two GrassBuffer pointers' f8 (the larger first)
     qsort(gpGrassMgr->apF0[gpGrassMgr->n100], gpGrassMgr->anF8[gpGrassMgr->n100], 4,
           (s32 (*)(const void*, const void*))Grass_CompareFarthestFirst);
     for (i = 0; i < gpGrassMgr->anF8[nOther]; i++) {
@@ -904,7 +898,6 @@ f32 Grass_Fmod(f32 fX, f32 fM) {
 }
 
 // Adds the three floats of pA and pB into pOut, with paired singles.
-#ifdef __MWERKS__
 asm void Grass_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -917,14 +910,6 @@ asm void Grass_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Grass_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // The object's bounding sphere.
 Sphere* Grass_GetObjBoundingSphere(RenderObj* pObj) {

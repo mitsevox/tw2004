@@ -1,6 +1,6 @@
-// GoHoleLoader.c (EA's name, from TW07's golf/HoleLoader/GoHoleLoader.c): loading a hole. The game
-// queues a hole load (a new hole, a playoff, a disc swap); the main loop then closes the current
-// hole, streams the new hole's files in and runs every system's per-hole set-up.
+// GoHoleLoader.c: loading a hole. The game queues a hole load (a new hole, a playoff, a disc swap);
+// the main loop then closes the current hole, streams the new hole's files in and runs every
+// system's per-hole set-up.
 
 #include "game.h"
 #include "engine.h"
