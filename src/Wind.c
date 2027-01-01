@@ -72,7 +72,7 @@ void Wind_InitForHole(void) {
         speed = 0.0f;
         direction = 0;
     } else if (direction == 0 && 0.0f == speed) {
-        int windCategory = gSession.options.nWind;
+        WIND_e windCategory = gSession.options.nWind;
 
         switch (Game_GetCourse()) {
         case COURSE_ROYAL_BIRKDALE:

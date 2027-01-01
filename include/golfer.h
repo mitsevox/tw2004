@@ -484,8 +484,9 @@ typedef struct GameOptions {
     u8   aOnOffOptions[8];      // 0x24  on/off options, default on: [0] caddie tips (CaddieTips.c),
                                 //       [1] the putting tip, [2] the putt's break line
                                 //       (GoBreakLine.c), [3] and [5] only the menus read, [4] only
-                                //       the menus and the round's menu, [6] while off with wind
-                                //       on, the golfer on the tee plays clip group 16 (CharAnim.c),
+                                //       the menus and the round's menu, [6] while off with the
+                                //       wind option above calm, the golfer on the tee plays
+                                //       IGSKA_TEE_PRESHOT (CharAnim.c),
                                 //       [7] (0xEA3) the swing trail (Swing.c)
     u8   bBoostEnabled;         // 0x2C  (gSession + 0xEA4)
     u8   bSpinEnabled;          // 0x2D  (gSession + 0xEA5)

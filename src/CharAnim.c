@@ -485,8 +485,9 @@ void CharacterState_SetTapInState(Character* pChar) {
 
 // The body's state change. Once the player's time reaches the queued transition (fTransitionTime),
 // nTransitionState becomes the target; while a change is waiting the target's clip group plays:
-// - the pre-shot is IGSKA_TEE_PRESHOT on the tee when there is wind and option aOnOffOptions[6] is off, or
-//   one time in ten with a driver; only the golfers of the male slot have one
+// - the pre-shot is IGSKA_TEE_PRESHOT on the tee when the wind option is above calm and option
+//   aOnOffOptions[6] is off, or one time in ten with a driver; only the golfers of the male slot
+//   have one
 // - CHARANIM_STAND jumps to the end (or the start) of the clip already playing when it follows on
 // - CHARANIM_HOLD_END starts no clip: the player sways about the time it stopped at
 // - CHARANIM_WATCH_BALL looks its clip up with key 6 on the tee, 0 elsewhere.

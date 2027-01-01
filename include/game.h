@@ -222,7 +222,7 @@ typedef struct HoleData {
     s32  nWindDir;              // 0x18  the hole's own wind direction, 0..7 (gWindDirections); when it and
                                 //       fWindSpeed are both 0 the hole has none and one is rolled
     u8   unk1C[0x2C - 0x1C];
-    f32  fWindSpeed;            // 0x2C  the hole's own wind speed
+    f32  fWindSpeed;            // 0x2C  the hole's own wind speed, in mph
     u8   unk30[4];
     u8   bSplitScreenLowDetail; // 0x34  drawn with less detail when two views share the screen
     u8   bDrivingSideGame;      // 0x35  can hold the longest-drive contest

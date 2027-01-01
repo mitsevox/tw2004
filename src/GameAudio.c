@@ -11,6 +11,7 @@
 #include "core/startup.h"
 #include "frontend/fe.h"
 #include "game/modes/mode26.h"
+#include "game/save.h"
 #include "trax.h"
 
 static void Gaud_ExitSlowMo(u8 nPlayer);
@@ -55,8 +56,8 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { 12, 9, 0 },
     { 12, 10, 0 },
     { 12, 11, 0 },
-    { 15, 1, 1 },
-    { 15, 18, 1 },
+    { COURSE_SAINTANDREWS, 1, 1 },
+    { COURSE_SAINTANDREWS, 18, 1 },
     { 18, 2, 2 },
     { 18, 18, 2 },
 };
