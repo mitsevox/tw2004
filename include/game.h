@@ -766,7 +766,7 @@ void GameModeSkillZoneHorse_Init(void);                 // mode 15
 void GameModeSkillZoneTarget_Init(void);                 // mode 16
 void GameModeSkillZoneTargetToTarget_Init(void);                 // mode 17
 void GameModeSkillZoneTimed_Init(void);                 // mode 13
-void GameModeSkins_Init(void);                 // mode 2
+void GameModeSkins_Init(void);                 // mode 2 (GameMode_Skins.c)
 void SpeedGolfMatch_Init(void);                 // mode 6
 void SpeedGolfPoints_Init(void);                 // mode 7
 void SpeedGolf_Init(void);                 // mode 8
@@ -965,11 +965,11 @@ s32  GameModeSkillZoneHorse_GetLastShotExceeded(void);
 void GameModeSkillZoneTimed_TimerOut(void);                          // GameMode_SkillZoneTimed.c
 void GameModeSkillZoneTimed_SetHudClock(s32 nTime);                  // GameMode_SkillZoneTimed.c
 void GameModeSkillZoneTimed_TenSecWarning(void);
-s32  GameModeSkins_CurrentHoleValue(void);                 // GameMode_Skins.c: the skin on this hole
+s32  GameModeSkins_CurrentHoleValue(void);                 // GameMode_Skins.c: the money at stake
 s32  SpeedGolf_GetFirstSelectedHole(void);             // GameMode_Skins.c: the first selected hole (-1: none)
-s32  SpeedGolf_GetNextSelectedHole(int h);                // the next selected hole after h (-1: none)
-s32  SpeedGolf_GetPrevSelectedHole(int h);                // the selected hole before h (-1: none)
-s32  GameModeSkins_CurrentHoleNumberSkins(void);
+s32  SpeedGolf_GetNextSelectedHole(int nHole);            // the next selected hole after nHole (-1: none)
+s32  SpeedGolf_GetPrevSelectedHole(int nHole);            // the selected hole before nHole (-1: none)
+s32  GameModeSkins_CurrentHoleNumberSkins(void);          // and how many skins
 
 // GameMode7.c
 void SpeedGolf_LoadHole(void);

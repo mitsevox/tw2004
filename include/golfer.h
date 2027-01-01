@@ -239,7 +239,7 @@ typedef struct CourseMoneyTracking {
     s32  marginBonusMoneyThisCourse; // 0x10  a ladder event's bonus per hole won by; a match win sets
                                      //       it to totalMoneyThisCourse minus the match prize
     s32  matchPlayMoneyThisCourse; // 0x14  the match modes add their prize (or money) to it
-    s32  skinsMoneyThisCourse;  // 0x18  GameMode_Skins.c adds the skins won
+    s32  skinsMoneyThisCourse;  // 0x18  the money of the skins won (GameMode_Skins.c)
     s32  specialsMoneyThisCourse; // 0x1C  speed golf money won (GameMode8.c)
     s32  nBase;                 // 0x20  the points, rounded to $25
     s32  totalMoneyThisCourse;  // 0x24  every payout (GM_Earnings_AwardMoney)
@@ -264,7 +264,7 @@ typedef struct Player {
     s32  nPutts[18];            // 0x19C  putts per hole (GM_PlayerAddStroke)
     s32  nModePoints[18];       // 0x1E4  per hole, the mode's points (match play and Skins: 1 = hole
                                 //        won, by a team on its first player)
-    s32  nSkinsWon[18];         // 0x22C  skins: the money won per hole (GameModeSkins_ScoreHole).
+    s32  nSkinsWon[18];         // 0x22C  skins: the money won per hole
     s32  nSkinsTotal;           // 0x274  skins: their sum, paid at the end
     s32  nHolesWon;             // 0x278  match play: holes won (a team's on its first player);
                                 //        Skins: how many skins
