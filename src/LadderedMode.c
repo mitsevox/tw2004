@@ -388,8 +388,8 @@ void GameMode4_WinEvent(void) {
 }
 
 // Event nEvent's first word (LadderEvent.nMenuOnlyValue). Only front-end message 579
-// (LadderMenu_GetNodeEventN0) reads it.
-int GameMode4_GetEventN0(int nEvent) {
+// (LadderMenu_GetNodeMenuOnlyValue) reads it.
+int GameMode4_GetEventMenuOnlyValue(int nEvent) {
     return gLadderEvents[nEvent].nMenuOnlyValue;
 }
 

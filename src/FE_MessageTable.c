@@ -993,7 +993,7 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[573] = LadderMenu_GetNodePos;
     gFEMessageHandlers[575] = LadderMenu_GetEventText;
     gFEMessageHandlers[576] = LadderMenu_MoveCursor;
-    gFEMessageHandlers[579] = LadderMenu_GetNodeEventN0;
+    gFEMessageHandlers[579] = LadderMenu_GetNodeMenuOnlyValue;
     gFEMessageHandlers[580] = LadderMenu_GetFirstAndCursorNodePos;
     gFEMessageHandlers[592] = GM_vGbaStartLink;
     gFEMessageHandlers[593] = GM_vGbaTakeCash;

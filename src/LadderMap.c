@@ -14,11 +14,11 @@ char* gLadderRegionNames[7] = {
     "US Northwest", "US Southwest", "US East", "Europe", "Pacific", "Southern Hemisphere", "World",
 };
 
-s32 gLadderNodeEvents[NUM_LADDER_EVENTS] = {
+s32 gLadderNodeEvents[LADDER_NUM_EVENTS] = {
     1, 0, 2, 5, 6, 4, 8, 10, 9, 13, 12, 14, 18, 16, 17, 20, 21, 22, 3, 7, 11, 15, 19, 23, 24,
 };
 
-char* gLadderHoleSetNames[4] = { "None", "All", "Front 9", "Back 9" };
+char* gLadderHoleSetNames[LADDER_NUM_HOLE_SETS] = { "None", "All", "Front 9", "Back 9" };
 
 char* gLadderStageNames[6] = { "1/4", "2/4", "3/4", "Dominated", "World", NULL };
 
@@ -129,60 +129,61 @@ int LadderMap_GetEventStage(int nEvent) {
     return nEvent == 24 ? 4 : 0;
 }
 
-// Sets abCandidate[i] for each node that lies in direction nDir from the cursor's node (0 up, 1
-// down, 2 left, 3 right; y grows downwards), within 45 degrees either side, and clears it for the
-// others. The cursor's own entry is left as it was, and so is every entry for any other nDir.
-void LadderMap_MarkNodesInDirection(int nDir, u8* abCandidate) {
+// Sets aCandidates[i] for each node that lies in direction nDir (LADDERMAP_DIR_UP to
+// LADDERMAP_DIR_RIGHT; y grows downwards) from the cursor's node, within 45 degrees either side, and
+// clears it for the others. The cursor's own entry is left as it was, and so is every entry for any
+// other nDir.
+void LadderMap_MarkNodesInDirection(int nDir, u8* aCandidates) {
     f32 fDX;
     f32 fDY;
-    f32 fX = gLadderMap.aNode[gLadderMap.nNode].fX;
-    f32 fY = gLadderMap.aNode[gLadderMap.nNode].fY;
+    f32 fX = gLadderMap.aNodes[gLadderMap.nNode].fX;
+    f32 fY = gLadderMap.aNodes[gLadderMap.nNode].fY;
     int i;
     u8 b;
 
-    for (i = 0; i < NUM_LADDER_EVENTS; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (i != gLadderMap.nNode) {
-            fDX = gLadderMap.aNode[i].fX - fX;
-            fDY = gLadderMap.aNode[i].fY - fY;
+            fDX = gLadderMap.aNodes[i].fX - fX;
+            fDY = gLadderMap.aNodes[i].fY - fY;
             switch (nDir) {
-            case 0:
+            case LADDERMAP_DIR_UP:
                 b = 0;
                 if (fDY < 0.0f && -fDY > fabsf(fDX)) {
                     b = 1;
                 }
-                abCandidate[i] = b;
+                aCandidates[i] = b;
                 break;
-            case 1:
+            case LADDERMAP_DIR_DOWN:
                 b = 0;
                 if (fDY > 0.0f && fDY > fabsf(fDX)) {
                     b = 1;
                 }
-                abCandidate[i] = b;
+                aCandidates[i] = b;
                 break;
-            case 2:
+            case LADDERMAP_DIR_LEFT:
                 b = 0;
                 if (fDX < 0.0f && -fDX > fabsf(fDY)) {
                     b = 1;
                 }
-                abCandidate[i] = b;
+                aCandidates[i] = b;
                 break;
-            case 3:
+            case LADDERMAP_DIR_RIGHT:
                 b = 0;
                 if (fDX > 0.0f && fDX > fabsf(fDY)) {
                     b = 1;
                 }
-                abCandidate[i] = b;
+                aCandidates[i] = b;
                 break;
             }
         }
     }
 }
 
-// The node marked in abCandidate that lies nearest the cursor's node in a straight line, -1 when
+// The node marked in aCandidates that lies nearest the cursor's node in a straight line, -1 when
 // none is marked.
-int LadderMap_FindNearestMarkedNode(u8* abCandidate) {
-    f32 fX = gLadderMap.aNode[gLadderMap.nNode].fX;
-    f32 fY = gLadderMap.aNode[gLadderMap.nNode].fY;
+int LadderMap_FindNearestMarkedNode(u8* aCandidates) {
+    f32 fX = gLadderMap.aNodes[gLadderMap.nNode].fX;
+    f32 fY = gLadderMap.aNodes[gLadderMap.nNode].fY;
     f32 fBest = 3.4028235e38f;
     f32 fDX;
     f32 fDY;
@@ -190,10 +191,10 @@ int LadderMap_FindNearestMarkedNode(u8* abCandidate) {
     int i;
     int nBest = -1;
 
-    for (i = 0; i < NUM_LADDER_EVENTS; i++) {
-        if (abCandidate[i]) {
-            fDX = fX - gLadderMap.aNode[i].fX;
-            fDY = fY - gLadderMap.aNode[i].fY;
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
+        if (aCandidates[i]) {
+            fDX = fX - gLadderMap.aNodes[i].fX;
+            fDY = fY - gLadderMap.aNodes[i].fY;
             fDX *= fDX;
             fDY *= fDY;
             fDist = Math_Sqrt(fDX + fDY);
@@ -222,7 +223,7 @@ static u8 LadderMap_IsEventPlayable(int nEvent) {
 static int LadderMap_GetEventNode(int nEvent) {
     int i;
 
-    for (i = 0; i < NUM_LADDER_EVENTS; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (nEvent == gLadderNodeEvents[i]) return i;
     }
     return -1;
@@ -233,7 +234,7 @@ static int LadderMap_GetEventNode(int nEvent) {
 int LadderMap_GetFirstPlayableNode(void) {
     int i;
 
-    for (i = 0; i < NUM_LADDER_EVENTS; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (LadderMap_IsEventPlayable(i)) {
             return LadderMap_GetEventNode(i);
         }
@@ -241,14 +242,14 @@ int LadderMap_GetFirstPlayableNode(void) {
     return LadderMap_GetEventNode(24);
 }
 
-// Clears abCandidate for every node that is not on the map (LadderMap_IsNodeShown), so the cursor
+// Clears aCandidates for every node that is not on the map (LadderMap_IsNodeShown), so the cursor
 // never lands on one.
-void LadderMap_UnmarkHiddenNodes(u8* abCandidate) {
+void LadderMap_UnmarkHiddenNodes(u8* aCandidates) {
     int i;
 
-    for (i = 0; i < NUM_LADDER_EVENTS; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (!LadderMap_IsNodeShown(i)) {
-            abCandidate[i] = 0;
+            aCandidates[i] = 0;
         }
     }
 }

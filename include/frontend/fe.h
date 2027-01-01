@@ -876,7 +876,7 @@ void LadderMenu_SetNodePos(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetNodePos(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetEventText(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_MoveCursor(MsgArg* pArgs, MsgArg* pResult);
-void LadderMenu_GetNodeEventN0(MsgArg* pArgs, MsgArg* pResult);
+void LadderMenu_GetNodeMenuOnlyValue(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetFirstAndCursorNodePos(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_StartEvent(MsgArg* pArgs, MsgArg* pResult);
 void LadderMenu_GetAngleBetween(MsgArg* pArgs, MsgArg* pResult);
