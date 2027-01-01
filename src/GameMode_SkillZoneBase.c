@@ -283,7 +283,9 @@ static u8 GameModeSkillZoneBase_FirstShot(int PlayerID) {
     return 0;
 }
 
-// What the last shot earned, for the HUD. Mode 15's shots earn points too, but this gives 0 for them.
+// What the last shot earned, for the HUD. The all-targets prize and, in mode 13, a target's first hit are
+// back to 0 once paid. Mode 14 gives the last claim's points. Mode 15's shots earn points too, but this
+// gives 0 for them.
 s32 GameModeSkillZoneBase_GetShotEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         return GameModeSkillZoneTimed_GetShotEarned(PlayerID);
@@ -300,7 +302,8 @@ s32 GameModeSkillZoneBase_GetShotEarned(s32 PlayerID) {
     return 0;
 }
 
-// The seconds the last shot earned; 0 outside mode 13.
+// The seconds the last shot earned; a target's first hit is back to 0 once its time is added. 0 outside
+// mode 13.
 s32 GameModeSkillZoneBase_GetTimeEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         return GameModeSkillZoneTimed_GetTimeEarned(PlayerID);
