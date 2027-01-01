@@ -249,15 +249,15 @@ order	area	file	task	scope	state
 246	Disc	DiscCheck.c	pass	the whole file	open
 247	Disc	DiscError.c	pass	the whole file	open
 248	Disc	Code800B7210.c	pass	the whole file	open
-249	Movies	maddeca.c	pass	the whole file	open
-250	Movies	madidct.c	pass	the whole file	open
+249	Movies	maddeca.c	pass	the whole file	done
+250	Movies	madidct.c	pass	the whole file	done
 251	Movies	LLVideo.c	pass	the whole file	open
 252	Movies	LLPictInt.c	pass	the whole file	done
 253	Movies	LLPict_Gc.c	pass	the whole file	open
 254	Movies	rcmp_mad_codec.c	pass	the whole file	open
 255	Movies	maddec.c	pass	the whole file	open
 256	Boot and game flow	ScreenClear.c	pass	the whole file	done
-257	Boot and game flow	GoHoleLoader.c	pass	the whole file	open
+257	Boot and game flow	GoHoleLoader.c	pass	the whole file	done
 258	Boot and game flow	Code8002EE1C.c	pass	the whole file	open
 259	Boot and game flow	BootCourse.c	pass	the whole file	open
 260	Boot and game flow	GoEntry.c	pass	the whole file	open

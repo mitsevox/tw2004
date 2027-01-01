@@ -97,7 +97,7 @@ GoFrameBuf.c	done	8c0e7adf	claude-review
 GoGolfCam.c	open		
 GoGrass.c	open		
 GoGreenGrid.c	open		
-GoHoleLoader.c	open		
+GoHoleLoader.c	done	9bfb0d3b	claude-review
 GoLightFogEnv.c	done	f7d1a45a	claude-review
 GoLighting.c	open		
 GoPostFx.c	open		
@@ -232,8 +232,8 @@ hwsMaterial_Gc.c	done	0ce52f5f	claude-review
 hwsOverride_Gc.c	open		
 hwsRender_Gc.c	open		
 maddec.c	open		
-maddeca.c	open		
-madidct.c	open		
+maddeca.c	done	b4f61878	claude-review
+madidct.c	done	f9d97c21	claude-review
 mtalib.c	open		
 rcmp_mad_codec.c	open		
 shadow.c	open		

@@ -120,7 +120,7 @@ void Shadow_Init(u8 bHigh) {
     VM_vSetViewportRatios(p->pRect, 1.0f, 1.0f);
     p->pCamera = RC_spCreateRenderCtx(p->pLens, p->pFrameBuf, p->pRect);
     fn_800B24D0(256, 256);
-    fn_800B26DC();
+    Shadow_InitTexture();
     fn_800B2438(bHigh);
     Shadow_StartFrame();
     p->fUnread1 = 30.0f;
@@ -135,7 +135,7 @@ void Shadow_Init(u8 bHigh) {
     }
 }
 
-void fn_800B26DC(void) {
+void Shadow_InitTexture(void) {
     GxUtil_InitTexture(&gpShadow->tex, gpShadow->nWidth, gpShadow->nHeight, gpShadow->pImage,
                        gpShadow->aLut, GX_TF_C8, GX_TL_RGB5A3, GX_CLAMP, GX_CLAMP);
 }

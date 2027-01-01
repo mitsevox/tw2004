@@ -37,7 +37,8 @@ void AI_TargetsClear(void) {
     gAITargetsLoaded = 0;
 }
 
-void fn_8002BC6C(void) {
+// Run with the other set-ups after a hole's files are in; the function it calls is empty.
+void AI_InitForHole(void) {
     fn_8002C8B4();
 }
 

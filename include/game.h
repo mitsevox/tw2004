@@ -1028,7 +1028,7 @@ void PlaceBall_MoveLeft(int nPlayer);
 void PlaceBall_MoveRight(int nPlayer);
 void GUI_UpdateWindUIData(void);
 // Code8002BBB0.c
-void fn_8002BC6C(void);
+void AI_InitForHole(void);
 // weather.c
 void Weather_Init(void);
 void Weather_Shutdown_Empty(void);
