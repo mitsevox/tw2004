@@ -1102,7 +1102,7 @@ config.libs = [
             Object(Matching, "GameMode6.c"),
             Object(Matching, "GameMode7.c"),
             Object(Matching, "GameMode8.c"),
-            Object(Matching, "GameModeStableford.c"),
+            Object(Matching, "GameMode_Stableford.c"),
             Object(Matching, "GameMode12.c"),
             Object(Matching, "GameMode_Stroke.c"),
             Object(Matching, "GameMode11.c"),

@@ -335,7 +335,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 15 | GameMode_SkillZoneHorse.c | T7 | HORSE on the targets |
 | 16 | GameMode_SkillZoneTarget.c | T7 | 20 balls at the targets in any order |
 | 17 | GameMode_SkillZoneTargetToTarget.c | T7 | the targets in order with 5 balls |
-| 18 | GameModeStableford.c | T6 | modified Stableford |
+| 18 | GameMode_Stableford.c | T6 | modified Stableford |
 | 19 | GameModeBestBall.c | T6 | two-against-two best ball stroke play |
 | 20 | GameModeFourBall.c | T6 | two-against-two best ball match play |
 | 21 | GameModeAlternateShot.c | T6 | two-against-two alternate shot |

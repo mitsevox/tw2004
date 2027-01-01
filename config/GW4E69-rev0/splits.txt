@@ -1247,7 +1247,7 @@ GameMode8.c:
 	.sbss       start:0x802823C8 end:0x802823D8
 	.sdata2     start:0x80284708 end:0x802847A0
 
-GameModeStableford.c:
+GameMode_Stableford.c:
 	.text       start:0x800FE1B4 end:0x800FEAFC
 	.rodata     start:0x80184DE0 end:0x80184DF0
 	.sdata      start:0x802816D0 end:0x802816D8

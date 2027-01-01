@@ -737,7 +737,7 @@ void GameModeSkins_Init(void);                 // mode 2
 void SpeedGolfMatch_Init(void);                 // mode 6
 void SpeedGolfPoints_Init(void);                 // mode 7
 void SpeedGolf_Init(void);                 // mode 8
-void GameModeStableford_Init(void);                 // mode 18 (GameModeStableford.c)
+void GameModeStableford_Init(void);                 // mode 18 (GameMode_Stableford.c)
 void GameMode12_Init(void);                 // mode 12 (GameMode12.c)
 void GameModeStroke_Init(void);                 // mode 0 (GameMode_Stroke.c)
 void Lessons_Init(void);                 // mode 11 (GameMode11.c)
@@ -973,7 +973,7 @@ u8   GameModeStroke_HoleFinished(int PlayerID, u8 predict);
 u8   GameModeStroke_GameFinished(u8 predict);
 u8   GameModeStroke_GoToPlayoff(u8 predict);
 
-// GetHonors' tee-order sort (GameMode_Stroke.c, GameModeStableford.c): appends nPlayer to aList
+// GetHonors' tee-order sort (GameMode_Stroke.c, GameMode_Stableford.c): appends nPlayer to aList
 // (*pnCount entries) if their score on hole nHole is nScore.
 static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, int nHole, s32 nScore) {
     if (gPlayers[nPlayer].nStrokes[nHole] == nScore) {

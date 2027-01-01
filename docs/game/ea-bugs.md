@@ -11,7 +11,7 @@ The code does this, and the effect can happen in play.
 
 | Where | What |
 |---|---|
-| GameModeStableford.c GameModeStableford_EndGame | stroke play's fewer-is-better prize test on Stableford points pays the losing side |
+| GameMode_Stableford.c GameModeStableford_EndGame | stroke play's fewer-is-better prize test on Stableford points pays the losing side |
 | GameModeDriverPGATour.c GameModeDriverPGATour_SetTournament | the player's green speed option (options.nGreenSpeed) is saved but never put back after a tour round |
 | FE_CalendarPopups.c FE_GetDateTimeIfClockEarly | `nYear < 2003 && nMonth < 10` is no date cutoff (Oct-Dec of an earlier year is not "early") |
 | GameAnalysis.c GameAnalysis_GetTipStat | fairway percentage divides by all holes, par 3s too |
