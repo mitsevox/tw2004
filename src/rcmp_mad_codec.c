@@ -151,9 +151,9 @@ static u32 MAD_GetChunkType(MadChunk* pChunk) {
     return 'MADk';
 }
 
-// The movie's next frame, decoded from pChunk, or from the next chunk read when pChunk is NULL. The
-// movie's first chunk also gives the frame rate and size, and the six frames are allocated. The chunk
-// is freed. Give the frame back with MAD_ReleaseFrame. NULL when there is no chunk or it did not decode.
+// The movie's next frame, decoded from the next chunk read (pChunk is always NULL). The movie's first
+// chunk also gives the frame rate and size, and the six frames are allocated. The chunk is freed. Give
+// the frame back with MAD_ReleaseFrame. NULL when there is no chunk or it did not decode.
 MAD_Frame* MAD_GetNextFrame(MAD_Codec* pCodec, MadChunk* pChunk) {
     MAD_Frame* pFrame;
     MAD_Frame* pDecoded;

@@ -67,7 +67,7 @@ LAYOUT_ASSERT(MAD_Codec, 0x50);
 void MAD_SetReadCallback(MadChunk* (*pfnRead)(void* pArg), void* pArg);     // what gives the next chunk
 int  MAD_InitCodec(MAD_Codec* pCodec);              // gets it ready for a new movie; always 1
 void MAD_ShutdownCodec(MAD_Codec* pCodec);          // frees its frames
-MAD_Frame* MAD_GetNextFrame(MAD_Codec* pCodec, MadChunk* pChunk);   // from pChunk (NULL: reads one)
+MAD_Frame* MAD_GetNextFrame(MAD_Codec* pCodec, MadChunk* pChunk);   // or NULL; pChunk is always NULL
 void MAD_ReleaseFrame(MAD_Codec* pCodec, MAD_Frame* pFrame);        // gives a frame back
 u8   MAD_IsAtEnd(MAD_Codec* pCodec);                // always 0
 // maddec.c: start a picture (motion 0: a key frame, 1: coded against the reference), then decode
