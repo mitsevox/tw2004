@@ -152,7 +152,7 @@ typedef struct TStmPlayList {
 typedef struct TStmFileHdr {
     u8   unk0[0x4];
     u32  nPlayLists;            // 0x4
-    TStmPlayList* apLists[1];    // 0x8    nPlayLists of them
+    TStmPlayList* apLists[1];   // 0x8    nPlayLists of them
 } TStmFileHdr;
 
 // A streamed track's flags (TPerf 0x89), cleared as a byte.
@@ -222,24 +222,24 @@ typedef struct TTrack {
         TInstr* pInstr;         //        sequenced tracks; its nSubmix is at the same place
     } data;                     //        on disc an offset into the bank's data, made a pointer
                                 //        by Ses_ProcessArticulationData
-    TTrackCmd* pEvents;       // 0x18   [nVarSets][nVariationsPerSet][nEvents]; on disc an offset too
+    TTrackCmd* pEvents;         // 0x18   [nVarSets][nVariationsPerSet][nEvents]; on disc an offset too
 } TTrack;
 LAYOUT_ASSERT(TTrack, 0x1C);
 
 // TTrack.uFlags
 #define TRACK_STEPPED      0x01  // runs only the event Seq_Step asks for (nStepEvent)
 #define TRACK_LOOPS        0x02  // at a variation's end event the track goes on from the event
-                                        // it names (in a new variation when nVariationMode picks them)
-                                        // instead of stopping
+                                 // it names (in a new variation when nVariationMode picks them)
+                                 // instead of stopping
 #define TRACK_MANUAL       0x04  // switched on and off by hand (Trk_UpdatePerf;
-                                        // not with TRACK_STEPPED)
+                                 // not with TRACK_STEPPED)
 #define TRACK_STREAMED     0x08  // plays a stream (Stm_), not a sequence (Seq_)
 #define TRACK_NO_RETRIGGER 0x10  // a switch on does not restart it while it plays
 #define TRACK_NO_REVERB    0x20  // its voices play without reverb (Ses_TmplOvrTrackRvbMode)
 #define TRACK_CB_ON_FREE   0x40  // reports to its emitter instance when the track is freed
-                                        // (AUD_TRKCB_FREED)
+                                 // (AUD_TRKCB_FREED)
 #define TRACK_CB_ON_LOOP   0x80  // reports each time the track goes on past a variation's end
-                                        // (AUD_TRKCB_LOOPED)
+                                 // (AUD_TRKCB_LOOPED)
 
 // Why a track reports to its source's emitter instance (Emi_TrackCallback, Aud_EmiTrkCB).
 typedef enum EAudTrkCBReason {
@@ -253,7 +253,7 @@ typedef struct TEmitter {
     u8   unk1[0x3 - 0x1];
     u8   uFlags;                // 0x3    EMITTER_ bits
     f32  fMaxDist;              // 0x4    placed sounds: the distance it is heard up to
-    TTrack aTracks[1];    // 0x8    nTracks of them
+    TTrack aTracks[1];          // 0x8    nTracks of them
 } TEmitter;
 
 // TEmitter.uFlags
@@ -286,7 +286,7 @@ typedef struct TSesHdr {
 
 // A streamed track's own fields (TPerf 0x64), cleared by ResetStreamPerf.
 typedef struct AudTrackStm {
-    TStmPlayListEntry* pStream;         // 0x64   the stream playing
+    TStmPlayListEntry* pStream; // 0x64   the stream playing
     u8*  pBuffer;               // 0x68   the read buffer: a StmBlock per channel
     u32  uBufferSize;           // 0x6C
     u32  uReadPos;              // 0x70   the next read's position in the stream
@@ -415,7 +415,7 @@ LAYOUT_ASSERT(TEmitInst, 0x7C);
 
 // TEmitInst.uChanged, besides the tracks' own bits
 #define EMITINST_CHANGED_PARAMS_0_2 0x007  // tracks 0-2's bits: only these make Emi_UpdInstance
-                                            // hand the controllers on (PreprocessControllers)
+                                           // hand the controllers on (PreprocessControllers)
 #define EMITINST_CHANGED_STATUS     0x200  // tracks were switched on or off; nothing tests it
 #define EMITINST_CHANGED_POS        0x400  // a new position was queued; nothing tests it
 
@@ -503,7 +503,7 @@ typedef struct AudStreamRead {
     u32  uLen;                  // 0x8
     u32  uOffset;               // 0xC
     void (*pfnDone)(void* pDst, int nBytes, TPerf* pTrack, u8 nId);  // 0x10
-    TPerf* pTrack;           // 0x14
+    TPerf* pTrack;              // 0x14
     u8   nId;                   // 0x18
     u8   bLegacy;               // 0x19  File_ReadAsyncEx's legacy: always 0 (the callback takes 4 arguments)
     u8   bSilence;              // 0x1A
@@ -530,8 +530,8 @@ enum {
 };
 
 typedef struct MovieSound {
-    TVoice* pLeft;            // 0x0
-    TVoice* pRight;           // 0x4
+    TVoice* pLeft;              // 0x0
+    TVoice* pRight;             // 0x4
     u32  nUnreadPlayed;         // 0x8    bytes played, per channel
     u32  nUnreadSent;           // 0xC    bytes sent to ARAM, per channel
     u8   nPlayBlock;            // 0x10   the block playing

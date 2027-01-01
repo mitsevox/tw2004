@@ -48,7 +48,7 @@ u8 gBootSoundData1[0x858] = {
 };
 
 // The two built-in sounds: where their data is, its size, its playback rate (16.16 fixed point:
-// 0.5 and 0.25) and its header, with the addresses counted from the data's start
+// 0.5 and 0.25) and its header, with the start and end addresses counted from the data's start
 // (BootSound_CopyToAram rebases them into ARAM).
 BootSound gBootSounds[2] = {
     {gBootSoundData0, 0x600, 0, 0x8000,

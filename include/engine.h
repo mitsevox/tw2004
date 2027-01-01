@@ -1860,7 +1860,8 @@ void Input_vStopAllVibration(void);                     // GoRenderCtx_Gc.c: eve
 
 // ---- events, sound, effects ------------------------------------------------------------------
 
-// A sound session's numbers (GameAudio.c Aud_InitSession, Aud_ExitSession).
+// A sound session's numbers (GameAudio.c Aud_InitSession, Aud_ExitSession). AUD_SESSION_ROUND and
+// AUD_SESSION_COURSE(0) are both 1: only the subsession tells them apart.
 #define AUD_SESSION_FRONT_END   0
 #define AUD_SESSION_ROUND       1           // a round starting, before its first hole is loaded
 #define AUD_SESSION_COURSE(nCourse) ((nCourse) + 1)     // a hole of that course

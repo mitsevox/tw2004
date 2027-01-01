@@ -325,7 +325,7 @@ void Stm_Exit(TPerf* pTrack) {
     AudDma_CancelOwner(pTrack);
     if (pTrack->u.stm.pBuffer != NULL) {
         Ses_FreeStreamBuffer_Empty(pTrack->u.stm.pBuffer, pTrack->u.stm.uBufferSize,
-                             pTrack->pTmpl->data.pPlayList->nId);
+                                   pTrack->pTmpl->data.pPlayList->nId);
     }
     ResetStreamPerf(pTrack);
     AudLock_Unlock("Stm_Exit");

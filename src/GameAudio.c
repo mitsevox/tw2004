@@ -201,7 +201,7 @@ static u8 Aud_MicInitOnce(void) {
     return 1;
 }
 
-// A session (the front end or a hole) has n listeners, one per view (Aud_InitSession). Always 1.
+// A session (the front end, a round or a hole) has n listeners, one per view (Aud_InitSession). Always 1.
 static s32 Aud_MicInitSession(u8 n) {
     lbl_80282020 = n;
     return 1;

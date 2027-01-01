@@ -1,6 +1,6 @@
 // hlaudsession.c: the sound engine's sessions (the front end, a round, a hole): started, paused and
-// ended. It keeps the session's sound banks and the stream file, which UStream.c loads, and the one
-// buffer every streamed track reads its blocks into.
+// ended. UStream.c loads the two sound banks and the stream file's header into the memory given here; the
+// stream file itself is opened here for hlaudtrackstm.c, which reads its blocks into the one buffer kept.
 
 #include "core/audtrack.h"
 #include "core/startup.h"
