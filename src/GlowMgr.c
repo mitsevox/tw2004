@@ -1,6 +1,5 @@
 // GlowMgr.c: the glows' module hooks for gomainloop.c: set-up and shut-down, and each view's
-// update and drawing, of the glow list (GoShaderObject_Glows_Gc.c), the sun flare and the SFX
-// glows (SFXGlow.c).
+// update and drawing, of the glow list (ColGlow.c), the sun flare and the SFX glows (SFXGlow.c).
 
 #include "glows.h"
 #include "camera.h"

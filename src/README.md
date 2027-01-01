@@ -185,6 +185,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
 | GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
+| ColGlow.c | T6 | the list of glows to draw this frame, drawn through a glow shader object |
 | UFstPart.c | EA | particle emitters |
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
 | PsBallFx.c | EA | the ball's particle effects and sand trail |

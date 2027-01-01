@@ -1020,6 +1020,7 @@ config.libs = [
             Object(Matching, "SKA.c"),
             Object(Matching, "GoCamTuningVars.c"),
             Object(Matching, "GoShaderObject_Glows_Gc.c"),
+            Object(Matching, "ColGlow.c"),
             Object(Matching, "UFstPart.c"),
             Object(Matching, "Demo.c"),
             Object(Matching, "SunFlr_Gc.c"),
