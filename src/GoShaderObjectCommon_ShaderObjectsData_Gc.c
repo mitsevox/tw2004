@@ -582,7 +582,7 @@ void ShaderData_BuildDisplayList(SD_SContainerData_OBFData* pArrays, int eType, 
     lbl_80281EA0 = NULL;
     lbl_80281EB3 = lbl_80281EB4 = lbl_80281EB5 = 0;
     bFirst = 1;
-    if (pCmds->nFrames > 1) {
+    if (pCmds->nParts > 1) {
         pAnim->bNoPosArray = 1;
     } else {
         pAnim->bNoPosArray = 0;

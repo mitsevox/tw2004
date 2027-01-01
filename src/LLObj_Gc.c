@@ -37,19 +37,19 @@ static f32  RC_fGetRenderCtxHalfFieldOfViewSinX(Camera* spRenderCtx_p);
 UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused) {
     u8* pFree;
     u8* pStart;
-    UObjArrayList arrays;
+    SD_SContainerData_OBFData_Init init;
     UObjChunk* pChunk;
     UObjModelHead* pHead;
     UObjModelRoot* pRoot;
 
     pStart = pData;
     pData = pStart + sizeof(UObjChunk);
-    arrays.nChunks = 0;
+    init.nChunks = 0;
     for (;;) {
         pChunk = (UObjChunk*)pData;
         pData += sizeof(UObjChunk);
         if (pChunk->uTag == 'ARRA') {
-            arrays.apChunks[arrays.nChunks++] = pData;
+            init.apChunks[init.nChunks++] = (OBFChunk*)pData;
             pData += pChunk->nSize;
         } else if (pChunk->uTag == 'HEAD') {
             break;
@@ -70,7 +70,7 @@ UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused) {
     pRoot->aSets[1].nType = UOBJARRAYSET_NOT_MADE;
     pRoot->aSets[2].nType = UOBJARRAYSET_NOT_MADE;
     pRoot->aSets[3].nType = UOBJARRAYSET_NOT_MADE;
-    ObjArraySet_Init(&pRoot->aSets[0], 0, &arrays);
+    ObjArraySet_Init(&pRoot->aSets[0], SD_CONTAINER_OBFDATA, &init);
     pFree += sizeof(UObjModelRoot);
     pRoot->pMesh = (UObjMesh*)pFree;
     pFree += pRoot->pHead->nMeshes * sizeof(UObjMesh);
@@ -160,11 +160,12 @@ static void LLObj_CopyArraySet(UObjModelRoot* pRoot, int nSet) {
     int i;
 
     pRoot->aSets[nSet] = pRoot->aSets[0];
-    for (i = 0; i < UOBJ_NUM_FRAMES; i++) {
-        if (pRoot->aSets[0].aPosCounts[i] != 0) {
-            nSize = (pRoot->aSets[0].aPosCounts[i] * (3 * sizeof(f32)) + 31) & ~31;
-            pRoot->aSets[nSet].apPos[i] = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 32, "LLObj_Gc.c", 473);
-            Mem_cpy(pRoot->aSets[nSet].apPos[i], pRoot->aSets[0].apPos[i], nSize);
+    for (i = 0; i < OBFDATA_NUM_FRAMES; i++) {
+        if (pRoot->aSets[0].arrays.aPosCounts[i] != 0) {
+            nSize = (pRoot->aSets[0].arrays.aPosCounts[i] * (3 * sizeof(f32)) + 31) & ~31;
+            pRoot->aSets[nSet].arrays.apPos[i] = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 32,
+                                                                       "LLObj_Gc.c", 473);
+            Mem_cpy(pRoot->aSets[nSet].arrays.apPos[i], pRoot->aSets[0].arrays.apPos[i], nSize);
         }
     }
 }
@@ -173,9 +174,9 @@ static void LLObj_CopyArraySet(UObjModelRoot* pRoot, int nSet) {
 static void LLObj_FreeArraySet(UObjModelRoot* pRoot, int nSet) {
     int i;
 
-    for (i = 0; i < UOBJ_NUM_FRAMES; i++) {
-        if (pRoot->aSets[0].aPosCounts[i] != 0) {
-            Circular_MemFreeFunc(pRoot->aSets[nSet].apPos[i]);
+    for (i = 0; i < OBFDATA_NUM_FRAMES; i++) {
+        if (pRoot->aSets[0].arrays.aPosCounts[i] != 0) {
+            Circular_MemFreeFunc(pRoot->aSets[nSet].arrays.apPos[i]);
         }
     }
 }
