@@ -124,7 +124,7 @@ static void GameModeReplay_SetupNextGolfer(void) {
     Mem_cpy(&gPlayers[0].savedShotType, &gReplayData.player.savedShotType, 4);
     // The swing data, up to its byte 0x630.
     Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
-    gPlayers[0].uFlags = gReplayData.player.uFlags;
+    gPlayers[0].replayFlags = gReplayData.player.replayFlags;
     LLMath_CopyVec(gReplayData.player.vBall, gPlayers[0].vBall);
     LLMath_CopyVec(gReplayData.player.vPreShot, gPlayers[0].vPreShot);
     LLMath_CopyVec(gReplayData.player.vTarget, gPlayers[0].vTarget);

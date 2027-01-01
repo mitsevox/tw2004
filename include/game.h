@@ -16,23 +16,32 @@ extern s32 gCurrentPlayer;              // the player whose turn it is
 extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); modes 6, 7, 8,
                                         // 22 and 26 put it back as they start
 
-// Replay (a saved shot) is in game/save.h: the save profile holds five.
-extern Replay gReplayData;
+extern REPLAY_MOMENT_t gReplayData;     // the shot to replay or take back
 
 #define NUM_COURSES 30
 extern char* gCourseNames[NUM_COURSES]; // each course's name ("Pebble Beach", ...), by course number;
                                         // the menus show it (a replay's, a bio's course)
 
-// The replay recorder's buffer (0x15260 bytes, made by REPLAY_InitModule at the start of a round):
-// what REPLAY_Save saves before a shot besides gReplayData, put back when it replays.
+// What REPLAY_Save saves before a shot besides gReplayData, put back when the shot is replayed or
+// taken back.
 typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
     SaveRecords records;        // 0x10600  the session's record tables
-    s32  aQueueCount[12];       // 0x1522C  the UI queues' counts, gNumRecordMessages down to
-                                //          gNumLadderMessages (GameUI.c; gDeferredPostShotMessage is not
-                                //          kept)
-    u8   bUnreadRecording;      // 0x1525C  set by REPLAY_RecordStart, cleared by REPLAY_RecordStop
-                                //          (not in a replay)
+    // The display queues' counts (gNumRecordMessages and so on, below).
+    s32  nNumRecordMessages;    // 0x1522C
+    s32  nNumPrizeMessages;     // 0x15230
+    s32  nNumTrophyMessages;    // 0x15234
+    s32  nNumUnlockMessages;    // 0x15238
+    s32  nNumGolferUnlockMessages;  // 0x1523C
+    s32  nNumUnshownMessages;   // 0x15240
+    s32  nNumTourAwardMessages; // 0x15244
+    s32  nNumMedalMessages;     // 0x15248
+    s32  nNumQueue8Messages;    // 0x1524C
+    s32  nNumQueue9Messages;    // 0x15250
+    s32  nNumEventWonMessages;  // 0x15254
+    s32  nNumLadderMessages;    // 0x15258
+    u8   bUnreadRecording;      // 0x1525C  set when the stick starts a live shot's backswing,
+                                //          cleared as the flight ends
     u8   unk1525D[3];
 } ReplayBuffer;
 LAYOUT_ASSERT(ReplayBuffer, 0x15260);
@@ -59,15 +68,18 @@ void GO_RunViewSuspendHooks(void);
 f32  Weather_GetRainStrength(void);     // how hard it rains; can pass 1
 
 // Replay.c
-void REPLAY_InitModule(void);                 // make the replay buffer
-void REPLAY_CloseModule(void);                 // free it
-void REPLAY_Init(void);                 // no shot saved (gReplayData.bShotSaved)
-void REPLAY_ResetController(int nPlayer, int nController);
-void REPLAY_SaveSpin(int nPlayer, f32 fForwardSpin, f32 fSideSpin);
-void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin);
+void REPLAY_InitModule(void);
+void REPLAY_CloseModule(void);
+void REPLAY_Init(void);
+void REPLAY_Save(int nPlayer);
+void REPLAY_ResetController(int nPlayer, int controller);
+void REPLAY_SaveSpin(int nPlayer, f32 forwardSpin, f32 sideSpin);
+void REPLAY_GetSpin(int nPlayer, f32* forwardSpin, f32* sideSpin);
+void REPLAY_Play(int nPlayer);
+void REPLAY_Stop(void);
+void REPLAY_Restore(int nPlayer);
 void REPLAY_RecordStart(void);
 void REPLAY_RecordStop(void);
-void REPLAY_Restore(int nPlayer);
 
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
 int  Game_GetCourse(void);

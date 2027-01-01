@@ -327,7 +327,7 @@ void Player_SetGolfer(int nPlayer, int nGolfer, int nController, u32 uBag, int b
     p->bShotLimitExceeded = 0;
     p->bPlanReady       = 0;
     p->bRehearsalDone       = 0;
-    p->uFlags       = 0;
+    p->replayFlags = 0;
     gNumPlayersSetUp++;
 }
 

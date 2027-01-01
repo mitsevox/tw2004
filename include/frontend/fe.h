@@ -566,7 +566,7 @@ void FE_PlayPGATourMovie(void);
 void FE_PlayRTEMovie(void);
 void FE_PlayLadderMovie(void);
 void FE_PlayIntroMovies(void);
-void FE_PlayTrophyBallHighlight(Replay* pReplay);
+void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay);
 void FE_vInitModule(void);
 void FE_vCloseModule(void);
 void FE_CrAP_EquipDefaults(void);

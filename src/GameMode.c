@@ -493,7 +493,7 @@ void GM_BumpBallForObstructions(int nPlayer) {
 // the per-shot flags are carried over (GM_RecordBonusShotStats).
 void GM_PlayerTookShot(int nPlayer) {
     u8   bOut;
-    if (GM_CanPlayerTakeMulligan(nPlayer) && !(gPlayers[nPlayer].uFlags & 8)) {
+    if (GM_CanPlayerTakeMulligan(nPlayer) && !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
         GUI_ToggleMulligan(1);
     }
     if (!Player_IsCPU(nPlayer) && gSession.nSplitScreen == 0 && gpGame->bAllowReplays
@@ -656,10 +656,10 @@ int GM_DoPreshotAnimation(int nPlayer) {
 // out of bounds, on a surface without uFlags bit 0, in water, or on a slope steeper than
 // 0.1 with the ground more than 0.2 below the ball. With session flags 0x4000 and 0x8000 both set:
 // only when holed, from surface 16, or for outcomes 1 and 2. Then: with bPlanReady only for outcome
-// 2; always when GameEffects_IsGameBreakerOn says so or animation 9 is playing; with a scripted
-// reaction (uFlags bit 0) when the character has one (pReactionClip). Otherwise by the outcome
-// (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after other shots 35%,
-// always, always, 70%, 90%, else 50%.
+// 2; always when GameEffects_IsGameBreakerOn says so or animation 9 is playing; in a replay, when
+// the character has a reaction (pReactionClip). Otherwise by the outcome (fn_8006AA9C, 0..4): after
+// a putt 80%, always, always, 70%, 90%, else 50%; after other shots 35%, always, always, 70%, 90%,
+// else 50%.
 int GM_ShowPostShotAnimation(int nPlayer) {
     f32          vPos[4];
     f32          vNormA[4];
@@ -747,7 +747,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
         || CharacterState_GetTargetSKAState(gPlayers[nPlayer].pChar) == CHARANIM_REACTION) {
         return 1;
     }
-    if (gPlayers[nPlayer].uFlags & 1) {
+    if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_REPLAYING) {
         return gPlayers[nPlayer].pChar->pReactionClip != NULL;
     }
     if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e) {
@@ -1022,18 +1022,18 @@ void GM_CheckForShotChanges(int nPlayer) {
     }
 }
 
-// Every frame after a holed ball (and a conceded one) until the turn ends. With uFlags bit 3 the
+// Every frame after a holed ball (and a conceded one) until the turn ends. After a tap-in the
 // turn ends once the view has faded out (colour fade held, state 4). While a UI message is queued
 // nothing else happens. With no post-shot display holding the player: faded out ends the turn; not
 // fading starts a fade to half black. While one holds, a human (fn_8002E8B4) on one screen may take
-// a mulligan (button 25; not in a saved replay or with uFlags bit 3) or watch the replay (button
+// a mulligan (button 25; not in a replay or after a tap-in) or watch the replay (button
 // 24, when one was recorded, the mode allows it, the hole was not conceded and the UI flag
 // GUI_IsAwardUIAnimating reads is clear), and button 0 moves the display on (in split screen too); for a CPU,
 // button 0 on any pad does.
 void GM_DoPostShotInHoleUI(int nPlayer) {
     View* pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     f32   vOffset[4] = {0.0f, 0.0f, 0.0f, 0.5f};
-    if ((gPlayers[nPlayer].uFlags & 8) && CameraController_IsFadeOutDone(pView)) {
+    if ((gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && CameraController_IsFadeOutDone(pView)) {
         GM_EndOfGolferTurn(nPlayer);
         fn_80062D0C(nPlayer);
         return;
@@ -1058,7 +1058,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
     if (fn_8002E8B4(nPlayer) && gSession.nSplitScreen == 0) {
         if (gSession.bReplay == 0
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x19, 0)) &&
-            !(gPlayers[nPlayer].uFlags & 8)) {
+            !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
             if (GM_PlayerTakeMulligan(nPlayer)) {
                 fn_80062D0C(nPlayer);
             }
@@ -1094,8 +1094,9 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 // up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (bPlanReady)
 // goes on (yes, after fn_8006AAB4 records the shot again). Then yes with bPlanReady; no while
-// animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a scripted answer
-// in uFlags bit 1 (with bit 0); otherwise one time in 10 two or more under par, else one in 4.
+// animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a replay
+// does what the shot did the first time (REPLAYFLAG_REMOVE_BALL); otherwise one time in 10 two or
+// more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
     if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
         return 0;
@@ -1131,8 +1132,8 @@ int GM_ChooseRemoveBallState(int nPlayer) {
         gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].nClass != SURFCLASS_GREEN_e) {
         return 0;
     }
-    if (gPlayers[nPlayer].uFlags & 1) {
-        return (gPlayers[nPlayer].uFlags >> 1) & 1;
+    if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_REPLAYING) {
+        return (gPlayers[nPlayer].replayFlags & REPLAYFLAG_REMOVE_BALL) != 0;
     }
     if (GM_GetCurrentHolePar() - gPlayers[nPlayer].nStrokes[gpGame->nCurHole] > 1) {
         if (Misc_RandFunc(RANDOM_PRESENTATION) % 10 == 0) {
@@ -1148,11 +1149,11 @@ int GM_ChooseRemoveBallState(int nPlayer) {
 // none when the mode has post-shot animations and the ball is behind the camera), then on one
 // screen the look-ahead copy (ballBefore) runs on within a budget of 0.83 ms minus what the real
 // ball took, until it comes to rest (event 0x3C and its outcome recorded). Then, when
-// SitDev_PredictedEmotionAvailable allows and the mode has post-shot reactions: a scripted reaction
-// (uFlags bit 0) starts animation 9 once the ball passes the saved distance (timedReactionDist, with bit 2);
-// otherwise, for outcomes 8 and 9, once per shot when the ball is 2 to 5.5 from the pin and near
-// the closest it got, a look-ahead holed at par or better starts it half the time and a look-ahead
-// miss that came within 0.2 always does.
+// SitDev_PredictedEmotionAvailable allows and the mode has post-shot reactions: a replay of a shot
+// the golfer reacted to early (REPLAYFLAG_EARLY_REACTION) starts animation 9 once the ball is nearer the
+// pin than it was then (timedReactionDist); otherwise, for outcomes 8 and 9, once per shot when the
+// ball is 2 to 5.5 from the pin and near the closest it got, a look-ahead holed at par or better
+// starts it half the time and a look-ahead miss that came within 0.2 always does.
 void GM_SimulateBallMovement(int nPlayer) {
     int nSteps = 0;
     u64 t0;
@@ -1199,7 +1200,7 @@ void GM_SimulateBallMovement(int nPlayer) {
             }
             if (gPlayers[nPlayer].ballBefore.nState == 1 || gPlayers[nPlayer].ballBefore.nState == 5 ||
                 gPlayers[nPlayer].ballBefore.nState == 0) {
-                if (!(gPlayers[nPlayer].uFlags & 8)) {
+                if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
                     EVENT_Trigger(nPlayer, 0x3C, 0, -1);
                     fn_8006B2C4(nPlayer, 1);
                 }
@@ -1214,8 +1215,9 @@ void GM_SimulateBallMovement(int nPlayer) {
             bOn     = GM_IsValidPostShotGameType();
             fDist   = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
             if (bOn) {
-                if (gPlayers[nPlayer].uFlags & 1) {
-                    if ((gPlayers[nPlayer].uFlags & 4) && fDist < gPlayers[nPlayer].timedReactionDist) {
+                if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_REPLAYING) {
+                    if ((gPlayers[nPlayer].replayFlags & REPLAYFLAG_EARLY_REACTION) &&
+                        fDist < gPlayers[nPlayer].timedReactionDist) {
                         CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
                     }
                 } else if (bReact) {
@@ -1224,13 +1226,13 @@ void GM_SimulateBallMovement(int nPlayer) {
                         if (gPlayers[nPlayer].ballBefore.nLie == LIE_INCUP_e &&
                             GameAnalysis_IsPuttFor(nPlayer) <= 0) {
                             if (Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50) {
-                                gPlayers[nPlayer].uFlags |= 4;
+                                gPlayers[nPlayer].replayFlags |= REPLAYFLAG_EARLY_REACTION;
                                 gPlayers[nPlayer].timedReactionDist = fDist;
                                 CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
                             }
                         } else if (gPlayers[nPlayer].ballBefore.nLie != LIE_INCUP_e &&
                                    gPlayers[nPlayer].ballBefore.fClosest < 0.2f) {
-                            gPlayers[nPlayer].uFlags |= 4;
+                            gPlayers[nPlayer].replayFlags |= REPLAYFLAG_EARLY_REACTION;
                             gPlayers[nPlayer].timedReactionDist = fDist;
                             CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_REACTION);
                         }

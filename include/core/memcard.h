@@ -148,7 +148,7 @@ typedef struct SaveImage {
     u32  uFlags;                // 0x02040  MC_SAVE_* below
     GameOptions options;        // 0x02044  gSession.options
     SaveRecords records;        // 0x020CC
-    Replay aReplay[NUM_SAVE_REPLAYS];           // 0x06CF8  saved shots (gReplayData)
+    REPLAY_MOMENT_t aReplay[NUM_SAVE_REPLAYS];  // 0x06CF8  saved shots (gReplayData)
     SaveProfile aProfile[NUM_SAVE_PROFILES];    // 0x0B8C0
     s32  nLastSavedProfile;     // 0x4D0C0  -> gMCLastSavedProfile when MC_SAVE_LAST_PROFILE is set
     SaveTrailer trailer;        // 0x4D0C4

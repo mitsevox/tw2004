@@ -350,7 +350,7 @@ s32 MC_LoadReplay(MCCardPos* pPos) {
         if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
             nResult = MC_ERR_BADDATA;
         } else if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(nReplay)) {
-            Mem_cpy(&gReplayData, &gpMCReplayReadImage->aReplay[nReplay], sizeof(Replay));
+            Mem_cpy(&gReplayData, &gpMCReplayReadImage->aReplay[nReplay], sizeof(REPLAY_MOMENT_t));
             nResult = 0;
         } else {
             nResult = -16;
@@ -412,7 +412,7 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
         if (i == NUM_SAVE_REPLAYS) return -17;
         nReplay = i;
     }
-    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(Replay));
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(REPLAY_MOMENT_t));
     gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
     gpMCReplayWriteImage->trailer.aMagic[0] = '@';
     gpMCReplayWriteImage->trailer.aMagic[1] = 'B';
@@ -472,7 +472,7 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
         if (i == NUM_SAVE_REPLAYS) return -17;
         nReplay = i;
     }
-    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(Replay));
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(REPLAY_MOMENT_t));
     gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
     gpMCReplayWriteImage->trailer.aMagic[0] = '@';
     gpMCReplayWriteImage->trailer.aMagic[1] = 'B';

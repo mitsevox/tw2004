@@ -1251,7 +1251,8 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
     if (Player_IsCPU(nPlayer) || gPlayers[nPlayer].perfect) {
         fPower = gPlayers[nPlayer].fPower;
         fPower *= EXPERT_StrengthMultiplier(nPlayer);
-        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e && !(gPlayers[nPlayer].uFlags & 8)) {
+        if (gPlayers[nPlayer].nShotKind == SHOT_TYPE_PUTT_e &&
+            !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
             fPower *= 1.05f;
             if (fPower < 0.1f) {
                 fPower = 0.1f;
@@ -1328,7 +1329,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
         fPower = fPower - fError;
     }
 clamp:
-    if (!(gPlayers[nPlayer].uFlags & 8)) {
+    if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
         if (fPower > 1.5f) {
             fPower = 1.5f;
         } else if (fPower < 0.05f) {

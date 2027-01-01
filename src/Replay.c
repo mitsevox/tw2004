@@ -1,11 +1,11 @@
-// Replay.c: the shot replay. Before a shot it saves the player as he was and the conditions
-// (gReplayData, game.h, and the buffer at gpReplayBuffer), keeps the spin he put on the ball, and
-// puts it all back to replay the shot or to take it back.
+// Replay.c: the shot replay. Before a shot it saves the player and the conditions (gReplayData
+// and gpReplayBuffer), keeps the spin put on the ball in flight, and puts it all back to replay the
+// shot or to take it back (a mulligan).
 
 #include "game.h"
 #include "terrain.h"
 
-Replay gReplayData;
+REPLAY_MOMENT_t gReplayData;
 
 ReplayBuffer* gpReplayBuffer;
 
@@ -23,18 +23,19 @@ void REPLAY_Init(void) {
     gReplayData.bShotSaved = 0;
 }
 
-// Before nPlayer's shot: save everything a replay of it needs (a new random seed, the player, his
-// save profile, the record tables, the UI queues and the conditions), unless a saved replay is
-// playing. A CPU's shot, or one with uFlags bit 3 set, turns in-flight replays off.
+// Saves what it takes to replay the shot nPlayer is about to hit, or to take it back: a new random
+// seed, the player, their save profile, the record tables, the display queues' counts and the
+// conditions. Nothing changes during a replay. A CPU's shot or a tap-in is not saved, and leaves no
+// shot to replay.
 void REPLAY_Save(int nPlayer) {
-    s32 nMode;
+    s32 nWeather;
 
     if (gSession.bReplay) return;
     if (Player_IsCPU(nPlayer)) {
         gReplayData.bShotSaved = 0;
         return;
     }
-    if (gPlayers[nPlayer].uFlags & 8) {
+    if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) {
         gReplayData.bShotSaved = 0;
         return;
     }
@@ -44,18 +45,18 @@ void REPLAY_Save(int nPlayer) {
     Mem_cpy(&gReplayData.player, &gPlayers[nPlayer], sizeof(Player));
     Mem_cpy(&gpReplayBuffer->profile, &gpSaveData[nPlayer], sizeof(SaveProfile));
     Mem_cpy(&gpReplayBuffer->records, gSession.aCourseRecord, sizeof(SaveRecords));
-    gpReplayBuffer->aQueueCount[0] = gNumRecordMessages;
-    gpReplayBuffer->aQueueCount[1] = gNumPrizeMessages;
-    gpReplayBuffer->aQueueCount[2] = gNumTrophyMessages;
-    gpReplayBuffer->aQueueCount[3] = gNumUnlockMessages;
-    gpReplayBuffer->aQueueCount[4] = gNumGolferUnlockMessages;
-    gpReplayBuffer->aQueueCount[5] = gNumUnshownMessages;
-    gpReplayBuffer->aQueueCount[6] = gNumTourAwardMessages;
-    gpReplayBuffer->aQueueCount[7] = gNumMedalMessages;
-    gpReplayBuffer->aQueueCount[8] = gNumQueue8Messages;
-    gpReplayBuffer->aQueueCount[9] = gNumQueue9Messages;
-    gpReplayBuffer->aQueueCount[10] = gNumEventWonMessages;
-    gpReplayBuffer->aQueueCount[11] = gNumLadderMessages;
+    gpReplayBuffer->nNumRecordMessages = gNumRecordMessages;
+    gpReplayBuffer->nNumPrizeMessages = gNumPrizeMessages;
+    gpReplayBuffer->nNumTrophyMessages = gNumTrophyMessages;
+    gpReplayBuffer->nNumUnlockMessages = gNumUnlockMessages;
+    gpReplayBuffer->nNumGolferUnlockMessages = gNumGolferUnlockMessages;
+    gpReplayBuffer->nNumUnshownMessages = gNumUnshownMessages;
+    gpReplayBuffer->nNumTourAwardMessages = gNumTourAwardMessages;
+    gpReplayBuffer->nNumMedalMessages = gNumMedalMessages;
+    gpReplayBuffer->nNumQueue8Messages = gNumQueue8Messages;
+    gpReplayBuffer->nNumQueue9Messages = gNumQueue9Messages;
+    gpReplayBuffer->nNumEventWonMessages = gNumEventWonMessages;
+    gpReplayBuffer->nNumLadderMessages = gNumLadderMessages;
     gReplayData.nCourse = Game_GetCourse();
     gReplayData.nHole = Game_GetCurHoleNum();
     gReplayData.nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
@@ -63,9 +64,9 @@ void REPLAY_Save(int nPlayer) {
     gReplayData.nPinSet = Game_CurrentPinSet();
     gReplayData.nWindDir = Wind_GetPhysicsDirection();
     gReplayData.nWindSpeed = Wind_GetPhysicsSpeed();
-    nMode = gSession.options.nWeather;
-    gReplayData.nWeather = nMode;
-    if (nMode == WEATHER_OPTION_CHANGING) {
+    nWeather = gSession.options.nWeather;
+    gReplayData.nWeather = nWeather;
+    if (nWeather == WEATHER_OPTION_CHANGING) {
         if (Weather_IsRaining()) {
             gReplayData.nWeather = WEATHER_OPTION_RAIN;
         } else {
@@ -82,95 +83,95 @@ void REPLAY_Save(int nPlayer) {
     gReplayData.bShotSaved = 1;
 }
 
-// While in-flight replays are on, the saved player uses this controller.
-void REPLAY_ResetController(int nPlayer, int nController) {
+// Gives the saved player this controller: a tap-in is struck with CONTROLLER_CPU set, and the player's
+// own goes back after it.
+void REPLAY_ResetController(int nPlayer, int controller) {
     if (gReplayData.bShotSaved) {
-        gReplayData.player.nController = nController;
+        gReplayData.player.nController = controller;
     }
 }
 
-// While in-flight replays are on, keep the spin put on the ball.
-void REPLAY_SaveSpin(int nPlayer, f32 fForwardSpin, f32 fSideSpin) {
+// Keeps the spin the player put on the ball in flight, as of its first bounce.
+void REPLAY_SaveSpin(int nPlayer, f32 forwardSpin, f32 sideSpin) {
     if (gReplayData.bShotSaved) {
-        gReplayData.fForwardSpin = fForwardSpin;
-        gReplayData.fSideSpin = fSideSpin;
+        gReplayData.fForwardSpin = forwardSpin;
+        gReplayData.fSideSpin = sideSpin;
     }
 }
 
-// The saved spin, or none when in-flight replays are off.
-void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin) {
+// The saved shot's spin; none when no shot is saved.
+void REPLAY_GetSpin(int nPlayer, f32* forwardSpin, f32* sideSpin) {
     if (gReplayData.bShotSaved) {
-        *pForwardSpin = gReplayData.fForwardSpin;
-        *pSideSpin = gReplayData.fSideSpin;
+        *forwardSpin = gReplayData.fForwardSpin;
+        *sideSpin = gReplayData.fSideSpin;
     } else {
-        *pForwardSpin = 0.0f;
-        *pSideSpin = 0.0f;
+        *forwardSpin = 0.0f;
+        *sideSpin = 0.0f;
     }
 }
 
-// Starts replaying nPlayer's saved shot: the seed, the player (keeping his ball, uFlags and
-// timedReactionDist, and setting uFlags bit 0), the record tables, his save profile and the UI queues
-// come back.
+// Puts nPlayer back to just before the saved shot, so that the same shot can be hit again, and turns
+// the replay on. The player keeps ballBefore and how the golfer reacted (replayFlags,
+// timedReactionDist), which the replay repeats.
 void REPLAY_Play(int nPlayer) {
-    Ball ball;
-    u32 uFlags;
-    f32 fEEC;
+    Ball ballCopy;
+    u32 oldReplayFlags;
+    f32 oldReactionDist;
 
     if (gReplayData.bShotSaved) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        Mem_cpy(&ball, &gPlayers[nPlayer].ballBefore, sizeof(Ball));
-        uFlags = gPlayers[nPlayer].uFlags;
-        fEEC = gPlayers[nPlayer].timedReactionDist;
+        Mem_cpy(&ballCopy, &gPlayers[nPlayer].ballBefore, sizeof(Ball));
+        oldReplayFlags = gPlayers[nPlayer].replayFlags;
+        oldReactionDist = gPlayers[nPlayer].timedReactionDist;
         Mem_cpy(&gPlayers[nPlayer], &gReplayData.player, sizeof(Player));
-        Mem_cpy(&gPlayers[nPlayer].ballBefore, &ball, sizeof(Ball));
-        gPlayers[nPlayer].uFlags = uFlags;
-        gPlayers[nPlayer].timedReactionDist = fEEC;
-        gPlayers[nPlayer].uFlags |= 1;
+        Mem_cpy(&gPlayers[nPlayer].ballBefore, &ballCopy, sizeof(Ball));
+        gPlayers[nPlayer].replayFlags = oldReplayFlags;
+        gPlayers[nPlayer].timedReactionDist = oldReactionDist;
+        gPlayers[nPlayer].replayFlags |= REPLAYFLAG_REPLAYING;
         gPlayers[nPlayer].swing.tcsInitialized = 0;
         Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(SaveRecords));
         Mem_cpy(&gpSaveData[nPlayer], &gpReplayBuffer->profile, sizeof(SaveProfile));
-        gNumRecordMessages = gpReplayBuffer->aQueueCount[0];
-        gNumPrizeMessages = gpReplayBuffer->aQueueCount[1];
-        gNumTrophyMessages = gpReplayBuffer->aQueueCount[2];
-        gNumUnlockMessages = gpReplayBuffer->aQueueCount[3];
-        gNumGolferUnlockMessages = gpReplayBuffer->aQueueCount[4];
-        gNumUnshownMessages = gpReplayBuffer->aQueueCount[5];
-        gNumTourAwardMessages = gpReplayBuffer->aQueueCount[6];
-        gNumMedalMessages = gpReplayBuffer->aQueueCount[7];
-        gNumQueue8Messages = gpReplayBuffer->aQueueCount[8];
-        gNumQueue9Messages = gpReplayBuffer->aQueueCount[9];
-        gNumEventWonMessages = gpReplayBuffer->aQueueCount[10];
-        gNumLadderMessages = gpReplayBuffer->aQueueCount[11];
+        gNumRecordMessages = gpReplayBuffer->nNumRecordMessages;
+        gNumPrizeMessages = gpReplayBuffer->nNumPrizeMessages;
+        gNumTrophyMessages = gpReplayBuffer->nNumTrophyMessages;
+        gNumUnlockMessages = gpReplayBuffer->nNumUnlockMessages;
+        gNumGolferUnlockMessages = gpReplayBuffer->nNumGolferUnlockMessages;
+        gNumUnshownMessages = gpReplayBuffer->nNumUnshownMessages;
+        gNumTourAwardMessages = gpReplayBuffer->nNumTourAwardMessages;
+        gNumMedalMessages = gpReplayBuffer->nNumMedalMessages;
+        gNumQueue8Messages = gpReplayBuffer->nNumQueue8Messages;
+        gNumQueue9Messages = gpReplayBuffer->nNumQueue9Messages;
+        gNumEventWonMessages = gpReplayBuffer->nNumEventWonMessages;
+        gNumLadderMessages = gpReplayBuffer->nNumLadderMessages;
         gSession.bReplay = 1;
     }
 }
 
-// Ends a saved replay's playback.
 void REPLAY_Stop(void) {
     if (gSession.bReplay) {
         gSession.bReplay = 0;
     }
 }
 
-// Puts back what REPLAY_Save saved before nPlayer's shot (the player whole, his save profile, the
-// record tables and the UI queues), then Ter_StopCrowdAnimation(1).
+// Takes the saved shot back (a mulligan): nPlayer, their save profile, the record tables and the
+// display queues' counts are again as they were before it, and the crowd's animation stops.
 void REPLAY_Restore(int nPlayer) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer], &gReplayData.player, sizeof(Player));
         Mem_cpy(&gpSaveData[nPlayer], &gpReplayBuffer->profile, sizeof(SaveProfile));
         Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(SaveRecords));
-        gNumRecordMessages = gpReplayBuffer->aQueueCount[0];
-        gNumPrizeMessages = gpReplayBuffer->aQueueCount[1];
-        gNumTrophyMessages = gpReplayBuffer->aQueueCount[2];
-        gNumUnlockMessages = gpReplayBuffer->aQueueCount[3];
-        gNumGolferUnlockMessages = gpReplayBuffer->aQueueCount[4];
-        gNumUnshownMessages = gpReplayBuffer->aQueueCount[5];
-        gNumTourAwardMessages = gpReplayBuffer->aQueueCount[6];
-        gNumMedalMessages = gpReplayBuffer->aQueueCount[7];
-        gNumQueue8Messages = gpReplayBuffer->aQueueCount[8];
-        gNumQueue9Messages = gpReplayBuffer->aQueueCount[9];
-        gNumEventWonMessages = gpReplayBuffer->aQueueCount[10];
-        gNumLadderMessages = gpReplayBuffer->aQueueCount[11];
+        gNumRecordMessages = gpReplayBuffer->nNumRecordMessages;
+        gNumPrizeMessages = gpReplayBuffer->nNumPrizeMessages;
+        gNumTrophyMessages = gpReplayBuffer->nNumTrophyMessages;
+        gNumUnlockMessages = gpReplayBuffer->nNumUnlockMessages;
+        gNumGolferUnlockMessages = gpReplayBuffer->nNumGolferUnlockMessages;
+        gNumUnshownMessages = gpReplayBuffer->nNumUnshownMessages;
+        gNumTourAwardMessages = gpReplayBuffer->nNumTourAwardMessages;
+        gNumMedalMessages = gpReplayBuffer->nNumMedalMessages;
+        gNumQueue8Messages = gpReplayBuffer->nNumQueue8Messages;
+        gNumQueue9Messages = gpReplayBuffer->nNumQueue9Messages;
+        gNumEventWonMessages = gpReplayBuffer->nNumEventWonMessages;
+        gNumLadderMessages = gpReplayBuffer->nNumLadderMessages;
         gPlayers[nPlayer].swing.tcsInitialized = 0;
         Ter_StopCrowdAnimation(1);
     }

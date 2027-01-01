@@ -516,7 +516,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `p = arr; p += n;` instead of `&arr[n]`** keeps the element address, not the index
   (Stream_Progress 98.8 -> 99.8, File_ReadAsyncEx 93.8 -> 99.6).
 - **[verified] Copy a real struct member, not a cast byte array:** the struct copy keeps the original's
-  load/store order (FE_MessageTable GM_vShowAwardReplay 86 -> 100 with `SaveProfile.aReplay` as `Replay[5]`).
+  load/store order (FE_MessageTable GM_vShowAwardReplay 86 -> 100 with `SaveProfile.aReplay` as `REPLAY_MOMENT_t[5]`).
 - **[verified] Indexing a struct's array through a `u8*`** (`&((u8*)p->data)[p->uPos]`, not
   `&p->data[p->uPos]`) adds the index to the struct pointer first and folds the array offset into the
   loads (Stream_ParseBufs exact).

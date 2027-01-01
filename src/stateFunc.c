@@ -544,7 +544,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     DynObj_DivotHide(pOwnBall->vPos, nPlayer);
     gPlayers[nPlayer].bUsedMulligan = 0;
     gPlayers[nPlayer].bPlanReady = 0;
-    gPlayers[nPlayer].uFlags     = 0;
+    gPlayers[nPlayer].replayFlags = 0;
     EVENT_Trigger(nPlayer, 7, 0, -1);
     GameEffects_TargetGameBreakerTrigger(nPlayer);
     fn_80062B68(nPlayer);
@@ -656,7 +656,7 @@ static void STATEFUNC_SwingExit(int nPlayer) {
 }
 
 // State 11 begins: the swing animation. The camera is 12 in a replay, else one of the three
-// special swing cameras (20..22) the view offers, else 13. A tap-in (player flag 8) takes the
+// special swing cameras (20..22) the view offers, else 13. A tap-in takes the
 // tap-in state, anything else a swing blend (CharacterState_AddSKABlendData, two variants by
 // camera) with full IK weight; the ball is teed up on the tee, super slow-mo goes on and the live
 // ball's state is cleared for the launch.
@@ -682,7 +682,7 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
     CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
     gPlayers[nPlayer].pChar->nCurState = CHARANIM_DOWNSWING;
     gPlayers[nPlayer].pChar->nTargetState = CHARANIM_DOWNSWING;
-    if (gPlayers[nPlayer].uFlags & 8) {
+    if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) {
         CharacterState_SetTapInState(gPlayers[nPlayer].pChar);
     } else {
         if (GolfCamera_IsSlowMoSwingCamActive() || GolfCamera_Choose3ScreenCam(pV, nPlayer) ||
@@ -1204,7 +1204,7 @@ void STATEFUNC_SimulateInit(int nPlayer) {
 
 // State 12: the ball is in flight. Once the view's latch (fn_80062DD4) is set and its value
 // (fn_80062DCC) passes 0.5: GM_PlayerTookShot, the replay stops, holed -> state 13, else state 14.
-// Before that a ball that has come to rest sets the latch (a tap-in, flag 8, becomes LIE_INCUP_e).
+// Before that a ball that has come to rest sets the latch (a tap-in becomes LIE_INCUP_e).
 // The swing phase keeps running (the spin window); buttons 22/23 (any pad for a CPU) drive
 // GameEffects_SetDoubleTime/GameEffects_SetHalfTime. A live human outside split screen (and not while
 // GUI_IsPausedOrPostShotUIAnimating or Lessons_IsRunning): button 24 with a replay recorded (and the game
@@ -1236,7 +1236,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
             if (*pState != 5) {
                 *pState = 0;
             }
-            if (gPlayers[nPlayer].uFlags & 8) {
+            if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) {
                 gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
             }
             fn_80062DB8(pV, 1);
@@ -1274,7 +1274,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
     if (Lessons_IsRunning()) return;
     if (gReplayData.bShotSaved != 0 && gpGame->bAllowReplays != 0) {
         if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x18, 0)) &&
-            !(gPlayers[nPlayer].uFlags & 8) &&
+            !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) &&
             (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED && !GUI_IsAwardUIAnimating() &&
             !(gPlayers[nPlayer].pChar->uCharFlags & 0x40)) {
             if (gPlayers[nPlayer].ballBefore.nState != 0) {
@@ -1292,7 +1292,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
         }
     }
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x19, 0)) &&
-        !(gPlayers[nPlayer].uFlags & 8) && GM_PlayerTakeMulligan(nPlayer)) {
+        !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && GM_PlayerTakeMulligan(nPlayer)) {
         REPLAY_Stop();
         if (GolfCamera_IsMatrixCamActive()) {
             GolfCamera_DisableMatrixCam();
@@ -1344,7 +1344,7 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
         GolfCamera_SetPostShowPostShotAnimations(pV, GM_ShowPostShotAnimation(nPlayer));
         if (gpGame->nPostShotAnimationsMode != GM_ANIMS_OFF && pV->script.nFade != CAMFADE_OUT &&
             pV->script.nFade != CAMFADE_OUT_DONE) {
-            if (!(gPlayers[nPlayer].uFlags & 8) || fn_8006AA9C(nPlayer) == 2) {
+            if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) || fn_8006AA9C(nPlayer) == 2) {
                 if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION
                     && CharacterState_GetTargetSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION &&
                     GolfCamera_ShowPostShotAnimations(pV)) {
@@ -1357,7 +1357,7 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
     }
     if (GolfCamera_ShowPostRemoveBall(pV) && pV->nCurCamera != 0x10 && pV->script.nFade != CAMFADE_OUT
         && pV->script.nFade != CAMFADE_OUT_DONE) {
-        gPlayers[nPlayer].uFlags |= 2;
+        gPlayers[nPlayer].replayFlags |= REPLAYFLAG_REMOVE_BALL;
         GOLFERSTATE_Switch(GS_FADE_TO_REMOVE_BALL, nPlayer);
         return;
     }
@@ -1483,7 +1483,8 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         if (gReplayData.bShotSaved != 0) {
             if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x18, 0))
                 && gpGame->bAllowReplays != 0 &&
-                !(gPlayers[nPlayer].uFlags & 8) && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED &&
+                !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) &&
+                (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED &&
                 !GUI_IsAwardUIAnimating() &&
                 !(gPlayers[nPlayer].pChar->uCharFlags & 0x40)) {
                 lbl_80281E10 = 1;
@@ -1578,7 +1579,7 @@ static void STATEFUNC_TapInInit(int nPlayer) {
     Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nClub);
     Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].nShotKind);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
-    gPlayers[nPlayer].uFlags |= 8;
+    gPlayers[nPlayer].replayFlags |= REPLAYFLAG_TAP_IN;
     gPlayers[nPlayer].distanceToPin = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
     GUI_HideAllHelpTips();
     ViewController_GetIndexedViewController(gPlayers[nPlayer].nView[0])->bFlagOut = 1;

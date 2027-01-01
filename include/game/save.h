@@ -234,30 +234,30 @@ typedef struct SkinChoices {
 } SkinChoices;
 LAYOUT_ASSERT(SkinChoices, 0x5A7C);
 
-// A saved shot (gReplayData): the seed, player 0 as it was, and the conditions.
-typedef struct Replay {
+// A saved shot (gReplayData): the random seed, the player as the shot was struck, and the conditions.
+typedef struct REPLAY_MOMENT_t {
     u32    nSeed;               // 0x000
     u8     unk4[4];
-    Player player;              // 0x008  player 0 before the shot
+    Player player;              // 0x008  the player just before the shot
     s32    nCourse;             // 0xF00
     s16    nHole;               // 0xF04
     s8     nTeeSet;             // 0xF06
     s8     nPinSet;             // 0xF07  the session's pin set when the shot was saved
     f32    fForwardSpin;        // 0xF08  } the spin the player put on the shot in flight
     f32    fSideSpin;           // 0xF0C  } (REPLAY_SaveSpin)
-    u8     bShotSaved;          // 0xF10  a shot is saved; without it the REPLAY_ functions do nothing
+    u8     bShotSaved;          // 0xF10  a shot is saved here and can be replayed
     u8     unkF11;
-    s16    nWeather;            // 0xF12  the weather option (option 2, changing, saved as 3 or 4)
-    s16    nWeatherAmount;      // 0xF14  the weather amount x 100; forced (PlayNow_ForceWeather)
-                                //        for options 1..3 (GameModeReplay.c)
+    s16    nWeather;            // 0xF12  the weather option (WEATHER_OPTION_*); changing weather is
+                                //        saved as what it was: rain or clear
+    s16    nWeatherAmount;      // 0xF14  how hard it rained (Weather_GetRainStrength) x 100
     s16    nWindDir;            // 0xF16
     s16    nWindSpeed;          // 0xF18
     s16    nGreenSpeed;         // 0xF1A  -> Physics_SetGreenSpeedByType
     s16    nFairwaySpeed;       // 0xF1C  -> Physics_SetFairwaySpeedByType
     s16    nRough;              // 0xF1E  -> Physics_SetRoughLengthByType
     s16    nStrokes;            // 0xF20  strokes on the hole before the shot
-} Replay;
-LAYOUT_ASSERT(Replay, 0xF28);
+} REPLAY_MOMENT_t;
+LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 
 #define SAVE_NUM_RTE_AWARDS 75  // SaveProfile.aRTEAward: the real-time event award ids
 
@@ -324,7 +324,7 @@ typedef struct SaveProfile {
     Award aAward[39];           // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
-    Replay aReplay[5];          // 0x00438  a Replay each, saved with awards 0, 6, 9, 3 and 13
+    REPLAY_MOMENT_t aReplay[5]; // 0x00438  a saved shot each, kept with awards 0, 6, 9, 3 and 13
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from GM_Earnings_PayRoundGoals; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)

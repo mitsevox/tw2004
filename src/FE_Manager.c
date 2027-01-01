@@ -266,8 +266,8 @@ void FE_PlayIntroMovies(void) {
 // Sets a trophy ball's saved shot up to be replayed (the trophy room, menu message
 // GM_vShowAwardReplay): copies it into gReplayData, then game mode 10 (the replay) with its golfer
 // as player 0's and its course.
-void FE_PlayTrophyBallHighlight(Replay* pReplay) {
-    Mem_cpy(&gReplayData, pReplay, sizeof(Replay));
+void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay) {
+    Mem_cpy(&gReplayData, pReplay, sizeof(REPLAY_MOMENT_t));
     GM_SetModeType(GM_Replay_mode);
     Session_SetGolfer(gReplayData.player.golfer.nIndex, 0);
     GM_SetCurrentCourse(gReplayData.nCourse);

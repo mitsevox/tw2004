@@ -3226,11 +3226,11 @@ static void GM_vGetTourCardLevel(MsgArg* pArgs, MsgArg* pResult) {
 // FE_PlayTrophyBallHighlight copies the replay into gReplayData and sets up game mode 10 with its golfer and
 // course.
 static void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
-    Replay replay0;
-    Replay replay6;
-    Replay replay9;
-    Replay replay3;
-    Replay replay13;
+    REPLAY_MOMENT_t replay0;
+    REPLAY_MOMENT_t replay6;
+    REPLAY_MOMENT_t replay9;
+    REPLAY_MOMENT_t replay3;
+    REPLAY_MOMENT_t replay13;
 
     gpFEProfile->bAwardReplay = 1;
     gpFEProfile->nUnreadAwardReplay = pArgs[1].i;

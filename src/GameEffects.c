@@ -359,7 +359,7 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
 }
 
 // A predicted GameBreaker starts while the ball flies (SitDev's actions fire it), for a human
-// (player flag 8 clear), none up yet; never in the demo, a replay or split screen, with
+// (not on a tap-in), none up yet; never in the demo, a replay or split screen, with
 // gSession.bDemo set, or when the mode allows no GameBreakers (gpGame->bAllowGameBreakers clear).
 // The ball must still be at least 1 (club 25, the putter), 10 (a drive, nShotKind 1) or 5 (any
 // other shot) from the look-ahead ball across the ground, bHitPin clear and a course loaded. Half
@@ -386,7 +386,8 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
         gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
-    if (!(gPlayers[nPlayer].uFlags & 8) && !Player_IsCPU(nPlayer) && gGameEffects.bGameBreaker != 1) {
+    if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && !Player_IsCPU(nPlayer) &&
+        gGameEffects.bGameBreaker != 1) {
         GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].ballBefore.vPos, v);
         v[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(v));

@@ -446,15 +446,19 @@ typedef struct Player {
     u8   unkEE1[3];
     s32  shotClockExpiredCount; // 0xEE4  2 or 3 picks a message after a shot (GM_PlayerTookShot); nothing
                                 //        sets it
-    u32  uFlags;                // 0xEE8  0x1 a scripted reaction, 0x2 set as the ball is taken out
-                                //        of the hole (GS_FADE_TO_REMOVE_BALL), 0x4 the early
-                                //        reaction has played, 0x8 a tap-in (STATEFUNC_TapInInit)
+    u32  replayFlags;           // 0xEE8  REPLAYFLAG_*: what a replay of the shot has to repeat
     f32  timedReactionDist;     // 0xEEC  distance to the pin when the early reaction started
                                 //        (GM_SimulateBallMovement)
     u32  BPtargetFlags;         // 0xEF0  BPTARGET_CAN_PLACE, BPTARGET_ON_CUP
     u8   unkEF4[0xEF8 - 0xEF4];
 } Player;
 LAYOUT_ASSERT(Player, 0xEF8);
+
+// Player.replayFlags, cleared as a swing starts (STATEFUNC_SwingInit).
+#define REPLAYFLAG_REPLAYING      0x1   // the shot is being replayed (REPLAY_Play)
+#define REPLAYFLAG_REMOVE_BALL    0x2   // the golfer took the ball out of the cup after it
+#define REPLAYFLAG_EARLY_REACTION 0x4   // the golfer reacted before the ball stopped, at timedReactionDist
+#define REPLAYFLAG_TAP_IN         0x8   // the shot is a tap-in the game plays for the player
 
 // A record: the value and who holds it (gSession.aAllTimeRecords, aSkillZoneRecords, aLongDriveRecords).
 typedef struct RecordEntry {
