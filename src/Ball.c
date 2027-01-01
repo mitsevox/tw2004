@@ -1785,11 +1785,12 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_Mat
     return 1;
 }
 
-// Whether the ball's hit on a dynamic object counts. It always does on anything but an animal. An
-// animal must have a bounding radius of 1 in or more and not be spinning from an earlier hit, and the
-// ball must be within 8 in of its centre along z, and no further on the level from the hit point than
-// the root of the radius squared plus 2 ft squared. Then the ball is stopped 8 in from the centre along
-// z (normal +-z), and a real ball sets the animal spinning by how far off centre and how fast it hit.
+// Whether the ball really hit the object DynObj_FindBallHit found: always, unless it is an animal
+// (DYNOBJ_TYPE_ANIMAL). An animal is missed while it still spins, when its bounding sphere's radius is
+// under 1 in, when pHit is further from the ball along the ground than the radius and 2 ft allow
+// (their squares added), and when the ball is more than 8 in from its center along z.
+// A hit pushes the ball out along z (normal +-z) to 8 in from the center, and a real ball sets the
+// animal spinning, faster the further off center and the harder it hit.
 static u8 Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal) {
     DynObjAnimal* pAnimal = (DynObjAnimal*)pObj;
     f32 vCenter[4];
