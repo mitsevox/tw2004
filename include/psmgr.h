@@ -1,5 +1,5 @@
-// psmgr.h: PsMgr.c, the manager of the weather particle effects. Its callers ask for an effect by
-// kind (0-3); on the GameCube only kind 0, the rain (GoShaderObject_Rain_Gc.c), does anything.
+// psmgr.h: the weather's particle effects (PsMgr.c) and the particle emitters (UFstPart.c and
+// PsBallFx.c).
 
 #ifndef PSMGR_H
 #define PSMGR_H
@@ -7,7 +7,8 @@
 #include "engine.h"
 #include "unsorted/cull.h"      // Camera
 
-// The effects, by the weather weather.c starts them for.
+// The kinds of weather effect, by the weather weather.c starts them for. Only PS_KIND_RAIN, the rain
+// shader object (rain.h), is ever made; the others do nothing.
 enum {
     PS_KIND_RAIN = 0,
     PS_KIND_RAIN_1 = 1,         // } started and stopped with the rain
@@ -16,28 +17,33 @@ enum {
     PS_NUM_KINDS = 4
 };
 
+#define PS_MAX_TEXTURES       20
+#define PS_TEXTURE_NAME_SIZE  9     // eight letters and the 0
+
 // PsMgr.c's state, reached through gpPsMgrState (it points at gPsMgrState).
 typedef struct PsMgrState {
     s32  unk0;                  // 0x0
-    s32  nFrameToggle;          // 0x4  flipped by PsMgr_StartFrame, cleared by PsMgr_Init
+    s32  nFrameToggle;          // 0x4  0 or 1 in turn, a frame each; nothing else uses it
 } PsMgrState;
 LAYOUT_ASSERT(PsMgrState, 0x8);
 
 extern PsMgrState gPsMgrState;
 extern PsMgrState* gpPsMgrState;
 extern void* gPsMgrEffects[PS_NUM_KINDS];   // each kind's effect object (NULL: none)
-extern char gPsMgrTextureNames[20][9];      // the names listed by the 'sfxd' object (fn_800A29B4)
+// The particle emitters' textures, by number (ParticleParams.nTexture), from the 'sfxd' stream object.
+extern char gPsMgrTextureNames[PS_MAX_TEXTURES][PS_TEXTURE_NAME_SIZE];
 
 void PsMgr_Init(void);
 void PsMgr_Shutdown_Empty(void);
-void PsMgr_RegisterStreamClients(void);     // register the 'sfxd' stream handler (fn_800A29B4)
-void PsMgr_UnregisterStreamClients(void);   // and unregister it
-// Start the effect of kind nKind; pArg points at its strength (NULL: 0.9). n3 is not used.
-s32  PsMgr_StartEffect(s32 nKind, f32* pArg, s32 n3);
-void PsMgr_StopEffect(s32 nKind); // stop it
+void PsMgr_RegisterStreamClients(void);     // start and stop taking 'sfxd' objects from the streams
+void PsMgr_UnregisterStreamClients(void);
+// Starts an effect. For the rain, *pStrength is how hard it rains (weather.c gives 0.1 to 1): it sets how
+// the hole is relit, and the streaks look the same at any strength. Always returns 0.
+s32  PsMgr_StartEffect(s32 nKind, f32* pStrength, s32 nUnused);
+void PsMgr_StopEffect(s32 nKind);
 void PsMgr_StartFrame(void);
-void PsMgr_Update(int nView);   // move the rain on by a frame (the view is not used)
-void PsMgr_Draw(int nView);     // draw it (the view is not used)
+void PsMgr_Update(int nView);   // moves the rain on by a frame; nView is not read
+void PsMgr_Draw(int nView);     // draws it; nView is not read
 
 // ---- PsBallFx.c: the ball's particle effects ----------------------
 

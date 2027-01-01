@@ -653,7 +653,7 @@ void* File_ReadFileToHeap(const char* filename, u32* fileLength, int align);
 #define SCREEN_WIDTH  512
 #define SCREEN_HEIGHT 448
 
-void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu);  // LLDisp_Gc.c: reset the console
+void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu); // LLDisp_Gc.c: reset the console
                                         //       (OSResetSystem's arguments) unless a memory card is busy
 void Displ_FrameStart(void);            // LLDisp_Gc.c: start a frame, viewport on the whole frame
 void Displ_FrameEnd(void);              // LLDisp_Gc.c: end the frame, copy it to the image buffer
@@ -1237,33 +1237,36 @@ void SD_vShaderObject_PrelitTexturedLine_Dynamic_Render(DynRenderObject* pObj);
 void SD_vShaderObject_PrelitTexturedLine_Dynamic_Refresh(DynRenderObject* pObj, DynRenderFill* pFill,
                                                          u8 bRestart);
 
-// A scrolling texture animation (GoShaderObjectCommon_TexAnimManager_Gc.c). Each frame its texture
-// matrix is moved by the fraction of fU and fV times the clock, snapped to fScale steps of fInv.
+// A scrolling texture. It moves with the texture animation clock (TexAnim_GetTime), a whole step at a
+// time.
 typedef struct TexAnim {
-    f32   fU;                       // 0x00  scroll rate across
-    f32   fV;                       // 0x04  scroll rate down
-    f32   fScale;                   // 0x08  steps per repeat
-    f32   fInv;                     // 0x0C  1 / fScale
+    f32   fSpeedU;                  // 0x00  } how far it scrolls across and down in a clock unit, in
+    f32   fSpeedV;                  // 0x04  }   repeats of the texture
+    f32   fSteps;                   // 0x08  the steps in one repeat
+    f32   fStepSize;                // 0x0C  a step's length in repeats: 1 / fSteps, or its negative to
+                                    //       scroll the other way; 0 when fSteps is 0
 } TexAnim;
 
-// The texture animation manager (gpTexAnimManager; 0x610 bytes, one allocation): up to 32 animations
-// and their 2x4 texture matrices, which GX reads as array 23 (the texture matrix array).
+#define TEXANIM_MAX_ANIMS 32
+
+// The texture animation manager.
 typedef struct TexAnimManager {
-    TexAnim aAnims[32];             // 0x000
-    f32   aMtx[32][2][4];           // 0x200  the matrix of each animation
+    TexAnim aAnims[TEXANIM_MAX_ANIMS]; // 0x000
+    f32   aMatrices[TEXANIM_MAX_ANIMS][2][4]; // 0x200  each animation's texture matrix
     s32   nAnims;                   // 0x600
-    f32   fTime;                    // 0x604  the clock the matrices were made for
+    f32   fTime;                    // 0x604  the clock: the frame count / 100000
     u8    unk608[8];
 } TexAnimManager;
 LAYOUT_ASSERT(TexAnimManager, 0x610);
 
-void TexAnim_Init(void);            // make the manager
-void TexAnim_Shutdown(void);        // free it
-void TexAnim_Update(f32 fFrame);    // set the clock and move every matrix
-f32  TexAnim_GetTime(void);         // the clock
-void TexAnim_RemoveAll(void);       // forget every animation, clock back to 0
-void fn_80076BF0(void);
-u16  fn_80076D68(f32 fU, f32 fV, f32 fScale, f32 fInv);
+// GoShaderObjectCommon_TexAnimManager_Gc.c
+void TexAnim_Init(void);
+void TexAnim_Shutdown(void);
+void TexAnim_SetMatrixArray(void);
+void TexAnim_Update(f32 fFrame);
+u16  TexAnim_FindOrAdd(f32 fSpeedU, f32 fSpeedV, f32 fSteps, f32 fStepSize);
+f32  TexAnim_GetTime(void);
+void TexAnim_RemoveAll(void);
 
 // A shader object that scrolls its texture (SD_TYPE_PRELIT_UV_ANIMATION,
 // GoShaderObject_PrelitUVAnimation_Gc.c): a DynRenderObject with its own texture matrix.
@@ -1860,11 +1863,8 @@ void Input_vStopAllVibration(void);                     // GoRenderCtx_Gc.c: eve
 void Aud_ExitSession(s32 n);                // GameAudio.c
 int  Gaud_InitOnce(void);              // GameAudio.c: start-up, through Gaud_ReInit; returns 1
 void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitters and the queued sound
-u8   DiscError_WaitForDrive(void);      // Code800B7210.c: show the disc-error screen while the drive
-                                        // reports a problem; 1: it was shown
-void fn_800B7684(u8 b);
-void fn_800B768C(u8 b);
-void fn_800B7694(u8 b);
+u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
+                                        // drive reports a problem; 1: it was shown
 
 // char.c: sets bits of the player's character's uCharFlags.
 void Character_AlignShotWithTarget(int nPlayer, u8 a, u8 b);

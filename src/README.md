@@ -173,7 +173,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | File | Name | What it is |
 |---|---|---|
 | weather.c | T6 | the hole's weather: rolls per-course choices and starts/stops effects, the rain among them (PsMgr.c) |
-| GoShaderObjectContainer_OBFData_Gc.c | EA | copies a shader object's chunks into GPU-ready buffers *(last function's file unverified)* |
+| GoShaderObjectContainer_OBFData_Gc.c | EA | a model's vertex arrays, copied from its file's chunks; the static hooks of the prelit textured type *(the last three functions' file unverified)* |
 | GoShaderObject_PrelitTextured_Gc.c | ours (after TW06) | its dynamic hooks: a prelit, textured mesh on a dynamic rendering buffer |
 | DynamicRenderingBuffer.c | ours | vertices a shader object rewrites each frame (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified)* |
 | GoShaderObject_PrelitRGBAUVAnimation_Gc.c | ours (after TW06) | its static hooks: a display list whose texture scrolls *(last function's file unverified: the split from the next file follows TW06's file per shader type, not this game's data)* |
@@ -182,7 +182,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObjectCommon_ShaderObjectsData_Gc.c | EA | builds the display lists that draw shader objects |
 | GoShaderObjectCommon_TexAnimManager_Gc.c | EA | scrolling-texture matrices |
 | GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
-| GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the list of morph animations *(last function's file unverified)* |
+| GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
 | UFstPart.c | EA | particle emitters |
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
@@ -275,6 +275,7 @@ choice, and the golfer's streamed textures and clothes.
 | char.c | EA | the character object: built from `'CHR '`, animation, bones, ground placement, leg IK, textures and clothes |
 | char_tex_manager.c | T6 | `#include`d into char.c: puts the user logos on a golfer's model |
 | mtalib.c | EA | animation helpers; `'MAL '` banks of items picked at random |
+| SKA.c | EA | a function that frees a clip; nothing reaches it in play |
 | ska_shared.c | T6 | decoding clip frames into bone rotations, blending; loading a clip from disc |
 | skalib.c | EA | the animation library: SAL libraries and BNK clip banks in three slots, clip choice |
 | Skeleton.c | EA | the skeleton: IK chains and weights, per-bone factors |
@@ -504,5 +505,5 @@ The `Common/` and `NGC/` files are built with SN ProDG (GCC 2.95), unoptimised, 
 | File | Name | What it is |
 |---|---|---|
 | DiscError.c | ours | the disc-error screens, drawn straight into the frame buffer with an 8x8 font |
-| Code800B7210.c | ph | split off DiscError.c: the messages, drawing one for a drive status, the per-frame drive check |
+| DiscErrorMessages.c | ours | the disc-error messages, drawing the one for a drive status, the wait until the drive is fine |
 | DiscCheck.c | ours | which disc is in the drive; disc changes; course files per disc |
