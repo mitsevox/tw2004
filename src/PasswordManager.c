@@ -137,7 +137,7 @@ u8 PasswordManager_TestPassword(char* szCode) {
         return 1;
     }
     if (stricmp(szCode, "SHERWOOD TARGET") == 0) {
-        BitArray_SetBit(gPasswordEnteredBits, 6);
+        BitArray_SetBit(gPasswordEnteredBits, PASSWORD_SHERWOOD_TARGET);
         return 1;
     }
     // This code does nothing: the test is made and its result is not used.

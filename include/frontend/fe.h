@@ -737,9 +737,9 @@ void Calendar_Play(MsgArg* pArgs, MsgArg* pResult);
 void Calendar_IsSimulationNecessary(MsgArg* pArgs, MsgArg* pResult);
 void Calendar_GetRTEDescription(MsgArg* pArgs, MsgArg* pResult);
 void FE_Sqrt(MsgArg* pArgs, MsgArg* pResult);
-void Calendar_IsSherwoodTargetEntered(MsgArg* pArgs, MsgArg* pResult);
-void Calendar_SetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
-void Calendar_GetPlayNowFlag(MsgArg* pArgs, MsgArg* pResult);
+void FE_IsSherwoodTargetEntered(MsgArg* pArgs, MsgArg* pResult);
+void FE_SetPlayNowCalendarFlag(MsgArg* pArgs, MsgArg* pResult);
+void FE_GetPlayNowCalendarFlag(MsgArg* pArgs, MsgArg* pResult);
 
 // FE_CrAPMessages.c
 void GM_vGetNumCrAPItems(MsgArg* pArgs, MsgArg* pResult);

@@ -1071,9 +1071,9 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[686] = GM_vMCIsWrongDevice;
     gFEMessageHandlers[691] = LadderMenu_GetNodeState;
     gFEMessageHandlers[692] = GM_vSetLongDriveOptions;
-    gFEMessageHandlers[693] = Calendar_IsSherwoodTargetEntered;
-    gFEMessageHandlers[694] = Calendar_SetPlayNowFlag;
-    gFEMessageHandlers[695] = Calendar_GetPlayNowFlag;
+    gFEMessageHandlers[693] = FE_IsSherwoodTargetEntered;
+    gFEMessageHandlers[694] = FE_SetPlayNowCalendarFlag;
+    gFEMessageHandlers[695] = FE_GetPlayNowCalendarFlag;
     gFEMessageHandlers[696] = GM_vTrophyRoomGetStatus;
     gFEMessageHandlers[697] = PGASponsor_PickStartingSponsor;
     gFEMessageHandlers[698] = PGASponsor_CollectItems;

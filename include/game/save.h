@@ -410,6 +410,10 @@ extern SaveProfile* gpSaveData;         // the save profiles, SAVE_NUM_SLOTS of 
 extern SaveProfile* gpPasswordUnlocks;  // unlocks that hold for every profile: the starting ones
                                         // (PasswordManager_SetDefaults) and the cheat codes'
 extern SponsorSlot gStartingSponsor;    // a new profile's first sponsor (see SponsorSlot)
+// The cheat codes' bits in gPasswordEnteredBits.
+enum {
+    PASSWORD_SHERWOOD_TARGET = 6            // "SHERWOOD TARGET"
+};
 extern u32 gPasswordEnteredBits[8];     // the cheat codes entered, one bit each (0..6;
                                         // PasswordManager_IsPasswordEntered);
                                         // FE_CrAP_IsItemLocked's lock kind 6 tests bits 1..5
