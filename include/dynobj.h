@@ -42,8 +42,8 @@ typedef enum DynObjValue {
     DYNOBJ_VALUE_KEY = 8
 } DynObjValue;
 
-// The types of the course's actors (DynObjDef.nType). Kernel_DownloadActors makes an object of one only
-// when it has no system of its own to hand it to.
+// The types of the course's actors (DynObjDef.nType). Kernel_DownloadActors makes no object of one that
+// it hands to a system of its own, or of DYNOBJ_TYPE_IGNORED.
 typedef enum DynObjType {
     DYNOBJ_TYPE_BASE = 0,       // the base type, with no behavior of its own (GoDynObjBase.c)
     DYNOBJ_TYPE_TURNING = 2,    // it turns at a steady speed (GoDynObjBase.c)
@@ -582,6 +582,8 @@ extern f32  gGolfBallScale;                         // the drawn ball's size (1:
 #define KERNEL_SMALL_OBJECT_SIZE 400    // the base type's objects fit
 #define KERNEL_LARGE_OBJECT_SIZE 528    // and the turning objects and the animals
 
+#define KERNEL_NO_OBJECT -2             // Kernel_CreateObjectId's answer when it made no object
+
 // UKernel.c's list of the objects, first and last, the last id given out (DynObj.nId), a bit
 // mask of the used entries of gKernelOverflowSlots, and the two node pools.
 extern DynObj* gKernelFirstObject;
@@ -620,7 +622,6 @@ void DynObj_CloseModule_Empty(void);
 // UKernel.c
 DynObj* Kernel_GetFirstObject(void);                                 // the first object
 DynObj* Kernel_FindObjectById(int nId);                              // the object with this id, or NULL
-#define KERNEL_NO_OBJECT -2                                          // Kernel_CreateObjectId made none
 s32  Kernel_CreateObjectId(DynObjSetup* pSetup);                     // a new object's id
 void Kernel_SweepDeadObjects(void);                                  // sweeps out the objects given up
 void Kernel_ReleaseObject(DynObj* pObj);                             // gives an object up

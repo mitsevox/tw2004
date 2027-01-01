@@ -1,5 +1,5 @@
 // UKernel.c: the kernel of the course's dynamic objects (dynobj.h). It makes an object of each 'Cact'
-// actor that streams in, or hands the actor to its own system (a tee, a sound, a camera...), and
+// actor that streams in, hands it to its own system (a tee, a sound, a camera...) or drops it, and
 // keeps the list of objects: their ids and memory, messages to all of them, and freeing them.
 
 #include "dynobj.h"
@@ -42,9 +42,10 @@ static void Kernel_FreeObjectMem(void* pMem) {
 }
 
 // The 'Cact' stream handler: one actor of the course arrived. A type with a system of its own
-// (DynObjType) is handed to it, which takes what it needs; any other becomes a dynamic object, set up
-// from the actor's 'tACT' chunk (its definition) and its 'aRSL' chunk, whose resource ids are turned
-// into the stream objects themselves. Either way the actor's stream object is freed.
+// (DynObjType) is handed to it, which takes what it needs, and DYNOBJ_TYPE_IGNORED is dropped; any
+// other becomes a dynamic object, set up from the actor's 'tACT' chunk (its definition) and its 'aRSL'
+// chunk, whose resource ids are turned into the stream objects themselves. In every case the actor's
+// stream object is freed.
 static void Kernel_DownloadActors(TStreamData* pData) {
     DynObjSetup setup;
     TChunkR* pChunk;
@@ -190,8 +191,8 @@ static void Kernel_AppendObject(DynObj* pObj) {
     pObj->pNext = NULL;
 }
 
-// A new object: its handler gives its size (DYNOBJ_MSG_SIZE), then sets it up (DYNOBJ_MSG_INIT),
-// and it gets the next id and goes at the end of the list. NULL when there was no memory.
+// A new object: its handler gives its size (DYNOBJ_MSG_SIZE), it gets the next id, its handler sets it
+// up (DYNOBJ_MSG_INIT), and it goes at the end of the list. NULL when there was no memory.
 static DynObj* Kernel_CreateObject(DynObjSetup* pSetup) {
     DynObj* pObj = Kernel_AllocObjectMem(pSetup->pfnHandler(DYNOBJ_MSG_SIZE, NULL, NULL, NULL));
 
