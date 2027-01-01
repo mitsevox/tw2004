@@ -172,7 +172,7 @@ SkinBurn.c	open
 SkinMorph.c	open		
 SkinPart.c	open		
 SkinUtil.c	done	83bbdccf	claude-review
-StartupMessages.c	open		
+StartupMessages.c	done	0006c90c	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
 SunFlr.c	open		
