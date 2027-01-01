@@ -110,7 +110,12 @@ typedef struct PgaStatSort {
     s32  nPlayer;               // 0x4
 } PgaStatSort;
 extern PgaStatSort gPgaStatSort;
-extern int gPgaScoreSortPlayer;   // the same for the score sorts: the player
+
+// What the score sort comparisons read.
+typedef struct PgaScoreSort {
+    int nPlayer;    // whose profile
+} PgaScoreSort;
+extern PgaScoreSort gPgaScoreSort;
 // Per simple statistic: the Calc function that works it out from a golfer's counts.
 extern u8 (*gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT])(PgaStatCounts* pCounts, f32* pfValue);
 // Per statistic: its sort comparison, StatRankDecreasing (higher is better) or StatRankIncreasing (lower).
