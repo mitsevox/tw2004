@@ -180,7 +180,7 @@ void AXFXReverbHiCallback(void* pData, void* pContext);
 typedef struct DVDDiskID {
     char szGameName[4];         // 0x00
     char szCompany[2];          // 0x04
-    u8   nDiskNumber;           // 0x06  0: the first disc
+    u8   nDiskNumber;           // 0x06  counted from 0
     u8   nGameVersion;          // 0x07
     u8   bStreaming;            // 0x08
     u8   nStreamingBufSize;     // 0x09

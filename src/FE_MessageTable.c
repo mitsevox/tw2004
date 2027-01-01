@@ -1155,7 +1155,7 @@ static void GM_vFEMessage8_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 3: sets up the session's players for the game the menus start (FE_vExitUI: CPU
-// players, loaded profiles, golfers and bags). DiscCheck.c also calls it directly, with no values.
+// players, loaded profiles, golfers and bags). SwapDisc.c also calls it directly, with no values.
 void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult) {
     FE_vExitUI();
 }
@@ -5381,7 +5381,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 473: the state of the disc change the menus asked for (DVDGetCommandBlockStatus
-// of DiscCheck.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
+// of SwapDisc.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
 // IG_vGetDiscDriveStatus numbers the drive's: motor stopped 0 (disc 2 in the drive) or 1 (disc 1),
 // wrong disc 2 (disc 2) or 3 (disc 1), busy 4, anything else 5; 100 once the disc change has
 // finished (DiscCheck_IsChangeDone).

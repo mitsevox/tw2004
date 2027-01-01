@@ -1116,7 +1116,7 @@ config.libs = [
             Object(Matching, "CharSliders.c"),
             Object(Matching, "FE_PGATourMessages.c"),
             Object(Matching, "FE_LogoDesign.c"),
-            Object(Matching, "DiscCheck.c"),
+            Object(Matching, "SwapDisc.c"),
             Object(Matching, "hwsBurn.c"),
             Object(Matching, "CalendarScreen.c"),
             Object(Matching, "hwsMaterial_Gc.c"),
