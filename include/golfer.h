@@ -304,7 +304,7 @@ typedef struct Player {
     u8   bPerfect;              // 0x3AC  no error / no forgiveness when set
     u8   unk3AD[3];
     s32  savedShotType;         // 0x3B0  nShotKind as last planned (Shot_Prepare) or changed by hand
-                                //        (NextShotType, for most changes); only replays copy it
+                                //        (NextShotType, for most changes); nothing acts on it
     f32  vBall[4];              // 0x3B4
     f32  vPreShot[4];           // 0x3C4  where the ball lay before the shot
                                 //        (GM_BumpBallForObstructions drops it back here)
