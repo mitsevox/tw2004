@@ -17,7 +17,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 | One frame | `gomainloop.c`: `fn_8006D8E8` is the frame loop, `fn_8006DBD4` picks the game type's frame, `fn_8006D27C` draws a round's frame, `fn_8006DDA8` runs every module's hooks |
 | A shot, start to finish | `gomainloop.c` calls `STATEMAIN_Update` (`statemain.c`) each frame, which runs `GOLFERSTATE_Update` (`StateGolfer.c`): each player's golfer state (`stateFunc.c`, `STATEFUNC_*`). `STATEFUNC_Swing*` drives `Swing.c`, which launches the ball with `Physics_ShotImpact` (`Ball.c`); `GM_BallHit` and `GM_Update` (`GameMode.c`) keep the round's turns and strokes |
 | A round's rules | `GameRound.c` `GM_SetModeType` fills `gpGame`'s callbacks (`GameState`, `include/golfer.h`) with defaults, then calls the game mode's own setup (`GameMode*.c`) |
-| The menus | `uiProcessInterface.c` runs the UI; the screens run on EA's UI Studio library (`UISApi.c` is the game's side, `UISStack.c` `UISStackProcess` the script interpreter); menu messages land in `FE_MessageTable.c`, a round's in `GameUICommands.c` |
+| The menus | `uiProcessInterface.c` runs the UI; the screens run on EA's UI Studio library (`UIStudio.c` is the core, `UISStack.c` `UISStackProcess` the script interpreter); menu messages land in `FE_MessageTable.c`, a round's in `GameUICommands.c` |
 | Loading anything from disc | `UStream.c` (the chunked `.hog`/`.gcb` streamer; `docs/game/formats/ctrl-container.md`), handlers registered per chunk type, file lists in `StreamManager.c` |
 | Shared headers | `include/engine.h` (services), `include/game.h` (round, modes), `include/golfer.h` (players, golfers, `GameState`), `include/character.h`, `include/camera.h` |
 
@@ -424,11 +424,12 @@ with one library-wide flag set (`UIS_CFLAGS` in `configure.py`). Header: `includ
 
 | File | Name | What it is |
 |---|---|---|
-| UISEvent.c | EA | the event stack and the rate functions |
+| UISActionProcess.c | M03 | the action stack: screen loads, activations, events and hints queued to run later |
+| UISError.c | M03 | the error callback |
+| UISEvent.c | EA | the rate functions: each moves a screen variable to a target over time |
 | UISStack.c | M03 | the script interpreter (`UISStackProcess`) |
-| UIStudio.c | EA | the core: loading, activating, unloading screens; sending events |
-| UISApi.c | ours | the game's calls into the studio: set-up, callbacks, per-frame run, screen changes |
-| UISScreen.c | ours | drawing a screen's nodes, event handlers, text formatting |
+| UIStudio.c | EA | the core: set-up, loading, activating, drawing and unloading screens; sending events |
+| UISUtils.c | M03 | finding screens and handlers, running a handler, text formatting, hints |
 
 ### Movies
 

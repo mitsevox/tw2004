@@ -106,8 +106,6 @@ void UIText_Draw(UIText* pText) {
     if (pText->nFlags & 0x200) {
         vEnd.y = 448.0f * (pText->vPosition[1] / 448.0f) + 448.0f * (pText->fBoxHeight / 448.0f);
     }
-    // EA bug: tests 0x200 twice (0x100 was surely meant), so with only 0x100 set vEndOut is read
-    // below without being set
     if ((pText->nFlags & 0x200) || (pText->nFlags & 0x200)) {
         LLMath_mat44fltMultiply(m, &vEnd, &vEndOut);
     }
@@ -217,7 +215,6 @@ void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg
         pText->aShadowColor[3] = pArgs[3].i;
         return;
     case 3:
-        // port: kept as an offset from the element, which fits 32 bits only within one block
         pText->nText = (u8*)pArgs[0].p - (u8*)pText;
         return;
     case 4:

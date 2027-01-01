@@ -2212,11 +2212,17 @@ MetroTRK/MWTrace.c:
 MetroTRK/MWCriticalSection_gc.c:
 	.text       start:0x801654D0 end:0x80165528
 
-UISEvent.c:
-	.text       start:0x80165528 end:0x80166098
-	.rodata     start:0x801860D8 end:0x801861A0
+UISActionProcess.c:
+	.text       start:0x80165528 end:0x80165C6C
 	.data       start:0x8019CE88 end:0x8019CEB0
+
+UISError.c:
+	.text       start:0x80165C6C end:0x80165C74
 	.sbss       start:0x80282A28 end:0x80282A2C
+
+UISEvent.c:
+	.text       start:0x80165C74 end:0x80166098
+	.rodata     start:0x801860D8 end:0x801861A0
 	.sdata2     start:0x80285198 end:0x802851A8
 
 UISStack.c:
@@ -2226,15 +2232,12 @@ UISStack.c:
 	.sdata2     start:0x802851A8 end:0x802851B8
 
 UIStudio.c:
-	.text       start:0x80168644 end:0x80168C24
+	.text       start:0x80168644 end:0x8016B09C
 	.rodata     start:0x801861A0 end:0x8018620C
-
-UISApi.c:
-	.text       start:0x80168C24 end:0x8016A2D4
 	.sdata2     start:0x802851B8 end:0x802851C0
 
-UISScreen.c:
-	.text       start:0x8016A2D4 end:0x8016C718
+UISUtils.c:
+	.text       start:0x8016B09C end:0x8016C718
 	.data       start:0x8019D118 end:0x8019D1FC
 	.bss        start:0x80280628 end:0x80280660
 	.sdata2     start:0x802851C0 end:0x802851E8

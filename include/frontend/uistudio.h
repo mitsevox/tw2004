@@ -1,8 +1,7 @@
 #ifndef FRONTEND_UISTUDIO_H
 #define FRONTEND_UISTUDIO_H
 
-// EA's UI Studio library (0x80165528-0x8016C718; EA's file names UISEvent.c and UIStudio.c come
-// from its asserts): the runtime the menu screens are built on. It keeps the loaded screens, a
+// EA's UI Studio library: the runtime the menu screens are built on. It keeps the loaded screens, a
 // stack of pending events, and "rate functions" that move a screen variable towards a target
 // over a set time. The front end reaches it through FrontEnd.pHandler (game/frontend.h).
 //
@@ -257,7 +256,7 @@ typedef struct UISPlugin_t {
     UISPluginFncT* pFnc;            // 0x00
 } UISPluginT;
 
-// A handler a screen control has for an event (8 bytes; UISScreen.c looks them up).
+// A handler a screen control has for an event (8 bytes; UISUtils.c looks them up).
 typedef struct UISMap_t {
     u16 ControlIndex;               // 0x00: 0x8000 and 0x4000 mark two kinds of handler; with
                                     //       neither, the bits under 0x2FFF are an ID
@@ -279,7 +278,7 @@ typedef struct UISTransform_t {
 } UISTransformT;
 LAYOUT_ASSERT(UISTransformT, 0x54);
 
-// A control's drawing values (UISScreen.c). _ParseObjects multiplies Transform.MultiplerFactor
+// A control's drawing values (UIStudio.c). _ParseObjects multiplies Transform.MultiplerFactor
 // into the studio's _MultiplerColorFactor and adds Transform.AdditiveFactor to _AdditiveColorFactor
 // while it draws the control's children; a rate function drives one of the floats
 // (UISGetActionPtrValue picks it).
@@ -331,7 +330,6 @@ LAYOUT_ASSERT(UISControlT, 0x14);
 // A loaded screen file (what the load callback returns; also the global script's file): its
 // controls, control 0 first, and a list of objects run before the controls. Its pointer fields
 // hold offsets from the file's start until PatchScrData fixes them up.
-// port: the file is laid out for a 32-bit machine; a port must read it through a loader instead.
 typedef struct UISScrData_t {
     u32 NumControls;                // 0x00
     UISControlT* Controls;          // 0x04
@@ -345,7 +343,7 @@ typedef struct UISScrData_t {
 
 // A loaded screen (0x14 bytes, in the studio's screen table; the global script is one too).
 typedef struct UISScreen_t {
-    u32 ControllerDisable;          // 0x00: one bit per event kind the screen has already taken
+    u32 ControllerDisable;          // 0x00: one bit per controller the screen ignores
     u16 GroupID;                    // 0x04: the screen's group ID
     u16 ScreenID;                   // 0x06: its ID within the group
     u16 ParentGroupID;              // 0x08: with ParentScreenID, the screen made current when this
@@ -364,7 +362,6 @@ typedef struct UISThreadGroupInfoMessage_t {
 } UISThreadGroupInfoMessageT;
 
 // Actions 5 and 6.
-// port: the thread action stack holds pointers in 32-bit words
 typedef struct UISThreadGroupInfoActivate_t {
     s16 iDir;                       // 0x00: an ID
     s16 iProcessed;                 // 0x02: a done flag
@@ -511,13 +508,17 @@ typedef struct UISInfo_t {
 } UISInfoT;
 LAYOUT_ASSERT(UISInfoT, 0xBC);
 
-// UISEvent.c
+// UISActionProcess.c
 void UISProcessThreadAction(UISInfoT* pInfo, u8 bControlEventsOnly);
 s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrameThreadInfo);
 s32 UISThreadProcessHints(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
 void UISAddThreadAction(s16 GroupID, s16 ScreenID, UISInfoT* pInfo, UISThreadActionT Action,
                         UISThreadGroupInfoT* pInputThreadInfo, s32 nParms, const s32* pParms);
+
+// UISError.c
 void UISRegisterRuntimeErrorFnc(UISRuntimeErrorFncT* pRuntimeErrorFnc);
+
+// UISEvent.c
 void UISRemoveUnNessaryRateFncs(UISInfoT* pInfo);
 void UISUnloadRateFnc(UISInfoT* pInfo, UISControlInfoT* pControlInfo, u32 RateFncID);
 void UISLoadRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo, u32 RateFncID,
@@ -539,8 +540,6 @@ void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 S
 void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISControlInfoT* pControlInfo,
                                 s32* pTableEntry, u16 uScreen, u16 uGroup);
 void UISIdleProcess(UISInfoT* pInfo, u32 uEvent);
-
-// UISApi.c
 void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks);
 void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Channel, u32 Message,
                               s32 nParam, void* pParam, u8 AllScreens);
@@ -566,8 +565,6 @@ u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals
                   u32 RateStackSize);
 s32 PatchScrData(UISScrDataT* pNewBase);
 void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed);
-
-// UISScreen.c (0x8016A2D4-0x8016C718)
 // Sends event Channel to node idxControl of a screen and the nodes it links to; *bIsControlActive
 // gets the node's UISControlInfoT.IsEnabled.
 s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 Channel,
@@ -578,6 +575,8 @@ void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, 
                       void* pChange, u8 bFirstPass);
 s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 contextType, void* pContext);
 void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID);
+
+// UISUtils.c
 void UISProcessHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam);
 void UISDoHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam);
 void UISMoveScreenDrawPosition(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iDir);
