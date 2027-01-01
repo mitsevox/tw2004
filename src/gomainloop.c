@@ -200,7 +200,7 @@ static void GO_vInitModules(void) {
 
 // Shuts down what GO_vInitModules started.
 static void GO_vCloseModules(void) {
-    Aud_ExitSession(0);
+    Aud_ExitSession(AUD_SUBSESSION_ALL);
     Network_CloseModule();
     DynObj_CloseModule();
     LF_vCloseModule();
@@ -285,7 +285,7 @@ void GO_vInitFE(void) {
     RC_vSetCurrentRenderCtx(gpGORenderCtx);
     TI_vResetCounter(TI_COUNTER_FRONTEND);
     TI_vStartCounter(TI_COUNTER_FRONTEND);
-    Aud_InitSession(0, 0, 1, 0);
+    Aud_InitSession(AUD_SESSION_FRONT_END, AUD_SUBSESSION_ALL, 1, 0);
     FEtm_InitFETextureMgr();
     EASBio_InitFE();
     FE_vInitModule();
@@ -333,7 +333,7 @@ void GO_vCloseFE(void) {
     PostFx_DeInit();
     FEObj_CloseModule();
     GameMode4_CloseFE();
-    Aud_ExitSession(1);
+    Aud_ExitSession(AUD_SUBSESSION_PART);
     GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();
     GO_vCloseModules();
@@ -357,7 +357,7 @@ void GO_vInitIG(void) {
     RC_vSetCurrentRenderCtx(gpGORenderCtx);
     Ter_vInitModule();
     Ter_Init();
-    Aud_InitSession(1, 0, (gSession.nSplitScreen != 0) + 1, 0);
+    Aud_InitSession(AUD_SESSION_ROUND, AUD_SUBSESSION_ALL, (gSession.nSplitScreen != 0) + 1, 0);
     Weather_Init();
     StreamManagerIngame_RegisterStreamClients();
     IG_InitGameMessages();

@@ -52,11 +52,11 @@ u8 gBootSoundData1[0x858] = {
 // (BootSound_CopyToAram rebases them into ARAM).
 BootSound gBootSounds[2] = {
     {gBootSoundData0, 0x600, 0, 0x8000,
-     {2, 0xBC9, 0x8002, 0,
+     {2, 0xBC9, ARAM_SILENCE_LOOP, 0,
       {0x024302E8, 0x0C3BF9E6, 0x0807FE3A, 0x0E9DF887, 0x00420786, 0x0CC7FA46, 0x0A2FFD3B, 0x0E53F921},
       0x40, 0, 0, 0}},
     {gBootSoundData1, 0x860, 0, 0x4000,
-     {2, 0x10AA, 0x8002, 0,
+     {2, 0x10AA, ARAM_SILENCE_LOOP, 0,
       {0x0E77F80C, 0x0FAEF80D, 0x0F44F808, 0x0FD7F818, 0x0EABF858, 0x0FC7F813, 0x0F7FF80C, 0x0FDDF81B},
       0x37, 0, 0, 0}},
 };

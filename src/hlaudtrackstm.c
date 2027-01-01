@@ -324,7 +324,7 @@ void Stm_Exit(TPerf* pTrack) {
     AudLock_Lock("Stm_Exit");
     AudDma_CancelOwner(pTrack);
     if (pTrack->u.stm.pBuffer != NULL) {
-        Ses_FreeStreamBuffer(pTrack->u.stm.pBuffer, pTrack->u.stm.uBufferSize,
+        Ses_FreeStreamBuffer_Empty(pTrack->u.stm.pBuffer, pTrack->u.stm.uBufferSize,
                              pTrack->pTmpl->data.pPlayList->nId);
     }
     ResetStreamPerf(pTrack);
@@ -493,7 +493,7 @@ void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
         if (pList != pOld) {
             uSize = Ses_GetStreamBufferSize(pList->nId);
             if (pTrack->u.stm.pBuffer != NULL) {
-                Ses_FreeStreamBuffer(pTrack->u.stm.pBuffer, pTrack->u.stm.uBufferSize, nOld);
+                Ses_FreeStreamBuffer_Empty(pTrack->u.stm.pBuffer, pTrack->u.stm.uBufferSize, nOld);
             }
             pBuffer = Ses_GetStreamBuffer(uSize, pList->nId);
             pTmpl->data.pPlayList = pList;

@@ -11,8 +11,8 @@ AudSeqHandler gSeqCmdHandlers[13];     // the event handlers by event type (Seq_
 static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack);
 static void ResetSequencerPerf(TPerf* pTrack);
 static void SetVarCmdBounds(TPerf* pTrack, TTrackCmd** ppEvent, TTrackCmd** ppEnd);
-static u8 Ses_IsSessionZero(void);
-static TTone* Ses_GetInstrumentTone(TInstr* pBank, u8 nTone);
+static u8 Ses_IsFrontEndSession(void);
+static TTone* Ses_GetInstrumentTone(TInstr* pInstr, u8 nTone);
 static f32 Mas_GetUpdateRateScale(void);
 
 // Picks a sequenced track's next variation the way its template's nVariationMode says: 4 and up the
@@ -120,12 +120,12 @@ static void OnEnd(TTrackCmd* pEvent, TPerf* pTrack) {
     }
 }
 
-// Event 2, a note: tone nIndex of the bank at velocity nValue, its volume nValue << 7 through the
-// track's distance attenuation (fDistAttn) and the bank's submix; nothing when that is 0. From the
+// Event 2, a note: tone nIndex of the instrument at velocity nValue, its volume nValue << 7 through the
+// track's distance attenuation (fDistAttn) and the instrument's submix; nothing when that is 0. From the
 // channel after the last note's, it takes the first channel that is free (no voice, and no stolen
 // looping note waiting to be played again) or whose voice has a lower steal level or is ending (level
 // 0), deleting that voice; none, no note. Looping tones ask for steal level 1, others 0; outside
-// session 0, sound 1's track 0 asks 2. The voice starts with the track's pending settings (pitch 1
+// the front end, sound 1's track 0 asks 2. The voice starts with the track's pending settings (pitch 1
 // unless one is set), which are then cleared.
 static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
     TTrack* pTmpl = pTrack->pTmpl;
@@ -140,15 +140,15 @@ static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
     TVocMod* pParams;
     f32 f;
 
-    pTone = Ses_GetInstrumentTone(pTmpl->data.pBank, (u8)pEvent->nIndex);
-    fAttn = audfrac_Mul(pTrack->fDistAttn, Mas_GetSubmix(pTmpl->data.pBank->nSubmix));
+    pTone = Ses_GetInstrumentTone(pTmpl->data.pInstr, (u8)pEvent->nIndex);
+    fAttn = audfrac_Mul(pTrack->fDistAttn, Mas_GetSubmix(pTmpl->data.pInstr->nSubmix));
     nVolume = audfrac_Mul((f32)(pEvent->nValue << 7), fAttn);
     bLoops = pTone->uFlags & 1;
     if (nVolume == 0) return;
     if (pTone == NULL) return;
     nChannel = pTrack->u.seq.nNextChannel;
     request.nStealLevel = bLoops != 0;
-    if (!Ses_IsSessionZero() && pTrack->pSource->nSound == 1 && pTrack->nChannel == 0) {
+    if (!Ses_IsFrontEndSession() && pTrack->pSource->nSound == 1 && pTrack->nChannel == 0) {
         request.nStealLevel = 2;
     }
     for (i = 0; i < pTmpl->nChannels;) {
@@ -207,7 +207,7 @@ static void OnKeyOff(TTrackCmd* pEvent, TPerf* pTrack) {
     TVoice* pVoice;
 
     pTmpl = pTrack->pTmpl;
-    pTone = Ses_GetInstrumentTone(pTmpl->data.pBank, pEvent->nIndex);
+    pTone = Ses_GetInstrumentTone(pTmpl->data.pInstr, pEvent->nIndex);
     if (pTone == NULL) return;
     nChannel = (u8)(s8)pTrack->u.seq.nNextChannel - 1;     // fake match: the two casts
     if (nChannel < 0) {
@@ -553,14 +553,14 @@ u32 Aud_RandomBelow(u32 nRange) {
     return 0;
 }
 
-// Whether the sound session Ses_Init set up is session 0 (OnKeyOn).
-static u8 Ses_IsSessionZero(void) {
-    return gSesSession == 0;
+// Whether the sound session is the front end's.
+static u8 Ses_IsFrontEndSession(void) {
+    return gSesSession == AUD_SESSION_FRONT_END;
 }
 
-// Tone nTone of a sequencer bank (the instrument a sequenced template plays).
-static TTone* Ses_GetInstrumentTone(TInstr* pBank, u8 nTone) {
-    return &pBank->aTones[nTone];
+// Tone nTone of an instrument.
+static TTone* Ses_GetInstrumentTone(TInstr* pInstr, u8 nTone) {
+    return &pInstr->aTones[nTone];
 }
 
 // The audio update rate given at start-up over 60 (Aud_InitOnce is passed 60, so 1): Seq_Check

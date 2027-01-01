@@ -113,6 +113,8 @@ typedef struct VoiceEnvelope {
 
 // A sound's header (0x38 bytes): where its data sits in ARAM (in 4-bit units) and its ADPCM
 // decoder state, as HwVoice_SetSound copies it into a voice.
+// A sound bank's sample table is made of these; their addresses count from
+// the start of the bank's samples until Ses_ProcessSampleData moves them.
 typedef struct SoundHeader {
     u32  uStart;                // 0x00  -> Voice.uStart: where it starts playing
     u32  uEnd;                  // 0x04  -> Voice.uEnd: its last 4-bit unit
@@ -199,6 +201,8 @@ typedef struct MovieSoundBlock {
 
 #define ARAM_HEAP_SIZE 0x3FC000
 #define ARAM_ZERO_SIZE 0x400            // the silent block at the start of the heap (AudAram_InitModule)
+#define ARAM_SILENCE_LOOP 0x8002        // SoundHeader.uLoop of a sound that does not loop: in the silent
+                                        // block (ARAM byte 0x4000 on), past its first frame's header
 #define ARAM_HEAP_NUM_BLOCKS 32         // block records in the heap
 #define ARAM_STREAM_BUFFERS_SIZE 0x7F000    // the eight 0xFE00-byte stream buffers, one block of the heap
 

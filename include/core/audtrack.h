@@ -135,8 +135,9 @@ typedef struct TStmPlayList {
     TStmPlayListEntry aStreams[1];      // 0x8    nStreams of them
 } TStmPlayList;
 
-// The stream file's header (/AudioStm_GC.sab, read by Ses_AllocStreamFileHdr): its play lists. On disc each
-// entry of apLists is an offset from the end of the array; Ses_ProcessStreamFileHdr turns them into pointers.
+// The header of the stream file (/AudioStm_GC.sab): its play lists. UStream.c reads it into the block
+// Ses_AllocStreamFileHdr takes. On disc each entry of apLists is an offset from the end of the array;
+// Ses_ProcessStreamFileHdr turns them into pointers.
 typedef struct TStmFileHdr {
     u8   unk0[0x4];
     u32  nPlayLists;            // 0x4
@@ -158,9 +159,10 @@ typedef union AudTrackStmFlags {
     u8 n;
 } AudTrackStmFlags;
 
-// A tone of a sequencer bank (0x14 bytes).
+// A tone of an instrument (0x14 bytes).
 typedef struct TTone {
-    struct SoundHeader* pHeader;    // 0x0    the sound it plays (startup.h)
+    struct SoundHeader* pHeader;    // 0x0    the sample it plays (startup.h); on disc an offset into
+                                //        the bank's sample table
     u32  uMinRate;              // 0x4    } Voc_Start picks the voice's rate at random between the two
     u32  uMaxRate;              // 0x8    }
     struct VoiceEnvelope* pEnv; // 0xC    its volume envelope (startup.h)
@@ -168,11 +170,12 @@ typedef struct TTone {
 } TTone;
 LAYOUT_ASSERT(TTone, 0x14);
 
-// The tones a sequenced track plays (Ses_GetInstrumentTone picks one).
+// An instrument of a sound bank: the tones a sequenced track plays (Ses_GetInstrumentTone picks one).
 typedef struct TInstr {
-    u8   unk0[0x3];
+    u16  nTones;                // 0x0
+    u8   unk2;
     u8   nSubmix;               // 0x3    picks its volume curve, as in TStmPlayList
-    TTone aTones[1];       // 0x4
+    TTone aTones[1];            // 0x4    nTones of them
 } TInstr;
 
 // A sequencer event (8 bytes). Its handler is gSeqCmdHandlers[nType].
@@ -205,7 +208,7 @@ typedef struct TTrack {
                                 //        Attenuation3D turns it into the track's volume
     union {
         TStmPlayList* pPlayList; // 0x14   streamed tracks; its nSubmix picks the track's volume curve
-        TInstr* pBank;      //        sequenced tracks; the same nSubmix
+        TInstr* pInstr;         //        sequenced tracks; the same nSubmix
     } data;                     //        on disc an offset into the bank's data, made a pointer
                                 //        by Ses_ProcessArticulationData
     TTrackCmd* pEvents;       // 0x18   [nVarSets][nVariationsPerSet][nEvents]; on disc an offset too
@@ -248,44 +251,25 @@ typedef struct TEmitter {
 #define EMITTER_NO_DOPPLER  0x2     // placed, but its pitch does not change with its speed
 #define EMITTER_NO_REVERB   0x4     // its notes play without reverb (OnKeyOn)
 
-// One entry of a bank's sample table (0x38 bytes). Its addresses are relative to the bank's ARAM
-// block, in 4-bit units; Ses_ProcessSampleData adds the block's address.
-typedef struct AudSample {
-    u32  uStart;                // 0x0    } on disc counted from the start of the bank's samples;
-    u32  uEnd;                  // 0x4    }   Ses_ProcessSampleData makes them ARAM addresses
-    u32  uLoop;                 // 0x8    }   (uLoop 0x8002 when bLoop is 0)
-    u32  bLoop;                 // 0xC
-    u8   unk10[0x38 - 0x10];
-} AudSample;
-LAYOUT_ASSERT(AudSample, 0x38);
-
-// An entry of a bank's group (0x14 bytes).
-typedef struct AudGroupEntry {
-    AudSample* pSample;         // 0x0    an offset into the sample table on disc
-    u8   unk4[0x14 - 0x4];
-} AudGroupEntry;
-
-typedef struct AudGroup {
-    u16  nEntries;              // 0x0
-    u8   unk2[0x4 - 0x2];
-    AudGroupEntry aEntries[1];  // 0x4    nEntries of them
-} AudGroup;
-
-// A sound bank as loaded (UStream.c reads it; Ses_ProcessArticulationData fixes its offsets up).
-// Two can be loaded at once: gSesBank0 (bank 0) and gSesBank1 (bank 1).
+// A sound bank as loaded (UStream.c reads it; Ses_ProcessArticulationData turns its offsets into
+// pointers). Two can be loaded at once. Starting a hole's sound session keeps bank 0; starting any
+// drops bank 1 (Ses_Init). After apSounds come, in this order, the sounds themselves, the table
+// ppInstrs points to, the data the tracks play, their events, and the sample table.
 typedef struct TSesHdr {
     u8   unk0[0x4];
     u32  uAram;                 // 0x4    its samples' ARAM block (Ses_AllocSampleAram), 0: none
     u8   unk8[0xC - 0x8];
     u32  nSamples;              // 0xC
-    AudSample* pSamples;        // 0x10   set by Ses_ProcessArticulationData
-    u32  nTrackDataSize;        // 0x14   the size of the data the tracks' data.pPlayList point into
-    u32  nGroups;               // 0x18
-    AudGroup** ppGroups;        // 0x1C   an offset from the bank on disc
+    struct SoundHeader* pSamples;   // 0x10   the sample table (startup.h), set by
+                                //        Ses_ProcessArticulationData
+    u32  nInstrDataSize;        // 0x14   the size of the data the tracks' TTrack.data point into
+    u32  nInstrs;               // 0x18
+    TInstr** ppInstrs;          // 0x1C   its instruments; on disc the table's offset from the bank,
+                                //        and offsets into the tracks' data in it
     u8   unk20[0x24 - 0x20];
-    u32  nSamplesOffset;        // 0x24   where the sample table starts after the sample data
+    u32  nSamplesOffset;        // 0x24   where the sample table starts, from the start of the events
     u8   unk28[0x2C - 0x28];
-    u32  nSoundDataSize;        // 0x2C   the size of what sits between the sounds and the groups
+    u32  nSoundDataSize;        // 0x2C   the size of the sounds
     u32  nSounds;               // 0x30
     TEmitter* apSounds[1];      // 0x34   nSounds of them; offsets from the array's end on disc
 } TSesHdr;
@@ -293,7 +277,7 @@ typedef struct TSesHdr {
 // A streamed track's own fields (TPerf 0x64), cleared by ResetStreamPerf.
 typedef struct AudTrackStm {
     TStmPlayListEntry* pStream;         // 0x64   the stream playing
-    u8*  pBuffer;               // 0x68   the read buffer (0x8000 bytes per channel and half)
+    u8*  pBuffer;               // 0x68   the read buffer: a StmBlock per channel (startup.h)
     u32  uBufferSize;           // 0x6C
     u32  uReadPos;              // 0x70   the next read's position in the stream
     u32  uRead;                 // 0x74   bytes read in all
@@ -493,6 +477,16 @@ typedef struct MovieSound {
 } MovieSound;
 LAYOUT_ASSERT(MovieSound, 0x18);
 
+// gSesFlags: what the sound session has ready.
+#define SES_SET_UP          0x01    // Ses_Init has succeeded
+#define SES_BANK0_HDR       0x04    // bank 0's header is loaded and its pointers are set
+#define SES_BANK0_SAMPLES   0x08    // bank 0's samples are loaded
+#define SES_BANK1_HDR       0x10    // the same for bank 1; nothing tests these two
+#define SES_BANK1_SAMPLES   0x20
+#define SES_PAUSED          0x40    // the sound is paused: Trk_Cycle ticks only some tracks
+// all Trk_Cycle needs to run the tracks
+#define SES_READY           (SES_SET_UP | SES_BANK0_HDR | SES_BANK0_SAMPLES)
+
 // The listeners' block (hlaudmic.c's gMicData): Mic_InitModule allocates and clears it; nothing
 // reads it.
 typedef struct AudMicBlock {
@@ -502,17 +496,14 @@ LAYOUT_ASSERT(AudMicBlock, 0x48);
 
 extern AudSource* gEmiSources;            // the sound sources, by entry (hlaudemitter.c)
 extern u8 gMicCount;                      // the number of listeners (hlaudmic.c)
-#define MAS_NUM_SUBMIX_CHANS 32           // the submix channels a play list or bank plays through
+#define MAS_NUM_SUBMIX_CHANS 32           // the submix channels a play list or instrument plays through
 extern f32 gMasSubmixVolumes[MAS_NUM_SUBMIX_CHANS]; // each submix channel's volume, 1.0 unchanged
 extern u32 gMasMuteMask;                  // bit n set: submix channel n is muted
 extern f32 gMasUpdateRateScale;           // the update rate given at start-up over 60
-extern s32 gSesSession;                   // Ses_IsSessionZero says whether it is 0 (hlaudsession.c)
-extern TStmFileHdr* gSesStreamFileHdr;  // the stream file's header (hlaudsession.c)
-extern TSesHdr* gSesBank1;                // bank 1 (hlaudsession.c)
-extern TSesHdr* gSesBank0;                // bank 0 (hlaudsession.c)
-extern u32 gSesFlags;                     // what is loaded (hlaudsession.c): 0x01 set up, 0x04/0x08
-                                          // bank 0 and its samples, 0x10/0x20 bank 1 and its samples;
-                                          // the tracks tick when 0xD is set, only some when 0x40 is
+extern s32 gSesSession;                   // the sound session, AUD_SESSION_* (hlaudsession.c)
+extern TSesHdr* gpSesBank0;               // bank 0, NULL: not loaded (hlaudsession.c)
+extern TSesHdr* gpSesBank1;               // bank 1, NULL: not loaded (hlaudsession.c)
+extern u32 gSesFlags;                     // SES_* (hlaudsession.c)
 extern u32 gAudFrameCount;                // the sequencer re-triggers notes when its low 4 bits are 0
 
 // The sound engine's locks (AudLock.c). szWho is a label for the caller; it is not used.
@@ -570,19 +561,23 @@ void         Rvb_SetPreset_Empty(u8 presetID);
 void         Rvb_Cycle_Empty(void);
 
 // hlaudsession.c
-u8*          Ses_GetStreamBuffer(u32 uSize, u8 nPlayList);                // the stream buffer
-void         Ses_FreeStreamBuffer(u8* pBuffer, u32 uSize, u8 nPlayList);  // give it back
-TStmPlayListEntry*   Ses_GetStreamFromPlayList(TStmPlayList* pList, u16 nStream, u32* puLength);
-void         Ses_TmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn);
-u32          Ses_GetStreamBufferSize(u8 nPlayList);                       // the buffer size it needs
-TStmPlayList* Ses_GetStreamPlayList(u8 nPlayList);
+u8           Ses_InitModule(void);
+u8           Ses_Init(u8 sessionID, u8 subsessID, u8 nmics, int nUnused);
+void         Ses_Exit(u8 subsessID);
+void         Ses_Pause(u8 on, u8 spinupDelay);
+void         Ses_TmplOvrTrackRvbMode(s16 tmplID, u8 trackID, u8 reverbOn);
+u8*          Ses_GetStreamBuffer(u32 uSize, u8 playlistID);
+void         Ses_FreeStreamBuffer_Empty(u8* pBuffer, u32 uSize, u8 playlistID);
+u32          Ses_GetStreamBufferSize(u8 playlistID);
+TStmPlayList* Ses_GetStreamPlayList(u8 playlistID);
+TStmPlayListEntry* Ses_GetStreamFromPlayList(TStmPlayList* plist, u16 streamID, u32* psize);
 // The sound data UStream.c loads (its 'SONO' chunks): where each header or sample block goes, and
-// the step once it is in.
-void*        Ses_AllocBankHdr(u32 uSize, u32 uMemory);                    // bank 0 or 1's header
-void         Ses_ProcessArticulationData(u32 uMemory);
-u32          Ses_AllocSampleAram(u32 uSize, u32 uMemory);                 // an ARAM address
-void         Ses_ProcessSampleData(u32 uMemory);
-TStmFileHdr* Ses_AllocStreamFileHdr(u32 uSize);                         // NULL: one is loaded already
+// the step once it is in. restype is the chunk's id: bank 0 or 1.
+void*        Ses_AllocBankHdr(u32 uSize, u32 restype);
+void         Ses_ProcessArticulationData(u32 restype);
+u32          Ses_AllocSampleAram(u32 uSize, u32 restype);                 // an ARAM address
+void         Ses_ProcessSampleData(u32 restype);
+TStmFileHdr* Ses_AllocStreamFileHdr(u32 uSize);                           // NULL: one is loaded already
 void         Ses_ProcessStreamFileHdr(void);
 
 extern AudStreamQueue gAudStreamReadQueue;
@@ -672,11 +667,7 @@ void Aud_EmiSetTrackAttenuation(u8 nId, u8 nTrack, f32 fVolume);
 void Aud_EmiSetTrackPitchFactor(u8 nId, u8 nTrack, f32 fPitch);
 void Aud_EmiAliasSet3DPos(s16 nEmitter, f32* pPos, f32* pLast, u8 nView);
 
-// hlaudmovie.c, hlaudsession.c: module start-up and GameAudio.c's controls
-u8   Ses_InitModule(void);
-u8   Ses_Init(u8 nSession, u8 nSubsession, u8 nListeners, int nUnused);
-void Ses_Exit(s32 nSubsession);
-void Ses_Pause(u8 bPause, u8 bSpinupDelay);
+// hlaudmovie.c
 u8   Mov_InitModule(void);
 void Mov_Init(void);
 void Mov_Exit(void);

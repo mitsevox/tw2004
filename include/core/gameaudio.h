@@ -96,6 +96,6 @@ void Aud_InitMovie(void);
 void Aud_ExitMovie(void);
 void Aud_StartMovie(void);
 void Aud_CycleMovie(void);
-s32  Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused);
+s32  Aud_InitSession(u8 sessionID, u8 subsessID, u8 nListeners, int options);
 
 #endif

@@ -155,10 +155,10 @@ u8 Trk_InitSession(u8 nSession, u8 nSubsession) {
 void Trk_ExitSession(void) {
 }
 
-// Once a frame (Aud_EmiCycle), when the engine is set up and bank 0 and its samples are loaded (0xD
-// in gSesFlags): walks both track lists. A track allocated but never started (state 1) is freed
+// Once a frame (Aud_EmiCycle), when the engine is set up and bank 0 and its samples are loaded
+// (SES_READY): walks both track lists. A track allocated but never started (state 1) is freed
 // on its second frame; any other is ticked (Trk_Tick) and rendered (Trk_Render), or freed once its
-// tick says it has stopped. While the sound is paused (0x40) only the tracks on volume curve 0
+// tick says it has stopped. While the sound is paused only the tracks on volume curve 0
 // tick, and not those of sound 8.
 void Trk_Cycle(void) {
     s32 i;
@@ -167,7 +167,7 @@ void Trk_Cycle(void) {
     TTrack* pTmpl;
 
     pList = gTrkPerfLists;
-    if ((gSesFlags & 0xD) != 0xD) return;
+    if ((gSesFlags & SES_READY) != SES_READY) return;
     i = 0;
     do {
         pTrack = (TPerf*)pList->pHead;
@@ -179,7 +179,7 @@ void Trk_Cycle(void) {
                 } else {
                     pTrack->bits.b.bTicked = 1;
                 }
-            } else if (!(gSesFlags & 0x40) ||
+            } else if (!(gSesFlags & SES_PAUSED) ||
                        (pTmpl->data.pPlayList->nSubmix == 0 && pTrack->pSource->nSound != 8)) {
                 if (Trk_Tick(pTrack)) {
                     Trk_Render(pTrack);
@@ -449,7 +449,7 @@ void Trk_SetVariationRange(TPerf* pTrack, u8 n) {
 }
 
 // Once a frame after its tick: the track's volume (fVolume) times its submix's (Mas_GetSubmix of
-// the play list's or bank's curve) goes with the track to TrkRender3D for placed (sorted) tracks or
+// the play list's or instrument's curve) goes with the track to TrkRender3D for placed (sorted) tracks or
 // TrkRenderStereo for the others, which set each voice. Nothing for a template without data.
 static void Trk_Render(TPerf* pTrack) {
     AudSource* pSource;
@@ -495,7 +495,7 @@ static void Seq_SelectVariation(TPerf* pTrack, u8 n) {
     pTrack->u.seq.nVariation = n;
 }
 
-// Submix nCurve's volume (the volume curve a play list or bank names), 0 while it is muted.
+// Submix nCurve's volume (the volume curve a play list or instrument names), 0 while it is muted.
 f32 Mas_GetSubmix(u8 nCurve) {
     if (Mas_IsChanMuted(nCurve)) {
         return 0.0f;

@@ -1931,22 +1931,23 @@ void Aud_PlayBuiltInSound(u8 nSound) {
     BootSound_Play(nSound);
 }
 
-// Starts a sound session (the front end, or a hole: GoEntry.c passes the course + 1, 1 and one
-// listener per view): frees every emitter instance, sets the listener count and starts the session
-// in hlaudsession.c (Ses_Init). a is the session, b the subsession; nUnused is not read. Always 1.
-s32 Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused) {
+// Starts a sound session (the front end, a round, or a hole; GoEntry.c starts one for each hole,
+// with one listener per view): frees every emitter instance, sets the listener count and starts the
+// session in hlaudsession.c (Ses_Init). sessionID is an AUD_SESSION_*, subsessID an AUD_SUBSESSION_*;
+// options is not read. Always 1.
+s32 Aud_InitSession(u8 sessionID, u8 subsessID, u8 nListeners, int options) {
     Aud_EmiInitSession();
     Aud_MicInitSession(nListeners);
-    Ses_Init(a, b, nListeners, 0);
+    Ses_Init(sessionID, subsessID, nListeners, 0);
     return 1;
 }
 
 // Ends a sound session: the emitters' and listeners' session end, then hlaudsession.c's
-// (Ses_Exit). n is the subsession.
-void Aud_ExitSession(s32 n) {
+// (Ses_Exit). Nothing reads subsessID (AUD_SUBSESSION_*).
+void Aud_ExitSession(u8 subsessID) {
     Aud_EmiExitSession();
     Aud_MicExitSession();
-    Ses_Exit(n);
+    Ses_Exit(subsessID);
 }
 
 // Turns reverb on (bOn 1) or off for track nTrack of sound nSound's template, so for every instance

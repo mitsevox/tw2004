@@ -17,9 +17,9 @@ TEmitter* Ses_GetEmitterTemplateFromID(s16 tmplID) {
     TSesHdr* pBank;
 
     if (tmplID >= 0) {
-        pBank = gSesBank0;
+        pBank = gpSesBank0;
     } else {
-        pBank = gSesBank1;
+        pBank = gpSesBank1;
         tmplID = -1 - tmplID;
     }
     return pBank->apSounds[tmplID];
