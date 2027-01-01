@@ -1,10 +1,8 @@
-// fe_craputils.c (TW06's golf/ui core/frontend/fe_craputils.c; TW07's FE_CrAPUtils.c): a save
-// profile's Create-A-Player (CrAP) data and its unlocks. FE_CrAP_InitCrAPInfo resets the created
-// golfer (choices, sliders, asset bits, logos); the FE_CrAP_*CustomAnimation functions keep its
-// custom animation lists. The UserInfo_ functions unlock and test golfers, courses and rewards,
-// keep the profile's flag bits and par-5 eagle records and count its ladder wins: TW07 has them
-// as methods of its profile class, UserInfo (UserInfo.cpp), under these names. The starting
-// sponsor of a new profile (FE_SetStartingSponsor) is kept here too.
+// fe_craputils.c: a save profile's Create-A-Player (CrAP) data and its unlocks. FE_CrAP_InitCrAPInfo
+// resets the created golfer (choices, sliders, asset bits, logos); the FE_CrAP_*CustomAnimation
+// functions keep its custom animation lists. The UserInfo_ functions unlock and test golfers, courses
+// and rewards, keep the profile's flag bits and par-5 eagle records and count its ladder wins. The
+// starting sponsor of a new profile (FE_SetStartingSponsor) is kept here too.
 
 #include "golfer.h"
 #include "engine.h"
@@ -77,8 +75,7 @@ void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
     }
 }
 
-// Puts the created golfer's 26 sliders (choices.a9B4) at 50, the middle. EA sets them one by one,
-// 25 before 24.
+// Puts the created golfer's 26 sliders (choices.a9B4) at 50, the middle.
 void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
     pProfile->choices.a9B4[0] = 50;
     pProfile->choices.a9B4[1] = 50;

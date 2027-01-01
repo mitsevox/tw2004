@@ -1,15 +1,8 @@
-// hlaudtrack.c (TW06's name: golf/audio/engine/hl/hlaudtrack.c; TW07's HLAudTrack.c has the same
-// functions in the same order, from TrkRender3D and TrkRenderStereo (inline only in TW07, out of
-// line here) on, plus Trk_ExitModule, Trk_FreeAllPerfs and Trk_SetTempo): the sound
-// engine's tracks, "perfs" to EA. A pool of 32 tracks, each playing one track of a sound source's
-// sound, either sequenced (hlaudtrackseq.c) or streamed from disc (hlaudtrackstm.c): allocated,
-// started, ticked and rendered once a frame (Trk_Cycle), stopped and freed. The tracks of placed
-// (3D) sources sit in a list sorted on their distance attenuation, so the quietest can be stolen
-// when the pool runs out. Its last three functions are header inlines of TW07's compiled out of
-// line (Seq_SelectVariation, Mas_GetSubmix, Mas_IsChanMuted). Its extent: it starts with
-// TrkRender3D (0x800A9590, TW07's first function), whose constants open its .sdata2 block
-// 0x80283FC0-0x80283FD8 (only this file uses it), and InsertSortWorldPerf is the first to use its
-// .bss at 0x801F1868.
+// hlaudtrack.c: the sound engine's tracks ("perfs"). A pool of 32 tracks, each playing one track of a
+// sound source's sound, either sequenced (hlaudtrackseq.c) or streamed from disc (hlaudtrackstm.c):
+// allocated, started, ticked and rendered once a frame (Trk_Cycle), stopped and freed. The tracks of
+// placed (3D) sources sit in a list sorted on their distance attenuation, so the quietest can be
+// stolen when the pool runs out.
 
 #include "core/audtrack.h"
 
@@ -78,9 +71,9 @@ void TrkRenderStereo(AudSource* pSource, AudTrack* pTrack, f32 fVolume) {
     }
 }
 
-// Puts a placed (3D) track into the sorted track list, on fDistAttn, its distance attenuation
-// (TW07's distAttn), loudest first: before the first quieter track, else at the end. Trk_AllocPerf
-// steals from the quiet end.
+// Puts a placed (3D) track into the sorted track list, on fDistAttn, its distance attenuation,
+// loudest first: before the first quieter track, else at the end. Trk_AllocPerf steals from the quiet
+// end.
 void InsertSortWorldPerf(AudTrack* pTrack) {
     AudTrack* pAt;
     TListDbl* pList;
@@ -130,7 +123,7 @@ u8 Trk_InitModule(void) {
 }
 
 // A new sound session (Ses_Init): frees every track in both lists and returns 1. The session
-// numbers are not used. TW07 has the loop as Trk_FreeAllPerfs.
+// numbers are not used.
 u8 Trk_InitSession(u8 nSession, u8 nSubsession) {
     s32 i;
     TListDbl* pList;
@@ -151,7 +144,7 @@ u8 Trk_InitSession(u8 nSession, u8 nSubsession) {
     return 1;
 }
 
-// Empty (TW07's is too); called when hlaudsession.c tears the sound session down.
+// Empty; called when hlaudsession.c tears the sound session down.
 void Trk_ExitSession(void) {
 }
 
@@ -196,7 +189,7 @@ void Trk_Cycle(void) {
 
 // Takes a track from the pool for channel nChannel of a source and sets it up (state 1, allocated;
 // volume and pitch 1, no pitch ramp) in the plain list or, for a placed source, the sorted one;
-// then Seq_Init or Stm_Init. fDistAttn is the distance attenuation (TW07's distAttn). When the pool
+// then Seq_Init or Stm_Init. fDistAttn is the distance attenuation. When the pool
 // is empty it steals the quietest sorted track: for a placed source only one quieter than fDistAttn
 // that is past state 1 and not streamed, for any other source the last one. Returns NULL when there
 // is none to take.
@@ -259,7 +252,7 @@ AudTrack* Trk_AllocPerf(AudSource* pSource, AudTrackTmpl* pTmpl, u8 nChannel, f3
 // Frees a track: takes it out of its source, deletes its voices at once, resets its sequencer
 // (Seq_Exit) or stream (Stm_Exit) state, tells the emitter (AUD_TRKCB_FREED) when the
 // template asks (AUDTRACKTMPL_CB_ON_FREE), and gives it back to the pool. NULL is ignored. Always returns
-// 0 (TW07's returns a TPerf*).
+// 0.
 s32 Trk_FreePerf(AudTrack* pTrack) {
     TPool* pPool;
     TListDbl* pList;
@@ -432,7 +425,7 @@ u8 Trk_Tick(AudTrack* pTrack) {
     return !(pTrack->pTmpl->uFlags & AUDTRACKTMPL_STREAMED) ? Seq_Tick(pTrack) : Stm_Tick(pTrack);
 }
 
-// Asks a sequenced track to run event n next (Seq_Step); with bCheck (TW07's debounce), not when it
+// Asks a sequenced track to run event n next (Seq_Step); with bCheck, not when it
 // is on that event already.
 void Trk_Step(AudTrack* pTrack, u8 n, u8 bCheck) {
     Seq_Step(pTrack, n, bCheck);
@@ -450,8 +443,7 @@ void Trk_SetVariationRange(AudTrack* pTrack, u8 n) {
 
 // Once a frame after its tick: the track's volume (fVolume) times its submix's (Mas_GetSubmix of
 // the play list's or bank's curve) goes with the track to TrkRender3D for placed (sorted) tracks or
-// TrkRenderStereo for the others, which set each voice (TW07 inlines both here). Nothing for a
-// template without data.
+// TrkRenderStereo for the others, which set each voice. Nothing for a template without data.
 void Trk_Render(AudTrack* pTrack) {
     AudSource* pSource;
     AudPlayList* pList;
@@ -491,14 +483,12 @@ void Trk_VoiceEndCB(AudVoice* pVoice, int nReason) {
     }
 }
 
-// Sets a sequenced track's variation (u.seq.nVariation). TW07's inline from HLAudTrackSeq.h,
-// compiled out of line here.
+// Sets a sequenced track's variation (u.seq.nVariation).
 void Seq_SelectVariation(AudTrack* pTrack, u8 n) {
     pTrack->u.seq.nVariation = n;
 }
 
-// Submix nCurve's volume (the volume curve a play list or bank names), 0 while it is muted. TW07's
-// inline from HLAudMaster.h, compiled out of line here.
+// Submix nCurve's volume (the volume curve a play list or bank names), 0 while it is muted.
 f32 Mas_GetSubmix(u8 nCurve) {
     if (Mas_IsChanMuted(nCurve)) {
         return 0.0f;

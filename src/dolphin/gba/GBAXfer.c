@@ -1,8 +1,5 @@
-// GBAXfer.c (Nintendo's name, from its assert): one command over a port: check that a GBA is on
-// the port, send the command bytes through the serial interface, then finish the command and call
-// the caller back.
-//
-// port: GameCube only (the Game Boy Advance link cable).
+// GBAXfer.c: runs one command over a port. It checks that a GBA is on the port, sends the command
+// bytes through the serial interface, then finishes the command and calls the caller back.
 
 #include <dolphin/GBAPriv.h>
 #include <dolphin/sipriv.h>
@@ -77,7 +74,6 @@ void TypeAndStatusCallback(s32 chan, u32 type) {
     if (__GBAReset != FALSE) {
         return;
     }
-// The assert carries Nintendo's source line.
 #line 121
     ASSERT(!(type & SI_ERROR_BUSY));
     if ((type & 0xFF) != 0 || (type & 0xFFFF0000) != SI_GBA) {

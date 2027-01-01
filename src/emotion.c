@@ -1,6 +1,5 @@
-// emotion.c (TW06's emotion.c, golf/ai/emotion.c): the golfers' emotions. After each shot a
-// player's PlayerEmotion (golfer.h) records how the shot turned out, and that picks the reaction
-// the golfer plays.
+// emotion.c: the golfers' emotions. After each shot a player's PlayerEmotion (golfer.h) records how
+// the shot turned out, and that picks the reaction the golfer plays.
 
 #include "game.h"
 #include "physics.h"
@@ -616,7 +615,6 @@ u8 fn_8006BDC8(int nPlayer, u8 bBefore) {
 }
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
 asm void fn_8006BE80(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -629,14 +627,6 @@ asm void fn_8006BE80(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_8006BE80(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // A scripted GameBreaker is on screen.
 u8 fn_8006BEA4(void) {

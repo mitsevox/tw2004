@@ -1,11 +1,9 @@
-// hlaudemitterpool.c: the sound
-// engine's emitter instances, the game's handles on playing sounds. A pool of 256 (0x34 bytes
-// each, lbl_801F2740) found by id (Aud_CheckEmitterInstance; 0xFF: none); instances of the same
-// sound can be grouped under an emitter (EA: an alias) and driven together (Aud_EmiAlias*). Most
-// calls check the id, then queue the command in the instance's sound source (its pCmd, the same
-// number in hlaudemitter.c) or pass it on to its Emi_ function; Aud_EmiCycle hands the queued commands
-// over once a frame. Its extent is its data: it is the first to use the .bss at 0x801F2668 and the
-// .sdata2 block 0x80284008-0x80284018.
+// hlaudemitterpool.c: the sound engine's emitter instances, the game's handles on playing sounds. A
+// pool of 256 (0x34 bytes each, lbl_801F2740) found by id (Aud_CheckEmitterInstance; 0xFF: none);
+// instances of the same sound can be grouped under an emitter (an alias) and driven together
+// (Aud_EmiAlias*). Most calls check the id, then queue the command in the instance's sound source (its
+// pCmd, the same number in hlaudemitter.c) or pass it on to its Emi_ function; Aud_EmiCycle hands the
+// queued commands over once a frame.
 
 #include "core/audtrack.h"
 #include "golfer.h"
@@ -279,7 +277,6 @@ void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams) {
 // Moves instance nId to pPos (NULL: where it is), its old position into pLast (when not NULL),
 // and works out where each view in use hears it: with n28 0 in the view's camera space, else as
 // it is for view nView and far above (0, 10000, 0) for the other.
-// EA bug: with pPos NULL and no view in use, pPos is still NULL at the last Vec3Copy.
 void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView) {
     int i;
     AudInstance* pInst;

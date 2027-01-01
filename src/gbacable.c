@@ -1,10 +1,8 @@
-// gbacable.c (EA's name, from its OSPanic): the Game Boy Advance link through the GameCube link
-// cable, for the menus' GBA screens: cash moved from the GBA game into the profile, the four stats
-// (best round, holes in one, longest drive, longest putt) swapped with it, and the link's one-time
-// unlocks (a course and 18 rewards). From the bottom up:
+// gbacable.c: the Game Boy Advance link through the GameCube link cable, for the menus' GBA screens:
+// cash moved from the GBA game into the profile, the four stats (best round, holes in one, longest
+// drive, longest putt) swapped with it, and the link's one-time unlocks (a course and 18 rewards).
+// From the bottom up:
 // - one word at a time over Nintendo's GBA library (core/gba.h): GbaWriteOnline, GbaReadOnline.
-//   These and GbaReadContext, GbaOpen, GbaSetport and GbaCommunication are EA's names, from its
-//   OSReport text; so are the command names (FROMGC_..., FROMGBA_...).
 // - each port's link steps (GbaChannel.nStep: 0 wait for a GBA, 1 handshake and open, 2 linked,
 //   3 send our context, 4 the contexts differ), moved on by Gba_StepPorts; Gba_ReadPads probes the
 //   ports.
@@ -14,7 +12,6 @@
 // A command is one 32-bit word: the command byte on top, a 24-bit value (cash, a stat) below.
 // Never used in this build: sending cash to the GBA, restoring the stats and the undo on a failed
 // link (their flags are never set), request 0xD1 (the GBA's unlock mask), the pads in gGbaPads.
-// TW06 (Xbox) and TW07 (PS3) have no GBA link, so no EA names beyond this file's own text.
 
 #include "game_types.h"
 #include "platform.h"
@@ -45,8 +42,6 @@ const u32 gGbaPadResetBits[GBA_NUM_CHANNELS] = {
 s32 gGbaLinkState = -1;    // the link state (Gba_SetState lists them); -1: never started
 s32 gGbaPortInUse = -1;    // the port a GBA answered on (Gba_StepPorts); -1: none
 
-// data order: .bss and .sbss are defined in reverse address order (CodeWarrior lays them out
-// last-defined-first)
 PADStatus gGbaPads[GBA_NUM_CHANNELS];         // Gba_ReadPads' pad buffer; nothing else reads it
 GbaChannel gGbaChannels[GBA_NUM_CHANNELS];    // each controller port's link
 
@@ -451,7 +446,7 @@ void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             return;
         }
         gGbaChannels[nChan].uGbaCash = uWord & 0xFFFFFF;
-        if (nCmd == 0x70U) {    // EA compared unsigned here (cmplwi), unlike the switch
+        if (nCmd == 0x70U) {
             break;
         }
         if (gGbaChannels[nChan].uGbaCash == 0) {
@@ -494,7 +489,7 @@ void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
         gGbaChannels[nChan].nCashToMove = uWord & 0xFFFFFF;
         break;
     case 0xB0:
-        // EA keeps the stat number in nWhich and reuses nStat for the stat's value.
+        // nWhich keeps the stat number; nStat is reused for the stat's value.
         nWhich = nStat;
         switch (nStat) {
         case 0:
@@ -1146,7 +1141,7 @@ void Gba_UpdateLinkState(void) {
         Gba_SetSaveStatsPending(1);
         Gba_SetState(5);
     } else {
-        // the state is read once more with nothing done (an empty test in the original)
+        // the state is read once more with nothing done
         Gba_GetState();
     }
 }

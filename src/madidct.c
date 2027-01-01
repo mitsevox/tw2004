@@ -1,8 +1,5 @@
-// madidct.c (EA's name: TW06's PDB puts IdctColumn, IdctRow and idctcompute in Golf\rcmp\madidct.c;
-// NFSMW's copy of EA's rcmp package has them, in this order, in madidct.cpp): the MAD decoder's
-// inverse DCT, 16.16 fixed point: a pass over the columns of idctinput (the block madvlcdecode,
-// maddeca.c, decoded), then one over the rows into the macroblock (maddec.c).
-// Its data (.bss 0x801F8258..0x801F8458) is idctinput and the column pass's output.
+// madidct.c: the MAD decoder's inverse DCT, 16.16 fixed point: a pass over the columns of idctinput
+// (the block madvlcdecode, maddeca.c, decoded), then one over the rows into the macroblock (maddec.c).
 
 #include "engine.h"
 #include "dynobj.h"
@@ -11,7 +8,6 @@
 #include "terrain.h"
 #include "llpict.h"
 
-// .bss: defined in reverse address order (CodeWarrior lays it out last-defined-first)
 s32 idctinput[64];              // a block's coefficients, dequantized (madvlcdecode)
 s32 gMadIdctColumns[64];        // the inverse DCT's first pass (IdctColumn), read back as rows
 
@@ -51,8 +47,7 @@ void IdctColumn(s32* src, s32* dest) {
     z11 = src[1] + src[7];
     z13 = src[5] + src[3];
     t11 = z11 - z13;
-    // register note: z13 and z5 are reused for the later sums (z13: the odd sum, then o0; z5: t12,
-    // then o1), which gives EA's register allocation
+    // z13 and z5 are reused for the later sums (z13: the odd sum, then o0; z5: t12, then o1)
     z13 = z13 + z11;
     z5 = MAD_FixedMul(z10 + z12, 0x61F8);
     t10 = z5 + MAD_FixedMul(z10, 0x8A8C);
@@ -101,7 +96,7 @@ void IdctRow(s32* src, s32* dest) {
     z12 = src[1] - src[7];
     z13 = src[5] + src[3];
     t11 = z11 - z13;
-    // register note: z13 and z5 reused as in IdctColumn
+    // z13 and z5 reused as in IdctColumn
     z13 = z13 + z11;
     z5 = MAD_FixedMul(z10 + z12, 0x61F8);
     t10 = z5 + MAD_FixedMul(z10, 0x8A8C);

@@ -47,6 +47,7 @@ The code does this, and the effect can happen in play.
 | GameMode_Skins.c GameModeSkins_EndGame | a ladder event played as Skins and lost still calls GameMode4_WinEvent (LadderedMode.c), which marks the event's award and unlocks its golfer and reward; only the base prize is left out. GameMode4_EndGame calls it only on a win |
 | GameUI.c GUI_CheckMessageQue, queue 4 | the item's second and third values are read at queue 3's count, which is 0 there, so from the entry before the queue (queue 5's last, 0 unless ten items were queued): the golfer-unlocked message (27) gets profile 0 whichever profile unlocked the golfer |
 | GoBreakLine.c BreakLine_Render | `(gSession.nSplitScreen && anVerts + 2) >= 450` compares a truth value with 450: in split screen the line is never stopped at its length, and a long enough roll writes past the view's BREAKLINE_VERTS vertices |
+| hlaudvoice.c Voc_Start | hands HwVoice_SetEnvelope the address of its pointer to the tone's envelope, not the envelope: a sequenced voice's attack, decay, sustain and release are the bits of the pointer, and the tone's own envelope (the track's attack and decay changes are written into it) is never used |
 
 Possible
 --------
@@ -194,6 +195,16 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | Skeleton.c SKEL_TransformIKChainFromBones | the bones done are kept in a 64-bit mask by bone index: a bone past 63 never gets a bit, so the link after it is not posed again | whether a chain's bone has an index past 63 in any golfer model |
 | Skeleton.c SKEL_InitIKSkeleton | reads pSkel->pChains before it tests pSkel for NULL | whether it is ever called for a model with no skeleton; on the GameCube the read itself does no harm |
 | PsBallFx.c fn_800A34C0 | when the sand trail's ring of 600 indices starts over, four indices are written but the count is set to 2, so the next pair overwrites the newest one | whether a trail gets to 600 indices in play |
+| gocamscripts.c CameraScript_LagBallFlight | during a fairway fix, fDrop is read unset when the script has no current shot | nothing in play: every path to it (CamScript_RunScript, CamScript_PutBackOnFairway, CamScript_UpdateFairwayCam) has a current shot |
+| gocamscripts.c CameraScript_LagTargetPoint | within fLookNearScale of its target the look-at point's level speed is scaled by fRange / fNear, which is always 1 / fLookNearScale, where the height's is scaled by its own distance over fNear: the level move drops to one slow rate instead of easing in | intent only |
+| gocamscripts.c CameraScript_RecordCurrentCam | stores fMinHeight twice and fMaxHeight never: the recorded shot's least height is the current shot's fMaxHeight (1000 without a current shot) and its greatest height stays what the shot last held. CamScript_PutBackOnFairway sets both itself | whether a recorded shot blends into one with the same nTrackMode (GoDynamicCam.c's ball tracking then reads the recorded shot's two heights) |
+| gocamscripts.c CamScript_GetCameraOnFairwayPos | clears vSpot[1], which is overwritten later, where vPastPin[1] would level the direction past the pin: with the ball above or below the pin, the spot past it is less than 3 away on the level | intent only |
+| hlaudemitterpool.c Aud_EmiSet3DPos | with pPos NULL (where the sound is) and no view in use, pPos is still NULL at the last Vec3Copy | nothing in play: every caller passes a position |
+| mtalib.c MtaLib_GetBank | checks nBank but always answers slot 0's bank: a golfer in slot 1 gets slot 0's morph animation libraries | whether the stream files hold a 'MAL ' object with id 1 |
+| shadow.c fn_800B28D4 | without a course loaded and with bFlat 0, fGround is used unset to place the shadow (both callers pass bFlat 0) | whether a golfer's or an object's shadow is ever drawn with no course loaded |
+| shadow.c fn_800B2DB0 | writes a fourth coordinate after each three-float vertex; the last one lands one float past aPos | nothing in play: the word after aPos in the stack frame is unused |
+| startUp.c AudAram_AllocStreamBuffer | with all eight stream buffers taken it answers the address of their end, not the 0 Voc_Alloc tests for: a ninth streamed voice would load its sound into the ARAM after them | whether more than eight streamed voices ever play at once |
+| startUp.c Startup_GetCurrentCardStatus | its last test indexes gStartupCardStatus by the port twice: for port 1 it reads the word past the table | nothing in play: the test also needs Startup_AreAllSlotsEmpty, which has already answered 0 |
 
 Checked and not bugs
 --------------------

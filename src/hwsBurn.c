@@ -1,11 +1,8 @@
-// hwsBurn.c (EA's name, from its asserts; TW06 and TW2005 keep it in
-// Lo-Rendering/Shader/Hardware): the renderer's side of burning a golfer's skin (SkinBurn.c's
-// SkinBurn_BurnSkin drives it). A burn (HwsBurn_Create) is told which variant and option each part
-// keeps, which morph targets to drop and which blended meshes replace the description's;
-// HwsBurn_Burn then marks everything those choices use (the Mark steps) and HwsBurn_BuildDesc
-// copies only that into one new skin description in a single block, every table renumbered, so the
-// chosen look is baked into fixed render data. No EA function names survive in any reference build
-// (TW06 names only the type, HWBurnStateT), so the HwsBurn_ names are ours.
+// hwsBurn.c: the renderer's side of burning a golfer's skin (SkinBurn.c's SkinBurn_BurnSkin drives
+// it). A burn (HwsBurn_Create) is told which variant and option each part keeps, which morph targets
+// to drop and which blended meshes replace the description's; HwsBurn_Burn then marks everything those
+// choices use (the Mark steps) and HwsBurn_BuildDesc copies only that into one new skin description in
+// a single block, every table renumbered, so the chosen look is baked into fixed render data.
 
 #include "engine.h"
 #include "charstate.h"
@@ -231,7 +228,7 @@ void HwsBurn_MarkEntry(HwsBurn* pBurn, int n) {
 // lists.
 void HwsBurn_MarkOption(HwsBurn* pBurn, int n) {
     SkinIterArgs args;
-    u8 aBuf[0x48];                      // size unknown
+    u8 aBuf[0x48];
     SkinIter* pIter;
     int nMesh;
 
@@ -659,7 +656,7 @@ SkinDesc* HwsBurn_BuildDesc(HwsBurn* pBurn) {
     nBytes += HwsBurn_ListMeshes(pBurn, 16);
     nBytes += HwsBurn_ListMeshRefs(pBurn, 16);
     nBytes += HwsBurn_ListSetOptions(pBurn, 16);
-    // port: HwsBurn_AlignedSize only tests its pointer for NULL; EA passes the local's address.
+    // HwsBurn_AlignedSize only tests its pointer for NULL.
     nBytes += HwsBurn_AlignedSize(&pDesc, 1, sizeof(SkinDesc), 16);
     nBytes += HwsBurn_AlignedSize(pDesc->pMaterialEntries, pBurn->n60, sizeof(SkinDesc14), 16);
     nBytes += HwsBurn_AlignedSize(pDesc->p20, pDesc->n1C, 4, 16);

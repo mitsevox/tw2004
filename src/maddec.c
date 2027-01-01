@@ -1,22 +1,14 @@
-// maddec.c (EA's name: TW06's PDB puts madinit..MAD_decodemacroblock in Golf\rcmp\maddec.c, and
-// NFSMW's copy of EA's rcmp package has them, in this order, in maddec.cpp): the core of EA's MAD
-// picture and movie decoder: the bit reader, the decoder's tables and the macroblock decoder, which
-// MAD_DecodeFrame (rcmp_mad_codec.c) and PictInt_Decode (LLPictInt.c) run 16x16 pixels at a time.
-// A block's coefficients are decoded by madvlcdecode (maddeca.c) and turned back into pixels by
-// idctcompute (madidct.c).
+// maddec.c: the core of the MAD picture and movie decoder: the bit reader, the decoder's tables and
+// the macroblock decoder, which MAD_DecodeFrame (rcmp_mad_codec.c) and PictInt_Decode (LLPictInt.c)
+// run 16x16 pixels at a time. A block's coefficients are decoded by madvlcdecode (maddeca.c) and
+// turned back into pixels by idctcompute (madidct.c).
 //
 // A MAD file is a picture: 'MADk' a key frame, 'MADm' and 'MADe' frames coded against the last
 // key or 'MADm' frame. The coded data is read 16 bits at a time, little-endian, into a 32-bit
 // bit buffer.
 //
-// MAD_ReadLittleEndian and MAD_FixedMul come last, after MAD_decodemacroblock, and serve all three
-// files (maddeca.c's discardbits reads through the first, madidct.c's passes multiply with the
-// second): most likely helpers of a shared header that the compiler emitted once, at the end of
-// the first file using them (NFSMW's maddec.cpp inlines realcore getm.inl, MAD_ReadLittleEndian's
-// job, in discardbits and MAD_initdecode; neither is known by name).
-// Data: the decoder's whole .sbss (the bit reader, 0x802821A8..0x802821C0, padded after
-// maddataptr), its .bss up to 0x801F8258 (madidct.c's after), the codes and the intra matrix
-// (.rodata up to 0x80184B68; maddeca.c's scan order after) and idctprescale (.data).
+// MAD_ReadLittleEndian and MAD_FixedMul, at the end, serve all three files: maddeca.c's
+// MAD_DiscardBitsVlc reads through the first, madidct.c's passes multiply with the second.
 
 #include "engine.h"
 #include "dynobj.h"
@@ -25,7 +17,6 @@
 #include "terrain.h"
 #include "llpict.h"
 
-// .sbss and .bss: defined in reverse address order (CodeWarrior lays them out last-defined-first)
 u8* maddataptr;                 // the next coded byte
 u32 madshiftreg;                // the bit buffer, next bit at the top
 s32 madbitcount;                // bits left in madshiftreg
@@ -160,9 +151,7 @@ void madinit(void) {
     int j;
     int n;
 
-    // EA bug: the loop stops at 254, so gMadClamp[255] stays 0: a value of +255 comes out as pixel
-    // 0 (black) where +128..+254 give 255 (white). (Values from +256 wrap to the table's negative
-    // end by their low 9 bits and come out black as well.)
+    // fills the entries for -256..254; the one for 255 is left 0
     for (i = -256; i < 255; i++) {
         n = i;
         if (n < -128) {

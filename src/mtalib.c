@@ -1,13 +1,10 @@
-// mtalib.c (EA's name, from its asserts; TW2003 has the file too, and TW2005 puts it at
-// c:/dev/Golf_2005/Tigercode/Code/Golf/Animation/mtalib.c): the morph animation libraries
-// (MtaLib; MTA and the struct names are our reading). A library has records, each for one block of
-// a format 1 pose buffer (SkelPose1), and each record entries: tracks of a byte per frame that
-// drive one morph's weight (MtaLib_ApplyToPose), played on a character's second animation player
-// through its morph blend tree (AnimBlender.c). The libraries come in 'MAL ' banks from the
-// stream files (two slots, gMtaLibBanks), three groups each, one picked at random
-// (Character_GetRandomMtaLib); a clip can also carry its own (Clip.pMtaLib, MtaLib_Link). The file
-// also holds EA's bone name table (gSkelBoneNames). MtaLib_SwapAndLink and ByteSwap_Records, at the
-// end of char.c right before this file, may belong here.
+// mtalib.c: the morph animation libraries (MtaLib). A library has records, each for one block of a
+// format 1 pose buffer (SkelPose1), and each record entries: tracks of a byte per frame that drive one
+// morph's weight (MtaLib_ApplyToPose), played on a character's second animation player through its
+// morph blend tree (AnimBlender.c). The libraries come in 'MAL ' banks from the stream files (two
+// slots, gMtaLibBanks), three groups each, one picked at random (Character_GetRandomMtaLib); a clip
+// can also carry its own (Clip.pMtaLib, MtaLib_Link). The file also holds the bone name table
+// (gSkelBoneNames).
 
 #include "charstate.h"
 
@@ -178,8 +175,7 @@ void MtaLib_FreeBank(MalBank* pBank) {
     Circular_MemFreeFunc(pBank);
 }
 
-// The bank of slot nBank, NULL outside slots 0 and 1.
-// EA bug: nBank is only range-checked; bank 0 is returned either way.
+// Slot 0's bank for either slot; NULL when nBank is not 0 or 1.
 MalBank* MtaLib_GetBank(int nBank) {
     if (nBank < 0 || nBank >= 2) return NULL;
     return gMtaLibBanks[0];

@@ -1,12 +1,8 @@
-// event.c (TW06's and TW07's golf/EventManager/event.c): the game's event handlers. EVENT_Trigger
-// calls the handler for an event number from the file's table (gEventHandlers), one EVENT_ handler
-// per moment of the round: a hole or turn starting, the club, shot-kind and aim buttons, the swing,
-// each moment of the ball's flight and landing, GameBreakers, unlocks. A handler moves the camera,
-// plays audio, tells the lessons (Lessons_OnEvent can block an event) and mostly passes the moment
-// on to the commentary scripts (SitDev_QueueEvent). The handler names are TW06's EVENTID_e and
-// TW07's event.c: the numbers match TW06's up to 59 and are one lower from 60 on (TW06 added one of
-// SpecialSwingEnded / SpecialSwingDone). SitDev.c follows it in the link order (its first five
-// functions sat at this file's end until 2026-09-28's split).
+// event.c: the game's event handlers. EVENT_Trigger calls the handler for an event number from the
+// file's table (gEventHandlers), one EVENT_ handler per moment of the round: a hole or turn starting,
+// the club, shot-kind and aim buttons, the swing, each moment of the ball's flight and landing,
+// GameBreakers, unlocks. A handler moves the camera, plays audio, tells the lessons (Lessons_OnEvent
+// can block an event) and mostly passes the moment on to the commentary scripts (SitDev_QueueEvent).
 
 #include "game.h"
 #include "terrain.h"
@@ -65,8 +61,6 @@ void EVENT_BallStopController8(int nPlayer);
 int  GameEffects_GetCurrentTriggerType(void);
 
 // At the start of a round (GO_vInitIG): zeroes the count of seconds EVENT_Idle (event 26) keeps.
-// TW07 has both EVENT_InitForGame and EVENT_ResetIdleSeconds here, the same size; the caller makes
-// this one InitForGame.
 void EVENT_InitForGame(void) {
     gEventIdleSeconds = 0;
 }
@@ -291,8 +285,8 @@ void EVENT_NextShotType(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 16: raises the trajectory (nTrajectory, up to 2, high) and works out the power for the
-// target again; front-end message 7 is sent even at the top. Nothing when a lesson blocks it. TW06
-// and TW07 call this setting the stance; nothing in this build fires the event.
+// target again; front-end message 7 is sent even at the top. Nothing when a lesson blocks it. Nothing
+// in this build fires the event.
 void EVENT_PrevStance(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 16)) {
         if (gPlayers[nPlayer].nTrajectory != 2) {
@@ -559,7 +553,7 @@ void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int nArg) 
             case 2:
                 Ter_StartCrowdAnimation(0.8f, 8.0f, 0.0f);
                 break;
-            case 3:     // EA lists case 3 with the default (it sets CW's compare tree)
+            case 3:
             default:
                 Ter_StartCrowdAnimation(1.0f, 10.0f, 0.0f);
                 break;
@@ -766,7 +760,7 @@ void EVENT_BallHitDelayed(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// The handlers, by event number: TW06's EVENTID_e order, one lower from 60 on (see the header).
+// The handlers, by event number.
 EventHandler gEventHandlers[76] = {
     EVENT_BeginHole,                   // 0
     EVENT_EndHole,                     // 1

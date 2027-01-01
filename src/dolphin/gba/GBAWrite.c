@@ -1,6 +1,4 @@
-// GBAWrite.c (Nintendo's name for the library file): sends the GBA a word.
-//
-// port: GameCube only (the Game Boy Advance link cable).
+// GBAWrite.c: sends the GBA a word.
 
 #include <dolphin/GBAPriv.h>
 #include <string.h>

@@ -1,20 +1,16 @@
-// uiTransform.c (EA's name, from its asserts; also in EA's 2002 source tree; not in TW06's or
-// TW07's file lists, whose UI runs on Apt): the UI's transform stack (gpUITransformStack), which
-// the UI Studio library drives through its transform callback (UITransform_HandleOp). Pushing a UI
-// element multiplies its move, rotation and scale into a copy of the current level; the current
-// level is also kept in gUICurTransform for the UI's own drawing (uiProcessPolygon.c, uiText.c, uiArc.c).
+// uiTransform.c: the UI's transform stack (gpUITransformStack), which the UI Studio library drives
+// through its transform callback (UITransform_HandleOp). Pushing a UI element multiplies its move,
+// rotation and scale into a copy of the current level; the current level is also kept in
+// gUICurTransform for the UI's own drawing (uiProcessPolygon.c, uiText.c, uiArc.c).
 
 #include "golfer.h"
 #include "game/frontend.h"
 
-// The file's globals, defined last-address-first (the compiler lays .bss out in reverse).
 UITransform       gUICurTransform;      // a copy of the current level
 f32               gUIViewParams[3];     // the UI view: field of view, tan of half of it, distance
 UITransformStack* gpUITransformStack;   // the stack (UITransform_Init)
 
 f32  Math_Tan(f32 x);                // tan
-
-// 4x4 matrix helpers (the engine's; declared here until their own files are written).
 
 void UITransform_Translate(UITransform* p, f32 x, f32 y, f32 z);
 void UITransform_Scale(UITransform* p, f32 x, f32 y, f32 z);
