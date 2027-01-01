@@ -1,6 +1,6 @@
-// Replay.c (EA's name, from its asserts; TW06): the shot replay. Before a shot it saves the
-// player as he was and the conditions (gReplayData, game.h, and the buffer at lbl_80281E48),
-// keeps the spin he put on the ball, and puts it all back to replay the shot or to take it back.
+// Replay.c: the shot replay. Before a shot it saves the player as he was and the conditions
+// (gReplayData, game.h, and the buffer at lbl_80281E48), keeps the spin he put on the ball, and
+// puts it all back to replay the shot or to take it back.
 
 #include "game.h"
 #include "terrain.h"

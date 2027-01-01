@@ -1,8 +1,7 @@
-// LLPict_Gc.c (EA's name, from its asserts; the 2002 source tree has its Xbox twin,
-// Legacy\LL\Xbox\LLPict_Xbox.c): the GameCube side of EA's pictures (LLPict, llpict.h: Y, U and V
-// planes drawn as three I8 textures). It makes pictures from "MADk" files for the menus and
-// loading screens, and shows a movie's decoded frames for LLVideo.c: each plane is copied into the
-// GPU's 8 x 4 tile order.
+// LLPict_Gc.c: the GameCube side of the pictures (LLPict, llpict.h: Y, U and V planes drawn as
+// three I8 textures). It makes pictures from "MADk" files for the menus and loading screens, and
+// shows a movie's decoded frames for LLVideo.c: each plane is copied into the GPU's 8 x 4 tile
+// order.
 
 #include "llpict.h"
 #include "core/startup.h"
@@ -159,7 +158,7 @@ void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream) {
 }
 
 // The decoder has reached the movie's end (MAD_IsAtEnd). Always 0 in this game: MAD_ReadNextFile
-// never sets the end count (its EA bug), so LLVideo.c ends a movie only when it is starved.
+// never sets the end count, so LLVideo.c ends a movie only when it is starved.
 u8 Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream) {
     return MAD_IsAtEnd(pStream->pDecoder);
 }

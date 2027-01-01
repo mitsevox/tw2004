@@ -1,7 +1,6 @@
-// UFont.c (EA's name, from its asserts; also in EA's 2002 source tree): the text layer over
-// LLFont.c. It keeps six font slots and the current text settings (UFontContext). In mode 0 a
-// drawn string is queued with a copy of the settings and drawn in UFont_DrawQueue; in mode 1 it is
-// drawn at once.
+// UFont.c: the text layer over LLFont.c. It keeps six font slots and the current text settings
+// (UFontContext). In mode 0 a drawn string is queued with a copy of the settings and drawn in
+// UFont_DrawQueue; in mode 1 it is drawn at once.
 
 #include "engine.h"
 
@@ -20,10 +19,6 @@ void fn_80012E1C(LLFont* pFont, s32 v);
 void fn_80012E24(LLFont* pFont, UFontContext* pCtx);
 s32  fn_80012E4C(LLFont* pFont);
 
-// Section note: 32-aligned, and the 16 bytes before it (after LLFont.c's .bss) are that
-// alignment's padding. UFontState's own padding says the same: the palettes start at 0x40 and the
-// size is 0x1E0, what a 32-aligned struct gets (EA's form was probably an aligned member; the pad
-// fields in engine.h stand in for it).
 UFontState lbl_801A34C0 __attribute__((aligned(32)));
 UFontState* lbl_80280DE0 = &lbl_801A34C0;
 

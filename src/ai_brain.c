@@ -1,9 +1,6 @@
-// ai_brain.c (our name, after TW06's golf/ai/ai_brain.cpp: our AI_RehearseShot is TW06's
-// AIBrain_Think; the 2003 game is C): split off Golfer.c at 0x8002A630-0x8002BBB0. Compiled
-// alone it reproduces its own .sdata2 pool (0x80282D68-0x80282E40) byte for byte; as one file
-// with the parts that follow, the compiler merged their duplicated constants. Data: .data
-// 0x80187490-0x801874B0 (a jump table), .bss 0x801C64D8-0x801C65B8, .sdata
-// 0x802810A8-0x802810B0, .sbss 0x80281D30-0x80281D40.
+// ai_brain.c: planning a shot: a CPU golfer's attribute modifiers, the target, club, shot kind and
+// power (Shot_Plan, Shot_Prepare), the rehearsal that corrects a CPU's aim (AI_RehearseShot) and
+// the error its skill puts on the target (AI_ApplyError).
 
 #include "golfer.h"
 #include "endian.h"
@@ -197,15 +194,13 @@ void fn_8002B020_OnTargetChosen(int nPlayer) {
 // shorter by one, longer by two... from the club it started with. The caller can force state 3
 // to make it stop: the best aim found so far, or +25 and a fresh target.
 
-// Defined here, last address first in each section (CodeWarrior lays out .bss and .sbss in
-// reverse).
-s32  gSimClub[6];                   // 0x801C65A0  per player: club the rehearsal started with
-Ball gSimBall;                      // 0x801C64E4  the rehearsal's own ball
-f32  gSimBestAim[3];                // 0x801C64D8  the aim that produced it
-f32  gSimBestDist = 1e9f;           // 0x802810A8  best miss squared
-u8   gSimClubTries[8];              // 0x80281D34  per player: club swaps tried
-u8   gSimHaveResult;                // 0x80281D31  at least one rehearsal landed
-u8   gSimAborted;                   // 0x80281D30  raised by AI_SimAbort (the ball hit an object)
+s32  gSimClub[6];                   // per player: club the rehearsal started with
+Ball gSimBall;                      // the rehearsal's own ball
+f32  gSimBestAim[3];                // the aim that gave the best miss
+f32  gSimBestDist = 1e9f;           // best miss squared
+u8   gSimClubTries[8];              // per player: club swaps tried
+u8   gSimHaveResult;                // at least one rehearsal landed
+u8   gSimAborted;                   // raised by AI_SimAbort (the ball hit an object)
 
 // +n on every modifier the rehearsal cares about (not LUCK), aggression the other way.
 #define BUMP_MODIFIERS(p, n)                                                                       \
@@ -317,8 +312,8 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
             fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
             Shot_Prepare(nPlayer, 0);
         } else {
-            // Stopped in a hazard: try another club, from the original, alternating longer and
-            // shorter by a growing step.
+            // Stopped in a hazard: try another club, from the one it started with, alternating
+            // longer and shorter by a growing step.
             if (!gSimHaveResult) {
                 gSimClubTries[nPlayer]++;
                 nTries = gSimClubTries[nPlayer];

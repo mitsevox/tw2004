@@ -1,10 +1,9 @@
-// SitDevFile.c (EA's name, from its asserts; TW06's and TW07's SitDevFile.c): loading the
-// situation scripts. SitDev_LoadScripts takes the hole stream's 'sscr' chunk: a header
-// (SitDevHeader, gpSitDevScripts) and its tables, the situations (pSituations; TW07's Situation),
-// their actions (pActions; Action), the responses (pResponses; Response) and 16-byte names
-// (pNames). The chunk is little-endian: the first load byte-swaps it in place (the layouts below)
-// and turns the header's offsets into pointers. The scripts' run-time state is the block
-// gpSitDevData points at (SitDev.c).
+// SitDevFile.c: loading the situation scripts. SitDev_LoadScripts takes the hole stream's 'sscr'
+// chunk: a header (SitDevHeader, gpSitDevScripts) and its tables, the situations (pSituations),
+// their actions (pActions), the responses (pResponses) and 16-byte names (pNames). The chunk is
+// little-endian: the first load byte-swaps it in place (the layouts below) and turns the header's
+// offsets into pointers. The scripts' run-time state is the block gpSitDevData points at
+// (SitDev.c).
 
 #include "game_types.h"
 #include "engine.h"
@@ -111,8 +110,8 @@ void SitDev_SwapTables(void) {
     if (gpSitDevScripts->nNameWords != 0) {
         pSrc = gpSitDevScripts->pNames;
         pDst = gpSitDevScripts->pNames;
-        // EA bug: the byte count and the value width are swapped, and the address of pDst is
-        // passed for pDst (the call is shaped like ByteSwap_Records's)
+        // leaves the names as they are in the chunk: the byte count 4 and the value width are in each
+        // other's place, and the one byte this copies goes into pDst itself
         BYTESWAP_SWAPDATA((u8**)&pSrc, (u8*)&pDst, 4, gpSitDevScripts->nNameWords * 4);
     }
     for (i = 0; i < gpSitDevScripts->nSituations; i++) {

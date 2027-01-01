@@ -1,6 +1,6 @@
-// LLDisp_Gc.c (EA's name, from its asserts): the display. Sets up the video mode and the image
-// buffer (both buffer slots share one), keeps the CPU in step with the GPU through FIFO break
-// points, sets the viewport and copies each finished frame out.
+// LLDisp_Gc.c: the display. Sets up the video mode and the image buffer (both buffer slots share
+// one), keeps the CPU in step with the GPU through FIFO break points, sets the viewport and copies
+// each finished frame out.
 
 #include "engine.h"
 #include "game.h"
@@ -8,7 +8,6 @@
 #include "discerror.h"
 #include "core/startup.h"
 
-// .bss and .sbss are defined in reverse address order (CodeWarrior lays them out last-defined-first).
 GXRenderModeObj lbl_801A2464;          // the video mode
 GXTexRegion lbl_801A2364[16];          // the texture cache, in 32 KB regions
 volatile DispSync lbl_801A2350;       // volatile: the GX and VI callbacks change it
@@ -84,8 +83,7 @@ void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu) {
 }
 
 // Picks the video mode: pMode if given, else the interlaced mode for the console's TV format,
-// 512 pixels wide with 16 lines of overscan (EA's name for it, in its panic message:
-// Displ_InitRenderMode).
+// 512 pixels wide with 16 lines of overscan.
 void fn_800067E4(GXRenderModeObj* pMode) {
     if (pMode != NULL) {
         lbl_801A2464 = *pMode;

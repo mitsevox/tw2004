@@ -1,6 +1,6 @@
-// MC.c (EA's name, from its asserts; also in EA's 2002 source tree): the game side of the memory
-// card: finding the save file on either card, loading and saving it, and the results the menus turn
-// into messages. The GameCube calls are in MC_Gc.c (include/core/memcard.h).
+// MC.c: the game side of the memory card: finding the save file on either card, loading and saving
+// it, and the results the menus turn into messages. The GameCube calls are in MC_Gc.c
+// (include/core/memcard.h).
 //
 // Each operation here mounts the card if it is not mounted yet (MC_MountCard) and unmounts it
 // again after only in that case.
@@ -38,8 +38,6 @@ s32 fn_801255C4(s32* pArgs);            // EASportsBio.c
 
 u32 lbl_8018C7C8[4] = {0x98, 0xA0, 0, 0xB0};
 
-// port: the table calls every entry as an MCOp; the entries cast here have other types in their
-//       definitions (int, MCCardPosStr*, s32*), which a port gives one signature.
 MCOpSet lbl_8018C7D8[4] = {
     {{MC_SaveOptions, MC_LoadOptions, (MCOp)fn_800A1758, fn_800A2630, MC_MemoryRequiredForOptions}},
     {{MC_SaveUser, (MCOp)MC_LoadUser, MC_GetNumUser, fn_800A26A0, fn_800A270C}},
@@ -47,8 +45,6 @@ MCOpSet lbl_8018C7D8[4] = {
     {{(MCOp)fn_801251EC, NULL, (MCOp)fn_80125118, (MCOp)fn_8012555C, (MCOp)fn_801255C4}},
 };
 
-// .bss, reverse address order. lbl_801F1510 is mostly MC_Gc.c's to use, but it lies after this
-// file's other .bss, and MC_Gc.c's ends at 0x801F1100.
 MCCardState lbl_801F1510[MC_NUM_PORTS][MC_NUM_SLOTS];
 u32 lbl_801F1110[256];
 u32 lbl_801F1100[4];
@@ -208,14 +204,12 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
         Mem_set(&arg, 0, sizeof(arg));
         UISDoHint(gpFrontEnd->pHandler, 0x86, 1, (s32*)&arg);
     }
-    // EA bug: nResult is never set when no card gets as far as the file check
     return nResult;
 }
 
-// Meant to load the save file from the card at pPos into the first image and, if it is good, make
-// it the game's copy (the second image) and take its options and records into the game. EA bug: it
-// reads only when MC_GotoDirectory fails (its other callers read on 0), so with the save on the card
-// nothing is loaded and 0 comes back.
+// Loads the save file from the card at pPos into the first image and, if it is good, makes it the
+// game's copy (the second image) and takes its options and records into the game, but only when
+// MC_GotoDirectory finds no save on the card: with the save there nothing is loaded and 0 comes back.
 s32 MC_LoadOptions(MCCardPos* pPos) {
     u8 bLoaded;
     s32 nPort;
@@ -276,7 +270,6 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
     nPort = pPos->nPort;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    // EA bug: this return and the failed writes below leave a card it mounted mounted
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
@@ -349,7 +342,6 @@ s32 MC_LoadReplay(MCCardPos* pPos) {
     nReplay = pPos->n8;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    // EA bug: this return leaves a card it mounted mounted
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
@@ -393,7 +385,6 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
     nReplay = pPos->n8;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    // EA bug: this return and the ones below leave a card it mounted mounted
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     bNewFile = 0;
@@ -455,7 +446,6 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
 
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    // EA bug: this return and the ones below leave a card it mounted mounted
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
@@ -473,7 +463,6 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
         return MC_ERR_BADDATA;
     }
     Mem_cpy(lbl_80281FE0, lbl_80281FEC, MC_BUFFER_SIZE);
-    // EA bug: with nReplay -1 this shifts by -1 (undefined in C; the GameCube clears no bit)
     lbl_80281FE0->uFlags &= ~MC_SAVE_REPLAY(nReplay);
     if (nReplay == -1) {
         i = 0;
@@ -508,7 +497,6 @@ void MC_RefreshMCReplayInfo(s32 nPort, s32 nSlot) {
     int i;
 
     pState = MC_pGetMC(nPort, nSlot);
-    // EA bug: clears 4 bits, but there are NUM_SAVE_REPLAYS (5) replays
     BitArray_ClearArray(pState->aReplayUsed, 4);
     if (nPort >= MC_NUM_PORTS || nSlot >= MC_NUM_SLOTS) return;
     nMount = MC_MountCard(nPort, nSlot);
@@ -646,7 +634,6 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
         return nResult;
     }
     nRead = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, lbl_80281FE4, MC_BUFFER_SIZE);
-    // EA bug: this return and the one after MC_FindUserInSaveGame leave a card it mounted mounted
     if (nRead == MC_ERR_BADDATA) return MC_ERR_BADDATA;
     if (nRead != 0) {
         if (nMount == 0) {
@@ -693,7 +680,6 @@ s32 MC_SaveUser(MCCardPos* pPos) {
     nProfile = pPos->n8;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    // EA bug: this return and the ones below leave a card it mounted mounted
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     bNewFile = 0;
@@ -749,7 +735,6 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
 
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    // EA bug: this return and the ones below leave a card it mounted mounted
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
@@ -798,7 +783,6 @@ s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
 
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    // EA bug: this return and the ones below leave a card it mounted mounted
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
@@ -1038,7 +1022,7 @@ void MC_FreeEAGameList(void) {
 
 // Trim szText in place: the white space at both ends, a final 0xFF, and every quote.
 void MC_CleanGameString(char* szText) {
-    char aBuf[0x40]; // size unknown: the frame leaves room for 0x40 to 0x4C bytes
+    char aBuf[0x40];
     s32 nLen;
     char* pStart;
     char* pEnd;
@@ -1162,8 +1146,6 @@ void fn_800A2064(void) {
     MC_FillCRCTable();
     CARDInit();
     for (nPort = 0; nPort < MC_NUM_PORTS; nPort++) {
-        // EA bug: the slot loop runs to 2 where a port has one slot, so [0][1] is [1][0] and
-        // [1][1] writes past the array, into lbl_801F1640's texture names
         for (nSlot = 0; nSlot < 2; nSlot++) {
             lbl_801F1510[nPort][nSlot].b94 = 0;
         }
@@ -1268,7 +1250,7 @@ u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer) {
     return uCrc ^ 0xFFFFFFFF;
 }
 
-// Build the CRC table, at start-up (fn_800A2064). EA shifts right but uses the polynomial's
+// Build the CRC table, at start-up (fn_800A2064). It shifts right but uses the polynomial's
 // unreflected form 0x04C11DB7 (the usual table takes 0xEDB88320), so this is not the standard
 // CRC-32; the game only ever checks its own sums with it.
 void MC_FillCRCTable(void) {

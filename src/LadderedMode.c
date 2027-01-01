@@ -1,8 +1,5 @@
-// LadderedMode.c (EA's name: the source path Golf/GameMode/LadderedMode.c in TW2005; TW07 still has
-// Locale_LadderedMode_LoadTCMfromStream for the 'TCM ' data this file loads): game mode 4, the
-// ladder of 25 events loaded from the 'TCM ' stream chunk (gLadderEvents, 0x44 bytes an event;
-// their names from 'TCMS'). Its counterpart in TW07 is GameModeDriver_TigerChallenge.cpp (its own
-// 'TGRC' events, with SelectEvent, StartEvent and GetNumEventsWon). An event is a one-on-one match
+// LadderedMode.c: game mode 4, the ladder of 25 events loaded from the 'TCM ' stream chunk
+// (gLadderEvents, 0x44 bytes an event; their names from 'TCMS'). An event is a one-on-one match
 // against a pro (mode 4: GameModeMatch's match-play callbacks with this file's shutdown and end of
 // game) or a Play Now challenge (mode 5); an event with n1C set is neither. A match is scored by
 // GameMode4_EndGame, a challenge only when it is played as Skins (GameModeSkins_EndGame;
@@ -195,9 +192,6 @@ void GameMode4_UnregisterStreamClients(void) {
 
 // The 'TCM ' chunk: the 25 events, copied over gLadderEvents.
 void GameMode4_LoadTCMFromStream(TStreamData* pObject) {
-    // port: the 'TCM ' object is copied straight into the ladder events (LadderEvent[25]); it is
-    //       big-endian on disc, so a little-endian port converts it field by field here
-    //       (docs/game/formats/byte-order.md)
     Stream_StreamLoadFixedSize(pObject, sizeof(gLadderEvents), gLadderEvents);
 }
 
@@ -365,8 +359,6 @@ void GameMode4_WinEvent(void) {
     if (gpSaveData[nProfile].bActive) {
         nEvent = GameMode4_GetCurrentEvent();
         GameMode4_QueueRegionFinalMessage();
-        // EA bug: the profile number goes in as the player number, so GM_Earnings_GiveAwardToUser checks
-        // gPlayers[nProfile] (player 0 only while player 0 plays profile 0).
         GM_Earnings_GiveAwardToUser(nProfile, &gpSaveData[nProfile].aLadderAward[nEvent]);
         if (gLadderOpponent != 34 && !UserInfo_IsGolferAvailable(nProfile, gLadderOpponent)) {
             UserInfo_UnlockGolfer(nProfile, gLadderOpponent);
@@ -399,7 +391,7 @@ void GameMode4_WinEvent(void) {
 }
 
 // Event nEvent's first word (LadderEvent.n0). Only front-end message 579
-// (LadderMenu_GetNodeEventN0) reads it; what it holds is not known.
+// (LadderMenu_GetNodeEventN0) reads it.
 int GameMode4_GetEventN0(int nEvent) {
     return gLadderEvents[nEvent].n0;
 }

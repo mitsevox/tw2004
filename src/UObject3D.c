@@ -1,7 +1,7 @@
-// UObject3D.c (EA's name, from its asserts; also in EA's 2002 source tree): a model made from a
-// stream object's data, and a display list of the renderer's state that the file records at
-// startup into a block of the buffer pool (engine.h BufferPool). Each display-list step has a
-// portable wrapper (fn_80045E3C..fn_80045EA0) over its GameCube version (fn_80045EC0..fn_80045F38).
+// UObject3D.c: a model made from a stream object's data, and a display list of the renderer's state
+// that the file records at startup into a block of the buffer pool (engine.h BufferPool). Each
+// display-list step has a portable wrapper (fn_80045E3C..fn_80045EA0) over its GameCube version
+// (fn_80045EC0..fn_80045F38).
 
 #include "dynobj.h"
 #include "core/startup.h"

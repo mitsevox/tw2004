@@ -1,9 +1,9 @@
-// SkinBurn.c (EA's name, from its asserts; TW06 has a golf/animation/skinburn.c too): "burns" the
-// golfer's body skin once a look is chosen (SkinPart_BurnBodySkin, SkinBurn_BurnSkin). hwsBurn.c
-// builds a description holding only the chosen variants and options, with the dropped morph
-// targets blended in at their weights (SkinMorph_CreateBlended); this file then drops what the
-// skin's model no longer uses, renumbers what is left and packs it into one allocation. The first
-// function, the start-up check for the disc's signature file, has nothing to do with skins.
+// SkinBurn.c: "burns" the golfer's body skin once a look is chosen (SkinPart_BurnBodySkin,
+// SkinBurn_BurnSkin). hwsBurn.c builds a description holding only the chosen variants and options,
+// with the dropped morph targets blended in at their weights (SkinMorph_CreateBlended); this file
+// then drops what the skin's model no longer uses, renumbers what is left and packs it into one
+// allocation. The first function, the start-up check for the disc's signature file, has nothing to
+// do with skins.
 #include "game_types.h"
 #include "platform.h"
 #include "engine.h"
@@ -19,17 +19,15 @@ void* SkinBurn_TakeAligned(u8* pBase, s32* pOffset, s32 nSize, s32 nAlign);
 char gSignatureDir[8] = "";      // the folder the signature file is looked for in
 
 // Checks at start-up (GoEntry.c) that the signature file Signat.sig is on the disc, in the folder
-// gSignatureDir names; without it the game stops on purpose. Nothing to do with skins: it lies in
-// the margin at SkinBurn.c's start and may belong to the file before.
+// gSignatureDir names; without it the game stops on purpose.
 void SkinBurn_CheckSignatureFile(void) {
-    char szPath[256];   // the size is not known (the frame leaves room for 256 bytes)
+    char szPath[256];
     int hFile;
 
     sprintf(szPath, "%sSignat.sig", gSignatureDir);
     hFile = File_Open(szPath);
     if (hFile < 0) {
-        // port: EA stops the game on purpose with a write to address 0 (undefined in C); a port
-        //       should abort here instead
+        // stops the game on purpose: a write to address 0
         *(volatile s32*)0 = 0;
     }
     File_Close(hFile);
@@ -83,7 +81,7 @@ void SkinBurn_RenumberMeshBits(Skin* pSkin, SkinMesh* pMesh) {
 // entry) that have flags 1 and 0x10.
 void SkinBurn_RenumberOptionBits(Skin* pSkin, s32 n) {
     SkinIterArgs args;
-    u8 aBuf[0x48];      // the iterator's buffer; its size is not known
+    u8 aBuf[0x48];      // the iterator's buffer
     SkinIter* pIter;
     SkinMesh* pMesh;
 
@@ -251,7 +249,7 @@ void SkinBurn_PackModel(Skin* pSkin) {
     s32 nFirst;
 
     pOld = pSkin->pModel;
-    // EA passes &pOld where an array is expected: never NULL, so the model always counts
+    // &pOld is never NULL, so the model always counts
     nSize = SkinBurn_GetAlignedSize(&pOld, 1, sizeof(SkinModel), 16);
     nSize += SkinBurn_GetAlignedSize(pOld->pPoses, pOld->nBones, 0x20, 16);
     nSize += SkinBurn_GetAlignedSize(pOld->p38, 1, 0x50, 16);

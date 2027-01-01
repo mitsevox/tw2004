@@ -1,10 +1,8 @@
-// HoleScore.c (our name; EA's file is golf/gamemode/AnalysisUtilities.c: TW07 lists every function
-// here in that file in the same order, and TW06 names GameAnalysis_IsPuttFor): per-player analysis
-// of the round for the situation scripts, the earnings, the records and the game modes. Whether a
-// putt is for the lead or the win and what the hole or round would come to if the ball dropped;
-// the distances to the pin and the ground the shot started from; counts and streaks of holes by
-// score against par, fairways, greens in regulation and putts; the putt's break angle, the wind
-// against the aim and the sidehill slope.
+// HoleScore.c: per-player analysis of the round for the situation scripts, the earnings, the
+// records and the game modes. Whether a putt is for the lead or the win and what the hole or round
+// would come to if the ball dropped; the distances to the pin and the ground the shot started from;
+// counts and streaks of holes by score against par, fairways, greens in regulation and putts; the
+// putt's break angle, the wind against the aim and the sidehill slope.
 
 #include "golfer.h"
 #include "game.h"
@@ -46,7 +44,6 @@ u8 GameAnalysis_IsPuttForLead(int nPlayer) {
     }
     if (nKind == GM_SCORING_STROKES) {
         nBest = 1000;
-        // EA bug: nMine is never set when nPlayer is cut or not one of the players set up
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (!gPlayers[i].bPlayerCut) {
                 anTotal[i] = GM_GetGolferRelativeCumulativeScore(i, 0);
@@ -164,7 +161,6 @@ u8 GameAnalysis_IsPuttForWin(int nPlayer) {
                 }
             }
         }
-        // EA bug: nMineStrokes is never set when nPlayer is cut or not one of the players set up
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (!gPlayers[i].bPlayerCut) {
                 if (i == nPlayer) {
@@ -381,12 +377,12 @@ u32 GameAnalysis_IsShotForTrophyBall(int nPlayer) {
     return uIds;
 }
 
-// gpGame->pfnGetCurrentLead (TW06: GetCurrentLead). The player's lead in the round so far, by the
-// scoring kind (GM_GetScoringType): kind 0 (strokes), the best other total against par
+// gpGame->pfnGetCurrentLead. The player's lead in the round so far, by the scoring kind
+// (GM_GetScoringType): kind 0 (strokes), the best other total against par
 // (GM_GetGolferRelativeCumulativeScore; players who missed the cut left out) less the player's;
 // kinds 1 and 2, the player's holes won (skins) less the best of the others'. 0 when playing alone.
 s32 GameAnalysis_GetCurrentEventLead(int nPlayer) {
-    int anTotal[4];   // one per player set up; the frame has room for four
+    int anTotal[4];   // one per player set up
     int i;
     int nKind;
     int nMine;
@@ -398,7 +394,6 @@ s32 GameAnalysis_GetCurrentEventLead(int nPlayer) {
     }
     if (nKind == GM_SCORING_STROKES) {
         nBest = 1000;
-        // EA bug: nMine is never set when nPlayer is cut or not one of the players set up
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (!gPlayers[i].bPlayerCut) {
                 anTotal[i] = GM_GetGolferRelativeCumulativeScore(i, 0);
@@ -434,8 +429,8 @@ s32 GameAnalysis_GetCurrentEventLead(int nPlayer) {
     return 0;
 }
 
-// The player's score against par for the round once the tap-in on this hole drops (EA's spelling,
-// Potentail); 0 when GM_GetScoringType is not strokes (0).
+// The player's score against par for the round once the tap-in on this hole drops; 0 when
+// GM_GetScoringType is not strokes (0).
 int GameAnalysis_GetPotentailRoundParScore(int nPlayer) {
     int nPar = 0;
     int nStrokes = 0;
@@ -450,7 +445,7 @@ int GameAnalysis_GetPotentailRoundParScore(int nPlayer) {
     return (nStrokes - nPar) + gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1 - GM_GetCurrentHolePar();
 }
 
-// gpGame->pfnGetPotentialLead (TW06: GetPotentialLead).
+// gpGame->pfnGetPotentialLead.
 // The player's lead (strokes, or holes or skins by the scoring kind GM_GetScoringType) once this hole's
 // ball drops, 0 when playing alone. Kind 0 (strokes): the best other round total, with a holed
 // ball's score on this hole, less the player's total with the tap-in; players who missed the cut
@@ -472,7 +467,6 @@ s32 GameAnalysis_GetPotentialEventLead(int nPlayer) {
     }
     if (nKind == GM_SCORING_STROKES) {
         nBest = 1000;
-        // EA bug: nMine is never set when nPlayer is cut or not one of the players set up
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (!gPlayers[i].bPlayerCut) {
                 anTotal[i] = GM_GetGolferRelativeCumulativeScore(i, 0);
@@ -572,7 +566,6 @@ s32 GameAnalysis_GetPotentialHoleResult(int nPlayer) {
         }
         nBest = nOther;
     } else {
-        // EA bug: nMine is never set when nPlayer is not one of the players set up
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i == nPlayer) {
                 nMine = gPlayers[i].nStrokes[Game_CurHoleIndex()] + 1;
@@ -641,8 +634,7 @@ f32 GameAnalysis_GetPositionDistanceToPin(f32* pPos) {
 }
 
 // The round's holes the player finished one under par or better, counting back from the current
-// hole (with bCurrent: TW07's includeCurrentHole) or the one before; with bOnlyFlagged (TW07's
-// onlyCompletedHoles, which there tests GM_PlayerHoledOut), only holes whose gpGame->b16C entry is
+// hole (with bCurrent) or the one before; with bOnlyFlagged, only holes whose gpGame->b16C entry is
 // 1.
 int GameAnalysis_NumBirdiesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlagged) {
     int nCount = 0;
@@ -905,7 +897,7 @@ int GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar) {
     return nBest;
 }
 
-// The round's holes with bFairwayHit set (by position in the score block, TW06's fairways[]).
+// The round's holes with bFairwayHit set.
 int GameAnalysis_CountTotalFairways(int nPlayer) {
     int nCount = 0;
     int i;
@@ -940,8 +932,7 @@ int GameAnalysis_CountStreakFairways(int nPlayer) {
     return nBest;
 }
 
-// The round's holes with bGreenInReg set (TW06's gir[]); with bOnlyFlagged (TW07's
-// onlyCompletedHoles, which there tests GM_PlayerHoledOut), only holes whose gpGame->b16C entry is
+// The round's holes with bGreenInReg set; with bOnlyFlagged, only holes whose gpGame->b16C entry is
 // 1.
 int GameAnalysis_CountTotalGIRs(int nPlayer, u8 bOnlyFlagged) {
     int nCount = 0;
@@ -1060,7 +1051,6 @@ int GameAnalysis_GetSidehillLie(int nPlayer) {
 }
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
 asm void GameAnalysis_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -1073,11 +1063,3 @@ asm void GameAnalysis_Vec3Sub(register f32* pA, register f32* pB, register f32* 
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void GameAnalysis_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif

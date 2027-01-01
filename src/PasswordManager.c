@@ -1,9 +1,7 @@
-// PasswordManager.c (TW06's and TW07's golf/earnings/passwordmanager.cpp, a C++ class there; our
-// spelling): the cheat codes typed in the menus (PasswordManager_TestPassword) and the unlocks they
-// set, which hold for every profile (gpPasswordUnlocks, and the bit arrays gPasswordEnteredBits and
-// gSponsorPasswordBits): IsPasswordEntered, IsSponsorshipPasswordEntered, TestPassword and
-// SetDefaults, which TW07's class also has (TestPassword last there). Then, with no TW07
-// counterpart in this file, the set-up of a new save profile (SaveProfile_*).
+// PasswordManager.c: the cheat codes typed in the menus (PasswordManager_TestPassword) and the
+// unlocks they set, which hold for every profile (gpPasswordUnlocks, and the bit arrays
+// gPasswordEnteredBits and gSponsorPasswordBits): IsPasswordEntered, IsSponsorshipPasswordEntered,
+// TestPassword and SetDefaults. Then the set-up of a new save profile (SaveProfile_*).
 
 #include "game/save.h"
 #include "frontend/fe.h"
@@ -219,7 +217,7 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 3; i++) {
         gpPasswordUnlocks->aMoneyListAward[i].bWon = 0;
     }
-    // EA bug: runs past the 75 awards, as in SaveProfile_InitNew.
+    // runs past the 75 awards, as in SaveProfile_InitNew
     for (i = 0; i < 118; i++) {
         gpPasswordUnlocks->aRTEAward[i].bWon = 0;
     }
@@ -355,8 +353,8 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 3; i++) {
         pProfile->aMoneyListAward[i].bWon = 0;
     }
-    // EA bug: 118 (the real-time event count) runs past the 75 awards into aLadderAward and
-    // aAward, which are cleared anyway.
+    // 118 (the real-time event count) runs past the 75 awards into aLadderAward and aAward, which
+    // are cleared anyway
     for (i = 0; i < 118; i++) {
         pProfile->aRTEAward[i].bWon = 0;
     }

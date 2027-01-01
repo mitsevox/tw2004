@@ -1,5 +1,5 @@
-// UFstPart.c (EA's name, from its asserts; also in EA's 2002 source tree): the particle emitters
-// (PsEmitter in include/psmgr.h), which PsBallFx.c and the course's type 7 actors start.
+// UFstPart.c: the particle emitters (PsEmitter in include/psmgr.h), which PsBallFx.c and the
+// course's type 7 actors start.
 
 #include "game_types.h"
 #include "psmgr.h"
@@ -529,7 +529,7 @@ void fn_80099BA0(Camera* pCamera) {
     lbl_801DB878[1] = pLens->mViewToWorld[3][1];
     lbl_801DB878[2] = pLens->mViewToWorld[3][2];
     lbl_801DB878[3] = 1.0f;
-    // port: 16 is p40's index in words; with 64-bit pointers it would be offsetof / sizeof(void*)
+    // 16 is p40's index in words
     lbl_80281F88 = fn_80099C50(lbl_80281F88, 16, fn_80099E34);
     for (pEmitter = lbl_80281F88; pEmitter != NULL; pEmitter = pEmitter->p40) {
         if (!(pEmitter->params.u58 & 0x80000000) && fn_80099AE4(pEmitter, pCamera)) {
@@ -632,7 +632,6 @@ void fn_80099EA4(PsEmitter* pEmitter) {
 }
 
 // b + a into out (three floats); the same as Ball.c's Ball_Vec3Add.
-#ifdef __MWERKS__
 asm void fn_80099EB4(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -645,11 +644,3 @@ asm void fn_80099EB4(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void fn_80099EB4(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
