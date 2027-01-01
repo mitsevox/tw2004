@@ -1,16 +1,16 @@
 file	state	commit	reviewer
-AI_Core.c	open		
+AI_Core.c	done	b95df6aa	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	open		
 Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
-CaddieTips.c	open		
+CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
-CharSliders.c	open		
+CharSliders.c	done	5c42e219	claude-review
 Code8002DB80.c	open		
 Code800B1AA8.c	open		
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
@@ -29,7 +29,7 @@ EASB.c	open
 EASBStorage.c	open		
 EASportsBio.c	open		
 Earnings.c	open		
-Expert.c	open		
+Expert.c	done	7dcd99c1	claude-review
 FEObject.c	done	9afcaac2	claude-review
 FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	open		
@@ -113,7 +113,7 @@ GoShaderObject_PrelitTexturedMorph_Gc.c	done	3ca8191c	claude-review
 GoShaderObject_PrelitTextured_Gc.c	done	e9d81c8e	claude-review
 GoShaderObject_PrelitUVAnimation_Gc.c	open		
 GoShaderObject_Rain_Gc.c	open		
-GoSignature.c	open		
+GoSignature.c	done	d5de21af	claude-review
 GoStaticCam.c	done	3dfcfcd0	claude-review
 GoTerrain.c	open		
 GoTerrainCollision.c	done	889ca522	claude-review
@@ -154,7 +154,7 @@ PlayNowMode.c	open
 PsBallFx.c	open		
 PsMgr.c	done	560f1c8e	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
-Replay.c	open		
+Replay.c	done	c84088a8	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
 SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
@@ -167,8 +167,8 @@ SitDevStateVector.c	open
 SitDevTrigger.c	open		
 Skeleton.c	open		
 Skin.c	open		
-SkinBurn.c	open		
-SkinMorph.c	open		
+SkinBurn.c	done	d5de21af	claude-review
+SkinMorph.c	done	4be32240	claude-review
 SkinPart.c	open		
 SkinUtil.c	done	83bbdccf	claude-review
 SpudUI.c	done	30432b25	claude-review
@@ -229,12 +229,12 @@ hlaudtrackstm.c	open
 hlaudvoice.c	open		
 hwsBurn.c	open		
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
-hwsOverride_Gc.c	open		
+hwsOverride_Gc.c	done	8d9e66aa	claude-review
 hwsRender_Gc.c	open		
 maddec.c	open		
 maddeca.c	done	b4f61878	claude-review
 madidct.c	done	f9d97c21	claude-review
-mtalib.c	open		
+mtalib.c	done	a75d7ec7	claude-review
 rcmp_mad_codec.c	open		
 shadow.c	open		
 ska_shared.c	open		
