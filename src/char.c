@@ -2695,10 +2695,10 @@ void Character_UnregisterClubStreamClient(void) {
 
 // The in-game 'CHR ' (golfer model) stream handler: for every player whose golfer has this model
 // (the object's id) and who has no character yet, makes one (Character_CreateFromMem, with texture
-// set i in split screen, else 0, and the player's saved look), texture lookups kept to the player's
-// group meanwhile (fn_800106AC, fn_800106B8). A golfer with a body skin is dressed
-// (Character_SetClubsAndClothes), its seven skins (the body, then the club set's six) listed and
-// their textures loaded. The object is freed.
+// set i in split screen, else 0, and the player's saved look), texture lookups kept meanwhile to the
+// banks with the player's reference ID (TG_vSetCurrentReferenceID). A golfer with a body skin is
+// dressed (Character_SetClubsAndClothes), its seven skins (the body, then the club set's six) listed
+// and their textures loaded. The object is freed.
 static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
     u32 uModel = pObject->uId;
     int i;
@@ -2706,11 +2706,11 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
     int nGolferModel;
     Character* pChar;
 
-    fn_800106B8(1);
+    TG_vEnableReferenceIDManagement(1);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         nGolferModel = Character_GetGolferModelID(i);
         if (nGolferModel == uModel && gViewSlots[i].pChar == NULL) {
-            fn_800106AC(i);
+            TG_vSetCurrentReferenceID(i);
             nSet = gSession.nSplitScreen ? i : 0;
             gViewSlots[i].pChar =
                 Character_Add(Character_CreateFromMem(pObject->pData, 0, nSet, uModel,
@@ -2732,7 +2732,7 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
             }
         }
     }
-    fn_800106B8(0);
+    TG_vEnableReferenceIDManagement(0);
     Circular_MemFreeFunc(pObject);
 }
 

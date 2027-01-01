@@ -442,9 +442,11 @@ struct DynObj;
 // script asks for values or sends messages (NULL for a stream object's scripts).
 int  RPN_RunScript(u8* pCode, int nArg, int nPush, struct DynObj* pObj);
 
-// Find a loaded texture by its packed name: its bank and entry (both NULL if none).
-int  TG_iFindTextureGroupAndTexture(u64 uHash, TexBank** ppBank, TexEntry** ppTex);
-TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* pBank, int nTex);   // the bank's texture nTex
+// LLTexGrp.c: find a loaded texture by its packed name: its bank and entry (both NULL if none).
+int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TexBank** sppTextureGroup_p,
+                                    TexEntry** sppTextureGroupTexture_p);
+// LLTexGrp.c: a bank's texture by its index.
+TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* spTextureGroup_p, int uiTextureIndex_p);
 // Makes a texture bank from a 'txf ' stream object's data (LLTex.c), in pBank or, when it is NULL,
 // a new allocation.
 TexBank* TX_spDownloadData(struct TStreamData* pObject, TexBank* pBank, int n);
@@ -456,7 +458,7 @@ void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex);   // LLTex.c: set up the 
 void fn_8000E830(struct DynObj* pObj);
 void TX_vInitModule(void);
 void TX_vCloseModule(void);
-void fn_80010028(TexBank* pBank);
+void TX_vFreeTextureGroup(TexBank* pBank);
 void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
                  int nNumPalettes);
 
@@ -496,57 +498,60 @@ extern struct TStreamData* gpFEtmLoadingBarObject;
 extern u8* gpConstantAlphaActive;
 void RenderState_SetConstantAlphaActive(u8 bActive);
 
-// The texture bank list (LLTexGrp.c): the banks loaded from 'txf ' stream objects, searched by
-// TG_iFindTextureGroupAndTexture. A bank's class says what it is freed with.
+// The texture group manager (LLTexGrp.c): a list of the loaded texture banks, those of 'txf ' stream
+// objects and those other files add. A bank's class says what it is freed with.
 typedef enum TG_ETextureGroupClass {
     TG_CLASS_DEFAULT,           // everything outside a hole's streaming
     TG_CLASS_HOLE               // what streams in for a hole (HoleLoader_vLoadQueuedHole)
 } TG_ETextureGroupClass;
 
-typedef struct TexGrpSlot {
+typedef struct TG_STextureGroupDesc {
     TexBank* pBank;             // 0x0  NULL: a free slot
-    TG_ETextureGroupClass nClass;   // 0x4  the list's nCurrentClass when the bank came in
+    TG_ETextureGroupClass nClass;   // 0x4  the manager's nCurrentClass when the bank came in
                                 //      (TG_vFreeClassTextureGroups frees by it)
-    int  nReferenceID;          // 0x8  -1, or the list's nCurrentReferenceID when the bank came in
-} TexGrpSlot;
-LAYOUT_ASSERT(TexGrpSlot, 0xC);
+    int  nReferenceID;          // 0x8  the manager's nCurrentReferenceID when the bank came in
+} TG_STextureGroupDesc;
+LAYOUT_ASSERT(TG_STextureGroupDesc, 0xC);
 
-// How to load a 'txf ' object whose id (modulo 100000) is 20000 or more (0x18 bytes).
-typedef struct TexGrpRec {
+// How to load a 'txf ' object by its associated check ref (its id modulo 100000), for check refs from
+// TG_FIRST_ASSOC_CHK_REF up. Nothing makes a table of these.
+#define TG_FIRST_ASSOC_CHK_REF 20000
+typedef struct TG_SAssocChkRefTableEntry {
     u8   bSkip;                 // 0x00  set: the object's bank is not loaded
     u8   unk1[3];
-    u32  uId;                   // 0x04  the object id (modulo 100000) it is for
+    u32  uAssocChkRef;          // 0x04  the check ref it is for
     int  nReferenceID;          // 0x08  goes to the slot's nReferenceID
     int  nVRAMOffset;           // 0x0C  passed on to TX_spDownloadData
-    int  nSlot;                 // 0x10  the slot the bank went into
+    int  nUnreadSlot;           // 0x10  the slot the bank went into
     u8   bUsed;                 // 0x14  set once an object took it
     u8   unk15[3];
-} TexGrpRec;
-LAYOUT_ASSERT(TexGrpRec, 0x18);
+} TG_SAssocChkRefTableEntry;
+LAYOUT_ASSERT(TG_SAssocChkRefTableEntry, 0x18);
 
-typedef struct TexGrpList {
-    TexGrpSlot* pSlots;         // 0x00
-    int  nNumSlots;             // 0x04  100
+typedef struct TG_STextureGroupManager {
+    TG_STextureGroupDesc* pSlots;           // 0x00
+    int  nNumSlots;             // 0x04
     TG_ETextureGroupClass nCurrentClass;    // 0x08  given to each new slot
-    u8   bUseRecs;              // 0x0C  set: objects are loaded as pRecs says
+    u8   bUseAssocChkRefTable;  // 0x0C  set: objects are loaded as pAssocChkRefTable says; only ever 0
     u8   unkD[3];
     int  nCurrentReferenceID;   // 0x10  given to each new slot
     u8   bUseReferenceIDs;      // 0x14  set: TG_iFindTextureGroupAndTexture only looks in slots whose
                                 //       nReferenceID is nCurrentReferenceID
     u8   unk15[3];
-    int  nNumRecs;              // 0x18
-    TexGrpRec* pRecs;           // 0x1C
-} TexGrpList;
-LAYOUT_ASSERT(TexGrpList, 0x20);
+    int  nNumAssocChkRefTableEntries;               // 0x18
+    TG_SAssocChkRefTableEntry* pAssocChkRefTable;   // 0x1C
+} TG_STextureGroupManager;
+LAYOUT_ASSERT(TG_STextureGroupManager, 0x20);
 
-int  TG_iAddTextureGroup(TexBank* pBank); // puts a bank made elsewhere in a free slot; gives the slot
-void TG_vRemoveTextureGroupID(int nSlot); // empties slot nSlot, the bank not freed
-void TG_vFreeTextureGroupID(int nSlot); // frees the bank in slot nSlot and empties the slot
-void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup); // LLTex.c: empty
-TexBank* TG_spGetTextureGroup(int nSlot); // the bank in slot nSlot
-// loads a stream object's bank into a slot; gives the slot
+// Puts a bank made elsewhere in a free slot; returns the slot.
+int  TG_iAddTextureGroup(TexBank* spTextureGroup_p);
+// Makes a stream object's data into a bank in a slot; returns the slot.
 int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
                                        int iVRAMOffset_p);
+TexBank* TG_spGetTextureGroup(int iTextureGroupDesc_p);     // the bank in a slot
+void TG_vRemoveTextureGroupID(int iTextureGroupDesc_p);     // empties a slot, the bank not freed
+void TG_vFreeTextureGroupID(int iTextureGroupDesc_p);       // frees a slot's bank and empties the slot
+void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup); // LLTex.c: empty
 
 // ---- disc reads (LLFileIO_Gc.c) ------------------------------------------------------------------
 
@@ -1946,8 +1951,8 @@ void TG_vUnregisterStreamClients(void);
 void TG_vInitModule(void);
 void TG_vCloseModule(void);
 void TG_vFreeAllTextureGroups(void);
-void fn_800106AC(int n);
-void fn_800106B8(u8 b);
+void TG_vSetCurrentReferenceID(int iCurrentReferenceID_p);
+void TG_vEnableReferenceIDManagement(u8 boEnableReferenceIDMgt_p);
 // UFstPart.c
 void FstPart_FreeAllEmitters(void);
 // UKernel.c

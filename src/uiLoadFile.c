@@ -200,7 +200,7 @@ void UI_FreeTextureBanks(UILoaded* pLoaded) {
 
     for (i = 0; i < UI_NUM_LOADED; i++) {
         if (pLoaded->apTextureBanks[i] != NULL) {
-            fn_80010028(pLoaded->apTextureBanks[i]);
+            TX_vFreeTextureGroup(pLoaded->apTextureBanks[i]);
         }
         pLoaded->apTextureBanks[i] = NULL;
     }
