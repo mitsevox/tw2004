@@ -5,7 +5,7 @@
 #include "ball.h"
 #include "charstate.h"
 
-#define BFX_NUM_MARKERS 5               // one a player
+#define BFX_NUM_MARKERS NUM_PLAYER_SLOTS    // one a player
 
 // Each marker's corners, vertex colors and texture coordinates.
 f32       gBallMarkerVerts[BFX_NUM_MARKERS][12];

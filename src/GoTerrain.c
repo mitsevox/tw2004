@@ -2616,7 +2616,7 @@ static UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround) {
     return pGround->pParent;
 }
 
-// Whether the hole's weather is rain (weather.c): GameAudio.c plays the rain sound on it, REPLAY_MOMENT_t.c
+// Whether the hole's weather is rain (weather.c): GameAudio.c plays the rain sound on it, Replay.c
 // records it, the caddie's weather tip fires, and Ter_DrawPanoramaList leaves out panorama list 0's
 // first two meshes.
 u8 Weather_IsRaining(void) {
