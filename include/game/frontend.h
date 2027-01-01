@@ -53,9 +53,6 @@ typedef struct UIFileTables {
 
 // The menu UI's file (the 'DATS' object uiLoadFile.c keeps). Its lists hold offsets from the
 // file's start until UI_RelocateFile adds the file's address to them.
-// port: the file stores 32-bit offsets in these pointer fields and in the lists' pointers, and
-//       UI_RelocateFile turns them into pointers in place; a 64-bit port must load the file into
-//       structs.
 typedef struct UIFile {
     u32  u0;                    // 0x0
     UIFilePairs*  p4;           // 0x4  its pairs
@@ -157,7 +154,7 @@ typedef void (*MsgHandler)(MsgArg* pArgs, MsgArg* pResult);
 void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (DiscCheck.c
                                         // calls it directly, with no values)
 
-// Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISScreen.c; its
+// Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISUtils.c; its
 // prototype is in frontend/uistudio.h). The values are passed as an s32 array.
 
 // A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour

@@ -6,7 +6,7 @@
 
 #include "game_types.h"
 
-// Four floats, copied as one (UISScreen.c). Names: EA's (Madden 2003 STABS).
+// Four floats, copied as one (UISUtils.c). Names: EA's (Madden 2003 STABS).
 typedef struct UISColorVector_t {
     f32 r;                          // 0x00
     f32 g;                          // 0x04
@@ -14,7 +14,7 @@ typedef struct UISColorVector_t {
     f32 a;                          // 0x0C
 } UISColorVectorT;
 
-// The values screen controls are drawn with (UISScreen.c): each control adds its
+// The values screen controls are drawn with (UISUtils.c): each control adds its
 // UISControlInfoT.Transform.AdditiveFactor to the first and multiplies its MultiplerFactor into the
 // second for its children.
 extern UISColorVectorT _AdditiveColorFactor;

@@ -138,7 +138,7 @@ void FE_CrAP_RemoveAssetParts(CrAPAsset* pAsset, Skin* pSkin);
 void FE_CrAP_RemoveAssetSets(CrAPAsset* pAsset, Skin* pSkin);
 int  FE_SetHintString(MsgArg* pArg, char* sz);
 
-// UISScreen.c's sender, with the front end's view of its arguments (as GameMessages.c declares it;
+// UISUtils.c's sender, with the front end's view of its arguments (as GameMessages.c declares it;
 // uistudio.h has UIStudio* and const s32*, and game/frontend.h cannot be included with it).
 void UISProcessHint(void* pHandler, int nMsg, int nArgs, MsgArg* pArgs);
 
