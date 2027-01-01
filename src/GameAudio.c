@@ -1,16 +1,10 @@
-// GameAudio.c (EA's name: TW07's golf/audio/GameAudio.c and TW06's gameaudio.c have its Gaud_
-// functions, mostly in the same order): the game's side of the sound engine. It sets up the front
-// end's and each hole's emitters (Gaud_InitFE, Gaud_InitHole) and plays through them what happens
-// in the game: the swing and the ball, the crowd, the commentary, the music or the course's
-// ambience, the weather, the GameBreaker and the special swing cameras, the target and long-drive
-// games. It also holds sound engine calls of the same family as hlaudemitterpool.c's:
-// Aud_InitOnce, which starts the engine (memory stack, ARAM, sound table, movie sound, banks) one
-// step after another, Aud_Pause, Aud_Mute, the listener (Aud_Mic) calls, Aud_EmiSetTrackStream and
-// the movie and session calls; their data places them here. Its extent is proven by its data: every
-// section starts and ends on 8-byte boundaries shared with no other file (.rodata
-// 0x80183AD8-0x80183B08, .data 0x8018E988-0x8018EB30, .bss 0x801F1790-0x801F17D0, .sdata
-// 0x80281418-0x80281460, .sbss 0x80282020-0x80282058, .sdata2 0x80283F48-0x80283F88), and all its
-// functions share those globals.
+// GameAudio.c: the game's side of the sound engine. It sets up the front end's and each hole's emitters
+// (Gaud_InitFE, Gaud_InitHole) and plays through them what happens in the game: the swing and the ball,
+// the crowd, the commentary, the music or the course's ambience, the weather, the GameBreaker and the
+// special swing cameras, the target and long-drive games. It also holds sound engine calls of the same
+// family as hlaudemitterpool.c's: Aud_InitOnce, which starts the engine (memory stack, ARAM, sound
+// table, movie sound, banks) one step after another, Aud_Pause, Aud_Mute, the listener (Aud_Mic) calls,
+// Aud_EmiSetTrackStream and the movie and session calls.
 
 #include "core/gameaudio.h"
 #include "core/audtrack.h"
@@ -153,7 +147,7 @@ u8 lbl_8028202B;
 u8 lbl_8028202A;
 u8 lbl_80282029;
 u8 lbl_80282028;
-u8 lbl_80282024[4];                     // 4 bytes in the original; Aud_MicInitOnce clears only two
+u8 lbl_80282024[4];                     // Aud_MicInitOnce clears only two
 u8 lbl_80282020;
 
 // startUp.c: the sound engine's start-up steps, each nonzero when it worked
@@ -200,15 +194,15 @@ u8 Aud_InitOnce(u8 nRate) {
     return bOk;
 }
 
-// Pauses (b 1) or resumes (b 0) all sound. b2 is TW07's spinupDelay: the disc-error check
+// Pauses (b 1) or resumes (b 0) all sound. b2 is the disc's spin-up delay: the disc-error check
 // (Code800B7210.c's DiscError_WaitForDrive) passes 1, this file 0; with it, resuming leaves the streamed
 // voices paused for Stm_Tick to resume once the drive is fine (Voc_PauseAll).
 void Aud_Pause(u8 b, u8 b2) {
     Ses_Pause(b, b2);
 }
 
-// Sets the master mute mask: bLow mutes the low 16 channels, bHigh the high 16 (TW07 calls them
-// global and local); a flag of 0 unmutes its half.
+// Sets the master mute mask: bLow mutes the low 16 channels, bHigh the high 16; a flag of 0 unmutes
+// its half.
 void Aud_Mute(u8 bLow, u8 bHigh) {
     s32 nMask;
 
@@ -241,7 +235,7 @@ void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes) {
     Mas_SetSubmixAll(nCurves, pVolumes);
 }
 
-// The listeners' (EA: microphones') set-up at boot, the last step of Aud_InitOnce: no listeners and
+// The listeners' (microphones') set-up at boot, the last step of Aud_InitOnce: no listeners and
 // reverb preset 0 for both. Always 1.
 u8 Aud_MicInitOnce(void) {
     Mem_set(lbl_80282024, 0, 2);
@@ -1062,7 +1056,7 @@ void Gaud_SwingBallHit(u8 nPlayer) {
                 if (gPlayers[nPlayer].pChar != NULL) {
                     pClip = gPlayers[nPlayer].pChar->pCurClip;
                     if (pClip != NULL) {
-                        // port: the clip name's first 8 characters read as one big-endian u64
+                        // the clip name's first 8 characters as one u64
                         uName = *(u64*)pClip->name;
                         if (uName == 0x67646C66756C3332ULL || uName == 0x66646C66756C3332ULL) {
                             nCrowd = 2;
@@ -1226,7 +1220,7 @@ void Gaud_BallHitMetalTarget(u8 nPlayer) {
 }
 
 // The camera-shake sound: variation range 3 of track 1 on the player's view's effects pair. With
-// bLimit (TW07: filter) at most once every 300 frames.
+// bLimit at most once every 300 frames.
 void Gaud_CameraShake(u8 nPlayer, u8 bLimit) {
     Player* pPlayer;
     u8 nIdA;
@@ -1335,11 +1329,11 @@ void Gaud_LetterGained(void) {
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// Event 45's sound, empty as in TW07; nPlayer is unused.
+// Event 45's sound, empty; nPlayer is unused.
 void Gaud_Tappa(u8 nPlayer) {
 }
 
-// Event 46's sound, empty as in TW07; nPlayer is unused.
+// Event 46's sound, empty; nPlayer is unused.
 void Gaud_Spina(u8 nPlayer) {
 }
 
@@ -1356,7 +1350,7 @@ void Gaud_PlayTappaFeedback(u8 nPlayer) {
 
 // The GameBreaker starts: the heartbeat (track 2 of the player's view's effects pair;
 // HeartBeatLoopCallback rumbles its first beat), the high half of the channels muted, and the
-// flag's, crowd and ambience emitters silenced. b (TW07: predicted) also starts the slow-motion
+// flag's, crowd and ambience emitters silenced. b also starts the slow-motion
 // sound. Nothing while it is already on (lbl_8028202F) or the sound is paused (lbl_8028202B,
 // Gaud_Pause).
 void Gaud_InitGameBreaker(u8 nPlayer, u8 b) {
@@ -1852,7 +1846,7 @@ u8 Gaud_GetMusicStatus(void) {
 }
 
 // Starts the front end's music again: re-picks the stream (Gaud_SetStreamingContext). Callers pass
-// a flag (TW07: bool firstTime; GoEntry.c the menus' bFirstTime, FE_Manager.c 0 after a movie) that
+// a flag (GoEntry.c the menus' bFirstTime, FE_Manager.c 0 after a movie) that
 // this definition does not take.
 void Gaud_StartFEMusic(void) {
     Gaud_SetStreamingContext();
@@ -1861,8 +1855,6 @@ void Gaud_StartFEMusic(void) {
 // Plays commentary line nMsg of playlist nKind on the commentary emitter (lbl_80281419), unless the
 // commentary volume option is 0. Within 15 frames of Gaud_StopComment the line is queued, and
 // Gaud_Cycle plays it when the wait runs out.
-// port: the callers pass nKind and nMsg as full ints (their prototype takes int), but this body was
-//       compiled for a u8 nKind and a u16 nMsg: it stores and passes them on without masking.
 void Gaud_StartComment(int nKind, int nMsg, int a) {
     if ((s8)gSession.options.a0[4] != 0) {
         if (lbl_80282054 != 0) {
@@ -1872,8 +1864,6 @@ void Gaud_StartComment(int nKind, int nMsg, int a) {
             lbl_8028204C = a;
             return;
         }
-        // port: EA passes nKind and nMsg as ints, unmasked, to Aud_EmiSetTrackStream's u8 and u16
-        //       parameters
         ((void (*)(u8, u8, int, int, s32))Aud_EmiSetTrackStream)(lbl_80281419, 0, nKind, nMsg, a);
         Aud_EmiSetTrackStatus(lbl_80281419, 0, 1);
     }
@@ -1984,22 +1974,19 @@ void Aud_PlayBuiltInSound(u8 nSound) {
 
 // Starts a sound session (the front end, or a hole: GoEntry.c passes the course + 1, 1 and one
 // listener per view): frees every emitter instance, sets the listener count and starts the session
-// in hlaudsession.c (Ses_Init). a and b are TW07's sessionID and subsessID; nUnused (TW07: options)
-// is not read. Always 1.
+// in hlaudsession.c (Ses_Init). a is the session, b the subsession; nUnused is not read. Always 1.
 s32 Aud_InitSession(u8 a, u8 b, u8 nListeners, int nUnused) {
     Aud_EmiInitSession();
     Aud_MicInitSession(nListeners);
-    // port: EA passes an argument Ses_Init ignores
     ((u8 (*)(u8, u8, u8, int))Ses_Init)(a, b, nListeners, 0);
     return 1;
 }
 
 // Ends a sound session: the emitters' and listeners' session end, then hlaudsession.c's
-// (Ses_Exit). n is TW07's subsessID.
+// (Ses_Exit). n is the subsession.
 void Aud_ExitSession(s32 n) {
     Aud_EmiExitSession();
     Aud_MicExitSession();
-    // port: EA passes an argument Ses_Exit ignores
     ((void (*)(s32))Ses_Exit)(n);
 }
 

@@ -1,7 +1,6 @@
-// Code800BA940.c (our name): glows around each view's ball. fn_800BA940 fills the settings when
-// the game objects are initialised (the block lbl_80281518 points at), fn_800BAB80 moves and
-// grows the glows each frame and fn_800BAA50 queues and draws them. Its own constants are
-// 0x80284248..0x80284278.
+// Code800BA940.c: glows around each view's ball. fn_800BA940 fills the settings when the game objects
+// are initialised (the block lbl_80281518 points at), fn_800BAB80 moves and grows the glows each frame
+// and fn_800BAA50 queues and draws them.
 
 #include "game_types.h"
 #include "engine.h"

@@ -1,10 +1,7 @@
-// Code800B1D3C.c (a placeholder named by its address: no EA file name is known; TW06 and TW07 have
-// no start-up command table): the UI commands while the game starts up (session game type 1).
+// Code800B1D3C.c: the UI commands while the game starts up (session game type 1).
 // uiProcessInterface.c sends each through Startup_RunGameMessage to the handler table
 // Startup_InitGameMessages fills (gStartupMessageHandlers); the handlers run startUp.c's
-// memory-card checks, its built-in sounds and the disc change. A unit of its own: UAudVector.c and
-// the ball-against-object test (Code800B1AA8.c) lie between it and startUp.c. Its only data is the
-// table (.bss).
+// memory-card checks, its built-in sounds and the disc change.
 
 #include "core/startup.h"
 #include "core/memcard.h"

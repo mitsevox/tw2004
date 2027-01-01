@@ -1,13 +1,8 @@
-// Ball.c (our name; EA's Physics.c, Golf/Physics/ in TW07: its functions run here in TW07's
-// order, Physics_ForceBallInHole to Physics_CloseModule, with the few small helpers TW07 inlines
-// at the end; Wind.c follows): the ball's flight, bounce and roll, the shot tables that turn club,
-// shot kind and power into a launch, the drop and the course settings (turf, green, fairway,
-// rough). No assert names this file (the leaked list's PsBallFx.c is elsewhere). Units are yards
-// and seconds. Many constants are inches or miles per hour converted to yards (INCHES, MPH): the
-// original's float bits are exactly those quotients, not the rounded decimals. The cup is real
-// geometry: the ball is holed when it is on a cup surface (the cup classes, or SURFACE_FLAGSTICK
-// within 2 yd of the pin) more than 2 in (rolling) or 2.5 in (landing) below the pin. The pull toward the cup
-// (Physics_ApplySuperSucka) is written up in docs/game/gameplay.md.
+// Ball.c: the ball's flight, bounce and roll, the shot tables that turn club, shot kind and power into
+// a launch, the drop and the course settings (turf, green, fairway, rough). Units are yards and
+// seconds. Many constants are inches or miles per hour converted to yards (INCHES, MPH). The cup is
+// real geometry: the ball is holed when it is on a cup surface (the cup classes, or SURFACE_FLAGSTICK
+// within 2 yd of the pin) more than 2 in (rolling) or 2.5 in (landing) below the pin.
 
 #include "golfer.h"
 #include "physics.h"
@@ -29,10 +24,10 @@ u8     Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubR
 u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA,
                            f32* pB, f32* pVel, f32* pSpin);
 
-// ---- the club and shot tables (0x80181328 - 0x801834C0, in the original's order) -------------
-// Shot kinds are ShotType_t (0 putt, 1 full swing, 2 chip, 3 pitch, 4 punch, 5 flop; 6 and 7 are
-// unnamed); clubs are Club_t (0..24 the bag, 25 the putter). Speeds are launch speeds before
-// Physics_GetShotData's scaling, angles are in degrees (the values are exact as DEG(x)).
+// ---- the club and shot tables -----------------------------------------------------------------
+// Shot kinds are ShotType_t (0 putt, 1 full swing, 2 chip, 3 pitch, 4 punch, 5 flop, then 6 and 7);
+// clubs are Club_t (0..24 the bag, 25 the putter). Speeds are launch speeds before
+// Physics_GetShotData's scaling, angles are in degrees.
 
 // Per shot kind: launch speed x, launch angle +, spin x.
 const f32 gKindSpeed[8] = {
@@ -179,7 +174,7 @@ const ClubRow gClubRows1[25] = {
     {{1.8f, 6.5f, 13.6f, 22.7f, 32.9f, 43.8f, 55.3f, 67.1f, 78.8f, 90.0f, 100.9f}},  // lob wedge
     {{1.5f, 5.6f, 11.7f, 19.3f, 28.5f, 38.4f, 48.6f, 59.1f, 69.9f, 80.1f, 90.0f}}    // high lob wedge
 };
-// Kind 2, the chip: 5 iron and up (the rows before are -0.0 in the original).
+// Kind 2, the chip: 5 iron and up (the rows before are -0.0).
 const ClubRow gClubRows2[25] = {
     {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 1
     {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 2
@@ -401,13 +396,11 @@ u8     Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
 s32 gTurfSpeed = 2;
 // options +0x1C (ROUGH LENGTH?), 0..2: SURFCLASS_ROUGH_e friction x 0.7, 1, 1.3
 s32 gRoughSetting = 1;
-// .bss: defined in reverse address order.
 // Per player 0..3: the ball's last position over ground Ter_CheckForDropLocation calls a preferred
 // lie, and its last position on a good drop spot (Physics_Simulate, each step; both also set at a
 // strike, a drop and a new ball). A drop (GoTerrainCollision.c, GameMode8.c) goes back to one.
 f32 gBallPreferredLieSpot[4][4];
 f32 gBallDropSpot[4][4];
-// .sbss: defined in reverse address order.
 u8  gBallGroundValid;                     // the two ground heights below are current
 f32 gBallGroundHeight;                    // ground height under the ball
 f32 gBallGroundHeight2;                   // the other ground height (Ter_GetEnclosingGroundData)
@@ -417,7 +410,7 @@ s32 gGreenSpeedSetting;
 u8  gNoRandomRolls;                       // lie, bounce and tree rolls come out 0 (the lessons)
 u8  gSimFullCup;                          // a sim that still gets the cup pull and near-cup gravity
                                           // (state 15, look-ahead)
-u8  gSimulating;                          // 0x80281DD0  a rehearsal: no sounds or effects
+u8  gSimulating;                          // a rehearsal: no sounds or effects
 
 static inline u8 Ball_NoGround(f32 fHeight) {
     return fHeight < -60000.0f;
@@ -525,8 +518,7 @@ static f32 Ball_StrippedFn(f32 x) {
 
 // A club's distance row for a shot kind (1..7; clubs 0..24) in *ppRow, and in *pSurface (may be
 // NULL) the surface the table was measured on: 45, or 14 for the chip table (kind 2). Returns 0 for
-// a putt, another kind or a bad club. The third argument (TW07's getBounceTable) is not used in
-// this build.
+// a putt, another kind or a bad club. The third argument is not used.
 u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow, s32* pSurface) {
     if (nClub < 0 || nClub >= 25) return 0;
     switch (nKind) {
@@ -588,8 +580,7 @@ f32 Physics_EstimateShotDistance100(int nKind, int nClub) {
     return 1.0f;
 }
 
-// A row's distance at column i (an accessor in the original: reading the array directly gives
-// different registers).
+// A row's distance at column i.
 static inline f32 ClubRow_Dist(const ClubRow* pRow, int i) {
     return pRow->fDist[i];
 }
@@ -613,8 +604,6 @@ f32 Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub) {
         pSurface = &gSurfaceTypes[14];
     }
     fAdj = fBase - pSurface->f00;
-    // EA bug: a row has 11 entries (0..10), but a distance beyond fDist[10] reads fDist[11]: the
-    // next club's first carry (for club 24, the start of whatever follows the table)
     for (i = 1; i < 12; i++) {
         if (fDist <= ClubRow_Dist(pRow, i)) {
             fFrac = (fDist - ClubRow_Dist(pRow, i - 1)) / (ClubRow_Dist(pRow, i) - ClubRow_Dist(pRow, i - 1));
@@ -1065,8 +1054,7 @@ void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     Vec3_Scale(1.0f - fTicks * (0.003f * (1.0f + fExtra)), pBall->vSpin, pBall->vSpin);
 }
 
-// The player a ball belongs to, 4 for a ball with none. An inline in the original: its early
-// exit is what gives the branch layout.
+// The player a ball belongs to, 4 for a ball with none.
 static inline int Ball_Owner(Ball* pBall) {
     if (pBall->nPlayer >= 0) return pBall->nPlayer;
     return 4;
@@ -1074,7 +1062,7 @@ static inline int Ball_Owner(Ball* pBall) {
 
 // The ground under a rolling ball: its surface and normal. No ground: if there is none under
 // the other source either (or it is more than 1 in above the ball), the ball may coast on for
-// up to two ticks on surface 109 (or its own) as if on flat ground - unless GM_IsBallOOB says
+// up to two ticks on surface 109 as if on flat ground - unless GM_IsBallOOB says
 // otherwise - and is a hazard after that. Returns 0 for a hazard.
 u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNormal) {
     TGD_MaterialInfo* pSurface;
@@ -1093,8 +1081,6 @@ u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32* pNorma
         if (gBallGroundHeight2 < -60000.0f || fDrop > 0.028f) {
             nPlayer = Ball_Owner(pBall);
             if (gBallGroundHeight2 < -60000.0f && pBall->fAC < 2.0f && !GM_IsBallOOB(nPlayer, pBall)) {
-                // EA bug: meant as a range check (nSurface >= 156); as written any valid surface
-                // becomes 109 and one past the table is kept and read below
                 if (pBall->nSurface < 0 || pBall->nSurface < 156) {
                     pBall->nSurface = 109;
                 }
@@ -1532,9 +1518,8 @@ u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
 //     from where and how hard it landed and three LUCK rolls; SURFCLASS_SAND_KEEPS_ROW_e keeps 146.
 //   The cup: holed (event 0x21 the first time).  Anything else: lie 17.
 // Then a random lie quality (+0x70), +-(Misc_RandFuncf - LUCK/200, not below 0) x surface +0x04.
-// The cases share code through gotos, as the original's branches do: a roll can move a lie up a
-// level (thick rough to rough; plugged to 7 to clean). Copies of the shared code do not match
-// (the rough code copied into the thick rough case: 91.8%).
+// The cases share code through gotos: a roll can move a lie up a level (thick rough to rough; plugged
+// to 7 to clean).
 void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
     TGD_MaterialInfo* pLie;
     u32          uLuck;
@@ -1692,8 +1677,7 @@ void Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface) {
     }
 }
 
-// The stick spin's weight, 1 - nSolidCollideCount (an inline in the original: written out
-// twice, the registers come out differently).
+// The stick spin's weight, 1 - nSolidCollideCount.
 static inline f32 Ball_SpinKeep(Ball* pBall) {
     return (f32)(1 - pBall->nSolidCollideCount);
 }
@@ -2611,7 +2595,6 @@ void Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos) {
 }
 
 // b + a into out (three floats)
-#ifdef __MWERKS__
 asm void Ball_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -2624,17 +2607,8 @@ asm void Ball_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3Add(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pB[0] + pA[0];
-    pOut[1] = pB[1] + pA[1];
-    pOut[2] = pB[2] + pA[2];
-}
-#endif
 
 // a - b into out (three floats)
-#ifdef __MWERKS__
 asm void Ball_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -2647,17 +2621,8 @@ asm void Ball_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     psq_st f3, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut) {
-    pOut[0] = pA[0] - pB[0];
-    pOut[1] = pA[1] - pB[1];
-    pOut[2] = pA[2] - pB[2];
-}
-#endif
 
 // b scaled by a . b into out (b's fourth float included)
-#ifdef __MWERKS__
 asm void Ball_Vec3DotMul(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l    f0, 0(pA), 0, 0
@@ -2674,19 +2639,8 @@ asm void Ball_Vec3DotMul(register f32* pA, register f32* pB, register f32* pOut)
     psq_st   f3, 8(pOut), 0, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3DotMul(f32* pA, f32* pB, f32* pOut) {
-    f32 fDot = pA[2] * pB[2] + (pA[0] * pB[0] + pA[1] * pB[1]);
-    pOut[0] = pB[0] * fDot;
-    pOut[1] = pB[1] * fDot;
-    pOut[2] = pB[2] * fDot;
-    pOut[3] = pB[3] * fDot;
-}
-#endif
 
 // -a into out (three floats)
-#ifdef __MWERKS__
 asm void Ball_Vec3Negate(register f32* pA, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
@@ -2697,11 +2651,3 @@ asm void Ball_Vec3Negate(register f32* pA, register f32* pOut) {
     psq_st f1, 8(pOut), 1, 0
     blr
 }
-#else
-// port: untested, the plain-C version for compilers without paired singles.
-void Ball_Vec3Negate(f32* pA, f32* pOut) {
-    pOut[0] = -pA[0];
-    pOut[1] = -pA[1];
-    pOut[2] = -pA[2];
-}
-#endif

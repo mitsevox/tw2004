@@ -1,6 +1,5 @@
-// DepthField.c (TW06's golf/sfx/depthfield.c, its DF_ functions; our spelling): the depth-of-field
-// blur. It copies the screen into a half-size texture and draws it back over the scene
-// (DF_vDrawBufferToScreen). Its state is lbl_801D5110; not decompiled yet beyond the functions below.
+// DepthField.c: the depth-of-field blur. It copies the screen into a half-size texture and draws it
+// back over the scene (DF_vDrawBufferToScreen), by the settings of five layers (lbl_801D5110).
 
 #include "engine.h"
 #include "gx.h"
@@ -20,14 +19,12 @@ GxTexture lbl_801D5198;
 DFBuffer lbl_801D5188;
 DFLayer lbl_801D5110[5];
 
-// This file's .sdata (engine.h).
 DFBuffer* lbl_80281110 = &lbl_801D5188;
 f32 lbl_80281114 = 0.011f;
 f32 lbl_80281118 = 0.00315f;
 f32 lbl_8028111C = 3.13f;
 f32 lbl_80281120[2] = {1.0f, 0.0f};
 
-// This file's .sbss (engine.h), in reverse address order as the compiler lays it out.
 f32 lbl_80281D94;
 f32 lbl_80281D90;
 
@@ -119,7 +116,7 @@ void fn_800458B4(void) {
     GXInvalidateTexAll();
 }
 
-// Clamps f to fLo..fHi (our helper). fake match: the f64 parameter gives the original's frsp before
+// Clamps f to fLo..fHi. fake match: the f64 parameter gives the original's frsp before
 // the compares.
 static inline f32 DF_Clamp(f64 f, f32 fLo, f32 fHi) {
     return ((f32)f < fLo) ? fLo : (((f32)f > fHi) ? fHi : (f32)f);

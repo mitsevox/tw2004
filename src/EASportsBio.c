@@ -1,7 +1,6 @@
-// EASportsBio.c (EA's name, from its asserts): the game's side of the EA Sports Bio, EA's
-// cross-game player profile. It starts the library with this game's name, turns the memory-card
-// screens' requests into library calls (EASB.c), and reports level-ups and accomplishments to the
-// front end. Its state is the manager lbl_80281988 (TW06's EASBio_MgrT).
+// EASportsBio.c: the game's side of the EA Sports Bio, EA's cross-game player profile. It starts the
+// library with this game's name, turns the memory-card screens' requests into library calls (EASB.c),
+// and reports level-ups and accomplishments to the front end. Its state is the manager lbl_80281988.
 
 #include "engine.h"
 #include "core/memcard.h"
@@ -27,7 +26,6 @@ s32 EASB_gErrorMap[35] = {
     -43, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18, -18,
 };
 
-// Defined here, last address first (CodeWarrior lays out .bss in reverse).
 EASBInitParams lbl_80261040;
 EASBioMgr lbl_80261028;
 u8 lbl_8028257D;
@@ -132,7 +130,7 @@ void fn_80124C10(void) {
     u16 szGamesPlayedType[EASB_GAMES_PLAYED_TYPE_SIZE];
     char szGamesPlayed[0x40];
     s32 nPlayed;
-    u32 nDays;              // EA bug: fn_8012E820 stores a u16 into it (the high half here)
+    u32 nDays;
     u32 uUnused;
     s32 nWon;
     u32 uTimeB;
@@ -403,7 +401,6 @@ s32 fn_80125520(u8 b) {
 u8 fn_80125528(s32 nPort, s32 nSlot) {
     u32 uStatus;
 
-    // EA bug: the error is ignored, so uStatus is read unset when the library is not running
     fn_8012D744(&uStatus);
     return uStatus == 1;
 }
@@ -467,7 +464,7 @@ s32 EASBio_GetCurrentRewardMessage(void) {
 }
 
 // Which reward message to show: a new accomplishment, a level-up (which replaces it), or a
-// level-up that unlocked something (TW06's EASBio_eReward values).
+// level-up that unlocked something.
 EASBio_eReward fn_801256B8(void) {
     EASBio_eReward eReward;
     u16 uLevel;

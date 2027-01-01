@@ -1,9 +1,8 @@
-// CaddieTips.c (EA's name: TW07's CaddieTips.c, whose CTIP_ functions are these, in the same
-// order): the caddie tips shown as a swing starts (CTIP_ShowCaddieTip, from STATEFUNC_SwingInit).
-// Each trigger (the wind, the lie, the slope to the target, the weather, the hole's par and length
-// on the tee shot, the club's reach, a short pitch) picks a tip; the first time a save profile
-// meets one it gets the full tip (and a flag in the save, SaveProfile.aTipSeen), later a random
-// short version.
+// CaddieTips.c: the caddie tips shown as a swing starts (CTIP_ShowCaddieTip, from
+// STATEFUNC_SwingInit). Each trigger (the wind, the lie, the slope to the target, the weather, the
+// hole's par and length on the tee shot, the club's reach, a short pitch) picks a tip; the first time
+// a save profile meets one it gets the full tip (and a flag in the save, SaveProfile.aTipSeen), later
+// a random short version.
 
 #include "game.h"
 #include "game/save.h"
@@ -60,7 +59,7 @@ u8 CTIP_CheckIntoWindTrigger(int nPlayer) {
 }
 
 // The downwind tip's test (tip 6, two short versions): as CTIP_CheckIntoWindTrigger, with the
-// wind's vector -45 to 45 degrees off the aim (in effect 0 to 45: see the EA bug below).
+// wind's vector 0 to 45 degrees off the aim.
 u8 CTIP_CheckWithWindTrigger(int nPlayer) {
     f32 fAim;
     f32 fAngle;
@@ -77,7 +76,7 @@ u8 CTIP_CheckWithWindTrigger(int nPlayer) {
         while (fAngle > TWOPI) {
             fAngle -= TWOPI;
         }
-        // EA bug: the angle was wrapped to 0..2pi, so only 0 to 45 degrees count, not -45 to 0
+        // fAngle is 0..2pi here, so only 0 to 45 degrees pass
         if (fAngle > -PI / 4.0f && fAngle < PI / 4.0f) {
             return 1;
         }
@@ -202,8 +201,7 @@ u8 CTIP_FlopShotTrigger(int nPlayer) {
     return 0;
 }
 
-// Which of a tip's nCount short versions to show. EA wrote the count as a parameter: with one
-// version (% 1) the compiler still divides, where a literal % 1 folds away.
+// Which of a tip's nCount short versions to show.
 static inline u32 SwingTips_Pick(u32 nCount) {
     return Misc_RandFunc(RANDOM_GAME) % nCount;
 }
@@ -318,7 +316,6 @@ void CTIP_ShowCaddieTip(int nPlayer) {
             GUI_ShowSwingTip(2, SwingTips_Pick(2) + 17);
         }
     }
-    // port: EA passes an argument CTIP_CheckWeatherTrigger ignores
     if (((u8 (*)(int))CTIP_CheckWeatherTrigger)(nPlayer)) {
         if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[8]) {
             GUI_ShowSwingTip(1, 19);
@@ -364,7 +361,6 @@ void CTIP_ShowCaddieTip(int nPlayer) {
             GUI_ShowSwingTip(2, SwingTips_Pick(1) + 28);
         }
     }
-    // port: EA passes an argument CTIP_CheckDisabledTrigger ignores
     if (((u8 (*)(int))CTIP_CheckDisabledTrigger)(nPlayer)) {
         if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[13]) {
             GUI_ShowSwingTip(1, 29);

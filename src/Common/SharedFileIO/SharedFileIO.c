@@ -1,11 +1,10 @@
-// EA shared file library, SN ProDG (GCC 2.95) without optimization.
-// Original path: ../../../Source/Common/SharedFileIO/SharedFileIO.c
-// Line numbers are reproduced with #line so the assert calls match.
+// SharedFileIO.c: EA's shared file library. It opens, creates, reads, writes, closes and deletes a save
+// file on the memory card, a step at a time.
 
 #include "Common/SharedFileIO.h"
 
-SFIOData* _SFIO_pData = NULL;      // explicit = NULL: GCC 2.95 puts it in .sdata, where the binary has it
-// Dispatch tables (in .data): the continuation table is indexed by eState, the error-validation
+SFIOData* _SFIO_pData = NULL;
+// Dispatch tables: the continuation table is indexed by eState, the error-validation
 // table by eOperation.
 extern int (*gSFIOContinueTable[14])(int eError, int* pProcess, int* pResult);
 extern int (*gSFIOValidateTable[30])(int eError, int uProcess, int uResult);
@@ -13,7 +12,6 @@ SFIODevice* _SFIO_pDevice = NULL;
 
 enum { SFIO_STATE_BUSY_A = 0xB, SFIO_STATE_BUSY_B = 0xC, SFIO_STATE_BUSY_C = 0xD };
 
-// Host (CodeWarrior side) functions. Signatures inferred from the calls.
 extern void  fn_8012C8D0(u32* pSize, int unused);   // adds up the save's record sizes
 extern int   EASB_ErrorFromTagError(int eError);
 u32 SFIOGetHeaderSize(void);
@@ -33,7 +31,7 @@ static const u32 gSFIODefaultDescriptor[14] = {
 // size the host fills in.
 int fn_8016CFF8_SetSaveDescriptor(void* pHeader) {
     SFIODescriptor desc;
-    int eTagError = 0;   // same type as the callee's return: the result goes through r0
+    int eTagError = 0;
     int eError = 0;
     if (pHeader == NULL) return 3;
     desc.pHeader = pHeader;
@@ -891,8 +889,6 @@ BOOL SFIOValidateFilename(const char* pFilename) {
 void SFIOAsciiToShiftJIS(const char* pSrc, u16* pDst) {
     u8 i = 0;
     u16 c;
-    // Unsized array with a brace initializer: that spelling gives the extra address computation
-    // before the copy and leaves the constant unaligned in .rodata, both as in the binary.
     u8 aTable[] = {
         0x40, 0x49, 0x68, 0x94, 0x90, 0x93, 0x95, 0x66, 0x69, 0x6A, 0x96, 0x7B, 0x43, 0x7C, 0x44, 0x5E,
         0x46, 0x47, 0x71, 0x81, 0x72, 0x48, 0x97, 0x6D, 0x8F, 0x6E, 0x4F, 0x51, 0x65, 0x6F, 0x62, 0x70,

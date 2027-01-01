@@ -1,9 +1,8 @@
-// AudReverb.c (our name; EA's own, if the GameCube build had one, is not known): the sound's aux A
-// effect, run by the effects library. Rvb_InitModule takes a 128 KB buffer for the library's
-// memory, each session picks its effect (Rvb_InitSession: a high-quality reverb, short or long,
-// or a delay) and Rvb_Pause takes the effect off while the sound is paused. It has a step for each
-// of the sound engine's calls (session start and end, listener preset, frame), the empty ones
-// included. Between uiObject.c and startUp.c.
+// AudReverb.c: the sound's aux A effect, run by the effects library. Rvb_InitModule takes a 128 KB
+// buffer for the library's memory, each session picks its effect (Rvb_InitSession: a high-quality
+// reverb, short or long, or a delay) and Rvb_Pause takes the effect off while the sound is paused. It
+// has a step for each of the sound engine's calls (session start and end, listener preset, frame),
+// the empty ones included.
 
 #include "game_types.h"
 #include "platform.h"
@@ -31,7 +30,6 @@ AXFX_REVERBHI gRvbReverbShort = { {0}, 0, 0.5f, 1.0f, 2.5f, 0.6f, 0.0f, 0.5f };
 AXFX_DELAY gRvbDelay = { {0}, {499, 501, 10}, {15, 15, 0}, {100, 100, 0} };
 AXFX_REVERBHI gRvbReverbLong = { {0}, 0, 0.9f, 1.0f, 4.0f, 0.2f, 0.0f, 0.5f };
 
-// Uninitialised data, defined last-first (CodeWarrior lays it out in reverse).
 AudMemStack gRvbMemStack;               // the effect memory, a stack over gRvbFxMemory
 MemStackBlock gRvbMemBlocks[RVB_NUM_MEM_BLOCKS]; // its block table
 s8 gRvbMode = -1;                       // the mode set up (-1: none yet)
