@@ -1265,8 +1265,8 @@ Which lever first, by symptom (each has its entry below):
   folds every constant condition and no backend pass removes a compare.
 - **[verified, fake-match class] Volatile loads keep their order in both scheduling passes**, a
   way to pin independent loads the last pass reorders: Stm_Tick 99.10 -> 100 with
-  `((volatile AudTrack*)pTrack)->u.stm.pStream` / `.uReadPos` and
-  `((volatile AudStream*)pStream)->uOffset` (same values), the cap computed first. Needs the exact
+  `((volatile TPerf*)pTrack)->u.stm.pStream` / `.uReadPos` and
+  `((volatile TStmPlayListEntry*)pStream)->uOffset` (same values), the cap computed first. Needs the exact
   subset: any two of them, or one more (uLength), do not match.
 - **[verified, fake-match class] The "load deletion" pass removes an unused `li` only when
   constant propagation changed something in the function.** An OR against a zero word triggers it:

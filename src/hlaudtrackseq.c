@@ -1,18 +1,18 @@
 // hlaudtrackseq.c: the sequencer, the tracks that play events (track commands) instead of a stream. A
 // template holds sets of variations of events; each frame the track waits out the next event's delay,
 // then runs it through the handler table Seq_InitModule fills (gSeqCmdHandlers, OnNoOp ..
-// OnRvbWetAttn). A stepped template (AUDTRACKTMPL_STEPPED) runs only the events it is asked for
+// OnRvbWetAttn). A stepped template (TRACK_STEPPED) runs only the events it is asked for
 // (Seq_Step). Notes take a voice per channel, stealing one when all are busy.
 
 #include "core/audtrack.h"
 
 AudSeqHandler gSeqCmdHandlers[13];     // the event handlers by event type (Seq_InitModule)
 
-static void OnKeyOn(AudSeqEvent* pEvent, AudTrack* pTrack);
-static void ResetSequencerPerf(AudTrack* pTrack);
-static void SetVarCmdBounds(AudTrack* pTrack, AudSeqEvent** ppEvent, AudSeqEvent** ppEnd);
+static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack);
+static void ResetSequencerPerf(TPerf* pTrack);
+static void SetVarCmdBounds(TPerf* pTrack, TTrackCmd** ppEvent, TTrackCmd** ppEnd);
 static u8 Ses_IsSessionZero(void);
-static AudSeqTone* Ses_GetInstrumentTone(AudSeqBank* pBank, u8 nTone);
+static TTone* Ses_GetInstrumentTone(TInstr* pBank, u8 nTone);
 static f32 Mas_GetUpdateRateScale(void);
 
 // Picks a sequenced track's next variation the way its template's nVariationMode says: 4 and up the
@@ -20,8 +20,8 @@ static f32 Mas_GetUpdateRateScale(void);
 // played last (nLastVariation), others at random; the pick wraps below nVariationsPerSet. A template
 // with a single variation (nVariations 0 or 1) always plays 0. A set forced on the template (nVarSet,
 // not 0xFF) becomes the track's set first.
-static void AutoSelectVariation(AudTrack* pTrack) {
-    AudTrackTmpl* pTmpl;
+static void AutoSelectVariation(TPerf* pTrack) {
+    TTrack* pTmpl;
     u8 nNext;
 
     pTmpl = pTrack->pTmpl;
@@ -59,8 +59,8 @@ static void AutoSelectVariation(AudTrack* pTrack) {
 // The sequenced voices' end callback (OnKeyOn's): Trk_VoiceEndCB first, then the channel forgets
 // its note, unless the voice was stolen (nReason 1, from Voc_Alloc) while playing a looping tone
 // (bLoops, the request's loop flag): CheckForStolenLoopers plays that note again.
-static void VoiceEndCB(AudVoice* pVoice, int nReason) {
-    AudTrack* pTrack;
+static void VoiceEndCB(TVoice* pVoice, int nReason) {
+    TPerf* pTrack;
     u8 nChannel;
 
     pTrack = pVoice->pUser;
@@ -73,11 +73,11 @@ static void VoiceEndCB(AudVoice* pVoice, int nReason) {
 
 // Plays again each note whose looping voice was stolen: a channel with no voice that still holds
 // its note (VoiceEndCB keeps it). Seq_Tick calls it on every 16th audio frame.
-static void CheckForStolenLoopers(AudTrack* pTrack) {
-    AudVoice** ppVoice;
-    AudVoice** ppEnd;
-    AudSeqEvent** ppEvent;
-    AudSeqEvent* pEvent;
+static void CheckForStolenLoopers(TPerf* pTrack) {
+    TVoice** ppVoice;
+    TVoice** ppEnd;
+    TTrackCmd** ppEvent;
+    TTrackCmd* pEvent;
 
     ppVoice = pTrack->apVoices;
     ppEvent = pTrack->u.seq.apEvents;
@@ -92,26 +92,26 @@ static void CheckForStolenLoopers(AudTrack* pTrack) {
 }
 
 // Event 0: does nothing.
-static void OnNoOp(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnNoOp(TTrackCmd* pEvent, TPerf* pTrack) {
 }
 
-// Event 1, the end of a variation. A looping template (AUDTRACKTMPL_LOOPS) goes on, unless the track
+// Event 1, the end of a variation. A looping template (TRACK_LOOPS) goes on, unless the track
 // is stopping: a new variation when it picks them (nVariationMode, AutoSelectVariation), from event
 // nIndex of it, bNewVariation telling Seq_Tick to fetch the new events, and Emi_TrackCallback
-// (AUD_TRKCB_LOOPED) when the template asks (AUDTRACKTMPL_CB_ON_LOOP). Any other template's track
+// (AUD_TRKCB_LOOPED) when the template asks (TRACK_CB_ON_LOOP). Any other template's track
 // stops (state 3).
-static void OnEnd(AudSeqEvent* pEvent, AudTrack* pTrack) {
-    AudTrackTmpl* pTmpl;
+static void OnEnd(TTrackCmd* pEvent, TPerf* pTrack) {
+    TTrack* pTmpl;
 
     pTmpl = pTrack->pTmpl;
-    if (pTmpl->uFlags & AUDTRACKTMPL_LOOPS) {
+    if (pTmpl->uFlags & TRACK_LOOPS) {
         if (pTrack->nState != 3) {
             if (pTmpl->nVariationMode != 0) {
                 AutoSelectVariation(pTrack);
             }
             pTrack->u.seq.nNextEvent = pEvent->nIndex;
             pTrack->bits.b.bNewVariation = 1;
-            if (pTmpl->uFlags & AUDTRACKTMPL_CB_ON_LOOP) {
+            if (pTmpl->uFlags & TRACK_CB_ON_LOOP) {
                 Emi_TrackCallback(pTrack->pSource, pTmpl->nTrack, AUD_TRKCB_LOOPED);
             }
         }
@@ -127,17 +127,17 @@ static void OnEnd(AudSeqEvent* pEvent, AudTrack* pTrack) {
 // 0), deleting that voice; none, no note. Looping tones ask for steal level 1, others 0; outside
 // session 0, sound 1's track 0 asks 2. The voice starts with the track's pending settings (pitch 1
 // unless one is set), which are then cleared.
-static void OnKeyOn(AudSeqEvent* pEvent, AudTrack* pTrack) {
-    AudTrackTmpl* pTmpl = pTrack->pTmpl;
+static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
+    TTrack* pTmpl = pTrack->pTmpl;
     f32 fAttn;
     s16 nVolume;
-    AudSeqTone* pTone;
+    TTone* pTone;
     u8 bLoops;
-    AudVoiceRequest request;
+    TVocAlloc request;
     u8 nChannel;
     u8 i;
-    AudVoice* pVoice;
-    AudVoiceParams* pParams;
+    TVoice* pVoice;
+    TVocMod* pParams;
     f32 f;
 
     pTone = Ses_GetInstrumentTone(pTmpl->data.pBank, (u8)pEvent->nIndex);
@@ -176,7 +176,7 @@ static void OnKeyOn(AudSeqEvent* pEvent, AudTrack* pTrack) {
     request.nIndex = nChannel;
     request.flags.n = 0;
     request.flags.b.bNoReverb = (pTrack->pSource->pSound->uFlags & EMITTER_NO_REVERB)
-                                || (pTrack->pTmpl->uFlags & AUDTRACKTMPL_NO_REVERB);
+                                || (pTrack->pTmpl->uFlags & TRACK_NO_REVERB);
     request.flags.b.bLoops = bLoops;
     request.nPriority = nVolume;
     request.nUnreadPan = 0x40;
@@ -199,12 +199,12 @@ static void OnKeyOn(AudSeqEvent* pEvent, AudTrack* pTrack) {
 }
 
 // Event 3: lets the voices playing tone nIndex end, starting from the channel of the last note.
-static void OnKeyOff(AudSeqEvent* pEvent, AudTrack* pTrack) {
-    AudSeqTone* pTone;
-    AudTrackTmpl* pTmpl;
+static void OnKeyOff(TTrackCmd* pEvent, TPerf* pTrack) {
+    TTone* pTone;
+    TTrack* pTmpl;
     s8 nChannel;
     u8 i;
-    AudVoice* pVoice;
+    TVoice* pVoice;
 
     pTmpl = pTrack->pTmpl;
     pTone = Ses_GetInstrumentTone(pTmpl->data.pBank, pEvent->nIndex);
@@ -225,13 +225,13 @@ static void OnKeyOff(AudSeqEvent* pEvent, AudTrack* pTrack) {
 }
 
 // Event 4: empty.
-static void OnPitchBend(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnPitchBend(TTrackCmd* pEvent, TPerf* pTrack) {
 }
 
 // Event 5: sets the pitch ramp (fPitchRamp, added to the pitch every frame) of the source's track
 // nIndex (0xFF: this track) to nValue / 65536, allocating that track when the source has none.
-static void OnPitchRamp(AudSeqEvent* pEvent, AudTrack* pTrack) {
-    AudTrack* pTarget;
+static void OnPitchRamp(TTrackCmd* pEvent, TPerf* pTrack) {
+    TPerf* pTarget;
     AudSource* pSource;
     u8 n;
 
@@ -252,7 +252,7 @@ static void OnPitchRamp(AudSeqEvent* pEvent, AudTrack* pTrack) {
 
 // Event 6: switches the source's track nIndex on (nValue non-zero: its bit in uTracksOn) or off (its
 // bit in uTracksOff), for the next Aud_EmiCycle to apply.
-static void OnTrackStatus(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnTrackStatus(TTrackCmd* pEvent, TPerf* pTrack) {
     AudSource* pSource;
     u8 uBit;
 
@@ -267,10 +267,10 @@ static void OnTrackStatus(AudSeqEvent* pEvent, AudTrack* pTrack) {
 
 // Event 7: gives the source's streamed track nIndex play list nValue (Stm_SetPlayList), allocating that
 // track when the source has none.
-static void OnTrackSetPlayList(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnTrackSetPlayList(TTrackCmd* pEvent, TPerf* pTrack) {
     int n;
     AudSource* pSource;
-    AudTrack* pTarget;
+    TPerf* pTarget;
     u8 nPlayList;
 
     n = pEvent->nIndex;
@@ -287,10 +287,10 @@ static void OnTrackSetPlayList(AudSeqEvent* pEvent, AudTrack* pTrack) {
 
 // Event 8: gives the source's streamed track nIndex stream nValue (Stm_SetStream, mode 0), allocating
 // that track when the source has none.
-static void OnTrackSetStream(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnTrackSetStream(TTrackCmd* pEvent, TPerf* pTrack) {
     int n;
     AudSource* pSource;
-    AudTrack* pTarget;
+    TPerf* pTarget;
     u16 nStream;
 
     n = pEvent->nIndex;
@@ -306,14 +306,14 @@ static void OnTrackSetStream(AudSeqEvent* pEvent, AudTrack* pTrack) {
 }
 
 // Event 9: the next note's pitch, nValue / 65536.
-static void OnModPitch(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnModPitch(TTrackCmd* pEvent, TPerf* pTrack) {
     pTrack->params.fPitch = (u32)pEvent->nValue / 65536.0f;
     pTrack->params.flags.b.bPitch = 1;
 }
 
 // Event 10: the next note's envelope value anAdsr[nIndex] (nIndex 0 attack, 1 decay) = nValue; bAttack
 // or bDecay says which was set.
-static void OnModADSRVol(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnModADSRVol(TTrackCmd* pEvent, TPerf* pTrack) {
     u8 n;
 
     n = pEvent->nIndex;
@@ -323,13 +323,13 @@ static void OnModADSRVol(AudSeqEvent* pEvent, AudTrack* pTrack) {
 }
 
 // Event 11: the next note's start offset (nStartOffset) = nValue.
-static void OnModStartOffset(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnModStartOffset(TTrackCmd* pEvent, TPerf* pTrack) {
     pTrack->params.nStartOffset = pEvent->nValue;
     pTrack->params.flags.b.bStartOffset = 1;
 }
 
 // Event 12: empty.
-static void OnRvbWetAttn(AudSeqEvent* pEvent, AudTrack* pTrack) {
+static void OnRvbWetAttn(TTrackCmd* pEvent, TPerf* pTrack) {
 }
 
 // Fills the sequencer's event handler table, by event type (0 OnNoOp .. 12 OnRvbWetAttn). Always
@@ -352,21 +352,21 @@ u8 Seq_InitModule(void) {
 }
 
 // A new sequenced track (Trk_AllocPerf): resets its sequencer fields (ResetSequencerPerf).
-void Seq_Init(AudTrack* pTrack) {
+void Seq_Init(TPerf* pTrack) {
     ResetSequencerPerf(pTrack);
 }
 
 // Clears a track's sequencer fields: no wait, variation 0 of set 0, the first channel, the first
 // event (0xFF for a stepped template: it waits for Seq_Step), no step asked for, no notes
 // held.
-static void ResetSequencerPerf(AudTrack* pTrack) {
-    AudTrackTmpl* pTmpl;
+static void ResetSequencerPerf(TPerf* pTrack) {
+    TTrack* pTmpl;
 
     pTmpl = pTrack->pTmpl;
     pTrack->nWait = 0;
     pTrack->u.seq.nVariation = 0;
     pTrack->u.seq.nNextChannel = 0;
-    pTrack->u.seq.nNextEvent = (pTmpl->uFlags & AUDTRACKTMPL_STEPPED) ? 0xFF : 0;
+    pTrack->u.seq.nNextEvent = (pTmpl->uFlags & TRACK_STEPPED) ? 0xFF : 0;
     pTrack->u.seq.nStepEvent = 0xFF;
     pTrack->u.seq.nVarSet = 0;
     pTrack->u.seq.nUnread = 0;
@@ -374,19 +374,19 @@ static void ResetSequencerPerf(AudTrack* pTrack) {
 }
 
 // A freed sequenced track (Trk_FreePerf): resets its sequencer fields (ResetSequencerPerf).
-void Seq_Exit(AudTrack* pTrack) {
+void Seq_Exit(TPerf* pTrack) {
     ResetSequencerPerf(pTrack);
 }
 
 // Starts a sequenced track (Trk_Start): from its first event (none for a stepped template,
 // which waits for Seq_Step), playing (state 6), with a new variation when the template picks them
 // (nVariationMode).
-void Seq_Start(AudTrack* pTrack) {
-    AudTrackTmpl* pTmpl;
+void Seq_Start(TPerf* pTrack) {
+    TTrack* pTmpl;
 
     pTmpl = pTrack->pTmpl;
     pTrack->nWait = 0;
-    pTrack->u.seq.nNextEvent = (pTmpl->uFlags & AUDTRACKTMPL_STEPPED) ? 0xFF : 0;
+    pTrack->u.seq.nNextEvent = (pTmpl->uFlags & TRACK_STEPPED) ? 0xFF : 0;
     pTrack->nState = 6;
     pTrack->u.seq.nUnread = 0;
     if (pTmpl->nVariationMode != 0) {
@@ -395,27 +395,27 @@ void Seq_Start(AudTrack* pTrack) {
 }
 
 // Stops a sequenced track's events (Trk_Stop): it moves past its last one.
-void Seq_Stop(AudTrack* pTrack) {
+void Seq_Stop(TPerf* pTrack) {
     pTrack->u.seq.nNextEvent = pTrack->pTmpl->nEvents;
 }
 
 // Ticks a sequenced track once a frame (Trk_Tick). A stopping track (state 3) runs nothing and returns
-// 1, a stopped one returns 0. A stepped template (AUDTRACKTMPL_STEPPED) runs only the event Seq_Step
+// 1, a stopped one returns 0. A stepped template (TRACK_STEPPED) runs only the event Seq_Step
 // asked for, at once, after picking a new variation when it picks them (nVariationMode). Any other
 // waits out each event's delay (nWait counts the frames) and runs the ones that are due; after a
 // looping End event (bNewVariation) it fetches the new variation's events, and past the variation's
 // last event the track is stopping. On every 16th audio frame it plays stolen looping notes again
 // (CheckForStolenLoopers). Returns 0 once the track has stopped.
-u8 Seq_Tick(AudTrack* pTrack) {
-    AudTrackTmpl* pTmpl;
+u8 Seq_Tick(TPerf* pTrack) {
+    TTrack* pTmpl;
     u8 nNext;
-    AudSeqEvent* pEvent;
-    AudSeqEvent* pEnd;
+    TTrackCmd* pEvent;
+    TTrackCmd* pEnd;
 
     pTmpl = pTrack->pTmpl;
     if (pTrack->nState == 3) return 1;
     if (pTrack->nState == 2) return 0;
-    if (pTmpl->uFlags & AUDTRACKTMPL_STEPPED) {
+    if (pTmpl->uFlags & TRACK_STEPPED) {
         nNext = pTrack->u.seq.nStepEvent;
         if (nNext != 0xFF) {
             if (pTmpl->nVariationMode != 0) {
@@ -424,7 +424,7 @@ u8 Seq_Tick(AudTrack* pTrack) {
             pTrack->u.seq.nNextEvent = nNext;
             {
                 // fake match: its own local (pEvent's address is taken below, so it lives on the stack)
-                AudSeqEvent* pNext = pTmpl->pEvents + pTrack->u.seq.nVariation * pTmpl->nEvents
+                TTrackCmd* pNext = pTmpl->pEvents + pTrack->u.seq.nVariation * pTmpl->nEvents
                         + pTrack->u.seq.nNextEvent;
 
                 gSeqCmdHandlers[pNext->nType](pNext, pTrack);
@@ -462,11 +462,11 @@ u8 Seq_Tick(AudTrack* pTrack) {
 // *ppEvent: the track's next event (nNextEvent) in its variation (nVariation of set
 // nVarSet); *ppEnd: the end of that
 // variation.
-static void SetVarCmdBounds(AudTrack* pTrack, AudSeqEvent** ppEvent, AudSeqEvent** ppEnd) {
-    AudSeqEvent* pVariation;
-    AudSeqEvent* pEnd;
+static void SetVarCmdBounds(TPerf* pTrack, TTrackCmd** ppEvent, TTrackCmd** ppEnd) {
+    TTrackCmd* pVariation;
+    TTrackCmd* pEnd;
     u8 nEvents;
-    AudTrackTmpl* pTmpl;
+    TTrack* pTmpl;
 
     pTmpl = pTrack->pTmpl;
     nEvents = pTmpl->nEvents;
@@ -480,8 +480,8 @@ static void SetVarCmdBounds(AudTrack* pTrack, AudSeqEvent** ppEvent, AudSeqEvent
 
 // Asks a stepped template's track to run event n of its variation next (n below nEvents); with
 // bCheck, not when it is on that event already.
-void Seq_Step(AudTrack* pTrack, u8 n, u8 bCheck) {
-    AudTrackTmpl* pTmpl;
+void Seq_Step(TPerf* pTrack, u8 n, u8 bCheck) {
+    TTrack* pTmpl;
 
     pTmpl = pTrack->pTmpl;
     if (bCheck && n == pTrack->u.seq.nNextEvent) return;
@@ -493,15 +493,15 @@ void Seq_Step(AudTrack* pTrack, u8 n, u8 bCheck) {
 // Switches a sequenced track to set n of its variations. A template that picks its variations
 // (nVariationMode) picks one in the new set and starts it over from its first event, with no step
 // waiting.
-void Seq_SetVariationRange(AudTrack* pTrack, u8 n) {
-    AudTrackTmpl* pTmpl;
+void Seq_SetVariationRange(TPerf* pTrack, u8 n) {
+    TTrack* pTmpl;
 
     pTmpl = pTrack->pTmpl;
     pTrack->u.seq.nVarSet = n;
     if (pTmpl->nVariationMode != 0) {
         AutoSelectVariation(pTrack);
         pTrack->nWait = 0;
-        pTrack->u.seq.nNextEvent = (pTmpl->uFlags & AUDTRACKTMPL_STEPPED) ? 0xFF : 0;
+        pTrack->u.seq.nNextEvent = (pTmpl->uFlags & TRACK_STEPPED) ? 0xFF : 0;
         pTrack->u.seq.nStepEvent = 0xFF;
     }
 }
@@ -510,12 +510,12 @@ void Seq_SetVariationRange(AudTrack* pTrack, u8 n) {
 // rate (Mas_GetUpdateRateScale), a looping template's End events without a delay get 60,
 // and each stream event's stream is looked up in the play list of the play list event before it
 // (the result is not kept).
-void Seq_Check(AudTrackTmpl* pTmpl) {
+void Seq_Check(TTrack* pTmpl) {
     s8 k;
     s8 j;
     s8 i;
-    AudPlayList* pList;
-    AudSeqEvent* pEvent;
+    TStmPlayList* pList;
+    TTrackCmd* pEvent;
     f32 fRateScale;
 
     pList = NULL;
@@ -529,7 +529,7 @@ void Seq_Check(AudTrackTmpl* pTmpl) {
                 case 6:
                     break;
                 case 1:
-                    if ((pTmpl->uFlags & AUDTRACKTMPL_LOOPS) && pEvent->nDelay == 0) {
+                    if ((pTmpl->uFlags & TRACK_LOOPS) && pEvent->nDelay == 0) {
                         pEvent->nDelay = 60;
                     }
                     break;
@@ -559,7 +559,7 @@ static u8 Ses_IsSessionZero(void) {
 }
 
 // Tone nTone of a sequencer bank (the instrument a sequenced template plays).
-static AudSeqTone* Ses_GetInstrumentTone(AudSeqBank* pBank, u8 nTone) {
+static TTone* Ses_GetInstrumentTone(TInstr* pBank, u8 nTone) {
     return &pBank->aTones[nTone];
 }
 

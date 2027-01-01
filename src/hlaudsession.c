@@ -17,9 +17,9 @@ s32 gSesSubsession;                     // the session's ids, as Ses_Init was gi
 s32 gSesSession;
 u32 gSesFlags;                          // 0x01 set up, 0x04/0x08 bank 0 and its samples loaded,
                                         // 0x10/0x20 bank 1 and its samples, 0x40 paused
-AudBank* gSesBank0;                     // the two sound banks' headers
-AudBank* gSesBank1;
-AudStreamFile* gSesStreamFileHdr;       // the stream file's header
+TSesHdr* gSesBank0;                     // the two sound banks' headers
+TSesHdr* gSesBank1;
+TStmFileHdr* gSesStreamFileHdr;       // the stream file's header
 
 // Takes the one read buffer every streamed track shares (Ses_GetStreamBuffer hands it out) from the sound
 // engine's memory: Ses_GetStreamBufferSize bytes (0x10000).
@@ -139,7 +139,7 @@ void* Ses_AllocBankHdr(u32 uSize, u32 uMemory) {
 // or sequence bank, and their events); each sound is then checked (Emi_CheckTemplate). Sets bit
 // 0x04 (bank 0) or 0x10 (bank 1) of gSesFlags.
 void Ses_ProcessArticulationData(u32 uMemory) {
-    AudBank* pBank;
+    TSesHdr* pBank;
     u8 i;
     u8* pSounds;
     u8 nGroup;
@@ -149,8 +149,8 @@ void Ses_ProcessArticulationData(u32 uMemory) {
     TEmitter* pSound;
     u32 j;
     AudGroup* pGroup;
-    AudTrackTmpl* pTrack;
-    AudTrackTmpl* pEnd;
+    TTrack* pTrack;
+    TTrack* pEnd;
 
     bBank0 = uMemory == 0;
     if (bBank0) {
@@ -178,8 +178,8 @@ void Ses_ProcessArticulationData(u32 uMemory) {
         pEnd = pTrack + pSound->nTracks;
         for (; pTrack < pEnd; pTrack++) {
             // a sequenced track's data.pBank is the same kind of offset
-            pTrack->data.pPlayList = (AudPlayList*)(pData + (uptr)pTrack->data.pPlayList);
-            pTrack->pEvents = (AudSeqEvent*)(pSampleData + (uptr)pTrack->pEvents);
+            pTrack->data.pPlayList = (TStmPlayList*)(pData + (uptr)pTrack->data.pPlayList);
+            pTrack->pEvents = (TTrackCmd*)(pSampleData + (uptr)pTrack->pEvents);
         }
         Emi_CheckTemplate(pSound, i);
         pBank->apSounds[i] = pSound;
@@ -194,7 +194,7 @@ void Ses_ProcessArticulationData(u32 uMemory) {
 // UStream.c's 'samp' chunk: takes an ARAM block of uSize bytes for bank uMemory's samples (0 is
 // bank 0, anything else bank 1) and returns its ARAM address, where the samples are DMA'd.
 u32 Ses_AllocSampleAram(u32 uSize, u32 uMemory) {
-    AudBank* pBank;
+    TSesHdr* pBank;
 
     if (uMemory == 0) {
         pBank = gSesBank0;
@@ -209,7 +209,7 @@ u32 Ses_AllocSampleAram(u32 uSize, u32 uMemory) {
 // gets 0x8002 as its loop address. Sets bit 0x08 (bank 0) or 0x20 (bank 1) of gSesFlags, also
 // when the bank has no ARAM block.
 void Ses_ProcessSampleData(u32 uMemory) {
-    AudBank* pBank;
+    TSesHdr* pBank;
     u8 i;
     u8 bBank0;
     AudSample* pSample;
@@ -247,7 +247,7 @@ void Ses_ProcessSampleData(u32 uMemory) {
 
 // UStream.c's 'shdr' chunk with id 2: takes uSize bytes of the sound engine's memory for the stream
 // file's header and returns where to load it; NULL when a header is already loaded.
-AudStreamFile* Ses_AllocStreamFileHdr(u32 uSize) {
+TStmFileHdr* Ses_AllocStreamFileHdr(u32 uSize) {
     if (gSesStreamFileHdr == NULL) {
         return gSesStreamFileHdr = AudMem_Alloc(uSize);
     }
@@ -264,10 +264,10 @@ void Ses_ProcessStreamFileHdr(void) {
 
     if (gSesStreamFile == -1) {
         hFile = File_Open("/AudioStm_GC.sab");
-        pLists = (u8*)gSesStreamFileHdr->apLists + gSesStreamFileHdr->nPlayLists * sizeof(AudPlayList*);
+        pLists = (u8*)gSesStreamFileHdr->apLists + gSesStreamFileHdr->nPlayLists * sizeof(TStmPlayList*);
         for (i = 0; i < gSesStreamFileHdr->nPlayLists; i++) {
             // the offsets are stored in the pointer fields
-            gSesStreamFileHdr->apLists[i] = (AudPlayList*)(pLists + (uptr)gSesStreamFileHdr->apLists[i]);
+            gSesStreamFileHdr->apLists[i] = (TStmPlayList*)(pLists + (uptr)gSesStreamFileHdr->apLists[i]);
         }
         gSesStreamFile = hFile;
     }
@@ -286,8 +286,8 @@ void Ses_FreeStreamBuffer(u8* pBuffer, u32 uSize, u8 nPlayList) {
 
 // Stream nStream of a play list (the last one when it is past the end), and its length: up to
 // the next stream, the next play list's first, or the end of the file.
-AudStream* Ses_GetStreamFromPlayList(AudPlayList* pList, u16 nStream, u32* puLength) {
-    AudStream* pStream;
+TStmPlayListEntry* Ses_GetStreamFromPlayList(TStmPlayList* pList, u16 nStream, u32* puLength) {
+    TStmPlayListEntry* pStream;
     u32 uEnd;
 
     if (nStream >= pList->nStreams) {
@@ -308,15 +308,15 @@ AudStream* Ses_GetStreamFromPlayList(AudPlayList* pList, u16 nStream, u32* puLen
 }
 
 // Turns reverb on (bOn 1) or off for track nTrack of sound nSound's template (its
-// AUDTRACKTMPL_NO_REVERB), so for every instance of the sound (Aud_SesTmplOvrTrackRvbMode).
+// TRACK_NO_REVERB), so for every instance of the sound (Aud_SesTmplOvrTrackRvbMode).
 void Ses_TmplOvrTrackRvbMode(s16 nSound, u8 nTrack, u8 bOn) {
-    AudTrackTmpl* pTrack;
+    TTrack* pTrack;
 
     pTrack = &Ses_GetEmitterTemplateFromID(nSound)->aTracks[nTrack];
     if (bOn == 0) {
-        pTrack->uFlags |= AUDTRACKTMPL_NO_REVERB;
+        pTrack->uFlags |= TRACK_NO_REVERB;
     } else {
-        pTrack->uFlags &= (u8)~AUDTRACKTMPL_NO_REVERB;
+        pTrack->uFlags &= (u8)~TRACK_NO_REVERB;
     }
 }
 
@@ -326,7 +326,7 @@ u32 Ses_GetStreamBufferSize(u8 nPlayList) {
 }
 
 // Play list nPlayList of the stream file (the last one when it is past the end).
-AudPlayList* Ses_GetStreamPlayList(u8 nPlayList) {
+TStmPlayList* Ses_GetStreamPlayList(u8 nPlayList) {
     if (nPlayList >= gSesStreamFileHdr->nPlayLists) {
         nPlayList = gSesStreamFileHdr->nPlayLists - 1;
     }

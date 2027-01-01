@@ -7,22 +7,22 @@
 #include "core/startup.h"
 
 static void Voc_ResetModule(void);
-static u8   VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority);
+static u8   VoicePowerCompare(TVocAlloc* pRequest, s16* pPriority);
 static f32  audfrac_MulU(f32 fA, f32 fB);
 
-AudVoicePool gVocCores[1];              // the voices, their lists and free pool
+TVoCore gVocCores[1];              // the voices, their lists and free pool
 
 s32 gVocPauseOrder;                     // flipped by each pause: 1 walks the voices forwards
 u8  gVocInUse;                          // voices in use, counted by Voc_Cycle
 
 // Set the voice pool up: every voice free, numbered after its hardware voice.
 static void Voc_ResetModule(void) {
-    AudVoicePool* pPool = gVocCores;
-    AudVoicePool* pEnd = gVocCores + 1;
+    TVoCore* pPool = gVocCores;
+    TVoCore* pEnd = gVocCores + 1;
     TListDbl* pList;
     TListDbl* pListEnd;
-    AudVoice* pVoice;
-    AudVoice* pVoiceEnd;
+    TVoice* pVoice;
+    TVoice* pVoiceEnd;
     u16 nVoice;
 
     Mem_set(pPool, 0, sizeof(gVocCores));
@@ -39,7 +39,7 @@ static void Voc_ResetModule(void) {
             pVoice->nHwVoice = nVoice++;
             pVoice->nStealLevel = -1;
         }
-        UPool_Init(&pPool->free, pPool->aVoices, AUD_NUM_VOICES, sizeof(AudVoice));
+        UPool_Init(&pPool->free, pPool->aVoices, AUD_NUM_VOICES, sizeof(TVoice));
     }
 }
 
@@ -65,13 +65,13 @@ void Voc_ExitSession(void) {
 // a free voice is left, else taken over (it then skips its next Voc_Render, bSkipRender). A
 // request with bStream also gets an ARAM stream block (AudAram_AllocStreamBuffer); without one the
 // voice is deleted and NULL returned. The voice goes on list nStealLevel.
-AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
-    AudVoicePool* pPool = gVocCores;
-    AudVoice* pVoice = NULL;
+TVoice* Voc_Alloc(TVocAlloc* pRequest) {
+    TVoCore* pPool = gVocCores;
+    TVoice* pVoice = NULL;
     u8 bStolen = 0;
     TListDbl* pList;
     TListDbl* pListEnd;
-    AudVoice* pCand;
+    TVoice* pCand;
     s16 nVolume;
 
     if (pRequest->nPriority == 0) {
@@ -84,7 +84,7 @@ AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
             pListEnd--;
         }
         for (; pList < pListEnd; pList++) {
-            for (pCand = (AudVoice*)pList->pHead; pCand != NULL; pCand = (AudVoice*)pCand->link.pNext) {
+            for (pCand = (TVoice*)pList->pHead; pCand != NULL; pCand = (TVoice*)pCand->link.pNext) {
                 nVolume = HwVoice_GetVolume(pCand->nHwVoice, 0);
                 if (VoicePowerCompare(pRequest, &nVolume)) {
                     pVoice = pCand;
@@ -108,7 +108,7 @@ AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
         }
     }
     if (pPool->free.nFree != 0) {
-        pVoice = (AudVoice*)UPool_Alloc(&pPool->free);
+        pVoice = (TVoice*)UPool_Alloc(&pPool->free);
     }
     if (pVoice != NULL) {
         pVoice->nStealLevel = pRequest->nStealLevel;
@@ -143,16 +143,16 @@ AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
 
 // Does the request outrank a voice playing at volume *pPriority (Voc_Alloc's steal test)? Only a
 // strictly higher priority does.
-static u8 VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority) {
+static u8 VoicePowerCompare(TVocAlloc* pRequest, s16* pPriority) {
     return pRequest->nPriority > *pPriority;
 }
 
 // Sets a sequenced voice up to play its tone: the rate is picked at random between the tone's uMinRate
 // and u8, times fPitch; its volume is nVolume (0-127). A params anAdsr flagged by bAttack / bDecay
 // changes the tone's attack / decay, for every voice that plays the tone. Voc_Render starts it.
-void Voc_Start(AudVoice* pVoice, AudVoiceParams* pParams, u8 nVolume, f32 fPitch) {
+void Voc_Start(TVoice* pVoice, TVocMod* pParams, u8 nVolume, f32 fPitch) {
     u16 nHwVoice = pVoice->nHwVoice;
-    AudSeqTone* pTone = pVoice->pTone;
+    TTone* pTone = pVoice->pTone;
     VoiceEnvelope* pEnv = pTone->pEnv;
     VoiceEnvelope** ppEnv = &pEnv;  // fake match: the original keeps &pEnv in a register
     u32 uRate = pTone->uMinRate + Aud_RandomBelow(pTone->uMaxRate - pTone->uMinRate);
@@ -176,7 +176,7 @@ void Voc_Start(AudVoice* pVoice, AudVoiceParams* pParams, u8 nVolume, f32 fPitch
 // Sets a streamed voice up (Mov_Start, StartStreamVoices) to loop over uLen bytes of its ARAM
 // buffer at nRate Hz: attack 0x200, full sustain, release 0x10 with bLoud (the movie's), else 0x80.
 // Voc_Render starts it.
-void Voc_StartStream(AudVoice* pVoice, u32 uLen, u32 nRate, u8 bLoud) {
+void Voc_StartStream(TVoice* pVoice, u32 uLen, u32 nRate, u8 bLoud) {
     VoiceEnvelope env;
     SoundHeader hdr;
     u16 nHwVoice;
@@ -208,7 +208,7 @@ void Voc_StartStream(AudVoice* pVoice, u32 uLen, u32 nRate, u8 bLoud) {
 // Passes a voice's settings (volume and both pans, pitch) on to its hardware voice. A voice just
 // set up (bStart) is started first, with aux A on unless bNoReverb; a stolen voice skips one call
 // (bSkipRender, cleared here).
-void Voc_Render(AudVoice* pVoice, AudVoiceParams* pParams) {
+void Voc_Render(TVoice* pVoice, TVocMod* pParams) {
     u16 nHwVoice = pVoice->nHwVoice;
     u32 uRate;
     u8 bSetRate;
@@ -247,7 +247,7 @@ void Voc_Render(AudVoice* pVoice, AudVoiceParams* pParams) {
 
 // Pauses (bPause 1) or resumes a voice's hardware voice. Nothing for NULL, or while bHeld is set (a
 // streamed voice Voc_PauseAll left paused for Stm_Tick).
-void Voc_Pause(AudVoice* pVoice, u8 bPause) {
+void Voc_Pause(TVoice* pVoice, u8 bPause) {
     if (pVoice != NULL && !pVoice->flags.b.bHeld) {
         HwVoice_Pause(pVoice->nHwVoice, bPause);
     }
@@ -255,7 +255,7 @@ void Voc_Pause(AudVoice* pVoice, u8 bPause) {
 
 // Lets a voice end: its hardware voice is stopped and it moves to list 0, where Voc_Cycle frees
 // it once the hardware voice is done.
-void Voc_Stop(AudVoice* pVoice) {
+void Voc_Stop(TVoice* pVoice) {
     if (!pVoice->flags.b.bStopped) {
         HwVoice_StartOrRelease(pVoice->nHwVoice, 0);
         if (pVoice->nStealLevel > 0) {
@@ -269,7 +269,7 @@ void Voc_Stop(AudVoice* pVoice) {
 
 // Stops a voice for good (Voc_Stop) and forgets its track, so Voc_Cycle frees it without calling
 // back. A voice that owns an ARAM buffer (bStream) is also paused and gives the buffer back.
-void Voc_Delete(AudVoice* pVoice) {
+void Voc_Delete(TVoice* pVoice) {
     Voc_Stop(pVoice);
     pVoice->pfnCallback = NULL;
     pVoice->pUser = NULL;
@@ -287,15 +287,15 @@ void Voc_Delete(AudVoice* pVoice) {
 // Once a frame: frees the ended voices whose hardware voice is done (telling their track), and counts
 // the voices in use.
 void Voc_Cycle(void) {
-    AudVoicePool* pPool = gVocCores;
-    AudVoicePool* pEnd = gVocCores + 1;
-    AudVoice* pVoice;
-    AudVoice* pNext;
+    TVoCore* pPool = gVocCores;
+    TVoCore* pEnd = gVocCores + 1;
+    TVoice* pVoice;
+    TVoice* pNext;
 
     gVocInUse = AUD_NUM_VOICES;
     for (; pPool < pEnd; pPool++) {
-        for (pVoice = (AudVoice*)pPool->aLists[0].pHead; pVoice != NULL; pVoice = pNext) {
-            pNext = (AudVoice*)pVoice->link.pNext;
+        for (pVoice = (TVoice*)pPool->aLists[0].pHead; pVoice != NULL; pVoice = pNext) {
+            pNext = (TVoice*)pVoice->link.pNext;
             if (pVoice->nEndDelay <= 0) {
                 if (HwVoice_IsFree(pVoice->nHwVoice)) {
                     UList_DeleteAt(&pPool->aLists[0], &pVoice->link);
@@ -329,10 +329,10 @@ void Voc_Cycle(void) {
 // Pause (bPause) or resume every voice. Resuming leaves the streamed voices (bStream) paused when
 // bStreams is set, for Stm_Tick to resume. Each pause flips the order the voices are gone through.
 void Voc_PauseAll(u8 bPause, u8 bStreams) {
-    AudVoicePool* pPool = gVocCores;
-    AudVoicePool* pEnd = gVocCores + 1;
-    AudVoice* pVoice;
-    AudVoice* pVoiceEnd;
+    TVoCore* pPool = gVocCores;
+    TVoCore* pEnd = gVocCores + 1;
+    TVoice* pVoice;
+    TVoice* pVoiceEnd;
 
     if (bPause) {
         gVocPauseOrder = 1 - gVocPauseOrder;
@@ -367,7 +367,7 @@ void Voc_PauseAll(u8 bPause, u8 bStreams) {
 
 // Has a streamed voice crossed into the other half of its ARAM buffer since the last call? Then
 // *puPos gets the half it has just left, free to be refilled.
-u8 Voc_CheckStreamHalfDone(AudVoice* pVoice, u32* puPos) {
+u8 Voc_CheckStreamHalfDone(TVoice* pVoice, u32* puPos) {
     u32 uPos = HwVoice_GetPlayPos(pVoice->nHwVoice);
     u32 uAram = pVoice->uAram;
     u32 uHalf;

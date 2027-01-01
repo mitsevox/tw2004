@@ -7,20 +7,20 @@
 #include "core/audtrack.h"
 #include "core/startup.h"
 
-static void Stm_SendSilenceToVoices(AudTrack* pTrack);
-static void ResetStreamPerf(AudTrack* pTrack);
-static void Stm_FlushQueue(AudTrack* pTrack);
+static void Stm_SendSilenceToVoices(TPerf* pTrack);
+static void ResetStreamPerf(TPerf* pTrack);
+static void Stm_FlushQueue(TPerf* pTrack);
 static s32  Stm_GetStreamFile(void);
-static void RemoveFromAudStreamQueue(AudTrack* pTrack);
-static void Stm_ReadDoneCB(void* pDst, int nBytes, AudTrack* pTrack, u8 nId);
+static void RemoveFromAudStreamQueue(TPerf* pTrack);
+static void Stm_ReadDoneCB(void* pDst, int nBytes, TPerf* pTrack, u8 nId);
 
 AudStreamQueue gAudStreamReadQueue;    // the disc reads waiting, one under way at a time
-AudTrack* gStmDmaTrack;                 // the track whose blocks are being DMA'd to ARAM
+TPerf* gStmDmaTrack;                 // the track whose blocks are being DMA'd to ARAM
 u8 gStmLastReadId;                      // the last read id handed out (never 0)
 
 // Applies the play list and stream changes that came in while the track was busy (Stm_SetPlayList,
 // Stm_SetStream). Returns 1 when it applied one; Stm_Tick then starts the stopped track again.
-static u8 CheckQueue(AudTrack* pTrack) {
+static u8 CheckQueue(TPerf* pTrack) {
     u8 bChanged;
 
     bChanged = 0;
@@ -42,8 +42,8 @@ static u8 CheckQueue(AudTrack* pTrack) {
 // The buffer is primed: starts each channel's voice looping over its whole ARAM buffer (0xFE00
 // bytes, both halves) at the play list's sample rate, with the short release for volume curve 15,
 // and marks the track playing (state 6). The submix volume it works out first is not used.
-static void StartStreamVoices(AudTrack* pTrack) {
-    AudPlayList* pList;
+static void StartStreamVoices(TPerf* pTrack) {
+    TStmPlayList* pList;
     u8 bLoud;
     u8 i;
 
@@ -59,8 +59,8 @@ static void StartStreamVoices(AudTrack* pTrack) {
 // Queues a disc read of uLen bytes at uOffset of hFile into pDst; pfnDone gets the track and nId
 // when it is done (ProcessAudStreamReadQueue starts it). Returns 0 when the queue is full.
 static u8 AddToAudStreamReadQueue(s32 hFile, u8* pDst, u32 uLen, u32 uOffset,
-                                  void (*pfnDone)(void* pDst, int nBytes, AudTrack* pTrack, u8 nId),
-                           AudTrack* pTrack, u8 nId, u8 bLegacy) {
+                                  void (*pfnDone)(void* pDst, int nBytes, TPerf* pTrack, u8 nId),
+                           TPerf* pTrack, u8 nId, u8 bLegacy) {
     u8 bQueued;
     AudStreamRead* pRead;
 
@@ -85,7 +85,7 @@ static u8 AddToAudStreamReadQueue(s32 hFile, u8* pDst, u32 uLen, u32 uOffset,
 
 // Queues, in place of a read, a block of silence for every voice (Stm_SendSilenceToVoices), once a
 // stream that does not loop has been sent in full. Returns 0 when the queue is full.
-static u8 Stm_QueueSilence(AudTrack* pTrack) {
+static u8 Stm_QueueSilence(TPerf* pTrack) {
     u8 bQueued;
     AudStreamRead* pRead;
 
@@ -103,7 +103,7 @@ static u8 Stm_QueueSilence(AudTrack* pTrack) {
 }
 
 // The oldest read is done: take it off the queue so the next one can start.
-static void RemoveFromAudStreamQueue(AudTrack* pTrack) {
+static void RemoveFromAudStreamQueue(TPerf* pTrack) {
     AudLock_LockReadQueue("RemoveFromAudStreamQueue");
     UQueue_Pop(&gAudStreamReadQueue.queue);
     gAudStreamReadQueue.bBusy = 0;
@@ -139,11 +139,11 @@ static void ProcessAudStreamReadQueue(void) {
 // the half the voice is not playing, and flips the halves; the chunks lie uStep apart (0: all
 // channels get the same one). Channels without a voice are skipped. pfnDone(1) comes with the last
 // channel's DMA; the track waits for it in gStmDmaTrack.
-static void Stm_SendBlockToVoices(AudTrack* pTrack, void (*pfnDone)(u32 bLast), u32 uStep, u8 bSkipEmpty) {
+static void Stm_SendBlockToVoices(TPerf* pTrack, void (*pfnDone)(u32 bLast), u32 uStep, u8 bSkipEmpty) {
     u8 i;
     u8* pSrc;
-    AudPlayList* pList;
-    AudVoice* pVoice;
+    TStmPlayList* pList;
+    TVoice* pVoice;
     u8 nChannels;
     u32 uAram;
 
@@ -167,7 +167,7 @@ static void Stm_SendBlockToVoices(AudTrack* pTrack, void (*pfnDone)(u32 bLast), 
 // DMA callback of a silence block (Stm_SendSilenceToVoices): counts it as filled; after the last
 // channel it frees the read queue for the next request.
 static void Stm_SilenceDmaDoneCB(u32 bLast) {
-    AudTrack* pTrack;
+    TPerf* pTrack;
 
     pTrack = gStmDmaTrack;
     pTrack->u.stm.uFilled += 0x8000;
@@ -179,8 +179,8 @@ static void Stm_SilenceDmaDoneCB(u32 bLast) {
 
 // Run by ProcessAudStreamReadQueue for Stm_QueueSilence's request: clears one chunk of the buffer
 // and DMAs it (silence) into the free half of every voice.
-static void Stm_SendSilenceToVoices(AudTrack* pTrack) {
-    AudTrack* pCopy = (AudTrack*)(void*)pTrack;  // fake match: a redundant copy
+static void Stm_SendSilenceToVoices(TPerf* pTrack) {
+    TPerf* pCopy = (TPerf*)(void*)pTrack;  // fake match: a redundant copy
 
     Mem_set(pCopy->u.stm.pBuffer, 0, sizeof(StmBlock));
     Stm_SendBlockToVoices(pCopy, Stm_SilenceDmaDoneCB, 0, 0);
@@ -189,7 +189,7 @@ static void Stm_SendSilenceToVoices(AudTrack* pTrack) {
 // Once the whole stream has been sent to ARAM (uFilled up to uLength): a stream that does not loop
 // is marked ended (bEnded, for Stm_Tick), a looping one counts its sent and played bytes from 0
 // again.
-static void Stm_CheckStreamEnd(AudTrack* pTrack) {
+static void Stm_CheckStreamEnd(TPerf* pTrack) {
     if (pTrack->u.stm.uFilled < pTrack->u.stm.uLength) return;
     if (pTrack->u.stm.pStream->uLoop == 0xFFFFFFFF) {
         pTrack->u.stm.flags.b.bEnded = 1;
@@ -202,7 +202,7 @@ static void Stm_CheckStreamEnd(AudTrack* pTrack) {
 // DMA callback of a stream block (Stm_ReadDoneCB): counts it as filled; after the last channel it
 // checks for the stream's end (Stm_CheckStreamEnd) and frees the read queue for the next read.
 static void Stm_BlockDmaDoneCB(u32 bLast) {
-    AudTrack* pTrack;
+    TPerf* pTrack;
 
     pTrack = gStmDmaTrack;
     pTrack->u.stm.uFilled += 0x8000;
@@ -214,7 +214,7 @@ static void Stm_BlockDmaDoneCB(u32 bLast) {
 }
 
 // Moves the read position past a block, back to the loop point at the stream's end.
-static void Stm_AdvanceReadPos(AudTrack* pTrack, u32 uLen) {
+static void Stm_AdvanceReadPos(TPerf* pTrack, u32 uLen) {
     u32 uLoop;
 
     pTrack->u.stm.uRead += uLen;
@@ -227,7 +227,7 @@ static void Stm_AdvanceReadPos(AudTrack* pTrack, u32 uLen) {
 
 // A disc read of nBytes into pDst is done: DMA it to the voices, unless the track moved on
 // meanwhile. The file reader calls it with the request's buffer, length, track and id.
-static void Stm_ReadDoneCB(void* pDst, int nBytes, AudTrack* pTrack, u8 nId) {
+static void Stm_ReadDoneCB(void* pDst, int nBytes, TPerf* pTrack, u8 nId) {
     if (pTrack->u.stm.nReadId != nId || pTrack->pTmpl == NULL || pTrack->pTmpl->data.pPlayList == NULL ||
         pTrack->u.stm.pStream == NULL) {
         RemoveFromAudStreamQueue(pTrack);
@@ -242,12 +242,12 @@ static void Stm_ReadDoneCB(void* pDst, int nBytes, AudTrack* pTrack, u8 nId) {
 // (state 4) and queues the read of the stream's first half-buffer per channel. Nothing without a
 // play list or stream, or when it is primed already (state 5); when a voice cannot be had it stops
 // there, keeping the voices it took.
-static void PrimeStreamer(AudTrack* pTrack) {
-    AudPlayList* pList;
+static void PrimeStreamer(TPerf* pTrack) {
+    TStmPlayList* pList;
     s32 hFile;
-    AudVoiceRequest request;
+    TVocAlloc request;
     u8 i;
-    AudVoice* pVoice;
+    TVoice* pVoice;
 
     pList = pTrack->pTmpl->data.pPlayList;
     hFile = Stm_GetStreamFile();
@@ -295,13 +295,13 @@ u8 Stm_InitModule(void) {
 }
 
 // A new streamed track (Trk_AllocPerf): clears its stream state (ResetStreamPerf).
-void Stm_Init(AudTrack* pTrack) {
+void Stm_Init(TPerf* pTrack) {
     ResetStreamPerf(pTrack);
 }
 
 // Clears a track's stream state: no stream, no buffer, every count 0, no play list or stream change
 // waiting (0xFF / 0xFFFF), read id 0.
-static void ResetStreamPerf(AudTrack* pTrack) {
+static void ResetStreamPerf(TPerf* pTrack) {
     pTrack->u.stm.pStream = NULL;
     pTrack->u.stm.pBuffer = NULL;
     pTrack->u.stm.uBufferSize = 0;
@@ -320,7 +320,7 @@ static void ResetStreamPerf(AudTrack* pTrack) {
 // A freed streamed track (Trk_FreePerf): under the stream lock, asks for its ARAM transfers to be
 // cancelled (none ever is: every transfer's owner is 0 or 1, never the track), gives its buffer back
 // and clears its stream state (ResetStreamPerf).
-void Stm_Exit(AudTrack* pTrack) {
+void Stm_Exit(TPerf* pTrack) {
     AudLock_Lock("Stm_Exit");
     AudDma_CancelOwner(pTrack);
     if (pTrack->u.stm.pBuffer != NULL) {
@@ -333,7 +333,7 @@ void Stm_Exit(AudTrack* pTrack) {
 
 // Starts a streamed track (Trk_Start), under the stream lock: primes it (PrimeStreamer) or, when it
 // is primed already (state 5), starts its voices. Nothing without a play list.
-void Stm_Start(AudTrack* pTrack) {
+void Stm_Start(TPerf* pTrack) {
     if (pTrack->pTmpl->data.pPlayList == NULL) return;
     AudLock_Lock("Stm_Start");
     if (pTrack->nState != 5) {
@@ -346,7 +346,7 @@ void Stm_Start(AudTrack* pTrack) {
 
 // Stops a streamed track (Trk_Stop): drops its waiting changes, and read id 0 makes the reads still
 // under way be ignored (Stm_ReadDoneCB).
-void Stm_Stop(AudTrack* pTrack) {
+void Stm_Stop(TPerf* pTrack) {
     Stm_FlushQueue(pTrack);
     pTrack->u.stm.nReadId = 0;
 }
@@ -359,10 +359,10 @@ void Stm_Stop(AudTrack* pTrack) {
 // voices once that silence is in (a stream that does not loop), or, unless stopping, queues the
 // next read. Then it starts the queued reads, and a stopped track with a waiting change
 // (CheckQueue) is started again. Returns 0 once the track has stopped.
-u8 Stm_Tick(AudTrack* pTrack) {
+u8 Stm_Tick(TPerf* pTrack) {
     u8 bFeed;
-    AudPlayList* pList;
-    AudVoice** ppVoice;
+    TStmPlayList* pList;
+    TVoice** ppVoice;
     int i;
     u32 uOld;
     u32 uFull;
@@ -448,9 +448,9 @@ u8 Stm_Tick(AudTrack* pTrack) {
             s32 hFile = Stm_GetStreamFile();
             // fake match: volatile on the three reads below, for the original's load order
             u32 uCap = pList->nChannels << 15;
-            AudStream* pStream = ((volatile AudTrack*)pTrack)->u.stm.pStream;
-            u32 uReadPos = ((volatile AudTrack*)pTrack)->u.stm.uReadPos;
-            u32 uOffset = ((volatile AudStream*)pStream)->uOffset + uReadPos;
+            TStmPlayListEntry* pStream = ((volatile TPerf*)pTrack)->u.stm.pStream;
+            u32 uReadPos = ((volatile TPerf*)pTrack)->u.stm.uReadPos;
+            u32 uOffset = ((volatile TStmPlayListEntry*)pStream)->uOffset + uReadPos;
             u8* pBuffer = pTrack->u.stm.pBuffer;
             uLen = pTrack->u.stm.uLength - uReadPos;
             uLen = MIN(uCap, uLen);
@@ -469,11 +469,11 @@ u8 Stm_Tick(AudTrack* pTrack) {
 // Switches a streamed track to play list nPlayList; while it is busy (state 3 and up) the change
 // waits (CheckQueue). A new play list takes a new buffer and is written into the template itself,
 // with its channel count, so it holds for every track of that sound.
-void Stm_SetPlayList(AudTrack* pTrack, u8 nPlayList) {
-    AudTrackTmpl* pTmpl;
+void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
+    TTrack* pTmpl;
     u8 nOld;
-    AudPlayList* pList;
-    AudPlayList* pOld;
+    TStmPlayList* pList;
+    TStmPlayList* pOld;
     u32 uSize;
     u8* pBuffer;
 
@@ -508,9 +508,9 @@ void Stm_SetPlayList(AudTrack* pTrack, u8 nPlayList) {
 // Picks the stream to play (0xFFFE: a random one, not the last one again) and its length. While the
 // track is busy (state 3 and up) the stream waits for the next start: nMode 0 as is, 2 after
 // letting the voices end; nMode 1 instead cancels every waiting change.
-void Stm_SetStream(AudTrack* pTrack, u16 nStream, int nMode) {
-    AudTrackTmpl* pTmpl;
-    AudPlayList* pList;
+void Stm_SetStream(TPerf* pTrack, u16 nStream, int nMode) {
+    TTrack* pTmpl;
+    TStmPlayList* pList;
 
     pTmpl = pTrack->pTmpl;
     AudLock_Lock("Stm_SetStream");
@@ -544,7 +544,7 @@ void Stm_SetStream(AudTrack* pTrack, u16 nStream, int nMode) {
 }
 
 // Drops a streamed track's waiting play list and stream changes.
-static void Stm_FlushQueue(AudTrack* pTrack) {
+static void Stm_FlushQueue(TPerf* pTrack) {
     pTrack->u.stm.nNextPlayList = 0xFF;
     pTrack->u.stm.nNextStream = 0xFFFF;
 }

@@ -67,13 +67,13 @@ void Emi_UpdInstance(u8 nEntry, u8 uTracksOn, u8 uTracksOff, u32* auParams, f32 
     AudSource* pSource;
     f32 fDist;
     u8 bHeard;
-    AudTrack** ppTrack;
-    AudTrackTmpl* pTmpl;
+    TPerf** ppTrack;
+    TTrack* pTmpl;
     f32 fDistAttn;
     u8 nTracks;
     u8 i;
     u8 uBit;
-    AudTrack* pTrack;
+    TPerf* pTrack;
     u8 bOn;
     u8 bOff;
 
@@ -216,7 +216,7 @@ static f32 Distance3D(AudSource* pSource, f32 (*aPos)[3]) {
 // stream its controller value auParams[i] holds: the stream in the low 16 bits, the play list
 // above it and the play mode in the top byte.
 static void PreprocessControllers(AudSource* pSource, u32* auParams, u16 uChanged) {
-    AudTrack* pTrack;
+    TPerf* pTrack;
     u32 uParam;
     u8 i;
     u16 uBit;
@@ -228,7 +228,7 @@ static void PreprocessControllers(AudSource* pSource, u32* auParams, u16 uChange
                 pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[i], i, 1.0f);
                 if (pTrack == NULL) return;
             }
-            if (pTrack->pTmpl->uFlags & AUDTRACKTMPL_STREAMED) {
+            if (pTrack->pTmpl->uFlags & TRACK_STREAMED) {
                 uParam = auParams[i];
                 Stm_SetPlayList(pTrack, uParam >> 16);
                 Stm_SetStream(pTrack, uParam & 0xFFFF, (s32)uParam >> 24);
@@ -251,8 +251,8 @@ void Emi_DelInstance(u8 nEntry) {
 // has none.
 void Emi_SetTrackVariation(u8 nEntry, u8 nTrack, u8 nVariation) {
     AudSource* pSource;
-    AudTrackTmpl* pTmpl;
-    AudTrack* pTrack;
+    TTrack* pTmpl;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTmpl = &pSource->pSound->aTracks[nTrack];
@@ -268,7 +268,7 @@ void Emi_SetTrackVariation(u8 nEntry, u8 nTrack, u8 nVariation) {
 // pool for it if it has none.
 void Emi_SetTrackVarRange(u8 nEntry, u8 nTrack, u8 nVarSet) {
     AudSource* pSource;
-    AudTrack* pTrack;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
@@ -289,7 +289,7 @@ void Emi_SetTrackVarRangeTmpl(s16 nSound, u8 nTrack, u8 nVarSet) {
 // when that is already its next event), taking a track from the pool for it if it has none.
 void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, int bCheck) {
     AudSource* pSource;
-    AudTrack* pTrack;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
@@ -304,7 +304,7 @@ void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, int bCheck) {
 // for it if it has none.
 void Emi_SetTrackAttenuation(u8 nEntry, u8 nTrack, f32 fVolume) {
     AudSource* pSource;
-    AudTrack* pTrack;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
@@ -319,7 +319,7 @@ void Emi_SetTrackAttenuation(u8 nEntry, u8 nTrack, f32 fVolume) {
 // pool for it if it has none.
 void Emi_SetTrackPitchFactor(u8 nEntry, u8 nTrack, f32 fPitch) {
     AudSource* pSource;
-    AudTrack* pTrack;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
