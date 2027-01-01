@@ -1786,7 +1786,7 @@ static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // A player's number for the target modes, picked by pArgs[1] (command 118): 0 his scoring shots on
-// the current hole (Player.nHoleHits, counted by modes 12, 13, 14 and 17). Another pArgs[1] leaves
+// the current hole (Player.nHoleHits, counted by modes 12, 13, 14, 16 and 17). Another pArgs[1] leaves
 // *pResult alone.
 static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
@@ -2849,7 +2849,7 @@ static void IG_vRewardCommentaryIsPlaying(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 196: the width of string pArgs[0] (UFont.c fn_80012C30) times 512, as a float.
 static void IG_vGetStringSize(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = 512.0f * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Command 198: the local user's player index: always 0.

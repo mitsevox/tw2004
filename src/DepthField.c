@@ -65,8 +65,8 @@ void DF_Init(void) {
     gDFLayers[4].aColour[0] = 0.5f;
     gDFLayers[4].aColour[1] = 0.5f;
     gDFLayers[4].aColour[2] = 0.5f;
-    fn_8002A528(&gDFBufferTextures[0], 512, 448, gDispImageBuffers[0], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gDFBufferTextures[1], 512, 448, gDispImageBuffers[1], NULL, 6, 0, 0, 0);
+    fn_8002A528(&gDFBufferTextures[0], SCREEN_WIDTH, SCREEN_HEIGHT, gDispImageBuffers[0], NULL, 6, 0, 0, 0);
+    fn_8002A528(&gDFBufferTextures[1], SCREEN_WIDTH, SCREEN_HEIGHT, gDispImageBuffers[1], NULL, 6, 0, 0, 0);
     fn_8002A528(&gDFScreenCopyTex, 256, 224, gpDFBuffer->pPixels, NULL, 4, 0, 0, 0);
 }
 
@@ -107,7 +107,7 @@ static void fn_80045880(int n) {
 
 // Copies the 512 x 448 screen into the 256 x 224 screen-copy texture.
 static void fn_800458B4(void) {
-    GXSetTexCopySrc(0, 0, 512, 448);
+    GXSetTexCopySrc(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     GXSetTexCopyDst(256, 224, 4, 1);
     GXCopyTex(fn_8002A624(), 0);
     GXInvalidateTexAll();
@@ -184,8 +184,8 @@ static void DF_vDrawBufferToScreen(int n) {
         PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, NULL, aUV, 2);
     }
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RC_ApplyCurrentViewport();
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     RenderState_SetConstantAlphaOn(0);

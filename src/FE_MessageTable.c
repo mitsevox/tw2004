@@ -1777,7 +1777,7 @@ static void GM_vGetTapinsOption(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 61: the width of string pArgs[0] in font slot 4 (fn_80012C30,
 // UFont_GetStringWidth), times 512, as a float.
 static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = 512.0f * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Front-end message 62: the space a profile save (save kind 1, the MC_SaveUser set of gMCFileTypeOps)

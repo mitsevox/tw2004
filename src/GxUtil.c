@@ -51,7 +51,7 @@ void GxUtil_ClearAlphaRect(u8 bOn, f32 x0, f32 y0, f32 x1, f32 y1) {
 
 // Copy the screen (512 x 448) into the half-size texture and draw with it through TEV stage 0.
 void fn_8002A164(int nMode) {
-    GXSetTexCopySrc(0, 0, 512, 448);
+    GXSetTexCopySrc(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     GXSetTexCopyDst(256, 224, 0x27, 1);
     GXCopyTex(fn_8002A624(), 0);
     GXPixModeSync();

@@ -396,9 +396,12 @@ typedef struct Player {
     s32  aShotSurfaces[MAX_SHOT_SURFACES];  // 0xCD4  (mode 12 counts a surface's repeats)
     s32  nBonusMeter;           // 0xD24  mode 12: a bonus meter, 0..100
     s32  nHolePoints[18];       // 0xD28  mode 12: the points per hole (the shots' nShotPoints)
-    s32  nHoleHits[18];         // 0xD70  scoring landings per hole (modes 12..17)
+    s32  nHoleHits[18];         // 0xD70  scoring landings per hole (modes 12, 13, 14, 16
+                                //        and 17)
     s32  nShotPoints;           // 0xDB8  mode 12: this shot's points (points x hits x multiplier)
-    s32  shotmultiplier;        // 0xDBC  the shot's multiplier in the target games (1, 2, 3 or 5)
+    s32  shotmultiplier;        // 0xDBC  the shot's multiplier: 1, 2, 3 or 5 by chance in the
+                                //        target games; in mode 12 the best the shot has landed
+                                //        on, from the prize table
     s32  nBalls;                // 0xDC0  shots taken (modes 13..16; the game stops at 20), or balls
                                 //        left (mode 17: 5 to start, plus the extra balls earned)
     s32  aSkillZoneStats[5];    // 0xDC4  [0] shots with a multiplier, [1] extra balls earned

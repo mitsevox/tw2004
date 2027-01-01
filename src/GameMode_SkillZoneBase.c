@@ -225,7 +225,7 @@ void GameModeSkillZoneBase_ClearPerHoleData(void) {
 }
 
 // For each player in the game: the shot's multiplier back to 1 (shotmultiplier), the list of surfaces the
-// shot scored on emptied (nShotSurfaceCount and its 20 entries aShotSurfaces), and nShotPoints
+// shot scored on emptied (nShotSurfaceCount and aShotSurfaces), and nShotPoints
 // cleared. Each target mode's SetupNextGolfer calls it before every shot.
 void GameModeSkillZoneBase_ClearPerShotData(void) {
     int i;

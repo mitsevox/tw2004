@@ -656,7 +656,7 @@ static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     pOldFrameBuffer = RC_spGetCurrentRenderCtxFrameBuffer();
-    FB_vSetFrameBuffer(&frameBuf, 0.0f, 0.0f, 512.0f, 448.0f, 1.0f, 1.0f);
+    FB_vSetFrameBuffer(&frameBuf, 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     UI_SetCurrentRenderCtxFrameBuffer(&frameBuf);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();

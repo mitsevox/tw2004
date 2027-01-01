@@ -311,7 +311,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();
 
-    nX = 512.0f * fX;
+    nX = SCREEN_WIDTH * fX;
     nY = 416.0f * fY;
     if (nY > 285) {
         nY = 285;

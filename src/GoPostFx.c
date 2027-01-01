@@ -604,11 +604,11 @@ static void PostFx_DrawFocusScreenCopy(int nField, RenderCamera* pCamera) {
     RenderView_SetUseCurrentMatrices(0);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, aUVs, 2);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(0, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RC_ApplyViewport(pCamera);
     RenderState_Flush();
 }

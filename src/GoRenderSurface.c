@@ -21,7 +21,7 @@ void RenderSurface_InitOnce(void) {
         gRenderSurfaces[i].nType = 0;
     }
     gCurrentRenderSurface = 0;
-    RenderSurface_Create(1, 512, 448, 1, 8, 0);
+    RenderSurface_Create(1, SCREEN_WIDTH, SCREEN_HEIGHT, 1, 8, 0);
 }
 
 // Fills in slot nSurface and, unless n0 is 1, gives it a buffer. Returns 0 if there was no memory.
