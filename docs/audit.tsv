@@ -156,7 +156,7 @@ PGATourSimulation.c	open
 PasswordManager.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	open		
-PsMgr.c	open		
+PsMgr.c	done	560f1c8e	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	open		
 SFXGlow.c	done	4d7ecb7e	claude-review
