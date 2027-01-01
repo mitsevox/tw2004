@@ -23,11 +23,11 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // mess
 static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);    // message 6: pArg holds the
                                                                     // frame time's bits
 
-// Places the animal on its route at f194 (0..1 round it): a spline through the four points around
-// that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its position and
-// heading, dropped onto the ground when b1BD is set and raised by f198. Then the matrix faces the
-// heading, and a spin f19C turns the animal (f1A0 the angle so far, fDt the frame time) until it is
-// near 0 or 180 degrees.
+// Places the animal on its route at fRoutePosition (0..1 round it): a spline through the four
+// points around that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its
+// position and heading, dropped onto the ground when bFollowGround is set and raised by
+// fHeightOffset. Then the matrix faces the heading, and a spin fSpinSpeed turns the animal
+// (fSpinAngle the angle so far, fDt the frame time) until it is near 0 or 180 degrees.
 static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     f32 aPos[4][4];
     f32 aTan[4][4];
@@ -50,11 +50,11 @@ static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     if (pAnimal->pRoute == NULL) {
         return;
     }
-    while (pAnimal->f194 >= 1.0f) {
-        pAnimal->f194 -= 1.0f;
+    while (pAnimal->fRoutePosition >= 1.0f) {
+        pAnimal->fRoutePosition -= 1.0f;
     }
     pRoute = pAnimal->pRoute;
-    fPos = pRoute->nNodes * pAnimal->f194;
+    fPos = pRoute->nNodes * pAnimal->fRoutePosition;
     nSkip = fPos;
     fT = fPos - nSkip;
     nSkip -= 2;
@@ -102,7 +102,7 @@ static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
                                              aTan[3],
                 pAnimal->base.obj.mObjToWorld[3], vDir, &fUnused, 0.0f, 0.0f, fT);
     vDir[3] = 0.0f;
-    if (pAnimal->b1BD && (pCourse = Ter_GetTGD()) != NULL) {
+    if (pAnimal->bFollowGround && (pCourse = Ter_GetTGD()) != NULL) {
         vGround[0] = pAnimal->base.obj.mObjToWorld[3][0];
         vGround[1] = 10.0f + pAnimal->base.obj.mObjToWorld[3][1];
         vGround[2] = pAnimal->base.obj.mObjToWorld[3][2];
@@ -112,7 +112,7 @@ static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
             pAnimal->base.obj.mObjToWorld[3][1] = fGround;
         }
     }
-    pAnimal->base.obj.mObjToWorld[3][1] = pAnimal->base.obj.mObjToWorld[3][1] + pAnimal->f198;
+    pAnimal->base.obj.mObjToWorld[3][1] = pAnimal->base.obj.mObjToWorld[3][1] + pAnimal->fHeightOffset;
 
     // face the heading: row 2 along it, row 0 level across it, row 1 up
     if (vDir[0] || vDir[1] || vDir[2]) {
@@ -128,36 +128,36 @@ static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     vec4flt_CrossProduct(pAnimal->base.obj.mRotation[2], pAnimal->base.obj.mRotation[0],
                          pAnimal->base.obj.mRotation[1]);
 
-    // the spin: f19C slows by a full turn a second each second, down to 72 degrees a second either
-    // way, and stops once it is there and the angle f1A0 is near 0 or 180 degrees
-    if (pAnimal->f19C) {
-        pAnimal->f1A0 = pAnimal->f19C * fDt + pAnimal->f1A0;
-        if (pAnimal->f19C < 0.0f) {
-            if (pAnimal->f1A0 < 0.0f) {
-                pAnimal->f1A0 += 6.2831855f;
+    // the spin: fSpinSpeed slows by a full turn a second each second, down to 72 degrees a second either
+    // way, and stops once it is there and the angle fSpinAngle is near 0 or 180 degrees
+    if (pAnimal->fSpinSpeed) {
+        pAnimal->fSpinAngle = pAnimal->fSpinSpeed * fDt + pAnimal->fSpinAngle;
+        if (pAnimal->fSpinSpeed < 0.0f) {
+            if (pAnimal->fSpinAngle < 0.0f) {
+                pAnimal->fSpinAngle += 6.2831855f;
             }
-            pAnimal->f19C = 6.2831855f * fDt + pAnimal->f19C;
-            if (pAnimal->f19C > -72.0f / 180.0f * PI) {
-                pAnimal->f19C = -72.0f / 180.0f * PI;
+            pAnimal->fSpinSpeed = 6.2831855f * fDt + pAnimal->fSpinSpeed;
+            if (pAnimal->fSpinSpeed > -72.0f / 180.0f * PI) {
+                pAnimal->fSpinSpeed = -72.0f / 180.0f * PI;
             }
         } else {
-            if (pAnimal->f1A0 > 6.2831855f) {
-                pAnimal->f1A0 = pAnimal->f1A0 - 6.2831855f;
+            if (pAnimal->fSpinAngle > 6.2831855f) {
+                pAnimal->fSpinAngle = pAnimal->fSpinAngle - 6.2831855f;
             }
-            pAnimal->f19C = pAnimal->f19C - 6.2831855f * fDt;
-            if (pAnimal->f19C < 72.0f / 180.0f * PI) {
-                pAnimal->f19C = 72.0f / 180.0f * PI;
+            pAnimal->fSpinSpeed = pAnimal->fSpinSpeed - 6.2831855f * fDt;
+            if (pAnimal->fSpinSpeed < 72.0f / 180.0f * PI) {
+                pAnimal->fSpinSpeed = 72.0f / 180.0f * PI;
             }
         }
-        if (72.0f / 180.0f * PI == pAnimal->f19C || -72.0f / 180.0f * PI == pAnimal->f19C) {
-            if (pAnimal->f1A0 < PI * 6.0f / 180.0f ||
-                (pAnimal->f1A0 > PI * 177.0f / 180.0f && pAnimal->f1A0 < 183.0f / 180.0f * PI)) {
-                pAnimal->f1A0 = 0.0f;
-                pAnimal->f19C = 0.0f;
+        if (72.0f / 180.0f * PI == pAnimal->fSpinSpeed || -72.0f / 180.0f * PI == pAnimal->fSpinSpeed) {
+            if (pAnimal->fSpinAngle < PI * 6.0f / 180.0f ||
+                (pAnimal->fSpinAngle > PI * 177.0f / 180.0f && pAnimal->fSpinAngle < 183.0f / 180.0f * PI)) {
+                pAnimal->fSpinAngle = 0.0f;
+                pAnimal->fSpinSpeed = 0.0f;
             }
         }
         mat44flt_ExtractEulerAngles(pAnimal->base.obj.mRotation, &fA, &fB, &fC);
-        fA = pAnimal->f1A0;
+        fA = pAnimal->fSpinAngle;
         if (fA > 6.2831855f) {
             fA = fA - 6.2831855f;
         }
@@ -166,7 +166,7 @@ static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     Object_UpdateO2WComposed33(&pAnimal->base.obj);
 }
 
-// Divides f16C and f174 by the length of the animal's route (once round its points).
+// Divides fMaxSpeed and fAcceleration by the length of the animal's route (once round its points).
 static void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
     f32 vStep[4];
     f32 fLength = 0.0f;
@@ -185,14 +185,14 @@ static void ActAnimal_ScaleSpeedsByRouteLength(DynObjAnimal* pAnimal) {
             fLength += (f32)Math_Sqrt(LLMath_LengthSquared3(vStep));
             pNode = pNext;
         }
-        pAnimal->f16C /= fLength;
-        pAnimal->f174 /= fLength;
+        pAnimal->fMaxSpeed /= fLength;
+        pAnimal->fAcceleration /= fLength;
     }
 }
 
-// Message 2: sets the animal up from its definition (type 0's setup first), picks its n1A4 from
+// Message 2: sets the animal up from its definition (type 0's setup first), picks its nPoseKind from
 // its model's mesh bits and its route from the second stream object, then places it: along the
-// route, or at the definition's position raised by f198.
+// route, or at the definition's position raised by fHeightOffset.
 static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
     f32 vPos[4];
     DynObjModel* pModel;
@@ -208,23 +208,23 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
 
     Kernel_InitObjectFromDef(&pAnimal->base, pSetup);
     pDef = (DynObjAnimalDef*)pSetup->pDef;
-    pAnimal->f16C = pDef->f1C;
-    pAnimal->f170 = 0.0f;
-    pAnimal->f174 = 2.0f * pAnimal->f16C;
-    pAnimal->a178[0] = pDef->a20[0];
-    pAnimal->a178[1] = pDef->a20[1];
-    pAnimal->a178[2] = pDef->a20[2];
-    pAnimal->a178[3] = pDef->a20[3];
-    pAnimal->a178[4] = pDef->a20[4];
-    pAnimal->f18C = 0.0f;
-    pAnimal->f190 = 0.0f;
-    pAnimal->f194 = pDef->f34;
-    pAnimal->f198 = pDef->f38;
-    pAnimal->n1AC = 0;
-    pAnimal->n1B0 = 0;
-    pAnimal->f1B4 = 0.5f;
-    pAnimal->n1B8 = 0;
-    pAnimal->b1BC = 0;
+    pAnimal->fMaxSpeed = pDef->fMaxSpeed;
+    pAnimal->fSpeed = 0.0f;
+    pAnimal->fAcceleration = 2.0f * pAnimal->fMaxSpeed;
+    pAnimal->aMotionSettings[0] = pDef->aMotionSettings[0];
+    pAnimal->aMotionSettings[1] = pDef->aMotionSettings[1];
+    pAnimal->aMotionSettings[2] = pDef->aMotionSettings[2];
+    pAnimal->aMotionSettings[3] = pDef->aMotionSettings[3];
+    pAnimal->aMotionSettings[4] = pDef->aMotionSettings[4];
+    pAnimal->fNextMoveTime = 0.0f;
+    pAnimal->fMoveTimeLeft = 0.0f;
+    pAnimal->fRoutePosition = pDef->fRouteStart;
+    pAnimal->fHeightOffset = pDef->fHeightOffset;
+    pAnimal->nPose = 0;
+    pAnimal->nTargetPose = 0;
+    pAnimal->fPoseBlend = 0.5f;
+    pAnimal->nPoseFrames = 0;
+    pAnimal->bMoving = 0;
 
     pModel = pSetup->pModel;
     if (pModel != NULL) {
@@ -233,29 +233,29 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
         pRef = NULL;
     }
     if (pRef != NULL) {
-        pMesh = ActAnimal_GetRootMesh(pRef->pModel->p10);
+        pMesh = ActAnimal_GetRootMesh(pRef->pModel->pRoot);
         pMesh = ActAnimal_GetMeshAlternative(pMesh, 0);
         pMesh = ActAnimal_GetMeshAlternative(pMesh, 0);
         nBitsA = ActAnimal_GetMeshFlags(pMesh, 0);
         nBitsB = ActAnimal_GetMeshFlags(pMesh, 2);
         if (nBitsA & UOBJMESH_F0_ANIMATED) {
             if (nBitsA & UOBJMESH_F0_POSES) {
-                pAnimal->n1A4 = 2;
+                pAnimal->nPoseKind = 2;
             } else if (nBitsB & UOBJMESH_F2_POSE_KIND0) {
-                pAnimal->n1A4 = 0;
+                pAnimal->nPoseKind = 0;
             } else if (nBitsB & UOBJMESH_F2_POSE_KIND1) {
-                pAnimal->n1A4 = 1;
+                pAnimal->nPoseKind = 1;
             } else {
-                pAnimal->n1A4 = 3;
+                pAnimal->nPoseKind = 3;
             }
         } else {
-            pAnimal->n1A4 = 4;
+            pAnimal->nPoseKind = 4;
         }
     } else {
-        pAnimal->n1A4 = 4;
+        pAnimal->nPoseKind = 4;
     }
 
-    pAnimal->b1BD = 0;
+    pAnimal->bFollowGround = 0;
     if (pModel != NULL && (u32)pModel->nEntries > 1) {  // fake match: EA compares unsigned here
         pAnimal->pRoute = (AnimalRoute*)(pModel->aEntries[1].u.pRef->pData + 12);
         pCourse = Ter_GetTGD();
@@ -268,10 +268,10 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
             if (pCourse != NULL) {
                 fGround = Ter_GetSupportingGroundHeight(pCourse, vPos);
                 if (fGround != TER_NO_GROUND) {
-                    if (fY - fGround < 0.5f && pAnimal->f198 != -999.0f) {
-                        pAnimal->b1BD = 1;
+                    if (fY - fGround < 0.5f && pAnimal->fHeightOffset != -999.0f) {
+                        pAnimal->bFollowGround = 1;
                     } else {
-                        pAnimal->b1BD = 0;
+                        pAnimal->bFollowGround = 0;
                     }
                     break;
                 }
@@ -280,11 +280,11 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
     } else {
         pAnimal->pRoute = NULL;
     }
-    if (pAnimal->f198 == -999.0f) {
-        pAnimal->f198 = 0.0f;
+    if (pAnimal->fHeightOffset == -999.0f) {
+        pAnimal->fHeightOffset = 0.0f;
     }
-    pAnimal->f19C = 0.0f;
-    pAnimal->f1A0 = 0.0f;
+    pAnimal->fSpinSpeed = 0.0f;
+    pAnimal->fSpinAngle = 0.0f;
     mat44flt_EulerAngles(pDef->aAngles[1] * (PI / 180.0f), pDef->aAngles[0] * (PI / 180.0f),
                          pDef->aAngles[2] * (PI / 180.0f), pAnimal->base.obj.mRotation);
     LLMath_IdentifyMat(pAnimal->base.obj.mScale);
@@ -293,7 +293,7 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
         ActAnimal_SetWorldMatrix(pAnimal, 0.0f);
     } else {
         pAnimal->base.obj.mObjToWorld[3][0] = pDef->base.aPos[0];
-        pAnimal->base.obj.mObjToWorld[3][1] = pDef->base.aPos[1] + pAnimal->f198;
+        pAnimal->base.obj.mObjToWorld[3][1] = pDef->base.aPos[1] + pAnimal->fHeightOffset;
         pAnimal->base.obj.mObjToWorld[3][2] = pDef->base.aPos[2];
     }
     ActAnimal_ScaleSpeedsByRouteLength(pAnimal);
@@ -303,9 +303,9 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
 #define ANIMAL_WAVE(nFrame, fRate) \
     (0.5f * sinf(6.2831855f * (fRate) * Ter_GetTimeInCycle((nFrame), 1.0f / (fRate))) + 0.5f)
 
-// Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it
-// down (b1BC: moving), counts down its moving (f190) and resting (f18C) times, and animates its
-// pose (n1AC, blended by f1B4) by its kind n1A4.
+// Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it down
+// (bMoving: moving), counts down its moving (fMoveTimeLeft) and resting (fNextMoveTime) times, and
+// animates its pose (nPose, blended by fPoseBlend) by its kind nPoseKind.
 static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     f32 fDt;
     f32 fDiff;
@@ -326,84 +326,86 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     if (0.0f == fDt) {
         return;
     }
-    if (pAnimal->pRoute != NULL && pAnimal->f170) {
-        pAnimal->f194 = pAnimal->f170 * fDt + pAnimal->f194;
+    if (pAnimal->pRoute != NULL && pAnimal->fSpeed) {
+        pAnimal->fRoutePosition = pAnimal->fSpeed * fDt + pAnimal->fRoutePosition;
         ActAnimal_SetWorldMatrix(pAnimal, fDt);
     }
-    if (pAnimal->b1BC && pAnimal->f170 < pAnimal->f16C) {
-        pAnimal->f170 = pAnimal->f174 * fDt + pAnimal->f170;
-        if (pAnimal->f170 > pAnimal->f16C) {
-            pAnimal->f170 = pAnimal->f16C;
+    if (pAnimal->bMoving && pAnimal->fSpeed < pAnimal->fMaxSpeed) {
+        pAnimal->fSpeed = pAnimal->fAcceleration * fDt + pAnimal->fSpeed;
+        if (pAnimal->fSpeed > pAnimal->fMaxSpeed) {
+            pAnimal->fSpeed = pAnimal->fMaxSpeed;
         }
     }
-    if (!pAnimal->b1BC && pAnimal->f170 > 0.0f) {
-        pAnimal->f170 = pAnimal->f170 - pAnimal->f174 * fDt;
-        if (pAnimal->f170 < 0.0f) {
-            pAnimal->f170 = 0.0f;
+    if (!pAnimal->bMoving && pAnimal->fSpeed > 0.0f) {
+        pAnimal->fSpeed = pAnimal->fSpeed - pAnimal->fAcceleration * fDt;
+        if (pAnimal->fSpeed < 0.0f) {
+            pAnimal->fSpeed = 0.0f;
         }
     }
-    pAnimal->f190 -= fDt;
-    if (pAnimal->f190 <= 0.0f) {
-        pAnimal->b1BC = 0;
-        switch (pAnimal->n1A4) {
+    pAnimal->fMoveTimeLeft -= fDt;
+    if (pAnimal->fMoveTimeLeft <= 0.0f) {
+        pAnimal->bMoving = 0;
+        switch (pAnimal->nPoseKind) {
         case 2:
-            pAnimal->n1B0 = 0;
+            pAnimal->nTargetPose = 0;
             break;
         case 1:
-            pAnimal->n1B0 = 0;
+            pAnimal->nTargetPose = 0;
             break;
         case 0:
         case 3:
             break;
         }
     }
-    pAnimal->f18C -= fDt;
-    if (pAnimal->f18C <= 0.0f) {
-        pAnimal->b1BC = 1;
-        pAnimal->f190 = pAnimal->a178[4];
-        switch (pAnimal->n1A4) {
+    pAnimal->fNextMoveTime -= fDt;
+    if (pAnimal->fNextMoveTime <= 0.0f) {
+        pAnimal->bMoving = 1;
+        pAnimal->fMoveTimeLeft = pAnimal->aMotionSettings[4];
+        switch (pAnimal->nPoseKind) {
         case 2:
-            pAnimal->n1B0 = 3;
+            pAnimal->nTargetPose = 3;
             break;
         case 1:
-            pAnimal->n1B0 = 3;
+            pAnimal->nTargetPose = 3;
             break;
         case 0:
         case 3:
             break;
         }
-        pAnimal->f18C = pAnimal->a178[3] * Misc_RandFuncf(RANDOM_PRESENTATION) + pAnimal->a178[2];
+        pAnimal->fNextMoveTime = pAnimal->aMotionSettings[3] * Misc_RandFuncf(RANDOM_PRESENTATION)
+                + pAnimal->aMotionSettings[2];
     }
-    pAnimal->n1B8 += (u32)(59.94f * fDt);  // the frames that passed
+    pAnimal->nPoseFrames += (u32)(59.94f * fDt);  // the frames that passed
 
-    switch (pAnimal->n1A4) {
+    switch (pAnimal->nPoseKind) {
     case 3:
-        pAnimal->f1B4 = ANIMAL_WAVE(pAnimal->n1B8, pAnimal->a178[0]);
+        pAnimal->fPoseBlend = ANIMAL_WAVE(pAnimal->nPoseFrames, pAnimal->aMotionSettings[0]);
         break;
     case 1:
-        if ((pAnimal->n1AC == 0 && pAnimal->n1B0 == 0) || (pAnimal->n1AC >= 3 && pAnimal->n1B0 == 3) ||
-            pAnimal->n1AC > 3) {
-            if (pAnimal->n1AC >= 3) {
-                pAnimal->f1B4 = 5.0f * pAnimal->a178[1] * fDt + pAnimal->f1B4;
-                while (pAnimal->f1B4 > 1.0f) {
-                    pAnimal->n1AC++;
-                    if (pAnimal->n1AC > 7) {
-                        pAnimal->n1AC = 3;
+        if ((pAnimal->nPose == 0 && pAnimal->nTargetPose == 0)
+            || (pAnimal->nPose >= 3 && pAnimal->nTargetPose == 3) ||
+            pAnimal->nPose > 3) {
+            if (pAnimal->nPose >= 3) {
+                pAnimal->fPoseBlend = 5.0f * pAnimal->aMotionSettings[1] * fDt + pAnimal->fPoseBlend;
+                while (pAnimal->fPoseBlend > 1.0f) {
+                    pAnimal->nPose++;
+                    if (pAnimal->nPose > 7) {
+                        pAnimal->nPose = 3;
                     }
-                    pAnimal->f1B4 -= 1.0f;
+                    pAnimal->fPoseBlend -= 1.0f;
                 }
             } else {
-                pAnimal->f1B4 = ANIMAL_WAVE(pAnimal->n1B8, pAnimal->a178[0]);
+                pAnimal->fPoseBlend = ANIMAL_WAVE(pAnimal->nPoseFrames, pAnimal->aMotionSettings[0]);
             }
             break;
         }
         // fall through
     case 2:
-        if (pAnimal->n1AC == pAnimal->n1B0) {
-            if (pAnimal->n1AC == 0) {
-                pAnimal->f1B4 = ANIMAL_WAVE(pAnimal->n1B8, pAnimal->a178[0]);
+        if (pAnimal->nPose == pAnimal->nTargetPose) {
+            if (pAnimal->nPose == 0) {
+                pAnimal->fPoseBlend = ANIMAL_WAVE(pAnimal->nPoseFrames, pAnimal->aMotionSettings[0]);
             } else {
-                pAnimal->f1B4 = ANIMAL_WAVE(pAnimal->n1B8, pAnimal->a178[1]);
+                pAnimal->fPoseBlend = ANIMAL_WAVE(pAnimal->nPoseFrames, pAnimal->aMotionSettings[1]);
             }
         } else {
             fMaxA = 6.0f * fDt;
@@ -411,9 +413,10 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
             fMaxB = 4.0f * fDt;
             fMinB = -4.0f * fDt;
             for (i = 0; i < 6; i++) {
-                if (pAnimal->n1AC == gAnimalPoseSteps[i].nFrom && pAnimal->n1B0 == gAnimalPoseSteps[i].nTo) {
-                    fDiff = gAnimalPoseSteps[i].fTarget - pAnimal->f1B4;
-                    if (pAnimal->n1AC == 2 || pAnimal->n1AC == 3) {
+                if (pAnimal->nPose == gAnimalPoseSteps[i].nFrom && pAnimal->nTargetPose
+                    == gAnimalPoseSteps[i].nTo) {
+                    fDiff = gAnimalPoseSteps[i].fTarget - pAnimal->fPoseBlend;
+                    if (pAnimal->nPose == 2 || pAnimal->nPose == 3) {
                         if (fDiff > fMaxA) {
                             fDiff = fMaxA;
                         }
@@ -428,11 +431,11 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
                             fDiff = fMinB;
                         }
                     }
-                    pAnimal->f1B4 += fDiff;
-                    if (fabsf(pAnimal->f1B4 - gAnimalPoseSteps[i].fTarget) < 0.01f) {
-                        pAnimal->n1AC = gAnimalPoseSteps[i].nNext;
-                        pAnimal->f1B4 = gAnimalPoseSteps[i].fStart;
-                        pAnimal->n1B8 = 0;
+                    pAnimal->fPoseBlend += fDiff;
+                    if (fabsf(pAnimal->fPoseBlend - gAnimalPoseSteps[i].fTarget) < 0.01f) {
+                        pAnimal->nPose = gAnimalPoseSteps[i].nNext;
+                        pAnimal->fPoseBlend = gAnimalPoseSteps[i].fStart;
+                        pAnimal->nPoseFrames = 0;
                         return;
                     }
                 }
@@ -440,21 +443,21 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
         }
         break;
     case 0:
-        pAnimal->f1B4 = ANIMAL_WAVE(pAnimal->n1B8, pAnimal->a178[0]);
-        if (pAnimal->f1B4 < 0.5f) {
-            pAnimal->f1B4 *= 2.0f;
-            pAnimal->n1AC = 0;
+        pAnimal->fPoseBlend = ANIMAL_WAVE(pAnimal->nPoseFrames, pAnimal->aMotionSettings[0]);
+        if (pAnimal->fPoseBlend < 0.5f) {
+            pAnimal->fPoseBlend *= 2.0f;
+            pAnimal->nPose = 0;
         } else {
-            pAnimal->f1B4 -= 0.5f;
-            pAnimal->f1B4 *= 2.0f;
-            pAnimal->n1AC = 1;
+            pAnimal->fPoseBlend -= 0.5f;
+            pAnimal->fPoseBlend *= 2.0f;
+            pAnimal->nPose = 1;
         }
         break;
     }
 }
 
 // Type 11's message handler (the animals): 1 its size, 2 ActAnimal_Init, 6 ActAnimal_Update, 3
-// draws it with its pose (n1AC as the model's alternative, f1B4 as its blend); the rest as type 0
+// draws it with its pose (nPose as the model's alternative, fPoseBlend as its blend); the rest as type 0
 // (DynObjBase_MessageHandler).
 int ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
     switch (nMsg) {
@@ -468,8 +471,8 @@ int ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2) {
         return 0;
     case DYNOBJ_MSG_DRAW:
         if (pObj->obj.pModel != NULL) {
-            pObj->obj.nMeshChild = ((DynObjAnimal*)pObj)->n1AC;
-            pObj->obj.fShaderParam = ((DynObjAnimal*)pObj)->f1B4;
+            pObj->obj.nMeshChild = ((DynObjAnimal*)pObj)->nPose;
+            pObj->obj.fShaderParam = ((DynObjAnimal*)pObj)->fPoseBlend;
             Object_Draw(&pObj->obj);
         }
         return 0;

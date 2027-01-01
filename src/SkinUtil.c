@@ -88,13 +88,13 @@ void SKN_Free(Skin* pSKN) {
     Circular_MemFreeFunc(pSKN);
 }
 
-// Frees the bit data of each of the description's meshes that owns it (SKINMESH_OWN_BITS).
+// Frees the data of each of the description's channels that owns it (SKINCHANNEL_OWN_DATA).
 void SKN_FreeDescMeshBits(SkinDesc* pDesc) {
     int i;
 
-    for (i = 0; i < pDesc->nMeshes; i++) {
-        if (pDesc->pMeshes[i].pBits != NULL && (pDesc->pMeshes[i].uFlags & SKINMESH_OWN_BITS)) {
-            Circular_MemFreeFunc(pDesc->pMeshes[i].pBits);
+    for (i = 0; i < pDesc->nChannels; i++) {
+        if (pDesc->pChannels[i].pData != NULL && (pDesc->pChannels[i].uFlags & SKINCHANNEL_OWN_DATA)) {
+            Circular_MemFreeFunc(pDesc->pChannels[i].pData);
         }
     }
 }

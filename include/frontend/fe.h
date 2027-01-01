@@ -32,11 +32,11 @@ typedef struct FEState {
     u8  aLoaded[5];             // 0x000  per player slot: a profile is loaded (its name is shown)
     u8  aCPU[5];                // 0x005  per player slot: a CPU player (FE_vExitUI gives it
                                 //        CONTROLLER_CPU and no profile)
-    s8  aBackup[5];             // 0x00A  per player slot: its row in p658 (-1: none)
+    s8  aBackup[5];             // 0x00A  per player slot: its row in pProfileBackups (-1: none)
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by
                                 //        FE_vOpenONCE and front-end message 150
-    u8  b10;                    // 0x010  a flag of the menu scripts (front-end messages 333 /
+    u8  bMenuScriptFlag;        // 0x010  a flag of the menu scripts (front-end messages 333 /
                                 //        334 read and set it); set by FE_vOpenONCE
     u8  bDemoStarting;          // 0x011  the menus start the demo (GM_vStartDemo); cleared as a
                                 //        game starts (FE_vExitUI)
@@ -52,7 +52,7 @@ typedef struct FEState {
     s32 nMovieNext;             // 0x020  } the movie queue: the next to play, and where the next
     s32 nMovieFree;             // 0x024  } one is added (equal when it is empty)
     FEMovie aMovies[FE_NUM_MOVIES];     // 0x028
-    SaveProfile* p658;          // 0x658  backup copies of the profiles; moved to ARAM and freed
+    SaveProfile* pProfileBackups; // 0x658  backup copies of the profiles; moved to ARAM and freed
                                 //        by FE_MoveBackupsToARAM
     u8  unk65C[0x660 - 0x65C];
 } FEState;
@@ -91,7 +91,7 @@ typedef struct UIState {
                                 //       the menus has too few controllers (UI_ReadControllers)
     u8  unk41[0x44 - 0x41];
     f32 fFade;                  // 0x44  the fade to black before a movie, 0 to 1
-    u8  b48;                    // 0x48  cleared by UI_vInitModule; nothing else uses it
+    u8  bUnread;                // 0x48  cleared by UI_vInitModule; nothing else uses it
     u8  bHideMenuGolfer;        // 0x49  set with bButtonsBlocked: the menu golfer is not drawn
                                 //       (FEgolferanim.c FE_IsGolferRenderAllowed)
     u8  unk4A[0x4C - 0x4A];
@@ -104,7 +104,7 @@ extern UIState gUIState;
 // UI_InitLoadingBar sets it up and UI_DrawLoadingScreenAndProgressBar steps it; FE_Manager.c clears
 // bRunning and pPicture.
 typedef struct UILoadingScreen {
-    s32 n0;                     // 0x00  set to 0 by UI_InitLoadingBar; nothing reads it
+    s32 nUnread;                // 0x00  set to 0 by UI_InitLoadingBar; nothing reads it
     f32 fNextTile;              // 0x04  when fElapsed passes it the next tile is shown and it moves
                                 //       on by fTileSecs (it starts at fTileSecs)
     f32 fNextRedraw;            // 0x08  until a tile is due the screen is redrawn only when
@@ -157,7 +157,7 @@ typedef struct FEQuad {
     s16 nColour;                // 0x04  its colour in the front end's colour table (-1: none)
     u8  unk6[0x8 - 0x6];
     s16 nFlags;                 // 0x08  bit 0: a texture keeps the corners' colours (UIPoly_Draw)
-    s16 nA;                     // 0x0A  passed to UI_LoadEntryPicture / UI_ReleaseEntryPicture,
+    s16 nBankOffset;            // 0x0A  passed to UI_LoadEntryPicture / UI_ReleaseEntryPicture,
                                 //       which ignore it
     FEVertex aVtx[4];           // 0x0C  the corners (UIPoly_Draw draws them)
 } FEQuad;
@@ -194,10 +194,10 @@ extern UIDelayedHint gUIDelayedHint;
 
 // The state of one 'txf2' texture bank (gUITxf2BankState, one per bank of gFEtmBanks).
 typedef struct UITxf2BankState {
-    u8  b0;                     // 0x0  set (and b1 cleared) at the menus' shutdown for the banks
+    u8  bUnreadMarkedOnExit;    // 0x0  set (and bUnread cleared) at the menus' shutdown for the banks
                                 //      gUITxf2BankMarkOnExit marks; cleared by FE_InitManager;
                                 //      nothing reads it
-    u8  b1;                     // 0x1  only cleared (with b0)
+    u8  bUnread;                // 0x1  only cleared (with bUnreadMarkedOnExit)
     u8  unk2[2];
     s32 nFreeBeforeMovie;       // 0x4  > 0: the bank's pixels are freed before a movie
                                 //      (UI_FreeTxf2BankPixels); only ever cleared
@@ -205,8 +205,8 @@ typedef struct UITxf2BankState {
 LAYOUT_ASSERT(UITxf2BankState, 0x8);
 
 extern UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
-// One word per gUITxf2BankState entry: nonzero sets that entry's b0 (and clears its b1) when the front
-// end is shut down in game type 3 (uiProcessInterface.c UI_CloseInterface).
+// One word per gUITxf2BankState entry: nonzero sets that entry's bUnreadMarkedOnExit (and clears its bUnread)
+// when the front end is shut down in game type 3 (uiProcessInterface.c UI_CloseInterface).
 extern u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
@@ -215,17 +215,19 @@ typedef struct FEProfile {
     u8  bAwardReplay;           // 0x00000  the replay played is a trophy ball's
                                 //          (GM_vShowAwardReplay); with game mode 10 the menus then
                                 //          start in mode 27
-    s8  n1;                     // 0x00001  -1 when it is set up
+    s8  nMenuScriptValue1;      // 0x00001  -1 when it is set up; only menu messages 267 and 268 read and set
+                                //          it
     s8  nSlot;                  // 0x00002  the player slot whose profile it is
     s8  nCustomRoundSlot;       // 0x00003  the save slot whose custom round the menus edit
     s8  nCustomRound;           // 0x00004  that custom round (0..2; GM_vGetHolePar reads its holes)
-    s8  n5;                     // 0x00005  only set and read by menu messages (GM_vSetFEProfileN5)
+    s8  nMenuScriptValue2;      // 0x00005  only set and read by menu messages (GM_vSetFEProfileN5)
     u8  unk6[0x10 - 0x6];
     SaveProfile profile;        // 0x00010  a working copy
     u8  unk10610[0x1061C - 0x10610];
-    s32 n1061C;                 // 0x1061C  the award whose replay is shown (GM_vShowAwardReplay)
-    s8  n10620;                 // 0x10620  read and cleared by menu messages
-    s8  a10621[15][2];          // 0x10621  pairs a menu message reads (GM_vGetAttributeLevelUp)
+    s32 nUnreadAwardReplay;     // 0x1061C  the award whose replay is shown (GM_vShowAwardReplay)
+    s8  nNumAttributeLevelUps;  // 0x10620  how many aAttributeLevelUps pairs are in use; menu messages read
+                                //          and clear it
+    s8  aAttributeLevelUps[15][2]; // 0x10621  a pair per level-up (GM_vGetAttributeLevelUp)
     u8  bCopy;                  // 0x1063F  the working copy is the profile, not the slot's own
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
@@ -254,14 +256,14 @@ extern FEProfile* gpFEProfile;
 // GM_vFindGolferBio, GM_vGetBioTexts, GM_vGetBioLines).
 typedef struct FEBio {
     s32  nId;                   // 0x000  the golfer it describes (GM_vFindGolferBio searches on it)
-    char sz4[0x20];             // 0x004  } texts the menus show
-    char sz24[0x10];            // 0x024  }
-    s32  a34[6];                // 0x034  numbers the menus show
-    char sz4C[0x1C];            // 0x04C
-    s32  n68;                   // 0x068
+    char szName[0x20];          // 0x004
+    char szNickname[0x10];      // 0x024
+    s32  aHeightWeightBirthdate[6]; // 0x034  feet, inches, pounds, month, day, year
+    char szHometown[0x1C];      // 0x04C
+    s32  nMenuNumber;           // 0x068  handed to the menus (GM_vFindGolferBio)
     s32  nCourse;               // 0x06C  shown as the course's name (gCourseNames); -1: "N/A"
-    char sz70[0x28];            // 0x070
-    char sz98[0x160];           // 0x098  up to five lines, split at '\n'
+    char szStrength[0x28];      // 0x070  such as "Power / Forging Drivers"
+    char szBiography[0x160];    // 0x098  up to five lines, split at '\n'
 } FEBio;
 LAYOUT_ASSERT(FEBio, 0x1F8);
 
@@ -273,7 +275,7 @@ void FE_CharBios_RegisterStreamClients(void);       // FE_Manager.c
 void FE_CharBios_UnRegisterStreamClients(void);     // FE_Manager.c
 void FE_Manager_RegisterStreamClients(void);        // FE_Manager.c
 
-// The profile backups (FEState.p658) can be moved out to ARAM (FE_MoveBackupsToARAM) and back
+// The profile backups (FEState.pProfileBackups) can be moved out to ARAM (FE_MoveBackupsToARAM) and back
 // (FE_RestoreBackupsFromARAM).
 #define FE_BACKUP_SIZE 0x41820  // the four slots' backups (4 x 0x10600) and 0x20 more
 extern u32 gFEBackupSize;       // their size
@@ -315,17 +317,17 @@ void FE_lite_vRegisterStreamClients(void);
 // A Create-A-Player asset (0x118 bytes): a hat, a shirt, a colour... The 'CR_A' stream object is
 // the array of them all (FE_CrAP_LoadAssetsFromStream).
 typedef struct CrAPAsset {
-    s32  n0;                    // 0x000  part 18's assets pass it to FE_SetLastCrAPAsset (sApplySlider)
+    s32  ID;                    // 0x000  part 18's assets pass it to FE_SetLastCrAPAsset (sApplySlider)
     char szName[0x28 - 0x4];    // 0x004  "White", "Bright Red", "... backwards" ...
     s16  nPart;                 // 0x028  the part it is a choice for
     s16  nCategory;             // 0x02A  its category: where the category's name ("Hats",
                                 //        "Visors") starts in the 'CR_S' strings (FE_CrAP_GetStringFromTable)
-    s16  n2C;                   // 0x02C  its sponsor: an index into the brand names lbl_801935C8
+    s16  sponsorID;             // 0x02C  its sponsor: an index into the brand names gCrAPSponsorNames
                                 //        (FE_CrAP_GetPartSponsor)
-    s16  n2E;                   // 0x02E  its slot: the SaveProfile.aAF80 entry that holds it when
+    s16  itemSlot;              // 0x02E  its slot: the SaveProfile.aEquippedAssets entry that holds it when
                                 //        worn (0..52; -1: none; FE_CrAP_EquipAsset)
-    s32  n30;                   // 0x030  its price (FE_CrAP_GetPartRetailPrice)
-    s32  n34;                   // 0x034  its sale price (FE_CrAP_GetPartSalePrice)
+    s32  retailPrice;           // 0x030  its price (FE_CrAP_GetPartRetailPrice)
+    s32  salePrice;             // 0x034  its sale price (FE_CrAP_GetPartSalePrice)
     s32  nLevel;                // 0x038  its level (FE_CrAP_GetPartLevel): level 0 assets are owned from
                                 //        the start
     s8   nAttrA;                // 0x03C  } the two attributes it raises (-1: none) and the tier
@@ -337,10 +339,10 @@ typedef struct CrAPAsset {
                                 //        FE_IsValidCurrentGender)
     s8   nLockKind;             // 0x041  } how it is unlocked and the number that goes with it
     s16  nLock;                 // 0x042  } (FE_CrAP_IsItemLocked)
-    s16  n44;                   // 0x044  } its three colour ids (FE_CrAP_GetPartColor1..3)
-    s16  n46;                   // 0x046  }
-    s16  n48;                   // 0x048  }
-    s8   a4A[6];                // 0x04A  indexed by FE_CrAP_GetPartValue's last argument
+    s16  color1;                // 0x044  } its three colour ids (FE_CrAP_GetPartColor1..3)
+    s16  color2;                // 0x046  }
+    s16  color3;                // 0x048  }
+    s8   aPartValues[6];        // 0x04A  indexed by FE_CrAP_GetPartValue's last argument
     s8   aColorKind[6];         // 0x050  per colour: 0..2 take the skin option's colour of that
                                 //        kind (FE_CrAP_GetPartColorRGBA); -1 and others use aColor
     u8   unk56[2];
@@ -355,10 +357,10 @@ typedef struct CrAPAsset {
     u64  aSetOption[4];         // 0x0F0  } with these ids (FE_CrAP_ApplyAssetSets)
     s16  nUnlockText;           // 0x110  the offset in 'CR_S' of its unlock text (-1: none;
                                 //        FE_CrAP_GetUnlockMessageFrom)
-    s16  n112;                  // 0x112  } the offsets in 'CR_S' of the animation the menu golfer plays to
-    s16  n114;                  // 0x114  } show it off and of its camera shot (FE_CrAP_TurnOnAsset,
+    s16  animNameSymbolNdx;     // 0x112  } the offsets in 'CR_S' of the animation the menu golfer plays to
+    s16  cameraNameSymbolNdx;   // 0x114  } show it off and of its camera shot (FE_CrAP_TurnOnAsset,
                                 //        } sApplySlider)
-    s16  n116;                  // 0x116  (swapped by CrAPAssetsByteSwap)
+    s16  animGroupID;           // 0x116  (swapped by CrAPAssetsByteSwap)
 } CrAPAsset;
 LAYOUT_ASSERT(CrAPAsset, 0x118);
 
@@ -376,53 +378,54 @@ typedef struct CrAPDB {
     CrAPAsset* pAssets;         // 0x08  the 'CR_A' object's data: every asset
     char* pStrings;             // 0x0C  } the 'CR_S' object's data (the names the assets use)
     u32  uStringsSize;          // 0x10  } and its size
-    u8   b14;                   // 0x14  1 when allocated; FE_CrAP_SetTriggerAnims sets it
+    u8   bTriggerAnims;         // 0x14  1 when allocated; FE_CrAP_SetTriggerAnims sets it
     u8   unk15[3];
 } CrAPDB;
 LAYOUT_ASSERT(CrAPDB, 0x18);
 
-// A 0x2C-byte record of the Create-A-Player database's table lbl_80282470 (64 of them,
+// A 0x2C-byte record of the Create-A-Player database's table gpCrAPSponsorshipItems (64 of them,
 // FE_CrAP_InitModule); FE_CrAP_GetSponsorshipItemInfo copies one out.
 typedef struct CrAPRecord {
-    s16  nSponsor;              // 0x00  the sponsor (an index into lbl_801935C8)
+    s16  nSponsor;              // 0x00  the sponsor (an index into gCrAPSponsorNames)
     u8   unk2[2];
     s32  nBonusCash;            // 0x04  the sponsorship's cash bonus
                                 //       (GameModeDriverPGATour_GetSponsorshipBonusCash)
-    char sz8[0x2C - 0x8];       // 0x08  the worn asset's name (FE_CrAP_CollectSponsorshipItems)
+    char szItemName[0x2C - 0x8]; // 0x08  the worn asset's name (FE_CrAP_CollectSponsorshipItems)
 } CrAPRecord;
 LAYOUT_ASSERT(CrAPRecord, 0x2C);
 
-extern CrAPDB* lbl_80282460;
-extern TStreamData* lbl_80282464;    // the 'CR_A' object (the assets), kept until freed
-extern TStreamData* lbl_80282468;    // the 'CR_S' object (their names)
-extern s32 lbl_8028246C;             // how many records lbl_80282470 holds (FE_CrAP_CollectSponsorshipItems)
+extern CrAPDB* gpCrAPDB;
+extern TStreamData* gpCrAPAssetsObject; // the 'CR_A' object (the assets), kept until freed
+extern TStreamData* gpCrAPStringsObject; // the 'CR_S' object (their names)
+extern s32 gNumCrAPSponsorshipItems; // how many records gpCrAPSponsorshipItems holds
+                                     // (FE_CrAP_CollectSponsorshipItems)
 // 64 records (FE_CrAP_GetSponsorshipItemInfo); freed by FE_CrAP_CloseModule
-extern CrAPRecord* lbl_80282470;
-extern s32* lbl_80282474;            // per part: the index of its first asset
+extern CrAPRecord* gpCrAPSponsorshipItems;
+extern s32* gpCrAPFirstAssets;       // per part: the index of its first asset
 // Per part, 24 entries: the categories FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex found
-extern s32* lbl_80282478;
+extern s32* gpCrAPUnreadSubcategories;
 // 0x600 entries, rows 24 apart (FE_CrAP_ResetLastCategoryTables clears 64 from each row's start);
 // FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex stores a part's choice count
-extern s32* lbl_8028247C;
-extern s32* lbl_80282480;            // 24 entries (FE_CrAP_ResetLastCategoryTables sets them to -1)
-extern SwapField lbl_80193228[20];   // an asset's byte-swap layout (CrAPAssetsByteSwap)
-extern char lbl_801935C8[16][32];    // the 16 sponsors' brand names ("adidas", "Callaway Golf"...;
+extern s32* gpCrAPUnreadEntryCounts;
+extern s32* gpCrAPUnreadSubcategoryCounts; // 24 entries (FE_CrAP_ResetLastCategoryTables sets them to -1)
+extern SwapField gCrAPAssetSwapFields[20]; // an asset's byte-swap layout (CrAPAssetsByteSwap)
+extern char gCrAPSponsorNames[16][32]; // the 16 sponsors' brand names ("adidas", "Callaway Golf"...;
                                      // FE_CrAP_GetSponsorName)
-extern char lbl_801937C8[11][32];    // the skin sets a logo can go on ("ushirtlogof",
+extern char gCrAPLogoSetNames[11][32]; // the skin sets a logo can go on ("ushirtlogof",
                                      // "uhatlogof", "uarmtattool"...; sTurnOnLogo)
-extern s32 lbl_802816E8;             // } an asset to put on and one to take off when
-extern s32 lbl_802816EC;             // } FE_CrAP_RestoreLastRemovedAsset runs (-1: none)
+extern s32 gCrAPReplacedAsset;       // } an asset to put on and one to take off when
+extern s32 gCrAPLastAppliedAsset;    // } FE_CrAP_RestoreLastRemovedAsset runs (-1: none)
 // Per part: the name of its "All ..." entry that lists every category ("All Headwear"), or ""
-extern char lbl_801932C8[CRAP_NUM_PARTS][32];
+extern char gCrAPAllEntryNames[CRAP_NUM_PARTS][32];
 
-u8   FE_CrAP_GetTriggerAnims(void);                            // the database's b14
+u8   FE_CrAP_GetTriggerAnims(void);                            // the database's bTriggerAnims
 void FE_CrAP_RegisterStreamClients(void);
 void FE_CrAP_UnRegisterStreamClients(void);
 // Set the database's nGender (which assets are offered)
 void FE_CrAP_SetCurrentGender(s8 n);
 s8   FE_CrAP_GetAssetGender(int nAsset);                       // an asset's nGender
 s8   FE_CrAP_GetCurrentGender(void);                           // the database's nGender
-// The profile's aAF80[nSlot], an asset (-1 past slot 52)
+// The profile's aEquippedAssets[nSlot], an asset (-1 past slot 52)
 int  FE_CrAP_GetEquippedAsset(s16 nSlot);
 int  FE_CrAP_GetNumberOfSubcategoryIndicesForCategory(s16 nPart);
 void FE_CrAP_RestoreLastRemovedAsset(void);
@@ -434,7 +437,7 @@ int  FE_CrAP_GetNumberUniqueGeometries(s16 nPart, int b);
 void FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID(int nAsset, s16* pnPart, s32* pnEntry,
                                                           s32* pnPlace);
 u8   FE_IsValidCurrentGender(s8 n);                            // an asset of this gender is offered
-// The asset in the first slot of aAF80 whose asset is of the part (-1: none)
+// The asset in the first slot of aEquippedAssets whose asset is of the part (-1: none)
 int  FE_CrAP_GetFirstEquippedIndexForCategory(s16 nPart);
 u8   FE_CrAP_GetColorNameFromID(int nOffset, char* pDst);      // copy a 'CR_S' name ("" for "NONE")
 // Count a part's assets offered for the current gender: locked, owned, new and all
@@ -491,7 +494,7 @@ void FE_CrAP_GetSubcategoryNameFromAssetID(int nAsset, char* pDst);
 void FE_CrAP_GetAssetNameFromAssetID(int nAsset, char* pDst);  // copy an asset's name
 // The asset's place in the list of the part's offered assets that fit its entry n
 void FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory(int nAsset, s16 nPart, int n, s32* pnPlace);
-// The asset in the first slot of aAF80 of the part that fits its entry n (-1: none)
+// The asset in the first slot of aEquippedAssets of the part that fits its entry n (-1: none)
 int  FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(s16 nPart, int n);
 
 void FE_MakeMoviePath(char* pName, char* pPath);        // "data/movies/<name>.NGC"
@@ -508,11 +511,12 @@ extern struct TexEntry* gpUILoadingBarTexture;
 extern f32 gUILoadingBarTilePos[8][2];          // eight x, y points UI_InitLoadingBarTilePos sets,
                                                 // UI_DrawLoadingBarTile reads
 void FE_CrAP_TurnOnPart(s16 nPart, int b, int i);    // FE_CrAPDB.c
-int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 n);  // FE_CrAPDB.c: the profile's assets whose n2C is n
-s32  FE_CrAP_CollectSponsorshipItems(void);          // FE_CrAPDB.c: fill lbl_80282470; how many records
+int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 n);  // FE_CrAPDB.c: the profile's assets whose sponsorID is n
+s32  FE_CrAP_CollectSponsorshipItems(void);          // FE_CrAPDB.c: fill gpCrAPSponsorshipItems; how many
+                                                     // records
 // FE_CrAPDB.c: copy record n out
 void FE_CrAP_GetSponsorshipItemInfo(int n, s16* pN0, s32* pN4, char* pDst);
-void FE_CrAP_GetSponsorName(s16 n, char* pDst);      // FE_CrAPDB.c: name n of lbl_801935C8
+void FE_CrAP_GetSponsorName(s16 n, char* pDst);      // FE_CrAPDB.c: name n of gCrAPSponsorNames
 // FE_CrAPDB.c: the names of the first three assets offered for the current gender with lock kind
 // nKind and number nLock; how many there are, up to 3.
 s32  FE_CrAP_GetFirstThreeItemsWithLockModeAndVal(s32 nKind, s32 nLock, char* szFirst, char* szSecond,
@@ -552,7 +556,7 @@ FEMovie* FE_movieGetFreeEntry(void);             // the next free place in the m
 void FE_BackupAllProfiles(void);
 void FE_BackupProfileClaimRow(int nSlot);
 void FE_BackupProfile(int nSlot);
-void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (p658)
+void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (pProfileBackups)
 GolferRecord* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
 void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
@@ -571,9 +575,9 @@ void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queuei
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
 
 void FE_InitGameMessages(void);                 // fill the table
-void MC_SetCurrentFileType(int n);      // sets lbl_80281FFC
-extern s32 lbl_80281FFC;                // set by MC_SetCurrentFileType: the lbl_8018C7D8 set (memcard.h) the
-                                        // menus' memory-card messages use
+void MC_SetCurrentFileType(int n);      // sets gMCCurrentFileType
+extern s32 gMCCurrentFileType;          // set by MC_SetCurrentFileType: the gMCFileTypeOps set (memcard.h)
+                                        // the menus' memory-card messages use
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) ------------------------------------
 

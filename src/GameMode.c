@@ -63,13 +63,14 @@ u8 GM_IsPuttForLead(int nPlayer) {
     return gpGame->pfnIsPuttForLead(nPlayer);
 }
 
-// Whether the ball moves on this frame of the half-time slow motion: yes on every n2C-th frame of
-// it (the count n28), and on every frame when n2C is 0. GameEffects_BallUpdatesThisFrame asks it.
+// Whether the ball moves on this frame of the half-time slow motion: yes on every
+// nSlowFrameInterval-th frame of it (the count nSlowFrames), and on every frame when
+// nSlowFrameInterval is 0. GameEffects_BallUpdatesThisFrame asks it.
 u8 GameEffects_StartOfSlowMoFrame(void) {
-    if (gGameEffects.n2C == 0) {
+    if (gGameEffects.nSlowFrameInterval == 0) {
         return 1;
     }
-    return (gGameEffects.n28 % gGameEffects.n2C) == 0;
+    return (gGameEffects.nSlowFrames % gGameEffects.nSlowFrameInterval) == 0;
 }
 
 // Whether half-time slow motion is on (GameEffects.bHalfTime: the time step is halved and the slow
@@ -94,10 +95,10 @@ asm void GameEffects_Vec3Sub(register f32* pA, register f32* pB, register f32* p
 }
 
 // Once at boot (gomainloop's once-only init list): the split-screen choice (gSplitScreen) goes to
-// one screen and the player up (lbl_80282278) to player 0.
+// one screen and the player up (gCurrentPlayer) to player 0.
 void GM_vInitModuleONCE(void) {
     gSplitScreen = 0;
-    lbl_80282278 = 0;
+    gCurrentPlayer = 0;
 }
 
 // Empty: the first call of gomainloop's once-only close list.
@@ -156,10 +157,10 @@ int GM_GotoNextSelectedHole(void) {
 
 // A new hole: views 2 and 3 off, the balls to the tee, new wind, the mode's hole-start hook
 // (pfnLoadHole), effects and HUD reset, the hole contests cleared, the flyover when the mode has
-// one (bDoFlyBy), each player's flags that GM_RecordBonusShotStats carries from shot to shot cleared,
-// the player up set to the mode's first (GetHonors), event 0 (player 0xFF); then for all five
-// players the button hold counters (n144, n158) and the shot-limit and mulligan-this-hole flags
-// (bShotLimitExceeded, bUsedMulliganThisHole) cleared.
+// one (bDoFlyBy), each player's flags that GM_RecordBonusShotStats carries from shot to shot
+// cleared, the player up set to the mode's first (GetHonors), event 0 (player 0xFF); then for all
+// five players the button hold counters (nFlybyButtonCounter, nAltCameraCounter) and the shot-limit
+// and mulligan-this-hole flags (bShotLimitExceeded, bUsedMulliganThisHole) cleared.
 void GM_InitForHole(void) {
     int i;
     ViewController_TurnOnViewController(2, 0);
@@ -176,14 +177,14 @@ void GM_InitForHole(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         GM_ClearHoleBonusStats(i);
     }
-    gpGame->b134 = 0;
-    lbl_80282278 = gpGame->pfnGetHonors(5);
+    gpGame->bNextHoleSet = 0;
+    gCurrentPlayer = gpGame->pfnGetHonors(5);
     EVENT_Trigger(0xFF, 0, 0, -1);
     for (i = 0; i < 5; i++) {
         int j;              // fake match: j only steers the register choice (found by the permuter)
-        gpGame->n144[i] = 0;
+        gpGame->nFlybyButtonCounter[i] = 0;
         j = i;
-        gpGame->n158[j] = 0;
+        gpGame->nAltCameraCounter[j] = 0;
         i = j;
         gPlayers[i].bUsedMulliganThisHole = 0;
         gPlayers[j].bShotLimitExceeded = 0;
@@ -248,31 +249,32 @@ static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
     GM_HoleFinished_GameNotFinished(nPlayer);
 }
 
-// The game is over: event 5, the game marked finished (b28E), the won flag cleared before the
-// mode's EndGame decides it, and a win counted in EASBio outside the demo (gSession.bDemo). With
-// b273 every player gets the end-of-round payout (GM_Earnings_PayRoundGoals, bRoundOver 1). Outside
-// the demo and while the round is not already ending (gSession.bEndLoop), the end-of-game scorecard
-// is shown when the mode has scorecards (b275; bHuman 1 unless b274 is set outside a GameMode5
-// challenge), the golfer waits and the view goes to camera mode 17; otherwise gSession.bEndLoop is
-// set, which ends the round.
+// The game is over: event 5, the game marked finished (bUnreadGameFinished), the won flag cleared
+// before the mode's EndGame decides it, and a win counted in EASBio outside the demo
+// (gSession.bDemo). With bPayRoundGoals every player gets the end-of-round payout
+// (GM_Earnings_PayRoundGoals, bRoundOver 1). Outside the demo and while the round is not already
+// ending (gSession.bEndLoop), the end-of-game scorecard is shown when the mode has scorecards
+// (bDisplayScorecard; bHuman 1 unless bDefaultScorecard is set outside a GameMode5 challenge), the
+// golfer waits and the view goes to camera mode 17; otherwise gSession.bEndLoop is set, which ends
+// the round.
 static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
     int i;
     int nView;
     EVENT_Trigger(nPlayer, 5, 0, -1);
-    gpGame->b28E = 1;
+    gpGame->bUnreadGameFinished = 1;
     EASBio_SetCurrentGameWon(0);
     gpGame->pfnEndGame();
     if (EASBio_IsCurrentGameWon() && gSession.bDemo == 0) {
         EASBio_IncrementGamesWon(1);
     }
-    if (gpGame->b273) {
+    if (gpGame->bPayRoundGoals) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             GM_Earnings_PayRoundGoals(i, 1);
         }
     }
     if (gSession.bEndLoop == 0 && gSession.bDemo == 0) {
-        if (gpGame->b275) {
-            if (!gpGame->b274 || PlayNow_IsChallengeRunning()) {
+        if (gpGame->bDisplayScorecard) {
+            if (!gpGame->bDefaultScorecard || PlayNow_IsChallengeRunning()) {
                 GUI_EndOfGameScorecard(1);
             } else {
                 GUI_EndOfGameScorecard(0);
@@ -287,14 +289,14 @@ static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
 }
 
 // The hole is over and the game goes on: the mode's pfnEndTurnEndHoleNotGame hook, the
-// between-holes scorecard when the mode has scorecards (b275) and none is up (bHuman as in
+// between-holes scorecard when the mode has scorecards (bDisplayScorecard) and none is up (bHuman as in
 // GM_EndOfGolferTurn_GameFinished), the golfer waits, the view goes to camera mode 17 and the HUD's
 // toggles are hidden.
 static void GM_HoleFinished_GameNotFinished(int nPlayer) {
     int nView;
     gpGame->pfnEndTurnEndHoleNotGame(nPlayer);
-    if (gpGame->b275 && !GUI_ScoreCardUp()) {
-        if (!gpGame->b274 || PlayNow_IsChallengeRunning()) {
+    if (gpGame->bDisplayScorecard && !GUI_ScoreCardUp()) {
+        if (!gpGame->bDefaultScorecard || PlayNow_IsChallengeRunning()) {
             GUI_BetweenHolesScorecard(1);
         } else {
             GUI_BetweenHolesScorecard(0);
@@ -334,11 +336,11 @@ static u8 GM_CheckForAIConcede(int nPlayer) {
 }
 
 // The ball has just been struck (the swing state calls it): the penalty mark is cleared, UI message
-// 0x4E goes out with the player, and the player's HUD is hidden when the mode says so (b271).
+// 0x4E goes out with the player, and the player's HUD is hidden when the mode says so (bBallHitToggleUI).
 void GM_BallHit(int nPlayer) {
     gPlayers[nPlayer].bPenaltyShot = 0;
     GameMsg_SendInt(0x4E, nPlayer);
-    if (gpGame->b271) {
+    if (gpGame->bBallHitToggleUI) {
         GUI_ToggleUI(nPlayer, 0);
     }
 }
@@ -486,7 +488,7 @@ void GM_BumpBallForObstructions(int nPlayer) {
 // - the hole recorded, its payouts, the score message and the mode's pfnHoledOut; over the hole's
 // stroke limit - the ball is picked up (lie holed, bShotLimitExceeded, 10 strokes in a PGA TOUR
 // event else 11, putts 999), message 3, the mode's pfnHoledOut and pfnShotOverLimit; messages
-// 0x11-0x13 when OnlineGolf_bIsOnlineGame (always 0) and bEE0 allow, 0x13 giving the other of
+// 0x11-0x13 when OnlineGolf_bIsOnlineGame (always 0) and shotClockExpired allow, 0x13 giving the other of
 // players 0 and 1 the hole; otherwise the yardage. A penalty goes to the mode's pfnBallOOB. Last,
 // the per-shot flags are carried over (GM_RecordBonusShotStats).
 void GM_PlayerTookShot(int nPlayer) {
@@ -494,7 +496,8 @@ void GM_PlayerTookShot(int nPlayer) {
     if (GM_CanPlayerTakeMulligan(nPlayer) && !(gPlayers[nPlayer].uFlags & 8)) {
         GUI_ToggleMulligan(1);
     }
-    if (!Player_IsCPU(nPlayer) && gSession.nSplitScreen == 0 && gpGame->b287 && gReplayData.bF10) {
+    if (!Player_IsCPU(nPlayer) && gSession.nSplitScreen == 0 && gpGame->bAllowReplays
+        && gReplayData.bShotSaved) {
         GUI_ToggleReplay(1);
     }
     GM_PlayerAddStroke(nPlayer);
@@ -533,8 +536,8 @@ void GM_PlayerTookShot(int nPlayer) {
                 GUI_StartPostShotUI(3, nPlayer, 0.0f);
                 gpGame->pfnHoledOut(nPlayer);
                 gpGame->pfnShotOverLimit(nPlayer);
-            } else if (OnlineGolf_bIsOnlineGame() && gPlayers[nPlayer].bEE0) {
-                int n = gPlayers[nPlayer].nEE4;
+            } else if (OnlineGolf_bIsOnlineGame() && gPlayers[nPlayer].shotClockExpired) {
+                int n = gPlayers[nPlayer].shotClockExpiredCount;
                 if (n == 3) {
                     GUI_StartPostShotUI(0x13, nPlayer, n);
                     if (nPlayer == 0) {
@@ -654,7 +657,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
 // 0.1 with the ground more than 0.2 below the ball. With session flags 0x4000 and 0x8000 both set:
 // only when holed, from surface 16, or for outcomes 1 and 2. Then: with bPlanReady only for outcome
 // 2; always when GameEffects_IsGameBreakerOn says so or animation 9 is playing; with a scripted
-// reaction (uFlags bit 0) when the character has one (p1790). Otherwise by the outcome
+// reaction (uFlags bit 0) when the character has one (pReactionClip). Otherwise by the outcome
 // (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after other shots 35%,
 // always, always, 70%, 90%, else 50%.
 int GM_ShowPostShotAnimation(int nPlayer) {
@@ -786,23 +789,23 @@ void GM_FlyByMode_Init(void) {
 
 // Every frame of a round (game type 6): the mode's pfnUpdate; then queued UI messages are shown
 // when one is waiting or the pause menu is open with flag GUI_IsEndGameUiShowing set, else, when
-// the mode says so (b27E) and no scorecard is up, the next golfer is set up once everyone waits
-// (GM_SetupGolfer_IfAllWaiting). The frame count is kept in n12C.
+// the mode says so (bAutoSetupNextGolfer) and no scorecard is up, the next golfer is set up once
+// everyone waits (GM_SetupGolfer_IfAllWaiting). The frame count is kept in nLastUpdateFrame.
 void GM_Update(void) {
     if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
         gpGame->pfnUpdate();
         if ((GUI_IsEndGameUiShowing() && GUI_IsPauseMenuOpen()) || GUI_GetUIMessageQued()) {
             GUI_CheckMessageQue();
-        } else if (gpGame->b27E && !GUI_ScoreCardUp()) {
+        } else if (gpGame->bAutoSetupNextGolfer && !GUI_ScoreCardUp()) {
             GM_SetupGolfer_IfAllWaiting();
         }
-        gpGame->n12C = gSession.nFrameCount;
+        gpGame->nLastUpdateFrame = gSession.nFrameCount;
     }
 }
 
 // Restarts the current hole, when the mode allows it (bAllowHoleRestart): all five players' records
 // of the hole cleared, the balls to the tee, the mode's pfnRestartHole, the flyover again when the
-// mode has one (bDoFlyBy), the frame count in n12C, the HUD re-initialised, effects and cameras
+// mode has one (bDoFlyBy), the frame count in nLastUpdateFrame, the HUD re-initialised, effects and cameras
 // reset, each golfer's animation and green morph reset, and message helper GameMsg_SetPending(2).
 void GM_RestartHole(void) {
     int i;
@@ -815,7 +818,7 @@ void GM_RestartHole(void) {
         if (gpGame->bDoFlyBy) {
             GM_FlyByMode_Init();
         }
-        gpGame->n12C = gSession.nFrameCount;
+        gpGame->nLastUpdateFrame = gSession.nFrameCount;
         GUI_HideAllToggleUI();
         GUI_Init();
         GameEffects_ResetGameEffectSettings();
@@ -833,15 +836,15 @@ f32 GM_GetGolferDistanceToPin(int nPlayer) {
     return GameAnalysis_GetCurrentDistanceToPin(nPlayer);
 }
 
-// A ball that must be dropped (b30E), or one in bounds (Ter_PointInOOBNetwork) after a shot with no
-// penalty, is dropped at a legal point nearby when there is one. Otherwise (out of bounds, or after
-// a penalty) it goes back where it was before the shot (vPreShot) and, when vTeePos matches vBall in x
-// and z, is set up there again (Physics_InitBall).
+// A ball that must be dropped (hitWaterThisShot), or one in bounds (Ter_PointInOOBNetwork) after a
+// shot with no penalty, is dropped at a legal point nearby when there is one. Otherwise (out of
+// bounds, or after a penalty) it goes back where it was before the shot (vPreShot) and, when
+// vTeePos matches vBall in x and z, is set up there again (Physics_InitBall).
 void GM_ReplaceOOBBall(int nPlayer) {
     f32   v[4];
     f32*  pPre;
     Ball* pBall;
-    if ((gPlayers[nPlayer].b30E ||
+    if ((gPlayers[nPlayer].hitWaterThisShot ||
          (Ter_PointInOOBNetwork(gPlayers[nPlayer].ball.vPos) && !gPlayers[nPlayer].bPenaltyShot)) &&
         Ter_SearchForDropLocation(nPlayer, 1, 1, v)) {
         Physics_DropBall(&gPlayers[nPlayer].ball, v);
@@ -942,10 +945,10 @@ void GM_MovePlayerToBall(int nPlayer) {
 
 // A human's buttons while setting up a shot. Outside the green morph: buttons 9, 10 and 30 fire
 // events 0xD-0xF and show the HUD (in modes 22 and 26 they end the check); then the zoom camera,
-// the elevator camera (modes without b28D) or, with b28D, the re-plan button 47 when the mode
-// allows it (pfnPickTarget: a fresh default target and shot), the next alternate swing camera, or
-// the mid-hole flyover (unless cameras are skipped). Held buttons 11-14 fire events 0x12-0x15; any
-// of that, or the target's momentum moving, updates the golfer's emotion.
+// the elevator camera (modes without bTargetCycling) or, with bTargetCycling, the re-plan button 47
+// when the mode allows it (pfnPickTarget: a fresh default target and shot), the next alternate
+// swing camera, or the mid-hole flyover (unless cameras are skipped). Held buttons 11-14 fire
+// events 0x12-0x15; any of that, or the target's momentum moving, updates the golfer's emotion.
 void GM_CheckForShotChanges(int nPlayer) {
     u8 bChanged = 0;
     if (Player_IsCPU(nPlayer)) {
@@ -970,9 +973,9 @@ void GM_CheckForShotChanges(int nPlayer) {
         }
         if (GM_bIsZoomButtonPressed(nPlayer)) {
             GOLFERSTATE_Push(GS_ZOOM, nPlayer);
-        } else if (!gpGame->b28D && GM_bIsElevatorCamButtonPressed(nPlayer)) {
+        } else if (!gpGame->bTargetCycling && GM_bIsElevatorCamButtonPressed(nPlayer)) {
             GOLFERSTATE_Push(GS_ELEVATOR, nPlayer);
-        } else if (gpGame->b28D
+        } else if (gpGame->bTargetCycling
                    && (Input_ReadControlPad(gPlayers[nPlayer].nController)
                        & Input_uiMap(0x2F, 0))) {
             if (gpGame->pfnPickTarget(nPlayer)) {
@@ -987,7 +990,7 @@ void GM_CheckForShotChanges(int nPlayer) {
                 fn_80062C38();
                 GUI_ToggleUI(nPlayer, 1);
             }
-        } else if (!gpGame->b28D && GM_bIsAltSwingButtonPressed(nPlayer)) {
+        } else if (!gpGame->bTargetCycling && GM_bIsAltSwingButtonPressed(nPlayer)) {
             GolfCamera_vSwitchToNextAlternateSwingCamera(
                     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), nPlayer);
         } else if (GM_bIsMidholeFlybyButtonPressed(nPlayer)) {
@@ -1060,9 +1063,9 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             }
             return;
         }
-        if (gReplayData.bF10
+        if (gReplayData.bShotSaved
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x18, 0)) &&
-            gpGame->b287 && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED
+            gpGame->bAllowReplays && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED
                     && !GUI_IsAwardUIAnimating() &&
             !(gPlayers[nPlayer].pChar->uCharFlags & 0x40)) {
             fn_80062D0C(nPlayer);
@@ -1090,7 +1093,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 // up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (bPlanReady)
 // goes on (yes, after fn_8006AAB4 records the shot again). Then yes with bPlanReady; no while
-// animation 9 plays, beyond 5 (fA64) or when the ball did not start on the green; a scripted answer
+// animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a scripted answer
 // in uFlags bit 1 (with bit 0); otherwise one time in 10 two or more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
     if ((gSession.uFlags & 0x4000) && (gSession.uFlags & 0x8000)) {
@@ -1120,7 +1123,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
     if (fn_80095780(gPlayers[nPlayer].pChar) == 9) {
         return 0;
     }
-    if (gPlayers[nPlayer].fA64 > 5.0f) {
+    if (gPlayers[nPlayer].distanceToPin > 5.0f) {
         return 0;
     }
     if (gPlayers[nPlayer].ball.nStartSurface < 0 || gPlayers[nPlayer].ball.nStartSurface >= 156 ||
@@ -1145,7 +1148,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
 // screen the look-ahead copy (ballBefore) runs on within a budget of 0.83 ms minus what the real
 // ball took, until it comes to rest (event 0x3C and its outcome recorded). Then, when
 // SitDev_PredictedEmotionAvailable allows and the mode has post-shot reactions: a scripted reaction
-// (uFlags bit 0) starts animation 9 once the ball passes the saved distance (fEEC, with bit 2);
+// (uFlags bit 0) starts animation 9 once the ball passes the saved distance (timedReactionDist, with bit 2);
 // otherwise, for outcomes 8 and 9, once per shot when the ball is 2 to 5.5 from the pin and near
 // the closest it got, a look-ahead holed at par or better starts it half the time and a look-ahead
 // miss that came within 0.2 always does.
@@ -1211,7 +1214,7 @@ void GM_SimulateBallMovement(int nPlayer) {
             fDist   = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
             if (bOn) {
                 if (gPlayers[nPlayer].uFlags & 1) {
-                    if ((gPlayers[nPlayer].uFlags & 4) && fDist < gPlayers[nPlayer].fEEC) {
+                    if ((gPlayers[nPlayer].uFlags & 4) && fDist < gPlayers[nPlayer].timedReactionDist) {
                         fn_80095744(gPlayers[nPlayer].pChar, 9);
                     }
                 } else if (bReact) {
@@ -1221,13 +1224,13 @@ void GM_SimulateBallMovement(int nPlayer) {
                             GameAnalysis_IsPuttFor(nPlayer) <= 0) {
                             if (Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50) {
                                 gPlayers[nPlayer].uFlags |= 4;
-                                gPlayers[nPlayer].fEEC = fDist;
+                                gPlayers[nPlayer].timedReactionDist = fDist;
                                 fn_80095744(gPlayers[nPlayer].pChar, 9);
                             }
                         } else if (gPlayers[nPlayer].ballBefore.nLie != LIE_INCUP_e &&
                                    gPlayers[nPlayer].ballBefore.fClosest < 0.2f) {
                             gPlayers[nPlayer].uFlags |= 4;
-                            gPlayers[nPlayer].fEEC = fDist;
+                            gPlayers[nPlayer].timedReactionDist = fDist;
                             fn_80095744(gPlayers[nPlayer].pChar, 9);
                         }
                         gPlayers[nPlayer].bRehearsalDone = 1;
@@ -1273,29 +1276,29 @@ static u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
         (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(8, 1))) {
         return 0;
     }
-    if (gpGame->n144[nPlayer] <= 1) {
-        gpGame->n144[nPlayer] = 0;
+    if (gpGame->nFlybyButtonCounter[nPlayer] <= 1) {
+        gpGame->nFlybyButtonCounter[nPlayer] = 0;
         return 0;
     }
-    if (gpGame->n144[nPlayer] < 6) {
-        gpGame->n144[nPlayer] = 0;
+    if (gpGame->nFlybyButtonCounter[nPlayer] < 6) {
+        gpGame->nFlybyButtonCounter[nPlayer] = 0;
         return 1;
     }
     return 0;
 }
 
-// Whether button 8 has been held for the zoom camera: a press starts the player's count (n144),
-// each frame it stays held adds the frames that passed (FRAME_RATE a second, rounded), and at 6 the
-// count resets and the answer is yes.
+// Whether button 8 has been held for the zoom camera: a press starts the player's count
+// (nFlybyButtonCounter), each frame it stays held adds the frames that passed (FRAME_RATE a second,
+// rounded), and at 6 the count resets and the answer is yes.
 static u8 GM_bIsZoomButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(8, 0))
-        && gpGame->n144[nPlayer] == 0) {
-        gpGame->n144[nPlayer]++;
-    } else if (gpGame->n144[nPlayer] > 0) {
+        && gpGame->nFlybyButtonCounter[nPlayer] == 0) {
+        gpGame->nFlybyButtonCounter[nPlayer]++;
+    } else if (gpGame->nFlybyButtonCounter[nPlayer] > 0) {
         if (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(8, 1)) {
-            gpGame->n144[nPlayer] += (int)(FRAME_RATE * gSession.fFrameTime + 0.5f);
-            if (gpGame->n144[nPlayer] >= 6) {
-                gpGame->n144[nPlayer] = 0;
+            gpGame->nFlybyButtonCounter[nPlayer] += (int)(FRAME_RATE * gSession.fFrameTime + 0.5f);
+            if (gpGame->nFlybyButtonCounter[nPlayer] >= 6) {
+                gpGame->nFlybyButtonCounter[nPlayer] = 0;
                 return 1;
             }
             return 0;
@@ -1305,36 +1308,36 @@ static u8 GM_bIsZoomButtonPressed(int nPlayer) {
     return 0;
 }
 
-// Whether button 47 was tapped: released after 2 to 19 frames of holding (the count n158 is kept by
-// GM_bIsElevatorCamButtonPressed), which switches to the next alternate swing camera. A tap resets
-// the count.
+// Whether button 47 was tapped: released after 2 to 19 frames of holding (the count
+// nAltCameraCounter is kept by GM_bIsElevatorCamButtonPressed), which switches to the next
+// alternate swing camera. A tap resets the count.
 static u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 0)) ||
         (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 1))) {
         return 0;
     }
-    if (gpGame->n158[nPlayer] <= 1) {
-        gpGame->n158[nPlayer] = 0;
+    if (gpGame->nAltCameraCounter[nPlayer] <= 1) {
+        gpGame->nAltCameraCounter[nPlayer] = 0;
         return 0;
     }
-    if (gpGame->n158[nPlayer] < 20) {
-        gpGame->n158[nPlayer] = 0;
+    if (gpGame->nAltCameraCounter[nPlayer] < 20) {
+        gpGame->nAltCameraCounter[nPlayer] = 0;
         return 1;
     }
     return 0;
 }
 
 // Whether button 47 has been held for the elevator camera: counted as in GM_bIsZoomButtonPressed
-// (in n158), yes at 20 frames.
+// (in nAltCameraCounter), yes at 20 frames.
 static u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
     if ((Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 0))
-        && gpGame->n158[nPlayer] == 0) {
-        gpGame->n158[nPlayer]++;
-    } else if (gpGame->n158[nPlayer] > 0) {
+        && gpGame->nAltCameraCounter[nPlayer] == 0) {
+        gpGame->nAltCameraCounter[nPlayer]++;
+    } else if (gpGame->nAltCameraCounter[nPlayer] > 0) {
         if (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x2F, 1)) {
-            gpGame->n158[nPlayer] += (int)(FRAME_RATE * gSession.fFrameTime + 0.5f);
-            if (gpGame->n158[nPlayer] >= 20) {
-                gpGame->n158[nPlayer] = 0;
+            gpGame->nAltCameraCounter[nPlayer] += (int)(FRAME_RATE * gSession.fFrameTime + 0.5f);
+            if (gpGame->nAltCameraCounter[nPlayer] >= 20) {
+                gpGame->nAltCameraCounter[nPlayer] = 0;
                 return 1;
             }
             return 0;
@@ -1348,17 +1351,17 @@ static u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
 #define RECORD_AT_LEAST(a, b) ((a) >= (b) && (a) >= (b) && (a) >= (b))
 
 // How many all-time records the profile's golfer holds, matched by name: in the first table
-// (gSession.recA, 8 records of 5 places) a place with the record's own value; in the other two
-// (recB, 3 blocks of 3 records; recC, 5 blocks of 2 records; 5 places each) a place whose value is
-// at least the record of any of the first three blocks. Each record counts once.
-// GM_GetBonusProgress gives half a point for each.
+// (gSession.aAllTimeRecords, 8 records of 5 places) a place with the record's own value; in the
+// other two (aSkillZoneRecords, 3 blocks of 3 records; aLongDriveRecords, 5 blocks of 2 records; 5
+// places each) a place whose value is at least the record of any of the first three blocks. Each
+// record counts once. GM_GetBonusProgress gives half a point for each.
 int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     int n = 0;
     int j, i, k, b;
     for (i = 0; i < 8; i++) {
         for (j = 0; j < 5; j++) {
-            if (strcmp(gSession.recA[i][j].szName, pProfile->szName) == 0 &&
-                gSession.recA[i][j].nValue == gSession.recA[i][0].nValue) {
+            if (strcmp(gSession.aAllTimeRecords[i][j].szName, pProfile->szName) == 0 &&
+                gSession.aAllTimeRecords[i][j].nValue == gSession.aAllTimeRecords[i][0].nValue) {
                 n++;
                 break;
             }
@@ -1367,9 +1370,10 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     for (i = 0; i < 3; i++) {
         for (k = 0; k < 3; k++) {
             for (j = 0; j < 5; j++) {
-                if (strcmp(gSession.recB[k][i][j].szName, pProfile->szName) == 0) {
+                if (strcmp(gSession.aSkillZoneRecords[k][i][j].szName, pProfile->szName) == 0) {
                     for (b = 0; b < 3; b++) {
-                        if (RECORD_AT_LEAST(gSession.recB[k][i][j].nValue, gSession.recB[b][i][0].nValue)) {
+                        if (RECORD_AT_LEAST(gSession.aSkillZoneRecords[k][i][j].nValue,
+                                            gSession.aSkillZoneRecords[b][i][0].nValue)) {
                             n++;
                             // fake match: leaves all three loops (ending them by setting their counters: 83%)
                             goto nextB;
@@ -1383,9 +1387,10 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     for (i = 0; i < 2; i++) {
         for (k = 0; k < 5; k++) {
             for (j = 0; j < 5; j++) {
-                if (strcmp(gSession.recC[k][i][j].szName, pProfile->szName) == 0) {
+                if (strcmp(gSession.aLongDriveRecords[k][i][j].szName, pProfile->szName) == 0) {
                     for (b = 0; b < 3; b++) {
-                        if (RECORD_AT_LEAST(gSession.recC[k][i][j].nValue, gSession.recC[b][i][0].nValue)) {
+                        if (RECORD_AT_LEAST(gSession.aLongDriveRecords[k][i][j].nValue,
+                                            gSession.aLongDriveRecords[b][i][0].nValue)) {
                             n++;
                             // fake match: as above
                             goto nextC;
@@ -1421,7 +1426,7 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
         }
     }
     for (i = 0; i < 31; i++) {
-        if (pProfile->aC8[i].award.bWon) {
+        if (pProfile->aTourWins[i].award.bWon) {
             f += 1.0f;
         }
     }
@@ -1478,10 +1483,10 @@ f32 GM_GetBonusProgress(SaveProfile* pProfile) {
     return f;
 }
 
-// Sets whether GM_Pick_PlayOffHole has to build the playoff hole list (gpGame->b135): 1 at the
-// start of a game, 0 once the list is built.
+// Sets whether GM_Pick_PlayOffHole has to build the playoff hole list
+// (gpGame->bNeedToBuildPlayoffHoleList): 1 at the start of a game, 0 once the list is built.
 void GM_SetNeedToBuildPlayoffHoleList(u8 v) {
-    gpGame->b135 = v;
+    gpGame->bNeedToBuildPlayoffHoleList = v;
 }
 
 // Always 0. When set, GM_EndOfGolferTurn treats the hole as finished and

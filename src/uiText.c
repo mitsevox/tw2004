@@ -35,12 +35,12 @@ static f32 uiText_StrippedFn(f32 f) {
 }
 
 // Draw pText, a text element of the menu UI: its string (nText, an offset from the element) in font
-// n4, placed and sized through the current UI transform (screen units of 512 x 448) and turned by
-// the transform's angle (f60) about its point (f64, f68). Flags 0x100 / 0x200 give it a box f30
-// wide / f34 high to word-wrap in; flag 1 centres it (across its box with 0x100), flag 2 aligns it
-// right; flag 0x10 draws a shadow in aShadowColor, moved by f24, f28. Its colour is colour-table
-// colour n8 (not -1) or aColor, tinted by the UI studio's multiply and add, the alpha offset by the
-// transform's (f5C) and held to 0..0.5; nothing is drawn at alpha 0.
+// nFont, placed and sized through the current UI transform (screen units of 512 x 448) and turned by
+// the transform's angle (fAngle) about its point (fPivotX, fPivotY). Flags 0x100 / 0x200 give a box fBoxWidth
+// wide / fBoxHeight high to word-wrap in; flag 1 centres it (across its box with 0x100), flag 2 aligns it
+// right; flag 0x10 draws a shadow in aShadowColor, moved by fShadowX, fShadowY. Its colour is colour-table
+// colour nColor (not -1) or aColor, tinted by the UI studio's multiply and add, the alpha offset by the
+// transform's (fAlphaAdd) and held to 0..0.5; nothing is drawn at alpha 0.
 void UIText_Draw(UIText* pText) {
     UITransform t;
     f32 m[4][4];
@@ -75,21 +75,21 @@ void UIText_Draw(UIText* pText) {
     LLMath_CopyVec(t.m[1], m[1]);
     LLMath_CopyVec(t.m[2], m[2]);
     LLMath_CopyVec(t.m[3], m[3]);
-    vPos.x = 512.0f * (pText->v18[0] / 512.0f);
-    vPos.y = 448.0f * (pText->v18[1] / 448.0f);
+    vPos.x = 512.0f * (pText->vPosition[0] / 512.0f);
+    vPos.y = 448.0f * (pText->vPosition[1] / 448.0f);
     vPos.z = 1.0f;
     vPos.w = 1.0f;
-    fn_80012B9C(t.f6C, t.f70);
+    fn_80012B9C(t.fScaleX, t.fScaleY);
     fn_80012B6C(m[2][2]);
-    UIText_SetFontAngle(-t.f60);
-    UIText_SetFontAlignPoint(t.f64 / 512.0f, t.f68 / 448.0f);
-    if (t.f60 > 0.0f) {
+    UIText_SetFontAngle(-t.fAngle);
+    UIText_SetFontAlignPoint(t.fPivotX / 512.0f, t.fPivotY / 448.0f);
+    if (t.fAngle > 0.0f) {
         uFlags |= 4;
         uFlags |= 0x400;
     }
     LLMath_mat44fltMultiply(m, &vPos, &vOut);
     LLMath_mat44fltMultiply(m, &vPos, &vOut);
-    UFont_SetFont(pText->n4);
+    UFont_SetFont(pText->nFont);
     fW = 1.0f;
     fH = fW;
     fX = vOut.x / 512.0f;
@@ -101,10 +101,10 @@ void UIText_Draw(UIText* pText) {
     // constant operand is put first in fmuls)
     fY = vOut.y * (fInvH = 1.0f / 448.0f);
     if (pText->nFlags & 0x100) {
-        vEnd.x = 512.0f * (pText->v18[0] / 512.0f) + 512.0f * (pText->f30 / 512.0f);
+        vEnd.x = 512.0f * (pText->vPosition[0] / 512.0f) + 512.0f * (pText->fBoxWidth / 512.0f);
     }
     if (pText->nFlags & 0x200) {
-        vEnd.y = 448.0f * (pText->v18[1] / 448.0f) + 448.0f * (pText->f34 / 448.0f);
+        vEnd.y = 448.0f * (pText->vPosition[1] / 448.0f) + 448.0f * (pText->fBoxHeight / 448.0f);
     }
     // EA bug: tests 0x200 twice (0x100 was surely meant), so with only 0x100 set vEndOut is read
     // below without being set
@@ -130,7 +130,7 @@ void UIText_Draw(UIText* pText) {
         aColor[0] = (u8)(gpUITextColourMul->r * (pText->aShadowColor[0] + gpUITextColourAdd->r)) / 255.0f;
         aColor[1] = (u8)(gpUITextColourMul->g * (pText->aShadowColor[1] + gpUITextColourAdd->g)) / 255.0f;
         aColor[2] = (u8)(gpUITextColourMul->b * (pText->aShadowColor[2] + gpUITextColourAdd->b)) / 255.0f;
-        aColor[3] = t.f5C +
+        aColor[3] = t.fAlphaAdd +
                     (u8)(gpUITextColourMul->a * (pText->aShadowColor[3] + gpUITextColourAdd->a)) / 255.0f;
         if (aColor[3] < 0.0f) {
             aColor[3] = 0.0f;
@@ -138,14 +138,14 @@ void UIText_Draw(UIText* pText) {
         if (aColor[3] > 0.5f) {
             aColor[3] = 0.5f;
         }
-        UIText_SetFontShadowOffset(pText->f24 / 512.0f, pText->f28 / 512.0f);
+        UIText_SetFontShadowOffset(pText->fShadowX / 512.0f, pText->fShadowY / 512.0f);
         uFlags |= 0x10000;
         UIText_SetFontShadowColour(aColor);
     }
-    nColor = pText->n8;
-    pTable = gpFrontEnd->p14;
+    nColor = pText->nColor;
+    pTable = gpFrontEnd->pColorTable;
     if (pTable != NULL && nColor < (s16)pTable->nCount && nColor != -1) {
-        pRGBA = pTable->apEntries[nColor]->p8;
+        pRGBA = pTable->apEntries[nColor]->pColorOrPict;
         fA = pRGBA[0];
         fB = pRGBA[1];
         fG = pRGBA[2];
@@ -159,7 +159,7 @@ void UIText_Draw(UIText* pText) {
     aColor[0] = (u8)(gpUITextColourMul->r * (fR + gpUITextColourAdd->r)) / 255.0f;
     aColor[1] = (u8)(gpUITextColourMul->g * (fG + gpUITextColourAdd->g)) / 255.0f;
     aColor[2] = (u8)(gpUITextColourMul->b * (fB + gpUITextColourAdd->b)) / 255.0f;
-    aColor[3] = (u8)(gpUITextColourMul->a * (fA + gpUITextColourAdd->a)) / 512.0f + t.f5C;
+    aColor[3] = (u8)(gpUITextColourMul->a * (fA + gpUITextColourAdd->a)) / 512.0f + t.fAlphaAdd;
     if (aColor[3] < 0.0f) {
         aColor[3] = 0.0f;
     }
@@ -191,9 +191,9 @@ void UIText_OnScreenLoad(UIText* pText) {
 // -2 draws it, -3 is taken and ignored; 0 sets its colour and 1 its shadow's colour (pArgs[0..3],
 // red, green, blue, alpha); 3 sets its string (kept as an offset from the element) and 4 answers
 // it; 5 its alignment (0 centred, 1 right, else left); 6 its position (pArgs[0..2]); 8 its
-// colour-table colour n8 (the low 16 bits of pArgs[0]) and nA (the high 16); 16 / 17 set / answer
-// nE; 18 / 19 set its box's width / height (f30, f34) from an integer, 20 / 21 answer them as
-// integers.
+// colour-table colour nColor (the low 16 bits of pArgs[0]) and nUnreadColorHigh (the high 16); 16 /
+// 17 set / answer nMenuValue; 18 / 19 set its box's width / height (fBoxWidth, fBoxHeight) from an
+// integer, 20 / 21 answer them as integers.
 void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult) {
     u32 uValue;
 
@@ -232,32 +232,32 @@ void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg
         }
         return;
     case 6:
-        pText->v18[0] = pArgs[0].f;
-        pText->v18[1] = pArgs[1].f;
-        pText->v18[2] = pArgs[2].f;
+        pText->vPosition[0] = pArgs[0].f;
+        pText->vPosition[1] = pArgs[1].f;
+        pText->vPosition[2] = pArgs[2].f;
         return;
     case 8:
         uValue = pArgs[0].i;
-        pText->n8 = uValue;
-        pText->nA = uValue >> 16;
+        pText->nColor = uValue;
+        pText->nUnreadColorHigh = uValue >> 16;
         return;
     case 16:
-        pText->nE = pArgs[0].i;
+        pText->nMenuValue = pArgs[0].i;
         return;
     case 17:
-        pResult->i = pText->nE;
+        pResult->i = pText->nMenuValue;
         return;
     case 18:
-        pText->f30 = pArgs[0].i;
+        pText->fBoxWidth = pArgs[0].i;
         return;
     case 19:
-        pText->f34 = pArgs[0].i;
+        pText->fBoxHeight = pArgs[0].i;
         return;
     case 20:
-        pResult->i = pText->f30;
+        pResult->i = pText->fBoxWidth;
         return;
     case 21:
-        pResult->i = pText->f34;
+        pResult->i = pText->fBoxHeight;
         return;
     case -3:                    // taken, and ignored
         break;

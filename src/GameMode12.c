@@ -36,7 +36,7 @@ static void GameMode12_AddShotPoints(int nPlayer);
 static void GameMode12_ShotSetupUpdate(int nPlayer);
 
 // Mode 12 starts (pfnInit): its callbacks (the honors, hole-finished and game-finished ones are
-// stroke play's, GameModeStroke), round flags b271, bAllowCaddieTips, bAllowEnvironmentSounds and
+// stroke play's, GameModeStroke), round flags bBallHitToggleUI, bAllowCaddieTips, bAllowEnvironmentSounds and
 // the stroke limit off, any number of mulligans, hole 1, no surface hit yet, no split screen, and
 // the options' nWeather 0.
 void GameMode12_Init(void) {
@@ -53,7 +53,7 @@ void GameMode12_Init(void) {
     gpGame->pfnSetupNextGolfer = GameMode12_SetupNextGolfer;
     gpGame->pfnCheckShotAwards = GameMode12_AddShotPoints;
     gpGame->pfnSwingUpdate = GameMode12_ShotSetupUpdate;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
     gpGame->bAllowEnvironmentSounds = 0;
@@ -94,7 +94,7 @@ static inline u8 SurfaceUsedUp(s32* pPoints, s32 nHits) {
 // the number of times the surface has now scored this shot are added to the shot's points
 // (nShotPoints) times the multiplier, the surface to the shot's list and one scoring landing to the
 // hole's count (nHoleHits; message 0x33, not in a replay); the bonus-meter points fill the meter
-// (nD24, at most 100; message 0x34).
+// (nBonusMeter, at most 100; message 0x34).
 static void GameMode12_BallLanded(int nPlayer) {
     s32 nHits;
     s32 nScore;
@@ -112,8 +112,8 @@ static void GameMode12_BallLanded(int nPlayer) {
                         gPlayers[nPlayer].ball.vPrev,
                         &x, &y, 0);
             fn_8006A8D4(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]), &x, &y);
-            if (nMult > gPlayers[nPlayer].nDBC) {
-                gPlayers[nPlayer].nDBC = nMult;
+            if (nMult > gPlayers[nPlayer].shotmultiplier) {
+                gPlayers[nPlayer].shotmultiplier = nMult;
                 GameMsg_Send3Ints(0x35, nMult, 512.0f * x, 448.0f * y);
             }
             if (nPoints != 0) {
@@ -121,15 +121,15 @@ static void GameMode12_BallLanded(int nPlayer) {
                 gPlayers[nPlayer].nShotSurfaceCount++;
                 gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
                 nScore = nPoints * (nHits + 1);
-                gPlayers[nPlayer].nShotPoints += nScore * gPlayers[nPlayer].nDBC;
+                gPlayers[nPlayer].nShotPoints += nScore * gPlayers[nPlayer].shotmultiplier;
                 if (!gSession.bReplay) {
                     GameMsg_Send5Ints(0x33, nScore, 512.0f * x, 448.0f * y, gGameMode12Surface, nHits + 1);
                 }
             }
             if (nMeter != 0) {
-                gPlayers[nPlayer].nD24 += nMeter;
-                if (gPlayers[nPlayer].nD24 > 100) {
-                    gPlayers[nPlayer].nD24 = 100;
+                gPlayers[nPlayer].nBonusMeter += nMeter;
+                if (gPlayers[nPlayer].nBonusMeter > 100) {
+                    gPlayers[nPlayer].nBonusMeter = 100;
                 }
                 GameMsg_Send3Ints(0x34, nMeter, 512.0f * x, 448.0f * y);
             }
@@ -155,9 +155,9 @@ static void GameMode12_GetSurfacePrize(s32 nSurface, s32* pPoints, s32* pMeter, 
     *pMult = 0;
     for (i = 0; i < 20; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
-            *pPoints = gEarningsTable.aMini[i].n4;
-            *pMeter = gEarningsTable.aMini[i].n14;
-            *pMult = gEarningsTable.aMini[i].n18;
+            *pPoints = gEarningsTable.aMini[i].nTimedPoints;
+            *pMeter = gEarningsTable.aMini[i].nTimeOrMeter;
+            *pMult = gEarningsTable.aMini[i].nBallsOrMultiplier;
         }
     }
 }
@@ -264,12 +264,12 @@ static void GameMode12_EndGame(void) {
     }
 }
 
-// Hole start (pfnLoadHole): every player's bonus meter (nD24) empties.
+// Hole start (pfnLoadHole): every player's bonus meter (nBonusMeter) empties.
 static void GameMode12_LoadHole(void) {
     int i;
     i = 0;
     while (i < 5) {
-        gPlayers[i++].nD24 = 0;
+        gPlayers[i++].nBonusMeter = 0;
     }
 }
 
@@ -281,7 +281,7 @@ static void GameMode12_SetupNextGolfer(void) {
     int j;
     for (i = 0; i < 5; i++) {
         PLAYER(i)->nShotSurfaceCount = 0;
-        PLAYER(i)->nDBC = 1;
+        PLAYER(i)->shotmultiplier = 1;
         PLAYER(i)->nShotPoints = 0;
         for (j = 0; j < 20; j++) {
             PLAYER(i)->aShotSurfaces[j] = 0;
@@ -291,12 +291,12 @@ static void GameMode12_SetupNextGolfer(void) {
 }
 
 s32 GameMode12_GetShotMultiplier(int nPlayer) {
-    return gPlayers[nPlayer].nDBC;
+    return gPlayers[nPlayer].shotmultiplier;
 }
 
 // The player's bonus meter, 0..100.
 s32 GameMode12_GetBonusMeter(int nPlayer) {
-    return gPlayers[nPlayer].nD24;
+    return gPlayers[nPlayer].nBonusMeter;
 }
 
 // The player's points on this hole.

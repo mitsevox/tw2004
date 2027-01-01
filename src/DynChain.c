@@ -222,7 +222,7 @@ void fn_8011443C(CharModel* pModel, DynChain* pChain, f32 fDelta) {
 
 // The type 1 update: the chain's first link hangs from its bone's matrix fLength along the matrix's
 // z axis. It falls and swings with a velocity (v24) that gravity pulls down, limited to a top speed
-// and slowed by drag; it may lag at most 0.4 (times the model's f12C) behind where it hangs, but
+// and slowed by drag; it may lag at most 0.4 (times the model's fChestSwing) behind where it hangs, but
 // never along the matrix's y axis. The bone then turns to point at it. Not on game type 3.
 void fn_80114540(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 mScale[4][4];
@@ -254,7 +254,7 @@ void fn_80114540(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         return;
     }
-    fScale = pModel->f12C;
+    fScale = pModel->fChestSwing;
     if (0.0f == fScale) {
         return;
     }
@@ -337,9 +337,9 @@ void fn_80114540(CharModel* pModel, DynChain* pChain, f32 fDelta) {
         }
         Quat_QuatToMatrix(pModel->pPoses[pChain->nBone].qRot, mRot);
         LLMath_IdentifyMat(mScale);
-        mScale[0][0] = pModel->a140[pChain->nBone][0];
-        mScale[1][1] = pModel->a140[pChain->nBone][1];
-        mScale[2][2] = pModel->a140[pChain->nBone][2];
+        mScale[0][0] = pModel->aBoneScales[pChain->nBone][0];
+        mScale[1][1] = pModel->aBoneScales[pChain->nBone][1];
+        mScale[2][2] = pModel->aBoneScales[pChain->nBone][2];
         LLMath_CopyVec(pModel->pMatrices[pChain->nBone][3], vPos);
         LLMath_mat44fltMultiplyList33(mRot, mScale, pModel->pMatrices[pChain->nBone], 3);
         LLMath_CopyVec(vPos, pModel->pMatrices[pChain->nBone][3]);
@@ -349,7 +349,7 @@ void fn_80114540(CharModel* pModel, DynChain* pChain, f32 fDelta) {
 }
 
 // The type 0 update: each link below the top one trails behind, pulled back toward where it was
-// (v64) the less the model's f130 and the further down the chain it is, kept from passing 0.025
+// (v64) the less the model's fPonytailStiffness and the further down the chain it is, kept from passing 0.025
 // along the top bone's z axis and held at fLength from its parent. Each bone then turns by how its
 // direction to the next one moved in this update (from v34, taken before the links move).
 void fn_80114A84(CharModel* pModel, DynChain* pChain, f32 fDelta) {
@@ -380,7 +380,7 @@ void fn_80114A84(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 fAngle;
     int i;
 
-    fStiff = pModel->f130;
+    fStiff = pModel->fPonytailStiffness;
     // EA bug: vUnitZ's w is never set; fn_801143D0 copies it as it is.
     vUnitZ[0] = 0.0f;
     vUnitZ[1] = 0.0f;
@@ -491,9 +491,9 @@ void fn_80114A84(CharModel* pModel, DynChain* pChain, f32 fDelta) {
             }
             Quat_QuatToMatrix(pModel->pPoses[pChain->nBone + i].qRot, mRot);
             LLMath_IdentifyMat(mScale);
-            mScale[0][0] = pModel->a140[pChain->nBone + i][0];
-            mScale[1][1] = pModel->a140[pChain->nBone + i][1];
-            mScale[2][2] = pModel->a140[pChain->nBone + i][2];
+            mScale[0][0] = pModel->aBoneScales[pChain->nBone + i][0];
+            mScale[1][1] = pModel->aBoneScales[pChain->nBone + i][1];
+            mScale[2][2] = pModel->aBoneScales[pChain->nBone + i][2];
             LLMath_CopyVec(pModel->pMatrices[pChain->nBone + i][3], vSave);
             LLMath_mat44fltMultiplyList33(mRot, mScale, pModel->pMatrices[pChain->nBone + i], 3);
             LLMath_CopyVec(vSave, pModel->pMatrices[pChain->nBone + i][3]);
@@ -505,9 +505,9 @@ void fn_80114A84(CharModel* pModel, DynChain* pChain, f32 fDelta) {
             }
             Quat_QuatToMatrix(pModel->pPoses[pChain->nBone + i].qRot, mRot);
             LLMath_IdentifyMat(mScale);
-            mScale[0][0] = pModel->a140[pChain->nBone + i][0];
-            mScale[1][1] = pModel->a140[pChain->nBone + i][1];
-            mScale[2][2] = pModel->a140[pChain->nBone + i][2];
+            mScale[0][0] = pModel->aBoneScales[pChain->nBone + i][0];
+            mScale[1][1] = pModel->aBoneScales[pChain->nBone + i][1];
+            mScale[2][2] = pModel->aBoneScales[pChain->nBone + i][2];
             LLMath_CopyVec(pModel->pMatrices[pChain->nBone + i][3], vSave);
             LLMath_mat44fltMultiplyList33(mRot, mScale, pModel->pMatrices[pChain->nBone + i], 3);
             LLMath_CopyVec(vSave, pModel->pMatrices[pChain->nBone + i][3]);
@@ -518,10 +518,10 @@ void fn_80114A84(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     }
 }
 
-// The type 2 update: the chain sways in the wind. Each link turns about two axes by sine waves
-// (the two DynChainParams), bigger when the chain faces the wind (the model's f134) and the stronger
-// the wind is (fn_80116468). The bones are posed with the sway and then set back to their rest
-// rotations. Not on game type 3.
+// The type 2 update: the chain sways in the wind. Each link turns about two axes by sine waves (the
+// two DynChainParams), bigger when the chain faces the wind (the model's fPantWindEffect) and the
+// stronger the wind is (fn_80116468). The bones are posed with the sway and then set back to their
+// rest rotations. Not on game type 3.
 void fn_80115348(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 vAxis1[4];
     f32 vAxis2[4];
@@ -548,7 +548,7 @@ void fn_80115348(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     u32 nPeriod;
     int i;
 
-    fFaceAmt = pModel->f134;
+    fFaceAmt = pModel->fPantWindEffect;
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         return;
     }
@@ -652,10 +652,10 @@ void fn_80115348(CharModel* pModel, DynChain* pChain, f32 fDelta) {
         }
         LLMath_Scale(fAngle, vAxis1, vAxis1);
         Quat_BuildFromVector(vAxis1, qTurn);
-        Quat_Copy(pModel->pBones[pChain->pLinks[i].nBone].q0C, pChain->pLinks[i].q44);
+        Quat_Copy(pModel->pBones[pChain->pLinks[i].nBone].qLocalRot, pChain->pLinks[i].q44);
         if (lbl_802824F8->an9C[pChain->n10] != 0) {
-            Quat_Multiply(pModel->pBones[pChain->pLinks[i].nBone].q0C, qTurn, qOut);
-            Quat_Copy(qOut, pModel->pBones[pChain->pLinks[i].nBone].q0C);
+            Quat_Multiply(pModel->pBones[pChain->pLinks[i].nBone].qLocalRot, qTurn, qOut);
+            Quat_Copy(qOut, pModel->pBones[pChain->pLinks[i].nBone].qLocalRot);
             BitArray_SetBit(auBits, pChain->pLinks[i].nBone);
         }
     }
@@ -698,20 +698,20 @@ void fn_80115348(CharModel* pModel, DynChain* pChain, f32 fDelta) {
         LLMath_Scale(fAngle, vAxis2, vAxis2);
         Quat_BuildFromVector(vAxis2, qTurn);
         if (lbl_802824F8->an9C[pChain->n10] != 0) {
-            Quat_Multiply(pModel->pBones[pChain->pLinks[i].nBone].q0C, qTurn, qOut);
-            Quat_Copy(qOut, pModel->pBones[pChain->pLinks[i].nBone].q0C);
+            Quat_Multiply(pModel->pBones[pChain->pLinks[i].nBone].qLocalRot, qTurn, qOut);
+            Quat_Copy(qOut, pModel->pBones[pChain->pLinks[i].nBone].qLocalRot);
             BitArray_SetBit(auBits, pChain->pLinks[i].nBone);
         }
     }
     SKEL_TransformBones(pModel, auBits);
     for (i = 0; i < pChain->nLinks; i++) {
-        Quat_Copy(pChain->pLinks[i].q44, pModel->pBones[pChain->pLinks[i].nBone].q0C);
+        Quat_Copy(pChain->pLinks[i].q44, pModel->pBones[pChain->pLinks[i].nBone].qLocalRot);
     }
 }
 
 // The type 3 update, for a one-link chain: the link bends down toward the ground the more it points
 // the way lbl_80193E48 gives for its kind and the more level it is (the settings' f68 degrees at
-// most, times the model's f13C), then sways about the axis across it and a reference bone (bone id
+// most, times the model's fSleeveBend), then sways about the axis across it and a reference bone (bone id
 // 0x12 for kinds 0-2, 0x25 for 3-5) by a sine wave. Not on game type 3.
 void fn_80115B2C(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 qTurn[4];
@@ -754,7 +754,7 @@ void fn_80115B2C(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     }
     fStrength = fn_80116468();
     nFrames = 60.0f * (FRAME_RATE * fDelta);
-    fBend = pModel->f13C;
+    fBend = pModel->fSleeveBend;
     fSway = fn_80116304(pChain->n14, PI * pChain->n10 / 8.0f, fStrength);
     pChain->n14++;
     nFrames = nFrames * fSway;
@@ -819,7 +819,7 @@ void fn_80115B2C(CharModel* pModel, DynChain* pChain, f32 fDelta) {
             } else {
                 fAngle = 0.0f;
             }
-            Quat_Copy(pModel->pBones[pChain->pLinks->nBone].q0C, pChain->pLinks->q44);
+            Quat_Copy(pModel->pBones[pChain->pLinks->nBone].qLocalRot, pChain->pLinks->q44);
             fn_8011651C(pModel->pMatrices[pChain->pLinks->nBone][3],
                         pModel->pMatrices[pChain->pLinks->nParent][3], vDir);
             if (!(fabsf(vDir[0]) < 0.001f) || !(fabsf(vDir[1]) < 0.001f) || !(fabsf(vDir[2]) < 0.001f)) {
@@ -854,7 +854,7 @@ void fn_80115B2C(CharModel* pModel, DynChain* pChain, f32 fDelta) {
                                             pChain->pLinks->nBone);
                                 for (i = 0; i < pChain->nLinks; i++) {
                                     Quat_Copy(pChain->pLinks[i].q44,
-                                                pModel->pBones[pChain->pLinks[i].nBone].q0C);
+                                                pModel->pBones[pChain->pLinks[i].nBone].qLocalRot);
                                 }
                             }
                         }

@@ -12,9 +12,10 @@
 
 extern TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES];
 extern const f32 gRealBallRadiusIn;     // 0.84: a real golf ball, in inches
-extern const f32 lbl_80283304;          // 0.7056 (0.84 squared); GoDynObj.c DynObj_DrawGolfBalls
+extern const f32 gRealBallRadiusInSquared; // 0.7056 (0.84 squared); GoDynObj.c DynObj_DrawGolfBalls
 
-// A point on the course: x, y (up), z, and w = 1.
+// A point on the course: x, y (up), z. For a hole's pins and tees w is 1 once the position is loaded, 0
+// before.
 typedef struct PinPos {
     f32  x, y, z, w;
 } PinPos;
@@ -66,10 +67,10 @@ LAYOUT_ASSERT(TGD_ObjectInstanceInfo, 0x24);
 
 // One of a hole's lights as the course data stores it.
 typedef struct TGD_LightDesc {
-    u8   nType;                 // 0x00  1: directional, 2: a point light
+    u8   nType;                 // 0x00  1: ambient, 2: a directional light
     u8   unk1[0x10 - 0x1];
     f32  vColor[4];             // 0x10
-    f32  vPos[4];               // 0x20
+    f32  vDirection[4];         // 0x20  toward the light
 } TGD_LightDesc;
 
 // A hole's lights as the course data stores them. Only the first five descriptions are ever read.
@@ -82,9 +83,11 @@ typedef struct TGD_LightingData {
 // The optional block at TGD_TerrainInfo.pGlow: what Ter_CourseLoadCallback hands the glows (glows.h)
 // when a hole is loaded; without it the glows get 0.8, 0.8, 0.4 / 0, 150, -400 / 1.
 typedef struct CourseGlowBlock {
-    f32  v0[3];                 // 0x00  to SF_vSetSunPosition (GlowState.v4), and gSession.f5B3C..f5B44
-    u32  nC;                    // 0x0C  to SF_vSetFlareType (GlowState.n1930) when 0..3, else 1
-    f32  v10[4];                // 0x10  to SF_vSetSunColor (GlowState.v14)
+    f32  vSunPosition[3];       // 0x00  to SF_vSetSunPosition; also where shadows are cast from
+                                //       (gSession.fShadowLightX..Z) when the hole's vShadowLightPosition is
+                                //       all 0
+    u32  nFlareType;            // 0x0C  to SF_vSetFlareType when 0..3, else 1
+    f32  vSunColor[4];          // 0x10  to SF_vSetSunColor
 } CourseGlowBlock;
 
 // One direction of a hole's fog as the course data stores it.
@@ -124,8 +127,8 @@ typedef struct TGD_TerrainInfo {
     TGD_PolygonReference* pPolyRefs;   // 0x4C  the strips, listed cell by cell (TGD_Cell.uRefs)
     u16*   pObjRefs;            // 0x50  per cell, the objects in it (indices)
     u8     unk54[0x60 - 0x54];
-    f32    v60[3];              // 0x60  the hole's own gSession.f5B3C..f5B44 when not all 0
-                                //       (Ter_CourseLoadCallback)
+    f32    vShadowLightPosition[3]; // 0x60  the hole's own gSession.fShadowLightX..Z; all 0: the sun's
+                                    //       position (Ter_CourseLoadCallback)
     f32    fFloor;              // 0x6C  a ball in the air above this with no ground under it is still in play
     PinPos pin[4];              // 0x70  the hole's four pin positions: gpGame->nPinSet[] picks one
     PinPos tee[4];              // 0xB0  the tee of each tee set (gSession.nTeeSet[])
@@ -161,9 +164,9 @@ typedef struct Ball {
     f32  vPrev[3];              // 0x10  position last step
     u8   unk1C[4];
     f32  vVel[3];               // 0x20
-    f32  f2C;                   // 0x2C
+    f32  fUnreadVelocityW;      // 0x2C  only ever set to 0
     f32  vSpin[3];              // 0x30
-    f32  f3C;                   // 0x3C
+    f32  fUnreadSpinW;          // 0x3C  only ever set to 0
     f32  vStart[3];             // 0x40  where the shot started
     u8   unk4C[4];
     f32  fSpeed;                // 0x50
@@ -176,8 +179,8 @@ typedef struct Ball {
     s32  nLie;                  // 0x68  Lie_t: 12 in the cup, 16 out of bounds (also water here)
     s32  nLieAngle;             // 0x6C  the UI can ask it (message 19,
                                 //       GM_vGetPlayerCurrentLieAngle); only ever set to 0
-    f32  fLieModifier;          // 0x70  the random lie quality (Physics_SetLie: up to +- the
-                                //       surface's f04, less with LUCK), added to its f00 at launch
+    f32  fLieModifier;          // 0x70  the random lie quality (Physics_SetLie: up to +- the surface's
+                                //       impactV_Modifier, less with LUCK), added to its impactV at launch
     s32  nSurface;              // 0x74  surface type under the ball (a row of gSurfaceTypes)
     s32  nStartSurface;         // 0x78  surface at the start of the shot
     TGD_TerrainInfo* pCourse;        // 0x7C
@@ -198,7 +201,7 @@ typedef struct Ball {
     u8   bGotFirstSandPos;      // 0x9C  landed in sand (SURFCLASS_SAND_e) this shot
     u8   unk9D[0xA0 - 0x9D];
     f32  vFirstSandPos[3];      // 0xA0  where it first landed in sand
-    f32  fAC;                   // 0xAC  ticks spent with no ground under a rolling ball
+    f32  fTicksWithoutGround;   // 0xAC  ticks spent with no ground under a rolling ball
     f32  fFirstSandVMag;        // 0xB0  how hard it landed there (sqrt of Physics_HandleCollision's
                                 //       result)
     f32  fLastDistFromInitShotPos; // 0xB4  distance from the start at the last stall check
@@ -220,13 +223,13 @@ typedef struct TNodeS {
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);
 
-// The placement outline's nodes (target.c fn_8006A7A8 fills pNode; lbl_80281E44 counts them).
+// The placement outline's nodes (target.c fn_8006A7A8 fills pNode; gNumPlaceBallNodes counts them).
 typedef struct TPlaceNode {
     TNode* pNode;               // 0x0
     u8   unk4[4];
 } TPlaceNode;
-extern TPlaceNode lbl_801D5CCC[85];
-extern s32 lbl_80281E44;
+extern TPlaceNode gPlaceBallNodes[85];
+extern s32 gNumPlaceBallNodes;
 
 // A network: a set of linked nodes on the course, from the hole's 'Cnet' stream objects
 // (UNetwork.c). Most are closed outlines (out of bounds, free-drop areas, commentary zones, where
@@ -411,8 +414,8 @@ f32  Physics_EstimatePuttPower(f32 fDist);            // putt power for a distan
 f32  Physics_EstimateShotDistance100(int nKind, int nClub); // a club's table reach for a shot kind
 // chip power from the ball's lie
 f32  Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub);
-f32  Physics_GetLiePowerPercentage(Ball* pBall);          // the ball's fLieModifier + its surface's f00; 1
-                                                          // without either
+f32  Physics_GetLiePowerPercentage(Ball* pBall);          // the ball's fLieModifier + its surface's
+                                                          // impactV; 1 without either
 void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom);
 void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int nTrajectory, f32* pA, f32* pB);
 void Physics_InitShotData(Ball* pBall);

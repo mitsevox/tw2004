@@ -33,18 +33,18 @@ void Session_Init(void) {
     pSession->uFlags      = 0;
     pSession->nGameType   = GAMESTATE_BOOT;
     pSession->bDemo     = 0;
-    pSession->nC          = 0;
+    pSession->nExitMode          = 0;
     pSession->nSplitScreen = 0;
-    pSession->b11         = 0;
+    pSession->bLowDetail         = 0;
     pSession->bEndLoop    = 0;
     pSession->bReplay     = 0;
     pSession->nPaused   = 0;
     pSession->uFlags     &= ~0x40;
     pSession->fFrameTime  = 0.0f;
-    pSession->f1C         = 0.0f;
-    pSession->n20         = 0;
+    pSession->fSecondTimer         = 0.0f;
+    pSession->nFrameCount16ths         = 0;
     pSession->nFrameCount = 0;
-    pSession->n28         = 0;
+    pSession->nRoundsStarted         = 0;
     Options_SetDefaults(&gSession.options);
     gSession.nSeed = Misc_RandFunc(RANDOM_GAME);
     Misc_SetSeedFunc(RANDOM_GAME, gSession.nSeed);
@@ -57,16 +57,16 @@ void Session_Init(void) {
         gSession.nTeeSet[i]     = 2;
         gSession.uBag[i]        = 0;
         gSession.aProfile[i].nShirt = 0;
-        gSession.aProfile[i].n1 = 0;
+        gSession.aProfile[i].nUnread = 0;
         gSession.aProfile[i].nGlove = 0;
         for (j = 0; j < 6; j++) {
             SKA_PackName(&gSession.aProfile[i].aNames[j], gszEmpty);
         }
     }
-    gSession.f5B3C = 0.0f;
-    gSession.f5B40 = 150.0f;
-    gSession.f5B44 = -400.0f;
-    gSession.f5B48 = 1.0f;
+    gSession.fShadowLightX = 0.0f;
+    gSession.fShadowLightY = 150.0f;
+    gSession.fShadowLightZ = -400.0f;
+    gSession.fUnreadShadowLightW = 1.0f;
 }
 
 // Fill each player's profile from their golfer: a created golfer's from the save, the two
@@ -80,11 +80,11 @@ void Session_SetupProfiles(void) {
     for (i = 0; i < pSession->nNumPlayers; i++) {
         int            nGolfer;
         nSpin = gGolferTable[pSession->nGolfer[i]].attr[ATTR_SPIN];
-        gSession.aProfile[i].n1 = 0;
+        gSession.aProfile[i].nUnread = 0;
         for (j = 0; j < 6; j++) {
             SKA_PackName(&gSession.aProfile[i].aNames[j], gszEmpty);
         }
-        gSession.aProfile[i].nOutfit = gGolferTable[pSession->nGolfer[i]].nOutfit;
+        gSession.aProfile[i].nBallLogo = gGolferTable[pSession->nGolfer[i]].nBallLogo;
         nGolfer = pSession->nGolfer[i];
         if (nGolfer >= FIRST_CREATED_GOLFER) {
             for (j = 0; j < 6; j++) {
@@ -92,7 +92,7 @@ void Session_SetupProfiles(void) {
             }
             gSession.aProfile[i].nGlove    = gpSaveData[nGolfer - FIRST_CREATED_GOLFER].nGolferGlove;
             gSession.aProfile[i].nBallType = gpSaveData[nGolfer - FIRST_CREATED_GOLFER].nGolferBallType;
-            gSession.aProfile[i].nOutfit   = gpSaveData[nGolfer - FIRST_CREATED_GOLFER].nGolferOutfit;
+            gSession.aProfile[i].nBallLogo   = gpSaveData[nGolfer - FIRST_CREATED_GOLFER].nGolferBallLogo;
         } else if (nGolfer == 0 || nGolfer == 1) {
             SKA_PackName(&gSession.aProfile[i].aNames[0], lbl_80187650[2]);
             gSession.aProfile[i].nGlove    = 0;

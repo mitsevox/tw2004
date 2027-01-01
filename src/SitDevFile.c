@@ -39,13 +39,13 @@ static void SitDev_BindHeader(SitDevHeader* pScripts);
 static void SitDev_SwapTables(void);
 
 // The hole stream's 'sscr' object handler (SitDev_vRegisterStreamClients). Keeps the object
-// (SitDevData.pCC, freed at round end); the first time, takes its data as the scripts' header
+// (SitDevData.pScriptObject, freed at round end); the first time, takes its data as the scripts' header
 // (gpSitDevScripts), byte-swaps the header (SitDev_SwapHeader), turns its offsets into pointers
 // (SitDev_BindHeader) and byte-swaps the tables (SitDev_SwapTables). Then allocates the group flags
 // (pGroupFlags, one byte per group, header nGroups) and clears them (SitDev_ClearGroupFlags).
 void SitDev_LoadScripts(TStreamData* pObject) {
     SitDev_BeginLoadScripts();
-    gpSitDevData->pCC = pObject;
+    gpSitDevData->pScriptObject = pObject;
     if (gpSitDevScripts == NULL) {
         gpSitDevScripts = (SitDevHeader*)pObject->pData;
         SitDev_SwapHeader();
@@ -80,7 +80,7 @@ static void SitDev_SwapHeader(void) {
 
 // Byte-swaps the scripts' tables in place: the situations (pSituations), actions (pActions) and
 // responses (pResponses) by their layouts (gSitDevSituationSwap, gSitDevActionSwap,
-// gSitDevResponseSwap), and the pNames block. Then stores each situation's and response's b2
+// gSitDevResponseSwap), and the pNames block. Then stores each situation's and response's source
 // halfword back as its two bit-fields (the low 11 bits and the top 5).
 static void SitDev_SwapTables(void) {
     void* pSrc;
@@ -115,14 +115,14 @@ static void SitDev_SwapTables(void) {
     }
     for (i = 0; i < gpSitDevScripts->nSituations; i++) {
         pEntry = &gpSitDevScripts->pSituations[i];
-        uRaw = pEntry->b2.uRaw;
-        pEntry->b2.s.n11 = uRaw & 0x7FF;
-        gpSitDevScripts->pSituations[i].b2.s.nFileIndex = (uRaw >> 11) & 0x1F;
+        uRaw = pEntry->source.uRaw;
+        pEntry->source.s.nUnread = uRaw & 0x7FF;
+        gpSitDevScripts->pSituations[i].source.s.nFileIndex = (uRaw >> 11) & 0x1F;
     }
     for (i = 0; i < gpSitDevScripts->nResponses; i++) {
         pEntry8 = &gpSitDevScripts->pResponses[i];
-        uRaw = pEntry8->b2.uRaw;
-        pEntry8->b2.s.n11 = uRaw & 0x7FF;
-        gpSitDevScripts->pResponses[i].b2.s.nFileIndex = (uRaw >> 11) & 0x1F;
+        uRaw = pEntry8->source.uRaw;
+        pEntry8->source.s.nUnread = uRaw & 0x7FF;
+        gpSitDevScripts->pResponses[i].source.s.nFileIndex = (uRaw >> 11) & 0x1F;
     }
 }

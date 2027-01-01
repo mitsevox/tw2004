@@ -40,9 +40,9 @@ UNITS = {
 # bytes come from the user's main.dol and never enter the repository. The game units' include path
 # has build/<version>/gen. fragment file -> (symbol, element size)
 FRAGMENTS = {
-    "DiscError_font.inc": ("lbl_8018FFE0", 4),      # DiscError.c: the disc-error screens' font
-    "startUp_sound0.inc": ("lbl_8018F040", 1),      # startUp.c: the boot sounds' ADPCM data
-    "startUp_sound1.inc": ("lbl_8018F640", 1),
+    "DiscError_font.inc": ("gDiscErrorFont", 4),      # DiscError.c: the disc-error screens' font
+    "startUp_sound0.inc": ("gBootSoundData0", 1),      # startUp.c: the boot sounds' ADPCM data
+    "startUp_sound1.inc": ("gBootSoundData1", 1),
     "Code8009AA28_tex0.inc": ("lbl_8018A028", 1),   # Code8009AA28.c: two raw blobs (textures)
     "Code8009AA28_tex1.inc": ("lbl_8018A4D8", 1),
 }

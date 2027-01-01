@@ -24,11 +24,11 @@ typedef struct CamLens {
                                 //       on the world around a point, [0] its inverse;
                                 //       CA_vSetDefaultScalingVectors sets both to 1 (no scaling)
     f32  fFov;                  // 0xA4  the field of view (GoGolfCam.c sets DEG(60.0f) or DEG(30.0f))
-    f32  fA8;                   // 0xA8  the near clip distance (RC_vUpdateRenderCtxScreenMatricesAndInfo
+    f32  fNearZ;                // 0xA8  the near clip distance (RC_vUpdateRenderCtxScreenMatricesAndInfo
                                 //       builds the projection from it); CA_vSetDefaultCamera starts it at 0.1
-    f32  fAC;                   // 0xAC  the far clip distance; CA_vSetDefaultCamera starts it at 4096
+    f32  fFarZ;                 // 0xAC  the far clip distance; CA_vSetDefaultCamera starts it at 4096
                                 //       (GoTerrain.c Camera_SetLensFarClip sets it)
-    f32  fB0;                   // 0xB0  Camera_GetLensFovScale; the zoom-to-aim camera divides its
+    f32  fFovScale;             // 0xB0  Camera_GetLensFovScale; the zoom-to-aim camera divides its
                                 //       distance by it
     f32  fFlatWidth;            // 0xB4  } a flat camera's view width and height in world units:
     f32  fFlatHeight;           // 0xB8  } RC_vUpdateRenderCtxScreenMatricesAndInfo builds its
@@ -191,7 +191,7 @@ typedef struct CamShot {
     struct CamShot* pPrev;      // 0x44  the shot before it: the first point of the spline through
                                 //       the shots around it (the fly-by routes chain it; the golf
                                 //       cameras set it to the shot they started from, and camera 13
-                                //       goes back to View.shot19C's)
+                                //       goes back to View.customShot's)
     f32  fInterpTime;           // 0x48  how long the move into the shot takes (a fly-by shot's: the
                                 //       flight on to the next one); the field of view goes from
                                 //       fFovStart to fFovEnd over it
@@ -218,11 +218,11 @@ typedef struct CamShot {
     f32  fFovStart;             // 0x78  } the field of view at the start and the end of the shot
     f32  fFovEnd;               // 0x7C  } (over fInterpTime; in degrees in the files)
     f32  fHeightOffset;         // 0x80  added to the camera's height (DynamicCam_AddHeightOffset)
-    f32  f84;                   // 0x84
+    f32  fUnread;               // 0x84  only ever set to 0
     f32  fDepthOfField;         // 0x88  CamScript_RunScript hands it (plus
                                 //       GameEffects_DepthOfFieldChange of it) to fn_800457B8
     f32  fBlur;                 // 0x8C  } CamScript_RunScript passes both to PostFx_SetBlur when either
-    f32  f90;                   // 0x90  } is above 0, fBlur as the blur amount (the argument the golf
+    f32  fScreenShake;          // 0x90  } is above 0, fBlur as the blur amount (the argument the golf
                                 //       cameras pass fZoomBlur in)
     f32  fShakeAmount;          // 0x94  } the shoulder shake (CameraScript_CalculateShoulderShake):
     f32  fShakeSpeed;           // 0x98  } how far and how fast; none when fShakeAmount is 0
@@ -492,7 +492,7 @@ typedef struct CameraScriptSettings_t {
     f32  vFadeColor[4];         // 0x40  the screen fade's colour, its alpha [3] the most it reaches
     f32  vLandingEstimate[4];   // 0x50  the ball-flight camera: where the shot should land (the aim, at
                                 //       the club's full distance)
-    f32  v60[4];                // 0x60  CamScript_RunScript: how far the camera moved this frame (0 when
+    f32  vCamMove[4];           // 0x60  CamScript_RunScript: how far the camera moved this frame (0 when
                                 //       CameraScript_SnapToScript holds)
     f32  vLastBallPos[4];       // 0x70  the ball's position as CamScript_RunScript last kept it
                                 //       (DynamicCam_GetSmoothBallLocation with set): it stands in for
@@ -524,25 +524,28 @@ typedef struct CameraScriptSettings_t {
     CamShot* pNextShot;         // 0xB0  the next one (the current shot's pNext;
                                 //       CameraController_StartScriptOfKind)
     CamShot* pRecordShot;       // 0xB4  the shot the live camera is recorded into to blend from
-                                //       (CameraScript_RecordCurrentCam): the view's shot19C
+                                //       (CameraScript_RecordCurrentCam): the view's customShot
                                 //       (CameraController_InitOneCamera); CameraScript_InterpToNewScript
                                 //       and GolfCamera_SwitchCrAPCamera record into it
-    CamShot* pB8;               // 0xB8  the shot before (GolfCamera_CutToGolferDoneAnimatingCam)
+    CamShot* pLastShot;         // 0xB8  the shot last picked or left, so that it is not started again
+                                //       (GolfCamera_ProcessBallFlightCamera)
     s32  nInterpType;           // 0xBC  how the script blends into the next shot (its
                                 //       nInterpType; CameraController_StartScriptOfKind)
     s32  nFade;                 // 0xC0  the colour fade to vFadeColor over the view (CameraFadeType_e)
     s32  nRequestedEvent;       // 0xC4  the camera event asked for (CameraController_StartScriptOfKind)
-    s32  nC8;                   // 0xC8  the shot kind last started
+    s32  nHandledEvent;         // 0xC8  the last nRequestedEvent acted on; a new request differs from it
     u8   bBlendPending;         // 0xCC  a blend into a new shot started and has not stepped a frame yet
-    u8   bCD;                   // 0xCD  set for a cut (interp type 5) to a shot looking at the ball;
+    u8   bUnreadBallCut;        // 0xCD  set for a cut (interp type 5) to a shot looking at the ball;
                                 //       nothing reads it
-    u8   bCE;                   // 0xCE  set by every new script, never cleared
+    u8   bSmoothBlend;          // 0xCE  the whole blend is eased, not only past half way
+                                //       (CameraScript_GetSmoothTimeParam); set by every new script, never
+                                //       cleared
     u8   bFairwayFix;           // 0xCF  the camera was put back on the fairway (CAMPOINT_FAIRWAY_CAM,
                                 //       DynamicCam_GetLocation; CamScript_PutBackOnFairway)
     s32  nArcDir;               // 0xD0  the way round an arced blend swings, a CameraArcMode_e
                                 //       (CamUtils_vCalcArcPosition)
-    f32  fD4;                   // 0xD4  the camera's speed when the script moves to the next shot
-                                //       (CamScript_RunScript)
+    f32  fEntrySpeed;           // 0xD4  the camera's speed when the script moves to the next shot
+                                //       (CamScript_RunScript); the blend's easing starts from it
     f32  fGroundHeight;         // 0xD8  the ground height the camera's heights are kept over: measured
                                 //       by DynamicCam_ProcessScript as a dynamic shot starts, eased by
                                 //       CamScript_SmoothTerrainHeight, set by some golf cameras
@@ -568,10 +571,13 @@ typedef struct CameraScriptSettings_t {
                                 //        for at the ball's last update before the top of its flight
                                 //        (the shot's fMinHeight on its first frame); on the way down
                                 //        DynamicCam_AddHeightOffset eases the camera against it
-    f32  f108;                  // 0x108
-    f32  f10C;                  // 0x10C
-    s32  n110;                  // 0x110
-    s32  n114;                  // 0x114
+    f32  fModeProgress;         // 0x108  each camera mode's own: the zoom-to-aim cameras' share of the way
+                                //        (-1: not set off), others' timers
+    f32  fModeMeasure;          // 0x10C  the same: the green zoom-to-aim camera's nearest distance so far,
+                                //        others' times
+    s32  nModeStep;             // 0x110  the same: mostly a count (beats, shots, replay swings)
+    s32  nModeState;            // 0x114  the same: mostly a flag (the cut to the golfer done animating was
+                                //        made)
 } CameraScriptSettings_t;
 // CameraScript_WillGolferBeOccludedInThisView copies 0x118 bytes.
 LAYOUT_ASSERT(CameraScriptSettings_t, 0x118);
@@ -594,25 +600,29 @@ typedef struct View {
                                 //        roll instead
     f32      vSide[4];          // 0x020  the camera's side vector
                                 //        (CameraController_ComputeCurrentSideVector)
-    f32      v30[4];            // 0x030
-    f32      v40[4];            // 0x040
+    f32      vGreenStartPos[4]; // 0x030  } the camera's position and look point as the green camera
+    f32      vGreenStartLook[4]; // 0x040  } started, which it blends from
     f32      vViewScale[3];     // 0x050  } the green camera's world scale and offset
     f32      vViewOffset[3];    // 0x05C  } (Camera_SetCameraPositionAndTargetWithOffsetAndScale)
     f32      fFade;             // 0x068  how far the view has faded (the ball-in-flight state waits for 0.5)
     u8       bFade;             // 0x06C  the fade is on
     u8       unk6D[3];
     s32      nCurCamera;        // 0x070  the camera mode (CameraMode_t)
-    CameraSequence_t* p74;      // 0x074  the camera sequence the shots are picked from
-    CameraSequence_t* p78;      // 0x078  the sequence before the post-shot cameras (p74 saved)
-    CameraSequence_t* p7C;      // 0x07C  the swing camera's sequence, kept for the replay
-    CamShot* p80;               // 0x080
+    CameraSequence_t* pSequence; // 0x074  the camera sequence the shots are picked from
+    CameraSequence_t* pSavedSequence; // 0x078  pSequence as it was when the swing, post-shot or in-hole
+                                      //        camera started; GolfCamera_CutToGolferDoneAnimatingCam picks
+                                      //        from it
+    CameraSequence_t* pSwingSequence; // 0x07C  the swing camera's sequence, kept for the replay
+    CamShot* pSwingShot;        // 0x080  the swing camera's shot; the menu camera keeps its last shot here
+                                //        too
     CameraScriptSettings_t script;           // 0x084  the camera script the camera functions drive
-    CamShot  shot19C;           // 0x19C  a shot built by hand (the knee, steep-slope and elevator cameras)
+    CamShot  customShot;        // 0x19C  a shot built by hand (the knee, steep-slope and elevator cameras)
     s32      nSavedCamera;      // 0x25C
     s32      nSpecialSwingType; // 0x260  the special swing camera picked for this shot (0 none;
                                 //        GolfCamera_ChooseSpecialSwing, the game modes)
-    s32      n264;              // 0x264  which of the shots 0x1D..0x21
-                                //        GolfCamera_vSwitchToNextAlternateSwingCamera tries next
+    s32      nAlternateSwing;   // 0x264  the alternate swing shot in use, 1..5
+                                //        (GolfCamera_GetAlternateSwingCamera), 0 none;
+                                //        GolfCamera_vSwitchToNextAlternateSwingCamera steps it
     u8       bSkipFancyPreshotCams; // 0x268  (GolfCamera_SetSkipFancyPreshotCams)
     u8       bShowPostShotAnims;    // 0x269  the golfer's post-shot animations are shown
     u8       bShowRemoveBall;       // 0x26A  the post-shot ball removal is shown
@@ -672,10 +682,10 @@ typedef struct sCameraTuningVars {
     f32  fGreenZoomRampDist;    // 0x030  the green zoom-to-aim camera speeds up over this first distance
     f32  fGreenZoomSpeed;       // 0x034  ... its base speed
     f32  fZoomToAimPuttBack;    // 0x038  both zoom-to-aim cameras' distance back from the target on a putt
-    f32  fGreenZoomLookDrop;    // 0x03C  the green zoom-to-aim camera: shot19C.fLookUpOffset falls by
+    f32  fGreenZoomLookDrop;    // 0x03C  the green zoom-to-aim camera: customShot.fLookUpOffset falls by
                                 //        this a frame
     f32  fGreenZoomHeightStep;  // 0x040  ... once there, its height moves by this a frame
-    f32  fGreenZoomHeight;      // 0x044  ... its height over shot19C.fMinHeight (over the lens's fov
+    f32  fGreenZoomHeight;      // 0x044  ... its height over customShot.fMinHeight (over the lens's fov
                                 //        scale; more when it needs it to see the pin)
     f32  fGreenZoomLag;         // 0x048  ... once there it closes 1/this of the way a frame; the aim
                                 //        marker's lag (frames)
@@ -888,23 +898,23 @@ typedef struct GolfCamState {
     u8      bMatrixCam;         // 0x054  the matrix camera is running (freezes time)
     u8      bScriptMatrixMode;  // 0x055  the camera script's matrix mode (freezes time)
     u8      bComicCam;          // 0x056  the comic (3-screen) camera is on
-    u8      b57;                // 0x057  only ever cleared
+    u8      bUnread1;           // 0x057  only ever cleared
     u8      bSuperZoomCam;      // 0x058  the super zoom is running (freezes time)
     u8      bSlowMoSwingCam;    // 0x059  the slow-motion swing camera is on
     u8      bHeartBeatCam;      // 0x05A  the heart beat camera is beating
     u8      bShutterCam;        // 0x05B  the shutter camera was started (GolfCamera_InitShutterCamera;
                                 //        the swing camera clears it; nothing reads it)
-    u8      b5C;                // 0x05C  only ever cleared
+    u8      bUnread2;           // 0x05C  only ever cleared
     u8      bGameBreakerCamPicked; // 0x05D  a shot was picked while the GameBreaker is predicted (until
                                 //        then one is picked at once); the swing camera clears it
     u8      unk5E[2];
     s32     nFlyByRoute;        // 0x060  the fly-by route (StaticCam_GetFlyByCam)
     f32     fHeartBeatSlowMo;   // 0x064  camera 7's slow-motion rate while bHeartBeatCam is set
-    f32     f68;                // 0x068
-    CamShot shot6C;             // 0x06C  the tutorial wait's two hand-made shots (camera 18)
-    CamShot shot12C;            // 0x12C
-    s32     n1EC[5];            // 0x1EC  per player: the next swing camera kind (View.nSpecialSwingType) to
-                                //        use, 1..11 in turn
+    f32     fUnread;            // 0x068
+    CamShot customShotA;        // 0x06C  } shots filled in by code: the tutorial wait's two (camera 18),
+    CamShot customShotB;        // 0x12C  }   and the matrix and super zoom cameras'
+    s32     nNextSpecialSwing[5]; // 0x1EC  per player: the next swing camera kind (View.nSpecialSwingType) to
+                                  //        use, 1..11 in turn
 } GolfCamState;
 
 // The golfer shown on the menu screens (FEgolferanim.c): the create-a-player (CrAP) screen's
@@ -917,7 +927,8 @@ typedef struct CrAPGolfer {
     struct CrAPGolfer* pNext;   // 0x04  }
     struct Character* pChar;    // 0x08  the golfer being edited (character.h)
     s32  nGolferId;             // 0x0C  the golfer's id (-1: none)
-    s32  nIndex;                // 0x10  its slot number (FE_CharMgrInit); the gSession.aD2D entry
+    s32  nIndex;                // 0x10  its slot number (FE_CharMgrInit); the
+                                //       gSession.bClothesUpdateFE entry
                                 //       Character_RequestClothesUpdateFE sets for it
     s32  nStreamedId;           // 0x14  nGolferId once its stream was opened
                                 //       (FE_StreamFunc_SkinInit), -1 none
@@ -959,47 +970,51 @@ typedef struct CrAPState {
     u8   bTempRenderState;      // 0x080  nTempRenderState is set
     u8   bNewTextures;          // 0x081  new textures are on the golfer (FE_SetNewTexturesFlag);
                                 //        not read
-    u8   b82;                   // 0x082
+    u8   bNextClipStarted;      // 0x082  the clip after the current one has been started
+                                //        (FE_vUpdateGolferAll)
     u8   bDimmed;               // 0x083  the golfer is dimmed (GM_vSetGolferDimmed): alpha at most
                                 //        gFEDimAlphaMax, darker lighting (FEgolferanim.c)
-    u8   b84;                   // 0x084
-    u8   b85;                   // 0x085
+    u8   bUnread1;              // 0x084
+    u8   bPinnedToSpot;         // 0x085  FE_CharPositionOverwrite holds the golfer at a set spot
     u8   bHidden;               // 0x086  the golfer is not updated or drawn (a menu message sets
                                 //        it; a change while nScreenKind is 3 calls
                                 //        FE_OnGolferHiddenChanged)
-    u8   b87;                   // 0x087
-    u8   b88;                   // 0x088
-    u8   b89;                   // 0x089
+    u8   bRefreshGolfer;        // 0x087  the golfer's ball logo and textures are to be put on again
+                                //        (FE_setupStreaming sets it)
+    u8   bDrawDisabled;         // 0x088  the golfer is not drawn; nothing sets it
+    u8   bUnread2;              // 0x089
     u8   bClearCache;           // 0x08A  FE_vClearGolferCache asked for the golfers to be freed;
                                 //        FE_vFreeUnusedCharacters does it once the loader is idle
     u8   unk8B;
-    s32  n8C;                   // 0x08C  the golfer id whose stream was opened last (-1: none)
-    u8   b90;                   // 0x090
-    u8   b91;                   // 0x091
+    s32  nStreamingGolferId;    // 0x08C  the golfer id whose stream was opened last (-1: none)
+    u8   bFreeAllBeforeLoad;    // 0x090  every golfer is freed before the next one loads
+                                //        (FE_StreamManageCRaPMemory)
+    u8   bCycleGolfers;         // 0x091  the next golfer of gFEGolferCycle is shown when the animation ends
     u8   unk92[2];
     CrAPGolfer aGolfer[CRAP_NUM_GOLFERS];   // 0x094
     CrAPGolfer* pShown;         // 0x0B4  the golfer shown
     CrAPGolfer* pLoadingGolfer; // 0x0B8  the golfer being loaded
-    s32  nBC;                   // 0x0BC  which of pShown, its pNext or its pPrev pLoadingGolfer is (0..2)
-    f32  mC0[4][4];             // 0x0C0
-    f32  v100[4];               // 0x100
-    f32  v110[4];               // 0x110
-    f32  v120[4];               // 0x120
-    f32  v130[4];               // 0x130
-    f32  f140;                  // 0x140
-    f32  f144;                  // 0x144
-    f32  f148;                  // 0x148
+    s32  nUnreadLoadingSlot;    // 0x0BC  which of pShown, its pNext or its pPrev pLoadingGolfer is (0..2)
+    f32  mModel[4][4];          // 0x0C0  the golfer display's model matrix, also given to the ball
+                                //        (FE_CrAPBall_DrawObject)
+    f32  vUnreadCamPos[4];      // 0x100
+    f32  vUnreadCamLook[4];     // 0x110
+    f32  vUnreadScreenVector1[4]; // 0x120  } constants picked by the screen kind (FE_SetupCamera)
+    f32  vUnreadScreenVector2[4]; // 0x130  }
+    f32  fUnreadRed;            // 0x140  } 0.1 while bDimmed is set, else 0.5
+    f32  fUnreadGreen;          // 0x144  }
+    f32  fUnreadBlue;           // 0x148  }
     f32  fAlpha;                // 0x14C  the golfer display's fade, 0..0.5 (FE_vUpdateGolferAll)
     u8   unk150[0x18C - 0x150];
-    u8   b18C;                  // 0x18C
+    u8   bUnreadDrawnOffscreen; // 0x18C
     u8   unk18D[3];
-    s32  n190;                  // 0x190  counts the golfers loaded
-    s32  n194;                  // 0x194  } the next golfer to show: a column and row of
-    s32  n198;                  // 0x198  } gFEGolferCycle
+    s32  nUnreadLoads;          // 0x190  counts the golfers loaded
+    s32  nCycleColumn;          // 0x194  } the next golfer to show: a column and row of
+    s32  nCycleRow;             // 0x198  } gFEGolferCycle
     f32  fFacing;               // 0x19C  } the way the golfer faces and the way he turns to, in
     f32  fTargetFacing;         // 0x1A0  } radians (FE_RotateCrAPModel, FE_SetCrapRotation)
     u8   unk1A4[0x1B0 - 0x1A4];
-    u8   b1B0;                  // 0x1B0
+    u8   bUnread3;              // 0x1B0
     u8   unk1B1[3];
     s32  nIdleCount;            // 0x1B4  idle clips played in a row (FE_vLoadNextCrAPAnim: after
                                 //        the fifth he turns to the front; -1 then)
@@ -1177,7 +1192,7 @@ void     CA_vSetCameraFieldOfView(CamLens* pLens, f32 fFov);   // sets the lens'
 u8       CamScript_DoesScriptTrackBall(CamShot* pShot);             // the shot's nLookAtKind is 0, 13..15 or
                                                                     // 23
 
-// GoCamera.c: works out the lens's fB0 from its field of view.
+// GoCamera.c: works out the lens's fFovScale from its field of view.
 void     CA_vUpdateInternalFieldOfViewData(CamLens* pLens);
 
 // ---- the camera paths' maths (CamUtils.c) -----------------------------------------------------
@@ -1419,7 +1434,7 @@ void     Camera_SetCameraPositionAndTargetWithSideVector(CamLens* pLens, f32* pP
 void     Camera_SetCameraPositionAndTargetWithOffsetAndScale(CamLens* pLens, f32* pPos, f32* pTarget,
                                                              f32* pCenter, f32* pScale);
 void     CA_vSetDefaultCamera(CamLens* pLens);
-void     CA_vSetCameraFlatSize(CamLens* pLens, f32 fB4, f32 fB8); // sets fB4 and fB8
+void     CA_vSetCameraFlatSize(CamLens* pLens, f32 fB4, f32 fB8); // sets fFlatWidth, fFlatHeight
 void     CA_vSetCameraProjectionMode(CamLens* pLens, s32 nType);  // sets nType
 void     VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeightRatio); // shadow.c
 CamLens* Camera_GetCurrentLens(void);                     // char.c

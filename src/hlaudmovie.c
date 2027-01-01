@@ -34,7 +34,7 @@ void Mov_Init(void) {
     request.flags.n = 0;
     request.nStealLevel = 2;
     request.flags.b.bNoReverb = 1;
-    request.flags.b.b10 = 1;
+    request.flags.b.bUnreadMovie = 1;
     request.flags.b.bLoops = 1;
     request.pfnCallback = NULL;
     request.pUser = NULL;
@@ -87,11 +87,11 @@ void Mov_Start(void) {
     params.flags.b.bVolume = 1;
     params.nVolume = 0x2FFF;
     params.nPan = 0;
-    params.n7 = 0x7F;
+    params.nSPan = 0x7F;
     Voc_Render(gMovieSound.pLeft, &params);
     params.nVolume = 0x2FFF;
     params.nPan = 0x7F;
-    params.n7 = 0x7F;
+    params.nSPan = 0x7F;
     Voc_Render(gMovieSound.pRight, &params);
     gMovieSound.nState = 2;
     AudLock_Unlock("Mov_Start");

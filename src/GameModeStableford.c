@@ -55,7 +55,7 @@ static u8 GameModeStableford_PlayerDoneHole(int nPlayer) {
 }
 
 // pfnSetupNextGolfer: with nSplitScreen 1 every player gets ready at once (GS_PRE_SHOT); otherwise
-// the next player (the mode's pfnGetHonors, kept in lbl_80282278) gets ready and the others wait
+// the next player (the mode's pfnGetHonors, kept in gCurrentPlayer) gets ready and the others wait
 // (GS_WAIT).
 static void GameModeStableford_SetupNextGolfer(void) {
     int i;
@@ -64,9 +64,9 @@ static void GameModeStableford_SetupNextGolfer(void) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
         }
     } else {
-        lbl_80282278 = gpGame->pfnGetHonors(5);
+        gCurrentPlayer = gpGame->pfnGetHonors(5);
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i == lbl_80282278) {
+            if (i == gCurrentPlayer) {
                 GOLFERSTATE_Set(GS_PRE_SHOT, i);
             } else {
                 GOLFERSTATE_Set(GS_WAIT, i);

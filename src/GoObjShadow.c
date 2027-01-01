@@ -33,7 +33,7 @@ f32 lbl_8028139C = 0.07f;       // half the quad's size
 f32 lbl_802813A0 = 0.01f;       // how far the shadow is pushed from the light point
 
 // Draws the player's ball shadow: a grey quad 0.14 across on the ground under the ball, pushed
-// 0.01 away from the session's light point (f5B3C, f5B44); nothing where there is no ground.
+// 0.01 away from the session's light point (fShadowLightX, fShadowLightZ); nothing where there is no ground.
 void fn_80093DB8(Ball* pBall, int nPlayer) {
     u16 aIndex[4] = {0, 1, 2, 3};
     f32 vAway[4];
@@ -51,9 +51,9 @@ void fn_80093DB8(Ball* pBall, int nPlayer) {
         RenderState_SetDrawFlags(0x70);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
-        vAway[0] = pBall->vPos[0] - gSession.f5B3C;
+        vAway[0] = pBall->vPos[0] - gSession.fShadowLightX;
         vAway[1] = 0.0f;
-        vAway[2] = pBall->vPos[2] - gSession.f5B44;
+        vAway[2] = pBall->vPos[2] - gSession.fShadowLightZ;
         vAway[3] = 1.0f;
         LLMath_Normalize3(vAway, vAway);
         Vec3_Scale(lbl_802813A0, vAway, vAway);

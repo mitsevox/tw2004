@@ -218,8 +218,8 @@ void fn_80029FC8(void);
 void fn_8002A020(void);
 
 // DepthField.c's textures: the half-size screen copy, and the two full-size image buffers.
-extern GxTexture lbl_801D5198;
-extern GxTexture lbl_801D51C8[2];
+extern GxTexture gDFScreenCopyTex;
+extern GxTexture gDFBufferTextures[2];
 
 // GoPostFx.c's textures: of its own screen copy (twice), and of the shared one.
 extern GxTexture lbl_801D4F80;

@@ -1,6 +1,6 @@
 // TibExt.c: the glue between EA's libraries (the EA Sports Bio's EASB.c, the shared file library,
 // TagFile, CRC32) and the game: memory, the real-time clock, and the memory-card callbacks
-// (lbl_80281970) the shared file library calls. The callbacks that take a device use its port
+// (gpTibExtCard) the shared file library calls. The callbacks that take a device use its port
 // (eDevice / 4) and slot (eDevice % 4); the last card call's error and result are kept for
 // SFIO_eProcessCallback, the library's update call.
 
@@ -33,7 +33,7 @@ static int  SFIO_eProcessCallback(int* pProcess, int* pResult);
 static void SFIO_vGetFileCallback(char* pFileName);
 
 TibExtCard lbl_80260D88;
-TibExtCard* lbl_80281970 = &lbl_80260D88;
+TibExtCard* gpTibExtCard = &lbl_80260D88;
 
 void* TibExtMemAlloc(u32 uHeapID, u32 uSize, u32 uAlign) {
     return Circular_MemAllocFunc(uSize, Circular_GetCurrentMemType(), uAlign, "TibExt.c", 42);
@@ -71,24 +71,24 @@ u32 TibExtCurrentTimeGet(void) {
 }
 
 SFIOFuncTable* SFIO_spGetCallbacks(void) {
-    lbl_80281970->fn.pfnProbe = SFIO_vFindCallback;
-    lbl_80281970->fn.pfn08 = SFIO_vFreeSpaceCallback;
-    lbl_80281970->fn.pfn0C = SFIO_vFreeEntryCallback;
-    lbl_80281970->fn.pfnStartProbe = SFIO_vMountCallback;
-    lbl_80281970->fn.pfnSelectDevice = SFIO_vUnMountCallback;
-    lbl_80281970->fn.pfnMount = SFIO_vOpenCallback;
-    lbl_80281970->fn.pfnOp19 = SFIO_vCloseCallback;
-    lbl_80281970->fn.pfn20 = SFIO_vCreateCallback;
-    lbl_80281970->fn.pfn24 = SFIO_vDeleteCallback;
-    lbl_80281970->fn.pfn28 = SFIO_vDestroyCallback;
-    lbl_80281970->fn.pfnRead = SFIO_vReadCallback;
-    lbl_80281970->fn.pfnWrite = SFIO_vWriteCallback;
-    lbl_80281970->fn.pfnSeek = SFIO_vSeekCallback;
-    lbl_80281970->fn.pfnOp18 = fn_80122834;
-    lbl_80281970->fn.pfn3C = fn_80122868;
-    lbl_80281970->fn.pfnUpdate = SFIO_eProcessCallback;
-    lbl_80281970->fn.pfn44 = SFIO_vGetFileCallback;
-    return &lbl_80281970->fn;
+    gpTibExtCard->fn.FindCallback = SFIO_vFindCallback;
+    gpTibExtCard->fn.FreeSpaceCallback = SFIO_vFreeSpaceCallback;
+    gpTibExtCard->fn.FreeEntryCallback = SFIO_vFreeEntryCallback;
+    gpTibExtCard->fn.MountCallback = SFIO_vMountCallback;
+    gpTibExtCard->fn.UnMountCallback = SFIO_vUnMountCallback;
+    gpTibExtCard->fn.OpenCallback = SFIO_vOpenCallback;
+    gpTibExtCard->fn.CloseCallback = SFIO_vCloseCallback;
+    gpTibExtCard->fn.CreateCallback = SFIO_vCreateCallback;
+    gpTibExtCard->fn.DeleteCallback = SFIO_vDeleteCallback;
+    gpTibExtCard->fn.DestroyCallback = SFIO_vDestroyCallback;
+    gpTibExtCard->fn.ReadCallback = SFIO_vReadCallback;
+    gpTibExtCard->fn.WriteCallback = SFIO_vWriteCallback;
+    gpTibExtCard->fn.SeekCallback = SFIO_vSeekCallback;
+    gpTibExtCard->fn.FlushCallback = fn_80122834;
+    gpTibExtCard->fn.SetAttrCallback = fn_80122868;
+    gpTibExtCard->fn.ProcessCallback = SFIO_eProcessCallback;
+    gpTibExtCard->fn.GetFileCallback = SFIO_vGetFileCallback;
+    return &gpTibExtCard->fn;
 }
 
 // Looks for the save file: the first of the card's files named like pSearchName that the library
@@ -111,7 +111,7 @@ static void SFIO_vFindCallback(char* pSearchName, int eDevice) {
     }
     for (i = 0; i < nFound; i++) {
         if (SFIOValidateFilename(apName[i])) {
-            strcpy(lbl_80281970->szFileName, apName[i]);
+            strcpy(gpTibExtCard->szFileName, apName[i]);
             SFIO_vSetCurrentError(0);
             SFIO_vSetCurrentResult(1);
             return;
@@ -123,17 +123,17 @@ static void SFIO_vFindCallback(char* pSearchName, int eDevice) {
 // The file library's error code for each card error, by -error: 0 for none, 17 for most.
 // fake match: EA's table starts 8-aligned after the 9-byte "TibExt.c"; plain s32 data is only
 // 4-aligned, and the cause is not known.
-s32 lbl_80194758[46] __attribute__((aligned(8))) = {
+s32 gTibExtCardErrorMap[46] __attribute__((aligned(8))) = {
     0,  17, 17, 3,  17, 17, 17, 17, 17, 17, 17, 17, 4,  17, 4,  17, 17, 17, 17, 17, 17, 17, 17,
     17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 14, 3,  14, 17, 17, 17, 17, 17, 17, 17, 17, 17,
 };
 
 static void SFIO_vSetCurrentError(s32 nCardError) {
-    lbl_80281970->nError = lbl_80194758[-nCardError];
+    gpTibExtCard->nError = gTibExtCardErrorMap[-nCardError];
 }
 
 static void SFIO_vSetCurrentResult(s32 n) {
-    lbl_80281970->n48 = n;
+    gpTibExtCard->nResult = n;
 }
 
 // The card's free space.
@@ -248,12 +248,12 @@ static void fn_80122868(int uHandle, u32 uValue) {
 // The library's update call: every card call here finishes at once, so the process is always
 // done (2); the error and result are the last call's.
 static int SFIO_eProcessCallback(int* pProcess, int* pResult) {
-    *pResult = lbl_80281970->n48;
+    *pResult = gpTibExtCard->nResult;
     *pProcess = 2;
-    return lbl_80281970->nError;
+    return gpTibExtCard->nError;
 }
 
 // The save file's name, as the probe found it.
 static void SFIO_vGetFileCallback(char* pFileName) {
-    snprintf(pFileName, 64, "%s", lbl_80281970->szFileName);
+    snprintf(pFileName, 64, "%s", gpTibExtCard->szFileName);
 }

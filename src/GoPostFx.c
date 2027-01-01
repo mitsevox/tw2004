@@ -224,7 +224,7 @@ void fn_80038314(void) {
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (lbl_801D5020[i].b0 && ViewController_IsActive(i)) {
             fn_80038A90(lbl_801D5020[i].aColour, lbl_801D5020[i].fX, lbl_801D5020[i].fY,
-                        lbl_801D5020[i].b1, i, lbl_80281B88 & 1);
+                        lbl_801D5020[i].b1, i, gDispFrameCount & 1);
             lbl_801D5020[i].b0 = 0;
         }
     }
@@ -236,7 +236,7 @@ void fn_800383A8(void) {
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (lbl_801D5090[i].b0 && ViewController_IsActive(i)) {
-            fn_80038724(lbl_80281B88 & 1, i, lbl_801D5090[i].f8, lbl_801D5090[i].f4);
+            fn_80038724(gDispFrameCount & 1, i, lbl_801D5090[i].f8, lbl_801D5090[i].f4);
             lbl_801D5090[i].b0 = 0;
         }
     }
@@ -381,7 +381,7 @@ void fn_80038968(void) {
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (lbl_801D5090[i].b0) {
-            fn_80038A2C(lbl_80281B88 & 1, RC_spGetCurrentRenderCtx());
+            fn_80038A2C(gDispFrameCount & 1, RC_spGetCurrentRenderCtx());
             return;
         }
     }
@@ -393,7 +393,7 @@ void fn_800389C0(void) {
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
         if (lbl_801D5090[i].b0) {
-            fn_80038A6C(lbl_80281B88 & 1, ViewController_GetRenderContext(i));
+            fn_80038A6C(gDispFrameCount & 1, ViewController_GetRenderContext(i));
         }
     }
 }
@@ -593,7 +593,7 @@ void fn_800390CC(int nField, RenderCamera* pCamera) {
     RenderView_SetUseCurrentMatrices(0);
     RenderState_Flush();
     RenderView_DrawPrimitive(0xA1, aXY, NULL, aUV, 2);
-    RenderState_SetRenderSurface(0, 512, 448, lbl_80281B88 & 1, 8, 1);
+    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, 8, 1);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);

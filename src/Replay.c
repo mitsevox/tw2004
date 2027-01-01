@@ -1,5 +1,5 @@
 // Replay.c: the shot replay. Before a shot it saves the player as he was and the conditions
-// (gReplayData, game.h, and the buffer at lbl_80281E48), keeps the spin he put on the ball, and
+// (gReplayData, game.h, and the buffer at gpReplayBuffer), keeps the spin he put on the ball, and
 // puts it all back to replay the shot or to take it back.
 
 #include "game.h"
@@ -7,20 +7,20 @@
 
 Replay gReplayData;
 
-ReplayBuffer* lbl_80281E48;
+ReplayBuffer* gpReplayBuffer;
 
 void REPLAY_InitModule(void) {
-    lbl_80281E48 = Circular_MemAllocFunc(sizeof(ReplayBuffer), MEMTYPE_LOW, 0, "Replay.c", 77);
-    lbl_80281E48->b1525C = 0;
+    gpReplayBuffer = Circular_MemAllocFunc(sizeof(ReplayBuffer), MEMTYPE_LOW, 0, "Replay.c", 77);
+    gpReplayBuffer->bUnreadRecording = 0;
 }
 
 void REPLAY_CloseModule(void) {
-    Circular_MemFreeFunc(lbl_80281E48);
-    lbl_80281E48 = NULL;
+    Circular_MemFreeFunc(gpReplayBuffer);
+    gpReplayBuffer = NULL;
 }
 
 void REPLAY_Init(void) {
-    gReplayData.bF10 = 0;
+    gReplayData.bShotSaved = 0;
 }
 
 // Before nPlayer's shot: save everything a replay of it needs (a new random seed, the player, his
@@ -31,31 +31,31 @@ void REPLAY_Save(int nPlayer) {
 
     if (gSession.bReplay) return;
     if (Player_IsCPU(nPlayer)) {
-        gReplayData.bF10 = 0;
+        gReplayData.bShotSaved = 0;
         return;
     }
     if (gPlayers[nPlayer].uFlags & 8) {
-        gReplayData.bF10 = 0;
+        gReplayData.bShotSaved = 0;
         return;
     }
     gSession.nSeed = Misc_RandFunc(RANDOM_GAME);
     Misc_SetSeedFunc(RANDOM_GAME, gSession.nSeed);
     gReplayData.nSeed = gSession.nSeed;
     Mem_cpy(&gReplayData.player, &gPlayers[nPlayer], sizeof(Player));
-    Mem_cpy(&lbl_80281E48->profile, &gpSaveData[nPlayer], sizeof(SaveProfile));
-    Mem_cpy(&lbl_80281E48->records, gSession.aCourseRecord, sizeof(SaveRecords));
-    lbl_80281E48->aQueueCount[0] = lbl_802822B8;
-    lbl_80281E48->aQueueCount[1] = lbl_802822B4;
-    lbl_80281E48->aQueueCount[2] = lbl_802822B0;
-    lbl_80281E48->aQueueCount[3] = lbl_802822AC;
-    lbl_80281E48->aQueueCount[4] = lbl_802822A8;
-    lbl_80281E48->aQueueCount[5] = lbl_802822A0;
-    lbl_80281E48->aQueueCount[6] = lbl_8028229C;
-    lbl_80281E48->aQueueCount[7] = lbl_80282298;
-    lbl_80281E48->aQueueCount[8] = lbl_80282294;
-    lbl_80281E48->aQueueCount[9] = lbl_80282290;
-    lbl_80281E48->aQueueCount[10] = lbl_8028228C;
-    lbl_80281E48->aQueueCount[11] = lbl_80282288;
+    Mem_cpy(&gpReplayBuffer->profile, &gpSaveData[nPlayer], sizeof(SaveProfile));
+    Mem_cpy(&gpReplayBuffer->records, gSession.aCourseRecord, sizeof(SaveRecords));
+    gpReplayBuffer->aQueueCount[0] = gNumRecordMessages;
+    gpReplayBuffer->aQueueCount[1] = gNumPrizeMessages;
+    gpReplayBuffer->aQueueCount[2] = gNumTrophyMessages;
+    gpReplayBuffer->aQueueCount[3] = gNumUnlockMessages;
+    gpReplayBuffer->aQueueCount[4] = gNumGolferUnlockMessages;
+    gpReplayBuffer->aQueueCount[5] = gNumUnshownMessages;
+    gpReplayBuffer->aQueueCount[6] = gNumTourAwardMessages;
+    gpReplayBuffer->aQueueCount[7] = gNumMedalMessages;
+    gpReplayBuffer->aQueueCount[8] = gNumQueue8Messages;
+    gpReplayBuffer->aQueueCount[9] = gNumQueue9Messages;
+    gpReplayBuffer->aQueueCount[10] = gNumEventWonMessages;
+    gpReplayBuffer->aQueueCount[11] = gNumLadderMessages;
     gReplayData.nCourse = Game_GetCourse();
     gReplayData.nHole = Game_GetCurHoleNum();
     gReplayData.nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
@@ -73,73 +73,74 @@ void REPLAY_Save(int nPlayer) {
         }
     }
     gReplayData.nWeatherAmount = 100.0f * fn_8006C630();
-    gReplayData.nF1A = Physics_GetGreenSpeedType();
-    gReplayData.nF1C = Physics_GetFairwaySpeedType();
-    gReplayData.nF1E = Physics_GetRoughLengthType();
-    gReplayData.fF08 = 0.0f;
-    gReplayData.fF0C = 0.0f;
+    gReplayData.nGreenSpeed = Physics_GetGreenSpeedType();
+    gReplayData.nFairwaySpeed = Physics_GetFairwaySpeedType();
+    gReplayData.nRough = Physics_GetRoughLengthType();
+    gReplayData.fForwardSpin = 0.0f;
+    gReplayData.fSideSpin = 0.0f;
     gSession.bReplay = 0;
-    gReplayData.bF10 = 1;
+    gReplayData.bShotSaved = 1;
 }
 
 // While in-flight replays are on, the saved player uses this controller.
 void REPLAY_ResetController(int nPlayer, int nController) {
-    if (gReplayData.bF10) {
+    if (gReplayData.bShotSaved) {
         gReplayData.player.nController = nController;
     }
 }
 
 // While in-flight replays are on, keep the spin put on the ball.
 void REPLAY_SaveSpin(int nPlayer, f32 fForwardSpin, f32 fSideSpin) {
-    if (gReplayData.bF10) {
-        gReplayData.fF08 = fForwardSpin;
-        gReplayData.fF0C = fSideSpin;
+    if (gReplayData.bShotSaved) {
+        gReplayData.fForwardSpin = fForwardSpin;
+        gReplayData.fSideSpin = fSideSpin;
     }
 }
 
 // The saved spin, or none when in-flight replays are off.
 void REPLAY_GetSpin(int nPlayer, f32* pForwardSpin, f32* pSideSpin) {
-    if (gReplayData.bF10) {
-        *pForwardSpin = gReplayData.fF08;
-        *pSideSpin = gReplayData.fF0C;
+    if (gReplayData.bShotSaved) {
+        *pForwardSpin = gReplayData.fForwardSpin;
+        *pSideSpin = gReplayData.fSideSpin;
     } else {
         *pForwardSpin = 0.0f;
         *pSideSpin = 0.0f;
     }
 }
 
-// Starts replaying nPlayer's saved shot: the seed, the player (keeping his ball, uFlags and fEEC,
-// and setting uFlags bit 0), the record tables, his save profile and the UI queues come back.
+// Starts replaying nPlayer's saved shot: the seed, the player (keeping his ball, uFlags and
+// timedReactionDist, and setting uFlags bit 0), the record tables, his save profile and the UI queues
+// come back.
 void REPLAY_Play(int nPlayer) {
     Ball ball;
     u32 uFlags;
     f32 fEEC;
 
-    if (gReplayData.bF10) {
+    if (gReplayData.bShotSaved) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
         Mem_cpy(&ball, &gPlayers[nPlayer].ballBefore, sizeof(Ball));
         uFlags = gPlayers[nPlayer].uFlags;
-        fEEC = gPlayers[nPlayer].fEEC;
+        fEEC = gPlayers[nPlayer].timedReactionDist;
         Mem_cpy(&gPlayers[nPlayer], &gReplayData.player, sizeof(Player));
         Mem_cpy(&gPlayers[nPlayer].ballBefore, &ball, sizeof(Ball));
         gPlayers[nPlayer].uFlags = uFlags;
-        gPlayers[nPlayer].fEEC = fEEC;
+        gPlayers[nPlayer].timedReactionDist = fEEC;
         gPlayers[nPlayer].uFlags |= 1;
-        gPlayers[nPlayer].swing.unk630 = 0;
-        Mem_cpy(gSession.aCourseRecord, &lbl_80281E48->records, sizeof(SaveRecords));
-        Mem_cpy(&gpSaveData[nPlayer], &lbl_80281E48->profile, sizeof(SaveProfile));
-        lbl_802822B8 = lbl_80281E48->aQueueCount[0];
-        lbl_802822B4 = lbl_80281E48->aQueueCount[1];
-        lbl_802822B0 = lbl_80281E48->aQueueCount[2];
-        lbl_802822AC = lbl_80281E48->aQueueCount[3];
-        lbl_802822A8 = lbl_80281E48->aQueueCount[4];
-        lbl_802822A0 = lbl_80281E48->aQueueCount[5];
-        lbl_8028229C = lbl_80281E48->aQueueCount[6];
-        lbl_80282298 = lbl_80281E48->aQueueCount[7];
-        lbl_80282294 = lbl_80281E48->aQueueCount[8];
-        lbl_80282290 = lbl_80281E48->aQueueCount[9];
-        lbl_8028228C = lbl_80281E48->aQueueCount[10];
-        lbl_80282288 = lbl_80281E48->aQueueCount[11];
+        gPlayers[nPlayer].swing.tcsInitialized = 0;
+        Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(SaveRecords));
+        Mem_cpy(&gpSaveData[nPlayer], &gpReplayBuffer->profile, sizeof(SaveProfile));
+        gNumRecordMessages = gpReplayBuffer->aQueueCount[0];
+        gNumPrizeMessages = gpReplayBuffer->aQueueCount[1];
+        gNumTrophyMessages = gpReplayBuffer->aQueueCount[2];
+        gNumUnlockMessages = gpReplayBuffer->aQueueCount[3];
+        gNumGolferUnlockMessages = gpReplayBuffer->aQueueCount[4];
+        gNumUnshownMessages = gpReplayBuffer->aQueueCount[5];
+        gNumTourAwardMessages = gpReplayBuffer->aQueueCount[6];
+        gNumMedalMessages = gpReplayBuffer->aQueueCount[7];
+        gNumQueue8Messages = gpReplayBuffer->aQueueCount[8];
+        gNumQueue9Messages = gpReplayBuffer->aQueueCount[9];
+        gNumEventWonMessages = gpReplayBuffer->aQueueCount[10];
+        gNumLadderMessages = gpReplayBuffer->aQueueCount[11];
         gSession.bReplay = 1;
     }
 }
@@ -154,35 +155,35 @@ void REPLAY_Stop(void) {
 // Puts back what REPLAY_Save saved before nPlayer's shot (the player whole, his save profile, the
 // record tables and the UI queues), then Ter_StopCrowdAnimation(1).
 void REPLAY_Restore(int nPlayer) {
-    if (gReplayData.bF10) {
+    if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer], &gReplayData.player, sizeof(Player));
-        Mem_cpy(&gpSaveData[nPlayer], &lbl_80281E48->profile, sizeof(SaveProfile));
-        Mem_cpy(gSession.aCourseRecord, &lbl_80281E48->records, sizeof(SaveRecords));
-        lbl_802822B8 = lbl_80281E48->aQueueCount[0];
-        lbl_802822B4 = lbl_80281E48->aQueueCount[1];
-        lbl_802822B0 = lbl_80281E48->aQueueCount[2];
-        lbl_802822AC = lbl_80281E48->aQueueCount[3];
-        lbl_802822A8 = lbl_80281E48->aQueueCount[4];
-        lbl_802822A0 = lbl_80281E48->aQueueCount[5];
-        lbl_8028229C = lbl_80281E48->aQueueCount[6];
-        lbl_80282298 = lbl_80281E48->aQueueCount[7];
-        lbl_80282294 = lbl_80281E48->aQueueCount[8];
-        lbl_80282290 = lbl_80281E48->aQueueCount[9];
-        lbl_8028228C = lbl_80281E48->aQueueCount[10];
-        lbl_80282288 = lbl_80281E48->aQueueCount[11];
-        gPlayers[nPlayer].swing.unk630 = 0;
+        Mem_cpy(&gpSaveData[nPlayer], &gpReplayBuffer->profile, sizeof(SaveProfile));
+        Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(SaveRecords));
+        gNumRecordMessages = gpReplayBuffer->aQueueCount[0];
+        gNumPrizeMessages = gpReplayBuffer->aQueueCount[1];
+        gNumTrophyMessages = gpReplayBuffer->aQueueCount[2];
+        gNumUnlockMessages = gpReplayBuffer->aQueueCount[3];
+        gNumGolferUnlockMessages = gpReplayBuffer->aQueueCount[4];
+        gNumUnshownMessages = gpReplayBuffer->aQueueCount[5];
+        gNumTourAwardMessages = gpReplayBuffer->aQueueCount[6];
+        gNumMedalMessages = gpReplayBuffer->aQueueCount[7];
+        gNumQueue8Messages = gpReplayBuffer->aQueueCount[8];
+        gNumQueue9Messages = gpReplayBuffer->aQueueCount[9];
+        gNumEventWonMessages = gpReplayBuffer->aQueueCount[10];
+        gNumLadderMessages = gpReplayBuffer->aQueueCount[11];
+        gPlayers[nPlayer].swing.tcsInitialized = 0;
         Ter_StopCrowdAnimation(1);
     }
 }
 
 void REPLAY_RecordStart(void) {
     if (!gSession.bReplay) {
-        lbl_80281E48->b1525C = 1;
+        gpReplayBuffer->bUnreadRecording = 1;
     }
 }
 
 void REPLAY_RecordStop(void) {
     if (!gSession.bReplay) {
-        lbl_80281E48->b1525C = 0;
+        gpReplayBuffer->bUnreadRecording = 0;
     }
 }

@@ -52,11 +52,12 @@ static void GameMode26_PreSwing(void);
 static u8   GameMode26_GetWinner(s32* pnWinner);
 
 // Game mode 26's setup (GM_SetModeType): its callbacks; no gimmes, mulligans, stroke limit,
-// GameBreakers (b285), flight speed buttons or in-flight replays (bAllowSpeedSlowButtons, b287),
-// yardage or bumped obstructions; two players (Session_SetNumPlayers), split screen as chosen (gSplitScreen;
-// GM_SetSplitScreenForMode turns it on for this mode). No longest drive yet, the 120-frame winner
-// countdown and the intro comment reset, and the per-player score sounds (400 / 800 / 1200)
-// cleared. The winner is not reset here (GameMode26_StartEvent, GameMode26_RestartHole).
+// GameBreakers (bAllowGameBreakers), flight speed buttons or in-flight replays
+// (bAllowSpeedSlowButtons, bAllowReplays), yardage or bumped obstructions; two players
+// (Session_SetNumPlayers), split screen as chosen (gSplitScreen; GM_SetSplitScreenForMode turns it
+// on for this mode). No longest drive yet, the 120-frame winner countdown and the intro comment
+// reset, and the per-player score sounds (400 / 800 / 1200) cleared. The winner is not reset here
+// (GameMode26_StartEvent, GameMode26_RestartHole).
 void GameMode26_Init(void) {
     s32 i;
 
@@ -79,16 +80,16 @@ void GameMode26_Init(void) {
     gpGame->bAllowHoleRestart = 1;
     gpGame->bDoFlyBy = 0;
     gpGame->bDoMidholeFlyBy = 0;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
     gpGame->bAllowGameBreakers = 0;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->bAllowSpeedSlowButtons = 0;
-    gpGame->b287 = 0;
+    gpGame->bAllowReplays = 0;
     gpGame->bAllowEnvironmentSounds = 0;
-    gpGame->b289 = 0;
-    gpGame->b28A = 0;
+    gpGame->bAllowCameraCollision = 0;
+    gpGame->bAllowSpecialSwings = 0;
     gpGame->bBumpObstructions = 0;
     gpGame->bShowYardage = 0;
     gpGame->nPreShotAnimationsMode = GM_ANIMS_OFF;
@@ -474,7 +475,7 @@ static void GameMode26_RestartHole(void) {
 // Every player's contest values cleared: drives, fair drives, longest drive, score (nDriveScore),
 // average, total and the counts per kind (0xEA0..0xEDC; vBestDrivePos stays), each score sent to
 // the scoreboard (message 0x42); then GameMode26_AfterClearStats (empty). Unlike
-// GameMode22_ClearPlayerStats it leaves the current player (lbl_80282278) as it is.
+// GameMode22_ClearPlayerStats it leaves the current player (gCurrentPlayer) as it is.
 static void GameMode26_ClearPlayerStats(void) {
     s32 i;
 

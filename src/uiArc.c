@@ -27,13 +27,13 @@ static f32 uiArc_StrippedFn2(f32 x) {
     return (1.0f / 511.0f) * x;
 }
 
-// Draw pArc, an arc element of the menu UI: nSegments quads from its inner radii (v20 times the
-// outer radii with flag 1, else 0: a pie) to its outer radii v28 (across, down), from fStart to
-// fEnd degrees (flag 0x10: the whole circle), textured like UIPoly_Draw's polygons (in the menus,
-// game type 3, 'txf2' bank n0 + u8), the texture offset by v18 and turned by nQuarterTurns. Its
-// colour is colorA (flag 0x20: shaded from colorA to colorB along the arc; with flag 4 and not 2,
-// white with only the colours' alpha). Drawing stops at the first segment whose four corners are
-// all transparent. a and b are unused: UIArc_ProcessMessage passes 0, 0.
+// Draw pArc, an arc element of the menu UI: nSegments quads from its inner radii (vInnerRadii times
+// the outer radii with flag 1, else 0: a pie) to its outer radii vOuterRadii (across, down), from
+// fStart to fEnd degrees (flag 0x10: the whole circle), textured like UIPoly_Draw's polygons (in the
+// menus, game type 3, 'txf2' bank nEntry + nBankOffset), the texture offset by vTexOffset and turned
+// by nQuarterTurns. Its colour is colorA (flag 0x20: shaded from colorA to colorB along the arc; with
+// flag 4 and not 2, white with only the colours' alpha). Drawing stops at the first segment whose four
+// corners are all transparent. a and b are unused: UIArc_ProcessMessage passes 0, 0.
 static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     FEVertex aVtx[4];
     Vec4 aPos[4];
@@ -98,19 +98,20 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     pAdd = UITransform_GetCurrent();
     gpUIArcColourMul = &UISGetColorMultipler()->r;
     gpUIArcColourAdd = &UISGetColorAdditive()->r;
-    if (pArc->n2 != -1) {
-        pEntry = gpFrontEnd->pFile->p8->apTables[pArc->n2]->apEntries[pArc->n0];
-        pName = pEntry->szC;    // fake match: EA takes the name's address before the flag tests
-        if (pEntry->u0 & 1) {
+    if (pArc->nTable != -1) {
+        pEntry = gpFrontEnd->pFile->pTables->apTables[pArc->nTable]->apEntries[pArc->nEntry];
+        pName = pEntry->szName;    // fake match: EA takes the name's address before the flag tests
+        if (pEntry->uFlags & 1) {
             if (gSession.nGameType == GAMESTATE_FE_RUN) {
-                pBank = gFEtmBanks[pArc->n0 + pArc->u8];
+                pBank = gFEtmBanks[pArc->nEntry + pArc->nBankOffset];
                 RenderState_SetBankTexture(pBank, UI_GetTexBankFirstTexture(pBank));
             } else {
                 nBank = UI_GetTextureBankIndex(pName);
-                RenderState_SetBankTexture(gpFrontEnd->p8->ap4[nBank], pEntry->p4);
+                RenderState_SetBankTexture(gpFrontEnd->pTextureBanks->apTextureBanks[nBank],
+                                           pEntry->pResource);
             }
-        } else if (pEntry->u0 & 2) {
-            pPict = (LLPict*)pEntry->p8;
+        } else if (pEntry->uFlags & 2) {
+            pPict = (LLPict*)pEntry->pColorOrPict;
             RenderState_SetPicture(pPict);
         }
         RenderState_SetDrawFlags(0x50);
@@ -119,20 +120,20 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     fInnerX = fInnerY = 0.0f;
-    vScale[0] = (1.0f / 511.0f) * pColour->w40.a[0];
-    vScale[1] = (1.0f / 511.0f) * pColour->w40.a[1];
-    vScale[2] = (1.0f / 511.0f) * pColour->w40.a[2];
-    vScale[3] = (1.0f / 511.0f) * pColour->w40.a[3];
-    vAdd[0] = pAdd->f50[0];
-    vAdd[1] = pAdd->f50[1];
-    vAdd[2] = pAdd->f50[2];
-    vAdd[3] = pAdd->f5C;
+    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.a[0];
+    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.a[1];
+    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.a[2];
+    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a[3];
+    vAdd[0] = pAdd->vColorAdd[0];
+    vAdd[1] = pAdd->vColorAdd[1];
+    vAdd[2] = pAdd->vColorAdd[2];
+    vAdd[3] = pAdd->fAlphaAdd;
 
     // the texture turned by nQuarterTurns: each corner's (u, v) offset
     nHi = (pArc->nQuarterTurns >> 1) & 1;
     nLo = (pArc->nQuarterTurns & 1) ^ nHi;
-    fU = pArc->v18[0];
-    fV = pArc->v18[1];
+    fU = pArc->vTexOffset[0];
+    fV = pArc->vTexOffset[1];
     fU0[0] = nHi + fU;
     fV0[0] = fV + !nLo;
     fU1[0] = fU + nLo;
@@ -154,11 +155,11 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     if (fStart > fEnd) {
         fStart -= 2.0f * PI;
     }
-    fOuterX = pArc->v28[0];
-    fOuterY = pArc->v28[1];
+    fOuterX = pArc->vOuterRadii[0];
+    fOuterY = pArc->vOuterRadii[1];
     if (pArc->uFlags & 1) {
-        fInnerX = pArc->v20[0] * fOuterX;
-        fInnerY = pArc->v20[1] * fOuterY;
+        fInnerX = pArc->vInnerRadii[0] * fOuterX;
+        fInnerY = pArc->vInnerRadii[1] * fOuterY;
     }
     fStep = (fEnd - fStart) / pArc->nSegments;
     // fake match: white-colour branches assign B, G, R in EA's FPR order.
@@ -275,7 +276,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
         UIPoly_UnpackVertex(&aVtx[1], &aPos[1].x, aUV[1], aColour[1], vScale, vAdd);
         UIPoly_UnpackVertex(&aVtx[2], &aPos[2].x, aUV[2], aColour[2], vScale, vAdd);
         UIPoly_UnpackVertex(&aVtx[3], &aPos[3].x, aUV[3], aColour[3], vScale, vAdd);
-        if (pArc->n2 != -1 && (pEntry->u0 & 2)) {
+        if (pArc->nTable != -1 && (pEntry->uFlags & 2)) {
             // a movie's picture fills only part of its texture
             UI_GetPictureUVScale(vPictUV, pPict);
             aUV[0][0] *= vPictUV[0];
@@ -298,7 +299,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
         RenderState_Flush();
         if (aColour[0][3] != 0.0f || aColour[1][3] != 0.0f || aColour[2][3] != 0.0f
             || aColour[3][3] != 0.0f) {
-            if (pArc->n2 == -1) {
+            if (pArc->nTable == -1) {
                 RenderView_DrawPrimitive(0xA0, &aOut[0].x, aColour[0], NULL, 4);
             } else {
                 RenderView_DrawPrimitive(0xA0, &aOut[0].x, aColour[0], aUV[0], 4);
@@ -317,21 +318,21 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
 void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 n, MsgArg* pArgs) {
     switch (nMsg) {
     case -1:
-        UI_LoadEntryPicture(pArc->n2, pArc->n0, pArc->u8, 0, 0);
+        UI_LoadEntryPicture(pArc->nTable, pArc->nEntry, pArc->nBankOffset, 0, 0);
         return;
     case -2:
         UIArc_Draw(pArc, 0, 0);
         return;
     case -3:
-        UI_ReleaseEntryPicture(pArc->n2, pArc->n0, pArc->u8, 0, 0);
+        UI_ReleaseEntryPicture(pArc->nTable, pArc->nEntry, pArc->nBankOffset, 0, 0);
         return;
     case 1:
-        pArc->v20[0] = pArgs[0].f;
-        pArc->v20[1] = pArgs[1].f;
+        pArc->vInnerRadii[0] = pArgs[0].f;
+        pArc->vInnerRadii[1] = pArgs[1].f;
         return;
     case 2:
-        pArc->v28[0] = pArgs[0].f;
-        pArc->v28[1] = pArgs[1].f;
+        pArc->vOuterRadii[0] = pArgs[0].f;
+        pArc->vOuterRadii[1] = pArgs[1].f;
         return;
     case 3:
         pArc->fStart = pArgs[0].f;
@@ -340,8 +341,8 @@ void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 n, MsgArg* pArgs) {
         pArc->fEnd = pArgs[0].f;
         return;
     case 5:
-        pArc->v18[0] = pArgs[0].f;
-        pArc->v18[1] = pArgs[1].f;
+        pArc->vTexOffset[0] = pArgs[0].f;
+        pArc->vTexOffset[1] = pArgs[1].f;
         return;
     case 6:
         pArc->colorA.r = pArgs[0].i;

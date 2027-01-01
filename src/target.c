@@ -7,9 +7,9 @@
 #include "unsorted/cull.h"
 
 // .bss / .sbss: defined in reverse address order
-TPlaceNode lbl_801D5CCC[85];
+TPlaceNode gPlaceBallNodes[85];
 TargetMarker lbl_801D5BF0[5];
-s32 lbl_80281E44;
+s32 gNumPlaceBallNodes;
 TexEntry* lbl_80281E40;
 TexBank* lbl_80281E3C;
 TexEntry* lbl_80281E38;
@@ -69,7 +69,7 @@ void TARGET_Init(void) {
     }
 }
 
-f32  Camera_GetLensFovScale(CamLens* pLens);      // char.c: the lens's fB0
+f32  Camera_GetLensFovScale(CamLens* pLens);      // char.c: the lens's fFovScale
 void GUI_ClubSelected(void);
 
 // Each frame: while the ball is being placed, the placement cursor; otherwise, for a human
@@ -174,7 +174,7 @@ void TARGET_RenderBallTarget(int nPlayer) {
     aShadowQuad[3][1] = 0.0f;
     aShadowQuad[3][2] = fShadow;
     LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vPos);
-    if (gPlayers[nPlayer].uFlagsEF0 & 2) {
+    if (gPlayers[nPlayer].uTargetFlags & 2) {
         aShadowQuad[0][1] -= 1.0f / 9.0f;
         aShadowQuad[1][1] -= 1.0f / 9.0f;
         aShadowQuad[2][1] -= 1.0f / 9.0f;
@@ -371,18 +371,20 @@ void TARGET_SetupTarget(int nPlayer) {
     lbl_801D5BF0[nPlayer].f24 = 0.2f;
 }
 
-// Stops the aim point: its turn and move inputs (fA5C, fA60) back to 0.
+// Stops the aim point: its turn and move inputs (rotationTargetMomentum, distanceTargetMomentum) back
+// to 0.
 void TARGET_ResetMomentums(int nPlayer) {
-    gPlayers[nPlayer].fA5C = 0.0f;
-    gPlayers[nPlayer].fA60 = 0.0f;
+    gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
+    gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
 }
 
-// A human moving the aim point with the stick: fA5C turns it about the ball (a degree a tick at
-// full stick, half that on a putt; slower the further the camera is from the ball), fA60 moves
-// it nearer or further along the aim, re-picking the club (not on shot kind 2) and the power. A
-// move past the shot's range (closer than 0.3 or 5, further than 180 feet on a putt, 30 on shot
-// kind 2, else the longest usable club) is undone and fA60 parked at -1000 or 1000, where later
-// calls skip it. Returns 1 when either input was non-zero (an undone move too).
+// A human moving the aim point with the stick: rotationTargetMomentum turns it about the ball (a
+// degree a tick at full stick, half that on a putt; slower the further the camera is from the ball),
+// distanceTargetMomentum moves it nearer or further along the aim, re-picking the club (not on shot
+// kind 2) and the power. A move past the shot's range (closer than 0.3 or 5, further than 180 feet on
+// a putt, 30 on shot kind 2, else the longest usable club) is undone and distanceTargetMomentum parked
+// at -1000 or 1000, where later calls skip it. Returns 1 when either input was non-zero (an undone
+// move too).
 u8 TARGET_UpdateMomentums(int nPlayer) {
     f32  fZoom;
     f32  fSin;
@@ -409,22 +411,22 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             Camera_GetLens(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0])));
 
     // the turn eases off towards 0
-    if (gPlayers[nPlayer].fA5C < 0.0f) {
-        gPlayers[nPlayer].fA5C += 0.05f;
-        if (gPlayers[nPlayer].fA5C > 0.0f) {
-            gPlayers[nPlayer].fA5C = 0.0f;
+    if (gPlayers[nPlayer].rotationTargetMomentum < 0.0f) {
+        gPlayers[nPlayer].rotationTargetMomentum += 0.05f;
+        if (gPlayers[nPlayer].rotationTargetMomentum > 0.0f) {
+            gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
         }
-    } else if (gPlayers[nPlayer].fA5C > 0.0f) {
-        gPlayers[nPlayer].fA5C -= 0.05f;
-        if (gPlayers[nPlayer].fA5C < 0.0f) {
-            gPlayers[nPlayer].fA5C = 0.0f;
+    } else if (gPlayers[nPlayer].rotationTargetMomentum > 0.0f) {
+        gPlayers[nPlayer].rotationTargetMomentum -= 0.05f;
+        if (gPlayers[nPlayer].rotationTargetMomentum < 0.0f) {
+            gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
         }
     }
-    if (0.0f != gPlayers[nPlayer].fA5C) {
+    if (0.0f != gPlayers[nPlayer].rotationTargetMomentum) {
         bMoved = 1;
-        fTurn = PI / 180.0f * gPlayers[nPlayer].fA5C;
+        fTurn = PI / 180.0f * gPlayers[nPlayer].rotationTargetMomentum;
         if (gPlayers[nPlayer].nShotKind == 0) {
-            fTurn = PI / 360.0f * gPlayers[nPlayer].fA5C;
+            fTurn = PI / 360.0f * gPlayers[nPlayer].rotationTargetMomentum;
         }
         fn_8006A964(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])->vOrigin,
                     gPlayers[nPlayer].vBall, vToCamera);
@@ -454,22 +456,22 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     }
 
     Vec3Copy(gPlayers[nPlayer].vTarget, vSaved);
-    if (1000.0f == fabsf(gPlayers[nPlayer].fA60)) {
+    if (1000.0f == fabsf(gPlayers[nPlayer].distanceTargetMomentum)) {
         return bMoved;
     }
     // the push eases off towards 0
-    if (gPlayers[nPlayer].fA60 < 0.0f) {
-        gPlayers[nPlayer].fA60 += 3.0f * gSession.fFrameTime;
-        if (gPlayers[nPlayer].fA60 > 0.0f) {
-            gPlayers[nPlayer].fA60 = 0.0f;
+    if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f) {
+        gPlayers[nPlayer].distanceTargetMomentum += 3.0f * gSession.fFrameTime;
+        if (gPlayers[nPlayer].distanceTargetMomentum > 0.0f) {
+            gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
         }
-    } else if (gPlayers[nPlayer].fA60 > 0.0f) {
-        gPlayers[nPlayer].fA60 -= 3.0f * gSession.fFrameTime;
-        if (gPlayers[nPlayer].fA60 < 0.0f) {
-            gPlayers[nPlayer].fA60 = 0.0f;
+    } else if (gPlayers[nPlayer].distanceTargetMomentum > 0.0f) {
+        gPlayers[nPlayer].distanceTargetMomentum -= 3.0f * gSession.fFrameTime;
+        if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f) {
+            gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
         }
     }
-    if (0.0f != gPlayers[nPlayer].fA60) {
+    if (0.0f != gPlayers[nPlayer].distanceTargetMomentum) {
         if (gPlayers[nPlayer].nShotKind == 0 || gPlayers[nPlayer].nShotKind == 2) {
             fStep = 0.2f;
             fMin = 0.3f;
@@ -477,7 +479,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             fMin = 5.0f;
         }
         bMoved = 1;
-        fStep *= gSession.fFrameTime * (60.0f * gPlayers[nPlayer].fA60);
+        fStep *= gSession.fFrameTime * (60.0f * gPlayers[nPlayer].distanceTargetMomentum);
         fSin = sinf(gPlayers[nPlayer].fAim);
         fCos = cosf(gPlayers[nPlayer].fAim);
         fDX = fStep * -fSin;
@@ -487,9 +489,9 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         fn_8006A964(gPlayers[nPlayer].vTarget, gPlayers[nPlayer].vBall, vDir);
         vDir[1] = 0.0f;
         fAimDist = Math_Sqrt(LLMath_LengthSquared3(vDir));
-        if (gPlayers[nPlayer].fA60 < 0.0f && fAimDist >= fMin) {
+        if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f && fAimDist >= fMin) {
             bInRange = 1;
-        } else if (gPlayers[nPlayer].fA60 > 0.0f
+        } else if (gPlayers[nPlayer].distanceTargetMomentum > 0.0f
                    && ((gPlayers[nPlayer].nShotKind == 0 && 3.0f * gPlayers[nPlayer].fDistance < 180.0f)
                        || (gPlayers[nPlayer].nShotKind == 2 && gPlayers[nPlayer].fDistance < 30.0f)
                        || (gPlayers[nPlayer].nShotKind != 0 && gPlayers[nPlayer].nShotKind != 2
@@ -524,10 +526,10 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             fn_80062C38();
             fn_8006A8B0();
         } else {
-            if (gPlayers[nPlayer].fA60 < 0.0f) {
-                gPlayers[nPlayer].fA60 = -1000.0f;
+            if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f) {
+                gPlayers[nPlayer].distanceTargetMomentum = -1000.0f;
             } else {
-                gPlayers[nPlayer].fA60 = 1000.0f;
+                gPlayers[nPlayer].distanceTargetMomentum = 1000.0f;
             }
             Vec3Copy(vSaved, gPlayers[nPlayer].vTarget);
         }
@@ -535,45 +537,45 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     return bMoved;
 }
 
-// The aim point's turn input (fA5C) ramps towards -1 (4.5 x the frame time a call).
+// The aim point's turn input (rotationTargetMomentum) ramps towards -1 (4.5 x the frame time a call).
 void fn_800690C0(int nPlayer) {
-    gPlayers[nPlayer].fA5C -= 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fA5C < -1.0f) {
-        gPlayers[nPlayer].fA5C = -1.0f;
+    gPlayers[nPlayer].rotationTargetMomentum -= 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].rotationTargetMomentum < -1.0f) {
+        gPlayers[nPlayer].rotationTargetMomentum = -1.0f;
     }
 }
 
-// The aim point's turn input (fA5C) ramps towards 1 (4.5 x the frame time a call).
+// The aim point's turn input (rotationTargetMomentum) ramps towards 1 (4.5 x the frame time a call).
 void fn_80069104(int nPlayer) {
-    gPlayers[nPlayer].fA5C += 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fA5C > 1.0f) {
-        gPlayers[nPlayer].fA5C = 1.0f;
+    gPlayers[nPlayer].rotationTargetMomentum += 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].rotationTargetMomentum > 1.0f) {
+        gPlayers[nPlayer].rotationTargetMomentum = 1.0f;
     }
 }
 
-// The aim point's move input (fA60) ramps towards 1 (4.5 x the frame time a call). 1000 holds
-// it; -1000 is reset to 0 first.
+// The aim point's move input (distanceTargetMomentum) ramps towards 1 (4.5 x the frame time a call).
+// 1000 holds it; -1000 is reset to 0 first.
 void fn_80069148(int nPlayer) {
-    if (1000.0f == gPlayers[nPlayer].fA60) return;
-    if (-1000.0f == gPlayers[nPlayer].fA60) {
-        gPlayers[nPlayer].fA60 = 0.0f;
+    if (1000.0f == gPlayers[nPlayer].distanceTargetMomentum) return;
+    if (-1000.0f == gPlayers[nPlayer].distanceTargetMomentum) {
+        gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].fA60 += 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fA60 > 1.0f) {
-        gPlayers[nPlayer].fA60 = 1.0f;
+    gPlayers[nPlayer].distanceTargetMomentum += 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].distanceTargetMomentum > 1.0f) {
+        gPlayers[nPlayer].distanceTargetMomentum = 1.0f;
     }
 }
 
-// The aim point's move input (fA60) ramps towards -1 (4.5 x the frame time a call). -1000 holds
-// it; 1000 is reset to 0 first.
+// The aim point's move input (distanceTargetMomentum) ramps towards -1 (4.5 x the frame time a call).
+// -1000 holds it; 1000 is reset to 0 first.
 void fn_800691B0(int nPlayer) {
-    if (-1000.0f == gPlayers[nPlayer].fA60) return;
-    if (1000.0f == gPlayers[nPlayer].fA60) {
-        gPlayers[nPlayer].fA60 = 0.0f;
+    if (-1000.0f == gPlayers[nPlayer].distanceTargetMomentum) return;
+    if (1000.0f == gPlayers[nPlayer].distanceTargetMomentum) {
+        gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].fA60 -= 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].fA60 < -1.0f) {
-        gPlayers[nPlayer].fA60 = -1.0f;
+    gPlayers[nPlayer].distanceTargetMomentum -= 4.5f * gSession.fFrameTime;
+    if (gPlayers[nPlayer].distanceTargetMomentum < -1.0f) {
+        gPlayers[nPlayer].distanceTargetMomentum = -1.0f;
     }
 }
 
@@ -610,14 +612,15 @@ void PlaceBall_Set(int nPlayer, f32* pPos) {
     }
 }
 
-// Zeroes the aim inputs (fA5C, fA60) and flags whether the ball can be placed at vPlacement.
+// Zeroes the aim inputs (rotationTargetMomentum, distanceTargetMomentum) and flags whether the ball
+// can be placed at vPlacement.
 void PlaceBall_ResetMomentums(int nPlayer) {
-    gPlayers[nPlayer].fA5C = 0.0f;
-    gPlayers[nPlayer].fA60 = 0.0f;
+    gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
+    gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
     if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].vPlacement)) {
-        gPlayers[nPlayer].uFlagsEF0 |= 1;
+        gPlayers[nPlayer].uTargetFlags |= 1;
     } else {
-        gPlayers[nPlayer].uFlagsEF0 &= ~1;
+        gPlayers[nPlayer].uTargetFlags &= ~1;
     }
 }
 
@@ -692,9 +695,9 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
             fGround = 1.2f;
             break;
         case SURFCLASS_NOT_PLAYABLE_e:
-            if (pSurface->f20 <= 0.9f) {
+            if (pSurface->fRollingFriction <= 0.9f) {
                 fGround = 1.0f;
-            } else if (pSurface->f20 <= 1.0f) {
+            } else if (pSurface->fRollingFriction <= 1.0f) {
                 fGround = 0.85f;
             } else {
                 fGround = 0.5f;
@@ -730,7 +733,7 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
         }
     }
     fX = fStep * gPlayers[nPlayer].fMomentumX;
-    gPlayers[nPlayer].vCBC[0] = fX;
+    gPlayers[nPlayer].vMoveStep[0] = fX;
 
     if (gPlayers[nPlayer].fMomentumZ < 0.0f) {
         gPlayers[nPlayer].fMomentumZ += 0.05f;
@@ -745,7 +748,7 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
     }
     fZ = fStep * gPlayers[nPlayer].fMomentumZ;
     bMoved = 1;
-    gPlayers[nPlayer].vCBC[2] = fZ;
+    gPlayers[nPlayer].vMoveStep[2] = fZ;
 
     if (gPlayers[nPlayer].fMomentumTurn < 0.0f) {
         gPlayers[nPlayer].fMomentumTurn += 0.05f;
@@ -818,16 +821,16 @@ u8 PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed) {
         }
     }
     if (PlaceBall_IsValidDropLocation(gPlayers[nPlayer].vPlacement)) {
-        gPlayers[nPlayer].uFlagsEF0 |= 1;
+        gPlayers[nPlayer].uTargetFlags |= 1;
     } else {
-        gPlayers[nPlayer].uFlagsEF0 &= ~1;
+        gPlayers[nPlayer].uTargetFlags &= ~1;
     }
     return bMoved;
 }
 
-// fMomentumZ (with nC38 set): as fn_80069148.
+// fMomentumZ (with nRunDelay set): as fn_80069148.
 void fn_80069A84(int nPlayer) {
-    if (gPlayers[nPlayer].nC38 == -1) return;
+    if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumZ) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumZ) {
         gPlayers[nPlayer].fMomentumZ = 0.0f;
@@ -838,9 +841,9 @@ void fn_80069A84(int nPlayer) {
     }
 }
 
-// fMomentumZ (with nC38 set): as fn_800691B0.
+// fMomentumZ (with nRunDelay set): as fn_800691B0.
 void fn_80069AFC(int nPlayer) {
-    if (gPlayers[nPlayer].nC38 == -1) return;
+    if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumZ) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumZ) {
         gPlayers[nPlayer].fMomentumZ = 0.0f;
@@ -851,9 +854,9 @@ void fn_80069AFC(int nPlayer) {
     }
 }
 
-// fMomentumX (with nC38 set): as fn_80069148.
+// fMomentumX (with nRunDelay set): as fn_80069148.
 void fn_80069B74(int nPlayer) {
-    if (gPlayers[nPlayer].nC38 == -1) return;
+    if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumX) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumX) {
         gPlayers[nPlayer].fMomentumX = 0.0f;
@@ -864,9 +867,9 @@ void fn_80069B74(int nPlayer) {
     }
 }
 
-// fMomentumX (with nC38 set): as fn_800691B0.
+// fMomentumX (with nRunDelay set): as fn_800691B0.
 void fn_80069BEC(int nPlayer) {
-    if (gPlayers[nPlayer].nC38 == -1) return;
+    if (gPlayers[nPlayer].nRunDelay == -1) return;
     if (-1000.0f == gPlayers[nPlayer].fMomentumX) return;
     if (1000.0f == gPlayers[nPlayer].fMomentumX) {
         gPlayers[nPlayer].fMomentumX = 0.0f;
@@ -1098,7 +1101,7 @@ void PlaceBall_RenderBallTarget(int nPlayer) {
     if (!bBall) {
         // the distances, under the marker and kept on screen
         fn_80012C84_SetFlags(0);
-        if (bInBounds && (gPlayers[nPlayer].uFlagsEF0 & 1)) {
+        if (bInBounds && (gPlayers[nPlayer].uTargetFlags & 1)) {
             fn_8006A9AC(lbl_801887CC);
         } else {
             fn_8006A9AC(lbl_801887DC);
@@ -1145,7 +1148,7 @@ void PlaceBall_SetupTarget(int nPlayer) {
 }
 
 // The loader of the hole's ball-placement network (NETWORK_TYPE_PLACE_BALL): the placement
-// outline. Each node is listed in lbl_801D5CCC, and any of its links that names the node itself is
+// outline. Each node is listed in gPlaceBallNodes, and any of its links that names the node itself is
 // cleared.
 void fn_8006A7A8(TNetwork* netPtr) {
     int i;
@@ -1154,15 +1157,15 @@ void fn_8006A7A8(TNetwork* netPtr) {
 
     lbl_80281E30 = netPtr;
     pNode = netPtr->aNodes;
-    lbl_80281E44 = 0;
+    gNumPlaceBallNodes = 0;
     for (i = 0; i < netPtr->nNumNodes; i++) {
-        lbl_801D5CCC[i].pNode = pNode;
+        gPlaceBallNodes[i].pNode = pNode;
         for (j = 0; j < 10; j++) {
             if (pNode->aLinks[j] == i) {
                 pNode->aLinks[j] = -1;
             }
         }
-        lbl_80281E44++;
+        gNumPlaceBallNodes++;
         pNode++;
     }
 }
@@ -1253,5 +1256,5 @@ f32 fn_8006A9FC(void) {
 
 // The font the current text settings draw with.
 LLFont* fn_8006AA3C(void) {
-    return lbl_80280DE0->apFonts[FO_spGetCurrentPacket()->nFont];
+    return gpUFontState->apFonts[FO_spGetCurrentPacket()->nFont];
 }

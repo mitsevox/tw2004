@@ -104,17 +104,17 @@ void DynObj_LoadBallLogos(TStreamData* pObject) {
 
     pBank = TX_spDownloadData(pObject, NULL, -2);
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if ((s8)gSession.aProfile[i].nOutfit >= 0) {
-            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aProfile[i].nOutfit]);
+        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
+            SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aProfile[i].nBallLogo]);
             SKA_PackName(&uSlot, gGolfBallLogoSlotNames[i]);
             TG_iFindTextureGroupAndTexture(uSlot, &pSlotBank, &pSlot);
             nLogo = TX_uiFindTextureIndexFromID(pBank, uLogo);
             pLogo = &pBank->pTextures[nLogo];
             // EA bug: this loop counts with the player loop's i
-            while (i < pLogo->n41) {
+            while (i < pLogo->nMips) {
                 Mem_cpy(pSlotBank->pPixels + pSlot->aMips[0].uPixels, pBank->pPixels
                         + pLogo->aMips[0].uPixels,
-                        pLogo->aMips[0].nC * 16);
+                        pLogo->aMips[0].nQuadWords * 16);
                 i++;
             }
         }
@@ -630,7 +630,7 @@ void DynObj_DrawGolfBalls(u8* pState) {
         if (!DynObj_bDrawBall(i)) {
             continue;
         }
-        if ((s8)gSession.aProfile[i].nOutfit >= 0) {
+        if ((s8)gSession.aProfile[i].nBallLogo >= 0) {
             pLogoA = gpDynObjState->apTeo10030[i];
             pLogoB = gpDynObjState->apTeo10040[i];
         } else {
@@ -641,7 +641,7 @@ void DynObj_DrawGolfBalls(u8* pState) {
             // port: NTSC rate; the frame's spin turn, scaled by the ball's radius squared
             fT = 59.94f / 60.0f;
             fT *= 59.94f * gSession.fFrameTime;    // port: NTSC rate
-            fT *= lbl_80283304;
+            fT *= gRealBallRadiusInSquared;
             fTurn = 60.0f;
             fTurn *= fT / 36.0f;
             Vec3_Scale(fTurn, gPlayers[i].ball.vSpin, aSpin);
@@ -725,7 +725,7 @@ void DynObj_DrawGolfBalls(u8* pState) {
             pLogoB->mObjToWorld[3][3] = 1.0f;
         }
         if (gPlayers[i].ball.nState != 2 && gPlayers[i].ball.nSurface >= 0) {
-            fSink = 1.0f - (gPlayers[i].ball.fLieModifier + gSurfaceTypes[gPlayers[i].ball.nSurface].f00);
+            fSink = 1.0f - (gPlayers[i].ball.fLieModifier + gSurfaceTypes[gPlayers[i].ball.nSurface].impactV);
             pBall->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusIn / 36.0f);
             if (pLogoA != NULL) {
                 pLogoA->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusIn / 36.0f);
@@ -798,7 +798,7 @@ f32 DynObj_GetBallPixels(int nPlayer) {
 
     pCamera = RC_spGetCurrentRenderCtx();
     pLens = Camera_GetLens(pCamera);
-    fRadius = gpDynObjState->pTeo10000->pModel->apLod[0]->pInfo->f64 * gGolfBallScale;
+    fRadius = gpDynObjState->pTeo10000->pModel->apLod[0]->pInfo->fRadius * gGolfBallScale;
     LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, &vPos.x);
     vPos.w = 1.0f;
     LLMath_mat44fltMultiply(pLens->mWorldToView, &vPos, &vAbove);

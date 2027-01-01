@@ -193,7 +193,7 @@ void SF_vUpdateSunFlare(s32 nView) {
                 = RC_vComputeRenderCtxWorldToPrimitiveCoordinate(ViewController_GetRenderContext(nView),
                         pState->v4, &pView->f98, &pView->f9C,
                               &pView->fA0);
-        pView->af90[1 - (lbl_80281B88 & 1)] = fn_8009A754(nView, pView);
+        pView->af90[1 - (gDispFrameCount & 1)] = fn_8009A754(nView, pView);
         fn_8009A3F4(nView);
     }
 }

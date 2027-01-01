@@ -17,7 +17,8 @@ u8   GameMode4_HasWonEvent(int nProfile, int nEvent);  // the profile has won it
 u8   GameMode4_IsEventOpen(int nProfile, int nEvent);  // the profile has won every event it needs
 u8   GameMode4_SelectEvent(int nProfile, int nEvent);  // makes it the current event if it may be played
 void GameMode4_StartEvent(void);                       // sets the session up for the current event
-int  GameMode4_GetEventN0(int nEvent);                 // LadderEvent.n0, the first word of its 'TCM ' record
+int  GameMode4_GetEventN0(int nEvent);                 // LadderEvent.nMenuOnlyValue, the first word of its
+                                                       // 'TCM ' record
 void GameMode4_GetEventName(int nEvent, char* szOut);  // its name
 int  GameMode4_GetEventTourStop(int nEvent);           // its tour stop number
 void GameMode4_RegisterStreamClients(void);

@@ -34,19 +34,19 @@ u8 gSitDevPredictionVoiced;     // such a situation's actions played something: 
 // (SitDev_NetworkLoadCallback) and stops watching any ball (SitDev_ClearBallThatWasHit).
 void SitDev_vInitModule(void) {
     Mem_set(gpSitDevData, 0, sizeof(SitDevData));
-    gpSitDevData->pE8 = NULL;
-    gpSitDevData->n13C = 0;
+    gpSitDevData->pLastResponse = NULL;
+    gpSitDevData->nEvents = 0;
     Network_RegisterLoadNetworkCallback(NETWORK_TYPE_COMMENTARY_ZONE, SitDev_NetworkLoadCallback);
     SitDev_ClearBallThatWasHit();
 }
 
-// Round end (fn_8006CDC4): frees the commentary scripts' buffers (SitDevData pD0 when set, pCC,
-// pGroupFlags) and forgets the loaded scripts (gpSitDevScripts).
+// Round end (fn_8006CDC4): frees the commentary scripts' buffers (SitDevData pOptionalBuffer when
+// set, pScriptObject, pGroupFlags) and forgets the loaded scripts (gpSitDevScripts).
 void SitDev_vCloseModule(void) {
-    if (gpSitDevData->pD0 != NULL) {
-        Circular_MemFreeFunc(gpSitDevData->pD0);
+    if (gpSitDevData->pOptionalBuffer != NULL) {
+        Circular_MemFreeFunc(gpSitDevData->pOptionalBuffer);
     }
-    Circular_MemFreeFunc(gpSitDevData->pCC);
+    Circular_MemFreeFunc(gpSitDevData->pScriptObject);
     Circular_MemFreeFunc(gpSitDevData->pGroupFlags);
     gpSitDevScripts = NULL;
 }
@@ -124,7 +124,7 @@ void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent) {
         // fall through
     case 25:
         SitDev_ClearEmotionStates();
-        for (i = 0; i < gpSitDevData->n13C; i++) {
+        for (i = 0; i < gpSitDevData->nEvents; i++) {
             if (gpSitDevData->aEvents[i].nEvent == 8 || gpSitDevData->aEvents[i].nEvent == 9 ||
                 gpSitDevData->aEvents[i].nEvent == 10 || gpSitDevData->aEvents[i].nEvent == 11) {
                 return;
@@ -132,11 +132,11 @@ void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent) {
         }
         break;
     }
-    pEvent = &gpSitDevData->aEvents[gpSitDevData->n13C];
+    pEvent = &gpSitDevData->aEvents[gpSitDevData->nEvents];
     pEvent->nPlayer = nWho;
     pEvent->nEvent = nEvent;
-    gpSitDevData->n13C++;
-    if (gpSitDevData->n13C == 1) {
+    gpSitDevData->nEvents++;
+    if (gpSitDevData->nEvents == 1) {
         SitDev_SetupStateVector(nWho, nEvent);
         if (nEvent == 20 || nEvent == 29) {
             SitDev_Vec3Sub(gPlayers[nPlayer].ballBefore.vPos, gPlayers[nPlayer].ball.vStart, vDiff);
@@ -169,7 +169,7 @@ void SitDev_ProcessEventQueue(void) {
     u8 nEvent;
 
     nEmotionPlayer = 5;
-    if (gpSitDevData->n13C == 0) {
+    if (gpSitDevData->nEvents == 0) {
         return;
     }
     pEntry = gpSitDevScripts->pSituations;
@@ -177,7 +177,7 @@ void SitDev_ProcessEventQueue(void) {
     for (i = 0; i < (int)gpSitDevScripts->nSituations; i++, pEntry++) {
         pData = gpSitDevData;
         bFound = 0;
-        for (j = 0; j < pData->n13C; j++) {
+        for (j = 0; j < pData->nEvents; j++) {
             pEvent = &pData->aEvents[j];
             if (pEvent->nEvent == 33) {
                 nEmotionPlayer = pEvent->nPlayer;
@@ -189,7 +189,7 @@ void SitDev_ProcessEventQueue(void) {
             }
         }
         if (bFound) {
-            if (pEntry->b2.s.nFileIndex != 22) {
+            if (pEntry->source.s.nFileIndex != 22) {
                 _SetStateVecAndCondition(gpSitDevData->aValue, 0, Game_CurHoleIndex() + 1, pData->aSetBits);
             }
             if (SitDev_ConditionsMatch(pEntry, gpSitDevData, pEvent->nPlayer) &&
@@ -200,7 +200,7 @@ void SitDev_ProcessEventQueue(void) {
                     gSitDevPredictionVoiced = 1;
                     gSitDevPredictionPending = 1;
                 }
-                SitDev_InvokeMultipleActions(pEntry, pEntry->b2.s.nFileIndex,
+                SitDev_InvokeMultipleActions(pEntry, pEntry->source.s.nFileIndex,
                                              gpSitDevData->aEvents[j].nPlayer, nEvent);
             }
         }
@@ -208,7 +208,7 @@ void SitDev_ProcessEventQueue(void) {
     if (nEmotionPlayer != 5 && gSitDevEmotionSet[nEmotionPlayer] == 0) {
         fn_8006AAB4(nEmotionPlayer, 5);
     }
-    gpSitDevData->n13C = 0;
+    gpSitDevData->nEvents = 0;
 }
 
 // Stores state value nIndex (pValues[nIndex] = uValue) and sets its bit in pSetBits, the bits

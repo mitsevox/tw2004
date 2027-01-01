@@ -41,21 +41,21 @@ void BufferPool_FreeAll(void) {
     gpBufferPool->n4 = 0;
     pBlock = gpBufferPool->aBlocks;
     for (i = 0; i < 20; i++) {
-        pBlock->u1000 = 0;
+        pBlock->uSize = 0;
         pBlock++;
     }
 }
 
 // The first free block of the display-list pool, searching from nNext (which moves past the blocks
 // in use); counts the hand-out in n4. The block is not marked used here: UObject3D.c records a
-// display list into it and stores its size in u1000. There is no end check: with all 20 blocks in
+// display list into it and stores its size in uSize. There is no end check: with all 20 blocks in
 // use it walks past the pool.
 BufferPoolBlock* BufferPool_GetFreeBlock(void) {
     BufferPoolBlock* pBlock;
 
     pBlock = &gpBufferPool->aBlocks[gpBufferPool->nNext];
     for (;;) {
-        if (pBlock->u1000 == 0) {
+        if (pBlock->uSize == 0) {
             break;
         }
         pBlock++;
@@ -157,7 +157,7 @@ void RenderState_Apply(void) {
                 if (fn_8002A3A4()) {
                     GXSetNumTexGens(1);
                     GXSetNumTevStages(2);
-                    fn_8002A3AC(*lbl_80280DC8);
+                    fn_8002A3AC(*gpConstantAlphaActive);
                     GXSetTevOrder(1, 0xFF, 0xFF, 4);
                     GXSetTevColorIn(1, 15, 15, 15, 10);
                     GXSetTevColorOp(1, 0, 0, 1, 1, 0);
@@ -227,13 +227,13 @@ void RenderState_Apply(void) {
         if (gRenderState.uFlags & 0x2) {
             if (fn_8002A3A4()) {
                 nStage = 1;
-                fn_8002A3AC(*lbl_80280DC8);
+                fn_8002A3AC(*gpConstantAlphaActive);
             }
             GXSetNumTexGens(1);
             GXSetTevOrder(nStage, 0, nStage, 4);
             if (fn_8002A3A4()) {
                 // both cases set the same stage
-                if (*lbl_80280DC8 != 0) {
+                if (*gpConstantAlphaActive != 0) {
                     GXSetTevColorIn(nStage, 15, 8, 10, 15);
                     GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                     GXSetTevAlphaIn(nStage, 7, 4, 0, 7);
@@ -244,7 +244,7 @@ void RenderState_Apply(void) {
                     GXSetTevAlphaIn(nStage, 7, 4, 0, 7);
                     GXSetTevAlphaOp(nStage, 0, 0, 1, 1, 0);
                 }
-            } else if (*lbl_80280DC8 != 0) {
+            } else if (*gpConstantAlphaActive != 0) {
                 GXSetTevColorIn(nStage, 15, 8, 10, 15);
                 GXSetTevColorOp(nStage, 0, 0, 1, 1, 0);
                 GXSetTevAlphaIn(nStage, 7, 4, 6, 7);
@@ -265,7 +265,7 @@ void RenderState_Apply(void) {
         if ((gRenderState.uFlags & 0x4) && gRenderState.pPict10C != NULL) {
             if (fn_8002A3A4()) {
                 nStage++;
-                fn_8002A3AC(*lbl_80280DC8);
+                fn_8002A3AC(*gpConstantAlphaActive);
             }
             GXLoadTexObj(&gRenderState.pPict10C->aTex[0], 0);
             GXLoadTexObj(&gRenderState.pPict10C->aTex[2], 1);
@@ -335,9 +335,9 @@ void RenderState_SetKColorAlpha(u8 nAlpha) {
     GXSetTevKColor(0, colour);
 }
 
-// Sets the flag byte *lbl_80280DC8 (LLTex.c) that the TEV setups read: nonzero while the constant
+// Sets the flag byte *gpConstantAlphaActive (LLTex.c) that the TEV setups read: nonzero while the constant
 // alpha is in use, so untextured stages take their alpha from TEV constant colour 0 instead of the
 // vertex colour.
 void RenderState_SetConstantAlphaActive(u8 bActive) {
-    *lbl_80280DC8 = bActive;
+    *gpConstantAlphaActive = bActive;
 }

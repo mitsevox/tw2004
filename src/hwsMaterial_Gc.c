@@ -12,12 +12,12 @@ static void HwsMaterial_SetupMaterials(SkinDesc* pDesc, s32 nUnused);
 // is NULL, in the loaded texture banks (TG_iFindTextureGroupAndTexture), and the entry's texture
 // scale and offset. An untextured entry, or a name not found, leaves the material with no texture
 // and no bank.
-void HwsMaterial_SetupMaterial(SkinDesc14* pEntry, SkinDesc18* pMaterial, TexBank* pBank) {
+void HwsMaterial_SetupMaterial(SkinMaterialEntry* pEntry, SkinMaterial* pMaterial, TexBank* pBank) {
     TexEntry* pTex;
     int nTex;
 
     pTex = NULL;
-    if (!(pEntry->uFlags & SKINDESC14_UNTEXTURED)) {
+    if (!(pEntry->uFlags & SKINMATERIALENTRY_UNTEXTURED)) {
         if (pBank == NULL) {
             TG_iFindTextureGroupAndTexture(pEntry->uId, &pBank, &pTex);
         } else {
@@ -43,7 +43,7 @@ static void HwsMaterial_SetupMaterials(SkinDesc* pDesc, s32 nUnused) {
     int i;
 
     if (pDesc->pMaterials == NULL) {
-        pDesc->pMaterials = Circular_MemAllocFunc(pDesc->nMaterials * sizeof(SkinDesc18), MEMTYPE_LOW,
+        pDesc->pMaterials = Circular_MemAllocFunc(pDesc->nMaterials * sizeof(SkinMaterial), MEMTYPE_LOW,
                                                   16, "hwsMaterial_Gc.c", 76);
     }
     for (i = 0; i < pDesc->nMaterials; i++) {

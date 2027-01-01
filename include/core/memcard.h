@@ -4,7 +4,7 @@
 //
 // A card is addressed as (nPort, nSlot): nPort is the GameCube's card slot (0 = slot A, 1 = slot B;
 // the CARD library's channel) and nSlot a multitap slot, always 0 here (one per port; MC_Connect
-// sets lbl_80282000[nPort] to 1 and lbl_80282008[nPort], "has a multitap", to 0).
+// sets gMCUnreadSlotsPerPort[nPort] to 1 and gbMCMultitapPluggedIn[nPort], "has a multitap", to 0).
 //
 // The save data is written and read as raw big-endian bytes (docs/game/formats/byte-order.md).
 
@@ -22,15 +22,16 @@
 typedef struct MCCardState {
     u32  uFlags;                // 0x00  MC_CARD_* below
     s32  nFreeBlocks;           // 0x04  free space, in whole sectors (CARDFreeBlocks' bytes, rounded up)
-    u32  aReplayUsed[1];        // 0x08  a bit per replay saved on the card (MC_RefreshMCReplayInfo; FE_MessageTable
-                                //       GM_vMCIsReplaySaved tests one)
-    u32  aNameUsed[1];          // 0x0C  a bit per aszName entry that holds a profile's name (MC_RefreshMCUserInfo)
+    u32  aReplayUsed[1];        // 0x08  a bit per replay saved on the card (MC_RefreshMCReplayInfo;
+                                //       FE_MessageTable GM_vMCIsReplaySaved tests one)
+    u32  aNameUsed[1];          // 0x0C  a bit per aszName entry that holds a profile's name
+                                //       (MC_RefreshMCUserInfo)
     char aszName[4][0x1D];      // 0x10  four names the menus show (FE_MessageTable GM_vMCGetUserNames)
     s32  nFreeFiles;           // 0x84  free directory entries (CARDFreeBlocks)
     s32  nSectorSize;           // 0x88  CARDProbeEx
     s32  nXferStart;            // 0x8C  CARDGetXferredBytes when an operation starts (fn_8009CB9C)
     s32  nMemSize;              // 0x90  the card's size (CARDProbeEx)
-    u8   b94;                   // 0x94  set when a format fails with an I/O error; a mount clears
+    u8   bFormatIOError;        // 0x94  set when a format fails with an I/O error; a mount clears
                                 //       it, but puts it back when the card turns out broken
     u8   unk95[3];
 } MCCardState;
@@ -60,7 +61,7 @@ typedef enum MCError {
                                 // but do not unmount after)
     MC_ERR_NOPERM       = -23,  // CARD_RESULT_NOPERM
     MC_ERR_BROKEN       = -24,  // CARD_RESULT_BROKEN
-    MC_ERR_IOERROR      = -25,  // CARD_RESULT_IOERROR; the card is then marked damaged (lbl_80281FD0)
+    MC_ERR_IOERROR      = -25,  // CARD_RESULT_IOERROR; the card is then marked damaged (gbMCCardIOError)
     MC_ERR_NOENT        = -26,  // CARD_RESULT_NOENT: no free directory entry
     MC_ERR_CANCELED     = -27,  // CARD_RESULT_CANCELED
     MC_ERR_UNKNOWN      = -28,  // any CARD result not handled
@@ -76,28 +77,30 @@ typedef enum MCError {
 typedef struct MCCardPos {
     s32  nPort;                 // 0x0
     s32  nSlot;                 // 0x4
-    s32  n8;                    // 0x8  a bit index into the save image's flags (MC.c)
+    s32  nIndex;                // 0x8  the replay's number in the save (-1: the first free one), or the
+                                //      player's profile slot
 } MCCardPos;
 LAYOUT_ASSERT(MCCardPos, 0xC);
 
 // A card position and a string, as MC_LoadUser takes them (the menus pass a name typed in).
 typedef struct MCCardPosStr {
     MCCardPos pos;              // 0x0
-    char* szC;                  // 0xC
+    char* szName;               // 0xC    the profile to load
 } MCCardPosStr;
 LAYOUT_ASSERT(MCCardPosStr, 0x10);
 
-// The memory-card screens' operations (lbl_8018C7D8): four sets of five, one set per kind of save
+// The memory-card screens' operations (gMCFileTypeOps): four sets of five, one set per kind of save
 // (MC_SetCurrentFileType picks one; set 0 is the game's save, starting with MC_SaveOptions and
-// MC_LoadOptions; set 3 is the EA Sports Bio's). apfn[4] gives the save's size on the card (startUp.c). The menus'
-// messages call them through MC_CallActionFnMemoryRequired and its neighbours with the card they picked.
+// MC_LoadOptions; set 3 is the EA Sports Bio's). apfn[4] gives the save's size on the card (startUp.c). The
+// menus' messages call them through MC_CallActionFnMemoryRequired and its neighbors with the card they
+// picked.
 typedef s32 (*MCOp)(MCCardPos* pPos);
 typedef struct MCOpSet {
     MCOp apfn[5];               // 0x00
 } MCOpSet;
 LAYOUT_ASSERT(MCOpSet, 0x14);
 
-extern MCOpSet lbl_8018C7D8[4];
+extern MCOpSet gMCFileTypeOps[4];
 
 // The operations do not all take the same payload: the menus' message GM_vMCCallActionFn builds op 0
 // and 3 an MCCardPos, op 1 an MCCardPosStr, op 2 the card alone and op 4 the card and a name.
@@ -126,7 +129,8 @@ LAYOUT_ASSERT(MCOpCardName, 0xC);
 typedef struct SaveTrailer {
     char aMagic[3];             // 0x0  "@BE" (MC_SaveGameIsValid also takes "@BD")
     u8   unk3;
-    u32  uChecksum;             // 0x4  MC_ComputeSaveGameCheckSum over the image up to here, this word read as 0
+    u32  uChecksum;             // 0x4  MC_ComputeSaveGameCheckSum over the image up to here, this word read
+                                //      as 0
 } SaveTrailer;
 LAYOUT_ASSERT(SaveTrailer, 0x8);
 
@@ -146,7 +150,7 @@ typedef struct SaveImage {
     SaveRecords records;        // 0x020CC
     Replay aReplay[NUM_SAVE_REPLAYS];           // 0x06CF8  saved shots (gReplayData)
     SaveProfile aProfile[NUM_SAVE_PROFILES];    // 0x0B8C0
-    s32  n4D0C0;                // 0x4D0C0  -> lbl_80281FF8 when MC_SAVE_4D0C0 is set
+    s32  nLastSavedProfile;     // 0x4D0C0  -> gMCLastSavedProfile when MC_SAVE_LAST_PROFILE is set
     SaveTrailer trailer;        // 0x4D0C4
     u8   unk4D0CC[MC_BUFFER_SIZE - 0x4D0CC];
 } SaveImage;
@@ -157,43 +161,45 @@ LAYOUT_ASSERT(SaveImage, MC_BUFFER_SIZE);
 #define MC_SAVE_RECORDS     0x0004
 #define MC_SAVE_PROFILE(n)  (0x8 << (n))    // aProfile[n]
 #define MC_SAVE_REPLAY(n)   (0x80 << (n))   // aReplay[n]
-#define MC_SAVE_4D0C0       0x1000          // n4D0C0
+#define MC_SAVE_LAST_PROFILE       0x1000          // nLastSavedProfile
 
-extern MCCardState lbl_801F1510[MC_NUM_PORTS][MC_NUM_SLOTS];
-extern u8    lbl_80281FD0[8];               // the card in this port had an I/O error: its
+extern MCCardState gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
+extern u8    gbMCCardIOError[8];            // the card in this port had an I/O error: its
                                             // operations fail with -25 until the next start
-extern s32   lbl_80282000[MC_NUM_PORTS];    // slots per port (1)
-extern u8    lbl_80282008[MC_NUM_PORTS];    // the port has a multitap (0)
+extern s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS]; // slots per port (1)
+extern u8    gbMCMultitapPluggedIn[MC_NUM_PORTS]; // the port has a multitap (0)
 
 // Two save file images, each reached through three pointers. MC_Gc.c allocates them, or borrows
 // skalib's scratch memory, and parks them in ARAM between uses. MC.c reads the card into the
 // first and builds what it writes in the second.
-extern SaveImage* lbl_80281FD8; // } the second image
-extern SaveImage* lbl_80281FDC; // }
-extern SaveImage* lbl_80281FE0; // }
-extern SaveImage* lbl_80281FE4; // } the first image
-extern SaveImage* lbl_80281FE8; // }
-extern SaveImage* lbl_80281FEC; // }
-extern s32   lbl_80281FF8;      // SaveImage.n4D0C0 of the save loaded (0 when it has none)
+extern SaveImage* gpMCUserWriteImage; // } the second image
+extern SaveImage* gpMCWriteImage; // }
+extern SaveImage* gpMCReplayWriteImage; // }
+extern SaveImage* gpMCUserReadImage; // } the first image
+extern SaveImage* gpMCReadImage; // }
+extern SaveImage* gpMCReplayReadImage; // }
+extern s32   gMCLastSavedProfile; // SaveImage.nLastSavedProfile of the save loaded (0 when it has none)
 
 // One entry of the list the 'eagm' stream object carries (MC_LoadEAGameListfromStream builds it, 0x4C bytes).
 typedef struct MCEagmEntry {
-    u8    b0;                   // 0x00  cleared when the list is loaded
+    u8    bFound;               // 0x00  one of the game's saves was found (MC_RecordEATitleByName); cleared
+                                //       when the list is loaded
     u8    unk1[3];
-    char* p4;                   // 0x04  n8 names of 16 characters each
-    s32   n8;                   // 0x08
+    char* pSlusNumbers;         // 0x04  nNumSlusNumbers game codes of 16 characters each, compared with a
+                                //       save's
+    s32   nNumSlusNumbers;      // 0x08
     char  szName[0x40];         // 0x0C
 } MCEagmEntry;
 LAYOUT_ASSERT(MCEagmEntry, 0x4C);
 
-extern u32   lbl_801F1100[4];   // a bit per 'eagm' entry, set when MC_RecordEATitleByName marks it
-extern u32   lbl_801F1110[256]; // the save checksum's CRC table (MC_FillCRCTable)
-extern MCEagmEntry* lbl_80281FF0;   // the 'eagm' list (MC_FreeEAGameList frees it)
-extern s32   lbl_80281FF4;      // its number of entries
-extern u32   lbl_80281FC0;     // the size parked in ARAM (MC_BUFFER_SIZE + 0x20)
-extern u32   lbl_80281FC4;      // the ARAM address they are parked at (0: none yet)
-extern TStreamData* lbl_80281FB8;       // the 'MCI ' object (fn_8009EB30)
-extern TStreamData* lbl_80281FBC;       // the 'MCB ' object (fn_8009EB38)
+extern u32   gMCUnreadEATitlesFound[4]; // a bit per 'eagm' entry, set when MC_RecordEATitleByName marks it
+extern u32   gMCCRCTable[256]; // the save checksum's CRC table (MC_FillCRCTable)
+extern MCEagmEntry* gpMCEATitles;   // the 'eagm' list (MC_FreeEAGameList frees it)
+extern s32   gMCNumEATitles;    // its number of entries
+extern u32   gMCSaveAramSize;  // the size parked in ARAM (MC_BUFFER_SIZE + 0x20)
+extern u32   gMCSaveAramAddress; // the ARAM address they are parked at (0: none yet)
+extern TStreamData* gpMCIconObject;     // the 'MCI ' object (fn_8009EB30)
+extern TStreamData* gpMCBannerObject;   // the 'MCB ' object (fn_8009EB38)
 
 // ---- MC_Gc.c ------------------------------------------------------------------------------------
 
@@ -236,7 +242,7 @@ s32  MC_SetAttributesOnFile(void);             // always 0
 s32  MC_GetFreeSpace(s32 nPort, s32 nSlot, s32* pnFreeBytes);   // the card's free space
 // The card's free directory entries. pName is not used.
 s32  MC_GetNumFreeEntries(s32 nPort, s32 nSlot, const char* pName, s32* pnFreeFiles);
-// Open the file noted in lbl_802813D8 (pName only picks the "EASB" extra); its number into pnFile.
+// Open the file noted in gMCCurrentFile (pName only picks the "EASB" extra); its number into pnFile.
 s32  MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile);
 s32  MC_CloseFile(s32 nFile);        // close open file nFile
 // Create pName with nLen bytes, but only when it is "EASB" (the EA Sports Bio's file); any other
@@ -251,10 +257,10 @@ s32  fn_8009F6A0(s32 nPort, s32 nSlot);
 // a format clears it until it succeeds, and so do a card check that finds the card broken and an
 // encoding error from CARDMountAsync), -35 not mounted, else 0.
 s32  MC_CheckCardReady(s32 nPort, s32 nSlot);
-s32  fn_8009F728(int nPort);        // lbl_80281FD0[nPort] (the menus read it as a whole word)
-u8   MC_IsMultitapPluggedIn(int nPort);        // lbl_80282008[nPort]
-void MC_GetMC(MCCardState* pState, int nPort, int nSlot);   // copy out lbl_801F1510[nPort][nSlot]
-MCCardState* MC_pGetMC(s32 nPort, s32 nSlot);                 // &lbl_801F1510[nPort][nSlot]
+s32  fn_8009F728(int nPort);        // gbMCCardIOError[nPort] (the menus read it as a whole word)
+u8   MC_IsMultitapPluggedIn(int nPort);        // gbMCMultitapPluggedIn[nPort]
+void MC_GetMC(MCCardState* pState, int nPort, int nSlot);   // copy out gMCCards[nPort][nSlot]
+MCCardState* MC_pGetMC(s32 nPort, s32 nSlot);                 // &gMCCards[nPort][nSlot]
 void         MC_ConnectCard(s32 nPort, s32 nSlot);
 s32          MC_NumEASaveGames(s32 nPort, s32 nSlot);
 void         fn_8009F780(void);
@@ -281,10 +287,10 @@ u8   MC_SaveGameIsValid(void* pData, SaveTrailer* pTrailer);
 
 // ---- the 'eagm' list and string helpers (MC.c) ----------------------------------------------------
 
-u8    MC_EASaveExists(s32 nEntry);      // lbl_80281FF0[nEntry].b0
-char* MC_GetEASaveName(s32 nEntry);      // lbl_80281FF0[nEntry].szName
-s32   MC_GetNumEATitles(void);            // lbl_80281FF4
-s32   fn_800A27F4(void);            // lbl_80281FF8
+u8    MC_EASaveExists(s32 nEntry);      // gpMCEATitles[nEntry].bFound
+char* MC_GetEASaveName(s32 nEntry);      // gpMCEATitles[nEntry].szName
+s32   MC_GetNumEATitles(void);            // gMCNumEATitles
+s32   fn_800A27F4(void);            // gMCLastSavedProfile
 // Copy a string of 16-bit characters into 8-bit ones (and back), nMax characters at most, the
 // terminator included. A character above 0xFF becomes 0xAC.
 void  MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax);
@@ -304,15 +310,15 @@ void  fn_800A2064(void);
 
 // ---- MC_Gc.c's CARD state (the CARD library itself is in core/card.h) ----------------------------
 
-extern CARDFileInfo lbl_801E3180[127];  // the open files, by file number
-extern u8    lbl_801E7100[0xA000];      // the CARD library's work area (lbl_802813D0 points here)
-extern void* lbl_802813D0;      // the CARD library's work area, given to CARDMountAsync
-extern CARDStat lbl_801E3B6C[127];      // the directory entries MC_FindFiles found
-extern s32   lbl_80281FB0;      // how many MC_FindFiles found
-extern u8    lbl_802813D4;      // the last position move (MC_SeekFile) was from the start
-extern s32   lbl_802813D8;      // the file open through MC_OpenFile (-1: none)
-extern s32   lbl_80281FC8;      // where the next MC_ReadFile read starts
-extern s32   lbl_80281FCC;      // the file number of the EA Sports Bio file, when MC_OpenFile opens it
-extern s32   lbl_80281FB4;      // the size of the operation in progress (fn_8009CB9C)
+extern CARDFileInfo gMCOpenFiles[127];  // the open files, by file number
+extern u8    gMCCardWorkArea[0xA000];   // the CARD library's work area (gpMCCardWorkArea points here)
+extern void* gpMCCardWorkArea;  // the CARD library's work area, given to CARDMountAsync
+extern CARDStat gMCFoundFiles[127];     // the directory entries MC_FindFiles found
+extern s32   gMCNumFoundFiles;  // how many MC_FindFiles found
+extern u8    gbMCUnreadSeekFromStart; // the last position move (MC_SeekFile) was from the start
+extern s32   gMCCurrentFile;    // the file open through MC_OpenFile (-1: none)
+extern s32   gMCFilePosition;   // where the next MC_ReadFile read starts
+extern s32   gMCEASBFile;       // the file number of the EA Sports Bio file, when MC_OpenFile opens it
+extern s32   gMCUnreadOperationSize; // the size of the operation in progress (fn_8009CB9C)
 
 #endif

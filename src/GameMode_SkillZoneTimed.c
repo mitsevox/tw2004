@@ -1,5 +1,5 @@
 // GameMode_SkillZoneTimed.c: game mode 13, the timed target game, one hole. Each player starts with
-// 90 seconds (5400 frames, in n290 for the hole) and plays in turn while they have time. The first
+// 90 seconds (5400 frames, in timetaken for the hole) and plays in turn while they have time. The first
 // hit of a target pays 100 plus its points and adds its time plus 5 seconds; each earlier hit on
 // the same target scales both by 0.75, and a target pays at most 4 times; the last target not yet
 // hit pays the all-targets prize instead. A shot can get a random x2, x3 or x5 multiplier, and
@@ -47,7 +47,7 @@ static void  GameModeSkillZoneTimed_EndGame(void);
 
 // Game mode 13's setup (pfnInit, from GM_SetModeType): its hooks (the target list ones from
 // GameMode_SkillZoneBase.c), one view, no wind, no gimmes, any number of mulligans
-// (GM_MULLIGANS_ANY), b28D set (the re-plan button picks the next target), the current hole 0, pin
+// (GM_MULLIGANS_ANY), bTargetCycling set (the re-plan button picks the next target), the current hole 0, pin
 // set 0 and the target list emptied (the hole's targets fill it as they load).
 void GameModeSkillZoneTimed_Init(void) {
     gpGame->pfnInit = GameModeSkillZoneTimed_Init;
@@ -72,22 +72,22 @@ void GameModeSkillZoneTimed_Init(void) {
     gpGame->pfnCollisionActor = GameModeSkillZoneTimed_CollisionActor;
     gpGame->pfnGreenType = GameModeSkillZoneTimed_GreenType;
     gpGame->pfnEndGame = GameModeSkillZoneTimed_EndGame;
-    gpGame->b276 = 0;
+    gpGame->bAIPreshotSetup = 0;
     gpGame->bGimmesAllowed = 0;
     gpGame->bDoMidholeFlyBy = 0;
-    gpGame->b271 = 0;
+    gpGame->bBallHitToggleUI = 0;
     gpGame->bAllowCaddieTips = 0;
     gpGame->bStrokeLimit = 0;
     gpGame->bAllowGameBreakers = 0;
-    gpGame->b274 = 0;
+    gpGame->bDefaultScorecard = 0;
     gpGame->bAllowSpeedSlowButtons = 1;
-    gpGame->b287 = 0;
+    gpGame->bAllowReplays = 0;
     gpGame->bAllowEnvironmentSounds = 0;
-    gpGame->b289 = 0;
-    gpGame->b28A = 0;
+    gpGame->bAllowCameraCollision = 0;
+    gpGame->bAllowSpecialSwings = 0;
     gpGame->bNoWind = 1;
     gpGame->bBumpObstructions = 0;
-    gpGame->b28D = 1;
+    gpGame->bTargetCycling = 1;
     gpGame->nScoringType = GM_SCORING_STROKES;
     gpGame->nMulligans = GM_MULLIGANS_ANY;
     gpGame->nMinGolfers = 1;
@@ -122,8 +122,8 @@ static u8 GameModeSkillZoneTimed_GoToPlayoff(u8 bCheck) {
 }
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
-// next player in turn after the current golfer (lbl_80282278) who is not nPlayer and still has time
-// (n290); 5 when there is none.
+// next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and still has time
+// (timetaken); 5 when there is none.
 static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
     int i;
     int n;
@@ -136,13 +136,13 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
     if (bFirst) {
         return 0;
     }
-    n = lbl_80282278;
+    n = gCurrentPlayer;
     for (i = 0; i < 5; i++) {
         n++;
         if (n >= gNumPlayersSetUp) {
             n = 0;
         }
-        if (n != nPlayer && gPlayers[n].n290[Game_CurHoleIndex()] != 0) {
+        if (n != nPlayer && gPlayers[n].timetaken[Game_CurHoleIndex()] != 0) {
             return n;
         }
     }
@@ -150,19 +150,19 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): message 18 (PlayNow_SendMessage18); the ball goes back
-// on the player's tee (with in-flight replays on, gReplayData.bF10, the replay's saved ball is
+// on the player's tee (with in-flight replays on, gReplayData.bShotSaved, the replay's saved ball is
 // copied back instead); the shots taken (nBalls) are counted, and aSkillZoneStats[0] when the shot
 // had a multiplier.
 static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
     PlayNow_SendMessage18(nPlayer);
-    if (gReplayData.bF10) {
+    if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));
     } else {
         Physics_InitBall(&gPlayers[nPlayer].ball,
                     &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
     }
     gPlayers[nPlayer].nBalls++;
-    if (gPlayers[nPlayer].nDBC > 1) {
+    if (gPlayers[nPlayer].shotmultiplier > 1) {
         gPlayers[nPlayer].aSkillZoneStats[0]++;
     }
 }
@@ -170,17 +170,17 @@ static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
 // Scores a shot once the ball stops (pfnCheckShotAwards from GM_Earnings_PayShotGoals; BallOOB
 // too). The landing surface's gEarningsTable.aMini row gives points and seconds (GetIDScore). On a
 // target short of the drive line (GameModeSkillZoneBase_IsLongDrive): a first hit pays 100 plus its
-// points, times the shot multiplier (nDBC) and the hole's target factor (ScaleTargetPoints), and
+// points, times the shot multiplier (shotmultiplier) and the hole's target factor (ScaleTargetPoints), and
 // adds its seconds plus 5; the last target not yet hit pays the all-targets prize instead, with no
 // time. A target hit before pays its points and seconds scaled by 0.75 per earlier hit; after 4
 // hits it pays nothing (Gaud_TargetClosedOut). A target surface past the drive line is a drive: a
 // new longest one (nSkillZoneLongestDrive) pays as a surface, any other nothing. Those points are
-// multiplied by nDBC, the scale, the target factor (targets only) and the bonus multiplier
+// multiplied by shotmultiplier, the scale, the target factor (targets only) and the bonus multiplier
 // (gTimedBonusMultiplier), then the earnings modifiers; a loss never takes the winnings
-// (nSkillZonePoints) below 0. Added seconds go to the HUD clock as the player's new total (n290
-// plus seconds * 60 frames; n290 itself is set through SetTimer, from the UI) and are summed in
+// (nSkillZonePoints) below 0. Added seconds go to the HUD clock as the player's new total (timetaken
+// plus seconds * 60 frames; timetaken itself is set through SetTimer, from the UI) and are summed in
 // aSkillZoneStats[4]; the ticking stops when the clock climbs past 10 seconds and starts when time
-// added to an empty one is 10 seconds or less. If time ran out in flight (bE9D), time earned saves
+// added to an empty one is 10 seconds or less. If time ran out in flight (timerOut), time earned saves
 // the player, else comment 0x14. Target streaks (nHitStreak, best nBestHitStreak), bullseyes
 // (nBullseyes) and target hits (aSkillZoneStats[3]) are counted.
 static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
@@ -238,7 +238,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             } else {
                 fScale = 1.0f;
                 gTimedShotPoints += 100;
-                gTimedShotPoints *= gPlayers[nPlayer].nDBC;
+                gTimedShotPoints *= gPlayers[nPlayer].shotmultiplier;
                 gTimedShotPoints = GameModeSkillZoneBase_ScaleTargetPoints(gTimedShotPoints, nTarget);
                 gTimedShotPoints = GM_Earnings_ComputeBonusModifiers(gTimedShotPoints, nPlayer, 1, 1, 1, 0);
                 gTimedShotPoints = GM_Earnings_ComputeTOURCardModifiers(gTimedShotPoints, nPlayer, 0);
@@ -250,7 +250,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 gTimedShotSeconds += 5;
                 gPlayers[nPlayer].aSkillZoneStats[4] += gTimedShotSeconds * 60;
                 PlayNow_SendMessage18(nPlayer);
-                GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].n290[Game_CurHoleIndex()]
+                GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()]
                                                    + gTimedShotSeconds
                                                    * 60);
                 nAdded = gTimedShotSeconds;
@@ -258,7 +258,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 GameMsg_Send3Ints(0x34, gTimedShotSeconds * 60, 0, 0);
                 gTimedShotPoints = 0;
                 gTimedShotSeconds = 0;
-                if (gPlayers[nPlayer].nDBC > 1) {
+                if (gPlayers[nPlayer].shotmultiplier > 1) {
                     nMsg = 0x31;
                 } else {
                     nMsg = 0x22;
@@ -298,13 +298,13 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 Gaud_BullsEye();
                 pBall = &gPlayers[nPlayer].ball;
                 fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
-                nMult = gPlayers[nPlayer].nDBC;
+                nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
                     fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
                 }
             } else {
                 Gaud_ScoreInRing();
-                nMult = gPlayers[nPlayer].nDBC;
+                nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
                     fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
                 }
@@ -349,7 +349,8 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
         gTimedShotSeconds = gTimedShotSeconds * fScale;
         gPlayers[nPlayer].aSkillZoneStats[4] += gTimedShotSeconds * 60;
         PlayNow_SendMessage18(nPlayer);
-        GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].n290[Game_CurHoleIndex()] + gTimedShotSeconds
+        GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()]
+                                           + gTimedShotSeconds
                                            * 60);
         nAdded = gTimedShotSeconds;
         if (!gSession.bReplay) {
@@ -358,12 +359,12 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     }
     if (gTimedShotPoints != 0) {
         if (gTimedShotPoints > 0) {
-            gTimedShotPoints = (f32)gTimedShotPoints * gPlayers[nPlayer].nDBC;
+            gTimedShotPoints = (f32)gTimedShotPoints * gPlayers[nPlayer].shotmultiplier;
             gTimedShotPoints = gTimedShotPoints * fScale;
             if (nSurface >= 0x85 && nSurface <= 0x90
                 && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
                 gTimedShotPoints = GameModeSkillZoneBase_ScaleTargetPoints(gTimedShotPoints, nTarget);
-                switch (gPlayers[nPlayer].nDBC) {
+                switch (gPlayers[nPlayer].shotmultiplier) {
                 case 2:
                     nMsg = 0x32;
                     break;
@@ -407,9 +408,9 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             }
         }
     }
-    if ((s8)gPlayers[nPlayer].bE9D) {
+    if ((s8)gPlayers[nPlayer].timerOut) {
         if (bTime) {
-            gPlayers[nPlayer].bE9D = 0;
+            gPlayers[nPlayer].timerOut = 0;
             switch (Misc_RandFunc(RANDOM_GAME) & 3) {
             case 0:
                 nMsg = 0x38;
@@ -432,20 +433,20 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     if (nMsg != -1) {
         GameModeSkillZoneBase_StartComment(nMsg);
     }
-    if (gPlayers[nPlayer].n290[Game_CurHoleIndex()] + (nAddedFrames = nAdded * 60) > 600 &&
-        gPlayers[nPlayer].n290[Game_CurHoleIndex()] <= 600) {
+    if (gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] + (nAddedFrames = nAdded * 60) > 600 &&
+        gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] <= 600) {
         Gaud_StopShotClock();
     }
-    if (gPlayers[nPlayer].n290[Game_CurHoleIndex()] <= 0 && nAddedFrames <= 600 && nAdded > 0) {
+    if (gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] <= 0 && nAddedFrames <= 600 && nAdded > 0) {
         Gaud_StartShotClock();
     }
     GameModeSkillZoneBase_PostShotAwards1(nPlayer);
     GameModeSkillZoneBase_PostShotAwards2(nPlayer);
 }
 
-// The points (n4), seconds (n14) and fourth value (n18; mode 13 does not use it) of the
-// gEarningsTable.aMini row for surface nSurface; all 0 when there is none (the last matching of the
-// 20 rows wins).
+// The points (nTimedPoints), seconds (nTimeOrMeter) and fourth value (nBallsOrMultiplier; mode 13
+// does not use it) of the gEarningsTable.aMini row for surface nSurface; all 0 when there is none
+// (the last matching of the 20 rows wins).
 static void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* pTime, s32* pBalls) {
     int i;
     *pPoints = 0;
@@ -453,9 +454,9 @@ static void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* p
     *pBalls = 0;
     for (i = 0; i < 20; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
-            *pPoints = gEarningsTable.aMini[i].n4;
-            *pTime = gEarningsTable.aMini[i].n14;
-            *pBalls = gEarningsTable.aMini[i].n18;
+            *pPoints = gEarningsTable.aMini[i].nTimedPoints;
+            *pTime = gEarningsTable.aMini[i].nTimeOrMeter;
+            *pBalls = gEarningsTable.aMini[i].nBallsOrMultiplier;
         }
     }
 }
@@ -472,7 +473,7 @@ static void GameModeSkillZoneTimed_SetupNextGolfer(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) == GS_PRE_SHOT) {
             GameModeSkillZoneBase_SetupBonusBall(i);
-            GameModeSkillZoneTimed_SetHudClock(PLAYER(i)->n290[Game_CurHoleIndex()]);
+            GameModeSkillZoneTimed_SetHudClock(PLAYER(i)->timetaken[Game_CurHoleIndex()]);
             if (PLAYER(i)->nBalls == 0) {
                 GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->nTarget);
             }
@@ -494,7 +495,7 @@ static void GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer) {
     int i;
     GameModeSkillZoneTimed_SetHudClock(5400);
     for (i = 0; i < 5; i++) {
-        PLAYER(i)->n290[Game_CurHoleIndex()] = 5400;
+        PLAYER(i)->timetaken[Game_CurHoleIndex()] = 5400;
     }
 }
 
@@ -514,7 +515,7 @@ static void GameModeSkillZoneTimed_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
     for (i = 0; i < 5; i++) {
-        PLAYER(i)->n290[Game_CurHoleIndex()] = 5400;
+        PLAYER(i)->timetaken[Game_CurHoleIndex()] = 5400;
     }
 }
 
@@ -555,24 +556,24 @@ void GameModeSkillZoneTimed_TenSecWarning(void) {
 // The current golfer's time ran out (through GameModeSkillZoneBase_TimerOut): the ticking stops. If
 // the ball is not yet in play (GS_PRE_SHOT to GS_ELEVATOR, or GS_SWING) the golfer's game ends: the
 // lie set to in the hole (12), nSGFlags bit 26, the HUD clock 0, message 18, GS_IN_THE_HOLE and
-// comment 0x14. With the shot under way bE9D is set instead, and CheckShotAwards decides once the
+// comment 0x14. With the shot under way timerOut is set instead, and CheckShotAwards decides once the
 // ball stops.
 void GameModeSkillZoneTimed_TimerOut(void) {
     Gaud_StopShotClock();
-    if ((s8)GOLFERSTATE_GetCurrentState(lbl_80282278) == GS_PRE_SHOT ||
-        (s8)GOLFERSTATE_GetCurrentState(lbl_80282278) == GS_SHOT_SETUP ||
-        (s8)GOLFERSTATE_GetCurrentState(lbl_80282278) == GS_ZOOM ||
-        (s8)GOLFERSTATE_GetCurrentState(lbl_80282278) == GS_ELEVATOR ||
-        (s8)GOLFERSTATE_GetCurrentState(lbl_80282278) == GS_SWING) {
-        gPlayers[lbl_80282278].ball.nLie = 12;
-        gPlayers[lbl_80282278].nSGFlags |= 0x04000000;
+    if ((s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_PRE_SHOT ||
+        (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_SHOT_SETUP ||
+        (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_ZOOM ||
+        (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_ELEVATOR ||
+        (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_SWING) {
+        gPlayers[gCurrentPlayer].ball.nLie = 12;
+        gPlayers[gCurrentPlayer].nSGFlags |= 0x04000000;
         GameModeSkillZoneTimed_SetHudClock(0);
-        PlayNow_SendMessage18(lbl_80282278);
-        GOLFERSTATE_Switch(GS_IN_THE_HOLE, lbl_80282278);
+        PlayNow_SendMessage18(gCurrentPlayer);
+        GOLFERSTATE_Switch(GS_IN_THE_HOLE, gCurrentPlayer);
         GameModeSkillZoneBase_StartComment(0x14);
         return;
     }
-    gPlayers[lbl_80282278].bE9D = 1;
+    gPlayers[gCurrentPlayer].timerOut = 1;
 }
 
 // The ball went out of bounds (pfnBallOOB): the shot is scored as usual (CheckShotAwards).
@@ -580,25 +581,25 @@ static void GameModeSkillZoneTimed_BallOOB(int nPlayer) {
     GameModeSkillZoneTimed_CheckShotAwards(nPlayer);
 }
 
-// A mulligan was taken (pfnMulligan): the shot's multiplier (nDBC) goes back to 1 and the target
+// A mulligan was taken (pfnMulligan): the shot's multiplier (shotmultiplier) goes back to 1 and the target
 // streak (nHitStreak) to 0.
 static void GameModeSkillZoneTimed_Mulligan(int nPlayer) {
-    gPlayers[nPlayer].nDBC = 1;
+    gPlayers[nPlayer].shotmultiplier = 1;
     gPlayers[nPlayer].nHitStreak = 0;
 }
 
-// Sets the player's time left on the current hole (n290), in frames (pfnSetTimer, from a UI
+// Sets the player's time left on the current hole (timetaken), in frames (pfnSetTimer, from a UI
 // command).
 static void GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime) {
-    gPlayers[nPlayer].n290[Game_CurHoleIndex()] = nTime;
+    gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] = nTime;
 }
 
-// The hole (and so the game) is over once every player's time (n290) is 0; nPlayer and bCheck are
+// The hole (and so the game) is over once every player's time (timetaken) is 0; nPlayer and bCheck are
 // not used.
 static u8 GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->n290[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->timetaken[Game_CurHoleIndex()] != 0) {
             return 0;
         }
     }
