@@ -1171,9 +1171,7 @@ config.libs = [
             Object(Matching, "AudLock.c"),
 
             Object(Matching, "GxUtil.c"),
-            # Built with opt_propagation off: fn_800922A8's two flag ORs stay separate (ori 4, ori
-            # 0x400; with propagation the front end merges them into ori 0x404), no function worse.
-            Object(Matching, "uiText.c", extra_cflags=['-pragma "opt_propagation off"']),
+            Object(Matching, "uiText.c"),
             Object(Matching, "hlaudtrack.c"),
             Object(Matching, "hlaudtrackseq.c"),
             Object(Matching, "hlaudemitterpool.c"),
