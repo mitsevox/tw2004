@@ -190,8 +190,8 @@ UCirc.c	done	f961489e	claude-review
 UFont.c	open		
 UFstPart.c	open		
 UISActionProcess.c	open		
-UISError.c	open		
-UISEvent.c	open		
+UISError.c	done	e67d408c	claude-review
+UISEvent.c	done	080ca7dc	claude-review
 UISStack.c	open		
 UISUtils.c	open		
 UIStudio.c	open		
