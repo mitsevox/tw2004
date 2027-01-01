@@ -86,7 +86,7 @@ void UFont_ResetContext(void) {
     pCtx->fUnreadScreenScaleX = 1.0f;
     pCtx->fScreenScaleY = 1.0f;
     pCtx->nFont = 0;
-    pCtx->nColor = 11;
+    pCtx->nColor = FO_COLOR_WHITE;
     pCtx->bWordWrap = 0;
     pCtx->uTextFlags = 0;
     pCtx->nAreaLeft = 0;
@@ -223,12 +223,13 @@ void fn_80012B6C(f32 x0) {
     pCtx->fSpacingScale = x0;
 }
 
-void fn_80012B9C(f32 x0, f32 x1) {
+// Sets how wide and tall the next strings are drawn, as a multiple of the font's own size.
+void FO_vSetCurrentScaleFactor(f32 fWidthScaleFactor_p, f32 fHeightScaleFactor_p) {
     FO_SFontPacket* pCtx;
 
     pCtx = FO_spGetCurrentPacket();
-    pCtx->fWidthScale = x0;
-    pCtx->fHeightScale = x1;
+    pCtx->fWidthScale = fWidthScaleFactor_p;
+    pCtx->fHeightScale = fHeightScaleFactor_p;
 }
 
 // A string's width in font slot nFont (which becomes the current font).

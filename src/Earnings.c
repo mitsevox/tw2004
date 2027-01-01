@@ -691,7 +691,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return;
     if (Player_IsCPU(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Lessons_IsRunning()) return;
@@ -864,7 +864,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return;
     if (Player_IsCPU(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()) return;
@@ -1043,7 +1043,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 
     gNumPrizes = 0;
     gNumAwards = 0;
-    if (gSession.uFlags & 0x4000) return;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
 
@@ -1761,7 +1761,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     int nResult;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
@@ -1818,7 +1818,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     int nResult;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode || GM_Currently_SkillZoneMode() || GM_GetModeType()
         == GM_LongDrive_mode || GM_GetModeType()
@@ -1872,7 +1872,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     int nPutts;
 
     gNumRecordHits = 0;
-    if (gSession.uFlags & 0x4000) return 0;
+    if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
@@ -1987,7 +1987,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
 // (MC_MergeRecords asks before merging a memory card's records in). Never for a round whose holes
 // are not one course's 1..18 (gpGame->bCustomRound).
 u8 HighScoreRecords_RecordExist(int i, int nValue, const char* szName, int k) {
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pRec;
     int j;
 
     if (gpGame->bCustomRound) return 0;
@@ -2009,7 +2009,7 @@ u8 HighScoreRecords_RecordExist(int i, int nValue, const char* szName, int k) {
 // The same for the skill-zone records: type i of aSkillZoneRecords[k] (the indexes
 // HighScoreRecords_CheckRecord gives kind 8).
 u8 HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName, int k) {
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pRec;
     int j;
 
     for (j = 0; j < 5; j++) {
@@ -2024,7 +2024,7 @@ u8 HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName, 
 // The same for the long-drive contest's records: type i of aLongDriveRecords[k] (the indexes
 // HighScoreRecords_CheckRecord gives kind 9).
 u8 HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, int k) {
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pRec;
     int j;
 
     for (j = 0; j < 5; j++) {
@@ -2097,10 +2097,10 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
     int nResult;
     int nPos;
     int n;
-    RecordEntry* pFrom;
-    RecordEntry* pTo;
-    RecordEntry* pLast;
-    RecordEntry* pRec;
+    GLOBAL_RECORD_t* pFrom;
+    GLOBAL_RECORD_t* pTo;
+    GLOBAL_RECORD_t* pLast;
+    GLOBAL_RECORD_t* pRec;
     int j;
     PlayerNumber_t nProfile;
 
@@ -2220,7 +2220,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
             }
         }
     }
-    if (nPlayer != 5) {
+    if (nPlayer != PLAYER_NONE) {
         nProfile = gPlayers[nPlayer].nIndex;
         if (nResult != 0 && (u8)bSave) {
             if (gpSaveData[nProfile].bActive) {

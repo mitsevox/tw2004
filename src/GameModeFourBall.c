@@ -5,7 +5,7 @@
 // point is booked on the team's first player (0 or 2). The match ends once a team leads by more
 // holes than are left; level after the last hole, a sudden-death playoff follows. A human team that
 // beats an all-CPU team over a full round is paid the team stroke prize (GameModeFourBall_EndGame).
-// GameModeBestBall.c (mode 19) is its stroke-play twin.
+// GameMode_BestBall.c (mode 19) is its stroke-play twin.
 
 #include "golfer.h"
 #include "ball.h"
@@ -153,12 +153,12 @@ static int GameModeFourBall_TeamMatchWins(int nTeam) {
     return gPlayers[a].nHolesWon;
 }
 
-// The next shot (pfnSetupNextGolfer): the golfer the mode's honors pick (pfnGetHonors(5), nobody
+// The next shot (pfnSetupNextGolfer): the golfer the mode's honors pick (pfnGetHonors, nobody
 // left out) becomes the player whose turn it is (gCurrentPlayer) and gets ready (GS_PRE_SHOT); the
 // others wait (GS_WAIT). GameModeBestBall_SetupNextGolfer without its split-screen path.
 static void GameModeFourBall_SetupNextGolfer(void) {
     int i;
-    gCurrentPlayer = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i == gCurrentPlayer) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
@@ -168,13 +168,13 @@ static void GameModeFourBall_SetupNextGolfer(void) {
     }
 }
 
-// Who plays next after nPlayer (pfnGetHonors; 5 = nobody). On the tee: the team that won the last
-// decided hole (nModePoints on player 0 or 2; a halved hole keeps the order) goes first, and within
+// Who plays next after nPlayer (pfnGetHonors); PLAYER_NONE for nobody. On the tee: the team that won
+// the last decided hole (nModePoints on player 0 or 2; a halved hole keeps the order) goes first, and within
 // that team the player with fewer strokes on the last selected hole (a tie keeps their order; the
 // other pair is not reordered); the first in that order who is not nPlayer, is on the tee and whose
 // team is not done (GameModeFourBall_TeamDone). Otherwise the player farthest from the pin among
-// those off the green, then among all, leaving out nPlayer, holed-out players and done teams; 5
-// when that is nPlayer.
+// those off the green, then among all, leaving out nPlayer, holed-out players and done teams;
+// PLAYER_NONE when that is nPlayer.
 static s32 GameModeFourBall_GetHonors(int nPlayer) {
     s32 aOrder[4] = {0, 1, 2, 3};  // the tee order before anyone has won a hole
     s32* pOrder;        // fake match: the within-team compare reads aOrder through a pointer
@@ -227,7 +227,7 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
     pCourse = Ter_GetTGD();
     nPinSet = Game_CurrentPinSet();
     fBest = 0.0f;
-    nBest = 5;
+    nBest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i != nPlayer && !Player_IsHoled(i) &&
             !GameModeFourBall_TeamDone(GameModeFourBall_GetPlayerTeam(i)) &&
@@ -241,9 +241,9 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
             }
         }
     }
-    if (nBest == 5) {
+    if (nBest == PLAYER_NONE) {
         fBest = 0.0f;
-        nBest = 5;
+        nBest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i != nPlayer && !Player_IsHoled(i) &&
                 !GameModeFourBall_TeamDone(GameModeFourBall_GetPlayerTeam(i))) {
@@ -258,7 +258,7 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
         }
     }
     if (nBest == nPlayer) {
-        return 5;
+        return PLAYER_NONE;
     }
     return nBest;
 }

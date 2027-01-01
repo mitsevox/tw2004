@@ -82,7 +82,7 @@ static void Pict_InitTextures(LLPict* pPict) {
 // each plane tiled in place for the GPU (Pict_TilePlaneInPlace) and its textures made
 // (Pict_InitTextures). NULL when pData is NULL or the file does not decode (not MADk, or no memory
 // for the picture). uSize is not used. Used for the menus' pictures and the loading screens
-// (uiProcessPolygon.c, Code80090940.c); Pict_Free frees the picture.
+// (uiProcessPolygon.c, uiPicture.c); Pict_Free frees the picture.
 LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize) {
     LLPict* pPict;
 

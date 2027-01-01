@@ -178,7 +178,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 42, GameAnalysis_CountTotalGIRs(nPlayer, 0), pSetBits);
         _SetStateVecAndCondition(pValues, 6, pPlayer->pChar->nSlot, pSetBits);
         _SetStateVecAndCondition(pValues, 13, fn_8002E8E4(pPlayer->nController), pSetBits);
-        _SetStateVecAndCondition(pValues, 84, gSession.nGolfer[nPlayer] >= 30, pSetBits);
+        _SetStateVecAndCondition(pValues, 84, gSession.nGolfer[nPlayer] >= FIRST_CREATED_GOLFER, pSetBits);
         _SetStateVecAndCondition(pValues, 61, gSession.nGolfer[nPlayer], pSetBits);
         if (gSession.nNumPlayers == 2) {
             // the other golfer

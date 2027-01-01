@@ -74,8 +74,7 @@ FEGolferState gFEStreamStates[FE_NUM_GOLFER_STATES] = {
 };
 
 GxTexture gFEBufferTextures[2];     // over gDispImageBuffers's two image buffers (FE_InitGolferTextures)
-// the golfer copied out of the frame (FE_CopyGolferToTexture; fn_8002A624's pixels), drawn faded
-// by FE_DrawGolferTexture
+// the golfer copied out of the frame (FE_CopyGolferToTexture), drawn faded by FE_DrawGolferTexture
 GxTexture gFEScreenCopyTex;
 FEGolferMachine gFEStreamStateMgr;  // the loader's state machine (FE_StreamInitStateMgr)
 
@@ -371,7 +370,7 @@ static void FE_StreamFunc_SkinInterrupt(void) {
 static void FE_StreamFunc_TexturesInit(void) {
     int nGolfer;
 
-    Session_SetupProfiles();
+    Session_SetCharacterStyle();
     SkinPart_SetChangeAllCopies(1);
     nGolfer = gpCrAPState->pLoadingGolfer->pChar->nGolferId;
     if (nGolfer == 7 || nGolfer == 29) {
@@ -865,11 +864,11 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->pShown->pChar->bPosed == 0) {
             SKN_PoseCharacter(gpCrAPState->pShown->pChar, 0);
         }
-        LF_vSetCurrentLightFogEnvironment(0);
+        LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
         if (gpCrAPState->pShown->pChar->pCourseLights != NULL) {
             // Screen kind 1 with bDimmed set lights him with all-zero settings; otherwise with his
             // own, which sit in pCourseLights's entry 21.
-            pLight = (LightParams*)&gpCrAPState->pShown->pChar->pCourseLights[21];
+            pLight = &gpCrAPState->pShown->pChar->pCourseLights[21];
             if (gpCrAPState->nScreenKind == 1 && gpCrAPState->bDimmed) {
                 Mem_set(&params, 0, sizeof(params));
                 LF_vSetLightModifiers(&params);
@@ -931,7 +930,8 @@ static void FE_ClearGolferFrame(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALL, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour);
@@ -940,7 +940,8 @@ static void FE_ClearGolferFrame(void) {
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -956,17 +957,18 @@ static void FE_DrawGolferTexture(void) {
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetConstantAlphaOn(0);
     RenderState_SetBlendFactors(4, 5);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderView_SetUseCurrentMatrices(0);
     colour[3] = gpCrAPState->fAlpha;
     RenderView_SetColor(colour);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
-    fn_8002A608(&gFEScreenCopyTex);
+    RenderState_SetTexture(&gFEScreenCopyTex);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
-    RenderView_SetScreenSize(512, 448, 1.0f, 1.0f);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderState_Flush();
 }
 
@@ -985,7 +987,8 @@ static void FE_DrawGolferAlphaMask(void) {
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBlendFactors(4, 5);
     RenderState_SetConstantAlphaOn(0);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALPHA, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_ALPHA, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderView_SetUseCurrentMatrices(0);
     RenderView_SetColor(colour1);
@@ -998,7 +1001,8 @@ static void FE_DrawGolferAlphaMask(void) {
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, 0, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
 }
@@ -1008,7 +1012,7 @@ static void FE_CopyGolferToTexture(void) {
     GXPixModeSync();
     GXSetTexCopySrc(128, 0, 384, 448);
     GXSetTexCopyDst(384, 448, 6, 0);           // RGBA8, no mipmap
-    GXCopyTex(fn_8002A624(), 0);
+    GXCopyTex(GxUtil_GetScreenCopyPixels(), 0);
     GXPixModeSync();
     GXInvalidateTexAll();
 }
@@ -1031,9 +1035,11 @@ static void FE_RenderGolfer(u8 bFull) {
         RenderState_SetClipMode(GX_CLIP_DISABLE);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
         if (bFull) {
-            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL, 1);
+            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL,
+                                         RENDERSURFACE_FORMAT_32BIT);
         } else {
-            RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_ALL, 1);
+            RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT,
+                                         gDispFrameCount & 1, DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
         }
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
@@ -1041,7 +1047,7 @@ static void FE_RenderGolfer(u8 bFull) {
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
         RenderState_Flush();
         if (gpCrAPState->nScreenKind == 3) {
-            RenderState_SetScissor(0, 0, 512, 448.0f * lbl_80281348);
+            RenderState_SetScissor(0, 0, SCREEN_WIDTH, (f32)SCREEN_HEIGHT * lbl_80281348);
         }
         RenderState_Flush();
         if (gpCrAPState->nRenderState == 0) {
@@ -1050,7 +1056,8 @@ static void FE_RenderGolfer(u8 bFull) {
             SKN_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
-        RenderState_SetRenderSurface(0, 512, 448, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+        RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                     DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_Flush();
     }
@@ -1243,12 +1250,15 @@ void FE_vInitFECharModule(void) {
 }
 
 // Make the golfer display's textures, all 384 x 448 RGBA8: one on each of gDispImageBuffers's two
-// buffers and the screen copy (gFEScreenCopyTex, on fn_8002A624's pixels). Made again after a movie
-// (FE_Manager) and when the create-a-player screen loads (uiProcessInterface.c).
+// buffers and the screen copy (gFEScreenCopyTex). Made again after a movie (FE_Manager) and when the
+// create-a-player screen loads (uiProcessInterface.c).
 void FE_InitGolferTextures(void) {
-    fn_8002A528(&gFEBufferTextures[0], 384, 448, gDispImageBuffers[0], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gFEBufferTextures[1], 384, 448, gDispImageBuffers[1], NULL, 6, 0, 0, 0);
-    fn_8002A528(&gFEScreenCopyTex, 384, 448, fn_8002A624(), NULL, 6, 0, 0, 0);
+    GxUtil_InitTexture(&gFEBufferTextures[0], 384, 448, gDispImageBuffers[0], NULL, GX_TF_RGBA8, GX_TL_IA8,
+                       GX_CLAMP, GX_CLAMP);
+    GxUtil_InitTexture(&gFEBufferTextures[1], 384, 448, gDispImageBuffers[1], NULL, GX_TF_RGBA8, GX_TL_IA8,
+                       GX_CLAMP, GX_CLAMP);
+    GxUtil_InitTexture(&gFEScreenCopyTex, 384, 448, GxUtil_GetScreenCopyPixels(), NULL, GX_TF_RGBA8,
+                       GX_TL_IA8, GX_CLAMP, GX_CLAMP);
 }
 
 // Register the 'LITE' stream handler (FE_lite_vStreamCallback): the golfer display's lights.
@@ -1257,7 +1267,7 @@ void FE_lite_vRegisterStreamClients(void) {
 }
 
 // A 'LITE' object: copy its lights (little-endian) into gFEGolferLights, swapping each value's
-// bytes, and make them light set 0's.
+// bytes, and make them the characters' lights (LF_ENV_CHARACTERS).
 static void FE_lite_vStreamCallback(TStreamData* pObject) {
     SwapField aLightHeaderDef[] = {
         { 4, 4 },                                           // nLights
@@ -1267,7 +1277,7 @@ static void FE_lite_vStreamCallback(TStreamData* pObject) {
         { 1, 1 },                                           // nType
         { 15, 1 },
         { 16, 4 },                                          // vColor
-        { 16, 4 },                                          // vPos
+        { 16, 4 },                                          // vDirection
     };
     void* pSrc;
     void* pDst;
@@ -1279,7 +1289,7 @@ static void FE_lite_vStreamCallback(TStreamData* pObject) {
                      aLightHeaderDef, sizeof(aLightHeaderDef) / sizeof(aLightHeaderDef[0]), 1);
     ByteSwap_Records(&pSrc, &pDst,
                      aLightElemDef, sizeof(aLightElemDef) / sizeof(aLightElemDef[0]), gFEGolferLights->nLights);
-    LF_vSetCurrentLightFogEnvironment(0);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
     LF_vSetLightingEnvironment(gFEGolferLights);
     LF_ResetCurrentFogSettings();
     Circular_MemFreeFunc(pObject);

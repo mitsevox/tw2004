@@ -178,11 +178,17 @@ LAYOUT_ASSERT(SponsorSlot, 4);
 // A logo's shape: 64 x 64 (drawn into the texture "__LogoSquare") or 128 x 32 ("__LogoRect").
 #define LOGO_SQUARE 0
 #define LOGO_RECT   1
+#define LOGO_SQUARE_WIDTH   64
+#define LOGO_SQUARE_HEIGHT  64
+#define LOGO_RECT_WIDTH     128
+#define LOGO_RECT_HEIGHT    32
+#define LOGO_NUM_PIXELS     0x1000      // the same for both shapes
+#define LOGO_NUM_COLORS     256         // in the palette all logos share
 
 // A saved user logo (0x1022 bytes): the profile holds five and the logo editor (FE_LogoDesign.c,
-// FE_LogoDesign_GetCurrentLogo) edits the one its LogoEdit.nLogo names.
+// FE_LogoDesign_GetCurrentLogo) edits the one its FE_LogoDesignMgr_t.nLogo names.
 typedef struct LogoRecord {
-    u8   aPixels[0x1000];       // 0x0000  64 x 64 or 128 x 32 colour indexes
+    u8   aPixels[LOGO_NUM_PIXELS];  // 0x0000  palette indexes, row by row
     char szName[0x20];          // 0x1000
     u8   bSaved;                // 0x1020  kept by GM_vSaveLogo (clear: not made yet)
     u8   nShape;                // 0x1021  LOGO_SQUARE or LOGO_RECT
@@ -248,7 +254,7 @@ typedef struct Replay {
     u8     unkF11;
     s16    nWeather;            // 0xF12  the weather option (option 2, changing, saved as 3 or 4)
     s16    nWeatherAmount;      // 0xF14  the weather amount x 100; forced (PlayNow_ForceWeather)
-                                //        for options 1..3 (GameModeReplay.c)
+                                //        for options 1..3 (GameMode_Replay.c)
     s16    nWindDir;            // 0xF16
     s16    nWindSpeed;          // 0xF18
     s16    nGreenSpeed;         // 0xF1A  -> Physics_SetGreenSpeedByType
@@ -265,7 +271,7 @@ typedef struct SaveProfile {
     u8   bActive;               // 0x00000  1: the slot holds a profile; payouts are scaled and
                                 //          awards given only then
     char szName[0x1C - 0x1];    // 0x00001  the profile's name, compared with the record holders'
-    u8   aGolferUnlocked[30];   // 0x0001C  per golfer (UserInfo_UnlockGolfer sets,
+    u8   aGolferUnlocked[FIRST_CREATED_GOLFER];   // 0x0001C  per golfer (UserInfo_UnlockGolfer sets,
                                 //          UserInfo_IsGolferAvailable tests)
     u8   aCourseUnlocked[23];   // 0x0003A  per course
     u8   aRewardUnlocked[0x64 - 0x51];  // 0x00051  per reward (UserInfo_UnlockReward sets); the
@@ -347,13 +353,14 @@ typedef struct SaveProfile {
                                 //          from FIRST_CREATED_GOLFER on are read here)
     u8   aUnread[0x54C2 - 0x54C0]; // 0x054C0
     // The created golfer kept in this slot (golfer FIRST_CREATED_GOLFER + the slot), copied into
-    // the session's PlayerProfile by Session_SetupProfiles (Code8002EE1C.c).
-    s8   nGolferGlove;          // 0x054C2  -> PlayerProfile.nGlove (front-end messages 264, 265)
+    // the session's TCharacterStyle by Session_SetCharacterStyle (globals.c).
+    s8   nGolferGlove;          // 0x054C2  -> TCharacterStyle.nGlove (front-end messages 264, 265)
     u8   unk54C3[5];
-    u64  aGolferNames[6];       // 0x054C8  -> PlayerProfile.aNames
-    s8   nGolferBallLogo;       // 0x054F8  -> PlayerProfile.nBallLogo; FE_CrAP_TryBallSwappingAsset stores a
-                                //          ball's index there (DynObj_GetGolfBallLogoIndex, -1: none)
-    u8   nGolferBallType;       // 0x054F9  -> PlayerProfile.nBallType
+    u64  aGolferNames[NUM_STYLE_NAMES];  // 0x054C8  -> TCharacterStyle.aUnreadNames
+    s8   nGolferBallLogo;       // 0x054F8  -> TCharacterStyle.nBallLogo; FE_CrAP_TryBallSwappingAsset
+                                //          stores a ball's index there (DynObj_GetGolfBallLogoIndex,
+                                //          -1: none)
+    u8   nGolferBallType;       // 0x054F9  -> TCharacterStyle.nUnreadBallType
     u8   unk54FA[0x5500 - 0x54FA];
     // The created golfer's look: the body's parts and sets (FE_CrAP_SaveBodySkinChoices), its six
     // other skins' (FE_CrAP_SaveClubSkinChoices), its sliders and its logos. char.c hands it to the
@@ -400,9 +407,9 @@ LAYOUT_ASSERT(SaveProfile, 0x10600);
 // to aLongDriveRecords (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
 typedef struct SaveRecords {
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0000
-    RecordEntry aAllTimeRecords[8][5];      // 0x41A0
-    RecordEntry aSkillZoneRecords[3][3][5]; // 0x44C0
-    RecordEntry aLongDriveRecords[5][2][5]; // 0x4844
+    GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x41A0
+    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x44C0
+    GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x4844
 } SaveRecords;
 LAYOUT_ASSERT(SaveRecords, 0x4C2C);
 
@@ -410,6 +417,10 @@ extern SaveProfile* gpSaveData;         // the save profiles, SAVE_NUM_SLOTS of 
 extern SaveProfile* gpPasswordUnlocks;  // unlocks that hold for every profile: the starting ones
                                         // (PasswordManager_SetDefaults) and the cheat codes'
 extern SponsorSlot gStartingSponsor;    // a new profile's first sponsor (see SponsorSlot)
+// The cheat codes' bits in gPasswordEnteredBits.
+enum {
+    PASSWORD_SHERWOOD_TARGET = 6            // "SHERWOOD TARGET"
+};
 extern u32 gPasswordEnteredBits[8];     // the cheat codes entered, one bit each (0..6;
                                         // PasswordManager_IsPasswordEntered);
                                         // FE_CrAP_IsItemLocked's lock kind 6 tests bits 1..5

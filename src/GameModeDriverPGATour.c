@@ -18,8 +18,8 @@
 // PGA TOUR driver state; only this file uses it.
 // The options' nWeather from before a tour round (Shutdown puts it back).
 s32 gPgaSavedWeather = WEATHER_OPTION_MODE_CLEAR;
-s32 gPgaSavedOptions18 = 1;     // the options' nGreenSpeed from before a tour round (SetTournament keeps it;
-                                //   nothing puts it back)
+s32 gPgaSavedOptions18 = GREEN_SPEED_MEDIUM;    // the options' nGreenSpeed from before a tour round
+                                            //   (SetTournament keeps it; nothing puts it back)
 
 PgaData gPgaData;               // the tour data, from the 'PGA' stream objects
 PgaTour_WinInfo gPgaWinInfo;    // the player's prize in the tournament just played: set when it
@@ -169,7 +169,7 @@ static void GameModeDriverPGATour_SetTournament(s32 i) {
     int h;
     s32 nTee;
     nTee = pEvent->nTeeSet;
-    for (k = 0; k < 5; k++) {
+    for (k = 0; k < NUM_PLAYER_SLOTS; k++) {
         gSession.nTeeSet[k] = nTee;
     }
     pEvent->nTeeSet = nTee;
@@ -200,7 +200,7 @@ void GameModeDriverPGATour_PrepareForTeeOff(void) {
     gPgaSavedWeather = gSession.options.nWeather;
     gPgaSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
-    gSession.options.nWind = 0;
+    gSession.options.nWind = WIND_CALM;
     gbPgaTourRoundActive = 1;
     gPgaPlayoffHole = 16;
     gPgaWinInfo.bPlaced = 0;

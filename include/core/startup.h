@@ -237,7 +237,7 @@ typedef struct CardPos {
 } CardPos;
 LAYOUT_ASSERT(CardPos, 0xC);
 
-// The card checks, run by the start-up UI commands (Code800B1D3C.c).
+// The card checks, run by the start-up screens' messages (StartupMessages.c).
 void Startup_SkipCardLoad(void);
 void Startup_LoadFromCard(void);
 void Startup_CheckCards(void);

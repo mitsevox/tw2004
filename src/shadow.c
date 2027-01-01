@@ -34,7 +34,7 @@ static void fn_800B2314(void) {
     Shadow* p = gpShadow;
 
     GXGetTexBufferSize(256, 256, 9, 0, 0);
-    p->pImage = fn_8002A624();
+    p->pImage = GxUtil_GetScreenCopyPixels();
 }
 
 static void fn_800B235C(void) {
@@ -78,7 +78,7 @@ static void fn_800B2470(void) {
     Shadow* p = gpShadow;
 
     GXSetTexCopySrc(0, 0, 256, 256);
-    GXSetTexCopyDst(256, 256, 0x27, 0);
+    GXSetTexCopyDst(256, 256, GX_CTF_A8, 0);
     GXCopyTex(p->pImage, 0);
     GXPixModeSync();
 }
@@ -120,7 +120,7 @@ void Shadow_Init(u8 bHigh) {
     VM_vSetViewportRatios(p->pRect, 1.0f, 1.0f);
     p->pCamera = RC_spCreateRenderCtx(p->pLens, p->pFrameBuf, p->pRect);
     fn_800B24D0(256, 256);
-    fn_800B26DC();
+    Shadow_InitTexture();
     fn_800B2438(bHigh);
     Shadow_StartFrame();
     p->fUnread1 = 30.0f;
@@ -135,9 +135,9 @@ void Shadow_Init(u8 bHigh) {
     }
 }
 
-void fn_800B26DC(void) {
-    fn_8002A528(&gpShadow->tex, gpShadow->nWidth, gpShadow->nHeight, gpShadow->pImage,
-                gpShadow->aLut, 9, 2, 0, 0);
+void Shadow_InitTexture(void) {
+    GxUtil_InitTexture(&gpShadow->tex, gpShadow->nWidth, gpShadow->nHeight, gpShadow->pImage,
+                       gpShadow->aLut, GX_TF_C8, GX_TL_RGB5A3, GX_CLAMP, GX_CLAMP);
 }
 
 void Shadow_StartFrame(void) {
@@ -207,7 +207,7 @@ static f32 shadow_StrippedFn2(f32 x) {
 }
 
 // Draw the golfer into the shadow texture. The golfer's box is projected onto the ground along the
-// light (gSession.fShadowLightX..fShadowLightZ) to find the square the shadow covers (vCenter,
+// light (gSession.vSunPos) to find the square the shadow covers (vCenter,
 // fHalfX, fHalfZ); the shadow camera then looks down on that square and the golfer is drawn in it.
 void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     f32         aLight[4][4];
@@ -271,22 +271,22 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
         }
     }
     // project along the light onto the plane y = fGround
-    aLight[0][0] = gSession.fShadowLightY - fGround;
+    aLight[0][0] = gSession.vSunPos[1] - fGround;
     aLight[0][1] = 0.0f;
     aLight[0][2] = 0.0f;
     aLight[0][3] = 0.0f;
-    aLight[1][0] = -gSession.fShadowLightX;
+    aLight[1][0] = -gSession.vSunPos[0];
     aLight[1][1] = -fGround;
-    aLight[1][2] = -gSession.fShadowLightZ;
+    aLight[1][2] = -gSession.vSunPos[2];
     aLight[1][3] = -1.0f;
     aLight[2][0] = 0.0f;
     aLight[2][1] = 0.0f;
-    aLight[2][2] = gSession.fShadowLightY - fGround;
+    aLight[2][2] = gSession.vSunPos[1] - fGround;
     aLight[2][3] = 0.0f;
-    aLight[3][0] = gSession.fShadowLightX * fGround;
-    aLight[3][1] = gSession.fShadowLightY * fGround;
-    aLight[3][2] = gSession.fShadowLightZ * fGround;
-    aLight[3][3] = gSession.fShadowLightY;
+    aLight[3][0] = gSession.vSunPos[0] * fGround;
+    aLight[3][1] = gSession.vSunPos[1] * fGround;
+    aLight[3][2] = gSession.vSunPos[2] * fGround;
+    aLight[3][3] = gSession.vSunPos[1];
     // the bounds of the golfer's box corners on the ground
     for (i = 0, fX = pChar->vMin[0]; i < 2; i++, fX = pChar->vMax[0]) {
         for (j = 0, fY = pChar->vMin[1]; j < 2; j++, fY = pChar->vMax[1]) {
@@ -335,7 +335,8 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     fn_800B3484(Camera_GetCurrentLens(), aMtx);
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
-    RenderState_SetRenderSurface(0, p->nWidth, p->nHeight, 0, DS_WRITE_ALPHA, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, p->nWidth, p->nHeight, 0, DS_WRITE_ALPHA,
+                                 RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
     RenderState_SetDrawFlags(0);
@@ -353,7 +354,8 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetScissor(0, 0, 0x200, 0x1C0);
     RC_vSetCurrentRenderCtx(pOldCamera);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -398,7 +400,7 @@ static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
-    fn_8002A608(&p->tex);
+    RenderState_SetTexture(&p->tex);
     RenderState_SetCameraMatrices();
     RenderState_SetClipMode(GX_CLIP_ENABLE);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -411,7 +413,7 @@ static void fn_800B2DB0(f32* pCentre, f32 (*pQuad)[4], f32 fHalfX, f32 fHalfZ) {
     desc.pDraws = NULL;
     desc.pIndices = aIndex;
     desc.pPos = aPos[0];
-    desc.pColour = aColour;
+    desc.pColor = aColour;
     desc.pTexCoord = aUV[0];
     SD_FillShaderObject(&p->aMesh[0], &desc, 1);
     SD_DrawShaderObject(&p->aMesh[0]);
@@ -499,8 +501,9 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_COLOR, 1);
-    fn_8002A608(&p->tex);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
+    RenderState_SetTexture(&p->tex);
     RenderState_Flush();
 
     fScaleX = 1.0f / (2.0f * fHalfX);
@@ -548,13 +551,14 @@ void Shadow_DrawOnGround(Character* pChar, int nView, u8 bFlat) {
     desc.pDraws = gpShadowStrips;
     desc.pIndices = gpShadowIndices;
     desc.pPos = gpShadowPositions;
-    desc.pColour = gpShadowColors;
+    desc.pColor = gpShadowColors;
     desc.pTexCoord = gpShadowTexCoords;
     SD_FillShaderObject(&p->aMesh[nView], &desc, 1);
     SD_DrawShaderObject(&p->aMesh[nView]);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
-    RenderState_SetRenderSurface(0, 0x200, 0x1C0, gDispFrameCount & 1, DS_WRITE_ALL, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
+                                 DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     RenderState_Flush();
 }
 

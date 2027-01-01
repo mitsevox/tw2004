@@ -40,7 +40,7 @@ DiscColor gDiscErrorColors[9] = {
 };
 
 // Write the drawn screen back from the CPU cache.
-void fn_800B6924(void) {
+void DiscError_StoreFrameBuffer(void) {
     DCStoreRange(gpDiscErrorFrameBuffer, gDiscErrorFrameBufferSize);
 }
 
@@ -241,13 +241,13 @@ static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
 
 // The screen's frame: nLines rows of 40 cells, box-drawing characters 0x82..0x89, centred on the
 // 28 rows.
-void fn_800B6FCC(int nLines) {
+void DiscError_DrawFrame(int nLines) {
     char szLine[0x29];
     int nY;
     char* p;
     int i;
 
-    fn_800B7684(1);
+    DiscError_SetFillBackground(1);
     szLine[0x28] = 0;
     fn_800B6CD0(2);
     p = &szLine[1];
@@ -275,18 +275,18 @@ void fn_800B6FCC(int nLines) {
 
 // Print line nLine of nLines, centred across the screen and spread over the frame's inner nSpan
 // rows.
-void fn_800B70E8(int nLine, int nLines, int nSpan, const char* szText) {
+void DiscError_DrawTextLine(int nLine, int nLines, int nSpan, const char* szText) {
     int nWidth;
     f32 fStep;
 
-    fn_800B7694(0);
-    fn_800B7684(0);
+    DiscError_SetCellPositions(0);
+    DiscError_SetFillBackground(0);
     fn_800B6CD0(8);
-    fn_800B768C(0);
+    DiscError_SetFixedWidth(0);
     nWidth = fn_800B6DA4(szText);
     fStep = ((nSpan - 1) * 8) / nLines;
     fn_800B6C14((0x200 - (nWidth + 3)) / 2,
                 ((fStep - 8.0f) + (224.0f - nLines * fStep)) / 2.0f + (nLine - 1) * fStep, szText);
-    fn_800B7694(1);
-    fn_800B768C(1);
+    DiscError_SetCellPositions(1);
+    DiscError_SetFixedWidth(1);
 }

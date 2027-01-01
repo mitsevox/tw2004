@@ -184,7 +184,7 @@ static void SitDev_TriggerResponse(Response* r, int PlayerID, u8 situation) {
 
     switch (r->nKind) {
     case SITDEV_KIND_COMMENTARY:
-        if (gSession.options.aSoundLevels[4]) {
+        if (gSession.options.nCommentaryVolume) {
             mode = situation == SITDEV_EVENT_FLY_BY ? COMMENT_PLAY_NEXT : COMMENT_PLAY_IF_IDLE;
             if (!GameEffects_SkipOtherCommentary()) {
                 Gaud_StartRegularComment((u16)r->nArgument, mode);
@@ -193,7 +193,7 @@ static void SitDev_TriggerResponse(Response* r, int PlayerID, u8 situation) {
         }
         break;
     case SITDEV_KIND_ANNOUNCER_INTRO:
-        if (gSession.options.aSoundLevels[4] && !GameEffects_SkipOtherCommentary()) {
+        if (gSession.options.nCommentaryVolume && !GameEffects_SkipOtherCommentary()) {
             u16 commentID = r->nArgument;
             mode = COMMENT_PLAY_NOW;
             if (PlayerID == PLR_1_e) {
@@ -203,7 +203,7 @@ static void SitDev_TriggerResponse(Response* r, int PlayerID, u8 situation) {
         }
         break;
     case SITDEV_KIND_POST_GB_COMMENTARY:
-        if (gSession.options.aSoundLevels[4]) {
+        if (gSession.options.nCommentaryVolume) {
             GameEffects_SetPostGBCommentary(r->nArgument);
         }
         break;

@@ -148,7 +148,7 @@ void SitDev_ProcessEventQueue(void) {
     u8 bSituationMatches;
     u8 situation;
 
-    PlrAnimEmotionUpdate = 5;    // no player
+    PlrAnimEmotionUpdate = PLAYER_NONE;
     if (gpSitDevData->nEvents == 0) {
         return;
     }
@@ -187,7 +187,7 @@ void SitDev_ProcessEventQueue(void) {
             }
         }
     }
-    if (PlrAnimEmotionUpdate != 5 && gbSitDevEmotionSet[PlrAnimEmotionUpdate] == 0) {
+    if (PlrAnimEmotionUpdate != PLAYER_NONE && gbSitDevEmotionSet[PlrAnimEmotionUpdate] == 0) {
         Emotion_SetAnimationType(PlrAnimEmotionUpdate, 5);
     }
     gpSitDevData->nEvents = 0;

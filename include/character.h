@@ -373,8 +373,8 @@ typedef struct Clip {
     u64    uClubBoneId;         // 0x90  looked up in gClubBoneIds (FEgolferanim.c FE_SetupCharState)
     u8     unk98[8];
     char   name[0x20];          // 0xA0  (SKA_SwapHeader swaps 0xA0 and 0xB0 as 16 bytes each, then words)
-    void*  pUnreadLoadedAt;     // 0xC0  itself (SKA_PatchMemory), or the start of the buffer it was aligned
-                                //       up in (SKA_LoadFromMem); not read
+    void*  pMemory;             // 0xC0  what SKA_Free frees: the clip itself (SKA_PatchMemory), or the buffer
+                                //       it was aligned up in (SKA_LoadFromMem)
     u8*    pTracksEnd;          // 0xC4  just past the last track
     u8*    pFrameData;          // 0xC8  the same; SKA_DistributePointers lays out the streams from here
     f32    fBlendClipFraction;  // 0xCC  how far along the swing is, 0..1 (SKA_GetBlendClipFraction;
@@ -399,8 +399,10 @@ typedef struct Clip {
     u8*    p16BitAxes;          // 0xFC  }   16-bit stream (SKAUtil_EulerAnglesToQTs8 / 16's pBits)
 } Clip;
 
-void SKA_FreeClip(Clip* pClip);         // GoShaderObjectCommon_MorphAnimManager_Gc.c
 LAYOUT_ASSERT(Clip, 0x100);
+
+// SKA.c
+void SKA_Free(Clip* pSKA);
 
 // One of a clip's tracks (Clip.pTracks; SKA_SwapTracks swaps them as four words). A track with flag
 // 0x10 has its own keys: nFrames points packed as three u16s (SKA_Expand16BitPoint expands one with
@@ -610,16 +612,6 @@ LAYOUT_ASSERT(TSKATime, 0x138);
 
 void SKATime_Init(TSKATime* pPlayer);    // animblender.c: reset a player
 
-// How a character is lit on one course (an entry of Character.pCourseLights, 0x30 bytes): Skin.c hands
-// it to LF_vSetLightModifiers as a LightParams. Read from the CHR object by Character_CreateFromMem.
-typedef struct CharLightParams {
-    f32   vKeyLightColor[3];    // 0x00
-    f32   fUnread;              // 0x0C  1 when loaded; not read
-    u32   aLightIntensities[6]; // 0x10  f32s, swapped as words: the ambient light's, then directional lights
-                                //       3, 2, 1 and 0's; the last one has no effect
-    u8    unk28[0x30 - 0x28];
-} CharLightParams;
-LAYOUT_ASSERT(CharLightParams, 0x30);
 
 // What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model:
 // gCharModelDefs, or gCharModelDefsSplit in split screen; a table of 0x10-byte entries and their
@@ -758,8 +750,8 @@ typedef struct Character {
     CharModel* pModel;          // 0x038
     struct Skin* pSkin;         // 0x03C  its body's skin (Skin.c), the first of apSkins
     s32   nCourseLights;        // 0x040  entries in pCourseLights
-    struct CharLightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
-                                           //        the character (Character_Free)
+    struct LightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
+                                       //        the character (Character_Free)
     s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
