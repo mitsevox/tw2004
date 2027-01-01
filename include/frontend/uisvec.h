@@ -6,7 +6,7 @@
 
 #include "game_types.h"
 
-// Four floats, copied as one (UISUtils.c). Names: EA's (Madden 2003 STABS).
+// Four floats, copied as one (UIStudio.c). Names: EA's (Madden 2003 STABS).
 typedef struct UISColorVector_t {
     f32 r;                          // 0x00
     f32 g;                          // 0x04

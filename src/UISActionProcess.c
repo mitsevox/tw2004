@@ -1,5 +1,5 @@
 // UISActionProcess.c: the action stack of EA's UI Studio library, the menu screens' runtime. Screen
-// loads, unloads and hints asked for while the studio is busy are queued here and run later.
+// loads and unloads, screen and control activations, events and hints are queued here and run later.
 
 #include "frontend/uistudio.h"
 

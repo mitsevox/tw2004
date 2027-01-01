@@ -4,7 +4,6 @@
 #include "frontend/uistudio.h"
 
 // Returns the index of a rate function, or the count when there is none.
-// The functions above it in this file (compiled after it: deferred build) have it inlined.
 u32 UISFindRateFnc(UISInfoT* pInfo, UISControlInfoT* pControlInfo, u32 RateFncID) {
     u32 RateFnc;
     UISRateFncT* pRateFnc;

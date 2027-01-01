@@ -30,8 +30,7 @@ types and locals are in the `*.c.txt` files here; "M" addresses are Madden's.
   `char*`. `Bool` parameters and returns are 8-bit (e.g. `UISInternalUnloadScreen` returns Bool:
   our `u8 fn_80168FC8`).
 - Newer in TW2004: opcodes 0x79-0x7E; `UISInternalActivateControl` uses its `pTableEntry` list and
-  passes two script arguments (Madden ignores the list and passes none); a queue-or-run wrapper
-  for hints (`fn_8016B09C`); a register function for `pScreenDrawDebugFnc` (`fn_80169B3C`);
+  passes two script arguments (Madden ignores the list and passes none); a register function for `pScreenDrawDebugFnc` (`fn_80169B3C`);
   `_UISDoThreadAction`'s unload check uses the action's own group / screen (Madden: the target
   screen's, from `pLoadInfo`); no float-compare tolerance in the interpreter.
 - TW2004 lays each file's functions out last-first (`-inline deferred`) and links the files in the
@@ -45,7 +44,7 @@ types and locals are in the `*.c.txt` files here; "M" addresses are Madden's.
 
 Confidence: **high** = same parameter list (count, order, types), same callees and same
 struct use, and the position fits EA's reversed file order; **medium** = body matches, name
-uncertain. 58 of our 60 functions pair with a Madden function; 2 are TW-only.
+uncertain. 59 of our 60 functions pair with a Madden function; 1 is TW-only.
 
 | ours | size | EA (Madden file) | M addr, size | conf. | evidence |
 |---|---|---|---|---|---|
@@ -91,7 +90,7 @@ uncertain. 58 of our 60 functions pair with a Madden function; 2 are TW-only.
 | fn_8016ABBC | 0x198 | _ParseVisibility (static) | 3F2FA0 0x1C0 | high | (pInfo, pScreen, uNewVisibility, uChangeType, pChange, Bool bFirstPass) |
 | fn_8016AD54 | 0x198 | _DetermineVisibility (static) | 3F2DF0 0x1AC | high | (pScreen, void **pTarget, contextType, pContext) Int32: our "address of p" |
 | fn_8016AEEC | 0x1B0 | _ParseInitialize (static) | 3F2C10 0x1DC | high | (pInfo, pScreen, idxControl, FncID) |
-| fn_8016B09C | 0x5C | (TW only) queues a HINT action while busy, else UISDoHint | - | - | Madden callers queue HINT themselves |
+| fn_8016B09C | 0x5C | UISProcessHint (UISUtils) | not linked, 0x54 | high | (pInfo, Hint, nParms, pParam), local ThreadInfo; queues a HINT action while busy, else UISDoHint. Its source line (919) follows UISDoHint's |
 | fn_8016B0F8 | 0x90 | UISDoHint (UISUtils) | 3F8B88 0xD4 | high | (pInfo, Hint, nParms, pParam); _UISDoThreadAction's HINT case calls it in both builds |
 | fn_8016B188 | 0x34C | _ParseHints (static) | 3F8A58 0x12C | high | (pInfo, pScreen, pStackInfo, idxControl, HINT, nParam, pParam) |
 | fn_8016B4D4 | 0x1E8 | UISMoveScreenDrawPosition | 3F87E8 0x26C | high | (pInfo, GroupID, ScreenID, Int32 iDir) |

@@ -427,7 +427,7 @@ with one library-wide flag set (`UIS_CFLAGS` in `configure.py`). Header: `includ
 
 | File | Name | What it is |
 |---|---|---|
-| UISActionProcess.c | M03 | the action stack: screen loads, unloads and hints queued while the studio is busy |
+| UISActionProcess.c | M03 | the action stack: screen loads, activations, events and hints queued to run later |
 | UISError.c | M03 | the error callback |
 | UISEvent.c | EA | the rate functions: each moves a screen variable to a target over time |
 | UISStack.c | M03 | the script interpreter (`UISStackProcess`) |
