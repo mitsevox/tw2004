@@ -489,8 +489,8 @@ static s16 HwVoice_VolumeToDb(s16 nVolume) {
     return nDb;
 }
 
-// Set a voice's pan; the surround pan (HWVOICE_SPAN) is not passed on. bPlaying is
-// not used: the caller passes it to every voice setter.
+// Set a voice's pan; the surround pan (HWVOICE_SPAN) is not passed on. bPlaying is not used: the
+// caller passes it to every voice setter.
 void HwVoice_SetPan(u16 nVoice, u8 nPan, int nMode, int bPlaying) {
     Voice* p = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();

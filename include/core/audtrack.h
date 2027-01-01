@@ -13,6 +13,7 @@ typedef struct TVocVolumes {
     u8   nUnreadPan;            // 0x2    0x40, the center
     u8   nUnreadSPan;           // 0x3    0x7F
 } TVocVolumes;
+LAYOUT_ASSERT(TVocVolumes, 0x4);
 
 // A voice's flags. A request (TVocAlloc) sets the ones it wants, and Voc_Alloc copies them all.
 typedef union TVocFlags {
@@ -128,6 +129,7 @@ typedef struct TVocAlloc {
     void* pUser;                // 0x10   the track
     s32  nIndex;                // 0x14   the track's channel
 } TVocAlloc;
+LAYOUT_ASSERT(TVocAlloc, 0x18);
 
 // One stream of a play list: where it starts in the stream file and where it loops back to.
 typedef struct TStmPlayListEntry {

@@ -39,9 +39,9 @@ static u8 CheckQueue(TPerf* pTrack) {
     return bChanged;
 }
 
-// The buffer is primed: starts each channel's voice looping over its whole ARAM buffer
-// (both halves) at the play list's sample rate, with the slow release for volume curve 15,
-// and marks the track playing. The submix volume it works out first is not used.
+// The buffer is primed: starts each channel's voice looping over its whole ARAM buffer (both halves) at
+// the play list's sample rate, with the slow release for submix channel 15, and marks the track playing.
+// The submix volume it works out first is not used.
 static void StartStreamVoices(TPerf* pTrack) {
     TStmPlayList* pList;
     u8 bSlowRelease;

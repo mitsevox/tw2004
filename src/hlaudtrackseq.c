@@ -322,7 +322,7 @@ static void OnModADSRVol(TTrackCmd* pEvent, TPerf* pTrack) {
     pTrack->params.flags.b.bDecay = n == 1;
 }
 
-// Event 11: the next note's start offset (nStartOffset) = nValue.
+// Event 11: the next note's start offset (nUnreadStartOffset) = nValue.
 static void OnModStartOffset(TTrackCmd* pEvent, TPerf* pTrack) {
     pTrack->params.nUnreadStartOffset = pEvent->nValue;
     pTrack->params.flags.b.bUnreadStartOffset = 1;

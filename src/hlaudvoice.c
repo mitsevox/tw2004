@@ -1,6 +1,6 @@
 // hlaudvoice.c: the sound engine's voices, each on one of startUp.c's hardware voices. A track or a
-// movie's sound takes one per channel, stealing a quieter sound's when few are free, and is called back
-// when it ends. The voices in use sit on lists by how hard they are to steal.
+// movie's sound takes one per channel, stealing a quieter sound's when few are free; a track is called
+// back when its voice ends or is stolen. The voices in use sit on lists by how hard they are to steal.
 
 #include "core/audtrack.h"
 #include "core/startup.h"
