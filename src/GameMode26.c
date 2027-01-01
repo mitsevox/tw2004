@@ -17,8 +17,8 @@
 #include "game/modes/mode26.h"
 
 s32 gGameMode26TargetScore = 10000;
-s32 gGameMode26Winner = 5;
-s32 gGameMode26LongestPlayer = 5;
+s32 gGameMode26Winner = PLAYER_NONE;
+s32 gGameMode26LongestPlayer = PLAYER_NONE;
 s32 gGameMode26WinnerCountdown = 120;
 s32 gGameMode26LengthCheckFrames = 15;
 s32 gGameMode26LastLength[2] = {0, 0};
@@ -102,7 +102,7 @@ void GameMode26_Init(void) {
     gSession.nSplitScreen = gSplitScreen;
     gGameMode26SplitScreenShot = 0;
     gGameMode26LongestLength = 0.0f;
-    gGameMode26LongestPlayer = 5;
+    gGameMode26LongestPlayer = PLAYER_NONE;
     gGameMode26WinnerCountdown = 120;
     gGameMode26IntroSaid = 0;
     Session_SetNumPlayers(2);
@@ -119,12 +119,12 @@ static void GameMode26_Shutdown(void) {
 
 // Starts a mode-26 event: from the menus (FE_MessageTable.c GM_vStartEventCheckDisc, as GameMode22_StartEvent
 // for mode 22) and, with session flag 0x4000, from GoEntry.c as the front end starts again. Both
-// players on tee set 0, options.nFairwaySpeed off, and no winner (gGameMode26Winner 5).
+// players on tee set 0, options.nFairwaySpeed off, and no winner (gGameMode26Winner PLAYER_NONE).
 void GameMode26_StartEvent(void) {
     gSession.nTeeSet[0] = 0;
     gSession.nTeeSet[1] = 0;
     gSession.options.nFairwaySpeed = 0;
-    gGameMode26Winner = 5;
+    gGameMode26Winner = PLAYER_NONE;
 }
 
 // The mode's pfnSetupNextGolfer: empty (GameMode22's calls stroke play's).
@@ -141,8 +141,8 @@ static void GameMode26_EndGame(void) {
 // (GameAnalysis_GetCurrentBallFlightDistance) sent as message 0x4D with the player; while it is
 // nonzero and still changing a long-drive UI sound plays (script 0, track 1; started once per
 // player), and it stops once the length stops changing. Once somebody has won (gGameMode26Winner
-// not 5) the winner countdown runs down. On the first frame the mode's intro comment (line 0) is
-// said.
+// not PLAYER_NONE) the winner countdown runs down. On the first frame the mode's intro comment
+// (line 0) is said.
 static void GameMode26_UpdateFrame(void) {
     s32 i;
     s32 nLength;
@@ -164,7 +164,7 @@ static void GameMode26_UpdateFrame(void) {
         }
         gGameMode26LengthCheckFrames = 15;
     }
-    if (gGameMode26Winner != 5) {
+    if (gGameMode26Winner != PLAYER_NONE) {
         gGameMode26WinnerCountdown--;
     }
     if (!gGameMode26IntroSaid) {
@@ -183,10 +183,10 @@ static u8 GameMode26_GoToPlayoff(u8 bCheck) {
     return 0;
 }
 
-// Who plays next (pfnGetHonors): always 5, nobody; the mode never hands the turn to a player.
+// Who plays next (pfnGetHonors): always PLAYER_NONE; the mode never hands the turn to a player.
 // nPlayer is not read.
 static s32 GameMode26_GetHonors(int nPlayer) {
-    return 5;
+    return PLAYER_NONE;
 }
 
 // The hole is over (pfnHoleFinished) once somebody has won (GameMode26_GameFinished) and the
@@ -373,7 +373,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
     if (nPoints > 0) {
         if (nLength > gGameMode26LongestLength) {
             if (gGameMode26LongestLength != 0.0f) {
-                if (nPlayer != gGameMode26LongestPlayer && gGameMode26LongestPlayer != 5) {
+                if (nPlayer != gGameMode26LongestPlayer && gGameMode26LongestPlayer != PLAYER_NONE) {
                     ADD_MSG(0xB);
                     if (nPlayer == 0) {
                         ADD_MSG(5);
@@ -454,7 +454,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
             GameMode26_StartComment(4, 0);
         }
     }
-    if (nMsgs > 0 && gGameMode26Winner == 5) {
+    if (nMsgs > 0 && gGameMode26Winner == PLAYER_NONE) {
         GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], 0);
     }
 }
@@ -466,10 +466,10 @@ static void GameMode26_HoleStart(void) {
 }
 
 // The hole restarts (pfnRestartHole): every player's contest values cleared, and no winner
-// (gGameMode26Winner 5).
+// (gGameMode26Winner PLAYER_NONE).
 static void GameMode26_RestartHole(void) {
     GameMode26_ClearPlayerStats();
-    gGameMode26Winner = 5;
+    gGameMode26Winner = PLAYER_NONE;
 }
 
 // Every player's contest values cleared: drives, fair drives, longest drive, score (nDriveScore),
@@ -511,13 +511,13 @@ void GameMode26_SetTargetScore(s32 nScore) {
     gGameMode26TargetScore = nScore;
 }
 
-// Whether somebody has won (gGameMode26Winner not 5); the winner (5 none) into *pnWinner when
+// Whether somebody has won; the winner (gGameMode26Winner, PLAYER_NONE for none) into *pnWinner when
 // pnWinner is not NULL.
 static u8 GameMode26_GetWinner(s32* pnWinner) {
     if (pnWinner != NULL) {
         *pnWinner = gGameMode26Winner;
     }
-    return gGameMode26Winner != 5;
+    return gGameMode26Winner != PLAYER_NONE;
 }
 
 // Whether game mode 26 is being played (GUI_IsPostShotUIAnimating asks).
@@ -528,7 +528,7 @@ u8 GameMode26_IsActive(void) {
 // Whether somebody has won and the 120-frame winner countdown (gGameMode26WinnerCountdown) is still
 // running; the post-shot UI keeps animating meanwhile (GUI_IsPostShotUIAnimating).
 u8 GameMode26_IsShowingWinner(void) {
-    if (gGameMode26Winner != 5 && gGameMode26WinnerCountdown > 0) {
+    if (gGameMode26Winner != PLAYER_NONE && gGameMode26WinnerCountdown > 0) {
         return 1;
     }
     return 0;

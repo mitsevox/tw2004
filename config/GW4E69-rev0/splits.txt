@@ -1120,14 +1120,14 @@ GameUI.c:
 	.sdata2     start:0x80284628 end:0x80284630
 
 GameMessages.c:
-	.text       start:0x800E4FFC end:0x800E5E54
-	.bss        start:0x80203138 end:0x80203148
+	.text       start:0x800E4FFC end:0x800E5DA0
 	.sbss       start:0x802822E0 end:0x802822E8
 	.sdata2     start:0x80284630 end:0x80284638
 
-GameAnalysis.c:
-	.text       start:0x800E5E54 end:0x800E68F0
+SpudUI.c:
+	.text       start:0x800E5DA0 end:0x800E68F0
 	.data       start:0x80192588 end:0x801925B8
+	.bss        start:0x80203138 end:0x80203148
 	.sdata2     start:0x80284638 end:0x80284648
 
 GameModeAlternateShot.c:
@@ -1136,14 +1136,14 @@ GameModeAlternateShot.c:
 	.sdata      start:0x80281648 end:0x80281650
 	.sdata2     start:0x80284648 end:0x80284650
 
-GameModeBattle.c:
+GameMode_Battle.c:
 	.text       start:0x800E7980 end:0x800E81C4
 	.data       start:0x801925B8 end:0x801925D0
 	.bss        start:0x80203148 end:0x80203170
 	.sdata      start:0x80281650 end:0x80281658
 	.sbss       start:0x802822E8 end:0x802822F0
 
-GameModeBestBall.c:
+GameMode_BestBall.c:
 	.text       start:0x800E81C4 end:0x800E8D58
 	.rodata     start:0x80184DB0 end:0x80184DC0
 	.sdata2     start:0x80284650 end:0x80284658
@@ -1153,13 +1153,13 @@ GameModeFourBall.c:
 	.rodata     start:0x80184DC0 end:0x80184DD0
 	.sdata2     start:0x80284658 end:0x80284660
 
-GameModeMatch.c:
-	.text       start:0x800E9E40 end:0x800EACD8
+GameMode_Match.c:
+	.text       start:0x800E9E40 end:0x800EAC7C
 	.sdata      start:0x80281658 end:0x80281660
 	.sdata2     start:0x80284660 end:0x80284668
 
 PlayNowMode.c:
-	.text       start:0x800EACD8 end:0x800ED738
+	.text       start:0x800EAC7C end:0x800ED738
 	.data       start:0x801925D0 end:0x801926A8
 	.bss        start:0x80203170 end:0x80205ED8
 	.sdata      start:0x80281660 end:0x80281670
@@ -1185,16 +1185,16 @@ GameModeDriverRTE.c:
 	.sdata      start:0x80281680 end:0x80281688
 	.sbss       start:0x80282348 end:0x80282360
 
-GameModeReplay.c:
-	.text       start:0x800F125C end:0x800F19D4
-	.bss        start:0x80211D38 end:0x80211FB8
-	.sbss       start:0x80282360 end:0x80282368
-	.sdata2     start:0x80284688 end:0x802846A0
+GameMode_Replay.c:
+	.text       start:0x800F125C end:0x800F1960
+	.sdata2     start:0x80284688 end:0x80284698
 
 GameMode_SkillZoneBase.c:
-	.text       start:0x800F19D4 end:0x800F2984
+	.text       start:0x800F1960 end:0x800F2984
 	.data       start:0x80192810 end:0x801928EC
-	.sdata2     start:0x802846A0 end:0x802846B8
+	.bss        start:0x80211D38 end:0x80211FB8
+	.sbss       start:0x80282360 end:0x80282368
+	.sdata2     start:0x80284698 end:0x802846B8
 
 GameMode_SkillZoneCapture.c:
 	.text       start:0x800F2984 end:0x800F39F4
@@ -1247,7 +1247,7 @@ GameMode8.c:
 	.sbss       start:0x802823C8 end:0x802823D8
 	.sdata2     start:0x80284708 end:0x802847A0
 
-GameModeStableford.c:
+GameMode_Stableford.c:
 	.text       start:0x800FE1B4 end:0x800FEAFC
 	.rodata     start:0x80184DE0 end:0x80184DF0
 	.sdata      start:0x802816D0 end:0x802816D8
@@ -1260,7 +1260,7 @@ GameMode12.c:
 	.sbss       start:0x802823D8 end:0x802823E0
 	.sdata2     start:0x802847A8 end:0x802847E0
 
-GameModeStroke.c:
+GameMode_Stroke.c:
 	.text       start:0x800FF700 end:0x800FFF34
 	.rodata     start:0x80184DF0 end:0x80184E00
 	.sdata2     start:0x802847E0 end:0x802847E8

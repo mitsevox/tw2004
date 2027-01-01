@@ -44,31 +44,28 @@ FE_Manager.c	open
 FE_MessageTable.c	open		
 FE_PGATourMessages.c	open		
 FEgolferanim.c	open		
-GameAnalysis.c	open		
 GameAudio.c	open		
 GameEffects.c	open		
 GameHoleContests.c	open		
 GameMessages.c	open		
 GameMode.c	open		
 GameMode11.c	open		
-GameMode12.c	open		
+GameMode12.c	done	1aeed241	claude-review
 GameMode22.c	open		
 GameMode26.c	open		
 GameMode4Menu.c	open		
 GameMode6.c	done	9e50b099	claude-review
-GameMode7.c	open		
+GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
 GameModeAlternateShot.c	open		
-GameModeBattle.c	open		
-GameModeBestBall.c	open		
 GameModeDriverPGATour.c	open		
 GameModeDriverRTE.c	open		
 GameModeFourBall.c	open		
-GameModeMatch.c	open		
-GameModeReplay.c	open		
-GameModeStableford.c	open		
-GameModeStroke.c	open		
-GameMode_Practice.c	open		
+GameMode_Battle.c	done	396f100b	claude-review
+GameMode_BestBall.c	done	2b73d466	claude-review
+GameMode_Match.c	done	74c12877	claude-review
+GameMode_Practice.c	done	b675e0d1	claude-review
+GameMode_Replay.c	done	bb1c8ded	claude-review
 GameMode_SkillZoneBase.c	open		
 GameMode_SkillZoneCapture.c	open		
 GameMode_SkillZoneHorse.c	open		
@@ -76,6 +73,8 @@ GameMode_SkillZoneTarget.c	open
 GameMode_SkillZoneTargetToTarget.c	open		
 GameMode_SkillZoneTimed.c	open		
 GameMode_Skins.c	open		
+GameMode_Stableford.c	done	44f40d16	claude-review
+GameMode_Stroke.c	done	c0e6faf8	claude-review
 GameRound.c	open		
 GameUI.c	open		
 GameUICommands.c	open		
@@ -174,6 +173,7 @@ SkinBurn.c	open
 SkinMorph.c	open		
 SkinPart.c	open		
 SkinUtil.c	done	83bbdccf	claude-review
+SpudUI.c	done	30432b25	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
 SunFlr.c	open		

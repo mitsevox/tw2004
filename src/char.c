@@ -1515,7 +1515,7 @@ static void CharacterTex_PreHoleInit(void) {
             CharacterTex_PreReleasePoolEntries(gPlayers[i].pChar);
             CharacterTex_ReleasePoolEntries(gPlayers[i].pChar);
         }
-        i = gpGame->pfnGetHonors(5);
+        i = gpGame->pfnGetHonors(PLAYER_NONE);
         pChar = gPlayers[i].pChar;
         CharacterTex_TakePoolEntries(pChar);
         Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
