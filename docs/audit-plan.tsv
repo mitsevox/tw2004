@@ -276,7 +276,7 @@ order	area	file	task	scope	state
 272	Shader objects and effects	GoShaderObject_PrelitTextured_Gc.c	pass	the whole file	done
 273	Shader objects and effects	GoShaderObject_PrelitTexturedLine_Gc.c	pass	the whole file	done
 274	Shader objects and effects	GoShaderObjectContainer_OBFData_Gc.c	pass	the whole file	done
-275	Shader objects and effects	PsMgr.c	pass	the whole file	open
+275	Shader objects and effects	PsMgr.c	pass	the whole file	done
 276	Shader objects and effects	weather.c	pass	the whole file	open
 277	Shader objects and effects	GoShaderObject_Rain_Gc.c	pass	the whole file	open
 278	Shader objects and effects	GoShaderObject_Particle_Gc.c	pass	the whole file	open
