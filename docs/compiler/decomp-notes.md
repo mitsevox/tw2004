@@ -354,7 +354,8 @@ The fixes that come up most often. Each points to its full entry below.
   to every single-use mask in Swing.c (States 04/05/08/09/10 exact, 06/12/14/22 closer).
 - **[verified] Statement order among plain stores matters**: `a[i] = 1; x = 0; y = 0;` and
   `x = 0; a[i] = 1; y = 0;` give different register use (GUI_PostShotUIStart). And a call made for an
-  argument that was never used (`GUI_ClearShownTips(lbl)` vs `GUI_ClearShownTips()`) changes the code.
+  argument that was never used (`GUI_ClearSpecialHUDCounters(lbl)` vs
+  `GUI_ClearSpecialHUDCounters()`) changes the code.
 - **[verified] Chained assignment stores backwards.** `a[0] = a[1] = a[2] = 0` stores 2, 1, 0;
   the original wrote four statements in order.
 - **[verified] ...but a chain gets its zero register first.** A run of zero stores whose only
@@ -487,9 +488,9 @@ The fixes that come up most often. Each points to its full entry below.
   unsized array, other counter types) walks one pointer instead. Found with ten-line test
   functions: `GM_RestartHole` exact, `GM_ClearDataForNewGame` 85 -> 98%, `GM_GolferConcede_Hole`
   85 -> 99.6%. Not every player loop uses it (`GM_CheckForAIConcede` got worse).
-- **[verified] The PLAYER(i) byte-offset form also applies to plain arrays**: EA's loops over
-  `lbl_8020315C[i]` next to `gPlayers[i]` index both by byte offset
-  (`*(u32*)((u8*)arr + i * sizeof(u32))`); `arr[i]` walks a pointer (GameModeBattle 800C).
+- **[verified] An unsigned index gives a plain array the PLAYER(i) byte offset**: in a loop next to
+  `PLAYER(i)`, `arr[(u32)i]` indexes by byte offset where `arr[i]` walks a pointer, so
+  `*(u32*)((u8*)arr + i * sizeof(u32))` is not needed (GameMode_Battle.c, the two club-setup loops).
 - **[verified] `addi r0, rOff, 0x1E4; lwzx r0, rBase, r0`** (the field offset added to the player
   offset, then an indexed load from a base that already holds `gPlayers + h*4`) comes from an
   unsigned player index: `gPlayers[(u32)i].nModePoints[h]` (GameModeMatch `fn_800E9F90`, found by
@@ -575,10 +576,10 @@ The fixes that come up most often. Each points to its full entry below.
   to `int` or `u8` - those are no-ops the front end drops - and every GC/2.x version behaves the
   same. A cast to `u32`/`s32` on one operand of `n = n + x` also blocks the fold, which is how the
   rule was found: `s32` is `long` in `game_types.h`.) The same choice decides loop hoisting: in
-  Stableford's `fn_800FE8A8`, `int nPar` had `nPar + 2` hoisted into its own saved register before
-  the player loop (one saved register more than the original); `s32 nPar` keeps the `addi` in the
-  loop body. All 8 `int`/`s32` combinations of the other locals with `s32 nPar` are exact, all 7
-  with `int nPar` stay at 75.4%. The `long j` counter in GameMode13 `GameModeSkillZoneTimed_CheckShotAwards` is the same rule.
+  `GameModeStableford_EndHole`, `int par` had `par + 2` hoisted into its own saved register before
+  the player loop (one saved register more than the original); `s32 par` keeps the `addi` in the
+  loop body. All 8 `int`/`s32` combinations of the other locals with `s32 par` are exact, all 7
+  with `int par` stay at 75.4%. The `long j` counter in GameMode13 `GameModeSkillZoneTimed_CheckShotAwards` is the same rule.
 - **[verified] What else forces an in-place `+= const`:** the post-add value flowing into a phi
   with another definition of the same variable - a loop that decrements it, or a redefinition in
   one branch plus a use after the join. Even a *dead* decrement inside a later loop does it (the
@@ -595,7 +596,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Array index cast to `u32` moves the hoisting.** In the GameMode2 (Skins) honors
   loop (`fn_800F8278`), `gPlayers[(u32)i].field[h]` is what gives the original's base + h*4
   hoisted out of the loop; the plain `int` index computes it differently. The same `(u32)` index
-  matched in GameModeMatch.c and in Stableford `fn_800FE8A8`: it is EA's habit (likely from a
+  matched in GameMode_Match.c and in `GameModeStableford_EndHole`: it is EA's habit (likely from a
   macro of theirs), so it is written without a fake-match comment.
 - **[verified] Writing a float's bits through a union drops an earlier dead store; a pointer cast
   (`*(u32*)&f = ...`) keeps it.** urandom Misc_RandFuncf 88.2 -> 100.
@@ -901,7 +902,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] An inline helper that reads a global itself, rather than being passed it,
   changes register choice** (GameMode11 `Lessons_Update`'s hint helper).
 - **[verified] An inline helper that takes a value by pointer changes register choice.** The
-  GetHonors sort append matched only as `static inline void AddIfScore(s32* aList, int* pnCount,
+  GetHonors sort append matched only as `static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount,
   ...) { if (...) { aList[*pnCount] = nPlayer; (*pnCount)++; } }` (Stableford `fn_800FE3FC`,
   Stroke `fn_800FF894`, 99.6% -> 100). GameMode12's used-up check likewise needed `s32* pPoints`
   copied into a local inside the helper. By value, or a plain append helper, stays at 99.6%.

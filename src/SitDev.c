@@ -168,7 +168,7 @@ void SitDev_ProcessEventQueue(void) {
     u8 bFound;
     u8 nEvent;
 
-    nEmotionPlayer = 5;
+    nEmotionPlayer = PLAYER_NONE;
     if (gpSitDevData->nEvents == 0) {
         return;
     }
@@ -205,7 +205,7 @@ void SitDev_ProcessEventQueue(void) {
             }
         }
     }
-    if (nEmotionPlayer != 5 && gSitDevEmotionSet[nEmotionPlayer] == 0) {
+    if (nEmotionPlayer != PLAYER_NONE && gSitDevEmotionSet[nEmotionPlayer] == 0) {
         fn_8006AAB4(nEmotionPlayer, 5);
     }
     gpSitDevData->nEvents = 0;

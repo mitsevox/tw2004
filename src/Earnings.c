@@ -2220,7 +2220,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
             }
         }
     }
-    if (nPlayer != 5) {
+    if (nPlayer != PLAYER_NONE) {
         nProfile = gPlayers[nPlayer].nIndex;
         if (nResult != 0 && (u8)bSave) {
             if (gpSaveData[nProfile].bActive) {

@@ -113,8 +113,8 @@ typedef enum CameraTracking_e {
     CAMPOINT_GOLFER_HEAD = 6,   // the golfer's head (bone 10)
     CAMPOINT_GOLFER_HEAD_LAGGED = 7,    // look-at only: the same, trailed
     CAMPOINT_GOLFER_CHEST = 8,  // camera only: the golfer's chest (bone 7)
-    CAMPOINT_AIM = 9,           // the aim: Player.vTarget2 for the camera, Player.vTargetCopy (trailed,
-                                // CameraScript_LagAimMarker) for the look-at
+    CAMPOINT_AIM = 9,           // the aim: Player.originalTargetPos for the camera, Player.bouncePos
+                                // (trailed, CameraScript_LagAimMarker) for the look-at
     CAMPOINT_PIN = 10,          // the pin
     CAMPOINT_TEE = 11,          // the player's tee
     CAMPOINT_LANDING = 12,      // camera only: where the shot should land (the script's vLandingEstimate)
