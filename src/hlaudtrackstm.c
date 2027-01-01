@@ -186,8 +186,6 @@ void Stm_SilenceDmaDoneCB(u32 bLast) {
 // Run by ProcessAudStreamReadQueue for Stm_QueueSilence's request: clears one chunk of the buffer
 // and DMAs it (silence) into the free half of every voice.
 void Stm_SendSilenceToVoices(AudTrack* pTrack) {
-    // fake match: the parameter copied through void* (decomp-notes "EA's late parameter copy") puts
-    // the memset's 0 before its size, as in EA's schedule
     AudTrack* pCopy = (AudTrack*)(void*)pTrack;
 
     Mem_set(pCopy->u.stm.pBuffer, 0, sizeof(StmBlock));
@@ -460,20 +458,15 @@ u8 Stm_Tick(AudTrack* pTrack) {
                 pTrack->u.stm.uFilled = 0;
             }
         } else if (pTrack->nState != 3) {
-            u32 uRemaining; // fake match: separate read length keeps the original register allocation
             s32 hFile = Stm_GetStreamFile();
-            // fake match: the cap first and the three volatile reads (same values) keep EA's load
-            // order; otherwise the last scheduling pass lifts the cap's shift above uReadPos's load
+            // fake match: volatile on the three reads below, for the original's load order
             u32 uCap = pList->nChannels << 15;
             AudStream* pStream = ((volatile AudTrack*)pTrack)->u.stm.pStream;
             u32 uReadPos = ((volatile AudTrack*)pTrack)->u.stm.uReadPos;
             u32 uOffset = ((volatile AudStream*)pStream)->uOffset + uReadPos;
             u8* pBuffer = pTrack->u.stm.pBuffer;
-            uRemaining = pTrack->u.stm.uLength - uReadPos;
-            uLen = uRemaining;
-            if (uCap <= uLen) {
-                uLen = uCap;
-            }
+            uLen = pTrack->u.stm.uLength - uReadPos;
+            uLen = MIN(uCap, uLen);
             AddToAudStreamReadQueue(hFile, pBuffer, uLen, uOffset, Stm_ReadDoneCB, pTrack,
                                     pTrack->u.stm.nReadId, 0);
         }
