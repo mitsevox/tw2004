@@ -104,7 +104,6 @@ static void Object_Render(TObject* pObj) {
     fMax = 0.75f * fFov * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport());
     RC_vSetCurrentRenderCtxTransformationMatrix(pObj->mObjToWorld);
     fView = fFov <= fMax ? fFov : fMax;
-    // fake match: nMeshChild read through a pointer taken here holds the 0.5 load back after the min
     pnMeshChild = &pObj->nMeshChild;
     fFov = Math_Tan(0.5f * fView);
     nClip = LLObj_GetMeshClipMethod(pMesh, RC_spGetCurrentRenderCtx(), 0.0f, fFov, 1.0f);
