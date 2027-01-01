@@ -137,8 +137,8 @@ f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's
 f32 gCharCoveringNormal[4];     // } (Character_GetTerrainHeightAndNormal)
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, 2^30, 0.0f, -60000.0f and 3.0f (0x80282BC0), 1.0f and 3.0f before their first users
-// below; its body is unknown, this one only reproduces the order.
+// 1.0f, 2^30, 0.0f, -60000.0f and 3.0f; 1.0f and 3.0f come before their first users
+// below. Its body is unknown, this one only reproduces the order.
 static void char_StrippedFn(void) {
     sinf(1.0f);
     sinf(1073741824.0f);

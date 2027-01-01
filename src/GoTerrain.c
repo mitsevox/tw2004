@@ -39,7 +39,7 @@ static void  Ter_DrawPatchPass(int nRenderPass);
 static void  Ter_DrawFarClipPatches(void);
 static void  Ter_DrawObjects(void);
 static void  Ter_DrawPanoramaList(void* pHoleData, u32 nList);
-void  LLMath_Subtract3(f32* pA, f32* pB, f32* pOut);
+static void  LLMath_Subtract3(f32* pA, f32* pB, f32* pOut);
 static s32   Ter_CompareObjectDistance(const void* pA, const void* pB);
 static void  Ter_SetZWrite(int n);
 static void  RenderState_ChangeDrawFlags(u32 uClear, u32 uSet);
@@ -1629,7 +1629,7 @@ TerPoseStep gTerCrowdPoseStepsFlag40[2] = {
 // bit 0x1 of word 0: crowd members (bit 0x2) held in iCrowdPose, swaying in their pose or easing to
 // the next one through gTerCrowdPoseSteps (gTerCrowdPoseStepsFlag40 with bit 0x40 of word 3); bit
 // 0x1 of word 3 rises to 1 once nTargetPose is 1; the trees sway by their period with noise.
-// fake match: `3 == nPose` in the two pose-step tests (register order; found by the permuter).
+// fake match: `3 == nPose` in the two pose-step tests (register order).
 void Ter_AnimateObjects(void) {
     f32 fTime;
     s32 i;
@@ -2523,7 +2523,7 @@ static void LF_SetFogSettings(FG_SFogEnvironment* pSettings) {
 }
 
 // a - b into out, three floats; the same helper as Ball.c's Ball_Vec3Sub.
-asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

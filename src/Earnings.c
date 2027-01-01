@@ -763,8 +763,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
             GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
 
         if (gEarningsTable.aShotGoal[i].nAward != 39) {
-            int nSlot;  // fake match: shadows the function-level nSlot (register order; TW07 keeps
-                        // one function-level index per table, this one awaits its own name)
+            int nSlot;  // fake match: shadows the function-level nSlot (register order)
 
             if (!GM_Earnings_AwardThisTrophyBallToUser(nPlayer, gEarningsTable.aShotGoal[i].nAward)) continue;
             bReplace = 0;

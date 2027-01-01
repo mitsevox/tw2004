@@ -88,7 +88,7 @@ static void fn_800A29B4(TStreamData* pObject) {
 }
 
 // fake match: stands in for a function the original linker stripped. The file's pool has 1.0 before
-// PsMgr_StartEffect's 0.9 (0x80283F18, 0x80283F1C); its body is unknown, this one only reproduces the order.
+// PsMgr_StartEffect's 0.9; its body is unknown, this one only reproduces the order.
 static f32 PsMgr_StrippedFn(f32 x) {
     return x + 1.0f;
 }

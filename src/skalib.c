@@ -74,7 +74,7 @@ void* AnimLib_FindByName(AnimLib* pLib, const char* pName) {
 // gAnimLibClearedBuffer[0] cleared, gAnimLibClearedInMenus cleared in game types 3 and 10, the
 // last-played reaction table (four players) allocated and cleared, and ska_shared.c's four ARAM
 // staging buffers (a frame of each of a clip's two frame streams, the tracks' ranges and the tracks'
-// keys) pointed into this file's .bss, each at the first 32-byte boundary after its array's start.
+// keys) pointed into this file's own buffers, each at the first 32-byte boundary after its array's start.
 void SKALIB_InitModule(void) {
     int i;
     s32 j;

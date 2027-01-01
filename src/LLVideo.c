@@ -29,7 +29,7 @@ static int  LLVideo_QueueGetCount(VideoQueue* pQueue);
 static u8   LLVideo_QueueIsEmpty(VideoQueue* pQueue);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283A50), before the 0.0f, 0.1f and 0.5f LLVideo_DarkenScreen uses first; its body is unknown.
+// 1.0f, before the 0.0f, 0.1f and 0.5f LLVideo_DarkenScreen uses first; its body is unknown.
 static f32 LLVideo_StrippedFn(f32 x) {
     return x + 1.0f;
 }

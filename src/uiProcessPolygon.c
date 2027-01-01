@@ -42,7 +42,7 @@ f32 gFELockedGolferShade = 0.25f;
 int gUILoadingBarBankSlot = -1;         // the loading bar's texture-bank slot (-1: none)
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283B90), before the unsigned conversion constant UIPoly_TintVertex uses first; its body is
+// 1.0f, before the unsigned conversion constant UIPoly_TintVertex uses first; its body is
 // unknown.
 static f32 fe_movies_StrippedFn(f32 x) {
     return x + 1.0f;
@@ -340,7 +340,7 @@ void UI_InitForHole(void) {
 }
 
 // fake match: stands in for a function the original linker stripped. The pool has 512.0f and
-// 448.0f (0x80283BA8, the screen size UI_DrawFullScreenPicture uses) before UI_InitLoadingBarTilePos's
+// 448.0f (the screen size UI_DrawFullScreenPicture uses) before UI_InitLoadingBarTilePos's
 // constants; its body is unknown.
 static f32 fe_movies_StrippedFn2(f32 x) {
     return x + 448.0f + 512.0f;

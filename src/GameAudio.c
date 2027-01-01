@@ -126,7 +126,7 @@ u8 lbl_80282020;
 static u8   Aud_MicInitOnce(void);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283F48), before the 0.2f and the int-to-float double UpdateCommentVolDucking uses first; its
+// 1.0f, before the 0.2f and the int-to-float double UpdateCommentVolDucking uses first; its
 // body is unknown.
 static f32 GameAudio_StrippedFn(f32 x) {
     return x + 1.0f;

@@ -91,7 +91,7 @@ static void fn_800B24D0(int nWidth, int nHeight) {
 }
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802840B8), before the 27.0f Shadow_SetStrength uses first; its body is unknown.
+// 1.0f, before the 27.0f Shadow_SetStrength uses first; its body is unknown.
 static f32 shadow_StrippedFn(f32 x) {
     return x + 1.0f;
 }
@@ -200,7 +200,7 @@ static void fn_800B281C(void) {
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, 0, NULL, 2);
 }
 
-// fake match: stands in for code the original linker stripped. The pool has 0.5f (0x802840CC)
+// fake match: stands in for code the original linker stripped. The pool has 0.5f
 // here, before the 1000000.0f Shadow_DrawGolferIntoTexture uses first; its body is unknown.
 static f32 shadow_StrippedFn2(f32 x) {
     return x + 0.5f;

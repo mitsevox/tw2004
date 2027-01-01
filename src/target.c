@@ -565,7 +565,7 @@ void Target_MoveBack(int nPlayer) {
 // Whether a ball may be placed at pPos: in bounds, not in a free-drop area, on ground that takes a
 // ball (not water or the cup) and slopes less than 30 degrees; then the tee box always, else a valid
 // drop surface or a spot with no object or hazard near it.
-u8 PlaceBall_IsValidDropLocation(f32* pPos) {
+static u8 PlaceBall_IsValidDropLocation(f32* pPos) {
     TGD_MaterialInfo* pSurface;
     f32          vNormal[4];
 

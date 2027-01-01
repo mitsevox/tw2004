@@ -57,7 +57,7 @@ s32 gStartUnlockedGolfers[16] = {0, 18, 21, 3, 5, 7, 11, 23, 10, 13, 14, 28, 22,
 s32 gStartLockedGolfers[14] = {9, 16, 6, 26, 29, 2, 8, 15, 17, 19, 20, 25, 27, 1};
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283AC0), before the 0.0f and 0.05f FE_movieFade uses first; its body is unknown.
+// 1.0f, before the 0.0f and 0.05f FE_movieFade uses first; its body is unknown.
 static f32 FE_Manager_StrippedFn(f32 x) {
     return x + 1.0f;
 }

@@ -141,7 +141,7 @@ GolferStateFunctionList_t sGolferStateEngineTable[GS_NUM] = {
 };
 
 // fake match: stands in for a function the original linker stripped. The file's .sdata2 pool
-// starts with 1.0f (0x80283680), before the 0.0f STATEFUNC_PreShotInit uses first; its body is
+// starts with 1.0f, before the 0.0f STATEFUNC_PreShotInit uses first; its body is
 // unknown.
 static f32 stateFunc_StrippedFn(f32 x) {
     return x + 1.0f;

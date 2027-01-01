@@ -69,7 +69,7 @@ f32 gGrassDebugQuadPos[8] = {0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 0.5f, 1.0f, 1.0f};
 f32 gGrassDebugQuadUV[8] = {0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80284A30), before the 4.9f Grass_InitModule uses first; its body is unknown.
+// 1.0f, before the 4.9f Grass_InitModule uses first; its body is unknown.
 static f32 GoGrass_StrippedFn(f32 x) {
     return x + 1.0f;
 }

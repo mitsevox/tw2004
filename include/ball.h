@@ -305,7 +305,6 @@ u8   Network_RayNetworkDoesIntersect(f32* start, f32* end, TNetwork* network, s3
 TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, NULL until loaded
 
 // target.c: placing the ball
-u8   PlaceBall_IsValidDropLocation(f32* pPos);      // a ball may be placed here
 u8   PlaceBall_CheckInBounds(f32* pPos);            // inside the hole's placement outline or in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
 f32  CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface);

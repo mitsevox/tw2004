@@ -188,7 +188,7 @@ static void GameModeReplay_EndGame(void) {
     gSession.bEndLoop = 1;
 }
 
-// fake match: the original's .sdata2 has a 0.0f here (0x80284694, after 100.0f and before 1.0f)
+// fake match: the original's .sdata2 has a 0.0f here (after 100.0f and before 1.0f)
 // that no code loads; where it came from is unknown (a stripped function's constant would be
 // stripped with it). Defined as data, kept through the linker's dead-stripping, so the file's
 // constants line up.

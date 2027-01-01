@@ -1101,7 +1101,7 @@ static void GM_BuildRegionalRound(int nCourse) {
 // data is on the disc in the drive (DiscCheck_IsCourseOnDisc; it retries until one is); no course and hole
 // twice, and no course again while another is unused. Ends on the round's first hole.
 // fake match: nCourse starts at 0 though every path sets it before use; without the initializer the
-// par-4 loop's registers come out differently (found by the permuter).
+// par-4 loop's registers come out differently.
 void GM_BuildRandom18(void) {
     CourseList courses;
     u8  holes[18];      // the hole numbers (0..17) of the chosen par on the chosen course

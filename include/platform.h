@@ -48,7 +48,7 @@ double tan(double x);
 double fabs(double x);
 double floor(double x);
 double fmod(double x, double m);
-// MSL's NaN and infinity (0x80281B18, 0x80281B1C: one float each). fake match: declared unsized,
+// MSL's NaN and infinity (one float each). fake match: declared unsized,
 // as MSL does, so they are reached with lis/lfs although they live in .sdata.
 extern f32 __float_nan[];
 extern f32 __float_huge[];

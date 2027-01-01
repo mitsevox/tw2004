@@ -127,7 +127,7 @@ static void UI_ResUnload(u16 uGroup, u16 uScreen, void* pData) {
 }
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283B78), before the 1.0f / 512.0f UI_DrawInterface uses first; its body is unknown.
+// 1.0f, before the 1.0f / 512.0f UI_DrawInterface uses first; its body is unknown.
 static f32 uiProcessInterface_StrippedFn(f32 x) {
     return x + 1.0f;
 }

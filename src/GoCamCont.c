@@ -18,7 +18,7 @@ static void CameraController_ShakeCamera(View* pView);
 static void CameraController_ComputeCurrentSideVector(View* pView);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802836E8), before the 0.0f CameraController_InitOneCamera uses first; its body is unknown.
+// 1.0f, before the 0.0f CameraController_InitOneCamera uses first; its body is unknown.
 static f32 GoCamCont_StrippedFn(f32 x) {
     return x + 1.0f;
 }
@@ -337,7 +337,7 @@ u8 CameraController_TargetIsOnScreen(int nPlayer) {
 
 // fake match: stands in for code the original compiled here and the linker stripped: the pool has
 // RC_vComputeRenderCtxWorldToPrimitiveCoordinate's constants (-0.0001f, 0.0001f, -10000.0f,
-// 10000.0f, 0x802836F8) at this point, not after CameraController_ResetAimMarkerInSwingCamera's;
+// 10000.0f) at this point, not after CameraController_ResetAimMarkerInSwingCamera's;
 // the body is unknown.
 static f32 GoCamCont_StrippedFn2(f32 x) {
     if (x < -0.0001f || x > 0.0001f) {

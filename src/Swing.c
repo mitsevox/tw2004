@@ -207,7 +207,7 @@ u8 (*gSwingPhaseFns[7])(int nPlayer) = {
 };
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802835B0), before the 40.0f SW_vInitModule uses first; its body is unknown.
+// 1.0f, before the 40.0f SW_vInitModule uses first; its body is unknown.
 static f32 Swing_StrippedFn(f32 x) {
     return x + 1.0f;
 }
@@ -1089,7 +1089,7 @@ void SW_vUIRender3D(int nPlayer) {
 }
 
 // fake match: stands in for a function the original linker stripped. The pool has 2.0f
-// (0x8028363C) here, before the 0.33333334f SW_vUIAdjustClub uses first; its body is unknown.
+// here, before the 0.33333334f SW_vUIAdjustClub uses first; its body is unknown.
 static f32 Swing_StrippedFn2(f32 x) {
     return x + 2.0f;
 }

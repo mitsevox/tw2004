@@ -384,7 +384,7 @@ static u8 GameModeSkillZoneCapture_HoleFinished(int nPlayer, u8 bCheck) {
 
 // fake match: GetTargettedRingOwner gets the aimed-at target through this identity inline
 // (GetTargettedCapturedRing calls GameModeSkillZoneBase_GetGreenTargetted directly); the direct call
-// there scores 99.2% (rm2, 2026-09-28). EA's real form is not known.
+// does not match there.
 static inline int CurrentTarget(int nPlayer) {
     return GameModeSkillZoneBase_GetGreenTargetted(nPlayer);
 }

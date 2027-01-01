@@ -17,7 +17,7 @@ AudInstance gAudInstances[256];
 AudEmitters gAudEmitters;
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80284008), before the 0.0f Aud_EmiSet3DPos uses first; its body is unknown.
+// 1.0f, before the 0.0f Aud_EmiSet3DPos uses first; its body is unknown.
 static f32 hlaudemitterpool_StrippedFn(f32 x) {
     return x + 1.0f;
 }

@@ -517,7 +517,7 @@ static void GameEffects_RenderPredictedGB(void) {
     } else {
         fHeight = 0.15f;
     }
-    pGE = &gGameEffects;       // fake match: steers the register choice (found by the permuter)
+    pGE = &gGameEffects;       // fake match: steers the register choice
     GameEffects_Vec3Sub(gPlayers[pGE->nPlayer].ball.vPos, gPlayers[pGE->nPlayer].ballBefore.vPos, v);
     v[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(v));

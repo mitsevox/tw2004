@@ -26,7 +26,7 @@ static u8    GM_bIsAltSwingButtonPressed(int nPlayer);
 static u8    GM_bIsMidholeFlybyButtonPressed(int nPlayer);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x802845C0), before every constant the functions below use first (only the progress
+// 1.0f, before every constant the functions below use first (only the progress
 // counters near the end load it); its body is unknown.
 static f32 GameManager_StrippedFn(f32 x) {
     return x + 1.0f;
@@ -181,7 +181,7 @@ void GM_InitForHole(void) {
     gCurrentPlayer = gpGame->pfnGetHonors(5);
     EVENT_Trigger(0xFF, 0, 0, -1);
     for (i = 0; i < 5; i++) {
-        int j;              // fake match: j only steers the register choice (found by the permuter)
+        int j;              // fake match: j only steers the register choice
         gpGame->nFlybyButtonCounter[i] = 0;
         j = i;
         gpGame->nAltCameraCounter[j] = 0;
@@ -457,7 +457,7 @@ static void GM_ShowYardage(int nPlayer) {
 // nearby, or else put back where it was before the shot (vPreShot) and, when vTeePos matches vBall in
 // x and z, set up there again (Physics_InitBall).
 void GM_BumpBallForObstructions(int nPlayer) {
-    int n;                      // fake match: a copy of nPlayer for the register order (permuter)
+    int n;                      // fake match: a copy of nPlayer for the register order
     f32 vDrop[4];
     if (gpGame->bBumpObstructions) {
         Player* p;

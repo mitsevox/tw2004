@@ -26,7 +26,7 @@ f32 gDFUnread;
 f32 gDFPassDepthOffset;
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f (0x80283148), before the 0.0f DF_Init uses first; its body is unknown.
+// 1.0f, before the 0.0f DF_Init uses first; its body is unknown.
 static f32 DepthField_StrippedFn(f32 x) {
     return x + 1.0f;
 }

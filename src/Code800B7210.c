@@ -97,7 +97,7 @@ u8 DiscError_WaitForDrive(void) {
 
     bShown = 0;
     nStatus = 0;
-    // 8 seconds: the bus clock (at 0x800000F8) / 4 is the timer's rate
+    // 8 seconds: the bus clock / 4 is the timer's rate
     if (gbDiscJustChanged && OSGetTick() - gDiscChangedTick > *(u32*)0x800000F8 / 4 / 1000 * 8000) {
         gbDiscJustChanged = 0;
     }
