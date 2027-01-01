@@ -1001,7 +1001,7 @@ s32  GameModeSkins_CurrentHoleValue(void);                 // GameMode_Skins.c: 
 s32  SpeedGolf_GetFirstSelectedHole(void);             // GameMode_Skins.c: the first selected hole (-1: none)
 s32  SpeedGolf_GetNextSelectedHole(int nHole);            // the next selected hole after nHole (-1: none)
 s32  SpeedGolf_GetPrevSelectedHole(int nHole);            // the selected hole before nHole (-1: none)
-s32  GameModeSkins_CurrentHoleNumberSkins(void);          // and how many skins
+s32  GameModeSkins_CurrentHoleNumberSkins(void);          // the skins at stake
 
 // GameMode7.c
 void SpeedGolf_LoadHole(void);
