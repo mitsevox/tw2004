@@ -420,7 +420,7 @@ static u8 GameModeSkillZoneTarget_HoleFinished(int nPlayer, u8 bCheck) {
 static void GameModeSkillZoneTarget_GetIDScore(s32 nSurface, s32* pPoints) {
     int i;
     *pPoints = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (nSurface == gEarningsTable.aMini[i].nId) {
             *pPoints = gEarningsTable.aMini[i].nTargetPoints;
         }

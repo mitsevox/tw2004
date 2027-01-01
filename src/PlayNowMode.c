@@ -1310,7 +1310,7 @@ u8 PlayNow_GetCalendarFlag(void) {
 
 // Makes the next hole rainy at strength fAmount (kept to 0.1..1 when applied), whatever the weather
 // option. A challenge with bForceWeather passes its fWeatherAmount (PlayNow_ApplyChallengeSetup); a
-// replay passes its saved amount (GameModeReplay.c).
+// replay passes its saved amount (GameMode_Replay.c).
 void PlayNow_ForceWeather(f32 fAmount) {
     gpWeatherMgr->bForceRain = 1;
     gpWeatherMgr->fStrength = fAmount;

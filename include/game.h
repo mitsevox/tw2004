@@ -330,7 +330,7 @@ int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
 int  GameAnalysis_CountTotalPutts(int nPlayer);
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
 int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
-s32  GameModeBattle_GetClubLostOnLastHole(int nPlayer);          // GameModeBattle.c
+s32  GameModeBattle_GetClubLostOnLastHole(int plrID);          // GameMode_Battle.c
 // SitDevStateVector.c: what the game mode answers the commentary scripts' values with
 s32  GM_GetPotentialHoleResult(int nPlayer);    // gpGame->pfnGetPotentialHoleResult
 s32  GM_GetCurrentEventLead(int nPlayer);       // gpGame->pfnGetCurrentLead's answer
@@ -720,7 +720,7 @@ void GUI_QueueTip(int nTip);
 
 // Each mode's setup, called by GM_SetModeType.
 void GameModeAlternateShot_Init(void);                 // mode 21 (GameModeAlternateShot.c)
-void GameModeBattle_Init(void);                 // mode 25 (GameModeBattle.c)
+void GameModeBattle_Init(void);                 // mode 25 (GameMode_Battle.c)
 void GameModeBestBall_Init(void);                 // mode 19 (GameMode_BestBall.c)
 void GameModeFourBall_Init(void);                 // mode 20 (GameModeFourBall.c)
 void GameModeMatch_Init(void);                 // mode 1 (GameMode_Match.c)
@@ -743,19 +743,14 @@ void GameModeStroke_Init(void);                 // mode 0 (GameMode_Stroke.c)
 void Lessons_Init(void);                 // mode 11 (GameMode11.c)
 void GameMode4_Init(void);                 // mode 4 (LadderedMode.c)
 
-// GameModeBattle.c
-int  GameModeBattle_NumRemovableClubsLeft(int nPlayer);
-u8   GameModeBattle_RemoveClub(int nPlayer, int nClub);
-void GameModeBattle_AddClub(int nPlayer, int nClub);
-s32  GameModeBattle_GetNumberStartingClubs(int nPlayer);
-int  GameModeBattle_CanAddClub(int nPlayer, int nClub);
+// GameMode_Battle.c
+int  GameModeBattle_NumRemovableClubsLeft(int plrID);
+u8   GameModeBattle_RemoveClub(int plrID, int club);
+void GameModeBattle_AddClub(int plrID, int club);
+s32  GameModeBattle_GetNumberStartingClubs(int plrID);
+u8   GameModeBattle_CanAddClub(int plrID, int club);
 u8   GameModeBattle_ShowEndOfHole_ClubAddRemove_UI(void);
 s32  GameModeBattle_GetHoleWinner(void);
-
-// GameModeReplay.c
-int  GameModeSkillZoneBase_GetCupCount(void);
-void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut);
-void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
 
 // GameMode12.c
 s32  GameMode12_GetShotMultiplier(int nPlayer);
@@ -763,8 +758,8 @@ s32  GameMode12_GetBonusMeter(int nPlayer);
 s32  GameMode12_GetHolePoints(int nPlayer);
 s32  GameMode12_GetRoundPoints(int nPlayer);
 s32  GameMode12_GetNumScoredSurfaces(int nPlayer);
-s32  GameMode12_GetScoredSurface(int nPlayer, int i);
-s32  GameMode12_GetScoredSurfaceHits(int nPlayer, int i);
+s32  GameMode12_GetScoredSurface(int nPlayer, int nEntry);
+s32  GameMode12_GetScoredSurfaceHits(int nPlayer, int nEntry);
 void GameMode12_ListScoredSurfaces(int nPlayer);
 
 int  GM_BestBallMode_GetTeamHoleScore(int PlayerID, int holeNum);   // GameMode_BestBall.c
@@ -861,7 +856,10 @@ s32  GetCellIndexFromDate(u16 nDate);
 
 // GameMode_SkillZoneBase.c: what the target games (modes 13..17) share
 extern f32 gSkillZoneCups[40][4];         // the target list: gSkillZoneNumCups points (w = 1)
-extern s8  gSkillZoneNumCups;                // the number of targets (GameModeReplay.c)
+extern s8  gSkillZoneNumCups;                // the number of targets
+int  GameModeSkillZoneBase_GetCupCount(void);
+void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut);
+void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
 void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void);       // sort the targets by distance from the tee
 void GameModeSkillZoneBase_SetCup(int nPlayer, s8 n);
 void GameModeSkillZoneBase_SetCup_AlignGolfer(int nPlayer, s8 n);

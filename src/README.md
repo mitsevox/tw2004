@@ -323,10 +323,10 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 2 | GameMode_Skins.c | T6/T7 | skins |
 | 4 | LadderedMode.c | T05 | the 25-event ladder's matches |
 | 5 | PlayNowMode.c | T03/T05 | the Play Now challenges: 83 (`'PLY '`); also run by mode 24 |
-| 6, 7 | GameMode6.c, GameMode7.c | ours | two-player modes on GameMode8.c's code |
+| 6, 7 | GameMode6.c, GameMode7.c | ours | two-player speed golf, at match play (6) and on event points (7); their setup, on GameMode8.c's code |
 | 8 | GameMode8.c | ours | speed golf (time plus 3 per stroke) |
 | 9 | GameMode_Practice.c | T7 | practice: chosen holes, the ball placed by hand before every shot |
-| 10 | GameModeReplay.c | T6 | replaying a saved shot; the target games' target list |
+| 10 | GameMode_Replay.c | T7 | replaying a saved shot |
 | 11 | GameMode11.c | ours | the lessons |
 | 12 | GameMode12.c | ours | stroke play with points for special surfaces |
 | 13..17 | GameMode_SkillZoneBase.c | T7 | the code the target games share |
@@ -342,7 +342,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 22 | GameMode22.c | ours | long-drive contest; also the trophy case's text |
 | 23 | GameModeDriverPGATour.c | T6 | the PGA TOUR season (see [Career](#career)) |
 | 24 | GameModeDriverRTE.c | T6 | real-time events on the calendar (see [Career](#career)) |
-| 25 | GameModeBattle.c | T6 | two-player match play; the hole's winner takes a club |
+| 25 | GameMode_Battle.c | T7 | two-player match play; the hole's winner takes a club |
 | 26 | GameMode26.c | ours | two-player long-drive contest |
 
 Link order in the block: AlternateShot, Battle, BestBall, FourBall, Match, 5, 9, DriverPGATour,

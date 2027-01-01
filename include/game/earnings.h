@@ -136,6 +136,7 @@ typedef struct HoleGoal {
 } HoleGoal;
 
 #define NUM_HOLE_GOALS 29
+#define NUM_MINI_PRIZES 20
 
 // A row of the mini-game table (0x1C bytes): what landing on a surface is worth in the target
 // games (modes 12, 13, 15, 16, 17). The row with nId 999 holds the target games' prizes instead.
@@ -186,7 +187,7 @@ typedef struct EarningsTable {
     SkinsValue aSkins[NUM_EARNINGS_RATINGS];         // 0x2A4  per best rating in the game
     u8   unk4AC[0x5E4 - 0x4AC];
     MatchPrize aLadderPrize[25];    // 0x5E4  per ladder event
-    MiniPrize aMini[20];            // 0x710
+    MiniPrize aMini[NUM_MINI_PRIZES]; // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
     s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read
                                 //        it

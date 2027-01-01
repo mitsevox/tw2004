@@ -24,7 +24,32 @@ f32 gSkillZoneHole2TargetScale[15] = {
     1.1f, 1.1f, 1.0f, 1.0f, 1.0f, 1.1f, 1.2f, 1.3f, 1.0f, 1.3f, 1.4f, 1.4f, 1.3f, 1.0f, 1.0f,
 };
 
+f32 gSkillZoneCups[40][4];              // the target games' targets (x, y, z, w = 1)
+s8  gSkillZoneNumCups;                  // how many targets gSkillZoneCups holds
+
 static u8   GameModeSkillZoneBase_FirstShot(int nPlayer);
+
+// How many targets the target games' list holds (gSkillZoneNumCups).
+int GameModeSkillZoneBase_GetCupCount(void) {
+    return gSkillZoneNumCups;
+}
+
+// Copies target i's position (x, y, z and w = 1, four floats) from the target games' list
+// (gSkillZoneCups) to pOut.
+void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut) {
+    LLMath_CopyVec(gSkillZoneCups[i], pOut);
+}
+
+// Adds a target at (x, y, z) (w = 1) to the end of the target games' list and counts it. In a
+// target game (GM_Currently_SkillZoneMode) each pin position the course stream brings (Ter_PinLoadCallback,
+// GoTerrain.c) becomes a target. Nothing checks the list's 40 entries.
+void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z) {
+    gSkillZoneCups[gSkillZoneNumCups][0] = x;
+    gSkillZoneCups[gSkillZoneNumCups][1] = y;
+    gSkillZoneCups[gSkillZoneNumCups][2] = z;
+    gSkillZoneCups[gSkillZoneNumCups][3] = 1.0f;
+    gSkillZoneNumCups++;
+}
 
 // Sorts the target list (gSkillZoneCups, gSkillZoneNumCups points) by distance from player 0's tee (the
 // tee of gSession.nTeeSet[0]), nearest first, by swapping pairs. Each target mode's hole start
@@ -209,7 +234,7 @@ void GameModeSkillZoneBase_ClearPerShotData(void) {
         PLAYER(i)->nShotSurfaceCount = 0;
         PLAYER(i)->shotmultiplier = 1;
         PLAYER(i)->nShotPoints = 0;
-        for (j = 0; j < 20; j++) {
+        for (j = 0; j < MAX_SHOT_SURFACES; j++) {
             PLAYER(i)->aShotSurfaces[j] = 0;
         }
     }
@@ -345,7 +370,7 @@ s32 GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer) {
 // such a row.
 s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     int i;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < NUM_MINI_PRIZES; i++) {
         if (gEarningsTable.aMini[i].nId == 999) {
             if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
                 return gEarningsTable.aMini[i].nTimedPoints;
