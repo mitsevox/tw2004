@@ -11,8 +11,9 @@
 typedef struct MorphAnim {
     u32  nListSize;             // 0x00  the display list's size in bytes
     void* pList;                // 0x04  the display list
-    u8   bNoPosArray;           // 0x08  1: the object's data counts more than one frame, so its list
-                                //       sets no position array and the object's render sets it
+    u8   bNoPosArray;           // 0x08  1: the object's mesh has more than one part, each with its own
+                                //       positions, so the list the parts share sets no position
+                                //       array and the object's render sets it
     u8   nIndex;                // 0x09  its slot in the manager
     u16  nVerts;                // 0x0A  how many vertices morph; 0: no morph data
     f32  fScale;                // 0x0C  how far an offset of 127 moves a vertex at weight 1

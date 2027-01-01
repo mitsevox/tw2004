@@ -6,6 +6,7 @@
 #define DYNOBJ_H
 
 #include "engine.h"
+#include "obfdata.h"
 
 // A type's message handler: nMsg, the object (NULL for DYNOBJ_MSG_SIZE) and two message arguments
 // (UKernel.c passes 0 for the second when a message has one).
@@ -132,7 +133,7 @@ typedef struct UObjMeshInfo {
                                 //       without depth writes (GoTerrain.c Ter_SetObjectRenderState)
     s16  nParts;                // 0x8C  how many parts it has, each with an array set of its own
                                 //       (at most UOBJ_NUM_ARRAY_SETS)
-    u16  nFrame;                // 0x8E  the position array its first part draws
+    u16  nFrame;                // 0x8E  -> UObjPartDesc.nFrame
 } UObjMeshInfo;
 
 #define UOBJMESH_DRAW_CONSTANT_ALPHA 1      // drawn with the renderer's constant alpha
@@ -165,7 +166,8 @@ typedef struct UObjPartDesc {
     s16  nParts;                // 0x00  how many parts the mesh has
     u8   unk2[0x4 - 0x2];
     s32  nCmdHalfwords;         // 0x04  how many u16s pCmds holds
-    u16  nFrame;                // 0x08  the position array the part draws
+    u16  nFrame;                // 0x08  the position array the display list sets, when it sets one, and
+                                //       the one a morph rewrites
     u16  uFlags;                // 0x0A  UOBJMESH_DRAW_CONSTANT_ALPHA
     u8*  pCmds;                 // 0x0C  the drawing commands the display list is built from
 } UObjPartDesc;
@@ -193,35 +195,15 @@ typedef struct UObjMesh {
     s32  nDrawPart;             // 0x28  the part drawn (Object_DrawMesh): always 0
 } UObjMesh;
 
-#define UOBJ_NUM_FRAMES 5       // the most position arrays an array set holds
-
-// A set of a model's vertex arrays, each NULL when the model has none. A model has four: set 0 is its
-// own, and the others, made for meshes with more than one part, have their own copy of the positions
-// so that each part can move. The container type's functions see it as an
-// SD_SContainerData_OBFData (obfdata.h).
+// A set of a model's vertex arrays. A model has four: set 0 is its own, and the others, made for
+// meshes with more than one part, have their own copy of the positions.
 typedef struct UObjArraySet {
-    f32* apPos[UOBJ_NUM_FRAMES];    // 0x00  the positions (three f32s a vertex), an array a frame
-    void* pTexCoords;           // 0x14
-    void* pColors;              // 0x18
-    void* pNormals;             // 0x1C
-    u16  aPosCounts[UOBJ_NUM_FRAMES];   // 0x20  } how many elements each array has
-    u16  nTexCoords;            // 0x2A  }
-    u16  nColors;               // 0x2C  }
-    u16  nNormals;              // 0x2E  }
+    SD_SContainerData_OBFData arrays;   // 0x00  what the container type's functions see
     s32  nType;                 // 0x30  its container type, or UOBJARRAYSET_NOT_MADE
     UObjSetFuncs* pFuncs;       // 0x34  its type's functions
 } UObjArraySet;
 
 #define UOBJARRAYSET_NOT_MADE -1
-
-#define UOBJ_MAX_ARRAY_CHUNKS 15
-
-// The vertex array chunks at the start of a model's data. The container type's functions see it as an
-// SD_SContainerData_OBFData_Init (obfdata.h).
-typedef struct UObjArrayList {
-    s32  nChunks;               // 0x00
-    u8*  apChunks[UOBJ_MAX_ARRAY_CHUNKS];   // 0x04  each chunk's data
-} UObjArrayList;
 
 // The head of a chunk of a model's data.
 typedef struct UObjChunk {
