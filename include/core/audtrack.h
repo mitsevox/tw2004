@@ -667,8 +667,8 @@ void Aud_EmiAliasSet3DPos(s16 nEmitter, f32* pPos, f32* pLast, u8 nView);
 
 // hlaudmovie.c, hlaudsession.c: module start-up and GameAudio.c's controls
 u8   Ses_InitModule(void);
-u8   Ses_Init(u8 nSession, u8 nSubsession, u8 nListeners);
-void Ses_Exit(void);
+u8   Ses_Init(u8 nSession, u8 nSubsession, u8 nListeners, int nUnused);
+void Ses_Exit(s32 nSubsession);
 void Ses_Pause(u8 bPause, u8 bSpinupDelay);
 u8   Mov_InitModule(void);
 void Mov_Init(void);

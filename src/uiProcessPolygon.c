@@ -29,7 +29,7 @@ struct TexBank*  gpUILoadingBarBank;    // } (UI_LoadLoadingBarTexture)
 static void LLMath_Add(f32* pA, f32* pB, f32* pOut);
 static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
 static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep);
-static void UIPoly_Draw(FEQuad* pQuad);
+static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2);
 static void UI_DrawLoadingBarTile(int nPoint);
 static void UI_ShowLoadingBarTile(s32 nTile);
 static void UI_FadeInLoadingScreen(int nFrames);
@@ -74,8 +74,8 @@ static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
 // (not -1) replaces the corners' colours first. The colours are tinted by the UI studio's multiply
 // and add, scaled by the transform's colour level and offset; the corners go through the current UI
 // transform, a perspective divide by the view distance, and are put at the front end's draw depth.
-// Nothing is drawn when all four corners are transparent.
-static void UIPoly_Draw(FEQuad* pQuad) {
+// Nothing is drawn when all four corners are transparent. The last two parameters are not read.
+static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     FEVertex aVtx[4];
     Vec4 aPos[4];
     Vec4 aOut[4];
@@ -270,8 +270,7 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
         UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
     case -2:
-        // UIPoly_Draw uses only the first argument
-        ((void (*)(FEQuad*, int, int))UIPoly_Draw)(pQuad, 0, 0);
+        UIPoly_Draw(pQuad, 0, 0);
         break;
     case -3:
         UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);

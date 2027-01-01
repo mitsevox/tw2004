@@ -15,12 +15,12 @@ static u8 CTIP_CheckRoughLieTrigger(int nPlayer);
 static u8 CTIP_CheckSandLieTrigger(int nPlayer);
 static u8 CTIP_CheckDownhillLieTrigger(int nPlayer);
 static u8 CTIP_CheckUphillLieTrigger(int nPlayer);
-static u8 CTIP_CheckWeatherTrigger(void);
+static u8 CTIP_CheckWeatherTrigger(int nPlayer);
 static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer);
 static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer);
 static u8 CTIP_SpinnaShotTrigger(int nPlayer);
 static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer);
-static u8 CTIP_CheckDisabledTrigger(void);
+static u8 CTIP_CheckDisabledTrigger(int nPlayer);
 static u8 CTIP_FlopShotTrigger(int nPlayer);
 
 // The general wind tip's test (tip 0, two short versions): true for any shot but a putt when the
@@ -135,8 +135,8 @@ static u8 CTIP_CheckUphillLieTrigger(int nPlayer) {
 
 // The weather tip's test (tip 19, three short versions): the hole's weather has flag 0x2
 // (lbl_802811F0; fn_8006F650 rolls it per course, and fn_8006FB10 then starts particle effects 0 to
-// 2 at a strength and sets the turf speed). Takes no player, though CTIP_ShowCaddieTip passes one.
-static u8 CTIP_CheckWeatherTrigger(void) {
+// 2 at a strength and sets the turf speed). nPlayer is not read.
+static u8 CTIP_CheckWeatherTrigger(int nPlayer) {
     return Weather_IsRaining() != 0;
 }
 
@@ -183,9 +183,8 @@ static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
     return 0;
 }
 
-// Tip 29's test: always false, so tip 29 is never shown. Takes no player, though
-// CTIP_ShowCaddieTip passes one.
-static u8 CTIP_CheckDisabledTrigger(void) {
+// Tip 29's test: always false, so tip 29 is never shown. nPlayer is not read.
+static u8 CTIP_CheckDisabledTrigger(int nPlayer) {
     return 0;
 }
 
@@ -315,7 +314,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
             GUI_ShowSwingTip(2, SwingTips_Pick(2) + 17);
         }
     }
-    if (((u8 (*)(int))CTIP_CheckWeatherTrigger)(nPlayer)) {
+    if (CTIP_CheckWeatherTrigger(nPlayer)) {
         if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[8]) {
             GUI_ShowSwingTip(1, 19);
             bTipShown = 1;
@@ -360,7 +359,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
             GUI_ShowSwingTip(2, SwingTips_Pick(1) + 28);
         }
     }
-    if (((u8 (*)(int))CTIP_CheckDisabledTrigger)(nPlayer)) {
+    if (CTIP_CheckDisabledTrigger(nPlayer)) {
         if (!gpSaveData[nProfile].bCaddieTipsOff && !gpSaveData[nProfile].aTipSeen[13]) {
             GUI_ShowSwingTip(1, 29);
             bTipShown = 1;

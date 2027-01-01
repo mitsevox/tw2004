@@ -534,7 +534,7 @@ void PGATourMsg_SetScoresDirty(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 749: whether the player quit the tour round (the tour simulation's user-quit flag,
 // GM_PgaTourSim_DidUserQuit).
 void PGATourMsg_DidUserQuit(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = ((u8 (*)(int))GM_PgaTourSim_DidUserQuit)(0);
+    pResult->i = GM_PgaTourSim_DidUserQuit(0);
 }
 
 // FE message 754: sponsorship slot pArgs[0] of the current profile: its sponsor into *pArgs[1] and

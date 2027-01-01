@@ -131,7 +131,7 @@ void  GM_PgaTourSim_ResetTournament(int nPlayer);
 void  GM_PgaTourSim_CutBadGolfers(int nPlayer);
 void  GM_PgaTourSim_CutEntrant(int nPlayer, int nEntrant);
 void  GM_PgaTourSim_CommitRoundScores(int nPlayer);
-u8    GM_PgaTourSim_DidUserQuit(void);
+u8    GM_PgaTourSim_DidUserQuit(s32 nPlayer);
 void  GM_PgaTourSim_SetUserQuit(int nPlayer, u8 b);
 void  GM_PgaTourSim_ResetHoleScores(int nPlayer);
 void  GM_PgaTourSim_SimTournamentWinner(int nPlayer);

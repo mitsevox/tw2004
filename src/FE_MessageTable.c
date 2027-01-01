@@ -5996,7 +5996,7 @@ static void GM_vControlMusic(MsgArg* pArgs, MsgArg* pResult) {
         gSession.options.abTrackOn[0][pArgs[1].i] = 1;
         Gaud_StopMusic();
         Gaud_SetStreamingContext();
-        Gaud_StartMusic(13, pArgs[1].i);
+        Gaud_StartMusic(13, (u16)pArgs[1].i);
         break;
     case 1:
         Gaud_StopMusic();

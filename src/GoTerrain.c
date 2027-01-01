@@ -2659,8 +2659,8 @@ void CharacterRender_StartNewFrame(void) {
 
 // Sets the renderer up for drawing the characters: the identity model matrix, the render context's
 // matrices and the camera's, blend source alpha over inverse source alpha. Character_RenderAll and
-// shadow.c call it first.
-void CharacterRender_RenderSetup(void) {
+// shadow.c call it first, with the flags they draw with, which it does not read.
+void CharacterRender_RenderSetup(u32 uFlags) {
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     RC_vUpdateCurrentRenderCtxTransformationMatrices();
     RenderState_SetCameraMatrices();
