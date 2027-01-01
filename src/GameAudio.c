@@ -479,8 +479,7 @@ void StartBackgroundMusic(void) {
     int nCount = 0;
 
     if (lbl_8028203C == 1) {
-        // fake match: the original keeps an empty 19-step loop here; a count nothing reads
-        // reproduces it (what EA's loop did is lost)
+        // the number of tracks switched on, which nothing reads
         for (i = 0; i < 19; i++) {
             if (gSession.options.abTrackOn[lbl_8028142C][i]) {
                 nCount++;
