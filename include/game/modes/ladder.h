@@ -1,5 +1,5 @@
-// ladder.h (our name): game mode 4's ladder of 25 events (LadderedMode.c) and the map screen the
-// player picks them on (GameMode4Menu.c, LadderMap.c).
+// ladder.h: game mode 4's ladder of 25 events (LadderedMode.c) and the map screen the player picks
+// them on (GameMode4Menu.c, LadderMap.c).
 
 #ifndef GAME_MODES_LADDER_H
 #define GAME_MODES_LADDER_H

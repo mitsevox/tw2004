@@ -1,6 +1,6 @@
-// fog.h (TW06: hi-rendering/headers/gofog.h): the distance fog of GoFog.c. The fog has a colour and
-// distance for each of four directions a quarter turn apart; each frame the two the camera faces are
-// blended into the fog the renderer draws with.
+// fog.h: the distance fog of GoFog.c. The fog has a colour and distance for each of four directions
+// a quarter turn apart; each frame the two the camera faces are blended into the fog the renderer
+// draws with.
 
 #ifndef FOG_H
 #define FOG_H
@@ -10,8 +10,7 @@
 
 #define NUM_FOG_DIRECTIONS 4
 
-// A fog environment (TW06: FG_SFogEnvironment). Each colour is red, green and blue (0..1) followed by
-// the fog distance.
+// A fog environment. Each colour is red, green and blue (0..1) followed by the fog distance.
 typedef struct FG_SFogEnvironment {
     f32  aDirection[NUM_FOG_DIRECTIONS][4];  // 0x00  a quarter turn apart, starting along +x
     f32  fRotation;             // 0x40  radians added to the camera's heading before blending

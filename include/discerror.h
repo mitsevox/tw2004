@@ -1,8 +1,8 @@
 #ifndef DISCERROR_H
 #define DISCERROR_H
 
-// DiscError.c (our name): the disc-error screen, drawn straight into the frame buffer with its own
-// 8x8 font while the drive reports a problem.
+// DiscError.c: the disc-error screen, drawn straight into the frame buffer with its own 8x8 font
+// while the drive reports a problem.
 
 #include "game_types.h"
 

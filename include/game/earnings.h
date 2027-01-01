@@ -1,7 +1,7 @@
-// earnings.h (our name): the prize table (gEarningsTable, 0x22F0 bytes, loaded from the 'ERN '
-// stream by Earnings.c) and the Earnings.c functions the game modes call. Multipliers are
-// percentages (100 = x1). Prizes that depend on a golfer are indexed by earnings rating
-// (GM_Earnings_RateGolfer, 0..25).
+// earnings.h: the prize table (gEarningsTable, 0x22F0 bytes, loaded from the 'ERN ' stream by
+// Earnings.c) and the Earnings.c functions the game modes call. Multipliers are percentages (100 =
+// x1). Prizes that depend on a golfer are indexed by earnings rating (GM_Earnings_RateGolfer,
+// 0..25).
 
 #ifndef GAME_EARNINGS_H
 #define GAME_EARNINGS_H

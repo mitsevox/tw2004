@@ -1,6 +1,5 @@
-// sitdev.h (our name): the commentary scripts ("situation development", TW07's Golf\SitDev): the
-// loaded script tables (SitDevFile.c), their run-time state (SitDev.c) and what the other SitDev
-// files share.
+// sitdev.h: the commentary scripts ("situation development"): the loaded script tables
+// (SitDevFile.c), their run-time state (SitDev.c) and what the other SitDev files share.
 
 #ifndef SITDEV_H
 #define SITDEV_H
@@ -49,7 +48,7 @@ typedef struct SitDevData {
 LAYOUT_ASSERT(SitDevData, 0x140);
 
 extern SitDevData  gSitDevData;
-extern SitDevData* gpSitDevData;    // 0x802811B8 (.sdata): &gSitDevData
+extern SitDevData* gpSitDevData;    // points at gSitDevData
 
 // A halfword the loader rewrites (SitDev_SwapTables): on disc its two bit-fields are in the other bit
 // order, so it reads the raw value and stores its low 11 bits and its top 5 bits back as fields.
@@ -57,14 +56,13 @@ typedef union SitDevBits {
     u16 uRaw;
     struct {
         u16 n11 : 11;           // bits 15..5
-        u16 nFileIndex : 5;     // bits 4..0: the script file the entry comes from (TW07's
-                                // iFileIndex)
+        u16 nFileIndex : 5;     // bits 4..0: the script file the entry comes from
     } s;
 } SitDevBits;
 
-// A situation: an entry of the scripts' first table (SitDevHeader.pSituations, 0x30 bytes; TW07's
-// Situation), tried by SitDev_ProcessEventQueue. Its conditions (SitDev_ConditionsMatch): for each
-// bit n set in auTests, in order, test k compares SitDevData.aValue[n] with aArg[k] by aOp[k].
+// A situation: an entry of the scripts' first table (SitDevHeader.pSituations, 0x30 bytes), tried
+// by SitDev_ProcessEventQueue. Its conditions (SitDev_ConditionsMatch): for each bit n set in
+// auTests, in order, test k compares SitDevData.aValue[n] with aArg[k] by aOp[k].
 typedef struct SitDevSituation {
     u8         nGroup;          // 0x00  its group, whose situations run once (its
                                 //       SitDevData.pGroupFlags byte); 0: none
@@ -78,8 +76,8 @@ typedef struct SitDevSituation {
                                 //       (SitDev_InvokeMultipleActions), 0xFFF0 ends
 } SitDevSituation;
 
-// An action: an entry of the scripts' second table (SitDevHeader.pActions, 0x68 bytes; TW07's
-// Action): what a situation does.
+// An action: an entry of the scripts' second table (SitDevHeader.pActions, 0x68 bytes): what a
+// situation does.
 typedef struct SitDevAction {
     u8         nKind;           // 0x00  its SitDevData.abPlayed byte; kinds 1 and 2 are commentary
     u8         nChance;         // 0x01  percent
@@ -91,8 +89,8 @@ typedef struct SitDevAction {
                                 //       SitDev_ChooseRandomResponseNoRepeat); 0xFFF0 ends
 } SitDevAction;
 
-// A response: an entry of the scripts' third table (SitDevHeader.pResponses, 8 bytes; TW07's
-// Response): one thing to do.
+// A response: an entry of the scripts' third table (SitDevHeader.pResponses, 8 bytes): one thing to
+// do.
 typedef struct SitDevResponse {
     u8         nKind;           // 0x00  SitDev_TriggerResponse's switch; also its
                                 //       SitDevData.abPlayed byte
@@ -101,9 +99,8 @@ typedef struct SitDevResponse {
     u32        n4;              // 0x04  its argument (a sound, a music, ...)
 } SitDevResponse;
 
-// The situation scripts' header (TW07's SitDevHeader; gpSitDevScripts): the data of the first
-// 'sscr' stream object (SitDev_LoadScripts). SitDev_BindHeader turns the offsets at 0x14..0x20
-// into pointers.
+// The situation scripts' header (gpSitDevScripts): the data of the first 'sscr' stream object
+// (SitDev_LoadScripts). SitDev_BindHeader turns the offsets at 0x14..0x20 into pointers.
 typedef struct SitDevHeader {
     u32              nSituations;   // 0x00  entries at pSituations
     u32              nActions;      // 0x04  entries at pActions
@@ -116,7 +113,7 @@ typedef struct SitDevHeader {
     u8*              pNames;        // 0x20  16-byte names (state value 86: an animation clip's)
 } SitDevHeader;
 
-extern SitDevHeader* gpSitDevScripts;  // 0x80282208 (.sbss), NULL until the scripts are loaded
+extern SitDevHeader* gpSitDevScripts;  // NULL until the scripts are loaded
 
 // The byte-swap layouts of the header, a situation, an action and a response (ByteSwap_Records).
 extern SwapField gSitDevHeaderSwap[9];

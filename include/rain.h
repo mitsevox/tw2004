@@ -1,8 +1,8 @@
 #ifndef RAIN_H
 #define RAIN_H
 
-// rain.h (our name): GoShaderObject_Rain_Gc.c's state, the rain shader object (the only weather
-// effect PsMgr.c drives on the GameCube). Only the fields read so far.
+// rain.h: GoShaderObject_Rain_Gc.c's state, the rain shader object (the only weather effect PsMgr.c
+// drives on the GameCube).
 
 #include "engine.h"
 
@@ -45,7 +45,7 @@ LAYOUT_ASSERT(RainSplash, 0x28);
 #define RAIN_BUF_A_SIZE (RAIN_NUM_POINTS * sizeof(RainPoint))     // 0x1B0: RainData.apA's buffers
 #define RAIN_BUF_B_SIZE (RAIN_NUM_SPLASHES * sizeof(RainSplash))  // 1000: RainData.apB's buffers
 
-// A rain effect object's render data. Its size is not known yet.
+// A rain effect object's render data.
 typedef struct RainData {
     RainList    list;           // 0x00  900 drops
     RainPoint*  apA[4];         // 0x08  [RainState.n0 * 2 + RainState.n4], cleared

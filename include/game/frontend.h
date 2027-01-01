@@ -1,6 +1,6 @@
-// frontend.h (our name): the front end (the HUD and menu screens) as the game code sees it.
-// GameMessages.c sends its messages to the front end's handler; startUp.c uses it too. Also the
-// menu UI's transform stack (uiTransform.c).
+// frontend.h: the front end (the HUD and menu screens) as the game code sees it. GameMessages.c
+// sends its messages to the front end's handler; startUp.c uses it too. Also the menu UI's
+// transform stack (uiTransform.c).
 
 #ifndef GAME_FRONTEND_H
 #define GAME_FRONTEND_H
@@ -18,11 +18,11 @@ typedef struct UIFileEntry {
     u32  u0;                    // 0x0
     void* p4;                   // 0x4
     u8*  p8;                    // 0x8
-    char szC[4];                // 0xC  its name (UI_GetTextureBankIndex reads it); the length is not known
+    char szC[4];                // 0xC  its name (UI_GetTextureBankIndex reads it)
 } UIFileEntry;
 
-// A picture entry's record in the picture list (UIFileEntry.p4; our name): uSize bytes of a picture
-// file at aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
+// A picture entry's record in the picture list (UIFileEntry.p4): uSize bytes of a picture file at
+// aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
 typedef struct UIPictureData {
     u8   unk0[0x1C];
     u32  uSize;                 // 0x1C
@@ -53,9 +53,6 @@ typedef struct UIFileTables {
 
 // The menu UI's file (the 'DATS' object uiLoadFile.c keeps). Its lists hold offsets from the
 // file's start until UI_RelocateFile adds the file's address to them.
-// port: the file stores 32-bit offsets in these pointer fields and in the lists' pointers, and
-//       UI_RelocateFile turns them into pointers in place; a 64-bit port must load the file into
-//       structs.
 typedef struct UIFile {
     u32  u0;                    // 0x0
     UIFilePairs*  p4;           // 0x4  its pairs
@@ -160,8 +157,8 @@ void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE
 // Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISScreen.c; its
 // prototype is in frontend/uistudio.h). The values are passed as an s32 array.
 
-// A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour
-// colorA to colorB. Only what the code reads so far.
+// A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour colorA
+// to colorB.
 typedef struct UIArc {
     s16  n0;                    // 0x00  } passed to uiProcessPolygon.c's UI_LoadEntryPicture and
     s16  n2;                    // 0x02  } UI_ReleaseEntryPicture (-1: none)
@@ -180,7 +177,7 @@ typedef struct UIArc {
 } UIArc;
 
 // A menu UI text element (uiText.c): a string drawn in a font, in a colour of its own or of the
-// front end's colour table, optionally with a shadow. Only what the code reads so far.
+// front end's colour table, optionally with a shadow.
 typedef struct UIText {
     s32  nText;                 // 0x00  messages 3 and 4: its string (a MsgString), as an offset
                                 //       from the element

@@ -1,7 +1,5 @@
-// card.h (our name): the parts of Nintendo's CARD library (the memory card) that EA's code calls:
-// MC_Gc.c in the game (core/memcard.h) and llSharedFileIO.c in EA's save library.
-//
-// port: GameCube only. A PC build replaces the callers' layer with file I/O.
+// card.h: the parts of Nintendo's CARD library (the memory card) that EA's code calls: MC_Gc.c in
+// the game (core/memcard.h) and llSharedFileIO.c in EA's save library.
 
 #ifndef CORE_CARD_H
 #define CORE_CARD_H
@@ -38,7 +36,7 @@ typedef struct CARDFileInfo {
 } CARDFileInfo;
 LAYOUT_ASSERT(CARDFileInfo, 0x14);
 
-// A file's directory entry (0x6C bytes); only the fields EA's code uses.
+// A file's directory entry (0x6C bytes).
 typedef struct CARDStat {
     char fileName[32];          // 0x00
     u8   unk20[0x24 - 0x20];

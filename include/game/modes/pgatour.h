@@ -1,27 +1,26 @@
-// pgatour.h (our name): the PGA TOUR season of game mode 23 (GameModeDriverPGATour.c): the
-// tournaments and their formats, loaded from the 'PGA' stream objects. The player's season is in
-// the save profile (save.h, TourSeason).
+// pgatour.h: the PGA TOUR season of game mode 23 (GameModeDriverPGATour.c): the tournaments and
+// their formats, loaded from the 'PGA' stream objects. The player's season is in the save profile
+// (save.h, TourSeason).
 
 #ifndef GAME_MODES_PGATOUR_H
 #define GAME_MODES_PGATOUR_H
 
 #include "game/save.h"
 
-// One tournament of the season (0x64 bytes). TW06: GM_PgaTour_EventSlot_t, which has the name
-// index first and the champion's name and score together further on.
+// One tournament of the season (0x64 bytes).
 typedef struct Tournament {
-    s32  nName;                 // 0x00  offset into the names block. TW06: nameIdx
+    s32  nName;                 // 0x00  offset into the names block
     s32  nTourEvent;            // 0x04  1-based entry in aTourEvent (0 = one round)
     u8   unk8[4];
     s32  bIsAMajor;             // 0x0C  a major: its winner gets 3 more Player of the Year points,
                                 //       and winning three gets its own movie
-                                //       (GameModeDriverPGATour_PlayEndOfGameMovies). TW06: isAMajor
-    s32  nTextureID;            // 0x10  its icon in the calendar. TW06: textureID
-    char szChampName[0x10];     // 0x14  the champion before the season is played. TW06: champName
-    s32  nChampScore;           // 0x24  TW06: champScore
+                                //       (GameModeDriverPGATour_PlayEndOfGameMovies)
+    s32  nTextureID;            // 0x10  its icon in the calendar
+    char szChampName[0x10];     // 0x14  the champion before the season is played
+    s32  nChampScore;           // 0x24
     s16  aPrize[10][2];         // 0x28  per bracket (GameModeDriverPGATour_GetCurrentBracket): the
                                 //       purse [0] and the first prize [1], in thousands
-    u16  aStartDate[10];        // 0x50  per season (GameModeDriverPGATour_GetCurrentSeason). TW06: startDate
+    u16  aStartDate[10];        // 0x50  per season (GameModeDriverPGATour_GetCurrentSeason)
 } Tournament;
 
 // One round of a tournament's format (0xC bytes).
@@ -32,7 +31,7 @@ typedef struct TourRound {
                                 //      (GameModeDriverPGATour_SetTournament)
 } TourRound;
 
-// A tournament's format (0x54 bytes). TW06: Tournament_events_t, which starts with nRounds too.
+// A tournament's format (0x54 bytes).
 typedef struct TourEvent {
     s32  nRounds;               // 0x00
     TourRound aRound[4];        // 0x04
@@ -43,21 +42,21 @@ typedef struct TourEvent {
                                 //       (GM_PgaTourSim_SimRound's targets: GM_PgaTourSim_DetermineTargetScores)
 } TourEvent;
 
-// A sponsorship offer (a 'PGAp' record). TW06: GM_PgaTour_SponsorshipSlot_t.
+// A sponsorship offer (a 'PGAp' record).
 typedef struct PgaSponsorship {
     s32  nProgress;             // 0x0  offered once the profile's game progress reaches it
-                                //      (GM_GetGameProgress). TW06: gameCompletion
-    s32  nStartCash;            // 0x4  paid when it is signed. TW06: startCashBonus
+                                //      (GM_GetGameProgress)
+    s32  nStartCash;            // 0x4  paid when it is signed
     s32  nBonusCash;            // 0x8  paid for each of the sponsor's items worn
 } PgaSponsorship;
 
-// The tour's data, loaded from the 'PGA' stream objects. TW06: PGA_Master (GameModeDriverPGATour::m_PgaData).
+// The tour's data, loaded from the 'PGA' stream objects.
 typedef struct PgaData {
     Tournament aTournament[31]; // 0x0000  'PGAc'
     TourEvent  aTourEvent[31];  // 0x0C1C  'PGAt'
     u8         unk1648[0x6FC8 - 0x1648];
-    PgaSponsorship aSponsorship[11];    // 0x6FC8  'PGAp'. TW06: sponsorships
-    char*      pNames;          // 0x704C  'PGAn'. TW06: pStrTable
+    PgaSponsorship aSponsorship[11];    // 0x6FC8  'PGAp'
+    char*      pNames;          // 0x704C  'PGAn'
     u8         unk7050[4];
 } PgaData;
 
@@ -65,7 +64,7 @@ typedef struct PgaData {
 // added to the player's season counts in the profile as it ends (GameModeDriverPGATour_CommitUserRoundStatCounts).
 extern PgaStatCounts gPgaRoundStats;
 
-// The player's prize in the tournament just played (gPgaWinInfo). EA's name (TW06, TW07).
+// The player's prize in the tournament just played (gPgaWinInfo).
 typedef struct PgaTour_WinInfo {
     u8   bPlaced;               // 0x0  the player was paid (GameModeDriverPGATour_AwardMoney)
     u8   unk1[3];

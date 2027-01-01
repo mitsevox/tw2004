@@ -1,6 +1,6 @@
-// greengrid.h (our name): GoGreenGrid.c's state, the grid drawn over the putting green
-// (gGreenGrid, 0x118 bytes, reached through gpGreenGrid). Per view: a mesh object and its
-// vertex arrays, the grid's corner and direction, and the ground heights sampled so far.
+// greengrid.h: GoGreenGrid.c's state, the grid drawn over the putting green (gGreenGrid, 0x118
+// bytes, reached through gpGreenGrid). Per view: a mesh object and its vertex arrays, the grid's
+// corner and direction, and the ground heights sampled so far.
 
 #ifndef GREENGRID_H
 #define GREENGRID_H

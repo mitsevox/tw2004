@@ -1,6 +1,5 @@
-// llvideo.h (our name): the movie player's types (LLVideo.c, EA's name from its asserts). The
-// movies are MPG2 chunks inside a stream file; UStream.c hands each chunk to the player, which
-// queues it until the decoder takes it.
+// llvideo.h: the movie player's types (LLVideo.c). The movies are MPG2 chunks inside a stream file;
+// UStream.c hands each chunk to the player, which queues it until the decoder takes it.
 
 #ifndef LLVIDEO_H
 #define LLVIDEO_H
@@ -43,11 +42,11 @@ typedef struct Video {
     VideoQueue queue;                   // 0x008
     u8         unk1014[4];
     VideoChunk* p1018;                  // 0x1018 a chunk given back when the movie stops; only ever
-                                        //        set to NULL in this build
+                                        //        set to NULL
     int        nSlot;                   // 0x101C its slot in gpVideoSlots, -1 when it has none
     u8         bRunning;                // 0x1020 set while the movie runs: chunks are queued
     u8         b1021;                   // 0x1021 set: LLVideo_UpdateAll skips the movie (only ever
-                                        //        cleared in this build)
+                                        //        cleared)
     u8         bEnded;                  // 0x1022 the movie is over: the queue ran dry (bStarved) or
                                         //        the decoder reached its end (LLVideo_HasEnded)
     u8         bStarved;                // 0x1023 the queue ran dry while reading

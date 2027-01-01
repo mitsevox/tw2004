@@ -1,6 +1,5 @@
-// charstate.h (our name): what char.c keeps beyond the character object in character.h: its
-// globals and the small helpers it defines that other code also calls (the bit-array helpers, the
-// vector copies).
+// charstate.h: what char.c keeps beyond the character object in character.h: its globals and the
+// small helpers it defines that other code also calls (the bit-array helpers, the vector copies).
 
 #ifndef CHARSTATE_H
 #define CHARSTATE_H
@@ -70,8 +69,8 @@ LAYOUT_ASSERT(SkinDesc14, 0x30);
 #define SKINDESC14_UV_FROM_SETS 2   // SkinPart_ApplySetsToMaterialEntry takes uvScaleOffset from
                                     // SkinDesc.pB8, at the chosen set variant's UV index
 
-// A SkinDesc14 as version 8 descriptions with n04 == 0 store it (our name): SKN_SwapDesc moves
-// u14 to SkinDesc14.u10 and narrows n10 and n18 into n14 and n16.
+// A SkinDesc14 as version 8 descriptions with n04 == 0 store it: SKN_SwapDesc moves u14 to
+// SkinDesc14.u10 and narrows n10 and n18 into n14 and n16.
 typedef struct SkinDesc14Old {
     u64  uId;                   // 0x00
     u32  uFlags;                // 0x08
@@ -295,7 +294,7 @@ LAYOUT_ASSERT(SkinModel, 0x140);  // SkinBurn_PackModel copies it whole
 // SkinModel.uFlags bits.
 #define SKINMODEL_DEFAULT_POSE  0x8000  // SKN_InitDefaultPose has put pPoses in model space
 
-// What Skin.pMorph points at (SkinMorph.c; our name): the weights of the skin's morph targets.
+// What Skin.pMorph points at (SkinMorph.c): the weights of the skin's morph targets.
 typedef struct SkinMorphState {
     s32  nMorphs;               // 0x0
     f32* afWeights;             // 0x4  one per morph target (SkinMorph_SetTargetWeight)
@@ -304,8 +303,8 @@ typedef struct SkinMorphState {
                                 //      SkinMorph_UpdateAllTargets sets every bit, SkinMorph_Update clears one
 } SkinMorphState;
 
-// SkinMorph.c's work area (gpSkinMorphWork; our name): blends a mesh's morph targets into one of two
-// vertex buffers. Only what the code reads.
+// SkinMorph.c's work area (gpSkinMorphWork): blends a mesh's morph targets into one of two vertex
+// buffers.
 typedef struct SkinMorphVert {
     s32  aPos[4];               // 0x00  16.16 fixed point
     s32  aNrm[4];               // 0x10  the same
@@ -331,7 +330,7 @@ typedef struct SkinMorphWork {
 
 extern SkinMorphWork* gpSkinMorphWork;
 
-// A skin (Skin.c): a character's body or one of its attachments; only what the code reads.
+// A skin (Skin.c): a character's body or one of its attachments.
 typedef struct Skin {
     SkinModel* pModel;          // 0x0000
     SkelPose pose;              // 0x0004  (Character_SetPreferedPos hands it to SKEL_UpdateState)
@@ -373,8 +372,8 @@ LAYOUT_ASSERT(Skin, 0x10E4);    // SKN_Create allocates and clears one
 #define SKIN_HAS_RENDER_DATA  2     // it has what posing and drawing it needs: SKN_AllocRenderData
                                     // sets it, SKN_FreeRenderData clears it
 
-// hwsOverride_Gc.c (our names): a block of memory handed out in pieces (fn_80112938), sized for
-// a SkinDesc's meshes of flag 0x100000 (fn_80112848).
+// hwsOverride_Gc.c: a block of memory handed out in pieces (fn_80112938), sized for a SkinDesc's
+// meshes of flag 0x100000 (fn_80112848).
 typedef struct HwsMemBlock {
     s32  nSize;                 // 0x0
     s32  nUsed;                 // 0x4
@@ -390,8 +389,8 @@ typedef struct HwsOverrideTable {
     void** apMesh;              // 0x8  nMeshes of them, right after this header
 } HwsOverrideTable;
 
-// Where a mesh's data goes by its flags (fn_801136C4 fills it in; our name). fn_80112DD8 fills
-// one per draw and hands it to fn_801132C4.
+// Where a mesh's data goes by its flags (fn_801136C4 fills it in). fn_80112DD8 fills one per draw
+// and hands it to fn_801132C4.
 typedef struct SkinMeshRefs {
     u16  n0;                    // 0x00  } flag 2: the two numbers fn_801136C4 is given, and the data
     u16  n2;                    // 0x02  }   (fn_801132C4 draws n2 of p4's u16 indices from n0 on)
@@ -428,9 +427,9 @@ LAYOUT_ASSERT(HwsRenderState, 0x64);
 extern HwsRenderState lbl_80223BB0;
 extern f32 lbl_80223C14[3][4];      // the texture matrix fn_80112DD8 loads for a textured pass
 
-// A character's body sliders (Character.pSliderDefs, made by CharSlider_CreateDefinitionsFromMem; our
-// names). CharSlider_UpdateCharacterBasedOnSliderValues sets each slider's value, lets the sliders push on each other, then moves
-// the model's bones and the skin's morph targets by them.
+// A character's body sliders (Character.pSliderDefs, made by CharSlider_CreateDefinitionsFromMem).
+// CharSlider_UpdateCharacterBasedOnSliderValues sets each slider's value, lets the sliders push on
+// each other, then moves the model's bones and the skin's morph targets by them.
 
 // A slider that moves another's range when this one is between fFrom and fTo (CharSlider_PropogateEffects).
 typedef struct CharSliderLink {
@@ -524,7 +523,7 @@ typedef struct SkinIter {
     s32  nCur;                  // 0xC
 } SkinIter;
 
-// The iterator fn_80113910 builds (our name): the SkinDesc.p3C entries of one SkinDesc.p44 entry.
+// The iterator fn_80113910 builds: the SkinDesc.p3C entries of one SkinDesc.p44 entry.
 typedef struct SkinMeshIter {
     SkinIter iter;              // 0x00
     SkinDesc* pDesc;            // 0x10
@@ -535,7 +534,7 @@ typedef struct SkinMeshIter {
 LAYOUT_ASSERT(SkinMeshIter, 0x20);
 
 
-// The whole iterator fn_80113A9C and fn_80113B34 build (our name): the SkinDesc.p6C entries of one
+// The whole iterator fn_80113A9C and fn_80113B34 build: the SkinDesc.p6C entries of one
 // SkinDesc.p5C entry. fn_80113B34's kind walks each entry's meshes with a SkinMeshIter in sub.
 typedef struct SkinDescIter {
     SkinIter iter;              // 0x00
@@ -546,8 +545,8 @@ typedef struct SkinDescIter {
     SkinMeshIter sub;           // 0x20  } (fn_80113A9C's kind does not use them)
 } SkinDescIter;
 
-// hwsBurn.c's state for one SkinDesc (our name; HwsBurn_Create makes it, HwsBurn_Destroy frees it). The
-// bit arrays hold one bit per entry of the count before them.
+// hwsBurn.c's state for one SkinDesc (HwsBurn_Create makes it, HwsBurn_Destroy frees it). The bit
+// arrays hold one bit per entry of the count before them.
 typedef struct HwsBurn {
     SkinDesc* pDesc;            // 0x00
     HwsOverrideTable* pOverride;    // 0x04  meshes used instead of the description's (HwsBurn_SetOverrideTable)
@@ -601,15 +600,15 @@ typedef struct SkinListEntry {
 } SkinListEntry;
 LAYOUT_ASSERT(SkinListEntry, 0x10);
 
-// What SkinPart_SetupMaterials is given (by char.c and FEgolferanim.c); only what it reads.
+// What SkinPart_SetupMaterials is given (by char.c and FEgolferanim.c).
 typedef struct SkinTarget {
     u8   unk0[4];
     TexBank* pBank;             // 0x4  passed on to HwsMaterial_SetupMaterial: its materials'
                                 //      textures come from it
 } SkinTarget;
 
-// An 8-byte record Character_CreateClubSkinSet makes for each skin of a CharSkinSet (CharSkinRef_Init fills it;
-// CharSkinRef is our name).
+// An 8-byte record Character_CreateClubSkinSet makes for each skin of a CharSkinSet
+// (CharSkinRef_Init fills it).
 typedef struct CharSkinRef {
     s32  n0;                    // 0x0  8
     Skin* pSkin;                // 0x4
@@ -669,8 +668,8 @@ void  SKN_FreeDescMeshBits(SkinDesc* pDesc);
 s32   SKN_FreeRenderData(Skin* pSkin);         // Skin.c: frees what loading it allocated
 s32   SKN_AllocRenderData(Skin* pSkin, u8 b);   // Skin.c: allocates it
 Skin* SKN_Create(u8* pData, u8 b);     // Skin.c: makes a skin from its file
-// Skin.c's triangles (gSkinBoneTris, 0xF0 bytes; our name, layout from SKN_DrawBoneTri): per view a
-// mesh object and three vertices' positions, texture coordinates, colours and indexes.
+// Skin.c's triangles (gSkinBoneTris, 0xF0 bytes): per view a mesh object and three vertices'
+// positions, texture coordinates, colours and indexes.
 typedef struct SkinTris {
     ShaderObject aMesh[2];      // 0x00  (SKN_InitTris sets them up with SD_InitShaderObject, SKN_FreeTris frees them)
     f32  aPos[2][3][3];         // 0x50
