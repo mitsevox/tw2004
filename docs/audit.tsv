@@ -2,7 +2,7 @@ file	state	commit	reviewer
 AI_Core.c	done	b95df6aa	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
-AudReverb.c	open		
+AudReverb.c	done	3f00e6af	claude-review
 Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
 CaddieTips.c	done	aae848cf	claude-review
@@ -12,7 +12,7 @@ CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
 CharSliders.c	done	5c42e219	claude-review
 Code8002DB80.c	open		
-Code800B1AA8.c	open		
+DynObjBallHit.c	done	a0d2c347	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
@@ -85,7 +85,7 @@ GoCamTuningVars.c	done	6923ea8d	claude-review
 GoCamera.c	open		
 GoComicCam.c	open		
 GoDynObj.c	open		
-GoDynObjBase.c	open		
+GoDynObjBase.c	done	a51c9c16	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
 GoEntry.c	open		
@@ -145,7 +145,7 @@ LadderedMode.c	open
 MC.c	open		
 MC_Gc.c	open		
 Main.c	done	c80db2da	claude-review
-MaterialTypes.c	open		
+MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	open		
 PGATourSimulation.c	open		
@@ -158,13 +158,13 @@ Replay.c	done	c84088a8	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
 SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
-SitDev.c	open		
+SitDev.c	done	8617b120	claude-review
 SitDevCommentaryZones.c	done	503eba0e	claude-review
-SitDevFile.c	open		
-SitDevMisc.c	open		
+SitDevFile.c	done	a0fae2f2	claude-review
+SitDevMisc.c	done	26204c58	claude-review
 SitDevSignedValues.c	done	78bf4509	claude-review
 SitDevStateVector.c	open		
-SitDevTrigger.c	open		
+SitDevTrigger.c	done	116014fd	claude-review
 Skeleton.c	open		
 Skin.c	open		
 SkinBurn.c	done	d5de21af	claude-review
@@ -203,7 +203,7 @@ UObject.c	done	23ee123c	claude-review
 UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
-Wind.c	open		
+Wind.c	done	c0e2ffa0	claude-review
 ai_brain.c	open		
 animblender.c	open		
 char.c	open		
@@ -221,7 +221,7 @@ gomainloop.c	open
 hlaudemitter.c	done	6e08fca1b823	claude-review
 hlaudemitterpool.c	open		
 hlaudmic.c	done	b1dd4c3b	claude-review
-hlaudmovie.c	open		
+hlaudmovie.c	done	04715458	claude-review
 hlaudsession.c	open		
 hlaudtrack.c	open		
 hlaudtrackseq.c	open		

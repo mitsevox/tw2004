@@ -40,19 +40,19 @@ static f32 Ter_GetCoveringGroundTriangle(TGD_TerrainInfo* pTerrainData, f32* loc
                                          s32* iFirstVertexIndex);
 static u8 Ter_CheckForWorldCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                             f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                            f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                            f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                             TGD_ObjectInstanceInfo** pSurfaceObject, u8* pDrawKick);
 static u8 Ter_CheckForSolidWorldCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                                  f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                                 f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                                 f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                                  TGD_ObjectInstanceInfo** pSurfaceObject);
 static u8 Ter_CheckForGroundCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                              f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                             f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                             f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                              TGD_ObjectInstanceInfo** pSurfaceObject);
 static u8 Ter_CheckForObjectCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                              f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                             f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                             f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                              TGD_ObjectInstanceInfo** pSurfaceObject);
 static u8 Ter_LineSphereIntersection(f32* pFrom, f32* pDir, f32 fRange, f32* pCentre, f32 fRadius);
 static int TerCollision_GetMeshFlags(UObjMesh* pMesh, int i);
@@ -470,23 +470,23 @@ u8 Ter_CheckObjectAndHazardObstruction(f32* position, f32 obstructionDistance, u
         }
     }
     if (apPolyRef[0] != NULL) {
-        if (gSurfaceTypes[apPolyRef[0]->nSurface].nClass == SURFCLASS_GREEN_e
-            || gSurfaceTypes[apPolyRef[0]->nSurface].nClass == SURFCLASS_FAIRWAY_e
-            || gSurfaceTypes[apPolyRef[0]->nSurface].nClass == SURFCLASS_SAND_e) {
+        if (gSurfaceTypes[apPolyRef[0]->nSurface].lieID == SURFCLASS_GREEN_e
+            || gSurfaceTypes[apPolyRef[0]->nSurface].lieID == SURFCLASS_FAIRWAY_e
+            || gSurfaceTypes[apPolyRef[0]->nSurface].lieID == SURFCLASS_SAND_e) {
             bObstructed = 0;
         }
     }
     if (bObstructed) return 1;
     if (bCheckLie) {
-        if ((apPolyRef[0] != NULL && !(gSurfaceTypes[apPolyRef[0]->nSurface].uFlags & MATERIAL_BALL_CAN_LIE))
+        if ((apPolyRef[0] != NULL && !(gSurfaceTypes[apPolyRef[0]->nSurface].flags & MATERIAL_BALL_CAN_LIE))
             || abFreeDrop[0]) {
             return 1;
         }
         for (k = 1; k < TER_NUM_CHECK_POINTS; k++) {
             if (abFreeDrop[k] || apPolyRef[k] == NULL
                 || (apPolyRef[k] != NULL
-                    && !(gSurfaceTypes[apPolyRef[k]->nSurface].uFlags & MATERIAL_BALL_CAN_LIE)
-                    && gSurfaceTypes[apPolyRef[k]->nSurface].nClass != SURFCLASS_CARTPATH_e)) {
+                    && !(gSurfaceTypes[apPolyRef[k]->nSurface].flags & MATERIAL_BALL_CAN_LIE)
+                    && gSurfaceTypes[apPolyRef[k]->nSurface].lieID != SURFCLASS_CARTPATH_e)) {
                 return 1;
             }
         }
@@ -514,7 +514,7 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
     f32 angle;
     f32 testPosition[4];
     f32 delta[4];
-    TGD_MaterialInfo* pDropMaterial;
+    const TGD_MaterialInfo* pDropMaterial;
     u8 bIsAcceptable;
     u8 bIsPreferred;
     TGD_TerrainInfo* pTerrainData;
@@ -529,7 +529,7 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
     f32 tempCos;
     int nRing;
     Player* pPlayer;
-    TGD_MaterialInfo* pNormalDropLocationMaterial;
+    const TGD_MaterialInfo* pNormalDropLocationMaterial;
 
     pPlayer = &gPlayers[PlayerID];
     pTerrainData = Ter_GetTGD();
@@ -561,7 +561,7 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
     dropPositionDistance = LLMath_SquareDistanceBetween3(dropPosition, pPlayer->ball.vPos);
     if (dropPositionDistance > 9.0f
         || (!bUsePreferredLies
-            && pNormalDropLocationMaterial->nClass != gSurfaceTypes[pPlayer->ball.nSurface].nClass)) {
+            && pNormalDropLocationMaterial->lieID != gSurfaceTypes[pPlayer->ball.nSurface].lieID)) {
         LLMath_Subtract3(&pTerrainData->pin[Game_CurrentPinSet()].x, pPlayer->ball.vPos, delta);
         LLMath_Normalize3(delta, delta);
         angleToCup = atan2f(delta[0], delta[2]);
@@ -573,13 +573,13 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
                 tempCos = cosf(angle);
                 testPosition[0] = tempCos * distanceFromBall + pPlayer->ball.vPos[0];
                 testPosition[2] = tempSin * distanceFromBall + pPlayer->ball.vPos[2];
-                if (gSurfaceTypes[pPlayer->ball.nSurface].nClass == SURFCLASS_WATER_e
+                if (gSurfaceTypes[pPlayer->ball.nSurface].lieID == SURFCLASS_WATER_e
                     && fTurn > 0.0f) continue;
                 testPosition[1] = pPlayer->ball.vPos[1] + 2.0f * distanceFromBall;
                 testPosition[1] = Ter_CheckForDropLocation(pTerrainData, testPosition, 0, &bIsAcceptable,
                                                            &bIsPreferred, &pDropMaterial);
                 if ((bUsePreferredLies && bIsPreferred) || (!bUsePreferredLies && bIsAcceptable)) {
-                    if (pDropMaterial->nClass == gSurfaceTypes[pPlayer->ball.nSurface].nClass) {
+                    if (pDropMaterial->lieID == gSurfaceTypes[pPlayer->ball.nSurface].lieID) {
                         LLMath_CopyVec(testPosition, dropPosition);
                         goto done;
                     }
@@ -609,10 +609,10 @@ done:
 // given, gets that ground's surface (NULL with networksOnly). Returns the ground's height (0 with
 // networksOnly).
 f32 Ter_CheckForDropLocation(TGD_TerrainInfo* pTerrainData, f32* location, u8 networksOnly,
-                             u8* pbIsAcceptable, u8* pbIsPreferred, TGD_MaterialInfo** pDropMaterial) {
+                             u8* pbIsAcceptable, u8* pbIsPreferred, const TGD_MaterialInfo** pDropMaterial) {
     f32 testPosition[4];
     f32 normal[4];
-    TGD_MaterialInfo* pMaterialInfo;
+    const TGD_MaterialInfo* pMaterialInfo;
     f32 fTerrainHeight;
     u8 acceptable;
 
@@ -626,8 +626,8 @@ f32 Ter_CheckForDropLocation(TGD_TerrainInfo* pTerrainData, f32* location, u8 ne
             *pDropMaterial = pMaterialInfo;
         }
         acceptable = fTerrainHeight != TER_NO_GROUND && pMaterialInfo != NULL
-                     && (pMaterialInfo->uFlags & MATERIAL_BALL_CAN_LIE)
-                     && pMaterialInfo->nClass != SURFCLASS_OTHER_e
+                     && (pMaterialInfo->flags & MATERIAL_BALL_CAN_LIE)
+                     && pMaterialInfo->lieID != SURFCLASS_OTHER_e
                      && fabsf(normal[1]) > 0.86603f && Ter_PointInOOBNetwork(testPosition)
                      && !Ter_PointInFreeDropNetwork(testPosition)
                      && (networksOnly
@@ -642,7 +642,7 @@ f32 Ter_CheckForDropLocation(TGD_TerrainInfo* pTerrainData, f32* location, u8 ne
     testPosition[1] = fTerrainHeight;
     if (acceptable) {
         *pbIsAcceptable = 1;
-        if (networksOnly || Ter_LieIsPreferred(pMaterialInfo->nClass)) {
+        if (networksOnly || Ter_LieIsPreferred(pMaterialInfo->lieID)) {
             *pbIsPreferred = 1;
         } else {
             *pbIsPreferred = 0;
@@ -654,7 +654,7 @@ f32 Ter_CheckForDropLocation(TGD_TerrainInfo* pTerrainData, f32* location, u8 ne
     return fTerrainHeight;
 }
 
-// Whether a surface class (TGD_MaterialInfo.nClass) is a preferred lie for a drop: the tee box,
+// Whether a surface class (TGD_MaterialInfo.lieID) is a preferred lie for a drop: the tee box,
 // the fairway, the green or the fringe, the classes Physics_SetLie makes the fairway, green and
 // fringe lies.
 static u8 Ter_LieIsPreferred(u32 lieID) {
@@ -672,7 +672,7 @@ u8 Ter_IsValidDropSurface(s32 surfaceID) {
     u32 nClass;
 
     if (surfaceID < 0 || surfaceID >= NUM_SURFACE_TYPES) return 0;
-    nClass = gSurfaceTypes[surfaceID].nClass;
+    nClass = gSurfaceTypes[surfaceID].lieID;
     if (nClass == SURFCLASS_GREEN_e || nClass == SURFCLASS_CUP_e || nClass == SURFCLASS_CUP_GREEN_e) return 1;
     return 0;
 }
@@ -687,7 +687,7 @@ static f32 Ter_CalcLowestPlayableWorldHeight(TGD_TerrainInfo* pTerrainData) {
 
     for (i = 0; i < pTerrainData->nPolyRefs; i++) {
         if (pPolyRef->nSurface < NUM_SURFACE_TYPES
-            && gSurfaceTypes[pPolyRef->nSurface].nClass == SURFCLASS_NOT_PLAYABLE_e) {
+            && gSurfaceTypes[pPolyRef->nSurface].lieID == SURFCLASS_NOT_PLAYABLE_e) {
             pPolyRef++;
         } else {
             f32* pVertexData = pTerrainData->pVerts[TER_FIRST_VERTEX(pPolyRef)];
@@ -1150,7 +1150,7 @@ f32 Ter_GetSupportingWorldHeight(TGD_TerrainInfo* pTerrainData, f32* location) {
 
 // The surface of whatever supports a point, objects included (Ter_GetSupportingWorldTriangle);
 // NULL when there is none.
-TGD_MaterialInfo* Ter_GetSupportingWorldMaterial(TGD_TerrainInfo* pTerrainData, f32* location) {
+const TGD_MaterialInfo* Ter_GetSupportingWorldMaterial(TGD_TerrainInfo* pTerrainData, f32* location) {
     TGD_Cell* pCell;
     TGD_PolygonReference* pPolyRef;
     f32 (*pVertexData)[3];
@@ -1165,7 +1165,8 @@ TGD_MaterialInfo* Ter_GetSupportingWorldMaterial(TGD_TerrainInfo* pTerrainData, 
 // The supporting ground under a point (Ter_GetSupportingGroundTriangle): its height, its surface
 // and the triangle's upward normal; with nothing under the point, TER_NO_GROUND and a NULL surface
 // (normal untouched).
-f32 Ter_GetSupportingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, TGD_MaterialInfo** pSurfaceInfo,
+f32 Ter_GetSupportingGroundData(TGD_TerrainInfo* pTerrainData, f32* location,
+                                const TGD_MaterialInfo** pSurfaceInfo,
                                 f32* normal) {
     f32 v0[4];
     f32 v1[4];
@@ -1216,8 +1217,8 @@ void Ter_GetEnclosingGroundHeight(TGD_TerrainInfo* pTerrainData, f32* location, 
 // heights, surfaces and upward normals; TER_NO_GROUND and a NULL surface (normal untouched) for
 // none.
 void Ter_GetEnclosingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, f32* fSupportingGroundHeight,
-                                TGD_MaterialInfo** pSupportingSurfaceInfo, f32* supportingNormal,
-                                f32* fCoveringGroundHeight, TGD_MaterialInfo** pCoveringSurfaceInfo,
+                                const TGD_MaterialInfo** pSupportingSurfaceInfo, f32* supportingNormal,
+                                f32* fCoveringGroundHeight, const TGD_MaterialInfo** pCoveringSurfaceInfo,
                                 f32* coveringNormal) {
     f32 v0[4];
     f32 v1[4];
@@ -1269,7 +1270,8 @@ void Ter_GetEnclosingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, f3
 // Whatever supports a point, objects included (Ter_GetSupportingWorldTriangle): its height, its
 // surface and the triangle's upward normal; TER_NO_GROUND and a NULL surface (normal untouched)
 // when there is none.
-f32 Ter_GetSupportingWorldData(TGD_TerrainInfo* pTerrainData, f32* location, TGD_MaterialInfo** pSurfaceInfo,
+f32 Ter_GetSupportingWorldData(TGD_TerrainInfo* pTerrainData, f32* location,
+                               const TGD_MaterialInfo** pSurfaceInfo,
                                f32* normal) {
     f32 v0[4];
     f32 v1[4];
@@ -1303,7 +1305,8 @@ f32 Ter_GetSupportingWorldData(TGD_TerrainInfo* pTerrainData, f32* location, TGD
 // Every ground triangle over or under a point (x, z), whatever the point's height, until
 // iMaxResults are found: their heights and surfaces, in the order the cell lists them. Returns how
 // many. The strip rules are Ter_GetHighestGroundTriangle's.
-u32 Ter_GetTerrainLayers(TGD_TerrainInfo* pTerrainData, f32* location, TGD_MaterialInfo** pSurfaceInfoList,
+u32 Ter_GetTerrainLayers(TGD_TerrainInfo* pTerrainData, f32* location,
+                         const TGD_MaterialInfo** pSurfaceInfoList,
                          f32* pHeightList, u32 iMaxResults) {
     u32 iCurrentPlacementMask = 1 << Game_CurrentPinSet();
     u32 count = 0;
@@ -1407,7 +1410,7 @@ static u8 Ter_LineSphereIntersection(f32* pFrom, f32* pDir, f32 fRange, f32* pCe
 // nor for a segment moving away from the stick. On a hit: pCollisionPoint, the stick's level
 // outward normal, pSurfaceInfo the flagstick's surface (SURFACE_FLAGSTICK) and pSurfaceObject NULL.
 u8 Ter_CheckForPinCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fPoint0, f32* fPoint1,
-                            f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                            f32* pCollisionPoint, f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                             TGD_ObjectInstanceInfo** pSurfaceObject) {
     f32 vDelta[4];
     f32 vFlat[4];
@@ -1484,7 +1487,8 @@ u8 Ter_CheckForPinCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fP
 // *pDrawKick gets the TER_TRI_KICK_MASK bits of each cell's nearest triangle hit, so it ends with
 // the last such cell's, which need not be the hit kept (untouched when no triangle is hit).
 u8 Ter_CheckForWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fPoint0, f32* fPoint1,
-                              f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                              f32* pCollisionPoint, f32* pSurfaceNormal,
+                              const TGD_MaterialInfo** pSurfaceInfo,
                               TGD_ObjectInstanceInfo** pSurfaceObject, u8* pDrawKick) {
     int nEndX;
     int nEndZ;
@@ -1497,7 +1501,7 @@ u8 Ter_CheckForWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* 
     f32 vDelta[2];
     f32 vStart[2];
     f32 vEdge[2];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     f32 fClosest = 1000000.0f;
     int nMajor;
@@ -1622,7 +1626,7 @@ u8 Ter_CheckForWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* 
 // when gTerObjectMarks marks the object (Ter_MarkObjectsNearLine; the ground's always count).
 static u8 Ter_CheckForWorldCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                             f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                            f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                            f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                             TGD_ObjectInstanceInfo** pSurfaceObject, u8* pDrawKick) {
     f32 vHit[4];
     f32 vNormal[4];
@@ -1689,11 +1693,12 @@ static u8 Ter_CheckForWorldCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int n
 }
 
 // Ter_CheckForWorldCollision without the kick bits, and a triangle whose surface has a negative
-// fRestitution does not count (Ter_CheckForSolidWorldCollisionOneGrid): the flagstick or the
+// restitution does not count (Ter_CheckForSolidWorldCollisionOneGrid): the flagstick or the
 // nearest triangle of the ground or of a course object that the segment from fPoint0 to fPoint1
 // hits, with the same outputs.
 u8 Ter_CheckForSolidWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fPoint0, f32* fPoint1,
-                                   f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                   f32* pCollisionPoint, f32* pSurfaceNormal,
+                                   const TGD_MaterialInfo** pSurfaceInfo,
                                    TGD_ObjectInstanceInfo** pSurfaceObject) {
     int nEndX;
     int nEndZ;
@@ -1706,7 +1711,7 @@ u8 Ter_CheckForSolidWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, 
     f32 vDelta[2];
     f32 vStart[2];
     f32 vEdge[2];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     f32 fClosest = 1000000.0f;
     int nMajor;
@@ -1823,10 +1828,10 @@ u8 Ter_CheckForSolidWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, 
 }
 
 // Ter_CheckForWorldCollisionOneGrid without the kick bits, and a strip whose surface has a negative
-// fRestitution does not count.
+// restitution does not count.
 static u8 Ter_CheckForSolidWorldCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                                  f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                                 f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                                 f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                                  TGD_ObjectInstanceInfo** pSurfaceObject) {
     f32 vHit[4];
     f32 vNormal[4];
@@ -1861,7 +1866,7 @@ static u8 Ter_CheckForSolidWorldCollisionOneGrid(TGD_TerrainInfo* pTerrainData, 
                 pPolyRef++;
             } else if (gTerObjectMarks[pPolyRef->nObject] == 0) {
                 pPolyRef++;
-            } else if (gSurfaceTypes[pPolyRef->nSurface].fRestitution < 0.0f) {
+            } else if (gSurfaceTypes[pPolyRef->nSurface].restitution < 0.0f) {
                 pPolyRef++;
             } else {
                 pVertexData = &pTerrainData->pVerts[TER_FIRST_VERTEX(pPolyRef)];
@@ -1896,7 +1901,8 @@ static u8 Ter_CheckForSolidWorldCollisionOneGrid(TGD_TerrainInfo* pTerrainData, 
 // objects. On a hit: its point, normal (turned to face back along the segment), surface and a NULL
 // object; untouched otherwise.
 u8 Ter_CheckForGroundCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32* fPoint1,
-                               f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                               f32* pCollisionPoint, f32* pSurfaceNormal,
+                               const TGD_MaterialInfo** pSurfaceInfo,
                                TGD_ObjectInstanceInfo** pSurfaceObject) {
     int nEndX;
     int nEndZ;
@@ -1909,7 +1915,7 @@ u8 Ter_CheckForGroundCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32*
     f32 vDelta[2];
     f32 vStart[2];
     f32 vEdge[2];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     f32 fClosest = 1000000.0f;
     int nMajor;
@@ -2024,7 +2030,7 @@ u8 Ter_CheckForGroundCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32*
 // objects; gTerObjectMarks is not read).
 static u8 Ter_CheckForGroundCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                              f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                             f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                             f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                              TGD_ObjectInstanceInfo** pSurfaceObject) {
     f32 vHit[4];
     f32 vNormal[4];
@@ -2092,7 +2098,8 @@ static u8 Ter_CheckForGroundCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int 
 // as Ter_CheckForWorldCollision does (Ter_CheckForObjectCollisionOneGrid); no flagstick. The outputs
 // are Ter_CheckForGroundCollision's, the object NULL for such ground.
 u8 Ter_CheckForObjectCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32* fPoint1,
-                               f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                               f32* pCollisionPoint, f32* pSurfaceNormal,
+                               const TGD_MaterialInfo** pSurfaceInfo,
                                TGD_ObjectInstanceInfo** pSurfaceObject) {
     int nEndX;
     int nEndZ;
@@ -2105,7 +2112,7 @@ u8 Ter_CheckForObjectCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32*
     f32 vDelta[2];
     f32 vStart[2];
     f32 vEdge[2];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     f32 fClosest = 1000000.0f;
     int nMajor;
@@ -2220,7 +2227,7 @@ u8 Ter_CheckForObjectCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32*
 // ground whose surface has MATERIAL_COLLIDES_AS_OBJECT (gTerObjectMarks is not read).
 static u8 Ter_CheckForObjectCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int nX, int nZ, f32* pFrom,
                                              f32* pTo, f32* pDir, f32 fMax, f32* pCollisionPoint,
-                                             f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                             f32* pSurfaceNormal, const TGD_MaterialInfo** pSurfaceInfo,
                                              TGD_ObjectInstanceInfo** pSurfaceObject) {
     f32 vHit[4];
     f32 vNormal[4];
@@ -2250,7 +2257,7 @@ static u8 Ter_CheckForObjectCollisionOneGrid(TGD_TerrainInfo* pTerrainData, int 
         pPolyRef = &pTerrainData->pPolyRefs[pCell->uRefs >> CELL_REFS_FIRST_SHIFT];
         for (j = (pCell->uRefs & CELL_REFS_COUNT_MASK) - 1; j >= 0; j--) {
             if (pPolyRef->nObject == 0
-                && !(gSurfaceTypes[pPolyRef->nSurface].uFlags & MATERIAL_COLLIDES_AS_OBJECT)) {
+                && !(gSurfaceTypes[pPolyRef->nSurface].flags & MATERIAL_COLLIDES_AS_OBJECT)) {
                 pPolyRef++;
             } else if (pPolyRef->uFlags != 0
                        && (!(pPolyRef->uFlags & iCurrentPlacementMask)

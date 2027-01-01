@@ -507,19 +507,19 @@ static s32 GameMode22_GetLieGroup(int nLie) {
     }
 
 // A drive is over (pfnCheckShotAwards; GameMode22_BallOutOfBounds for one out of bounds). It counts
-// as a drive (nDrivesTaken) and scores by where the ball ended: surface 0x9B kind 1, the length
-// plus 20%; surface 0x2F or 0x68 kind 4, -100 (with a sound); bPenaltyShot set kind 5, -100; else
-// by GameMode22_GetLieGroup: the tee or the rough kind 2, 0 points; the fairway, green or cup kind
-// 0, the length; sand kind 3, -50. Kinds 0 and 1 are fair drives: counted (nFairDrives), their
-// total (nFairDriveTotal) and average (nAverageDrive) kept, and 400 or more earns 100 more; each
-// kind has its own count (nFairwayDrives, nBonusDrives, nRoughDrives, nSandDrives,
-// nSurfacePenaltyDrives, nPenaltyDrives). In variant 1 a drive scores only what it adds to the
-// player's best fair drive. The score (nDriveScore) never drops below 0 and goes to the scoreboard
-// (message 0x42); sounds the first time it reaches 400, 800 and 1200. The player's longest fair
-// drive (nBestDrive) and where it lay (vBestDrivePos) are kept, with message 0x4C when it beats the
-// other player's. Then GameMode22_DecideWinner: a winner gets his commentary line, otherwise one
-// line is picked at random from those the drive earned (a new longest drive, a long one, a bad
-// one).
+// as a drive (nDrivesTaken) and scores by where the ball ended: SURFACE_FAIRWAY_BONUS kind 1, the
+// length plus 20%; SURFACE_WATER_2 or SURFACE_WATER_OOB kind 4, -100 (with a sound); bPenaltyShot
+// set kind 5, -100; else by GameMode22_GetLieGroup: the tee or the rough kind 2, 0 points; the
+// fairway, green or cup kind 0, the length; sand kind 3, -50. Kinds 0 and 1 are fair drives:
+// counted (nFairDrives), their total (nFairDriveTotal) and average (nAverageDrive) kept, and 400 or
+// more earns 100 more; each kind has its own count (nFairwayDrives, nBonusDrives, nRoughDrives,
+// nSandDrives, nSurfacePenaltyDrives, nPenaltyDrives). In variant 1 a drive scores only what it
+// adds to the player's best fair drive. The score (nDriveScore) never drops below 0 and goes to the
+// scoreboard (message 0x42); sounds the first time it reaches 400, 800 and 1200. The player's
+// longest fair drive (nBestDrive) and where it lay (vBestDrivePos) are kept, with message 0x4C when
+// it beats the other player's. Then GameMode22_DecideWinner: a winner gets his commentary line,
+// otherwise one line is picked at random from those the drive earned (a new longest drive, a long
+// one, a bad one).
 static void GameMode22_ScoreShot(int nPlayer) {
     s32 nPoints;
     s32 nKind;
@@ -533,12 +533,12 @@ static void GameMode22_ScoreShot(int nPlayer) {
     nMsgs = 0;
     pPlayer->nDrivesTaken++;
     switch (pPlayer->ball.nSurface) {
-    case 0x9B:
+    case SURFACE_FAIRWAY_BONUS:
         nKind = 1;
         bCounts = 1;
         break;
-    case 0x2F:
-    case 0x68:
+    case SURFACE_WATER_2:
+    case SURFACE_WATER_OOB:
         nKind = 4;
         break;
     default:
@@ -697,20 +697,20 @@ static void GameMode22_ScoreShot(int nPlayer) {
         nMsgs = 0;
         if (nPlayer > 1) {
             if (nPlayer == gGameMode22.nWinner) {
-                GameMode26_StartComment(2, 0);
+                GameMode26_StartComment(2, COMMENT_PLAY_NEXT);
             } else {
-                GameMode26_StartComment(1, 0);
+                GameMode26_StartComment(1, COMMENT_PLAY_NEXT);
             }
         } else if (gGameMode22.nWinner == 0) {
-            GameMode26_StartComment(3, 0);
+            GameMode26_StartComment(3, COMMENT_PLAY_NEXT);
         } else if (gGameMode22.nWinner == 1) {
-            GameMode26_StartComment(4, 0);
+            GameMode26_StartComment(4, COMMENT_PLAY_NEXT);
         } else {
-            GameMode26_StartComment(1, 0);
+            GameMode26_StartComment(1, COMMENT_PLAY_NEXT);
         }
     }
     if (nMsgs > 0 && gGameMode22.nWinner == PLAYER_NONE) {
-        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], 0);
+        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], COMMENT_PLAY_NEXT);
     }
 }
 

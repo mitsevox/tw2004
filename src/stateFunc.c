@@ -1318,10 +1318,10 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Mem_cpy(&gPlayers[nPlayer].ballBefore, &gPlayers[nPlayer].ball, sizeof(Ball));
     Emotion_UpdatePlayerEmotion(nPlayer);
-    SitDev_QueueEvent(nPlayer, 0, 0x21);
+    SitDev_QueueEvent(nPlayer, 0, SITDEV_EVENT_SHOT_OVER);
     lbl_80281E12 = 1;
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
-        fn_8006AAB4(nPlayer, 2);
+        Emotion_SetAnimationType(nPlayer, 2);
     }
 }
 
@@ -1401,7 +1401,7 @@ static void STATEFUNC_ShowYardageInit(int nPlayer) {
     ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Mem_cpy(&gPlayers[nPlayer].ballBefore, &gPlayers[nPlayer].ball, sizeof(Ball));
     Emotion_UpdatePlayerEmotion(nPlayer);
-    SitDev_QueueEvent(nPlayer, 0, 0x21);
+    SitDev_QueueEvent(nPlayer, 0, SITDEV_EVENT_SHOT_OVER);
     lbl_80281E13 = 1;
 }
 
@@ -1694,8 +1694,8 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
         vPos[1] += 30.0f;
         fGround = Ter_GetSupportingGroundHeight(Ter_GetTGD(), vPos);
         if (!(fGround < -60000.0f)) {
-            if (gPlayers[nPlayer].ball.vPos[1] - gRealBallRadiusIn / 36.0f < fGround) {
-                gPlayers[nPlayer].ball.vPos[1] = fGround + gRealBallRadiusIn / 36.0f;
+            if (gPlayers[nPlayer].ball.vPos[1] - gRealBallRadiusInches / 36.0f < fGround) {
+                gPlayers[nPlayer].ball.vPos[1] = fGround + gRealBallRadiusInches / 36.0f;
             }
         }
     } else if (gSession.fFrameTime > 0.0f) {
@@ -1998,7 +1998,7 @@ static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
         if (p->BPtargetFlags & BPTARGET_CAN_PLACE) {
             pBall = &p->ball;
             if (Physics_DropBall(pBall, p->vPlacement)) {
-                if (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].nClass == SURFCLASS_TEE_e) {
+                if (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].lieID == SURFCLASS_TEE_e) {
                     Physics_InitBall(pBall, pBall->vPos, nPlayer);
                 }
                 LLMath_CopyVec(pBall->vPos, p->Pos);

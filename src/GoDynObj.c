@@ -338,7 +338,7 @@ static u8 DynObj_bDrawBall(int nPlayer) {
         if (gPlayers[nPlayer].ball.nSurface < 0 || gPlayers[nPlayer].ball.nSurface >= NUM_SURFACE_TYPES) {
             return 0;
         }
-        nClass = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].nClass;
+        nClass = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].lieID;
         if (nClass == SURFCLASS_WATER_e || nClass == SURFCLASS_HIDES_BALL_e
             || nClass == SURFCLASS_WATER_OOB_e) {
             return 0;
@@ -417,7 +417,7 @@ void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
     DynObjModel model;
     f32 vPos[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32 fGround;
     s32 nId;
 
@@ -426,11 +426,11 @@ void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
     vPos[2] = pPos[2];
     vPos[3] = 1.0f;
     fGround = Ter_GetSupportingGroundData(Ter_GetTGD(), vPos, &pSurface, vNormal);
-    if (TER_NO_GROUND != fGround && pSurface->nClass == SURFCLASS_GREEN_e && fGround - pPos[1] < 0.02f &&
+    if (TER_NO_GROUND != fGround && pSurface->lieID == SURFCLASS_GREEN_e && fGround - pPos[1] < 0.02f &&
         (f32)Math_Sqrt(LLMath_LengthSquared3(gPlayers[nPlayer].ball.vVel)) >= 10.0f) {
         if (gpDynObjState->apPitchMark[gpDynObjState->nNextPitchMark] == NULL) {
             def.nActorId = 0;
-            def.nType = 0;
+            def.nType = DYNOBJ_TYPE_BASE;
             def.aPos[0] = pPos[0];
             def.aPos[1] = pPos[1];
             def.aPos[2] = pPos[2];
@@ -466,7 +466,7 @@ void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
     DynObjModel model;
     f32 vPos[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     f32 fGround;
     s32 nId;
 
@@ -478,7 +478,7 @@ void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
     if (gpDynObjState->apDivotHole[nPlayer] == NULL) {
         vPos[1] = 0.01f + fGround;
         def.nActorId = 0;
-        def.nType = 0;
+        def.nType = DYNOBJ_TYPE_BASE;
         def.aPos[0] = vPos[0];
         def.aPos[1] = vPos[1];
         def.aPos[2] = vPos[2];
@@ -621,7 +621,7 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
             // the frame's spin turn, scaled by the ball's radius squared
             fT = 59.94f / 60.0f;
             fT *= 59.94f * gSession.fFrameTime;
-            fT *= gRealBallRadiusInSquared;
+            fT *= gRealBallRadiusInchesSquared;
             fTurn = 60.0f;
             fTurn *= fT / 36.0f;
             Vec3_Scale(fTurn, gPlayers[i].ball.vSpin, vSpin);
@@ -706,12 +706,12 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
         }
         if (gPlayers[i].ball.nState != PHYSICS_BALLSTATE_BallFlying_e && gPlayers[i].ball.nSurface >= 0) {
             fSink = 1.0f - (gPlayers[i].ball.fLieModifier + gSurfaceTypes[gPlayers[i].ball.nSurface].impactV);
-            pBall->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusIn / 36.0f);
+            pBall->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusInches / 36.0f);
             if (pLogoA != NULL) {
-                pLogoA->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusIn / 36.0f);
+                pLogoA->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusInches / 36.0f);
             }
             if (pLogoB != NULL) {
-                pLogoB->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusIn / 36.0f);
+                pLogoB->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusInches / 36.0f);
             }
         }
         fSize = DynObj_GetBallPixels(i);
@@ -821,7 +821,7 @@ void DynObj_DivotAdd(f32* pPos, int nPlayer) {
     pMgr->bActive = 1;
     if (!pMgr->bCreated) {
         def.nActorId = 0;
-        def.nType = 0;
+        def.nType = DYNOBJ_TYPE_BASE;
         def.aPos[0] = pMgr->vStart[0];
         def.aPos[1] = pMgr->vStart[1];
         def.aPos[2] = pMgr->vStart[2];
@@ -946,7 +946,7 @@ void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap) {
     pMgr->bStruck = 0;
     if (!pMgr->bCreated) {
         def.nActorId = 0;
-        def.nType = 0;
+        def.nType = DYNOBJ_TYPE_BASE;
         def.aPos[0] = pMgr->vStart[0];
         def.aPos[1] = pMgr->vStart[1];
         def.aPos[2] = pMgr->vStart[2];

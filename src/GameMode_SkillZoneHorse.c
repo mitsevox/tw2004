@@ -193,7 +193,8 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
         nSurface = gPlayers[nPlayer].ball.nSurface;
         fLength = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         GameModeSkillZoneHorse_GetIDScore(nSurface, &gHorseShotPoints);
-        if (nSurface >= 0x85 && nSurface <= 0x90 && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
+        if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
+            && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
             nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
             nRing = GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
             gPlayers[nPlayer].nTargetHits[nTarget]++;
@@ -379,9 +380,9 @@ static void GameModeSkillZoneHorse_SetupNextGolfer(void) {
             if (gHorseLeader == i) {
                 gHorseLeader = PLAYER_NONE;
                 if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
-                    GameModeSkillZoneBase_PlayComment(0x23, 0);
+                    GameModeSkillZoneBase_PlayComment(0x23, COMMENT_PLAY_NEXT);
                 } else {
-                    GameModeSkillZoneBase_PlayComment(0x24, 0);
+                    GameModeSkillZoneBase_PlayComment(0x24, COMMENT_PLAY_NEXT);
                 }
             }
             if (gHorseLeader != PLAYER_NONE || PLAYER(i)->nBalls == 0) {

@@ -1,5 +1,5 @@
-// Wind.c: the wind of the ball's flight, a direction (one of eight, gWindDirs) and a speed, set for
-// each hole by Wind_InitForHole.
+// Wind.c: the wind that blows on the ball and on everything else that moves with it: one of eight
+// directions and a speed in mph, set for each hole from the course's own wind or at random.
 
 #include "ball.h"
 #include "game.h"
@@ -7,7 +7,9 @@
 #include "engine.h"
 #include "game/modes/ladder.h"
 
-f32 gWindDirs[8][4] = {                          // unit vectors, 45 degrees apart
+#define WIND_NUM_DIRECTIONS 8
+
+f32 gWindDirections[WIND_NUM_DIRECTIONS][4] = {     // unit vectors, 45 degrees apart
     {0.0f, 0.0f, 1.0f, 0.0f},
     {-0.7071067f, 0.0f, 0.7071067f, 0.0f},
     {-1.0f, 0.0f, 0.0f, 0.0f},
@@ -18,93 +20,92 @@ f32 gWindDirs[8][4] = {                          // unit vectors, 45 degrees apa
     {0.7071067f, 0.0f, 0.7071067f, 0.0f},
 };
 
-s32 gWindDir;                             // 0..7, a row of gWindDirs
-f32 gWindSpeed;
+s32 gWindDirection;                 // a row of gWindDirections
+f32 gWindSpeed;                     // in mph, never 0 once a hole's wind is set
 
-// Wind module init, called by the main loop's module init: empty.
+// Called as the program starts.
 void Wind_vInitModule(void) {
 }
 
-// Wind module close, called by the main loop's module close: empty.
+// Called as the program shuts down.
 void Wind_vCloseModule(void) {
 }
 
-// The wind's speed, and (when pOut is not NULL) its velocity: the direction's unit vector times the
-// speed.
-f32 Wind_GetPhysicsWindVelocity(f32* pOut) {
-    if (pOut != NULL) {
-        f32 v[4];
-        LLMath_Scale(gWindSpeed, gWindDirs[gWindDir], v);
-        LLMath_CopyVec(v, pOut);
+// Returns the wind's speed and, when windVector is not NULL, stores the wind's velocity in it.
+f32 Wind_GetPhysicsWindVelocity(f32* windVector) {
+    if (windVector != NULL) {
+        f32 vec[4];
+        LLMath_Scale(gWindSpeed, gWindDirections[gWindDirection], vec);
+        LLMath_CopyVec(vec, windVector);
     }
     return gWindSpeed;
 }
 
 int Wind_GetPhysicsDirection(void) {
-    return gWindDir;
+    return gWindDirection;
 }
 
 f32 Wind_GetPhysicsSpeed(void) {
     return gWindSpeed;
 }
 
-// Sets the wind: direction nDir (0..7, gWindDirs) and speed fSpeed (0 or less is stored as 0.1),
-// then turns the course's flag to it (Ter_UpdateFlagForWind).
-void Wind_SetPhysicsWind(int nDir, f32 fSpeed) {
-    gWindDir   = nDir;
-    gWindSpeed = fSpeed;
-    if (fSpeed <= 0.0f) {
+// Sets the wind and turns the flag at the pin to it. A speed of 0 or less is stored as 0.1 mph, so the
+// wind's velocity always has a direction.
+void Wind_SetPhysicsWind(f32 velocity, int direction) {
+    gWindDirection = direction;
+    gWindSpeed = velocity;
+    if (velocity <= 0.0f) {
         gWindSpeed = 0.1f;
     }
     Ter_UpdateFlagForWind();
 }
 
-// The hole's wind: the one authored in the course table; none when the wind is off; or, when the
-// hole has none authored (direction 0 and speed 0), one rolled from the wind setting
-// (gSession.options.nWind, a WIND_e). On Royal Birkdale and St Andrews (courses 6 and 15) the setting is
-// raised to WIND_MODERATE (from a lower one) or WIND_STRONG, except on the ladder's (mode 4) first event
-// (GameMode4_GetCurrentEvent 0). Speed by setting: 0..6, 2..12, 5..20 or 12..31; direction one of
-// eight at random.
+// Sets the hole's wind as the hole starts. A mode can turn the wind off; otherwise a hole with a wind
+// of its own in the course table has that one, and the rest roll a direction and a speed from the wind
+// option. Royal Birkdale and St Andrews are windier: calm and light count as moderate there, and
+// moderate as strong, except in the ladder's first event.
 void Wind_InitForHole(void) {
-    int n      = GM_GetCurrentHolePrevailingWindDir();
-    f32 fSpeed = GM_GetCurrentHolePrevailingWindSpeed();
+    int direction = GM_GetCurrentHolePrevailingWindDir();
+    f32 speed = GM_GetCurrentHolePrevailingWindSpeed();
+
     if (gpGame->bNoWind) {
-        fSpeed = 0.0f;
-        n      = 0;
-    } else if (n == 0 && 0.0f == fSpeed) {
-        n = gSession.options.nWind;
+        speed = 0.0f;
+        direction = 0;
+    } else if (direction == 0 && 0.0f == speed) {
+        WIND_e windCategory = gSession.options.nWind;
+
         switch (Game_GetCourse()) {
-        case 6:
-        case 15:
+        case COURSE_ROYAL_BIRKDALE:
+        case COURSE_SAINTANDREWS:
             if (GM_GetModeType() != GM_Laddered_mode || GameMode4_GetCurrentEvent() > 0) {
-                if (n < WIND_MODERATE) {
-                    n = WIND_MODERATE;
+                if (windCategory < WIND_MODERATE) {
+                    windCategory = WIND_MODERATE;
                 } else {
-                    n = WIND_STRONG;
+                    windCategory = WIND_STRONG;
                 }
             }
             break;
         }
-        switch (n) {
+        switch (windCategory) {
         case WIND_CALM:
-            fSpeed = Misc_RandFunc(RANDOM_GAME) % 7;
+            speed = Misc_RandFunc(RANDOM_GAME) % 7;
             break;
         case WIND_LIGHT:
-            fSpeed = 2.0f + Misc_RandFunc(RANDOM_GAME) % 11;
+            speed = 2.0f + Misc_RandFunc(RANDOM_GAME) % 11;
             break;
         case WIND_MODERATE:
-            fSpeed = 5.0f + Misc_RandFunc(RANDOM_GAME) % 16;
+            speed = 5.0f + Misc_RandFunc(RANDOM_GAME) % 16;
             break;
         case WIND_STRONG:
-            fSpeed = 12.0f + Misc_RandFunc(RANDOM_GAME) % 20;
+            speed = 12.0f + Misc_RandFunc(RANDOM_GAME) % 20;
             break;
         }
-        n = Misc_RandFunc(RANDOM_GAME) % 8;
+        direction = Misc_RandFunc(RANDOM_GAME) % WIND_NUM_DIRECTIONS;
     }
-    Wind_SetPhysicsWind(n, fSpeed);
+    Wind_SetPhysicsWind(speed, direction);
 }
 
 // The wind's direction as a unit vector.
-void Wind_GetDirection(f32* pOut) {
-    LLMath_CopyVec(gWindDirs[gWindDir], pOut);
+void Wind_GetDirection(f32* dir) {
+    LLMath_CopyVec(gWindDirections[gWindDirection], dir);
 }

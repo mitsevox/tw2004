@@ -32,8 +32,8 @@ u8 Mic_InitSession(u8 sessID, u8 subsessID, u8 nMics) {
 void Mic_ExitSession(void) {
 }
 
-// Gives listener micID reverb preset presetID by passing the preset on to Rvb_SetPreset, which is
-// empty. micID is not read. Aud_MicSetRvbPreset calls it only when the preset changes.
+// Gives listener micID reverb preset presetID by passing the preset on to Rvb_SetPreset_Empty, which
+// does nothing. micID is not read. Aud_MicSetRvbPreset calls it only when the preset changes.
 void Mic_SetRvbPreset(u8 micID, u8 presetID) {
-    Rvb_SetPreset(presetID);
+    Rvb_SetPreset_Empty(presetID);
 }

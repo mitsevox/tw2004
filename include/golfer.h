@@ -418,7 +418,7 @@ typedef struct Player {
                                 //        can ask for so many (GameMode5)
     s32  nSkillZoneLongestDrive;    // 0xDDC  the longest shot that counts as a long drive
                                 //        (GameModeSkillZoneBase_IsLongDrive)
-    s32  nBullseyes;            // 0xDE0  hits on a target's centre (surfaces 0x85, 0x88, 0x8C)
+    s32  nBullseyes;            // 0xDE0  hits on a target's centre (SURFACE_TARGET*_BULLSEYE)
     s32  nTargetHits[40];       // 0xDE4  hits per target (GameModeSkillZoneBase_GetGreenIndexHit)
     s8   nTarget;               // 0xE84  the current target (set in GameMode_SkillZoneBase.c)
     u8   unkE85[3];
@@ -444,10 +444,10 @@ typedef struct Player {
     s32  nAverageDrive;         // 0xEC0  nFairDriveTotal / nFairDrives
     s32  nFairDriveTotal;       // 0xEC4  the fair drives' lengths added up
     s32  nFairwayDrives;        // 0xEC8  kind 0: on the fairway, fringe, green or in the cup
-    s32  nBonusDrives;          // 0xECC  kind 1: on surface 0x9B (the length plus 20%)
+    s32  nBonusDrives;          // 0xECC  kind 1: on SURFACE_FAIRWAY_BONUS (the length plus 20%)
     s32  nRoughDrives;          // 0xED0  kind 2: on the tee or in the rough (0 points)
     s32  nSandDrives;           // 0xED4  kind 3: in sand (-50)
-    s32  nSurfacePenaltyDrives; // 0xED8  kind 4: on surface 0x2F or 0x68 (-100)
+    s32  nSurfacePenaltyDrives; // 0xED8  kind 4: on SURFACE_WATER_2 or SURFACE_WATER_OOB (-100)
     s32  nPenaltyDrives;        // 0xEDC  kind 5: a penalty shot (-100)
     u8   shotClockExpired;      // 0xEE0  the shot clock of an online game ran out (GM_PlayerTookShot);
                                 //        nothing sets it
@@ -488,7 +488,7 @@ typedef enum Golfer_t {
     GOLFER_SUPERTIGER_e = 1
 } Golfer_t;
 
-// The wind option (Wind_InitForHole rolls each hole's wind from it).
+// The wind option (Wind_InitForHole rolls each hole's wind from it); the speeds are in mph.
 typedef enum WIND_e {
     WIND_CALM = 0,              // speed 0..6
     WIND_LIGHT = 1,             // 2..12
@@ -983,7 +983,8 @@ extern f32          gPlaceBallMarkerColor[4];   // RGBA: the placement marker's 
 // A player's emotion state (0x24 bytes, one per player at gPlayerEmotions): what the golfer feels
 // about the last shot, which picks his reaction.
 typedef struct PlayerEmotion {
-    s32  nEmotionType;          // 0x00  0 or 1 from the shot's outcome (fn_8006AAB4), 2 on the green
+    s32  nEmotionType;          // 0x00  0 or 1 from the shot's outcome (Emotion_SetAnimationType), 2 on the
+                                //       green
     s32  nEmotionStrength;      // 0x04  0..3 from the shot's outcome
     s32  nAnimationType;        // 0x08  the reaction animation for the shot's outcome
     s32  nPredictedType;        // 0x0C  } the same three as predicted while the ball is moving
@@ -1097,7 +1098,7 @@ void SW_vCloseSpinWindow(int nPlayer);
 f32  Vec4_LengthSqClamped(f32* pV);
 u8   Player_IsHoledNotState23(int nPlayer);
 u8   Team_IsAllCPU(int nTeam);
-u8   fn_8002E8B4(int nPlayer);
+u8   PLR_IsHumanPlayer(int nPlayer);
 u8   Bag_AddClub(int nPlayer, int nBit);
 u8   Bag_RemoveClub(int nPlayer, int nBit);
 u8   Bag_HasClub(int nPlayer, int nBit);

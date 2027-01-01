@@ -569,7 +569,7 @@ void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
     f32* pAt = CameraController_GetCameraLookPoint(pView);
     f32 vNormal[4];
     f32 vGrey[4] = {0.1f, 0.1f, 0.1f, 0.5f};
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     CamShot* pShot;
     int nAsked;
 
@@ -594,7 +594,7 @@ void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
         if (!(Ter_GetSupportingWorldData(Ter_GetTGD(), gPlayers[nPlayer].ball.vPos, &pSurface, vNormal)
               < -60000.0f)
             && pSurface != NULL
-                    && (pSurface->nClass == SURFCLASS_WATER_e || pSurface->nClass == SURFCLASS_WATER_OOB_e)) {
+                    && (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e)) {
             nKind = 10;
         }
     }

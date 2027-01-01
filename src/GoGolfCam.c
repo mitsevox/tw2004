@@ -392,8 +392,8 @@ void GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer) {
     f32 v[4];
     f32 vNormalHigh[4];
     f32 vNormalLow[4];
-    TGD_MaterialInfo* pSurfaceLow;
-    TGD_MaterialInfo* pSurfaceHigh;
+    const TGD_MaterialInfo* pSurfaceLow;
+    const TGD_MaterialInfo* pSurfaceHigh;
     f32 fLow;
     f32 fHigh;
     CamShot* pShot;
@@ -412,10 +412,10 @@ void GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer) {
         if (fLow < -60000.0f) {
             if (!(fHigh < -60000.0f)) {
                 fGround = fHigh;
-                if (pSurfaceHigh != NULL && pSurfaceHigh->nClass != SURFCLASS_GREEN_e
-                    && pSurfaceHigh->nClass != SURFCLASS_FRINGE_e
-                    && pSurfaceHigh->nClass != SURFCLASS_CUP_e
-                    && pSurfaceHigh->nClass != SURFCLASS_CUP_GREEN_e) {
+                if (pSurfaceHigh != NULL && pSurfaceHigh->lieID != SURFCLASS_GREEN_e
+                    && pSurfaceHigh->lieID != SURFCLASS_FRINGE_e
+                    && pSurfaceHigh->lieID != SURFCLASS_CUP_e
+                    && pSurfaceHigh->lieID != SURFCLASS_CUP_GREEN_e) {
                     fGround += 0.5f;
                 }
             } else {
@@ -423,9 +423,9 @@ void GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer) {
             }
         } else {
             fGround = fLow;
-            if (pSurfaceLow != NULL && pSurfaceLow->nClass != SURFCLASS_GREEN_e
-                && pSurfaceLow->nClass != SURFCLASS_FRINGE_e
-                && pSurfaceLow->nClass != SURFCLASS_CUP_e && pSurfaceLow->nClass != SURFCLASS_CUP_GREEN_e) {
+            if (pSurfaceLow != NULL && pSurfaceLow->lieID != SURFCLASS_GREEN_e
+                && pSurfaceLow->lieID != SURFCLASS_FRINGE_e
+                && pSurfaceLow->lieID != SURFCLASS_CUP_e && pSurfaceLow->lieID != SURFCLASS_CUP_GREEN_e) {
                 fGround += 0.5f;
             }
         }
@@ -723,9 +723,9 @@ void GolfCamera_ProcessPlaceBallCamera(View* pView, int nPlayer) {
     f32 v[4];
     f32 vHit[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurfaceAt;
+    const TGD_MaterialInfo* pSurfaceAt;
     f32 fAbove;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     f32* pCam;
     f32* pSub;
@@ -886,7 +886,7 @@ void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
     f32 fAbove;
     f32* pCam;
     f32* pSub;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     u32 nClass;
     f32 fUp;
     f32 fBack;
@@ -924,7 +924,7 @@ void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
                                       gpCamTuning->fGroundClearance);
             pSurface = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, pCam);
             if (pSurface != NULL) {
-                nClass = pSurface->nClass;
+                nClass = pSurface->lieID;
             } else {
                 nClass = SURFCLASS_NONE_e;
             }
@@ -1949,7 +1949,7 @@ void GolfCamera_InitBallFlightCamera(View* pView, int nPlayer) {
     if (gSession.bReplay && gPlayers[nPlayer].ballBefore.nState == 0) {
         // a replay whose look-ahead ball has stopped: the distance that ball went
         if (gPlayers[nPlayer].ballBefore.nSurface >= 0) {
-            nClass = gSurfaceTypes[gPlayers[nPlayer].ballBefore.nSurface].nClass;
+            nClass = gSurfaceTypes[gPlayers[nPlayer].ballBefore.nSurface].lieID;
         } else {
             nClass = SURFCLASS_OTHER_e;
         }
@@ -2880,7 +2880,7 @@ static u8 GolfCamera_SteepSlopeCamCheckSlope(View* pView, int nPlayer, f32 fUp, 
 static u8 GolfCamera_SteepSlopeCamCheckCollision(View* pView, int nPlayer) {
     f32 vHit[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     return Ter_CheckForGroundCollision(gPlayers[nPlayer].ball.pCourse, pView->vOrigin,
                                        gPlayers[nPlayer].targetPos,
@@ -2932,7 +2932,7 @@ static void GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer) {
     f32 vDir[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     f32 vHit[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     TGD_ObjectInstanceInfo* pObj;
     int nMax;
     int nTries;
@@ -3622,7 +3622,7 @@ static void GolfCamera_ChooseReactionCam(View* pView, int nPlayer, int a) {
     f32 fDist;
     // the class of the surface under ballBefore (the look-ahead ball, or the ball where it stopped)
     if (gPlayers[nPlayer].ball.nSurface >= 0) {
-        nClass = gSurfaceTypes[gPlayers[nPlayer].ballBefore.nSurface].nClass;
+        nClass = gSurfaceTypes[gPlayers[nPlayer].ballBefore.nSurface].lieID;
     } else {
         nClass = SURFCLASS_OTHER_e;
     }

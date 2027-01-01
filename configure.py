@@ -1040,7 +1040,7 @@ config.libs = [
             Object(Matching, "uiObject.c"),
             Object(Matching, "startUp.c"),
             Object(Matching, "UAudVector.c"),
-            Object(Matching, "Code800B1AA8.c"),
+            Object(Matching, "DynObjBallHit.c"),
             Object(Matching, "StartupMessages.c"),
             Object(Matching, "shadow.c"),
             Object(Matching, "GoComicCam.c"),

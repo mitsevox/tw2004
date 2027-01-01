@@ -11,10 +11,6 @@
 #include "terrain.h"   // the terrain manager (gTerRenderer)
 #include "materialtypes.h"   // TGD_MaterialInfo
 
-extern TGD_MaterialInfo gSurfaceTypes[NUM_SURFACE_TYPES];
-extern const f32 gRealBallRadiusIn;     // 0.84: a real golf ball, in inches
-extern const f32 gRealBallRadiusInSquared; // 0.7056 (0.84 squared); GoDynObj.c DynObj_DrawGolfBalls
-
 // A point on the course: x, y (up), z. For a hole's pins and tees w is 1 once the position is loaded, 0
 // before.
 typedef struct PinPos {
@@ -148,18 +144,6 @@ typedef struct TGD_TerrainInfo {
 #define TER_TRI_HIGHEST_CORNER(uFlags) (((uFlags) >> TER_TRI_HIGHEST_SHIFT) & 3)
 #define TER_TRI_LOWEST_CORNER(uFlags)  (((uFlags) >> TER_TRI_LOWEST_SHIFT) & 3)
 
-// An object in the world the ball can hit (a tree, a building, the flagstick), as
-// DynObj_FindBallHit reports it.
-typedef struct HitObject {
-    u8   unk0[0x140];
-    u16  nActorId;              // 0x140  DynObj.nActorId: passed to gpGame->pfnCollisionActor when the
-                                //        ball hits it (event.c)
-    u8   unk142[0x146 - 0x142];
-    u8   nType;                 // 0x146  DynObj.nType; 11 = the flagstick
-    u8   unk147[0x19C - 0x147];
-    f32  fSway;                 // 0x19C  the flag's sway; not 0 while it still moves
-} HitObject;
-
 // A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.ballBefore hold one each.
 typedef struct Ball {
     f32  vPos[3];               // 0x00  where the ball is
@@ -189,9 +173,9 @@ typedef struct Ball {
     TGD_TerrainInfo* pCourse;        // 0x7C
     s32  nCollideCount;         // 0x80
     s32  nSolidCollideCount;    // 0x84
-    TGD_MaterialInfo* pHitSurface;   // 0x88  what it last hit
+    const TGD_MaterialInfo* pHitSurface;  // 0x88  what it last hit
     TGD_ObjectInstanceInfo* pHitObject;   // 0x8C  the object it last hit
-    HitObject* pHitActor;       // 0x90  the world object it last hit
+    struct DynObj* pHitActor;   // 0x90  the dynamic object it last hit
                                 //       (Physics_CheckDynObjCollisions)
     s32  nPlayer;               // 0x94  -1 when nobody's
     u8   bHoled;                // 0x98
@@ -312,7 +296,7 @@ TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, 
 // target.c: placing the ball
 u8   PlaceBall_CheckInBounds(f32* pPos);            // inside the hole's placement outline or in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
-f32  CamScript_GuessBestPlayableHeight(f32* pPos, TGD_MaterialInfo** ppSurface);
+f32  CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurface);
 
 // TerrainGround.c: the ground under a quad or a point
 // The ground strips under a quad, as runs of triangles, leaving out surfaces with uiIgnoreFlags
@@ -324,7 +308,7 @@ f32  Ter_GetSupportingGroundTriangle(TGD_TerrainInfo* pTerrainData, f32* locatio
                                      TGD_PolygonReference** pPolyRefResult, f32 (**pTriangleVertices)[3],
                                      s32* iFirstVertexIndex);
 // The surface of that triangle; NULL when there is none
-TGD_MaterialInfo* Ter_GetSupportingGroundMaterial(TGD_TerrainInfo* pTerrainData, f32* location);
+const TGD_MaterialInfo* Ter_GetSupportingGroundMaterial(TGD_TerrainInfo* pTerrainData, f32* location);
 
 // GoTerrainCollision.c: the course's ground as collision data
 void Ter_Init(void);                            // registers the outline loaders (a round starts)
@@ -343,7 +327,7 @@ u8   Ter_CheckObjectAndHazardObstruction(f32* position, f32 obstructionDistance,
 u8   Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee, f32* dropPosition);
 // Whether a ball could be dropped at a point (and with a preferred lie); returns the ground's height.
 f32  Ter_CheckForDropLocation(TGD_TerrainInfo* pTerrainData, f32* location, u8 networksOnly,
-                              u8* pbIsAcceptable, u8* pbIsPreferred, TGD_MaterialInfo** pDropMaterial);
+                              u8* pbIsAcceptable, u8* pbIsPreferred, const TGD_MaterialInfo** pDropMaterial);
 u8   Ter_IsValidDropSurface(s32 surfaceID);    // a green or cup surface type
 // the supporting ground's upward normal; 0 with no ground
 u8   Ter_GetSupportingGroundNormal(TGD_TerrainInfo* pTerrainData, f32* location, f32* normal);
@@ -358,7 +342,8 @@ f32  Ter_GetLowestGroundHeight(TGD_TerrainInfo* pTerrainData, f32* location);
 // the ground's light at a point, 0..1
 f32  Ter_GetAmbientLight(TGD_TerrainInfo* pTerrainData, f32* position);
 // Every ground height over or under (x, z) (up to iMaxResults), with its surface; returns how many.
-u32  Ter_GetTerrainLayers(TGD_TerrainInfo* pTerrainData, f32* location, TGD_MaterialInfo** pSurfaceInfoList,
+u32  Ter_GetTerrainLayers(TGD_TerrainInfo* pTerrainData, f32* location,
+                          const TGD_MaterialInfo** pSurfaceInfoList,
                           f32* pHeightList, u32 iMaxResults);
 // the supporting ground's height; TER_NO_GROUND if none
 f32  Ter_GetSupportingGroundHeight(TGD_TerrainInfo* pTerrainData, f32* location);
@@ -367,41 +352,46 @@ f32  Ter_GetCoveringGroundHeightAndNormal(TGD_TerrainInfo* pTerrainData, f32* lo
 // the height of whatever supports a point, objects included
 f32  Ter_GetSupportingWorldHeight(TGD_TerrainInfo* pTerrainData, f32* location);
 // the surface of whatever supports a point, objects included
-TGD_MaterialInfo* Ter_GetSupportingWorldMaterial(TGD_TerrainInfo* pTerrainData, f32* location);
+const TGD_MaterialInfo* Ter_GetSupportingWorldMaterial(TGD_TerrainInfo* pTerrainData, f32* location);
 // the supporting ground's height, surface and upward normal
 f32  Ter_GetSupportingGroundData(TGD_TerrainInfo* pTerrainData, f32* location,
-                                 TGD_MaterialInfo** pSurfaceInfo, f32* normal);
+                                 const TGD_MaterialInfo** pSurfaceInfo, f32* normal);
 // The same with objects included.
-f32  Ter_GetSupportingWorldData(TGD_TerrainInfo* pTerrainData, f32* location, TGD_MaterialInfo** pSurfaceInfo,
+f32  Ter_GetSupportingWorldData(TGD_TerrainInfo* pTerrainData, f32* location,
+                                const TGD_MaterialInfo** pSurfaceInfo,
                                 f32* normal);
 // the heights of the ground just below and just above a point
 void Ter_GetEnclosingGroundHeight(TGD_TerrainInfo* pTerrainData, f32* location, f32* fSupportingGroundHeight,
                                   f32* fCoveringGroundHeight);
 // The same with their surfaces and upward normals.
 void Ter_GetEnclosingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, f32* fSupportingGroundHeight,
-                                TGD_MaterialInfo** pSupportingSurfaceInfo, f32* supportingNormal,
-                                f32* fCoveringGroundHeight, TGD_MaterialInfo** pCoveringSurfaceInfo,
+                                const TGD_MaterialInfo** pSupportingSurfaceInfo, f32* supportingNormal,
+                                f32* fCoveringGroundHeight, const TGD_MaterialInfo** pCoveringSurfaceInfo,
                                 f32* coveringNormal);
 // whether a segment runs into the flagstick
 u8   Ter_CheckForPinCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fPoint0, f32* fPoint1,
-                              f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                              f32* pCollisionPoint, f32* pSurfaceNormal,
+                              const TGD_MaterialInfo** pSurfaceInfo,
                               TGD_ObjectInstanceInfo** pSurfaceObject);
 // the first thing a segment hits: the flagstick, the ground or an object
 u8   Ter_CheckForWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fPoint0, f32* fPoint1,
-                                f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                f32* pCollisionPoint, f32* pSurfaceNormal,
+                                const TGD_MaterialInfo** pSurfaceInfo,
                                 TGD_ObjectInstanceInfo** pSurfaceObject, u8* pDrawKick);
-// the same, but surfaces with a negative fRestitution do not count
+// the same, but surfaces with a negative restitution do not count
 u8   Ter_CheckForSolidWorldCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fPoint0, f32* fPoint1,
                                      f32* pCollisionPoint, f32* pSurfaceNormal,
-                                     TGD_MaterialInfo** pSurfaceInfo,
+                                     const TGD_MaterialInfo** pSurfaceInfo,
                                      TGD_ObjectInstanceInfo** pSurfaceObject);
 // the first ground a segment hits (no flagstick, no objects)
 u8   Ter_CheckForGroundCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32* fPoint1,
-                                 f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                 f32* pCollisionPoint, f32* pSurfaceNormal,
+                                 const TGD_MaterialInfo** pSurfaceInfo,
                                  TGD_ObjectInstanceInfo** pSurfaceObject);
 // the first course object (or MATERIAL_COLLIDES_AS_OBJECT ground) a segment hits
 u8   Ter_CheckForObjectCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f32* fPoint1,
-                                 f32* pCollisionPoint, f32* pSurfaceNormal, TGD_MaterialInfo** pSurfaceInfo,
+                                 f32* pCollisionPoint, f32* pSurfaceNormal,
+                                 const TGD_MaterialInfo** pSurfaceInfo,
                                  TGD_ObjectInstanceInfo** pSurfaceObject);
 
 // ---- the ball (Ball.c) ----------------------------------------------------------------------
@@ -434,15 +424,15 @@ void Physics_SetWetScaleByType(int n);                  // how wet the turf is: 
 void Physics_SetGreenSpeedByType(int n);
 void Physics_SetFairwaySpeedByType(int n);
 void Physics_SetRoughLengthByType(int n);
-void Wind_SetPhysicsWind(int nDir, f32 fSpeed);
-f32  Wind_GetPhysicsWindVelocity(f32* pOut);               // the wind's speed; its vector (direction x speed)
-                                                           // into pOut
+void Wind_SetPhysicsWind(f32 velocity, int direction);    // velocity: the speed, mph
+f32  Wind_GetPhysicsWindVelocity(f32* windVector);         // the wind's speed; its velocity (four floats)
+                                                           // into windVector unless that is NULL
 void Wind_InitForHole(void);
 void Wind_vInitModule(void);
 void Wind_vCloseModule(void);
-int  Wind_GetPhysicsDirection(void);
+int  Wind_GetPhysicsDirection(void);                       // 0..7
 f32  Wind_GetPhysicsSpeed(void);
-void Wind_GetDirection(f32* pOut);
+void Wind_GetDirection(f32* dir);                          // a unit vector, four floats
 void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos);   // turns the pair (*pA, *pB) by an angle
 void Physics_SetSpin(Ball* pBall, f32 fX, f32 fY);
 int  Physics_GetGreenSpeedType(void);

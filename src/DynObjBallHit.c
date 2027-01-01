@@ -1,6 +1,6 @@
-// Code800B1AA8.c: the ball against the course's dynamic objects. Ball.c asks whether the ball, moving
-// between two points, went into an object's bounding sphere (DynObj_FindBallHit) and reads the
-// flagstick's sphere (DynObj_GetBoundingSphere).
+// DynObjBallHit.c: the ball against the course's dynamic objects. Ball.c asks which object the
+// ball has gone into this tick (DynObj_FindBallHit) and how big an animal it hit is
+// (DynObj_GetBoundingSphere).
 
 #include "ball.h"
 #include "dynobj.h"
@@ -8,7 +8,7 @@
 static void   DynObj_Vec3Add(f32* pA, f32* pB, f32* pOut);
 static void   DynObj_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
-// Whether the ball can hit the object; every object can.
+// A further check on an object the ball is already in; it always answers yes.
 static u32 DynObj_CanBallHit(TObject* pObj, f32* pPos) {
     return 1;
 }
@@ -25,14 +25,13 @@ void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius) {
     }
 }
 
-// Did the ball, moving from pFrom to pTo, hit an object? Of the dynamic objects with flag 8 whose
-// bounding sphere, grown by the ball's radius (in yards), holds pTo, take the one nearest pFrom:
-// tell it (its handler, message 12, with the player number), and give the hit point on its sphere,
-// the sphere's normal there and the object (each output may be NULL). Returns whether there was
-// one.
-u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal, HitObject** ppWhat) {
+// Did the ball, moving from pFrom to pTo, hit an object? Of the objects it can hit
+// (DYNOBJ_BALL_CAN_HIT) whose bounding sphere pTo is inside or within a ball's radius of, it takes the
+// one nearest pFrom and sends it DYNOBJ_MSG_BALL_HIT. Gives the hit point on its sphere, the
+// sphere's normal there and the object (each output may be NULL). Returns whether there was one.
+u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal, DynObj** ppObj) {
     f32 vNormal[3];
-    f32 vCenter[4];     // fake match: three floats are used; the frame has room for four
+    f32 vCenter[4];
     f32 fRadius;
     f32 fBest;
     f32 fDX;
@@ -45,13 +44,13 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
     DynObj* pBest = NULL;
 
     for (pObj = Kernel_GetFirstObject(); pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->uFlags & 8) {
+        if (pObj->uFlags & DYNOBJ_BALL_CAN_HIT) {
             DynObj_GetBoundingSphere(pObj, vCenter, &fRadius);
             fDZ = pTo[2] - vCenter[2];
             fDX = pTo[0] - vCenter[0];
             fFlat = fDX * fDX + fDZ * fDZ;
             fDist = Math_Sqrt(fFlat);
-            fReach = gRealBallRadiusIn / 36.0f + fRadius;
+            fReach = gRealBallRadiusInches / 36.0f + fRadius;
             if (fDist < fReach) {
                 fDY = pTo[1] - vCenter[1];
                 if ((f32)Math_Sqrt(fDY * fDY + fFlat) < fReach && DynObj_CanBallHit(&pObj->obj, pTo)) {
@@ -66,7 +65,7 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
     }
     if (pBest != NULL) {
         // the player number goes through the handler's pointer argument
-        pBest->pfnHandler(12, pBest, (void*)nPlayer, NULL);
+        pBest->pfnHandler(DYNOBJ_MSG_BALL_HIT, pBest, (void*)nPlayer, NULL);
         DynObj_GetBoundingSphere(pBest, vCenter, &fRadius);
         DynObj_Vec3Sub(pTo, vCenter, vNormal);
         LLMath_Normalize3(vNormal, vNormal);
@@ -76,8 +75,8 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
         if (pNormal != NULL) {
             Vec3Copy(vNormal, pNormal);
         }
-        if (ppWhat != NULL) {
-            *ppWhat = (HitObject*)pBest;    // HitObject is Ball.c's view of a DynObj
+        if (ppObj != NULL) {
+            *ppObj = pBest;
         }
         return 1;
     }

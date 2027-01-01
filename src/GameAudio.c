@@ -11,6 +11,7 @@
 #include "core/startup.h"
 #include "frontend/fe.h"
 #include "game/modes/mode26.h"
+#include "game/save.h"
 #include "trax.h"
 
 static void Gaud_ExitSlowMo(u8 nPlayer);
@@ -55,8 +56,8 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { 12, 9, 0 },
     { 12, 10, 0 },
     { 12, 11, 0 },
-    { 15, 1, 1 },
-    { 15, 18, 1 },
+    { COURSE_SAINTANDREWS, 1, 1 },
+    { COURSE_SAINTANDREWS, 18, 1 },
     { 18, 2, 2 },
     { 18, 18, 2 },
 };
@@ -211,7 +212,7 @@ static void Aud_MicExitSession(void) {
 }
 
 // Gives listener nIndex reverb preset nValue, passing it on to hlaudmic.c (Mic_SetRvbPreset) only when
-// it changes. Gaud_InitHole uses preset 17 on course 7's hole index 2.
+// it changes. Gaud_InitHole uses preset 17 on hole 3 of Skillz.
 static void Aud_MicSetRvbPreset(u8 nIndex, u8 nValue) {
     if (lbl_80282024[nIndex] != nValue) {
         lbl_80282024[nIndex] = nValue;
@@ -722,7 +723,7 @@ void Gaud_ExitFE(void) {
 // the player, the effects pair lbl_80281454 either side, the first with HeartBeatLoopCallback), the
 // in-game UI sounds (sound 10, lbl_8028141B), the commentary (sound 5, lbl_80281419), the music or
 // ambience (Gaud_SetStreamingContext) and the crowd pair (sound 7, lbl_80281458 either side).
-// Course 7's hole index 2 gets reverb preset 17 and reverb on the ball's track 0 and the swing's
+// Hole 3 of Skillz gets reverb preset 17 and reverb on the ball's track 0 and the swing's
 // tracks 0 to 2. Then resumes the sound and resets the flags; the crowd plays in modes 0-2, 4, 5,
 // 10, 18-21 and 23-25 (lbl_80282040).
 void Gaud_InitHole(void) {
@@ -1073,15 +1074,15 @@ void Gaud_SwingBallHit(u8 nPlayer) {
 }
 
 // The ball lands or bounces (event.c's events 35 to 38): the impact sound of the surface it hit
-// (its nSoundId, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
-// at most 1; surface sound 4 always 1), none when too soft (0.1) or within 0.2 s of the last one.
-// On course 7's hole index 2 a surface with a swing sound plays that instead, under emitter 4, at
+// (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
+// at most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one.
+// On hole 3 of Skillz a surface with a swing sound plays that instead, under emitter 4, at
 // up to twice the volume. In the long-drive modes (22, 26) GameMode26.c's GameMode26_BallBounceSound is told.
 // Always ends the top-of-arc build-up.
 void Gaud_BallBounce(u8 nPlayer) {
     Player* pPlayer;
     GameAudioView* pView;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     u64 tNow;
     f32 fElapsed;
     f32 fSpeed;
@@ -1104,24 +1105,24 @@ void Gaud_BallBounce(u8 nPlayer) {
         fVolume = lbl_8028144C * fSpeed;
         fVolume = fVolume * fVolume;
         if (fVolume > 0.1f) {
-            if (Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2 && pSurface->nSwingSoundId != 0) {
+            if (Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2 && pSurface->uiSwingSoundID != 0) {
                 fVolume *= 2.0f;
                 if (fVolume > 2.0f) {
                     fVolume = 2.0f;
                 }
                 Aud_EmiAliasSet3DPos(4, pPlayer->ball.vPos, NULL, 0);
-                Aud_EmiAliasSetTrackStep(4, 0, pSurface->nSwingSoundId - 1, 0);
+                Aud_EmiAliasSetTrackStep(4, 0, pSurface->uiSwingSoundID - 1, 0);
                 Aud_EmiAliasSetTrackAttenuation(4, 0, fVolume);
             } else {
                 nId = gGameAudioViews[pPlayer->nView[0]].nBallEmitter;
-                if (pSurface->nSoundId == 4) {
+                if (pSurface->soundID == MATERIAL_SOUND_WATER) {
                     fVolume = 1.0f;
                 }
                 if (fVolume > 1.0f) {
                     fVolume = 1.0f;
                 }
                 Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
-                Aud_EmiSetTrackStep(nId, 0, pSurface->nSoundId, 0);
+                Aud_EmiSetTrackStep(nId, 0, pSurface->soundID, 0);
                 Aud_EmiSetTrackAttenuation(nId, 0, fVolume);
             }
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) {
@@ -1813,16 +1814,16 @@ void Gaud_StartFEMusic(int bFirstTime) {
 // Plays commentary line nMsg of playlist nKind on the commentary emitter (lbl_80281419), unless the
 // commentary volume option is 0. Within 15 frames of Gaud_StopComment the line is queued, and
 // Gaud_Cycle plays it when the wait runs out.
-void Gaud_StartComment(int nKind, int nMsg, int a) {
+void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode) {
     if ((s8)gSession.options.nCommentaryVolume != 0) {
         if (lbl_80282054 != 0) {
             lbl_80282052 = nKind;
             lbl_80282038 = 1;
             lbl_80282050 = nMsg;
-            lbl_8028204C = a;
+            lbl_8028204C = mode;
             return;
         }
-        Aud_EmiSetTrackStream(lbl_80281419, 0, nKind, nMsg, a);
+        Aud_EmiSetTrackStream(lbl_80281419, 0, nKind, nMsg, mode);
         Aud_EmiSetTrackStatus(lbl_80281419, 0, 1);
     }
 }

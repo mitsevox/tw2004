@@ -223,7 +223,7 @@ all arriving as stream chunks when a hole loads.
 | GoDynObj.c | EA | the course's own objects around the dynamic objects: `'TEO '`/`'BALL'` handlers, per-player objects, drawing |
 | UObject.c | EA | a drawable object: three matrices, a model with up to four LODs |
 | UKernel.c | EA | the kernel's list of the course's dynamic objects |
-| GoDynObjBase.c | ours | dynamic object type 0 and the types' table; type 2 turns at a steady speed |
+| GoDynObjBase.c | ours | the base type of dynamic object, the one that turns at a steady speed, and each type's handler |
 | GoAnimalActors.c | T6 | the animals on the course |
 | GoDynObjTypes.c | ours | the handlers of dynamic object types 6 (pin) and 9 (sound), which no object reaches |
 | GoTerrainCollision.c | T6 | the ground as collision data: drops, heights, normals, surfaces; the ball against ground, pin and objects |
@@ -241,7 +241,7 @@ The ball's flight, bounce and roll, in yards and seconds, against the surface ta
 | MaterialTypes.c | T6/T7 | the surface table `gSurfaceTypes` and a surface's row in it (`MaterialTypes_getMaterialID`) |
 | Ball.c | ours | flight, roll, collision, the cup, simulation (`Physics_*`, `Ball_*`) |
 | Wind.c | T7 | the wind |
-| Code800B1AA8.c | ph | the ball against the dynamic objects' bounding spheres (`DynObj_FindBallHit`, for Ball.c) |
+| DynObjBallHit.c | ours | the ball against the dynamic objects' bounding spheres (`DynObj_FindBallHit`, for Ball.c) |
 
 ### Golfers
 
@@ -380,11 +380,11 @@ lines, sounds and music. The SitDev files sit together at 0x800BB0A8-0x800BD894.
 |---|---|---|
 | event.c | T6 | the game's event handlers (`EVENT_Trigger`) |
 | SitDev.c | T7 | the commentary scripts' state block, their loaders, and the event queue they react to |
-| SitDevMisc.c | T6/T7 | the ball watcher's state, value draws, mode bits *(file has no header description)* |
-| SitDevFile.c | EA | the ball watcher, loading the scripts, running their actions |
+| SitDevMisc.c | T6/T7 | the struck ball's watcher, the emotion flags, draws without repeats, the event place and mode bit |
+| SitDevFile.c | EA | loading the situation scripts: byte-swapping them and binding their tables |
 | SitDevCommentaryZones.c | T6/T7 | the hole's commentary zones and the zone test |
 | SitDevStateVector.c | T6/T7 | the values the scripts test (golfer, shot, ball, hole) |
-| SitDevTrigger.c | T6/T7 | running a script entry's actions (commentary, sounds, music) |
+| SitDevTrigger.c | T6/T7 | running a situation's actions (commentary, crowd reactions, GameBreakers, the golfer's emotions) |
 | SitDevSignedValues.c | ours | data only: which state values the scripts compare as signed |
 
 ### Front end and UI

@@ -1,8 +1,8 @@
 // GameMode26.c: game mode 26, a two-player long-drive race and the
 // near twin of GameMode22.c's contest. Always split screen (GM_SetSplitScreenForMode), with both
 // players' shot lengths shown and nobody holding the honor (GameMode26_GetHonors). Every drive is
-// scored the way GameMode22_ScoreShot scores it (a fair drive's length, 20% more on surface 0x9B,
-// 100 more from 400 up; nothing in the rough; less for sand, surfaces 0x2F and 0x68 and the low-IQ
+// scored the way GameMode22_ScoreShot scores it (a fair drive's length, 20% more on the bonus fairway,
+// 100 more from 400 up; nothing in the rough; less for sand, two kinds of water and the low-IQ
 // penalty) and the points add up; the first player to the target score (GameMode26_SetTargetScore
 // from the menu, 10000 until set) wins, and the hole ends when the 120-frame winner countdown runs
 // out. GM_SetModeType sets it up with GameMode26_Init, the menus start it with
@@ -168,7 +168,7 @@ static void GameMode26_UpdateFrame(void) {
         gGameMode26WinnerCountdown--;
     }
     if (!gGameMode26IntroSaid) {
-        GameMode26_StartComment(0, 0);
+        GameMode26_StartComment(0, COMMENT_PLAY_NEXT);
         gGameMode26IntroSaid = 1;
     }
 }
@@ -257,17 +257,18 @@ static s32 GameMode26_GetLieGroup(int nLie) {
     }
 
 // A drive is over (pfnCheckShotAwards; GameMode26_BallOutOfBounds for one out of bounds); nothing
-// once somebody has won. Scored as in GameMode22_ScoreShot: surface 0x9B kind 1, the length plus
-// 20%; surface 0x2F or 0x68 kind 4, -100 (with a sound); bLowIQPenalty set kind 5, -100; else by
-// GameMode26_GetLieGroup: the tee or the rough kind 2, 0 points; the fairway, green or cup kind 0,
-// the length; sand kind 3, -50. Kinds 0 and 1 are fair drives: counted (nFairDrives), their total
-// (nFairDriveTotal) and average (nAverageDrive) kept, and 400 or more earns 100 more; every drive
-// counts (nDrivesTaken) and each kind has its own count. The score (nDriveScore) never drops below
-// 0 and goes to the scoreboard (message 0x42); sounds the first time it reaches 400, 800 and 1200.
-// The player's longest fair drive (nBestDrive) and where it lay (vBestDrivePos) are kept, with
-// message 0x4C when it beats the other player's. The first to gGameMode26TargetScore points wins
-// (gGameMode26Winner) with one of four winning lines; otherwise one line is said at random from
-// those the drive earned (a new longest drive, a long one, a bad one, taking the lead).
+// once somebody has won. Scored as in GameMode22_ScoreShot: SURFACE_FAIRWAY_BONUS kind 1, the
+// length plus 20%; SURFACE_WATER_2 or SURFACE_WATER_OOB kind 4, -100 (with a sound); bLowIQPenalty
+// set kind 5, -100; else by GameMode26_GetLieGroup: the tee or the rough kind 2, 0 points; the
+// fairway, green or cup kind 0, the length; sand kind 3, -50. Kinds 0 and 1 are fair drives:
+// counted (nFairDrives), their total (nFairDriveTotal) and average (nAverageDrive) kept, and 400 or
+// more earns 100 more; every drive counts (nDrivesTaken) and each kind has its own count. The score
+// (nDriveScore) never drops below 0 and goes to the scoreboard (message 0x42); sounds the first
+// time it reaches 400, 800 and 1200. The player's longest fair drive (nBestDrive) and where it lay
+// (vBestDrivePos) are kept, with message 0x4C when it beats the other player's. The first to
+// gGameMode26TargetScore points wins (gGameMode26Winner) with one of four winning lines; otherwise
+// one line is said at random from those the drive earned (a new longest drive, a long one, a bad
+// one, taking the lead).
 static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
     s32 nKind;
     Player* pPlayer = &gPlayers[nPlayer];
@@ -286,12 +287,12 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
     nLead = gPlayers[nPlayer].nDriveScore - gPlayers[nPlayer == 0].nDriveScore;
     gPlayers[nPlayer].nDrivesTaken++;
     switch (pPlayer->ball.nSurface) {
-    case 0x9B:
+    case SURFACE_FAIRWAY_BONUS:
         nKind = 1;
         bCounts = 1;
         break;
-    case 0x2F:
-    case 0x68:
+    case SURFACE_WATER_2:
+    case SURFACE_WATER_OOB:
         nKind = 4;
         break;
     default:
@@ -445,17 +446,17 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         nMsgs = 0;
         nPick = Misc_RandFunc(RANDOM_PRESENTATION) % 3;
         if (nPick == 0) {
-            GameMode26_StartComment(1, 0);
+            GameMode26_StartComment(1, COMMENT_PLAY_NEXT);
         } else if (nPick == 1) {
-            GameMode26_StartComment(2, 0);
+            GameMode26_StartComment(2, COMMENT_PLAY_NEXT);
         } else if (nPlayer == 0) {
-            GameMode26_StartComment(3, 0);
+            GameMode26_StartComment(3, COMMENT_PLAY_NEXT);
         } else {
-            GameMode26_StartComment(4, 0);
+            GameMode26_StartComment(4, COMMENT_PLAY_NEXT);
         }
     }
     if (nMsgs > 0 && gGameMode26Winner == PLAYER_NONE) {
-        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], 0);
+        GameMode26_StartComment(aMsgs[Misc_RandFunc(RANDOM_PRESENTATION) % nMsgs], COMMENT_PLAY_NEXT);
     }
 }
 
@@ -542,18 +543,19 @@ void GameMode26_NoteSplitScreenShot(int nPlayer) {
     }
 }
 
-// A ball bounce in the long-drive modes (Gaud_BallBounce, modes 22 and 26): on surface 155 (0x9B,
-// where a drive scores 20% more) a long-drive sound plays (script 1, stepped to 0).
+// A ball bounce in the long-drive modes (Gaud_BallBounce, modes 22 and 26): on
+// SURFACE_FAIRWAY_BONUS (where a drive scores 20% more) a long-drive sound plays (script 1, stepped
+// to 0).
 void GameMode26_BallBounceSound(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
-    if (pPlayer->ball.nSurface == 155) {
+    if (pPlayer->ball.nSurface == SURFACE_FAIRWAY_BONUS) {
         Gaud_LongDriveUi_Play(1, 0, 0, 0, 0);
     }
 }
 
-// Plays line nLine of commentary playlist 8, the long-drive contests' lines (Gaud_StartComment; a
-// is passed on, 0 from every caller). GameMode22_ScoreShot uses it too.
+// Plays line nLine of commentary playlist 8, the long-drive contests' lines; a is its play mode
+// (TCommentPlayMode). GameMode22_ScoreShot uses it too.
 void GameMode26_StartComment(s32 nLine, s32 a) {
     Gaud_StartComment(8, nLine, a);
 }

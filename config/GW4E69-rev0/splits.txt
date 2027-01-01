@@ -876,7 +876,7 @@ UAudVector.c:
 	.text       start:0x800B1960 end:0x800B1AA8
 	.sdata2     start:0x80284090 end:0x802840B0
 
-Code800B1AA8.c:
+DynObjBallHit.c:
 	.text       start:0x800B1AA8 end:0x800B1D3C
 	.sdata2     start:0x802840B0 end:0x802840B8
 

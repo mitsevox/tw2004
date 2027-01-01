@@ -77,7 +77,7 @@ static void AI_TargetsLoad(TNetwork* netPtr) {
 // under it and its distance from the ball. A target on the cup takes the height of the pin. A human's
 // distance a hair short of the club's reach becomes the full reach.
 void AICore_SetTarget(int nPlayer, f32* target) {
-    TGD_MaterialInfo* pMaterialInfo = NULL;
+    const TGD_MaterialInfo* pMaterialInfo = NULL;
     f32 fHeight;
     f32 fDX;
     f32 fDZ;

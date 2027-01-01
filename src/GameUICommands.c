@@ -710,9 +710,10 @@ static void GM_vGetClubDistance(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = EXPERT_PlrClubDistance(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
-// Message 18: the lie of player pArgs[0]'s ball (ball.nLie), or 99 when the ball is on surface 151.
+// Message 18: the lie of player pArgs[0]'s ball (ball.nLie), or 99 when the ball is on
+// SURFACE_ROUGH_OWN_LIE.
 static void GM_vGetPlayerCurrentLie(MsgArg* pArgs, MsgArg* pResult) {
-    if (gPlayers[pArgs[0].i].ball.nSurface == 151) {
+    if (gPlayers[pArgs[0].i].ball.nSurface == SURFACE_ROUGH_OWN_LIE) {
         pResult->i = 99;
         return;
     }
@@ -734,7 +735,7 @@ static f32 GameUICommands_StrippedFn(f32 x) {
 // turn).
 static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
     f32 fAim = gPlayers[pArgs[0].i].direction;
-    f32 vWind[3];
+    f32 vWind[4];
     f32 fAngle;
 
     Wind_GetPhysicsWindVelocity(vWind);
@@ -2405,7 +2406,7 @@ static void IG_vPlayCheerAndComment(MsgArg* pArgs, MsgArg* pResult) {
     int nMsg = pArgs[0].i;
 
     Gaud_FireQuickCheer();
-    Gaud_StartPlaylist14Comment((u16)nMsg, 0);
+    Gaud_StartPlaylist14Comment((u16)nMsg, COMMENT_PLAY_NEXT);
 }
 
 // Command 159: whether a playoff is being played (gpGame->bInPlayoff).
@@ -2819,25 +2820,25 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
     switch (pArgs[0].i) {
     case 1:
     case 2:
-        Gaud_StartPlaylist14Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist14Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 6:
-        Gaud_StartPlaylist18Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist18Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 7:
-        Gaud_StartPlaylist20Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist20Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 8:
-        Gaud_StartPlaylist15Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist15Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 9:
-        Gaud_StartPlaylist16Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist16Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 10:
-        Gaud_StartPlaylist17Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist17Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 11:
-        Gaud_StartPlaylist19Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist19Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     }
 }

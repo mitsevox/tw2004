@@ -407,7 +407,7 @@ u8 fn_8002E898_IsPad(int nController) {
     return nController <= 7;
 }
 
-u8 fn_8002E8B4(int nPlayer) {
+u8 PLR_IsHumanPlayer(int nPlayer) {
     if (gPlayers[nPlayer].nController <= 8) return 1;
     return 0;
 }

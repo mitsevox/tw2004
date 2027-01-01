@@ -981,7 +981,7 @@ The fixes that come up most often. Each points to its full entry below.
   the source changes nothing. To fuse `spin * (...)` and keep `k * speed` as the addend, compute
   the addend into a local first: `t = k * speed; x = spin * (...) + t;` (`Physics_BallFlying`).
 - **[verified] A squared distance written inline.** `(a[0] - b[0]) * (a[0] - b[0]) + ...` matched
-  where every spelling with a named difference was one register off (`Physics_CheckFlagstickHit`).
+  where every spelling with a named difference was one register off (`Physics_CheckAnimalHit`).
 - **[verified] Multiplication operand order.** With two variables, `a * b` and `b * a` produce
   `fmuls` with the operands in source order, so flip the C if only that differs. With a constant,
   flipping the C changed nothing: `x * 0.5f` and `0.5f * x` both came out constant-first.

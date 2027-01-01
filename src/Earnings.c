@@ -632,7 +632,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
     }
 }
 
-// The bit of ShotGoal.uLies and PuttGoal.uLies for a surface class (TGD_MaterialInfo.nClass; the goal
+// The bit of ShotGoal.uLies and PuttGoal.uLies for a surface class (TGD_MaterialInfo.lieID; the goal
 // checkers pass GameAnalysis_GetInitialStartingLie, the surface the shot left): the tee box bit 0,
 // the fairway bit 1, the rough bit 2, sand bit 3, the green bit 4; any other class bit 6.
 static s32 Earnings_GetSurfaceClassBit(u32 n) {
@@ -1283,7 +1283,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 15; break;
                 }
                 break;
-            case 6:
+            case COURSE_ROYAL_BIRKDALE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 6: nItem = 16; break;
                 case 15: nItem = 17; break;
@@ -1323,7 +1323,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 15: nItem = 38; break;
                 }
                 break;
-            case 15:
+            case COURSE_SAINTANDREWS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 5: nItem = 39; break;
                 case 14: nItem = 40; break;
@@ -1567,7 +1567,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case 1:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +2];
         break;
-    case 6:
+    case COURSE_ROYAL_BIRKDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +3];
         break;
     case 10:
@@ -1579,7 +1579,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case 13:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +6];
         break;
-    case 15:
+    case COURSE_SAINTANDREWS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +7];
         break;
     case 14:
@@ -1788,7 +1788,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         return 0;
     }
     nPar = GM_GetCurrentHolePar();
-    nClass = gSurfaceTypes[pBall->nStartSurface].nClass;
+    nClass = gSurfaceTypes[pBall->nStartSurface].lieID;
     if (HighScoreRecords_CheckRecordGameSetting(1) && (nPar == 4 || nPar == 5) && nClass == SURFCLASS_TEE_e
         && !GM_IsBallOOB(nPlayer, pBall)) {
         nResult = HighScoreRecords_CheckRecord(1, (s32)fDist, a, szName, nPlayer);
@@ -2329,14 +2329,14 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     int nLie;
     int nStrokes;
     int nProfile;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     int nPutt;
 
     if (!gpGame->bRecordShotStats) return;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
     pBall = &gPlayers[nPlayer].ball;
     nPar = GM_GetCurrentHolePar();
-    nClass = gSurfaceTypes[pBall->nStartSurface].nClass;
+    nClass = gSurfaceTypes[pBall->nStartSurface].lieID;
     fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
     fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
@@ -2360,7 +2360,7 @@ void GM_RecordIndividualShotStats(int nPlayer) {
         (nLie == LIE_FAIRWAY_e || nLie == LIE_GREEN_e || nLie == LIE_INCUP_e)) {
         gPlayers[nPlayer].bFairwayHit[Game_CurHoleIndex()] = 1;
     }
-    if (pSurface != NULL && pSurface->nClass != SURFCLASS_GREEN_e
+    if (pSurface != NULL && pSurface->lieID != SURFCLASS_GREEN_e
         && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
         nStrokes <= nPar - 2) {
         gPlayers[nPlayer].bGreenInReg[Game_CurHoleIndex()] = 1;

@@ -171,23 +171,22 @@ void GameModeSkillZoneBase_ShotClockOut(void) {
     }
 }
 
-// Which ring of a target a landing surface is, 0 being the bullseye: surfaces 0x85..0x87 are rings
-// 0..2, 0x88..0x8B rings 0..3 and 0x8C..0x90 rings 0..4; any other surface gives 5. The target
-// modes pick their ring comments by it.
+// Which ring of a target a landing surface is, 0 being the bullseye: the targets have three, four
+// or five rings; any other surface gives 5. The target modes pick their ring comments by it.
 s32 GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface) {
     switch (nSurface) {
-    case 0x85: return 0;
-    case 0x86: return 1;
-    case 0x87: return 2;
-    case 0x88: return 0;
-    case 0x89: return 1;
-    case 0x8A: return 2;
-    case 0x8B: return 3;
-    case 0x8C: return 0;
-    case 0x8D: return 1;
-    case 0x8E: return 2;
-    case 0x8F: return 3;
-    case 0x90: return 4;
+    case SURFACE_TARGET3_BULLSEYE: return 0;
+    case SURFACE_TARGET3_RING_1: return 1;
+    case SURFACE_TARGET3_RING_2: return 2;
+    case SURFACE_TARGET4_BULLSEYE: return 0;
+    case SURFACE_TARGET4_RING_1: return 1;
+    case SURFACE_TARGET4_RING_2: return 2;
+    case SURFACE_TARGET4_RING_3: return 3;
+    case SURFACE_TARGET5_BULLSEYE: return 0;
+    case SURFACE_TARGET5_RING_1: return 1;
+    case SURFACE_TARGET5_RING_2: return 2;
+    case SURFACE_TARGET5_RING_3: return 3;
+    case SURFACE_TARGET5_RING_4: return 4;
     default: return 5;
     }
 }
@@ -296,7 +295,7 @@ void GameModeSkillZoneBase_SetupBonusBall(int nPlayer) {
         }
     }
     if (nMsg != -1) {
-        GameModeSkillZoneBase_PlayComment((u16)nMsg, 0);
+        GameModeSkillZoneBase_PlayComment((u16)nMsg, COMMENT_PLAY_NEXT);
     }
 }
 
@@ -386,9 +385,9 @@ s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     return 0;
 }
 
-// Plays target-game commentary line nMsg (GameModeSkillZoneBase_PlayComment, last argument 1).
+// Plays target-game commentary line nMsg, unless a line is already playing.
 void GameModeSkillZoneBase_StartComment(s32 nMsg) {
-    GameModeSkillZoneBase_PlayComment((nMsg & 0xFFFF), 1);
+    GameModeSkillZoneBase_PlayComment((nMsg & 0xFFFF), COMMENT_PLAY_IF_IDLE);
 }
 
 // Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
@@ -475,8 +474,8 @@ s32 GameModeSkillZoneBase_GetBonusIndex(s32 nId) {
     return 4;
 }
 
-// Plays commentary line nMsg from playlist 7, the target games' lines (Gaud_StartComment, with a
-// passed on: StartComment passes 1, SetupBonusBall and modes 14 and 15 pass 0).
+// Plays commentary line nMsg from playlist 7, the target games' lines; a is its play mode
+// (TCommentPlayMode).
 void GameModeSkillZoneBase_PlayComment(s32 nMsg, s32 a) {
     Gaud_StartComment(7, nMsg, a);
 }

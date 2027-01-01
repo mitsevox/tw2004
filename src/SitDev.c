@@ -1,37 +1,26 @@
-// SitDev.c: the core of the commentary scripts ("situation development"). The state block every
-// SitDev file reaches through gpSitDevData, set up at round start and freed at round end, the
-// loaders of a hole's commentary zones and scripts, and the queue of events the situation scripts
-// (SitDevFile.c loads them) react to: event.c's handlers queue each moment of a shot
-// (SitDev_QueueEvent), and SitDev_ProcessEventQueue runs every script whose event came up, then
-// empties the queue. It ends with _SetStateVecAndCondition, which stores each state value the
-// scripts test, and a vector subtract.
+// SitDev.c: the core of the commentary scripts ("situation development"): their state for the round,
+// the loaders they register, and the queue of situation events. The game queues each moment of a
+// shot, and once a frame every situation waiting for a queued event is tried.
 
 #include "game_types.h"
 #include "engine.h"
 #include "golfer.h"
 #include "game.h"
 #include "sitdev.h"
-#include "terrain.h"
-#include "core/easb.h"
 
-SitDevData gSitDevData;                     // the commentary scripts' state (SitDev.c's)
-SitDevData* gpSitDevData = &gSitDevData;    // every SitDev file reaches it through this
+static SitDevData gSitDevData;
+SitDevData* gpSitDevData = &gSitDevData;
 
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 
-static void SitDev_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static u8 gbSitDevBreaklinePassedCupQueued;    // SITDEV_EVENT_BREAKLINE_PASSED_CUP has been queued
+                                               // since the turn began or the shot was set up
+u8 gbSitDevPredictionPending;    // a situation that tests what the look-ahead ball first
+                                 // bounces on is running
+u8 gbSitDevPredictionResponded;  // the last such situation's actions played something; cleared at
+                                 // every shot set-up
 
-u8 gSitDevBreaklinePassedCupQueued;    // situation event 26 (the putt's break line passed the cup)
-                                       // has been queued since the last event 2 or 3
-u8 gSitDevPredictionPending;    // set as a situation for event 29 (the look-ahead ball's first
-                                // bounce) that tests value 64 runs; SitDev_InvokeMultipleActions
-                                // clears it after the run
-u8 gSitDevPredictionVoiced;     // such a situation's actions played something: a line about where
-                                // the look-ahead ball lands. State value 87 is it and a lie class
-                                // other than gSitDevPredictedHitClass. Cleared at every shot set-up
-
-// Round start (GO_vInitIG): clears the commentary scripts' state block (SitDevData: no line played,
-// no events queued), registers the loader for a hole's commentary-zone networks
-// (SitDev_NetworkLoadCallback) and stops watching any ball (SitDev_ClearBallThatWasHit).
+// Starts the scripts' state afresh as a round starts.
 void SitDev_vInitModule(void) {
     Mem_set(gpSitDevData, 0, sizeof(SitDevData));
     gpSitDevData->pLastResponse = NULL;
@@ -40,8 +29,7 @@ void SitDev_vInitModule(void) {
     SitDev_ClearBallThatWasHit();
 }
 
-// Round end (GO_vCloseIG): frees the commentary scripts' buffers (SitDevData pOptionalBuffer when
-// set, pScriptObject, pGroupFlags) and forgets the loaded scripts (gpSitDevScripts).
+// Frees the scripts as a round ends.
 void SitDev_vCloseModule(void) {
     if (gpSitDevData->pOptionalBuffer != NULL) {
         Circular_MemFreeFunc(gpSitDevData->pOptionalBuffer);
@@ -51,183 +39,176 @@ void SitDev_vCloseModule(void) {
     gpSitDevScripts = NULL;
 }
 
-// Before a hole loads (HoleLoader_PreHoleInit): no commentary zones yet (the count
-// SitDev_NetworkLoadCallback adds to).
+// Before a hole loads: forgets the last hole's commentary zones.
 void SitDev_vInitBeforeHole(void) {
     gSitDevNumCommentaryZones = 0;
 }
 
-// Registers SitDev_LoadScripts as the loader of the hole stream's 'sscr' chunks (the commentary
-// scripts); StreamManager.c calls it.
 void SitDev_vRegisterStreamClients(void) {
     Stream_RegisterLoadChunkCallback('sscr', SitDev_LoadScripts);
 }
 
-// Unregisters the loader of the hole stream's 'sscr' chunks that SitDev_vRegisterStreamClients set
-// up; StreamManager.c calls it.
 void SitDev_vUnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('sscr');
 }
 
-// Queues situation event nEvent for nPlayer (0xFF means player 0; a negative player queues
-// nothing); event.c's handlers call it, and a is not read. Some events are filtered: 30 (the
-// flyover) is dropped in custom, random, dream and regional rounds; 27 (a tree hit) once the ball
-// has collided; 26 (the putt's break line passed the cup) after the first since the last event 2 or
-// 3. Event 3 (the shot set-up) also clears the prediction flag (gSitDevPredictionVoiced), the
-// group flags (SitDev_ClearGroupFlags), the cup bevel flag and the watched ball, then goes on as
-// event 2 (a turn begins: 26 may come again), then as event 25 (just before the swing): the emotion
-// states are cleared, and the event is dropped when an event 8, 9, 10 or 11 is queued already. The
-// queue's ten slots are not checked. The first event of a frame fills in the state values for its
-// player (SitDev_SetupStateVector); for events 20 and 29 (the look-ahead ball worked out, its first
-// bounce) values 18 and 19 then become the level distance, in inches, from the shot's start to the
-// look-ahead ball.
-void SitDev_QueueEvent(int nPlayer, int a, u8 nEvent) {
-    int nWho;
-    SitDevEvent* pEvent;
+// Queues a situation event for a player (0xFF, no player in particular, counts as player 0; a
+// negative player queues nothing). Some events are dropped:
+// - the flyover in custom, random, dream and regional rounds;
+// - a tree hit once the ball has already hit something;
+// - the break line passing the cup, after the first time since the turn began or the shot was set up;
+// - a new turn, shot set-up or swing while a ball's stop or drop in the cup is still in the
+//   queue (what they clear is cleared all the same).
+// A frame's first event fills in the state values the scripts test, for its player. For the two
+// events about the look-ahead ball, the ball's distance is then that ball's, along the ground.
+void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
+    int ePlayer;
+    SitDev_EventQueueEntry* qEntry;
     int i;
-    f32 vDiff[3];
+    f32 delta[3];
     int nInches;
 
-    if (nPlayer == 0xFF) {
-        nWho = 0;
-    } else if (nPlayer >= 0) {
-        nWho = nPlayer;
+    if (PlayerID == 0xFF) {
+        ePlayer = 0;
+    } else if (PlayerID >= 0) {
+        ePlayer = PlayerID;
     } else {
         return;
     }
-    if (nEvent == 30) {
+    if (situation == SITDEV_EVENT_FLY_BY) {
         if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nRegionalRound) {
             return;
         }
     }
-    switch (nEvent) {
-    case 27:
-        if (gPlayers[nPlayer].ball.nCollideCount > 0) {
+    switch (situation) {
+    case SITDEV_EVENT_HIT_TREE:
+        if (gPlayers[PlayerID].ball.nCollideCount > 0) {
             return;
         }
         break;
-    case 26:
-        if (gSitDevBreaklinePassedCupQueued) {
+    case SITDEV_EVENT_BREAKLINE_PASSED_CUP:
+        if (gbSitDevBreaklinePassedCupQueued) {
             return;
         }
-        gSitDevBreaklinePassedCupQueued = 1;
+        gbSitDevBreaklinePassedCupQueued = 1;
         break;
-    case 3:
-        gSitDevPredictionVoiced = 0;
+    case SITDEV_EVENT_SHOT_SETUP:
+        gbSitDevPredictionResponded = 0;
         SitDev_ClearGroupFlags();
         SitDev_ClearCupBevelFlag();
         SitDev_ClearBallThatWasHit();
         SitDev_ClearEmotionStates();
         // fall through
-    case 2:
-        gSitDevBreaklinePassedCupQueued = 0;
+    case SITDEV_EVENT_BEGIN_TURN:
+        gbSitDevBreaklinePassedCupQueued = 0;
         // fall through
-    case 25:
+    case SITDEV_EVENT_PRE_SWING:
         SitDev_ClearEmotionStates();
         for (i = 0; i < gpSitDevData->nEvents; i++) {
-            if (gpSitDevData->aEvents[i].nEvent == 8 || gpSitDevData->aEvents[i].nEvent == 9 ||
+            // nothing queues 10 or 11
+            if (gpSitDevData->aEvents[i].nEvent == SITDEV_EVENT_BALL_STOP ||
+                gpSitDevData->aEvents[i].nEvent == SITDEV_EVENT_IN_HOLE ||
                 gpSitDevData->aEvents[i].nEvent == 10 || gpSitDevData->aEvents[i].nEvent == 11) {
                 return;
             }
         }
         break;
     }
-    pEvent = &gpSitDevData->aEvents[gpSitDevData->nEvents];
-    pEvent->nPlayer = nWho;
-    pEvent->nEvent = nEvent;
+    qEntry = &gpSitDevData->aEvents[gpSitDevData->nEvents];
+    qEntry->nPlayer = ePlayer;
+    qEntry->nEvent = situation;
     gpSitDevData->nEvents++;
     if (gpSitDevData->nEvents == 1) {
-        SitDev_SetupStateVector(nWho, nEvent);
-        if (nEvent == 20 || nEvent == 29) {
-            SitDev_Vec3Sub(gPlayers[nPlayer].ballBefore.vPos, gPlayers[nPlayer].ball.vStart, vDiff);
-            vDiff[1] = 0.0f;
-            nInches = 36.0f * (f32)Math_Sqrt(LLMath_LengthSquared3(vDiff));
-            _SetStateVecAndCondition(gpSitDevData->aValue, 18, nInches, gpSitDevData->aSetBits);
-            _SetStateVecAndCondition(gpSitDevData->aValue, 19, nInches, gpSitDevData->aSetBits);
+        SitDev_SetupStateVector(ePlayer, situation);
+        if (situation == SITDEV_EVENT_BALL_PREDICTION_DONE ||
+            situation == SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE) {
+            LLMath_Subtract3(gPlayers[PlayerID].ballBefore.vPos, gPlayers[PlayerID].ball.vStart, delta);
+            delta[1] = 0.0f;
+            nInches = 36.0f * (f32)Math_Sqrt(LLMath_LengthSquared3(delta));
+            _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_BALL_DISTANCE_1, nInches,
+                                     gpSitDevData->aSetBits);
+            _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_BALL_DISTANCE_2, nInches,
+                                     gpSitDevData->aSetBits);
         }
     }
 }
 
-// Each frame of play (gomainloop.c, after SitDev_ThrowBallHitDelayedEvent): runs the scripts for
-// the events queued this frame, then empties the queue. For each situation (pSituations), in order:
-// it needs a queued event of its kind (any, for kind 0) whose player is the first queued event's;
-// then state value 0 is set again to the hole number (not for script file 22), and if its
-// conditions hold (SitDev_ConditionsMatch) and its group (nGroup; 0 for none) has not fired, the
-// group is marked and its actions run (SitDev_InvokeMultipleActions) for that player. A situation
-// for event 29 that tests value 64 (what the look-ahead ball hit) sets the prediction flags
-// (gSitDevPredictionVoiced, gSitDevPredictionPending) first. Afterwards, when an event 33 (the shot
-// is over) was seen and the scripts set no emotion for its player (gSitDevEmotionSet), the player's
-// shot outcome is recorded as 5 (fn_8006AAB4).
+// Each frame of play: runs the situations the queued events call for, then empties the queue. A
+// situation runs when an event it waits for is queued for the first event's player, its conditions
+// hold, and no situation of its group, if it has one, has run since the shot was set up. When the
+// search meets a shot's end and the scripts set no emotion for that player, it asks for no reaction
+// (animation type 5); a winning putt in the cup still gets the winning one.
 void SitDev_ProcessEventQueue(void) {
     int i;
     int j;
-    SitDevSituation* pEntry;
-    int nEmotionPlayer;
-    SitDevEvent* pEvent;
+    Situation* s;
+    int PlrAnimEmotionUpdate;
+    SitDev_EventQueueEntry* e;
     SitDevData* pData;
-    u8 bFound;
-    u8 nEvent;
+    u8 bSituationMatches;
+    u8 situation;
 
-    nEmotionPlayer = PLAYER_NONE;
+    PlrAnimEmotionUpdate = PLAYER_NONE;
     if (gpSitDevData->nEvents == 0) {
         return;
     }
-    pEntry = gpSitDevScripts->pSituations;
-    // fake match: a signed compare here, an unsigned one in SitDevFile.c's SitDev_SwapTables
-    for (i = 0; i < (int)gpSitDevScripts->nSituations; i++, pEntry++) {
+    s = gpSitDevScripts->pSituations;
+    for (i = 0; i < (int)gpSitDevScripts->nSituations; i++, s++) {
         pData = gpSitDevData;
-        bFound = 0;
+        bSituationMatches = 0;
         for (j = 0; j < pData->nEvents; j++) {
-            pEvent = &pData->aEvents[j];
-            if (pEvent->nEvent == 33) {
-                nEmotionPlayer = pEvent->nPlayer;
+            e = &pData->aEvents[j];
+            if (e->nEvent == SITDEV_EVENT_SHOT_OVER) {
+                PlrAnimEmotionUpdate = e->nPlayer;
             }
-            if ((pEntry->nEvent == pEvent->nEvent || pEntry->nEvent == 0) &&
-                pEvent->nPlayer == pData->aEvents[0].nPlayer) {
-                bFound = 1;
+            if ((s->nEvent == e->nEvent || s->nEvent == SITDEV_EVENT_ANY) &&
+                e->nPlayer == pData->aEvents[0].nPlayer) {
+                bSituationMatches = 1;
                 break;
             }
         }
-        if (bFound) {
-            if (pEntry->source.s.nFileIndex != 22) {
-                _SetStateVecAndCondition(gpSitDevData->aValue, 0, Game_CurHoleIndex() + 1, pData->aSetBits);
+        if (bSituationMatches) {
+            if (s->source.s.nFileIndex != 22) {
+                _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_HOLE, Game_CurHoleIndex() + 1,
+                                         pData->aSetBits);
             }
-            if (SitDev_ConditionsMatch(pEntry, gpSitDevData, pEvent->nPlayer) &&
-                (pEntry->nGroup == 0 || !gpSitDevData->pGroupFlags[pEntry->nGroup])) {
-                gpSitDevData->pGroupFlags[pEntry->nGroup] = 1;
-                nEvent = gpSitDevData->aEvents[j].nEvent;
-                if (nEvent == 29 && (pEntry->auTests[2] & 1)) {
-                    gSitDevPredictionVoiced = 1;
-                    gSitDevPredictionPending = 1;
+            if (SitDev_ConditionsMatch(s, gpSitDevData, e->nPlayer) &&
+                (s->nGroup == 0 || !gpSitDevData->pGroupFlags[s->nGroup])) {
+                gpSitDevData->pGroupFlags[s->nGroup] = 1;
+                situation = gpSitDevData->aEvents[j].nEvent;
+                if (situation == SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE &&
+                    (s->aTestBits[SITDEV_VALUE_PREDICTED_HIT_CLASS / 32] &
+                     (1 << (SITDEV_VALUE_PREDICTED_HIT_CLASS % 32)))) {
+                    gbSitDevPredictionResponded = 1;
+                    gbSitDevPredictionPending = 1;
                 }
-                SitDev_InvokeMultipleActions(pEntry, pEntry->source.s.nFileIndex,
-                                             gpSitDevData->aEvents[j].nPlayer, nEvent);
+                SitDev_InvokeMultipleActions(s, s->source.s.nFileIndex, gpSitDevData->aEvents[j].nPlayer,
+                                             situation);
             }
         }
     }
-    if (nEmotionPlayer != PLAYER_NONE && gSitDevEmotionSet[nEmotionPlayer] == 0) {
-        fn_8006AAB4(nEmotionPlayer, 5);
+    if (PlrAnimEmotionUpdate != PLAYER_NONE && gbSitDevEmotionSet[PlrAnimEmotionUpdate] == 0) {
+        Emotion_SetAnimationType(PlrAnimEmotionUpdate, 5);
     }
     gpSitDevData->nEvents = 0;
 }
 
-// Stores state value nIndex (pValues[nIndex] = uValue) and sets its bit in pSetBits, the bits
-// SitDev_SetupStateVector clears.
-void _SetStateVecAndCondition(u16* pValues, int nIndex, u16 uValue, u32* pSetBits) {
-    pValues[nIndex] = (int)uValue;  // fake match: the no-op widening only moves the store in the schedule
-    pSetBits[nIndex / 32] |= 1 << (nIndex % 32);
+// Stores one state value and marks it set.
+void _SetStateVecAndCondition(u16* state_vec, int index, u16 value, u32* condition_vec) {
+    state_vec[index] = (int)value;
+    condition_vec[index / 32] |= 1 << (index % 32);
 }
 
-// Three floats: pOut gets pA minus pB.
-static asm void SitDev_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// Subtracts src2 from src1 into dest: x, y and z.
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }

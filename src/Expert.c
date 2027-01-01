@@ -157,7 +157,7 @@ u8 EXPERT_IsPointOnGreen(int nPlayer, f32 distance) {
     TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
     f32 vec[4];
     f32 tempf;
-    TGD_MaterialInfo* material;
+    const TGD_MaterialInfo* material;
 
     vec[0] = pTerrainGameData->pin[nPinSet].x - gPlayers[nPlayer].ball.vPos[0];
     vec[1] = 0.0f;
@@ -173,7 +173,7 @@ u8 EXPERT_IsPointOnGreen(int nPlayer, f32 distance) {
     if (tempf != TER_NO_GROUND) {
         vec[1] = 10.0f + tempf;
         material = Ter_GetSupportingGroundMaterial(pTerrainGameData, vec);
-        if (material->nClass == SURFCLASS_GREEN_e) {
+        if (material->lieID == SURFCLASS_GREEN_e) {
             return_value = 1;
         }
     }

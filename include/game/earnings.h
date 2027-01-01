@@ -142,7 +142,7 @@ typedef struct HoleGoal {
 // A row of the mini-game table (0x1C bytes): what landing on a surface is worth in the target
 // games (modes 12, 13, 15, 16, 17). The row with nId 999 holds the target games' prizes instead.
 typedef struct MiniPrize {
-    s32  nId;                   // 0x00  a surface id (0x85..0x90 are the target rings), or 999
+    s32  nId;                   // 0x00  a surface (SURFACE_*, such as a target ring), or 999
     s32  nTimedPoints;          // 0x04  points in modes 12 and 13; mode 13's prize in row 999
     s32  nTargetPoints;         // 0x08  points in mode 16; its prize in row 999
     s32  nTargetToTargetPoints; // 0x0C  points in mode 17; its prize in row 999

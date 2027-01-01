@@ -601,7 +601,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 15;
         default: return -1;
         }
-    case 6:
+    case COURSE_ROYAL_BIRKDALE:
         switch (nHole + 1) {
         case 6: return 16;
         case 15: return 17;
@@ -648,7 +648,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 15: return 38;
         default: return -1;
         }
-    case 15:
+    case COURSE_SAINTANDREWS:
         switch (nHole + 1) {
         case 5: return 39;
         case 14: return 40;
@@ -864,7 +864,7 @@ char* GM_GetCourseName(void) {
     case COURSE_BLACK_ROCK_COVE:  return "04_Vol";
     case 4:  return "22_Ant";
     case 5:  return "06_Bet";
-    case 6:  return "07_Bir";
+    case COURSE_ROYAL_BIRKDALE: return "07_Bir";
     case 7:  return "08_Dri";
     case 8:  return "09_Bay";
     case 9:  return "10_For";
@@ -873,7 +873,7 @@ char* GM_GetCourseName(void) {
     case 12: return "13_Hig";
     case 13: return "14_Sco";
     case 14: return "15_Tor";
-    case 15: return "16_Sai";
+    case COURSE_SAINTANDREWS: return "16_Sai";
     case 16: return "17_Sah";
     case 17: return "18_Jpn";
     case 18: return "19_Aus";

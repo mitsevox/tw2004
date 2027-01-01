@@ -39,7 +39,8 @@ typedef struct AudVoice {
     void (*pfnCallback)(struct AudVoice* pVoice, int nReason);  // 0x1C   the request's
     void* pUser;                // 0x20   the request's (the track)
     s32  nIndex;                // 0x24   the request's (the track's channel)
-    u32  uAram;                 // 0x28   its ARAM buffer (two halves of 0x7F00 bytes)
+    u32  uAram;                 // 0x28   its ARAM buffer: a stream's (two halves of 0x7F00 bytes) or a
+                                //        movie's (a ring of MOVIE_NUM_BLOCKS blocks)
     u32  uPlayPos;              // 0x2C   where it is playing in that buffer, in bytes
     u8   unk30[0x3E - 0x30];
     u8   nUnread;               // 0x3E   cleared when the voice is taken (Voc_Alloc)
@@ -90,7 +91,7 @@ typedef struct AudVoiceParams {
 } AudVoiceParams;
 LAYOUT_ASSERT(AudVoiceParams, 0x10);
 
-// What Voc_Alloc is asked for when a track takes a voice.
+// What Voc_Alloc is asked for when a track or a movie's sound takes a voice.
 typedef struct AudVoiceRequest {
     s16  nPriority;             // 0x0    a sequenced note asks with its volume
     u8   nUnreadPan;            // 0x2    set to 0x40, the center
@@ -469,19 +470,25 @@ typedef struct AudStreamQueue {
 } AudStreamQueue;
 LAYOUT_ASSERT(AudStreamQueue, 0xFC);
 
-// The movie player's sound (hlaudmovie.c): two voices, left and right, each playing a ring of ten
+// The movie player's sound (hlaudmovie.c): two voices, left and right, each playing a ring of
 // blocks in ARAM that Mov_SendSoundBlock fills as the movie's sound chunks come in.
-#define MOVIE_BLOCK_SIZE 0x2FC0         // one channel's ADPCM data per block (MovieSoundBlock)
-#define MOVIE_BLOCKS     10
+#define MOVIE_NUM_BLOCKS 10             // blocks in each ring
+
+// MovieSound.nState
+enum {
+    MOVIESOUND_OFF     = 0,
+    MOVIESOUND_FILLING = 1,             // filling the rings before the movie's first frame
+    MOVIESOUND_PLAYING = 2
+};
 
 typedef struct MovieSound {
     AudVoice* pLeft;            // 0x0
     AudVoice* pRight;           // 0x4
-    u32  uPlayed;               // 0x8    bytes played, per channel
-    u32  uSent;                 // 0xC    bytes sent to ARAM, per channel
+    u32  nUnreadPlayed;         // 0x8    bytes played, per channel
+    u32  nUnreadSent;           // 0xC    bytes sent to ARAM, per channel
     u8   nPlayBlock;            // 0x10   the block playing
     u8   nSendBlock;            // 0x11   the block the next chunk fills
-    u8   nState;                // 0x12   0 off, 1 filling before the start, 2 playing
+    u8   nState;                // 0x12   MOVIESOUND_*
     u8   unk13[0x18 - 0x13];
 } MovieSound;
 LAYOUT_ASSERT(MovieSound, 0x18);
@@ -555,12 +562,12 @@ void         Mic_ExitSession(void);
 void         Mic_SetRvbPreset(u8 micID, u8 presetID);
 
 // AudReverb.c
-void         Rvb_SetPreset(u8 nPreset);         // a listener's reverb preset (empty)
 u8           Rvb_InitModule(void);
 u8           Rvb_InitSession(u8 nSession, u8 nSubsession);
-void         Rvb_ExitSession(void);
-void         Rvb_Pause(u8 bMute);
-void         Rvb_Cycle(void);
+void         Rvb_ExitSession_Empty(void);
+void         Rvb_Pause(u8 bPause);
+void         Rvb_SetPreset_Empty(u8 presetID);
+void         Rvb_Cycle_Empty(void);
 
 // hlaudsession.c
 u8*          Ses_GetStreamBuffer(u32 uSize, u8 nPlayList);                // the stream buffer

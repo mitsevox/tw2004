@@ -75,7 +75,7 @@ int Ter_GetGroundPolyList(TGD_TerrainInfo* pTerrainData, f32* p1, f32* p2, f32* 
                                    || ((pPolyRef->uFlags & POLYREF_NOT_IN_SPLIT_SCREEN)
                                        && gSession.nSplitScreen))) {
                         pPolyRef++;
-                    } else if (uiIgnoreFlags & gSurfaceTypes[pPolyRef->nSurface].uFlags) {
+                    } else if (uiIgnoreFlags & gSurfaceTypes[pPolyRef->nSurface].flags) {
                         pPolyRef++;
                     } else {
                         nRun = 0;
@@ -207,7 +207,7 @@ f32 Ter_GetSupportingGroundTriangle(TGD_TerrainInfo* pTerrainData, f32* location
 }
 
 // The surface of the supporting ground triangle under a point; NULL when there is none.
-TGD_MaterialInfo* Ter_GetSupportingGroundMaterial(TGD_TerrainInfo* pTerrainData, f32* location) {
+const TGD_MaterialInfo* Ter_GetSupportingGroundMaterial(TGD_TerrainInfo* pTerrainData, f32* location) {
     TGD_Cell* pCell;
     TGD_PolygonReference* pPolyRef;
     f32 (*pTriangleVertices)[3];

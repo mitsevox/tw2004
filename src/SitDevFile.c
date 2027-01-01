@@ -1,55 +1,47 @@
-// SitDevFile.c: loading the situation scripts. SitDev_LoadScripts takes the hole stream's 'sscr'
-// chunk: a header (SitDevHeader, gpSitDevScripts) and its tables, the situations (pSituations),
-// their actions (pActions), the responses (pResponses) and 16-byte names (pNames). The chunk is
-// little-endian: the first load byte-swaps it in place (the layouts below) and turns the header's
-// offsets into pointers. The scripts' run-time state is the block gpSitDevData points at
-// (SitDev.c).
+// SitDevFile.c: loading the situation scripts, the hole stream's 'sscr' chunk: a header
+// (SitDevHeader) and its tables of situations, actions, responses and names. The chunk is
+// little-endian, so the first load byte-swaps the header and every table but the names in place.
 
 #include "game_types.h"
-#include "engine.h"
-#include "golfer.h"
+#include "endian.h"
 #include "sitdev.h"
-#include "game.h"
-#include "game/modes/pgatoursim.h"
-#include "game/modes/pgatour.h"
+
+#define SITDEV_NUM_HEADER_FIELDS    9
+#define SITDEV_NUM_SITUATION_FIELDS 7
+#define SITDEV_NUM_ACTION_FIELDS    5
+#define SITDEV_NUM_RESPONSE_FIELDS  4
 
 // The byte-swap layouts (ByteSwap_Records) of the header, a situation, an action and a response.
-SwapField gSitDevHeaderSwap[9] = {
+static SwapField gSitDevHeaderSwap[SITDEV_NUM_HEADER_FIELDS] = {
     {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4},
 };
-SwapField gSitDevSituationSwap[7] = {
+static SwapField gSitDevSituationSwap[SITDEV_NUM_SITUATION_FIELDS] = {
     {1, 1}, {1, 1}, {2, 2}, {12, 4}, {8, 1}, {16, 2}, {8, 2},
 };
-SwapField gSitDevActionSwap[5] = {
+static SwapField gSitDevActionSwap[SITDEV_NUM_ACTION_FIELDS] = {
     {1, 1}, {1, 1}, {1, 1}, {1, 1}, {100, 2},
 };
-SwapField gSitDevResponseSwap[4] = {
+static SwapField gSitDevResponseSwap[SITDEV_NUM_RESPONSE_FIELDS] = {
     {1, 1}, {1, 1}, {2, 2}, {4, 4},
 };
 
-SitDevHeader* gpSitDevScripts;    // the loaded scripts' header; NULL until the first load and
-                                   // again after SitDev_vCloseModule
+SitDevHeader* gpSitDevScripts;    // the loaded scripts; NULL until the first load and again after
+                                  // SitDev_vCloseModule
 
-static void SitDev_BeginLoadScripts(void);
-
-// ---- scripts -------------------------------------------------------------------------------
-
+static void SitDev_LoadScripts_Empty(void);
 static void SitDev_SwapHeader(void);
-static void SitDev_BindHeader(SitDevHeader* pScripts);
+static void BindHeader(SitDevHeader* pHeader);
 static void SitDev_SwapTables(void);
 
-// The hole stream's 'sscr' object handler (SitDev_vRegisterStreamClients). Keeps the object
-// (SitDevData.pScriptObject, freed at round end); the first time, takes its data as the scripts' header
-// (gpSitDevScripts), byte-swaps the header (SitDev_SwapHeader), turns its offsets into pointers
-// (SitDev_BindHeader) and byte-swaps the tables (SitDev_SwapTables). Then allocates the group flags
-// (pGroupFlags, one byte per group, header nGroups) and clears them (SitDev_ClearGroupFlags).
-void SitDev_LoadScripts(TStreamData* pObject) {
-    SitDev_BeginLoadScripts();
-    gpSitDevData->pScriptObject = pObject;
+// The handler of the hole stream's 'sscr' chunks. The first chunk of a round becomes the scripts;
+// the data of a later one is not used. Every chunk makes new group flags, all clear.
+void SitDev_LoadScripts(TStreamData* pStream) {
+    SitDev_LoadScripts_Empty();
+    gpSitDevData->pScriptObject = pStream;
     if (gpSitDevScripts == NULL) {
-        gpSitDevScripts = (SitDevHeader*)pObject->pData;
+        gpSitDevScripts = (SitDevHeader*)pStream->pData;
         SitDev_SwapHeader();
-        SitDev_BindHeader(gpSitDevScripts);
+        BindHeader(gpSitDevScripts);
         SitDev_SwapTables();
     }
     gpSitDevData->pGroupFlags = Circular_MemAllocFunc(gpSitDevScripts->nGroups, MEMTYPE_LOW, 16,
@@ -57,72 +49,72 @@ void SitDev_LoadScripts(TStreamData* pObject) {
     SitDev_ClearGroupFlags();
 }
 
-// Empty; SitDev_LoadScripts calls it first.
-static void SitDev_BeginLoadScripts(void) {
+static void SitDev_LoadScripts_Empty(void) {
 }
 
-// Turns the header's four table offsets (from the header's start) into pointers: the situations
-// (pSituations), the actions (pActions), the responses (pResponses) and the names (pNames, 16 bytes
-// each, state value 86).
-static void SitDev_BindHeader(SitDevHeader* pScripts) {
-    pScripts->pSituations = (SitDevSituation*)((u8*)pScripts->pSituations + (uptr)pScripts);
-    pScripts->pActions = (SitDevAction*)((u8*)pScripts->pActions + (uptr)pScripts);
-    pScripts->pResponses = (SitDevResponse*)((u8*)pScripts->pResponses + (uptr)pScripts);
-    pScripts->pNames = pScripts->pNames + (uptr)pScripts;
+// Turns the header's four table offsets, counted from the header's start, into pointers.
+static void BindHeader(SitDevHeader* pHeader) {
+    pHeader->pSituations = (Situation*)((u8*)pHeader->pSituations + (uptr)pHeader);
+    pHeader->pActions = (Action*)((u8*)pHeader->pActions + (uptr)pHeader);
+    pHeader->pResponses = (Response*)((u8*)pHeader->pResponses + (uptr)pHeader);
+    pHeader->pNames = pHeader->pNames + (uptr)pHeader;
 }
 
-// Byte-swaps the scripts' header (nine words, layout gSitDevHeaderSwap) in place.
+// Byte-swaps the scripts' header in place.
 static void SitDev_SwapHeader(void) {
     void* pSrc = gpSitDevScripts;
     void* pDst = gpSitDevScripts;
-    ByteSwap_Records(&pSrc, &pDst, gSitDevHeaderSwap, 9, 1);
+    ByteSwap_Records(&pSrc, &pDst, gSitDevHeaderSwap, SITDEV_NUM_HEADER_FIELDS, 1);
 }
 
-// Byte-swaps the scripts' tables in place: the situations (pSituations), actions (pActions) and
-// responses (pResponses) by their layouts (gSitDevSituationSwap, gSitDevActionSwap,
-// gSitDevResponseSwap), and the pNames block. Then stores each situation's and response's source
-// halfword back as its two bit-fields (the low 11 bits and the top 5).
+// Byte-swaps the situations, the actions and the responses in place, then stores each situation's
+// and response's source halfword back as its two bit-fields. The names stay as they are in the
+// chunk: their call copies a single byte, into pDst itself.
 static void SitDev_SwapTables(void) {
     void* pSrc;
     void* pDst;
-    SitDevSituation* pEntry;
+    Situation* pSituation;
+    Action* pAction;
+    Response* pResponse;
     u32 i;
-    SitDevResponse* pEntry8;
     u16 uRaw;
+
     if (gpSitDevScripts->nSituations != 0) {
-        pSrc = gpSitDevScripts->pSituations;
+        pSituation = gpSitDevScripts->pSituations;
+        pSrc = pSituation;
         pDst = gpSitDevScripts->pSituations;
-        ByteSwap_Records(&pSrc, &pDst, gSitDevSituationSwap, 7, gpSitDevScripts->nSituations);
+        ByteSwap_Records(&pSrc, &pDst, gSitDevSituationSwap, SITDEV_NUM_SITUATION_FIELDS,
+                         gpSitDevScripts->nSituations);
     }
     if (gpSitDevScripts->nActions != 0) {
-        pSrc = gpSitDevScripts->pActions;
+        pAction = gpSitDevScripts->pActions;
+        pSrc = pAction;
         pDst = gpSitDevScripts->pActions;
-        ByteSwap_Records(&pSrc, &pDst, gSitDevActionSwap, 5, gpSitDevScripts->nActions);
+        ByteSwap_Records(&pSrc, &pDst, gSitDevActionSwap, SITDEV_NUM_ACTION_FIELDS,
+                         gpSitDevScripts->nActions);
     }
     if (gpSitDevScripts->nResponses != 0) {
-        // fake match: pEntry8 carries the source pointer here: it gives the i / pEntry8
-        // registers of the second loop below
-        pEntry8 = gpSitDevScripts->pResponses;
-        pSrc = pEntry8;
+        pResponse = gpSitDevScripts->pResponses;
+        pSrc = pResponse;
         pDst = gpSitDevScripts->pResponses;
-        ByteSwap_Records(&pSrc, &pDst, gSitDevResponseSwap, 4, gpSitDevScripts->nResponses);
+        ByteSwap_Records(&pSrc, &pDst, gSitDevResponseSwap, SITDEV_NUM_RESPONSE_FIELDS,
+                         gpSitDevScripts->nResponses);
     }
     if (gpSitDevScripts->nNameWords != 0) {
         pSrc = gpSitDevScripts->pNames;
         pDst = gpSitDevScripts->pNames;
-        // copies one byte into pDst itself and leaves the names as they are in the chunk
         BYTESWAP_SWAPDATA((u8**)&pSrc, (u8*)&pDst, 4, gpSitDevScripts->nNameWords * 4);
     }
     for (i = 0; i < gpSitDevScripts->nSituations; i++) {
-        pEntry = &gpSitDevScripts->pSituations[i];
-        uRaw = pEntry->source.uRaw;
-        pEntry->source.s.nUnread = uRaw & 0x7FF;
+        pSituation = &gpSitDevScripts->pSituations[i];
+        uRaw = pSituation->source.uRaw;
+        pSituation->source.s.nUnread = uRaw & 0x7FF;
         gpSitDevScripts->pSituations[i].source.s.nFileIndex = (uRaw >> 11) & 0x1F;
     }
     for (i = 0; i < gpSitDevScripts->nResponses; i++) {
-        pEntry8 = &gpSitDevScripts->pResponses[i];
-        uRaw = pEntry8->source.uRaw;
-        pEntry8->source.s.nUnread = uRaw & 0x7FF;
+        pResponse = &gpSitDevScripts->pResponses[i];
+        uRaw = pResponse->source.uRaw;
+        pResponse->source.s.nUnread = uRaw & 0x7FF;
         gpSitDevScripts->pResponses[i].source.s.nFileIndex = (uRaw >> 11) & 0x1F;
     }
 }

@@ -1,8 +1,5 @@
-// AudReverb.c: the sound's aux A effect, run by the effects library. Rvb_InitModule takes a 128 KB
-// buffer for the library's memory, each session picks its effect (Rvb_InitSession: a high-quality
-// reverb, short or long, or a delay) and Rvb_Pause takes the effect off while the sound is paused. It
-// has a step for each of the sound engine's calls (session start and end, listener preset, frame),
-// the empty ones included.
+// AudReverb.c: the sound engine's reverb or echo, run by the GameCube's effects library on the aux A
+// bus. Each sound session picks one of three effects: a short reverb, a long one or an echo.
 
 #include "game_types.h"
 #include "platform.h"
@@ -11,40 +8,46 @@
 #include "core/audcontainers.h"
 #include "core/audtrack.h"
 
-static void* Rvb_FxAlloc(u32 uSize);
-static void Rvb_FxFree(void* p);
-static void Rvb_SetMode(s8 nMode);
-
 #define RVB_FX_MEMORY_SIZE      0x20000 // the effect memory: 128 KB
 #define RVB_FX_MEMORY_ALIGN     4       // every block's alignment in the effect memory
 #define RVB_NUM_MEM_BLOCKS      32      // blocks the effect memory can hand out at once
 
-// The effects' settings: a 2.5 second reverb for mode 0, a 4 second one for mode 2, and for mode
-// 1 a delay of about half a second (499 and 501 ms left and right) with a little feedback.
+// The effects Rvb_SetMode can set up.
+enum {
+    RVB_MODE_NONE         = -1,         // none set up yet
+    RVB_MODE_REVERB_SHORT = 0,          // gRvbReverbShort
+    RVB_MODE_DELAY        = 1,          // gRvbDelay
+    RVB_MODE_REVERB_LONG  = 2           // gRvbReverbLong
+};
+
+// The effects' settings: a 2.5 second reverb, an echo after about half a second (499 ms left, 501 ms
+// right, the surround channel silent) that repeats at 15 percent, and a 4 second reverb.
 AXFX_REVERBHI gRvbReverbShort = { {0}, 0, 0.5f, 1.0f, 2.5f, 0.6f, 0.0f, 0.5f };
 AXFX_DELAY gRvbDelay = { {0}, {499, 501, 10}, {15, 15, 0}, {100, 100, 0} };
 AXFX_REVERBHI gRvbReverbLong = { {0}, 0, 0.9f, 1.0f, 4.0f, 0.2f, 0.0f, 0.5f };
 
-AudMemStack gRvbMemStack;               // the effect memory, a stack over gRvbFxMemory
+AudMemStack gRvbMemStack;               // the effect memory, a stack over gpRvbFxMemory
 MemStackBlock gRvbMemBlocks[RVB_NUM_MEM_BLOCKS]; // its block table
-s8 gRvbMode = -1;                       // the mode set up (-1: none yet)
-void* gRvbFxState;                      // the running effect's settings (one of the three above)
-AXAuxCallback gRvbFxCallback;           // the running effect's aux A callback
-u8* gRvbFxMemory;                       // the effect memory's 128 KB buffer
+s8 gRvbMode = RVB_MODE_NONE;            // the effect set up, RVB_MODE_*
+void* gpRvbFxState;                     // the effect set up: one of the three above
+AXAuxCallback gpfnRvbFxCallback;        // the library's callback that runs it
+u8* gpRvbFxMemory;                      // the effect memory's buffer
 
-// The effects library's allocator hook (AXFXSetHooks): uSize bytes of the effect memory, which
-// Rvb_SetMode starts over at each change.
-static void* Rvb_FxAlloc(u32 uSize) {
+static void* Rvb_FxAllocCallback(u32 uSize);
+static void Rvb_FxFreeCallback(void* pBlock);
+static void Rvb_SetMode(s8 nMode);
+
+// The effects library's allocator: uSize bytes of the effect memory.
+static void* Rvb_FxAllocCallback(u32 uSize) {
     return AudMemStack_AllocTop(&gRvbMemStack, uSize);
 }
 
-// The effects library's free hook: empty, as the effect memory is never freed piecemeal.
-static void Rvb_FxFree(void* p) {
+// The effects library's free: empty. Rvb_SetMode empties the whole effect memory before each effect.
+static void Rvb_FxFreeCallback(void* pBlock) {
 }
 
-// Switches the aux A effect to nMode: 1 the delay, 0 the 2.5 s reverb, 2 the 4 s reverb. Nothing
-// when it is already in nMode; otherwise the effect memory starts over and the new effect is set up
-// and installed (only if its set-up succeeded) with interrupts off.
+// Switches to effect nMode (RVB_MODE_*), unless it is the one already set up. Interrupts are off
+// while the effect memory is emptied and the new effect is set up and put on the aux A bus.
 static void Rvb_SetMode(s8 nMode) {
     AXFX_REVERBHI* pReverb;
     int bEnabled;
@@ -53,72 +56,70 @@ static void Rvb_SetMode(s8 nMode) {
     if (nMode != gRvbMode) {
         gRvbMode = nMode;
         bEnabled = OSDisableInterrupts();
-        AudMemStack_Init(&gRvbMemStack, gRvbFxMemory, RVB_FX_MEMORY_SIZE, RVB_NUM_MEM_BLOCKS, gRvbMemBlocks,
+        AudMemStack_Init(&gRvbMemStack, gpRvbFxMemory, RVB_FX_MEMORY_SIZE, RVB_NUM_MEM_BLOCKS, gRvbMemBlocks,
                          RVB_FX_MEMORY_ALIGN);
-        if (gRvbMode == 1) {
-            gRvbFxState = &gRvbDelay;
-            gRvbFxCallback = AXFXDelayCallback;
+        if (gRvbMode == RVB_MODE_DELAY) {
+            gpRvbFxState = &gRvbDelay;
+            gpfnRvbFxCallback = AXFXDelayCallback;
             bOk = AXFXDelayInit(&gRvbDelay);
         } else {
-            pReverb = (gRvbMode == 0) ? &gRvbReverbShort : &gRvbReverbLong;
-            gRvbFxState = pReverb;
-            gRvbFxCallback = AXFXReverbHiCallback;
+            pReverb = (gRvbMode == RVB_MODE_REVERB_SHORT) ? &gRvbReverbShort : &gRvbReverbLong;
+            gpRvbFxState = pReverb;
+            gpfnRvbFxCallback = AXFXReverbHiCallback;
             bOk = AXFXReverbHiInit(pReverb);
         }
         if (bOk == 1) {
-            AXRegisterAuxACallback(gRvbFxCallback, gRvbFxState);
+            AXRegisterAuxACallback(gpfnRvbFxCallback, gpRvbFxState);
         }
         OSRestoreInterrupts(bEnabled);
     }
 }
 
-// The reverb's start-up step in Aud_InitOnce: takes the 128 KB effect memory from the sound
-// engine's memory and gives the effects library its allocator hooks. Always 1.
+// The reverb's step in Aud_InitOnce: takes the effect memory from the sound engine's memory and has
+// the effects library allocate from it. Always 1.
 u8 Rvb_InitModule(void) {
-    gRvbFxMemory = AudMem_Alloc(RVB_FX_MEMORY_SIZE);
-    AXFXSetHooks(Rvb_FxAlloc, Rvb_FxFree);
+    gpRvbFxMemory = AudMem_Alloc(RVB_FX_MEMORY_SIZE);
+    AXFXSetHooks(Rvb_FxAllocCallback, Rvb_FxFreeCallback);
     return 1;
 }
 
-// The reverb's step in Ses_Init, given its session and subsession: picks the session's effect
-// (Rvb_SetMode). The 2.5 s reverb (mode 0) in subsession 0 (the front end, play before a hole),
-// the 4 s reverb (mode 2) in session 8 (course 7) on hole index 2 (Game_GetCurHoleNum), the delay
-// (mode 1) on every other hole. Always 1.
+// The reverb's step in Ses_Init: picks the session's effect. Subsession 0 is the front end, or play
+// before a hole is loaded, and gets the short reverb. On a hole nSession is the course + 1: the
+// third hole of course 7 (the target games) gets the long reverb, every other hole the echo.
+// Always 1.
 u8 Rvb_InitSession(u8 nSession, u8 nSubsession) {
-    s8 nHole;                           // fake match: EA keeps the hole index as a signed byte
+    s8 nHole;
     s8 nMode;
 
     nHole = Game_GetCurHoleNum();
     if (nSubsession == 0) {
-        nMode = 0;
+        nMode = RVB_MODE_REVERB_SHORT;
     } else if (nSession == 8 && nHole == 2) {
-        nMode = 2;
+        nMode = RVB_MODE_REVERB_LONG;
     } else {
-        nMode = 1;
+        nMode = RVB_MODE_DELAY;
     }
     Rvb_SetMode(nMode);
     return 1;
 }
 
 // The reverb's step in Ses_Exit: empty.
-void Rvb_ExitSession(void) {
+void Rvb_ExitSession_Empty(void) {
 }
 
-// Takes the aux A effect off while the sound is paused (bMute set, Ses_Pause) and puts the running
-// one back after.
-void Rvb_Pause(u8 bMute) {
-    if (bMute != 0) {
+// The reverb's step in Ses_Pause: takes the effect off the aux A bus (bPause 1) or puts it back.
+void Rvb_Pause(u8 bPause) {
+    if (bPause != 0) {
         AXRegisterAuxACallback(NULL, NULL);
         return;
     }
-    AXRegisterAuxACallback(gRvbFxCallback, gRvbFxState);
+    AXRegisterAuxACallback(gpfnRvbFxCallback, gpRvbFxState);
 }
 
-// A listener's reverb preset (Mic_SetRvbPreset): empty, so the presets change
-// nothing. nPreset is not read.
-void Rvb_SetPreset(u8 nPreset) {
+// The reverb's step in Mic_SetRvbPreset: empty, so a listener's reverb preset changes nothing.
+void Rvb_SetPreset_Empty(u8 presetID) {
 }
 
-// The reverb's per-frame step (Aud_EmiCycle, after Trk_Cycle and Voc_Cycle): empty.
-void Rvb_Cycle(void) {
+// The reverb's per-frame step in Aud_EmiCycle: empty.
+void Rvb_Cycle_Empty(void) {
 }

@@ -358,8 +358,8 @@ void GM_PlayerAddStroke(int nPlayer) {
 }
 
 // After a shot: out of bounds (GM_IsBallOOB, or no surface under the ball) or a drop (a surface
-// without uFlags bit 0, or any surface inside the free-drop network) stops the ball, and the camera
-// gets shot kind 6. Out of bounds, or a drop on a surface with uFlags bit 1, costs a stroke: the
+// without MATERIAL_BALL_CAN_LIE, or any surface inside the free-drop network) stops the ball, and the camera
+// gets shot kind 6. Out of bounds, or a drop on a surface with MATERIAL_PENALTY, costs a stroke: the
 // penalty mark (bPenaltyShot) is set, nOBCount counts penalties in a row (a CPU gets 25 points of
 // attributes per level, and concedes after three), the stroke is added (and reported to a PGA TOUR
 // event) and message 0xD (water) or 2 is shown; 1 is returned, but 0 once the
@@ -368,13 +368,14 @@ void GM_PlayerAddStroke(int nPlayer) {
 u8 GM_CheckForBallOOB(int nPlayer) {
     Ball*        pBall = &gPlayers[nPlayer].ball;
     u8           bOut  = GM_IsBallOOB(nPlayer, pBall);
-    TGD_MaterialInfo* pSurf = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, pBall->vPos);
+    const TGD_MaterialInfo* pSurf =
+        Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, pBall->vPos);
     u8           bDrop;
 
     if (pSurf == NULL) {
         bOut  = 1;
         bDrop = 0;
-    } else if ((pSurf->uFlags & MATERIAL_BALL_CAN_LIE) && !Ter_PointInFreeDropNetwork(pBall->vPos)) {
+    } else if ((pSurf->flags & MATERIAL_BALL_CAN_LIE) && !Ter_PointInFreeDropNetwork(pBall->vPos)) {
         bDrop = 0;
     } else {
         bDrop = 1;
@@ -382,7 +383,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
     gPlayers[nPlayer].bPenaltyShot = 0;
     if (bOut || bDrop) {
         gPlayers[nPlayer].ball.nState = 0;
-        if (bOut || (bDrop && (pSurf->uFlags & 2))) {
+        if (bOut || (bDrop && (pSurf->flags & MATERIAL_PENALTY))) {
             gPlayers[nPlayer].bPenaltyShot = 1;
             gPlayers[nPlayer].nOBCount++;
             gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
@@ -402,7 +403,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
                 return 0;
             }
             if (pSurf != NULL
-                && (pSurf->nClass == SURFCLASS_WATER_e || pSurf->nClass == SURFCLASS_WATER_OOB_e)) {
+                && (pSurf->lieID == SURFCLASS_WATER_e || pSurf->lieID == SURFCLASS_WATER_OOB_e)) {
                 GUI_StartPostShotUI(0xD, nPlayer, 0.0f);
             } else {
                 GUI_StartPostShotUI(2, nPlayer, 0.0f);
@@ -652,8 +653,8 @@ int GM_DoPreshotAnimation(int nPlayer) {
 
 // Whether the golfer plays a reaction after the shot. Never when GM_IsValidPostShotGameType says
 // no, on course 18's 10th within 40 yards of the tee, or for character group 11 when the ball
-// started on surface 45. Where the animation would leave the golfer: never with no ground there,
-// out of bounds, on a surface without uFlags bit 0, in water, or on a slope steeper than
+// started on the tee. Where the animation would leave the golfer: never with no ground there,
+// out of bounds, on a surface a ball can't lie on, in water, or on a slope steeper than
 // 0.1 with the ground more than 0.2 below the ball. In the demo of Pebble Beach's 18th
 // (SESSION_DEMO_STAGED) only when holed, started on SURFACE_GREEN, or for outcomes 1 and 2.
 // Then: with bPlanReady only for outcome 2; always when GameEffects_IsGameBreakerOn says so or
@@ -666,13 +667,13 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     f32          vNormB[4];
     f32          vFlat[4];
     f32          vTee[4];
-    TGD_MaterialInfo* pSurfA;
-    TGD_MaterialInfo* pSurfB;
+    const TGD_MaterialInfo* pSurfA;
+    const TGD_MaterialInfo* pSurfB;
     f32          fHighA;
     f32          fHighB;
     int          nResult;
     TGD_TerrainInfo*  pCourse;
-    TGD_MaterialInfo* pSurf;
+    const TGD_MaterialInfo* pSurf;
     f32          fHigh;
     f32          fLen;
     f32          fSlope;
@@ -690,7 +691,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
         }
     }
     if (gPlayers[nPlayer].pChar->nGroup == IGSKA_WATCH_BALL &&
-        gPlayers[nPlayer].ball.nStartSurface == 0x2D) {
+        gPlayers[nPlayer].ball.nStartSurface == SURFACE_TEE) {
         return 0;
     }
     pCourse = Ter_GetTGD();
@@ -724,9 +725,9 @@ int GM_ShowPostShotAnimation(int nPlayer) {
         } else {
             fSlope = 0.0f;
         }
-        if (!Ter_PointInOOBNetwork(vPos) || (pSurf != NULL && !(pSurf->uFlags & MATERIAL_BALL_CAN_LIE))
-            || pSurf->nClass == SURFCLASS_WATER_e ||
-            pSurf->nClass == SURFCLASS_WATER_OOB_e || (fabsf(fSlope) > 0.1f && fRise > 0.2f)) {
+        if (!Ter_PointInOOBNetwork(vPos) || (pSurf != NULL && !(pSurf->flags & MATERIAL_BALL_CAN_LIE))
+            || pSurf->lieID == SURFCLASS_WATER_e ||
+            pSurf->lieID == SURFCLASS_WATER_OOB_e || (fabsf(fSlope) > 0.1f && fRise > 0.2f)) {
             return 0;
         }
     }
@@ -1022,14 +1023,14 @@ void GM_CheckForShotChanges(int nPlayer) {
     }
 }
 
-// Every frame after a holed ball (and a conceded one) until the turn ends. After a tap-in the
-// turn ends once the view has faded out (colour fade held, state 4). While a UI message is queued
+// Every frame after a holed ball (and a conceded one) until the turn ends. After a tap-in the turn
+// ends once the view has faded out (colour fade held, state 4). While a UI message is queued
 // nothing else happens. With no post-shot display holding the player: faded out ends the turn; not
-// fading starts a fade to half black. While one holds, a human (fn_8002E8B4) on one screen may take
-// a mulligan (button 25; not in a replay or after a tap-in) or watch the replay (button
+// fading starts a fade to half black. While one holds, a human (PLR_IsHumanPlayer) on one screen
+// may take a mulligan (button 25; not in a replay or after a tap-in) or watch the replay (button
 // 24, when one was recorded, the mode allows it, the hole was not conceded and the UI flag
-// GUI_IsAwardUIAnimating reads is clear), and button 0 moves the display on (in split screen too); for a CPU,
-// button 0 on any pad does.
+// GUI_IsAwardUIAnimating reads is clear), and button 0 moves the display on (in split screen too);
+// for a CPU, button 0 on any pad does.
 void GM_DoPostShotInHoleUI(int nPlayer) {
     View* pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     f32   vOffset[4] = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -1055,7 +1056,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
         CameraController_FadeOut(pView, gpCamTuning->fFadeTime, vOffset);
         return;
     }
-    if (fn_8002E8B4(nPlayer) && gSession.nSplitScreen == 0) {
+    if (PLR_IsHumanPlayer(nPlayer) && gSession.nSplitScreen == 0) {
         if (gSession.bReplay == 0
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x19, 0)) &&
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
@@ -1078,7 +1079,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             && !OnlineGolf_bIsOnlineGame()) {
             GUI_AdvancePostShotUI(nPlayer);
         }
-    } else if (fn_8002E8B4(nPlayer)) {
+    } else if (PLR_IsHumanPlayer(nPlayer)) {
         if (!OnlineGolf_bIsOnlineGame()
             && (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0, 0))) {
             GUI_AdvancePostShotUI(nPlayer);
@@ -1093,10 +1094,10 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 // Pebble Beach's 18th (SESSION_DEMO_STAGED), when GM_IsValidPostShotGameType says no, or for a
 // ball picked up at the stroke limit (bShotLimitExceeded). For outcome 2 the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (bPlanReady)
-// goes on (yes, after fn_8006AAB4 records the shot again). Then yes with bPlanReady; no while
-// animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green; a replay
-// does what the shot did the first time (REPLAYFLAG_REMOVE_BALL); otherwise one time in 10 two or
-// more under par, else one in 4.
+// goes on (yes, after Emotion_SetAnimationType records the shot again). Then yes with bPlanReady;
+// no while animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green;
+// a replay does what the shot did the first time (REPLAYFLAG_REMOVE_BALL); otherwise one time in 10
+// two or more under par, else one in 4.
 int GM_ChooseRemoveBallState(int nPlayer) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         return 0;
@@ -1112,7 +1113,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
         if (!gpGame->pfnIsPuttForWin(nPlayer)) {
             gPlayers[nPlayer].nStrokes[gpGame->nCurHole]++;
             if (gPlayers[nPlayer].bPlanReady) {
-                fn_8006AAB4(nPlayer, 1);
+                Emotion_SetAnimationType(nPlayer, 1);
                 return 1;
             }
             return 0;
@@ -1128,8 +1129,9 @@ int GM_ChooseRemoveBallState(int nPlayer) {
     if (gPlayers[nPlayer].distanceToPin > 5.0f) {
         return 0;
     }
-    if (gPlayers[nPlayer].ball.nStartSurface < 0 || gPlayers[nPlayer].ball.nStartSurface >= 156 ||
-        gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].nClass != SURFCLASS_GREEN_e) {
+    if (gPlayers[nPlayer].ball.nStartSurface < 0 ||
+        gPlayers[nPlayer].ball.nStartSurface >= NUM_SURFACE_TYPES ||
+        gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].lieID != SURFCLASS_GREEN_e) {
         return 0;
     }
     if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_REPLAYING) {

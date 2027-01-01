@@ -589,14 +589,14 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
 static void SpeedGolf_CountdownUpdate(int nPlayer) {
     gPlayers[nPlayer].nSGTimer--;
     if (gPlayers[nPlayer].nSGTimer == 59 && nPlayer == 0) {
-        SpeedGolf_StartComment(0x27, 2);
+        SpeedGolf_StartComment(0x27, COMMENT_PLAY_NOW);
     }
     if (gPlayers[nPlayer].nSGTimer <= 0) {
         if (gPlayers[nPlayer].nSGFlags & 2) {
             if (nPlayer == 0) {
                 SpeedGolf_ShowGo();
                 GameModeSkillZoneTimed_SetHudClock(2);
-                SpeedGolf_StartComment(0x26, 2);
+                SpeedGolf_StartComment(0x26, COMMENT_PLAY_NOW);
                 EVENT_Trigger(nPlayer, 0x45, 0, 0);
             }
             gPlayers[nPlayer].nSGTimer = 44;
@@ -648,7 +648,7 @@ static void SpeedGolf_PlayEventComment(int nEvent) {
     if (nEvent >= 37 || nSound == 0xFFFF) {
         return;
     }
-    SpeedGolf_StartComment(nSound, 1);
+    SpeedGolf_StartComment(nSound, COMMENT_PLAY_IF_IDLE);
 }
 
 // Mode 7's scoring: player nPlayer gets event nEvent (gSpeedGolfEvents): its flag is or'd into
@@ -731,7 +731,7 @@ static void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
 static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
     int nOther;
     f32 fDist;
-    TGD_MaterialInfo* pSurf;
+    const TGD_MaterialInfo* pSurf;
     int nStrokes;               // read and never used
     int nOtherStrokes;          // read and never used
     f32 fX;
@@ -749,7 +749,7 @@ static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
         if (GM_CheckForBallOOB(nPlayer)) {
             pSurf = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse,
                                                    gPlayers[nPlayer].ball.vPos);
-            if (pSurf != NULL && pSurf->nClass == SURFCLASS_WATER_e) {
+            if (pSurf != NULL && pSurf->lieID == SURFCLASS_WATER_e) {
                 GM_ReplaceLateralHazardBall(nPlayer);
                 gPlayers[nPlayer].nSGFlags &= ~1;
             } else {
@@ -770,7 +770,7 @@ static u8 SpeedGolf_OnBallAtRest(int nPlayer) {
     nOtherStrokes = gPlayers[nOther].nStrokes[Game_CurHoleIndex()];
     if (GM_CheckForBallOOB(nPlayer)) {
         pSurf = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, gPlayers[nPlayer].ball.vPos);
-        if (pSurf != NULL && pSurf->nClass == SURFCLASS_WATER_e) {
+        if (pSurf != NULL && pSurf->lieID == SURFCLASS_WATER_e) {
             if (gPlayers[nPlayer].nSGFlags & 0x10) {
                 SpeedGolf_TradeEventPoints(nPlayer, 0x1F);
             } else {

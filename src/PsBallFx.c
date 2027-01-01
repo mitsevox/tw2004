@@ -387,13 +387,13 @@ void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
     }
 }
 
-// Nothing for club 25 or on ground a ball can't stop on (fBreakStrength not 0.375). Otherwise the swing
-// effect of the surface under the ball, on some lies and surfaces (a club above 8, a full swing or
-// a punch) the player's 'TEO ' objects at the ball, and DynObj_TeeStruck on lie 0.
+// Nothing for club 25. Otherwise the swing effect of the surface under the ball, on some lies and
+// surfaces (a club above 8, a full swing or a punch) the player's 'TEO ' objects at the ball, and
+// DynObj_TeeStruck on lie 0.
 void fn_800A31E0(Ball* pBall, int nPlayer) {
     f32 vPos[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     int nLie;
 
     if (gPlayers[nPlayer].club == 25) {
@@ -404,16 +404,16 @@ void fn_800A31E0(Ball* pBall, int nPlayer) {
     vPos[2] = pBall->vPos[2];
     vPos[3] = 1.0f;
     if (TER_NO_GROUND != Ter_GetSupportingGroundData(Ter_GetTGD(), vPos, &pSurface, vNormal)) {
-        if (0.375f != pSurface->fBreakStrength) {
+        if (0.375f != pSurface->precession) {
             return;
         }
-        fn_800A30E4(pSurface->nSwingEffectId, pBall, nPlayer, 0, 0.0f);
+        fn_800A30E4(pSurface->uiSwingEffectID, pBall, nPlayer, 0, 0.0f);
     }
     nLie = gPlayers[nPlayer].ball.nLie;
     if ((nLie == 1 || (u32)(nLie - 2) <= 2 || nLie == 0) && pSurface != NULL &&
-        (pSurface->nClass == SURFCLASS_TEE_e || pSurface->nClass == SURFCLASS_FAIRWAY_e
-            || pSurface->nClass == SURFCLASS_ROUGH_e ||
-         pSurface->nClass == SURFCLASS_THICK_ROUGH_e) &&
+        (pSurface->lieID == SURFCLASS_TEE_e || pSurface->lieID == SURFCLASS_FAIRWAY_e
+            || pSurface->lieID == SURFCLASS_ROUGH_e ||
+         pSurface->lieID == SURFCLASS_THICK_ROUGH_e) &&
         gPlayers[nPlayer].club > 8 &&
         (gPlayers[nPlayer].type == SHOT_TYPE_DRIVE_e
          || gPlayers[nPlayer].type == SHOT_TYPE_PUNCH_e)) {
@@ -425,14 +425,14 @@ void fn_800A31E0(Ball* pBall, int nPlayer) {
     }
 }
 
-// The ball hit a surface: if a ball may stop on it, the surface's collision effect and the game
-// mode's, with the ball's speed into the ground as the value, and the trail; then DynObj_PitchMarkAdd
-// (skipped only for a surface a ball can't stop on).
+// The ball hit something: when it was a surface (Ball.pHitSurface), the surface's collision effect and
+// the game mode's, with the ball's speed into the ground as the value, and the trail; then
+// DynObj_PitchMarkAdd.
 void fn_800A3348(Ball* pBall, int nPlayer) {
     f32 vPos[4];
     f32 vNormal[4];
-    TGD_MaterialInfo* pGround;
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pGround;
+    const TGD_MaterialInfo* pSurface;
     f32 fDot;
 
     vPos[0] = pBall->vPos[0];
@@ -441,13 +441,13 @@ void fn_800A3348(Ball* pBall, int nPlayer) {
     vPos[2] = pBall->vPos[2];
     vPos[3] = 1.0f;
     if (pSurface != NULL) {
-        if (0.375f != pSurface->fBreakStrength) {
+        if (0.375f != pSurface->precession) {
             return;
         }
-        if (pSurface->nClass == SURFCLASS_SAND_e) {
+        if (pSurface->lieID == SURFCLASS_SAND_e) {
             gPlayers[nPlayer].bBunkerThisShot = 1;
         }
-        if (pSurface->nClass == SURFCLASS_WATER_e || pSurface->nClass == SURFCLASS_WATER_OOB_e) {
+        if (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e) {
             gPlayers[nPlayer].hitWaterThisShot = 1;
         }
         Ter_GetSupportingWorldData(Ter_GetTGD(), vPos, &pGround, vNormal);
@@ -455,7 +455,7 @@ void fn_800A3348(Ball* pBall, int nPlayer) {
         if (fDot < 0.0f) {
             fDot *= -1.0f;
         }
-        fn_800A30E4(pSurface->nCollisionEffectId, pBall, nPlayer, 1, fDot);
+        fn_800A30E4(pSurface->uiCollisionEffectID, pBall, nPlayer, 1, fDot);
         fn_800A30E4(gpGame->pfnTriggerSplash(nPlayer), pBall, nPlayer, 1, fDot);
         PsBallFx_TriggerTrail(pBall, nPlayer);
     }
@@ -572,7 +572,7 @@ void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
     f32 vPos[4];
     f32 vNormal[4];
     f32 vDir[4];
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
 
     if (gSession.nSplitScreen) {
         return;
@@ -582,7 +582,7 @@ void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
     vPos[2] = pBall->vPos[2];
     vPos[3] = 1.0f;
     if (TER_NO_GROUND == Ter_GetSupportingGroundData(Ter_GetTGD(), vPos, &pSurface, vNormal) ||
-        0.375f != pSurface->fBreakStrength || (int)pSurface->nClass != SURFCLASS_SAND_e) {
+        0.375f != pSurface->precession || (int)pSurface->lieID != SURFCLASS_SAND_e) {
         return;
     }
     LLMath_CopyVec(gPlayers[nPlayer].ball.vVel, vDir);

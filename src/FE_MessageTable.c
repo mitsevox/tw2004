@@ -2911,7 +2911,7 @@ static void GM_vGetWeatherOption(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 164: the wind option (options.nWind) as the menu's choice, GM_vSetWindOption's
-// inverse: the WIND_e 0..3 give 1..4; 4 and up (no wind) leave pResult unset.
+// inverse: the WIND_e 0..3 give 1..4; any other value leaves pResult unset.
 static void GM_vGetWindOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nWind) {
     case WIND_CALM:

@@ -15,7 +15,7 @@ static const s32 gDemoCourses[DEMO_NUM_SETUPS] = {
     5,      // Bethpage Black
     17,     // Emerald Dragon
     19,     // Kapalua Plantation
-    15,     // St Andrews
+    COURSE_SAINTANDREWS,
 };
 static const s32 gDemoHoles[DEMO_NUM_SETUPS] = {17, 17, 17, 17};
 static const s32 gDemoFirstGolfers[DEMO_NUM_SETUPS] = {GOLFER_WOODS_e, 12, 9, GOLFER_SUPERTIGER_e};

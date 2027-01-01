@@ -52,7 +52,7 @@ void Object_Init(TObject* pObject, UObjModel* pModel, u32 Flags) {
 }
 
 // Does nothing. Object_Free calls it before freeing the object, and a dynamic object's handler on
-// message 5 (GoDynObjBase.c).
+// DYNOBJ_MSG_DESTROY (GoDynObjBase.c).
 void Object_Destroy(TObject* xpObject_p) {
 }
 

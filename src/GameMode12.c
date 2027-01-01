@@ -166,7 +166,7 @@ static s32 GameMode12_CountSurfaceHits(int nPlayer, s32 nSurface) {
 // The ball has touched a surface: remembers which, for GameMode12_BallLanded. Returns the mode's extra
 // hit effect, which is none even for a surface that scores.
 static s32 GameMode12_BallHitSurface(int nPlayer) {
-    TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurface;
     s32 nHits;
     s32 nPoints;
     s32 nMeterPoints;

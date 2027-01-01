@@ -51,7 +51,7 @@ order	area	file	task	scope	state
 48	The course	GoTerrainCollision.c	chunk 2/3	Ter_GetLowestGroundTriangle .. Ter_CheckForWorldCollision	done
 49	The course	GoTerrainCollision.c	chunk 3/3	Ter_CheckForWorldCollisionOneGrid .. MaterialTypes_getMaterialID	done
 50	The course	GoTerrainCollision.c	whole-file review	the whole file	done
-51	The course	GoDynObjBase.c	pass	the whole file	open
+51	The course	GoDynObjBase.c	pass	the whole file	done
 52	The course	UKernel.c	pass	the whole file	open
 53	The course	GoAnimalActors.c	pass	the whole file	open
 54	The course	GoDynObj.c	chunk 1/2	DynObj_LoadTeoModel .. DynObj_DrawGolfBalls	open
@@ -67,8 +67,8 @@ order	area	file	task	scope	state
 64	Audio	startUp.c	chunk 2/2	AudAram_AllocStreamBuffer .. Startup_LoadOptionsFromCard	open
 65	Audio	startUp.c	whole-file review	the whole file	open
 66	Audio	hlaudmic.c	pass	the whole file	done
-67	Audio	AudReverb.c	pass	the whole file	open
-68	Audio	hlaudmovie.c	pass	the whole file	open
+67	Audio	AudReverb.c	pass	the whole file	done
+68	Audio	hlaudmovie.c	pass	the whole file	done
 69	Audio	hlaudvoice.c	pass	the whole file	open
 70	Audio	hlaudemitterpool.c	pass	the whole file	open
 71	Audio	hlaudemitter.c	pass	the whole file	done
@@ -80,9 +80,9 @@ order	area	file	task	scope	state
 77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	open
 78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Aud_SesTmplOvrTrackRvbMode	open
 79	Audio	GameAudio.c	whole-file review	the whole file	open
-80	Ball physics	Wind.c	pass	the whole file	open
-81	Ball physics	Code800B1AA8.c	pass	the whole file	open
-82	Ball physics	MaterialTypes.c	pass	the whole file	open
+80	Ball physics	Wind.c	pass	the whole file	done
+81	Ball physics	DynObjBallHit.c	pass	the whole file	done
+82	Ball physics	MaterialTypes.c	pass	the whole file	done
 83	Ball physics	Ball.c	chunk 1/4	Ball_NoGround .. Physics_GetShotData	open
 84	Ball physics	Ball.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	open
 85	Ball physics	Ball.c	chunk 3/4	Ball_SpinKeep .. Physics_SetBallPosition	open
@@ -214,13 +214,13 @@ order	area	file	task	scope	state
 211	Career	FE_Calendar.c	pass	the whole file	open
 212	Situation scripts and commentary	SitDevSignedValues.c	pass	the whole file	done
 213	Situation scripts and commentary	SitDevCommentaryZones.c	pass	the whole file	done
-214	Situation scripts and commentary	SitDevFile.c	pass	the whole file	open
-215	Situation scripts and commentary	SitDevTrigger.c	pass	the whole file	open
-216	Situation scripts and commentary	SitDevMisc.c	pass	the whole file	open
+214	Situation scripts and commentary	SitDevFile.c	pass	the whole file	done
+215	Situation scripts and commentary	SitDevTrigger.c	pass	the whole file	done
+216	Situation scripts and commentary	SitDevMisc.c	pass	the whole file	done
 217	Situation scripts and commentary	event.c	chunk 1/2	EVENT_InitForGame .. EVENT_BallHitDelayed	open
 218	Situation scripts and commentary	event.c	chunk 2/2	EVENT_Trigger .. GameEffects_GetCurrentTriggerType	open
 219	Situation scripts and commentary	event.c	whole-file review	the whole file	open
-220	Situation scripts and commentary	SitDev.c	pass	the whole file	open
+220	Situation scripts and commentary	SitDev.c	pass	the whole file	done
 221	Situation scripts and commentary	SitDevStateVector.c	pass	the whole file	open
 222	Save data	user.c	pass	the whole file	done
 223	Save data	Common/Crypt/CryptXOR.c	pass	the whole file	done

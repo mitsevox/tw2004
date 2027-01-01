@@ -18,17 +18,40 @@ typedef enum DynObjMessage {
     DYNOBJ_MSG_INIT = 2,        // sets the object up; pArg is its DynObjSetup (Kernel_CreateObject)
     DYNOBJ_MSG_DRAW = 3,        // draws it (DynObj_RenderDynamicObjects, through
                                 // Kernel_BroadcastMessage)
-    DYNOBJ_MSG_UPDATE = 6       // the per-frame update; pArg holds the frame time's bits
+    DYNOBJ_MSG_REMOVE = 4,      // marks it DYNOBJ_REMOVED and gives it up; nothing sends it
+    DYNOBJ_MSG_DESTROY = 5,     // it is about to be freed (Kernel_SweepDeadObjects)
+    DYNOBJ_MSG_UPDATE = 6,      // the per-frame update; pArg holds the frame time's bits
                                 // (DynObj_UpdateDynamicObjects, through Kernel_BroadcastMessage)
+    DYNOBJ_MSG_UNSENT_7 = 7,    // the base type answers 1; nothing sends it
+    DYNOBJ_MSG_HIT_BY_OBJECT = 8,   // pArg, another object, hit it; nothing sends it
+    DYNOBJ_MSG_GET_VALUE = 9,   // answers a value of the object, pArg saying which (DynObjValue); the
+                                // actor byte-code asks for it (RPN_RunScript)
+    DYNOBJ_MSG_HIT_BY_ACTOR_ID = 10,    // the object whose actor id is pArg hit it; nothing sends it
+    DYNOBJ_MSG_GET_HEADING = 11,    // answers which way vDirection points, in whole radians; nothing
+                                // sends it
+    DYNOBJ_MSG_BALL_HIT = 12    // the ball of player pArg hit it (DynObj_FindBallHit); the base type
+                                // does nothing
 } DynObjMessage;
+
+// The values DYNOBJ_MSG_GET_VALUE answers, each from the DynObj field of that name.
+typedef enum DynObjValue {
+    DYNOBJ_VALUE_POINTS = 0,
+    DYNOBJ_VALUE_FLOAT = 4,     // fValue, cut to a whole number
+    DYNOBJ_VALUE_TYPE = 6,
+    DYNOBJ_VALUE_GROUP = 7,
+    DYNOBJ_VALUE_KEY = 8
+} DynObjValue;
 
 // Object types (DynObjDef.nType).
 typedef enum DynObjType {
+    DYNOBJ_TYPE_BASE = 0,       // the base type, with no behavior of its own (GoDynObjBase.c)
+    DYNOBJ_TYPE_TURNING = 2,    // it turns at a steady speed (GoDynObjBase.c)
     DYNOBJ_TYPE_PIN = 6,        // a pin position: Kernel_DownloadActors hands the actor to
                                 // Ter_PinLoadCallback, which always answers 0, so no object of
                                 // this type is made
-    DYNOBJ_TYPE_SOUND = 9       // a sound: Kernel_DownloadActors hands the actor to
+    DYNOBJ_TYPE_SOUND = 9,      // a sound: Kernel_DownloadActors hands the actor to
                                 // Gaud_ActorDownloadCallback, so no object of this type is made
+    DYNOBJ_TYPE_ANIMAL = 11     // an animal (GoAnimalActors.c)
 } DynObjType;
 
 // An object's definition in the course data: its 'tACT' chunk from the chunk's id on
@@ -45,13 +68,14 @@ typedef struct DynObjDef {
 } DynObjDef;
 LAYOUT_ASSERT(DynObjDef, 0x1C);
 
-// Type 2's definition: a DynObjDef and its turning speed.
+// A turning object's definition (DYNOBJ_TYPE_TURNING): a DynObjDef and its turning speed.
 typedef struct DynObjTurningDef {
     DynObjDef base;             // 0x00
     f32  fSpeed;                // 0x1C  degrees a second
 } DynObjTurningDef;
 
-// Type 11's definition (GoAnimalActors.c ActAnimal_Init): a DynObjDef and the animal's settings.
+// An animal's definition (DYNOBJ_TYPE_ANIMAL; GoAnimalActors.c ActAnimal_Init): a DynObjDef and the
+// animal's settings.
 typedef struct DynObjAnimalDef {
     DynObjDef base;             // 0x00
     f32  fMaxSpeed;             // 0x1C  -> DynObjAnimal.fMaxSpeed (and twice it fAcceleration)
@@ -236,11 +260,11 @@ typedef struct UObjModel {
     UObjModelRoot* pRoot;       // 0x10  its mesh tree and its arrays
     UObjMesh* apLod[UOBJ_NUM_LODS * 2];     // 0x14  its levels of detail, NULL past the last one: the
                                 //       first half from the model's data, the second half always NULL
-    f32  vUnreadCenter[3];      // 0x2C  its first level of detail's UObjMeshInfo.vCenter (type 0's setup);
-                                //       not read
+    f32  vUnreadCenter[3];      // 0x2C  its first level of detail's UObjMeshInfo.vCenter
+                                //       (Kernel_InitObjectFromDef); not read
     u8   unk38[0x5C - 0x38];
-    f32  fRadius;               // 0x5C  its bounding radius: type 0's setup copies its first level of
-                                //       detail's (UObjMeshInfo.fRadius) here
+    f32  fRadius;               // 0x5C  its bounding radius: Kernel_InitObjectFromDef copies its first
+                                //       level of detail's (UObjMeshInfo.fRadius) here
     u8   unk60[0x7C - 0x60];
 } UObjModel;
 LAYOUT_ASSERT(UObjModel, 0x7C);
@@ -298,9 +322,10 @@ LAYOUT_ASSERT(TObject, 0x118);
 #define TOBJECT_UNREAD_40 0x40  // set by a dynamic object's setup (DYNOBJ_HIDE_WITH_FLAG_OUT); nothing
                                 // reads it
 
-// A dynamic object (0x16C bytes for type 0; a type may add fields after it).
+// A dynamic object (0x16C bytes for the base type; a type may add fields after it).
 typedef struct DynObj {
-    f32  aRot[4];               // 0x000  a rotation, set to (0, 0, 0, 1)
+    f32  vDirection[4];         // 0x000  (0, 0, 0, 1) at setup, and nothing changes it; read only for
+                                //        DYNOBJ_MSG_GET_HEADING, which nothing sends
     TObject obj;                // 0x010  what is drawn (Object_Init sets it up)
     struct DynObj* pNext;       // 0x128  the next object in UKernel.c's list
     u8   unk12C[0x130 - 0x12C];
@@ -312,32 +337,30 @@ typedef struct DynObj {
     u16  nActorId;              // 0x140  its actor chunk's id (DynObjDef.nActorId): the byte-code
                                 //        addresses objects by it (Kernel_PostPairByActorId,
                                 //        Kernel_QueryActorById), and a ball that hits it passes it
-                                //        to the game mode (HitObject.nActorId)
-    s16  nHitAmount;            // 0x142  0 at setup, and nothing changes it; read only by message
-                                //        8, which nothing sends
-    s16  nPoints;               // 0x144  0 at setup, and nothing changes it (messages 8 and 10,
-                                //        which would, are never sent); message 9 answers it for
-                                //        value 0
-    u8   nType;                 // 0x146  its type (DynObjDef.nType); message 9 answers it for value 6
-    u8   nGroup;                // 0x147  from its definition (Kernel_InitObjectFromDef; 0 for types
-                                //        6 and 9): opcode 57 posts a pair to every object of a
-                                //        group (Kernel_PostPairByGroup); message 9 answers it for
-                                //        value 7
+                                //        to the game mode (event.c)
+    s16  nHitAmount;            // 0x142  0 at setup, and nothing changes it; read only for
+                                //        DYNOBJ_MSG_HIT_BY_OBJECT, which nothing sends
+    s16  nPoints;               // 0x144  0 at setup, and nothing changes it (the two hit
+                                //        messages, which would, are never sent);
+                                //        DYNOBJ_VALUE_POINTS
+    u8   nType;                 // 0x146  its type (DynObjDef.nType); DYNOBJ_VALUE_TYPE
+    u8   nGroup;                // 0x147  from its definition (Kernel_InitObjectFromDef; 0 for pins
+                                //        and sounds): opcode 57 posts a pair to every object of a
+                                //        group (Kernel_PostPairByGroup); DYNOBJ_VALUE_GROUP
     u8   nKey;                  // 0x148  0 at setup, and nothing changes it: opcode 58 posts a pair
-                                //        to every object with a key (Kernel_PostPairByKey); message
-                                //        9 answers it for value 8
+                                //        to every object with a key (Kernel_PostPairByKey);
+                                //        DYNOBJ_VALUE_KEY
     u8   unk149[3];
     s16  nUnread1;              // 0x14C  0 at setup; nothing reads it
-    s16  nUnread2;              // 0x14E  DynObjDef.nUnread (-1 for type 6); nothing reads it
+    s16  nUnread2;              // 0x14E  DynObjDef.nUnread (-1 for a pin); nothing reads it
     s32  nUnread3;              // 0x150  0 at setup; nothing reads it
     u32  uFlags;                // 0x154  DYNOBJ_*; from its definition (Kernel_InitObjectFromDef; 0
-                                //        for types 6 and 9)
-    f32  fValue;                // 0x158  0 at setup, and nothing changes it; message 9 answers it
-                                //        for value 4
+                                //        for pins and sounds)
+    f32  fValue;                // 0x158  0 at setup, and nothing changes it; DYNOBJ_VALUE_FLOAT
     u8*  pHitScript;            // 0x15C  } its byte-code scripts (RPN_RunScript), from its actor's
     u8*  pReleaseScript;        // 0x160  }   stream object: pReleaseScript runs when
     u8*  pUnreadScript;         // 0x164  }   Kernel_ReleaseObject gives it up. pHitScript is run
-                                //        }   only by messages 8 and 10, which nothing sends;
+                                //        }   only by the two hit messages, which nothing sends;
                                 //        }   nothing reads pUnreadScript
     s32  nUnread4;              // 0x168  0 at setup; nothing reads it
 } DynObj;
@@ -345,6 +368,7 @@ LAYOUT_ASSERT(DynObj, 0x16C);
 
 // DynObj.uFlags. The low bits come from the object's definition, the high bits are its state.
 #define DYNOBJ_INACTIVE           0x00000004 // set up with DYNOBJ_REMOVED
+#define DYNOBJ_BALL_CAN_HIT       0x00000008 // the ball can hit it (DynObj_FindBallHit)
 #define DYNOBJ_TOBJECT_FLAGS      0x00000080 // its TObject gets TOBJECT_UNREAD_1 | TOBJECT_UNREAD_10
 // When DynObjBase_MessageHandler draws the object, the next three change how it is drawn.
 #define DYNOBJ_HIDE_WITH_FLAG_OUT 0x00000200 // not drawn while the flagstick is out; its TObject
@@ -354,10 +378,11 @@ LAYOUT_ASSERT(DynObj, 0x16C);
 #define DYNOBJ_NO_ALPHA_TEST      0x00000800 // drawn without the alpha test
 #define DYNOBJ_UNREAD_1000000     0x01000000 // cleared at setup; nothing else touches it
 #define DYNOBJ_UNREAD_2000000     0x02000000 // set at setup with DYNOBJ_NO_ZWRITE; nothing reads it
-#define DYNOBJ_REMOVED            0x04000000 // set at setup with DYNOBJ_INACTIVE (message 4, which
-                                             // nothing sends, would set it too)
+#define DYNOBJ_REMOVED            0x04000000 // set at setup with DYNOBJ_INACTIVE
+                                             // (DYNOBJ_MSG_REMOVE would set it too)
+#define DYNOBJ_UNREAD_8000000     0x08000000 // set when a hit takes points off; nothing reads it
 
-// Type 2 (GoDynObjBase.c): an object that turns at a steady speed.
+// A turning object (DYNOBJ_TYPE_TURNING, GoDynObjBase.c).
 typedef struct DynObjTurning {
     DynObj base;                // 0x000
     f32  fSpeed;                // 0x16C  degrees a second
@@ -380,7 +405,7 @@ typedef struct AnimalRoute {
     AnimalNode aNodes[1];       // 0x04  nNodes of them (as many as the data holds)
 } AnimalRoute;
 
-// Type 11 (GoAnimalActors.c): an animal.
+// An animal (DYNOBJ_TYPE_ANIMAL, GoAnimalActors.c).
 typedef struct DynObjAnimal {
     DynObj base;                // 0x000
     f32  fMaxSpeed;             // 0x16C  } its definition's, divided by the route's length
@@ -562,13 +587,13 @@ DynObj* Kernel_FindObjectById(int nId);                               // the obj
 s32  Kernel_CreateObjectId(DynObjSetup* pSetup);                      // a new object's id, -2 when none
 void Kernel_SweepDeadObjects(void);                                     // sweeps out the objects given up
 void Kernel_ReleaseObject(DynObj* pObj);
-void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup);    // type 0's DYNOBJ_MSG_INIT
+void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup);    // the base type's DYNOBJ_MSG_INIT
 void Kernel_PostPairByActorId(int nActorId, int a, int b);   // records (a, b) on every object with
                                                              // this nActorId
 void Kernel_PostPairByGroup(int nGroup, int a, int b);  // ... with this nGroup
 void Kernel_PostPairByKey(int nKey, int a, int b);      // ... with this nKey
 int  Kernel_QueryActorById(int nKey, uptr nWhat);     // asks the first object whose nActorId is nKey
-                                                      // (message 9)
+                                                      // (DYNOBJ_MSG_GET_VALUE)
 void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2);     // sends nMsg to every object with id > 0
 void Kernel_InitModule(void);
 void Kernel_CloseModule(void);
@@ -588,7 +613,6 @@ void Object_Draw(TObject* pObj);
 void Object_UpdateO2WComposed33(TObject* pObject);
 
 // GoDynObjBase.c
-// type 0's handler, types 2/11's default
 int  DynObjBase_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 DynObjHandler DynObj_GetTypeHandler(int nType);
 
@@ -596,7 +620,7 @@ DynObjHandler DynObj_GetTypeHandler(int nType);
 int  DynObjPin_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 int  DynObjSound_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 
-// GoAnimalActors.c: type 11's handler (the animals).
+// GoAnimalActors.c: the animals' handler.
 int  ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 
 // How a mesh, a terrain patch or an object is drawn against the view (LLObj_GetMeshClipMethod
@@ -613,9 +637,8 @@ typedef enum DC_EClippingMethod {
 int  LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pCamera, f32 fDist, f32 fHalfFovTan, f32 fScale);
 
 
-// Code800B1AA8.c
+// DynObjBallHit.c
 void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius);
-u8   DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal,
-                        struct HitObject** ppWhat);
+u8   DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal, DynObj** ppObj);
 
 #endif
