@@ -87,7 +87,7 @@ GoDynObj.c	open
 GoDynObjBase.c	done	a51c9c16	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
-GoEntry.c	open		
+GoEntry.c	done	fe1a8d43	claude-review
 GoFog.c	done	e9e76655	claude-review
 GoFrameBuf.c	done	8c0e7adf	claude-review
 GoGolfCam.c	open		

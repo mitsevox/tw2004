@@ -260,7 +260,7 @@ order	area	file	task	scope	state
 257	Boot and game flow	GoHoleLoader.c	pass	the whole file	done
 258	Boot and game flow	globals.c	pass	the whole file	done
 259	Boot and game flow	Demo.c	pass	the whole file	done
-260	Boot and game flow	GoEntry.c	pass	the whole file	open
+260	Boot and game flow	GoEntry.c	pass	the whole file	done
 261	Boot and game flow	gomainloop.c	chunk 1/2	gomainloop_StrippedFn .. GO_vInitIG	open
 262	Boot and game flow	gomainloop.c	chunk 2/2	GO_vCloseIG .. TI_fConvertTimeDifToSeconds	open
 263	Boot and game flow	gomainloop.c	whole-file review	the whole file	open
