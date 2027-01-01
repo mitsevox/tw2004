@@ -456,7 +456,7 @@ void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex);   // LLTex.c: set up the 
 void fn_8000E830(struct DynObj* pObj);
 void TX_vInitModule(void);
 void TX_vCloseModule(void);
-void fn_80010028(TexBank* pBank);
+void TX_vFreeTextureGroup(TexBank* pBank);
 void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
                  int nNumPalettes);
 

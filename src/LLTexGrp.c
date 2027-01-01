@@ -124,7 +124,7 @@ void TG_vCloseModule(void) {
 
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
         if (lbl_80280DD8->pSlots[i].pBank != NULL) {
-            fn_80010028(lbl_80280DD8->pSlots[i].pBank);
+            TX_vFreeTextureGroup(lbl_80280DD8->pSlots[i].pBank);
             lbl_80280DD8->pSlots[i].pBank = NULL;
         }
     }
@@ -137,7 +137,7 @@ void TG_vRemoveTextureGroupID(int nSlot) {
 }
 
 void TG_vFreeTextureGroupID(int nSlot) {
-    fn_80010028(lbl_80280DD8->pSlots[nSlot].pBank);
+    TX_vFreeTextureGroup(lbl_80280DD8->pSlots[nSlot].pBank);
     lbl_80280DD8->pSlots[nSlot].pBank = NULL;
 }
 
@@ -147,7 +147,7 @@ void TG_vFreeAllTextureGroups(void) {
 
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
         if (lbl_80280DD8->pSlots[i].pBank != NULL) {
-            fn_80010028(lbl_80280DD8->pSlots[i].pBank);
+            TX_vFreeTextureGroup(lbl_80280DD8->pSlots[i].pBank);
             lbl_80280DD8->pSlots[i].pBank = NULL;
         }
     }
@@ -159,7 +159,7 @@ void TG_vFreeClassTextureGroups(TG_ETextureGroupClass eClass) {
 
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
         if (lbl_80280DD8->pSlots[i].pBank != NULL && eClass == lbl_80280DD8->pSlots[i].nClass) {
-            fn_80010028(lbl_80280DD8->pSlots[i].pBank);
+            TX_vFreeTextureGroup(lbl_80280DD8->pSlots[i].pBank);
             lbl_80280DD8->pSlots[i].pBank = NULL;
         }
     }
