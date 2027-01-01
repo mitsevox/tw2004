@@ -11,10 +11,11 @@
 
 #define NUM_EARNINGS_RATINGS 26  // GM_Earnings_CapRating caps a rating at 25
 
-// Beating a CPU golfer of one rating in stroke play (GM_Earnings_GetStrokeWinnings).
+// Beating a CPU golfer of one rating: in stroke play, Stableford and best ball, and in match play
+// (GM_Earnings_GetStrokeWinnings).
 typedef struct StrokePrize {
     s32  nBase;                 // 0x0  the prize for a win
-    s32  nPerStroke;            // 0x4  and for each stroke of the margin, up to 5
+    s32  nPerStroke;            // 0x4  and for each stroke, point or hole of the margin, up to 5
 } StrokePrize;
 
 // A skin's value at one rating (GM_Earnings_GetSkinsHoleValue).

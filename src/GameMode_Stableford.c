@@ -39,8 +39,8 @@ void GameModeStableford_Init(void) {
     gSession.nSplitScreen = 0;
 }
 
-// A player is done with the hole once holed out or cut, or after par + 1 strokes: the next one could
-// only make a double bogey, which scores no better than giving up.
+// A player is done with the hole once holed out, or after par + 1 strokes: the next one could only
+// make a double bogey, which scores no better than giving up. Nothing in the game ever cuts a player.
 static u8 GameModeStableford_PlayerDoneHole(int plr) {
     if (!Player_IsHoled(plr) && !gPlayers[plr].bPlayerCut &&
         gPlayers[plr].nStrokes[Game_CurHoleIndex()] < GM_GetCurrentHolePar() + 1) {
@@ -214,9 +214,10 @@ static void GameModeStableford_EndHole(void) {
 
 // Pays humans after a full round, outside a Play Now challenge, by stroke play's rule: a lower score
 // than a CPU golfer's wins. The scores here are Stableford points, so it is a human with fewer points
-// who is paid, though more points is better. The prize is that of the best-rated golfer with more
+// who wins, though more points is better. The prize is that of the best-rated CPU golfer with more
 // points: a base amount plus so much for each point between them, up to 5. Only a human with an active
-// profile is paid, and however many are, one game is counted as won.
+// profile wins, and however many do, one game is counted as won. The money is paid only when the
+// round allows no mulligans.
 static void GameModeStableford_EndGame(void) {
     int i;
     int j;
