@@ -1091,7 +1091,7 @@ config.libs = [
             Object(Matching, "GameMode_Practice.c"),
             Object(Matching, "GameModeDriverPGATour.c"),
             Object(Matching, "GameModeDriverRTE.c"),
-            Object(Matching, "GameModeReplay.c"),
+            Object(Matching, "GameMode_Replay.c"),
             Object(Matching, "GameMode_SkillZoneBase.c"),
             Object(Matching, "GameMode_SkillZoneCapture.c"),
             Object(Matching, "GameMode_SkillZoneHorse.c"),

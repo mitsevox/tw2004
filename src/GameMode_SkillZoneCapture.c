@@ -1,6 +1,6 @@
 // GameMode_SkillZoneCapture.c: game mode 14, the two-player capture target game, one hole. The
-// targets are up to 40 spots on the hole (the list in GameModeReplay.c; the code the target modes
-// share is GameMode_SkillZoneBase.c). A shot landing in a target's ring (0 the bullseye .. 4)
+// targets are up to 40 spots on the hole (the list and the code the target modes share are in
+// GameMode_SkillZoneBase.c). A shot landing in a target's ring (0 the bullseye .. 4)
 // claims it when that ring is closer than the one it is held with, whoever holds it; a target
 // claimed with a bullseye is locked. Taking one from the other player is a steal. The first to hold
 // 5 targets wins and is paid their points: each held target's ring points (500 for the bullseye

@@ -752,11 +752,6 @@ int  GameModeBattle_CanAddClub(int nPlayer, int nClub);
 u8   GameModeBattle_ShowEndOfHole_ClubAddRemove_UI(void);
 s32  GameModeBattle_GetHoleWinner(void);
 
-// GameModeReplay.c
-int  GameModeSkillZoneBase_GetCupCount(void);
-void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut);
-void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
-
 // GameMode12.c
 s32  GameMode12_GetShotMultiplier(int nPlayer);
 s32  GameMode12_GetBonusMeter(int nPlayer);
@@ -861,7 +856,10 @@ s32  GetCellIndexFromDate(u16 nDate);
 
 // GameMode_SkillZoneBase.c: what the target games (modes 13..17) share
 extern f32 gSkillZoneCups[40][4];         // the target list: gSkillZoneNumCups points (w = 1)
-extern s8  gSkillZoneNumCups;                // the number of targets (GameModeReplay.c)
+extern s8  gSkillZoneNumCups;                // the number of targets
+int  GameModeSkillZoneBase_GetCupCount(void);
+void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut);
+void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
 void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void);       // sort the targets by distance from the tee
 void GameModeSkillZoneBase_SetCup(int nPlayer, s8 n);
 void GameModeSkillZoneBase_SetCup_AlignGolfer(int nPlayer, s8 n);

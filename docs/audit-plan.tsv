@@ -170,7 +170,7 @@ order	area	file	task	scope	state
 167	Game modes	GameMode11.c	chunk 2/2	Lessons_AllowFlightCamera .. Lessons_StartLine	open
 168	Game modes	GameMode11.c	whole-file review	the whole file	open
 169	Game modes	GameMode7.c	pass	the whole file	open
-170	Game modes	GameModeReplay.c	pass	the whole file	open
+170	Game modes	GameMode_Replay.c	pass	the whole file	open
 171	Game modes	GameModeStroke.c	pass	the whole file	open
 172	Game modes	GameModeStableford.c	pass	the whole file	open
 173	Game modes	GameModeMatch.c	pass	the whole file	open

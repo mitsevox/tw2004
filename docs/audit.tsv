@@ -66,10 +66,10 @@ GameModeDriverPGATour.c	open
 GameModeDriverRTE.c	open		
 GameModeFourBall.c	open		
 GameModeMatch.c	open		
-GameModeReplay.c	open		
 GameModeStableford.c	open		
 GameModeStroke.c	open		
 GameMode_Practice.c	open		
+GameMode_Replay.c	open		
 GameMode_SkillZoneBase.c	open		
 GameMode_SkillZoneCapture.c	open		
 GameMode_SkillZoneHorse.c	open		
