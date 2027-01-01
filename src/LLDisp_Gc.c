@@ -12,7 +12,7 @@
 GXRenderModeObj lbl_801A2464;          // the video mode
 GXTexRegion lbl_801A2364[16];          // the texture cache, in 32 KB regions
 volatile DispSync gDispSync;          // volatile: the GX and VI callbacks change it
-u8  lbl_80281BAC;                      // set once fn_800072E8 has stopped the disc and the audio
+u8  lbl_80281BAC;                      // set once Displ_PrepareForReset has stopped the disc and the audio
 void* gDispImageBuffers[2];
 struct GXFifoObj* gpGXFifo;
 u32 gGXFifoPeak;
@@ -57,10 +57,10 @@ void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu) {
     VISetBlack(1);
     VIFlush();
     VIWaitForRetrace();
-    PADRecalibrate(0x80000000);
-    PADRecalibrate(0x40000000);
-    PADRecalibrate(0x20000000);
-    PADRecalibrate(0x10000000);
+    PADRecalibrate(PAD_CHAN0_BIT);
+    PADRecalibrate(PAD_CHAN1_BIT);
+    PADRecalibrate(PAD_CHAN2_BIT);
+    PADRecalibrate(PAD_CHAN3_BIT);
     OSResetSystem(nReset, nCode, bMenu);
 }
 
@@ -321,15 +321,16 @@ s32 Displ_GetDepthBits(void) {
     return lbl_80281B98;
 }
 
-// Stops the disc and silences the streamed audio, then flags it (fn_80007320).
-void fn_800072E8(void) {
+// Before a reset: stops the disc and silences the streamed audio, then sets the flag
+// Displ_IsReadyForReset answers.
+void Displ_PrepareForReset(void) {
     DVDCancelAll();
     AISetStreamVolLeft(0);
     AISetStreamVolRight(0);
     lbl_80281BAC = 1;
 }
 
-u8 fn_80007320(void) {
+u8 Displ_IsReadyForReset(void) {
     return lbl_80281BAC;
 }
 
