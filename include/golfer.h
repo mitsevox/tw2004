@@ -1098,7 +1098,7 @@ void SW_vImpact(int nPlayer);
 void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
 void SW_vCloseSpinWindow(int nPlayer);
 f32  Vec4_LengthSqClamped(f32* pV);
-u8   Player_IsHoledNotState23(int nPlayer);
+u8   Player_IsHoledNotConceded(int nPlayer);
 u8   Team_IsAllCPU(int nTeam);
 u8   PLR_IsHumanPlayer(int nPlayer);
 u8   Bag_AddClub(int nPlayer, int nBit);

@@ -1147,7 +1147,7 @@ GameMode_BestBall.c:
 	.rodata     start:0x80184DB0 end:0x80184DC0
 	.sdata2     start:0x80284650 end:0x80284658
 
-GameModeFourBall.c:
+GameMode_FourBall.c:
 	.text       start:0x800E8D58 end:0x800E9E40
 	.rodata     start:0x80184DC0 end:0x80184DD0
 	.sdata2     start:0x80284658 end:0x80284660

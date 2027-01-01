@@ -755,7 +755,7 @@ void GameMsg_SendPending(void);
 void GameModeAlternateShot_Init(void);                 // mode 21 (GameMode_AlternateShot.c)
 void GameModeBattle_Init(void);                 // mode 25 (GameMode_Battle.c)
 void GameModeBestBall_Init(void);                 // mode 19 (GameMode_BestBall.c)
-void GameModeFourBall_Init(void);                 // mode 20 (GameModeFourBall.c)
+void GameModeFourBall_Init(void);                 // mode 20 (GameMode_FourBall.c)
 void GameModeMatch_Init(void);                 // mode 1 (GameMode_Match.c)
 void PlayNow_Init(void);                 // mode 5
 void GameModePractice_Init(void);                 // mode 9
