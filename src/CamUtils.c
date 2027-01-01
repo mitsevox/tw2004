@@ -192,16 +192,10 @@ f32 CamScript_fGetDistanceBetweenSplinePoints(f32* pos0, f32* pos1, f32* pos2, f
     return distance;
 }
 
-static f32 CamUtils_OrderConstants(f32 x) {   // fake match: never called, pools -1.0f before 128.0f
-    return x + -1.0f;
-}
-
 // A fly-by route's timing curve c at share time of the fly-by's time (-1 for no curve or a time
 // outside 0..1). The key whose start.x..end.x holds time is walked in 128 steps of its Hermite
 // segment, and the value is read off the straight step around time.
-#pragma opt_loop_invariants off   // fake match: keeps the step count's load where the divide uses it
 f32 CamScript_fEvaluateCurve(Curve* c, f32 time) {
-    static const f32 steps[1] = {128.0f};   // fake match: a divide by 128.0f, not a multiply by 1/128
     f32 h1;
     f32 h2;
     f32 h3;
@@ -210,6 +204,7 @@ f32 CamScript_fEvaluateCurve(Curve* c, f32 time) {
     CurvePoint2D p;
     CurvePoint2D lastP;
     f32 y;
+    f32 steps = 128.0f;
     f32 w1;
     f32 w2;
     u32 num1;
@@ -236,8 +231,8 @@ f32 CamScript_fEvaluateCurve(Curve* c, f32 time) {
     }
     lastP.x = c->aKeys[num1].start.x;
     lastP.y = c->aKeys[num1].start.y;
-    for (t = 0; t < *(const f32*)steps; t++) {   // fake match: the cast keeps two loads of the count
-        s = t / steps[0];
+    for (t = 0; t < steps; t++) {
+        s = (f32)t / (f32)steps;
         h1 = 1.0f + (s * (2.0f * s * s) - 3.0f * s * s);
         h2 = -(s * (2.0f * s * s)) + 3.0f * s * s;
         h3 = s + (s * (s * s) - 2.0f * s * s);
@@ -252,7 +247,7 @@ f32 CamScript_fEvaluateCurve(Curve* c, f32 time) {
         lastP.x = p.x;
         lastP.y = p.y;
     }
-    if (t == steps[0]) {
+    if (t == steps) {
         p.x = c->aKeys[num1].end.x;
         p.y = c->aKeys[num1].end.y;
     }
@@ -261,7 +256,6 @@ f32 CamScript_fEvaluateCurve(Curve* c, f32 time) {
     y = lastP.y * w1 + p.y * w2;
     return y;
 }
-#pragma opt_loop_invariants reset
 
 // endPt: param along the way from pt1 to pt2 (flattened unless use3D; normalised unless
 // usePercent, which makes param a share of the way), then sideOffset across the flattened way.
