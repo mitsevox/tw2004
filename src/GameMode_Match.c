@@ -1,7 +1,6 @@
 // GameMode_Match.c: game mode 1, one-against-one match play. A hole goes to the player who holes out
-// in fewer strokes; the match ends once one player leads by more holes than are left, and a
-// sudden-death playoff settles a tie. The ladder's matches, Battle and the real-time events reuse
-// most of its callbacks.
+// in fewer strokes; the match ends once one player leads by more holes than are left, and a playoff
+// settles a tie. The ladder's matches, Battle and the real-time events reuse most of its callbacks.
 
 #include "golfer.h"
 #include "ball.h"

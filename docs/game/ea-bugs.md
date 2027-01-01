@@ -103,7 +103,8 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | FE_CrAPMessages.c GM_vGetNumCrAPSaleItemsOwned / GM_vIsCrAPItemOnSale | empty sale slots stay -1 (fn_80077C1C): owned bit (u32)-1 read ~512 MB past aAssetOwned; "on sale" for a choice that does not exist | the disc's 'CR_A' data: any sale category with fewer than 5 eligible assets |
 | FE_CrAPMessages.c GM_vIsCrAPAnimInGolferLib | reads pShown->pChar->pLib with no NULL test on pChar | whether the menu golfer can be unloaded when the message comes |
 | FE_CrAPMessages.c GM_vIsCrAPItemEquipped | 16-byte variant-name buffer where the same call elsewhere uses 64 | the longest variant name in the data |
-| GameModeFourBall.c EndGame | adds nMoney to money.matchPlayMoneyThisCourse where GameModeMatch adds nPrize | intent only |
+| GameModeFourBall.c EndGame | adds nMoney to money.matchPlayMoneyThisCourse where GameModeMatch adds baseearned | intent only |
+| GameMode_Match.c GameModeMatch_EndGame | sets money.marginBonusMoneyThisCourse to totalMoneyThisCourse - baseearned, not totalearned - baseearned: goal and contest money won earlier in the round counts as margin bonus | whether the disc's UI script shows GM_vGetWrapupData number 12 after a match |
 | FE_MessageTable.c GM_vFindGolferBio | no matching bio reads entry 29, one past FE_NUM_BIOS | whether the menus ask for a golfer without a bio |
 | FE_MessageTable.c GM_vSetProfileSecondName | an empty string makes the space-trim loop test szName[9], which can cut the name | whether a profile name can have a space as its 10th byte |
 | FE_MessageTable.c GM_vSetCustomRoundName (message 212) | copies pArgs[3] characters with no bound: 20 or more overwrite nMenuOnlyValue and the hole list | the longest name the menus pass |
