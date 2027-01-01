@@ -162,9 +162,9 @@ void HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n) {
     pBurn->a1C[n] = 1;
 }
 
-// fake match: an identity read, for the register order of HwsBurn_MarkEntry.
-static inline SkinIter* fn_80110A38_Read(SkinIter* pIter) {
-    return pIter;
+// An iterator in pIter over the meshes of pArgs's SkinDesc.p44 entry.
+static inline SkinIter* SkinMeshIter_Begin(SkinMeshIter* pIter, SkinIterArgs* pArgs) {
+    return fn_80113910((u8*)pIter, pArgs);
 }
 
 // Marks what SkinDesc.p44 entry n uses: the entry itself (p3C: its meshes stay; p40: it stays),
@@ -187,7 +187,7 @@ static void HwsBurn_MarkEntry(HwsBurn* pBurn, int n) {
     BitArray_SetBit(pBurn->p40, n);
     args.pDesc = pBurn->pDesc;
     args.nEntry = n;
-    pIter = fn_80110A38_Read(fn_80113910((u8*)&iterBuf, &args));  // fake match: through fn_80110A38_Read
+    pIter = SkinMeshIter_Begin(&iterBuf, &args);
     while (SkinIter_IsValid(pIter)) {
         BitArray_SetBit(pBurn->p28, SkinIter_GetIndex(pIter));
         SkinIter_Next(pIter);
@@ -331,18 +331,13 @@ static s32 HwsBurn_ListEntries(HwsBurn* pBurn, s32 nAlign) {
     return 0;
 }
 
-// fake match: an identity read, for the register order of HwsBurn_CopyEntries.
-static inline int fn_80110FB4_Read(int n) {
-    return n;
-}
-
 // Copies the kept SkinDesc.p44 entries (HwsBurn_ListEntries) to pBase + *pOffset, renumbered for
 // the burn: an entry whose meshes are not kept (p3C clear) loses them (n0, n8 and its morph flag
 // cleared), else n0 moves to its new SkinDesc.p3C number; a morph entry (flag 2) keeps its targets
 // up to the first one not kept. n10 moves to its entry's new number (a48) with flag 2, and again
 // with flag 4. NULL when none are kept.
 static SkinDesc44* HwsBurn_CopyEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
-    int n = fn_80110FB4_Read(pBurn->n38);  // fake match: through fn_80110FB4_Read
+    int n;
     SkinDesc* pDesc;
     SkinDesc44* aOut;
     SkinDesc44* pOut;
@@ -352,9 +347,10 @@ static SkinDesc44* HwsBurn_CopyEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, 
     int i;
     s32 nEnd;
 
-    if (n == 0) {
+    if (pBurn->n38 == 0) {
         return NULL;
     }
+    n = pBurn->n38;
     aOut = (SkinDesc44*)(pBase + *pOffset);
     pDesc = pBurn->pDesc;
     for (i = 0; i < n; i++) {

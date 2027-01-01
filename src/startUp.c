@@ -741,18 +741,13 @@ u32 AudAram_AllocStreamBuffer(void) {
 }
 
 // Give a stream buffer (AudAram_AllocStreamBuffer) back.
-// fake match: a per-function pragma (not EA's build setting): without propagation the shift keeps
-// its own register and the flags load is numbered after the divide, as in EA's code (Gemini).
-#pragma opt_propagation off
 void AudAram_FreeStreamBuffer(u32 uAddr) {
-    u32 mask;
-    u32 uBit = 1;
-    uAddr -= gAudAramStreamBuffers;
-    mask = uBit << (uAddr / 0xFE00);
-    gAudAramStreamBufferMask &= ~mask;
+    u32 uBit = uAddr - gAudAramStreamBuffers;
+    uBit /= 0xFE00;
+    uBit = 1 << uBit;
+    gAudAramStreamBufferMask &= ~uBit;
     gnAudAramStreamBuffersUsed--;
 }
-#pragma opt_propagation reset
 
 // The ARAM address of the movie sound's buffers, a fixed 0x4400 (not from the heap): Mov_Init puts
 // the left channel there and the right after it.

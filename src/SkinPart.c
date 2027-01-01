@@ -103,8 +103,6 @@ void SkinPart_ApplyClubChoices(Character* pChar, SkinChoices* pChoices) {
     if (pChar == NULL || pChoices == NULL || pChar->pClubSet == NULL) return;
     for (i = 0; i < 6; i++) {
         for (j = 0; j < 4; j++) {
-            // fake match: the (u32) on j (0-3, so the same index) keeps the array start and the offset
-            // apart, as EA's code does (docs/compiler/decomp-notes.md, the (u32) index cast)
             Mem_cpy(pChar->pClubSet->apSkins[i]->aParts[(u32)j], pChoices->aSkinParts[i],
                     SkinPart_GetNumParts(pChar->pClubSet->apSkins[i]) * sizeof(SkinChoice));
             Mem_cpy(pChar->pClubSet->apSkins[i]->aSets[(u32)j], pChoices->aSkinSets[i],
@@ -298,12 +296,12 @@ static s32 SkinPart_GetNumPartVariants(Skin* pSkin, int nPart) {
 // A variant's number of options.
 static s32 SkinPart_GetNumPartOptions(Skin* pSkin, int nPart, int nVariant) {
     SkinDesc* pDesc;
+    SkinVariant* pVariant;
 
     if (pSkin == NULL || pSkin->pModel == NULL) return 0;
     pDesc = pSkin->pModel->pDesc;
-    // fake match: the cast to the field's own type gives EA's (i * 0x18 + 8) lwzx; perhaps EA's field
-    // was untyped (SkinPart_FixupDesc turns the file's offsets into pointers)
-    return ((SkinVariant*)pDesc->pVariants)[nVariant + pDesc->pParts[nPart].nFirst].nOptions;
+    pVariant = &pDesc->pVariants[nVariant + pDesc->pParts[nPart].nFirst];
+    return pVariant->nOptions;
 }
 
 // Picks a part's variant (-1, none, when out of range) in copy 3, or in all four copies when
@@ -323,7 +321,6 @@ void SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant) {
                 nVariant = -1;
             }
             if (SkinPart_GetChangeAllCopies()) {
-                // fake match: `!=` (`i < 4` unrolls to add + stw, EA's is stwx)
                 for (i = 0; i != 4; i++) {
                     pSkin->aParts[i][nPart].nVariant = nVariant;
                 }
@@ -357,7 +354,6 @@ static void SkinPart_ChoosePartOption(Skin* pSkin, int nPart, int nOption) {
             }
         }
         if (SkinPart_GetChangeAllCopies()) {
-            // fake match: `!=` (`i < 4` unrolls to add + stw 4(r3), EA's is addi + stwx)
             for (i = 0; i != 4; i++) {
                 pSkin->aParts[i][nPart].nOption = nOption;
             }
@@ -431,6 +427,7 @@ static s32 SkinPart_GetNumSetVariants(Skin* pSkin, int nSet) {
 // A set variant's number of options.
 static s32 SkinPart_GetNumSetOptions(Skin* pSkin, int nSet, int nVariant) {
     SkinDesc* pDesc;
+    SkinDesc7C* pVariant;
     s32 nFirst;
 
     if (pSkin != NULL && pSkin->pModel != NULL) {
@@ -438,8 +435,8 @@ static s32 SkinPart_GetNumSetOptions(Skin* pSkin, int nSet, int nVariant) {
         if (pDesc != NULL && nSet < pDesc->n70 && nSet >= 0) {
             nFirst = pDesc->p74[nSet].n10;
             if (nFirst >= 0 && nFirst < pDesc->n78) {
-                // fake match: the cast, as in SkinPart_GetNumPartOptions
-                return ((SkinDesc7C*)pDesc->p7C)[nFirst + nVariant].n08;
+                pVariant = &pDesc->p7C[nFirst + nVariant];
+                return pVariant->n08;
             }
             return 0;
         }
@@ -461,7 +458,6 @@ void SkinPart_ChooseSet(Skin* pSkin, int nSet, int nVariant, int nOption) {
         nOption = -1;
     }
     if (SkinPart_GetChangeAllCopies()) {
-        // fake match: `!=` (`i < 4` unrolls to add + stw, EA's is addi + stwx)
         for (i = 0; i != 4; i++) {
             pSkin->aSets[i][nSet].nVariant = nVariant;
             pSkin->aSets[i][nSet].nOption = nOption;
@@ -883,22 +879,19 @@ static s32 SkinPart_GetNumVariantLinks(Skin* pSkin, int nPart, int nVariant) {
     return pDesc->pVariants[nVariant + pDesc->pParts[nPart].nFirst].nLinks;
 }
 
-// fake match: an identity read; gives EA's operand order for add r0, r0, r6.
-static inline int fn_800CDF80_Read(int n) { return n; }
-
 // Applies link nLink of variant nVariant of part nPart: the part the link names (when the skin has
 // it) gets the link's option (SkinPart_ChoosePartOption). SkinPart_ChoosePartVariant applies each
 // link of the variant it picks, so choosing "GloveOff" can change another part too.
 static void SkinPart_ApplyVariantLink(Skin* pSkin, int nPart, int nVariant, int nLink) {
     SkinDesc* pDesc;
+    SkinVariant* pVariant;
     SkinLink* pLink;
     s32 nOther;
 
     if (pSkin == NULL) return;
     pDesc = pSkin->pModel->pDesc;
-    // fake match: the cast, as in SkinPart_GetNumPartOptions
-    pLink = &pDesc->pLinks[((SkinVariant*)pDesc->pVariants)[nVariant + pDesc->pParts[nPart].nFirst].nFirstLink
-                           + fn_800CDF80_Read(nLink)];
+    pVariant = &pDesc->pVariants[nVariant + pDesc->pParts[nPart].nFirst];
+    pLink = &pDesc->pLinks[pVariant->nFirstLink + nLink];
     nOther = SkinPart_FindPart(pSkin, pLink->uPart);
     if (nOther >= 0 && nOther < SkinPart_GetNumParts(pSkin)) {
         SkinPart_ChoosePartOption(pSkin, nOther, pLink->nOption);
@@ -976,45 +969,6 @@ void SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget) {
     }
 }
 
-// fake match: keep the set loop's counter as an inlined local so its register follows the
-// pointer-induction temporary; the loop body and all writes are unchanged.
-static inline void fn_800CE224_Loop(Skin* pSkin, SkinDesc14* pEntry, SkinDesc* pDesc, int nCopy,
-                                    int* pj, SkinDesc74** ppSet, s32* pbChanged, s32* pnUV,
-                                    int* pnVariant) {
-    int i;
-    int k;
-    SkinDesc7C* pVariant;
-    s32 nOption;
-    s32 n;
-
-    // fake match: the repeated nUV zero and parallel k counter keep EA's induction zero loads.
-    for (i = (*pnUV = 0), k = 0; i < pDesc->n70; k++, i++) {
-        (*ppSet) = &pDesc->p74[k];
-        for ((*pj) = 0; (*pj) < (*ppSet)->n0C; (*pj)++) {
-            if (pEntry->uId == pDesc->p84[(*ppSet)->n14 + (*pj)]) {
-                (*pnVariant) = SkinPart_GetSetVariant(pSkin, i, nCopy);
-                nOption = SkinPart_GetSetOption(pSkin, i, nCopy);
-                n = SkinPart_GetSetVariantUVIndex(pSkin, i, (*pnVariant));
-                if (n >= 0) {
-                    (*pnUV) = n;
-                }
-                if ((*pnVariant) >= 0 && (*pnVariant) < SkinPart_GetNumSetVariants(pSkin, i)) {
-                    pVariant = &pDesc->p7C[(*ppSet)->n10 + (*pnVariant)];
-                    if (nOption >= 0 && nOption < SkinPart_GetNumSetOptions(pSkin, i, (*pnVariant))) {
-                        pEntry->n18 = pVariant->n0C + nOption;
-                    } else {
-                        pEntry->n18 = -1;
-                    }
-                    if ((*pnVariant) > 0) {
-                        (*pbChanged) = 1;
-                        pEntry->uId = pDesc->p84[(*pnVariant) * (*ppSet)->n0C + (*pj) + (*ppSet)->n14];
-                    }
-                }
-            }
-        }
-    }
-}
-
 // Patches a material entry (a copy of a SkinDesc.pMaterialEntries entry) for the sets as copy nCopy
 // chooses them. A set lists texture name codes per variant (SkinDesc.p84, n0C per variant); an entry
 // using one of the first variant's names takes the chosen variant's name in its place and the chosen
@@ -1031,13 +985,41 @@ s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinDesc14* pEntry, u8** ppOu
     s32 bChanged;
     s32 nUV;
     SkinDescB8* pB8;
+    s32 i;
+    SkinDesc7C* pVariant;
+    s32 nOption;
+    s32 n;
 
     bChanged = 0;
     if (pSkin == NULL || pSkin->pModel == NULL || (pDesc = pSkin->pModel->pDesc) == NULL || pEntry == NULL) {
         return 0;
     }
     nUV = 0;
-    fn_800CE224_Loop(pSkin, pEntry, pDesc, nCopy, &j, &pSet, &bChanged, &nUV, &nVariant);
+    for (i = 0; i < pDesc->n70; i++) {
+        pSet = &pDesc->p74[i];
+        for (j = 0; j < pSet->n0C; j++) {
+            if (pEntry->uId == pDesc->p84[pSet->n14 + j]) {
+                nVariant = SkinPart_GetSetVariant(pSkin, i, nCopy);
+                nOption = SkinPart_GetSetOption(pSkin, i, nCopy);
+                n = SkinPart_GetSetVariantUVIndex(pSkin, i, nVariant);
+                if (n >= 0) {
+                    nUV = n;
+                }
+                if (nVariant >= 0 && nVariant < SkinPart_GetNumSetVariants(pSkin, i)) {
+                    pVariant = &pDesc->p7C[pSet->n10 + nVariant];
+                    if (nOption >= 0 && nOption < SkinPart_GetNumSetOptions(pSkin, i, nVariant)) {
+                        pEntry->n18 = pVariant->n0C + nOption;
+                    } else {
+                        pEntry->n18 = -1;
+                    }
+                    if (nVariant > 0) {
+                        bChanged = 1;
+                        pEntry->uId = pDesc->p84[nVariant * pSet->n0C + j + pSet->n14];
+                    }
+                }
+            }
+        }
+    }
     if (pEntry->uFlags & SKINDESC14_UV_FROM_SETS) {
         if (pEntry->n16 > 0) {
             if (nUV < 0 || nUV >= pEntry->n16) {
@@ -1074,23 +1056,6 @@ static void SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, u8
     (*pnList)++;
 }
 
-// fake match: SkinPart_ListOptionTextures's inner loop as an inline, everything it writes passed
-// by pointer; its pIndex parameter is a frontend variable, numbered after the hoisted p5C offset
-// (EA's register order). Same statements, same order.
-static inline void fn_800CE52C_Loop(Skin* pSkin, SkinDesc* pDesc, s32* pIndex, s32 nIndices,
-                                    SkinListEntry* aList, s32* pnList, int nCopy, SkinDesc14* pEntry,
-                                    u8** ppRecolor, s32* pnMode, int* pj) {
-    for (*pj = 0; *pj < nIndices; (*pj)++) {
-        if (!(pDesc->pMaterialEntries[*pIndex].uFlags & SKINDESC14_UNTEXTURED)) {
-            Mem_cpy(pEntry, &pDesc->pMaterialEntries[*pIndex], sizeof(SkinDesc14));
-            *ppRecolor = NULL;
-            SkinPart_ApplySetsToMaterialEntry(pSkin, pEntry, ppRecolor, pnMode, nCopy);
-            SkinPart_AddToTexList(pEntry->uId, aList, pnList, *ppRecolor, *pnMode);
-        }
-        pIndex++;
-    }
-}
-
 // Adds to a texture list the textures option n (a SkinDesc.p5C entry) draws with: the material
 // entries of its meshes (p6C to p44 to p20 to pMaterialEntries; SKINDESC14_UNTEXTURED ones
 // skipped), each patched for copy nCopy's chosen sets (SkinPart_ApplySetsToMaterialEntry) and with
@@ -1103,6 +1068,7 @@ static void SkinPart_ListOptionTextures(Skin* pSkin, int n, SkinListEntry* aList
     s32 nFirst;
     int i;
     int j;
+    s32* pIndex;
     s32 nIndices;
     s32 n44;
     SkinDesc* pDesc;
@@ -1115,8 +1081,15 @@ static void SkinPart_ListOptionTextures(Skin* pSkin, int n, SkinListEntry* aList
             p44 = &pDesc->p44[n44];
             if (p44->n8 != 0) {
                 nIndices = pDesc->p28[p44->nC].n0;
-                fn_800CE52C_Loop(pSkin, pDesc, &pDesc->p20[p44->n4], nIndices, aList, pnList, nCopy,
-                                 &entry, &pRecolor, &nMode, &j);
+                pIndex = &pDesc->p20[p44->n4];
+                for (j = 0; j < nIndices; j++) {
+                    if (!(pDesc->pMaterialEntries[pIndex[j]].uFlags & SKINDESC14_UNTEXTURED)) {
+                        Mem_cpy(&entry, &pDesc->pMaterialEntries[pIndex[j]], sizeof(SkinDesc14));
+                        pRecolor = NULL;
+                        SkinPart_ApplySetsToMaterialEntry(pSkin, &entry, &pRecolor, &nMode, nCopy);
+                        SkinPart_AddToTexList(entry.uId, aList, pnList, pRecolor, nMode);
+                    }
+                }
             }
         }
     }
@@ -1183,9 +1156,6 @@ static s32 SkinPart_ListChosenTextures(Skin** apSkins, int nSkins, SkinListEntry
     return nList;
 }
 
-// fake match: an identity read; it gives EA's register order.
-static inline SkinDesc* fn_800CE8C0_Read(SkinDesc* p) { return p; }
-
 // Lists every texture any option of the skins' parts can use (patched for copy 0's chosen sets),
 // each once with its recolouring, in a new *ppList (MEMTYPE_HIGH; the caller frees it). Returns the
 // list's length. Character_LoadTextures loads only these outside the front end.
@@ -1208,9 +1178,9 @@ s32 SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList)
     *ppList = Circular_MemAllocFunc(n * sizeof(SkinListEntry), MEMTYPE_HIGH, 0, "SkinPart.c", 2068);
     nList = 0;
     for (i = 0; i < nSkins; i++) {
-        if (apSkins[i] != NULL && apSkins[i]->pModel != NULL &&
-            (pDesc = fn_800CE8C0_Read(apSkins[i]->pModel->pDesc)) != NULL) {
+        if (apSkins[i] != NULL && apSkins[i]->pModel != NULL && apSkins[i]->pModel->pDesc != NULL) {
             pSkin = apSkins[i];
+            pDesc = pSkin->pModel->pDesc;
             for (j = 0; j < SkinPart_GetNumParts(pSkin); j++) {
                 for (k = 0; k < SkinPart_GetNumPartVariants(pSkin, j); k++) {
                     n = k + pDesc->pParts[j].nFirst;

@@ -15,8 +15,6 @@
 #include "game/modes/pgatoursim.h"
 #include "game/modes/pgatour.h"
 
-#pragma explicit_zero_data on
-
 static PgaEntrantMC* GetEntrantMCPtr(int nPlayer, int nEntrant);
 static void GM_PgaTourSim_PassEntrant(int nPlayer, int nEntrant);
 static s32  CalculateCutRow(int nPlayer);
@@ -52,7 +50,7 @@ static void PGATourSimulation_LoadPGSTFromStream(TStreamData* pObject);
 // (nStat -1 outside one).
 PgaStatSort gPgaStatSort = { -1, 0 };
 // The player whose profile the score sort comparisons read, set around the score order's qsorts.
-int gPgaScoreSortPlayer = 0;
+PgaScoreSort gPgaScoreSort = { 0 };
 u8 gbStatsDirty = 1;            // the statistics need working out again (CalcAllStatsIfDirty)
 u8 gbScoresDirty = 1;           // the score order needs sorting again (CalcScoreRankingsIfDirty)
 
@@ -1338,10 +1336,10 @@ static void CalcScoreRankings(int nPlayer) {
     for (i = nEntrants; i < PGA_MAX_ENTRANTS; i++) {
         gPgaScoreRanking.aEntrant[i] = -1;
     }
-    gPgaScoreSortPlayer = nPlayer;
+    gPgaScoreSort.nPlayer = nPlayer;
     qsort(gPgaScoreRanking.aEntrant, nEntrants, sizeof(gPgaScoreRanking.aEntrant[0]),
           TournamentRankIncreasing);
-    gPgaScoreSortPlayer = 0;
+    gPgaScoreSort.nPlayer = 0;
     nPrevScore = 0;
     nRank = 0;
     for (i = 0; i < nEntrants; i++) {
@@ -1375,13 +1373,13 @@ static void CalcScoreRankingsForCutEntrants(int nPlayer) {
     s32 nPrevScore;
 
     if (nEntrants == 0) return;
-    gPgaScoreSortPlayer = nPlayer;
+    gPgaScoreSort.nPlayer = nPlayer;
     nCutRow = FindFirstCutEntrantIndex(nPlayer);
     if (nCutRow != -1) {
         qsort(&gPgaScoreRanking.aEntrant[nCutRow], nEntrants - nCutRow, sizeof(gPgaScoreRanking.aEntrant[0]),
               TournamentRankIncreasingForCutEntrants);
     }
-    gPgaScoreSortPlayer = 0;
+    gPgaScoreSort.nPlayer = 0;
     nPrevScore = 0;
     nRank = 0;
     for (i = 0; i < nEntrants; i++) {
@@ -1874,7 +1872,7 @@ static s32 StatRankDecreasing(const void* pA, const void* pB) {
     return nRet;
 }
 
-// The score sort comparisons (gPgaScoreSortPlayer is the player). Lower scores first, then by name.
+// The score sort comparisons (gPgaScoreSort.nPlayer is the player). Lower scores first, then by name.
 
 // The score sort of CalcScoreRankings (qsort over entrant numbers; lbl_80281848 gives the player):
 // lower score to par first, counting the holes each entrant has finished; a cut entrant sorts as
@@ -1890,7 +1888,7 @@ static s32 TournamentRankIncreasing(const void* pA, const void* pB) {
 
     nEntrantA = *(const s32*)pA;
     nEntrantB = *(const s32*)pB;
-    nPlayer = gPgaScoreSortPlayer;
+    nPlayer = gPgaScoreSort.nPlayer;
     pEntrantA = GetEntrantMCPtr(nPlayer, nEntrantA);
     pEntrantB = GetEntrantMCPtr(nPlayer, nEntrantB);
     nScoreA = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrantA, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrantA));
@@ -1920,7 +1918,7 @@ static s32 TournamentRankIncreasing(const void* pA, const void* pB) {
 static s32 TournamentRankIncreasingForCutEntrants(const void* pA, const void* pB) {
     int nEntrantA = *(const s32*)pA;
     int nEntrantB = *(const s32*)pB;
-    int nPlayer = gPgaScoreSortPlayer;
+    int nPlayer = gPgaScoreSort.nPlayer;
     PgaEntrantMC* pEntrantA = GetEntrantMCPtr(nPlayer, nEntrantA);
     PgaEntrantMC* pEntrantB = GetEntrantMCPtr(nPlayer, nEntrantB);
     s32 nScoreA = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrantA, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrantA));

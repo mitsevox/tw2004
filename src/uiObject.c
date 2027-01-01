@@ -12,9 +12,7 @@
 #include "golfer.h"
 #include "charstate.h"
 
-#pragma explicit_zero_data on
 f32        gUIObjLookAtTarget[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // where the display's camera looks
-#pragma explicit_zero_data reset
 
 UIObjSettings gUIObjSettings[2];        // per view: the display's place, tilt, scale and roll
 f32        gUIObjBoostRingSize[8];      // per boost level: its ring's size now
