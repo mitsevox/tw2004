@@ -1013,7 +1013,7 @@ config.libs = [
             Object(Matching, "uiTransform.c"),
             Object(Matching, "GoLightFogEnv.c"),
             Object(Matching, "goballfx.c"),
-            Object(Matching, "GoObjShadow.c"),
+            Object(Matching, "GoBallShadow.c"),
             Object(Matching, "GoShaderObject_Particle_Gc.c"),
             Object(Matching, "LLTime.c"),
             Object(Matching, "CharAnim.c"),

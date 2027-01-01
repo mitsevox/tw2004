@@ -1120,7 +1120,7 @@ The fixes that come up most often. Each points to its full entry below.
     is folded away and emits nothing; `x + 1.0f` works. Linked this way: Code8009B340, ScreenClear,
     GoCamCont, GoCamera, GoLighting, CharAnim. Inlining the callee is not the cause.
   - A string literal lands in `.sdata` where its function is compiled: data defined before that function
-    comes first (GoObjShadow). `.sbss` definitions go in reverse address order.
+    comes first (GoBallShadow). `.sbss` definitions go in reverse address order.
   - A redundant `(T*)a - (T*)b` size in a `memset` is not folded to a constant and breaks the link; use a
     sum of `sizeof`s (`offsetof` is not on the game include path).
 - **[verified] Link: `.sbss` defined last-first also flips chained assignments.** With the globals in

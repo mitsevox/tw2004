@@ -83,6 +83,7 @@ GameUICommands.c	open
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	open		
+GoBallShadow.c	open		
 GoBreakLine.c	open		
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
@@ -101,7 +102,6 @@ GoGreenGrid.c	open
 GoHoleLoader.c	open		
 GoLightFogEnv.c	open		
 GoLighting.c	open		
-GoObjShadow.c	open		
 GoPostFx.c	open		
 GoRenderCtx_Gc.c	open		
 GoRenderSurface.c	open		

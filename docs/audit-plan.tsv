@@ -316,7 +316,7 @@ order	area	file	task	scope	state
 311	Rendering	Code800BA940.c	pass	the whole file	open
 312	Rendering	GoLightFogEnv.c	pass	the whole file	open
 313	Rendering	LLDisSt_Gc.c	pass	the whole file	open
-314	Rendering	GoObjShadow.c	pass	the whole file	open
+314	Rendering	GoBallShadow.c	pass	the whole file	open
 315	Rendering	goballfx.c	pass	the whole file	open
 316	Rendering	SunFlr.c	pass	the whole file	open
 317	Rendering	LLPrims_Gc.c	pass	the whole file	open
