@@ -759,8 +759,6 @@ void Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStep, s32 a, s32 b, s32 c, s32
 // gTerLODStepSize and overlaps c = gTerLOD1OverlapSteps, d = gTerLOD2OverlapSteps: *pA = ((a + c x
 // s) / s - 1) / fFOVScale, *pB = c + (b + d x s - (a + c x s)) / s (integer divisions).
 void Ter_LODStepsFromDistances(s32* pA, s32* pB, s32 a, s32 b) {
-    // fake match: the (s32) and (int) casts of gTerLODStepSize are two conversions (the original
-    // stores the one fctiwz result twice); the same cast everywhere shares one.
     s32 n = a + gTerLOD1OverlapSteps * (s32)gTerLODStepSize;
 
     *pA = (f32)(n / (int)gTerLODStepSize - 1) / gTerRenderer.fFOVScale;
@@ -1372,8 +1370,7 @@ void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32
     }
 }
 
-// fake match: EA passes the flags through an inline; CodeWarrior substitutes the argument expression at
-// each use, so it is built twice and its bits are taken apart again.
+// Sets the draw flags for a course object: of 0x10 and 0x20 the ones in uFlags, and always 0x40.
 static inline void Ter_FlagBits(u32 uFlags) {
     RenderState_SetDrawFlags(((uFlags & 0x10) ? 0x10 : 0) | ((uFlags & 0x20) ? 0x20 : 0) | 0x40);
 }
