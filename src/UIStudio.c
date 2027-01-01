@@ -997,8 +997,8 @@ void UISGetActiveScreen(UISInfoT* pInfo, u16* pGroupID, u16* pScreenID) {
 }
 
 // Runs the queued events, makes the screen named by the last ModalStack record current, then sends
-// event Channel to it (or to every screen when AllScreens is set) unless the screen has taken it
-// already; with Message < 0 it is sent again.
+// controller Channel's Message to it, or to every screen when AllScreens is set. A screen that ignores
+// the controller (ControllerDisable) is skipped, except for controller 0's negative messages.
 void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens) {
     s32 idxModals;
     u32 idxScreen;
@@ -1033,7 +1033,7 @@ void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void
     }
 }
 
-// Sends event Channel to the current screen, or to every screen when AllScreens is set. Event -8 skips
+// Sends Message to the current screen, or to every screen when AllScreens is set. Message -8 skips
 // a screen that is being unloaded.
 void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Channel, u32 Message,
                               s32 nParam, void* pParam, u8 AllScreens) {

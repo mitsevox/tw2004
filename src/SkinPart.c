@@ -1015,7 +1015,8 @@ s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8
                     }
                     if (nVariant > 0) {
                         bChanged = 1;
-                        pEntry->uId = pDesc->pSetTexIds[nVariant * pSet->nTexIdsPerVariant + j + pSet->nFirstTexId];
+                        pEntry->uId = pDesc->pSetTexIds[nVariant * pSet->nTexIdsPerVariant + j
+                                                        + pSet->nFirstTexId];
                     }
                 }
             }

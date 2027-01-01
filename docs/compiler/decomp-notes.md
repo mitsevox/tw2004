@@ -1646,6 +1646,5 @@ are for code built with GCC 2.95 at -O0 (SN ProDG), kept for reference.
   all four units (`-pragma "pool_data on" -inline auto,deferred -str reuse,readonly`) ties the
   per-file flags exactly; no flag/pragma/compiler moves the kept-copy pattern, which is a copy
   whose destination has a second definition in EA's source.
-- **[verified] File-wide `opt_propagation off` keeps consecutive `x |= c` statements separate**
-  (the frontend otherwise merges them into one `ori`): uiText UIText_Draw 2 -> 0, no function worse.
-  A one-file flag: on the after-100% flag audit list.
+- **[verified] An enum-typed flags variable keeps consecutive `x |= c` statements separate** (on a plain
+  integer the frontend merges them into one `ori`): uiText UIText_Draw matches with no file flag.

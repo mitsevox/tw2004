@@ -6,7 +6,7 @@
 
 void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 HINT,
                  s32 nParam, s32* pParam);
-char* _WriteFloat(char* buf, char* eob, s32 width, s32 precision, f32 fval);
+static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precision);
 
 // .bss, reverse address order
 UISColorVectorT _MultiplerColorFactor;
@@ -268,7 +268,7 @@ void UISSetColorAdditive(f32 r, f32 g, f32 b, f32 a) {
 
 // Writes fval with precision decimals (6 when negative), padded with spaces to width characters, into
 // buf up to eob. Returns the end of what it wrote.
-char* _WriteFloat(char* buf, char* eob, s32 width, s32 precision, f32 fval) {
+static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precision) {
     char revStr[64];
     s32 nDigits;
     s32 sign;
@@ -458,7 +458,7 @@ s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, const UISPa
                 buf = _WriteInt(buf, eob, u, width, pad, bUnsigned);
                 continue;
             case 'f':
-                buf = _WriteFloat(buf, eob, width, precision, pParam[iParam++].fValue);
+                buf = _WriteFloat(pParam[iParam++].fValue, buf, eob, width, precision);
                 continue;
             case 'X':
             case 'p':

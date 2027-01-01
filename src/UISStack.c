@@ -730,10 +730,10 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStackState->pStack[-2] = n;
             break;
         }
-        case UIS_EVENTSON:  // clear the screen's event mask
+        case UIS_EVENTSON:  // the screen listens to every controller
             pScreen->ControllerDisable = 0;
             break;
-        case UIS_EVENTSOFF:  // set every bit of it
+        case UIS_EVENTSOFF:  // the screen ignores every controller
             pScreen->ControllerDisable = -1;
             break;
         case UIS_DOMODAL:  // call a screen and wait for it: the script pauses in a ModalStack record
@@ -1233,7 +1233,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                                pInfo, UISThreadAction_MoveScreen, &ThreadInfo, 0, NULL);
             break;
         }
-        case UIS_ENABLE_CONTROLLER: {  // set or clear a bit of the screen's event mask (-1: all)
+        case UIS_ENABLE_CONTROLLER: {  // set or clear a controller's bit in ControllerDisable (-1: all)
             s32 n;
             s32 bOn;
             u32 uBits;
@@ -1248,7 +1248,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             }
             break;
         }
-        case UIS_IS_CONTROLLER_ENABLED: {  // whether a bit of the event mask is clear
+        case UIS_IS_CONTROLLER_ENABLED: {  // whether the screen listens to a controller
             s32 n;
 
             n = *--pStackState->pStack;
