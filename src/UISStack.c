@@ -954,7 +954,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             nDims = pArr[0];
             for (i = 1; i <= nDims; i++) {
                 s32 n;
-                s32 dimSize;  // name: Madden 2003 STABS
+                s32 dimSize;
 
                 n = pStack[-(i + bOnStack)];
                 dimSize = pArr[i];
@@ -1032,7 +1032,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             nDims = pArr[0];
             for (i = 1; i <= nDims; i++) {
                 s32 n;
-                s32 dimSize;  // name: Madden 2003 STABS
+                s32 dimSize;
 
                 n = pStack[-(i + 1 + bOnStack)];
                 dimSize = pArr[i];

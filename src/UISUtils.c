@@ -4,8 +4,8 @@
 
 #include "frontend/uistudio.h"
 
-void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 HINT,
-                 s32 nParam, s32* pParam);
+static void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl,
+                        u32 HINT, s32 nParam, s32* pParam);
 static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precision);
 
 // .bss, reverse address order
@@ -136,7 +136,7 @@ u8* UISFindSubControlEventPC(UISControlT* pControl, u16 idxControl, u32 EventID)
 #pragma scheduling reset
 
 // The node's handler of the kind marked 0x4000 for an event.
-u8* _UISFindHintPC(UISControlT* pControl, u32 HintID) {
+static u8* _UISFindHintPC(UISControlT* pControl, u32 HintID) {
     u32 idxMap;
     for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
         UISMapT* pMap = &pControl->Maps[idxMap];
@@ -382,8 +382,9 @@ static inline char* _SameString(char* p) {
     return p++;
 }
 
-// Formats fmt with pParam into buf (destSize bytes). Returns the length written, or -1.
-s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, const UISParamT* pParam) {
+// The studio's printf: formats fmt with pParam into buf (destSize bytes). Takes %c %s %d %i %u %f %x
+// %X %p, with '-', '0', a width and a precision. Returns the length written, or -1.
+static s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, const UISParamT* pParam) {
     char* eob;
     s32 iParam;
     s32 caseDelta;
@@ -560,8 +561,8 @@ void UISMoveScreenDrawPosition(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 i
 
 // Runs the 0x4000 handlers for an event of node idxControl and of every node it links to, the linked
 // nodes first.
-void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 HINT,
-                 s32 nParam, s32* pParam) {
+static void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl,
+                        u32 HINT, s32 nParam, s32* pParam) {
     UISControlT* pControl;
     u32 idxMap;
     u8* pcEvent;

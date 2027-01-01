@@ -6,7 +6,7 @@
 
 // Runs the screen file's start entries that have not run yet, then every handler under node
 // idxControl; a handler run with message -1 is marked as run.
-void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
+static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
     UISControlT* pControl;
     u32 idxLayer;
     UISLayerT* pLayer;
@@ -52,7 +52,8 @@ void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 
 
 // Looks under a node (contextType 8) or a group (contextType 7) for the one pTarget belongs to and records it
 // as pTarget's owner. Returns -1 when it is not found.
-s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 contextType, void* pContext) {
+static s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 contextType,
+                                void* pContext) {
     UISControlT* pControl;
     UISLayerT* pLayer;
     UISObjT* pObj;
@@ -115,8 +116,8 @@ s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 cont
 
 // Runs every handler under a node (uChangeType 8) or a group (uChangeType 7) with message -4 and a
 // pointer to uNewVisibility. Without bFirstPass, nodes and groups whose info has no owner are skipped.
-void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, s32 uChangeType,
-                      void* pChange, u8 bFirstPass) {
+static void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, s32 uChangeType,
+                             void* pChange, u8 bFirstPass) {
     UISControlT* pControl;
     UISLayerT* pLayer;
     UISObjT* pObj;
@@ -168,7 +169,7 @@ void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, 
 
 // Hands node idxControl and every node it links to to the transform callback with operation action.
 // Operations 0 and 3 also reach groups whose info has no owner.
-void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u32 idxControl) {
+static void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u32 idxControl) {
     UISControlT* pControl;
     u32 idxLayer;
 
@@ -193,7 +194,7 @@ void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u32 idxC
 
 // Draws node idxControl and the nodes it links to: runs the screen file's start entries, then, if the
 // node is shown, draws its children with its own values folded into the studio's.
-void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
+static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
     UISControlT* pControl;
     u32 idxLayer;
     UISLayerT* pLayer;
@@ -329,7 +330,7 @@ s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, 
 // step script (if any) gives the step's scale, the variable moves by fStepValue times it, and once it
 // reaches fEndValue the function finishes and its done script (or the first node's event -14
 // handler) runs.
-void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
+static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
     u32 uMsCopy;
     u32 numRateFncs;
     s32* pArg1;
@@ -436,7 +437,7 @@ static inline void* UISFile_Fix(UISScrDataT* pFile, void* p) {
 // link word names its Strings entry by pointer (0 when out of range). Returns 1, or -1 when the
 // file was already fixed up (its node table then lies after its start).
 // fake match: the file's address is copied through nBase1 to nBase6 by ORs with itself and 64-bit casts.
-s32 PatchScrData(UISScrDataT* pNewBase) {
+static s32 PatchScrData(UISScrDataT* pNewBase) {
     u32 nOff;
     u32 nBase1;
     u32 idxControl;
@@ -728,7 +729,7 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
 // Goes to a screen. A loaded one is brought back; otherwise it is loaded, and with bModal (forced
 // while ModalStack holds records) a ModalStack record is pushed for it that remembers the screen that was
 // current and the new screen's first node. Returns what UISInternalLoadScreen returned.
-s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 nParams, s32* pParams) {
+static s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 nParams, s32* pParams) {
     s16 iActiveGroup;
     UISModalStackT* pModal;
     s16 iActiveScreen;
@@ -828,7 +829,7 @@ s32 UISLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams, s32* p
 // Called before a screen is unloaded. If the last ModalStack record names the screen, it is dropped:
 // the screen it holds becomes current, and its paused script runs on with iRetVal on the top of its
 // stack. Returns 0 when an older record names the screen, or holds it: it cannot go yet.
-u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal) {
+static u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal) {
     s32 nModals;
     UISModalStackT* pModalStack;
     UISScreenT* pScreen;
@@ -1113,7 +1114,7 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
     u32 idxScreen;
     UISControlInfoT* pOldEnabled;
     UISControlT* pCheck;
-    UISMapT* pMap; // name: Madden 2003 STABS
+    UISMapT* pMap;
     s32 idxMap;
     s32 nNode16;
     void* pcEvent;
@@ -1225,8 +1226,8 @@ void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 S
     }
 }
 
-// Runs _ParseVisibility on pTarget in pScreen, unless _DetermineVisibility finds pTarget's switch
-// already set as uNewVisibility asks (or not at all).
+// Meant to run _ParseVisibility on pTarget in pScreen when its switch is not yet as uNewVisibility
+// asks; _DetermineVisibility never finds the target, so nothing changes.
 void UISUpdateVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 targType, void* pTarget,
                          s32 uNewVisibility) {
     s32 iOldVisiblity;
@@ -1235,8 +1236,7 @@ void UISUpdateVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 targType, voi
     if (pScreen == NULL || pScreen->pScrData == NULL || pTarget == NULL) {
         return;
     }
-    // EA passes the address of pTarget itself as the info to look for; _DetermineVisibility writes
-    // the owner it finds into it.
+    // the address of pTarget itself is passed, which no node's info matches: the answer is always -1
     iOldVisiblity = _DetermineVisibility(pScreen, (UISControlInfoT*)&pTarget, 8, pScreen->pScrData->Controls);
     nOn = uNewVisibility != 0;
     if (iOldVisiblity != -1 && iOldVisiblity != nOn) {
