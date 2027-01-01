@@ -391,7 +391,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
     gPlayers[nPlayer].ball.nState       = 0;
     GameEffects_ResetGameEffectSettings();
     SW_vInitSwing(nPlayer);
-    gPlayers[nPlayer].swing.tcsInitialized = 1;
+    gPlayers[nPlayer].tcsInitialized = 1;
     TARGET_ResetMomentums(nPlayer);
     if (gpGame->bAIPreshotSetup != 0) {
         TARGET_SetupTarget(nPlayer);
@@ -486,9 +486,9 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
     STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
     SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
-    if (gPlayers[nPlayer].swing.tcsInitialized == 0) {
+    if (gPlayers[nPlayer].tcsInitialized == 0) {
         SW_vInitSwing(nPlayer);
-        gPlayers[nPlayer].swing.tcsInitialized = 1;
+        gPlayers[nPlayer].tcsInitialized = 1;
     }
     nView = gPlayers[nPlayer].nView[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0xC, nPlayer, nView);
@@ -650,8 +650,8 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
 }
 
 static void STATEFUNC_SwingExit(int nPlayer) {
-    if (gPlayers[nPlayer].swing.tcsInitialized != 0) {
-        gPlayers[nPlayer].swing.tcsInitialized = 0;
+    if (gPlayers[nPlayer].tcsInitialized != 0) {
+        gPlayers[nPlayer].tcsInitialized = 0;
     }
 }
 
@@ -939,7 +939,7 @@ static void STATEFUNC_GreenExit(int nPlayer) {
 // kept in ballBefore as nobody's ball - the ghost that draws the preview. Everything the
 // player had (shot block, ball, controller) is put back afterwards.
 static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
-    u8    shotSaved[0x5C];
+    u8    shotSaved[PLAYER_SPAN_SIZE(nClub, savedShotType)];
     Ball  ballSaved;
     Ball* pBall;
     u8*   pShot;
@@ -948,7 +948,7 @@ static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 5, nPlayer,
                                    gPlayers[nPlayer].nView[0]);
     pShot =(u8*)&gPlayers[nPlayer].nClub;
-    Mem_cpy(shotSaved, pShot, 0x5C);   // the shot block, nClub..unk3AD
+    Mem_cpy(shotSaved, pShot, PLAYER_SPAN_SIZE(nClub, savedShotType));
     Caddie_ApplyTip(nPlayer);
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&ballSaved, pBall, sizeof(Ball));
@@ -959,7 +959,7 @@ static void STATEFUNC_GreenWatchRollInit(int nPlayer) {
     Mem_cpy(&gPlayers[nPlayer].ballBefore, pBall, sizeof(Ball));
     gPlayers[nPlayer].ballBefore.nPlayer = -1;
     Mem_cpy(pBall, &ballSaved, sizeof(Ball));
-    Mem_cpy(pShot, shotSaved, 0x5C);
+    Mem_cpy(pShot, shotSaved, PLAYER_SPAN_SIZE(nClub, savedShotType));
     REPLAY_Save(nPlayer);
     GUI_ToggleUI(nPlayer, 0);
 }

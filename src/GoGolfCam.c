@@ -155,7 +155,7 @@ void GolfCamera_InitZoomToAimCamera(View* pView, int nPlayer) {
     f32* pSub;
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vAim);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
     Ter_GetEnclosingGroundHeight(Ter_GetTGD(), pCam, &fLow, &fHigh);
     if (fLow < -60000.0f) {
         if (!(fHigh < -60000.0f)) {
@@ -242,7 +242,7 @@ void GolfCamera_ProcessZoomToAimCamera(View* pView, int nPlayer) {
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
     Vec3Copy(pCam, vOld);
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vTarget);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
     bMirror = GolfCamera_ZoomCamGetStartAndEndVecs(pView, nPlayer, pCam, vAim, vGoal);
     pCourse = Ter_GetTGD();
     fBase = gpCamTuning->fZoomToAimSpeed;
@@ -406,7 +406,7 @@ void GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer) {
     pSub = CameraController_GetCameraLookPoint(pView);
     pCourse = Ter_GetTGD();
     if (pCourse != NULL) {
-        LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vAim);
+        LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
         Ter_GetEnclosingGroundData(Ter_GetTGD(), pCam, &fLow, &pSurfaceLow, vNormalLow, &fHigh,
                                    &pSurfaceHigh, vNormalHigh);
         if (fLow < -60000.0f) {
@@ -515,7 +515,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(View* pView, int nPlayer) {
     pSub = CameraController_GetCameraLookPoint(pView);
     bArrived = 0;
     if (gSession.nPaused == 0) {
-        LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vTarget);
+        LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
         Vec3Copy(pCam, vOld);
         GolfCamera_ZoomCamGetStartAndEndVecs(pView, nPlayer, pCam, vAim, vGoal);
         pCourse = Ter_GetTGD();
@@ -2705,7 +2705,7 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(View* pView, int nPlayer, f32* pS
     TNetwork* pNet;
     bMoved = 0;
     Ter_GetTGD();
-    LLMath_CopyVec(gPlayers[nPlayer].vTargetCopy, vTarget);
+    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
     pBall = gPlayers[nPlayer].vBall;
     GolfCam_Vec3Sub(vTarget, pBall, vDir);
     vDir[1] = 0.0f;
@@ -3576,10 +3576,10 @@ u8 GolfCamera_ChooseSuperSwing(View* pView, int nPlayer) {
 
 // The knee (green-reading) camera zooming in while button 4 is held (STATEFUNC_KneeCamUpdate):
 // customShot.fDist steps up by 0.1 a frame, but stays at most 3 short of the flat distance from the
-// ball (vBall) to the aim point (vTarget2), and not below 0.
+// ball (vBall) to the aim point (originalTargetPos), and not below 0.
 void GolfCamera_ZoomGreenCamera(View* pView, int nPlayer) {
     f32 v[4];
-    GolfCam_Vec3Sub(gPlayers[nPlayer].vTarget2, gPlayers[nPlayer].vBall, v);
+    GolfCam_Vec3Sub(gPlayers[nPlayer].originalTargetPos, gPlayers[nPlayer].vBall, v);
     v[1] = 0.0f;
     if (pView->customShot.fDist + 0.1f < (f32)Math_Sqrt(LLMath_LengthSquared3(v)) - 3.0f) {
         pView->customShot.fDist += 0.1f;

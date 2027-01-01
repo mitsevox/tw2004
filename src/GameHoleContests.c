@@ -24,7 +24,7 @@ f32  gHoleContestPlayerResult[5];   // per player: the drive's length or the dis
 s32  gHoleContestPlaceDistance[5];  // by place: the result, -1 no result
 char gHoleContestPlaceName[5][14];  // by place: the name shown with the result
 s32  gHoleContestEverWon;           // set with gHoleContestWon and never cleared
-s32  gHoleContestWinner;            // the contest's winner (the first place), 5 = nobody
+s32  gHoleContestWinner;            // the contest's winner (the first place), or PLAYER_NONE
 u8   gHoleContestDecided;           // the contest on this hole is decided (HoleContest_PayWinner)
 u8   gHoleContestWon;               // a contest has a winner this round (HoleContest_RankResults), or
                                     // the hole in one was made
@@ -179,8 +179,8 @@ static f32 GameHoleContests_StrippedFn(f32 x) {
 }
 
 // A new hole (GM_InitForHole): every player's contest result cleared (-1.0), the result table
-// emptied, not decided and no winner (5); on the round's first hole (GM_OnFirstSelectedHole) also a
-// new round of contests (HoleContest_NewRound).
+// emptied, not decided and no winner (PLAYER_NONE); on the round's first hole (GM_OnFirstSelectedHole)
+// also a new round of contests (HoleContest_NewRound).
 void HoleContest_InitForHole(void) {
     int i;
     int n;
@@ -196,7 +196,7 @@ void HoleContest_InitForHole(void) {
         gHoleContestPlaceDistance[j] = 0;
     }
     gHoleContestDecided = 0;
-    gHoleContestWinner = 5;
+    gHoleContestWinner = PLAYER_NONE;
     if (GM_OnFirstSelectedHole()) {
         HoleContest_NewRound();
     }
@@ -268,7 +268,7 @@ static void HoleContest_RankResults(void) {
     s32 nIndex;
 
     if (HoleContest_IsHoleInOneHole()) return;
-    gHoleContestWinner = 5;
+    gHoleContestWinner = PLAYER_NONE;
     nRank = 0;
     aRank[0] = -1;
     aRank[1] = -1;
@@ -282,7 +282,7 @@ static void HoleContest_RankResults(void) {
     if (HoleContest_IsLongestDriveHole()) {
         for (j = 0; j < gNumPlayersSetUp; j++) {
             fBest = 0.0f;
-            nBest = 5;
+            nBest = PLAYER_NONE;
             for (i = 0; i < gNumPlayersSetUp; i++) {
                 if (aRank[(u32)i] == -1 && gHoleContestPlayerResult[(u32)i] != -1.0f
                     && gHoleContestPlayerResult[(u32)i] > fBest) {
@@ -290,7 +290,7 @@ static void HoleContest_RankResults(void) {
                     fBest = gHoleContestPlayerResult[(u32)i];
                 }
             }
-            if (nBest != 5) {
+            if (nBest != PLAYER_NONE) {
                 if (Player_IsCPU(nBest)) {
                     if (strcmp(gPlayers[nBest].golfer.szNick, "NA") != 0) {
                         strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].golfer.szNick);
@@ -340,7 +340,7 @@ static void HoleContest_RankResults(void) {
     if (HoleContest_IsClosestToPinHole()) {
         for (j = 0; j < gNumPlayersSetUp; j++) {
             fBest = 9999.0f;
-            nBest = 5;
+            nBest = PLAYER_NONE;
             for (i = 0; i < gNumPlayersSetUp; i++) {
                 if (aRank[(u32)i] == -1 && gHoleContestPlayerResult[(u32)i] != -1.0f
                     && gHoleContestPlayerResult[(u32)i] < fBest) {
@@ -348,7 +348,7 @@ static void HoleContest_RankResults(void) {
                     fBest = gHoleContestPlayerResult[(u32)i];
                 }
             }
-            if (nBest != 5) {
+            if (nBest != PLAYER_NONE) {
                 if (Player_IsCPU(nBest)) {
                     if (strcmp(gPlayers[nBest].golfer.szNick, "NA") != 0) {
                         strcpy(gHoleContestPlaceName[nRank], gPlayers[nBest].golfer.szNick);
@@ -394,7 +394,7 @@ static void HoleContest_RankResults(void) {
             }
         }
     }
-    if (gHoleContestWinner != 5) {
+    if (gHoleContestWinner != PLAYER_NONE) {
         gHoleContestWon = 1;
         gHoleContestEverWon = 1;
     }
@@ -430,7 +430,7 @@ void HoleContest_PayWinner(void) {
     CourseMoneyTracking money;
 
     gHoleContestDecided = 1;
-    if (gHoleContestWinner == 5) return;
+    if (gHoleContestWinner == PLAYER_NONE) return;
     if (!gHoleContestWon) return;
     Mem_set(&money, 0, sizeof(money));
     money.totalMoneyThisCourse = 2500;

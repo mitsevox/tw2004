@@ -113,14 +113,14 @@ void GM_InitModule_PreDataStream(void) {
         GM_ClearDataForNewGame();
         GM_InitializeCurrentHoleToFirstSelected();
     }
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1EC))(gpGame);
+    gpGame->pfnStartGamePreData();
     GM_SetNeedToBuildPlayoffHoleList(1);
 }
 
 // Late in a round's start (GO_vInitIG, after the players are set up): calls the mode's
 // pfnStartGamePostData hook (GameModeBattle saves the golfers' bags there).
 void GM_InitModule_PostDataStream(void) {
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1F0))(gpGame);
+    gpGame->pfnStartGamePostData();
 }
 
 // A round is torn down (gomainloop): the mode's Shutdown (pfnShutdown) and the HUD (GUI_DeInit),
@@ -128,7 +128,7 @@ void GM_InitModule_PostDataStream(void) {
 // (GameModeDriverPGATour_FreeStreamMemory), the GameMode5 one (PlayNow_DeInit), the earnings' stream
 // memory (GM_Earnings_FreeStreamMemory) and the course data (GM_CourseInfo_DeInit).
 void GM_DeInitModule(void) {
-    (*(s32 (**)(void*))((u8*)(gpGame) + 0x1CC))(gpGame);
+    gpGame->pfnShutdown();
     GUI_DeInit();
     GameModeDriverPGATour_FreeStreamMemory();
     PlayNow_DeInit();
@@ -178,7 +178,7 @@ void GM_InitForHole(void) {
         GM_ClearHoleBonusStats(i);
     }
     gpGame->bNextHoleSet = 0;
-    gCurrentPlayer = gpGame->pfnGetHonors(5);
+    gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
     EVENT_Trigger(0xFF, 0, 0, -1);
     for (i = 0; i < 5; i++) {
         int j;              // fake match: j only steers the register choice
@@ -780,10 +780,10 @@ u8 GM_ShowPostShotCrowdFlyby(void) {
     return 0;
 }
 
-// Starts the hole's flyover: the mode's first player (GetHonors with 5, nobody before) is pushed
+// Starts the hole's flyover: the mode's first player (pfnGetHonors, nobody left out) is pushed
 // into the flyover state (GS_INITIAL_FLY_BY) and becomes the active player of their view.
 void GM_FlyByMode_Init(void) {
-    int n = gpGame->pfnGetHonors(5);
+    int n = gpGame->pfnGetHonors(PLAYER_NONE);
     GOLFERSTATE_Push(GS_INITIAL_FLY_BY, n);
     ViewController_SetActivePlayerNumber(gPlayers[n].nView[0], n);
 }

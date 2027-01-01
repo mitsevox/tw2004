@@ -65,7 +65,7 @@ static void fn_80098BDC(PsEmitter* pEmitter) {
 }
 
 // Free every emitter on the list.
-void fn_80098C28(void) {
+void FstPart_FreeAllEmitters(void) {
     PsEmitter* pEmitter;
     PsEmitter* pNext;
 

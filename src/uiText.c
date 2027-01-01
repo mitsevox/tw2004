@@ -57,20 +57,20 @@ static void UIText_Draw(UIText* pText) {
     t = *UITransform_GetCurrent();
     gpUITextColourMul = UISGetColorMultipler();
     gpUITextColourAdd = UISGetColorAdditive();
-    t.m[3][0] = 512.0f * (t.m[3][0] / 512.0f);
-    t.m[3][1] = 448.0f * (t.m[3][1] / 448.0f);
+    t.m[3][0] = SCREEN_WIDTH * (t.m[3][0] / SCREEN_WIDTH);
+    t.m[3][1] = SCREEN_HEIGHT * (t.m[3][1] / SCREEN_HEIGHT);
     LLMath_CopyVec(t.m[0], m[0]);
     LLMath_CopyVec(t.m[1], m[1]);
     LLMath_CopyVec(t.m[2], m[2]);
     LLMath_CopyVec(t.m[3], m[3]);
-    vPos.x = 512.0f * (pText->vPosition[0] / 512.0f);
-    vPos.y = 448.0f * (pText->vPosition[1] / 448.0f);
+    vPos.x = SCREEN_WIDTH * (pText->vPosition[0] / SCREEN_WIDTH);
+    vPos.y = SCREEN_HEIGHT * (pText->vPosition[1] / SCREEN_HEIGHT);
     vPos.z = 1.0f;
     vPos.w = 1.0f;
     FO_vSetCurrentScaleFactor(t.fScaleX, t.fScaleY);
     fn_80012B6C(m[2][2]);
     UIText_SetFontAngle(-t.fAngle);
-    UIText_SetFontAlignPoint(t.fPivotX / 512.0f, t.fPivotY / 448.0f);
+    UIText_SetFontAlignPoint(t.fPivotX / SCREEN_WIDTH, t.fPivotY / SCREEN_HEIGHT);
     if (t.fAngle > 0.0f) {
         uFlags |= FO_TEXT_ALIGN_POINT_X;
         uFlags |= FO_TEXT_ALIGN_POINT_Y;
@@ -80,27 +80,29 @@ static void UIText_Draw(UIText* pText) {
     UFont_SetFont(pText->nFont);
     fW = 1.0f;
     fH = fW;
-    fInvH = 1.0f / 448.0f;
-    fX = vOut.x / 512.0f;
+    fInvH = 1.0f / SCREEN_HEIGHT;
+    fX = vOut.x / SCREEN_WIDTH;
     vEnd.x = 0.0f;
     vEnd.y = 0.0f;
     vEnd.z = 0.0f;
     vEnd.w = fW;
     fY = vOut.y * fInvH;
     if (pText->nFlags & 0x100) {
-        vEnd.x = 512.0f * (pText->vPosition[0] / 512.0f) + 512.0f * (pText->fBoxWidth / 512.0f);
+        vEnd.x = SCREEN_WIDTH * (pText->vPosition[0] / SCREEN_WIDTH) +
+                 SCREEN_WIDTH * (pText->fBoxWidth / SCREEN_WIDTH);
     }
     if (pText->nFlags & 0x200) {
-        vEnd.y = 448.0f * (pText->vPosition[1] / 448.0f) + 448.0f * (pText->fBoxHeight / 448.0f);
+        vEnd.y = SCREEN_HEIGHT * (pText->vPosition[1] / SCREEN_HEIGHT) +
+                 SCREEN_HEIGHT * (pText->fBoxHeight / SCREEN_HEIGHT);
     }
     if ((pText->nFlags & 0x200) || (pText->nFlags & 0x200)) {
         LLMath_mat44fltMultiply(m, &vEnd, &vEndOut);
     }
     if (pText->nFlags & 0x100) {
-        vEndOut.x /= 512.0f;
+        vEndOut.x /= SCREEN_WIDTH;
     }
     if (pText->nFlags & 0x200) {
-        vEndOut.y *= 1.0f / 448.0f;
+        vEndOut.y *= 1.0f / SCREEN_HEIGHT;
     }
     if (pText->nFlags & 0x100) {
         fW = vEndOut.x - fX;
@@ -123,7 +125,7 @@ static void UIText_Draw(UIText* pText) {
         if (aColor[3] > 0.5f) {
             aColor[3] = 0.5f;
         }
-        UIText_SetFontShadowOffset(pText->fShadowX / 512.0f, pText->fShadowY / 512.0f);
+        UIText_SetFontShadowOffset(pText->fShadowX / SCREEN_WIDTH, pText->fShadowY / SCREEN_WIDTH);
         uFlags |= FO_TEXT_SHADOW;
         UIText_SetFontShadowColour(aColor);
     }

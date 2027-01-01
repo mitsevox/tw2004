@@ -111,7 +111,7 @@ void TG_vInitModule(void) {
         lbl_80280DD8->pSlots[i].nReferenceID = -1;
         lbl_80280DD8->pSlots[i].nClass = lbl_80280DD8->nCurrentClass;
     }
-    lbl_80280DD8->nCurrentClass = 0;
+    lbl_80280DD8->nCurrentClass = TG_CLASS_DEFAULT;
     lbl_80280DD8->nCurrentReferenceID = -1;
     fn_800106B8(0);
     fn_80010754(0);
@@ -153,20 +153,20 @@ void TG_vFreeAllTextureGroups(void) {
     }
 }
 
-// Frees the banks that came in while the list's nCurrentClass was n.
-void fn_80010608(int n) {
+// Frees the banks that came in while the list's nCurrentClass was eClass.
+void TG_vFreeClassTextureGroups(TG_ETextureGroupClass eClass) {
     int i;
 
     for (i = 0; i < lbl_80280DD8->nNumSlots; i++) {
-        if (lbl_80280DD8->pSlots[i].pBank != NULL && n == lbl_80280DD8->pSlots[i].nClass) {
+        if (lbl_80280DD8->pSlots[i].pBank != NULL && eClass == lbl_80280DD8->pSlots[i].nClass) {
             fn_80010028(lbl_80280DD8->pSlots[i].pBank);
             lbl_80280DD8->pSlots[i].pBank = NULL;
         }
     }
 }
 
-void fn_800106A0(int n) {
-    lbl_80280DD8->nCurrentClass = n;
+void TG_vSetCurrentTextureGroupClass(TG_ETextureGroupClass eClass) {
+    lbl_80280DD8->nCurrentClass = eClass;
 }
 
 void fn_800106AC(int n) {

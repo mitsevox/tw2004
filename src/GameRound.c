@@ -921,14 +921,14 @@ u8 Gimme_Allowed(int nPlayer) {
     return 1;
 }
 
-// The first player to play: the one the mode says plays after nobody (5).
+// The first player to play: the one the mode picks with nobody left out.
 s32 GM_GetHonors(void) {
-    return gpGame->pfnGetHonors(5);
+    return gpGame->pfnGetHonors(PLAYER_NONE);
 }
 
 // The player after the first (the mode's choice run twice).
 s32 GM_GetSecondHonors(void) {
-    return gpGame->pfnGetHonors(gpGame->pfnGetHonors(5));
+    return gpGame->pfnGetHonors(gpGame->pfnGetHonors(PLAYER_NONE));
 }
 
 // Puts every set-up player's ball on their tee set's tee at the start of a hole (and on a restart):

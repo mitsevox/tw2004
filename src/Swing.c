@@ -1152,8 +1152,7 @@ void SW_vImpact(int nPlayer) {
     p = &gPlayers[nPlayer];
     if (GM_GetModeType() == GM_Replay_mode) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        // all but the last 4 of the swing data's 0x634 bytes
-        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, 0x630);
+        Mem_cpy(&gPlayers[0].swing, &gReplayData.player.swing, sizeof(gPlayers[0].swing));
     } else if (gSession.bReplay == 0) {
         Luck_TakePerfectShot(nPlayer);
         REPLAY_Save(nPlayer);

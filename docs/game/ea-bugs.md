@@ -11,10 +11,12 @@ The code does this, and the effect can happen in play.
 
 | Where | What |
 |---|---|
-| GameModeStableford.c GameModeStableford_EndGame | stroke play's fewer-is-better prize test on Stableford points pays the losing side |
+| GameMode_Stableford.c GameModeStableford_EndGame | stroke play's fewer-is-better prize test on Stableford points pays the losing side |
+| GameMode_BestBall.c GameModeBestBall_EndGame | adds up the round scores of both partners, but in this mode GM_GetPlayerRoundScore already gives the team's: the prize counts every stroke of the margin twice (up to its limit of 5) |
+| GameMode_BestBall.c GameModeBestBall_EndHole | the ball that does not count is given 9 strokes even when the one that counts took more (a ball at the stroke limit has 11): GM_BestBallMode_GetTeamHoleScore then gives the team 9 |
 | GameModeDriverPGATour.c GameModeDriverPGATour_SetTournament | the player's green speed option (options.nGreenSpeed) is saved but never put back after a tour round |
 | FE_CalendarPopups.c FE_GetDateTimeIfClockEarly | `nYear < 2003 && nMonth < 10` is no date cutoff (Oct-Dec of an earlier year is not "early") |
-| GameAnalysis.c GameAnalysis_GetTipStat | fairway percentage divides by all holes, par 3s too |
+| SpudUI.c GUI_GetSPUDStat | fairway percentage divides by all holes, par 3s too |
 | PGATourSimulation.c GM_PgaTourSim_CheckEndOfTournamentAward | the major-win count skips the bUser test: a major won by the pro in slot 0 of a skipped tournament counts as the player's (award 36) |
 | PGATourSimulation.c GM_PgaTourSim_DistributeWinnings | no new place starts after row 70: entrants below it who made the cut share the last paid place's prize |
 | PGATourSimulation.c CalcParBreakers | nBirdies already includes eagles and the formula adds nEagles again |
@@ -82,6 +84,9 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | PlayNowMode.c PlayNow_LoadBallSpot | gPlayNowBallSpots[-1] for a type-10 object with challenge 0 | the course files' 'Cact' type-10 objects |
 | hlaudemitter.c Emi_UpdInstance | hands the controllers on (PreprocessControllers) only when track 0, 1 or 2's changed (`uChanged & 7`): a new controller value for track 3-7 alone waits until one of those changes too | whether any sound has a streamed track past its third, or EA meant all eight bits |
 | Earnings.c last hole | hole goals checked twice (PayHoledGoals, then PayRoundGoals): a money goal (nAward 39) with bEachHole would pay twice | the 'ERN ' table: any enabled bEachHole money goal |
+| GameMode12.c GameMode12_Init | the mode allows any number of mulligans, but GM_Earnings_PayShotGoals returns before its pfnCheckShotAwards hook when a round allows them, and GM_Earnings_AwardMoney pays nothing: no shot's points reach the hole and the round earns no money | whether the menus set the rule to none (menu message 123) before a mode 12 round |
+| GameMode_Stroke.c GameModeStroke_EndGame, GameMode_Stableford.c GameModeStableford_EndGame, GameMode_BestBall.c GameModeBestBall_EndGame | announce the prize (messages 0x6A, 0x75, 0x76 with the base prize) without testing the mulligan rule, which these modes set to one per nine; GM_Earnings_AwardMoney then pays nothing | whether the menus set the rule to none (menu message 123) before these rounds |
+| GameMode12.c GameMode12_BallLanded | writes aShotSurfaces[nShotSurfaceCount] with no test for its 20 entries: a 21st scoring landing in one shot writes over nBonusMeter | whether a shot can score 21 times: it takes at least five surfaces with points |
 | GameMode11.c Lessons_GetShape / GetClub / GetShotKind | gLessons[gLessonNum - 1] at lesson 0 or 12; no calling path found | whether Shot_Prepare can run during the closing line at lesson 12 |
 | CourseInfo.c GM_GetTotalPar | handles Random 18 (23) and Tiger's Dream 18 (22) but reads any other course from gCourseInfo, which has 21 entries: a Compilation 1..6 course (24..29) or course 21 reads past the table. GM_PgaTourSim_GetRelativeScoreFromEntrantID (PGATourSimulation.c) calls it for every course of the tournament's list, and a few lines later handles 24..29 for the current round | the tour's course list on the disc ('PGAc'): whether any tournament plays a Compilation course |
 | GameMode11.c Lessons_StartGamePreData | overrides the golfer the menu chose (Session_SetGolfer(1, 0)); both sides deliberate | intent only |
@@ -99,7 +104,9 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | FE_CrAPMessages.c GM_vGetNumCrAPSaleItemsOwned / GM_vIsCrAPItemOnSale | empty sale slots stay -1 (fn_80077C1C): owned bit (u32)-1 read ~512 MB past aAssetOwned; "on sale" for a choice that does not exist | the disc's 'CR_A' data: any sale category with fewer than 5 eligible assets |
 | FE_CrAPMessages.c GM_vIsCrAPAnimInGolferLib | reads pShown->pChar->pLib with no NULL test on pChar | whether the menu golfer can be unloaded when the message comes |
 | FE_CrAPMessages.c GM_vIsCrAPItemEquipped | 16-byte variant-name buffer where the same call elsewhere uses 64 | the longest variant name in the data |
-| GameModeFourBall.c EndGame | adds nMoney to money.matchPlayMoneyThisCourse where GameModeMatch adds nPrize | intent only |
+| GameModeFourBall.c EndGame | adds nMoney to money.matchPlayMoneyThisCourse where GameModeMatch adds baseearned | intent only |
+| GameMode_Match.c GameModeMatch_EndGame | sets money.marginBonusMoneyThisCourse to totalMoneyThisCourse - baseearned, not totalearned - baseearned: goal and contest money won earlier in the round counts as margin bonus | whether the disc's UI script shows GM_vGetWrapupData number 12 after a match |
+| GameMode_BestBall.c GM_BestBallMode_GetTeamRelativeScore | with bIncludeCurrentHole the current hole counts once PlayerID has holed out, and GM_BestBallMode_GetTeamHoleScore takes the lower stroke count even if the partner is still playing: holed in 5 with the partner on 2, the team's score for the hole is 2 (GameUICommands.c GM_vGetRelativeScore, message 41, passes 1) | whether the UI sends message 41 while the partner still has to finish |
 | FE_MessageTable.c GM_vFindGolferBio | no matching bio reads entry 29, one past FE_NUM_BIOS | whether the menus ask for a golfer without a bio |
 | FE_MessageTable.c GM_vSetProfileSecondName | an empty string makes the space-trim loop test szName[9], which can cut the name | whether a profile name can have a space as its 10th byte |
 | FE_MessageTable.c GM_vSetCustomRoundName (message 212) | copies pArgs[3] characters with no bound: 20 or more overwrite nMenuOnlyValue and the hole list | the longest name the menus pass |
@@ -152,6 +159,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | UStream.c Stream_ClearFileCallbacks | clears each file's apOpenedArg twice and its apClosedArg never | nothing in play: its one caller, Stream_OpenStreamFile, has zeroed the whole list first |
 | UStream.c Stream_CloseStreamFile | the index test is `whichFile > gnNumStreams`, so the index one past the streams open passes: the file handle left in that entry is closed (again, or handle 0 for an entry never used), the stream counts drop as if the current stream had closed (with two open and index 2, gStreams[2] is read, past the table) | whether a stream is ever closed twice: StreamManager.c and FEgolferanim.c close gpStreamManagerLists->nStream, which keeps its value after a close |
 | UStream.c Stream_RegisterLoadChunkCallback | gnNumHandlers is -1 before Stream_InitModule and after Stream_CloseModule; a registration then writes gHandlers[-1], the last three entries of gReadyRing | whether any stream client registers outside the main loop's Stream_InitModule .. Stream_CloseModule |
+| maddeca.c madvlcdecode | adds each code's run to the scan position with no test against the block's 64 coefficients: runs that pass the last one read past gMadScanOrder[64], and what is read there indexes madquant and idctinput | whether any picture or movie file on the disc has a block whose runs pass coefficient 63 (a damaged file could) |
 | LLVideo.c LLVideo_PlayFile | tests Stream_OpenStreamFile's answer against -1, but a refused open answers a USTREAM_ERR_ value (-0x65 to -0x69): the movie then plays on whatever stream is current, and the close is refused | whether a movie is ever started while another stream reads, has buffers waiting or held, or two streams are open |
 | URes.c Resources_GetDataInBuffer | with no chunk of that tag and id it returns a pointer past the buffer, not NULL (Resources_GetChunkInBuffer returns NULL); UKernel.c Kernel_DownloadActors reads the 'tACT' chunk through it untested | whether every 'Cact' object in the course files has its 'tACT' chunk |
 | UCirc.c Circular_MemFreeFunc | a freed block that touches no free span adds two entries to the table of free spans with no test against its 1028 entries (gCircularMaxIndex sizes the table, but no code tests an index against it): more than 513 free spans at once would write past the table into the system heap | the most free spans the heap reaches in play (how scattered the frees between two Circular_InitBuffer calls get) |
@@ -207,7 +215,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | GameUICommands.c GM_vGetRecordHolderName | a course record is passed to "%s" whole, not its szName: the string starts at the record's nValue, whose first byte is 0 for any value from 0 to 0xFFFFFF, so the name comes out empty | the disc's UI script (whether it asks message 128 for a course record) |
 | GameModeDriverRTE.c GameModeDriverRTE_GetEventByDate | the year less 2003 indexes aDate[10] untested (GameModeDriverRTE_GetNextEvent tests it): a date outside 2003..2012 is compared with the fields beside aDate, so a wrong event could be found | whether the calendar runs with the console's clock outside those years, and the 'RTEc' data |
 | GoGreenGrid.c GR_PlayerIsTargetingGreen | only the first of the four class tests checks for no surface (-1); the others read gSurfaceTypes[-1].nClass | nothing in play: the word read there is 0, none of the classes tested |
-| GxUtil.c GxUtil_InitTexture | the palette's size tests format 9 (C8) twice, so the 128-entry case is never taken and a format after 9 gets 256 entries | nothing in play: the one caller with a palette (shadow.c fn_800B26DC) passes format 9, which gets its 256 entries |
+| GxUtil.c GxUtil_InitTexture | the palette's size tests format 9 (C8) twice, so the 128-entry case is never taken and a format after 9 gets 256 entries | nothing in play: the one caller with a palette (shadow.c Shadow_InitTexture) passes format 9, which gets its 256 entries |
 | MC.c MC_LoadOptions | reads the save file only when MC_GotoDirectory fails, where MC_LoadUser, MC_LoadReplay and MC_LoadLastUser read when it answers 0: with the save on the card nothing is loaded and 0 (success) comes back | whether the menus send message 537 or the load operation of save kind 0 (the boot-time load is MC_LoadOptionsFromFirstCardFound) |
 | MC.c MC_LoadOptionsFromFirstCardFound | with no card that mounts and passes MC_CheckCardReady, nResult is never set and whatever the local holds is handed back; startUp.c Startup_LoadOptionsFromCard takes 0 as "loaded" | whether that start-up command can run with no usable card (it looks at the card status table first) |
 | MC.c MC_LoadOptions, MC_SaveOptions, MC_LoadReplay, MC_SaveReplay, fn_800A0610, MC_LoadUser, MC_SaveUser, fn_800A1164, MC_LoadLastUser | some of their error returns skip the MC_UnmountCard the other ways out make, so a card the operation mounted itself stays mounted (MC_Gc.c MC_BlocksNeededForSave, MC_GetSaveFilesNeeded and fn_8009D50C too, when a file is not there) | whether anything in play goes wrong with a card left mounted (MC_MountCard unmounts and mounts it again) |
@@ -248,12 +256,13 @@ Checked and not bugs
 
 AnimStream_AssignSlots / StartRead (streaming is never on: AnimStream_Init clears bOn);
 HwsBurn_CopySetOptions round-up (no effect on behaviour); GM_ShowPostShotAnimation's NULL test (pSurf
-cannot be NULL there); GameMode.c raw 0x1EC / 0x1F0 hook calls (EA form vs fake, no behaviour);
+cannot be NULL there);
 PlayNow_GameFinished bCheck (only caller passes 0); Earnings gpSaveData by player number
 (Player.nIndex always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
 redundant tests); event.c PracticeSwing 21 / PrevClub 13 / TopOfArc 13 (no visible effect);
-GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); tips 11 and 13 (never shown, nothing
-breaks); GameModeSkillZoneHorse_HoleFinished u8 cast; gSpeedGolfLogCycle
+GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and
+GUI_SPUD_NO_STAT (never shown, nothing breaks); GameModeSkillZoneHorse_HoleFinished u8 cast;
+gSpeedGolfLogCycle
 (overwritten before read); GoARAM_HeapWalk and GoARAM_HeapFree reading through an empty used list
 (pUsed NULL: both heaps hold blocks from start-up on, the sound heap in the main heap and the
 silent block and stream buffers in the sound heap, startUp.c AudAram_InitModule, and none is ever

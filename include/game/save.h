@@ -254,7 +254,7 @@ typedef struct Replay {
     u8     unkF11;
     s16    nWeather;            // 0xF12  the weather option (option 2, changing, saved as 3 or 4)
     s16    nWeatherAmount;      // 0xF14  the weather amount x 100; forced (PlayNow_ForceWeather)
-                                //        for options 1..3 (GameModeReplay.c)
+                                //        for options 1..3 (GameMode_Replay.c)
     s16    nWindDir;            // 0xF16
     s16    nWindSpeed;          // 0xF18
     s16    nGreenSpeed;         // 0xF1A  -> Physics_SetGreenSpeedByType

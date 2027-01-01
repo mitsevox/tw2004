@@ -152,7 +152,7 @@ void UI_DrawInterface(s32 nTicks) {
             UI_ClearFirstMenuDraw();
         }
         RenderView_SetColor(NULL);
-        RenderView_SetScale(1.0f / 512.0f, 1.0f / 448.0f);
+        RenderView_SetScale(1.0f / SCREEN_WIDTH, 1.0f / SCREEN_HEIGHT);
         FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
         fn_80012C54_SetWordWrap(1);
         UI_SetTextLineSpacing(0.85f);

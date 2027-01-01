@@ -333,7 +333,7 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
     }
     nPar = GM_GetCurrentHolePar();
     nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1;
-    pSurface = Ter_GetSupportingGroundMaterial(pCourse, gPlayers[nPlayer].vTarget2);
+    pSurface = Ter_GetSupportingGroundMaterial(pCourse, gPlayers[nPlayer].originalTargetPos);
     fDist = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
     if (!pSurface) {
         return 0;
