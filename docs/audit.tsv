@@ -144,7 +144,7 @@ LLTex.c	open
 LLTexGrp.c	open		
 LLTime.c	done	49974e64	claude-review
 LLVideo.c	open		
-LadderMap.c	open		
+LadderMap.c	done	8af28b75	claude-review
 LadderedMode.c	open		
 MC.c	open		
 MC_Gc.c	open		
