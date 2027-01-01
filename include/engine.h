@@ -98,7 +98,8 @@ extern TI_STimeManager* gpTimeManager;      // always &gTimeManager
 // The particles' buffers (GoShaderObject_Particle_Gc.c, gpParticleBuffers).
 typedef struct ParticleBuffers {
     void* apBuffers[4];         // 0x00  two of 90000 bytes, two of 10000 (fn_8009414C)
-    u8    nDrawBuffer;          // 0x10  flipped by fn_80094278
+    u8    nDrawBuffer;          // 0x10  which of each pair is drawn, the other being filled; flipped by
+                                //       fn_80094278
     u32   nNextParticle;        // 0x14  the first particle no system holds yet (fn_8009428C)
 } ParticleBuffers;
 
@@ -296,24 +297,23 @@ f32  LLMath_DistanceBetween3(f32* A, f32* B);         // distance between two po
 // One level of a texture (12 bytes; char.c Character_SwapTexEntries byte-swaps four of them).
 typedef struct TexMip {
     u32  uPixels;               // 0x0  where its pixels start in the bank's pPixels
-    s16  nQuadWords;            // 0x4  its size in 16-byte units (DynObj_LoadBallLogos, FE_CrAPBall_SetLogo
-                                //      copy nC * 16)
+    s16  nQuadWords;            // 0x4  its size in 16-byte units
     u8   unk6[0x8 - 0x6];
-    s16  nUnreadVRAMAddress;    // 0x8  TX_spParseTextureGroupFromStream adds the bank's nVRAMOffset to it
+    s16  nUnreadVRAMAddress;    // 0x8  the bank's nVRAMOffset is added to it on load; not read
     u8   unkA[0xC - 0xA];
 } TexMip;
 
 typedef struct TexEntry {
     u64  uName;                 // 0x00  its name, packed (FEtm_PackName; TX_uiFindTextureIndexFromID
                                 //       finds a texture by it)
-    TexMip aMips[4];            // 0x08  its levels (nMips of them are used)
+    TexMip aMips[4];            // 0x08  its levels
     u16  nWidth;                // 0x38  (GXInitTexObj in TX_spParseTextureGroupFromStream)
     u16  nHeight;               // 0x3A
-    s16  nPalette;              // 0x3C  its row in the bank's pC
-    u16  nGXObj;                // 0x3E  its row in the bank's p10 (ShaderObjectsData fn_800740F4)
-    s8   nFormat;               // 0x40  0: char.c Character_SwapTexEntries decodes the name and
-                                //       pairs the texture
-    s8   nMips;                 // 0x41  (DynObj_LoadBallLogos)
+    s16  nPalette;              // 0x3C  its row in the bank's pPalettes
+    u16  nGXObj;                // 0x3E  its row in the bank's pGXObjs (ShaderObjectsData fn_800740F4)
+    s8   nFormat;               // 0x40  its GX texture format (9: GX_TF_C8, with a palette); 0: char.c
+                                //       Character_SwapTexEntries decodes the name and pairs the texture
+    s8   nMips;                 // 0x41  how many of aMips are used
     u8   unk42[0x46 - 0x42];
     s8   uWrapFlags;            // 0x46  bit 0: clamp in s, bit 1: clamp in t (else repeat)
     u8   uFlags;                // 0x47  bit 0: the next texture goes with it (char.c Character_LoadTextures);
@@ -324,9 +324,9 @@ LAYOUT_ASSERT(TexEntry, 0x50);
 
 // A row of a bank's palette table (12 bytes).
 typedef struct TexPalette {
-    u32  uColors;               // 0x0  where its colours start in the bank's p20
+    u32  uColors;               // 0x0  where its colours start in the bank's pColors
     u8   unk4[0x6 - 0x4];
-    s16  nUnreadVRAMAddress;    // 0x6  TX_spParseTextureGroupFromStream adds the bank's nVRAMOffset to it
+    s16  nUnreadVRAMAddress;    // 0x6  the bank's nVRAMOffset is added to it on load; not read
     s16  nEntries;              // 0x8  (GXInitTlutObj)
     s16  nFormat;               // 0xA  (GXInitTlutObj)
 } TexPalette;
@@ -364,21 +364,22 @@ LAYOUT_ASSERT(TexBankHeader, 0x8);
 // A loaded texture bank (0x30 bytes, followed by its tables).
 typedef struct TexBank {
     u8   unk0[2];
-    s16  nTextures;             // 0x02  how many textures pTextures holds
-    s16  nPalettes;             // 0x04  how many rows pC holds
+    s16  nTextures;             // 0x02  entries in pTextures
+    s16  nPalettes;             // 0x04  entries in pPalettes
     u8   unk6[2];
     TexEntry*   pTextures;      // 0x08  its textures
     TexPalette* pPalettes;      // 0x0C  its palettes
     TexGXObj* pGXObjs;          // 0x10  the textures' GX objects, by TexEntry.nGXObj
     TexGXTlut* pGXTluts;        // 0x14  the textures' GX palette objects, by TexEntry.nGXObj
     u8*  pPixels;               // 0x18  the pixel data
-    s32  nUnreadPixelSize;      // 0x1C  the size of the pixel data, when the bank has its own copy
+    s32  nUnreadPixelSize;      // 0x1C  the size of the pixel data, when the bank has its own copy; not read
     u8*  pColors;               // 0x20  the palette data
-    s32  nColorsSize;           // 0x24  the size of one palette (FE_LogoDesign copies this much)
-    int  nVRAMOffset;           // 0x28  the load argument; added to every level's n8 and palette's
+    s32  nColorsSize;           // 0x24  the size of all its palettes' colours, one palette or more
+                                //       (FE_LogoDesign copies this much)
+    int  nVRAMOffset;           // 0x28  the load argument; added to every level's and palette's
                                 //       nUnreadVRAMAddress
-    u8   bUnread;               // 0x2C  (cleared on load)
-    u8   bNoFree;               // 0x2D  1: pPixels and p20 are not the bank's own (never freed)
+    u8   bUnread;               // 0x2C  set to 0 on load; not read
+    u8   bNoFree;               // 0x2D  1: pPixels and pColors are not freed with the bank (loaded with -1)
     u8   unk2E[2];
 } TexBank;
 LAYOUT_ASSERT(TexBank, 0x30);
@@ -386,25 +387,26 @@ LAYOUT_ASSERT(TexBank, 0x30);
 // LLTex.c: the items gpObjCounterList lists (a count, then that many item pointers), which fn_8000E884
 // steps by message.
 typedef struct ObjCounterDef {
-    s32  nActorId;              // 0x00  its id: a DynObj's nActorId (fn_8000E830), fn_8000E948's id
+    s32  nActorId;              // 0x00  the id its item goes by: a DynObj's nActorId (fn_8000E830), a
+                                //       script's id (fn_8000E948)
     u8   unk4[0x18 - 0x4];
-    u8   nGroup;                // 0x18  fn_8000E9A8's id
+    u8   nGroup;                // 0x18  fn_8000E9A8 sends a message to every item of a group
 } ObjCounterDef;
 
 typedef struct ObjCounterState {
     u8   unk0[0x10];
-    u32  uUnread;               // 0x10  cleared when message 0x46 clears uFlags bit 0
+    u32  uUnread;               // 0x10  set to 0 when message 0x46 clears uFlags bit 0; not read
     s16  nMaxLive;              // 0x14  message 0x47 steps only while nLive is below it
     s16  uFlags;                // 0x16  bit 0 and two 4-bit counters (bits 8-11, 12-15)
     s16  bStepAllowed;          // 0x18  message 0x47 steps only while it is not 0
     s16  nLive;                 // 0x1A  one less when a DynObj with the def's id goes (fn_8000E830)
     u8   unk1C[0x2C - 0x1C];
-    ObjCounterDef* pDef;         // 0x2C
+    ObjCounterDef* pDef;        // 0x2C
 } ObjCounterState;
 
 typedef struct ObjCounter {
     u8   unk0[4];
-    ObjCounterState* pState;     // 0x04
+    ObjCounterState* pState;    // 0x04
 } ObjCounter;
 
 typedef struct ObjCounterList {
@@ -487,9 +489,9 @@ void RenderState_SetConstantAlphaActive(u8 bActive);
 // TG_iFindTextureGroupAndTexture.
 typedef struct TexGrpSlot {
     TexBank* pBank;             // 0x0  NULL: a free slot
-    int  nClass;                // 0x4  the list's nReferenceID when the bank came in (fn_80010608 frees by
+    int  nClass;                // 0x4  the list's nCurrentClass when the bank came in (fn_80010608 frees by
                                 //      it)
-    int  nReferenceID;          // 0x8  -1, or the list's n10 when the bank came in
+    int  nReferenceID;          // 0x8  -1, or the list's nCurrentReferenceID when the bank came in
 } TexGrpSlot;
 LAYOUT_ASSERT(TexGrpSlot, 0xC);
 
@@ -509,12 +511,12 @@ LAYOUT_ASSERT(TexGrpRec, 0x18);
 typedef struct TexGrpList {
     TexGrpSlot* pSlots;         // 0x00
     int  nNumSlots;             // 0x04  100
-    int  nCurrentClass;         // 0x08
+    int  nCurrentClass;         // 0x08  given to each new slot
     u8   bUseRecs;              // 0x0C  set: objects are loaded as pRecs says
     u8   unkD[3];
-    int  nCurrentReferenceID;   // 0x10
-    u8   bUseReferenceIDs;      // 0x14  set: TG_iFindTextureGroupAndTexture only looks in slots
-                                //       whose nCurrentClass is n10
+    int  nCurrentReferenceID;   // 0x10  given to each new slot
+    u8   bUseReferenceIDs;      // 0x14  set: TG_iFindTextureGroupAndTexture only looks in slots whose
+                                //       nReferenceID is nCurrentReferenceID
     u8   unk15[3];
     int  nNumRecs;              // 0x18
     TexGrpRec* pRecs;           // 0x1C
@@ -657,7 +659,7 @@ u8   fn_80007320(void);
 typedef struct DispSync {
     void* aBreakPt[3];          // 0x00  a ring of FIFO write pointers
     s8   nNext;                 // 0x0C  the next one to enable (0..2)
-    s8   nUnread;               // 0x0D
+    s8   nUnread;               // 0x0D  set to 0 with the ring; not read
     s8   nPending;              // 0x0E  how many are queued
     s8   bBusy;                 // 0x0F  set while the GPU runs to a break point; fn_800070DC waits on it
     u8   nBuf;                  // 0x10  the gDispImageBuffers buffer the frame is copied to
@@ -818,62 +820,62 @@ typedef struct SD_SShaderObject_Static {
 // 0x120 bytes: UFstPart.c's emitters (PsEmitter.params, psmgr.h) are started from these, and
 // PsBallFx.c's 25 at gPsBallFxEmitterParams are its settings.
 typedef struct ParticleParams {
-    s32  uUnreadId;             // 0x00
-    f32  fLifetime;            // 0x04  the particles' lifetime: older ones are dropped (fn_80094B84)
+    s32  uUnreadId;             // 0x00  a four-letter name; not read
+    f32  fLifetime;             // 0x04  how long a particle lasts: older ones are dropped (fn_80094B84)
     u8   unk8[4];
-    f32  fRotSpeed;             // 0x0C  } a new particle's two values after its velocity:
-    f32  fInitialSize;          // 0x10  } fRotSpeed (with flag 2 times a random -1..1), fInitialSize (with
-                                //       flag 4
-    f32  fInitialSizeRange;     // 0x14  } plus up to fInitialSizeRange; fn_80098CDC)
-    f32  fBurstPeriod;          // 0x18  } at least 1/60 (fn_80099758); an emitter's fRoll counts down
-    f32  fBurstPeriodRange;     // 0x1C  } from fBurstPeriod plus up to fBurstPeriodRange, then its fPitch
-                                //       restarts at fBurstDuration
-    f32  fBurstDuration;        // 0x20  } (fn_8009912C)
-    f32  fBoundingRadius;       // 0x24  the radius fn_80099AE4 tests an emitter with (over 1000: always);
-                                //       fn_80099758 works it out when f4 is not 0
+    f32  fRotSpeed;             // 0x0C  } a new particle's spin and size (fn_80098CDC): fRotSpeed
+    f32  fInitialSize;          // 0x10  }   (with flag 2 times a random -1..1) and fInitialSize
+    f32  fInitialSizeRange;     // 0x14  }   (with flag 4 plus up to fInitialSizeRange)
+    f32  fBurstPeriod;          // 0x18  } seconds from one burst to the next: at least 1/60
+    f32  fBurstPeriodRange;     // 0x1C  }   (fn_80099758), plus a random part of fBurstPeriodRange
+    f32  fBurstDuration;        // 0x20  }   (fn_8009912C); each burst lasts fBurstDuration
+    f32  fBoundingRadius;       // 0x24  the radius fn_80099AE4 tests an emitter with (over 1000: always
+                                //       drawn); fn_80099758 works it out when fLifetime is not 0
     f32  fMinSpeed;             // 0x28  a new particle's speed (flag 8: plus up to fSpeedRange; fn_80098CDC)
     f32  fSpeedRange;           // 0x2C
-    f32  fMinRadius;            // 0x30  its distance from the emitter (flag 0x20: plus up to fRadiusRange)
+    f32  fMinRadius;            // 0x30  a new particle's distance from the emitter (flag 0x20: plus up to
+                                //       fRadiusRange)
     f32  fRadiusRange;          // 0x34
     f32  fMinDispersionAngle;   // 0x38  the angle it leaves at (flag 0x40: plus up to fDispersionAngleRange);
                                 //       fn_80099758 replaces it with pi/2 minus it
     f32  fDispersionAngleRange; // 0x3C
-    f32  fYaw;                  // 0x40  } three angles fn_80099758 makes the emitter's matrix from;
-    f32  fPitch;                // 0x44  } fYaw is written by fn_800A30E4
+    f32  fYaw;                  // 0x40  } the emitter's rotation (fn_80099758 makes its matrix from it);
+    f32  fPitch;                // 0x44  }   fn_800A30E4 writes fYaw
     f32  fRoll;                 // 0x48  }
     f32  fYawRotSpeed;          // 0x4C  added to fYaw per unit of time (fn_8009912C)
-    f32  fUnreadPitchRotSpeed;  // 0x50
-    s32  nParticleReservoir;    // 0x54  below 0 in an emitter: fn_80098BDC frees it
+    f32  fUnreadPitchRotSpeed;  // 0x50  not read
+    s32  nParticleReservoir;    // 0x54  the emitter stops once it has emitted this many; below 0: it never
+                                //       does, and fn_80098BDC frees it
     u32  uFlags;                // 0x58  flags; 0x80 and 0x100 pick the blend (fn_800949D0); in an
                                 //       emitter 0x80000000 marks it done (fn_80098C70, fn_80099344)
-    u16  nParticlesPerFrame;    // 0x5C  a factor in fn_80099758's particle count
+    u16  nParticlesPerFrame;    // 0x5C  how many an emitter emits each frame of a burst
     s16  nCount;                // 0x5E  how many particles
-    f32  vPositionSpread[3];    // 0x60
+    f32  vPositionSpread[3];    // 0x60  with flag 0x200, how far on each axis a new particle's position may
+                                //       be moved (fn_80098CDC)
     s16  nTexture;              // 0x6C  the texture: its name in gPsMgrTextureNames
-    s16  nUnread;               // 0x6E
-    f32  vBoundingCenter[4];    // 0x70  a point fn_80099AE4 puts through the camera's view matrix
-    f32  vPos[4];               // 0x80  a position (the ball's, fn_800A2FFC; fn_800A3D6C)
-    s32  nUnreadActorId;        // 0x90
-    f32  fBurstPhase;          // 0x94  not 0: fn_80099758 starts the emitter's fRoll from it
+    s16  nUnread;               // 0x6E  not read
+    f32  vBoundingCenter[4];    // 0x70  the centre of the sphere fn_80099AE4 tests an emitter with
+    f32  vPos[4];               // 0x80  where the emitter is (fn_800A2FFC puts it at the ball)
+    s32  nUnreadActorId;        // 0x90  not read
+    f32  fBurstPhase;           // 0x94  when its bursts start, as a time into each fBurstPeriod of the game's
+                                //       clock; 0: at once (fn_80099758)
     u8   unk98[0xA0 - 0x98];
-    f32  vWindVelocity[4];     // 0xA0  } ParticleShape.vTerminalVelocity = vAcceleration + vWindVelocity x
-                               //       fDrag; fn_800A3CB0
-                                //       puts the wind vector x 0.1 here
-    f32  vAcceleration[4];      // 0xB0  }
-    f32  vColorRate[4];         // 0xC0  -> ParticleShape.vColorRate (each of these / 256)
-    f32  vMinColor[4];          // 0xD0  -> ParticleShape.vMinColor
-    f32  vMaxColor[4];          // 0xE0  -> ParticleShape.vMaxColor
-    f32  vStartColor[4];        // 0xF0  -> ParticleShape.vStartColor
-    f32  fRotDrag;              // 0x100  never 0 (fn_8009943C)
-    f32  fAlphaIn0;             // 0x104
-    f32  fAlphaInRate;          // 0x108
-    f32  fUnreadInvRotDrag;     // 0x10C  1 / fRotDrag
-    f32  fDrag;                 // 0x110  a time: ParticleShape.fQuarterDrag is a quarter of it, fInvDrag its
-                                //        inverse;
-                                //        never 0 (fn_8009943C)
-    f32  fMaxSize;              // 0x114
-    f32  fSizeChangeRate;       // 0x118
-    f32  fUnreadInvDrag;        // 0x11C  1 / fDrag
+    f32  vWindVelocity[4];      // 0xA0  the velocity drag pulls the particles toward; fn_800A3CB0 puts a
+                                //       tenth of the wind here
+    f32  vAcceleration[4];      // 0xB0
+    f32  vColorRate[4];         // 0xC0  } red, green, blue and alpha, 256 being full (fn_80094534):
+    f32  vMinColor[4];          // 0xD0  }   the change a second, the least, the most
+    f32  vMaxColor[4];          // 0xE0  }
+    f32  vStartColor[4];        // 0xF0  }   and where they start
+    f32  fRotDrag;              // 0x100  never 0 (fn_8009943C); has no effect
+    f32  fAlphaIn0;             // 0x104  } the fade-in's limit on alpha, 256 being full: at age 0,
+    f32  fAlphaInRate;          // 0x108  }   and how fast it rises
+    f32  fUnreadInvRotDrag;     // 0x10C  1 / fRotDrag; not read
+    f32  fDrag;                 // 0x110  how fast a particle's velocity decays to the terminal one, per
+                                //        second; never 0 (fn_8009943C)
+    f32  fMaxSize;              // 0x114  a particle stops growing at it
+    f32  fSizeChangeRate;       // 0x118  a second
+    f32  fUnreadInvDrag;        // 0x11C  1 / fDrag; not read
 } ParticleParams;
 LAYOUT_ASSERT(ParticleParams, 0x120);
 
@@ -887,19 +889,20 @@ typedef struct ParticleCreate {
 
 // The part of a particle system fn_80094534 draws from (ParticleSystem.shape).
 typedef struct ParticleShape {
-    f32  vStartColor[4];        // 0x00
-    f32  vColorRate[4];         // 0x10
-    f32  vMinColor[4];          // 0x20
-    f32  vMaxColor[4];          // 0x30
-    f32  fAlphaIn0;             // 0x40
-    f32  fAlphaInRate;          // 0x44
-    f32  fSizeChangeRate;       // 0x48
-    f32  fMaxSize;              // 0x4C
-    f32  fQuarterDrag;          // 0x50
-    f32  fInvDrag;              // 0x54
-    f32  fUnreadInvTwoPi;       // 0x58  1 / (2 pi)
-    f32  fUnreadHalf;           // 0x5C  0.5
-    f32  vTerminalVelocity[4];  // 0x60
+    f32  vStartColor[4];        // 0x00  } ParticleParams's, divided by 256
+    f32  vColorRate[4];         // 0x10  }
+    f32  vMinColor[4];          // 0x20  }
+    f32  vMaxColor[4];          // 0x30  }
+    f32  fAlphaIn0;             // 0x40  }
+    f32  fAlphaInRate;          // 0x44  }
+    f32  fSizeChangeRate;       // 0x48  } ParticleParams's, times the square root of 2
+    f32  fMaxSize;              // 0x4C  }
+    f32  fQuarterDrag;          // 0x50  a quarter of ParticleParams.fDrag: velocity decays by 1 / (1 + this x
+                                //       age)^4
+    f32  fInvDrag;              // 0x54  1 / ParticleParams.fDrag
+    f32  fUnreadInvTwoPi;       // 0x58  1 / (2 pi); not read
+    f32  fUnreadHalf;           // 0x5C  0.5; not read
+    f32  vTerminalVelocity[4];  // 0x60  ParticleParams.vWindVelocity + vAcceleration / fDrag
     f32  aSin[4];               // 0x70  sin(2 pi t)'s series: the factors of t, t^3, t^5, t^7
     f32  aCos[4];               // 0x80  cos(2 pi t)'s series: the factors of 1, t^2, t^4, t^6
 } ParticleShape;
@@ -907,10 +910,10 @@ typedef struct ParticleShape {
 // A particle in the particle buffers' vertex halves (apBuffers[0] and [1], 0x24 bytes each); the
 // other halves hold an f32 per particle.
 typedef struct ParticleVertex {
-    f32  vPos[3];               // 0x00
-    f32  vVel[3];               // 0x0C
-    f32  fInitialAngle;         // 0x18  } set by fn_80098CDC
-    f32  fRotSpeed;             // 0x1C  }
+    f32  vPos[3];               // 0x00  where it started
+    f32  vVel[3];               // 0x0C  its velocity at the start
+    f32  fInitialAngle;         // 0x18  } set by fn_80098CDC (a random angle with ParticleParams
+    f32  fRotSpeed;             // 0x1C  }   flag 1, else 0)
     f32  fInitialSize;          // 0x20  }
 } ParticleVertex;
 LAYOUT_ASSERT(ParticleVertex, 0x24);
@@ -928,7 +931,7 @@ typedef struct ParticleMsg {
         struct {
             f32 (*pMtx)[4];     // 0x08  the new particles' positions and velocities go through it
             u32  nCount;        // 0x0C  how many to emit; counted down to 0
-            f32  fUnreadStep;   // 0x10  UFstPart.c's fn_800990BC passes a float here
+            f32  fUnreadStep;   // 0x10  the frame's time (fn_800990BC); not read
             f32  fAgeSpread;    // 0x14  the new particles' ages run from this down to 0
         } emit;
     } u;
@@ -1179,17 +1182,17 @@ typedef struct PrelitUVFill {
 } PrelitUVFill;
 
 // A render surface (GoRenderSurface.c): one of five 0x2C-byte slots at gRenderSurfaces. A slot whose
-// n0 is not 1 owns a buffer of nSize bytes.
+// nType is not 1 owns a buffer of nSize bytes.
 typedef struct RenderSurface {
     s32   nType;                // 0x00  given when it is made; 0: the slot is free
     s32   nWidth;               // 0x04  in pixels (512 x 448 for surface 0)
     s32   nHeight;              // 0x08
-    s32   nUnreadSelectedWidth; // 0x0C  } fn_8002F38C's four values; made as the width, the
-    s32   nUnreadSelectedHeight; // 0x10  }   height, 0 and the pixel kind
+    s32   nUnreadSelectedWidth; // 0x0C  } what fn_8002F38C last selected it with (made as nWidth,
+    s32   nUnreadSelectedHeight; // 0x10  }   nHeight, 0 and nPixelFormat); not read
     s32   nUnreadField;         // 0x14  }
     s32   nUnreadPixelFormat;   // 0x18  }
-    s32   nPixelFormat;         // 0x1C  the pixel kind: 1 or 2 is 4 bytes a pixel, 4 is 2, 8 or 16 is 1
-    s32   nUnread;              // 0x20
+    s32   nPixelFormat;         // 0x1C  1 or 2 is 4 bytes a pixel, 4 is 2, 8 or 16 is 1
+    s32   nUnread;              // 0x20  not read
     void* pBuffer;              // 0x24
     s32   nSize;                // 0x28  bytes: width x height x bytes a pixel
 } RenderSurface;
@@ -1229,7 +1232,7 @@ extern s32* lbl_802811F8;       // points at lbl_80281E80, a copy of gDispFrameC
 typedef struct DFLayer {
     u8   bOn;                   // 0x00  set: the layer is drawn (fn_80045848)
     u8   unk1[3];
-    f32  fMaxAlpha;             // 0x04  times fAmount: the draw's alpha
+    f32  fMaxAlpha;             // 0x04  the draw's alpha at an fAmount of 1
     f32  aColour[3];            // 0x08  the draw's red, green and blue
     f32  fAmount;               // 0x14  0..1 (fn_800457B8); 0 turns the layer off
 } DFLayer;
@@ -1246,11 +1249,10 @@ extern DFLayer gDFLayers[5];
 extern DFBuffer gDFBuffer;
 extern DFBuffer* gpDFBuffer;
 extern f32 gDFPassDepthOffset;
-extern f32 gDFUnread;           // cleared by fn_80045660
+extern f32 gDFUnread;           // set to 0 by fn_80045660; not read
 // DF_vDrawBufferToScreen's pass n (0..4) is shifted by gDFPassShift * (5 - n) /
-// (gDFPassShiftDivisor * (n + 1)), drawn at depth 1 - (gDFPassDepthScale * n^3 + gDFPassDepthOffset) and
-// faded by
-// 1 / (gDFPassAlphaDivisor[0] * (n + 1)).
+// (gDFPassShiftDivisor * (n + 1)), drawn at depth 1 - (gDFPassDepthScale * n^3 + gDFPassDepthOffset)
+// and faded by 1 / (gDFPassAlphaDivisor[0] * (n + 1)).
 extern f32 gDFPassShift;        // 0.011
 extern f32 gDFPassDepthScale;   // 0.00315
 extern f32 gDFPassShiftDivisor; // 3.13
@@ -1534,7 +1536,7 @@ typedef struct LLFont {
     s32   n43C;                   // 0x43C
     GXTexObj tex;                 // 0x440
     s32   nPalette;               // 0x460  its palette in UFontState.aTluts (0..2)
-    u32   u464;                   // 0x464  UFontState.aUnreadPaletteWords[nPalette]
+    u32   u464;                 // 0x464  UFontState.aUnreadPaletteWords[nPalette]
     u8    pad468[0x46C - 0x468];  // 0x468
     s32   n46C;                   // 0x46C
     void* p470;                   // 0x470  the texture (4-bit texels), freed with the font
@@ -1545,15 +1547,15 @@ typedef struct LLFont {
 typedef struct UFontState {
     u32   aUnreadPaletteWords[3]; // 0x00  LLFont.c's state from here to 0xA0; one per palette (LLFont.u464)
     GXTlutObj aTluts[3];          // 0x0C  the three glyph palettes
-    u8    unk30[0x40 - 0x30];     // 0x30
+    u8    unk30[0x40 - 0x30];   // 0x30
     u16   aaPalettes[3][16];      // 0x40  IA8 (alpha << 8 | intensity), what aTluts point at
     LLFont* apFonts[6];           // 0xA0  loaded fonts; NULL: a free slot
     UFontContext* apQueue[6];     // 0xB8  each font's queued strings, newest first
     UFontContext* pQueuePool;     // 0xD0  room for 50 queued strings
     UFontContext* pQueueNext;     // 0xD4  the pool's next free entry
-    u8    unkD8[0xE0 - 0xD8];     // 0xD8
+    u8    unkD8[0xE0 - 0xD8];   // 0xD8
     UFontContext ctx;             // 0xE0  the current settings
-    s32   nAddMode;               // 0x1B8  0: UFont_DrawString queues strings, 1: draws them at once
+    s32   nAddMode;             // 0x1B8  0: UFont_DrawString queues strings, 1: draws them at once
     char* pStrings;               // 0x1BC  0x1F4 bytes of queued text
     char* pStringNext;            // 0x1C0
     u8    unk1C4[0x1E0 - 0x1C4];  // 0x1C4
@@ -1720,7 +1722,7 @@ typedef struct FadeNode {
 
 extern FadeNode* lbl_80281FA0;
 
-// char.c: sets bits of the player's character's uUnread.
+// char.c: sets bits of the player's character's uCharFlags.
 void Character_AlignShotWithTarget(int nPlayer, u8 a, u8 b);
 void Character_PrepareForRendering(int nPlayer);
 void Vec3_Scale(f32 f, f32* pIn, f32* pOut);   // scale a vector (paired singles)
@@ -1770,8 +1772,8 @@ void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack);            // GameAudio.c: st
 void Gaud_StartComment(int nKind, int nMsg, int a);
 void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);
-void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x options.a0[0], a0[4]
-void Gaud_SetCommentLevel(f32 f);                // } and a0[1] (FE_MessageTable.c, GameUICommands.c)
+void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x entries 0, 4
+void Gaud_SetCommentLevel(f32 f);                // } and 1 of options.aSoundLevels (FE_MessageTable.c)
 void Gaud_SetMusicLevel(f32 f);                // }
 void fn_800B5918(const f32* pSrc, f32* pDst);   // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int nSound, int a);      // SitDevTrigger.c: Gaud_StartComment(0, nSound, a)

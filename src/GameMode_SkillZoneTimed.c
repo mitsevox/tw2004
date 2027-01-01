@@ -349,7 +349,8 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
         gTimedShotSeconds = gTimedShotSeconds * fScale;
         gPlayers[nPlayer].aSkillZoneStats[4] += gTimedShotSeconds * 60;
         PlayNow_SendMessage18(nPlayer);
-        GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] + gTimedShotSeconds
+        GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()]
+                                           + gTimedShotSeconds
                                            * 60);
         nAdded = gTimedShotSeconds;
         if (!gSession.bReplay) {
@@ -443,10 +444,9 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     GameModeSkillZoneBase_PostShotAwards2(nPlayer);
 }
 
-// The points (nTimedPoints), seconds (nTimeOrMeter) and fourth value (nBallsOrMultiplier; mode 13 does not
-// use it) of the
-// gEarningsTable.aMini row for surface nSurface; all 0 when there is none (the last matching of the
-// 20 rows wins).
+// The points (nTimedPoints), seconds (nTimeOrMeter) and fourth value (nBallsOrMultiplier; mode 13
+// does not use it) of the gEarningsTable.aMini row for surface nSurface; all 0 when there is none
+// (the last matching of the 20 rows wins).
 static void GameModeSkillZoneTimed_GetIDScore(s32 nSurface, s32* pPoints, s32* pTime, s32* pBalls) {
     int i;
     *pPoints = 0;

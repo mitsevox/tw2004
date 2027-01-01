@@ -26,7 +26,7 @@ static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent);
 // Runs a matched situation's actions for the player (up to four, to the first 0xFFF0): each fires
 // by its percent chance unless SitDev_SuppressAction holds it back, a sound action through
 // SitDev_InvokeCommentaryBank, any other through SitDev_InvokeAction. nFile is the situation's
-// script file (b2's nFileIndex field). Afterwards, when the prediction flags were set for this
+// script file (nFileIndex in its source). Afterwards, when the prediction flags were set for this
 // run (gSitDevPredictionPending) and the last action tried played nothing, the prediction counts as
 // not voiced (gSitDevPredictionVoiced cleared); gSitDevPredictionPending is cleared either way.
 void SitDev_InvokeMultipleActions(SitDevSituation* pEntry, int nFile, int nPlayer, u8 nEvent) {
@@ -81,10 +81,10 @@ static u8 SitDev_InvokeCommentaryBank(SitDevAction* pAction, u8 nEvent) {
 
 // A response action (bSound clear): its list names responses (pResponses), and each plays through
 // SitDev_TriggerResponse. A single response plays unless its kind has played or it is the last line
-// played (pLastResponse; allowed at situation event 30). Otherwise, for each kind not played yet: a kind with
-// one response plays it unless it is the last line played; a kind with more draws one at random,
-// skipping those already drawn (bit 15; when every one is, the marks are cleared) and stepping one
-// on past the last line played, and marks it drawn. Returns whether anything played.
+// played (pLastResponse; allowed at situation event 30). Otherwise, for each kind not played yet: a
+// kind with one response plays it unless it is the last line played; a kind with more draws one at
+// random, skipping those already drawn (bit 15; when every one is, the marks are cleared) and stepping
+// one on past the last line played, and marks it drawn. Returns whether anything played.
 static u8 SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent) {
     s32 anCount[14];
     s32 aaIndex[14][50];
@@ -120,7 +120,8 @@ static u8 SitDev_InvokeAction(SitDevAction* pAction, int nPlayer, u8 nEvent) {
     }
     for (nKind = 0; nKind < 14; nKind++) {
         if (anCount[nKind] == 1) {
-            if (&gpSitDevScripts->pResponses[pAction->aList[aaIndex[nKind][0]]] != gpSitDevData->pLastResponse) {
+            if (&gpSitDevScripts->pResponses[pAction->aList[aaIndex[nKind][0]]]
+                != gpSitDevData->pLastResponse) {
                 SitDev_TriggerResponse(&gpSitDevScripts->pResponses[pAction->aList[aaIndex[nKind][0]]],
                                        nPlayer, nEvent);
                 bPlayed = 1;
@@ -187,13 +188,13 @@ static u8 SitDev_SuppressAction(SitDevAction* pAction, int nFile, int nPlayer, u
 }
 
 // Does one response, by its kind: 1 a line of regular commentary when commentary is on (options
-// aSoundLevels[4]): played unless the GameBreaker holds commentary back, and remembered as the last line
-// (pLastResponse) either way; 11 a line of playlist 2 (play mode 0 for player 0, else 2) when commentary is
-// on and not held back; 10 a line kept for a GameBreaker that works, when commentary is on; 7 a
-// crowd reaction (Gaud_InitCrowdReactionSound), kept for the GameBreaker's end while it holds
+// aSoundLevels[4]): played unless the GameBreaker holds commentary back, and remembered as the last
+// line (pLastResponse) either way; 11 a line of playlist 2 (play mode 0 for player 0, else 2) when
+// commentary is on and not held back; 10 a line kept for a GameBreaker that works, when commentary is
+// on; 7 a crowd reaction (Gaud_InitCrowdReactionSound), kept for the GameBreaker's end while it holds
 // commentary back; 4 a GameBreaker for a player whose controller is 8 or lower (fn_8002E8B4): in
-// flight for argument 0, else scripted with it; 12 and 13 set the player's shot emotion
-// (fn_8006AAB4) or its predicted emotion (fn_8006ACE0) and note that the scripts did.
+// flight for argument 0, else scripted with it; 12 and 13 set the player's shot emotion (fn_8006AAB4)
+// or its predicted emotion (fn_8006ACE0) and note that the scripts did.
 static void SitDev_TriggerResponse(SitDevResponse* pDo, int nPlayer, u8 nEvent) {
     int bNot30;
     int nArg;

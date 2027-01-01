@@ -24,10 +24,9 @@ static f32 GoBreakLine_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Allocates the break line's state (gpBreakLine) at start-up and sets its fade from alpha 27 at
-// the ball (fStartAlpha) to 0 at the end (fEndAlpha), with fUnread2 20 and fUnread3 0.009, which nothing in
-// this
-// file reads.
+// Allocates the break line's state (gpBreakLine) at start-up and sets its fade from alpha 27 at the
+// ball (fStartAlpha) to 0 at the end (fEndAlpha), with fUnread2 20 and fUnread3 0.009, which
+// nothing in this file reads.
 void BreakLine_InitModule(void) {
     gpBreakLine = Circular_MemAllocFunc(sizeof(BreakLine), MEMTYPE_LOW, 16, "GoBreakLine.c", 93);
     gpBreakLine->fStartAlpha = 27.0f;

@@ -27,7 +27,7 @@ LAYOUT_ASSERT(GameAudioView, 0x20);
 // An entry of gGameAudioCourseSounds: a hole whose ambience plays an extra track (GetAmbientStreamRange).
 typedef struct GameAudioCourseSound {
     s32  nCourse;               // 0x0    Game_GetCourse()'s course
-    u8   nHoleNumber;           // 0x4    the hole's number (hole index + 1)
+    u8   nHoleNumber;           // 0x4    the hole index + 1
     u8   nSound;                // 0x5    the variation range of the ambience's track 4
     u8   unk6[0x8 - 0x6];
 } GameAudioCourseSound;

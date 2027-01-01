@@ -37,7 +37,8 @@ extern s32        gDiscErrorScreenWidth;   // frame-buffer width, in pixels
 extern u16        gDiscErrorTextColor;     // the text colour (gDiscErrorColors index)
 extern u16*       gpDiscErrorFrameBuffer;  // the frame buffer
 extern u32        gDiscErrorFrameBufferSize; // its size in bytes
-extern u8         gbDiscJustChanged;       // the cover was just closed: keep the screen blanked a while
+extern u8         gbDiscJustChanged;       // the cover was just closed or the wrong disc is in: for 8 seconds
+                                           // a console reset passes nReset 1, not 0
 extern u32        gDiscChangedTick;        // when (OSGetTick)
 
 void fn_800B694C(s32 nWidth, s32 nHeight, u32 uSize);  // set the frame buffer's size, measure the font

@@ -206,10 +206,9 @@ static f32 shadow_StrippedFn2(f32 x) {
     return x + 0.5f;
 }
 
-// Draw the golfer into the shadow texture. The golfer's box is projected onto the ground along
-// the light (gSession.fShadowLightX..fShadowLightZ) to find the square the shadow covers (vCenter, fHalfX,
-// fHalfZ); the
-// shadow camera then looks down on that square and the golfer is drawn in it.
+// Draw the golfer into the shadow texture. The golfer's box is projected onto the ground along the
+// light (gSession.fShadowLightX..fShadowLightZ) to find the square the shadow covers (vCenter,
+// fHalfX, fHalfZ); the shadow camera then looks down on that square and the golfer is drawn in it.
 void fn_800B28D4(Character* pChar, int nView, u8 bFlat) {
     f32         aLight[4][4];
     f32         aView[4][4];

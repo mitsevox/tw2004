@@ -1,6 +1,6 @@
 // GoLighting.c: the scene's lights. A pool of 25 lights (lighting.h, GoLighting) that light groups
-// take their lights from, and the loading of a group into the graphics chip: up to four point
-// lights and an ambient colour.
+// take their lights from, and the loading of a group into the graphics chip: up to four
+// directional lights and an ambient color.
 
 #include "lighting.h"
 #include "camera.h"
@@ -81,9 +81,8 @@ void fn_8006E424(void) {
 }
 
 // Scales the loaded colours by the group's vBrightness[0] (white without a group) into
-// aScaledDirectionalColors and
-// vScaledAmbient, point light 0 by vKeyLightColor times vBrightness[0] instead; the unused point lights get
-// vec4flt_Zero's vector.
+// aScaledDirectionalColors and vScaledAmbient, directional light 0 by vKeyLightColor times
+// vBrightness[0] instead; the unused directional lights get vec4flt_Zero's vector.
 static void fn_8006E460(LightGroup* pGroup) {
     f32 vScale[4];
     s32 n;
@@ -180,8 +179,8 @@ static void LI_vEulerAnglesRYP(f32 (*pMtx)[4], f32 fA, f32 fB, f32 fC) {
     LLMath_mat44fltMultiplyList33(mC, pMtx, pMtx, 3);
 }
 
-// Loads a group (or none): the directional light becomes the ambient colour (63.75 grey without
-// one), the point lights fill the point slots in order; the slots left over are cleared.
+// Loads a group (or none): the ambient light becomes the ambient color (63.75 gray without
+// one), the directional lights fill the directional slots in order; the slots left over are cleared.
 void fn_8006E7A4(LightGroup* pGroup) {
     GoLight** ppLight;
     GoLight* pLight;
@@ -201,11 +200,14 @@ void fn_8006E7A4(LightGroup* pGroup) {
             case 1:
                 bAmbient = 1;
                 gpLighting->vAmbient[0] =
-                    255.0f * (pLight->u.ambient.fScale * (pLight->u.ambient.vColor[0] * pLight->u.ambient.fIntensity));
+                    255.0f * (pLight->u.ambient.fScale
+                              * (pLight->u.ambient.vColor[0] * pLight->u.ambient.fIntensity));
                 gpLighting->vAmbient[1] =
-                    255.0f * (pLight->u.ambient.fScale * (pLight->u.ambient.vColor[1] * pLight->u.ambient.fIntensity));
+                    255.0f * (pLight->u.ambient.fScale
+                              * (pLight->u.ambient.vColor[1] * pLight->u.ambient.fIntensity));
                 gpLighting->vAmbient[2] =
-                    255.0f * (pLight->u.ambient.fScale * (pLight->u.ambient.vColor[2] * pLight->u.ambient.fIntensity));
+                    255.0f * (pLight->u.ambient.fScale
+                              * (pLight->u.ambient.vColor[2] * pLight->u.ambient.fIntensity));
                 break;
             case 2:
                 gpLighting->aDirectionalColors[gpLighting->nDirectionals][0] =
@@ -214,10 +216,14 @@ void fn_8006E7A4(LightGroup* pGroup) {
                     255.0f * (pLight->u.directional.vColor[1] * pLight->u.directional.fIntensity);
                 gpLighting->aDirectionalColors[gpLighting->nDirectionals][2] =
                     255.0f * (pLight->u.directional.vColor[2] * pLight->u.directional.fIntensity);
-                gpLighting->aUnreadDirectionX[gpLighting->nDirectionals] = pLight->u.directional.vDirection[0];
-                gpLighting->aUnreadDirectionY[gpLighting->nDirectionals] = pLight->u.directional.vDirection[1];
-                gpLighting->aUnreadDirectionZ[gpLighting->nDirectionals] = pLight->u.directional.vDirection[2];
-                Vec3Copy(pLight->u.directional.vDirection, gpLighting->aDirections[gpLighting->nDirectionals]);
+                gpLighting->aUnreadDirectionX[gpLighting->nDirectionals]
+                        = pLight->u.directional.vDirection[0];
+                gpLighting->aUnreadDirectionY[gpLighting->nDirectionals]
+                        = pLight->u.directional.vDirection[1];
+                gpLighting->aUnreadDirectionZ[gpLighting->nDirectionals]
+                        = pLight->u.directional.vDirection[2];
+                Vec3Copy(pLight->u.directional.vDirection,
+                         gpLighting->aDirections[gpLighting->nDirectionals]);
                 gpLighting->nDirectionals++;
                 break;
             }
@@ -239,15 +245,15 @@ void fn_8006E7A4(LightGroup* pGroup) {
     fn_8006E460(pGroup);
 }
 
-// Loads the lights for drawing pObj (or, without one, in world space): the ambient colour on
-// channel 4, then each point light, turned into pObj's space and through the camera's view,
-// placed 999999 times as far out with x and z negated, and lit on channel 0.
+// Loads the lights for drawing pObj (or, without one, in world space): the ambient colour on channel
+// 4, then each directional light: its direction, turned into pObj's space and through the camera's
+// view, as a position 999999 times as far out with x and z negated, and lit on channel 0.
 void fn_8006EADC(TObject* pObj) {
     Camera* pCamera = RC_spGetCurrentRenderCtx();
     GXColor colour;
     f32 vPos[4];
     f32 mInv[4][4];
-    f32 aPos[3][NUM_DIRECTIONAL_LIGHTS];   // the lights' x, y and z
+    f32 aPos[3][NUM_DIRECTIONAL_LIGHTS];   // the lights' directions, x, y and z
     GXLightObj light;
     f32 (*pPoint)[4];
     u32 uMask = 0;
@@ -282,7 +288,7 @@ void fn_8006EADC(TObject* pObj) {
         }
     }
     for (i = 0; i < gpLighting->nDirectionals; i++) {
-        // red, green and blue all come from the red channel: the point lights are grey
+        // red, green and blue all come from the red channel: the directional lights come out gray
         colour.r = gpLighting->aScaledDirectionalColors[i][0];
         colour.g = gpLighting->aScaledDirectionalColors[i][0];
         colour.b = gpLighting->aScaledDirectionalColors[i][0];
@@ -303,7 +309,7 @@ void fn_8006ED70(void) {
     GXSetChanCtrl(4, 0, 0, 1, 0, 2, 2);
 }
 
-// The default lights of a group: a dim directional light and four point lights placed by turning
+// The default lights of a group: a dim ambient light and four directional lights aimed by turning
 // (0, 0, 1) through LI_vEulerAnglesRYP's rotations.
 void fn_8006EDC0(LightGroup* pGroup) {
     f32 m0[4][4];

@@ -13,9 +13,6 @@
 #include "game/modes/mode26.h"
 #include "trax.h"
 
-// hlaudemitterpool.c: an emitter instance for sound nSound, in emitter nKind's group (-1: none), a its
-// n24 (1: its position is sent every frame), b its n28 (0: placed in camera space); the callback
-// hears its tracks' reports (Aud_EmiTrkCB). 0xFF when all 256 are in use.
 static void Gaud_ExitSlowMo(u8 nPlayer);
 static void Gaud_ExitWindSound(void);
 static void Gaud_ExitTreeSound(void);
@@ -267,7 +264,8 @@ static void UpdateCommentVolDucking(void) {
     if (Gaud_GetCommentStatus()) {
         if (lbl_80282031 == 0) {
             if (gGameAudioStreamContext == 1) {
-                Aud_SetSubmixAttn(15, lbl_8018E988[15] * (0.2f * (s8)gSession.options.aSoundLevels[1] * lbl_80281434));
+                Aud_SetSubmixAttn(15, lbl_8018E988[15]
+                                  * (0.2f * (s8)gSession.options.aSoundLevels[1] * lbl_80281434));
             }
             lbl_80282031 = 1;
         }
@@ -325,13 +323,13 @@ static void UpdateCrowdBuildup(void) {
     }
 }
 
-// Picks what streams, and records it in gGameAudioStreamContext (0 nothing, 1 music, 2 ambience). Sets the
-// music volume (curve 15, option aSoundLevels[1]) and the SFX level first. In the front end (game types 3 and
-// 10) the music is sound 2 on the options' row 0; in play, sound 6 on the game mode's row (1 to 3),
-// and only with two players at most and outside replays. The music plays when its volume is above 0
-// and its row is on (the row is not asked when gSession.bDemo is set without flag 0x4000). When
-// in-game music does not play, the course ambience (sound 8, placed at (0, 0, 12)) streams instead
-// if gpGame->bAllowEnvironmentSounds and the SFX volume is above 0; UpdateStreaming starts it.
+// Picks what streams, and records it in gGameAudioStreamContext (0 nothing, 1 music, 2 ambience). Sets
+// the music volume (curve 15, option aSoundLevels[1]) and the SFX level first. In the front end (game
+// types 3 and 10) the music is sound 2 on the options' row 0; in play, sound 6 on the game mode's row
+// (1 to 3), and only with two players at most and outside replays. The music plays when its volume is
+// above 0 and its row is on (the row is not asked when gSession.bDemo is set without flag 0x4000).
+// When in-game music does not play, the course ambience (sound 8, placed at (0, 0, 12)) streams
+// instead if gpGame->bAllowEnvironmentSounds and the SFX volume is above 0; UpdateStreaming starts it.
 void Gaud_SetStreamingContext(void) {
     int nMode;
     f32 fVolume;
@@ -410,7 +408,8 @@ void Gaud_SetStreamingContext(void) {
             Aud_EmiDel(lbl_80281418);
             lbl_80281418 = 0xFF;
         }
-        if (bMusic && !bFixed && gpGame->bAllowEnvironmentSounds && (s8)gSession.options.aSoundLevels[0] > 0) {
+        if (bMusic && !bFixed && gpGame->bAllowEnvironmentSounds && (s8)gSession.options.aSoundLevels[0]
+            > 0) {
             nState = 2;
             if (lbl_8028141A == 0xFF) {
                 vPos[0] = 0.0f;
@@ -451,9 +450,9 @@ static void StartBackgroundMusic(void) {
     }
 }
 
-// When ambience is what streams (gGameAudioStreamContext 2): starts the ambience emitter's tracks 0 and 1,
-// track 2 when Weather_IsRaining (the course flag that also starts the rain sound), track 3 by course and
-// track 4 by course and hole (GetAmbientStreamRange).
+// When ambience is what streams (gGameAudioStreamContext 2): starts the ambience emitter's tracks 0
+// and 1, track 2 when Weather_IsRaining (the course flag that also starts the rain sound), track 3 by
+// course and track 4 by course and hole (GetAmbientStreamRange).
 static void StartAmbientStreamer(void) {
     int nCourse;
     u8 n;
@@ -509,15 +508,16 @@ static void StopAmbientStreamer(u8 bKeepFirst) {
 }
 
 // The variation range the ambience's track 4 plays on course nCourse, hole index n
-// (StartAmbientStreamer passes Game_GetCurHoleNum(); the table gGameAudioCourseSounds lists hole numbers, n +
-// 1), or 0xFF when the hole has none.
+// (StartAmbientStreamer passes Game_GetCurHoleNum(); the table gGameAudioCourseSounds lists hole
+// numbers, n + 1), or 0xFF when the hole has none.
 static u8 GetAmbientStreamRange(s32 nCourse, int n) {
     u8 nSound;
     int i;
 
     nSound = 0xFF;
     for (i = 0; i < 9; i++) {
-        if (nCourse == gGameAudioCourseSounds[i].nCourse && (u8)(n + 1) == gGameAudioCourseSounds[i].nHoleNumber) {
+        if (nCourse == gGameAudioCourseSounds[i].nCourse && (u8)(n + 1)
+            == gGameAudioCourseSounds[i].nHoleNumber) {
             nSound = gGameAudioCourseSounds[i].nSound;
             break;
         }
@@ -615,11 +615,11 @@ void Gaud_Monitor(void) {
     }
 }
 
-// Starts a sound actor of the course as it loads (UKernel.c Kernel_DownloadActors). Its nKind is also the
-// emitter its instances join, so the Aud_EmiAlias calls drive them together (0 the wind and rain, 1
-// the trees); n goes to Aud_EmiAdd's n24. Kinds 0, 3 and 5 play as a pair of instances lbl_80281450
-// either side of the listener (kind 0 only once, lbl_80282042), the others at the object. Kinds
-// below 3 need gpGame->bAllowEnvironmentSounds.
+// Starts a sound actor of the course as it loads (UKernel.c Kernel_DownloadActors). Its nKind is also
+// the emitter its instances join, so the Aud_EmiAlias calls drive them together (0 the wind and rain,
+// 1 the trees); n becomes the instances' nPosType (Aud_EmiAdd). Kinds 0, 3 and 5 play as a pair of
+// instances lbl_80281450 either side of the listener (kind 0 only once, lbl_80282042), the others at
+// the object. Kinds below 3 need gpGame->bAllowEnvironmentSounds.
 void Gaud_ActorDownloadCallback(TStreamData* pObject, int n) {
     GameAudioSource* pSource;
     u32 nKind;
@@ -1252,7 +1252,7 @@ void Gaud_BullsEye(void) {
 }
 
 // The target games' multiplier sound (variation range 2 of emitter 3's track 0): GameMode_SkillZoneBase.c
-// plays it when a player's shot multiplier (nDBC: 2, 3 or 5) is above 1.
+// plays it when a player's shotmultiplier (2, 3 or 5) is above 1.
 void Gaud_MultiplierBonus(void) {
     Aud_EmiAliasSetTrackVarRange(3, 0, 2);
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
@@ -1792,8 +1792,8 @@ void Gaud_StopMusic(void) {
     }
 }
 
-// Whether music plays: music is what streams (gGameAudioStreamContext 1) and the music emitter's track 0 is
-// on.
+// Whether music plays: music is what streams (gGameAudioStreamContext 1) and the music emitter's track
+// 0 is on.
 u8 Gaud_GetMusicStatus(void) {
     int bResult;
 
@@ -1884,8 +1884,8 @@ void Gaud_SetCommentLevel(f32 fVolume) {
     Aud_SetSubmixAttn(14, fVolume);
 }
 
-// The music volume. f (the options pass 0.2 x options.aSoundLevels[1]) is not used: Gaud_SetStreamingContext
-// reads the option itself, and starts or stops the music by it.
+// The music volume. f (the options pass 0.2 x options.aSoundLevels[1]) is not used:
+// Gaud_SetStreamingContext reads the option itself, and starts or stops the music by it.
 void Gaud_SetMusicLevel(f32 f) {
     Gaud_SetStreamingContext();
 }

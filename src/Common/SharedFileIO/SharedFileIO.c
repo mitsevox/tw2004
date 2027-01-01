@@ -391,7 +391,8 @@ static int fn_8016EA94_ContinueOpen(int eError, int* pProcess, int* pResult) {
                 fn_80171744(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, &_SFIO_pDevice->desc,
                             _SFIO_pData->Session.szName);
                 _SFIO_pData->eOperation = 0x16;
-                _SFIO_pDevice->fn.OpenCallback(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice,
+                _SFIO_pDevice->fn.OpenCallback(_SFIO_pData->Session.szDirName,
+                                               _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice,
                                            0x80000004);
             } else if (*pResult == 0) {
                 SFIOSetLastError(4);
@@ -575,9 +576,12 @@ int SFIOInit(int* pDevices, const SFIOFuncTable* pFuncs, void* pAllocator) {
     if (pDevices == NULL) return 0xC;
     if (*pDevices == -1) return 0xC;
     if (pFuncs == NULL) return 0xC;
-    if (!(pFuncs->FindCallback && pFuncs->FreeSpaceCallback && pFuncs->FreeEntryCallback && pFuncs->MountCallback &&
-          pFuncs->UnMountCallback && pFuncs->OpenCallback && pFuncs->CloseCallback && pFuncs->CreateCallback && pFuncs->DeleteCallback &&
-          pFuncs->DestroyCallback && pFuncs->ReadCallback && pFuncs->WriteCallback && pFuncs->SeekCallback && pFuncs->FlushCallback &&
+    if (!(pFuncs->FindCallback && pFuncs->FreeSpaceCallback && pFuncs->FreeEntryCallback
+          && pFuncs->MountCallback &&
+          pFuncs->UnMountCallback && pFuncs->OpenCallback && pFuncs->CloseCallback && pFuncs->CreateCallback
+                  && pFuncs->DeleteCallback &&
+          pFuncs->DestroyCallback && pFuncs->ReadCallback && pFuncs->WriteCallback && pFuncs->SeekCallback
+                  && pFuncs->FlushCallback &&
           pFuncs->SetAttrCallback && pFuncs->ProcessCallback && pFuncs->GetFileCallback)) return 0xC;
     if (_SFIO_pDevice != NULL || _SFIO_pData != NULL) return 1;
 #line 2157
@@ -841,14 +845,16 @@ int SFIOUpdate(int* pProcess, int* pResult) {
     eError = _SFIO_pDevice->fn.ProcessCallback(pProcess, pResult);
     if (*pProcess == 0 && _SFIO_pData->eState != 0) return 0xF;
     if (*pProcess == 2) {
-        eError = ((int (**)(int, int, int))_SFIO_pDevice->pValidateTable)[_SFIO_pData->eOperation](eError, *pProcess, *pResult);
+        eError = ((int (**)(int, int, int))_SFIO_pDevice->pValidateTable)[_SFIO_pData->eOperation](eError,
+                *pProcess, *pResult);
         if (eError == 0xA) {
             _SFIO_pData->eState = 0;
             _SFIO_pData->eOperation = 0;
             return eError;
         }
         if (eError == 0x10) return eError;
-        eError = ((int (**)(int, int*, int*))_SFIO_pDevice->pContinueTable)[_SFIO_pData->eState](eError, pProcess, pResult);
+        eError = ((int (**)(int, int*, int*))_SFIO_pDevice->pContinueTable)[_SFIO_pData->eState](eError,
+                pProcess, pResult);
         if (*pProcess == 2) {
             if (_SFIO_pData->eState == 5 || _SFIO_pData->eState == 2 || _SFIO_pData->eState == 7 ||
                 _SFIO_pData->eState == SFIO_STATE_BUSY_A || _SFIO_pData->eState == SFIO_STATE_BUSY_B ||

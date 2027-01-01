@@ -22,9 +22,10 @@
 typedef struct MCCardState {
     u32  uFlags;                // 0x00  MC_CARD_* below
     s32  nFreeBlocks;           // 0x04  free space, in whole sectors (CARDFreeBlocks' bytes, rounded up)
-    u32  aReplayUsed[1];        // 0x08  a bit per replay saved on the card (MC_RefreshMCReplayInfo; FE_MessageTable
-                                //       GM_vMCIsReplaySaved tests one)
-    u32  aNameUsed[1];          // 0x0C  a bit per aszName entry that holds a profile's name (MC_RefreshMCUserInfo)
+    u32  aReplayUsed[1];        // 0x08  a bit per replay saved on the card (MC_RefreshMCReplayInfo;
+                                //       FE_MessageTable GM_vMCIsReplaySaved tests one)
+    u32  aNameUsed[1];          // 0x0C  a bit per aszName entry that holds a profile's name
+                                //       (MC_RefreshMCUserInfo)
     char aszName[4][0x1D];      // 0x10  four names the menus show (FE_MessageTable GM_vMCGetUserNames)
     s32  nFreeFiles;           // 0x84  free directory entries (CARDFreeBlocks)
     s32  nSectorSize;           // 0x88  CARDProbeEx
@@ -76,21 +77,23 @@ typedef enum MCError {
 typedef struct MCCardPos {
     s32  nPort;                 // 0x0
     s32  nSlot;                 // 0x4
-    s32  nIndex;                // 0x8  a bit index into the save image's flags (MC.c)
+    s32  nIndex;                // 0x8  the replay's number in the save (-1: the first free one), or the
+                                //      player's profile slot
 } MCCardPos;
 LAYOUT_ASSERT(MCCardPos, 0xC);
 
 // A card position and a string, as MC_LoadUser takes them (the menus pass a name typed in).
 typedef struct MCCardPosStr {
     MCCardPos pos;              // 0x0
-    char* szName;               // 0xC
+    char* szName;               // 0xC    the profile to load
 } MCCardPosStr;
 LAYOUT_ASSERT(MCCardPosStr, 0x10);
 
 // The memory-card screens' operations (gMCFileTypeOps): four sets of five, one set per kind of save
 // (MC_SetCurrentFileType picks one; set 0 is the game's save, starting with MC_SaveOptions and
-// MC_LoadOptions; set 3 is the EA Sports Bio's). apfn[4] gives the save's size on the card (startUp.c). The menus'
-// messages call them through MC_CallActionFnMemoryRequired and its neighbours with the card they picked.
+// MC_LoadOptions; set 3 is the EA Sports Bio's). apfn[4] gives the save's size on the card (startUp.c). The
+// menus' messages call them through MC_CallActionFnMemoryRequired and its neighbors with the card they
+// picked.
 typedef s32 (*MCOp)(MCCardPos* pPos);
 typedef struct MCOpSet {
     MCOp apfn[5];               // 0x00
@@ -126,7 +129,8 @@ LAYOUT_ASSERT(MCOpCardName, 0xC);
 typedef struct SaveTrailer {
     char aMagic[3];             // 0x0  "@BE" (MC_SaveGameIsValid also takes "@BD")
     u8   unk3;
-    u32  uChecksum;             // 0x4  MC_ComputeSaveGameCheckSum over the image up to here, this word read as 0
+    u32  uChecksum;             // 0x4  MC_ComputeSaveGameCheckSum over the image up to here, this word read
+                                //      as 0
 } SaveTrailer;
 LAYOUT_ASSERT(SaveTrailer, 0x8);
 
@@ -178,9 +182,11 @@ extern s32   gMCLastSavedProfile; // SaveImage.nLastSavedProfile of the save loa
 
 // One entry of the list the 'eagm' stream object carries (MC_LoadEAGameListfromStream builds it, 0x4C bytes).
 typedef struct MCEagmEntry {
-    u8    bFound;               // 0x00  cleared when the list is loaded
+    u8    bFound;               // 0x00  one of the game's saves was found (MC_RecordEATitleByName); cleared
+                                //       when the list is loaded
     u8    unk1[3];
-    char* pSlusNumbers;         // 0x04  nNumSlusNumbers names of 16 characters each
+    char* pSlusNumbers;         // 0x04  nNumSlusNumbers game codes of 16 characters each, compared with a
+                                //       save's
     s32   nNumSlusNumbers;      // 0x08
     char  szName[0x40];         // 0x0C
 } MCEagmEntry;
@@ -281,7 +287,7 @@ u8   MC_SaveGameIsValid(void* pData, SaveTrailer* pTrailer);
 
 // ---- the 'eagm' list and string helpers (MC.c) ----------------------------------------------------
 
-u8    MC_EASaveExists(s32 nEntry);      // gpMCEATitles[nEntry].b0
+u8    MC_EASaveExists(s32 nEntry);      // gpMCEATitles[nEntry].bFound
 char* MC_GetEASaveName(s32 nEntry);      // gpMCEATitles[nEntry].szName
 s32   MC_GetNumEATitles(void);            // gMCNumEATitles
 s32   fn_800A27F4(void);            // gMCLastSavedProfile

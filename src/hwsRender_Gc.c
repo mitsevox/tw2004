@@ -1,6 +1,6 @@
 // hwsRender_Gc.c (EA's name, from its asserts): the GameCube skin renderer: a buffer for skinned
 // vertices sized for one or two views, the state (gHwsRenderState) the skin drawing reads, the
-// drawing of a skin description's entries and iterators over their meshes.
+// drawing of a skin description's entries and iterators over their channels.
 
 #include "engine.h"
 #include "charstate.h"
@@ -31,7 +31,7 @@ void (*lbl_802817F0[2])(SkinIter* pIter) = { fn_80113D28, NULL };
 
 void* lbl_802824F0;                     // the vertices fn_801132C4 last wrote
 u32 lbl_802824EC;                       // the buffer's size
-int lbl_802824E8;                       // set: fn_801132C4 skins the next mesh's vertices again
+int lbl_802824E8;                       // set: fn_801132C4 skins the next channel's vertices again
 u32 lbl_802824E4;                       // the next free offset in it (fn_801132C4)
 void* lbl_802824E0;                     // the skinned-vertex buffer (fn_80112C64)
 
@@ -122,12 +122,12 @@ void fn_80112DA0(void) {
 
 // ---- end of sweep code ----
 
-// Draw SkinDesc.pGeoms entry nEntry: a pass per material of its SkinPassList, each in n8 draws of its
-// meshes (each draw's index ranges follow the last's). A pass without a texture uses the vertex
-// colour alone; a textured pass after the first is drawn only for a texture that goes with the
-// next one (TexEntry.uFlags bit 0) or kind 9 (else the drawing stops), blended over the first and
-// with its material's texture scale and offset. A mesh the override table replaces is drawn from
-// the table's data.
+// Draw SkinDesc.pGeoms entry nEntry: a pass per material of its SkinPassList, each in nDraws draws of
+// its channels (each draw's index ranges follow the last's). A pass without a texture uses the vertex
+// colour alone; a textured pass after the first is drawn only for a texture that goes with the next
+// one (TexEntry.uFlags bit 0) or kind 9 (else the drawing stops), blended over the first and with its
+// material's texture scale and offset. A channel the override table replaces is drawn from the table's
+// data.
 void fn_80112DD8(s32 nEntry) {
     int j;
     SkinDesc* pDesc;
@@ -253,7 +253,7 @@ void fn_80113E5C(SkinIter* pIter);
 
 // ---- end of sweep code ----
 
-// Draw a mesh's triangle strip. When lbl_802824E8 is set (it is then cleared), its vertices are
+// Draw a channel's triangle strip. When lbl_802824E8 is set (it is then cleared), its vertices are
 // first skinned into the next slice of the lbl_802824E0 ring buffer (positions as floats, normals as
 // bytes) and set up as GX's vertex arrays.
 void fn_801132C4(SkinChannelRefs* pRefs) {
@@ -299,7 +299,7 @@ void fn_801132C4(SkinChannelRefs* pRefs) {
         pMatrices = pRefs->pMatrices;
         pPos = pVerts;
         // fake match: the normals' address (pVerts + n10 * 4 s16s) built as an integer gives EA's
-        // code; uptr keeps it pointer-sized for the port
+        // code
         uNormal = (uptr)pVerts;
         uNormal += n10 * 8;
         pNormal = (s8*)uNormal;
@@ -356,12 +356,12 @@ void fn_801132C4(SkinChannelRefs* pRefs) {
     fn_801138E8();
 }
 
-// fn_801136C4 with the mesh's own data.
+// fn_801136C4 with the channel's own data.
 void fn_8011368C(SkinChannel* pMesh, SkinChannelRefs* pOut, u16 n0, u16 n2) {
     fn_801136C4(pMesh, pMesh->pData, pOut, n0, n2);
 }
 
-// Point pOut at pData by the mesh's flags (nothing for an empty mesh).
+// Point pOut at pData by the channel's flags (nothing for an empty channel).
 void fn_801136C4(SkinChannel* pMesh, void* pData, SkinChannelRefs* pOut, u16 n0, u16 n2) {
     if (pMesh->nItems == 0) {
         return;
@@ -371,8 +371,8 @@ void fn_801136C4(SkinChannel* pMesh, void* pData, SkinChannelRefs* pOut, u16 n0,
             pOut->nVerts = pMesh->nItems;
             pOut->pVerts = pData;
             if (pMesh->uFlags & 0x40) {
-                // The texture coordinates follow the n10 positions (8 bytes each) and
-                // n10 normals (4 bytes each), in the mesh's own data.
+                // The texture coordinates follow the nVerts positions (8 bytes each) and
+                // nVerts normals (4 bytes each), in the channel's own data.
                 pOut->pTexCoords = (u8*)pMesh->pData + (pOut->nVerts * 4 + pOut->nVerts * 8);
                 pOut->nUnreadTexCoords = pMesh->nItems;
             }
@@ -398,8 +398,8 @@ SkinChannelRefs* fn_80113764(void) {
 
 // ---- end of sweep code ----
 
-// fn_80112DD8 on each SkinDesc.pGeomIndexes entry of option nOption of variant nVariant of part nPart of
-// the description being drawn (nothing when the part or variant does not exist).
+// fn_80112DD8 on each SkinDesc.pGeomIndexes entry of option nOption of variant nVariant of part nPart
+// of the description being drawn (nothing when the part or variant does not exist).
 void fn_80113774(int nPart, int nVariant, int nOption) {
     SkinDesc* pDesc = gHwsRenderState.pDesc;
     int i;
@@ -453,7 +453,7 @@ void fn_801138CC(SkinDesc* pDesc) {
 
 // ---- sweep code (not yet cleaned up) ----
 
-// Make pTable the current mesh overrides.
+// Make pTable the current channel overrides.
 void fn_801138D8(HwsOverrideTable* pTable) {
     gHwsRenderState.pOverride = pTable;
 }
@@ -475,8 +475,8 @@ void fn_80113904(s32 p0) {
 
 // ---- end of sweep code ----
 
-// An iterator in pBuf over the SkinDesc.pChannels meshes of pArgs's SkinDesc.pGeoms entry (first step
-// taken). It takes as many steps as the n1s of the entry's SkinPassList add up to.
+// An iterator in pBuf over the SkinDesc.pChannels channels of pArgs's SkinDesc.pGeoms entry (first step
+// taken). It takes as many steps as the nChannels of the entry's SkinPassList add up to.
 SkinIter* fn_80113910(u8* pBuf, SkinIterArgs* pArgs) {
     SkinChannelIter* pIter = (SkinChannelIter*)pBuf;
     SkinPassList* p28;
@@ -510,8 +510,7 @@ void fn_80113A7C(SkinIter* pIter) {
 // ---- end of sweep code ----
 
 // An iterator in pBuf over the SkinDesc.pGeoms entries (by SkinDesc.pGeomIndexes) of pArgs's
-// SkinDesc.pOptions
-// entry (first step taken).
+// SkinDesc.pOptions entry (first step taken).
 SkinIter* fn_80113A9C(u8* pBuf, SkinIterArgs* pArgs) {
     SkinDescIter* pIter;
 
@@ -533,7 +532,7 @@ void fn_80113B14(SkinIter* pIter) {
 
 // ---- end of sweep code ----
 
-// The same with fn_80113D28 as its step: it goes over every mesh of those entries.
+// The same with fn_80113D28 as its step: it goes over every channel of those entries.
 SkinIter* fn_80113B34(u8* pBuf, SkinIterArgs* pArgs) {
     SkinDescIter* pIter;
 
@@ -555,7 +554,7 @@ void fn_80113BAC(SkinIter* pIter) {
 
 // ---- end of sweep code ----
 
-// fn_80113910's step: the next of the entry's SkinDesc.pChannelIndexes entries that has a mesh.
+// fn_80113910's step: the next of the entry's SkinDesc.pChannelIndexes entries that has a channel.
 void fn_80113BCC(SkinIter* pIter) {
     SkinChannelIter* p = (pIter->ppfnNext == lbl_802817E8) ? (SkinChannelIter*)pIter : NULL;
 
@@ -572,8 +571,8 @@ void fn_80113BCC(SkinIter* pIter) {
     } while (p->iter.nCur < 0);
 }
 
-// fn_80113A9C's step: the next of the entry's SkinDesc.pGeomIndexes entries that is not -1. Its pCur is a
-// SkinDesc.pGeoms entry, not a mesh (the callers know which iterator they made).
+// fn_80113A9C's step: the next of the entry's SkinDesc.pGeomIndexes entries that is not -1. Its pCur
+// is a SkinDesc.pGeoms entry, not a channel (the callers know which iterator they made).
 void fn_80113C70(SkinIter* pIter) {
     SkinDescIter* p = (pIter->ppfnNext == lbl_802817EC) ? (SkinDescIter*)pIter : NULL;
 
@@ -590,7 +589,7 @@ void fn_80113C70(SkinIter* pIter) {
     } while (p->iter.bValid && p->iter.nCur < 0);
 }
 
-// fn_80113B34's step: the next mesh of the current entry's iterator, else of the next entry's
+// fn_80113B34's step: the next channel of the current entry's iterator, else of the next entry's
 // SkinDesc.pGeoms entry that has any.
 void fn_80113D28(SkinIter* pIter) {
     SkinDescIter* p = (pIter->ppfnNext == lbl_802817F0) ? (SkinDescIter*)pIter : NULL;

@@ -345,7 +345,8 @@ static void GameModeMatch_EndGame(void) {
                     GUI_QueueMessage(0, 0x6B, nPrize, nProfile);
                     GM_Earnings_AwardMoney(nWinner, nMoney, 0);
                     gPlayers[nWinner].money.matchPlayMoneyThisCourse += nPrize;
-                    gPlayers[nWinner].money.marginBonusMoneyThisCourse = gPlayers[nWinner].money.totalMoneyThisCourse - nPrize;
+                    gPlayers[nWinner].money.marginBonusMoneyThisCourse
+                            = gPlayers[nWinner].money.totalMoneyThisCourse - nPrize;
                 }
             }
         }

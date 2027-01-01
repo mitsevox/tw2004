@@ -85,10 +85,9 @@ static u8 CTIP_CheckWithWindTrigger(int nPlayer) {
 }
 
 // The penalty lie tip's test (tip 8, three short versions): the lie keeps too little of the shot's
-// power. The share the surface under the ball keeps (TGD_MaterialInfo.impactV, plus the ball's fLieModifier
-// times the golfer's recovery / 100), in percent, plus the lie's random spread
-// (TGD_MaterialInfo.impactV_Modifier
-// times 100 less the recovery) is under 75.
+// power. The share the surface under the ball keeps (TGD_MaterialInfo.impactV, plus the ball's
+// fLieModifier times the golfer's recovery / 100), in percent, plus the lie's random spread
+// (TGD_MaterialInfo.impactV_Modifier times 100 less the recovery) is under 75.
 static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
     f32 fQuality;
     f32 fSpread;

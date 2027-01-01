@@ -15,7 +15,7 @@ struct UObjMesh;                    // dynobj.h: the hole data is a tree of them
 
 // A patch of ground to draw (0x34 bytes). Ter_BuildPatchLists fills
 // Ter_TerrainRendererMgr.pPatchList with them and chains each into pSortedPatchList by the bits of
-// n1C.
+// uGroundFlags2.
 typedef struct Ter_PatchReference {
     void*  pGround;             // 0x00
     void*  pObjects;            // 0x04
@@ -37,8 +37,7 @@ typedef struct Ter_ObjectReference {
                                     //       (Ter_BuildObjectDrawLists)
     struct Ter_PatchReference* pContainerPatch; // 0x0C  the patch it is in (Ter_AddPatchObjects)
     f32  fDistanceSquared;      // 0x10  the sort key (Ter_SortObjects, smallest first)
-    f32  fXZDistanceSquared;    // 0x14  } Ter_BuildObjectDrawLists draws it opaque when fXZDistanceSquared is
-                                //       beyond
+    f32  fXZDistanceSquared;    // 0x14  } Ter_BuildObjectDrawLists draws it opaque when this is beyond
     f32  fDistanceAhead;        // 0x18  }   fXZDistanceToClosestBallSquared and fDistanceAhead is above 0
     s8   nLODs;                 // 0x1C  how many levels of detail its model has
     s8   iOpaqueLOD;            // 0x1D  the level drawn opaque
@@ -75,19 +74,19 @@ typedef struct Ter_ObjectState {
                                 //       fTreeDiffPeriod
     f32  fInterpValue;          // 0x04  handed to row 2 or 3 of SD_SetShaderTypeParameters
                                 //       (Ter_DrawObjectList), 0.5 the rest; fTreeOverdrive at first
-    f32  fUnread;               // 0x08
-    s32  nPoseFrames;           // 0x0C
-    f32  fPoseChangeDelay;      // 0x10  } Ter_StopCrowdAnimation resets fPoseChangeTimer to fPoseChangeDelay,
-                                //       or to 0 with nPose
-    f32  fPoseChangeTimer;      // 0x14  }
-    s32  nPose;                 // 0x18
-    s32  nTargetPose;           // 0x1C
+    f32  fUnread;               // 0x08  set to 0
+    s32  nPoseFrames;           // 0x0C  frames since nPose last changed
+    f32  fPoseChangeDelay;      // 0x10  the object's own random wait, 0..1: fPoseChangeTimer restarts from it
+                                //       when the crowd starts or stops cheering
+    f32  fPoseChangeTimer;      // 0x14  nPose stays as it is while this is above 0
+    s32  nPose;                 // 0x18  the child mesh that is drawn (Ter_AddObjectDraw)
+    s32  nTargetPose;           // 0x1C  the pose nPose is stepped to (gTerCrowdPoseSteps)
     s32  aFlags[4];             // 0x20  four flag words read from the object's model (Ter_GetMeshFlags, 0..3)
     struct {
-        f32  fFade;             // 0x0   Ter_BuildObjectDrawLists sets 1 and nFadeState 3 when it draws the
-                                //       object
-                                //       opaque
-        s32  nFadeState;        // 0x4
+        f32  fFade;             // 0x0   goes to 1 or 0 at 4 a second (Ter_AnimateObjects);
+                                //       Ter_BuildObjectDrawLists sets 1 and nFadeState 3 for an object it
+                                //       draws opaque
+        s32  nFadeState;        // 0x4   0 fading out, 1 out, 2 fading in, 3 in
     } aView[2];                 // 0x30  one per view (Ter_TerrainRendererMgr.iCurrentViewContext)
 } Ter_ObjectState;
 LAYOUT_ASSERT(Ter_ObjectState, 0x40);
@@ -198,9 +197,9 @@ LAYOUT_ASSERT(Ter_TerrainRendererMgr, 0x11C8);
 
 extern Ter_TerrainRendererMgr gTerRenderer;
 
-// A step of a crowd member's move from one pose state to another (0x14 bytes; Ter_AnimateObjects): when its
-// states are nPose and n4, fInterpValue is eased toward fC, and once there it goes to state nNextPose with
-// fInterpValue = f10.
+// A step of a crowd member's move from one pose to another (0x14 bytes; Ter_AnimateObjects): while its pose
+// is nPose and its target nTargetPose, its fInterpValue is eased toward fEndValue; once there it takes the
+// pose nNextPose and fInterpValue starts from fNextStartValue.
 typedef struct TerPoseStep {
     s32  nPose;                 // 0x00
     s32  nTargetPose;           // 0x04
@@ -241,10 +240,10 @@ f32  Ter_GetCrowdAnimationDelayedStartPercentage(void);
 f32  Math_Floor(f32 x);            // floor
 void Ter_TeeLoadCallback(struct TStreamData* pObject);     // a tee's position (TerPosData)
 u8   Ter_PinLoadCallback(struct TStreamData* pObject);     // a pin's position (TerPosData)
-void RenderState_SetBlendFactors(int a, int b);     // renderer state: n10 and n14
+void RenderState_SetBlendFactors(int a, int b);     // renderer state: nBlendSrc and nBlendDst
 void RenderState_SetConstantAlphaOn(u8 b);             // renderer state
 void RenderState_SetConstantAlpha(u8 b);             // renderer state
-void RenderState_SetClipMode(int a);            // renderer state: nFC
+void RenderState_SetClipMode(int a);            // renderer state: nClipMode
 struct UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList);    // a course object's model
 
 void Ter_UnloadHole(void);

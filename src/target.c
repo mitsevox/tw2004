@@ -69,7 +69,7 @@ void TARGET_Init(void) {
     }
 }
 
-f32  Camera_GetLensFovScale(CamLens* pLens);      // char.c: the lens's fB0
+f32  Camera_GetLensFovScale(CamLens* pLens);      // char.c: the lens's fFovScale
 void GUI_ClubSelected(void);
 
 // Each frame: while the ball is being placed, the placement cursor; otherwise, for a human
@@ -371,21 +371,20 @@ void TARGET_SetupTarget(int nPlayer) {
     lbl_801D5BF0[nPlayer].f24 = 0.2f;
 }
 
-// Stops the aim point: its turn and move inputs (rotationTargetMomentum, distanceTargetMomentum) back to 0.
+// Stops the aim point: its turn and move inputs (rotationTargetMomentum, distanceTargetMomentum) back
+// to 0.
 void TARGET_ResetMomentums(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
     gPlayers[nPlayer].distanceTargetMomentum = 0.0f;
 }
 
-// A human moving the aim point with the stick: rotationTargetMomentum turns it about the ball (a degree a
-// tick at
-// full stick, half that on a putt; slower the further the camera is from the ball), distanceTargetMomentum
-// moves
-// it nearer or further along the aim, re-picking the club (not on shot kind 2) and the power. A
-// move past the shot's range (closer than 0.3 or 5, further than 180 feet on a putt, 30 on shot
-// kind 2, else the longest usable club) is undone and distanceTargetMomentum parked at -1000 or 1000, where
-// later
-// calls skip it. Returns 1 when either input was non-zero (an undone move too).
+// A human moving the aim point with the stick: rotationTargetMomentum turns it about the ball (a
+// degree a tick at full stick, half that on a putt; slower the further the camera is from the ball),
+// distanceTargetMomentum moves it nearer or further along the aim, re-picking the club (not on shot
+// kind 2) and the power. A move past the shot's range (closer than 0.3 or 5, further than 180 feet on
+// a putt, 30 on shot kind 2, else the longest usable club) is undone and distanceTargetMomentum parked
+// at -1000 or 1000, where later calls skip it. Returns 1 when either input was non-zero (an undone
+// move too).
 u8 TARGET_UpdateMomentums(int nPlayer) {
     f32  fZoom;
     f32  fSin;
@@ -554,9 +553,8 @@ void fn_80069104(int nPlayer) {
     }
 }
 
-// The aim point's move input (distanceTargetMomentum) ramps towards 1 (4.5 x the frame time a call). 1000
-// holds
-// it; -1000 is reset to 0 first.
+// The aim point's move input (distanceTargetMomentum) ramps towards 1 (4.5 x the frame time a call).
+// 1000 holds it; -1000 is reset to 0 first.
 void fn_80069148(int nPlayer) {
     if (1000.0f == gPlayers[nPlayer].distanceTargetMomentum) return;
     if (-1000.0f == gPlayers[nPlayer].distanceTargetMomentum) {
@@ -568,9 +566,8 @@ void fn_80069148(int nPlayer) {
     }
 }
 
-// The aim point's move input (distanceTargetMomentum) ramps towards -1 (4.5 x the frame time a call). -1000
-// holds
-// it; 1000 is reset to 0 first.
+// The aim point's move input (distanceTargetMomentum) ramps towards -1 (4.5 x the frame time a call).
+// -1000 holds it; 1000 is reset to 0 first.
 void fn_800691B0(int nPlayer) {
     if (-1000.0f == gPlayers[nPlayer].distanceTargetMomentum) return;
     if (1000.0f == gPlayers[nPlayer].distanceTargetMomentum) {
@@ -615,8 +612,8 @@ void PlaceBall_Set(int nPlayer, f32* pPos) {
     }
 }
 
-// Zeroes the aim inputs (rotationTargetMomentum, distanceTargetMomentum) and flags whether the ball can be
-// placed at vPlacement.
+// Zeroes the aim inputs (rotationTargetMomentum, distanceTargetMomentum) and flags whether the ball
+// can be placed at vPlacement.
 void PlaceBall_ResetMomentums(int nPlayer) {
     gPlayers[nPlayer].rotationTargetMomentum = 0.0f;
     gPlayers[nPlayer].distanceTargetMomentum = 0.0f;

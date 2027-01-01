@@ -23,13 +23,11 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup);  // mess
 static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg);    // message 6: pArg holds the
                                                                     // frame time's bits
 
-// Places the animal on its route at fRoutePosition (0..1 round it): a spline through the four points around
-// that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its position and
-// heading, dropped onto the ground when bFollowGround is set and raised by fHeightOffset. Then the matrix
-// faces the
-// heading, and a spin fSpinSpeed turns the animal (fSpinAngle the angle so far, fDt the frame time) until it
-// is
-// near 0 or 180 degrees.
+// Places the animal on its route at fRoutePosition (0..1 round it): a spline through the four
+// points around that place (camera spline code, CamScript_SplineCamerasByPositionAndLook) gives its
+// position and heading, dropped onto the ground when bFollowGround is set and raised by
+// fHeightOffset. Then the matrix faces the heading, and a spin fSpinSpeed turns the animal
+// (fSpinAngle the angle so far, fDt the frame time) until it is near 0 or 180 degrees.
 static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fDt) {
     f32 aPos[4][4];
     f32 aTan[4][4];
@@ -305,10 +303,9 @@ static void ActAnimal_Init(DynObjAnimal* pAnimal, DynObjSetup* pSetup) {
 #define ANIMAL_WAVE(nFrame, fRate) \
     (0.5f * sinf(6.2831855f * (fRate) * Ter_GetTimeInCycle((nFrame), 1.0f / (fRate))) + 0.5f)
 
-// Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it
-// down (bMoving: moving), counts down its moving (fMoveTimeLeft) and resting (fNextMoveTime) times, and
-// animates its
-// pose (nPose, blended by fPoseBlend) by its kind nPoseKind.
+// Message 6, the per-frame update: moves the animal along its route, speeds it up or slows it down
+// (bMoving: moving), counts down its moving (fMoveTimeLeft) and resting (fNextMoveTime) times, and
+// animates its pose (nPose, blended by fPoseBlend) by its kind nPoseKind.
 static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     f32 fDt;
     f32 fDiff;
@@ -375,7 +372,8 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
         case 3:
             break;
         }
-        pAnimal->fNextMoveTime = pAnimal->aMotionSettings[3] * Misc_RandFuncf(RANDOM_PRESENTATION) + pAnimal->aMotionSettings[2];
+        pAnimal->fNextMoveTime = pAnimal->aMotionSettings[3] * Misc_RandFuncf(RANDOM_PRESENTATION)
+                + pAnimal->aMotionSettings[2];
     }
     pAnimal->nPoseFrames += (u32)(59.94f * fDt);  // the frames that passed
 
@@ -384,7 +382,8 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
         pAnimal->fPoseBlend = ANIMAL_WAVE(pAnimal->nPoseFrames, pAnimal->aMotionSettings[0]);
         break;
     case 1:
-        if ((pAnimal->nPose == 0 && pAnimal->nTargetPose == 0) || (pAnimal->nPose >= 3 && pAnimal->nTargetPose == 3) ||
+        if ((pAnimal->nPose == 0 && pAnimal->nTargetPose == 0)
+            || (pAnimal->nPose >= 3 && pAnimal->nTargetPose == 3) ||
             pAnimal->nPose > 3) {
             if (pAnimal->nPose >= 3) {
                 pAnimal->fPoseBlend = 5.0f * pAnimal->aMotionSettings[1] * fDt + pAnimal->fPoseBlend;
@@ -414,7 +413,8 @@ static void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
             fMaxB = 4.0f * fDt;
             fMinB = -4.0f * fDt;
             for (i = 0; i < 6; i++) {
-                if (pAnimal->nPose == gAnimalPoseSteps[i].nFrom && pAnimal->nTargetPose == gAnimalPoseSteps[i].nTo) {
+                if (pAnimal->nPose == gAnimalPoseSteps[i].nFrom && pAnimal->nTargetPose
+                    == gAnimalPoseSteps[i].nTo) {
                     fDiff = gAnimalPoseSteps[i].fTarget - pAnimal->fPoseBlend;
                     if (pAnimal->nPose == 2 || pAnimal->nPose == 3) {
                         if (fDiff > fMaxA) {

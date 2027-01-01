@@ -42,14 +42,15 @@ typedef struct {
 } SFIOSession;
 LAYOUT_ASSERT(SFIOSession, 0x44);
 
-// Library state (allocated by SFIOInit). Fields are named as they are learned.
+// Library state (allocated by SFIOInit).
 typedef struct {
     int   eState;            // 0x00  3 or 6 = idle/ready; 0xB/0xC/0xD = operation in progress
-    u32   eOperation;        // 0x04  which asynchronous step is running (unsigned: switch uses cmplwi)
+    u32   eOperation;        // 0x04  which asynchronous step is running
     int   eLastError;        // 0x08
     SFIOSession Session;     // 0x0C
     int   uSearchDirection;  // 0x50  passed to SFIONextDeviceFromMask
-    int   uExpectedResult;   // 0x54  compared with the close result
+    int   uExpectedResult;   // 0x54  what the running seek, read or write should give: the position or the
+                             //       size
 } SFIOData;
 
 // The 17 platform functions the host passes to SFIOInit (TibExt.c's on GameCube). Each one starts

@@ -62,11 +62,10 @@ static f32 FE_Manager_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Sets the front end's state up once, at start-up (gomainloop fn_8006C720): no player slot loaded
-// or CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
-// start
-// mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and nMCRewardMoney
-// cleared. Then the points uiProcessPolygon.c draws the loading bar's tiles at
+// Sets the front end's state up once, at start-up (gomainloop fn_8006C720): no player slot loaded or
+// CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
+// start mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and
+// nMCRewardMoney cleared. Then the points uiProcessPolygon.c draws the loading bar's tiles at
 // (UI_InitLoadingBarTilePos) and no loading picture (gUILoadingScreen).
 void FE_vOpenONCE(void) {
     int i;
@@ -293,8 +292,8 @@ void FE_vCloseModule(void) {
     FE_MoveBackupsToARAM();
 }
 
-// Allocates the profile the menus work on (gpFEProfile), cleared: slot 0, the slot's own profile
-// (not the working copy), nMenuScriptValue1 -1; clears every gUITxf2BankState entry and gUILoadingScreen
+// Allocates the profile the menus work on (gpFEProfile), cleared: slot 0, the slot's own profile (not
+// the working copy), nMenuScriptValue1 -1; clears every gUITxf2BankState entry and gUILoadingScreen
 // (bRunning, its picture); keeps the hashes of the logo textures "__LogoSquare" and "__LogoRect".
 static void FE_InitManager(void) {
     int i;
@@ -361,8 +360,8 @@ void FE_BackupAllProfiles(void) {
     }
 }
 
-// Backs up save slot nSlot's profile into the backups (gFEState.pProfileBackups). A slot with a backup row
-// (aBackup) overwrites it. A slot without one takes row nSlot: when some row is free (not bActive)
+// Backs up save slot nSlot's profile into the backups (gFEState.pProfileBackups). A slot with a backup
+// row (aBackup) overwrites it. A slot without one takes row nSlot: when some row is free (not bActive)
 // and it is not row nSlot, the two rows are swapped first (FE_SwapBackupRows), so what sat in row
 // nSlot moves to the free row (no aBackup is changed for it); with no free row, row nSlot is
 // overwritten.
@@ -1289,12 +1288,12 @@ void FE_CrAP_EquipDefaults(void) {
 
 // Leaves the menus for a game (menu message GM_vSetupPlayers). In game modes 5 and 11, when slot 0
 // holds a profile its backup row becomes row 0 and player 0 plays the created golfer (unless
-// gpFEProfile->bGolferPicked is set); else player 0 plays golfer 0. Each player slot is a CPU player (no
-// profile, no bag), a loaded profile (a created golfer brings its own bag), a CPU controller (no
-// profile) or a table golfer with its bag (its save slot still marked active); slots past the
-// players have no profile. Then the menus' return mode (gFEState.nMode): the game mode, or 4 (a
-// ladder event), 23 (PGA TOUR), 27 (mode 10 with gpFEProfile->bAwardReplay set) or 28 (lessons with a TOUR
-// card). Last: b11 cleared, the fade to black started, the demo off, and the front end's audio and
+// gpFEProfile->bGolferPicked is set); else player 0 plays golfer 0. Each player slot is a CPU player
+// (no profile, no bag), a loaded profile (a created golfer brings its own bag), a CPU controller (no
+// profile) or a table golfer with its bag (its save slot still marked active); slots past the players
+// have no profile. Then the menus' return mode (gFEState.nMode): the game mode, or 4 (a ladder event),
+// 23 (PGA TOUR), 27 (mode 10 with gpFEProfile->bAwardReplay set) or 28 (lessons with a TOUR card).
+// Last: bDemoStarting cleared, the fade to black started, the demo off, and the front end's audio and
 // ladder closed (Gaud_ExitFE, GameMode4_ExitFE).
 void FE_vExitUI(void) {
     int i;
@@ -1351,8 +1350,8 @@ void FE_vExitUI(void) {
 // ---- the profile backups in ARAM ---------------------------------------------------------------
 
 // Moves the profile backups (gFEState.pProfileBackups) out to ARAM (allocated once, kept in
-// gFEBackupAramAddr)
-// and frees their main memory; nothing when they are not in main memory (FE_vCloseModule).
+// gFEBackupAramAddr) and frees their main memory; nothing when they are not in main memory
+// (FE_vCloseModule).
 static void FE_MoveBackupsToARAM(void) {
     if (gFEState.pProfileBackups != NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
@@ -1365,16 +1364,18 @@ static void FE_MoveBackupsToARAM(void) {
     }
 }
 
-// Gives the profile backups (gFEState.pProfileBackups) main memory again, cleared, and copies them back from
-// ARAM if they were there, freeing the ARAM (FE_vInitModule). Nothing when they are already in main
-// memory.
+// Gives the profile backups (gFEState.pProfileBackups) main memory again, cleared, and copies them
+// back from ARAM if they were there, freeing the ARAM (FE_vInitModule). Nothing when they are already
+// in main memory.
 static void FE_RestoreBackupsFromARAM(void) {
     if (gFEState.pProfileBackups == NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
-        gFEState.pProfileBackups = Circular_MemAllocFunc(gFEBackupSize, MEMTYPE_LOW, 32, "FE_Manager.c", 2778);
+        gFEState.pProfileBackups = Circular_MemAllocFunc(gFEBackupSize, MEMTYPE_LOW, 32, "FE_Manager.c",
+                                                         2778);
         memset(gFEState.pProfileBackups, 0, gFEBackupSize);
         if (gFEBackupAramAddr != 0) {
-            GoARAM_WaitTransfer(GoARAM_CopyFromAram(gFEState.pProfileBackups, gFEBackupAramAddr, gFEBackupSize));
+            GoARAM_WaitTransfer(GoARAM_CopyFromAram(gFEState.pProfileBackups, gFEBackupAramAddr,
+                                                    gFEBackupSize));
             GoARAM_Free(gFEBackupAramAddr);
             gFEBackupAramAddr = 0;
         }

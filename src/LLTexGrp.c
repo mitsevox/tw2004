@@ -84,7 +84,8 @@ int TG_iFindTextureGroupAndTexture(u64 uHash, TexBank** ppBank, TexEntry** ppTex
     aSlots = lbl_80280DD8->pSlots;
     for (pSlot = aSlots; i < lbl_80280DD8->nNumSlots; pSlot++, i++) {
         if (pSlot->pBank == NULL) continue;
-        if (lbl_80280DD8->bUseReferenceIDs && lbl_80280DD8->nCurrentReferenceID != pSlot->nReferenceID) continue;
+        if (lbl_80280DD8->bUseReferenceIDs && lbl_80280DD8->nCurrentReferenceID
+            != pSlot->nReferenceID) continue;
         nTex = TX_uiFindTextureIndexFromID(pSlot->pBank, uHash);
         if (nTex != TX_NO_TEXTURE_INDEX) break;
     }
@@ -152,7 +153,7 @@ void fn_8001058C(void) {
     }
 }
 
-// Frees the banks that came in while the list's n8 was n.
+// Frees the banks that came in while the list's nCurrentClass was n.
 void fn_80010608(int n) {
     int i;
 

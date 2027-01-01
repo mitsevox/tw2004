@@ -17,7 +17,7 @@
 
 // PGA TOUR driver state; only this file uses it.
 s32 gPgaSavedWeather = 4;      // the options' nWeather from before a tour round (Shutdown puts it back)
-s32 gPgaSavedOptions18 = 1;     // the options' n18 from before a tour round (SetTournament keeps it;
+s32 gPgaSavedOptions18 = 1;     // the options' nGreenSpeed from before a tour round (SetTournament keeps it;
                                 //   nothing puts it back)
 
 PgaData gPgaData;               // the tour data, from the 'PGA' stream objects
@@ -183,14 +183,14 @@ static void GameModeDriverPGATour_SetTournament(s32 i) {
     Physics_SetGreenSpeedByType(gSession.options.nGreenSpeed);
 }
 
-// A round of the current tournament is about to start (front-end message GM_vStartEventCheckDisc).
-// The options' nC and nWind are saved (Shutdown puts them back) and set to 4 and calm, the tour-round flag
-// (GM_Currently_PgaTourMode) set, the playoff hole reset and the win info cleared. For a tournament
-// with a format: one player, the round number and count, the format's course set up
+// A round of the current tournament is about to start (front-end message GM_vStartEventCheckDisc). The
+// options' nWeather and nWind are saved (Shutdown puts them back) and set to 4 and calm, the
+// tour-round flag (GM_Currently_PgaTourMode) set, the playoff hole reset and the win info cleared. For
+// a tournament with a format: one player, the round number and count, the format's course set up
 // (SetTournament), the user-quit flag cleared, the round started for the field
-// (GM_PgaTourSim_SimRound, flags 5: the player in it, scores not kept yet) at the bracket's
-// strength, the round's statistics cleared and counted (a round, and a tournament on its first
-// round), and all 18 holes selected.
+// (GM_PgaTourSim_SimRound, flags 5: the player in it, scores not kept yet) at the bracket's strength,
+// the round's statistics cleared and counted (a round, and a tournament on its first round), and all
+// 18 holes selected.
 void GameModeDriverPGATour_PrepareForTeeOff(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
     s32 nEvent = gpSaveData[nPlayer].tour.nEvent;
@@ -366,7 +366,7 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
 // finished first, the movies are queued (PlayEndOfGameMovies) and, the first time this tournament
 // is won, the win is recorded in the profile (aTourWins: the date, the score and the tournament's first
 // prize aPrize[bracket][1]). The player's leaderboard winnings, if any, are paid
-// (GM_Earnings_AwardMoney) and added to gPlayers[].money.n4.
+// (GM_Earnings_AwardMoney) and added to gPlayers[].money.tournMoneyThisCourse.
 static void GameModeDriverPGATour_EndTournament(int nPlayer) {
     s32 nBracket = GameModeDriverPGATour_GetCurrentBracket(nPlayer);
     Tournament* p = GameModeDriverPGATour_GetEventInfo(gpSaveData[nPlayer].tour.nEvent);
@@ -374,10 +374,12 @@ static void GameModeDriverPGATour_EndTournament(int nPlayer) {
     GM_PgaTourSim_SimTournamentWinner(nPlayer);
     if (GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0) == 1) {
         GameModeDriverPGATour_PlayEndOfGameMovies();
-        if (GM_Earnings_GiveAwardToUser(nPlayer,
-                                        &gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].award)) {
-            gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nScore = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, 0, 1);
-            gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nPrizeThousands = p->aPrize[nBracket][1];
+        if (GM_Earnings_GiveAwardToUser(
+                nPlayer, &gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].award)) {
+            gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nScore
+                    = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, 0, 1);
+            gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nPrizeThousands
+                    = p->aPrize[nBracket][1];
         }
     }
     nMoney = GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(nPlayer, 0);

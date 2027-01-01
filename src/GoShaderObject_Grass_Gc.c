@@ -56,8 +56,8 @@ void SD_vShaderObject_Grass_Type_Close(void) {
 }
 
 // The grass type's parameters (shader table row 17): Grass_DrawBuffers passes the manager's
-// GrassParams (at f348) before each buffer is drawn; SD_vShaderObject_Grass_Static_Render reads
-// them.
+// GrassParams (from fUnreadDrawParam on) before each buffer is drawn;
+// SD_vShaderObject_Grass_Static_Render reads them.
 void SD_vShaderObject_Grass_Type_SetParameters(void* pParams) {
     SD_gpGrassTypeData->pParams = pParams;
 }

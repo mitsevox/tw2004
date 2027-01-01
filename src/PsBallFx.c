@@ -259,7 +259,8 @@ f32 gPsBallFxSandColors[21][2][4] = {
     { {143.0f, 126.0f, 97.0f, 128.0f}, {168.0f, 154.0f, 128.0f, 64.0f} },
 };
 
-f32 gPsBallFxWallabyCreekSandColors[2][4] = { {131.0f, 125.0f, 111.0f, 128.0f}, {176.0f, 173.0f, 160.0f, 64.0f} };
+f32 gPsBallFxWallabyCreekSandColors[2][4]
+        = { {131.0f, 125.0f, 111.0f, 128.0f}, {176.0f, 173.0f, 160.0f, 64.0f} };
 
 PsBallFxState gPsBallFxState;
 PsBallFxState* gpPsBallFxState = &gPsBallFxState;
@@ -369,7 +370,8 @@ void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
     PsEmitter* pEmitter;
 
     for (i = 0; i < 5; i++) {
-        if (gPsBallFxEffectEmitters[nKind][i].nDef != -1 && fValue >= gPsBallFxEffectEmitters[nKind][i].fMin) {
+        if (gPsBallFxEffectEmitters[nKind][i].nDef != -1 && fValue
+            >= gPsBallFxEffectEmitters[nKind][i].fMin) {
             pDef = &gPsBallFxEmitterParams[gPsBallFxEffectEmitters[nKind][i].nDef];
             Vec3Copy(pBall->vPos, pDef->vPos);
             if (bFlight) {
@@ -553,7 +555,8 @@ static void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir) {
         while (nOldest == gpPsBallFxState->apIndices[nTrail][gpPsBallFxState->aFirstIndices[nTrail]] ||
                nOldest == gpPsBallFxState->apIndices[nTrail][gpPsBallFxState->aFirstIndices[nTrail] + 1] ||
                nOldest + 1 == gpPsBallFxState->apIndices[nTrail][gpPsBallFxState->aFirstIndices[nTrail]] ||
-               nOldest + 1 == gpPsBallFxState->apIndices[nTrail][gpPsBallFxState->aFirstIndices[nTrail] + 1]) {
+               nOldest + 1
+                       == gpPsBallFxState->apIndices[nTrail][gpPsBallFxState->aFirstIndices[nTrail] + 1]) {
             gpPsBallFxState->aFirstIndices[nTrail] += 2;
             if (gpPsBallFxState->aFirstIndices[nTrail] >= 600) {
                 gpPsBallFxState->aFirstIndices[nTrail] = 0;
@@ -589,9 +592,9 @@ void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
     }
 }
 
-// Keep each view's emitter from fn_800A2FFC at the ball of the player that view follows, then
-// draw the sand trail: the indices from n40 up to n38 in the ring of 600 (two draws when they
-// wrap), once it has more than two vertices.
+// Keep each view's emitter from fn_800A2FFC at the ball of the player that view follows, then draw the
+// sand trail: the indices from aFirstIndices up to aNextIndices in the ring of 600 (two draws when
+// they wrap), once it has more than two vertices.
 void fn_800A3A84(void) {
     DynRenderDrawIn aDraws[2];
     DynRenderFill fill;
@@ -674,7 +677,8 @@ void fn_800A3CB0(f32* pPos, int nPlayer) {
 // Move the emitter of nPlayer's view to pPos.
 void fn_800A3D6C(f32* pPos, int nPlayer) {
     int nView = gPlayers[nPlayer].nView[0];
-    if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL && (gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.uFlags & 0x20000)) {
+    if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL
+        && (gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.uFlags & 0x20000)) {
         LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.vPos);
         LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->mtx[3]);
     }

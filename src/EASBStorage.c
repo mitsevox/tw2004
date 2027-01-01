@@ -94,8 +94,8 @@ static u8 fn_80127F40(u32 uYear) {
     return 1;
 }
 
-// Checks a product record: in use, updated within 2003-2023, nGamesPlayed at least nGamesWon, and both names
-// of a usable length.
+// Checks a product record: in use, updated within 2003-2023, nGamesPlayed at least nGamesWon, and both
+// names of a usable length.
 EASBErrorE fn_80127F88(EASBProduct* pProduct) {
     u32 uLength;
 
@@ -638,8 +638,8 @@ EASBErrorE fn_80128FD4(const EASBTotals* pTotals, u16* puLevel, f32* pfProgress)
     return EASB_ERROR_NONE;
 }
 
-// The level after a drop: nNextLevel less (u1160 - 5), kept within 1..EASB_MAX_LEVEL; the top level
-// never drops.
+// The level after a drop: uLevel less the levels the product started at above 5 (u1160 - 5), kept
+// within 1..EASB_MAX_LEVEL; the top level never drops.
 EASBErrorE fn_801291A8(u16 uLevel, u16 u1160, u16* puLevel) {
     s32 nDrop;
     s32 nLevel;
@@ -663,8 +663,8 @@ EASBErrorE fn_801291A8(u16 uLevel, u16 u1160, u16* puLevel) {
     return EASB_ERROR_NONE;
 }
 
-// The level after a rise: nNextLevel plus (u1160 - 5), kept within 1..EASB_MAX_LEVEL; EASB_MAX_LEVEL + 1
-// stays as it is.
+// The level after a rise: uLevel plus the levels the product started at above 5 (u1160 - 5), kept
+// within 1..EASB_MAX_LEVEL; EASB_MAX_LEVEL + 1 stays as it is.
 EASBErrorE fn_80129218(u16 uLevel, u16 u1160, u16* puLevel) {
     s32 nRise;
     s32 nLevel;
@@ -921,7 +921,7 @@ static void fn_80129E88(EASBImageSlot* pSlot, u8* pBuffer, u32 uSize) {
     }
 }
 
-// Adds pAdd into pTotals, keeping u8 at least nGamesWon; the record count comes from pAdd, one more
+// Adds pAdd into pTotals, keeping nGamesPlayed at least nGamesWon; the record count comes from pAdd, one more
 // (up to 250) unless nMode is 3.
 static void fn_80129F98(EASBTotals* pTotals, const EASBTotals* pAdd, s32 nMode) {
     pTotals->nGamePlaySeconds = EASB_AddSaturated(pTotals->nGamePlaySeconds, pAdd->nGamePlaySeconds);
@@ -938,7 +938,7 @@ static void fn_80129F98(EASBTotals* pTotals, const EASBTotals* pAdd, s32 nMode) 
 }
 
 // Adds pFrom's record into pInto when both are in use: the counters, every valid
-// accomplishment (through fn_8012DB30), nImageSlot, u1160 and the higher level.
+// accomplishment (through fn_8012DB30), nImageSlot, nStartLevel and the higher level.
 static void fn_8012A050(EASBProduct* pInto, const EASBProduct* pFrom) {
     u32 i;
 
@@ -1242,7 +1242,7 @@ static EASBErrorE fn_8012A95C(EASBProcessE* peProcess) {
 
 // Step: reads the game's PROD record from its slot and merges it into the game's record, with
 // the totals; a record with another name is refused. If the slot is not the game's own (nSlotKind not
-// 3), only the totals merge and the record takes the slot and, in u1160, the file's level.
+// 3), only the totals merge and the record takes the slot and, in nStartLevel, the file's level.
 static EASBErrorE fn_8012AA7C(EASBProcessE* peProcess) {
     EASBProduct product;
     f32 fProgress;

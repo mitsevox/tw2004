@@ -25,12 +25,11 @@ static void GameModePractice_InitCamera(void);
 
 // Game mode 9's (practice) setup (pfnInit, from GM_SetModeType): its hooks (stroke play's GetHonors
 // and GameModeStroke_GoToPlayoff as GoToPlayoff), any number of mulligans (GM_MULLIGANS_ANY), no
-// gimmes, no stroke limit, no GameBreakers (b285), no scorecards from the game manager (bDisplayScorecard;
-// EndGame and
-// EndTurnEndHoleNotGame show their own), nothing counted in the profile's statistics (bRecordHoleStats,
-// bRecordGameStats),
-// no flyover at the hole start (bDoFlyBy) but the mid-hole flyover button on (bDoMidholeFlyBy), one view, the
-// current hole 0 and the hole not ended early.
+// gimmes, no stroke limit, no GameBreakers (bAllowGameBreakers), no scorecards from the game
+// manager (bDisplayScorecard; EndGame and EndTurnEndHoleNotGame show their own), nothing counted in
+// the profile's statistics (bRecordHoleStats, bRecordGameStats), no flyover at the hole start
+// (bDoFlyBy) but the mid-hole flyover button on (bDoMidholeFlyBy), one view, the current hole 0 and
+// the hole not ended early.
 void GameModePractice_Init(void) {
     gpGame->pfnInit = GameModePractice_Init;
     gpGame->pfnSetupNextGolfer = GameModePractice_SetupNextGolfer;

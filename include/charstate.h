@@ -25,8 +25,7 @@ LAYOUT_ASSERT(SkinPartDef, 0x10);
 typedef struct SkinVariant {
     u64  uId;                   // 0x00  its name code
     s32  nOptions;              // 0x08  a part's option must be below it (SkinPart_ChoosePartOption)
-    s32  nFirstOption;          // 0x0C  its options: SkinDesc.pOptions entries
-                                //       (SkinPart_GetMaxPartOptionSize)
+    s32  nFirstOption;          // 0x0C  its first entry in SkinDesc.pOptions (SkinPart_GetMaxPartOptionSize)
     s32  nLinks;                // 0x10  entries in SkinDesc.pLinks from nFirstLink
     s32  nFirstLink;            // 0x14
 } SkinVariant;
@@ -40,13 +39,11 @@ typedef struct SkinLink {
 } SkinLink;
 LAYOUT_ASSERT(SkinLink, 0x10);
 
-// A texture's scale (x, y) and offset (x, y): an entry of SkinDesc.pUVTransforms,
-// SkinMaterialEntry.uvScaleOffset
-// (taken from pUVTransforms by SkinPart_ApplySetsToMaterialEntry) and a material's copy of it
-// (SkinMaterial.uvScaleOffset, copied whole by HwsMaterial_SetupMaterial; hwsRender_Gc.c
-// fn_80112DD8 reads it).
+// A texture's scale (x, y) and offset (x, y): an entry of SkinDesc.pUVTransforms, a material entry's
+// (SkinPart_ApplySetsToMaterialEntry picks it) and a material's copy of it, which fn_80112DD8 draws
+// with.
 typedef struct SkinUVTransform {
-    f32  aScalesAndOffsets[4];  // 0x0
+    f32  aScalesAndOffsets[4];  // 0x0  x scale, y scale, x offset, y offset
 } SkinUVTransform;
 LAYOUT_ASSERT(SkinUVTransform, 0x10);
 
@@ -54,11 +51,11 @@ LAYOUT_ASSERT(SkinUVTransform, 0x10);
 // SkinPart_ApplySetsToMaterialEntry; HwsMaterial_SetupMaterial makes the material from it.
 typedef struct SkinMaterialEntry {
     u64  uId;                   // 0x00  its texture's name code
-    u32  uFlags;                // 0x08  SKINMATERIALENTRY_UNTEXTURED, SKINMATERIALENTRY_UV_FROM_SETS
-    u32  uUnread1;              // 0x0C
-    u32  uUnread2;              // 0x10
-    s16  nUnread3;              // 0x14
-    s16  nUVTransforms;         // 0x16  entries of pUVTransforms from nFirstUVTransform
+    u32  uFlags;                // 0x08  SKINMATERIALENTRY_*
+    u32  uUnread1;              // 0x0C  not read
+    u32  uUnread2;              // 0x10  not read
+    s16  nUnread3;              // 0x14  not read
+    s16  nUVTransforms;         // 0x16  entries of SkinDesc.pUVTransforms from nFirstUVTransform
     s32  nSetOption;            // 0x18  an entry of SkinDesc.pSetOptions, -1 none
     s32  nFirstUVTransform;     // 0x1C
     SkinUVTransform uvScaleOffset;   // 0x20
@@ -66,107 +63,114 @@ typedef struct SkinMaterialEntry {
 LAYOUT_ASSERT(SkinMaterialEntry, 0x30);
 
 // SkinMaterialEntry.uFlags bits.
-#define SKINMATERIALENTRY_UNTEXTURED   1   // no texture: its material draws untextured, and the skin's
-                                    // texture lists leave it out
-#define SKINMATERIALENTRY_UV_FROM_SETS 2   // SkinPart_ApplySetsToMaterialEntry takes uvScaleOffset from
-                                    // SkinDesc.pUVTransforms, at the chosen set variant's UV index
+#define SKINMATERIALENTRY_UNTEXTURED   1    // no texture: its material draws untextured, and the skin's
+                                            // texture lists leave it out
+#define SKINMATERIALENTRY_UV_FROM_SETS 2    // SkinPart_ApplySetsToMaterialEntry takes uvScaleOffset from
+                                            // SkinDesc.pUVTransforms, at the chosen set variant's UV index
 
-// A SkinMaterialEntry as version 8 descriptions with n04 == 0 store it: SKN_SwapDesc moves uUnread2 to
-// SkinMaterialEntry.uUnread2 and narrows n10 and n18 into n14 and nUVTransforms.
+// A SkinMaterialEntry as descriptions of version 8, minor version 0, store it: nUnread3 and
+// nUVTransforms are s32s (SKN_SwapDesc converts it).
 typedef struct SkinOldMaterialEntry {
     u64  uId;                   // 0x00
     u32  uFlags;                // 0x08
-    u32  uUnread1;              // 0x0C
-    s32  nUnread3;              // 0x10  -> SkinMaterialEntry.nUnread3
-    u32  uUnread2;              // 0x14  -> SkinMaterialEntry.uUnread2
-    s32  nUVTransforms;         // 0x18  -> SkinMaterialEntry.nUVTransforms
+    u32  uUnread1;              // 0x0C  not read
+    s32  nUnread3;              // 0x10  not read
+    u32  uUnread2;              // 0x14  not read
+    s32  nUVTransforms;         // 0x18  entries of SkinDesc.pUVTransforms from nFirstUVTransform
     s32  nFirstUVTransform;     // 0x1C
     SkinUVTransform uvScaleOffset;   // 0x20
 } SkinOldMaterialEntry;
 LAYOUT_ASSERT(SkinOldMaterialEntry, 0x30);
 
-// A vertex of a mesh (SkinChannel.pData; SkinMorph_UnpackVerts reads the four s16 as one).
+// A vertex's position and matrix (SkinChannel.pData; SkinMorph_UnpackVerts reads the four s16 as one).
 typedef struct SkinVertPos {
     s16  aPos[3];               // 0x0  its x, y, z
-    s16  nMatrix;               // 0x6  a bit of Skin.aMtxBits
+    s16  nMatrix;               // 0x6  its matrix in Skin.pSkinMtx (and its bit in Skin.aMtxBits)
 } SkinVertPos;
 LAYOUT_ASSERT(SkinVertPos, 8);
 
-// An entry of the iterator fn_80113B34 walks and of SkinDesc.pChannels.
+// A channel of a skin's data (SkinDesc.pChannels): vertices, texture coordinates, indexes or matrices,
+// by uFlags.
 typedef struct SkinChannel {
-    SkinVertPos* pData;         // 0x0  nItems of them (SkinPart_MarkMeshMatrices)
+    SkinVertPos* pData;         // 0x0  the channel's data; SkinVertPos for vertices (flags 0x10 or 0x20),
+                                //      followed by their normals
     s32  nSize;                 // 0x4
-    s32  nItems;                // 0x8
-    u32  uFlags;                // 0xC  0x300000 both set: counted; 1 and 0x10: marks its bits;
+    s32  nItems;                // 0x8  vertices, texture coordinates, indexes or matrices in pData
+    u32  uFlags;                // 0xC  1 and 0x10: vertices; 1 and 0x40: texture coordinates, after the
+                                //      vertices when 0x10 is set too; 2: indexes; 0x200000: matrices
+                                //      (fn_801136C4); 0x100000: an override table replaces pData;
                                 //      SKINCHANNEL_OWN_DATA
 } SkinChannel;
 LAYOUT_ASSERT(SkinChannel, 0x10);
 
 // SkinChannel.uFlags bits.
-#define SKINCHANNEL_OWN_DATA  0x400000     // the mesh owns pData: SKN_FreeDescMeshBits frees it, and
+#define SKINCHANNEL_OWN_DATA  0x400000     // the channel owns pData: SKN_FreeDescMeshBits frees it, and
                                         // HwsBurn_ListMeshes leaves its bytes out of a burn's size;
                                         // no code sets it
 
-// A pair of bytes of a SkinPassList (HwsBurn_MarkEntry and fn_80113910 add up the n1s).
+// A pass of a SkinPassList.
 typedef struct SkinPass {
     s8   unk0;                  // 0x0
-    s8   nChannels;             // 0x1
+    s8   nChannels;             // 0x1  how many of the geom's channels each of its draws uses
 } SkinPass;
 
+// The passes a geom is drawn in, each with its own material (fn_80112DD8).
 typedef struct SkinPassList {
-    s32  nPasses;               // 0x00  pairs in aPasses (fn_80113910 reads nPasses of them, not only four)
+    s32  nPasses;               // 0x00  entries in aPasses
     u8   unk4[4];
-    SkinPass aPasses[4];  // 0x08
-    void* pExtraData;           // 0x10  } a block hwsBurn.c copies (HwsBurn_CopyDesc28)
+    SkinPass aPasses[4];        // 0x08
+    void* pExtraData;           // 0x10  } a block HwsBurn_CopyDesc28 copies whole
     s32  nExtraDataSize;        // 0x14  } and its size
 } SkinPassList;
 LAYOUT_ASSERT(SkinPassList, 0x18);
 
+// A piece of a skin, drawn with its own materials, channels and morph targets.
 typedef struct SkinGeom {
     s32  nFirstChannelIndex;    // 0x00  its first entry in SkinDesc.pChannelIndexes
-    s32  nFirstMaterialIndex;   // 0x04  the first entry in SkinDesc.pMaterialIndexes
-    s32  nDraws;                // 0x08  entries in SkinDesc.pChannelIndexes from nFirstChannelIndex; 0:
-                                //       skipped
-    s32  nPassList;             // 0x0C  its SkinDesc.pPassLists entry
-    s32  nFirstMorphGeom;       // 0x10  the p44 entries of its morph targets start here
+    s32  nFirstMaterialIndex;   // 0x04  its first entry in SkinDesc.pMaterialIndexes, one per pass
+    s32  nDraws;                // 0x08  strips drawn per pass (fn_80112DD8), 0: nothing; for a morph target,
+                                //       its channels
+    s32  nPassList;             // 0x0C  its SkinDesc.pPassLists entry, -1 none
+    s32  nFirstMorphGeom;       // 0x10  the SkinDesc.pGeoms entry of its first morph target
     s32  nMorphs;               // 0x14  its morph targets
-    s32  nFirstMorph;           // 0x18  the first one's number (SkinMorph_GetNumTargets: nMorphs +
-                                //       nFirstMorph needed)
+    s32  nFirstMorph;           // 0x18  the first one's number (its SkinMorphState.afWeights index)
     u8   unk1C[0x24 - 0x1C];
-    u32  uFlags;                // 0x24  0x2: has morph targets (n10, nMorphs); 0x4: n10 is a p44
-                                //       entry too (HwsBurn renumbers it)
-    s32  nFirstDrawStart;       // 0x28  its first entry in SkinDesc.pDrawStarts
-    s32  nFirstDrawCount;       // 0x2C  its first entry in SkinDesc.pDrawCounts
+    u32  uFlags;                // 0x24  0x2: has morph targets; 0x4: nFirstMorphGeom is a pGeoms entry too
+                                //       (HwsBurn_CopyEntries renumbers it)
+    s32  nFirstDrawStart;       // 0x28  its first entry in SkinDesc.pDrawStarts, one per channel
+    s32  nFirstDrawCount;       // 0x2C  its first entry in SkinDesc.pDrawCounts, one per draw and channel
 } SkinGeom;
 LAYOUT_ASSERT(SkinGeom, 0x30);
 
+// An option of a part's variant: the geoms it draws.
 typedef struct SkinOption {
     s32  nGeoms;                // 0x0  entries in SkinDesc.pGeomIndexes from nFirstGeomIndex
     s32  nFirstGeomIndex;       // 0x4
 } SkinOption;
 LAYOUT_ASSERT(SkinOption, 8);
 
-// A set of the second kind of choice (Skin.aSets): each holds n08 entries of pSetVariants.
+// A set, the second kind of choice (Skin.aSets): SkinPart_ChooseSet picks one of its variants.
 typedef struct SkinSet {
     u64  uId;                   // 0x00  its name code
-    s32  nVariants;             // 0x08  entries in SkinDesc.pSetVariants from n10
+    s32  nVariants;             // 0x08  entries in SkinDesc.pSetVariants from nFirstVariant
     s32  nTexIdsPerVariant;     // 0x0C  ids in SkinDesc.pSetTexIds per entry, from nFirstTexId
     s32  nFirstVariant;         // 0x10
     s32  nFirstTexId;           // 0x14
 } SkinSet;
 LAYOUT_ASSERT(SkinSet, 0x18);
 
+// One of a set's variants.
 typedef struct SkinSetVariant {
     u64  uId;                   // 0x00  its name code
     s32  nOptions;              // 0x08  entries in SkinDesc.pSetOptions from nFirstOption
     s32  nFirstOption;          // 0x0C
-    s32  nUVIndex;              // 0x10  the entry of a SkinMaterialEntry's SkinDesc.pUVTransforms run
-                                //       (texture scale and
+    s32  nUVIndex;              // 0x10  the entry of a material's pUVTransforms run (texture scale and
                                 //       offset) this variant picks (SkinPart_GetSetVariantUVIndex)
     u8   unk14[4];
 } SkinSetVariant;
 LAYOUT_ASSERT(SkinSetVariant, 0x18);
 
+// One of a set variant's options.
 typedef struct SkinSetOption {
     u64  uId;                   // 0x00  its name code
     u8   aRecolor[0x2C - 8];    // 0x08  the option's colour matrix, three rows of three f32
@@ -178,7 +182,7 @@ typedef struct SkinSetOption {
 LAYOUT_ASSERT(SkinSetOption, 0x30);
 
 // A material of SkinDesc.pMaterials (hwsMaterial_Gc.c makes them; fn_80112DD8 sets up GX from
-// one); SkinDesc.pMaterialIndexes holds indexes of them.
+// one).
 typedef struct SkinMaterial {
     TexEntry* pTex;             // 0x00  NULL: drawn untextured
     u8   unk4[4];
@@ -190,25 +194,26 @@ LAYOUT_ASSERT(SkinMaterial, 0x1C);
 // A skin's description (SkinModel.pDesc), as loaded from its file.
 typedef struct SkinDesc {
     s32  nVersion;            // 0x000  8
-    s32  nMinorVersion;         // 0x004
+    s32  nMinorVersion;         // 0x004  with nVersion 8, 0: pMaterialEntries holds SkinOldMaterialEntry
+                                //        rows, which SKN_SwapDesc converts, setting 1
     s32  nSize;                 // 0x008  a burnt one's size, in bytes (HwsBurn_BuildDesc)
     u32  uFlags;                // 0x00C  bit 1: its offsets are pointers now
     s32  nMaterials;            // 0x010  entries in pMaterialEntries and pMaterials
     SkinMaterialEntry* pMaterialEntries;   // 0x014
-    SkinMaterial* pMaterials;     // 0x018  HwsMaterial_Create allocates them when NULL
+    SkinMaterial* pMaterials;   // 0x018  HwsMaterial_Create allocates them when NULL
     s32  nMaterialIndexes;      // 0x01C  entries in pMaterialIndexes
-    s32* pMaterialIndexes;      // 0x020
+    s32* pMaterialIndexes;      // 0x020  entries of pMaterials and pMaterialEntries
     s32  nPassLists;            // 0x024  entries in pPassLists
-    SkinPassList* pPassLists;     // 0x028
-    s32  nChannels;             // 0x02C  entries in pChannels (an HwsBurn keeps a bit per mesh)
+    SkinPassList* pPassLists;   // 0x028
+    s32  nChannels;             // 0x02C  entries in pChannels (an HwsBurn keeps a bit per channel)
     s32  nOverrideChannels;     // 0x030  pChannels up to the last one flagged 0x100000 (an
                                 //        override table has an entry each; HwsBurn_BuildDesc)
-    SkinChannel* pChannels;        // 0x034
+    SkinChannel* pChannels;     // 0x034
     s32  nChannelIndexes;       // 0x038  entries in pChannelIndexes
-    s32* pChannelIndexes;       // 0x03C  SkinDesc.pChannels entries, -1 none (SkinMorph_EntryNeedsBlend)
+    s32* pChannelIndexes;       // 0x03C  entries of pChannels, -1 none (SkinMorph_EntryNeedsBlend)
     s32  nGeoms;                // 0x040  entries in pGeoms; an HwsBurn keeps a bit per entry
                                 //        (HwsBurn_Create)
-    SkinGeom* pGeoms;         // 0x044
+    SkinGeom* pGeoms;           // 0x044
     s32  nParts;                // 0x048
     SkinPartDef* pParts;        // 0x04C
     s32  nVariants;             // 0x050
@@ -218,23 +223,24 @@ typedef struct SkinDesc {
     s32  nLinks;                // 0x060
     SkinLink* pLinks;           // 0x064
     s32  nGeomIndexes;          // 0x068  entries in pGeomIndexes
-    s32* pGeomIndexes;         // 0x06C  entries of pGeoms, -1 none
+    s32* pGeomIndexes;          // 0x06C  entries of pGeoms, -1 none
     s32  nSets;                 // 0x070  entries in pSets
-    SkinSet* pSets;          // 0x074
+    SkinSet* pSets;             // 0x074
     s32  nSetVariants;          // 0x078  entries in pSetVariants
     SkinSetVariant* pSetVariants;   // 0x07C
-    s32  nUnreadSetTexIds;      // 0x080  entries in pSetTexIds (HwsBurn_BuildDesc clears both)
+    s32  nUnreadSetTexIds;      // 0x080  entries in pSetTexIds; not read
     u64* pSetTexIds;            // 0x084  name codes
     s32  nSetOptions;           // 0x088  entries in pSetOptions
-    SkinSetOption* pSetOptions;    // 0x08C
+    SkinSetOption* pSetOptions; // 0x08C
     s32  nUnreadRecords;        // 0x090  entries in pUnreadRecords
-    u8*  pUnreadRecords;        // 0x094  0x50 bytes each
+    u8*  pUnreadRecords;        // 0x094  0x50 bytes each; only copied
     u8   unk98[4];
-    u8*  pUnread;               // 0x09C
+    u8*  pUnread;               // 0x09C  not used
     s32  nDrawStarts;           // 0x0A0  entries in pDrawStarts
-    s16* pDrawStarts;           // 0x0A4  per pGeoms entry from its n28: where its meshes start (fn_80112DD8)
+    s16* pDrawStarts;           // 0x0A4  per channel of a geom, the first item its first draw takes
+                                //        (fn_80112DD8)
     s32  nDrawCounts;           // 0x0A8  entries in pDrawCounts
-    s16* pDrawCounts;           // 0x0AC  per pGeoms entry from its n2C: how many each mesh adds
+    s16* pDrawCounts;           // 0x0AC  per draw and channel of a geom, how many items it takes
     f32  fPosScale;             // 0x0B0  the scale fn_801132C4 gives the positions
     s32  nUVTransforms;         // 0x0B4  entries in pUVTransforms
     SkinUVTransform* pUVTransforms;  // 0x0B8
@@ -242,12 +248,13 @@ typedef struct SkinDesc {
 } SkinDesc;
 LAYOUT_ASSERT(SkinDesc, 0x120);
 
-// An entry of SkinModel.pMatrixLists: its first word is an index SkinBurn.c renumbers
-// (SkinBurn_RenumberMeshEntries).
+// The skinning matrices one matrix channel holds (an entry of SkinModel.pMatrixLists):
+// SKN_SetMeshMatrices points the channel's override at Skin.pSkinMtx.
 typedef struct SkinMatrixList {
-    s32  nChannel;              // 0x0
-    s32* pMatrixIndexes;        // 0x4  nMatrices of them; SkinBurn_DropUnusedMatrices numbers them 0, 1, 2...
-    s16  nMatrices;             // 0x8
+    s32  nChannel;              // 0x0  its SkinDesc.pChannels entry (SkinBurn_RenumberMeshEntries renumbers
+                                //      it)
+    s32* pMatrixIndexes;        // 0x4  SkinBurn_DropUnusedMatrices numbers them 0, 1, 2...
+    s16  nMatrices;             // 0x8  entries in pMatrixIndexes
     u8   unkA[0x10 - 0xA];
 } SkinMatrixList;
 LAYOUT_ASSERT(SkinMatrixList, 0x10);
@@ -265,14 +272,14 @@ LAYOUT_ASSERT(SkinMatrixBlend, 0x14);
 // its bones, meshes and blended matrices, and its description.
 typedef struct SkinModel {
     s32  nVersion;              // 0x00  4: the file carries a SkinDesc at pDesc (SKN_Create)
-    s32  nUnread1;              // 0x04
+    s32  nUnread1;              // 0x04  not read
     s32  nSize;                 // 0x08  its size with all its arrays once burnt (SkinBurn_PackModel)
     s32  nUnreadRecords;        // 0x0C  entries in pUnreadRecords
     u8   unk10[4];
     s32  nBones;                // 0x14  its bones: the bone poses in pPoses, the default world-to-bone
                                 //       matrices (Skin.pWorld2Bone), and the first of Skin.pSkinMtx,
                                 //       the skinning matrices handed to the character's model
-    s16  nUnread2;              // 0x18  } -1 in a model SKN_FixupModel makes up
+    s16  nUnread2;              // 0x18  } -1 in a model SKN_FixupModel makes up; not read
     s16  nUnread3;              // 0x1A  }
     s16  nUnread4;              // 0x1C  }
     s16  nUnread5;              // 0x1E  }
@@ -286,14 +293,14 @@ typedef struct SkinModel {
     BonePose* pPoses;           // 0x34  nBones of them, each relative to its parent until
                                 //       SKN_InitDefaultPose puts them in model space; handed to the
                                 //       character's model (SKEL_SetSkinBonePoses)
-    void* pUnreadRecord;        // 0x38  one 0x50-byte block
-    void* pUnreadRecords;       // 0x3C  nUnreadRecords 0x50-byte blocks
+    void* pUnreadRecord;        // 0x38  one 0x50-byte block; only copied
+    void* pUnreadRecords;       // 0x3C  0x50-byte blocks; only copied
     s32  nMatrixLists;          // 0x40  bits in Skin.aMatrixListBits; also the entries in pMatrixLists
     SkinMatrixList* pMatrixLists;  // 0x44
     SkinDesc* pDesc;            // 0x48
     u8   unk4C[4];
     s32  nMatrices;             // 0x50  bits in Skin.aMtxBits; also the entries in pMatrixBlends
-    SkinMatrixBlend* pMatrixBlends; // 0x54  one per bit
+    SkinMatrixBlend* pMatrixBlends; // 0x54  how each matrix is blended
     u8   unk58[0x140 - 0x58];
 } SkinModel;
 LAYOUT_ASSERT(SkinModel, 0x140);  // SkinBurn_PackModel copies it whole
@@ -310,7 +317,7 @@ typedef struct SkinMorphState {
                                 //      SkinMorph_UpdateAllTargets sets every bit, SkinMorph_Update clears one
 } SkinMorphState;
 
-// SkinMorph.c's work area (gpSkinMorphWork): blends a mesh's morph targets into one of two vertex
+// SkinMorph.c's work area (gpSkinMorphWork): blends a geom's morph targets into one of two vertex
 // buffers.
 typedef struct SkinMorphVert {
     s32  aPos[4];               // 0x00  16.16 fixed point
@@ -319,14 +326,14 @@ typedef struct SkinMorphVert {
 LAYOUT_ASSERT(SkinMorphVert, 0x20);
 
 typedef struct SkinMorphWork {
-    SkinMorphVert aVerts[0x800];    // 0x00000  the mesh being blended (SkinMorph_UnpackVerts unpacks it)
+    SkinMorphVert aVerts[0x800];    // 0x00000  the channel being blended (SkinMorph_UnpackVerts unpacks it)
     u8   unk10000[0x18];
-    u16  nVerts;                // 0x10018  vertices in the mesh being blended (SkinMorph_LoadMesh)
+    u16  nVerts;                // 0x10018  vertices in the channel being blended (SkinMorph_LoadMesh)
     u8   unk1001A[0x10020 - 0x1001A];
     void* pCurTarget;           // 0x10020  the target SkinMorph_AddCurrentTarget adds
     void* pNextTarget;          // 0x10024  the one SkinMorph_SetNextTarget set;
                                 //          SkinMorph_SwapTargets swaps the two
-    SkinChannel* apTargets[64];    // 0x10028  the target meshes SkinMorph_PickTargets picks
+    SkinChannel* apTargets[64]; // 0x10028  the target channels SkinMorph_PickTargets picks
     f32  afTargets[64];         // 0x10128  and their weights
     SkinDesc* pDesc;            // 0x10228
     s32  nMorphs;               // 0x1022C  } SkinMorphState's (SkinMorph_SetWorkWeights)
@@ -360,7 +367,7 @@ typedef struct Skin {
                                 //         (to all four while SkinPart_GetChangeAllCopies), a texture
                                 //         load passes it down to [2], [1] and [0] (SkinPart_CopyChoices);
                                 //         [0] is the one drawn
-    SkinChoice* aSets[4];       // 0x10B8  the same per SkinDesc.pSets set
+    SkinChoice* aSets[4];       // 0x10B8  the same per SkinDesc.pSets entry
     SkinMorphState* pMorph;     // 0x10C8
     u32* aMtxBits;              // 0x10CC  a bit per SkinModel.pMatrixBlends blended matrix: the ones Skin.c
                                 //         computes (SkinPart_MarkMeshMatrices)
@@ -380,7 +387,7 @@ LAYOUT_ASSERT(Skin, 0x10E4);    // SKN_Create allocates and clears one
                                     // sets it, SKN_FreeRenderData clears it
 
 // hwsOverride_Gc.c: a block of memory handed out in pieces (fn_80112938), sized for a SkinDesc's
-// meshes of flag 0x100000 (fn_80112848).
+// channels of flag 0x100000 (fn_80112848).
 typedef struct HwsMemBlock {
     s32  nSize;                 // 0x0
     s32  nUsed;                 // 0x4
@@ -388,7 +395,7 @@ typedef struct HwsMemBlock {
     u8   unkC[4];
 } HwsMemBlock;
 
-// A pointer per mesh of a SkinDesc (fn_8011296C), filled from an HwsMemBlock (fn_80112A80).
+// A data pointer per channel of a SkinDesc (fn_8011296C), filled from an HwsMemBlock (fn_80112A80).
 // Skin.apOverride holds them; fn_801138D8 makes one the renderer's current table.
 typedef struct HwsOverrideTable {
     SkinDesc* pDesc;            // 0x0
@@ -396,39 +403,39 @@ typedef struct HwsOverrideTable {
     void** apChannelData;       // 0x8  nChannels of them, right after this header
 } HwsOverrideTable;
 
-// Where a mesh's data goes by its flags (fn_801136C4 fills it in). fn_80112DD8 fills one per draw
+// Where a channel's data goes by its flags (fn_801136C4 fills it in). fn_80112DD8 fills one per draw
 // and hands it to fn_801132C4.
 typedef struct SkinChannelRefs {
-    u16  nFirstIndex;           // 0x00  } flag 2: the two numbers fn_801136C4 is given, and the data
-    u16  nIndexes;              // 0x02  }   (fn_801132C4 draws nIndexes of pIndexes's u16 indices from
-                                //       nFirstIndex on)
-    void* pIndexes;             // 0x04  }
-    s32  nUnreadMatrices;       // 0x08  } flag 0x200000: the mesh's count and data
-    void* pMatrices;            // 0x0C  }
-    s32  nVerts;                // 0x10  } flags 1 and 0x10: the mesh's count and data
-    void* pVerts;               // 0x14  }
-    s32  nUnreadTexCoords;      // 0x18  } flags 1 and 0x40: the mesh's count and its data's third
-    void* pTexCoords;           // 0x1C  }   part (after n10 bits and n10 words when 0x10 is set)
+    u16  nFirstIndex;           // 0x00  } flag 2: the strip's run of the vertex indexes:
+    u16  nIndexes;              // 0x02  }   nIndexes from nFirstIndex on
+    void* pIndexes;             // 0x04  }   and the u16 indexes themselves
+    s32  nUnreadMatrices;       // 0x08  } flag 0x200000: how many matrices (not read)
+    void* pMatrices;            // 0x0C  }   and the matrices the vertices' nMatrix picks from
+    s32  nVerts;                // 0x10  } flags 1 and 0x10: how many vertices, and their
+    void* pVerts;               // 0x14  }   positions (SkinVertPos), then their normals
+    s32  nUnreadTexCoords;      // 0x18  } flags 1 and 0x40: how many (not read), and the
+    void* pTexCoords;           // 0x1C  }   channel's data, or its part after the vertices when 0x10 is set
+                                //         too
     f32  fPosScale;             // 0x20  fn_801132C4 scales the positions by it (SkinDesc.fPosScale)
 } SkinChannelRefs;
 LAYOUT_ASSERT(SkinChannelRefs, 0x24);
 
 // Part of the renderer's state that fn_80112B34 sets up.
 typedef struct HwsDrawState {
-    SkinChannelRefs refs;          // 0x00  its first word cleared by fn_80112B34
+    SkinChannelRefs refs;       // 0x00  its first word cleared by fn_80112B34
     u8   aUnread[0x48 - 0x24];  // 0x24
-    SkinChannelRefs* pRefs;        // 0x48  fn_80112B34 points it at refs (fn_80113764 gives it)
-    u8*  pUnread;               // 0x4C  and this at aUnread
-    s32  nUnread;               // 0x50  cleared by fn_8011389C
+    SkinChannelRefs* pRefs;     // 0x48  fn_80112B34 points it at refs (fn_80113764 gives it)
+    u8*  pUnread;               // 0x4C  aUnread (fn_80112B34); not read
+    s32  nUnread;               // 0x50  set to 0 by fn_8011389C; not read
 } HwsDrawState;
 
 // The GameCube renderer's state (gHwsRenderState; hwsRender_Gc.c, hwsOverride_Gc.c).
 typedef struct HwsRenderState {
     SkinDesc* pDesc;            // 0x00  the description being drawn (fn_801138CC)
-    s32  nUnread1;              // 0x04  } cleared by fn_80113844
+    s32  nUnread1;              // 0x04  } set to 0 by fn_80113844; not read
     s32  nUnread2;              // 0x08  }
     HwsOverrideTable* pOverride;    // 0x0C  fn_801138D8
-    HwsDrawState draw;           // 0x10
+    HwsDrawState draw;          // 0x10
 } HwsRenderState;
 LAYOUT_ASSERT(HwsRenderState, 0x64);
 
@@ -527,7 +534,7 @@ typedef struct SkinIter {
     void (**ppfnNext)(struct SkinIter* pIter);  // 0x0
     u8   bValid;                // 0x4
     u8   unk5[3];
-    SkinChannel* pCur;             // 0x8
+    SkinChannel* pCur;          // 0x8
     s32  nCur;                  // 0xC
 } SkinIter;
 
@@ -535,67 +542,68 @@ typedef struct SkinIter {
 typedef struct SkinChannelIter {
     SkinIter iter;              // 0x00
     SkinDesc* pDesc;            // 0x10
-    SkinGeom* pEntry;         // 0x14
-    s32  nCount;                // 0x18  the n1s of its SkinPassList's pairs added up (1 without one)
+    SkinGeom* pEntry;           // 0x14
+    s32  nCount;                // 0x18  its passes' nChannels added up (1 without a SkinPassList)
     s32  nStep;                 // 0x1C  -1 before the first step
 } SkinChannelIter;
 LAYOUT_ASSERT(SkinChannelIter, 0x20);
 
 
 // The whole iterator fn_80113A9C and fn_80113B34 build: the SkinDesc.pGeomIndexes entries of one
-// SkinDesc.pOptions entry. fn_80113B34's kind walks each entry's meshes with a SkinChannelIter in sub.
+// SkinDesc.pOptions entry. fn_80113B34's kind walks each geom's channels with a SkinChannelIter in sub.
 typedef struct SkinDescIter {
     SkinIter iter;              // 0x00
     SkinDesc* pDesc;            // 0x10
     SkinOption* pEntry;         // 0x14
     s32  nStep;                 // 0x18  -1 before the first step
     SkinIter* pSub;             // 0x1C  fn_80113B34's kind: the current entry's iterator, or NULL
-    SkinChannelIter sub;           // 0x20  } (fn_80113A9C's kind does not use them)
+    SkinChannelIter sub;        // 0x20  } (fn_80113A9C's kind does not use them)
 } SkinDescIter;
 
 // hwsBurn.c's state for one SkinDesc (HwsBurn_Create makes it, HwsBurn_Destroy frees it). The bit
 // arrays hold one bit per entry of the count before them.
 typedef struct HwsBurn {
     SkinDesc* pDesc;            // 0x00
-    HwsOverrideTable* pOverride;    // 0x04  meshes used instead of the description's (HwsBurn_SetOverrideTable)
+    HwsOverrideTable* pOverride; // 0x04  channel data used instead of the description's
+                                 //       (HwsBurn_SetOverrideTable)
     s32  nParts;                // 0x08  pDesc->nParts
     s32* aVariant;              // 0x0C  per part: its variant, -1 all (HwsBurn_SetPartVariant)
     s32* aOption;               // 0x10  per part: its option, -1 all (HwsBurn_SetPartOption)
     u8   unk14[4];
     s32  nMorphs;               // 0x18  SkinMorph_GetNumTargets(pDesc)
     s32* aDroppedMorphs;        // 0x1C  nMorphs flags (HwsBurn_DropMorphTarget)
-    s32  nChannels;             // 0x20  pDesc->nMeshes
+    s32  nChannels;             // 0x20  pDesc's
     s32  nKeptChannels;         // 0x24  the bits of aKeptChannelBits set (HwsBurn_ListMeshes)
     u32* aKeptChannelBits;      // 0x28  nChannels bits
-    s32* aKeptChannels;         // 0x2C  } nChannels each
-    s32* aNewChannelNumbers;    // 0x30  }
-    s32  nGeoms;                // 0x34  pDesc->n40
+    s32* aKeptChannels;         // 0x2C  } the kept channels' old numbers, in order, and per old
+    s32* aNewChannelNumbers;    // 0x30  }   channel its new number
+    s32  nGeoms;                // 0x34  pDesc's
     s32  nKeptGeoms;            // 0x38  the bits of aKeptGeomBits set (HwsBurn_ListEntries)
-    u32* aUsedGeomBits;         // 0x3C  } nGeoms bits
-    u32* aKeptGeomBits;         // 0x40  }
-    s32* aKeptGeoms;            // 0x44  the nKeptGeoms set bits of aKeptGeomBits, in order
-    s32* aNewGeomNumbers;       // 0x48  per bit of aKeptGeomBits: its place in aKeptGeoms
-    s32  nChannelIndexes;       // 0x4C  pDesc->nKeptGeoms
+    u32* aUsedGeomBits;         // 0x3C  } a bit per geom a kept option draws, and per geom that
+    u32* aKeptGeomBits;         // 0x40  }   stays listed: those and the morph targets before the last kept
+                                //         one (HwsBurn_MarkEntry)
+    s32* aKeptGeoms;            // 0x44  the kept geoms' old numbers, in order
+    s32* aNewGeomNumbers;       // 0x48  per old geom, its new number
+    s32  nChannelIndexes;       // 0x4C  pDesc's
     s32  nKeptChannelIndexes;   // 0x50  the bits of aKeptChannelIndexBits set (HwsBurn_ListMeshRefs)
     u32* aKeptChannelIndexBits; // 0x54  nChannelIndexes bits
-    s32* aKeptChannelIndexes;   // 0x58  the nKeptChannelIndexes set bits of aKeptChannelIndexBits, in order
-    s32* aNewChannelIndexNumbers; // 0x5C  per bit of aKeptChannelIndexBits: its place in aKeptChannelIndexes
-    s32  nMaterials;            // 0x60  pDesc->nMaterials
+    s32* aKeptChannelIndexes;   // 0x58  the kept entries' old places, in order
+    s32* aNewChannelIndexNumbers; // 0x5C  per old entry, its new place
+    s32  nMaterials;            // 0x60  pDesc's
     SkinMaterialEntry* aMaterialEntries; // 0x64  a copy of pDesc->pMaterialEntries (HwsBurn_PrepareMaterials)
     void (*pfnMaterialCallback)(Skin* pSkin, SkinMaterialEntry* pEntry); // 0x68  } called on each
-                                                                         //       aMaterialEntries entry with
-    Skin* pSkin;                // 0x6C  } pSkin (HwsBurn_SetMaterialCallback; SkinBurn SkinBurn_BurnSkin)
-    s32  nSetOptions;           // 0x70  pDesc->nSetOptions
+    Skin* pSkin;                // 0x6C  }   aMaterialEntries entry with pSkin (HwsBurn_SetMaterialCallback)
+    s32  nSetOptions;           // 0x70  pDesc's
     s32  nKeptSetOptions;       // 0x74  the bits of aKeptSetOptionBits set (HwsBurn_ListSetOptions)
-    u32* aKeptSetOptionBits;    // 0x78  nSetOptions bits: the SkinDesc.pSetOptions entries aMaterialEntries
+    u32* aKeptSetOptionBits;    // 0x78  a bit per SkinDesc.pSetOptions entry: set for those aMaterialEntries
                                 //       uses
-    s32* aKeptSetOptions;       // 0x7C  the nKeptSetOptions set bits of aKeptSetOptionBits, in order
-    s32* aNewSetOptionNumbers;  // 0x80  per bit of aKeptSetOptionBits: its place in aKeptSetOptions
+    s32* aKeptSetOptions;       // 0x7C  the kept entries' old numbers, in order
+    s32* aNewSetOptionNumbers;  // 0x80  per old entry, its new number
 } HwsBurn;
 LAYOUT_ASSERT(HwsBurn, 0x84);
 
-// What the mesh iterators start from: a description and an entry of it, a SkinDesc.pOptions entry (an
-// option; fn_80113B34, fn_80113A9C) or a SkinDesc.pGeoms entry (fn_80113910).
+// What the channel iterators start from: a description and an entry of it, a SkinDesc.pOptions entry
+// (an option; fn_80113B34, fn_80113A9C) or a SkinDesc.pGeoms entry (fn_80113910).
 typedef struct SkinIterArgs {
     SkinDesc* pDesc;            // 0x0
     s32  nEntry;                // 0x4
@@ -620,7 +628,7 @@ typedef struct SkinTarget {
 // An 8-byte record Character_CreateClubSkinSet makes for each skin of a CharSkinSet
 // (CharSkinRef_Init fills it).
 typedef struct CharSkinRef {
-    s32  nUnreadSize;           // 0x0  8
+    s32  nUnreadSize;           // 0x0  the struct's size, 8; not read
     Skin* pSkin;                // 0x4
 } CharSkinRef;
 
@@ -628,7 +636,7 @@ typedef struct CharSkinRef {
 // (Character_CreateClubSkinSet), one entry per club class: Drivers, Fairwaywoods, Putters, 3Irons, 7Irons,
 // Wedges (char.c gClubPartNames).
 typedef struct CharSkinSet {
-    s32  nUnread;               // 0x00  cleared by Character_CreateClubSkinSet
+    s32  nUnread;               // 0x00  set to 0 by Character_CreateClubSkinSet; not read
     u8   unk4[4];
     s32  nCount;                // 0x08  how many club classes the 'CLB ' object holds
     f32  aHeadHeights[6];       // 0x0C  per club class: the club head bone's height (Character_SelectClub)
@@ -653,7 +661,7 @@ typedef struct CharPool {
     Character* pLoadingChar;    // 0x30  the character queued for a texture load, NULL when none
                                 //       (Character_AddTextureLoadRequest; cleared at its end)
     u8    unk34[4];
-    s32   nEntries;             // 0x38  entries of a in use (2)
+    s32   nEntries;             // 0x38  entries of aEntries in use (2)
 } CharPool;
 LAYOUT_ASSERT(CharPool, 0x3C);
 
@@ -717,7 +725,8 @@ extern s32   gSkinFrameBufSize;
 void  SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOption);
 void  SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant);
 void  SkinPart_ChooseSet(Skin* pSkin, int nSet, int nVariant, int nOption);
-u8*   SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption);    // SkinSetOption.aRecolor, or NULL
+// SkinSetOption.aRecolor, or NULL
+u8*   SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption);
 s32   SkinPart_FindPart(Skin* pSkin, u64 uId);
 s32   SkinPart_FindPartVariant(Skin* pSkin, int nPart, u64 uId);
 s32   SkinPart_FindSet(Skin* pSkin, u64 uId);
@@ -742,20 +751,21 @@ void  SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, struct DynTex* p
 void  SkinPart_DropSetVariantTextures(Skin* pSkin, int nSet, int nVariant, int nOption, struct DynTex* pTex);
 u8    SkinPart_GetChangeAllCopies(void);
 
-// SkinPart.c, as SkinBurn.c uses it: the part count, a part's variant and option, the mesh
+// SkinPart.c, as SkinBurn.c uses it: the part count, a part's variant and option, the channel
 // iterator and an entry's copy.
 s32   SkinPart_GetNumParts(Skin* pSkin);
 s32   SkinPart_GetPartVariant(Skin* pSkin, int nPart, int nCopy);
 s32   SkinPart_GetPartOption(Skin* pSkin, int nPart, int nCopy);
 void  SkinPart_MarkAllOptions(Skin* pSkin);
-s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8** ppOut, s32* pnOut, int nCopy);
+s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8** ppOut, s32* pnOut,
+                                        int nCopy);
 u8    SkinIter_IsValid(SkinIter* pIter);
 void  SkinIter_Next(SkinIter* pIter);
 SkinChannel* SkinIter_GetMesh(SkinIter* pIter);
 s32   SkinIter_GetIndex(SkinIter* pIter);
 SkinIter* fn_80113B34(u8* pBuf, SkinIterArgs* pArgs);
 void  fn_80113BAC(SkinIter* pIter);
-SkinIter* fn_80113910(u8* pBuf, SkinIterArgs* pArgs);   // hwsRender_Gc.c: another mesh iterator
+SkinIter* fn_80113910(u8* pBuf, SkinIterArgs* pArgs);   // hwsRender_Gc.c: the channel iterator
 void  fn_80113A7C(SkinIter* pIter);     // and its end
 u8    fn_80112C04(void);                // hwsRender_Gc.c: 0 on course 14's hole 11 with four players
 u8        fn_80112B80(void);
@@ -811,7 +821,8 @@ void  HwsMaterial_SetupMaterial(SkinMaterialEntry* pEntry, SkinMaterial* pMateri
 void  HwsMaterial_Create(SkinDesc* pDesc);
 void  HwsMaterial_Destroy(SkinDesc* pDesc);
 
-// hwsOverride_Gc.c: a mesh table and a memory block for a skin description's morphed meshes.
+// hwsOverride_Gc.c: an override table and a memory block for a skin description's
+// channels of flag 0x100000.
 HwsMemBlock* fn_801128EC(SkinDesc* pDesc, s32 nSize);
 void  fn_80112910(HwsMemBlock* pBlock);
 HwsOverrideTable* fn_80112A34(SkinDesc* pDesc, s32 nMeshes);
@@ -826,7 +837,8 @@ void         fn_80112B34(void);
 // makes the burnt skin's description.
 HwsBurn* HwsBurn_Create(SkinDesc* pDesc);
 void  HwsBurn_Destroy(HwsBurn* pBurn);
-void  HwsBurn_SetMaterialCallback(HwsBurn* pBurn, void (*pfn)(Skin* pSkin, SkinMaterialEntry* pEntry), Skin* pSkin);
+void  HwsBurn_SetMaterialCallback(HwsBurn* pBurn, void (*pfn)(Skin* pSkin, SkinMaterialEntry* pEntry),
+                                  Skin* pSkin);
 void  HwsBurn_SetPartVariant(HwsBurn* pBurn, int nPart, s32 nVariant);
 void  HwsBurn_SetPartOption(HwsBurn* pBurn, int nPart, s32 nOption);
 void  HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pOverride);
@@ -836,7 +848,7 @@ SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 // SkinBurn.c: burns a skin (aParts and aList each end with -1).
 void  SkinBurn_BurnSkin(Skin* pSkin, s32* aParts, s32* aList);
 void  SkinBurn_CheckSignatureFile(void);
-extern s32* gBurnNewMtxBits;               // the new number of each mesh bit (SkinBurn_RenumberMeshBits)
+extern s32* gBurnNewMtxBits;               // the new number of each matrix (SkinBurn_RenumberMeshBits)
 
 // Bit n of a bit array of 32-bit words: test, set, clear.
 void  BitArray_FillArray(u32* aBits, u32 nBits);  // sets every bit of a bit array

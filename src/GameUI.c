@@ -447,10 +447,14 @@ void GUI_GolfersTiedUIMessage(void) {
 
 // Whether anything waits: a queued item (not queue 5), the pending message or a deferred screen.
 u8 GUI_GetUIMessageQued(void) {
-    if (gNumRecordMessages != 0 || gNumPrizeMessages != 0 || gNumTrophyMessages != 0 || gNumUnlockMessages != 0 ||
-        gNumGolferUnlockMessages != 0 || gDeferredPostShotMessage != 0 || gbHumanEndOfHoleCardDeferred != 0 || gbEndOfHoleCardDeferred != 0 ||
-        gbHumanEndOfGameCardDeferred != 0 || gbEndOfGameCardDeferred != 0 || gNumTourAwardMessages != 0 || gNumMedalMessages != 0 ||
-        gNumQueue8Messages != 0 || gNumQueue9Messages != 0 || gNumEventWonMessages != 0 || gNumLadderMessages != 0 ||
+    if (gNumRecordMessages != 0 || gNumPrizeMessages != 0 || gNumTrophyMessages != 0 || gNumUnlockMessages
+        != 0 ||
+        gNumGolferUnlockMessages != 0 || gDeferredPostShotMessage != 0 || gbHumanEndOfHoleCardDeferred != 0
+                || gbEndOfHoleCardDeferred != 0 ||
+        gbHumanEndOfGameCardDeferred != 0 || gbEndOfGameCardDeferred != 0 || gNumTourAwardMessages != 0
+                || gNumMedalMessages != 0 ||
+        gNumQueue8Messages != 0 || gNumQueue9Messages != 0 || gNumEventWonMessages != 0 || gNumLadderMessages
+                != 0 ||
         gbUIMessage80Deferred != 0 || gbUIMessage83Deferred != 0) {
         return 1;
     }
@@ -470,8 +474,10 @@ u8 GUI_CheckMessageQue(void) {
         return 1;
     }
     if (!gPostShotUIAnimating[0] && !gPostShotUIAnimating[1] && !gPostShotUIAnimating[2]) {
-        if (gNumRecordMessages != 0 || gNumPrizeMessages != 0 || gNumTrophyMessages != 0 || gNumUnlockMessages != 0 ||
-            gNumGolferUnlockMessages != 0 || gNumTourAwardMessages != 0 || gNumMedalMessages != 0 || gNumQueue8Messages != 0 ||
+        if (gNumRecordMessages != 0 || gNumPrizeMessages != 0 || gNumTrophyMessages != 0
+            || gNumUnlockMessages != 0 ||
+            gNumGolferUnlockMessages != 0 || gNumTourAwardMessages != 0 || gNumMedalMessages != 0
+                    || gNumQueue8Messages != 0 ||
             gNumQueue9Messages != 0 || gNumEventWonMessages != 0 || gNumLadderMessages != 0) {
             if (!gbPostShotUIRequested) {
                 GUI_StartPostShotUI(16, 0, 0.0f);
@@ -515,57 +521,68 @@ u8 GUI_CheckMessageQue(void) {
         }
     }
     if (gNumPrizeMessages != 0) {
-        GUI_ShowPrizeMessage(gPrizeMessages[gNumPrizeMessages - 1].nMessage, gPrizeMessages[gNumPrizeMessages - 1].nValue,
+        GUI_ShowPrizeMessage(gPrizeMessages[gNumPrizeMessages - 1].nMessage,
+                             gPrizeMessages[gNumPrizeMessages - 1].nValue,
                     gPrizeMessages[gNumPrizeMessages - 1].nProfile);
         bBusy = 1;
         gNumPrizeMessages--;
     } else if (gNumTrophyMessages != 0) {
-        GUI_ShowTrophyMessage(gTrophyMessages[gNumTrophyMessages - 1].nMessage, gTrophyMessages[gNumTrophyMessages - 1].nValue,
+        GUI_ShowTrophyMessage(gTrophyMessages[gNumTrophyMessages - 1].nMessage,
+                              gTrophyMessages[gNumTrophyMessages - 1].nValue,
                     gTrophyMessages[gNumTrophyMessages - 1].nProfile);
         bBusy = 1;
         gNumTrophyMessages--;
     } else if (gNumRecordMessages != 0) {
-        GUI_ShowRecordMessage(gRecordMessages[gNumRecordMessages - 1].nMessage, gRecordMessages[gNumRecordMessages - 1].nValue,
+        GUI_ShowRecordMessage(gRecordMessages[gNumRecordMessages - 1].nMessage,
+                              gRecordMessages[gNumRecordMessages - 1].nValue,
                     gRecordMessages[gNumRecordMessages - 1].nProfile);
         bBusy = 1;
         gNumRecordMessages--;
     } else if (gNumUnlockMessages != 0) {
-        GUI_ShowUnlockMessage(gUnlockMessages[gNumUnlockMessages - 1].nMessage, gUnlockMessages[gNumUnlockMessages - 1].nValue,
+        GUI_ShowUnlockMessage(gUnlockMessages[gNumUnlockMessages - 1].nMessage,
+                              gUnlockMessages[gNumUnlockMessages - 1].nValue,
                     gUnlockMessages[gNumUnlockMessages - 1].nProfile);
         bBusy = 1;
         gNumUnlockMessages--;
     } else if (gNumGolferUnlockMessages != 0) {
-        GUI_ShowGolferUnlockMessage(gGolferUnlockMessages[gNumGolferUnlockMessages - 1].nMessage, gGolferUnlockMessages[gNumUnlockMessages - 1].nValue,
+        GUI_ShowGolferUnlockMessage(gGolferUnlockMessages[gNumGolferUnlockMessages - 1].nMessage,
+                                    gGolferUnlockMessages[gNumUnlockMessages - 1].nValue,
                     gGolferUnlockMessages[gNumUnlockMessages - 1].nProfile);
         bBusy = 1;
         gNumGolferUnlockMessages--;
     } else if (gNumTourAwardMessages != 0) {
-        GUI_ShowTourAwardMessage(gTourAwardMessages[gNumTourAwardMessages - 1].nMessage, gTourAwardMessages[gNumTourAwardMessages - 1].nValue,
+        GUI_ShowTourAwardMessage(gTourAwardMessages[gNumTourAwardMessages - 1].nMessage,
+                                 gTourAwardMessages[gNumTourAwardMessages - 1].nValue,
                     gTourAwardMessages[gNumTourAwardMessages - 1].nProfile);
         bBusy = 1;
         gNumTourAwardMessages--;
     } else if (gNumMedalMessages != 0) {
-        GUI_ShowMedalMessage(gMedalMessages[gNumMedalMessages - 1].nMessage, gMedalMessages[gNumMedalMessages - 1].nValue,
+        GUI_ShowMedalMessage(gMedalMessages[gNumMedalMessages - 1].nMessage,
+                             gMedalMessages[gNumMedalMessages - 1].nValue,
                     gMedalMessages[gNumMedalMessages - 1].nProfile);
         bBusy = 1;
         gNumMedalMessages--;
     } else if (gNumQueue8Messages != 0) {
-        GUI_ShowQueue8Message(gQueue8Messages[gNumQueue8Messages - 1].nMessage, gQueue8Messages[gNumQueue8Messages - 1].nValue,
+        GUI_ShowQueue8Message(gQueue8Messages[gNumQueue8Messages - 1].nMessage,
+                              gQueue8Messages[gNumQueue8Messages - 1].nValue,
                     gQueue8Messages[gNumQueue8Messages].nProfile);
         bBusy = 1;
         gNumQueue8Messages--;
     } else if (gNumQueue9Messages != 0) {
-        GUI_ShowQueue9Message(gQueue9Messages[gNumQueue9Messages - 1].nMessage, gQueue9Messages[gNumQueue9Messages - 1].nValue,
+        GUI_ShowQueue9Message(gQueue9Messages[gNumQueue9Messages - 1].nMessage,
+                              gQueue9Messages[gNumQueue9Messages - 1].nValue,
                     gQueue9Messages[gNumQueue9Messages - 1].nProfile);
         bBusy = 1;
         gNumQueue9Messages--;
     } else if (gNumEventWonMessages != 0) {
-        GUI_ShowEventWonMessage(gEventWonMessages[gNumEventWonMessages - 1].nMessage, gEventWonMessages[gNumEventWonMessages - 1].nValue,
+        GUI_ShowEventWonMessage(gEventWonMessages[gNumEventWonMessages - 1].nMessage,
+                                gEventWonMessages[gNumEventWonMessages - 1].nValue,
                     gEventWonMessages[gNumEventWonMessages - 1].nProfile);
         bBusy = 1;
         gNumEventWonMessages--;
     } else if (gNumLadderMessages != 0) {
-        GUI_ShowLadderMessage(gLadderMessages[gNumLadderMessages - 1].nMessage, gLadderMessages[gNumLadderMessages - 1].nValue,
+        GUI_ShowLadderMessage(gLadderMessages[gNumLadderMessages - 1].nMessage,
+                              gLadderMessages[gNumLadderMessages - 1].nValue,
                     gLadderMessages[gNumLadderMessages - 1].nProfile);
         bBusy = 1;
         gNumLadderMessages--;
@@ -590,9 +607,12 @@ u8 GUI_ScoreCardUp(void) {
 // sounds go off (not in mode 7), the end-of-hole flag is set for GUI_ScoreCardUp and
 // GUI_PauseMenuClosed, the GameBreaker settings are reset, and with bHuman event 0x41 fires.
 void GUI_BetweenHolesScorecard(u8 bHuman) {
-    if (gPostShotUIAnimating[0] || gPostShotUIAnimating[1] || gPostShotUIAnimating[2] || gNumRecordMessages != 0 || gNumPrizeMessages != 0 ||
-        gNumTrophyMessages != 0 || gNumUnlockMessages != 0 || gNumGolferUnlockMessages != 0 || gDeferredPostShotMessage != 0 ||
-        gNumTourAwardMessages != 0 || gNumMedalMessages != 0 || gNumQueue8Messages != 0 || gNumQueue9Messages != 0 ||
+    if (gPostShotUIAnimating[0] || gPostShotUIAnimating[1] || gPostShotUIAnimating[2] || gNumRecordMessages
+        != 0 || gNumPrizeMessages != 0 ||
+        gNumTrophyMessages != 0 || gNumUnlockMessages != 0 || gNumGolferUnlockMessages != 0
+                || gDeferredPostShotMessage != 0 ||
+        gNumTourAwardMessages != 0 || gNumMedalMessages != 0 || gNumQueue8Messages != 0 || gNumQueue9Messages
+                != 0 ||
         gNumEventWonMessages != 0 || gNumLadderMessages != 0) {
         if (bHuman) {
             gbHumanEndOfHoleCardDeferred = 1;
@@ -625,9 +645,12 @@ void GUI_SetEndOfHolePending(void) {
 // the end-of-hole one, setting the end-of-round flag; in modes 22 and 26 in split screen both
 // players' views have their black fade cleared at once first (CameraController_FadeIn over 0 s).
 void GUI_EndOfGameScorecard(u8 bHuman) {
-    if (gPostShotUIAnimating[0] || gPostShotUIAnimating[1] || gPostShotUIAnimating[2] || gNumRecordMessages != 0 || gNumPrizeMessages != 0 ||
-        gNumTrophyMessages != 0 || gNumUnlockMessages != 0 || gNumGolferUnlockMessages != 0 || gDeferredPostShotMessage != 0 ||
-        gNumTourAwardMessages != 0 || gNumMedalMessages != 0 || gNumQueue8Messages != 0 || gNumQueue9Messages != 0 ||
+    if (gPostShotUIAnimating[0] || gPostShotUIAnimating[1] || gPostShotUIAnimating[2] || gNumRecordMessages
+        != 0 || gNumPrizeMessages != 0 ||
+        gNumTrophyMessages != 0 || gNumUnlockMessages != 0 || gNumGolferUnlockMessages != 0
+                || gDeferredPostShotMessage != 0 ||
+        gNumTourAwardMessages != 0 || gNumMedalMessages != 0 || gNumQueue8Messages != 0 || gNumQueue9Messages
+                != 0 ||
         gNumEventWonMessages != 0 || gNumLadderMessages != 0) {
         if (bHuman) {
             gbHumanEndOfGameCardDeferred = 1;

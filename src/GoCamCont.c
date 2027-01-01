@@ -72,8 +72,8 @@ void CameraController_InitOneCamera(View* pView) {
     pView->script.vLastBallPos[3] = 1.0f;
 }
 
-// Forgets the view's camera sequences (pSequence, pSavedSequence, pSwingSequence) and shot pSwingShot, and
-// clears bSkipFancyPreshotCams.
+// Forgets the view's camera sequences (pSequence, pSavedSequence, pSwingSequence) and shot pSwingShot,
+// and clears bSkipFancyPreshotCams.
 void CameraController_ResetCameraState(View* pView) {
     pView->pSavedSequence = NULL;
     pView->pSwingSequence = NULL;
@@ -86,7 +86,7 @@ void CameraController_ResetCameraState(View* pView) {
 // camera, only runs the colour fade, a finished fade-out staying held); on the golfer's animation
 // events 5..14 (not on the CrAP screen, game type 3) starts a camera shake (the tuning's
 // fSwingShakeTime long, fSwingShakeAmount strong) with its sound (Gaud_CameraShake); shakes the
-// camera while the shake lasts; keeps the side vector v20 nonzero
+// camera while the shake lasts; keeps the side vector vSide nonzero
 // (CameraController_ComputeCurrentSideVector, else (1, 0, 0)) and runs the view's fade clock fFade.
 void CameraController_Idle(View* pView, int nPlayer) {
     int i;
@@ -437,12 +437,11 @@ void CameraController_CheckForEvents(View* pView, int nPlayer) {
     }
 }
 
-// Called by the terrain drawing (GoTerrain.c) when view nView's camera touches the bounds of an
-// object centred at pBounds. While the ball is in flight (GS_SIMULATE, with gpGame->bAllowCameraCollision
-// set), with
-// no next shot and a current shot not of kind 3 at least 0.5 into it, a camera moving towards the
-// object (flat, no faster than the tuning's fCollideMaxMove) while heading and looking towards it
-// (cosines at least fCollideMinMoveCos and fCollideMinLookCos) goes back on the fairway
+// Called by the terrain drawing (GoTerrain.c) when view nView's camera touches the bounds of an object
+// centred at pBounds. While the ball is in flight (GS_SIMULATE, with gpGame->bAllowCameraCollision
+// set), with no next shot and a current shot not of kind 3 at least 0.5 into it, a camera moving
+// towards the object (flat, no faster than the tuning's fCollideMaxMove) while heading and looking
+// towards it (cosines at least fCollideMinMoveCos and fCollideMinLookCos) goes back on the fairway
 // (CamScript_PutBackOnFairway).
 void CameraController_CameraCollision(int nView, f32* pBounds) {
     View* pView = ViewController_GetCameraControl(nView);
@@ -583,7 +582,8 @@ void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
         if (pShot != NULL) {
             CameraScript_RecordCurrentCam(&pView->customShot, pPos, pAt, nPlayer, &pView->script, 0);
             pView->customShot.pNext = pShot;
-            CameraScript_InterpToNewScript(&pView->script, &pView->customShot, nPlayer, pPos, pAt, CAMINTERP_CUT,
+            CameraScript_InterpToNewScript(&pView->script, &pView->customShot, nPlayer, pPos, pAt,
+                                           CAMINTERP_CUT,
                                            0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
             pView->script.nInterpType = CAMINTERP_CUT;
             pView->script.fInterpTime = 0.3f;

@@ -462,9 +462,8 @@ void PlayNow_StartChallenge(void) {
 }
 
 // Mode 5's hole start (pfnLoadHole, from GM_InitForHole): the between-holes scorecard is turned on
-// (bDisplayScorecard), the played mode's own hole start runs, then the challenge's ball spot, bag and weather
-// go
-// in (PlayNow_ApplyChallengeSetup).
+// (bDisplayScorecard), the played mode's own hole start runs, then the challenge's ball spot, bag
+// and weather go in (PlayNow_ApplyChallengeSetup).
 static void PlayNow_HoleStart(void) {
     gpGame->bDisplayScorecard = 1;
     gPlayNowModeHoleStart();
@@ -614,10 +613,9 @@ static void PlayNow_QueueMedalMessage(int nMedal) {
 // queued; for an active profile the medal's reward goes through
 // GM_Earnings_ComputeTOURCardModifiers, its payout message (0x6F, 0x70, 0x71 by medal) is queued
 // when it is not 0, and it is paid. Then two trophy balls, each paid (message, money, and counted
-// in money.trophyBallMoneyThisCourse) only when newly given: 0x1C when the calendar flag is set and award
-// 0x1C is earned
-// (a best medal, Earnings.c), and 0xC once the profile has a medal in every group
-// (PlayNow_HasAllMedals).
+// in money.trophyBallMoneyThisCourse) only when newly given: 0x1C when the calendar flag is set and
+// award 0x1C is earned (a best medal, Earnings.c), and 0xC once the profile has a medal in every
+// group (PlayNow_HasAllMedals).
 static void PlayNow_EndGame(void) {
     s32 aOut[18];               // the payout's breakdown, handed on as a CourseMoneyTracking
     int nReward;

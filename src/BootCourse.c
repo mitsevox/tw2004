@@ -117,7 +117,7 @@ u8 fn_8009A1EC(void) {
     return lbl_80281F94;
 }
 
-// Put the session back as DEMO_Start found it, all but n28.
+// Put the session back as DEMO_Start found it, all but the count of rounds started.
 void DEMO_Restore(void) {
     s32 n28;
     if (gSession.bDemo != 0) {

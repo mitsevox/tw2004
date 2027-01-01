@@ -335,12 +335,11 @@ void SKABlender_SetBlender(SKABlendNode* pNode, SKABlendFn pfnBlend, f32 fWeight
 // Poses the tree at pNode at fTime (its player's time): takes its times from its children; gives
 // back a child marked to be freed once it has ended (bFreeASAP) when it has, while the other plays;
 // poses each channel at its clip time (fTime's place between fStart and fEnd carried over to
-// fFrom..fTo, clamped, kept in fUnreadClipTime; a format 0 channel past its clip's end keeps its last pose)
-// and
-// each blender the same way; then mixes the children with pfnBlend. In a gap between two format 0
-// channels, when only the earlier one's clip holds the club in the hand (clip flag 0x10,
-// Character_UpdateClubAttachment), its grip bone takes the grip held from the root (qGripFromRoot,
-// vGripFromRoot), so the club does not jump.
+// fFrom..fTo, clamped, kept in fUnreadClipTime; a format 0 channel past its clip's end keeps its
+// last pose) and each blender the same way; then mixes the children with pfnBlend. In a gap between
+// two format 0 channels, when only the earlier one's clip holds the club in the hand (clip flag
+// 0x10, Character_UpdateClubAttachment), its grip bone takes the grip held from the root
+// (qGripFromRoot, vGripFromRoot), so the club does not jump.
 void SKABlender_Update(Character* pChar, SKABlendNode* pNode, CharModel* pModel, f32 fTime) {
     int nChannel;
     s32 i;

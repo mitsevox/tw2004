@@ -112,30 +112,30 @@ typedef struct DynObjPair {
 
 // The header of a UObjMesh's data (UObjMesh.pInfo).
 typedef struct UObjMeshInfo {
-    s16  nChildren;             // 0x00  how many meshes UObjMesh.ppChildren holds (GoTerrain.c
-                                //       Ter_GetMeshChildCount)
+    s16  nChildren;             // 0x00  entries in UObjMesh.ppChildren (GoTerrain.c Ter_GetMeshChildCount)
     u8   unk2[0x4 - 0x2];
-    s32  nCommandWords;         // 0x04  not 0: a chunk follows; fn_8000799C passes nCommandWords * 2 to
-                                //       fn_80007658
+    s32  nCommandWords;         // 0x04  32-bit words of drawing commands after it, 0 none (fn_8000799C hands
+                                //       fn_80007658 their count in u16s)
     u8   unk8[0x24 - 0x8];
     s8   aFlags[0x54 - 0x24];   // 0x24  the mesh's flag bytes, read one at a time
                                 //       (Object_GetMeshFlags, GoTerrain.c Ter_GetMeshFlags). Bytes
                                 //       0 and 2 of an object's mesh: UOBJMESH_F0_*, UOBJMESH_F2_*
     f32  fMipmapBiasScale;      // 0x54  scales a terrain object's mipmap bias (GoTerrain.c
                                 //       Ter_GetMeshMipmapBiasScale)
-    f32  vCenter[3];            // 0x58  copied to UObjModel.vUnreadCenter by type 0's setup; with f64 the
-                                //       bounding sphere GoTerrain.c's Ter_GetMeshBoundingSphere returns
+    f32  vCenter[3];            // 0x58  with fRadius its bounding sphere (GoTerrain.c
+                                //       Ter_GetMeshBoundingSphere); type 0's setup copies it to
+                                //       UObjModel.vUnreadCenter
     f32  fRadius;               // 0x64  copied to UObjModel.fRadius by type 0's setup
     f32  aBounds[8];            // 0x68  a terrain object's bounds (GoTerrain.c Ter_GetMeshBounds,
                                 //       Ter_AddPatchObjects): its centre [0..2], a radius [3] and a height
                                 //       [7]
-    s16  nPartType;             // 0x88  the type of the mesh's parts (LLObj_Gc.c fn_80007658)
+    s16  nPartType;             // 0x88  its parts' shader type (LLObj_Gc.c fn_80007658)
     u8   unk8A[0x8B - 0x8A];
     u8   uDrawFlags;            // 0x8B  bit 1: a terrain object drawn without z writes (GoTerrain.c
                                 //       Ter_GetMeshDrawFlags, Ter_SetObjectRenderState); passed on
                                 //       in UObjPartDesc.u0A
-    s16  nParts;                // 0x8C  how many parts UObjMesh.pParts holds (fn_80007658)
-    u16  nFrame;                // 0x8E  (fn_80007658)
+    s16  nParts;                // 0x8C  entries in UObjMesh.pParts (fn_80007658)
+    u16  nFrame;                // 0x8E  passed on in UObjPartDesc.u8 (fn_80007658)
 } UObjMeshInfo;
 
 // UObjMeshInfo.aFlags[0] of an object's mesh.
@@ -178,13 +178,13 @@ typedef struct UObjPartDesc {
 typedef struct UObjMesh {
     UObjMeshInfo* pInfo;        // 0x00
     u8   unk4[4];
-    struct UObjMesh** ppChildren; // 0x08  its child meshes (pInfo->n0 of them): a terrain mesh's
-                                //       children (Ter_GetMeshChild); an object's mesh draws child
+    struct UObjMesh** ppChildren; // 0x08  its child meshes (pInfo->nChildren of them): a terrain
+                                //       mesh's children (Ter_GetMeshChild); an object's mesh draws child
                                 //       TObject.nMeshChild instead of itself (Object_GetMeshChild)
     struct UObjMesh* pC;        // 0x0C  in a terrain patch's ground: the mesh drawn for it
                                 //       (Ter_GetGroundDrawMesh)
-    struct UObjMesh* p10;       // 0x10  its first child, the rest by p14 (pInfo->n0 of them; LLObj_Gc.c
-                                //       fn_80007524)
+    struct UObjMesh* p10;       // 0x10  its first child, the rest by p14 (pInfo->nChildren of them;
+                                //       LLObj_Gc.c fn_80007524)
     struct UObjMesh* p14;       // 0x14  the next terrain mesh of a list (Ter_GetMeshNext); a patch's
                                 //       ground's is its objects (Ter_PatchReference.pObjects)
     struct UObjMeshPart* pParts; // 0x18  its parts (pInfo->nParts of them; LLObj_Gc.c fn_80007658)
@@ -196,9 +196,8 @@ typedef struct UObjMesh {
                                 //       fn_8000799C), and nothing changes it
 } UObjMesh;
 
-// What UObjModel.pRoot points to: a mesh tree at 0xEC (GoAnimalActors.c ActAnimal_GetRootMesh).
-// One of its four array sets (0x38 bytes; LLObj_Gc.c): set 0 is the model's own, sets 1-3 copies of
-// set 0's arrays that fn_80007824 makes.
+// One of a UObjModelRoot's four array sets (0x38 bytes; LLObj_Gc.c): set 0 is the model's own, sets 1-3
+// copies of set 0's arrays that fn_80007824 makes.
 typedef struct UObjArraySet {
     void* ap0[5];               // 0x00  arrays of an20 rows of 12 bytes (set 0's counts)
     u8   unk14[0x20 - 0x14];
@@ -220,6 +219,7 @@ typedef struct UObjModelHead {
     u8   unk2[0x70 - 0x2];
 } UObjModelHead;
 
+// What UObjModel.pRoot points to: the model's array sets and its tree of meshes.
 typedef struct UObjModelRoot {
     UObjArraySet aSets[4];      // 0x000
     void* pE0;                  // 0x0E0  the data it was made from (fn_800073B4)
@@ -232,11 +232,12 @@ LAYOUT_ASSERT(UObjModelRoot, 0xF0); // fn_800073B4 puts the meshes at 0xF0
 // A TObject's model (TObject.pModel).
 typedef struct UObjModel {
     u8   unk0[0x10];
-    UObjModelRoot* pRoot;       // 0x10  (GoAnimalActors.c ActAnimal_Init)
+    UObjModelRoot* pRoot;       // 0x10
     UObjMesh* apLod[6];         // 0x14  its levels of detail (the first four all the same: it has
                                 //       none); UObject3D.c fn_80045D80 fills the first three from
                                 //       its mesh group and clears the last three
-    f32  vUnreadCenter[3];      // 0x2C
+    f32  vUnreadCenter[3];      // 0x2C  its first level of detail's UObjMeshInfo.vCenter (type 0's setup);
+                                //       not read
     u8   unk38[0x5C - 0x38];
     f32  fRadius;               // 0x5C  its bounding radius: type 0's setup copies its first level of
                                 //       detail's (UObjMeshInfo.fRadius) here
@@ -381,24 +382,27 @@ typedef struct AnimalRoute {
 // Type 11 (GoAnimalActors.c): an animal.
 typedef struct DynObjAnimal {
     DynObj base;                // 0x000
-    f32  fMaxSpeed;             // 0x16C  } divided by the route's length (ActAnimal_ScaleSpeedsByRouteLength)
+    f32  fMaxSpeed;             // 0x16C  } its definition's, divided by the route's length
+                                //          (ActAnimal_ScaleSpeedsByRouteLength): routes a second
     f32  fSpeed;                // 0x170
-    f32  fAcceleration;         // 0x174  }
-    f32  aMotionSettings[5];    // 0x178  from its definition's aMotionSettings
-    f32  fNextMoveTime;         // 0x18C
-    f32  fMoveTimeLeft;         // 0x190
-    f32  fRoutePosition;        // 0x194
+    f32  fAcceleration;         // 0x174  } twice fMaxSpeed
+    f32  aMotionSettings[5];    // 0x178  [0] standing and [1] moving, how fast its pose changes; [2] plus up
+                                //        to [3], the seconds between moves; [4] the seconds a move lasts
+    f32  fNextMoveTime;         // 0x18C  seconds to the next move
+    f32  fMoveTimeLeft;         // 0x190  seconds left of this move
+    f32  fRoutePosition;        // 0x194  how far round its route it is, 0..1
     f32  fHeightOffset;         // 0x198  a height it stands above its position or route (-999: 0)
-    f32  fSpinSpeed;            // 0x19C
-    f32  fSpinAngle;            // 0x1A0
+    f32  fSpinSpeed;            // 0x19C  radians a second; slows to 72 degrees a second
+    f32  fSpinAngle;            // 0x1A0  its yaw from the spin
     s32  nPoseKind;             // 0x1A4  0..4, from its model's mesh bits (4: no model)
     AnimalRoute* pRoute;        // 0x1A8  NULL: it stands at its definition's position
     u32  nPose;                 // 0x1AC  } its pose, copied to its TObject's nMeshChild and fShaderParam
     u32  nTargetPose;           // 0x1B0  }   before it is drawn; nTargetPose the pose it is heading for
-                                //            (ActAnimal_Update)
+                                //          (ActAnimal_Update)
     f32  fPoseBlend;            // 0x1B4  }
-    u32  nPoseFrames;           // 0x1B8  frames counted (ActAnimal_Update)
-    u8   bMoving;               // 0x1BC
+    u32  nPoseFrames;           // 0x1B8  frames counted for the pose's movement; back to 0 when the pose
+                                //        changes
+    u8   bMoving;               // 0x1BC  set: it speeds up to fMaxSpeed; else it slows to a stop
     u8   bFollowGround;         // 0x1BD  set when its route's first point with ground under it is
                                 //        less than 0.5 above the ground (and fHeightOffset was given)
     u8   unk1BE[2];
@@ -419,7 +423,7 @@ extern AnimalStep gAnimalPoseSteps[6];
 // One entry of UKernel.c's gKernelOverflowSlots (12 bytes), taken by Kernel_PostPairToOverflowSlot.
 typedef struct DynObjSlot {
     DynObjPair pair;            // 0x00
-    s16  nUnread;               // 0x02  600 when taken
+    s16  nUnread;               // 0x02  600 when taken; not read
     DynObj* pObj;               // 0x04
     s32  nId;                   // 0x08  the object's id (DynObj.nId)
 } DynObjSlot;

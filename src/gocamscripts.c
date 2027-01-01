@@ -73,17 +73,16 @@ static f32 gocamscripts_StrippedFn(f32 x) {
 }
 
 // The camera script's frame for the golf cameras (pScript is a view's &View.script, pSaved its
-// hand-built shot19C, used when the camera is put back on the fairway). While paused or without
-// time (b forces the frame) or while the ball holds still in slow motion
+// hand-built customShot, used when the camera is put back on the fairway). While paused or without time
+// (b forces the frame) or while the ball holds still in slow motion
 // (CameraScript_DontUpdateCameraDuringSlowMo) only the colour fade runs; otherwise it eases the
 // ball-update rate fBallUpdates (1..2), places the cameras of the current and next shots
-// (DynamicCam_ProcessScript for shots of bDynamic 1, else the static camera,
-// StaticCam_ProcessScript), and either plays the current shot (its look-at point, field of view
-// from fFovStart to fFovEnd over fInterpTime, depth of field fDepthOfField, blur fBlur and f90,
-// roll fRoll)
-// or blends into the next one by its interp type nInterpType (0, 1, 2/11/12, 3, 7, 13, 14, 15). For
-// shots of bDynamic 1 it keeps the camera above the ground, on the fairway and off the flagstick;
-// then it eases the ground height fGroundHeight, runs the colour fade, steps the script's clocks
+// (DynamicCam_ProcessScript for shots of bDynamic 1, else the static camera, StaticCam_ProcessScript),
+// and either plays the current shot (its look-at point, field of view from fFovStart to fFovEnd over
+// fInterpTime, depth of field fDepthOfField, blur fBlur and fScreenShake, roll fRoll) or blends into
+// the next one by its interp type nInterpType (0, 1, 2/11/12, 3, 7, 13, 14, 15). For shots of bDynamic
+// 1 it keeps the camera above the ground, on the fairway and off the flagstick; then it eases the
+// ground height fGroundHeight, runs the colour fade, steps the script's clocks
 // (CamScript_AccelerateTime), and moves on to the next shot (CameraScript_GoToNewScript) when the
 // blend has run its length fInterpTime (kinds 13 and 15: when their share fBlendShare reaches 1).
 void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript, CamShot* pShot,
@@ -551,11 +550,11 @@ static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* pScript, f32* 
     }
 }
 
-// The script's time step this frame: fTime, except on a fly-by shot (nStateType 0) with shots before and
-// after it (pPrev, pNext) when the camera's speed fEntrySpeed is not between the spline speeds
-// (CamScript_GetFlybyCamRate) at the start of the move and this frame; then
-// CamScript_GetFlybyTimeStep gives a step that eases the speed from fEntrySpeed towards the spline's (with
-// the shot's fInterpTime and fLength).
+// The script's time step this frame: fTime, except on a fly-by shot (nStateType 0) with shots before
+// and after it (pPrev, pNext) when the camera's speed fEntrySpeed is not between the spline speeds
+// (CamScript_GetFlybyCamRate) at the start of the move and this frame; then CamScript_GetFlybyTimeStep
+// gives a step that eases the speed from fEntrySpeed towards the spline's (with the shot's fInterpTime
+// and fLength).
 static f32 CamScript_AccelerateTime(CameraScriptSettings_t* pScript, f32 fTime) {
     f32 fSpeed;
     f32 fNow;
@@ -666,8 +665,8 @@ void CamScript_Fade(CameraScriptSettings_t* pScript, f32 fTime) {
 
 // Interp type 0: the camera and the point it looks at move on straight lines from the current shot's
 // to the next one's, by CameraScript_GetSmoothTimeParam's share; the field of view (fFovStart), the
-// depth of field (fDepthOfField, DepthField.c fn_800457B8), the blur (fBlur and f90, GoPostFx.c
-// PostFx_SetBlur) and the roll (fRoll, into the script's fRoll) blend the same.
+// depth of field (fDepthOfField, DepthField.c fn_800457B8), the blur (fBlur and fScreenShake,
+// GoPostFx.c PostFx_SetBlur) and the roll (fRoll, into the script's fRoll) blend the same.
 static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
                                   f32* pPrev, f32 fTime) {
     f32 vMove[4];
@@ -1754,11 +1753,10 @@ static void CameraScript_OffsetLookVector(f32* pPos, f32* pTarget, f32 fUp, f32 
 }
 
 // Records the camera as it is now into pShot ("ON THE FLY CAM"): placed at pCam, looking at pSub
-// (nLookAtKind CAMPOINT_SHOT_POINT, nStateType CAMSTATE_BALL_FLIGHT), with the lens's field of view (less
-// GameEffects_FieldOfViewChange, except with bView1: the player's second view, nView[1]), the
-// script's roll fRoll, and the current shot's kind nStateType, nTimeMode, depth of field
-// fDepthOfField and blur fBlur and f90 (none without a current shot). The script is left with no next
-// shot.
+// (nLookAtKind CAMPOINT_SHOT_POINT, nStateType CAMSTATE_BALL_FLIGHT), with the lens's field of view
+// (less GameEffects_FieldOfViewChange, except with bView1: the player's second view, nView[1]), the
+// script's roll fRoll, and the current shot's kind nStateType, nTimeMode, depth of field fDepthOfField
+// and blur fBlur and fScreenShake (none without a current shot). The script is left with no next shot.
 void CameraScript_RecordCurrentCam(CamShot* pShot, f32* pCam, f32* pSub, int nPlayer,
                                    CameraScriptSettings_t* pScript, u8 bView1) {
     char szName[] = "ON THE FLY CAM";
@@ -2149,7 +2147,7 @@ u8 CameraScript_SnapToScript(CameraScriptSettings_t* pScript, CamShot* pShot) {
 }
 
 // pPos's height, brought down by the tuning's fAboveMaxHeightShare times how far it is above the
-// shot's fMaxHeight over the script's ground height fGroundHeight (times the lens's fB0).
+// shot's fMaxHeight over the script's ground height fGroundHeight (times the lens's fFovScale).
 static f32 CameraScript_GetBallHeightWithMaxHeight(int nPlayer, CameraScriptSettings_t* pScript, f32* pPos,
                                                    f32* pCam, CamShot* pShot) {
     f32 fY = pPos[1];
@@ -2167,7 +2165,7 @@ static f32 CameraScript_GetBallHeightWithMaxHeight(int nPlayer, CameraScriptSett
 // Lags the look-at point pOut behind pTarget as seen from pCam: when the angle between the two
 // directions is more than the script's lag angle fLagAngle, pOut is turned towards pTarget (about their
 // common perpendicular) until it is fLagAngle away; otherwise fLagAngle takes the angle once it passes fLag
-// (scaled by the lens's fB0). nPlayer is not read.
+// (scaled by the lens's fFovScale). nPlayer is not read.
 static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32* pTarget,
                                          CameraScriptSettings_t* pScript, f32 fLag) {
     f32 vToTarget[4];
@@ -2512,7 +2510,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
 }
 
 // With the flagstick in and no fairway fix running (bFairwayFix), a camera close to the pin (level
-// distance times the lens's fB0 under the tuning's fFlagClearDist) is raised towards
+// distance times the lens's fFovScale under the tuning's fFlagClearDist) is raised towards
 // fFlagClearHeight above it, more the closer it is.
 static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
                                          CamShot* pSaved, f32* pPrev) {
@@ -2538,12 +2536,12 @@ static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* p
     }
 }
 
-// Moves the camera to a spot on the fairway (CamScript_GetCameraOnFairwayPos) and makes pShot a
-// still shot there, recorded from the camera (CameraScript_RecordCurrentCam): it looks at the ball
+// Moves the camera to a spot on the fairway (CamScript_GetCameraOnFairwayPos) and makes pShot a still
+// shot there, recorded from the camera (CameraScript_RecordCurrentCam): it looks at the ball
 // (CAMPOINT_BALL) at the tuning's field of view fFairwayCamFov, at least the tuning's
-// fFairwayCamHeight over the ground (fMinHeight; fMaxHeight 1000), with no shake
-// (fShakeAmount), depth of field (fDepthOfField) or blur (fBlur, f90). The script cuts to it (blend
-// 5) with the ground height fGroundHeight at the spot (the course's floor at least) and marks the fairway fix
+// fFairwayCamHeight over the ground (fMinHeight; fMaxHeight 1000), with no shake (fShakeAmount), depth
+// of field (fDepthOfField) or blur (fBlur, fScreenShake). The script cuts to it (blend 5) with the
+// ground height fGroundHeight at the spot (the course's floor at least) and marks the fairway fix
 // (bFairwayFix); the lens takes the new field of view at once.
 void CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
                                 CamShot* pShot, f32* pPrev) {
@@ -3046,10 +3044,9 @@ void CA_vSetCameraFieldOfView(CamLens* pLens, f32 fFov) {
     CA_vUpdateInternalFieldOfViewData(pLens);
 }
 
-// Turns half time on or off (GameEffects.bHalfTime, the half-speed slow motion), triggering event
-// 0x35 (on) or 0x36 (off) at Player.vBall when it changes, and restarting nSlowFrames when it goes on;
-// nSlowFrameInterval
-// is set to 2 either way.
+// Turns half time on or off (GameEffects.bHalfTime, the half-speed slow motion), triggering event 0x35
+// (on) or 0x36 (off) at Player.vBall when it changes, and restarting nSlowFrames when it goes on;
+// nSlowFrameInterval is set to 2 either way.
 void GameEffects_SetHalfTime(u8 bOn, int nPlayer) {
     gGameEffects.nSlowFrameInterval = 2;
     if (bOn) {

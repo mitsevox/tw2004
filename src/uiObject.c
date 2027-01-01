@@ -16,7 +16,7 @@ f32        gUIObjLookAtTarget[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // where the disp
 
 UIObjSettings gUIObjSettings[2];        // per view: the display's place, tilt, scale and roll
 f32        gUIObjBoostRingSize[8];      // per boost level: its ring's size now
-LightGroup gUIObjLights;                // the spin model's one directional light
+LightGroup gUIObjLights;                // the spin model's one ambient light
 
 TObject*   gpUIObjModel;                // the spin model ('TEO ' object 10003)
 CamLens*   gpUIObjLens;                 // the display's own camera
@@ -44,7 +44,7 @@ static f32 uiobject_StrippedFn(f32 x) {
 // Set the power-boost and spin display up (drawn by UI_Obj_RenderBoostUI for Swing.c): both views'
 // settings (position, scale, tilt and roll; object 0 also the rings' sizes), the spin model
 // (UI_Obj_InitForRender), the display's own camera, the "toball" and "ring" textures and one
-// directional light. GO_vInitIG calls it as a round is set up.
+// ambient light. GO_vInitIG calls it as a round is set up.
 void UI_Obj_InitModule(void) {
     u64 uName;
     int i;
@@ -100,10 +100,9 @@ static void UI_Obj_InitForRender(void) {
     }
 }
 
-// Put all eight boost rings (gUIObjBoostRingSize) back to their start size (object 0's aBoostRingSettings[3])
-// so
-// they grow afresh; Swing.c calls it on a boost, when the boosts are cleared and when a swing is
-// set up. nPlayer is unused.
+// Put all eight boost rings (gUIObjBoostRingSize) back to their start size (object 0's
+// aBoostRingSettings[3]) so they grow afresh; Swing.c calls it on a boost, when the boosts are cleared
+// and when a swing is set up. nPlayer is unused.
 void UI_Obj_ResetBoostRings(int nPlayer) {
     gUIObjBoostRingSize[0] = gUIObjSettings[0].aBoostRingSettings[3];
     gUIObjBoostRingSize[1] = gUIObjSettings[0].aBoostRingSettings[3];
@@ -257,9 +256,12 @@ void UI_Obj_RenderBoostUI(int nObj) {
     for (i = 0; i < gPlayers[nPlayer].swing.nPowerBoost; i++) {
         if (!(gUIObjBoostRingSize[i] > fMax)) {
             for (j = 0; j < 4; j++) {
-                aXYZ[j][0] = aQuad[j][0] * gUIObjBoostRingSize[i] + gUIObjSettings[nObj].aPlacementSettings[0];
-                aXYZ[j][1] = aQuad[j][1] * gUIObjBoostRingSize[i] + gUIObjSettings[nObj].aPlacementSettings[1];
-                aXYZ[j][2] = aQuad[j][2] * gUIObjBoostRingSize[i] + gUIObjSettings[nObj].aPlacementSettings[2];
+                aXYZ[j][0] = aQuad[j][0] * gUIObjBoostRingSize[i]
+                        + gUIObjSettings[nObj].aPlacementSettings[0];
+                aXYZ[j][1] = aQuad[j][1] * gUIObjBoostRingSize[i]
+                        + gUIObjSettings[nObj].aPlacementSettings[1];
+                aXYZ[j][2] = aQuad[j][2] * gUIObjBoostRingSize[i]
+                        + gUIObjSettings[nObj].aPlacementSettings[2];
                 aXYZ[j][3] = 1.0f;
             }
             if (gUIObjBoostRingSize[i] < fFade) {
@@ -306,9 +308,11 @@ void UI_Obj_RenderBoostUI(int nObj) {
             fSinTilt = sinf(gUIObjSettings[nObj].aPlacementSettings[5]);
             fCosTilt = cosf(gUIObjSettings[nObj].aPlacementSettings[5]);
             if (fSpinX < 0.0f && fSpinY < 0.0f) {
-                gUIObjSettings[nObj].aPlacementSettings[9] += (fabsf(fSpinX) > fabsf(fSpinY)) ? fabsf(fSpinX) : fabsf(fSpinY);
+                gUIObjSettings[nObj].aPlacementSettings[9] += (fabsf(fSpinX)
+                        > fabsf(fSpinY)) ? fabsf(fSpinX) : fabsf(fSpinY);
             } else {
-                gUIObjSettings[nObj].aPlacementSettings[9] += (fabsf(fSpinX) > fabsf(fSpinY)) ? fabsf(fSpinX) : fabsf(fSpinY);
+                gUIObjSettings[nObj].aPlacementSettings[9] += (fabsf(fSpinX)
+                        > fabsf(fSpinY)) ? fabsf(fSpinX) : fabsf(fSpinY);
             }
             if (gUIObjSettings[nObj].aPlacementSettings[9] > 2.0f * PI) {
                 gUIObjSettings[nObj].aPlacementSettings[9] = 0.0f;

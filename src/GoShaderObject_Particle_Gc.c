@@ -63,7 +63,8 @@ void fn_8009428C(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
     }
     pSys = pObject->pData;
     pSys->nTexture = pCreate->pParams->nTexture;
-    TG_iFindTextureGroupAndTexture(FEtm_PackName(gPsMgrTextureNames[pSys->nTexture]), &pSys->pBank, &pSys->pTex);
+    TG_iFindTextureGroupAndTexture(FEtm_PackName(gPsMgrTextureNames[pSys->nTexture]), &pSys->pBank,
+                                   &pSys->pTex);
     pSys->nCount = pCreate->pParams->nCount;
     pSys->uFlags = pCreate->pParams->uFlags;
     pSys->anStart[0] = 0;
@@ -88,7 +89,8 @@ void fn_8009428C(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
     pSys->shape.fInvDrag = 1.0f / pCreate->pParams->fDrag;
     pSys->shape.fUnreadInvTwoPi = 1.0f / (2.0f * PI);
     pSys->shape.fUnreadHalf = 0.5f;
-    LLMath_AddScale(pCreate->pParams->vAcceleration, pCreate->pParams->vWindVelocity, pCreate->pParams->fDrag, pSys->shape.vTerminalVelocity);
+    LLMath_AddScale(pCreate->pParams->vAcceleration, pCreate->pParams->vWindVelocity,
+                    pCreate->pParams->fDrag, pSys->shape.vTerminalVelocity);
     LLMath_Scale(pSys->shape.fInvDrag, pSys->shape.vTerminalVelocity, pSys->shape.vTerminalVelocity);
     pSys->shape.vTerminalVelocity[3] = 0.0f;
     pSys->shape.aSin[0] = 2.0f * PI;
@@ -123,12 +125,10 @@ static inline u8 Particle_ColourByte(f32 fChannel) {
     return 255.0f * fChannel;
 }
 
-// Draws n particles as camera-facing quads. Each one's position runs from v0 along vTerminalVelocity with
-// time,
-// plus its own velocity's difference from vTerminalVelocity eased out by 1 / (1 + fQuarterDrag t)^4; it is
-// skipped when
-// it ends up behind the camera. Its size, colour and alpha run linearly with time within limits,
-// and it spins by fInitialAngle + fRotSpeed t turns.
+// Draws n particles as camera-facing quads. Each one's position runs from its start (vPos) along
+// vTerminalVelocity with time, plus its own velocity's difference from vTerminalVelocity eased out by
+// 1 / (1 + fQuarterDrag t)^4; it is skipped when it ends up behind the camera. Its size, colour and
+// alpha run linearly with time within limits, and it spins by fInitialAngle + fRotSpeed t turns.
 static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
                         u32 n) {
     f32 fSin;
@@ -387,7 +387,8 @@ static void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
         *((f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst + i) = fAge;
         pVert = (ParticleVertex*)gpParticleBuffers->apBuffers[nBuf] + pSys->nFirst + i;
         if (!(pMsg->pParams->uFlags & 0x1000) || pVert->fInitialAngle == 1024.0f) {
-            fn_80098CDC(pMsg->pParams, pVert->vPos, pVert->vVel, &pVert->fInitialAngle, &pVert->fRotSpeed, &pVert->fInitialSize);
+            fn_80098CDC(pMsg->pParams, pVert->vPos, pVert->vVel, &pVert->fInitialAngle, &pVert->fRotSpeed,
+                        &pVert->fInitialSize);
             pVert->fInitialSize *= 1.4142f;
             v.x = pVert->vPos[0];
             v.y = pVert->vPos[1];

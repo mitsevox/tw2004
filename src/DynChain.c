@@ -518,11 +518,10 @@ void fn_80114A84(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     }
 }
 
-// The type 2 update: the chain sways in the wind. Each link turns about two axes by sine waves
-// (the two DynChainParams), bigger when the chain faces the wind (the model's fPantWindEffect) and the
-// stronger
-// the wind is (fn_80116468). The bones are posed with the sway and then set back to their rest
-// rotations. Not on game type 3.
+// The type 2 update: the chain sways in the wind. Each link turns about two axes by sine waves (the
+// two DynChainParams), bigger when the chain faces the wind (the model's fPantWindEffect) and the
+// stronger the wind is (fn_80116468). The bones are posed with the sway and then set back to their
+// rest rotations. Not on game type 3.
 void fn_80115348(CharModel* pModel, DynChain* pChain, f32 fDelta) {
     f32 vAxis1[4];
     f32 vAxis2[4];

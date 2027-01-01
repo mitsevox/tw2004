@@ -14,22 +14,22 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
 
 // A link of an IK chain: one bone.
 typedef struct IKLink {
-    u8   uFlags;                // 0x00  cleared by SKEL_CreateIKChain
+    u8   uFlags;                // 0x00  bit 1: qKeptRot and vKeptOffset are set (SKEL_InitIKChain)
     u8   nBone;                 // 0x01  the model's bone index (CharModel_GetBoneIndexMapped)
     u8   unk2[2];
     f32  fTurnShare;            // 0x04  the share of each turn toward the target it takes
                                 //       (SKEL_ItterateIKChain); only links above 0 turn and are
                                 //       posed (SKEL_SetIKChainRotations, SKEL_ResetIKChain)
     s32  nLockedAxis;           // 0x08  an axis (0-2) its turns never go about, -1 none
-    f32  fUnread1;              // 0x0C
-    f32  fUnread2;              // 0x10
+    f32  fUnread1;              // 0x0C  } copied from the chain's setup; not read
+    f32  fUnread2;              // 0x10  }
     s8   nPrev;                 // 0x14  the link before it in the chain, -1 for the first (every
     u8   unk15[3];              //       access is a byte: SKEL_TransformIKChain, SKEL_CreateIKChain)
-    f32  qRot[4];               // 0x18  its rotation (quaternion) from the link before it
-    f32  vOffset[4];            // 0x28  its offset from the link before it
-    f32  qKeptRot[4];           // 0x38  } qRot and vOffset kept for a link whose uFlags bit 1 is set:
+    f32  qRot[4];               // 0x18  from the link before it (quaternion)
+    f32  vOffset[4];            // 0x28  from the link before it
+    f32  qKeptRot[4];           // 0x38  } its rotation and offset kept with uFlags bit 1:
     f32  vKeptOffset[4];        // 0x48  }   SKEL_TransformIKChainFromBones poses it from these
-    f32  vTurn[3];              // 0x58  its rotation as a vector (axis * angle)
+    f32  vTurn[3];              // 0x58  the turn added up by SKEL_ItterateIKChain, as a vector (axis * angle)
     u8   unk64[0x78 - 0x64];
 } IKLink;
 LAYOUT_ASSERT(IKLink, 0x78);
@@ -39,7 +39,7 @@ typedef struct IKChain {
     s8   nLinks;                // 0x00
     u8   unk1[3];
     IKLink* pLinks;             // 0x04
-    f32  vEnd[4];               // 0x08  its last link's position (SKEL_InitIKChain)
+    f32  vEnd[4];               // 0x08  its last link's position
     s32  nMaxIterations;        // 0x18  } SKEL_SolveIKChain: at most this many iterations,
     f32  fTolerance;            // 0x1C  }   stopping once the miss is below this
 } IKChain;
@@ -48,7 +48,7 @@ LAYOUT_ASSERT(IKChain, 0x20);
 // An IK link's setup: what SKEL_CreateIKChain copies into an IKLink.
 typedef struct IKLinkDef {
     s32  nBone;                 // 0x00  a bone id (CharModel_GetBoneIndexMapped gives its index)
-    f32  fTurnShare;            // 0x04  } IKLink's fTurnShare, nLockedAxis, fUnread1 and fUnread2
+    f32  fTurnShare;            // 0x04  } copied to the IKLink's fields of the same names
     s32  nLockedAxis;           // 0x08  }
     f32  fUnread1;              // 0x0C  }
     f32  fUnread2;              // 0x10  }
@@ -76,10 +76,10 @@ LAYOUT_ASSERT(BonePose, 0x20);
 // BitArray_FillArray), then a pose per bone. Format 0 is exactly this (0x1040 bytes); format 1 has
 // 0x10C bytes more.
 typedef struct SkelPose {
-    u32      aRotBits[4];       // 0x000  bones the pose sets (BitArray_TestBit tests them)
-    u32      aPosBits[4];       // 0x010
-    u32      aPosBlendBits[4];  // 0x020
-    u32      aRotBlendBits[4];  // 0x030
+    u32      aRotBits[4];       // 0x000  bones the pose gives a rotation (BitArray_TestBit tests them)
+    u32      aPosBits[4];       // 0x010  bones it gives a position
+    u32      aPosBlendBits[4];  // 0x020  } SKEL_BlendPoses blends a bone's position and rotation only
+    u32      aRotBlendBits[4];  // 0x030  }   where both poses have its bit here
     BonePose aBones[128];       // 0x040
 } SkelPose;
 LAYOUT_ASSERT(SkelPose, 0x1040);
@@ -109,7 +109,7 @@ void BitArray_MergeArrayWithOr(u32* aA, u32* aB, u32* aOut, u32 nBits);   // ska
 // A character's skeleton data (CharModel.pSkel; the SKEL_ functions take it): its IK chains and how
 // strongly their solution is applied (the IK weight, 0..1).
 typedef struct Skeleton {
-    s32  nUnread;               // 0x0000  cleared by SKEL_CreateIKSkeleton
+    s32  nUnread;               // 0x0000  set to 0 by SKEL_CreateIKSkeleton; not read
     s32  nChains;               // 0x0004
     IKChainDef* pDefs;          // 0x0008  the chains' setups (CharModelDefs.pDefs)
     IKChain* pChains;           // 0x000C
@@ -126,28 +126,29 @@ typedef struct Skeleton {
     f32  fIKBlendLeft;          // 0x1074  } the IK weight's blend: time left (negative while
     f32  fIKBlendTime;          // 0x1078  }   blending in) and its length (SKEL_RelaxIK,
                                 //         SKEL_TransitionIK; SKEL_PostTransformIKSkeleton runs it)
-    f32  qLeftHandFromGrip[4];  // 0x107C  a rotation (quaternion) SKEL_PostTransformIKSkeleton turns the
-                                //         grip's by
-    f32  vLeftHandFromGrip[4];  // 0x108C  an offset from the grip, turned by its rotation: the IK
+    f32  qLeftHandFromGrip[4];  // 0x107C  the left wrist's rotation from the grip's (quaternion;
+                                //         SKEL_SaveLeftHandGrip)
+    f32  vLeftHandFromGrip[4];  // 0x108C  and its place on the grip, turned by the grip's rotation: the IK
                                 //         target of the second chain (SKEL_PostTransformIKSkeleton)
     f32  fHipRaiseMax;          // 0x109C  } how far the hips may go up and down (0.025, 0.15 from
     f32  fHipLowerMax;          // 0x10A0  }   SKEL_InitIKSkeleton; SKEL_AdjustHipHeight)
     f32  vHipOffset[4];         // 0x10A4  the hips' offset (y only; SKEL_AdjustHipHeight)
     f32  vHipOffsetWeighted[4]; // 0x10B4  vHipOffset scaled by the IK weight (added to bone 1's
                                 //         position)
-    f32  fHipOffsetWeight;      // 0x10C4  the IK weight
+    f32  fHipOffsetWeight;      // 0x10C4  the IK weight; at 0 SKEL_TransformBones leaves the hips where they
+                                //         are
     f32  fRootLinkHeight;       // 0x10C8  } set up by SKEL_InitIKSkeleton: the first link's offset
-    f32  fHipFollow;            // 0x10CC  }   height; the share of the height miss the hips take
-    f32  fUnread;               // 0x10D0  }   (0.025); 0.05
+    f32  fHipFollow;            // 0x10CC  }   height; the share of the height miss the hips take (0.025)
+    f32  fUnread;               // 0x10D0  0.05 from SKEL_InitIKSkeleton; not read
     f32  qShoulderRot[4];       // 0x10D4  the extra right-shoulder rotation (quaternion;
                                 //         SKEL_SetExtraRightShoulderRotation)
     s32  nShoulderFrames;       // 0x10E4  frames it is still put on (Swing.c sets 4;
                                 //         SKEL_PreTransformIKSkeleton puts it on,
                                 //         SKEL_PostTransformIKSkeleton counts down)
-    f32  aLegBendAxes[2][4];    // 0x10E8  per leg, the last good bend axis (Character_IKLegToGround,
-                                //         legs 0 and 1)
+    f32  aLegBendAxes[2][4];    // 0x10E8  per leg, the last good one, for when the new one can't be worked
+                                //         out (Character_IKLegToGround)
     u8   aUnreadArmBones[4];    // 0x1108  the indexes of bones 0x24, 0x25, 0x11 and 0x12
-                                //         (SKEL_CreateIKSkeleton)
+                                //         (SKEL_CreateIKSkeleton); not read
     u8   unk110C[0x112C - 0x110C];
     s32  nIKClubClass;          // 0x112C  } the character's club class and clip key the IK was
     s32  nIKClipKey;            // 0x1130  }   set up for (Character_SetupForShot; -1 at first);
@@ -159,9 +160,9 @@ typedef struct Bone {
     u64  uId;                   // 0x00  SKEL_GetBoneIDFromNameID finds a bone by it
     s8   nParent;               // 0x08  its parent bone (fn_80114270 walks a chain down by it)
     u8   unk9[3];
-    f32  qLocalRot[4];          // 0x0C  a rotation (quaternion)
-    f32  vLocalPos[4];          // 0x1C  a position (the root bone's is the character's,
-                                //       Character_SetPosition)
+    f32  qLocalRot[4];          // 0x0C  relative to its parent (quaternion)
+    f32  vLocalPos[4];          // 0x1C  relative to its parent; the root bone's is the character's position
+                                //       (Character_SetPosition)
     u8   unk2C[0x30 - 0x2C];
 } Bone;
 LAYOUT_ASSERT(Bone, 0x30);
@@ -175,9 +176,9 @@ typedef struct CharModel {
     f32       fLeftFootLen;     // 0x00C  } lengths Character_UpdateTestPoints sets points 0-3 out
     f32       fRightFootLen;    // 0x010  }   by along the leg bones' axes when the skin has no
                                 //        aFootPoints (SKEL_LoadFromMem reads them)
-    u32       aRotUpdateBits[4]; // 0x014  } bits per bone: SKEL_TransformBones turns a bone set in
-                                 //        aRotUpdateBits
-    u32       aPosUpdateBits[4]; // 0x024  }   and moves one set in aPosUpdateBits, then sets them all again
+    u32       aRotUpdateBits[4]; // 0x014  } a bit per bone: SKEL_TransformBones works out a bone's
+                                 //        }   rotation only where the first is set and its
+    u32       aPosUpdateBits[4]; // 0x024  }   position only where the second is, then sets them all
     BonePose* pPoses;           // 0x034  one per bone; freed with the model
     Skeleton* pSkel;            // 0x038
     u8        aBone[0x59];      // 0x03C  each bone id's index (CharModel_GetBoneIndex), 0xFF none; SKEL_GenerateBoneLookupTable
@@ -194,20 +195,22 @@ typedef struct CharModel {
     struct DynChain* pLeftChestChain; // 0x0F8  }
     struct DynChain* apPantChains[6]; // 0x0FC  }
     struct DynChain* apSleeveChains[6]; // 0x114  }
-    f32       fChestSwing;      // 0x12C  } five floats of the CHR object's header (Character_CreateFromMem)
-    f32       fPonytailStiffness; // 0x130  }
-    f32       fPantWindEffect;  // 0x134  }
-    f32       fUnread;          // 0x138  }
-    f32       fSleeveBend;      // 0x13C  }
+    f32       fChestSwing;      // 0x12C  } from the CHR object's header: how far the chest chains may lag and
+                                //          how fast, 0 off
+    f32       fPonytailStiffness; // 0x130  } how hard the ponytail is pulled to its posed place
+    f32       fPantWindEffect;  // 0x134  } how much facing the wind adds to the trousers' sway
+    f32       fUnread;          // 0x138  } not read
+    f32       fSleeveBend;      // 0x13C  } how far the sleeves bend down
     f32       aBoneScales[128][3]; // 0x140  per bone, a factor for each axis: reset to 1 by
-                                   //        SKEL_ResetBoneScales,
-                                //        multiplied by SKEL_ScaleBone (the next field is at 0x740)
+                                   //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
     f32       qRightShoulderRest[4]; // 0x740  } rotations (quaternions) SKEL_InitHalfJoints fills in
     f32       qLeftShoulderRest[4]; // 0x750  }
-    void*     pSkinPoses;       // 0x760  } SKEL_UpdateSkinningMatrix does nothing unless all three are set
-    f32     (*pWorld2Bone)[4][4]; // 0x764  }   a matrix per bone, transformed into pSkinMatrices
-    f32     (*pSkinMatrices)[4][4]; // 0x768  }
-    s32       nSkinMatrices;    // 0x76C  matrices in pSkinMatrices
+    void*     pSkinPoses;       // 0x760  the skin's bone poses, only tested: SKEL_UpdateSkinningMatrix does
+                                //        nothing unless this and the next two are set
+    f32     (*pWorld2Bone)[4][4]; // 0x764  the default world-to-bone matrices
+    f32     (*pSkinMatrices)[4][4]; // 0x768  a matrix per bone, made from pWorld2Bone
+                                    //        (SKEL_UpdateSkinningMatrix)
+    s32       nSkinMatrices;    // 0x76C
 } CharModel;
 
 // DynChain.c: a chain of bones that swings on its own, from a bone down through its children
@@ -309,13 +312,13 @@ typedef struct Clip {
     s16    nLastFrame;          // 0x0E  the last key SKA_Update reads
     f32    fFrameTime;          // 0x10  the time from one key to the next (SKA_Update)
     u8     unk14[4];
-    f32    fDuration;           // 0x18  Character_PlayClip blends up to it
-    s32    nTracks;             // 0x1C  how many tracks (pTracks)
+    f32    fDuration;           // 0x18  its end time: Character_PlayClip blends up to it
+    s32    nTracks;             // 0x1C
     u8     unk20[8];
-    s16    nExtraBytes;         // 0x28  bytes SKAUtil_ExpandSingleFrameToDest copies out of a
-                                //       16-bit frame
-    s16    nExtraOffset;        // 0x2A  from this offset
-    s32    nTrackBytes;         // 0x2C
+    s16    nExtraBytes;         // 0x28  what SKAUtil_ExpandSingleFrameToDest copies out of a 16-bit frame,
+                                //       from nExtraOffset; the copy is not read
+    s16    nExtraOffset;        // 0x2A
+    s32    nTrackBytes;         // 0x2C  the size of pTracks
     u32    nBytes;              // 0x30  SKA_LoadFromMem hands it back
     u8     unk34[2];
     s16    b8BitFrames;         // 0x36  non-zero: it has the 8-bit frame stream
@@ -325,30 +328,31 @@ typedef struct Clip {
     u8     unk44[4];
     s16    nEvents;             // 0x48  how many pEvents holds
     u8     unk4A[2];
-    s32    nKeyBytes;           // 0x4C
-    s32    nRangeBytes;         // 0x50
+    s32    nKeyBytes;           // 0x4C  the size of pKeys
+    s32    nRangeBytes;         // 0x50  the size of pRanges
     s32    nFrameDataBytes;     // 0x54  bytes from pTracksEnd to the pMtaLib library (SKA_LoadFromMem)
     s32    n8BitBones;          // 0x58  bones an 8-bit frame rotates
     s32    n16BitBones;         // 0x5C  bones a 16-bit frame rotates
     s32    nFixedBones;         // 0x60  bones pFixedRots rotates (SKA_Update)
-    s32    nMtaLibBytes;        // 0x64
+    s32    nMtaLibBytes;        // 0x64  the size of its own morph library, 0 none
     u8     unk68[0x80 - 0x68];
-    f32    vEndOffset[3];       // 0x80  a point Character_GetEndOfAnimationPosition puts through bone 0's
-                                //       matrix
+    f32    vEndOffset[3];       // 0x80  where the golfer ends up, in bone 0's space
+                                //       (Character_GetEndOfAnimationPosition)
     s16    n16BitStride;        // 0x8C  halfwords per 16-bit frame
     s16    n8BitStride;         // 0x8E  bytes per 8-bit frame
     u64    uClubBoneId;         // 0x90  looked up in gClubBoneIds (FEgolferanim.c FE_SetupCharState)
     u8     unk98[8];
     char   name[0x20];          // 0xA0  (SKA_SwapHeader swaps 0xA0 and 0xB0 as 16 bytes each, then words)
-    void*  pUnreadLoadedAt;     // 0xC0  where the clip was loaded: itself (SKA_PatchMemory), or the start
-                                //       of the buffer it was aligned up in (SKA_LoadFromMem)
-    u8*    pTracksEnd;          // 0xC4  the end of pTracks's tracks
+    void*  pUnreadLoadedAt;     // 0xC0  itself (SKA_PatchMemory), or the start of the buffer it was aligned
+                                //       up in (SKA_LoadFromMem); not read
+    u8*    pTracksEnd;          // 0xC4  just past the last track
     u8*    pFrameData;          // 0xC8  the same; SKA_DistributePointers lays out the streams from here
-    f32    fBlendClipFraction;  // 0xCC  how far along the swing is, 0..1 (Character.fBackswing copies it)
-    u8*    pTracks;             // 0xD0  nTracks ClipTracks
+    f32    fBlendClipFraction;  // 0xCC  how far along the swing is, 0..1 (SKA_GetBlendClipFraction;
+                                //       Character.fBackswing copies it)
+    u8*    pTracks;             // 0xD0  nTracks of them
     struct ClipEvent* pEvents;  // 0xD4  its timed events (SKA_GetTagTime finds one by its id)
-    struct BlendClip* pBlendClip; // 0xD8  SKA_SampleBlendClip samples it; set: FEgolferanim.c turns the
-                                //       golfer round for the clip
+    struct BlendClip* pBlendClip; // 0xD8  set: FEgolferanim.c turns the golfer round for the clip
+                                  //       (SKA_SampleBlendClip samples it)
     u32    uAram;               // 0xDC  the 16-bit frame stream: its ARAM address with flag 4, else
                                 //       its address in memory (SKA_DistributePointers)
     u8*    pBaseAngles;         // 0xE0  the 8-bit stream's base angles, a u16 per axis of each bone
@@ -366,8 +370,9 @@ typedef struct Clip {
 } Clip;
 LAYOUT_ASSERT(Clip, 0x100);
 
-// One of a clip's tracks (Clip.pTracks, n1C of them; SKA_SwapTracks swaps them as four words). A track with
-// flag 0x10 has its own keys: nFrames points packed as three u16s (SKA_Expand16BitPoint expands one with aRange).
+// One of a clip's tracks (Clip.pTracks; SKA_SwapTracks swaps them as four words). A track with flag
+// 0x10 has its own keys: nFrames points packed as three u16s (SKA_Expand16BitPoint expands one with
+// aRange).
 typedef struct ClipTrack {
     u32  uFlags;                // 0x0  0x10: it has keys
     u32  unk4;                  // 0x4
@@ -394,8 +399,9 @@ void Skalib_Unregister(void);                 // skalib.c
 void MtaLib_Register(void);                   // mtalib.c
 void MtaLib_Unregister(void);                 // mtalib.c
 
-// animblender.c's pools (AnimBlender_InitModule creates them, AnimBlender_CloseModule destroys them): blend tree nodes by
-// type (0x34, 0x2C and 0x20 bytes), then pose buffers of format 0 (0x1040) and format 1 (0x114C).
+// animblender.c's pools (AnimBlender_InitModule creates them, AnimBlender_CloseModule destroys
+// them): blend tree nodes by type (0x34, 0x2C and 0x20 bytes), then pose buffers of format 0
+// (0x1040) and format 1 (0x114C).
 extern MemPoolPtr gSKAChannelPool;
 extern MemPoolPtr gSKABlenderPool;
 extern MemPoolPtr gSKABlendDataPool;
@@ -411,8 +417,8 @@ void SKABlendData_Shutdown(struct SKABlendNode** ppNode, u8 bFreeSources);   // 
 u8 SKABlender_HasClip(SKABlendNode* pNode, void* pSrc);
 u8 SKABlender_HasMtaLib(SKABlendNode* pNode, void* pSrc);
 
-// The blend callback CharacterState_AddSKABlendData attaches (SKABlender_BlendLinear is one); SKABlender_Update
-// passes it the character's model.
+// The blend callback CharacterState_AddSKABlendData attaches (SKABlender_BlendLinear is one);
+// SKABlender_Update passes it the character's model.
 typedef void (*SKABlendFn)(SKABlendNode* pNode, CharModel* pModel, f32 fTime);
 
 // animblender.c: set up *ppNode (taken from nType's pool when NULL) as a node of nType with pose
@@ -474,25 +480,26 @@ LAYOUT_ASSERT(SKABlendNode, 0x2C);
 // A source node (nType 0) as its pool makes it: the node and two more fields.
 typedef struct SKASourceNode {
     SKABlendNode node;          // 0x00
-    f32  fUnreadClipTime;       // 0x2C  0 when it starts playing (SKAChannel_SetChannel)
-    s32  nUnread;               // 0x30  0 when set up (SKABlendData_Init)
+    f32  fUnreadClipTime;       // 0x2C  the clip time it was last posed at, 0 when it starts playing; not
+                                //       read
+    s32  nUnread;               // 0x30  set to 0 by SKABlendData_Init; not read
 } SKASourceNode;
 LAYOUT_ASSERT(SKASourceNode, 0x34);
 
 // One of a BlendClip's keys: six values SKA_SampleBlendClip blends between neighbouring keys.
 typedef struct BlendKey {
-    f32  aValues[6];            // 0x00
+    f32  aValues[6];            // 0x00  [1], [3] and [5] are what Character.afSwingTop says
 } BlendKey;
 
-// What Clip.pBlendClip points at: 20 keys evenly spaced fKeyTime apart from time fStartTime to fEndTime
-// (SKA_SampleBlendClip,
-// SKA_SampleBlendClipProgress). A clip file holds it right after the clip's events (SKA_PatchMemory).
+// What Clip.pBlendClip points at: 20 keys evenly spaced fKeyTime apart from time fStartTime to
+// fEndTime (SKA_SampleBlendClip, SKA_SampleBlendClipProgress). A clip file holds it right after the
+// clip's events (SKA_PatchMemory).
 typedef struct BlendClip {
     u8   unk0[4];
-    f32  fKeyTime;              // 0x04  the time between keys
-    f32  fStartTime;            // 0x08  the first key's time; added to the time SKA_SampleBlendClip samples
-                                //       the clip at
-    f32  fEndTime;              // 0x0C  the last key's time
+    f32  fKeyTime;              // 0x04
+    f32  fStartTime;            // 0x08  the first key's; added to the time SKA_SampleBlendClip samples the
+                                //       clip at
+    f32  fEndTime;              // 0x0C  the last key's
     BlendKey aKeys[20];         // 0x10
 } BlendClip;
 LAYOUT_ASSERT(BlendClip, 0x1F0);
@@ -506,18 +513,18 @@ typedef struct ClipEvent {
 } ClipEvent;
 LAYOUT_ASSERT(ClipEvent, 0x10);
 
-// One of a character's four key-frame buffers (Character.buffers): SKA_Update decodes a key of the
-// clip pClip into it, as three runs of quaternions (16 bytes each) in pBuf that pFixedRots..pExtra mark: the
-// clip's nFixedBones fixed rotations, then an 8-bit frame (n8BitBones) and a 16-bit frame
-// (n16BitBones). Character_ClearKeyFrameBuffers empties them, Character_Free frees pBuf.
+// One of a character's four key-frame buffers (Character.buffers): SKA_Update decodes a key of pClip
+// into it, as three runs of quaternions (16 bytes each) in pBuf: the clip's nFixedBones fixed
+// rotations, then an 8-bit frame (n8BitBones) and a 16-bit frame (n16BitBones).
+// Character_ClearKeyFrameBuffers empties them, Character_Free frees pBuf.
 typedef struct CharBuffer {
     s32   nFrame;               // 0x00  the key it holds, -1 when empty
-    void* pClip;                // 0x04  the clip it holds a key of
+    void* pClip;                // 0x04  the clip the key is of
     u8*   pBuf;                 // 0x08
-    u8*   pFixedRots;           // 0x0C
-    u8*   p8BitRots;            // 0x10
-    u8*   p16BitRots;           // 0x14
-    u8*   pExtra;               // 0x18
+    u8*   pFixedRots;           // 0x0C  } the three runs' starts in pBuf
+    u8*   p8BitRots;            // 0x10  }
+    u8*   p16BitRots;           // 0x14  }
+    u8*   pExtra;               // 0x18  after them, Clip.nExtraBytes of the 16-bit frame; not read
 } CharBuffer;
 LAYOUT_ASSERT(CharBuffer, 0x1C);
 
@@ -532,7 +539,7 @@ LAYOUT_ASSERT(AnimPlayerEntry, 0x18);
 // An animation player (0x138 bytes; animblender.c's SKATime_ functions). Character has two: the one
 // at 0x164, whose fields are named in Character directly, and morphAnim.
 typedef struct TSKATime {
-    s32   nUnread1;             // 0x00  reset to 0 by Character_PlayClip and SKATime_Init
+    s32   nUnread1;             // 0x00  only ever set to 0
     s32   uFlags;               // 0x04  0x1 held (not moved), 0x2 paused (SKATime_Pause; the
                                 //       update turns it into the hold; SKATime_UnPause
                                 //       clears both), 0x4 stopped at an end, 0x8 / 0x10
@@ -557,20 +564,22 @@ typedef struct TSKATime {
                                 //       clears 0x1 and 0x80
     f32   fIdleClock;           // 0x34  SKATime_Idle: a clock that drives a sway of three cosines
     f32   fIdleCentre;          // 0x38  SKATime_Idle: the time the sway is centred on
-    s32   nUnread2;             // 0x3C  } cleared by SKATime_Init
+    s32   nUnread2;             // 0x3C  } set to 0 by SKATime_Init; not read
     s32   nUnread3;             // 0x40  }
-    struct AnimPlayerEntry* pUnreadFirstEntry; // 0x44  aEntries[0] after SKATime_Init
+    struct AnimPlayerEntry* pUnreadFirstEntry; // 0x44  aEntries[0] after SKATime_Init; not read
     AnimPlayerEntry aEntries[10]; // 0x48  chained both ways by SKATime_Init
 } TSKATime;
 LAYOUT_ASSERT(TSKATime, 0x138);
 
 void SKATime_Init(TSKATime* pPlayer);    // animblender.c: reset a player
 
-// An entry of Character.pCourseLights (0x30 bytes), read from the CHR object by Character_CreateFromMem.
+// How a character is lit on one course (an entry of Character.pCourseLights, 0x30 bytes): Skin.c hands
+// it to LF_vSetLightModifiers as a LightParams. Read from the CHR object by Character_CreateFromMem.
 typedef struct CharLightParams {
     f32   vKeyLightColor[3];    // 0x00
-    f32   fUnread;              // 0x0C  1 when loaded
-    u32   aLightIntensities[6]; // 0x10
+    f32   fUnread;              // 0x0C  1 when loaded; not read
+    u32   aLightIntensities[6]; // 0x10  f32s, swapped as words: the ambient light's, then directional lights
+                                //       3, 2, 1 and 0's; the last one has no effect
     u8    unk28[0x30 - 0x28];
 } CharLightParams;
 LAYOUT_ASSERT(CharLightParams, 0x30);
@@ -640,16 +649,18 @@ typedef struct Character {
                                 //        get an 'f' in front when it is 1
     CharModel* pModel;          // 0x038
     struct Skin* pSkin;         // 0x03C  its body's skin (Skin.c), the first of apSkins
-    s32   nCourseLights;        // 0x040  how many entries pCourseLights holds (Character_CreateFromMem)
-    struct CharLightParams* pCourseLights; // 0x044  } freed with the character (Character_Free)
+    s32   nCourseLights;        // 0x040  entries in pCourseLights
+    struct CharLightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
+                                           //        the character (Character_Free)
     s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
-    u8*   pTexData;             // 0x04C  where its CHR object's data ends (Character_CreateFromMem)
-    TexBank* pBank;             // 0x050  its texture bank, texBank (Character_LoadTextures); LLDynTex.c
-                                //        is given this field's address (DynTexJob.ppBank)
+    u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
+                                //        definitions (Character_LoadTextures reads them from here)
+    TexBank* pBank;             // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
+                                //        LLDynTex.c is given this field's address (DynTexJob.ppBank)
     s32   hFile;                // 0x054  a file closed with it (Character_FreeTextures), -1 none
     s32   nTexFileBase;         // 0x058  } from its CHR object's texture header (Character_LoadTextures):
                                 //        where its textures start in the texture file (LLDynTex.c)
-    s32   nUnreadPaletteBase;   // 0x05C  } 0 without palettes
+    s32   nUnreadPaletteBase;   // 0x05C  } 0 without palettes; not read
     void* pDynTex;              // 0x060  the one of apDynTex a texture load fills (the load callbacks)
     void* apDynTex[2];          // 0x064  } its dynamic texture sets (DynTex), taken from the pool
     s8    aDynTexSlot[2];       // 0x06C  } gCharDynTexPool, and their entries there (-1 once given back)
@@ -662,8 +673,8 @@ typedef struct Character {
     s32   nTexEntries;          // 0x0AC  how many textures pTexEntries holds
     TexPalette* pPalettes;      // 0x0B0  }
     s32   nPalettes;            // 0x0B4  how many palettes pPalettes holds
-    void* pGXObjs;              // 0x0B8  } 64 bytes per texture
-    void* pGXTluts;             // 0x0BC  } a byte per palette
+    void* pGXObjs;              // 0x0B8  } the textures' GX objects, 64 bytes each
+    void* pGXTluts;             // 0x0BC  } the GX palette objects (allocated a byte per palette)
     struct Skin* apSkins[7];    // 0x0C0  its skins: the body's, then its attachments' (Character_GolferStreamCallbackIG)
     s32   nSkins;               // 0x0DC
     u8    bTexLoaded;           // 0x0E0  its textures are in: set by Character_EndLoadTexturesCallbackIG,
@@ -693,7 +704,7 @@ typedef struct Character {
                                 //        (CharacterState_UpdateSKAState; SKATime_Idle then sways)
     u8    unk1A0[0x29C - 0x1A0];
     TSKATime morphAnim;         // 0x29C  the second animation player: morph libraries (MtaLib)
-    s32   nUnreadLibOffset;     // 0x3D4  the bytes of its CHR object before the animation library
+    s32   nUnreadLibOffset;     // 0x3D4  the bytes of its CHR object before the animation library; not read
     AnimLib* pLib;              // 0x3D8  its animation library
     struct ClipRecord* pRecords;    // 0x3DC  records for its merged library (skalib)
     SKABlendNode morphBlend;    // 0x3E0  the root of morphAnim's blend tree
@@ -709,17 +720,17 @@ typedef struct Character {
                                 //         last; the situation scripts test it (SitDev_ConditionsMatch)
     Clip* pBlend;               // 0x1624
     f32   fBackswing;           // 0x1628  how far along the backswing is, 0..1 (pBlend's fBlendClipFraction,
-                                //         copied every
-                                //         frame of the backswing; the swing's power is its square root)
-    f32   fUnread1;             // 0x162C  } 1, 0.5 and 0.2 from Character_Create; Swing.c's
-    f32   fUnread2;             // 0x1630  }   Character_Set162C / 1630 / 1634 write them; nothing
-    f32   fUnread3;             // 0x1634  }   reads them
+                                //         copied every frame of the backswing; the swing's power is its
+                                //         square root)
+    f32   fUnread1;             // 0x162C  } 1, 0.5 and 0.2 from Character_Create; 1.4 times fBackswing,
+    f32   fUnread2;             // 0x1630  }   0 and 0 at the top of the backswing (Swing.c); not read
+    f32   fUnread3;             // 0x1634  }
     f32   afSwingTop[6];        // 0x1638  the backswing clip's BlendClip sampled at the top of
                                 //         the swing (SKA_SampleBlendClip, Swing.c): [1] where the
                                 //         downswing clip starts (CharacterState_AddSKABlendData's
                                 //         -70000), [3] a lag added to the ball-hit time; the rest
                                 //         unread
-    s32   nUnread;              // 0x1650  cleared by Character_Create
+    s32   nUnread;              // 0x1650  set to 0 by Character_Create; not read
     s32   nClipResult;          // 0x1654  Character_ClipTest's answer for its bounding sphere,
                                 //         2 = out of view (Character_GetClipResult)
     s32   nShadowClipResult;    // 0x1658  the same for a 3-unit sphere, its shadow
@@ -750,7 +761,7 @@ typedef struct Character {
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
     struct CharSkinSet* pClubSet; // 0x16D8  its clubs: six club skins, one per club class (SkinPart.c)
     s32   nUnreadPlayerOrder;   // 0x16DC  twice the players set up so far, in split screen 2
-                                //         (Player_SetGolfer)
+                                //         (Player_SetGolfer); not read
     s32   nStyle;               // 0x16E0  the animation style (Character_SetEmotion); at -1
                                 //         CharacterState_AddSKABlendData does nothing
     f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
@@ -773,9 +784,9 @@ typedef struct Character {
                                 //         again; cleared by STATEFUNC_ClearReactionClip
     void* pTapInClip;           // 0x1794  the same for group 9, the tap-in; cleared by
                                 //         STATEFUNC_ClearTapInClip
-    Clip* pNeverSet;            // 0x1798  cleared by Character_Create and set nowhere, so the tests
-                                //         on it never pass (with nTrackBytes 6, Character_SelectShotType
-                                //         and Character_SetupForShot would make nClipKey 0 into 4)
+    Clip* pNeverSet;            // 0x1798  always NULL, so the tests on it never pass: with nTrackBytes 6,
+                                //         Character_SelectShotType and Character_SetupForShot would make
+                                //         nClipKey 0 into 4
     f32   vAvgGroundNormal[4];  // 0x179C  the average ground normal under the four foot points
                                 //         (Character_PlaceFeetOnGround); Character_KeepClubOutOfGround
                                 //         acts only while its y is above 0.9
@@ -909,13 +920,12 @@ void  Character_SelectGameShotType(Character* pChar, int nKind);
 void  Character_SelectGameClub(Character* pChar, int nClub);
 void  Character_SetEmotion(Character* pChar, int nStyle);   // the animation style (nStyle)
 Character* SkeletalObject_FindObject(int nId);        // the character with this id (100: the flag, by its clips), or NULL
-void  Character_RequestClothesUpdateFE(int n);               // set gSession.aD2D[n]
+void  Character_RequestClothesUpdateFE(int n);
 void  Character_Sleep(Character* pChar);
 void  Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAngles);   // hand point, bone 0x15's angles
-void  Character_GetEndOfAnimationPosition(Character* pChar, f32* pOut);    // the clip's point vEndOffset
-                                                                           // placed by bone 0
+void  Character_GetEndOfAnimationPosition(Character* pChar, f32* pOut);    // where the clip leaves bone 0
 void  Character_ClearKeyFrameBuffers(Character* pChar);    // empty the character's four data buffers
-u8    Character_IsHoldingBall(Character* pChar);    // the clip's n1C is above bone 0x54's index
+u8    Character_IsHoldingBall(Character* pChar);    // the clip has a track for bone 0x54
 void  Character_GetBallOnFingerPosition(Character* pChar, f32* pPos);
 void  Character_GetBonePos(Character* pChar, int nBone, f32* pPos);     // a bone's position, by bone id
 f32 (*Character_GetBoneMatrix(Character* pChar, int nBone))[4];  // a bone's matrix
@@ -999,7 +1009,7 @@ void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB)
 struct AnimLib {
     s32    groups[64];          // 0x000  byte offset of each group's node, -1 none (21 used)
     u64    uId;                 // 0x100  must match the clip bank's when the clips live there
-    s32    nUnread;             // 0x108
+    s32    nUnread;             // 0x108  copied from library to library (AnimLib_MergeOverlay); not read
     s32    nDefault;            // 0x10C  the leaf used when a group has nothing
     s32    nTreeSize;           // 0x110
     s32    nClips;              // 0x114  entries in ppClips
@@ -1017,7 +1027,7 @@ struct AnimLib {
     s32    nClipBytes;          // 0x140  its clips' bytes (AnimLib_TrimToFit; the banks' budget is
                                 //        shared out by them)
     s16    unk144;              // 0x144
-    s16    nIndexEntries;       // 0x146
+    s16    nIndexEntries;       // 0x146  entries in pIndex as loaded
 };
 LAYOUT_ASSERT(AnimLib, 0x148);
 
@@ -1030,9 +1040,10 @@ typedef struct ClipRecord {
                                 //       linked, 8 copied into the slot's clip bank
                                 //       (AnimLib_MergeOverlay)
     s32    nBytes;              // 0x14  the clip's size (MergeCtx.nBytes loses it when it goes)
-    s32    nFileBytes;          // 0x18  AnimLib_MarkDropHighestCb picks the highest first
+    s32    nFileBytes;          // 0x18  its size in the stream file; AnimLib_MarkDropHighestCb picks the
+                                //       biggest first
     void*  pClip;               // 0x1C  offset into the clip data on disc, pointer once loaded
-    s32    nFileOffset;         // 0x20
+    s32    nFileOffset;         // 0x20  where it is in the stream file (AnimStream.c)
 } ClipRecord;
 LAYOUT_ASSERT(ClipRecord, 0x24);
 
@@ -1123,7 +1134,7 @@ typedef struct BuildCtx {
 // What was spent on each slot's clip bank, kept for reference.
 typedef struct SlotStats {
     s32 nBudget;                // 0x00  bytes the bank may use
-    s32 nUnreadCopiedBytes;     // 0x04
+    s32 nUnreadCopiedBytes;     // 0x04  clip bytes copied into the bank; not read
     s32 nBytes;                 // 0x08  clip bytes wanted before trimming
     s32 nTrimmed;               // 0x0C  bytes the trim took off
     s32 nKeep;                  // 0x10  clips per leaf it settled on

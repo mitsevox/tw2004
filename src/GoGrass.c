@@ -56,8 +56,8 @@ static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize);
 static void Grass_ReleaseQueued(void);
 static void Grass_FreeBuffers(void);
 
-// The grass's draw data.
-// the blade textures, picked by nTexture (GrassRender_vBuildAndUploadOneTimeData)
+// The grass's draw data: the blade textures, picked by nTexture
+// (GrassRender_vBuildAndUploadOneTimeData)
 char gGrassTextureNames[4][8] = {"akgras1", "akgras2", "akgras3", "akgras4"};
 // the top texture's background colour (Grass_RenderTopTexture)
 f32 gGrassTopClearColor[4] = {0.21f, 0.31f, 0.1f, 1.0f};
@@ -74,9 +74,9 @@ static f32 GoGrass_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// The grass's start, once per round (gomainloop's round set-up): Grass_LoadNetworkData is
-// registered for NETWORK_TYPE_GRASS, the manager's settings get their defaults (sway, fade, grid, the
-// eight row offsets in aRowOffsets), its 256 x 256 texture is set up, and gbGrassFrameSkipped is cleared.
+// The grass's start, once per round (gomainloop's round set-up): Grass_LoadNetworkData is registered
+// for NETWORK_TYPE_GRASS, the manager's settings get their defaults (sway, fade, grid, the eight row
+// offsets in aRowOffsets), its 256 x 256 texture is set up, and gbGrassFrameSkipped is cleared.
 void Grass_InitModule(void) {
     gpGrassMgr->pStreamData = NULL;
     gpGrassMgr->nNetworks = 0;
@@ -170,9 +170,9 @@ void Grass_UnRegisterStreamClients(void) {
 }
 
 // The grass network's loader (registered by Grass_InitModule): the network and its data (after its
-// last node) are kept in the next of the apNetworks/apNetworkData slots and the data byte-swapped in place.
-// The
-// first chunk's data gives fBladeHeight (the blade height) and nTexture (which akgras texture).
+// last node) are kept in the next of the apNetworks/apNetworkData slots and the data byte-swapped in
+// place. The first chunk's data gives fBladeHeight (the blade height) and nTexture (which akgras
+// texture).
 static void Grass_LoadNetworkData(TNetwork* netPtr) {
     u8* pData;
     gpGrassMgr->apNetworks[gpGrassMgr->nNetworks] = netPtr;
@@ -225,8 +225,8 @@ static void Grass_LoadStreamFile(TStreamData* pObject) {
     }
 }
 
-// The qsort order of Grass_BuildVisibleList: by each GrassBuffer's f8 (its squared distance from
-// the camera), the farthest first, so the grass draws back to front. Equal gives -1.
+// The qsort order of Grass_BuildVisibleList: by each GrassBuffer's squared distance from the
+// camera (fDistanceSquared), the farthest first, so the grass draws back to front. Equal gives -1.
 static int Grass_CompareFarthestFirst(f32** ppA, f32** ppB) {
     f32 fA = (*ppA)[2];
     f32 fB = (*ppB)[2];
@@ -239,13 +239,12 @@ static int Grass_CompareFarthestFirst(f32** ppA, f32** ppB) {
     return 0;
 }
 
-// The grass's per-view update, before the hole is drawn (gomainloop, one full-screen view only;
-// never while the three-screen camera is on, and not on the first frame after load): new random row
-// offsets when fRowOffsetRange changed, the queued buffers released, the visible list rebuilt
-// (Grass_BuildVisibleList), the top camera aimed and, when bTopTextureOn is set, the top texture rendered;
-// then the 16 sway offsets around the circle and the sway phase fSwayPhase moved on by fSwaySpeed per 60th of
-// a
-// second.
+// The grass's per-view update, before the hole is drawn (gomainloop, one full-screen view only; never
+// while the three-screen camera is on, and not on the first frame after load): new random row offsets
+// when fRowOffsetRange changed, the queued buffers released, the visible list rebuilt
+// (Grass_BuildVisibleList), the top camera aimed and, when bTopTextureOn is set, the top texture
+// rendered; then the 16 sway offsets around the circle and the sway phase fSwayPhase moved on by
+// fSwaySpeed per 60th of a second.
 void Grass_UpdateView(void) {
     f32 vPoint[4];
     int i;
@@ -296,11 +295,9 @@ void Grass_UpdateView(void) {
     }
 }
 
-// Draws the grass after the hole (gomainloop, one full-screen view, not with the three-screen
-// camera): render states and shader parameters (Grass_BeginRender), the buffers
-// (Grass_DrawBuffers), states back (Grass_EndRender), and the top texture's debug view when bDebugTopTexture
-// is
-// set (never).
+// Draws the grass after the hole (gomainloop, one full-screen view, not with the three-screen camera):
+// render states and shader parameters (Grass_BeginRender), the buffers (Grass_DrawBuffers), states
+// back (Grass_EndRender), and the top texture's debug view when bDebugTopTexture is set (never).
 void Grass_Render(void) {
     if (gpGrassMgr->pStreamData != NULL && gpGrassMgr->bDrawOn != 0 &&
         ((int (*)(void))GolfCamera_bIs3ScreenCamOn)() == 0) {
@@ -338,8 +335,8 @@ static void Grass_ReleaseTopCamera(void) {
     RC_vReleaseRenderCtx(gpGrassMgr->pCamera);
 }
 
-// Points the overhead lens straight down from height fTopCameraHeight (500) at the visible grass: over the
-// list's minimum x, z corner plus half the lens's view size.
+// Points the overhead lens straight down from height fTopCameraHeight (500) at the visible grass: over
+// the list's minimum x, z corner plus half the lens's view size.
 static void Grass_AimTopCamera(void) {
     f32 aEye[4];
     f32 aAt[4];
@@ -476,9 +473,9 @@ static void Grass_BeginRender(void) {
 
 // Sets up the grass's three texture stages (its blade texture by nTexture, akgras1..4, and the top
 // texture) and works out the shader parameters from the overhead lens and the settings: the top
-// texture's coordinates from x and z (aTopTexGen), the fade with distance (aFade: 1 + fFadeStart - distance /
-// fFadeLength), the colours, then hands them to SD_vSetGrassParamsOnce. Called every time the grass is
-// drawn (Grass_BeginRender), despite its name.
+// texture's coordinates from x and z (aTopTexGen), the fade with distance (aFade: 1 + fFadeStart -
+// distance / fFadeLength), the colours, then hands them to SD_vSetGrassParamsOnce. Called every time
+// the grass is drawn (Grass_BeginRender), despite its name.
 static void GrassRender_vBuildAndUploadOneTimeData(void) {
     u64 uHash = FEtm_PackName(gGrassTextureNames[gpGrassMgr->nTexture]);
     f32 fX;
@@ -542,8 +539,8 @@ static void Grass_EndRender(void) {
     RenderState_Flush();
 }
 
-// Draws the visible buffers in two passes (GrassParams n24: which shell set): the camera's
-// direction, flattened and normalised, picks each set's vertex run (a18) and opacity (a10); each
+// Draws the visible buffers in two passes (GrassParams.nSet: which shell set): the camera's direction,
+// flattened and normalised, picks each set's vertex run (aSetRuns) and opacity (aSetAlphas); each
 // buffer's x, z goes to the grass shader (SD_SetShaderTypeParameters row 17, the GrassParams at
 // fUnreadDrawParam), then the buffer is drawn.
 static void Grass_DrawBuffers(void) {
@@ -655,11 +652,11 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
     }
 }
 
-// Builds the other list of grass buffers for this frame: every grid cell within fDrawRadius of the point
-// fCenterAhead ahead of the camera (snapped to the 2.5 grid) whose bounding sphere is in view gets placed
-// (Grass_PlaceCell), the list is sorted farthest first, and the old list's unplaced buffers are
-// queued for release. Also sets fLookYFraction, the camera's downward tilt between fLookYMin and fLookYMax as
-// 0..1.
+// Builds the other list of grass buffers for this frame: every grid cell within fDrawRadius of the
+// point fCenterAhead ahead of the camera (snapped to the 2.5 grid) whose bounding sphere is in view
+// gets placed (Grass_PlaceCell), the list is sorted farthest first, and the old list's unplaced
+// buffers are queued for release. Also sets fLookYFraction, the camera's downward tilt between
+// fLookYMin and fLookYMax as 0..1.
 static void Grass_BuildVisibleList(void) {
     f32 vFlat[4];
     f32 vLook[4];
@@ -758,7 +755,8 @@ static void Grass_BuildVisibleList(void) {
             Grass_PlaceCell(nX, nZ, nCull, LLMath_SquareDistanceBetween3(vSphere, vPos));
         }
     }
-    qsort(gpGrassMgr->apVisibleBuffers[gpGrassMgr->nCurrentList], gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList], 4,
+    qsort(gpGrassMgr->apVisibleBuffers[gpGrassMgr->nCurrentList],
+          gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList], 4,
           (s32 (*)(const void*, const void*))Grass_CompareFarthestFirst);
     for (i = 0; i < gpGrassMgr->aNumVisibleBuffers[nOther]; i++) {
         if (gpGrassMgr->apVisibleBuffers[nOther][i]->bPlaced == 0) {
@@ -798,7 +796,8 @@ static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize) {
     }
     for (i = 0; i < 16; i++) {
         pBuffer = gpGrassMgr->apFreeBuffers[i];
-        if (pBuffer != NULL && pBuffer->nVerts >= nSize && (pBest == NULL || pBuffer->nVerts < pBest->nVerts)) {
+        if (pBuffer != NULL && pBuffer->nVerts >= nSize
+            && (pBest == NULL || pBuffer->nVerts < pBest->nVerts)) {
             nBest = i;
             pBest = pBuffer;
         }
@@ -834,13 +833,16 @@ static s32 Grass_AllocBuffers(void) {
     gpGrassMgr->nBuffers = 16;
     gpGrassMgr->aNumVisibleBuffers[0] = 0;
     gpGrassMgr->aNumVisibleBuffers[1] = 0;
-    gpGrassMgr->pBuffers = Circular_MemAllocFunc(16 * sizeof(GrassBuffer), MEMTYPE_LOW, 16, "GoGrass.c", 3707);
+    gpGrassMgr->pBuffers = Circular_MemAllocFunc(16 * sizeof(GrassBuffer), MEMTYPE_LOW, 16, "GoGrass.c",
+                                                 3707);
     gpGrassMgr->apVisibleBuffers[0] = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
                                                 "GoGrass.c", 3709);
     gpGrassMgr->apVisibleBuffers[1] = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
                                                 "GoGrass.c", 3711);
-    gpGrassMgr->apReleaseQueue = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16, "GoGrass.c", 3714);
-    gpGrassMgr->apFreeBuffers = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16, "GoGrass.c", 3716);
+    gpGrassMgr->apReleaseQueue = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
+                                                       "GoGrass.c", 3714);
+    gpGrassMgr->apFreeBuffers = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
+                                                      "GoGrass.c", 3716);
     nBytes = 16 * sizeof(GrassBuffer) + 4 * (16 * sizeof(GrassBuffer*));
     for (i = 0; i < gpGrassMgr->nBuffers; i++) {
         if (i < 4) {

@@ -33,7 +33,7 @@ static f32 uiText_StrippedFn(f32 f) {  // fake match: never called, orders the f
 
 // Draw pText, a text element of the menu UI: its string (nText, an offset from the element) in font
 // nFont, placed and sized through the current UI transform (screen units of 512 x 448) and turned by
-// the transform's angle (fAngle) about its point (f64, fPivotY). Flags 0x100 / 0x200 give it a box fBoxWidth
+// the transform's angle (fAngle) about its point (fPivotX, fPivotY). Flags 0x100 / 0x200 give a box fBoxWidth
 // wide / fBoxHeight high to word-wrap in; flag 1 centres it (across its box with 0x100), flag 2 aligns it
 // right; flag 0x10 draws a shadow in aShadowColor, moved by fShadowX, fShadowY. Its colour is colour-table
 // colour nColor (not -1) or aColor, tinted by the UI studio's multiply and add, the alpha offset by the
@@ -185,11 +185,9 @@ void UIText_OnScreenLoad(UIText* pText) {
 // -2 draws it, -3 is taken and ignored; 0 sets its colour and 1 its shadow's colour (pArgs[0..3],
 // red, green, blue, alpha); 3 sets its string (kept as an offset from the element) and 4 answers
 // it; 5 its alignment (0 centred, 1 right, else left); 6 its position (pArgs[0..2]); 8 its
-// colour-table colour nColor (the low 16 bits of pArgs[0]) and nUnreadColorHigh (the high 16); 16 / 17 set /
-// answer
-// nMenuValue; 18 / 19 set its box's width / height (fBoxWidth, fBoxHeight) from an integer, 20 / 21 answer
-// them as
-// integers.
+// colour-table colour nColor (the low 16 bits of pArgs[0]) and nUnreadColorHigh (the high 16); 16 /
+// 17 set / answer nMenuValue; 18 / 19 set its box's width / height (fBoxWidth, fBoxHeight) from an
+// integer, 20 / 21 answer them as integers.
 void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult) {
     u32 uValue;
 

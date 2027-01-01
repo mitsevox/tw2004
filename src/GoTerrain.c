@@ -380,8 +380,9 @@ static void Ter_RenderView(void* pHoleData, int nView) {
 
 // Builds the patch lists: clears the counts and pSortedPatchList, then takes each patch of the hole
 // data that is used with the current pin position (or with any) and is not off screen, fills its
-// Ter_PatchReference (Ter_FillPatchReference) and objects (Ter_AddPatchObjects) and chains it into
-// the lists its n1C bits ask for. In object test mode the whole object tree goes in as one patch.
+// Ter_PatchReference (Ter_FillPatchReference) and objects (Ter_AddPatchObjects) and chains it into the
+// lists its uGroundFlags2 bits ask for. In object test mode the whole object tree goes in as one
+// patch.
 static void Ter_BuildPatchLists(void* pHoleData) {
     Ter_PatchReference* pPatch;
     s32 nCount;
@@ -920,7 +921,8 @@ static void Ter_BuildObjectDrawLists(void) {
             fDistance = Math_Sqrt(gTerRenderer.pObjectSortList[i].fDistanceSquared);
             if (fDistance > fFar || (uFlags0 & UOBJMESH_F0_NO_FADE)
                 || (uCrowd == 0
-                    && ((gTerRenderer.pObjectSortList[i].fXZDistanceSquared > gTerRenderer.fXZDistanceToClosestBallSquared
+                    && ((gTerRenderer.pObjectSortList[i].fXZDistanceSquared
+                         > gTerRenderer.fXZDistanceToClosestBallSquared
                          && gTerRenderer.pObjectSortList[i].fDistanceAhead > 0.0f)
                         || Ter_IsBallStoppedInModel(gTerRenderer.pObjectSortList[i].apObject[0])))) {
                 iObject = gTerRenderer.pObjectSortList[i].iGlobalObjectIndex;
@@ -987,7 +989,7 @@ static u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
 
 // Adds a draw of pModel to a draw list: fills pDraw and counts it in *pCount. A model whose flags
 // (bytes 0 and 3) ask for it is skipped in modes 6-8 (GM_IsSpeedGolfMode); one with bits 0 and 1 of byte 0
-// is otherwise drawn as its node chosen by the object's state (n18).
+// is otherwise drawn as its node chosen by the object's state (nPose).
 static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel,
                               f32 fAlpha, f32 fMipmapBias, f32 fDistanceSquared, s32 iObject,
                               s32 eClipMethod, u8 bUseFog, u8 bSetsPrimField) {
@@ -1071,7 +1073,8 @@ static void Ter_DrawPatchPass(int nRenderPass) {
                     for (pPatch =
                              gTerRenderer.pSortedPatchList[nRenderPass][nList][(u32)nClip];
                          pPatch != NULL; pPatch = pPatch->pNext[nList]) {
-                        Ter_DrawPatchGround(pPatch->pGround, nClip, nList, pPatch->uGroundFlags2, pPatch->uGroundFlags3,
+                        Ter_DrawPatchGround(pPatch->pGround, nClip, nList, pPatch->uGroundFlags2,
+                                            pPatch->uGroundFlags3,
                                             pPatch->uPatchFlags1,
                                     &bFirst, 0, 0, pPatch->fDistance,
                                     pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
@@ -1099,8 +1102,8 @@ static void Ter_SetZWrite(int n) {
 }
 
 // Draws render pass 0's fourth patch lists (pSortedPatchList[0][3]), if it has any, without z
-// writes; the lens's far clip distance (0xAC) is raised by 25 while the renderer is set up, then
-// put back. In split screen, patches with bit 0x8 of n1C are left out.
+// writes; the lens's far clip distance (fFarZ) is raised by 25 while the renderer is set up, then
+// put back. In split screen, patches with bit 0x8 of uGroundFlags2 are left out.
 // fake match: the (u32) casts on the clip index, as in Ter_DrawPatchPass.
 static void Ter_DrawFarClipPatches(void) {
     u8 bFirst = 1;
@@ -1148,7 +1151,8 @@ static void Ter_DrawFarClipPatches(void) {
                          gTerRenderer.pSortedPatchList[0][3][(u32)nClip];
                      pPatch != NULL; pPatch = pPatch->pNext[3]) {
                     if (!gSession.nSplitScreen || !(pPatch->uGroundFlags2 & 8)) {
-                        Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2, pPatch->uGroundFlags3, pPatch->uPatchFlags1,
+                        Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2,
+                                            pPatch->uGroundFlags3, pPatch->uPatchFlags1,
                                             &bFirst,
                                     0, 0, pPatch->fDistance,
                                     pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
@@ -1177,7 +1181,8 @@ static void Ter_DrawObjects(void) {
     RenderState_Flush();
 }
 
-// Draws the post-draw terrain patches, each in every pass (bits 0..2 of n1C) it takes part in.
+// Draws the post-draw terrain patches, each in every pass (bits 0..2 of uGroundFlags2) it takes part
+// in.
 void Ter_DrawPostDrawPatches(void) {
     u8 bFirst = 1;
     int i;
@@ -1350,10 +1355,10 @@ static inline void Ter_FlagBits(u32 uFlags) {
 
 // Draws nCount objects of a draw list, switching the renderer state only when it changes from one
 // object to the next: the clip method, the mipmap bias, and the flags (0x40, fog 0x20, and 0x10 for
-// shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has
-// bit 0x1 hand their fInterpValue to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without bit
-// 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not at
-// all from the squared distance fTreeDampingDistance on). The filters are not read.
+// shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has bit
+// 0x1 hand their fInterpValue to row 2 or 3 of SD_SetShaderTypeParameters (by shader type); without
+// bit 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not
+// at all from the squared distance fTreeDampingDistance on). The filters are not read.
 static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
     f32 fWave2;
     f32 fWave3;
@@ -1524,7 +1529,8 @@ void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
             if ((nFlags & UOBJMESH_F0_POSES) && !(nFlags3 & 0x40)) {
                 if (fPercentage >= fRand) {
                     gTerRenderer.pObjectStateList[i].nTargetPose = 3;
-                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer
+                            = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
                 fRand *= 131.2934f;
                 fRand += 82.459f;
@@ -1532,7 +1538,8 @@ void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
             } else if ((nFlags & UOBJMESH_F0_POSES) && (nFlags3 & 0x40)) {
                 if (fPercentage >= fRand) {
                     gTerRenderer.pObjectStateList[i].nTargetPose = 1;
-                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer
+                            = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
                 fRand *= 131.2934f;
                 fRand += 82.459f;
@@ -1542,8 +1549,8 @@ void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
     }
 }
 
-// Stops the crowd's animation and puts every object with bits 0 and 1 of aFlags[0] back: n1C to 0,
-// and f14 to f10, or with bReset f14 and n18 to 0.
+// Stops the crowd's animation and puts every object with bits 0 and 1 of aFlags[0] back: nTargetPose
+// to 0, and fPoseChangeTimer to fPoseChangeDelay, or with bReset fPoseChangeTimer and nPose to 0.
 void Ter_StopCrowdAnimation(u8 bReset) {
     int i;
 
@@ -1560,7 +1567,8 @@ void Ter_StopCrowdAnimation(u8 bReset) {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer = 0.0f;
                     gTerRenderer.pObjectStateList[i].nPose = 0;
                 } else {
-                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer
+                            = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
             } else if ((nFlags & UOBJMESH_F0_POSES) && (nFlags3 & 0x40)) {
                 gTerRenderer.pObjectStateList[i].nTargetPose = 0;
@@ -1568,7 +1576,8 @@ void Ter_StopCrowdAnimation(u8 bReset) {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer = 0.0f;
                     gTerRenderer.pObjectStateList[i].nPose = 0;
                 } else {
-                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
+                    gTerRenderer.pObjectStateList[i].fPoseChangeTimer
+                            = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
             }
         }
@@ -1583,8 +1592,8 @@ f32 Ter_GetCrowdAnimationDelayedStartPercentage(void) {
     return gTerRenderer.fCrowdAnimationDelayedStartPercentage;
 }
 
-// The ball hit object nObject of patch nPatch (event.c): its state's n1C becomes 1 when bit 0x1 of
-// its word 3 is set (Ter_AnimateObjects then raises that object).
+// The ball hit object nObject of patch nPatch (event.c): its state's nTargetPose becomes 1 when bit
+// 0x1 of its word 3 is set (Ter_AnimateObjects then raises that object).
 void Ter_SetObjectHit(u16 nPatch, u16 nObject) {
     Ter_ObjectState* pState =
         &gTerRenderer.pObjectStateList[gTerRenderer.iPatchFirstObjectInstanceIndex[nPatch] + nObject];
@@ -1614,8 +1623,8 @@ TerPoseStep gTerCrowdPoseStepsFlag40[2] = {
 // countdowns, fades each object's views in (state 2) or out (state 0), and moves each object with
 // bit 0x1 of word 0: crowd members (bit 0x2) held in iCrowdPose, swaying in their pose or easing to
 // the next one through gTerCrowdPoseSteps (gTerCrowdPoseStepsFlag40 with bit 0x40 of word 3); bit
-// 0x1 of word 3 rises to 1 once n1C is 1; the trees sway by their period with noise.
-// fake match: `3 == n18` in the two pose-step tests (register order; found by the permuter).
+// 0x1 of word 3 rises to 1 once nTargetPose is 1; the trees sway by their period with noise.
+// fake match: `3 == nPose` in the two pose-step tests (register order; found by the permuter).
 void Ter_AnimateObjects(void) {
     f32 fTime;
     s32 i;
@@ -1684,30 +1693,33 @@ void Ter_AnimateObjects(void) {
             gTerRenderer.pObjectStateList[i].nPoseFrames += (u32)(FRAME_RATE * fTime);
             if (gTerRenderer.pObjectStateList[i].nPose == gTerRenderer.pObjectStateList[i].nTargetPose
                 || gTerRenderer.pObjectStateList[i].fPoseChangeTimer > 0.0f) {
-                fPeriod = 4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod) + 1.5f;
+                fPeriod = 4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod)
+                        + 1.5f;
                 if (gTerRenderer.pObjectStateList[i].nPose == 3) {
                     gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(10.0f
-                                           * (6.2831855f
-                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                    * (6.2831855f
+                                       * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 10.0f)
-                                              / fPeriod))
+                                       / fPeriod))
                         + 0.5f;
                 } else {
                     gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(0.5f
-                                           * (6.2831855f
-                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                    * (6.2831855f
+                                       * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 0.5f)
-                                              / fPeriod))
+                                       / fPeriod))
                         + 0.5f;
                 }
                 gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
             } else {
                 for (k = 0; k < sizeof(gTerCrowdPoseSteps) / sizeof(gTerCrowdPoseSteps[0]); k++) {
                     if (gTerRenderer.pObjectStateList[i].nPose == gTerCrowdPoseSteps[k].nPose
-                        && gTerRenderer.pObjectStateList[i].nTargetPose == gTerCrowdPoseSteps[k].nTargetPose) {
-                        fStep = gTerCrowdPoseSteps[k].fEndValue - gTerRenderer.pObjectStateList[i].fInterpValue;
+                        && gTerRenderer.pObjectStateList[i].nTargetPose
+                                == gTerCrowdPoseSteps[k].nTargetPose) {
+                        fStep = gTerCrowdPoseSteps[k].fEndValue
+                                - gTerRenderer.pObjectStateList[i].fInterpValue;
                         if (gTerRenderer.pObjectStateList[i].nPose == 2
                             || 3 == gTerRenderer.pObjectStateList[i].nPose) {
                             if (fStep > 6.0f * fTime) {
@@ -1725,9 +1737,11 @@ void Ter_AnimateObjects(void) {
                             }
                         }
                         gTerRenderer.pObjectStateList[i].fInterpValue += fStep;
-                        if (fabsf(gTerRenderer.pObjectStateList[i].fInterpValue - gTerCrowdPoseSteps[k].fEndValue) < 0.01f) {
+                        if (fabsf(gTerRenderer.pObjectStateList[i].fInterpValue
+                                  - gTerCrowdPoseSteps[k].fEndValue) < 0.01f) {
                             gTerRenderer.pObjectStateList[i].nPose = gTerCrowdPoseSteps[k].nNextPose;
-                            gTerRenderer.pObjectStateList[i].fInterpValue = gTerCrowdPoseSteps[k].fNextStartValue;
+                            gTerRenderer.pObjectStateList[i].fInterpValue
+                                    = gTerCrowdPoseSteps[k].fNextStartValue;
                             gTerRenderer.pObjectStateList[i].nPoseFrames = 0;
                             break;
                         }
@@ -1746,22 +1760,23 @@ void Ter_AnimateObjects(void) {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
                 } else {
                     fPeriod =
-                        4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod) + 1.5f;
+                        4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod)
+                                + 1.5f;
                     if (gTerRenderer.pObjectStateList[i].nPose == 1) {
                         gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(10.0f
-                                               * (6.2831855f
-                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                        * (6.2831855f
+                                           * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 10.0f)
-                                                  / fPeriod))
+                                           / fPeriod))
                             + 0.5f;
                     } else {
                         gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(0.5f
-                                               * (6.2831855f
-                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                        * (6.2831855f
+                                           * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 0.5f)
-                                                  / fPeriod))
+                                           / fPeriod))
                             + 0.5f;
                     }
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
@@ -1769,8 +1784,10 @@ void Ter_AnimateObjects(void) {
             } else {
                 for (k = 0; k < sizeof(gTerCrowdPoseStepsFlag40) / sizeof(gTerCrowdPoseStepsFlag40[0]); k++) {
                     if (gTerRenderer.pObjectStateList[i].nPose == gTerCrowdPoseStepsFlag40[k].nPose
-                        && gTerRenderer.pObjectStateList[i].nTargetPose == gTerCrowdPoseStepsFlag40[k].nTargetPose) {
-                        fStep = gTerCrowdPoseStepsFlag40[k].fEndValue - gTerRenderer.pObjectStateList[i].fInterpValue;
+                        && gTerRenderer.pObjectStateList[i].nTargetPose
+                                == gTerCrowdPoseStepsFlag40[k].nTargetPose) {
+                        fStep = gTerCrowdPoseStepsFlag40[k].fEndValue
+                                - gTerRenderer.pObjectStateList[i].fInterpValue;
                         if (gTerRenderer.pObjectStateList[i].nPose == 2
                             || 3 == gTerRenderer.pObjectStateList[i].nPose) {
                             if (fStep > 6.0f * fTime) {
@@ -1788,10 +1805,12 @@ void Ter_AnimateObjects(void) {
                             }
                         }
                         gTerRenderer.pObjectStateList[i].fInterpValue += fStep;
-                        if (fabsf(gTerRenderer.pObjectStateList[i].fInterpValue - gTerCrowdPoseStepsFlag40[k].fEndValue)
+                        if (fabsf(gTerRenderer.pObjectStateList[i].fInterpValue
+                                  - gTerCrowdPoseStepsFlag40[k].fEndValue)
                             < 0.01f) {
                             gTerRenderer.pObjectStateList[i].nPose = gTerCrowdPoseStepsFlag40[k].nNextPose;
-                            gTerRenderer.pObjectStateList[i].fInterpValue = gTerCrowdPoseStepsFlag40[k].fNextStartValue;
+                            gTerRenderer.pObjectStateList[i].fInterpValue
+                                    = gTerCrowdPoseStepsFlag40[k].fNextStartValue;
                             gTerRenderer.pObjectStateList[i].nPoseFrames = 0;
                             break;
                         }
@@ -1932,11 +1951,10 @@ static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
 
 // The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_TeeLoadCallback and
 // Ter_PinLoadCallback fill them), readies the collision data, fills light sets 2, 0 and 1 from the
-// hole's lights and makes set 3 current, and hands the glows the course's values (pGlow, or
-// defaults). The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
-// (vShadowLightPosition) when it has one, else
-// the glows' vector; it is raised to at least its distance across the ground and made at least 2000
-// long.
+// hole's lights and makes set 3 current, and hands the glows the course's values (pGlow, or defaults).
+// The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
+// (vShadowLightPosition) when it has one, else the glows' vector; it is raised to at least its
+// distance across the ground and made at least 2000 long.
 static void Ter_CourseLoadCallback(TStreamData* pObject) {
     f32 v18[4];
     f32 v8[4];
@@ -1999,7 +2017,8 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     SF_vSetSunColor(v18);
     SF_vSetSunPosition(v8);
     SF_vSetFlareType(nGlow);
-    if (gTerRenderer.pCourse->vShadowLightPosition[0] || gTerRenderer.pCourse->vShadowLightPosition[1] || gTerRenderer.pCourse->vShadowLightPosition[2]) {
+    if (gTerRenderer.pCourse->vShadowLightPosition[0] || gTerRenderer.pCourse->vShadowLightPosition[1]
+        || gTerRenderer.pCourse->vShadowLightPosition[2]) {
         gSession.fShadowLightX = gTerRenderer.pCourse->vShadowLightPosition[0];
         gSession.fShadowLightY = gTerRenderer.pCourse->vShadowLightPosition[1];
         gSession.fShadowLightZ = gTerRenderer.pCourse->vShadowLightPosition[2];
@@ -2010,7 +2029,8 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
         gSession.fShadowLightZ = v8[2];
         gSession.fUnreadShadowLightW = v8[3];
     }
-    fLength = Math_Sqrt(gSession.fShadowLightX * gSession.fShadowLightX + gSession.fShadowLightZ * gSession.fShadowLightZ);
+    fLength = Math_Sqrt(gSession.fShadowLightX * gSession.fShadowLightX + gSession.fShadowLightZ
+                        * gSession.fShadowLightZ);
     if (gSession.fShadowLightY < fLength) {
         gSession.fShadowLightY = fLength;
     }
@@ -2201,11 +2221,11 @@ void Ter_RenderGrass(void) {
     Ter_DrawGrassPatchesPass3();
 }
 
-// Draws the grass list's patches of render pass nRenderPass that take part in the first pass (bit 0
-// of n1C), from the end of the list, one clip method at a time (clip mode 0 for method 0, 1 for 1
-// and 2); then alpha test back on and z writes on. Ter_RenderGrass calls it with 0.
-// fake match: the one-pass loop over the passes (as in Ter_DrawPostDrawPatches) keeps the pass bit
-// in a register for the `and.` test of bit 0.
+// Draws the grass list's patches of render pass nRenderPass that take part in the first pass (bit 0 of
+// uGroundFlags2), from the end of the list, one clip method at a time (clip mode 0 for method 0, 1 for
+// 1 and 2); then alpha test back on and z writes on. Ter_RenderGrass calls it with 0.
+// fake match: the one-pass loop over the passes (as in Ter_DrawPostDrawPatches) keeps the pass bit in
+// a register for the `and.` test of bit 0.
 static void Ter_DrawGrassPatches(int nRenderPass) {
     u8 bFirst = 1;
     int i;
@@ -2234,7 +2254,8 @@ static void Ter_DrawGrassPatches(int nRenderPass) {
                 pPatch = &gTerRenderer.xpGrassPatchList[i];
                 if (pPatch->eClipMethod == nClip && pPatch->iRenderPass == nRenderPass
                     && (pPatch->uGroundFlags2 & nPassBit)) {
-                    Ter_DrawPatchGround(pPatch->pGround, nClip, nPass, pPatch->uGroundFlags2, pPatch->uGroundFlags3, pPatch->uPatchFlags1,
+                    Ter_DrawPatchGround(pPatch->pGround, nClip, nPass, pPatch->uGroundFlags2,
+                                        pPatch->uGroundFlags3, pPatch->uPatchFlags1,
                                         &bFirst,
                                 0, 1, pPatch->fDistance, pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
                 }
@@ -2247,9 +2268,9 @@ static void Ter_DrawGrassPatches(int nRenderPass) {
     RenderState_Flush();
 }
 
-// Draws the grass list's patches in list 0x80 of n1C as pass 3 with z writes off, from the end of
-// the list, one clip method at a time; then alpha test and z writes back on. Ter_RenderGrass calls
-// it after Ter_DrawGrassPatches.
+// Draws the grass list's patches in list 0x80 of uGroundFlags2 as pass 3 with z writes off, from the
+// end of the list, one clip method at a time; then alpha test and z writes back on. Ter_RenderGrass
+// calls it after Ter_DrawGrassPatches.
 static void Ter_DrawGrassPatchesPass3(void) {
     u8 bFirst = 1;
     int i;
@@ -2275,7 +2296,8 @@ static void Ter_DrawGrassPatchesPass3(void) {
         for (i = gTerRenderer.iNumGrassPatches - 1; i >= 0; i--) {
             pPatch = &gTerRenderer.xpGrassPatchList[i];
             if (pPatch->eClipMethod == nClip && (pPatch->uGroundFlags2 & 0x80)) {
-                Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2, pPatch->uGroundFlags3, pPatch->uPatchFlags1,
+                Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2, pPatch->uGroundFlags3,
+                                    pPatch->uPatchFlags1,
                                     &bFirst, 0,
                             1, pPatch->fDistance, pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
             }
@@ -2287,8 +2309,8 @@ static void Ter_DrawGrassPatchesPass3(void) {
     RenderState_Flush();
 }
 
-// Builds the grass list: every patch of this frame in list 0x80 of n1C, or whose ground's drawn
-// mesh (Ter_GetGroundDrawMesh) has flag 8 in flag byte 3, and whose drawn mesh is not off screen
+// Builds the grass list: every patch of this frame in list 0x80 of uGroundFlags2, or whose ground's
+// drawn mesh (Ter_GetGroundDrawMesh) has flag 8 in flag byte 3, and whose drawn mesh is not off screen
 // (clip method 3), is copied to xpGrassPatchList with that clip method and its distance from the
 // camera less its radius (at least 0).
 static void Ter_BuildGrassPatchList(void* pUnused) {
@@ -2307,7 +2329,8 @@ static void Ter_BuildGrassPatchList(void* pUnused) {
     pGrass = gTerRenderer.xpGrassPatchList;
     for (i = 0; i < gTerRenderer.iTotalPatches; i++) {
         pPatch = &gTerRenderer.pPatchList[i];
-        if ((pPatch->uGroundFlags2 & 0x80) || (Ter_GetMeshFlags(Ter_GetGroundDrawMesh(pPatch->pGround), 3) & 8)) {
+        if ((pPatch->uGroundFlags2 & 0x80)
+            || (Ter_GetMeshFlags(Ter_GetGroundDrawMesh(pPatch->pGround), 3) & 8)) {
             fRadius = Ter_GetMeshBoundingSphere(Ter_GetGroundDrawMesh(pPatch->pGround))[3];
             fDist = LLMath_DistanceBetween3(gTerRenderer.xCameraReferencePos,
                                              Ter_GetMeshBoundingSphere(
@@ -2523,7 +2546,7 @@ static asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32
     blr
 }
 
-// Sets the lens's far clip distance (fAC, which CA_fGetCameraFarZ reads). Ter_DrawFarClipPatches and
+// Sets the lens's far clip distance (fFarZ, which CA_fGetCameraFarZ reads). Ter_DrawFarClipPatches and
 // GoGreenGrid.c push it out for a draw and put it back.
 void Camera_SetLensFarClip(u8* p, f32 v) {
     *(f32*)(p + 0xAC) = v;
@@ -2534,7 +2557,7 @@ static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode) {
     return pNode->p14;
 }
 
-// The node's bounding sphere: centre (vCenter), then radius (f64).
+// The node's bounding sphere: centre (vCenter), then radius (fRadius).
 static f32* Ter_GetMeshBoundingSphere(UObjMesh* pNode) {
     return pNode->pInfo->vCenter;
 }

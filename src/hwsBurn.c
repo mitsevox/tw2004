@@ -1,8 +1,9 @@
 // hwsBurn.c: the renderer's side of burning a golfer's skin (SkinBurn.c's SkinBurn_BurnSkin drives
 // it). A burn (HwsBurn_Create) is told which variant and option each part keeps, which morph targets
-// to drop and which blended meshes replace the description's; HwsBurn_Burn then marks everything those
-// choices use (the Mark steps) and HwsBurn_BuildDesc copies only that into one new skin description in
-// a single block, every table renumbered, so the chosen look is baked into fixed render data.
+// to drop and which blended channels replace the description's; HwsBurn_Burn then marks everything
+// those choices use (the Mark steps) and HwsBurn_BuildDesc copies only that into one new skin
+// description in a single block, every table renumbered, so the chosen look is baked into fixed render
+// data.
 
 #include "engine.h"
 #include "charstate.h"
@@ -43,10 +44,12 @@ HwsBurn* HwsBurn_Create(SkinDesc* pDesc) {
         memset(pBurn->aDroppedMorphs, 0, pBurn->nMorphs * 4);
     }
     if (pBurn->nChannels != 0) {
-        pBurn->aKeptChannelBits = Circular_MemAllocFunc((pBurn->nChannels + 31) / 32 * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 83);
+        pBurn->aKeptChannelBits = Circular_MemAllocFunc((pBurn->nChannels + 31) / 32 * 4, MEMTYPE_HIGH, 16,
+                                                        "hwsBurn.c", 83);
         BitArray_ClearArray(pBurn->aKeptChannelBits, pBurn->nChannels);
         pBurn->aKeptChannels = Circular_MemAllocFunc(pBurn->nChannels * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 87);
-        pBurn->aNewChannelNumbers = Circular_MemAllocFunc(pBurn->nChannels * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 88);
+        pBurn->aNewChannelNumbers = Circular_MemAllocFunc(pBurn->nChannels * 4, MEMTYPE_HIGH, 16,
+                                                          "hwsBurn.c", 88);
     }
     if (pBurn->nGeoms != 0) {
         nBytes = (pBurn->nGeoms + 31) / 32 * 4;
@@ -58,20 +61,27 @@ HwsBurn* HwsBurn_Create(SkinDesc* pDesc) {
         pBurn->aNewGeomNumbers = Circular_MemAllocFunc(pBurn->nGeoms * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 101);
     }
     if (pBurn->nChannelIndexes != 0) {
-        pBurn->aKeptChannelIndexBits = Circular_MemAllocFunc((pBurn->nChannelIndexes + 31) / 32 * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 107);
+        pBurn->aKeptChannelIndexBits = Circular_MemAllocFunc((pBurn->nChannelIndexes + 31) / 32 * 4,
+                MEMTYPE_HIGH, 16, "hwsBurn.c", 107);
         BitArray_ClearArray(pBurn->aKeptChannelIndexBits, pBurn->nChannelIndexes);
-        pBurn->aKeptChannelIndexes = Circular_MemAllocFunc(pBurn->nChannelIndexes * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 111);
-        pBurn->aNewChannelIndexNumbers = Circular_MemAllocFunc(pBurn->nChannelIndexes * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 112);
+        pBurn->aKeptChannelIndexes = Circular_MemAllocFunc(pBurn->nChannelIndexes * 4, MEMTYPE_HIGH, 16,
+                                                           "hwsBurn.c", 111);
+        pBurn->aNewChannelIndexNumbers = Circular_MemAllocFunc(pBurn->nChannelIndexes * 4, MEMTYPE_HIGH, 16,
+                "hwsBurn.c", 112);
     }
     if (pBurn->nMaterials != 0) {
-        pBurn->aMaterialEntries = Circular_MemAllocFunc(pBurn->nMaterials * sizeof(SkinMaterialEntry), MEMTYPE_HIGH, 16,
+        pBurn->aMaterialEntries = Circular_MemAllocFunc(pBurn->nMaterials * sizeof(SkinMaterialEntry),
+                                                        MEMTYPE_HIGH, 16,
                                            "hwsBurn.c", 120);
     }
     if (pBurn->nSetOptions != 0) {
-        pBurn->aKeptSetOptionBits = Circular_MemAllocFunc((pBurn->nSetOptions + 31) / 32 * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 127);
+        pBurn->aKeptSetOptionBits = Circular_MemAllocFunc((pBurn->nSetOptions + 31) / 32 * 4, MEMTYPE_HIGH,
+                                                          16, "hwsBurn.c", 127);
         BitArray_ClearArray(pBurn->aKeptSetOptionBits, pBurn->nSetOptions);
-        pBurn->aKeptSetOptions = Circular_MemAllocFunc(pBurn->nSetOptions * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 131);
-        pBurn->aNewSetOptionNumbers = Circular_MemAllocFunc(pBurn->nSetOptions * 4, MEMTYPE_HIGH, 16, "hwsBurn.c", 132);
+        pBurn->aKeptSetOptions = Circular_MemAllocFunc(pBurn->nSetOptions * 4, MEMTYPE_HIGH, 16, "hwsBurn.c",
+                                                       131);
+        pBurn->aNewSetOptionNumbers = Circular_MemAllocFunc(pBurn->nSetOptions * 4, MEMTYPE_HIGH, 16,
+                                                            "hwsBurn.c", 132);
     }
     return pBurn;
 }
@@ -134,7 +144,8 @@ void HwsBurn_Destroy(HwsBurn* pBurn) {
 
 // Sets the callback the burn runs with pSkin on each material entry (SkinDesc.pMaterialEntries) it copies
 // (SkinBurn_BurnSkin passes SkinBurn_BakeMaterialEntry).
-void HwsBurn_SetMaterialCallback(HwsBurn* pBurn, void (*pfn)(Skin* pSkin, SkinMaterialEntry* pEntry), Skin* pSkin) {
+void HwsBurn_SetMaterialCallback(HwsBurn* pBurn, void (*pfn)(Skin* pSkin, SkinMaterialEntry* pEntry),
+                                 Skin* pSkin) {
     pBurn->pfnMaterialCallback = pfn;
     pBurn->pSkin = pSkin;
 }
@@ -150,14 +161,14 @@ void HwsBurn_SetPartOption(HwsBurn* pBurn, int nPart, s32 nOption) {
     pBurn->aOption[nPart] = nOption;
 }
 
-// Sets the mesh table whose meshes are copied in place of the description's (SkinBurn_BurnSkin
-// passes the morph-blended meshes from SkinMorph_CreateBlended); NULL: none.
+// Sets the channel table whose channels are copied in place of the description's (SkinBurn_BurnSkin
+// passes the morph-blended channels from SkinMorph_CreateBlended); NULL: none.
 void HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pOverride) {
     pBurn->pOverride = pOverride;
 }
 
-// Drops morph target n from the burn: its entry is not marked, so its meshes are not kept
-// (SkinBurn_BurnSkin drops the targets it blends into the meshes).
+// Drops morph target n from the burn: its entry is not marked, so its channels are not kept
+// (SkinBurn_BurnSkin drops the targets it blends into the channels).
 void HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n) {
     pBurn->aDroppedMorphs[n] = 1;
 }
@@ -167,12 +178,12 @@ static inline SkinIter* SkinMeshIter_Begin(SkinChannelIter* pIter, SkinIterArgs*
     return fn_80113910((u8*)pIter, pArgs);
 }
 
-// Marks what SkinDesc.pGeoms entry n uses: the entry itself (p3C: its meshes stay; aKeptGeomBits: it stays),
-// each mesh its iterator walks (p28), and its SkinDesc.pChannelIndexes entries from n0
-// (aKeptChannelIndexBits: as many as its
-// SkinDesc.pPassLists entry's pairs add up to, one without one). With morph targets, each target the burn
-// keeps (aDroppedMorphs clear) is marked the same way, and every target up to the last kept one stays listed
-// (aKeptGeomBits).
+// Marks what SkinDesc.pGeoms entry n uses: the entry itself (aUsedGeomBits: its channels stay;
+// aKeptGeomBits: it stays), each channel its iterator walks (aKeptChannelBits), and its
+// SkinDesc.pChannelIndexes entries from nFirstChannelIndex (aKeptChannelIndexBits: as many as its
+// SkinDesc.pPassLists entry's pairs add up to, one without one). With morph targets, each target the
+// burn keeps (aDroppedMorphs clear) is marked the same way, and every target up to the last kept one
+// stays listed (aKeptGeomBits).
 static void HwsBurn_MarkEntry(HwsBurn* pBurn, int n) {
     SkinIterArgs args;
     SkinChannelIter iterBuf;
@@ -222,8 +233,8 @@ static void HwsBurn_MarkEntry(HwsBurn* pBurn, int n) {
     }
 }
 
-// Marks what option n (a SkinDesc.pOptions entry) uses: HwsBurn_MarkEntry on each SkinDesc.pGeoms entry it
-// lists.
+// Marks what option n (a SkinDesc.pOptions entry) uses: HwsBurn_MarkEntry on each SkinDesc.pGeoms
+// entry it lists.
 static void HwsBurn_MarkOption(HwsBurn* pBurn, int n) {
     SkinIterArgs args;
     u8 aBuf[0x48];
@@ -313,10 +324,9 @@ static void* HwsBurn_CopyAligned(u8* pBase, s32* pOffset, void* pSrc, s32 nSize,
     return pDst;
 }
 
-// Lists the SkinDesc.pGeoms entries the burn keeps (aKeptGeomBits) in order (aKeptGeoms, n38 of them) and
-// gives each
-// its new number (aNewGeomNumbers). Adds no bytes (returns 0: HwsBurn_BuildDesc sizes the entries itself);
-// nAlign is unused.
+// Lists the SkinDesc.pGeoms entries the burn keeps (aKeptGeomBits) in order (aKeptGeoms, nKeptGeoms of
+// them) and gives each its new number (aNewGeomNumbers). Adds no bytes (returns 0: HwsBurn_BuildDesc
+// sizes the entries itself); nAlign is unused.
 static s32 HwsBurn_ListEntries(HwsBurn* pBurn, s32 nAlign) {
     int i;
     int nBits = pBurn->pDesc->nGeoms;
@@ -334,12 +344,11 @@ static s32 HwsBurn_ListEntries(HwsBurn* pBurn, s32 nAlign) {
 }
 
 // Copies the kept SkinDesc.pGeoms entries (HwsBurn_ListEntries) to pBase + *pOffset, renumbered for
-// the burn: an entry whose meshes are not kept (p3C clear) loses them (n0, nDraws and its morph flag
-// cleared), else n0 moves to its new SkinDesc.pChannelIndexes number; a morph entry (flag 2) keeps its
-// targets
-// up to the first one not kept. nFirstMorphGeom moves to its entry's new number (aNewGeomNumbers) with flag
-// 2, and again
-// with flag 4. NULL when none are kept.
+// the burn: an entry whose channels are not kept (aUsedGeomBits clear) loses them (nFirstChannelIndex,
+// nDraws and its morph flag cleared), else nFirstChannelIndex moves to its new
+// SkinDesc.pChannelIndexes number; a morph entry (flag 2) keeps its targets up to the first one not
+// kept. nFirstMorphGeom moves to its entry's new number (aNewGeomNumbers) with flag 2, and again with
+// flag 4. NULL when none are kept.
 static SkinGeom* HwsBurn_CopyEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     int n;
     SkinDesc* pDesc;
@@ -387,11 +396,9 @@ static SkinGeom* HwsBurn_CopyEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s3
     return aOut;
 }
 
-// Lists the meshes the burn keeps (p28 bits, one per SkinDesc.pChannels mesh) in order (aKeptChannels, n24 of
-// them)
-// and gives each its new number (aNewChannelNumbers). Gives the bytes their data takes, each rounded up to
-// nAlign
-// (SKINCHANNEL_OWN_DATA meshes left out).
+// Lists the channels the burn keeps (aKeptChannelBits, one per SkinDesc.pChannels channel) in order
+// (aKeptChannels, nKeptChannels of them) and gives each its new number (aNewChannelNumbers). Gives the
+// bytes their data takes, each rounded up to nAlign (SKINCHANNEL_OWN_DATA channels left out).
 static s32 HwsBurn_ListMeshes(HwsBurn* pBurn, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;
     int i;
@@ -408,7 +415,8 @@ static s32 HwsBurn_ListMeshes(HwsBurn* pBurn, s32 nAlign) {
             pBurn->aNewChannelNumbers[i] = n;
             n++;
             if (!(pDesc->pChannels[i].uFlags & SKINCHANNEL_OWN_DATA)) {
-                nBytes += HwsBurn_AlignedSize(pDesc->pChannels[i].pData, pDesc->pChannels[i].nSize, 1, nAlign);
+                nBytes += HwsBurn_AlignedSize(pDesc->pChannels[i].pData, pDesc->pChannels[i].nSize, 1,
+                                              nAlign);
             }
         }
     }
@@ -416,8 +424,8 @@ static s32 HwsBurn_ListMeshes(HwsBurn* pBurn, s32 nAlign) {
     return nBytes;
 }
 
-// Copies the kept meshes (HwsBurn_ListMeshes) to pBase + *pOffset, then each one's data after them:
-// the override table's when it has that mesh (the blended one), else the description's. NULL when
+// Copies the kept channels (HwsBurn_ListMeshes) to pBase + *pOffset, then each one's data after them:
+// the override table's when it has that channel (the blended one), else the description's. NULL when
 // none are kept.
 static SkinChannel* HwsBurn_CopyMeshes(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;
@@ -453,7 +461,7 @@ static SkinChannel* HwsBurn_CopyMeshes(HwsBurn* pBurn, u8* pBase, s32* pOffset, 
 }
 
 // The bytes the blocks of all the SkinDesc.pPassLists entries take, each rounded up to nAlign (the burn
-// keeps every p28 entry).
+// keeps every entry).
 static s32 HwsBurn_SizeDesc28Blocks(HwsBurn* pBurn, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;
     int i;
@@ -461,29 +469,31 @@ static s32 HwsBurn_SizeDesc28Blocks(HwsBurn* pBurn, s32 nAlign) {
     s32 nBytes = 0;
 
     for (i = 0; i < n; i++) {
-        nBytes += HwsBurn_AlignedSize(pDesc->pPassLists[i].pExtraData, pDesc->pPassLists[i].nExtraDataSize, 1, nAlign);
+        nBytes += HwsBurn_AlignedSize(pDesc->pPassLists[i].pExtraData, pDesc->pPassLists[i].nExtraDataSize,
+                                      1, nAlign);
     }
     return nBytes;
 }
 
-// Copies all the SkinDesc.pPassLists entries to pBase + *pOffset, then each entry's block (pExtraData, n14
-// bytes)
-// after them, the copies pointing at the copied blocks.
+// Copies all the SkinDesc.pPassLists entries to pBase + *pOffset, then each entry's block (pExtraData,
+// nExtraDataSize bytes) after them, the copies pointing at the copied blocks.
 static SkinPassList* HwsBurn_CopyDesc28(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;
     int i;
     int n = pDesc->nPassLists;
-    SkinPassList* aCopy = HwsBurn_CopyAligned(pBase, pOffset, pDesc->pPassLists, n * sizeof(SkinPassList), nAlign);
+    SkinPassList* aCopy = HwsBurn_CopyAligned(pBase, pOffset, pDesc->pPassLists, n * sizeof(SkinPassList),
+                                              nAlign);
 
     for (i = 0; i < n; i++) {
-        aCopy[i].pExtraData = HwsBurn_CopyAligned(pBase, pOffset, pDesc->pPassLists[i].pExtraData, pDesc->pPassLists[i].nExtraDataSize, nAlign);
+        aCopy[i].pExtraData = HwsBurn_CopyAligned(pBase, pOffset, pDesc->pPassLists[i].pExtraData,
+                                                  pDesc->pPassLists[i].nExtraDataSize, nAlign);
     }
     return aCopy;
 }
 
-// Lists the SkinDesc.pChannelIndexes entries (mesh numbers) the burn keeps (aKeptChannelIndexBits) in order
-// (aKeptChannelIndexes, nKeptChannelIndexes of them)
-// and gives each its new number (aNewChannelIndexNumbers). Adds no bytes (returns 0); nAlign is unused.
+// Lists the SkinDesc.pChannelIndexes entries (channel numbers) the burn keeps (aKeptChannelIndexBits)
+// in order (aKeptChannelIndexes, nKeptChannelIndexes of them) and gives each its new number
+// (aNewChannelIndexNumbers). Adds no bytes (returns 0); nAlign is unused.
 static s32 HwsBurn_ListMeshRefs(HwsBurn* pBurn, s32 nAlign) {
     int i;
     int nBits = pBurn->pDesc->nChannelIndexes;
@@ -500,9 +510,9 @@ static s32 HwsBurn_ListMeshRefs(HwsBurn* pBurn, s32 nAlign) {
     return 0;
 }
 
-// Copies the kept SkinDesc.pChannelIndexes entries (HwsBurn_ListMeshRefs) to pBase + *pOffset, each mesh
-// number
-// moved to the mesh's new number (aNewChannelNumbers; -1, none, stays -1). NULL when none are kept.
+// Copies the kept SkinDesc.pChannelIndexes entries (HwsBurn_ListMeshRefs) to pBase + *pOffset, each
+// channel number moved to the channel's new number (aNewChannelNumbers; -1, none, stays -1). NULL when
+// none are kept.
 static s32* HwsBurn_CopyMeshRefs(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;
     int n = pBurn->nKeptChannelIndexes;
@@ -530,9 +540,8 @@ static s32* HwsBurn_CopyMeshRefs(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nA
     return aOut;
 }
 
-// Copies SkinDesc.pGeomIndexes (the SkinDesc.pGeoms entries each option lists) to pBase + *pOffset, each
-// entry
-// moved to its new number (aNewGeomNumbers; an entry the burn dropped becomes -1).
+// Copies SkinDesc.pGeomIndexes (the SkinDesc.pGeoms entries each option lists) to pBase + *pOffset,
+// each entry moved to its new number (aNewGeomNumbers; an entry the burn dropped becomes -1).
 static s32* HwsBurn_CopyOptionEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     SkinDesc* pDesc = pBurn->pDesc;
     int n = pDesc->nGeomIndexes;
@@ -547,9 +556,8 @@ static s32* HwsBurn_CopyOptionEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s
     return aCopy;
 }
 
-// Copies the description's material entries (SkinDesc.pMaterialEntries) into aMaterialEntries and runs the
-// burn's callback
-// (HwsBurn_SetMaterialCallback) with its skin on each.
+// Copies the description's material entries (SkinDesc.pMaterialEntries) into aMaterialEntries and runs
+// the burn's callback (HwsBurn_SetMaterialCallback) with its skin on each.
 static void HwsBurn_PrepareMaterials(HwsBurn* pBurn) {
     int i;
     int n = pBurn->nMaterials;
@@ -562,11 +570,9 @@ static void HwsBurn_PrepareMaterials(HwsBurn* pBurn) {
     }
 }
 
-// Marks the set options (SkinDesc.pSetOptions entries) the material entries use (aMaterialEntries n18, in
-// aKeptSetOptionBits), lists
-// them in order (aKeptSetOptions, nKeptSetOptions of them) and gives each its new number
-// (aNewSetOptionNumbers). Adds no bytes (returns 0);
-// nAlign is unused.
+// Marks the set options (SkinDesc.pSetOptions entries) the material entries use (their nSetOption, in
+// aKeptSetOptionBits), lists them in order (aKeptSetOptions, nKeptSetOptions of them) and gives each
+// its new number (aNewSetOptionNumbers). Adds no bytes (returns 0); nAlign is unused.
 static s32 HwsBurn_ListSetOptions(HwsBurn* pBurn, s32 nAlign) {
     int i;
     int nEntries = pBurn->nMaterials;
@@ -610,28 +616,29 @@ static SkinSetOption* HwsBurn_CopySetOptions(HwsBurn* pBurn, u8* pBase, s32* pOf
     return aOut;
 }
 
-// Moves each material entry's set option (n18) to its new number (aNewSetOptionNumbers), then copies the
-// entries
-// (aMaterialEntries, as the callback left them) to pBase + *pOffset.
+// Moves each material entry's set option (nSetOption) to its new number (aNewSetOptionNumbers), then
+// copies the entries (aMaterialEntries, as the callback left them) to pBase + *pOffset.
 static SkinMaterialEntry* HwsBurn_CopyMaterials(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
     int i;
     int n = pBurn->nMaterials;
 
     for (i = 0; i < n; i++) {
         if (pBurn->aMaterialEntries[i].nSetOption >= 0) {
-            pBurn->aMaterialEntries[i].nSetOption = pBurn->aNewSetOptionNumbers[pBurn->aMaterialEntries[i].nSetOption];
+            pBurn->aMaterialEntries[i].nSetOption
+                    = pBurn->aNewSetOptionNumbers[pBurn->aMaterialEntries[i].nSetOption];
         }
     }
-    return HwsBurn_CopyAligned(pBase, pOffset, pBurn->aMaterialEntries, pBurn->nMaterials * sizeof(SkinMaterialEntry), nAlign);
+    return HwsBurn_CopyAligned(pBase, pOffset, pBurn->aMaterialEntries, pBurn->nMaterials
+                               * sizeof(SkinMaterialEntry), nAlign);
 }
 
 // Builds the burnt description from what the Mark steps marked, in one static-memory block: the
-// material entries go through the callback, each table is listed and sized, then the description
-// and each table it keeps are copied into the block, renumbered for the burn. The set tables pSets,
-// pSetVariants and pSetTexIds are dropped (the callback has baked the chosen sets into the material entries).
-// An
-// entry left with no morph targets loses its morph flag, and its meshes that have both 0x100000 and
-// 0x10 lose 0x100000; nOverrideChannels ends after the last mesh still flagged 0x100000.
+// material entries go through the callback, each table is listed and sized, then the description and
+// each table it keeps are copied into the block, renumbered for the burn. The set tables pSets,
+// pSetVariants and pSetTexIds are dropped (the callback has baked the chosen sets into the material
+// entries). An entry left with no morph targets loses its morph flag, and its channels that have both
+// 0x100000 and 0x10 lose 0x100000; nOverrideChannels ends after the last channel still flagged
+// 0x100000.
 static SkinDesc* HwsBurn_BuildDesc(HwsBurn* pBurn) {
     SkinChannelIter iterBuf;
     SkinIterArgs args;
@@ -704,17 +711,21 @@ static SkinDesc* HwsBurn_BuildDesc(HwsBurn* pBurn) {
     pOut->pGeomIndexes = HwsBurn_CopyOptionEntries(pBurn, pBlock, &nOffset, 16);
     pOut->pMaterialEntries = HwsBurn_CopyMaterials(pBurn, pBlock, &nOffset, 16);
     pOut->pSetOptions = HwsBurn_CopySetOptions(pBurn, pBlock, &nOffset, 16);
-    pOut->pMaterialIndexes = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pMaterialIndexes, pDesc->nMaterialIndexes * 4, 16);
+    pOut->pMaterialIndexes = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pMaterialIndexes,
+                                                 pDesc->nMaterialIndexes * 4, 16);
     pOut->pParts = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pParts, pDesc->nParts * sizeof(SkinPartDef),
                                        16);
     pOut->pVariants =
         HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pVariants, pDesc->nVariants * sizeof(SkinVariant), 16);
-    pOut->pOptions = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pOptions, pDesc->nOptions * sizeof(SkinOption), 16);
+    pOut->pOptions = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pOptions, pDesc->nOptions
+                                         * sizeof(SkinOption), 16);
     pOut->pLinks = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pLinks, pDesc->nLinks * sizeof(SkinLink), 16);
-    pOut->pUnreadRecords = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pUnreadRecords, pDesc->nUnreadRecords * 0x50, 16);
+    pOut->pUnreadRecords = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pUnreadRecords, pDesc->nUnreadRecords
+                                               * 0x50, 16);
     pOut->pDrawStarts = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pDrawStarts, pDesc->nDrawStarts * 2, 16);
     pOut->pDrawCounts = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pDrawCounts, pDesc->nDrawCounts * 2, 16);
-    pOut->pUVTransforms = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pUVTransforms, pDesc->nUVTransforms * sizeof(SkinUVTransform), 16);
+    pOut->pUVTransforms = HwsBurn_CopyAligned(pBlock, &nOffset, pDesc->pUVTransforms, pDesc->nUVTransforms
+                                              * sizeof(SkinUVTransform), 16);
 
     // Entries that kept no morph targets.
     for (i = 0; i < pOut->nGeoms; i++) {

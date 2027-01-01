@@ -715,7 +715,7 @@ void fn_8006CFC8(void) {
 }
 
 // Whether the main loop should end this frame, by the game type's own tests: gSession's bEndLoop
-// and nC, a queued hole load, the pads, fn_8009A180 and UI_IsClosed.
+// and nExitMode, a queued hole load, the pads, fn_8009A180 and UI_IsClosed.
 static u8 GO_bMainLoopDone(void) {
     u8 bDone = 0;
 

@@ -372,7 +372,8 @@ static void GR_BuildGridRenderData(s32 nView) {
                         fGap = 0.1875f;
                     }
                     if (gpGreenGrid->fCellW > gpGreenGrid->fCellD) {
-                        fPeriod = gpGreenGrid->fCellTexLength * (gpGreenGrid->fCellD / gpGreenGrid->fCellW) + fGap;
+                        fPeriod = gpGreenGrid->fCellTexLength * (gpGreenGrid->fCellD / gpGreenGrid->fCellW)
+                                + fGap;
                         fU = fU - fPeriod * (int)(fU / fPeriod);
                         if (fU < 0.0f) {
                             fU += fPeriod;

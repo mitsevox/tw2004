@@ -161,7 +161,7 @@ static int AnimStream_GetGroup(int nIndex) {
 }
 
 // Once a frame from the main loop, in game type 6 with streaming on: ends a read that is done
-// (AnimStream_EndRead, only if its clip is free to replace), and when no read is going (p0 NULL)
+// (AnimStream_EndRead, only if its clip is free to replace), and when no read is going (pReadBuf NULL)
 // starts the next one: the first clip set marked for reading (bReadNext == 1) of the player holding
 // a slot, trying the slot after the one the first player to play (GM_GetHonors) holds first, then
 // the slots before it. A set whose read does not start (AnimStream_StartRead returns 0) is passed
@@ -252,7 +252,7 @@ void AnimStream_WaitForRead(void) {
 // comes from the shared stream file or the golfer's own (its record's flag 2); the read runs in the
 // background and AnimStream_OnReadDone ends it. Returns 1 when the read started, 0 when the set has
 // fewer than two clips or the read could not start (the file is closed again; nState stays 1). The
-// caller has set the buffer and the clip set (p0, p4); nSlot is not used.
+// caller has set the buffer and the clip set (pReadBuf, pReadClips); nSlot is not used.
 static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub) {
     Character* pChar;
     AnimLib* pLib;
@@ -480,7 +480,8 @@ static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* 
                         pRec = &pOverlay->pRecords[*pIndex];
                         pRec->uFlags |= 4;
                         nSize = pRec->nFileBytes;
-                        if (pRec->nFileBytes > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
+                        if (pRec->nFileBytes
+                            > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
                             if (nSize % 0x800 != 0) {
                                 nSize += 0x800 - nSize % 0x800;
                             }

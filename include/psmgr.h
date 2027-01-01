@@ -39,13 +39,13 @@ typedef struct PsEmitter {
     f32  mtx[4][4];             // 0x00  the new particles go through it (ParticleMsg.u.emit.pMtx);
                                 //       row 3 is its position (fn_800A3D6C)
     struct PsEmitter* pNext;    // 0x40  the next in the list fn_80099EA4 pushes onto
-    f32  fBurstTimeLeft;        // 0x44  -1 from fn_80099758
-    f32  fTimeToNextBurst;      // 0x48
-    f32  fLastStep;             // 0x4C  the last time fn_80099344 moved it on
+    f32  fBurstTimeLeft;        // 0x44  seconds left of this burst; -1 from fn_80099758
+    f32  fTimeToNextBurst;      // 0x48  seconds to the next burst
+    f32  fLastStep;             // 0x4C  the time step fn_80099344 last moved it on by
     s32  nEmitted;              // 0x50  how many particles it has emitted; fn_800A3DF4 sets 1000000
-    s32  nUnread;               // 0x54  -1 from fn_80099758
+    s32  nUnread;               // 0x54  -1 from fn_80099758; not read
     s32  nFramesSinceDrawn;     // 0x58  cleared by fn_80099B74; counted up by fn_80099344
-    u8   bInUse;                // 0x5C  in use: set by fn_80099758, cleared by fn_80098BDC
+    u8   bInUse;                // 0x5C  set by fn_80099758, cleared by fn_80098BDC
     u8   unk5D[0x60 - 0x5D];
     ParticleParams params;      // 0x60  its settings, copied from those fn_80099758 is given
     ShaderObject mesh;          // 0x180 its particle system
@@ -54,51 +54,50 @@ LAYOUT_ASSERT(PsEmitter, 0x1A8);
 
 // A type 7 actor's stream record (UKernel.c's Kernel_DownloadActors hands it to fn_8009943C): a
 // particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last three fields. Each field
-// goes to the ParticleParams field named after it.
+// goes to the ParticleParams field of the same name.
 typedef struct PsEmitterRecord {
     u8   unk0[8];
-    s32  nActorId;              // 0x08  -> n90
+    s32  nActorId;              // 0x08  not read
     u8   unkC[4];
-    f32  vPos[3];               // 0x10  -> v80: where it is
-    s32  uId;                   // 0x1C  -> unk0
-    s32  nTexture;              // 0x20  -> nTexture
-    s32  nCount;                // 0x24  -> nCount
-    f32  fPitch;                // 0x28  -> fMinRadius
-    f32  fYaw;                  // 0x2C  -> fPitchRotSpeed
-    f32  fRoll;                 // 0x30  -> fRadiusRange
-    f32  fMinDispersionAngle;   // 0x34  -> fDispersionAngleRange
-    f32  fDispersionAngleRange; // 0x38  -> fYawRotSpeed
-    f32  fYawRotSpeed;          // 0x3C  -> fMinSpeed
-    f32  fPitchRotSpeed;        // 0x40  -> fSpeedRange
-    f32  fMinRadius;            // 0x44  -> fRoll
-    f32  fRadiusRange;          // 0x48  -> fMinDispersionAngle
-    f32  fMinSpeed;             // 0x4C  -> fPitch
-    f32  fSpeedRange;           // 0x50  -> fYaw
-    f32  fInitialSize;          // 0x54  -> f10
-    f32  fInitialSizeRange;     // 0x58  -> f14
-    f32  fSizeChangeRate;       // 0x5C  -> f118
-    f32  fMaxSize;              // 0x60  -> f114
-    f32  vStartColor[4];        // 0x64  -> vF0
-    f32  vColorRate[4];         // 0x74  -> vC0
-    f32  vMinColor[4];          // 0x84  -> vD0
-    f32  vMaxColor[4];          // 0x94  -> vE0
-    f32  fRotSpeed;             // 0xA4  -> fC
-    f32  fLifetime;             // 0xA8  -> f4
-    f32  vAcceleration[3];      // 0xAC  -> vB0
-    f32  vWindVelocity[3];      // 0xB8  -> vA0
-    f32  fDrag;                 // 0xC4  -> f110
-    f32  vPositionSpread[3];    // 0xC8  -> v60
-    f32  fBurstPeriod;          // 0xD4  -> f18
-    f32  fBurstPeriodRange;     // 0xD8  -> f1C
-    f32  fBurstDuration;        // 0xDC  -> f20
-    s32  nParticlesPerFrame;    // 0xE0  -> u5C
-    s32  nUnread;               // 0xE4  -> n6E
-    u32  uFlags;                // 0xE8  -> u58; with 0x4000, or 0x40000 in split screen, fn_8009943C
-                                //       starts nothing
-    f32  fBurstPhase;           // 0xEC  -> f94
-    f32  fAlphaIn0;             // 0xF0  -> f104 (0 in a 0xF0-byte record)
-    f32  fAlphaInRate;          // 0xF4  -> f108 (512)
-    f32  fRotDrag;              // 0xF8  -> f100 (0.001)
+    f32  vPos[3];               // 0x10  where it is
+    s32  uId;                   // 0x1C  a four-letter name; not read
+    s32  nTexture;              // 0x20
+    s32  nCount;                // 0x24
+    f32  fPitch;                // 0x28
+    f32  fYaw;                  // 0x2C
+    f32  fRoll;                 // 0x30
+    f32  fMinDispersionAngle;   // 0x34
+    f32  fDispersionAngleRange; // 0x38
+    f32  fYawRotSpeed;          // 0x3C
+    f32  fPitchRotSpeed;        // 0x40  not read
+    f32  fMinRadius;            // 0x44
+    f32  fRadiusRange;          // 0x48
+    f32  fMinSpeed;             // 0x4C
+    f32  fSpeedRange;           // 0x50
+    f32  fInitialSize;          // 0x54
+    f32  fInitialSizeRange;     // 0x58
+    f32  fSizeChangeRate;       // 0x5C
+    f32  fMaxSize;              // 0x60
+    f32  vStartColor[4];        // 0x64
+    f32  vColorRate[4];         // 0x74
+    f32  vMinColor[4];          // 0x84
+    f32  vMaxColor[4];          // 0x94
+    f32  fRotSpeed;             // 0xA4
+    f32  fLifetime;             // 0xA8
+    f32  vAcceleration[3];      // 0xAC
+    f32  vWindVelocity[3];      // 0xB8
+    f32  fDrag;                 // 0xC4
+    f32  vPositionSpread[3];    // 0xC8
+    f32  fBurstPeriod;          // 0xD4
+    f32  fBurstPeriodRange;     // 0xD8
+    f32  fBurstDuration;        // 0xDC
+    s32  nParticlesPerFrame;    // 0xE0
+    s32  nUnread;               // 0xE4  not read
+    u32  uFlags;                // 0xE8  with 0x4000, or 0x40000 in split screen, fn_8009943C starts nothing
+    f32  fBurstPhase;           // 0xEC
+    f32  fAlphaIn0;             // 0xF0  0 for a 0xF0-byte record
+    f32  fAlphaInRate;          // 0xF4  512 for a 0xF0-byte record
+    f32  fRotDrag;              // 0xF8  0.001 for a 0xF0-byte record
 } PsEmitterRecord;
 LAYOUT_ASSERT(PsEmitterRecord, 0xFC);
 
@@ -143,9 +142,8 @@ typedef struct PsBallFxEmit {
 } PsBallFxEmit;
 extern PsBallFxEmit gPsBallFxEffectEmitters[14][5];
 
-// Two vectors per course for emitters 0, 6 and 14 (fn_800A2E68); gPsBallFxWallabyCreekSandColors replaces
-// them on
-// course 18 in some modes.
+// Two vectors per course for emitters 0, 6 and 14 (fn_800A2E68); gPsBallFxWallabyCreekSandColors
+// replaces them on course 18 in some modes.
 extern f32 gPsBallFxSandColors[21][2][4];  // 21: NUM_COURSE_DATA (game.h)
 extern f32 gPsBallFxWallabyCreekSandColors[2][4];
 

@@ -1079,7 +1079,8 @@ static u8 Physics_GetSurfaceInfo(Ball* pBall, TGD_MaterialInfo** ppSurface, f32*
         }
         if (gBallGroundHeight2 < -60000.0f || fDrop > 0.028f) {
             nPlayer = Ball_Owner(pBall);
-            if (gBallGroundHeight2 < -60000.0f && pBall->fTicksWithoutGround < 2.0f && !GM_IsBallOOB(nPlayer, pBall)) {
+            if (gBallGroundHeight2 < -60000.0f && pBall->fTicksWithoutGround < 2.0f
+                && !GM_IsBallOOB(nPlayer, pBall)) {
                 if (pBall->nSurface < 0 || pBall->nSurface < 156) {
                     pBall->nSurface = 109;
                 }
@@ -1174,8 +1175,8 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
     }
 }
 
-// The bounce. Returns the square of the speed into the surface (Physics_CheckTerrainCollisions keeps its root as
-// the sand-landing impact).
+// The bounce. Returns the square of the speed into the surface (Physics_CheckTerrainCollisions keeps its root
+// as the sand-landing impact).
 // - Water quarters the spin; elsewhere sideways spin is capped (2.93, or the
 //   ball's ground speed once that is 5.28 or more).
 // - The normal is bent toward the incoming ball by how soft the ground is: speed into it /

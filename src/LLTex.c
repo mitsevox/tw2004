@@ -7,8 +7,8 @@
 
 static void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx);
 
-// fake match: EA's .sbss has 4 zero bytes before gbRPNDisabled and before gbConstantAlphaActive, which one
-// object does not make (the u8s pack after the words); aligned(8) stands in for them.
+// fake match: EA's .sbss has 4 zero bytes before gbRPNDisabled and before gbConstantAlphaActive, which
+// one object does not make (the u8s pack after the words); aligned(8) stands in for them.
 static u8 gbConstantAlphaActive __attribute__((aligned(8)));
 int* gpRPNExtraVars;
 int* gpRPNVarsTimes5;
@@ -42,8 +42,9 @@ void fn_8000E830(DynObj* pObj) {
     }
 }
 
-// Message 0x46 turns uFlags bit 0 on (bOn 0) or off, clearing uUnread; message 0x47 counts one of uFlags's
-// two 4-bit counters up (bits 8-11 when bOn, else 12-15) while nLive is below nMaxLive and n18 is set.
+// Message 0x46 turns uFlags bit 0 on (bOn 0) or off, clearing uUnread; message 0x47 counts one of
+// uFlags's two 4-bit counters up (bits 8-11 when bOn, else 12-15) while nLive is below nMaxLive and
+// bStepAllowed is set.
 static void fn_8000E884(ObjCounter* pItem, int nMsg, int bOn) {
     ObjCounterState* pState = pItem->pState;
     int n;
@@ -90,7 +91,7 @@ static void fn_8000E948(int nId, int nMsg, int bOn) {
     }
 }
 
-// Sends a message to every item whose def's n18 is this id.
+// Sends a message to every item whose def's nGroup is this id.
 static void fn_8000E9A8(int nId, int nMsg, int bOn) {
     ObjCounter** ppItem = (ObjCounter**)(gpObjCounterList + 1);
     ObjCounter* pItem;
@@ -584,7 +585,7 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
         pBank = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 0x10, "LLTex.c", 0x717);
         pInto = pBank;
     }
-    // the bank's first 8 bytes (its counts n2 and n4) as the data has them
+    // the bank's first 8 bytes (its counts nTextures and nPalettes) as the data has them
     *(TexBankHeader*)pBank = *pHead;
     pTables = (u8*)(pInto + 1);
     pBank->pTextures = (TexEntry*)pTables;
@@ -624,16 +625,19 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
         }
         if (n != -2) {
             if (pTex->nPalette == -1) {
-                GXInitTexObj((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels + pTex->aMips[0].uPixels,
+                GXInitTexObj((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels
+                             + pTex->aMips[0].uPixels,
                              pTex->nWidth, pTex->nHeight, pTex->nFormat, (pTex->uWrapFlags & 1) ? 0 : 1,
                              (pTex->uWrapFlags & 2) ? 0 : 1, pTex->nMips > 1 ? 1 : 0);
             } else {
-                GXInitTexObjCI((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels + pTex->aMips[0].uPixels,
+                GXInitTexObjCI((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], pBank->pPixels
+                               + pTex->aMips[0].uPixels,
                                pTex->nWidth, pTex->nHeight, pTex->nFormat, (pTex->uWrapFlags & 1) ? 0 : 1,
                                (pTex->uWrapFlags & 2) ? 0 : 1, 0, 0);
             }
             if (pTex->nMips > 1) {
-                GXInitTexObjLOD((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], 5, 1, 0.0f, pTex->nMips - 1.0f, -2.0f,
+                GXInitTexObjLOD((GXTexObj*)&pBank->pGXObjs[pTex->nGXObj], 5, 1, 0.0f, pTex->nMips - 1.0f,
+                                -2.0f,
                                 0, 0, 0);
             }
         }

@@ -1,5 +1,5 @@
-// hwsOverride_Gc.c: per-mesh overrides of a skin's meshes on the GameCube renderer: a table with a
-// pointer per mesh of a SkinDesc, filled from a block of memory sized for the meshes that take one
+// hwsOverride_Gc.c: per-channel overrides of a skin's channels on the GameCube renderer: a table with a
+// pointer per channel of a SkinDesc, filled from a block of memory sized for the channels that take one
 // (flag 0x100000). Skin.c and SkinMorph.c use them.
 
 #include "engine.h"
@@ -8,7 +8,7 @@
 
 static s32 fn_80112964(SkinDesc* pDesc);
 
-// The memory the meshes of pDesc with flag 0x100000 need together.
+// The memory the channels of pDesc with flag 0x100000 need together.
 static s32 fn_80112804(SkinDesc* pDesc) {
     s32 nSize = 0;
     int i;
@@ -21,7 +21,7 @@ static s32 fn_80112804(SkinDesc* pDesc) {
     return nSize;
 }
 
-// A memory block of nSize bytes (0: what pDesc's overridden meshes need).
+// A memory block of nSize bytes (0: what pDesc's overridden channels need).
 static HwsMemBlock* fn_80112848(SkinDesc* pDesc, s32 nSize, int nMode) {
     HwsMemBlock* pBlock;
 
@@ -69,7 +69,7 @@ static s32 fn_80112964(SkinDesc* pDesc) {
     return pDesc->nOverrideChannels;
 }
 
-// An override table for nChannels meshes (0: all of pDesc's), every entry empty.
+// An override table for nChannels channels (0: all of pDesc's), every entry empty.
 static HwsOverrideTable* fn_8011296C(SkinDesc* pDesc, s32 nMeshes, int nMode) {
     HwsOverrideTable* pTable;
     s32 n = nMeshes;
@@ -102,7 +102,7 @@ void fn_80112A58(HwsOverrideTable* pTable) {
     }
 }
 
-// Mesh i's override: its memory from pBlock (kept from before when bKeep is set).
+// Channel i's override: its memory from pBlock (kept from before when bKeep is set).
 void* fn_80112A80(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int i, u8 bKeep) {
     void* p;
 

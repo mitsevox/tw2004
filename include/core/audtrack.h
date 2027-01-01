@@ -42,7 +42,7 @@ typedef struct AudVoice {
     u32  uAram;                 // 0x28   its ARAM buffer (two halves of 0x7F00 bytes)
     u32  uPlayPos;              // 0x2C   where it is playing in that buffer, in bytes
     u8   unk30[0x3E - 0x30];
-    u8   nUnread;               // 0x3E   cleared when the voice is taken (Voc_Alloc, a byte store)
+    u8   nUnread;               // 0x3E   cleared when the voice is taken (Voc_Alloc)
     u8   unk3F;
 } AudVoice;
 LAYOUT_ASSERT(AudVoice, 0x40);
@@ -65,11 +65,11 @@ extern s32 gVocPauseOrder;  // flipped by each pause: the order Voc_PauseAll goe
 // a sequenced track's events change its own copy (AudTrack 0x30), handed to Voc_Start with each
 // note and cleared once it is played.
 typedef struct AudVoiceParams {
-    f32  fPitch;                // 0x0    an event sets it from its n4 / 65536
+    f32  fPitch;                // 0x0    an event sets it from its nValue / 65536
     s16  nVolume;               // 0x4
     u8   nPan;                  // 0x6    0 left, 0x40 centre, 0x7F right
-    u8   nSPan;                 // 0x7    a second pan: 64 + 64 times the source's fPanDepth for a
-                                //        placed track, 0x7F for any other and for a movie
+    u8   nSPan;                 // 0x7    the surround pan: 64 + 64 times the source's fPanDepth for a placed
+                                //        track, 0x7F for any other and for a movie
     u8   anAdsr[2];             // 0x8    envelope values for the tone: [0] attack, [1] decay
                                 //        (event 10, OnModADSRVol)
     u8   unkA[0xC - 0xA];
@@ -77,7 +77,7 @@ typedef struct AudVoiceParams {
                                 //        read
     union {
         struct {
-            u8 bVolume : 1;     //        nVolume, nPan and n7 are set
+            u8 bVolume : 1;     //        nVolume, nPan and nSPan are set
             u8 bPitch : 1;      //        fPitch is set
             u8 bAttack : 1;     //        anAdsr[0] is set (the last one set)
             u8 bDecay : 1;      //        anAdsr[1] is set (the last one set)
@@ -93,8 +93,8 @@ LAYOUT_ASSERT(AudVoiceParams, 0x10);
 // What Voc_Alloc is asked for when a track takes a voice.
 typedef struct AudVoiceRequest {
     s16  nPriority;             // 0x0    a sequenced note asks with its volume
-    u8   nUnreadPan;            // 0x2
-    u8   nUnreadSPan;           // 0x3
+    u8   nUnreadPan;            // 0x2    set to 0x40, the center
+    u8   nUnreadSPan;           // 0x3    set to 0x7F
     s32  nStealLevel;           // 0x4    how hard the voice is to steal (0-2; becomes
                                 //        AudVoice.nStealLevel)
     union {
@@ -105,8 +105,8 @@ typedef struct AudVoiceRequest {
                                 //        AUDTRACKTMPL_NO_REVERB
             u16 unk13 : 1;
             u16 bStream : 1;    //        Voc_Alloc gives the voice an ARAM stream buffer
-            u16 bUnreadListBit2 : 1; //        bit 2 of the play list's number
-            u16 bUnreadMovie : 1; //        set for a movie's voices (Mov_Init)
+            u16 bUnreadListBit2 : 1; //   bit 2 of the play list's number
+            u16 bUnreadMovie : 1; //      set for a movie's voices (Mov_Init)
             u16 bLoops : 1;     //        the tone loops (set for a movie's voices too)
             u16 unk0 : 9;
         } b;
@@ -127,8 +127,8 @@ typedef struct AudStream {
 typedef struct AudPlayList {
     u16  nStreams;              // 0x0
     u8   nId;                   // 0x2    the play list's number (bit 2 goes into the voice request)
-    u8   nSubmix;               // 0x3    its volume curve (Mas_GetSubmix)
-    u16  nSampleRate;           // 0x4    its sample rate
+    u8   nSubmix;               // 0x3    picks its volume curve (Mas_GetSubmix)
+    u16  nSampleRate;           // 0x4
     u8   nChannels;             // 0x6    one voice each
     u8   nIndex;                // 0x7    its place in the stream file's list
     AudStream aStreams[1];      // 0x8    nStreams of them
@@ -160,8 +160,8 @@ typedef union AudTrackStmFlags {
 // A tone of a sequencer bank (0x14 bytes).
 typedef struct AudSeqTone {
     struct SoundHeader* pHeader;    // 0x0    the sound it plays (startup.h)
-    u32  uMinRate;              // 0x4    Voc_Start picks the voice's bLoop at random from uMinRate up to u8
-    u32  uMaxRate;              // 0x8
+    u32  uMinRate;              // 0x4    } Voc_Start picks the voice's rate at random between the two
+    u32  uMaxRate;              // 0x8    }
     struct VoiceEnvelope* pEnv; // 0xC    its volume envelope (startup.h)
     s32  uFlags;                // 0x10   bit 0: it loops
 } AudSeqTone;
@@ -170,7 +170,7 @@ LAYOUT_ASSERT(AudSeqTone, 0x14);
 // The tones a sequenced track plays (Ses_GetInstrumentTone picks one).
 typedef struct AudSeqBank {
     u8   unk0[0x3];
-    u8   nSubmix;               // 0x3    its volume curve, as in AudPlayList
+    u8   nSubmix;               // 0x3    picks its volume curve, as in AudPlayList
     AudSeqTone aTones[1];       // 0x4
 } AudSeqBank;
 
@@ -178,8 +178,8 @@ typedef struct AudSeqBank {
 typedef struct AudSeqEvent {
     u16  nDelay;                // 0x0    ticks to wait before it runs (scaled by Seq_Check)
     u8   nType;                 // 0x2
-    u8   nIndex;                // 0x3
-    s32  nValue;                // 0x4
+    u8   nIndex;                // 0x3    which tone, track, event or envelope value the command acts on
+    s32  nValue;                // 0x4    what the command sets it to, or its argument
 } AudSeqEvent;
 LAYOUT_ASSERT(AudSeqEvent, 0x8);
 
@@ -191,10 +191,10 @@ typedef struct AudTrackTmpl {
                                 //        its play list's)
     u8   nEvents;               // 0x3    events per variation
     u16  nVariations;           // 0x4    0 or 1: a single variation
-    u8   nTrack;                // 0x6    passed to Emi_TrackCallback
-    u8   nVariationsPerSet;     // 0x7    variations per set
-    u8   nVarSets;              // 0x8    sets (the track's nVarSet picks one)
-    u8   nLastVariation;        // 0x9    the variation picked last
+    u8   nTrack;                // 0x6    its number, passed to Emi_TrackCallback
+    u8   nVariationsPerSet;     // 0x7
+    u8   nVarSets;              // 0x8    the track's nVarSet picks one
+    u8   nLastVariation;        // 0x9    the one AutoSelectVariation picked last; a random pick avoids it
     u8   nVarSet;               // 0xA    0xFF, or a set of variations forced on all its tracks:
                                 //        AutoSelectVariation switches a track to it (set by
                                 //        Emi_SetTrackVarRangeTmpl)
@@ -203,8 +203,8 @@ typedef struct AudTrackTmpl {
     f32  fDistScale;            // 0x10   a placed sound's distance is scaled by it before
                                 //        Attenuation3D turns it into the track's volume
     union {
-        AudPlayList* pPlayList; // 0x14   streamed tracks; its n3 is the track's volume curve
-        AudSeqBank* pBank;      //        sequenced tracks; the same n3
+        AudPlayList* pPlayList; // 0x14   streamed tracks; its nSubmix picks the track's volume curve
+        AudSeqBank* pBank;      //        sequenced tracks; the same nSubmix
     } data;                     //        on disc an offset into the bank's data, made a pointer
                                 //        by Ses_ProcessArticulationData
     AudSeqEvent* pEvents;       // 0x18   [nVarSets][nVariationsPerSet][nEvents]; on disc an offset too
@@ -215,8 +215,7 @@ LAYOUT_ASSERT(AudTrackTmpl, 0x1C);
 #define AUDTRACKTMPL_STEPPED      0x01  // runs only the event Seq_Step asks for (nStepEvent)
 #define AUDTRACKTMPL_LOOPS        0x02  // at a variation's end event the track goes on from the event
                                         // it names (in a new variation when nVariationMode picks them)
-                                        // instead
-                                        // of stopping
+                                        // instead of stopping
 #define AUDTRACKTMPL_MANUAL       0x04  // switched on and off by hand (Trk_UpdatePerf's bOn / bOff;
                                         // not with AUDTRACKTMPL_STEPPED)
 #define AUDTRACKTMPL_STREAMED     0x08  // plays a stream (Stm_), not a sequence (Seq_)
@@ -251,9 +250,9 @@ typedef struct TEmitter {
 // One entry of a bank's sample table (0x38 bytes). Its addresses are relative to the bank's ARAM
 // block, in 4-bit units; Ses_ProcessSampleData adds the block's address.
 typedef struct AudSample {
-    u32  uStart;                // 0x0
-    u32  uEnd;                  // 0x4
-    u32  uLoop;                 // 0x8    0x8002 when bLoop is 0
+    u32  uStart;                // 0x0    } on disc counted from the start of the bank's samples;
+    u32  uEnd;                  // 0x4    }   Ses_ProcessSampleData makes them ARAM addresses
+    u32  uLoop;                 // 0x8    }   (uLoop 0x8002 when bLoop is 0)
     u32  bLoop;                 // 0xC
     u8   unk10[0x38 - 0x10];
 } AudSample;
@@ -325,7 +324,7 @@ typedef union AudTrackFlags {
 typedef struct AudTrackSeq {
     u8   nVariation;            // 0x64   its variation
     u8   nNextChannel;          // 0x65   the channel the next note tries first
-    u8   nNextEvent;            // 0x66   the next event in the variation (n3: done)
+    u8   nNextEvent;            // 0x66   the next event in the variation (the template's nEvents: done)
     u8   nStepEvent;            // 0x67   0xFF, or the event to run next (AUDTRACKTMPL_STEPPED templates)
     u8   nVarSet;               // 0x68   its set of variations
     u8   nUnread;               // 0x69   only ever cleared
@@ -340,7 +339,7 @@ typedef struct AudTrack {
     AudVoice* apVoices[8];      // 0xC    one per channel (Trk_AllocPerf clears 0x20 bytes)
     struct AudSource* pSource;  // 0x2C   the sound source the track plays for
     AudVoiceParams params;      // 0x30   its flags are cleared when the track starts
-    f32  fUnread;              // 0x40   from its template
+    f32  fUnread;               // 0x40   from its template
     f32  fVolume;               // 0x44   its volume (Aud_EmiSetTrackAttenuation), 1 at the start
     f32  fDistAttn;             // 0x48   its distance attenuation (TrkRender3D scales by it); the
                                 //        second list is sorted on it, highest first
@@ -415,7 +414,7 @@ typedef struct AudInstance {
     s8   nEmitter;              // 0x21   the emitter whose list it is in (-1: none)
     u8   uTracksPlaying;        // 0x22   tracks playing, a bit each (Aud_EmiGetTrackStatus; set by
                                 //        Aud_EmiSetTrackStatus, cleared by Aud_EmiTrkCB)
-    u8   nUnread;
+    u8   nUnread;               // 0x23   set to 0 by Aud_EmiAdd
     s32  nPosType;              // 0x24   1: Aud_EmiCycle sends vPos again every frame
     s32  nPosMode;              // 0x28   0: vPos is moved into each view's camera space
     u8   unk2C[0x30 - 0x2C];

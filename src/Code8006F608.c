@@ -168,10 +168,9 @@ void fn_8006F650(void) {
     fn_8006FB10();
 }
 
-// Applies lbl_802811F0's flags: bit 0 calls fn_800B24E0 with 1; bit 1 starts effects 0 (with fAmount
-// kept to 0.1..1), 2 and 1 and calls Physics_SetWetScaleByType with whether fAmount is under 0.5; bit 4
-// starts
-// effect 3.
+// Applies lbl_802811F0's flags: bit 0 calls fn_800B24E0 with 1; bit 1 starts effects 0 (with
+// fAmount kept to 0.1..1), 2 and 1 and calls Physics_SetWetScaleByType with whether fAmount is
+// under 0.5; bit 4 starts effect 3.
 void fn_8006FB10(void) {
     f32 fAmount;
 
@@ -179,7 +178,9 @@ void fn_8006FB10(void) {
         fn_800B24E0(1.0f);
     }
     if (lbl_802811F0->uFlags & 2) {
-        fAmount = lbl_802811F0->fAmount < 0.1f ? 0.1f : (lbl_802811F0->fAmount > 1.0f ? 1.0f : lbl_802811F0->fAmount);
+        fAmount = lbl_802811F0->fAmount < 0.1f
+                      ? 0.1f
+                      : (lbl_802811F0->fAmount > 1.0f ? 1.0f : lbl_802811F0->fAmount);
         fn_800A2A80(0, &fAmount, 2);
         fn_800A2A80(2, NULL, 2);
         fn_800A2A80(1, NULL, 2);

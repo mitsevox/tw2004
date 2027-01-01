@@ -41,10 +41,9 @@ static void  GameModeSkillZoneTarget_CollisionActor(int nPlayer, int nId);
 static void  GameModeSkillZoneTarget_EndGame(void);
 
 // Game mode 16's setup (pfnInit, from GM_SetModeType): its hooks (the target list ones from
-// GameMode_SkillZoneBase.c), no wind, no gimmes, no mulligans, no GameBreakers (b285), bTargetCycling set
-// (the re-plan
-// button picks the next target), pin set 0, the target list emptied (the hole's targets fill it as
-// they load) and the current hole 0.
+// GameMode_SkillZoneBase.c), no wind, no gimmes, no mulligans, no GameBreakers
+// (bAllowGameBreakers), bTargetCycling set (the re-plan button picks the next target), pin set 0,
+// the target list emptied (the hole's targets fill it as they load) and the current hole 0.
 void GameModeSkillZoneTarget_Init(void) {
     gpGame->pfnInit = GameModeSkillZoneTarget_Init;
     gpGame->pfnShutdown = GameModeSkillZoneTarget_Shutdown;

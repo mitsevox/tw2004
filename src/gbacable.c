@@ -298,13 +298,12 @@ static s32 GbaReadContext(s32 nChan) {
 }
 
 // Opens the link on a port from the context the GBA sent (got) ("GbaOpen"); got's tick is first
-// replaced with ours. With got.bLinkOpen clear: a GBA with no context (got.bHasContext 0) gets a new one (the
-// port,
-// gGbaInitTick, got's nEcho1 and nEcho2, a fresh tick) and the port goes to step 3 (GbaSetport sends it); a
-// GBA whose context equals ours, with the tick we sent or last used, is sent a new tick and is
-// linked once it echoes it (step 2, link state 4); any other is sent its own tick back and the port
-// goes to step 4 (Gba_SendContextDiffer). With got.bLinkOpen set nothing happens and the port stays in
-// step 1.
+// replaced with ours. With got.bLinkOpen clear: a GBA with no context (got.bHasContext 0) gets a
+// new one (the port, gGbaInitTick, got's nEcho1 and nEcho2, a fresh tick) and the port goes to step
+// 3 (GbaSetport sends it); a GBA whose context equals ours, with the tick we sent or last used, is
+// sent a new tick and is linked once it echoes it (step 2, link state 4); any other is sent its own
+// tick back and the port goes to step 4 (Gba_SendContextDiffer). With got.bLinkOpen set nothing
+// happens and the port stays in step 1.
 static void GbaOpen(s32 nChan) {
     GbaChannel* pCh;
     u32* pSentTick;

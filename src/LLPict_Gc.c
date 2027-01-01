@@ -147,7 +147,7 @@ void Pict_StartMovie(LLPict* pPict, PictStream* pStream) {
 }
 
 // On a movie's first frame (LLVideo_UpdateAll): sizes the picture to the decoder's frame, allocates
-// its three planes (1.5 bytes a pixel) and draws the whole texture (f6C, f70 = 1).
+// its three planes (1.5 bytes a pixel) and draws the whole texture (fMaxU and fMaxV 1).
 void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream) {
     pPict->nWidth = pStream->pFrame->nWidth;
     pPict->nHeight = pStream->pFrame->nHeight;

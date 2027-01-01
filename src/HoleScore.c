@@ -290,7 +290,8 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
     }
     if (HighScoreRecords_CheckRecordGameSetting(2)
         && (pBall->nLie == LIE_GREEN_e || pBall->nLie == LIE_FRINGE_e) &&
-        3.0f * gPlayers[nPlayer].distanceToPin > gSession.aCourseRecord[Game_GetCourse()].aRecord[2][0].nValue) {
+        3.0f * gPlayers[nPlayer].distanceToPin
+                > gSession.aCourseRecord[Game_GetCourse()].aRecord[2][0].nValue) {
         uFlags |= 0x4;
     }
     if (HighScoreRecords_CheckRecordGameSetting(3) && !gpGame->bInPlayoff && pBall->nLie != LIE_GREEN_e

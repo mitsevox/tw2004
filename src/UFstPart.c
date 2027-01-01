@@ -88,9 +88,10 @@ void fn_80098C70(void) {
 }
 
 // A new particle's position and velocity (w 1 and 0) for pParams, both in the direction of a random
-// turn about y at the angle f38 above the plane: its distance f30 and speed f28, each with some
-// random added when a flag says so. Flag 0x200 spreads the position further by vPositionSpread (0x400: along
-// a random direction, else by a random -1..1 per axis). Then the three values after them.
+// turn about y at the angle fMinDispersionAngle above the plane: its distance fMinRadius and speed
+// fMinSpeed, each with some random added when a flag says so. Flag 0x200 spreads the position further
+// by vPositionSpread (0x400: along a random direction, else by a random -1..1 per axis). Then the
+// three values after them.
 void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p1C, f32* p20) {
     f32 fSpread;
     f32 fSpeed;
@@ -127,7 +128,8 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
     fSinTurn = sinf(fTurn);
     fCosTurn = cosf(fTurn);
     if (pParams->uFlags & 0x40) {
-        fPitch = pParams->fDispersionAngleRange * Misc_RandFuncf(RANDOM_PRESENTATION) + pParams->fMinDispersionAngle;
+        fPitch = pParams->fDispersionAngleRange * Misc_RandFuncf(RANDOM_PRESENTATION)
+                + pParams->fMinDispersionAngle;
     } else {
         fPitch = pParams->fMinDispersionAngle;
     }
@@ -207,7 +209,8 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
     }
 }
 
-// Emit n particles through the emitter's matrix (ages spread over fAgeSpread), and add n to its nEmitted.
+// Emit n particles through the emitter's matrix (ages spread over fAgeSpread), and add n to its
+// nEmitted.
 static void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
     ParticleMsg msg;
 
@@ -221,10 +224,10 @@ static void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
     pEmitter->nEmitted += n;
 }
 
-// Move the emitter on by fStep: age its particles, turn it by f4C, then emit what is due (a
-// timed burst with flag 0x10000 on the first pass; a stream while f44 runs, restarted each time
-// f48 runs out). Returns 1 when it has no live particles left and has emitted all it may (n54).
-// n is not used (fn_80099344 passes the emitter's nFramesSinceDrawn).
+// Move the emitter on by fStep: age its particles, turn it by fYawRotSpeed, then emit what is due (a
+// timed burst with flag 0x10000 on the first pass; a stream while fBurstTimeLeft runs, restarted each
+// time fTimeToNextBurst runs out). Returns 1 when it has no live particles left and has emitted all it
+// may (nParticleReservoir). n is not used (fn_80099344 passes the emitter's nFramesSinceDrawn).
 static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     u32 nLive;
     ParticleMsg msg;
@@ -246,13 +249,16 @@ static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     }
     if (pEmitter->params.fYawRotSpeed != 0.0f) {
         pEmitter->params.fYaw += pEmitter->params.fYawRotSpeed * fStep;
-        mat44flt_EulerAngles(pEmitter->params.fYaw, pEmitter->params.fPitch, pEmitter->params.fRoll, pEmitter->mtx);
+        mat44flt_EulerAngles(pEmitter->params.fYaw, pEmitter->params.fPitch, pEmitter->params.fRoll,
+                             pEmitter->mtx);
     }
-    // fake match: 0U, as EA compares nEmitted unsigned here (cmplwi) but signed against n54 below
+    // fake match: 0U, as EA compares nEmitted unsigned here (cmplwi) but signed against
+    // nParticleReservoir below
     if ((pEmitter->params.uFlags & 0x10000) && pEmitter->nEmitted == 0U) {
         fLife = pEmitter->params.fLifetime;
         fCycles = fLife / (0.5f * pEmitter->params.fBurstPeriodRange + pEmitter->params.fBurstPeriod);
-        fRate = (pEmitter->params.fBurstDuration <= 1.0f / 60.0f) ? 1.0f / 60.0f : pEmitter->params.fBurstDuration;
+        fRate = (pEmitter->params.fBurstDuration <= 1.0f / 60.0f) ? 1.0f
+                / 60.0f : pEmitter->params.fBurstDuration;
         nCount = pEmitter->params.nParticlesPerFrame * (fCycles * (60.0f * fRate));
         if (nCount != 0) {
             fn_800990BC(pEmitter, nCount, fStep, fLife);
@@ -261,17 +267,20 @@ static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     }
     pEmitter->fTimeToNextBurst -= fStep;
     if (pEmitter->fTimeToNextBurst < 0.0f) {
-        pEmitter->fTimeToNextBurst += pEmitter->params.fBurstPeriodRange * Misc_RandFuncf(RANDOM_PRESENTATION) + pEmitter->params.fBurstPeriod;
+        pEmitter->fTimeToNextBurst += pEmitter->params.fBurstPeriodRange
+                * Misc_RandFuncf(RANDOM_PRESENTATION) + pEmitter->params.fBurstPeriod;
         pEmitter->fBurstTimeLeft = pEmitter->params.fBurstDuration;
     }
     if (pEmitter->fBurstTimeLeft >= 0.0f) {
         pEmitter->fBurstTimeLeft = pEmitter->fBurstTimeLeft - fStep;
-        if (pEmitter->params.nParticleReservoir < 0 || pEmitter->nEmitted < pEmitter->params.nParticleReservoir) {
+        if (pEmitter->params.nParticleReservoir < 0 || pEmitter->nEmitted
+            < pEmitter->params.nParticleReservoir) {
             fn_800990BC(pEmitter, pEmitter->params.nParticlesPerFrame, fStep, 0.0f);
             bEmpty = 0;
         }
     }
-    return bEmpty && pEmitter->params.nParticleReservoir >= 0 && pEmitter->nEmitted >= pEmitter->params.nParticleReservoir;
+    return bEmpty && pEmitter->params.nParticleReservoir >= 0 && pEmitter->nEmitted
+            >= pEmitter->params.nParticleReservoir;
 }
 
 // Move every emitter on the list on by fTime (one with flag 0x2000 only while it was drawn in the
@@ -302,7 +311,8 @@ void fn_80099344(f32 fTime) {
             }
         } else {
             if (!(uFlags & 0x2000) || pEmitter->nFramesSinceDrawn < 119) {
-                if (fn_8009912C(pEmitter, pEmitter->nFramesSinceDrawn++, fTime, fTime + pEmitter->fLastStep)) {
+                if (fn_8009912C(pEmitter, pEmitter->nFramesSinceDrawn++, fTime, fTime
+                                + pEmitter->fLastStep)) {
                     pEmitter->params.uFlags |= 0x80000000;
                 }
                 pEmitter->fLastStep = fTime;
@@ -313,8 +323,8 @@ void fn_80099344(f32 fTime) {
     }
 }
 
-// Start the emitter a stream record (uSize bytes: 0xFC, or 0xF0 without fAlphaIn0..fRotDrag) places, unless
-// its flags keep it out of this view mode.
+// Start the emitter a stream record (uSize bytes: 0xFC, or 0xF0 without fAlphaIn0..fRotDrag) places,
+// unless its flags keep it out of this view mode.
 void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize) {
     ParticleParams params;
     PsEmitter* pEmitter;
@@ -411,9 +421,10 @@ void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize) {
     }
 }
 
-// Make an emitter from pParams (not yet listed): a new one when pParams->n54 is below 0, else the
-// next of the six fixed ones (NULL when that one is still in use). Its particle count is capped to
-// what its settings can have alive at once, but kept at 16 or more (a fixed one's is always 128).
+// Make an emitter from pParams (not yet listed): a new one when pParams->nParticleReservoir is below
+// 0, else the next of the six fixed ones (NULL when that one is still in use). Its particle count is
+// capped to what its settings can have alive at once, but kept at 16 or more (a fixed one's is always
+// 128).
 PsEmitter* fn_80099758(ParticleParams* pParams) {
     PsEmitter* pEmitter;
     ParticleCreate create;
@@ -460,10 +471,14 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
     pEmitter->params.vBoundingCenter[2] = 0.0f;
     pEmitter->params.vBoundingCenter[3] = 1.0f;
     if (pEmitter->params.fLifetime) {
-        pEmitter->params.fBoundingRadius = pParams->fMaxSize + (pEmitter->params.fMinRadius + pEmitter->params.fRadiusRange);
-        pEmitter->params.fBoundingRadius += (f32)Math_Sqrt(pEmitter->params.vPositionSpread[0] * pEmitter->params.vPositionSpread[0]
-                                                 + pEmitter->params.vPositionSpread[1] * pEmitter->params.vPositionSpread[1]
-                                                 + pEmitter->params.vPositionSpread[2] * pEmitter->params.vPositionSpread[2]);
+        pEmitter->params.fBoundingRadius = pParams->fMaxSize
+                + (pEmitter->params.fMinRadius + pEmitter->params.fRadiusRange);
+        pEmitter->params.fBoundingRadius += (f32)Math_Sqrt(pEmitter->params.vPositionSpread[0]
+                                                           * pEmitter->params.vPositionSpread[0]
+                                                 + pEmitter->params.vPositionSpread[1]
+                                                         * pEmitter->params.vPositionSpread[1]
+                                                 + pEmitter->params.vPositionSpread[2]
+                                                         * pEmitter->params.vPositionSpread[2]);
         pEmitter->params.fBoundingRadius += pEmitter->params.fLifetime
                               * (pEmitter->params.fMinSpeed + pEmitter->params.fSpeedRange
                                  + (f32)Math_Sqrt(LLMath_LengthSquared3(pEmitter->params.vWindVelocity)));
@@ -471,12 +486,14 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
                               * (f32)Math_Sqrt(LLMath_LengthSquared3(pParams->vAcceleration));
     }
     pEmitter->pNext = NULL;
-    mat44flt_EulerAngles(pEmitter->params.fYaw, pEmitter->params.fPitch, pEmitter->params.fRoll, pEmitter->mtx);
+    mat44flt_EulerAngles(pEmitter->params.fYaw, pEmitter->params.fPitch, pEmitter->params.fRoll,
+                         pEmitter->mtx);
     LLMath_CopyVec(pEmitter->params.vPos, pEmitter->mtx[3]);
     pEmitter->fLastStep = 0.0f;
     pEmitter->nEmitted = 0;
     if (pEmitter->params.fBurstPhase) {
-        pEmitter->fTimeToNextBurst = pEmitter->params.fBurstPhase - Ter_GetTimeInCycle(gSession.nFrameCount, pEmitter->params.fBurstPeriod);
+        pEmitter->fTimeToNextBurst = pEmitter->params.fBurstPhase
+                - Ter_GetTimeInCycle(gSession.nFrameCount, pEmitter->params.fBurstPeriod);
         if (pEmitter->fTimeToNextBurst < 0.0f) {
             pEmitter->fTimeToNextBurst += pEmitter->params.fBurstPeriod;
         }
@@ -493,8 +510,8 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
     return pEmitter;
 }
 
-// Whether fn_80099BA0 passes the emitter: always with a radius over 1000, else unless
-// fn_80007D74 gives 2 for its sphere (params.vBoundingCenter in view space, radius params.fBoundingRadius).
+// Whether fn_80099BA0 passes the emitter: always with a radius over 1000, else unless fn_80007D74
+// gives 2 for its sphere (params.vBoundingCenter in view space, radius params.fBoundingRadius).
 static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
     Vec4 vView;
     Sphere sphere;

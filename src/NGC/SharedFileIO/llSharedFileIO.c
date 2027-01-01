@@ -224,7 +224,8 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
                 fn_80171744(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, &_SFIO_pDevice->desc,
                             _SFIO_pData->Session.szName);
                 _SFIO_pData->eOperation = 5;
-                _SFIO_pDevice->fn.CreateCallback(_SFIO_pData->Session.szFileName, _SFIO_pDevice->uFileSize, _SFIO_pData->Session.eDevice);
+                _SFIO_pDevice->fn.CreateCallback(_SFIO_pData->Session.szFileName, _SFIO_pDevice->uFileSize,
+                                                 _SFIO_pData->Session.eDevice);
             } else {
                 SFIOSetLastError(0xE);  // no free directory entry
                 _SFIO_pData->eOperation = 0x1A;
@@ -238,7 +239,8 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
     case 5:
         if (eError == 0) {
             _SFIO_pData->eOperation = 6;
-            _SFIO_pDevice->fn.OpenCallback("", _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice, 4);
+            _SFIO_pDevice->fn.OpenCallback("", _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice,
+                                           4);
         } else {
             SFIOSetLastError(eError);
             return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);
@@ -249,7 +251,8 @@ int fn_80171E94(int eError, int* pProcess, int* pResult) {
             _SFIO_pData->Session.uHandle = *pResult;
             _SFIO_pData->eOperation = 7;
             _SFIO_pDevice->fn.WriteCallback(_SFIO_pData->Session.uHandle, _SFIO_pDevice->desc.pHeader,
-                                       _SFIO_pDevice->desc.uFirstPartSize + _SFIO_pDevice->desc.uSecondPartSize);
+                                       _SFIO_pDevice->desc.uFirstPartSize
+                                               + _SFIO_pDevice->desc.uSecondPartSize);
         } else {
             SFIOSetLastError(eError);
             return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);
@@ -364,7 +367,8 @@ int fn_801727C8(int eError, int* pProcess, int* pResult) {
             if (*pResult == 1) {
                 _SFIO_pDevice->fn.GetFileCallback(_SFIO_pData->Session.szFileName);
                 _SFIO_pData->eOperation = 0x15;
-                _SFIO_pDevice->fn.DeleteCallback(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice);
+                _SFIO_pDevice->fn.DeleteCallback(_SFIO_pData->Session.szDirName,
+                                                 _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice);
             } else if (*pResult == 0) {
                 SFIOSetLastError(4);    // no such save
                 return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);

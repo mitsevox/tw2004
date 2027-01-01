@@ -150,7 +150,8 @@ void Emotion_UpdatePlayerEmotion(int nPlayer) {
         gPlayerEmotions[nPlayer].nAnimationType = 5;
         break;
     }
-    if (nWas0 != gPlayerEmotions[nPlayer].nEmotionType || nWas4 != gPlayerEmotions[nPlayer].nEmotionStrength) {
+    if (nWas0 != gPlayerEmotions[nPlayer].nEmotionType || nWas4
+        != gPlayerEmotions[nPlayer].nEmotionStrength) {
         EVENT_Trigger(nPlayer, 42, NULL, -1);
     }
 }
@@ -287,9 +288,9 @@ static void fn_8006B250(int nPlayer) {
 }
 
 // The shot's outcome from where the ball ended (bBefore: from the look-ahead ball, and only the
-// kept copy nPredictedType, nPredictedStrength, nPredictedAnimationType is set): out of bounds or the stroke
-// limit 4, a GameBreaker 2 (a
-// scripted one only when GameEffects_ScriptedGBDidIt passes it), anything else 5.
+// kept copy nPredictedType, nPredictedStrength, nPredictedAnimationType is set): out of bounds or
+// the stroke limit 4, a GameBreaker 2 (a scripted one only when GameEffects_ScriptedGBDidIt passes
+// it), anything else 5.
 void fn_8006B2C4(int nPlayer, u8 bBefore) {
     Ball* pBall;
 

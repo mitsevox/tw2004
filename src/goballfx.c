@@ -1,6 +1,6 @@
 // goballfx.c: the scene's light sets and the ball marker (include/lighting.h). It keeps four sets of
-// five lights (four point lights and a directional one), fills the current set from the hole's lights
-// (LF_vSetLightingEnvironment) or from a caller's settings (LF_vSetLightModifiers), and draws a
+// five lights (four directional lights and an ambient one), fills the current set from the hole's
+// lights (LF_vSetLightingEnvironment) or from a caller's settings (LF_vSetLightModifiers), and draws a
 // small marker quad on the ground under the ball.
 
 #include "lighting.h"

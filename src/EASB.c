@@ -128,11 +128,15 @@ static EASBErrorE fn_8012D1A0(void) {
         if (gpEASBState->uLastTime <= uNow) {
             uElapsed = uNow - gpEASBState->uLastTime;
             if (gpEASBState->bInGamePlay) {
-                gpEASBState->totals.nGamePlaySeconds = EASB_AddSaturated(gpEASBState->totals.nGamePlaySeconds, uElapsed);
-                gpEASBState->product.nGamePlaySeconds = EASB_AddSaturated(gpEASBState->product.nGamePlaySeconds, uElapsed);
+                gpEASBState->totals.nGamePlaySeconds = EASB_AddSaturated(
+                        gpEASBState->totals.nGamePlaySeconds, uElapsed);
+                gpEASBState->product.nGamePlaySeconds = EASB_AddSaturated(
+                        gpEASBState->product.nGamePlaySeconds, uElapsed);
             } else {
-                gpEASBState->totals.nOtherSeconds = EASB_AddSaturated(gpEASBState->totals.nOtherSeconds, uElapsed);
-                gpEASBState->product.nOtherSeconds = EASB_AddSaturated(gpEASBState->product.nOtherSeconds, uElapsed);
+                gpEASBState->totals.nOtherSeconds = EASB_AddSaturated(gpEASBState->totals.nOtherSeconds,
+                        uElapsed);
+                gpEASBState->product.nOtherSeconds = EASB_AddSaturated(gpEASBState->product.nOtherSeconds,
+                        uElapsed);
             }
             gpEASBState->uLastTime = uNow;
         }

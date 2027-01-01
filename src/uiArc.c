@@ -27,13 +27,13 @@ static f32 uiArc_StrippedFn2(f32 x) {
     return (1.0f / 511.0f) * x;
 }
 
-// Draw pArc, an arc element of the menu UI: nSegments quads from its inner radii (vInnerRadii times the
-// outer radii with flag 1, else 0: a pie) to its outer radii vOuterRadii (across, down), from fStart to
-// fEnd degrees (flag 0x10: the whole circle), textured like UIPoly_Draw's polygons (in the menus,
-// game type 3, 'txf2' bank nEntry + u8), the texture offset by vTexOffset and turned by nQuarterTurns. Its
-// colour is colorA (flag 0x20: shaded from colorA to colorB along the arc; with flag 4 and not 2,
-// white with only the colours' alpha). Drawing stops at the first segment whose four corners are
-// all transparent. a and b are unused: UIArc_ProcessMessage passes 0, 0.
+// Draw pArc, an arc element of the menu UI: nSegments quads from its inner radii (vInnerRadii times
+// the outer radii with flag 1, else 0: a pie) to its outer radii vOuterRadii (across, down), from
+// fStart to fEnd degrees (flag 0x10: the whole circle), textured like UIPoly_Draw's polygons (in the
+// menus, game type 3, 'txf2' bank nEntry + nBankOffset), the texture offset by vTexOffset and turned
+// by nQuarterTurns. Its colour is colorA (flag 0x20: shaded from colorA to colorB along the arc; with
+// flag 4 and not 2, white with only the colours' alpha). Drawing stops at the first segment whose four
+// corners are all transparent. a and b are unused: UIArc_ProcessMessage passes 0, 0.
 static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     FEVertex aVtx[4];
     Vec4 aPos[4];
@@ -103,7 +103,8 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
                 RenderState_SetBankTexture(pBank, UI_GetTexBankFirstTexture(pBank));
             } else {
                 nBank = UI_GetTextureBankIndex(pName);
-                RenderState_SetBankTexture(gpFrontEnd->pTextureBanks->apTextureBanks[nBank], pEntry->pResource);
+                RenderState_SetBankTexture(gpFrontEnd->pTextureBanks->apTextureBanks[nBank],
+                                           pEntry->pResource);
             }
         } else if (pEntry->uFlags & 2) {
             pPict = (LLPict*)pEntry->pColorOrPict;

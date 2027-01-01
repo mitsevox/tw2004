@@ -306,7 +306,7 @@ static s32 SkinPart_GetNumPartOptions(Skin* pSkin, int nPart, int nVariant) {
 
 // Picks a part's variant (-1, none, when out of range) in copy 3, or in all four copies when
 // SkinPart_GetChangeAllCopies, then also setting Skin.uFlags bit 1 so SkinPart_UpdateMarks redoes
-// the drawn meshes. A chosen variant's links then set the options of the parts they name
+// the drawn channels. A chosen variant's links then set the options of the parts they name
 // (SkinPart_ApplyVariantLink).
 void SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant) {
     SkinDesc* pDesc;
@@ -476,14 +476,14 @@ static s32 SkinPart_GetSetVariant(Skin* pSkin, int nSet, int nCopy) {
 
 // The texture scale-and-offset a set's variant picks (SkinSetVariant.nUVIndex):
 // SkinPart_ApplySetsToMaterialEntry gives a patched pMaterialEntries entry that entry of its
-// SkinDesc.pUVTransforms run.
-// -1 when the set or the variant is out of range.
+// SkinDesc.pUVTransforms run. -1 when the set or the variant is out of range.
 static s32 SkinPart_GetSetVariantUVIndex(Skin* pSkin, int nSet, int nVariant) {
     SkinDesc* pDesc;
     SkinSet* pSet;
 
     if (pSkin->pModel->pDesc == NULL || nSet < 0 || nSet >= SkinPart_GetNumSets(pSkin)) return -1;
-    if (nVariant < 0 || nVariant >= (pSet = &(pDesc = pSkin->pModel->pDesc)->pSets[nSet])->nVariants) return -1;
+    if (nVariant < 0 || nVariant
+        >= (pSet = &(pDesc = pSkin->pModel->pDesc)->pSets[nSet])->nVariants) return -1;
     nVariant += pSet->nFirstVariant;
     return pDesc->pSetVariants[nVariant].nUVIndex;
 }
@@ -587,7 +587,7 @@ void SkinPart_FreeChoices(Skin* pSkin) {
     }
 }
 
-// The bytes option n (a SkinDesc.pOptions entry) needs for its meshes with flags 0x300000
+// The bytes option n (a SkinDesc.pOptions entry) needs for its channels with flags 0x300000
 // (SkinChannel.nSize added up).
 static s32 SkinPart_GetOptionSize(SkinDesc* pDesc, int n) {
     u8 aBuf[0x48];
@@ -634,7 +634,7 @@ static s32 SkinPart_GetMaxPartOptionSize(SkinDesc* pDesc, int nPart) {
 }
 
 // The bytes the skin's chosen options can need at most: each part's SkinPart_GetMaxPartOptionSize
-// added up, but no more than all of SkinDesc.pChannels's meshes with flags 0x300000 together. Skin.c
+// added up, but no more than all of SkinDesc.pChannels's channels with flags 0x300000 together. Skin.c
 // (SKN_AllocRenderData) calls it and ignores the result.
 s32 SkinPart_GetMaxOptionsSize(Skin* pSkin) {
     SkinDesc* pDesc;
@@ -661,13 +661,13 @@ s32 SkinPart_GetMaxOptionsSize(Skin* pSkin) {
     return nBytes;
 }
 
-// The aMatrixListBits bit for the mesh iterator's index n: n itself (pSkin is unused).
+// The aMatrixListBits bit for the channel iterator's index n: n itself (pSkin is unused).
 static s32 SkinPart_GetMeshBit(Skin* pSkin, s32 n) {
     return n;
 }
 
-// Marks in aMtxBits the matrices the mesh uses (its n8 SkinVertPos entries; a bit per SkinModel.pMatrixBlends
-// blended matrix, which Skin.c computes only when marked).
+// Marks in aMtxBits the matrices the channel uses (its nItems SkinVertPos entries; a bit per
+// SkinModel.pMatrixBlends blended matrix, which Skin.c computes only when marked).
 static void SkinPart_MarkMeshMatrices(Skin* pSkin, SkinChannel* pMesh) {
     SkinVertPos* pBit;
     int i;
@@ -679,10 +679,9 @@ static void SkinPart_MarkMeshMatrices(Skin* pSkin, SkinChannel* pMesh) {
     }
 }
 
-// Marks what option n (a SkinDesc.pOptions entry) needs: its meshes with flags 0x300000 in aMatrixListBits
-// (what
-// Skin.c draws; skipped while the skin has no aMatrixListBits) and, for its meshes with flags 1 and 0x10,
-// their matrices in aMtxBits. Nothing for n out of range.
+// Marks what option n (a SkinDesc.pOptions entry) needs: its channels with flags 0x300000 in
+// aMatrixListBits (what Skin.c draws; skipped while the skin has no aMatrixListBits) and, for its
+// channels with flags 1 and 0x10, their matrices in aMtxBits. Nothing for n out of range.
 static void SkinPart_MarkOption(Skin* pSkin, int n) {
     u8 aBuf[0x38];              // the iterator's work space
     SkinIterArgs args;
@@ -901,8 +900,8 @@ static void SkinPart_ApplyVariantLink(Skin* pSkin, int nPart, int nVariant, int 
 
 // Starts drawing the skin's parts for view nView (Skin.c: then SkinPart_DrawPart for each part and
 // SkinPart_EndDraw): once the skin has its render data (SKIN_HAS_RENDER_DATA) and a description,
-// flushes the render state with clipping on and the camera's matrices, resets the skin renderer
-// (hwsRender_Gc.c) and hands it the description and the view's mesh overrides (a10A0[nView]).
+// flushes the render state with clipping off and the camera's matrices, resets the skin renderer
+// (hwsRender_Gc.c) and hands it the description and the view's channel overrides (apOverride[nView]).
 void SkinPart_BeginDraw(Skin* pSkin, int nView) {
     if (pSkin->pModel->pDesc != NULL && (pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
         RenderState_SetClipMode(GX_CLIP_DISABLE);
@@ -914,7 +913,7 @@ void SkinPart_BeginDraw(Skin* pSkin, int nView) {
     }
 }
 
-// Draws part nPart of a loaded skin as copy 0 (the one shown) chooses it: the meshes of its chosen
+// Draws part nPart of a loaded skin as copy 0 (the one shown) chooses it: the channels of its chosen
 // variant's chosen option (hwsRender_Gc.c fn_80113774); nothing when it has no variant. Between
 // SkinPart_BeginDraw and SkinPart_EndDraw.
 void SkinPart_DrawPart(Skin* pSkin, int nPart) {
@@ -950,10 +949,10 @@ void SkinPart_ShutdownSkin(void) {
 void SkinPart_UpdateSkin(void) {
 }
 
-// Sets up the skin's materials (SkinDesc.pMaterials) from their entries (pMaterialEntries) as copy
-// 0's chosen sets patch them (SkinPart_ApplySetsToMaterialEntry), with textures from the
-// character's dynamic textures (pTarget is a DynTex; its p4 has TexBank's layout). char.c and
-// FEgolferanim.c call it for each skin once new textures are in.
+// Sets up the skin's materials (SkinDesc.pMaterials) from their entries (pMaterialEntries) as copy 0's
+// chosen sets patch them (SkinPart_ApplySetsToMaterialEntry), with textures from the character's
+// dynamic textures (pTarget is a DynTex; the bank pBank points at is its header, which has TexBank's
+// layout). char.c and FEgolferanim.c call it for each skin once new textures are in.
 void SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget) {
     SkinDesc* pDesc;
     SkinMaterialEntry entry;
@@ -971,15 +970,15 @@ void SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget) {
 }
 
 // Patches a material entry (a copy of a SkinDesc.pMaterialEntries entry) for the sets as copy nCopy
-// chooses them. A set lists texture name codes per variant (SkinDesc.pSetTexIds, n0C per variant); an entry
-// using one of the first variant's names takes the chosen variant's name in its place and the chosen
-// option's SkinDesc.pSetOptions entry (nSetOption; -1 when the option is out of range). With
-// SKINMATERIALENTRY_UV_FROM_SETS
-// it also takes its texture scale and offset (uvScaleOffset) from pB8, at the variant's UV index (0
-// when out of range).
-// With ppOut and pnOut it gives the option entry's recolouring (a08 and n2C), or NULL in *ppOut.
-// Returns whether the name changed or a recolouring was given.
-s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8** ppOut, s32* pnOut, int nCopy) {
+// chooses them. A set lists texture name codes per variant (SkinDesc.pSetTexIds, nTexIdsPerVariant of
+// them each); an entry using one of the first variant's names takes the chosen variant's name in its
+// place and the chosen option's SkinDesc.pSetOptions entry (nSetOption; -1 when the option is out of
+// range). With SKINMATERIALENTRY_UV_FROM_SETS it also takes its texture scale and offset
+// (uvScaleOffset) from pUVTransforms, at the variant's UV index (0 when out of range).
+// With ppOut and pnOut it gives the option entry's recolouring (aRecolor and nRecolorMode), or NULL in
+// *ppOut. Returns whether the name changed or a recolouring was given.
+s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8** ppOut, s32* pnOut,
+                                      int nCopy) {
     SkinDesc* pDesc;
     int j;
     int nVariant;
@@ -1059,10 +1058,9 @@ static void SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, u8
 }
 
 // Adds to a texture list the textures option n (a SkinDesc.pOptions entry) draws with: the material
-// entries of its meshes (pGeomIndexes to p44 to pMaterialIndexes to pMaterialEntries;
-// SKINMATERIALENTRY_UNTEXTURED ones
-// skipped), each patched for copy nCopy's chosen sets (SkinPart_ApplySetsToMaterialEntry) and with
-// its set option's recolouring.
+// entries of its channels (pGeomIndexes to pGeoms to pMaterialIndexes to pMaterialEntries;
+// SKINMATERIALENTRY_UNTEXTURED ones skipped), each patched for copy nCopy's chosen sets
+// (SkinPart_ApplySetsToMaterialEntry) and with its set option's recolouring.
 static void SkinPart_ListOptionTextures(Skin* pSkin, int n, SkinListEntry* aList, s32* pnList, int nCopy) {
     SkinMaterialEntry entry;
     u8* pRecolor;
@@ -1282,8 +1280,8 @@ void SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, DynTex* pTex, u64
 }
 
 // Drops from the dynamic textures pTex the textures variant nVariant of set nSet names
-// (SkinDesc.pSetTexIds), so they load again with the new option's recolouring. Nothing when the set, the
-// variant or nOption is out of range (nOption is only checked). char.c's texture swap and
+// (SkinDesc.pSetTexIds), so they load again with the new option's recolouring. Nothing when the set,
+// the variant or nOption is out of range (nOption is only checked). char.c's texture swap and
 // FE_CrAPDB.c call it as a set's choice changes.
 void SkinPart_DropSetVariantTextures(Skin* pSkin, int nSet, int nVariant, int nOption, DynTex* pTex) {
     int i;
@@ -1296,7 +1294,8 @@ void SkinPart_DropSetVariantTextures(Skin* pSkin, int nSet, int nVariant, int nO
     pDesc = pSkin->pModel->pDesc;
     pSet = &pDesc->pSets[nSet];
     for (i = 0; i < pSet->nTexIdsPerVariant; i++) {
-        SkinPart_DropTexture(pSkin, pTex, pDesc->pSetTexIds[i + nVariant * pSet->nTexIdsPerVariant + pSet->nFirstTexId]);
+        SkinPart_DropTexture(pSkin, pTex,
+                             pDesc->pSetTexIds[i + nVariant * pSet->nTexIdsPerVariant + pSet->nFirstTexId]);
     }
 }
 
@@ -1349,7 +1348,8 @@ SkinChannel* SkinIter_GetMesh(SkinIter* pIter) {
     return pIter->pCur;
 }
 
-// The current entry's index in the description table the iterator walks (SkinDesc.pChannels for a mesh).
+// The current entry's index in the description table the iterator walks (SkinDesc.pChannels for a
+// channel).
 s32 SkinIter_GetIndex(SkinIter* pIter) {
     return pIter->nCur;
 }
