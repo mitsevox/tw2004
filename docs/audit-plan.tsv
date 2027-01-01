@@ -80,7 +80,7 @@ order	area	file	task	scope	state
 77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	open
 78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Aud_SesTmplOvrTrackRvbMode	open
 79	Audio	GameAudio.c	whole-file review	the whole file	open
-80	Ball physics	Wind.c	pass	the whole file	open
+80	Ball physics	Wind.c	pass	the whole file	done
 81	Ball physics	DynObjBallHit.c	pass	the whole file	open
 82	Ball physics	MaterialTypes.c	pass	the whole file	open
 83	Ball physics	Ball.c	chunk 1/4	Ball_NoGround .. Physics_GetShotData	open
