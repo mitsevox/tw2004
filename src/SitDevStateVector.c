@@ -294,7 +294,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         // the lie, in percent
         nValue = SurfaceType_IsValid(pBall->nStartSurface) ?
                  (u32)(100.0f
-                       * (pBall->fLieModifier + gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].impactV)) :
+                       * (pBall->fLieModifier
+                          + gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].impactV)) :
                  100;   // fake match: reload
         _SetStateVecAndCondition(pValues, 58, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 59, nValue, pSetBits);

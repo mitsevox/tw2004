@@ -374,8 +374,8 @@ static void GameModeDriverPGATour_EndTournament(int nPlayer) {
     GM_PgaTourSim_SimTournamentWinner(nPlayer);
     if (GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0) == 1) {
         GameModeDriverPGATour_PlayEndOfGameMovies();
-        if (GM_Earnings_GiveAwardToUser(nPlayer,
-                                        &gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].award)) {
+        if (GM_Earnings_GiveAwardToUser(
+                nPlayer, &gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].award)) {
             gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nScore
                     = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, 0, 1);
             gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nPrizeThousands

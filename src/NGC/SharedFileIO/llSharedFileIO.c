@@ -367,7 +367,8 @@ int fn_801727C8(int eError, int* pProcess, int* pResult) {
             if (*pResult == 1) {
                 _SFIO_pDevice->fn.GetFileCallback(_SFIO_pData->Session.szFileName);
                 _SFIO_pData->eOperation = 0x15;
-                _SFIO_pDevice->fn.DeleteCallback(_SFIO_pData->Session.szDirName, _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice);
+                _SFIO_pDevice->fn.DeleteCallback(_SFIO_pData->Session.szDirName,
+                                                 _SFIO_pData->Session.szFileName, _SFIO_pData->Session.eDevice);
             } else if (*pResult == 0) {
                 SFIOSetLastError(4);    // no such save
                 return fn_8016DA84_StartUnmount(_SFIO_pData->Session.eDevice, pProcess);

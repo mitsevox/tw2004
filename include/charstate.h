@@ -152,7 +152,7 @@ LAYOUT_ASSERT(SkinOption, 8);
 // A set, the second kind of choice (Skin.aSets): SkinPart_ChooseSet picks one of its variants.
 typedef struct SkinSet {
     u64  uId;                   // 0x00  its name code
-    s32  nVariants;             // 0x08  entries in SkinDesc.pSetVariants from n10
+    s32  nVariants;             // 0x08  entries in SkinDesc.pSetVariants from nFirstVariant
     s32  nTexIdsPerVariant;     // 0x0C  ids in SkinDesc.pSetTexIds per entry, from nFirstTexId
     s32  nFirstVariant;         // 0x10
     s32  nFirstTexId;           // 0x14
@@ -725,7 +725,8 @@ extern s32   gSkinFrameBufSize;
 void  SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOption);
 void  SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant);
 void  SkinPart_ChooseSet(Skin* pSkin, int nSet, int nVariant, int nOption);
-u8*   SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption);    // SkinSetOption.aRecolor, or NULL
+// SkinSetOption.aRecolor, or NULL
+u8*   SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption);
 s32   SkinPart_FindPart(Skin* pSkin, u64 uId);
 s32   SkinPart_FindPartVariant(Skin* pSkin, int nPart, u64 uId);
 s32   SkinPart_FindSet(Skin* pSkin, u64 uId);

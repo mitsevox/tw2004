@@ -10,10 +10,10 @@
 // (SpeedGolf_Update) and SpeedGolfPoints_ClearStartFlags each frame of the swing (pfnSwingUpdate);
 // the golfer states go in through SpeedGolf_StartGamePreData. No stroke limit, gimmes or mulligans;
 // bBallHitToggleUI, bPayRoundGoals, bCharacterPreshotReset, bAllowHoleRestart, bAutoSetupNextGolfer to
-// bAllow3ShotCam, bAllowGameBreakers, bAllowSpeedSlowButtons,
-// bAllowEnvironmentSounds and the pre- and post-shot animations off; nMinGolfers and nMaxGolfers
-// 2, nScoringType GM_SCORING_STROKES (points, not holes won, in SpeedGolf_EndGame), nCurrentRound
-// 0; split screen from gSplitScreen; two players; the event log starts again.
+// bAllow3ShotCam, bAllowGameBreakers, bAllowSpeedSlowButtons, bAllowEnvironmentSounds and the pre- and
+// post-shot animations off; nMinGolfers and nMaxGolfers 2, nScoringType GM_SCORING_STROKES (points, not
+// holes won, in SpeedGolf_EndGame), nCurrentRound 0; split screen from gSplitScreen; two players; the
+// event log starts again.
 void SpeedGolfPoints_Init(void) {
     gpGame->pfnInit = SpeedGolfPoints_Init;
     gpGame->pfnShutdown = SpeedGolf_Shutdown;

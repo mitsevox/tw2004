@@ -1370,7 +1370,8 @@ void FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID(int nAsset, s16* pnPar
 
     nFirst = FE_CrAP_GetFirstCategoryAssetID(gpCrAPDB->pAssets[nAsset].nPart);
     *pnPart = gpCrAPDB->pAssets[nAsset].nPart;
-    *pnEntry = FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID(*pnPart, gpCrAPDB->pAssets[nAsset].nCategory);
+    *pnEntry = FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID(*pnPart,
+                                                                      gpCrAPDB->pAssets[nAsset].nCategory);
     for (i = nFirst; i < nAsset; i++) {
         if (*pnPart == gpCrAPDB->pAssets[i].nPart
             && FE_IsValidCurrentGender(gpCrAPDB->pAssets[i].nGender)) {

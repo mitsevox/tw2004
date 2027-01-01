@@ -1806,8 +1806,7 @@ static inline s32 SG_Score(s32 nSeconds, s32 nStrokes) {
 // (GM_Earnings_AwardMoney and money.specialsMoneyThisCourse). Only for a full round (else -1 and
 // *pMoney 0). Mode 8: player 0's total of time plus 3 a stroke over the selected holes before the
 // current one and the current one, under the course's limits (SpeedGolf_GetPrizeScores), wins 5000,
-// 2500 or
-// 1000. Two players: whoever is ahead of 3000 points (by player 0's points) takes the margin, 4500
+// 2500 or 1000. Two players: whoever is ahead of 3000 points (by player 0's points) takes the margin, 4500
 // from 3000 up. Returns the winner (-1 for none) and the money in *pMoney.
 s32 SpeedGolf_GetWinner(s32* pMoney) {
     s32 nLimit1000;

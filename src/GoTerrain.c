@@ -1701,18 +1701,18 @@ void Ter_AnimateObjects(void) {
                 if (gTerRenderer.pObjectStateList[i].nPose == 3) {
                     gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(10.0f
-                                           * (6.2831855f
-                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                    * (6.2831855f
+                                       * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 10.0f)
-                                              / fPeriod))
+                                       / fPeriod))
                         + 0.5f;
                 } else {
                     gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(0.5f
-                                           * (6.2831855f
-                                              * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                    * (6.2831855f
+                                       * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 0.5f)
-                                              / fPeriod))
+                                       / fPeriod))
                         + 0.5f;
                 }
                 gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
@@ -1768,18 +1768,18 @@ void Ter_AnimateObjects(void) {
                     if (gTerRenderer.pObjectStateList[i].nPose == 1) {
                         gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(10.0f
-                                               * (6.2831855f
-                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                        * (6.2831855f
+                                           * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 10.0f)
-                                                  / fPeriod))
+                                           / fPeriod))
                             + 0.5f;
                     } else {
                         gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(0.5f
-                                               * (6.2831855f
-                                                  * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
+                                        * (6.2831855f
+                                           * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 0.5f)
-                                                  / fPeriod))
+                                           / fPeriod))
                             + 0.5f;
                     }
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
@@ -2560,7 +2560,7 @@ static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode) {
     return pNode->p14;
 }
 
-// The node's bounding sphere: centre (vCenter), then radius (f64).
+// The node's bounding sphere: centre (vCenter), then radius (fRadius).
 static f32* Ter_GetMeshBoundingSphere(UObjMesh* pNode) {
     return pNode->pInfo->vCenter;
 }

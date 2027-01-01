@@ -36,7 +36,7 @@ static f32 uiText_StrippedFn(f32 f) {
 
 // Draw pText, a text element of the menu UI: its string (nText, an offset from the element) in font
 // nFont, placed and sized through the current UI transform (screen units of 512 x 448) and turned by
-// the transform's angle (fAngle) about its point (f64, fPivotY). Flags 0x100 / 0x200 give it a box fBoxWidth
+// the transform's angle (fAngle) about its point (fPivotX, fPivotY). Flags 0x100 / 0x200 give a box fBoxWidth
 // wide / fBoxHeight high to word-wrap in; flag 1 centres it (across its box with 0x100), flag 2 aligns it
 // right; flag 0x10 draws a shadow in aShadowColor, moved by fShadowX, fShadowY. Its colour is colour-table
 // colour nColor (not -1) or aColor, tinted by the UI studio's multiply and add, the alpha offset by the
