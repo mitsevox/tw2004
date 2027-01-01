@@ -167,10 +167,10 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             PADRecalibrate(0x20000000);
             PADRecalibrate(0x10000000);
             if (gSession.nExitMode == 2) {
-                OSResetSystem(1, 0, 1);
+                OSResetSystem(OS_RESET_HOTRESET, 0, 1);
                 return;
             }
-            OSResetSystem(0, 1, 0);
+            OSResetSystem(OS_RESET_RESTART, 1, 0);
             return;
         case GAMESTATE_QUIT:
             bQuit = 1;

@@ -1049,7 +1049,7 @@ config.libs = [
             Object(Matching, "UAudMem.c"),
             Object(Matching, "GoARAM.c"),
             Object(Matching, "DiscError.c"),
-            Object(Matching, "Code800B7210.c"),
+            Object(Matching, "DiscErrorMessages.c"),
             Object(Matching, "maddec.c"),
             Object(Matching, "maddeca.c"),
             Object(Matching, "madidct.c"),
