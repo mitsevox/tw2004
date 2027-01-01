@@ -7,7 +7,7 @@
 #include "unsorted/cull.h"
 #include "shaderdata.h"
 
-static GlowStripList gGlowStrips;
+static GlowStripListT gGlowStrips;
 
 // The matrices a strip's vertices move with: one scales to radius0, the other to radius1.
 #define GLOW_MTX_RADIUS0 GX_PNMTX0
@@ -290,8 +290,7 @@ void SD_vShaderObject_Glows_Dynamic_Refresh(GlowObject* pObj, GlowDrawDesc* pDes
     pObj->desc.pMtx = pDesc->pMtx;
 }
 
-// The SDK's GXColor4u8, GXPosition3f32 and GXMatrixIndex1u8, compiled out of line: each writes one
-// part of a vertex.
+// The SDK's GXColor4u8, GXPosition3f32 and GXMatrixIndex1u8: each writes one part of a vertex.
 static void Glows_GXColor4u8(u8 r, u8 g, u8 b, u8 a) {
     GXWGFifo.u8 = r;
     GXWGFifo.u8 = g;

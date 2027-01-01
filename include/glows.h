@@ -33,12 +33,12 @@ typedef struct GlowStripT {
     void* pList;                // 0x4
 } GlowStripT;
 
-typedef struct GlowStripList {
+typedef struct GlowStripListT {
     GlowStripT aStrips[GLOW_NUM_SHAPES];    // 0x00
     s32  nCount;                // 0x68  how many of aStrips are built
     u8   unk6C[4];
-} GlowStripList;
-LAYOUT_ASSERT(GlowStripList, 0x70);
+} GlowStripListT;
+LAYOUT_ASSERT(GlowStripListT, 0x70);
 
 // A queued glow: a ring from radius0, in color rgba0, to radius1 in rgba1 (the colors have alpha in
 // the top byte, then blue, green and red).
