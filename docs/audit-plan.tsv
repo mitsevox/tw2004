@@ -250,7 +250,7 @@ order	area	file	task	scope	state
 247	Disc	DiscError.c	pass	the whole file	open
 248	Disc	Code800B7210.c	pass	the whole file	open
 249	Movies	maddeca.c	pass	the whole file	done
-250	Movies	madidct.c	pass	the whole file	open
+250	Movies	madidct.c	pass	the whole file	done
 251	Movies	LLVideo.c	pass	the whole file	open
 252	Movies	LLPictInt.c	pass	the whole file	done
 253	Movies	LLPict_Gc.c	pass	the whole file	open

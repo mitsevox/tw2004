@@ -112,7 +112,7 @@ extern u32 madvlctbl3[256];    // and after six
 #define MAD_PREFIX_END_OF_BLOCK 0x3F
 
 extern s32 madquant[64];       // maddec.c: the quantizer for this picture
-extern s32 idctinput[64];      // madidct.c: a block's coefficients, dequantized
+extern s32 idctinput[64];      // madidct.c: a block's coefficients, dequantized, by columns
 
 // What LLVideo.c hands LLPict_Gc.c for a movie: the decoder (Pict_OpenMovie makes it, 0x50 bytes)
 // and its current frame.
@@ -158,7 +158,7 @@ LLPict* PictInt_Decode(PictFile* pFile);
 #define MAD_DC_ONLY 1       // madvlcdecode's result for a block with only its DC coefficient
 int madvlcdecode(void);
 
-// madidct.c
+// madidct.c: the inverse DCT of idctinput into an 8x8 block, rows stride values apart
 void idctcompute(s32* dest, int stride);
 
 #endif

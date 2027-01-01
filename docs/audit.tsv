@@ -233,7 +233,7 @@ hwsOverride_Gc.c	open
 hwsRender_Gc.c	open		
 maddec.c	open		
 maddeca.c	done	b4f61878	claude-review
-madidct.c	open		
+madidct.c	done	f9d97c21	claude-review
 mtalib.c	open		
 rcmp_mad_codec.c	open		
 shadow.c	open		
