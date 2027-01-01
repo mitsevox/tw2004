@@ -77,7 +77,7 @@ void FO_vCloseModule(void) {
 }
 
 // Queues strings from now on and resets most text settings (the custom color, the gradient stops,
-// the position, the wrap box and the shadow keep theirs).
+// the position, the wrap box, and the shadow's color and offset keep theirs; the shadow itself is off).
 void FO_vSetDefaultStates(void) {
     FO_SFontPacket* spCurStatePacket;
 

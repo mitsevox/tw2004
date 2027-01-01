@@ -128,7 +128,7 @@ typedef struct SF_SSunFlareViewportInfo {
     u8   unk4[0xC - 0x4];
     s32  nZCopyBytes;           // 0x0C  SUNFLARE_ZCOPY_BYTES
     SunFlareZCopy aZCopies[SUNFLARE_NUM_ZCOPIES];     // 0x10
-    f32  aZBufferCoverages[2];  // 0x90  how much of the sun is visible (0 to 1), by field parity
+    f32  aZBufferCoverages[2];  // 0x90  how much of the sun is visible (0 to 1), written in turn, one a frame
     f32  fSunX;                 // 0x98  } the sun on the view's screen: 0..1 across and down, and
     f32  fSunY;                 // 0x9C  } its depth (RC_vComputeRenderCtxWorldToPrimitiveCoordinate)
     f32  fSunZ;                 // 0xA0  }

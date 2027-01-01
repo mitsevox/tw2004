@@ -7,7 +7,7 @@
 #include "game_types.h"
 
 // A font glyph's columns (DiscError.c gDiscErrorGlyphs, one per character 0x20..0x8A, computed from
-// the bitmaps by fn_800B694C).
+// the bitmaps by DiscError_Init).
 typedef struct DiscGlyph {
     u8   nLeft;                 // 0x00  first column drawn
     u8   nRight;                // 0x01  last column drawn
@@ -27,7 +27,7 @@ LAYOUT_ASSERT(DiscColor, 0xC);
 
 extern u32        gDiscErrorFont[107 * 8]; // the font: 8 rows of 8 nibbles for each character 0x20..0x8A
 extern DiscColor  gDiscErrorColors[9];     // the colours (7 black, 8 grey)
-extern DiscGlyph  gDiscErrorGlyphs[107];   // each character's columns, from fn_800B694C
+extern DiscGlyph  gDiscErrorGlyphs[107];   // each character's columns, from DiscError_Init
 extern u8         gbDiscErrorFillBackground; // fill the unset pixels with the background colour
 extern u8         gbDiscErrorFixedWidth;   // fixed width: every character 8 pixels
 extern u8         gbDiscErrorCellPositions; // positions in 8-pixel cells
@@ -37,8 +37,8 @@ extern u16        gDiscErrorTextColor;     // the text colour (gDiscErrorColors 
 extern u16*       gpDiscErrorFrameBuffer;  // the frame buffer
 extern u32        gDiscErrorFrameBufferSize; // its size in bytes
 
-void fn_800B694C(s32 nWidth, s32 nHeight, u32 uSize);  // set the frame buffer's size, measure the font
-void fn_800B6C0C(void* pFrameBuffer);                  // set the frame buffer to draw into
+void DiscError_Init(s32 nWidth, s32 nHeight, u32 uSize);  // set the frame buffer's size, measure the font
+void DiscError_SetFrameBuffer(void* pFrameBuffer);                  // set the frame buffer to draw into
 void DiscError_StoreFrameBuffer(void);                 // write the drawn screen back from the CPU cache
 void DiscError_DrawFrame(int nLines);                  // the box, nLines text rows high
 // Line nLine (from 1) of a message of nLines, centered on the screen; the lines are

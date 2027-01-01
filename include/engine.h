@@ -698,8 +698,9 @@ typedef struct DispSync {
     s8   bBusy;                 // 0x0F  set while the GPU runs to a break point (Displ_WaitForBreakPoint
                                 //       waits on it)
     u8   nImageBuffer;          // 0x10  the gDispImageBuffers buffer the frame is copied to; only ever 0
-    s8   nFramesDrawn;          // 0x11  counted up at each retrace with a break point hit
-    s8   nFramesStarted;        // 0x12  counted up at each jittered viewport
+    s8   nFramesDrawn;          // 0x11  counted up at each retrace with a break point hit; only
+                                //       the unused jittered viewport reads it
+    s8   nFramesStarted;        // 0x12  jittered viewports set; stays 0, as no mode uses them
     s8   bBreakPointHit;        // 0x13  the GPU reached the break point; cleared at the next retrace
 } DispSync;
 LAYOUT_ASSERT(DispSync, 0x14);
@@ -748,9 +749,10 @@ typedef enum DS_FChangeFlag {
 #define DS_WRITE_ALPHA   0x4            // alpha only
 #define DS_WRITE_COLOR   0x8            // color only
 
-// The renderer's state (gRenderState, 0x118 bytes): only what the game code writes. Each setter
-// (the DS_v... and RenderState_Set... functions) writes one group of fields and sets that group's
-// bit in uChanged; RenderState_Apply hands the changed groups to GX. The starting values are
+// The renderer's state (gRenderState, 0x118 bytes): only what the game code writes. Most
+// setters (the DS_v... and RenderState_Set... functions) write one group of fields and set that
+// group's bit in uChanged, and the texture setters set a DS_TEXTURE_* bit in uFlags instead;
+// RenderState_Apply hands the changed groups and the texture to GX. The starting values are
 // DS_vInitModule's. Enumerated values are GX's (gx.h).
 typedef struct RenderState {
     DS_ECompareFunctions eDepthCompare;   // 0x000  the depth test; DS_COMPARE_LEQUAL at reset
@@ -796,10 +798,11 @@ typedef struct RenderState {
     s32  uSurfaceWrites;        // 0x0F4  }
     s32  nSurfacePixelFormat;   // 0x0F8  }
     s32  nClipMode;             // 0x0FC  GX_CLIP_*; GX_CLIP_ENABLE at reset
-    TexBank*  pTexBank;         // 0x100  } the texture of the next draw (RenderState_SetBankTexture:
-    TexEntry* pTexEntry;        // 0x104  } the swing trail's, the logo editor's)
+    TexBank*  pTexBank;         // 0x100  } the texture of the next draw 
+    TexEntry* pTexEntry;        // 0x104  } (RenderState_SetBankTexture)
     struct GxTexture* pTexture; // 0x108  or this texture (RenderState_SetTexture)
-    struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture: a movie's)
+    struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture): a
+                                //        movie's frame or a menu picture
     u32  uChanged;              // 0x110  which groups changed (DS_CHANGED_*)
     u32  uFlags;                // 0x114  DS_TEXTURE_*: which of the textures above is set
 } RenderState;
@@ -1348,7 +1351,7 @@ typedef struct ScreenCopy {
 
 extern ScreenCopy  gScreenCopy;
 extern ScreenCopy* gpScreenCopy;
-extern s32 gDispFrameCount;    // frames sent to the screen; bit 0: the video field being drawn
+extern s32 gDispFrameCount;    // frames ended (Displ_FrameEnd); bit 0 tells odd frames from even
 
 // ---- the depth-of-field blur (DepthField.c) -------------------------------------------------
 

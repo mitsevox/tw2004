@@ -89,7 +89,7 @@ void RenderState_Apply(void) {
     f32 mNormal[3][4];
     Camera* pRenderCtx;
     int nStage;
-    // the constants that turn a movie's YUV into RGB
+    // the constants that turn a picture's YUV into RGB
     static const GXColorS10 yuvOffset = {-90, 0, -114, 135};
     static const GXColor yuvColor0 = {0x00, 0x00, 0xE2, 0x58};
     static const GXColor yuvColor1 = {0xB3, 0x00, 0x00, 0xB6};
@@ -238,7 +238,7 @@ void RenderState_Apply(void) {
             GXLoadTexObj(&gRenderState.pTexture->tex, nStage);
             GXSetNumTevStages(nStage + 1);
         }
-        // A movie's picture: four stages turn its Y, U and V planes into RGB.
+        // A picture, a movie's frame or a menu's: four stages turn its Y, U and V planes into RGB.
         if ((gRenderState.uFlags & DS_TEXTURE_PICTURE) && gRenderState.pPicture != NULL) {
             if (GxUtil_IsAlphaMaskOn()) {
                 nStage++;

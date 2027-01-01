@@ -16,13 +16,13 @@
 #define DISP_CACHED_TO_UNCACHED 0x40000000  // from an address to the one that bypasses the CPU cache
 
 static GXRenderModeObj gDispRenderMode;     // the video mode
-static GXTexRegion gDispTexCacheRegions[DISP_NUM_TEX_CACHE_REGIONS];
+static GXTexRegion gDispTexCacheRegions[DISP_NUM_TEX_CACHE_REGIONS];  // never given to GX
 static volatile DispSync gDispSync;         // volatile: the GX and VI callbacks change it
 static u8 gbDispDiscAndAudioStopped;
 void* gDispImageBuffers[2];
 struct GXFifoObj* gpGXFifo;
 u32 gGXFifoPeak;
-static u32 gDispDepthBits;                  // bits per pixel of the depth buffer: 16 or 24
+static u32 gDispDepthBits;                  // bits per pixel of the depth buffer; 24 in every mode
 static void* gpDispGXFifoMemory;
 static u32 gDispImageBufferSize;            // in bytes
 u8  gbResetButtonPressed;
@@ -69,8 +69,8 @@ void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nResetCode, u8 bForceMenu
     OSResetSystem(nReset, nResetCode, bForceMenu);
 }
 
-// Picks the video mode: pMode if given, else the interlaced mode for the console's TV format,
-// 512 pixels wide with 16 lines of overscan.
+// Picks the video mode: the interlaced mode for the console's TV format, 512 pixels wide with 16
+// lines of overscan at the top and the bottom. Its one caller gives no pMode.
 static void Displ_InitRenderMode(GXRenderModeObj* pMode) {
     if (pMode != NULL) {
         gDispRenderMode = *pMode;
@@ -110,12 +110,13 @@ static void Displ_InitImageBuffers(void) {
     gDispSync.nImageBuffer = 0;
     gDispImageBufferSize = nSize;
     OSSetArenaLo((void*)(((uptr)gDispImageBuffers[1] + nSize + 31) & ~31));
-    fn_800B694C(gDispRenderMode.fbWidth, gDispRenderMode.xfbHeight, nSize);
-    fn_800B6C0C(gDispImageBuffers[0]);
+    DiscError_Init(gDispRenderMode.fbWidth, gDispRenderMode.xfbHeight, nSize);
+    DiscError_SetFrameBuffer(gDispImageBuffers[0]);
 }
 
-// Starts GX: its FIFO from the arena, the texture cache's regions, the viewport, the frame copy for
-// the video mode, and the pixel format (a 16-bit depth buffer with anti-aliasing, else 24-bit).
+// Starts GX: its FIFO from the arena, the viewport, the frame copy for the video mode, and the pixel
+// format with a 24-bit depth buffer (the 16-bit one is for anti-aliased modes, which none of these is).
+// The texture cache regions it fills in are not given to GX.
 static void Displ_InitGX(void) {
     GXColor cClear = {0, 0, 0, 0};
     f32 xGammaValues[4] = {1.0f, 1.0f, 1.0f, 0.0f};
@@ -199,8 +200,8 @@ static void Displ_BreakPointCallback(void) {
     gDispSync.bBreakPointHit = 1;
 }
 
-// Starts a frame (Displ_FrameEnd does nothing without it) and sets the viewport to the whole frame,
-// jittered for the field in field rendering.
+// Starts a frame (Displ_FrameEnd does nothing without it) and sets the viewport to the whole frame.
+// The jittered viewport is never used: none of the video modes renders by field.
 void Displ_FrameStart(void) {
     gbDispFrameStarted = 1;
     if (gDispRenderMode.field_rendering) {
@@ -215,7 +216,7 @@ void Displ_FrameStart(void) {
 
 // Ends the frame: waits for the last one to be drawn, sets a break point at the end of this one's
 // commands and copies it into the image buffer. The copy clears the depth and alpha for the next
-// frame, and the color when gbDispClearColor is set.
+// frame; the color stays, as gbDispClearColor is never set.
 void Displ_FrameEnd(void) {
     void* pRead;
     void* pWrite;
@@ -263,7 +264,8 @@ static void Displ_ClearImageBuffer(void* pImageBuffer) {
     }
 }
 
-// Clears both image buffers to black, then copies the GPU's frame into each.
+// Clears the image buffer to black, then copies the GPU's frame into it, twice as both slots hold the
+// same buffer.
 static void Displ_ClearAllImageBuffers(void) {
     Displ_ClearImageBuffer(gDispImageBuffers[0]);
     if (gDispImageBuffers[0] != gDispImageBuffers[1]) {
@@ -274,8 +276,7 @@ static void Displ_ClearAllImageBuffers(void) {
 }
 
 // Starts the display: the video mode, the image buffer, GX, the frame sync and its callbacks;
-// then, a retrace later (two in a non-interlaced mode), clears the image buffers and turns the
-// picture on. Returns 0.
+// then, a retrace later, clears the image buffer and turns the picture on. Returns 0.
 s32 Displ_OpenOnce(void) {
     VIInit();
     Displ_InitRenderMode(NULL);

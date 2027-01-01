@@ -1,6 +1,6 @@
 // LLTexGrp.c: the texture group manager, the list of loaded texture banks ("groups"). Each 'txf '
-// stream object becomes a bank in a free slot of the list, and a texture is found by its name's hash
-// in the banks of the list.
+// stream object becomes a bank in a free slot of the list, and a texture is found by its packed
+// name in the banks of the list.
 
 #include "engine.h"
 
@@ -26,7 +26,7 @@ static int TG_iGetFreeTextureGroupDesc(void) {
 
 // A 'txf ' object: its bank goes into the list, then the object is freed. The table of associated
 // check refs is never turned on. With it, an object whose check ref is TG_FIRST_ASSOC_CHK_REF or more
-// would load once for each table entry that has it, or not at all when none does.
+// would load once for each table entry that has it, less the ones marked used or skipped.
 static void TG_vStreamCallback(TStreamData* xpStreamData_p) {
     TG_SAssocChkRefTableEntry* pEntry;
     int iVRAMOffset;
@@ -76,7 +76,7 @@ void TG_vUnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('txf ');
 }
 
-// Finds a texture by its name's hash, in the lowest slot whose bank has it (with reference IDs in
+// Finds a texture by its packed name, in the lowest slot whose bank has it (with reference IDs in
 // use, only among the slots with the current one). Returns the slot, or TX_NO_TEXTURE_INDEX with
 // both pointers NULL when no bank has it.
 int TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TexBank** sppTextureGroup_p,

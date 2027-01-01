@@ -1192,7 +1192,6 @@ void     CA_vSetCameraFieldOfView(CA_SCamera* pLens, f32 fFov); // sets the lens
 u8       CamScript_DoesScriptTrackBall(CamShot* pShot);             // the shot's nLookAtKind is 0, 13..15 or
                                                                     // 23
 
-
 // ---- the camera paths' maths (CamUtils.c) -----------------------------------------------------
 
 // CamUtils_vCalcArcPosition's arcMode, the way the camera swings round the centre

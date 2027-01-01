@@ -1356,10 +1356,10 @@ static inline void Ter_FlagBits(u32 uFlags) {
 }
 
 // Draws nCount objects of a draw list, switching the renderer state only when it changes from one
-// object to the next: the clip method, the mipmap bias, and the flags (0x40, fog 0x20, and 0x10 for
-// shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has bit
-// 0x1 hand their fInterpValue to SD_SetShaderTypeParameters, for
-// SD_TYPE_PRELIT_TEXTURED_MORPH or SD_TYPE_PRELIT_NON_TEXTURED_MORPH; without
+// object to the next: the clip method, the mipmap bias, and the draw flags unless the object sets
+// its own (always blended, fogged when the object takes fog, and textured unless its shader type is one of
+// the two non-textured ones). Objects whose state word 0 has bit 0x1 hand their fInterpValue to
+// SD_SetShaderTypeParameters, for SD_TYPE_PRELIT_TEXTURED_MORPH or SD_TYPE_PRELIT_NON_TEXTURED_MORPH; without
 // bit 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not
 // at all from the squared distance fTreeDampingDistance on). The filters are not read.
 static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {

@@ -46,7 +46,7 @@ void DiscError_StoreFrameBuffer(void) {
 
 // Set the frame buffer's size and measure every glyph of the font: its first and last lit
 // columns, with one column of space each side. The characters with descenders sit two rows lower.
-void fn_800B694C(s32 nWidth, s32 nHeight, u32 uSize) {
+void DiscError_Init(s32 nWidth, s32 nHeight, u32 uSize) {
     int nLeft;
     int nRight;
     int n;
@@ -100,7 +100,7 @@ void fn_800B694C(s32 nWidth, s32 nHeight, u32 uSize) {
     }
 }
 
-void fn_800B6C0C(void* pFrameBuffer) {
+void DiscError_SetFrameBuffer(void* pFrameBuffer) {
     gpDiscErrorFrameBuffer = pFrameBuffer;
 }
 

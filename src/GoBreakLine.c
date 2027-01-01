@@ -332,12 +332,12 @@ void BreakLine_GetCaddyTipInfo(int viewport, f32* pForwardBack, f32* pRightLeft)
         return;
     }
     nTip = Caddie_GetTip(PlayerID, perfectLoc);
-    if (nTip == 0) {
+    if (nTip == CADDIE_AIM_NONE) {
         *pForwardBack = -999.0f;
         *pRightLeft = -999.0f;
         return;
     }
-    if (nTip == 2) {
+    if (nTip == CADDIE_AIM_GAVE_UP) {
         *pForwardBack = 999.0f;
         *pRightLeft = 999.0f;
         return;

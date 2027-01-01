@@ -593,7 +593,8 @@ void UI_SendPendingMessages(void) {
 
 // End the UI module (gomainloop's shut-down steps for the menus, a round and start-up): shut the UI
 // down if it is still open (UI_CloseInterface), free the transform stack (UITransform_Shutdown),
-// set the font add mode back to 0 (UIText_SetFontDrawQueued) and free the EA Trax logo (UI_EATraxFreeLogo).
+// set the font add mode back to FO_ADD_QUEUED (UIText_SetFontDrawQueued) and free the EA Trax logo
+// (UI_EATraxFreeLogo).
 void UI_vCloseModule(void) {
     if (gpFrontEnd != NULL) {
         UI_CloseInterface(gpFrontEnd);
