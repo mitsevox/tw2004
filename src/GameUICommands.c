@@ -2659,11 +2659,10 @@ static void IG_vBattle_GetNumClubsStart(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetNumberStartingClubs(pArgs[0].i);
 }
 
-// Command 188, Battle mode: whether player pArgs[0] may take club pArgs[1]: one he started with and
-// no longer has (GameModeBattle_CanAddClub).
+// Command 188, Battle mode: whether player pArgs[0] may put back club pArgs[1]
+// (GameModeBattle_CanAddClub).
 static void IG_vBattle_GetClubAddable(MsgArg* pArgs, MsgArg* pResult) {
-    // the caller tests only the low byte of the result
-    if ((u8)GameModeBattle_CanAddClub(pArgs[0].i, pArgs[1].i) != 0) {
+    if (GameModeBattle_CanAddClub(pArgs[0].i, pArgs[1].i)) {
         pResult->i = 1;
         return;
     }

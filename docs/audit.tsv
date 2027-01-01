@@ -60,7 +60,6 @@ GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	open		
 GameMode8.c	open		
 GameModeAlternateShot.c	open		
-GameModeBattle.c	open		
 GameModeBestBall.c	open		
 GameModeDriverPGATour.c	open		
 GameModeDriverRTE.c	open		
@@ -68,6 +67,7 @@ GameModeFourBall.c	open
 GameModeMatch.c	open		
 GameModeStableford.c	open		
 GameModeStroke.c	open		
+GameMode_Battle.c	open		
 GameMode_Practice.c	open		
 GameMode_Replay.c	open		
 GameMode_SkillZoneBase.c	open		

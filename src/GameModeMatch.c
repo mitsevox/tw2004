@@ -1,7 +1,7 @@
 // GameModeMatch.c: game mode 1, one-against-one match play. A hole goes to the player who holes out
 // in fewer strokes; the match ends once one player leads by more holes than are left, with a
 // sudden-death playoff when it is tied after the last hole. LadderedMode.c (the ladder's matches),
-// GameModeBattle.c and GameModeDriverRTE.c reuse most of these callbacks. The file ends with two
+// GameMode_Battle.c and GameModeDriverRTE.c reuse most of these callbacks. The file ends with two
 // Play Now helpers on PlayNowMode.c's challenge list (PlayNow_GetCurrentGroup,
 // PlayNow_GetGroupFirstChallenge).
 

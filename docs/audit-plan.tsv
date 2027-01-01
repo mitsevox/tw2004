@@ -179,7 +179,7 @@ order	area	file	task	scope	state
 176	Game modes	GameModeAlternateShot.c	pass	the whole file	open
 177	Game modes	GameModeFourBall.c	pass	the whole file	open
 178	Game modes	GameModeDriverRTE.c	pass	the whole file	open
-179	Game modes	GameModeBattle.c	pass	the whole file	open
+179	Game modes	GameMode_Battle.c	pass	the whole file	open
 180	Game modes	GameMode12.c	pass	the whole file	open
 181	Game modes	GameMode_Skins.c	pass	the whole file	open
 182	Game modes	GameMode_SkillZoneCapture.c	pass	the whole file	open

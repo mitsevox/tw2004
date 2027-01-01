@@ -487,9 +487,9 @@ The fixes that come up most often. Each points to its full entry below.
   unsized array, other counter types) walks one pointer instead. Found with ten-line test
   functions: `GM_RestartHole` exact, `GM_ClearDataForNewGame` 85 -> 98%, `GM_GolferConcede_Hole`
   85 -> 99.6%. Not every player loop uses it (`GM_CheckForAIConcede` got worse).
-- **[verified] The PLAYER(i) byte-offset form also applies to plain arrays**: EA's loops over
-  `lbl_8020315C[i]` next to `gPlayers[i]` index both by byte offset
-  (`*(u32*)((u8*)arr + i * sizeof(u32))`); `arr[i]` walks a pointer (GameModeBattle 800C).
+- **[verified] An unsigned index gives a plain array the PLAYER(i) byte offset**: in a loop next to
+  `PLAYER(i)`, `arr[(u32)i]` indexes by byte offset where `arr[i]` walks a pointer, so
+  `*(u32*)((u8*)arr + i * sizeof(u32))` is not needed (GameMode_Battle.c, the two club-setup loops).
 - **[verified] `addi r0, rOff, 0x1E4; lwzx r0, rBase, r0`** (the field offset added to the player
   offset, then an indexed load from a base that already holds `gPlayers + h*4`) comes from an
   unsigned player index: `gPlayers[(u32)i].nModePoints[h]` (GameModeMatch `fn_800E9F90`, found by
