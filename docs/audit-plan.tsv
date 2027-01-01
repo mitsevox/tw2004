@@ -339,7 +339,7 @@ order	area	file	task	scope	state
 332	Rendering	unsorted/code_800082F8.c	fold	prove its file and fold it in	done
 333	Rendering	unsorted/sweep_8009A844.c	fold	prove its file and fold it in	done
 334	EA UI Studio library	UISError.c	pass	the whole file	done
-335	EA UI Studio library	UISActionProcess.c	pass	the whole file	open
+335	EA UI Studio library	UISActionProcess.c	pass	the whole file	done
 336	EA UI Studio library	UISEvent.c	pass	the whole file	done
 337	EA UI Studio library	UISUtils.c	pass	the whole file	open
 338	EA UI Studio library	UIStudio.c	chunk 1/1	_ParseInitialize .. UISUpdateVisibility	open
