@@ -86,19 +86,19 @@ f32 gTournamentPayoutShares[70] = {
     0.00218f, 0.00216f, 0.00214f, 0.00212f, 0.0021f, 0.00208f, 0.00206f, 0.00204f, 0.00202f, 0.002f,
 };
 
-void  EarningsInfo_LoadERNFromStream(TStreamData* pObject);
-u8    GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview);
-u8    GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview);
-u8    GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview);
+static void  EarningsInfo_LoadERNFromStream(TStreamData* pObject);
+static u8    GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview);
+static u8    GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview);
+static u8    GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview);
 
-int   GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage);
-int   GM_Earnings_CapRating(int nRating);
-u8    GM_Earnings_IsTourAward(int nId);
-u8    Earnings_TestBit(u32 uMask, int nBit);
-u8    GM_Earnings_AwardShotBonusToUser(int nPlayer);
-u8    GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward);
-int   HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCountStroke, u8 bAll);
-s32   Earnings_GetAwardMessageId(s32 i);
+static int   GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage);
+static int   GM_Earnings_CapRating(int nRating);
+static u8    GM_Earnings_IsTourAward(int nId);
+static u8    Earnings_TestBit(u32 uMask, int nBit);
+static u8    GM_Earnings_AwardShotBonusToUser(int nPlayer);
+static u8    GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward);
+static int   HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCountStroke, u8 bAll);
+static s32   Earnings_GetAwardMessageId(s32 i);
 
 // Copies what the last goal check found into the second set of tables, which the payers read: the
 // working tables GM_Earnings_CheckShotGoals, GM_Earnings_CheckPuttGoals and
@@ -106,7 +106,7 @@ s32   Earnings_GetAwardMessageId(s32 i);
 // and breakdowns; the awards, with their values) and the two counts (lbl_80282254 prizes,
 // lbl_80282250 awards). GM_Earnings_PayShotGoals, GM_Earnings_PayHoledGoals and
 // GM_Earnings_PayRoundGoals call it after each check, then pay from the copies.
-void GM_Earnings_CopyGoalResults(void) {
+static void GM_Earnings_CopyGoalResults(void) {
     gPayNumPrizes = gNumPrizes;
     gPayNumAwards = gNumAwards;
     memcpy(gPayShotPrizeMsgs, gShotPrizeMsgs, sizeof(gPayShotPrizeMsgs));
@@ -131,7 +131,7 @@ static f32 Earnings_StrippedFn(f32 x) {
 
 // nMoney rounded to the nearest $25. For a negative amount the cast truncates toward zero, so the
 // result can be $25 higher than the nearest.
-s32 roundToNearest25(s32 nMoney) {
+static s32 roundToNearest25(s32 nMoney) {
     return (s32)((12.5f + (f32)nMoney) / 25.0f) * 25;
 }
 
@@ -152,7 +152,7 @@ void EarningsInfo_UnRegisterStreamClients(void) {
 }
 
 // The 'ERN ' chunk loader: copies the object into the prize table (gEarningsTable).
-void EarningsInfo_LoadERNFromStream(TStreamData* pObject) {
+static void EarningsInfo_LoadERNFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gEarningsTable), &gEarningsTable);
 }
 
@@ -323,7 +323,7 @@ void GM_Earnings_AwardDoubleMoney(int nPlayer, int nMoney) {
 // accomplishment when it has one. Price 21 unlocks course slot 22 and price 23 slot 21, each with a
 // message of its own (3, 7, 2 and 3, 7, 3). With bMessage a message is queued for each listed
 // course. Returns how many were listed.
-int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
+static int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
     int i;
     int n;
 
@@ -399,7 +399,7 @@ int GM_Earnings_RateGolfer(int nPlayer) {
 
 // nRating, at most 25 (the last row of the rating tables, NUM_EARNINGS_RATINGS - 1). Its callers
 // pass a count of ladder wins, which cannot pass 25 (there are 25 events).
-int GM_Earnings_CapRating(int nRating) {
+static int GM_Earnings_CapRating(int nRating) {
     int n;
 
     n = 25;
@@ -483,7 +483,7 @@ void GM_Earnings_PayShotGoals(int nPlayer) {
 
 // Whether award nId is one of 23..38, the PGA TOUR and career awards (Earnings_IsTourAwardEarned
 // decides them). The payers give these a message of their own kind (6), with no money in it.
-u8 GM_Earnings_IsTourAward(int nId) {
+static u8 GM_Earnings_IsTourAward(int nId) {
     int b;
 
     b = 0;
@@ -635,7 +635,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
 // The bit of ShotGoal.uLies and PuttGoal.uLies for a surface class (TGD_MaterialInfo.nClass; the goal
 // checkers pass GameAnalysis_GetInitialStartingLie, the surface the shot left): the tee box bit 0,
 // the fairway bit 1, the rough bit 2, sand bit 3, the green bit 4; any other class bit 6.
-s32 Earnings_GetSurfaceClassBit(u32 n) {
+static s32 Earnings_GetSurfaceClassBit(u32 n) {
     if (n == SURFCLASS_TEE_e) return 0;
     if (n == SURFCLASS_FAIRWAY_e) return 1;
     if (n == SURFCLASS_ROUGH_e) return 2;
@@ -647,7 +647,7 @@ s32 Earnings_GetSurfaceClassBit(u32 n) {
 // The bit of ShotGoal.uBallLies for the ball's lie (Lie_t): 0 the tee; 1 fairway (fairway, tight
 // fairway, fringe); 2 rough (the three roughs, ice, snow, misc); 3 sand; 4 green; 5 in the cup; 6
 // anything else (cart path, water, out of bounds).
-s32 Earnings_GetLieBit(int n) {
+static s32 Earnings_GetLieBit(int n) {
     int r;
 
     if (n == 0) return 0;
@@ -837,7 +837,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
 }
 
 // Whether bit nBit of uMask is set.
-u8 Earnings_TestBit(u32 uMask, int nBit) {
+static u8 Earnings_TestBit(u32 uMask, int nBit) {
     return (uMask & (1 << nBit)) != 0;
 }
 
@@ -1218,7 +1218,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 // of items 0..70 and this hole's item is one it does not hold. The strokes are read at
 // Game_GetCurHoleNum (the hole's number on its course), and course 10 (items 27..30) is missing
 // from the table below.
-u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
+static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     int nProfile;
     u8 bAll;
     int i;
@@ -1406,7 +1406,7 @@ u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
 // Whole-round test 2 of the hole goals: without bPreview, whether the profile has won all 31 PGA
 // TOUR tournaments; with it, whether this is the PGA TOUR (game mode 23) with 30 won and holing
 // this ball would win (GameAnalysis_IsPuttForWin).
-u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
+static u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
     SaveProfile* pProfile;
     int i;
     int n;
@@ -1438,7 +1438,7 @@ u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
 // Whole-round test 4 of the hole goals: without bPreview, whether the profile has won any PGA TOUR
 // tournament; with it, whether this is the PGA TOUR (game mode 23) and holing this ball would win
 // (GameAnalysis_IsPuttForWin).
-u8 GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview) {
+static u8 GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview) {
     SaveProfile* pProfile;
     int i;
     u8 bAny;
@@ -1653,7 +1653,7 @@ int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTr
 // Whether the player can earn goal bonuses: a human player with an active profile, with mulligans
 // off. The shot, putt and hole goal checks (GM_Earnings_CheckShotGoals, GM_Earnings_CheckPuttGoals,
 // GM_Earnings_CheckHoleGoals) stop without it.
-u8 GM_Earnings_AwardShotBonusToUser(int nPlayer) {
+static u8 GM_Earnings_AwardShotBonusToUser(int nPlayer) {
     if (Player_IsCPU(nPlayer)) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (gpSaveData[gPlayers[nPlayer].nIndex].bActive != 1) return 0;
@@ -1712,7 +1712,7 @@ s32 Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b) {
 
 // Whether the player can still win award nAward (0..38): a human player with an active profile who
 // has not won it; never with mulligans on, nor for 39 (the goal tables' mark for a money prize).
-u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
+static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (nAward == 39) return 0;
     if (Player_IsCPU(nPlayer)) return 0;
@@ -1857,7 +1857,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
 // result) and gRoundRecordKinds (the kind). bCountStroke counts the hole one stroke more while it
 // checks. Returns how many were listed (gNumRecordHits): 0 in game mode 12, with mulligans on, with
 // gSession.uFlags 0x4000, for a CPU player or one without a profile.
-int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCountStroke, u8 bAll) {
+static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCountStroke, u8 bAll) {
     char szName[32];
     int nProfile;
     int nResult;
@@ -2033,7 +2033,7 @@ u8 HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, 
 
 // Whether nValue equals or beats nRecord for record kind nKind: kinds 0 (the round's strokes) and 4
 // (its putts) go low, the others (1..3, 5..9) high; 0 for any other kind.
-u8 HighScoreRecords_IsEqualOrBetter(int nKind, int nValue, int nRecord) {
+static u8 HighScoreRecords_IsEqualOrBetter(int nKind, int nValue, int nRecord) {
     switch (nKind) {
     case 0:
     case 4:
@@ -2053,7 +2053,7 @@ u8 HighScoreRecords_IsEqualOrBetter(int nKind, int nValue, int nRecord) {
 
 // The skill-zone record table (recB's second index) of game mode n: 16 gives 0, 17 1, 13 2; any
 // other mode 3 (none).
-s32 HighScoreRecords_GetSkillZoneRecordType(s32 n) {
+static s32 HighScoreRecords_GetSkillZoneRecordType(s32 n) {
     switch (n) {
     case GM_SkillZoneTarget_mode:
         return 0;
@@ -2068,7 +2068,7 @@ s32 HighScoreRecords_GetSkillZoneRecordType(s32 n) {
 
 // The long-drive record table (recC's second index) of the long-drive contest's setting n
 // (GameMode22 GameMode22_GetVariant): 0 and 1 as they are, anything else 2 (none).
-s32 Earnings_GetLongDriveRecordType(s32 n) {
+static s32 Earnings_GetLongDriveRecordType(s32 n) {
     switch (n) {
     case 0:
         return 0;
@@ -2676,6 +2676,6 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
 
 // The message index of award i (gAwardMessageIds): awards 0..22 are their own; the PGA TOUR awards
 // 23..38 index the tour awards' message list (GUI_QueueMessage kind 6).
-s32 Earnings_GetAwardMessageId(s32 i) {
+static s32 Earnings_GetAwardMessageId(s32 i) {
     return gAwardMessageIds[i];
 }

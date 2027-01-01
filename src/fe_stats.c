@@ -38,7 +38,7 @@ s32 gStatsActiveCategory;
 
 // Prints a statistic's value text with its units into szOut: as it is, as money with thousands
 // commas ("$1,234,567", UI_GetMoneyString), with " yds", or with "%".
-void PrintStatsWithUnits(const char* szValue, StatsUnits eUnits, char* szOut) {
+static void PrintStatsWithUnits(const char* szValue, StatsUnits eUnits, char* szOut) {
     char szMoney[128];
 
     switch (eUnits) {

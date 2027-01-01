@@ -10,8 +10,9 @@
 #include "core/startup.h"
 #include "frontend/fe.h"
 
-int  FE_LogoDesign_GetPixelIndex(int nX, int nY);
-void FE_LogoDesign_LoadClut(void);
+static void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight);
+static int  FE_LogoDesign_GetPixelIndex(int nX, int nY);
+static void FE_LogoDesign_LoadClut(void);
 
 u8 gbLogoClutLoaded;            // the palette has been copied from "__LogoSquare"
 s16* gpLogoClut;                // the palette: 256 entries, 5-5-5 RGB with the top bit as alpha
@@ -118,7 +119,7 @@ void FE_LogoDesign_SetPixel(int nX, int nY, int nColor) {
 
 // Pixel (nX, nY)'s index in the logo's rows (LogoRecord.aPixels): nX + nY * 64 for a square logo,
 // nX + nY * 128 for a rectangular one; -1 when it is off the logo or the editor's shape is neither.
-int FE_LogoDesign_GetPixelIndex(int nX, int nY) {
+static int FE_LogoDesign_GetPixelIndex(int nX, int nY) {
     s32 nShape = gpLogoEdit->nShape;
     if (nShape == LOGO_SQUARE) {
         if (nX < 0 || nX >= 64 || nY < 0 || nY >= 64) {
@@ -176,7 +177,7 @@ void FE_LogoDesign_UploadCustomLogo(void) {
 // Copies the palette of the texture "__LogoSquare" (its bank's n24 bytes) into the logo editor's
 // palette, once: nothing when it is already loaded, and nothing (to be tried again at the next
 // FE_LogoDesign_InitModule) when the texture is not there.
-void FE_LogoDesign_LoadClut(void) {
+static void FE_LogoDesign_LoadClut(void) {
     TexBank* pBank;
     TexEntry* pTex;
     s16* pPalette;
@@ -219,7 +220,7 @@ int FE_LogoDesign_GetPixelColor(int nX, int nY, u32* pR, u32* pG, u32* pB, u32* 
 // Copy a logo between its plain layout (rows of nWidth colour indexes) and the texture layout
 // (tiles of 8 x 4 pixels, 32 bytes each, a row of tiles after another): bToTexture 1 from the
 // logo in pSrc to the texture in pDst, 0 the other way. Then flush pDst for the GPU.
-void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight) {
+static void FE_LogoDesign_CopyLogoTexturePixels(u8* pDst, u8* pSrc, int bToTexture, int nWidth, int nHeight) {
     int nTileRow;
     int i;
     int nRow;

@@ -10,8 +10,8 @@
 #include "game/modes/mode26.h"
 #include "pad.h"
 
-u8   fn_80008820(void);
-void fn_8000882C(void);
+static u8   fn_80008820(void);
+static void fn_8000882C(void);
 
 // The game's outer loop: each pass runs the current game type's step and moves nGameType on to
 // the next, until type 13 (leave) or type 12 (reset the console).
@@ -188,11 +188,11 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
 }
 
 // A hole load is queued (HoleLoader_QueueNextHole): the loop loads another hole.
-u8 fn_80008820(void) {
+static u8 fn_80008820(void) {
     return gpHoleLoader->bHoleQueued;
 }
 
-void fn_8000882C(void) {
+static void fn_8000882C(void) {
 }
 
 int Game_GetCourse(void) {

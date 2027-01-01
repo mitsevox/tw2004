@@ -278,9 +278,6 @@ s32  fn_800A2194(s32 nPort, s32 nSlot);
 
 // Whether the data from pData up to pTrailer is a good save: the mark, then the checksum.
 u8   MC_SaveGameIsValid(void* pData, SaveTrailer* pTrailer);
-// The checksum (a CRC-32) of pData up to pTrailer's uChecksum, the mark included. uChecksum is
-// set to 0 while it runs and put back after, though the sum stops short of it.
-u32  MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer);
 
 // ---- the 'eagm' list and string helpers (MC.c) ----------------------------------------------------
 

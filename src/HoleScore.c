@@ -13,8 +13,8 @@
 // own side as done.
 u8  gbTestingHoleEnd;
 
-f32  GameAnalysis_GetPositionDistanceToPin(f32* pPos);
-void GameAnalysis_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static f32  GameAnalysis_GetPositionDistanceToPin(f32* pPos);
+static void GameAnalysis_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 
 // gpGame->pfnIsPuttForLead: whether holing this ball would put the player in the lead (the others'
 // balls not yet holed counting one more stroke). Strokes (scoring kind 0): only when not leading
@@ -511,7 +511,7 @@ s32 GameAnalysis_GetPotentialEventLead(int nPlayer) {
 // Whether holing the ball now would finish the hole: puts the ball in the cup with one more stroke,
 // asks the mode (gpGame->pfnHoleFinished) with gbTestingHoleEnd set, so the match modes do not count
 // the asking player's own side as done, then puts both back.
-u8 GameAnalysis_ShotWouldEndHole(int nPlayer) {
+static u8 GameAnalysis_ShotWouldEndHole(int nPlayer) {
     int nLie;
     int nStrokes;
     int bFinished;
@@ -615,7 +615,7 @@ f32 GameAnalysis_GetCurrentBallFlightDistance(int nPlayer) {
 }
 
 // A point's distance from the current pin along the ground; 0 with no hole loaded.
-f32 GameAnalysis_GetPositionDistanceToPin(f32* pPos) {
+static f32 GameAnalysis_GetPositionDistanceToPin(f32* pPos) {
     f32 vDiff[3];
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int nPin;
@@ -1044,7 +1044,7 @@ int GameAnalysis_GetSidehillLie(int nPlayer) {
 }
 
 // a - b into out (three floats)
-asm void GameAnalysis_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void GameAnalysis_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 1, 0

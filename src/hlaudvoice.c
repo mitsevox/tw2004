@@ -6,9 +6,9 @@
 #include "core/audtrack.h"
 #include "core/startup.h"
 
-void Voc_ResetModule(void);
-u8   VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority);
-f32  audfrac_MulU(f32 fA, f32 fB);
+static void Voc_ResetModule(void);
+static u8   VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority);
+static f32  audfrac_MulU(f32 fA, f32 fB);
 
 AudVoicePool gVocCores[1];              // the voices, their lists and free pool
 
@@ -16,7 +16,7 @@ s32 gVocPauseOrder;                     // flipped by each pause: 1 walks the vo
 u8  gVocInUse;                          // voices in use, counted by Voc_Cycle
 
 // Set the voice pool up: every voice free, numbered after its hardware voice.
-void Voc_ResetModule(void) {
+static void Voc_ResetModule(void) {
     AudVoicePool* pPool = gVocCores;
     AudVoicePool* pEnd = gVocCores + 1;
     TListDbl* pList;
@@ -144,7 +144,7 @@ AudVoice* Voc_Alloc(AudVoiceRequest* pRequest) {
 
 // Does the request outrank a voice playing at volume *pPriority (Voc_Alloc's steal test)? Only a
 // strictly higher priority does.
-u8 VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority) {
+static u8 VoicePowerCompare(AudVoiceRequest* pRequest, s16* pPriority) {
     return pRequest->nPriority > *pPriority;
 }
 
@@ -389,6 +389,6 @@ u8 Voc_CheckStreamHalfDone(AudVoice* pVoice, u32* puPos) {
 }
 
 // The engine's unsigned fraction product: a rate times a pitch factor.
-f32 audfrac_MulU(f32 fA, f32 fB) {
+static f32 audfrac_MulU(f32 fA, f32 fB) {
     return fA * fB;
 }

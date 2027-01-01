@@ -9,6 +9,11 @@
 LF_SLightFogEnvMgr  gLightFogEnvMgr;
 LF_SLightFogEnvMgr* gpLightFogEnvMgr = &gLightFogEnvMgr;
 
+static void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* pEnv);
+static void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* pEnv);
+static f32 LF_fComputeAngleBetweenLightAndCamera(s32 nLight, CamLens* pLens);
+static f32 LF_fComputeAngleToLight(GoLight* pLight, CamLens* pLens);
+
 void LF_vInitModule(void) {
     int i;
     LF_SLightFogEnvironment* pEnv = gpLightFogEnvMgr->aSet;
@@ -148,20 +153,20 @@ void LF_vSetFoggingEnvironment(TGD_FoggingData* pFogging) {
     FG_spSetFogDirection(&pEnv->fog, 3, pFogging->aDirection[3].vColour, pFogging->aDirection[3].fDistance);
 }
 
-void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* pEnv) {
+static void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* pEnv) {
     fn_8006E5A8(&pEnv->group, NUM_SET_LIGHTS);
     fn_8006F144(pEnv);
 }
 
-void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* pEnv) {
+static void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* pEnv) {
     fn_8006E62C(&pEnv->group);
     fn_8006F148(pEnv);
 }
 
-f32 LF_fComputeAngleBetweenLightAndCamera(s32 nLight, CamLens* pLens) {
+static f32 LF_fComputeAngleBetweenLightAndCamera(s32 nLight, CamLens* pLens) {
     return LF_fComputeAngleToLight(LF_spGetCurrentLightFogEnvironment()->group.apLight[nLight], pLens);
 }
 
-f32 LF_fComputeAngleToLight(GoLight* pLight, CamLens* pLens) {
+static f32 LF_fComputeAngleToLight(GoLight* pLight, CamLens* pLens) {
     return acosf(LLMath_DotProduct3(pLens->mViewToWorld[2], pLight->u.point.vPos));
 }

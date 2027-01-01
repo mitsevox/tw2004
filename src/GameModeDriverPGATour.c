@@ -32,26 +32,26 @@ u8  gbPgaTourRoundActive;       // 1 from a tour round's start until the mode sh
                                 //   (read through GM_Currently_PgaTourMode)
 s32 gPgaSavedWind;              // the options' nWind from before a tour round (Shutdown puts it back)
 
-void GameModeDriverPGATour_LoadPGAcFromStream(TStreamData* pObject);
-void GameModeDriverPGATour_LoadPGAtFromStream(TStreamData* pObject);
-void GameModeDriverPGATour_LoadPGApFromStream(TStreamData* pObject);
-void GameModeDriverPGATour_Locale_PgaTourMode_LoadPGAnFromStream(TStreamData* pObject);
-void GameModeDriverPGATour_Shutdown(void);
-void GameModeDriverPGATour_StartGamePreData(void);
-void GameModeDriverPGATour_EndGame(void);
-u8   GameModeDriverPGATour_IsPuttForLead(int nPlayer);
-u8   GameModeDriverPGATour_IsPuttForWin(s32 nPlayer);
-s32  GameModeDriverPGATour_GetCurrentLead(int nPlayer);
-s32  GameModeDriverPGATour_GetPotentialLead(int nPlayer);
-s32  GameModeDriverPGATour_GetPotentialHoleResult(int nPlayer);
-void GameModeDriverPGATour_EndTournament(int nPlayer);
-void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser);
-void GameModeDriverPGATour_PostHoleLoadInit(void);
-void GameModeDriverPGATour_EndHole(void);
-u8   GameModeDriverPGATour_GameFinished(u8 bCheck);
-u8   GameModeDriverPGATour_GoToPlayoff(u8 bCheck);
-s32  GameModeDriverPGATour_GetEventOnOrAfter(s32 i);
-s32  GameModeDriverPGATour_GetNumEventsWon(void);
+static void GameModeDriverPGATour_LoadPGAcFromStream(TStreamData* pObject);
+static void GameModeDriverPGATour_LoadPGAtFromStream(TStreamData* pObject);
+static void GameModeDriverPGATour_LoadPGApFromStream(TStreamData* pObject);
+static void GameModeDriverPGATour_Locale_PgaTourMode_LoadPGAnFromStream(TStreamData* pObject);
+static void GameModeDriverPGATour_Shutdown(void);
+static void GameModeDriverPGATour_StartGamePreData(void);
+static void GameModeDriverPGATour_EndGame(void);
+static u8   GameModeDriverPGATour_IsPuttForLead(int nPlayer);
+static u8   GameModeDriverPGATour_IsPuttForWin(s32 nPlayer);
+static s32  GameModeDriverPGATour_GetCurrentLead(int nPlayer);
+static s32  GameModeDriverPGATour_GetPotentialLead(int nPlayer);
+static s32  GameModeDriverPGATour_GetPotentialHoleResult(int nPlayer);
+static void GameModeDriverPGATour_EndTournament(int nPlayer);
+static void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser);
+static void GameModeDriverPGATour_PostHoleLoadInit(void);
+static void GameModeDriverPGATour_EndHole(void);
+static u8   GameModeDriverPGATour_GameFinished(u8 bCheck);
+static u8   GameModeDriverPGATour_GoToPlayoff(u8 bCheck);
+static s32  GameModeDriverPGATour_GetEventOnOrAfter(s32 i);
+static s32  GameModeDriverPGATour_GetNumEventsWon(void);
 
 // Game mode 23's setup (pfnInit, from GM_SetModeType): stroke play's golfer order, honors and
 // hole-finished rules with the tour's own hooks (round start and end, hole start and end, game over
@@ -109,24 +109,24 @@ void GameModeDriverPGATour_UnregisterStreamClients(void) {
 }
 
 // The 'PGAc' loader: the season's 31 tournaments (gPgaData.aTournament).
-void GameModeDriverPGATour_LoadPGAcFromStream(TStreamData* pObject) {
+static void GameModeDriverPGATour_LoadPGAcFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gPgaData.aTournament), gPgaData.aTournament);
 }
 
 // The 'PGAt' loader: the 31 tournament formats (gPgaData.aTourEvent: rounds, courses, pins, tees).
-void GameModeDriverPGATour_LoadPGAtFromStream(TStreamData* pObject) {
+static void GameModeDriverPGATour_LoadPGAtFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gPgaData.aTourEvent), gPgaData.aTourEvent);
 }
 
 // The 'PGAp' loader: 11 sponsorship offers (gPgaData.aSponsorship).
-void GameModeDriverPGATour_LoadPGApFromStream(TStreamData* pObject) {
+static void GameModeDriverPGATour_LoadPGApFromStream(TStreamData* pObject) {
     Stream_StreamLoadFixedSize(pObject, sizeof(gPgaData.aSponsorship), gPgaData.aSponsorship);
 }
 
 // The 'PGAn' loader: the tournament names block (Tournament.nName are offsets into it) is copied
 // into a new 16-byte aligned block, gPgaData.pNames, and the stream object freed. An empty object
 // leaves pNames as it was.
-void GameModeDriverPGATour_Locale_PgaTourMode_LoadPGAnFromStream(TStreamData* pObject) {
+static void GameModeDriverPGATour_Locale_PgaTourMode_LoadPGAnFromStream(TStreamData* pObject) {
     void* pData;
     u32 nSize = Stream_StreamLoadVariableSize(pObject, &pData);
     if (nSize) {
@@ -140,7 +140,7 @@ void GameModeDriverPGATour_Locale_PgaTourMode_LoadPGAnFromStream(TStreamData* pO
 // that PrepareForTeeOff replaced come back, and the tour-round flag (GM_Currently_PgaTourMode) is
 // cleared. options.nGreenSpeed, which SetTournament replaced (keeping the old value in
 // gPgaSavedOptions18), is not put back.
-void GameModeDriverPGATour_Shutdown(void) {
+static void GameModeDriverPGATour_Shutdown(void) {
     gpGame->nMaxGolfers = 1;
     gpGame->nMinGolfers = 1;
     gSession.options.nWeather = gPgaSavedWeather;
@@ -150,7 +150,7 @@ void GameModeDriverPGATour_Shutdown(void) {
 
 // pfnStartGamePreData, as a round starts (GM_InitModule_PreDataStream): the round count
 // (gpGame->nE0) comes from the current tournament's format.
-void GameModeDriverPGATour_StartGamePreData(void) {
+static void GameModeDriverPGATour_StartGamePreData(void) {
     s32 nTourEvent = gPgaData.aTournament[gpSaveData->tour.nEvent].nTourEvent - 1;
     gpGame->nE0 = gPgaData.aTourEvent[nTourEvent].nRounds;
 }
@@ -161,7 +161,7 @@ void GameModeDriverPGATour_StartGamePreData(void) {
 // replaces options.nGreenSpeed, the green speed (the old value kept in gPgaSavedOptions18, never
 // read back), and is applied (Physics_SetGreenSpeedByType). The tee set is written back to the
 // format unchanged.
-void GameModeDriverPGATour_SetTournament(s32 i) {
+static void GameModeDriverPGATour_SetTournament(s32 i) {
     PlayerNumber_t nPlayer = PLR_1_e;
     TourEvent* pEvent = &gPgaData.aTourEvent[i];
     PlayerNumber_t k;
@@ -246,7 +246,7 @@ static inline SeasonEvent* Tour_CurrentEvent(PlayerNumber_t nPlayer) {
 // score goes into the season record, and after the last round the tournament ends
 // (GameModeDriverPGATour_EndTournament). The round number moves on later
 // (GameModeDriverPGATour_CheckAdvanceTournament).
-void GameModeDriverPGATour_EndGame(void) {
+static void GameModeDriverPGATour_EndGame(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
     if (gpSaveData[nPlayer].tour.nRound == 0) {
         Tour_Profile(nPlayer)->tour.nEventsStarted++;
@@ -267,7 +267,7 @@ void GameModeDriverPGATour_EndGame(void) {
 
 // Whether holing this putt puts the player in the lead:
 // in a playoff, beating the best score on this hole; otherwise, not ahead now and ahead with it.
-u8 GameModeDriverPGATour_IsPuttForLead(int nPlayer) {
+static u8 GameModeDriverPGATour_IsPuttForLead(int nPlayer) {
     int bLead;
     if (gpGame->bInPlayoff) {
         return gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1 <
@@ -285,7 +285,7 @@ u8 GameModeDriverPGATour_IsPuttForLead(int nPlayer) {
 
 // Whether holing this putt wins the tournament: in a playoff, a putt for the lead (IsPuttForLead);
 // otherwise on the last hole of the last round, a putt that would put the player strictly ahead.
-u8 GameModeDriverPGATour_IsPuttForWin(s32 nPlayer) {
+static u8 GameModeDriverPGATour_IsPuttForWin(s32 nPlayer) {
     s32 nRounds;
     if (gpGame->bInPlayoff) {
         return GameModeDriverPGATour_IsPuttForLead(nPlayer);
@@ -297,7 +297,7 @@ u8 GameModeDriverPGATour_IsPuttForWin(s32 nPlayer) {
 }
 
 // Strokes ahead of the best other player, negative when behind (in a playoff, on this hole).
-s32 GameModeDriverPGATour_GetCurrentLead(int nPlayer) {
+static s32 GameModeDriverPGATour_GetCurrentLead(int nPlayer) {
     if (gpGame->bInPlayoff) {
         return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, Game_CurHoleIndex()) - gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
     }
@@ -307,7 +307,7 @@ s32 GameModeDriverPGATour_GetCurrentLead(int nPlayer) {
 
 // GetCurrentLead as it would be if the ball dropped with one more stroke: strokes ahead of the best
 // other player, negative when behind (in a playoff, on this hole).
-s32 GameModeDriverPGATour_GetPotentialLead(int nPlayer) {
+static s32 GameModeDriverPGATour_GetPotentialLead(int nPlayer) {
     if (gpGame->bInPlayoff) {
         return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, Game_CurHoleIndex()) -
                (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1);
@@ -319,7 +319,7 @@ s32 GameModeDriverPGATour_GetPotentialLead(int nPlayer) {
 // pfnGetPotentialHoleResult: how the hole would end for the player if the ball dropped now. The
 // tour never says: always 3, unknown; HoleScore.c's default (GameAnalysis_GetPotentialHoleResult)
 // works it out for the other modes.
-s32 GameModeDriverPGATour_GetPotentialHoleResult(int nPlayer) {
+static s32 GameModeDriverPGATour_GetPotentialHoleResult(int nPlayer) {
     return 3;
 }
 
@@ -333,7 +333,7 @@ PgaTour_WinInfo* GameModeDriverPGATour_GetWinInfo(void) {
 // GUI queue 5. The first tour win gets 31; a major (Tournament.bIsAMajor) gets 8 once three majors
 // are won, else one of 27..30 at random; otherwise tournaments 9 and 8 have their own (9 and 10).
 // Nothing when the win info says the player did not place.
-void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
+static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
     Tournament* p = GameModeDriverPGATour_GetEventInfo(gpSaveData[nPlayer].tour.nEvent);
     int i;
@@ -367,7 +367,7 @@ void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
 // is won, the win is recorded in the profile (aC8: the date, the score and the tournament's first
 // prize aPrize[bracket][1]). The player's leaderboard winnings, if any, are paid
 // (GM_Earnings_AwardMoney) and added to gPlayers[].money.n4.
-void GameModeDriverPGATour_EndTournament(int nPlayer) {
+static void GameModeDriverPGATour_EndTournament(int nPlayer) {
     s32 nBracket = GameModeDriverPGATour_GetCurrentBracket(nPlayer);
     Tournament* p = GameModeDriverPGATour_GetEventInfo(gpSaveData[nPlayer].tour.nEvent);
     s32 nMoney;
@@ -389,7 +389,7 @@ void GameModeDriverPGATour_EndTournament(int nPlayer) {
 
 // The tournament is over for the player: its champion and winning score are kept with the
 // player's result (cut, a place, or did not play), and the season moves on to the next tournament.
-void GameModeDriverPGATour_AdvanceEvent(int nPlayer) {
+static void GameModeDriverPGATour_AdvanceEvent(int nPlayer) {
     SeasonEvent* p = &gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent];
     s32 nLeader = GM_PgaTourSim_GetEntrantIDFromScoreRow(nPlayer, 0);
     s32 nGolfer = GM_PgaTourSim_GetGolferIDFromEntrantID(nPlayer, nLeader);
@@ -417,7 +417,7 @@ void GameModeDriverPGATour_AdvanceEvent(int nPlayer) {
 
 // The round's statistics go into the player's own season counts (golfer PGA_USER_GOLFER): most
 // are added, the longest drive and putt keep the higher value.
-void GameModeDriverPGATour_CommitUserRoundStatCounts(s32 nPlayer) {
+static void GameModeDriverPGATour_CommitUserRoundStatCounts(s32 nPlayer) {
     PgaStatCounts* pRound = &gPgaRoundStats;
     PgaStatCounts* pTotal = &gpSaveData[nPlayer].tour.aStats[PGA_USER_GOLFER];
     pTotal->nEvents += pRound->nEvents;
@@ -511,7 +511,7 @@ s32 GameModeDriverPGATour_GetCurrentBracket(int nPlayer) {
 // player's rounds simulated too, else 0), then the playoff and the winner are settled.
 // GameModeDriverPGATour_SkipToEvent uses it to skip ahead, CheckAdvanceTournament after the player
 // misses the cut.
-void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser) {
+static void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser) {
     s32 nRounds = GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent);
     Tournament* pEventInfo = GameModeDriverPGATour_GetEventInfo(gpSaveData[nPlayer].tour.nEvent);
     s32 uFlags;
@@ -539,7 +539,7 @@ void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser) {
 
 // pfnLoadHole, at the start of each hole (GM_InitForHole): the other entrants move on round the
 // course (GM_PgaTourSim_AdvanceField).
-void GameModeDriverPGATour_PostHoleLoadInit(void) {
+static void GameModeDriverPGATour_PostHoleLoadInit(void) {
     GM_PgaTourSim_AdvanceField(0);
 }
 
@@ -549,7 +549,7 @@ void GameModeDriverPGATour_PostHoleLoadInit(void) {
 // 18th hole a round at or under par extends the profile's run of such rounds
 // (tour.nParRoundStreak), any other ends it. Then the player's hole on the leaderboard moves on
 // (GM_PgaTourSim_AdvancePlayer).
-void GameModeDriverPGATour_EndHole(void) {
+static void GameModeDriverPGATour_EndHole(void) {
     PlayerNumber_t nPlayer;
     PgaStatCounts* pRound;
     Player* p;
@@ -659,7 +659,7 @@ void GameModeDriverPGATour_EndHole(void) {
 // selected hole is left; after the last round's last hole the playoff is set up and play ends
 // unless there is a tie to play off; after an earlier round, 1. bCheck only goes on to GoToPlayoff,
 // which does not read it.
-u8 GameModeDriverPGATour_GameFinished(u8 bCheck) {
+static u8 GameModeDriverPGATour_GameFinished(u8 bCheck) {
     s32 i;
     if (gpGame->bInPlayoff) {
         GM_PgaTourSim_UpdatePlayoffs(0, Game_CurHoleIndex());
@@ -681,7 +681,7 @@ u8 GameModeDriverPGATour_GameFinished(u8 bCheck) {
 // player's strokes and mode points are cleared, the playoff flags (gpGame bInPlayoff,
 // bPlayoffFullRound) set, the next playoff hole (the 18th, then the 16th, 17th, 18th, ... :
 // lbl_80282340) made the only one selected, and the golfers-tied message shown. bCheck is not read.
-u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
+static u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
     u8 bPlayoff = 0;
     s32 i;
     int h;
@@ -819,7 +819,7 @@ s32 GameModeDriverPGATour_AdvanceSeason(void) {
 }
 
 // Profile 0's season, 0 = 2004.
-s32 GameModeDriverPGATour_GetCurrentSeason(void) {
+static s32 GameModeDriverPGATour_GetCurrentSeason(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
     return gpSaveData[nPlayer].tour.nSeason;
 }
@@ -831,7 +831,7 @@ s32 GameModeDriverPGATour_GetCurrentSeasonYear(void) {
 
 // The first tournament from i on that is held in profile 0's season (it has a start date for that
 // season), or -1 when none is left.
-s32 GameModeDriverPGATour_GetEventOnOrAfter(s32 i) {
+static s32 GameModeDriverPGATour_GetEventOnOrAfter(s32 i) {
     PlayerNumber_t nPlayer = PLR_1_e;
     s32 nEvent;
     u8 bFound = 0;
@@ -1030,7 +1030,7 @@ s32 GameModeDriverPGATour_GetChampScore(s32 i) {
 
 // How many of the 31 tournaments profile 0 has won: its awards (aC8[].award), so each tournament
 // counts once however often it was won. The player's prize bracket is worked out from it.
-s32 GameModeDriverPGATour_GetNumEventsWon(void) {
+static s32 GameModeDriverPGATour_GetNumEventsWon(void) {
     s32 n = 0;
     s32 i;
     for (i = 0; i < 31; i++) {

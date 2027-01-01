@@ -5,7 +5,7 @@
 #include "gx.h"
 #include "dynobj.h"
 
-void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx);
+static void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx);
 
 // fake match: EA's .sbss has 4 zero bytes before lbl_80281C68 and before lbl_80281C80, which one
 // object does not make (the u8s pack after the words); aligned(8) stands in for them.
@@ -21,7 +21,7 @@ int lbl_801A3438[8];
 u8* lbl_80280DC8 = &lbl_80281C80;
 
 // Builds a bank from a 'txf ' object's data, into pInto or, when it is NULL, a new allocation.
-TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
+static TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
 
 // A DynObj is going: every item whose def has its id counts one fewer (n1A).
 void fn_8000E830(DynObj* pObj) {
@@ -44,7 +44,7 @@ void fn_8000E830(DynObj* pObj) {
 
 // Message 0x46 turns n16 bit 0 on (bOn 0) or off, clearing u10; message 0x47 counts one of n16's
 // two 4-bit counters up (bits 8-11 when bOn, else 12-15) while n1A is below n14 and n18 is set.
-void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
+static void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
     LLTexItemState* pState = pItem->p4;
     int n;
 
@@ -76,7 +76,7 @@ void fn_8000E884(LLTexItem* pItem, int nMsg, int bOn) {
 }
 
 // Sends a message to the first item whose def has this id.
-void fn_8000E948(int nId, int nMsg, int bOn) {
+static void fn_8000E948(int nId, int nMsg, int bOn) {
     LLTexItem** ppItem = (LLTexItem**)(lbl_80281C60 + 1);
     LLTexItem* pItem;
     int n;
@@ -91,7 +91,7 @@ void fn_8000E948(int nId, int nMsg, int bOn) {
 }
 
 // Sends a message to every item whose def's n18 is this id.
-void fn_8000E9A8(int nId, int nMsg, int bOn) {
+static void fn_8000E9A8(int nId, int nMsg, int bOn) {
     LLTexItem** ppItem = (LLTexItem**)(lbl_80281C60 + 1);
     LLTexItem* pItem;
     int n;
@@ -559,7 +559,7 @@ void fn_8000FBAC(s32 n) {
 // textures, the palette rows, the pixels and the palette colours. With n -2 the bank keeps
 // pointing into the data; otherwise it copies the pixels and colours and sets up the GX objects.
 // n is added to every level's n8 and every palette's n6.
-TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
+static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     int k;
     TexBankHeader* pHead;
     TexSection* pSection;
@@ -711,6 +711,6 @@ void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* 
     pBank->n4 = nNumPalettes;
 }
 
-void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx) {
+static void fn_80010114(int nDst, int nFunc, int nSrc, int nMtx) {
     GXSetTexCoordGen2(nDst, nFunc, nSrc, nMtx, 0, 125);   // no normalizing, GX_PTIDENTITY
 }

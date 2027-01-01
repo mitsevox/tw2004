@@ -108,30 +108,30 @@ TStreamData* lbl_80282464;
 CrAPDB* lbl_80282460;
 
 // This file's functions.
-void FE_CrAP_ResetLastCategoryTables(void);
-void FE_CrAP_TurnOffAsset(CrAPAsset* pAsset);
-void sTurnOnLogo(s16 nPart, int b, int i);
-void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset);
-u8   FE_CrAP_IsFadeOutCategory(int nPart);
-int  FE_CrAP_GetAssetIndexFromAsset(CrAPAsset* pAsset);
-int  FE_CrAP_GetFirstCategoryAssetID(s16 nPart);
-void FE_CrAP_LoadAssetsFromStream(TStreamData* pObject);
-void FE_CrAP_LoadStringsFromStream(TStreamData* pObject);
-void FE_CrAP_PostAssetsLoad(void);
-void FE_CrAP_GetAssetVariantName(CrAPAsset* pAsset, char* pName);
-void CrAPAssetsByteSwap(void);
-void FE_CrAP_PostStringsLoad(void);
-void FE_CheckSpecialCaseConnections(CrAPAsset* pAsset);
-u8   FE_IsMatchingSubCategory(s16 nPart, int nCategory, int nWanted);
-u8   FE_CrAP_TryClubSwappingAsset(CrAPAsset* pAsset);
-int  FE_CrAP_GetClubSkinsForAsset(CrAPAsset* pAsset, Skin** apSkins);
-u8   FE_CrAP_TryBallSwappingAsset(CrAPAsset* pAsset);
-void FE_CrAP_ApplyAssetParts(CrAPAsset* pAsset, Skin* pSkin);
-void FE_CrAP_ApplyAssetSets(CrAPAsset* pAsset, Skin* pSkin);
-void FE_CrAP_ApplyAssetSetsToClubSkin(CrAPAsset* pAsset, Skin* pSkin);
-void FE_CrAP_RemoveAssetParts(CrAPAsset* pAsset, Skin* pSkin);
-void FE_CrAP_RemoveAssetSets(CrAPAsset* pAsset, Skin* pSkin);
-int  FE_SetHintString(MsgArg* pArg, char* sz);
+static void FE_CrAP_ResetLastCategoryTables(void);
+static void FE_CrAP_TurnOffAsset(CrAPAsset* pAsset);
+static void sTurnOnLogo(s16 nPart, int b, int i);
+static void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset);
+static u8   FE_CrAP_IsFadeOutCategory(int nPart);
+static int  FE_CrAP_GetAssetIndexFromAsset(CrAPAsset* pAsset);
+static int  FE_CrAP_GetFirstCategoryAssetID(s16 nPart);
+static void FE_CrAP_LoadAssetsFromStream(TStreamData* pObject);
+static void FE_CrAP_LoadStringsFromStream(TStreamData* pObject);
+static void FE_CrAP_PostAssetsLoad(void);
+static void FE_CrAP_GetAssetVariantName(CrAPAsset* pAsset, char* pName);
+static void CrAPAssetsByteSwap(void);
+static void FE_CrAP_PostStringsLoad(void);
+static void FE_CheckSpecialCaseConnections(CrAPAsset* pAsset);
+static u8   FE_IsMatchingSubCategory(s16 nPart, int nCategory, int nWanted);
+static u8   FE_CrAP_TryClubSwappingAsset(CrAPAsset* pAsset);
+static int  FE_CrAP_GetClubSkinsForAsset(CrAPAsset* pAsset, Skin** apSkins);
+static u8   FE_CrAP_TryBallSwappingAsset(CrAPAsset* pAsset);
+static void FE_CrAP_ApplyAssetParts(CrAPAsset* pAsset, Skin* pSkin);
+static void FE_CrAP_ApplyAssetSets(CrAPAsset* pAsset, Skin* pSkin);
+static void FE_CrAP_ApplyAssetSetsToClubSkin(CrAPAsset* pAsset, Skin* pSkin);
+static void FE_CrAP_RemoveAssetParts(CrAPAsset* pAsset, Skin* pSkin);
+static void FE_CrAP_RemoveAssetSets(CrAPAsset* pAsset, Skin* pSkin);
+static int  FE_SetHintString(MsgArg* pArg, char* sz);
 
 // Allocate the Create-A-Player database (empty until the 'CR_A' and 'CR_S' objects load), its
 // per-part first-asset table, the list caches and the 64 sponsorship records (lbl_80282470), and
@@ -159,7 +159,7 @@ void FE_CrAP_InitModule(void) {
 
 // Forget the cached list sizes and categories: lbl_80282480, lbl_8028247C and lbl_80282478 go to -1
 // (FE_CrAP_SetCurrentGender calls it, since the lists change with the gender).
-void FE_CrAP_ResetLastCategoryTables(void) {
+static void FE_CrAP_ResetLastCategoryTables(void) {
     int nPart;
     s32 i;
 
@@ -211,7 +211,7 @@ void FE_CrAP_CloseModule(void) {
 
 // The asset an asset takes its attributes from: for lock kind 28 the asset its nLock names,
 // otherwise itself.
-int sGetLinkedAssetID(int nAsset) {
+static int sGetLinkedAssetID(int nAsset) {
     CrAPAsset* pAsset = &lbl_80282460->pAssets[nAsset];
 
     if (pAsset->nLockKind == 28) {
@@ -221,7 +221,7 @@ int sGetLinkedAssetID(int nAsset) {
 }
 
 // The asset an asset takes its attributes from.
-CrAPAsset* sGetLinkedAsset(CrAPAsset* pAsset) {
+static CrAPAsset* sGetLinkedAsset(CrAPAsset* pAsset) {
     return FE_CrAP_GetAssetFromAssetIndex(sGetLinkedAssetID(FE_CrAP_GetAssetIndexFromAsset(pAsset)));
 }
 
@@ -256,7 +256,7 @@ s8 FE_CrAP_GetAssetGender(int nAsset) {
 }
 
 // Empty the profile's slot of the asset.
-void FE_CrAP_ClearEquippedAsset(CrAPAsset* pAsset) {
+static void FE_CrAP_ClearEquippedAsset(CrAPAsset* pAsset) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nSlot = pAsset->n2E;
 
@@ -266,7 +266,7 @@ void FE_CrAP_ClearEquippedAsset(CrAPAsset* pAsset) {
 }
 
 // Put the asset in its slot of the profile.
-void FE_CrAP_EquipAsset(CrAPAsset* pAsset) {
+static void FE_CrAP_EquipAsset(CrAPAsset* pAsset) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nSlot = pAsset->n2E;
 
@@ -298,7 +298,7 @@ int FE_CrAP_GetEquippedAsset(s16 nSlot) {
 }
 
 // Save the created golfer's body skin entries in the profile.
-void FE_CrAP_SaveBodySkinChoices(void) {
+static void FE_CrAP_SaveBodySkinChoices(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     Skin* pSkin = gpCrAPState->pShown->pChar->pSkin;
 
@@ -308,7 +308,7 @@ void FE_CrAP_SaveBodySkinChoices(void) {
 
 // Save the six club skins' part and set choices of the golfer being edited in the profile
 // (choices.aSkinParts, aSkinSets), as FE_CrAP_SaveBodySkinChoices does for the body.
-void FE_CrAP_SaveClubSkinChoices(void) {
+static void FE_CrAP_SaveClubSkinChoices(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     Skin* pSkin;
     int i;
@@ -324,7 +324,7 @@ void FE_CrAP_SaveClubSkinChoices(void) {
 
 // Part 13 (custom animations): take the asset's animation (its first variant's name) out of the
 // profile's animation list b, when it is there.
-void sTurnOffAnimation(CrAPAsset* pAsset, int b) {
+static void sTurnOffAnimation(CrAPAsset* pAsset, int b) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     char szName[16];
 
@@ -336,7 +336,7 @@ void sTurnOffAnimation(CrAPAsset* pAsset, int b) {
 
 // Take the asset (the one it takes its attributes from) off the golfer being edited and out of its
 // slot of the profile.
-void FE_CrAP_TurnOffAsset(CrAPAsset* pAsset) {
+static void FE_CrAP_TurnOffAsset(CrAPAsset* pAsset) {
     Skin* pSkin;
     CrAPAsset* pBase;
 
@@ -384,7 +384,7 @@ u8 FE_CrAP_IsAssetAvailableForUser(int nAsset) {
 // Part 13 (custom animations): take the asset's animation out of the profile's list b when it is
 // there; otherwise add it, and the menu golfer plays it with the asset's camera shot n114 unless it
 // already plays it.
-void sTurnOnAnimation(CrAPAsset* pAsset, int b) {
+static void sTurnOnAnimation(CrAPAsset* pAsset, int b) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     char szName[24];
 
@@ -404,7 +404,7 @@ void sTurnOnAnimation(CrAPAsset* pAsset, int b) {
 // arm and leg tattoos) variant i. Variants 1..5 are the profile's user logos 0..4, whose own set
 // "userlogo<n>" then gets its "square" or "wide" variant from the logo's shape. Saves the body skin
 // choices.
-void sTurnOnLogo(s16 nPart, int b, int i) {
+static void sTurnOnLogo(s16 nPart, int b, int i) {
     char szLogo[32];
     char szShape[32];
     u64 uSetId;
@@ -441,7 +441,7 @@ void sTurnOnLogo(s16 nPart, int b, int i) {
 // Part 18 (the body sliders): show the slider asset on the menu golfer. The golfer turns to the
 // front when the asset's n0 differs from the last one shown (kept by FE_SetLastCrAPAsset), then plays the
 // asset's animation n112 with its camera shot n114 unless that animation already plays.
-void sApplySlider(CrAPAsset* pAsset) {
+static void sApplySlider(CrAPAsset* pAsset) {
     FE_SetDelayTextureSwap(0, 0.0f);
     if (pAsset->n0 != FE_GetLastCrAPAsset()) {
         FE_SetCrapRotation(1, 0.0f);
@@ -467,7 +467,7 @@ void sApplySlider(CrAPAsset* pAsset) {
 // animations), otherwise at once, the golfer turning to the front when the part changes. The
 // replaced asset and this one are kept for FE_CrAP_RestoreLastRemovedAsset. Nothing for an asset
 // without a slot (n2E -1).
-void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset) {
+static void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset) {
     int nPart;
     u8 bLoop;
     s8 nPlay;
@@ -623,7 +623,7 @@ void FE_CrAP_RestoreLastRemovedAsset(void) {
 // The parts whose new asset FE_CrAP_TurnOnAsset shows under its animation with the texture swap
 // delayed (FE_SetDelayTextureSwap): headwear, shirts, pants and shorts (0..2), shoes and eyewear (7, 8), part
 // 12, watches and jewelry, miscellaneous (19, 20).
-u8 FE_CrAP_IsFadeOutCategory(int nPart) {
+static u8 FE_CrAP_IsFadeOutCategory(int nPart) {
     if ((u32)nPart <= 2 || (u32)(nPart - 7) <= 1 || nPart == 12 || nPart == 19 || nPart == 20) {
         return 1;
     }
@@ -733,7 +733,7 @@ int FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex(s16 nPart, int n) {
 // The entry of a part's list that shows category nCategory (-1: none), the reverse of
 // FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex. For a part with an "All ..." entry,
 // category j > 0 is entry j + 1 but the first category gives 0, the "All ..." entry.
-int FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID(s16 nPart, int nCategory) {
+static int FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID(s16 nPart, int nCategory) {
     s32 aCategories[64];
     int i;
     int nFound = 0;
@@ -830,7 +830,7 @@ CrAPAsset* FE_CrAP_GetAssetFromAssetIndex(int nAsset) {
 
 // The number of pAsset, an entry of the database's asset array (the reverse of
 // FE_CrAP_GetAssetFromAssetIndex).
-int FE_CrAP_GetAssetIndexFromAsset(CrAPAsset* pAsset) {
+static int FE_CrAP_GetAssetIndexFromAsset(CrAPAsset* pAsset) {
     return pAsset - lbl_80282460->pAssets;
 }
 
@@ -871,7 +871,7 @@ void FE_CrAP_RegisterStreamClients(void) {
 
 // Note each part's first asset in lbl_80282474 (0 when the part has none); the list functions start
 // their scans there (FE_CrAP_GetFirstCategoryAssetID).
-void FE_CrAP_SetupFirstAssetIDs(void) {
+static void FE_CrAP_SetupFirstAssetIDs(void) {
     int nPart;
     int i;
     for (nPart = 0; nPart < CRAP_NUM_PARTS; nPart++) {
@@ -886,7 +886,7 @@ void FE_CrAP_SetupFirstAssetIDs(void) {
 }
 
 // The index of a part's first asset, as FE_CrAP_SetupFirstAssetIDs found it (0 when the part has none).
-int FE_CrAP_GetFirstCategoryAssetID(s16 nPart) {
+static int FE_CrAP_GetFirstCategoryAssetID(s16 nPart) {
     return lbl_80282474[nPart];
 }
 
@@ -899,7 +899,7 @@ void FE_CrAP_UnRegisterStreamClients(void) {
 // The 'CR_A' stream handler: the object's data becomes the asset array (0x118 bytes each),
 // byte-swapped; the object is kept for FE_CrAP_CloseModule to free, and FE_CrAP_PostAssetsLoad
 // runs.
-void FE_CrAP_LoadAssetsFromStream(TStreamData* pObject) {
+static void FE_CrAP_LoadAssetsFromStream(TStreamData* pObject) {
     if (pObject != NULL) {
         lbl_80282460->pAssets = (CrAPAsset*)pObject->pData;
         lbl_80282460->nAssets = pObject->uSize / sizeof(CrAPAsset);
@@ -912,7 +912,7 @@ void FE_CrAP_LoadAssetsFromStream(TStreamData* pObject) {
 // The 'CR_S' stream handler: the object's data becomes the names the assets use (categories,
 // colours, animations, camera shots, unlock texts); the object is kept for FE_CrAP_CloseModule to
 // free.
-void FE_CrAP_LoadStringsFromStream(TStreamData* pObject) {
+static void FE_CrAP_LoadStringsFromStream(TStreamData* pObject) {
     if (pObject != NULL) {
         lbl_80282460->pStrings = (char*)pObject->pData;
         lbl_80282460->uStringsSize = pObject->uSize;
@@ -922,7 +922,7 @@ void FE_CrAP_LoadStringsFromStream(TStreamData* pObject) {
 }
 
 // With the assets loaded: index the parts and pick the day's random assets.
-void FE_CrAP_PostAssetsLoad(void) {
+static void FE_CrAP_PostAssetsLoad(void) {
     FE_CrAP_SetupFirstAssetIDs();
     FE_SetupSaleInfo();
 }
@@ -1230,7 +1230,7 @@ void FE_CrAP_GetPartVariantName(s16 nPart, int b, int i, char* pName) {
 
 // Copy the name of the asset's first variant id. The ids are byte-swapped for the lookup and swapped
 // back after.
-void FE_CrAP_GetAssetVariantName(CrAPAsset* pAsset, char* pName) {
+static void FE_CrAP_GetAssetVariantName(CrAPAsset* pAsset, char* pName) {
     u64 nId;
     u8* pSrc;
 
@@ -1298,7 +1298,7 @@ int FE_CrAP_GetNumberUniqueGeometries(s16 nPart, int b) {
 }
 
 // Swap every asset from the disc's byte order.
-void CrAPAssetsByteSwap(void) {
+static void CrAPAssetsByteSwap(void) {
     u8* pSrc;
     u8* pDst;
     u32 i;
@@ -1324,12 +1324,12 @@ void CrAPAssetsByteSwap(void) {
 
 // Run when the 'CR_S' names have loaded, as FE_CrAP_PostAssetsLoad is for the assets; empty in this
 // build.
-void FE_CrAP_PostStringsLoad(void) {
+static void FE_CrAP_PostStringsLoad(void) {
 }
 
 // After putting on a part 9 or part 1 asset, switch the body skin's set "wire" (part 9) or "hands"
 // (part 1) to its "nowire" variant.
-void FE_CheckSpecialCaseConnections(CrAPAsset* pAsset) {
+static void FE_CheckSpecialCaseConnections(CrAPAsset* pAsset) {
     s16 nPart = pAsset->nPart;
     s32 nSet;
     Skin* pSkin;
@@ -1408,7 +1408,7 @@ u8 FE_IsValidCurrentGender(s8 n) {
 
 // An asset of category nCategory fits the category a part's list shows (nWanted); a part with an
 // "All ..." entry shows every category for -1.
-u8 FE_IsMatchingSubCategory(s16 nPart, int nCategory, int nWanted) {
+static u8 FE_IsMatchingSubCategory(s16 nPart, int nCategory, int nWanted) {
     if (lbl_801932C8[nPart][0] != '\0') {
         return nWanted == -1 || nCategory == nWanted;
     }
@@ -1549,7 +1549,7 @@ u8 FE_CrAP_GetUnlockMessageFrom(s16 nPart, int b, int i, char* pDst) {
 
 // A club asset (a category FE_CrAP_GetClubSkinsForAsset knows): put it on all six club skins, not only
 // the ones its category uses. 0 when it is not a club asset or the golfer has no club skins.
-u8 FE_CrAP_TryClubSwappingAsset(CrAPAsset* pAsset) {
+static u8 FE_CrAP_TryClubSwappingAsset(CrAPAsset* pAsset) {
     Skin* apSkins[6];
     int nSkins;
     int i;
@@ -1575,7 +1575,7 @@ u8 FE_CrAP_TryClubSwappingAsset(CrAPAsset* pAsset) {
 // Put the club skins an asset's category goes on into apSkins; how many (0: not a club category, or
 // no menu golfer with club skins). Of the six skins (0 drivers, 1 fairway woods, 2 putters, 3 and 4
 // irons, 5 wedges), shafts and grips go on all six.
-int FE_CrAP_GetClubSkinsForAsset(CrAPAsset* pAsset, Skin** apSkins) {
+static int FE_CrAP_GetClubSkinsForAsset(CrAPAsset* pAsset, Skin** apSkins) {
     char* szCategory = FE_CrAP_GetStringFromTable(pAsset->nCategory);
 
     if (gpCrAPState->pShown == NULL || gpCrAPState->pShown->pChar == NULL ||
@@ -1618,7 +1618,7 @@ int FE_CrAP_GetClubSkinsForAsset(CrAPAsset* pAsset, Skin** apSkins) {
 // A part 12 asset of the category "balls": pass its ball's name (its first set variant) to
 // FE_QueueBallChange and store the ball's index (DynObj_GetGolfBallLogoIndex) in the profile's
 // nGolferOutfit; 1 when done. 0 for any other asset, or when there is no menu golfer with club skins.
-u8 FE_CrAP_TryBallSwappingAsset(CrAPAsset* pAsset) {
+static u8 FE_CrAP_TryBallSwappingAsset(CrAPAsset* pAsset) {
     char szName[16];
     char* szCategory;
     s8 nBall;
@@ -1642,7 +1642,7 @@ u8 FE_CrAP_TryBallSwappingAsset(CrAPAsset* pAsset) {
 }
 
 // Put the asset on a skin: each of its parts the skin has gets the asset's variant.
-void FE_CrAP_ApplyAssetParts(CrAPAsset* pAsset, Skin* pSkin) {
+static void FE_CrAP_ApplyAssetParts(CrAPAsset* pAsset, Skin* pSkin) {
     int i;
     s32 nPart;
     s32 nVariant;
@@ -1658,7 +1658,7 @@ void FE_CrAP_ApplyAssetParts(CrAPAsset* pAsset, Skin* pSkin) {
 
 // Put the asset's sets on a skin: each of its four sets the skin has gets the asset's variant and
 // option; SkinPart_DropSetVariantTextures gets them too when SkinPart_GetChangeAllCopies is set.
-void FE_CrAP_ApplyAssetSets(CrAPAsset* pAsset, Skin* pSkin) {
+static void FE_CrAP_ApplyAssetSets(CrAPAsset* pAsset, Skin* pSkin) {
     s32 nSet;
     s32 nVariant;
     s32 nOption;
@@ -1680,7 +1680,7 @@ void FE_CrAP_ApplyAssetSets(CrAPAsset* pAsset, Skin* pSkin) {
 
 // FE_CrAP_ApplyAssetSets for a club skin: a set that has a "DefaultL" variant gets that one instead
 // when the profile's choices.bLeftHanded is 1.
-void FE_CrAP_ApplyAssetSetsToClubSkin(CrAPAsset* pAsset, Skin* pSkin) {
+static void FE_CrAP_ApplyAssetSetsToClubSkin(CrAPAsset* pAsset, Skin* pSkin) {
     s32 nSet;
     s32 nVariant;
     s32 nDefaultL;
@@ -1706,7 +1706,7 @@ void FE_CrAP_ApplyAssetSetsToClubSkin(CrAPAsset* pAsset, Skin* pSkin) {
 }
 
 // Take the asset's parts off a skin: each goes back to variant 0.
-void FE_CrAP_RemoveAssetParts(CrAPAsset* pAsset, Skin* pSkin) {
+static void FE_CrAP_RemoveAssetParts(CrAPAsset* pAsset, Skin* pSkin) {
     int i;
     s32 nPart;
 
@@ -1722,7 +1722,7 @@ void FE_CrAP_RemoveAssetParts(CrAPAsset* pAsset, Skin* pSkin) {
 
 // Take the asset's sets off a skin: each goes back to its "Defaults" variant (or variant 0 when it
 // has none). Nothing for a NULL asset.
-void FE_CrAP_RemoveAssetSets(CrAPAsset* pAsset, Skin* pSkin) {
+static void FE_CrAP_RemoveAssetSets(CrAPAsset* pAsset, Skin* pSkin) {
     int i;
     int nSet;
     s32 nVariant;
@@ -1998,7 +1998,7 @@ void FE_SendHintIntStringInt(int nMsg, s32 nA, char* szB, s32 nC) {
 }
 
 // Point the string value pArg holds at sz.
-int FE_SetHintString(MsgArg* pArg, char* sz) {
+static int FE_SetHintString(MsgArg* pArg, char* sz) {
     ((MsgString*)pArg->p)->pStr = sz;
     ((MsgString*)pArg->p)->nLen = strlen(sz);
     return 0;

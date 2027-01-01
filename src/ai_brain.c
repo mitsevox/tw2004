@@ -10,8 +10,8 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-void Golfer_ClampModifiers(Player* pPlayer);
-void fn_8002B020_OnTargetChosen(int nPlayer);
+static void Golfer_ClampModifiers(Player* pPlayer);
+static void fn_8002B020_OnTargetChosen(int nPlayer);
 
 // ---- per-shot modifiers (CPU only) ------------------------------------------------------------
 
@@ -20,7 +20,7 @@ void fn_8002B020_OnTargetChosen(int nPlayer);
 // gets (+10 at one over, +20 per stroke beyond); in game mode 4, while player 1 leads player 0 in
 // holes won, every modifier but power (random) drops 5 per hole of the lead; otherwise every
 // modifier is a random -5..+4. Aggression moves the other way in the level and over-par cases.
-void AI_SetShotModifiers(int nPlayer) {
+static void AI_SetShotModifiers(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
     int     nPar, nHole, nStrokes;
     s8      nLevel;
@@ -108,7 +108,7 @@ void AI_SetShotModifiers(int nPlayer) {
         (pPlayer)->attrMod[nAttr] = 10 - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);       \
     }
 
-void Golfer_ClampModifiers(Player* pPlayer) {
+static void Golfer_ClampModifiers(Player* pPlayer) {
     CLAMP_ATTR(pPlayer, ATTR_POWER, 110);
     CLAMP_ATTR(pPlayer, ATTR_IQ, 110);
     CLAMP_ATTR(pPlayer, ATTR_AGGRESSION, 110);
@@ -181,7 +181,7 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
 }
 
 // Empty; Shot_Plan calls it for a CPU after its target choice.
-void fn_8002B020_OnTargetChosen(int nPlayer) {
+static void fn_8002B020_OnTargetChosen(int nPlayer) {
 }
 
 // ---- the CPU's shot rehearsal ---------------------------------------------------------------------

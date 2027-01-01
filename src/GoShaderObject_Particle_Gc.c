@@ -114,9 +114,9 @@ void fn_800944F8(SD_SShaderObject_Static* pObject) {
     Circular_MemFreeFunc(pSys);
 }
 
-void fn_800950CC(f32 s, f32 t);
-void fn_800950DC(int r, int g, int b, int a);
-void fn_800950F4(f32 x, f32 y, f32 z);
+static void fn_800950CC(f32 s, f32 t);
+static void fn_800950DC(int r, int g, int b, int a);
+static void fn_800950F4(f32 x, f32 y, f32 z);
 
 // fake match: an identity inline for fn_80094534's colour bytes; its parameter is a frontend
 // variable numbered above the (u8) argument temps, which gives the original's registers for them
@@ -144,8 +144,8 @@ static inline f32 fn_80094534_Calc(f32 x, f32 y) {
 // plus its own velocity's difference from v60 eased out by 1 / (1 + f50 t)^4; it is skipped when
 // it ends up behind the camera. Its size, colour and alpha run linearly with time within limits,
 // and it spins by f18 + f1C t turns.
-void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
-                 u32 n) {
+static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
+                        u32 n) {
     // fake match: this declaration order (found by search) sets the float register allocation
     f32 fSin;
     f32 fDiff;
@@ -315,7 +315,7 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
 // The buffer not being drawn is rebuilt from the one drawn last: its own live particles age by
 // fStep and those past the lifetime are dropped; then the particles the other buffer has beyond
 // them are carried over, aged by fCarried.
-void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+static void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     f32* pAge;
     u32 nStart;
     u32 i;
@@ -383,7 +383,7 @@ void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 // Emits pMsg's particles after the live ones of the buffer not being drawn (at most as many as
 // fit, less one). Their ages run from fAgeSpread down; unless the settings' flag 0x1000 keeps a
 // slot whose f18 is not 1024, each gets a new position and velocity through the matrix.
-void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+static void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
     u32 i;
     u32 nTotal;
     ParticleSystem* pSys;
@@ -456,19 +456,19 @@ void fn_80095088(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 
 // The vertex writes for fn_80094534's quads, straight to the GX FIFO: a texture coordinate, a
 // colour and a position.
-void fn_800950CC(f32 s, f32 t) {
+static void fn_800950CC(f32 s, f32 t) {
     *(f32*)0xCC008000 = s;
     *(f32*)0xCC008000 = t;
 }
 
-void fn_800950DC(int r, int g, int b, int a) {
+static void fn_800950DC(int r, int g, int b, int a) {
     *(volatile u8*)0xCC008000 = r;
     *(volatile u8*)0xCC008000 = g;
     *(volatile u8*)0xCC008000 = b;
     *(volatile u8*)0xCC008000 = a;
 }
 
-void fn_800950F4(f32 x, f32 y, f32 z) {
+static void fn_800950F4(f32 x, f32 y, f32 z) {
     *(f32*)0xCC008000 = x;
     *(f32*)0xCC008000 = y;
     *(f32*)0xCC008000 = z;

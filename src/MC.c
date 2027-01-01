@@ -13,18 +13,19 @@
 #include "frontend/uistudio.h"
 #include "core/easb.h"
 
-s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile);
-s32 fn_800A2248(s32 nPort, s32 nSlot);
-s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
-s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
-void MC_FillCRCTable(void);
-int fn_800A1758(MCCardPos* pPos);
-s32 fn_800A2630(MCCardPos* pPos);
-s32 MC_MemoryRequiredForOptions(MCCardPos* pPos);
-s32 fn_800A26A0(MCCardPos* pPos);
-s32 fn_800A270C(MCCardPos* pPos);
-s32 fn_800A2668(MCCardPos* pPos);
-s32 fn_800A2740(MCCardPos* pPos);
+static u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer);
+static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile);
+static s32 fn_800A2248(s32 nPort, s32 nSlot);
+static s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
+static s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
+static void MC_FillCRCTable(void);
+static int fn_800A1758(MCCardPos* pPos);
+static s32 fn_800A2630(MCCardPos* pPos);
+static s32 MC_MemoryRequiredForOptions(MCCardPos* pPos);
+static s32 fn_800A26A0(MCCardPos* pPos);
+static s32 fn_800A270C(MCCardPos* pPos);
+static s32 fn_800A2668(MCCardPos* pPos);
+static s32 fn_800A2740(MCCardPos* pPos);
 
 u32 lbl_8018C7C8[4] = {0x98, 0xA0, 0, 0xB0};
 
@@ -56,7 +57,7 @@ u8 MC_LoadInitialUser(void) {
 // Merge a save's record tables into the game's: every entry the game's tables do not already hold
 // is offered to them (HighScoreRecords_CheckRecord) as nobody's. The course and the mode are
 // switched to reach each table, then put back.
-void MC_MergeRecords(SaveRecords* pRecords) {
+static void MC_MergeRecords(SaveRecords* pRecords) {
     int nMode;
     int nCourse;
     int nHoleNum;
@@ -481,7 +482,7 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
 }
 
 // Note in the card's MCCardState which replays the save on it holds.
-void MC_RefreshMCReplayInfo(s32 nPort, s32 nSlot) {
+static void MC_RefreshMCReplayInfo(s32 nPort, s32 nSlot) {
     MCCardState* pState;
     s32 nMount;
     int i;
@@ -560,7 +561,7 @@ s32 MC_DeleteSaveGame(s32 nPort, s32 nSlot) {
 }
 
 // The profile in pImage named szName (any case), or -15. nPort and nSlot are not used.
-s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage) {
+static s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage) {
     int i;
     int bFound;
     if (szName == NULL) return -15;
@@ -579,7 +580,7 @@ s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* p
 }
 
 // Where to save the profile named szName in pImage: its own slot, else the first free one, else -36.
-s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage) {
+static s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage) {
     s32 nProfile;
     int i;
     nProfile = MC_FindUserInSaveGame(nPort, nSlot, szName, pImage);
@@ -767,7 +768,7 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
 // Load the save on the card and take the profile it was last saved from (n4D0C0) into profile
 // nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets its
 // CrAP info reset and its created golfer's model set to 7.
-s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
+static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     s32 nMount;
     s32 nResult;
 
@@ -852,12 +853,12 @@ s32 MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName) {
 }
 
 // Whether the card at pPos holds the save file (one of the file functions in lbl_8018C7D8).
-int fn_800A1758(MCCardPos* pPos) {
+static int fn_800A1758(MCCardPos* pPos) {
     return fn_800A2248(pPos->nPort, pPos->nSlot) == 0;
 }
 
 // Read the names of the profiles saved on the card into its MCCardState, for the menus.
-void MC_RefreshMCUserInfo(s32 nPort, s32 nSlot) {
+static void MC_RefreshMCUserInfo(s32 nPort, s32 nSlot) {
     MCCardState* pState;
     s32 nMount;
     int i;
@@ -926,13 +927,13 @@ s32 MC_GetNumUser(MCCardPos* pPos) {
     return nCount;
 }
 
-void fn_800A19F4(void) {
+static void fn_800A19F4(void) {
 }
 
 // ---- reading the 'eagm' text: lines end in '\r\n', the buffer ends in 0xFF (-1 as a char) ----
 
 // The length of the line at p.
-s32 MC_StringLength(const char* p) {
+static s32 MC_StringLength(const char* p) {
     s32 nLen = 0;
     while (*p != '\r' && *p != -1) {
         nLen++;
@@ -942,7 +943,7 @@ s32 MC_StringLength(const char* p) {
 }
 
 // Skip white space; NULL at the end of the buffer.
-char* MC_SkipLeadingSpaces(char* p) {
+static char* MC_SkipLeadingSpaces(char* p) {
     while (*p != -1 && isspace(*p)) {
         p++;
     }
@@ -954,7 +955,7 @@ char* MC_SkipLeadingSpaces(char* p) {
 
 // The next line's text, past its white space; NULL at the end of the buffer or at the line
 // "END_OF_FILE".
-char* MC_SkipToNextLine(char* p) {
+static char* MC_SkipToNextLine(char* p) {
     char* pLine;
     while (*p != '\n' && *p != -1) {
         p++;
@@ -970,7 +971,7 @@ char* MC_SkipToNextLine(char* p) {
 }
 
 // How many lines follow p before the next one that starts with a quote.
-s32 MC_CountSlusNumbers(char* p) {
+static s32 MC_CountSlusNumbers(char* p) {
     s32 nLines = 0;
     u8 bFound;
     p = MC_SkipToNextLine(p);
@@ -987,7 +988,7 @@ s32 MC_CountSlusNumbers(char* p) {
 }
 
 // How many lines from p on start with a quote.
-s32 MC_CountTitles(char* p) {
+static s32 MC_CountTitles(char* p) {
     s32 nQuoted = 0;
     while (p != NULL) {
         if (*p == '"') {
@@ -1011,7 +1012,7 @@ void MC_FreeEAGameList(void) {
 }
 
 // Trim szText in place: the white space at both ends, a final 0xFF, and every quote.
-void MC_CleanGameString(char* szText) {
+static void MC_CleanGameString(char* szText) {
     char aBuf[0x40];
     s32 nLen;
     char* pStart;
@@ -1184,7 +1185,7 @@ s32 fn_800A2194(s32 nPort, s32 nSlot) {
 }
 
 // Whether the card holds the save file (0), or why not.
-s32 fn_800A2248(s32 nPort, s32 nSlot) {
+static s32 fn_800A2248(s32 nPort, s32 nSlot) {
     s32 nMount;
     s32 nResult;
     nMount = MC_MountCard(nPort, nSlot);
@@ -1225,8 +1226,10 @@ u8 MC_SaveGameIsValid(void* pData, SaveTrailer* pTrailer) {
     return 1;
 }
 
-// The save's CRC-32, over the table MC_FillCRCTable builds.
-u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer) {
+// The save's CRC-32, over the table MC_FillCRCTable builds: pData up to pTrailer's uChecksum, the
+// mark included. uChecksum is set to 0 while it runs and put back after, though the sum stops
+// short of it.
+static u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer) {
     u32 i;
     u8* p = pData;
     u32 nLen = (u8*)&pTrailer->uChecksum - p;
@@ -1243,7 +1246,7 @@ u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer) {
 // Build the CRC table, at start-up (fn_800A2064). It shifts right but uses the polynomial's
 // unreflected form 0x04C11DB7 (the usual table takes 0xEDB88320), so this is not the standard
 // CRC-32; the game only ever checks its own sums with it.
-void MC_FillCRCTable(void) {
+static void MC_FillCRCTable(void) {
     u32 i;
     u32 uCrc;
     int k;
@@ -1275,30 +1278,30 @@ s32 MC_GetNumEATitles(void) {
 // Op 3 of this file's lbl_8018C7D8, one per save kind (fn_800A2630 options, fn_800A26A0 user,
 // fn_800A2668 replay), all three the same test: whether the save file on the card is bad data
 // (MC_ERR_BADDATA from fn_8009EE28, which mounts the card and checks the file and its backup).
-s32 fn_800A2630(MCCardPos* pPos) {
+static s32 fn_800A2630(MCCardPos* pPos) {
     return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
-s32 fn_800A2668(MCCardPos* pPos) {
+static s32 fn_800A2668(MCCardPos* pPos) {
     return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
-s32 fn_800A26A0(MCCardPos* pPos) {
+static s32 fn_800A26A0(MCCardPos* pPos) {
     return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
 // Op 4 of this file's lbl_8018C7D8, one per save kind: the blocks save kind 0 (options), 1 (user)
 // or 2 (replay) needs on the card (MC_BlocksNeededForSave's last argument);
 // MC_CallActionFnMemoryRequired hands it to startUp.c.
-s32 MC_MemoryRequiredForOptions(MCCardPos* pPos) {
+static s32 MC_MemoryRequiredForOptions(MCCardPos* pPos) {
     return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, 0);
 }
 
-s32 fn_800A270C(MCCardPos* pPos) {
+static s32 fn_800A270C(MCCardPos* pPos) {
     return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, 1);
 }
 
-s32 fn_800A2740(MCCardPos* pPos) {
+static s32 fn_800A2740(MCCardPos* pPos) {
     return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, 2);
 }
 

@@ -205,6 +205,11 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | startUp.c AudAram_AllocStreamBuffer | with all eight stream buffers taken it answers the address of their end, not the 0 Voc_Alloc tests for: a ninth streamed voice would load its sound into the ARAM after them | whether more than eight streamed voices ever play at once |
 | startUp.c Startup_GetCurrentCardStatus | its last test indexes gStartupCardStatus by the port twice: for port 1 it reads the word past the table | nothing in play: the test also needs Startup_AreAllSlotsEmpty, which has already answered 0 |
 | hlaudsession.c Ses_AllocBankHdr | for a memory other than 0 or 1 the function reaches its end without returning a value; UStream.c passes it the chunk's id, any but 2 (the stream file's header) | whether any 'SONO' header chunk on the disc has an id other than 0, 1 or 2 |
+| GoGolfCam.c GolfCamera_ProcessFECamera | pShown is tested for NULL before the shot is picked, then pShown->bLoaded is read without a test | whether the create-a-golfer camera ever runs with no golfer shown |
+| GoGolfCam.c GolfCamera_SwitchCrAPCamera | pShown is tested for NULL when the named shot is looked up, then pShown->nGolferId and bLoaded are read without a test | whether the menus switch the camera with no golfer shown |
+| GoGolfCam.c GolfCamera_UpdateSuperZoomCamera | script.pShot is tested for NULL, then script.pShot->pPrev is read without a test | whether the super zoom can run with no current shot |
+| animblender.c SKABlender_AddBlenderData | with *ppNode NULL it reads nFormat through NULL, sets up a node over the caller's 4-byte slot (0x2C bytes) and then stores pNew through NULL | no caller found passes an empty slot |
+| uiObject.c UI_Obj_RenderBoostUI | after the spin model is drawn, the saved mRotation goes back into mScale and the saved mScale into mRotation, so the two change places every frame it is drawn | whether the model's two matrices ever differ |
 
 Checked and not bugs
 --------------------

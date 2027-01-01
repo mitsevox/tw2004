@@ -16,14 +16,14 @@ s32 gBattleClubLostThisHole[5] = {26, 26, 26, 26, 26}; // per player: the club t
 s32 gBattleHoleWinner = 5;              // the player who won the last hole (5 = nobody)
 u8  gBattleShowClubAddRemove;           // the end of the hole offers the winner a club
 
-void GameModeBattle_Shutdown(void);
-void GameModeBattle_StartGamePostData(void);
-u8   GameModeBattle_GameFinished(u8 bCheck);
-void GameModeBattle_EndHole(void);
-void GameModeBattle_EndGame(void);
-u8   GameModeBattle_ClubIsRequired(int nClub);
-void GameModeBattle_SaveClubSetup(void);
-void GameModeBattle_RestoreClubSetup(void);
+static void GameModeBattle_Shutdown(void);
+static void GameModeBattle_StartGamePostData(void);
+static u8   GameModeBattle_GameFinished(u8 bCheck);
+static void GameModeBattle_EndHole(void);
+static void GameModeBattle_EndGame(void);
+static u8   GameModeBattle_ClubIsRequired(int nClub);
+static void GameModeBattle_SaveClubSetup(void);
+static void GameModeBattle_RestoreClubSetup(void);
 
 // Game mode 25's setup (GM_SetModeType, GameRound.c): installs the mode's callbacks (match play's
 // next golfer, honors, hole-finished and playoff; Battle's own game-finished, end-hole, end-game,
@@ -50,20 +50,20 @@ void GameModeBattle_Init(void) {
 
 // pfnShutdown: every player's bag goes back to how it was at the round's start
 // (GameModeBattle_RestoreClubSetup), so the clubs taken in the match are not lost.
-void GameModeBattle_Shutdown(void) {
+static void GameModeBattle_Shutdown(void) {
     GameModeBattle_RestoreClubSetup();
 }
 
 // pfnStartGamePostData, when the round starts after the players are set up: saves every player's
 // bag (GameModeBattle_SaveClubSetup) to restore it at shutdown and to know which clubs can be won
 // back.
-void GameModeBattle_StartGamePostData(void) {
+static void GameModeBattle_StartGamePostData(void) {
     GameModeBattle_SaveClubSetup();
 }
 
 // The usual match-play end, or a player with at most one club
 // left to lose who has just lost a hole.
-u8 GameModeBattle_GameFinished(u8 bCheck) {
+static u8 GameModeBattle_GameFinished(u8 bCheck) {
     if (GameModeMatch_GameFinished(bCheck)) {
         return 1;
     }
@@ -79,7 +79,7 @@ u8 GameModeBattle_GameFinished(u8 bCheck) {
 // when the hole is halved). A won hole lets the winner take a club (gBattleShowClubAddRemove)
 // unless the match is now over. The clubs lost on the hole before are forgotten
 // (gBattleClubLostThisHole back to 26).
-void GameModeBattle_EndHole(void) {
+static void GameModeBattle_EndHole(void) {
     gBattleShowClubAddRemove = 0;
     gBattleHoleWinner = 5;
     if (Player_IsHoled(0) &&
@@ -112,7 +112,7 @@ void GameModeBattle_EndHole(void) {
 // active profile has the game counted as won (EASBio_SetCurrentGameWon) and, when
 // GM_Earnings_GetStrokeWinnings pays anything, gets the money (GUI message 0x6B with the base
 // prize, GM_Earnings_AwardMoney, and money.n14).
-void GameModeBattle_EndGame(void) {
+static void GameModeBattle_EndGame(void) {
     int nPrize;
     int nWinner;
     int nLoser;
@@ -161,7 +161,7 @@ void GameModeBattle_EndGame(void) {
 }
 
 // Whether club nClub can never be taken: the 5-iron (13), the sand wedge (21) and the putter (25).
-u8 GameModeBattle_ClubIsRequired(int nClub) {
+static u8 GameModeBattle_ClubIsRequired(int nClub) {
     u8 bRequired = 0;
     if ((1 << nClub) & 0x2202000) {
         bRequired = 1;
@@ -203,7 +203,7 @@ void GameModeBattle_AddClub(int nPlayer, int nClub) {
 
 // Saves every player's bag (golfer.uBagMask, into gBattleStartBagMask) and how many clubs it holds
 // (gBattleStartClubCount), at the round's start.
-void GameModeBattle_SaveClubSetup(void) {
+static void GameModeBattle_SaveClubSetup(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         *(u32*)((u8*)gBattleStartBagMask + i * sizeof(u32)) = PLAYER(i)->golfer.uBagMask;
@@ -212,7 +212,7 @@ void GameModeBattle_SaveClubSetup(void) {
 }
 
 // Puts every player's bag back as GameModeBattle_SaveClubSetup saved it (gBattleStartBagMask).
-void GameModeBattle_RestoreClubSetup(void) {
+static void GameModeBattle_RestoreClubSetup(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         PLAYER(i)->golfer.uBagMask = *(u32*)((u8*)gBattleStartBagMask + i * sizeof(u32));

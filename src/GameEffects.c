@@ -19,9 +19,9 @@
 #include "game/earnings.h"
 #include "sitdev.h"
 
-void  GameEffects_RenderPredictedGB(void);
-void  GameEffects_RenderScriptedGB(void);
-void  GameEffects_DrawLetterBoxes(f32 fHeight);
+static void  GameEffects_RenderPredictedGB(void);
+static void  GameEffects_RenderScriptedGB(void);
+static void  GameEffects_DrawLetterBoxes(f32 fHeight);
 
 GameEffects gGameEffects;   // the effects state (game.h; GameManager, GoGolfCam and others read it)
 
@@ -506,7 +506,7 @@ void GameEffects_RenderGameBreakerEffects(void) {
 // putt) or 4 (any other shot) of the look-ahead ball across the ground and the letterbox is not
 // closing, off otherwise; the letterbox drawn (growing to 0.15 of the screen over the first 0.8 s);
 // fGBTime advanced, or run down while closing until the GameBreaker is over (half time off).
-void GameEffects_RenderPredictedGB(void) {
+static void GameEffects_RenderPredictedGB(void) {
     f32 fHeight;
     f32 fDist;
     f32 v[3];
@@ -551,7 +551,7 @@ void GameEffects_RenderPredictedGB(void) {
 // GameEffects_ScriptedGameBreakerBallHitTrigger), then down. From bBallHit on the letterbox is drawn
 // (growing to 0.15 of the screen over 0.8 s) and fGBTime advances, or runs down while closing until
 // the GameBreaker is over.
-void GameEffects_RenderScriptedGB(void) {
+static void GameEffects_RenderScriptedGB(void) {
     f32 fHeight;
     if (gGameEffects.bBallHit) {
         gGameEffects.f24 -= gSession.fFrameTime;
@@ -578,7 +578,7 @@ void GameEffects_RenderScriptedGB(void) {
 
 // The letterbox: two half-transparent black bars fHeight high (a fraction of the screen) at the top
 // and the bottom, drawn without depth writes; the depth and alpha-test modes are put back after.
-void GameEffects_DrawLetterBoxes(f32 fHeight) {
+static void GameEffects_DrawLetterBoxes(f32 fHeight) {
     f32 colour[4];
     f32 xy[8];
     f32 uv[8];

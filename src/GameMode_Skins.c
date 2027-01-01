@@ -16,14 +16,14 @@
 s32 gSkinsCarryOver;                    // the money carried over by tied holes
 s32 gSkinsNumCarryOver;                 // the skins carried over by tied holes
 
-void GameModeSkins_StartGamePreData(void);
-void GameModeSkins_SetupNextGolfer(void);
-s32  GameModeSkins_GetHonors(int nPlayer);
-u8   GameModeSkins_HoleFinished(int nPlayer, u8 bCheck);
-u8   GameModeSkins_GameFinished(u8 bCheck);
-u8   GameModeSkins_GoToPlayoff(u8 bCheck);
-void GameModeSkins_EndHole(void);
-void GameModeSkins_EndGame(void);
+static void GameModeSkins_StartGamePreData(void);
+static void GameModeSkins_SetupNextGolfer(void);
+static s32  GameModeSkins_GetHonors(int nPlayer);
+static u8   GameModeSkins_HoleFinished(int nPlayer, u8 bCheck);
+static u8   GameModeSkins_GameFinished(u8 bCheck);
+static u8   GameModeSkins_GoToPlayoff(u8 bCheck);
+static void GameModeSkins_EndHole(void);
+static void GameModeSkins_EndGame(void);
 
 // Mode 2's setup (GM_SetModeType): this file's callbacks, b274 cleared, CPU players may concede, no
 // mulligans, no split screen, and nothing carried over.
@@ -50,7 +50,7 @@ void GameModeSkins_Init(void) {
 }
 
 // Mode 2's round start (pfnStartGamePreData): nothing is carried over (money or skins).
-void GameModeSkins_StartGamePreData(void) {
+static void GameModeSkins_StartGamePreData(void) {
     gSkinsCarryOver = 0;
     gSkinsNumCarryOver = 0;
 }
@@ -58,7 +58,7 @@ void GameModeSkins_StartGamePreData(void) {
 // Mode 2's next turn (pfnSetupNextGolfer, once every golfer waits): the player pfnGetHonors(5)
 // picks becomes the player whose turn it is (lbl_80282278) and goes to the pre-shot state (1);
 // every other player waits (19).
-void GameModeSkins_SetupNextGolfer(void) {
+static void GameModeSkins_SetupNextGolfer(void) {
     int i;
     lbl_80282278 = gpGame->pfnGetHonors(5);
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -74,7 +74,7 @@ void GameModeSkins_SetupNextGolfer(void) {
 // Only a player who can still win the hole (fewer strokes than the best holed score) is picked. On
 // the tee: a player who won a skin (nSkinsWon), latest hole first, then anyone on the tee;
 // otherwise the player farthest from the pin, off the green first.
-s32 GameModeSkins_GetHonors(int nPlayer) {
+static s32 GameModeSkins_GetHonors(int nPlayer) {
     int i;
     int h;
     TGD_TerrainInfo* pCourse;
@@ -156,7 +156,7 @@ s32 GameModeSkins_GetHonors(int nPlayer) {
 // Mode 2's hole-over test (pfnHoleFinished): not before someone has holed out; then the hole is
 // over once nobody still playing can tie the best holed score or, when two holed players share it,
 // beat it. nPlayer and bCheck are not read.
-u8 GameModeSkins_HoleFinished(int nPlayer, u8 bCheck) {
+static u8 GameModeSkins_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     int nBest = 5;
     int nSecond = 5;
@@ -199,7 +199,7 @@ u8 GameModeSkins_HoleFinished(int nPlayer, u8 bCheck) {
 // the only one selected, every player's scores are cleared and the tie message is queued. Outside
 // the playoff the game is over after the last selected hole unless GameModeSkins_GoToPlayoff starts
 // a playoff.
-u8 GameModeSkins_GameFinished(u8 bCheck) {
+static u8 GameModeSkins_GameFinished(u8 bCheck) {
     int nLeft;
     int h;
     int i;
@@ -253,7 +253,7 @@ u8 GameModeSkins_GameFinished(u8 bCheck) {
 // carried over); bCheck 1 only asks. The playoff notes whether the round was all 18 holes, plays
 // one random hole (not the current one) at a time, clears every player's scores and queues the tie
 // message. Returns 1 when there is a playoff.
-u8 GameModeSkins_GoToPlayoff(u8 bCheck) {
+static u8 GameModeSkins_GoToPlayoff(u8 bCheck) {
     int h;
     int i;
     int nHole;
@@ -312,7 +312,7 @@ u8 GameModeSkins_GoToPlayoff(u8 bCheck) {
 // nSkinsTotal total, the hole marked won and the skins at stake added to its nHolesWon; the
 // carry-over starts again. A tie carries the skin over (outside the playoff the hole's value at the
 // players' best earnings rating, and one more skin).
-void GameModeSkins_EndHole(void) {
+static void GameModeSkins_EndHole(void) {
     int i;
     int nBest = 5;
     int nSecond = 5;
@@ -351,7 +351,7 @@ void GameModeSkins_EndHole(void) {
 // with a message (0x6C) when it is not 0; the first such winner counts a game won for the EA Sports
 // Bio. In a ladder event, player 0 with more skins money than every other player wins it
 // (GameMode4_WinSkinsEvent).
-void GameModeSkins_EndGame(void) {
+static void GameModeSkins_EndGame(void) {
     int i;
     int nProfile;
     u8 bFirst = 1;

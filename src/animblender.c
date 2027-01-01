@@ -1,28 +1,24 @@
-// AnimBlender.c (EA's name: TW2005's GameCube build has the path
-// c:/dev/Golf_2005/Tigercode/Code/Golf/Animation/AnimBlender.c, and TW07's AnimBlender.c has these
-// functions in the same order, as C++ classes): blends a character's animations. A character has
-// two blend trees (SKABlendNode): the skeleton's, whose channels play skeletal clips (Clip; format
-// 0 pose buffers, SkelPose), and the morphs', whose channels play morph libraries (MtaLib,
-// mtalib.c; format 1 buffers, SkelPose1). In EA's words a blender (nType 1) mixes its two children
-// with a blend callback (SKABlender_BlendLinear) and a channel (nType 0, SKASourceNode) plays one
-// clip over a time window; nodes and pose buffers come from five pools. The animation player's
-// functions (EA's TSKATime) follow: SKATime_Update moves its time through the tree's
-// window, at which SKABlender_Update then poses the tree.
+// AnimBlender.c: blends a character's animations. A character has two blend trees (SKABlendNode):
+// the skeleton's, whose channels play skeletal clips (Clip; format 0 pose buffers, SkelPose), and
+// the morphs', whose channels play morph libraries (MtaLib, mtalib.c; format 1 buffers, SkelPose1).
+// A blender (nType 1) mixes its two children with a blend callback (SKABlender_BlendLinear) and a
+// channel (nType 0, SKASourceNode) plays one clip over a time window; nodes and pose buffers come
+// from five pools. The animation player's functions (TSKATime) follow: SKATime_Update moves its
+// time through the tree's window, at which SKABlender_Update then poses the tree.
 
 #include "character.h"
 #include "charstate.h"
 #include "golfer.h"
 #include "morphanim.h"
 
-int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
-int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
-f32  SKABlender_GetStartTime(SKABlendNode* pNode);
-f32  SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd);
-int  SKABlender_NumSKAsInBlender(SKABlendNode* pNode);
-f32  SKATime_CalcStep(TSKATime* pPlayer, f32 fT);
+static int  SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest);
+static int  SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime);
+static f32  SKABlender_GetStartTime(SKABlendNode* pNode);
+static f32  SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd);
+static int  SKABlender_NumSKAsInBlender(SKABlendNode* pNode);
+static f32  SKATime_CalcStep(TSKATime* pPlayer, f32 fT);
 
-// The pools (AnimBlender_InitModule), defined here last address first (CodeWarrior lays out .sbss
-// in reverse).
+// The pools (AnimBlender_InitModule).
 MemPoolPtr gSKAChannelPool;      // channels (nType 0, SKASourceNode, 0x34 bytes)
 MemPoolPtr gSKABlenderPool;      // blenders (nType 1, SKABlendNode, 0x2C bytes)
 MemPoolPtr gSKABlendDataPool;    // other node types (0x20 bytes: the fields before the union)
@@ -262,8 +258,7 @@ void SKABlender_AddBlenderData(Character* pChar, SKABlendNode* pNew, SKABlendNod
             SKABlender_AddBlenderData(NULL, pNew, ppNode, pInfo, pfnBlend, pNew->bFreeASAP);
         }
     } else {
-        // EA bug: *ppNode is NULL here, so this reads nFormat through NULL, sets up a node over
-        // ppNode's own slot and stores pNew through NULL; no caller passes an empty slot.
+        // no caller passes an empty slot
         SKABlendData_Init((SKABlendNode**)&ppNode, 1, (*ppNode)->nFormat, pfnBlend, bFreeASAP);
         (*ppNode)->u.blend.apChild[0] = pNew;
     }
@@ -274,7 +269,7 @@ void SKABlender_AddBlenderData(Character* pChar, SKABlendNode* pNew, SKABlendNod
 // Returns how many channels (clips) the tree under pNode plays, as SKABlender_NumSKAsInBlender
 // does, and points *pppOldest at the child slot of the one that ends first (left alone when it
 // already points at one that ends earlier).
-int SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest) {
+static int SKABlender_FindOldestChannel(SKABlendNode* pNode, SKABlendNode*** pppOldest) {
     int i = 0;
     int nSources = 0;
     SKABlendNode* pChild;
@@ -425,7 +420,7 @@ void SKABlender_Update(Character* pChar, SKABlendNode* pNode, CharModel* pModel,
 }
 
 // Which of pNode's children play at fTime: -1 neither, 0 or 1 that one, 2 both.
-int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
+static int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
     SKABlendNode* pChild;
     int i = 0;
     int nChannel = -1;
@@ -447,7 +442,7 @@ int SKABlender_GetCurrentChannel(SKABlendNode* pNode, f32 fTime) {
 }
 
 // The earliest start of pNode's children (0 without children).
-f32 SKABlender_GetStartTime(SKABlendNode* pNode) {
+static f32 SKABlender_GetStartTime(SKABlendNode* pNode) {
     f32 fStart = 1073741824.0f;
     int bFound = 0;
     SKABlendNode* pChild;
@@ -488,7 +483,7 @@ f32 SKABlender_GetEndTime(SKABlendNode* pNode) {
 // and pB, from the later start to the earlier end: from 0 to 1 when pA starts later (it fades in),
 // from 1 to 0 when pB does. With bOut, across the gap from the earlier end to the later start
 // instead. When one node lies inside the other, the weight w is folded to abs(2w - 1).
-f32 SKABlender_CalcBlendWeight(SKABlendNode* pA, SKABlendNode* pB, u8 bOut, f32 fTime) {
+static f32 SKABlender_CalcBlendWeight(SKABlendNode* pA, SKABlendNode* pB, u8 bOut, f32 fTime) {
     f32 fStart;
     f32 fEnd;
     int nLater;
@@ -604,7 +599,7 @@ f32 SKABlender_GetTagTime(SKABlendNode* pNode, u64 uEvent) {
     return fTime;
 }
 
-// Resets an animation player (EA's TSKATime): time, flags, play count and queued transition 0, time
+// Resets an animation player: time, flags, play count and queued transition 0, time
 // scale (fTimeScale) 1, and its ten entries chained both ways from p44.
 void SKATime_Init(TSKATime* pPlayer) {
     int i;
@@ -757,14 +752,14 @@ void SKATime_SetTime(u8* pAnim, f32 fTime) {
 }
 
 // A time that may be a code: -10000 is the end, -20000 now, -30000 the start.
-f32 SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd) {
+static f32 SKATime_MapTime(f32 fTime, f32 fNow, f32 fStart, f32 fEnd) {
     if (-10000.0f == fTime) return fEnd;
     if (-20000.0f == fTime) return fNow;
     if (-30000.0f == fTime) return fStart;
     return fTime;
 }
 
-// Cuts the tree at pNode off at fTime (EA's ClampT1). While pPlayer's time is inside the tree (a
+// Cuts the tree at pNode off at fTime. While pPlayer's time is inside the tree (a
 // child plays at it), the tree's end, the player's and each child's come down to fTime when later
 // (a channel's clip end fTo in proportion), those children are marked to be freed once they have
 // ended (bFreeASAP), and so is pNode. Otherwise the player's times go back to 0, the tree is given
@@ -824,7 +819,7 @@ u8 SKABlender_IsNotSingleSKA(SKABlendNode* pNode) {
 }
 
 // How many channels (clips) the tree under pNode plays.
-int SKABlender_NumSKAsInBlender(SKABlendNode* pNode) {
+static int SKABlender_NumSKAsInBlender(SKABlendNode* pNode) {
     int i = 0;
     int nNumBlends = 0;
     SKABlendNode* pChild;
@@ -913,7 +908,7 @@ void SKABlender_ClearMorph(SKABlendNode* pNode, s32 nMorph) {
 // (uFlags bit 3) or out (bit 4), the step is also scaled by fEase / fEaseTime, fEase climbing by
 // the step to fEaseTime (then bit 3 clears) or falling by it to fEaseFloor (at 0, bit 4 gives way
 // to the hold bit 0).
-f32 SKATime_CalcStep(TSKATime* pPlayer, f32 fT) {
+static f32 SKATime_CalcStep(TSKATime* pPlayer, f32 fT) {
     f32 fStep = fT * pPlayer->fTimeScale;
 
     if (pPlayer->uFlags & 8) {

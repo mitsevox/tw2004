@@ -26,13 +26,13 @@ f32* gpUIPolyColourMul;                 // } UIPoly_Draw for UIPoly_TintVertex
 struct TexEntry* gpUILoadingBarTexture; // } the loading bar's texture and its bank
 struct TexBank*  gpUILoadingBarBank;    // } (UI_LoadLoadingBarTexture)
 
-void LLMath_Add(f32* pA, f32* pB, f32* pOut);
-void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
-void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep);
-void UIPoly_Draw(FEQuad* pQuad);
-void UI_DrawLoadingBarTile(int nPoint);
-void UI_ShowLoadingBarTile(s32 nTile);
-void UI_FadeInLoadingScreen(int nFrames);
+static void LLMath_Add(f32* pA, f32* pB, f32* pOut);
+static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
+static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep);
+static void UIPoly_Draw(FEQuad* pQuad);
+static void UI_DrawLoadingBarTile(int nPoint);
+static void UI_ShowLoadingBarTile(s32 nTile);
+static void UI_FadeInLoadingScreen(int nFrames);
 static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p);
 
 u8 gbUIFirstMenuDraw = 1;               // cleared on the first menu draw (UI_ClearFirstMenuDraw)
@@ -50,7 +50,7 @@ static f32 fe_movies_StrippedFn(f32 x) {
 
 // Copy pSrc to pDst with its colour tinted to gpUIPolyColourMul * (colour + gpUIPolyColourAdd);
 // without bTint the colour is white and only the alpha is tinted.
-void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
+static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
     memcpy(pDst, pSrc, sizeof(FEVertex));
     if (bTint) {
         pDst->auColour[0] = gpUIPolyColourMul[0] * (pSrc->auColour[0] + gpUIPolyColourAdd[0]);
@@ -75,7 +75,7 @@ void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
 // and add, scaled by the transform's colour level and offset; the corners go through the current UI
 // transform, a perspective divide by the view distance, and are put at the front end's draw depth.
 // Nothing is drawn when all four corners are transparent.
-void UIPoly_Draw(FEQuad* pQuad) {
+static void UIPoly_Draw(FEQuad* pQuad) {
     FEVertex aVtx[4];
     Vec4 aPos[4];
     Vec4 aOut[4];
@@ -378,7 +378,7 @@ void UI_LoadLoadingBarTexture(void) {
 
 // Decode the loading screen's picture from the 'load' object's data into gUILoadingScreen.pPicture,
 // unless one is there.
-void UI_DecodeLoadingPicture(void) {
+static void UI_DecodeLoadingPicture(void) {
     if (gUILoadingScreen.pPicture == NULL) {
         gUILoadingScreen.pPicture = Pict_CreateFromMemory(gpFEtmLoadScreenData, gFEtmLoadScreenInfo.uSize);
     }
@@ -487,7 +487,7 @@ void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state) {
 
 // Draw loading-bar tile nTile in a frame of its own (start the frame, draw the tile, end the frame,
 // step the audio).
-void UI_ShowLoadingBarTile(s32 nTile) {
+static void UI_ShowLoadingBarTile(s32 nTile) {
     Displ_FrameStart();
     UI_DrawLoadingBarTile(nTile);
     Displ_FrameEnd();
@@ -499,7 +499,7 @@ void UI_ShowLoadingBarTile(s32 nTile) {
 // Draw tile nPoint of the loading bar at point nPoint of gUILoadingBarTilePos, an eighth of the
 // screen wide and 0.142 high, from the loading bar's texture: tiles 0-3 come from its top half, 4-7
 // from its bottom half (their u runs past 1 and wraps).
-void UI_DrawLoadingBarTile(int nPoint) {
+static void UI_DrawLoadingBarTile(int nPoint) {
     f32 afColour[4];
     f32 afXY[8];
     f32 afUV[8];
@@ -554,7 +554,7 @@ void UI_ShowLoadingScreen(void) {
 
 // Decode the loading screen's picture from the 'load' object's data, show it for nFrames frames
 // fading in over 30 (UI_ShowPictureFadingIn), wait for the GPU (DL_vWaitForEndOfDrawing), then free it.
-void UI_FadeInLoadingScreen(int nFrames) {
+static void UI_FadeInLoadingScreen(int nFrames) {
     LLPict* pPict;
 
     pPict = Pict_CreateFromMemory(gpFEtmLoadScreenData, gFEtmLoadScreenInfo.uSize);
@@ -621,7 +621,7 @@ void UI_PlayStartUpMovies(void) {
 
 // Show pPict over the whole screen for nFrames frames, a frame each (with the audio stepped and the
 // disc checked, DiscError_WaitForDrive), its alpha rising by fStep a frame from 0 up to 1.
-void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
+static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
     f32 fAlpha = 0.0f;
     int i;
 
@@ -643,7 +643,7 @@ void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
 // Draw pPict over the whole 512 x 448 screen at alpha fAlpha (colour 0.5, the renderer's full
 // strength, alpha 0.5 * fAlpha), through a frame buffer of its own, then put the previous frame
 // buffer back.
-void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
+static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     f32 afColour[4];
     f32 afXY[8];
     f32 afUV[8];
@@ -709,7 +709,7 @@ void UI_GetPictureUVScale(f32* pOut, LLPict* pPict) {
 }
 
 // b + a into out (four floats)
-asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
     psq_l  f1, 8(pA), 0, 0

@@ -18,7 +18,7 @@ const s32 gMadScanOrder[64] = {
 };
 
 // The same as discardbits: madvlcdecode's own copy.
-void MAD_DiscardBitsVlc(int nBits) {
+static void MAD_DiscardBitsVlc(int nBits) {
     madshiftreg <<= nBits;
     madbitcount -= nBits;
     if (madbitcount < 16) {

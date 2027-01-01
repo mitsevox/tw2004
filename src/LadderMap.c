@@ -8,7 +8,7 @@
 #include "frontend/fe.h"
 #include "game/modes/ladder.h"
 
-int LadderMap_IsNodeShown(int nNode);
+static int LadderMap_IsNodeShown(int nNode);
 
 char* gLadderRegionNames[7] = {
     "US Northwest", "US Southwest", "US East", "Europe", "Pacific", "Southern Hemisphere", "World",
@@ -25,7 +25,7 @@ char* gLadderStageNames[6] = { "1/4", "2/4", "3/4", "Dominated", "World", NULL }
 // Nodes 18 to 23 hold the regions' fourth events (events 3, 7, 11, 15, 19 and 23, the "Dominated"
 // stage), one a region; LadderMap_IsNodeShown shows one once its region's first three events are
 // won.
-u8 LadderMap_IsRegionFinalNode(int nNode) {
+static u8 LadderMap_IsRegionFinalNode(int nNode) {
     int b = 0;
 
     if (nNode >= 18 && nNode < 24) {
@@ -36,18 +36,18 @@ u8 LadderMap_IsRegionFinalNode(int nNode) {
 
 // Node 24 holds event 24, the ladder's final (the "World" stage), shown once every other event is
 // won.
-u8 LadderMap_IsWorldFinalNode(int nNode) {
+static u8 LadderMap_IsWorldFinalNode(int nNode) {
     return nNode == 24;
 }
 
 // Region 6 ("World") holds only the final, node 24.
-u8 LadderMap_IsWorldRegion(int nRegion) {
+static u8 LadderMap_IsWorldRegion(int nRegion) {
     return nRegion == 6;
 }
 
 // Whether the current profile has won the region: the events of its three nodes nRegion * 3 to
 // nRegion * 3 + 2 (its fourth event does not count), or event 24 for the World region (6).
-u8 LadderMap_HasWonRegion(int nRegion) {
+static u8 LadderMap_HasWonRegion(int nRegion) {
     int nProfile = FE_GetCurrUserID();
 
     if (LadderMap_IsWorldRegion(nRegion)) {
@@ -60,7 +60,7 @@ u8 LadderMap_HasWonRegion(int nRegion) {
 
 // Whether the current profile has won events 0 to 23, every event but the final (24); the final's
 // node is shown once it has.
-u8 LadderMap_HasWonAllButFinal(void) {
+static u8 LadderMap_HasWonAllButFinal(void) {
     int nProfile;
     int i;
     u8 bWon = 1;
@@ -98,7 +98,7 @@ int LadderMap_GetNodeState(int nNode) {
 // Whether a node is on the map: the final (24) once events 0 to 23 are won; a region final (18 to
 // 23) once its region is won (LadderMap_HasWonRegion); a region's first three nodes only until
 // then, when its final takes their place.
-int LadderMap_IsNodeShown(int nNode) {
+static int LadderMap_IsNodeShown(int nNode) {
     u8 bRegionWon = LadderMap_HasWonRegion(LadderMap_GetNodeRegion(nNode));
 
     if (LadderMap_IsWorldFinalNode(nNode)) {
@@ -207,7 +207,7 @@ int LadderMap_FindNearestMarkedNode(u8* abCandidate) {
 }
 
 // Whether the current profile may play the event: not won yet, and every event it needs is won.
-u8 LadderMap_IsEventPlayable(int nEvent) {
+static u8 LadderMap_IsEventPlayable(int nEvent) {
     int b;
     int nProfile = FE_GetCurrUserID();
 
@@ -219,7 +219,7 @@ u8 LadderMap_IsEventPlayable(int nEvent) {
 }
 
 // The node that holds the event (its index in gLadderNodeEvents), -1 for none.
-int LadderMap_GetEventNode(int nEvent) {
+static int LadderMap_GetEventNode(int nEvent) {
     int i;
 
     for (i = 0; i < NUM_LADDER_EVENTS; i++) {

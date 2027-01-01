@@ -27,7 +27,7 @@ void fn_80171308(int eDevice, u8* pDeviceInfo) {
 
 // Set up a new save's directory entry: no banner, one RGB5A3 icon frame shown slowly, the icon
 // image at 0x40 and the comment at the start of the file.
-void fn_80171400(s32 nFileNo, int eDevice) {
+static void fn_80171400(s32 nFileNo, int eDevice) {
     u8 uChan;
     s32 uErr = 0;
     CARDStat stat;

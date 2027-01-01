@@ -9,14 +9,14 @@
 #include "core/gameaudio.h"
 
 static void ComicCam_ModeSpecificUpdate(ComicPanel* pPanel, VM_SViewport* pRect, int nPlayer, f32 fFrameTime);
-u8   ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer);
-void ComicCam_PerformTransition(ComicPanel* pPanel, View* pView, f32 fFrameTime);
+static u8   ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer);
+static void ComicCam_PerformTransition(ComicPanel* pPanel, View* pView, f32 fFrameTime);
 static void ComicCam_PerformFadeOuts(ComicPanel* pPanel, VM_SViewport* pRect, f32 fFrameTime);
 static void ComicCam_SetViewportToSize(VM_SViewport* pRect, f32 fTop, f32 fLeft, f32 fWidth, f32 fHeight);
-void ComicCam_Init3ScreenMode(void);
-void ComicCam_Init9ScreenRapidMode(void);
+static void ComicCam_Init3ScreenMode(void);
+static void ComicCam_Init9ScreenRapidMode(void);
 static u8   ComicCam_IsComicCamOver(VM_SViewport* pRect, int nPlayer);
-void ComicCam_CheckForCameraSwitch(View* pView, int nPlayer);
+static void ComicCam_CheckForCameraSwitch(View* pView, int nPlayer);
 
 // The comic camera's state (ComicCam), allocated by ComicCam_InitComicCam and freed by
 // ComicCam_CloseComicCam.
@@ -197,7 +197,7 @@ static void ComicCam_ModeSpecificUpdate(ComicPanel* pPanel, VM_SViewport* pRect,
 // Has the panel run its course? By the panel's end condition n0: 0 once the golfer passes animation
 // tag 1 (the top of the backswing), 1 once past tag 2 (the ball hit), 2 once the panel's time f4 is
 // up.
-u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
+static u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
     u8 bBefore;
 
     switch (pPanel->n0) {
@@ -221,7 +221,7 @@ u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
 }
 
 // Empty; ComicCam_UpdateComicCam calls it each frame for the current panel.
-void ComicCam_PerformTransition(ComicPanel* pPanel, View* pView, f32 fFrameTime) {
+static void ComicCam_PerformTransition(ComicPanel* pPanel, View* pView, f32 fFrameTime) {
 }
 
 // Draw the panels still showing, each darkened as its time runs out, then put the render camera's
@@ -267,7 +267,7 @@ static void ComicCam_SetViewportToSize(VM_SViewport* pRect, f32 fTop, f32 fLeft,
 
 // Layout 0: three tall panels side by side, ended by the golfer's animation tag 1, tag 2 and then
 // one second; 3 panels in all. Tells the special-shot audio (Gaud_UpdtSpecialShot) column 0.
-void ComicCam_Init3ScreenMode(void) {
+static void ComicCam_Init3ScreenMode(void) {
     gpComicCam->aPanel[0].fTop = 0.15f;
     gpComicCam->aPanel[0].fLeft = 0.03f;
     gpComicCam->aPanel[0].fWidth = 0.28f;
@@ -305,7 +305,7 @@ void ComicCam_Init3ScreenMode(void) {
 
 // Layout 1: a 3x3 grid of small panels, shown in one of four orders picked at random; each panel
 // stays 3 frames. Half the time the grid is run through twice (18 panels).
-void ComicCam_Init9ScreenRapidMode(void) {
+static void ComicCam_Init9ScreenRapidMode(void) {
     s32 aOrder[4][9] = {
         { 3, 2, 6, 0, 8, 7, 4, 1, 5 },
         { 7, 3, 1, 0, 8, 2, 6, 5, 4 },
@@ -435,7 +435,7 @@ u8 ComicCam_IsScreenFrozen(void) {
 // Move the camera on for the current panel: layout 0 to shot 0x28 + the panel, layout 1 to the next
 // of shots 0x2B..0x2D every 9 panels shown. Then hand Gaud_UpdtSpecialShot (GameAudio.c) the panel's column
 // (3 for layout 1's last panel).
-void ComicCam_CheckForCameraSwitch(View* pView, int nPlayer) {
+static void ComicCam_CheckForCameraSwitch(View* pView, int nPlayer) {
     f32* pCam = CameraController_GetCameraOrigin(pView);
     f32* pSub = CameraController_GetCameraLookPoint(pView);
     int nPanel = gpComicCam->nPanel;

@@ -11,11 +11,11 @@
 #include "discerror.h"
 #include "core/startup.h"
 
-void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...);
-void fn_800B6CD0(u16 nColor);
-void fn_800B6CD8(int nX, int nY, u8* szText);
-int  fn_800B6DA4(const char* szText);
-void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph);
+static void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...);
+static void fn_800B6CD0(u16 nColor);
+static void fn_800B6CD8(int nX, int nY, u8* szText);
+static int  fn_800B6DA4(const char* szText);
+static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph);
 
 DiscGlyph lbl_801F66A8[107];
 
@@ -105,7 +105,7 @@ void fn_800B6C0C(void* pFrameBuffer) {
 }
 
 // printf onto the screen at (nX, nY).
-void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
+static void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
     char szText[256];
     va_list args;
 
@@ -115,12 +115,12 @@ void fn_800B6C14(s16 nX, s16 nY, const char* pFmt, ...) {
     fn_800B6CD8(nX, nY, (u8*)szText);
 }
 
-void fn_800B6CD0(u16 nColor) {
+static void fn_800B6CD0(u16 nColor) {
     lbl_80282190 = nColor;
 }
 
 // Draw a string, characters outside 0x20..0x8A as spaces.
-void fn_800B6CD8(int nX, int nY, u8* szText) {
+static void fn_800B6CD8(int nX, int nY, u8* szText) {
     DiscGlyph* pGlyph;
     int n;
     u8 c;
@@ -151,7 +151,7 @@ void fn_800B6CD8(int nX, int nY, u8* szText) {
 }
 
 // A string's width in pixels.
-int fn_800B6DA4(const char* szText) {
+static int fn_800B6DA4(const char* szText) {
     int nWidth;
     int n;
     u8 c;
@@ -175,7 +175,7 @@ int fn_800B6DA4(const char* szText) {
 
 // Draw one glyph (its bitmap rows from lbl_8018FFE0[nRow]) at twice the height; without a
 // DiscGlyph every column is drawn (fixed width).
-void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
+static void fn_800B6E1C(int nX, int nY, int nRow, DiscGlyph* pGlyph) {
     u16* pPixel;
     u16 uForeCb;
     u32* pBits;
