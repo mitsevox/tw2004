@@ -37,7 +37,7 @@ FE_Calendar.c	open
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
 FE_CrAPDB.c	open		
 FE_CrAPMessages.c	open		
-FE_LogoDesign.c	open		
+FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
 FE_MessageTable.c	open		
 FE_PGATourMessages.c	open		
