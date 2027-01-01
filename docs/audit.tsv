@@ -195,7 +195,7 @@ UISEvent.c	open
 UISStack.c	open		
 UISUtils.c	open		
 UIStudio.c	open		
-UKernel.c	open		
+UKernel.c	done	3120b087	claude-review
 UMatFlt.c	done	db5f2ece	claude-review
 UMath.c	done	db5f2ece	claude-review
 UMemPool.c	done	db5f2ece	claude-review
