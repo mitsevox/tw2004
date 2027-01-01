@@ -61,7 +61,7 @@ void Ses_Exit(s32 nSubsession) {
     Trk_ExitSession();
     Emi_ExitSession();
     Mic_ExitSession();
-    Rvb_ExitSession();
+    Rvb_ExitSession_Empty();
     AudAram_ExitSession();
     AudDma_ExitSession();
     HwVoice_ExitSession();

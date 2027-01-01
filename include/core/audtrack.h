@@ -555,12 +555,12 @@ void         Mic_ExitSession(void);
 void         Mic_SetRvbPreset(u8 micID, u8 presetID);
 
 // AudReverb.c
-void         Rvb_SetPreset(u8 nPreset);         // a listener's reverb preset (empty)
 u8           Rvb_InitModule(void);
 u8           Rvb_InitSession(u8 nSession, u8 nSubsession);
-void         Rvb_ExitSession(void);
-void         Rvb_Pause(u8 bMute);
-void         Rvb_Cycle(void);
+void         Rvb_ExitSession_Empty(void);
+void         Rvb_Pause(u8 bPause);
+void         Rvb_SetPreset_Empty(u8 presetID);
+void         Rvb_Cycle_Empty(void);
 
 // hlaudsession.c
 u8*          Ses_GetStreamBuffer(u32 uSize, u8 nPlayList);                // the stream buffer
