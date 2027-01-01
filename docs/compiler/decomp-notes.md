@@ -93,7 +93,9 @@ The fixes that come up most often. Each points to its full entry below.
   differs, but the programmers' style carried over three years, and it decides register
   allocation. **[verified]** on 16 functions, in five patterns:
   - **EA's types:** a player index typed as EA's enum `PlayerNumber_t`, not `int`/`s32`, made four
-    Earnings functions exact; one `s32` -> `int` parameter fixed a PGA Tour loop.
+    Earnings functions exact; one `s32` -> `int` parameter fixed a PGA Tour loop. An array of players
+    and the local that swaps them, both `PlayerNumber_t`, replaced a pointer trick in the GetHonors of
+    GameModeBestBall and GameModeFourBall.
   - **EA's local order:** `i` before `bMoved` (DynTex compaction), the quaternion maths, a music
     track update, a terrain line test.
   - **EA's temporaries, and only EA's:** a named helper local (`numSeconds`, `roundParScore`)
@@ -894,10 +896,11 @@ The fixes that come up most often. Each points to its full entry below.
 
 ### Inlining and inline helpers
 
-- **[verified] A `const` on an inline helper's return type moves the caller's first loads.**
-  FourBall `fn_800E8FC8`: `static inline int FourBall_TeamSecond(int)` -> `static inline const int`,
-  94.39 -> 100 (`volatile` works the same; `s32`/`u32`/`long`/`short` go far worse). Getting repeated "pick the team's player" code through small helpers fixed the register
-  numbers there (10 -> 4 differing) but made two neighbouring functions worse: decide per function.
+- **[verified] A type change inside an inline helper moves the caller's first loads.**
+  GameModeFourBall_TeamBestPossibleScore matches when the helpers that pick the team's players return an
+  EA enum constant as `int` (`return teamNum == 0 ? PLR_1_e : PLR_3_e;`); with `int` throughout it stays
+  at 94.39. (`const int` as the return type does the same, but is a trick.) The neighbouring functions
+  only match with the same choice written out: decide per function.
 
 - **[verified] An inline helper that reads a global itself, rather than being passed it,
   changes register choice** (GameMode11 `Lessons_Update`'s hint helper).

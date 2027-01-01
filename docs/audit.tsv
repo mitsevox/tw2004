@@ -12,7 +12,6 @@ CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
 CharSliders.c	done	5c42e219	claude-review
 Code8002DB80.c	open		
-DynObjBallHit.c	done	a0d2c347	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
@@ -24,6 +23,7 @@ DiscCheck.c	open
 DiscError.c	open		
 DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	open		
+DynObjBallHit.c	done	a0d2c347	claude-review
 DynamicRenderingBuffer.c	open		
 EASB.c	open		
 EASBStorage.c	open		
@@ -54,12 +54,12 @@ GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
-GameModeAlternateShot.c	open		
 GameModeDriverPGATour.c	open		
 GameModeDriverRTE.c	open		
-GameModeFourBall.c	open		
+GameMode_AlternateShot.c	open		
 GameMode_Battle.c	done	396f100b	claude-review
 GameMode_BestBall.c	done	2b73d466	claude-review
+GameMode_FourBall.c	open		
 GameMode_Match.c	done	74c12877	claude-review
 GameMode_Practice.c	done	b675e0d1	claude-review
 GameMode_Replay.c	done	bb1c8ded	claude-review

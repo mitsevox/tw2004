@@ -1129,7 +1129,7 @@ SpudUI.c:
 	.bss        start:0x80203138 end:0x80203148
 	.sdata2     start:0x80284638 end:0x80284648
 
-GameModeAlternateShot.c:
+GameMode_AlternateShot.c:
 	.text       start:0x800E68F0 end:0x800E7980
 	.rodata     start:0x80184DA0 end:0x80184DB0
 	.sdata      start:0x80281648 end:0x80281650
@@ -1147,7 +1147,7 @@ GameMode_BestBall.c:
 	.rodata     start:0x80184DB0 end:0x80184DC0
 	.sdata2     start:0x80284650 end:0x80284658
 
-GameModeFourBall.c:
+GameMode_FourBall.c:
 	.text       start:0x800E8D58 end:0x800E9E40
 	.rodata     start:0x80184DC0 end:0x80184DD0
 	.sdata2     start:0x80284658 end:0x80284660
