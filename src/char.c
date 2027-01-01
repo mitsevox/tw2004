@@ -3184,7 +3184,7 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
     }
     if (pChoices == NULL) {
         nGolfer = Golfer_FindById(pChar->nGolferId);
-        if ((gSession.uFlags & SESSION_E3_DEMO) && pChar->nGolferId == 7) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == 7) {
             nGolfer = 7;
         }
         if (nGolfer >= 0) {

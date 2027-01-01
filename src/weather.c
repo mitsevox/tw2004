@@ -63,7 +63,7 @@ void Weather_Shutdown_Empty(void) {
 void Weather_StartForHole(void) {
     u32 uSeed;
 
-    if (gSession.nSplitScreen || (gSession.uFlags & SESSION_E3_DEMO)) {
+    if (gSession.nSplitScreen || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         gpWeatherMgr->uFlags |= WEATHER_CLEAR;
     } else {
         if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f && gSession.options.nWind != 0) {

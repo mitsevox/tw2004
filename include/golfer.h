@@ -550,10 +550,10 @@ typedef enum GAME_MODE_e {
 // after two minutes, or at any button); a round that ran out of time is followed by a demo round
 // (DEMO_Start, with one CPU golfer). Every attribute is 105, with no earnings, clear weather and no
 // caddie tips. No code sets it. Many tests want 0x8000 with it.
-#define SESSION_E3_DEMO 0x4000
+#define SESSION_DEMO_SETUP 0x4000
 
 typedef struct Session {
-    u32  uFlags;                // 0x000  SESSION_E3_DEMO; bit 1: use the alternate attribute block
+    u32  uFlags;                // 0x000  SESSION_DEMO_SETUP; bit 1: use the alternate attribute block
                                 //        everywhere; bit 9: every club in the bag
     s32  nGameType;             // 0x004  the game's outer state (GAME_MODE_e)
     u8   bDemo;                 // 0x008  the game the menus start is the demo (set by

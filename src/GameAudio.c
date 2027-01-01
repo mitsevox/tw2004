@@ -388,7 +388,7 @@ void Gaud_SetStreamingContext(void) {
             break;
         }
     }
-    if (!bNoBreaker || (gSession.uFlags & SESSION_E3_DEMO)) {
+    if (!bNoBreaker || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         bOn = bOn && gSession.options.abRowOn[nRow];
     }
     if (bOn) {

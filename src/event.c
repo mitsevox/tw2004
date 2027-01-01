@@ -116,7 +116,7 @@ static void EVENT_PracticeSwing(int nPlayer, int nEvent, void* pData, int nArg) 
 // (GameMode26_NoteSplitScreenShot, which ignores the player).
 static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        if (GM_GetModeType() == GM_LongDriveRace_mode && (gSession.uFlags & SESSION_E3_DEMO)) {
+        if (GM_GetModeType() == GM_LongDriveRace_mode && (gSession.uFlags & SESSION_DEMO_SETUP)) {
             DEMO_ResetE3DemoTiming();
         }
         gpGame->pfnHitBall(nPlayer);

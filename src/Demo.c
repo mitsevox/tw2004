@@ -1,6 +1,6 @@
 // Demo.c: the demo round. DEMO_Start puts two CPU golfers on the next of four set-ups when the menus
 // start the demo, and DEMO_Restore puts the session back after it. The rest is the E3 show demo
-// (SESSION_E3_DEMO, which no code sets): its own set-ups, and the two-minute count that ends a demo
+// (SESSION_DEMO_SETUP, which no code sets): its own set-ups, and the two-minute count that ends a demo
 // round, or a player's round left that long without a button press.
 
 #include "golfer.h"
@@ -28,7 +28,7 @@ static s32 gDemoNextSetup;          // the set-up the next DEMO_Start uses
 
 // Saves the session and sets up the demo: two CPU golfers at stroke play in clear weather, on the
 // set-up's hole. When the set-up's course is not on the disc in the drive, the round goes to the next
-// course of the list (wrapping) that is. With SESSION_E3_DEMO it is one CPU golfer instead, and each
+// course of the list (wrapping) that is. With SESSION_DEMO_SETUP it is one CPU golfer instead, and each
 // set-up has a golfer, course and hole of its own for it, with no disc check of that course.
 // The pin position chosen here does not last: the round's start sets every hole's from
 // gSession.nPinSet (GM_ClearDataForNewGame).
@@ -63,7 +63,7 @@ void DEMO_Start(void) {
         }
     }
     gpGame->nPinSet[Game_CurHoleIndex()] = 0;
-    if (gSession.uFlags & SESSION_E3_DEMO) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         gSession.nNumPlayers = 1;
         gSession.nController[0] = CONTROLLER_CPU;
         gSession.nTeeSet[0] = 2;

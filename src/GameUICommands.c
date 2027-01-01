@@ -1800,7 +1800,7 @@ static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
 
 // Whether the session runs the demo set-up (gSession.uFlags 0x4000) (command 171).
 static void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.uFlags & SESSION_E3_DEMO) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 1;
         return;
     }
@@ -2257,7 +2257,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 // course 7 (the skills course) and for hole indexes 15 and up. With the demo set-up
 // (gSession.uFlags 0x4000) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
-    if ((gSession.uFlags & SESSION_E3_DEMO) && gpGame->bCustomRound != 0) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
         if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
             return;
@@ -2517,7 +2517,7 @@ static void GM_vIGMessage172_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 173: whether gSession.uFlags has both 0x4000 (the demo set-up) and 0x8000.
 static void IG_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
-    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & 0x8000)) {
         pResult->i = 1;
         return;
     }

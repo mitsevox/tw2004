@@ -1248,7 +1248,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bHoleSelected[1] = 1;
     gpGame->bHoleSelected[2] = 1;
     gpGame->bHoleSelected[3] = 1;
-    if ((gSession.uFlags & SESSION_E3_DEMO) && (gSession.uFlags & 0x8000)) {
+    if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & 0x8000)) {
         gSession.options.aSoundLevels[4] = 0;
         for (i = 0; i < 18; i++) {
             gpGame->nHoleCourse[i] = 0;
@@ -1261,7 +1261,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 19: 1 when session flag 0x4000 (the demo set-up) is set.
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (gSession.uFlags & SESSION_E3_DEMO) != 0;
+    pResult->i = (gSession.uFlags & SESSION_DEMO_SETUP) != 0;
 }
 
 // Front-end message 20: player pArgs[0] plays golfer pArgs[1] (Session_SetGolfer). In Play Now
@@ -2501,7 +2501,7 @@ static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
 
     pRecord = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
     nClub = pArgs[1].i;
-    if (!(gSession.uFlags & SESSION_E3_DEMO)) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
         gSession.uBag[pArgs[0].i] ^= 1 << nClub;
         if (gSession.nGolfer[pArgs[0].i] >= FIRST_CREATED_GOLFER || GM_GetModeType() == GM_Laddered_mode) {
             GM_GetModeType();   // called again, the result not used
@@ -2726,7 +2726,7 @@ static void GM_vSetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 151: answers 60 in the demo set-up (session flag 0x4000), else 30. Nothing in
 // the code says what the menus use the number for.
 static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.uFlags & SESSION_E3_DEMO) {
+    if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 60;
         return;
     }
@@ -2959,7 +2959,7 @@ static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
 
-    if (!(gSession.uFlags & SESSION_E3_DEMO) || gFEState.aLoaded[nSlot] == 0) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.aLoaded[nSlot] == 0) {
         Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
         gpSaveData[nSlot].bActive = 1;
         if (gpSaveData[nSlot].nTourCardLevel == 0 && gFEState.bTourCardWithheld == 0) {
