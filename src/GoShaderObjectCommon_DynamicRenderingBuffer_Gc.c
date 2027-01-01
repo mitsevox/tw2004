@@ -1,6 +1,6 @@
-// DynamicRenderingBuffer.c: the dynamic rendering buffer, the vertices of a mesh its owner rewrites as
-// it is drawn (the club trail and the shadows, for example), and the hooks of four types of static
-// shader object: bump mapping, Lambert textured, prelit non-textured and prelit non-textured morph.
+// GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c: the dynamic rendering buffer, the vertices of a
+// mesh its owner rewrites as it is drawn (the club trail and the shadows, for example), and the hooks of
+// four static shader types: bump mapping, Lambert textured, prelit non-textured and its morph.
 
 #include "game_types.h"
 #include "engine.h"

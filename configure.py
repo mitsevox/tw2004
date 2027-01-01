@@ -1165,7 +1165,7 @@ config.libs = [
             # four functions take 0xF94 bytes, against EA's 0x5C0.
             Object(Matching, "LLMem_Gc.c", extra_cflags=["-O4,s"]),
             Object(Matching, "fe_craputils.c"),
-            Object(Matching, "DynamicRenderingBuffer.c"),
+            Object(Matching, "GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c"),
             Object(Matching, "GoShaderObject_PrelitRGBAUVAnimation_Gc.c"),
             Object(Matching, "GoShaderObject_PrelitTexturedMorph_Gc.c"),
             Object(Matching, "GlowMgr.c"),

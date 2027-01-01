@@ -1143,9 +1143,9 @@ typedef struct SD_SContainerInterface {
 
 extern SD_SContainerInterface gSDContainerInterfaces[SD_NUM_CONTAINER_TYPES];
 
-// A dynamic rendering buffer (DynamicRenderingBuffer.c): the vertices a shader object is refilled
-// with. The vertex arrays are double-buffered (nBuffer picks the set being filled and drawn); the
-// indices and the list of draws are single.
+// A dynamic rendering buffer (GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c): the vertices a
+// shader object is refilled with. The vertex arrays are double-buffered (nBuffer picks the set
+// being filled and drawn); the indices and the list of draws are single.
 typedef struct DynRenderDraw {
     s32   nStart;               // 0x00  first index
     s32   nCount;               // 0x04  indices
