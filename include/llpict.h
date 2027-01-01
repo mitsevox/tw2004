@@ -92,6 +92,25 @@ extern s32 madbitcount;        // maddec.c: bits left in madshiftreg
 extern u32 madvlctbl1[512];    // maddec.c: the coefficient codes by their first 9 bits,
 extern u32 madvlctbl2[256];    // then after nine zero bits
 extern u32 madvlctbl3[256];    // and after six
+
+// An entry of the code tables (madinit): the code's length in the low byte (madvlctbl2 and
+// madvlctbl3: without the zero bits before it), the run of zero coefficients before this one in bits
+// 16-21, and the signed level (madvlctbl4: the delta) in the top 10 bits.
+#define MAD_ENTRY_LENGTH(uEntry) ((uEntry) & 0xFF)
+#define MAD_ENTRY_RUN(uEntry)    (((uEntry) >> 16) & 0x3F)
+#define MAD_ENTRY_LEVEL(uEntry)  ((s32)(uEntry) >> 22)
+
+// The longest whole code in madvlctbl1. An entry with a higher length is one of the four prefixes
+// below; the two bits tell them apart.
+#define MAD_TABLE1_MAX_LENGTH 9
+#define MAD_PREFIX_SECOND     0x10      // the second of its pair: madvlctbl3, or the end of the block
+#define MAD_PREFIX_NO_TABLE   0x20      // no code table follows: an escape or the end of the block
+
+#define MAD_PREFIX_TABLE2       0x0F    // nine zero bits: the code continues in madvlctbl2
+#define MAD_PREFIX_TABLE3       0x1F    // six zero bits: the code continues in madvlctbl3
+#define MAD_PREFIX_ESCAPE       0x2F    // a 10-bit level and a 6-bit run follow, uncoded
+#define MAD_PREFIX_END_OF_BLOCK 0x3F
+
 extern s32 madquant[64];       // maddec.c: the quantizer for this picture
 extern s32 idctinput[64];      // madidct.c: a block's coefficients, dequantized
 
@@ -135,7 +154,8 @@ void    PictInt_InitModule(void);           // nothing to do
 void    PictInt_CloseModule(void);          // nothing to do
 LLPict* PictInt_Decode(PictFile* pFile);
 
-// maddeca.c
+// maddeca.c: decodes a block's coefficients into idctinput; the count up to the last one coded
+#define MAD_DC_ONLY 1       // madvlcdecode's result for a block with only its DC coefficient
 int madvlcdecode(void);
 
 // madidct.c
