@@ -901,8 +901,8 @@ The fixes that come up most often. Each points to its full entry below.
 
 - **[verified] A type change inside an inline helper moves the caller's first loads.**
   GameModeFourBall_TeamBestPossibleScore matches when the helpers that pick the team's players return an
-  EA enum constant as `int` (`return teamNum == 0 ? PLR_1_e : PLR_3_e;`); with `int` throughout it stays
-  at 94.39. (`const int` as the return type does the same, but is a trick.) The neighbouring functions
+  EA enum constant as `int` (`return teamNum == 0 ? PLR_1_e : PLR_3_e;`); with plain
+  `int` values it does not match. (`const int` as the return type does the same, but is a trick.) The neighbouring functions
   only match with the same choice written out: decide per function.
 
 - **[verified] An inline helper that reads a global itself, rather than being passed it,
