@@ -35,7 +35,7 @@ typedef struct StaticShaderObject {
 } StaticShaderObject;
 
 void ShaderData_CloseDisplayList(MorphAnim* pAnim);
-void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst);
+void ShaderData_SetTexture(TexBank* pBank, TexEntry* pTex, u8 bFirst);
 
 struct TerWaveData;
 

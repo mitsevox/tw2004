@@ -203,7 +203,7 @@ static void HwsRender_DrawGeom(s32 nEntry) {
             GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_RASA);
             GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
         } else if (nPass <= 0 || (pTex->uFlags & TEXENTRY_PAIRED) || pTex->nFormat == GX_TF_C8) {
-            fn_800738DC(pDesc->pMaterials[pMaterials[nPass]].pBank, pTex, 1);
+            ShaderData_SetTexture(pDesc->pMaterials[pMaterials[nPass]].pBank, pTex, 1);
             GXSetBlendMode(GX_BM_NONE, GX_BL_ZERO, GX_BL_ZERO, GX_LO_CLEAR);
             if ((pTex->uFlags & TEXENTRY_PAIRED) || nPass > 0) {
                 // The texture's doubled alpha blends it over what is drawn.

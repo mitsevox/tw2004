@@ -485,7 +485,7 @@ static void GrassRender_vBuildAndUploadOneTimeData(void) {
     f32 fZ;
 
     TG_iFindTextureGroupAndTexture(uHash, &gpGrassMgr->pBank, &gpGrassMgr->pTex);
-    fn_800738DC(gpGrassMgr->pBank, gpGrassMgr->pTex, 1);
+    ShaderData_SetTexture(gpGrassMgr->pBank, gpGrassMgr->pTex, 1);
     GXLoadTexObj(&gGrassTopTexObj, 2);
     GXSetNumTexGens(2);
     GXSetNumTevStages(3);
