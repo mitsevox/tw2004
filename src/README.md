@@ -151,7 +151,7 @@ files in [Characters](#characters).
 | GoFog.c | T6 | the distance fog, blended by the camera's heading |
 | GoCamera.c | EA | a render camera's lens: field of view, position, target, matrices |
 | GoViewport.c | EA | a viewport (13 floats) |
-| GoLightFogEnv.c | T7 | the hole's lighting environments (`LF_*`) |
+| GoLightFogEnv.c | T7 | the light-fog environments: a fog and five lights each, filled from the hole's data (`LF_*`) |
 | goballfx.c | T6 | four sets of five lights, and the ball's ground marker |
 | GoObjShadow.c | ours | object shadows drawn with the "shadow" texture (called from GoDynObj.c) |
 | SunFlr_Gc.c | EA | the sun flare's GameCube part: depth around the sun, how much is visible |

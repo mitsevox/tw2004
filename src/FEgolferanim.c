@@ -865,11 +865,11 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->pShown->pChar->bPosed == 0) {
             SKN_PoseCharacter(gpCrAPState->pShown->pChar, 0);
         }
-        LF_vSetCurrentLightFogEnvironment(0);
+        LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
         if (gpCrAPState->pShown->pChar->pCourseLights != NULL) {
             // Screen kind 1 with bDimmed set lights him with all-zero settings; otherwise with his
             // own, which sit in pCourseLights's entry 21.
-            pLight = (LightParams*)&gpCrAPState->pShown->pChar->pCourseLights[21];
+            pLight = &gpCrAPState->pShown->pChar->pCourseLights[21];
             if (gpCrAPState->nScreenKind == 1 && gpCrAPState->bDimmed) {
                 Mem_set(&params, 0, sizeof(params));
                 LF_vSetLightModifiers(&params);
@@ -1257,7 +1257,7 @@ void FE_lite_vRegisterStreamClients(void) {
 }
 
 // A 'LITE' object: copy its lights (little-endian) into gFEGolferLights, swapping each value's
-// bytes, and make them light set 0's.
+// bytes, and make them the characters' lights (LF_ENV_CHARACTERS).
 static void FE_lite_vStreamCallback(TStreamData* pObject) {
     SwapField aLightHeaderDef[] = {
         { 4, 4 },                                           // nLights
@@ -1267,7 +1267,7 @@ static void FE_lite_vStreamCallback(TStreamData* pObject) {
         { 1, 1 },                                           // nType
         { 15, 1 },
         { 16, 4 },                                          // vColor
-        { 16, 4 },                                          // vPos
+        { 16, 4 },                                          // vDirection
     };
     void* pSrc;
     void* pDst;
@@ -1279,7 +1279,7 @@ static void FE_lite_vStreamCallback(TStreamData* pObject) {
                      aLightHeaderDef, sizeof(aLightHeaderDef) / sizeof(aLightHeaderDef[0]), 1);
     ByteSwap_Records(&pSrc, &pDst,
                      aLightElemDef, sizeof(aLightElemDef) / sizeof(aLightElemDef[0]), gFEGolferLights->nLights);
-    LF_vSetCurrentLightFogEnvironment(0);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
     LF_vSetLightingEnvironment(gFEGolferLights);
     LF_ResetCurrentFogSettings();
     Circular_MemFreeFunc(pObject);

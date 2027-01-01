@@ -75,10 +75,10 @@ void UI_Obj_InitModule(void) {
     TG_iFindTextureGroupAndTexture(uName, &gpUIObjTexBank, &gpUIObjBoostTexture);
     uName = FEtm_PackName("ring");
     TG_iFindTextureGroupAndTexture(uName, &gpUIObjTexBank, &gpUIObjRingTexture);
-    fn_8006E5A8(&gUIObjLights, 1);
-    gUIObjLights.apLight[0]->nType = 1;
-    gUIObjLights.apLight[0]->u.ambient.fIntensity = 1.0f;
-    gUIObjLights.apLight[0]->u.ambient.fScale = 1.0f;
+    LI_vInitGeneralLighting(&gUIObjLights, 1);
+    gUIObjLights.apLights[0]->nType = LI_TYPE_AMBIENT;
+    gUIObjLights.apLights[0]->u.ambient.fIntensity = 1.0f;
+    gUIObjLights.apLights[0]->u.ambient.fScale = 1.0f;
 }
 
 // Free the spin model, the display's camera and its light (gomainloop.c GO_vCloseIG, as a round
@@ -89,7 +89,7 @@ void UI_Obj_CloseModule(void) {
     }
     gpUIObjModel = NULL;
     CA_vReleaseCamera(gpUIObjLens);
-    fn_8006E62C(&gUIObjLights);
+    LI_FreeGroupLights(&gUIObjLights);
 }
 
 // Make the spin display's model from its 'TEO ' object, unless it is made already.
@@ -362,10 +362,10 @@ void UI_Obj_RenderBoostUI(int nObj) {
 // gUIObjLightGreen, gUIObjLightBlue), constant alpha 255 times gUIObjAlpha, the model's own matrix
 // (mObjToWorld) as the transform, then the mesh of its first level of detail (UI_Obj_DrawMesh).
 static void UI_Obj_DrawSpinModel(void) {
-    gUIObjLights.apLight[0]->u.ambient.vColor[0] = gUIObjLightRed;
-    gUIObjLights.apLight[0]->u.ambient.vColor[1] = gUIObjLightGreen;
-    gUIObjLights.apLight[0]->u.ambient.vColor[2] = gUIObjLightBlue;
-    gUIObjLights.apLight[0]->u.ambient.vColor[3] = 0.0f;
+    gUIObjLights.apLights[0]->u.ambient.vColor[0] = gUIObjLightRed;
+    gUIObjLights.apLights[0]->u.ambient.vColor[1] = gUIObjLightGreen;
+    gUIObjLights.apLights[0]->u.ambient.vColor[2] = gUIObjLightBlue;
+    gUIObjLights.apLights[0]->u.ambient.vColor[3] = 0.0f;
     LI_LoadLightGroup(&gUIObjLights);
     fn_8006EADC(gpUIObjModel);
     RenderState_SetBlendFactors(4, 5);

@@ -11,9 +11,9 @@
 typedef struct CamLens {
     s32  nType;                 // 0x00  0: a perspective camera, else flat (LLObj_Gc.c)
     f32  mViewToWorld[4][4];    // 0x04  camera to world space (shadow.c fn_800B3484 hands it on as a
-                                //       matrix): [2] is the view direction (goballfx.c
-                                //       LF_fComputeAngleToLight takes its angle to a light), [3]
-                                //       the camera's position (GameMode8 measures the ball's
+                                //       matrix): [2] is the view direction (GoLightFogEnv.c
+                                //       LI_fComputeAngleBetweenLightAndCamera takes its angle to a
+                                //       light), [3] the camera's position (GameMode8 measures the ball's
                                 //       distance to it); the green zoom-to-aim camera copies [0]
                                 //       to View.vSide
     f32  mWorldToView[4][4];    // 0x44  world to camera space, the inverse of mViewToWorld

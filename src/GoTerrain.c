@@ -280,7 +280,7 @@ static void Ter_BeginRender(void) {
     RenderState_SetBlendFactors(4, 5);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    LF_vSetCurrentLightFogEnvironment(2);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_TERRAIN);
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
@@ -1955,8 +1955,9 @@ static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
 }
 
 // The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_TeeLoadCallback and
-// Ter_PinLoadCallback fill them), readies the collision data, fills light sets 2, 0 and 1 from the
-// hole's lights and makes set 3 current, and hands the glows the course's values (pGlow, or defaults).
+// Ter_PinLoadCallback fill them), readies the collision data, fills LF_ENV_TERRAIN, _CHARACTERS and
+// _OBJECTS from the hole's lights and fog, gives LF_ENV_DEFAULT the defaults and leaves it current, and
+// hands the glows the course's values (pGlow, or defaults).
 // The light vector gSession.fShadowLightX..fUnreadShadowLightW is the hole's own
 // (vShadowLightPosition) when it has one, else the glows' vector; it is raised to at least its
 // distance across the ground and made at least 2000 long.
@@ -1981,16 +1982,16 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
         gTerRenderer.pCourse->pin[i].w = 0.0f;
     }
     Ter_InitTGD(gTerRenderer.pCourse);
-    LF_vSetCurrentLightFogEnvironment(2);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_TERRAIN);
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
-    LF_vSetFoggingEnvironment(gTerRenderer.pCourse->pFog);
-    LF_vSetCurrentLightFogEnvironment(0);
+    LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
-    LF_vSetFoggingEnvironment(gTerRenderer.pCourse->pFog);
-    LF_vSetCurrentLightFogEnvironment(1);
+    LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
-    LF_vSetFoggingEnvironment(gTerRenderer.pCourse->pFog);
-    LF_vSetCurrentLightFogEnvironment(3);
+    LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_DEFAULT);
     LF_SetCurrentDefaultLights();
     LF_ResetCurrentFogSettings();
     pGlow = gTerRenderer.pCourse->pGlow;
@@ -2473,8 +2474,8 @@ void LF_UpdateFog(void) {
     LF_ApplyFogToRenderState();
 }
 
-// Takes the current light set's fog settings (colours round the compass, fog distance) as the ones
-// the fog is made from (LF_SetFogSettings).
+// Takes the current light-fog environment's fog as the one the fog drawn with is blended from
+// (LF_SetFogSettings).
 void LF_UseCurrentFogSettings(void) {
     LF_SetFogSettings(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
@@ -2483,19 +2484,19 @@ LF_SLightFogEnvironment* LF_spGetCurrentLightFogEnvironment(void) {
     return gpLightFogEnvMgr->pCur;
 }
 
-// Makes light set nSet of gpLightFogEnvMgr the current one.
-void LF_vSetCurrentLightFogEnvironment(s32 nSet) {
-    gpLightFogEnvMgr->pCur = &gpLightFogEnvMgr->aSet[nSet];
+// Makes one of the light-fog environments (LF_ENV_*) the current one.
+void LF_vSetCurrentLightFogEnvironment(s32 iLightFogEnvironment_p) {
+    gpLightFogEnvMgr->pCur = &gpLightFogEnvMgr->aEnvironments[iLightFogEnvironment_p];
 }
 
-// Resets the current light set's fog settings to the defaults (FG_SetDefaultFog: one grey-blue all
-// round, no turn).
+// Gives the current light-fog environment the default fog (FG_SetDefaultFog: the same gray in every
+// direction, no rotation).
 void LF_ResetCurrentFogSettings(void) {
     FG_SetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
 
-// Gives the current light set's light group the default lights (fn_8006EDC0).
-// Ter_CourseLoadCallback calls it for set 3.
+// Gives the current light-fog environment the default lights (fn_8006EDC0).
+// Ter_CourseLoadCallback calls it for LF_ENV_DEFAULT.
 static void LF_SetCurrentDefaultLights(void) {
     fn_8006EDC0(&LF_spGetCurrentLightFogEnvironment()->group);
 }
