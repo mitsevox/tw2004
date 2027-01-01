@@ -45,7 +45,6 @@ FE_Manager.c	open
 FE_MessageTable.c	open		
 FE_PGATourMessages.c	open		
 FEgolferanim.c	open		
-GameAnalysis.c	open		
 GameAudio.c	open		
 GameEffects.c	open		
 GameHoleContests.c	open		
@@ -174,6 +173,7 @@ SkinBurn.c	open
 SkinMorph.c	open		
 SkinPart.c	open		
 SkinUtil.c	done	83bbdccf	claude-review
+SpudUI.c	open		
 StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
 SunFlr.c	open		

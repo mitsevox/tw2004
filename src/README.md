@@ -309,7 +309,7 @@ these files and the game modes sit together (0x800D9E14-0x80102AC8).
 | GameRound.c | ours | the round set-up: a game mode's callbacks, holes, stroke limit, mixed-course rounds |
 | GameUI.c | ours | the in-round display flow: HUD messages, end-of-hole and end-of-round screens |
 | GameMessages.c | ours | the game's messages to the front end (a message id plus values) |
-| GameAnalysis.c | T6 | round statistics per player; a tip quoting one |
+| SpudUI.c | T7 | the HUD's special statistic display: which statistic to show, and the numbers per player |
 
 ### Game modes
 
