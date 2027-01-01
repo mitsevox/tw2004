@@ -166,7 +166,7 @@ static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Refresh(PrelitUVObject* p
         }
         DynRenderBuffer_AddIndices(pObj->pBuf, pFill->fill.pIndices, nIndices, bRestart);
     }
-    DynRenderBuffer_AddVertices(pObj->pBuf, pFill->fill.pPos, pFill->fill.pColour, pFill->fill.pTexCoord,
+    DynRenderBuffer_AddVertices(pObj->pBuf, pFill->fill.pPos, pFill->fill.pColor, pFill->fill.pTexCoord,
                                 pFill->fill.nVerts, bRestart);
 }
 

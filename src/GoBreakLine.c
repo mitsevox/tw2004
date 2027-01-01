@@ -225,7 +225,7 @@ static void BreakLine_Render(int nView) {
             desc.fill.pDraws = NULL;
             desc.fill.pIndices = aIndex;
             desc.fill.pPos = gpBreakLine->aVert[nView][0];
-            desc.fill.pColour = gpBreakLine->aColor[nView][0];
+            desc.fill.pColor = gpBreakLine->aColor[nView][0];
             desc.fill.pTexCoord = gpBreakLine->aUV[nView][0];
             desc.anim.fU = gpBreakLine->fScrollU;
             desc.anim.fV = gpBreakLine->fScrollV;

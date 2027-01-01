@@ -19,25 +19,26 @@ PsMgrState* gpPsMgrState = &gPsMgrState;
 PsMgrState gPsMgrState;
 
 // Scales the color of the hole's ambient lights by fAmbient and of its directional lights by fDirectional,
-// then hands the lights to the light sets again.
+// then hands the lights and fog to LF_ENV_CHARACTERS again, and the hole's rain fog, when it has one, to
+// LF_ENV_TERRAIN.
 static void fn_800A27FC(f32 fAmbient, f32 fDirectional) {
     int i;
 
     for (i = 0; i < Ter_GetTGD()->lights.nLights; i++) {
-        if (Ter_GetTGD()->lights.aLight[i].nType == 1) {
-            LLMath_Scale(fAmbient, Ter_GetTGD()->lights.aLight[i].vColor,
-                        Ter_GetTGD()->lights.aLight[i].vColor);
-        } else if (Ter_GetTGD()->lights.aLight[i].nType == 2) {
-            LLMath_Scale(fDirectional, Ter_GetTGD()->lights.aLight[i].vColor,
-                        Ter_GetTGD()->lights.aLight[i].vColor);
+        if (Ter_GetTGD()->lights.aLights[i].nType == LI_TYPE_AMBIENT) {
+            LLMath_Scale(fAmbient, Ter_GetTGD()->lights.aLights[i].vColor,
+                        Ter_GetTGD()->lights.aLights[i].vColor);
+        } else if (Ter_GetTGD()->lights.aLights[i].nType == LI_TYPE_DIRECTIONAL) {
+            LLMath_Scale(fDirectional, Ter_GetTGD()->lights.aLights[i].vColor,
+                        Ter_GetTGD()->lights.aLights[i].vColor);
         }
     }
-    LF_vSetCurrentLightFogEnvironment(0);
+    LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
     LF_vSetLightingEnvironment(&Ter_GetTGD()->lights);
-    LF_vSetFoggingEnvironment(Ter_GetTGD()->pFog);
+    LF_SetFoggingEnvironment(Ter_GetTGD()->pFog);
     if (Ter_GetTGD()->pRainFog != NULL) {
-        LF_vSetCurrentLightFogEnvironment(2);
-        LF_vSetFoggingEnvironment(Ter_GetTGD()->pRainFog);
+        LF_vSetCurrentLightFogEnvironment(LF_ENV_TERRAIN);
+        LF_SetFoggingEnvironment(Ter_GetTGD()->pRainFog);
         LF_UseCurrentFogSettings();
         LF_UpdateFog();
     }

@@ -194,7 +194,7 @@ void RenderState_Apply(void) {
         if (gRenderState.uChanged & DS_CHANGED_SURFACE) {
             RenderSurface_Select(gRenderState.nSurface, gRenderState.nSurfaceWidth,
                                  gRenderState.nSurfaceHeight, gRenderState.nSurfaceField,
-                                 gRenderState.uSurfaceWrites, gRenderState.nSurfaceKind);
+                                 gRenderState.uSurfaceWrites, gRenderState.nSurfacePixelFormat);
         }
         gRenderState.uChanged = 0;
     }

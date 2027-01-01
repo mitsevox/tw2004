@@ -388,7 +388,8 @@ static void LLVideo_EndPlayback(void) {
 // colour 10 on the current font packet. LLVideo_RestoreRender puts it back.
 static void LLVideo_SetupRender(void) {
     DL_vWaitForEndOfDrawing();
-    RenderState_SetRenderSurface(0, 512, 448, 0, DS_WRITE_COLOR, 1);
+    RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, 0, DS_WRITE_COLOR,
+                                 RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);

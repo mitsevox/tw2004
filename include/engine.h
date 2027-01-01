@@ -647,6 +647,10 @@ void* File_ReadFileToHeap(const char* filename, u32* fileLength, int align);
 
 // ---- the renderer ----------------------------------------------------------------------------
 
+// The screen, in pixels.
+#define SCREEN_WIDTH  512
+#define SCREEN_HEIGHT 448
+
 void fn_800066E4(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu);  // LLDisp_Gc.c: reset the console
                                         //       (OSResetSystem's arguments) unless a memory card is busy
 void Displ_FrameStart(void);            // LLDisp_Gc.c: start a frame, viewport on the whole frame
@@ -716,7 +720,7 @@ typedef enum DS_FChangeFlag {
     DS_CHANGED_SCISSOR = 0x200,         // nScissorLeft..nScissorBottom
     DS_CHANGED_CLIP_MODE = 0x400,       // nClipMode
     DS_CHANGED_VIEWPORT = 0x800,        // fViewportLeft..fViewportFar
-    DS_CHANGED_SURFACE = 0x1000         // nSurface..nSurfaceKind
+    DS_CHANGED_SURFACE = 0x1000         // nSurface..nSurfacePixelFormat
 } DS_FChangeFlag;
 
 // RenderState.uDrawFlags: how the next draws use the pixels they cover.
@@ -779,13 +783,13 @@ typedef struct RenderState {
     s32  nSurface;              // 0x0E4  } RenderState_SetRenderSurface's six arguments, handed
     s32  nSurfaceWidth;         // 0x0E8  } to RenderSurface_Select: the render surface (GoRenderSurface.c),
     s32  nSurfaceHeight;        // 0x0EC  } its width, height and video field, what drawing writes
-    s32  nSurfaceField;         // 0x0F0  } (DS_WRITE_*) and the surface's pixel kind
+    s32  nSurfaceField;         // 0x0F0  } (DS_WRITE_*) and the surface's pixel format
     s32  uSurfaceWrites;        // 0x0F4  }
-    s32  nSurfaceKind;          // 0x0F8  }
+    s32  nSurfacePixelFormat;   // 0x0F8  }
     s32  nClipMode;             // 0x0FC  GX_CLIP_*; GX_CLIP_ENABLE at reset
     TexBank*  pTexBank;         // 0x100  } the texture of the next draw (RenderState_SetBankTexture:
     TexEntry* pTexEntry;        // 0x104  } the swing trail's, the logo editor's)
-    struct GxTexture* pTexture; // 0x108  or this texture (fn_8002A608)
+    struct GxTexture* pTexture; // 0x108  or this texture (RenderState_SetTexture)
     struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture: a movie's)
     u32  uChanged;              // 0x110  which groups changed (DS_CHANGED_*)
     u32  uFlags;                // 0x114  DS_TEXTURE_*: which of the textures above is set
@@ -797,7 +801,8 @@ void DS_vInitModule(void);
 void DS_vCloseModule(void);
 void RenderState_Apply(void);                 // hand GX the groups of gRenderState that changed
 // Use render surface nSurface from now on (GoRenderCtx_Gc.c).
-void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites, int nKind);
+void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites,
+                                  int nPixelFormat);
 
 // The pool of blocks UObject3D.c records display lists into (gBufferPool, reached through
 // gpBufferPool).
@@ -1210,7 +1215,7 @@ typedef struct DynRenderFill {
     const DynRenderDrawIn* pDraws;  // 0x04  NULL: one draw of all nCount indices
     u16*  pIndices;                 // 0x08
     const void* pPos;               // 0x0C
-    const void* pColour;            // 0x10
+    const void* pColor;             // 0x10
     const void* pTexCoord;          // 0x14
 } DynRenderFill;
 
@@ -1272,40 +1277,52 @@ typedef struct PrelitUVFill {
     TexAnim anim;                   // 0x18
 } PrelitUVFill;
 
-// A render surface (GoRenderSurface.c): one of five 0x2C-byte slots at gRenderSurfaces. A slot whose
-// nType is not 1 owns a buffer of nSize bytes.
-typedef struct RenderSurface {
-    s32   nType;                // 0x00  given when it is made; 0: the slot is free
-    s32   nWidth;               // 0x04  in pixels (512 x 448 for surface 0)
-    s32   nHeight;              // 0x08
+// A render surface's type: its slot is free, it is the screen, or it has a buffer of its own.
+#define RENDERSURFACE_TYPE_FREE   0
+#define RENDERSURFACE_TYPE_SCREEN 1
+#define RENDERSURFACE_TYPE_BUFFER 2
+
+// A render surface's pixel format, which sets the size of its buffer.
+#define RENDERSURFACE_FORMAT_32BIT   1
+#define RENDERSURFACE_FORMAT_32BIT_2 2
+#define RENDERSURFACE_FORMAT_16BIT   4
+#define RENDERSURFACE_FORMAT_8BIT    8
+#define RENDERSURFACE_FORMAT_8BIT_2  16
+
+// A render surface (GoRenderSurface.c): one slot of gRenderSurfaces.
+typedef struct RS_SRenderSurface {
+    s32   nType;                // 0x00  RENDERSURFACE_TYPE_*
+    s32   nWidth;               // 0x04  } in pixels
+    s32   nHeight;              // 0x08  }
     s32   nUnreadSelectedWidth; // 0x0C  } what RenderSurface_Select last selected it with (made as nWidth,
     s32   nUnreadSelectedHeight; // 0x10  }   nHeight, 0 and nPixelFormat); not read
     s32   nUnreadField;         // 0x14  }
     s32   nUnreadPixelFormat;   // 0x18  }
-    s32   nPixelFormat;         // 0x1C  1 or 2 is 4 bytes a pixel, 4 is 2, 8 or 16 is 1
-    s32   nUnread;              // 0x20  not read
-    void* pBuffer;              // 0x24
-    s32   nSize;                // 0x28  bytes: width x height x bytes a pixel
-} RenderSurface;
-LAYOUT_ASSERT(RenderSurface, 0x2C);
+    s32   nPixelFormat;         // 0x1C  RENDERSURFACE_FORMAT_*
+    s32   nUnread;              // 0x20
+    void* pBuffer;              // 0x24  NULL for the screen
+    s32   nSize;                // 0x28  width x height x bytes a pixel
+} RS_SRenderSurface;
+LAYOUT_ASSERT(RS_SRenderSurface, 0x2C);
 
-#define RENDERSURFACE_OFFSCREEN 1       // the slot for what is not drawn straight to the screen
+#define RENDERSURFACE_NUM_SURFACES 5
+#define RENDERSURFACE_SCREEN       0    // the slots that are used: the screen,
+#define RENDERSURFACE_OFFSCREEN    1    // and the screen copy's buffer
 
-extern RenderSurface gRenderSurfaces[5];
-extern s32 gCurrentRenderSurface; // the surface RenderSurface_Select selected last
+extern RS_SRenderSurface gRenderSurfaces[RENDERSURFACE_NUM_SURFACES];
+extern s32 gCurrentRenderSurface;       // the surface selected last; nothing reads it
 
 // GoRenderSurface.c
-void RenderSurface_InitOnce(void);      // start-up: every slot cleared, surface 0 made for the screen
-int  RenderSurface_Create(s32 n0, s32 nWidth, s32 nHeight, s32 nKind, s32 n20, s32 nSurface); // 0: no memory
-void RenderSurface_Select(s32 nSurface, s32 nC, s32 n10, s32 n14, u32 uFlags, s32 n18);
-s32  RenderSurface_GetSize(s32 nSurface);     // the surface's buffer size, 0 if the slot is free
+void RenderSurface_InitOnce(void);      // start-up: every slot cleared, the screen's surface made
+int  RenderSurface_Create(s32 nType, s32 nWidth, s32 nHeight, s32 nPixelFormat, s32 nUnread,
+                          s32 nSurface);      // 0: no memory
+void RenderSurface_Select(s32 nSurface, s32 nWidth, s32 nHeight, s32 nField, u32 uWrites, s32 nPixelFormat);
+s32  RenderSurface_GetSize(s32 nSurface);     // the surface's size in bytes, 0 if the slot is free
 void RenderSurface_Destroy(s32 nSurface);
 
-// The graphics helpers (GxUtil.c; the rest are in gx.h)
-void* fn_8002A624(void);            // the screen copy's pixels (gpScreenCopy->pPixels)
-
 // The screen copy (gScreenCopy, reached through gpScreenCopy): render surface 1, set up by gomainloop
-// GO_CreateScreenCopy for each game type; screen copies fill it (fn_8002A164, DepthField, FEgolferanim).
+// GO_CreateScreenCopy for each game type. GxUtil_StartAlphaMask, DepthField.c, FEgolferanim.c and
+// shadow.c copy what is drawn into it.
 typedef struct ScreenCopy {
     void* pPixels;              // 0x00  surface 1's buffer, NULL without a size
     s32   nWidth;               // 0x04
@@ -1320,37 +1337,42 @@ extern s32 gDispFrameCount;    // frames sent to the screen; bit 0: the video fi
 
 // ---- the depth-of-field blur (DepthField.c) -------------------------------------------------
 
-// One blur layer (0x18 bytes). gDFLayers holds five, set up by DF_Init.
-typedef struct DFLayer {
-    u8   bOn;                   // 0x00  set: the layer is drawn (DF_DrawLayerIfOn)
-    u8   unk1[3];
-    f32  fMaxAlpha;             // 0x04  the draw's alpha at an fAmount of 1
-    f32  aColour[3];            // 0x08  the draw's red, green and blue
-    f32  fAmount;               // 0x14  0..1 (fn_800457B8); 0 turns the layer off
-} DFLayer;
-LAYOUT_ASSERT(DFLayer, 0x18);
+#define DF_NUM_PLAYERS 5
 
-// What gpDFBuffer points at (gDFBuffer, 0x10 bytes).
+// A player's blur (gDFSettings[nPlayer]).
+typedef struct DFSettings {
+    u8   bOn;                   // 0x00  the blur is drawn (DF_DrawIfOn)
+    u8   unk1[3];
+    f32  fMaxAlpha;             // 0x04  the first pass's alpha at an fAmount of 1
+    f32  vColor[3];             // 0x08  what the screen copy is drawn in: red, green and blue
+    f32  fAmount;               // 0x14  0..1, how strong the blur is
+} DFSettings;
+LAYOUT_ASSERT(DFSettings, 0x18);
+
+// What gpDFBuffer points at (gDFBuffer).
 typedef struct DFBuffer {
     u8    unk0[8];
-    void* pPixels;              // 0x08  the screen copy's pixels (fn_8002A624)
+    void* pPixels;              // 0x08  the screen copy's pixels (GxUtil_GetScreenCopyPixels)
     u8    unkC[4];
 } DFBuffer;
+LAYOUT_ASSERT(DFBuffer, 0x10);
 
-extern DFLayer gDFLayers[5];
+extern DFSettings gDFSettings[DF_NUM_PLAYERS];
 extern DFBuffer gDFBuffer;
 extern DFBuffer* gpDFBuffer;
-extern f32 gDFPassDepthOffset;
 extern f32 gDFUnread;           // set to 0 by DF_Init; not read
-// DF_vDrawBufferToScreen's pass n (0..4) is shifted by gDFPassShift * (5 - n) /
-// (gDFPassShiftDivisor * (n + 1)), drawn at depth 1 - (gDFPassDepthScale * n^3 + gDFPassDepthOffset)
-// and faded by 1 / (gDFPassAlphaDivisor[0] * (n + 1)).
-extern f32 gDFPassShift;        // 0.011
-extern f32 gDFPassDepthScale;        // 0.00315
-extern f32 gDFPassShiftDivisor;        // 3.13
-extern f32 gDFPassAlphaDivisor[2];     // 1, 0
+// Pass i (0..4) of DF_vDrawBufferToScreen is shifted by gDFPassShift * (5 - i) /
+// (gDFPassShiftDivisor * (i + 1)), drawn at depth 1 - (gDFPassDepthScale * i^3 + gDFPassDepthOffset)
+// and faded by 1 / (gDFPassAlphaDivisor * (i + 1)).
+extern f32 gDFPassShift;
+extern f32 gDFPassDepthScale;
+extern f32 gDFPassDepthOffset;  // never set, so 0
+extern f32 gDFPassShiftDivisor;
+extern f32 gDFPassAlphaDivisor;
 void DF_Init(void);
-void DF_DrawLayerIfOn(int nLayer);
+void DF_SetAmount(int nPlayer, f32 fAmount);
+void DF_TurnOff(int nPlayer);
+void DF_DrawIfOn(int nPlayer);
 
 // ---- the screen effects (GoPostFx.c) ---------------------------------------------------------
 
@@ -1919,9 +1941,5 @@ void fn_800106B8(u8 b);
 void FstPart_FreeAllEmitters(void);
 // UKernel.c
 void Kernel_RemoveAllObjects(void);
-
-// DepthField.c
-void fn_800457B8(int n, f32 fAmount);
-void fn_80045824(int n);
 
 #endif
