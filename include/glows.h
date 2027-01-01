@@ -146,7 +146,7 @@ extern f32 gSunFlareCoverageWeights[SUNFLARE_WINDOW_HEIGHT][SUNFLARE_WINDOW_WIDT
 typedef struct SF_SSunFlareDesc {
     f32  vOuterColor[4];        // 0x00  } red, green, blue and alpha (0..1) at the two radii
     f32  vInnerColor[4];        // 0x10  }
-    f32  fPosition;             // 0x20  along the flare's line: -1 on everything centred on the sun
+    f32  fPosition;             // 0x20  along the flare's line: -1 on everything centered on the sun
     f32  fOuterRadius;          // 0x24
     f32  fInnerRadius;          // 0x28  0: a full disc
     f32  fRoll;                 // 0x2C  radians; the stars are each turned differently
@@ -257,8 +257,8 @@ void SF_vDownloadZBufferData(void);
 void SF_vUpdateSunFlare(s32 iViewportID);
 
 // Queues a glow on the current list; does nothing when the list is full. The glow is a ring from
-// radius0, in colour rgba0 (alpha in the top byte, then blue, green, red), to radius1 in rgba1,
-// turned by roll radians about its centre. glowType picks its shape (TGlowShapeE); noZtest draws
+// radius0, in color rgba0 (alpha in the top byte, then blue, green, red), to radius1 in rgba1,
+// turned by roll radians about its center. glowType picks its shape (TGlowShapeE); noZtest draws
 // it over everything; boZSorting is stored but never read.
 void ColGlow_AddGlowToCurrentListWithSortingInfo(f32* center, u32 rgba0, u32 rgba1, f32 radius0, f32 radius1,
                                                  u32 glowType, f32 roll, u8 noZtest, u8 boZSorting);

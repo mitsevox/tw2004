@@ -18,8 +18,9 @@ void ColGlow_CloseModule(void) {
     SD_FreeShaderObject(&gGlowShaderObject);
 }
 
-// Draws the queued glows in two passes, the depth-tested ones and then those over everything,
-// and puts the camera's identity model matrix back.
+// Draws the queued glows in two passes, the depth-tested ones and then those over everything, adding
+// their color to the picture and leaving the depth buffer alone. They are drawn in camera space; the
+// model matrix ends as the identity.
 void ColGlow_RenderAllGlowInCurrentList(void) {
     GlowDrawDesc desc;
     Camera* pCamera = RC_spGetCurrentRenderCtx();
