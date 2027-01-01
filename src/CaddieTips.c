@@ -113,7 +113,7 @@ static u8 CTIP_CheckWeatherTrigger(int nPlayer) {
 
 // The first shot on a par 5 of 500 yards or more.
 static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
-    s32 strokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+    s32 strokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     int par = GM_GetCurrentHolePar();
     s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
 
@@ -125,7 +125,7 @@ static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
 
 // The first shot on a par 4 of 325 yards or less.
 static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
-    s32 strokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+    s32 strokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     int par = GM_GetCurrentHolePar();
     s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
 
@@ -145,7 +145,7 @@ static u8 CTIP_SpinnaShotTrigger(int nPlayer) {
 
 // The first shot on a par 4 of 425 yards or more.
 static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
-    s32 strokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+    s32 strokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     int par = GM_GetCurrentHolePar();
     s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
 

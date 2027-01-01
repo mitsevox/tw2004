@@ -607,7 +607,7 @@ void fn_8006BB5C(int nPlayer) {
 static u8 fn_8006BDC8(int nPlayer, u8 bBefore) {
     if (bBefore) {
         if (gPlayers[nPlayer].estimatedBall.nLie != LIE_INCUP_e) {
-            return GM_IsShotOverLimit(nPlayer, gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1) != 0;
+            return GM_IsShotOverLimit(nPlayer, gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1) != 0;
         }
         return 0;
     }

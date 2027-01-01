@@ -85,12 +85,12 @@ void GameModeSkillZoneBase_SetCup(int nPlayer, s8 n) {
 }
 
 // SetCup, then the golfer is set up for the new target: the default aim (AI_DefaultTarget), a fresh
-// shot (Shot_Prepare), the stance turned to the target, the golfer's animation 5 and UI message 7
+// shot (AIBrain_SetupShot), the stance turned to the target, the golfer's animation 5 and UI message 7
 // (fn_80062C38). The target modes' SetupNextGolfer calls it before a player's first shot.
 void GameModeSkillZoneBase_SetCup_AlignGolfer(int nPlayer, s8 n) {
     GameModeSkillZoneBase_SetCup(nPlayer, n);
     AI_DefaultTarget(nPlayer);
-    Shot_Prepare(nPlayer, 1);
+    AIBrain_SetupShot(nPlayer, 1);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);
     CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);

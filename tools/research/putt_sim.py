@@ -10,10 +10,10 @@ A host-side port of the putt physics in src/Ball.c, on a flat, tilted plane of g
 - fn_800512BC       the putt launch (x 7.2, laid on the green, x 1.8, no spin)
 - fn_80050D34       distance -> putt power (gPuttDist)
 
-and the CPU's rehearsal (AI_RehearseShot in src/ai_brain.c): aim at the pin, launch at the power
+and the CPU's rehearsal (AIBrain_Think in src/ai_brain.c): aim at the pin, launch at the power
 for the aim point's distance, run the ball with no cup pull until it stops, and move the aim
 point by 0.45 x the miss until it stops within 1.8 in (0.05 yd). Then the real putt: the skill
-error (AI_ApplyError) and x 1.05 power (Swing_ComputePower), with the cup pull on.
+error (AIBrain_ScrewItUp) and x 1.05 power (Swing_ComputePower), with the cup pull on.
 
 Not from the game: the cup. The real cup is course geometry (not decoded yet). Here it is a
 hole of radius CUP_R in the plane, and the rim is a hard edge (restitution 0.07, the green's
@@ -348,7 +348,7 @@ def shoot(green, L, target, power_mul=1.0, real=True, aim_err=0.0, dist_err=0.0)
 
 
 def rehearse(green, L, tol2=0.0025, budget_frames=240, ticks_per_frame=12):
-    """AI_RehearseShot: aim point starts at the pin, moves by -0.45 x the miss. Returns
+    """AIBrain_Think: aim point starts at the pin, moves by -0.45 x the miss. Returns
     (aim point, converged, rounds, frames used)."""
     tx, tz = 0.0, 0.0
     best, best_d2 = (tx, tz), 1e9
@@ -369,7 +369,7 @@ def rehearse(green, L, tol2=0.0025, budget_frames=240, ticks_per_frame=12):
 
 
 def skill_error(L, skill, rng):
-    """AI_ApplyError for a putt: returns (aim error in radians, distance error in %)."""
+    """AIBrain_ScrewItUp for a putt: returns (aim error in radians, distance error in %)."""
     if L < 1.5:
         return 0.0, 0.0
     skill = max(15.0, min(98.0, skill))

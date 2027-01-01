@@ -169,7 +169,8 @@ void SitDev_ProcessEventQueue(void) {
         }
         if (bSituationMatches) {
             if (s->source.s.nFileIndex != 22) {
-                _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_HOLE, Game_CurHoleIndex() + 1,
+                _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_HOLE, GM_GetCurrentHoleIndex()
+                                         + 1,
                                          pData->aSetBits);
             }
             if (SitDev_ConditionsMatch(s, gpSitDevData, e->nPlayer) &&

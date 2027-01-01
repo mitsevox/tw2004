@@ -147,7 +147,7 @@ static f32 stateFunc_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// State 1 begins: addressing the ball. Camera 25 and the game's 0x20C hook; a fresh Shot_Plan
+// State 1 begins: addressing the ball. Camera 25 and the game's 0x20C hook; a fresh AIBrain_InitialSetup
 // when the game asks (gpGame+0x276, and it ends any replay); the glove comes off for a putt;
 // both views attached; the ball teed up on the tee and kept as it lies; distanceToPin stored; events 0x2A
 // and 3; GUI_ToggleUI(n, 1) for a CPU outside game type 8; and if GM_DoPreshotAnimation says so,
@@ -166,7 +166,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
     GM_MovePlayerToBall(nPlayer);
     if (gpGame->bAIPreshotSetup != 0) {
         gSession.bReplay = 0;
-        Shot_Plan(nPlayer, 1);
+        AIBrain_InitialSetup(nPlayer, 1);
     }
     if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         SkinPart_ChooseBodyPartVariantByName(gPlayers[nPlayer].pCharacterAnim, "Glove", "GloveOff");
@@ -309,7 +309,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
         }
     } else {
         if (gPlayers[nPlayer].ball.nState == 0 && !bInHand) {
-            AI_RehearseShot(nPlayer, NULL, 0, CPU_TOLERANCE);
+            AIBrain_Think(nPlayer, NULL, 0, CPU_TOLERANCE);
         }
         if (!Lessons_IsRunning() && Input_AnyPadPressed(Input_uiMap(0, 0))) {
             GolfCamera_SetSkipFancyPreshotCams(pV, 1);
@@ -414,7 +414,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
 // time, and moves on once the rehearsal is done, more than a second has passed (3 s in mode 11) and
 // GolfCamera_IsSetUpCameraDone(view) agrees - or when its time is up: 4 s; in modes 6 and 7 (which wait while
 // SpeedGolfPoints_HoleFinished) 1.5 s on the hole's first stroke and 3.5 s after. Out of time, an unfinished
-// rehearsal is finished (nRehearseState 3); then AI_ApplyError and state 10.
+// rehearsal is finished (REHEARSE_FINISH); then AIBrain_ScrewItUp and state 10.
 static void STATEFUNC_ShotSetupUpdate(int nPlayer) {
     View*   pView;
     u8      bDone;
@@ -428,13 +428,13 @@ static void STATEFUNC_ShotSetupUpdate(int nPlayer) {
     }
     if (PLR_IsAIPlayer(nPlayer)) {
         gPlayers[nPlayer].timer += gSession.fFrameTime;
-        bDone = AI_RehearseShot(nPlayer, NULL, 0, CPU_TOLERANCE);
+        bDone = AIBrain_Think(nPlayer, NULL, 0, CPU_TOLERANCE);
         fMin  = 1.0f;
         switch (GM_GetModeType()) {
         case GM_SpeedGolfMatch_mode:
         case GM_SpeedGolfPoints_mode:
             if (SpeedGolfPoints_HoleFinished(0, 0)) return;
-            if (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] <= 0) {
+            if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] <= 0) {
                 fMax = 1.5f;
             } else {
                 fMax = 3.5f;
@@ -451,10 +451,10 @@ static void STATEFUNC_ShotSetupUpdate(int nPlayer) {
         if ((bDone && gPlayers[nPlayer].timer > fMin && GolfCamera_IsSetUpCameraDone(pView)) ||
             gPlayers[nPlayer].timer > fMax) {
             if (!bDone) {
-                gPlayers[nPlayer].nRehearseState = 3;
-                AI_RehearseShot(nPlayer, NULL, 0, CPU_TOLERANCE);
+                gPlayers[nPlayer].nRehearseState = REHEARSE_FINISH;
+                AIBrain_Think(nPlayer, NULL, 0, CPU_TOLERANCE);
             }
-            AI_ApplyError(nPlayer);
+            AIBrain_ScrewItUp(nPlayer);
             GOLFERSTATE_Switch(GS_SWING, nPlayer);
         }
     }
@@ -621,7 +621,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             } else {
                 AI_ChooseTarget(nPlayer);
             }
-            Shot_Prepare(nPlayer, 1);
+            AIBrain_SetupShot(nPlayer, 1);
             BreakLine_Reset(gPlayers[nPlayer].viewControllerID[0]);
             GR_ResetGreenGrid(gPlayers[nPlayer].viewControllerID[0]);
             Character_AlignShotWithTarget(nPlayer, 1, 1);
@@ -1135,7 +1135,7 @@ static void STATEFUNC_GreenMorphInit(int nPlayer) {
 // State 9: the putt-line view. Pops when neither button 46 nor 48 is held and the view's vViewScale[1]
 // is 1.0. For a human outside a replay, before the swing starts, the phantom takes a step and
 // button 6 re-plans: the game's 0x264 callback (with gpGame+0x284) or a putt aims at the pin,
-// anything else re-chooses a target; then Shot_Prepare, the break line, CHARANIM_ADDRESS.
+// anything else re-chooses a target; then AIBrain_SetupShot, the break line, CHARANIM_ADDRESS.
 static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
     if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x2E, 1))) {
         if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x30, 1))) {
@@ -1159,7 +1159,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             } else {
                 AI_ChooseTarget(nPlayer);
             }
-            Shot_Prepare(nPlayer, 1);
+            AIBrain_SetupShot(nPlayer, 1);
             BreakLine_Reset(gPlayers[nPlayer].viewControllerID[0]);
             Character_AlignShotWithTarget(nPlayer, 1, 1);
             CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);
@@ -1538,7 +1538,7 @@ static void STATEFUNC_ShowYardageExit(int nPlayer) {
 }
 
 // State 15 (fade to tap-in), entered only when a gimme is allowed: plan the tap-in from where the
-// ball lies. The ball position is saved, the player's ball is moved to the lie, Shot_Plan runs,
+// ball lies. The ball position is saved, the player's ball is moved to the lie, AIBrain_InitialSetup runs,
 // and the ball position is put back.
 static void STATEFUNC_FadeToTapInInit(int nPlayer) {
     Vec4 vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -1549,7 +1549,7 @@ static void STATEFUNC_FadeToTapInInit(int nPlayer) {
                              (f32*)&vOffset);
     Vec3Copy(gPlayers[nPlayer].Pos, vSaved);
     Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
-    Shot_Plan(nPlayer, 0);
+    AIBrain_InitialSetup(nPlayer, 0);
     Vec3Copy(vSaved, gPlayers[nPlayer].Pos);
     gPlayers[nPlayer].tapInCheat = 0;
     gPlayers[nPlayer].tapInFound = 0;
@@ -1569,7 +1569,7 @@ static void STATEFUNC_FadeToTapInUpdate(int nPlayer) {
         gPlayers[nPlayer].Controller = PLR_CONTROLLER_AI_e;
         Vec3Copy(gPlayers[nPlayer].Pos, vSaved);
         Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
-        gPlayers[nPlayer].tapInFound = AI_RehearseShot(nPlayer, NULL, 1, CPU_TOLERANCE);
+        gPlayers[nPlayer].tapInFound = AIBrain_Think(nPlayer, NULL, 1, CPU_TOLERANCE);
         Vec3Copy(vSaved, gPlayers[nPlayer].Pos);
         gPlayers[nPlayer].Controller = nController;
     }
@@ -1797,7 +1797,7 @@ static void STATEFUNC_WaitUpdate(int nPlayer) {
 
 // State 20: the hole flyover. Event 0x4A, camera 10 full screen with a fade in on this player's
 // view, every other player's views detached, this player attached to both of its views, moved to
-// the ball, Shot_Plan with the HUD told, animation 1.
+// the ball, AIBrain_InitialSetup with the character updated, animation 1.
 static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     int   i, k;
@@ -1827,7 +1827,7 @@ static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     }
     DF_TurnOff(nPlayer);
     GM_MovePlayerToBall(nPlayer);
-    Shot_Plan(nPlayer, 1);
+    AIBrain_InitialSetup(nPlayer, 1);
     Character_PrepareForRendering(nPlayer);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);
@@ -1966,9 +1966,9 @@ static void STATEFUNC_MidHoleFlyByExit(int nPlayer) {
     GameEffects_Pause(0);
 }
 
-// State 22: placing the ball (a drop). Pos is put on the ground: the upper of the
-// two ground heights under it, unless there is none or it is more than 0.25 above the ball; then
-// the lower one (or the ball's own height if that is missing too). Then Shot_Plan with the HUD
+// State 22: placing the ball (a drop). Pos is put on the ground: the upper of the two ground
+// heights under it, unless there is none or it is more than 0.25 above the ball; then the lower one
+// (or the ball's own height if that is missing too). Then AIBrain_InitialSetup with the character
 // told, the think timer cleared, camera 8, boost and spin reset.
 static void STATEFUNC_PlaceBallInit(int nPlayer) {
     f32         fTmp[4];
@@ -1991,7 +1991,7 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
         }
         gPlayers[nPlayer].Pos[1] = fY;
     }
-    Shot_Plan(nPlayer, 1);
+    AIBrain_InitialSetup(nPlayer, 1);
     gPlayers[nPlayer].timer = 0.0f;
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);

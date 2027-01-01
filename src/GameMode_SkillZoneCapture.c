@@ -131,7 +131,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     int n;
     u8 bFirst = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->strokes[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] != 0) {
             bFirst = 0;
         }
     }
@@ -246,7 +246,7 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
                 gCaptureClaims[nTarget].nOwner = nPlayer;
                 gPlayers[nPlayer].aShotSurfaces[gPlayers[nPlayer].nShotSurfaceCount] = nSurface;
                 gPlayers[nPlayer].nShotSurfaceCount++;
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].nHoleHits[GM_GetCurrentHoleIndex()]++;
                 gCaptureShotPoints = GameModeSkillZoneCapture_GetMadeMoneyFromIndex(nTarget);
                 gCaptureShotPoints = GameModeSkillZoneBase_ScaleTargetPoints(gCaptureShotPoints, nTarget);
                 gCaptureShotPoints = GM_Earnings_ComputeBonusModifiers(gCaptureShotPoints,

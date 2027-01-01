@@ -366,7 +366,7 @@ The fixes that come up most often. Each points to its full entry below.
   style: the same seven stores in `fn_800F8B08` and GameModeMatch `fn_800EA548` match only as
   separate statements.
 - **[verified] Nested call arguments are evaluated last argument first.** In
-  `f(g(), Game_CurHoleIndex())` the hole index is fetched before `g()`. Writing it into a local
+  `f(g(), GM_GetCurrentHoleIndex())` the hole index is fetched before `g()`. Writing it into a local
   first keeps the same call order but a different saved register (GameMode2 `fn_800F8EDC`,
   99.93% -> 100 with the call inline).
 - **[verified] A call result used once stays inline.** `n = f(); x = 0; y = 0; p->a += n;` and

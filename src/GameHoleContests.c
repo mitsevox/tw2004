@@ -126,31 +126,31 @@ static void HoleContest_DrawHoles(void) {
 // (PlayNow_GetCalendarFlag) the 18th hole (index 17) always is, outside a playoff
 // (gpGame->bInPlayoff clear).
 u8 HoleContest_IsLongestDriveHole(void) {
-    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 17 && gpGame->bInPlayoff == 0) {
+    if (PlayNow_GetCalendarFlag() && GM_GetCurrentHoleIndex() == 17 && gpGame->bInPlayoff == 0) {
         return 1;
     }
-    return gHoleContestLongestDriveHole == Game_CurHoleIndex();
+    return gHoleContestLongestDriveHole == GM_GetCurrentHoleIndex();
 }
 
 // Whether the current hole is the closest-to-the-pin hole. While the calendar flag is set
 // (PlayNow_GetCalendarFlag) the 17th hole (index 16) always is, outside a playoff
 // (gpGame->bInPlayoff clear).
 u8 HoleContest_IsClosestToPinHole(void) {
-    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 16 && gpGame->bInPlayoff == 0) {
+    if (PlayNow_GetCalendarFlag() && GM_GetCurrentHoleIndex() == 16 && gpGame->bInPlayoff == 0) {
         return 1;
     }
-    return gHoleContestClosestToPinHole == Game_CurHoleIndex();
+    return gHoleContestClosestToPinHole == GM_GetCurrentHoleIndex();
 }
 
 // Whether the hole-in-one prize ($100,000) is on the current hole.
 u8 HoleContest_IsHoleInOneHole(void) {
-    return Game_CurHoleIndex() == gHoleContestHoleInOneHole;
+    return GM_GetCurrentHoleIndex() == gHoleContestHoleInOneHole;
 }
 
 // Whether the player whose turn it is (gCurrentPlayer) has not played a stroke on the current hole
 // yet, so is on the tee (STATEFUNC_SwingInit shows a contest's intro only then).
 u8 HoleContest_IsCurrentPlayerOnTee(void) {
-    return gPlayers[gCurrentPlayer].strokes[Game_CurHoleIndex()] == 0;
+    return gPlayers[gCurrentPlayer].strokes[GM_GetCurrentHoleIndex()] == 0;
 }
 
 // Whether the contest on the current hole can be decided: a longest-drive or closest-to-the-pin
@@ -164,7 +164,7 @@ u8 HoleContest_IsReadyToDecide(void) {
     if (gHoleContestDecided) return 0;
     bDone = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->strokes[Game_CurHoleIndex()] == 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] == 0) {
             bDone = 0;
         }
     }
@@ -214,25 +214,26 @@ void HoleContest_PlayerTookShot(int nPlayer) {
     s32 nIndex;
 
     if (HoleContest_IsLongestDriveHole()) {
-        if (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] == 1 && GameAnalysis_GetFairwayDrive(nPlayer) &&
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1
+            && GameAnalysis_GetFairwayDrive(nPlayer) &&
             gPlayers[nPlayer].usedMulliganThisHole == 0) {
             gHoleContestPlayerResult[nPlayer] = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         }
         HoleContest_RankResults();
     }
     if (HoleContest_IsClosestToPinHole()) {
-        if (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] == 1 && gPlayers[nPlayer].ball.nLie == 9 &&
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 && gPlayers[nPlayer].ball.nLie == 9 &&
             gPlayers[nPlayer].usedMulliganThisHole == 0) {
             gHoleContestPlayerResult[nPlayer] = 3.0f * GameAnalysis_GetCurrentDistanceToPin(nPlayer);
         }
-        if (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] == 1 &&
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 &&
             gPlayers[nPlayer].ball.nLie == LIE_INCUP_e && gPlayers[nPlayer].usedMulliganThisHole == 0) {
             gHoleContestPlayerResult[nPlayer] = 0.0f;
         }
         HoleContest_RankResults();
     }
     if (HoleContest_IsHoleInOneHole()) {
-        if (gPlayers[nPlayer].strokes[Game_CurHoleIndex()] == 1 && GM_CheckForBallInHole(nPlayer) &&
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 && GM_CheckForBallInHole(nPlayer) &&
             gPlayers[nPlayer].usedMulliganThisHole == 0) {
             gHoleContestWon = 1;
             gHoleContestEverWon = 1;

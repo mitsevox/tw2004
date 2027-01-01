@@ -205,7 +205,7 @@ static void Lessons_StartGamePreData(void) {
     gSession.nTeeSet[0] = 0;
     gSession.nTeeSet[1] = 0;
     gSession.nPinSet = 0;
-    gpGame->nPinSet[Game_CurHoleIndex()] = 0;
+    gpGame->nPinSet[GM_GetCurrentHoleIndex()] = 0;
     gLessonSavedOptionC = gSession.options.nWeather;
     gLessonSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
@@ -462,7 +462,7 @@ static void Lessons_StartTry(void) {
     }
     if (gLessonNum == 7) {
         AI_DefaultTarget(0);
-        Shot_Prepare(0, 1);
+        AIBrain_SetupShot(0, 1);
         BreakLine_Reset(gPlayers[0].viewControllerID[0]);
         GR_ResetGreenGrid(gPlayers[0].viewControllerID[0]);
         Character_AlignShotWithTarget(0, 1, 1);
@@ -490,7 +490,7 @@ static void Lessons_AfterReplan(int nPlayer) {
     } else {
         AI_ChooseTarget(0);
     }
-    Shot_Prepare(0, 1);
+    AIBrain_SetupShot(0, 1);
     gPlayers[0].type = nShotKind;
     gPlayers[0].club = nClub;
     BreakLine_Reset(gPlayers[0].viewControllerID[0]);
@@ -1129,7 +1129,7 @@ u8 Lessons_IsLucky(int nPlayer) {
     return 0;
 }
 
-// Whether a CPU's shot may get spin from its aim error (AI_ApplyError): in mode 11 only in lesson
+// Whether a CPU's shot may get spin from its aim error (AIBrain_ScrewItUp): in mode 11 only in lesson
 // 11 (the spin lesson); always outside it.
 u8 Lessons_AllowCPUSpin(void) {
     if (GM_GetModeType() == GM_Lessons_mode && gLessonNum != 11) {

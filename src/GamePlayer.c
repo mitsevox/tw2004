@@ -42,7 +42,7 @@ void AICore_CreatePhantom(int PlayerID) {
     Mem_cpy(&gPlayers[PHANTOM_SLOT], &gPlayers[PlayerID], sizeof(Player));
     gPlayers[PHANTOM_SLOT].Controller = PLR_CONTROLLER_AI_e;
     AI_DefaultTarget(PHANTOM_SLOT);
-    gPlayers[PHANTOM_SLOT].nRehearseState = 2;
+    gPlayers[PHANTOM_SLOT].nRehearseState = REHEARSE_RESET;
     gbPhantomDone = 0;
     gbPhantomActive = 1;
     gPhantomFrames = 0;
@@ -67,7 +67,7 @@ void AICore_PhantomThink(int PlayerID) {
         return;
     }
     if (gPlayers[PlayerID].perfect) {
-        AI_RehearseShot(PHANTOM_SLOT, &fDist2, 0, PHANTOM_TOLERANCE_SQ);
+        AIBrain_Think(PHANTOM_SLOT, &fDist2, 0, PHANTOM_TOLERANCE_SQ);
         if (fDist2 < 0.25f * 0.25f) {
             gbPhantomDone = 1;
         }
@@ -75,7 +75,7 @@ void AICore_PhantomThink(int PlayerID) {
         if (gbPhantomDone) {
             return;
         }
-        if (AI_RehearseShot(PHANTOM_SLOT, NULL, 0, PHANTOM_TOLERANCE_SQ)) {
+        if (AIBrain_Think(PHANTOM_SLOT, NULL, 0, PHANTOM_TOLERANCE_SQ)) {
             gbPhantomDone = 1;
         }
     }

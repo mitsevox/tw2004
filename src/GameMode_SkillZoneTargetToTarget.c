@@ -119,7 +119,7 @@ static s32 GameModeSkillZoneTargetToTarget_GetHonors(int nPlayer) {
     int nNext;
     u8 bFirst = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->strokes[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] != 0) {
             bFirst = 0;
         }
     }
@@ -203,7 +203,7 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
                 gTargetToTargetShotPoints = GM_Earnings_ComputeTOURCardModifiers(gTargetToTargetShotPoints,
                         nPlayer, 0);
                 GM_Earnings_AwardMoney(nPlayer, gTargetToTargetShotPoints, 0);
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].nHoleHits[GM_GetCurrentHoleIndex()]++;
                 bDone = 1;
                 gPlayers[nPlayer].nSkillZonePoints += gTargetToTargetShotPoints;
                 GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, 0xCA, 1);

@@ -109,7 +109,7 @@ static void GameMode12_BallLanded(int nPlayer) {
             if (nPoints != 0) {
                 gPlayers[nPlayer].aShotSurfaces[gPlayers[nPlayer].nShotSurfaceCount] = gGameMode12Surface;
                 gPlayers[nPlayer].nShotSurfaceCount++;
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].nHoleHits[GM_GetCurrentHoleIndex()]++;
                 nScore = nPoints * (nHits + 1);
                 gPlayers[nPlayer].nShotPoints += nScore * gPlayers[nPlayer].shotmultiplier;
                 if (!gSession.bReplay) {
@@ -190,10 +190,10 @@ static void GameMode12_EndHole(void) {
     int i;
     f32 fScoreScale;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->strokes[Game_CurHoleIndex()] == 1) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] == 1) {
             fScoreScale = 32.0f;
         } else {
-            switch (PLAYER(i)->strokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar()) {
+            switch (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] - GM_GetCurrentHolePar()) {
             case -3:
                 fScoreScale = 16.0f;
                 break;
@@ -220,9 +220,9 @@ static void GameMode12_EndHole(void) {
                 break;
             }
         }
-        PLAYER(i)->nHolePoints[Game_CurHoleIndex()] =
-                fScoreScale * PLAYER(i)->nHolePoints[Game_CurHoleIndex()];
-        GUI_QueueMessage(0, 0x73, PLAYER(i)->nHolePoints[Game_CurHoleIndex()], PLAYER(i)->PlayerID);
+        PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()] =
+                fScoreScale * PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()];
+        GUI_QueueMessage(0, 0x73, PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()], PLAYER(i)->PlayerID);
     }
 }
 
@@ -282,7 +282,7 @@ s32 GameMode12_GetBonusMeter(int nPlayer) {
 }
 
 s32 GameMode12_GetHolePoints(int nPlayer) {
-    return gPlayers[nPlayer].nHolePoints[Game_CurHoleIndex()];
+    return gPlayers[nPlayer].nHolePoints[GM_GetCurrentHoleIndex()];
 }
 
 s32 GameMode12_GetRoundPoints(int nPlayer) {
@@ -297,7 +297,7 @@ s32 GameMode12_GetRoundPoints(int nPlayer) {
 // A shot that stayed in bounds is over: its points go to the hole. Not reached when the round allows
 // mulligans (GM_Earnings_PayShotGoals).
 static void GameMode12_AddShotPoints(int nPlayer) {
-    gPlayers[nPlayer].nHolePoints[Game_CurHoleIndex()] += gPlayers[nPlayer].nShotPoints;
+    gPlayers[nPlayer].nHolePoints[GM_GetCurrentHoleIndex()] += gPlayers[nPlayer].nShotPoints;
 }
 
 // The HUD reads the list GameMode12_ListScoredSurfaces made with these three.

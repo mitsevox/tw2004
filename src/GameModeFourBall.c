@@ -51,7 +51,7 @@ void GameModeFourBall_Init(void) {
 // partner has holed out in no more strokes than the other has so far plus one, so the other can no
 // longer beat it. The same body as GameModeBestBall_TeamDone.
 static u8 GameModeFourBall_TeamDone(int nTeam) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     int a;
     int bDone;
     int b;
@@ -74,7 +74,7 @@ static u8 GameModeFourBall_TeamDone(int nTeam) {
 // Whether team nTeam has conceded the current hole: both partners' balls are in the cup
 // (PLR_HoledOut) with the golfer state GS_CONCEDED (PLR_HoledOutNotConceded false).
 static u8 GameModeFourBall_TeamConceded(int nTeam) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     int bConceded;
     int b;
     int a;
@@ -119,7 +119,7 @@ static inline const int FourBall_TeamSecond(int nTeam) {
 // partner's strokes so far plus one (holing the next shot) and a holed partner's strokes.
 // GameModeFourBall_HoleFinished and GameModeFourBall_EndHole compare the two teams' with it.
 static int GameModeFourBall_TeamBestPossibleScore(int nTeam) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     int a;
     int n;
     int b;
@@ -144,7 +144,7 @@ static int GameModeFourBall_TeamBestPossibleScore(int nTeam) {
 // Holes won by team nTeam: matchwins of its first player (0 or 2), where GameModeFourBall_EndHole
 // books them. The current hole index is read and not used.
 static int GameModeFourBall_TeamMatchWins(int nTeam) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     int a;
     a = 2;
     if (nTeam == 0) {
@@ -193,7 +193,7 @@ static s32 GameModeFourBall_GetHonors(int nPlayer) {
     f32 d;
     nLead = 0;
     pOrder = aOrder;
-    for (h = 0; h < Game_CurHoleIndex(); h++) {
+    for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
         if (gpGame->bHoleSelected[h]) {
             if (gPlayers[0].modepoints[h] != 0) {
                 w = 0;
@@ -293,7 +293,7 @@ static u8 GameModeFourBall_HoleFinished(int nPlayer, u8 bCheck) {
         }
     }
     nLeft = 0;
-    for (h = Game_CurHoleIndex(); h < 18; h++) {
+    for (h = GM_GetCurrentHoleIndex(); h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
             nLeft++;
         }
@@ -355,7 +355,7 @@ static u8 GameModeFourBall_GameFinished(u8 bCheck) {
         }
     } else {
         nLeft = 0;
-        for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
+        for (h = GM_GetCurrentHoleIndex() + 1; h < 18; h++) {
             if (gpGame->bHoleSelected[h]) {
                 nLeft++;
             }
@@ -379,7 +379,7 @@ static u8 GameModeFourBall_GameFinished(u8 bCheck) {
 static u8 GameModeFourBall_GoToPlayoff(u8 bCheck) {
     int h;
     int i;
-    for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
+    for (h = GM_GetCurrentHoleIndex() + 1; h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
             return 0;
         }
@@ -410,7 +410,7 @@ static u8 GameModeFourBall_GoToPlayoff(u8 bCheck) {
 // a halved hole changes nothing.
 static void GameModeFourBall_EndHole(void) {
     int nWinner = -1;
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     if (GameModeFourBall_TeamConceded(0)) {
         nWinner = 1;
     } else if (GameModeFourBall_TeamConceded(1)) {

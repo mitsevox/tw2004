@@ -66,8 +66,10 @@ static u8 GameModeBattle_GameFinished(u8 predict) {
     if (GameModeMatch_GameFinished(predict)) {
         return 1;
     }
-    if ((GameModeBattle_NumRemovableClubsLeft(0) <= 1 && gPlayers[1].modepoints[Game_CurHoleIndex()] != 0) ||
-        (GameModeBattle_NumRemovableClubsLeft(1) <= 1 && gPlayers[0].modepoints[Game_CurHoleIndex()] != 0)) {
+    if ((GameModeBattle_NumRemovableClubsLeft(0) <= 1 && gPlayers[1].modepoints[GM_GetCurrentHoleIndex()]
+         != 0) ||
+        (GameModeBattle_NumRemovableClubsLeft(1) <= 1 && gPlayers[0].modepoints[GM_GetCurrentHoleIndex()]
+         != 0)) {
         return 1;
     }
     return 0;
@@ -80,15 +82,15 @@ static void GameModeBattle_EndHole(void) {
     gbBattleShowClubAddRemove = 0;
     gBattleHoleWinner = PLAYER_NONE;
     if (PLR_HoledOut(0) &&
-        gPlayers[0].strokes[Game_CurHoleIndex()] < gPlayers[1].strokes[Game_CurHoleIndex()]) {
-        gPlayers[0].modepoints[Game_CurHoleIndex()] = 1;
+        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] < gPlayers[1].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[0].modepoints[GM_GetCurrentHoleIndex()] = 1;
         gbBattleShowClubAddRemove = 1;
         gBattleHoleWinner = 0;
         gPlayers[0].matchwins++;
     }
     if (PLR_HoledOut(1) &&
-        gPlayers[1].strokes[Game_CurHoleIndex()] < gPlayers[0].strokes[Game_CurHoleIndex()]) {
-        gPlayers[1].modepoints[Game_CurHoleIndex()] = 1;
+        gPlayers[1].strokes[GM_GetCurrentHoleIndex()] < gPlayers[0].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] = 1;
         gbBattleShowClubAddRemove = 1;
         gBattleHoleWinner = 1;
         gPlayers[1].matchwins++;
@@ -120,12 +122,12 @@ static void GameModeBattle_EndGame(void) {
             return;
         }
         if (GameModeBattle_NumRemovableClubsLeft(0) <= 1 &&
-            gPlayers[1].modepoints[Game_CurHoleIndex()] != 0) {
+            gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] != 0) {
             winner = 1;
             loser = 0;
             pointsAhead = 0;
         } else if (GameModeBattle_NumRemovableClubsLeft(1) <= 1 &&
-                   gPlayers[0].modepoints[Game_CurHoleIndex()] != 0) {
+                   gPlayers[0].modepoints[GM_GetCurrentHoleIndex()] != 0) {
             winner = 0;
             loser = 1;
             pointsAhead = 0;

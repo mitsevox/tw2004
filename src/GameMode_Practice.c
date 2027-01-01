@@ -102,7 +102,7 @@ static void GameModePractice_ClearHoleEndedEarly(void) {
 // The game is over (pfnGameFinished) when none of the chosen holes is left after the current one.
 static u8 GameModePractice_GameFinished(u8 bPredict) {
     int i;
-    for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
+    for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             return 0;
         }

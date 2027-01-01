@@ -42,7 +42,7 @@ void GameModeBestBall_Init(void) {
 // A team is done with the hole once one partner has holed out and the other, whose next stroke is
 // the earliest that could drop, can no longer beat that score.
 static u8 GameModeBestBall_TeamDone(int teamNum) {
-    int currHole = Game_CurHoleIndex();
+    int currHole = GM_GetCurrentHoleIndex();
     int plr1;
     int bDone;
     int plr2;
@@ -124,7 +124,7 @@ static s32 GameModeBestBall_GetHonors(int ignore) {
     f32 dist;
     currentTeamTeeFirstHonors = 0;
     pTeeHonors = currentTeeHonors;
-    for (j = 0; j < Game_CurHoleIndex(); j++) {
+    for (j = 0; j < GM_GetCurrentHoleIndex(); j++) {
         if (gpGame->bHoleSelected[j]) {
             team0Score = gPlayers[1].strokes[j];
             if (gPlayers[0].strokes[j] <= team0Score) {
@@ -225,7 +225,7 @@ static u8 GameModeBestBall_HoleFinished(int PlayerID, u8 predict) {
 // The round is over when no selected hole is left after the current one.
 static u8 GameModeBestBall_GameFinished(u8 predict) {
     int i;
-    for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
+    for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             return 0;
         }
@@ -241,7 +241,7 @@ static u8 GameModeBestBall_GoToPlayoff(u8 predict) {
 // Scores the hole: on each team the ball that does not count, the worse one or one not holed, gets 9
 // strokes. Of two equal balls it is the first player's.
 static void GameModeBestBall_EndHole(void) {
-    int currHole = Game_CurHoleIndex();
+    int currHole = GM_GetCurrentHoleIndex();
     if (PLR_HoledOut(0)) {
         if (PLR_HoledOut(1)) {
             if (gPlayers[0].strokes[currHole] < gPlayers[1].strokes[currHole]) {

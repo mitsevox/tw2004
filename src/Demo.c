@@ -62,7 +62,7 @@ void DEMO_Start(void) {
             nSetup = 0;
         }
     }
-    gpGame->nPinSet[Game_CurHoleIndex()] = 0;
+    gpGame->nPinSet[GM_GetCurrentHoleIndex()] = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         gSession.nNumPlayers = 1;
         gSession.nController[0] = PLR_CONTROLLER_AI_e;
@@ -102,7 +102,7 @@ void DEMO_Start(void) {
             GM_SelectSingleHole(17);
             break;
         }
-        gpGame->nPinSet[Game_CurHoleIndex()] = Misc_RandFunc(RANDOM_GAME) & 3;
+        gpGame->nPinSet[GM_GetCurrentHoleIndex()] = Misc_RandFunc(RANDOM_GAME) & 3;
     }
     gDemoNextSetup++;
     gDemoNextSetup &= DEMO_NUM_SETUPS - 1;

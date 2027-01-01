@@ -50,7 +50,7 @@ void GameModeAlternateShot_Init(void) {
 // Whether team nTeam (0: players 0 and 1, 1: players 2 and 3) has holed out: either partner holed
 // counts, as they share one ball.
 static u8 GameModeAlternateShot_TeamDone(int nTeam) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     int a;
     int bDone;
     int b;
@@ -100,7 +100,7 @@ static int GetGamePlayerTeam(int nPlayer) {
 // holds the team's strokes: its strokes plus one (holing the next shot), at most 9; once holed, its
 // strokes (also at most 9).
 static int GameModeAlternateShot_TeamBestPossibleScore(int nTeam) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     int a;
     int n;
     a = 2;
@@ -121,7 +121,7 @@ static int GameModeAlternateShot_TeamBestPossibleScore(int nTeam) {
 // The holes team nTeam has won in the match: both partners' matchwins
 // (GameModeAlternateShot_EndHole credits the first).
 static int GameModeAlternateShot_TeamMatchWins(int nTeam) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     int b;
     int a;
     a = 2;
@@ -169,7 +169,7 @@ static s32 GameModeAlternateShot_GetHonors(int nPlayer) {
     f32 dz;
     f32 d;
     nLead = 0;
-    for (h = 0; h < Game_CurHoleIndex(); h++) {
+    for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
         if (gpGame->bHoleSelected[h]) {
             int a = gPlayers[0].modepoints[h] + gPlayers[1].modepoints[h];
             int b = gPlayers[2].modepoints[h] + gPlayers[3].modepoints[h];
@@ -245,7 +245,8 @@ static void GameModeAlternateShot_EndGolferTurn(int nPlayer) {
     Mem_cpy(&gPlayers[nPartner].ball, &gPlayers[nPlayer].ball, sizeof(Ball));
     gPlayers[nPartner].lastShotOB = gPlayers[nPlayer].lastShotOB;
     gPlayers[nPartner].ball.nPlayer = nPartner;
-    gPlayers[nPartner].strokes[Game_CurHoleIndex()] = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+    gPlayers[nPartner].strokes[GM_GetCurrentHoleIndex()]
+            = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     nTeam = GetGamePlayerTeam(nPlayer);
     gAltShotTeamHonors[nTeam] = 1 - gAltShotTeamHonors[nTeam];
 }
@@ -271,7 +272,7 @@ static u8 GameModeAlternateShot_HoleFinished(int nPlayer, u8 bCheck) {
         }
     }
     nLeft = 0;
-    for (h = Game_CurHoleIndex(); h < 18; h++) {
+    for (h = GM_GetCurrentHoleIndex(); h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
             nLeft++;
         }
@@ -335,7 +336,7 @@ static u8 GameModeAlternateShot_GameFinished(u8 bCheck) {
         }
     } else {
         nLeft = 0;
-        for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
+        for (h = GM_GetCurrentHoleIndex() + 1; h < 18; h++) {
             if (gpGame->bHoleSelected[h]) {
                 nLeft++;
             }
@@ -359,7 +360,7 @@ static u8 GameModeAlternateShot_GameFinished(u8 bCheck) {
 static u8 GameModeAlternateShot_GoToPlayoff(u8 bCheck) {
     int h;
     int i;
-    for (h = Game_CurHoleIndex() + 1; h < 18; h++) {
+    for (h = GM_GetCurrentHoleIndex() + 1; h < 18; h++) {
         if (gpGame->bHoleSelected[h]) {
             return 0;
         }
@@ -389,7 +390,7 @@ static u8 GameModeAlternateShot_GoToPlayoff(u8 bCheck) {
 // from this hole's number: after an odd-numbered hole (1, 3, ...) the second partners (1 and 3) tee
 // off next, after an even-numbered one the first partners (0 and 2).
 static void GameModeAlternateShot_EndHole(void) {
-    int nHole = Game_CurHoleIndex();
+    int nHole = GM_GetCurrentHoleIndex();
     if (GameModeAlternateShot_TeamDone(0) &&
         GameModeAlternateShot_TeamBestPossibleScore(0) < GameModeAlternateShot_TeamBestPossibleScore(1)) {
         gPlayers[0].modepoints[nHole] = 1;

@@ -33,7 +33,7 @@ versus a "no candidate passed" exit. Either way the search granularity (step siz
 power) is what makes the tip miss.
 
 **Result:** **a search with a budget, exactly as refined.** The tip is the
-CPU's shot rehearsal (`AI_RehearseShot`) run on a copy of you in player slot 4: the real ball
+CPU's shot rehearsal (`AIBrain_Think`) run on a copy of you in player slot 4: the real ball
 physics, randomness off, 0.2 s of ball time per frame (twelve real ticks), aim moved 45% of the
 miss each round until the simulated ball *stops within 1.8 in of the pin*. `AICore_PhantomPuttMe` gives up after 600 frames -
 ten seconds - and that is "unavailable". Systematic, not random: it solves for stopping at the
@@ -59,9 +59,9 @@ from `CharSliders.c` / `EASportsBio.c` (`0x80124B5C`) for attribute reads.
 
 **Result:** **confirmed, with the mechanism.** The *target* comes from
 a table of authored aim points per hole (`AI_ChooseTarget`), filtered against POWER, AGGRESSION
-and the shot's skill. The *shot* to reach it is then solved by rehearsal (`AI_RehearseShot`):
+and the shot's skill. The *shot* to reach it is then solved by rehearsal (`AIBrain_Think`):
 the real physics simulated with randomness off, the aim corrected by 45% of the miss each
-round until it lands. Only then does `AI_ApplyError` worsen the aim and distance by
+round until it lands. Only then does `AIBrain_ScrewItUp` worsen the aim and distance by
 `(100 - skill)` per shot type, with a random blunder roll on approach shots. IQ inflates the
 CPU's idea of its own skill when choosing a target.
 
@@ -89,7 +89,7 @@ World Tour (the one-on-one match-play mode), which is also where CPU pros use th
 second attribute block. So: no rubber band on the swing or the AI, one small deliberate one on
 luck in match play. Wind generation is still unread.
 
-**Revised (later the same day):** **refuted for the CPU.** `AI_SetShotModifiers` (`0x8002A630`,
+**Revised (later the same day):** **refuted for the CPU.** `AIBrain_TweekStats` (`0x8002A630`,
 exact in C) sets every CPU shot's attribute modifiers from its standing: +10 when it is one over
 on the hole, +20 per stroke beyond, and in match play -5 per hole it leads. Plus +5 for every
 failed rehearsal of the shot. The human's swing has no such term; the human's only score-linked
@@ -145,7 +145,7 @@ sites are mapped in [`formats/game-data.md`](formats/game-data.md). What that ma
 - **Human and CPU are different mechanisms, not different numbers.** A human's stick error is
   *reduced* by the governing attribute (`SW_vAdjustMishitFromAttribute`: a threshold and a scale from
   a table, e.g. at PUTTING 100 a miss under 0.436 shrinks to an eighth; at 0, no help). A CPU's
-  perfect aim is *worsened* by `(100 - skill)` (`AI_ApplyError`); nothing reads an attribute on
+  perfect aim is *worsened* by `(100 - skill)` (`AIBrain_ScrewItUp`); nothing reads an attribute on
   the CPU's swing. AGGRESSION and IQ are used only in target choice. LUCK, SPEED and POWER BOOST
   are read elsewhere (lies/bounces, animation, the human power boost).
 
@@ -232,16 +232,16 @@ and how that error becomes a miss once the ball rolls over a sloped green. A tes
 then measure it: the same error on a flat 10-footer and on a flat 30-footer, then on breaking
 putts of the same length, run through the real rehearsal and ball code.
 
-**Leads already known:** `AI_ApplyError` (in C) does read the distance for putts: no error at all
+**Leads already known:** `AIBrain_ScrewItUp` (in C) does read the distance for putts: no error at all
 under 1.5 units, the angle error halved under 5, above that up to 8 degrees of aim and 20% / 10%
-of distance, scaled by `(100 - PUTTING)`. The shot itself comes from `AI_RehearseShot`, which
+of distance, scaled by `(100 - PUTTING)`. The shot itself comes from `AIBrain_Think`, which
 solves for the ball *stopping* within 1.8 in of the pin, and `Physics_ApplySuperSucka` pulls in any ball
 within 5.5 in of the pin that is heading within 30 degrees of the cup. So the question is how
 those combine on a real green: does the pull swallow the error on straight putts, and does an
 aim or pace error on a breaking putt move the ball's line more than the same error does on a
 straight one?
 
-**Where to look:** `AI_ApplyError` (`ai_brain.c`), `AI_RehearseShot`, `Physics_ApplySuperSucka`, the green slope
+**Where to look:** `AIBrain_ScrewItUp` (`ai_brain.c`), `AIBrain_Think`, `Physics_ApplySuperSucka`, the green slope
 code (`GoGreenGrid.c`, `0x8009B68C`) and the putt part of the ball physics.
 
 **Result:** **half right: distance is coded, but break causes misses by itself.**
@@ -385,7 +385,7 @@ made at launch, and a distance-to-pin threshold. The alternative is a check on t
 ball during flight or roll (its predicted landing point, or its distance each frame).
 
 **Leads already known:** the game already has a look-ahead sim, the CPU rehearsal
-(`AI_RehearseShot`, on `gSimBall` with sounds and effects off). Whether the heartbeat reuses it,
+(`AIBrain_Think`, on `gSimBall` with sounds and effects off). Whether the heartbeat reuses it,
 runs another, or just watches the real ball is the question.
 
 **Where to look:** the sound or effect trigger for the heartbeat (find the sample name in the audio

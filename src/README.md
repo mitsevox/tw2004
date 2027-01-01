@@ -251,7 +251,7 @@ ball placement, and the golfer state engine that steps each player through a sho
 
 | File | Name | What it is |
 |---|---|---|
-| ai_brain.c | T6 | the CPU's shot rehearsal (`AI_RehearseShot`, TW06's `AIBrain_Think`) |
+| ai_brain.c | T6 | the CPU's shot rehearsal (`AIBrain_Think`, TW06's `AIBrain_Think`) |
 | AI_Core.c | T7 | where a golfer aims: the hole's aim points (`AI_Targets*`), the CPU's choice among them (`AI_ChooseTarget`), setting and nudging a target |
 | Expert.c | T7 | planning a shot (`EXPERT_*`): the clubs for a shot kind and their reach, the kind, club, stance, power and aim; the lucky-shot odds (`EXPERT_Perfect`) |
 | GamePlayer.c | T7 | the golfers' table and the round's players (`PLR_*`): who controls them, their bags; the phantom (`AICore_Phantom*`), the CPU's try at a human's shot behind the caddie's putt tip and the lucky shot |

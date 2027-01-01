@@ -826,7 +826,7 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
 // set; on the flagstick Player.hitFlag set and Gaud_BallHitPole; a commentary situation event
 // for a tree, one for an object or a tree, one for the flagstick; then the game mode's landing hook
 // (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
-// (AI_SimAbort).
+// (AIBrain_HandleCollision).
 static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 7,
@@ -855,7 +855,7 @@ static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
         }
         gpGame->pfnBallCollision(nPlayer);
     } else if (nEvent == 36) {
-        AI_SimAbort();
+        AIBrain_HandleCollision();
     }
 }
 

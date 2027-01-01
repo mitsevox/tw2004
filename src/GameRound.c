@@ -993,7 +993,7 @@ void GM_Pick_PlayOffHole(void) {
         }
         GM_SetNeedToBuildPlayoffHoleList(0);
     }
-    nCur = Game_CurHoleIndex();
+    nCur = GM_GetCurrentHoleIndex();
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSaved[i] && i != nCur) {
             nHoles[n] = i;

@@ -68,7 +68,7 @@ s32 GameModeStroke_GetHonors(int ignore) {
     f32 x;
     f32 y;
     f32 dist;
-    for (j = 0; j < Game_CurHoleIndex(); j++) {
+    for (j = 0; j < GM_GetCurrentHoleIndex(); j++) {
         if (gpGame->bHoleSelected[j]) {
             lowest = gPlayers[0].strokes[j];
             highest = lowest;
@@ -159,7 +159,7 @@ u8 GameModeStroke_HoleFinished(int PlayerID, u8 predict) {
 // The round is over when no selected hole is left after the current one.
 u8 GameModeStroke_GameFinished(u8 predict) {
     int i;
-    for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
+    for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             return 0;
         }

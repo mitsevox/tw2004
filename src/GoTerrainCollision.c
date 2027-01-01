@@ -203,7 +203,7 @@ void Ter_InitTGD(TGD_TerrainInfo* pTerrainData) {
     if (gTerUse3DCupGeometry) {
         nPinSet = Game_CurrentPinSet();
         for (k = 0; k < NUM_CUP_POSITIONS; k++) {
-            gpGame->nPinSet[Game_CurHoleIndex()] = k;
+            gpGame->nPinSet[GM_GetCurrentHoleIndex()] = k;
             gTerRenderer.pCourse->pin[k].x
                 = (gTerCupGeometryBounds[k].vMin[0] + gTerCupGeometryBounds[k].vMax[0]) / 2.0f;
             gTerRenderer.pCourse->pin[k].z
@@ -211,7 +211,7 @@ void Ter_InitTGD(TGD_TerrainInfo* pTerrainData) {
             gTerRenderer.pCourse->pin[k].y = gTerCupGeometryBounds[k].vMax[1];
             gTerRenderer.pCourse->pin[k].w = 1.0f;
         }
-        gpGame->nPinSet[Game_CurHoleIndex()] = nPinSet;
+        gpGame->nPinSet[GM_GetCurrentHoleIndex()] = nPinSet;
     }
     gpGame->pPinPos = &gTerRenderer.pCourse->pin[Game_CurrentPinSet()].x;
     gTerNumOOBNetworks = 0;

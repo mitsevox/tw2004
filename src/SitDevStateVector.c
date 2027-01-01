@@ -246,7 +246,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     case SITDEV_EVENT_HIT_TREE:
     case SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE:
     case SITDEV_EVENT_BALL_HIT_DELAYED:
-        nHole = Game_CurHoleIndex();
+        nHole = GM_GetCurrentHoleIndex();
         _SetStateVecAndCondition(pValues, 46, GameAnalysis_IsShotForRecord(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 48, GM_GetPotentialHoleResult(nPlayer), pSetBits);
         _SetStateVecAndCondition(pValues, 50, GM_GetPotentialEventLead(nPlayer), pSetBits);

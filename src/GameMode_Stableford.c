@@ -43,7 +43,7 @@ void GameModeStableford_Init(void) {
 // make a double bogey, which scores no better than giving up. Nothing in the game ever cuts a player.
 static u8 GameModeStableford_PlayerDoneHole(int plr) {
     if (!PLR_HoledOut(plr) && !gPlayers[plr].playercut &&
-        gPlayers[plr].strokes[Game_CurHoleIndex()] < GM_GetCurrentHolePar() + 1) {
+        gPlayers[plr].strokes[GM_GetCurrentHoleIndex()] < GM_GetCurrentHolePar() + 1) {
         return 0;
     }
     return 1;
@@ -91,7 +91,7 @@ static s32 GameModeStableford_GetHonors(int ignore) {
     f32 x;
     f32 y;
     f32 dist;
-    for (j = 0; j < Game_CurHoleIndex(); j++) {
+    for (j = 0; j < GM_GetCurrentHoleIndex(); j++) {
         if (gpGame->bHoleSelected[j]) {
             lowest = gPlayers[0].strokes[j];
             highest = lowest;
@@ -180,7 +180,7 @@ static u8 GameModeStableford_HoleFinished(int PlayerID, u8 predict) {
 // The round is over when no selected hole is left after the current one.
 static u8 GameModeStableford_GameFinished(u8 bPredict) {
     int i;
-    for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
+    for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             return 0;
         }
@@ -200,7 +200,7 @@ static void GameModeStableford_EndHole(void) {
     s32 par;
     int i;
     int delta;
-    currHole = Game_CurHoleIndex();
+    currHole = GM_GetCurrentHoleIndex();
     par = GM_GetCurrentHolePar();
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (!PLR_HoledOut(i)) {

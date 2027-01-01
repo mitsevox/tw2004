@@ -614,9 +614,9 @@ static void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Game_GetCourse();
 }
 
-// Message 5: the current hole, 0..17 in the round (Game_CurHoleIndex).
+// Message 5: the current hole, 0..17 in the round (GM_GetCurrentHoleIndex).
 static void GM_vGetCurrentHoleIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = Game_CurHoleIndex();
+    pResult->i = GM_GetCurrentHoleIndex();
 }
 
 // Message 6: the player whose turn it is (gCurrentPlayer); in mode 26 (two-player long drive) the
@@ -1792,7 +1792,7 @@ static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 0:
-        pResult->i = gPlayers[pArgs[0].i].nHoleHits[Game_CurHoleIndex()];
+        pResult->i = gPlayers[pArgs[0].i].nHoleHits[GM_GetCurrentHoleIndex()];
         return;
     }
 }
@@ -2011,7 +2011,7 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         }
         break;
     case 101:
-        switch (gpGame->nPinSet[Game_CurHoleIndex()]) {
+        switch (gpGame->nPinSet[GM_GetCurrentHoleIndex()]) {
         case 0:
             pResult->i = 0;
             return;
@@ -2257,7 +2257,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 // (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
-        if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {
+        if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
             return;
         }
@@ -2303,7 +2303,7 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
     }
-    if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {
+    if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
         strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
         return;
     }

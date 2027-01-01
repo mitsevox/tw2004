@@ -55,7 +55,7 @@ static int GameModeMatch_GetTeeHonors(int ignore) {
     if (gpGame->bInPlayoff && ignore != gMatchPlayoffHonors) {
         return gMatchPlayoffHonors;
     }
-    for (j = Game_CurHoleIndex() - 1; j >= 0; j--) {
+    for (j = GM_GetCurrentHoleIndex() - 1; j >= 0; j--) {
         if (gpGame->bHoleSelected[j]) {
             for (i = 0; i < gNumPlayersSetUp; i++) {
                 if (i != ignore && gPlayers[(u32)i].modepoints[j] != 0) {
@@ -147,41 +147,43 @@ u8 GameModeMatch_HoleFinished(int PlayerID, u8 predict) {
         return 1;
     }
     if (PLR_HoledOut(0) && (!gbTestingHoleEnd || PlayerID != 0)) {
-        if (gPlayers[0].strokes[Game_CurHoleIndex()] <= gPlayers[1].strokes[Game_CurHoleIndex()]) {
+        if (gPlayers[0].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[1].strokes[GM_GetCurrentHoleIndex()]) {
             if (!predict) {
-                gPlayers[1].strokes[Game_CurHoleIndex()]++;
+                gPlayers[1].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
     }
     if (PLR_HoledOut(1) && (!gbTestingHoleEnd || PlayerID != 1)) {
-        if (gPlayers[1].strokes[Game_CurHoleIndex()] <= gPlayers[0].strokes[Game_CurHoleIndex()]) {
+        if (gPlayers[1].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[0].strokes[GM_GetCurrentHoleIndex()]) {
             if (!predict) {
-                gPlayers[0].strokes[Game_CurHoleIndex()]++;
+                gPlayers[0].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
     }
     holecount = 0;
-    for (i = Game_CurHoleIndex(); i < 18; i++) {
+    for (i = GM_GetCurrentHoleIndex(); i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             holecount++;
         }
     }
     if (PLR_HoledOut(0) && (!gbTestingHoleEnd || PlayerID != 0) &&
         gPlayers[0].matchwins == gPlayers[1].matchwins + holecount) {
-        if (gPlayers[0].strokes[Game_CurHoleIndex()] <= gPlayers[1].strokes[Game_CurHoleIndex()] + 1) {
+        if (gPlayers[0].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[1].strokes[GM_GetCurrentHoleIndex()]
+            + 1) {
             if (!predict) {
-                gPlayers[1].strokes[Game_CurHoleIndex()]++;
+                gPlayers[1].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
     }
     if (PLR_HoledOut(1) && (!gbTestingHoleEnd || PlayerID != 1) &&
         gPlayers[1].matchwins == gPlayers[0].matchwins + holecount) {
-        if (gPlayers[1].strokes[Game_CurHoleIndex()] <= gPlayers[0].strokes[Game_CurHoleIndex()] + 1) {
+        if (gPlayers[1].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[0].strokes[GM_GetCurrentHoleIndex()]
+            + 1) {
             if (!predict) {
-                gPlayers[0].strokes[Game_CurHoleIndex()]++;
+                gPlayers[0].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
@@ -223,7 +225,7 @@ u8 GameModeMatch_GameFinished(u8 predict) {
         }
     } else {
         holecount = 0;
-        for (j = Game_CurHoleIndex() + 1; j < 18; j++) {
+        for (j = GM_GetCurrentHoleIndex() + 1; j < 18; j++) {
             if (gpGame->bHoleSelected[j]) {
                 holecount++;
             }
@@ -244,7 +246,7 @@ u8 GameModeMatch_GameFinished(u8 predict) {
 u8 GameModeMatch_GoToPlayoff(u8 predict) {
     int j;
     int i;
-    for (j = Game_CurHoleIndex() + 1; j < 18; j++) {
+    for (j = GM_GetCurrentHoleIndex() + 1; j < 18; j++) {
         if (gpGame->bHoleSelected[j]) {
             return 0;
         }
@@ -292,13 +294,13 @@ u8 GameModeMatch_GoToPlayoff(u8 predict) {
 // mode modepoints marks a hole won.
 void GameModeMatch_EndHole(void) {
     if (PLR_HoledOut(0) &&
-        gPlayers[0].strokes[Game_CurHoleIndex()] < gPlayers[1].strokes[Game_CurHoleIndex()]) {
-        gPlayers[0].modepoints[Game_CurHoleIndex()] = 1;
+        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] < gPlayers[1].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[0].modepoints[GM_GetCurrentHoleIndex()] = 1;
         gPlayers[0].matchwins++;
     }
     if (PLR_HoledOut(1) &&
-        gPlayers[1].strokes[Game_CurHoleIndex()] < gPlayers[0].strokes[Game_CurHoleIndex()]) {
-        gPlayers[1].modepoints[Game_CurHoleIndex()] = 1;
+        gPlayers[1].strokes[GM_GetCurrentHoleIndex()] < gPlayers[0].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] = 1;
         gPlayers[1].matchwins++;
     }
 }

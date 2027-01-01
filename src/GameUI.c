@@ -284,7 +284,7 @@ void GUI_PauseMenuClosed(void) {
             gpGame->pfnScorecardClosed();
             if (GM_GetModeType() == GM_StrokePoints_mode) {
                 for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-                    GM_ClearPlayerHoleData(i, Game_CurHoleIndex());
+                    GM_ClearPlayerHoleData(i, GM_GetCurrentHoleIndex());
                 }
                 HoleLoader_QueueNextHole();
             } else if (gpGame->bInPlayoff || gpGame->bNextHoleSet) {

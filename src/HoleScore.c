@@ -51,10 +51,10 @@ u8 GameAnalysis_IsPuttForLead(int nPlayer) {
             for (i = 0; i < gNumPlayersSetUp; i++) {
                 if (!gPlayers[i].playercut) {
                     if (i == nPlayer) {
-                        nMineStrokes = anTotal[i] + gPlayers[i].strokes[Game_CurHoleIndex()] + 1 -
+                        nMineStrokes = anTotal[i] + gPlayers[i].strokes[GM_GetCurrentHoleIndex()] + 1 -
                                        GM_GetCurrentHolePar();
                     } else {
-                        nOther = anTotal[i] + gPlayers[i].strokes[Game_CurHoleIndex()]
+                        nOther = anTotal[i] + gPlayers[i].strokes[GM_GetCurrentHoleIndex()]
                                 - GM_GetCurrentHolePar();
                         if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
                             nOther++;
@@ -74,12 +74,12 @@ u8 GameAnalysis_IsPuttForLead(int nPlayer) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i == nPlayer) {
                 nMine = gPlayers[i].matchwins;
-                nMineStrokes = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nMineStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
             } else {
                 if (gPlayers[i].matchwins > nBest) {
                     nBest = gPlayers[i].matchwins;
                 }
-                nOther = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nOther = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
                 if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
                     nOther++;
                 }
@@ -98,12 +98,12 @@ u8 GameAnalysis_IsPuttForLead(int nPlayer) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i == nPlayer) {
                 nMine = gPlayers[i].skinwins;
-                nMineStrokes = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nMineStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
             } else {
                 if (gPlayers[i].skinwins > nBest) {
                     nBest = gPlayers[i].skinwins;
                 }
-                nOther = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nOther = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
                 if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
                     nOther++;
                 }
@@ -157,10 +157,11 @@ u8 GameAnalysis_IsPuttForWin(int nPlayer) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (!gPlayers[i].playercut) {
                 if (i == nPlayer) {
-                    nMineStrokes = anTotal[i] + gPlayers[i].strokes[Game_CurHoleIndex()] + 1 -
+                    nMineStrokes = anTotal[i] + gPlayers[i].strokes[GM_GetCurrentHoleIndex()] + 1 -
                                    GM_GetCurrentHolePar();
                 } else {
-                    nOther = anTotal[i] + gPlayers[i].strokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar();
+                    nOther = anTotal[i] + gPlayers[i].strokes[GM_GetCurrentHoleIndex()]
+                            - GM_GetCurrentHolePar();
                     if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
                         nOther++;
                     }
@@ -177,12 +178,12 @@ u8 GameAnalysis_IsPuttForWin(int nPlayer) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i == nPlayer) {
                 nMine = gPlayers[i].matchwins;
-                nMineStrokes = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nMineStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
             } else {
                 if (gPlayers[i].matchwins > nBest) {
                     nBest = gPlayers[i].matchwins;
                 }
-                nOther = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nOther = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
                 if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
                     nOther++;
                 }
@@ -204,12 +205,12 @@ u8 GameAnalysis_IsPuttForWin(int nPlayer) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i == nPlayer) {
                 nMine = gPlayers[i].skinwins;
-                nMineStrokes = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nMineStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
             } else {
                 if (gPlayers[i].skinwins > nBest) {
                     nBest = gPlayers[i].skinwins;
                 }
-                nOther = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nOther = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
                 if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
                     nOther++;
                 }
@@ -279,7 +280,7 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
     if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
-    if (HighScoreRecords_CheckRecordGameSetting(0) && !gpGame->bInPlayoff && Game_CurHoleIndex() == 17) {
+    if (HighScoreRecords_CheckRecordGameSetting(0) && !gpGame->bInPlayoff && GM_GetCurrentHoleIndex() == 17) {
         if (GM_GetPlayerRoundStrokes(nPlayer) + 1
             < gSession.aCourseRecord[Game_GetCourse()].aRecord[0][0].nValue) {
             uFlags |= 0x1;
@@ -296,13 +297,13 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
     }
     if (HighScoreRecords_CheckRecordGameSetting(3) && !gpGame->bInPlayoff && pBall->nLie != LIE_GREEN_e
         && pBall->nLie != LIE_FRINGE_e &&
-        gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 2) {
+        gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 2) {
         if (GameAnalysis_CountTotalGIRs(nPlayer, 0) + 1
             > gSession.aCourseRecord[Game_GetCourse()].aRecord[3][0].nValue) {
             uFlags |= 0x8;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(4) && !gpGame->bInPlayoff && Game_CurHoleIndex() == 17) {
+    if (HighScoreRecords_CheckRecordGameSetting(4) && !gpGame->bInPlayoff && GM_GetCurrentHoleIndex() == 17) {
         nPutts = 0;
         for (i = 0; i < 18; i++) {
             nPutts += pPlayer->putts[i];
@@ -322,14 +323,14 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
         }
     }
     if (HighScoreRecords_CheckRecordGameSetting(6) && !gpGame->bInPlayoff &&
-        gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 2) {
+        gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 2) {
         if (GameAnalysis_NumEaglesSoFarThisRound(nPlayer, 0, 0) + 1
             > gSession.aCourseRecord[Game_GetCourse()].aRecord[6][0].nValue) {
             uFlags |= 0x40;
         }
     }
     if (HighScoreRecords_CheckRecordGameSetting(7) && !gpGame->bInPlayoff &&
-        gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 1) {
+        gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 1) {
         if (GameAnalysis_NumBirdiesSoFarThisRound(nPlayer, 0, 0) + 1
             > gSession.aCourseRecord[Game_GetCourse()].aRecord[7][0].nValue) {
             uFlags |= 0x80;
@@ -432,11 +433,12 @@ int GameAnalysis_GetPotentailRoundParScore(int nPlayer) {
     if (GM_GetScoringType()) {
         return 0;
     }
-    for (i = 0; i < Game_CurHoleIndex(); i++) {
+    for (i = 0; i < GM_GetCurrentHoleIndex(); i++) {
         nPar += GM_GetHoleIndexPar(i);
         nStrokes += gPlayers[nPlayer].strokes[i];
     }
-    return (nStrokes - nPar) + gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1 - GM_GetCurrentHolePar();
+    return (nStrokes - nPar) + gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1
+            - GM_GetCurrentHolePar();
 }
 
 // gpGame->pfnGetPotentialLead.
@@ -466,11 +468,11 @@ s32 GameAnalysis_GetPotentialEventLead(int nPlayer) {
                 anTotal[i] = GM_GetGolferRelativeCumulativeScore(i, 0);
                 if (i == nPlayer) {
                     nMine = anTotal[i];
-                    nMine += gPlayers[i].strokes[Game_CurHoleIndex()] + 1 - GM_GetCurrentHolePar();
+                    nMine += gPlayers[i].strokes[GM_GetCurrentHoleIndex()] + 1 - GM_GetCurrentHolePar();
                 } else {
                     nOther = anTotal[i];
                     if (gPlayers[i].ball.nLie == LIE_INCUP_e) {
-                        nOther += gPlayers[i].strokes[Game_CurHoleIndex()] - GM_GetCurrentHolePar();
+                        nOther += gPlayers[i].strokes[GM_GetCurrentHoleIndex()] - GM_GetCurrentHolePar();
                     }
                     if (nOther < nBest) {
                         nBest = nOther;
@@ -519,13 +521,13 @@ static u8 GameAnalysis_ShotWouldEndHole(int nPlayer) {
 
     nLie = gPlayers[nPlayer].ball.nLie;
     gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
-    nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
-    gPlayers[nPlayer].strokes[Game_CurHoleIndex()]++;
+    nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
+    gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
     gbTestingHoleEnd = 1;
     bFinished = gpGame->pfnHoleFinished(nPlayer, 1) != 0;
     gbTestingHoleEnd = 0;
     gPlayers[nPlayer].ball.nLie = nLie;
-    gPlayers[nPlayer].strokes[Game_CurHoleIndex()] = nStrokes;
+    gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] = nStrokes;
     return bFinished;
 }
 
@@ -548,13 +550,13 @@ s32 GameAnalysis_GetPotentialHoleResult(int nPlayer) {
     }
     nBest = 1000;
     if (GM_GetModeType() == GM_AlternateShot_mode) {
-        nMine = gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1;
+        nMine = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1;
         if (nPlayer == 0 || nPlayer == 1) {
             i = 2;
         } else {
             i = 0;
         }
-        nOther = gPlayers[i].strokes[Game_CurHoleIndex()];
+        nOther = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
         if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
             nOther++;
         }
@@ -562,9 +564,9 @@ s32 GameAnalysis_GetPotentialHoleResult(int nPlayer) {
     } else {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i == nPlayer) {
-                nMine = gPlayers[i].strokes[Game_CurHoleIndex()] + 1;
+                nMine = gPlayers[i].strokes[GM_GetCurrentHoleIndex()] + 1;
             } else {
-                nOther = gPlayers[i].strokes[Game_CurHoleIndex()];
+                nOther = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
                 if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
                     nOther++;
                 }
@@ -634,9 +636,9 @@ int GameAnalysis_NumBirdiesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlag
     int nCount = 0;
     int i;
     if (bCurrent) {
-        i = Game_CurHoleIndex();
+        i = GM_GetCurrentHoleIndex();
     } else {
-        i = Game_CurHoleIndex() - 1;
+        i = GM_GetCurrentHoleIndex() - 1;
     }
     for (; i >= 0; i--) {
         if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].strokes[i] > 0 &&
@@ -653,9 +655,9 @@ int GameAnalysis_NumEaglesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlagg
     int nCount = 0;
     int i;
     if (bCurrent) {
-        i = Game_CurHoleIndex();
+        i = GM_GetCurrentHoleIndex();
     } else {
-        i = Game_CurHoleIndex() - 1;
+        i = GM_GetCurrentHoleIndex() - 1;
     }
     for (; i >= 0; i--) {
         if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].strokes[i] > 0 &&
@@ -674,9 +676,9 @@ int GameAnalysis_CurrentBirdieStreak(int nPlayer, u8 bCurrent) {
     int i;
     int nRun = 0;
     if (bCurrent) {
-        i = Game_CurHoleIndex();
+        i = GM_GetCurrentHoleIndex();
     } else {
-        i = Game_CurHoleIndex() - 1;
+        i = GM_GetCurrentHoleIndex() - 1;
     }
     for (; i >= 0; i--) {
         if (gpGame->bHoleSelected[i]) {
@@ -695,9 +697,9 @@ int GameAnalysis_CurrentEagleStreak(int nPlayer, u8 bCurrent) {
     int i;
     int nRun = 0;
     if (bCurrent) {
-        i = Game_CurHoleIndex();
+        i = GM_GetCurrentHoleIndex();
     } else {
-        i = Game_CurHoleIndex() - 1;
+        i = GM_GetCurrentHoleIndex() - 1;
     }
     for (; i >= 0; i--) {
         if (gpGame->bHoleSelected[i]) {
@@ -750,7 +752,7 @@ f32 GameAnalysis_GetPuttBreakAngle(int nPlayer) {
 // What the putt is for: the hole's score against par once this stroke drops (strokes so far plus
 // one, minus par); -1 a birdie putt, 0 par, 1 bogey.
 int GameAnalysis_IsPuttFor(int nPlayer) {
-    return gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1 - GM_GetCurrentHolePar();
+    return gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 - GM_GetCurrentHolePar();
 }
 
 // Whether the last hole played before this one was tied: nobody took mode points or skins
@@ -761,7 +763,7 @@ u8 GameAnalysis_LastHoleWasTied(void) {
     if (GM_OnFirstSelectedHole()) {
         return 0;
     }
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
         if (gpGame->bHoleSelected[i]) {
             for (j = 0; j < gNumPlayersSetUp; j++) {
                 if (gPlayers[j].modepoints[i] != 0 || gPlayers[j].skinwin[i] != 0) {
@@ -797,7 +799,7 @@ u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
     if (pSurface != NULL) {
         nPar = GM_GetCurrentHolePar();
         if (bAnyLie) {
-            nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+            nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
             if (bUnder) {
                 if (pSurface->lieID != SURFCLASS_GREEN_e && nStrokes < nPar - 3) {
                     return 1;
@@ -807,7 +809,7 @@ u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
             }
         } else {
             nLie = gPlayers[nPlayer].ball.nLie;
-            nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+            nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
             if (bUnder) {
                 if (pSurface->lieID != SURFCLASS_GREEN_e && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
                     nStrokes < nPar - 2) {

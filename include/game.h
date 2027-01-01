@@ -84,7 +84,7 @@ void REPLAY_RecordStop(void);
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
 void Signature_CheckFile(void);                 // GoSignature.c: waits for the disc's signature file
 int  Game_GetCourse(void);
-int  Game_CurHoleIndex(void);           // 0..17 in the round (ai_brain.c)
+int  GM_GetCurrentHoleIndex(void);      // 0..17 in the round (ai_brain.c)
 int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (AI_Core.c)
 
 // ---- the golfer state engine (StateGolfer.c) ----------------------------------------------------

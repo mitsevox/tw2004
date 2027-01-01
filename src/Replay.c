@@ -59,7 +59,7 @@ void REPLAY_Save(int nPlayer) {
     gpReplayBuffer->nNumLadderMessages = gNumLadderMessages;
     gReplayData.nCourse = Game_GetCourse();
     gReplayData.nHole = Game_GetCurHoleNum();
-    gReplayData.nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+    gReplayData.nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     gReplayData.nTeeSet = gSession.nTeeSet[nPlayer];
     gReplayData.nPinSet = Game_CurrentPinSet();
     gReplayData.nWindDir = Wind_GetPhysicsDirection();

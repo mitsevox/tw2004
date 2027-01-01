@@ -543,10 +543,10 @@ void GM_PlayerTookShot(int nPlayer) {
                 if (n == 3) {
                     GUI_StartPostShotUI(0x13, nPlayer, n);
                     if (nPlayer == 0) {
-                        gPlayers[1].modepoints[Game_CurHoleIndex()] = 1;
+                        gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] = 1;
                         gPlayers[1].matchwins++;
                     } else {
-                        gPlayers[0].modepoints[Game_CurHoleIndex()] = 1;
+                        gPlayers[0].modepoints[GM_GetCurrentHoleIndex()] = 1;
                         gPlayers[0].matchwins++;
                     }
                 } else if (n == 2) {
@@ -985,7 +985,7 @@ void GM_CheckForShotChanges(int nPlayer) {
                        & Input_uiMap(0x2F, 0))) {
             if (gpGame->pfnPickTarget(nPlayer)) {
                 AI_DefaultTarget(nPlayer);
-                Shot_Prepare(nPlayer, 1);
+                AIBrain_SetupShot(nPlayer, 1);
                 BreakLine_Reset(gPlayers[nPlayer].viewControllerID[0]);
                 GR_ResetGreenGrid(gPlayers[nPlayer].viewControllerID[0]);
                 Character_AlignShotWithTarget(nPlayer, 1, 1);

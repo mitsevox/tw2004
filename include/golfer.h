@@ -87,6 +87,15 @@ typedef enum ShotShape_t {
     AI_SHOT_SHAPE_MAX = 7       // a lesson's "any shape" (Lessons_GetShape)
 } ShotShape_t;
 
+// Player.nRehearseState: where the rehearsal of the player's shot is (AIBrain_Think).
+typedef enum RehearseState {
+    REHEARSE_LAUNCH = 0,        // the next frame hits a ball
+    REHEARSE_FLIGHT = 1,        // a ball is on its way
+    REHEARSE_RESET = 2,         // the next frame starts afresh
+    REHEARSE_FINISH = 3,        // out of time: the next frame takes the best target so far
+    REHEARSE_DONE = 4
+} RehearseState;
+
 #define NUM_AI_TARGETS       25   // aim points per hole (gAITargets, AI_Core.c)
 
 // Player.BPtargetFlags.
@@ -331,7 +340,7 @@ typedef struct Player {
     CourseMoneyTracking money;  // 0x314  the round's money by kind (GM_Earnings_AwardMoney)
     // The shot being set up.
     s32  club;                  // 0x354
-    s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club Shot_Prepare would pick for each shot kind
+    s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club AIBrain_SetupShot would pick for each shot kind
     f32  direction;             // 0x378  aim angle, radians
     f32  strength;              // 0x37C  0..1 (up to 1.5)
     s32  type;                  // 0x380  SHOT_TYPE_ (physics.h): 0 putt, 1 drive, 2 chip, 3 pitch,
@@ -344,7 +353,7 @@ typedef struct Player {
                                 //        play
     u8   perfect;               // 0x3AC  no error / no forgiveness when set
     u8   unk3AD[3];
-    s32  savedShotType;         // 0x3B0  the shot kind last planned (Shot_Prepare) or stepped to
+    s32  savedShotType;         // 0x3B0  the shot kind last planned (AIBrain_SetupShot) or stepped to
                                 //        (NextShotType, event.c, which leaves out putt to pitch
                                 //        and the steps near the green); only replays copy it
     f32  Pos[4];                // 0x3B4
@@ -404,7 +413,7 @@ typedef struct Player {
     u8   usedMulligan;          // 0xC2E  a mulligan was taken (GM_PlayerTakeMulligan), until the
                                 //        next swing state (STATEFUNC_SwingInit)
     u8   usedMulliganThisHole;  // 0xC2F  a mulligan was taken on this hole
-    s32  nRehearseState;        // 0xC30  AI_RehearseShot state machine
+    s32  nRehearseState;        // 0xC30  RehearseState
     u8   unkC34[4];
     s32  nRunDelay;             // 0xC38  speed golf: frames left before the player may run, -1 when over
                                 //        (SpeedGolf_TickRunDelay)
@@ -1088,13 +1097,13 @@ u8   PLR_HoledOut(int PlayerID);
 u8   PLR_IsHumanTeam(int teamID);       // team 0 is players 0 and 1, team 1 players 2 and 3
 void AICore_SetTarget(int nPlayer, f32* target);
 u8   EXPERT_IsPointOnGreen(int nPlayer, f32 distance);
-u8   AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance);
-void AI_ApplyError(int nPlayer);
+u8   AIBrain_Think(int nPlayer, f32* pOutDist2, u8 bHalfSpeed, f32 fToleranceSq);
+void AIBrain_ScrewItUp(int nPlayer);
 u8   EXPERT_IsChipShotAvailable(int nPlayer);
 void EXPERT_AdjustTargetForClub(int nPlayer);
-void Shot_Plan(int nPlayer, u8 bNotify);
-void Shot_Prepare(int nPlayer, u8 bNotify);
-void AI_SimAbort(void);
+void AIBrain_InitialSetup(int nPlayer, u8 updateAnimation);
+void AIBrain_SetupShot(int nPlayer, u8 updateAnimation);
+void AIBrain_HandleCollision(void);
 int  EXPERT_ChooseStance(int nPlayer);
 void EXPERT_SetClubDirection(int nPlayer, f32* normal);
 void EXPERT_SetStrokeDirection(int nPlayer, f32* normal);

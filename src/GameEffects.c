@@ -332,7 +332,7 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
         return 0;
     }
     nPar = GM_GetCurrentHolePar();
-    nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1;
+    nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1;
     pSurface = Ter_GetSupportingGroundMaterial(pCourse, gPlayers[nPlayer].originalTargetPos);
     fDist = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
     if (!pSurface) {
@@ -762,9 +762,9 @@ u8 GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext) {
         bPar5In2 = 0;
     } else if (GM_GetCurrentHolePar() != 5) {
         bPar5In2 = 0;
-    } else if (bNext && gPlayers[nPlayer].strokes[Game_CurHoleIndex()] != 1) {
+    } else if (bNext && gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != 1) {
         bPar5In2 = 0;
-    } else if (!bNext && gPlayers[nPlayer].strokes[Game_CurHoleIndex()] != 2) {
+    } else if (!bNext && gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != 2) {
         bPar5In2 = 0;
     } else {
         bPar5In2 = 1;
@@ -775,9 +775,9 @@ u8 GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext) {
         if (nRecordBall == 0 && nTrophyBall == 0) {
             nRecordBall = GUI_AreTrophysOrRecordsQueued();
         }
-        nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()];
+        nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     } else {
-        nStrokes = gPlayers[nPlayer].strokes[Game_CurHoleIndex()] + 1;
+        nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1;
     }
     if ((pBall->nLie == LIE_INCUP_e && !GM_IsShotOverLimit(nPlayer, nStrokes - 1)) || bPar5In2 ||
         nRecordBall || nTrophyBall) {
