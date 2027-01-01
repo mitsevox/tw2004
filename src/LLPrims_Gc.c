@@ -247,9 +247,8 @@ void RenderView_SetScale(f32 fX, f32 fY) {
 
 // Gives the renderer the current camera's matrices, with the view's x and z turned round.
 void RenderState_SetCameraMatrices(void) {
-    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->mModelToViewTransposed, gRenderState.mView);
-    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->mViewToScreenTransposed,
-                     gRenderState.mProjection);
+    LLMath_CopyMat44(RC_spGetCurrentRenderCtx()->mModelToViewTransposed, gRenderState.mView);
+    LLMath_CopyMat44(RC_spGetCurrentRenderCtx()->mViewToScreenTransposed, gRenderState.mProjection);
     RenderView_NegateRow(gRenderState.mView[0], gRenderState.mView[0]);
     RenderView_NegateRow(gRenderState.mView[2], gRenderState.mView[2]);
     gRenderState.uChanged |= DS_CHANGED_MATRICES;

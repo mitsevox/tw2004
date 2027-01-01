@@ -131,7 +131,7 @@ static void BreakLine_Render(int nView) {
     if (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
         LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].targetPos);
         RenderState_SetCameraMatrices();
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(0);
         RenderState_SetBankTexture(gpBreakLine->pBank, gpBreakLine->pTex);

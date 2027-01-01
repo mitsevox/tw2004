@@ -277,7 +277,7 @@ static void Ter_BeginRender(void) {
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_TERRAIN);
@@ -373,7 +373,7 @@ static void Ter_RenderView(void* pHoleData, int nView) {
     Ter_DrawPatchPass(1);
     Ter_DrawPatchPass(2);
     Ter_DrawObjects();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_Flush();
@@ -1349,10 +1349,10 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
     }
 }
 
-// Sets the draw flags for a course object: of 0x10 and 0x20 the ones in uFlags, and always 0x40.
+// Sets the draw flags for a course object: the texture and fog ones of uFlags, and always blended.
 static inline void Ter_FlagBits(u32 uFlags) {
-    RenderState_SetDrawFlags(((uFlags & 0x10) ? DS_DRAW_TEXTURED : 0)
-                             | ((uFlags & 0x20) ? DS_DRAW_FOG : 0) | DS_DRAW_BLENDED);
+    RenderState_SetDrawFlags(((uFlags & DS_DRAW_TEXTURED) ? DS_DRAW_TEXTURED : 0)
+                             | ((uFlags & DS_DRAW_FOG) ? DS_DRAW_FOG : 0) | DS_DRAW_BLENDED);
 }
 
 // Draws nCount objects of a draw list, switching the renderer state only when it changes from one
@@ -1410,7 +1410,7 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
             bUseFog = pDraw->bUseFog;
             bBit5 = bNewBit5;
             bShaded = bNewShaded;
-            Ter_FlagBits((bShaded ? 0x10 : 0) | 0x40 | (bUseFog ? 0x20 : 0));
+            Ter_FlagBits((bShaded ? DS_DRAW_TEXTURED : 0) | DS_DRAW_BLENDED | (bUseFog ? DS_DRAW_FOG : 0));
             bForce = 0;
             bDirty = 1;
         }
@@ -1481,7 +1481,7 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
 
     if (Ter_GetMeshDrawFlags(pDraw->pObject) & 2) {
         nRef = 1;
-        uFlags = 0x40;
+        uFlags = DS_DRAW_BLENDED;
         bZWrite = 0;
     } else {
         nRef = 0x50;
@@ -1491,12 +1491,12 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
     if (fAlpha != gTerLastObjectAlpha || (s8)bZWrite != gTerLastZWrite || bForce) {
         if (1.0f == fAlpha) {
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, nRef);
-            RenderState_ChangeDrawFlags(DS_DRAW_BLENDED, ((uFlags & 0x40) ? DS_DRAW_BLENDED : 0)
-                                  | (((uFlags & 0x10) ? DS_DRAW_TEXTURED : 0)
-                                     | ((uFlags & 0x20) ? DS_DRAW_FOG : 0)));
+            RenderState_ChangeDrawFlags(DS_DRAW_BLENDED, ((uFlags & DS_DRAW_BLENDED) ? DS_DRAW_BLENDED : 0)
+                                  | (((uFlags & DS_DRAW_TEXTURED) ? DS_DRAW_TEXTURED : 0)
+                                     | ((uFlags & DS_DRAW_FOG) ? DS_DRAW_FOG : 0)));
             Ter_SetZWrite(bZWrite);
             RenderState_SetConstantAlphaOn(0);
-            RenderState_SetBlendFactors(4, 5);
+            RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         } else {
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, fAlpha * nRef);
             Ter_SetZWrite(1);
@@ -2192,7 +2192,7 @@ void Ter_RenderGrass(void) {
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_Flush();
@@ -2664,6 +2664,6 @@ void CharacterRender_RenderSetup(u32 uFlags) {
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     RC_vUpdateCurrentRenderCtxTransformationMatrices();
     RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_Flush();
 }

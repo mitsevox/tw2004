@@ -205,7 +205,7 @@ static void LLVideo_DarkenScreen(int nFlags) {
         } else {
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         RenderView_SetUseCurrentMatrices(0);
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);

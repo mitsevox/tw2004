@@ -490,11 +490,10 @@ extern LoadObjInfo gFEtmLoadScreenInfo;
 extern u8* gpFEtmLoadScreenData;
 extern struct TStreamData* gpFEtmLoadingBarObject;
 
-// LLTex.c: points at a flag byte RenderState_SetConstantAlphaActive (LLDisSt_Gc.c) sets; while
-// it is set, the shader objects' untextured stage takes its alpha from the constant colour, not
-// the vertex colour (GoShaderObjectCommon_ShaderObjectsData_Gc.c fn_800740F4).
+// LLTex.c: points at the flag RenderState_SetConstantAlphaActive sets. Stages set up while it is set
+// take a draw's alpha from the constant color, not from its vertices.
 extern u8* gpConstantAlphaActive;
-void RenderState_SetConstantAlphaActive(u8 bActive);
+void RenderState_SetConstantAlphaActive(u8 bActive);    // LLDisSt_Gc.c
 
 // The texture bank list (LLTexGrp.c): the banks loaded from 'txf ' stream objects, searched by
 // TG_iFindTextureGroupAndTexture. A bank's class says what it is freed with.
@@ -798,16 +797,17 @@ typedef struct RenderState {
 } RenderState;
 LAYOUT_ASSERT(RenderState, 0x118);
 
+// LLDisSt_Gc.c
 extern RenderState gRenderState;
 void DS_vInitModule(void);
 void DS_vCloseModule(void);
-void RenderState_Apply(void);                 // hand GX the groups of gRenderState that changed
+void RenderState_Apply(void);   // hand GX the groups of gRenderState that changed, and the next texture
 // Use render surface nSurface from now on (GoRenderCtx_Gc.c).
 void RenderState_SetRenderSurface(int nSurface, int nWidth, int nHeight, int nField, int uWrites,
                                   int nPixelFormat);
 
-// The pool of blocks UObject3D.c records display lists into (gBufferPool, reached through
-// gpBufferPool).
+// LLDisSt_Gc.c: the pool of blocks UObject3D.c records display lists into (gBufferPool, reached
+// through gpBufferPool).
 #define BUFFERPOOL_NUM_BLOCKS 20
 
 typedef struct BufferPoolBlock {
@@ -817,7 +817,8 @@ typedef struct BufferPoolBlock {
 LAYOUT_ASSERT(BufferPoolBlock, 0x1004);
 
 typedef struct BufferPool {
-    s32  nNext;                 // 0x00  the first block that may be free
+    s32  nNext;                 // 0x00  where the search for a free block starts; freeing a block
+                                //       does not move it back
     s32  nUnreadCount;          // 0x04  how many blocks have been handed out
     u8   unk8[0x20 - 0x8];
     BufferPoolBlock aBlocks[BUFFERPOOL_NUM_BLOCKS];     // 0x20
@@ -876,7 +877,8 @@ void RenderView_SetScale(f32 fX, f32 fY);
 void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p,
                                int iNumberOfVertices_p);
 
-void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);  // set the texture of the next draw
+// Swing.c: the texture of the next draw.
+void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);
 
 // ---- shader objects ----------------------------------------------------------------------------
 

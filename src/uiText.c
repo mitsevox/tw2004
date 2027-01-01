@@ -164,7 +164,7 @@ static void UIText_Draw(UIText* pText) {
     FO_vSetCurrentTextMode(uFlags);
     if (0.0f != aColor[3]) {
         UFont_DrawString(szText, 0.0f, 0.0f);
-        RenderState_SetScissor(0, 0, 0x200, 0x1C0);
+        RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         RenderState_Flush();
     }
 }

@@ -2031,7 +2031,7 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     }
     Vec3Copy(pChar->vSphereCentre, &xSpherePosInCamSpace.x);
     xSpherePosInCamSpace.w = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)RC_spGetCurrentRenderCtx())->mModelToView, &xSpherePosInCamSpace,
+    LLMath_mat44fltMultiply(RC_spGetCurrentRenderCtx()->mModelToView, &xSpherePosInCamSpace,
                             &xSpherePosInCamSpace);
     Vec3Copy(&xSpherePosInCamSpace.x, &sSphereInCamSpace.x);
     sSphereInCamSpace.radius = pChar->fSphereRadius;

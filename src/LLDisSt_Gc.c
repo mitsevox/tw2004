@@ -30,8 +30,8 @@ static void BufferPool_FreeAll(void) {
     }
 }
 
-// The first free block, for UObject3D.c to record a display list into. It counts as used once its
-// size is set.
+// A free block, for UObject3D.c to record a display list into. It counts as used once its size is
+// set.
 BufferPoolBlock* BufferPool_GetFreeBlock(void) {
     BufferPoolBlock* pBlock;
 
@@ -53,7 +53,6 @@ BufferPoolBlock* BufferPool_GetFreeBlock(void) {
 void DS_vInitModule(void) {
     RenderState* const pState = &gRenderState;
 
-    // fake match: mProjection, uChanged and uFlags go through the global, the rest through pState
     pState->eDepthCompare = DS_COMPARE_LEQUAL;
     pState->bDepthWrite = 1;
     pState->eAlphaCompare = DS_COMPARE_GEQUAL;
@@ -70,7 +69,7 @@ void DS_vInitModule(void) {
     pState->fFogStart = 100.0f;
     pState->fFogEnd = 2048.0f;
     *(u32*)&pState->fogColor = 0xFFFFFFFF;
-    LLMath_IdentifyMat(pState->mView);
+    LLMath_IdentifyMat(gRenderState.mView);
     LLMath_IdentifyMat(gRenderState.mProjection);
     pState->pTexBank = NULL;
     pState->pTexEntry = NULL;
@@ -297,7 +296,7 @@ static void RenderState_SetTexCoordGen(int nCoord, int nFunc, int nSrc, int nMtx
     GXSetTexCoordGen2(nCoord, nFunc, nSrc, nMtx, 0, GX_PTIDENTITY);
 }
 
-void* RC_spGetCurrentRenderCtx(void) {
+Camera* RC_spGetCurrentRenderCtx(void) {
     return *gppCurrentRenderCtx;
 }
 
@@ -309,7 +308,8 @@ static void RenderState_SetKColorAlpha(u8 nAlpha) {
     GXSetTevKColor(GX_KCOLOR0, color);
 }
 
-// Tells every later stage set-up whether to take its alpha from the constant color or the vertex.
+// Tells the stage set-ups that come later to take a draw's alpha from the constant color (1) or from
+// its vertices (0).
 void RenderState_SetConstantAlphaActive(u8 bActive) {
     *gpConstantAlphaActive = bActive;
 }
