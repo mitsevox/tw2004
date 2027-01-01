@@ -156,7 +156,7 @@ void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain) {
     RenderState_Flush();
     LLMath_CopyMat44(pCamera->mModelToView, mView);
     mView[3][0] = mView[3][1] = mView[3][2] = 0.0f;
-    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->mModelToViewTransposed, mPos);
+    LLMath_CopyMat44(RC_spGetCurrentRenderCtx()->mModelToViewTransposed, mPos);
     Rain_LLMathNegate(mPos[0], mPos[0]);
     Rain_LLMathNegate(mPos[2], mPos[2]);
     for (i = 0; i < 3; i++) {
@@ -183,7 +183,7 @@ void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain) {
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderState_SetBankTexture(gpRainBufferMgr->pSplashBank, gpRainBufferMgr->pSplashTex);
     RenderState_Flush();
-    LLMath_CopyMat44(((Camera*)RC_spGetCurrentRenderCtx())->mModelToViewTransposed, mPos);
+    LLMath_CopyMat44(RC_spGetCurrentRenderCtx()->mModelToViewTransposed, mPos);
     Rain_LLMathNegate(mPos[0], mPos[0]);
     Rain_LLMathNegate(mPos[2], mPos[2]);
     GXLoadPosMtxImm(mPos, GX_PNMTX0);

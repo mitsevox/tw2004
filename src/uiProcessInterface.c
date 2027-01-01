@@ -144,7 +144,7 @@ void UI_DrawInterface(s32 nTicks) {
 
     if (gbUIRunning) {
         RenderView_SetUseCurrentMatrices(0);
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vEnableZBufferUpdate(0);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
         RenderState_Flush();

@@ -1074,15 +1074,10 @@ void          VM_vReleaseViewport(VM_SViewport* pViewport);      // free it
 
 // ---- the views ------------------------------------------------------------------------------
 
-// A render camera (the fuller layout is Camera in unsorted/cull.h).
-typedef struct RenderCamera {
-    u8   unk0[0x14];
-    VM_SViewport* pRect;        // 0x14  its viewport (RC_spGetRenderCtxViewport)
-} RenderCamera;
-
 // Points at the slot holding the current render camera (gpCurrentRenderCtx):
 // RC_spGetCurrentRenderCtx reads it, RC_vSetCurrentRenderCtx sets it.
 extern void** gppCurrentRenderCtx;
+struct Camera;                          // unsorted/cull.h
 void   RC_vSetCurrentRenderCtx(void* pCamera);
 
 // GoTerrain.c: gives the current render camera the model matrix pMtx (NULL: the identity), through
@@ -1090,7 +1085,6 @@ void   RC_vSetCurrentRenderCtx(void* pCamera);
 void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
 // GoRenderCtx_Gc.c: gives the camera the model matrix pMtx (NULL: the identity).
 void   RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]);
-struct Camera;                          // unsorted/cull.h
 void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CA_SCamera* pLens); // GoRenderCtx_Gc.c
 CA_SCamera* RC_spGetRenderCtxCamera(struct Camera* pCamera);             // LLObj_Gc.c
 // GoRenderCtx_Gc.c: draw with the render camera's viewport and clip distances.
@@ -1107,13 +1101,13 @@ f32    VM_fGetViewportHeight(VM_SViewport* pViewport);
 f32    VM_fGetViewportWidth(VM_SViewport* pViewport);
 f32    VM_fGetViewportTop(VM_SViewport* pViewport);
 f32    VM_fGetViewportLeft(VM_SViewport* pViewport);
-VM_SViewport* RC_spGetRenderCtxViewport(RenderCamera* pRenderCtx);
+VM_SViewport* RC_spGetRenderCtxViewport(struct Camera* pRenderCtx);
 
 f32    VM_fGetViewportHeightOverWidth(VM_SViewport* pViewport);   // GoRenderCtx_Gc.c
-void*  RC_spGetCurrentRenderCtx(void);               // the current render camera
+struct Camera* RC_spGetCurrentRenderCtx(void);       // LLDisSt_Gc.c: the current render camera
 void   RC_vUpdateRenderCtxTransformationMatrices(void* pCamera);
 void   RenderState_SetViewport(void* pCamera);
-void   RenderState_SetCameraMatrices(void);
+void   RenderState_SetCameraMatrices(void);          // LLPrims_Gc.c
 void   RC_ApplyViewport(void* pCamera);              // Skin.c
 // A world position on screen (0..1 across and down; pZ, if not NULL, gets a third value). Returns
 // 1 when the point is in front of the camera (clip w below 0), else 0.

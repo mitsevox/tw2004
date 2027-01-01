@@ -219,7 +219,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(1);
     RenderView_SetUseCurrentMatrices(1);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GREATER, 1);
 
     // the base quad
@@ -354,7 +354,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetConstantAlphaOn(0);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
@@ -370,7 +370,7 @@ static void UI_Obj_DrawSpinModel(void) {
     gUIObjLights.apLights[0]->u.ambient.vColor[3] = 0.0f;
     LI_LoadLightGroup(&gUIObjLights);
     fn_8006EADC(gpUIObjModel);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetConstantAlphaOn(1);
     RenderState_SetConstantAlpha(255.0f * gUIObjAlpha);
     RenderState_Flush();

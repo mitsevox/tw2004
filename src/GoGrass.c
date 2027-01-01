@@ -317,7 +317,8 @@ static void Grass_CreateTopCamera(void) {
     gpGrassMgr->pLens = CA_spCreateCamera();
     gpGrassMgr->pFrameBuf = FB_spCreateFrameBuffer();
     gpGrassMgr->pRect = VM_spCreateViewport();
-    FB_vSetFrameBuffer(gpGrassMgr->pFrameBuf, 0.0f, 0.0f, 256.0f, 256.0f, 1.0f, 1.0f);
+    FB_vSetFrameBuffer(gpGrassMgr->pFrameBuf, 0.0f, 0.0f, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE,
+                       1.0f, 1.0f);
     VM_vSetViewportRect(gpGrassMgr->pRect, 0.0f, 0.0f, 1.0f, 1.0f);
     VM_vSetViewportRatios(gpGrassMgr->pRect, 1.0f, 1.0f);
     CA_vSetDefaultCamera(gpGrassMgr->pLens);
@@ -361,9 +362,11 @@ static void Grass_AimTopCamera(void) {
 // The grass's 256 x 256 top texture: its buffer (allocated here) and texture
 // object. HwsRender_InitHole calls it when the grass is on.
 void Grass_CreateTopTexture(void) {
-    gpGrassTopTexBuf = Circular_MemAllocFunc(GXGetTexBufferSize(256, 256, 4, 0, 0), MEMTYPE_LOW, 32,
-                                             "GoGrass.c", 1311);
-    GXInitTexObj(&gGrassTopTexObj, gpGrassTopTexBuf, 256, 256, 4, 0, 0, 0);
+    gpGrassTopTexBuf = Circular_MemAllocFunc(
+        GXGetTexBufferSize(GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 4, 0, 0), MEMTYPE_LOW, 32,
+        "GoGrass.c", 1311);
+    GXInitTexObj(&gGrassTopTexObj, gpGrassTopTexBuf, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 4, 0, 0,
+                 0);
 }
 
 // The partner of Grass_CreateTopTexture (HwsRender_ShutdownHole): the buffer is freed if there is one.
@@ -377,8 +380,8 @@ void Grass_FreeTopTexture(void) {
 // The embedded frame buffer's 256 x 256 corner is copied into the top texture and the texture cache
 // invalidated.
 static void Grass_CopyTopTexture(void) {
-    GXSetTexCopySrc(0, 0, 256, 256);
-    GXSetTexCopyDst(256, 256, 4, 0);
+    GXSetTexCopySrc(0, 0, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE);
+    GXSetTexCopyDst(GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 4, 0);
     GXCopyTex(gpGrassTopTexBuf, 0);
     GXPixModeSync();
     GXInvalidateTexAll();
@@ -397,10 +400,10 @@ static void Grass_RenderTopTexture(void) {
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
-    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 256, 0, DS_WRITE_ALL,
-                                 RENDERSURFACE_FORMAT_32BIT);
-    RenderState_SetScissor(0, 0, 256, 256);
-    RenderView_SetScreenSize(256, 256, 1.0f, 1.0f);
+    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 0,
+                                 DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
+    RenderState_SetScissor(0, 0, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE);
+    RenderView_SetScreenSize(GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 1.0f, 1.0f);
     RC_ApplyCurrentViewport();
     RenderView_SetFullViewport();
     RC_UpdateCurrentScreenMatrices();
@@ -414,7 +417,7 @@ static void Grass_RenderTopTexture(void) {
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassTopQuad, 0, gGrassTopQuad, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassTopQuad, NULL, gGrassTopQuad, 2);
     bOld = Ter_SetManageZUpdate(0);
     Ter_RenderGrass();
     Ter_SetManageZUpdate(bOld);
@@ -453,7 +456,7 @@ static void Grass_DrawTopTextureDebug(void) {
     GXSetTevAlphaOp(0, 0, 0, 1, 1, 0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassDebugQuadPos, 0, gGrassDebugQuadUV, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassDebugQuadPos, NULL, gGrassDebugQuadUV, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 128);

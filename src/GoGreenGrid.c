@@ -451,7 +451,7 @@ void GR_DrawGreenGrid(int nView) {
         }
         GR_BuildGridRenderData(nView);
         RenderState_SetCameraMatrices();
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vEnableZBufferUpdate(0);
         RenderState_SetBankTexture(gpGreenGridTexBank, gpGreenGridTex);

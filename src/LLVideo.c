@@ -205,13 +205,13 @@ static void LLVideo_DarkenScreen(int nFlags) {
         } else {
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         RenderView_SetUseCurrentMatrices(0);
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         RenderState_Flush();
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, NULL, 2);
         Input_vUpdate();
         Displ_FrameEnd();
         DL_vWaitForEndOfDrawing();
@@ -473,7 +473,7 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
         }
         RenderState_SetPicture(&pVideo->pict);
         RenderState_Flush();
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
         while (TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), tFrame) < 1.0f / 33.0f) {
         }
         Displ_FrameEnd();

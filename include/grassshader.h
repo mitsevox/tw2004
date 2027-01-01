@@ -11,6 +11,9 @@
 #include "dynobj.h"
 #include "gx.h"
 
+// The width and height of the texture the grass is drawn into from above (Grass_RenderTopTexture).
+#define GRASS_TOP_TEXTURE_SIZE 256
+
 // One word of the grass vertex buffer. A vertex is four words: x, y, z, then four bytes: nRowOffset at
 // the time, 1, the row's vertex count (on a row's first vertex) and 1 on a row's first vertex.
 // The buffer is walked in words (GrassPacket_iEndPacket divides the word count by 4).

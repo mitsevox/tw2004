@@ -216,7 +216,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x7F);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(0);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetBankTexture(gpTargetBallTexBank, gpTargetBallTex);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderState_Flush();
@@ -993,7 +993,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     }
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x7F);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetBankTexture(gpTargetBallTexBank, gpTargetBallTex);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(0);
