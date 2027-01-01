@@ -168,6 +168,9 @@ void RTClock_GetDateTimeString(char* s);
 #define TWOPI 6.28318531f
 #define DEG(x) ((x) * (PI / 180.0f))
 
+#define MIN(a, b) ((a) <= (b) ? (a) : (b))
+#define MAX(a, b) ((a) <= (b) ? (b) : (a))
+
 void Vec3Copy(const f32* pSrc, f32* pDst);   // 0x80008304 (const: see LLObj_Gc.c)
 extern f32 __float_max[];               // FLT_MAX (MSL's)
 

@@ -2045,9 +2045,6 @@ void Character_FreeClubSkinSets(CharSkinSet* pSet) {
     }
 }
 
-#define MIN(a, b) ((a) <= (b) ? (a) : (b))
-#define MAX(a, b) ((a) <= (b) ? (b) : (a))
-
 // The character's bounding box (vMin / vMax: its bones from bone 1 on, grown by 0.33 each way) and
 // the sphere around it that Character_ClipTest tests (vSphereCentre its centre, fSphereRadius half
 // its diagonal). Nothing for a model of fewer than two bones.
