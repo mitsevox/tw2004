@@ -67,7 +67,7 @@ void fn_8009A3F4(s32 nView) {
     int nSunX;
     f32 v[4];
     int nSunY;
-    int iPart = (lbl_80281B88 + 3) % 4; // fake match: early initializer fixes the register order
+    int iPart = (lbl_80281B88 + 3) % 4;
     int nLeft;
     int nTop;
     SunFlrPart* pPart;
@@ -215,9 +215,7 @@ u32 fn_8009A708(u8* pImage, int x, int y) {
     u8* p;
     u32 uColour;
 
-    // fake match: empty tests (dead checks) on the column and row offsets and on the tile and
-    // tile+row pointers make the frontend build the address in the original's order: pImage + tile,
-    // then + row, then + column
+    // fake match: four empty tests, for the order the address is added up in
     if ((x & 3) * 2) {
     } else {
     }
