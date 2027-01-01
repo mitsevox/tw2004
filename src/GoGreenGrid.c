@@ -151,7 +151,7 @@ void GR_ResetGreenGrid(int nView) {
 }
 
 // Whether the grid shows for the player: never with GM_Currently_SkillZoneMode; with the putter when
-// options.bPuttingGrid is set; otherwise when the player's ground (nSurface) is of a class that
+// options.bPuttingGrid is set; otherwise when the player's ground (targetedSurfaceID) is of a class that
 // GR_PlayerIsTargetingGreen lists.
 static u8 GR_ShouldDrawGrid(int nPlayer) {
     if (GM_Currently_SkillZoneMode()) {
@@ -163,12 +163,12 @@ static u8 GR_ShouldDrawGrid(int nPlayer) {
     return GR_PlayerIsTargetingGreen(nPlayer);
 }
 
-// Whether the ground under the player's target (Player.nSurface) is the green, the fringe, the cup
-// or the green at the cup.
+// Whether the ground under the player's target (Player.targetedSurfaceID) is the green, the fringe, the
+// cup or the green at the cup.
 static u8 GR_PlayerIsTargetingGreen(int nPlayer) {
     int bOn = 0;
     int nSurface;
-    nSurface = gPlayers[nPlayer].nSurface;
+    nSurface = gPlayers[nPlayer].targetedSurfaceID;
     if ((nSurface >= 0 && gSurfaceTypes[nSurface].nClass == SURFCLASS_GREEN_e)
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_FRINGE_e
         || gSurfaceTypes[nSurface].nClass == SURFCLASS_CUP_e

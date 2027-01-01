@@ -72,7 +72,7 @@ void REPLAY_Restore(int nPlayer);
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
 int  Game_GetCourse(void);
 int  Game_CurHoleIndex(void);           // 0..17 in the round (Golfer.c)
-int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (Golfer.c)
+int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (AI_Core.c)
 void Session_SetNumPlayers(int n);      // Golfer.c
 
 // ---- the golfer state engine (StateGolfer.c) ----------------------------------------------------
@@ -1030,8 +1030,6 @@ void PlaceBall_MoveBack(int nPlayer);
 void PlaceBall_MoveLeft(int nPlayer);
 void PlaceBall_MoveRight(int nPlayer);
 void GUI_UpdateWindUIData(void);
-// Code8002BBB0.c
-void fn_8002BC6C(void);
 // weather.c
 void Weather_Init(void);
 void Weather_Shutdown_Empty(void);

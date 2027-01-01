@@ -1994,7 +1994,7 @@ static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     if (Input_ReadControlPad(gPlayers[nPlayer].nController) & Input_uiMap(0x23, 0)) {
         Ball*   pBall;
         Player* p = &gPlayers[nPlayer];
-        if (p->uTargetFlags & 1) {
+        if (p->BPtargetFlags & BPTARGET_CAN_PLACE) {
             pBall = &p->ball;
             if (Physics_DropBall(pBall, p->vPlacement)) {
                 if (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].nClass == SURFCLASS_TEE_e) {

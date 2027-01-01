@@ -167,8 +167,8 @@ void Shot_Prepare(int nPlayer, u8 bNotify) {
     }
     Shot_FitTargetToClub(nPlayer);
     if (!Player_IsCPU(nPlayer)) {
-        LLMath_CopyVec(p->vTarget, p->vTarget2);
-        fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+        LLMath_CopyVec(p->vTarget, p->originalTargetPos);
+        AICore_SetTarget(nPlayer, p->vTarget);
     }
     p->nTrajectory = Shot_Trajectory(nPlayer);
     p->fPower    = AI_PowerForTarget(nPlayer);
@@ -272,14 +272,14 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
             }
             BUMP_MODIFIERS(p, 5);
             Golfer_ClampModifiers(p);
-            switch (p->nShotShape) {
-            case SHAPE_NORMAL:   break;
-            case SHAPE_FADE:     AI_NudgeAim(nPlayer, DEG(-1.0f)); break;
-            case SHAPE_DRAW:     AI_NudgeAim(nPlayer, DEG(1.0f)); break;
-            case SHAPE_HIGH:     AI_NudgeDistance(nPlayer, -5.0f); break;
-            case SHAPE_LOW:      AI_NudgeDistance(nPlayer, 5.0f); break;
-            case SHAPE_SLICE:    AI_NudgeAim(nPlayer, DEG(-2.0f)); break;
-            case SHAPE_HOOK:     AI_NudgeAim(nPlayer, DEG(2.0f)); break;
+            switch (p->shape) {
+            case AI_SHOT_SHAPE_NORMAL:   break;
+            case AI_SHOT_SHAPE_FADE:     AI_NudgeAim(nPlayer, DEG(-1.0f)); break;
+            case AI_SHOT_SHAPE_DRAW:     AI_NudgeAim(nPlayer, DEG(1.0f)); break;
+            case AI_SHOT_SHAPE_HI:     AI_NudgeDistance(nPlayer, -5.0f); break;
+            case AI_SHOT_SHAPE_LOW:      AI_NudgeDistance(nPlayer, 5.0f); break;
+            case AI_SHOT_SHAPE_SLICE:    AI_NudgeAim(nPlayer, DEG(-2.0f)); break;
+            case AI_SHOT_SHAPE_HOOK:     AI_NudgeAim(nPlayer, DEG(2.0f)); break;
             }
             Shot_Prepare(nPlayer, 0);
             p->nRehearseState = 0;
@@ -290,8 +290,8 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
         if (nState == 3 || nState == 4) break;
         if (nState != 5) {
             // Landed: measure the miss from where the CPU wanted the ball.
-            fDX    = gSimBall.vPos[0] - p->vTarget2[0];
-            fDZ    = gSimBall.vPos[2] - p->vTarget2[2];
+            fDX    = gSimBall.vPos[0] - p->originalTargetPos[0];
+            fDZ    = gSimBall.vPos[2] - p->originalTargetPos[2];
             fDist2 = fDX * fDX + fDZ * fDZ;
             if (pOutDist2 != NULL) {
                 *pOutDist2 = fDist2;
@@ -309,7 +309,7 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
                 p->nRehearseState = 4;
                 bDone = 1;
             }
-            fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+            AICore_SetTarget(nPlayer, p->vTarget);
             Shot_Prepare(nPlayer, 0);
         } else {
             // Stopped in a hazard: try another club, from the one it started with, alternating
@@ -325,7 +325,7 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
                 }
             }
             BUMP_MODIFIERS(p, 5);
-            fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+            AICore_SetTarget(nPlayer, p->vTarget);
             Shot_Prepare(nPlayer, 0);
         }
         if (!bDone) {
@@ -337,7 +337,7 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
         if (gSimHaveResult) {
             p->vTarget[0] = gSimBestAim[0];
             p->vTarget[2] = gSimBestAim[2];
-            fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+            AICore_SetTarget(nPlayer, p->vTarget);
             p->nRehearseState = 4;
             bDone = 1;
         } else {
@@ -475,7 +475,7 @@ void AI_ApplyError(int nPlayer) {
         fDZ = p->fDistance * fCos;
         p->vTarget[0] = p->vBall[0] + fDX;
         p->vTarget[2] = p->vBall[2] + fDZ;
-        fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+        AICore_SetTarget(nPlayer, p->vTarget);
         p->fPower = AI_PowerForTarget(nPlayer);
 
         // Spin in proportion to the error, scaled by the SPIN attribute. (Both clamps store +1.)

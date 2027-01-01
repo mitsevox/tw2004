@@ -95,7 +95,7 @@ handler walks; each loader of the network's type gets the `TNetwork*`.
 
 | Sub-chunk | Loader | Unit | Swap | Overlay |
 |---|---|---|---|---|
-| 0: AI targets | AI_TargetsLoad | Golfer.c | none seen | yes: `AITargetDef` (golfer.h) laid over the chunk, count an s16 at +2 (read with `BES16`, include/endian.h); the loader also writes into the chunk (a self-link becomes -1); `gAITargets[i].pDef` points into it. A |
+| 0: AI targets | AI_TargetsLoad | AI_Core.c | none seen | yes: `TNode` (ball.h) and `AITargetRules` (golfer.h) laid over the chunk, count an s16 at +2 (read with `BES16`, include/endian.h); the loader also writes into the chunk (a self-link becomes -1); `gAITargets[i].pNode` points into it. A |
 | 1: out-of-bounds outlines | Ter_OOBNetworkLoadCallback | GoTerrainCollision.c | none seen | yes: `TNetwork` (ball.h) pointers into the chunk |
 | 4: free-drop outlines | Ter_FreeDropNetworkLoadCallback | GoTerrainCollision.c | none seen | yes: `TNetwork` pointers into the chunk |
 

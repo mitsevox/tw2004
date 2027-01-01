@@ -458,9 +458,9 @@ static void Physics_ForceBallInHole(Ball* pBall) {
 
 // The ball is out of play (out of bounds or in water): state 5
 // (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, event 0x22 for a
-// player's ball. On surfaces 98 and 105 it is holed instead (Physics_ForceBallInHole).
+// player's ball. On the cup or its rim it is holed instead (Physics_ForceBallInHole).
 static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
-    if (pBall->nSurface == 105 || pBall->nSurface == 98) {
+    if (pBall->nSurface == SURFACE_CUP_BEVEL || pBall->nSurface == SURFACE_CUP) {
         Physics_ForceBallInHole(pBall);
         return;
     }
@@ -1875,7 +1875,7 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
             return;
         }
         if (pBall->vPos[1] - fGround > 0.0466666669f) {
-            if (pBall->nSurface != 98 && !(gBallGroundHeight2 < -60000.0f)
+            if (pBall->nSurface != SURFACE_CUP && !(gBallGroundHeight2 < -60000.0f)
                 && gBallGroundHeight2 - pBall->vPos[1] <= 0.07f) {
                 fGround = gBallGroundHeight2;
             } else if (!bRetried) {
@@ -2223,7 +2223,7 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
     fB = pBall->vVel[1];
     fTurn = -fTurn;
     LLMath_AddScale3(pBall->vVel, vDir, fTurn, pBall->vVel);
-    if (pBall->nSurface == 98) {
+    if (pBall->nSurface == SURFACE_CUP) {
         pBall->vVel[1] = 0.9f * fB;
     }
     pBall->vSpin[0] = -1.41723347f * (pBall->vVel[2] * vDown[1]);

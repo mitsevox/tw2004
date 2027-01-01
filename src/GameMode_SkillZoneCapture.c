@@ -390,18 +390,18 @@ static inline int CurrentTarget(int nPlayer) {
 }
 
 // Who holds the target the player is aiming at, for the HUD (UI command 14): 0 or 1, 5 nobody; -1
-// when the aim point (Player.nSurface) is not on a target.
+// when the aim point (Player.targetedSurfaceID) is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer) {
-    if (gPlayers[nPlayer].nSurface < 0x85 || gPlayers[nPlayer].nSurface > 0x90) {
+    if (gPlayers[nPlayer].targetedSurfaceID < 0x85 || gPlayers[nPlayer].targetedSurfaceID > 0x90) {
         return -1;
     }
     return gCaptureClaims[CurrentTarget(nPlayer)].nOwner;
 }
 
 // The ring the target the player is aiming at was claimed with, for the HUD (UI command 15): 0 the
-// bullseye .. 4, 5 unclaimed; -1 when the aim point (Player.nSurface) is not on a target.
+// bullseye .. 4, 5 unclaimed; -1 when the aim point (Player.targetedSurfaceID) is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer) {
-    if (gPlayers[nPlayer].nSurface < 0x85 || gPlayers[nPlayer].nSurface > 0x90) {
+    if (gPlayers[nPlayer].targetedSurfaceID < 0x85 || gPlayers[nPlayer].targetedSurfaceID > 0x90) {
         return -1;
     }
     return gCaptureClaims[GameModeSkillZoneBase_GetGreenTargetted(nPlayer)].nRing;

@@ -39,18 +39,22 @@ enum {
 // A CPU shot's shape, from the authored aim point. The rehearsal compensates each one when it
 // fails: the curves by turning the aim 1 or 2 degrees, the trajectories by 5 yards of distance.
 // High/low pick gTrajLoft's +5 / -5 degrees (Shot_Trajectory).
-enum {
-    SHAPE_NORMAL = 0,
-    SHAPE_FADE   = 1,       // clubface x +0.02
-    SHAPE_DRAW   = 2,       // clubface x -0.02
-    SHAPE_HIGH   = 3,       // trajectory 2: +5 degrees of loft
-    SHAPE_LOW    = 4,       // trajectory 0: -5 degrees
-    SHAPE_SLICE  = 5,       // clubface x +0.04
-    SHAPE_HOOK   = 6        // clubface x -0.04
-};
+typedef enum ShotShape_t {
+    AI_SHOT_SHAPE_NORMAL = 0,
+    AI_SHOT_SHAPE_FADE = 1,     // swing path x +0.02
+    AI_SHOT_SHAPE_DRAW = 2,     // swing path x -0.02
+    AI_SHOT_SHAPE_HI = 3,       // trajectory 2: +5 degrees of loft
+    AI_SHOT_SHAPE_LOW = 4,      // trajectory 0: -5 degrees
+    AI_SHOT_SHAPE_SLICE = 5,    // swing path x +0.04
+    AI_SHOT_SHAPE_HOOK = 6,     // swing path x -0.04
+    AI_SHOT_SHAPE_MAX = 7       // a lesson's "any shape" (Lessons_GetShape)
+} ShotShape_t;
 
-#define NUM_AI_LINKS         10   // candidate aim points per zone
-#define NUM_AI_TARGETS       25   // aim points per hole (gAITargets)
+#define NUM_AI_TARGETS       25   // aim points per hole (gAITargets, AI_Core.c)
+
+// Player.BPtargetFlags.
+#define BPTARGET_CAN_PLACE   0x1  // the ball can be placed at vPlacement (PlaceBall_ResetMomentums)
+#define BPTARGET_ON_CUP      0x2  // the target (vTarget) is on the cup (AICore_SetTarget)
 
 // A player slot. The save profiles (gpSaveData) are indexed by it.
 typedef enum PlayerNumber_t {
@@ -302,7 +306,7 @@ typedef struct Player {
     f32  vLaunchA[4];           // 0x388  the clubface direction at impact
     f32  vLaunchB[4];           // 0x398  the swing path direction, which carries the shot's shape
                                 //        (both handed to Physics_ShotImpact)
-    s32  nShotShape;            // 0x3A8  SHAPE_*: what the aim point (or a lesson) asks the CPU to
+    s32  shape;                 // 0x3A8  ShotShape_t: what the aim point (or a lesson) asks the CPU to
                                 //        play
     u8   bPerfect;              // 0x3AC  no error / no forgiveness when set
     u8   unk3AD[3];
@@ -315,17 +319,18 @@ typedef struct Player {
     s32  nView[2];              // 0xA0C  the views (ViewController_t) the player uses
     f32  vTarget[4];            // 0xA14
     f32  vTargetCopy[4];        // 0xA24  copy of the planned target
-    f32  vTarget2[4];           // 0xA34  copy of the chosen aim point
+    f32  originalTargetPos[4];  // 0xA34  copy of the chosen aim point
     f32  vTeePos[4];            // 0xA44  the player's tee on the current hole: the hole's tee of the
                                 //        player's tee set (GM_InitBallsToTee; speed golf's re-tees)
     f32  fDistance;             // 0xA54  to the target
-    f32  fDistance2;            // 0xA58
+    f32  fDistanceCopy;         // 0xA58  a copy of fDistance, which the aim marker shows (target.c)
     f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the D-pad
                                  //        is held (target.c)
     f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
                                  //        it is at its limit
     f32  distanceToPin;         // 0xA64
-    s32  nSurface;              // 0xA68  surface type under the target, -1 none, 16 on the cup
+    s32  targetedSurfaceID;     // 0xA68  surface type under the target, -1 none, SURFACE_GREEN on
+                                //        the cup
     f32  vPlacement[4];         // 0xA6C  where the ball may be placed (swing state 22)
     // The ball placement point (swing state 22; speed golf's runner): stick inputs, -1..1, eased
     // back to 0 by 0.05 a frame (PlaceBall_UpdateMomentums, target.c), and its heading.
@@ -445,8 +450,7 @@ typedef struct Player {
                                 //        reaction has played, 0x8 a tap-in (STATEFUNC_TapInInit)
     f32  timedReactionDist;     // 0xEEC  distance to the pin when the early reaction started
                                 //        (GM_SimulateBallMovement)
-    u32  uTargetFlags;          // 0xEF0  0x1: the ball can be placed at vPlacement
-                                //        (PlaceBall_ResetMomentums); 0x2: the target is on the cup
+    u32  BPtargetFlags;         // 0xEF0  BPTARGET_CAN_PLACE, BPTARGET_ON_CUP
     u8   unkEF4[0xEF8 - 0xEF4];
 } Player;
 LAYOUT_ASSERT(Player, 0xEF8);
@@ -829,25 +833,32 @@ typedef struct GameState {
 } GameState;
 LAYOUT_ASSERT(GameState, 0x298);
 
-// An authored aim point. pDef points at its position and the up-to-ten other points a golfer
-// standing in its zone may aim at; the bytes are filters and requirements (negative = at most).
-typedef struct AITargetDef {
-    f32  x, y, z;               // 0x00
-    u32  unkC;                  // 0x0C
-    s16  nLinks[NUM_AI_LINKS];  // 0x10  indices into gAITargets, -1 = none
-    u8   unk24[0x30 - 0x24];
-} AITargetDef;                  // 0x30 in the course chunk
+// Who an aim point is for, as the hole's AI target network has it, one after the last node for each
+// node. AITarget has the same values signed.
+typedef struct AITargetRules {
+    u8   nTeeSet;               // 0x0
+    u8   nPinSet;               // 0x1
+    u8   nSkill;                // 0x2
+    u8   nAggression;           // 0x3
+    u8   bPriority;             // 0x4
+    u8   nShape;                // 0x5
+    u8   nPower;                // 0x6
+    u8   unk7;
+} AITargetRules;
 
+// An aim point (gAITargets, AI_Core.c): a spot on the hole a golfer may aim at. Its node's links are
+// the points that a golfer whose ball is nearest to this one chooses from. nSkill, nAggression and
+// nPower are the least a CPU golfer needs of an attribute, or, negative, the most it may have.
 typedef struct AITarget {
-    AITargetDef* pDef;          // 0x00
-    u8   bEnabled;              // 0x04
-    s8   nTeeSet;               // 0x05  -1 = any
-    s8   nPinSet;               // 0x06  the pin position it is for, -1 = any
-    s8   nSkillReq;             // 0x07
-    s8   nAggrReq;              // 0x08
-    s8   bPriority;             // 0x09  taken when nothing else qualifies (and by humans)
-    s8   nType;                 // 0x0A
-    s8   nPowerReq;             // 0x0B
+    TNode* pNode;               // 0x0
+    u8   bEnabled;              // 0x4  always set
+    s8   nTeeSet;               // 0x5  the tee set it is for, -1 = any
+    s8   nPinSet;               // 0x6  the pin position it is for, -1 = any
+    s8   nSkill;                // 0x7  the attribute the shot depends on
+    s8   nAggression;           // 0x8
+    s8   bPriority;             // 0x9  taken when nothing else qualifies, and by humans
+    s8   nShape;                // 0xA  ShotShape_t: the shape of the shot to it
+    s8   nPower;                // 0xB
 } AITarget;
 
 // How a player's aim marker (or, while the ball is being placed, the placement marker) is drawn:
@@ -910,8 +921,6 @@ extern u8           gNumPlayersSetUp;   // the players set up for the round (Gol
 extern Session      gSession;
 extern GameState*   gpGame;
 
-extern AITarget     gAITargets[25];
-extern s32          gNumAITargets;
 extern u8           gClubKindTable[8][CLUB_MAX_e];   // which clubs each shot kind allows
 extern f32          gClubDistAtPower0[CLUB_MAX_e];   // reach at POWER 0 (245 for the woods)
 extern f32          gClubPowerStep[CLUB_MAX_e];      // reach gained per POWER point over 100
@@ -934,10 +943,10 @@ f32  AI_MaxDistance(int nPlayer, int nKind, int nClub);
 int  AI_ShotKindForDistance(int nPlayer, f32 fDist);
 int  AI_ClubForShot(int nPlayer, int nKind, u8 bUnderOnly, f32 fDist);
 f32  AI_PowerForTarget(int nPlayer);
-s8   AI_NearestTarget(f32* pPos, f32* pOut);
+s8   AI_FindNearestTarget(f32* pPos, f32* pOut);
 void AI_DefaultTarget(int nPlayer);
-void AI_NudgeAim(int nPlayer, f32 fDelta);
-void AI_NudgeDistance(int nPlayer, f32 fDelta);
+void AI_NudgeAim(int nPlayer, f32 fAngle);
+void AI_NudgeDistance(int nPlayer, f32 fYards);
 int  Shot_GoverningAttribute(int nPlayer, int nClub, int nLie, int nKind);
 u8   Golfer_IsLucky(int nPlayer);
 void Luck_InitIG(void);
@@ -952,7 +961,7 @@ u8   Player_IsController8(int nPlayer);
 u8   Player_OnTee(int nPlayer);
 u8   Player_IsHoled(int nPlayer);
 u8   Team_IsAllHuman(int nTeam);        // team 0 is players 0 and 1, team 1 players 2 and 3
-void fn_8002BDEC_SetTarget(int nPlayer, f32* pTarget);
+void AICore_SetTarget(int nPlayer, f32* target);
 u8   AI_GreenTowardPin(int nPlayer, f32 fDist);
 u8   AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance);
 void AI_ApplyError(int nPlayer);
@@ -970,6 +979,7 @@ void AI_ClubShorter(int nPlayer, s32* pClub, int nStep);
 void AI_ChooseTarget(int nPlayer);
 void AI_TargetsInit(void);
 void AI_TargetsClear(void);
+void AI_TargetsInitForHole(void);
 f32  AI_PowerScale(int nPlayer);
 void fn_8002D560_ShapeDir(int nPlayer, f32* pOut);
 void AI_AimAtPin(int nPlayer);

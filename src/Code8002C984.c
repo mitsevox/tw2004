@@ -28,6 +28,21 @@ f32 gClubPowerStep[CLUB_MAX_e] = {
     2.0f, 2.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
 };
 
+// Which attribute governs a shot: the putter, then bad lies, then a full swing with a long
+// club (below 13) on a par 3, then everything else is an approach.
+int Shot_GoverningAttribute(int nPlayer, int nClub, int nLie, int nKind) {
+    if (nClub == CLUB_PUTTER_e) {
+        return ATTR_PUTTING;
+    }
+    if (nLie == 8 || nLie == 13 || nLie == 11 || nLie == 3 || nLie == 4 || nLie == 6 || nLie == 7) {
+        return ATTR_RECOVERY;
+    }
+    if (nKind == SHOT_TYPE_DRIVE_e && nClub < 13 && GM_GetCurrentHolePar() == 3) {
+        return ATTR_BALL_STRIKING;
+    }
+    return ATTR_APPROACH;
+}
+
 // ---- clubs and distances ----------------------------------------------------------------------
 
 // Can this club be used for this kind of shot? A per-kind table of allowed clubs, then the
@@ -281,9 +296,9 @@ int AI_ClubForShot(int nPlayer, int nKind, u8 bUnderOnly, f32 fDist) {
 int Shot_Trajectory(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
     int     nTrajectory;
-    if (p->nShotShape == SHAPE_HIGH) {
+    if (p->shape == AI_SHOT_SHAPE_HI) {
         nTrajectory = 2;
-    } else if (p->nShotShape == SHAPE_LOW) {
+    } else if (p->shape == AI_SHOT_SHAPE_LOW) {
         nTrajectory = 0;
     } else {
         nTrajectory = 1;
@@ -329,33 +344,33 @@ void fn_8002D560_ShapeDir(int nPlayer, f32* pOut) {
     Player* p = &gPlayers[nPlayer];
     int     nShape = Lessons_GetShape(nPlayer);
     if (nShape != 7) {
-        p->nShotShape = nShape;
+        p->shape = nShape;
     }
     pOut[0] = 0.0f;
     pOut[1] = 0.0f;
     pOut[2] = 1.0f;
     pOut[3] = 0.0f;
-    if (p->nShotShape == SHAPE_NORMAL) {
+    if (p->shape == AI_SHOT_SHAPE_NORMAL) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;
         pOut[3] = 0.0f;
-    } else if (p->nShotShape == SHAPE_FADE) {
+    } else if (p->shape == AI_SHOT_SHAPE_FADE) {
         pOut[0] = 0.02f;
         pOut[1] = 0.0f;
         pOut[2] = 0.98f;
         pOut[3] = 0.0f;
-    } else if (p->nShotShape == SHAPE_DRAW) {
+    } else if (p->shape == AI_SHOT_SHAPE_DRAW) {
         pOut[0] = -0.02f;
         pOut[1] = 0.0f;
         pOut[2] = 0.98f;
         pOut[3] = 0.0f;
-    } else if (p->nShotShape == SHAPE_SLICE) {
+    } else if (p->shape == AI_SHOT_SHAPE_SLICE) {
         pOut[0] = 0.04f;
         pOut[1] = 0.0f;
         pOut[2] = 0.96f;
         pOut[3] = 0.0f;
-    } else if (p->nShotShape == SHAPE_HOOK) {
+    } else if (p->shape == AI_SHOT_SHAPE_HOOK) {
         pOut[0] = -0.04f;
         pOut[1] = 0.0f;
         pOut[2] = 0.96f;
@@ -386,7 +401,7 @@ void AI_AimAtPin(int nPlayer) {
     int         nPinSet = Game_CurrentPinSet();
     p->vTarget[0] = pCourse->pin[nPinSet].x;
     p->vTarget[2] = pCourse->pin[nPinSet].z;
-    fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+    AICore_SetTarget(nPlayer, p->vTarget);
 }
 
 // Fit the target to the club: past its reach, pull the target in to the reach; short of it, a
@@ -403,7 +418,7 @@ void Shot_FitTargetToClub(int nPlayer) {
         fDX  = fMax * -fSin;
         p->vTarget[0] = p->vBall[0] + fDX;
         p->vTarget[2] = p->vBall[2] + fDZ;
-        fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+        AICore_SetTarget(nPlayer, p->vTarget);
     } else if (p->fDistance < fMax) {
         if (Controller_IsCPU(p->nController)) return;
         if (p->nClub == CLUB_PUTTER_e) return;
@@ -414,6 +429,6 @@ void Shot_FitTargetToClub(int nPlayer) {
         fDX  = fMax * -fSin;
         p->vTarget[0] = p->vBall[0] + fDX;
         p->vTarget[2] = p->vBall[2] + fDZ;
-        fn_8002BDEC_SetTarget(nPlayer, p->vTarget);
+        AICore_SetTarget(nPlayer, p->vTarget);
     }
 }

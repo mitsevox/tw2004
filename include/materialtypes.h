@@ -92,6 +92,10 @@ LAYOUT_ASSERT(TGD_MaterialInfo, 0x44);
 // that hits it loses its spin (Physics_CheckTerrainCollisions).
 #define SURFACE_FLAGSTICK 90
 
+#define SURFACE_GREEN 16        // one of the greens' rows; what a target on the cup counts as
+#define SURFACE_CUP 98          // SURFCLASS_CUP_e's row
+#define SURFACE_CUP_BEVEL 105   // SURFCLASS_CUP_GREEN_e's row: the rim of the cup
+
 // ---- MaterialTypes.c ------------------------------------------------------------------------
 
 s32 MaterialTypes_getMaterialID(const TGD_MaterialInfo* material);   // a surface's row, or -1

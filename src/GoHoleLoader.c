@@ -63,7 +63,7 @@ static void HoleLoader_PreHoleInit(void) {
 static void HoleLoader_PostHoleInit(void) {
     GR_vInitForHole();
     BreakLine_InitForHole();
-    fn_8002BC6C();
+    AI_TargetsInitForHole();
     Character_PreHoleInit();
     DynObj_InitForHole();
     Weather_StartForHole();

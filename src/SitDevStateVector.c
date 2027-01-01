@@ -267,8 +267,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 3, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 4, nValue, pSetBits);
         // the class of the ground aimed at
-        nValue = SurfaceType_IsValid(pPlayer->nSurface) ?
-                 gSurfaceTypes[*(s32*)&pPlayer->nSurface].nClass : -1;  // fake match: reload
+        nValue = SurfaceType_IsValid(pPlayer->targetedSurfaceID) ?
+                 gSurfaceTypes[*(s32*)&pPlayer->targetedSurfaceID].nClass : -1;  // fake match: reload
         _SetStateVecAndCondition(pValues, 15, nValue, pSetBits);
         nValue = 36.0f * GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         _SetStateVecAndCondition(pValues, 18, nValue, pSetBits);

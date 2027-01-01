@@ -2662,12 +2662,12 @@ static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* pScript, f32* pCa
     }
 }
 
-// The AI target point nearest pPos (AI_NearestTarget) into pOut; the hole's current pin when there
+// The AI target point nearest pPos (AI_FindNearestTarget) into pOut; the hole's current pin when there
 // is none. Nothing without a course.
 static void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
 
-    if (pCourse != NULL && AI_NearestTarget(pPos, pOut) < 0) {
+    if (pCourse != NULL && AI_FindNearestTarget(pPos, pOut) < 0) {
         int nPin = Game_CurrentPinSet();
 
         Vec3Copy(&pCourse->pin[nPin].x, pOut);
@@ -3014,10 +3014,10 @@ u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, in
         if (GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 4 && GM_GetHoleIndexPar(Game_GetCurHoleNum())
             != 5) return 1;
         if (gPlayers[nPlayer].nShotKind != 1) return 1;
-        if (gPlayers[nPlayer].nSurface != 14) return 1;
+        if (gPlayers[nPlayer].targetedSurfaceID != 14) return 1;
         if (gPlayers[nPlayer].nClub >= 9) return 1;
         if (gPlayers[nPlayer].fPower < 0.9f) return 1;
-    } else if (!GameEffects_IsGameBreakerOn() && gPlayers[nPlayer].nSurface != 16) {
+    } else if (!GameEffects_IsGameBreakerOn() && gPlayers[nPlayer].targetedSurfaceID != SURFACE_GREEN) {
         return 1;
     }
     return 0;

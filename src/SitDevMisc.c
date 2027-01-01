@@ -65,7 +65,7 @@ void SitDev_ThrowBallHitDelayedEvent(void) {
         }
         break;
     }
-    if (gSitDevBallThatWasHit->nSurface == 105 && !gSitDevCupBevelFlag) {
+    if (gSitDevBallThatWasHit->nSurface == SURFACE_CUP_BEVEL && !gSitDevCupBevelFlag) {
         SitDev_QueueEvent(gSitDevBallThatWasHit->nPlayer, 0, 0x22);
         gSitDevCupBevelFlag = 1;
     }

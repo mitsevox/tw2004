@@ -766,7 +766,7 @@ void GolfCamera_ProcessPlaceBallCamera(View* pView, int nPlayer) {
             }
             if (pView->script.nModeStep == 0) {
                 pView->script.fGroundHeight = fGround;
-            } else if (gPlayers[nPlayer].uTargetFlags & 1) {
+            } else if (gPlayers[nPlayer].BPtargetFlags & BPTARGET_CAN_PLACE) {
                 if (pView->script.fGroundHeight > gPlayers[nPlayer].vPlacement[1]) {
                     if (gPlayers[nPlayer].vPlacement[1] > fGround) {
                         pView->script.fGroundHeight = gPlayers[nPlayer].vPlacement[1];
@@ -3576,10 +3576,10 @@ u8 GolfCamera_ChooseSuperSwing(View* pView, int nPlayer) {
 
 // The knee (green-reading) camera zooming in while button 4 is held (STATEFUNC_KneeCamUpdate):
 // customShot.fDist steps up by 0.1 a frame, but stays at most 3 short of the flat distance from the
-// ball (vBall) to the aim point (vTarget2), and not below 0.
+// ball (vBall) to the aim point (originalTargetPos), and not below 0.
 void GolfCamera_ZoomGreenCamera(View* pView, int nPlayer) {
     f32 v[4];
-    GolfCam_Vec3Sub(gPlayers[nPlayer].vTarget2, gPlayers[nPlayer].vBall, v);
+    GolfCam_Vec3Sub(gPlayers[nPlayer].originalTargetPos, gPlayers[nPlayer].vBall, v);
     v[1] = 0.0f;
     if (pView->customShot.fDist + 0.1f < (f32)Math_Sqrt(LLMath_LengthSquared3(v)) - 3.0f) {
         pView->customShot.fDist += 0.1f;

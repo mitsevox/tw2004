@@ -1120,7 +1120,7 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         Vec3Copy(gPlayers[ePlayerID].vBall, position);
         break;
     case CAMPOINT_AIM:
-        Vec3Copy(gPlayers[ePlayerID].vTarget2, position);
+        Vec3Copy(gPlayers[ePlayerID].originalTargetPos, position);
         break;
     case CAMPOINT_LANDING:
         Vec3Copy(settings->vLandingEstimate, position);
@@ -1959,7 +1959,8 @@ void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot*
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int nPin = Game_CurrentPinSet();
 
-    if ((gPlayers[ePlayerID].ball.nSurface == 98 || gPlayers[ePlayerID].ball.nSurface == 105
+    if ((gPlayers[ePlayerID].ball.nSurface == SURFACE_CUP
+         || gPlayers[ePlayerID].ball.nSurface == SURFACE_CUP_BEVEL
          || gPlayers[ePlayerID].ball.nLie == LIE_INCUP_e)
         && pCourse != NULL) {
         if (pCourse->pin[nPin].y - gPlayers[ePlayerID].ball.vPos[1] > 0.005f

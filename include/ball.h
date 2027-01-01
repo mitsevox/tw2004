@@ -211,14 +211,16 @@ LAYOUT_ASSERT(Ball, 0xBC);
 
 // ---- the terrain ----------------------------------------------------------------------------
 
+#define NUM_NODE_LINKS 10
+
 // A node of a TNetwork outline (0x30 bytes). Each names its two neighbours; the outline is
 // walked from node 0 by taking the neighbour it did not come from.
 typedef struct TNodeS {
     f32  vPos[3];               // 0x00
     u8   unkC[4];
-    s16  aLinks[10];            // 0x10  linked node indexes (-1: none); an outline's first two
+    s16  aLinks[NUM_NODE_LINKS]; // 0x10  linked node indexes (-1: none); an outline's first two
                                 //       are its two neighbours. PlaceBall_NetworkLoadCallback
-                                //       clears those naming the node itself
+                                //       and AI_TargetsLoad clear those naming the node itself
     u8   unk24[0x30 - 0x24];
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);

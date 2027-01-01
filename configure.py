@@ -951,7 +951,7 @@ config.libs = [
             Object(Matching, "ska_shared.c"),
             Object(Matching, "Skeleton.c"),
             Object(Matching, "ai_brain.c"),
-            Object(Matching, "Code8002BBB0.c"),
+            Object(Matching, "AI_Core.c"),
             Object(Matching, "Code8002C984.c"),
             Object(Matching, "Golfer.c"),
             Object(Matching, "Code8002DB80.c"),
