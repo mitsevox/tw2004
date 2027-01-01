@@ -1052,18 +1052,20 @@ void  Lessons_StartFromMenu(void);
 
 u8   GameMode4_IsEventRunning(void);
 
-// DiscCheck.c: which of the game's two discs is in the drive, and changing discs
-void DiscCheck_LoadFileLists(void);         // read which files each disc holds
+// SwapDisc.c: which of the game's two discs is in the drive, and changing discs
+#define GAME_DISC_1 0                       // the discs by their DVDDiskID.nDiskNumber
+#define GAME_DISC_2 1
+void DiscCheck_LoadFileLists(void);         // read which courses and holes each disc holds
 void DiscCheck_SetCheckHoleFile(u8 bCheckHoleFile); // DiscCheck_IsCourseOnDisc: look for the hole too
-int  DiscCheck_IsCourseOnDisc(void);        // the current hole's course is on the disc in the drive
+int  DiscCheck_IsCourseOnDisc(void);        // the current course is on the current disc
 s32  DiscCheck_IsSecondDisc(void);
-void DiscCheck_RequestOtherDisc(void);      // ask for the other disc and wait for it
-void DiscCheck_StartPendingChange(void);    // ask for it if DiscCheck_RequestOtherDisc could not yet
+void DiscCheck_RequestOtherDisc(void);      // ask for the other disc; outside the front end, wait for it
+void DiscCheck_StartPendingChange(void);    // ask for the one the front end requested
 int  DiscCheck_IsChangeDone(void);
 void DiscCheck_SetOptionsLoaded(u8 bLoaded);    // the options came from a memory card at start-up
 int  DiscCheck_AreOptionsLoaded(void);
-int  DiscCheck_GetDisc(void);               // 0 the first disc, 1 the second
-DVDCommandBlock* DiscCheck_GetCommandBlock(void);   // the pending change's command block
+int  DiscCheck_GetDisc(void);               // GAME_DISC_1 or 2: in the drive, or asked for
+DVDCommandBlock* DiscCheck_GetCommandBlock(void);   // of the front end's disc change
 
 // target.c
 void PlaceBall_ResetPBNetwork(void);

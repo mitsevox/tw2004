@@ -1271,7 +1271,7 @@ static void Startup_LoadLegalPicture(TStreamData* pObject) {
 
 // Build the card status table from scratch (as Startup_CheckCards does, without its messages), then look
 // for a card with status 3 (formatted, room for the saves) or out of range. Found: load the options
-// from the first card with a good save (MC_LoadOptionsFromFirstCardFound) and note in DiscCheck.c
+// from the first card with a good save (MC_LoadOptionsFromFirstCardFound) and note in SwapDisc.c
 // (DiscCheck_SetOptionsLoaded) whether that worked, 1 or 0. Each card passed on the way notes 0
 // first. Not found: the reports start again from the top. Start-up command 20.
 void Startup_LoadOptionsFromCard(void) {
