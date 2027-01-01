@@ -332,7 +332,7 @@ typedef struct TPerf {
     TListDblLink link;          // 0x0    in one of the two track lists (gTrkPerfLists)
     TTrack* pTmpl;        // 0x8
     TVoice* apVoices[8];      // 0xC    one per channel (Trk_AllocPerf clears 0x20 bytes)
-    struct AudSource* pSource;  // 0x2C   the sound source the track plays for
+    struct TEmitInst* pSource;  // 0x2C   the sound source the track plays for
     TVocMod params;      // 0x30   its flags are cleared when the track starts
     f32  fUnread;               // 0x40   from its template
     f32  fVolume;               // 0x44   its volume (Aud_EmiSetTrackAttenuation), 1 at the start
@@ -356,18 +356,18 @@ typedef struct TPerf {
 } TPerf;
 LAYOUT_ASSERT(TPerf, 0x8C);
 
-#define AUDSOURCE_NUM_TRACKS 8
+#define EMITINST_NUM_TRACKS 8
 
 // A sound source: a playing sound (hlaudemitter.c's table of EMI_NUM_SOURCES, gEmiSources), one
 // track per channel of its sound, and where it is heard. Its first fields are the commands its
 // emitter instance queues for the next Aud_EmiCycle.
-typedef struct AudSource {
+typedef struct TEmitInst {
     u8   uTracksOn;             // 0x0    tracks to switch on, a bit each: set by the game through its
                                 //        emitter instance and by the sequencer's event 6
     u8   uTracksOff;            // 0x1    tracks to switch off, a bit each, set the same ways
     u16  uChanged;              // 0x2    what was queued: bits 0-7 that track's auParams, and the
-                                //        AUDSOURCE_CHANGED_ bits
-    u32  auParams[AUDSOURCE_NUM_TRACKS];    // 0x4    each track's controller value, set by the game;
+                                //        EMITINST_CHANGED_ bits
+    u32  auParams[EMITINST_NUM_TRACKS];    // 0x4    each track's controller value, set by the game;
                                 //        for a streamed track the stream in the low 16 bits, the
                                 //        play list above it and the play mode in the top byte
     f32  aPos[2][3];            // 0x24   its position relative to each listener
@@ -375,7 +375,7 @@ typedef struct AudSource {
     s16  nSound;                // 0x40   that sound's number: bank 0's from 0 up, bank 1's from -1
                                 //        down
     u8   unk42[0x44 - 0x42];
-    TPerf* apTracks[AUDSOURCE_NUM_TRACKS];   // 0x44   one per track of the sound, NULL while
+    TPerf* apTracks[EMITINST_NUM_TRACKS];   // 0x44   one per track of the sound, NULL while
                                 //        that track has none from the pool
     f32  fPan;                  // 0x64   -1 left to 1 right
     f32  fPanDepth;             // 0x68   -1 to 1: its z over its distance from the one listener;
@@ -383,14 +383,14 @@ typedef struct AudSource {
     f32  afDist[2];             // 0x6C   its distance from each listener
     f32  fDist;                 // 0x74   the nearest of them
     f32  fPitch;                // 0x78   its doppler pitch
-} AudSource;
-LAYOUT_ASSERT(AudSource, 0x7C);
+} TEmitInst;
+LAYOUT_ASSERT(TEmitInst, 0x7C);
 
-// AudSource.uChanged, besides the tracks' own bits
-#define AUDSOURCE_CHANGED_PARAMS_0_2 0x007  // tracks 0-2's bits: only these make Emi_UpdInstance
+// TEmitInst.uChanged, besides the tracks' own bits
+#define EMITINST_CHANGED_PARAMS_0_2 0x007  // tracks 0-2's bits: only these make Emi_UpdInstance
                                             // hand the controllers on (PreprocessControllers)
-#define AUDSOURCE_CHANGED_STATUS     0x200  // tracks were switched on or off; nothing tests it
-#define AUDSOURCE_CHANGED_POS        0x400  // a new position was queued; nothing tests it
+#define EMITINST_CHANGED_STATUS     0x200  // tracks were switched on or off; nothing tests it
+#define EMITINST_CHANGED_POS        0x400  // a new position was queued; nothing tests it
 
 #define EMI_NUM_SOURCES 256         // gEmiSources' entries, one per emitter instance
 
@@ -399,11 +399,11 @@ typedef void (*AudSeqHandler)(TTrackCmd* pEvent, TPerf* pTrack);
 extern AudSeqHandler gSeqCmdHandlers[13];
 
 // One of hlaudemitterpool.c's 256 emitter instances (gAudInstances).
-typedef struct AudInstance {
-    AudSource* pCmd;            // 0x0    its sound source (Emi_AddInstance, the same number)
-    struct AudInstance* pPrevActive;   // 0x4    the previous in AudEmitters.pActive's list
-    struct AudInstance* pNextActive;   // 0x8    the next in AudEmitters.pActive's list (or pFree's)
-    struct AudInstance* pNext;  // 0xC    the next instance of the same emitter (AudEmitters)
+typedef struct TAudEmitInst {
+    TEmitInst* pCmd;            // 0x0    its sound source (Emi_AddInstance, the same number)
+    struct TAudEmitInst* pPrevActive;   // 0x4    the previous in AudEmitters.pActive's list
+    struct TAudEmitInst* pNextActive;   // 0x8    the next in AudEmitters.pActive's list (or pFree's)
+    struct TAudEmitInst* pNext;  // 0xC    the next instance of the same emitter (AudEmitters)
     f32  vPos[4];               // 0x10   its position (Aud_EmiSet3DPos)
     u8   nId;                   // 0x20   its number (its index in gAudInstances)
     s8   nEmitter;              // 0x21   the emitter whose list it is in (-1: none)
@@ -414,19 +414,19 @@ typedef struct AudInstance {
     s32  nPosMode;              // 0x28   0: vPos is moved into each view's camera space
     u8   unk2C[0x30 - 0x2C];
     void (*pfnCallback)(u8 nId, u8 nBit, s32 n);  // 0x30
-} AudInstance;
-LAYOUT_ASSERT(AudInstance, 0x34);
+} TAudEmitInst;
+LAYOUT_ASSERT(TAudEmitInst, 0x34);
 
-extern AudInstance gAudInstances[256];  // the instances, by id (0xFF: none)
+extern TAudEmitInst gAudInstances[256];  // the instances, by id (0xFF: none)
 
 // hlaudemitterpool.c's emitters (gAudEmitters, 0xD8 bytes): per emitter, its list of instances and
 // a sound number.
 typedef struct AudEmitters {
-    AudInstance* pFree;         // 0x0    the free instances, linked through pNextActive
-    AudInstance* pFreeTail;     // 0x4
-    AudInstance* pActive;       // 0x8    the instances in use, linked through pNextActive
-    AudInstance* pActiveTail;   // 0xC
-    AudInstance* apFirst[32];   // 0x10   linked through AudInstance.pNext
+    TAudEmitInst* pFree;         // 0x0    the free instances, linked through pNextActive
+    TAudEmitInst* pFreeTail;     // 0x4
+    TAudEmitInst* pActive;       // 0x8    the instances in use, linked through pNextActive
+    TAudEmitInst* pActiveTail;   // 0xC
+    TAudEmitInst* apFirst[32];   // 0x10   linked through TAudEmitInst.pNext
     s16  anSound[32];           // 0x90   Aud_EmiAliasSetTrackVarRange hands it to Aud_EmiSetTrackVarRangeTmpl
     u32  nActive;               // 0xD0   instances in use (up to 256)
     u32  uFlags;                // 0xD4   bit 0: set up (Aud_EmiInitOnce)
@@ -504,7 +504,7 @@ typedef struct AudMicBlock {
 } AudMicBlock;
 LAYOUT_ASSERT(AudMicBlock, 0x48);
 
-extern AudSource* gEmiSources;            // the sound sources, by entry (hlaudemitter.c)
+extern TEmitInst* gEmiSources;            // the sound sources, by entry (hlaudemitter.c)
 extern u8 gMicCount;                      // the number of listeners (hlaudmic.c)
 #define MAS_NUM_SUBMIX_CHANS 32           // the submix channels a play list or instrument plays through
 extern f32 gMasSubmixVolumes[MAS_NUM_SUBMIX_CHANS]; // each submix channel's volume, 1.0 unchanged
@@ -527,7 +527,7 @@ void AudLock_UnlockReadQueue(const char* szWho);  // give it back
 u8             Emi_InitModule(void);
 u8             Emi_InitSession(void);
 void           Emi_ExitSession(void);
-AudSource*     Emi_AddInstance(u8 nEntry, s16 nSound, u8 uTracksOn, u8 uTracksOff, u32* auParams,
+TEmitInst*     Emi_AddInstance(u8 nEntry, s16 nSound, u8 uTracksOn, u8 uTracksOff, u32* auParams,
                                f32 (*aPos)[3], u16 uChanged);
 void           Emi_UpdInstance(u8 nEntry, u8 uTracksOn, u8 uTracksOff, u32* auParams, f32 (*aPos)[3],
                                u16 uChanged);
@@ -539,7 +539,7 @@ void           Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, int bCheck);
 void           Emi_SetTrackAttenuation(u8 nEntry, u8 nTrack, f32 fVolume);
 void           Emi_SetTrackPitchFactor(u8 nEntry, u8 nTrack, f32 fPitch);
 void           Emi_CheckTemplate(TEmitter* pSound, u16 nSound);
-void           Emi_TrackCallback(AudSource* pSource, u8 nTrack, s32 nReason);
+void           Emi_TrackCallback(TEmitInst* pSource, u8 nTrack, s32 nReason);
 
 // UAudVector.c
 f32            audvec3_ApproxLength(f32* v);
@@ -600,9 +600,9 @@ u8   Trk_InitModule(void);
 u8   Trk_InitSession(u8 nSession, u8 nSubsession);  // Ses_Init's; not read
 void Trk_ExitSession(void);
 void Trk_Cycle(void);
-TPerf* Trk_AllocPerf(AudSource* pSource, TTrack* pTmpl, u8 nChannel, f32 fDistAttn);
+TPerf* Trk_AllocPerf(TEmitInst* pSource, TTrack* pTmpl, u8 nChannel, f32 fDistAttn);
 s32  Trk_FreePerf(TPerf* pTrack);
-void Trk_UpdatePerf(AudSource* pSource, TPerf* pTrack, TTrack* pTmpl, u8 nChannel, u8 bOn,
+void Trk_UpdatePerf(TEmitInst* pSource, TPerf* pTrack, TTrack* pTmpl, u8 nChannel, u8 bOn,
                  u8 bOff, f32 fDistAttn);
 void Trk_StopAllVoices(TPerf* pTrack, int bNow);
 void Trk_Step(TPerf* pTrack, u8 n, u8 bCheck);

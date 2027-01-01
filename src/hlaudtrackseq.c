@@ -232,7 +232,7 @@ static void OnPitchBend(TTrackCmd* pEvent, TPerf* pTrack) {
 // nIndex (0xFF: this track) to nValue / 65536, allocating that track when the source has none.
 static void OnPitchRamp(TTrackCmd* pEvent, TPerf* pTrack) {
     TPerf* pTarget;
-    AudSource* pSource;
+    TEmitInst* pSource;
     u8 n;
 
     n = (u8)pEvent->nIndex;
@@ -253,7 +253,7 @@ static void OnPitchRamp(TTrackCmd* pEvent, TPerf* pTrack) {
 // Event 6: switches the source's track nIndex on (nValue non-zero: its bit in uTracksOn) or off (its
 // bit in uTracksOff), for the next Aud_EmiCycle to apply.
 static void OnTrackStatus(TTrackCmd* pEvent, TPerf* pTrack) {
-    AudSource* pSource;
+    TEmitInst* pSource;
     u8 uBit;
 
     pSource = pTrack->pSource;
@@ -269,7 +269,7 @@ static void OnTrackStatus(TTrackCmd* pEvent, TPerf* pTrack) {
 // track when the source has none.
 static void OnTrackSetPlayList(TTrackCmd* pEvent, TPerf* pTrack) {
     int n;
-    AudSource* pSource;
+    TEmitInst* pSource;
     TPerf* pTarget;
     u8 nPlayList;
 
@@ -289,7 +289,7 @@ static void OnTrackSetPlayList(TTrackCmd* pEvent, TPerf* pTrack) {
 // that track when the source has none.
 static void OnTrackSetStream(TTrackCmd* pEvent, TPerf* pTrack) {
     int n;
-    AudSource* pSource;
+    TEmitInst* pSource;
     TPerf* pTarget;
     u16 nStream;
 

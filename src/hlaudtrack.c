@@ -20,7 +20,7 @@ static void Seq_SelectVariation(TPerf* pTrack, u8 n);
 static u8 Mas_IsChanMuted(u8 nCurve);
 
 // Sets a placed track's voices: volume, pan and doppler pitch from the sound's place.
-static void TrkRender3D(AudSource* pSource, TPerf* pTrack, f32 fVolume) {
+static void TrkRender3D(TEmitInst* pSource, TPerf* pTrack, f32 fVolume) {
     TVocMod params;
     TVoice** ppVoice;
     TVoice** ppEnd;
@@ -48,7 +48,7 @@ static void TrkRender3D(AudSource* pSource, TPerf* pTrack, f32 fVolume) {
 
 // Sets a track's voices when the sound is not placed: a mono track in the centre, a stereo one's
 // channels left and right in turn.
-static void TrkRenderStereo(AudSource* pSource, TPerf* pTrack, f32 fVolume) {
+static void TrkRenderStereo(TEmitInst* pSource, TPerf* pTrack, f32 fVolume) {
     TVocMod params;
     TVoice** ppVoice;
     TVoice** ppEnd;
@@ -200,7 +200,7 @@ void Trk_Cycle(void) {
 // is empty it steals the quietest sorted track: for a placed source only one quieter than fDistAttn
 // that is past state 1 and not streamed, for any other source the last one. Returns NULL when there
 // is none to take.
-TPerf* Trk_AllocPerf(AudSource* pSource, TTrack* pTmpl, u8 nChannel, f32 fDistAttn) {
+TPerf* Trk_AllocPerf(TEmitInst* pSource, TTrack* pTmpl, u8 nChannel, f32 fDistAttn) {
     TPool* const pPool = &gTrkPerfPool;
     s32 bSorted;
     TListDbl* pList;
@@ -264,7 +264,7 @@ s32 Trk_FreePerf(TPerf* pTrack) {
     TPool* pPool;
     TListDbl* pList;
     TTrack* pTmpl;
-    AudSource* pSource;
+    TEmitInst* pSource;
 
     pPool = &gTrkPerfPool;
     if (pTrack == NULL) return 0;
@@ -300,7 +300,7 @@ s32 Trk_FreePerf(TPerf* pTrack) {
 // restarts it unless TRACK_NO_RETRIGGER is set. A sequenced track stopped and started in
 // one go keeps its variation and set. A playing placed track that neither starts nor stops is
 // re-sorted on the new fDistAttn.
-void Trk_UpdatePerf(AudSource* pSource, TPerf* pTrack, TTrack* pTmpl, u8 nChannel, u8 bOn,
+void Trk_UpdatePerf(TEmitInst* pSource, TPerf* pTrack, TTrack* pTmpl, u8 nChannel, u8 bOn,
                  u8 bOff, f32 fDistAttn) {
     u8 bPlaying;
     u8 bManual;
@@ -452,7 +452,7 @@ void Trk_SetVariationRange(TPerf* pTrack, u8 n) {
 // the play list's or instrument's curve) goes with the track to TrkRender3D for placed (sorted) tracks or
 // TrkRenderStereo for the others, which set each voice. Nothing for a template without data.
 static void Trk_Render(TPerf* pTrack) {
-    AudSource* pSource;
+    TEmitInst* pSource;
     TStmPlayList* pList;
     f32 fCurve;
     f32 fVolume;

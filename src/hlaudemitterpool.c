@@ -10,10 +10,10 @@
 #include "unsorted/cull.h"
 #include "core/startup.h"
 
-static AudInstance* Aud_CheckEmitterInstance(u8 nId);
+static TAudEmitInst* Aud_CheckEmitterInstance(u8 nId);
 static void vec4flt_Zero3(f32* pVec);
 
-AudInstance gAudInstances[256];
+TAudEmitInst gAudInstances[256];
 AudEmitters gAudEmitters;
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
@@ -24,7 +24,7 @@ static f32 hlaudemitterpool_StrippedFn(f32 x) {
 
 // Sets up the instances, all on the free list, and empties every emitter. Always 1.
 u8 Aud_EmiInitOnce(void) {
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
     int i;
 
     pInst = gAudInstances;
@@ -51,8 +51,8 @@ u8 Aud_EmiInitOnce(void) {
 
 // Runs Aud_EmiDel on every instance in use, then empties every emitter. Always 1.
 int Aud_EmiInitSession(void) {
-    AudInstance* pInst;
-    AudInstance* pNext;
+    TAudEmitInst* pInst;
+    TAudEmitInst* pNext;
     s32 i;
 
     for (pInst = gAudEmitters.pActive; pInst != NULL; pInst = pNext) {
@@ -75,7 +75,7 @@ void Aud_EmiExitSession(void) {
 // with nPosType 1 sends its position again every frame), then ticks the tracks (Trk_Cycle) and voices
 // (Voc_Cycle) and counts the frame (gAudFrameCount).
 void Aud_EmiCycle(void) {
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
 
     for (pInst = gAudEmitters.pActive; pInst != NULL; pInst = pInst->pNextActive) {
         Emi_UpdInstance(pInst->nId, pInst->pCmd->uTracksOn, pInst->pCmd->uTracksOff,
@@ -98,8 +98,8 @@ void Aud_EmiCycle(void) {
 // not negative, the tail of that emitter's list (its first instance sets the emitter's sound). Its
 // source's commands are cleared and handed on once. Returns its id, or 0xFF when all 256 are in use.
 u8 Aud_EmiAdd(s16 nSound, s16 nEmitter, int n24, int n28, void (*pfnCallback)(u8 nId, u8 nBit, s32 n)) {
-    AudInstance* pInst;
-    AudInstance* p;
+    TAudEmitInst* pInst;
+    TAudEmitInst* p;
 
     if (gAudEmitters.nActive >= 256) {
         return 0xFF;
@@ -155,9 +155,9 @@ u8 Aud_EmiAdd(s16 nSound, s16 nEmitter, int n24, int n28, void (*pfnCallback)(u8
 // Frees instance nId: out of the active list onto the head of the free list, and out of its
 // emitter's list (the emitter's sound is cleared with its last instance).
 void Aud_EmiDel(u8 nId) {
-    AudInstance* pInst = &gAudInstances[nId];
-    AudInstance* p;
-    AudInstance* pPrev;
+    TAudEmitInst* pInst = &gAudInstances[nId];
+    TAudEmitInst* p;
+    TAudEmitInst* pPrev;
 
     if (nId != 0xFF && (gAudEmitters.uFlags & 1)) {
         Emi_DelInstance(nId);
@@ -216,7 +216,7 @@ void Aud_EmiDel(u8 nId) {
 // Aud_EmiSetAllTrackStatus and not yet reported back through Aud_EmiTrkCB. 0 for no instance (id
 // 0xFF).
 u8 Aud_EmiGetTrackStatus(u8 nId, u8 nTrack) {
-    AudInstance* pInst = Aud_CheckEmitterInstance(nId);
+    TAudEmitInst* pInst = Aud_CheckEmitterInstance(nId);
     if (pInst == NULL) {
         return 0;
     }
@@ -224,8 +224,8 @@ u8 Aud_EmiGetTrackStatus(u8 nId, u8 nTrack) {
 }
 
 // The instance with an id; id 0xFF is none.
-static AudInstance* Aud_CheckEmitterInstance(u8 nId) {
-    AudInstance* pInst = &gAudInstances[nId];
+static TAudEmitInst* Aud_CheckEmitterInstance(u8 nId) {
+    TAudEmitInst* pInst = &gAudInstances[nId];
     if (nId == 0xFF) {
         return NULL;
     }
@@ -235,7 +235,7 @@ static AudInstance* Aud_CheckEmitterInstance(u8 nId) {
 // Switches track nTrack of instance nId on (bOn 1; also marks it playing for Aud_EmiGetTrackStatus)
 // or off. Only queued in its entry: the sound engine gets it at the next Aud_EmiCycle.
 void Aud_EmiSetTrackStatus(u8 nId, u8 nTrack, u8 bOn) {
-    AudInstance* pInst = Aud_CheckEmitterInstance(nId);
+    TAudEmitInst* pInst = Aud_CheckEmitterInstance(nId);
     u8 uBit = 1 << nTrack;
     if (pInst != NULL) {
         if (bOn == 1) {
@@ -244,18 +244,18 @@ void Aud_EmiSetTrackStatus(u8 nId, u8 nTrack, u8 bOn) {
         } else {
             pInst->pCmd->uTracksOff |= uBit;
         }
-        pInst->pCmd->uChanged |= AUDSOURCE_CHANGED_STATUS;
+        pInst->pCmd->uChanged |= EMITINST_CHANGED_STATUS;
     }
 }
 
 // Switches the tracks of instance nId whose bits are set in n on and all the others off (a bit per
 // track), and marks the same bits playing for Aud_EmiGetTrackStatus. Sent at the next Aud_EmiCycle.
 void Aud_EmiSetAllTrackStatus(u8 nId, int n) {
-    AudInstance* pInst = Aud_CheckEmitterInstance(nId);
+    TAudEmitInst* pInst = Aud_CheckEmitterInstance(nId);
     if (pInst != NULL) {
         pInst->pCmd->uTracksOn = n;
         pInst->pCmd->uTracksOff = ~n;
-        pInst->pCmd->uChanged |= AUDSOURCE_CHANGED_STATUS;
+        pInst->pCmd->uChanged |= EMITINST_CHANGED_STATUS;
         pInst->uTracksPlaying = n;
     }
 }
@@ -264,7 +264,7 @@ void Aud_EmiSetAllTrackStatus(u8 nId, int n) {
 // track its stream, play list and play mode: hlaudemitter.c's PreprocessControllers) and marks it
 // changed. Sent at the next Aud_EmiCycle.
 void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams) {
-    AudInstance* pInst = Aud_CheckEmitterInstance(nId);
+    TAudEmitInst* pInst = Aud_CheckEmitterInstance(nId);
     if (pInst != NULL) {
         pInst->pCmd->auParams[nTrack] = uParams;
         pInst->pCmd->uChanged |= (u8)(1 << nTrack);
@@ -276,7 +276,7 @@ void Aud_EmiSetControllerInt(u8 nId, u8 nTrack, u32 uParams) {
 // it is for view nView and far above (0, 10000, 0) for the other.
 void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView) {
     int i;
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
     CamLens* pLens;
     f32* pRel;
     Vec4 vRel;
@@ -311,7 +311,7 @@ void Aud_EmiSet3DPos(u8 nId, f32* pPos, f32* pLast, u8 nView) {
             Vec3Copy(pInst->vPos, pLast);
         }
         Vec3Copy(pPos, pInst->vPos);
-        pInst->pCmd->uChanged |= AUDSOURCE_CHANGED_POS;
+        pInst->pCmd->uChanged |= EMITINST_CHANGED_POS;
     }
 }
 
@@ -363,7 +363,7 @@ void Aud_EmiSetTrackPitchFactor(u8 nId, u8 nTrack, f32 fPitch) {
 
 // The calls below do the same for every instance of an emitter.
 void Aud_EmiAliasSetTrackStatus(s16 nEmitter, u8 nTrack, u8 bOn) {
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
     for (pInst = gAudEmitters.apFirst[nEmitter]; pInst != NULL; pInst = pInst->pNext) {
         Aud_EmiSetTrackStatus(pInst->nId, nTrack, bOn);
     }
@@ -371,7 +371,7 @@ void Aud_EmiAliasSetTrackStatus(s16 nEmitter, u8 nTrack, u8 bOn) {
 
 // Aud_EmiSet3DPos for every instance of emitter nEmitter: they all move to pPos.
 void Aud_EmiAliasSet3DPos(s16 nEmitter, f32* pPos, f32* pLast, u8 nView) {
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
     for (pInst = gAudEmitters.apFirst[nEmitter]; pInst != NULL; pInst = pInst->pNext) {
         Aud_EmiSet3DPos(pInst->nId, pPos, pLast, nView);
     }
@@ -379,7 +379,7 @@ void Aud_EmiAliasSet3DPos(s16 nEmitter, f32* pPos, f32* pLast, u8 nView) {
 
 // The emitter's own sound first (Aud_EmiSetTrackVarRangeTmpl), when it has instances.
 void Aud_EmiAliasSetTrackVarRange(s16 nEmitter, u8 nTrack, u8 n) {
-    AudInstance* pInst = gAudEmitters.apFirst[nEmitter];
+    TAudEmitInst* pInst = gAudEmitters.apFirst[nEmitter];
     if (pInst != NULL) {
         Aud_EmiSetTrackVarRangeTmpl(gAudEmitters.anSound[nEmitter], nTrack, n);
     }
@@ -390,7 +390,7 @@ void Aud_EmiAliasSetTrackVarRange(s16 nEmitter, u8 nTrack, u8 n) {
 
 // Aud_EmiSetTrackStep for every instance of emitter nEmitter.
 void Aud_EmiAliasSetTrackStep(s16 nEmitter, u8 nTrack, u8 n, int bCheck) {
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
     for (pInst = gAudEmitters.apFirst[nEmitter]; pInst != NULL; pInst = pInst->pNext) {
         Aud_EmiSetTrackStep(pInst->nId, nTrack, n, bCheck);
     }
@@ -398,7 +398,7 @@ void Aud_EmiAliasSetTrackStep(s16 nEmitter, u8 nTrack, u8 n, int bCheck) {
 
 // Aud_EmiSetTrackAttenuation for every instance of emitter nEmitter: track nTrack's volume.
 void Aud_EmiAliasSetTrackAttenuation(s16 nEmitter, u8 nTrack, f32 fVolume) {
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
     for (pInst = gAudEmitters.apFirst[nEmitter]; pInst != NULL; pInst = pInst->pNext) {
         Aud_EmiSetTrackAttenuation(pInst->nId, nTrack, fVolume);
     }
@@ -409,7 +409,7 @@ void Aud_EmiAliasSetTrackAttenuation(s16 nEmitter, u8 nTrack, f32 fVolume) {
 // (Aud_EmiGetTrackStatus) and passes the report on to the instance's callback (Aud_EmiAdd's
 // pfnCallback), when it has one.
 void Aud_EmiTrkCB(u8 nId, u8 nBit, s32 n) {
-    AudInstance* pInst;
+    TAudEmitInst* pInst;
     void (*pfnCallback)(u8 nId, u8 nBit, s32 n);
 
     pInst = Aud_CheckEmitterInstance(nId);
