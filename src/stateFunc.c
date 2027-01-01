@@ -1586,8 +1586,8 @@ static void STATEFUNC_TapInInit(int nPlayer) {
 }
 
 // State 16: a shot the game plays for the player. With CHARANIM_TAP_IN running and camera 12 set
-// (not on script cameras 1, 3, 4), at the ball-hit event (2; at once if there is none) the launch
-// is made with the controller set to the CPU for the call (so no error), then it is state 12.
+// (not on script cameras 1, 3, 4), at the ball hit (SKATAG_BALL_HIT; at once if there is none) the
+// launch is made with the controller set to the CPU for the call (so no error), then it is state 12.
 static void STATEFUNC_TapInUpdate(int nPlayer) {
     int        nController;
     Vec4       vOffset = {0.0f, 0.0f, 0.0f, 0.5f};

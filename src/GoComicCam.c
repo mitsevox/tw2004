@@ -67,10 +67,10 @@ void ComicCam_StartComicCam(eComicCamModes eMode, View* pCameraController, int e
 
 // Runs a frame of the comic camera for ePlayerID's view; returns 1 when the camera is finished. The
 // view draws into the current panel only, and the frame buffer is not cleared while the camera is on
-// (CameraController_bDontClearFrameBuffer), so the other panels keep their last pictures. The first
-// frames, and the first after a pause, darken the whole screen behind the panels; during a pause the
-// view has the whole screen. When a panel's turn is over the screen freezes for three frames, and
-// then the next panel takes over.
+// (CameraController_bDontClearFrameBuffer), so the other panels keep their last pictures. The whole
+// screen behind the panels is darkened on the first frames, on every paused frame and on the first
+// frames after a pause; during a pause the view has the whole screen. When a panel's turn is
+// over the screen freezes for three frames, and then the next panel takes over.
 u8 ComicCam_UpdateComicCam(View* pCameraController, int ePlayerID, f32 fTimeStep) {
     f32 blackColor[4] = { 0.0f, 0.0f, 0.0f, 0.5f };
     VM_SViewport* viewport_p;
@@ -307,8 +307,9 @@ static void ComicCam_Init3ScreenMode(void) {
 }
 
 // Lays out a 3x3 grid of small panels, shown in one of four orders picked at random. Each is shown for
-// three frames of game time and then darkens for two seconds. Half the time the grid is run through
-// twice. Plays the first one's sound.
+// three frames of game time and then darkens for two seconds, but the last one stays clear: once its
+// time is up its fade restarts every frame. Half the time the grid is run through twice. Plays the
+// first one's sound.
 static void ComicCam_Init9ScreenRapidMode(void) {
     // for each square of the grid, left to right and top to bottom, its place in the order shown
     s32 frameOrders[4][COMICCAM_NUM_GRID_PANELS] = {

@@ -2602,7 +2602,7 @@ static void Character_SetupForShot(Character* pChar) {
             pSkel->pClip = pClip;
             SKA_SetLeftHanded(pChar->pModel->bLeftHanded);
             if (bClipTime) {
-                SKA_Update(pChar, pClip, &pSkel->pose, 0, pClip->pEvents[2].fTime);
+                SKA_Update(pChar, pClip, &pSkel->pose, 0, pClip->pEvents[SKATAG_BALL_HIT].fTime);
             } else {
                 SKA_Update(pChar, pClip, &pSkel->pose, 0, 0.0f);
             }
@@ -3568,8 +3568,7 @@ CamLens* Camera_GetCurrentLens(void) {
     return RC_spGetRenderCtxCamera(*gppCurrentRenderCtx);
 }
 
-// The time into the clip of its SKA tag (timed event) uEvent, 0 when the clip has none. Tag 2 is
-// the ball-hit time the swing measures.
+// The time into the clip of its SKA tag (timed event) uEvent, 0 when the clip has none.
 f32 SKA_GetTagTime(Clip* pBlend, u64 uEvent) {
     int i;
 

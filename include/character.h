@@ -541,6 +541,8 @@ typedef struct BlendClip {
 LAYOUT_ASSERT(BlendClip, 0x1F0);
 
 // What happens at a timed event of a clip, its tag (ClipEvent.uId, the index of Character.aTags).
+// SKATAG_BALL_HIT also serves as a position in Clip.pEvents (Swing.c, Character_SetupForShot), which
+// takes a swing clip to list these three first and in this order.
 typedef enum SKATag {
     SKATAG_SWING_START = 0,     // the backswing starts
     SKATAG_SWING_TOP = 1,       // the top of the backswing

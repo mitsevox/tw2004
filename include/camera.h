@@ -83,8 +83,10 @@ typedef enum CameraShotState_e {
                                 // slow-motion replay swing's (GolfCamera_CreateReplayCamera)
     CAMSTATE_STATIC = 38,       // a static camera
     CAMSTATE_COMIC_3SCREEN = 40, // the comic camera's three panels side by side: 40..42, one each
-    CAMSTATE_COMIC_9SCREEN = 43, // } the comic camera's 3x3 grid: 43..45, the next one for each run
-    CAMSTATE_COMIC_9SCREEN_LAST = 45 // } through the grid (ComicCam_CheckForCameraSwitch)
+    CAMSTATE_COMIC_9SCREEN = 43, // the comic camera's 3x3 grid: its first run through the grid; a
+                                 // second run takes the state after the current shot's
+    CAMSTATE_COMIC_9SCREEN_LAST = 45 // the last of the grid's states: 43 comes after it
+                                     // (ComicCam_CheckForCameraSwitch)
 } CameraShotState_e;
 
 // A camera event (CameraController_PostEvent; the script's nRequestedEvent; the event a sequence's
