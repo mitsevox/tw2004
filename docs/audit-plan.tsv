@@ -246,7 +246,7 @@ order	area	file	task	scope	state
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. fn_8012B190	open
 244	Save data	EASBStorage.c	chunk 3/3	fn_8012B27C .. fn_8012CCCC	open
 245	Save data	EASBStorage.c	whole-file review	the whole file	open
-246	Disc	SwapDisc.c	pass	the whole file	open
+246	Disc	SwapDisc.c	pass	the whole file	done
 247	Disc	DiscError.c	pass	the whole file	open
 248	Disc	DiscErrorMessages.c	pass	the whole file	done
 249	Movies	maddeca.c	pass	the whole file	done
