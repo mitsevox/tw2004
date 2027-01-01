@@ -431,7 +431,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         AICore_SetTarget(nPlayer, gPlayers[nPlayer].targetPos);
         LLMath_CopyVec(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].originalTargetPos);
         Character_AlignShotWithTarget(nPlayer, 0, 1);
-        fn_80062C38();
+        GUI_UpdateShotUIData();
         GUI_UpdateWindUIData();
     }
 
@@ -507,7 +507,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].club);
             Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
             Character_AlignShotWithTarget(nPlayer, 0, 1);
-            fn_80062C38();
+            GUI_UpdateShotUIData();
             GUI_UpdateWindUIData();
         } else {
             if (gPlayers[nPlayer].distanceTargetMomentum < 0.0f) {

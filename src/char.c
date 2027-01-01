@@ -2820,7 +2820,7 @@ void SkeletalObject_RenderShadowsAll(void) {
 }
 
 // The skeletal object (a character with no player, nPlayer 1000) built from the 'SKLO' object with
-// this id, or NULL. Id 100 is the flag (GoDynObj, GoTerrain, GameTargets).
+// this id, or NULL.
 Character* SkeletalObject_FindObject(int nId) {
     int i;
     for (i = 0; i < gNumCharacters; i++) {

@@ -252,6 +252,7 @@ typedef struct CourseMoneyTracking {
 } CourseMoneyTracking;
 
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
+#define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
@@ -397,40 +398,38 @@ typedef struct Player {
     f32  vMoveStep[3];          // 0xCBC  the placement point's or the runner's last step, in x and z
                                 //        (target.c): the first-person camera's step is three times its length
     u8   unkCC8[0xCD0 - 0xCC8];
-    // Mode 12 and the target games (modes 13..17, GameMode_SkillZoneBase.c): cleared per shot
-    // (GameModeSkillZoneBase_ClearPerShotData) or per hole (ClearPerHoleData).
-    s32  nShotSurfaceCount;     // 0xCD0  the surfaces this shot scored on, in aShotSurfaces
-    s32  aShotSurfaces[MAX_SHOT_SURFACES];  // 0xCD4  (mode 12 counts a surface's repeats)
+    // Mode 12 and the target games (modes 13..17, GameMode_SkillZoneBase.c)
+    s32  collisionCount;        // 0xCD0  how many surfaces this shot has scored on (modes 12, 13 and 14)
+    s32  collision[MAX_SHOT_SURFACES];  // 0xCD4  and which: rows of gSurfaceTypes
     s32  nBonusMeter;           // 0xD24  mode 12: a bonus meter, 0..100
-    s32  nHolePoints[18];       // 0xD28  mode 12: the points per hole (the shots' nShotPoints)
-    s32  nHoleHits[18];         // 0xD70  scoring landings per hole (modes 12, 13, 14, 16
-                                //        and 17)
-    s32  nShotPoints;           // 0xDB8  mode 12: this shot's points (points x hits x multiplier)
+    s32  nHolePoints[18];       // 0xD28  mode 12: the points per hole (the shots' currentshotcash)
+    s32  holeCollisions[18];    // 0xD70  scoring landings per hole; modes 16 and 17 count only those paid
+                                //        the prize for hitting every target
+    s32  currentshotcash;       // 0xDB8  mode 12: this shot's points (points x hits x multiplier)
     s32  shotmultiplier;        // 0xDBC  the shot's multiplier: 1, 2, 3 or 5 by chance in the
                                 //        target games; in mode 12 the best the shot has landed
                                 //        on, from the prize table
-    s32  nBalls;                // 0xDC0  shots taken (modes 13..16; the game stops at 20), or balls
-                                //        left (mode 17: 5 to start, plus the extra balls earned)
-    s32  aSkillZoneStats[5];    // 0xDC4  [0] shots with a multiplier, [1] extra balls earned
-                                //        (mode 17), [3] target hits, [4] time added in frames
-                                //        (mode 13); [2] unused. The UI messages read them
-    s32  nSkillZonePoints;      // 0xDD8  the points (money) the game has paid; a challenge medal
-                                //        can ask for so many (GameMode5)
-    s32  nSkillZoneLongestDrive;    // 0xDDC  the longest shot that counts as a long drive
-                                //        (GameModeSkillZoneBase_IsLongDrive)
-    s32  nBullseyes;            // 0xDE0  hits on a target's centre (SURFACE_TARGET*_BULLSEYE)
-    s32  nTargetHits[40];       // 0xDE4  hits per target (GameModeSkillZoneBase_GetGreenIndexHit)
-    s8   nTarget;               // 0xE84  the current target (set in GameMode_SkillZoneBase.c)
+    s32  ballsHit;              // 0xDC0  shots taken (modes 13, 14 and 15), or balls left (modes 16 and 17)
+    s32  bonusBallsHit;         // 0xDC4  shots taken with a multiplier (modes 13 and 16)
+    s32  ballsEarned;           // 0xDC8  mode 17: extra balls earned
+    s32  targetsHit;            // 0xDCC  cleared for a hole, never read
+    s32  totalTargetsHit;       // 0xDD0  target hits (not counted in mode 14)
+    s32  bonusTimeEarned;       // 0xDD4  mode 13: time added, in frames
+    s32  totalMoney;            // 0xDD8  the score, in money, never below 0; a challenge medal can ask for
+                                //        so much (PlayNowMode.c)
+    s32  longestDrive;          // 0xDDC  modes 13 and 16: the longest drive
+    s32  bullsEyes;             // 0xDE0  hits on a target's center (SURFACE_TARGET*_BULLSEYE)
+    s32  greensHit[SKILLZONE_MAX_TARGETS];  // 0xDE4  hits per target
+    s8   currentCup;            // 0xE84  the target the player aims at (GameModeSkillZoneBase_SetCup)
     u8   unkE85[3];
-    s32  nHorseLetters;         // 0xE88  mode 15 (HORSE): a letter per miss; out at 5
-    s32  nBestHitStreak;        // 0xE8C  the longest run of target hits
-    s32  nHitStreak;            // 0xE90  the current run (a miss ends it)
-    s32  nSteals;               // 0xE94  mode 14: hits on a target another player held
+    s32  horseLetters;          // 0xE88  mode 15 (HORSE): a letter per miss; out at 5
+    s32  bestStreak;            // 0xE8C  the longest run of target hits
+    s32  currentStreak;         // 0xE90  the current run
+    s32  targetsStolen;         // 0xE94  mode 14: hits on a target another player held
     s32  lastbonuscounter;      // 0xE98  shots in a row without a multiplier
-    s8   nNextTarget;           // 0xE9C  the next target to hit, in order (GameMode17)
+    s8   currentGreenIndex;     // 0xE9C  mode 17: the next target to hit, in order
     s8   timerOut;              // 0xE9D  mode 13: the player's time has run out
-    u8   bAllTargetsHit;        // 0xE9E  the hit-every-target prize was paid (its commentary
-                                //        plays once)
+    u8   allTargetsHit;         // 0xE9E  the prize for hitting every target has been paid
     u8   unkE9F;
     // The long-drive contests (modes 22 and 26): kept by GameMode22_ScoreShot and
     // GameMode26_ScoreShot, cleared (all but vBestDrivePos) by their ClearPlayerStats, read by the
@@ -869,10 +868,10 @@ typedef struct GameState {
     void (*pfnHitBall)(int nPlayer);    // 0x260  the ball was hit (EVENT_HitBall)
     u8   (*pfnPickPrevTarget)(int nPlayer); // 0x264  "aim at the pin?" for a re-plan; the target
                                 //        modes pick the previous target
-    void (*pfnCollisionActor)(int nPlayer, int nId);    // 0x268  the ball hit a world object nId
-                                //        (a bonus, GameMode16)
-    s32  (*pfnGreenType)(int a, int nTarget);   // 0x26C  a target's state for its marker
-                                //        (GoDynObj.c, GameMode14)
+    void (*pfnCollisionActor)(int nPlayer, int nId);    // 0x268  the ball hit the world object
+                                //        with this actor id (event.c)
+    s32  (*pfnGreenType)(int nPlayer, int nTarget); // 0x26C  which marker model a target shows
+                                //        (GoDynObj.c)
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at 10 strokes

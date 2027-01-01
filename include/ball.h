@@ -442,9 +442,10 @@ void Physics_InitOnce(void);
 void Physics_InitModule(void);
 void Physics_CloseModule(void);
 
-// An effect at the ball (the target games): PsBallFx.c starts effect nKind's emitters whose
-// threshold fValue reaches, pointing along the ball's flight (bFlight) or the player's aim.
-void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
+// PsBallFx.c: the ball effects the target games play, rows of gPsBallFxEffectEmitters
+#define PSBALLFX_BULLSEYE 8
+#define PSBALLFX_MULTIPLIER(nMult) ((nMult) + 7)    // for a shot multiplier of 2, 3 or 5
+void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
 
 // goballfx.c: the ball markers
 void BFX_vInit(void);

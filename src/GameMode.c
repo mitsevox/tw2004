@@ -989,7 +989,7 @@ void GM_CheckForShotChanges(int nPlayer) {
                 CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
                 CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
                 TARGET_SetupTarget(nPlayer);
-                fn_80062C38();
+                GUI_UpdateShotUIData();
                 GUI_ToggleUI(nPlayer, 1);
             }
         } else if (!gpGame->bTargetCycling && GM_bIsAltSwingButtonPressed(nPlayer)) {

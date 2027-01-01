@@ -203,7 +203,7 @@ u8 GUI_UIVisible(int nPlayer) {
 static void GUI_UpdateAllUIData(void) {
     GUI_UpdateUIData4();
     GUI_UpdateUIData6();
-    fn_80062C38();
+    GUI_UpdateShotUIData();
     fn_80062C5C();
     GUI_UpdateWindUIData();
 }

@@ -152,7 +152,7 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
 
 // End of a golfer's turn (pfnEndGolferTurn): message 18 (PlayNow_SendMessage18); the ball goes back
 // to how it was before the shot when that is saved (gReplayData.bShotSaved), else on the player's tee;
-// the shots taken (nBalls) are counted, and aSkillZoneStats[0] when the shot had a multiplier.
+// the shots taken (ballsHit) are counted, and bonusBallsHit when the shot had a multiplier.
 static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
     PlayNow_SendMessage18(nPlayer);
     if (gReplayData.bShotSaved) {
@@ -161,9 +161,9 @@ static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
         Physics_InitBall(&gPlayers[nPlayer].ball,
                     &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
     }
-    gPlayers[nPlayer].nBalls++;
+    gPlayers[nPlayer].ballsHit++;
     if (gPlayers[nPlayer].shotmultiplier > 1) {
-        gPlayers[nPlayer].aSkillZoneStats[0]++;
+        gPlayers[nPlayer].bonusBallsHit++;
     }
 }
 
@@ -174,15 +174,15 @@ static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
 // adds its seconds plus 5; the last target not yet hit pays the all-targets prize instead, with no
 // time. A target hit before pays its points and seconds scaled by 0.75 per earlier hit; after 4
 // hits it pays nothing (Gaud_TargetClosedOut). A target surface past the drive line is a drive: a
-// new longest one (nSkillZoneLongestDrive) pays as a surface, any other nothing. Those points are
+// new longest one (longestDrive) pays as a surface, any other nothing. Those points are
 // multiplied by shotmultiplier, the scale, the target factor (targets only) and the bonus multiplier
 // (gTimedBonusMultiplier), then the earnings modifiers; a loss never takes the winnings
-// (nSkillZonePoints) below 0. Added seconds go to the HUD clock as the player's new total (timetaken
+// (totalMoney) below 0. Added seconds go to the HUD clock as the player's new total (timetaken
 // plus seconds * 60 frames; timetaken itself is set through SetTimer, from the UI) and are summed in
-// aSkillZoneStats[4]; the ticking stops when the clock climbs past 10 seconds and starts when time
+// bonusTimeEarned; the ticking stops when the clock climbs past 10 seconds and starts when time
 // added to an empty one is 10 seconds or less. If time ran out in flight (timerOut), time earned saves
-// the player, else comment 0x14. Target streaks (nHitStreak, best nBestHitStreak), bullseyes
-// (nBullseyes) and target hits (aSkillZoneStats[3]) are counted.
+// the player, else comment 0x14. Target streaks (currentStreak, best bestStreak), bullseyes
+// (bullsEyes) and target hits (totalTargetsHit) are counted.
 static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     s32 nBalls;
     s32 nSurface;
@@ -207,12 +207,12 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
         && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
         nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
-        gPlayers[nPlayer].nHitStreak++;
-        if (gPlayers[nPlayer].nHitStreak > gPlayers[nPlayer].nBestHitStreak) {
-            gPlayers[nPlayer].nBestHitStreak = gPlayers[nPlayer].nHitStreak;
+        gPlayers[nPlayer].currentStreak++;
+        if (gPlayers[nPlayer].currentStreak > gPlayers[nPlayer].bestStreak) {
+            gPlayers[nPlayer].bestStreak = gPlayers[nPlayer].currentStreak;
         }
-        nHits = gPlayers[nPlayer].nTargetHits[nTarget];
-        for (j = 0; j < gPlayers[nPlayer].nTargetHits[nTarget]; j++) {
+        nHits = gPlayers[nPlayer].greensHit[nTarget];
+        for (j = 0; j < gPlayers[nPlayer].greensHit[nTarget]; j++) {
             fScale *= 0.75f;
         }
         if (nHits == 0) {
@@ -222,14 +222,14 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 gTimedShotPoints = GM_Earnings_ComputeBonusModifiers(gTimedShotPoints, nPlayer, 1, 1, 1, 0);
                 gTimedShotPoints = GM_Earnings_ComputeTOURCardModifiers(gTimedShotPoints, nPlayer, 0);
                 GM_Earnings_AwardMoney(nPlayer, gTimedShotPoints, 0);
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
                 gTimedShotSeconds = 0;
-                gPlayers[nPlayer].nSkillZonePoints += gTimedShotPoints;
-                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, 0xCA, 1);
+                gPlayers[nPlayer].totalMoney += gTimedShotPoints;
+                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTimedShotPoints = 0;
                 gTimedShotSeconds = 0;
-                if ((s8)gPlayers[nPlayer].bAllTargetsHit == 0) {
-                    gPlayers[nPlayer].bAllTargetsHit = 1;
+                if ((s8)gPlayers[nPlayer].allTargetsHit == 0) {
+                    gPlayers[nPlayer].allTargetsHit = 1;
                     if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                         nMsg = 0x2B;
                     } else {
@@ -244,18 +244,18 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 gTimedShotPoints = GM_Earnings_ComputeBonusModifiers(gTimedShotPoints, nPlayer, 1, 1, 1, 0);
                 gTimedShotPoints = GM_Earnings_ComputeTOURCardModifiers(gTimedShotPoints, nPlayer, 0);
                 GM_Earnings_AwardMoney(nPlayer, gTimedShotPoints, 0);
-                gPlayers[nPlayer].aShotSurfaces[gPlayers[nPlayer].nShotSurfaceCount] = nSurface;
-                gPlayers[nPlayer].nShotSurfaceCount++;
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
-                gPlayers[nPlayer].nSkillZonePoints += gTimedShotPoints;
+                gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = nSurface;
+                gPlayers[nPlayer].collisionCount++;
+                gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].totalMoney += gTimedShotPoints;
                 gTimedShotSeconds += 5;
-                gPlayers[nPlayer].aSkillZoneStats[4] += gTimedShotSeconds * 60;
+                gPlayers[nPlayer].bonusTimeEarned += gTimedShotSeconds * 60;
                 PlayNow_SendMessage18(nPlayer);
                 GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()]
                                                    + gTimedShotSeconds
                                                    * 60);
                 nAdded = gTimedShotSeconds;
-                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, 0xC9, 1);
+                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_NEW_TARGET, 1);
                 GameMsg_Send3Ints(0x34, gTimedShotSeconds * 60, 0, 0);
                 gTimedShotPoints = 0;
                 gTimedShotSeconds = 0;
@@ -267,58 +267,59 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             }
         } else {
             switch (GameModeSkillZoneBase_GetBullsEyeColor(nSurface)) {
-            case 0:
+            case SKILLZONE_RING_BULLSEYE:
                 nMsg = 0x1D;
                 break;
-            case 1:
+            case SKILLZONE_RING_1:
                 nMsg = 0x1E;
                 break;
-            case 2:
+            case SKILLZONE_RING_2:
                 nMsg = 0x1F;
                 break;
-            case 3:
+            case SKILLZONE_RING_3:
                 nMsg = 0x21;
                 break;
-            case 4:
+            case SKILLZONE_RING_4:
                 nMsg = 0x20;
                 break;
             }
         }
-        if (gPlayers[nPlayer].nTargetHits[nTarget] > 3) {
+        if (gPlayers[nPlayer].greensHit[nTarget] > 3) {
             fScale = 0.0f;
             gTimedShotPoints = 0;
             gTimedShotSeconds = 0;
-            GameMsg_Send5Ints(0x33, 0, 0, 0, 0xC8, 1);
+            GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_CLOSED_OUT, 1);
             Gaud_TargetClosedOut();
             nMsg = 2;
         } else {
-            gPlayers[nPlayer].nTargetHits[nTarget]++;
-            gPlayers[nPlayer].aSkillZoneStats[3]++;
+            gPlayers[nPlayer].greensHit[nTarget]++;
+            gPlayers[nPlayer].totalTargetsHit++;
             if (nSurface == SURFACE_TARGET3_BULLSEYE || nSurface == SURFACE_TARGET4_BULLSEYE
                 || nSurface == SURFACE_TARGET5_BULLSEYE) {
-                gPlayers[nPlayer].nBullseyes++;
+                gPlayers[nPlayer].bullsEyes++;
                 Gaud_BullsEye();
                 pBall = &gPlayers[nPlayer].ball;
-                fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
+                PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, pBall, nPlayer, 0, 0.0f);
                 nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
-                    fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
+                    PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), pBall, nPlayer, 0, 0.0f);
                 }
             } else {
                 Gaud_ScoreInRing();
                 nMult = gPlayers[nPlayer].shotmultiplier;
                 if (nMult > 1) {
-                    fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
+                    PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), &gPlayers[nPlayer].ball, nPlayer, 0,
+                                        0.0f);
                 }
             }
         }
     } else {
-        gPlayers[nPlayer].nHitStreak = 0;
+        gPlayers[nPlayer].currentStreak = 0;
     }
     if (nSurface >= SURFACE_TARGET_FIRST && nSurface <= SURFACE_TARGET_LAST
         && GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
-        if (fLength > gPlayers[nPlayer].nSkillZoneLongestDrive) {
-            gPlayers[nPlayer].nSkillZoneLongestDrive = fLength;
+        if (fLength > gPlayers[nPlayer].longestDrive) {
+            gPlayers[nPlayer].longestDrive = fLength;
             switch (Misc_RandFunc(RANDOM_GAME) & 3) {
             case 0:
                 nMsg = 0x31;
@@ -334,7 +335,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             fScale = 0.0f;
             gTimedShotPoints = 0;
             gTimedShotSeconds = 0;
-            GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCB, 1);
+            GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_SHORT_DRIVE, 1);
             switch (Misc_RandFunc(RANDOM_GAME) & 3) {
             case 0:
                 nMsg = 0x2F;
@@ -350,7 +351,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     }
     if (gTimedShotSeconds != 0) {
         gTimedShotSeconds = gTimedShotSeconds * fScale;
-        gPlayers[nPlayer].aSkillZoneStats[4] += gTimedShotSeconds * 60;
+        gPlayers[nPlayer].bonusTimeEarned += gTimedShotSeconds * 60;
         PlayNow_SendMessage18(nPlayer);
         GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()]
                                            + gTimedShotSeconds
@@ -389,20 +390,20 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
         } else {
             GameModeSkillZoneBase_StartComment(0x4E);
         }
-        gPlayers[nPlayer].aShotSurfaces[gPlayers[nPlayer].nShotSurfaceCount] = nSurface;
-        gPlayers[nPlayer].nShotSurfaceCount++;
-        gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
-        if (gTimedShotPoints + gPlayers[nPlayer].nSkillZonePoints < 0) {
-            GM_Earnings_AwardMoney(nPlayer, -gPlayers[nPlayer].nSkillZonePoints, 0);
+        gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = nSurface;
+        gPlayers[nPlayer].collisionCount++;
+        gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
+        if (gTimedShotPoints + gPlayers[nPlayer].totalMoney < 0) {
+            GM_Earnings_AwardMoney(nPlayer, -gPlayers[nPlayer].totalMoney, 0);
         } else {
             GM_Earnings_AwardMoney(nPlayer, gTimedShotPoints, 0);
         }
-        gPlayers[nPlayer].nSkillZonePoints += gTimedShotPoints;
-        if (gPlayers[nPlayer].nSkillZonePoints < 0) {
-            gPlayers[nPlayer].nSkillZonePoints = 0;
+        gPlayers[nPlayer].totalMoney += gTimedShotPoints;
+        if (gPlayers[nPlayer].totalMoney < 0) {
+            gPlayers[nPlayer].totalMoney = 0;
         } else if (!gSession.bReplay) {
             if (GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
-                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, 0xD6, 1);
+                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_LONG_DRIVE, 1);
             } else {
                 GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, nSurface, 1);
             }
@@ -429,9 +430,9 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             nMsg = 0x14;
         }
     }
-    if (fLength > gPlayers[nPlayer].nSkillZoneLongestDrive
+    if (fLength > gPlayers[nPlayer].longestDrive
         && !GM_IsBallOOB(nPlayer, &gPlayers[nPlayer].ball)) {
-        gPlayers[nPlayer].nSkillZoneLongestDrive = fLength;
+        gPlayers[nPlayer].longestDrive = fLength;
     }
     if (nMsg != -1) {
         GameModeSkillZoneBase_StartComment(nMsg);
@@ -443,8 +444,8 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     if (gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] <= 0 && nAddedFrames <= 600 && nAdded > 0) {
         Gaud_StartShotClock();
     }
-    GameModeSkillZoneBase_PostShotAwards1(nPlayer);
-    GameModeSkillZoneBase_PostShotAwards2(nPlayer);
+    GameModeSkillZoneBase_PostShotAwards1_Empty(nPlayer);
+    GameModeSkillZoneBase_PostShotAwards2_Empty(nPlayer);
 }
 
 // The points (nTimedPoints), seconds (nTimeOrMeter) and fourth value (nBallsOrMultiplier; mode 13
@@ -477,8 +478,8 @@ static void GameModeSkillZoneTimed_SetupNextGolfer(void) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) == GS_PRE_SHOT) {
             GameModeSkillZoneBase_SetupBonusBall(i);
             GameModeSkillZoneTimed_SetHudClock(PLAYER(i)->timetaken[Game_CurHoleIndex()]);
-            if (PLAYER(i)->nBalls == 0) {
-                GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->nTarget);
+            if (PLAYER(i)->ballsHit == 0) {
+                GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->currentCup);
             }
         }
     }
@@ -585,10 +586,10 @@ static void GameModeSkillZoneTimed_BallOOB(int nPlayer) {
 }
 
 // A mulligan was taken (pfnMulligan): the shot's multiplier (shotmultiplier) goes back to 1 and the target
-// streak (nHitStreak) to 0.
+// streak (currentStreak) to 0.
 static void GameModeSkillZoneTimed_Mulligan(int nPlayer) {
     gPlayers[nPlayer].shotmultiplier = 1;
-    gPlayers[nPlayer].nHitStreak = 0;
+    gPlayers[nPlayer].currentStreak = 0;
 }
 
 // Sets the player's time left on the current hole (timetaken), in frames (pfnSetTimer, from a UI
@@ -614,14 +615,14 @@ static u8 GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck) {
 // (GameModeSkillZoneBase_GetBonusIndex), so by 2 to 6.
 static void GameModeSkillZoneTimed_CollisionActor(int nPlayer, int nId) {
     s32 n = GameModeSkillZoneBase_GetBonusIndex(nId);
-    fn_800A30E4(8, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
+    PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
     gTimedBonusMultiplier += n + 2;
 }
 
 // Which marker model target nTarget shows for the player (pfnGreenType, GoDynObj.c): 1 once they
 // have hit it 4 times (closed out, it pays no more), else 0.
 static s32 GameModeSkillZoneTimed_GreenType(int nPlayer, int nTarget) {
-    if (gPlayers[nPlayer].nTargetHits[nTarget] > 3) {
+    if (gPlayers[nPlayer].greensHit[nTarget] > 3) {
         return 1;
     }
     return 0;
