@@ -280,9 +280,9 @@ marks that boundary unverified ([`audit-process.md`](audit-process.md), "Folds a
 moves").
 
 Progress lives in [`audit.tsv`](audit.tsv), one row per game source file: `open`, or `done` with
-the commit that holds the pass and the reviewer who passed it. The author of a pass leaves the
-row `open`; the reviewer, who did not write it, marks it done. CI fails if a done file picks up a
-lint finding, so done stays true. `python tools/quality/audit.py` shows the count, and
+the pass's last commit that touches the file and the reviewer who passed it. The author of a pass
+leaves the row `open`; the reviewer, who did not write it, marks it done. CI fails if a done file
+picks up a lint finding, so done stays true. `python tools/quality/audit.py` shows the count, and
 `--sync` updates the rows after files are merged, split or moved (a merged file is done only when
 all of it is).
 

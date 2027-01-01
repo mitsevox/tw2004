@@ -1,5 +1,5 @@
 file	state	commit	reviewer
-AI_Core.c	done	b95df6aa	claude-review
+AI_Core.c	done	3e22b808	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
@@ -10,7 +10,7 @@ Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
 CharAnim.c	open		
-CharSliders.c	done	5c42e219	claude-review
+CharSliders.c	done	53d31e1d	claude-review
 Code8002DB80.c	open		
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
@@ -23,12 +23,12 @@ DepthField.c	done	d474e65a	claude-review
 DiscError.c	done	2a701896	claude-review
 DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	open		
-DynObjBallHit.c	done	a0d2c347	claude-review
+DynObjBallHit.c	done	8ca3bdd2	claude-review
 EASB.c	open		
 EASBStorage.c	open		
 EASportsBio.c	open		
 Earnings.c	open		
-Expert.c	done	7dcd99c1	claude-review
+Expert.c	done	3e22b808	claude-review
 FEObject.c	done	9afcaac2	claude-review
 FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	open		
@@ -61,7 +61,7 @@ GameMode_Battle.c	done	396f100b	claude-review
 GameMode_BestBall.c	done	2b73d466	claude-review
 GameMode_Match.c	done	74c12877	claude-review
 GameMode_Practice.c	done	b675e0d1	claude-review
-GameMode_Replay.c	done	bb1c8ded	claude-review
+GameMode_Replay.c	done	9642ed87	claude-review
 GameMode_SkillZoneBase.c	open		
 GameMode_SkillZoneCapture.c	open		
 GameMode_SkillZoneHorse.c	open		
@@ -84,7 +84,7 @@ GoCamTuningVars.c	done	6923ea8d	claude-review
 GoCamera.c	done	af074ac7	claude-review
 GoComicCam.c	open		
 GoDynObj.c	open		
-GoDynObjBase.c	done	a51c9c16	claude-review
+GoDynObjBase.c	done	98d241d1	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review
 GoEntry.c	done	fe1a8d43	claude-review
@@ -107,7 +107,7 @@ GoShaderObjectContainer_OBFData_Gc.c	done	1629c076	claude-review
 GoShaderObject_Glows_Gc.c	done	99dc7f05	claude-review
 GoShaderObject_Grass_Gc.c	open		
 GoShaderObject_Particle_Gc.c	open		
-GoShaderObject_PrelitRGBAUVAnimation_Gc.c	done	3ca8191c	claude-review
+GoShaderObject_PrelitRGBAUVAnimation_Gc.c	done	2f682d2a	claude-review
 GoShaderObject_PrelitTexturedLine_Gc.c	done	598b5f2b	claude-review
 GoShaderObject_PrelitTexturedMorph_Gc.c	done	3ca8191c	claude-review
 GoShaderObject_PrelitTextured_Gc.c	done	e9d81c8e	claude-review
@@ -154,21 +154,21 @@ PlayNowMode.c	open
 PsBallFx.c	open		
 PsMgr.c	done	560f1c8e	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
-Replay.c	done	c84088a8	claude-review
+Replay.c	done	2c53e424	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
 SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
-SitDev.c	done	8617b120	claude-review
+SitDev.c	done	bcf5a5d3	claude-review
 SitDevCommentaryZones.c	done	503eba0e	claude-review
-SitDevFile.c	done	a0fae2f2	claude-review
-SitDevMisc.c	done	26204c58	claude-review
+SitDevFile.c	done	d659f164	claude-review
+SitDevMisc.c	done	b2feb9aa	claude-review
 SitDevSignedValues.c	done	78bf4509	claude-review
 SitDevStateVector.c	open		
-SitDevTrigger.c	done	116014fd	claude-review
+SitDevTrigger.c	done	71892f46	claude-review
 Skeleton.c	open		
 Skin.c	open		
 SkinBurn.c	done	d5de21af	claude-review
-SkinMorph.c	done	4be32240	claude-review
+SkinMorph.c	done	00674a04	claude-review
 SkinPart.c	open		
 SkinUtil.c	done	83bbdccf	claude-review
 SpudUI.c	done	30432b25	claude-review
@@ -204,7 +204,7 @@ UObject.c	done	23ee123c	claude-review
 UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
-Wind.c	done	c0e2ffa0	claude-review
+Wind.c	done	95749b8e	claude-review
 ai_brain.c	open		
 animblender.c	open		
 char.c	open		
@@ -230,12 +230,12 @@ hlaudtrackstm.c	open
 hlaudvoice.c	open		
 hwsBurn.c	open		
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
-hwsOverride_Gc.c	done	8d9e66aa	claude-review
+hwsOverride_Gc.c	done	00674a04	claude-review
 hwsRender_Gc.c	open		
 maddec.c	open		
 maddeca.c	done	b4f61878	claude-review
 madidct.c	done	f9d97c21	claude-review
-mtalib.c	done	a75d7ec7	claude-review
+mtalib.c	done	53d31e1d	claude-review
 rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	open		
 ska_shared.c	open		
@@ -255,4 +255,4 @@ uiText.c	open
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
 user.c	done	d1383be8	claude-review
-weather.c	done	cc78722f	claude-review
+weather.c	done	d07790ad	claude-review

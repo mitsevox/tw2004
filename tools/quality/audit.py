@@ -1,20 +1,21 @@
 """The audit table: which game source files have had their audit pass (docs/style.md, "The audit").
     python tools/quality/audit.py            progress: files done out of the total, per folder
     python tools/quality/audit.py --check    fail if the table and src/ disagree, a done file has a
-                                             lint finding, or the plan and the table disagree (CI
-                                             runs this after the build)
+                                             lint finding, a done row's commit does not touch its
+                                             file, or the plan and the table disagree (CI runs this
+                                             after the build; it needs the full git history)
     python tools/quality/audit.py --sync     add new game files as open, drop rows of files that
                                              are gone (after a file is merged, split or moved)
-docs/audit.tsv, tab-separated: file (under src/), state (open or done), commit (the one holding
-the pass), reviewer (who passed it); commit and reviewer stay empty while open. The author of a
-pass leaves the row open: the reviewer, who did not write it, marks it done. The SDK's own files
-(src/dolphin/) are not listed.
+docs/audit.tsv, tab-separated: file (under src/), state (open or done), commit (the pass's
+last commit that touches the file: the pass itself, or a later review fix), reviewer (who passed
+it); commit and reviewer stay empty while open. The author of a pass leaves the row open: the
+reviewer, who did not write it, marks it done. The SDK's own files (src/dolphin/) are not listed.
 docs/audit-plan.tsv, tab-separated: order, area, file, task, scope, state. Every task the audit
 has left, in the order they run: a 'pass' over a whole file; for a big file, 'chunk i/n' passes
 over groups of its functions, then a 'whole-file review' that alone takes the file to done; a
 'fold' that proves which file an unsorted scrap belongs to and folds it in. Each task is one
 writer and one reviewer, and the reviewer sets its state to done."""
-import collections, pathlib, sys
+import collections, pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools' / 'quality'))
@@ -92,6 +93,42 @@ def check_plan(rows):
     return errors
 
 
+def git(*args):
+    """What git prints for this repository. CI's container does not own the checkout, so git is
+    told that it is safe."""
+    return subprocess.run(['git', '-c', 'safe.directory=%s' % ROOT, '-c', 'core.quotePath=false',
+                           *args], cwd=ROOT, stdout=subprocess.PIPE, check=True,
+                          encoding='utf-8').stdout
+
+
+def check_commits(rows):
+    """Every done row cites a commit of this history that changed its file, under the file's name
+    at the time. A merge does not count."""
+    if git('rev-parse', '--is-shallow-repository').strip() == 'true':
+        return ['docs/audit.tsv: its commits cannot be checked in a shallow clone '
+                '(git fetch --unshallow)']
+    touched, files = {}, None
+    for l in git('log', '--no-merges', '--no-renames', '--name-only', '--format=commit %H',
+                 'HEAD', '--', 'src').splitlines():
+        if l.startswith('commit '):
+            files = touched[l[7:]] = set()
+        elif l:
+            files.add(l)
+    errors = []
+    for f, (state, commit, _) in sorted(rows.items()):
+        if state != 'done':
+            continue
+        full = [h for h in touched if h.startswith(commit)]
+        if len(full) == 1 and 'src/' + f in touched[full[0]]:
+            continue
+        # The file may have been renamed since.
+        if len(full) != 1 or full[0] not in git('log', '--no-merges', '--follow', '--format=%H',
+                                                'HEAD', '--', 'src/' + f).split():
+            errors.append('docs/audit.tsv: %s cites %s, which does not touch it; cite the last '
+                          'commit of its pass that does' % (f, commit))
+    return errors
+
+
 def save(rows):
     out = [HEAD] + ['%s\t%s\t%s\t%s' % ((f,) + r) for f, r in sorted(rows.items())]
     TABLE.write_text('\n'.join(out) + '\n', encoding='utf-8', newline='\n')
@@ -119,6 +156,7 @@ def main():
         errors += ['docs/audit.tsv lists %s, which is not in src/ (audit.py --sync)' % f
                    for f in rows if f not in files]
         errors += check_plan(rows)
+        errors += check_commits(rows)
         protos = lint.header_protos()
         for f, (state, _, _) in sorted(rows.items()):
             if state != 'done' or f not in files:
