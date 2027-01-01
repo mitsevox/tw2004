@@ -104,11 +104,11 @@ static VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue) {
     return pChunk;
 }
 
-// The movie decoder's read function (Pict_OpenMovie passes it; MAD_ReadNextFile calls it): takes
+// The movie decoder's read function (Pict_OpenMovie passes it; MAD_ReadNextChunk calls it): takes
 // the movie's next MAD file off the queue (a chunk and the nMore chunks after it) and returns it
 // copied into one new buffer, which MAD_GetNextFrame frees. When the queue runs dry first, the
 // chunks taken so far are given back (the file is lost), bStarved is set and NULL is returned.
-static PictFile* LLVideo_ReadNextFile(void* pArg) {
+static MadChunk* LLVideo_ReadNextFile(void* pArg) {
     Video* pVideo = pArg;
     VideoChunk* apChunk[32];
     u8* pData;
@@ -143,7 +143,7 @@ static PictFile* LLVideo_ReadNextFile(void* pArg) {
         pDst += apChunk[i]->uSize;
         LLVideo_ChunkReleaseBuffer(apChunk[i]);
     }
-    return (PictFile*)pData;
+    return (MadChunk*)pData;
 }
 
 static Video* LLVideo_Create(void);
@@ -335,7 +335,7 @@ static void LLVideo_SetLastFrameTime(Video* pVideo) {
 // due takes the decoder's next frame into its picture (Pict_DecodeNextMovieFrame, Pict_CopyMovieFrame;
 // the first frame also sizes the picture and starts the movie's sound, Aud_StartMovie). A movie
 // whose read found the queue dry (bStarved) is stopped and marked ended at its next due frame. The
-// end test beside it (Pict_IsMovieAtEnd) always answers 0 (rcmp_mad_codec.c's MAD_ReadNextFile
+// end test beside it (Pict_IsMovieAtEnd) always answers 0 (rcmp_mad_codec.c's MAD_ReadNextChunk
 // never sets the end count), so a movie ends only when it is starved: normally once the stream has
 // delivered the whole file, but also mid-movie if the disc falls behind the decoder.
 static void LLVideo_UpdateAll(void) {

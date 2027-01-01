@@ -444,7 +444,7 @@ The movie player (intro, credits, golfer bios) and EA's MAD picture and movie fo
 | maddec.c | EA | the MAD block decoder: bit reader, code tables, macroblocks |
 | maddeca.c | EA | the MAD decoder's coefficient (run and level) decoder |
 | madidct.c | EA | the MAD decoder's inverse DCT |
-| rcmp_mad_codec.c | EA | the MAD movie decoder's frames: files read, frames handed out, each file decoded |
+| rcmp_mad_codec.c | EA | the MAD movie decoder's frames: chunks read, each decoded into a frame, frames handed out |
 
 Also: `hlaudmovie.c` (a movie's sound), `uiProcessPolygon.c`.
 

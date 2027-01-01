@@ -90,7 +90,7 @@ LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize) {
     if (pData == NULL) {
         return NULL;
     }
-    pPict = PictInt_Decode((PictFile*)pData);
+    pPict = PictInt_Decode((MadChunk*)pData);
     if (pPict == NULL) {
         return NULL;
     }
@@ -118,14 +118,14 @@ void Pict_AfterDestroy_Empty(void) {
 }
 
 // Sets up a movie's picture, with no pixels yet, and a new decoder for it that reads the movie's MAD
-// files from pfnRead(pArg). All decoders share one read function: the last movie opened sets it.
-void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, PictFile* (*pfnRead)(void* pArg),
+// chunks from pfnRead(pArg). All decoders share one read function: the last movie opened sets it.
+void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, MadChunk* (*pfnRead)(void* pArg),
                     void* pArg) {
     pPict->pPixels = NULL;
-    pStream->pDecoder = Circular_MemAllocFunc(sizeof(MadDecoder), MEMTYPE_HIGH, 32, "LLPict_Gc.c", 278);
+    pStream->pCodec = Circular_MemAllocFunc(sizeof(MAD_Codec), MEMTYPE_HIGH, 32, "LLPict_Gc.c", 278);
     pStream->pFrame = NULL;
     MAD_SetReadCallback(pfnRead, pArg);
-    MAD_InitDecoder(pStream->pDecoder);
+    MAD_InitCodec(pStream->pCodec);
 }
 
 // Frees what a movie's picture and decoder hold, and the decoder. The LLPict is the caller's.
@@ -134,10 +134,10 @@ void Pict_CloseMovie(LLPict* pPict, PictStream* pStream) {
         Circular_MemFreeFunc(pPict->pPixels);
     }
     if (pStream->pFrame != NULL) {
-        MAD_ReleaseFrame(pStream->pDecoder, pStream->pFrame);
+        MAD_ReleaseFrame(pStream->pCodec, pStream->pFrame);
     }
-    MAD_CloseDecoder(pStream->pDecoder);
-    Circular_MemFreeFunc(pStream->pDecoder);
+    MAD_ShutdownCodec(pStream->pCodec);
+    Circular_MemFreeFunc(pStream->pCodec);
 }
 
 // Called as a movie starts, before its first frame is read; empty.
@@ -157,16 +157,16 @@ void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream) {
 // Whether the decoder has reached the movie's end. Always 0: the decoder never notices the end
 // (MAD_IsAtEnd).
 u8 Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream) {
-    return MAD_IsAtEnd(pStream->pDecoder);
+    return MAD_IsAtEnd(pStream->pCodec);
 }
 
-// Decodes the movie's next frame, in place of the one held before. 0 when there is none: no file was
+// Decodes the movie's next frame, in place of the one held before. 0 when there is none: no chunk was
 // ready, or it did not decode.
 u8 Pict_DecodeNextMovieFrame(LLPict* pPict, PictStream* pStream) {
     if (pStream->pFrame != NULL) {
-        MAD_ReleaseFrame(pStream->pDecoder, pStream->pFrame);
+        MAD_ReleaseFrame(pStream->pCodec, pStream->pFrame);
     }
-    pStream->pFrame = MAD_GetNextFrame(pStream->pDecoder, NULL);
+    pStream->pFrame = MAD_GetNextFrame(pStream->pCodec, NULL);
     return pStream->pFrame != NULL;
 }
 
@@ -176,12 +176,12 @@ void Pict_FirstMovieFrame_Empty(LLPict* pPict, PictStream* pStream, int nUnused)
 
 // Copies the decoded frame into the picture, ready to draw.
 void Pict_CopyMovieFrame(LLPict* pPict, PictStream* pStream) {
-    DCFlushRange(PictFrame_GetPlaneY(pStream->pFrame), pPict->nWidth * pPict->nHeight * 3 / 2);
-    Pict_TilePlane(PictFrame_GetPlaneY(pStream->pFrame), Pict_GetPlaneY(pPict), pPict->nWidth,
+    DCFlushRange(Pict_GetFramePlaneY(pStream->pFrame), pPict->nWidth * pPict->nHeight * 3 / 2);
+    Pict_TilePlane(Pict_GetFramePlaneY(pStream->pFrame), Pict_GetPlaneY(pPict), pPict->nWidth,
                    pPict->nHeight);
-    Pict_TilePlane(PictFrame_GetPlaneU(pStream->pFrame), Pict_GetPlaneU(pPict), pPict->nWidth / 2,
+    Pict_TilePlane(Pict_GetFramePlaneU(pStream->pFrame), Pict_GetPlaneU(pPict), pPict->nWidth / 2,
                    pPict->nHeight / 2);
-    Pict_TilePlane(PictFrame_GetPlaneV(pStream->pFrame), Pict_GetPlaneV(pPict), pPict->nWidth / 2,
+    Pict_TilePlane(Pict_GetFramePlaneV(pStream->pFrame), Pict_GetPlaneV(pPict), pPict->nWidth / 2,
                    pPict->nHeight / 2);
     DCFlushRange(Pict_GetPlaneY(pPict), pPict->nWidth * pPict->nHeight * 3 / 2);
     Pict_InitTextures(pPict);
@@ -202,14 +202,14 @@ u8* Pict_GetPlaneY(LLPict* pPict) {
 }
 
 // The same three planes of a decoded frame.
-u8* PictFrame_GetPlaneV(PictFrame* pFrame) {
+u8* Pict_GetFramePlaneV(MAD_Frame* pFrame) {
     return pFrame->pPixels + pFrame->nWidth * pFrame->nHeight * 5 / 4;
 }
 
-u8* PictFrame_GetPlaneU(PictFrame* pFrame) {
+u8* Pict_GetFramePlaneU(MAD_Frame* pFrame) {
     return pFrame->pPixels + pFrame->nWidth * pFrame->nHeight;
 }
 
-u8* PictFrame_GetPlaneY(PictFrame* pFrame) {
+u8* Pict_GetFramePlaneY(MAD_Frame* pFrame) {
     return pFrame->pPixels;
 }
