@@ -87,7 +87,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     int i;
     int j;
 
-    fDist = UITransform_GetViewParams()[2];
+    fDist = UITransform_GetViewParams()->fDistance;
     fZ = UI_GetDrawDepth();
     pMtx = UITransform_GetCurrent();
     pColour = UITransform_GetCurrent();
@@ -116,10 +116,10 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     fInnerX = fInnerY = 0.0f;
-    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.a[0];
-    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.a[1];
-    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.a[2];
-    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a[3];
+    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.r;
+    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.g;
+    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.b;
+    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a;
     vAdd[0] = pAdd->vColorAdd[0];
     vAdd[1] = pAdd->vColorAdd[1];
     vAdd[2] = pAdd->vColorAdd[2];

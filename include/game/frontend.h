@@ -8,6 +8,7 @@
 #include "game_types.h"
 #include "platform.h"
 #include "gx.h"
+#include "frontend/uistudio.h"
 
 // An entry of a table in the UI file's second list; uFlags says what it is. For a color (the color
 // table, UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For a texture
@@ -238,52 +239,44 @@ extern u8 gbPausedWithoutScoreCard;         // set by the pause handler (GameUIC
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed
                                       // tests it
 
-// Four floats a UI element passes down its transform stack, copied as one struct; uiProcessPolygon.c's
-// UIPoly_Draw scales its quad's colours by them / 511.
-typedef struct UIColorScale {
-    f32 a[4];
-} UIColorScale;
-
-// One level of the menu UI's transform stack (uiTransform.c). A pushed element's transform is
-// multiplied into the matrix; the other fields keep running totals of what was applied.
+// One level of the menu UI's transform stack (uiTransform.c): the transform of a control and of all the
+// controls it is in.
 typedef struct UITransform {
     f32      m[4][4];           // 0x00  row 3 is the translation
-    UIColorScale colorScale;    // 0x40  copied from the element (UITransformDesc.colorScale)
-    f32      vColorAdd[3];      // 0x50  the element's vColorAdd[0..2] / 511
-    f32      fAlphaAdd;         // 0x5C  sum of the elements' vColorAdd[3] / 511
-    f32      fAngle;            // 0x60  sum of the third rotations, radians
-    f32      fPivotX;           // 0x64  sum of the pivots' x
-    f32      fPivotY;           // 0x68  sum of the pivots' y
-    f32      fScaleX;           // 0x6C  product of the scales' x
-    f32      fScaleY;           // 0x70  product of the scales' y
-    f32      fUnreadMoveX;      // 0x74  sum of the moves' x
-    f32      fUnreadMoveY;      // 0x78  sum of the moves' y
+    UISColorVectorT colorScale; // 0x40  the color multiplier of the innermost control
+    f32      vColorAdd[3];      // 0x50  red, green and blue to add, of the innermost control
+    f32      fAlphaAdd;         // 0x5C  alpha to add: the controls' sum
+    f32      fAngle;            // 0x60  the turn about z, radians: the controls' sum
+    f32      fPivotX;           // 0x64  } the pivots' sum
+    f32      fPivotY;           // 0x68  }
+    f32      fScaleX;           // 0x6C  } the scales' product
+    f32      fScaleY;           // 0x70  }
+    f32      fUnreadMoveX;      // 0x74  } the moves' sum
+    f32      fUnreadMoveY;      // 0x78  }
 } UITransform;
 LAYOUT_ASSERT(UITransform, 0x7C);
 
-// The stack itself: UITransform_Init allocates it (0x3E4 bytes: eight levels), UITransform_Shutdown frees it.
+#define UITRANSFORM_MAX_LEVELS 8
+
 typedef struct UITransformStack {
     s32         nTop;           // 0x0  the current level
-    UITransform aLevel[8];      // 0x4
+    UITransform aLevels[UITRANSFORM_MAX_LEVELS];    // 0x4  level 0 is under every control
 } UITransformStack;
 LAYOUT_ASSERT(UITransformStack, 0x3E4);
 
-// A UI element's transform, as pushed onto the stack (UITransform_HandleOp, op 1): moved, then rotated and
-// scaled about a pivot.
-typedef struct UITransformDesc {
-    f32      vMove[3];          // 0x00
-    f32      vPivot[3];         // 0x0C  moved to before rotating and scaling, and back after
-    f32      vRotate[3];        // 0x18  degrees, one per axis
-    f32      vScale[3];         // 0x24
-    s32      nUnread;           // 0x30  cleared by op 3
-    UIColorScale colorScale;    // 0x34  copied to UITransform.colorScale
-    f32      vColorAdd[4];      // 0x44  divided by 511 when pushed
-} UITransformDesc;
+// The perspective view the menu UI is drawn in.
+typedef struct UIViewParams {
+    f32 fFieldOfView;           // 0x0  radians
+    f32 fTanHalfFieldOfView;    // 0x4
+    f32 fDistance;              // 0x8  from the eye to the screen, in the UI's units
+} UIViewParams;
+LAYOUT_ASSERT(UIViewParams, 0xC);
 
-UITransform* UITransform_GetCurrent(void);         // the current level (uiTransform.c)
-void UITransform_HandleOp(int nOp, UITransformDesc* p);  // uiTransform.c: the studio's transform callback
-void UITransform_Init(void);                         // uiTransform.c: allocate the stack
-f32* UITransform_GetViewParams(void);
+// uiTransform.c
+UITransform* UITransform_GetCurrent(void);
+void UITransform_ProcessActionCallback(UISTransformAction action, UISTransformT* pTransform);
+void UITransform_Init(void);
+UIViewParams* UITransform_GetViewParams(void);
 void UITransform_Shutdown(void);
 
 // The studio's message handlers the front end registers (uiProcessInterface.c UI_OpenInterface).

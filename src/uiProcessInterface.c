@@ -496,7 +496,7 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     UISRegisterPluginFnc(gpFrontEnd->pHandler, 7, (UISPluginFncT*)UIText_ProcessMessage);
     UISRegisterPluginFnc(gpFrontEnd->pHandler, 8, (UISPluginFncT*)UIArc_ProcessMessage);
     UISRegisterResourceFncs(gpFrontEnd->pHandler, UI_ResLoad, UI_ResUnload);
-    UISRegisterTransformFncs(gpFrontEnd->pHandler, (UISTransformFncT*)UITransform_HandleOp);
+    UISRegisterTransformFncs(gpFrontEnd->pHandler, UITransform_ProcessActionCallback);
     UISRegisterMessageFnc(gpFrontEnd->pHandler, UI_RunGameMessage);
     // fake match: the original compares the count signed here (cmpw), unsigned in UI_ResLoad
     for (i = 0; i < (s32)gpFrontEnd->pFile->pScreens->nCount; i++) {
