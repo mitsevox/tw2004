@@ -85,8 +85,8 @@ typedef struct UIState {
     s32 nFramesNoPad;           // 0x34  frames with no controller plugged in (UI_ReadControllers)
     s32 nNumPluggedIn;          // 0x38  controllers plugged in, counted every frame
                                 //       (UI_ReadControllers; GM_vGetNumControllersPluggedIn)
-    s32 nPictureTable;          // 0x3C  the UI file table holding the picture entries (kind 2;
-                                //       UI_ResolveFileEntries)
+    s32 nPictureTable;          // 0x3C  the UI file table holding the picture entries
+                                //       (UI_ResolveFileEntries)
     u8  bButtonsBlocked;        // 0x40  no button reaches the UI: a two-player mode (7 or 26) in
                                 //       the menus has too few controllers (UI_ReadControllers)
     u8  unk41[0x44 - 0x41];
@@ -705,7 +705,6 @@ void TrophyRoom_GetRTEAwardStatus(MsgArg* pArgs, MsgArg* pResult);
 
 extern u8 gbUIFirstMenuDraw;       // UI_ClearFirstMenuDraw clears it; the front end's shutdown in game type 3
                                 // sets it (uiProcessInterface.c UI_CloseInterface)
-void UI_FreeAllEntryPictures(void);
 void UI_ClearFirstMenuDraw(void);
 void UI_PlayStartUpMovies(void);
 void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);

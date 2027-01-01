@@ -9,16 +9,22 @@
 #include "platform.h"
 #include "gx.h"
 
-// An entry of a table in the UI file's second list; uFlags says what it is. In the color table (0x10,
-// UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For 1, a texture,
-// UI_ResolveFileEntries points pResource at the texture; for 2, a picture, at its record in the picture list
-// (a UIPictureData), and pColorOrPict is the picture once decoded (an LLPict, Code80090940.c).
+// An entry of a table in the UI file's second list; uFlags says what it is. For a color (the color
+// table, UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For a texture
+// UI_ResolveFileEntries points pResource at the texture; for a picture, at its record in the picture list
+// (a UIPictureData), and pColorOrPict is the picture once decoded (an LLPict, uiPicture.c).
 typedef struct UIFileEntry {
-    u32  uFlags;                // 0x0
+    u32  uFlags;                // 0x0  UIFILEENTRY_*
     void* pResource;            // 0x4
     u8*  pColorOrPict;          // 0x8
     char szName[4];             // 0xC  its name (UI_GetTextureBankIndex reads it)
 } UIFileEntry;
+
+// UIFileEntry.uFlags
+#define UIFILEENTRY_TEXTURE      0x1
+#define UIFILEENTRY_PICTURE      0x2
+#define UIFILEENTRY_COLOR        0x10   // in the color table
+#define UIFILEENTRY_FREE_PICTURE 0x10   // on a picture: free it at the end of the frame (uiPicture.c)
 
 // A picture entry's record in the picture list (UIFileEntry.pResource): uSize bytes of a picture file at
 // aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
@@ -28,10 +34,11 @@ typedef struct UIPictureData {
     u8   aData[1];              // 0x20  uSize of them
 } UIPictureData;
 
-typedef struct UIColorTable {
-    s32  nCount;                // 0x0  read as an s16
+// One table of the UI file's second list: the color table, a table of textures or pictures.
+typedef struct UIFileTable {
+    s32  nCount;                // 0x0
     UIFileEntry* apEntries[1];  // 0x4  nCount of them
-} UIColorTable;
+} UIFileTable;
 
 // A pair in the UI file's first list. UI_ResLoad hands pScreenData to the studio.
 typedef struct UIFilePair {
@@ -47,7 +54,7 @@ typedef struct UIFilePairs {
 // The UI file's second list: its tables, one of them the colour table (UI_FindColorTable).
 typedef struct UIFileTables {
     s32  nCount;                // 0x0
-    UIColorTable* apTables[1];  // 0x4  nCount of them
+    UIFileTable* apTables[1];   // 0x4  nCount of them
 } UIFileTables;
 
 // The menu UI's file (the 'DATS' object uiLoadFile.c keeps). Its lists hold offsets from the
@@ -59,8 +66,8 @@ typedef struct UIFile {
 } UIFile;
 
 // The picture list at FrontEnd.pPictureList ('GRPS' / 'MPCS', UI_GetPictureList): a count, then pointers to
-// records (UIPictureData) that each start with a name; UI_ResolveFileEntries gives a UI file entry
-// of kind 2 the record of its name.
+// records (UIPictureData) that each start with a name; UI_ResolveFileEntries gives a UI file's
+// picture entry the record of its name.
 typedef struct UINamedList {
     u32   nCount;               // 0x0
     char* apNames[1];           // 0x4  nCount of them
@@ -73,7 +80,7 @@ typedef struct FrontEnd {
     UINamedList* pPictureList;  // 0xC  the picture list (UI_GetPictureList); uiLoadFile.c
                                 //      frees it (UI_FreeMenuPictures)
     u32*  pFonts;               // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
-    UIColorTable* pColorTable;  // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
+    UIFileTable* pColorTable;   // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
     f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
 } FrontEnd;
 
@@ -302,9 +309,10 @@ int UI_GetTextureBankIndex(const char* szName);
 void UI_SetControllerEnabled(s32 n, s32 b);
 void UI_RefreshFileEntries(void);
 
-// Code80090940.c: the picture entries' pictures (the polygon element, uiProcessPolygon.c).
-UIFileEntry* UI_DecodeEntryPicture(int nEntry);   // make entry nEntry's picture
-void UI_MarkEntryPictureForFree(int nEntry);           // mark entry nEntry (flag 0x10) to be freed
+// uiPicture.c: the pictures in the UI file's picture table; nEntry is an entry of it.
+UIFileEntry* UI_DecodeEntryPicture(int nEntry);
+void UI_MarkEntryPictureForFree(int nEntry);
 void UI_FreeMarkedEntryPictures(void);
+void UI_FreeAllEntryPictures(void);
 
 #endif

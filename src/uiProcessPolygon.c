@@ -66,10 +66,10 @@ static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
 }
 
 // Draw pQuad, a polygon element of the menu UI. With a UI file entry (nTable its table, nEntry its
-// entry; nTable -1: none) it is textured: a texture entry (flag 1) binds its texture (in the menus,
+// entry; nTable -1: none) it is textured: a texture entry binds its texture (in the menus,
 // game type 3, the first texture of 'txf2' bank nEntry; else the entry's texture in the bank its
 // name picks, UI_GetTextureBankIndex) and keeps its corner colours only with nFlags bit 0 (else
-// they are white, alpha kept); a picture entry (flag 2) binds its decoded picture, and the texture
+// they are white, alpha kept); a picture entry binds its decoded picture, and the texture
 // coordinates are scaled to the part of the texture the picture fills. Colour-table colour nColour
 // (not -1) replaces the corners' colours first. The colours are tinted by the UI studio's multiply
 // and add, scaled by the transform's colour level and offset; the corners go through the current UI
@@ -111,7 +111,7 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     if (pQuad->nTable != -1) {
         pEntry = gpFrontEnd->pFile->pTables->apTables[pQuad->nTable]->apEntries[pQuad->nEntry];
         szName = pEntry->szName;
-        if (pEntry->uFlags & 1) {
+        if (pEntry->uFlags & UIFILEENTRY_TEXTURE) {
             if (gSession.nGameType == GAMESTATE_FE_RUN) {
                 pBank = gFEtmBanks[pQuad->nEntry];
                 pTex = UI_GetTexBankFirstTexture(pBank);
@@ -125,7 +125,7 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
             if (!(pQuad->nFlags & 1)) {
                 bTint = 0;
             }
-        } else if (pEntry->uFlags & 2) {
+        } else if (pEntry->uFlags & UIFILEENTRY_PICTURE) {
             pPict = (LLPict*)pEntry->pColorOrPict;
             RenderState_SetPicture(pPict);
         }
@@ -170,7 +170,7 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     UIPoly_UnpackVertex(&aVtx[1], &aPos[1].x, aUV[1], aColour[1], vScale, vAdd);
     UIPoly_UnpackVertex(&aVtx[2], &aPos[2].x, aUV[2], aColour[2], vScale, vAdd);
     UIPoly_UnpackVertex(&aVtx[3], &aPos[3].x, aUV[3], aColour[3], vScale, vAdd);
-    if (pQuad->nTable != -1 && (pEntry->uFlags & 2)) {
+    if (pQuad->nTable != -1 && (pEntry->uFlags & UIFILEENTRY_PICTURE)) {
         // a picture fills only part of its texture
         UI_GetPictureUVScale(vPictUV, pPict);
         aUV[0][0] *= vPictUV[0];
@@ -222,7 +222,7 @@ void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32*
 }
 
 // When a screen loads (message -1 of the polygon and arc elements): if UI file entry (nTable,
-// nEntry) is a picture entry (flag 2 set, flag 1 clear), decode its picture (UI_DecodeEntryPicture:
+// nEntry) is a picture entry and not a texture, decode its picture (UI_DecodeEntryPicture:
 // entry nEntry of the picture table). nTable -1: no entry, nothing to do. The last three arguments
 // are not read.
 void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
@@ -230,7 +230,7 @@ void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnus
 
     if (nTable == -1) return;
     uFlags = gpFrontEnd->pFile->pTables->apTables[nTable]->apEntries[nEntry]->uFlags;
-    if (!(uFlags & 1) && (uFlags & 2)) {
+    if (!(uFlags & UIFILEENTRY_TEXTURE) && (uFlags & UIFILEENTRY_PICTURE)) {
         UI_DecodeEntryPicture(nEntry);
     }
 }
@@ -242,15 +242,15 @@ void UI_ClearFirstMenuDraw(void) {
 }
 
 // When a screen unloads (message -3 of the polygon and arc elements): if UI file entry (nTable,
-// nEntry) is a picture entry (flag 2 set, flag 1 clear), wait for the GPU (DL_vWaitForEndOfDrawing) and mark
-// its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it on the
-// next frame). The last three arguments are not read.
+// nEntry) is a picture entry and not a texture, wait for the GPU (DL_vWaitForEndOfDrawing) and mark
+// its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it at the
+// end of the frame). The last three arguments are not read.
 void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
     uFlags = gpFrontEnd->pFile->pTables->apTables[nTable]->apEntries[nEntry]->uFlags;
-    if (!(uFlags & 1) && (uFlags & 2)) {
+    if (!(uFlags & UIFILEENTRY_TEXTURE) && (uFlags & UIFILEENTRY_PICTURE)) {
         DL_vWaitForEndOfDrawing();
         UI_MarkEntryPictureForFree(nEntry);
     }

@@ -1008,7 +1008,7 @@ config.libs = [
             Object(Matching, "FEgolferanim.c"),
             Object(Matching, "uiLoadFile.c"),
             Object(Matching, "uiProcessInterface.c"),
-            Object(Matching, "Code80090940.c"),
+            Object(Matching, "uiPicture.c"),
             Object(Matching, "uiProcessPolygon.c"),
             Object(Matching, "uiTransform.c"),
             Object(Matching, "GoLightFogEnv.c"),

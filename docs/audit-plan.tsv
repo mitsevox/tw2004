@@ -347,7 +347,7 @@ order	area	file	task	scope	state
 342	Front end and UI	uiTransform.c	pass	the whole file	open
 343	Front end and UI	FEObject.c	pass	the whole file	open
 344	Front end and UI	uiObject.c	pass	the whole file	open
-345	Front end and UI	Code80090940.c	pass	the whole file	open
+345	Front end and UI	uiPicture.c	pass	the whole file	open
 346	Front end and UI	Code800B1D3C.c	pass	the whole file	open
 347	Front end and UI	uiEATrax.c	pass	the whole file	open
 348	Front end and UI	FE_LogoDesign.c	pass	the whole file	open

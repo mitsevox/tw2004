@@ -48,7 +48,7 @@ static void UIText_Draw(UIText* pText) {
     f32 fG;
     f32 fA;
     f32 fB;
-    UIColorTable* pTable;
+    UIFileTable* pTable;
     s16 nColor;
     u8* pRGBA;
 

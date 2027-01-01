@@ -15,7 +15,6 @@ Code8002BBB0.c	open
 Code8002C984.c	open		
 Code8002DB80.c	open		
 Code8002EE1C.c	open		
-Code80090940.c	open		
 Code800B1AA8.c	open		
 Code800B1D3C.c	open		
 Code800B7210.c	open		
@@ -247,6 +246,7 @@ uiArc.c	open
 uiEATrax.c	open		
 uiLoadFile.c	open		
 uiObject.c	open		
+uiPicture.c	open		
 uiProcessInterface.c	open		
 uiProcessPolygon.c	open		
 uiText.c	open		
