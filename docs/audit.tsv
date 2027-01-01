@@ -214,7 +214,7 @@ event.c	open
 fe_craputils.c	open		
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
-globals.c	open		
+globals.c	done	f2c298ad	claude-review
 goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
