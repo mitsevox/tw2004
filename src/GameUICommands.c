@@ -798,11 +798,10 @@ static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 27: whether the post-shot camera is done with player pArgs[0] (1; always for players 5
-// and up): 1 when he is not in a reaction animation (CHARANIM_REACTION,
-// CHARANIM_TAP_IN or CHARANIM_REMOVE_BALL), or when the
-// camera's script has ended (GolfCamera_IsPostShotCamDone) and either it is not tracking him
-// (GolfCamera_IsCameraTrackingPlayer) or his animation is paused or has less than the camera
-// tuning's fFadeTime left.
+// and up): 1 when he is not in a reaction animation (CHARANIM_REACTION, CHARANIM_TAP_IN
+// or CHARANIM_REMOVE_BALL), or when the camera's script has ended (GolfCamera_IsPostShotCamDone) and
+// either it is not tracking him (GolfCamera_IsCameraTrackingPlayer) or his animation is paused or has
+// less than the camera tuning's fFadeTime left.
 static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     u8 bPostShotCamDone;
     u8 bCamTrackingPlayer;

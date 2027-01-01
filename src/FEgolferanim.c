@@ -1193,7 +1193,7 @@ static void FE_CharPositionOverwrite(void) {
     pModel = gpCrAPState->pShown->pChar->pModel;
     pWaistBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, 1)];
     pClubBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER)];
-    CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1);              // the bone found is not used
+    CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1);  // the bone found is not used
     bBallExists = Character_IsHoldingBall(gpCrAPState->pShown->pChar);
     if (gpCrAPState->bPinnedToSpot == 0) {
         return;
