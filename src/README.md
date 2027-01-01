@@ -275,7 +275,7 @@ choice, and the golfer's streamed textures and clothes.
 |---|---|---|
 | char.c | EA | the character object: built from `'CHR '`, animation, bones, ground placement, leg IK, textures and clothes |
 | char_tex_manager.c | T6 | `#include`d into char.c: puts the user logos on a golfer's model |
-| mtalib.c | EA | animation helpers; `'MAL '` banks of items picked at random |
+| mtalib.c | EA | the morph animation libraries: the `'MAL '` banks, setting a pose's morph weights; the bone names |
 | ska_shared.c | T6 | decoding clip frames into bone rotations, blending; loading a clip from disc |
 | skalib.c | EA | the animation library: SAL libraries and BNK clip banks in three slots, clip choice |
 | Skeleton.c | EA | the skeleton: IK chains and weights, per-bone factors |

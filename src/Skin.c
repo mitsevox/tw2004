@@ -427,9 +427,9 @@ void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fW
         BitArray_CopyArray(aBits, pBlockOut->aBits, SKELPOSE_NUM_MORPHS);
         for (j = 0; j < SKELPOSE_NUM_MORPHS; j++) {
             if (BitArray_TestBit(aBits, j)) {
-                pBlockOut->afMorphWeights[j] = fWeight * (pBlockB->afMorphWeights[j] -
-                                                          pBlockA->afMorphWeights[j]) +
-                                               pBlockA->afMorphWeights[j];
+                pBlockOut->aMorphWeights[j] = fWeight * (pBlockB->aMorphWeights[j] -
+                                                         pBlockA->aMorphWeights[j]) +
+                                              pBlockA->aMorphWeights[j];
             }
         }
         BitArray_ClearArray(pBlockA->aBits, SKELPOSE_NUM_MORPHS);

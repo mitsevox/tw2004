@@ -1133,7 +1133,7 @@ void SKEL_Free(CharModel* pModel) {
 }
 
 // Fills in aBone, each bone id's index in the model (0xFF: none; id 0 is bone 0): each model bone
-// from 1 is found by its name (the first 8 bytes of uId) in mtalib.c's bone names (gSkelBoneNames).
+// from 1 is found by its name (the first 8 bytes of uId) in gSkelBoneNames.
 // The club bone (SKEL_BONE_IGDRIVER) goes by other names: of the first 30 bones with no known name, the first
 // named in gSkelClubBoneNames becomes it.
 static void SKEL_GenerateBoneLookupTable(CharModel* pModel) {
@@ -1145,19 +1145,19 @@ static void SKEL_GenerateBoneLookupTable(CharModel* pModel) {
     s32 nId;
 
     pModel->aBone[0] = 0;
-    for (nId = 1; nId < 0x59; nId++) {
+    for (nId = 1; nId < SKEL_NUM_BONE_IDS; nId++) {
         pModel->aBone[nId] = 0xFF;
     }
     for (nId = 1; nId < pModel->nBones; nId++) {
         strncpy(szName, (char*)&pModel->pBones[nId].uId, 8);
         szName[8] = '\0';
-        for (j = 0; j < 0x59; j++) {
+        for (j = 0; j < SKEL_NUM_BONE_IDS; j++) {
             if (strcmp(szName, gSkelBoneNames[j]) == 0) {
                 pModel->aBone[j] = nId;
                 break;
             }
         }
-        if (j == 0x59 && nUnknown < 30) {
+        if (j == SKEL_NUM_BONE_IDS && nUnknown < 30) {
             aUnknown[nUnknown] = nId;
             nUnknown++;
         }
@@ -1185,7 +1185,7 @@ static void SKEL_GenerateLeftHandedTable(CharModel* pModel) {
     int nB;
 
     pModel->aBone2[0] = 0;  // fake match: bone 0 on its own (a loop from 0 unrolls differently)
-    for (i = 1; i < 0x59; i++) {
+    for (i = 1; i < SKEL_NUM_BONE_IDS; i++) {
         pModel->aBone2[i] = i;
     }
     for (i = 0; i < 0x29; i++) {
