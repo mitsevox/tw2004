@@ -5,20 +5,23 @@
 // The arguments a script's format opcode (0x4C) hands UISStringFormat: at most 20.
 UISParamT uisFormatStringStack[20];
 
-// name: Madden 2003 STABS (UISStack.c)
-// fake match: EA's build inlines this into UISStackProcess, whose source here is over CW's default
-// inline budget (7000), so the budget is raised (deferred inlining reads it at the end of the file).
-#pragma inline_max_total_size(12000)
-static inline u8* _UISPatchFncPC(UISInfoT* pInfo, UISScrDataT* pScrData, u32 uOffset) {
-    u8* pFncPC;
-
-    if ((uOffset & 0x80000000) == 0x80000000) {
-        pFncPC = (u8*)pInfo->pGlobalScript->pScrData + (uOffset & 0x7FFFFFFF);
-    } else {
-        pFncPC = (u8*)pScrData + uOffset;
-    }
-    return pFncPC;
-}
+// Sets pOut to the script address uOffset names: an offset into the global script's file when the top
+// bit is set, otherwise into pScreenData.
+#define _UISPatchFncPC(pInfo, pScreenData, uOffset, pOut)                                          \
+    do {                                                                                           \
+        UISScrDataT* pBase;                                                                        \
+        u32 uPC;                                                                                   \
+        u8* pFncPC;                                                                                \
+                                                                                                   \
+        uPC = (uOffset);                                                                           \
+        pBase = (pScreenData);                                                                     \
+        if ((uPC & 0x80000000) == 0x80000000) {                                                    \
+            pFncPC = (u8*)(pInfo)->pGlobalScript->pScrData + (uPC & 0x7FFFFFFF);                   \
+        } else {                                                                                   \
+            pFncPC = (u8*)pBase + uPC;                                                             \
+        }                                                                                          \
+        (pOut) = pFncPC;                                                                           \
+    } while (0)
 
 // Runs a screen's script from pStackState->pPC: a byte-code machine with a stack of 32-bit words
 // (ints, floats and pointers) that grows up from pStackState->pStack. It stops at the script's end
@@ -36,10 +39,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         pStackState->pPC++;
         switch (OpCode) {
         case UIS_LOAD_SCREEN:  // send event 0 (a call to screen group|screen<<16 below the arguments)
-            // fake match: both opcodes share this event body.
-            goto event0;
-        case UIS_LOAD_SCREEN_PARAMS:
-        event0: {
+        case UIS_LOAD_SCREEN_PARAMS: {
             u32 u;
             u8 nArgs;
             s32* pArgs;
@@ -112,7 +112,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             s32 MSTime;
             u8* pEndFnc = NULL;
             u8* pAcelFnc = NULL;
-            u32 u;
 
             nParams = *pStackState->pPC;
             pStackState->pPC++;
@@ -120,11 +119,9 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pSubControlInfo = (UISControlInfoT*)*--pStackState->pStack;
             if (nParams >= 5) {
                 if (nParams >= 6) {
-                    u = *--pStackState->pStack;
-                    pAcelFnc = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+                    _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pAcelFnc);
                 }
-                u = *--pStackState->pStack;
-                pEndFnc = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+                _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pEndFnc);
             }
             MSTime = *--pStackState->pStack;
             Value = *(f32*)--pStackState->pStack;
@@ -139,10 +136,8 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             s32 nU10 = *--pStackState->pStack;
             u8* pStepScript;
             s32 nId;
-            u32 u;
 
-            u = *--pStackState->pStack;
-            pStepScript = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+            _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pStepScript);
             nId = *--pStackState->pStack;
             UISLoadRateFnc(pInfo, pScreen, pNodeInfo, nId, pStepScript, nU10);
             break;
@@ -167,7 +162,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             n2 = *--pStackState->pStack;
             pnOffset = (u32*)*--pStackState->pStack;
             if (pnOffset != NULL) {
-                // fake match: an integer sum, offset first (EA's add order)
                 pVar = (void*)(*pnOffset + (uptr)pScreen->pScrData);
             } else {
                 pVar = NULL;
@@ -546,7 +540,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             u = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
             *pStackState->pStack = (s32)pStackState->pPC;
             pStackState->pStack++;
-            pStackState->pPC = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+            _UISPatchFncPC(pInfo, pScreen->pScrData, u, pStackState->pPC);
             break;
         }
         case UIS_RET:  // return to the popped address
