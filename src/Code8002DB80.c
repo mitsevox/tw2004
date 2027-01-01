@@ -534,7 +534,7 @@ void Options_SetDefaults(GameOptions* pOpt) {
     pOpt->nMenuOnlyOption      = 0;
     pOpt->nGreenSpeed = 1;
     pOpt->nRough   = 1;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < GAMEOPTIONS_NUM_ON_OFF; i++) {
         pOpt->aOnOffOptions[i] = 1;
     }
     pOpt->bBoostEnabled = 1;

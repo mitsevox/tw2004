@@ -656,10 +656,10 @@ static void STATEFUNC_SwingExit(int nPlayer) {
 }
 
 // State 11 begins: the swing animation. The camera is 12 in a replay, else one of the three
-// special swing cameras (20..22) the view offers, else 13. A tap-in takes the
-// tap-in state, anything else a swing blend (CharacterState_AddSKABlendData, two variants by
-// camera) with full IK weight; the ball is teed up on the tee, super slow-mo goes on and the live
-// ball's state is cleared for the launch.
+// special swing cameras (20..22) the view offers, else 13. A tap-in takes the tap-in state,
+// anything else a swing blend (CharacterState_AddSKABlendData, two variants by camera) with full IK
+// weight; the ball is teed up on the tee, super slow-mo goes on and the live ball's state is cleared
+// for the launch.
 static void STATEFUNC_ReplaySwingInit(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
     Ball* pBall;

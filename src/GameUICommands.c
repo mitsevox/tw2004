@@ -1262,8 +1262,8 @@ static void GM_vGetTipStat(MsgArg* pArgs, MsgArg* pResult) {
 // One game option for the in-round menu, picked by pArgs[0] (command 71): 0 vibration
 // (options.aOptionFlags[0], which fn_8002EBA4 sets), 1 gimmes, 2 the effects level, 3 the commentary
 // level in the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.aOptionFlags[1], 5
-// aOnOffOptions[6], 6 aOnOffOptions[4], 7 the music level, 8 aOnOffOptions[1]. The on/off options
-// answer 0 or 1; another pArgs[0] leaves *pResult alone.
+// GAMEOPTIONS_USUAL_TEE_PRESHOT, 6 GAMEOPTIONS_MENU_ONLY_4, 7 the music level, 8 the putting tip. The
+// on/off options answer 0 or 1; another pArgs[0] leaves *pResult alone.
 static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
@@ -1313,14 +1313,14 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     case 5:
-        if (gSession.options.aOnOffOptions[6] != 0) {
+        if (gSession.options.aOnOffOptions[GAMEOPTIONS_USUAL_TEE_PRESHOT] != 0) {
             pResult->i = 1;
             return;
         }
         pResult->i = 0;
         return;
     case 6:
-        if (gSession.options.aOnOffOptions[4] != 0) {
+        if (gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_4] != 0) {
             pResult->i = 1;
             return;
         }
@@ -1330,7 +1330,7 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = (s8)gSession.options.aSoundLevels[1];
         return;
     case 8:
-        if (gSession.options.aOnOffOptions[1] != 0) {
+        if (gSession.options.aOnOffOptions[GAMEOPTIONS_PUTTING_TIP] != 0) {
             pResult->i = 1;
             return;
         }
@@ -2860,10 +2860,9 @@ static void IG_vGetLocalUserIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 199: whether the putting tip is shown: on/off game option aOnOffOptions[1], which the menus
-// set (FE_MessageTable.c GM_vSetPuttingTipOption).
+// Command 199: whether the putting tip is shown: an option the menus set (GM_vSetPuttingTipOption).
 static void IG_vShow_Putting_Tip(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.options.aOnOffOptions[1] != 0) {
+    if (gSession.options.aOnOffOptions[GAMEOPTIONS_PUTTING_TIP] != 0) {
         pResult->i = 1;
         return;
     }

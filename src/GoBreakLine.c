@@ -128,7 +128,7 @@ static void BreakLine_Render(int nView) {
     f32 fX;
     int i;
 
-    if (gSession.options.aOnOffOptions[2]) {
+    if (gSession.options.aOnOffOptions[GAMEOPTIONS_BREAK_LINE]) {
         LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[nPlayer].vTarget);
         RenderState_SetCameraMatrices();
         RenderState_SetBlendFactors(4, 5);

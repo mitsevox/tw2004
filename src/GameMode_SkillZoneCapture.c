@@ -151,9 +151,9 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     return 5;
 }
 
-// End of a golfer's turn (pfnEndGolferTurn): the ball goes back on the player's tee (with in-flight
-// replays on, gReplayData.bShotSaved, the replay's saved ball is copied back instead) and the shots taken
-// (nBalls) are counted.
+// End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
+// shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and the shots taken (nBalls)
+// are counted.
 static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer].ball, &gReplayData.player.ball, sizeof(Ball));

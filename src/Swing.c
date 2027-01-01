@@ -987,12 +987,12 @@ void SW_vUIRender2D(int nPlayer) {
     }
 }
 
-// Each frame (gomainloop), draw the club's trail when the trail option is on (session option
-// aOnOffOptions[7]): during the backswing (animation 6, texture "clubback") or downswing (7, "clubdown"),
-// with at least two recorded positions and the clip result not 2, a ribbon from the grip through
-// the recorded club-head positions (SW_vUIUpdateBlurBuffer) in the trail colour, fading along its
-// length, blended and without depth writes. A CPU's trail is drawn only in lessons 8 and 9 of the
-// lessons mode (11).
+// Each frame (gomainloop), draw the club's trail when the swing aid option is on
+// (GAMEOPTIONS_SWING_AID): during the backswing (animation 6, texture "clubback") or downswing (7,
+// "clubdown"), with at least two recorded positions and the clip result not 2, a ribbon from the
+// grip through the recorded club-head positions (SW_vUIUpdateBlurBuffer) in the trail colour,
+// fading along its length, blended and without depth writes. A CPU's trail is drawn only in lessons
+// 8 and 9 of the lessons mode (11).
 void SW_vUIRender3D(int nPlayer) {
     u16             idx[26];
     DynRenderFill   mesh;
@@ -1025,7 +1025,7 @@ void SW_vUIRender3D(int nPlayer) {
     {
         if ((pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) &&
             Character_GetClipResult(pObj) != CLIP_OUT_OF_VIEW &&
-            pSw->nNumInBlurQueue >= 2 && gSession.options.aOnOffOptions[7] != 0) {
+            pSw->nNumInBlurQueue >= 2 && gSession.options.aOnOffOptions[GAMEOPTIONS_SWING_AID] != 0) {
             LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], vGrip);
             nBlue = 255.0f * pSw->fBlueColor;
             nRed = 255.0f * pSw->fRedColor;

@@ -83,8 +83,8 @@ void REPLAY_Save(int nPlayer) {
     gReplayData.bShotSaved = 1;
 }
 
-// Gives the saved player this controller: a tap-in is struck with CONTROLLER_CPU set, and the player's
-// own goes back after it.
+// Gives the saved player this controller. Called after a tap-in, which is struck with CONTROLLER_CPU set
+// and so leaves no shot saved: in play this does nothing.
 void REPLAY_ResetController(int nPlayer, int controller) {
     if (gReplayData.bShotSaved) {
         gReplayData.player.nController = controller;
@@ -99,7 +99,7 @@ void REPLAY_SaveSpin(int nPlayer, f32 forwardSpin, f32 sideSpin) {
     }
 }
 
-// The saved shot's spin; none when no shot is saved.
+// The spin kept with the saved shot.
 void REPLAY_GetSpin(int nPlayer, f32* forwardSpin, f32* sideSpin) {
     if (gReplayData.bShotSaved) {
         *forwardSpin = gReplayData.fForwardSpin;

@@ -151,9 +151,8 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): message 18 (PlayNow_SendMessage18); the ball goes back
-// on the player's tee (with in-flight replays on, gReplayData.bShotSaved, the replay's saved ball is
-// copied back instead); the shots taken (nBalls) are counted, and aSkillZoneStats[0] when the shot
-// had a multiplier.
+// to how it was before the shot when that is saved (gReplayData.bShotSaved), else on the player's tee;
+// the shots taken (nBalls) are counted, and aSkillZoneStats[0] when the shot had a multiplier.
 static void GameModeSkillZoneTimed_EndGolferTurn(int nPlayer) {
     PlayNow_SendMessage18(nPlayer);
     if (gReplayData.bShotSaved) {

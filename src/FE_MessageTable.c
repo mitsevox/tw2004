@@ -3916,99 +3916,98 @@ static void GM_vSetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 722: the putting tip option (options.aOnOffOptions[1]; the round's UI asks it with
-// IG_vShow_Putting_Tip) from the menu's choice pArgs[0]: 1 on, 2 off; another choice changes
-// nothing. Message 721 reads it back.
+// Front-end message 722: the putting tip option (the round's UI asks it with IG_vShow_Putting_Tip) from the
+// menu's choice pArgs[0]: 1 on, 2 off; another choice changes nothing. Message 721 reads it back.
 static void GM_vSetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[1] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_PUTTING_TIP] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[1] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_PUTTING_TIP] = 0;
         return;
     }
 }
 
-// Front-end message 234: the break line option (options.aOnOffOptions[2]; GoBreakLine.c draws the
-// putt's break line only while it is on) from the menu's choice pArgs[0]: 1 on, 2 off; another choice
-// changes nothing. Message 246 reads it back.
+// Front-end message 234: the break line option (GoBreakLine.c draws the putt's break line only while
+// it is on) from the menu's choice pArgs[0]: 1 on, 2 off; another choice changes nothing. Message 246
+// reads it back.
 static void GM_vSetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[2] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_BREAK_LINE] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[2] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_BREAK_LINE] = 0;
         return;
     }
 }
 
-// Front-end message 235: on/off game option aOnOffOptions[3] from the menu's choice pArgs[0]: 1 on, 2
-// off; another choice changes nothing. Only message 247 reads it back; the game never tests it.
+// Front-end message 235: option GAMEOPTIONS_MENU_ONLY_3 from the menu's choice pArgs[0]: 1 on,
+// 2 off; another choice changes nothing. Only message 247 reads it back; the game never tests it.
 static void GM_vSetOnOffOption3(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[3] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_3] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[3] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_3] = 0;
         return;
     }
 }
 
-// Front-end message 236: on/off game option aOnOffOptions[4] from the menu's choice pArgs[0]: 1 on, 2
-// off; another choice changes nothing. Message 248 reads it back, and the round's menu as option 6 of
+// Front-end message 236: option GAMEOPTIONS_MENU_ONLY_4 from the menu's choice pArgs[0]: 1 on,
+// 2 off; another choice changes nothing. Message 248 reads it back, and the round's menu as option 6 of
 // GM_vGetOption; the game itself never tests it.
 static void GM_vSetOnOffOption4(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[4] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_4] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[4] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_4] = 0;
         return;
     }
 }
 
-// Front-end message 237: on/off game option aOnOffOptions[5] from the menu's choice pArgs[0]: 1 on, 2
-// off; another choice changes nothing. Only message 249 reads it back; the game never tests it.
+// Front-end message 237: option GAMEOPTIONS_MENU_ONLY_5 from the menu's choice pArgs[0]: 1 on,
+// 2 off; another choice changes nothing. Only message 249 reads it back; the game never tests it.
 static void GM_vSetOnOffOption5(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[5] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_5] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[5] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_5] = 0;
         return;
     }
 }
 
-// Front-end message 238: on/off game option aOnOffOptions[6] from the menu's choice pArgs[0]: 1 on, 2
-// off; another choice changes nothing. Message 250 reads it back, the round's menu as option 5 of
+// Front-end message 238: option GAMEOPTIONS_USUAL_TEE_PRESHOT from the menu's choice pArgs[0]: 1 on,
+// 2 off; another choice changes nothing. Message 250 reads it back, the round's menu as option 5 of
 // GM_vGetOption; while it is off and the wind option is on (nWind 1 or more),
 // CharacterState_UpdateSKAState plays clip group 16 for the golfer whose ball is on the tee.
 static void GM_vSetOnOffOption6(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[6] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_USUAL_TEE_PRESHOT] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[6] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_USUAL_TEE_PRESHOT] = 0;
         return;
     }
 }
 
-// Front-end message 239: the swing aid option (options.aOnOffOptions[7]: Swing.c draws the club's
-// trail on the backswing and downswing only while it is on) from the menu's choice pArgs[0]: 1 on, 2
-// off; another choice changes nothing. Message 251 reads it back.
+// Front-end message 239: the swing aid option (Swing.c draws the club's trail on the backswing and
+// downswing only while it is on) from the menu's choice pArgs[0]: 1 on, 2 off; another choice changes
+// nothing. Message 251 reads it back.
 static void GM_vSetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[7] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_SWING_AID] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[7] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_SWING_AID] = 0;
         return;
     }
 }
@@ -4142,10 +4141,10 @@ static void GM_vGetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 721: the putting tip option (options.aOnOffOptions[1]) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetPuttingTipOption sets it.
+// Front-end message 721: the putting tip option as the menu's choice: 1 on, 2 off (another value leaves
+// pResult alone). GM_vSetPuttingTipOption sets it.
 static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[1]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_PUTTING_TIP]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4155,10 +4154,10 @@ static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 246: the break line option (options.aOnOffOptions[2]) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetBreakLineOption sets it.
+// Front-end message 246: the break line option as the menu's choice: 1 on, 2 off (another value leaves
+// pResult alone). GM_vSetBreakLineOption sets it.
 static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[2]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_BREAK_LINE]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4168,10 +4167,10 @@ static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 247: on/off game option aOnOffOptions[3] as the menu's choice: 1 on, 2 off
+// Front-end message 247: option GAMEOPTIONS_MENU_ONLY_3 as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption3 sets it.
 static void GM_vGetOnOffOption3(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[3]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_3]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4181,10 +4180,10 @@ static void GM_vGetOnOffOption3(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 248: on/off game option aOnOffOptions[4] as the menu's choice: 1 on, 2 off
+// Front-end message 248: option GAMEOPTIONS_MENU_ONLY_4 as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption4 sets it.
 static void GM_vGetOnOffOption4(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[4]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_4]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4194,10 +4193,10 @@ static void GM_vGetOnOffOption4(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 249: on/off game option aOnOffOptions[5] as the menu's choice: 1 on, 2 off
+// Front-end message 249: option GAMEOPTIONS_MENU_ONLY_5 as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption5 sets it.
 static void GM_vGetOnOffOption5(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[5]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_MENU_ONLY_5]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4207,10 +4206,10 @@ static void GM_vGetOnOffOption5(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 250: on/off game option aOnOffOptions[6] as the menu's choice: 1 on, 2 off
+// Front-end message 250: option GAMEOPTIONS_USUAL_TEE_PRESHOT as the menu's choice: 1 on, 2 off
 // (another value leaves pResult alone). GM_vSetOnOffOption6 sets it.
 static void GM_vGetOnOffOption6(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[6]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_USUAL_TEE_PRESHOT]) {
     case 1:
         pResult->i = 1;
         return;
@@ -4220,10 +4219,10 @@ static void GM_vGetOnOffOption6(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 251: the swing aid option (options.aOnOffOptions[7], the swing trail) as the menu's
-// choice: 1 on, 2 off (another value leaves pResult alone). GM_vSetSwingAidOption sets it.
+// Front-end message 251: the swing aid option (the club's trail) as the menu's choice: 1 on, 2 off
+// (another value leaves pResult alone). GM_vSetSwingAidOption sets it.
 static void GM_vGetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[7]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_SWING_AID]) {
     case 1:
         pResult->i = 1;
         return;

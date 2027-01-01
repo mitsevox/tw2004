@@ -447,7 +447,8 @@ typedef struct Player {
     u8   unkEE1[3];
     s32  shotClockExpiredCount; // 0xEE4  2 or 3 picks a message after a shot (GM_PlayerTookShot); nothing
                                 //        sets it
-    u32  replayFlags;           // 0xEE8  REPLAYFLAG_*: what a replay of the shot has to repeat
+    u32  replayFlags;           // 0xEE8  REPLAYFLAG_*: about the shot in play; a replay repeats the
+                                //        reactions they record
     f32  timedReactionDist;     // 0xEEC  distance to the pin when the early reaction started
                                 //        (GM_SimulateBallMovement)
     u32  BPtargetFlags;         // 0xEF0  BPTARGET_CAN_PLACE, BPTARGET_ON_CUP
@@ -468,6 +469,20 @@ typedef struct RecordEntry {
 } RecordEntry;
 
 // The round / session state at gSession (0x5BD0 bytes).
+// GameOptions.aOnOffOptions.
+enum {
+    GAMEOPTIONS_CADDIE_TIPS = 0,    // the caddie's tips (CTIP_ShowCaddieTip)
+    GAMEOPTIONS_PUTTING_TIP = 1,    // the round's UI shows the putting tip (IG_vShow_Putting_Tip)
+    GAMEOPTIONS_BREAK_LINE = 2,     // the putt's break line (GoBreakLine.c)
+    GAMEOPTIONS_MENU_ONLY_3 = 3,    // } only the menus set and read these
+    GAMEOPTIONS_MENU_ONLY_4 = 4,    // }
+    GAMEOPTIONS_MENU_ONLY_5 = 5,    // }
+    GAMEOPTIONS_USUAL_TEE_PRESHOT = 6,  // off, and with the wind option on, the male golfers always play
+                                        // IGSKA_TEE_PRESHOT on the tee
+    GAMEOPTIONS_SWING_AID = 7,      // the club's trail as it swings (SW_vUIRender3D)
+    GAMEOPTIONS_NUM_ON_OFF = 8
+};
+
 // The game options (Session.options, 0x88 bytes).
 typedef struct GameOptions {
     s8   aSoundLevels[5];       // 0x00  levels 0..5 from the menus (the mixer gets 0.2 x level):
@@ -491,13 +506,7 @@ typedef struct GameOptions {
                                 //       (gRoughSetting)
     s32  nFairwaySpeed;         // 0x20  0..2, applied by Physics_SetFairwaySpeedByType (gFairwaySetting); the
                                 //       defaults leave it alone
-    u8   aOnOffOptions[8];      // 0x24  on/off options, default on: GAMEOPTIONS_CADDIE_TIPS,
-                                //       [1] the putting tip, [2] the putt's break line
-                                //       (GoBreakLine.c), [3] and [5] only the menus read, [4] only
-                                //       the menus and the round's menu, [6] while off with wind
-                                //       on, the golfer on the tee plays clip group 16 (CharAnim.c),
-                                //       [7] (0xEA3) the swing trail (Swing.c)
-#define GAMEOPTIONS_CADDIE_TIPS 0       // in aOnOffOptions: the caddie's tips (CTIP_ShowCaddieTip)
+    u8   aOnOffOptions[GAMEOPTIONS_NUM_ON_OFF];     // 0x24  default on
     u8   bBoostEnabled;         // 0x2C  (gSession + 0xEA4)
     u8   bSpinEnabled;          // 0x2D  (gSession + 0xEA5)
     u8   abTrackOn[4][19];      // 0x2E  per music row, per EA Trax track: it is played
