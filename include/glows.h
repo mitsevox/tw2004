@@ -1,4 +1,5 @@
-// glows.h: GoShaderObject_Glows_Gc.c, the glow shader objects.
+// glows.h: the glows, soft rings and stars of light: the glow list (ColGlow.c) and the shader type that
+// draws it (GoShaderObject_Glows_Gc.c), the balls' glows, the SFX glows and the sun flare.
 
 #ifndef GLOWS_H
 #define GLOWS_H
@@ -21,10 +22,10 @@ typedef enum TGlowShapeE {
     GLOW_RING_5 = 10,
     GLOW_RING_6 = 11,
     GLOW_RING_8 = 12,
-    NUM_GLOWS = 13
+    GLOW_NUM_SHAPES = 13
 } TGlowShapeE;
 
-#define GLOW_NOT_DRAWN 0x80     // TGlowDef.glowType: the glow is skipped
+#define GLOW_NOT_DRAWN 0x80     // TGlowDef.glowType: the glow is skipped; nothing sets it
 
 // A shape's display list: _StartGlowStrip starts one, _EndGlowStrip ends it.
 typedef struct GlowStripT {
@@ -33,7 +34,7 @@ typedef struct GlowStripT {
 } GlowStripT;
 
 typedef struct GlowStripListT {
-    GlowStripT aStrips[NUM_GLOWS];  // 0x00
+    GlowStripT aStrips[GLOW_NUM_SHAPES];    // 0x00
     s32  nCount;                // 0x68  how many of aStrips are built
     u8   unk6C[4];
 } GlowStripListT;
@@ -41,9 +42,8 @@ LAYOUT_ASSERT(GlowStripListT, 0x70);
 
 // A queued glow: a ring from radius0, in color rgba0, to radius1 in rgba1 (the colors have alpha in
 // the top byte, then blue, green and red).
-typedef struct TGlowDef {
-    f32  center[3];             // 0x00
-    u8   unkC[4];
+typedef struct TGlowDefS {
+    f32  center[4];             // 0x00  the fourth is copied but not used
     u32  rgba0;                 // 0x10
     u32  rgba1;                 // 0x14
     f32  radius0;               // 0x18
@@ -58,23 +58,23 @@ LAYOUT_ASSERT(TGlowDef, 0x30);
 
 // The glows queued for drawing (gpCurrentGlowList): ColGlow_AddGlowToCurrentListWithSortingInfo
 // adds one, ColGlow_RenderAllGlowInCurrentList draws them all.
-#define NUM_GLOW_QUEUE 160
+#define GLOW_MAX_QUEUED 160     // glows added past it are dropped
 
 typedef struct TGlowRenderList {
-    TGlowDef aGlows[NUM_GLOW_QUEUE];    // 0x0000
+    TGlowDef aGlows[GLOW_MAX_QUEUED];   // 0x0000
     s32  nCount;                // 0x1E00
     u8   unk1E04[0x1E10 - 0x1E04];
 } TGlowRenderList;
 LAYOUT_ASSERT(TGlowRenderList, 0x1E10);
 
-#define NUM_GLOW_LISTS 1
+#define GLOW_NUM_LISTS 1
 
 // The glow lists, and the one glows are queued on and drawn from: NULL from ColGlow_InitModule
 // until GLW_vInitModule picks list 0 (ColGlow_SetCurrentList).
-extern TGlowRenderList gGlowLists[NUM_GLOW_LISTS];
+extern TGlowRenderList gGlowLists[GLOW_NUM_LISTS];
 extern TGlowRenderList* gpCurrentGlowList;
 
-// What ColGlow_RenderAllGlowInCurrentList hands the glow shader object: one pass over the list.
+// What ColGlow.c hands the glow shader object: one pass over the list.
 typedef struct GlowDrawDesc {
     TGlowRenderList* pList;     // 0x0
     s32  bZTest;                // 0x4  1: the pass draws the depth-tested glows, 0: those over everything
@@ -96,7 +96,7 @@ typedef struct GlowObject {
 #define SUNFLARE_WINDOW_HEIGHT 6
 
 // A copy of the depth buffer: a square Z24X8 texture a little larger than the window, as copies
-// start on a multiple of four pixels. A view keeps one per video field, four fields round.
+// start on a multiple of four pixels. A view has four, used in turn, one a frame.
 #define SUNFLARE_ZCOPY_SIZE  12
 #define SUNFLARE_ZCOPY_BYTES (SUNFLARE_ZCOPY_SIZE * SUNFLARE_ZCOPY_SIZE * 4)
 #define SUNFLARE_NUM_ZCOPIES 4
@@ -128,7 +128,7 @@ typedef struct SF_SSunFlareViewportInfo {
     u8   unk4[0xC - 0x4];
     s32  nZCopyBytes;           // 0x0C  SUNFLARE_ZCOPY_BYTES
     SunFlareZCopy aZCopies[SUNFLARE_NUM_ZCOPIES];     // 0x10
-    f32  aZBufferCoverages[2];  // 0x90  how much of the sun is visible (0 to 1), by field parity
+    f32  aZBufferCoverages[2];  // 0x90  how much of the sun is visible (0 to 1), written in turn, one a frame
     f32  fSunX;                 // 0x98  } the sun on the view's screen: 0..1 across and down, and
     f32  fSunY;                 // 0x9C  } its depth (RC_vComputeRenderCtxWorldToPrimitiveCoordinate)
     f32  fSunZ;                 // 0xA0  }
@@ -146,7 +146,7 @@ extern f32 gSunFlareCoverageWeights[SUNFLARE_WINDOW_HEIGHT][SUNFLARE_WINDOW_WIDT
 typedef struct SF_SSunFlareDesc {
     f32  vOuterColor[4];        // 0x00  } red, green, blue and alpha (0..1) at the two radii
     f32  vInnerColor[4];        // 0x10  }
-    f32  fPosition;             // 0x20  along the flare's line: -1 on everything centred on the sun
+    f32  fPosition;             // 0x20  along the flare's line: -1 on everything centered on the sun
     f32  fOuterRadius;          // 0x24
     f32  fInnerRadius;          // 0x28  0: a full disc
     f32  fRoll;                 // 0x2C  radians; the stars are each turned differently
@@ -257,8 +257,8 @@ void SF_vDownloadZBufferData(void);
 void SF_vUpdateSunFlare(s32 iViewportID);
 
 // Queues a glow on the current list; does nothing when the list is full. The glow is a ring from
-// radius0, in colour rgba0 (alpha in the top byte, then blue, green, red), to radius1 in rgba1,
-// turned by roll radians about its centre. glowType picks its shape (TGlowShapeE); noZtest draws
+// radius0, in color rgba0 (alpha in the top byte, then blue, green, red), to radius1 in rgba1,
+// turned by roll radians about its center. glowType picks its shape (TGlowShapeE); noZtest draws
 // it over everything; boZSorting is stored but never read.
 void ColGlow_AddGlowToCurrentListWithSortingInfo(f32* center, u32 rgba0, u32 rgba1, f32 radius0, f32 radius1,
                                                  u32 glowType, f32 roll, u8 noZtest, u8 boZSorting);
@@ -277,14 +277,15 @@ void SF_vCopyZBufferZone(s32 iViewport_p);
 void SF_vStoreZBufferZone(s32 iViewport_p);
 f32  SF_fComputeZBufferCoverage(s32 iViewport_p, SF_SSunFlareViewportInfo* spSunFlareViewportInfo);
 
-// GoShaderObject_Glows_Gc.c: SD_TYPE_GLOWS's hooks, and the glow list drawn through its shader
-// object.
+// GoShaderObject_Glows_Gc.c: SD_TYPE_GLOWS's hooks.
 void GlowsRenderData_InitModule(void);
 void GlowsRenderData_CloseModule(void);
 void SD_vShaderObject_Glows_Dynamic_Init(GlowObject* pObj, const void* pDesc);
 void SD_vShaderObject_Glows_Dynamic_Close(GlowObject* pObj);
 void SD_vShaderObject_Glows_Dynamic_Render(GlowObject* pObj);
 void SD_vShaderObject_Glows_Dynamic_Refresh(GlowObject* pObj, GlowDrawDesc* pDesc);
+
+// ColGlow.c: the current glow list, drawn through a shader object.
 void ColGlow_InitModule(void);
 void ColGlow_CloseModule(void);
 void ColGlow_RenderAllGlowInCurrentList(void);

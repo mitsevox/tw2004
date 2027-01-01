@@ -1,6 +1,6 @@
-// LLDisp_Gc.c: the display. Sets up the video mode and the image buffer (both buffer slots share
-// one), keeps the CPU in step with the GPU through FIFO break points, sets the viewport and copies
-// each finished frame out.
+// LLDisp_Gc.c: the display. Sets up the video mode, GX and the image buffer shown on the TV, keeps the
+// CPU in step with the GPU through a FIFO break point, and starts and ends each frame. Also stops or
+// resets the console.
 
 #include "engine.h"
 #include "game.h"
@@ -9,37 +9,42 @@
 #include "core/startup.h"
 #include "pad.h"
 
-GXRenderModeObj lbl_801A2464;          // the video mode
-GXTexRegion lbl_801A2364[16];          // the texture cache, in 32 KB regions
-volatile DispSync gDispSync;          // volatile: the GX and VI callbacks change it
-u8  lbl_80281BAC;                      // set once fn_800072E8 has stopped the disc and the audio
+#define DISP_NUM_TEX_CACHE_REGIONS 16
+#define DISP_TEX_CACHE_REGION_SIZE 0x8000
+#define DISP_GX_FIFO_SIZE 0x64000           // in bytes
+#define DISP_YUV_BLACK 0x10801080           // two black pixels of an image buffer
+#define DISP_CACHED_TO_UNCACHED 0x40000000  // from an address to the one that bypasses the CPU cache
+
+static GXRenderModeObj gDispRenderMode;     // the video mode
+static GXTexRegion gDispTexCacheRegions[DISP_NUM_TEX_CACHE_REGIONS];  // never given to GX
+static volatile DispSync gDispSync;         // volatile: the GX and VI callbacks change it
+static u8 gbDispDiscAndAudioStopped;
 void* gDispImageBuffers[2];
 struct GXFifoObj* gpGXFifo;
 u32 gGXFifoPeak;
-u32 lbl_80281B98;                      // bits per pixel of the frame: 16 or 24
-void* lbl_80281B94;                    // GX's command FIFO memory
-u32 lbl_80281B90;                      // one image buffer's size in bytes
+static u32 gDispDepthBits;                  // bits per pixel of the depth buffer; 24 in every mode
+static void* gpDispGXFifoMemory;
+static u32 gDispImageBufferSize;            // in bytes
 u8  gbResetButtonPressed;
-u8  lbl_80281B8D;                      // copy the frame's colour, not only its alpha
-u8  lbl_80281B8C;                      // cleared when a frame ends, set when the viewport is set
+static u8 gbDispClearColor;                 // ending a frame clears its color too; never set
+static u8 gbDispFrameStarted;               // a frame is started and not yet ended
 s32 gDispFrameCount;
 
-static void fn_80006A98(void);
-static void fn_80006B4C(void);
-static void fn_800073A8(void);
+static void Displ_InitRenderMode(GXRenderModeObj* pMode);
+static void Displ_InitImageBuffers(void);
+static void Displ_InitGX(void);
+static void Displ_ResetFrameSync(void);
+static void Displ_EnableNextBreakPoint(void);
+static void Displ_PostRetraceCallback(u32 nRetrace);
+static void Displ_BreakPointCallback(void);
+static void Displ_ClearAllImageBuffers(void);
+static void Displ_SetGamma(f32* xGamContBrite);
+static void Displ_ResetFifoPeak(void);
 
-static void fn_800067E4(GXRenderModeObj* pMode);
-static void fn_80006DD0(void);
-static void fn_80006DF4(void);
-static void fn_80006E78(u32 nRetrace);
-static void fn_80006EC8(void);
-static void fn_80007160(void);
-static void fn_80007264(f32* pGamma);
-
-// Resets the console with OSResetSystem's arguments, unless a memory card is busy. With
-// bOnRelease, only once the reset button has been pressed and let go again.
-void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu) {
-    if (CARDGetResultCode(0) == -1 || CARDGetResultCode(1) == -1) return;
+// Blacks the screen and resets the console with OSResetSystem's arguments, unless a memory card is
+// busy. With bOnRelease, only once the reset button has been pressed and let go again.
+void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nResetCode, u8 bForceMenu) {
+    if (CARDGetResultCode(0) == CARD_RESULT_BUSY || CARDGetResultCode(1) == CARD_RESULT_BUSY) return;
     if (bOnRelease) {
         if (gbResetButtonPressed) {
             if (OSGetResetButtonState()) return;
@@ -57,162 +62,167 @@ void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu) {
     VISetBlack(1);
     VIFlush();
     VIWaitForRetrace();
-    PADRecalibrate(0x80000000);
-    PADRecalibrate(0x40000000);
-    PADRecalibrate(0x20000000);
-    PADRecalibrate(0x10000000);
-    OSResetSystem(nReset, nCode, bMenu);
+    PADRecalibrate(PAD_CHAN0_BIT);
+    PADRecalibrate(PAD_CHAN1_BIT);
+    PADRecalibrate(PAD_CHAN2_BIT);
+    PADRecalibrate(PAD_CHAN3_BIT);
+    OSResetSystem(nReset, nResetCode, bForceMenu);
 }
 
-// Picks the video mode: pMode if given, else the interlaced mode for the console's TV format,
-// 512 pixels wide with 16 lines of overscan.
-static void fn_800067E4(GXRenderModeObj* pMode) {
+// Picks the video mode: the interlaced mode for the console's TV format, 512 pixels wide with 16
+// lines of overscan at the top and the bottom. Its one caller gives no pMode.
+static void Displ_InitRenderMode(GXRenderModeObj* pMode) {
     if (pMode != NULL) {
-        lbl_801A2464 = *pMode;
+        gDispRenderMode = *pMode;
         return;
     }
     switch (VIGetTvFormat()) {
-    case 0:
-        lbl_801A2464 = GXNtsc480IntDf;
+    case VI_NTSC:
+        gDispRenderMode = GXNtsc480IntDf;
         break;
-    case 1:
-        lbl_801A2464 = GXPal528IntDf;
+    case VI_PAL:
+        gDispRenderMode = GXPal528IntDf;
         break;
-    case 2:
-        lbl_801A2464 = GXMpal480IntDf;
+    case VI_MPAL:
+        gDispRenderMode = GXMpal480IntDf;
         break;
     default:
         OSPanic("LLDisp_Gc.c", 250, "Displ_InitRenderMode: Invalid TV format\n");
         break;
     }
-    lbl_801A2464.fbWidth = SCREEN_WIDTH;
-    GXAdjustForOverscan(&lbl_801A2464, &lbl_801A2464, 0, 16);
+    gDispRenderMode.fbWidth = SCREEN_WIDTH;
+    GXAdjustForOverscan(&gDispRenderMode, &gDispRenderMode, 0, 16);
 }
 
-// Takes the image buffer from the bottom of the arena (both buffer slots share it: YUV, two bytes a
-// pixel, rows rounded up to 16 pixels) and gives it to the disc-error screens.
-static void fn_80006A98(void) {
-    void* pLo;
-    u32 uSize;
-    u32 uArg;
+// Takes the image buffer from the bottom of the arena (YUV, two bytes a pixel, rows rounded up to 16
+// pixels), puts it in both of the buffer slots and gives it to the disc-error screens.
+static void Displ_InitImageBuffers(void) {
+    void* pArenaLo;
+    int nSize;
 
-    pLo = OSGetArenaLo();
+    pArenaLo = OSGetArenaLo();
     OSGetArenaHi();
-    uSize = (u16)((lbl_801A2464.fbWidth + 15) & ~15) * lbl_801A2464.xfbHeight * 2;
-    gDispImageBuffers[0] = (void*)(((uptr)pLo + 31) & ~31);
+    nSize = (u16)((gDispRenderMode.fbWidth + 15) & ~15) * gDispRenderMode.xfbHeight * 2;
+    gDispImageBuffers[0] = (void*)(((uptr)pArenaLo + 31) & ~31);
     gDispImageBuffers[1] = gDispImageBuffers[0];
     gDispSync.nFramesDrawn = 0;
     gDispSync.nFramesStarted = 0;
-    gDispSync.nBuf = 0;
-    // fake match: uArg, a copy of uSize for the call, gives EA's mr r30 after the size's store
-    uArg = lbl_80281B90 = uSize;
-    OSSetArenaLo((void*)(((uptr)gDispImageBuffers[1] + uSize + 31) & ~31));
-    fn_800B694C(lbl_801A2464.fbWidth, lbl_801A2464.xfbHeight, uArg);
-    fn_800B6C0C(gDispImageBuffers[0]);
+    gDispSync.nImageBuffer = 0;
+    gDispImageBufferSize = nSize;
+    OSSetArenaLo((void*)(((uptr)gDispImageBuffers[1] + nSize + 31) & ~31));
+    DiscError_Init(gDispRenderMode.fbWidth, gDispRenderMode.xfbHeight, nSize);
+    DiscError_SetFrameBuffer(gDispImageBuffers[0]);
 }
 
-// Starts GX: its FIFO from the arena, sixteen 32 KB texture cache regions, the viewport, the frame
-// copy for the video mode, and the pixel format (16 bits with anti-aliasing, else 24).
-static void fn_80006B4C(void) {
+// Starts GX: its FIFO from the arena, the viewport, the frame copy for the video mode, and the pixel
+// format with a 24-bit depth buffer (the 16-bit one is for anti-aliased modes, which none of these is).
+// The texture cache regions it fills in are not given to GX.
+static void Displ_InitGX(void) {
     GXColor cClear = {0, 0, 0, 0};
-    f32 aGamma[4] = {1.0f, 1.0f, 1.0f, 0.0f};
-    void* pLo;
+    f32 xGammaValues[4] = {1.0f, 1.0f, 1.0f, 0.0f};
+    void* pArenaLo;
     u32 i;
 
-    pLo = OSGetArenaLo();
+    pArenaLo = OSGetArenaLo();
     OSGetArenaHi();
-    lbl_80281B94 = (void*)(((uptr)pLo + 31) & ~31);
-    OSSetArenaLo((void*)(((uptr)lbl_80281B94 + 0x64000 + 31) & ~31));
-    gpGXFifo = GXInit(lbl_80281B94, 0x64000);
-    for (i = 0; i < 16; i++) {
-        GXInitTexCacheRegion(&lbl_801A2364[i], 0, i * 0x8000, 0, 0x80000 + i * 0x8000, 0);
+    gpDispGXFifoMemory = (void*)(((uptr)pArenaLo + 31) & ~31);
+    OSSetArenaLo((void*)(((uptr)gpDispGXFifoMemory + DISP_GX_FIFO_SIZE + 31) & ~31));
+    gpGXFifo = GXInit(gpDispGXFifoMemory, DISP_GX_FIFO_SIZE);
+    for (i = 0; i < DISP_NUM_TEX_CACHE_REGIONS; i++) {
+        GXInitTexCacheRegion(&gDispTexCacheRegions[i], 0, i * DISP_TEX_CACHE_REGION_SIZE, GX_TEXCACHE_32K,
+                             DISP_NUM_TEX_CACHE_REGIONS * DISP_TEX_CACHE_REGION_SIZE +
+                                 i * DISP_TEX_CACHE_REGION_SIZE,
+                             GX_TEXCACHE_32K);
     }
-    GXSetViewport(0.0f, 0.0f, lbl_801A2464.fbWidth, lbl_801A2464.efbHeight, 0.0f, 1.0f);
-    GXSetScissor(0, 0, lbl_801A2464.fbWidth, lbl_801A2464.efbHeight);
-    GXSetDispCopySrc(0, 0, lbl_801A2464.fbWidth, lbl_801A2464.efbHeight);
-    GXSetDispCopyDst(lbl_801A2464.fbWidth, lbl_801A2464.xfbHeight);
-    GXSetDispCopyYScale((f32)lbl_801A2464.xfbHeight / (f32)lbl_801A2464.efbHeight);
-    GXSetCopyFilter(lbl_801A2464.aa, lbl_801A2464.sample_pattern, 1, lbl_801A2464.vfilter);
-    GXSetZMode(1, 3, 1);
+    GXSetViewport(0.0f, 0.0f, gDispRenderMode.fbWidth, gDispRenderMode.efbHeight, 0.0f, 1.0f);
+    GXSetScissor(0, 0, gDispRenderMode.fbWidth, gDispRenderMode.efbHeight);
+    GXSetDispCopySrc(0, 0, gDispRenderMode.fbWidth, gDispRenderMode.efbHeight);
+    GXSetDispCopyDst(gDispRenderMode.fbWidth, gDispRenderMode.xfbHeight);
+    GXSetDispCopyYScale((f32)gDispRenderMode.xfbHeight / (f32)gDispRenderMode.efbHeight);
+    GXSetCopyFilter(gDispRenderMode.aa, gDispRenderMode.sample_pattern, 1, gDispRenderMode.vfilter);
+    GXSetZMode(1, GX_LEQUAL, 1);
     GXSetColorUpdate(1);
-    GXSetCopyClear(cClear, 0xFFFFFF);
+    GXSetCopyClear(cClear, GX_MAX_Z24);
     GXSetNumChans(1);
-    GXSetCullMode(0);
-    if (lbl_801A2464.aa) {
+    GXSetCullMode(GX_CULL_NONE);
+    if (gDispRenderMode.aa) {
         GXSetDither(1);
-        GXSetPixelFmt(2, 0);
-        lbl_80281B98 = 16;
+        GXSetPixelFmt(GX_PF_RGB565_Z16, GX_ZC_LINEAR);
+        gDispDepthBits = 16;
     } else {
         GXSetDither(1);
-        GXSetPixelFmt(1, 1);
-        lbl_80281B98 = 24;
+        GXSetPixelFmt(GX_PF_RGBA6_Z24, GX_ZC_NEAR);
+        gDispDepthBits = 24;
     }
-    GXCopyDisp(gDispImageBuffers[gDispSync.nBuf], 1);
-    fn_80007264(aGamma);
+    GXCopyDisp(gDispImageBuffers[gDispSync.nImageBuffer], 1);
+    Displ_SetGamma(xGammaValues);
 }
 
-// Clears the frame sync: no break points queued, the GPU not waited on.
-static void fn_80006DD0(void) {
+// Resets the frame sync: no break points queued, no frame being drawn.
+static void Displ_ResetFrameSync(void) {
     gDispSync.bBusy = 0;
-    gDispSync.nPending = 0;
-    gDispSync.nNext = 0;
+    gDispSync.nPendingBreakPoints = 0;
+    gDispSync.nNextBreakPoint = 0;
     gDispSync.nUnread = 0;
-    gDispSync.bBreak = 0;
+    gDispSync.bBreakPointHit = 0;
 }
 
-// Moves the GPU on to the next queued break point, or lets it run and ends the wait.
-static void fn_80006DF4(void) {
-    void* pBreak;
+// Lets the GPU past the break point it stopped at, and ends the wait for it. The ring of queued break
+// points is always empty: with one queued, the GPU would run to that one and the wait go on.
+static void Displ_EnableNextBreakPoint(void) {
+    void* pBreakPoint;
 
-    if (gDispSync.nPending) {
-        pBreak = gDispSync.aBreakPt[gDispSync.nNext++];
-        gDispSync.nPending--;
-        if (gDispSync.nNext == 3) {
-            gDispSync.nNext = 0;
+    if (gDispSync.nPendingBreakPoints) {
+        pBreakPoint = gDispSync.apBreakPoints[gDispSync.nNextBreakPoint++];
+        gDispSync.nPendingBreakPoints--;
+        if (gDispSync.nNextBreakPoint == DISPSYNC_NUM_BREAK_POINTS) {
+            gDispSync.nNextBreakPoint = 0;
         }
-        GXEnableBreakPt(pBreak);
+        GXEnableBreakPt(pBreakPoint);
         return;
     }
     GXDisableBreakPt();
     gDispSync.bBusy = 0;
 }
 
-// VI's post-retrace callback: after a break point was hit, move on to the next one.
-static void fn_80006E78(u32 nRetrace) {        // nRetrace: VI's retrace count, unused
-    if (gDispSync.bBreak) {
+// Called after each of the TV's retraces: once the GPU has reached the break point, the frame is drawn
+// and the GPU is let past it.
+static void Displ_PostRetraceCallback(u32 nRetrace) {
+    if (gDispSync.bBreakPointHit) {
         gDispSync.nFramesDrawn++;
-        fn_80006DF4();
-        gDispSync.bBreak = 0;
+        Displ_EnableNextBreakPoint();
+        gDispSync.bBreakPointHit = 0;
     }
 }
 
-// GX's break-point callback.
-static void fn_80006EC8(void) {
-    gDispSync.bBreak = 1;
+// Called when the GPU reaches the break point.
+static void Displ_BreakPointCallback(void) {
+    gDispSync.bBreakPointHit = 1;
 }
 
-// Starts a frame (the flag Displ_FrameEnd checks) and sets the viewport to the whole frame, jittered
-// for the field in field rendering.
+// Starts a frame (Displ_FrameEnd does nothing without it) and sets the viewport to the whole frame.
+// The jittered viewport is never used: none of the video modes renders by field.
 void Displ_FrameStart(void) {
-    lbl_80281B8C = 1;
-    if (lbl_801A2464.field_rendering) {
-        GXSetViewportJitter(0.0f, 0.0f, lbl_801A2464.fbWidth, lbl_801A2464.efbHeight, 0.0f, 1.0f,
+    gbDispFrameStarted = 1;
+    if (gDispRenderMode.field_rendering) {
+        GXSetViewportJitter(0.0f, 0.0f, gDispRenderMode.fbWidth, gDispRenderMode.efbHeight, 0.0f, 1.0f,
                             ((gDispSync.nFramesStarted - gDispSync.nFramesDrawn) & 1) ^ VIGetNextField());
         gDispSync.nFramesStarted++;
     } else {
-        GXSetViewport(0.0f, 0.0f, lbl_801A2464.fbWidth, lbl_801A2464.efbHeight, 0.0f, 1.0f);
+        GXSetViewport(0.0f, 0.0f, gDispRenderMode.fbWidth, gDispRenderMode.efbHeight, 0.0f, 1.0f);
     }
     GXInvalidateVtxCache();
 }
 
 // Ends the frame: waits for the last one to be drawn, sets a break point at the end of this one's
-// commands and copies the frame into the current image buffer.
+// commands and copies it into the image buffer. The copy clears the depth and alpha for the next
+// frame; the color stays, as gbDispClearColor is never set.
 void Displ_FrameEnd(void) {
     void* pRead;
     void* pWrite;
 
-    if (fn_80007258()) {
-        lbl_80281B8C = 0;
+    if (Displ_IsBetweenFrameStartAndEnd()) {
+        gbDispFrameStarted = 0;
         while (gDispSync.bBusy) {
         }
         GXSetDrawDone();
@@ -223,67 +233,68 @@ void Displ_FrameEnd(void) {
         GXEnableBreakPt(pWrite);
         Displ_RestoreInterrupts();
         PostFx_CopyScreen();
-        GXSetZMode(1, 3, 1);
+        GXSetZMode(1, GX_LEQUAL, 1);
         GXSetAlphaUpdate(1);
-        if (lbl_80281B8D) {
+        if (gbDispClearColor) {
             GXSetColorUpdate(1);
         } else {
             GXSetColorUpdate(0);
         }
-        GXCopyDisp(gDispImageBuffers[gDispSync.nBuf], 1);
+        GXCopyDisp(gDispImageBuffers[gDispSync.nImageBuffer], 1);
         GXSetColorUpdate(1);
         GXSetAlphaUpdate(0);
         gDispFrameCount++;
     }
 }
 
-// Waits until the GPU has drawn up to the last break point.
+// Waits until the GPU has drawn the last frame ended.
 void Displ_WaitForBreakPoint(void) {
     while (gDispSync.bBusy) {
     }
 }
 
-// Clears an image buffer to black (YUV 16, 128), through its uncached address.
-static void fn_800070F4(void* pBuf) {
-    u32* p;
-    u32 n;
+// Clears an image buffer to black, straight into memory and not through the CPU cache.
+static void Displ_ClearImageBuffer(void* pImageBuffer) {
+    u32* pPixels;
+    u32 nWordsLeft;
 
-    p = (u32*)((uptr)pBuf + 0x40000000);
-    for (n = lbl_80281B90 / 4; n != 0; n--) {
-        *p++ = 0x10801080;
+    pPixels = (u32*)((uptr)pImageBuffer + DISP_CACHED_TO_UNCACHED);
+    for (nWordsLeft = gDispImageBufferSize / 4; nWordsLeft != 0; nWordsLeft--) {
+        *pPixels++ = DISP_YUV_BLACK;
     }
 }
 
-// Clears both image buffers to black, then copies the frame (EFB) into each.
-static void fn_80007160(void) {
-    fn_800070F4(gDispImageBuffers[0]);
+// Clears the image buffer to black, then copies the GPU's frame into it, twice as both slots hold the
+// same buffer.
+static void Displ_ClearAllImageBuffers(void) {
+    Displ_ClearImageBuffer(gDispImageBuffers[0]);
     if (gDispImageBuffers[0] != gDispImageBuffers[1]) {
-        fn_800070F4(gDispImageBuffers[1]);
+        Displ_ClearImageBuffer(gDispImageBuffers[1]);
     }
     GXCopyDisp(gDispImageBuffers[0], 1);
     GXCopyDisp(gDispImageBuffers[1], 1);
 }
 
 // Starts the display: the video mode, the image buffer, GX, the frame sync and its callbacks;
-// then, a retrace later (two for some TV modes), clears the image buffers and turns the picture on.
+// then, a retrace later, clears the image buffer and turns the picture on. Returns 0.
 s32 Displ_OpenOnce(void) {
     VIInit();
-    fn_800067E4(NULL);
-    fn_80006A98();
-    VIConfigure(&lbl_801A2464);
-    fn_80006B4C();
-    fn_80006DD0();
-    VISetPostRetraceCallback(fn_80006E78);
-    GXSetBreakPtCallback(fn_80006EC8);
+    Displ_InitRenderMode(NULL);
+    Displ_InitImageBuffers();
+    VIConfigure(&gDispRenderMode);
+    Displ_InitGX();
+    Displ_ResetFrameSync();
+    VISetPostRetraceCallback(Displ_PostRetraceCallback);
+    GXSetBreakPtCallback(Displ_BreakPointCallback);
     VISetNextFrameBuffer(gDispImageBuffers[0]);
     VIWaitForRetrace();
-    if (lbl_801A2464.viTVmode & 1) {
+    if (gDispRenderMode.viTVmode & VI_NON_INTERLACE) {
         VIWaitForRetrace();
     }
-    fn_80007160();
+    Displ_ClearAllImageBuffers();
     VISetBlack(0);
     VIFlush();
-    fn_800073A8();
+    Displ_ResetFifoPeak();
     return 0;
 }
 
@@ -294,43 +305,44 @@ s32 Displ_CloseOnce(void) {
 void Displ_WaitFrameEmpty(void) {
 }
 
-u8 fn_80007258(void) {
-    return lbl_80281B8C;
+u8 Displ_IsBetweenFrameStartAndEnd(void) {
+    return gbDispFrameStarted;
 }
 
 void Displ_EndFrameEmpty(void) {
 }
 
-// Picks the frame copy's gamma from the average of three values: 1.0 below 1.7, 1.7 up to 2.2,
-// else 2.2 (GX's gamma 0, 1, 2).
-static void fn_80007264(f32* pGamma) {
-    int eGamma;
-    f32 fAvg;
+// Sets the gamma frames are copied out with, from the average of the first three values: 1.0 below
+// 1.7, 1.7 up to 2.2, else 2.2.
+static void Displ_SetGamma(f32* xGamContBrite) {
+    int nGamma;
+    f32 fAverage;
 
-    eGamma = 0;
-    fAvg = (pGamma[2] + (pGamma[0] + pGamma[1])) / 3.0f;
-    if (fAvg >= 1.7f && fAvg < 2.2f) {
-        eGamma = 1;
-    } else if (fAvg >= 2.2f) {
-        eGamma = 2;
+    nGamma = GX_GM_1_0;
+    fAverage = (xGamContBrite[2] + (xGamContBrite[0] + xGamContBrite[1])) / 3.0f;
+    if (fAverage >= 1.7f && fAverage < 2.2f) {
+        nGamma = GX_GM_1_7;
+    } else if (fAverage >= 2.2f) {
+        nGamma = GX_GM_2_2;
     }
-    GXSetDispCopyGamma(eGamma);
+    GXSetDispCopyGamma(nGamma);
 }
 
 s32 Displ_GetDepthBits(void) {
-    return lbl_80281B98;
+    return gDispDepthBits;
 }
 
-// Stops the disc and silences the streamed audio, then flags it (fn_80007320).
-void fn_800072E8(void) {
+// Cancels every disc read and silences the audio streamed from the disc; Displ_IsDiscAndAudioStopped
+// answers 1 after it.
+void Displ_StopDiscAndAudio(void) {
     DVDCancelAll();
     AISetStreamVolLeft(0);
     AISetStreamVolRight(0);
-    lbl_80281BAC = 1;
+    gbDispDiscAndAudioStopped = 1;
 }
 
-u8 fn_80007320(void) {
-    return lbl_80281BAC;
+u8 Displ_IsDiscAndAudioStopped(void) {
+    return gbDispDiscAndAudioStopped;
 }
 
 // Leaves one level of Displ_DisableInterrupts: interrupts come back on when the last level is left.
@@ -349,7 +361,7 @@ void Displ_DisableInterrupts(void) {
     *gpInterruptsOffDepth += 1;
 }
 
-// Resets the FIFO high-water mark (GxUtil_UpdateFifoPeak raises it).
-static void fn_800073A8(void) {
+// Clears the most the command FIFO has held (GxUtil_UpdateFifoPeak raises it).
+static void Displ_ResetFifoPeak(void) {
     gGXFifoPeak = 0;
 }

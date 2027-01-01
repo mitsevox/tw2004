@@ -39,8 +39,8 @@ Objects delivered by UStream
 | `txf2` | FEtm_vStreamCallback | asm | none seen | asm |
 | `load` | FEtm_vLoadScreenStreamCallback | asm | none seen | asm |
 | `Cnet` | Network_DownloadDataPNB | asm | none seen | asm; dispatches the course's sub-chunks to the loaders registered with `Network_RegisterLoadNetworkCallback` (below) |
-| `txf ` | fn_80010180 | asm | none seen | asm; `TXG ` texture groups, [formats/txg-textures.md](formats/txg-textures.md) |
-| `sfn ` | fn_800125BC | sweep | none seen | asm |
+| `txf ` | TG_vStreamCallback | asm | none seen | asm; `TXG ` texture groups, [formats/txg-textures.md](formats/txg-textures.md) |
+| `sfn ` | FO_LoadFontStreamCallback | sweep | none seen | asm |
 | `SAC ` | Character_LoadSacFromStream | char.c (sweep block) | swapped: AnimLib_MergeOverlay > SKA_SwapClip > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CLB ` (2) | Character_ClubStreamCallbackIG, Character_ClubStreamCallbackFE | char.c (asm) | swapped: Character_CreateClubSkinSet > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CHR ` (2) | Character_GolferStreamCallbackIG, Character_GolferStreamCallbackFE | char.c (asm) | swapped: Character_LoadTextures > BYTESWAP_SWAPDATA | little-endian on disc |
@@ -110,8 +110,8 @@ Other byte-order facts
 ----------------------
 
 - SharedFileIO.c:101: `gSFIODefaultDescriptor` is a big-endian BMP header (128x128, 8-bit).
-- `stwbrx` (a byte-reversed store) appears at 0x80056248 and 0x8005638C (the picture decoder after
-  Ball.c) and 0x800B96C8 (rcmp_mad_codec.c): those write little-endian data (asm, not looked into).
+- A MAD chunk's header is little-endian: MAD_ReadNextChunk (rcmp_mad_codec.c) swaps a movie's rate,
+  width and height in place, and PictInt_Decode (LLPictInt.c) swaps a picture file's and swaps them back.
 - Other callers of the swap routines, not reached from a handler above: AnimStream.c (SKA_UnpackSwappedName),
   Skeleton.c (fn_80028564), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
   (CharSlider_CreateDefinitionsFromMem), GoGrass.c (Grass_LoadNetworkData).

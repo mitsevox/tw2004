@@ -17,10 +17,12 @@ typedef struct LLPict {
 } LLPict;
 LAYOUT_ASSERT(LLPict, 0x74);
 
-// A "MADk" picture file (its header is little-endian; PictInt_Decode swaps it in place while it
-// works and back after).
-typedef struct PictFile {
-    u32  uMagic;                // 0x00  'MADk'
+// A MAD chunk: one coded picture. A 'MADk' picture file is one, and a movie is a series of them. The
+// numbers in its header are little-endian: MAD_ReadNextChunk swaps a movie's, and PictInt_Decode a
+// picture file's while it works, then swaps them back.
+typedef struct MadChunk {
+    u32  uType;                 // 0x00  'MADk': coded on its own; 'MADm', 'MADe': as changes to the
+                                //       reference frame (MAD_DecodeFrame)
     u8   unk4[0xC - 0x4];
     u32  uRate;                 // 0x0C  the movie's frames per second, 16.16 (MAD_GetNextFrame)
     s16  nWidth;                // 0x10
@@ -29,42 +31,47 @@ typedef struct PictFile {
     u8   nQuality;              // 0x15  scales the decoder's quantizer (MAD_initdecode)
     u8   unk16[2];
     u8   aData[4];              // 0x18  the coded picture (any length)
-} PictFile;
+} MadChunk;
 
-// A decoded frame of the MAD codec (rcmp_mad_codec.c, MAD_GetNextFrame): the same three planes.
-typedef struct PictFrame {
-    s32  nWidth;                // 0x00
-    s32  nHeight;               // 0x04
-    u8*  pPixels;               // 0x08
-    u32  nRefs;                 // 0x0C  1 or 2 when handed out; back to the free list at 0
-} PictFrame;
+// A frame the movie decoder decodes into: the same three planes as an LLPict, but in plain rows.
+typedef struct MAD_Frame {
+    u32  nWidth;                // 0x00
+    u32  nHeight;               // 0x04
+    u8*  pPixels;               // 0x08  Y (nWidth * nHeight), then U and V (a quarter of that each)
+    u32  nRefs;                 // 0x0C  how many still need it; at 0 it is free (MAD_ReleaseFrame)
+} MAD_Frame;
+LAYOUT_ASSERT(MAD_Frame, 0x10);
 
-// The MAD movie decoder (rcmp_mad_codec.c; 0x50 bytes): six frames, each either in use or free.
-typedef struct MadDecoder {
-    u8   bFirst;                // 0x00  the frames are not allocated yet
-    f32  fFrameTime;            // 0x04  milliseconds per frame
+#define MAD_NUM_FRAMES 6
+
+// The MAD movie decoder (rcmp_mad_codec.c). Its frames move between two lists, whose slots are NULL
+// when empty.
+typedef struct MAD_Codec {
+    u8   bFirstChunk;           // 0x00  set until the first chunk: the frames are not allocated yet
+    f32  fUnreadFrameTime;      // 0x04  milliseconds per frame
     s32  nRate;                 // 0x08  frames per second, 16.16
     s16  nWidth;                // 0x0C
     s16  nHeight;               // 0x0E
-    PictFrame* pLast;           // 0x10  the last key or 'MADm' frame, the next one's reference
-    u8   nEnd;                  // 0x14  MAD_IsAtEnd tests it for 2
-    s32  nFiles;                // 0x18  files read
-    PictFrame* pFrames;         // 0x1C  the six frames' memory
-    PictFrame* apUsed[6];       // 0x20
-    PictFrame* apFree[6];       // 0x38
-} MadDecoder;
-LAYOUT_ASSERT(MadDecoder, 0x50);
+    MAD_Frame* pReference;      // 0x10  the last 'MADk' or 'MADm' frame, which the next may be coded
+                                //       against; NULL: none
+    u8   nEndReads;             // 0x14  reads past the movie's end, counted to 2; always 0
+                                //       (MAD_ReadNextChunk)
+    s32  nUnreadChunks;         // 0x18  chunks read
+    MAD_Frame* pFrames;         // 0x1C  the frames, one block
+    MAD_Frame* apUsed[MAD_NUM_FRAMES];  // 0x20  the frames in use
+    MAD_Frame* apFree[MAD_NUM_FRAMES];  // 0x38  the frames free to decode into
+} MAD_Codec;
+LAYOUT_ASSERT(MAD_Codec, 0x50);
 
-// rcmp_mad_codec.c: the decoder LLPict_Gc.c runs a movie with.
-int  MAD_InitDecoder(MadDecoder* p);                        // reset it for a new movie; 1
-void MAD_CloseDecoder(MadDecoder* p);                       // free its frames
-u8   MAD_IsAtEnd(MadDecoder* p);                            // the movie has ended
-PictFrame* MAD_GetNextFrame(MadDecoder* p, PictFile* pFile);  // the next frame, or NULL
-void MAD_ReleaseFrame(MadDecoder* p, PictFrame* pFrame);    // give a frame back
-// rcmp_mad_codec.c: the function every movie's MAD files are read from (one for all movies)
-void MAD_SetReadCallback(PictFile* (*pfnRead)(void* pArg), void* pArg);
+// rcmp_mad_codec.c
+void MAD_SetReadCallback(MadChunk* (*pfnRead)(void* pArg), void* pArg);     // what gives the next chunk
+int  MAD_InitCodec(MAD_Codec* pCodec);              // gets it ready for a new movie; always 1
+void MAD_ShutdownCodec(MAD_Codec* pCodec);          // frees its frames
+MAD_Frame* MAD_GetNextFrame(MAD_Codec* pCodec, MadChunk* pChunk);   // or NULL; pChunk is always NULL
+void MAD_ReleaseFrame(MAD_Codec* pCodec, MAD_Frame* pFrame);        // gives a frame back
+u8   MAD_IsAtEnd(MAD_Codec* pCodec);                // always 0
 // maddec.c: start a picture (motion 0: a key frame, 1: coded against the reference), then decode
-// one macroblock into dest_y / dest_cb / dest_cr (src_*: the reference, NULL for a key frame)
+// one macroblock into dest_y / dest_cb / dest_cr (src_*: the reference, not read for a key frame)
 void MAD_initdecode(u8* src, int motion, int quality);
 void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* dest_cb, u8* dest_cr,
                           int width);
@@ -114,45 +121,41 @@ extern u32 madvlctbl3[256];    // and after six
 extern s32 madquant[64];       // maddec.c: the quantizer for this picture
 extern s32 idctinput[64];      // madidct.c: a block's coefficients, dequantized, by columns
 
-// What LLVideo.c hands LLPict_Gc.c for a movie: the decoder (Pict_OpenMovie makes it, 0x50 bytes)
-// and its current frame.
+// What a movie's picture is decoded with (LLPict_Gc.c).
 typedef struct PictStream {
-    MadDecoder* pDecoder;       // 0x00  Pict_OpenMovie allocates it
-    PictFrame* pFrame;          // 0x04
+    MAD_Codec* pCodec;          // 0x00  Pict_OpenMovie allocates it
+    MAD_Frame* pFrame;          // 0x04  the frame decoded last, held until the next; NULL: none
 } PictStream;
+LAYOUT_ASSERT(PictStream, 0x8);
 
-// LLPict_Gc.c: the planes of a picture and of a frame.
-u8*  Pict_GetPlaneV(LLPict* pPict);    // V
-u8*  Pict_GetPlaneU(LLPict* pPict);    // U
-u8*  Pict_GetPlaneY(LLPict* pPict);    // Y
-u8*  PictFrame_GetPlaneV(PictFrame* pFrame);    // V
-u8*  PictFrame_GetPlaneU(PictFrame* pFrame);    // U
-u8*  PictFrame_GetPlaneY(PictFrame* pFrame);    // Y
-// A movie's picture and decoder (LLVideo.c): pfnRead(pArg) hands the decoder its next data.
-void Pict_Free(LLPict* pPict);        // frees the picture and its pixels (NULL: nothing)
+// LLPict_Gc.c
 void Pict_InitModule(void);
 void Pict_CloseModule(void);
-void Pict_AfterFree(void);                 // empty
-void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, PictFile* (*pfnRead)(void* pArg),
+LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize);    // a picture from a 'MADk' file, or NULL
+void Pict_Destroy(LLPict* pPict);           // frees the picture and its pixels (NULL: nothing)
+void Pict_AfterDestroy_Empty(void);
+// The planes of a picture and of a decoded frame.
+u8*  Pict_GetPlaneV(LLPict* pPict);
+u8*  Pict_GetPlaneU(LLPict* pPict);
+u8*  Pict_GetPlaneY(LLPict* pPict);
+u8*  Pict_GetFramePlaneV(MAD_Frame* pFrame);
+u8*  Pict_GetFramePlaneU(MAD_Frame* pFrame);
+u8*  Pict_GetFramePlaneY(MAD_Frame* pFrame);
+// A movie's picture and decoder: pfnRead(pArg) hands the decoder its next chunk, or NULL.
+void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, MadChunk* (*pfnRead)(void* pArg),
                     void* pArg);
 void Pict_CloseMovie(LLPict* pPict, PictStream* pStream);
-void Pict_StartMovie(LLPict* pPict, PictStream* pStream);                     // empty
+void Pict_StartMovie_Empty(LLPict* pPict, PictStream* pStream);
 void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream);
-u8   Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream);
-u8   Pict_NextMovieFrame(LLPict* pPict, PictStream* pStream);
-void Pict_OnFirstMovieFrame(LLPict* pPict, PictStream* pStream, int n2);             // empty
+u8   Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream);     // always 0
+u8   Pict_DecodeNextMovieFrame(LLPict* pPict, PictStream* pStream);     // 0: no frame
+void Pict_FirstMovieFrame_Empty(LLPict* pPict, PictStream* pStream, int nUnused);
 void Pict_CopyMovieFrame(LLPict* pPict, PictStream* pStream);
-
-// LLPict_Gc.c's work buffer for copying planes: points at a pointer Pict_InitModule fills (2048 bytes).
-extern void** gpPictWorkBuffer;
-
-// A picture from a "MADk" file in memory (LLPict_Gc.c).
-LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize);
 
 // LLPictInt.c
 void    PictInt_InitModule(void);           // nothing to do
 void    PictInt_CloseModule(void);          // nothing to do
-LLPict* PictInt_Decode(PictFile* pFile);
+LLPict* PictInt_Decode(MadChunk* pFile);
 
 // maddeca.c: decodes a block's coefficients into idctinput; the count up to the last one coded
 #define MAD_DC_ONLY 1       // madvlcdecode's result for a block with only its DC coefficient

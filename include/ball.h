@@ -396,6 +396,14 @@ u8   Ter_CheckForObjectCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f3
 
 // ---- the ball (Ball.c) ----------------------------------------------------------------------
 
+// How wet the turf is (Physics_SetWetScaleByType), from slow to fast. Nothing sets the two above dry.
+enum {
+    TURF_SOAKED = 0,            // heavy rain
+    TURF_WET = 1,               // light rain
+    TURF_DRY = 2,
+    TURF_NUM_SETTINGS = 5
+};
+
 // One club's carry for a shot kind, in yards: fDist[0] at power 0.1 up to fDist[10] at 1.1
 // (fDist[9], full power, is the club's reach). Ball.c's gClubRows1..7 hold one per club, 0..24.
 typedef struct ClubRow {
@@ -420,7 +428,7 @@ void Physics_TimedSimulation(Ball* pBall, f32 fSeconds, f32 fTick);
 u8   Physics_SetBallPosition(Ball* pBall, f32* pPos);
 u8   Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer);  // a fresh ball for a player at a point
 void Physics_SetNoRandomRolls(u8 b);
-void Physics_SetWetScaleByType(int n);                  // how wet the turf is: 0 the wettest, 2 dry
+void Physics_SetWetScaleByType(int n);                  // how wet the turf is (TURF_*)
 void Physics_SetGreenSpeedByType(int n);
 void Physics_SetFairwaySpeedByType(int n);
 void Physics_SetRoughLengthByType(int n);

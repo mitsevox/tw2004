@@ -1058,7 +1058,7 @@ void SW_vUIRender3D(int nPlayer) {
             RenderState_SetCameraMatrices();
             RenderState_SetViewport(RC_spGetCurrentRenderCtx());
             RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
-            RenderState_SetBlendFactors(4, 5);
+            RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
             DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
             DS_vEnableZBufferUpdate(0);
             if (pObj->nTargetState == CHARANIM_BACKSWING) {

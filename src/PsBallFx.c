@@ -628,7 +628,7 @@ void PsBallFx_Draw(void) {
     RenderState_SetClipMode(GX_CLIP_ENABLE);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetBlendFactors(1, 1);
+    RenderState_SetBlendFactors(GX_BL_ONE, GX_BL_ONE);
     RenderState_Flush();
     if (gpPsBallFxState->aVertCounts[0] > 2) {
         RenderState_SetBankTexture(gpPsBallFxState->pBank, gpPsBallFxState->pTex);

@@ -104,11 +104,11 @@ static VideoChunk* LLVideo_QueueRemove(VideoQueue* pQueue) {
     return pChunk;
 }
 
-// The movie decoder's read function (Pict_OpenMovie passes it; MAD_ReadNextFile calls it): takes
+// The movie decoder's read function (Pict_OpenMovie passes it; MAD_ReadNextChunk calls it): takes
 // the movie's next MAD file off the queue (a chunk and the nMore chunks after it) and returns it
 // copied into one new buffer, which MAD_GetNextFrame frees. When the queue runs dry first, the
 // chunks taken so far are given back (the file is lost), bStarved is set and NULL is returned.
-static PictFile* LLVideo_ReadNextFile(void* pArg) {
+static MadChunk* LLVideo_ReadNextFile(void* pArg) {
     Video* pVideo = pArg;
     VideoChunk* apChunk[32];
     u8* pData;
@@ -143,7 +143,7 @@ static PictFile* LLVideo_ReadNextFile(void* pArg) {
         pDst += apChunk[i]->uSize;
         LLVideo_ChunkReleaseBuffer(apChunk[i]);
     }
-    return (PictFile*)pData;
+    return (MadChunk*)pData;
 }
 
 static Video* LLVideo_Create(void);
@@ -205,13 +205,13 @@ static void LLVideo_DarkenScreen(int nFlags) {
         } else {
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
-        RenderState_SetBlendFactors(4, 5);
+        RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         RenderView_SetUseCurrentMatrices(0);
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         RenderState_Flush();
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, NULL, 2);
         Input_vUpdate();
         Displ_FrameEnd();
         DL_vWaitForEndOfDrawing();
@@ -320,7 +320,7 @@ static void LLVideo_Start(Video* pVideo) {
     pVideo->nFrame = -1;
     pVideo->bEnded = 0;
     pVideo->bStarved = 0;
-    Pict_StartMovie(&pVideo->pict, &pVideo->stream);
+    Pict_StartMovie_Empty(&pVideo->pict, &pVideo->stream);
     LLVideo_SetLastFrameTime(pVideo);
     LLVideo_PreloadQueue(pVideo);
 }
@@ -332,10 +332,10 @@ static void LLVideo_SetLastFrameTime(Video* pVideo) {
 }
 
 // Runs every movie once (each pass of LLVideo_RunPlayback): each running movie whose next frame is
-// due takes the decoder's next frame into its picture (Pict_NextMovieFrame, Pict_CopyMovieFrame;
+// due takes the decoder's next frame into its picture (Pict_DecodeNextMovieFrame, Pict_CopyMovieFrame;
 // the first frame also sizes the picture and starts the movie's sound, Aud_StartMovie). A movie
 // whose read found the queue dry (bStarved) is stopped and marked ended at its next due frame. The
-// end test beside it (Pict_IsMovieAtEnd) always answers 0 (rcmp_mad_codec.c's MAD_ReadNextFile
+// end test beside it (Pict_IsMovieAtEnd) always answers 0 (rcmp_mad_codec.c's MAD_ReadNextChunk
 // never sets the end count), so a movie ends only when it is starved: normally once the stream has
 // delivered the whole file, but also mid-movie if the disc falls behind the decoder.
 static void LLVideo_UpdateAll(void) {
@@ -349,12 +349,12 @@ static void LLVideo_UpdateAll(void) {
             if (pVideo->bStarved || Pict_IsMovieAtEnd(&pVideo->pict, &pVideo->stream)) {
                 pVideo->bEnded = 1;
                 LLVideo_Stop(pVideo);
-            } else if (Pict_NextMovieFrame(&pVideo->pict, &pVideo->stream)) {
+            } else if (Pict_DecodeNextMovieFrame(&pVideo->pict, &pVideo->stream)) {
                 pVideo->nFrame++;
                 if (!pVideo->bFirstFrame) {
                     Pict_SizeToMovie(&pVideo->pict, &pVideo->stream);
                     pVideo->bFirstFrame = 1;
-                    Pict_OnFirstMovieFrame(&pVideo->pict, &pVideo->stream, 0);
+                    Pict_FirstMovieFrame_Empty(&pVideo->pict, &pVideo->stream, 0);
                     Aud_StartMovie();
                 }
                 Pict_CopyMovieFrame(&pVideo->pict, &pVideo->stream);
@@ -384,8 +384,8 @@ static void LLVideo_EndPlayback(void) {
 
 // Sets the renderer up for full-screen movie frames: a 512 x 448 render surface, textured draws with
 // no depth writes or test and no alpha test, the scissor and view over the whole screen, no colour.
-// Saves the font add mode (gVideoSlots.nSavedAddMode) and sets add mode 1, fn_80012B2C(1, 1) and text
-// colour 10 on the current font packet. LLVideo_RestoreRender puts it back.
+// Saves the font add mode (gVideoSlots.nSavedAddMode); text is now drawn at once, unsqueezed and in
+// FO_COLOR_GRAY. LLVideo_RestoreRender puts the add mode back.
 static void LLVideo_SetupRender(void) {
     DL_vWaitForEndOfDrawing();
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, 0, DS_WRITE_COLOR,
@@ -400,7 +400,7 @@ static void LLVideo_SetupRender(void) {
     RenderView_SetColor(NULL);
     gpVideoSlots->nSavedAddMode = FO_eGetCurrentAddMode();
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
-    fn_80012B2C(1.0f, 1.0f);
+    FO_SetScreenScale(1.0f, 1.0f);
     FO_vSetCurrentColor(FO_COLOR_GRAY);
 }
 
@@ -410,7 +410,7 @@ static void LLVideo_SetupRender(void) {
 static void LLVideo_RestoreRender(void) {
     DL_vWaitForEndOfDrawing();
     Displ_FrameStart();
-    fn_80012B2C(1.0f, 1.0f);
+    FO_SetScreenScale(1.0f, 1.0f);
     FO_vSetCurrentAddMode(gpVideoSlots->nSavedAddMode);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -473,7 +473,7 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
         }
         RenderState_SetPicture(&pVideo->pict);
         RenderState_Flush();
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
         while (TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), tFrame) < 1.0f / 33.0f) {
         }
         Displ_FrameEnd();
@@ -497,7 +497,7 @@ void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg),
     int nStream;
     Video* pVideo;
 
-    gbVideoFrameWasOpen = fn_80007258();
+    gbVideoFrameWasOpen = Displ_IsBetweenFrameStartAndEnd();
     if (gbVideoFrameWasOpen) {
         Displ_FrameEnd();
     }

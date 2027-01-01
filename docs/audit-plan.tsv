@@ -246,21 +246,21 @@ order	area	file	task	scope	state
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. fn_8012B190	open
 244	Save data	EASBStorage.c	chunk 3/3	fn_8012B27C .. fn_8012CCCC	open
 245	Save data	EASBStorage.c	whole-file review	the whole file	open
-246	Disc	DiscCheck.c	pass	the whole file	open
-247	Disc	DiscError.c	pass	the whole file	open
+246	Disc	SwapDisc.c	pass	the whole file	done
+247	Disc	DiscError.c	pass	the whole file	done
 248	Disc	DiscErrorMessages.c	pass	the whole file	done
 249	Movies	maddeca.c	pass	the whole file	done
 250	Movies	madidct.c	pass	the whole file	done
 251	Movies	LLVideo.c	pass	the whole file	open
 252	Movies	LLPictInt.c	pass	the whole file	done
-253	Movies	LLPict_Gc.c	pass	the whole file	open
-254	Movies	rcmp_mad_codec.c	pass	the whole file	open
+253	Movies	LLPict_Gc.c	pass	the whole file	done
+254	Movies	rcmp_mad_codec.c	pass	the whole file	done
 255	Movies	maddec.c	pass	the whole file	open
 256	Boot and game flow	ScreenClear.c	pass	the whole file	done
 257	Boot and game flow	GoHoleLoader.c	pass	the whole file	done
 258	Boot and game flow	globals.c	pass	the whole file	done
 259	Boot and game flow	Demo.c	pass	the whole file	done
-260	Boot and game flow	GoEntry.c	pass	the whole file	open
+260	Boot and game flow	GoEntry.c	pass	the whole file	done
 261	Boot and game flow	gomainloop.c	chunk 1/2	gomainloop_StrippedFn .. GO_vInitIG	open
 262	Boot and game flow	gomainloop.c	chunk 2/2	GO_vCloseIG .. TI_fConvertTimeDifToSeconds	open
 263	Boot and game flow	gomainloop.c	whole-file review	the whole file	open
@@ -278,14 +278,15 @@ order	area	file	task	scope	state
 273	Shader objects and effects	GoShaderObject_PrelitTexturedLine_Gc.c	pass	the whole file	done
 274	Shader objects and effects	GoShaderObjectContainer_OBFData_Gc.c	pass	the whole file	done
 275	Shader objects and effects	PsMgr.c	pass	the whole file	done
-276	Shader objects and effects	weather.c	pass	the whole file	open
+276	Shader objects and effects	weather.c	pass	the whole file	done
 277	Shader objects and effects	GoShaderObject_Rain_Gc.c	pass	the whole file	open
 278	Shader objects and effects	GoShaderObject_Particle_Gc.c	pass	the whole file	open
 279	Shader objects and effects	GoShaderObject_Grass_Gc.c	pass	the whole file	open
 280	Shader objects and effects	PsBallFx.c	pass	the whole file	open
-281	Shader objects and effects	GoShaderObject_Glows_Gc.c	pass	the whole file	open
+281	Shader objects and effects	GoShaderObject_Glows_Gc.c	pass	the whole file	done
+281	Shader objects and effects	ColGlow.c	pass	the whole file	done
 282	Shader objects and effects	GoShaderObjectCommon_ShaderObjectsData_Gc.c	pass	the whole file	open
-283	Shader objects and effects	DynamicRenderingBuffer.c	pass	the whole file	open
+283	Shader objects and effects	GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	pass	the whole file	done
 284	Shader objects and effects	GoShaderObject_PrelitRGBAUVAnimation_Gc.c	pass	the whole file	done
 284	Shader objects and effects	GoShaderObject_PrelitTexturedMorph_Gc.c	pass	the whole file	done
 285	Shader objects and effects	GoShaderObject_PrelitUVAnimation_Gc.c	pass	the whole file	open
@@ -300,14 +301,14 @@ order	area	file	task	scope	state
 294	Rendering	GoFog.c	pass	the whole file	done
 295	Rendering	LLFont.c	pass	the whole file	open
 296	Rendering	RenderAccessors.c	pass	the whole file	done
-297	Rendering	LLTexGrp.c	pass	the whole file	open
-298	Rendering	SunFlr_Gc.c	pass	the whole file	open
-299	Rendering	LLDisp_Gc.c	pass	the whole file	open
+297	Rendering	LLTexGrp.c	pass	the whole file	done
+298	Rendering	SunFlr_Gc.c	pass	the whole file	done
+299	Rendering	LLDisp_Gc.c	pass	the whole file	done
 300	Rendering	LLTex.c	pass	the whole file	open
 301	Rendering	SFXGlow.c	pass	the whole file	done
-302	Rendering	GoCamera.c	pass	the whole file	open
+302	Rendering	GoCamera.c	pass	the whole file	done
 303	Rendering	LLObj_Gc.c	pass	the whole file	open
-304	Rendering	UFont.c	pass	the whole file	open
+304	Rendering	UFont.c	pass	the whole file	done
 305	Rendering	GoLighting.c	pass	the whole file	open
 306	Rendering	UObject3D.c	pass	the whole file	done
 307	Rendering	GxUtil.c	pass	the whole file	done
@@ -316,14 +317,14 @@ order	area	file	task	scope	state
 310	Rendering	GlowMgr.c	pass	the whole file	done
 311	Rendering	BallGlow.c	pass	the whole file	done
 312	Rendering	GoLightFogEnv.c	pass	the whole file	done
-313	Rendering	LLDisSt_Gc.c	pass	the whole file	open
+313	Rendering	LLDisSt_Gc.c	pass	the whole file	done
 314	Rendering	GoBallShadow.c	pass	the whole file	done
 315	Rendering	goballfx.c	pass	the whole file	done
 316	Rendering	SunFlr.c	pass	the whole file	open
-317	Rendering	LLPrims_Gc.c	pass	the whole file	open
+317	Rendering	LLPrims_Gc.c	pass	the whole file	done
 318	Rendering	GoGreenGrid.c	pass	the whole file	open
 319	Rendering	DepthField.c	pass	the whole file	done
-320	Rendering	GoBreakLine.c	pass	the whole file	open
+320	Rendering	GoBreakLine.c	pass	the whole file	done
 321	Rendering	GoPostFx.c	pass	the whole file	open
 322	Rendering	shadow.c	pass	the whole file	open
 323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_StrippedFn .. Ter_LODStepsFromDistances	open

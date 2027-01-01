@@ -17,7 +17,7 @@ void SD_vShaderObject_PrelitTexturedLine_Dynamic_Init(DynRenderObject* pObj, con
 
 // Free the object's buffer.
 void SD_vShaderObject_PrelitTexturedLine_Dynamic_Close(DynRenderObject* pObj) {
-    DynRenderBuffer_Free(pObj->pBuf);
+    DynRenderBuffer_Destroy(pObj->pBuf);
 }
 
 // Draw each draw in the object's buffer as one primitive of its kind.

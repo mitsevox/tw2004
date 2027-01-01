@@ -11,8 +11,8 @@ LF_SLightFogEnvMgr* gpLightFogEnvMgr = &gLightFogEnvMgr;
 
 static void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* spLightFogEnvironment_p);
 static void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* spLightFogEnvironment_p);
-static f32 LF_fComputeAngleBetweenLightAndCamera(s32 eLightIndex_p, CamLens* spCamera_p);
-static f32 LI_fComputeAngleBetweenLightAndCamera(GoLight* spLight_p, CamLens* spCamera_p);
+static f32 LF_fComputeAngleBetweenLightAndCamera(s32 eLightIndex_p, CA_SCamera* spCamera_p);
+static f32 LI_fComputeAngleBetweenLightAndCamera(GoLight* spLight_p, CA_SCamera* spCamera_p);
 
 void LF_vInitModule(void) {
     int iLightFogEnvironment;
@@ -176,13 +176,13 @@ static void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* spLightFogEnvir
     LI_FreeLightFogEnvironment_Empty(spLightFogEnvironment_p);
 }
 
-static f32 LF_fComputeAngleBetweenLightAndCamera(s32 eLightIndex_p, CamLens* spCamera_p) {
+static f32 LF_fComputeAngleBetweenLightAndCamera(s32 eLightIndex_p, CA_SCamera* spCamera_p) {
     return LI_fComputeAngleBetweenLightAndCamera(
             LF_spGetCurrentLightFogEnvironment()->group.apLights[eLightIndex_p], spCamera_p);
 }
 
 // The angle between the camera's view direction and the direction toward a directional light, in
 // radians.
-static f32 LI_fComputeAngleBetweenLightAndCamera(GoLight* spLight_p, CamLens* spCamera_p) {
+static f32 LI_fComputeAngleBetweenLightAndCamera(GoLight* spLight_p, CA_SCamera* spCamera_p) {
     return acosf(LLMath_DotProduct3(spCamera_p->mViewToWorld[2], spLight_p->u.directional.vDirection));
 }
