@@ -151,8 +151,8 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             // Reset: wait for the display to finish, black the screen for two frames,
             // recalibrate all four pads and restart (EXITMODE_RESET: a hot reset to the console's menu).
             Displ_WaitForBreakPoint();
-            fn_800072E8();
-            while (!fn_80007320()) {
+            Displ_StopDiscAndAudio();
+            while (!Displ_IsDiscAndAudioStopped()) {
             }
             GXDrawDone();
             VISetPostRetraceCallback(NULL);
@@ -162,10 +162,10 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             VISetBlack(1);
             VIFlush();
             VIWaitForRetrace();
-            PADRecalibrate(0x80000000);
-            PADRecalibrate(0x40000000);
-            PADRecalibrate(0x20000000);
-            PADRecalibrate(0x10000000);
+            PADRecalibrate(PAD_CHAN0_BIT);
+            PADRecalibrate(PAD_CHAN1_BIT);
+            PADRecalibrate(PAD_CHAN2_BIT);
+            PADRecalibrate(PAD_CHAN3_BIT);
             if (gSession.nExitMode == EXITMODE_RESET) {
                 OSResetSystem(OS_RESET_HOTRESET, 0, 1);
                 return;

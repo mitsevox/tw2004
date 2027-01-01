@@ -497,7 +497,7 @@ void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg),
     int nStream;
     Video* pVideo;
 
-    gbVideoFrameWasOpen = fn_80007258();
+    gbVideoFrameWasOpen = Displ_IsBetweenFrameStartAndEnd();
     if (gbVideoFrameWasOpen) {
         Displ_FrameEnd();
     }

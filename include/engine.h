@@ -658,8 +658,8 @@ void* File_ReadFileToHeap(const char* filename, u32* fileLength, int align);
 #define SCREEN_WIDTH  512
 #define SCREEN_HEIGHT 448
 
-void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nCode, u8 bMenu); // LLDisp_Gc.c: reset the console
-                                        //       (OSResetSystem's arguments) unless a memory card is busy
+// LLDisp_Gc.c: reset the console (OSResetSystem's arguments) unless a memory card is busy.
+void Displ_ResetConsole(u8 bOnRelease, s32 nReset, s32 nResetCode, u8 bForceMenu);
 void Displ_FrameStart(void);            // LLDisp_Gc.c: start a frame, viewport on the whole frame
 void Displ_FrameEnd(void);              // LLDisp_Gc.c: end the frame, copy it to the image buffer
 void Displ_WaitFrameEmpty(void);        // LLDisp_Gc.c: empty; wait loops and frames outside the main
@@ -672,8 +672,8 @@ void LLObj_StartFrame_Empty(void);      // LLObj_Gc.c
 void LLObj_EndFrame_Empty(void);        // LLObj_Gc.c
 extern struct GXFifoObj* gpGXFifo; // LLDisp_Gc.c: the command FIFO (GXInit's)
 extern u32 gGXFifoPeak;                 // LLDisp_Gc.c: the most the FIFO has held (GxUtil_UpdateFifoPeak)
-extern void* gDispImageBuffers[2];           // LLDisp_Gc.c: two image buffers (DepthField.c and
-                                        //       FEgolferanim.c make textures of them)
+extern void* gDispImageBuffers[2];      // LLDisp_Gc.c: the image buffer, in both slots (DepthField.c
+                                        //       and FEgolferanim.c make textures of it)
 extern s32* gpInterruptsOffDepth;      // the interrupts-off depth that LLDisp_Gc.c's
                                         //       Displ_DisableInterrupts and Displ_RestoreInterrupts
                                         //       count (Main.c's start-up clears it)
@@ -681,26 +681,29 @@ void Displ_RestoreInterrupts(void);     // LLDisp_Gc.c: leave one level; interru
 void Displ_DisableInterrupts(void);     // LLDisp_Gc.c: interrupts off, counting the levels
 s32  Displ_OpenOnce(void);              // LLDisp_Gc.c: start the display; returns 0
 s32  Displ_CloseOnce(void);             // LLDisp_Gc.c: does nothing; returns 0
-void Displ_WaitForBreakPoint(void);     // wait until the GPU has drawn up to the last break point
-u8   fn_80007258(void);
-s32  Displ_GetDepthBits(void);
-void fn_800072E8(void);
-u8   fn_80007320(void);
+void Displ_WaitForBreakPoint(void);     // LLDisp_Gc.c: wait until the GPU has drawn the last frame ended
+u8   Displ_IsBetweenFrameStartAndEnd(void);     // LLDisp_Gc.c: a frame is started and not yet ended
+s32  Displ_GetDepthBits(void);          // LLDisp_Gc.c: the depth buffer's bits per pixel
+void Displ_StopDiscAndAudio(void);      // LLDisp_Gc.c: for a reset
+u8   Displ_IsDiscAndAudioStopped(void); // LLDisp_Gc.c
 
-// LLDisp_Gc.c's frame sync (gDispSync): the FIFO break points the GPU is stopped at, so the CPU
-// knows when a frame's commands have been drawn.
+// LLDisp_Gc.c's frame sync (gDispSync): the FIFO break point the GPU is stopped at, so the CPU knows
+// when a frame's commands have been drawn.
+#define DISPSYNC_NUM_BREAK_POINTS 3
 typedef struct DispSync {
-    void* aBreakPt[3];          // 0x00  a ring of FIFO write pointers
-    s8   nNext;                 // 0x0C  the next one to enable (0..2)
+    void* apBreakPoints[DISPSYNC_NUM_BREAK_POINTS];     // 0x00  a ring of FIFO write pointers, for
+                                //       break points to come; nothing adds to it
+    s8   nNextBreakPoint;       // 0x0C  the next one to enable (0..2)
     s8   nUnread;               // 0x0D  set to 0 with the ring; not read
-    s8   nPending;              // 0x0E  how many are queued
+    s8   nPendingBreakPoints;   // 0x0E  how many are queued; only ever 0
     s8   bBusy;                 // 0x0F  set while the GPU runs to a break point (Displ_WaitForBreakPoint
                                 //       waits on it)
-    u8   nBuf;                  // 0x10  the gDispImageBuffers buffer the frame is copied to
+    u8   nImageBuffer;          // 0x10  the gDispImageBuffers buffer the frame is copied to; only ever 0
     s8   nFramesDrawn;          // 0x11  counted up at each retrace with a break point hit
     s8   nFramesStarted;        // 0x12  counted up at each jittered viewport
-    s8   bBreak;                // 0x13  the GPU reached a break point (fn_80006EC8, GX's callback)
+    s8   bBreakPointHit;        // 0x13  the GPU reached the break point; cleared at the next retrace
 } DispSync;
+LAYOUT_ASSERT(DispSync, 0x14);
 
 // The compare functions of the depth and alpha tests: GX's own values, handed to it unchanged.
 typedef enum DS_ECompareFunctions {
