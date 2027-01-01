@@ -610,10 +610,10 @@ typedef enum GAME_MODE_e {
     GAMESTATE_IG_PLAY_HOLE = 6, // plays it (the frame loop)
     GAMESTATE_IG_EXIT_HOLE = 7, // after the frame loop: the next hole, or the round's end
     GAMESTATE_IG_SHUTDOWN = 8,  // shuts the round down
-    GAMESTATE_ERROR = 9,        // an error: the loop only prints a message
+    GAMESTATE_ERROR = 9,        // an error: the loop only prints a message; no code sets it
     GAMESTATE_FE_SETUP = 10,    // starts the front end (GO_vInitFE)
     GAMESTATE_RESET = 12,       // resets the console
-    GAMESTATE_QUIT = 13         // leaves the loop
+    GAMESTATE_QUIT = 13         // leaves the loop; no code sets it
 } GAME_MODE_e;
 
 // How the main loop is left (GAME_GLOBALS_t.nExitMode), which decides the next game state.

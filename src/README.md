@@ -24,7 +24,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 `gSession.nGameType` (the outer loop in `GoEntry.c`; `GAME_MODE_e` in `include/golfer.h`): 0 boot
 decision, 1 start-up screens, 10 start the front end, 3 front end, 4 start a round (`GO_vInitIG`), 5 load a hole (`GoHoleLoader.c`),
 6 play (the frame loop), 7 after the frame loop ends (back to 5 when another hole load is asked
-for, else 8), 8 shut the round down, 12 reset the console, 13 leave, 9 an error. Each type's
+for, else 8), 8 shut the round down, 12 reset the console, 13 leave, 9 an error (no code sets 13 or 9). Each type's
 step is a call into `gomainloop.c` (`GO_vInitFE`, `GO_vInitIG`, `GO_vRunMainLoop`...).
 The game *mode* (stroke play, skins...) is a different number, `gpGame->nMode` (`GM_GetModeType()`);
 see [Game modes](#game-modes).

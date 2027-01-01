@@ -679,8 +679,8 @@ s32  Displ_CloseOnce(void);             // LLDisp_Gc.c: does nothing; returns 0
 void Displ_WaitForBreakPoint(void);     // wait until the GPU has drawn up to the last break point
 u8   fn_80007258(void);
 s32  Displ_GetDepthBits(void);
-void fn_800072E8(void);
-u8   fn_80007320(void);
+void Displ_PrepareForReset(void);       // stop the disc and the streamed audio
+u8   Displ_IsReadyForReset(void);       // that is done
 
 // LLDisp_Gc.c's frame sync (gDispSync): the FIFO break points the GPU is stopped at, so the CPU
 // knows when a frame's commands have been drawn.
