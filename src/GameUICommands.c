@@ -1409,14 +1409,14 @@ static void GM_vConcede_Hole(MsgArg* pArgs, MsgArg* pResult) {
 
 // The UI reports the caddie tip window (command 74): pArgs[0] 1 closed (GUI_CaddieTipWindowClosed:
 // the HUD comes back on the next check); anything else open: the player up's HUD and target info
-// are hidden (fn_80062C80, message 0x1E with 0) and the swing is held (GUI_CaddieTipWindowIsOpen).
+// are hidden and the swing is held (GUI_CaddieTipWindowIsOpen).
 static void GM_vReportCaddieTipWindow(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 1) {
         GUI_CaddieTipWindowClosed();
         return;
     }
     GUI_ToggleUI(gCurrentPlayer, 0);
-    fn_80062C80(gPlayers[gCurrentPlayer].nUISlot, 0);
+    GUI_ToggleTargetInfo(gPlayers[gCurrentPlayer].nUISlot, 0);
     GUI_CaddieTipWindowIsOpen();
 }
 

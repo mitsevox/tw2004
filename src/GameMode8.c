@@ -575,7 +575,7 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
     }
     SpeedGolf_SendMessage19(gPlayers[nPlayer].nUISlot, 1);
     fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
-    fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+    GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
     gPlayers[nPlayer].nSGFlags &= ~0x100001;
     SpeedGolf_ShowPoints(gPlayers[nPlayer].nUISlot, gPlayers[nPlayer].nSGPoints, 1);
     gSpeedGolfEventLogCount = 0;
@@ -602,7 +602,7 @@ static void SpeedGolf_CountdownUpdate(int nPlayer) {
             gPlayers[nPlayer].nSGTimer = 44;
             gPlayers[nPlayer].nSGFlags ^= 6;
             GOLFERSTATE_Set(GS_SHOT_SETUP, nPlayer);
-            fn_80062C80(gPlayers[nPlayer].nUISlot, 1);
+            GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 1);
         }
     } else if (nPlayer == 0) {
         if (!(gPlayers[nPlayer].nSGFlags & 0x1000)) {
@@ -669,7 +669,7 @@ static void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
             gSpeedGolfHoleWinEvents++;
         }
         if (nEvent == 0x27) {
-            fn_80062C80(gPlayers[nPlayer].nUISlot, 1);
+            GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 1);
         }
         nOther = nPlayer ? 0 : 1;
         nPoints = gSpeedGolfEvents[nEvent].nPoints;
@@ -1313,7 +1313,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
         n = gPlayers[nPlayer].nView[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(n), 9, nPlayer, n);
         gPlayers[nPlayer].nSGFlags |= 1;
-        fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+        GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         gPlayers[nPlayer].fRunPace = gSpeedGolfPaceMin;
         if (gPlayers[nPlayer].nSGFlags & 0x200000) {
             gPlayers[nPlayer].nSGTimer = 59;
@@ -1385,7 +1385,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
             if (fDist < 5.0f) {
                 LLMath_CopyVec(pBall->vPos, p->vBall);
                 gPlayers[nPlayer].nSGFlags &= ~1;
-                fn_80062C80(gPlayers[nPlayer].nUISlot, 1);
+                GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 1);
                 SpeedGolf_ShowBallDirection(gPlayers[nPlayer].nUISlot, 0);
                 SpeedGolf_ShowRunTip(gPlayers[nPlayer].nUISlot, 0);
                 SpeedGolf_ShowStopBallPrompt(gPlayers[nPlayer].nUISlot, 0);

@@ -490,12 +490,13 @@ typedef struct GameOptions {
                                 //       (gRoughSetting)
     s32  nFairwaySpeed;         // 0x20  0..2, applied by Physics_SetFairwaySpeedByType (gFairwaySetting); the
                                 //       defaults leave it alone
-    u8   aOnOffOptions[8];      // 0x24  on/off options, default on: [0] caddie tips (CaddieTips.c),
+    u8   aOnOffOptions[8];      // 0x24  on/off options, default on: GAMEOPTIONS_CADDIE_TIPS,
                                 //       [1] the putting tip, [2] the putt's break line
                                 //       (GoBreakLine.c), [3] and [5] only the menus read, [4] only
                                 //       the menus and the round's menu, [6] while off with wind
                                 //       on, the golfer on the tee plays clip group 16 (CharAnim.c),
                                 //       [7] (0xEA3) the swing trail (Swing.c)
+#define GAMEOPTIONS_CADDIE_TIPS 0       // in aOnOffOptions: the caddie's tips (CTIP_ShowCaddieTip)
     u8   bBoostEnabled;         // 0x2C  (gSession + 0xEA4)
     u8   bSpinEnabled;          // 0x2D  (gSession + 0xEA5)
     u8   abTrackOn[4][19];      // 0x2E  per music row, per EA Trax track: it is played

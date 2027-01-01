@@ -513,7 +513,7 @@ u8 Lessons_IsShortBackswingLesson(void) {
 // Starts the current lesson over from its demonstration (lesson 1 if none), from the pause menu or
 // the front end's commands, unless the lessons are over, the game is paused or the continue / stop
 // question is up (step 17): the coach stops, step 4 (the demonstration set up again after the
-// flyover), no failed tries, the turn ended, the HUD off (fn_80062C80, GUI_ToggleUI) and the hints
+// flyover), no failed tries, the turn ended, the HUD off (GUI_ToggleTargetInfo, GUI_ToggleUI) and the hints
 // hidden.
 void Lessons_RestartLesson(void) {
     if (!Lessons_IsRunning() || gLessonNum == 12) {
@@ -528,7 +528,7 @@ void Lessons_RestartLesson(void) {
         gLessonFailedTries = 0;
         gLessonWaitingForLine = 0;
         GM_EndOfGolferTurn(0);
-        fn_80062C80(gPlayers[0].nUISlot, 0);
+        GUI_ToggleTargetInfo(gPlayers[0].nUISlot, 0);
         GUI_ToggleUI(0, 0);
         Lessons_ShowSwingHint(0, 0);
         Lessons_SetHintPhase(0);

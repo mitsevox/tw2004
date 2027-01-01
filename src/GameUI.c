@@ -686,11 +686,11 @@ void GUI_SendButtonHeld(int nPlayer) {
     GameMsg_SendInt(59, nPlayer);
 }
 
-// Shows a swing tip: message 0x22 with the kind a and the tip number b. Kind 1 is the full tip,
-// which also holds shot input (gbCaddieTipWindowOpen, see GameMessages.c); 2 is the short reminder.
-void GUI_ShowSwingTip(u8 a, int b) {
-    GameMsg_Send2Ints(0x22, a, b);
-    if (a == 1) {
+// Shows a caddie tip: message 0x22 with CADDIETIP_FULL or CADDIETIP_SHORT and the text's number. A full
+// tip also holds the swing (GUI_IsCaddieTipWindowOpen).
+void GUI_ShowCaddieTipWindow(u8 show, int textID) {
+    GameMsg_Send2Ints(0x22, show, textID);
+    if (show == CADDIETIP_FULL) {
         gbCaddieTipWindowOpen = 1;
     }
 }

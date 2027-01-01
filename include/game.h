@@ -161,7 +161,7 @@ void fn_80062B74(int nPlayer);
 void fn_80062B78(int nPlayer);
 void fn_80062C38(void);
 void fn_80062C5C(void);
-void fn_80062C80(int a, u8 b);
+void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
 void fn_80062CB0(int a, u8 b);
 void fn_80062CE0(u8 a);
 void fn_80062D0C(int nPlayer);
@@ -603,7 +603,30 @@ void GUI_OpenPauseMenu(void);
 void GUI_SetEndOfGamePending(void);
 void GUI_PostShotUIStart(int i);
 void GUI_PostShotUIFinished(int i);
-void GUI_ShowSwingTip(u8 a, int b);
+
+// What GUI_ShowCaddieTipWindow shows.
+#define CADDIETIP_FULL  1       // the full tip in its window, which holds the swing until it closes
+#define CADDIETIP_SHORT 2       // a short version
+// The first text of each CaddieTip: the full tip's, and its first short version's. The other short
+// versions are the numbers up to the next tip's.
+typedef enum CaddieTip_StringIndex_t {
+    CADDIETIP_TEXT_GENERAL_WIND = 0,
+    CADDIETIP_TEXT_INTO_WIND = 2,
+    CADDIETIP_TEXT_WITH_WIND = 6,
+    CADDIETIP_TEXT_PENALTY_LIE = 8,
+    CADDIETIP_TEXT_ROUGH_LIE = 11,
+    CADDIETIP_TEXT_SAND_LIE = 13,
+    CADDIETIP_TEXT_DOWNHILL_LIE = 15,
+    CADDIETIP_TEXT_UPHILL_LIE = 17,
+    CADDIETIP_TEXT_WEATHER = 19,
+    CADDIETIP_TEXT_LONG_TEE_SHOT = 22,
+    CADDIETIP_TEXT_MEDIUM_TEE_SHOT = 25,
+    CADDIETIP_TEXT_SPIN_SHOT = 26,
+    CADDIETIP_TEXT_TEE_SPIN_SHOT = 28,
+    CADDIETIP_TEXT_DISABLED = 29,
+    CADDIETIP_TEXT_FLOP_SHOT = 30
+} CaddieTip_StringIndex_t;
+void GUI_ShowCaddieTipWindow(u8 show, int textID);
 void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its gControllerPulled mark
 
 // The display state (GameUI.c's data; GameMessages.c and GameAnalysis.c use some of it). Twelve

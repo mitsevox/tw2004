@@ -318,7 +318,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
         nY = 285;
     }
     if (bOnScreen != gTargetMarkers[nPlayer].bOnScreen) {
-        fn_80062C80(gPlayers[nPlayer].nUISlot, bOnScreen);
+        GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, bOnScreen);
         gTargetMarkers[nPlayer].bOnScreen = bOnScreen;
     }
     GUI_MoveTargetInfo(nX, nY, nPlayer);

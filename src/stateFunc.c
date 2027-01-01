@@ -505,15 +505,15 @@ static void STATEFUNC_SwingInit(int nPlayer) {
         if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsLongestDriveHole()) {
             GUI_ShowHoleContestIntro(0);
             GUI_ToggleUI(nPlayer, 0);
-            fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+            GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsClosestToPinHole()) {
             GUI_ShowHoleContestIntro(1);
             GUI_ToggleUI(nPlayer, 0);
-            fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+            GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsHoleInOneHole()) {
             GUI_ShowHoleContestIntro(2);
             GUI_ToggleUI(nPlayer, 0);
-            fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+            GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else {
             CTIP_ShowCaddieTip(nPlayer);
         }
@@ -526,7 +526,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
             GUI_ShowChallengeIntro(PlayNow_GetCurrentGroup());
         }
         GUI_ToggleUI(nPlayer, 0);
-        fn_80062C80(gPlayers[nPlayer].nUISlot, 0);
+        GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         PlayNow_ClearIntroPending();
     }
     Caddie_Start(nPlayer);
@@ -2119,8 +2119,8 @@ void fn_80062C5C(void) {
     GameMsg_Send(8);
 }
 
-void fn_80062C80(int a, u8 b) {
-    GameMsg_Send2Ints(0x1E, a, b);
+void GUI_ToggleTargetInfo(int screen, u8 show) {
+    GameMsg_Send2Ints(0x1E, screen, show);
 }
 
 void fn_80062CB0(int a, u8 b) {

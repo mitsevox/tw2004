@@ -261,6 +261,26 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 
 #define SAVE_NUM_RTE_AWARDS 75  // SaveProfile.aRTEAward: the real-time event award ids
 
+// The caddie's tips (CaddieTips.c), one for each thing about a shot that brings a tip up.
+typedef enum CaddieTip {
+    CADDIETIP_GENERAL_WIND = 0,
+    CADDIETIP_INTO_WIND,
+    CADDIETIP_WITH_WIND,
+    CADDIETIP_PENALTY_LIE,
+    CADDIETIP_ROUGH_LIE,
+    CADDIETIP_SAND_LIE,
+    CADDIETIP_DOWNHILL_LIE,
+    CADDIETIP_UPHILL_LIE,
+    CADDIETIP_WEATHER,
+    CADDIETIP_LONG_TEE_SHOT,
+    CADDIETIP_MEDIUM_TEE_SHOT,
+    CADDIETIP_SPIN_SHOT,
+    CADDIETIP_TEE_SPIN_SHOT,
+    CADDIETIP_DISABLED,         // never shown
+    CADDIETIP_FLOP_SHOT,
+    NUM_CADDIE_TIPS
+} CaddieTip;
+
 // One save profile (0x10600 bytes).
 typedef struct SaveProfile {
     u8   bActive;               // 0x00000  1: the slot holds a profile; payouts are scaled and
@@ -339,7 +359,7 @@ typedef struct SaveProfile {
     u8   unk51E0[4];
     u16  aMedalDate[29];        // 0x051E4  the day each was earned (CalDate_GetToday)
     u8   unk521E[0x5220 - 0x521E];
-    u8   aTipSeen[15];          // 0x05220  per swing tip test: its full tip was shown (CTIP_ShowCaddieTip)
+    u8   aTipsSeen[NUM_CADDIE_TIPS];    // 0x05220  per CaddieTip: its full tip was shown
     u8   bCaddieTipsOff;        // 0x0522F  the full caddie tips are off (UI command 75,
                                 //          GM_vDisableCaddieTips): CTIP_ShowCaddieTip only shows
                                 //          short tips

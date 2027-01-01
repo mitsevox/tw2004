@@ -3902,16 +3902,15 @@ static void GM_vSetGreenGridOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 233: the caddie tips option (options.aOnOffOptions[0]; CTIP_ShowCaddieTip shows no
-// tip while it is off) from the menu's choice pArgs[0]: 1 on, 2 off; another choice changes nothing.
-// Message 245 reads it back.
+// Front-end message 233: the caddie tips option (CTIP_ShowCaddieTip shows no tip while it is off) from
+// the menu's choice pArgs[0]: 1 on, 2 off; another choice changes nothing. Message 245 reads it back.
 static void GM_vSetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
-        gSession.options.aOnOffOptions[0] = 1;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_CADDIE_TIPS] = 1;
         return;
     case 2:
-        gSession.options.aOnOffOptions[0] = 0;
+        gSession.options.aOnOffOptions[GAMEOPTIONS_CADDIE_TIPS] = 0;
         return;
     }
 }
@@ -4129,10 +4128,10 @@ static void GM_vGetGreenGridOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 245: the caddie tips option (options.aOnOffOptions[0]) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetCaddieTipsOption sets it.
+// Front-end message 245: the caddie tips option as the menu's choice: 1 on, 2 off (another value leaves
+// pResult alone). GM_vSetCaddieTipsOption sets it.
 static void GM_vGetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
-    switch (gSession.options.aOnOffOptions[0]) {
+    switch (gSession.options.aOnOffOptions[GAMEOPTIONS_CADDIE_TIPS]) {
     case 1:
         pResult->i = 1;
         return;

@@ -238,8 +238,8 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 39; i++) {
         gpPasswordUnlocks->aAward[i].bWon = 0;
     }
-    for (i = 0; i < 15; i++) {
-        gpPasswordUnlocks->aTipSeen[i] = 0;
+    for (i = 0; i < NUM_CADDIE_TIPS; i++) {
+        gpPasswordUnlocks->aTipsSeen[i] = 0;
     }
     gpPasswordUnlocks->bCaddieTipsOff = 0;
     gpPasswordUnlocks->nTourCardLevel = 0;
@@ -375,8 +375,8 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 39; i++) {
         pProfile->aAward[i].bWon = 0;
     }
-    for (i = 0; i < 15; i++) {
-        pProfile->aTipSeen[i] = 0;
+    for (i = 0; i < NUM_CADDIE_TIPS; i++) {
+        pProfile->aTipsSeen[i] = 0;
     }
     pProfile->bCaddieTipsOff = 0;
     pProfile->nTourCardLevel = 0;
