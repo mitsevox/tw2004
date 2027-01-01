@@ -417,7 +417,7 @@ static int Lessons_PlayLine(int nList, int nCount) {
         n++;
     }
     if (pList[i] != -1) {
-        Lessons_StartLine((u16)pList[i], 0);
+        Lessons_StartLine((u16)pList[i], COMMENT_PLAY_NEXT);
         if (nList == 3 && gLessonNum == 7) {
             if (i == 0) {
                 gLessonPanel = 12;
@@ -1188,7 +1188,7 @@ static void Lessons_HighlightHudItem(int nItem, int bOn) {
     GameMsg_Send2Ints(38, nItem, bOn);
 }
 
-// Plays the coach's line nLine (commentary kind 9); a goes on to Gaud_StartComment (always 0 here).
+// Plays the coach's line nLine (commentary playlist 9); a is its play mode (TCommentPlayMode).
 static void Lessons_StartLine(int nLine, int a) {
     Gaud_StartComment(9, nLine, a);
 }

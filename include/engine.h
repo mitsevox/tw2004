@@ -1918,13 +1918,13 @@ void Gaud_InitCrowdReactionSound(int nMusic, int a);
 void Gaud_OnScoreCard(u8 a, u8 b);
 void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
 void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
-// What a new commentary line does when one is already playing (Gaud_StartComment's a).
+// What a new commentary line does when one is already playing (Gaud_StartComment's mode).
 typedef enum TCommentPlayMode {
     COMMENT_PLAY_NEXT = 0,      // plays when the other ends
     COMMENT_PLAY_IF_IDLE = 1,   // is dropped, and so is any line waiting
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
-void Gaud_StartComment(int nKind, int nMsg, int a);
+void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode);
 void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);
 void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the

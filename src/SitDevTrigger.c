@@ -71,8 +71,8 @@ static u8 SitDev_InvokeCommentaryBank(Action* a, u8 situation) {
 
 // Plays one of the action's responses for each kind that has not played this frame, drawn at random
 // without repeats. The last commentary line played is not played again straight away: another of its
-// kind takes its place, or nothing when it is the only one (a flyover's only response still plays).
-// Returns whether anything played.
+// kind takes its place, or nothing when it is the only one. An action's only response still plays on
+// a flyover. Returns whether anything played.
 static u8 SitDev_InvokeAction(Action* a, int PlayerID, u8 situation) {
     s32 numMatchingResponses[SITDEV_NUM_KINDS];
     s32 responseIDs[SITDEV_NUM_KINDS][SITDEV_MAX_LIST];
@@ -177,8 +177,9 @@ static u8 SitDev_SuppressAction(Action* a, int iFileIndex, int PlayerID, u8 situ
     return 0;
 }
 
-// Does one response. A regular line counts as the last one played even when a GameBreaker holds it
-// back.
+// Does one response. Nothing that plays or keeps a line runs with the commentary volume
+// (nCommentaryVolume) at 0. A regular line counts as the last one played even when a GameBreaker
+// holds it back.
 static void SitDev_TriggerResponse(Response* r, int PlayerID, u8 situation) {
     TCommentPlayMode mode;
 

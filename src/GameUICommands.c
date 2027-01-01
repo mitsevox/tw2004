@@ -2405,7 +2405,7 @@ static void IG_vPlayCheerAndComment(MsgArg* pArgs, MsgArg* pResult) {
     int nMsg = pArgs[0].i;
 
     Gaud_FireQuickCheer();
-    Gaud_StartPlaylist14Comment((u16)nMsg, 0);
+    Gaud_StartPlaylist14Comment((u16)nMsg, COMMENT_PLAY_NEXT);
 }
 
 // Command 159: whether a playoff is being played (gpGame->bInPlayoff).
@@ -2819,25 +2819,25 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
     switch (pArgs[0].i) {
     case 1:
     case 2:
-        Gaud_StartPlaylist14Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist14Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 6:
-        Gaud_StartPlaylist18Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist18Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 7:
-        Gaud_StartPlaylist20Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist20Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 8:
-        Gaud_StartPlaylist15Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist15Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 9:
-        Gaud_StartPlaylist16Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist16Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 10:
-        Gaud_StartPlaylist17Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist17Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case 11:
-        Gaud_StartPlaylist19Comment((u16)pArgs[1].i, 0);
+        Gaud_StartPlaylist19Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     }
 }

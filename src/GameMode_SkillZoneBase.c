@@ -296,7 +296,7 @@ void GameModeSkillZoneBase_SetupBonusBall(int nPlayer) {
         }
     }
     if (nMsg != -1) {
-        GameModeSkillZoneBase_PlayComment((u16)nMsg, 0);
+        GameModeSkillZoneBase_PlayComment((u16)nMsg, COMMENT_PLAY_NEXT);
     }
 }
 
@@ -386,9 +386,9 @@ s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     return 0;
 }
 
-// Plays target-game commentary line nMsg (GameModeSkillZoneBase_PlayComment, last argument 1).
+// Plays target-game commentary line nMsg, unless a line is already playing.
 void GameModeSkillZoneBase_StartComment(s32 nMsg) {
-    GameModeSkillZoneBase_PlayComment((nMsg & 0xFFFF), 1);
+    GameModeSkillZoneBase_PlayComment((nMsg & 0xFFFF), COMMENT_PLAY_IF_IDLE);
 }
 
 // Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
@@ -475,8 +475,8 @@ s32 GameModeSkillZoneBase_GetBonusIndex(s32 nId) {
     return 4;
 }
 
-// Plays commentary line nMsg from playlist 7, the target games' lines (Gaud_StartComment, with a
-// passed on: StartComment passes 1, SetupBonusBall and modes 14 and 15 pass 0).
+// Plays commentary line nMsg from playlist 7, the target games' lines; a is its play mode
+// (TCommentPlayMode).
 void GameModeSkillZoneBase_PlayComment(s32 nMsg, s32 a) {
     Gaud_StartComment(7, nMsg, a);
 }

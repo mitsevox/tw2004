@@ -1812,16 +1812,16 @@ void Gaud_StartFEMusic(int bFirstTime) {
 // Plays commentary line nMsg of playlist nKind on the commentary emitter (lbl_80281419), unless the
 // commentary volume option is 0. Within 15 frames of Gaud_StopComment the line is queued, and
 // Gaud_Cycle plays it when the wait runs out.
-void Gaud_StartComment(int nKind, int nMsg, int a) {
+void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode) {
     if ((s8)gSession.options.nCommentaryVolume != 0) {
         if (lbl_80282054 != 0) {
             lbl_80282052 = nKind;
             lbl_80282038 = 1;
             lbl_80282050 = nMsg;
-            lbl_8028204C = a;
+            lbl_8028204C = mode;
             return;
         }
-        Aud_EmiSetTrackStream(lbl_80281419, 0, nKind, nMsg, a);
+        Aud_EmiSetTrackStream(lbl_80281419, 0, nKind, nMsg, mode);
         Aud_EmiSetTrackStatus(lbl_80281419, 0, 1);
     }
 }
