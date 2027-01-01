@@ -245,13 +245,15 @@ typedef struct UObjModelRoot {
 } UObjModelRoot;
 LAYOUT_ASSERT(UObjModelRoot, 0xF0);
 
+// The most levels of detail a model has.
+#define UOBJ_NUM_LODS 3
+
 // A TObject's model (TObject.pModel).
 typedef struct UObjModel {
     u8   unk0[0x10];
     UObjModelRoot* pRoot;       // 0x10  its mesh tree and its arrays
-    UObjMesh* apLod[6];         // 0x14  its levels of detail (the first four all the same: it has
-                                //       none); UObject3D.c Object_CreateModel fills the first three from
-                                //       its mesh group and clears the last three
+    UObjMesh* apLod[UOBJ_NUM_LODS * 2];     // 0x14  its levels of detail, NULL past the last one: the
+                                //       first half from the model's data, the second half always NULL
     f32  vUnreadCenter[3];      // 0x2C  its first level of detail's UObjMeshInfo.vCenter (type 0's setup);
                                 //       not read
     u8   unk38[0x5C - 0x38];
@@ -259,13 +261,14 @@ typedef struct UObjModel {
                                 //       detail's (UObjMeshInfo.fRadius) here
     u8   unk60[0x7C - 0x60];
 } UObjModel;
-LAYOUT_ASSERT(UObjModel, 0x7C);     // UObject3D.c Object_CreateModel allocates 0x7C bytes
+LAYOUT_ASSERT(UObjModel, 0x7C);
 
-// UObject3D.c: a model made from its stream data.
+// UObject3D.c: a model made from its stream data, and the recorded display list's start-up and
+// shut-down.
 UObjModel* Object_CreateModel(u8* pData);
 UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused);   // builds a model from its stream data
-void       fn_80045D18(void);
-void       fn_80045D5C(void);
+void       Object_InitStateList(void);
+void       Object_ShutdownStateList(void);
 
 // LLObj_Gc.c: a mesh part, through its type's functions. pDesc is a UObjPartDesc.
 void ObjPart_Shutdown(UObjMeshPart* pPart);
@@ -307,7 +310,9 @@ LAYOUT_ASSERT(TObject, 0x118);
 // TObject.uFlags.
 #define TOBJECT_UNREAD_1  0x01  // } set by a dynamic object's setup (DYNOBJ_TOBJECT_FLAGS) and on
 #define TOBJECT_UNREAD_10 0x10  // }   GoDynObj.c's 'TEO ' 10000; nothing reads them
-#define TOBJECT_HAS_LODS  0x04  // the model's four levels of detail are not all the same
+#define TOBJECT_HAS_LODS  0x04  // the first four entries of the model's apLod are not all the same. The
+                                // fourth is always NULL, so any model with a first level of detail
+                                // gets it
 #define TOBJECT_UNREAD_40 0x40  // set by a dynamic object's setup (DYNOBJ_HIDE_WITH_FLAG_OUT); nothing
                                 // reads it
 

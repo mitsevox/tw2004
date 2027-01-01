@@ -186,7 +186,7 @@ static void GO_vInitModules(void) {
     gSession.nSeed = uSeed;
     Misc_InitModule(uSeed);
     Wind_vInitModule();
-    fn_80045D18();
+    Object_InitStateList();
     DynObj_InitModule_Empty();
     Kernel_InitOnStartup();
     LI_vInitModule();
@@ -207,7 +207,7 @@ static void GO_vCloseModules(void) {
     LI_CloseModules_Empty();
     LI_vCloseModule();
     Kernel_CloseOnShutdown();
-    fn_80045D5C();
+    Object_ShutdownStateList();
     DynObj_CloseModule_Empty();
     Wind_vCloseModule();
     Misc_CloseModule();
