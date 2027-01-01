@@ -26,7 +26,7 @@ Names
 -----
 
 - **Everything is named:** functions, globals, struct fields, parameters and locals. No
-  `fn_XXXXXXXX` or `lbl_XXXXXXXX` survives an audit.
+  `fn_XXXXXXXX` or `lbl_XXXXXXXX` survives an audit anywhere in the C.
 - **A name says what the code does.** Where EA's own name is known (its text in the binary, or a
   related EA build in `references/`), use it; otherwise name it from a careful reading of the code.
   Either way the name is ours to stand behind: it is not cited anywhere, and it never claims more
@@ -51,59 +51,67 @@ One thing has one word everywhere: a hole is always `Hole`, a golfer's shot alwa
 
 | Kind | Form | Examples |
 |---|---|---|
-| Function | `System_VerbObject`, static ones too | `View_SetCamera`, `Session_SetNumPlayers` |
-| Global, static or not | `g` + system + what it holds | `gTerObjectMarks`, `gNumCharacters` |
+| Function | `System_VerbObject`, static ones too | `CameraController_SetCameraMode`, `Session_SetNumPlayers` |
+| Global, static or not | `g` + system + what it holds (no system when the name already says it) | `gTerObjectMarks`, `gNumCharacters` |
 | ...a pointer | `gp` (`gpp` to a pointer) | `gpAnimStream`, `gppCurrentRenderCtx` |
 | ...a yes/no value | `gb` | `gbBreakLineOn` |
 | ...a string | `gsz` | `gszStreamFemaleSacFile` |
 | ...a function pointer | `gpfn` | `gpfnMadRead` |
 | Struct, union, enum type | PascalCase, no suffix or `T` prefix | `ClubLook`, `GolferState` |
-| Enum value, define | `SYSTEM_THING`, no `_e` | `GS_PRE_SHOT`, `PLAYER_IS_HUMAN` |
+| Enum value, define | `SYSTEM_THING`, no `_e` | `GS_PRE_SHOT`, `SKINDESC14_UNTEXTURED` |
 | Table size, capacity | `SYSTEM_NUM_THINGS`, `SYSTEM_MAX_THINGS` | `GOLFERSTATE_NUM_STACKS` |
 
 - **Functions.** `System` is the prefix the file's other functions use (`Ter`, `Character`, `GM`);
-  never start a second prefix for the same system. The verb says what happens:
+  never start a second prefix for the same system. A job in this table takes its
+  verb from here, never a synonym:
 
   | Verb | Means |
   |---|---|
-  | `Init` / `Shutdown` | set up and close down a system |
+  | `Init` / `Shutdown` | set up and close down a system (not `Setup`) |
   | `Create` / `Destroy`, `Alloc` / `Free` | make and remove an object; take and give back memory |
   | `Load` / `Unload`, `Open` / `Close` | data from the disc or card; a file, stream or screen |
   | `Start` / `Stop`, `Add` / `Remove`, `Push` / `Pop` | pairs: use both halves |
   | `Get`, `Set`, `Find` | read a value, store one, search for one |
   | `Is`, `Has`, `Can` | answers yes or no |
-  | `Update`, `Draw` | the per-frame step; puts something on screen |
+  | `Update`, `Draw` | the per-frame step; puts something on screen (not `Render`) |
+  | `Calc`, `Copy` | works a value out; copies one |
   | `Reset`, `Clear` | back to starting values; to zero or empty |
+
+  Any other job takes the plainest verb that fits (`Check`, `Play`, `Process`, `Apply`).
 
   A function passed to another system to be called later ends in `Callback`; one that handles
   messages or events ends in `Handler`. An empty function is named for where it is called, plus
-  `_Empty` (`GM_vFEMessage80_Empty`). Names are unique across the whole game, statics included.
+  `_Empty`. Names are unique across the whole game, statics included.
 - **Globals** take a letter only in the four rows above. Numbers, floats, structs and arrays take
   none (`gNumPlayersSetUp`, not `gnNumPlayersSetUp`).
 - **Fields, parameters and locals** start with a letter for their type:
 
   | Letter | Type | | Letter | Type |
   |---|---|---|---|---|
-  | `n` | integer, index, enum value | | `p`, `pp` | pointer, pointer to a pointer |
+  | `n` | integer, index, enum value, character | | `p`, `pp` | pointer, pointer to a pointer |
   | `f` | float | | `pfn` | function pointer |
   | `b` | yes/no | | `sz` | string (`char*` or `char[]`) |
-  | `u` | bit mask, hash or packed code | | `v`, `m`, `q` | vector, matrix, quaternion |
+  | `u` | bit mask, hash or packed code | | `v`, `m`, `q` | vector (a position, direction or color, of any number type), matrix, quaternion |
   | `a`, `ap` | array, array of pointers | | none | a struct held by value (`swing`, `golfer`) |
 
-  `a` covers an array of anything, with a plural name (`aClubs`, `aWeights`). Two kinds keep the
-  letter of their element instead: a vector, matrix, quaternion or string, and a list with one
-  value per hole, player or other game thing, read as that thing's value (`nStrokes[nHole]`,
-  `bFairwayHit[nHole]`). A loop counter with no meaning beyond the loop is `i`, `j` or `k`. The same
-  thing has the same name everywhere: a player index is `nPlayer`, a hole `nHole`, a view `nView`.
+  `a` is an array of anything, with a plural name (`aClubs`, `aVerts`); never `an`, `af` or `ab`.
+  Only one other kind of array exists: one value per hole, player or view, indexed by it, which
+  takes the value's own letter and a singular or plural name, as it reads best
+  (`nStrokes[nHole]`, `bFairwayHit[nHole]`). Vectors, matrices, quaternions and strings are one
+  value, not arrays; an array of them is an array (`aPositions`).
+
+  A loop counter with no meaning beyond the loop is `i`, `j` or `k`. The same thing has the same
+  name everywhere: a player index is `nPlayer`, a hole `nHole`, a view `nView`.
 - **Struct fields** are named for what they hold, worked out from every place that uses them. Only
   bytes no code ever reads or writes (padding, unused space) are `unkXXX`. A field that is stored
-  but never read is `nUnread` (`fUnread`, `pUnread`), plus what is stored in it when the code shows
-  that (`fUnreadAim`). Fields of shared structs carry their offset in a trailing comment
+  but never read is `nUnread` (`fUnread`, `pUnread`, `uUnread`), plus what is stored in it when the
+  code shows that (a stored but unread score is `nUnreadScore`), or a number when a struct has
+  several (`nUnread1`). Fields of shared structs carry their offset in a trailing comment
   (`// 0xC38`). `python tools/naming/unnamed.py` lists the fields, globals and functions still
   without a name.
-- **Data labels.** Every variable, table and named string in the C gets a global's name. Numbers
-  and strings written inline in the C have no name; the `lbl_` lines they leave in `symbols.txt`
-  are the compiler's and stay.
+- **Data labels.** Every variable, table and named string in the C gets a global's name. The
+  constants, strings, initial values and jump tables the compiler makes from the C have no name
+  there; only their lines in `symbols.txt` stay `lbl_`. A variable's line takes its C name.
 - **Values with a meaning** (camera modes, game types, message IDs, flag bits, a table's size)
   get an enum or define: EA's when known, otherwise ours. After adding one, search the repo for the
   bare value so every use takes the name. The first value of a kind to get a name starts that
@@ -111,8 +119,8 @@ One thing has one word everywhere: a hole is always `Hole`, a golfer's shot alwa
   them. Plain arithmetic constants stay numbers, and so does an ID whose meaning lives only in the
   game's data (a sound or text index).
 - **Flags:** a field of bits is `uFlags` (`uXxxFlags` when a struct has several). Its bits are
-  defines next to the struct, named for the struct: `PLAYER_IS_HUMAN` for
-  `Player.uFlags`.
+  defines next to the struct, named for the struct: `SKINDESC14_UNTEXTURED`
+  for `SkinDesc14.uFlags`.
 - **Macros** are for real abstractions (`PLAYER(i)`, a table's row count), next to what they
   describe. Not for shortening a name.
 
