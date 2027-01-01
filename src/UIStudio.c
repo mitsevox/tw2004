@@ -380,7 +380,7 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
                 ReturnParam.fValue = 1.0f;
                 RateParams[0] = pRateFnc->RateFncID;
                 *pArg1 = pRateFnc->MSLastCount;
-                if (pRateFnc->AnimationData.iType == 0) {
+                if (pRateFnc->AnimationData.iType == UIS_ACTION_NONE) {
                     nParam = 3;
                     *pArg2 = pRateFnc->MSRate;
                 } else {
@@ -392,7 +392,7 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
             } else {
                 fAcel = 1.0f;
             }
-            if (pRateFnc->AnimationData.iType != 0) {
+            if (pRateFnc->AnimationData.iType != UIS_ACTION_NONE) {
                 pfModVal = UISGetActionPtrValue(pRateFnc->AnimationData.iType,
                                                 pRateFnc->AnimationData.pSubControlInfo);
                 // fake match: pfModVal through a 64-bit shift up and back down, which changes nothing

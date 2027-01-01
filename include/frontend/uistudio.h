@@ -32,9 +32,9 @@ typedef enum {
 
 // A rate function's State.
 enum {
-    UISRATE_LOAD = 0,
-    UISRATE_UNLOAD = 1,
-    UISRATE_ACTIVE = 2,
+    UISRATE_LOAD = 0,               // just loaded, not run yet
+    UISRATE_UNLOAD = 1,             // finished, to be dropped
+    UISRATE_ACTIVE = 2,             // running
 };
 
 // What the transform callback is asked to do (_ParseTransforms).
@@ -55,7 +55,7 @@ enum {
 
 // The control info float a rate function drives (UISGetActionPtrValue).
 enum {
-    UIS_ACTION_NONE = 0,
+    UIS_ACTION_NONE = 0,            // none: it only runs its script
     UIS_ACTION_ROTATION_X = 16,
     UIS_ACTION_ROTATION_Y = 17,
     UIS_ACTION_ROTATION_Z = 18,
@@ -403,8 +403,8 @@ typedef struct UISEvent {
 LAYOUT_ASSERT(UISEvent, 0x24);
 
 typedef struct UISAnimateData_t {
-    u32 iType;                      // 0x00 (0x20): which of pInfo's floats it drives
-                                    //       (UISGetActionPtrValue); 0 for none
+    u32 iType;                      // 0x00 (0x20): which of pSubControlInfo's floats it drives, a
+                                    //       UIS_ACTION_ value (UISGetActionPtrValue)
     f32 fEndValue;                  // 0x04 (0x24): the value it moves towards
     f32 fStepValue;                 // 0x08 (0x28): the change per tick
     u8* pEndFnc;                    // 0x0C (0x2C): a script run when the target is reached (NULL:
@@ -412,16 +412,18 @@ typedef struct UISAnimateData_t {
     UISControlInfoT* pSubControlInfo;  // 0x10 (0x30): the control the variable belongs to
 } UISAnimateDataT;
 
-// A rate function: moves one variable of a screen towards a target, a step every tick.
+// A rate function: moves one float of a control towards a target, a step every MSRate ms, or only
+// runs a script that often.
 typedef struct UISRateFnc_t {
     u32 RateFncID;                  // 0x00: the rate function's ID
     u8* pFnc;                       // 0x04: a script run each step (_ParseRateFncs); it can scale the
                                     //       step. NULL for none
     s32 MSCount;                    // 0x08: ms run so far
     s32 MSLastCount;                // 0x0C: ms stepped so far
-    u32 MSRate;                     // 0x10: ms per step (the studio's MSPerTick when loaded; 0: never steps)
-    u32 State;                      // 0x14: 0 new, 1 finished (removed by UISRemoveUnNessaryRateFncs),
-                                    //       2 running
+    u32 MSRate;                     // 0x10: ms per step: the studio's MSPerTick for one that moves a
+                                    //       float, the script's own rate for one that only runs a
+                                    //       script; 0: never steps
+    u32 State;                      // 0x14: a UISRATE_ value
     UISControlInfoT* pControlInfo;  // 0x18: the control info its scripts run with (UISExecuteFnc); with
                                     //       RateFncID, what a rate function is looked up by
     UISScreenT* pScreen;            // 0x1C: the screen it belongs to
