@@ -189,8 +189,8 @@ void LLMath_Transpose44(f32 (*src)[4], f32 (*dst)[4]);  // dst may be src
 // The inverse of a rotation-plus-translation matrix (no scale) into invA, which may be A.
 void LLMath_InvertNormalized(f32 (*A)[4], f32 (*invA)[4]);
 void mat44flt_Invert(f32 (*A)[4], f32 (*invA)[4]);     // any 4x4 inverse (Gauss-Jordan)
-// The render context's projections (row vectors, w = -z): Mtx_Perspective for a lens whose nType is
-// 0, else Mtx_OrthoScale's flat view times Mtx_PerspectiveDepthOverNear.
+// The render context's projections (row vectors, w = -z): Mtx_Perspective for a perspective
+// lens, else Mtx_OrthoScale's flat view times Mtx_PerspectiveDepthOverNear.
 void Mtx_OrthoScale(f32 (*pDst)[4], f32 fWidth, f32 fHeight);
 void Mtx_Perspective(f32 (*pDst)[4], f32 fScale, f32 fScaleX, f32 fScaleY, f32 fNear, f32 fFar);
 void Mtx_PerspectiveDepthOverNear(f32 (*pDst)[4], f32 fScaleX, f32 fScaleY, f32 fNear, f32 fFar);

@@ -297,7 +297,7 @@ silent block and stream buffers in the sound heap, startUp.c AudAram_InitModule,
 freed); AudMemStack_FreeTop on a block already given back (its stale entry matches: nBlocks drops,
 the top stays; both callers, Ses_Init's, clear the bank pointer after freeing it);
 Camera_SetCameraPositionAndTargetWithOffsetAndScale's LLMath_CopyVec of the 3-float vViewScale (the
-fourth float is View.vViewOffset[0], copied to aScalingVectors[1][3], which nothing reads);
+fourth float is View.vViewOffset[0], copied to CA_SCamera.vScale[3], which nothing reads);
 UIStudio.c UISProcessEvent's `== 1` on a masked ControllerDisable bit, which holds for controller 0
 only (it lets a negative event past a disabled controller, and the one caller, uiProcessInterface.c,
 sends button events 0 to 15).

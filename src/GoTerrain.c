@@ -1125,13 +1125,13 @@ static void Ter_DrawFarClipPatches(void) {
         Ter_SetZWrite(0);
         pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
-        Camera_SetLensFarClip((u8*)pLens, 25.0f + fAC);
+        CA_vSetCameraFarZ(pLens, 25.0f + fAC);
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateCurrentRenderCtxTransformationMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
-        Camera_SetLensFarClip((u8*)pLens, fAC);
+        CA_vSetCameraFarZ(pLens, fAC);
         RenderState_Flush();
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
@@ -2550,10 +2550,10 @@ static asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32
     blr
 }
 
-// Sets the lens's far clip distance (fFarZ, which CA_fGetCameraFarZ reads). Ter_DrawFarClipPatches and
-// GoGreenGrid.c push it out for a draw and put it back.
-void Camera_SetLensFarClip(u8* p, f32 v) {
-    *(f32*)(p + 0xAC) = v;
+// Sets the lens's far clip distance. Ter_DrawFarClipPatches and GoGreenGrid.c push it out for a draw
+// and put it back.
+void CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p) {
+    spCamera_p->fFarZ = fFarZ_p;
 }
 
 // The next mesh after pNode among its parent's children (pNext).

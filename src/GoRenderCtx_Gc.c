@@ -183,7 +183,7 @@ static void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* spRenderCtx_p) {
     spRenderCtx_p->fSinWideViewY = xTmpNormPoint[1];
     spRenderCtx_p->fCosWideViewY = xTmpNormPoint[0];
 
-    if (CA_GetCameraType(spCamera) == 0) {
+    if (CA_GetCameraType(spCamera) == CA_PROJECTION_PERSPECTIVE) {
         fAspectRatio =
                 spViewport->fWidth * (1.0f / VM_GetViewportHeightRatio(spViewport)) / spViewport->fHeight;
         Mtx_Perspective(spRenderCtx_p->mViewToScreen, spRenderCtx_p->fOneOverTanHalfFov,

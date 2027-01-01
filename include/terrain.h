@@ -265,7 +265,6 @@ u8   Ter_SetManageZUpdate(u8 b);
 f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
 void RC_UpdateCurrentScreenMatrices(void);
-void Camera_SetLensFarClip(u8* p, f32 v);
 void CharacterRender_StartNewFrame(void);
 void CharacterRender_RenderSetup(u32 uFlags);
 

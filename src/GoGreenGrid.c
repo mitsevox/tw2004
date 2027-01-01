@@ -463,13 +463,13 @@ void GR_DrawGreenGrid(int nView) {
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
-        Camera_SetLensFarClip((u8*)pLens, 500.0f + fAC);
+        CA_vSetCameraFarZ(pLens, 500.0f + fAC);
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateCurrentRenderCtxTransformationMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
-        Camera_SetLensFarClip((u8*)pLens, fAC);
+        CA_vSetCameraFarZ(pLens, fAC);
         RenderState_Flush();
         draw.nPrim = DYNRENDER_PRIM_LINE_STRIP;
         draw.nStart = 0;

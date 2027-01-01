@@ -1,18 +1,15 @@
-// GoCamera.c: a render context's lens (CA_SCamera): its projection (perspective or flat), near and far
-// clip, field of view, and where it stands and what it looks at, as a camera-to-world matrix
-// (mViewToWorld) and its inverse (mWorldToView), optionally with the world scaled around a point.
+// GoCamera.c: a render context's lens (CA_SCamera): its projection (perspective or flat), clip
+// distances and field of view, and the matrices between the world and its view, aimed from a position
+// and a target, for the green camera with what it sees scaled.
 
 #include "camera.h"
-#include "terrain.h"
 
-static void CA_vSetCameraViewToWorldMatrix(CA_SCamera* pLens, f32 (*pMtx)[4]);
-static void CA_vSetCameraNearFarZ(CA_SCamera* pLens, f32 fA8, f32 fAC);
-static void CA_vSetCameraNearZ(CA_SCamera* pLens, f32 fA8);
-static void Camera_Subtract3(f32* pA, f32* pB, f32* pOut);
-static void Camera_Invert3(f32* pA, f32* pOut);
+static void CA_vSetCameraViewToWorldMatrix(CA_SCamera* spCamera_p, f32 (*xViewToWorldMatrix_p)[4]);
+static void CA_vSetCameraNearFarZ(CA_SCamera* spCamera_p, f32 fNearZ_p, f32 fFarZ_p);
+static void CA_vSetCameraNearZ(CA_SCamera* spCamera_p, f32 fNearZ_p);
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
+static void LLMath_Invert3(const f32* src, f32* dest);
 
-// Called once as the game starts and once when its outer loop ends (with the other systems'
-// once-only set-up and close); both do nothing.
 void CA_vInitOnce(void) {
 }
 
@@ -21,213 +18,214 @@ void CA_vCloseOnce(void) {
 
 // Works out the lens's fFovScale from its field of view: tan(fov / 2) over tan(30 degrees), so 1 at the
 // default 60 degrees.
-void CA_vUpdateInternalFieldOfViewData(CA_SCamera* pLens) {
-    pLens->fFovScale = Math_Tan(0.5f * pLens->fFov) / 0.57735026f;
+void CA_vUpdateInternalFieldOfViewData(CA_SCamera* spCamera_p) {
+    spCamera_p->fFovScale = Math_Tan(0.5f * spCamera_p->fFov) / 0.57735026f;
 }
 
-// A new lens (0xBC bytes) with CA_vSetDefaultCamera's settings.
+// A new lens with CA_vSetDefaultCamera's settings.
 CA_SCamera* CA_spCreateCamera(void) {
-    CA_SCamera* pLens = Circular_MemAllocFunc(sizeof(CA_SCamera), MEMTYPE_LOW, 16, "GoCamera.c", 152);
+    CA_SCamera* spCamera = Circular_MemAllocFunc(sizeof(CA_SCamera), MEMTYPE_LOW, 16, "GoCamera.c", 152);
 
-    CA_vSetDefaultCamera(pLens);
-    return pLens;
+    CA_vSetDefaultCamera(spCamera);
+    return spCamera;
 }
 
-void CA_vReleaseCamera(CA_SCamera* pLens) {
-    Circular_MemFreeFunc(pLens);
+void CA_vReleaseCamera(CA_SCamera* spCamera_p) {
+    Circular_MemFreeFunc(spCamera_p);
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 0.1,
-// 4096, 60 degrees and 20 (CA_vSetDefaultCamera's settings) right after
-// CA_vUpdateInternalFieldOfViewData's constants, before the 1.0 and 0.0
-// Camera_SetCameraPositionAndTarget uses first; its body is unknown, this one only reproduces the order.
-static void GoCamera_StrippedFn(CA_SCamera* pLens) {
-    CA_vSetCameraNearFarZ(pLens, 0.1f, 4096.0f);
-    CA_vSetCameraFieldOfView(pLens, DEG(60.0f));
-    CA_vSetCameraFlatSize(pLens, 20.0f, 20.0f);
+// fake match: never called, orders the float constants
+static void CA_OrderConstants(CA_SCamera* spCamera_p) {
+    CA_vSetCameraNearFarZ(spCamera_p, 0.1f, 4096.0f);
+    CA_vSetCameraFieldOfView(spCamera_p, DEG(60.0f));
+    CA_vSetCameraFlatSize(spCamera_p, 20.0f, 20.0f);
 }
 
-// Stands the lens at pPos looking at pTarget, level (its x axis flat) unless it looks almost
-// straight up or down, where it keeps the old x axis. A target closer than 0.1 keeps the old aim.
-void Camera_SetCameraPositionAndTarget(CA_SCamera* pLens, f32* pPos, f32* pTarget) {
-    f32 vDir[4];
+// Stands the lens at xCameraPosition_p looking at xLookPosition_p, with its side vector level; looking
+// almost straight up or down it keeps the side vector it had, and with a target within 0.1 its whole
+// old aim. Nothing is scaled.
+void Camera_SetCameraPositionAndTarget(CA_SCamera* spCamera_p, f32* xCameraPosition_p, f32* xLookPosition_p) {
+    f32 delta[4];
 
-    CA_vSetDefaultScalingVectors(pLens);
-    pLens->mViewToWorld[3][0] = pPos[0];
-    pLens->mViewToWorld[3][1] = pPos[1];
-    pLens->mViewToWorld[3][2] = pPos[2];
-    pLens->mViewToWorld[3][3] = 1.0f;
-    vDir[3] = 0.0f;
-    Camera_Subtract3(pTarget, pPos, vDir);
-    if ((f32)Math_Sqrt(LLMath_LengthSquared3(vDir)) > 0.1f) {
-        LLMath_Normalize3(vDir, pLens->mViewToWorld[2]);
-        if (fabsf(pLens->mViewToWorld[2][1]) < 0.99f) {
-            pLens->mViewToWorld[0][0] = pLens->mViewToWorld[2][2];
-            pLens->mViewToWorld[0][1] = 0.0f;
-            pLens->mViewToWorld[0][2] = -pLens->mViewToWorld[2][0];
-            pLens->mViewToWorld[0][3] = 0.0f;
-            LLMath_Normalize3(pLens->mViewToWorld[0], pLens->mViewToWorld[0]);
+    CA_vSetDefaultScalingVectors(spCamera_p);
+    spCamera_p->mViewToWorld[3][0] = xCameraPosition_p[0];
+    spCamera_p->mViewToWorld[3][1] = xCameraPosition_p[1];
+    spCamera_p->mViewToWorld[3][2] = xCameraPosition_p[2];
+    spCamera_p->mViewToWorld[3][3] = 1.0f;
+    delta[3] = 0.0f;
+    LLMath_Subtract3(xLookPosition_p, xCameraPosition_p, delta);
+    if ((f32)Math_Sqrt(LLMath_LengthSquared3(delta)) > 0.1f) {
+        LLMath_Normalize3(delta, spCamera_p->mViewToWorld[2]);
+        if (fabsf(spCamera_p->mViewToWorld[2][1]) < 0.99f) {
+            spCamera_p->mViewToWorld[0][0] = spCamera_p->mViewToWorld[2][2];
+            spCamera_p->mViewToWorld[0][1] = 0.0f;
+            spCamera_p->mViewToWorld[0][2] = -spCamera_p->mViewToWorld[2][0];
+            spCamera_p->mViewToWorld[0][3] = 0.0f;
+            LLMath_Normalize3(spCamera_p->mViewToWorld[0], spCamera_p->mViewToWorld[0]);
         }
-        vec4flt_CrossProduct(pLens->mViewToWorld[2], pLens->mViewToWorld[0], pLens->mViewToWorld[1]);
+        vec4flt_CrossProduct(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
+                             spCamera_p->mViewToWorld[1]);
     }
-    LLMath_InvertNormalized(pLens->mViewToWorld, pLens->mWorldToView);
+    LLMath_InvertNormalized(spCamera_p->mViewToWorld, spCamera_p->mWorldToView);
 }
 
-// The same as Camera_SetCameraPositionAndTarget with the lens's x axis given (pSide, normalised
-// here).
-void Camera_SetCameraPositionAndTargetWithSideVector(CA_SCamera* pLens, f32* pPos, f32* pTarget, f32* pSide) {
-    f32 vDir[4];
+// The same as Camera_SetCameraPositionAndTarget with the lens's side vector given, of any length.
+void Camera_SetCameraPositionAndTargetWithSideVector(CA_SCamera* spCamera_p, f32* xCameraPosition_p,
+                                                     f32* xLookPosition_p, f32* xSideVector_p) {
+    f32 delta[4];
 
-    CA_vSetDefaultScalingVectors(pLens);
-    pLens->mViewToWorld[3][0] = pPos[0];
-    pLens->mViewToWorld[3][1] = pPos[1];
-    pLens->mViewToWorld[3][2] = pPos[2];
-    pLens->mViewToWorld[3][3] = 1.0f;
-    vDir[3] = 0.0f;
-    Camera_Subtract3(pTarget, pPos, vDir);
-    if ((f32)Math_Sqrt(LLMath_LengthSquared3(vDir)) > 0.1f) {
-        LLMath_Normalize3(vDir, pLens->mViewToWorld[2]);
-        pLens->mViewToWorld[0][0] = pSide[0];
-        pLens->mViewToWorld[0][1] = pSide[1];
-        pLens->mViewToWorld[0][2] = pSide[2];
-        pLens->mViewToWorld[0][3] = 0.0f;
-        LLMath_Normalize3(pLens->mViewToWorld[0], pLens->mViewToWorld[0]);
-        vec4flt_CrossProduct(pLens->mViewToWorld[2], pLens->mViewToWorld[0], pLens->mViewToWorld[1]);
+    CA_vSetDefaultScalingVectors(spCamera_p);
+    spCamera_p->mViewToWorld[3][0] = xCameraPosition_p[0];
+    spCamera_p->mViewToWorld[3][1] = xCameraPosition_p[1];
+    spCamera_p->mViewToWorld[3][2] = xCameraPosition_p[2];
+    spCamera_p->mViewToWorld[3][3] = 1.0f;
+    delta[3] = 0.0f;
+    LLMath_Subtract3(xLookPosition_p, xCameraPosition_p, delta);
+    if ((f32)Math_Sqrt(LLMath_LengthSquared3(delta)) > 0.1f) {
+        LLMath_Normalize3(delta, spCamera_p->mViewToWorld[2]);
+        spCamera_p->mViewToWorld[0][0] = xSideVector_p[0];
+        spCamera_p->mViewToWorld[0][1] = xSideVector_p[1];
+        spCamera_p->mViewToWorld[0][2] = xSideVector_p[2];
+        spCamera_p->mViewToWorld[0][3] = 0.0f;
+        LLMath_Normalize3(spCamera_p->mViewToWorld[0], spCamera_p->mViewToWorld[0]);
+        vec4flt_CrossProduct(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
+                             spCamera_p->mViewToWorld[1]);
     }
-    LLMath_InvertNormalized(pLens->mViewToWorld, pLens->mWorldToView);
+    LLMath_InvertNormalized(spCamera_p->mViewToWorld, spCamera_p->mWorldToView);
 }
 
-// Aims the lens like Camera_SetCameraPositionAndTarget, then scales the world by pScale around
-// pCenter: mWorldToView gets the scale, mViewToWorld its inverse (1 / pScale, kept in
-// aScalingVectors[0]).
-void Camera_SetCameraPositionAndTargetWithOffsetAndScale(CA_SCamera* pLens, f32* pPos, f32* pTarget, f32* pCenter, f32* pScale) {
-    f32 vDir[4];
-    f32 mB[4][4];
-    f32 mA[4][4];
-    f32 mTmp[4][4];
+// Aims the lens like Camera_SetCameraPositionAndTarget, then scales what it sees by xScale_p along the
+// lens's own axes, around the point -xOffset_p in its view. Both matrices take the scale in.
+void Camera_SetCameraPositionAndTargetWithOffsetAndScale(CA_SCamera* spCamera_p, f32* xCameraPosition_p,
+                                                         f32* xLookPosition_p, f32* xOffset_p,
+                                                         f32* xScale_p) {
+    f32 delta[4];
+    f32 xTmp1[4][4];
+    f32 xTmp2[4][4];
+    f32 xTransform[4][4];
 
-    LLMath_CopyVec(pScale, pLens->aScalingVectors[1]);
-    Camera_Invert3(pLens->aScalingVectors[1], pLens->aScalingVectors[0]);
-    pLens->mViewToWorld[3][0] = pPos[0];
-    pLens->mViewToWorld[3][1] = pPos[1];
-    pLens->mViewToWorld[3][2] = pPos[2];
-    pLens->mViewToWorld[3][3] = 1.0f;
-    vDir[3] = 0.0f;
-    Camera_Subtract3(pTarget, pPos, vDir);
-    if ((f32)Math_Sqrt(LLMath_LengthSquared3(vDir)) > 0.1f) {
-        LLMath_Normalize3(vDir, pLens->mViewToWorld[2]);
-        if (fabsf(pLens->mViewToWorld[2][1]) < 0.99f) {
-            pLens->mViewToWorld[0][0] = pLens->mViewToWorld[2][2];
-            pLens->mViewToWorld[0][1] = 0.0f;
-            pLens->mViewToWorld[0][2] = -pLens->mViewToWorld[2][0];
-            pLens->mViewToWorld[0][3] = 0.0f;
-            LLMath_Normalize3(pLens->mViewToWorld[0], pLens->mViewToWorld[0]);
+    LLMath_CopyVec(xScale_p, spCamera_p->vScale);
+    LLMath_Invert3(spCamera_p->vScale, spCamera_p->vInverseScale);
+    spCamera_p->mViewToWorld[3][0] = xCameraPosition_p[0];
+    spCamera_p->mViewToWorld[3][1] = xCameraPosition_p[1];
+    spCamera_p->mViewToWorld[3][2] = xCameraPosition_p[2];
+    spCamera_p->mViewToWorld[3][3] = 1.0f;
+    delta[3] = 0.0f;
+    LLMath_Subtract3(xLookPosition_p, xCameraPosition_p, delta);
+    if ((f32)Math_Sqrt(LLMath_LengthSquared3(delta)) > 0.1f) {
+        LLMath_Normalize3(delta, spCamera_p->mViewToWorld[2]);
+        if (fabsf(spCamera_p->mViewToWorld[2][1]) < 0.99f) {
+            spCamera_p->mViewToWorld[0][0] = spCamera_p->mViewToWorld[2][2];
+            spCamera_p->mViewToWorld[0][1] = 0.0f;
+            spCamera_p->mViewToWorld[0][2] = -spCamera_p->mViewToWorld[2][0];
+            spCamera_p->mViewToWorld[0][3] = 0.0f;
+            LLMath_Normalize3(spCamera_p->mViewToWorld[0], spCamera_p->mViewToWorld[0]);
         }
-        vec4flt_CrossProduct(pLens->mViewToWorld[2], pLens->mViewToWorld[0], pLens->mViewToWorld[1]);
+        vec4flt_CrossProduct(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
+                             spCamera_p->mViewToWorld[1]);
     }
-    LLMath_InvertNormalized(pLens->mViewToWorld, pLens->mWorldToView);
+    LLMath_InvertNormalized(spCamera_p->mViewToWorld, spCamera_p->mWorldToView);
 
-    // world to camera: move pCenter to the origin, scale, move it back
-    LLMath_IdentifyMat(mTmp);
-    mTmp[3][0] = pCenter[0];
-    mTmp[3][1] = pCenter[1];
-    mTmp[3][2] = pCenter[2];
-    LLMath_mat44fltMultiplyList(mTmp, pLens->mWorldToView, mB, 4);
-    LLMath_IdentifyMat(mTmp);
-    mTmp[0][0] = pScale[0];
-    mTmp[1][1] = pScale[1];
-    mTmp[2][2] = pScale[2];
-    LLMath_mat44fltMultiplyList(mTmp, mB, mA, 4);
-    LLMath_IdentifyMat(mTmp);
-    mTmp[3][0] = -pCenter[0];
-    mTmp[3][1] = -pCenter[1];
-    mTmp[3][2] = -pCenter[2];
-    LLMath_mat44fltMultiplyList(mTmp, mA, pLens->mWorldToView, 4);
+    // World to view: after the lens's own matrix, move by the offset, scale and move back.
+    LLMath_IdentifyMat(xTransform);
+    xTransform[3][0] = xOffset_p[0];
+    xTransform[3][1] = xOffset_p[1];
+    xTransform[3][2] = xOffset_p[2];
+    LLMath_mat44fltMultiplyList(xTransform, spCamera_p->mWorldToView, xTmp1, 4);
+    LLMath_IdentifyMat(xTransform);
+    xTransform[0][0] = xScale_p[0];
+    xTransform[1][1] = xScale_p[1];
+    xTransform[2][2] = xScale_p[2];
+    LLMath_mat44fltMultiplyList(xTransform, xTmp1, xTmp2, 4);
+    LLMath_IdentifyMat(xTransform);
+    xTransform[3][0] = -xOffset_p[0];
+    xTransform[3][1] = -xOffset_p[1];
+    xTransform[3][2] = -xOffset_p[2];
+    LLMath_mat44fltMultiplyList(xTransform, xTmp2, spCamera_p->mWorldToView, 4);
 
-    // camera to world: the same with the inverse scale
-    LLMath_IdentifyMat(mTmp);
-    mTmp[3][0] = pCenter[0];
-    mTmp[3][1] = pCenter[1];
-    mTmp[3][2] = pCenter[2];
-    LLMath_IdentifyMat(mB);
-    mB[0][0] = pLens->aScalingVectors[0][0];
-    mB[1][1] = pLens->aScalingVectors[0][1];
-    mB[2][2] = pLens->aScalingVectors[0][2];
-    LLMath_mat44fltMultiplyList(mB, mTmp, mA, 4);
-    LLMath_IdentifyMat(mTmp);
-    mTmp[3][0] = -pCenter[0];
-    mTmp[3][1] = -pCenter[1];
-    mTmp[3][2] = -pCenter[2];
-    LLMath_mat44fltMultiplyList(mTmp, mA, mB, 4);
-    LLMath_mat44fltMultiplyList(pLens->mViewToWorld, mB, mA, 4);
-    LLMath_CopyMat44(mA, pLens->mViewToWorld);
-    // the result is never used
-    LLMath_mat44fltMultiplyList(pLens->mViewToWorld, pLens->mWorldToView, mB, 4);
+    // View to world: the same steps undone, before the lens's own matrix.
+    LLMath_IdentifyMat(xTransform);
+    xTransform[3][0] = xOffset_p[0];
+    xTransform[3][1] = xOffset_p[1];
+    xTransform[3][2] = xOffset_p[2];
+    LLMath_IdentifyMat(xTmp1);
+    xTmp1[0][0] = spCamera_p->vInverseScale[0];
+    xTmp1[1][1] = spCamera_p->vInverseScale[1];
+    xTmp1[2][2] = spCamera_p->vInverseScale[2];
+    LLMath_mat44fltMultiplyList(xTmp1, xTransform, xTmp2, 4);
+    LLMath_IdentifyMat(xTransform);
+    xTransform[3][0] = -xOffset_p[0];
+    xTransform[3][1] = -xOffset_p[1];
+    xTransform[3][2] = -xOffset_p[2];
+    LLMath_mat44fltMultiplyList(xTransform, xTmp2, xTmp1, 4);
+    LLMath_mat44fltMultiplyList(spCamera_p->mViewToWorld, xTmp1, xTmp2, 4);
+    LLMath_CopyMat44(xTmp2, spCamera_p->mViewToWorld);
+    // The two matrices' product, which nothing uses.
+    LLMath_mat44fltMultiplyList(spCamera_p->mViewToWorld, spCamera_p->mWorldToView, xTmp1, 4);
 }
 
-// A new lens's settings: a perspective camera, near clip 0.1 and far clip 4096, a 60-degree field
-// of view, the identity matrix, a 20 x 20 flat view.
-void CA_vSetDefaultCamera(CA_SCamera* pLens) {
-    CA_vSetCameraProjectionMode(pLens, 0);
-    CA_vSetCameraNearFarZ(pLens, 0.1f, 4096.0f);
-    CA_vSetCameraFieldOfView(pLens, DEG(60.0f));
-    CA_vSetCameraViewToWorldMatrix(pLens, NULL);
-    CA_vSetCameraFlatSize(pLens, 20.0f, 20.0f);
+// A perspective lens with a 60-degree field of view, at the origin with no turn.
+void CA_vSetDefaultCamera(CA_SCamera* spCamera_p) {
+    CA_vSetCameraProjectionMode(spCamera_p, CA_PROJECTION_PERSPECTIVE);
+    CA_vSetCameraNearFarZ(spCamera_p, 0.1f, 4096.0f);
+    CA_vSetCameraFieldOfView(spCamera_p, DEG(60.0f));
+    CA_vSetCameraViewToWorldMatrix(spCamera_p, NULL);
+    CA_vSetCameraFlatSize(spCamera_p, 20.0f, 20.0f);
 }
 
-void CA_vSetCameraFlatSize(CA_SCamera* pLens, f32 fB4, f32 fB8) {
-    pLens->fFlatWidth = fB4;
-    pLens->fFlatHeight = fB8;
+void CA_vSetCameraFlatSize(CA_SCamera* spCamera_p, f32 fFlatWidth_p, f32 fFlatHeight_p) {
+    spCamera_p->fFlatWidth = fFlatWidth_p;
+    spCamera_p->fFlatHeight = fFlatHeight_p;
 }
 
-// Sets the lens's camera-to-world matrix (pMtx, or the identity when NULL) and its inverse.
-static void CA_vSetCameraViewToWorldMatrix(CA_SCamera* pLens, f32 (*pMtx)[4]) {
-    if (pMtx == NULL) {
-        LLMath_IdentifyMat(pLens->mViewToWorld);
-        LLMath_IdentifyMat(pLens->mWorldToView);
+// Sets the lens's view-to-world matrix and its inverse, unscaled. Its one call passes NULL, for the
+// identity.
+static void CA_vSetCameraViewToWorldMatrix(CA_SCamera* spCamera_p, f32 (*xViewToWorldMatrix_p)[4]) {
+    if (xViewToWorldMatrix_p == NULL) {
+        LLMath_IdentifyMat(spCamera_p->mViewToWorld);
+        LLMath_IdentifyMat(spCamera_p->mWorldToView);
     } else {
-        LLMath_CopyMat44(pMtx, pLens->mViewToWorld);
-        LLMath_InvertNormalized(pMtx, pLens->mWorldToView);
+        LLMath_CopyMat44(xViewToWorldMatrix_p, spCamera_p->mViewToWorld);
+        LLMath_InvertNormalized(xViewToWorldMatrix_p, spCamera_p->mWorldToView);
     }
-    CA_vSetDefaultScalingVectors(pLens);
+    CA_vSetDefaultScalingVectors(spCamera_p);
 }
 
-static void CA_vSetCameraNearFarZ(CA_SCamera* pLens, f32 fA8, f32 fAC) {
-    CA_vSetCameraNearZ(pLens, fA8);
-    Camera_SetLensFarClip((u8*)pLens, fAC);
+static void CA_vSetCameraNearFarZ(CA_SCamera* spCamera_p, f32 fNearZ_p, f32 fFarZ_p) {
+    CA_vSetCameraNearZ(spCamera_p, fNearZ_p);
+    CA_vSetCameraFarZ(spCamera_p, fFarZ_p);
 }
 
-static void CA_vSetCameraNearZ(CA_SCamera* pLens, f32 fA8) {
-    pLens->fNearZ = fA8;
+static void CA_vSetCameraNearZ(CA_SCamera* spCamera_p, f32 fNearZ_p) {
+    spCamera_p->fNearZ = fNearZ_p;
 }
 
-// 0: a perspective lens; anything else: flat (fFlatWidth x fFlatHeight).
-void CA_vSetCameraProjectionMode(CA_SCamera* pLens, s32 nType) {
-    pLens->nType = nType;
+void CA_vSetCameraProjectionMode(CA_SCamera* spCamera_p, CA_EProjectionMode nProjectionMode) {
+    spCamera_p->nProjectionMode = nProjectionMode;
 }
 
-// a - b into out (three floats)
-static asm void Camera_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
+// src1 minus src2 into dest (x, y and z)
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// 1 / a into out, each of the three floats (ps_res: the hardware's reciprocal estimate)
-static asm void Camera_Invert3(register f32* pA, register f32* pOut) {
+// One over each of src's x, y and z into dest, by the hardware's reciprocal estimate
+static asm void LLMath_Invert3(register const f32* src, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
+    psq_l  f0, 0(src), 0, 0
+    psq_l  f1, 8(src), 1, 0
     ps_res f0, f0
     ps_res f1, f1
-    psq_st f0, 0(pOut), 0, 0
-    psq_st f1, 8(pOut), 1, 0
+    psq_st f0, 0(dest), 0, 0
+    psq_st f1, 8(dest), 1, 0
     blr
 }

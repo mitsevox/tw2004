@@ -321,7 +321,7 @@ static void Grass_CreateTopCamera(void) {
     VM_vSetViewportRect(gpGrassMgr->pRect, 0.0f, 0.0f, 1.0f, 1.0f);
     VM_vSetViewportRatios(gpGrassMgr->pRect, 1.0f, 1.0f);
     CA_vSetDefaultCamera(gpGrassMgr->pLens);
-    CA_vSetCameraProjectionMode(gpGrassMgr->pLens, 1);
+    CA_vSetCameraProjectionMode(gpGrassMgr->pLens, CA_PROJECTION_FLAT);
     CA_vSetCameraFlatSize(gpGrassMgr->pLens, 20.0f, 20.0f);
     gpGrassMgr->pCamera =
         RC_spCreateRenderCtx(gpGrassMgr->pLens, gpGrassMgr->pFrameBuf, gpGrassMgr->pRect);

@@ -87,6 +87,6 @@ int  LLObj_ClipSphere(Sphere* pSphere, Camera* pCamera, int eClipView);     // p
 int  LLObj_ClipObject(struct UObjMesh* pMesh, Camera* pCamera, int eClipView, f32 fScale);
 f32  RC_fGetRenderCtxNearZClip(Camera* spRenderCtx_p);
 f32  RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p);
-int  CA_GetCameraType(CA_SCamera* pLens);   // 0: perspective, else flat
+CA_EProjectionMode CA_GetCameraType(CA_SCamera* pLens);
 
 #endif

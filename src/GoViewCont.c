@@ -198,14 +198,14 @@ static void Camera_SetCameraYawPitchRollAndPosition(CA_SCamera* spCamera_p, f32*
 
 // Sets both of the lens's scaling vectors to 1: the world is not scaled.
 void CA_vSetDefaultScalingVectors(CA_SCamera* spCamera_p) {
-    spCamera_p->aScalingVectors[0][0] = 1.0f;
-    spCamera_p->aScalingVectors[0][1] = 1.0f;
-    spCamera_p->aScalingVectors[0][2] = 1.0f;
-    spCamera_p->aScalingVectors[0][3] = 1.0f;
-    spCamera_p->aScalingVectors[1][0] = 1.0f;
-    spCamera_p->aScalingVectors[1][1] = 1.0f;
-    spCamera_p->aScalingVectors[1][2] = 1.0f;
-    spCamera_p->aScalingVectors[1][3] = 1.0f;
+    spCamera_p->vInverseScale[0] = 1.0f;
+    spCamera_p->vInverseScale[1] = 1.0f;
+    spCamera_p->vInverseScale[2] = 1.0f;
+    spCamera_p->vInverseScale[3] = 1.0f;
+    spCamera_p->vScale[0] = 1.0f;
+    spCamera_p->vScale[1] = 1.0f;
+    spCamera_p->vScale[2] = 1.0f;
+    spCamera_p->vScale[3] = 1.0f;
 }
 
 static f32* CameraController_GetCameraViewScale(View* pCameraController) {
