@@ -248,8 +248,9 @@ void GM_PgaTourSim_CommitRoundScores(int nPlayer) {
 }
 
 // Whether the player quit the tour round being played (GM_PgaTourSim_SetUserQuit);
-// GameModeDriverPGATour_CheckAdvanceTournament then throws the round away.
-u8 GM_PgaTourSim_DidUserQuit(void) {
+// GameModeDriverPGATour_CheckAdvanceTournament then throws the round away. nPlayer is not
+// read.
+u8 GM_PgaTourSim_DidUserQuit(s32 nPlayer) {
     return gbPgaUserQuit;
 }
 

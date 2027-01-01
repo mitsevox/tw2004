@@ -269,6 +269,6 @@ void SF_vSetSunPosition(f32* p0);
 void SF_vSetSunColor(f32* p0);
 void CharacterRender_SetCurrentBuffer(s32 iBuffer);
 void CharacterRender_StartNewFrame(void);
-void CharacterRender_RenderSetup(void);
+void CharacterRender_RenderSetup(u32 uFlags);
 
 #endif

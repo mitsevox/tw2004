@@ -801,7 +801,7 @@ void  SkinPart_UpdateSkin(void);
 s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);
 void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
 void  SkinPart_SetChangeAllCopies(u8 b);
-void  SkinPart_InitTextures(void);
+void  SkinPart_InitTextures(Skin* pSkin, TexBank* pBank, int nSize, int nSize2);
 void  SkinPart_FixupDesc(SkinDesc* pDesc);
 s32   SkinPart_FindDescPart(SkinDesc* pDesc, u64 uId);
 

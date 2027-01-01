@@ -331,11 +331,11 @@ static void GameMode22_UpdateFrame(void) {
         GameMsg_Send2Ints(0x4D, 0, nLength);
         if (nLength != 0 && nLength != gGameMode22LastLength) {
             if (gGameMode22LengthSoundOn == 0) {
-                ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 1, 0, 1, 0);
+                Gaud_LongDriveUi_Play(0, 1, 0, 1, 0);
                 gGameMode22LengthSoundOn = 1;
             }
         } else if (gGameMode22LengthSoundOn != 0) {
-            ((void (*)(s32, int, int))Gaud_LongDriveUi_Stop)(0, 1, 0);
+            Gaud_LongDriveUi_Stop(0, 1, 0);
             gGameMode22LengthSoundOn = 0;
         }
         gGameMode22LastLength = nLength;
@@ -598,9 +598,9 @@ static void GameMode22_ScoreShot(int nPlayer) {
         break;
     case 4:
         if (Game_GetCurHoleNum() == 4) {
-            ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 2, 0, 0);
+            Gaud_LongDriveUi_Play(1, 0, 2, 0, 0);
         } else {
-            ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(1, 0, 1, 0, 0);
+            Gaud_LongDriveUi_Play(1, 0, 1, 0, 0);
         }
         ADD_MSG(0x1E);
         nPoints = -100;
@@ -670,15 +670,15 @@ static void GameMode22_ScoreShot(int nPlayer) {
 
     // A track the first time the score reaches 1200, 800 and 400.
     if (!gGameMode22Reached1200[nPlayer] && gPlayers[nPlayer].nDriveScore >= 1200) {
-        ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 2, 0, 0);
+        Gaud_LongDriveUi_Play(0, 0, 2, 0, 0);
         gGameMode22Reached1200[nPlayer] = 1;
     }
     if (!gGameMode22Reached800[nPlayer] && gPlayers[nPlayer].nDriveScore >= 800) {
-        ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 3, 0, 0);
+        Gaud_LongDriveUi_Play(0, 0, 3, 0, 0);
         gGameMode22Reached800[nPlayer] = 1;
     }
     if (!gGameMode22Reached400[nPlayer] && gPlayers[nPlayer].nDriveScore >= 400) {
-        ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 4, 0, 0);
+        Gaud_LongDriveUi_Play(0, 0, 4, 0, 0);
         gGameMode22Reached400[nPlayer] = 1;
     }
 
@@ -688,7 +688,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
         LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
             GameMsg_Send2Ints(0x4C, nLength, nPlayer);
-            ((void (*)(s32, int, int, int, int))Gaud_LongDriveUi_Play)(0, 0, 0, 0, 0);
+            Gaud_LongDriveUi_Play(0, 0, 0, 0, 0);
         }
     }
 

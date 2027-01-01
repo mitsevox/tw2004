@@ -266,8 +266,8 @@ void HwVoice_SetPan(u16 nVoice, u8 nPan, int nMode, int bPlaying);
 void HwVoice_SetRate(u16 nVoice, u32 u, int a);
 void HwVoice_SetReverb(u16 nVoice, u8 bA, u8 bB);
 u8   HwVoice_IsFree(u16 nVoice);
-void HwVoice_OnVoiceFreed(void);
-s16  HwVoice_GetVolume(u16 nVoice);
+void HwVoice_OnVoiceFreed(u16 nVoice, int bLoops);
+s16  HwVoice_GetVolume(u16 nVoice, int nUnused);
 u32  AudAram_AllocStreamBuffer(void);                // an ARAM stream buffer
 void AudAram_FreeStreamBuffer(u32 uAddr);            // give an ARAM buffer back
 void startup_RegisterStreamClients(void);

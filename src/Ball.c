@@ -18,7 +18,7 @@
 #define BALL_RADIUS  INCHES(0.924f)   // 1.1 x a real ball's 0.84 in
 #define CUP_DIAMETER 0.10717f         // 3.86 in (a real cup is 4.25)
 
-static void   Physics_StopBall(Ball* pBall);                   // 0x80054340
+static void   Physics_StopBall(Ball* pBall);
 static void   Physics_SetLie(Ball* pBall, TGD_MaterialInfo* pSurface);
 static void   Physics_QuickSimulate(Ball* pBall, f32 fTicks);
 static void   Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);

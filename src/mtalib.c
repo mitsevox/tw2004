@@ -181,8 +181,8 @@ MalBank* MtaLib_GetBank(int nBank) {
     return gMtaLibBanks[0];
 }
 
-// The libraries of the bank's group nGroup; *pnNum gets how many. n is not used.
-static void** MtaLib_GetGroup(MalBank* pBank, int nGroup, int* pnNum, int n) {
+// The libraries of the bank's group nGroup; *pnNum gets how many. pnUnused is not read.
+static void** MtaLib_GetGroup(MalBank* pBank, int nGroup, int* pnNum, int* pnUnused) {
     MalGroup* pGroup;
 
     pGroup = &pBank->aGroup[nGroup];
@@ -190,13 +190,13 @@ static void** MtaLib_GetGroup(MalBank* pBank, int nGroup, int* pnNum, int n) {
     return pGroup->apItem;
 }
 
-// A random library of the bank's group nGroup, or NULL when the group is empty. n is passed on to
-// MtaLib_GetGroup, which does not use it.
-void* MtaLib_GetRandom(MalBank* pBank, int nGroup, int n) {
+// A random library of the bank's group nGroup, or NULL when the group is empty. pnNum and n
+// have no effect.
+void* MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnNum, int n) {
     int nNum;
     void** apItem;
 
-    apItem = MtaLib_GetGroup(pBank, nGroup, &nNum, n);
+    apItem = MtaLib_GetGroup(pBank, nGroup, &nNum, pnNum);
     if (nNum != 0) {
         return apItem[Misc_RandFunc(RANDOM_PRESENTATION) % nNum];
     }

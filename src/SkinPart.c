@@ -1330,9 +1330,9 @@ static void SkinPart_InitChangeAllCopies(void) {
     SkinPart_SetChangeAllCopies(1);
 }
 
-// Empty. char.c's Character_LoadTextures calls it (passing the body skin, its new texture bank and
-// two sizes, 0xBF600 and 0xCDA) once the bank is set up.
-void SkinPart_InitTextures(void) {
+// Empty. char.c's Character_LoadTextures calls it with the body skin, its new texture bank and two
+// sizes once the bank is set up.
+void SkinPart_InitTextures(Skin* pSkin, TexBank* pBank, int nSize, int nSize2) {
 }
 
 // Whether the iterator is on an entry; false once it has stepped past the last one.

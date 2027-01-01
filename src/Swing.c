@@ -115,8 +115,8 @@ static f32   SW_vCalculateMishitAngle(int nPlayer);
 static void  SW_vGetStrokeDirection(int nPlayer, f32* pOut);
 static f32   Math_Atan(f32 fTan);                     // atanf
 static void  SW_vImpactForController8(int nPlayer);
-static void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // 0x8005CBF4  a - b
-static void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // 0x8005CBD0  a + b
+static void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // a - b
+static void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // a + b
 static void  SW_vUIInit(int nPlayer);
 static u8*   SW_vGetStickInfo(int nPlayer, int nController);   // [0]/[1] C stick x/y, [2]/[3] main stick
 static int   SW_vGetStickX(int nPlayer, u8* pPad);             // main or C stick by nStickUsed
