@@ -3090,9 +3090,9 @@ u8 Character_IsHoldingBall(Character* pChar) {
 // from the model (Character_SetSkeleton).
 void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
     SkinPart_ApplyBodyChoices(pChar, pChoices);
-    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                  pChoices->aSliders,
-                &pChar->morphBlend);
+    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+                                                  CRAP_NUM_SLIDERS, pChoices->aSliders,
+                                                  &pChar->morphBlend);
     if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind
         == 4) {
         if (pChoices->bLeftHanded == 0) {

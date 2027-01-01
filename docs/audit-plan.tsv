@@ -131,6 +131,7 @@ order	area	file	task	scope	state
 129	Characters	AnimStream.c	whole-file review	the whole file	open
 130	Characters	SkinUtil.c	pass	the whole file	done
 131	Characters	SkinBurn.c	pass	the whole file	open
+131	Boot and game flow	GoSignature.c	pass	the whole file	open
 132	Characters	animblender.c	pass	the whole file	open
 133	Characters	SkinPart.c	chunk 1/2	SkinPart_ApplyBodyChoices .. SkinPart_UpdateMarks	open
 134	Characters	SkinPart.c	chunk 2/2	SkinPart_FindPart .. SkinPart_FindDescPart	open

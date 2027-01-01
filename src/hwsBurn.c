@@ -143,7 +143,7 @@ void HwsBurn_Destroy(HwsBurn* pBurn) {
 }
 
 // Sets the callback the burn runs with pSkin on each material entry (SkinDesc.pMaterialEntries) it copies
-// (SkinBurn_BurnSkin passes SkinBurn_BakeMaterialEntry).
+// (SkinBurn_BurnSkin passes SkinBurn_BakeMaterialEntryCallback).
 void HwsBurn_SetMaterialCallback(HwsBurn* pBurn, void (*pfn)(Skin* pSkin, SkinMaterialEntry* pEntry),
                                  Skin* pSkin) {
     pBurn->pfnMaterialCallback = pfn;

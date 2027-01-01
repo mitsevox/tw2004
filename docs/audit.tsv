@@ -113,6 +113,7 @@ GoShaderObject_PrelitTexturedMorph_Gc.c	done	3ca8191c	claude-review
 GoShaderObject_PrelitTextured_Gc.c	done	e9d81c8e	claude-review
 GoShaderObject_PrelitUVAnimation_Gc.c	open		
 GoShaderObject_Rain_Gc.c	open		
+GoSignature.c	open		
 GoStaticCam.c	done	3dfcfcd0	claude-review
 GoTerrain.c	open		
 GoTerrainCollision.c	done	889ca522	claude-review

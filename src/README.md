@@ -88,6 +88,7 @@ The outer loop moves between start-up screens, the front end and rounds (`gSessi
 |---|---|---|
 | Main.c | T7 | `main()`, with the boot-time init list it calls first and the shutdown list it calls last |
 | GoEntry.c | EA | the outer loop over `gSession.nGameType` |
+| GoSignature.c | T6 | the start-up check for the disc's signature file `Signat.sig` (linked late, before SkinBurn.c) |
 | globals.c | T7 | the session: its start values, the default options, the players' golfers and styles |
 | gomainloop.c | T6 | the main loop: every system's start-up and shut-down, the frame update, the render passes |
 | GoHoleLoader.c | T7 | the hole loader: streams a hole's files in and sets the systems up for it |
@@ -273,7 +274,7 @@ choice, and the golfer's streamed textures and clothes.
 |---|---|---|
 | char.c | EA | the character object: built from `'CHR '`, animation, bones, ground placement, leg IK, textures and clothes |
 | char_tex_manager.c | T6 | `#include`d into char.c: puts the user logos on a golfer's model |
-| mtalib.c | EA | animation helpers; `'MAL '` banks of items picked at random |
+| mtalib.c | EA | the morph animation libraries: the `'MAL '` banks, setting a pose's morph weights; the bone names |
 | SKA.c | EA | a function that frees a clip; nothing reaches it in play |
 | ska_shared.c | T6 | decoding clip frames into bone rotations, blending; loading a clip from disc |
 | skalib.c | EA | the animation library: SAL libraries and BNK clip banks in three slots, clip choice |
@@ -285,14 +286,14 @@ choice, and the golfer's streamed textures and clothes.
 | char_skin.c | T03 | in a single view, which golfer's body skin has its render data; six empty hooks *(where the file starts is unverified)* |
 | AnimStream.c | EA | clip streaming for groups 1 and 5 (turned off in every case); base-40 name codes |
 | SkinPart.c | EA | a skin's parts (e.g. the glove), variants, options and sets |
-| CharSliders.c | EA | body sliders: definitions, bone and morph-target blending |
+| CharSliders.c | EA | the created golfer's body and face sliders: definitions, bone scales and morph-target weights |
 | hwsBurn.c | EA | "burns" a skin description into one block |
 | hwsMaterial_Gc.c | EA | a skin's materials and their textures |
 | hwsOverride_Gc.c | EA | per-channel overrides of a skin's channels |
 | hwsRender_Gc.c | EA | the GameCube skin renderer |
 | DynChain.c | EA | bone chains that swing on their own (hair, cloth) |
 | SkinMorph.c | EA | morph targets applied in a 16.16 fixed-point work area |
-| SkinBurn.c | EA | "burns" a skin: drops unused parts, packs the rest |
+| SkinBurn.c | EA | "burns" a skin down to its chosen look: drops the matrices it no longer uses, packs its model |
 
 ### The round
 

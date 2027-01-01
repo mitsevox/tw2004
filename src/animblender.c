@@ -117,7 +117,7 @@ void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn
         for (i = 0; i < 3; i++) {
             BitArray_FillArray(((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].aBits, SKELPOSE_NUM_MORPHS);
             for (j = 0; j < SKELPOSE_NUM_MORPHS; j++) {
-                ((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].afMorphWeights[j] = 0.0f;
+                ((SkelPose1*)(*ppNode)->pPose)->aBlocks[i].aMorphWeights[j] = 0.0f;
             }
         }
     }

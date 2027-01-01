@@ -610,8 +610,8 @@ void SKA_SwapClip(u8* p) {
         p += pClip->nKeyBytes;
     }
     if (pClip->nMtaLibBytes != 0) {
-        pClip->pMtaLib = p;
-        MtaLib_SwapAndLink((MtaLib*)pClip->pMtaLib, NULL);
+        pClip->pMtaLib = (MtaLib*)p;
+        MtaLib_SwapAndLink(pClip->pMtaLib, NULL);
         p += pClip->nMtaLibBytes;
     } else {
         pClip->pMtaLib = NULL;
@@ -663,8 +663,8 @@ Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align) {
     SKA_DistributePointers(pSKA, 0);
     SKA_SwapFrameData(pSKA);
     if (pSKA->nMtaLibBytes != 0) {
-        pSKA->pMtaLib = pData;
-        MtaLib_SwapAndLink((MtaLib*)pSKA->pMtaLib, NULL);
+        pSKA->pMtaLib = (MtaLib*)pData;
+        MtaLib_SwapAndLink(pSKA->pMtaLib, NULL);
         pData += pSKA->nMtaLibBytes;
     } else {
         pSKA->pMtaLib = NULL;
@@ -706,7 +706,7 @@ Clip* SKA_PatchMemory(Clip* pClip, u32 uAram) {
     pClip->pFrameData = pClip->pTracksEnd;
     SKA_DistributePointers(pClip, uAram);
     if (pClip->nMtaLibBytes != 0) {
-        MtaLib_Link((MtaLib*)pClip->pMtaLib);
+        MtaLib_Link(pClip->pMtaLib);
     }
     return pClip;
 }

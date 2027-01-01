@@ -844,18 +844,18 @@ void SKEL_ResetBoneScales(CharModel* pModel) {
     }
 }
 
-// Multiplies bone nBone's scale (aBoneScales) by fScale on the axes in uAxes: bit 1 x, bit 4 y, bit 2 z.
+// Multiplies bone nBone's scale (aBoneScales) by fScale on the axes in uAxes (SKEL_SCALE_*).
 // The character sliders shape the body with it; SKEL_TransformBones applies it. A bone out of
 // range: nothing.
 void SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale) {
     if (nBone < 0 || nBone >= pModel->nBones) return;
-    if (uAxes & 1) {
+    if (uAxes & SKEL_SCALE_X) {
         pModel->aBoneScales[nBone][0] *= fScale;
     }
-    if (uAxes & 4) {
+    if (uAxes & SKEL_SCALE_Y) {
         pModel->aBoneScales[nBone][1] *= fScale;
     }
-    if (uAxes & 2) {
+    if (uAxes & SKEL_SCALE_Z) {
         pModel->aBoneScales[nBone][2] *= fScale;
     }
 }
@@ -1133,7 +1133,7 @@ void SKEL_Free(CharModel* pModel) {
 }
 
 // Fills in aBone, each bone id's index in the model (0xFF: none; id 0 is bone 0): each model bone
-// from 1 is found by its name (the first 8 bytes of uId) in mtalib.c's bone names (gSkelBoneNames).
+// from 1 is found by its name (the first 8 bytes of uId) in gSkelBoneNames.
 // The club bone (SKEL_BONE_IGDRIVER) goes by other names: of the first 30 bones with no known name, the first
 // named in gSkelClubBoneNames becomes it.
 static void SKEL_GenerateBoneLookupTable(CharModel* pModel) {
@@ -1145,19 +1145,19 @@ static void SKEL_GenerateBoneLookupTable(CharModel* pModel) {
     s32 nId;
 
     pModel->aBone[0] = 0;
-    for (nId = 1; nId < 0x59; nId++) {
+    for (nId = 1; nId < SKEL_NUM_BONE_IDS; nId++) {
         pModel->aBone[nId] = 0xFF;
     }
     for (nId = 1; nId < pModel->nBones; nId++) {
         strncpy(szName, (char*)&pModel->pBones[nId].uId, 8);
         szName[8] = '\0';
-        for (j = 0; j < 0x59; j++) {
+        for (j = 0; j < SKEL_NUM_BONE_IDS; j++) {
             if (strcmp(szName, gSkelBoneNames[j]) == 0) {
                 pModel->aBone[j] = nId;
                 break;
             }
         }
-        if (j == 0x59 && nUnknown < 30) {
+        if (j == SKEL_NUM_BONE_IDS && nUnknown < 30) {
             aUnknown[nUnknown] = nId;
             nUnknown++;
         }
@@ -1185,7 +1185,7 @@ static void SKEL_GenerateLeftHandedTable(CharModel* pModel) {
     int nB;
 
     pModel->aBone2[0] = 0;  // fake match: bone 0 on its own (a loop from 0 unrolls differently)
-    for (i = 1; i < 0x59; i++) {
+    for (i = 1; i < SKEL_NUM_BONE_IDS; i++) {
         pModel->aBone2[i] = i;
     }
     for (i = 0; i < 0x29; i++) {

@@ -86,8 +86,9 @@ void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     if (pChar == NULL) {
         return;
     }
-    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin, 26,
-                                                  pChoices->aSliders, &pChar->morphBlend);
+    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+                                                  CRAP_NUM_SLIDERS, pChoices->aSliders,
+                                                  &pChar->morphBlend);
     FE_CrAP_TurnOnPart(18, 0, nSlider);
 }
 
@@ -188,11 +189,10 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders, read
-// signed).
+// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders).
 void GM_vGetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    pResult->i = (s8)pProfile->choices.aSliders[pArgs[0].i];
+    pResult->i = pProfile->choices.aSliders[pArgs[0].i];
 }
 
 // Menu message 410: how many different choices entry pArgs[1] of part pArgs[0] offers, assets of

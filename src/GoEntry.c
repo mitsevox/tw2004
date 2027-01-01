@@ -20,7 +20,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
 
     bQuit = 0;
     GO_vOpenONCE();
-    SkinBurn_CheckSignatureFile();
+    Signature_CheckFile();
     do {
         switch (gSession.nGameType) {
         case GAMESTATE_BOOT:
