@@ -624,7 +624,7 @@ static void GO_vRenderInGame(void) {
             FstPart_DrawAll(ViewController_GetRenderContext(viewport));
             PsBallFx_Draw();
             GO_RunViewSuspendHooks();
-            DF_DrawLayerIfOn(ViewController_GetActivePlayerNumber(viewport));
+            DF_DrawIfOn(ViewController_GetActivePlayerNumber(viewport));
             if (GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode) {
                 if ((u8)SpeedGolf_IsRunning(ViewController_GetActivePlayerNumber(viewport))) {
                     BallGlow_Update(ViewController_GetActivePlayerNumber(viewport));

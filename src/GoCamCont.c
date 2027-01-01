@@ -217,7 +217,7 @@ void CameraController_Idle(View* pView, int nPlayer) {
 
 // Switches the view to camera mode nCamera (CameraMode_t) for the player: nothing when it is
 // already in that mode; otherwise the mode's init runs with nView as the current view, and the
-// depth-of-field layer nPlayer is turned off (fn_80045824).
+// player's depth-of-field blur is turned off.
 void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int nView) {
     int nPrevView;
 
@@ -306,7 +306,7 @@ void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int n
         break;
     }
     pView->nCurCamera = nCamera;
-    fn_80045824(nPlayer);
+    DF_TurnOff(nPlayer);
     ViewController_SetCurrentViewController(nPrevView);
 }
 

@@ -1332,37 +1332,42 @@ extern s32 gDispFrameCount;    // frames sent to the screen; bit 0: the video fi
 
 // ---- the depth-of-field blur (DepthField.c) -------------------------------------------------
 
-// One blur layer (0x18 bytes). gDFLayers holds five, set up by DF_Init.
-typedef struct DFLayer {
-    u8   bOn;                   // 0x00  set: the layer is drawn (DF_DrawLayerIfOn)
-    u8   unk1[3];
-    f32  fMaxAlpha;             // 0x04  the draw's alpha at an fAmount of 1
-    f32  aColour[3];            // 0x08  the draw's red, green and blue
-    f32  fAmount;               // 0x14  0..1 (fn_800457B8); 0 turns the layer off
-} DFLayer;
-LAYOUT_ASSERT(DFLayer, 0x18);
+#define DF_NUM_PLAYERS 5
 
-// What gpDFBuffer points at (gDFBuffer, 0x10 bytes).
+// A player's blur (gDFSettings[nPlayer]).
+typedef struct DFSettings {
+    u8   bOn;                   // 0x00  the blur is drawn (DF_DrawIfOn)
+    u8   unk1[3];
+    f32  fMaxAlpha;             // 0x04  the first pass's alpha at an fAmount of 1
+    f32  vColor[3];             // 0x08  what the screen copy is drawn in: red, green and blue
+    f32  fAmount;               // 0x14  0..1, how strong the blur is
+} DFSettings;
+LAYOUT_ASSERT(DFSettings, 0x18);
+
+// What gpDFBuffer points at (gDFBuffer).
 typedef struct DFBuffer {
     u8    unk0[8];
     void* pPixels;              // 0x08  the screen copy's pixels (GxUtil_GetScreenCopyPixels)
     u8    unkC[4];
 } DFBuffer;
+LAYOUT_ASSERT(DFBuffer, 0x10);
 
-extern DFLayer gDFLayers[5];
+extern DFSettings gDFSettings[DF_NUM_PLAYERS];
 extern DFBuffer gDFBuffer;
 extern DFBuffer* gpDFBuffer;
-extern f32 gDFPassDepthOffset;
 extern f32 gDFUnread;           // set to 0 by DF_Init; not read
-// DF_vDrawBufferToScreen's pass n (0..4) is shifted by gDFPassShift * (5 - n) /
-// (gDFPassShiftDivisor * (n + 1)), drawn at depth 1 - (gDFPassDepthScale * n^3 + gDFPassDepthOffset)
-// and faded by 1 / (gDFPassAlphaDivisor[0] * (n + 1)).
-extern f32 gDFPassShift;        // 0.011
-extern f32 gDFPassDepthScale;        // 0.00315
-extern f32 gDFPassShiftDivisor;        // 3.13
-extern f32 gDFPassAlphaDivisor[2];     // 1, 0
+// Pass i (0..4) of DF_vDrawBufferToScreen is shifted by gDFPassShift * (5 - i) /
+// (gDFPassShiftDivisor * (i + 1)), drawn at depth 1 - (gDFPassDepthScale * i^3 + gDFPassDepthOffset)
+// and faded by 1 / (gDFPassAlphaDivisor * (i + 1)).
+extern f32 gDFPassShift;
+extern f32 gDFPassDepthScale;
+extern f32 gDFPassDepthOffset;  // never set, so 0
+extern f32 gDFPassShiftDivisor;
+extern f32 gDFPassAlphaDivisor;
 void DF_Init(void);
-void DF_DrawLayerIfOn(int nLayer);
+void DF_SetAmount(int nPlayer, f32 fAmount);
+void DF_TurnOff(int nPlayer);
+void DF_DrawIfOn(int nPlayer);
 
 // ---- the screen effects (GoPostFx.c) ---------------------------------------------------------
 
@@ -1931,9 +1936,5 @@ void fn_800106B8(u8 b);
 void fn_80098C28(void);
 // UKernel.c
 void Kernel_RemoveAllObjects(void);
-
-// DepthField.c
-void fn_800457B8(int n, f32 fAmount);
-void fn_80045824(int n);
 
 #endif
