@@ -377,7 +377,7 @@ static f32    Physics_GetDistanceToCup(f32* pPos);
 static void   Physics_ForceBallInHole(Ball* pBall);
 static void   Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
 
-static u8     Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal);
+static u8     Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal);
 static u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_MaterialInfo* pSurface,
                                        TGD_ObjectInstanceInfo* pObj,
                                        f32* pFrac, f32 fTicks);
@@ -1785,64 +1785,65 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, TGD_Mat
     return 1;
 }
 
-// The flagstick (object type 11; any other object is a plain hit). Not while it is still
-// swaying. A hit is within the pole's radius (at least 1 in) plus 2 ft and within
-// 8 in of it along z; the ball is stopped against it along z (normal +-z), and a real ball sets
-// the flag swaying by how far off centre and how fast it hit.
-static u8 Physics_CheckFlagstickHit(Ball* pBall, void* pv, f32* pHit, f32* pNormal) {
-    HitObject* pObj = (HitObject*)pv;   // fake match: typed here, not in the parameter (that: 95.5%)
-    f32 vPole[4];
+// Whether the ball's hit on a dynamic object counts. It always does on anything but an animal. An
+// animal must have a bounding radius of 1 in or more and not be spinning from an earlier hit, and the
+// ball must be within 8 in of its centre along z, and no further on the level from the hit point than
+// the root of the radius squared plus 2 ft squared. Then the ball is stopped 8 in from the centre along
+// z (normal +-z), and a real ball sets the animal spinning by how far off centre and how fast it hit.
+static u8 Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal) {
+    DynObjAnimal* pAnimal = (DynObjAnimal*)pObj;
+    f32 vCenter[4];
     f32 fRadius;
     f32 fDZ, fDist2;
-    if (pObj->nType != 11) return 1;
-    if (0.0f != pObj->fSway) return 0;
+    if (pAnimal->base.nType != DYNOBJ_TYPE_ANIMAL) return 1;
+    if (0.0f != pAnimal->fSpinSpeed) return 0;
     fDist2 = (pHit[0] - pBall->vPos[0]) * (pHit[0] - pBall->vPos[0])
              + (pHit[2] - pBall->vPos[2]) * (pHit[2] - pBall->vPos[2]);
-    DynObj_GetBoundingSphere((DynObj*)pObj, vPole, &fRadius);
+    DynObj_GetBoundingSphere(&pAnimal->base, vCenter, &fRadius);
     if (fRadius < 0.027777778f || fDist2 >= fRadius * fRadius + 0.444444478f) return 0;
-    fDZ = vPole[2] - pBall->vPos[2];
+    fDZ = vCenter[2] - pBall->vPos[2];
     if (fabsf(fDZ) > 0.222222224f) return 0;
     pNormal[1] = 0.0f;
     pNormal[0] = 0.0f;
     if (fDZ <= 0.0f) {
         pNormal[2] = 1.0f;
-        pHit[2]    = vPole[2] - 0.222222224f;
+        pHit[2]    = vCenter[2] - 0.222222224f;
     } else {
         pNormal[2] = -1.0f;
-        pHit[2]    = 0.222222224f + vPole[2];
+        pHit[2]    = 0.222222224f + vCenter[2];
     }
     pHit[0] = pBall->vPos[0];
     pHit[1] = pBall->vPos[1];
     if (!gSimulating) {
         fDZ = 18.849556f;
-        fDZ = fDZ * ((vPole[0] - pBall->vPos[0]) / fRadius);
+        fDZ = fDZ * ((vCenter[0] - pBall->vPos[0]) / fRadius);
         fDZ = fDZ * (pBall->fSpeed / 29.333334f);
-        pObj->fSway = -fDZ;
+        pAnimal->fSpinSpeed = -fDZ;
     }
     return 1;
 }
 
-// Did the ball hit something (a tree, an object) between last tick and this one? DynObj_FindBallHit
-// sweeps the path, Physics_CheckFlagstickHit and Physics_ProcessCollision decide; then event 0x27
-// and the bounce off it as SURFACE_OBJECT. Returns 1 on a hit.
+// Did the ball hit a dynamic object between last tick and this one? DynObj_FindBallHit sweeps the
+// path, Physics_CheckAnimalHit and Physics_ProcessCollision decide; then event 0x27 and the bounce
+// off it as SURFACE_OBJECT. Returns 1 on a hit.
 static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     f32          vHit[4];
     f32          vNormal[4];
     f32          vFrom[4];
     f32          vTo[4];
-    HitObject*   pWhat;
+    DynObj*      pObj;
     f32          fFrac;
     TGD_MaterialInfo* pSurface;
     Vec3Copy(pBall->vPrev, vFrom);
     vFrom[1] -= BALL_RADIUS;
     Vec3Copy(pBall->vPos, vTo);
     vTo[1] -= BALL_RADIUS;
-    if (!DynObj_FindBallHit(pBall->nPlayer, vTo, vFrom, vHit, vNormal, &pWhat)) return 0;
-    if (!Physics_CheckFlagstickHit(pBall, pWhat, vHit, vNormal)) return 0;
+    if (!DynObj_FindBallHit(pBall->nPlayer, vTo, vFrom, vHit, vNormal, &pObj)) return 0;
+    if (!Physics_CheckAnimalHit(pBall, pObj, vHit, vNormal)) return 0;
     pSurface = &gSurfaceTypes[SURFACE_OBJECT];
     if (!Physics_ProcessCollision(pBall, vHit, vNormal, pSurface, NULL, &fFrac, fTicks)) return 0;
     if (pBall->nPlayer >= 0) {
-        pBall->pHitActor = pWhat;
+        pBall->pHitActor = pObj;
         EVENT_Trigger(pBall->nPlayer, 0x27, pBall, !gSimulating);
     }
     Physics_HandleCollision(pBall, vNormal, pSurface);

@@ -349,7 +349,7 @@ typedef struct DynObj {
     u16  nActorId;              // 0x140  its actor chunk's id (DynObjDef.nActorId): the byte-code
                                 //        addresses objects by it (Kernel_PostPairByActorId,
                                 //        Kernel_QueryActorById), and a ball that hits it passes it
-                                //        to the game mode (HitObject.nActorId)
+                                //        to the game mode (event.c)
     s16  nHitAmount;            // 0x142  0 at setup, and nothing changes it; read only for
                                 //        DYNOBJ_MSG_HIT_BY_OBJECT, which nothing sends
     s16  nPoints;               // 0x144  0 at setup, and nothing changes it (the two hit
@@ -380,6 +380,7 @@ LAYOUT_ASSERT(DynObj, 0x16C);
 
 // DynObj.uFlags. The low bits come from the object's definition, the high bits are its state.
 #define DYNOBJ_INACTIVE           0x00000004 // set up with DYNOBJ_REMOVED
+#define DYNOBJ_BALL_CAN_HIT       0x00000008 // the ball can hit it (DynObj_FindBallHit)
 #define DYNOBJ_TOBJECT_FLAGS      0x00000080 // its TObject gets TOBJECT_UNREAD_1 | TOBJECT_UNREAD_10
 // When DynObjBase_MessageHandler draws the object, the next three change how it is drawn.
 #define DYNOBJ_HIDE_WITH_FLAG_OUT 0x00000200 // not drawn while the flagstick is out; its TObject
@@ -648,9 +649,8 @@ typedef enum DC_EClippingMethod {
 int  LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pCamera, f32 fDist, f32 fHalfFovTan, f32 fScale);
 
 
-// Code800B1AA8.c
+// DynObjBallHit.c
 void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius);
-u8   DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal,
-                        struct HitObject** ppWhat);
+u8   DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal, DynObj** ppObj);
 
 #endif

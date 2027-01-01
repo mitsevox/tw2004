@@ -143,18 +143,6 @@ typedef struct TGD_TerrainInfo {
 #define TER_TRI_HIGHEST_CORNER(uFlags) (((uFlags) >> TER_TRI_HIGHEST_SHIFT) & 3)
 #define TER_TRI_LOWEST_CORNER(uFlags)  (((uFlags) >> TER_TRI_LOWEST_SHIFT) & 3)
 
-// An object in the world the ball can hit (a tree, a building, the flagstick), as
-// DynObj_FindBallHit reports it.
-typedef struct HitObject {
-    u8   unk0[0x140];
-    u16  nActorId;              // 0x140  DynObj.nActorId: passed to gpGame->pfnCollisionActor when the
-                                //        ball hits it (event.c)
-    u8   unk142[0x146 - 0x142];
-    u8   nType;                 // 0x146  DynObj.nType; 11 = the flagstick
-    u8   unk147[0x19C - 0x147];
-    f32  fSway;                 // 0x19C  the flag's sway; not 0 while it still moves
-} HitObject;
-
 // A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.ballBefore hold one each.
 typedef struct Ball {
     f32  vPos[3];               // 0x00  where the ball is
@@ -186,7 +174,7 @@ typedef struct Ball {
     s32  nSolidCollideCount;    // 0x84
     TGD_MaterialInfo* pHitSurface;   // 0x88  what it last hit
     TGD_ObjectInstanceInfo* pHitObject;   // 0x8C  the object it last hit
-    HitObject* pHitActor;       // 0x90  the world object it last hit
+    struct DynObj* pHitActor;   // 0x90  the dynamic object it last hit
                                 //       (Physics_CheckDynObjCollisions)
     s32  nPlayer;               // 0x94  -1 when nobody's
     u8   bHoled;                // 0x98

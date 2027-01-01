@@ -6,6 +6,7 @@
 
 #include "game.h"
 #include "terrain.h"
+#include "dynobj.h"
 #include "sitdev.h"
 #include "core/easb.h"
 #include "core/gameaudio.h"
