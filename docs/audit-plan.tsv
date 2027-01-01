@@ -283,7 +283,7 @@ order	area	file	task	scope	state
 278	Shader objects and effects	GoShaderObject_Particle_Gc.c	pass	the whole file	open
 279	Shader objects and effects	GoShaderObject_Grass_Gc.c	pass	the whole file	open
 280	Shader objects and effects	PsBallFx.c	pass	the whole file	open
-281	Shader objects and effects	GoShaderObject_Glows_Gc.c	pass	the whole file	open
+281	Shader objects and effects	GoShaderObject_Glows_Gc.c	pass	the whole file	done
 281	Shader objects and effects	ColGlow.c	pass	the whole file	open
 282	Shader objects and effects	GoShaderObjectCommon_ShaderObjectsData_Gc.c	pass	the whole file	open
 283	Shader objects and effects	GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	pass	the whole file	open

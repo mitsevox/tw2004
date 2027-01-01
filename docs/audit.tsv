@@ -104,7 +104,7 @@ GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	open		
 GoShaderObjectCommon_TexAnimManager_Gc.c	done	60d959bc	claude-review
 GoShaderObjectContainer_OBFData_Gc.c	done	1629c076	claude-review
-GoShaderObject_Glows_Gc.c	open		
+GoShaderObject_Glows_Gc.c	done	99dc7f05	claude-review
 GoShaderObject_Grass_Gc.c	open		
 GoShaderObject_Particle_Gc.c	open		
 GoShaderObject_PrelitRGBAUVAnimation_Gc.c	done	3ca8191c	claude-review
