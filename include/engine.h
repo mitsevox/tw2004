@@ -1347,6 +1347,18 @@ typedef struct UFontStop {
     f32     fInvSpan;             // 0x08  1 / the distance to the next stop
 } UFontStop;                      // 0x0C
 
+// How a string is drawn about its point (UFontContext.n9C). The left / top edge is on the point
+// unless one of these says otherwise.
+typedef enum FO_ETextFlags {
+    FO_TEXT_RIGHT = 0x1,          // the right edge on the point
+    FO_TEXT_CENTER_X = 0x2,
+    FO_TEXT_ALIGN_POINT_X = 0x4,  // the fraction fBC of the width on the point
+    FO_TEXT_BOTTOM = 0x100,       // the bottom edge on the point
+    FO_TEXT_CENTER_Y = 0x200,
+    FO_TEXT_ALIGN_POINT_Y = 0x400,  // the fraction fC0 of the height on the point
+    FO_TEXT_SHADOW = 0x10000,     // a shadow drawn first
+} FO_ETextFlags;
+
 // UFont.c's text settings: how the next string is drawn. Each queued string keeps its own copy
 // (UFont_DrawString copies all 0xD8 bytes), linked through pNext.
 typedef struct UFontContext {

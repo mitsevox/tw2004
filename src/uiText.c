@@ -28,10 +28,7 @@ void UIText_SetFontShadowOffset(f32 fX, f32 fY);
 void UIText_SetFontAlignPoint(f32 fX, f32 fY);
 void UIText_SetFontAngle(f32 fAngle);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0, before the 512 and 448 UIText_Draw uses first; its body is unknown, this one only
-// reproduces the order.
-static f32 uiText_StrippedFn(f32 f) {
+static f32 uiText_StrippedFn(f32 f) {  // fake match: never called, orders the float constants
     return f + 1.0f;
 }
 
@@ -51,7 +48,7 @@ void UIText_Draw(UIText* pText) {
     Vec4 vEnd;
     Vec4 vEndOut;
     char* szText;
-    s32 uFlags;
+    FO_ETextFlags uFlags;
     f32 fInvH;
     f32 fX;
     f32 fY;
@@ -85,22 +82,21 @@ void UIText_Draw(UIText* pText) {
     UIText_SetFontAngle(-t.f60);
     UIText_SetFontAlignPoint(t.f64 / 512.0f, t.f68 / 448.0f);
     if (t.f60 > 0.0f) {
-        uFlags |= 4;
-        uFlags |= 0x400;
+        uFlags |= FO_TEXT_ALIGN_POINT_X;
+        uFlags |= FO_TEXT_ALIGN_POINT_Y;
     }
     LLMath_mat44fltMultiply(m, &vPos, &vOut);
     LLMath_mat44fltMultiply(m, &vPos, &vOut);
     UFont_SetFont(pText->n4);
     fW = 1.0f;
     fH = fW;
+    fInvH = 1.0f / 448.0f;
     fX = vOut.x / 512.0f;
     vEnd.x = 0.0f;
     vEnd.y = 0.0f;
     vEnd.z = 0.0f;
     vEnd.w = fW;
-    // fake match: the factor assigned to a local inside the product loads vOut.y first (a
-    // constant operand is put first in fmuls)
-    fY = vOut.y * (fInvH = 1.0f / 448.0f);
+    fY = vOut.y * fInvH;
     if (pText->nFlags & 0x100) {
         vEnd.x = 512.0f * (pText->v18[0] / 512.0f) + 512.0f * (pText->f30 / 512.0f);
     }
@@ -138,7 +134,7 @@ void UIText_Draw(UIText* pText) {
             aColor[3] = 0.5f;
         }
         UIText_SetFontShadowOffset(pText->f24 / 512.0f, pText->f28 / 512.0f);
-        uFlags |= 0x10000;
+        uFlags |= FO_TEXT_SHADOW;
         UIText_SetFontShadowColour(aColor);
     }
     nColor = pText->n8;
@@ -169,9 +165,9 @@ void UIText_Draw(UIText* pText) {
     fn_8006A9AC(aColor);
     fn_80012CB4_SetWordWrapBox(fX, fY, fW, fH);
     if (pText->nFlags & 1) {
-        uFlags |= 2;
+        uFlags |= FO_TEXT_CENTER_X;
     } else if (pText->nFlags & 2) {
-        uFlags |= 1;
+        uFlags |= FO_TEXT_RIGHT;
     }
     fn_80012C84_SetFlags(uFlags);
     if (0.0f != aColor[3]) {
