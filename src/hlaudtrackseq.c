@@ -140,7 +140,6 @@ static void OnKeyOn(AudSeqEvent* pEvent, AudTrack* pTrack) {
     AudVoiceParams* pParams;
     f32 f;
 
-    // fake match: the (u8) changes nothing; it gives EA's instruction order.
     pTone = Ses_GetInstrumentTone(pTmpl->data.pBank, (u8)pEvent->nIndex);
     fAttn = audfrac_Mul(pTrack->fDistAttn, Mas_GetSubmix(pTmpl->data.pBank->nSubmix));
     nVolume = audfrac_Mul((f32)(pEvent->nValue << 7), fAttn);
@@ -199,22 +198,18 @@ static void OnKeyOn(AudSeqEvent* pEvent, AudTrack* pTrack) {
     pParams->flags.n = 0;
 }
 
-// fake match: an identity read (u8 -> s8 -> u8 gives back the same byte); it gives EA's register
-// order.
-static inline u8 fn_800AA9EC_Read(s8 n) { return n; }
-
 // Event 3: lets the voices playing tone nIndex end, starting from the channel of the last note.
 static void OnKeyOff(AudSeqEvent* pEvent, AudTrack* pTrack) {
     AudSeqTone* pTone;
     AudTrackTmpl* pTmpl;
     s8 nChannel;
-    u8 i;           // fake match: declared after nChannel for EA's register order
+    u8 i;
     AudVoice* pVoice;
 
     pTmpl = pTrack->pTmpl;
     pTone = Ses_GetInstrumentTone(pTmpl->data.pBank, pEvent->nIndex);
     if (pTone == NULL) return;
-    nChannel = fn_800AA9EC_Read(pTrack->u.seq.nNextChannel) - 1;
+    nChannel = (u8)(s8)pTrack->u.seq.nNextChannel - 1;     // fake match: the two casts
     if (nChannel < 0) {
         nChannel = 0;
     }
@@ -240,7 +235,7 @@ static void OnPitchRamp(AudSeqEvent* pEvent, AudTrack* pTrack) {
     AudSource* pSource;
     u8 n;
 
-    n = (u8)pEvent->nIndex;     // fake match: the (u8) changes nothing; it gives EA's instructions
+    n = (u8)pEvent->nIndex;
     if (n == 0xFF) {
         pTarget = pTrack;
     } else {

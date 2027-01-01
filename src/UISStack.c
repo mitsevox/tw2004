@@ -5,20 +5,23 @@
 // The arguments a script's format opcode (0x4C) hands UISStringFormat: at most 20.
 UISParamT uisFormatStringStack[20];
 
-// name: Madden 2003 STABS (UISStack.c)
-// fake match: EA's build inlines this into UISStackProcess, whose source here is over CW's default
-// inline budget (7000), so the budget is raised (deferred inlining reads it at the end of the file).
-#pragma inline_max_total_size(12000)
-static inline u8* _UISPatchFncPC(UISInfoT* pInfo, UISScrDataT* pScrData, u32 uOffset) {
-    u8* pFncPC;
-
-    if ((uOffset & 0x80000000) == 0x80000000) {
-        pFncPC = (u8*)pInfo->pGlobalScript->pScrData + (uOffset & 0x7FFFFFFF);
-    } else {
-        pFncPC = (u8*)pScrData + uOffset;
-    }
-    return pFncPC;
-}
+// Sets pOut to the script address uOffset names: an offset into the global script's file when the top
+// bit is set, otherwise into pScreenData.
+#define _UISPatchFncPC(pInfo, pScreenData, uOffset, pOut)                                          \
+    do {                                                                                           \
+        UISScrDataT* pBase;                                                                        \
+        u32 uPC;                                                                                   \
+        u8* pFncPC;                                                                                \
+                                                                                                   \
+        uPC = (uOffset);                                                                           \
+        pBase = (pScreenData);                                                                     \
+        if ((uPC & 0x80000000) == 0x80000000) {                                                    \
+            pFncPC = (u8*)(pInfo)->pGlobalScript->pScrData + (uPC & 0x7FFFFFFF);                   \
+        } else {                                                                                   \
+            pFncPC = (u8*)pBase + uPC;                                                             \
+        }                                                                                          \
+        (pOut) = pFncPC;                                                                           \
+    } while (0)
 
 // Runs a screen's script from pStackState->pPC: a byte-code machine with a stack of 32-bit words
 // (ints, floats and pointers) that grows up from pStackState->pStack. It stops at the script's end
@@ -36,10 +39,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         pStackState->pPC++;
         switch (OpCode) {
         case UIS_LOAD_SCREEN:  // send event 0 (a call to screen group|screen<<16 below the arguments)
-            // fake match: both opcodes share this event body.
-            goto event0;
-        case UIS_LOAD_SCREEN_PARAMS:
-        event0: {
+        case UIS_LOAD_SCREEN_PARAMS: {
             u32 u;
             u8 nArgs;
             s32* pArgs;
@@ -71,7 +71,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             u = *--pStackState->pStack;
             uGroup = u;
             uScreen = u >> 16;
-            // fake match: join the event-word pointer through the existing branch.
+            // fake match: both arms give the same address.
             pA1 = (uGroup == 0xFFFF) ? (uGroup = pScreen->GroupID, uScreen = pScreen->ScreenID,
                                         &ThreadInfo.ScreenInfo.ScreenID)
                                      : &ThreadInfo.ScreenInfo.ScreenID;
@@ -112,7 +112,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             s32 MSTime;
             u8* pEndFnc = NULL;
             u8* pAcelFnc = NULL;
-            u32 u;
 
             nParams = *pStackState->pPC;
             pStackState->pPC++;
@@ -120,11 +119,9 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pSubControlInfo = (UISControlInfoT*)*--pStackState->pStack;
             if (nParams >= 5) {
                 if (nParams >= 6) {
-                    u = *--pStackState->pStack;
-                    pAcelFnc = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+                    _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pAcelFnc);
                 }
-                u = *--pStackState->pStack;
-                pEndFnc = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+                _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pEndFnc);
             }
             MSTime = *--pStackState->pStack;
             Value = *(f32*)--pStackState->pStack;
@@ -139,10 +136,8 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             s32 nU10 = *--pStackState->pStack;
             u8* pStepScript;
             s32 nId;
-            u32 u;
 
-            u = *--pStackState->pStack;
-            pStepScript = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+            _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pStepScript);
             nId = *--pStackState->pStack;
             UISLoadRateFnc(pInfo, pScreen, pNodeInfo, nId, pStepScript, nU10);
             break;
@@ -167,7 +162,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             n2 = *--pStackState->pStack;
             pnOffset = (u32*)*--pStackState->pStack;
             if (pnOffset != NULL) {
-                // fake match: an integer sum, offset first (EA's add order)
                 pVar = (void*)(*pnOffset + (uptr)pScreen->pScrData);
             } else {
                 pVar = NULL;
@@ -286,11 +280,8 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         case UIS_CAST_FLT_1:  // int to float, second
             *(f32*)&pStack[-2] = pStack[-2];
             break;
-        case UIS_ADDR_D:  // no-op opcode
-            // fake match: retain this opcode's distinct jump-table destination.
-            if (OpCode) {
-                break;
-            }
+        case UIS_ADDR_D:  // the address of a global: the word already is one
+            pStack[-1] = (s32)(s32*)pStack[-1];  // fake match: stores the word back unchanged
             break;
         case UIS_GET_D:  // load through a pointer
             pStack[-1] = *(s32*)pStack[-1];
@@ -546,7 +537,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             u = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
             *pStackState->pStack = (s32)pStackState->pPC;
             pStackState->pStack++;
-            pStackState->pPC = _UISPatchFncPC(pInfo, pScreen->pScrData, u);
+            _UISPatchFncPC(pInfo, pScreen->pScrData, u, pStackState->pPC);
             break;
         }
         case UIS_RET:  // return to the popped address
@@ -562,9 +553,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             n = *--pStackState->pStack;
             u = *(u32*)(*(u32*)n + (u32)pScreen->pScrData);
             if (u != 0xFFFFFFFF) {
-                // fake match: a same-value ?: on the test just made (both arms equal, no
-                // compare left): this address phi keeps &ThreadInfo.ScreenInfo.ParentScreenID in a
-                // register through the script loop, as in EA's build.
+                // fake match: both arms of the ?: are the same address.
                 u16* pA3 = (u != 0xFFFFFFFF) ? &ThreadInfo.ScreenInfo.ParentScreenID
                                              : &ThreadInfo.ScreenInfo.ParentScreenID;
 
@@ -622,7 +611,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             nEntry = *--pStackState->pStack;
             pnList = (s32*)(*pList + (u32)pScreen->pScrData);
             if (nEntry < pnList[0]) {
-                // fake match: the same for &ThreadInfo.ActivateInfo.pTableEntry.
+                // fake match: both arms of the ?: are the same address.
                 s32** pA2 = (nEntry < pnList[0]) ? &ThreadInfo.ActivateInfo.pTableEntry
                                                  : &ThreadInfo.ActivateInfo.pTableEntry;
                 s32 nEntryOffset = pnList[nEntry + 2];
@@ -741,10 +730,10 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStackState->pStack[-2] = n;
             break;
         }
-        case UIS_EVENTSON:  // clear the screen's event mask
+        case UIS_EVENTSON:  // the screen listens to every controller
             pScreen->ControllerDisable = 0;
             break;
-        case UIS_EVENTSOFF:  // set every bit of it
+        case UIS_EVENTSOFF:  // the screen ignores every controller
             pScreen->ControllerDisable = -1;
             break;
         case UIS_DOMODAL:  // call a screen and wait for it: the script pauses in a ModalStack record
@@ -1125,7 +1114,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         case UIS_FILL_ARRAY_S:  // fill an array with a value
         case UIS_FILL_ARRAY_D:
         case UIS_FILL_ARRAY_D_THIS: {
-            int i2;  // an int: EA's loop guards compare it with the s32 bound
+            int i2;
             s32* pArr;
             s32 nDims;
             s32 nMul;
@@ -1244,7 +1233,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                                pInfo, UISThreadAction_MoveScreen, &ThreadInfo, 0, NULL);
             break;
         }
-        case UIS_ENABLE_CONTROLLER: {  // set or clear a bit of the screen's event mask (-1: all)
+        case UIS_ENABLE_CONTROLLER: {  // set or clear a controller's bit in ControllerDisable (-1: all)
             s32 n;
             s32 bOn;
             u32 uBits;
@@ -1259,7 +1248,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             }
             break;
         }
-        case UIS_IS_CONTROLLER_ENABLED: {  // whether a bit of the event mask is clear
+        case UIS_IS_CONTROLLER_ENABLED: {  // whether the screen listens to a controller
             s32 n;
 
             n = *--pStackState->pStack;
@@ -1324,17 +1313,14 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pText = (UISStringT*)*--pStackState->pStack;
             if (pText != NULL && pFind != NULL && pRep != NULL) {
                 nText = strlen(pText->ptr);
-                // fake match: identity round trips keep EA's copies of the two lengths.
+                // fake match: 64-bit round trips that leave the two lengths unchanged.
                 nText = (u32)((s64)((u64)(u32)nText << 32) >> 32);
                 nText = (u32)(u64)(u32)nText;
                 nFind = strlen(pFind->ptr);
                 nFind = (u32)((s64)((u64)(u32)nFind << 32) >> 32);
                 nFind = (u32)(u64)(u32)nFind;
                 nRep = strlen(pRep->ptr);
-                // fake match: EA tests nText != 0 && nFind != 0 && nText >= nFind. One test per
-                // level, each followed by a same-value ?: on the condition just tested (always
-                // true there, both arms equal): the ?: temps become three codeless allocator
-                // neighbours of the text pointers and lengths, which gives EA's saved registers.
+                // fake match: one test split in three, each with a ?: whose arms are equal.
                 if (nText != 0) {
                     nRep = nText != 0 ? nRep : (u32)(s32)nRep;
                     if (nFind != 0) {
@@ -1342,9 +1328,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                         if (nText >= nFind) {
                             nRep = nText >= nFind ? nRep : (u32)(s32)nRep;
                             nGrow = nRep - nFind;
-                            // fake match: nGrowCopy is nGrow, so every `nGrow | nGrowCopy` below is
-                            // nGrow. The allocator never merges an OR: it is EA's kept copy
-                            // (`mr r0,r7`), which the shift loops use while the tests use nGrow.
+                            // fake match: nGrowCopy is nGrow, so `nGrow | nGrowCopy` is nGrow.
                             nGrowCopy = nGrow;
                             for (j = 0; j < nText - nFind + 1; j++) {
                                 bMatch = 1;
@@ -1359,9 +1343,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                                     }
                                 }
                                 if (bMatch) {
-                                    // fake match: same-value ?: on the condition just tested (j
-                                    // unchanged): their temps are codeless allocator neighbours
-                                    // (the text pointers' saved registers, the second loop's k).
+                                    // fake match: j is unchanged here and in the nGrow < 0 branch.
                                     j = bMatch ? j : (u32)(s32)j;
                                     if (nGrow > 0) {
                                         for (k = pText->length - 1; k >= j + (nGrow | nGrowCopy); k--) {

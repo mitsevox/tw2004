@@ -30,7 +30,7 @@ types and locals are in the `*.c.txt` files here; "M" addresses are Madden's.
   `char*`. `Bool` parameters and returns are 8-bit (e.g. `UISInternalUnloadScreen` returns Bool:
   our `u8 fn_80168FC8`).
 - Newer in TW2004: opcodes 0x79-0x7E; `UISInternalActivateControl` uses its `pTableEntry` list and
-  passes two script arguments (Madden ignores the list and passes none); a register function for `pScreenDrawDebugFnc` (`fn_80169B3C`);
+  passes two script arguments (Madden ignores the list and passes none);
   `_UISDoThreadAction`'s unload check uses the action's own group / screen (Madden: the target
   screen's, from `pLoadInfo`); no float-compare tolerance in the interpreter.
 - TW2004 lays each file's functions out last-first (`-inline deferred`) and links the files in the
@@ -44,7 +44,7 @@ types and locals are in the `*.c.txt` files here; "M" addresses are Madden's.
 
 Confidence: **high** = same parameter list (count, order, types), same callees and same
 struct use, and the position fits EA's reversed file order; **medium** = body matches, name
-uncertain. 59 of our 60 functions pair with a Madden function; 1 is TW-only.
+uncertain. All 60 of our functions pair with a Madden function.
 
 | ours | size | EA (Madden file) | M addr, size | conf. | evidence |
 |---|---|---|---|---|---|
@@ -77,7 +77,7 @@ uncertain. 59 of our 60 functions pair with a Madden function; 1 is TW-only.
 | fn_80169B0C | 0x1C | UISRegisterPluginFnc | 3F41B8 0x20 | high | (pInfo, PluginIndex, pPluginFnc) |
 | fn_80169B28 | 0x8 | UISRegisterTransformFncs | 3F41A8 0x8 | high | sets 0x1C |
 | fn_80169B30 | 0xC | UISRegisterResourceFncs | 3F4190 0xC | high | sets 0x14, 0x18 |
-| fn_80169B3C | 0x8 | (TW only) sets pScreenDrawDebugFnc (0x28) | - | - | no Madden function; field name only |
+| fn_80169B3C | 0x8 | UISRegisterScreenDrawDebugFnc | not linked | high | sets pScreenDrawDebugFnc (0x28); in the debug info with no address |
 | fn_80169B44 | 0x8 | UISRegisterMessageFnc | 3F4188 0x8 | high | sets 0x0C |
 | fn_80169B4C | 0xC0 | UISShutdown | 3F4108 0x80 | high | (pInfo) |
 | fn_80169C0C | 0x184 | UISInit | 3F3FB8 0x150 | high | (pInfo, MaxScreens, MaxPlugins, MaxRateFncs, MaxModals, StackSize, RateStackSize, MSPerTick) |

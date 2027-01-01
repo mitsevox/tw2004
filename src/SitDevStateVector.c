@@ -146,7 +146,6 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
     case 26:
     case 30:
         nMode = GM_GetModeType();
-        // fake match: the (int) casts of the next two values re-mask them
         _SetStateVecAndCondition(pValues, 1, (int)nMode, pSetBits);
         _SetStateVecAndCondition(pValues, 54, (int)SitDev_TranslateGameMode(nMode), pSetBits);
         _SetStateVecAndCondition(pValues, 60, GM_OnFirstSelectedHole(), pSetBits);
@@ -188,8 +187,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
                 _SetStateVecAndCondition(pValues, 45, gSession.nGolfer[0], pSetBits);
             }
         }
-        // the attributes as signed bytes (fake match: the (s16) gives the original's extsb + clrlwi;
-        // with (s8) alone CW drops the mask)
+        // the attributes as signed bytes
         _SetStateVecAndCondition(pValues, 68, (s16)(s8)Golfer_GetAttribute(pPlayer, 0, 2), pSetBits);
         _SetStateVecAndCondition(pValues, 69, (s16)(s8)Golfer_GetAttribute(pPlayer, 1, 2), pSetBits);
         _SetStateVecAndCondition(pValues, 70, (s16)(s8)Golfer_GetAttribute(pPlayer, 3, 2), pSetBits);
@@ -261,9 +259,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 12, (s32)Wind_GetPhysicsWindVelocity(NULL), pSetBits);
 
         // the class of where the shot started
-        // fake match: the original reloads the surface for the index (volatile at that one use)
         nValue = SurfaceType_IsValid(pBall->nStartSurface) ?
-                 gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].nClass : -1;
+                 gSurfaceTypes[*(s32*)&pBall->nStartSurface].nClass : -1;  // fake match: reload
         modifyInitialLie(&nValue, pBall->nStartSurface);
         _SetStateVecAndCondition(pValues, 2, nValue, pSetBits);
         nValue = 36.0f * pPlayer->distanceToPin;
@@ -271,7 +268,7 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         _SetStateVecAndCondition(pValues, 4, nValue, pSetBits);
         // the class of the ground aimed at
         nValue = SurfaceType_IsValid(pPlayer->nSurface) ?
-                 gSurfaceTypes[*(volatile s32*)&pPlayer->nSurface].nClass : -1;   // fake match: reload
+                 gSurfaceTypes[*(s32*)&pPlayer->nSurface].nClass : -1;  // fake match: reload
         _SetStateVecAndCondition(pValues, 15, nValue, pSetBits);
         nValue = 36.0f * GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         _SetStateVecAndCondition(pValues, 18, nValue, pSetBits);
@@ -294,9 +291,8 @@ void SitDev_SetupStateVector(int nPlayer, u8 nKind) {
         // the lie, in percent
         nValue = SurfaceType_IsValid(pBall->nStartSurface) ?
                  (u32)(100.0f
-                       * (pBall->fLieModifier
-                          + gSurfaceTypes[*(volatile s32*)&pBall->nStartSurface].impactV)) :
-                 100;   // fake match: reload
+                       * (pBall->fLieModifier + gSurfaceTypes[*(s32*)&pBall->nStartSurface].impactV)) :
+                 100;  // fake match: reload
         _SetStateVecAndCondition(pValues, 58, nValue, pSetBits);
         _SetStateVecAndCondition(pValues, 59, nValue, pSetBits);
         nValue = pBall->pHitSurface == NULL ? SURFCLASS_NONE_e : pBall->pHitSurface->nClass;

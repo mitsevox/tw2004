@@ -308,17 +308,6 @@ f32 Ter_GetAmbientLight(TGD_TerrainInfo* pTerrainData, f32* position) {
     return 1.0f;
 }
 
-// fake match: the first column through an inline with a local, so its start is stored before the loop
-static inline int Ter_FloorToInt(f32 fCells) {
-    int n = (int)Math_Floor(fCells);
-    return n;
-}
-
-// fake match: an identity, for the registers around fWide
-static inline f32 Ter_Identity(f32 f) {
-    return f;
-}
-
 // Whether something spoils a spot for a ball. The ground is looked up at the spot and at the
 // four corners hazardDistance away in x and z: the highest ground at most 2 x hazardDistance
 // above the spot. The spot is spoilt by a course object of the grid cells around it whose base
@@ -352,7 +341,6 @@ u8 Ter_CheckObjectAndHazardObstruction(f32* position, f32 obstructionDistance, u
     f32 fMinZ;
     f32 fMaxZ;
     f32 fTop;
-    f32 fWide;
     f32 fDist;
     f32 fDx;
     f32 fDz;
@@ -390,11 +378,10 @@ u8 Ter_CheckObjectAndHazardObstruction(f32* position, f32 obstructionDistance, u
     fMinZ = position[2] - (obstructionDistance <= hazardDistance ? hazardDistance : obstructionDistance);
     fMaxZ = position[2] + (obstructionDistance <= hazardDistance ? hazardDistance : obstructionDistance);
     fTop = position[1] + 2.0f * hazardDistance;
-    nMinX = Ter_FloorToInt((fMinX - pTerrainData->fGridOrigin[0]) / pTerrainData->fGridCellSize[0]);
+    nMinX = (int)Math_Floor((fMinX - pTerrainData->fGridOrigin[0]) / pTerrainData->fGridCellSize[0]);
     nMinZ = (int)Ter_Floor((fMinZ - pTerrainData->fGridOrigin[1]) / pTerrainData->fGridCellSize[1]);
     nMaxX = (int)Ter_Floor((fMaxX - pTerrainData->fGridOrigin[0]) / pTerrainData->fGridCellSize[0]);
     nMaxZ = (int)Ter_Floor((fMaxZ - pTerrainData->fGridOrigin[1]) / pTerrainData->fGridCellSize[1]);
-    fWide = Ter_Identity(0.5f + obstructionDistance);
     for (nX = nMinX; nX <= nMaxX; nX++) {
         for (nZ = nMinZ; nZ <= nMaxZ; nZ++) {
             if (nX >= 0 && nX < pTerrainData->nGridWidth && nZ >= 0 && nZ < pTerrainData->nGridLength) {
@@ -405,7 +392,8 @@ u8 Ter_CheckObjectAndHazardObstruction(f32* position, f32 obstructionDistance, u
                     fDz = pTerrainData->pObjects[*pObjRef].vBase[2] - position[2];
                     fObjRadius = pTerrainData->pObjects[*pObjRef].fBaseRadius;
                     fDist = (f32)Math_Sqrt(fDx * fDx + fDz * fDz) - fObjRadius;
-                    if (fDist < obstructionDistance || (fObjRadius > 4.0f && fDist < fWide)) {
+                    if (fDist < obstructionDistance ||
+                        (fObjRadius > 4.0f && fDist < obstructionDistance + 0.5f)) {
                         if (bOnlyCheckNonFadingObjects) {
                             pModel = Ter_GetObjectListModel(pTerrainData->pObjects[*pObjRef].nPatch,
                                                  pTerrainData->pObjects[*pObjRef].nObjList);

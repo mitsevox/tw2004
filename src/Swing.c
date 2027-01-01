@@ -737,8 +737,7 @@ static u8 SW_vStateDownSwing(int nPlayer) {
 // Nothing for a player without a pad (controllers 0..7).
 void SW_KillVibration(int nPlayer) {
     if (fn_8002E868_HasPad(nPlayer)) {
-        // fake match: an empty test (a compiled-away assert?) makes the frontend share the
-        // nVibrateCount address, which EA computes before the calls
+        // fake match: an empty test, for the address of nVibrateCount before the calls
         if (gPlayers[nPlayer].swing.nVibrateCount) {
         } else {
         }

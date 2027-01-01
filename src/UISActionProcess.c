@@ -58,8 +58,7 @@ static inline u8 _UISCanDoUnloadAction(u16 GroupID, u16 ScreenID, UISInfoT* pInf
 // then its arguments below it, the last one first.
 void UISAddThreadAction(s16 GroupID, s16 ScreenID, UISInfoT* pInfo, UISThreadActionT Action,
                         UISThreadGroupInfoT* pInputThreadInfo, s32 nParms, const s32* pParms) {
-    // fake match: nParms goes through s64 and back (the value is unchanged); the dead high word
-    // lives until register allocation and gives the original's order of the GroupID/ScreenID sign extensions
+    // fake match: nParms goes through s64 and back (the value is unchanged)
     pInfo->ThreadInfo.pCurrentParams = UISAddThreadActionAt(pInfo, pInfo->ThreadInfo.pCurrentParams,
                                                             pInputThreadInfo, GroupID, ScreenID, Action,
                                                             (s64)nParms, pParms);
@@ -90,9 +89,7 @@ s32 UISThreadProcessHints(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
         pLocalThreadInfo -= 1;
         if (uA == GroupID && uB == ScreenID && Action == UISThreadAction_HINT
             && UISFindScreen(pInfo, uA, uB) < pInfo->NumScreens) {
-            // fake match: *pLoadInfo and nParms go through s64 and back (the values are unchanged);
-            // the two dead high words live until register allocation and give pLocalThreadInfo, pInfo and
-            // ScreenID the extra neighbours that put them in the original's saved registers
+            // fake match: *pLoadInfo and nParms go through s64 and back (the values are unchanged)
             UISDoHint(pInfo, (s64)*pLoadInfo, (s64)nParms, pParms);
         }
     }
@@ -102,9 +99,7 @@ s32 UISThreadProcessHints(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
 // Runs the event whose type word is at pLocalThreadInfo and returns the next one's. An event that cannot run
 // yet (unloading a screen that still has events queued, or that UISInternalUnloadScreen refuses) is pushed
 // again on the stack at *pNextFrameThreadInfo.
-// fake match: optimization level 3 for this function only: at level 4 an extra copy-propagation
-// pass folds the copies of GroupID and ScreenID that _UISCanDoUnloadAction's loop compares with (the original
-// keeps them: mr r4,r28; mr r3,r27)
+// fake match: optimization level 3 for this function only
 #pragma optimization_level 3
 s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrameThreadInfo) {
     UISThreadActionT Action;
@@ -116,9 +111,8 @@ s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrame
     u32 nIndex;
     UISScreenT* pScreen;
 
-    // fake match: pLocalThreadInfo goes through u64 and back (the value is unchanged); the copy chain keeps
-    // the original's copy of the parameter (mr r25,r4) through the copy-propagation passes
-    pLocalThreadInfo =(s32*)(u32)((u64)(s64)((u64)(u32)pLocalThreadInfo << 32) >> 32);
+    // fake match: pLocalThreadInfo goes through u64 and back (the value is unchanged)
+    pLocalThreadInfo = (s32*)(u32)((u64)(s64)((u64)(u32)pLocalThreadInfo << 32) >> 32);
     Action = pLocalThreadInfo[0];
     GroupID = pLocalThreadInfo[-1];
     ScreenID = pLocalThreadInfo[-2];
@@ -202,9 +196,6 @@ s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrame
 // Runs the event stack from the bottom up. With bControlEventsOnly only the type 5 and 6 events run
 // (each once), and they stay queued; otherwise every event runs and those that must wait are
 // queued again, in order, from the bottom.
-// fake match: dead-assignment removal off for this function only: with it on, Action and the
-// argument count read below trade r0 and r3 (no source spelling found that does the same)
-#pragma opt_dead_assignments off
 void UISProcessThreadAction(UISInfoT* pInfo, u8 bControlEventsOnly) {
     s32* pLocalThreadInfo;
     s32* pNextFrameInfo;
@@ -256,4 +247,3 @@ void UISProcessThreadAction(UISInfoT* pInfo, u8 bControlEventsOnly) {
     }
     pInfo->CriticalRegions &= ~1;
 }
-#pragma opt_dead_assignments reset

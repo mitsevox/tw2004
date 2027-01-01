@@ -120,26 +120,9 @@ static void fn_800950CC(f32 s, f32 t);
 static void fn_800950DC(int r, int g, int b, int a);
 static void fn_800950F4(f32 x, f32 y, f32 z);
 
-// fake match: an identity inline for fn_80094534's colour bytes; its parameter is a frontend
-// variable numbered above the (u8) argument temps, which gives the original's registers for them
-static inline u8 fn_80094534_Get(u8 x) {
-    return x;
-}
-
-// fake match: an identity inline and an inline holding the lower limit test, for fn_80094534's
-// colour channels. Their parameters are frontend temps: the value's copy into the second one's
-// parameter survives to register allocation and is coalesced there, one more allocator neighbour
-// per channel for t, the size and the constants, which gives the original's saved float
-// registers.
-static inline f32 fn_80094534_Read(f32 x) {
-    return x;
-}
-
-static inline f32 fn_80094534_Calc(f32 x, f32 y) {
-    if (x <= y) {
-        x = y;
-    }
-    return x;
+// A color channel, 0..1, as the vertex color's byte.
+static inline u8 Particle_GetColorByte(f32 fChannel) {
+    return 255.0f * fChannel;
 }
 
 // Draws n particles as camera-facing quads. Each one's position runs from its start (vPos) along
@@ -148,7 +131,6 @@ static inline f32 fn_80094534_Calc(f32 x, f32 y) {
 // alpha run linearly with time within limits, and it spins by fInitialAngle + fRotSpeed t turns.
 static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* pVerts, f32* pTimes,
                         u32 n) {
-    // fake match: this declaration order (found by search) sets the float register allocation
     f32 fSin;
     f32 fDiff;
     f32 fA;
@@ -181,8 +163,6 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
         fEase = pShape->fQuarterDrag * t + 1.0f;
         fEase = fEase * fEase;
         fEase = fEase * fEase;
-        // fake match: fA holds each product and each base term, and the reciprocal is written in
-        // every axis (computed once): this gives the original's operand order and registers
         fA = pVerts->vVel[0] * pShape->fInvDrag;
         fDiff = fA - pShape->vTerminalVelocity[0] * pShape->fInvDrag;
         fA = pShape->vTerminalVelocity[0] * t + pVerts->vPos[0];
@@ -198,29 +178,20 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
         LLMath_mat44fltMultiply(pMtx, &v, &v);
         if (v.z > 0.0f) {
             fSize = pShape->fSizeChangeRate * t + pVerts->fInitialSize;
-            fSize = (fSize <= pShape->fMaxSize) ? fSize : pShape->fMaxSize;
-            fRed = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[0] * t + pShape->vStartColor[0]),
-                                    pShape->vMinColor[0]);
-            nRed = fn_80094534_Get(255.0f * ((fRed < pShape->vMinColor[0]) ? pShape->vMinColor[0]
-                                             : (fRed > pShape->vMaxColor[0]) ? pShape->vMaxColor[0] : fRed));
-            fGreen = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[1] * t + pShape->vStartColor[1]),
-                                      pShape->vMinColor[1]);
-            nGreen = fn_80094534_Get(255.0f * ((fGreen < pShape->vMinColor[1]) ? pShape->vMinColor[1]
-                                               : (fGreen
-                                                  > pShape->vMaxColor[1]) ? pShape->vMaxColor[1] : fGreen));
-            fBlue = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[2] * t + pShape->vStartColor[2]),
-                                     pShape->vMinColor[2]);
-            nBlue = fn_80094534_Get(255.0f * ((fBlue < pShape->vMinColor[2]) ? pShape->vMinColor[2]
-                                              : (fBlue
-                                                 > pShape->vMaxColor[2]) ? pShape->vMaxColor[2] : fBlue));
-            fAlpha = fn_80094534_Calc(fn_80094534_Read(pShape->vColorRate[3] * t + pShape->vStartColor[3]),
-                                      pShape->vMinColor[3]);
+            fSize = MIN(fSize, pShape->fMaxSize);
+            fRed = MAX(pShape->vColorRate[0] * t + pShape->vStartColor[0], pShape->vMinColor[0]);
+            nRed = Particle_GetColorByte((fRed < pShape->vMinColor[0]) ? pShape->vMinColor[0]
+                                         : (fRed > pShape->vMaxColor[0]) ? pShape->vMaxColor[0] : fRed);
+            fGreen = MAX(pShape->vColorRate[1] * t + pShape->vStartColor[1], pShape->vMinColor[1]);
+            nGreen = Particle_GetColorByte((fGreen < pShape->vMinColor[1]) ? pShape->vMinColor[1]
+                                         : (fGreen > pShape->vMaxColor[1]) ? pShape->vMaxColor[1] : fGreen);
+            fBlue = MAX(pShape->vColorRate[2] * t + pShape->vStartColor[2], pShape->vMinColor[2]);
+            nBlue = Particle_GetColorByte((fBlue < pShape->vMinColor[2]) ? pShape->vMinColor[2]
+                                         : (fBlue > pShape->vMaxColor[2]) ? pShape->vMaxColor[2] : fBlue);
+            fAlpha = MAX(pShape->vColorRate[3] * t + pShape->vStartColor[3], pShape->vMinColor[3]);
             uAlpha = 128.0f * ((fAlpha < pShape->vMinColor[3]) ? pShape->vMinColor[3]
                                : (fAlpha > pShape->vMaxColor[3]) ? pShape->vMaxColor[3] : fAlpha);
-            fFade = 128.0f * (pShape->fAlphaInRate * t + pShape->fAlphaIn0);
-            if (uAlpha <= fFade) {
-                fFade = uAlpha;
-            }
+            fFade = MIN(uAlpha, 128.0f * (pShape->fAlphaInRate * t + pShape->fAlphaIn0));
             fAngle = pVerts->fRotSpeed * t + pVerts->fInitialAngle;
             fAngle = fAngle / (2.0f * PI);
             fSin = sinf(fAngle);
@@ -261,13 +232,13 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
 // end of the system's run.
 void fn_800949D0(SD_SShaderObject_Static* pObject) {
     int nBuf;
-    u16 nLive;
+    u32 nLive;
     u32 nStart;
     ParticleSystem* pSys;
     Camera* pCamera;
     ParticleVertex* pVerts;
     f32* pAges;
-    u32 n;
+    int n;
 
     pSys = pObject->pData;
     nBuf = gpParticleBuffers->nDrawBuffer;
@@ -297,12 +268,7 @@ void fn_800949D0(SD_SShaderObject_Static* pObject) {
         pVerts = (ParticleVertex*)gpParticleBuffers->apBuffers[nBuf] + pSys->nFirst + nStart;
         pAges = (f32*)gpParticleBuffers->apBuffers[nBuf + 2] + pSys->nFirst + nStart;
         n = pSys->nCount - nStart;
-        // fake match: n compared through a dead 64-bit round trip (the low word is n itself); the
-        // dead sign word, deleted after allocation, moves the first scheduling pass to the
-        // original's order.
-        if (nLive <= (u32)(s64)(s32)n) {
-            n = nLive;
-        }
+        n = MIN(nLive, n);
         fn_80094534(pCamera->viewMtx, &pSys->shape, pVerts, pAges, n);
         n = pSys->nCount - nStart;
         if (nLive > n) {

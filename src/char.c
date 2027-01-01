@@ -664,8 +664,10 @@ static void Character_SetPreferedPos(Character* pChar) {
     }
 }
 
-// fake match: an identity read; it gives EA's register order.
-static inline f32* fn_800187CC_Read(f32* p) { return p; }
+// A bone's position relative to its parent bone; the root bone's is in the world.
+static inline f32* CharModel_GetBonePos(CharModel* pModel, int nBone) {
+    return pModel->pBones[nBone].vLocalPos;
+}
 
 // A golfer is dropped to 0.01 below the lowest of its four ground heights (the test points move
 // with it) and vAvgGroundNormal set to the average ground normal; any other character stands on the ground
@@ -718,7 +720,7 @@ void Character_PlaceFeetOnGround(Character* pChar) {
         pChar->aTestPoints[4][1] += fDelta;
         return;
     }
-    pPos = fn_800187CC_Read(pChar->pModel->pBones[0].vLocalPos);
+    pPos = CharModel_GetBonePos(pChar->pModel, 0);
     Ter_GetEnclosingGroundData(pCourse, pPos, &fSupportingHeight, &pSupportingSurface, vSupportingNormal,
                                &fCoveringHeight, &pCoveringSurface, vCoveringNormal);
     fH = fCoveringHeight;
@@ -1293,8 +1295,7 @@ void Character_AddTextureLoadRequest(Character* pChar, void (*pfnBegin)(Characte
 // (Character_CopySkinChoices3To2): the name codes the choices do not use and the ones they need go
 // to its dynamic textures (SkinPart_DropUnusedTextures, SkinPart_QueueMissingTextures).
 void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
-    // fake match: a copy of the parameter through void* (a plain copy is merged into it)
-    Character* pChar = (Character*)(void*)pArg;
+    Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     void* pModel = pChar->apDynTex[pChar->nCurDynTex];
 
     FE_SetTextureSwapDue(0);
@@ -1326,8 +1327,7 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     int i;
     int j;
     Skin* pSkin;
-    // fake match: a copy of the parameter through void* (a plain copy is merged into it)
-    Character* pChar = (Character*)(void*)pArg;
+    Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     void* pModel;
 
     FE_SetTextureSwapState(1);
@@ -1391,8 +1391,7 @@ void Character_EndSwapTexturesCallbackFE(Character* pChar) {
 // textures the name codes the skins' newest choices need (SkinPart_QueueMissingTextures, given the
 // "Glove" part's id); the last marked player (gCharTexStreamedPlayer) is dressed again.
 static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
-    // fake match: a copy of the parameter through void* (a plain copy is merged into it)
-    Character* pChar = (Character*)(void*)pArg;
+    Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     u64 uGlove;
     void* pModel;
 
@@ -1963,9 +1962,6 @@ static void Character_FreeClubSkinSets(CharSkinSet* pSet) {
     }
 }
 
-#define MIN(a, b) ((a) <= (b) ? (a) : (b))
-#define MAX(a, b) ((a) <= (b) ? (b) : (a))
-
 // The character's bounding box (vMin / vMax: its bones from bone 1 on, grown by 0.33 each way) and
 // the sphere around it that Character_ClipTest tests (vSphereCentre its centre, fSphereRadius half
 // its diagonal). Nothing for a model of fewer than two bones.
@@ -2533,9 +2529,10 @@ void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK) {
     }
 }
 
-// fake match: the index passed through an inline's parameter numbers the nPlayer read below the
-// shared uCharFlags read, which gives EA's registers.
-static inline f32* fn_8001C860_Get(int nPlayer) { return gPlayers[nPlayer].ball.vPos; }
+// The position of a player's ball.
+static inline f32* Player_GetBallPos(int nPlayer) {
+    return gPlayers[nPlayer].ball.vPos;
+}
 
 // Puts the golfer at its player's ball, facing the target (level), and resets its root bone's pose
 // and matrix. With uCharFlags bit 8 and a skeleton, it then takes the stance of its clip for the
@@ -2565,7 +2562,7 @@ static void Character_SetupForShot(Character* pChar) {
     bResetPos = pChar->uCharFlags & 0x200;
     bInitIK = pChar->uCharFlags & 8;
     bClipTime = pChar->uCharFlags & 0x10000;
-    pBallPos = fn_8001C860_Get(pChar->nPlayer);
+    pBallPos = Player_GetBallPos(pChar->nPlayer);
     Character_SetPosition(pChar, pBallPos, 0);
     pChar->uCharFlags &= ~(0x10000 | 0x200 | 8 | 4);
     // fake match: nTrackBytes is compared unsigned here
@@ -3630,9 +3627,7 @@ MtaLib* MtaLib_SwapAndLink(MtaLib* pArg, s32* pnSize) {
     ByteSwap_Records(&pSrc, &pDst, aRecord, 5, pArg->nRecords);
     pArg->pRecords = pRecords;
     nOffset = sizeof(MtaLib) + pArg->nRecords * sizeof(MtaRecord);
-    // fake match: pLib is set from the parameter (through void*) in the first loop's condition, the
-    // same value every time; the two then share EA's r31 and the copy disappears. A copy before
-    // the loop schedules the entry block differently, a plain copy is merged into pArg.
+    // fake match: pLib is set in the loop's condition, to the same value every time
     for (i = 0; i < (pLib = (MtaLib*)(void*)pArg)->nRecords; i++) {
         pRecord = &pLib->pRecords[i];
         pSrc = pDst = (u8*)pLib + nOffset;

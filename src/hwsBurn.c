@@ -173,9 +173,9 @@ void HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n) {
     pBurn->aDroppedMorphs[n] = 1;
 }
 
-// fake match: an identity read, for the register order of HwsBurn_MarkEntry.
-static inline SkinIter* fn_80110A38_Read(SkinIter* pIter) {
-    return pIter;
+// An iterator in pIter over the channels of pArgs's SkinDesc.pGeoms entry.
+static inline SkinIter* SkinChannelIter_Begin(SkinChannelIter* pIter, SkinIterArgs* pArgs) {
+    return fn_80113910((u8*)pIter, pArgs);
 }
 
 // Marks what SkinDesc.pGeoms entry n uses: the entry itself (aUsedGeomBits: its channels stay;
@@ -199,7 +199,7 @@ static void HwsBurn_MarkEntry(HwsBurn* pBurn, int n) {
     BitArray_SetBit(pBurn->aKeptGeomBits, n);
     args.pDesc = pBurn->pDesc;
     args.nEntry = n;
-    pIter = fn_80110A38_Read(fn_80113910((u8*)&iterBuf, &args));  // fake match: through fn_80110A38_Read
+    pIter = SkinChannelIter_Begin(&iterBuf, &args);
     while (SkinIter_IsValid(pIter)) {
         BitArray_SetBit(pBurn->aKeptChannelBits, SkinIter_GetIndex(pIter));
         SkinIter_Next(pIter);
@@ -343,11 +343,6 @@ static s32 HwsBurn_ListEntries(HwsBurn* pBurn, s32 nAlign) {
     return 0;
 }
 
-// fake match: an identity read, for the register order of HwsBurn_CopyEntries.
-static inline int fn_80110FB4_Read(int n) {
-    return n;
-}
-
 // Copies the kept SkinDesc.pGeoms entries (HwsBurn_ListEntries) to pBase + *pOffset, renumbered for
 // the burn: an entry whose channels are not kept (aUsedGeomBits clear) loses them (nFirstChannelIndex,
 // nDraws and its morph flag cleared), else nFirstChannelIndex moves to its new
@@ -355,7 +350,7 @@ static inline int fn_80110FB4_Read(int n) {
 // kept. nFirstMorphGeom moves to its entry's new number (aNewGeomNumbers) with flag 2, and again with
 // flag 4. NULL when none are kept.
 static SkinGeom* HwsBurn_CopyEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s32 nAlign) {
-    int n = fn_80110FB4_Read(pBurn->nKeptGeoms);  // fake match: through fn_80110FB4_Read
+    int n;
     SkinDesc* pDesc;
     SkinGeom* aOut;
     SkinGeom* pOut;
@@ -365,9 +360,10 @@ static SkinGeom* HwsBurn_CopyEntries(HwsBurn* pBurn, u8* pBase, s32* pOffset, s3
     int i;
     s32 nEnd;
 
-    if (n == 0) {
+    if (pBurn->nKeptGeoms == 0) {
         return NULL;
     }
+    n = pBurn->nKeptGeoms;
     aOut = (SkinGeom*)(pBase + *pOffset);
     pDesc = pBurn->pDesc;
     for (i = 0; i < n; i++) {

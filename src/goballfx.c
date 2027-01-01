@@ -63,13 +63,7 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         gBallMarkerVertColors[nPlayer][1] = gBallMarkerPlayerColors[nPlayer][1];
         gBallMarkerVertColors[nPlayer][2] = gBallMarkerPlayerColors[nPlayer][2];
         gBallMarkerVertColors[nPlayer][3] = gBallMarkerPlayerColors[nPlayer][3];
-        // fake match: these three assignments leave pPos unchanged: each ORs a value into the high
-        // word of a 64-bit copy of pPos and keeps the low word. Only the sign extensions (srawi)
-        // of that dead high word survive to register allocation, and they are deleted after it:
-        // the first moves the red load / UV row setup to the original's order, the second keeps
-        // nPlayer * 4 and the sign word of (s64)nPlayer live past the UV row setup (blue in r8,
-        // nPlayer * 32 in r10), and the third's (s64)nPlayer makes that sign word a late-coloured
-        // frontend temp (r9 in the original, where nothing else uses r9).
+        // fake match: pPos gets its own value back through a 64-bit round trip, here and below
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(s32)gBallMarkerVertColors[nPlayer] >> 32 |
                                                (u64)(u32)gBallMarkerTexCoords[nPlayer]) << 32));
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)(nPlayer * 4 | (s32)((s64)nPlayer >> 32)) >> 32 |
@@ -87,7 +81,7 @@ void BFX_vRender(Ball* pBall, int nPlayer) {
         gBallMarkerVertColors[nPlayer][14] = gBallMarkerPlayerColors[nPlayer][2];
         gBallMarkerVertColors[nPlayer][15] = gBallMarkerPlayerColors[nPlayer][3];
         gBallMarkerTexCoords[nPlayer][0] = 0.0f;
-        // fake match: pPos unchanged (see above).
+        // fake match: the same round trip
         pPos = (f32*)(s32)((u64)(u32)pPos | (((u64)(s64)nPlayer >> 32 | (u64)(u32)nPlayer) << 32));
         gBallMarkerTexCoords[nPlayer][1] = 0.0f;
         gBallMarkerTexCoords[nPlayer][2] = 0.0f;

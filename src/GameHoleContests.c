@@ -447,8 +447,8 @@ s32 HoleContest_GetWinnerShotKind(void) {
             gPlayers[gHoleContestWinner].bPlanReady == 0) {
             return 1;
         }
-        // fake match: the original loads gHoleContestWinner again for the call; the volatile read does that
-        if (3.0f * GameAnalysis_GetCurrentDistanceToPin(*(volatile s32*)&gHoleContestWinner) < 1.0f) {
+        // fake match: reload
+        if (3.0f * GameAnalysis_GetCurrentDistanceToPin(*(s32*)&gHoleContestWinner) < 1.0f) {
             return 2;
         }
     }

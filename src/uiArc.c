@@ -45,11 +45,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     f32 vPictUV[4];     // UI_GetPictureUVScale fills two
     GXColor colorA;
     GXColor colorB;
-    // fake match: scalar declaration order controls CodeWarrior's saved-FPR allocation.
-    // fake match: the texture corners, colour, and far edge's sine and cosine are one-element
-    // arrays: CodeWarrior turns each into a compiler temporary (numbered in order of first use),
-    // which puts them after the other locals in the register allocator's order, as in the
-    // original.
+    // fake match: fCos2, fSin2, the corners and the colour are one-element arrays
     f32 fCos2[1];
     f64 fU0[1];
     f32 fStep;
@@ -100,7 +96,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     gpUIArcColourAdd = &UISGetColorAdditive()->r;
     if (pArc->nTable != -1) {
         pEntry = gpFrontEnd->pFile->pTables->apTables[pArc->nTable]->apEntries[pArc->nEntry];
-        pName = pEntry->szName;    // fake match: EA takes the name's address before the flag tests
+        pName = pEntry->szName;
         if (pEntry->uFlags & 1) {
             if (gSession.nGameType == GAMESTATE_FE_RUN) {
                 pBank = gFEtmBanks[pArc->nEntry + pArc->nBankOffset];
@@ -138,16 +134,12 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
     fV0[0] = fV + !nLo;
     fU1[0] = fU + nLo;
     fV1[0] = nHi + fV;
-    // fake match: EA computes corner 3 before corner 2.
     fU3[0] = fU + !nLo;
     fV3[0] = !nHi + fV;
     fU2[0] = !nHi + fU;
     fV2[0] = fV + nLo;
 
-    // fake match: uFlags through a dead 64-bit round trip (the low word is uFlags itself): its
-    // high word's srawi takes an issue slot in the first scheduling pass, which moves fV0's add
-    // after the other corners' conversions (EA's float registers); it is deleted after
-    // allocation.
+    // fake match: uFlags through a 64-bit round trip that changes nothing
     fStart = PI * (((s32)(s64)(s32)pArc->uFlags & 0x10) ? 0.0f : pArc->fStart) / 180.0f;
     fEnd = PI * (((s32)(s64)(s32)pArc->uFlags & 0x10) ? 360.0f : pArc->fEnd) / 180.0f;
     colorA = pArc->colorA;
@@ -162,15 +154,10 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
         fInnerY = pArc->vInnerRadii[1] * fOuterY;
     }
     fStep = (fEnd - fStart) / pArc->nSegments;
-    // fake match: white-colour branches assign B, G, R in EA's FPR order.
     for (i = 0; i < pArc->nSegments;) {
         if (i == 0) {
-            // fake match: dead stores, number R, G and B before A (see the declarations)
-            fR[0] = 0.0f;
-            fG[0] = 0.0f;
-            fB[0] = 0.0f;
+            fB[0] = fG[0] = fR[0] = 0.0f;  // fake match: dead stores
             if (pArc->uFlags & 0x20) {
-                // fake match: keep EA's multiply-then-add colour interpolation.
                 fA[0] = colorA.a * ((f32)(pArc->nSegments - i) / pArc->nSegments);
                 fA[0] += colorB.a * ((f32)i / pArc->nSegments);
                 if (!(pArc->uFlags & 4) || (pArc->uFlags & 2)) {
@@ -195,7 +182,7 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
             }
         }
         if (i == 0) {
-            fCos2[0] = 0.0f;    // fake match: a dead store, numbers fCos2 before fSin2
+            fCos2[0] = 0.0f;    // fake match: a dead store
             fSin2[0] = sinf(fStart);
             fCos = cosf(fStart);
         } else {
@@ -223,7 +210,6 @@ static void UIArc_Draw(UIArc* pArc, s32 a, s32 b) {
 
         // the colour and angle at the segment's far edge (and the next segment's near edge)
         if (pArc->uFlags & 0x20) {
-            // fake match: keep EA's multiply-then-add colour interpolation.
             fA[0] = colorA.a * ((f32)(pArc->nSegments - i) / pArc->nSegments);
             fA[0] += colorB.a * ((f32)i / pArc->nSegments);
             if (!(pArc->uFlags & 4) || (pArc->uFlags & 2)) {

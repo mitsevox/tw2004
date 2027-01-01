@@ -4,26 +4,21 @@
 
 #include "frontend/uistudio.h"
 
-// fake match: an identity read; it gives EA's register order.
-static inline u8 fn_8016AEEC_Read(u8 b) { return b; }
-
 // Runs the screen file's start entries that have not run yet, then every handler under node
 // idxControl; a handler run with message -1 is marked as run.
 void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
-    // fake match: the second loop's pObj is declared here, ahead of pControl and idxLayer, and shadowed by
-    // the first loop's own pObj; this order gives the original's loop registers.
-    u8 bInit;
-    UISObjT* pObj;
     UISControlT* pControl;
     u32 idxLayer;
+    UISLayerT* pLayer;
+    u32 idxObj;
+    UISObjT* pObj;
+    u8 bInit;
 
     if (pScreen->pScrData != NULL) {
         pControl = &pScreen->pScrData->Controls[idxControl];
-        bInit = fn_8016AEEC_Read(FncID == -1);
-        // fake match: idxControl (dead after pControl) is the counter of both entry loops, which gives the
-        // original's loop registers.
-        for (idxControl = 0; idxControl < pScreen->pScrData->NumStaticObjects; idxControl++) {
-            UISObjT* pObj = &pScreen->pScrData->StaticObjects[idxControl];
+        bInit = FncID == -1;
+        for (idxObj = 0; idxObj < pScreen->pScrData->NumStaticObjects; idxObj++) {
+            pObj = &pScreen->pScrData->StaticObjects[idxObj];
             if (pObj->bInitialized == 0) {
                 if (pObj->PluginIndex < pInfo->NumPlugins) {
                     UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
@@ -37,20 +32,17 @@ void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 
             }
         }
         for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
-            // fake match: b is bInit, and the stored `b | bInit` is bInit. The frontend cannot fold the
-            // OR of two variables, so after the copy is propagated it stays as `or r30,r27,r27` (the
-            // original's `mr r30,r27`, the same encoding), which the allocator never coalesces.
-            int b = bInit;
-            UISLayerT* pLayer = pControl->Layers[idxLayer];
-            for (idxControl = 0; idxControl < pLayer->NumObjs; idxControl++) {
-                pObj = &pLayer->Objs[idxControl];
+            int bInitCopy = bInit;
+            pLayer = pControl->Layers[idxLayer];
+            for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
+                pObj = &pLayer->Objs[idxObj];
                 if (pObj->PluginIndex == 0xFFFF) {
                     _ParseInitialize(pInfo, pScreen, pObj->nNode, FncID);
                 } else if (pObj->PluginIndex < pInfo->NumPlugins) {
                     UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
                     if (pfnHandler != NULL) {
                         pfnHandler((u8*)pScreen->pScrData + *pObj->pData, FncID, 0, NULL, 0);
-                        pObj->bInitialized = b | bInit;
+                        pObj->bInitialized = bInitCopy | bInit;  // fake match: an OR with its own copy
                     }
                 }
             }
@@ -61,18 +53,15 @@ void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 
 // Looks under a node (contextType 8) or a group (contextType 7) for the one pTarget belongs to and records it
 // as pTarget's owner. Returns -1 when it is not found.
 s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 contextType, void* pContext) {
-    // fake match: this declaration order (with the copies below) gives EA's registers.
-    UISLayerT* pGroup;
-    u32 uIdxItems;
     UISControlT* pControl;
-    // fake match: one count for both loops (NumLayers, then NumObjs): with it NumObjs takes r28
-    // and case 7's counter r27 (EA's li r27,0 / lwz r28 / mr r29,r27); with two, they swap.
-    u32 uNumItems;
+    UISLayerT* pLayer;
     UISObjT* pObj;
+    u32 uIdxItems;
+    u32 uNumItems;
+    s32 iResult;
     UISControlT* pLoop8;
     UISControlT* pPrev8;
     UISLayerT* pLoop7;
-    s32 iResult;
 
     if (pTarget == NULL || pContext == NULL || pScreen == NULL) return -1;
     switch (contextType) {
@@ -84,42 +73,35 @@ s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 cont
         }
         if (pControl->pControlInfo != NULL && pControl->pControlInfo->IsVisible != NULL) {
             uNumItems = pControl->NumLayers;
-            // fake match: pLoop8 and pPrev8 always hold pControl; the copies carried round the loop
-            // keep pControl apart from pContext (EA's mr r27,r6 with the first read through r6), and taking
-            // pPrev8 before the copy keeps EA's argument order (li r5,7 before the lwzx).
+            // fake match: redundant copies of pControl carried round the loop
             pLoop8 = pControl;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
                 pPrev8 = pLoop8;
                 pLoop8 = pControl;
                 iResult = _DetermineVisibility(pScreen, pTarget, 7, pPrev8->Layers[uIdxItems]);
-                // fake match: iResult goes through a 64-bit shift up and back down (the value is
-                // unchanged). The shifts become a chain of word copies; each copy-propagation pass
-                // removes one link, so EA's copy of the call result survives (mr r0,r3; cmpwi r0,-1).
+                // fake match: a shift up and back down in 64 bits, which changes nothing
                 iResult = (s32)((s64)((u64)(u32)iResult << 32) >> 32);
                 if (iResult != -1) return iResult;
             }
         }
         break;
     case 7:
-        pGroup = pContext;
-        if (pGroup->pLayerInfo == pTarget) {
-            pTarget->IsVisible = pGroup;
-            return pGroup->pLayerInfo->IsVisible != NULL;
+        pLayer = pContext;
+        if (pLayer->pLayerInfo == pTarget) {
+            pTarget->IsVisible = pLayer;
+            return pLayer->pLayerInfo->IsVisible != NULL;
         }
-        if (pGroup->pLayerInfo != NULL && pGroup->pLayerInfo->IsVisible != NULL) {
-            uNumItems = pGroup->NumObjs;
-            // fake match: pLoop7 always holds pGroup; the copy carried round the loop keeps pGroup
-            // apart from pContext (EA's mr r26,r6 with the first read through r6).
-            pLoop7 = pGroup;
+        if (pLayer->pLayerInfo != NULL && pLayer->pLayerInfo->IsVisible != NULL) {
+            uNumItems = pLayer->NumObjs;
+            // fake match: a redundant copy of pLayer carried round the loop
+            pLoop7 = pLayer;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
                 pObj = &pLoop7->Objs[uIdxItems];
-                pLoop7 = pGroup;
+                pLoop7 = pLayer;
                 if (pObj->PluginIndex == 0xFFFF) {
                     iResult = _DetermineVisibility(pScreen, pTarget, 8,
                                                    &pScreen->pScrData->Controls[pObj->nNode]);
-                    // fake match: the same 64-bit shift as in case 8, then a 64-bit round trip (both
-                    // leave the value unchanged); this block needs one copy link more to keep EA's
-                    // copy of the call result (mr r0,r3; cmpwi r0,-1).
+                    // fake match: the same shift and a 64-bit round trip, which change nothing
                     iResult = (s32)((s64)((u64)(u32)iResult << 32) >> 32);
                     iResult = (s32)(u64)(u32)iResult;
                     if (iResult != -1) return iResult;
@@ -135,16 +117,13 @@ s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 cont
 // pointer to uNewVisibility. Without bFirstPass, nodes and groups whose info has no owner are skipped.
 void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, s32 uChangeType,
                       void* pChange, u8 bFirstPass) {
-    // fake match: this declaration order (with the copies below) gives EA's registers.
-    UISLayerT* pGroup;
     UISControlT* pControl;
-    u32 uIdxItems;
-    // fake match: one count for both loops (NumLayers, then NumObjs), as in _DetermineVisibility: with it
-    // case 7's counter and count take EA's registers (li r29,0 / lwz r30 / mr r31,r29).
-    u32 uNumItems;
+    UISLayerT* pLayer;
     UISObjT* pObj;
-    UISControlT* pPrev8;
+    u32 uIdxItems;
+    u32 uNumItems;
     UISControlT* pLoop8;
+    UISControlT* pPrev8;
     UISLayerT* pLoop7;
 
     if (pInfo == NULL) return;
@@ -154,9 +133,7 @@ void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, 
         pControl = pChange;
         if (pControl->pControlInfo != NULL && (bFirstPass || pControl->pControlInfo->IsVisible != NULL)) {
             uNumItems = pControl->NumLayers;
-            // fake match: pLoop8 and pPrev8 always hold pControl; the copies carried round the loop
-            // keep pControl apart from pChange (EA's mr r29,r7 with the first read through r7), and taking
-            // pPrev8 before the copy keeps EA's argument order (the lwzx before li r6,7).
+            // fake match: redundant copies of pControl carried round the loop
             pLoop8 = pControl;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
                 pPrev8 = pLoop8;
@@ -166,15 +143,14 @@ void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, 
         }
         break;
     case 7:
-        pGroup = pChange;
-        if (pGroup->pLayerInfo != NULL && (bFirstPass || pGroup->pLayerInfo->IsVisible != NULL)) {
-            uNumItems = pGroup->NumObjs;
-            // fake match: pLoop7 always holds pGroup; the copy carried round the loop keeps pGroup
-            // apart from pChange (EA's mr r28,r7 with the first read through r7).
-            pLoop7 = pGroup;
+        pLayer = pChange;
+        if (pLayer->pLayerInfo != NULL && (bFirstPass || pLayer->pLayerInfo->IsVisible != NULL)) {
+            uNumItems = pLayer->NumObjs;
+            // fake match: a redundant copy of pLayer carried round the loop
+            pLoop7 = pLayer;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
                 pObj = &pLoop7->Objs[uIdxItems];
-                pLoop7 = pGroup;
+                pLoop7 = pLayer;
                 if (pObj->PluginIndex == 0xFFFF) {
                     _ParseVisibility(pInfo, pScreen, uNewVisibility, 8,
                                      &pScreen->pScrData->Controls[pObj->nNode], 0);
@@ -220,19 +196,19 @@ void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u32 idxC
 void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
     UISControlT* pControl;
     u32 idxLayer;
+    UISLayerT* pLayer;
+    u32 idxObj;
+    UISObjT* pObj;
     UISColorVectorT oldMultiplerVector;
     UISColorVectorT oldAdditiveVector;
-    UISControlInfoT* pControlInfo;
+    UISColorVectorT* pCurMultiplerVector;
+    UISColorVectorT* pCurAdditiveVector;
 
-    // fake match: pScreen through a 64-bit round trip (the same pointer); the conversion's dead
-    // high word (srawi) is deleted by the register allocator, and it moves the pScreen copy after
-    // the pScrData load as in the original.
+    // fake match: pScreen through a 64-bit round trip
     if (((UISScreenT*)(s64)(s32)pScreen)->pScrData != NULL) {
         pControl = &pScreen->pScrData->Controls[idxControl];
-        // fake match: idxControl (dead after pControl) is the counter of both entry loops, which gives the
-        // original's loop registers.
-        for (idxControl = 0; idxControl < pScreen->pScrData->NumStaticObjects; idxControl++) {
-            UISObjT* pObj = &pScreen->pScrData->StaticObjects[idxControl];
+        for (idxObj = 0; idxObj < pScreen->pScrData->NumStaticObjects; idxObj++) {
+            pObj = &pScreen->pScrData->StaticObjects[idxObj];
             if (pObj->PluginIndex < pInfo->NumPlugins) {
                 UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
                 if (pfnHandler != NULL) {
@@ -244,24 +220,24 @@ void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 Fnc
         }
         if (pControl->pControlInfo->IsVisible != NULL) {
             oldMultiplerVector = *UISGetColorMultipler();
-            // fake match: the same 64-bit round trip on the pointer (the same address); its dead
-            // high word gives the original's order for the copy's loads among the products.
+            // fake match: the pointer through a 64-bit round trip
             oldAdditiveVector = *(UISColorVectorT*)(s64)(s32)UISGetColorAdditive();
-            pControlInfo = pControl->pControlInfo;
-            UISSetColorMultipler(oldMultiplerVector.r * pControlInfo->Transform.MultiplerFactor.r,
-                                 oldMultiplerVector.g * pControlInfo->Transform.MultiplerFactor.g,
-                                 oldMultiplerVector.b * pControlInfo->Transform.MultiplerFactor.b,
-                                 oldMultiplerVector.a * pControlInfo->Transform.MultiplerFactor.a);
-            UISSetColorAdditive(oldAdditiveVector.r + pControlInfo->Transform.AdditiveFactor.r,
-                                oldAdditiveVector.g + pControlInfo->Transform.AdditiveFactor.g,
-                                oldAdditiveVector.b + pControlInfo->Transform.AdditiveFactor.b,
-                                oldAdditiveVector.a + pControlInfo->Transform.AdditiveFactor.a);
+            pCurMultiplerVector = &pControl->pControlInfo->Transform.MultiplerFactor;
+            pCurAdditiveVector = &pControl->pControlInfo->Transform.AdditiveFactor;
+            UISSetColorMultipler(oldMultiplerVector.r * pCurMultiplerVector->r,
+                                 oldMultiplerVector.g * pCurMultiplerVector->g,
+                                 oldMultiplerVector.b * pCurMultiplerVector->b,
+                                 oldMultiplerVector.a * pCurMultiplerVector->a);
+            UISSetColorAdditive(oldAdditiveVector.r + pCurAdditiveVector->r,
+                                oldAdditiveVector.g + pCurAdditiveVector->g,
+                                oldAdditiveVector.b + pCurAdditiveVector->b,
+                                oldAdditiveVector.a + pCurAdditiveVector->a);
             pInfo->pTransformFnc(UISTransformPush, &pControl->pControlInfo->Transform);
             for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
-                UISLayerT* pLayer = pControl->Layers[idxLayer];
+                pLayer = pControl->Layers[idxLayer];
                 if (pLayer->pLayerInfo->IsVisible != NULL) {
-                    for (idxControl = 0; idxControl < pLayer->NumObjs; idxControl++) {
-                        UISObjT* pObj = &pLayer->Objs[idxControl];
+                    for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
+                        pObj = &pLayer->Objs[idxObj];
                         if (pObj->PluginIndex == 0xFFFF) {
                             _ParseObjects(pInfo, pScreen, pObj->nNode, FncID);
                         } else if (pObj->bInitialized != 0 && pObj->PluginIndex < pInfo->NumPlugins) {
@@ -282,25 +258,22 @@ void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 Fnc
     }
 }
 
-// Sends event Channel to node idxControl and, first, to the nodes it links to. A node takes events only
-// while its info has IsEnabled and CanHandleMessages set, except the studio's own events (EventID -2
-// to -5 and -8 to -11). A linked node that answers with 1 gets the handler this node has for it.
-// Returns 2 as soon as a handler returns 2.
+// Sends controller Channel's event EventID to node idxControl and, first, to the nodes it links to. A
+// node takes events only while its info has IsEnabled and CanHandleMessages set, except the studio's
+// own events (EventID -2 to -5 and -8 to -11). A linked node that answers with 1 gets the handler this
+// node has for it. Returns 2 as soon as a handler returns 2.
 s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 Channel,
                u32 EventID, s32 nParam, s32* pParam, u8* bIsControlActive) {
-    // fake match: uEventLoop, uEventPost and uEventPre all hold Channel (see below); these copies,
-    // this declaration order and the function-level pMap / nRet / pLinked give EA's registers.
     s32 uEventLoop;
     u32 uEventPost;
     s32 uEventPre;
-    UISMapT* pMap;
     UISControlT* pControl;
     s32 rVal;
     u32 idxMap;
-    s32 nRet;
-    u8* pLinked;
+    UISMapT* pMap;
     u8* pcEvent;
-    u8 bLocalProcess;
+    s8 bLocalProcess;
+    s32 nRet;
 
     rVal = 0;
     if (pScreen->pScrData == NULL || idxControl >= pScreen->pScrData->NumControls) return 0;
@@ -308,33 +281,24 @@ s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, 
     pControl = &pScreen->pScrData->Controls[idxControl];
     if ((pControl->pControlInfo->IsEnabled != 0 && pControl->pControlInfo->CanHandleMessages != 0) ||
         EventID - (u32)-10 <= 2 || EventID - (u32)-5 <= 3 || EventID == (u32)-11) {
-        // fake match: uEventPre is Channel: the OR's low word is Channel | 0 (Channel shifted up only
-        // fills the high word, which is dropped). It is a copy only after constant propagation, so
-        // with the loop's two links below the late copy-propagation passes stop at this one: EA's
-        // kept `mr r19,r28` for the linked handler's event. The dead high-word OR leaves no code.
+        // fake match: uEventPre is Channel; the 64-bit OR only fills a dropped high word
         uEventPre = (s32)((u64)(u32)Channel | ((u64)(u32)Channel << 32));
         for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
             pMap = &pControl->Maps[idxMap];
-            // fake match: uEventPost again (the same value); the second definition keeps it a
-            // variable of its own.
-            uEventPost = Channel;
-            // fake match: uEventLoop is uEventPre: idxMap only goes into the dropped high word. Two
-            // links of copies-after-constant-propagation, loop-variant so they stay in the loop.
+            uEventPost = Channel;  // fake match: set again to the same value
+            // fake match: uEventLoop is Channel too, through two more such ORs
             uEventLoop = (s32)((u64)(u32)uEventPre | ((u64)(u32)idxMap << 32));
             uEventLoop = (s32)((u64)(u32)uEventLoop | ((u64)(u32)idxMap << 32));
             if (pMap->EventID == 0xFFFF) {
                 bLocalProcess = 0;
                 rVal = _ParseMaps(pInfo, pScreen, pStackInfo, pMap->nNode, Channel, EventID, nParam, pParam,
-                                  &bLocalProcess);
-                // fake match: the (s32) gives EA's signed cmpwi
-                if ((s32)bLocalProcess == 1) {
-                    pLinked = UISFindSubControlEventPC(pControl, (u16)pMap->nNode, EventID);
-                    if (pLinked != NULL) {
-                        nRet = UISExecuteFnc(pInfo, pScreen, pControl->pControlInfo, pStackInfo, pLinked,
+                                  (u8*)&bLocalProcess);
+                if (bLocalProcess == 1) {
+                    pcEvent = UISFindSubControlEventPC(pControl, (u16)pMap->nNode, EventID);
+                    if (pcEvent != NULL) {
+                        nRet = UISExecuteFnc(pInfo, pScreen, pControl->pControlInfo, pStackInfo, pcEvent,
                                              nParam, pParam, 0, NULL, 1, uEventLoop, NULL);
-                        // fake match: nRet through a 64-bit shift up and back down (unchanged), then
-                        // a dropped identity conversion: the copy chain keeps EA's copy of the call
-                        // result (mr r0,r3; cmpwi r0,2).
+                        // fake match: nRet through a 64-bit shift up and back down and a round trip
                         nRet = (s32)((s64)((u64)(u32)nRet << 32) >> 32);
                         nRet = (u32)(s32)nRet;
                         if (nRet == UISPROCESS_HARDABORT) return nRet;
@@ -349,10 +313,7 @@ s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, 
             && pControl->pControlInfo != (UISControlInfoT*)pParam[2]) {
             pcEvent = NULL;
         }
-        // fake match: Channel goes into the high word of a 64-bit OR whose low word is rVal, so
-        // rVal is unchanged. The dead OR keeps Channel live across the calls above at register
-        // allocation (its own register, copied from r7 with the other parameters, as in EA) and is
-        // deleted after allocation.
+        // fake match: rVal unchanged; the 64-bit OR only keeps Channel in use up to here
         rVal = (s32)((u64)(s64)rVal | ((u64)(u32)Channel << 32));
         if (pcEvent != NULL) {
             rVal = UISExecuteFnc(pInfo, pScreen, pControl->pControlInfo, pStackInfo, pcEvent, nParam, pParam,
@@ -369,8 +330,6 @@ s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, 
 // reaches fEndValue the function finishes and its done script (or the first node's event -14
 // handler) runs.
 void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
-    // fake match: this declaration order (with uMsCopy and the pfModVal identity below) gives EA's
-    // registers: numRateFncs, pArg1, pArg2 and uMsCopy leave the allocator's graph before the others.
     u32 uMsCopy;
     u32 numRateFncs;
     s32* pArg1;
@@ -384,14 +343,12 @@ void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
     u8* pEndRateFncPC;
     f32 fAcel;
     f32* pfModVal;
+    f32 toTarg;
     f32 newVal;
     UISParamT ReturnParam;
     s32 RateParams[3];
 
-    // fake match: uMsCopy is MSElapsed: each OR's low word is the value | 0 (the value shifted up only
-    // fills the high word, which is dropped). The three become copies only after constant
-    // propagation, so one link reaches register allocation, which merges MSElapsed into uMsCopy; the
-    // loop's value then has uMsCopy's higher number (EA's r22, removed before pInfo).
+    // fake match: uMsCopy is MSElapsed; the three 64-bit ORs only fill a dropped high word
     uMsCopy = (u32)((u64)MSElapsed | ((u64)MSElapsed << 32));
     uMsCopy = (u32)((u64)uMsCopy | ((u64)uMsCopy << 32));
     uMsCopy = (u32)((u64)uMsCopy | ((u64)uMsCopy << 32));
@@ -404,10 +361,7 @@ void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
         if (pRateFnc->State != UISRATE_ACTIVE) continue;
         pScreen = pRateFnc->pScreen;
         if (pRateFnc->MSRate == 0) continue;
-        // fake match: &RateParams[1] / &RateParams[2] set on both arms of a test that is always true
-        // here (the branch reuses the continue's compare and disappears); the two definitions keep the
-        // stores' addresses in registers hoisted out of the loops (EA's addi r24,r1,0x20 / addi
-        // r23,r1,0x24).
+        // fake match: both arms are the same, and MSRate is not 0 here
         if (pRateFnc->MSRate) {
             pArg1 = &RateParams[1];
             pArg2 = &RateParams[2];
@@ -440,21 +394,15 @@ void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
             if (pRateFnc->AnimationData.iType != 0) {
                 pfModVal = UISGetActionPtrValue(pRateFnc->AnimationData.iType,
                                                 pRateFnc->AnimationData.pSubControlInfo);
-                // fake match: pfModVal goes through a 64-bit shift up and back down (the value is
-                // unchanged). The copy of the call's result it leaves is merged at register
-                // allocation and stays a neighbour of every variable live here: one more for each
-                // of them, which gives EA's allocation order.
+                // fake match: pfModVal through a 64-bit shift up and back down, which changes nothing
                 pfModVal = (f32*)(u32)((s64)((u64)(u32)pfModVal << 32) >> 32);
-                // fake match: fStepValue read into newVal before the scale test (EA loads it there)
-                newVal = pRateFnc->AnimationData.fStepValue;
+                toTarg = pRateFnc->AnimationData.fStepValue;
                 if (fAcel < 0.0f) {
                     fAcel = 1.0f;
                 }
-                newVal = newVal * fAcel + *pfModVal;
-                if ((pRateFnc->AnimationData.fStepValue > 0.0f
-                     && newVal < pRateFnc->AnimationData.fEndValue)
-                    || (pRateFnc->AnimationData.fStepValue < 0.0f
-                        && newVal > pRateFnc->AnimationData.fEndValue)) {
+                newVal = toTarg * fAcel + *pfModVal;
+                if ((toTarg > 0.0f && newVal < pRateFnc->AnimationData.fEndValue)
+                    || (toTarg < 0.0f && newVal > pRateFnc->AnimationData.fEndValue)) {
                     *pfModVal = newVal;
                 } else {
                     *pfModVal = pRateFnc->AnimationData.fEndValue;
@@ -487,16 +435,7 @@ static inline void* UISFile_Fix(UISScrDataT* pFile, void* p) {
 // Fixes up a UI file the first time it is seen: every offset in it becomes a pointer, and each
 // link word names its Strings entry by pointer (0 when out of range). Returns 1, or -1 when the
 // file was already fixed up (its node table then lies after its start).
-// fake match: the file's address is held in integer locals (nBase1 for most fixes, nBase2 for the
-// entries', nBase3 for the handlers'; EA's own locals, from Madden 2003's STABS, have none), and
-// the node loop steps a byte offset nOff alongside idxControl; with nOff and nBase1 declared first, the
-// allocator gives the node-level values EA's registers. nBase2 is an OR of the address with itself
-// (x | x == x) and nBase3 the address through a 64-bit round trip (the same low word), both set at
-// the top of the node body: the frontend cannot fold them, and they give EA's per-loop copies of
-// the base (`mr r4,r6`, `mr r0,r6`) in EA's order. The Strings, link and start loops' bases are
-// ORs of the address with a second copy of it, which stay as `or rD,rS,rS`, the original's
-// `mr rD,rS` (the same encoding); the three use different integer types so the frontend does not
-// share one OR between the loops.
+// fake match: the file's address is copied through nBase1 to nBase6 by ORs with itself and 64-bit casts.
 s32 PatchScrData(UISScrDataT* pNewBase) {
     u32 nOff;
     u32 nBase1;
@@ -584,9 +523,7 @@ s32 PatchScrData(UISScrDataT* pNewBase) {
 
 // The size of the block UISInit builds, for the given table sizes. The screen table has one
 // more entry's worth of room: the global script's record (pGlobalScript, a UISScreenT).
-// fake match: the screen table's size as a 64-bit product (low word = (MaxScreens + 1) * 20); its
-// dead high word (li 20; mulhw) moves the handlers shift to the second slot of the pre-allocation
-// schedule as in the original, and is deleted after register allocation.
+// fake match: a 64-bit product for the screen table's size.
 u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals, u32 StackSize,
                   u32 RateStackSize) {
     return sizeof(UISInfoT) + (u32)((s32)(MaxScreens + 1) * (s64)sizeof(UISScreenT)) +
@@ -596,11 +533,7 @@ u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals
 
 // Sets the studio up in the block at pInfo (UISGetMemSize bytes): the header, then each table in
 // turn, the global script's record and the two word stacks.
-// fake match: optimization level 2 for this function only, the four table counts are copies of
-// the parameters, and the three non-power-of-two table sizes are 64-bit products (low word = the
-// 32-bit product). The copies and the products' dead high words fill the pre-allocation schedule
-// (all are gone after register allocation), which delays the offset adds as in the original: Offset
-// in r12, the 0xFFFF in r31 and each table pointer computed after the one before it is stored.
+// fake match: optimization level 2 for this function only, copies of four parameters, three 64-bit products.
 #pragma optimization_level 2
 void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals, u32 StackSize,
              u32 RateStackSize, u32 MSPerTick) {
@@ -754,9 +687,7 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
     s32 bNotLoaded;
     u8 bProcess;
 
-    // fake match: nScreens and idxScreen go through s32 -> s64 -> u32 (the values are unchanged);
-    // the dead high words give GroupID, ScreenID and ParentGroupID the neighbours that put them in
-    // pInfo's allocation level, so they take EA's r25-r27 above pInfo's r24
+    // fake match: NumScreens and idxScreen go through s64 and back, here and below.
     idxScreen = UISFindScreen(pInfo, GroupID, ScreenID);
     if (idxScreen < (u32)(s64)(s32)pInfo->NumScreens) {
         return _UISInternalReInitScreen(pInfo, GroupID, ScreenID, nParams, pParams);
@@ -773,10 +704,7 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
     pScreen->bWaitingToBeUnloaded = 0;
     pScreen->pScrData = pLoadScreen;
     bNotLoaded = PatchScrData(pScreen->pScrData);
-    // fake match: bNotLoaded goes through a 64-bit shift up and back down (the value is unchanged).
-    // The shifts become a chain of word copies after bNotLoaded; each copy-propagation pass removes
-    // one link, so bNotLoaded's copy from the call result survives them all (EA's mr r0,r3 ...
-    // mr r25,r0).
+    // fake match: bNotLoaded goes through a 64-bit shift up and back down.
     bNotLoaded = (s32)((s64)((u64)bNotLoaded << 32) >> 32);
     _ParseInitialize(pInfo, pScreen, 0, -1);
     pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
@@ -804,16 +732,14 @@ s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 n
     s16 iActiveGroup;
     UISModalStackT* pModal;
     s16 iActiveScreen;
+    UISScreenT* pScreen;
     s32 rVal;
     u32 bScreenLoaded;
     u32 idxModal;
     u16 idxScreen;
     s32* pArgs;
 
-    // fake match: pArgs goes through a 64-bit shift up and back down (the value is unchanged).
-    // The shifts become a chain of word copies at the entry that register allocation coalesces;
-    // the merged copies stay neighbours of pInfo, which then leaves the graph last and takes
-    // EA's r31 (the u16 conversion of iActiveGroup, live only after the entry, keeps EA's r22).
+    // fake match: pArgs is pParams through a 64-bit shift up and back down.
     pArgs = (s32*)(u32)((u64)((u64)(u32)pParams << 32) >> 32);
     idxModal = 0;
     if (pInfo->NumScreens == 0 || pInfo->ActiveScreenIdx == -1) {
@@ -841,13 +767,12 @@ s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 n
     rVal = UISInternalLoadScreen(pInfo, GroupID, ScreenID, iActiveGroup, iActiveScreen, nParams, pArgs);
     if (bModal) {
         idxScreen = UISFindScreen(pInfo, GroupID, ScreenID);
-        if (idxScreen < (s32)pInfo->NumScreens) {  // fake match: this compare is signed
+        if (idxScreen < (s32)pInfo->NumScreens) {
             pModal = &pInfo->ModalStack[idxModal];
-            // fake match: the screen addressed by byte offset (EA's addi r0,r5,0x10; lwzx)
-            pModal->pControlInfo = ((UISScreenT*)((u8*)pInfo->Screens + idxScreen * sizeof(UISScreenT)))
-                                     ->pScrData->Controls[0].pControlInfo;
+            pScreen = &pInfo->Screens[idxScreen];
+            pModal->pControlInfo = pScreen->pScrData->Controls[0].pControlInfo;
             idxScreen = UISFindScreen(pInfo, iActiveGroup, iActiveScreen);
-            if (idxScreen < (s32)pInfo->NumScreens) {  // fake match: this compare is signed
+            if (idxScreen < (s32)pInfo->NumScreens) {
                 pModal->pScreen = &pInfo->Screens[idxScreen];
             }
         } else {
@@ -878,9 +803,7 @@ u8 UISSetGlobalScript(UISInfoT* pInfo, UISScrDataT* pGlobalScriptData) {
 }
 
 // Goes to a screen: queued as event 0 while an event is being sent, at once otherwise.
-// fake match: optimization level 2 for this function only, and uGroup / uScreen are copies of the
-// parameters. At level 4 the extra copy-propagation passes fold uScreen into r5 before the
-// argument setup, so pInfo is copied out of r3 instead of EA's `mr r8,r5` copy of uScreen.
+// fake match: optimization level 2 for this function only, and copies of GroupID and ScreenID.
 #pragma optimization_level 2
 s32 UISLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams, s32* pParams) {
     UISThreadGroupInfoT ThreadInfo;
@@ -916,9 +839,7 @@ u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVa
     if (nModals > 0) {
         pModalStack = &pInfo->ModalStack[nModals - 1];
         if (pModalStack->ScreenID == ScreenID && pModalStack->GroupID == GroupID) {
-            // fake match: nModals - 1 goes through s64 and back (the stored value is unchanged); the
-            // dead high word gives pInfo one neighbour more in register allocation, so it
-            // takes EA's r29 above pStackInfo and pStackBase
+            // fake match: nModals - 1 goes through s64 and back.
             pInfo->NumModals = (s64)(nModals - 1);
             if (pModalStack->pScreen != NULL) {
                 pInfo->ActiveScreenIdx = UISFindScreen(pInfo, pModalStack->pScreen->GroupID,
@@ -1045,9 +966,7 @@ u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetV
 }
 
 // Queues event 3 for a screen and runs the queue, unless an event is being sent right now.
-// fake match: optimization level 1 for this function only. At level 4 the copy-propagation passes
-// fold ScreenID into r5 before the argument setup, so pInfo is set after the extsh's instead of
-// EA's `mr r0,r5` copy of ScreenID and `mr r5,r31` first (see UISLoadScreen).
+// fake match: optimization level 1 for this function only.
 #pragma optimization_level 1
 void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
     UISThreadGroupInfoT ThreadInfo;
@@ -1078,9 +997,9 @@ void UISGetActiveScreen(UISInfoT* pInfo, u16* pGroupID, u16* pScreenID) {
 }
 
 // Runs the queued events, makes the screen named by the last ModalStack record current, then sends
-// event Channel to it (or to every screen when AllScreens is set) unless the screen has taken it
-// already; with Message < 0 it is sent again.
-void UISProcessEvent(UISInfoT* pInfo, u32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens) {
+// controller Channel's Message to it, or to every screen when AllScreens is set. A screen that ignores
+// the controller (ControllerDisable) is skipped, except for controller 0's negative messages.
+void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens) {
     s32 idxModals;
     u32 idxScreen;
     u32 numScreens;
@@ -1108,15 +1027,13 @@ void UISProcessEvent(UISInfoT* pInfo, u32 Channel, s32 Message, s32 nParam, void
         if ((bDontProcessEvent == 1 && Message < 0) || bDontProcessEvent == 0) {
             bProcess = 0;
             pInfo->CriticalRegions |= 2;
-            // fake match: the (int) cast sets Channel's register (an int Channel parameter does the same)
-            _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, (int)Channel, Message, nParam, pParam,
-                       &bProcess);
+            _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, Channel, Message, nParam, pParam, &bProcess);
             pInfo->CriticalRegions &= ~2;
         }
     }
 }
 
-// Sends event Channel to the current screen, or to every screen when AllScreens is set. Event -8 skips
+// Sends Message to the current screen, or to every screen when AllScreens is set. Message -8 skips
 // a screen that is being unloaded.
 void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Channel, u32 Message,
                               s32 nParam, void* pParam, u8 AllScreens) {
@@ -1125,9 +1042,7 @@ void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Ch
     UISScreenT* pScreen;
     u8 bProcess;
 
-    // fake match: the round trip through s8 gives back AllScreens for every u8, but the longer chain
-    // before the compare lets the scheduler put the pInfo and pStackInfo copies ahead of it, as in
-    // EA's code (their registers follow from that)
+    // fake match: AllScreens goes through s8 and back.
     if ((u8)(s32)(s8)AllScreens) {
         numScreens = pInfo->NumScreens;
         idxScreen = 0;
@@ -1161,7 +1076,7 @@ void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks) {
     }
 }
 
-// Runs the queued events, then sends event uEvent to every screen.
+// Runs the queued events, then sends event -10 to every screen, with uEvent as its Channel.
 void UISIdleProcess(UISInfoT* pInfo, u32 uEvent) {
     s32 idxScreen;
     s32 numScreens;
@@ -1223,10 +1138,7 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
     }
     pParentControls = NULL;
     nControls = pScreen->pScrData->NumControls;
-    // fake match: EA compares (s16)idxControl directly. Set once from a 64-bit value and again (the
-    // same value) in the inner loop's step, the compare's operand has two definitions: the inner
-    // loop's hoisted conversion reaches it through a copy that survives copy propagation and is
-    // coalesced by the register allocator, which gives EA's registers and preheader order.
+    // fake match: nNode16 is (s16)idxControl, set through s64 here and again by the inner loop's step.
     nNode16 = (s16)(s64)idxControl;
     while (nControls-- != 0) {
         pCheck = &pScreen->pScrData->Controls[nControls];
@@ -1244,20 +1156,16 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
             UISInternalActivateControl(pInfo, 0, 0, pOldEnabled, NULL, uScreen, uGroup);
         }
     }
-    // fake match: EA has one u32 event local (Madden 2003 STABS); a single u32 local changes the
-    // register allocation, the s32 copied into a second u32 local gives EA's.
-    idxEvent = (u32)nEvent;
+    idxEvent = nEvent;
     pcEvent = UISFindEventPC(pTarget, idxEvent);
     pTarget->pControlInfo->IsEnabled = bActivate;
-    // fake match: two equal pointer values feed an OR that encodes as EA's retained mr.
+    // fake match: pFind is pControlInfo, ORed with a copy of itself.
     pInfoAlias = pControlInfo;
     if (pTableEntry != NULL) {
         pFind = (UISControlInfoT*)((uptr)pInfoAlias | (uptr)pControlInfo);
         nSlot = pTableEntry[0];
         while (nSlot-- != 0) {
-            // fake match: cancelling equal offsets keeps the slot load ahead of the data-base load.
-            if (pFind == (UISControlInfoT*)((uptr)pScreen->pScrData + (uptr)pTableEntry[nSlot + 2]
-                                             - (uptr)pTableEntry[nSlot + 2] + (uptr)pTableEntry[nSlot + 2])) {
+            if (pFind == (UISControlInfoT*)((pTableEntry + 2)[nSlot] + (uptr)pScreen->pScrData)) {
                 break;
             }
         }

@@ -169,6 +169,9 @@ void RTClock_GetDateTimeString(char* s);
 #define TWOPI 6.28318531f
 #define DEG(x) ((x) * (PI / 180.0f))
 
+#define MIN(a, b) ((a) <= (b) ? (a) : (b))
+#define MAX(a, b) ((a) <= (b) ? (b) : (a))
+
 void Vec3Copy(const f32* pSrc, f32* pDst);
 extern f32 __float_max[];               // FLT_MAX
 
@@ -1381,6 +1384,18 @@ typedef struct UFontStop {
     f32     fInvSpan;             // 0x08  1 / the distance to the next stop
 } UFontStop;                      // 0x0C
 
+// How a string is drawn about its point (UFontContext.n9C). The left / top edge is on the point
+// unless one of these says otherwise.
+typedef enum FO_ETextFlags {
+    FO_TEXT_RIGHT = 0x1,          // the right edge on the point
+    FO_TEXT_CENTER_X = 0x2,
+    FO_TEXT_ALIGN_POINT_X = 0x4,  // the fraction fBC of the width on the point
+    FO_TEXT_BOTTOM = 0x100,       // the bottom edge on the point
+    FO_TEXT_CENTER_Y = 0x200,
+    FO_TEXT_ALIGN_POINT_Y = 0x400,  // the fraction fC0 of the height on the point
+    FO_TEXT_SHADOW = 0x10000,     // a shadow drawn first
+} FO_ETextFlags;
+
 // UFont.c's text settings: how the next string is drawn. Each queued string keeps its own copy
 // (UFont_DrawString copies all 0xD8 bytes), linked through pNext.
 typedef struct UFontContext {
@@ -1414,7 +1429,7 @@ typedef struct UFontContext {
     f32   fB8;                    // 0xB8
     f32   fBC;                    // 0xBC
     f32   fC0;                    // 0xC0
-    s32   nC4;                    // 0xC4  the shadow's nA4 (n9C bit 0x10000: drawn first, moved by fCC, fD0)
+    s32   nC4;                    // 0xC4  the shadow's nA4 (FO_TEXT_SHADOW; moved by fCC, fD0)
     GXColor uC8;                  // 0xC8  the shadow's u5C
     f32   fCC;                    // 0xCC
     f32   fD0;                    // 0xD0
