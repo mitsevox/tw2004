@@ -23,8 +23,6 @@
   save files, cheat codes, disc loading).
 - [formats/](game/formats/README.md): the data file formats on disc and their byte order.
 - [ea-bugs.md](game/ea-bugs.md): bugs in EA's code, confirmed and possible.
-- [gameplay.md](game/gameplay.md): the shot, AI and physics logic in plain English. Not yet
-  checked against the finished code.
 - [hypotheses.md](game/hypotheses.md): behaviour seen in play, still to confirm in the code.
 
 ## Where names come from: [`evidence/`](evidence/)

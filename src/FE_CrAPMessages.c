@@ -66,11 +66,11 @@ void GM_vGetCrAPItemColor(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 404: does nothing in this build.
+// Menu message 404: does nothing.
 void GM_vFEMessage404_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 405: does nothing in this build.
+// Menu message 405: does nothing.
 void GM_vFEMessage405_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -188,7 +188,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 408: does nothing in this build.
+// Menu message 408: does nothing.
 void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -205,7 +205,7 @@ void GM_vGetNumCrAPGeometries(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetNumberUniqueGeometries(pArgs[0].i, pArgs[1].i);
 }
 
-// Menu message 411: always answers 0 in this build.
+// Menu message 411: always answers 0.
 void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
@@ -886,7 +886,7 @@ void GM_vGetCrAPItemUnlockText(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_GetUnlockMessageFrom(nPart, nEntry, nChoice, ((MsgString*)pArgs[3].p)->pStr);
 }
 
-// Menu message 534: does nothing in this build.
+// Menu message 534: does nothing.
 void GM_vFEMessage534_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -912,7 +912,7 @@ void GM_vIsGolferLoaderIdle(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_StreamGetCurrentState() == 1;
 }
 
-// Menu message 539: does nothing in this build.
+// Menu message 539: does nothing.
 void GM_vFEMessage539_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -986,7 +986,7 @@ void GM_vGetLogoShape(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_LogoDesign_GetCurrentLogo()->nShape;
 }
 
-// Menu message 609: does nothing in this build.
+// Menu message 609: does nothing.
 void GM_vFEMessage609_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1060,7 +1060,7 @@ void GM_vClearGolferCache(MsgArg* pArgs, MsgArg* pResult) {
     FE_vClearGolferCache();
 }
 
-// Menu message 598: does nothing in this build.
+// Menu message 598: does nothing.
 void GM_vFEMessage598_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1187,7 +1187,7 @@ void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RandomizeFace(pProfile);
 }
 
-// Menu message 566: does nothing in this build.
+// Menu message 566: does nothing.
 void GM_vFEMessage566_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
@@ -1342,7 +1342,7 @@ void GM_vRestoreAfterPreview(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RestoreLastRemovedAsset();
 }
 
-// Menu message 741: does nothing in this build.
+// Menu message 741: does nothing.
 void GM_vFEMessage741_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 

@@ -66,7 +66,7 @@ int fn_80073878(TexBank* pBank, TexEntry* pTex) {
 // already set up. bFirst forgets what was set up. A texture with a pair (b47 bit 0) loads both,
 // in the order its b40 says; b40 9 is palettized (its palette loaded, alpha-tested and blended),
 // 0 and 1 and the others each have their own stage setup. A texture outside its bank decodes its
-// name (for a message the retail build left out) and draws untextured.
+// name, which nothing uses, and draws untextured.
 void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
     char szName[20];
     TexGXObj* pObj;

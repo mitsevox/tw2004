@@ -188,7 +188,7 @@ typedef struct StrmCBS {
                              //       whenever a file is open
     u8    pad12[2];
     int   nReadBudget;       // 0x14  -1: no limit; else buffers left to read before bEOF (nothing
-                             //       in this build sets one)
+                             //       sets one)
     int   nFileIndex;        // 0x18
     StreamFileList params;   // 0x1C
     u8    pad2A0[0x40];

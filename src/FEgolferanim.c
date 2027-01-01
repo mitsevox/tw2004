@@ -934,7 +934,7 @@ void FE_vRenderGolferAllPhase2(void) {
     }
 }
 
-// Empty in this build: FE_vRenderGolferAllPhase1 calls it first when it draws the menu golfer off
+// Empty: FE_vRenderGolferAllPhase1 calls it first when it draws the menu golfer off
 // screen, before FE_ClearGolferFrame.
 void FE_BeginRenderGolferPhase1(void) {
 }
@@ -1538,7 +1538,7 @@ void FE_SetCrapRotation(u8 bTarget, f32 fAngle) {
     }
 }
 
-// Empty in this build: the menu message FE_MessageTable.c GM_vHideCharacter calls it when it changes
+// Empty: the menu message FE_MessageTable.c GM_vHideCharacter calls it when it changes
 // gpCrAPState->bHidden (the golfer is not drawn while it is set) while the CrAP screen kind
 // nScreenKind is 3.
 void FE_OnGolferHiddenChanged(void) {
@@ -1803,7 +1803,7 @@ void FE_RestartClubIdleAnim(void) {
 }
 
 // Set bNewTextures, the flag for new textures on the golfer: a texture load's end and a new asset
-// or logo set it, switching a swap in clears it. Nothing reads it in this build.
+// or logo set it, switching a swap in clears it. Nothing reads it.
 void FE_SetNewTexturesFlag(u8 bNew) {
     gpCrAPState->bNewTextures = bNew;
 }

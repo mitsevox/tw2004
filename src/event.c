@@ -73,7 +73,7 @@ void EVENT_BreaklinePassedCup(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 40 (GoBreakLine.c: the putt's break line is drawn to its end): does nothing in this build.
+// Event 40 (GoBreakLine.c: the putt's break line is drawn to its end): does nothing.
 void EVENT_BreaklineDone(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
@@ -135,7 +135,7 @@ void EVENT_PreSwing(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 8: does nothing (nothing in this build fires it).
+// Event 8: does nothing (nothing fires it).
 void EVENT_Delay(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
@@ -173,7 +173,7 @@ void EVENT_SwingDone(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 2, 6);
 }
 
-// Event 12: does nothing (nothing in this build fires it).
+// Event 12: does nothing (nothing fires it).
 void EVENT_BallBounce(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
@@ -286,7 +286,7 @@ void EVENT_NextShotType(int nPlayer, int nEvent, void* pData, int nArg) {
 
 // Event 16: raises the trajectory (nTrajectory, up to 2, high) and works out the power for the
 // target again; front-end message 7 is sent even at the top. Nothing when a lesson blocks it. Nothing
-// in this build fires the event.
+// fires the event.
 void EVENT_PrevStance(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 16)) {
         if (gPlayers[nPlayer].nTrajectory != 2) {
@@ -297,7 +297,7 @@ void EVENT_PrevStance(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 17: as EVENT_PrevStance, the trajectory one lower (down to 0, low). Nothing in this build
+// Event 17: as EVENT_PrevStance, the trajectory one lower (down to 0, low). Nothing
 // fires the event.
 void EVENT_NextStance(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 17)) {
@@ -421,7 +421,7 @@ void EVENT_FirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 30 (a later bounce), only for the real ball (nArg 1): camera event 30 for the player's
-// view. Nothing in this build fires the event.
+// view. Nothing fires the event.
 void EVENT_NonFirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]), 30, nPlayer);
@@ -563,7 +563,7 @@ void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int nArg) 
 }
 
 // Event 27 (the ball is moving), only for the real ball (nArg 1): queues commentary situation event
-// 7. Nothing in this build fires the event.
+// 7. Nothing fires the event.
 void EVENT_BallMoving(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         SitDev_QueueEvent(nPlayer, 2, 7);
@@ -621,7 +621,7 @@ void EVENT_StartMatrixCam(int nPlayer, int nEvent, void* pData, int nArg) {
 void EVENT_EndMatrixCam(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
-// Event 52: does nothing (nothing in this build fires it).
+// Event 52: does nothing (nothing fires it).
 void EVENT_3ShotSwingStarted(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
@@ -734,7 +734,7 @@ void EVENT_ScoreCardDone(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 71: only calls Weather_IsRaining (bit 2 of a terrain block's flags) and drops the answer. Nothing
-// in this build fires the event.
+// fires the event.
 void EVENT_AnimationSkinReset(int nPlayer, int nEvent, void* pData, int nArg) {
     Weather_IsRaining();
 }
@@ -984,22 +984,22 @@ void GUI_ClubSelected(void) {
     GameMsg_Send(58);
 }
 
-// Empty in this build. EVENT_FirstBounce calls it for a player not on controller 8
+// Empty. EVENT_FirstBounce calls it for a player not on controller 8
 // (EVENT_FirstBounceController8 otherwise).
 void EVENT_FirstBounceDefault(int nPlayer) {
 }
 
-// Empty in this build. EVENT_FirstBounce calls it for a player on controller 8
+// Empty. EVENT_FirstBounce calls it for a player on controller 8
 // (Player_IsController8).
 void EVENT_FirstBounceController8(int nPlayer) {
 }
 
-// Empty in this build. EVENT_BallStop calls it for a player not on controller 8
+// Empty. EVENT_BallStop calls it for a player not on controller 8
 // (EVENT_BallStopController8 otherwise).
 void EVENT_BallStopDefault(int nPlayer) {
 }
 
-// Empty in this build. EVENT_BallStop calls it for a player on controller 8 (Player_IsController8).
+// Empty. EVENT_BallStop calls it for a player on controller 8 (Player_IsController8).
 void EVENT_BallStopController8(int nPlayer) {
 }
 

@@ -1,7 +1,7 @@
 // FE_Calendar.c: the front end's calendar, the month grid a career is played from. The calendar screen
 // (CalendarScreen.c) asks the driver CalendarState.nDriver for everything it shows, through the
 // per-driver tables gCalendarAtEarliest..gCalendarIsSimulationNecessary: 0 the online tournaments
-// (Online_: stubs in this build), 1 the PGA TOUR season (PGATour_, game mode 23,
+// (Online_: stubs), 1 the PGA TOUR season (PGATour_, game mode 23,
 // GameModeDriverPGATour.c) and 2 the real-time events (RealTime_, game mode 24,
 // GameModeDriverRTE.c). Each driver says whether the month can move (AtEarliest / AtLatest), fills
 // a day cell (FillCell), the header lines and the line under the selected day, picks and fills the
@@ -24,17 +24,17 @@ void Calendar_GetEventNameLine(u16 nDate, char* sz);
 u8   IsAMonthAhead(u32 nMonth, u32 nOther);
 u8   IsAMonthBehind(u32 nMonth, u32 nOther);
 
-// ---- the online tournaments: stubs in this build ----------------------------------------------
+// ---- the online tournaments: stubs ----------------------------------------------
 
 // The online calendar driver's entry in the event-on-a-date table: always NULL, no day has an event
-// (the online driver is a stub in this build). The PGA TOUR and real-time drivers' entries return
+// (the online driver is a stub). The PGA TOUR and real-time drivers' entries return
 // the tournament or event on the date.
 void* Online_GetEventInfoByDate(u16 nDate) {
     return NULL;
 }
 
 // Sets the online calendar driver up when the calendar screen switches to it: empty (the online
-// driver is a stub in this build).
+// driver is a stub).
 void Online_Init(void) {
 }
 
@@ -522,7 +522,7 @@ void RealTime_GetBottomLine(u16 nDate, int nLine, char* sz) {
 
 // Which day-details popup the real-time events calendar shows for a date (the calendar screen keeps
 // it in CalendarState.nPopupType for RealTime_GetPopupRow): 5 results for a past day; 4 today's
-// event, or 5 once it is completed (GM_RealtimeMode_TodaysEventCompleted, always 0 in this build);
+// event, or 5 once it is completed (GM_RealtimeMode_TodaysEventCompleted, always 0);
 // 6 upcoming for a day to come.
 s32 RealTime_GetPopupType(u16 nDate) {
     if (nDate < CalendarState.nToday) {

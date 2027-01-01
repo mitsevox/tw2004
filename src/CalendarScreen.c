@@ -154,7 +154,7 @@ void Calendar_GetPopupRow(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 511: does nothing (empty in this build). It sits with the calendar screen's messages,
+// FE message 511: does nothing (empty). It sits with the calendar screen's messages,
 // between the popup row (497) and play (519).
 void GM_vFEMessage511_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }

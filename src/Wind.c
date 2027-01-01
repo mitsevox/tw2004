@@ -23,11 +23,11 @@ f32 gWindDirs[8][4] = {                          // unit vectors, 45 degrees apa
 s32 gWindDir;                             // 0..7, a row of gWindDirs
 f32 gWindSpeed;
 
-// Wind module init, called by the main loop's module init: empty in this build.
+// Wind module init, called by the main loop's module init: empty.
 void Wind_vInitModule(void) {
 }
 
-// Wind module close, called by the main loop's module close: empty in this build.
+// Wind module close, called by the main loop's module close: empty.
 void Wind_vCloseModule(void) {
 }
 

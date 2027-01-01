@@ -8,7 +8,7 @@ AudMicBlock* gMicData;                  // the listeners' block (nothing reads i
 u8 gMicCount;                           // listeners in the session, one per view
 
 // The listener step of Aud_InitOnce: allocates the listeners' block from the sound engine's memory
-// and clears it. Returns 0 when the memory is full, else 1. Nothing reads the block in this build.
+// and clears it. Returns 0 when the memory is full, else 1. Nothing reads the block.
 u8 Mic_InitModule(void) {
     u8 ok;
 
@@ -28,12 +28,12 @@ u8 Mic_InitSession(u8 sessID, u8 subsessID, u8 nMics) {
     return 1;
 }
 
-// The listener step of Ses_Exit: empty in this build.
+// The listener step of Ses_Exit: empty.
 void Mic_ExitSession(void) {
 }
 
 // Gives listener micID reverb preset presetID by passing the preset on to Rvb_SetPreset, which is
-// empty in this build. micID is not read. Aud_MicSetRvbPreset calls it only when the preset changes.
+// empty. micID is not read. Aud_MicSetRvbPreset calls it only when the preset changes.
 void Mic_SetRvbPreset(u8 micID, u8 presetID) {
     Rvb_SetPreset(presetID);
 }

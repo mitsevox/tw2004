@@ -1,6 +1,5 @@
 // golfer.h: the golfer record, the player struct and the attribute accessor, shared by Golfer.c
-// (the CPU golfer) and Swing.c (the human swing). See docs/game/formats/game-data.md and
-// docs/game/gameplay.md.
+// (the CPU golfer) and Swing.c (the human swing). See docs/game/formats/game-data.md.
 
 #ifndef GOLFER_H
 #define GOLFER_H
@@ -297,8 +296,9 @@ typedef struct Player {
     s32  nShotKind;             // 0x380  SHOT_TYPE_ (physics.h): 0 putt, 1 drive, 2 chip, 3 pitch,
                                 //        4 punch, 5 flop
     s32  nTrajectory;           // 0x384  from Shot_Trajectory: 0 low, 1 normal, 2 high
-    f32  vLaunchA[4];           // 0x388  launch parameter blocks handed to Physics_ShotImpact
-    f32  vLaunchB[4];           // 0x398
+    f32  vLaunchA[4];           // 0x388  the clubface direction at impact
+    f32  vLaunchB[4];           // 0x398  the swing path direction, which carries the shot's shape
+                                //        (both handed to Physics_ShotImpact)
     s32  nShotShape;            // 0x3A8  SHAPE_*: what the aim point (or a lesson) asks the CPU to
                                 //        play
     u8   bPerfect;              // 0x3AC  no error / no forgiveness when set

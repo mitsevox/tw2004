@@ -86,7 +86,7 @@ void GameModeDriverPGATour_Init(void) {
     gSession.nSplitScreen = 0;
 }
 
-// Empty in this build. GM_DeInitModule calls it as a round is torn down, beside the Earnings stream
+// Empty. GM_DeInitModule calls it as a round is torn down, beside the Earnings stream
 // free.
 void GameModeDriverPGATour_FreeStreamMemory(void) {
 }

@@ -132,7 +132,7 @@ void GUI_ShowLessonText(int nText) {
     GameMsg_SendInt(60, nText);
 }
 
-// Empty in this build: GM_CheckControllerPulled calls it every frame of a round. Nothing else marks
+// Empty: GM_CheckControllerPulled calls it every frame of a round. Nothing else marks
 // a controller pulled (GUI_SetControllerPulled is called only from GUI_OnControllerPresent), so the
 // controller-pulled pause never starts.
 void GUI_DetectControllerPull(void) {
@@ -236,7 +236,7 @@ void GUI_MuteForScoreCard(void) {
     Gaud_OnScoreCard(1, 0);
 }
 
-// Set by the UI (menu command 208, b 0 or 1) and cleared by GUI_Init; nothing in this build reads
+// Set by the UI (menu command 208, b 0 or 1) and cleared by GUI_Init; nothing reads
 // the flag (lbl_80282280).
 void GUI_SetUnreadFlag(u8 b) {
     lbl_80282280 = b;
@@ -278,13 +278,13 @@ void GUI_ShowEventWonMessage(int nA, int nB, int nC) {
 }
 
 // Shows an item of display queue 9 (GUI_CheckMessageQue): message 94 with its three values. Nothing
-// queues to queue 9 in this build.
+// queues to queue 9.
 void GUI_ShowQueue9Message(int nA, int nB, int nC) {
     GameMsg_Send3Ints(94, nA, nB, nC);
 }
 
 // Shows an item of display queue 8 (GUI_CheckMessageQue, which reads its third value one item too
-// far): message 93 with its three values. Nothing queues to queue 8 in this build.
+// far): message 93 with its three values. Nothing queues to queue 8.
 void GUI_ShowQueue8Message(int nA, int nB, int nC) {
     GameMsg_Send3Ints(93, nA, nB, nC);
 }
@@ -424,7 +424,7 @@ void GameMsg_Send(int nMsg) {
     UISProcessHint(gpFrontEnd->pHandler, nMsg, 0, &arg);
 }
 
-// Empty in this build: every GameMsg_ sender calls it with the message number before it sends.
+// Empty: every GameMsg_ sender calls it with the message number before it sends.
 void GameMsg_OnSend(int nMsg) {
 }
 

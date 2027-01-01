@@ -105,7 +105,7 @@ u8 Rvb_InitSession(u8 nSession, u8 nSubsession) {
     return 1;
 }
 
-// The reverb's step in Ses_Exit: empty in this build.
+// The reverb's step in Ses_Exit: empty.
 void Rvb_ExitSession(void) {
 }
 
@@ -119,11 +119,11 @@ void Rvb_Pause(u8 bMute) {
     AXRegisterAuxACallback(gRvbFxCallback, gRvbFxState);
 }
 
-// A listener's reverb preset (Mic_SetRvbPreset): empty in this build, so the presets change
+// A listener's reverb preset (Mic_SetRvbPreset): empty, so the presets change
 // nothing. nPreset is not read.
 void Rvb_SetPreset(u8 nPreset) {
 }
 
-// The reverb's per-frame step (Aud_EmiCycle, after Trk_Cycle and Voc_Cycle): empty in this build.
+// The reverb's per-frame step (Aud_EmiCycle, after Trk_Cycle and Voc_Cycle): empty.
 void Rvb_Cycle(void) {
 }

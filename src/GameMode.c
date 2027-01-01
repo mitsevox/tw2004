@@ -53,19 +53,19 @@ void GameEffects_SendMessage50(void) {
     GameMsg_Send(50);
 }
 
-// Empty in this build. The time-rate code (GameEffects_AdjustTimeRate) calls it after it has used a pending
+// Empty. The time-rate code (GameEffects_AdjustTimeRate) calls it after it has used a pending
 // one-frame fixed step (GameEffects_IsSingleStepPending), so it would clear that request.
 void GameEffects_ClearSingleStep(void) {
 }
 
-// Always 0 in this build. When true, the time-rate code (GameEffects_AdjustTimeRate) makes this
+// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) makes this
 // frame exactly one 60 Hz tick (FRAME_TIME, unless the frame time is 0) and clears the request
 // (GameEffects_ClearSingleStep).
 u8 GameEffects_IsSingleStepPending(void) {
     return 0;
 }
 
-// Always 0 in this build. When true, the time-rate code (GameEffects_AdjustTimeRate) counts every
+// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) counts every
 // frame with a nonzero frame time as exactly one 60 Hz tick (FRAME_TIME).
 u8 GameEffects_IsFixedTimeStepOn(void) {
     return 0;
@@ -88,7 +88,7 @@ u8 GameEffects_StartOfSlowMoFrame(void) {
 }
 
 // Whether half-time slow motion is on (GameEffects.bHalfTime: the time step is halved and the slow
-// frames are counted). Nothing in this build turns it on.
+// frames are counted). Nothing turns it on.
 u8 GameEffects_IsHalfTimeOn(void) {
     return gGameEffects.bHalfTime;
 }
@@ -138,7 +138,7 @@ void GM_InitModule_PostDataStream(void) {
 }
 
 // A round is torn down (gomainloop): the mode's Shutdown (pfnShutdown) and the HUD (GUI_DeInit),
-// then four frees that are empty in this build: the PGA TOUR one
+// then four frees that are empty: the PGA TOUR one
 // (GameModeDriverPGATour_FreeStreamMemory), the GameMode5 one (PlayNow_DeInit), the earnings' stream
 // memory (GM_Earnings_FreeStreamMemory) and the course data (GM_CourseInfo_DeInit).
 void GM_DeInitModule(void) {
@@ -1256,7 +1256,7 @@ void GM_SimulateBallMovement(int nPlayer) {
 // Every frame of a round (gomainloop): when the mode's pfnCheckControllerPulled allows it (by
 // default always; speed golf only late in the countdown or while player 0's view is not fading) and
 // player 0's view is not fading, calls GUI_DetectControllerPull, an empty function beside the pause
-// requests of GameMessages.c: the controller-pulled check is stubbed out in this build.
+// requests of GameMessages.c: the controller-pulled check is stubbed out.
 void GM_CheckControllerPulled(void) {
     if (gpGame->pfnCheckControllerPulled()) {
         if (!CameraController_IsFadeOn(ViewController_GetCameraControl(gPlayers[0].nView[0]))) {
@@ -1499,7 +1499,7 @@ void GM_SetNeedToBuildPlayoffHoleList(u8 v) {
     gpGame->b135 = v;
 }
 
-// Always 0 in this build. When set, GM_EndOfGolferTurn treats the hole as finished and
+// Always 0. When set, GM_EndOfGolferTurn treats the hole as finished and
 // GM_EndOfGolferTurn_HoleFinished skips the last-hole payouts and ends the game, whatever the mode
 // says.
 u8 GM_IsRoundForcedOver(int nPlayer) {

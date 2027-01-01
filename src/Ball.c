@@ -2567,7 +2567,7 @@ void Physics_InitModule(void) {
     gNoRandomRolls = 0;
 }
 
-// Empty in this build; the round's shut-down list (gomainloop.c) calls it.
+// Empty; the round's shut-down list (gomainloop.c) calls it.
 void Physics_CloseModule(void) {
 }
 

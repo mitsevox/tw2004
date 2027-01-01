@@ -110,7 +110,7 @@ void Pict_Free(LLPict* pPict) {
     }
 }
 
-// Empty in this build. Called right after a picture is freed (uiProcessPolygon.c) and once a frame
+// Empty. Called right after a picture is freed (uiProcessPolygon.c) and once a frame
 // after the menus free their marked pictures (gomainloop.c).
 void Pict_AfterFree(void) {
 }
@@ -142,7 +142,7 @@ void Pict_CloseMovie(LLPict* pPict, PictStream* pStream) {
     Circular_MemFreeFunc(pStream->pDecoder);
 }
 
-// Empty in this build. LLVideo_Start calls it when a movie starts playing.
+// Empty. LLVideo_Start calls it when a movie starts playing.
 void Pict_StartMovie(LLPict* pPict, PictStream* pStream) {
 }
 
@@ -174,7 +174,7 @@ u8 Pict_NextMovieFrame(LLPict* pPict, PictStream* pStream) {
     return pStream->pFrame != NULL;
 }
 
-// Empty in this build. LLVideo_UpdateAll calls it with n2 = 0 on a movie's first frame, right after
+// Empty. LLVideo_UpdateAll calls it with n2 = 0 on a movie's first frame, right after
 // Pict_SizeToMovie.
 void Pict_OnFirstMovieFrame(LLPict* pPict, PictStream* pStream, int n2) {
 }

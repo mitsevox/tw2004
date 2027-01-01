@@ -217,7 +217,7 @@ void Aud_Mute(u8 bLow, u8 bHigh) {
 }
 
 // Stores sound output mode n (HLAudMaster.c's gMasOutputMode: 2 from start-up, and GameAudio passes 2
-// again). Nothing in this build reads it.
+// again). Nothing reads it.
 void Aud_SetOutputmode(u8 n) {
     Mas_SetOutputMode(n);
 }

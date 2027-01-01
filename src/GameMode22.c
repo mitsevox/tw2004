@@ -768,11 +768,11 @@ void GameMode22_ClearPlayerStats(void) {
     GameMode22_AfterClearStats();
 }
 
-// Empty in this build; GameMode22_ClearPlayerStats calls it last.
+// Empty; GameMode22_ClearPlayerStats calls it last.
 void GameMode22_AfterClearStats(void) {
 }
 
-// Empty in this build; GameMode22_StartSwing calls it first.
+// Empty; GameMode22_StartSwing calls it first.
 void GameMode22_PreSwing(void) {
 }
 

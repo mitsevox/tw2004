@@ -538,8 +538,7 @@ void Lessons_RestartLesson(void) {
     }
 }
 
-// Whether the swing reads a neutral pad instead of the player's sticks (SW_vGetStickInfo): always 0
-// in this build.
+// Whether the swing reads a neutral pad instead of the player's sticks (SW_vGetStickInfo): always 0.
 u8 Lessons_UseNeutralPad(void) {
     return 0;
 }

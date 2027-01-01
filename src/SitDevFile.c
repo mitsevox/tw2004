@@ -57,7 +57,7 @@ void SitDev_LoadScripts(TStreamData* pObject) {
     SitDev_ClearGroupFlags();
 }
 
-// Empty in this build; SitDev_LoadScripts calls it first.
+// Empty; SitDev_LoadScripts calls it first.
 void SitDev_BeginLoadScripts(void) {
 }
 
@@ -110,8 +110,7 @@ void SitDev_SwapTables(void) {
     if (gpSitDevScripts->nNameWords != 0) {
         pSrc = gpSitDevScripts->pNames;
         pDst = gpSitDevScripts->pNames;
-        // leaves the names as they are in the chunk: the byte count 4 and the value width are in each
-        // other's place, and the one byte this copies goes into pDst itself
+        // copies one byte into pDst itself and leaves the names as they are in the chunk
         BYTESWAP_SWAPDATA((u8**)&pSrc, (u8*)&pDst, 4, gpSitDevScripts->nNameWords * 4);
     }
     for (i = 0; i < gpSitDevScripts->nSituations; i++) {

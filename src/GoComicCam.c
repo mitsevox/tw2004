@@ -224,7 +224,7 @@ u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
     }
 }
 
-// Empty in this build; ComicCam_UpdateComicCam calls it each frame for the current panel.
+// Empty; ComicCam_UpdateComicCam calls it each frame for the current panel.
 void ComicCam_PerformTransition(ComicPanel* pPanel, View* pView, f32 fFrameTime) {
 }
 

@@ -184,7 +184,7 @@ u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
     return 0;
 }
 
-// Tip 29's test: always false in this build, so tip 29 is never shown. Takes no player, though
+// Tip 29's test: always false, so tip 29 is never shown. Takes no player, though
 // CTIP_ShowCaddieTip passes one.
 u8 CTIP_CheckDisabledTrigger(void) {
     return 0;

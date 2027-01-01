@@ -168,7 +168,7 @@ u8 GameModeStroke_GameFinished(u8 bCheck) {
     return 1;
 }
 
-// pfnGoToPlayoff: stroke play has no playoff, always 0. Nothing in this build calls the slot.
+// pfnGoToPlayoff: stroke play has no playoff, always 0. Nothing calls the slot.
 u8 GameModeStroke_GoToPlayoff(u8 bCheck) {
     return 0;
 }

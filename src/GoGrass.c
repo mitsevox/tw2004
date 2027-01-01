@@ -147,7 +147,7 @@ void Grass_InitModule(void) {
     gbGrassFrameSkipped = 0;
 }
 
-// Empty in this build: the round's shutdown (fn_8006CDC4) calls it, the partner of
+// Empty: the round's shutdown (fn_8006CDC4) calls it, the partner of
 // Grass_InitModule.
 void Grass_CloseModule(void) {
 }
@@ -316,7 +316,7 @@ void Grass_UpdateView(void) {
 // Draws the grass after the hole (gomainloop, one full-screen view, not with the three-screen
 // camera): render states and shader parameters (Grass_BeginRender), the buffers
 // (Grass_DrawBuffers), states back (Grass_EndRender), and the top texture's debug view when n3CC is
-// set (never, in this build).
+// set (never).
 void Grass_Render(void) {
     if (gpGrassMgr->p370 != NULL && gpGrassMgr->n3E0 != 0 &&
         ((int (*)(void))GolfCamera_bIs3ScreenCamOn)() == 0) {
@@ -452,7 +452,7 @@ void Grass_RenderTopTexture(void) {
 }
 
 // A debug view: the top texture drawn on a screen rectangle at half brightness. Grass_Render calls
-// it only when n3CC is set, which nothing in this build does.
+// it only when n3CC is set, which nothing does.
 void Grass_DrawTopTextureDebug(void) {
     RenderView_SetUseCurrentMatrices(0);
     RenderState_SetDrawFlags(16);

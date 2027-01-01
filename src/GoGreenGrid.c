@@ -83,8 +83,7 @@ void GR_vInit(void) {
     TG_iFindTextureGroupAndTexture(FEtm_PackName("gridpt"), &gpGreenGridTexBank, &gpGreenGridTex);
 }
 
-// The grid's per-hole set-up, called in the per-hole list just before BreakLine_InitForHole; empty
-// in this build.
+// The grid's per-hole set-up, called in the per-hole list just before BreakLine_InitForHole; empty.
 void GR_vInitForHole(void) {
 }
 

@@ -2639,7 +2639,7 @@ void SF_vSetSunColor(f32* p0) {
 // Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):
 // gomainloop.c passes the video field's parity (lbl_80281B88 & 1) each frame outside start-up; when
 // the value equals that parity, which with that one caller is always, the stored value flips
-// instead. Nothing reads it in this build.
+// instead. Nothing reads it.
 void CharacterRender_SetCurrentBuffer(s32 iBuffer) {
     s32 iNew;
 
@@ -2650,7 +2650,7 @@ void CharacterRender_SetCurrentBuffer(s32 iBuffer) {
     gCharRendCurrentBuffer = iNew;
 }
 
-// Starts a frame of character drawing: empty in this build. Character_PreRenderAll
+// Starts a frame of character drawing: empty. Character_PreRenderAll
 // and FEgolferanim.c call it first.
 void CharacterRender_StartNewFrame(void) {
 }

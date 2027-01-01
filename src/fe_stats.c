@@ -19,7 +19,7 @@ char* gStatsCategoryTitle[FE_STATS_NUM_CATEGORIES] = {
     "Par 3 Performance", "Par 4 Performance", "Par 5 Performance",
 };
 // Per category: the statistic it shows (GM_Pga_StatTypes_t; -1 would mean none, which no category
-// has in this build).
+// has).
 s32 gStatsCategoryStat[FE_STATS_NUM_CATEGORIES] = {
     24, 25, 28, 26, 14, 29, 19, 0, 1, 30, 2, 3, 4, 5, 6, 7, 23, 21, 8, 22, 9, 10, 11, 12, 13, 15,
     16, 17, 18,
@@ -61,7 +61,7 @@ void PrintStatsWithUnits(const char* szValue, StatsUnits eUnits, char* szOut) {
 // FE message 521: the player's line in a category of the statistics screen (arguments: the
 // category, then the title, value and place strings to fill): the category's title, the player's
 // value with its units and the player's place in the statistic. A category with no statistic behind
-// it (-1) would show "TODO"; every category has one in this build.
+// it (-1) would show "TODO"; every category has one.
 void UIStatsRankings_GetRow(MsgArg* pArgs, MsgArg* pResult) {
     int nCategory = pArgs[0].i;
     char* szTitle = ((MsgString*)pArgs[1].p)->pStr;
@@ -103,7 +103,7 @@ void UIStatsRankings_SetActiveStat(MsgArg* pArgs, MsgArg* pResult) {
 // name, how much the golfer played (tournaments or rounds as GM_PgaTourSim_GetStatView says: 0
 // tournaments, else rounds; blank for career money) and value with its units, percentages without
 // the sign. A category with no statistic (-1) would show "TODO" in every column; every category has
-// one in this build.
+// one.
 void UIStatsRankings_GetIndStatsRow(MsgArg* pArgs, MsgArg* pResult) {
     StatsUnits eUnits;
     GM_Pga_StatTypes_t nStat;

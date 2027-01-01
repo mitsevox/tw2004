@@ -567,8 +567,8 @@ u8 GM_CurrentlyOnLastHole(void) {
 // A course's par 5 to its index in the profile's par-5 eagle records (0..74: two to five per
 // course, none on course 7), or -1 for a hole that is not one; nHole counts from 0.
 // GM_UserHasEagledHole and GM_GetPar5EagleDate read the records (UserInfo_GetPar5EagleStat) and
-// GM_GetGameProgress counts them. The cases are 1-based hole numbers; the order of the
-// courses numbers the records.
+// GM_GetGameProgress counts them. The cases are 1-based hole numbers; the records are
+// numbered in the order of the courses here.
 int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
     switch (nCourse) {
     case 0:

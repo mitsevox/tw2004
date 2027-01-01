@@ -317,7 +317,7 @@ void ActAnimal_Update(DynObjAnimal* pAnimal, void* pArg) {
     u32 i;
 
     fDt = *(f32*)&pArg;  // the frame time's float bits arrive as the message argument
-    // at most 30 frames
+    // at most 30 frames at the NTSC rate
     if (fDt > 30.0f * (1.0f / 59.94f)) {
         fDt = 30.0f * (1.0f / 59.94f);
     }

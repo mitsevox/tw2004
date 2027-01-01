@@ -12,10 +12,10 @@
 #include "unsorted/cull.h"
 
 // Per 'txf2' texture bank (gFEtmBanks): nonzero marks the bank's gUITxf2BankState at the menus'
-// shutdown (uiProcessInterface.c UI_CloseInterface); nothing in this build writes it.
+// shutdown (uiProcessInterface.c UI_CloseInterface); nothing writes it.
 u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 // Per 'txf2' texture bank: UI_FreeTxf2BankPixels frees a bank's pixels before a movie when its
-// nFreeBeforeMovie is positive (nothing sets it positive in this build).
+// nFreeBeforeMovie is positive (nothing sets it positive).
 UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
 UILoadingScreen gUILoadingScreen;       // the loading screen and its progress bar (UI_InitLoadingBar)
 f32 gUILoadingBarTilePos[8][2];         // the bar's tiles' x, y (UI_InitLoadingBarTilePos)
@@ -243,7 +243,7 @@ void UI_LoadEntryPicture(s16 nTable, s16 nEntry) {
 }
 
 // Clear gbUIFirstMenuDraw (uiProcessInterface.c calls it on the first menu draw and at the menus'
-// shutdown; nothing else happens there in this build).
+// shutdown; nothing else happens there).
 void UI_ClearFirstMenuDraw(void) {
     gbUIFirstMenuDraw = 0;
 }
@@ -347,7 +347,7 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
     }
 }
 
-// Run with the other set-ups before each hole (HoleLoader_PostHoleInit); empty in this build.
+// Run with the other set-ups before each hole (HoleLoader_PostHoleInit); empty.
 void UI_InitForHole(void) {
 }
 
@@ -686,7 +686,7 @@ void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
 
 // Before a movie (FE_Manager.c FE_PreMovieSetup): free the pixel data
 // (TX_vFreeTextureDataInTextureGroup) of each 'txf2' texture bank whose gUITxf2BankState
-// nFreeBeforeMovie is positive, waiting for the GPU first. Nothing in this build makes it positive
+// nFreeBeforeMovie is positive, waiting for the GPU first. Nothing makes it positive
 // (FE_Manager.c only clears it), so nothing is freed.
 void UI_FreeTxf2BankPixels(void) {
     int i;
@@ -699,7 +699,7 @@ void UI_FreeTxf2BankPixels(void) {
     }
 }
 
-// Called after a movie (FE_Manager.c FE_PostMovieSetup); empty in this build.
+// Called after a movie (FE_Manager.c FE_PostMovieSetup); empty.
 void UI_RestoreAfterMovie(void) {
 }
 

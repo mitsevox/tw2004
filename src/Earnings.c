@@ -147,7 +147,7 @@ s32 roundToNearest25(s32 nMoney) {
     return (s32)((12.5f + (f32)nMoney) / 25.0f) * 25;
 }
 
-// Empty in this build: GM_DeInitModule calls it when a round is torn down.
+// Empty: GM_DeInitModule calls it when a round is torn down.
 void GM_Earnings_FreeStreamMemory(void) {
 }
 

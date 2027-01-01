@@ -7,7 +7,7 @@
 #include "engine.h"
 
 // A morph animation, which also holds its shader object's display list (StaticShaderObject.anim,
-// built by ShaderData_BuildDisplayList); only the fields known.
+// built by ShaderData_BuildDisplayList).
 typedef struct MorphAnim {
     u32  nListSize;             // 0x00  the display list's size in bytes
     void* pList;                // 0x04  the display list

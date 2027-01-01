@@ -57,7 +57,7 @@ void Ses_ResetModule(void) {
 }
 
 // Ends a sound session (Aud_ExitSession): the master, voice, track, emitter, listener and reverb
-// session steps (most empty in this build), then startUp.c's: the boot DMA buffer freed if still
+// session steps (most empty), then startUp.c's: the boot DMA buffer freed if still
 // held (AudAram_ExitSession) and every hardware voice stopped (HwVoice_ExitSession). The subsession
 // id the caller passes is not read.
 void Ses_Exit(void) {

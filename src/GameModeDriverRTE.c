@@ -411,7 +411,7 @@ s32 GameModeDriverRTE_UI_GetEventIconIndexOnCal(s32 i) {
     return GameModeDriverRTE_GetCalData(i)->nIcon;
 }
 
-// Always 0 in this build, so the calendar shows today's event with the not-yet-played panel (4) and
+// Always 0, so the calendar shows today's event with the not-yet-played panel (4) and
 // never the completed one (5).
 u8 GM_RealtimeMode_TodaysEventCompleted(void) {
     return 0;

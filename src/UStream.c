@@ -639,7 +639,7 @@ static void Stream_ParseBufs(void) {
 
 // ---- files ------------------------------------------------------------------------------
 
-// Empty in this build: Stream_CloseModule calls it when it shuts the loader down, once it has marked
+// Empty: Stream_CloseModule calls it when it shuts the loader down, once it has marked
 // the current stream's file closed.
 static void UStream_OnShutdown(void) {
 }

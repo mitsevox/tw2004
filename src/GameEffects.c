@@ -633,7 +633,7 @@ f32 GameEffects_FieldOfViewChange(void) {
     return 0.0f;
 }
 
-// The GameBreaker's depth-of-field change, which the camera scripts add: always 0 in this build.
+// The GameBreaker's depth-of-field change, which the camera scripts add: always 0.
 // fCurDof, the current depth of field, is not read (every caller passes it).
 f32 GameEffects_DepthOfFieldChange(f32 fCurDof) {
     return 0.0f;

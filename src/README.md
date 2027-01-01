@@ -1,10 +1,8 @@
 # The map of the game's source
 
 What each part of Tiger Woods PGA Tour 2004 (GameCube) does, and which files in `src/` make it.
-Every file's first comment says what it is and where its name comes from; this page only groups
-them. Claims here come from those header comments (audited 2026-09-24) or from reading the code.
-Anything not proven is marked *(unverified)*. `docs/game/gameplay.md` was never audited: check the code
-before trusting a claim from it.
+Every file's first comment says what it does; this page groups them and says where each name comes
+from. Anything not proven is marked *(unverified)*.
 
 Not EA game code, and not mapped here: the Nintendo SDK, the MSL C library, the Metrowerks runtime
 and MetroTRK are built from public decomps in `extern/` (the `progress_category="sdk"` libraries in
@@ -51,8 +49,7 @@ see [Game modes](#game-modes).
 | Generated units | `AXComp.c` and `DSPCode.c` (SDK data) and the game's asset fragments are generated from your own `main.dol` at build time (`tools/build/gendata.py`), never committed (`docs/workflow.md` "Units generated from main.dol") |
 | *(... unverified)* | a file boundary that nothing proves: the functions there went to the neighbour the evidence favours, and the commit that moved them gives the evidence for and against (`docs/audit-process.md`, "Folds and other code moves") |
 
-In the file tables, **Name** says where the file name comes from (the file's header comment has the
-details): **EA** EA's own name in this binary (an assert or file string); **T6** / **T7** EA's file
+In the file tables, **Name** says where the file name comes from: **EA** EA's own name in this binary (an assert or file string); **T6** / **T7** EA's file
 name in Tiger Woods 2006 / 2007, whose functions match these; **T03** / **T05** a source path in
 Tiger Woods 2003 / 2005 (EA's file string there); **M03** Madden NFL 2003's debug
 symbols; **ours** a name we chose for what the file does; **ph** a placeholder named after its

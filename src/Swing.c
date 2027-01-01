@@ -310,7 +310,7 @@ u8 lbl_80281194[8] = {0x80, 0x80, 0x80, 0x80};    // a neutral pad: both sticks 
 // The sticks of pad nController as bytes 0..255 (Input_sGetStickInfo's Controller_StickInfo: [0]
 // and [1] the C stick's x and y, [2] and [3] the main stick's; y grows as the stick is pulled
 // back), or a neutral pad (both sticks centred at 128) when there is none or
-// Lessons_UseNeutralPad() says so (it always returns 0 in this build). nPlayer is unused.
+// Lessons_UseNeutralPad() says so (it always returns 0). nPlayer is unused.
 u8* SW_vGetStickInfo(int nPlayer, int nController) {
     u8* pPad = (u8*)Input_sGetStickInfo(nController);
     if (pPad == NULL || Lessons_UseNeutralPad()) {
@@ -768,7 +768,7 @@ void SW_UpdateVibration(int nPlayer) {
 
 // ---- after impact ---------------------------------------------------------------------------------
 
-// Swing state 4, the through-swing: does nothing and returns false. Nothing in this build sets
+// Swing state 4, the through-swing: does nothing and returns false. Nothing sets
 // state 4 (the downswing goes straight to 5).
 u8 SW_vStateThroughSwing(int nPlayer) {
     return 0;
@@ -792,7 +792,7 @@ u8 SW_vStatePostSwing(int nPlayer) {
     return 0;
 }
 
-// Swing state 6, a cancelled swing: does nothing and returns false. Nothing in this build sets
+// Swing state 6, a cancelled swing: does nothing and returns false. Nothing sets
 // state 6.
 u8 SW_vStateCancelSwing(int nPlayer) {
     return 0;
@@ -1835,7 +1835,7 @@ f32 Character_GetTagTime(Character* pChar, u64 uEvent) {
 
 // Sets Character.f162C (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 1.4 x Character_GetBackswing at the top of the swing;
-// Character_Create starts it at 1.0. No code in this build reads it.
+// Character_Create starts it at 1.0. No code reads it.
 void Character_Set162C(Character* pObj, f32 f) {
     if (pObj != NULL) {
         pObj->f162C = f;
@@ -1852,7 +1852,7 @@ f32 Character_GetBackswing(Character* pObj) {
 
 // Sets Character.f1630 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.5.
-// No code in this build reads it.
+// No code reads it.
 void Character_Set1630(Character* pObj, f32 f) {
     if (pObj != NULL) {
         pObj->f1630 = f;
@@ -1861,7 +1861,7 @@ void Character_Set1630(Character* pObj, f32 f) {
 
 // Sets Character.f1634 (nothing without a character). Its only caller, the backswing
 // (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.2.
-// No code in this build reads it.
+// No code reads it.
 void Character_Set1634(Character* pObj, f32 f) {
     if (pObj != NULL) {
         pObj->f1634 = f;
@@ -1923,7 +1923,7 @@ f32 Math_Atan(f32 fTan) {
     return atan(fTan);
 }
 
-// Empty in this build. SW_vImpact calls it only for a player on controller 8 (neither a pad nor the
+// Empty. SW_vImpact calls it only for a player on controller 8 (neither a pad nor the
 // CPU) and re-reads the player's club, trajectory and shot kind after it, so it presumably once set
 // them.
 void SW_vImpactForController8(int nPlayer) {

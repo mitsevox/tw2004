@@ -54,7 +54,7 @@ u8 Voc_InitSession(void) {
     return 1;
 }
 
-// The voices' step in Ses_Exit: empty in this build.
+// The voices' step in Ses_Exit: empty.
 void Voc_ExitSession(void) {
 }
 

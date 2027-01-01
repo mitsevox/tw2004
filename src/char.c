@@ -1547,7 +1547,7 @@ void CharacterTex_TakePoolEntries(Character* pChar) {
     }
 }
 
-// Empty in this build: CharacterTex_PreHoleInit and CharacterTex_StartStreamingPlayers call it with
+// Empty: CharacterTex_PreHoleInit and CharacterTex_StartStreamingPlayers call it with
 // a character just before that character gives its dynamic-texture pool entries back
 // (CharacterTex_ReleasePoolEntries).
 void CharacterTex_PreReleasePoolEntries(Character* pChar) {

@@ -1846,7 +1846,6 @@ s32 StatRankIncreasing(const void* pA, const void* pB) {
                 nRet = 1;
             }
         }
-        // equal values print the same (GM_PgaTourSim_GetStatValString), so one of the two holds
     } else {
         nRet = strcmp(GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferA),
                       GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferB));
@@ -1941,7 +1940,7 @@ s32 TournamentRankIncreasingForCutEntrants(const void* pA, const void* pB) {
                   GM_PgaTourSim_GetNameFromGolferID(nPlayer, pEntrantB->nGolfer));
 }
 
-// Empty in this build. GM_PgaTourSim_CheckEndOfTournamentAward calls it each time the player wins
+// Empty. GM_PgaTourSim_CheckEndOfTournamentAward calls it each time the player wins
 // an award, with a movie number and a count.
 void PlayPGAAwardVideo(int nMovie, int nNumRandom) {
 }

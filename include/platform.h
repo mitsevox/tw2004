@@ -1,19 +1,13 @@
 // platform.h: the C library and GameCube system library functions the game calls, declared once,
 // and compile-time layout checks. game_types.h has the base types.
 //
-//
 // Layout checks: LAYOUT_ASSERT(Type, size) states a shared struct's size. The sizes are the
-// GameCube's 32-bit layouts (4-byte pointers), so they are only checked when TW_GC_LAYOUT is
-// defined.
+// GameCube's 32-bit layouts (4-byte pointers).
 
 #ifndef PLATFORM_H
 #define PLATFORM_H
 
 #include "game_types.h"
-
-#ifndef TW_PORT
-#define TW_GC_LAYOUT 1
-#endif
 
 // A compile-time check that costs no code or data: a typedef'd array whose size is -1 when cond is
 // false.
@@ -21,15 +15,10 @@
 #define TW_CONCAT(a, b)  TW_CONCAT_(a, b)
 #define STATIC_ASSERT(cond, name) typedef char TW_CONCAT(tw_assert_, name)[(cond) ? 1 : -1]
 
-#ifdef TW_GC_LAYOUT
 #define LAYOUT_ASSERT(type, size) STATIC_ASSERT(sizeof(type) == (size), type)
-#else
-#define LAYOUT_ASSERT(type, size)
-#endif
 
 // ---- the C library --------------------------------------------------------------------
 
-#ifndef TW_PORT
 #include <stdarg.h>
 void*  memcpy(void* pDst, const void* pSrc, u32 uLen);
 void*  memmove(void* pDst, const void* pSrc, u32 uLen);
@@ -64,14 +53,6 @@ extern f32 __float_nan[];
 extern f32 __float_huge[];
 #define TW_NAN      (__float_nan[0])
 #define TW_INFINITY (__float_huge[0])
-#else
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#define TW_NAN      NAN
-#define TW_INFINITY INFINITY
-#endif
 
 // ---- the GameCube OS library ------------------------------------------------------------------
 

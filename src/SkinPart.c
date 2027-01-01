@@ -278,7 +278,7 @@ void SkinPart_Init(void) {
     SkinPart_InitChangeAllCopies();
 }
 
-// Empty in this build; char.c calls it from both of its shut-downs, the pairs of the start-ups that
+// Empty; char.c calls it from both of its shut-downs, the pairs of the start-ups that
 // call SkinPart_Init.
 void SkinPart_Shutdown(void) {
 }

@@ -43,7 +43,7 @@ typedef struct SGEvent {
 // out of bounds, hazard and sand on the replay; 33 three holes won in a row, 34 more; 35 a win after
 // three or more losses; 37 fewer strokes than the other on the hole; 38 the replay's first shot; 39
 // back to the tee (button 0x25); 40 lost (points ran out) and 41 won that way. 15, 16 and 36 are
-// not given in this build.
+// not given.
 SGEvent gSpeedGolfEvents[42] = {
     {(u64)1 << 0, 50}, {(u64)1 << 1, 100}, {(u64)1 << 2, 150},
     {(u64)1 << 3, 150}, {(u64)1 << 4, -50}, {(u64)1 << 5, -75},
@@ -613,7 +613,7 @@ void SpeedGolf_CountdownUpdate(int nPlayer) {
     }
 }
 
-// Golfer state 25 (the countdown), exit: empty in this build.
+// Golfer state 25 (the countdown), exit: empty.
 void SpeedGolf_CountdownExit(int nPlayer) {
 }
 
@@ -1669,7 +1669,7 @@ void SpeedGolf_HoleOverUpdate(int nPlayer) {
     }
 }
 
-// Golfer state 26 (the hole is over), exit: empty in this build.
+// Golfer state 26 (the hole is over), exit: empty.
 void SpeedGolf_HoleOverExit(int nPlayer) {
 }
 

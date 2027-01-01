@@ -643,22 +643,22 @@ void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, 
 void HwVoice_OnVoiceFreed(void) {
 }
 
-// Once a frame, from Aud_EmiCycle after Voc_Cycle; empty in this build.
+// Once a frame, from Aud_EmiCycle after Voc_Cycle; empty.
 void HwVoice_Cycle(void) {
 }
 
 // Aud_InitOnce's step between the voices and the ARAM heap, next to the DMA functions: nothing to
-// set up in this build; returns 1.
+// set up; returns 1.
 u8 AudDma_InitModule(void) {
     return 1;
 }
 
-// Ses_Init's step between the voices and the ARAM heap: nothing to set up in this build; returns 1.
+// Ses_Init's step between the voices and the ARAM heap: nothing to set up; returns 1.
 u8 AudDma_InitSession(void) {
     return 1;
 }
 
-// The sound session exit's step between the ARAM heap and the voices; empty in this build.
+// The sound session exit's step between the ARAM heap and the voices; empty.
 void AudDma_ExitSession(void) {
 }
 
@@ -790,7 +790,7 @@ int AudAram_GetMovieBuffer(void) {
     return 0x4400;
 }
 
-// Aud_InitOnce's step next to the built-in sounds' code: nothing to set up in this build; returns 1
+// Aud_InitOnce's step next to the built-in sounds' code: nothing to set up; returns 1
 // (BootSound_CopyToAram copies the sounds once every step has succeeded).
 u8 BootSound_InitModule(void) {
     return 1;
@@ -1046,7 +1046,7 @@ void Startup_HintCardBroken(void) {
 }
 
 // Hint 0x8C to the front end for status 11, the hint status 10 (a damaged save) also sends.
-// Startup_ReadCardStatus never answers 11, so nothing reaches this in this build.
+// Startup_ReadCardStatus never answers 11, so nothing reaches this.
 void Startup_HintCardStatus11(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
@@ -1269,7 +1269,7 @@ void Startup_DeleteSaveGame(s32 nPort, s32 nSlot) {
 }
 
 // Start-up's per-frame update: the main loop (gomainloop.c fn_8006D8E8) calls it each frame of game
-// type 1, in place of STATEMAIN_Update. Empty in this build.
+// type 1, in place of STATEMAIN_Update. Empty.
 void Startup_Update(void) {
 }
 

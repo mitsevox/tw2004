@@ -67,7 +67,7 @@ typedef struct {
 } TagFileData;
 
 static TagFileData* _TagFile_pData;
-// fake match: an unused variable; only its size is known
+// fake match: never used, fills the file's .sbss to 8 bytes
 static u32 _TagFile_uUnused;
 
 // Host memory functions.

@@ -81,7 +81,7 @@ void GameMode4_Init(void) {
     gSession.nSplitScreen = 0;
 }
 
-// Empty in this build; the front end's shutdown (fn_8006CB2C, gomainloop.c) calls it among the
+// Empty; the front end's shutdown (fn_8006CB2C, gomainloop.c) calls it among the
 // other systems' close calls.
 void GameMode4_CloseFE(void) {
 }
@@ -409,7 +409,7 @@ int GameMode4_GetEventTourStop(int nEvent) {
     return gLadderEvents[nEvent].nTourStop;
 }
 
-// Empty in this build; called last when a game started from the menus is set up (FE_vExitUI,
+// Empty; called last when a game started from the menus is set up (FE_vExitUI,
 // FE_Manager.c), right after Gaud_ExitFE.
 void GameMode4_ExitFE(void) {
 }

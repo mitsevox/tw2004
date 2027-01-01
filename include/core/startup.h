@@ -201,8 +201,8 @@ typedef struct BootSound {
 } BootSound;
 LAYOUT_ASSERT(BootSound, 0x48);
 
-extern u8    lbl_8018F040[0x600];   // } the two sounds' ADPCM data: game data, so it stays in the
-extern u8    lbl_8018F640[0x858];   // } DOL's own data (split before startUp.c's)
+extern u8    lbl_8018F040[0x600];   // } the two sounds' ADPCM data
+extern u8    lbl_8018F640[0x858];   // }
 
 // ---- the memory-card status table -------------------------------------------------------------
 

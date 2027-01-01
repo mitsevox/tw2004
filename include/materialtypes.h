@@ -1,4 +1,4 @@
-// materialtypes.h: the TGD_MaterialInfo row, split out of ball.h so that MaterialTypes.c, which
+// materialtypes.h: the TGD_MaterialInfo row, kept apart from ball.h so that MaterialTypes.c, which
 // defines the const table, need not see ball.h's non-const extern of it. ball.h includes this file.
 
 #ifndef MATERIALTYPES_H

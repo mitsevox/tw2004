@@ -193,7 +193,7 @@ u8 GameModeStableford_GameFinished(u8 bCheck) {
     return 1;
 }
 
-// pfnGoToPlayoff: Stableford has no playoff, always 0. Nothing in this build calls the slot.
+// pfnGoToPlayoff: Stableford has no playoff, always 0. Nothing calls the slot.
 u8 GameModeStableford_GoToPlayoff(u8 bCheck) {
     return 0;
 }

@@ -126,7 +126,7 @@ void FE_CharBios_FreeStreamMemory(void) {
     }
 }
 
-// Empty in this build. Called only by FE_CloseManager, right after FE_CharBios_FreeStreamMemory.
+// Empty. Called only by FE_CloseManager, right after FE_CharBios_FreeStreamMemory.
 void FE_Manager_FreeStreamMemory(void) {
 }
 
@@ -137,7 +137,7 @@ void FE_CharBios_RegisterStreamClients(void) {
     Stream_RegisterLoadChunkCallback(TAG('B', 'I', 'O', ' '), FE_CharBios_LoadBIOfromStream);
 }
 
-// Empty in this build. Called by the front end's stream-client registration (StreamManager.c
+// Empty. Called by the front end's stream-client registration (StreamManager.c
 // StreamManagerFrontend_RegisterStreamClients), right after FE_CharBios_RegisterStreamClients.
 void FE_Manager_RegisterStreamClients(void) {
 }
@@ -273,12 +273,12 @@ void FE_PostMovieSetup(void) {
 void FE_PlayPGATourMovie(void) {
 }
 
-// Empty in this build. Called when the menus' fade to black ends and game
+// Empty. Called when the menus' fade to black ends and game
 // mode 24, the real-time events, starts (uiProcessInterface.c UI_ExitFade).
 void FE_PlayRTEMovie(void) {
 }
 
-// Empty in this build. Called when the menus' fade to black ends and game mode 4, the ladder,
+// Empty. Called when the menus' fade to black ends and game mode 4, the ladder,
 // starts (uiProcessInterface.c UI_ExitFade).
 void FE_PlayLadderMovie(void) {
 }

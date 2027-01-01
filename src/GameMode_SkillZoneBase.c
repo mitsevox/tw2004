@@ -365,12 +365,12 @@ void GameModeSkillZoneBase_StartComment(s32 nMsg) {
     GameModeSkillZoneBase_PlayComment((nMsg & 0xFFFF), 1);
 }
 
-// Empty in this build. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
+// Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
 // before GameModeSkillZoneBase_PostShotAwards2.
 void GameModeSkillZoneBase_PostShotAwards1(int nPlayer) {
 }
 
-// Empty in this build. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
+// Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
 // after GameModeSkillZoneBase_PostShotAwards1.
 void GameModeSkillZoneBase_PostShotAwards2(int nPlayer) {
 }

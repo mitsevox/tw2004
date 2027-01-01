@@ -32,8 +32,8 @@ typedef struct ShaderCmds {
 // + 0x0).
 void ShaderData_BuildDisplayList(ShaderVtxArrays* pArrays, int eType, MorphAnim* pAnim, ShaderCmds* pCmds);
 
-// A static shader object (row 17's SD_vShaderObject_Grass_Static_Init, _Close and _Render take
-// one): drawn from a display list.
+// A static shader object, drawn from a display list (rows 2 and 4's Static_Init, _Close and _Render
+// take one).
 typedef struct StaticShaderObject {
     s32  eType;                 // 0x00  its shader type
     MorphAnim anim;             // 0x04  its display list and morph animation

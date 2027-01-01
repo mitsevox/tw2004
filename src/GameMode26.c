@@ -126,7 +126,7 @@ void GameMode26_StartEvent(void) {
     gGameMode26Winner = 5;
 }
 
-// The mode's pfnSetupNextGolfer: empty in this build (GameMode22's calls stroke play's).
+// The mode's pfnSetupNextGolfer: empty (GameMode22's calls stroke play's).
 void GameMode26_SetupNextGolfer(void) {
 }
 
@@ -496,11 +496,11 @@ void GameMode26_ClearPlayerStats(void) {
     GameMode26_AfterClearStats();
 }
 
-// Empty in this build; GameMode26_ClearPlayerStats calls it last.
+// Empty; GameMode26_ClearPlayerStats calls it last.
 void GameMode26_AfterClearStats(void) {
 }
 
-// Empty in this build; GameMode26_StartSwing calls it.
+// Empty; GameMode26_StartSwing calls it.
 void GameMode26_PreSwing(void) {
 }
 
