@@ -9,8 +9,7 @@
 
 // TGD_MaterialInfo.lieID: the kind of ground a surface is. Physics_SetLie makes the ball's lie
 // (Lie_t) from it and DynamicCam_MaterialToCameraLie the camera's. Classes 13 and 14 (one row of
-// the data each) have no name: no code tests them. 21 has none either: no row has it, and only
-// modifyFinalLie sets it, for the situation scripts.
+// the data each) have no name: no code tests them.
 typedef enum SurfaceClass_t {
     SURFCLASS_NONE_e = 0,           // no surface found (what callers use then)
     SURFCLASS_TEE_e = 1,            // the tee box: a fairway lie; the camera's tee under a teed ball
@@ -41,7 +40,9 @@ typedef enum SurfaceClass_t {
     SURFCLASS_CUP_GREEN_e = 18,     // green at the cup: a green lie, and a ball sunk below the pin's
                                     // foot on it drops in
     SURFCLASS_NOT_PLAYABLE_e = 19,  // ground off the playable course; the camera's out of bounds
-    SURFCLASS_SAND_KEEPS_ROW_e = 20 // sand whose ball gets a random sand lie but keeps its row
+    SURFCLASS_SAND_KEEPS_ROW_e = 20, // sand whose ball gets a random sand lie but keeps its row
+    SURFCLASS_ROUGH_OWN_LIE_e = 21  // what the situation scripts see for SURFACE_ROUGH_OWN_LIE
+                                    // (SitDevStateVector.c). No row has it
 } SurfaceClass_t;
 
 // A row of gSurfaceTypes (0x44 bytes): how a ball behaves on one kind of ground.

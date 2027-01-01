@@ -2384,9 +2384,8 @@ void GM_RecordIndividualShotStats(int nPlayer) {
 
 // After every shot (GM_PlayerTookShot calls it last), unless mulligans are on: the shot's bonus flags
 // carry into the hole's. bBunkerThisShot sets bBunkerThisHole; hitWaterThisShot sets hitWaterThisHole
-// and bit 1 of roundEventFlag; a ball on the green or in the hole sets madeittogreen; bit 0 of
-// roundEventFlag is set when that happened on the hole's first stroke of a par 4 or more (the green
-// driven).
+// and ROUNDEVENT_HIT_WATER; a ball on the green or in the hole sets madeittogreen, and
+// ROUNDEVENT_DROVE_GREEN when that happened on the hole's first stroke of a par 4 or more.
 void GM_RecordBonusShotStats(int nPlayer) {
     int nLie;
     int nStrokes;
@@ -2399,7 +2398,7 @@ void GM_RecordBonusShotStats(int nPlayer) {
         }
         if (gPlayers[nPlayer].hitWaterThisShot) {
             gPlayers[nPlayer].hitWaterThisHole = 1;
-            gPlayers[nPlayer].roundEventFlag |= 2;
+            gPlayers[nPlayer].roundEventFlag |= ROUNDEVENT_HIT_WATER;
         }
         if (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) {
             gPlayers[nPlayer].madeittogreen = 1;
@@ -2407,7 +2406,7 @@ void GM_RecordBonusShotStats(int nPlayer) {
         nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
         nPar = GM_GetCurrentHolePar();
         if (nStrokes == 1 && nPar >= 4 && gPlayers[nPlayer].madeittogreen) {
-            gPlayers[nPlayer].roundEventFlag |= 1;
+            gPlayers[nPlayer].roundEventFlag |= ROUNDEVENT_DROVE_GREEN;
         }
     }
 }

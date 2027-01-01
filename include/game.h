@@ -342,8 +342,8 @@ int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
 int  GameAnalysis_CountTotalPutts(int nPlayer);
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
 int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
-// SitDevStateVector.c: what the game mode answers the commentary scripts' values with
-s32  GM_GetPotentialHoleResult(int nPlayer);    // gpGame->pfnGetPotentialHoleResult
+// SitDevStateVector.c: what the game mode answers the situation scripts with
+s32  GM_GetPotentialHoleResult(int nPlayer);    // gpGame->pfnGetPotentialHoleResult's answer
 s32  GM_GetCurrentEventLead(int nPlayer);       // gpGame->pfnGetCurrentLead's answer
 u8   GM_IsPlayoff(void);                        // gpGame->bInPlayoff
 // Calendar.c: a date is its day number, 1 January 1900 being day 1.

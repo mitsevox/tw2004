@@ -444,7 +444,8 @@ int GameAnalysis_GetPotentailRoundParScore(int nPlayer) {
 // ball drops, 0 when playing alone. Kind 0 (strokes): the best other round total, with a holed
 // ball's score on this hole, less the player's total with the tap-in; players who missed the cut
 // are left out. Kinds 1 and 2: the lead from GM_GetCurrentEventLead, moved by
-// GM_GetPotentialHoleResult's value: 3 no change, 2 up one (kind 2: up this hole's skin), 0 down the same.
+// GM_GetPotentialHoleResult: up one for a hole won (kind 2: up this hole's skin), down the same for one
+// lost.
 s32 GameAnalysis_GetPotentialEventLead(int nPlayer) {
     int anTotal[4];   // one per player set up, as in GameAnalysis_GetCurrentEventLead
     int i;
@@ -482,26 +483,26 @@ s32 GameAnalysis_GetPotentialEventLead(int nPlayer) {
     } else if (nKind == GM_SCORING_HOLES_WON) {
         nLead = GM_GetCurrentEventLead(nPlayer);
         nHole = GM_GetPotentialHoleResult(nPlayer);
-        if (nHole == 3) {
+        if (nHole == kGolferHoleResultUnknown) {
             return nLead;
         }
-        if (nHole == 2) {
+        if (nHole == kGolferWinsHole) {
             return nLead + 1;
         }
-        if (nHole == 0) {
+        if (nHole == kGolferLosesHole) {
             return nLead - 1;
         }
         return nLead;
     } else if (nKind == GM_SCORING_SKINS) {
         nLead = GM_GetCurrentEventLead(nPlayer);
         nHole = GM_GetPotentialHoleResult(nPlayer);
-        if (nHole == 3) {
+        if (nHole == kGolferHoleResultUnknown) {
             return nLead;
         }
-        if (nHole == 2) {
+        if (nHole == kGolferWinsHole) {
             return nLead + GameModeSkins_CurrentHoleValue();
         }
-        if (nHole == 0) {
+        if (nHole == kGolferLosesHole) {
             nLead -= GameModeSkins_CurrentHoleValue();
         }
         return nLead;
@@ -531,8 +532,8 @@ static u8 GameAnalysis_ShotWouldEndHole(int nPlayer) {
 
 // gpGame->pfnGetPotentialHoleResult.
 // How the hole ends for the player if the ball drops now, against the best of the others (a
-// ball not yet holed counts one more stroke; in mode 21 the other side is player 2 or 0): 2 the
-// player wins it, 1 ties, 0 loses; 3 when playing alone or when holing would not end the hole.
+// ball not yet holed counts one more stroke; in mode 21 the other side is player 2 or 0): a
+// GM_HoleResult_t, kGolferHoleResultUnknown when playing alone or when holing would not end the hole.
 s32 GameAnalysis_GetPotentialHoleResult(int nPlayer) {
     int i;
     int nMine;
@@ -541,10 +542,10 @@ s32 GameAnalysis_GetPotentialHoleResult(int nPlayer) {
 
     GM_GetScoringType();
     if (gNumPlayersSetUp == 1) {
-        return 3;
+        return kGolferHoleResultUnknown;
     }
     if (!GameAnalysis_ShotWouldEndHole(nPlayer)) {
-        return 3;
+        return kGolferHoleResultUnknown;
     }
     nBest = 1000;
     if (GM_GetModeType() == GM_AlternateShot_mode) {
@@ -575,7 +576,7 @@ s32 GameAnalysis_GetPotentialHoleResult(int nPlayer) {
         }
     }
     if (nMine < nBest) {
-        return 2;
+        return kGolferWinsHole;
     }
     return nMine == nBest;
 }

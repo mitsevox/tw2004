@@ -8,6 +8,8 @@
 #include "ball.h"
 
 #define SITDEV_NUM_VALUES 96
+#define SITDEV_NUM_VALUE_WORDS (SITDEV_NUM_VALUES / 32)     // the words of a bit per value
+#define SITDEV_NAME_SIZE 16             // the bytes of a name at SitDevHeader.pNames
 
 // The entries of Situation.aActions and Action.aList.
 #define SITDEV_LIST_END    0xFFF0   // no entry here: the list has ended
@@ -50,22 +52,152 @@ enum SitDevEventType {
                                            // the first time this shot
 };
 
-// The state values the scripts test (SitDevData.aValues).
+// The state values the scripts test (SitDevData.aValues), filled in by SitDev_SetupStateVector. A surface
+// class is a SurfaceClass_t; with no surface it is 0xFFFF, or SURFCLASS_NONE_e for the two hit classes.
+// The look-ahead ball is Player.ballBefore; before a shot and once it is over that is a copy of the ball.
 enum SitDevValue {
     SITDEV_VALUE_HOLE = 0,                 // the hole's number, from 1
+    SITDEV_VALUE_GAME_MODE = 1,            // a GM_ModeType_t
+    SITDEV_VALUE_START_CLASS = 2,          // the surface class the shot starts on
+    SITDEV_VALUE_START_PIN_DISTANCE_1 = 3,  // inches from the shot's start to the pin
+                                            // (Player.distanceToPin)
+    SITDEV_VALUE_START_PIN_DISTANCE_2 = 4,  // the same
+    SITDEV_VALUE_CLUB = 5,                 // Player.club
+    SITDEV_VALUE_ANIM_SLOT = 6,            // the golfer's animation slot, an AnimSlot: male or female
+    SITDEV_VALUE_PAR = 7,                  // the hole's par
+    SITDEV_VALUE_STROKES = 8,              // the strokes taken on the hole
+    SITDEV_VALUE_PUTTS = 9,                // the putts taken on the hole
+    SITDEV_VALUE_SHOT_TYPE = 10,           // a SHOT_TYPE_* (physics.h)
+    SITDEV_VALUE_WEATHER_OPTION = 11,      // a WEATHER_OPTION_*
+    SITDEV_VALUE_WIND_SPEED = 12,          // in mph
+    SITDEV_VALUE_HUMAN_PLAYER = 13,        // whether the player is human
+    SITDEV_VALUE_LAST_ROUND_SCORE = 14,    // Player.nRoundScore of a tour event's round before; 0 in the
+                                           // first round and outside the tour. Nothing stores a score
+                                           // there, so always 0
+    SITDEV_VALUE_TARGET_CLASS = 15,        // the surface class under the aim point
+    SITDEV_VALUE_TARGET_HEIGHT = 16,       // inches the aim point is above the shot's start, negative below
+    SITDEV_VALUE_BREAK_ANGLE_1 = 17,       // the putt's break in degrees (GameAnalysis_GetPuttBreakAngle)
     SITDEV_VALUE_BALL_DISTANCE_1 = 18,     // inches from the shot's start to the ball, or to the look-ahead
                                            // ball at that ball's own events
-    SITDEV_VALUE_BALL_DISTANCE_2 = 19,     // the same: a situation tests each value once, so two
-                                           // values let it test a range
+    SITDEV_VALUE_BALL_DISTANCE_2 = 19,     // the same: a situation tests each value once, so two values let
+                                           // it test a range
+    SITDEV_VALUE_PIN_DISTANCE_1 = 20,      // inches from the ball to the pin
+    SITDEV_VALUE_PIN_DISTANCE_2 = 21,      // the same
+    SITDEV_VALUE_BALL_CLASS = 22,          // the surface class the ball is on or over
+    SITDEV_VALUE_HOOK_SLICE = 23,          // the stick's sideways angle at the top of the backswing, in
+                                           // percent of a quarter turn (SW_vGetHookSlice)
+    SITDEV_VALUE_MISHIT_ANGLE = 24,        // the size of the swing's miss, in percent of a half turn
+    SITDEV_VALUE_CLOSEST_TO_PIN = 25,      // inches: the closest the ball has come to the pin this shot
+    SITDEV_VALUE_PREDICTED_PIN_DISTANCE = 26,  // inches from the look-ahead ball to the pin
+    SITDEV_VALUE_PREDICTED_CLASS = 27,     // the surface class the look-ahead ball is on or over
+    SITDEV_VALUE_NUM_HOLES = 28,           // the holes the round plays
+    SITDEV_VALUE_PLAYOFF = 29,             // whether this is a playoff
+    SITDEV_VALUE_COURSE = 30,              // the course
+    SITDEV_VALUE_LAST_HOLE_TIED = 31,      // whether nobody took points or skins on the last hole played
+                                           // (GameAnalysis_LastHoleWasTied)
+    SITDEV_VALUE_WEATHER_CHANGE = 32,      // a SitDevWeatherChange
+    SITDEV_VALUE_BIRDIE_STREAK = 33,       // the holes in a row, up to the last one, at birdie or better
+    SITDEV_VALUE_EAGLE_STREAK = 34,        // the same at eagle or better
+    SITDEV_VALUE_LONGEST_FAIRWAY_RUN = 35,  // the round's longest run of fairways hit
+    SITDEV_VALUE_LONGEST_GREEN_RUN = 36,   // the round's longest run of greens in regulation
+    SITDEV_VALUE_ROUND_PAR_SCORE = 37,     // the score to par for the round, before this hole
+    SITDEV_VALUE_LEAD = 38,                // the player's lead (GameState.pfnGetCurrentLead)
+    SITDEV_VALUE_BIRDIES = 39,             // the round's holes at birdie or better, before this one
+    SITDEV_VALUE_EAGLES = 40,              // the same at eagle or better
+    SITDEV_VALUE_FAIRWAYS_HIT = 41,        // the round's fairways hit
+    SITDEV_VALUE_GREENS_HIT = 42,          // the round's greens in regulation
+    SITDEV_VALUE_BUNKER_THIS_HOLE = 43,    // whether a shot on the hole has touched a bunker; 0 once the
+                                           // mulligan is used
+    SITDEV_VALUE_WATER_THIS_HOLE = 44,     // the same for water
+    SITDEV_VALUE_OPPONENT_GOLFER = 45,     // the other player's golfer; set only with two players
+    SITDEV_VALUE_RECORDS_IN_REACH = 46,    // the course records this shot keeps in reach, as bits
+                                           // (GameAnalysis_IsShotForRecord)
+    SITDEV_VALUE_TROPHY_BALLS_IN_REACH = 47,  // the trophy balls this shot could earn, as bits
+                                              // (GameAnalysis_IsShotForTrophyBall); only ids 0 to 15 fit
+    SITDEV_VALUE_POTENTIAL_HOLE_RESULT = 48,  // how the hole ends if this ball drops, a GM_HoleResult_t
+    SITDEV_VALUE_PUTT_FOR_WIN = 49,        // whether holing this ball wins
+    SITDEV_VALUE_POTENTIAL_LEAD = 50,      // the player's lead if this ball drops
+    SITDEV_VALUE_PREDICTED_TROPHY_BALL = 51,  // whether the look-ahead ball would earn one
+    SITDEV_VALUE_PREDICTED_RECORD = 52,    // whether the look-ahead ball would set a record
+    SITDEV_VALUE_POTENTIAL_HOLE_PAR_SCORE = 53,  // the score to par for the hole if the next stroke drops;
+                                                 // at SITDEV_EVENT_SHOT_OVER, with the strokes taken
     SITDEV_VALUE_GAME_MODE_BIT = 54,       // the game mode as one bit, so a test can cover several modes; 0
                                            // for a mode without one (SitDev_TranslateGameMode)
-    SITDEV_VALUE_PREDICTED_HIT_CLASS = 64, // the class of what the look-ahead ball hit
-    SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's ballBefore
-                                           // copy is in (SitDev_GetCommentaryZones)
-    SITDEV_VALUE_PGA_RANK = 94,            // the player's place in the tour event: 0 the top 3, 1 the top 10,
-                                           // 2 the top 25, 3 below; 0 in other modes (SitDev_GetPGARank)
+    SITDEV_VALUE_EVENT_PAR_SCORE = 55,     // the score to par shown for the player
+                                           // (GM_GetGolferRelativeCumulativeScore)
+    SITDEV_VALUE_POTENTIAL_ROUND_PAR_SCORE = 56,  // the score to par for the round if the next stroke
+                                                  // drops; 0 unless the round is scored by strokes
+    SITDEV_VALUE_BREAK_ANGLE_2 = 57,       // the same as SITDEV_VALUE_BREAK_ANGLE_1
+    SITDEV_VALUE_LIE_PERCENT_1 = 58,       // the share of its launch speed a shot keeps from the lie it
+                                           // starts on, in percent
+    SITDEV_VALUE_LIE_PERCENT_2 = 59,       // the same
+    SITDEV_VALUE_FIRST_HOLE = 60,          // whether this is the round's first hole
+    SITDEV_VALUE_GOLFER = 61,              // the player's golfer (gSession.nGolfer)
+    SITDEV_VALUE_ROUND = 62,               // the tour event's round, from 1
+    SITDEV_VALUE_HIT_CLASS = 63,           // the class of what the ball last hit
+    SITDEV_VALUE_PREDICTED_HIT_CLASS = 64,  // the class of what the look-ahead ball hit
+    SITDEV_VALUE_PIN_SET = 65,             // the hole's pin position, 0 to 3
+    SITDEV_VALUE_WIND_DIRECTION = 66,      // the quarter the wind blows to against the player's aim, 1 to
+                                           // 4; 0 in a light wind (GameAnalysis_vGetPlayerWindDirection)
+    SITDEV_VALUE_SIDEHILL_ANGLE = 67,      // the slope across the player's aim in degrees
+                                           // (GameAnalysis_GetSidehillLie)
+    // The player's attributes, modifiers included (Golfer_GetAttribute).
+    SITDEV_VALUE_ATTR_POWER = 68,
+    SITDEV_VALUE_ATTR_POWER_BOOST = 69,
+    SITDEV_VALUE_ATTR_BALL_STRIKING = 70,
+    SITDEV_VALUE_ATTR_DRIVING_ACCURACY = 71,
+    SITDEV_VALUE_ATTR_APPROACH = 72,
+    SITDEV_VALUE_ATTR_PUTTING = 73,
+    SITDEV_VALUE_ATTR_RECOVERY = 74,
+    SITDEV_VALUE_POWER_BOOST = 75,         // the swing's power boost, 0 to 8
+    SITDEV_VALUE_SPIN_BOOST = 76,          // how much spin was asked for, 0 to 20
+    SITDEV_VALUE_ATTR_SPIN = 77,           // (the other two attributes)
+    SITDEV_VALUE_ATTR_LUCK = 78,
+    SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's ballBefore copy
+                                           // is in (SitDev_GetCommentaryZones)
+    SITDEV_VALUE_HOLED_4_FOOT_PUTT = 80,   // whether the player has holed a putt of 4 feet or more this
+                                           // round
+    SITDEV_VALUE_WATER_THIS_ROUND = 81,    // nonzero once the player has hit water this round
+    SITDEV_VALUE_DROVE_GREEN = 82,         // whether the player has driven the green of a par 4 or longer
+                                           // this round
+    SITDEV_VALUE_TOUR_EVENT = 83,          // profile 0's current tour event, from 1, in every mode; 0 once
+                                           // the season is over
+    SITDEV_VALUE_CREATED_GOLFER = 84,      // whether the player's golfer is a created one
+    SITDEV_VALUE_ALWAYS_0 = 85,            // always 0
+    SITDEV_VALUE_LAST_CLIP = 86,           // never stored: its test compares the golfer's last animation
+                                           // clip with a name (SitDev_ConditionsMatch)
+    SITDEV_VALUE_PREDICTION_MISSED = 87,   // whether the commentary on the look-ahead ball played something
+                                           // and SITDEV_VALUE_BALL_CLASS is not the class that ball hit
+    SITDEV_VALUE_FAIRWAY_SPEED = 88,       // a FAIRWAY_SPEEDS_e
+    SITDEV_VALUE_GREEN_SPEED = 89,         // a GREEN_SPEEDS_e
+    SITDEV_VALUE_ROUGH_LENGTH = 90,        // a ROUGH_LENGTHS_e
+    SITDEV_VALUE_TEE_SET = 91,             // the player's tee set
+    SITDEV_VALUE_WIND_OPTION = 92,         // a WIND_e
+    SITDEV_VALUE_CLUB_LOST = 93,           // the club lost after the last hole of a Battle round,
+                                           // CLUB_MAX_e for none
+    SITDEV_VALUE_PGA_RANK = 94,            // the player's place in the tour event: 0 the top 3, 1 the top
+                                           // 10, 2 the top 25, 3 below; 0 in other modes
+                                           // (SitDev_GetPGARank)
     SITDEV_VALUE_CUP_BEVEL = 95            // whether the cup's bevel has been under the struck ball this
                                            // shot (SitDev_GetCupBevelFlag)
+};
+
+// SITDEV_VALUE_WEATHER_CHANGE: how the rain changed from the last hole.
+enum SitDevWeatherChange {
+    SITDEV_WEATHER_DRY = 0,
+    SITDEV_WEATHER_RAIN_BEGAN = 1,
+    SITDEV_WEATHER_RAIN_GOES_ON = 2,
+    SITDEV_WEATHER_RAIN_ENDED = 3
+};
+
+// How a condition compares a state value with its argument (Situation.aOperators).
+enum SitDevOperator {
+    SITDEV_OP_ALWAYS = 0,                  // true whatever the value
+    SITDEV_OP_EQUAL = 1,
+    SITDEV_OP_NOT_EQUAL = 2,
+    SITDEV_OP_GREATER = 3,                 // the value is greater than the argument
+    SITDEV_OP_LESS = 4,
+    SITDEV_OP_ANY_BIT = 5                  // they have a bit in common
 };
 
 // An event queued for the scripts (SitDev_QueueEvent adds them, SitDev_ProcessEventQueue runs and
@@ -101,7 +233,8 @@ enum SitDevKind {
 // The scripts' state for the round (gpSitDevData).
 typedef struct SitDevData {
     u16   aValues[SITDEV_NUM_VALUES];           // 0x000  set through _SetStateVecAndCondition
-    u32   aSetBits[SITDEV_NUM_VALUES / 32];     // 0x0C0  bit n: aValues[n] has been set
+    u32   aUnreadSetBits[SITDEV_NUM_VALUE_WORDS]; // 0x0C0  bit n: aValues[n] set since
+                                                //        SitDev_SetupStateVector last ran
     TStreamData* pScriptObject;                 // 0x0CC  the last 'sscr' object loaded (the first one's data
                                                 //        is gpSitDevScripts); freed by SitDev_vCloseModule
     void* pOptionalBuffer;                      // 0x0D0  freed by SitDev_vCloseModule when set; nothing sets
@@ -141,9 +274,8 @@ typedef struct Situation {
                                 //       SitDevData.pGroupFlags byte); 0: none
     u8         nEvent;          // 0x01  the queued event it waits for (SitDevEventType)
     SitDevBits source;          // 0x02  source.s.nFileIndex: its script file
-    u32        aTestBits[SITDEV_NUM_VALUES / 32];   // 0x04
-    u8         aOperators[8];   // 0x10  0 always true, 1 value == argument, 2 !=, 3 value >
-                                //       argument, 4 value < argument, 5 a bit in common
+    u32        aTestBits[SITDEV_NUM_VALUE_WORDS];   // 0x04
+    u8         aOperators[8];   // 0x10  each one of SitDevOperator
     u16        aArguments[8];   // 0x18
     u16        aActions[SITDEV_MAX_ACTIONS];    // 0x28  SitDevHeader.pActions entries to try
                                 //       (SitDev_InvokeMultipleActions), to SITDEV_LIST_END
@@ -183,7 +315,7 @@ typedef struct SitDevHeader {
     Situation*       pSituations;   // 0x14
     Action*          pActions;      // 0x18
     Response*        pResponses;    // 0x1C
-    u8*              pNames;        // 0x20  16-byte names (state value 86: an animation clip's)
+    u8*              pNames;        // 0x20  the names SITDEV_VALUE_LAST_CLIP is tested against
 } SitDevHeader;
 LAYOUT_ASSERT(SitDevHeader, 0x24);
 
@@ -224,9 +356,9 @@ void _SetStateVecAndCondition(u16* state_vec, int index, u16 value, u32* conditi
 void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation);
 
 // SitDevStateVector.c
-void SitDev_SetupStateVector(int nPlayer, u8 nKind);
-u8   SitDev_ConditionsMatch(Situation* pEntry, SitDevData* pData, int nPlayer);
-void SitDev_SetupClubCondition(int nValue);
+void SitDev_SetupStateVector(int playerID, u8 situation);
+u8   SitDev_ConditionsMatch(Situation* s, SitDevData* pData, int playerID);
+void SitDev_SetupClubCondition(int club_id);
 u8   GM_IsPuttForWin(int nPlayer);
 // SitDevTrigger.c
 void SitDev_InvokeMultipleActions(Situation* s, int iFileIndex, int PlayerID, u8 situation);
