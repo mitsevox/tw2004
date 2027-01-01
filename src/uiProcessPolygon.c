@@ -541,7 +541,7 @@ static void UI_DrawLoadingBarTile(int nPoint) {
         afUV[6] = 0.0f;
         afUV[7] = 0.0f;
     }
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, 0, afUV, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, NULL, afUV, 2);
 }
 
 // Show the loading screen's picture for 30 frames, fading in (UI_FadeInLoadingScreen), then unbind
@@ -668,7 +668,7 @@ static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     RenderView_MakeQuad(NULL, afXY, 0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_MakePictUV(afUV, pPict);
     RenderView_SetColor(afColour);
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, 0, afUV, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, NULL, afUV, 2);
     UI_SetCurrentRenderCtxFrameBuffer(pOldFrameBuffer);
 }
 

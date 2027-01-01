@@ -937,7 +937,7 @@ static void FE_ClearGolferFrame(void) {
     RenderView_SetColor(colour);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
@@ -967,7 +967,7 @@ static void FE_DrawGolferTexture(void) {
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderState_SetTexture(&gFEScreenCopyTex);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
     RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderState_Flush();
 }
@@ -994,11 +994,11 @@ static void FE_DrawGolferAlphaMask(void) {
     RenderView_SetColor(colour1);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, NULL, NULL, 2);
     RenderView_SetColor(colour2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, NULL, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,

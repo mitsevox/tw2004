@@ -197,7 +197,7 @@ static void fn_800B281C(void) {
     aXY[2] = 0.0f;
     aXY[6] = 0.0f;
     RenderView_SetColor(aColour);
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, NULL, NULL, 2);
 }
 
 // fake match: stands in for code the original linker stripped. The pool has 0.5f
@@ -350,13 +350,13 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     CharacterRender_RenderSetup(2);
     SKN_DrawCharacter(pChar, 2);
     fn_800B2470();
-    RenderView_SetScreenSize(0x200, 0x1C0, 1.0f, 1.0f);
+    RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
-    RenderState_SetScissor(0, 0, 0x200, 0x1C0);
+    RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     RC_vSetCurrentRenderCtx(pOldCamera);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();

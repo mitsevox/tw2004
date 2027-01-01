@@ -1122,7 +1122,7 @@ f32    VM_fGetViewportHeightOverWidth(VM_SViewport* pViewport);   // GoRenderCtx
 void*  RC_spGetCurrentRenderCtx(void);               // the current render camera
 void   RC_vUpdateRenderCtxTransformationMatrices(void* pCamera);
 void   RenderState_SetViewport(void* pCamera);
-void   RenderState_SetCameraMatrices(void);
+void   RenderState_SetCameraMatrices(void);          // LLPrims_Gc.c
 void   RC_ApplyViewport(void* pCamera);              // Skin.c
 // A world position on screen (0..1 across and down; pZ, if not NULL, gets a third value). Returns
 // 1 when the point is in front of the camera (clip w below 0), else 0.

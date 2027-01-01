@@ -42,7 +42,7 @@ void GxUtil_ClearAlphaRect(u8 bClear, f32 fLeft, f32 fTop, f32 fRight, f32 fBott
         RenderView_SetColor(vColor);
         RenderView_SetUseCurrentMatrices(0);
         RenderState_Flush();
-        PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, 0, NULL, 2);
+        PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, NULL, 2);
         DS_vEnableZBufferUpdate(1);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);

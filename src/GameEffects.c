@@ -597,10 +597,10 @@ static void GameEffects_DrawLetterBoxes(f32 fHeight) {
     colour[3] = 0.5f;
     RenderView_MakeQuad(xy, uv, 0.0f, 0.0f, 1.0f, fHeight);
     RenderView_SetColor(colour);
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
     RenderView_MakeQuad(xy, uv, 0.0f, 1.0f - fHeight, 1.0f, 1.0f);
     RenderView_SetColor(colour);
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);

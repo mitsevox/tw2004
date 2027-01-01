@@ -1,10 +1,14 @@
-// LLPrims_Gc.c: draws primitives in a 2D view whose positions run from 0 to 1 across and down a
-// viewport of the screen, for the menus, text and screen effects.
+// LLPrims_Gc.c: draws primitives, for the menus, the shot's target and screen effects: in a 2D view
+// whose positions run from 0 to 1 across and down a viewport of the screen, or with the matrices the
+// renderer already has.
 
 #include "engine.h"
 #include "camera.h"
 #include "unsorted/cull.h"
 #include "gx.h"
+
+// The vertices of the strip PR_vDrawQuad makes of a rectangle.
+#define PR_SPRITE_CONVERSION_VERTS 4
 
 static void PR_vDrawQuad(f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p, int iNumberOfVertices_p);
 static void RenderView_ResetMatrices(void);
@@ -55,26 +59,26 @@ void RenderView_FrameStart_Empty(void) {
 }
 
 // Draws PR_RECTANGLES: each pair of vertices is two opposite corners of a rectangle, drawn as a strip
-// of four. The other two corners take their x from one vertex and the rest from the other; the first
-// vertex's color goes on the top two corners, the second's on the bottom two.
+// of four. The other two corners take their x from one vertex and the rest from the other, color
+// included.
 static void PR_vDrawQuad(f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p, int iNumberOfVertices_p) {
-    f32 xSpriteVerts[4][4];
-    f32 xSpriteColors[4][4];
-    f32 xSpriteUVs[4][4];
+    f32 xSpriteVerts[PR_SPRITE_CONVERSION_VERTS][4];
+    f32 xSpriteColors[PR_SPRITE_CONVERSION_VERTS][4];
+    f32 xSpriteUVs[PR_SPRITE_CONVERSION_VERTS][4];
     f32* pSpriteUVs;
     int i;
     f32* pSpriteColors;
-    f32 fLeft;
-    f32 fRight;
+    f32 fRectLeft_p;
+    f32 fRectRight_p;
 
     for (i = 0; i < iNumberOfVertices_p - 1; i += 2) {
-        fLeft = xpVertices_p[i * 4];
-        fRight = xpVertices_p[i * 4 + 4];
+        fRectLeft_p = xpVertices_p[i * 4];
+        fRectRight_p = xpVertices_p[i * 4 + 4];
         LLMath_CopyVec(&xpVertices_p[i * 4], xSpriteVerts[0]);
         LLMath_CopyVec(&xpVertices_p[i * 4], xSpriteVerts[1]);
-        xSpriteVerts[1][0] = fRight;
+        xSpriteVerts[1][0] = fRectRight_p;
         LLMath_CopyVec(&xpVertices_p[(i + 1) * 4], xSpriteVerts[2]);
-        xSpriteVerts[2][0] = fLeft;
+        xSpriteVerts[2][0] = fRectLeft_p;
         LLMath_CopyVec(&xpVertices_p[(i + 1) * 4], xSpriteVerts[3]);
         if (xpColors_p != NULL) {
             LLMath_CopyVec(&xpColors_p[i * 4], xSpriteColors[0]);
@@ -86,24 +90,26 @@ static void PR_vDrawQuad(f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p, int i
             pSpriteColors = NULL;
         }
         if (xpUVs_p != NULL) {
-            fLeft = xpUVs_p[i * 4];
-            fRight = xpUVs_p[i * 4 + 4];
+            fRectLeft_p = xpUVs_p[i * 4];
+            fRectRight_p = xpUVs_p[i * 4 + 4];
             LLMath_CopyVec(&xpUVs_p[i * 4], xSpriteUVs[0]);
             LLMath_CopyVec(&xpUVs_p[i * 4], xSpriteUVs[1]);
-            xSpriteUVs[1][0] = fRight;
+            xSpriteUVs[1][0] = fRectRight_p;
             LLMath_CopyVec(&xpUVs_p[(i + 1) * 4], xSpriteUVs[2]);
-            xSpriteUVs[2][0] = fLeft;
+            xSpriteUVs[2][0] = fRectLeft_p;
             LLMath_CopyVec(&xpUVs_p[(i + 1) * 4], xSpriteUVs[3]);
             pSpriteUVs = xSpriteUVs[0];
         } else {
             pSpriteUVs = NULL;
         }
-        PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, xSpriteVerts[0], pSpriteColors, pSpriteUVs, 4);
+        PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, xSpriteVerts[0], pSpriteColors, pSpriteUVs,
+                                  PR_SPRITE_CONVERSION_VERTS);
     }
 }
 
 // Draws vertices as one primitive. Unless the view draws with the current matrices, its own viewport
-// and matrices are used for the draw and the old ones put back after it.
+// and matrices are used for the draw; then the old viewport is put back, and the current camera's
+// matrices.
 void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p,
                                int iNumberOfVertices_p) {
     f32 aProjection[7];
@@ -266,8 +272,7 @@ static void RenderView_SetGXViewport(const f32* pViewport) {
     GXSetViewport(pViewport[0], pViewport[1], pViewport[2], pViewport[3], pViewport[4], pViewport[5]);
 }
 
-// As the SDK's GXColor4u8, GXPosition3f32 and GXTexCoord2f32: a vertex's color, position and
-// texture coordinates, sent straight to the GPU's command queue.
+// A vertex's color, position and texture coordinates, sent straight to the GPU's command queue.
 static void RenderView_GXColor4u8(u8 r, u8 g, u8 b, u8 a) {
     GXWGFifo.u8 = r;
     GXWGFifo.u8 = g;
