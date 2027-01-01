@@ -374,9 +374,9 @@ static void SW_vStateInitBackSwing(int nPlayer) {
     CharacterState_UpdateSKAState(pChar);
     pSw->fClubOffScale = 0.0f;
     pSw->fClubOffTargetScale = 0.0f;
-    pSw->fTimeSwingStart = Character_GetTagTime(pChar, 0);
-    pSw->fTimeSwingTop = Character_GetTagTime(pChar, 1);
-    pSw->fTimeBallHit = Character_GetTagTime(pChar, 2);
+    pSw->fTimeSwingStart = Character_GetTagTime(pChar, SKATAG_SWING_START);
+    pSw->fTimeSwingTop = Character_GetTagTime(pChar, SKATAG_SWING_TOP);
+    pSw->fTimeBallHit = Character_GetTagTime(pChar, SKATAG_BALL_HIT);
     for (i = 0; i < 25; i++) {
         pSw->nCtrlListX[i] = pSw->nCalibrateX;
         pSw->nCtrlListY[i] = pSw->nCalibrateY;
@@ -496,11 +496,12 @@ static u8 SW_vStateBackSwing(int nPlayer) {
             if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
                             pObj->pBlend->pBlendClip->fStartTime
                                     + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
-                pSw->fTimeBallHit = pObj->fAnimTime + (pObj->pBlend->pEvents[2].fTime - pObj->afSwingTop[1])
+                pSw->fTimeBallHit = pObj->fAnimTime
+                                    + (pObj->pBlend->pEvents[SKATAG_BALL_HIT].fTime - pObj->afSwingTop[1])
                                   + pObj->afSwingTop[3];
             }
             CharacterState_UpdateSKAState(pObj);
-            pObj->nClampEvent = 2;
+            pObj->nClampEvent = SKATAG_BALL_HIT;
             pSw->fTimeSwingTop = pObj->fAnimTime;
             Character_Set1634(pObj, 0.0f);
             Character_Set1630(pObj, 0.0f);
@@ -580,11 +581,12 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
         if (SKA_SampleBlendClip(pObj->pBlend, pObj->afSwingTop,
                         pObj->pBlend->pBlendClip->fStartTime + (pObj->fAnimTime - pSw->fTimeSwingStart))) {
-            pSw->fTimeBallHit = pObj->fAnimTime + (pObj->pBlend->pEvents[2].fTime - pObj->afSwingTop[1])
+            pSw->fTimeBallHit = pObj->fAnimTime
+                                + (pObj->pBlend->pEvents[SKATAG_BALL_HIT].fTime - pObj->afSwingTop[1])
                               + pObj->afSwingTop[3];
         }
         CharacterState_UpdateSKAState(pObj);
-        pObj->nClampEvent = 2;
+        pObj->nClampEvent = SKATAG_BALL_HIT;
         pSw->fTimeSwingTop = pObj->fAnimTime;
         Character_Set1634(pObj, 0.0f);
         Character_Set1630(pObj, 0.0f);

@@ -727,8 +727,8 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
     GameEffects_SetSuperSlowMo(1, nPlayer,
                                GolfCamera_ReplaySwingSpeed(
                                        ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])));
-    if (!Character_IsTagSet(gPlayers[nPlayer].pChar, 2) ||
-        Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->fAnimTime) {
+    if (!Character_IsTagSet(gPlayers[nPlayer].pChar, SKATAG_BALL_HIT) ||
+        Character_GetTagTime(gPlayers[nPlayer].pChar, SKATAG_BALL_HIT) < gPlayers[nPlayer].pChar->fAnimTime) {
         if (gSession.bReplay) {
             SKEL_RelaxIK(gPlayers[nPlayer].pChar->pModel->pSkel);
             SW_vImpact(nPlayer);
@@ -1602,9 +1602,9 @@ static void STATEFUNC_TapInUpdate(int nPlayer) {
     if (pV->script.nFade == CAMFADE_OUT) return;
     if (pV->script.nFade == CAMFADE_OUT_DONE) return;
     if (pV->script.nFade == CAMFADE_HOLD) return;
-    if (Character_IsTagSet(pChar, 2)) {
-        if (!fn_80062BB0(pChar, 2)) return;
-        fn_80062B98(pChar, 2);
+    if (Character_IsTagSet(pChar, SKATAG_BALL_HIT)) {
+        if (!fn_80062BB0(pChar, SKATAG_BALL_HIT)) return;
+        fn_80062B98(pChar, SKATAG_BALL_HIT);
         nController  = gPlayers[nPlayer].nController;
         gPlayers[nPlayer].nController = CONTROLLER_CPU;
         SW_vImpact(nPlayer);

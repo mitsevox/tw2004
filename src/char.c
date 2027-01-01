@@ -1091,7 +1091,7 @@ void Character_PreHoleInit(void) {
     CharacterTex_PreHoleInit();
 }
 
-// Poses the character at the moment of impact: the blend's time set to its event 2 (the ball hit;
+// Poses the character at the moment of impact: the blend's time set to its ball hit (SKATAG_BALL_HIT;
 // fAnimTime from fAnimStart, that event's time in the blend and afSwingTop[1]), uCharFlags bits
 // 0x10000, 8 and 4 set (4: the update sets it up for the shot), then one animation update of no
 // length with the skeleton's clip cleared.
@@ -1101,7 +1101,8 @@ void Character_AlignCharacterForShotImpact(Character* pChar) {
         pChar->uCharFlags |= 8;
         pChar->uCharFlags |= 4;
         pChar->pModel->pSkel->pClip = NULL;
-        pChar->fAnimTime = pChar->fAnimStart + SKA_GetTagTime(pChar->pBlend, 2) - pChar->afSwingTop[1];
+        pChar->fAnimTime = pChar->fAnimStart + SKA_GetTagTime(pChar->pBlend, SKATAG_BALL_HIT)
+                           - pChar->afSwingTop[1];
         Character_UpdateAnimation(pChar, 0, 0.0f);
         pChar->pModel->pSkel->pClip = NULL;
     }
@@ -2546,7 +2547,7 @@ static inline f32* Player_GetBallPos(int nPlayer) {
 
 // Puts the golfer at its player's ball, facing the target (level), and resets its root bone's pose
 // and matrix. With uCharFlags bit 8 and a skeleton, it then takes the stance of its clip for the
-// style: the clip is started on the skeleton when it changed (at its event 2's time with bit
+// style: the clip is started on the skeleton when it changed (at its ball-hit time with bit
 // 0x10000), the root is moved by the club class's offset (mirrored when the model is), the pose
 // updated, the feet placed and both leg chains moved with the root, and the IK weight set (1 in the
 // swing's states 5 and 7). Bits 4, 8, 0x200 and 0x10000 of uCharFlags are cleared; with 0x200 the
