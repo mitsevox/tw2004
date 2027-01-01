@@ -431,10 +431,6 @@ void GameMode22_EndGolferTurn(int nPlayer) {
 // (nDrivesTaken), at least the contest's count (nDrives), the highest score (nDriveScore) wins:
 // nWinner = the player, bDecided set. A tie for the highest leaves no winner and play goes on; in
 // variant 1 (the best drive counts) the tie also clears every score.
-// fake match: no loop unrolling in the frontend, so the second loop keeps the count in a register
-// and gets the backend's unroll (srwi by 8 + remainder) as EA's does.
-#pragma push
-#pragma opt_unroll_loops off
 void GameMode22_DecideWinner(void) {
     s32 nMin;
     s32 nFirst;
@@ -464,17 +460,10 @@ void GameMode22_DecideWinner(void) {
                 bTie = 1;
             }
             nWinner = i;
-            // fake match: the (s32*) cast (same type) keeps this reload apart from the compare's
-            // load above, so the original's lwz through pScore stays.
             nBest = *(s32*)pScore;
         }
     }
-    // fake match: pPlayer goes into the high word of a 64-bit OR whose low word is nWinner, so
-    // nWinner is unchanged. The dead OR keeps pPlayer live to the end of the loop at register
-    // allocation, which puts pPlayer and pScore in different registers (the original's r8 / r7:
-    // the peephole then loads through pPlayer + 0xEBC), and it is deleted after allocation.
-    // port: reads pPlayer uninitialised when there are no players (the value is discarded);
-    //       truncates the pointer to 32 bits; a port leaves this line out.
+    // fake match: a dead 64-bit OR that leaves nWinner unchanged keeps pPlayer live through the loop
     nWinner = (s32)((u64)(s64)nWinner | ((u64)(u32)pPlayer << 32));
     gGameMode22.nWinner = nWinner;
     gGameMode22.bDecided = 1;
@@ -482,13 +471,12 @@ void GameMode22_DecideWinner(void) {
         gGameMode22.nWinner = 5;
         gGameMode22.bDecided = 0;
         if (gGameMode22.nVariant == 1) {
-            for (i = 0; i < n; i++) {
+            for (i = 0; n-- > 0; i++) {
                 PLAYER(i)->nDriveScore = 0;
             }
         }
     }
 }
-#pragma pop
 
 // The contest's scoring group of lie nLie: 0 the tee; 1 the fairways and the fringe (and any lie
 // not listed: cart path, water, out of bounds); 2 the roughs, ice, snow and misc; 3 the sands; 4
