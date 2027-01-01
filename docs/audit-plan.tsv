@@ -303,7 +303,7 @@ order	area	file	task	scope	state
 298	Rendering	SunFlr_Gc.c	pass	the whole file	open
 299	Rendering	LLDisp_Gc.c	pass	the whole file	open
 300	Rendering	LLTex.c	pass	the whole file	open
-301	Rendering	Code8009B340.c	pass	the whole file	open
+301	Rendering	SFXGlow.c	pass	the whole file	open
 302	Rendering	GoCamera.c	pass	the whole file	open
 303	Rendering	LLObj_Gc.c	pass	the whole file	open
 304	Rendering	UFont.c	pass	the whole file	open

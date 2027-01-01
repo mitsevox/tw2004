@@ -742,7 +742,7 @@ SunFlr.c:
 	.sdata      start:0x802813B8 end:0x802813C0
 	.sdata2     start:0x80283E98 end:0x80283EC0
 
-Code8009B340.c:
+SFXGlow.c:
 	.text       start:0x8009B320 end:0x8009B630
 	.sbss       start:0x80281FA0 end:0x80281FA8
 	.sdata2     start:0x80283EC0 end:0x80283EC8

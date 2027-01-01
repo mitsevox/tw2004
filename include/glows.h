@@ -285,23 +285,23 @@ void ColGlow_InitModule(void);
 void ColGlow_CloseModule(void);
 void ColGlow_RenderAllGlowInCurrentList(void);
 
-// Code8009B340.c: the fading glows, a list of rings that grow, fade out and are freed. Nothing in
-// the game adds one.
+// SFXGlow.c: a list of glows that change size, fade and are freed once faded out. Nothing in the
+// game adds one.
 
-// FadeGlow.uFlags: which side of the radius the glow fades away on, and whether it has faded out.
-#define FADEGLOW_INNER_RING 0x1         // towards fInnerRadius only
-#define FADEGLOW_BOTH_RINGS 0x2         // towards fInnerRadius, and as far again outwards
-#define FADEGLOW_FADED      0x80000000  // faded out: to be freed
+// TSFXGlow.uFlags: which side of the radius the glow fades away on, and whether it has faded out.
+#define SFXGLOW_INNER_RING 0x1         // towards fInnerRadius only
+#define SFXGLOW_BOTH_RINGS 0x2         // towards fInnerRadius, and as far again outwards
+#define SFXGLOW_FADED      0x80000000  // faded out: to be freed
 
-typedef struct FadeGlowAnchor {
+typedef struct SFXGlowAnchor {
     u8   unk0[0x30];
     f32  vPos[4];               // 0x30
-} FadeGlowAnchor;
+} SFXGlowAnchor;
 
-typedef struct FadeGlow {
-    struct FadeGlow* pNext;     // 0x00
-    f32  vPos[4];               // 0x04  the centre, when there is no pAnchor
-    u32  uFlags;                // 0x14  FADEGLOW_*
+typedef struct TSFXGlowS {
+    struct TSFXGlowS* pNext;    // 0x00
+    f32  vPos[4];               // 0x04  the center, when there is no pAnchor
+    u32  uFlags;                // 0x14  SFXGLOW_*
     f32  fRadius;               // 0x18
     f32  fInnerRadius;          // 0x1C  fRadius + fInnerOffset, at least 0
     f32  fInnerOffset;          // 0x20
@@ -309,16 +309,16 @@ typedef struct FadeGlow {
     f32  fAlpha;                // 0x28  0..1
     f32  fAlphaSpeed;           // 0x2C  } how much fAlpha and fRadius change a second
     f32  fRadiusSpeed;          // 0x30  }
-    FadeGlowAnchor* pAnchor;    // 0x34  what the glow is centred on, or NULL
-} FadeGlow;
-LAYOUT_ASSERT(FadeGlow, 0x38);
+    SFXGlowAnchor* pAnchor;     // 0x34  what the glow is centered on, or NULL
+} TSFXGlow;
+LAYOUT_ASSERT(TSFXGlow, 0x38);
 
-extern FadeGlow* gpFadeGlowList;
+extern TSFXGlow* gpSFXGlowList;
 
-void FadeGlow_UpdateAll(f32 fTime);
-void FadeGlow_DrawAll(void);
-void FadeGlow_Init(void);
-void FadeGlow_Shutdown(void);
+void SFXGlow_UpdateAll(f32 fTime);
+void SFXGlow_DrawAll(void);
+void SFXGlow_Init(void);
+void SFXGlow_Shutdown(void);
 
 // GlowMgr.c: the glows' module hooks for gomainloop.c.
 void GLW_vInitModule(int iNumberOfViewports);

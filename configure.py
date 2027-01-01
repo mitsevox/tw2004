@@ -1181,7 +1181,7 @@ config.libs = [
             Object(Matching, "event.c"),
             Object(Matching, "SitDev.c"),
             Object(Matching, "char_skin.c"),
-            Object(Matching, "Code8009B340.c"),
+            Object(Matching, "SFXGlow.c"),
         ],
     },
     {

@@ -600,7 +600,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Writing a float's bits through a union drops an earlier dead store; a pointer cast
   (`*(u32*)&f = ...`) keeps it.** urandom Misc_RandFuncf 88.2 -> 100.
 - **[verified] `(old & 0xFFFFFF) | (v << 24)` gives `slwi` + `rlwimi` into old; the other operand order
-  inserts v the other way** (Code8009B340 FadeGlow_Update 96.7 -> 100). A bitfield store gives `stb` instead.
+  inserts v the other way** (SFXGlow SFXGlow_Update 96.7 -> 100). A bitfield store gives `stb` instead.
 - **[verified] Test one flag bit as `(u & bit) >> n`, not `(u >> n) & 1`** (same `extrwi`, different
   epilogue order; FE_MessageTable GM_vMCIsCardPresent 99.3 -> 100).
 - **[verified] `(uptr)` casts give the same code as `(u32)` for address arithmetic**: use them, they are
@@ -1117,7 +1117,7 @@ The fixes that come up most often. Each points to its full entry below.
   - **A unit whose `.sdata2` constants come out in the wrong order** (every function exact, DOL fails) had a
     function EA's linker stripped. Put an unused `static <Unit>_StrippedFn` that uses the out-of-order
     constants, in EA's order, just before their first user; check with `objdump -s -j .sdata2`. `x * 1.0f`
-    is folded away and emits nothing; `x + 1.0f` works. Linked this way: Code8009B340, ScreenClear,
+    is folded away and emits nothing; `x + 1.0f` works. Linked this way: SFXGlow, ScreenClear,
     GoCamCont, GoCamera, GoLighting, CharAnim. Inlining the callee is not the cause.
   - A string literal lands in `.sdata` where its function is compiled: data defined before that function
     comes first (GoObjShadow). `.sbss` definitions go in reverse address order.

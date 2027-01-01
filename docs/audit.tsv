@@ -15,7 +15,6 @@ Code8002C984.c	open
 Code8002DB80.c	open		
 Code8002EE1C.c	open		
 Code80090940.c	open		
-Code8009B340.c	open		
 Code800B1AA8.c	open		
 Code800B1D3C.c	open		
 Code800B7210.c	open		
@@ -160,6 +159,7 @@ PsBallFx.c	open
 PsMgr.c	open		
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	open		
+SFXGlow.c	open		
 ScreenClear.c	done	dc4bce89	claude-review
 SitDev.c	open		
 SitDevCommentaryZones.c	done	503eba0e	claude-review
