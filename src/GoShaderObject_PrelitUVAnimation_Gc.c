@@ -146,15 +146,15 @@ static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Refresh(PrelitUVObject* p
     DynRenderBuffer_AddDraws(pObj->pBuf, pFill->fill.pDraws, pFill->fill.nCount,
                              DYNRENDER_PRIM_TRIANGLE_STRIP, bRestart);
     fTime = TexAnim_GetTime();
-    fU = pFill->anim.fU * fTime;
-    fV = pFill->anim.fV * fTime;
+    fU = pFill->anim.fSpeedU * fTime;
+    fV = pFill->anim.fSpeedV * fTime;
     fStepU = fU - (s32)fU;
     fStepV = fV - (s32)fV;
-    fScale = pFill->anim.fScale;
+    fScale = pFill->anim.fSteps;
     fStepU = fStepU * fScale;
     fStepV = fStepV * fScale;
-    pObj->pMtx[0][3] = (s32)fStepU * pFill->anim.fInv;
-    pObj->pMtx[1][3] = (s32)fStepV * pFill->anim.fInv;
+    pObj->pMtx[0][3] = (s32)fStepU * pFill->anim.fStepSize;
+    pObj->pMtx[1][3] = (s32)fStepV * pFill->anim.fStepSize;
     if (pFill->fill.pDraws == NULL) {
         DynRenderBuffer_AddIndices(pObj->pBuf, pFill->fill.pIndices, pFill->fill.nCount, bRestart);
     } else {

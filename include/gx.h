@@ -93,6 +93,7 @@ typedef struct GXTexRegion {
 #define GX_VA_CLR0     11         // the color
 #define GX_VA_TEX0     13         // the texture coordinates
 #define GX_VA_TEX1     14         // the second texture's
+#define GX_TEX_MTX_ARRAY 23       // not a vertex's: the array GXLoadTexMtxIndx takes matrices from
 
 // How a vertex gives an attribute (GXAttrType): the value itself, or its index in the array.
 #define GX_DIRECT  1
