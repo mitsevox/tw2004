@@ -5,6 +5,7 @@
 #include "ustream.h"
 #include "llvideo.h"
 #include "camera.h"
+#include "core/audtrack.h"
 #include "core/gameaudio.h"
 #include "trax.h"
 

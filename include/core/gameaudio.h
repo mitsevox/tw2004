@@ -65,13 +65,12 @@ typedef enum EStmContext {
 
 #define CROWD_REACTION_NONE (-1)        // no crowd reaction (Gaud_InitCrowdReactionSound's numbers)
 
-// Called from other files: music by the menus (FE_MessageTable.c GM_vControlMusic); startUp.c's sound.
+// Called from other files: music by the menus (FE_MessageTable.c GM_vControlMusic).
 void SetStreamingContext(void);                      // picks music or ambience and records it in
                                                      // gGameAudioStreamContext
 void Gaud_StartMusic(int a, int b);
 u8   Gaud_GetMusicStatus(void);
 void Gaud_RestartMusic(void);
-void Aud_PlayBuiltInSound(u8 nSound);
 // Menu sound n: a step of the UI sound emitter's track 0, or for 1 and 6 of its track 1.
 void Gaud_PlayUISound(s32 n);
 void Gaud_Monitor(void);
@@ -114,10 +113,5 @@ s32  Gaud_RewardCommentaryIsPlaying(void);
 void Gaud_StartFEMusic(int bFirstTime);
 u8   Gaud_GetCommentStatus(void);
 u8   Gaud_GetStreamingStatus(void);
-void Aud_InitMovie(void);
-void Aud_ExitMovie(void);
-void Aud_StartMovie(void);
-void Aud_CycleMovie(void);
-s32  Aud_InitSession(u8 sessionID, u8 subsessID, u8 nListeners, int options);
 
 #endif

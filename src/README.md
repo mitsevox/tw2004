@@ -465,6 +465,7 @@ boot-time voice code in `startUp.c` right after and AudLock.c, UAudMemStack.c an
 | AudEngine.c | ours | the engine as a whole: its start-up, pause, mutes and submix volumes. Its start (Aud_InitOnce) is unverified |
 | AudMic.c | ours | the game's side of the listeners: their count and reverb presets. Its start (Aud_MicInitOnce) is unverified |
 | GameAudio.c | T7 | the game's side: drives emitters for course, mode and pin |
+| AudSession.c | ours | the game's calls for stream choice, a movie's sound, the built-in sounds and the sessions. Its start (Aud_EmiSetTrackStream) is unverified |
 | hlaudemitter.c | T6 | 256 sound sources, one per emitter instance; 3D volume, pan and doppler |
 | HLAudMaster.c | T7 | master settings: 32 submix volumes and mutes |
 | hlaudmic.c | T6 | listeners: their count and reverb preset |

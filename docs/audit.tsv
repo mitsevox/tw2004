@@ -7,6 +7,7 @@ AudEngine.c	open
 AudLock.c	done	4ed54ddb	claude-review
 AudMic.c	open		
 AudReverb.c	done	3f00e6af	claude-review
+AudSession.c	open		
 Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
 CaddieTips.c	done	aae848cf	claude-review

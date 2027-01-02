@@ -4,6 +4,7 @@
 #include "game_types.h"
 #include "engine.h"
 #include "game.h"
+#include "core/audtrack.h"
 #include "game/frontend.h"
 #include "frontend/fe.h"
 

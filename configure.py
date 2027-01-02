@@ -1036,6 +1036,7 @@ config.libs = [
             Object(Matching, "AudEngine.c"),
             Object(Matching, "AudMic.c"),
             Object(Matching, "GameAudio.c"),
+            Object(Matching, "AudSession.c"),
             Object(Matching, "hlaudemitter.c"),
             Object(Matching, "HLAudMaster.c"),
             Object(Matching, "hlaudmic.c"),

@@ -2070,7 +2070,7 @@ void Input_vStopAllVibration(void);                     // every pad's rumble of
 
 // ---- events, sound, effects ------------------------------------------------------------------
 
-// A sound session's numbers (GameAudio.c Aud_InitSession, Aud_ExitSession). AUD_SESSION_ROUND and
+// A sound session's numbers (AudSession.c Aud_InitSession, Aud_ExitSession). AUD_SESSION_ROUND and
 // AUD_SESSION_COURSE(0) are both 1: only the subsession tells them apart.
 #define AUD_SESSION_FRONT_END   0
 #define AUD_SESSION_ROUND       1           // a round starting, before its first hole is loaded
@@ -2079,7 +2079,6 @@ void Input_vStopAllVibration(void);                     // every pad's rumble of
 #define AUD_SUBSESSION_ALL      0           // everything: starting one drops bank 0 too
 #define AUD_SUBSESSION_PART     1           // part of it (a hole): starting one keeps bank 0
 
-void Aud_ExitSession(u8 subsessID);         // GameAudio.c
 int  Gaud_InitOnce(void);              // GameAudio.c: start-up, through Gaud_ReInit; returns 1
 void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the engine and the queued commentary
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
