@@ -335,7 +335,7 @@ typedef union PPCWGPipe {
 
 // LLFont.c: GXBegin and GXEnd as the game calls them, and the check of how full the command FIFO
 // has been (raises gGXFifoPeak).
-void GxUtil_Begin(u32 ePrim, u32 eFormat, u16 nVerts);
+void GxUtil_Begin(u32 nPrim, u32 nFormat, u16 nVerts);
 void GxUtil_End(void);
 void GxUtil_UpdateFifoPeak(void);
 

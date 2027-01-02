@@ -137,7 +137,7 @@ files in [Characters](#characters).
 | LLObj_Gc.c | EA | a model's mesh tree from its stream data; bounding-sphere visibility tests; the parts' type-function dispatch and the camera getters *(from 0x800080D0 on: file unverified)* |
 | LLTex.c | EA | texture banks from `'txf '` objects; the GPU stages that draw with a bank's texture |
 | LLTexGrp.c | EA | the list of loaded texture banks; find a texture by its packed name |
-| LLFont.c | EA | the font renderer (`'sfn '` fonts) |
+| LLFont.c | EA | the font renderer (`'sfn '` fonts); `GXBegin` and `GXEnd` as the game calls them |
 | UFont.c | EA | the text layer over LLFont.c: six font slots, queued or immediate text |
 | RenderAccessors.c | ours | a viewport's rectangle, a render context's viewport; the depth and alpha test setters and the flush that hands them to GX *(unverified which file)* |
 | GoRenderCtx_Gc.c | EA | the render camera (lens, frame buffer, screen rectangle, matrices) and screen state |

@@ -1862,13 +1862,13 @@ extern UFontState* gpUFontState;
 FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState);
 void FO_InitPalettes(UFontState* pState);
 void FO_ClosePalettes_Empty(UFontState* pState);
-void FO_vFreeFont(FO_SFont* pFont);     // free a font
+void FO_vFreeFont(FO_SFont* spFont_p);
 void FO_SetGXFontContext(void);         // set GX up for text (saves the viewport and projection)
 void FO_RestoreGXFontContext(void);     // put the saved viewport and projection back
 void FO_InitFontTexture(FO_SFont* pFont, UFontState* pState);
-void FO_vAddPacketToFontSequence(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz);
-void FO_vFlushText(FO_SFont* pFont);    // once a font's strings are drawn: empty
-f32  FO_fComputeStringSize(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz); // a string's width
+void FO_vAddPacketToFontSequence(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p, char* chpOverString_p);
+void FO_vFlushText(FO_SFont* spFont);   // once a font's strings are drawn: empty
+f32  FO_fComputeStringSize(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p, char* chpString_p); // the width
 extern u32 gFontColors[FO_NUM_COLORS];  // the text colors, a GXColor's bytes, by FO_SFontPacket.nColor
 void FO_ResetDrawMode(FO_SFont* pFont);
 
