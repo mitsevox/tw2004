@@ -140,7 +140,7 @@ void HwsRender_InitHole(void) {
 void HwsRender_ShutdownHole(void) {
     HwsRender_FreeVertexBuffer();
     if (HwsRender_IsGrassAllowed()) {
-        Grass_FreeTopTexture();
+        Grass_DestroyTopTexture();
     }
     PostFx_DeInit();
     SKN_Shutdown();

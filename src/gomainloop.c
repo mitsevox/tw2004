@@ -691,7 +691,7 @@ static void GO_vRenderInGame(void) {
             gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags &= ~1;
         }
         if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
-            Grass_Render();
+            Grass_Draw();
         }
         PostFx_DrawScreenDimming(viewport);
         if (viewport < 2) {
