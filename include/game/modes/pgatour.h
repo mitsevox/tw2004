@@ -5,7 +5,7 @@
 #ifndef GAME_MODES_PGATOUR_H
 #define GAME_MODES_PGATOUR_H
 
-#include "game/save.h"
+#include "game.h"
 
 #define PGA_NUM_SEASONS     10      // the seasons of a career
 #define PGA_FIRST_YEAR      2004    // the year of the first
@@ -28,7 +28,7 @@ typedef struct GM_PgaTour_EventSlot_t {
     char champName[0x10];       // 0x14  } the champion before the career plays it, and the winning score
     s32  champScore;            // 0x24  }
     GM_PgaTour_Winnings_t winningsBracket[PGA_NUM_BRACKETS];    // 0x28
-    u16  startDate[PGA_NUM_SEASONS];    // 0x50  its first day each season (a CalendarDate; 0: not held)
+    CalendarDate startDate[PGA_NUM_SEASONS];    // 0x50  its first day each season (0: not held)
 } GM_PgaTour_EventSlot_t;
 LAYOUT_ASSERT(GM_PgaTour_EventSlot_t, 0x64);
 
@@ -91,38 +91,38 @@ void GameModeDriverPGATour_CheckAdvanceTournament(PlayerNumber_t userID);
 void GameModeDriverPGATour_AwardMoney(PlayerNumber_t userID, s32 cash);
 s32  GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t userID);
 s32  GM_PgaTourMode_GetNEvents(void);
-u8   GameModeDriverPGATour_GetEventByDate(u16 nDate, s32* pId, s32* pRound);
+u8   GameModeDriverPGATour_GetEventByDate(CalendarDate date, s32* pEventID, s32* pRound);
 s32  GameModeDriverPGATour_GetSelectedEvent(s32* pRound);
-s32  GameModeDriverPGATour_GetNextEvent(void);                  // -1 when the season is over
+s32  GameModeDriverPGATour_GetNextEvent(void);                  // -1: the season is over after this one
 s32  GameModeDriverPGATour_GetFinalEventOfSeason(void);
-void GameModeDriverPGATour_SkipToEvent(s32 nEvent);
-GM_PgaTour_EventSlot_t* GameModeDriverPGATour_GetEventInfo(s32 i);
-s32  GameModeDriverPGATour_GetRounds(s32 i);
+void GameModeDriverPGATour_SkipToEvent(s32 eventID);
+GM_PgaTour_EventSlot_t* GameModeDriverPGATour_GetEventInfo(s32 eventID);
+s32  GameModeDriverPGATour_GetRounds(s32 eventID);
 s32  GameModeDriverPGATour_AdvanceSeason(void);                 // 0 after the last season
 s32  GameModeDriverPGATour_GetCurrentSeasonYear(void);
-GM_PgaTour_EventSlot_t* GM_PgaTourMode_GetEventInfoByDate(u16 nDate);
-s32  GameModeDriverPGATour_ComputePurseForBracket(s32 i, s32 k);
-s32  GameModeDriverPGATour_ComputeFirstPrizeForBracket(s32 i, s32 k);
-u16  GameModeDriverPGATour_GetStartDate(s32 i);
-u16  GameModeDriverPGATour_GetEndDate(s32 i);
-char* GameModeDriverPGATour_GetName(s32 i);
+GM_PgaTour_EventSlot_t* GM_PgaTourMode_GetEventInfoByDate(CalendarDate date);
+s32  GameModeDriverPGATour_GetPurseForBracket(s32 eventID, s32 bracket);
+s32  GameModeDriverPGATour_GetFirstPrizeForBracket(s32 eventID, s32 bracket);
+CalendarDate GameModeDriverPGATour_GetStartDate(s32 eventID);
+CalendarDate GameModeDriverPGATour_GetEndDate(s32 eventID);
+char* GameModeDriverPGATour_GetName(s32 eventID);
 s32  GameModeDriverPGATour_GetCurrentEventID(void);
-s32  GameModeDriverPGATour_GetTextureID(s32 i);
-char* GameModeDriverPGATour_GetInitialChampName(s32 i);
-s32  GameModeDriverPGATour_GetInitialChampScore(s32 i);
-s32  GameModeDriverPGATour_GetCourses(GM_PgaTour_EventSlot_t* p, s32* pCourses);
-void GameModeDriverPGATour_GetPurseString(s32 i, char* pDst);
-void GameModeDriverPGATour_GetCurrentEventLeader(char* pDst);
+s32  GameModeDriverPGATour_GetTextureID(s32 eventID);
+char* GameModeDriverPGATour_GetInitialChampName(s32 eventID);
+s32  GameModeDriverPGATour_GetInitialChampScore(s32 eventID);
+s32  GameModeDriverPGATour_GetCourses(GM_PgaTour_EventSlot_t* eventInfo, s32* courses);
+void GameModeDriverPGATour_GetPurseString(s32 eventID, char* purse);
+void GameModeDriverPGATour_GetCurrentEventLeader(char* leaderName);
 int  GameModeDriverPGATour_GetCurrentLeaderScore(void);
-void GameModeDriverPGATour_GetWinnerEarningsString(s32 i, char* pDst);
-int  GameModeDriverPGATour_GetUserScore(s32 nEvent);            // nEvent is not used
-void GameModeDriverPGATour_GetUserFinishString(s32 i, char* pDst);
-void GameModeDriverPGATour_GetChamp(s32 i, char* pDst);
-s32  GameModeDriverPGATour_GetChampScore(s32 i);
-s32  GameModeDriverPGATour_GetSponsorshipProgress(s32 i);
-s32  GameModeDriverPGATour_GetSponsorshipStartCash(s32 i);
-s32  GameModeDriverPGATour_GetSponsorshipBonusCash(s32 i);
-s32  GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst);
-s32  GameModeDriverPGATour_GetUsersCurrentEventID(s32 nPlayer);
+void GameModeDriverPGATour_GetWinnerEarningsString(s32 eventID, char* earnings);
+int  GameModeDriverPGATour_GetUserScore(s32 eventID);           // eventID is not read
+void GameModeDriverPGATour_GetUserFinishString(s32 eventID, char* finish);
+void GameModeDriverPGATour_GetChamp(s32 eventID, char* champ);
+s32  GameModeDriverPGATour_GetChampScore(s32 eventID);
+s32  GameModeDriverPGATour_GetSponsorshipGameCompletion(s32 iSlot);
+s32  GameModeDriverPGATour_GetSponsorshipStartCashBonus(s32 iSlot);
+s32  GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(s32 iSlot);
+s32  GameModeDriverPGATour_DisplayEndOfHoleMessage(char* message);
+s32  GameModeDriverPGATour_GetUsersCurrentEventID(PlayerNumber_t userID);
 
 #endif

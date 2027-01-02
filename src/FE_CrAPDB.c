@@ -1829,7 +1829,7 @@ s32 FE_CrAP_GetNextUnlockVal(s32 nKind, s32 nAfter) {
 
 // Fill the sponsorship records (gpCrAPSponsorshipItems, their count in gNumCrAPSponsorshipItems): for
 // each of the profile's 11 sponsorship slots (aSponsor) that is signed, one record per worn asset of
-// its sponsor, holding the sponsor, GameModeDriverPGATour_GetSponsorshipBonusCash of the slot and the
+// its sponsor, holding the sponsor, GameModeDriverPGATour_GetSponsorshipCashBonusPerRound of the slot and the
 // asset's name. Returns how many records there are.
 s32 FE_CrAP_CollectSponsorshipItems(void) {
     s32 aAssets[64];
@@ -1856,7 +1856,7 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
                     gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].nSponsor
                             = pProfile->aSponsor[i].nSponsor;
                     gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].nBonusCash
-                            = GameModeDriverPGATour_GetSponsorshipBonusCash(i);
+                            = GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(i);
                     strcpy(gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].szItemName,
                            gpCrAPDB->pAssets[pBase[j]].szName);
                     gNumCrAPSponsorshipItems++;

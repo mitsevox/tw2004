@@ -327,7 +327,7 @@ void UserInfo_ResetUserInfo(SaveProfile* pProfile) {
     } else {
         pProfile->nCurrentCash = gFEState.nMCRewardMoney + SAVE_START_CASH;
         if (gStartingSponsor.bSigned) {
-            pProfile->nCurrentCash += GameModeDriverPGATour_GetSponsorshipStartCash(0);
+            pProfile->nCurrentCash += GameModeDriverPGATour_GetSponsorshipStartCashBonus(0);
         }
     }
 

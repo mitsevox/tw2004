@@ -388,9 +388,9 @@ void GM_PgaTourSim_SimTournamentWinner(PlayerNumber_t userID) {
     if (GameModeDriverPGATour_GetEventInfo(gpSaveData[userID].tour.nEvent)->isAMajor != 0) {
         gpSaveData[userID].tour.aStats[pEntrant_MC->nGolfer].playerOfYearPoints += 3;
     }
-    purse = GameModeDriverPGATour_ComputePurseForBracket(gpSaveData[userID].tour.nEvent,
-                                                         GameModeDriverPGATour_GetCurrentBracket(userID));
-    firstPrize = GameModeDriverPGATour_ComputeFirstPrizeForBracket(
+    purse = GameModeDriverPGATour_GetPurseForBracket(gpSaveData[userID].tour.nEvent,
+                                                     GameModeDriverPGATour_GetCurrentBracket(userID));
+    firstPrize = GameModeDriverPGATour_GetFirstPrizeForBracket(
         gpSaveData[userID].tour.nEvent, GameModeDriverPGATour_GetCurrentBracket(userID));
     GM_PgaTourSim_DistributeWinnings(userID, purse, firstPrize);
     GM_PgaTourSim_CheckEndOfTournamentAward(userID, bUserEntered, bUserWon);

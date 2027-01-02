@@ -41,8 +41,8 @@ static void GameModeDriverPGATour_PostHoleLoadInit(void);
 static void GameModeDriverPGATour_EndHole(void);
 static u8   GameModeDriverPGATour_GameFinished(u8 bPredict);
 static u8   GameModeDriverPGATour_GoToPlayoff(u8 bPredict);
-static s32  GameModeDriverPGATour_GetEventOnOrAfter(s32 i);
-static s32  GameModeDriverPGATour_GetNumEventsWon(void);
+static s32  GameModeDriverPGATour_GetEventOnOrAfter(s32 eventID);
+static s32  GameModeDriverPGATour_GetNEventsWon(void);
 
 // The mode's setup: one player, no mulligans, and stroke play's rules for the turns and the end of a hole.
 // nNumRoundsToPlay is the tournament's once a round is about to start.
@@ -298,7 +298,7 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
     int i;
     int numMajors;
     if (gPgaWinInfo.placed == 1) {
-        if (GameModeDriverPGATour_GetNumEventsWon() == 0) {
+        if (GameModeDriverPGATour_GetNEventsWon() == 0) {
             GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 31, 0, 0);
         }
         if (pEventInfo->isAMajor) {
@@ -455,7 +455,7 @@ void GameModeDriverPGATour_AwardMoney(PlayerNumber_t userID, s32 cash) {
 // The prize bracket, 0 to 9: it goes up with the share of the 31 tournaments that profile 0 has won at least
 // once. Purses and the field's scores go by it. userID is not read.
 s32 GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t userID) {
-    s32 bracket = GameModeDriverPGATour_GetNumEventsWon() * PGA_NUM_BRACKETS / PGA_NUM_TOURNAMENTS;
+    s32 bracket = GameModeDriverPGATour_GetNEventsWon() * PGA_NUM_BRACKETS / PGA_NUM_TOURNAMENTS;
     return bracket > PGA_NUM_BRACKETS - 1 ? PGA_NUM_BRACKETS - 1 : bracket;
 }
 
@@ -656,387 +656,361 @@ static u8 GameModeDriverPGATour_GoToPlayoff(u8 bPredict) {
     return playoff;
 }
 
-// The number of tournaments in a season (31).
+// How many tournaments the tour has. A season does not have to hold them all.
 s32 GM_PgaTourMode_GetNEvents(void) {
     return PGA_NUM_TOURNAMENTS;
 }
 
-// Which tournament is played on a date and which of its rounds: each tournament starts on its
-// startDate for the season (seasons 2004..2013) and has one round a day. Returns 1 with the
-// tournament (*pId) and round (*pRound, 0-based); 0 with *pId -1 and *pRound 0 when none is on.
-u8 GameModeDriverPGATour_GetEventByDate(u16 nDate, s32* pId, s32* pRound) {
-    s32 nMonth;
-    s32 nDay;
+// Finds the tournament held on a date, in any season of the career, and which of its rounds that day is
+// (one a day, from 0). With none, *pEventID is -1 and *pRound 0.
+u8 GameModeDriverPGATour_GetEventByDate(CalendarDate date, s32* pEventID, s32* pRound) {
+    s32 month;
+    s32 day;
     s32 i;
-    s32 d;
-    s32 nYear;
-    s32 nSeason;
-    u8 bFound;
-    CalDate_GetMDY(&nDate, &nMonth, &nDay, &nYear);
-    bFound = 0;
-    nSeason = nYear - PGA_FIRST_YEAR;
-    if (nSeason >= 0 && nSeason < PGA_NUM_SEASONS) {
+    s32 dayDelta;
+    s32 year;
+    s32 yearIndex;
+    u8 found;
+    CalDate_GetMDY(&date, &month, &day, &year);
+    found = 0;
+    yearIndex = year - PGA_FIRST_YEAR;
+    if (yearIndex >= 0 && yearIndex < PGA_NUM_SEASONS) {
         for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
-            d = nDate - gPgaData.calendar[i].startDate[nSeason];
-            if (d >= 0 && d < GameModeDriverPGATour_GetRounds(i)) {
-                *pId = i;
-                bFound = 1;
-                *pRound = d;
+            dayDelta = date - gPgaData.calendar[i].startDate[yearIndex];
+            if (dayDelta >= 0 && dayDelta < GameModeDriverPGATour_GetRounds(i)) {
+                *pEventID = i;
+                found = 1;
+                *pRound = dayDelta;
                 break;
             }
         }
     }
-    if (!bFound) {
-        *pId = -1;
+    if (!found) {
+        *pEventID = -1;
         *pRound = 0;
     }
-    return bFound;
+    return found;
 }
 
-// The tournament profile 0 is on (0..30, -1 once the season is over) and, in *pRound, its current
-// round (0-based).
+// The career's current tournament, -1 once the season is over, and its next round to play (from 0).
 s32 GameModeDriverPGATour_GetSelectedEvent(s32* pRound) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    *pRound = gpSaveData[nPlayer].tour.nRound;
-    return gpSaveData[nPlayer].tour.nEvent;
+    PlayerNumber_t userID = PLR_1_e;
+    *pRound = gpSaveData[userID].tour.nRound;
+    return gpSaveData[userID].tour.nEvent;
 }
 
-// The first tournament held in profile 0's season after its current one, or -1 when the season has
-// none left.
+// The tournament after the current one this season, or -1 if the current one is the last.
 s32 GameModeDriverPGATour_GetNextEvent(void) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    return GameModeDriverPGATour_GetEventOnOrAfter(gpSaveData[nPlayer].tour.nEvent + 1);
+    PlayerNumber_t userID = PLR_1_e;
+    return GameModeDriverPGATour_GetEventOnOrAfter(gpSaveData[userID].tour.nEvent + 1);
 }
 
-// The last tournament held this season (searched from tournament 1 on; 0 if none).
+// The last tournament held this season. The search starts at tournament 1, so 0 is also the answer when
+// it finds none.
 s32 GameModeDriverPGATour_GetFinalEventOfSeason(void) {
-    s32 nLast = 0;
-    s32 i = GameModeDriverPGATour_GetEventOnOrAfter(1);
-    while (i != -1) {
-        nLast = i;
-        i = GameModeDriverPGATour_GetEventOnOrAfter(i + 1);
+    s32 eventID = 0;
+    s32 nextEventID = GameModeDriverPGATour_GetEventOnOrAfter(1);
+    while (nextEventID != -1) {
+        eventID = nextEventID;
+        nextEventID = GameModeDriverPGATour_GetEventOnOrAfter(nextEventID + 1);
     }
-    return nLast;
+    return eventID;
 }
 
-// The season skips ahead to tournament nEvent (the calendar's PGATour_Play, when the player picks a
-// later day): a tournament profile 0 has started (round > 0) is abandoned, the player cut from it,
-// and every tournament before nEvent has its remaining rounds simulated for the field and ends
-// (champion and profile 0's result recorded, the season moving on).
-void GameModeDriverPGATour_SkipToEvent(s32 nEvent) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    if (nEvent != gpSaveData[nPlayer].tour.nEvent && gpSaveData[nPlayer].tour.nRound > 0) {
+// The player has picked a later tournament on the calendar: the ones before it are played out by the field
+// alone. A tournament the player has already played a round of goes down as a missed cut.
+void GameModeDriverPGATour_SkipToEvent(s32 eventID) {
+    PlayerNumber_t userID = PLR_1_e;
+    if (eventID != gpSaveData[userID].tour.nEvent && gpSaveData[userID].tour.nRound > 0) {
         GM_PgaTourSim_CutEntrant(0, PGA_USER_ENTRANT);
     }
-    while (gpSaveData[nPlayer].tour.nEvent < nEvent) {
+    while (gpSaveData[userID].tour.nEvent < eventID) {
         GameModeDriverPGATour_SimCurrentTournament(0, 0);
         GameModeDriverPGATour_AdvanceEvent(0);
     }
 }
 
-// Tournament i's data (gPgaData.calendar[i]), or NULL for -1 or i past the last (31).
-GM_PgaTour_EventSlot_t* GameModeDriverPGATour_GetEventInfo(s32 i) {
-    if (i != -1 && i < PGA_NUM_TOURNAMENTS) {
-        return &gPgaData.calendar[i];
+// A tournament's data; NULL for -1 or past the last one.
+GM_PgaTour_EventSlot_t* GameModeDriverPGATour_GetEventInfo(s32 eventID) {
+    if (eventID != -1 && eventID < PGA_NUM_TOURNAMENTS) {
+        return &gPgaData.calendar[eventID];
     }
-    return 0;
+    return NULL;
 }
 
-// Tournament i's number of rounds (from its format; 1 without one).
-s32 GameModeDriverPGATour_GetRounds(s32 i) {
-    if (gPgaData.calendar[i].tournament) {
-        return gPgaData.tournaments[gPgaData.calendar[i].tournament - 1].nRounds;
+// A tournament's number of rounds; one without a format has one.
+s32 GameModeDriverPGATour_GetRounds(s32 eventID) {
+    if (gPgaData.calendar[eventID].tournament) {
+        return gPgaData.tournaments[gPgaData.calendar[eventID].tournament - 1].nRounds;
     }
     return 1;
 }
 
-// Profile 0's tour moves to the next season: it starts at the season's first tournament held and
-// every golfer's season counts are cleared (GM_PgaTourSim_ClearSeason); returns 1. After the tenth
-// season (2013) the tour is over: nSeason stays at 10, nEvent is set to 0 and it returns 0.
+// Starts the next season at its first tournament, with every golfer's season statistics cleared. Returns 0
+// when the career's last season is over, but its caller does not look.
 s32 GameModeDriverPGATour_AdvanceSeason(void) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    gpSaveData[nPlayer].tour.nSeason++;
-    if (gpSaveData[nPlayer].tour.nSeason >= PGA_NUM_SEASONS) {
-        gpSaveData[nPlayer].tour.nSeason = PGA_NUM_SEASONS;
-        gpSaveData[nPlayer].tour.nEvent = 0;
+    PlayerNumber_t userID = PLR_1_e;
+    gpSaveData[userID].tour.nSeason++;
+    if (gpSaveData[userID].tour.nSeason >= PGA_NUM_SEASONS) {
+        gpSaveData[userID].tour.nSeason = PGA_NUM_SEASONS;
+        gpSaveData[userID].tour.nEvent = 0;
         return 0;
     }
-    gpSaveData[nPlayer].tour.nEvent = GameModeDriverPGATour_GetEventOnOrAfter(0);
-    GM_PgaTourSim_ClearSeason(&gpSaveData[nPlayer].tour);
+    gpSaveData[userID].tour.nEvent = GameModeDriverPGATour_GetEventOnOrAfter(0);
+    GM_PgaTourSim_ClearSeason(&gpSaveData[userID].tour);
     return 1;
 }
 
-// Profile 0's season, 0 = 2004.
+// The career's season, from 0.
 static s32 GameModeDriverPGATour_GetCurrentSeason(void) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    return gpSaveData[nPlayer].tour.nSeason;
+    PlayerNumber_t userID = PLR_1_e;
+    return gpSaveData[userID].tour.nSeason;
 }
 
-// The current season's year: 2004 for season 0.
 s32 GameModeDriverPGATour_GetCurrentSeasonYear(void) {
     return GameModeDriverPGATour_GetCurrentSeason() + PGA_FIRST_YEAR;
 }
 
-// The first tournament from i on that is held in profile 0's season (it has a start date for that
-// season), or -1 when none is left.
-static s32 GameModeDriverPGATour_GetEventOnOrAfter(s32 i) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    s32 nEvent;
-    u8 bFound = 0;
-    while (!bFound) {
-        GM_PgaTour_EventSlot_t* p = GameModeDriverPGATour_GetEventInfo(i);
-        if (p != NULL) {
-            if (p->startDate[gpSaveData[nPlayer].tour.nSeason] != 0) {
-                nEvent = i;
-                bFound = 1;
+// The first tournament from eventID on that is held this season, or -1 if none is left.
+static s32 GameModeDriverPGATour_GetEventOnOrAfter(s32 eventID) {
+    PlayerNumber_t userID = PLR_1_e;
+    s32 result;
+    u8 done = 0;
+    while (!done) {
+        GM_PgaTour_EventSlot_t* pEventInfo = GameModeDriverPGATour_GetEventInfo(eventID);
+        if (pEventInfo != NULL) {
+            if (pEventInfo->startDate[gpSaveData[userID].tour.nSeason] != 0) {
+                result = eventID;
+                done = 1;
             }
         } else {
-            nEvent = -1;
-            bFound = 1;
+            result = -1;
+            done = 1;
         }
-        i++;
+        eventID++;
     }
-    return nEvent;
+    return result;
 }
 
-// The tournament played on a date (any day of its rounds, in the date's own season), or NULL. The
-// PGA TOUR entry of the calendar's gCalendarGetEventInfoByDate table.
-GM_PgaTour_EventSlot_t* GM_PgaTourMode_GetEventInfoByDate(u16 nDate) {
-    s32 nId;
-    s32 nRound;
-    if (GameModeDriverPGATour_GetEventByDate(nDate, &nId, &nRound)) {
-        return GameModeDriverPGATour_GetEventInfo(nId);
+// The tournament held on a date, or NULL. The calendar asks it whether a day has an event.
+GM_PgaTour_EventSlot_t* GM_PgaTourMode_GetEventInfoByDate(CalendarDate date) {
+    s32 eventID;
+    s32 eventDayNum;
+    if (GameModeDriverPGATour_GetEventByDate(date, &eventID, &eventDayNum)) {
+        return GameModeDriverPGATour_GetEventInfo(eventID);
     }
-    return 0;
+    return NULL;
 }
 
-// Tournament i's total purse in bracket k, in dollars.
-s32 GameModeDriverPGATour_ComputePurseForBracket(s32 i, s32 k) {
-    GM_PgaTour_EventSlot_t* p = GameModeDriverPGATour_GetEventInfo(i);
-    return p->winningsBracket[k].purseWinnings * 1000;
+// A tournament's whole purse in a prize bracket, in dollars.
+s32 GameModeDriverPGATour_GetPurseForBracket(s32 eventID, s32 bracket) {
+    GM_PgaTour_EventSlot_t* pEventInfo = GameModeDriverPGATour_GetEventInfo(eventID);
+    return pEventInfo->winningsBracket[bracket].purseWinnings * 1000;
 }
 
-// Tournament i's first prize (the winner's share) in bracket k, in dollars.
-s32 GameModeDriverPGATour_ComputeFirstPrizeForBracket(s32 i, s32 k) {
-    GM_PgaTour_EventSlot_t* p = GameModeDriverPGATour_GetEventInfo(i);
-    return p->winningsBracket[k].firstWinnings * 1000;
+// The winner's share of it, in dollars.
+s32 GameModeDriverPGATour_GetFirstPrizeForBracket(s32 eventID, s32 bracket) {
+    GM_PgaTour_EventSlot_t* pEventInfo = GameModeDriverPGATour_GetEventInfo(eventID);
+    return pEventInfo->winningsBracket[bracket].firstWinnings * 1000;
 }
 
-// Tournament i's first day in the current season, 0 when it is not held this season, or
-// CALENDARDATE_INVALID for -1 or i past the last.
-u16 GameModeDriverPGATour_GetStartDate(s32 i) {
-    GM_PgaTour_EventSlot_t* p = GameModeDriverPGATour_GetEventInfo(i);
-    if (p == NULL) {
+// A tournament's first day this season, 0 if it is not held; CALENDARDATE_INVALID without a tournament.
+CalendarDate GameModeDriverPGATour_GetStartDate(s32 eventID) {
+    GM_PgaTour_EventSlot_t* eventInfo = GameModeDriverPGATour_GetEventInfo(eventID);
+    if (eventInfo == NULL) {
         return CALENDARDATE_INVALID;
     }
-    return p->startDate[GameModeDriverPGATour_GetCurrentSeason()];
+    return eventInfo->startDate[GameModeDriverPGATour_GetCurrentSeason()];
 }
 
-// Tournament i's last day in the current season (its start date plus its rounds less one), or
-// CALENDARDATE_INVALID for -1 or i past the last.
-u16 GameModeDriverPGATour_GetEndDate(s32 i) {
-    u16 nDate;
-    GM_PgaTour_EventSlot_t* p = GameModeDriverPGATour_GetEventInfo(i);
-    if (p == NULL) {
+// Its last day, for a tournament held this season; CALENDARDATE_INVALID without a tournament.
+CalendarDate GameModeDriverPGATour_GetEndDate(s32 eventID) {
+    CalendarDate date;
+    GM_PgaTour_EventSlot_t* eventInfo = GameModeDriverPGATour_GetEventInfo(eventID);
+    if (eventInfo == NULL) {
         return CALENDARDATE_INVALID;
     }
-    nDate = p->startDate[GameModeDriverPGATour_GetCurrentSeason()];
-    CalDate_AddDays(&nDate, GameModeDriverPGATour_GetRounds(i) - 1);
-    return nDate;
+    date = eventInfo->startDate[GameModeDriverPGATour_GetCurrentSeason()];
+    CalDate_AddDays(&date, GameModeDriverPGATour_GetRounds(eventID) - 1);
+    return date;
 }
 
-// Tournament i's name, in the names block of the 'PGAn' object.
-char* GameModeDriverPGATour_GetName(s32 i) {
-    return gPgaData.pStrTable + gPgaData.calendar[i].nameIdx;
+char* GameModeDriverPGATour_GetName(s32 eventID) {
+    return gPgaData.pStrTable + gPgaData.calendar[eventID].nameIdx;
 }
 
-// Profile 0's current tournament: -1 once the season's last one is over.
+// The career's current tournament, -1 once the season is over.
 s32 GameModeDriverPGATour_GetCurrentEventID(void) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    return gpSaveData[nPlayer].tour.nEvent;
+    PlayerNumber_t userID = PLR_1_e;
+    return gpSaveData[userID].tour.nEvent;
 }
 
-// Tournament i's icon (GM_PgaTour_EventSlot_t.textureID): drawn in the calendar on its last day
-// (PGATour_FillCell) and with a won tournament in the PGA TOUR menus. No range check: i must be a
-// tournament.
-s32 GameModeDriverPGATour_GetTextureID(s32 i) {
-    return GameModeDriverPGATour_GetEventInfo(i)->textureID;
+// A tournament's icon, for the calendar and the trophy room.
+s32 GameModeDriverPGATour_GetTextureID(s32 eventID) {
+    return GameModeDriverPGATour_GetEventInfo(eventID)->textureID;
 }
 
-// Tournament i's champion before the tour is played, from the 'PGAc' data: a new tour in a profile
-// starts each tournament's champion with it (GameModeDriverPGATour_GetChamp gives the latest).
-char* GameModeDriverPGATour_GetInitialChampName(s32 i) {
-    return gPgaData.calendar[i].champName;
+// A tournament's champion when a career starts.
+char* GameModeDriverPGATour_GetInitialChampName(s32 eventID) {
+    return gPgaData.calendar[eventID].champName;
 }
 
-// The winning score of tournament i's champion before the tour is played, from the 'PGAc' data (see
-// GameModeDriverPGATour_GetInitialChampName).
-s32 GameModeDriverPGATour_GetInitialChampScore(s32 i) {
-    return gPgaData.calendar[i].champScore;
+// That champion's winning score.
+s32 GameModeDriverPGATour_GetInitialChampScore(s32 eventID) {
+    return gPgaData.calendar[eventID].champScore;
 }
 
-// The course of each round of tournament p into pCourses (up to 4); returns the number of rounds.
-// The NULL test on its format never fails: p must have one (tournament 0 would read the entry
-// before tournaments).
-s32 GameModeDriverPGATour_GetCourses(GM_PgaTour_EventSlot_t* p, s32* pCourses) {
-    Tournament_events_t* pEvent = &gPgaData.tournaments[p->tournament - 1];
+// Fills in the course of each round of a tournament and returns how many rounds it has. The format's
+// address is never NULL, so it always does.
+s32 GameModeDriverPGATour_GetCourses(GM_PgaTour_EventSlot_t* eventInfo, s32* courses) {
+    Tournament_events_t* event = &gPgaData.tournaments[eventInfo->tournament - 1];
     s32 nRounds;
     s32 i;
     Tournament_round_t* pRound;
-    if (pEvent != NULL) {
-        nRounds = pEvent->nRounds;
-        pRound = pEvent->round;
+    if (event != NULL) {
+        nRounds = event->nRounds;
+        pRound = event->round;
         for (i = 0; i < nRounds; i++) {
-            pCourses[i] = pRound[i].nCourse;
+            courses[i] = pRound[i].nCourse;
         }
         return nRounds;
     }
     return 0;
 }
 
-// Tournament i's total purse as money text into pDst (no "$"): in the bracket profile 0 played it
-// in for a tournament already past, else in the player's current bracket.
-void GameModeDriverPGATour_GetPurseString(s32 i, char* pDst) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    PGATourSeason_EventData* p = &gpSaveData[nPlayer].tour.aEvents[i];
-    s32 nBracket;
-    if (i < GameModeDriverPGATour_GetCurrentEventID()) {
-        nBracket = p->nUserBracket;
+// A tournament's purse as text, without the "$": for one before the current tournament, in the prize
+// bracket the player had when it was held; otherwise in the player's bracket now. Once the season is over no
+// tournament is before the current one (-1), so they all show the bracket now.
+void GameModeDriverPGATour_GetPurseString(s32 eventID, char* purse) {
+    PlayerNumber_t userID = PLR_1_e;
+    PGATourSeason_EventData* pEvent = &gpSaveData[userID].tour.aEvents[eventID];
+    s32 bracket;
+    if (eventID < GameModeDriverPGATour_GetCurrentEventID()) {
+        bracket = pEvent->nUserBracket;
     } else {
-        nBracket = GameModeDriverPGATour_GetCurrentBracket(nPlayer);
+        bracket = GameModeDriverPGATour_GetCurrentBracket(userID);
     }
-    UI_GetMoneyString(GameModeDriverPGATour_ComputePurseForBracket(i, nBracket), pDst);
+    UI_GetMoneyString(GameModeDriverPGATour_GetPurseForBracket(eventID, bracket), purse);
 }
 
-// The current tournament's leader into pDst: the golfer's name, or "Tied (%d players)" when several
-// share first place.
-void GameModeDriverPGATour_GetCurrentEventLeader(char* pDst) {
-    s32 n = GM_PgaTourSim_GetNumFirstPlaceEntrants(0);
-    if (n > 1) {
-        sprintf(pDst, "Tied (%d players)", n);
+// The leader's name in the tournament under way, or how many golfers are tied for the lead.
+void GameModeDriverPGATour_GetCurrentEventLeader(char* leaderName) {
+    s32 nFirstPlace = GM_PgaTourSim_GetNumFirstPlaceEntrants(0);
+    if (nFirstPlace > 1) {
+        sprintf(leaderName, "Tied (%d players)", nFirstPlace);
     } else {
-        s32 nLeader = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, 0);
-        s32 nGolfer = GM_PgaTourSim_GetGolferIDFromEntrantID(0, nLeader);
-        strcpy(pDst, GM_PgaTourSim_GetNameFromGolferID(0, nGolfer));
+        s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, 0);
+        s32 golferID = GM_PgaTourSim_GetGolferIDFromEntrantID(0, entrantID);
+        strcpy(leaderName, GM_PgaTourSim_GetNameFromGolferID(0, golferID));
     }
 }
 
-// The current tournament leader's score to par so far (the entrant in score row 0; the last
-// argument is 1 unless the leader is the player).
+// The leader's score to par over the finished holes.
 int GameModeDriverPGATour_GetCurrentLeaderScore(void) {
-    s32 nLeader = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, 0);
-    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nLeader, GM_PgaTourSim_IsEntrantUser(0, nLeader)
-                                                       == 0);
+    s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, 0);
+    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, entrantID,
+                                                       GM_PgaTourSim_IsEntrantUser(0, entrantID) == 0);
 }
 
-// Tournament i's first prize (the winner's share) as money text into pDst (no "$"): in the bracket
-// profile 0 played it in for a tournament already past, else in the player's current bracket.
-void GameModeDriverPGATour_GetWinnerEarningsString(s32 i, char* pDst) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    PGATourSeason_EventData* p = &gpSaveData[nPlayer].tour.aEvents[i];
-    s32 nBracket;
-    if (i < GameModeDriverPGATour_GetCurrentEventID()) {
-        nBracket = p->nUserBracket;
+// A tournament's first prize as text, without the "$", in the same bracket as its purse
+// (GameModeDriverPGATour_GetPurseString).
+void GameModeDriverPGATour_GetWinnerEarningsString(s32 eventID, char* earnings) {
+    PlayerNumber_t userID = PLR_1_e;
+    PGATourSeason_EventData* pEvent = &gpSaveData[userID].tour.aEvents[eventID];
+    s32 bracket;
+    if (eventID < GameModeDriverPGATour_GetCurrentEventID()) {
+        bracket = pEvent->nUserBracket;
     } else {
-        nBracket = GameModeDriverPGATour_GetCurrentBracket(nPlayer);
+        bracket = GameModeDriverPGATour_GetCurrentBracket(userID);
     }
-    UI_GetMoneyString(GameModeDriverPGATour_ComputeFirstPrizeForBracket(i, nBracket), pDst);
+    UI_GetMoneyString(GameModeDriverPGATour_GetFirstPrizeForBracket(eventID, bracket), earnings);
 }
 
-// The player's score to par so far in the current tournament. nEvent is not read
-// (FE_CalendarPopups.c passes the tournament shown).
-int GameModeDriverPGATour_GetUserScore(s32 nEvent) {
+// The player's score to par over the finished holes of the tournament under way. eventID is not read.
+int GameModeDriverPGATour_GetUserScore(s32 eventID) {
     return GM_PgaTourSim_GetRelativeScoreFromEntrantID(
         0, PGA_USER_ENTRANT, GM_PgaTourSim_IsEntrantUser(0, PGA_USER_ENTRANT) == 0);
 }
 
-// Profile 0's result in tournament i this season into pDst: "Did Not Play", "Cut", or the place as
-// a number (pDst is left as it is for any other result kind).
-void GameModeDriverPGATour_GetUserFinishString(s32 i, char* pDst) {
-    switch (gpSaveData->tour.aEvents[i].nUserRankType) {
+// How the player did in a tournament the last time it was held, as text.
+void GameModeDriverPGATour_GetUserFinishString(s32 eventID, char* finish) {
+    switch (gpSaveData->tour.aEvents[eventID].nUserRankType) {
     case GM_PGA_RANKTYPE_DID_NOT_PLAY:
-        strcpy(pDst, "Did Not Play");
+        strcpy(finish, "Did Not Play");
         return;
     case GM_PGA_RANKTYPE_CUT:
-        strcpy(pDst, "Cut");
+        strcpy(finish, "Cut");
         return;
     case GM_PGA_RANKTYPE_PLACED:
-        sprintf(pDst, "%d", gpSaveData->tour.aEvents[i].nUserRank);
+        sprintf(finish, "%d", gpSaveData->tour.aEvents[eventID].nUserRank);
         return;
     }
 }
 
-// Tournament i's latest champion into pDst, from profile 0's tour: set when the tournament ends,
-// the tour data's champion (GameModeDriverPGATour_GetInitialChampName) until then.
-void GameModeDriverPGATour_GetChamp(s32 i, char* pDst) {
-    strcpy(pDst, gpSaveData->tour.aEvents[i].szChampName);
+// The name of a tournament's latest champion: the one a career starts with until it has been held.
+void GameModeDriverPGATour_GetChamp(s32 eventID, char* champ) {
+    strcpy(champ, gpSaveData->tour.aEvents[eventID].szChampName);
 }
 
-// The winning score of tournament i's latest champion (to par when the tournament was played on the
-// tour), from profile 0's tour.
-s32 GameModeDriverPGATour_GetChampScore(s32 i) {
-    return gpSaveData->tour.aEvents[i].nChampScore;
+// That champion's winning score, to par if it was won during the career.
+s32 GameModeDriverPGATour_GetChampScore(s32 eventID) {
+    return gpSaveData->tour.aEvents[eventID].nChampScore;
 }
 
-// How many of the 31 tournaments profile 0 has won: its awards (aTourWins[].award), so each tournament
-// counts once however often it was won. The player's prize bracket is worked out from it.
-static s32 GameModeDriverPGATour_GetNumEventsWon(void) {
-    s32 n = 0;
+// How many different tournaments the player has won over the career.
+static s32 GameModeDriverPGATour_GetNEventsWon(void) {
+    s32 numWon = 0;
     s32 i;
     for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (gpSaveData->aTourWins[i].award.bWon == 1) {
-            n++;
+            numWon++;
         }
     }
-    return n;
+    return numWon;
 }
 
-// Sponsorship offer i's (0..10, the 'PGAp' data) game progress: the offer is made once the
-// profile's game progress (GM_GetGameProgress) reaches it.
-s32 GameModeDriverPGATour_GetSponsorshipProgress(s32 i) {
-    return gPgaData.sponsorships[i].gameCompletion;
+// The game progress a sponsorship slot is offered from.
+s32 GameModeDriverPGATour_GetSponsorshipGameCompletion(s32 iSlot) {
+    return gPgaData.sponsorships[iSlot].gameCompletion;
 }
 
-// Sponsorship offer i's signing money, paid into the profile's money when the sponsorship is
-// signed.
-s32 GameModeDriverPGATour_GetSponsorshipStartCash(s32 i) {
-    return gPgaData.sponsorships[i].startCashBonus;
+// The cash paid when a sponsorship slot is signed.
+s32 GameModeDriverPGATour_GetSponsorshipStartCashBonus(s32 iSlot) {
+    return gPgaData.sponsorships[iSlot].startCashBonus;
 }
 
-// Sponsorship offer i's cash bonus: paid for each of the sponsor's items the player wears.
-s32 GameModeDriverPGATour_GetSponsorshipBonusCash(s32 i) {
-    return gPgaData.sponsorships[i].cashBonusPerRound;
+// The cash bonus for each of the slot's sponsor's items the player wears.
+s32 GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(s32 iSlot) {
+    return gPgaData.sponsorships[iSlot].cashBonusPerRound;
 }
 
-// The tour's message after the player's hole into pDst; returns 1 when there is one, else 0. After
-// the 18th hole of the second round: whether the player made the cut (PGA_CUT_PLACE). In a playoff
-// (gpGame->bInPlayoff) that the player is in with at least one other: the opponent's best score on
-// the playoff hole, which the player must beat.
-s32 GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst) {
-    PlayerNumber_t nPlayer = PLR_1_e;
-    if (gpSaveData[nPlayer].tour.nRound == 1
+// The tour's message after a hole; returns whether there is one. After the second round it says whether the
+// player made the cut. Only a tournament of four rounds makes one: in a shorter one it always says yes. With
+// a playoff hole to come it gives the score to beat there.
+s32 GameModeDriverPGATour_DisplayEndOfHoleMessage(char* message) {
+    PlayerNumber_t userID = PLR_1_e;
+    if (gpSaveData[userID].tour.nRound == 1
         && GM_PgaTourSim_GetCurrentHoleFromEntrantID(0, PGA_USER_ENTRANT) == 18) {
         if (GM_PgaTourSim_GetWasCutFromEntrantID(0, PGA_USER_ENTRANT)) {
-            strcpy(pDst, "TOURNAMENT CUT\n\nYou did not place in the top 70 after two\n"
-                         "rounds. You have been cut from the tournament.");
+            strcpy(message, "TOURNAMENT CUT\n\nYou did not place in the top 70 after two\n"
+                            "rounds. You have been cut from the tournament.");
             return 1;
         }
-        strcpy(pDst, "TOURNAMENT CUT\n\nCongratulations! You placed in the top 70\n"
-                     "after two rounds. You made the cut!");
+        strcpy(message, "TOURNAMENT CUT\n\nCongratulations! You placed in the top 70\n"
+                        "after two rounds. You made the cut!");
         return 1;
     }
     if (gpGame->bInPlayoff && GM_PgaTourSim_EntrantIsInPlayoff(0, PGA_USER_ENTRANT)
         && GM_PgaTourSim_GetNumPlayoffEntrants(0) > 1) {
-        sprintf(pDst, "TOURNAMENT PLAYOFF\n\nYou're tied for first place. You must beat\n"
-                      "your opponent's score of %d on the playoff\nhole to win.",
+        sprintf(message, "TOURNAMENT PLAYOFF\n\nYou're tied for first place. You must beat\n"
+                         "your opponent's score of %d on the playoff\nhole to win.",
                 GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(0, gPgaPlayoffHole));
         return 1;
     }
     return 0;
 }
 
-// Profile nPlayer's current tournament: -1 once its season's last one is over (the calendar's
-// PGATour_GetPopupType tests that).
-s32 GameModeDriverPGATour_GetUsersCurrentEventID(s32 nPlayer) {
-    return gpSaveData[nPlayer].tour.nEvent;
+// A profile's current tournament, -1 once its season is over.
+s32 GameModeDriverPGATour_GetUsersCurrentEventID(PlayerNumber_t userID) {
+    return gpSaveData[userID].tour.nEvent;
 }
