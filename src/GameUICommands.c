@@ -1018,7 +1018,7 @@ static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i);
         return;
     case GM_PgaTour_mode:
-        pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(pArgs[0].i, 0, 0);
+        pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(pArgs[0].i, PGA_USER_ENTRANT, 0);
         return;
     case GM_BestBall_mode:
         pResult->i = GM_BestBallMode_GetTeamRelativeScore(pArgs[0].i, 1);
@@ -1034,7 +1034,7 @@ static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetRoundScore(MsgArg* pArgs, MsgArg* pResult) {
     switch (GM_GetModeType()) {
     case GM_PgaTour_mode:
-        pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(pArgs[0].i, 0, pArgs[1].i);
+        pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(pArgs[0].i, PGA_USER_ENTRANT, pArgs[1].i);
         return;
     }
     pResult->i = gPlayers[pArgs[0].i].roundscore[pArgs[1].i];
@@ -1086,15 +1086,15 @@ static void GM_vLeaderboard_RoundScore(MsgArg* pArgs, MsgArg* pResult) {
                                                                   pArgs[0].i), pArgs[1].i);
 }
 
-// Message 49: the player's place on the PGA TOUR leaderboard (entrant 0).
+// Message 49: the player's place on the PGA TOUR leaderboard.
 static void GM_vLeaderboard_PlayerPosition(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, 0);
+    pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, PGA_USER_ENTRANT);
 }
 
-// Message 50: whether the player (entrant 0) shares his place on the leaderboard
+// Message 50: whether the player shares his place on the leaderboard
 // (GM_PgaTourSim_IsEntrantTied).
 static void GM_vLeaderboard_PlayerTied(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_IsEntrantTied(0, 0);
+    pResult->i = GM_PgaTourSim_IsEntrantTied(0, PGA_USER_ENTRANT);
 }
 
 // Message 51: how many entrants the PGA TOUR leaderboard has; 0 outside the PGA TOUR.
@@ -1142,11 +1142,11 @@ static void GM_vGetPuttHelp(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // A tournament entrant in a profile.
-static inline PgaEntrantMC* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant) {
-    return &gpSaveData[nPlayer].tour.field.aEntrant[nEntrant];
+static inline PgaTourSim_Entrant_MC_t* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant) {
+    return &gpSaveData[nPlayer].tour.field.aEntrants[nEntrant];
 }
 
-// Message 56: the winnings (PgaEntrantMC.nWinnings, profile 0) of the PGA TOUR entrant on
+// Message 56: the winnings (PgaTourSim_Entrant_MC_t.nWinnings, profile 0) of the PGA TOUR entrant on
 // leaderboard row pArgs[0].
 static void GM_vLeaderboard_Winnings(MsgArg* pArgs, MsgArg* pResult) {
     PlayerNumber_t nPlayer = PLR_1_e;
@@ -1154,11 +1154,11 @@ static void GM_vLeaderboard_Winnings(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Tour_EntrantMC(nPlayer, GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i))->nWinnings;
 }
 
-// Message 57: the winnings of the player (entrant 0) in save profile pArgs[0].
+// Message 57: the winnings of the player in save profile pArgs[0].
 static void GM_vLeaderboard_PlayerWinnings(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = &gpSaveData[pArgs[0].i];
 
-    pResult->i = pProfile->tour.field.aEntrant[0].nWinnings;
+    pResult->i = pProfile->tour.field.aEntrants[PGA_USER_ENTRANT].nWinnings;
 }
 
 // Message 58: in lesson mode, the lesson stops waiting and goes on (Lessons_StopWaiting).
@@ -2969,9 +2969,9 @@ static void IG_vLeaderboard_WasCut(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Command 213: whether player pArgs[0] missed the cut in the PGA TOUR event
-// (GM_PgaTourSim_GetWasCutFromEntrantID of entrant 0, the player's own entry).
+// (GM_PgaTourSim_GetWasCutFromEntrantID of the player's own entry).
 static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(pArgs[0].i, 0);
+    pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(pArgs[0].i, PGA_USER_ENTRANT);
 }
 
 // The round's scoring kind, gpGame->nScoringType: 0 strokes, 1 holes won, 2 skins (the kinds

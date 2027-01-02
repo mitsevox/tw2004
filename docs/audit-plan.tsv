@@ -202,7 +202,7 @@ order	area	file	task	scope	state
 199	Career	fe_stats.c	pass	the whole file	done
 200	Career	FE_CalendarPopups.c	pass	the whole file	done
 201	Career	CalendarScreen.c	pass	the whole file	done
-202	Career	PGATourSimulation.c	chunk 1/3	GetEntrantMCPtr .. GM_PgaTourSim_GetGolferIDFromEntrantID	open
+202	Career	PGATourSimulation.c	chunk 1/3	GetEntrantMCPtr .. GM_PgaTourSim_GetGolferIDFromEntrantID	done
 203	Career	PGATourSimulation.c	chunk 2/3	GetLastHoleToScore .. CalcRankingsForStat	open
 204	Career	PGATourSimulation.c	chunk 3/3	CalcSimplePlayerStats .. GM_PgaTourSim_SetScoresDirty	open
 205	Career	PGATourSimulation.c	whole-file review	the whole file	open

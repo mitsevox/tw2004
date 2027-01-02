@@ -415,7 +415,7 @@ typedef struct Player {
     f32  timer;                 // 0xC1C  seconds a CPU has spent in state 2
     f32  delayTime;             // 0xC20  seconds in the swing state without a button or a swing; starts again
                                 //        at 10
-    s32  driveDist;             // 0xC24  added to PgaStatCounts.nDriveDistance at the end of a hole
+    s32  driveDist;             // 0xC24  added to GM_Pga_StatCounts.totalDriveDistance at the end of a hole
                                 //        (GameModeDriverPGATour_EndHole)
     u8   mulligan;              // 0xC28  the one mulligan of a one-per-player mode is used
                                 //        (GM_PlayerTakeMulligan)

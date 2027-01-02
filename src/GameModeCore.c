@@ -472,7 +472,7 @@ int GM_GetGolferRelativeCurrentScore(int PlayerID, u8 bIncludeCurrentHole) {
 // stays 0.
 int GM_GetGolferRelativeCumulativeScore(int PlayerID, u8 bIncludeCurrentHole) {
     if (GM_Currently_PgaTourMode()) {
-        return GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerID, 0, bIncludeCurrentHole);
+        return GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerID, PGA_USER_ENTRANT, bIncludeCurrentHole);
     }
     if (gpGame->bInPlayoff) {
         return gPlayers[PlayerID].playoffrelscore;
