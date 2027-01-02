@@ -897,7 +897,8 @@ void GM_CheckForShotChanges(int PlayerID) {
 // shot are up any button moves them on, and on an unsplit screen a human player can take a mulligan or watch
 // the replay, where that is allowed. Once they are done the view fades to half black and the turn ends.
 void GM_DoPostShotInHoleUI(int PlayerID) {
-    CameraController_t* pCameraController = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
+    CameraController_t* pCameraController =
+            ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
     f32   vFadeColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     if ((gPlayers[PlayerID].replayFlags & REPLAYFLAG_TAP_IN) &&
         CameraController_IsFadeOutDone(pCameraController)) {
