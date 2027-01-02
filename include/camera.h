@@ -97,7 +97,7 @@ typedef enum CameraShotState_e {
     CAMSTATE_MATRIX_SWING = 34, // the matrix camera's shot (GolfCamera_CreateMatrixCamera) and the
                                 // slow-motion replay swing's (GolfCamera_CreateReplayCamera)
     CAMSTATE_FE_GOLFER = 35,    // } the menu camera's shots, by the screen showing the golfer
-    CAMSTATE_FE_SCREEN_1 = 36,  // } (CrAPState.nScreenKind 0, 1, 2; GolfCamera_ProcessFECamera)
+    CAMSTATE_FE_SCREEN_1 = 36,  // } (FEScreenKind; GolfCamera_ProcessFECamera)
     CAMSTATE_FE_SCREEN_2 = 37,  // }
     CAMSTATE_STATIC = 38,       // a static camera
     CAMSTATE_COMIC_3SCREEN = 40, // the comic camera's three panels side by side: 40..42, one each
@@ -110,11 +110,11 @@ typedef enum CameraShotState_e {
                                 // (GolfCamera_SwitchCrAPCamera)
     CAMSTATE_CRAP_FACE = 55,    // the same, his face
     CAMSTATE_FE_SCREEN_1_LEFTY = 56,    // CAMSTATE_FE_SCREEN_1 for a left-hander
-    CAMSTATE_CRAP_2 = 57,       // the create-a-player screen in idle state 2 (CrAPState.nCamIdleState)
+    CAMSTATE_CRAP_2 = 57,       // the create-a-player screen in CRAPCAM_2
     CAMSTATE_REVERSE_PUTT = 58, // the reverse putt view (GolfCamera_InitReversePuttCamera)
     CAMSTATE_CRAP_CLUBS = 59,   // the create-a-player screen's shot of the clubs
     CAMSTATE_CRAP_BALL = 60,    // and of the ball
-    CAMSTATE_FE_SCREEN_4 = 61,  // the menu camera's shot for CrAPState.nScreenKind 4
+    CAMSTATE_FE_SCREEN_4 = 61,  // the menu camera's shot for FESCREEN_4
     CAMSTATE_SHUTTER_1 = 62,    // } the shutter camera's shots, one for each time it fires
     CAMSTATE_SHUTTER_2 = 63,    // } (GolfCamera_InitShutterCamera, GolfCamera_ProcessShutterCamera)
     CAMSTATE_SHUTTER_3 = 64     // }
@@ -1065,14 +1065,31 @@ typedef struct CrAPGolfer {
                                 //       set him up for; -1 none
 } CrAPGolfer;
 
+// The menu screens that show the golfer (CrAPState.nScreenKind): each has its own camera shots
+// (GolfCamera_ProcessFECamera) and its own set-up of him (FE_SetupCharState).
+typedef enum FEScreenKind {
+    FESCREEN_GOLFER_CYCLE = 0,  // the golfers of gFEGolferCycle in turn
+    FESCREEN_1 = 1,             // shows him with the profile's handedness
+    FESCREEN_2 = 2,
+    FESCREEN_CRAP = 3,          // the create-a-player screen
+    FESCREEN_4 = 4              // as FESCREEN_1, but starts with no golfer loaded
+} FEScreenKind;
+
+// What the create-a-player camera frames (GolfCamera_SwitchCrAPCamera).
+typedef enum FE_eCrAPCameraState {
+    CRAPCAM_IDLE = 0,           // the golfer (CAMSTATE_CRAP_IDLE)
+    CRAPCAM_FACE = 1,           // his face
+    CRAPCAM_2 = 2,              // a CAMSTATE_CRAP_2 shot
+    CRAPCAM_CLUBS = 3,
+    CRAPCAM_BALL = 4
+} FE_eCrAPCameraState;
+
 typedef struct CrAPState {
-    s32  nScreenKind;           // 0x000  the menu screen showing the golfer (a menu message sets
-                                //        it): 0 golfers in turn (gFEGolferCycle), 3 the CrAP
-                                //        screen, 4 none; picks the shot the CrAP camera frames
-                                //        (GolfCamera_ProcessFECamera)
-    s32  nCamIdleState;         // 0x004  the CrAP camera's idle state (FE_SetCrAPCameraIdleState):
-                                //        the camera kind GolfCamera_SwitchCrAPCamera gets, and it
-                                //        picks the idle clip (FE_CrapGetIdleAnim)
+    s32  nScreenKind;           // 0x000  the menu screen showing the golfer (FEScreenKind; a menu
+                                //        message sets it)
+    s32  nCamIdleState;         // 0x004  the create-a-player camera while the golfer idles
+                                //        (FE_eCrAPCameraState); it also picks the idle clip
+                                //        (FE_CrapGetIdleAnim)
     s32  nRenderState;          // 0x008  what the CrAP screen shows: 0 the golfer, 1 his clubs, 2
                                 //        the ball (FE_SetCrapRenderState)
     s32  nTempRenderState;      // 0x00C  a render state for the queued animation only: it takes
@@ -1102,7 +1119,7 @@ typedef struct CrAPState {
     u8   bUnread1;              // 0x084
     u8   bPinnedToSpot;         // 0x085  FE_CharPositionOverwrite holds the golfer at a set spot
     u8   bHidden;               // 0x086  the golfer is not updated or drawn (a menu message sets
-                                //        it; a change while nScreenKind is 3 calls
+                                //        it; a change on FESCREEN_CRAP calls
                                 //        FE_OnGolferHiddenChanged)
     u8   bRefreshGolfer;        // 0x087  the golfer's ball logo and textures are to be put on again
                                 //        (FE_setupStreaming sets it)

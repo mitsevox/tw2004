@@ -886,8 +886,8 @@ void GM_vGetCrAPItemUnlockText(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage534_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 535: the Create-A-Player camera's idle state (FE_SetCrAPCameraIdleState): 0 the
-// "Crap Idle" shot, 1 the "Crap Face" shot.
+// Menu message 535: the Create-A-Player camera's idle state (FE_SetCrAPCameraIdleState; an
+// FE_eCrAPCameraState).
 void GM_vSetCrAPCameraIdleState(MsgArg* pArgs, MsgArg* pResult) {
     FE_SetCrAPCameraIdleState(pArgs[0].i);
 }
@@ -1153,7 +1153,7 @@ void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 547: play one of UI sounds 11..18 at random, put the Create-A-Player camera back to
-// the "Crap Idle" shot (zoom reset, idle state 0), turn the menu golfer's animation calls off and
+// the "Crap Idle" shot (zoom reset, CRAPCAM_IDLE), turn the menu golfer's animation calls off and
 // make a random created golfer (FE_CrAP_RandomizeAll: part 12's entries 0..3 and 5..7 at their first choice,
 // a driver in hand, a random shirt, pants and shoes, then a random look, FE_CrAP_RandomizeFace), then work
 // out its equipment tiers again (FE_CrAP_UpdateUserAttributeMods).
@@ -1162,7 +1162,7 @@ void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
     CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     Gaud_PlayUISound((Misc_RandFunc(RANDOM_GAME) & 7) + 11);
     FE_ResetCrAPZoom();
-    FE_SetCrAPCameraIdleState(0);
+    FE_SetCrAPCameraIdleState(CRAPCAM_IDLE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Idle", gpCrAPState->nCamIdleState, 0, 0, 0);
     FE_CrAP_SetTriggerAnims(0);
     FE_CrAP_RandomizeAll(pProfile);
@@ -1177,7 +1177,7 @@ void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     FE_ResetCrAPZoom();
-    FE_SetCrAPCameraIdleState(1);
+    FE_SetCrAPCameraIdleState(CRAPCAM_FACE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Face", gpCrAPState->nCamIdleState, 0, 0, 0);
     FE_CrAP_SetTriggerAnims(0);
     FE_CrAP_RandomizeFace(pProfile);

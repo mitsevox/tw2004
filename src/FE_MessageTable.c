@@ -1309,34 +1309,34 @@ static void GM_vFEMessage25_Return1(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 26: hides the menu golfer (pArgs[0] nonzero) or shows him again
-// (gpCrAPState->bHidden). A change while the CrAP screen shows him (screen kind 3) calls
+// (gpCrAPState->bHidden). A change while the CrAP screen shows him (FESCREEN_CRAP) calls
 // FE_OnGolferHiddenChanged.
 static void GM_vHideCharacter(MsgArg* pArgs, MsgArg* pResult) {
     u8 bOld;
 
     bOld = gpCrAPState->bHidden;
     gpCrAPState->bHidden = pArgs[0].i;
-    if (bOld != gpCrAPState->bHidden && gpCrAPState->nScreenKind == 3) {
+    if (bOld != gpCrAPState->bHidden && gpCrAPState->nScreenKind == FESCREEN_CRAP) {
         FE_OnGolferHiddenChanged();
     }
 }
 
 // Front-end message 27: the menu screen showing the golfer is now pArgs[0]
-// (gpCrAPState->nScreenKind: 0 golfers in turn, 3 the CrAP screen, 4 none). Going to 0 from another
-// kind, or to 3 from another kind, clears the golfer cache (FE_vClearGolferCache); the golfer is
-// drawn through the offscreen buffer on kind 0 only (FE_SetOffscreenBufferRender).
+// (gpCrAPState->nScreenKind, an FEScreenKind). Going to FESCREEN_GOLFER_CYCLE or FESCREEN_CRAP from
+// another kind clears the golfer cache (FE_vClearGolferCache); the golfer is
+// drawn through the offscreen buffer on FESCREEN_GOLFER_CYCLE only (FE_SetOffscreenBufferRender).
 static void GM_vSetCharState(MsgArg* pArgs, MsgArg* pResult) {
     s32 nOld;
 
     nOld = gpCrAPState->nScreenKind;
     gpCrAPState->nScreenKind = pArgs[0].i;
-    if (nOld != 0 && gpCrAPState->nScreenKind == 0) {
+    if (nOld != FESCREEN_GOLFER_CYCLE && gpCrAPState->nScreenKind == FESCREEN_GOLFER_CYCLE) {
         FE_vClearGolferCache();
     }
-    if (gpCrAPState->nScreenKind == 3 && nOld != 3) {
+    if (gpCrAPState->nScreenKind == FESCREEN_CRAP && nOld != FESCREEN_CRAP) {
         FE_vClearGolferCache();
     }
-    if (gpCrAPState->nScreenKind == 0) {
+    if (gpCrAPState->nScreenKind == FESCREEN_GOLFER_CYCLE) {
         FE_SetOffscreenBufferRender(1);
     } else {
         FE_SetOffscreenBufferRender(0);
@@ -2735,7 +2735,7 @@ static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 152: sets the menu golfer's bDimmed (gpCrAPState) to pArgs[0]: while it is set
-// FEgolferanim.c dims him (his alpha at most gFEDimAlphaMax; on screen kind 1 all-zero lighting).
+// FEgolferanim.c dims him (his alpha at most gFEDimAlphaMax; on FESCREEN_1 all-zero lighting).
 // FEgolferanim.c also clears it.
 static void GM_vSetGolferDimmed(MsgArg* pArgs, MsgArg* pResult) {
     gpCrAPState->bDimmed = pArgs[0].i;

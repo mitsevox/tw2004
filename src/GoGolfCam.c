@@ -2718,13 +2718,13 @@ void GolfCamera_ProcessFECamera(CameraController_t* pView, int nPlayer) {
         && (pView->script.nModeStep != gpCrAPState->pShown->nGolferId || (f32)pView->script.nModeState
             != gpCrAPState->nScreenKind)) {
         switch (gpCrAPState->nScreenKind) {
-        case 0:
+        case FESCREEN_GOLFER_CYCLE:
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_GOLFER, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_GOLFER, NULL);
             }
             break;
-        case 1:
+        case FESCREEN_1:
             if (Character_IsLeftHanded(gpCrAPState->pShown->pChar)) {
                 pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_1_LEFTY, pView->pSwingShot);
                 if (pShot == NULL) {
@@ -2737,19 +2737,19 @@ void GolfCamera_ProcessFECamera(CameraController_t* pView, int nPlayer) {
                 }
             }
             break;
-        case 2:
+        case FESCREEN_2:
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_2, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_2, NULL);
             }
             break;
-        case 3:
+        case FESCREEN_CRAP:
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, NULL);
             }
             break;
-        case 4:
+        case FESCREEN_4:
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_4, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_4, NULL);
@@ -2781,8 +2781,8 @@ void GolfCamera_SwitchCrAPCamera(CameraController_t* pView, char* szName, int nS
     char c;
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    if (bForce && (nShot == 0 || nShot == 2)) {
-        nShot = 1;
+    if (bForce && (nShot == CRAPCAM_IDLE || nShot == CRAPCAM_2)) {
+        nShot = CRAPCAM_FACE;
     }
     pShot = NULL;
     if (szName != NULL) {
@@ -2796,15 +2796,15 @@ void GolfCamera_SwitchCrAPCamera(CameraController_t* pView, char* szName, int nS
         }
     }
     if (pShot == NULL) {
-        if (nShot == 0) {
+        if (nShot == CRAPCAM_IDLE) {
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, NULL);
-        } else if (nShot == 1) {
+        } else if (nShot == CRAPCAM_FACE) {
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_FACE, NULL);
-        } else if (nShot == 2) {
+        } else if (nShot == CRAPCAM_2) {
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_2, NULL);
-        } else if (nShot == 3) {
+        } else if (nShot == CRAPCAM_CLUBS) {
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_CLUBS, NULL);
-        } else if (nShot == 4) {
+        } else if (nShot == CRAPCAM_BALL) {
             pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_BALL, NULL);
         } else {
             pShot = NULL;
