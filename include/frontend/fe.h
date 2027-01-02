@@ -537,23 +537,22 @@ void FE_MakeCameoMoviePath(char* pName, char* pPath);   // "data/movies/cameos/<
 // A movie's skip test for LLVideo.c's LLVideo_PlayFile (whose arguments it ignores): any button.
 u8   FE_IsMovieSkipPressed(struct Video* pVideo, int nArg);
 
-void FE_CrAP_TurnOnPart(s16 category, int subCategoryIndex, int entryNum);    // FE_CrAPDB.c
-int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor);    // FE_CrAPDB.c
-s32  FE_CrAP_CollectSponsorshipItems(void);         // FE_CrAPDB.c
 // FE_CrAPDB.c
+void FE_CrAP_TurnOnPart(s16 category, int subCategoryIndex, int entryNum);
+int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor);
+s32  FE_CrAP_CollectSponsorshipItems(void);
 void FE_CrAP_GetSponsorshipItemInfo(int itemID, s16* sponsorID, s32* cashBonus, char* itemName);
-void FE_CrAP_GetSponsorName(s16 sponsorID, char* name);      // FE_CrAPDB.c
-// FE_CrAPDB.c
+void FE_CrAP_GetSponsorName(s16 sponsorID, char* name);
 s32  FE_CrAP_GetFirstThreeItemsWithLockModeAndVal(s32 mode, s32 val, char* itemName1, char* itemName2,
                                                   char* itemName3);
-// FE_CrAPDB.c: the EA Sports Bio screens' messages
+// fe_hints.c: the EA Sports Bio screens' messages
 void FE_SendHintInt(int nMsg, s32 nA);
 void FE_SendHintIntString(int nMsg, s32 nA, char* szB);
 void FE_SendHintIntStringInt(int nMsg, s32 nA, char* szB, s32 nC);
 int  FE_SendHintString(char* sz, int nMsg);
 void FE_SendHint7Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, f32 fG);
 void FE_SendHint10Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, s32 nG, s32 nH, s32 nI,
-                 s32 nJ);
+                       s32 nJ);
 void FE_CrAP_InitModule(void);
 void FE_CrAP_CloseModule(void);
 void FE_CrAP_SetTriggerAnims(u8 val);
