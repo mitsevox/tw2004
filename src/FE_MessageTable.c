@@ -41,7 +41,7 @@ static void GM_vSelectSingleHole(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetHoleSet(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetGolferAttribute(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult);
-static void GetGolferName(int nGolfer, char* szName);
+static void GetGolferName(int golfer, char* name);
 static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult);
@@ -1185,18 +1185,18 @@ static void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult) {
     GetGolferName(pArgs[0].i, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// The golfer's full name into szName: First "Nick" Last, or First Last when his nickname is "NA" or
+// The golfer's full name into name: First "Nick" Last, or First Last when his nickname is "NA" or
 // shorter than two characters. Golfer 18's nickname is left out.
-static void GetGolferName(int nGolfer, char* szName) {
+static void GetGolferName(int golfer, char* name) {
     BOOL bHasNickname;
-    GolferData_t* pGolfer;
+    GolferData_t* golferData;
 
-    pGolfer = FE_spGetGolfer(nGolfer);
-    bHasNickname = strcmp(pGolfer->nname, "NA") != 0 && strlen(pGolfer->nname) > 1 && nGolfer != 18;
+    golferData = FE_spGetGolfer(golfer);
+    bHasNickname = strcmp(golferData->nname, "NA") != 0 && strlen(golferData->nname) > 1 && golfer != 18;
     if (bHasNickname) {
-        sprintf(szName, "%s \"%s\" %s", pGolfer->fname, pGolfer->nname, pGolfer->lname);
+        sprintf(name, "%s \"%s\" %s", golferData->fname, golferData->nname, golferData->lname);
     } else {
-        sprintf(szName, "%s %s", pGolfer->fname, pGolfer->lname);
+        sprintf(name, "%s %s", golferData->fname, golferData->lname);
     }
 }
 
@@ -1205,8 +1205,8 @@ static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 18: a custom round of four holes: Bay Hill's 17th, Bethpage Black's 4th, Emerald Dragon's 2nd
-// and Wallaby Creek's 9th. In the demo of Pebble Beach's 18th all 18 holes are that one instead, with the
-// commentary off.
+// and Wallaby Creek's 9th. The other case, all 18 holes Pebble Beach's 18th, is for a staged demo that no
+// code turns on.
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     s32 i;
 
@@ -1236,7 +1236,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bCustomRound = 1;
 }
 
-// FE message 19: 1 in the demo set-up, else 0.
+// FE message 19: whether this is the demo set-up: always 0, as no code turns it on.
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (gSession.uFlags & SESSION_DEMO_SETUP) != 0;
 }
@@ -1282,7 +1282,7 @@ static void GM_vFEMessage25_Return1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// FE message 26: hides the golfer the menus show (pArgs[0] not 0), or shows him again (0).
+// FE message 26: hides the menu golfer (pArgs[0] not 0), or shows him again (0).
 static void GM_vHideCharacter(MsgArg* pArgs, MsgArg* pResult) {
     u8 bWasHidden = gpCrAPState->bHidden;
 
@@ -1316,7 +1316,7 @@ static void GM_vGetGolferLastName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pResult->p)->pStr, FE_spGetGolfer(pArgs[0].i)->lname);
 }
 
-// FE message 29: the name of profile pArgs[3] (0..3) saved on the memory card in port pArgs[1], slot
+// FE message 29: the name of profile pArgs[3] (0 to 3) saved on the memory card in port pArgs[1], slot
 // pArgs[2], into the text pArgs[0].
 static void GM_vMCGetUserName(MsgArg* pArgs, MsgArg* pResult) {
     GolfMemCard_t state;
@@ -1365,7 +1365,7 @@ static void GM_vMCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 35: loads the profile named pArgs[3] from the memory card in port pArgs[0], slot pArgs[1],
-// into profile slot pArgs[2]. Answers 1, or the card error; the slot counts as loaded either way.
+// into player slot pArgs[2]. Answers 1, or the card error; the slot counts as loaded either way.
 static void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
     MC_ArgsLoadT args;
     s32 nError;
@@ -1382,8 +1382,8 @@ static void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 36: saves profile slot pArgs[2] to the memory card in port pArgs[0], slot pArgs[1]. Answers
-// 1, or the card error.
+// FE message 36: saves player slot pArgs[2]'s profile to the memory card in port pArgs[0], slot pArgs[1].
+// Answers 1, or the card error.
 static void GM_vMCSaveUser(MsgArg* pArgs, MsgArg* pResult) {
     MC_ArgsSaveT args;
     s32 nError;
@@ -1780,8 +1780,8 @@ static void GM_vGetBioLines(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 69: the profile being worked on gives its created golfer model pArgs[1], and its player plays
-// him. pArgs[0] is not read.
+// FE message 69: the current profile's created golfer gets model pArgs[1], and its player plays him.
+// pArgs[0] is not read.
 static void GM_vSaveGolferModel(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int playerID = gpFEProfile->nSlot;
@@ -2064,8 +2064,8 @@ static void GM_vAddHoleToRound(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage89_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// FE message 90: the menus now work on profile slot pArgs[0]. When the golfer shown has the
-// one of the two models that wear a created golfer's look, he takes that profile's.
+// FE message 90: the menus now work on player slot pArgs[0]'s profile. When the menu golfer has one of the
+// two models that wear a created golfer's look, he takes that profile's.
 static void GM_vSetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nSlot = pArgs[0].i;
     if (gpCrAPState->pShown->pChar != NULL &&
@@ -2075,7 +2075,7 @@ static void GM_vSetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 91: the profile slot the menus work on.
+// FE message 91: the player slot whose profile the menus work on.
 static void GM_vGetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpFEProfile->nSlot;
 }
@@ -2118,7 +2118,7 @@ static void GM_vIsControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gUIState.aPadsAssigned[pArgs[0].i];
 }
 
-// FE message 97: controller pArgs[0] (0..3) is free again: no player has it.
+// FE message 97: controller pArgs[0] (0 to 3) is free again: no player has it.
 static void GM_vClearControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     s32 nController = pArgs[0].i;
 
@@ -2253,9 +2253,8 @@ static void GM_vGetProfileDoubleBogeys(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].nDoubleBogeys;
 }
 
-// FE message 118: the player of the profile being worked on changes to the next of the four shirts that
-// neither he nor a player before him with the same golfer model wears, and the golfer shown is dressed
-// again.
+// FE message 118: the current profile's player changes to the next of the four shirts that neither he nor a
+// player before him with the same golfer model wears, and the menu golfer is dressed again.
 static void GM_vNextShirt(MsgArg* pArgs, MsgArg* pResult) {
     u8 shirtsAvailable[NUM_SHIRTS] = {1, 1, 1, 1};
     int i;
@@ -2285,7 +2284,7 @@ static void GM_vNextShirt(MsgArg* pArgs, MsgArg* pResult) {
     Character_RequestClothesUpdateFE(gpCrAPState->pShown->nIndex);
 }
 
-// FE message 119: the pin position of every hole is pArgs[0] (0..3); -1 is position 0.
+// FE message 119: the pin position of every hole is pArgs[0] (0 to 3); -1 is position 0.
 static void GM_vSetPinSet(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nPinSet = pArgs[0].i;
 }
@@ -2347,8 +2346,8 @@ static void GM_vGetGolferClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage126_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// FE message 127: puts club pArgs[1] into player pArgs[0]'s bag, or takes it out; not in the demo set-up.
-// A created golfer keeps the new bag, and so does any golfer on the ladder.
+// FE message 127: puts club pArgs[1] into player pArgs[0]'s bag, or takes it out. A created golfer keeps the
+// new bag, and so does any golfer on the ladder.
 static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
     GolferData_t* pGolfer;
     s32 nClub;
@@ -3763,7 +3762,7 @@ static void GM_vSetNoWindyTeePreshotOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 239: the club's trail during the swing, pArgs[0]: 1 on, 2 off.
+// FE message 239: the swing aid, the club's trail during the swing, pArgs[0]: 1 on, 2 off.
 static void GM_vSetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
@@ -3905,7 +3904,7 @@ static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 246: the line that shows a putt's break: 1 on, 2 off.
+// FE message 246: the putt's break line: 1 on, 2 off.
 static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
     case 1:
@@ -4001,7 +4000,7 @@ static void GM_vGetSpinControlOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 254: the level message 242 sets: 1 for level 5, 2 to 6 for levels 0 to 4.
+// FE message 254: the level message 242 sets: 1 the highest, 2 the lowest, 3 to 6 from low to high.
 static void GM_vGetMenuOnlyLevel(MsgArg* pArgs, MsgArg* pResult) {
     switch ((s8)gSession.options.nMenuOnlyLevel) {
     case 5:
@@ -5110,8 +5109,8 @@ static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_FAILED);
 }
 
-// FE message 629: gives the profile what linking a Game Boy Advance unlocks, the first 18 rewards and some
-// create-a-player items. 1, or 0 when it has them already.
+// FE message 629: gives the current profile what linking a Game Boy Advance unlocks: Tiger's Dream 18, all
+// 18 rewards and some create-a-player items. 1, or 0 when it has them already.
 static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
@@ -5234,8 +5233,6 @@ static void GM_vGbaIsLinkFailed(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGbaResumeLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_IDLE);
 }
-
-// ---- the EA Sports Bio screens ----
 
 // FE message 614: asks for the EA Sports Bio's games, from number pArgs[0] on, and picks game pArgs[1].
 // The list comes on the next frame.

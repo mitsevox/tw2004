@@ -251,8 +251,8 @@ typedef struct AttributeLevelUp {
 // and cleared by FE_InitManager).
 typedef struct FEProfile {
     u8  bAwardReplay;           // 0x00000  the replay played is a trophy ball's
-                                //          (GM_vShowAwardReplay); with game mode 10 the menus then
-                                //          start in mode 27
+                                //          (GM_vShowAwardReplay); with GM_Replay_mode the
+                                //          menus then start in FE_MODE_AWARD_REPLAY
     s8  nMenuScriptValue1;      // 0x00001  -1 when it is set up; only menu messages 267 and 268 read and set
                                 //          it
     s8  nSlot;                  // 0x00002  the player slot whose profile it is
@@ -270,13 +270,13 @@ typedef struct FEProfile {
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
     // The day's sale items (FE_CrAP_UpdateSaleInfo, seeded from today's date), per gender and sale category
-    // (FE_GetSaleIDFromSaleCategory): a part picked at random, then up to five of its assets as list
-    // entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
+    // (FE_GetSaleIDFromSaleCategory): an asset category picked at random, then up to five of its assets
+    // (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
     s32 nDateSeed;              // 0x10644  the seed (today's date, packed)
-    s16 aSalePart[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES];     // 0x10648  the part on sale
-    s16 aSaleEntry[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];    // 0x10654  its
-                                //          items' list entries
-    s16 aSaleChoice[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];  // 0x10690  and choices
+    s16 aSaleAssetCategories[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES];   // 0x10648  a CRAP_CATEGORY_*
+    // 0x10654  each item's subcategory in it, and 0x10690  its place in that
+    s16 aSaleSubcategories[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];
+    s16 aSaleEntryNums[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];
     u8  unk106CC[0x106D0 - 0x106CC];
     u64 uSquareHash;            // 0x106D0  the hash of "__LogoSquare" (the square logo's texture)
     u64 uRectHash;              // 0x106D8  the hash of "__LogoRect"
@@ -622,7 +622,7 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile);
 void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesirable);
 void FE_CrAP_RandomizeFace(SaveProfile* pProfile);
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile);
-// Put a random choice on a part; they return it
+// Put on a random choice from a category; they return it
 int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 category, int defaultPercent);
 int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 category, int subcategory,
                                                      int defaultPercent);
@@ -646,7 +646,6 @@ void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay);
 void FE_vInitModule(void);
 void FE_vCloseModule(void);
 void FE_CrAP_EquipDefaults(void);
-void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queueing a movie
 
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
 

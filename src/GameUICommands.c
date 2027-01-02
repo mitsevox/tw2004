@@ -259,8 +259,8 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult);
 
 // This file's helpers.
 static u8   IG_IsControllerInPlay(int nController);
-static void OnlineGolf_OnEndOfGame(int a, int b);
-static void OnlineGolf_SendChatData(int nPlayer, char* sz);
+static void OnlineGolf_OnEndOfGame(int nUnused1, int nUnused2);
+static void OnlineGolf_SendChatData(PlayerNumber_t ePlayerID, char* msg);
 static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode);
 static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode);
 static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode);
@@ -758,7 +758,8 @@ static void GM_vGetScoringMethod(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetScoringType();
 }
 
-// Message 23: the seconds spent on the hole so far.
+// Message 23: the seconds since the last frame of play or the hole's restart, not since the hole began: 0
+// during play.
 static void GM_vGetElapsedTimeSeconds(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetElapsedHoleTime();
 }
@@ -797,9 +798,9 @@ static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[gPlayers[pArgs[0].i].PlayerID].nCurrentCash;
 }
 
-// Message 27: whether there is nothing more to watch after player pArgs[0]'s shot. The camera must have
-// played its shots out and, if it is on the golfer, the golfer must be done or almost done. A golfer who
-// isn't reacting, tapping in or taking the ball out of the hole is not waited for at all.
+// Message 27: whether there is nothing more to watch after player pArgs[0]'s shot. Always so unless the
+// golfer is reacting, tapping in or taking the ball out of the hole. Then the camera must have played its
+// shots out and, if it is on the golfer, the golfer must be done or almost done.
 static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     u8 postShotCamDone;
     u8 camTrackingPlayer;
@@ -1699,8 +1700,8 @@ static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Message 113: the pause menu has closed: the game and its sound go on, and a lesson starts over
-// unless the screen is fading out.
+// Message 113: the pause menu has closed: the sound goes on, and unless the screen is fading out the game
+// does too and a lesson starts over.
 static void GM_vPauseMenuClosed(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_Pause(0);
     GUI_PauseMenuClosed();
@@ -2920,8 +2921,8 @@ s32 GM_GetNumHolesRemainingInRound(void) {
     return n;
 }
 
-// The game has ended, for an online game. Empty: there is no online play.
-static void OnlineGolf_OnEndOfGame(int a, int b) {
+// Called when the player leaves an online game. Empty: there is no online play.
+static void OnlineGolf_OnEndOfGame(int nUnused1, int nUnused2) {
 }
 
 // Whether this is an online game. There is no online play.
@@ -2929,8 +2930,8 @@ u8 OnlineGolf_bIsOnlineGame(void) {
     return 0;
 }
 
-// Sends the chat text sz from player nPlayer to the others. Empty: there is no online play.
-static void OnlineGolf_SendChatData(int nPlayer, char* sz) {
+// Sends the chat text msg from player ePlayerID to the others. Empty: there is no online play.
+static void OnlineGolf_SendChatData(PlayerNumber_t ePlayerID, char* msg) {
 }
 
 // Say a line of one of the reward commentary's lists (messages 158 and 193).

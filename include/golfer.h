@@ -42,10 +42,6 @@ enum {
 #define CREATED_GOLFER_MODEL_MALE   7
 #define CREATED_GOLFER_MODEL_FEMALE 29
 
-// The models (GolferData_t.modelID, Character.nGolferId) that wear a created golfer's look.
-#define CREATED_GOLFER_MODEL_MALE   7
-#define CREATED_GOLFER_MODEL_FEMALE 29
-
 // Who controls a player (Player.Controller, GAME_GLOBALS_t.nController).
 typedef enum PlayerCtrl_t {
     PLR_CONTROLLER_1a_e = 0,    // the console's four controller ports
