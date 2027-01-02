@@ -641,7 +641,8 @@ static void GO_vRenderInGame(void) {
                 }
             }
         }
-        // a view that does not draw its golfer hides the golfer until the view is done
+        // a view that does not draw its golfer hides the golfer until the characters and their shadows are
+        // drawn
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
             gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags |=
                 CHARACTER_HIDDEN;
@@ -656,9 +657,9 @@ static void GO_vRenderInGame(void) {
         GO_RunViewResumeHooks();
         Character_PreRenderAll();
         SKN_DrawBoneTris(viewport);
-        // The golfers' shadows are drawn into the shadow texture here, and laid on the ground once the
-        // characters are drawn: those in view, except a hidden or undrawn golfer's and that of the one
-        // the view's camera leaves out.
+        // The shadow of the golfer the view follows is drawn into the shadow texture here, and laid on the
+        // ground once the characters are drawn, when it is in view, unless the golfer is hidden or not drawn
+        // or the view's camera leaves the golfer out. Character_ClipTest puts every other golfer out of view.
         if (!gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
                 Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
