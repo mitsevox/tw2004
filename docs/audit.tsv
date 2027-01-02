@@ -26,7 +26,7 @@ DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	done	f7d8c1b3	claude-review
 DynObjBallHit.c	done	8ca3bdd2	claude-review
 EASB.c	done	540a4041	claude-review
-EASBStorage.c	open		
+EASBStorage.c	done	e4823f76	claude-review
 EASportsBio.c	done	75e5d9b3	claude-review
 Earnings.c	open		
 Expert.c	done	3e22b808	claude-review
