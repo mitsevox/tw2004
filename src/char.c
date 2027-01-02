@@ -2068,7 +2068,7 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
 // every character whose body or shadow is in view (nClipResult or nShadowClipResult not
 // CLIP_OUT_OF_VIEW), that is not the player CameraController_GetClippedGolfer names, has none of
 // bit 0x1000, CHARACTER_NOT_DRAWN and CHARACTER_HIDDEN in uCharFlags and is not posed yet (bPosed 0)
-// gets its skins posed on its model (SKN_PoseCharacter).
+// gets its skins posed on its model (CharacterRender_PreRender).
 void Character_PreRenderAll(void) {
     int i;
     int iPlayer2Clip;
@@ -2095,12 +2095,12 @@ void Character_PreRenderAll(void) {
         // fake match: the original turns bPreRender into 0/1 again (neg; or; srwi)
         bPreRender = bPreRender != 0;
         if (bPreRender && gCharacters[i]->bPosed == 0) {
-            SKN_PoseCharacter(gCharacters[i], 0);
+            CharacterRender_PreRender(gCharacters[i], 0);
         }
     }
 }
 
-// Draws every character (SKN_DrawCharacter with uFlags) that is in view (nClipResult not
+// Draws every character (CharacterRender_Render with uFlags) that is in view (nClipResult not
 // CLIP_OUT_OF_VIEW), is not the player CameraController_GetClippedGolfer names, has neither
 // CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN, and, when uFlags has SKIN_DRAW_LIGHT_SET_3, is a
 // golfer. CharacterRender_RenderSetup first; nothing when no character is made.
@@ -2116,7 +2116,7 @@ void Character_RenderAll(u32 uFlags) {
                 && iPlayer2Clip != gCharacters[i]->nPlayer &&
                 !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN)) &&
                 (Character_IsGolfer(gCharacters[i]) || (uFlags & SKIN_DRAW_LIGHT_SET_3) == 0)) {
-                SKN_DrawCharacter(gCharacters[i], uFlags);
+                CharacterRender_Render(gCharacters[i], uFlags);
             }
         }
     }
@@ -2296,7 +2296,7 @@ static Character* Character_Add(Character* pChar) {
 
 // Starts the characters for a round (GO_vInitIG): the dynamic texture pool, IK on, blend trees of
 // up to six clips (four in split screen, gMaxBlendClips), the animation stream, the skin parts (every
-// copy changed together) and the skin meshes of each view (SKN_InitTris).
+// copy changed together) and the skin meshes of each view (CharacterRender_InitModule).
 void Character_InitIG(void) {
     int n;
     CharacterSkin_Init();
@@ -2310,13 +2310,13 @@ void Character_InitIG(void) {
     AnimStream_Init();
     SkinPart_Init();
     SkinPart_SetChangeAllCopies(1);
-    SKN_InitTris();
+    CharacterRender_InitModule();
 }
 
 // Shuts down what Character_InitIG started: the skin meshes, the skin parts, the animation stream
 // and the dynamic texture pool.
 void Character_CloseIG(void) {
-    SKN_ShutdownTris();
+    CharacterRender_CloseModule();
     SkinPart_Shutdown();
     AnimStream_Close();
     CharacterSkin_Close();

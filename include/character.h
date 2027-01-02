@@ -894,7 +894,7 @@ typedef struct Character {
                                 //         vSphereCentre and fSphereRadius are its centre and half
                                 //         its diagonal
     u8    unk1694[0x1698 - 0x1694];
-    s32   bPosed;               // 0x1698  1 once SKN_PoseCharacter has posed its skins (0 for a
+    s32   bPosed;               // 0x1698  1 once CharacterRender_PreRender has posed its skins (0 for a
                                 //         character found by id); cleared when an update is skipped
     s32   nClubClass;           // 0x169C  the club class for clip lookups (Char_SetClip; 1 looks up as 0)
     s32   nClubHeadBone;        // 0x16A0  bone 0x53's index: the club head (the swing trail's end)

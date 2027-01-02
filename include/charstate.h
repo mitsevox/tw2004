@@ -727,19 +727,19 @@ void  SKN_SetChannelMatrices(Skin* pSkin, int nView);
 void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
 void  CharacterRender_StartNewFrame(void);
 void  CharacterRender_RenderSetup(u32 flags);
-void  SKN_PoseCharacter(Character* pChar, int nUnused);
-void  SKN_DrawCharacter(Character* pChar, u32 uFlags);  // SKIN_DRAW_*
+void  CharacterRender_PreRender(Character* pChar, int nUnused);
+void  CharacterRender_Render(Character* pChar, u32 uFlags); // SKIN_DRAW_*
 void  SKN_DrawCharacterParts(Character* pChar);         // all but the shadow, with its club's
 void  SKN_DrawClubParts(Character* pChar);
-void  SKN_InitTris(void);                               // SKN_DrawBoneTri's meshes
-void  SKN_ShutdownTris(void);
+void  CharacterRender_InitModule(void);                 // SKN_DrawBoneTri's meshes
+void  CharacterRender_CloseModule(void);
 void  SKN_DrawBoneTris(int nView);
 
 // CharRend.c's render wrappers: the viewport, and the lights an environment lights the scene with.
 void  RC_ApplyCurrentViewport(void);                    // draw to the current render context's viewport
 void  LI_vApplyLightingEnvironment(struct LI_SLightingEnvironment* spLightingEnvironment_p);
 
-// SKN_DrawCharacter's uFlags.
+// CharacterRender_Render's uFlags.
 #define SKIN_DRAW_SHADOW       2        // only the "shadow" parts
 #define SKIN_DRAW_LIGHT_SET_3  4        // lit by LF_ENV_DEFAULT, not by the course's lighting;
                                         // Character_RenderAll then draws golfers only

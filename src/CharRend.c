@@ -1,6 +1,6 @@
-// CharRend.c: draws the characters. SKN_PoseCharacter builds a character's skin and its club's for the
-// frame, SKN_DrawCharacter lights and draws them (or only their shadow parts). Small functions of the
-// lights, shader objects and viewport follow.
+// CharRend.c: draws the characters. CharacterRender_PreRender poses a character's skin and its club's for
+// the frame, CharacterRender_Render lights and draws them (or only their shadow parts). Small functions of
+// the lights, shader objects and viewport follow.
 
 #include "game_types.h"
 #include "engine.h"
@@ -124,7 +124,7 @@ static f32 CharRend_OrderConstants(f32 x) {     // fake match: never called, put
 // by LF_ENV_CHARACTERS with the character's lighting entry for this course (SKN_GetLightCourse). The
 // lights' brightness is 0.5 plus half the ground's light under the character (Ter_GetAmbientLight).
 // Clipping is off either way.
-void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
+void CharacterRender_Render(Character* pChar, u32 uFlags) {
     static f32 vShadowColor[4] = { 128.0f, 128.0f, 128.0f, 128.0f };
     f32 vPos[3];
     f32 vColor[4];
@@ -200,7 +200,7 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     LI_ResetLights();
 }
 
-// The course whose lighting entry SKN_DrawCharacter lights a character with: the
+// The course whose lighting entry CharacterRender_Render lights a character with: the
 // current course, except on course 7 (the target games), where the hole (from 0) picks: 0 itself,
 // 1-7 courses 22, 23, 13, 9, 16, 20 and 8, 15-17 course 24, any other 13.
 static int SKN_GetLightCourse(void) {
@@ -240,7 +240,7 @@ static int SKN_GetLightCourse(void) {
 // type 3 only), builds its matrices from the model's and points its drawn channels at them (override
 // table nView); then the same for its current club's skin, from the club bone (SKEL_BONE_IGDRIVER)
 // on. Sets bPosed, except for player 1000. nUnused: every caller passes 0.
-void SKN_PoseCharacter(Character* pChar, int nUnused) {
+void CharacterRender_PreRender(Character* pChar, int nUnused) {
     Skin* pClub;
 
     if (gSession.nSplitScreen == 0 || gSession.nGameType == GAMESTATE_FE_RUN) {
@@ -266,7 +266,7 @@ void SKN_PoseCharacter(Character* pChar, int nUnused) {
 
 // Sets up SKN_DrawBoneTri's mesh objects, one per view: SD_TYPE_PRELIT_TEXTURED_LINE, with
 // room for 3 vertices and 1 draw.
-void SKN_InitTris(void) {
+void CharacterRender_InitModule(void) {
     DynRenderSize size;
     int i;
 
@@ -278,7 +278,7 @@ void SKN_InitTris(void) {
 }
 
 // Frees SKN_DrawBoneTri's mesh objects.
-void SKN_ShutdownTris(void) {
+void CharacterRender_CloseModule(void) {
     int i;
 
     for (i = 0; i < VIEWCONTROLLER_NUM_COURSE_VIEWS; i++) {

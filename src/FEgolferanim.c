@@ -855,7 +855,7 @@ void FE_vUpdateGolferAll(void) {
         CharacterRender_StartNewFrame();
         Character_UpdateAnimation(gpCrAPState->pShown->pChar, 1, 1.0f / 60.0f);
         if (gpCrAPState->pShown->pChar->bPosed == 0) {
-            SKN_PoseCharacter(gpCrAPState->pShown->pChar, 0);
+            CharacterRender_PreRender(gpCrAPState->pShown->pChar, 0);
         }
         LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
         if (gpCrAPState->pShown->pChar->pCourseLights != NULL) {
