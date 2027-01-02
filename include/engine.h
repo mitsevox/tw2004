@@ -1283,19 +1283,24 @@ u16  TexAnim_FindOrAdd(f32 fSpeedU, f32 fSpeedV, f32 fSteps, f32 fStepSize);
 f32  TexAnim_GetTime(void);
 void TexAnim_RemoveAll(void);
 
-// A shader object that scrolls its texture (SD_TYPE_PRELIT_UV_ANIMATION,
-// GoShaderObject_PrelitUVAnimation_Gc.c): a DynRenderObject with its own texture matrix.
+// What a shader object of SD_TYPE_PRELIT_UV_ANIMATION (GoShaderObject_PrelitUVAnimation_Gc.c), which scrolls
+// its texture, keeps: a dynamic rendering buffer and a texture matrix of its own.
+typedef struct SD_SShaderObjectData_PrelitUVAnimation_Dynamic {
+    DynRenderBuffer* pBuf;          // 0x0
+    f32   (*pMtx)[4];               // 0x4  2x4
+} SD_SShaderObjectData_PrelitUVAnimation_Dynamic;
+
+// The object as its type's hooks see it.
 typedef struct PrelitUVObject {
     s32   nType;                    // 0x00  its type
-    DynRenderBuffer* pBuf;          // 0x04
-    f32   (*pMtx)[4];               // 0x08  2x4
+    SD_SShaderObjectData_PrelitUVAnimation_Dynamic data;    // 0x04
 } PrelitUVObject;
 
-// One frame's geometry for a PrelitUVObject, with its scroll.
-typedef struct PrelitUVFill {
+// One frame's geometry for a PrelitUVObject, and how its texture scrolls.
+typedef struct SD_SShaderObjectRefreshData_PrelitUVAnimation_Dynamic {
     DynRenderFill fill;             // 0x00
     TexAnim anim;                   // 0x18
-} PrelitUVFill;
+} SD_SShaderObjectRefreshData_PrelitUVAnimation_Dynamic;
 
 // A render surface's type: its slot is free, it is the screen, or it has a buffer of its own.
 #define RENDERSURFACE_TYPE_FREE   0
