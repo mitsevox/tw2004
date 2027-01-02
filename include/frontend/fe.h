@@ -285,28 +285,36 @@ extern u32 gFEBackupAramAddr;   // their ARAM address while they are there (0: n
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) -----------------------------------
 
-// A state of the golfer loader (gFEStreamStates): run by FE_StreamUpdateState.
-typedef struct FEGolferState {
-    void (*pfnEnter)(void);     // 0x00
-    void (*pfnUpdate)(void);    // 0x04  every frame
-    void (*pfnExit)(void);      // 0x08
-    void (*pfnAbort)(void);     // 0x0C  FE_StreamInterruptState
-    s32  nNext;                 // 0x10  the state that follows it
-} FEGolferState;
-LAYOUT_ASSERT(FEGolferState, 0x14);
+// The states of the golfer loader.
+typedef enum FE_eCharStreamState {
+    FESTREAM_NONE = 0,          // does nothing; the loader never enters it
+    FESTREAM_IDLE = 1,          // waits for a golfer to load
+    FESTREAM_SKIN = 2,          // streams his file in
+    FESTREAM_TEXTURES = 3,      // dresses him and loads his textures
+    FESTREAM_SWAP_TEXTURES = 4, // dresses the golfer already shown again and loads the new textures
+    FESTREAM_NUM_STATES = 5
+} FE_eCharStreamState;
 
-#define FE_NUM_GOLFER_STATES 5  // state 0 is empty
+// One state's functions (gFEStreamStates). FE_StreamUpdateState runs them; the argument is not used.
+typedef struct FEStreamState {
+    void (*pfnInit)(void* pData);       // 0x00
+    void (*pfnUpdate)(void* pData);     // 0x04  every frame
+    void (*pfnClose)(void* pData);      // 0x08
+    void (*pfnInterrupt)(void* pData);  // 0x0C  FE_StreamInterruptState
+    s32  nNext;                 // 0x10  the state that follows it
+} FEStreamState;
+LAYOUT_ASSERT(FEStreamState, 0x14);
 
 // The golfer loader's state machine (gFEStreamStateMgr).
-typedef struct FEGolferMachine {
+typedef struct FEStreamStateMgr {
     s32 nNext;                  // 0x0  the state after this one
-    s32 nState;                 // 0x4  the running state (0: stopped)
+    s32 nState;                 // 0x4  the running state
     u8  bDone;                  // 0x8  the state is finished: go to nNext
-    u8  bEnter;                 // 0x9  the state's pfnEnter is still to run
-    u8  bAbort;                 // 0xA  set by FE_StreamInterruptState
+    u8  bInitPending;           // 0x9  the state's pfnInit is still to run
+    u8  bInterrupted;           // 0xA  the state is to give up what it is loading
     u8  bPaused;                // 0xB
-} FEGolferMachine;
-LAYOUT_ASSERT(FEGolferMachine, 0xC);
+} FEStreamStateMgr;
+LAYOUT_ASSERT(FEStreamStateMgr, 0xC);
 
 void FE_lite_vRegisterStreamClients(void);
 
@@ -576,10 +584,10 @@ extern s32 gMCCurrentFileType;          // set by MC_SetCurrentFileType: the gMC
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) ------------------------------------
 
-void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB);   // show golfer nGolfer
+void FE_setupStreaming(int midModel, int nOtherModelA, int nOtherModelB);   // show golfer midModel
 void FE_StreamStopAllStreaming(void);
-u8   FE_PauseFECharStreaming(u8 bPaused);   // pause the golfer loader (or not); the old setting
-int  FE_StreamGetCurrentState(void);
+u8   FE_PauseFECharStreaming(u8 pause);     // pause the golfer loader; the old setting
+FE_eCharStreamState FE_StreamGetCurrentState(void);
 void FE_vClearGolferCache(void);
 void FE_ResetCrAPZoom(void);
 void FE_SetCrapRotation(u8 bTarget, f32 fAngle);
@@ -611,8 +619,8 @@ int  FE_GetLastCrAPCategory(void);
 void FE_ResetCrAPGolferFromPreview(void);
 void FE_CharMgrClose(void);
 void FE_StreamInterruptState(void);
-void FE_StreamSetNextState(int nNext);
-void FE_StreamWaitForState(int nState);
+void FE_StreamSetNextState(FE_eCharStreamState eState);
+void FE_StreamWaitForState(FE_eCharStreamState eState);
 void FE_StreamUpdateState(void);
 void FE_SetupCamera(void);
 void FE_vUpdateGolferAll(void);

@@ -1335,7 +1335,7 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     DynTexGroupT* pModel;
 
-    FE_SetTextureSwapState(1);
+    FE_SetTextureSwapState(CRAP_TEXSWAP_LOADING);
     pModel = pChar->apDynTex[1 - pChar->nCurDynTex];
     DynTex_Copy(pChar->apDynTex[pChar->nCurDynTex], pModel);
     pChar->pDynTex = pModel;
@@ -1366,7 +1366,7 @@ void Character_ExecuteTextureSwapFE(Character* pChar) {
 
     if (FE_IsTextureSwapDue()) {
         FE_SetTextureSwapDue(0);
-        FE_SetTextureSwapState(0);
+        FE_SetTextureSwapState(CRAP_TEXSWAP_DONE);
         pChar->nCurDynTex = 1 - pChar->nCurDynTex;
         pModel = pChar->apDynTex[pChar->nCurDynTex];
         Character_CopySkinChoices1To0(pChar);
@@ -1384,7 +1384,7 @@ void Character_ExecuteTextureSwapFE(Character* pChar) {
 // the swap due (FE_SetTextureSwapDue) and, unless the menu delays it (FE_GetDelayTextureSwap), swaps now.
 void Character_EndSwapTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
-    FE_SetTextureSwapState(2);
+    FE_SetTextureSwapState(CRAP_TEXSWAP_LOADED);
     FE_SetTextureSwapDue(1);
     if (FE_GetDelayTextureSwap() == 0) {
         Character_ExecuteTextureSwapFE(pChar);
@@ -2771,8 +2771,8 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     gpCrAPState->pLoadingGolfer->pChar->anim.nPlays = -1;
     Character_SetPosition(gpCrAPState->pLoadingGolfer->pChar, gFEGolferPos, 1);
     Character_SetOrientation(gpCrAPState->pLoadingGolfer->pChar, gpCrAPState->fFacing);
-    if (gpCrAPState->pLoadingGolfer->pChar->nGolferId == 7
-        || gpCrAPState->pLoadingGolfer->pChar->nGolferId == 29) {
+    if (gpCrAPState->pLoadingGolfer->pChar->nGolferId == GOLFERMODEL_CREATED_MALE
+        || gpCrAPState->pLoadingGolfer->pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE) {
         Character_ApplyCrAPSettings(gpCrAPState->pLoadingGolfer->pChar, &FE_GetCurrentProfile()->choices);
     }
     Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, CLUBCLASS_WEDGE);
@@ -2788,7 +2788,8 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         pChar->apSkins[4] = pChar->pClubSet->apSkins[3];
         pChar->apSkins[5] = pChar->pClubSet->apSkins[4];
         pChar->apSkins[6] = pChar->pClubSet->apSkins[5];
-        if ((pChar->nGolferId == 7 || pChar->nGolferId == 29) && pChar->nDynTex == 1) {
+        if ((pChar->nGolferId == GOLFERMODEL_CREATED_MALE || pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE)
+            && pChar->nDynTex == 1) {
             pChar->nDynTex = 2;
         }
         CharacterTex_TakePoolEntries(pChar);
@@ -2868,7 +2869,7 @@ void Character_SetClubsAndClothes(Character* pChar, int nSlot) {
     char szName[32];
 
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        if (pChar->nGolferId == 7 || pChar->nGolferId == 29) {
+        if (pChar->nGolferId == GOLFERMODEL_CREATED_MALE || pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE) {
             Character_SetClubStatesForCharacter(pChar, nSlot, &FE_GetCurrentProfile()->choices);
         } else {
             Character_SetClubStatesForCharacter(pChar, nSlot, NULL);
@@ -2900,18 +2901,18 @@ void Character_RequestClothesUpdateFE(int n) {
 
 // Each frame in the create-a-player mode (game type 3): for every flag
 // Character_RequestClothesUpdateFE set, once the shown golfer (gpCrAPState->pShown) is ready
-// (bLoaded), the menu golfer's state machine is not in state 4 and nothing holds it
-// (FE_IsTextureSwapDone), the flag is cleared and the running state aborted for state 4, which
+// (bLoaded), the menu golfer's state machine is not in its texture-swap state and no swap is under way
+// (FE_IsTextureSwapDone), the flag is cleared and the running state interrupted for that state, which
 // dresses the shown golfer again and swaps its textures (FE_StreamFunc_SwapTexturesInit).
 void Character_UpdateClothesFE(void) {
     int i;
 
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateFE[i] && gpCrAPState->pShown != NULL && gpCrAPState->pShown->bLoaded &&
-            FE_StreamGetCurrentState() != 4 && FE_IsTextureSwapDone()) {
+            FE_StreamGetCurrentState() != FESTREAM_SWAP_TEXTURES && FE_IsTextureSwapDone()) {
             gSession.bClothesUpdateFE[i] = 0;
             FE_StreamInterruptState();
-            FE_StreamSetNextState(4);
+            FE_StreamSetNextState(FESTREAM_SWAP_TEXTURES);
         }
     }
 }
@@ -3088,15 +3089,15 @@ u8 Character_IsHoldingBall(Character* pChar) {
 // Gives the character a created golfer's look from pChoices: its skins' choices
 // (SkinPart_ApplyBodyChoices), its 26 body sliders (aSliders) and its handedness (bLeftHanded non-zero:
 // left-handed, the model's bLeftHanded), the handedness except in the create-a-player mode (game
-// type 3) off its screens 1 and 4 (gpCrAPState->nScreenKind); then the skeleton is set up again
+// type 3) off CRAP_SCREEN_DIMMABLE and CRAP_SCREEN_NO_RELOAD; then the skeleton is set up again
 // from the model (Character_SetSkeleton).
 void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
     SkinPart_ApplyBodyChoices(pChar, pChoices);
     CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
                                                   CRAP_NUM_SLIDERS, pChoices->aSliders,
                                                   &pChar->morphBlend);
-    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind
-        == 4) {
+    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == CRAP_SCREEN_DIMMABLE
+        || gpCrAPState->nScreenKind == CRAP_SCREEN_NO_RELOAD) {
         if (pChoices->bLeftHanded == 0) {
             Character_SetLeftHanded(pChar, 0);
         } else {
@@ -3186,7 +3187,7 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
     }
     if (pChoices == NULL) {
         nGolfer = GolferStats_GetStatIndexFromModelID(pChar->nGolferId);
-        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == 7) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == GOLFERMODEL_CREATED_MALE) {
             nGolfer = 7;
         }
         if (nGolfer >= 0) {

@@ -499,9 +499,9 @@ static void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset) {
         if (stricmp(FE_CrAP_GetStringFromTable(pAsset->animNameSymbolNdx), "gdlcrp07") == 0 ||
             stricmp(FE_CrAP_GetStringFromTable(pAsset->animNameSymbolNdx), "fdlcrp07") == 0) {
             fAngle = 4.0f;
-            FE_SetCrapRenderState(0);
-        } else if (FE_GetCrapRenderState() != 1) {
-            FE_SetTempCrapRenderState(1);
+            FE_SetCrapRenderState(CRAP_RENDER_GOLFER);
+        } else if (FE_GetCrapRenderState() != CRAP_RENDER_CLUBS) {
+            FE_SetTempCrapRenderState(CRAP_RENDER_CLUBS);
             if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Fairway Woods") == 0) {
                 FE_SetTempCrapClub(1);
             } else if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Iron Sets") == 0) {
@@ -519,8 +519,8 @@ static void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset) {
         FE_CrAP_SaveClubSkinChoices();
         FE_CrAP_ClearEquippedAsset(pAsset);
     } else if (FE_CrAP_TryBallSwappingAsset(pAsset)) {
-        if (FE_GetCrapRenderState() != 2) {
-            FE_SetTempCrapRenderState(2);
+        if (FE_GetCrapRenderState() != CRAP_RENDER_BALL) {
+            FE_SetTempCrapRenderState(CRAP_RENDER_BALL);
         } else {
             nPlay = 0;
         }
@@ -534,8 +534,8 @@ static void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset) {
         FE_CrAP_ApplyAssetSets(pAsset, pSkin);
         Character_RequestClothesUpdateFE(gpCrAPState->pShown->nIndex);
         FE_CrAP_SaveBodySkinChoices();
-        if (FE_GetCrapRenderState() != 0) {
-            FE_SetTempCrapRenderState(0);
+        if (FE_GetCrapRenderState() != CRAP_RENDER_GOLFER) {
+            FE_SetTempCrapRenderState(CRAP_RENDER_GOLFER);
         }
     }
     if (strcmp(FE_CrAP_GetStringFromTable(pAsset->animNameSymbolNdx), "") == 0

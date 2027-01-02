@@ -218,12 +218,12 @@ void FE_movieFade(void) {
 }
 
 // Makes room before a movie plays (FE_movieFade): the menu golfers' streaming is stopped
-// (FE_StreamSetNextState(1), interrupted, waited for), and the golfer cache cleared.
+// (interrupted, then waited for), and the golfer cache cleared.
 // UI_FreeTxf2BankPixels frees the texture banks marked for it, and nothing marks any.
 static void FE_PreMovieSetup(void) {
-    FE_StreamSetNextState(1);
+    FE_StreamSetNextState(FESTREAM_IDLE);
     FE_StreamInterruptState();
-    FE_StreamWaitForState(1);
+    FE_StreamWaitForState(FESTREAM_IDLE);
     FE_vClearGolferCache();
     FE_vExecuteClearGolferCache();
     UI_FreeTxf2BankPixels();

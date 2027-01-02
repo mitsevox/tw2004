@@ -2566,13 +2566,13 @@ void GolfCamera_ProcessFECamera(View* pView, int nPlayer) {
         && (pView->script.nModeStep != gpCrAPState->pShown->nGolferId || (f32)pView->script.nModeState
             != gpCrAPState->nScreenKind)) {
         switch (gpCrAPState->nScreenKind) {
-        case 0:
+        case CRAP_SCREEN_CYCLE:
             pShot = DynamicCam_ChooseScript(0, 0x23, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, 0x23, NULL);
             }
             break;
-        case 1:
+        case CRAP_SCREEN_DIMMABLE:
             if (Character_IsLeftHanded(gpCrAPState->pShown->pChar)) {
                 pShot = DynamicCam_ChooseScript(0, 0x38, pView->pSwingShot);
                 if (pShot == NULL) {
@@ -2585,19 +2585,19 @@ void GolfCamera_ProcessFECamera(View* pView, int nPlayer) {
                 }
             }
             break;
-        case 2:
+        case CRAP_SCREEN_PLAIN:
             pShot = DynamicCam_ChooseScript(0, 0x25, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, 0x25, NULL);
             }
             break;
-        case 3:
+        case CRAP_SCREEN_EDIT:
             pShot = DynamicCam_ChooseScript(0, 0x2F, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, 0x2F, NULL);
             }
             break;
-        case 4:
+        case CRAP_SCREEN_NO_RELOAD:
             pShot = DynamicCam_ChooseScript(0, 0x3D, pView->pSwingShot);
             if (pShot == NULL) {
                 pShot = DynamicCam_ChooseScript(0, 0x3D, NULL);
@@ -2619,8 +2619,8 @@ void GolfCamera_ProcessFECamera(View* pView, int nPlayer) {
 }
 
 // Switch the CrAP camera to a named shot (with an 'f' in front for some models), else to shot
-// 0x2F/0x37/0x39/0x3B/0x3C by nShot; bBlend records the current camera and blends from it. The
-// callers pass a sixth argument, n6 (0 or 1), that is not read.
+// 0x2F/0x37/0x39/0x3B/0x3C by nShot (CRAP_CAMERA_*); bBlend records the current camera
+// and blends from it. The callers pass a sixth argument, n6 (0 or 1), that is not read.
 void GolfCamera_SwitchCrAPCamera(View* pView, char* szName, int nShot, u8 bBlend, u8 bForce, int n6) {
     f32* pCam;
     f32* pSub;
@@ -2628,8 +2628,8 @@ void GolfCamera_SwitchCrAPCamera(View* pView, char* szName, int nShot, u8 bBlend
     char c;
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    if (bForce && (nShot == 0 || nShot == 2)) {
-        nShot = 1;
+    if (bForce && (nShot == CRAP_CAMERA_IDLE || nShot == CRAP_CAMERA_IDLE_2)) {
+        nShot = CRAP_CAMERA_FACE;
     }
     pShot = NULL;
     if (szName != NULL) {
@@ -2643,15 +2643,15 @@ void GolfCamera_SwitchCrAPCamera(View* pView, char* szName, int nShot, u8 bBlend
         }
     }
     if (pShot == NULL) {
-        if (nShot == 0) {
+        if (nShot == CRAP_CAMERA_IDLE) {
             pShot = DynamicCam_ChooseScript(0, 0x2F, NULL);
-        } else if (nShot == 1) {
+        } else if (nShot == CRAP_CAMERA_FACE) {
             pShot = DynamicCam_ChooseScript(0, 0x37, NULL);
-        } else if (nShot == 2) {
+        } else if (nShot == CRAP_CAMERA_IDLE_2) {
             pShot = DynamicCam_ChooseScript(0, 0x39, NULL);
-        } else if (nShot == 3) {
+        } else if (nShot == CRAP_CAMERA_CLUBS) {
             pShot = DynamicCam_ChooseScript(0, 0x3B, NULL);
-        } else if (nShot == 4) {
+        } else if (nShot == CRAP_CAMERA_BALL) {
             pShot = DynamicCam_ChooseScript(0, 0x3C, NULL);
         } else {
             pShot = NULL;

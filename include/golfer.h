@@ -39,6 +39,10 @@ enum {
 #define NUM_GOLFERS          34   // records in gGolferTable
 #define FIRST_CREATED_GOLFER 30   // table slots 30..33 are the created golfers
 
+// The models (GolferData_t.modelID, Character.nGolferId) that wear a created golfer's look.
+#define GOLFERMODEL_CREATED_MALE   7
+#define GOLFERMODEL_CREATED_FEMALE 29
+
 // Who controls a player (Player.Controller, GAME_GLOBALS_t.nController).
 typedef enum PlayerCtrl_t {
     PLR_CONTROLLER_1a_e = 0,    // the console's four controller ports
