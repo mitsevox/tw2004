@@ -137,7 +137,7 @@ order	area	file	task	scope	state
 135	Characters	SkinPart.c	whole-file review	the whole file	open
 136	Characters	char_state.c	pass	the whole file	done
 137	Characters	CharRend.c	pass	the whole file	open
-138	Characters	Skin.c	pass	the whole file	open
+138	Characters	Skin.c	pass	the whole file	done
 140	Characters	char.c	chunk 1/5	char_StrippedFn .. Character_SetPreferedPos	open
 141	Characters	char.c	chunk 2/5	fn_800187CC_Read .. Character_BeginLoadTexturesCallbackIG	open
 142	Characters	char.c	chunk 3/5	Character_EndLoadTexturesCallbackIG .. Character_UpdateClubAttachment	open

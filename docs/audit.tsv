@@ -172,7 +172,7 @@ SitDevSignedValues.c	done	78bf4509	claude-review
 SitDevStateVector.c	done	4dbbda39	claude-review
 SitDevTrigger.c	done	71892f46	claude-review
 Skeleton.c	open		
-Skin.c	open		
+Skin.c	done	2b21fda9	claude-review
 SkinBurn.c	done	d5de21af	claude-review
 SkinMorph.c	done	00674a04	claude-review
 SkinPart.c	open		
