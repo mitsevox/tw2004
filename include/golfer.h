@@ -991,7 +991,7 @@ typedef struct GameState {
     void (*pfnMulligan)(int nPlayer);   // 0x254  a mulligan was taken
     u8   (*pfnPickTarget)(int nPlayer); // 0x258  the re-plan button: the target modes pick the next
                                 //        target; nonzero lets the re-plan run
-    void (*pfnSetTimer)(int nPlayer, int nTime);    // 0x25C  set the time left
+    void (*pfnSetTimer)(int nPlayer, int nTime);    // 0x25C  the HUD hands back its clock's time, in frames
     void (*pfnHitBall)(int nPlayer);    // 0x260  the ball was hit (EVENT_HitBall)
     u8   (*pfnPickPrevTarget)(int nPlayer); // 0x264  "aim at the pin?" for a re-plan; the target
                                 //        modes pick the previous target

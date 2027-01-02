@@ -394,7 +394,7 @@ void PlayNow_StartChallenge(void) {
         break;
     }
 
-    // And the strokes it has already taken on the challenge's hole.
+    // And the strokes player 0 has already taken on the hole the round starts on.
     switch (gpChallengeList[gCurrentChallenge].nHoleStartKind) {
     case CHALLENGESCORE_NONE:
         gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = 0;
@@ -508,7 +508,7 @@ static u8 PlayNow_GameFinished(u8 predict) {
     return 0;
 }
 
-// What the challenge changes as a hole starts: where player 0's ball is, its clubs, and how hard it rains.
+// What the challenge changes as a hole starts: where player 0's ball is, its clubs, and the rain's strength.
 static void PlayNow_ApplyChallengeSetup(void) {
     f32 vBallPos[4];
     if (gpChallengeList[gCurrentChallenge].bPlaceBall) {
@@ -592,8 +592,8 @@ static void PlayNow_QueueMedalMessage(int nMedal) {
 }
 
 // The group is over. A medal goes into player 0's profile, with the day, when it is the group's best so far.
-// An active profile is paid for it, and may win two trophy balls: one for gold in the special challenge, one
-// for a medal in every group. The real-time events and the ladder have rewards of their own.
+// An active profile is paid for any medal, and may win two trophy balls: one for gold in the special
+// challenge, one for a medal in every group. The real-time events and the ladder have rewards of their own.
 static void PlayNow_EndGame(void) {
     CourseMoneyTracking money;
     int nReward;
@@ -1068,8 +1068,10 @@ char* PlayNow_GetGroupDescription(int nGroup) {
     return gpPlayNowText + gPlayNowChallenges[nChallenge].nGroupDescription;
 }
 
-// The holes still to play in the challenge group: the rest of this challenge's and those of the group's
-// later challenges. While the current hole is over, the current challenge's are all added too.
+// The holes still to play in the challenge group: the rest of this challenge's, and for each later challenge
+// its whole set of holes, even those before its nHole (none for GM_HOLES_ALL_ALT). Once a hole is over, a
+// group of several adds the current challenge's whole set too: after a challenge's last hole the next
+// challenge is already the current one, its first hole still to play.
 int PlayNow_GetHolesLeft(void) {
     int nHole;
     int i;
@@ -1221,7 +1223,8 @@ u8 PlayNow_IsSpecialChallenge(void) {
     return gbPlayNowSpecialChallenge;
 }
 
-// Makes the next hole that loads rainy, whatever the weather option.
+// Makes the hole's weather rain of this strength, whatever the weather option, the next time it is picked
+// (Weather_StartForHole), unless a hole closes before that (Weather_StopForHole).
 void PlayNow_ForceRain(f32 fStrength) {
     gpWeatherMgr->bForceRain = 1;
     gpWeatherMgr->fStrength = fStrength;
