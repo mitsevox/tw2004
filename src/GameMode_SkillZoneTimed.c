@@ -136,7 +136,7 @@ static s32 GameModeSkillZoneTimed_GetHonors(int ignore) {
 
 // The shot is over: the ball goes back to where it was hit from.
 static void GameModeSkillZoneTimed_EndGolferTurn(int PlayerID) {
-    PlayNow_SendMessage18(PlayerID);
+    PlayNow_RequestTimer(PlayerID);
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(Ball));
     } else {
@@ -224,7 +224,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int PlayerID) {
                 gPlayers[PlayerID].totalMoney += gTimedShotPoints;
                 gTimedShotSeconds += 5;
                 gPlayers[PlayerID].bonusTimeEarned += gTimedShotSeconds * 60;
-                PlayNow_SendMessage18(PlayerID);
+                PlayNow_RequestTimer(PlayerID);
                 GameModeSkillZoneTimed_SetHudClock(gPlayers[PlayerID].timetaken[GM_GetCurrentHoleIndex()]
                                                    + gTimedShotSeconds * 60);
                 timeAwarded = gTimedShotSeconds;
@@ -327,7 +327,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int PlayerID) {
     if (gTimedShotSeconds != 0) {
         gTimedShotSeconds = gTimedShotSeconds * alreadyHitBonus;
         gPlayers[PlayerID].bonusTimeEarned += gTimedShotSeconds * 60;
-        PlayNow_SendMessage18(PlayerID);
+        PlayNow_RequestTimer(PlayerID);
         GameModeSkillZoneTimed_SetHudClock(gPlayers[PlayerID].timetaken[GM_GetCurrentHoleIndex()]
                                            + gTimedShotSeconds * 60);
         timeAwarded = gTimedShotSeconds;
@@ -529,7 +529,7 @@ void GameModeSkillZoneTimed_TimerOut(void) {
         gPlayers[gCurrentPlayer].ball.nLie = LIE_INCUP_e;
         gPlayers[gCurrentPlayer].nSGFlags |= PLAYER_SG_TIME_OUT;
         GameModeSkillZoneTimed_SetHudClock(0);
-        PlayNow_SendMessage18(gCurrentPlayer);
+        PlayNow_RequestTimer(gCurrentPlayer);
         GOLFERSTATE_Switch(GS_IN_THE_HOLE, gCurrentPlayer);
         GameModeSkillZoneBase_StartComment(0x14);
         return;

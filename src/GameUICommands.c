@@ -1235,9 +1235,9 @@ static void GM_vGetPlayNowMedalMark(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetMedalMark(pArgs[0].i);
 }
 
-// Message 68: the PlayNow challenge score against its target (PlayNow_GetScoreToTarget).
+// Message 68: the score in the PlayNow challenge (PlayNow_GetScore).
 static void GM_vGetPlayNowScoreToTarget(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = PlayNow_GetScoreToTarget();
+    pResult->i = PlayNow_GetScore();
 }
 
 // Shows a statistic worth showing on the HUD, if there is one (command 69).

@@ -197,7 +197,7 @@ typedef struct WE_sWeatherMgr {
     u8  unk15[3];
     f32 fStrength;              // 0x18  how hard it rains; Weather_ApplyFlags keeps it to
                                 //       0.1..1 for the rain it starts
-    u8  bForceRain;             // 0x1C  the next hole is rainy at fStrength (PlayNow_ForceWeather)
+    u8  bForceRain;             // 0x1C  the next hole is rainy at fStrength (PlayNow_ForceRain)
 } WE_sWeatherMgr;
 LAYOUT_ASSERT(WE_sWeatherMgr, 0x20);
 extern WE_sWeatherMgr* gpWeatherMgr;
@@ -790,6 +790,7 @@ typedef enum GameMessage {
     GAMEMSG_LESSON_SWING_HINT = 15,         // shown or not, the hint
     GAMEMSG_SPEED_GOLF_COUNTDOWN = 16,      // 1 ready, 2 go
     GAMEMSG_TIMER = 17,                     // the clock of the timed modes
+    GAMEMSG_REQUEST_TIMER = 18,             // the player; the HUD hands the clock's time back
     GAMEMSG_SPEED_GOLF_POINTS = 21,
     GAMEMSG_SPEED_GOLF_POINTS_GAIN = 22,
     GAMEMSG_SPEED_GOLF_EVENT = 23,

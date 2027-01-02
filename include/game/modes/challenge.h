@@ -113,21 +113,21 @@ void  PlayNow_SetChallengeList(Challenge* pChallenges, s32 nNumChallenges);
 u8    PlayNow_IsChallengeRunning(void);
 int   PlayNow_GetMedal(void);
 u8    PlayNow_IsSpeedGolf(void);
-s32   PlayNow_GetMedalMark(int k);
+s32   PlayNow_GetMedalMark(int nRank);
 void  PlayNow_OnPause(void);
-int   PlayNow_GetScoreToTarget(void);
+int   PlayNow_GetScore(void);
 char* PlayNow_GetGroupName(int nGroup);
 char* PlayNow_GetGroupDescription(int nGroup);
 int   PlayNow_GetHolesLeft(void);
 u8    PlayNow_IsIntroPending(void);
 void  PlayNow_ClearIntroPending(void);
 void  PlayNow_Restart(void);
-void  PlayNow_GetRewards(int i, s32* pThird, s32* pSecond, s32* pBest);
-s32   PlayNow_GetNumOpponents(int i);
-s32   PlayNow_GetOpponent(int i, int k);
+void  PlayNow_GetRewards(int nChallenge, s32* pBronze, s32* pSilver, s32* pGold);
+s32   PlayNow_GetNumOpponents(int nChallenge);
+s32   PlayNow_GetOpponent(int nChallenge, int nOpponent);
 void  PlayNow_SetSpecialChallenge(u8 bOn);
 u8    PlayNow_IsSpecialChallenge(void);
-void  PlayNow_ForceWeather(f32 fAmount);
-void  PlayNow_SendMessage18(s32 nPlayer);
+void  PlayNow_ForceRain(f32 fStrength);
+void  PlayNow_RequestTimer(s32 nPlayer);
 
 #endif

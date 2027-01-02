@@ -1078,7 +1078,7 @@ static void SpeedGolf_UpdateCpuRun(Player* p) {
 // 29 for a replay holed while the other still plays, event 37 for fewer strokes than the other; the
 // first time a player holes out (nSGFlags bits 3 and 8, nSGHoleOutStrokes the strokes) the ball
 // goes back to the tee for a replay (event 2) unless the other has finished, when both go to state
-// 26. Holed in modes 6 and 8: the clock stops (message 17, 0), game message 18 and state 13, and
+// 26. Holed in modes 6 and 8: the clock stops and the HUD hands back its time, state 13, and
 // the run tips move on (gSpeedGolfFirstHoleTips to gSpeedGolfSecondHoleTip). Not holed: in mode 7
 // event 37 for the other when they holed out in no more strokes; outside the course the ball is
 // replaced (GM_ReplaceOOBBall); otherwise it rests (estimatedBall), and in mode 7 a ball on the green
@@ -1191,7 +1191,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
                 }
             } else {
                 GameModeSkillZoneTimed_SetHudClock(0);
-                PlayNow_SendMessage18(nPlayer);
+                PlayNow_RequestTimer(nPlayer);
                 GOLFERSTATE_Switch(GS_IN_THE_HOLE, nPlayer);
                 if (gSpeedGolfFirstHoleTips) {
                     gSpeedGolfFirstHoleTips = 0;
@@ -1773,7 +1773,7 @@ void SpeedGolf_SetHoleTime(int nPlayer, int nFrames) {
 // The hole's time ran out (the UI's timer-out command; skill zone mode has its
 // own): when both golfers are between shots (states 1 to 4 or 10), player 0's hole ends: the ball
 // in the cup, PLAYER_SG_TIME_OUT (which SpeedGolf_HoleFinished ends the hole on), the clock stopped
-// (message 17, 0), game message 18 and state 13.
+// and its time asked for, and state 13.
 void SpeedGolf_TimerOut(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
     if (((s8)GOLFERSTATE_GetCurrentState(nPlayer) == GS_PRE_SHOT ||
@@ -1789,7 +1789,7 @@ void SpeedGolf_TimerOut(void) {
         gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
         gPlayers[nPlayer].nSGFlags |= PLAYER_SG_TIME_OUT;
         GameModeSkillZoneTimed_SetHudClock(0);
-        PlayNow_SendMessage18(nPlayer);
+        PlayNow_RequestTimer(nPlayer);
         GOLFERSTATE_Switch(GS_IN_THE_HOLE, nPlayer);
     }
 }
