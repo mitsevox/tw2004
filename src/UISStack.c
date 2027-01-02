@@ -1211,7 +1211,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStackState->pStack--;
             break;
         }
-        case UIS_IS_TIMER_LOADED: {  // whether a rate function runs
+        case UIS_IS_TIMER_LOADED: {  // whether a rate function is loaded
             UISControlInfoT* pControlInfo = (UISControlInfoT*)*--pStackState->pStack;
             u32 RateFncID = *--pStackState->pStack;
 
