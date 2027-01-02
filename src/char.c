@@ -1259,8 +1259,7 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
     pChar->hFile = File_Open(pChar->szTexFile);
 }
 
-// Copies every skin's newest choices (copy 3, see SkinPart_SetChangeAllCopies) down to copy 2, as a
-// texture load starts.
+// Copies every skin's choices from SKINCHOICE_NEWEST down to SKINCHOICE_LOADING, as a texture load starts.
 static void Character_CopySkinChoices3To2(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
@@ -1268,7 +1267,7 @@ static void Character_CopySkinChoices3To2(Character* pChar) {
     }
 }
 
-// Copies every skin's choices from copy 2 down to copy 1, as a texture load ends.
+// Copies every skin's choices from SKINCHOICE_LOADING down to SKINCHOICE_LOADED, as a texture load ends.
 static void Character_CopySkinChoices2To1(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
@@ -1276,8 +1275,8 @@ static void Character_CopySkinChoices2To1(Character* pChar) {
     }
 }
 
-// Copies every skin's choices from copy 1 down to copy 0, the one shown, and flags each skin's
-// choices changed (SKIN_CHOICES_CHANGED).
+// Copies every skin's choices from SKINCHOICE_LOADED down to SKINCHOICE_DRAWN and flags them changed
+// (SKIN_CHOICES_CHANGED).
 static void Character_CopySkinChoices1To0(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
@@ -1324,8 +1323,8 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
 }
 
 // The front end's end callback of a texture load (the golfer that came in): passes the skins'
-// choices down to copy 0, puts the profile's logos on the model in use, and sets the menu's bNewTextures
-// (FE_SetNewTexturesFlag).
+// choices down to SKINCHOICE_DRAWN, puts the profile's logos on the model in use, and sets the menu's
+// bNewTextures (FE_SetNewTexturesFlag).
 void Character_EndLoadTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
@@ -1368,8 +1367,8 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
 }
 
 // Once a swap is due (FE_IsTextureSwapDue, set by Character_EndSwapTexturesCallbackFE): switches the
-// character to its other model, the one the swap loaded, passes the skins' choices down to copy 0
-// and puts the profile's logos and the skins on it.
+// character to its other model, the one the swap loaded, passes the skins' choices down to
+// SKINCHOICE_DRAWN and puts the profile's logos and the skins on it.
 void Character_ExecuteTextureSwapFE(Character* pChar) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int i;
@@ -1391,8 +1390,9 @@ void Character_ExecuteTextureSwapFE(Character* pChar) {
     }
 }
 
-// The front end's end callback of a texture swap: passes the skins' choices down to copy 1, flags
-// the swap due (FE_SetTextureSwapDue) and, unless the menu delays it (FE_GetDelayTextureSwap), swaps now.
+// The front end's end callback of a texture swap: passes the skins' choices down to
+// SKINCHOICE_LOADED, flags the swap due (FE_SetTextureSwapDue) and, unless the menu delays it
+// (FE_GetDelayTextureSwap), swaps now.
 void Character_EndSwapTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     FE_SetTextureSwapState(2);
@@ -1426,9 +1426,9 @@ static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     DynTex_BeginAsyncLoading(pModel);
 }
 
-// The in-game end callback of a texture load: passes the skins' choices down to copy 0, puts the
-// created golfer's logos on the model in use, marks the character's textures loaded (bTexLoaded) and
-// clears the pool's queued character.
+// The in-game end callback of a texture load: passes the skins' choices down to
+// SKINCHOICE_DRAWN, puts the created golfer's logos on the model in use, marks the character's textures
+// loaded (bTexLoaded) and clears the pool's queued character.
 static void Character_EndLoadTexturesCallbackIG(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
@@ -2739,7 +2739,7 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
                 pChar->apSkins[4] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
                 pChar->apSkins[5] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
                 pChar->apSkins[6] = pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
-                pChar->nSkins = 7;
+                pChar->nSkins = 1 + CLUBCLASS_NUM;
                 Character_LoadTextures(pChar, pChar->apSkins, pChar->nSkins);
             }
         }
@@ -2791,7 +2791,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     Character_PlayClip(gpCrAPState->pLoadingGolfer->pChar, pClip, 1, 0.0f);
     if (gpCrAPState->pLoadingGolfer->nGolferId == gpCrAPState->nStreamingGolferId) {
         pChar = gpCrAPState->pLoadingGolfer->pChar;
-        pChar->nSkins = 7;
+        pChar->nSkins = 1 + CLUBCLASS_NUM;
         pChar->apSkins[0] = pChar->pSkin;
         pChar->apSkins[1] = pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         pChar->apSkins[2] = pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
@@ -2935,9 +2935,9 @@ static void Character_RequestClothesUpdateIG(int n) {
 
 // Each frame in game (gomainloop, outside game types 1 and 3): every player
 // Character_RequestClothesUpdateIG flagged has its golfer dressed again once the GPU is idle
-// (DL_vWaitForEndOfDrawing, Character_SetClubsAndClothes), its skin choices copied from copy 1 to copy 0
-// (Character_CopySkinChoices1To0) and its skins' materials set up again for its current dynamic
-// texture (SkinPart_SetupMaterials); the flag is cleared.
+// (DL_vWaitForEndOfDrawing, Character_SetClubsAndClothes), its skin choices copied from
+// SKINCHOICE_LOADED to SKINCHOICE_DRAWN (Character_CopySkinChoices1To0) and its skins' materials set up
+// again for its current dynamic texture (SkinPart_SetupMaterials); the flag is cleared.
 void Character_UpdateClothesIG(void) {
     int j;
     Character* pChar;

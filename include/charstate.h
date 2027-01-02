@@ -369,9 +369,10 @@ typedef struct SkinMorphWork {
 } SkinMorphWork;
 LAYOUT_ASSERT(SkinMorphWork, 0x1023C);
 
-// The four copies a skin keeps of its choices (Skin.aParts, Skin.aSets). A new choice goes into all four
-// at once or, with SkinPart_SetChangeAllCopies off (the front end, but for a golfer just streamed in),
-// into the newest only, from which char.c passes it down copy by copy as its textures load.
+// The four copies a skin keeps of its choices (Skin.aParts, Skin.aSets). A part or set picked goes into all
+// four at once or, with SkinPart_SetChangeAllCopies off (the front end, but for a golfer just streamed in),
+// into the newest only, from which char.c passes it down copy by copy as its textures load. A whole saved
+// look (SkinPart_ApplyBodyChoices, SkinPart_ApplyClubChoices) always goes into all four.
 typedef enum SkinChoiceCopy {
     SKINCHOICE_DRAWN = 0,       // what is drawn
     SKINCHOICE_LOADED = 1,      // what the last texture load to finish was for

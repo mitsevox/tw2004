@@ -885,7 +885,8 @@ typedef struct Character {
     s32   nPalettes;            // 0x0B4  how many palettes pPalettes holds
     void* pGXObjs;              // 0x0B8  } the textures' GX objects, 64 bytes each
     void* pGXTluts;             // 0x0BC  } the GX palette objects (allocated a byte per palette)
-    struct Skin* apSkins[7];    // 0x0C0  its skins: the body's, then its attachments' (Character_GolferStreamCallbackIG)
+    struct Skin* apSkins[1 + CLUBCLASS_NUM];    // 0x0C0  its skins: the body's, then its clubs'
+                                //        (Character_GolferStreamCallbackIG)
     s32   nSkins;               // 0x0DC
     u8    bTexLoaded;           // 0x0E0  its textures are in: set by Character_EndLoadTexturesCallbackIG,
                                 //        cleared by CharacterTex_ReleasePoolEntries
