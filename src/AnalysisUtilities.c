@@ -5,6 +5,7 @@
 #include "golfer.h"
 #include "game.h"
 #include "breakline.h"
+#include "sitdev.h"
 
 // Set only while GameAnalysis_ShotWouldEndHole asks the mode whether the hole would be over. The
 // match modes then don't end the hole just because the asking player's own side is done.
@@ -627,7 +628,7 @@ static f32 GameAnalysis_GetPositionDistanceToPin(f32* pos) {
 
 // How many of the round's holes before the current one the player made in one under par or better.
 // Every caller passes 0 for both flags, so the current hole never counts and gpGame->bHoleCompleted
-// is never asked.
+// makes no difference.
 int GameAnalysis_NumBirdiesSoFarThisRound(int playerID, u8 includeCurrentHole,
                                           u8 onlyCompletedHoles) {
     int numBirdies = 0;
@@ -751,14 +752,13 @@ f32 GameAnalysis_GetPuttBreakAngle(int PlayerID) {
     return angle;
 }
 
-// What the putt is for: the hole's score against par once this stroke drops (strokes so far plus
-// one, minus par); -1 a birdie putt, 0 par, 1 bogey.
-int GameAnalysis_IsPuttFor(int nPlayer) {
-    return gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 - GM_GetCurrentHolePar();
+// The player's score against par for this hole if this ball drops: -1 for a birdie putt, 0 for par.
+int GameAnalysis_IsPuttFor(int playerID) {
+    return gPlayers[playerID].strokes[GM_GetCurrentHoleIndex()] + 1 - GM_GetCurrentHolePar();
 }
 
-// Whether the last hole played before this one was tied: nobody took mode points or skins
-// (skinwin) on it; 0 on the round's first hole.
+// Whether nobody took mode points (Player.modepoints) or skins on the last hole played before this
+// one; 0 on the round's first hole.
 u8 GameAnalysis_LastHoleWasTied(void) {
     int i;
     int j;
@@ -778,48 +778,47 @@ u8 GameAnalysis_LastHoleWasTied(void) {
     return 0;
 }
 
-// The class (TGD_MaterialInfo.lieID) of the surface the shot started from (Ball.nStartSurface),
-// SURFCLASS_NONE_e when it has none or is out of range.
-u32 GameAnalysis_GetInitialStartingLie(int nPlayer) {
-    if (gPlayers[nPlayer].ball.nStartSurface < 0 ||
-        gPlayers[nPlayer].ball.nStartSurface >= NUM_SURFACE_TYPES) {
+// The class (SurfaceClass_t) of the surface the shot started from.
+u32 GameAnalysis_GetInitialStartingLie(int PlayerID) {
+    if (gPlayers[PlayerID].ball.nStartSurface < 0 ||
+        gPlayers[PlayerID].ball.nStartSurface >= NUM_SURFACE_TYPES) {
         return SURFCLASS_NONE_e;
     }
-    return gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].lieID;
+    return gSurfaceTypes[gPlayers[PlayerID].ball.nStartSurface].lieID;
 }
 
-// The ground under Player.Pos is not the green and the hole's strokes so far are three
-// under par or better (bUnder: more than three); without bAnyLie, the ball must also be on the
-// green or in the cup and two under par (bUnder: more).
-u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
-    const TGD_MaterialInfo* pSurface;
-    int nPar;
-    int nStrokes;
-    int nLie;
+// Whether this shot, played from off the green, makes the green in regulation: on it or in the cup
+// with par - 2 strokes taken or fewer, or only fewer with underGIR. With predicted the shot isn't
+// counted yet, so it takes one stroke less, and where the ball ends isn't asked.
+u8 GameAnalysis_CurrentShotGIR(int PlayerID, u8 underGIR, u8 predicted) {
+    const TGD_MaterialInfo* playerSurface;
+    int par;
+    int strokesAfterHit;
+    int strokesBeforeHit;
+    int ballLie;
 
-    pSurface = Ter_GetSupportingWorldMaterial(gPlayers[nPlayer].ball.pCourse, gPlayers[nPlayer].Pos);
-    if (pSurface != NULL) {
-        nPar = GM_GetCurrentHolePar();
-        if (bAnyLie) {
-            nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
-            if (bUnder) {
-                if (pSurface->lieID != SURFCLASS_GREEN_e && nStrokes < nPar - 3) {
+    playerSurface = Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pCourse, gPlayers[PlayerID].Pos);
+    if (playerSurface != NULL) {
+        par = GM_GetCurrentHolePar();
+        if (predicted) {
+            strokesBeforeHit = gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()];
+            if (underGIR) {
+                if (playerSurface->lieID != SURFCLASS_GREEN_e && strokesBeforeHit < par - 3) {
                     return 1;
                 }
-            } else if (pSurface->lieID != SURFCLASS_GREEN_e && nStrokes <= nPar - 3) {
+            } else if (playerSurface->lieID != SURFCLASS_GREEN_e && strokesBeforeHit <= par - 3) {
                 return 1;
             }
         } else {
-            nLie = gPlayers[nPlayer].ball.nLie;
-            nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
-            if (bUnder) {
-                if (pSurface->lieID != SURFCLASS_GREEN_e && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
-                    nStrokes < nPar - 2) {
+            ballLie = gPlayers[PlayerID].ball.nLie;
+            strokesAfterHit = gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()];
+            if (underGIR) {
+                if (playerSurface->lieID != SURFCLASS_GREEN_e &&
+                    (ballLie == LIE_GREEN_e || ballLie == LIE_INCUP_e) && strokesAfterHit < par - 2) {
                     return 1;
                 }
-            } else if (pSurface->lieID != SURFCLASS_GREEN_e
-                       && (nLie == LIE_GREEN_e || nLie == LIE_INCUP_e) &&
-                       nStrokes <= nPar - 2) {
+            } else if (playerSurface->lieID != SURFCLASS_GREEN_e &&
+                       (ballLie == LIE_GREEN_e || ballLie == LIE_INCUP_e) && strokesAfterHit <= par - 2) {
                 return 1;
             }
         }
@@ -827,225 +826,229 @@ u8 GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie) {
     return 0;
 }
 
-// Whether the shot started from the tee box (SURFCLASS_TEE_e) and the ball now lies on the
-// fairway (LIE_FAIRWAY_e), the green (LIE_GREEN_e) or in the cup (LIE_INCUP_e). Earnings.c's awards
-// test it.
-u8 GameAnalysis_GetFairwayDrive(int nPlayer) {
-    if (GameAnalysis_GetInitialStartingLie(nPlayer) != SURFCLASS_TEE_e) return 0;
-    if (gPlayers[nPlayer].ball.nLie == 1 || gPlayers[nPlayer].ball.nLie == 9 ||
-        gPlayers[nPlayer].ball.nLie == 12) {
+// Whether a shot from the tee box ended on the fairway, on the green or in the cup. It doesn't ask the
+// hole's par.
+u8 GameAnalysis_GetFairwayDrive(int PlayerID) {
+    if (GameAnalysis_GetInitialStartingLie(PlayerID) != SURFCLASS_TEE_e) return 0;
+    if (gPlayers[PlayerID].ball.nLie == LIE_FAIRWAY_e || gPlayers[PlayerID].ball.nLie == LIE_GREEN_e ||
+        gPlayers[PlayerID].ball.nLie == LIE_INCUP_e) {
         return 1;
     }
     return 0;
 }
 
-// The round's holes the player finished nToPar or better; below -3 a hole in one always counts.
-int GameAnalysis_CountHoleScoresOrBetter(int nPlayer, int nToPar) {
-    int nCount = 0;
+// How many of the round's holes the player made in relativeScore against par or better.
+// RELATIVESCORE_HOLE_IN_ONE counts the holes in one, whatever the par. Holes not played yet have to
+// hold a high stroke count, as the earnings checks see to.
+int GameAnalysis_CountTotalHoleScores(int PlayerID, int relativeScore) {
+    int scorecount = 0;
     int i;
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
-            if (gPlayers[nPlayer].strokes[i] - GM_GetHoleIndexPar(i) <= nToPar ||
-                (gPlayers[nPlayer].strokes[i] == 1 && nToPar < -3)) {
-                nCount++;
+            if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) <= relativeScore ||
+                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < -3)) {
+                scorecount++;
             }
         }
     }
-    return nCount;
+    return scorecount;
 }
 
-// The round's holes the player finished over par.
-int GameAnalysis_CountHolesOverPar(int nPlayer) {
-    int nCount = 0;
+// How many of the round's holes the player made in over par.
+int GameAnalysis_CountBogeysOrWorse(int PlayerID) {
+    int scorecount = 0;
     int i;
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
-            if (gPlayers[nPlayer].strokes[i] - GM_GetHoleIndexPar(i) >= 1) {
-                nCount++;
+            if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) >= 1) {
+                scorecount++;
             }
         }
     }
-    return nCount;
+    return scorecount;
 }
 
-// The longest run of the round's holes finished nToPar or better (as
-// GameAnalysis_CountHoleScoresOrBetter counts them).
-int GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar) {
-    int nRun;
-    int nBest;
+// The longest run of the holes GameAnalysis_CountTotalHoleScores counts. Holes the round doesn't play
+// are skipped.
+int GameAnalysis_CountStreakHoleScores(int PlayerID, int relativeScore) {
+    int streak;
+    int bestStreak;
     int i;
-    nBest = 0;
-    nRun = 0;
+    bestStreak = 0;
+    streak = 0;
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
-            if (gPlayers[nPlayer].strokes[i] - GM_GetHoleIndexPar(i) <= nToPar ||
-                (gPlayers[nPlayer].strokes[i] == 1 && nToPar < -3)) {
-                nRun++;
+            if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) <= relativeScore ||
+                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < -3)) {
+                streak++;
             } else {
-                if (nRun > nBest) {
-                    nBest = nRun;
+                if (streak > bestStreak) {
+                    bestStreak = streak;
                 }
-                nRun = 0;
+                streak = 0;
             }
         }
     }
-    if (nRun > nBest) {
-        nBest = nRun;
+    if (streak > bestStreak) {
+        bestStreak = streak;
     }
-    return nBest;
+    return bestStreak;
 }
 
-// The round's holes with fairways set.
-int GameAnalysis_CountTotalFairways(int nPlayer) {
-    int nCount = 0;
+// How many of the round's fairways the player has hit (Player.fairways).
+int GameAnalysis_CountTotalFairways(int PlayerID) {
+    int fairwaycount = 0;
     int i;
     for (i = 0; i < 18; i++) {
-        if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].fairways[i]) {
-            nCount++;
+        if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].fairways[i]) {
+            fairwaycount++;
         }
     }
-    return nCount;
+    return fairwaycount;
 }
 
-// The longest run of the round's holes with fairways set; a par 3 does not break it.
-int GameAnalysis_CountStreakFairways(int nPlayer) {
-    int nRun;
-    int nBest;
+// The longest run of fairways hit. A par 3 doesn't break it; a par 4 or 5 the round doesn't play does.
+int GameAnalysis_CountStreakFairways(int PlayerID) {
+    int streak;
+    int bestStreak;
     int i;
-    nBest = 0;
-    nRun = 0;
+    bestStreak = 0;
+    streak = 0;
     for (i = 0; i < 18; i++) {
-        if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].fairways[i]) {
-            nRun++;
+        if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].fairways[i]) {
+            streak++;
         } else if (GM_GetHoleIndexPar(i) != 3) {
-            if (nRun > nBest) {
-                nBest = nRun;
+            if (streak > bestStreak) {
+                bestStreak = streak;
             }
-            nRun = 0;
+            streak = 0;
         }
     }
-    if (nRun > nBest) {
-        nBest = nRun;
+    if (streak > bestStreak) {
+        bestStreak = streak;
     }
-    return nBest;
+    return bestStreak;
 }
 
-// The round's holes with gir set; with bOnlyFlagged, only holes whose gpGame->bHoleCompleted entry is
-// 1.
-int GameAnalysis_CountTotalGIRs(int nPlayer, u8 bOnlyFlagged) {
-    int nCount = 0;
+// How many of the round's greens the player has hit in regulation (Player.gir). Every caller passes 0
+// for onlyCompletedHoles, so gpGame->bHoleCompleted makes no difference.
+int GameAnalysis_CountTotalGIRs(int PlayerID, u8 onlyCompletedHoles) {
+    int gircount = 0;
     int i;
     for (i = 0; i < 18; i++) {
-        if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].gir[i] &&
-            (gpGame->bHoleCompleted[nPlayer][i] == 1 || !bOnlyFlagged)) {
-            nCount++;
+        if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].gir[i] &&
+            (gpGame->bHoleCompleted[PlayerID][i] == 1 || !onlyCompletedHoles)) {
+            gircount++;
         }
     }
-    return nCount;
+    return gircount;
 }
 
-// The longest run of the round's holes with gir set.
-int GameAnalysis_CountStreakGIRs(int nPlayer) {
-    int nRun;
-    int nBest;
+// The longest run of greens hit in regulation. A hole the round doesn't play breaks it.
+int GameAnalysis_CountStreakGIRs(int PlayerID) {
+    int streak;
+    int bestStreak;
     int i;
-    nBest = 0;
-    nRun = 0;
+    bestStreak = 0;
+    streak = 0;
     for (i = 0; i < 18; i++) {
-        if (gpGame->bHoleSelected[i] && gPlayers[nPlayer].gir[i]) {
-            nRun++;
+        if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].gir[i]) {
+            streak++;
         } else {
-            if (nRun > nBest) {
-                nBest = nRun;
+            if (streak > bestStreak) {
+                bestStreak = streak;
             }
-            nRun = 0;
+            streak = 0;
         }
     }
-    if (nRun > nBest) {
-        nBest = nRun;
+    if (streak > bestStreak) {
+        bestStreak = streak;
     }
-    return nBest;
+    return bestStreak;
 }
 
-// The player's putts over the round's holes.
-int GameAnalysis_CountTotalPutts(int nPlayer) {
-    int nPutts = 0;
+// The player's putts over the round.
+int GameAnalysis_CountTotalPutts(int PlayerID) {
+    int puttcount = 0;
     int i;
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
-            nPutts += gPlayers[nPlayer].putts[i];
+            puttcount += gPlayers[PlayerID].putts[i];
         }
     }
-    return nPutts;
+    return puttcount;
 }
 
-// The wind's heading against the player's aim, by quarter: 2 within 45 degrees of the aim, 4 the
-// next quarter round, 1 the opposite quarter, 3 the last; 0 when the wind is 6 or less.
-int GameAnalysis_vGetPlayerWindDirection(int nPlayer) {
-    f32 vWind[4];
-    f32 fAim = gPlayers[nPlayer].direction;
-    f32 fAngle;
+// Which way the wind blows against the player's aim, a SitDev_WindDirections_t. Each of the four ways
+// takes in 45 degrees to either side; a wind of 6 mph or less has none.
+int GameAnalysis_vGetPlayerWindDirection(int PlayerID) {
+    f32 windDir[4];
+    f32 plrAngle = gPlayers[PlayerID].direction;
+    f32 windMag = Wind_GetPhysicsWindVelocity(windDir);
+    f32 windAngle;
+    f32 diff;
 
-    if (Wind_GetPhysicsWindVelocity(vWind) > 6.0f) {
-        fAngle = atan2f(-vWind[0], vWind[2]) - fAim;
-        while (fAngle < 0.0f) {
-            fAngle += 2.0f * PI;
+    if (windMag > 6.0f) {
+        windAngle = atan2f(-windDir[0], windDir[2]);
+        diff = windAngle - plrAngle;
+        while (diff < 0.0f) {
+            diff += 2.0f * PI;
         }
-        while (fAngle > 2.0f * PI) {
-            fAngle -= 2.0f * PI;
+        while (diff > 2.0f * PI) {
+            diff -= 2.0f * PI;
         }
-        if (fAngle >= 7.0f * PI / 4.0f || fAngle <= PI / 4.0f) {
-            return 2;
+        if (diff >= 7.0f * PI / 4.0f || diff <= PI / 4.0f) {
+            return SITDEV_WIND_WITH_AIM;
         }
-        if (fAngle >= PI / 4.0f && fAngle <= 3.0f * PI / 4.0f) {
-            return 4;
+        if (diff >= PI / 4.0f && diff <= 3.0f * PI / 4.0f) {
+            return SITDEV_WIND_TO_RIGHT;
         }
-        if (fAngle >= 3.0f * PI / 4.0f && fAngle <= 5.0f * PI / 4.0f) {
-            return 1;
+        if (diff >= 3.0f * PI / 4.0f && diff <= 5.0f * PI / 4.0f) {
+            return SITDEV_WIND_AGAINST_AIM;
         }
-        if (fAngle >= 5.0f * PI / 4.0f && fAngle <= 7.0f * PI / 4.0f) {
-            return 3;
+        if (diff >= 5.0f * PI / 4.0f && diff <= 7.0f * PI / 4.0f) {
+            return SITDEV_WIND_TO_LEFT;
         }
-        return 0;
+        return SITDEV_WIND_LIGHT;
     }
-    return 0;
+    return SITDEV_WIND_LIGHT;
 }
 
-// The slope of the ground under the ball across the player's aim, in whole degrees (+-90 when the
-// ground's normal has no upward part); 0 with no ground or a normal not of length 1.
-int GameAnalysis_GetSidehillLie(int nPlayer) {
-    f32 vNormal[4];
-    f32 vTurned[4];
-    f32 fLength;
-    f32 fAim;
-    f32 fSin;
-    f32 fCos;
-    f32 fDegrees;
-    f32 fEpsilon;
+// The slope of the ground under the ball across the player's aim, in whole degrees: positive when it
+// rises to the right, negative when it rises to the left. 0 with no ground under the ball.
+int GameAnalysis_GetSidehillLie(int PlayerID) {
+    f32 normalAtBall[4];
+    f32 tempNormal[4];
+    f32 normalMag;
+    f32 shotDirection;
+    f32 tempSin;
+    f32 tempCos;
+    f32 uphillAngle;
+    f32 epsilon;
 
-    if (!Ter_GetSupportingGroundNormal(Ter_GetTGD(), gPlayers[nPlayer].ball.vPos, vNormal)) {
+    if (!Ter_GetSupportingGroundNormal(Ter_GetTGD(), gPlayers[PlayerID].ball.vPos, normalAtBall)) {
         return 0;
     }
-    fLength = LLMath_LengthSquared3(vNormal);
-    if (fLength > 1.01f || fLength < 0.99f) {
+    normalMag = LLMath_LengthSquared3(normalAtBall);
+    if (normalMag > 1.01f || normalMag < 0.99f) {
         return 0;
     }
-    fAim = gPlayers[nPlayer].direction;
-    fSin = sinf(fAim);
-    fCos = cosf(fAim);
-    vec4flt_Copy3(vNormal, vTurned);
-    Ball_RotatePair(&vTurned[2], &vTurned[0], fSin, fCos);
-    fEpsilon = 0.000001f;
-    if (vTurned[1] < fEpsilon && vTurned[1] > -fEpsilon) {
-        if (vTurned[0] < 0.0f) {
-            fDegrees = -90.0f;
+    shotDirection = gPlayers[PlayerID].direction;
+    tempSin = sinf(shotDirection);
+    tempCos = cosf(shotDirection);
+    vec4flt_Copy3(normalAtBall, tempNormal);
+    Ball_RotatePair(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
+    epsilon = 0.000001f;
+    if (tempNormal[1] < epsilon && tempNormal[1] > -epsilon) {
+        if (tempNormal[0] < 0.0f) {
+            uphillAngle = -90.0f;
         } else {
-            fDegrees = 90.0f;
+            uphillAngle = 90.0f;
         }
     } else {
-        fDegrees = atan2f(vTurned[0], vTurned[1]) * (180.0f / PI);
+        uphillAngle = atan2f(tempNormal[0], tempNormal[1]) * (180.0f / PI);
     }
-    return (int)fDegrees;
+    return (int)uphillAngle;
 }
 
 // src1 minus src2 into dest (x, y and z)
