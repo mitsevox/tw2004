@@ -329,7 +329,7 @@ order	area	file	task	scope	state
 321	Rendering	GoPostFx.c	pass	the whole file	done
 322	Rendering	shadow.c	pass	the whole file	done
 323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_OrderConstants .. Ter_ComputeLODBinCounts	done
-324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_StrippedFn4 .. Ter_SetObjectRenderState	open
+324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_OrderConstants4 .. Ter_SetObjectRenderState	done
 325	Rendering	GoTerrain.c	chunk 3/4	Ter_StartCrowdAnimation .. Ter_DrawGrassPatchesPass3	open
 326	Rendering	GoTerrain.c	chunk 4/4	Ter_BuildGrassPatchList .. CharacterRender_RenderSetup	open
 327	Rendering	GoTerrain.c	whole-file review	the whole file	open
