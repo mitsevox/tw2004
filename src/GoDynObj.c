@@ -926,9 +926,10 @@ static void DynObj_UpdateDivot(int nPlayer) {
     pMgr->pObj->obj.mObjToWorld[3][3] = 1.0f;
 }
 
-// Puts the player's tee under the ball at location, making it when the player has none. Each call turns a
-// tee that is not upright (the golfer's hand tilts it) towards upright at a quarter turn a second. An angle
-// over an eighth of a turn goes at once, and with bSnap they all do.
+// Puts the player's tee under the ball at location, making it when the player has none: a new tee keeps the
+// angles in vAngles, whatever bSnap is. A tee that exists already is turned towards upright (the golfer's
+// hand tilts it), at a quarter turn a second; an angle over an eighth of a turn goes at once, and with bSnap
+// they all do.
 void DynObj_TeeAdd(f32* location, int PlayerID, u8 bSnap) {
     DynObjDef def;
     DynObjSetup setup;
@@ -1109,7 +1110,8 @@ static void Object_SetLod(TObject* pObj, s8 nLod) {
     pObj->nLod = nLod;
 }
 
-// The direction a divot or a tee is launched in (x, y, z, 0): straight up, tilted by fTilt towards fHeading.
+// The direction a divot or a tee is launched in (x, y, z, 0): straight up, tilted by fTilt towards
+// fHeading.
 static void DynObj_CalcLaunchDirection(f32* pOut, f32 fHeading, f32 fTilt) {
     f32 fSinTilt;
     f32 fCosTilt;

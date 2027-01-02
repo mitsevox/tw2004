@@ -590,7 +590,8 @@ void DynObj_ShotDivotHoleHide(f32* location, int PlayerID); // and take it away 
 void DynObj_DivotAdd(f32* location, int PlayerID);      // throw the player's divot from location
 void DynObj_DivotHide(f32* location, int PlayerID);     // and take it away (location unused)
 void DynObj_TeeAdd(f32* location, int PlayerID, u8 bSnap);  // put the player's tee under the ball at
-                                                        // location; bSnap: upright at once
+                                                        // location; bSnap: upright at once, unless
+                                                        // this call makes it (it keeps its angles)
 void DynObj_TeeStruck(int PlayerID);                    // send the player's tee flying
 const char* DynObj_GetGolfBallLogoTextureName(int index);
 int  DynObj_GetGolfBallLogoIndex(const char* name);     // -1: no such logo
