@@ -226,7 +226,7 @@ hlaudmic.c	done	b1dd4c3b	claude-review
 hlaudmovie.c	done	04715458	claude-review
 hlaudsession.c	done	aa736370	claude-review
 hlaudtrack.c	done	41931745	claude-review
-hlaudtrackseq.c	open		
+hlaudtrackseq.c	done	a5c88d5a	claude-review
 hlaudtrackstm.c	done	2cd5cdc2	claude-review
 hlaudvoice.c	done	603f76ea	claude-review
 hwsBurn.c	done	3d239c4e	claude-review
