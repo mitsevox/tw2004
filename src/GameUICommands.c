@@ -2221,7 +2221,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     GolfMemCard_t card;
 
     card = MC_GetMC(pArgs[0].i, pArgs[1].i);
-    if (card.nSectorSize != 0x2000) {
+    if (card.nSectorSize != MC_SECTOR_SIZE) {
         *(s32*)pArgs[2].p = 1;
     } else {
         *(s32*)pArgs[2].p = 0;

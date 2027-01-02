@@ -1031,7 +1031,8 @@ static EASBErrorE fn_8012A2A8(EASBProcessE* peProcess) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFileOpenStart("EASB", SFIO_DEVICE_INVALID, SFIO_SORT_ASCENDING));
+        eError = EASB_ErrorFromTagError(TagFileOpenStart(EASB_FILE_NAME, SFIO_DEVICE_INVALID,
+                                                         SFIO_SORT_ASCENDING));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1487,7 +1488,7 @@ static EASBErrorE fn_8012B27C(EASBProcessE* peProcess) {
     if (*peProcess == EASB_PROCESS_NONE) {
         eError = fn_8016CFF8_SetSaveDescriptor(gpEASBStorage->args.pHeader);
         if (eError == EASB_ERROR_NONE) {
-            eError = EASB_ErrorFromTagError(TagFileCreateStart("EASB", gpEASBStorage->args.eDevice,
+            eError = EASB_ErrorFromTagError(TagFileCreateStart(EASB_FILE_NAME, gpEASBStorage->args.eDevice,
                                                                SFIO_SORT_ASCENDING));
         }
         *peProcess = EASB_PROCESS_CONTINUE;
@@ -1520,7 +1521,7 @@ static EASBErrorE fn_8012B3B0(EASBProcessE* peProcess) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFileDeleteStart("EASB", SFIO_DEVICE_INVALID,
+        eError = EASB_ErrorFromTagError(TagFileDeleteStart(EASB_FILE_NAME, SFIO_DEVICE_INVALID,
                                                            SFIO_SORT_ASCENDING));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {

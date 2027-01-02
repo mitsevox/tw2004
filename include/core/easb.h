@@ -7,6 +7,8 @@
 #include "game_types.h"
 #include "Common/TagFile.h"
 
+#define EASB_FILE_NAME "EASB"       // the Bio's file on the memory card
+
 // Every library call returns one of these.
 typedef enum EASBErrorE {
     EASB_ERROR_NONE = 0,
