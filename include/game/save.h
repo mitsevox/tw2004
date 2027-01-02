@@ -45,6 +45,9 @@ typedef enum GM_CourseType_t {
     COURSE_COMPILATION_6 = 29
 } GM_CourseType_t;
 
+// The lists of courses to draw holes from or count: all but Penguin Falls and Skillz, Pebble Beach twice.
+#define COURSELIST_NUM_COURSES 20
+
 // An award in a save profile: whether it is won, and when.
 typedef struct Award {
     u8   bWon;                  // 0x0

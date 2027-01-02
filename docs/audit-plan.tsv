@@ -119,7 +119,7 @@ order	area	file	task	scope	state
 117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	done
 118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	open
 119	Characters	Skeleton.c	whole-file review	the whole file	open
-120	Characters	skalib.c	chunk 1/3	AnimLib_FindByName .. AnimLib_DropCb	open
+120	Characters	skalib.c	chunk 1/3	SKALIB_FindClipByName .. SKALIB_DropMarkedClipsCallback	open
 121	Characters	skalib.c	chunk 2/3	AnimLib_ResolveRecord .. AnimLib_MergeOverlay	open
 122	Characters	skalib.c	chunk 3/3	AnimLib_FreeWorkCopies .. AnimLib_GetCharSlotLib	open
 123	Characters	skalib.c	whole-file review	the whole file	open
@@ -129,7 +129,6 @@ order	area	file	task	scope	state
 127	Characters	AnimStream.c	chunk 1/2	AnimStream_Init .. AnimStream_ReadPlayerClips	open
 128	Characters	AnimStream.c	chunk 2/2	AnimStream_ReadFirstClips .. SKA_UnpackSwappedName	open
 129	Characters	AnimStream.c	whole-file review	the whole file	open
-130	Characters	SkinUtil.c	pass	the whole file	done
 131	Characters	SkinBurn.c	pass	the whole file	done
 131	Boot and game flow	GoSignature.c	pass	the whole file	done
 132	Characters	AnimBlender.c	pass	the whole file	done
@@ -152,7 +151,7 @@ order	area	file	task	scope	state
 150	The round	GameHoleContests.c	pass	the whole file	done
 151	The round	GameMessages.c	pass	the whole file	done
 152	The round	GameModeCore.c	chunk 1/2	GM_SetModeType .. GM_UserHasEagledHole	done
-153	The round	GameModeCore.c	chunk 2/2	GM_GetPar5EagleDate .. GUI_SendMessage31	open
+153	The round	GameModeCore.c	chunk 2/2	GM_GetPar5EagleDate .. GUI_SendControllersPresent	done
 154	The round	GameModeCore.c	whole-file review	the whole file	open
 155	The round	GameUI.c	pass	the whole file	done
 156	The round	GameEffects.c	pass	the whole file	done
@@ -166,7 +165,7 @@ order	area	file	task	scope	state
 164	Game modes	GameModeDriverPGATour.c	chunk 2/2	GM_PgaTourMode_GetNEvents .. GameModeDriverPGATour_GetUsersCurrentEventID	open
 165	Game modes	GameModeDriverPGATour.c	whole-file review	the whole file	open
 166	Game modes	GameMode11.c	chunk 1/2	Lessons_Init .. Lessons_Update	done
-167	Game modes	GameMode11.c	chunk 2/2	Lessons_AllowFlightCamera .. Lessons_StartLine	open
+167	Game modes	GameMode11.c	chunk 2/2	Lessons_AllowFlightCamera .. Lessons_StartLine	done
 168	Game modes	GameMode11.c	whole-file review	the whole file	open
 169	Game modes	GameMode7.c	pass	the whole file	done
 170	Game modes	GameMode_Replay.c	pass	the whole file	done
@@ -202,7 +201,7 @@ order	area	file	task	scope	state
 200	Career	FE_CalendarPopups.c	pass	the whole file	done
 201	Career	CalendarScreen.c	pass	the whole file	done
 202	Career	PGATourSimulation.c	chunk 1/3	GetEntrantMCPtr .. GM_PgaTourSim_GetGolferIDFromEntrantID	done
-203	Career	PGATourSimulation.c	chunk 2/3	GetLastHoleToScore .. CalcRankingsForStat	open
+203	Career	PGATourSimulation.c	chunk 2/3	GetLastHoleToScore .. CalcRankingsForStat	done
 204	Career	PGATourSimulation.c	chunk 3/3	CalcSimplePlayerStats .. GM_PgaTourSim_SetScoresDirty	open
 205	Career	PGATourSimulation.c	whole-file review	the whole file	open
 206	Career	Earnings.c	chunk 1/4	GM_Earnings_CopyGoalResults .. GM_Earnings_PayRoundGoals	open

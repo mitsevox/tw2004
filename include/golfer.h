@@ -206,6 +206,7 @@ enum {
 };
 
 #define SWING_MAX_POWER_BOOST   8
+#define SWING_MAX_SPIN_BOOST    20
 #define SWING_NUM_STICK_SAMPLES 25
 #define SWING_MAX_TRAIL_POINTS  25
 
@@ -273,7 +274,7 @@ typedef struct SW_sSwingData {
     u8   bSpun;                 // 0x60C  } only set to 0
     u8   bSpinning;             // 0x60D  }
     u8   unk60E[2];
-    s32  iSpinBoost;            // 0x610  how much spin was asked for, 0..20
+    s32  iSpinBoost;            // 0x610  how much spin was asked for, up to SWING_MAX_SPIN_BOOST
     s32  iSpinCtrlX;            // 0x614  } the stick as the spin was asked for
     s32  iSpinCtrlY;            // 0x618  }
     f32  fForwardSpin;          // 0x61C  } the spin asked for: a human's from the spin stick (Y, sign
@@ -753,7 +754,7 @@ typedef struct GAME_GLOBALS_t {
     f32  fFrameTime;            // 0x018  seconds per frame
     f32  fSecondTimer;          // 0x01C  adds up frame times to raise an event each second (gomainloop.c)
     s32  nFrameCount16ths;      // 0x020  nFrameCount in sixteenths of a frame
-    s32  nFrameCount;           // 0x024  frames counted (GM_GetElapsedHoleTime times a hole with it)
+    s32  nFrameCount;           // 0x024  frames counted
     s32  nRoundsStarted;        // 0x028  one more each time a round is set up
     s32  nNumPlayers;           // 0x02C
     s32  nController[NUM_PLAYER_SLOTS]; // 0x030  per player
@@ -891,7 +892,7 @@ typedef struct GameState {
     s32  nNumRoundsToPlay;      // 0x0E0  the event's round count (1 outside a tour event)
     s32  nPinSet[18];           // 0x0E4  per hole: which of its four pin positions (TGD_TerrainInfo.pin)
                                 //        is used
-    s32  nLastUpdateFrame;      // 0x12C  gSession.nFrameCount at the last GM_Update (GM_GetElapsedHoleTime)
+    s32  nLastUpdateFrame;      // 0x12C  gSession.nFrameCount at the last GM_Update or hole restart
     f32* pPinPos;               // 0x130  the current hole's pin (GoTerrainCollision.c sets it);
                                 //        speed golf measures the ball's distance to it
     u8   bNextHoleSet;          // 0x134  the next hole is already chosen (PlayNowMode.c): GUI_PauseMenuClosed
@@ -920,7 +921,7 @@ typedef struct GameState {
     s32  (*pfnGetHonors)(int ignore);   // 0x1D4  who plays next, leaving out player ignore
                                 //        (PLAYER_NONE: nobody left out, or nobody to play)
     u8   (*pfnHoleFinished)(int PlayerID, u8 predict);  // 0x1D8  the hole is over; predict 1 only
-                                //        asks (Gimme_Allowed)
+                                //        asks (GM_CanPlayerTapIn)
     u8   (*pfnGameFinished)(u8 predict);    // 0x1DC  the game is over
     u8   (*pfnGoToPlayoff)(u8 predict);     // 0x1E0  whether a playoff starts; nothing in the game
                                 //        calls the slot
@@ -954,8 +955,8 @@ typedef struct GameState {
     void (*pfnRestartHole)(void);   // 0x224  the hole restarts (GM_RestartHole)
     void (*pfnSwingUpdate)(int nPlayer);    // 0x228  every frame of the swing state
                                 //        (STATEFUNC_SwingUpdate)
-    void (*pfnResetShot)(int nPlayer);  // 0x22C  after a re-plan (STATEFUNC_SwingUpdate,
-                                //        STATEFUNC_GreenMorphUpdate)
+    void (*pfnResetShot)(int nPlayer);  // 0x22C  INPUT_RESET_SHOT, after any re-plan
+                                //        (STATEFUNC_SwingUpdate, STATEFUNC_GreenMorphUpdate)
     u8   (*pfnRenderBallTarget)(int nPlayer);   // 0x230  nonzero: the ball target is drawn as in
                                 //        the place-ball state (GM_RenderBallTarget)
     u8   (*pfnCheckControllerPulled)(void);    // 0x234  nonzero: an unplugged controller may be
@@ -1190,9 +1191,9 @@ GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
 int  GolferStats_GetStatIndexFromModelID(int modelID); // the gGolferTable row with that modelID, -1 none
 int  Game_GetCurHoleNum(void);
 f32  SW_GetSpinScale(s8 nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
-f32  SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer);       // Swing.c
+f32  SW_vGetNonPowerAttributeAffectedShotPower(int PlayerID);      // Swing.c
 void SW_KillVibration(int PlayerID);      // stops the pad rumble (Swing.c)
-void SW_vClearBoosts(int nPlayer);  // Swing.c
+void SW_vClearBoosts(int PlayerID);  // Swing.c
 
 u8   EXPERT_ClubAvailable(int nPlayer, int club, int type);
 int  EXPERT_FindAnyClub(int nPlayer, int type);
@@ -1251,10 +1252,10 @@ void AICore_PhantomImpartKnowledge(int PlayerID);
 void AICore_PhantomGiveItToMeNow(int PlayerID);
 s8   PLR_GetStat(Player* pPlayer, int stat, int type);
 u8   PLR_IsHumanController(int controller);
-f32  SW_vGetHookSlice(int nPlayer);          // Swing.c
-f32  SW_vGetMishitAngle(int nPlayer);          // Swing.c
-int  SW_fGetBoostMagnitude(int nPlayer);          // Swing.c
-int  SW_fGetSpinMagnitude(int nPlayer);          // Swing.c
+f32  SW_vGetHookSlice(int PlayerID);         // Swing.c
+f32  SW_vGetMishitAngle(int PlayerID);         // Swing.c
+int  SW_fGetBoostMagnitude(int iPlayerID);        // Swing.c
+int  SW_fGetSpinMagnitude(int iPlayerID);        // Swing.c
 void SW_vInitModule(void);
 void SW_vCloseModule(void);
 void SW_UpdateVibration(int PlayerID);
@@ -1265,8 +1266,8 @@ void SW_vSetDisplayBoostUI(int PlayerID, int bDisplay);
 void SW_vUIRender2D(int PlayerID);
 void SW_vUIRender3D(int PlayerID);
 void SW_vImpact(int PlayerID);
-void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
-void SW_vCloseSpinWindow(int nPlayer);
+void SW_vGetCurrentSpin(int PlayerID, f32* fpSide, f32* fpForward);
+void SW_vCloseSpinWindow(int PlayerID);
 f32  Vec4_LengthSqClamped(f32* pV);
 u8   PLR_HoledOutNotConceded(int PlayerID);
 u8   PLR_IsAITeam(int teamID);

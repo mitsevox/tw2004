@@ -354,7 +354,7 @@ void StreamManagerHole_StreamFiles(void) {
                                             StreamManagerHole_EndStreamCallback);
     } else {
         course = GM_GetCourseName();
-        holetxt = GameManager_GetHoleName(Game_GetCurHoleNum());
+        holetxt = GM_GetHoleName(Game_GetCurHoleNum());
         sprintf(temp, gszStreamCourseDirFmt, course);
         strcat(temp, holetxt);
         strcat(temp, gszStreamHoleFileName);
@@ -432,7 +432,7 @@ void StreamManagerIngame_SetupCurSlotSacFiles(void) {
     int i;
 
     StreamManagerIngame_ClearStreamFileNames();
-    nSlot = Skalib_CurSlot();
+    nSlot = SKALIB_GetCurSlot();
     if (nSlot == ANIM_SLOT_MALE) {
         StreamManagerIngame_AddStreamFileName(gszStreamMaleSacFile, StreamManagerGlobals_BeginStreamCallback,
                                               StreamManagerGlobals_EndStreamCallback);
@@ -445,7 +445,7 @@ void StreamManagerIngame_SetupCurSlotSacFiles(void) {
     for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
         nModel = Character_GetGolferModelID(nPlayer);
         for (i = 0; i < pSlot->nOverlays; i++) {
-            if (pSlot->overlays[i].nGolferId == nModel) {
+            if (pSlot->aOverlays[i].nGolferId == nModel) {
                 break;
             }
         }

@@ -868,7 +868,7 @@ void Gaud_ExitHole(void) {
     Aud_Mute(0, 0);
 }
 
-// The hole is over (event 1): UpdateStreaming no longer restarts the ambience (lbl_8028202D).
+// The hole is over (kEventID_EndHole): UpdateStreaming no longer restarts the ambience (lbl_8028202D).
 void Gaud_EndHole(void) {
     lbl_8028202D = 1;
 }
@@ -1289,11 +1289,11 @@ void Gaud_LetterGained(void) {
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// Event 45's sound, empty; nPlayer is unused.
+// kEventID_TappaTappaTappa's sound, empty; nPlayer is unused.
 void Gaud_Tappa(u8 nPlayer) {
 }
 
-// Event 46's sound, empty; nPlayer is unused.
+// kEventID_SpinnaSpinnaSpinna's sound, empty; nPlayer is unused.
 void Gaud_Spina(u8 nPlayer) {
 }
 

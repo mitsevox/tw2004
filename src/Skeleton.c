@@ -900,7 +900,8 @@ void SKEL_ScaleBone(TSkeleton* pSkeleton, int nBone, u32 uAxes, f32 fScale) {
 // is its parent's with the bone's local rotation and position on top, each worked out only where
 // aRotUpdateBits and aPosUpdateBits have the bone. While the swing IK has weight, its bones are turned by
 // it first; the hips are moved by its offset. The matrix takes the bone's scale, and the bone's skinning
-// matrix follows it. On the way the shoulders' half joints are turned to follow their shoulders.
+// matrix follows it. On the way the right shoulder's half joint is turned to follow its shoulder, once at
+// each half joint; the left one is never turned.
 void SKEL_TransformBones(TSkeleton* pSkeleton, u32* changed) {
     f32 mScale[4][4];
     f32 mScaled[4][4];

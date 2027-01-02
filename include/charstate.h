@@ -103,8 +103,11 @@ LAYOUT_ASSERT(SkinChannel, 0x10);
 // SkinChannel.uFlags bits.
 #define SKINCHANNEL_VERTICES       1        // vertices, with the two parts below
 #define SKINCHANNEL_INDICES        2        // u16 vertex numbers, in strip order
+#define SKINCHANNEL_MATRIX_DATA    4        // matrices too; only SKN_SwapDesc looks for it
 #define SKINCHANNEL_POSITIONS      0x10     // nItems SkinVerts, then nItems normals (four s8 each)
+#define SKINCHANNEL_VERTEX_DATA    0x20     // the same layout; only SKN_SwapDesc looks for it
 #define SKINCHANNEL_TEXCOORDS      0x40     // nItems pairs of s16, after the positions and normals
+#define SKINCHANNEL_NUMBER_DATA    0x808    // either bit: 16-bit values; only SKN_SwapDesc looks for it
 #define SKINCHANNEL_VERTEX_NUMBERS 0x1000   // a morph target's vertices, each with its vertex number
 #define SKINCHANNEL_OVERRIDE       0x100000 // an override table can replace its data
 #define SKINCHANNEL_MATRICES       0x200000 // matrices (f32 [4][4])
@@ -215,7 +218,7 @@ typedef struct SkinDesc {
     s32  nVersion;              // 0x000  SKINDESC_VERSION
     s32  nMinorVersion;         // 0x004  SKINDESC_MINOR_VERSION; 0: its material entries have
                                 //        the old layout
-    s32  nSize;                 // 0x008  a burnt one's size, in bytes (HwsBurn_BuildDesc)
+    s32  nSize;                 // 0x008  its size in bytes, with all its arrays
     u32  uFlags;                // 0x00C  SKINDESC_FIXED_UP
     s32  nMaterials;            // 0x010  entries in pMaterialEntries and pMaterials
     SkinMaterialEntry* pMaterialEntries;    // 0x014
@@ -295,7 +298,8 @@ LAYOUT_ASSERT(SkinMatrixBlend, 0x14);
 typedef struct SkinModel {
     s32  nVersion;              // 0x00  SKINMODEL_VERSION: the file carries a SkinDesc at pDesc
     s32  nUnread1;              // 0x04
-    s32  nSize;                 // 0x08  its size with all its arrays once burnt (SkinBurn_PackModel)
+    s32  nSize;                 // 0x08  its size in bytes, with all its arrays; in the file, its
+                                //       description's too
     s32  nUnreadRecords;        // 0x0C
     u8   unk10[4];
     s32  nBones;                // 0x14  its bones: the bone poses in pPoses, the default world-to-bone
@@ -721,22 +725,18 @@ extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet make
                                         // view in split screen (Character.pClubSet;
                                         // Character_FreeClubSkinSets frees them)
 
-// ---- a skin's default pose, its pose's morph weights, freeing it (SkinUtil.c) ----
-void  SKN_InitDefaultPose(Skin* pSkin, TSkeleton* pSkeleton, int skelOffset, int skelOffsetStart);
-void  SKN_ApplyPoseMorphWeights(Skin* pSkin, TSkeletonState* pPose);
-void  SKN_Free(Skin* pSKN);
-void  SKN_FreeDescChannelData(SkinDesc* pDesc);
-
-
-// ---- making a skin and building its matrices (Skin.c) ----
+// ---- making a skin, posing it and freeing it (Skin.c) ----
 Skin* SKN_Create(u8* pData, u8 bHighMem);               // from its file
 s32   SKN_AllocRenderData(Skin* pSkin, u8 bInitParts);  // what posing and drawing it needs
 s32   SKN_FreeRenderData(Skin* pSkin);
-void  SKN_Init_Empty(int n);
+void  SKN_Init_Empty(int nUnused);
 void  SKN_Shutdown(void);
-void  SKN_BeginFrame(void);                             // each frame, before the characters are posed
-void  SKN_BuildMatrices(Skin* pSkin, TSkeleton* pCharModel, int nSkip, int nFirst, int nView);
+void  SKN_BeginFrame(void);
+void  SKN_BuildMatrices(Skin* pSkin, TSkeleton* pCharModel, int skelOffset, int skelOffsetStart, int nView);
 void  SKN_SetChannelMatrices(Skin* pSkin, int nView);
+void  SKN_InitDefaultPose(Skin* pSkin, TSkeleton* pSkeleton, int skelOffset, int skelOffsetStart);
+void  SKN_ApplyPoseMorphWeights(Skin* pSkin, TSkeletonState* pPose);
+void  SKN_Free(Skin* pSKN);
 
 // ---- posing and drawing the characters (CharRend.c) ----
 void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
@@ -772,7 +772,7 @@ typedef struct SkinTris {
 LAYOUT_ASSERT(SkinTris, 0xF0);
 extern SkinTris gSkinBoneTris;
 
-// A buffer SKN_Shutdown frees; nothing allocates it.
+// A buffer SKN_Shutdown frees; nothing allocates it, and its two counts are only ever cleared.
 extern void* gpSkinFrameBuffer;
 extern s32   gSkinFrameBufferUsed;
 extern s32   gSkinFrameBufferSize;

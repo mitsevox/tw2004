@@ -1605,11 +1605,11 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL && szAnim != NULL) {
         strncpy(szName, szAnim, sizeof(szName));
         szName[sizeof(szName) - 1] = '\0';
-        pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
+        pClip = SKALIB_FindClipByName(gpCrAPState->pShown->pChar->pLib, szName);
         if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == 29 && szName != NULL && szName[0]
             != '\0') {
             szName[0] = 'f';
-            pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
+            pClip = SKALIB_FindClipByName(gpCrAPState->pShown->pChar->pLib, szName);
         }
         if (pClip == NULL) {
             return 0;

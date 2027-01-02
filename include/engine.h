@@ -2107,10 +2107,30 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    kEventID_BeginHole = 0,
+    kEventID_EndHole = 1,
+    kEventID_BeginTurn = 3,
+    kEventID_EndTurn = 4,
     kEventID_EndGame = 5,           // the round is over
+    kEventID_ShotSetup = 6,
+    kEventID_PreSwing = 7,          // the swing state begins, before the backswing
     kEventID_PracticeSwing = 9,     // a backswing is called off (Swing.c)
+    kEventID_HitBall = 10,
     kEventID_SwingDone = 11,        // the golfer starts to hold a clip's last pose (CHARANIM_HOLD_END)
+    kEventID_NextClub = 13,         // } the club buttons: one club longer, one shorter
+    kEventID_PrevClub = 14,         // }
+    kEventID_NextShotType = 15,
+    kEventID_PrevStance = 16,       // } the trajectory, one higher and one lower; nothing fires them
+    kEventID_NextStance = 17,       // }
+    kEventID_RotateLeft = 18,       // } the aim buttons, every frame they are held
+    kEventID_RotateRight = 19,      // }
+    kEventID_MoveTargetForward = 20,    // }
+    kEventID_MoveTargetBack = 21,   // }
     kEventID_Idle = 26,             // once a second of game time, from the main loop
+    kEventID_TopOfArc = 28,         // the ball starts to come down
+    kEventID_FirstBounce = 29,
+    kEventID_BallStop = 32,         // in the cup too
+    kEventID_OutOfBounds = 34,      // or in water
     EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
     EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion

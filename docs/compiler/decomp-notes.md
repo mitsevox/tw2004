@@ -171,7 +171,7 @@ The fixes that come up most often. Each points to its full entry below.
   (skalib.c `AnimLib_BuildCb`, `SKALIB_InitModule`). With a variable bound, `for (i = 0; i < p->n; i++)`
   inside an `if` followed by more code gives `cmpw i, n; bge`, while the original's
   `cmpwi n, 0; ble` came from the bound held in a local or written `p->n > i`
-  (`Skalib_SetBudgets`, `AnimLib_FreeWorkCopies`). Tested in isolation.
+  (`SKALIB_SetBudgets`, `AnimLib_FreeWorkCopies`). Tested in isolation.
 - **[verified] Runs of identical stores are unrolled loops.** CW at -O4 fully unrolls small
   constant-count loops (10 link checks, 12 attribute stores, 19 flag bytes - the last as 18
   stores plus a one-iteration remainder loop) and unrolls a 34-iteration loop by two. Writing
@@ -975,7 +975,7 @@ The fixes that come up most often. Each points to its full entry below.
   halves of a function got different registers until they were two variables declared in the
   right place; the product `a *= t; b = p * (k * a)` in place of `p * (k * (a * t))` fixed the
   register numbers of a multiply chain. Integers too: one `s32 nCount` reused for two leaves
-  became `nCountA`/`nCountB`, declared in that order (skalib `AnimLib_TrimCb`, 99.93 -> 100).
+  became `nCountA`/`nCountB`, declared in that order (skalib `SKALIB_TrimLeavesCallback`, 99.93 -> 100).
 - **[verified] A float parameter reused as the running value.** When the original's product
   lands in a different callee-saved register than ours and the operands of `fmuls` are swapped
   (`f1, f0` vs `f0, f1`), the source overwrote the parameter: `fSeconds *= 60.0f; do { ...

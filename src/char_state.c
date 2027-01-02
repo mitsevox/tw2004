@@ -395,7 +395,7 @@ static eIGSkaStates CharacterState_UpdateFidgetState(Character* pCharacter) {
                 uFlags = 0;
                 nCount = 0;
                 pCharacter->nIdleFidgets = 0;
-                if (pCharacter->pLib->groups[IGSKA_FIDGET] >= 0) {
+                if (pCharacter->pLib->aGroups[IGSKA_FIDGET] >= 0) {
                     nClub = pCharacter->nClubClass;
                     if (nClub == CLUBCLASS_FAIRWAY_WOOD) {
                         nClub = CLUBCLASS_DRIVER;
