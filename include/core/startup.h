@@ -250,14 +250,11 @@ extern u8    gBootSoundData1[0x858]; // }
 
 // ---- the memory-card status table -------------------------------------------------------------
 
-// A card port and slot (core/memcard.h), as the save-kind functions (MC_CallActionFnMemoryRequired)
-// take them (12 bytes).
-typedef struct CardPos {
-    s32  nPort;                 // 0x0
-    s32  nSlot;                 // 0x4
-    u8   unk8[4];
-} CardPos;
-LAYOUT_ASSERT(CardPos, 0xC);
+// What the memory-card checks tell the start-up screens (UISDoHint).
+typedef enum StartupHint {
+    STARTUP_HINT_LOADING_SAVE = 0x85,       // the save on a card is being read: the card's port and slot
+    STARTUP_HINT_NO_SAVE = 0x86             // nothing was loaded
+} StartupHint;
 
 // The card checks, run by the start-up screens' messages (StartupMessages.c).
 void Startup_SkipCardLoad(void);

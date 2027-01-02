@@ -37,12 +37,12 @@ s32   gMCCurrentFileType;
 s32   gMCLastSavedProfile;
 s32   gMCNumEATitles;
 MCEagmEntry* gpMCEATitles;
-SaveImage* gpMCReplayReadImage;
-SaveImage* gpMCReadImage;
-SaveImage* gpMCUserReadImage;
-SaveImage* gpMCReplayWriteImage;
-SaveImage* gpMCWriteImage;
-SaveImage* gpMCUserWriteImage;
+MC_SAVEFILE_t* gpMCReplayReadImage;
+MC_SAVEFILE_t* gpMCReadImage;
+MC_SAVEFILE_t* gpMCUserReadImage;
+MC_SAVEFILE_t* gpMCReplayWriteImage;
+MC_SAVEFILE_t* gpMCWriteImage;
+MC_SAVEFILE_t* gpMCUserWriteImage;
 u8    gbMCCardIOError[8];               // only [0] and [1] are used
 s32   gMCEASBFile;
 s32   gMCFilePosition;
@@ -293,7 +293,7 @@ s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
 
 // MC_BlocksNeededForSave's count for the game's save, plus the EA Sports Bio's.
 s32 MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot) {
-    MCOpCard card;
+    MC_ArgsMemoryRequiredT card;
     s32 nCount = 0;
     card.nPort = nPort;
     card.nSlot = nSlot;
@@ -373,7 +373,7 @@ static void fn_8009D728(s32 nPort, s32 nResult) {
 // Mount the card (unmounting it first if it was mounted: the answer is then MC_ERR_MOUNTED), check it
 // and note what it holds: its encoding, free space and free directory entries. The flags start again
 // from present and formatted; bFormatIOError is cleared, but put back when the card is broken. A card
-// with an I/O error is not touched. Brings the save file images back (fn_8009F02C).
+// with an I/O error is not touched. Brings the save file images back (MC_UnparkSaveImages).
 s32 MC_MountCard(s32 nPort, s32 nSlot) {
     int nChan;
     s32 nFreeBytes;
@@ -492,7 +492,7 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     }
     MC_OnBusy(nPort, nSlot);
     gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-    fn_8009F02C();
+    MC_UnparkSaveImages();
     return bWasMounted ? MC_ERR_MOUNTED : 0;
 }
 
@@ -748,7 +748,7 @@ static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
 }
 
 // Describe the open file's banner and icon in its directory entry: the banner and icon images
-// start at 0x40 (SaveImage.aBanner), both RGB5A3, the icon shown slowly and looping, and
+// start at 0x40 (MC_SAVEFILE_t.aBanner), both RGB5A3, the icon shown slowly and looping, and
 // the comment strings at the start.
 static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     CARDStat stat;
@@ -768,7 +768,7 @@ static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
 
 // Fill in the save file's comment strings (the game's name and "Users and Options") and copy the
 // icon ('MCI ') and banner ('MCB ') images when asked for.
-void fn_8009E544(char* pGameName, char* pComment, u8* pIcon, u8* pBanner) {
+void MC_FillSaveFileHeader(char* pGameName, char* pComment, u8* pIcon, u8* pBanner) {
     memset(pGameName, 0, 32);
     memset(pComment, 0, 32);
     strcpy(pGameName, "Tiger Woods PGA Tour 2004");
@@ -860,7 +860,7 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
 s32 fn_8009E918(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
-    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return -4;
+    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
     if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
     nChan = nPort;
     nResult = MC_CardProbe(nChan, nSlot);
@@ -950,7 +950,8 @@ s32 MC_NumEASaveGames(s32 nPort, s32 nSlot) {
 }
 
 // Make the backup the save file: when both are on the card, delete pName first; then load the
-// backup, and if it is good rename it to pName. A bad backup is deleted (-38). No backup: -37.
+// backup, and if it is good rename it to pName. A bad backup is deleted (MC_ERR_BADBACKUP). With no
+// backup: MC_ERR_NOBACKUP.
 static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
     s32 nResult = MC_FileExists(nPort, nSlot, pBackupName);
     if (nResult == 0) {
@@ -962,11 +963,11 @@ static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBac
         if (nResult == 0) return fn_8009CDA0(nPort, nSlot, pBackupName, pName);
         if (nResult == MC_ERR_BADDATA) {
             nResult = MC_DeleteFile(nPort, nSlot, pBackupName);
-            return (nResult != 0) ? nResult : -38;
+            return (nResult != 0) ? nResult : MC_ERR_BADBACKUP;
         }
         return nResult;
     }
-    return (nResult != MC_ERR_NOFILE) ? nResult : -37;
+    return (nResult != MC_ERR_NOFILE) ? nResult : MC_ERR_NOBACKUP;
 }
 
 // Load and check the save file, then its backup, each into the first image (a backup on the card is
@@ -996,7 +997,7 @@ static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBac
 
 // Mount the card, load and check the save file and its backup (fn_8009ED34), and unmount it again
 // if this mounted it. When the card's state is bad (MC_CheckCardReady) the card is left mounted.
-s32 fn_8009EE28(s32 nPort, s32 nSlot) {
+s32 MC_CheckSaveGame_WithRestore(s32 nPort, s32 nSlot) {
     s32 nMount;
     s32 nResult;
     nMount = MC_MountCard(nPort, nSlot);
@@ -1057,11 +1058,13 @@ void MC_ParkSaveImages(void) {
 
 // Bring the save file images back: take the memory (skalib's lent clip bank areas in game type 6, whose
 // contents go to ARAM meanwhile) and copy the first image back from ARAM.
-void fn_8009F02C(void) {
+void MC_UnparkSaveImages(void) {
     if (gpMCReadImage == NULL) {
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-            gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage = (SaveImage*)Skalib_LendBankMemory(0);
-            gpMCWriteImage = gpMCReplayWriteImage = gpMCUserWriteImage = (SaveImage*)Skalib_LendBankMemory(1);
+            gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage =
+                (MC_SAVEFILE_t*)Skalib_LendBankMemory(0);
+            gpMCWriteImage = gpMCReplayWriteImage = gpMCUserWriteImage =
+                (MC_SAVEFILE_t*)Skalib_LendBankMemory(1);
         } else {
             gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage =
                 Circular_MemAllocFunc(gMCSaveAramSize, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 2805);
@@ -1252,37 +1255,12 @@ s32 fn_8009F728(int nPort) {
 }
 
 // 0 when the card can be used for files (present, formatted and mounted), read from the flags
-// already noted without asking the card; else -4 (no card), -1 (not formatted) or
+// already noted without asking the card; else MC_ERR_NOTPRESENT, MC_ERR_UNFORMATTED or
 // MC_ERR_NOTMOUNTED.
 s32 MC_CheckCardReady(s32 nPort, s32 nSlot) {
     u32 uFlags = gMCCards[nPort][nSlot].uFlags;
-    if (!(uFlags & MC_CARD_PRESENT)) return -4;
-    if (!(uFlags & MC_CARD_FORMATTED)) return -1;
+    if (!(uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
+    if (!(uFlags & MC_CARD_FORMATTED)) return MC_ERR_UNFORMATTED;
     if (!(uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
     return 0;
-}
-
-// Vertex format 2: position (x, y, z floats), colour (RGBA8) and a texture coordinate (s, t floats).
-void SD_InitVertexFormat(void) {
-    GXSetVtxAttrFmt(2, GX_VA_POS, 1, 4, 0);
-    GXSetVtxAttrFmt(2, 11, 1, 5, 0);
-    GXSetVtxAttrFmt(2, 13, 1, 4, 0);
-}
-
-void SD_ShutdownVertexFormat_Empty(void) {
-}
-
-// Whether a multitap is plugged into the port (gbMCMultitapPluggedIn); MC_Connect sets it to 0 for both
-// ports.
-u8 MC_IsMultitapPluggedIn(int nPort) {
-    return gbMCMultitapPluggedIn[nPort];
-}
-
-// Copies the card's noted state (MCCardState) into pState.
-void MC_GetMC(MCCardState* pState, int nPort, int nSlot) {
-    *pState = gMCCards[nPort][nSlot];
-}
-
-MCCardState* MC_pGetMC(s32 nPort, s32 nSlot) {
-    return &gMCCards[nPort][nSlot];
 }

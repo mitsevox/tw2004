@@ -1418,7 +1418,7 @@ Which lever first, by symptom (each has its entry below):
 - **[verified] A 2-instruction block EA scheduled differently from ours means a deleted
   instruction**: our such preheaders are never scheduled (`{0004}` in every pass), so EA's block had a
   third instruction, a copy coalesced away by allocation. MC MC_MergeRecords: EA's `add row; li k` =
-  loops walking a named `SaveRecords*` view (labelled fake), 20 -> 0 aligned.
+  loops walking a named `GAME_RECORDS_t*` view (labelled fake), 20 -> 0 aligned.
 - **[verified] The pre-RA scheduler breaks equal-height ties by block order** (the statement
   written first wins; pick order: critical-path urgent, then more successors made ready, then
   height). GoShaderObject_Particle_Gc SD_vShaderObject_Particle_Dynamic_Render; `sched750.py` models it.

@@ -1,55 +1,64 @@
-// MC.c: the game side of the memory card: finding the save file on either card, loading and saving
-// it, and the results the menus turn into messages. The GameCube calls are in MC_Gc.c
-// (include/core/memcard.h).
-//
-// Each operation here mounts the card if it is not mounted yet (MC_MountCard) and unmounts it
-// again after only in that case.
+// MC.c: the memory card's game side: finds the save file on the cards, loads and saves the options, the
+// records, the replays and the profiles in it, and keeps the list of EA's other games whose saves it knows.
+// Each operation mounts the card unless it is mounted already, and unmounts only what it mounted.
 
 #include "golfer.h"
 #include "charstate.h"
-#include "gx.h"
 #include "core/memcard.h"
+#include "core/startup.h"
 #include "frontend/fe.h"
 #include "game/earnings.h"
 #include "game/frontend.h"
 #include "frontend/uistudio.h"
 #include "core/easb.h"
 
-static u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer);
+static u32 MC_ComputeSaveGameCheckSum(void* pData, MC_CHECKSUM_INFO_t* pTrailer);
 static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile);
 static s32 fn_800A2248(s32 nPort, s32 nSlot);
-static s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
-static s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage);
+static s32 MC_FindUserInSaveGame(s32 port, s32 slot, const char* name, MC_SAVEFILE_t* saveGame);
+static s32 MC_GetNextUserIndexInSaveGame(s32 port, s32 slot, const char* name, MC_SAVEFILE_t* saveGame);
 static void MC_FillCRCTable(void);
-static int fn_800A1758(MCCardPos* pPos);
-static s32 fn_800A2630(MCCardPos* pPos);
-static s32 MC_MemoryRequiredForOptions(MCCardPos* pPos);
-static s32 fn_800A26A0(MCCardPos* pPos);
-static s32 fn_800A270C(MCCardPos* pPos);
-static s32 fn_800A2668(MCCardPos* pPos);
-static s32 fn_800A2740(MCCardPos* pPos);
+static s32 MC_GetNumOptions(MC_ArgsNumFilesOnCardT* spArgs);
+static s32 MC_IsOptionsDataCorrupt(MC_ArgsDataCorruptT* spArgs);
+static s32 MC_MemoryRequiredForOptions(MC_ArgsMemoryRequiredT* spArgs);
+static s32 MC_IsUserDataCorrupt(MC_ArgsDataCorruptT* spArgs);
+static s32 MC_MemoryRequiredForUser(MC_ArgsMemoryRequiredT* spArgs);
+static s32 MC_IsReplayDataCorrupt(MC_ArgsDataCorruptT* spArgs);
+static s32 MC_MemoryRequiredForReplay(MC_ArgsMemoryRequiredT* spArgs);
 
-u32 gDynRenderGXPrimitives[4] = {GX_TRIANGLESTRIP, GX_TRIANGLEFAN, 0, GX_LINESTRIP};
-
-MCOpSet gMCFileTypeOps[MC_NUM_FILETYPES] = {
-    {{MC_SaveOptions, MC_LoadOptions, (MCOp)fn_800A1758, fn_800A2630, MC_MemoryRequiredForOptions}},
-    {{MC_SaveUser, (MCOp)MC_LoadUser, MC_GetNumUser, fn_800A26A0, fn_800A270C}},
-    {{MC_SaveReplay, MC_LoadReplay, fn_800A09EC, fn_800A2668, fn_800A2740}},
-    {{(MCOp)EASBio_MCSaveFile, NULL, (MCOp)EASBio_MCFileExists, (MCOp)EASBio_MCIsDataCorrupt,
-      (MCOp)EASBio_MCMemoryRequired}},
+MC_ActionFnsT gMCFileTypeOps[MC_NUM_FILETYPES] = {
+    { MC_SaveOptions, MC_LoadOptions, MC_GetNumOptions, MC_IsOptionsDataCorrupt,
+      MC_MemoryRequiredForOptions },
+    { MC_SaveUser, MC_LoadUser, MC_GetNumUser, MC_IsUserDataCorrupt, MC_MemoryRequiredForUser },
+    { MC_SaveReplay, MC_LoadReplay, MC_GetNumReplay, MC_IsReplayDataCorrupt, MC_MemoryRequiredForReplay },
+    { EASBio_MCSaveFile, NULL, EASBio_MCFileExists, EASBio_MCIsDataCorrupt, EASBio_MCMemoryRequired }
 };
 
-MCCardState gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
+GolfMemCard_t gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
 u32 gMCCRCTable[256];
 u32 gMCUnreadEATitlesFound[4];
 
-// At boot: no created golfer yet; try MC_LoadLastUser on each card, and at the first that succeeds mark
-// player slot 0's profile loaded and return 1.
+// Whether port has a multitap plugged in. None has on the GameCube: MC_Connect clears them all.
+u8 MC_IsMultitapPluggedIn(int port) {
+    return gbMCMultitapPluggedIn[port];
+}
+
+GolfMemCard_t MC_GetMC(int port, int slot) {
+    return gMCCards[port][slot];
+}
+
+GolfMemCard_t* MC_pGetMC(s32 port, s32 slot) {
+    return &gMCCards[port][slot];
+}
+
+// At boot: loads the profile a card's save was last saved from into slot 0, from the first card that has
+// one, and marks it loaded for the menus. Returns whether a card had one.
 u8 MC_LoadInitialUser(void) {
-    int i;
+    int port;
+
     gCurGolferRecord.available = 0;
-    for (i = 0; i < MC_NUM_PORTS; i++) {
-        if (MC_LoadLastUser(i, 0, 0) == 0) {
+    for (port = 0; port < MC_NUM_PORTS; port++) {
+        if (MC_LoadLastUser(port, 0, 0) == 0) {
             gFEState.aLoaded[0] = 1;
             return 1;
         }
@@ -57,134 +66,133 @@ u8 MC_LoadInitialUser(void) {
     return 0;
 }
 
-// Merge a save's record tables into the game's: every entry the game's tables do not already hold
-// is offered to them (HighScoreRecords_CheckRecord) as nobody's. The course and the mode are
-// switched to reach each table, then put back.
-static void MC_MergeRecords(SaveRecords* pRecords) {
-    int nMode;
-    int nCourse;
-    int nHoleNum;
-    // fake match: this declaration order gives the loop variables EA's registers.
-    SaveRecords* pRow;
-    SaveRecords* pHole3;
-    int j;
-    int k;
-    SaveRecords* pHole;
-    SaveRecords* pRow3;
-    int j2;
-    int nHole;
-    int i;
-    int k2;
-    int nHole3;
-    int j3;
-    int k3;
+// Offers a save's records to the game's tables: each entry they do not already hold goes to
+// HighScoreRecords_CheckRecord, for no player, with the course, or the game mode and the hole, switched to
+// the entry's own. The round's are put back at the end.
+static void MC_MergeRecords(GAME_RECORDS_t* newRecords) {
+    int savedMode;
+    int saveCourseID;
+    int savedHole;
+    GAME_RECORDS_t* pRow;
+    GAME_RECORDS_t* pHole3;
+    int recordIdx;
+    int place;
+    GAME_RECORDS_t* pHole;
+    GAME_RECORDS_t* pRow3;
+    int recordIdx2;
+    int hole;
+    int courseID;
+    int place2;
+    int hole3;
+    int recordIdx3;
+    int place3;
+    GLOBAL_RECORD_t* pCurrRecord;
 
-    nMode = GM_GetModeType();
-    nHoleNum = gpGame->nCurHoleNum;
-    nCourse = Game_GetCourse();
-    for (i = 0; i < NUM_COURSE_RECORDS; i++) {
-        GM_SetCurrentCourse(i);
-        for (j = 0; j < 8; j++) {
-            for (k = 0; k < 5; k++) {
-                if (!HighScoreRecords_RecordExist(j,
-                                                  pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].nValue,
-                                 pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, i)) {
-                    HighScoreRecords_CheckRecord(j,
-                                                 pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].nValue, 1,
-                                pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, PLAYER_NONE);
+    savedMode = GM_GetModeType();
+    savedHole = gpGame->nCurHoleNum;
+    saveCourseID = Game_GetCourse();
+    for (courseID = 0; courseID < NUM_COURSE_RECORDS; courseID++) {
+        GM_SetCurrentCourse(courseID);
+        for (recordIdx = 0; recordIdx < RECORD_NUM_COURSE_KINDS; recordIdx++) {
+            for (place = 0; place < RECORD_NUM_PLACES; place++) {
+                pCurrRecord = &newRecords->aCourseRecord[(u32)courseID].aRecord[(u32)recordIdx][place];
+                if (!HighScoreRecords_RecordExist(recordIdx, pCurrRecord->nValue, pCurrRecord->szName,
+                                                  courseID)) {
+                    HighScoreRecords_CheckRecord(recordIdx, pCurrRecord->nValue, 1, pCurrRecord->szName,
+                                                 PLAYER_NONE);
                 }
             }
         }
     }
-    // fake match: the aSkillZoneRecords and aLongDriveRecords loops walk a SaveRecords* view one
-    // GLOBAL_RECORD_t at a time, so pRow->aSkillZoneRecords[0][0][0] is
-    // pRecords->aSkillZoneRecords[nHole][j2][k2] and pRow3->aLongDriveRecords[0][0][0] is
-    // pRecords->aLongDriveRecords[nHole3][j3][k3]. Written with indexes (as the first loop), the
-    // frontend's pointer temps take their registers before the counters, and each k loop starts li,
-    // add (EA: add, li; the copy into the walked pointer makes that block scheduled).
+    // fake match: pRow and pRow3 walk the tables one GLOBAL_RECORD_t at a time, in place of indexes
     gpGame->nMode = GM_SkillZoneTarget_mode;
-    for (nHole = 0; nHole < 3; nHole++) {
-        gpGame->nCurHoleNum = nHole;
-        pHole = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords + (u32)nHole * 15);
-        for (j2 = 0; j2 < 3; j2++) {
-            pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pHole + (u32)j2 * 5);
-            for (k2 = 0; k2 < 5; k2++, pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pRow + 1)) {
-                if (!HighScoreRecords_SkillZoneRecordExist(j2, pRow->aSkillZoneRecords[0][0][0].nValue,
-                                                           pRow->aSkillZoneRecords[0][0][0].szName,
-                                 nHole)) {
-                    HighScoreRecords_CheckRecord(j2, pRow->aSkillZoneRecords[0][0][0].nValue, 1,
+    for (hole = 0; hole < RECORD_NUM_SKILLZONE_HOLES; hole++) {
+        gpGame->nCurHoleNum = hole;
+        pHole = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)newRecords +
+                                  (u32)hole * (RECORD_NUM_SKILLZONE_TYPES * RECORD_NUM_PLACES));
+        for (recordIdx2 = 0; recordIdx2 < RECORD_NUM_SKILLZONE_TYPES; recordIdx2++) {
+            pRow = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pHole + (u32)recordIdx2 * RECORD_NUM_PLACES);
+            for (place2 = 0; place2 < RECORD_NUM_PLACES;
+                 place2++, pRow = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pRow + 1)) {
+                if (!HighScoreRecords_SkillZoneRecordExist(recordIdx2,
+                                                           pRow->aSkillZoneRecords[0][0][0].nValue,
+                                                           pRow->aSkillZoneRecords[0][0][0].szName, hole)) {
+                    HighScoreRecords_CheckRecord(recordIdx2, pRow->aSkillZoneRecords[0][0][0].nValue, 1,
                                                  pRow->aSkillZoneRecords[0][0][0].szName, PLAYER_NONE);
                 }
             }
         }
     }
     gpGame->nMode = GM_LongDrive_mode;
-    for (nHole3 = 0; nHole3 < 5; nHole3++) {
-        gpGame->nCurHoleNum = nHole3;
-        pHole3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords + (u32)nHole3 * 10);
-        for (j3 = 0; j3 < 2; j3++) {
-            pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pHole3 + (u32)j3 * 5);
-            for (k3 = 0; k3 < 5; k3++, pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRow3 + 1)) {
-                if (!HighScoreRecords_LongDriveRecordExist(j3, pRow3->aLongDriveRecords[0][0][0].nValue,
-                                                           pRow3->aLongDriveRecords[0][0][0].szName,
-                                 nHole3)) {
-                    HighScoreRecords_CheckRecord(j3, pRow3->aLongDriveRecords[0][0][0].nValue, 1,
+    for (hole3 = 0; hole3 < RECORD_NUM_LONG_DRIVE_HOLES; hole3++) {
+        gpGame->nCurHoleNum = hole3;
+        pHole3 = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)newRecords +
+                                   (u32)hole3 * (RECORD_NUM_LONG_DRIVE_TYPES * RECORD_NUM_PLACES));
+        for (recordIdx3 = 0; recordIdx3 < RECORD_NUM_LONG_DRIVE_TYPES; recordIdx3++) {
+            pRow3 = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pHole3 + (u32)recordIdx3 * RECORD_NUM_PLACES);
+            for (place3 = 0; place3 < RECORD_NUM_PLACES;
+                 place3++, pRow3 = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pRow3 + 1)) {
+                if (!HighScoreRecords_LongDriveRecordExist(recordIdx3,
+                                                           pRow3->aLongDriveRecords[0][0][0].nValue,
+                                                           pRow3->aLongDriveRecords[0][0][0].szName, hole3)) {
+                    HighScoreRecords_CheckRecord(recordIdx3, pRow3->aLongDriveRecords[0][0][0].nValue, 1,
                                                  pRow3->aLongDriveRecords[0][0][0].szName, PLAYER_NONE);
                 }
             }
         }
     }
-    gpGame->nMode = nMode;
-    gpGame->nCurHoleNum = nHoleNum;
-    GM_SetCurrentCourse(nCourse);
+    gpGame->nMode = savedMode;
+    gpGame->nCurHoleNum = savedHole;
+    GM_SetCurrentCourse(saveCourseID);
 }
 
-// At boot: find the save file on a card and read it into the second image; if it is good, take its
-// options and records into the game. Message 0x85 tells the front end which card is being read,
-// 0x86 that none was found.
+// At boot: looks for a good save on each card, and takes the options and the records from the first into
+// the game. The start-up screens are told when a save is being read, and when no card had a good one.
 s32 MC_LoadOptionsFromFirstCardFound(void) {
-    s32 nMount;
-    u8 bFound;
-    int nPort;
-    int nSlot;
-    s32 nResult;
+    s32 mountCode;
+    u8 optionsLoaded;
+    int port;
+    int slot;
+    s32 errCode;
     MsgArg args[2];
     MsgArg arg;
 
-    bFound = 0;
-    for (nPort = 0; nPort < MC_NUM_PORTS && !bFound; nPort++) {
-        for (nSlot = 0; nSlot < MC_NUM_SLOTS && !bFound; nSlot++) {
-            if (fn_8009EE28(nPort, nSlot) != 0) continue;
-            nMount = MC_MountCard(nPort, nSlot);
-            if (nMount != 0 && nMount != MC_ERR_MOUNTED) continue;
-            if (MC_CheckCardReady(nPort, nSlot) == 0) {
-                nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-                if (nResult == 0) {
+    optionsLoaded = 0;
+    for (port = 0; port < MC_NUM_PORTS && !optionsLoaded; port++) {
+        for (slot = 0; slot < MC_NUM_SLOTS && !optionsLoaded; slot++) {
+            if (MC_CheckSaveGame_WithRestore(port, slot) != 0) continue;
+            mountCode = MC_MountCard(port, slot);
+            if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) continue;
+            if (MC_CheckCardReady(port, slot) == 0) {
+                errCode = MC_GotoDirectory(port, slot, MC_DIR_NAME);
+                if (errCode == 0) {
                     if (gpFrontEnd != NULL) {
                         Mem_set(args, 0, sizeof(args));
-                        args[0].i = nPort;
-                        args[1].i = nSlot;
-                        UISDoHint(gpFrontEnd->pHandler, 0x85, 2, (s32*)args);
+                        args[0].i = port;
+                        args[1].i = slot;
+                        UISDoHint(gpFrontEnd->pHandler, STARTUP_HINT_LOADING_SAVE, 2, (s32*)args);
                     }
-                    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE);
-                    if (nResult == 0) {
+                    errCode = MC_LoadFile(port, slot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE);
+                    if (errCode == 0) {
                         if (MC_SaveGameIsValid(gpMCWriteImage, &gpMCWriteImage->trailer)) {
-                            bFound = 1;
+                            optionsLoaded = 1;
                         } else {
                             gpMCWriteImage->uFlags = 0;
                         }
-                    } else if (nResult == MC_ERR_BADDATA) {
+                    } else if (errCode == MC_ERR_BADDATA) {
                         gpMCWriteImage->uFlags = 0;
                     }
                 }
             }
-            if (nMount == 0) {
-                MC_UnmountCard(nPort, nSlot);
+            if (mountCode == 0) {
+                MC_UnmountCard(port, slot);
             }
         }
     }
-    if (bFound) {
-        fn_8009F02C();
+    if (optionsLoaded) {
+        // the unmount freed both images; the one that comes back is the first, which
+        // MC_CheckSaveGame_WithRestore read the save into
+        MC_UnparkSaveImages();
         Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
         if (gpMCWriteImage->uFlags & MC_SAVE_OPTIONS) {
             Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GAME_OPTIONS_t));
@@ -196,46 +204,46 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
         MC_ParkSaveImages();
     } else if (gpFrontEnd != NULL) {
         Mem_set(&arg, 0, sizeof(arg));
-        UISDoHint(gpFrontEnd->pHandler, 0x86, 1, (s32*)&arg);
+        UISDoHint(gpFrontEnd->pHandler, STARTUP_HINT_NO_SAVE, 1, (s32*)&arg);
     }
-    return nResult;
+    return errCode;
 }
 
-// Loads the save file from the card at pPos into the first image and, if it is good, makes it the
-// game's copy (the second image) and takes its options and records into the game, but only when
-// MC_GotoDirectory finds no save on the card: with the save there nothing is loaded and 0 comes back.
-s32 MC_LoadOptions(MCCardPos* pPos) {
-    u8 bLoaded;
-    s32 nPort;
-    s32 nMount;
-    s32 nResult;
-    s32 nSlot;
+// The menus' load of the options and the records. It reads the save only when MC_GotoDirectory finds none,
+// so the read fails too and its error comes back; with a save on the card nothing is read and 0 comes
+// back. The game's options and records never change.
+s32 MC_LoadOptions(MC_ArgsLoadT* spArgs) {
+    u8 optionsLoaded;
+    s32 port;
+    s32 mountCode;
+    s32 errCode;
+    s32 slot;
 
-    bLoaded = 0;
-    nSlot = pPos->nSlot;
-    nPort = pPos->nPort;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-    if (nResult != 0) {
-        nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE);
-        if (nResult == 0) {
+    optionsLoaded = 0;
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    errCode = MC_CheckCardReady(port, slot);
+    if (errCode != 0) return errCode;
+    errCode = MC_GotoDirectory(port, slot, MC_DIR_NAME);
+    if (errCode != 0) {
+        errCode = MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE);
+        if (errCode == 0) {
             if (MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) {
-                bLoaded = 1;
+                optionsLoaded = 1;
                 Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
             } else {
                 gpMCWriteImage->uFlags = 0;
             }
-        } else if (nResult == MC_ERR_BADDATA) {
+        } else if (errCode == MC_ERR_BADDATA) {
             gpMCWriteImage->uFlags = 0;
         }
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    if (bLoaded) {
+    if (optionsLoaded) {
         if (gpMCWriteImage->uFlags & MC_SAVE_LAST_PROFILE) {
             gMCLastSavedProfile = gpMCWriteImage->nLastSavedProfile;
         } else {
@@ -249,60 +257,59 @@ s32 MC_LoadOptions(MCCardPos* pPos) {
             MC_MergeRecords(&gpMCWriteImage->records);
         }
     }
-    return nResult;
+    return errCode;
 }
 
-// Save the options and the records to the card at pPos: a new save file when there is none (if the
-// card has room), else into the save already there.
-s32 MC_SaveOptions(MCCardPos* pPos) {
-    s32 nMount;
-    s32 nResult;
-    s32 nPort;
-    s32 nSlot;
+// Saves the options and the records: into the save on the card, or as a new one when there is none and the
+// card has room.
+s32 MC_SaveOptions(MC_ArgsSaveT* spArgs) {
+    s32 mountCode;
+    s32 return_value;
+    s32 port;
+    s32 slot;
 
-    nSlot = pPos->nSlot;
-    nPort = pPos->nPort;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        if (gMCCards[nPort][nSlot].nFreeBlocks
-            < MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS)) {
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) return return_value;
+    if (MC_GotoDirectory(port, slot, MC_DIR_NAME) != 0) {
+        if (gMCCards[port][slot].nFreeBlocks < MC_BlocksNeededForSave(port, slot, 0, MC_FILETYPE_OPTIONS)) {
             return MC_ERR_INSSPACE;
         }
-        nResult = MC_CreateDirectory(nPort, nSlot, MC_DIR_NAME, 0);
-        if (nResult != 0) return nResult;
-        MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-        fn_8009E544(gpMCWriteImage->szGameName, gpMCWriteImage->szComment, gpMCWriteImage->aIcon,
-                    gpMCWriteImage->aBanner);
+        return_value = MC_CreateDirectory(port, slot, MC_DIR_NAME, 0);
+        if (return_value != 0) return return_value;
+        MC_GotoDirectory(port, slot, MC_DIR_NAME);
+        MC_FillSaveFileHeader(gpMCWriteImage->szGameName, gpMCWriteImage->szComment, gpMCWriteImage->aIcon,
+                              gpMCWriteImage->aBanner);
         gpMCWriteImage->uFlags = 0;
         gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
         gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
         Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
-        Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
+        Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(GAME_RECORDS_t));
         gpMCWriteImage->trailer.aMagic[0] = '@';
         gpMCWriteImage->trailer.aMagic[1] = 'B';
-        gpMCWriteImage->trailer.aMagic[2] = 'E';
-        gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage,
-                &gpMCWriteImage->trailer);
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, NULL);
-        if (nResult != 0) {
-            MC_DeleteDirectory(nPort, nSlot, MC_DIR_NAME);
-            return nResult;
+        gpMCWriteImage->trailer.aMagic[2] = MC_SAVE_VERSION;
+        gpMCWriteImage->trailer.uChecksum =
+            MC_ComputeSaveGameCheckSum(gpMCWriteImage, &gpMCWriteImage->trailer);
+        return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, NULL);
+        if (return_value != 0) {
+            MC_DeleteDirectory(port, slot, MC_DIR_NAME);
+            return return_value;
         }
     } else {
-        if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
+        if (MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
             gpMCReadImage->uFlags = 0;
-            if (nMount == 0) {
-                MC_UnmountCard(nPort, nSlot);
+            if (mountCode == 0) {
+                MC_UnmountCard(port, slot);
             }
             return MC_ERR_BADDATA;
         }
         if (!MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) {
             gpMCReadImage->uFlags = 0;
-            if (nMount == 0) {
-                MC_UnmountCard(nPort, nSlot);
+            if (mountCode == 0) {
+                MC_UnmountCard(port, slot);
             }
             return MC_ERR_BADDATA;
         }
@@ -310,91 +317,89 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
         gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
         gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
         Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
-        Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
+        Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(GAME_RECORDS_t));
         gpMCWriteImage->trailer.aMagic[0] = '@';
         gpMCWriteImage->trailer.aMagic[1] = 'B';
-        gpMCWriteImage->trailer.aMagic[2] = 'E';
-        gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage,
-                &gpMCWriteImage->trailer);
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE,
-                              MC_BACKUP_NAME);
-        if (nResult != 0) return nResult;
+        gpMCWriteImage->trailer.aMagic[2] = MC_SAVE_VERSION;
+        gpMCWriteImage->trailer.uChecksum =
+            MC_ComputeSaveGameCheckSum(gpMCWriteImage, &gpMCWriteImage->trailer);
+        return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
+        if (return_value != 0) return return_value;
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
     return 0;
 }
 
-// Load replay pPos->nIndex of the save on the card into gReplayData: -16 when the save has none there.
-s32 MC_LoadReplay(MCCardPos* pPos) {
-    s32 nMount;
-    s32 nResult;
-    s32 nPort;
-    s32 nSlot;
-    s32 nReplay;
+// Loads replay spArgs->nIndex of the save on the card into gReplayData.
+s32 MC_LoadReplay(MC_ArgsLoadT* spArgs) {
+    s32 mountCode;
+    s32 return_value;
+    s32 port;
+    s32 slot;
+    s32 replayID;
 
-    nSlot = pPos->nSlot;
-    nPort = pPos->nPort;
-    nReplay = pPos->nIndex;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    replayID = spArgs->nIndex;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) return return_value;
+    return_value = MC_GotoDirectory(port, slot, MC_DIR_NAME);
+    if (return_value != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return return_value;
     }
-    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE);
-    if (nResult == 0) {
+    return_value = MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE);
+    if (return_value == 0) {
         if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
-            nResult = MC_ERR_BADDATA;
-        } else if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(nReplay)) {
-            Mem_cpy(&gReplayData, &gpMCReplayReadImage->aReplay[nReplay], sizeof(REPLAY_MOMENT_t));
-            nResult = 0;
+            return_value = MC_ERR_BADDATA;
+        } else if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(replayID)) {
+            Mem_cpy(&gReplayData, &gpMCReplayReadImage->aReplay[replayID], sizeof(REPLAY_MOMENT_t));
+            return_value = 0;
         } else {
-            nResult = -16;
+            return_value = MC_ERR_NOREPLAY;
         }
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return return_value;
 }
 
-// Save gReplayData as replay pPos->nIndex of the save on the card (-1: the first free one; -17 when
-// none is). With no save file on the card, one is made first (MC_SaveOptions).
-s32 MC_SaveReplay(MCCardPos* pPos) {
-    s32 nMount;
-    s32 nResult;
-    u8 bNewFile;
-    s32 nPort;
-    s32 nSlot;
-    s32 nReplay;
+// Saves gReplayData as replay spArgs->nIndex of the save on the card. With no save on the card, one is made
+// first, with the options and the records.
+s32 MC_SaveReplay(MC_ArgsSaveT* spArgs) {
+    s32 mountCode;
+    s32 return_value;
+    u8 firstSave;
+    s32 port;
+    s32 slot;
+    s32 replayID;
     int i;
-    u8 bFree;
+    u8 bFoundFree;
 
-    nSlot = pPos->nSlot;
-    nPort = pPos->nPort;
-    nReplay = pPos->nIndex;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    bNewFile = 0;
-    if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        bNewFile = 1;
-        if (gMCCards[nPort][nSlot].nFreeBlocks
-            < MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS)) {
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    replayID = spArgs->nIndex;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) return return_value;
+    firstSave = 0;
+    if (MC_GotoDirectory(port, slot, MC_DIR_NAME) != 0) {
+        firstSave = 1;
+        if (gMCCards[port][slot].nFreeBlocks < MC_BlocksNeededForSave(port, slot, 0, MC_FILETYPE_OPTIONS)) {
             return MC_ERR_INSSPACE;
         }
-        nResult = MC_SaveOptions(pPos);
-        if (nResult != 0) return nResult;
+        return_value = MC_SaveOptions(spArgs);
+        if (return_value != 0) return return_value;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
+    if (MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
         gpMCReplayReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
@@ -403,57 +408,56 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
         return MC_ERR_BADDATA;
     }
     Mem_cpy(gpMCReplayWriteImage, gpMCReplayReadImage, MC_BUFFER_SIZE);
-    if (nReplay == -1) {
+    if (replayID == MC_FIRST_FREE_REPLAY) {
         i = 0;
-        bFree = 0;
-        while (i < NUM_SAVE_REPLAYS && !bFree) {
+        bFoundFree = 0;
+        while (i < NUM_SAVE_REPLAYS && !bFoundFree) {
             if (!(gpMCReplayWriteImage->uFlags & MC_SAVE_REPLAY(i))) {
-                bFree = 1;
+                bFoundFree = 1;
             } else {
                 i++;
             }
         }
-        if (i == NUM_SAVE_REPLAYS) return -17;
-        nReplay = i;
+        if (i == NUM_SAVE_REPLAYS) return MC_ERR_REPLAYSFULL;
+        replayID = i;
     }
-    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(REPLAY_MOMENT_t));
-    gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[replayID], &gReplayData, sizeof(REPLAY_MOMENT_t));
+    gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(replayID);
     gpMCReplayWriteImage->trailer.aMagic[0] = '@';
     gpMCReplayWriteImage->trailer.aMagic[1] = 'B';
-    gpMCReplayWriteImage->trailer.aMagic[2] = 'E';
-    gpMCReplayWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCReplayWriteImage,
-            &gpMCReplayWriteImage->trailer);
-    if (bNewFile) {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE, NULL);
+    gpMCReplayWriteImage->trailer.aMagic[2] = MC_SAVE_VERSION;
+    gpMCReplayWriteImage->trailer.uChecksum =
+        MC_ComputeSaveGameCheckSum(gpMCReplayWriteImage, &gpMCReplayWriteImage->trailer);
+    if (firstSave) {
+        return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE, NULL);
     } else {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE,
-                              MC_BACKUP_NAME);
+        return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE,
+                                   MC_BACKUP_NAME);
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return return_value;
 }
 
-// Save gReplayData over replay nReplay of the save on the card (-1: into the first free one; -17
-// when none is). -16 when the card has no save file.
-s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
-    s32 nMount;
-    s32 nResult;
+// Saves gReplayData over replay replayID of the save on the card, which must have a save.
+s32 MC_ReplaceReplay(s32 port, s32 slot, s32 replayID) {
+    s32 mountCode;
+    s32 return_value;
     int i;
-    u8 bFree;
+    u8 bFoundFree;
 
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) return return_value;
+    if (MC_GotoDirectory(port, slot, MC_DIR_NAME) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return -16;
+        return MC_ERR_NOREPLAY;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
+    if (MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
         gpMCReplayReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
@@ -462,237 +466,242 @@ s32 fn_800A0610(s32 nPort, s32 nSlot, s32 nReplay) {
         return MC_ERR_BADDATA;
     }
     Mem_cpy(gpMCReplayWriteImage, gpMCReplayReadImage, MC_BUFFER_SIZE);
-    gpMCReplayWriteImage->uFlags &= ~MC_SAVE_REPLAY(nReplay);
-    if (nReplay == -1) {
+    gpMCReplayWriteImage->uFlags &= ~MC_SAVE_REPLAY(replayID);
+    if (replayID == MC_FIRST_FREE_REPLAY) {
         i = 0;
-        bFree = 0;
-        while (i < NUM_SAVE_REPLAYS && !bFree) {
+        bFoundFree = 0;
+        while (i < NUM_SAVE_REPLAYS && !bFoundFree) {
             if (!(gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(i))) {
-                bFree = 1;
+                bFoundFree = 1;
             } else {
                 i++;
             }
         }
-        if (i == NUM_SAVE_REPLAYS) return -17;
-        nReplay = i;
+        if (i == NUM_SAVE_REPLAYS) return MC_ERR_REPLAYSFULL;
+        replayID = i;
     }
-    Mem_cpy(&gpMCReplayWriteImage->aReplay[nReplay], &gReplayData, sizeof(REPLAY_MOMENT_t));
-    gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(nReplay);
+    Mem_cpy(&gpMCReplayWriteImage->aReplay[replayID], &gReplayData, sizeof(REPLAY_MOMENT_t));
+    gpMCReplayWriteImage->uFlags |= MC_SAVE_REPLAY(replayID);
     gpMCReplayWriteImage->trailer.aMagic[0] = '@';
     gpMCReplayWriteImage->trailer.aMagic[1] = 'B';
-    gpMCReplayWriteImage->trailer.aMagic[2] = 'E';
-    gpMCReplayWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCReplayWriteImage,
-            &gpMCReplayWriteImage->trailer);
-    nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    gpMCReplayWriteImage->trailer.aMagic[2] = MC_SAVE_VERSION;
+    gpMCReplayWriteImage->trailer.uChecksum =
+        MC_ComputeSaveGameCheckSum(gpMCReplayWriteImage, &gpMCReplayWriteImage->trailer);
+    return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCReplayWriteImage, MC_BUFFER_SIZE,
+                               MC_BACKUP_NAME);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return return_value;
 }
 
-// Note in the card's MCCardState which replays the save on it holds.
-static void MC_RefreshMCReplayInfo(s32 nPort, s32 nSlot) {
-    MCCardState* pState;
-    s32 nMount;
-    int i;
+// Notes in the card's aReplayUsed which replays the save on it holds: none when it can't be read.
+static void MC_RefreshMCReplayInfo(s32 port, s32 slot) {
+    GolfMemCard_t* memCardInfo;
+    s32 mountCode;
+    int replayID;
 
-    pState = MC_pGetMC(nPort, nSlot);
-    BitArray_ClearArray(pState->aReplayUsed, 4);
-    if (nPort >= MC_NUM_PORTS || nSlot >= MC_NUM_SLOTS) return;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return;
-    if (MC_CheckCardReady(nPort, nSlot) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    memCardInfo = MC_pGetMC(port, slot);
+    BitArray_ClearArray(memCardInfo->aReplayUsed, sizeof(memCardInfo->aReplayUsed));
+    if (port >= MC_NUM_PORTS || slot >= MC_NUM_SLOTS) return;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return;
+    if (MC_CheckCardReady(port, slot) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
-    if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    if (MC_GotoDirectory(port, slot, MC_DIR_NAME) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    if (MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReplayReadImage, MC_BUFFER_SIZE) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
     if (!MC_SaveGameIsValid(gpMCReplayReadImage, &gpMCReplayReadImage->trailer)) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
-    for (i = 0; i < NUM_SAVE_REPLAYS; i++) {
-        if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(i)) {
-            BitArray_SetBit(pState->aReplayUsed, i);
+    for (replayID = 0; replayID < NUM_SAVE_REPLAYS; replayID++) {
+        if (gpMCReplayReadImage->uFlags & MC_SAVE_REPLAY(replayID)) {
+            BitArray_SetBit(memCardInfo->aReplayUsed, replayID);
         }
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
 }
 
-// How many replays the save on the card at pPos holds.
-s32 fn_800A09EC(MCCardPos* pPos) {
-    MCCardState* pState;
-    s32 nPort;
-    s32 nSlot;
-    int i;
-    s32 nCount = 0;
-    nSlot = pPos->nSlot;
-    nPort = pPos->nPort;
-    pState = MC_pGetMC(nPort, nSlot);
-    MC_RefreshMCReplayInfo(nPort, nSlot);
-    for (i = 0; i < NUM_SAVE_REPLAYS; i++) {
-        if (BitArray_TestBit(pState->aReplayUsed, i)) {
-            nCount++;
+// How many replays the save on the card holds: 0 when there is none or it can't be read.
+s32 MC_GetNumReplay(MC_ArgsNumFilesOnCardT* spArgs) {
+    GolfMemCard_t* memCardInfo;
+    s32 port;
+    s32 slot;
+    int replayID;
+    s32 numReplays = 0;
+
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    memCardInfo = MC_pGetMC(port, slot);
+    MC_RefreshMCReplayInfo(port, slot);
+    for (replayID = 0; replayID < NUM_SAVE_REPLAYS; replayID++) {
+        if (BitArray_TestBit(memCardInfo->aReplayUsed, replayID)) {
+            numReplays++;
         }
     }
-    return nCount;
+    return numReplays;
 }
 
-// Delete the save file from the card.
-s32 MC_DeleteSaveGame(s32 nPort, s32 nSlot) {
-    s32 nMount;
-    s32 nResult;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    nResult = MC_DeleteDirectory(nPort, nSlot, MC_DIR_NAME);
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+// Deletes the save file from the card; having none there counts as done.
+s32 MC_DeleteSaveGame(s32 port, s32 slot) {
+    s32 mountCode;
+    s32 errCode;
+
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    errCode = MC_CheckCardReady(port, slot);
+    if (errCode != 0) return errCode;
+    errCode = MC_DeleteDirectory(port, slot, MC_DIR_NAME);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return errCode;
 }
 
-// The profile in pImage named szName (any case), or -15. nPort and nSlot are not used.
-static s32 MC_FindUserInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage) {
+// The number of the save's profile with this name, upper and lower case alike, or MC_ERR_NOUSER.
+static s32 MC_FindUserInSaveGame(s32 port, s32 slot, const char* name, MC_SAVEFILE_t* saveGame) {
     int i;
     int bFound;
-    if (szName == NULL) return -15;
+
+    if (name == NULL) return MC_ERR_NOUSER;
     i = 0;
     bFound = 0;
     while (i < NUM_SAVE_PROFILES && !bFound) {
-        if ((pImage->uFlags & MC_SAVE_PROFILE(i)) && stricmp(pImage->aProfile[i].szName, szName) == 0) {
+        if ((saveGame->uFlags & MC_SAVE_PROFILE(i)) && stricmp(saveGame->aProfile[i].szName, name) == 0) {
             bFound = 1;
         }
         if (!bFound) {
             i++;
         }
     }
-    if (!bFound) return -15;
+    if (!bFound) return MC_ERR_NOUSER;
     return i;
 }
 
-// Where to save the profile named szName in pImage: its own slot, else the first free one, else -36.
-static s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szName, SaveImage* pImage) {
+// Where a profile with this name goes in the save: over the one of the same name, else the first free place.
+static s32 MC_GetNextUserIndexInSaveGame(s32 port, s32 slot, const char* name, MC_SAVEFILE_t* saveGame) {
     s32 nProfile;
     int i;
-    nProfile = MC_FindUserInSaveGame(nPort, nSlot, szName, pImage);
+
+    nProfile = MC_FindUserInSaveGame(port, slot, name, saveGame);
     if (nProfile >= 0) return nProfile;
     for (i = 0; i < NUM_SAVE_PROFILES; i++) {
-        if (!(pImage->uFlags & MC_SAVE_PROFILE(i))) return i;
+        if (!(saveGame->uFlags & MC_SAVE_PROFILE(i))) return i;
     }
-    return -36;
+    return MC_ERR_USERSFULL;
 }
 
-// Load the profile named pPos->szName from the save on the card into profile pPos->pos.nIndex, and the
-// save's records into the game. A save marked "@BD" gets the profile's CrAP info reset and its
-// created golfer's model set to 7 (as MC_LoadLastUser).
-s32 MC_LoadUser(MCCardPosStr* pPos) {
-    s32 nMount;
-    s32 nResult;
-    s32 nRead;
-    s32 nPort;
-    s32 nSlot;
-    s32 nProfile;
-    s32 nFound;
-    char* szName;
+// Loads the save's profile named spArgs->szName into profile slot spArgs->nIndex, and offers the save's
+// records to the game's. From a save of the old version the profile starts its Create-A-Player data
+// afresh.
+s32 MC_LoadUser(MC_ArgsLoadT* spArgs) {
+    s32 mountCode;
+    s32 errCode;
+    s32 return_value;
+    s32 port;
+    s32 slot;
+    s32 destUserMgrSlot;
+    s32 savedGameFileIndex;
+    char* name;
 
-    nSlot = pPos->pos.nSlot;
-    nPort = pPos->pos.nPort;
-    nProfile = pPos->pos.nIndex;
-    szName = pPos->szName;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    destUserMgrSlot = spArgs->nIndex;
+    name = spArgs->szName;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    errCode = MC_CheckCardReady(port, slot);
+    if (errCode != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return errCode;
     }
-    nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    errCode = MC_GotoDirectory(port, slot, MC_DIR_NAME);
+    if (errCode != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return errCode;
     }
-    nRead = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE);
-    if (nRead == MC_ERR_BADDATA) return MC_ERR_BADDATA;
-    if (nRead != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    return_value = MC_LoadFile(port, slot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE);
+    if (return_value == MC_ERR_BADDATA) return MC_ERR_BADDATA;
+    if (return_value != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return -15;
+        return MC_ERR_NOUSER;
     }
     if (!MC_SaveGameIsValid(gpMCUserReadImage, &gpMCUserReadImage->trailer)) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return MC_ERR_BADDATA;
     }
     Mem_cpy(gpMCUserWriteImage, gpMCUserReadImage, MC_BUFFER_SIZE);
-    nFound = MC_FindUserInSaveGame(nPort, nSlot, szName, gpMCUserWriteImage);
-    if (nFound < 0) return nFound;
+    savedGameFileIndex = MC_FindUserInSaveGame(port, slot, name, gpMCUserWriteImage);
+    if (savedGameFileIndex < 0) return savedGameFileIndex;
     if (gpMCUserWriteImage->uFlags & MC_SAVE_RECORDS) {
         MC_MergeRecords(&gpMCUserWriteImage->records);
     }
-    Mem_cpy(&gpSaveData[nProfile], &gpMCUserWriteImage->aProfile[nFound], sizeof(SaveProfile));
-    if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
-        FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
-        gpSaveData[nProfile].createdGolfer.modelID = 7;
+    Mem_cpy(&gpSaveData[destUserMgrSlot], &gpMCUserWriteImage->aProfile[savedGameFileIndex],
+            sizeof(SaveProfile));
+    if (gpMCUserReadImage->trailer.aMagic[2] != MC_SAVE_VERSION) {
+        FE_CrAP_InitCrAPInfo(&gpSaveData[destUserMgrSlot]);
+        gpSaveData[destUserMgrSlot].createdGolfer.modelID = 7;
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nRead;
+    return return_value;
 }
 
-// Save profile pPos->nIndex (gpSaveData) to the card, over the saved profile of the same name or into a
-// free slot, with the options and the records; the save then remembers it as the last one saved
-// (nLastSavedProfile). With no save file on the card, one is made first (MC_SaveOptions).
-s32 MC_SaveUser(MCCardPos* pPos) {
-    s32 nProfile;
-    s32 nMount;
-    u8 bNewFile;
-    s32 nPort;
-    s32 nSlot;
-    s32 nResult;
+// Saves profile slot spArgs->nIndex, over the save's profile of the same name or in a free place, with the
+// options and the records, and notes it as the profile to load at the next boot. With no save on the card,
+// one is made first.
+s32 MC_SaveUser(MC_ArgsSaveT* spArgs) {
+    s32 nSaveUser;
+    s32 mountCode;
+    u8 firstSave;
+    s32 port;
+    s32 slot;
+    s32 return_value;
 
-    nSlot = pPos->nSlot;
-    nPort = pPos->nPort;
-    nProfile = pPos->nIndex;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    bNewFile = 0;
-    if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        bNewFile = 1;
-        if (gMCCards[nPort][nSlot].nFreeBlocks
-            < MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS)) {
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    nSaveUser = spArgs->nIndex;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) return return_value;
+    firstSave = 0;
+    if (MC_GotoDirectory(port, slot, MC_DIR_NAME) != 0) {
+        firstSave = 1;
+        if (gMCCards[port][slot].nFreeBlocks < MC_BlocksNeededForSave(port, slot, 0, MC_FILETYPE_OPTIONS)) {
             return MC_ERR_INSSPACE;
         }
-        nResult = MC_SaveOptions(pPos);
-        if (nResult != 0) return nResult;
+        return_value = MC_SaveOptions(spArgs);
+        if (return_value != 0) return return_value;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
+    if (MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
         gpMCReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
@@ -704,32 +713,31 @@ s32 MC_SaveUser(MCCardPos* pPos) {
     gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
     gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
     Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
-    Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
-    nResult = MC_GetNextUserIndexInSaveGame(nPort, nSlot, gpSaveData[nProfile].szName, gpMCWriteImage);
-    if (nResult < 0) return nResult;
-    gpMCWriteImage->uFlags |= MC_SAVE_PROFILE(nResult);
-    Mem_cpy(&gpMCWriteImage->aProfile[nResult], &gpSaveData[nProfile], sizeof(SaveProfile));
-    gpMCWriteImage->nLastSavedProfile = nResult;
+    Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(GAME_RECORDS_t));
+    return_value = MC_GetNextUserIndexInSaveGame(port, slot, gpSaveData[nSaveUser].szName, gpMCWriteImage);
+    if (return_value < 0) return return_value;
+    gpMCWriteImage->uFlags |= MC_SAVE_PROFILE(return_value);
+    Mem_cpy(&gpMCWriteImage->aProfile[return_value], &gpSaveData[nSaveUser], sizeof(SaveProfile));
+    gpMCWriteImage->nLastSavedProfile = return_value;
     gpMCWriteImage->uFlags |= MC_SAVE_LAST_PROFILE;
     gpMCWriteImage->trailer.aMagic[0] = '@';
     gpMCWriteImage->trailer.aMagic[1] = 'B';
-    gpMCWriteImage->trailer.aMagic[2] = 'E';
+    gpMCWriteImage->trailer.aMagic[2] = MC_SAVE_VERSION;
     gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage, &gpMCWriteImage->trailer);
-    if (bNewFile) {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, NULL);
+    if (firstSave) {
+        return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, NULL);
     } else {
-        nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE,
-                              MC_BACKUP_NAME);
+        return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return return_value;
 }
 
 // Save profile nProfile (gpSaveData) over the saved profile named szName, with the options and the
 // records; the save then remembers it as the last one saved (nLastSavedProfile).
-s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
+s32 MC_ReplaceUser(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
     s32 nMount;
     s32 nResult;
     s32 nFound;
@@ -742,7 +750,7 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
         if (nMount == 0) {
             MC_UnmountCard(nPort, nSlot);
         }
-        return -15;
+        return MC_ERR_NOUSER;
     }
     if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
         gpMCReadImage->uFlags = 0;
@@ -763,10 +771,10 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
     gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
     gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
     Mem_cpy(&gpMCWriteImage->options, &gSession.options, sizeof(GAME_OPTIONS_t));
-    Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(SaveRecords));
+    Mem_cpy(&gpMCWriteImage->records, gSession.aCourseRecord, sizeof(GAME_RECORDS_t));
     gpMCWriteImage->trailer.aMagic[0] = '@';
     gpMCWriteImage->trailer.aMagic[1] = 'B';
-    gpMCWriteImage->trailer.aMagic[2] = 'E';
+    gpMCWriteImage->trailer.aMagic[2] = MC_SAVE_VERSION;
     gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage, &gpMCWriteImage->trailer);
     nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
     if (nMount == 0) {
@@ -790,18 +798,20 @@ static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     if (nResult == 0) {
         nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE);
         if (nResult != 0) {
-            return (nResult == MC_ERR_BADDATA) ? MC_ERR_BADDATA : -15;
+            return (nResult == MC_ERR_BADDATA) ? MC_ERR_BADDATA : MC_ERR_NOUSER;
         }
         if (!MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) return MC_ERR_BADDATA;
         Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
-        if (!(gpMCWriteImage->uFlags & MC_SAVE_LAST_PROFILE)) return -15;
-        if (!(gpMCWriteImage->uFlags & MC_SAVE_PROFILE(gpMCWriteImage->nLastSavedProfile))) return -15;
+        if (!(gpMCWriteImage->uFlags & MC_SAVE_LAST_PROFILE)) return MC_ERR_NOUSER;
+        if (!(gpMCWriteImage->uFlags & MC_SAVE_PROFILE(gpMCWriteImage->nLastSavedProfile))) {
+            return MC_ERR_NOUSER;
+        }
         if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
             MC_MergeRecords(&gpMCWriteImage->records);
         }
         Mem_cpy(&gpSaveData[nProfile], &gpMCWriteImage->aProfile[gpMCWriteImage->nLastSavedProfile],
                 sizeof(SaveProfile));
-        if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
+        if (gpMCUserReadImage->trailer.aMagic[2] != MC_SAVE_VERSION) {
             FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
             gpSaveData[nProfile].createdGolfer.modelID = 7;
         }
@@ -812,12 +822,13 @@ static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     return nResult;
 }
 
-// The name of profile nProfile in the save on the card, into szName ("" and -15 when there is none).
+// The name of profile nProfile in the save on the card, into szName ("" and MC_ERR_NOUSER when there is
+// none).
 s32 MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName) {
     s32 nMount;
     s32 nResult;
 
-    if (nPort >= MC_NUM_PORTS || nSlot >= MC_NUM_SLOTS) return -15;
+    if (nPort >= MC_NUM_PORTS || nSlot >= MC_NUM_SLOTS) return MC_ERR_NOUSER;
     szName[0] = 0;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
@@ -859,17 +870,17 @@ s32 MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName) {
     if (nMount == 0) {
         MC_UnmountCard(nPort, nSlot);
     }
-    return -15;
+    return MC_ERR_NOUSER;
 }
 
-// Whether the card at pPos holds the save file (one of the file functions in gMCFileTypeOps).
-static int fn_800A1758(MCCardPos* pPos) {
-    return fn_800A2248(pPos->nPort, pPos->nSlot) == 0;
+// Whether the card holds the save file, which always has the options in it.
+static s32 MC_GetNumOptions(MC_ArgsNumFilesOnCardT* spArgs) {
+    return fn_800A2248(spArgs->nPort, spArgs->nSlot) == 0;
 }
 
-// Read the names of the profiles saved on the card into its MCCardState, for the menus.
+// Read the names of the profiles saved on the card into its GolfMemCard_t, for the menus.
 static void MC_RefreshMCUserInfo(s32 nPort, s32 nSlot) {
-    MCCardState* pState;
+    GolfMemCard_t* pState;
     s32 nMount;
     int i;
 
@@ -918,15 +929,15 @@ static void MC_RefreshMCUserInfo(s32 nPort, s32 nSlot) {
     }
 }
 
-// How many profiles the card at pPos holds (MC_RefreshMCUserInfo reads their names).
-s32 MC_GetNumUser(MCCardPos* pPos) {
-    MCCardState* pState;
+// How many profiles the card holds (MC_RefreshMCUserInfo reads their names).
+s32 MC_GetNumUser(MC_ArgsNumFilesOnCardT* spArgs) {
+    GolfMemCard_t* pState;
     s32 nPort;
     s32 nSlot;
     int i;
     s32 nCount = 0;
-    nSlot = pPos->nSlot;
-    nPort = pPos->nPort;
+    nSlot = spArgs->nSlot;
+    nPort = spArgs->nPort;
     pState = MC_pGetMC(nPort, nSlot);
     MC_RefreshMCUserInfo(nPort, nSlot);
     for (i = 0; i < 4; i++) {
@@ -1225,10 +1236,10 @@ static s32 fn_800A2248(s32 nPort, s32 nSlot) {
 
 // Whether the data from pData up to pTrailer is a good save: the mark "@BD" or "@BE", then the
 // checksum.
-u8 MC_SaveGameIsValid(void* pData, SaveTrailer* pTrailer) {
+u8 MC_SaveGameIsValid(void* pData, MC_CHECKSUM_INFO_t* pTrailer) {
     u32 uSum;
     if (pTrailer->aMagic[0] != '@' || pTrailer->aMagic[1] != 'B'
-        || (pTrailer->aMagic[2] != 'D' && pTrailer->aMagic[2] != 'E')) {
+        || (pTrailer->aMagic[2] != MC_SAVE_VERSION_OLD && pTrailer->aMagic[2] != MC_SAVE_VERSION)) {
         return 0;
     }
     uSum = MC_ComputeSaveGameCheckSum(pData, pTrailer);
@@ -1241,7 +1252,7 @@ u8 MC_SaveGameIsValid(void* pData, SaveTrailer* pTrailer) {
 // The save's CRC-32, over the table MC_FillCRCTable builds: pData up to pTrailer's uChecksum, the
 // mark included. uChecksum is set to 0 while it runs and put back after, though the sum stops
 // short of it.
-static u32 MC_ComputeSaveGameCheckSum(void* pData, SaveTrailer* pTrailer) {
+static u32 MC_ComputeSaveGameCheckSum(void* pData, MC_CHECKSUM_INFO_t* pTrailer) {
     u32 i;
     u8* p = pData;
     u32 nLen = (u8*)&pTrailer->uChecksum - p;
@@ -1287,33 +1298,32 @@ s32 MC_GetNumEATitles(void) {
     return gMCNumEATitles;
 }
 
-// Op 3 of this file's gMCFileTypeOps, one per save kind (fn_800A2630 options, fn_800A26A0 user,
-// fn_800A2668 replay), all three the same test: whether the save file on the card is bad data
-// (MC_ERR_BADDATA from fn_8009EE28, which mounts the card and checks the file and its backup).
-static s32 fn_800A2630(MCCardPos* pPos) {
-    return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+// MC_ACTION_DATA_CORRUPT for the three kinds of save in the save file, all the same test: whether the save
+// file on the card is bad data (MC_CheckSaveGame_WithRestore mounts the card and checks the file and its
+// backup).
+static s32 MC_IsOptionsDataCorrupt(MC_ArgsDataCorruptT* spArgs) {
+    return MC_CheckSaveGame_WithRestore(spArgs->nPort, spArgs->nSlot) == MC_ERR_BADDATA;
 }
 
-static s32 fn_800A2668(MCCardPos* pPos) {
-    return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+static s32 MC_IsReplayDataCorrupt(MC_ArgsDataCorruptT* spArgs) {
+    return MC_CheckSaveGame_WithRestore(spArgs->nPort, spArgs->nSlot) == MC_ERR_BADDATA;
 }
 
-static s32 fn_800A26A0(MCCardPos* pPos) {
-    return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+static s32 MC_IsUserDataCorrupt(MC_ArgsDataCorruptT* spArgs) {
+    return MC_CheckSaveGame_WithRestore(spArgs->nPort, spArgs->nSlot) == MC_ERR_BADDATA;
 }
 
-// Op 4 of this file's gMCFileTypeOps, one per save kind: the blocks that kind of save needs on the card.
-// MC_CallActionFnMemoryRequired hands it to startUp.c.
-static s32 MC_MemoryRequiredForOptions(MCCardPos* pPos) {
-    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, MC_FILETYPE_OPTIONS);
+// MC_ACTION_MEMORY_REQUIRED for the same three: the blocks that kind of save still needs on the card.
+static s32 MC_MemoryRequiredForOptions(MC_ArgsMemoryRequiredT* spArgs) {
+    return MC_BlocksNeededForSave(spArgs->nPort, spArgs->nSlot, 0, MC_FILETYPE_OPTIONS);
 }
 
-static s32 fn_800A270C(MCCardPos* pPos) {
-    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, MC_FILETYPE_USER);
+static s32 MC_MemoryRequiredForUser(MC_ArgsMemoryRequiredT* spArgs) {
+    return MC_BlocksNeededForSave(spArgs->nPort, spArgs->nSlot, 0, MC_FILETYPE_USER);
 }
 
-static s32 fn_800A2740(MCCardPos* pPos) {
-    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, MC_FILETYPE_REPLAY);
+static s32 MC_MemoryRequiredForReplay(MC_ArgsMemoryRequiredT* spArgs) {
+    return MC_BlocksNeededForSave(spArgs->nPort, spArgs->nSlot, 0, MC_FILETYPE_REPLAY);
 }
 
 void MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax) {

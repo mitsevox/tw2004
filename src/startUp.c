@@ -791,20 +791,20 @@ void BootSound_Play(u8 nSound) {
 }
 
 // Start-up message 19's work: skip the boot-time load (Startup_LoadFromCard then only sends hint
-// 0x86) until the next card check (Startup_ReadCardStatus) sets gbStartupCardLoad again.
+// STARTUP_HINT_NO_SAVE) until the next card check (Startup_ReadCardStatus) sets gbStartupCardLoad again.
 void Startup_SkipCardLoad(void) {
     gbStartupCardLoad = 0;
 }
 
 // Start-up message 6's work, the boot-time load: when Startup_SkipCardLoad has cleared
-// gbStartupCardLoad, only send hint 0x86 (the one MC_LoadOptionsFromFirstCardFound sends when it finds
-// no save); else load the options from the first card with a good save, then the last user
+// gbStartupCardLoad, only send hint STARTUP_HINT_NO_SAVE (the one MC_LoadOptionsFromFirstCardFound sends
+// when it finds no save); else load the options from the first card with a good save, then the last user
 // (MC_LoadInitialUser; its answer goes to gbStartupCardUserLoaded, which nothing reads).
 void Startup_LoadFromCard(void) {
     MsgArg arg;
     if (!gbStartupCardLoad) {
         Mem_set(&arg, 0, sizeof(arg));
-        UISDoHint(gpFrontEnd->pHandler, 0x86, 1, (s32*)&arg);
+        UISDoHint(gpFrontEnd->pHandler, STARTUP_HINT_NO_SAVE, 1, (s32*)&arg);
         return;
     }
     MC_Connect();
@@ -815,19 +815,19 @@ void Startup_LoadFromCard(void) {
 
 // The status of the card in nPort, nSlot for the status table (gStartupCardStatus): 0 no card, 7 not a
 // memory card, 6 a sector size other than 0x2000, 8 an I/O error, 9 broken, 1 unformatted or with
-// an encoding error, 10 its save file is damaged (fn_8009EE28 answers MC_ERR_BADDATA), 3 when it
-// has the free blocks and directory entries a save needs (the game's save and the EA Sports Bio:
+// an encoding error, 10 its save file is damaged (MC_CheckSaveGame_WithRestore answers MC_ERR_BADDATA),
+// 3 when it has the free blocks and directory entries a save needs (the game's save and the EA Sports Bio:
 // save kinds 0 and 3, and the new files MC_GetSaveFilesNeeded and fn_8009D50C count), else 2. Also
 // sets gbStartupCardLoad (the boot-time load goes ahead).
 static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
-    MCCardState card;
-    CardPos pos;
+    GolfMemCard_t card;
+    MC_ArgsMemoryRequiredT pos;
     s32 nStatus = 0;
     s32 nBlocks;
     s32 nBlocks3;
     s32 nFiles;
     gbStartupCardLoad = 1;
-    MC_GetMC(&card, nPort, nSlot);
+    card = MC_GetMC(nPort, nSlot);
     if (card.uFlags & MC_CARD_PRESENT) {
         if (card.uFlags & MC_CARD_WRONGDEVICE) {
             nStatus = 7;
@@ -851,7 +851,7 @@ static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
                 MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
                 nBlocks += nBlocks3;
                 nFiles = fn_8009D50C(nPort, nSlot) + MC_GetSaveFilesNeeded(nPort, nSlot);
-                if (fn_8009EE28(nPort, nSlot) == MC_ERR_BADDATA) {
+                if (MC_CheckSaveGame_WithRestore(nPort, nSlot) == MC_ERR_BADDATA) {
                     nStatus = 10;
                 } else if (card.nFreeBlocks >= nBlocks && card.nFreeFiles >= nFiles) {
                     nStatus = 3;

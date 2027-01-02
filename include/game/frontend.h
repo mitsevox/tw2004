@@ -298,7 +298,8 @@ void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCDeleteSave(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult);
-s32  MC_CallActionFnMemoryRequired(void* pArg);
+struct MC_ArgsMemoryRequiredT;      // core/memcard.h
+s32  MC_CallActionFnMemoryRequired(struct MC_ArgsMemoryRequiredT* pArgs);
 
 extern u8 gbUnreadPausedWithoutScoreCard;   // set by the pause handler (GameUICommands.c GM_vPauseGame)
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed

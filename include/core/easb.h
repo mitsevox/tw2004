@@ -428,11 +428,14 @@ void EASBio_SetAccomplishment(const char* szName, s32 nImportance);
 // uses the port and slot of the card the menus picked. EASBio_MCCheckFile, MCSaveFile,
 // MCDeleteFile, MCCreateFile, MCOpenFile, MCCloseFile, MCLoadProducts, UnloadImages and UnloadProducts
 // answer 0 or an MCError.
-struct MCOpCard;                // core/memcard.h: a card's port and slot
+struct MC_ArgsSaveT;            // core/memcard.h: each starts with the card's port and slot
+struct MC_ArgsNumFilesOnCardT;
+struct MC_ArgsDataCorruptT;
+struct MC_ArgsMemoryRequiredT;
 f32  EASBio_GetLevelProgress(void);
 s32  EASBio_MCCheckFile(s32 nPort, s32 nSlot);
-int  EASBio_MCFileExists(struct MCOpCard* pArgs);
-s32  EASBio_MCSaveFile(struct MCOpCard* pArgs);
+s32  EASBio_MCFileExists(struct MC_ArgsNumFilesOnCardT* pArgs);
+s32  EASBio_MCSaveFile(struct MC_ArgsSaveT* pArgs);
 s32  EASBio_MCDeleteFile(s32 nPort, s32 nSlot);
 s32  EASBio_MCCreateFile(s32 nPort, s32 nSlot);
 s32  EASBio_MCOpenFile(s32 nPort, s32 nSlot);
@@ -450,8 +453,8 @@ void EASBio_InitOnce(void);
 void EASBio_InitFE(void);
 void EASBio_UpdateFE(void);
 void EASBio_ShutdownFE(void);
-s32  EASBio_MCIsDataCorrupt(struct MCOpCard* pArgs);
-s32  EASBio_MCMemoryRequired(struct MCOpCard* pArgs);
+s32  EASBio_MCIsDataCorrupt(struct MC_ArgsDataCorruptT* pArgs);
+s32  EASBio_MCMemoryRequired(struct MC_ArgsMemoryRequiredT* pArgs);
 s32  EASBio_GetNumBlocks(void);
 s32  EASBio_GetGameLevel(void);
 

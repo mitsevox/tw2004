@@ -490,6 +490,7 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 |---|---|---|
 | user.c | EA | the save profiles: their memory, a new profile's set-up, and the cheat codes' unlocks |
 | MC_Gc.c | EA | the GameCube memory card layer (CARD library) |
+| GoShaderObjectCommon_RenderingMethod_Gc.c | ours (after TW06) | the vertex format and the GX primitives of the shader objects' dynamic meshes *(TW06's file is `goshaderobjectcommon_renderingmethod_xbox.c`)* |
 | MC.c | EA | the game's side of the memory card: find, load, save |
 | TibExt.c | EA | the game's memory and clock for EA's libraries |
 | SharedFileIOCallbacks.c | EA | the memory-card callbacks EA's shared file library calls |

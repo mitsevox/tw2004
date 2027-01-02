@@ -34,10 +34,10 @@
 // This file.
 static void GetGolferName(int nGolfer, char* szName);
 static void FE_GetRecordEntry(int nKind, MsgArg* pArgs, MsgArg* pResult);
-static s32  MC_CallActionFnNumFilesOnCard(void* pArg);
-static s32  MC_CallActionFnDataCorrupt(void* pArg);
-static s32  MC_CallActionFnLoad(void* pArg);
-static s32  MC_CallActionFnSave(void* pArg);
+static s32  MC_CallActionFnNumFilesOnCard(MC_ArgsNumFilesOnCardT* pArgs);
+static s32  MC_CallActionFnDataCorrupt(MC_ArgsDataCorruptT* pArgs);
+static s32  MC_CallActionFnLoad(MC_ArgsLoadT* pArgs);
+static s32  MC_CallActionFnSave(MC_ArgsSaveT* pArgs);
 
 // This file's message handlers.
 static void GM_vGetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
@@ -1350,20 +1350,20 @@ static void GM_vGetGolferLastName(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 29: profile name pArgs[3] (0..3) of the save on the memory card in port
-// pArgs[1], slot pArgs[2] (MCCardState.aszName, from MC_GetMC) into the string pArgs[0].
+// pArgs[1], slot pArgs[2] (GolfMemCard_t.aszName, from MC_GetMC) into the string pArgs[0].
 static void GM_vMCGetUserName(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[1].i, pArgs[2].i);
+    state = MC_GetMC(pArgs[1].i, pArgs[2].i);
     strcpy(((MsgString*)pArgs[0].p)->pStr, state.aszName[pArgs[3].i]);
 }
 
 // Front-end message 567: the four profile names of the save on the memory card in port pArgs[0],
-// slot pArgs[1] (MCCardState.aszName, from MC_GetMC) into the strings pArgs[2] to pArgs[5].
+// slot pArgs[1] (GolfMemCard_t.aszName, from MC_GetMC) into the strings pArgs[2] to pArgs[5].
 static void GM_vMCGetUserNames(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     strcpy(((MsgString*)pArgs[2].p)->pStr, state.aszName[0]);
     strcpy(((MsgString*)pArgs[3].p)->pStr, state.aszName[1]);
     strcpy(((MsgString*)pArgs[4].p)->pStr, state.aszName[2]);
@@ -1371,11 +1371,11 @@ static void GM_vMCGetUserNames(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 30: 1 when a memory card is in port pArgs[0], slot pArgs[1] (MC_CARD_PRESENT in
-// its MCCardState, from MC_GetMC).
+// its GolfMemCard_t, from MC_GetMC).
 static void GM_vMCIsCardPresent(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = (state.uFlags & MC_CARD_PRESENT) >> 1;
 }
 
@@ -1406,15 +1406,15 @@ static void GM_vMCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
 // MC_LoadUser's error. Then the slot's profile is backed up (FE_BackupProfileClaimRow) and marked loaded
 // (gFEState.aLoaded).
 static void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPosStr pos;
+    MC_ArgsLoadT args;
     s32 nError;
     s32 n;
 
-    pos.pos.nPort = pArgs[0].i;
-    pos.pos.nSlot = pArgs[1].i;
-    pos.pos.nIndex = pArgs[2].i;
-    pos.szName = ((MsgString*)pArgs[3].p)->pStr;
-    nError = MC_LoadUser(&pos);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    args.nIndex = pArgs[2].i;
+    args.szName = ((MsgString*)pArgs[3].p)->pStr;
+    nError = MC_LoadUser(&args);
     n = 1;
     if (nError != 0) {
         n = nError;
@@ -1429,14 +1429,14 @@ static void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 36: saves profile slot pArgs[2] to the memory card in port pArgs[0], slot
 // pArgs[1] (MC_SaveUser). Answers 1, or MC_SaveUser's error.
 static void GM_vMCSaveUser(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsSaveT args;
     s32 nError;
     s32 n;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    pos.nIndex = pArgs[2].i;
-    nError = MC_SaveUser(&pos);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    args.nIndex = pArgs[2].i;
+    nError = MC_SaveUser(&args);
     n = 1;
     if (nError != 0) {
         n = nError;
@@ -1560,29 +1560,29 @@ static void GM_vIsControllerPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 49: 1 when the memory card in port pArgs[0], slot pArgs[1] is formatted
-// (MC_CARD_FORMATTED in its MCCardState).
+// (MC_CARD_FORMATTED in its GolfMemCard_t).
 static void GM_vMCIsCardFormatted(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = (state.uFlags & MC_CARD_FORMATTED) >> 3;
 }
 
 // Front-end message 686: 1 when the device in port pArgs[0], slot pArgs[1] is not a memory card
-// (MC_CARD_WRONGDEVICE in its MCCardState).
+// (MC_CARD_WRONGDEVICE in its GolfMemCard_t).
 static void GM_vMCIsWrongDevice(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = (state.uFlags & MC_CARD_WRONGDEVICE) >> 4;
 }
 
 // Front-end message 50: the free space on the memory card in port pArgs[0], slot pArgs[1], in
-// blocks (MCCardState.nFreeBlocks).
+// blocks (GolfMemCard_t.nFreeBlocks).
 static void GM_vMCGetFreeBlocks(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = state.nFreeBlocks;
 }
 
@@ -1591,13 +1591,13 @@ static void GM_vMCGetFreeBlocks(MsgArg* pArgs, MsgArg* pResult) {
 // (MC_CallActionFnMemoryRequired, which runs MC_MemoryRequiredForOptions), between MC_ConnectCard
 // and MC_Disconnect.
 static void GM_vMCOptionsMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsMemoryRequiredT args;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
     MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
-    MC_ConnectCard(pos.nPort, pos.nSlot);
-    pResult->i = MC_CallActionFnMemoryRequired(&pos);
+    MC_ConnectCard(args.nPort, args.nSlot);
+    pResult->i = MC_CallActionFnMemoryRequired(&args);
     MC_Disconnect();
 }
 
@@ -1621,13 +1621,13 @@ static void GM_vMCfunction(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 54: saves the options and records to the memory card in port pArgs[0], slot
 // pArgs[1] (MC_SaveOptions). Answers 1, or MC_SaveOptions' error.
 static void GM_vMCSaveOptions(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsSaveT args;
     s32 nError;
     s32 n;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    nError = MC_SaveOptions(&pos);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    nError = MC_SaveOptions(&args);
     n = 1;
     if (nError != 0) {
         n = nError;
@@ -1638,13 +1638,13 @@ static void GM_vMCSaveOptions(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 537: loads the options and records from the memory card in port pArgs[0], slot
 // pArgs[1] (MC_LoadOptions). Answers 1, or MC_LoadOptions' error.
 static void GM_vMCLoadOptions(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsLoadT args;
     s32 nError;
     s32 n;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    nError = MC_LoadOptions(&pos);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    nError = MC_LoadOptions(&args);
     n = 1;
     if (nError != 0) {
         n = nError;
@@ -1782,16 +1782,16 @@ static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 62: the space a profile save (MC_FILETYPE_USER)
 // needs on the memory card in port pArgs[0], slot pArgs[1]: its memory-required operation
-// (MC_CallActionFnMemoryRequired, which runs fn_800A270C), between
+// (MC_CallActionFnMemoryRequired, which runs MC_MemoryRequiredForUser), between
 // MC_ConnectCard and MC_Disconnect. The twin of GM_vMCOptionsMemoryRequired.
 static void GM_vMCUserMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsMemoryRequiredT args;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    MC_ConnectCard(pos.nPort, pos.nSlot);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    MC_ConnectCard(args.nPort, args.nSlot);
     MC_SetCurrentFileType(MC_FILETYPE_USER);
-    pResult->i = MC_CallActionFnMemoryRequired(&pos);
+    pResult->i = MC_CallActionFnMemoryRequired(&args);
     MC_Disconnect();
 }
 
@@ -2613,12 +2613,12 @@ static void GM_vGetBirdiesRecord(MsgArg* pArgs, MsgArg* pResult) {
 // golfer (golfer 0 when that was a created one), the replay's course is set, and gpFEProfile->bAwardReplay
 // is cleared (a card replay, not a profile's award replay: GM_vShowAwardReplay).
 static void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsLoadT args;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    pos.nIndex = pArgs[2].i;
-    pResult->i = MC_LoadReplay(&pos) == 0;
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    args.nIndex = pArgs[2].i;
+    pResult->i = MC_LoadReplay(&args) == 0;
     if (pResult->i != 0) {
         if (gFEState.aLoaded[0] == 1) {
             Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
@@ -2658,14 +2658,14 @@ static void GM_vFEMessage142_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 143: 1 when one of the four profile names on the memory card in port pArgs[0],
-// slot pArgs[1] (MCCardState.aszName) is the string pArgs[2], else 0.
+// slot pArgs[1] (GolfMemCard_t.aszName) is the string pArgs[2], else 0.
 static void GM_vMCIsUserNameOnCard(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
     int i;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = 0;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < NUM_SAVE_PROFILES; i++) {
         if (strcmp(state.aszName[i], ((MsgString*)pArgs[2].p)->pStr) == 0) {
             pResult->i = 1;
         }
@@ -2675,21 +2675,21 @@ static void GM_vMCIsUserNameOnCard(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 144: how many profiles the save on the memory card in port pArgs[0], slot
 // pArgs[1] holds (MC_GetNumUser).
 static void GM_vMCGetNumUsers(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsNumFilesOnCardT args;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    pResult->i = MC_GetNumUser(&pos);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    pResult->i = MC_GetNumUser(&args);
 }
 
 // Front-end message 145: saves profile pArgs[3] (gpSaveData) over the saved profile named pArgs[2]
 // on the memory card in port pArgs[0], slot pArgs[1], with the options and the records
-// (fn_800A1164). Answers 1, or fn_800A1164's error.
+// (MC_ReplaceUser). Answers 1, or MC_ReplaceUser's error.
 static void GM_vMCOverwriteUser(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
     s32 n;
 
-    nError = fn_800A1164(pArgs[0].i, pArgs[1].i, ((MsgString*)pArgs[2].p)->pStr, pArgs[3].i);
+    nError = MC_ReplaceUser(pArgs[0].i, pArgs[1].i, ((MsgString*)pArgs[2].p)->pStr, pArgs[3].i);
     n = 1;
     if (nError != 0) {
         n = nError;
@@ -2766,14 +2766,14 @@ static void GM_vGetDemoStarting(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 157: how many replays the save on the memory card in port pArgs[0], slot
-// pArgs[1] holds (fn_800A09EC), 0 on an error. The round's GM_vIG_MCGetNumReplays runs it too.
+// pArgs[1] holds (MC_GetNumReplay), 0 on an error. The round's GM_vIG_MCGetNumReplays runs it too.
 void GM_vMCGetNumReplays(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsNumFilesOnCardT args;
     s32 n;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    n = fn_800A09EC(&pos);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    n = MC_GetNumReplay(&args);
     if (n >= 0) {
         pResult->i = n;
         return;
@@ -2782,12 +2782,12 @@ void GM_vMCGetNumReplays(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 158: whether replay pArgs[2] is saved on the memory card in port pArgs[0], slot
-// pArgs[1] (its bit in MCCardState.aReplayUsed).
+// pArgs[1] (its bit in GolfMemCard_t.aReplayUsed).
 static void GM_vMCIsReplaySaved(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
     u32 uBit = pArgs[2].i;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = BitArray_TestBit(state.aReplayUsed, uBit);
 }
 
@@ -3300,8 +3300,8 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     for (k = 0; k < 5; k++) {
         strcpy(gpSaveData[pArgs[0].i].aReplay[k].player.data.lname, gpSaveData[nSlot].szName);
     }
-    for (j = 0; j < 8; j++) {
-        for (k = 0; k < 5; k++) {
+    for (j = 0; j < RECORD_NUM_COURSE_KINDS; j++) {
+        for (k = 0; k < RECORD_NUM_PLACES; k++) {
             if (strcmp(gSession.aAllTimeRecords[j][k].szName, szOld) == 0) {
                 strcpy(gSession.aAllTimeRecords[j][k].szName, gpSaveData[nSlot].szName);
             }
@@ -3309,7 +3309,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     }
     // k is still 5 here: each check reads the entry after a kind's five
     for (i = 0; i < NUM_COURSE_RECORDS; i++) {
-        for (j = 0; j < 8; j++) {
+        for (j = 0; j < RECORD_NUM_COURSE_KINDS; j++) {
             if (strcmp(gSession.aCourseRecord[i].aRecord[j][k].szName, szOld) == 0) {
                 strcpy(gSession.aCourseRecord[i].aRecord[j][k].szName, gpSaveData[nSlot].szName);
             }
@@ -4652,9 +4652,9 @@ static void GM_vFEMessage279_Return7(MsgArg* pArgs, MsgArg* pResult) {
 // (MC_CARD_ENCODING), not a memory card (MC_CARD_WRONGDEVICE), I/O error (MC_CARD_IOERROR) and
 // broken (MC_CARD_BROKEN). The round's GM_vIG_MCGetCardErrors is the same.
 static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     if (state.nSectorSize != 0x2000) {
         *(s32*)pArgs[2].p = 1;
     } else {
@@ -4751,11 +4751,11 @@ static void GM_vFEMessage298_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 300: how many more files the card in port pArgs[0], slot pArgs[1] has room for
-// in its directory (MCCardState.nFreeFiles). The round's GM_vIG_MCFreeFiles is the same.
+// in its directory (GolfMemCard_t.nFreeFiles). The round's GM_vIG_MCFreeFiles is the same.
 static void GM_vMCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = state.nFreeFiles;
 }
 
@@ -4843,10 +4843,10 @@ static void GM_vGetGameName(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 317: 1 when the save on the card in port pArgs[0], slot pArgs[1] is bad data
-// (fn_8009EE28 loads and checks the save file and its backup: MC_ERR_BADDATA), else 0, also when
-// there is no card or no save. The round's GM_vIG_MCIsSaveCorrupt runs it.
+// (MC_CheckSaveGame_WithRestore loads and checks the save file and its backup: MC_ERR_BADDATA), else 0,
+// also when there is no card or no save. The round's GM_vIG_MCIsSaveCorrupt runs it.
 void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult) {
-    if (fn_8009EE28(pArgs[0].i, pArgs[1].i) == MC_ERR_BADDATA) {
+    if (MC_CheckSaveGame_WithRestore(pArgs[0].i, pArgs[1].i) == MC_ERR_BADDATA) {
         pResult->i = 1;
     } else {
         pResult->i = 0;
@@ -5639,12 +5639,12 @@ static void GM_vEASBioLoad(MsgArg* pArgs, MsgArg* pResult) {
 // MC_ERR_CANNOTREOPEN; then the record is written. The answer is 1, or the first error; the working
 // profile's nEASBioError keeps the error.
 static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
-    MCOpCard card;
+    MC_ArgsSaveT args;
     s32 nError;
 
-    card.nPort = pArgs[0].i;
-    card.nSlot = pArgs[1].i;
-    nError = EASBio_MCCheckFile(card.nPort, card.nSlot);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    nError = EASBio_MCCheckFile(args.nPort, args.nSlot);
     if (nError != 0 && nError != MC_ERR_BADDATA) {
         if (nError == MC_ERR_WRONGFILE || nError == MC_ERR_CANNOTREOPEN) {
             nError = EASBio_MCDeleteFile(pArgs[0].i, pArgs[1].i);
@@ -5662,7 +5662,7 @@ static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
     }
-    nError = EASBio_MCSaveFile(&card);
+    nError = EASBio_MCSaveFile(&args);
     pResult->i = (nError != 0) ? nError : 1;
     gpFEProfile->nEASBioError = nError;
 }
@@ -5670,21 +5670,21 @@ static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 643: whether an EA Sports Bio file is on the card in port pArgs[0], slot
 // pArgs[1]: TRUE when it opens (it is closed again) or fails to with MC_ERR_BADDATA.
 static void GM_vEASBioIsOnCard(MsgArg* pArgs, MsgArg* pResult) {
-    MCOpCard card;
+    MC_ArgsNumFilesOnCardT args;
 
-    card.nPort = pArgs[0].i;
-    card.nSlot = pArgs[1].i;
-    pResult->i = EASBio_MCFileExists(&card);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    pResult->i = EASBio_MCFileExists(&args);
 }
 
 // Front-end message 644: the space the EA Sports Bio needs on the card in port pArgs[0], slot
 // pArgs[1].
 static void GM_vEASBioMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
-    MCOpCard card;
+    MC_ArgsMemoryRequiredT args;
 
-    card.nPort = pArgs[0].i;
-    card.nSlot = pArgs[1].i;
-    pResult->i = EASBio_MCMemoryRequired(&card);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    pResult->i = EASBio_MCMemoryRequired(&args);
 }
 
 // Front-end message 645: loads the EA Sports Bio's game records (the file is opened, every record
@@ -5798,54 +5798,52 @@ static void GM_vMCSetCurrentFileType(MsgArg* pArgs, MsgArg* pResult) {
     MC_SetCurrentFileType(pArgs[0].i);
 }
 
-// Front-end message 672: runs memory-card operation pArgs[0] of the save kind MC_SetCurrentFileType
-// picked, on the card in port pArgs[1], slot pArgs[2], each given its own payload (core/memcard.h):
-// 0 save and 1 load answer 1 when they succeed, else 0; 2 the files on the card (a count, or
-// whether the file is there), 3 whether the file there is bad data and 4 the space it needs answer
-// the operation's own result. Operations 0, 1 and 3 also get pArgs[3] (MCCardPos.nIndex), 1 and 4 the
-// name in string pArgs[4].
+// Front-end message 672: runs memory-card operation pArgs[0] (MC_ActionTypeE) of the save kind
+// MC_SetCurrentFileType picked, on the card in port pArgs[1], slot pArgs[2]. A save or a load answers 1 when
+// it succeeds, else 0; the others answer the operation's own result. pArgs[3] is what to save or load
+// (MC_ArgsSaveT.nIndex) and the string pArgs[4] the name to load.
 static void GM_vMCCallActionFn(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos    pos0;
-    MCCardPosStr posStr;
-    MCCardPos    pos3;
-    MCOpCardName cardName;
-    MCOpCard     card;
-    int   nOp = pArgs[0].i;
+    MC_ArgsSaveT saveArgs;
+    MC_ArgsLoadT loadArgs;
+    MC_ArgsDataCorruptT dataCorruptArgs;
+    MC_ArgsMemoryRequiredT memoryRequiredArgs;
+    MC_ArgsNumFilesOnCardT numFilesArgs;
+    int   nAction = pArgs[0].i;
     s32   nPort = pArgs[1].i;
     s32   nSlot = pArgs[2].i;
-    s32   n8 = pArgs[3].i;
+    s32   nIndex = pArgs[3].i;
     char* szName = ((MsgString*)pArgs[4].p)->pStr;
 
-    switch (nOp) {
-    case 0:
-        pos0.nPort = nPort;
-        pos0.nSlot = nSlot;
-        pos0.nIndex = n8;
-        pResult->i = MC_CallActionFnSave(&pos0) == 0;
+    switch (nAction) {
+    case MC_ACTION_SAVE:
+        saveArgs.nPort = nPort;
+        saveArgs.nSlot = nSlot;
+        saveArgs.nIndex = nIndex;
+        pResult->i = MC_CallActionFnSave(&saveArgs) == 0;
         break;
-    case 1:
-        posStr.pos.nPort = nPort;
-        posStr.pos.nSlot = nSlot;
-        posStr.pos.nIndex = n8;
-        posStr.szName = szName;
-        pResult->i = MC_CallActionFnLoad(&posStr) == 0;
+    case MC_ACTION_LOAD:
+        loadArgs.nPort = nPort;
+        loadArgs.nSlot = nSlot;
+        loadArgs.nIndex = nIndex;
+        loadArgs.szName = szName;
+        pResult->i = MC_CallActionFnLoad(&loadArgs) == 0;
         break;
-    case 3:
-        pos3.nPort = nPort;
-        pos3.nSlot = nSlot;
-        pos3.nIndex = n8;
-        pResult->i = MC_CallActionFnDataCorrupt(&pos3);
+    case MC_ACTION_DATA_CORRUPT:
+        dataCorruptArgs.nPort = nPort;
+        dataCorruptArgs.nSlot = nSlot;
+        dataCorruptArgs.nUnreadIndex = nIndex;
+        pResult->i = MC_CallActionFnDataCorrupt(&dataCorruptArgs);
         break;
-    case 2:
-        card.nPort = nPort;
-        card.nSlot = nSlot;
-        pResult->i = MC_CallActionFnNumFilesOnCard(&card);
+    case MC_ACTION_NUM_FILES_ON_CARD:
+        numFilesArgs.nPort = nPort;
+        numFilesArgs.nSlot = nSlot;
+        pResult->i = MC_CallActionFnNumFilesOnCard(&numFilesArgs);
         break;
-    case 4:
-        cardName.nPort = nPort;
-        cardName.nSlot = nSlot;
-        cardName.szName = szName;
-        pResult->i = MC_CallActionFnMemoryRequired(&cardName);
+    case MC_ACTION_MEMORY_REQUIRED:
+        memoryRequiredArgs.nPort = nPort;
+        memoryRequiredArgs.nSlot = nSlot;
+        memoryRequiredArgs.szUnreadName = szName;
+        pResult->i = MC_CallActionFnMemoryRequired(&memoryRequiredArgs);
         break;
     }
 }
@@ -6088,8 +6086,7 @@ static void GM_vFEMessage762_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage763_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 764: which profile of the card's save was saved last (fn_800A27F4: the save's
-// nLastSavedProfile as MC_LoadOptions last read it; 0 when the save has none).
+// Front-end message 764: which profile of the card's save was saved last. Always 0 (gMCLastSavedProfile).
 static void GM_vMCGetLastSavedUser(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_800A27F4();
 }
@@ -6110,41 +6107,33 @@ static void GM_vEASBioGetRewardMessage(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = EASBio_GetCurrentRewardMessage();
 }
 
-// Operation 4 of the save kind MC_SetCurrentFileType picked: the space it needs on the card
-// (MC_BlocksNeededForSave for that kind: MC_MemoryRequiredForOptions, fn_800A270C, fn_800A2740,
-// EASBio_MCMemoryRequired). The payload starts with the card's port and slot (core/memcard.h).
-s32 MC_CallActionFnMemoryRequired(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[4](pArg);
+// The blocks a save of the kind MC_SetCurrentFileType picked still needs on the card.
+s32 MC_CallActionFnMemoryRequired(MC_ArgsMemoryRequiredT* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].pfnMemoryRequired(pArgs);
 }
 
-// Picks the save kind the MC_CallActionFn* functions work on (the row of gMCFileTypeOps).
+// Picks the kind of save (MC_FileTypeE) the MC_CallActionFn* functions work on.
 void MC_SetCurrentFileType(int n) {
     gMCCurrentFileType = n;
 }
 
-// Operation 2 of the save kind MC_SetCurrentFileType picked: its files on the card (a count, or
-// whether the file is there: fn_800A1758, MC_GetNumUser, fn_800A09EC, EASBio_MCFileExists). The payload is
-// the card (MCOpCard).
-static s32 MC_CallActionFnNumFilesOnCard(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[2](pArg);
+// How many of the picked kind the card's save holds; for the options and the EA Sports Bio, whether the card
+// has them.
+static s32 MC_CallActionFnNumFilesOnCard(MC_ArgsNumFilesOnCardT* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].pfnNumFilesOnCard(pArgs);
 }
 
-// Operation 3 of the save kind MC_SetCurrentFileType picked: whether its file on the card is bad
-// data (fn_800A2630, fn_800A26A0, fn_800A2668, EASBio_MCIsDataCorrupt). The payload is an MCCardPos.
-static s32 MC_CallActionFnDataCorrupt(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[3](pArg);
+// Whether the picked kind's file on the card is bad data.
+static s32 MC_CallActionFnDataCorrupt(MC_ArgsDataCorruptT* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].pfnDataCorrupt(pArgs);
 }
 
-// Operation 1 of the save kind MC_SetCurrentFileType picked: load it from the card (MC_LoadOptions,
-// MC_LoadUser, MC_LoadReplay; 0 when it succeeds). The EA Sports Bio's row has none (NULL): it
-// must not be loaded this way. The payload is an MCCardPosStr (the card and a name).
-static s32 MC_CallActionFnLoad(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[1](pArg);
+// Loads the picked kind from the card: 0 or an MCError. The EA Sports Bio has no load (NULL).
+static s32 MC_CallActionFnLoad(MC_ArgsLoadT* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].pfnLoad(pArgs);
 }
 
-// Operation 0 of the save kind MC_SetCurrentFileType picked: save it to the card (MC_SaveOptions,
-// MC_SaveUser, MC_SaveReplay, or the EA Sports Bio's record, EASBio_MCSaveFile; 0 when it succeeds). The
-// payload is an MCCardPos.
-static s32 MC_CallActionFnSave(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[0](pArg);
+// Saves the picked kind to the card: 0 or an MCError.
+static s32 MC_CallActionFnSave(MC_ArgsSaveT* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].pfnSave(pArgs);
 }
