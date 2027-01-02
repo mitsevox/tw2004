@@ -173,8 +173,8 @@ typedef struct MsgString {
     char* pStr;
 } MsgString;
 
-// A handler in the menus' message tables (FE_MessageTable.c, GameUICommands.c): the message's
-// values, and where its answers go (an int or float, or a string to fill in).
+// A handler in the UI's message tables (FE_MessageTable.c, GameUICommands.c, StartupMessages.c): the
+// message's values, and where its answers go (an int or float, or a string to fill in).
 typedef void (*MsgHandler)(MsgArg* pArgs, MsgArg* pResult);
 
 void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (SwapDisc.c
@@ -284,11 +284,6 @@ void Startup_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // sta
 void Startup_InitGameMessages(void);
 
 void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c; start-up's message 22 too
-
-// The round's handlers (GameUICommands.c): IG_InitGameMessages fills the table. Entries 0 and 119 stay
-// empty.
-#define UI_NUM_ROUND_COMMANDS 214
-extern MsgHandler gIGMessageHandlers[UI_NUM_ROUND_COMMANDS];
 
 // Menu handlers (FE_MessageTable.c) that the round's table also runs, or that round handlers
 // pass on to.

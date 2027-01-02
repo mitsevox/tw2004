@@ -666,6 +666,14 @@ typedef enum HighScoreRecord {
     RECORD_LONG_DRIVE = 9       // a long-drive contest's score
 } HighScoreRecord;
 
+// Which target game a hole's RECORD_SKILLZONE table is for (gSession.aSkillZoneRecords's second index).
+typedef enum SkillZoneRecords {
+    SZ_RECORDS_TARGET = 0,              // GM_SkillZoneTarget_mode
+    SZ_RECORDS_TARGET_TO_TARGET = 1,    // GM_SkillZoneTargetToTarget_mode
+    SZ_RECORDS_TIMED = 2,               // GM_SkillZoneTimed_mode
+    SZ_RECORDS_NONE = 3                 // any other mode
+} SkillZoneRecords;
+
 // A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
 // all-time records (aAllTimeRecords).
 typedef struct CourseRecord {
@@ -759,8 +767,8 @@ typedef struct GAME_GLOBALS_t {
     GAME_OPTIONS_t options;     // 0x0E78
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0F00  per course
     GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x50A0  8 kinds, top 5 each
-    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x53C0  the target games' (modes 16, 17 and 13),
-                                            //         per hole, top 5 each
+    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x53C0  the target games', per hole and
+                                            //         SkillZoneRecords, top 5 each
     GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x5744  the long-drive contests', per hole and
                                             //         variant, top 5 each
     u32  nSeed;                 // 0x5B2C
