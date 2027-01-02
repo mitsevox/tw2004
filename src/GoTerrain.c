@@ -45,14 +45,14 @@ static void  Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilt
 static void  Ter_LODLoadCallback(TStreamData* pObject);
 static void  Ter_HoleDataLoadCallback(TStreamData* pObject);
 static void  Ter_CourseLoadCallback(TStreamData* pObject);
-static void  Ter_SetCourseMipmapBias(int n);
+static void  Ter_SetCourseMipmapBias(int nCourse);
 static void  Ter_DrawMeshCurrentPart(UObjMesh* pMesh);
 static void  Ter_ResetObjectRenderState(void);
 static UObjMeshBounds* Ter_GetMeshBounds(UObjMesh* pMesh);
 static u8    Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce);
 static void  LF_vInitStandardLightingEnvironment(void);
-static void  Ter_DrawGrassPatches(int nRenderPass);
-static void  Ter_DrawGrassPatchesPass3(void);
+static void  Ter_DrawGrassGroundLayer0(int nRenderPass);
+static void  Ter_DrawGrassGroundLayer3(void);
 static void  Ter_BuildGrassPatchList(void* pUnused);
 static void  LLMath_Subtract(f32* pA, f32* pB, f32* pOut);
 
@@ -70,7 +70,7 @@ Ter_TerrainRendererMgr gTerRenderer;
 // [n][k]: how many of k's lowest n bits are set
 s32 gTerLowBitCounts[TER_NUM_GROUND_MESH_BITS][1 << TER_NUM_GROUND_MESH_BITS];
 s32 gCharRendCurrentBuffer;         // written by CharacterRender_SetCurrentBuffer, read nowhere else
-s32 gTerPanoramaList2HiddenCount;   // Ter_DrawPanoramaList leaves out list 2's last this-many
+s32 gTerPanoramaList2HiddenCount;   // Ter_DrawPanoramaList leaves out list 2's last this-many: always 0
 f32 gTerTreePeriodRandom;           // Ter_vInitModule's pseudo-random number, 0..1
 
 f32 gTerLastObjectAlpha = -1.0f;    // the last object draw's alpha and z write
@@ -1487,76 +1487,75 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
     return 0;
 }
 
-// Starts the crowd's animation: after fDelay seconds when that is above 0 (Ter_AnimateObjects counts it
-// down, then calls here again), otherwise now, for fDuration, each crowd object from a
-// pseudo-random point of its cycle. The share of the crowd that starts (fPercentage) is always set to 1.
-void Ter_StartCrowdCheerAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
-    f32 fRand = 0.0f;
+// Has every crowd member that has been drawn cheer for fDuration seconds, after fDelay seconds if that is
+// above 0. fIntensity, the share of the crowd to cheer, is not used. Each member starts in its own time.
+void Ter_StartCrowdCheerAnimation(f32 fIntensity, f32 fDuration, f32 fDelay) {
+    f32 fRandom = 0.0f;
     int i;
 
-    fPercentage = 1.0f;
-    if (fDelay > fRand) {
+    fIntensity = 1.0f;
+    if (fDelay > fRandom) {
         gTerRenderer.fCrowdAnimationDelayedStartTimer = fDelay;
-        gTerRenderer.fCrowdAnimationDelayedStartPercentage = fPercentage;
+        gTerRenderer.fCrowdAnimationDelayedStartPercentage = fIntensity;
         gTerRenderer.fCrowdAnimationDelayedStartDuration = fDuration;
         return;
     }
     gTerRenderer.fCrowdAnimationCountdown = fDuration;
-    gTerRenderer.fCrowdAnimationDelayedStartPercentage = fPercentage;
+    gTerRenderer.fCrowdAnimationDelayedStartPercentage = fIntensity;
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        s32 nFlags = gTerRenderer.pObjectStateList[i].aFlags[0];
-        s32 nFlags3 = gTerRenderer.pObjectStateList[i].aFlags[3];
+        s32 uFlags0 = gTerRenderer.pObjectStateList[i].aFlags[0];
+        s32 uFlags3 = gTerRenderer.pObjectStateList[i].aFlags[3];
 
-        if (nFlags & UOBJMESH_F0_ANIMATED) {
-            if ((nFlags & UOBJMESH_F0_POSES) && !(nFlags3 & 0x40)) {
-                if (fPercentage >= fRand) {
-                    gTerRenderer.pObjectStateList[i].nTargetPose = 3;
+        if (uFlags0 & UOBJMESH_F0_ANIMATED) {
+            if ((uFlags0 & UOBJMESH_F0_POSES) && !(uFlags3 & UOBJMESH_F3_TWO_POSES)) {
+                if (fIntensity >= fRandom) {
+                    gTerRenderer.pObjectStateList[i].nTargetPose = TER_POSE_CHEERING;
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer
                             = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
-                fRand *= 131.2934f;
-                fRand += 82.459f;
-                fRand -= Math_Floor(fRand);
-            } else if ((nFlags & UOBJMESH_F0_POSES) && (nFlags3 & 0x40)) {
-                if (fPercentage >= fRand) {
-                    gTerRenderer.pObjectStateList[i].nTargetPose = 1;
+                fRandom *= 131.2934f;
+                fRandom += 82.459f;
+                fRandom -= Math_Floor(fRandom);
+            } else if ((uFlags0 & UOBJMESH_F0_POSES) && (uFlags3 & UOBJMESH_F3_TWO_POSES)) {
+                if (fIntensity >= fRandom) {
+                    gTerRenderer.pObjectStateList[i].nTargetPose = TER_TWO_POSE_CHEERING;
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer
                             = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
-                fRand *= 131.2934f;
-                fRand += 82.459f;
-                fRand -= Math_Floor(fRand);
+                fRandom *= 131.2934f;
+                fRandom += 82.459f;
+                fRandom -= Math_Floor(fRandom);
             }
         }
     }
 }
 
-// Stops the crowd's animation and puts every object with bits 0 and 1 of aFlags[0] back: nTargetPose
-// to 0, and fPoseChangeTimer to fPoseChangeDelay, or with bReset fPoseChangeTimer and nPose to 0.
+// Ends the crowd's cheer and drops one that is waiting to start. Each member goes back to rest in its own
+// time, or with bReset at once.
 void Ter_StopCrowdCheerAnimation(u8 bReset) {
     int i;
 
     gTerRenderer.fCrowdAnimationDelayedStartTimer = -1.0f;
     gTerRenderer.fCrowdAnimationCountdown = 0.0f;
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        s32 nFlags = gTerRenderer.pObjectStateList[i].aFlags[0];
-        s32 nFlags3 = gTerRenderer.pObjectStateList[i].aFlags[3];
+        s32 uFlags0 = gTerRenderer.pObjectStateList[i].aFlags[0];
+        s32 uFlags3 = gTerRenderer.pObjectStateList[i].aFlags[3];
 
-        if (nFlags & UOBJMESH_F0_ANIMATED) {
-            if ((nFlags & UOBJMESH_F0_POSES) && !(nFlags3 & 0x40)) {
-                gTerRenderer.pObjectStateList[i].nTargetPose = 0;
+        if (uFlags0 & UOBJMESH_F0_ANIMATED) {
+            if ((uFlags0 & UOBJMESH_F0_POSES) && !(uFlags3 & UOBJMESH_F3_TWO_POSES)) {
+                gTerRenderer.pObjectStateList[i].nTargetPose = TER_POSE_RESTING;
                 if (bReset) {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer = 0.0f;
-                    gTerRenderer.pObjectStateList[i].nPose = 0;
+                    gTerRenderer.pObjectStateList[i].nPose = TER_POSE_RESTING;
                 } else {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer
                             = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
                 }
-            } else if ((nFlags & UOBJMESH_F0_POSES) && (nFlags3 & 0x40)) {
-                gTerRenderer.pObjectStateList[i].nTargetPose = 0;
+            } else if ((uFlags0 & UOBJMESH_F0_POSES) && (uFlags3 & UOBJMESH_F3_TWO_POSES)) {
+                gTerRenderer.pObjectStateList[i].nTargetPose = TER_POSE_RESTING;
                 if (bReset) {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer = 0.0f;
-                    gTerRenderer.pObjectStateList[i].nPose = 0;
+                    gTerRenderer.pObjectStateList[i].nPose = TER_POSE_RESTING;
                 } else {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer
                             = gTerRenderer.pObjectStateList[i].fPoseChangeDelay;
@@ -1566,51 +1565,51 @@ void Ter_StopCrowdCheerAnimation(u8 bReset) {
     }
 }
 
+// The seconds the crowd's cheer still has to go; 0 or less when it is not cheering.
 f32 Ter_fCurrentCrowdCheerLength(void) {
     return gTerRenderer.fCrowdAnimationCountdown;
 }
 
+// The share of the crowd the last cheer was for: 1, or 0 before the round's first.
 f32 Ter_fCurrentCrowdCheerIntensity(void) {
     return gTerRenderer.fCrowdAnimationDelayedStartPercentage;
 }
 
-// The ball hit object nObject of patch nPatch (event.c): its state's nTargetPose becomes 1 when bit
-// 0x1 of its word 3 is set (Ter_AnimateObjects then raises that object).
-void Ter_UpdateObjectRenderStateForCollision(u16 nPatch, u16 nObject) {
+// The ball hit object uiObjectListNum of patch uiPatchNum: an object that moves when hit starts to.
+void Ter_UpdateObjectRenderStateForCollision(u16 uiPatchNum, u16 uiObjectListNum) {
     Ter_ObjectState* pState =
-        &gTerRenderer.pObjectStateList[gTerRenderer.iPatchFirstObjectInstanceIndex[nPatch] + nObject];
+        &gTerRenderer.pObjectStateList[gTerRenderer.iPatchFirstObjectInstanceIndex[uiPatchNum]
+                                       + uiObjectListNum];
 
-    if (pState->aFlags[3] & 1) {
-        pState->nTargetPose = 1;
+    if (pState->aFlags[3] & UOBJMESH_F3_MOVES_WHEN_HIT) {
+        pState->nTargetPose = TER_TARGET_HIT;
     }
 }
 
-// The crowd's pose steps (Ter_AnimateObjects): for crowd objects without bit 0x40 of word 3, and
-// (gTerCrowdPoseStepsFlag40) for those with it
+// How a crowd member gets up to cheer and back to rest, pose by pose.
 Ter_AnimationTransitionDesc gTerCrowdPoseSteps[6] = {
-    { 0, 3, 1, 0.5f, 0.0f },
-    { 1, 3, 2, 1.0f, 0.0f },
-    { 2, 3, 3, 1.0f, 0.5f },
-    { 3, 0, 2, 0.5f, 1.0f },
-    { 2, 0, 1, 0.0f, 1.0f },
-    { 1, 0, 0, 0.0f, 0.5f },
+    { TER_POSE_RESTING, TER_POSE_CHEERING, 1, 0.5f, 0.0f },
+    { 1, TER_POSE_CHEERING, 2, 1.0f, 0.0f },
+    { 2, TER_POSE_CHEERING, TER_POSE_CHEERING, 1.0f, 0.5f },
+    { TER_POSE_CHEERING, TER_POSE_RESTING, 2, 0.5f, 1.0f },
+    { 2, TER_POSE_RESTING, 1, 0.0f, 1.0f },
+    { 1, TER_POSE_RESTING, TER_POSE_RESTING, 0.0f, 0.5f },
 };
 
-Ter_AnimationTransitionDesc gTerCrowdPoseStepsFlag40[2] = {
-    { 0, 1, 1, 1.0f, 0.5f },
-    { 1, 0, 0, 0.5f, 1.0f },
+// The same for a UOBJMESH_F3_TWO_POSES one.
+Ter_AnimationTransitionDesc gTerCrowdTwoPoseSteps[2] = {
+    { TER_POSE_RESTING, TER_TWO_POSE_CHEERING, TER_TWO_POSE_CHEERING, 1.0f, 0.5f },
+    { TER_TWO_POSE_CHEERING, TER_POSE_RESTING, TER_POSE_RESTING, 0.5f, 1.0f },
 };
 
-// Animates the course objects once a frame (the frame time capped at 1/30 s): runs the crowd
-// countdowns, moves each object's fade in each view on, and moves each object with
-// bit 0x1 of word 0: crowd members (bit 0x2) held in iCrowdPose, swaying in their pose or easing to
-// the next one through gTerCrowdPoseSteps (gTerCrowdPoseStepsFlag40 with bit 0x40 of word 3); bit
-// 0x1 of word 3 rises to 1 once nTargetPose is 1; the trees sway by their period with noise.
-// fake match: `3 == nPose` in the two pose-step tests (register order).
+// Moves the crowd and the animated objects on by a frame, of at most 1/30 second. A crowd member sways in
+// its pose, faster when it cheers, and steps from pose to pose when its target changes; one with two
+// poses rests without swaying. An object the ball has hit moves over one second and stays so. The rest,
+// the trees, sway at a period of their own.
 void Ter_AnimateObjects(void) {
     f32 fTime;
     s32 i;
-    s32 v;
+    s32 nView;
     s32 k;
     s32 uFlags0;
     s32 uFlags3;
@@ -1631,7 +1630,7 @@ void Ter_AnimateObjects(void) {
         gTerRenderer.fCrowdAnimationDelayedStartTimer -= fTime;
         if (gTerRenderer.fCrowdAnimationDelayedStartTimer <= 0.0f) {
             Ter_StartCrowdCheerAnimation(gTerRenderer.fCrowdAnimationDelayedStartPercentage,
-                        gTerRenderer.fCrowdAnimationDelayedStartDuration, 0.0f);
+                                         gTerRenderer.fCrowdAnimationDelayedStartDuration, 0.0f);
         }
     }
     if (gTerRenderer.fCrowdAnimationCountdown > 0.0f) {
@@ -1641,19 +1640,19 @@ void Ter_AnimateObjects(void) {
         }
     }
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        for (v = 0; v < VIEWCONTROLLER_NUM_COURSE_VIEWS; v++) {
-            if (gTerRenderer.pObjectStateList[i].aView[v].nFadeState == TER_FADING_IN) {
-                gTerRenderer.pObjectStateList[i].aView[v].fFade += 4.0f * gSession.fFrameTime;
-                if (gTerRenderer.pObjectStateList[i].aView[v].fFade >= 1.0f) {
-                    gTerRenderer.pObjectStateList[i].aView[v].fFade = 1.0f;
-                    gTerRenderer.pObjectStateList[i].aView[v].nFadeState = TER_FADED_IN;
+        for (nView = 0; nView < VIEWCONTROLLER_NUM_COURSE_VIEWS; nView++) {
+            if (gTerRenderer.pObjectStateList[i].aView[nView].nFadeState == TER_FADING_IN) {
+                gTerRenderer.pObjectStateList[i].aView[nView].fFade += 4.0f * gSession.fFrameTime;
+                if (gTerRenderer.pObjectStateList[i].aView[nView].fFade >= 1.0f) {
+                    gTerRenderer.pObjectStateList[i].aView[nView].fFade = 1.0f;
+                    gTerRenderer.pObjectStateList[i].aView[nView].nFadeState = TER_FADED_IN;
                 }
             }
-            if (gTerRenderer.pObjectStateList[i].aView[v].nFadeState == TER_FADING_OUT) {
-                gTerRenderer.pObjectStateList[i].aView[v].fFade -= 4.0f * gSession.fFrameTime;
-                if (gTerRenderer.pObjectStateList[i].aView[v].fFade <= 0.0f) {
-                    gTerRenderer.pObjectStateList[i].aView[v].fFade = 0.0f;
-                    gTerRenderer.pObjectStateList[i].aView[v].nFadeState = TER_FADED_OUT;
+            if (gTerRenderer.pObjectStateList[i].aView[nView].nFadeState == TER_FADING_OUT) {
+                gTerRenderer.pObjectStateList[i].aView[nView].fFade -= 4.0f * gSession.fFrameTime;
+                if (gTerRenderer.pObjectStateList[i].aView[nView].fFade <= 0.0f) {
+                    gTerRenderer.pObjectStateList[i].aView[nView].fFade = 0.0f;
+                    gTerRenderer.pObjectStateList[i].aView[nView].nFadeState = TER_FADED_OUT;
                 }
             }
         }
@@ -1664,23 +1663,23 @@ void Ter_AnimateObjects(void) {
         }
         if ((uFlags0 & UOBJMESH_F0_POSES) && gTerRenderer.iCrowdPose != 0) {
             if (gTerRenderer.iCrowdPose == 1) {
-                gTerRenderer.pObjectStateList[i].nPose = 0;
-                gTerRenderer.pObjectStateList[i].nTargetPose = 0;
+                gTerRenderer.pObjectStateList[i].nPose = TER_POSE_RESTING;
+                gTerRenderer.pObjectStateList[i].nTargetPose = TER_POSE_RESTING;
             } else {
-                gTerRenderer.pObjectStateList[i].nPose = 3;
-                gTerRenderer.pObjectStateList[i].nTargetPose = 3;
+                gTerRenderer.pObjectStateList[i].nPose = TER_POSE_CHEERING;
+                gTerRenderer.pObjectStateList[i].nTargetPose = TER_POSE_CHEERING;
             }
             gTerRenderer.pObjectStateList[i].fInterpValue = gTerRenderer.fCrowdInterpValue;
-        } else if ((uFlags0 & UOBJMESH_F0_POSES) && !(uFlags3 & 0x40)) {
+        } else if ((uFlags0 & UOBJMESH_F0_POSES) && !(uFlags3 & UOBJMESH_F3_TWO_POSES)) {
             gTerRenderer.pObjectStateList[i].nPoseFrames += (u32)(FRAME_RATE * fTime);
             if (gTerRenderer.pObjectStateList[i].nPose == gTerRenderer.pObjectStateList[i].nTargetPose
                 || gTerRenderer.pObjectStateList[i].fPoseChangeTimer > 0.0f) {
                 fPeriod = 4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod)
                         + 1.5f;
-                if (gTerRenderer.pObjectStateList[i].nPose == 3) {
+                if (gTerRenderer.pObjectStateList[i].nPose == TER_POSE_CHEERING) {
                     gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(10.0f
-                                    * (6.2831855f
+                                    * (2.0f * PI
                                        * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 10.0f)
                                        / fPeriod))
@@ -1688,7 +1687,7 @@ void Ter_AnimateObjects(void) {
                 } else {
                     gTerRenderer.pObjectStateList[i].fInterpValue =
                         0.5f * sinf(0.5f
-                                    * (6.2831855f
+                                    * (2.0f * PI
                                        * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                             fPeriod / 0.5f)
                                        / fPeriod))
@@ -1703,7 +1702,7 @@ void Ter_AnimateObjects(void) {
                         fStep = gTerCrowdPoseSteps[k].fEndValue
                                 - gTerRenderer.pObjectStateList[i].fInterpValue;
                         if (gTerRenderer.pObjectStateList[i].nPose == 2
-                            || 3 == gTerRenderer.pObjectStateList[i].nPose) {
+                            || TER_POSE_CHEERING == gTerRenderer.pObjectStateList[i].nPose) {
                             if (fStep > 6.0f * fTime) {
                                 fStep = 6.0f * fTime;
                             }
@@ -1730,11 +1729,11 @@ void Ter_AnimateObjects(void) {
                     }
                 }
             }
-        } else if ((uFlags0 & UOBJMESH_F0_POSES) && (uFlags3 & 0x40)) {
+        } else if ((uFlags0 & UOBJMESH_F0_POSES) && (uFlags3 & UOBJMESH_F3_TWO_POSES)) {
             gTerRenderer.pObjectStateList[i].nPoseFrames += (u32)(FRAME_RATE * fTime);
             if (gTerRenderer.pObjectStateList[i].nPose == gTerRenderer.pObjectStateList[i].nTargetPose
                 || gTerRenderer.pObjectStateList[i].fPoseChangeTimer > 0.0f) {
-                if (gTerRenderer.pObjectStateList[i].nPose == 0) {
+                if (gTerRenderer.pObjectStateList[i].nPose == TER_POSE_RESTING) {
                     gTerRenderer.pObjectStateList[i].fInterpValue -= 5.0f * fTime;
                     if (gTerRenderer.pObjectStateList[i].fInterpValue < 0.0f) {
                         gTerRenderer.pObjectStateList[i].fInterpValue = 0.0f;
@@ -1744,10 +1743,10 @@ void Ter_AnimateObjects(void) {
                     fPeriod =
                         4.0f * (gTerRenderer.pObjectStateList[i].fPeriod - gTerRenderer.fTreeMinPeriod)
                                 + 1.5f;
-                    if (gTerRenderer.pObjectStateList[i].nPose == 1) {
+                    if (gTerRenderer.pObjectStateList[i].nPose == TER_TWO_POSE_CHEERING) {
                         gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(10.0f
-                                        * (6.2831855f
+                                        * (2.0f * PI
                                            * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 10.0f)
                                            / fPeriod))
@@ -1755,7 +1754,7 @@ void Ter_AnimateObjects(void) {
                     } else {
                         gTerRenderer.pObjectStateList[i].fInterpValue =
                             0.5f * sinf(0.5f
-                                        * (6.2831855f
+                                        * (2.0f * PI
                                            * Ter_GetTimeInCycle(gTerRenderer.pObjectStateList[i].nPoseFrames,
                                                                 fPeriod / 0.5f)
                                            / fPeriod))
@@ -1764,14 +1763,14 @@ void Ter_AnimateObjects(void) {
                     gTerRenderer.pObjectStateList[i].fPoseChangeTimer -= fTime;
                 }
             } else {
-                for (k = 0; k < sizeof(gTerCrowdPoseStepsFlag40) / sizeof(gTerCrowdPoseStepsFlag40[0]); k++) {
-                    if (gTerRenderer.pObjectStateList[i].nPose == gTerCrowdPoseStepsFlag40[k].nPose
+                for (k = 0; k < sizeof(gTerCrowdTwoPoseSteps) / sizeof(gTerCrowdTwoPoseSteps[0]); k++) {
+                    if (gTerRenderer.pObjectStateList[i].nPose == gTerCrowdTwoPoseSteps[k].nPose
                         && gTerRenderer.pObjectStateList[i].nTargetPose
-                                == gTerCrowdPoseStepsFlag40[k].nTargetPose) {
-                        fStep = gTerCrowdPoseStepsFlag40[k].fEndValue
+                                == gTerCrowdTwoPoseSteps[k].nTargetPose) {
+                        fStep = gTerCrowdTwoPoseSteps[k].fEndValue
                                 - gTerRenderer.pObjectStateList[i].fInterpValue;
                         if (gTerRenderer.pObjectStateList[i].nPose == 2
-                            || 3 == gTerRenderer.pObjectStateList[i].nPose) {
+                            || TER_POSE_CHEERING == gTerRenderer.pObjectStateList[i].nPose) {
                             if (fStep > 6.0f * fTime) {
                                 fStep = 6.0f * fTime;
                             }
@@ -1788,19 +1787,19 @@ void Ter_AnimateObjects(void) {
                         }
                         gTerRenderer.pObjectStateList[i].fInterpValue += fStep;
                         if (fabsf(gTerRenderer.pObjectStateList[i].fInterpValue
-                                  - gTerCrowdPoseStepsFlag40[k].fEndValue)
+                                  - gTerCrowdTwoPoseSteps[k].fEndValue)
                             < 0.01f) {
-                            gTerRenderer.pObjectStateList[i].nPose = gTerCrowdPoseStepsFlag40[k].nNextPose;
+                            gTerRenderer.pObjectStateList[i].nPose = gTerCrowdTwoPoseSteps[k].nNextPose;
                             gTerRenderer.pObjectStateList[i].fInterpValue
-                                    = gTerCrowdPoseStepsFlag40[k].fNextStartValue;
+                                    = gTerCrowdTwoPoseSteps[k].fNextStartValue;
                             gTerRenderer.pObjectStateList[i].nPoseFrames = 0;
                             break;
                         }
                     }
                 }
             }
-        } else if (uFlags3 & 1) {
-            if (gTerRenderer.pObjectStateList[i].nTargetPose == 1) {
+        } else if (uFlags3 & UOBJMESH_F3_MOVES_WHEN_HIT) {
+            if (gTerRenderer.pObjectStateList[i].nTargetPose == TER_TARGET_HIT) {
                 gTerRenderer.pObjectStateList[i].fInterpValue += fTime;
                 if (gTerRenderer.pObjectStateList[i].fInterpValue > 1.0f) {
                     gTerRenderer.pObjectStateList[i].fInterpValue = 1.0f;
@@ -1814,12 +1813,12 @@ void Ter_AnimateObjects(void) {
             fNoise = gTerRenderer.fTreeNoiseAmplitudeScale;
             gTerRenderer.pObjectStateList[i].fInterpValue =
                 0.5f * fScale
-                    * sinf(6.2831855f
+                    * sinf(2.0f * PI
                                   * Ter_GetTimeInCycle(gSession.nFrameCount,
                                                        gTerRenderer.pObjectStateList[i].fPeriod)
                                   / gTerRenderer.pObjectStateList[i].fPeriod)
                 + 0.5f * (fScale * fNoise)
-                      * sinf(6.2831855f
+                      * sinf(2.0f * PI
                                     * Ter_GetTimeInCycle(gSession.nFrameCount,
                                                   gTerRenderer.fTreeNoisePeriodScale
                                                       * gTerRenderer.pObjectStateList[i].fPeriod)
@@ -1831,10 +1830,8 @@ void Ter_AnimateObjects(void) {
     }
 }
 
-// Draws object list nList of the hole data (0 before the patches, 2 after them) when its switch is
-// on, as panorama items: each object that is not off screen, except (list 0) objects 0-1 or 2-3 by
-// whether it is raining, (list 2) the last gTerPanoramaList2HiddenCount, and in split screen the
-// UOBJMESH_F2_NOT_IN_SPLIT_SCREEN ones.
+// Draws the meshes that stand apart from the ground: list 0 before it, list 2 after its first pass. Of list
+// 0's first four, the first two are left out in the rain and the next two when it is dry.
 static void Ter_DrawPanoramaList(UObjModelRoot* pHoleData, u32 nList) {
     UObjMesh* pRoot;
     UObjMesh* pList;
@@ -1843,7 +1840,7 @@ static void Ter_DrawPanoramaList(UObjModelRoot* pHoleData, u32 nList) {
     s32 nItems;
     s32 nCount;
     s32 uFlags;
-    s32 nClip;
+    s32 eClipMethod;
     int i;
 
     if ((nList != 0 || gTerDrawPanoramaList0) && (nList != 2 || gTerDrawPanoramaList2)) {
@@ -1872,78 +1869,70 @@ static void Ter_DrawPanoramaList(UObjModelRoot* pHoleData, u32 nList) {
                 uFlags = Ter_GetMeshFlags(pMesh, 2);
                 if (!gSession.nSplitScreen || !(uFlags & UOBJMESH_F2_NOT_IN_SPLIT_SCREEN)) {
                     pView = ViewController_GetCameraControl(gTerRenderer.iCurrentViewContext);
-                    nClip = LLObj_GetMeshClipMethod(pMesh, RC_spGetCurrentRenderCtx(), 0.0f,
+                    eClipMethod = LLObj_GetMeshClipMethod(pMesh, RC_spGetCurrentRenderCtx(), 0.0f,
                                                     gTerRenderer.fCameraMinHalfFieldOfViewTan,
                                                     pView->vViewScale[1]);
-                    if (nClip != DC_CLIP_OUT_OF_VIEW) {
-                        // fake match: uFlags is reused for bUseFog (fog unless flag 0x20); a new local
-                        // is computed after the call to Ter_GetMeshMipmapBiasScale, the original before it
-                        uFlags = ((uFlags & 0x20) >> 5) ^ 1;
+                    if (eClipMethod != DC_CLIP_OUT_OF_VIEW) {
+                        // from here on, whether the mesh is fogged
+                        uFlags = ((uFlags & UOBJMESH_F2_NO_FOG) >> 5) ^ 1;
                         Ter_AddObjectDraw(&gTerRenderer.pPanoramaItemsList[nItems], &nItems,
-                                    TER_MAX_PANORAMA_ITEMS, pMesh, 1.0f,
-                                    gTerRenderer.fDefaultObjectMipmapBias[0]
-                                            * Ter_GetMeshMipmapBiasScale(pMesh), 0.0f,
-                                    TER_NUM_OBJECTS - 1 - i, nClip, uFlags, 0);
+                                          TER_MAX_PANORAMA_ITEMS, pMesh, 1.0f,
+                                          gTerRenderer.fDefaultObjectMipmapBias[0]
+                                              * Ter_GetMeshMipmapBiasScale(pMesh),
+                                          0.0f, TER_NUM_OBJECTS - 1 - i, eClipMethod, uFlags, 0);
                     }
                 }
                 pMesh = Ter_GetMeshNext(pMesh);
             }
         }
         Ter_DrawObjectList(gTerRenderer.pPanoramaItemsList, nItems, gTerRenderer.eTerrainFilterMin,
-                    gTerRenderer.eTerrainFilterMag);
+                           gTerRenderer.eTerrainFilterMag);
         Ter_SetZWrite(1);
         RenderState_Flush();
     }
 }
 
-// The 'tLOD' chunk arrived: two values, made whole numbers and, when the second is the larger and
-// both are at least gTerLOD1OverlapSteps x gTerLODStepSize, turned into gTerLOD0Steps and gTerLOD1Steps.
+// Takes the hole's own distances for levels of detail 1 and 2 to start at, and works the levels' lengths
+// out from them if they are in order and leave room for the overlap.
 static void Ter_LODLoadCallback(TStreamData* pObject) {
     TerLODData* pData = (TerLODData*)pObject->pData;
-    s32 nRem;
+    s32 nRemainder;
 
     gTerLOD1Begin = pData->fLOD1Begin;
     gTerLOD2Begin = pData->fLOD2Begin;
     Circular_MemFreeFunc(pObject);
-    // A value that is not a multiple of gTerLODStepSize gets its remainder added (a multiple only
-    // when the remainder was half of it).
-    nRem = gTerLOD1Begin % (s32)gTerLODStepSize;
-    if (nRem != 0) {
-        gTerLOD1Begin += nRem;
+    nRemainder = gTerLOD1Begin % (s32)gTerLODStepSize;
+    if (nRemainder != 0) {
+        gTerLOD1Begin += nRemainder;
     }
-    nRem = gTerLOD2Begin % (s32)gTerLODStepSize;
-    if (nRem != 0) {
-        gTerLOD2Begin += nRem;
+    nRemainder = gTerLOD2Begin % (s32)gTerLODStepSize;
+    if (nRemainder != 0) {
+        gTerLOD2Begin += nRemainder;
     }
     if (gTerLOD2Begin > gTerLOD1Begin) {
-        f32 fLimit = gTerLOD1OverlapSteps * gTerLODStepSize;
+        f32 fOverlapLength = gTerLOD1OverlapSteps * gTerLODStepSize;
 
-        if (gTerLOD1Begin < fLimit || gTerLOD2Begin < fLimit) {
+        if (gTerLOD1Begin < fOverlapLength || gTerLOD2Begin < fOverlapLength) {
             return;
         }
         Ter_ComputeLODBinCounts(&gTerLOD0Steps, &gTerLOD1Steps, gTerLOD1Begin, gTerLOD2Begin);
     }
 }
 
-// The 'ter ' chunk arrived: keeps it (pCurrentHoleDataStreamData) and its hole data
-// (pCurrentHoleData, from LLObj_CreateModel) for drawing.
+// Takes the hole's ground and objects and builds their model.
 static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
     gTerRenderer.pCurrentHoleDataStreamData = pObject;
     gTerRenderer.pCurrentHoleData = LLObj_CreateModel(pObject->pData, 0);
 }
 
-// The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_ParseTeeActor and
-// Ter_ParseCupActor fill them), readies the collision data, fills LF_ENV_TERRAIN, _CHARACTERS and
-// _OBJECTS from the hole's lights and fog, gives LF_ENV_DEFAULT the defaults and leaves it current, and
-// hands the glows the course's values (pGlow, or defaults).
-// The light vector gSession.vSunPos is the hole's own
-// (vShadowLightPosition) when it has one, else the glows' vector; it is raised to at least its
-// distance across the ground and made at least 2000 long.
+// Takes the hole's course data: readies its collision data, gives its lights, fog and sun to the systems
+// that use them, and places the light shadows are cast from, at least 45 degrees up and 2000 away. The
+// tees and pins are cleared, as they arrive on their own (Ter_ParseTeeActor, Ter_ParseCupActor).
 static void Ter_CourseLoadCallback(TStreamData* pObject) {
-    f32 v18[4];
-    f32 v8[4];
+    f32 vSunColor[4];
+    f32 vSunPosition[4];
     int i;
-    u32 nGlow;
+    u32 nFlareType;
     CourseGlowBlock* pGlow;
     f32 fLength;
 
@@ -1974,33 +1963,33 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     LF_ResetCurrentFogSettings();
     pGlow = gTerRenderer.pCourse->pGlow;
     if (pGlow != NULL) {
-        v18[0] = pGlow->vSunColor[0];
-        v18[1] = pGlow->vSunColor[1];
-        v18[2] = pGlow->vSunColor[2];
-        v18[3] = pGlow->vSunColor[3];
-        v8[0] = pGlow->vSunPosition[0];
-        v8[1] = pGlow->vSunPosition[1];
-        v8[2] = pGlow->vSunPosition[2];
-        v8[3] = 1.0f;
+        vSunColor[0] = pGlow->vSunColor[0];
+        vSunColor[1] = pGlow->vSunColor[1];
+        vSunColor[2] = pGlow->vSunColor[2];
+        vSunColor[3] = pGlow->vSunColor[3];
+        vSunPosition[0] = pGlow->vSunPosition[0];
+        vSunPosition[1] = pGlow->vSunPosition[1];
+        vSunPosition[2] = pGlow->vSunPosition[2];
+        vSunPosition[3] = 1.0f;
         if (pGlow->nFlareType <= 3) {
-            nGlow = pGlow->nFlareType;
+            nFlareType = pGlow->nFlareType;
         } else {
-            nGlow = 1;
+            nFlareType = 1;
         }
     } else {
-        nGlow = 1;
-        v18[0] = 0.8f;
-        v18[1] = 0.8f;
-        v18[2] = 0.4f;
-        v18[3] = 1.0f;
-        v8[0] = 0.0f;
-        v8[1] = 150.0f;
-        v8[2] = -400.0f;
-        v8[3] = 1.0f;
+        nFlareType = 1;
+        vSunColor[0] = 0.8f;
+        vSunColor[1] = 0.8f;
+        vSunColor[2] = 0.4f;
+        vSunColor[3] = 1.0f;
+        vSunPosition[0] = 0.0f;
+        vSunPosition[1] = 150.0f;
+        vSunPosition[2] = -400.0f;
+        vSunPosition[3] = 1.0f;
     }
-    SF_vSetSunColor(v18);
-    SF_vSetSunPosition(v8);
-    SF_vSetFlareType(nGlow);
+    SF_vSetSunColor(vSunColor);
+    SF_vSetSunPosition(vSunPosition);
+    SF_vSetFlareType(nFlareType);
     if (gTerRenderer.pCourse->vShadowLightPosition[0] || gTerRenderer.pCourse->vShadowLightPosition[1]
         || gTerRenderer.pCourse->vShadowLightPosition[2]) {
         gSession.vSunPos[0] = gTerRenderer.pCourse->vShadowLightPosition[0];
@@ -2008,13 +1997,13 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
         gSession.vSunPos[2] = gTerRenderer.pCourse->vShadowLightPosition[2];
         gSession.vSunPos[3] = 1.0f;
     } else {
-        gSession.vSunPos[0] = v8[0];
-        gSession.vSunPos[1] = v8[1];
-        gSession.vSunPos[2] = v8[2];
-        gSession.vSunPos[3] = v8[3];
+        gSession.vSunPos[0] = vSunPosition[0];
+        gSession.vSunPos[1] = vSunPosition[1];
+        gSession.vSunPos[2] = vSunPosition[2];
+        gSession.vSunPos[3] = vSunPosition[3];
     }
-    fLength = Math_Sqrt(gSession.vSunPos[0] * gSession.vSunPos[0] + gSession.vSunPos[2]
-                        * gSession.vSunPos[2]);
+    fLength = Math_Sqrt(gSession.vSunPos[0] * gSession.vSunPos[0]
+                        + gSession.vSunPos[2] * gSession.vSunPos[2]);
     if (gSession.vSunPos[1] < fLength) {
         gSession.vSunPos[1] = fLength;
     }
@@ -2029,16 +2018,13 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     Ter_SetCourseMipmapBias(i);
 }
 
-// Sets the three levels of detail's object mipmap biases (fDefaultObjectMipmapBias) from course n's
-// row of gTerCourseMipmapBias.
-static void Ter_SetCourseMipmapBias(int n) {
-    gTerRenderer.fDefaultObjectMipmapBias[0] = gTerCourseMipmapBias[n][0];
-    gTerRenderer.fDefaultObjectMipmapBias[1] = gTerCourseMipmapBias[n][1];
-    gTerRenderer.fDefaultObjectMipmapBias[2] = gTerCourseMipmapBias[n][2];
+static void Ter_SetCourseMipmapBias(int nCourse) {
+    gTerRenderer.fDefaultObjectMipmapBias[0] = gTerCourseMipmapBias[nCourse][0];
+    gTerRenderer.fDefaultObjectMipmapBias[1] = gTerCourseMipmapBias[nCourse][1];
+    gTerRenderer.fDefaultObjectMipmapBias[2] = gTerCourseMipmapBias[nCourse][2];
 }
 
-// Unloads the hole's terrain (HoleLoader_CloseCurrentHole): stops the crowd, frees the 'ter '
-// and 'tgd ' chunks, and puts the levels of detail back to their defaults.
+// Frees the hole's model and course data and puts the levels of detail back to their defaults.
 void Ter_DeInitForHole(void) {
     Ter_StopCrowdCheerAnimation(1);
     if (gTerRenderer.pCurrentHoleData != NULL) {
@@ -2057,7 +2043,7 @@ void Ter_DeInitForHole(void) {
     gTerLOD1Steps = TER_DEFAULT_LOD1_STEPS;
 }
 
-// A tee's position arrived: into its row of the course's tees, if the course is loaded.
+// Takes the position of one of the hole's tees.
 void Ter_ParseTeeActor(TStreamData* pObject) {
     TerPosData* pTee = (TerPosData*)pObject->pData;
 
@@ -2070,9 +2056,8 @@ void Ter_ParseTeeActor(TStreamData* pObject) {
     Circular_MemFreeFunc(pObject);
 }
 
-// A pin position arrived (UKernel.c hands it on). With GM_Currently_SkillZoneMode set it goes to
-// GameModeSkillZoneBase_AddCup; otherwise a pin the course already has (w not 0) is copied into the
-// chunk, and a missing one is taken from it.
+// Takes one of the hole's pin positions, or in the skill zone modes one of its targets. A pin the hole
+// already has stays as it is. Returns 0: the actor becomes no dynamic object.
 u8 Ter_ParseCupActor(TStreamData* pObject) {
     TerPosData* pPin = (TerPosData*)pObject->pData;
 
@@ -2094,76 +2079,72 @@ u8 Ter_ParseCupActor(TStreamData* pObject) {
     return 0;
 }
 
-// The flag follows the wind: it turns to face it and plays "flagcalm" below 5, "flagbrzy" below
-// 13, else "flagwind".
+// Turns the flag to the wind and has it hang, flutter or fly by the wind's speed, in mph.
 void Ter_OrientFlagForWindDirection(void) {
     f32 vWind[4];
-    f32 fSpeed = Wind_GetPhysicsWindVelocity(vWind);
+    f32 fWindSpeed = Wind_GetPhysicsWindVelocity(vWind);
     Character* pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
 
     if (pFlag != NULL) {
         const char* aClips[3] = {"flagcalm", "flagbrzy", "flagwind"};
-        int n;
+        int nClip;
 
         Character_SetOrientationVec(pFlag, vWind, 0.0f);
-        if (fSpeed < 5.0f) {
-            n = 0;
-        } else if (fSpeed < 13.0f) {
-            n = 1;
+        if (fWindSpeed < 5.0f) {
+            nClip = 0;
+        } else if (fWindSpeed < 13.0f) {
+            nClip = 1;
         } else {
-            n = 2;
+            nClip = 2;
         }
-        if (n >= 3) {
-            n = 2;
+        if (nClip >= 3) {
+            nClip = 2;
         }
-        if (n < 0) {
-            n = 0;
+        if (nClip < 0) {
+            nClip = 0;
         }
-        Character_PlayClip(pFlag, Char_SetClip(pFlag, 3, SKAEMOTION_NEUTRAL, aClips[n]), 1, 0.0f);
+        Character_PlayClip(pFlag, Char_SetClip(pFlag, 3, SKAEMOTION_NEUTRAL, aClips[nClip]), 1, 0.0f);
     }
 }
 
-// Draws the loaded hole's terrain in view n (gomainloop, once per view); nothing before a 'ter '
-// chunk has arrived.
-void Ter_DrawHoleView(int n) {
+// Draws the hole's terrain in view nView, all but the post-draw and nearby objects; nothing until it has
+// loaded.
+void Ter_DrawHoleView(int nView) {
     if (gTerRenderer.pCurrentHoleData != NULL) {
         Ter_SetDrawState();
-        Ter_DrawView(gTerRenderer.pCurrentHoleData, n);
+        Ter_DrawView(gTerRenderer.pCurrentHoleData, nView);
         Ter_ResetDrawState();
     }
 }
 
-// The model of object list nObjList of patch nPatch: node 1 of the hole data's tree holds one node
-// per patch, and a patch's node 1 holds, in its node 0, its object lists. NULL when out of range.
+// The mesh of object nObjList of patch nPatch, at its finest level of detail; NULL if there is none.
 UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList) {
     UObjMesh* pModel = NULL;
-    UObjMesh* pNode;
+    UObjMesh* pParent;
 
-    pNode = Ter_GetMeshChild(Ter_GetHoleModelRoot(gTerRenderer.pCurrentHoleData), 1);
-    if (nPatch < Ter_GetMeshChildCount(pNode)) {
-        pNode = Ter_GetMeshChild(pNode, nPatch);
-        if (Ter_GetMeshChildCount(pNode) >= 2) {
-            pNode = Ter_GetMeshChild(Ter_GetMeshChild(pNode, 1), 0);
-            if (nObjList < Ter_GetMeshChildCount(pNode)) {
-                pModel = Ter_GetMeshChild(pNode, nObjList);
+    pParent = Ter_GetMeshChild(Ter_GetHoleModelRoot(gTerRenderer.pCurrentHoleData), 1);
+    if (nPatch < Ter_GetMeshChildCount(pParent)) {
+        pParent = Ter_GetMeshChild(pParent, nPatch);
+        if (Ter_GetMeshChildCount(pParent) >= 2) {
+            pParent = Ter_GetMeshChild(Ter_GetMeshChild(pParent, 1), 0);
+            if (nObjList < Ter_GetMeshChildCount(pParent)) {
+                pModel = Ter_GetMeshChild(pParent, nObjList);
             }
         }
     }
     return pModel;
 }
 
-// Draws the grass patches (GoGrass.c calls it): sets the renderer up, takes the camera's position
-// and look direction, the flat distance to the nearest ball and the smaller half field of view's
-// tangent (view 0's), then builds the grass list (Ter_BuildGrassPatchList) and draws it
-// (Ter_DrawGrassPatches, Ter_DrawGrassPatchesPass3).
-void Ter_RenderGrass(void) {
+// Draws the ground the grass grows on, for the picture its color is taken from (GoGrass.c): layers 0 and 3
+// of the last view's patches that may have grass, seen through the current camera.
+void Ter_DrawGrassGround(void) {
     int i;
     UObjModelRoot* pHoleData = gTerRenderer.pCurrentHoleData;
     CA_SCamera* pLens = Camera_GetCurrentLens();
     f32 vDiff[4];
-    f32 fDist;
-    f32 fTan;
-    f32 fWideTan;
+    f32 fDistSquared;
+    f32 fTanHalfViewX;
+    f32 fTanHalfViewY;
 
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     RenderState_SetCameraMatrices();
@@ -2185,42 +2166,38 @@ void Ter_RenderGrass(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         LLMath_Subtract(gPlayers[i].ball.vPos, gTerRenderer.xCameraReferencePos, vDiff);
         vDiff[1] = 0.0f;
-        fDist = LLMath_LengthSquared3(vDiff);
-        if (fDist < gTerRenderer.fXZDistanceToClosestBallSquared) {
-            gTerRenderer.fXZDistanceToClosestBallSquared = fDist;
+        fDistSquared = LLMath_LengthSquared3(vDiff);
+        if (fDistSquared < gTerRenderer.fXZDistanceToClosestBallSquared) {
+            gTerRenderer.fXZDistanceToClosestBallSquared = fDistSquared;
         }
     }
-    fTan = Math_Tan(0.5f * pLens->fFov);
-    fWideTan = Math_Tan(0.5f
-                        * (0.75f * pLens->fFov
-                           * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport())));
+    fTanHalfViewX = Math_Tan(0.5f * pLens->fFov);
+    fTanHalfViewY = Math_Tan(0.5f * (0.75f * pLens->fFov
+                                * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport())));
     gTerRenderer.fCameraMinHalfFieldOfViewTan =
-        (fTan <= fWideTan / ViewController_GetCameraControl(0)->vViewScale[1]) ? fTan : fWideTan
-                / ViewController_GetCameraControl(0)->vViewScale[1];
+        (fTanHalfViewX <= fTanHalfViewY / ViewController_GetCameraControl(0)->vViewScale[1])
+            ? fTanHalfViewX
+            : fTanHalfViewY / ViewController_GetCameraControl(0)->vViewScale[1];
     RenderState_Flush();
     Ter_BuildGrassPatchList(pHoleData);
-    Ter_DrawGrassPatches(TER_PASS_0);
-    Ter_DrawGrassPatchesPass3();
+    Ter_DrawGrassGroundLayer0(TER_PASS_0);
+    Ter_DrawGrassGroundLayer3();
 }
 
-// Draws the grass list's patches of render pass nRenderPass that take part in the first pass (bit 0 of
-// uGroundFlags2), from the end of the list, one clip method at a time (clip mode 0 for method 0, 1 for
-// 1 and 2); then alpha test back on and z writes on. Ter_RenderGrass calls it with 0.
-// fake match: the one-pass loop over the passes (as in Ter_AddPostDrawTerrainToDisplayList) keeps
-// the pass bit in a register for the `and.` test of bit 0.
-static void Ter_DrawGrassPatches(int nRenderPass) {
-    u8 bFirst = 1;
+// Draws layer 0 of the grass list's patches of pass nRenderPass.
+static void Ter_DrawGrassGroundLayer0(int nRenderPass) {
+    u8 bFogOn = 1;
     int i;
     Ter_PatchReference* pPatch;
-    int nPass;
-    int nPassBit;
-    s32 nClip;
+    int nLayer;
+    int uLayerBit;
+    s32 eClipMethod;
 
     RenderState_Flush();
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
-    for (nPass = 0, nPassBit = 1; nPass < 1; nPass++, nPassBit <<= 1) {
-        for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
-            switch (nClip) {
+    for (nLayer = 0, uLayerBit = TER_GROUND_F2_LAYER_0; nLayer < 1; nLayer++, uLayerBit <<= 1) {
+        for (eClipMethod = 0; eClipMethod <= DC_CLIP_IN_VIEW; eClipMethod++) {
+            switch (eClipMethod) {
             case DC_CLIP_IN_VIEW:
                 RenderState_SetClipMode(GX_CLIP_DISABLE);
                 break;
@@ -2234,12 +2211,12 @@ static void Ter_DrawGrassPatches(int nRenderPass) {
             RenderState_Flush();
             for (i = gTerRenderer.iNumGrassPatches - 1; i >= 0; i--) {
                 pPatch = &gTerRenderer.xpGrassPatchList[i];
-                if (pPatch->eClipMethod == nClip && pPatch->iRenderPass == nRenderPass
-                    && (pPatch->uGroundFlags2 & nPassBit)) {
-                    Ter_DrawPatchGround(pPatch->pGround, nClip, nPass, pPatch->uGroundFlags2,
-                                        pPatch->uGroundFlags3, pPatch->uPatchFlags1,
-                                        &bFirst,
-                                0, 1, pPatch->fDistance, pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
+                if (pPatch->eClipMethod == eClipMethod && pPatch->iRenderPass == nRenderPass
+                    && (pPatch->uGroundFlags2 & uLayerBit)) {
+                    Ter_DrawPatchGround(pPatch->pGround, eClipMethod, nLayer, pPatch->uGroundFlags2,
+                                        pPatch->uGroundFlags3, pPatch->uPatchFlags1, &bFogOn, 0, 1,
+                                        pPatch->fDistance,
+                                        pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
                 }
             }
         }
@@ -2250,20 +2227,18 @@ static void Ter_DrawGrassPatches(int nRenderPass) {
     RenderState_Flush();
 }
 
-// Draws the grass list's patches in list 0x80 of uGroundFlags2 as pass 3 with z writes off, from the
-// end of the list, one clip method at a time; then alpha test and z writes back on. Ter_RenderGrass
-// calls it after Ter_DrawGrassPatches.
-static void Ter_DrawGrassPatchesPass3(void) {
-    u8 bFirst = 1;
+// Draws layer 3 of the grass list's patches, without depth writes.
+static void Ter_DrawGrassGroundLayer3(void) {
+    u8 bFogOn = 1;
     int i;
-    s32 nClip;
+    s32 eClipMethod;
     Ter_PatchReference* pPatch;
 
     Ter_SetZWrite(0);
     RenderState_Flush();
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
-    for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
-        switch (nClip) {
+    for (eClipMethod = 0; eClipMethod <= DC_CLIP_IN_VIEW; eClipMethod++) {
+        switch (eClipMethod) {
         case DC_CLIP_IN_VIEW:
             RenderState_SetClipMode(GX_CLIP_DISABLE);
             break;
@@ -2277,11 +2252,11 @@ static void Ter_DrawGrassPatchesPass3(void) {
         RenderState_Flush();
         for (i = gTerRenderer.iNumGrassPatches - 1; i >= 0; i--) {
             pPatch = &gTerRenderer.xpGrassPatchList[i];
-            if (pPatch->eClipMethod == nClip && (pPatch->uGroundFlags2 & TER_GROUND_F2_LAYER_3)) {
-                Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2, pPatch->uGroundFlags3,
-                                    pPatch->uPatchFlags1,
-                                    &bFirst, 0,
-                            1, pPatch->fDistance, pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
+            if (pPatch->eClipMethod == eClipMethod && (pPatch->uGroundFlags2 & TER_GROUND_F2_LAYER_3)) {
+                Ter_DrawPatchGround(pPatch->pGround, eClipMethod, 3, pPatch->uGroundFlags2,
+                                    pPatch->uGroundFlags3, pPatch->uPatchFlags1, &bFogOn, 0, 1,
+                                    pPatch->fDistance,
+                                    pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
             }
         }
     }
@@ -2305,7 +2280,7 @@ static void Ter_BuildGrassPatchList(void* pUnused) {
     f32 fDist;
     s32 nClip;
 
-    // pUnused: the one caller, Ter_RenderGrass, passes the hole data, which this function does not read
+    // pUnused: the one caller, Ter_DrawGrassGround, passes the hole data, which this function does not read
     pCamera = RC_spGetCurrentRenderCtx();
     gTerRenderer.iNumGrassPatches = 0;
     pGrass = gTerRenderer.xpGrassPatchList;

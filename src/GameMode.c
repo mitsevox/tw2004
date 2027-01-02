@@ -721,8 +721,8 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     }
 }
 
-// Whether the post-shot camera cuts to the crowd flyby: the crowd animation's countdown is at least
-// 5 and its delayed-start percentage at least 0.5.
+// Whether the post-shot camera cuts to the crowd flyby: the crowd's cheer has at least 5 seconds to go
+// and was for at least half of the crowd.
 u8 GM_ShowPostShotCrowdFlyby(void) {
     if (Ter_fCurrentCrowdCheerLength() >= 5.0f && Ter_fCurrentCrowdCheerIntensity() >= 0.5f) {
         return 1;

@@ -380,7 +380,7 @@ static void Grass_UpdateTopTexture(void) {
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassTopQuad, NULL, gGrassTopQuad, 2);
     bOldManageZUpdate = Ter_SetManageZUpdate(0);
-    Ter_RenderGrass();
+    Ter_DrawGrassGround();
     Ter_SetManageZUpdate(bOldManageZUpdate);
     Grass_CopyTopTexture();
     RC_vSetCurrentRenderCtx(pViewCamera);

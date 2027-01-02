@@ -121,13 +121,22 @@ typedef struct Ter_ObjectFadeState {
     s32  nFadeState;            // 0x4  Ter_EObjectFadeDirection
 } Ter_ObjectFadeState;
 
+// Ter_ObjectState.nPose and nTargetPose. A crowd member's poses are its child meshes; 1 and 2 lie between
+// resting and cheering, except on a UOBJMESH_F3_TWO_POSES one, which has two poses only.
+enum {
+    TER_POSE_RESTING = 0,
+    TER_TWO_POSE_CHEERING = 1,
+    TER_POSE_CHEERING = 3
+};
+#define TER_TARGET_HIT 1        // nTargetPose of a UOBJMESH_F3_MOVES_WHEN_HIT object once the ball has hit it
+
 // The state of one course object. Found by patch:
 // iPatchFirstObjectInstanceIndex[patch] + the object's number in it.
 typedef struct Ter_ObjectState {
     f32  fPeriod;               // 0x00  Ter_vInitModule: fTreeMinPeriod plus a random share of
                                 //       fTreeDiffPeriod
-    f32  fInterpValue;          // 0x04  handed to row 2 or 3 of SD_SetShaderTypeParameters
-                                //       (Ter_DrawObjectList), 0.5 the rest; fTreeOverdrive at first
+    f32  fInterpValue;          // 0x04  how far the object is between its mesh's two shapes, 0..1: what its
+                                //       shader is given (Ter_DrawObjectList)
     f32  fUnread;               // 0x08  set to 0
     s32  nPoseFrames;           // 0x0C  frames since nPose last changed
     f32  fPoseChangeDelay;      // 0x10  the object's own random wait, 0..1: fPoseChangeTimer restarts from it
@@ -238,14 +247,15 @@ typedef struct Ter_TerrainRendererMgr {
     f32          fTreeDiffPeriod;               // 0x1160
     f32          fTreeNoisePeriodScale;         // 0x1164
     f32          fTreeNoiseAmplitudeScale;      // 0x1168
-    f32          fCrowdAnimationDelayedStartTimer;      // 0x116C  -1 after Ter_StopCrowdCheerAnimation
-    f32          fCrowdAnimationDelayedStartPercentage; // 0x1170  GameManager's crowd flyby wants 0.5
+    f32          fCrowdAnimationDelayedStartTimer;      // 0x116C  0 or less: no cheer is waiting to start
+    f32          fCrowdAnimationDelayedStartPercentage; // 0x1170  the last cheer's too: 1 once one started
     f32          fCrowdAnimationDelayedStartDuration;   // 0x1174
-    f32          fCrowdAnimationCountdown;      // 0x1178  GameManager's crowd flyby wants 5
+    f32          fCrowdAnimationCountdown;      // 0x1178  the seconds the cheer still has to go
     f32          fCrowdFadeDistanceMin;         // 0x117C
     f32          fCrowdFadeDistanceMax;         // 0x1180
-    s32          iCrowdPose;                    // 0x1184
-    f32          fCrowdInterpValue;             // 0x1188
+    s32          iCrowdPose;                    // 0x1184  0: the crowd moves; else it is held, resting (1) or
+                                                //         cheering. Always 0
+    f32          fCrowdInterpValue;             // 0x1188  the held crowd's Ter_ObjectState.fInterpValue
     f32          fGolferDistanceToCup;          // 0x118C  nothing reads it
     f32          fCrowdFullMaxDistanceFromGolfer;   // 0x1190  } in yards: the whole crowd is drawn up to
     f32          fCrowdHalfMaxDistanceFromGolfer;   // 0x1194  } the first, part of it up to the second
@@ -269,10 +279,9 @@ LAYOUT_ASSERT(Ter_TerrainRendererMgr, 0x11C8);
 
 extern Ter_TerrainRendererMgr gTerRenderer;
 
-// A step of a crowd member's move from one pose to another (0x14 bytes; Ter_AnimateObjects): while its pose
-// is nPose and its target nTargetPose, its fInterpValue is eased toward fEndValue; once there it takes the
-// pose nNextPose and fInterpValue starts from fNextStartValue. An animal's pose steps the same way
-// (GoAnimalActors.c; its blend is DynObjAnimal.fPoseBlend).
+// A step of a move from one pose to another, for a crowd member or an animal (GoAnimalActors.c): while
+// the pose is nPose and the target nTargetPose, the blend value is eased toward fEndValue; once there the
+// pose becomes nNextPose, and the value starts from fNextStartValue.
 typedef struct Ter_AnimationTransitionDesc {
     s32  nPose;                 // 0x00
     s32  nTargetPose;           // 0x04
@@ -281,9 +290,8 @@ typedef struct Ter_AnimationTransitionDesc {
     f32  fNextStartValue;       // 0x10
 } Ter_AnimationTransitionDesc;
 
-// Ter_AnimateObjects: for objects without bit 0x40 of word 3, and for objects with it
 extern Ter_AnimationTransitionDesc gTerCrowdPoseSteps[6];
-extern Ter_AnimationTransitionDesc gTerCrowdPoseStepsFlag40[2];
+extern Ter_AnimationTransitionDesc gTerCrowdTwoPoseSteps[2];
 extern f32 gTerTreePeriodRandom;
 
 // The bits of the mask that says which meshes a patch's ground has (Ter_DrawPatchGround).
@@ -335,10 +343,10 @@ void CharacterRender_SetCurrentBuffer(s32 iBuffer);
 struct UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList);    // a course object's model
 
 void Ter_DeInitForHole(void);
-void Ter_StartCrowdCheerAnimation(f32 fPercentage, f32 fDuration, f32 fDelay);
-void Ter_UpdateObjectRenderStateForCollision(u16 nPatch, u16 nObject);
+void Ter_StartCrowdCheerAnimation(f32 fIntensity, f32 fDuration, f32 fDelay);
+void Ter_UpdateObjectRenderStateForCollision(u16 uiPatchNum, u16 uiObjectListNum);
 void Ter_OrientFlagForWindDirection(void);
-void Ter_RenderGrass(void);
+void Ter_DrawGrassGround(void);
 u8   Ter_SetManageZUpdate(u8 b);
 f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);

@@ -207,8 +207,9 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F2_POSE_KIND1 0x02 // }   an animal's ANIMAL_POSES_SWING and ANIMAL_POSES_MOVE_CYCLE.
                                     // }   A child mesh is drawn too
 #define UOBJMESH_F2_LIT        0x04 // lit by the light set (Object_Render)
-// The next three are a course object's (GoTerrain.c).
+// The next four are a course object's or the panorama's (GoTerrain.c).
 #define UOBJMESH_F2_NOT_IN_SPLIT_SCREEN 0x08
+#define UOBJMESH_F2_NO_FOG     0x20 // the panorama's
 #define UOBJMESH_F2_ONE_LOD    0x40 // it has one level of detail
 #define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view, and only up to
                                     // Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
@@ -218,6 +219,9 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F3_CROWD_KIND0 0x04
 #define UOBJMESH_F3_CROWD_KIND1 0x10
 #define UOBJMESH_F3_CROWD_KIND2 0x20
+// The same byte, for a UOBJMESH_F0_ANIMATED course object (GoTerrain.c Ter_AnimateObjects).
+#define UOBJMESH_F3_MOVES_WHEN_HIT 0x01 // without UOBJMESH_F0_POSES: still until the ball hits it
+#define UOBJMESH_F3_TWO_POSES   0x40    // with UOBJMESH_F0_POSES: it has two poses, not four
 
 #define UOBJ_NUM_ARRAY_SETS 4   // array sets in a model, and the most parts a mesh has
 

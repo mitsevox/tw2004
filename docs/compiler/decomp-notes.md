@@ -806,7 +806,7 @@ The fixes that come up most often. Each points to its full entry below.
   `!(x < c)` gives a plain `blt` where `x >= c` gives `cror` (GoCamCont CameraController_PostEvent).
 - **[verified] `b = b != 0;`** before a test reproduces `clrlwi; neg; or; srwi.` (char Character_PreRenderAll).
 - **[verified] A local pointer to the array element flips `cmpw` operands** where swapping the `==`
-  operands doesn't (GoTerrain Ter_DrawGrassPatchesPass3); `if (x) return 0; return 1;` in a `u8` function gives
+  operands doesn't (GoTerrain Ter_DrawGrassGroundLayer3); `if (x) return 0; return 1;` in a `u8` function gives
   `cntlzw; srwi` where `return x == 0;` adds a mask (hwsRender_Gc HwsRender_IsGrassAllowed).
 - **[verified] A caller's `cmpwi` on a returned pointer means EA tested it as a signed number**:
   `(s32)f() != 0` (GoPostFx PostFx_Reset).
