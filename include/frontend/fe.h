@@ -14,18 +14,28 @@
 
 // ---- the menu screens (FE_Manager.c) ---------------------------------------------------------
 
+// The movies the menus can queue.
+typedef enum FE_eMovieType {
+    FE_MOVIE_CREDITS = 1,       // "credits"
+    FE_MOVIE_EMPTY_2 = 2,       // plays nothing: the menus only fade to black and come back
+    FE_MOVIE_BIO = 3,           // a golfer's, "bios/bio<nn>"
+    FE_MOVIE_EMPTY_4 = 4        // plays nothing; no code queues it
+} FE_eMovieType;
+
 // A movie waiting to be played (0x108 bytes).
-typedef struct FEMovie {
-    s32 nKind;                  // 0x000  FE_MOVIE_CREDITS or FE_MOVIE_BIO
+typedef struct FE_MovieInfoEntry {
+    s32 nType;                  // 0x000  FE_eMovieType
     u8  unk4[0x104 - 0x4];
     s32 nBio;                   // 0x104  FE_MOVIE_BIO: which one, from 0 ("bio01"); nothing writes
                                 //        it (GM_vQueueMovie): always bio01
-} FEMovie;
-LAYOUT_ASSERT(FEMovie, 0x108);
+} FE_MovieInfoEntry;
+LAYOUT_ASSERT(FE_MovieInfoEntry, 0x108);
 
-#define FE_MOVIE_CREDITS 1      // "credits"
-#define FE_MOVIE_BIO     3      // "bios/bio<nn>"
 #define FE_NUM_MOVIES    6      // the length of the movie queue
+
+// What FEState.nMode can be besides a game mode.
+#define FE_MODE_AWARD_REPLAY      27    // a trophy ball's replay
+#define FE_MODE_LESSONS_TOUR_CARD 28    // the lessons, for a player who has a TOUR card
 
 // The front end's state (gFEState, 0x660 bytes).
 typedef struct FEState {
@@ -36,13 +46,13 @@ typedef struct FEState {
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by
                                 //        FE_vOpenONCE and front-end message 150
-    u8  bMenuScriptFlag;        // 0x010  a flag of the menu scripts (front-end messages 333 /
-                                //        334 read and set it); set by FE_vOpenONCE
+    u8  bMenuScriptFlag;        // 0x010  only menu messages 333 and 334 read and set it; set by
+                                //        FE_vOpenONCE
     u8  bDemoStarting;          // 0x011  the menus start the demo (GM_vStartDemo); cleared as a
                                 //        game starts (FE_vExitUI)
     u8  unk12[2];
-    s32 nMode;                  // 0x014  the game mode the menus start in (FE_vExitUI): the
-                                //        session's, or 4, 23, 27 or 28
+    s32 nMode;                  // 0x014  the game mode the menus start in, kept by FE_vExitUI
+                                //        as they start a game, or FE_MODE_*
     u8  bTourCardWithheld;      // 0x018  while clear a profile stored without a TOUR card gets
                                 //        level 1 (GM_vStoreProfileInSlot); set by FE_vOpenONCE,
                                 //        cleared by the "THEKITCHENSINK" cheat code
@@ -51,7 +61,7 @@ typedef struct FEState {
                                 //        new profile gets it on top of SAVE_START_CASH
     s32 nMovieNext;             // 0x020  } the movie queue: the next to play, and where the next
     s32 nMovieFree;             // 0x024  } one is added (equal when it is empty)
-    FEMovie aMovies[FE_NUM_MOVIES];     // 0x028
+    FE_MovieInfoEntry aMovies[FE_NUM_MOVIES]; // 0x028
     SaveProfile* pProfileBackups; // 0x658  backup copies of the profiles; moved to ARAM and freed
                                 //        by FE_MoveBackupsToARAM
     u8  unk65C[0x660 - 0x65C];
@@ -178,8 +188,6 @@ typedef enum UIPolyMessage {
 } UIPolyMessage;
 #define UIPOLY_ALL_CORNERS (-1)
 
-void FE_InitGolferTextures(void);  // FEgolferanim.c (FE_Manager.c, uiProcessInterface.c call it)
-
 // uiProcessPolygon.c: the polygons' message handler (UI_PLUGIN_POLYGON).
 void UIPoly_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
@@ -213,6 +221,32 @@ extern UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
 // (uiProcessInterface.c UI_CloseInterface). Nothing sets one.
 extern u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 
+// What the pro shop puts on sale each day, as the menus ask for it.
+typedef enum FE_eCrAP_Sale_Categories {
+    CRAP_SALE_CLOTHES = -1,     // headwear, shirts, pants and shoes
+    CRAP_SALE_ACCESSORIES = -2, // eyewear, watches and jewelry, miscellaneous
+    CRAP_SALE_CLUBS = -3        // clubs and balls
+} FE_eCrAP_Sale_Categories;
+#define CRAP_NUM_SALE_CATEGORIES 3
+#define CRAP_NUM_GENDERS         2
+#define CRAP_NUM_SALE_ITEMS      5  // on sale in a category at once, at most
+
+// The groups the menus show a created golfer's attributes in, each with a level of 1 to 4.
+typedef enum AttributeGroup {
+    ATTRIBUTEGROUP_POWER = 1,
+    ATTRIBUTEGROUP_BALL_STRIKING = 2,   // and approach: the lower of the two decides
+    ATTRIBUTEGROUP_PUTTING = 3,
+    ATTRIBUTEGROUP_SPIN = 4,
+    ATTRIBUTEGROUP_RECOVERY = 5
+} AttributeGroup;
+
+// A level a created golfer has newly reached (GM_vBuildAttributeLevelUps).
+typedef struct AttributeLevelUp {
+    s8  nGroup;                 // 0x0  an AttributeGroup, -1 in an unused entry
+    s8  nLevel;                 // 0x1  2 to 4, -1 in an unused entry
+} AttributeLevelUp;
+#define FE_MAX_ATTRIBUTE_LEVEL_UPS 15   // room for three levels in each group
+
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
 // and cleared by FE_InitManager).
 typedef struct FEProfile {
@@ -224,24 +258,25 @@ typedef struct FEProfile {
     s8  nSlot;                  // 0x00002  the player slot whose profile it is
     s8  nCustomRoundSlot;       // 0x00003  the save slot whose custom round the menus edit
     s8  nCustomRound;           // 0x00004  that custom round (0..2; GM_vGetHolePar reads its holes)
-    s8  nMenuScriptValue2;      // 0x00005  only set and read by menu messages (GM_vSetFEProfileN5)
+    s8  nMenuScriptValue2;      // 0x00005  only menu messages 225 and 226 read and set it
     u8  unk6[0x10 - 0x6];
     SaveProfile profile;        // 0x00010  a working copy
     u8  unk10610[0x1061C - 0x10610];
     s32 nUnreadAwardReplay;     // 0x1061C  the award whose replay is shown (GM_vShowAwardReplay)
-    s8  nNumAttributeLevelUps;  // 0x10620  how many aAttributeLevelUps pairs are in use; menu messages read
-                                //          and clear it
-    s8  aAttributeLevelUps[15][2]; // 0x10621  a pair per level-up (GM_vGetAttributeLevelUp)
+    s8  nNumAttributeLevelUps;  // 0x10620  how many aAttributeLevelUps are in use; menu messages read and
+                                //          clear it
+    AttributeLevelUp aAttributeLevelUps[FE_MAX_ATTRIBUTE_LEVEL_UPS]; // 0x10621
     u8  bCopy;                  // 0x1063F  the working copy is the profile, not the slot's own
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
     // The day's sale items (FE_CrAP_UpdateSaleInfo, seeded from today's date), per gender and sale category
-    // (-1 clothes, -2 accessories, -3 clubs and balls): a part picked at random, then up to five of
-    // its assets as list entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
+    // (FE_GetSaleIDFromSaleCategory): a part picked at random, then up to five of its assets as list
+    // entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
     s32 nDateSeed;              // 0x10644  the seed (today's date, packed)
-    s16 aSalePart[2][3];        // 0x10648  the part on sale
-    s16 aSaleEntry[2][3][5];    // 0x10654  its items' list entries
-    s16 aSaleChoice[2][3][5];   // 0x10690  and choices
+    s16 aSalePart[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES];     // 0x10648  the part on sale
+    s16 aSaleEntry[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];    // 0x10654  its
+                                //          items' list entries
+    s16 aSaleChoice[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];  // 0x10690  and choices
     u8  unk106CC[0x106D0 - 0x106CC];
     u64 uSquareHash;            // 0x106D0  the hash of "__LogoSquare" (the square logo's texture)
     u64 uRectHash;              // 0x106D8  the hash of "__LogoRect"
@@ -279,36 +314,46 @@ void FE_Manager_RegisterStreamClients(void);        // FE_Manager.c
 
 // The profile backups (FEState.pProfileBackups) can be moved out to ARAM (FE_MoveBackupsToARAM) and back
 // (FE_RestoreBackupsFromARAM).
-#define FE_BACKUP_SIZE 0x41820  // the four slots' backups (4 x 0x10600) and 0x20 more
+#define FE_NUM_BACKUP_ROWS 4
+#define FE_BACKUP_SIZE (FE_NUM_BACKUP_ROWS * sizeof(SaveProfile) + 32)
 extern u32 gFEBackupSize;       // their size
 extern u32 gFEBackupAramAddr;   // their ARAM address while they are there (0: not there)
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) -----------------------------------
 
-// A state of the golfer loader (gFEStreamStates): run by FE_StreamUpdateState.
-typedef struct FEGolferState {
-    void (*pfnEnter)(void);     // 0x00
-    void (*pfnUpdate)(void);    // 0x04  every frame
-    void (*pfnExit)(void);      // 0x08
-    void (*pfnAbort)(void);     // 0x0C  FE_StreamInterruptState
-    s32  nNext;                 // 0x10  the state that follows it
-} FEGolferState;
-LAYOUT_ASSERT(FEGolferState, 0x14);
+// The states of the golfer loader.
+typedef enum FE_eCharStreamState {
+    FESTREAM_NONE = 0,          // does nothing; the loader never enters it
+    FESTREAM_IDLE = 1,          // waits for a golfer to load
+    FESTREAM_SKIN = 2,          // streams his file in
+    FESTREAM_TEXTURES = 3,      // dresses him and loads his textures
+    FESTREAM_SWAP_TEXTURES = 4, // dresses the golfer already shown again and loads the new textures
+    FESTREAM_NUM_STATES = 5
+} FE_eCharStreamState;
 
-#define FE_NUM_GOLFER_STATES 5  // state 0 is empty
+// One state's functions (gFEStreamStates). FE_StreamUpdateState runs them; the argument is not used.
+typedef struct FEStreamState {
+    void (*pfnInit)(void* pData);       // 0x00
+    void (*pfnUpdate)(void* pData);     // 0x04  every frame
+    void (*pfnClose)(void* pData);      // 0x08
+    void (*pfnInterrupt)(void* pData);  // 0x0C  FE_StreamInterruptState
+    s32  nNext;                 // 0x10  the state that follows it
+} FEStreamState;
+LAYOUT_ASSERT(FEStreamState, 0x14);
 
 // The golfer loader's state machine (gFEStreamStateMgr).
-typedef struct FEGolferMachine {
+typedef struct FEStreamStateMgr {
     s32 nNext;                  // 0x0  the state after this one
-    s32 nState;                 // 0x4  the running state (0: stopped)
+    s32 nState;                 // 0x4  the running state
     u8  bDone;                  // 0x8  the state is finished: go to nNext
-    u8  bEnter;                 // 0x9  the state's pfnEnter is still to run
-    u8  bAbort;                 // 0xA  set by FE_StreamInterruptState
+    u8  bInitPending;           // 0x9  the state's pfnInit is still to run
+    u8  bInterrupted;           // 0xA  the state is to give up what it is loading
     u8  bPaused;                // 0xB
-} FEGolferMachine;
-LAYOUT_ASSERT(FEGolferMachine, 0xC);
+} FEStreamStateMgr;
+LAYOUT_ASSERT(FEStreamStateMgr, 0xC);
 
 void FE_lite_vRegisterStreamClients(void);
+void FE_InitGolferTextures(void);
 
 // ---- the Create-A-Player database (FE_CrAPDB.c) ----------------------------------------------
 
@@ -408,13 +453,39 @@ typedef struct FE_CrAP_Asset_t {
 } FE_CrAP_Asset_t;
 LAYOUT_ASSERT(FE_CrAP_Asset_t, 0x118);
 
-// How an asset is unlocked (FE_CrAP_Asset_t.gameModeLock_Id), by the number gameModeLock_Value.
+// What unlocks an asset (FE_CrAP_Asset_t.gameModeLock_Id), by the number n in gameModeLock_Value
+// (FE_CrAP_IsItemLocked).
 typedef enum FE_eCrAP_LockMode {
-    CRAP_LOCK_GBA_LINK = 2,         // by linking a Game Boy Advance (USERFLAG_GBA_UNLOCKS); no number
-    CRAP_LOCK_EASBIO_LEVEL = 12,    // by that EA Sports Bio level (EASBio_GetGameLevel)
-    CRAP_LOCK_RTE_AWARD = 17,       // by that real-time event award
-    CRAP_LOCK_LINKED = 28           // not locked: it stands for that asset of the database
-                                    // (sGetLinkedAssetID)
+    CRAP_LOCK_NONE = -1,                // never locked
+    CRAP_LOCK_OWNED = 0,                // asset n is owned
+    CRAP_LOCK_GBA_LINK = 2,             // linking a Game Boy Advance (USERFLAG_GBA_UNLOCKS); no number
+    CRAP_LOCK_ALWAYS = 3,               // nothing: always locked
+    CRAP_LOCK_NEVER = 4,                // never locked
+    CRAP_LOCK_PASSWORD = 6,             // the code "A" to "E" (n 0 to 4) was entered
+    CRAP_LOCK_TOUR_WIN = 7,             // PGA TOUR tournament n won
+    CRAP_LOCK_NUM_TOUR_WINS = 8,        // n different tournaments won
+    CRAP_LOCK_TOUR_SEASON = 9,          // PGA TOUR season n reached (0: the first)
+    CRAP_LOCK_SPONSOR = 10,             // sponsor n signed, or its code entered
+    CRAP_LOCK_NUM_SPONSORS = 11,        // n sponsorships signed
+    CRAP_LOCK_EASBIO_LEVEL = 12,        // EA Sports Bio level n (EASBio_GetGameLevel)
+    CRAP_LOCK_ALWAYS_13 = 13,           // nothing: always locked
+    CRAP_LOCK_LADDER_AWARD = 14,        // ladder event n's award won
+    CRAP_LOCK_NUM_LADDER_AWARDS = 15,   // n of them
+    CRAP_LOCK_GAME_PROGRESS = 16,       // a game progress of n (GM_GetGameProgress)
+    CRAP_LOCK_RTE_AWARD = 17,           // real-time event award n
+    CRAP_LOCK_NUM_RTE_AWARDS = 18,      // n of them
+    CRAP_LOCK_BEST_MEDAL = 19,          // CHALLENGE_MEDAL_GOLD in challenge group n
+    CRAP_LOCK_NUM_MEDALS = 20,          // n challenge groups whose aMedal is not CHALLENGE_MEDAL_GOLD; a
+                                        // TOUR card counts as one more
+    CRAP_LOCK_TROPHY_BALL = 21,         // trophy ball n
+    CRAP_LOCK_NUM_TROPHY_BALLS = 22,    // n of the first SAVE_NUM_GAME_AWARDS
+    CRAP_LOCK_BONUS_TROPHY_BALL = 23,   // trophy ball n of the ones after those
+    CRAP_LOCK_NUM_BONUS_TROPHY_BALLS = 24,  // n of those, but they are never counted
+    CRAP_LOCK_TOUR_TROPHY = 25,         // trophy n of the PGA TOUR season's four
+    CRAP_LOCK_NUM_TOUR_TROPHIES = 26,   // n of them
+    CRAP_LOCK_TOUR_CARD_LEVEL = 27,     // TOUR card level n
+    CRAP_LOCK_LINKED = 28               // never locked: it stands for asset n of the database
+                                        // (sGetLinkedAssetID)
 } FE_eCrAP_LockMode;
 
 // The Create-A-Player database.
@@ -532,8 +603,8 @@ void FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory(int assetID, s16 category
                                                         s32* entryNum);
 int  FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(s16 category, int subcategory);
 
-void FE_MakeMoviePath(char* pName, char* pPath);        // "data/movies/<name>.NGC"
-void FE_MakeCameoMoviePath(char* pName, char* pPath);   // "data/movies/cameos/<name>.NGC"
+void FE_MakeMoviePath(const char* movieName, char* moviePathOut);       // "data/movies/<name>.NGC"
+void FE_MakeCameoMoviePath(const char* movieName, char* moviePathOut);  // "data/movies/cameos/<name>.NGC"
 // A movie's skip test for LLVideo.c's LLVideo_PlayFile (whose arguments it ignores): any button.
 u8   FE_IsMovieSkipPressed(struct Video* pVideo, int nArg);
 
@@ -560,29 +631,29 @@ s32  FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 mode, s32 val);
 s32  FE_CrAP_GetNextUnlockVal(s32 mode, s32 val);
 void FE_CrAP_UnequipSlot(s16 iSlot);
 SaveProfile* FE_GetCurrentProfile(void);         // the profile being worked on
-u8   FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile);  // the asset is locked (FE_Manager.c)
-int  FE_DateToInt(int nMonth, int nDay, int nYear);  // nDay * 1000000 + nMonth * 10000 + nYear
-int  FE_GetCurrUserID(void);                 // its player slot
+u8   FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile);  // the asset is locked (FE_Manager.c)
+int  FE_DateToInt(int month, int day, int year);     // day * 1000000 + month * 10000 + year
+PlayerNumber_t FE_GetCurrUserID(void);       // its player slot
 u8   FE_movieIsQueueEmpty(void);
-int  FE_GetSaleIDFromSaleCategory(int n);                // -1, -2, -3 to 0, 1, 2; anything else to 0
+int  FE_GetSaleIDFromSaleCategory(int saleCategory);     // its index in FEProfile's sale arrays
 void FE_CrAP_SetupLockedAssets(SaveProfile* pProfile);    // note which assets are locked (aAssetLocked)
 void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile);
-void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 nPart, int nChance);
+void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesirable);
 void FE_CrAP_RandomizeFace(SaveProfile* pProfile);
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile);
-// A random b and choice of part nPart; returns the choice
-// (FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem)
-int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 nPart, int nChance);
-int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 nPart, int b, int nChance);
-u8   FE_bIsLicensedGolfer(int n);    // 16 of golfers 0..28: ball type 0 (Session_SetCharacterStyle)
-void FE_SetupSaleInfo(void);                 // pick the day's random assets (FE_CrAP_UpdateSaleInfo)
-FEMovie* FE_movieGetFreeEntry(void);             // the next free place in the movie queue
+// Put a random choice on a part; they return it
+int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 category, int defaultPercent);
+int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 category, int subcategory,
+                                                     int defaultPercent);
+u8   FE_bIsLicensedGolfer(Golfer_t golferNum);   // one of the 16 licensed golfers
+void FE_SetupSaleInfo(void);                 // pick the day's sale items
+FE_MovieInfoEntry* FE_movieGetFreeEntry(void);   // the next free place in the movie queue
 void FE_BackupAllProfiles(void);
 void FE_BackupProfileClaimRow(int nSlot);
 void FE_BackupProfile(int nSlot);
-void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (pProfileBackups)
-GolferData_t* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
-void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
+void FE_SwapBackupRows(int nRowA, int nRowB); // (pProfileBackups)
+GolferData_t* FE_spGetGolfer(Golfer_t golferNum); // a golfer's record (created golfers: the profile's)
+void FE_IntToDate(int date, int* month, int* day, int* year);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
 void FE_vOpenONCE(void);
 void FE_movieFade(void);
@@ -599,49 +670,46 @@ void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queuei
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
 
 void FE_InitGameMessages(void);                 // fill the table
-void MC_SetCurrentFileType(int n);      // sets gMCCurrentFileType
-extern s32 gMCCurrentFileType;          // set by MC_SetCurrentFileType: the gMCFileTypeOps set (memcard.h)
-                                        // the menus' memory-card messages use
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) ------------------------------------
 
-void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB);   // show golfer nGolfer
+void FE_setupStreaming(int midModel, int nOtherModelA, int nOtherModelB);   // show golfer midModel
 void FE_StreamStopAllStreaming(void);
-u8   FE_PauseFECharStreaming(u8 bPaused);   // pause the golfer loader (or not); the old setting
-int  FE_StreamGetCurrentState(void);
+u8   FE_PauseFECharStreaming(u8 pause);     // pause the golfer loader; the old setting
+FE_eCharStreamState FE_StreamGetCurrentState(void);
 void FE_vClearGolferCache(void);
 void FE_ResetCrAPZoom(void);
-void FE_SetCrapRotation(u8 bTarget, f32 fAngle);
-void FE_SetCrAPCameraIdleState(int nState);
-int  FE_HasGolferCharacter(void);
-int  FE_IsGolferReady(void);
+void FE_SetCrapRotation(f32 rotAmount, u8 blend);
+void FE_SetCrAPCameraIdleState(FE_eCrAPCameraState state);
+u8   FE_HasGolferCharacter(void);
+u8   FE_IsGolferReady(void);
 // 1: the animation was started
-u8   FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend);
+u8   FE_vTriggerCrAPAnimAndCamera(char* anim, char* camera, u8 blend);
 char* FE_GetCurrentAnimName(void);
-void FE_SetCrapClub(int nClub);
-void FE_SetTempCrapClub(int nClub);
-void FE_QueueCrAPAnim(char* szAnim, char* szShot, s8 bFade, u8 bWaitForEnd);
+void FE_SetCrapClub(int club);
+void FE_SetTempCrapClub(int club);
+void FE_QueueCrAPAnim(char* anim, char* camera, s8 bFade, u8 waitForFinish);
 void FE_SetAnimRepeatCount(int nCount);
 void FE_RestartCrAPAnim(void);
-void FE_SetCrapRenderState(int nState);
-void FE_SetTempCrapRenderState(int nState);
-u8   FE_SetDelayTextureSwap(u8 bDelay, f32 fTime);
-void FE_QueueBallChange(char* szTex);
-int  FE_GetCrapRenderState(void);
+void FE_SetCrapRenderState(FE_eCrapRenderState eState);
+void FE_SetTempCrapRenderState(FE_eCrapRenderState eState);
+u8   FE_SetDelayTextureSwap(u8 delay, f32 time);
+void FE_QueueBallChange(char* texName);
+FE_eCrapRenderState FE_GetCrapRenderState(void);
 void FE_RestartClubIdleAnim(void);
 void FE_SetNewTexturesFlag(u8 bNew);
 u8   FE_GetClubStatesAllowed(void);
 u8   FE_IsTextureSwapDue(void);
 void FE_SetClubStatesAllowed(u8 bAllowed);
-void FE_SetLastCrAPAsset(int nAsset);
+void FE_SetLastCrAPAsset(int lastCrapAssetUsed);
 int  FE_GetLastCrAPAsset(void);
-void FE_SetLastCrAPCategory(int category);
+void FE_SetLastCrAPCategory(int lastCrapCategoryUsed);
 int  FE_GetLastCrAPCategory(void);
 void FE_ResetCrAPGolferFromPreview(void);
 void FE_CharMgrClose(void);
 void FE_StreamInterruptState(void);
-void FE_StreamSetNextState(int nNext);
-void FE_StreamWaitForState(int nState);
+void FE_StreamSetNextState(FE_eCharStreamState eState);
+void FE_StreamWaitForState(FE_eCharStreamState eState);
 void FE_StreamUpdateState(void);
 void FE_SetupCamera(void);
 void FE_vUpdateGolferAll(void);
@@ -651,9 +719,9 @@ void FE_vInitFECharModule(void);
 void FE_vExecuteClearGolferCache(void);
 void FE_vFreeUnusedCharacters(void);
 void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded);
-void FE_OnGolferHiddenChanged(void);
+void FE_OnGolferHiddenChanged_Empty(void);
 void FE_SetOffscreenBufferRender(u8 bOn);
-void FE_SetTextureSwapState(int nState);
+void FE_SetTextureSwapState(FE_CrapTextureSwap_e swapState);
 u8   FE_IsTextureSwapDone(void);
 u8   FE_GetDelayTextureSwap(void);
 void FE_SetTextureSwapDue(u8 bDue);

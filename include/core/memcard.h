@@ -167,6 +167,10 @@ typedef enum MC_FileTypeE {
 } MC_FileTypeE;
 
 extern MC_ActionFnsT gMCFileTypeOps[MC_NUM_FILETYPES];
+extern s32 gMCCurrentFileType;          // the row of gMCFileTypeOps in use
+
+void MC_SetCurrentFileType(MC_FileTypeE eFileType);
+s32  MC_CallActionFnMemoryRequired(MC_ArgsMemoryRequiredT* pArgs);
 
 // The save file's names on the card, the second a backup copy.
 #define MC_FILE_NAME    "BASLUS-20757"
@@ -326,7 +330,7 @@ s32  MC_TW2003SaveGameExists_Gc(s32 nPort, s32 nSlot);
 // 0 when the card can be used for files, else MC_ERR_NOTPRESENT, MC_ERR_UNFORMATTED (MC_CARD_FORMATTED is
 // clear: a mount sets it, unless the card is broken or its encoding stops the mount) or MC_ERR_NOTMOUNTED.
 s32  MC_CheckCardReady(s32 nPort, s32 nSlot);
-s32  fn_8009F728(int nPort);        // gbMCCardIOError[nPort] (the menus read it as a whole word)
+s32  MC_GetCardIOError(int nPort);  // gbMCCardIOError[nPort] (the menus read it as a whole word)
 void         MC_ConnectCard(s32 port, s32 slot);
 s32          MC_NumEASaveGames(s32 nPort, s32 nSlot);
 

@@ -795,6 +795,15 @@ typedef enum eIGSkaStates {
     IGSKA_NUM = 21
 } eIGSkaStates;
 
+// The same for the front end's characters, whose files hold other clips.
+typedef enum eFESkaStates {
+    FESKA_DISPLAY = 0,              // the golfer on the menus other than create-a-player
+    FESKA_IDLE = 1,                 // } the create-a-player screen's idle clips, by the camera's idle
+    FESKA_IDLE_2 = 7,               // }   state: CRAP_CAMERA_IDLE, CRAP_CAMERA_IDLE_2 and
+    FESKA_FACE_IDLE = 11,           // }   CRAP_CAMERA_FACE
+    FESKA_CLOSE_UP_IDLE = 8         // its idle clips while it shows a club or the ball
+} eFESkaStates;
+
 // A golfer's emotion (Character.nEmotion): the animation library keeps clips for each.
 typedef enum eSkaEmotionState {
     SKAEMOTION_NONE = -1,           // no clip starts; nothing sets it
@@ -1471,8 +1480,8 @@ f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag o
 int   Character_ResetTag(Character* pChar, u64 tag);
 int   Character_CheckTag(Character* pChar, u64 tag); // the tag is set and its time has come
 int   fn_80062C10(Character* pChar);    // uFlags & 4
-int   fn_80062C1C(Character* pChar);    // uFlags & 1
-f32   fn_80062C28(Character* pChar);    // how far the animation still has to run
+int   Character_IsAnimationPaused(Character* pChar); // held where it is (SKATIME_HELD)
+f32   Character_GetAnimationTimeLeft(Character* pChar); // how far the animation still has to run
 
 // ---- mtalib.c --------------------------------------------------------------------------------
 

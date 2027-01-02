@@ -615,7 +615,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
     }
     fProgress = GM_GetGameProgress(&gpSaveData[nProfile]);
     if (fProgress >= 100.0f) {
-        nLevel = 6;
+        nLevel = SAVE_TOP_TOUR_CARD_LEVEL;
     } else if (fProgress >= 60.0f) {
         nLevel = 5;
     } else if (fProgress >= 30.0f) {
@@ -1692,7 +1692,7 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
         if (gpSaveData[nProfile].bActive != 1) return 0;
         GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nProfile].aAward[nAward]);
         gpSaveData[nProfile].bChanged = 1;
-        nSlot = 5;
+        nSlot = SAVE_NUM_TROPHY_REPLAYS;
         if (nAward == 0) {
             nSlot = 0;
         } else if (nAward == 6) {
@@ -1704,7 +1704,7 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
         } else if (nAward == 13) {
             nSlot = 4;
         }
-        if (nSlot != 5 && gReplayData.bShotSaved) {
+        if (nSlot != SAVE_NUM_TROPHY_REPLAYS && gReplayData.bShotSaved) {
             Mem_cpy(&gpSaveData[nProfile].aReplay[nSlot], &gReplayData, sizeof(gpSaveData->aReplay[0]));
         }
         return 1;
@@ -2069,18 +2069,17 @@ static u8 HighScoreRecords_IsEqualOrBetter(int nKind, int nValue, int nRecord) {
     return 0;
 }
 
-// The skill-zone record table (aSkillZoneRecords's second index) of game mode n: 16 gives 0, 17 1, 13
-// 2; any other mode RECORD_NUM_SKILLZONE_TYPES (none).
+// The skill-zone record table (a SkillZoneRecords) of game mode n.
 static s32 HighScoreRecords_GetSkillZoneRecordType(s32 n) {
     switch (n) {
     case GM_SkillZoneTarget_mode:
-        return 0;
+        return SZ_RECORDS_TARGET;
     case GM_SkillZoneTargetToTarget_mode:
-        return 1;
+        return SZ_RECORDS_TARGET_TO_TARGET;
     case GM_SkillZoneTimed_mode:
-        return 2;
+        return SZ_RECORDS_TIMED;
     default:
-        return RECORD_NUM_SKILLZONE_TYPES;
+        return SZ_RECORDS_NONE;
     }
 }
 
@@ -2172,7 +2171,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
         }
     } else if (nKind == RECORD_SKILLZONE) {
         n = HighScoreRecords_GetSkillZoneRecordType(GM_GetModeType());
-        if (n != RECORD_NUM_SKILLZONE_TYPES) {
+        if (n != SZ_RECORDS_NONE) {
             pLast = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][RECORD_NUM_PLACES - 1];
             if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
                 nResult = 1;

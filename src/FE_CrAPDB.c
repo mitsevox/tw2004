@@ -438,7 +438,7 @@ static void sTurnOnLogo(s16 category, int subCategoryIndex, int entryNum) {
 static void sApplySlider(FE_CrAP_Asset_t* asset) {
     FE_SetDelayTextureSwap(0, 0.0f);
     if (asset->ID != FE_GetLastCrAPAsset()) {
-        FE_SetCrapRotation(1, 0.0f);
+        FE_SetCrapRotation(0.0f, 1);
     }
     FE_SetLastCrAPAsset(asset->ID);
     if (FE_GetCurrentAnimName() == NULL
@@ -536,7 +536,7 @@ static void FE_CrAP_TurnOnAsset(FE_CrAP_Asset_t* asset) {
             FE_SetAnimRepeatCount(1);
         }
         if (category != FE_GetLastCrAPCategory()) {
-            FE_SetCrapRotation(1, 0.0f);
+            FE_SetCrapRotation(0.0f, 1);
         }
         FE_SetLastCrAPCategory(category);
     } else {
