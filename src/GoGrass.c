@@ -77,8 +77,8 @@ void Grass_InitModule(void) {
     gpGrassMgr->nUnread1 = 10;
     gpGrassMgr->fRowOffsetRange = 2.5914f;
     gpGrassMgr->fLastRowOffsetRange = 2.5914f;
-    gpGrassMgr->fUnreadCellSizeX = 2.5f;
-    gpGrassMgr->fUnreadCellSizeZ = 2.5f;
+    gpGrassMgr->fUnreadCellSizeX = GRASS_CELL_SIZE;
+    gpGrassMgr->fUnreadCellSizeZ = GRASS_CELL_SIZE;
     gpGrassMgr->fTopCameraHeight = 500.0f;
     gpGrassMgr->fBladeTexWidth = 0.6f;
     gpGrassMgr->fBladeHeight = 0.13f;
@@ -533,7 +533,7 @@ static void Grass_DrawBuffers(void) {
     gpGrassMgr->params.aOriginAndTexWidth[2] = gpGrassMgr->fBladeTexWidth;
     gpGrassMgr->params.fUnread = gpGrassMgr->fUnreadDrawSetting;
     gpGrassMgr->params.fBladeHeight = gpGrassMgr->fBladeHeight;
-    for (nSet = 0; nSet < 2; nSet++) {
+    for (nSet = 0; nSet < GRASS_NUM_SETS; nSet++) {
         for (i = 0; i < nBuffers; i++) {
             pBuffer = gpGrassMgr->apVisibleBuffers[gpGrassMgr->nCurrentList][i];
             gpGrassMgr->params.aOriginAndTexWidth[0] = pBuffer->fX;
@@ -548,7 +548,7 @@ static void Grass_DrawBuffers(void) {
 // Puts the grass of grid cell (nX, nZ) in the list of cells to draw. The buffer it had in the last list is
 // used again, else a free one is filled; with none free the cell goes without grass.
 static void Grass_PlaceCell(int nX, int nZ, int eClip, f32 fDistanceSquared) {
-    GrassBufferDesc desc;
+    SD_SInitShaderObjectData_Grass desc;
     int i;
     u8 bFound;
     GrassBuffer* pOld;
@@ -572,8 +572,8 @@ static void Grass_PlaceCell(int nX, int nZ, int eClip, f32 fDistanceSquared) {
     }
     if (!bFound) {
         // Each row is stored twice, in the two drawing orders, with 0x580 bytes to spare.
-        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * (2 * GRASS_VERT_SIZE) + 0x580) /
-                                       GRASS_VERT_SIZE);
+        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * (GRASS_NUM_RUNS * GRASS_VERT_SIZE)
+                                        + 0x580) / GRASS_VERT_SIZE);
         if (pBuffer == NULL) {
             return;
         }

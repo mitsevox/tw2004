@@ -46,17 +46,16 @@ void  Circular_ClearMemorySizeRecorder(void);
 void  Circular_StartMemorySizeRecorder(void);
 void  Circular_StopMemorySizeRecorder(void);
 s32   Circular_GetCurrentMemorySizeRecorder(void);
-// The main-memory heap (GoShaderObject_Particle_Gc.c): Mem_InitOnce makes it from the arena.
-// Mem_AllocFunc returns a block aligned to nAlign (0: 16) that remembers the heap block and its
-// own padding just before and after it (it does not read n).
+// The main-memory heap (LLMem.c), which Mem_InitOnce makes from the arena. Mem_AllocFunc returns a block
+// aligned to align bytes (0: 16); it does not read memoryType.
 typedef struct HeapBlockHead {
-    void* pBlock;               // 0x0  the heap block it is in
-    u32   uSize;                // 0x4  what was asked for
+    void* pBlock;               // 0x0  the OS heap's block it is in
+    u32   uSize;                // 0x4  the bytes asked for
 } HeapBlockHead;
 
 void  Mem_InitOnce(void);
-void* Mem_AllocFunc(u32 uSize, u16 nAlign, int n);
-void  Mem_FreeFunc(void* p);            // frees what Mem_AllocFunc allocated
+void* Mem_AllocFunc(u32 size, u16 align, int memoryType);
+void  Mem_FreeFunc(void* memPtr);       // frees what Mem_AllocFunc allocated
 
 // The game's clock (LLTime.c): a 64-bit count of ticks since the current mode started (each mode's
 // start calls TI_vInitModule), made from the 32-bit tick (TI_uiReadCP0Count) by counting its
@@ -95,11 +94,17 @@ LAYOUT_ASSERT(TI_STimeManager, 0x110);
 extern TI_STimeManager  gTimeManager;
 extern TI_STimeManager* gpTimeManager;      // always &gTimeManager
 
-// The particles' buffers (GoShaderObject_Particle_Gc.c, gpParticleBuffers).
+#define PARTICLE_NUM_BUFFERS   2
+#define PARTICLE_MAX_PARTICLES 2500     // in a buffer, for every system together
+
+struct ParticleVertex;
+
+// The particles of every system (GoShaderObject_Particle_Gc.c, gpParticleBuffers), kept twice: one buffer
+// is drawn while the other is brought up to date, and they change places each frame.
 typedef struct ParticleBuffers {
-    void* apBuffers[4];         // 0x00  two of 90000 bytes, two of 10000
-    u8    nDrawBuffer;          // 0x10  which of each pair is drawn, the other being filled; flipped by
-                                //       SD_vShaderObject_Particle_Type_EndFrame
+    struct ParticleVertex* apVerts[PARTICLE_NUM_BUFFERS];   // 0x00  the particles
+    f32*  apAges[PARTICLE_NUM_BUFFERS];     // 0x08  their ages in seconds
+    u8    nDrawBuffer;          // 0x10  the one being drawn
     u32   nNextParticle;        // 0x14  the first particle no system holds yet
 } ParticleBuffers;
 
@@ -992,84 +997,109 @@ void RenderState_SetBankTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture
 
 // ---- shader objects ----------------------------------------------------------------------------
 
-// A shader object as the shader object table's callbacks get it.
-typedef struct SD_SShaderObject_Static {
-    u32   unk0;
-    void* pData;                // 0x4  the object's render data (for the grass, a node of the pool)
-} SD_SShaderObject_Static;
+// The particle shader object as its type's hooks see it.
+typedef struct ParticleObject {
+    s32   nType;                // 0x0
+    void* pData;                // 0x4  its particle system
+} ParticleObject;
 
-// A particle system's settings, as SD_vShaderObject_Particle_Dynamic_Init reads them.
-// 0x120 bytes: UFstPart.c's emitters (PsEmitter.params, psmgr.h) are started from these, and
-// PsBallFx.c's 25 at gPsBallFxEmitterParams are its settings.
+// The settings of a particle system and of the emitter that feeds it (PsEmitter.params, psmgr.h). The names
+// in capitals are PARTICLEPARAMS_ flags.
 typedef struct ParticleParams {
     s32  uUnreadId;             // 0x00  a four-letter name; not read
-    f32  fLifetime;             // 0x04  how long a particle lasts: older ones are dropped (fn_80094B84)
+    f32  fLifetime;             // 0x04  how long a particle lasts, in seconds
     u8   unk8[4];
-    f32  fRotSpeed;             // 0x0C  } a new particle's spin and size (fn_80098CDC): fRotSpeed
-    f32  fInitialSize;          // 0x10  }   (with flag 2 times a random -1..1) and fInitialSize
-    f32  fInitialSizeRange;     // 0x14  }   (with flag 4 plus up to fInitialSizeRange)
-    f32  fBurstPeriod;          // 0x18  } seconds from one burst to the next: at least 1/60
-    f32  fBurstPeriodRange;     // 0x1C  }   (fn_80099758), plus a random part of fBurstPeriodRange
-    f32  fBurstDuration;        // 0x20  }   (fn_8009912C); each burst lasts fBurstDuration
-    f32  fBoundingRadius;       // 0x24  the radius fn_80099AE4 tests an emitter with (over 1000: always
-                                //       drawn); fn_80099758 works it out when fLifetime is not 0
-    f32  fMinSpeed;             // 0x28  a new particle's speed (flag 8: plus up to fSpeedRange; fn_80098CDC)
+    f32  fRotSpeed;             // 0x0C  how fast a particle turns, in radians a second before the division by
+                                //       2 pi in Particle_DrawParticles; the most, either way, with
+                                //       RANDOM_SPIN
+    f32  fInitialSize;          // 0x10  its size when new, plus up to fInitialSizeRange with RANDOM_SIZE
+    f32  fInitialSizeRange;     // 0x14
+    f32  fBurstPeriod;          // 0x18  seconds from the start of one burst to the next, at least 1/60,
+                                //       plus up to fBurstPeriodRange at random
+    f32  fBurstPeriodRange;     // 0x1C
+    f32  fBurstDuration;        // 0x20  how long a burst lasts, in seconds
+    f32  fBoundingRadius;       // 0x24  the radius its particles are taken to stay in, for FstPart_DrawAll:
+                                //       FstPart_CreateEmitter works it out, when fLifetime is not 0
+    f32  fMinSpeed;             // 0x28  a new particle's speed, plus up to fSpeedRange with RANDOM_SPEED
     f32  fSpeedRange;           // 0x2C
-    f32  fMinRadius;            // 0x30  a new particle's distance from the emitter (flag 0x20: plus up to
-                                //       fRadiusRange)
+    f32  fMinRadius;            // 0x30  a new particle's distance from the emitter, plus up to
+                                //       fRadiusRange with RANDOM_RADIUS
     f32  fRadiusRange;          // 0x34
-    f32  fMinDispersionAngle;   // 0x38  the angle it leaves at (flag 0x40: plus up to fDispersionAngleRange);
-                                //       fn_80099758 replaces it with pi/2 minus it
+    f32  fMinDispersionAngle;   // 0x38  the angle it leaves at, plus up to fDispersionAngleRange with
+                                //       RANDOM_DISPERSION. An emitter's is measured up from the ground plane,
+                                //       the settings' down from straight up (FstPart_CreateEmitter turns it)
     f32  fDispersionAngleRange; // 0x3C
-    f32  fYaw;                  // 0x40  } the emitter's rotation (fn_80099758 makes its matrix from it);
-    f32  fPitch;                // 0x44  }   PsBallFx_PlayEffect writes fYaw
+    f32  fYaw;                  // 0x40  } how the emitter is turned, in radians
+    f32  fPitch;                // 0x44  }
     f32  fRoll;                 // 0x48  }
-    f32  fYawRotSpeed;          // 0x4C  added to fYaw per unit of time (fn_8009912C)
+    f32  fYawRotSpeed;          // 0x4C  added to fYaw each second
     f32  fUnreadPitchRotSpeed;  // 0x50  not read
-    s32  nParticleReservoir;    // 0x54  the emitter stops once it has emitted this many; below 0: it never
-                                //       does, and fn_80098BDC frees it
-    u32  uFlags;                // 0x58  flags; 0x80 and 0x100 pick the blend; in an
-                                //       emitter 0x80000000 marks it done (fn_80098C70, FstPart_UpdateAll)
+    s32  nParticleReservoir;    // 0x54  the emitter stops once it has emitted this many; below 0 it never
+                                //       does, and it is not one of the fixed emitters (gPsEmitterPool)
+    u32  uFlags;                // 0x58  PARTICLEPARAMS_*
     u16  nParticlesPerFrame;    // 0x5C  how many an emitter emits each frame of a burst
     s16  nCount;                // 0x5E  how many particles
-    f32  vPositionSpread[3];    // 0x60  with flag 0x200, how far on each axis a new particle's position may
-                                //       be moved (fn_80098CDC)
+    f32  vPositionSpread[3];    // 0x60  with SPREAD, how far on each axis a new particle's position may be
+                                //       moved (SPREAD_ROUND without SPREAD_FILL leaves the height alone)
     s16  nTexture;              // 0x6C  the texture: its name in gPsMgrTextureNames
     s16  nUnread;               // 0x6E  not read
-    f32  vBoundingCenter[4];    // 0x70  the centre of the sphere fn_80099AE4 tests an emitter with
-    f32  vPos[4];               // 0x80  where the emitter is (fn_800A2FFC puts it at the ball)
+    f32  vBoundingCenter[4];    // 0x70  the center of fBoundingRadius's sphere: where the emitter started
+    f32  vPos[4];               // 0x80  where the emitter is
     s32  nUnreadActorId;        // 0x90  not read
     f32  fBurstPhase;           // 0x94  when its bursts start, as a time into each fBurstPeriod of the game's
-                                //       clock; 0: at once (fn_80099758)
+                                //       clock; 0: at once
     u8   unk98[0xA0 - 0x98];
-    f32  vWindVelocity[4];      // 0xA0  the velocity drag pulls the particles toward; fn_800A3CB0 puts a
-                                //       tenth of the wind here
+    f32  vWindVelocity[4];      // 0xA0  the velocity drag pulls the particles toward
     f32  vAcceleration[4];      // 0xB0
-    f32  vColorRate[4];         // 0xC0  } red, green, blue and alpha, 256 being full (fn_80094534):
+    f32  vColorRate[4];         // 0xC0  } red, green, blue and alpha, 256 being full:
     f32  vMinColor[4];          // 0xD0  }   the change a second, the least, the most
     f32  vMaxColor[4];          // 0xE0  }
     f32  vStartColor[4];        // 0xF0  }   and where they start
-    f32  fRotDrag;              // 0x100  never 0 (FstPart_StartActorEmitter); has no effect
+    f32  fRotDrag;              // 0x100  never 0 for the hole's own emitters (FstPart_StartActorEmitter); has
+                                //        no effect
     f32  fAlphaIn0;             // 0x104  } the fade-in's limit on alpha, 256 being full: at age 0,
     f32  fAlphaInRate;          // 0x108  }   and how fast it rises
-    f32  fUnreadInvRotDrag;     // 0x10C  1 / fRotDrag; not read
+    f32  fUnreadInvRotDrag;     // 0x10C  1 / fRotDrag for the hole's own emitters; not read
     f32  fDrag;                 // 0x110  how fast a particle's velocity decays to the terminal one, per
                                 //        second; never 0 (FstPart_StartActorEmitter)
     f32  fMaxSize;              // 0x114  a particle stops growing at it
     f32  fSizeChangeRate;       // 0x118  a second
-    f32  fUnreadInvDrag;        // 0x11C  1 / fDrag; not read
+    f32  fUnreadInvDrag;        // 0x11C  1 / fDrag for the hole's own emitters; not read
 } ParticleParams;
 LAYOUT_ASSERT(ParticleParams, 0x120);
 
-// What the particle shader's create callback is handed. It is called twice: with bAlloc set to
-// allocate the system, then clear to fill it in.
+// ParticleParams.uFlags
+#define PARTICLEPARAMS_RANDOM_ANGLE      0x1    // a particle starts turned at random, not upright
+#define PARTICLEPARAMS_RANDOM_SPIN       0x2    // fRotSpeed is the most it turns, either way
+#define PARTICLEPARAMS_RANDOM_SIZE       0x4
+#define PARTICLEPARAMS_RANDOM_SPEED      0x8
+#define PARTICLEPARAMS_EVEN_RADIUS       0x10   // the random radius spreads particles evenly over the disc
+#define PARTICLEPARAMS_RANDOM_RADIUS     0x20
+#define PARTICLEPARAMS_RANDOM_DISPERSION 0x40
+#define PARTICLEPARAMS_RANDOM_ALL        0x7F   // all of the above
+#define PARTICLEPARAMS_BLEND_ADD         0x80   // times its alpha, added to what is drawn there
+#define PARTICLEPARAMS_BLEND_SUBTRACT    0x100  // taken off what is drawn there, whatever its alpha
+#define PARTICLEPARAMS_SPREAD            0x200  // vPositionSpread moves new particles at random: on each axis
+#define PARTICLEPARAMS_SPREAD_ROUND      0x400  //   by itself, or around it, in a random direction
+#define PARTICLEPARAMS_SPREAD_FILL       0x800  //   and by a random part of the way
+#define PARTICLEPARAMS_KEEP_PARTICLES    0x1000 // emit the particle its slot last held, not a new one
+#define PARTICLEPARAMS_PAUSE_UNSEEN      0x2000 // the emitter stops after 119 frames out of view
+#define PARTICLEPARAMS_OFF               0x4000 // an emitter on the course that is never started
+#define PARTICLEPARAMS_UNREAD_8000       0x8000
+#define PARTICLEPARAMS_START_FULL        0x10000    // the first burst is a lifetime's worth
+#define PARTICLEPARAMS_MOVES             0x20000    // PsBallFx.c moves it: with the ball, or a hand
+#define PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN 0x40000
+#define PARTICLEPARAMS_FREE              0x40000000 // } set on an emitter that is done: FINISHED first,
+#define PARTICLEPARAMS_FINISHED          0x80000000 // } FREE on the next frame; the one after frees it
+
+// What a particle system is made from (SD_vShaderObject_Particle_Dynamic_Init).
 typedef struct ParticleCreate {
-    u8   bAlloc;                // 0x0
+    u8   bAlloc;                // 0x0  allocate the system; else fill it in
     u8   unk1[3];
     ParticleParams* pParams;    // 0x4
 } ParticleCreate;
 
-// The part of a particle system fn_80094534 draws from (ParticleSystem.shape).
+// The part of a particle system Particle_DrawParticles draws from (ParticleSystem.shape).
 typedef struct ParticleShape {
     f32  vStartColor[4];        // 0x00  } ParticleParams's, divided by 256
     f32  vColorRate[4];         // 0x10  }
@@ -1079,42 +1109,51 @@ typedef struct ParticleShape {
     f32  fAlphaInRate;          // 0x44  }
     f32  fSizeChangeRate;       // 0x48  } ParticleParams's, times the square root of 2
     f32  fMaxSize;              // 0x4C  }
-    f32  fQuarterDrag;          // 0x50  a quarter of ParticleParams.fDrag: velocity decays by 1 / (1 + this x
-                                //       age)^4
+    f32  fQuarterDrag;          // 0x50  a quarter of ParticleParams.fDrag: (1 + this * age)^-4 stands in for
+                                //       e^(-fDrag * age)
     f32  fInvDrag;              // 0x54  1 / ParticleParams.fDrag
     f32  fUnreadInvTwoPi;       // 0x58  1 / (2 pi); not read
     f32  fUnreadHalf;           // 0x5C  0.5; not read
     f32  vTerminalVelocity[4];  // 0x60  ParticleParams.vWindVelocity + vAcceleration / fDrag
-    f32  aSin[4];               // 0x70  sin(2 pi t)'s series: the factors of t, t^3, t^5, t^7
-    f32  aCos[4];               // 0x80  cos(2 pi t)'s series: the factors of 1, t^2, t^4, t^6
+    f32  aUnreadSin[4];         // 0x70  } the factors of sin(2 pi t)'s series (t, t^3, t^5,
+    f32  aUnreadCos[4];         // 0x80  }   t^7) and cos(2 pi t)'s (1, t^2, t^4, t^6); not read
 } ParticleShape;
 
-// A particle in the particle buffers' vertex halves (apBuffers[0] and [1], 0x24 bytes each); the
-// other halves hold an f32 per particle.
+// A particle as it was emitted (ParticleBuffers.apVerts).
 typedef struct ParticleVertex {
     f32  vPos[3];               // 0x00  where it started
     f32  vVel[3];               // 0x0C  its velocity at the start
-    f32  fInitialAngle;         // 0x18  } set by fn_80098CDC (a random angle with ParticleParams
-    f32  fRotSpeed;             // 0x1C  }   flag 1, else 0)
-    f32  fInitialSize;          // 0x20  }
+    f32  fInitialAngle;         // 0x18  radians, divided by 2 pi when drawn; or PARTICLEVERTEX_NEW_ANGLE
+    f32  fRotSpeed;             // 0x1C  radians a second, divided likewise
+    f32  fInitialSize;          // 0x20
 } ParticleVertex;
 LAYOUT_ASSERT(ParticleVertex, 0x24);
 
-// What SD_vShaderObject_Particle_Dynamic_Refresh is handed; nWhat picks the message.
+// A particle that PARTICLEPARAMS_KEEP_PARTICLES replaces all the same. Nothing sets it.
+#define PARTICLEVERTEX_NEW_ANGLE 1024.0f
+
+// ParticleMsg.nWhat
+enum {
+    PARTICLEMSG_PASS_TIME = 0,  // age the particles (u.age)
+    PARTICLEMSG_ADD_BURST = 1   // emit new ones (u.emit)
+};
+
+// What a particle system is refreshed with (SD_vShaderObject_Particle_Dynamic_Refresh).
 typedef struct ParticleMsg {
-    s32  nWhat;                 // 0x00  0: age the particles (fn_80094B84), 1: emit (fn_80094E34)
+    s32  nWhat;                 // 0x00  PARTICLEMSG_*
     ParticleParams* pParams;    // 0x04
     union {
         struct {
-            f32  fCarried;      // 0x08  added to the age of each particle carried over
-            f32  fStep;         // 0x0C  added to the age of each live one
+            f32  fCarried;      // 0x08  this frame's time, for the particles copied from the other buffer
+            f32  fStep;         // 0x0C  this frame's and the last one's, for the buffer's own, which was last
+                                //       brought up to date two frames ago
             u32* pnLive;        // 0x10  gets how many are live after
         } age;
         struct {
             f32 (*pMtx)[4];     // 0x08  the new particles' positions and velocities go through it
-            u32  nCount;        // 0x0C  how many to emit; counted down to 0
-            f32  fUnreadStep;   // 0x10  the frame's time (fn_800990BC); not read
-            f32  fAgeSpread;    // 0x14  the new particles' ages run from this down to 0
+            u32  nCount;        // 0x0C  how many to emit: Particle_AddBurst limits it, then counts it down
+            f32  fUnreadStep;   // 0x10  the frame's time; not read
+            f32  fAgeSpread;    // 0x14  the new particles' ages are spread evenly from this down; 0: all new
         } emit;
     } u;
 } ParticleMsg;
@@ -1124,23 +1163,20 @@ void SD_vShaderObject_Particle_Type_Init(void);
 void SD_vShaderObject_Particle_Type_Close(void);
 void SD_vShaderObject_Particle_Type_BeginFrame(void);
 void SD_vShaderObject_Particle_Type_EndFrame(void);
-void SD_vShaderObject_Particle_Dynamic_Init(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate);
-void SD_vShaderObject_Particle_Dynamic_Close(SD_SShaderObject_Static* pObject);
-void SD_vShaderObject_Particle_Dynamic_Render(SD_SShaderObject_Static* pObject);
-void SD_vShaderObject_Particle_Dynamic_Refresh(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg);
+void SD_vShaderObject_Particle_Dynamic_Init(ParticleObject* pObject, ParticleCreate* pCreate);
+void SD_vShaderObject_Particle_Dynamic_Close(ParticleObject* pObject);
+void SD_vShaderObject_Particle_Dynamic_Render(ParticleObject* pObject);
+void SD_vShaderObject_Particle_Dynamic_Refresh(ParticleObject* pObject, ParticleMsg* pMsg);
 
-// UFstPart.c: a new particle's position, velocity and the three values after them.
-void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p1C, f32* p20);
-
-// A particle system (0xAC bytes, the shader object's pData): its run of particles in the particle
-// buffers (gpParticleBuffers), and what it draws with.
+// A particle system (ParticleObject.pData): its run of particles in the buffers and what it is drawn with.
+// The run is a ring: new particles go in after the live ones and wrap from its end to its start.
 typedef struct ParticleSystem {
     TX_STextureGroup* pBank;       // 0x00  } its texture (TG_iFindTextureGroupAndTexture)
     TX_STextureGroupTexture* pTex; // 0x04  }
     u16  nFirst;                // 0x08  its first particle in the buffers
     u16  nCount;                // 0x0A  how many
-    u16  anStart[2];            // 0x0C  per buffer (ParticleBuffers.nDrawBuffer): where the live ones start
-    u16  anLive[2];             // 0x10  per buffer: how many are live
+    u16  aStarts[PARTICLE_NUM_BUFFERS];     // 0x0C  the first live one in each buffer, counted from nFirst
+    u16  aLiveCounts[PARTICLE_NUM_BUFFERS]; // 0x10  how many are live in each
     s16  nTexture;              // 0x14  ParticleParams.nTexture
     u8   unk16[2];
     u32  uFlags;                // 0x18  ParticleParams.uFlags
@@ -1175,19 +1211,20 @@ void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n);     // d
 void SD_DrawShaderObject(ShaderObject* pObj);
 void SD_FreeShaderObject(ShaderObject* pObj);
 
-struct UObjMeshPart;
+struct SD_SShaderObject_Static;
 struct UObjArraySet;
 
 // A shader type's model-part functions (SD_SShaderObjectInterface.part; LLObj_Gc.c calls them for a
-// dynobj.h UObjMeshPart of that type).
+// shaderdata.h SD_SShaderObject_Static of that type).
 typedef struct UObjPartFuncs {
-    void (*pfnInit)(struct UObjMeshPart* pPart, void* pArg); // 0x0  sets the part up (ObjPart_Init)
-    void (*pfnShutdown)(struct UObjMeshPart* pPart);       // 0x4  ObjPart_Shutdown, when not NULL
-    void (*pfnDraw)(struct UObjMeshPart* pPart);           // 0x8  draws the part (ObjPart_Draw)
+    void (*pfnInit)(struct SD_SShaderObject_Static* pPart, void* pArg); // 0x0  sets the part up
+                                                            //      (ObjPart_Init)
+    void (*pfnShutdown)(struct SD_SShaderObject_Static* pPart); // 0x4  ObjPart_Shutdown, when not NULL
+    void (*pfnDraw)(struct SD_SShaderObject_Static* pPart); // 0x8  draws the part (ObjPart_Draw)
 } UObjPartFuncs;
 
 // A container type's array-set functions (SD_SContainerInterface.set; LLObj_Gc.c calls them for a
-// dynobj.h UObjArraySet of that type).
+// shaderdata.h UObjArraySet of that type).
 typedef struct UObjSetFuncs {
     void (*pfnInit)(struct UObjArraySet* pSet, void* pArg); // 0x0  sets the set up (ObjArraySet_Init)
     void (*pfnShutdown)(struct UObjArraySet* pSet);        // 0x4  ObjArraySet_Shutdown, when not NULL
@@ -1380,19 +1417,24 @@ u16  TexAnim_FindOrAdd(f32 fSpeedU, f32 fSpeedV, f32 fSteps, f32 fStepSize);
 f32  TexAnim_GetTime(void);
 void TexAnim_RemoveAll(void);
 
-// A shader object that scrolls its texture (SD_TYPE_PRELIT_UV_ANIMATION,
-// GoShaderObject_PrelitUVAnimation_Gc.c): a DynRenderObject with its own texture matrix.
+// What a shader object of SD_TYPE_PRELIT_UV_ANIMATION (GoShaderObject_PrelitUVAnimation_Gc.c), which scrolls
+// its texture, keeps: a dynamic rendering buffer and a texture matrix of its own.
+typedef struct SD_SShaderObjectData_PrelitUVAnimation_Dynamic {
+    DynRenderBuffer* pBuf;          // 0x0
+    f32   (*pMtx)[4];               // 0x4  2x4
+} SD_SShaderObjectData_PrelitUVAnimation_Dynamic;
+
+// The object as its type's hooks see it.
 typedef struct PrelitUVObject {
     s32   nType;                    // 0x00  its type
-    DynRenderBuffer* pBuf;          // 0x04
-    f32   (*pMtx)[4];               // 0x08  2x4
+    SD_SShaderObjectData_PrelitUVAnimation_Dynamic data;    // 0x04
 } PrelitUVObject;
 
-// One frame's geometry for a PrelitUVObject, with its scroll.
-typedef struct PrelitUVFill {
+// One frame's geometry for a PrelitUVObject, and how its texture scrolls.
+typedef struct SD_SShaderObjectRefreshData_PrelitUVAnimation_Dynamic {
     DynRenderFill fill;             // 0x00
     TexAnim anim;                   // 0x18
-} PrelitUVFill;
+} SD_SShaderObjectRefreshData_PrelitUVAnimation_Dynamic;
 
 // A render surface's type: its slot is free, it is the screen, or it has a buffer of its own.
 #define RENDERSURFACE_TYPE_FREE   0
@@ -1693,10 +1735,12 @@ typedef enum FO_FTextMode {
 } FO_FTextMode;
 
 // FO_SFontPacket.nColor: the packet's own color; the values below it pick one of gFontColors.
-#define FO_COLOR_GRAY   10
-#define FO_COLOR_WHITE  11
-#define FO_COLOR_CUSTOM 18
-#define FO_NUM_COLORS   19
+typedef enum FO_EColors {
+    FO_COLOR_GRAY = 10,
+    FO_COLOR_WHITE = 11,
+    FO_COLOR_CUSTOM = 18,
+    FO_NUM_COLORS
+} FO_EColors;
 
 // What FO_vAddStringToDisplayList does with a string (UFontState.nAddMode).
 typedef enum FO_EAddMode {
@@ -1962,7 +2006,7 @@ void PR_vSetCurrentUsage(PR_EUsage eUsage_p);
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom);  // both edges inclusive
 void RenderState_SetPicture(struct LLPict* pPict);           // texture the next draw with pPict
 void RenderView_MakePictUV(f32* pUV, struct LLPict* pPict);  // a quad's UVs covering pPict
-void FO_vSetCurrentColor(s32 nColor);           // the next strings' color
+void FO_vSetCurrentColor(FO_EColors eColorID_p);   // the next strings' color
 void ScreenClear_DarkenScreen(u8 bFade);    // ScreenClear.c: a black quad over 1, 2 or 30 frames
 
 // LLInput.c: the game's own buttons, each with a pad button mask in gInputButtonMap (Input_uiMap). The
@@ -2101,7 +2145,7 @@ void Gaud_StopComment(void);
 void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the
 void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_MessageTable.c)
 void Gaud_SetMusicLevel(f32 f);                // }
-void LLMath_CopyVec3(const f32* pSrc, f32* pDst); // GoShaderObject_Rain_Gc.c: copy three floats
+void LLMath_CopyVec3(const f32* src, f32* dest); // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bFlag);
@@ -2121,7 +2165,5 @@ void TG_vCloseModule(void);
 void TG_vFreeAllTextureGroups(void);
 void TG_vSetCurrentReferenceID(int iCurrentReferenceID_p);
 void TG_vEnableReferenceIDManagement(u8 boEnableReferenceIDMgt_p);
-// UFstPart.c
-void FstPart_FreeAllEmitters(void);
 
 #endif

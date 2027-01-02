@@ -31,9 +31,7 @@ void SD_vShaderObject_Rain_Type_Init(void) {
     gpRainBufferMgr->pSplashTex = NULL;
 }
 
-// fake match: stands in for a function the linker stripped, whose only trace is its 0.0 among the
-// file's constants.
-static f32 GoShaderObject_Rain_Gc_StrippedFn(void) {
+static f32 Rain_OrderConstants(void) {      // fake match: never called, orders the float constants
     return 0.0f;
 }
 
@@ -49,7 +47,7 @@ void SD_vShaderObject_Rain_Type_EndFrame(void) {
 }
 
 void SD_vShaderObject_Rain_Type_BeginView(void) {
-    gpRainBufferMgr->nView = (gpRainBufferMgr->nView + 1) % 2;
+    gpRainBufferMgr->nView = (gpRainBufferMgr->nView + 1) % RAIN_NUM_VIEWS;
 }
 
 void SD_vShaderObject_Rain_Type_EndView(void) {
@@ -101,12 +99,12 @@ void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength) {
     int i;
 
     Rain_CreateDropList(&pData->dropList, RAIN_NUM_STREAKS);
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < RAIN_NUM_VIEWS * RAIN_NUM_FRAMES; i++) {
         pData->apZones[i] = Circular_MemAllocFunc(RAIN_NUM_ZONES * sizeof(SD_SRainZoneS), MEMTYPE_LOW, 32,
                                                   "GoShaderObject_Rain_Gc.c", 280);
         memset(pData->apZones[i], 0, RAIN_NUM_ZONES * sizeof(SD_SRainZoneS));
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < RAIN_NUM_VIEWS; i++) {
         pData->apSplashes[i] = Circular_MemAllocFunc(RAIN_NUM_SPLASHES * sizeof(SD_SRainSplashS),
                                                      MEMTYPE_LOW, 32, "GoShaderObject_Rain_Gc.c", 292);
         memset(pData->apSplashes[i], 0, RAIN_NUM_SPLASHES * sizeof(SD_SRainSplashS));
@@ -120,10 +118,10 @@ void SD_vShaderObject_Rain_Dynamic_Close(RainObject* pRain) {
     int i;
 
     Circular_MemFreeFunc(pData->dropList.pList);
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < RAIN_NUM_VIEWS * RAIN_NUM_FRAMES; i++) {
         Circular_MemFreeFunc(pData->apZones[i]);
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < RAIN_NUM_VIEWS; i++) {
         Circular_MemFreeFunc(pData->apSplashes[i]);
     }
 }
@@ -131,7 +129,7 @@ void SD_vShaderObject_Rain_Dynamic_Close(RainObject* pRain) {
 // Draw a rain object: the streaks' display list once at each zone in view, then the splashes.
 void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain) {
     int i;
-    Vec4 v;
+    Vec4 vPos;
     f32 mPos[4][4];
     f32 mView[4][4];
     RC_SRenderCtx* pCamera;
@@ -162,17 +160,17 @@ void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain) {
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 2; j++) {
             for (k = 0; k < 3; k++) {
-                pZone = &pData->apZones[nView * 2 + nFrame][i * 6 + j * 3 + k];
+                pZone = &pData->apZones[nView * RAIN_NUM_FRAMES + nFrame][i * 6 + j * 3 + k];
                 if (pZone->aColors[0][3] != 0 || pZone->aColors[1][3] != 0) {
                     GXSetArray(GX_VA_CLR0, pZone->aColors, 4);
-                    v.x = pZone->vPos[0];
-                    v.y = pZone->vPos[1];
-                    v.z = pZone->vPos[2];
-                    v.w = 1.0f;
-                    LLMath_mat44fltMultiply(mView, &v, &v);
-                    mPos[0][3] = -v.x;
-                    mPos[1][3] = v.y;
-                    mPos[2][3] = -v.z;
+                    vPos.x = pZone->vPos[0];
+                    vPos.y = pZone->vPos[1];
+                    vPos.z = pZone->vPos[2];
+                    vPos.w = 1.0f;
+                    LLMath_mat44fltMultiply(mView, &vPos, &vPos);
+                    mPos[0][3] = -vPos.x;
+                    mPos[1][3] = vPos.y;
+                    mPos[2][3] = -vPos.z;
                     GXLoadPosMtxImm(mPos, GX_PNMTX0);
                     SD_CallDisplayList(pData->dropList.pList, pData->dropList.uSize);
                 }
@@ -209,10 +207,10 @@ void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain) {
     GxUtil_End();
 }
 
-// Move the rain on: the zones sit on a grid around the camera, which wraps with it so that the
-// streaks stay put in the world, and are hidden when out of view; the streaks fall; and each splash
-// fades in until it restarts at a random spot on the ground near the lens, tilted to the slope.
-void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n) {
+// Move the rain on. The zones sit on a grid around the camera; as it moves along the ground the grid wraps
+// with it, so the streaks stay put in the world. They fall, and the zones out of view are hidden. Each splash
+// fades in, then starts again at a random spot on the ground near the camera, tilted to the slope.
+void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int nUnused) {
     Vec4 vCenter;
     Vec4 vPos;                  // also the ground's normal at a splash
     Sphere sphere;
@@ -228,7 +226,7 @@ void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n)
     SD_SRainZoneS* pZone;
     SD_SShaderObjectData_Rain_DynamicS* pData;
     f32 fAlpha;
-    f32 fOff;
+    f32 fHalfZone;
     f32 fY;
     f32 fX;
     f32 fFade;
@@ -244,11 +242,11 @@ void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n)
     vCenter.y = pCamera->pLens->mViewToWorld[3][1];
     vCenter.z = -pCamera->pLens->mViewToWorld[3][2];
     vCenter.w = 1.0f;
-    fOff = (vCenter.x >= 0.0f) ? RAIN_ZONE_WIDTH / 2.0f : -(RAIN_ZONE_WIDTH / 2.0f);
-    vCenter.x = vCenter.x - RAIN_ZONE_WIDTH * (int)(vCenter.x / RAIN_ZONE_WIDTH) - fOff;
+    fHalfZone = (vCenter.x >= 0.0f) ? RAIN_ZONE_WIDTH / 2.0f : -(RAIN_ZONE_WIDTH / 2.0f);
+    vCenter.x = vCenter.x - RAIN_ZONE_WIDTH * (int)(vCenter.x / RAIN_ZONE_WIDTH) - fHalfZone;
     vCenter.y = 0.0f;
-    fOff = (vCenter.z >= 0.0f) ? RAIN_ZONE_WIDTH / 2.0f : -(RAIN_ZONE_WIDTH / 2.0f);
-    vCenter.z = vCenter.z - RAIN_ZONE_WIDTH * (int)(vCenter.z / RAIN_ZONE_WIDTH) - fOff;
+    fHalfZone = (vCenter.z >= 0.0f) ? RAIN_ZONE_WIDTH / 2.0f : -(RAIN_ZONE_WIDTH / 2.0f);
+    vCenter.z = vCenter.z - RAIN_ZONE_WIDTH * (int)(vCenter.z / RAIN_ZONE_WIDTH) - fHalfZone;
     LLMath_CopyMat44(pCamera->mModelToView, mView);
     mView[3][0] = mView[3][1] = mView[3][2] = 0.0f;
     for (i = 0; i < 3; i++) {
@@ -256,7 +254,7 @@ void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n)
         for (j = 0; j < 2; j++) {
             fY = RAIN_ZONE_HEIGHT * j;
             for (k = 0; k < 3; k++) {
-                pZone = &pData->apZones[nView * 2 + nFrame][i * 6 + j * 3 + k];
+                pZone = &pData->apZones[nView * RAIN_NUM_FRAMES + nFrame][i * 6 + j * 3 + k];
                 pZone->fFallen = 40.0f * *pTime + pZone->fFallen;
                 if (pZone->fFallen >= RAIN_ZONE_HEIGHT) {
                     pZone->fFallen -= RAIN_ZONE_HEIGHT;
@@ -303,7 +301,6 @@ void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n)
         }
         pSplash = &pData->apSplashes[nView][i];
         if (fAlpha <= 0.0f) {
-            // fake match: through the buffer again, not pSplash
             pData->apSplashes[nView][i].fAlpha = 0.9f * (0.65f * Misc_RandFuncf(RANDOM_PRESENTATION)) + 0.05f;
         } else {
             pSplash->fAlpha = 0.05f;
@@ -357,7 +354,7 @@ static void Rain_GXColor4u8(u8 r, u8 g, u8 b, u8 a) {
     GXWGFifo.u8 = a;
 }
 
-// Negates all four floats of src into dest.
+// Negates the four floats at src into dest.
 static asm void Rain_LLMathNegate(register const f32* src, register f32* dest) {
     nofralloc
     psq_l  f0, 0(src), 0, 0

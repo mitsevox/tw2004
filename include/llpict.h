@@ -30,7 +30,7 @@ typedef struct MadChunk {
     u8   unk14;
     u8   nQuality;              // 0x15  scales the decoder's quantizer (MAD_initdecode)
     u8   unk16[2];
-    u8   aData[4];              // 0x18  the coded picture (any length)
+    u16  aData[2];              // 0x18  the coded picture, little-endian (any length)
 } MadChunk;
 
 // A frame the movie decoder decodes into: the same three planes as an LLPict, but in plain rows.
@@ -70,13 +70,13 @@ void MAD_ShutdownCodec(MAD_Codec* pCodec);          // frees its frames
 MAD_Frame* MAD_GetNextFrame(MAD_Codec* pCodec, MadChunk* pChunk);   // or NULL; pChunk is always NULL
 void MAD_ReleaseFrame(MAD_Codec* pCodec, MAD_Frame* pFrame);        // gives a frame back
 u8   MAD_IsAtEnd(MAD_Codec* pCodec);                // always 0
-// maddec.c: start a picture (motion 0: a key frame, 1: coded against the reference), then decode
-// one macroblock into dest_y / dest_cb / dest_cr (src_*: the reference, not read for a key frame)
-void MAD_initdecode(u8* src, int motion, int quality);
-void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* dest_cb, u8* dest_cr,
-                          int width);
-u32  MAD_ReadLittleEndian(u8* pData, int nBytes);
-s32  MAD_FixedMul(s32 a, s32 b);
+// maddec.c: start a picture (motion 0: coded on its own, 1: against the reference), then decode its
+// macroblocks in order into dest_y / dest_cb / dest_cr (src_*: the reference, not read with motion 0)
+void MAD_initdecode(const u16* src, int motion, int quality);
+void MAD_decodemacroblock(const u8* src_y, const u8* src_cb, const u8* src_cr, u8* dest_y, u8* dest_cb,
+                          u8* dest_cr, int width);
+u32  MAD_ReadLittleEndian(const void* pData, int nBytes);
+s32  MAD_FixedMul(s32 nValue, s32 nFactor);     // 16.16
 
 // One coefficient code of the MAD codec (maddec.c's madinit builds its lookup tables from these).
 typedef struct MadCode {
@@ -87,18 +87,15 @@ typedef struct MadCode {
 } MadCode;
 LAYOUT_ASSERT(MadCode, 0x10);
 
-extern const MadCode gMadCoefCodes[95];       // the codes of the first table (entry 0 is not used)
-extern const MadCode gMadCoefCodesLong[128];  // the codes of the second table
-
 // The MAD block decoder's state its three files share: maddec.c's bit reader, code tables and
 // quantizer, which madvlcdecode (maddeca.c) reads, and madidct.c's coefficient block, which
 // madvlcdecode fills and maddec.c's dcblock reads.
-extern u8* maddataptr;         // maddec.c: the next coded byte
+extern const u16* maddataptr;  // maddec.c: the next 16 coded bits, little-endian
 extern u32 madshiftreg;        // maddec.c: the bit buffer, next bit at the top
 extern s32 madbitcount;        // maddec.c: bits left in madshiftreg
-extern u32 madvlctbl1[512];    // maddec.c: the coefficient codes by their first 9 bits,
-extern u32 madvlctbl2[256];    // then after nine zero bits
-extern u32 madvlctbl3[256];    // and after six
+extern s32 madvlctbl1[512];    // maddec.c: the coefficient codes by their first 9 bits,
+extern s32 madvlctbl2[256];    // then after nine zero bits
+extern s32 madvlctbl3[256];    // and after six
 
 // An entry of the code tables (madinit): the code's length in the low byte (madvlctbl2 and
 // madvlctbl3: without the zero bits before it), the run of zero coefficients before this one in bits

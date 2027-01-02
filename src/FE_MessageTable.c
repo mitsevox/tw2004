@@ -1239,7 +1239,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->nHoleNum[1] = 3;
     gpGame->nHoleCourse[2] = 17;
     gpGame->nHoleNum[2] = 1;
-    gpGame->nHoleCourse[3] = 18;
+    gpGame->nHoleCourse[3] = COURSE_WALLABY_CREEK;
     gpGame->nHoleNum[3] = 8;
     for (i = 0; i < 18; i++) {
         gpGame->bHoleSelected[i] = 0;

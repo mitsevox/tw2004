@@ -108,7 +108,7 @@ void BreakLine_Update(int viewport) {
 static void BreakLine_Render(int viewport) {
     f32 idVec[4] = {0.0f, 0.0f, 1.0f, 0.0f};
     int PlayerID = ViewController_GetActivePlayerNumber(viewport);
-    PrelitUVFill uvFill;
+    SD_SShaderObjectRefreshData_PrelitUVAnimation_Dynamic uvFill;
     u16 aIndex[BREAKLINE_VERTS];
     s32 nFrame;
     f32 dirVec[4];

@@ -126,11 +126,14 @@ typedef struct GXTexRegion {
 #define GX_VTXFMT0  0
 #define GX_VTXFMT1  1
 #define GX_VTXFMT2  2
+#define GX_VTXFMT3  3
 #define GX_VTXFMT4  4
 #define GX_VTXFMT7  7
 
 // GXBegin's primitives (GXPrimitive).
 #define GX_LINES         0xA8
+#define GX_LINESTRIP     0xB0
+#define GX_POINTS        0xB8
 #define GX_QUADS         0x80
 #define GX_TRIANGLEFAN   0xA0
 #define GX_TRIANGLES     0x90
@@ -170,6 +173,7 @@ typedef struct GXTexRegion {
 #define GX_TEXCOORD_NULL 0xFF
 #define GX_TG_MTX2x4     1
 #define GX_TG_TEX0       4
+#define GX_TG_TEX1       5
 
 // The texture matrices (GXTexMtx, GXPTTexMtx) and their type (GXTexMtxType).
 #define GX_IDENTITY   0x3C        // no matrix
@@ -188,14 +192,17 @@ typedef struct GXTexRegion {
 #define GX_TEVPREV   0
 #define GX_TEVREG0   1
 #define GX_TEVREG1   2
+#define GX_TEVREG2   3
 #define GX_TEVSTAGE0 0
 #define GX_TEVSTAGE1 1
 #define GX_TEVSTAGE2 2
+#define GX_TEVSTAGE3 3
 
 // A stage's color inputs (GXTevColorArg) and alpha inputs (GXTevAlphaArg).
 #define GX_CA_APREV 0
 #define GX_CA_A0    1
 #define GX_CA_A1    2
+#define GX_CA_A2    3
 #define GX_CA_TEXA  4
 #define GX_CA_RASA  5
 #define GX_CA_KONST 6
@@ -203,7 +210,10 @@ typedef struct GXTexRegion {
 #define GX_CC_CPREV 0
 #define GX_CC_APREV 1
 #define GX_CC_C0    2
+#define GX_CC_A0    3
 #define GX_CC_C1    4
+#define GX_CC_A1    5
+#define GX_CC_C2    6
 #define GX_CC_TEXC  8
 #define GX_CC_RASC  10
 #define GX_CC_ONE   12

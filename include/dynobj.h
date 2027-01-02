@@ -6,7 +6,7 @@
 #define DYNOBJ_H
 
 #include "engine.h"
-#include "obfdata.h"
+#include "shaderdata.h"
 
 // A type's message handler: nMsg, the object (NULL for DYNOBJ_MSG_SIZE) and two message arguments
 // (UKernel.c passes 0 for the second when a message has one).
@@ -175,7 +175,7 @@ typedef struct UObjMeshInfo {
                                 //       without depth writes (GoTerrain.c Ter_SetObjectRenderState)
     s16  nParts;                // 0x8C  how many parts it has, each with an array set of its own
                                 //       (at most UOBJ_NUM_ARRAY_SETS)
-    u16  nFrame;                // 0x8E  -> UObjPartDesc.nFrame
+    u16  nFrame;                // 0x8E  -> SD_SCommonInitShaderObjectData_Static.nFrame
 } UObjMeshInfo;
 
 #define UOBJMESH_DRAW_CONSTANT_ALPHA 1      // drawn with the renderer's constant alpha
@@ -193,28 +193,6 @@ typedef struct UObjMeshInfo {
                                     // }   A child mesh is drawn too
 #define UOBJMESH_F2_LIT        0x04 // lit by the light set (Object_Render)
 
-// A part of a mesh: a shader object drawn from a display list (ObjPart_Draw), with its own array set.
-// Its type's functions see it as a StaticShaderObject (shaderdata.h).
-typedef struct UObjMeshPart {
-    s32  nType;                 // 0x00  the shader object type
-    u32  nListSize;             // 0x04  the display list's size in bytes
-    void* pList;                // 0x08  the display list; NULL: nothing to draw
-    u8   unkC[0x24 - 0xC];
-    struct UObjArraySet* pSet;  // 0x24  the vertex arrays it draws from
-    UObjPartFuncs* pFuncs;      // 0x28  its type's functions
-} UObjMeshPart;
-
-// What a mesh's first part is made from. Its type's functions see it as a ShaderCmds (shaderdata.h).
-typedef struct UObjPartDesc {
-    s16  nParts;                // 0x00  how many parts the mesh has
-    u8   unk2[0x4 - 0x2];
-    s32  nCmdHalfwords;         // 0x04  how many u16s pCmds holds
-    u16  nFrame;                // 0x08  the position array the display list sets, when it sets one, and
-                                //       the one a morph rewrites
-    u16  uFlags;                // 0x0A  UOBJMESH_DRAW_CONSTANT_ALPHA
-    u8*  pCmds;                 // 0x0C  the drawing commands the display list is built from
-} UObjPartDesc;
-
 #define UOBJ_NUM_ARRAY_SETS 4   // array sets in a model, and the most parts a mesh has
 
 // A mesh of a model's tree. The terrain's hole data is one tree (GoTerrain.c,
@@ -231,22 +209,12 @@ typedef struct UObjMesh {
     struct UObjMesh* pParent;   // 0x0C
     struct UObjMesh* pFirstChild; // 0x10  the same children as a list, in the same order
     struct UObjMesh* pNext;     // 0x14  the next child of its parent
-    struct UObjMeshPart* pParts; // 0x18  pInfo->nParts of them; NULL: none
+    SD_SShaderObject_Static* pParts; // 0x18  pInfo->nParts of them; NULL: none
     u8   abPartUsed[UOBJ_NUM_ARRAY_SETS];   // 0x1C  part i has something to draw
     void* pList;                // 0x20  } its first part's display list and the list's size
     u32  nListSize;             // 0x24  }
     s32  nDrawPart;             // 0x28  the part drawn (Object_DrawMesh): always 0
 } UObjMesh;
-
-// A set of a model's vertex arrays. A model has four: set 0 is its own, and the others, made for
-// meshes with more than one part, have their own copy of the positions.
-typedef struct UObjArraySet {
-    SD_SContainerData_OBFData arrays;   // 0x00  what the container type's functions see
-    s32  nType;                 // 0x30  its container type, or UOBJARRAYSET_NOT_MADE
-    UObjSetFuncs* pFuncs;       // 0x34  its type's functions
-} UObjArraySet;
-
-#define UOBJARRAYSET_NOT_MADE -1
 
 // The head of a chunk of a model's data.
 typedef struct UObjChunk {
@@ -298,10 +266,11 @@ void       Object_ShutdownStateList(void);
 UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused);
 void LLObj_DestroyModel(UObjModelRoot* pRoot);
 
-// LLObj_Gc.c: a mesh part, through its type's functions. pDesc is a UObjPartDesc.
-void ObjPart_Shutdown(UObjMeshPart* pPart);
-void ObjPart_Init(UObjMeshPart* pPart, UObjArraySet* pSet, int nType, void* pDesc);
-void ObjPart_Draw(UObjMeshPart* pPart);
+// LLObj_Gc.c: a mesh part, through its type's functions. pDesc is what the type makes it from: a
+// SD_SCommonInitShaderObjectData_Static, or a SD_SInitShaderObjectData_Grass for the grass.
+void ObjPart_Shutdown(SD_SShaderObject_Static* pPart);
+void ObjPart_Init(SD_SShaderObject_Static* pPart, UObjArraySet* pSet, int nType, void* pDesc);
+void ObjPart_Draw(SD_SShaderObject_Static* pPart);
 
 // UObject.c's object (0x118 bytes, Object_Create allocates one; a DynObj holds one at +0x10): a
 // model and the matrices that place it. Object_UpdateO2WComposed33 makes the 3x3 part of its

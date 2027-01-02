@@ -564,7 +564,7 @@ u8 GM_PlayerTakeMulligan(int nPlayer) {
 
 // Whether the golfer plays his pre-shot animation. In the demo of Pebble Beach's 18th
 // (SESSION_DEMO_STAGED) only off the tee. The mode's nPreShotAnimationsMode: GM_ANIMS_OFF never;
-// on course 18's 10th hole never within 40 yards of the tee; GM_ANIMS_ON always; otherwise always
+// on Wallaby Creek's 11th hole never within 40 yards of the tee; GM_ANIMS_ON always; otherwise always
 // off the tee, never from elsewhere with a driver or wood (clubs 0-8), never with an object or
 // hazard nearby, else 85% of the time.
 int GM_DoPreshotAnimation(int nPlayer) {
@@ -575,7 +575,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
     if (gpGame->nPreShotAnimationsMode == GM_ANIMS_OFF) {
         return 0;
     }
-    if (Game_GetCourse() == 0x12 && Game_GetCurHoleNum() == 10) {
+    if (Game_GetCourse() == COURSE_WALLABY_CREEK && Game_GetCurHoleNum() == 10) {
         GM_Vec4Sub(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, v);
         v[1] = 0.0f;
         if ((f32)Math_Sqrt(LLMath_LengthSquared3(v)) < 40.0f) {
@@ -599,7 +599,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
 }
 
 // Whether the golfer plays a reaction after the shot. Never when GM_IsValidPostShotGameType says
-// no, on course 18's 10th within 40 yards of the tee, or for character group 11 when the ball
+// no, on Wallaby Creek's 11th within 40 yards of the tee, or for character group 11 when the ball
 // started on the tee. Where the animation would leave the golfer: never with no ground there,
 // out of bounds, on a surface a ball can't lie on, in water, or on a slope steeper than
 // 0.1 with the ground more than 0.2 below the ball. In the demo of Pebble Beach's 18th
@@ -631,7 +631,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     if (!GM_IsValidPostShotGameType()) {
         return 0;
     }
-    if (Game_GetCourse() == 0x12 && Game_GetCurHoleNum() == 10) {
+    if (Game_GetCourse() == COURSE_WALLABY_CREEK && Game_GetCurHoleNum() == 10) {
         GM_Vec4Sub(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, vTee);
         vTee[1] = 0.0f;
         if ((f32)Math_Sqrt(LLMath_LengthSquared3(vTee)) < 40.0f) {

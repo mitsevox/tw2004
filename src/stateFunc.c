@@ -230,11 +230,12 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
 
 // State 1 update: addressing the ball. The game's 0x238 hook can skip to state 2 (not in
 // CAMMODE_SHOT_SETUP or CAMMODE_PRE_SHOT). The golfer's animation places the ball: while its event 3 is
-// pending the ball rides in the hand, and once it fires the ball is set down (on the tee: 2 units up
-// and teed); events 0x10 and 0x11 drive fn_800A3CB0/fn_800A3D6C/fn_800A3DF4. A ball still moving is
-// stepped. Any button (any pad for a CPU) starts a fade out; a CPU also rehearses here once its ball is
-// still. Once CameraController_IsFadeOutDone(view) holds (and the camera allows) the ball is put in place
-// and it is state 2; after 10 s on a camera it is state 2 anyway.
+// pending the ball rides in the hand, and once it fires the ball is set down (on the tee: 2 units up and
+// teed); events 0x10 and 0x11 are the golfer dropping grass to test the wind
+// (PsBallFx_StartGrassSprinkle). A ball still moving is stepped. Any button (any pad for a CPU) starts a
+// fade out; a CPU also rehearses here once its ball is still. Once CameraController_IsFadeOutDone(view)
+// holds (and the camera allows) the ball is put in place and it is state 2; after 10 s on a camera it is
+// state 2 anyway.
 static void STATEFUNC_PreShotUpdate(int nPlayer) {
     Vec4    vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     u8      bInHand = 0;
@@ -267,15 +268,15 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
         if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 0x10)) {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, vHand);
             Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, 0x10);
-            fn_800A3CB0(vHand, nPlayer);
+            PsBallFx_StartGrassSprinkle(vHand, nPlayer);
         }
     } else if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 0x11)) {
         if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 0x11)) {
             Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, 0x11);
-            fn_800A3DF4(nPlayer);
+            PsBallFx_StopGrassSprinkle(nPlayer);
         } else {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, vHand);
-            fn_800A3D6C(vHand, nPlayer);
+            PsBallFx_MoveGrassSprinkle(vHand, nPlayer);
         }
     }
     if (gPlayers[nPlayer].ball.nLie == 0 && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 3)) {
@@ -2211,7 +2212,7 @@ void GameMsg_SendInt(int nMsg, int nValue) {
 }
 
 static void fn_80062D98(void) {
-    fn_80098C70();
+    FstPart_StopPoolEmitters();
 }
 
 static void CameraController_SetDelayCounter(View* pView, int bOn) {

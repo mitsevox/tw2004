@@ -58,8 +58,8 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { 12, 11, 0 },
     { COURSE_SAINTANDREWS, 1, 1 },
     { COURSE_SAINTANDREWS, 18, 1 },
-    { 18, 2, 2 },
-    { 18, 18, 2 },
+    { COURSE_WALLABY_CREEK, 2, 2 },
+    { COURSE_WALLABY_CREEK, 18, 2 },
 };
 
 // Gaud_SwingBallHit: the swing sound per club (Player.club) and per lie (Ball.nLie).
