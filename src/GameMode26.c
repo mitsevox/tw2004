@@ -187,7 +187,7 @@ static void GameMode26_BallOOB(int nPlayer) {
 // The ball goes back on the tee for the next drive.
 static void GameMode26_EndGolferTurn(int nPlayer) {
     Physics_InitBall(&gPlayers[nPlayer].ball,
-                     &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
+                     &gPlayers[nPlayer].ball.pTerrainData->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
 }
 
 static s32 GameMode26_GetLieGroup(int nLie) {
@@ -239,7 +239,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
     }
     nOldLead = gPlayers[nPlayer].nDriveScore - gPlayers[nPlayer == 0].nDriveScore;
     gPlayers[nPlayer].nDrivesTaken++;
-    switch (pPlayer->ball.nSurface) {
+    switch (pPlayer->ball.surfaceID) {
     case SURFACE_FAIRWAY_BONUS:
         nKind = LONGDRIVE_BONUS;
         bFair = 1;
@@ -253,7 +253,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
             nKind = LONGDRIVE_PENALTY;
             break;
         }
-        switch (GameMode26_GetLieGroup(pPlayer->ball.nLie)) {
+        switch (GameMode26_GetLieGroup(pPlayer->ball.lie)) {
         case LONGDRIVE_LIE_TEE:
         case LONGDRIVE_LIE_ROUGH:
             nKind = LONGDRIVE_ROUGH;
@@ -385,7 +385,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
 
     if (bFair && nLength > pPlayer->nBestDrive) {
         pPlayer->nBestDrive = nLength;
-        LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vUnreadBestDrivePos);
+        LLMath_CopyVec(pPlayer->ball.location, pPlayer->vUnreadBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
             GameMsg_Send2Ints(GAMEMSG_LONGEST_DRIVE, nLength, nPlayer);
             Gaud_LongDriveUi_Play(LONGDRIVEUI_TRACK, 0, 0, 0, 0);
@@ -483,7 +483,7 @@ void GameMode26_NoteSplitScreenShot(int nPlayer) {
 void GameMode26_PlayBonusFairwaySound(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
-    if (pPlayer->ball.nSurface == SURFACE_FAIRWAY_BONUS) {
+    if (pPlayer->ball.surfaceID == SURFACE_FAIRWAY_BONUS) {
         Gaud_LongDriveUi_Play(LONGDRIVEUI_STEP, 0, 0, 0, 0);
     }
 }

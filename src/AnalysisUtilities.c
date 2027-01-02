@@ -56,7 +56,7 @@ u8 GameAnalysis_IsPuttForLead(int playerID) {
                     } else {
                         theirScore = cumulativeParScore[i] + gPlayers[i].strokes[GM_GetCurrentHoleIndex()] -
                                      GM_GetCurrentHolePar();
-                        if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+                        if (gPlayers[i].ball.lie != LIE_INCUP_e) {
                             theirScore++;
                         }
                         if (theirScore < bestOpponentScore) {
@@ -80,7 +80,7 @@ u8 GameAnalysis_IsPuttForLead(int playerID) {
                     bestOpponentScore = gPlayers[i].matchwins;
                 }
                 numOpponentStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
-                if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+                if (gPlayers[i].ball.lie != LIE_INCUP_e) {
                     numOpponentStrokes++;
                 }
                 if (numOpponentStrokes < bestOpponentStrokes) {
@@ -104,7 +104,7 @@ u8 GameAnalysis_IsPuttForLead(int playerID) {
                     bestOpponentScore = gPlayers[i].skinwins;
                 }
                 numOpponentStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
-                if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+                if (gPlayers[i].ball.lie != LIE_INCUP_e) {
                     numOpponentStrokes++;
                 }
                 if (numOpponentStrokes < bestOpponentStrokes) {
@@ -163,7 +163,7 @@ u8 GameAnalysis_IsPuttForWin(int playerID) {
                 } else {
                     theirScore = cumulativeParScore[i] + gPlayers[i].strokes[GM_GetCurrentHoleIndex()] -
                                  GM_GetCurrentHolePar();
-                    if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+                    if (gPlayers[i].ball.lie != LIE_INCUP_e) {
                         theirScore++;
                     }
                     if (theirScore < bestOpponentScore) {
@@ -185,7 +185,7 @@ u8 GameAnalysis_IsPuttForWin(int playerID) {
                     bestOpponentScore = gPlayers[i].matchwins;
                 }
                 numOpponentStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
-                if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+                if (gPlayers[i].ball.lie != LIE_INCUP_e) {
                     numOpponentStrokes++;
                 }
                 if (numOpponentStrokes < bestOpponentStrokes) {
@@ -212,7 +212,7 @@ u8 GameAnalysis_IsPuttForWin(int playerID) {
                     bestOpponentScore = gPlayers[i].skinwins;
                 }
                 numOpponentStrokes = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
-                if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+                if (gPlayers[i].ball.lie != LIE_INCUP_e) {
                     numOpponentStrokes++;
                 }
                 if (numOpponentStrokes < bestOpponentStrokes) {
@@ -238,7 +238,7 @@ u8 GameAnalysis_IsPredictedBallRecord(int playerID) {
     if (HighScoreRecords_GetEndOfShotRecord(playerID, &gPlayers[playerID].estimatedBall, 0, 1, 1) != 0) {
         return 1;
     }
-    if (gPlayers[playerID].estimatedBall.nLie == LIE_INCUP_e &&
+    if (gPlayers[playerID].estimatedBall.lie == LIE_INCUP_e &&
         HighScoreRecords_GetEndOfHoleRecord(playerID, &gPlayers[playerID].estimatedBall, 0, 1, 1) != 0) {
         return 1;
     }
@@ -254,7 +254,7 @@ u8 GameAnalysis_IsPredictedBallTrophy(int playerID) {
     if (EarningsManager_GetEndOfShotTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
-    if (gPlayers[playerID].estimatedBall.nLie == LIE_INCUP_e &&
+    if (gPlayers[playerID].estimatedBall.lie == LIE_INCUP_e &&
         EarningsManager_GetEndOfHoleTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
@@ -271,7 +271,7 @@ u32 GameAnalysis_IsShotForRecord(int playerID) {
     u32 result = 0;
     int score;
     int j;
-    Ball* pBall = &pPlayer->ball;
+    PhysicsBall_t* pBall = &pPlayer->ball;
 
     if (PLR_IsAIPlayer(playerID)) {
         return 0;
@@ -283,18 +283,18 @@ u32 GameAnalysis_IsShotForRecord(int playerID) {
             result |= 1 << RECORD_LOW_ROUND;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_DRIVE) && pBall->nLie == LIE_TEE_e) {
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_DRIVE) && pBall->lie == LIE_TEE_e) {
         result |= 1 << RECORD_LONGEST_DRIVE;
     }
     // yards to feet
     if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_PUTT) &&
-        (pBall->nLie == LIE_GREEN_e || pBall->nLie == LIE_FRINGE_e) &&
+        (pBall->lie == LIE_GREEN_e || pBall->lie == LIE_FRINGE_e) &&
         3.0f * gPlayers[playerID].distanceToPin >
             gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_LONGEST_PUTT][0].nValue) {
         result |= 1 << RECORD_LONGEST_PUTT;
     }
     if (HighScoreRecords_CheckRecordGameSetting(RECORD_GREENS) && !gpGame->bInPlayoff &&
-        pBall->nLie != LIE_GREEN_e && pBall->nLie != LIE_FRINGE_e &&
+        pBall->lie != LIE_GREEN_e && pBall->lie != LIE_FRINGE_e &&
         gPlayers[playerID].strokes[GM_GetCurrentHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 2) {
         if (GameAnalysis_CountTotalGIRs(playerID, 0) + 1 >
             gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_GREENS][0].nValue) {
@@ -307,7 +307,7 @@ u32 GameAnalysis_IsShotForRecord(int playerID) {
         for (j = 0; j < 18; j++) {
             score += pPlayer->putts[j];
         }
-        if (pBall->nLie == LIE_GREEN_e || pBall->nLie == LIE_FRINGE_e) {
+        if (pBall->lie == LIE_GREEN_e || pBall->lie == LIE_FRINGE_e) {
             score++;
         }
         if (score < gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_FEWEST_PUTTS][0].nValue) {
@@ -315,7 +315,7 @@ u32 GameAnalysis_IsShotForRecord(int playerID) {
         }
     }
     if (HighScoreRecords_CheckRecordGameSetting(RECORD_FAIRWAYS) && !gpGame->bInPlayoff &&
-        pBall->nLie == LIE_TEE_e && GM_GetCurrentHolePar() >= 4) {
+        pBall->lie == LIE_TEE_e && GM_GetCurrentHolePar() >= 4) {
         if (GameAnalysis_CountTotalFairways(playerID) + 1 >
             gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_FAIRWAYS][0].nValue) {
             result |= 1 << RECORD_FAIRWAYS;
@@ -467,7 +467,7 @@ s32 GameAnalysis_GetPotentialEventLead(int playerID) {
                     myScore += gPlayers[i].strokes[GM_GetCurrentHoleIndex()] + 1 - GM_GetCurrentHolePar();
                 } else {
                     theirScore = cumulativeParScore[i];
-                    if (gPlayers[i].ball.nLie == LIE_INCUP_e) {
+                    if (gPlayers[i].ball.lie == LIE_INCUP_e) {
                         theirScore += gPlayers[i].strokes[GM_GetCurrentHoleIndex()] - GM_GetCurrentHolePar();
                     }
                     if (theirScore < bestOpponentScore) {
@@ -516,14 +516,14 @@ static u8 GameAnalysis_ShotWouldEndHole(int playerID) {
     int saveScore;
     int result;
 
-    saveLie = gPlayers[playerID].ball.nLie;
-    gPlayers[playerID].ball.nLie = LIE_INCUP_e;
+    saveLie = gPlayers[playerID].ball.lie;
+    gPlayers[playerID].ball.lie = LIE_INCUP_e;
     saveScore = gPlayers[playerID].strokes[GM_GetCurrentHoleIndex()];
     gPlayers[playerID].strokes[GM_GetCurrentHoleIndex()]++;
     gbTestingHoleEnd = 1;
     result = gpGame->pfnHoleFinished(playerID, 1) != 0;
     gbTestingHoleEnd = 0;
-    gPlayers[playerID].ball.nLie = saveLie;
+    gPlayers[playerID].ball.lie = saveLie;
     gPlayers[playerID].strokes[GM_GetCurrentHoleIndex()] = saveScore;
     return result;
 }
@@ -554,7 +554,7 @@ s32 GameAnalysis_GetPotentialHoleResult(int playerID) {
             i = PLR_1_e;
         }
         theirScore = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
-        if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+        if (gPlayers[i].ball.lie != LIE_INCUP_e) {
             theirScore++;
         }
         bestOpponentScore = theirScore;
@@ -564,7 +564,7 @@ s32 GameAnalysis_GetPotentialHoleResult(int playerID) {
                 myScore = gPlayers[i].strokes[GM_GetCurrentHoleIndex()] + 1;
             } else {
                 theirScore = gPlayers[i].strokes[GM_GetCurrentHoleIndex()];
-                if (gPlayers[i].ball.nLie != LIE_INCUP_e) {
+                if (gPlayers[i].ball.lie != LIE_INCUP_e) {
                     theirScore++;
                 }
                 if (theirScore < bestOpponentScore) {
@@ -581,26 +581,26 @@ s32 GameAnalysis_GetPotentialHoleResult(int playerID) {
 
 // How far the player's ball is from the pin, in yards along the ground.
 f32 GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID) {
-    f32 distanceToPin = GameAnalysis_GetPositionDistanceToPin(gPlayers[playerID].ball.vPos);
+    f32 distanceToPin = GameAnalysis_GetPositionDistanceToPin(gPlayers[playerID].ball.location);
     return distanceToPin;
 }
 
 // How far from the pin the shot started, in yards along the ground.
 f32 GameAnalysis_GetInitialDistanceToPin(int playerID) {
-    f32 distanceToPin = GameAnalysis_GetPositionDistanceToPin(gPlayers[playerID].ball.vStart);
+    f32 distanceToPin = GameAnalysis_GetPositionDistanceToPin(gPlayers[playerID].ball.initialShotPosition);
     return distanceToPin;
 }
 
 // How far Player.estimatedBall (the look-ahead ball, or a copy of the player's own) is from the pin, in
 // yards along the ground.
 f32 GameAnalysis_GetEstimatedDistanceToPin(int playerID) {
-    f32 distanceToPin = GameAnalysis_GetPositionDistanceToPin(gPlayers[playerID].estimatedBall.vPos);
+    f32 distanceToPin = GameAnalysis_GetPositionDistanceToPin(gPlayers[playerID].estimatedBall.location);
     return distanceToPin;
 }
 
 // The class (SurfaceClass_t) of the surface under Player.estimatedBall, -1 when it has none.
 int GameAnalysis_GetEstimatedLie(int playerID) {
-    int surface = gPlayers[playerID].estimatedBall.nSurface;
+    int surface = gPlayers[playerID].estimatedBall.surfaceID;
     if (surface >= 0) {
         return gSurfaceTypes[surface].lieID;
     }
@@ -610,7 +610,7 @@ int GameAnalysis_GetEstimatedLie(int playerID) {
 // How far the ball is from where the shot started, in yards along the ground.
 f32 GameAnalysis_GetCurrentBallFlightDistance(int playerID) {
     f32 v[3];
-    LLMath_Subtract3(gPlayers[playerID].ball.vPos, gPlayers[playerID].ball.vStart, v);
+    LLMath_Subtract3(gPlayers[playerID].ball.location, gPlayers[playerID].ball.initialShotPosition, v);
     v[1] = 0.0f;
     return Math_Sqrt(LLMath_LengthSquared3(v));
 }
@@ -728,10 +728,10 @@ f32 GameAnalysis_GetPuttBreakAngle(int PlayerID) {
     f32 crossProductY;
 
     BreakLine_GetClosestPointToCupPos(gPlayers[PlayerID].viewControllerID[0], endLocation);
-    LLMath_Subtract3(&gPlayers[PlayerID].ball.pCourse->pin[Game_CurrentPinSet()].x,
-                     gPlayers[PlayerID].ball.vStart, ballToCup);
+    LLMath_Subtract3(&gPlayers[PlayerID].ball.pTerrainData->pin[Game_CurrentPinSet()].x,
+                     gPlayers[PlayerID].ball.initialShotPosition, ballToCup);
     ballToCup[1] = 0.0f;
-    LLMath_Subtract3(endLocation, gPlayers[PlayerID].ball.vStart, ballToEnd);
+    LLMath_Subtract3(endLocation, gPlayers[PlayerID].ball.initialShotPosition, ballToEnd);
     ballToEnd[1] = 0.0f;
     if ((f32)Math_Sqrt(LLMath_LengthSquared3(ballToCup)) > 0.0f) {
         LLMath_Normalize3(ballToCup, ballToCup);
@@ -781,11 +781,11 @@ u8 GameAnalysis_LastHoleWasTied(void) {
 
 // The class (SurfaceClass_t) of the surface the shot started from.
 u32 GameAnalysis_GetInitialStartingLie(int PlayerID) {
-    if (gPlayers[PlayerID].ball.nStartSurface < 0 ||
-        gPlayers[PlayerID].ball.nStartSurface >= NUM_SURFACE_TYPES) {
+    if (gPlayers[PlayerID].ball.initialSurfaceID < 0 ||
+        gPlayers[PlayerID].ball.initialSurfaceID >= NUM_SURFACE_TYPES) {
         return SURFCLASS_NONE_e;
     }
-    return gSurfaceTypes[gPlayers[PlayerID].ball.nStartSurface].lieID;
+    return gSurfaceTypes[gPlayers[PlayerID].ball.initialSurfaceID].lieID;
 }
 
 // Whether this shot, played from off the green, makes the green in regulation: on it or in the cup
@@ -798,7 +798,8 @@ u8 GameAnalysis_CurrentShotGIR(int PlayerID, u8 underGIR, u8 predicted) {
     int strokesBeforeHit;
     int ballLie;
 
-    playerSurface = Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pCourse, gPlayers[PlayerID].Pos);
+    playerSurface = Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pTerrainData,
+                                                   gPlayers[PlayerID].Pos);
     if (playerSurface != NULL) {
         par = GM_GetCurrentHolePar();
         if (predicted) {
@@ -811,7 +812,7 @@ u8 GameAnalysis_CurrentShotGIR(int PlayerID, u8 underGIR, u8 predicted) {
                 return 1;
             }
         } else {
-            ballLie = gPlayers[PlayerID].ball.nLie;
+            ballLie = gPlayers[PlayerID].ball.lie;
             strokesAfterHit = gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()];
             if (underGIR) {
                 if (playerSurface->lieID != SURFCLASS_GREEN_e &&
@@ -831,8 +832,8 @@ u8 GameAnalysis_CurrentShotGIR(int PlayerID, u8 underGIR, u8 predicted) {
 // hole's par.
 u8 GameAnalysis_GetFairwayDrive(int PlayerID) {
     if (GameAnalysis_GetInitialStartingLie(PlayerID) != SURFCLASS_TEE_e) return 0;
-    if (gPlayers[PlayerID].ball.nLie == LIE_FAIRWAY_e || gPlayers[PlayerID].ball.nLie == LIE_GREEN_e ||
-        gPlayers[PlayerID].ball.nLie == LIE_INCUP_e) {
+    if (gPlayers[PlayerID].ball.lie == LIE_FAIRWAY_e || gPlayers[PlayerID].ball.lie == LIE_GREEN_e ||
+        gPlayers[PlayerID].ball.lie == LIE_INCUP_e) {
         return 1;
     }
     return 0;
@@ -1027,7 +1028,7 @@ int GameAnalysis_GetSidehillLie(int PlayerID) {
     f32 uphillAngle;
     f32 epsilon;
 
-    if (!Ter_GetSupportingGroundNormal(Ter_GetTGD(), gPlayers[PlayerID].ball.vPos, normalAtBall)) {
+    if (!Ter_GetSupportingGroundNormal(Ter_GetTGD(), gPlayers[PlayerID].ball.location, normalAtBall)) {
         return 0;
     }
     normalMag = LLMath_LengthSquared3(normalAtBall);

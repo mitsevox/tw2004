@@ -74,7 +74,7 @@ void BallGlow_Draw(int nPlayer) {
 // one past the largest size starts again.
 void BallGlow_Update(int nPlayer) {
     CA_SCamera* pLens;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     f32 fScale;
     f32 fAlpha;
     int nView;
@@ -83,9 +83,9 @@ void BallGlow_Update(int nPlayer) {
     pLens = RC_spGetRenderCtxCamera(RC_spGetCurrentRenderCtx());
     pBall = &gPlayers[nPlayer].ball;
     nView = gPlayers[nPlayer].viewControllerID[0];
-    fScale = gpBallGlowMgr->fDistanceScale * LLMath_DistanceBetween3(pLens->mViewToWorld[3], pBall->vPos);
+    fScale = gpBallGlowMgr->fDistanceScale * LLMath_DistanceBetween3(pLens->mViewToWorld[3], pBall->location);
     for (i = 0; i < BALLGLOW_NUM_GLOWS; i++) {
-        vec4flt_Copy3(pBall->vPos, gpBallGlowMgr->aGlows[nView][i].vPos);
+        vec4flt_Copy3(pBall->location, gpBallGlowMgr->aGlows[nView][i].vPos);
         gpBallGlowMgr->aGlows[nView][i].fScale = fScale;
         if (gpBallGlowMgr->aSizes[nView][i] < gpBallGlowMgr->fFadeSize) {
             fAlpha = 128.0f;

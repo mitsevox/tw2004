@@ -277,7 +277,7 @@ void PLR_CreatePlayer(int plrID, int who, int Controller, u32 clubSelection, int
     pPlayer->Pos[1] = 0.0f;
     pPlayer->Pos[2] = 0.0f;
     pPlayer->Pos[3] = 0.0f;
-    pPlayer->ball.nLie = LIE_TEE_e;
+    pPlayer->ball.lie = LIE_TEE_e;
     pPlayer->targetPos[0] = 0.0f;
     pPlayer->targetPos[1] = 0.0f;
     pPlayer->targetPos[2] = 0.0f;
@@ -358,19 +358,19 @@ void PLR_DeleteAll(void) {
 
 // Whether the player's ball is on the tee.
 u8 PLR_OnTee(int PlayerID) {
-    return gPlayers[PlayerID].ball.nLie == LIE_TEE_e;
+    return gPlayers[PlayerID].ball.lie == LIE_TEE_e;
 }
 
 // Whether the player's ball is in the cup. A conceded hole counts too (PLR_HoledOutNotConceded).
 u8 PLR_HoledOut(int PlayerID) {
-    return gPlayers[PlayerID].ball.nLie == LIE_INCUP_e;
+    return gPlayers[PlayerID].ball.lie == LIE_INCUP_e;
 }
 
 // Whether the player finished the hole by playing it out, not by conceding it.
 u8 PLR_HoledOutNotConceded(int PlayerID) {
     int bPlayedOut = 0;
 
-    if (gPlayers[PlayerID].ball.nLie == LIE_INCUP_e
+    if (gPlayers[PlayerID].ball.lie == LIE_INCUP_e
         && (s8)GOLFERSTATE_GetCurrentState(PlayerID) != GS_CONCEDED) {
         bPlayedOut = 1;
     }

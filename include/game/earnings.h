@@ -295,7 +295,7 @@ s32  GM_Earnings_GetSkinsHoleValue(int CPUGolferLevel, int holeNum);   // for an
 void EarningsManager_CheckShotAwards(int PlayerID);
 void EarningsManager_CheckEndOfHoleAwards(int PlayerID);
 void EarningsManager_CheckEndOfGameAwards(int PlayerID, u8 bGameIsOver);
-void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted);
+void EarningsManager_GetEndOfShotBonus(int PlayerID, PhysicsBall_t* ball, u8 predicted);
 void EarningsManager_GetEndOfHoleBonus(int PlayerID, u8 predicted);
 void EarningsManager_GetEndOfGameBonus(int PlayerID, u8 predicted, u8 bGameIsOver);
 s32  GM_Earnings_ComputeBonusModifiers(s32 bonus, int PlayerID, u8 course, u8 tee, u8 pin,
@@ -303,13 +303,13 @@ s32  GM_Earnings_ComputeBonusModifiers(s32 bonus, int PlayerID, u8 course, u8 te
 f32  GM_Earnings_GetCourseModifier(void);
 int  GM_Earnings_ComputeTOURCardModifiers(int bonus, int PlayerID, CourseMoneyTracking* tracking);
 u8   GM_Earnings_AwardTrophyBall(int winner, TrophyBall_t ball);    // whether the winner did not have it yet
-s32  EarningsManager_GetEndOfShotTrophyBall(int PlayerID, Ball* ball, u8 predicted);
-s32  EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, Ball* ball, u8 predicted);    // ball is not used
+s32  EarningsManager_GetEndOfShotTrophyBall(int PlayerID, PhysicsBall_t* ball, u8 predicted);
+s32  EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, PhysicsBall_t* ball, u8 predicted);  // ball unused
 u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t PlayerID, Award* pAward);   // whether it was not won before
 // How many places in the records the ball takes. With setrecord they are entered.
-int  HighScoreRecords_GetEndOfShotRecord(int PlayerID, Ball* ball, int setrecord, u8 predicted,
+int  HighScoreRecords_GetEndOfShotRecord(int PlayerID, PhysicsBall_t* ball, int setrecord, u8 predicted,
                                          u8 firstPlaceOnly);
-int  HighScoreRecords_GetEndOfHoleRecord(int PlayerID, Ball* ball, int setrecord, u8 predicted,
+int  HighScoreRecords_GetEndOfHoleRecord(int PlayerID, PhysicsBall_t* ball, int setrecord, u8 predicted,
                                          u8 firstPlaceOnly);
 // Whether the records already hold a result under the same name.
 u8   HighScoreRecords_RecordExist(int recordType, int recordData, const char* username, int courseID);

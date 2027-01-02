@@ -194,9 +194,9 @@ static s32 GameModeAlternateShot_GetHonors(int ignore) {
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i != ignore && !PLR_HoledOut(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
-            !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(i)) && PLAYER(i)->ball.nLie != LIE_GREEN_e) {
-            x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-            y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+            !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(i)) && PLAYER(i)->ball.lie != LIE_GREEN_e) {
+            x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+            y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
             dist = Math_Sqrt(x * x + y * y);
             if (dist > farthestDist) {
                 farthestDist = dist;
@@ -210,8 +210,8 @@ static s32 GameModeAlternateShot_GetHonors(int ignore) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i != ignore && !PLR_HoledOut(i) && GameModeAlternateShot_PlayerHasTeamHonors(i) &&
                 !GameModeAlternateShot_TeamDone(GetGamePlayerTeam(i))) {
-                x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-                y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+                x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+                y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
                 if (dist > farthestDist) {
                     farthestDist = dist;
@@ -231,9 +231,9 @@ static s32 GameModeAlternateShot_GetHonors(int ignore) {
 static void GameModeAlternateShot_EndGolferTurn(int PlayerID) {
     int teammate = GameModeAlternateShot_GetPartner(PlayerID);
     int nTeam;
-    Mem_cpy(&gPlayers[teammate].ball, &gPlayers[PlayerID].ball, sizeof(Ball));
+    Mem_cpy(&gPlayers[teammate].ball, &gPlayers[PlayerID].ball, sizeof(PhysicsBall_t));
     gPlayers[teammate].lastShotOB = gPlayers[PlayerID].lastShotOB;
-    gPlayers[teammate].ball.nPlayer = teammate;
+    gPlayers[teammate].ball.playerID = teammate;
     gPlayers[teammate].strokes[GM_GetCurrentHoleIndex()] =
         gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()];
     nTeam = GetGamePlayerTeam(PlayerID);

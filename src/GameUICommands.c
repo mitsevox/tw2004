@@ -719,16 +719,16 @@ static void GM_vGetClubDistance(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 18: the lie of player pArgs[0]'s ball (a Lie_t, or IG_LIE_ROUGH_OWN_LIE).
 static void GM_vGetPlayerCurrentLie(MsgArg* pArgs, MsgArg* pResult) {
-    if (gPlayers[pArgs[0].i].ball.nSurface == SURFACE_ROUGH_OWN_LIE) {
+    if (gPlayers[pArgs[0].i].ball.surfaceID == SURFACE_ROUGH_OWN_LIE) {
         pResult->i = IG_LIE_ROUGH_OWN_LIE;
         return;
     }
-    pResult->i = gPlayers[pArgs[0].i].ball.nLie;
+    pResult->i = gPlayers[pArgs[0].i].ball.lie;
 }
 
 // Message 19: the lie angle of player pArgs[0]'s ball, which is always 0.
 static void GM_vGetPlayerCurrentLieAngle(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].ball.nLieAngle;
+    pResult->i = gPlayers[pArgs[0].i].ball.lieAngle;
 }
 
 // Message 20: the wind's direction against player pArgs[0]'s aim, in eighths of a turn, as a float.
@@ -963,9 +963,9 @@ static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
 // exact at RECOVERY 100, at less nearer to the surface's average.
 static void GM_vGetLiePercentage(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 100.0f *
-                 (0.01f * (gPlayers[pArgs[0].i].ball.fLieModifier *
+                 (0.01f * (gPlayers[pArgs[0].i].ball.lieModifier *
                            PLR_GetStat(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL)) +
-                  gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV);
+                  gSurfaceTypes[gPlayers[pArgs[0].i].ball.surfaceID].impactV);
 }
 
 // Message 35: hole pArgs[0]'s handicap, which the scorecard shows as its rating.
@@ -1004,7 +1004,7 @@ static void GM_vGetCurrentSkinNum(MsgArg* pArgs, MsgArg* pResult) {
 // Message 40: how far off message 34's answer can be, in percent, as a float: the better the golfer's
 // RECOVERY, the less.
 static void GM_vGetLieModifier(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV_Modifier *
+    pResult->f = gSurfaceTypes[gPlayers[pArgs[0].i].ball.surfaceID].impactV_Modifier *
                  (100.0f - PLR_GetStat(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
 }
 
@@ -2294,7 +2294,7 @@ static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     }
-    if (gPlayers[gCurrentPlayer].ball.nLie == LIE_INCUP_e) {
+    if (gPlayers[gCurrentPlayer].ball.lie == LIE_INCUP_e) {
         pResult->i = 0;
         return;
     }

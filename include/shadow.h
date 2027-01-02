@@ -9,7 +9,7 @@
 #include "engine.h"
 #include "gx.h"
 
-struct Ball;
+struct PhysicsBall_t;
 
 #define SHADOW_TEXTURE_SIZE 256     // the shadow texture's width and height
 #define SHADOW_NUM_COLORS   256     // the palette's entries
@@ -82,7 +82,7 @@ void Shadow_DrawOnGround(struct TCharacter* pChar, int nMesh, u8 bFlat);
 
 // GoBallShadow.c: the balls' shadows
 void BS_vInit(void);
-void BS_vRender(struct Ball* pBall, int iPlayer_p); // the shadow of player iPlayer_p's ball
+void BS_vRender(struct PhysicsBall_t* pBall, int iPlayer_p); // the shadow of player iPlayer_p's ball
 void BS_vClose(void);
 
 #endif

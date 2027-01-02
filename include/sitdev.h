@@ -377,7 +377,7 @@ void SitDev_InvokeMultipleActions(Situation* s, int iFileIndex, int PlayerID, u8
 void SitDev_ClearCupBevelFlag(void);
 void SitDev_ClearEmotionStates(void);
 void SitDev_ClearBallThatWasHit(void);
-void SitDev_SetBallHitTime(struct Ball* pBall);
+void SitDev_SetBallHitTime(struct PhysicsBall_t* pBall);
 void SitDev_OnMulligan(void);
 u8   SitDev_GetCupBevelFlag(void);
 void SitDev_ThrowBallHitDelayedEvent(void);

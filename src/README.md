@@ -245,7 +245,7 @@ The ball's flight, bounce and roll, in yards and ticks of 1/60 s, against the su
 | File | Name | What it is |
 |---|---|---|
 | MaterialTypes.c | T6/T7 | the surface table `gSurfaceTypes` and a surface's row in it (`MaterialTypes_getMaterialID`) |
-| Physics.c | T6/T7 | the strike, flight, roll, collision, the cup, simulation (`Physics_*`, `Ball_*`) |
+| Physics.c | T6/T7 | the strike, flight, roll, collision, the cup, simulation (`Physics_*`) |
 | Wind.c | T7 | the wind |
 | DynObjBallHit.c | ours | the ball against the dynamic objects' bounding spheres (`DynObj_FindBallHit`, for Physics.c) |
 
@@ -466,7 +466,7 @@ GameCube's side of it (AudHwVoice.c, AudAram.c, AudBootSound.c) right after and 
 |---|---|---|
 | AudEngine.c | ours | the engine as a whole: its start-up, pause, mutes and submix volumes. Its start (Aud_InitOnce) is unverified |
 | AudMic.c | ours | the game's side of the listeners: their count and reverb presets. Its start (Aud_MicInitOnce) is unverified |
-| GameAudio.c | T7 | the game's side: drives emitters for course, mode and pin |
+| GameAudio.c | T7 | the game's side of the sound engine: the swing and the ball, the crowd, the commentary, the music, the weather |
 | AudSession.c | ours | the game's calls for stream choice, a movie's sound, the built-in sounds and the sessions. Its start (Aud_EmiSetTrackStream) is unverified |
 | hlaudemitter.c | T6 | 256 sound sources, one per emitter instance; 3D volume, pan and doppler |
 | HLAudMaster.c | T7 | master settings: 32 submix volumes and mutes |

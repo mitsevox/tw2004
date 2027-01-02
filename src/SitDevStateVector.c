@@ -111,10 +111,10 @@ static inline int SurfaceType_IsValid(int nSurface) {
 // earlier event gave them.
 void SitDev_SetupStateVector(int playerID, u8 situation) {
     Player* plr = &gPlayers[playerID];
-    Ball* ball = &plr->ball;
-    Ball* estBall = &plr->estimatedBall;
-    int ballSurfaceID = ball->nSurface;
-    int estBallSurfaceID = estBall->nSurface;
+    PhysicsBall_t* ball = &plr->ball;
+    PhysicsBall_t* estBall = &plr->estimatedBall;
+    int ballSurfaceID = ball->surfaceID;
+    int estBallSurfaceID = estBall->surfaceID;
     u16* pStateValues = gpSitDevData->aValues;
     u32* pConditions = gpSitDevData->aUnreadSetBits;
     u16 currentRound = GM_GetCurrentRound();
@@ -199,10 +199,10 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
         if (gSession.nNumPlayers == 2) {
             if (playerID == 0) {
                 _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_OPPONENT_GOLFER, gSession.nGolfer[1],
-                                         pConditions);
+                                     pConditions);
             } else if (playerID == 1) {
                 _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_OPPONENT_GOLFER, gSession.nGolfer[0],
-                                         pConditions);
+                                     pConditions);
             }
         }
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_POWER,
@@ -262,7 +262,8 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_BREAK_ANGLE_2, nBreakAngle, pConditions);
         // yards to inches
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_TARGET_HEIGHT,
-                                 (s32)(36.0f * (plr->targetPos[1] - ball->vStart[1])), pConditions);
+                                 (s32)(36.0f * (plr->targetPos[1] - ball->initialShotPosition[1])),
+                                 pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_WIND_DIRECTION,
                                  GameAnalysis_vGetPlayerWindDirection(playerID), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_SIDEHILL_ANGLE,
@@ -311,9 +312,9 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
                                  (s32)Wind_GetPhysicsWindVelocity(NULL), pConditions);
 
         // fake match: the cast reads it again
-        value = SurfaceType_IsValid(ball->nStartSurface) ?
-                    gSurfaceTypes[*(s32*)&ball->nStartSurface].lieID : -1;
-        modifyInitialLie(&value, ball->nStartSurface);
+        value = SurfaceType_IsValid(ball->initialSurfaceID) ?
+                    gSurfaceTypes[*(s32*)&ball->initialSurfaceID].lieID : -1;
+        modifyInitialLie(&value, ball->initialSurfaceID);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_START_CLASS, value, pConditions);
         value = 36.0f * plr->distanceToPin;
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_START_PIN_DISTANCE_1, value, pConditions);
@@ -328,36 +329,37 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
         value = 36.0f * GameAnalysis_GetCurrentDistanceToPin(playerID);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PIN_DISTANCE_1, value, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PIN_DISTANCE_2, value, pConditions);
-        value = SurfaceType_IsValid(ballSurfaceID) ? gSurfaceTypes[ball->nSurface].lieID : -1;
-        modifyFinalLie(&value, ball->nSurface, ball->vPos, plr);
+        value = SurfaceType_IsValid(ballSurfaceID) ? gSurfaceTypes[ball->surfaceID].lieID : -1;
+        modifyFinalLie(&value, ball->surfaceID, ball->location, plr);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_BALL_CLASS, value, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PREDICTION_MISSED,
                                  gbSitDevPredictionResponded && gSitDevPredictedHitClass != value,
                                  pConditions);
-        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_CLOSEST_TO_PIN, (s32)(36.0f * ball->fClosest),
-                                 pConditions);
+        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_CLOSEST_TO_PIN,
+                                 (s32)(36.0f * ball->closestToCupThisShot), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PREDICTED_PIN_DISTANCE,
                                  (s32)(36.0f * GameAnalysis_GetEstimatedDistanceToPin(playerID)),
                                  pConditions);
         value = GameAnalysis_GetEstimatedLie(playerID);
-        modifyFinalLie(&value, estBallSurfaceID, estBall->vPos, plr);
+        modifyFinalLie(&value, estBallSurfaceID, estBall->location, plr);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PREDICTED_CLASS, value, pConditions);
-        value = SurfaceType_IsValid(ball->nStartSurface) ?
-                    (u32)(100.0f * (ball->fLieModifier +
+        value = SurfaceType_IsValid(ball->initialSurfaceID) ?
+                    (u32)(100.0f * (ball->lieModifier +
                                     // fake match: the cast reads it again
-                                    gSurfaceTypes[*(s32*)&ball->nStartSurface].impactV)) :
+                                    gSurfaceTypes[*(s32*)&ball->initialSurfaceID].impactV)) :
                     100;
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_LIE_PERCENT_1, value, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_LIE_PERCENT_2, value, pConditions);
-        value = ball->pHitSurface == NULL ? SURFCLASS_NONE_e : ball->pHitSurface->lieID;
+        value = ball->pLastCollisionSurface == NULL ? SURFCLASS_NONE_e : ball->pLastCollisionSurface->lieID;
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_HIT_CLASS, value, pConditions);
-        value = estBall->pHitSurface == NULL ? SURFCLASS_NONE_e : estBall->pHitSurface->lieID;
+        value = estBall->pLastCollisionSurface == NULL ? SURFCLASS_NONE_e
+            : estBall->pLastCollisionSurface->lieID;
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PREDICTED_HIT_CLASS, value, pConditions);
         if (situation == SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE) {
             gSitDevPredictedHitClass = value;
         }
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_COMMENTARY_ZONES,
-                                 SitDev_GetCommentaryZones(estBall->vPos), pConditions);
+                                 SitDev_GetCommentaryZones(estBall->location), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_POWER_BOOST, SW_fGetBoostMagnitude(playerID),
                                  pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_SPIN_BOOST, SW_fGetSpinMagnitude(playerID),

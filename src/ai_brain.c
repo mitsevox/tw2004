@@ -14,7 +14,7 @@
 #define STAT_MAX_HIGH 110       // for power, IQ and aggression
 
 static s32  gSimClub[NUM_PLAYER_SLOTS];        // the club each player's rehearsal started with
-static Ball gSimBall;                          // the rehearsal's own ball
+static PhysicsBall_t gSimBall;                          // the rehearsal's own ball
 static f32  gSimBestAim[3];                    // the target that gave the smallest miss
 static f32  gSimBestDist = 1e9f;               // that miss, squared
 static u8   gSimClubTries[NUM_PLAYER_SLOTS];   // how many other clubs each player's rehearsal has tried
@@ -316,7 +316,7 @@ u8 AIBrain_Think(int nPlayer, f32* pOutDist2, u8 bHalfSpeed, f32 fToleranceSq) {
             pPlayer->nRehearseState = REHEARSE_LAUNCH;
             break;
         }
-        nState = gSimBall.nState;
+        nState = gSimBall.state;
         if (nState == PHYSICS_BALLSTATE_BallFlying_e) {
             break;
         }
@@ -325,8 +325,8 @@ u8 AIBrain_Think(int nPlayer, f32* pOutDist2, u8 bHalfSpeed, f32 fToleranceSq) {
             break;
         }
         if (nState != PHYSICS_BALLSTATE_BallOutOfBounds_e) {
-            fDX = gSimBall.vPos[0] - pPlayer->originalTargetPos[0];
-            fDZ = gSimBall.vPos[2] - pPlayer->originalTargetPos[2];
+            fDX = gSimBall.location[0] - pPlayer->originalTargetPos[0];
+            fDZ = gSimBall.location[2] - pPlayer->originalTargetPos[2];
             fDist2 = fDX * fDX + fDZ * fDZ;
             if (pOutDist2 != NULL) {
                 *pOutDist2 = fDist2;
@@ -418,7 +418,7 @@ void AIBrain_ScrewItUp(int nPlayer) {
         return;
     }
 
-    statType = EXPERT_AccuracyType(nPlayer, Plr_p->club, Plr_p->ball.nLie, Plr_p->type);
+    statType = EXPERT_AccuracyType(nPlayer, Plr_p->club, Plr_p->ball.lie, Plr_p->type);
     if (statType == ATTR_PUTTING) {
         accuracy = (f32)PLR_GetStat(Plr_p, ATTR_PUTTING, ATTR_TOTAL);
         nSpin = 0;

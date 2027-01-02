@@ -66,8 +66,8 @@ u8 EXPERT_ClubAvailable(int nPlayer, int club, int type) {
         return gClubsForShotType[type][club];
     }
     if (PLR_IsAIController(pPlayer->Controller)) {
-        if ((pPlayer->ball.nLie == LIE_SAND_HIGH_e || pPlayer->ball.nLie == LIE_SAND_MEDIUM_e
-             || pPlayer->ball.nLie == LIE_SAND_DEEP_e)
+        if ((pPlayer->ball.lie == LIE_SAND_HIGH_e || pPlayer->ball.lie == LIE_SAND_MEDIUM_e
+             || pPlayer->ball.lie == LIE_SAND_DEEP_e)
             && club < CLUB_1IRON_e) {
             return 0;
         }
@@ -159,16 +159,16 @@ u8 EXPERT_IsPointOnGreen(int nPlayer, f32 distance) {
     f32 tempf;
     const TGD_MaterialInfo* material;
 
-    vec[0] = pTerrainGameData->pin[nPinSet].x - gPlayers[nPlayer].ball.vPos[0];
+    vec[0] = pTerrainGameData->pin[nPinSet].x - gPlayers[nPlayer].ball.location[0];
     vec[1] = 0.0f;
-    vec[2] = pTerrainGameData->pin[nPinSet].z - gPlayers[nPlayer].ball.vPos[2];
+    vec[2] = pTerrainGameData->pin[nPinSet].z - gPlayers[nPlayer].ball.location[2];
     vec[3] = 0.0f;
     if (0.0f == vec[0] && 0.0f == vec[2]) {
         return 1;
     }
     LLMath_Normalize(vec, vec);
-    vec[0] = gPlayers[nPlayer].ball.vPos[0] + vec[0] * distance;
-    vec[2] = gPlayers[nPlayer].ball.vPos[2] + vec[2] * distance;
+    vec[0] = gPlayers[nPlayer].ball.location[0] + vec[0] * distance;
+    vec[2] = gPlayers[nPlayer].ball.location[2] + vec[2] * distance;
     tempf = Ter_GetHighestGroundHeight(pTerrainGameData, vec);
     if (tempf != TER_NO_GROUND) {
         vec[1] = 10.0f + tempf;
@@ -184,8 +184,8 @@ u8 EXPERT_IsPointOnGreen(int nPlayer, f32 distance) {
 u8 EXPERT_IsChipShotAvailable(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
-    if (pPlayer->ball.nLie == LIE_SAND_HIGH_e || pPlayer->ball.nLie == LIE_SAND_MEDIUM_e
-        || pPlayer->ball.nLie == LIE_SAND_DEEP_e) return 0;
+    if (pPlayer->ball.lie == LIE_SAND_HIGH_e || pPlayer->ball.lie == LIE_SAND_MEDIUM_e
+        || pPlayer->ball.lie == LIE_SAND_DEEP_e) return 0;
     return 1;
 }
 
@@ -201,7 +201,7 @@ int EXPERT_ChooseShotType(int nPlayer, f32 distance) {
         Player* pPlayer = &gPlayers[nPlayer];
 
         distance /= Physics_GetLiePowerPercentage(&pPlayer->ball);
-        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
+        if (pPlayer->ball.lie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
             return_value = SHOT_TYPE_PUTT_e;
         } else if ((pPlayer->data.clubAvailable & (1 << CLUB_SANDWEDGE_e)) && distance < 15.0f
                    && EXPERT_IsPointOnGreen(nPlayer, 5.0f) && EXPERT_IsChipShotAvailable(nPlayer)) {
@@ -261,7 +261,7 @@ int EXPERT_ChooseClub(int nPlayer, int type, f32 distance, u8 longest) {
     f32 check;
 
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)
-        && gPlayers[nPlayer].ball.nLie == LIE_TEE_e) {
+        && gPlayers[nPlayer].ball.lie == LIE_TEE_e) {
         return CLUB_DRIVER3_e;
     }
     return_value = Lessons_GetClub(nPlayer);
@@ -531,7 +531,7 @@ u8 EXPERT_Perfect(int nPlayer) {
         }
     }
     uRoll = Misc_RandFunc(RANDOM_GAME) % uOdds;
-    if (gPlayers[nPlayer].ball.nLie != LIE_GREEN_e && gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e
+    if (gPlayers[nPlayer].ball.lie != LIE_GREEN_e && gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e
         && !gSession.nSplitScreen) {
         Game_CurrentPinSet();
         Ter_GetTGD();
@@ -539,8 +539,8 @@ u8 EXPERT_Perfect(int nPlayer) {
             bLucky = 1;
         } else if (gPlayers[nPlayer].type == SHOT_TYPE_PITCH_e) {
             bLucky = 1;
-        } else if ((gPlayers[nPlayer].ball.nLie == LIE_FAIRWAY_e
-                    || gPlayers[nPlayer].ball.nLie == LIE_FAIRWAY_TIGHT_e)
+        } else if ((gPlayers[nPlayer].ball.lie == LIE_FAIRWAY_e
+                    || gPlayers[nPlayer].ball.lie == LIE_FAIRWAY_TIGHT_e)
                    && GameAnalysis_GetCurrentDistanceToPin(nPlayer) < 250.0f) {
             bLucky = 1;
         }

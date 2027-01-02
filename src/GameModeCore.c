@@ -455,7 +455,7 @@ int GM_GetGolferRelativeCurrentScore(int PlayerID, u8 bIncludeCurrentHole) {
     int i;
     int hole = gpGame->nCurHole;
     totalpar = 0;
-    if (bIncludeCurrentHole && gPlayers[PlayerID].ball.nLie == LIE_INCUP_e && hole < 18) {
+    if (bIncludeCurrentHole && gPlayers[PlayerID].ball.lie == LIE_INCUP_e && hole < 18) {
         hole++;
     }
     for (i = 0; i < hole; i++) {
@@ -894,9 +894,9 @@ void GM_InitBallsToTee(void) {
     TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        gPlayers[i].ball.nLie = LIE_TEE_e;
+        gPlayers[i].ball.lie = LIE_TEE_e;
         Physics_InitBall(&gPlayers[i].ball, &pTerrainGameData->tee[gSession.nTeeSet[i]].x, i);
-        Mem_cpy(&gPlayers[i].estimatedBall, &gPlayers[i].ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[i].estimatedBall, &gPlayers[i].ball, sizeof(PhysicsBall_t));
         LLMath_CopyVec(&pTerrainGameData->tee[gSession.nTeeSet[i]].x, gPlayers[i].Pos);
         LLMath_CopyVec(&pTerrainGameData->tee[gSession.nTeeSet[i]].x, gPlayers[i].TeePosn);
         GOLFERSTATE_Set(GS_WAIT, (u8)i);
@@ -924,11 +924,11 @@ void GM_SetupGolfer_IfAllWaiting(void) {
 
 // Whether a ball is out of bounds: outside the hole's in-bounds outlines, or already ruled so by its
 // state or lie. PlayerID is not read.
-u8 GM_IsBallOOB(int PlayerID, Ball* ball) {
-    if (!Ter_PointInOOBNetwork(ball->vPos)) {
+u8 GM_IsBallOOB(int PlayerID, PhysicsBall_t* ball) {
+    if (!Ter_PointInOOBNetwork(ball->location)) {
         return 1;
     }
-    if (ball->nState == PHYSICS_BALLSTATE_BallOutOfBounds_e || ball->nLie == LIE_OUT_OF_BOUNDS_e) {
+    if (ball->state == PHYSICS_BALLSTATE_BallOutOfBounds_e || ball->lie == LIE_OUT_OF_BOUNDS_e) {
         return 1;
     }
     return 0;
@@ -983,12 +983,12 @@ u8 GM_CheckForBallInHole(int PlayerID) {
     }
     pTerrainGameData = Ter_GetTGD();
     nPinSet = Game_CurrentPinSet();
-    x = gPlayers[PlayerID].ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-    y = gPlayers[PlayerID].ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+    x = gPlayers[PlayerID].ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+    y = gPlayers[PlayerID].ball.location[2] - pTerrainGameData->pin[nPinSet].z;
     dist = Math_Sqrt(x * x + y * y);
     use3dcup = Ter_Use3DCupGeometry();
-    if ((use3dcup && gPlayers[PlayerID].ball.nLie == LIE_INCUP_e) || (!use3dcup && dist < 0.5f)) {
-        gPlayers[PlayerID].ball.nLie = LIE_INCUP_e;
+    if ((use3dcup && gPlayers[PlayerID].ball.lie == LIE_INCUP_e) || (!use3dcup && dist < 0.5f)) {
+        gPlayers[PlayerID].ball.lie = LIE_INCUP_e;
         return 1;
     }
     return 0;

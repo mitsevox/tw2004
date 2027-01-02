@@ -330,7 +330,7 @@ static void Ter_DrawView(UObjModelRoot* pHoleData, int nView) {
     gTerRenderer.xCameraLookVector[3] = 1.0f;
     gTerRenderer.fXZDistanceToClosestBallSquared = 1000000.0f;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        LLMath_Subtract(gPlayers[i].ball.vPos, gTerRenderer.xCameraReferencePos, vDiff);
+        LLMath_Subtract(gPlayers[i].ball.location, gTerRenderer.xCameraReferencePos, vDiff);
         vDiff[1] = 0.0f;
         fDistanceSquared = LLMath_LengthSquared3(vDiff);
         if (fDistanceSquared < gTerRenderer.fXZDistanceToClosestBallSquared) {
@@ -628,7 +628,7 @@ static void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
                             || (Ter_GetMeshFlags(pLOD0, 1) & UOBJMESH_F1_TEE_SET_1)
                             || (Ter_GetMeshFlags(pLOD0, 1) & UOBJMESH_F1_TEE_SET_2))
                            && gPlayers[ViewController_GetActivePlayerNumber(
-                                  gTerRenderer.iCurrentViewContext)].ball.nLie != LIE_TEE_e) {
+                                  gTerRenderer.iCurrentViewContext)].ball.lie != LIE_TEE_e) {
                     bHide = 1;
                 }
             }
@@ -970,9 +970,10 @@ static u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
     int i;
 
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (LLMath_SquareDistanceBetween3(gPlayers[i].ball.vPos, gPlayers[i].ball.vStart) > 0.0f
-            && LLMath_SquareDistanceBetween3(pSphere, gPlayers[i].ball.vPos) < fRadiusSquared
-            && gPlayers[i].ball.nCollideCount != 0 && gPlayers[i].ball.fSpeed < 10.0f) {
+        if (LLMath_SquareDistanceBetween3(gPlayers[i].ball.location, gPlayers[i].ball.initialShotPosition)
+            > 0.0f
+            && LLMath_SquareDistanceBetween3(pSphere, gPlayers[i].ball.location) < fRadiusSquared
+            && gPlayers[i].ball.collideCount != 0 && gPlayers[i].ball.speed < 10.0f) {
             return 1;
         }
     }
@@ -2166,7 +2167,7 @@ void Ter_DrawGrassGround(void) {
     gTerRenderer.xCameraLookVector[3] = 1.0f;
     gTerRenderer.fXZDistanceToClosestBallSquared = 1000000.0f;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        LLMath_Subtract(gPlayers[i].ball.vPos, gTerRenderer.xCameraReferencePos, vDiff);
+        LLMath_Subtract(gPlayers[i].ball.location, gTerRenderer.xCameraReferencePos, vDiff);
         vDiff[1] = 0.0f;
         fDistanceSquared = LLMath_LengthSquared3(vDiff);
         if (fDistanceSquared < gTerRenderer.fXZDistanceToClosestBallSquared) {

@@ -628,7 +628,7 @@ static t_BonusShot_Lies EarningsManager_ConvertLieType(Lie_t terrainType) {
 // Given a ball, the rules are tested on it in place of the player's own. With predicted the shot isn't
 // counted yet, so it takes one stroke less; the PGA TOUR and career awards are left out and nothing is
 // posted to the EA Sports Bio. Predicted without a ball, where the ball goes isn't asked.
-void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted) {
+void EarningsManager_GetEndOfShotBonus(int PlayerID, PhysicsBall_t* ball, u8 predicted) {
     u8 replaceBonus;
     u8 ignoreBonus;
     int i;
@@ -637,7 +637,7 @@ void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted) {
     int newTrophyIndex;
     int shotBonusID[EARNINGS_MAX_RESULTS];
     int trophyID[EARNINGS_MAX_RESULTS];
-    Ball tempBall;
+    PhysicsBall_t tempBall;
     s32 predictionScoreMod;
     u8 noballtesting;
     s32 nValue;
@@ -652,8 +652,8 @@ void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     if (ball != NULL) {
-        Mem_cpy(&tempBall, &gPlayers[PlayerID].ball, sizeof(Ball));
-        Mem_cpy(&gPlayers[PlayerID].ball, ball, sizeof(Ball));
+        Mem_cpy(&tempBall, &gPlayers[PlayerID].ball, sizeof(PhysicsBall_t));
+        Mem_cpy(&gPlayers[PlayerID].ball, ball, sizeof(PhysicsBall_t));
     }
     predictionScoreMod = predicted ? -1 : 0;
     if (predicted) {
@@ -683,7 +683,7 @@ void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted) {
         if (gEarningsTable.aShotRule[i].fMinInitialPinDistance
             > GameAnalysis_GetInitialDistanceToPin(PlayerID)) continue;
         if (!noballtesting && !EarningsManager_TestBit(gEarningsTable.aShotRule[i].uBallLies,
-                                     EarningsManager_ConvertLieType(gPlayers[PlayerID].ball.nLie))) continue;
+                                     EarningsManager_ConvertLieType(gPlayers[PlayerID].ball.lie))) continue;
         if (!noballtesting && gEarningsTable.aShotRule[i].fMinShotDistance
             > GameAnalysis_GetCurrentBallFlightDistance(PlayerID)) continue;
         if (!noballtesting && gEarningsTable.aShotRule[i].fMaxFinalPinDistance &&
@@ -795,7 +795,7 @@ void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted) {
     }
 
     if (ball != NULL) {
-        Mem_cpy(&gPlayers[PlayerID].ball, &tempBall, sizeof(Ball));
+        Mem_cpy(&gPlayers[PlayerID].ball, &tempBall, sizeof(PhysicsBall_t));
     }
 }
 
@@ -1644,13 +1644,13 @@ u8 GM_Earnings_AwardTrophyBall(int winner, TrophyBall_t ball) {
 }
 
 // How many trophy balls the shot earns under the shot rules, its ball being where ball is.
-s32 EarningsManager_GetEndOfShotTrophyBall(int PlayerID, Ball* ball, u8 predicted) {
+s32 EarningsManager_GetEndOfShotTrophyBall(int PlayerID, PhysicsBall_t* ball, u8 predicted) {
     EarningsManager_GetEndOfShotBonus(PlayerID, ball, predicted);
     return EarningsManager_GetNumTrophies();
 }
 
 // How many trophy balls the hole earns under the hole rules. ball is not used.
-s32 EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, Ball* ball, u8 predicted) {
+s32 EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, PhysicsBall_t* ball, u8 predicted) {
     EarningsManager_GetEndOfHoleBonus(PlayerID, predicted);
     return EarningsManager_GetNumTrophies();
 }
@@ -1680,7 +1680,7 @@ u8 GM_Earnings_GiveAwardToUser(PlayerNumber_t PlayerID, Award* pAward) {
 // Offers a shot to the longest drive records, if it was played off the tee box of a par 4 or 5 and stayed in
 // bounds: with setrecord it is entered in them. Lists the place it takes in gShotRecordResults and answers
 // how many it listed. With firstPlaceOnly only a new best is listed.
-int HighScoreRecords_GetEndOfShotRecord(int PlayerID, Ball* ball, int setrecord, u8 predicted,
+int HighScoreRecords_GetEndOfShotRecord(int PlayerID, PhysicsBall_t* ball, int setrecord, u8 predicted,
                                         u8 firstPlaceOnly) {
     char userName[32];
     int userID;
@@ -1708,17 +1708,17 @@ int HighScoreRecords_GetEndOfShotRecord(int PlayerID, Ball* ball, int setrecord,
     if (predicted) {
         gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]++;
     }
-    x = ball->vPos[0] - gPlayers[PlayerID].Pos[0];
-    y = ball->vPos[2] - gPlayers[PlayerID].Pos[2];
+    x = ball->location[0] - gPlayers[PlayerID].Pos[0];
+    y = ball->location[2] - gPlayers[PlayerID].Pos[2];
     hitDist = Math_Sqrt(x * x + y * y);
-    if (ball->pCourse == NULL) {
+    if (ball->pTerrainData == NULL) {
         if (predicted) {
             gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]--;
         }
         return 0;
     }
     par = GM_GetCurrentHolePar();
-    initialLie = gSurfaceTypes[ball->nStartSurface].lieID;
+    initialLie = gSurfaceTypes[ball->initialSurfaceID].lieID;
     if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_DRIVE) && (par == 4 || par == 5)
         && initialLie == SURFCLASS_TEE_e && !GM_IsBallOOB(PlayerID, ball)) {
         recordset = HighScoreRecords_CheckRecord(RECORD_LONGEST_DRIVE, (s32)hitDist,
@@ -1739,7 +1739,7 @@ int HighScoreRecords_GetEndOfShotRecord(int PlayerID, Ball* ball, int setrecord,
 
 // Offers a putt to the longest putt records as HighScoreRecords_GetEndOfShotRecord does a drive, listing its
 // place in gHoleRecordResults.
-int HighScoreRecords_GetEndOfHoleRecord(int PlayerID, Ball* ball, int setrecord, u8 predicted,
+int HighScoreRecords_GetEndOfHoleRecord(int PlayerID, PhysicsBall_t* ball, int setrecord, u8 predicted,
                                         u8 firstPlaceOnly) {
     char userName[32];
     int userID;
@@ -1765,8 +1765,8 @@ int HighScoreRecords_GetEndOfHoleRecord(int PlayerID, Ball* ball, int setrecord,
     if (predicted) {
         gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]++;
     }
-    x = ball->vPos[0] - gPlayers[PlayerID].Pos[0];
-    y = ball->vPos[2] - gPlayers[PlayerID].Pos[2];
+    x = ball->location[0] - gPlayers[PlayerID].Pos[0];
+    y = ball->location[2] - gPlayers[PlayerID].Pos[2];
     hitDist = Math_Sqrt(x * x + y * y);
     if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_PUTT)
         && gPlayers[PlayerID].club == CLUB_PUTTER_e) {
@@ -2259,7 +2259,7 @@ u8 HighScoreRecords_CheckRecordGameSetting(int recordType) {
 // feet.
 void GM_RecordIndividualShotStats(int PlayerID) {
     u32 initialLie;
-    Ball* ball;
+    PhysicsBall_t* ball;
     int par;
     f32 hitDist;
     f32 x;
@@ -2274,13 +2274,13 @@ void GM_RecordIndividualShotStats(int PlayerID) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
     ball = &gPlayers[PlayerID].ball;
     par = GM_GetCurrentHolePar();
-    initialLie = gSurfaceTypes[ball->nStartSurface].lieID;
-    x = ball->vPos[0] - gPlayers[PlayerID].Pos[0];
-    y = ball->vPos[2] - gPlayers[PlayerID].Pos[2];
+    initialLie = gSurfaceTypes[ball->initialSurfaceID].lieID;
+    x = ball->location[0] - gPlayers[PlayerID].Pos[0];
+    y = ball->location[2] - gPlayers[PlayerID].Pos[2];
     hitDist = Math_Sqrt(x * x + y * y);
-    ballLie = ball->nLie;
+    ballLie = ball->lie;
     strokesAfterHit = gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()];
-    playerSurface = Ter_GetSupportingWorldMaterial(ball->pCourse, gPlayers[PlayerID].Pos);
+    playerSurface = Ter_GetSupportingWorldMaterial(ball->pTerrainData, gPlayers[PlayerID].Pos);
     userID = gPlayers[PlayerID].PlayerID;
     if ((par == 4 || par == 5) && strokesAfterHit == 1 && initialLie == SURFCLASS_TEE_e) {
         if (hitDist > gPlayers[PlayerID].longestdrive) {
@@ -2328,7 +2328,7 @@ void GM_RecordBonusShotStats(int PlayerID) {
     int par;
 
     if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
-        ballLie = gPlayers[PlayerID].ball.nLie;
+        ballLie = gPlayers[PlayerID].ball.lie;
         if (gPlayers[PlayerID].hitSandThisShot) {
             gPlayers[PlayerID].hitSandThisHole = 1;
         }
@@ -2354,7 +2354,7 @@ void GM_RecordIndividualHoleStats(int PlayerID) {
     f32 x;
     f32 y;
     f32 hitDist;
-    Ball* ball;
+    PhysicsBall_t* ball;
     int userID;
     int relScore;
     int par;
@@ -2372,8 +2372,8 @@ void GM_RecordIndividualHoleStats(int PlayerID) {
     if (!gpGame->bRecordHoleStats || PlayNow_IsChallengeRunning()) return;
     if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
         ball = &gPlayers[PlayerID].ball;
-        x = ball->vPos[0] - gPlayers[PlayerID].Pos[0];
-        y = ball->vPos[2] - gPlayers[PlayerID].Pos[2];
+        x = ball->location[0] - gPlayers[PlayerID].Pos[0];
+        y = ball->location[2] - gPlayers[PlayerID].Pos[2];
         hitDist = Math_Sqrt(x * x + y * y);     // not used
         userID = gPlayers[PlayerID].PlayerID;
         par = GM_GetCurrentHolePar();

@@ -128,10 +128,10 @@ static s32 GameModeSkillZoneTarget_GetHonors(int ignore) {
 // The shot is over: the ball goes back to where it was hit from.
 static void GameModeSkillZoneTarget_EndGolferTurn(int PlayerID) {
     if (gReplayData.bShotSaved) {
-        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(PhysicsBall_t));
     } else {
         Physics_InitBall(&gPlayers[PlayerID].ball,
-                    &gPlayers[PlayerID].ball.pCourse->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
+                    &gPlayers[PlayerID].ball.pTerrainData->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
     }
     gPlayers[PlayerID].ballsHit--;
     if (gPlayers[PlayerID].shotmultiplier > 1) {
@@ -148,9 +148,9 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
     s32 commentID;
     f32 distance;
     s32 nMultiplier;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     commentID = -1;
-    collisionSurfaceID = gPlayers[PlayerID].ball.nSurface;
+    collisionSurfaceID = gPlayers[PlayerID].ball.surfaceID;
     distance = GameAnalysis_GetCurrentBallFlightDistance(PlayerID);
     GameModeSkillZoneTarget_GetIDScore(collisionSurfaceID, &gTargetShotPoints);
     if (collisionSurfaceID >= SURFACE_TARGET_FIRST && collisionSurfaceID <= SURFACE_TARGET_LAST

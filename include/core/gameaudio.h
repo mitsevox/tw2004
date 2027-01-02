@@ -65,7 +65,7 @@ typedef enum EStmContext {
 
 #define CROWD_REACTION_NONE (-1)        // no crowd reaction (Gaud_InitCrowdReactionSound's numbers)
 
-// Called from other files: music by the menus (FE_MessageTable.c GM_vControlMusic).
+// The functions other files call; engine.h has the rest of them.
 void SetStreamingContext(void);                      // picks music or ambience and records it in
                                                      // gGameAudioStreamContext
 #define AUD_PLAYLIST_MUSIC 13           // the music's play list (Gaud_StartMusic)

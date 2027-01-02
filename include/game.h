@@ -489,7 +489,7 @@ void GameEffects_SetSuperSlowMo(u8 on, f32 amount, int ePlayerID);
 void GameEffects_UpdateGameEffects(int PlayerID);
 void GameEffects_VibrateControllerForHeartbeat(int PlayerID);
 u8   GameEffects_SkipOtherCommentary(void);
-u8   GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted);
+u8   GameEffects_ScriptedGBDidIt(PhysicsBall_t* ball, int ePlayerID, u8 predicted);
 void GameEffects_Pause(u8 pauseOn);
 f32  GameEffects_GetLetterboxHeight(void);
 u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c
@@ -569,7 +569,7 @@ s32  GM_GetHonors(void);                                    // the player to pla
 s32  GM_GetSecondHonors(void);                              // the player after that one
 void GM_InitBallsToTee(void);
 void GM_SetupGolfer_IfAllWaiting(void);
-u8   GM_IsBallOOB(int PlayerID, Ball* ball);
+u8   GM_IsBallOOB(int PlayerID, PhysicsBall_t* ball);
 void GM_Pick_PlayOffHole(void);
 u8   GM_CheckForBallInHole(int PlayerID);
 u8   GM_RenderBallTarget(int PlayerID);
