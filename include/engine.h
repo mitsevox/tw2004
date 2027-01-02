@@ -354,7 +354,7 @@ typedef struct TexGXObj {
 LAYOUT_ASSERT(TexGXObj, 0x40);
 
 // A row of a bank's pGXTluts (0x18 bytes): a texture's GX palette object, loaded with GXLoadTlut when
-// its nPalette is not -1 (ShaderObjectsData fn_800738DC).
+// its nPalette is not -1 (ShaderData_SetTexture).
 typedef struct TexGXTlut {
     GXTlutObj tlut;             // 0x00
     u8   unkC[0x18 - 0xC];

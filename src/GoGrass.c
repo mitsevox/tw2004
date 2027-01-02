@@ -7,7 +7,7 @@
 // first, and the terrain's grass is rendered from above into a 256 x 256 texture (Ter_RenderGrass)
 // that colours the blades. After the hole is drawn the buffers are drawn with the shader's
 // parameters (sway, fade with distance). HwsRender_IsGrassAllowed turns the grass off in split
-// screen and with four players (three on course 14's hole 11).
+// screen and with four players (three on Torrey Pines' 12th hole).
 
 #include "game_types.h"
 #include "platform.h"
@@ -488,7 +488,7 @@ static void GrassRender_vBuildAndUploadOneTimeData(void) {
     f32 fZ;
 
     TG_iFindTextureGroupAndTexture(uHash, &gpGrassMgr->pBank, &gpGrassMgr->pTex);
-    fn_800738DC(gpGrassMgr->pBank, gpGrassMgr->pTex, 1);
+    ShaderData_SetTexture(gpGrassMgr->pBank, gpGrassMgr->pTex, 1);
     GXLoadTexObj(&gGrassTopTexObj, 2);
     GXSetNumTexGens(2);
     GXSetNumTevStages(3);

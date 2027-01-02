@@ -117,11 +117,12 @@ LAYOUT_ASSERT(SkinChannel, 0x10);
 #define SKINCHANNEL_SKIN_MATRICES  (SKINCHANNEL_OVERRIDE | SKINCHANNEL_MATRICES)
                                             // it stands for the skin's matrices
 
-// A drawing pass of a geom: how many of the channels each draw lists are this pass's.
+// A drawing pass of a geom.
 typedef struct SkinPass {
     s8   nUnread;               // 0x0
-    s8   nChannels;             // 0x1  how many of a draw's channels this pass uses
+    s8   nChannels;             // 0x1  how many channels it draws from
 } SkinPass;
+LAYOUT_ASSERT(SkinPass, 2);
 
 // The passes a geom is drawn in, one material each.
 typedef struct SkinPassList {
@@ -206,6 +207,7 @@ LAYOUT_ASSERT(SkinMaterial, 0x1C);
 typedef struct SkinBlock {
     u8   aUnread[0x50];
 } SkinBlock;
+LAYOUT_ASSERT(SkinBlock, 0x50);
 
 // A skin's description (SkinModel.pDesc), as loaded from its file.
 typedef struct SkinDesc {
@@ -446,6 +448,7 @@ typedef struct HwsDrawState {
     SkinChannelRefs* pOtherRefs;    // 0x4C  the second; not read
     s32  nUnread;               // 0x50  cleared by HwsRender_End
 } HwsDrawState;
+LAYOUT_ASSERT(HwsDrawState, 0x54);
 
 // The GameCube skin renderer's state (hwsRender_Gc.c).
 typedef struct HwsRenderState {
@@ -456,8 +459,6 @@ typedef struct HwsRenderState {
     HwsDrawState draw;          // 0x10
 } HwsRenderState;
 LAYOUT_ASSERT(HwsRenderState, 0x64);
-
-extern f32 gHwsTexMtx[3][4];        // the texture matrix HwsRender_DrawGeom loads for a textured pass
 
 // The sliders of CharSliders.c. A slider's value runs 0..1. It scales bones and weights the skin's
 // morph targets, each over a range of the value.
@@ -562,15 +563,16 @@ typedef struct SkinIter {
                                 //      gSkinOptionChannelIterFuncs
     u8   bValid;                // 0x4  0: past the end
     u8   unk5[3];
-    SkinChannel* pCur;          // 0x8  the channel it is at (a SkinGeom with gSkinGeomIterFuncs)
+    void* pCur;                 // 0x8  the SkinChannel it is at (the SkinGeom with gSkinGeomIterFuncs)
     s32  nCur;                  // 0xC  and its number
 } SkinIter;
+LAYOUT_ASSERT(SkinIter, 0x10);
 
-// Goes over the channels of a geom's first draw, in every pass (SkinChannelIter_Init).
+// Goes over the channels a geom lists (SkinChannelIter_Init).
 typedef struct SkinChannelIter {
     SkinIter iter;              // 0x00
     SkinDesc* pDesc;            // 0x10
-    SkinGeom* pEntry;           // 0x14
+    SkinGeom* pGeom;            // 0x14
     s32  nCount;                // 0x18  the channels of its passes added up (1 without a pass list)
     s32  nStep;                 // 0x1C  -1 before the first step
 } SkinChannelIter;
@@ -587,6 +589,7 @@ typedef struct SkinOptionIter {
                                 //       it goes over geoms)
     SkinChannelIter channelIter;    // 0x20  what pChannelIter points at
 } SkinOptionIter;
+LAYOUT_ASSERT(SkinOptionIter, 0x40);
 
 // hwsBurn.c's state for one SkinDesc (HwsBurn_Create makes it, HwsBurn_Destroy frees it): what the
 // burnt description keeps of each of its arrays, as a bit per entry, a list of the kept entries
@@ -596,8 +599,8 @@ typedef struct HwsBurn {
     HwsOverrideTable* pOverride; // 0x04  channel data used instead of the description's
                                  //       (HwsBurn_SetOverrideTable)
     s32  nParts;                // 0x08  pDesc->nParts
-    s32* aVariant;              // 0x0C  per part: its variant, -1 all (HwsBurn_SetPartVariant)
-    s32* aOption;               // 0x10  per part: its option, -1 all (HwsBurn_SetPartOption)
+    s32* aVariants;             // 0x0C  per part: its variant, -1 all (HwsBurn_SetPartVariant)
+    s32* aOptions;              // 0x10  per part: its option, -1 all (HwsBurn_SetPartOption)
     u8   unk14[4];
     s32  nMorphs;               // 0x18  SkinMorph_GetNumTargets(pDesc)
     s32* aDroppedMorphs;        // 0x1C  per morph target: leave it out (HwsBurn_DropMorphTarget)
@@ -636,6 +639,7 @@ typedef struct SkinIterArgs {
     SkinDesc* pDesc;            // 0x0
     s32  nEntry;                // 0x4
 } SkinIterArgs;
+LAYOUT_ASSERT(SkinIterArgs, 8);
 
 // An entry of the lists SkinPart_ListChosenTextures and SkinPart_ListAllTextures build: each name code once.
 typedef struct SkinListEntry {
@@ -815,7 +819,7 @@ u8    HwsRender_IsGrassAllowed(void);           // may the grass be drawn with t
 u8    HwsRender_IsMorphAnimAllowed(void);       // and the morph animations
 void  HwsRender_InitHole(void);
 void  HwsRender_ShutdownHole(void);
-void  HwsRender_AllocVertexBuffer(int bSplitScreen);
+void  HwsRender_AllocVertexBuffer(int bLarge);
 void  HwsRender_FreeVertexBuffer(void);
 void  HwsRender_Begin(int nUnused);             // around drawing a skin, with the next three
 void  HwsRender_End(void);
@@ -874,16 +878,15 @@ void  HwsOverrideTable_SetChannel(HwsOverrideTable* pTable, int nChannel, void* 
 void* HwsOverrideTable_AllocChannel(HwsMemBlock* pBlock, HwsOverrideTable* pTable, int nChannel,
                                     u8 bKeep);
 
-// hwsBurn.c: pfn is called with pSkin on each SkinDesc.pMaterialEntries entry the burn copies; HwsBurn_Burn
-// makes the burnt skin's description.
+// hwsBurn.c: makes a new skin description with only what the chosen look needs.
 HwsBurn* HwsBurn_Create(SkinDesc* pDesc);
 void  HwsBurn_Destroy(HwsBurn* pBurn);
-void  HwsBurn_SetMaterialCallback(HwsBurn* pBurn, void (*pfn)(Skin* pSkin, SkinMaterialEntry* pEntry),
-                                  Skin* pSkin);
+void  HwsBurn_SetMaterialCallback(HwsBurn* pBurn,
+                                  void (*pfnCallback)(Skin* pSkin, SkinMaterialEntry* pEntry), Skin* pSkin);
 void  HwsBurn_SetPartVariant(HwsBurn* pBurn, int nPart, s32 nVariant);
 void  HwsBurn_SetPartOption(HwsBurn* pBurn, int nPart, s32 nOption);
-void  HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pOverride);
-void  HwsBurn_DropMorphTarget(HwsBurn* pBurn, int n);
+void  HwsBurn_SetOverrideTable(HwsBurn* pBurn, HwsOverrideTable* pTable);
+void  HwsBurn_DropMorphTarget(HwsBurn* pBurn, int nMorph);
 SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 
 // SkinBurn.c: shrinks a skin to the look chosen for it.
