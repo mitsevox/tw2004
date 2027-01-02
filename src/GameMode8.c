@@ -578,9 +578,9 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
     gSpeedGolfEventLogCount = 0;
 }
 
-// Golfer state 25, update: the countdown (nSGTimer) runs; player 0 triggers event 0x44 once (nSGFlags
-// bit 12) and plays comment 0x27 with 59 frames left. At 0 player 0 shows "go" (SpeedGolf_ShowGo),
-// starts the clock (message 17, 2), plays comment 0x26 and triggers event 0x45; every player then
+// Golfer state 25, update: the countdown (nSGTimer) runs; player 0 triggers kEventID_SpeedgolfReady once
+// (nSGFlags bit 12) and plays comment 0x27 with 59 frames left. At 0 player 0 shows "go" (SpeedGolf_ShowGo),
+// starts the clock (message 17, 2), plays comment 0x26 and triggers kEventID_SpeedgolfGo; every player then
 // gets 44 frames with bit 2 in place of bit 1 (SpeedGolfPoints_ClearStartFlags ends them in mode 7)
 // and goes to the shot setup (state 2) with the swing HUD on.
 static void SpeedGolf_CountdownUpdate(int nPlayer) {
@@ -594,7 +594,7 @@ static void SpeedGolf_CountdownUpdate(int nPlayer) {
                 SpeedGolf_ShowGo();
                 GameModeSkillZoneTimed_SetHudClock(2);
                 SpeedGolf_StartComment(0x26, COMMENT_PLAY_NOW);
-                EVENT_Trigger(nPlayer, 0x45, 0, 0);
+                EVENT_Trigger(nPlayer, kEventID_SpeedgolfGo, 0, 0);
             }
             gPlayers[nPlayer].nSGTimer = 44;
             gPlayers[nPlayer].nSGFlags ^= 6;
@@ -604,7 +604,7 @@ static void SpeedGolf_CountdownUpdate(int nPlayer) {
     } else if (nPlayer == 0) {
         if (!(gPlayers[nPlayer].nSGFlags & 0x1000)) {
             gPlayers[nPlayer].nSGFlags |= 0x1000;
-            EVENT_Trigger(nPlayer, 0x44, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_SpeedgolfReady, 0, 0);
         }
     }
 }
@@ -1959,7 +1959,8 @@ static void SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir) {
     GameMsg_Send2Ints(GAMEMSG_SPEED_GOLF_BALL_DIRECTION, nSlot, nDir);
 }
 
-// Game message 16 with 2: "go" as the countdown ends (SpeedGolf_CountdownUpdate, with event 0x45).
+// Game message 16 with 2: "go" as the countdown ends (SpeedGolf_CountdownUpdate, with
+// kEventID_SpeedgolfGo).
 static void SpeedGolf_ShowGo(void) {
     GameMsg_SendInt(GAMEMSG_SPEED_GOLF_COUNTDOWN, 2);
 }

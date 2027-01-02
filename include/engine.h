@@ -2160,6 +2160,8 @@ typedef enum EVENTID_e {
     kEventID_LeaderboardDisplay = 65,       // a mode's own scorecard is shown (GameUI.c)
     EVENT_UNLOCKED_NEW_CHARACTER = 66,
     EVENT_UNLOCKED_NEW_COURSE = 67,
+    kEventID_SpeedgolfReady = 68,           // speed golf's countdown before a hole runs; does nothing
+    kEventID_SpeedgolfGo = 69,              // the countdown is over; does nothing
     kEventID_ScoreCardDone = 70,            // the end-of-hole scorecard was closed (GameUI.c)
     kEventID_NewAnimationPlayed = 72,   // a golfer starts a clip (char_state.c); nArg: eIGSkaStates
     kEventID_FlyByEvent = 74,           // a flyover of the hole starts
