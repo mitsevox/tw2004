@@ -742,35 +742,35 @@ void  SKN_Free(Skin* pSKN);
 void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
 void  CharacterRender_StartNewFrame(void);
 void  CharacterRender_RenderSetup(u32 flags);
-void  SKN_PoseCharacter(Character* pChar, int nUnused);
-void  SKN_DrawCharacter(Character* pChar, u32 uFlags);  // SKIN_DRAW_*
-void  SKN_DrawCharacterParts(Character* pChar);         // all but the shadow, with its club's
-void  SKN_DrawClubParts(Character* pChar);
-void  SKN_InitTris(void);                               // SKN_DrawBoneTri's meshes
-void  SKN_ShutdownTris(void);
-void  SKN_DrawBoneTris(int nView);
+void  CharacterRender_PreRender(Character* pCharacter, u32 flags);
+void  CharacterRender_Render(Character* pCharacter, u32 flags);    // SKIN_DRAW_*
+void  CharacterRender_DrawParts(Character* pChar);      // all but the shadow, with its club's
+void  CharacterRender_DrawClubParts(Character* pChar);
+void  CharacterRender_InitModule(void);                 // the bone lines' mesh objects
+void  CharacterRender_CloseModule(void);
+void  CharacterRender_DrawBoneLines(int nView);
 
 // CharRend.c's render wrappers: the viewport, and the lights an environment lights the scene with.
 void  RC_ApplyCurrentViewport(void);                    // draw to the current render context's viewport
 void  LI_vApplyLightingEnvironment(struct LI_SLightingEnvironment* spLightingEnvironment_p);
 
-// SKN_DrawCharacter's uFlags.
+// CharacterRender_Render's flags.
 #define SKIN_DRAW_SHADOW       2        // only the "shadow" parts
 #define SKIN_DRAW_LIGHT_SET_3  4        // lit by LF_ENV_DEFAULT, not by the course's lighting;
                                         // Character_RenderAll then draws golfers only
 
-// SKN_DrawBoneTri's triangles: per view a mesh object and three vertices' positions, texture
-// coordinates, colors and indices.
-typedef struct SkinTris {
+// CharacterRender_DrawBoneLine's lines: per view a mesh object and three vertices' positions, texture
+// coordinates, colors and indices (the last two vertices are the same point).
+typedef struct CharBoneLines {
     ShaderObject aMesh[VIEWCONTROLLER_NUM_COURSE_VIEWS];       // 0x00
     f32  aPositions[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][3];    // 0x50
     f32  aUVs[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][2];          // 0x98
     u8   aColors[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][4];       // 0xC8
     u16  aIndices[VIEWCONTROLLER_NUM_COURSE_VIEWS][3];         // 0xE0
     u8   unkEC[4];
-} SkinTris;
-LAYOUT_ASSERT(SkinTris, 0xF0);
-extern SkinTris gSkinBoneTris;
+} CharBoneLines;
+LAYOUT_ASSERT(CharBoneLines, 0xF0);
+extern CharBoneLines gCharRendBoneLines;
 
 // A buffer SKN_Shutdown frees; nothing allocates it, and its two counts are only ever cleared.
 extern void* gpSkinFrameBuffer;

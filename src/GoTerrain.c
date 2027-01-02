@@ -287,7 +287,6 @@ static void Ter_SetDrawState(void) {
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
     for (i = 0; i < 4; i++) {
-        // fake match: 26.52f * 60.0f is one bit above the literal 1591.2f
         f32 fPeriod = 26.52f * 60.0f * (5.5f + (f32)i) / 1000.0f;
 
         wave.aUnreadWaves[i] =
@@ -307,8 +306,8 @@ static f32 GoTerrain_OrderConstants3(f32 x) {   // fake match: never called, ord
     return 0.375f * x + 4.15f * (10.0f + x);
 }
 
-// Draws the terrain in view nView: notes where the camera is and which way it looks, sorts the ground
-// and objects in view into lists, then draws the panorama, the ground and the objects.
+// Draws the terrain in view nView: notes where the camera is and which way it looks, draws panorama
+// list 0, sorts the ground and objects in view into lists and draws those, panorama list 2 among them.
 static void Ter_DrawView(UObjModelRoot* pHoleData, int nView) {
     int i;
     CA_SCamera* pLens;
@@ -1240,7 +1239,7 @@ static void Ter_DrawPatchGround(UObjMesh* pGround, s32 eClipMethod, s32 nLayer, 
     bAlphaTest = 0;
     bLake = 0;
     uPinBit = 1 << Game_CurrentPinSet();
-    uOtherPins = ~(uPinBit | uPinBit) & TER_PATCH_F1_PINS;
+    uOtherPins = ~uPinBit & TER_PATCH_F1_PINS;
     if (nLayer >= 1 && nLayer <= 2 && fDistance > 100.0f * gTerRenderer.fFOVScale
         && !(Ter_GetMeshFlags(pGround, 0) & TER_GROUND_F0_ANY_DISTANCE)) {
         return;
@@ -1320,7 +1319,7 @@ static void Ter_DrawPatchGround(UObjMesh* pGround, s32 eClipMethod, s32 nLayer, 
             RenderState_SetCameraMatrices();
             RenderState_Flush();
         }
-        Ter_GetMeshNext(pMesh);
+        pMesh = Ter_GetMeshNext(pMesh);
     }
     if (bAlphaTest) {
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 1);
@@ -1467,7 +1466,7 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
         bZWrite = 1;
     }
     if (fAlpha != gTerLastObjectAlpha || (s8)bZWrite != gTerLastZWrite || bForce) {
-        if (1.0f == fAlpha) {
+        if (fAlpha == 1.0f) {
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, nAlphaRef);
             RenderState_ChangeDrawFlags(DS_DRAW_BLENDED,
                                         ((uFlags & DS_DRAW_BLENDED) ? DS_DRAW_BLENDED : 0)
@@ -2066,7 +2065,7 @@ u8 Ter_ParseCupActor(TStreamData* pObject) {
     if (gTerRenderer.pCourse != NULL) {
         if (GM_Currently_SkillZoneMode()) {
             GameModeSkillZoneBase_AddCup(pPin->vPos[0], pPin->vPos[1], pPin->vPos[2]);
-        } else if (0.0f != gTerRenderer.pCourse->pin[pPin->nIndex].w) {
+        } else if (gTerRenderer.pCourse->pin[pPin->nIndex].w != 0.0f) {
             pPin->vPos[0] = gTerRenderer.pCourse->pin[pPin->nIndex].x;
             pPin->vPos[1] = gTerRenderer.pCourse->pin[pPin->nIndex].y;
             pPin->vPos[2] = gTerRenderer.pCourse->pin[pPin->nIndex].z;
@@ -2105,7 +2104,8 @@ void Ter_OrientFlagForWindDirection(void) {
         if (nClip < 0) {
             nClip = 0;
         }
-        Character_PlayClip(pFlag, Char_SetClip(pFlag, 3, SKAEMOTION_NEUTRAL, aClips[nClip]), 1, 0.0f);
+        Character_PlayClip(pFlag, Char_SetClip(pFlag, IGSKA_IDLE, SKAEMOTION_NEUTRAL, aClips[nClip]), 1,
+                           0.0f);
     }
 }
 

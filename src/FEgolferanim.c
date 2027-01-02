@@ -825,11 +825,11 @@ void FE_vUpdateGolferAll(void) {
         CharacterRender_StartNewFrame();
         Character_UpdateAnimation(gpCrAPState->pShown->pChar, 1, 1.0f / 60.0f);
         if (gpCrAPState->pShown->pChar->bPosed == 0) {
-            SKN_PoseCharacter(gpCrAPState->pShown->pChar, 0);
+            CharacterRender_PreRender(gpCrAPState->pShown->pChar, 0);
         }
         LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
         if (gpCrAPState->pShown->pChar->pCourseLights != NULL) {
-            pLight = &gpCrAPState->pShown->pChar->pCourseLights[COURSE_NA];
+            pLight = &gpCrAPState->pShown->pChar->pCourseLights[LIGHTPARAMS_FRONT_END];
             if (gpCrAPState->nScreenKind == CRAP_SCREEN_DIMMABLE && gpCrAPState->bDimmed) {
                 Mem_set(&unlit, 0, sizeof(unlit));
                 LF_vSetLightModifiers(&unlit);
@@ -998,9 +998,9 @@ static void FE_RenderGolfer(u8 bOffscreen) {
         }
         RenderState_Flush();
         if (gpCrAPState->nRenderState == CRAP_RENDER_GOLFER) {
-            SKN_DrawCharacterParts(gpCrAPState->pShown->pChar);
+            CharacterRender_DrawParts(gpCrAPState->pShown->pChar);
         } else if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
-            SKN_DrawClubParts(gpCrAPState->pShown->pChar);
+            CharacterRender_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
         RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,

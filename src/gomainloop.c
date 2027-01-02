@@ -656,7 +656,7 @@ static void GO_vRenderInGame(void) {
         }
         GO_RunViewResumeHooks();
         Character_PreRenderAll();
-        SKN_DrawBoneTris(viewport);
+        CharacterRender_DrawBoneLines(viewport);
         // The shadow of the golfer the view follows is drawn into the shadow texture here, and laid on the
         // ground once the characters are drawn, when it is in view, unless the golfer is hidden or not drawn
         // or the view's camera leaves the golfer out. Character_ClipTest puts every other golfer out of view.
