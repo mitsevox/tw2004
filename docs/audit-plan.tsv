@@ -106,7 +106,7 @@ order	area	file	task	scope	state
 104	Golfers	Target.c	whole-file review	the whole file	done
 105	Golfers	stateFunc.c	chunk 1/3	stateFunc_StrippedFn .. STATEFUNC_ReplaySwingUpdate	done
 106	Golfers	stateFunc.c	chunk 2/3	STATEFUNC_ReplaySwingExit .. STATEFUNC_FadeToTapInInit	done
-107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. LLMath_Subtract3	open
+107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. LLMath_Subtract3	done
 108	Golfers	stateFunc.c	whole-file review	the whole file	open
 109	Characters	hwsMaterial_Gc.c	pass	the whole file	done
 110	Characters	hwsOverride_Gc.c	pass	the whole file	done
