@@ -1014,9 +1014,9 @@ static f32 PGATourSimulation_OrderConstants(f32 x) {
     return 0.0f;
 }
 
-// Simulates an entrant's strokes on a hole, 1 to 10: the pro's scoring average for the hole's par, scaled
-// so that the pro's average round on this course comes to a quarter of the entrant's four-round target,
-// plus a normal random spread that grows with the par. The player's own holes are never simulated.
+// Simulates an entrant's strokes on a hole, 1 to GM_STROKE_LIMIT: the pro's scoring average for the hole's
+// par, scaled so that the pro's average round on this course comes to a quarter of the entrant's four-round
+// target, plus a normal random spread that grows with the par. The player's own holes are never simulated.
 static void GM_PgaTourSim_SimEntrantScoresOnHole(PlayerNumber_t userID, int round, int entrantID,
                                                  int holeNum) {
     PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
@@ -1082,7 +1082,7 @@ static s32 TotalEntrantHoleScores(int entrantID) {
 // entrant's four-round target, give or take a normal random number of at most 3 strokes; in the last, what
 // is left of the four-round target. Strokes come off holes from a random one on, or go on them, until the
 // round adds up: a hole in one is made this way only very rarely, a hole of 7 or more only rarely, and no
-// hole goes over 10.
+// hole goes over GM_STROKE_LIMIT.
 static void GM_PgaTourSim_SimAdjustEntrantScores(PlayerNumber_t userID, int entrantID, int round) {
     PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
     PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
@@ -1129,7 +1129,7 @@ static void GM_PgaTourSim_SimAdjustEntrantScores(PlayerNumber_t userID, int entr
         u8 adjusted = 0;
 
         while (!adjusted) {
-            if (pEntrant_NonMC->nHoleStrokes[holeNum] < 10) {
+            if (pEntrant_NonMC->nHoleStrokes[holeNum] < GM_STROKE_LIMIT) {
                 if (pEntrant_NonMC->nHoleStrokes[holeNum] >= 6) {
                     if (Misc_RandFuncf(RANDOM_GAME) < 0.01f) {
                         adjusted = 1;

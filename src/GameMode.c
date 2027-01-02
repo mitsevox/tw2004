@@ -58,7 +58,8 @@ void GM_InitModule_PostDataStream(void) {
     gpGame->pfnStartGamePostData();
 }
 
-// The round is over: shuts down the mode, the HUD and what the round loaded for the modes.
+// The round is over: shuts down the mode and stops the controllers' vibration (GUI_DeInit). The last four
+// calls are of empty functions.
 void GM_DeInitModule(void) {
     gpGame->pfnShutdown();
     GUI_DeInit();
@@ -543,9 +544,10 @@ int GM_DoPreshotAnimation(int index) {
 
 // Whether the golfer reacts to the shot. Never within 40 yards of the tee on Wallaby Creek's 11th, nor from
 // a tee while still in the animation that watches the ball, nor when the animation would end somewhere
-// the golfer can't stand: out of bounds, water or a steep drop. After a gimme only the best reaction is
-// shown. During a GameBreaker there always is one, and in a replay when the golfer has a clip for it.
-// Otherwise it is a matter of chance, but the two best reactions are certain.
+// the golfer can't stand: out of bounds, in water, on ground a ball can't lie on, or more than 0.2 yards down
+// a slope steeper than one in ten. After a gimme only the best reaction is shown. During a GameBreaker there
+// always is one, and in a replay when the golfer has a clip for it. Otherwise it is a matter of chance, but
+// the two best reactions are certain.
 int GM_ShowPostShotAnimation(int index) {
     f32          endOfAnimPos[4];
     f32          supportingNormal[4];
