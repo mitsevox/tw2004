@@ -76,9 +76,9 @@ order	area	file	task	scope	state
 73	Audio	hlaudtrack.c	pass	the whole file	done
 74	Audio	hlaudsession.c	pass	the whole file	done
 75	Audio	hlaudtrackstm.c	pass	the whole file	done
-76	Audio	AudEngine.c	pass	the whole file	open
-76	Audio	AudMic.c	pass	the whole file	open
-76	Audio	GameAudio.c	chunk 1/3	FirstFrameInit .. Gaud_ExitFE	open
+76	Audio	AudEngine.c	pass	the whole file	done
+76	Audio	AudMic.c	pass	the whole file	done
+76	Audio	GameAudio.c	chunk 1/3	FirstFrameInit .. Gaud_ExitFE	done
 77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	open
 78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Aud_SesTmplOvrTrackRvbMode	open
 79	Audio	GameAudio.c	whole-file review	the whole file	open

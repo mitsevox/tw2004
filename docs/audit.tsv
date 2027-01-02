@@ -3,9 +3,9 @@ AI_Core.c	done	3e22b808	claude-review
 AnalysisUtilities.c	done	e8add4c9	claude-review
 AnimBlender.c	done	c8969e8d	claude-review
 AnimStream.c	open		
-AudEngine.c	open		
+AudEngine.c	done	53562671	claude-review
 AudLock.c	done	4ed54ddb	claude-review
-AudMic.c	open		
+AudMic.c	done	53562671	claude-review
 AudReverb.c	done	3f00e6af	claude-review
 Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
