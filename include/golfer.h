@@ -206,6 +206,7 @@ enum {
 };
 
 #define SWING_MAX_POWER_BOOST   8
+#define SWING_MAX_SPIN_BOOST    20
 #define SWING_NUM_STICK_SAMPLES 25
 #define SWING_MAX_TRAIL_POINTS  25
 
@@ -273,7 +274,7 @@ typedef struct SW_sSwingData {
     u8   bSpun;                 // 0x60C  } only set to 0
     u8   bSpinning;             // 0x60D  }
     u8   unk60E[2];
-    s32  iSpinBoost;            // 0x610  how much spin was asked for, 0..20
+    s32  iSpinBoost;            // 0x610  how much spin was asked for, up to SWING_MAX_SPIN_BOOST
     s32  iSpinCtrlX;            // 0x614  } the stick as the spin was asked for
     s32  iSpinCtrlY;            // 0x618  }
     f32  fForwardSpin;          // 0x61C  } the spin asked for: a human's from the spin stick (Y, sign
@@ -1190,9 +1191,9 @@ GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
 int  GolferStats_GetStatIndexFromModelID(int modelID); // the gGolferTable row with that modelID, -1 none
 int  Game_GetCurHoleNum(void);
 f32  SW_GetSpinScale(s8 nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
-f32  SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer);       // Swing.c
+f32  SW_vGetNonPowerAttributeAffectedShotPower(int PlayerID);      // Swing.c
 void SW_KillVibration(int PlayerID);      // stops the pad rumble (Swing.c)
-void SW_vClearBoosts(int nPlayer);  // Swing.c
+void SW_vClearBoosts(int PlayerID);  // Swing.c
 
 u8   EXPERT_ClubAvailable(int nPlayer, int club, int type);
 int  EXPERT_FindAnyClub(int nPlayer, int type);
@@ -1251,10 +1252,10 @@ void AICore_PhantomImpartKnowledge(int PlayerID);
 void AICore_PhantomGiveItToMeNow(int PlayerID);
 s8   PLR_GetStat(Player* pPlayer, int stat, int type);
 u8   PLR_IsHumanController(int controller);
-f32  SW_vGetHookSlice(int nPlayer);          // Swing.c
-f32  SW_vGetMishitAngle(int nPlayer);          // Swing.c
-int  SW_fGetBoostMagnitude(int nPlayer);          // Swing.c
-int  SW_fGetSpinMagnitude(int nPlayer);          // Swing.c
+f32  SW_vGetHookSlice(int PlayerID);         // Swing.c
+f32  SW_vGetMishitAngle(int PlayerID);         // Swing.c
+int  SW_fGetBoostMagnitude(int iPlayerID);        // Swing.c
+int  SW_fGetSpinMagnitude(int iPlayerID);        // Swing.c
 void SW_vInitModule(void);
 void SW_vCloseModule(void);
 void SW_UpdateVibration(int PlayerID);
@@ -1265,8 +1266,8 @@ void SW_vSetDisplayBoostUI(int PlayerID, int bDisplay);
 void SW_vUIRender2D(int PlayerID);
 void SW_vUIRender3D(int PlayerID);
 void SW_vImpact(int PlayerID);
-void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
-void SW_vCloseSpinWindow(int nPlayer);
+void SW_vGetCurrentSpin(int PlayerID, f32* fpSide, f32* fpForward);
+void SW_vCloseSpinWindow(int PlayerID);
 f32  Vec4_LengthSqClamped(f32* pV);
 u8   PLR_HoledOutNotConceded(int PlayerID);
 u8   PLR_IsAITeam(int teamID);

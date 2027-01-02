@@ -22,6 +22,9 @@
 #define SWING_STICK_LET_GO_MIN  64
 #define SWING_STICK_LET_GO_MAX  192
 
+// A stick further than this from its center is all the way out.
+#define SWING_STICK_ALL_THE_WAY 93.0f
+
 // The swing module's data (gpSwing): the club trail's textures, meshes and vertex buffers, and the
 // tuning values.
 typedef struct SW_sSwingMgr {
@@ -66,62 +69,70 @@ typedef struct SW_sSwingMgr {
 } SW_sSwingMgr;
 LAYOUT_ASSERT(SW_sSwingMgr, 0x128);
 
-// Rows of gSwingAttributeTable, in pairs (threshold, scale) unless noted.
-enum {
-    ROW_DRIVING     = 0,    // driving accuracy: clubs 0-8
-    ROW_STRIKING_A  = 2,    // ball striking: clubs 9-12
-    ROW_STRIKING_B  = 4,    // 13-16
-    ROW_STRIKING_C  = 6,    // 17-24
-    ROW_DRIVING_PWR = 8,    // distance lost to error, driving
-    ROW_RECOVERY    = 10,
-    ROW_RECOVERY_PWR = 12,
-    ROW_APPROACH_A  = 14,   // pitches
-    ROW_APPROACH_B  = 16,   // chips
-    ROW_PUTTING     = 20,
-    ROW_BOOST       = 24,   // single: power per boost step
-    ROW_RUMBLE      = 25,   // single: rumble frames per unit of error
-    ROW_SPIN        = 26    // single: spin scale
-};
+// The columns of gSwingAttributeTable. A miss smaller than the window is cut down to the scale's share of
+// itself; the _POWER ones are for the power a miss costs, the others for the miss itself.
+typedef enum SW_eAttributeType {
+    SW_ATTRIB_DRIVING_WINDOW = 0,           // the drivers and woods
+    SW_ATTRIB_DRIVING_SCALE,
+    SW_ATTRIB_LONG_IRON_WINDOW,             // the 1 to 4 irons
+    SW_ATTRIB_LONG_IRON_SCALE,
+    SW_ATTRIB_MIDDLE_IRON_WINDOW,           // the 5 to 8 irons
+    SW_ATTRIB_MIDDLE_IRON_SCALE,
+    SW_ATTRIB_SHORT_IRON_WINDOW,            // the 9 iron and the wedges
+    SW_ATTRIB_SHORT_IRON_SCALE,
+    SW_ATTRIB_DRIVING_POWER_WINDOW,         // full swings and punches, except where recovery counts
+    SW_ATTRIB_DRIVING_POWER_SCALE,
+    SW_ATTRIB_RECOVERY_WINDOW,              // from sand or rough (not thick rough), and a flop
+    SW_ATTRIB_RECOVERY_SCALE,
+    SW_ATTRIB_RECOVERY_POWER_WINDOW,
+    SW_ATTRIB_RECOVERY_POWER_SCALE,
+    SW_ATTRIB_PITCH_WINDOW,
+    SW_ATTRIB_PITCH_SCALE,
+    SW_ATTRIB_CHIP_WINDOW,
+    SW_ATTRIB_CHIP_SCALE,
+    SW_ATTRIB_PUTT_WINDOW = 20,
+    SW_ATTRIB_PUTT_SCALE,
+    SW_ATTRIB_BOOST_FACTOR = 24,            // the power a step of the power boost adds
+    SW_ATTRIB_VIBRATION_FACTOR,             // the frames of rumble for a miss of a radian
+    SW_ATTRIB_SPIN_FACTOR,                  // the share of full spin
+    SW_NUM_ATTRIBS
+} SW_eAttributeType;
 
-// A table row interpolated by an attribute: 0..100 between the first two columns, 100..110
-// between the last two.
-#define TABLE_AT(row, attr)                                                                    \
-    ((attr) <= 100                                                                             \
-         ? gSwingAttributeTable[0][row] + ((f32)(attr) / 100.0f) *                                \
-               (gSwingAttributeTable[1][row] - gSwingAttributeTable[0][row])                         \
-         : gSwingAttributeTable[1][row] + (((f32)(attr) - 100.0f) / 10.0f) *                      \
-               (gSwingAttributeTable[2][row] - gSwingAttributeTable[1][row]))
+// What a golfer's attribute, stat, is worth in column attrib.
+#define SW_ATTRIB_VALUE(attrib, stat)                                                                      \
+    ((stat) <= 100                                                                                         \
+         ? gSwingAttributeTable[0][attrib] + ((f32)(stat) / 100.0f) *                                      \
+               (gSwingAttributeTable[1][attrib] - gSwingAttributeTable[0][attrib])                         \
+         : gSwingAttributeTable[1][attrib] + (((f32)(stat) - 100.0f) / 10.0f) *                            \
+               (gSwingAttributeTable[2][attrib] - gSwingAttributeTable[1][attrib]))
 
-// Two rows at once (threshold and scale), one branch on the attribute.
-#define TABLE_PAIR(rowT, rowS, attr, outT, outS)                                               \
-    if ((attr) <= 100) {                                                                       \
-        f32 t = (f32)(attr) / 100.0f;                                                          \
-        outT = gSwingAttributeTable[0][rowT] +                                                    \
-               t * (gSwingAttributeTable[1][rowT] - gSwingAttributeTable[0][rowT]);                  \
-        outS = gSwingAttributeTable[0][rowS] +                                                    \
-               t * (gSwingAttributeTable[1][rowS] - gSwingAttributeTable[0][rowS]);                  \
-    } else {                                                                                   \
-        f32 t = ((f32)(attr) - 100.0f) / 10.0f;                                                \
-        outT = gSwingAttributeTable[1][rowT] +                                                    \
-               t * (gSwingAttributeTable[2][rowT] - gSwingAttributeTable[1][rowT]);                  \
-        outS = gSwingAttributeTable[1][rowS] +                                                    \
-               t * (gSwingAttributeTable[2][rowS] - gSwingAttributeTable[1][rowS]);                  \
+// The same for a window and its scale together.
+#define SW_ATTRIB_WINDOW_AND_SCALE(windowAttrib, scaleAttrib, stat, fWindow, fScale)                       \
+    if ((stat) <= 100) {                                                                                   \
+        f32 fShare = (f32)(stat) / 100.0f;                                                                 \
+        fWindow = gSwingAttributeTable[0][windowAttrib] +                                                  \
+                  fShare * (gSwingAttributeTable[1][windowAttrib] - gSwingAttributeTable[0][windowAttrib]);\
+        fScale = gSwingAttributeTable[0][scaleAttrib] +                                                    \
+                 fShare * (gSwingAttributeTable[1][scaleAttrib] - gSwingAttributeTable[0][scaleAttrib]);   \
+    } else {                                                                                               \
+        f32 fShare = ((f32)(stat) - 100.0f) / 10.0f;                                                       \
+        fWindow = gSwingAttributeTable[1][windowAttrib] +                                                  \
+                  fShare * (gSwingAttributeTable[2][windowAttrib] - gSwingAttributeTable[1][windowAttrib]);\
+        fScale = gSwingAttributeTable[1][scaleAttrib] +                                                    \
+                 fShare * (gSwingAttributeTable[2][scaleAttrib] - gSwingAttributeTable[1][scaleAttrib]);   \
     }
 
-
-extern f32           __float_max[];              // FLT_MAX
-
-static void Character_Set162C(Character* pChar, f32 f);
-static f32 Character_GetBackswing(Character* pChar);
-static void Character_Set1630(Character* pChar, f32 f);
-static void Character_Set1634(Character* pChar, f32 f);
+static void  Character_SetUnread1(Character* pChar, f32 fUnread);
+static f32   Character_GetBackswing(Character* pChar);
+static void  Character_SetUnread2(Character* pChar, f32 fUnread);
+static void  Character_SetUnread3(Character* pChar, f32 fUnread);
 static void  SW_vGetClubDirection(int PlayerID, f32* vec);
 static f32   SW_vCalculateMishitAngle(int PlayerID);
 static void  SW_vGetStrokeDirection(int PlayerID, f32* vec);
-static f32   Math_Atan(f32 fTan);                     // atanf
-static void  SW_vImpactForOnline(int nPlayer);
-static void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // a - b
-static void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // a + b
+static f32   Math_Atan(f32 fTan);
+static void  SW_vImpactForOnline(int PlayerID);
+static void  LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
+static void  LLMath_Add(const f32* src1, const f32* src2, f32* dest);
 static void  SW_vUIInit(int PlayerID);
 static Controller_StickInfo* SW_vGetStickInfo(int PlayerID, int joyPad);
 static int   SW_vGetStickX(int PlayerID, Controller_StickInfo* info);
@@ -129,18 +140,18 @@ static int   SW_vGetStickY(int PlayerID, Controller_StickInfo* info);
 static f32   SW_vGetControllerTopOfSwing(SW_sSwingData* pSwingInfo);
 static f32   SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo);
 static void  SW_vSetSwingStrength(int PlayerID);
-static void  SW_vCheckForSwingBoost(int nPlayer);
+static void  SW_vCheckForSwingBoost(int PlayerID);
 static void  SW_vUIAdjustClub(Character* pCharacter, SW_sSwingData* pSwingInfo, int offsetX);
 static int   GM_GetCurrentLesson(void);
 static void  SW_vStateInitBackSwingFigit(int PlayerID);
 static f32   SW_vCalculateShotPower(int PlayerID);
 static f32   SW_fCalculateSliceAmount(s32* pClub, f32 fAngle);
-static f32   SW_fPowerAdjustForDraw(int nPlayer, f32 fPower);
-static f32   SW_fPowerBoostAdjustment(int nPlayer, f32 fPower);
-static void  SW_vUpdateSpinControl(int nPlayer);
-static void  SW_vCalculateSpinFactor(int nPlayer);
-static void  SW_vAdjustMishitFromAttribute(int nPlayer);
-static void  SW_vAdjustVibrationFromAttribute(int nPlayer);
+static f32   SW_fPowerAdjustForDraw(int PlayerID, f32 power);
+static f32   SW_fPowerBoostAdjustment(int PlayerID, f32 power);
+static void  SW_vUpdateSpinControl(int PlayerID);
+static void  SW_vCalculateSpinFactor(int PlayerID);
+static void  SW_vAdjustMishitFromAttribute(int PlayerID);
+static void  SW_vAdjustVibrationFromAttribute(int PlayerID);
 static u8    SW_vStateIdleSwing(int PlayerID);
 static u8    SW_vStateBackSwing(int PlayerID);
 static u8    SW_vStateBackSwingFigit(int PlayerID);
@@ -159,12 +170,12 @@ const s32 gClubCurve[CLUB_MAX_e] = {
 
 SW_sSwingMgr* gpSwing = &gSwingMgr;
 
-s32 gBoostSteps[SWING_MAX_POWER_BOOST] = {1, 2, 4, 6, 9, 12, 16, 20};  // power boost per level
+// The steps of power each level of the power boost is worth (SW_ATTRIB_BOOST_FACTOR).
+s32 gBoostSteps[SWING_MAX_POWER_BOOST] = {1, 2, 4, 6, 9, 12, 16, 20};
 
-// What a golfer's attributes are worth in the swing, at 0, 100 and 110 (TABLE_AT and TABLE_PAIR fill in
-// between), by ROW_: how big a miss is forgiven and how much of it is left, for the aim and for the power;
-// then the power boost, the rumble and the spin.
-f32 gSwingAttributeTable[3][27] = {
+// What a golfer's attributes are worth in the swing, at 0, 100 and 110, by SW_eAttributeType.
+// SW_ATTRIB_VALUE fills in between.
+f32 gSwingAttributeTable[3][SW_NUM_ATTRIBS] = {
     {0.1f, 0.85f, 0.125f, 0.825f, 0.13f, 0.8f, 0.135f, 0.775f, 0.1f,
      0.9f, 0.1f, 0.85f, 0.1f, 0.85f, 0.1f, 0.85f, 0.1f, 0.85f,
      0.1f, 0.85f, 0.0f, 1.0f, 3.14f, 0.0f, 0.005f, 135.0f, 0.15f},
@@ -186,9 +197,8 @@ f32 gSwingXScale[SHOT_TYPES_MAX_e] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f,
 // chip and a pitch use theirs: the rest play the animation at its own speed.
 f32 gBackswingTime[SHOT_TYPES_MAX_e] = {0.0f, 0.85f, 0.5f, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f};
 
-// the power boost display's colour per level (RGB; the fourth value is not read):
-// grey for levels 1..3, then redder, plain (half-bright) red from level 6 (uiObject.c
-// UI_Obj_RenderBoostUI)
+// The boost display's color at each level of power boost: gray, then redder and redder. The fourth value is
+// not read.
 f32 gBoostLevelColors[SWING_MAX_POWER_BOOST][4] = {
     {0.5f, 0.5f, 0.5f, 0.5f},
     {0.5f, 0.5f, 0.5f, 0.5f},
@@ -493,9 +503,9 @@ static u8 SW_vStateBackSwing(int PlayerID) {
             CharacterState_UpdateSKAState(pCharacter);
             pCharacter->nClampTag = SKATAG_BALL_HIT;
             pSwingInfo->time_swingTop = pCharacter->anim.fTime;
-            Character_Set1634(pCharacter, 0.0f);
-            Character_Set1630(pCharacter, 0.0f);
-            Character_Set162C(pCharacter, 1.4f * Character_GetBackswing(pCharacter));
+            Character_SetUnread3(pCharacter, 0.0f);
+            Character_SetUnread2(pCharacter, 0.0f);
+            Character_SetUnread1(pCharacter, 1.4f * Character_GetBackswing(pCharacter));
             pSwingInfo->state = SW_DOWN_SWING;
         }
         return 0;
@@ -533,7 +543,7 @@ static u8 SW_vStateBackSwing(int PlayerID) {
             fSpeedCalibration = 1.0f;
         }
         SKATime_SetTimeScale(&pCharacter->anim, fSwingSpeed * fSpeedCalibration);
-        if (fDist > 93.0f) {
+        if (fDist > SWING_STICK_ALL_THE_WAY) {
             SKATime_SetTimeScale(&pCharacter->anim, fSpeedCalibration);
         }
         if (fDiff > -0.05f && fDiff < 0.05f) {
@@ -579,9 +589,9 @@ static u8 SW_vStateBackSwing(int PlayerID) {
         CharacterState_UpdateSKAState(pCharacter);
         pCharacter->nClampTag = SKATAG_BALL_HIT;
         pSwingInfo->time_swingTop = pCharacter->anim.fTime;
-        Character_Set1634(pCharacter, 0.0f);
-        Character_Set1630(pCharacter, 0.0f);
-        Character_Set162C(pCharacter, 1.4f * Character_GetBackswing(pCharacter));
+        Character_SetUnread3(pCharacter, 0.0f);
+        Character_SetUnread2(pCharacter, 0.0f);
+        Character_SetUnread1(pCharacter, 1.4f * Character_GetBackswing(pCharacter));
         pSwingInfo->state = SW_DOWN_SWING;
         EVENT_Trigger(PlayerID, kEventID_BeganDownSwing, 0, 0);
         pSwingInfo->followThroughX = iStickX;
@@ -816,7 +826,7 @@ void SW_vUIUpdateBlurBuffer(int PlayerID) {
     int            i;
 
     LLMath_CopyVec(pCharacter->pModel->pMatrices[clubI][3], vCurClub);
-    Vec_Sub(vCurClub, pSwingInfo->xPrevClubInfo[0].xClubPos, vMoved);
+    LLMath_Subtract(vCurClub, pSwingInfo->xPrevClubInfo[0].xClubPos, vMoved);
     dist0 = Math_Sqrt(Vec4_LengthSqClamped(vMoved));
     LLMath_CopyVec(vCurClub, vNewClub);
     if (dist0 > 0.3f && pSwingInfo->iNumInBlurQueue != 0) {
@@ -826,23 +836,23 @@ void SW_vUIUpdateBlurBuffer(int PlayerID) {
         LLMath_CopyVec(pCharacter->pModel->pMatrices[handI][3], hand1);
         LLMath_CopyVec(pSwingInfo->xPrevClubInfo[0].xClubPos, club0);
         LLMath_CopyVec(pSwingInfo->xPrevClubInfo[0].xHandPos, hand0);
-        Vec_Sub(hand1, hand0, vHandMove);
-        Vec_Sub(club1, club0, vClubMove);
-        Vec_Sub(club1, hand1, club);
+        LLMath_Subtract(hand1, hand0, vHandMove);
+        LLMath_Subtract(club1, club0, vClubMove);
+        LLMath_Subtract(club1, hand1, club);
         fClubLength = Math_Sqrt(Vec4_LengthSqClamped(club));
         for (i = 1; i <= SWING_NUM_TRAIL_STEPS; i++) {
             curveStepFraction = (f32)i / (f32)SWING_NUM_TRAIL_STEPS;
             Vec3_Scale(curveStepFraction, vClubMove, clubStep);
             Vec3_Scale(curveStepFraction, vHandMove, handStep);
-            Vec_Add(clubStep, club0, clubStep);
-            Vec_Add(handStep, hand0, handStep);
-            Vec_Sub(clubStep, handStep, club);
+            LLMath_Add(clubStep, club0, clubStep);
+            LLMath_Add(handStep, hand0, handStep);
+            LLMath_Subtract(clubStep, handStep, club);
             if (club[0] != 0.0f || club[1] != 0.0f || club[2] != 0.0f || club[3] != 0.0f) {
                 club[3] = 0.0f;
                 LLMath_Normalize(club, club);
             }
             Vec3_Scale(fClubLength, club, club);
-            Vec_Add(club, handStep, club);
+            LLMath_Add(club, handStep, club);
             for (j = SWING_MAX_TRAIL_POINTS - 1; j > 0; j--) {
                 Mem_cpy(&pSwingInfo->xPrevClubInfo[j], &pSwingInfo->xPrevClubInfo[j - 1],
                         sizeof(pSwingInfo->xPrevClubInfo[j]));
@@ -1193,8 +1203,9 @@ static void SW_vSetSwingStrength(int PlayerID) {
 // How hard the ball is hit; 1 is the club's full power. A CPU's or a lucky shot takes the strength planned
 // for it. A human's is the strength of the swing plus the power boost, less what the miss costs: a part of
 // it while the miss is small, all of it beyond that. The golfer's driving accuracy says how much, or
-// recovery from rough or sand and for a flop. A chip, a pitch or a putt loses nothing for a miss. For a chip
-// or a putt the swing's strength is a share of what reaches the target, and a putt takes no boost.
+// recovery for a flop and from sand or rough (but not thick rough). A chip, a pitch or a putt loses nothing
+// for a miss. For a chip or a putt the swing's strength is a share of what reaches the target, and a putt
+// takes no boost.
 static f32 SW_vCalculateShotPower(int PlayerID) {
     f32 shotPower, fMishitAngle;
     int eScaleAttribute, eWindowAttribute;
@@ -1256,8 +1267,8 @@ static f32 SW_vCalculateShotPower(int PlayerID) {
         case SHOT_TYPE_UNUSED1_e:
         case SHOT_TYPE_UNUSED2_e:
             shotPower        = SW_fPowerBoostAdjustment(PlayerID, gPlayers[PlayerID].strength);
-            eScaleAttribute  = ROW_RECOVERY_PWR + 1;
-            eWindowAttribute = ROW_RECOVERY_PWR;
+            eScaleAttribute  = SW_ATTRIB_RECOVERY_POWER_SCALE;
+            eWindowAttribute = SW_ATTRIB_RECOVERY_POWER_WINDOW;
             iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);
             break;
         default:
@@ -1266,12 +1277,12 @@ static f32 SW_vCalculateShotPower(int PlayerID) {
                 gPlayers[PlayerID].ball.nLie == LIE_SAND_DEEP_e ||
                 gPlayers[PlayerID].ball.nLie == LIE_ROUGH_HIGH_e ||
                 gPlayers[PlayerID].ball.nLie == LIE_ROUGH_e) {
-                eScaleAttribute  = ROW_RECOVERY_PWR + 1;
-                eWindowAttribute = ROW_RECOVERY_PWR;
+                eScaleAttribute  = SW_ATTRIB_RECOVERY_POWER_SCALE;
+                eWindowAttribute = SW_ATTRIB_RECOVERY_POWER_WINDOW;
                 iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);
             } else {
-                eScaleAttribute  = ROW_DRIVING_PWR + 1;
-                eWindowAttribute = ROW_DRIVING_PWR;
+                eScaleAttribute  = SW_ATTRIB_DRIVING_POWER_SCALE;
+                eWindowAttribute = SW_ATTRIB_DRIVING_POWER_WINDOW;
                 iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
             }
             shotPower = gPlayers[PlayerID].strength;
@@ -1280,7 +1291,7 @@ static f32 SW_vCalculateShotPower(int PlayerID) {
             shotPower = SW_fPowerAdjustForDraw(PlayerID, shotPower);
             break;
         }
-        TABLE_PAIR(eWindowAttribute, eScaleAttribute, iStat, fPowerWindow, fPowerScale);
+        SW_ATTRIB_WINDOW_AND_SCALE(eWindowAttribute, eScaleAttribute, iStat, fPowerWindow, fPowerScale);
         if (fMishitAngle < fPowerWindow) {
             shotPower = shotPower - fPowerScale * fMishitAngle;
         } else {
@@ -1443,8 +1454,8 @@ static f32 SW_vCalculateMishitAngle(int PlayerID) {
     if (0.0f != xBackVec[0] || 0.0f != xBackVec[2]) {
         LLMath_Normalize(xBackVec, xBackVec);
     }
-    Vec_Sub(xThroughVec, xBackVec, xDiffVec);
-    Vec_Add(vec, xDiffVec, vec);
+    LLMath_Subtract(xThroughVec, xBackVec, xDiffVec);
+    LLMath_Add(vec, xDiffVec, vec);
     if (vec[2]) {
         fAngle = Math_Atan(vec[0] / vec[2]);
     } else {
@@ -1459,335 +1470,338 @@ static f32 SW_vCalculateMishitAngle(int PlayerID) {
     return fAngle;
 }
 
-// fPower plus the draw bonus: a driver (club 0) off the tee (lie 0) swung with a draw (a negative
-// fControllerSliceAngle) gains up to gpSwing->fTeeBonus (0.1), the most when the stick's angle as a
-// fraction of a quarter turn sits midway between the curve's knots fKnot1X (0.4) and fKnot2X (0.6),
-// nothing at or outside them. Any other shot gets fPower back unchanged.
-static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
-    Player* p = &gPlayers[nPlayer];
-    f32     fT, fHalf;
-    if (p->ball.nLie == 0 && p->club == 0 && p->swing.fControllerSliceAngle < 0.0f) {
-        fT = -p->swing.fControllerSliceAngle / 1.5707964f;
-        if (fT > gpSwing->fKnot1X && fT < gpSwing->fKnot2X) {
-            f32 fBonus;
-            fHalf  = (gpSwing->fKnot2X - gpSwing->fKnot1X) / 2.0f;
-            fBonus = 1.0f - (f32)fabs(fHalf - (fT - gpSwing->fKnot1X)) / fHalf;
-            fBonus *= gpSwing->fTeeBonus;
-            return fPower + fBonus;
+// power with what a draw adds to it: off the tee with CLUB_DRIVER1_e and the stick pulled back to the left,
+// the most at an angle halfway between the turn curve's two points, and nothing outside them.
+static f32 SW_fPowerAdjustForDraw(int PlayerID, f32 power) {
+    Player* pPlayer = &gPlayers[PlayerID];
+    f32     fNormalizedAngle, fPerfectAngle;
+
+    if (pPlayer->ball.nLie == LIE_TEE_e && pPlayer->club == CLUB_DRIVER1_e &&
+        pPlayer->swing.fControllerSliceAngle < 0.0f) {
+        fNormalizedAngle = -pPlayer->swing.fControllerSliceAngle / (PI / 2);
+        if (fNormalizedAngle > gpSwing->fKnot1X && fNormalizedAngle < gpSwing->fKnot2X) {
+            f32 fBoost;
+
+            fPerfectAngle = (gpSwing->fKnot2X - gpSwing->fKnot1X) / 2.0f;   // past the first point
+            fBoost = 1.0f - (f32)fabs(fPerfectAngle - (fNormalizedAngle - gpSwing->fKnot1X)) / fPerfectAngle;
+            fBoost *= gpSwing->fTeeBonus;
+            return power + fBoost;
         }
     }
-    return fPower;
+    return power;
 }
 
-// ---- the power boost input --------------------------------------------------------------------
+// Each press of the boost button in the backswing, with the stick all the way out, raises the power boost a
+// level. Letting the club turn back, or stop and go on, loses the boost a moment later.
+static void SW_vCheckForSwingBoost(int PlayerID) {
+    u32 padRead;
+    int iStickX, iStickY;
+    f32 fDist;
 
-// Every backswing frame, for a human with the power boost option on: each press of the boost button
-// (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (iPowerBoost)
-// by one, up to 8, and sends event 0x2D. A running
-// fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
-// and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
-static void SW_vCheckForSwingBoost(int nPlayer) {
-    u32  uButtons;
-    int  nX, nY;
-    f32  fMag;
-
-    if (PLR_IsAIPlayer(nPlayer)) return;
+    if (PLR_IsAIPlayer(PlayerID)) return;
     if (gSession.options.bBoostEnabled == 0) return;
-    uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
-    nY   = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
-    nX   = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
-    fMag = (f32)Math_Sqrt((nX - INPUT_STICK_CENTER) * (nX - INPUT_STICK_CENTER) +
-                          (nY - INPUT_STICK_CENTER) * (nY - INPUT_STICK_CENTER));
-    if ((uButtons & Input_uiMap(INPUT_POWER_BOOST, 0)) && fMag > 93.0f) {
-        if (gPlayers[nPlayer].swing.iPowerBoost < SWING_MAX_POWER_BOOST) {
-            (gPlayers[nPlayer].swing.iPowerBoost)++;
-            EVENT_Trigger(nPlayer, kEventID_TappaTappaTappa, 0, 0);
+    padRead = Input_ReadControlPad(gPlayers[PlayerID].Controller);
+    iStickY = SW_vGetStickY(PlayerID, SW_vGetStickInfo(PlayerID, gPlayers[PlayerID].Controller));
+    iStickX = SW_vGetStickX(PlayerID, SW_vGetStickInfo(PlayerID, gPlayers[PlayerID].Controller));
+    fDist   = (f32)Math_Sqrt((iStickX - INPUT_STICK_CENTER) * (iStickX - INPUT_STICK_CENTER) +
+                             (iStickY - INPUT_STICK_CENTER) * (iStickY - INPUT_STICK_CENTER));
+    if ((padRead & Input_uiMap(INPUT_POWER_BOOST, 0)) && fDist > SWING_STICK_ALL_THE_WAY) {
+        if (gPlayers[PlayerID].swing.iPowerBoost < SWING_MAX_POWER_BOOST) {
+            gPlayers[PlayerID].swing.iPowerBoost++;
+            EVENT_Trigger(PlayerID, kEventID_TappaTappaTappa, 0, 0);
         }
     }
-    if (gPlayers[nPlayer].swing.fPowerBoostDieTime > 0.0f) {
-        gPlayers[nPlayer].swing.fPowerBoostDieTime -= gSession.fFrameTime;
-        if (gPlayers[nPlayer].swing.fPowerBoostDieTime <= 0.0f) {
-            gPlayers[nPlayer].swing.iPowerBoost = 0;
-            gPlayers[nPlayer].swing.fTargetTurnAngle = 0.0f;
-            gPlayers[nPlayer].swing.fCurrentTurnAngle = 0.0f;
-            UI_Obj_ResetBoostRings(nPlayer);
+    if (gPlayers[PlayerID].swing.fPowerBoostDieTime > 0.0f) {
+        gPlayers[PlayerID].swing.fPowerBoostDieTime -= gSession.fFrameTime;
+        if (gPlayers[PlayerID].swing.fPowerBoostDieTime <= 0.0f) {
+            gPlayers[PlayerID].swing.iPowerBoost = 0;
+            gPlayers[PlayerID].swing.fTargetTurnAngle = 0.0f;
+            gPlayers[PlayerID].swing.fCurrentTurnAngle = 0.0f;
+            UI_Obj_ResetBoostRings(PlayerID);
         }
     }
 }
 
-// Clears the power boost level, the spin amount and the boost back-down timer, shows the boost
-// display again (SW_vSetDisplayBoostUI) and resets it (UI_Obj_ResetBoostRings). Called when a shot is set up
-// and when the swing starts.
-void SW_vClearBoosts(int nPlayer) {
-    gPlayers[nPlayer].swing.iPowerBoost = 0;
-    gPlayers[nPlayer].swing.iSpinBoost = 0;
-    gPlayers[nPlayer].swing.fPowerBoostDieTime   = 0.0f;
-    SW_vSetDisplayBoostUI(nPlayer, 1);
-    UI_Obj_ResetBoostRings(nPlayer);
+// Takes away the player's power and spin boosts, and lets the boost display show the next ones.
+void SW_vClearBoosts(int PlayerID) {
+    gPlayers[PlayerID].swing.iPowerBoost = 0;
+    gPlayers[PlayerID].swing.iSpinBoost = 0;
+    gPlayers[PlayerID].swing.fPowerBoostDieTime = 0.0f;
+    SW_vSetDisplayBoostUI(PlayerID, 1);
+    UI_Obj_ResetBoostRings(PlayerID);
 }
 
-// fPower plus the power boost: the step of the level pressed (gBoostSteps: 1, 2, 4 ... 20 for
-// levels 1..8) times a scale from the POWER BOOST attribute's base value (0.005 at 0, 0.01 at 100,
-// 0.011 at 110; per-player modifiers do not count). Level 0 adds nothing.
-static f32 SW_fPowerBoostAdjustment(int nPlayer, f32 fPower) {
+// power with the player's power boost added. Each step of it is worth more to a golfer with a better POWER
+// BOOST attribute, equipment included but not what else the player has on top at the moment.
+static f32 SW_fPowerBoostAdjustment(int PlayerID, f32 power) {
     int nLevel;
-    int nBoost = PLR_GetStat(&gPlayers[nPlayer], ATTR_POWER_BOOST, ATTR_BASE);
-    nLevel = gPlayers[nPlayer].swing.iPowerBoost;
+    int iStat = PLR_GetStat(&gPlayers[PlayerID], ATTR_POWER_BOOST, ATTR_BASE);
+
+    nLevel = gPlayers[PlayerID].swing.iPowerBoost;
     if (nLevel > 0) {
-        f32 fScale = TABLE_AT(ROW_BOOST, nBoost);
-        f32 fAdd   = fScale * (f32)gBoostSteps[nLevel - 1];
-        fPower += fAdd;
-        return fPower;
+        f32 fBoostFactor = SW_ATTRIB_VALUE(SW_ATTRIB_BOOST_FACTOR, iStat);
+        f32 boost        = fBoostFactor * (f32)gBoostSteps[nLevel - 1];
+
+        power += boost;
+        return power;
     }
-    return fPower;
+    return power;
 }
 
-// The spin asked for: fSideSpin into *pfSide, fForwardSpin into *pfForward. In a replay both are
-// first read back from the recording into the swing data (REPLAY_GetSpin).
-void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward) {
+// The spin the shot is to have, sideways and forward, -1..1; in a replay the one saved with the shot.
+void SW_vGetCurrentSpin(int PlayerID, f32* fpSide, f32* fpForward) {
     if (gSession.bReplay) {
-        REPLAY_GetSpin(nPlayer, &gPlayers[nPlayer].swing.fForwardSpin, &gPlayers[nPlayer].swing.fSideSpin);
+        REPLAY_GetSpin(PlayerID, &gPlayers[PlayerID].swing.fForwardSpin, &gPlayers[PlayerID].swing.fSideSpin);
     }
-    *pfForward = gPlayers[nPlayer].swing.fForwardSpin;
-    *pfSide = gPlayers[nPlayer].swing.fSideSpin;
+    *fpForward = gPlayers[PlayerID].swing.fForwardSpin;
+    *fpSide = gPlayers[PlayerID].swing.fSideSpin;
 }
 
-// The stick's sideways angle at the top of the backswing (fControllerSliceAngle) as a fraction of a
-// quarter turn, -1..1, sign flipped for a right-handed golfer so it reads the same for either hand.
-// Read by the situation scripts (SitDev) and the lessons (mode 11).
-f32 SW_vGetHookSlice(int nPlayer) {
-    if (Character_IsLeftHanded(gPlayers[nPlayer].pCharacterAnim)) {
-        return gPlayers[nPlayer].swing.fControllerSliceAngle / 1.5707964f;
+// How far off straight the stick was pulled back, as a share of a quarter turn: above 0 for a hook and below
+// for a slice, whichever hand the golfer plays with.
+f32 SW_vGetHookSlice(int PlayerID) {
+    if (Character_IsLeftHanded(gPlayers[PlayerID].pCharacterAnim)) {
+        return gPlayers[PlayerID].swing.fControllerSliceAngle / (PI / 2);
     }
-    return -(gPlayers[nPlayer].swing.fControllerSliceAngle / 1.5707964f);
+    return -(gPlayers[PlayerID].swing.fControllerSliceAngle / (PI / 2));
 }
 
-f32 SW_vGetMishitAngle(int nPlayer) {
-    return gPlayers[nPlayer].swing.fMishitAngle;
+f32 SW_vGetMishitAngle(int PlayerID) {
+    return gPlayers[PlayerID].swing.fMishitAngle;
 }
 
-f32 SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer) {
-    return gPlayers[nPlayer].swing.fNonPowerAttribAffectedShotPower;
+f32 SW_vGetNonPowerAttributeAffectedShotPower(int PlayerID) {
+    return gPlayers[PlayerID].swing.fNonPowerAttribAffectedShotPower;
 }
 
-// Ends the spin input for this shot (bCanSpin = 0): SW_vUpdateSpinControl takes no more stick.
-// Called from the event code (EVENT_LastBounceForSpinna).
-void SW_vCloseSpinWindow(int nPlayer) {
-    gPlayers[nPlayer].swing.bCanSpin = 0;
+// No more spin can be put on this shot.
+void SW_vCloseSpinWindow(int PlayerID) {
+    gPlayers[PlayerID].swing.bCanSpin = 0;
 }
 
-// Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option on.
-// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends event 0x2E,
-// raises the amount (iSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
-// (iSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
-// y 255 (full y deflection), which stays until a press with the stick out of that dead zone.
-static void SW_vUpdateSpinControl(int nPlayer) {
-    u32     uButtons;
-    int     nX, nY;
-    if (PLR_IsAIPlayer(nPlayer)) return;
+// While the ball can still take spin, each press of the spin button asks for more, the way the stick is
+// pushed. Backspin until the stick says otherwise.
+static void SW_vUpdateSpinControl(int PlayerID) {
+    u32 padRead;
+    int iStickX, iStickY;
+
+    if (PLR_IsAIPlayer(PlayerID)) return;
     if (gSession.options.bSpinEnabled == 0) return;
-    uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
-    if (!(uButtons & Input_uiMap(INPUT_SPIN, 0))) return;
-    if (gPlayers[nPlayer].swing.bCanSpin == 0) return;
-    EVENT_Trigger(nPlayer, kEventID_SpinnaSpinnaSpinna, 0, 0);
-    nX = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
-    nY = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
-    if (gPlayers[nPlayer].swing.iSpinBoost == 0) {
-        gPlayers[nPlayer].swing.iSpinCtrlX = INPUT_STICK_CENTER;
-        gPlayers[nPlayer].swing.iSpinCtrlY = 255;
+    padRead = Input_ReadControlPad(gPlayers[PlayerID].Controller);
+    if (!(padRead & Input_uiMap(INPUT_SPIN, 0))) return;
+    if (gPlayers[PlayerID].swing.bCanSpin == 0) return;
+    EVENT_Trigger(PlayerID, kEventID_SpinnaSpinnaSpinna, 0, 0);
+    iStickX = SW_vGetStickX(PlayerID, SW_vGetStickInfo(PlayerID, gPlayers[PlayerID].Controller));
+    iStickY = SW_vGetStickY(PlayerID, SW_vGetStickInfo(PlayerID, gPlayers[PlayerID].Controller));
+    if (gPlayers[PlayerID].swing.iSpinBoost == 0) {
+        gPlayers[PlayerID].swing.iSpinCtrlX = INPUT_STICK_CENTER;
+        gPlayers[PlayerID].swing.iSpinCtrlY = 255;
     }
-    if (nX < SWING_STICK_DEAD_MIN || nX > SWING_STICK_DEAD_MAX || nY < SWING_STICK_DEAD_MIN ||
-        nY > SWING_STICK_DEAD_MAX) {
-        gPlayers[nPlayer].swing.iSpinCtrlX = nX;
-        gPlayers[nPlayer].swing.iSpinCtrlY = nY;
+    if (iStickX < SWING_STICK_DEAD_MIN || iStickX > SWING_STICK_DEAD_MAX ||
+        iStickY < SWING_STICK_DEAD_MIN || iStickY > SWING_STICK_DEAD_MAX) {
+        gPlayers[PlayerID].swing.iSpinCtrlX = iStickX;
+        gPlayers[PlayerID].swing.iSpinCtrlY = iStickY;
     }
-    if (gPlayers[nPlayer].swing.iSpinBoost < 20) {
-        (gPlayers[nPlayer].swing.iSpinBoost)++;
+    if (gPlayers[PlayerID].swing.iSpinBoost < SWING_MAX_SPIN_BOOST) {
+        gPlayers[PlayerID].swing.iSpinBoost++;
     }
-}
-// How much spin the SPIN attribute allows: 0.15 at 0, 0.6 at 100, 1.0 at 110.
-f32 SW_GetSpinScale(s8 nSpin) {
-    return TABLE_AT(ROW_SPIN, nSpin);
 }
 
-// Turns the spin input into the shot's spin: each stick axis (-1..1 from centre) times the amount
-// asked for (iSpinBoost / 20) times the SPIN scale (SW_GetSpinScale: 0.15 at 0, 0.6 at 100, 1.0 at
-// 110) gives fSideSpin (x) and fForwardSpin (y, sign flipped). No input gives no spin; a replay
-// keeps the recorded spin.
-static void SW_vCalculateSpinFactor(int nPlayer) {
-    SW_sSwingData* pSw = &gPlayers[nPlayer].swing;
-    f32        fInv = 1.0f / 128.0f;
-    s8         nSpin;
-    f32        fScale;
+// The share of full spin that a golfer with this SPIN attribute can put on the ball.
+f32 SW_GetSpinScale(s8 nSpin) {
+    return SW_ATTRIB_VALUE(SW_ATTRIB_SPIN_FACTOR, nSpin);
+}
+
+// Works out the shot's spin from the stick and the number of presses, scaled by the golfer's SPIN. Pulling
+// the stick back is backspin.
+static void SW_vCalculateSpinFactor(int PlayerID) {
+    SW_sSwingData* pSwingInfo = &gPlayers[PlayerID].swing;
+    f32 fInvRange = 1.0f / 128.0f;
+    s8  iStat;
+    f32 fNormalizedX, fNormalizedY;
+    f32 fAttributeFactor;
+
     if (gSession.bReplay) return;
-    if (pSw->iSpinBoost == 0) {
-        pSw->fForwardSpin = 0.0f;
-        pSw->fSideSpin = 0.0f;
+    if (pSwingInfo->iSpinBoost == 0) {
+        pSwingInfo->fForwardSpin = 0.0f;
+        pSwingInfo->fSideSpin = 0.0f;
         return;
     }
-    nSpin       = PLR_GetStat(&gPlayers[nPlayer], ATTR_SPIN, ATTR_TOTAL);
-    {
-        f32 fX = (f32)(pSw->iSpinCtrlX - INPUT_STICK_CENTER) * fInv;
-        f32 fY = (f32)(pSw->iSpinCtrlY - INPUT_STICK_CENTER) * fInv;
-        pSw->fSideSpin = fX * (f32)pSw->iSpinBoost / 20.0f;
-        pSw->fForwardSpin = fY * (f32)pSw->iSpinBoost / 20.0f;
-    }
-    fScale = SW_GetSpinScale(nSpin);
-    pSw->fSideSpin *= fScale;
-    pSw->fForwardSpin *= fScale;
-    pSw->fForwardSpin *= -1.0f;
+    iStat = PLR_GetStat(&gPlayers[PlayerID], ATTR_SPIN, ATTR_TOTAL);
+    fNormalizedX = (f32)(pSwingInfo->iSpinCtrlX - INPUT_STICK_CENTER) * fInvRange;
+    fNormalizedY = (f32)(pSwingInfo->iSpinCtrlY - INPUT_STICK_CENTER) * fInvRange;
+    pSwingInfo->fSideSpin = fNormalizedX * (f32)pSwingInfo->iSpinBoost / (f32)SWING_MAX_SPIN_BOOST;
+    pSwingInfo->fForwardSpin = fNormalizedY * (f32)pSwingInfo->iSpinBoost / (f32)SWING_MAX_SPIN_BOOST;
+    fAttributeFactor = SW_GetSpinScale(iStat);
+    pSwingInfo->fSideSpin *= fAttributeFactor;
+    pSwingInfo->fForwardSpin *= fAttributeFactor;
+    pSwingInfo->fForwardSpin *= -1.0f;
 }
 
-// Shrinks a human's miss (fMishitAngle) by the governing attribute: when the miss is smaller than
-// the attribute's threshold it is multiplied by its scale (at 100, a drive's misses under 0.415
-// become 82% smaller). RECOVERY in sand, high rough and rough (lies 3, 4, 6..8) and for shot kinds
-// 5..7, PUTTING on a putt, APPROACH on a chip or pitch, otherwise DRIVING ACCURACY for clubs 0..8
-// and BALL STRIKING (three rows by club) for the rest. A putt from under 2 units loses its miss
-// entirely. CPU and perfect shots are left alone.
-static void SW_vAdjustMishitFromAttribute(int nPlayer) {
-    if (PLR_IsAIPlayer(nPlayer)) return;
-    if (gPlayers[nPlayer].perfect) return;
-    {
-    f32  fError = gPlayers[nPlayer].swing.fMishitAngle;
-    int  nRowScale, nRowThresh;
-    int  nAttr;
-    f32  fThresh, fScale;
+// Forgives part of a human's miss. A miss inside the window of the attribute the shot depends on is cut
+// down to a share of itself, and a bigger one stays as it is; a better golfer has a wider window and a
+// smaller share. A putt from under two yards never misses.
+static void SW_vAdjustMishitFromAttribute(int PlayerID) {
+    f32 fMishitAngle;
+    int eScaleAttribute, eWindowAttribute;
+    int iStat;
+    f32 fMishitWindow, fMishitScale;
 
-    if (gPlayers[nPlayer].ball.nLie == 6 || gPlayers[nPlayer].ball.nLie == 7 ||
-        gPlayers[nPlayer].ball.nLie == 8 || gPlayers[nPlayer].ball.nLie == 3 ||
-        gPlayers[nPlayer].ball.nLie == 4) {
-        nRowScale  = ROW_RECOVERY + 1;
-        nRowThresh = ROW_RECOVERY;
-        nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+    if (PLR_IsAIPlayer(PlayerID)) return;
+    if (gPlayers[PlayerID].perfect) return;
+    fMishitAngle = gPlayers[PlayerID].swing.fMishitAngle;
+    if (gPlayers[PlayerID].ball.nLie == LIE_SAND_HIGH_e ||
+        gPlayers[PlayerID].ball.nLie == LIE_SAND_MEDIUM_e ||
+        gPlayers[PlayerID].ball.nLie == LIE_SAND_DEEP_e ||
+        gPlayers[PlayerID].ball.nLie == LIE_ROUGH_HIGH_e ||
+        gPlayers[PlayerID].ball.nLie == LIE_ROUGH_e) {
+        eScaleAttribute  = SW_ATTRIB_RECOVERY_SCALE;
+        eWindowAttribute = SW_ATTRIB_RECOVERY_WINDOW;
+        iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);
     } else {
-        switch (gPlayers[nPlayer].type) {
+        switch (gPlayers[PlayerID].type) {
         case SHOT_TYPE_PUTT_e:
-            nRowScale  = ROW_PUTTING + 1;
-            nRowThresh = ROW_PUTTING;
-            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
-            if (gPlayers[nPlayer].targetDistance < 2.0f) {
-                gPlayers[nPlayer].swing.fMishitAngle = 0.0f;
+            eScaleAttribute  = SW_ATTRIB_PUTT_SCALE;
+            eWindowAttribute = SW_ATTRIB_PUTT_WINDOW;
+            iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_PUTTING, ATTR_TOTAL);
+            if (gPlayers[PlayerID].targetDistance < 2.0f) {
+                gPlayers[PlayerID].swing.fMishitAngle = 0.0f;
                 return;
             }
             break;
         case SHOT_TYPE_CHIP_e:
-            nRowScale  = ROW_APPROACH_B + 1;
-            nRowThresh = ROW_APPROACH_B;
-            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+            eScaleAttribute  = SW_ATTRIB_CHIP_SCALE;
+            eWindowAttribute = SW_ATTRIB_CHIP_WINDOW;
+            iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_APPROACH, ATTR_TOTAL);
             break;
         case SHOT_TYPE_PITCH_e:
-            nRowScale  = ROW_APPROACH_A + 1;
-            nRowThresh = ROW_APPROACH_A;
-            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+            eScaleAttribute  = SW_ATTRIB_PITCH_SCALE;
+            eWindowAttribute = SW_ATTRIB_PITCH_WINDOW;
+            iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_APPROACH, ATTR_TOTAL);
             break;
         case SHOT_TYPE_FLOP_e:
         case SHOT_TYPE_UNUSED1_e:
         case SHOT_TYPE_UNUSED2_e:
-            nRowScale  = ROW_RECOVERY + 1;
-            nRowThresh = ROW_RECOVERY;
-            nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+            eScaleAttribute  = SW_ATTRIB_RECOVERY_SCALE;
+            eWindowAttribute = SW_ATTRIB_RECOVERY_WINDOW;
+            iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);
             break;
         default:
-            switch (gPlayers[nPlayer].club) {
-            case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8:
-                nRowScale  = ROW_DRIVING + 1;
-                nRowThresh = ROW_DRIVING;
-                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
+            switch (gPlayers[PlayerID].club) {
+            case CLUB_DRIVER1_e:
+            case CLUB_DRIVER2_e:
+            case CLUB_DRIVER3_e:
+            case CLUB_DRIVER4_e:
+            case CLUB_DRIVER5_e:
+            case CLUB_DRIVER6_e:
+            case CLUB_3WOOD_e:
+            case CLUB_5WOOD_e:
+            case CLUB_7WOOD_e:
+                eScaleAttribute  = SW_ATTRIB_DRIVING_SCALE;
+                eWindowAttribute = SW_ATTRIB_DRIVING_WINDOW;
+                iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_DRIVING_ACCURACY, ATTR_TOTAL);
                 break;
-            case 9: case 10: case 11: case 12:
-                nRowScale  = ROW_STRIKING_A + 1;
-                nRowThresh = ROW_STRIKING_A;
-                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+            case CLUB_1IRON_e:
+            case CLUB_2IRON_e:
+            case CLUB_3IRON_e:
+            case CLUB_4IRON_e:
+                eScaleAttribute  = SW_ATTRIB_LONG_IRON_SCALE;
+                eWindowAttribute = SW_ATTRIB_LONG_IRON_WINDOW;
+                iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
-            case 13: case 14: case 15: case 16:
-                nRowScale  = ROW_STRIKING_B + 1;
-                nRowThresh = ROW_STRIKING_B;
-                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+            case CLUB_5IRON_e:
+            case CLUB_6IRON_e:
+            case CLUB_7IRON_e:
+            case CLUB_8IRON_e:
+                eScaleAttribute  = SW_ATTRIB_MIDDLE_IRON_SCALE;
+                eWindowAttribute = SW_ATTRIB_MIDDLE_IRON_WINDOW;
+                iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
-            case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24:
-                nRowScale  = ROW_STRIKING_C + 1;
-                nRowThresh = ROW_STRIKING_C;
-                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+            case CLUB_9IRON_e:
+            case CLUB_PITCHINGWEDGE_e:
+            case CLUB_APPROACHWEDGE_e:
+            case CLUB_GAPWEDGE_e:
+            case CLUB_SANDWEDGE_e:
+            case CLUB_LOWBOUNCEWEDGE_e:
+            case CLUB_LOBWEDGE_e:
+            case CLUB_HIGHLOBWEDGE_e:
+                eScaleAttribute  = SW_ATTRIB_SHORT_IRON_SCALE;
+                eWindowAttribute = SW_ATTRIB_SHORT_IRON_WINDOW;
+                iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             default:
-                nRowScale  = ROW_STRIKING_C + 1;
-                nRowThresh = ROW_STRIKING_C;
-                nAttr      = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+                eScaleAttribute  = SW_ATTRIB_SHORT_IRON_SCALE;
+                eWindowAttribute = SW_ATTRIB_SHORT_IRON_WINDOW;
+                iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_BALL_STRIKING, ATTR_TOTAL);
                 break;
             }
             break;
         }
     }
-    TABLE_PAIR(nRowThresh, nRowScale, nAttr, fThresh, fScale);
-    if (fabs(fError) < fThresh) {
-        fError *= fScale;
+    SW_ATTRIB_WINDOW_AND_SCALE(eWindowAttribute, eScaleAttribute, iStat, fMishitWindow, fMishitScale);
+    if (fabs(fMishitAngle) < fMishitWindow) {
+        fMishitAngle *= fMishitScale;
     }
-    gPlayers[nPlayer].swing.fMishitAngle = fError;
-    }
+    gPlayers[PlayerID].swing.fMishitAngle = fMishitAngle;
 }
 
-// Rumbles the pad for a miss: iVibrateCount = |fMishitAngle| times a rate from the shot's attribute
-// (135 frames per radian at 0, 35 at 100, 30 at 110; PUTTING on a putt, APPROACH on a chip or
-// pitch, RECOVERY for a flop or an unused kind, BALL STRIKING otherwise), at most 30; any at all
-// starts the buzz and the wave (0xFF) and sets bVibrating. Called from the downswing
-// (SW_vStateDownSwing).
-static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
-    int nPad = gPlayers[nPlayer].Controller;
-    int nAttr;
-    f32 fScale;
-    switch (gPlayers[nPlayer].type) {
+// Rumbles the pad for a miss, longer for a bigger one and for a golfer who is worse at the shot, up to half a
+// second.
+static void SW_vAdjustVibrationFromAttribute(int PlayerID) {
+    int controllerNumber = gPlayers[PlayerID].Controller;
+    int iStat;
+    f32 fVibrationFactor;
+
+    switch (gPlayers[PlayerID].type) {
     case SHOT_TYPE_PUTT_e:
-        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_PUTTING, ATTR_TOTAL);
+        iStat = PLR_GetStat(&gPlayers[PlayerID], ATTR_PUTTING, ATTR_TOTAL);
         break;
     case SHOT_TYPE_CHIP_e:
     case SHOT_TYPE_PITCH_e:
-        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_APPROACH, ATTR_TOTAL);
+        iStat = PLR_GetStat(&gPlayers[PlayerID], ATTR_APPROACH, ATTR_TOTAL);
         break;
     case SHOT_TYPE_FLOP_e:
     case SHOT_TYPE_UNUSED1_e:
     case SHOT_TYPE_UNUSED2_e:
-        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL);
+        iStat = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);
         break;
     default:
-        nAttr = PLR_GetStat(&gPlayers[nPlayer], ATTR_BALL_STRIKING, ATTR_TOTAL);
+        iStat = PLR_GetStat(&gPlayers[PlayerID], ATTR_BALL_STRIKING, ATTR_TOTAL);
         break;
     }
-    fScale = TABLE_AT(ROW_RUMBLE, nAttr);
-    gPlayers[nPlayer].swing.iVibrateCount = (int)(fScale * fabs(gPlayers[nPlayer].swing.fMishitAngle));
-    if (gPlayers[nPlayer].swing.iVibrateCount > 30) {
-        gPlayers[nPlayer].swing.iVibrateCount = 30;
+    fVibrationFactor = SW_ATTRIB_VALUE(SW_ATTRIB_VIBRATION_FACTOR, iStat);
+    gPlayers[PlayerID].swing.iVibrateCount =
+        (int)(fVibrationFactor * fabs(gPlayers[PlayerID].swing.fMishitAngle));
+    if (gPlayers[PlayerID].swing.iVibrateCount > 30) {
+        gPlayers[PlayerID].swing.iVibrateCount = 30;
     }
-    if (gPlayers[nPlayer].swing.iVibrateCount > 0) {
-        gPlayers[nPlayer].swing.bVibrating = 1;
-        Input_vVibrateBuzz(nPad, 1);
-        Input_vVibrateWave(nPad, 0xFF);
+    if (gPlayers[PlayerID].swing.iVibrateCount > 0) {
+        gPlayers[PlayerID].swing.bVibrating = 1;
+        Input_vVibrateBuzz(controllerNumber, 1);
+        Input_vVibrateWave(controllerNumber, 255);
     }
 }
 
-int SW_fGetBoostMagnitude(int nPlayer) {
-    return gPlayers[nPlayer].swing.iPowerBoost;
+int SW_fGetBoostMagnitude(int iPlayerID) {
+    return gPlayers[iPlayerID].swing.iPowerBoost;
 }
 
-int SW_fGetSpinMagnitude(int nPlayer) {
-    return gPlayers[nPlayer].swing.iSpinBoost;
+int SW_fGetSpinMagnitude(int iPlayerID) {
+    return gPlayers[iPlayerID].swing.iSpinBoost;
 }
 
-// The time a tag of the character's clip comes, by its id.
-// Read by the swing, the cameras and the golfer states.
+// The time a tag (SKATagT) of the character's clip comes.
 f32 Character_GetTagTime(Character* pChar, u64 tag) {
     return pChar->aTags[(int)tag].fTime;
 }
 
-// Sets Character.fUnread1 (nothing without a character). Its only caller, the backswing
-// (SW_vStateBackSwing), sets it to 1.4 x Character_GetBackswing at the top of the swing;
-// Character_Create starts it at 1.0. No code reads it.
-static void Character_Set162C(Character* pChar, f32 f) {
+static void Character_SetUnread1(Character* pChar, f32 fUnread) {
     if (pChar != NULL) {
-        pChar->fUnread1 = f;
+        pChar->fUnread1 = fUnread;
     }
 }
 
-// How far along the backswing the character is (Character.fBackswing, 0..1); 0 without a character.
+// How far along the backswing the character is, 0..1.
 static f32 Character_GetBackswing(Character* pChar) {
     if (pChar == NULL) {
         return 0.0f;
@@ -1795,68 +1809,61 @@ static f32 Character_GetBackswing(Character* pChar) {
     return pChar->fBackswing;
 }
 
-// Sets Character.fUnread2 (nothing without a character). Its only caller, the backswing
-// (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.5.
-// No code reads it.
-static void Character_Set1630(Character* pChar, f32 f) {
+static void Character_SetUnread2(Character* pChar, f32 fUnread) {
     if (pChar != NULL) {
-        pChar->fUnread2 = f;
+        pChar->fUnread2 = fUnread;
     }
 }
 
-// Sets Character.fUnread3 (nothing without a character). Its only caller, the backswing
-// (SW_vStateBackSwing), sets it to 0 at the top of the swing; Character_Create starts it at 0.2.
-// No code reads it.
-static void Character_Set1634(Character* pChar, f32 f) {
+static void Character_SetUnread3(Character* pChar, f32 fUnread) {
     if (pChar != NULL) {
-        pChar->fUnread3 = f;
+        pChar->fUnread3 = fUnread;
     }
 }
 
-// Paired-single vector add over four floats (the fourth is carried along).
-static asm void Vec_Add(register f32* pA, register f32* pB, register f32* pOut) {
+// dest becomes src1 + src2 (x, y, z and w).
+static asm void LLMath_Add(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
 
-// Paired-single vector subtract over four floats: pOut = pA - pB.
-static asm void Vec_Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// dest becomes src1 - src2 (x, y, z and w).
+static asm void LLMath_Subtract(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
 
-// A 4-float vector's squared length, at most FLT_MAX (__float_max).
+// The squared length of a vector of four floats, kept finite.
 f32 Vec4_LengthSqClamped(f32* pV) {
-    f32 f = pV[0] * pV[0] + pV[1] * pV[1] + pV[2] * pV[2] + pV[3] * pV[3];
-    if (f > __float_max[0]) {
-        f = __float_max[0];
+    f32 fLengthSq = pV[0] * pV[0] + pV[1] * pV[1] + pV[2] * pV[2] + pV[3] * pV[3];
+
+    if (fLengthSq > __float_max[0]) {
+        fLengthSq = __float_max[0];
     }
-    return f;
+    return fLengthSq;
 }
 
-// The lesson being played in game mode 11 (gCurrentLesson, a LessonNumber). The swing's
-// trail and IK read it to pull a CPU demonstrator's stick hard to one side in the hook and slice lessons.
 static int GM_GetCurrentLesson(void) {
     return gCurrentLesson;
 }
 
-// The texture of the next draw: entry pTex of bank pBank.
+// The next things drawn take their texture from a bank.
 void RenderState_SetBankTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex) {
     gRenderState.pTexBank = pBank;
     gRenderState.pTexEntry = pTex;
@@ -1867,7 +1874,6 @@ static f32 Math_Atan(f32 fTan) {
     return atan(fTan);
 }
 
-// Empty. SW_vImpact calls it only for an online player and re-reads the player's club, trajectory
-// and shot kind after it, so it presumably once set them.
-static void SW_vImpactForOnline(int nPlayer) {
+// Empty. Called as an online player's shot is struck.
+static void SW_vImpactForOnline(int PlayerID) {
 }
