@@ -122,10 +122,6 @@ static void* UI_ResLoad(u16 Group, u16 Screen) {
 static void UI_ResUnload(u16 Group, u16 Screen, void* pData) {
 }
 
-static f32 UI_OrderConstants(f32 x) {   // fake match: never called, orders the float constants
-    return x + 1.0f;
-}
-
 // Draws the UI, once a frame while it is open: alpha blended, without writing depth, in the UI's 512 x 448
 // coordinates and with word-wrapped lines set a little closer. Then it counts the frames a delayed hint
 // (gUIDelayedHint) has waited and sends it when they are up: hint 0x23 in the menus, 0x24 in a round.

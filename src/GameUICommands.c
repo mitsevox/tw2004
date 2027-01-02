@@ -725,12 +725,6 @@ static void GM_vGetPlayerCurrentLieAngle(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].ball.nLieAngle;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 2 pi GM_vGetPlayerWindDirection uses first; its body is unknown.
-static f32 GameUICommands_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // Message 20: the wind's direction against player pArgs[0]'s aim, as a float 0..8 (eighths of a
 // turn).
 static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
@@ -2982,7 +2976,7 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // The round's scoring kind, gpGame->nScoringType: 0 strokes, 1 holes won, 2 skins (the kinds
-// HoleScore.c's leads count by).
+// AnalysisUtilities.c's leads count by).
 s32 GM_GetScoringType(void) {
     return gpGame->nScoringType;
 }

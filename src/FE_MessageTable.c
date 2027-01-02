@@ -2448,7 +2448,7 @@ static void GM_vIsTrophyBallWon(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vIsBonusTrophyBallWon(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
-    pResult->i = pProfile->aAward[pArgs[0].i + 23].bWon;
+    pResult->i = pProfile->aAward[pArgs[0].i + SAVE_NUM_GAME_AWARDS].bWon;
 }
 
 // Front-end message 122: entry pArgs[0] (0..11) of gEarningsTable.aAwardPrizes, twelve values of the
@@ -2991,7 +2991,7 @@ static void GM_vTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 23; i++) {
+    for (i = 0; i < SAVE_NUM_GAME_AWARDS; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
             n++;
         }
@@ -3006,7 +3006,7 @@ static void GM_vBonusTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 23; i < 62; i++) {
+    for (i = SAVE_NUM_GAME_AWARDS; i < 62; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
             n++;
         }
@@ -5422,21 +5422,21 @@ void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult) {
 // starts looking for a GBA.
 static void GM_vGbaStartLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_Init();
-    Gba_SetState(0);
+    Gba_SetState(GBALINK_START);
 }
 
 // Front-end message 593: link state 6: Gba_UpdateLinkState then takes the amount message 624 set
 // (Gba_GetCashToMove, request 0x90) from the Game Boy Advance into the current profile, has the GBA
 // save its cash and goes to state 7.
 static void GM_vGbaTakeCash(MsgArg* pArgs, MsgArg* pResult) {
-    Gba_SetState(6);
+    Gba_SetState(GBALINK_TAKE_CASH);
 }
 
 // Front-end message 594: link state 8: Gba_UpdateLinkState then swaps stats with the Game Boy Advance (the
 // best round, holes in one, longest drive and longest putt, the better of each kept in the current
 // profile), has it save them and goes to state 9.
 static void GM_vGbaSwapStats(MsgArg* pArgs, MsgArg* pResult) {
-    Gba_SetState(8);
+    Gba_SetState(GBALINK_SWAP_STATS);
 }
 
 // Front-end message 595: empty.
@@ -5447,7 +5447,7 @@ static void GM_vFEMessage595_Empty(MsgArg* pArgs, MsgArg* pResult) {
 // command leaves it in: Gba_UpdateLinkState stops working the link. Its undo of a pending request
 // never runs (gGbaCashUnsaved and gGbaStatsUnsaved are only ever set to 0).
 static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
-    Gba_SetState(18);
+    Gba_SetState(GBALINK_FAILED);
 }
 
 // Front-end message 629: the Game Boy Advance link's unlocks, once per profile. When bit 1 of the
@@ -5479,30 +5479,30 @@ static void GM_vFEMessage630_Return0(MsgArg* pArgs, MsgArg* pResult) {
 // time (17), 9 a command failed (18). Other states leave the result as it was.
 static void GM_vGbaGetLinkState(MsgArg* pArgs, MsgArg* pResult) {
     switch (Gba_GetState()) {
-    case 1:
+    case GBALINK_SEARCHING:
         pResult->i = 0;
         break;
-    case 5:
+    case GBALINK_IDLE:
         pResult->i = 1;
         break;
-    case 6:
-    case 8:
+    case GBALINK_TAKE_CASH:
+    case GBALINK_SWAP_STATS:
         pResult->i = 3;
         break;
-    case 7:
-    case 9:
+    case GBALINK_CASH_TAKEN:
+    case GBALINK_STATS_SWAPPED:
         pResult->i = 4;
         break;
-    case 3:
+    case GBALINK_NO_CONTEXT:
         pResult->i = 6;
         break;
-    case 16:
+    case GBALINK_CONTEXT_DIFFERS:
         pResult->i = 7;
         break;
-    case 17:
+    case GBALINK_NOT_FOUND:
         pResult->i = 8;
         break;
-    case 18:
+    case GBALINK_FAILED:
         pResult->i = 9;
         break;
     }
@@ -5518,23 +5518,23 @@ static void GM_vGbaGetLinkState(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGbaReadCashAndStats(MsgArg* pArgs, MsgArg* pResult) {
     u32 i;
 
-    if (Gba_GetState() != 18 && Gba_GetState() != -1) {
+    if (Gba_GetState() != GBALINK_FAILED && Gba_GetState() != GBALINK_NOT_STARTED) {
         Gba_StepPorts(0x70, 0);
-        if (Gba_GetState() != 18 && Gba_GetState() != -1) {
+        if (Gba_GetState() != GBALINK_FAILED && Gba_GetState() != GBALINK_NOT_STARTED) {
             *(s32*)pArgs[0].p = Gba_GetCashOnGba();
             for (i = 0; i < 4; i++) {
                 Gba_StepPorts(0xB0, i);
-                if (Gba_GetState() == 18 || Gba_GetState() == -1) break;
+                if (Gba_GetState() == GBALINK_FAILED || Gba_GetState() == GBALINK_NOT_STARTED) break;
                 *(s32*)pArgs[1 + i].p = Gba_GetGbaStat();
             }
         }
     }
     Gba_SetReadPending(0);
     if (Gba_IsUndoTransfer()) {
-        if (Gba_GetState() == 7) {
-            Gba_SetState(12);
-        } else if (Gba_GetState() == 9) {
-            Gba_SetState(13);
+        if (Gba_GetState() == GBALINK_CASH_TAKEN) {
+            Gba_SetState(GBALINK_SEND_CASH);
+        } else if (Gba_GetState() == GBALINK_STATS_SWAPPED) {
+            Gba_SetState(GBALINK_RESTORE_STATS);
         }
         Gba_SetUndoTransfer(0);
     }
@@ -5574,7 +5574,7 @@ static void GM_vGbaGetGbaCash(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 654: 1 when the Game Boy Advance link is in state 18 (0x12: a command failed,
 // or GM_vGbaCancelLink), else 0.
 static void GM_vGbaIsLinkFailed(MsgArg* pArgs, MsgArg* pResult) {
-    if (Gba_GetState() == 18) {
+    if (Gba_GetState() == GBALINK_FAILED) {
         pResult->i = 1;
         return;
     }
@@ -5584,7 +5584,7 @@ static void GM_vGbaIsLinkFailed(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 748: puts the Game Boy Advance link back in state 5, linked: Gba_UpdateLinkState polls
 // the GBA and sends any pending request.
 static void GM_vGbaResumeLink(MsgArg* pArgs, MsgArg* pResult) {
-    Gba_SetState(5);
+    Gba_SetState(GBALINK_IDLE);
 }
 
 // ---- the EA Sports Bio screens (EASportsBio.c does the work) ----

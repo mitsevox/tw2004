@@ -124,11 +124,6 @@ static void GM_Earnings_CopyGoalResults(void) {
     memcpy(gPayPrizeBreakdowns, gPrizeBreakdowns, sizeof(gPayPrizeBreakdowns));
 }
 
-// fake match: stands in for a function EA's linker stripped; it puts 1.0f first in .sdata2
-static f32 Earnings_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // nMoney rounded to the nearest $25. For a negative amount the cast truncates toward zero, so the
 // result can be $25 higher than the nearest.
 static s32 roundToNearest25(s32 nMoney) {
@@ -157,7 +152,7 @@ static void EarningsInfo_LoadERNFromStream(TStreamData* pObject) {
 }
 
 // fake match: stands in for a function EA's linker stripped; it puts 0.5f before 0.1f in .sdata2
-static f32 Earnings_StrippedFn2(f32 x) {
+static f32 Earnings_StrippedFn(f32 x) {
     return x + 0.5f;
 }
 
@@ -488,7 +483,7 @@ static u8 GM_Earnings_IsTourAward(int nId) {
     int b;
 
     b = 0;
-    if (nId >= 23 && nId <= 38) {
+    if (nId >= SAVE_NUM_GAME_AWARDS && nId <= SAVE_NUM_AWARDS - 1) {
         b = 1;
     }
     return b;
@@ -676,7 +671,7 @@ static s32 Earnings_GetLieBit(int n) {
 // one with the biggest nValue is kept. Nothing is found in the demo set-up (SESSION_DEMO_SETUP),
 // for a player who cannot earn (GM_Earnings_AwardShotBonusToUser), in a lesson or with mulligans;
 // during a challenge that is not a ladder event only goals with mode bit 5 count. With pBall the
-// check runs on that ball in place of the player's own. With bPreview (a what-if from HoleScore or
+// check runs on that ball in place of the player's own. With bPreview (a what-if from AnalysisUtilities or
 // Earnings_CheckShotAwards) the shot is not counted yet (one stroke fewer), the PGA TOUR awards
 // (23..38) are left out and no EA Sports Bio accomplishment is posted; with bPreview and no ball
 // the tests on the ball are skipped too.
@@ -762,9 +757,10 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
             if (nHoles < 10) continue;
             if (nHoles + nAdj > GameAnalysis_CountTotalFairways(nPlayer)) continue;
         }
-        if (gEarningsTable.aShotGoal[i].nAward >= 23 && gEarningsTable.aShotGoal[i].nAward <= 38 &&
+        if (gEarningsTable.aShotGoal[i].nAward >= SAVE_NUM_GAME_AWARDS &&
+            gEarningsTable.aShotGoal[i].nAward <= SAVE_NUM_AWARDS - 1 &&
             (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aShotGoal[i].nAward))) continue;
-        if (gEarningsTable.aShotGoal[i].nAward == 22 &&
+        if (gEarningsTable.aShotGoal[i].nAward == SAVE_NUM_GAME_AWARDS - 1 &&
             GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
 
         if (gEarningsTable.aShotGoal[i].nAward != AWARD_MONEY_PRIZE) {
@@ -855,7 +851,7 @@ static u8 Earnings_TestBit(u32 uMask, int nBit) {
 // nonzero id only the biggest nValue. Nothing is found in the demo set-up (SESSION_DEMO_SETUP), for
 // a player who cannot earn (GM_Earnings_AwardShotBonusToUser), during a challenge that is not a
 // ladder event, or with mulligans. While it runs the holes still to come count 999 strokes and
-// putts (0 afterwards). With bPreview (a what-if from HoleScore or Earnings_CheckPuttAwards) the
+// putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities or Earnings_CheckPuttAwards) the
 // hole counts one more stroke and putt (the ball dropping now), flag tests 2 and 5 are skipped, the
 // PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is posted.
 void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
@@ -937,9 +933,10 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 6) &&
             (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] > 1
              || GameAnalysis_CountHoleScoresOrBetter(nPlayer, -5) < 2)) continue;
-        if (gEarningsTable.aPuttGoal[i].nAward >= 23 && gEarningsTable.aPuttGoal[i].nAward <= 38 &&
+        if (gEarningsTable.aPuttGoal[i].nAward >= SAVE_NUM_GAME_AWARDS &&
+            gEarningsTable.aPuttGoal[i].nAward <= SAVE_NUM_AWARDS - 1 &&
             (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aPuttGoal[i].nAward))) continue;
-        if (gEarningsTable.aPuttGoal[i].nAward == 22 &&
+        if (gEarningsTable.aPuttGoal[i].nAward == SAVE_NUM_GAME_AWARDS - 1 &&
             GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
 
         if (gEarningsTable.aPuttGoal[i].nAward != AWARD_MONEY_PRIZE) {
@@ -1032,7 +1029,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
 // the 18th hole of a full round; with bRoundOver (the game over) only the others. Nothing is found
 // in the demo set-up (SESSION_DEMO_SETUP), for a player who cannot earn
 // (GM_Earnings_AwardShotBonusToUser) or with mulligans. While it runs the holes still to come count
-// 999 strokes and putts (0 afterwards). With bPreview (a what-if from HoleScore) this hole counts
+// 999 strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities) this hole counts
 // one more stroke and putt, the whole-round tests (GM_Earnings_CheckEagleEveryPar5 and the others)
 // predict, the PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is posted.
 void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
@@ -1132,9 +1129,10 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
             if (gEarningsTable.aHoleGoal[i].nKind == 6 && GM_GetCurrentCourseTotalPar(0)
                 <= GM_GetPlayerRoundStrokes(nPlayer)) continue;
         }
-        if (gEarningsTable.aHoleGoal[i].nAward >= 23 && gEarningsTable.aHoleGoal[i].nAward <= 38 &&
+        if (gEarningsTable.aHoleGoal[i].nAward >= SAVE_NUM_GAME_AWARDS &&
+            gEarningsTable.aHoleGoal[i].nAward <= SAVE_NUM_AWARDS - 1 &&
             (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aHoleGoal[i].nAward))) continue;
-        if (gEarningsTable.aHoleGoal[i].nAward == 22 &&
+        if (gEarningsTable.aHoleGoal[i].nAward == SAVE_NUM_GAME_AWARDS - 1 &&
             GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
 
         if (gEarningsTable.aHoleGoal[i].nAward != AWARD_MONEY_PRIZE) {
@@ -1712,7 +1710,7 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
 }
 
 // Run the shot goal check (GM_Earnings_CheckShotGoals) on pBall, bPreview passed on, and return how
-// many awards it listed (Earnings_GetNumAwards). HoleScore and GameEffects ask it whether a shot
+// many awards it listed (Earnings_GetNumAwards). AnalysisUtilities and GameEffects ask it whether a shot
 // earns a trophy ball.
 s32 Earnings_CheckShotAwards(int nPlayer, Ball* pBall, u8 b) {
     GM_Earnings_CheckShotGoals(nPlayer, pBall, b);

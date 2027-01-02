@@ -9,6 +9,30 @@
 
 #define GBA_NUM_CHANNELS 4
 
+// The link's state (gGbaLinkState), which Gba_UpdateLinkState acts on once a frame.
+typedef enum GbaLinkState {
+    GBALINK_NOT_STARTED = -1,
+    GBALINK_START = 0,              // the menus start the link (GM_vGbaStartLink)
+    GBALINK_SEARCHING = 1,          // looking for a GBA on the ports
+    GBALINK_FOUND = 2,              // a GBA answered
+    GBALINK_NO_CONTEXT = 3,         // its context could not be read
+    GBALINK_LINKED = 4,             // just linked
+    GBALINK_IDLE = 5,               // linked: polls the GBA; the requests it would carry out
+                                    // are never raised
+    GBALINK_TAKE_CASH = 6,          // moves cash from the GBA to the profile, then GBALINK_CASH_TAKEN
+    GBALINK_CASH_TAKEN = 7,
+    GBALINK_SWAP_STATS = 8,         // swaps the four stats, then GBALINK_STATS_SWAPPED
+    GBALINK_STATS_SWAPPED = 9,
+    GBALINK_SEND_CASH = 0xC,        // } never reached: each would raise its request,
+    GBALINK_RESTORE_STATS = 0xD,    // } then go to GBALINK_IDLE
+    GBALINK_SAVE_CASH = 0xE,        // }
+    GBALINK_SAVE_STATS = 0xF,       // }
+    GBALINK_CONTEXT_DIFFERS = 0x10, // the GBA's context is not ours
+    GBALINK_NOT_FOUND = 0x11,       // no GBA answered in 4 seconds
+    GBALINK_FAILED = 0x12           // a command failed or the menus cancelled the link; Gba_Init also
+                                    // leaves it, and GBALINK_START follows
+} GbaLinkState;
+
 // The link's context block (0x20 bytes): the GameCube sends its own and reads the GBA's back in
 // 4-byte parts (GbaOpen, "GbaOpen"; GbaReadContext, "GbaReadContext").
 typedef struct GbaContext {
@@ -65,7 +89,7 @@ extern u32 gGbaSearchStartTick;        // OSGetTick() at link state 0; state 1 g
 // (FE_MessageTable.c's GM_vGba* handlers).
 void Gba_Init(void);                    // start the link code (GM_vGbaStartLink)
 void Gba_PollLink(void);                // read the pads and step the ports; the reset button resets
-void Gba_SetState(s32 v);               // set the link state (gGbaLinkState; Gba_SetState lists them)
+void Gba_SetState(s32 v);               // set the link state (GbaLinkState)
 s32  Gba_GetState(void);
 void Gba_UpdateLinkState(void);         // run the link state, once a frame
 void Gba_StepPorts(s32 nCmd, s32 nArg); // move each port's link on one step, a linked one running nCmd

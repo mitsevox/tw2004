@@ -8,7 +8,6 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
-#include "frontend/fe.h"
 
 #define PHANTOM_TOLERANCE_SQ (0.05f * 0.05f)    // its ball must stop this near the target, in yards
 #define PHANTOM_LAST_FRAME   599                // it gives up after this one
