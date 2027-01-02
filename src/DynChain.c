@@ -270,7 +270,7 @@ static void DynChain_DoBoobSimulation(CharModel* pModel, DynChain* pChain, f32 f
     LLMath_Normalize3(vZ, vZ);
     LLMath_Normalize3(vX, vX);
     LLMath_Normalize3(vY, vY);
-    Vec3Copy(vZ, vFacing);
+    vec4flt_Copy3(vZ, vFacing);
     vRest[0] = vZ[0] * pChain->pLinks->fLength + pModel->pMatrices[pChain->nBone][3][0];
     vRest[1] = vZ[1] * pChain->pLinks->fLength + pModel->pMatrices[pChain->nBone][3][1];
     vRest[2] = vZ[2] * pChain->pLinks->fLength + pModel->pMatrices[pChain->nBone][3][2];
@@ -338,7 +338,7 @@ static void DynChain_DoBoobSimulation(CharModel* pModel, DynChain* pChain, f32 f
         LLMath_CopyVec(vBonePos, pModel->pMatrices[pChain->nBone][3]);
         SKEL_UpdateSkinningMatrix(pModel, pModel->pMatrices[pChain->nBone], pChain->nBone);
     }
-    Vec3Copy(pChain->pLinks->vPosition, pChain->pLinks->vUnreadLastPosition);
+    vec4flt_Copy3(pChain->pLinks->vPosition, pChain->pLinks->vUnreadLastPosition);
 }
 
 // Moves a ponytail. Each link below the top one goes from where the last update put it toward where
@@ -381,7 +381,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
     vUnitZ[2] = 1.0f;
     DynChain_RotateVector(pModel->pMatrices[pChain->nBone], vUnitZ, vZ);
     LLMath_Normalize3(vZ, vZ);
-    Vec3Copy(pModel->pMatrices[pChain->nBone][3], vLimit);
+    vec4flt_Copy3(pModel->pMatrices[pChain->nBone][3], vLimit);
     Vec3_Scale(0.025f, vZ, vLimitOffset);
     LLMath_Add3(vLimit, vLimitOffset, vLimit);
 
@@ -459,7 +459,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
             vNowToNext[2] =
                 pModel->pPoses[pChain->nBone + i + 1].vPos[2] - pModel->pPoses[pChain->nBone + i].vPos[2];
             vNowToNext[3] = 0.0f;
-            Vec3Copy(pChain->pLinks[i].vToNext, vWasToNext);
+            vec4flt_Copy3(pChain->pLinks[i].vToNext, vWasToNext);
             if (0.0f != vNowToNext[0] || 0.0f != vNowToNext[1] || 0.0f != vNowToNext[2]) {
                 LLMath_Normalize3(vNowToNext, vNowToNext);
             }

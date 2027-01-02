@@ -448,7 +448,7 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
 
 // The ball dropped in: park it in the cup and stop it.
 static void Physics_ForceBallInHole(Ball* pBall) {
-    Vec3Copy(PIN(pBall), pBall->vPos);
+    vec4flt_Copy3(PIN(pBall), pBall->vPos);
     pBall->vPos[0] += INCHES(0.5f);
     pBall->vPos[1] -= INCHES(3.0f);
     pBall->vPos[2] += INCHES(0.5f);
@@ -632,7 +632,7 @@ static f32 Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal) {
     f32 fSin, fCos;
     f32 fAngle;
     f32 fEps;
-    Vec3Copy(pNormal, vN);
+    vec4flt_Copy3(pNormal, vN);
     Ball_SinCos(fAim, &fSin, &fCos);
     Ball_RotatePair(&vN[2], &vN[0], fSin, fCos);
     fEps = 1e-6f;
@@ -658,7 +658,7 @@ static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNor
     f32 fSin, fCos;
     f32 fAngle;
     f32 fEps;
-    Vec3Copy(pNormal, vN);
+    vec4flt_Copy3(pNormal, vN);
     Ball_SinCos(fAim, &fSin, &fCos);
     Ball_RotatePair(&vN[2], &vN[0], fSin, fCos);
     fEps = 1e-6f;
@@ -783,7 +783,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         goto done;  // fake match: the shared return (a return here: 99.8%)
     }
     fSpeed *= 12.833333f;
-    Vec3Copy(pB, vDir);
+    vec4flt_Copy3(pB, vDir);
     fSlope = Physics_GetFeetAngle_ForwardBackward(pBall, fAim, vNormal);
     if (fSlope > 0.0f) {
         if (nKind == SHOT_TYPE_PITCH_e) {
@@ -812,7 +812,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     }
     fLaunch += gTrajLoft[stance];
     Ball_SinCos(Ball_Clamp(fLaunch, 0.0f, 1.3962634f), &fSin, &fCos);
-    Vec3Copy(pA, vAxis);
+    vec4flt_Copy3(pA, vAxis);
     vAxis[3] = 0.0f;
     Ball_RotatePair(&vAxis[2], &vAxis[1], fSin, fCos);
     if (pBall->nPlayer == PHANTOM_SLOT ||
@@ -941,8 +941,8 @@ void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
     }
     pBall->fLieModifier = 0.0f;
     if (pBall->nPlayer >= 0 && pBall->nPlayer <= 3) {
-        Vec3Copy(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
-        Vec3Copy(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
+        vec4flt_Copy3(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
+        vec4flt_Copy3(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
     }
     if (pBall->nPlayer >= 0) {
         EVENT_Trigger(pBall->nPlayer, 10, pBall, !gSimulating);
@@ -1098,7 +1098,7 @@ static u8 Physics_GetSurfaceInfo(Ball* pBall, const TGD_MaterialInfo** ppSurface
             return 0;
         }
         pSurface = pSurface2;
-        Vec3Copy(vNormal2, vNormal);
+        vec4flt_Copy3(vNormal2, vNormal);
     }
     pBall->fTicksWithoutGround = 0.0f;
 check:
@@ -1106,7 +1106,7 @@ check:
         pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
     }
     *ppSurface = pSurface;
-    Vec3Copy(vNormal, pNormal);
+    vec4flt_Copy3(vNormal, pNormal);
     return 1;
 }
 
@@ -1301,7 +1301,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
     if (LLMath_LengthSquared3(vSlide) != 0.0f) {
         LLMath_Normalize3(vSlide, vDir);
     } else {
-        Vec3Copy(pNormal, vDir);
+        vec4flt_Copy3(pNormal, vDir);
     }
     fA  = atan2f(pNormal[0], pNormal[1]);
     fB  = sinf(fA);
@@ -1469,9 +1469,9 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
     TGD_ObjectInstanceInfo* pObj;
     const TGD_MaterialInfo* pSurface;
     if (pBall->pCourse == NULL) return 0;
-    Vec3Copy(pBall->vPrev, vFrom);
+    vec4flt_Copy3(pBall->vPrev, vFrom);
     vFrom[1] -= BALL_RADIUS;
-    Vec3Copy(pBall->vPos, vTo);
+    vec4flt_Copy3(pBall->vPos, vTo);
     vTo[1] -= BALL_RADIUS;
     if (LLMath_SquareDistanceBetween3(vTo, pBall->vStart) > 360000.0f) {
         Physics_OutOfBounds(pBall, 1);
@@ -1494,7 +1494,7 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
     }
     LLMath_Normalize3(vNormal, vNormal);
     if (pSurface->restitution >= 0.0f) {
-        Vec3Copy(vHit, pBall->vPos);
+        vec4flt_Copy3(vHit, pBall->vPos);
         pBall->vPos[1] += 0.027055556f;
     }
     pBall->pHitSurface = pSurface;
@@ -1502,7 +1502,7 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
     BALL_LANDING_EVENTS(pBall, pSurface, pObj);
     Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
     if (pSurface->restitution >= 0.0f) {
-        Vec3Copy(pBall->vPos, pBall->vPrev);
+        vec4flt_Copy3(pBall->vPos, pBall->vPrev);
         LLMath_AddScale3(pBall->vPos, pBall->vVel, 9.25925906e-06f, pBall->vPos);
     }
     return 1;
@@ -1743,7 +1743,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
     } else {
         *pFrac = 0.97f;
     }
-    Vec3Copy(pHit, pBall->vPos);
+    vec4flt_Copy3(pHit, pBall->vPos);
     if (pSurface->restitution >= 0.0f) {
         LLMath_AddScale3(pBall->vPos, pBall->vVel, -9.25925906e-06f, pBall->vPos);
     }
@@ -1778,7 +1778,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
             fS = sinf(fAngle);
             fC = cosf(fAngle);
             Ball_RotatePair(&vSpin[0], &vSpin[2], fS, fC);
-            Vec3Copy(vSpin, pBall->vSpin);
+            vec4flt_Copy3(vSpin, pBall->vSpin);
         }
         pBall->bSpinApplied = 1;
         EVENT_Trigger(pBall->nPlayer, 0x1F, pBall, !gSimulating);
@@ -1839,9 +1839,9 @@ static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     DynObj*      pObj;
     f32          fFrac;
     const TGD_MaterialInfo* pSurface;
-    Vec3Copy(pBall->vPrev, vFrom);
+    vec4flt_Copy3(pBall->vPrev, vFrom);
     vFrom[1] -= BALL_RADIUS;
-    Vec3Copy(pBall->vPos, vTo);
+    vec4flt_Copy3(pBall->vPos, vTo);
     vTo[1] -= BALL_RADIUS;
     if (!DynObj_FindBallHit(pBall->nPlayer, vTo, vFrom, vHit, vNormal, &pObj)) return 0;
     if (!Physics_CheckAnimalHit(pBall, pObj, vHit, vNormal)) return 0;
@@ -1951,9 +1951,9 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     int          nIndex;
     f32          fImpact, fAcross;
     if (pBall->pCourse == NULL) return 0;
-    Vec3Copy(pBall->vPrev, vFrom);
+    vec4flt_Copy3(pBall->vPrev, vFrom);
     vFrom[1] -= BALL_RADIUS;
-    Vec3Copy(pBall->vPos, vTo);
+    vec4flt_Copy3(pBall->vPos, vTo);
     vTo[1] -= BALL_RADIUS;
     if (LLMath_SquareDistanceBetween3(vTo, pBall->vStart) > 360000.0f) {
         Physics_OutOfBounds(pBall, 1);
@@ -1980,7 +1980,7 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     if (pSurface->lieID == SURFCLASS_SAND_e && !pBall->bGotFirstSandPos) {
         pBall->bGotFirstSandPos       = 1;
         pBall->fFirstSandVMag = Math_Sqrt(fImpact);
-        Vec3Copy(pBall->vPos, pBall->vFirstSandPos);
+        vec4flt_Copy3(pBall->vPos, pBall->vFirstSandPos);
     }
     if (pSurface->lieID == SURFCLASS_CUP_e || pSurface->lieID == SURFCLASS_CUP_GREEN_e ||
         (nIndex == SURFACE_FLAGSTICK && LLMath_DistanceBetween3(pBall->vPos, PIN(pBall)) < 2.0f)) {
@@ -1997,9 +1997,9 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
         }
         pBall->vVel[1] = 0.0293333326f;
     }
-    Vec3Copy(pBall->vPos, vFrom);
+    vec4flt_Copy3(pBall->vPos, vFrom);
     vFrom[1] -= BALL_RADIUS;
-    Vec3Copy(vFrom, vTo);
+    vec4flt_Copy3(vFrom, vTo);
     if (vNormal[1] >= 0.0f && pBall->vVel[1] > 0.0f) {
         pBall->vVel[1] -= (1.05f - fFrac) * (0.107170001f * fTicks);
         if (pBall->vVel[1] <= 0.0f) {
@@ -2009,13 +2009,13 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     LLMath_AddScale3(vTo, pBall->vVel, ((fTicks - 0.05f) * (1.0f - fFrac)) / 36.0f, vTo);
     if (Ter_CheckForSolidWorldCollision(pBall->pCourse, pBall->nPlayer, vFrom, vTo, vHit, vNormal, &pSurface,
                                         &pObj)) {
-        Vec3Copy(pBall->vPos, pBall->vPrev);
+        vec4flt_Copy3(pBall->vPos, pBall->vPrev);
         LLMath_AddScale3(pBall->vPos, pBall->vVel, 9.25925906e-06f, pBall->vPos);
     } else {
         vFrom[1] += BALL_RADIUS;
-        Vec3Copy(vFrom, pBall->vPrev);
+        vec4flt_Copy3(vFrom, pBall->vPrev);
         vTo[1] += BALL_RADIUS;
-        Vec3Copy(vTo, pBall->vPos);
+        vec4flt_Copy3(vTo, pBall->vPos);
     }
     if (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e) {
         nIndex = MaterialTypes_getMaterialID(pSurface);
@@ -2303,7 +2303,7 @@ static void Physics_QuickSimulate(Ball* pBall, f32 fTicks) {
     default:
         goto done;  // fake match: straight to the speed update (the rest in an if: 88.7%)
     }
-    Vec3Copy(pBall->vPos, pBall->vPrev);
+    vec4flt_Copy3(pBall->vPos, pBall->vPrev);
     LLMath_AddScale3(pBall->vPos, pBall->vVel, fTicks / 36.0f, pBall->vPos);
     if (pBall->nState != 1 && pBall->nState != 5) {
         if (!pBall->bHoled) {
@@ -2354,10 +2354,10 @@ int Physics_Simulate(Ball* pBall, int nMs) {
             Ter_CheckForDropLocation(pBall->pCourse, pBall->vPos, 0, &bA, &bB, NULL);
         }
         if (bA) {
-            Vec3Copy(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
+            vec4flt_Copy3(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
         }
         if (bB) {
-            Vec3Copy(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
+            vec4flt_Copy3(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
         }
     }
     return 0;
@@ -2387,7 +2387,7 @@ u8 Physics_DropBall(Ball* pBall, f32* pPos) {
     f32          v[4];
     const TGD_MaterialInfo* pSurface;
     f32          fGround;
-    Vec3Copy(pPos, v);
+    vec4flt_Copy3(pPos, v);
     v[1] += INCHES(2.0f);
     fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, v);
     if (fGround < -60000.0f) {
@@ -2397,15 +2397,15 @@ u8 Physics_DropBall(Ball* pBall, f32* pPos) {
     v[1] = 0.0013888889f + (BALL_RADIUS + fGround);
     pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, v);
     if (pSurface == NULL) return 0;
-    Vec3Copy(v, pBall->vPos);
-    Vec3Copy(v, pBall->vPrev);
+    vec4flt_Copy3(v, pBall->vPos);
+    vec4flt_Copy3(v, pBall->vPrev);
     pBall->nState = 0;
     pBall->bHoled = 0;
     Physics_SetLie(pBall, pSurface);
     pBall->fLieModifier = 0.5f * pBall->fLieModifier;
     if (pBall->nPlayer >= 0 && pBall->nPlayer <= 3) {
-        Vec3Copy(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
-        Vec3Copy(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
+        vec4flt_Copy3(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
+        vec4flt_Copy3(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
     }
     return 1;
 }
@@ -2415,7 +2415,7 @@ u8 Physics_DropBall(Ball* pBall, f32* pPos) {
 u8 Physics_SetBallPosition(Ball* pBall, f32* pPos) {
     f32 v[4];
     f32 fGround;
-    Vec3Copy(pPos, v);
+    vec4flt_Copy3(pPos, v);
     fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, v);
     if (fGround < -60000.0f) return 0;
     if (v[1] <= fGround) {
@@ -2423,8 +2423,8 @@ u8 Physics_SetBallPosition(Ball* pBall, f32* pPos) {
     }
     pBall->fHeight = v[1] - fGround;
     v[1] += 0.027055556f;
-    Vec3Copy(v, pBall->vPos);
-    Vec3Copy(v, pBall->vPrev);
+    vec4flt_Copy3(v, pBall->vPos);
+    vec4flt_Copy3(v, pBall->vPrev);
     pBall->nState  = 2;
     pBall->bHoled  = 0;
     pBall->vVel[0] = 0.0f;

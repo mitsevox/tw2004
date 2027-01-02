@@ -1,6 +1,6 @@
-// GoLighting.c: the scene's lights. A pool of 25 lights (lighting.h, GoLighting) that light groups
-// take their lights from, and the loading of a group into the graphics chip: up to four
-// directional lights and an ambient color.
+// GoLighting.c: the scene's lights. Lighting environments (a group of lights each, lighting.h) take
+// their lights from a pool of 25; one environment at a time is loaded, as up to four directional
+// lights and an ambient color, and handed to the graphics chip before something lit is drawn.
 
 #include "lighting.h"
 #include "camera.h"
@@ -9,52 +9,49 @@
 #include "unsorted/cull.h"
 #include "character.h"
 
-GoLighting gLighting;
-GoLighting* gpLighting = &gLighting;
+LI_SLightingMgr gLighting;
+LI_SLightingMgr* gpLighting = &gLighting;
 
-static void    fn_8006E460(LightGroup* pGroup);
-static GoLight* fn_8006EFB8(void);
-static void    fn_8006F080(GoLight* pLight);
+static void LI_vBuildColoredColorMatrix(LI_SLightingEnvironment* spLightingEnvironment_p);
+static LI_SLight* LI_AllocLight(void);
+static void LI_FreeLight(LI_SLight* spLight);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the white below and the 128.0f and 0.0f LI_vInitModule uses first; its
-// body is unknown, this one only reproduces the order.
-static f32 GoLighting_StrippedFn(void) {
+static f32 LI_OrderConstants(void) {   // fake match: never called, puts 1.0f first in the constants
     return 1.0f;
 }
 
-const GXColor lbl_80283904 = {0xFF, 0xFF, 0xFF, 0xFF};    // white
+static const GXColor gLightingWhite = {0xFF, 0xFF, 0xFF, 0xFF};
 
-// Makes the pool (every light free), loads no lights, and sets channel 4's ambient and material
-// colours to white.
+// Makes the pool (every light free), loads no lights, and sets the graphics chip's ambient and
+// material colors to white.
 void LI_vInitModule(void) {
-    GXColor amb;
-    GXColor mat;
-    GoLight* pLight;
+    GXColor ambient;
+    GXColor material;
+    LI_SLight* spLight;
     s32 i;
 
-    gpLighting->nPool = NUM_POOL_LIGHTS;
-    gpLighting->pPool = Circular_MemAllocFunc(NUM_POOL_LIGHTS * sizeof(GoLight), MEMTYPE_LOW, 0x10,
-                                                "GoLighting.c", 0xF8);
+    gpLighting->nUnreadNumLights = LI_NUM_POOL_LIGHTS;
+    gpLighting->pPool = Circular_MemAllocFunc(LI_NUM_POOL_LIGHTS * sizeof(LI_SLight), MEMTYPE_LOW, 16,
+                                              "GoLighting.c", 248);
     gpLighting->pFirstLight = gpLighting->pPool;
     gpLighting->pUsed = NULL;
     gpLighting->pFree = NULL;
-    pLight = gpLighting->pFirstLight;
-    for (i = 0; i < NUM_POOL_LIGHTS; i++) {
-        pLight->pNext = pLight;
-        pLight->pPrev = pLight;
+    spLight = gpLighting->pFirstLight;
+    for (i = 0; i < LI_NUM_POOL_LIGHTS; i++) {
+        spLight->pNext = spLight;
+        spLight->pPrev = spLight;
         if (gpLighting->pFree != NULL) {
-            pLight->pNext = gpLighting->pFree;
-            pLight->pPrev = gpLighting->pFree->pPrev;
+            spLight->pNext = gpLighting->pFree;
+            spLight->pPrev = gpLighting->pFree->pPrev;
             if (gpLighting->pFree->pPrev != NULL) {
-                gpLighting->pFree->pPrev->pNext = pLight;
+                gpLighting->pFree->pPrev->pNext = spLight;
             }
-            gpLighting->pFree->pPrev = pLight;
+            gpLighting->pFree->pPrev = spLight;
         }
-        gpLighting->pFree = pLight;
-        pLight++;
+        gpLighting->pFree = spLight;
+        spLight++;
     }
-    gpLighting->nFree = NUM_POOL_LIGHTS;
+    gpLighting->nFree = LI_NUM_POOL_LIGHTS;
     gpLighting->nUsed = 0;
     gpLighting->vAmbient[3] = 128.0f;
     gpLighting->vUnread1[0] = 0.0f;
@@ -65,14 +62,13 @@ void LI_vInitModule(void) {
     gpLighting->aScaledDirectionalColors[2][3] = 0.0f;
     gpLighting->aScaledDirectionalColors[3][3] = 0.0f;
     vec4flt_Zero(gpLighting->vUnread2);
-    fn_8006E7A4(NULL);
-    amb = lbl_80283904;
-    mat = lbl_80283904;
-    GXSetChanAmbColor(4, amb);
-    GXSetChanMatColor(4, mat);
+    LI_vUseLightingEnvironment(NULL);
+    ambient = gLightingWhite;
+    material = gLightingWhite;
+    GXSetChanAmbColor(GX_COLOR0A0, ambient);
+    GXSetChanMatColor(GX_COLOR0A0, material);
 }
 
-// Frees the pool.
 void LI_vCloseModule(void) {
     if (gpLighting->pPool != NULL) {
         Circular_MemFreeFunc(gpLighting->pPool);
@@ -80,382 +76,363 @@ void LI_vCloseModule(void) {
     }
 }
 
-// Scales the loaded colours by the group's vBrightness[0] (white without a group) into
-// aScaledDirectionalColors and vScaledAmbient, directional light 0 by vKeyLightColor times
-// vBrightness[0] instead; the unused directional lights get vec4flt_Zero's vector.
-static void fn_8006E460(LightGroup* pGroup) {
-    f32 vScale[4];
-    s32 n;
-    f32* pColour = gpLighting->aDirectionalColors[0];
-    f32* pOut = gpLighting->aScaledDirectionalColors[0];
+// Works out the colors the lights are drawn with: the loaded ones times the environment's brightness
+// (aColorModifiers[0]), and the first directional light's times its key light color as well. Without an
+// environment they stay as loaded. The directional lights not in use become black.
+static void LI_vBuildColoredColorMatrix(LI_SLightingEnvironment* spLightingEnvironment_p) {
+    f32 xModifiedGeneralColorationColor[4];
+    s32 iLight;
+    f32* xpColorMatrixVec = gpLighting->aDirectionalColors[0];
+    f32* xpColoredColorMatrixVec = gpLighting->aScaledDirectionalColors[0];
 
-    if (pGroup != NULL) {
-        vScale[0] = 1.0f;
-        vScale[1] = 1.0f;
-        vScale[2] = 1.0f;
-        vScale[3] = 1.0f;
-        Vec3_Scale(pGroup->vBrightness[0], vScale, vScale);
+    if (spLightingEnvironment_p != NULL) {
+        xModifiedGeneralColorationColor[0] = 1.0f;
+        xModifiedGeneralColorationColor[1] = 1.0f;
+        xModifiedGeneralColorationColor[2] = 1.0f;
+        xModifiedGeneralColorationColor[3] = 1.0f;
+        Vec3_Scale(spLightingEnvironment_p->aColorModifiers[0], xModifiedGeneralColorationColor,
+                   xModifiedGeneralColorationColor);
     } else {
-        vScale[0] = 1.0f;
-        vScale[1] = 1.0f;
-        vScale[2] = 1.0f;
-        vScale[3] = 1.0f;
+        xModifiedGeneralColorationColor[0] = 1.0f;
+        xModifiedGeneralColorationColor[1] = 1.0f;
+        xModifiedGeneralColorationColor[2] = 1.0f;
+        xModifiedGeneralColorationColor[3] = 1.0f;
     }
-    LLMath_MultiplyVec(gpLighting->vAmbient, vScale, gpLighting->vScaledAmbient);
-    for (n = gpLighting->nDirectionals; n > 0; n--) {
-        LLMath_MultiplyVec(pColour, vScale, pOut);
-        pColour += 4;
-        pOut += 4;
+    LLMath_MultiplyVec(gpLighting->vAmbient, xModifiedGeneralColorationColor, gpLighting->vScaledAmbient);
+    for (iLight = gpLighting->nDirectionals; iLight > 0; iLight--) {
+        LLMath_MultiplyVec(xpColorMatrixVec, xModifiedGeneralColorationColor, xpColoredColorMatrixVec);
+        xpColorMatrixVec += 4;
+        xpColoredColorMatrixVec += 4;
     }
-    vScale[0] = 1.0f;
-    vScale[1] = 1.0f;
-    vScale[2] = 1.0f;
-    vScale[3] = 1.0f;
-    if (pGroup != NULL) {
-        pGroup->vKeyLightColor[3] = 1.0f;
-        LLMath_MultiplyVec(pGroup->vKeyLightColor, vScale, vScale);
-        Vec3_Scale(pGroup->vBrightness[0], vScale, vScale);
+    xModifiedGeneralColorationColor[0] = 1.0f;
+    xModifiedGeneralColorationColor[1] = 1.0f;
+    xModifiedGeneralColorationColor[2] = 1.0f;
+    xModifiedGeneralColorationColor[3] = 1.0f;
+    if (spLightingEnvironment_p != NULL) {
+        spLightingEnvironment_p->vKeyLightColor[3] = 1.0f;
+        LLMath_MultiplyVec(spLightingEnvironment_p->vKeyLightColor, xModifiedGeneralColorationColor,
+                           xModifiedGeneralColorationColor);
+        Vec3_Scale(spLightingEnvironment_p->aColorModifiers[0], xModifiedGeneralColorationColor,
+                   xModifiedGeneralColorationColor);
     }
-    LLMath_MultiplyVec(gpLighting->aDirectionalColors[0], vScale, gpLighting->aScaledDirectionalColors[0]);
-    for (n = gpLighting->nDirectionals; n < NUM_DIRECTIONAL_LIGHTS; n++) {
-        vec4flt_Zero(pOut);
-        pOut += 4;
+    LLMath_MultiplyVec(gpLighting->aDirectionalColors[0], xModifiedGeneralColorationColor,
+                       gpLighting->aScaledDirectionalColors[0]);
+    for (iLight = gpLighting->nDirectionals; iLight < LI_MAX_DIRECTIONAL_LIGHTS; iLight++) {
+        vec4flt_Zero(xpColoredColorMatrixVec);
+        xpColoredColorMatrixVec += 4;
     }
 }
 
-// Takes nLights lights from the pool for the group.
-void LI_vInitGeneralLighting(LightGroup* pGroup, s32 nLights) {
-    s32 n = nLights;
-    GoLight** ppLight = pGroup->apLights;
+// Takes iNumLights lights from the pool for the environment, at full brightness.
+void LI_vInitGeneralLighting(LI_SLightingEnvironment* spLightingEnvironment_p, s32 iNumLights) {
+    s32 i = iNumLights;
+    LI_SLight** ppLight = spLightingEnvironment_p->apLights;
 
-    pGroup->nLights = nLights;
-    for (; n > 0; n--) {
-        *ppLight = fn_8006EFB8();
+    spLightingEnvironment_p->nLights = iNumLights;
+    for (; i > 0; i--) {
+        *ppLight = LI_AllocLight();
         ppLight++;
     }
-    pGroup->vKeyLightColor[0] = 1.0f;
-    pGroup->vKeyLightColor[1] = 1.0f;
-    pGroup->vKeyLightColor[2] = 1.0f;
-    pGroup->vKeyLightColor[3] = 1.0f;
-    pGroup->vBrightness[0] = 1.0f;
-    pGroup->vBrightness[1] = 1.0f;
-    pGroup->vBrightness[2] = 1.0f;
-    pGroup->vBrightness[3] = 1.0f;
+    spLightingEnvironment_p->vKeyLightColor[0] = 1.0f;
+    spLightingEnvironment_p->vKeyLightColor[1] = 1.0f;
+    spLightingEnvironment_p->vKeyLightColor[2] = 1.0f;
+    spLightingEnvironment_p->vKeyLightColor[3] = 1.0f;
+    spLightingEnvironment_p->aColorModifiers[0] = 1.0f;
+    spLightingEnvironment_p->aColorModifiers[1] = 1.0f;
+    spLightingEnvironment_p->aColorModifiers[2] = 1.0f;
+    spLightingEnvironment_p->aColorModifiers[3] = 1.0f;
 }
 
-// Gives the group's lights back to the pool.
-void LI_FreeGroupLights(LightGroup* pGroup) {
-    s32 n;
-    GoLight** ppLight = pGroup->apLights;
-
-    for (n = pGroup->nLights; n > 0; n--) {
-        fn_8006F080(*ppLight);
-        ppLight++;
-    }
-}
-
-// Builds pMtx from three rotations: by fA (in the x-z plane) times fB (y-z), then fC (x-y).
-static void LI_vEulerAnglesRYP(f32 (*pMtx)[4], f32 fA, f32 fB, f32 fC) {
-    f32 mA[4][4];
-    f32 mB[4][4];
-    f32 mC[4][4];
-
-    LLMath_IdentifyMat(mA);
-    LLMath_IdentifyMat(mB);
-    LLMath_IdentifyMat(mC);
-    mA[2][0] = sinf(fA);
-    mA[2][2] = cosf(fA);
-    mB[1][2] = sinf(fB);
-    mB[1][1] = cosf(fB);
-    mC[0][1] = sinf(fC);
-    mC[0][0] = cosf(fC);
-    mA[0][2] = -mA[2][0];
-    mA[0][0] = mA[2][2];
-    mB[2][1] = -mB[1][2];
-    mB[2][2] = mB[1][1];
-    mC[1][0] = -mC[0][1];
-    mC[1][1] = mC[0][0];
-    LLMath_mat44fltMultiplyList33(mA, mB, pMtx, 3);
-    LLMath_mat44fltMultiplyList33(mC, pMtx, pMtx, 3);
-}
-
-// Loads a group (or none): the ambient light becomes the ambient color (63.75 gray without
-// one), the directional lights fill the directional slots in order; the slots left over are cleared.
-void fn_8006E7A4(LightGroup* pGroup) {
-    GoLight** ppLight;
-    GoLight* pLight;
-    s32 n;
+// Gives the environment's lights back to the pool.
+void LI_FreeGroupLights(LI_SLightingEnvironment* spLightingEnvironment_p) {
     s32 i;
-    u8 bAmbient = 0;
+    LI_SLight** ppLight = spLightingEnvironment_p->apLights;
+
+    for (i = spLightingEnvironment_p->nLights; i > 0; i--) {
+        LI_FreeLight(*ppLight);
+        ppLight++;
+    }
+}
+
+// Builds the rotation M from a yaw (y, about the y axis), a pitch (p, about x) and a roll (r, about z),
+// in radians.
+static void LI_vEulerAnglesRYP(f32 y, f32 p, f32 r, f32 (*M)[4]) {
+    f32 matY[4][4];
+    f32 matP[4][4];
+    f32 matR[4][4];
+
+    LLMath_IdentifyMat(matY);
+    LLMath_IdentifyMat(matP);
+    LLMath_IdentifyMat(matR);
+    matY[2][0] = sinf(y);
+    matY[2][2] = cosf(y);
+    matP[1][2] = sinf(p);
+    matP[1][1] = cosf(p);
+    matR[0][1] = sinf(r);
+    matR[0][0] = cosf(r);
+    matY[0][2] = -matY[2][0];
+    matY[0][0] = matY[2][2];
+    matP[2][1] = -matP[1][2];
+    matP[2][2] = matP[1][1];
+    matR[1][0] = -matR[0][1];
+    matR[1][1] = matR[0][0];
+    LLMath_mat44fltMultiplyList33(matY, matP, M, 3);
+    LLMath_mat44fltMultiplyList33(matR, M, M, 3);
+}
+
+// Loads an environment's lights, or none (NULL). Without an ambient light the ambient color is a dark
+// gray.
+void LI_vUseLightingEnvironment(LI_SLightingEnvironment* spLightingEnvironment_p) {
+    LI_SLight** ppLight;
+    LI_SLight* spLight;
+    s32 i;
+    s32 iLight;
+    u8 boAmbientFound = 0;
 
     gpLighting->nDirectionals = 0;
-    if (pGroup != NULL) {
-        n = pGroup->nLights;
-        ppLight = pGroup->apLights;
-        for (; n > 0; n--) {
-            pLight = *ppLight++;
-            switch (pLight->nType) {
+    if (spLightingEnvironment_p != NULL) {
+        i = spLightingEnvironment_p->nLights;
+        ppLight = spLightingEnvironment_p->apLights;
+        for (; i > 0; i--) {
+            spLight = *ppLight++;
+            switch (spLight->nType) {
             case LI_TYPE_NONE:
                 break;
             case LI_TYPE_AMBIENT:
-                bAmbient = 1;
+                boAmbientFound = 1;
                 gpLighting->vAmbient[0] =
-                    255.0f * (pLight->u.ambient.fScale
-                              * (pLight->u.ambient.vColor[0] * pLight->u.ambient.fIntensity));
+                    255.0f * (spLight->u.ambient.fScale
+                              * (spLight->u.ambient.vColor[0] * spLight->u.ambient.fIntensity));
                 gpLighting->vAmbient[1] =
-                    255.0f * (pLight->u.ambient.fScale
-                              * (pLight->u.ambient.vColor[1] * pLight->u.ambient.fIntensity));
+                    255.0f * (spLight->u.ambient.fScale
+                              * (spLight->u.ambient.vColor[1] * spLight->u.ambient.fIntensity));
                 gpLighting->vAmbient[2] =
-                    255.0f * (pLight->u.ambient.fScale
-                              * (pLight->u.ambient.vColor[2] * pLight->u.ambient.fIntensity));
+                    255.0f * (spLight->u.ambient.fScale
+                              * (spLight->u.ambient.vColor[2] * spLight->u.ambient.fIntensity));
                 break;
             case LI_TYPE_DIRECTIONAL:
                 gpLighting->aDirectionalColors[gpLighting->nDirectionals][0] =
-                    255.0f * (pLight->u.directional.vColor[0] * pLight->u.directional.fIntensity);
+                    255.0f * (spLight->u.directional.vColor[0] * spLight->u.directional.fIntensity);
                 gpLighting->aDirectionalColors[gpLighting->nDirectionals][1] =
-                    255.0f * (pLight->u.directional.vColor[1] * pLight->u.directional.fIntensity);
+                    255.0f * (spLight->u.directional.vColor[1] * spLight->u.directional.fIntensity);
                 gpLighting->aDirectionalColors[gpLighting->nDirectionals][2] =
-                    255.0f * (pLight->u.directional.vColor[2] * pLight->u.directional.fIntensity);
-                gpLighting->aUnreadDirectionX[gpLighting->nDirectionals]
-                        = pLight->u.directional.vDirection[0];
-                gpLighting->aUnreadDirectionY[gpLighting->nDirectionals]
-                        = pLight->u.directional.vDirection[1];
-                gpLighting->aUnreadDirectionZ[gpLighting->nDirectionals]
-                        = pLight->u.directional.vDirection[2];
-                Vec3Copy(pLight->u.directional.vDirection,
-                         gpLighting->aDirections[gpLighting->nDirectionals]);
+                    255.0f * (spLight->u.directional.vColor[2] * spLight->u.directional.fIntensity);
+                gpLighting->aUnreadDirectionX[gpLighting->nDirectionals] =
+                    spLight->u.directional.vDirection[0];
+                gpLighting->aUnreadDirectionY[gpLighting->nDirectionals] =
+                    spLight->u.directional.vDirection[1];
+                gpLighting->aUnreadDirectionZ[gpLighting->nDirectionals] =
+                    spLight->u.directional.vDirection[2];
+                vec4flt_Copy3(spLight->u.directional.vDirection,
+                              gpLighting->aDirections[gpLighting->nDirectionals]);
                 gpLighting->nDirectionals++;
                 break;
             }
         }
     }
-    if (!bAmbient) {
+    if (!boAmbientFound) {
         gpLighting->vAmbient[0] = 63.75f;
         gpLighting->vAmbient[1] = 63.75f;
         gpLighting->vAmbient[2] = 63.75f;
     }
-    for (i = gpLighting->nDirectionals; i < NUM_DIRECTIONAL_LIGHTS; i++) {
-        gpLighting->aUnreadDirectionX[i] = 0.0f;
-        gpLighting->aUnreadDirectionY[i] = 0.0f;
-        gpLighting->aUnreadDirectionZ[i] = 0.0f;
-        gpLighting->aDirectionalColors[i][0] = 0.0f;
-        gpLighting->aDirectionalColors[i][1] = 0.0f;
-        gpLighting->aDirectionalColors[i][2] = 0.0f;
+    for (iLight = gpLighting->nDirectionals; iLight < LI_MAX_DIRECTIONAL_LIGHTS; iLight++) {
+        gpLighting->aUnreadDirectionX[iLight] = 0.0f;
+        gpLighting->aUnreadDirectionY[iLight] = 0.0f;
+        gpLighting->aUnreadDirectionZ[iLight] = 0.0f;
+        gpLighting->aDirectionalColors[iLight][0] = 0.0f;
+        gpLighting->aDirectionalColors[iLight][1] = 0.0f;
+        gpLighting->aDirectionalColors[iLight][2] = 0.0f;
     }
-    fn_8006E460(pGroup);
+    LI_vBuildColoredColorMatrix(spLightingEnvironment_p);
 }
 
-// Loads the lights for drawing pObj (or, without one, in world space): the ambient colour on channel
-// 4, then each directional light: its direction, turned into pObj's space and through the camera's
-// view, as a position 999999 times as far out with x and z negated, and lit on channel 0.
-void fn_8006EADC(TObject* pObj) {
-    Camera* pCamera = RC_spGetCurrentRenderCtx();
-    GXColor colour;
-    f32 vPos[4];
-    f32 mInv[4][4];
-    f32 aPos[3][NUM_DIRECTIONAL_LIGHTS];   // the lights' directions, x, y and z
+// Lights what is drawn next with the loaded lights, for a model drawn in pObj's space (NULL: in world
+// space). The chip only has point lights, so each directional light goes very far out along its
+// direction, which is turned into camera space first.
+void LI_SetGXObjectLights(TObject* pObj) {
+    RC_SRenderCtx* pRenderCtx = RC_spGetCurrentRenderCtx();
+    GXColor color;
+    f32 vDirection[4];
+    f32 mWorldToObject[4][4];
+    f32 aViewDirections[3][LI_MAX_DIRECTIONAL_LIGHTS];  // every light's x, then every y, then every z
     GXLightObj light;
-    f32 (*pPoint)[4];
-    u32 uMask = 0;
-    int i;
+    f32 (*pDirection)[4];
+    u32 uLightMask = 0;
+    int iLight;
 
-    colour.a = 0x80;
-    colour.r = gpLighting->vScaledAmbient[0];
-    colour.g = gpLighting->vScaledAmbient[1];
-    colour.b = gpLighting->vScaledAmbient[2];
-    GXSetChanAmbColor(4, colour);
+    color.a = 0x80;
+    color.r = gpLighting->vScaledAmbient[0];
+    color.g = gpLighting->vScaledAmbient[1];
+    color.b = gpLighting->vScaledAmbient[2];
+    GXSetChanAmbColor(GX_COLOR0A0, color);
     if (pObj == NULL) {
-        pPoint = gpLighting->aDirections;
-        for (i = 0; i < gpLighting->nDirectionals; i++) {
-            uMask |= 1 << i;
-            LLMath_mat44fltMultiply33(pCamera->mModelToView, *pPoint, vPos);
-            aPos[0][i] = vPos[0];
-            aPos[1][i] = vPos[1];
-            aPos[2][i] = vPos[2];
-            pPoint++;
+        pDirection = gpLighting->aDirections;
+        for (iLight = 0; iLight < gpLighting->nDirectionals; iLight++) {
+            uLightMask |= GX_LIGHT0 << iLight;
+            LLMath_mat44fltMultiply33(pRenderCtx->mModelToView, *pDirection, vDirection);
+            aViewDirections[0][iLight] = vDirection[0];
+            aViewDirections[1][iLight] = vDirection[1];
+            aViewDirections[2][iLight] = vDirection[2];
+            pDirection++;
         }
     } else {
-        LLMath_InvertNormalized(pObj->mRotation, mInv);
-        pPoint = gpLighting->aDirections;
-        for (i = 0; i < gpLighting->nDirectionals; i++) {
-            uMask |= 1 << i;
-            LLMath_mat44fltMultiply33(mInv, *pPoint, vPos);
-            LLMath_mat44fltMultiply33(pCamera->mModelToView, vPos, vPos);
-            aPos[0][i] = vPos[0];
-            aPos[1][i] = vPos[1];
-            aPos[2][i] = vPos[2];
-            pPoint++;
+        LLMath_InvertNormalized(pObj->mRotation, mWorldToObject);
+        pDirection = gpLighting->aDirections;
+        for (iLight = 0; iLight < gpLighting->nDirectionals; iLight++) {
+            uLightMask |= GX_LIGHT0 << iLight;
+            LLMath_mat44fltMultiply33(mWorldToObject, *pDirection, vDirection);
+            LLMath_mat44fltMultiply33(pRenderCtx->mModelToView, vDirection, vDirection);
+            aViewDirections[0][iLight] = vDirection[0];
+            aViewDirections[1][iLight] = vDirection[1];
+            aViewDirections[2][iLight] = vDirection[2];
+            pDirection++;
         }
     }
-    for (i = 0; i < gpLighting->nDirectionals; i++) {
-        // red, green and blue all come from the red channel: the directional lights come out gray
-        colour.r = gpLighting->aScaledDirectionalColors[i][0];
-        colour.g = gpLighting->aScaledDirectionalColors[i][0];
-        colour.b = gpLighting->aScaledDirectionalColors[i][0];
-        GXInitLightPos(&light, -999999.0f * aPos[0][i], 999999.0f * aPos[1][i],
-                       -999999.0f * aPos[2][i]);
-        GXInitLightColor(&light, colour);
-        GXLoadLightObjImm(&light, 1 << i);
+    for (iLight = 0; iLight < gpLighting->nDirectionals; iLight++) {
+        // The light's red is its green and blue too: every directional light shines gray.
+        color.r = gpLighting->aScaledDirectionalColors[iLight][0];
+        color.g = gpLighting->aScaledDirectionalColors[iLight][0];
+        color.b = gpLighting->aScaledDirectionalColors[iLight][0];
+        GXInitLightPos(&light, -999999.0f * aViewDirections[0][iLight],
+                       999999.0f * aViewDirections[1][iLight], -999999.0f * aViewDirections[2][iLight]);
+        GXInitLightColor(&light, color);
+        GXLoadLightObjImm(&light, GX_LIGHT0 << iLight);
     }
-    GXSetChanCtrl(0, 1, 0, 0, uMask, 2, 2);
-    GXSetChanCtrl(2, 0, 0, 0, 0, 0, 2);
+    GXSetChanCtrl(GX_COLOR0, 1, GX_SRC_REG, GX_SRC_REG, uLightMask, GX_DF_CLAMP, GX_AF_NONE);
+    GXSetChanCtrl(GX_ALPHA0, 0, GX_SRC_REG, GX_SRC_REG, 0, GX_DF_NONE, GX_AF_NONE);
 }
 
-// Channel 4 unlit, with a grey ambient colour.
-void fn_8006ED70(void) {
-    GXColor grey = {0x80, 0x80, 0x80, 0x80};
+// Lighting off: what is drawn next takes its vertices' own colors.
+void LI_ResetGXLights(void) {
+    GXColor gray = {0x80, 0x80, 0x80, 0x80};
 
-    GXSetChanAmbColor(4, grey);
-    GXSetChanCtrl(4, 0, 0, 1, 0, 2, 2);
+    GXSetChanAmbColor(GX_COLOR0A0, gray);
+    GXSetChanCtrl(GX_COLOR0A0, 0, GX_SRC_REG, GX_SRC_VTX, 0, GX_DF_CLAMP, GX_AF_NONE);
 }
 
-// The default lights of a group: a dim ambient light and four directional lights aimed by turning
-// (0, 0, 1) through LI_vEulerAnglesRYP's rotations.
-void fn_8006EDC0(LightGroup* pGroup) {
-    f32 m0[4][4];
-    f32 m1[4][4];
-    f32 m2[4][4];
-    f32 m3[4][4];
-    f32 v0[4];
-    f32 v1[4];
-    f32 v2[4];
-    f32 v3[4];
-    GoLight* pLight;
+// Aims a directional light, by turning +z through a yaw and a pitch in degrees, and sets its
+// intensity.
+static inline void LI_InitDirectionalLightYPR(LI_SLight* spLight, f32 yaw, f32 pitch, f32 intensity) {
+    f32 xLight2World[4][4];
+    f32 xSrcVec[4];
 
-    pGroup->vKeyLightColor[0] = 1.0f;
-    pGroup->vKeyLightColor[1] = 1.0f;
-    pGroup->vKeyLightColor[2] = 1.0f;
-
-    pLight = pGroup->apLights[LI_LIGHT_AMBIENT];
-    pLight->nType = LI_TYPE_AMBIENT;
-    pLight->u.ambient.vColor[0] = 0.075f;
-    pLight->u.ambient.vColor[1] = 0.075f;
-    pLight->u.ambient.vColor[2] = 0.075f;
-    pLight->u.ambient.fIntensity = 0.8f;
-    pLight->u.ambient.fScale = 1.0f;
-
-    pLight = pGroup->apLights[LI_LIGHT_KEY];
-    pLight->nType = LI_TYPE_DIRECTIONAL;
-    pLight->u.directional.vColor[0] = 0.5f;
-    pLight->u.directional.vColor[1] = 0.49f;
-    pLight->u.directional.vColor[2] = 0.4f;
-    v0[0] = 0.0f;
-    v0[1] = 0.0f;
-    v0[2] = 1.0f;
-    // the angles are degrees / 180 * PI: DEG(x) rounds 175, -17 and -5 one bit differently
-    LI_vEulerAnglesRYP(m0, 175.0f / 180.0f * PI, -17.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m0, v0, pLight->u.directional.vDirection);
-    pLight->u.directional.fIntensity = 1.0f;
-    pLight->u.directional.fUnread1 = 1.0f;
-    pLight->u.directional.fUnread2 = 1.0f;
-    pLight->u.directional.fUnread3 = 1.0f;
-
-    pLight = pGroup->apLights[LI_LIGHT_FILL_LEFT];
-    pLight->nType = LI_TYPE_DIRECTIONAL;
-    pLight->u.directional.vColor[0] = 0.5f;
-    pLight->u.directional.vColor[1] = 0.5f;
-    pLight->u.directional.vColor[2] = 0.5f;
-    v1[0] = 0.0f;
-    v1[1] = 0.0f;
-    v1[2] = 1.0f;
-    LI_vEulerAnglesRYP(m1, 63.0f / 180.0f * PI, -5.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m1, v1, pLight->u.directional.vDirection);
-    pLight->u.directional.fIntensity = 0.5f;
-    pLight->u.directional.fUnread1 = 1.0f;
-    pLight->u.directional.fUnread2 = 1.0f;
-    pLight->u.directional.fUnread3 = 1.0f;
-
-    pLight = pGroup->apLights[LI_LIGHT_FILL_RIGHT];
-    pLight->nType = LI_TYPE_DIRECTIONAL;
-    pLight->u.directional.vColor[0] = 0.5f;
-    pLight->u.directional.vColor[1] = 0.5f;
-    pLight->u.directional.vColor[2] = 0.5f;
-    v2[0] = 0.0f;
-    v2[1] = 0.0f;
-    v2[2] = 1.0f;
-    LI_vEulerAnglesRYP(m2, -71.0f / 180.0f * PI, -30.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m2, v2, pLight->u.directional.vDirection);
-    pLight->u.directional.fIntensity = 0.58f;
-    pLight->u.directional.fUnread1 = 1.0f;
-    pLight->u.directional.fUnread2 = 1.0f;
-    pLight->u.directional.fUnread3 = 1.0f;
-
-    pLight = pGroup->apLights[LI_LIGHT_BOUNCE];
-    pLight->nType = LI_TYPE_DIRECTIONAL;
-    pLight->u.directional.vColor[0] = 0.5f;
-    pLight->u.directional.vColor[1] = 0.5f;
-    pLight->u.directional.vColor[2] = 0.5f;
-    v3[0] = 0.0f;
-    v3[1] = 0.0f;
-    v3[2] = 1.0f;
-    LI_vEulerAnglesRYP(m3, -5.0f / 180.0f * PI, 90.0f / 180.0f * PI, 0.0f);
-    LLMath_mat44fltMultiply33(m3, v3, pLight->u.directional.vDirection);
-    pLight->u.directional.fIntensity = 0.4f;
-    pLight->u.directional.fUnread1 = 1.0f;
-    pLight->u.directional.fUnread2 = 1.0f;
-    pLight->u.directional.fUnread3 = 1.0f;
+    xSrcVec[0] = 0.0f;
+    xSrcVec[1] = 0.0f;
+    xSrcVec[2] = 1.0f;
+    LI_vEulerAnglesRYP(yaw / 180.0f * PI, pitch / 180.0f * PI, 0.0f, xLight2World);
+    LLMath_mat44fltMultiply33(xLight2World, xSrcVec, spLight->u.directional.vDirection);
+    spLight->u.directional.fIntensity = intensity;
+    spLight->u.directional.fUnread1 = 1.0f;
+    spLight->u.directional.fUnread2 = 1.0f;
+    spLight->u.directional.fUnread3 = 1.0f;
 }
 
-// Takes a light from the pool (LI_TYPE_NONE).
-static GoLight* fn_8006EFB8(void) {
-    GoLight* pLight = gpLighting->pFree;
+// Gives a light-fog environment's lights the default settings: a dim ambient light and four
+// directional ones.
+void LI_vInitLightingEnvironment(LI_SLightingEnvironment* pLightingEnvironment) {
+    LI_SLight* spLight;
 
-    if (pLight == pLight->pNext) {
+    pLightingEnvironment->vKeyLightColor[0] = 1.0f;
+    pLightingEnvironment->vKeyLightColor[1] = 1.0f;
+    pLightingEnvironment->vKeyLightColor[2] = 1.0f;
+
+    spLight = pLightingEnvironment->apLights[LI_LIGHT_AMBIENT];
+    spLight->nType = LI_TYPE_AMBIENT;
+    spLight->u.ambient.vColor[0] = 0.075f;
+    spLight->u.ambient.vColor[1] = 0.075f;
+    spLight->u.ambient.vColor[2] = 0.075f;
+    spLight->u.ambient.fIntensity = 0.8f;
+    spLight->u.ambient.fScale = 1.0f;
+
+    spLight = pLightingEnvironment->apLights[LI_LIGHT_KEY];
+    spLight->nType = LI_TYPE_DIRECTIONAL;
+    spLight->u.directional.vColor[0] = 0.5f;
+    spLight->u.directional.vColor[1] = 0.49f;
+    spLight->u.directional.vColor[2] = 0.4f;
+    LI_InitDirectionalLightYPR(spLight, 175.0f, -17.0f, 1.0f);
+
+    spLight = pLightingEnvironment->apLights[LI_LIGHT_FILL_LEFT];
+    spLight->nType = LI_TYPE_DIRECTIONAL;
+    spLight->u.directional.vColor[0] = 0.5f;
+    spLight->u.directional.vColor[1] = 0.5f;
+    spLight->u.directional.vColor[2] = 0.5f;
+    LI_InitDirectionalLightYPR(spLight, 63.0f, -5.0f, 0.5f);
+
+    spLight = pLightingEnvironment->apLights[LI_LIGHT_FILL_RIGHT];
+    spLight->nType = LI_TYPE_DIRECTIONAL;
+    spLight->u.directional.vColor[0] = 0.5f;
+    spLight->u.directional.vColor[1] = 0.5f;
+    spLight->u.directional.vColor[2] = 0.5f;
+    LI_InitDirectionalLightYPR(spLight, -71.0f, -30.0f, 0.58f);
+
+    spLight = pLightingEnvironment->apLights[LI_LIGHT_BOUNCE];
+    spLight->nType = LI_TYPE_DIRECTIONAL;
+    spLight->u.directional.vColor[0] = 0.5f;
+    spLight->u.directional.vColor[1] = 0.5f;
+    spLight->u.directional.vColor[2] = 0.5f;
+    LI_InitDirectionalLightYPR(spLight, -5.0f, 90.0f, 0.4f);
+}
+
+// Takes a light, of no type yet, from the pool.
+static LI_SLight* LI_AllocLight(void) {
+    LI_SLight* spLight = gpLighting->pFree;
+
+    if (spLight == spLight->pNext) {
         gpLighting->pFree = NULL;
     } else {
-        if (pLight == gpLighting->pFree) {
-            gpLighting->pFree = pLight->pNext;
+        if (spLight == gpLighting->pFree) {
+            gpLighting->pFree = spLight->pNext;
         }
-        pLight->pPrev->pNext = pLight->pNext;
-        pLight->pNext->pPrev = pLight->pPrev;
-        pLight->pPrev = pLight;
-        pLight->pNext = pLight;
+        spLight->pPrev->pNext = spLight->pNext;
+        spLight->pNext->pPrev = spLight->pPrev;
+        spLight->pPrev = spLight;
+        spLight->pNext = spLight;
     }
     gpLighting->nFree--;
     if (gpLighting->pUsed != NULL) {
-        pLight->pNext = gpLighting->pUsed;
-        pLight->pPrev = gpLighting->pUsed->pPrev;
+        spLight->pNext = gpLighting->pUsed;
+        spLight->pPrev = gpLighting->pUsed->pPrev;
         if (gpLighting->pUsed->pPrev != NULL) {
-            gpLighting->pUsed->pPrev->pNext = pLight;
+            gpLighting->pUsed->pPrev->pNext = spLight;
         }
-        gpLighting->pUsed->pPrev = pLight;
+        gpLighting->pUsed->pPrev = spLight;
     }
-    gpLighting->pUsed = pLight;
+    gpLighting->pUsed = spLight;
     gpLighting->nUsed++;
-    pLight->nType = LI_TYPE_NONE;
-    return pLight;
+    spLight->nType = LI_TYPE_NONE;
+    return spLight;
 }
 
 // Gives a light back to the pool.
-static void fn_8006F080(GoLight* pLight) {
-    if (pLight == pLight->pNext) {
+static void LI_FreeLight(LI_SLight* spLight) {
+    if (spLight == spLight->pNext) {
         gpLighting->pUsed = NULL;
     } else {
-        if (pLight == gpLighting->pUsed) {
-            gpLighting->pUsed = pLight->pNext;
+        if (spLight == gpLighting->pUsed) {
+            gpLighting->pUsed = spLight->pNext;
         }
-        pLight->pPrev->pNext = pLight->pNext;
-        pLight->pNext->pPrev = pLight->pPrev;
-        pLight->pPrev = pLight;
-        pLight->pNext = pLight;
+        spLight->pPrev->pNext = spLight->pNext;
+        spLight->pNext->pPrev = spLight->pPrev;
+        spLight->pPrev = spLight;
+        spLight->pNext = spLight;
     }
     gpLighting->nUsed--;
     if (gpLighting->pFree != NULL) {
-        pLight->pNext = gpLighting->pFree;
-        pLight->pPrev = gpLighting->pFree->pPrev;
+        spLight->pNext = gpLighting->pFree;
+        spLight->pPrev = gpLighting->pFree->pPrev;
         if (gpLighting->pFree->pPrev != NULL) {
-            gpLighting->pFree->pPrev->pNext = pLight;
+            gpLighting->pFree->pPrev->pNext = spLight;
         }
-        gpLighting->pFree->pPrev = pLight;
+        gpLighting->pFree->pPrev = spLight;
     }
-    gpLighting->pFree = pLight;
+    gpLighting->pFree = spLight;
     gpLighting->nFree++;
 }
 
-void LI_InitLightFogEnvironment_Empty(LF_SLightFogEnvironment* pSet) {
+void LI_InitLightFogEnvironment_Empty(LF_SLightFogEnvironment* spLightFogEnvironment_p) {
 }
 
-void LI_FreeLightFogEnvironment_Empty(LF_SLightFogEnvironment* pSet) {
+void LI_FreeLightFogEnvironment_Empty(LF_SLightFogEnvironment* spLightFogEnvironment_p) {
 }
 
 void LI_InitModules_Empty(void) {

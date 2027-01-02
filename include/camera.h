@@ -30,8 +30,8 @@ typedef struct CA_SCamera {
 } CA_SCamera;
 LAYOUT_ASSERT(CA_SCamera, 0xBC);
 
-f32 CA_fGetCameraFieldOfView(CA_SCamera* pLens);     // GoRenderCtx_Gc.c: the lens's field of view
-f32 CA_fGetCameraFarZ(CA_SCamera* pLens);            // GoRenderCtx_Gc.c: its far clip distance
+f32 CA_fGetCameraFieldOfView(CA_SCamera* spCamera_p);    // GoRenderCtx_Gc.c: the lens's field of view
+f32 CA_fGetCameraFarZ(CA_SCamera* spCamera_p);           // GoRenderCtx_Gc.c: its far clip distance
 
 // How the camera script moves into a shot (CamShot.nInterpType, the script's nInterpType;
 // CamScript_RunScript).
@@ -635,7 +635,7 @@ LAYOUT_ASSERT(View, 0x26C);
 // One of the views on screen (gViewControllers, 0x288 bytes each; Player.viewControllerID[] indexes them):
 // the render context it draws with, the view's camera controller, the player it follows.
 typedef struct ViewController_t {
-    void*    pRenderContext;    // 0x000  (ViewController_GetRenderContext)
+    struct RC_SRenderCtx* pRenderContext;   // 0x000  (ViewController_GetRenderContext)
     View     cameraController;  // 0x004  (ViewController_GetCameraControl)
     s32      nPlayer;           // 0x270  the player the view follows
                                 //        (ViewController_SetActivePlayerNumber)
@@ -859,7 +859,7 @@ typedef struct sCameraTuningVars {
     f32  fGreenCamMaxScale;     // 0x20C  the green camera: the most View.vViewScale[1] grows to
     f32  fGreenCamMoveInSpeed;  // 0x210  ... how fast (per second) it moves in from its start
     f32  fGreenCamScaleSpeed;   // 0x214  ... how fast View.vViewScale[1] grows and shrinks
-    f32  fGreenCamOrbitSpeed;   // 0x218  ... how fast (per second) buttons 0x31/0x32 turn it round
+    f32  fGreenCamOrbitSpeed;   // 0x218  ... how fast (per second) the orbit buttons turn it
     f32  fGreenCamArcSide;      // 0x21C  ... the side offset of its swing between the ball and the pin
     f32  fGreenCamClearance;    // 0x220  ... its ground clearance, and its least height over the ball
     f32  fGreenCamAimRaise;     // 0x224  ... (fGreenCamMaxScale - 1) times this raises the aim each
@@ -1077,26 +1077,29 @@ void          VM_vReleaseViewport(VM_SViewport* pViewport);      // free it
 
 // ---- the views ------------------------------------------------------------------------------
 
-// Points at the slot holding the current render camera (gpCurrentRenderCtx):
-// RC_spGetCurrentRenderCtx reads it, RC_vSetCurrentRenderCtx sets it.
-extern void** gppCurrentRenderCtx;
-struct Camera;                          // unsorted/cull.h
-void   RC_vSetCurrentRenderCtx(void* pCamera);
+struct RC_SRenderCtx;                   // unsorted/cull.h
 
-// GoTerrain.c: gives the current render camera the model matrix pMtx (NULL: the identity), through
+// Points at the slot holding the current render context (gpCurrentRenderCtx):
+// RC_spGetCurrentRenderCtx reads it, RC_vSetCurrentRenderCtx sets it.
+extern struct RC_SRenderCtx** gppCurrentRenderCtx;
+void   RC_vSetCurrentRenderCtx(struct RC_SRenderCtx* spCurrentRenderCtx_p);
+
+// GoTerrain.c: gives the current render context the model matrix pMtx (NULL: the identity), through
 // RC_vSetRenderCtxTransformationMatrix.
 void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
-// GoRenderCtx_Gc.c: gives the camera the model matrix pMtx (NULL: the identity).
-void   RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]);
-void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CA_SCamera* pLens); // GoRenderCtx_Gc.c
-CA_SCamera* RC_spGetRenderCtxCamera(struct Camera* pCamera);             // LLObj_Gc.c
-// GoRenderCtx_Gc.c: draw with the render camera's viewport and clip distances.
-void   RC_ApplyRenderCtxToRenderState(struct Camera* pCamera);
+// GoRenderCtx_Gc.c: gives the render context the model matrix xTransMatrix_p (NULL: the identity).
+void   RC_vSetRenderCtxTransformationMatrix(struct RC_SRenderCtx* spRenderCtx_p, f32 (*xTransMatrix_p)[4]);
+void   RC_vSetRenderCtxCamera(struct RC_SRenderCtx* spRenderCtx_p, CA_SCamera* spCamera_p);
+CA_SCamera* RC_spGetRenderCtxCamera(struct RC_SRenderCtx* spRenderCtx_p);      // LLObj_Gc.c
+// GoRenderCtx_Gc.c: draw with the render context's viewport and clip distances.
+void   RC_ApplyRenderCtxToRenderState(struct RC_SRenderCtx* spRenderCtx_p);
 // RC_ClearRenderCtxScreen's uFlags.
-#define RC_CLEAR_KEEP_DEPTH_WRITE 0x1   // the depth buffer is written as the renderer is set up to
-#define RC_CLEAR_WRITE_COLOR      0x2   // the color and alpha are written
-void   RC_ClearRenderCtxScreen(struct Camera* pCamera, u32 uFlags);      // GoRenderCtx_Gc.c
-VM_SViewport* RC_spGetCurrentRenderCtxViewport(void);   // GoTerrain.c: the current render camera's viewport
+typedef enum RC_FClearFlag {
+    RC_CLEAR_KEEP_DEPTH_WRITE = 0x1,    // the depth buffer is written as the renderer is set up to
+    RC_CLEAR_WRITE_COLOR = 0x2          // the color and alpha are written
+} RC_FClearFlag;
+void   RC_ClearRenderCtxScreen(struct RC_SRenderCtx* spRenderCtx_p, u32 uFlags);  // GoRenderCtx_Gc.c
+VM_SViewport* RC_spGetCurrentRenderCtxViewport(void);   // GoTerrain.c: the current render context's
 
 // RenderAccessors.c: a viewport's rectangle and a render context's viewport (its render state
 // setters are in engine.h).
@@ -1104,18 +1107,19 @@ f32    VM_fGetViewportHeight(VM_SViewport* pViewport);
 f32    VM_fGetViewportWidth(VM_SViewport* pViewport);
 f32    VM_fGetViewportTop(VM_SViewport* pViewport);
 f32    VM_fGetViewportLeft(VM_SViewport* pViewport);
-VM_SViewport* RC_spGetRenderCtxViewport(struct Camera* pRenderCtx);
+VM_SViewport* RC_spGetRenderCtxViewport(struct RC_SRenderCtx* pRenderCtx);
 
-f32    VM_fGetViewportHeightOverWidth(VM_SViewport* pViewport);   // GoRenderCtx_Gc.c
-struct Camera* RC_spGetCurrentRenderCtx(void);       // LLDisSt_Gc.c: the current render camera
-void   RC_vUpdateRenderCtxTransformationMatrices(void* pCamera);
-void   RenderState_SetViewport(void* pCamera);
+f32    VM_fGetViewportHeightOverWidth(VM_SViewport* spViewport_p);   // GoRenderCtx_Gc.c
+struct RC_SRenderCtx* RC_spGetCurrentRenderCtx(void);  // LLDisSt_Gc.c: the current one
+void   RC_vUpdateRenderCtxTransformationMatrices(struct RC_SRenderCtx* spRenderCtx_p);
+void   RenderState_SetViewport(struct RC_SRenderCtx* pRenderCtx);
 void   RenderState_SetCameraMatrices(void);          // LLPrims_Gc.c
-void   RC_ApplyViewport(void* pCamera);              // Skin.c
+void   RC_ApplyViewport(struct RC_SRenderCtx* pRenderCtx);      // Skin.c
 // A world position on screen (0..1 across and down; pZ, if not NULL, gets a third value). Returns
 // 1 when the point is in front of the camera (clip w below 0), else 0.
-u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32* pX, f32* pY, f32* pZ);
-void   RC_vCoordPrimitiveToFrame(void* pCamera, f32* pX, f32* pY);
+u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(struct RC_SRenderCtx* pCamera, f32* pPos, f32* pX,
+                                                      f32* pY, f32* pZ);
+void   RC_vCoordPrimitiveToFrame(struct RC_SRenderCtx* pCamera, f32* pX, f32* pY);
 
 // ---- the dynamic cameras' shots and sequences (GoDynamicCam.c; its tables are in dyncam.h) ----
 
@@ -1443,11 +1447,12 @@ void     CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p);     // GoTerrai
 void     VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeightRatio); // shadow.c
 CA_SCamera* Camera_GetCurrentLens(void);                  // char.c
 
-// GoRenderCtx_Gc.c: a render camera made from a lens, a frame buffer and a viewport.
-void*    RC_spCreateRenderCtx(CA_SCamera* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
+// GoRenderCtx_Gc.c: a render context made from a lens, a frame buffer and a viewport.
+struct RC_SRenderCtx* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,
+                                           VM_SViewport* spViewport_p);
 void     RC_vInitModule(void);                           // no current render context
 void     RC_vCloseModule(void);                          // nothing to close
-void     RC_vReleaseRenderCtx(void* pCamera);            // free it
+void     RC_vReleaseRenderCtx(struct RC_SRenderCtx* spRenderCtx_p);     // free it
 
 // ---- the views (GoViewCont.c) ----------------------------------------------------------------
 
@@ -1460,7 +1465,7 @@ int              ViewController_GetCurrentViewControllerID(void);
 void             ViewController_Init(int iViewControllerID, f32 fLeft, f32 fTop, f32 fWidth, f32 fHeight);
 void             ViewController_Delete(int iViewControllerID);  // closes it
 void             ViewController_Update(int iViewControllerID);  // runs its camera for a frame
-void*            ViewController_GetRenderContext(int iViewControllerID);
+struct RC_SRenderCtx* ViewController_GetRenderContext(int iViewControllerID);
 View*            ViewController_GetCameraControl(int iViewControllerID);
 void             ViewController_SetActivePlayerNumber(int iViewControllerID, int ePlayerID);
 int              ViewController_GetActivePlayerNumber(int iViewControllerID);   // the player it follows

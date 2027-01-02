@@ -629,7 +629,7 @@ void CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut) {
     f32 fAngle;
 
     if (gSession.nPaused != 0) {
-        Vec3Copy(pA, pOut);
+        vec4flt_Copy3(pA, pOut);
         return;
     }
     if (pA[0] != 0.0f || pA[1] != 0.0f || pA[2] != 0.0f) {
@@ -721,12 +721,13 @@ void CameraController_ResetAimMarkerInSwingCamera(View* pView, int nPlayer) {
 
 // Puts the point pPos through the camera onto the screen: pX and pY from 0 to 1 across it, pZ its
 // depth. 0 when the point is behind the camera.
-u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32* pX, f32* pY, f32* pZ) {
+u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(RC_SRenderCtx* pCamera, f32* pPos, f32* pX, f32* pY,
+                                                  f32* pZ) {
     f32 v[4];
     u8 bInFront = 1;
 
     pPos[3] = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)pCamera)->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
+    LLMath_mat44fltMultiply(pCamera->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
     if (v[3] >= 0.0f) {
         bInFront = 0;
     }

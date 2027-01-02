@@ -125,8 +125,8 @@ LAYOUT_ASSERT(GrassBuffer, 0x4C);
 
 // GoGrass.c's state (*gpGrassMgr).
 typedef struct GrassManager {
-    TexEntry*    pTex;          // 0x00  } the grass texture named by nTexture (akgras1..4), found by
-    TexBank*     pBank;         // 0x04  } GrassRender_vBuildAndUploadOneTimeData
+    TX_STextureGroupTexture* pTex; // 0x00  } the grass texture named by nTexture (akgras1..4), found by
+    TX_STextureGroup* pBank;       // 0x04  } GrassRender_vBuildAndUploadOneTimeData
     s16*         pCellTiles;    // 0x08   per cell of the grid (nGridWidth x nGridLength): its row of pTiles,
                                 //        -1 for no grass
     struct GrassTile* pTiles;   // 0x0C   the grass file's records
@@ -139,7 +139,7 @@ typedef struct GrassManager {
                                 //       freed
     struct GrassChunkData* apNetworkData[10]; // 0x20  each chunk's data, byte-swapped in place
     struct TNetwork*       apNetworks[10]; // 0x48  the grass networks
-    void*        pCamera;       // 0x70  the grass's render camera, made from the three below
+    struct RC_SRenderCtx* pCamera;  // 0x70  the grass's render camera, made from the three below
                                 //       (Grass_CreateTopCamera)
     CA_SCamera*  pLens;         // 0x74  a flat lens, 20 x 20
     FB_SFrameBuffer* pFrameBuf; // 0x78  256 x 256

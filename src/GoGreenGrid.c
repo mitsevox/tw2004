@@ -21,8 +21,8 @@ static u8   GR_PlayerIsTargetingGreen(int nPlayer);
 
 GreenGrid gGreenGrid;                   // the grid's state
 GreenGrid* gpGreenGrid = &gGreenGrid;   // every GR_ function reads the grid through it
-TexBank*  gpGreenGridTexBank;   // the "gridpt" texture's bank
-TexEntry* gpGreenGridTex;       // and the texture
+TX_STextureGroup* gpGreenGridTexBank;    // the "gridpt" texture's bank
+TX_STextureGroupTexture* gpGreenGridTex; // and the texture
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f, before the 0.0f GR_vInit uses first; its body is unknown.
@@ -461,7 +461,7 @@ void GR_DrawGreenGrid(int nView) {
             RenderState_SetDrawFlags(DS_DRAW_FOG | DS_DRAW_BLENDED);
         }
         RenderState_SetClipMode(GX_CLIP_ENABLE);
-        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        pLens = (*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
         CA_vSetCameraFarZ(pLens, 500.0f + fAC);
         RC_UpdateCurrentScreenMatrices();

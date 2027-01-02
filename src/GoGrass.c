@@ -393,7 +393,7 @@ static void Grass_CopyTopTexture(void) {
 // Grass_BeginRender loads the texture as the blades' ground colour.
 static void Grass_RenderTopTexture(void) {
     u8 bOld;
-    void* pCamera;
+    struct RC_SRenderCtx* pCamera;
 
     pCamera = RC_spGetCurrentRenderCtx();
     RC_vSetCurrentRenderCtx(gpGrassMgr->pCamera);
@@ -411,9 +411,9 @@ static void Grass_RenderTopTexture(void) {
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
     RenderState_Flush();
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(0);
-    RenderView_SetColor(gGrassTopClearColor);
+    PR_vSetCurrentColor(gGrassTopClearColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
@@ -441,9 +441,9 @@ static void Grass_RenderTopTexture(void) {
 // A debug view: the top texture drawn on a screen rectangle at half brightness. Grass_Render calls
 // it only when bDebugTopTexture is set, which nothing does.
 static void Grass_DrawTopTextureDebug(void) {
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
-    RenderView_SetColor(gGrassDebugColor);
+    PR_vSetCurrentColor(gGrassDebugColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     GXLoadTexObj(&gGrassTopTexObj, 0);
@@ -494,7 +494,7 @@ static void GrassRender_vBuildAndUploadOneTimeData(void) {
     GXSetNumTevStages(3);
     GXSetTevOrder(0, 1, 2, 4);
     GXSetTevOrder(1, 0, 0, 4);
-    GXSetTevOrder(2, 0, 1, 4);
+    GXSetTevOrder(GX_TEVSTAGE2, 0, 1, 4);
     GXSetTevColorIn(0, 15, 8, 12, 15);
     GXSetTevColorOp(0, 0, 0, 0, 1, 0);
     GXSetTevAlphaIn(0, 7, 6, 6, 7);
@@ -503,10 +503,10 @@ static void GrassRender_vBuildAndUploadOneTimeData(void) {
     GXSetTevColorOp(1, 0, 0, 0, 1, 0);
     GXSetTevAlphaIn(1, 7, 6, 6, 7);
     GXSetTevAlphaOp(1, 0, 0, 1, 1, 0);
-    GXSetTevColorIn(2, 15, 0, 12, 15);
-    GXSetTevColorOp(2, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(2, 7, 4, 5, 7);
-    GXSetTevAlphaOp(2, 0, 0, 1, 1, 0);
+    GXSetTevColorIn(GX_TEVSTAGE2, 15, 0, 12, 15);
+    GXSetTevColorOp(GX_TEVSTAGE2, 0, 0, 0, 1, 0);
+    GXSetTevAlphaIn(GX_TEVSTAGE2, 7, 4, 5, 7);
+    GXSetTevAlphaOp(GX_TEVSTAGE2, 0, 0, 1, 1, 0);
     fX = gpGrassMgr->pLens->mViewToWorld[3][0] - 0.5f * gpGrassMgr->pLens->fFlatWidth;
     fZ = gpGrassMgr->pLens->mViewToWorld[3][2] - 0.5f * gpGrassMgr->pLens->fFlatHeight;
     gpGrassMgr->aTopTexGen[0][0] = 1.0f + fX / gpGrassMgr->pLens->fFlatWidth;
@@ -699,8 +699,8 @@ static void Grass_BuildVisibleList(void) {
     gpGrassMgr->nUnreadPlaced = 0;
     gpGrassMgr->nUnreadPlacedOther = 0;
     nRadius = 1.0f + gpGrassMgr->fDrawRadius / 2.5f;
-    Vec3Copy(pLens->mViewToWorld[2], vLook);
-    Vec3Copy(vLook, vFlat);
+    vec4flt_Copy3(pLens->mViewToWorld[2], vLook);
+    vec4flt_Copy3(vLook, vFlat);
     if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
         LLMath_Normalize3(vLook, vLook);
     }
@@ -757,7 +757,7 @@ static void Grass_BuildVisibleList(void) {
             if (nCull == CLIP_OUT_OF_VIEW) {
                 continue;
             }
-            Vec3Copy(&pSphere->x, vSphere);
+            vec4flt_Copy3(&pSphere->x, vSphere);
             Grass_PlaceCell(nX, nZ, nCull, LLMath_SquareDistanceBetween3(vSphere, vPos));
         }
     }

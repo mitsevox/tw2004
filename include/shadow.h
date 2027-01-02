@@ -19,7 +19,7 @@ typedef struct Shadow {
     CA_SCamera* pLens;          // 0x404  } the render camera the shadow is drawn with,
     VM_SViewport* pRect;        // 0x408  }   made from these three
     FB_SFrameBuffer* pFrameBuf; // 0x40C  }
-    void*       pCamera;        // 0x410  }
+    struct RC_SRenderCtx* pCamera;  // 0x410  }
     f32         vCenter[4];     // 0x414  } the square of ground it covers: its centre and half its
     f32         fHalfX;         // 0x424  }   size (Shadow_DrawGolferIntoTexture, each time it is drawn)
     f32         fHalfZ;         // 0x428  }

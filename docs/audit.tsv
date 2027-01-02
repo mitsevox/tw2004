@@ -95,9 +95,9 @@ GoGrass.c	open
 GoGreenGrid.c	open		
 GoHoleLoader.c	done	9bfb0d3b	claude-review
 GoLightFogEnv.c	done	f7d1a45a	claude-review
-GoLighting.c	open		
+GoLighting.c	done	ef24cb08	claude-review
 GoPostFx.c	open		
-GoRenderCtx_Gc.c	open		
+GoRenderCtx_Gc.c	done	20e893e1	claude-review
 GoRenderSurface.c	done	4906e192	claude-review
 GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	done	ee24fa03	claude-review
 GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
@@ -124,19 +124,20 @@ HLAudMaster.c	done	b381299d	claude-review
 HoleScore.c	open		
 LLDisSt_Gc.c	done	ed994340	claude-review
 LLDisp_Gc.c	done	ed994340	claude-review
-LLDynTex.c	open		
+LLDynTex.c	done	067c9ca7	claude-review
 LLFileIO_Gc.c	done	10f64b46	claude-review
-LLFont.c	open		
+LLFont.c	done	d54f3f62	claude-review
+LLInput.c	done	067c9ca7	claude-review
 LLInput_Gc.c	done	5bf26c73	claude-review
 LLMath_Gc.c	done	626ba02e	claude-review
 LLMem_Gc.c	done	4e15bbc0	claude-review
-LLObj_Gc.c	open		
+LLObj_Gc.c	done	067c9ca7	claude-review
 LLPictInt.c	done	24e66173	claude-review
 LLPict_Gc.c	done	1e1d52b4	claude-review
 LLPrims_Gc.c	done	41e843a9	claude-review
 LLRTClock.c	done	2ffe6987	claude-review
 LLRTClock_Gc.c	done	2ffe6987	claude-review
-LLTex.c	open		
+LLTex.c	done	8ad3c670	claude-review
 LLTexGrp.c	done	ed994340	claude-review
 LLTime.c	done	49974e64	claude-review
 LLVideo.c	open		
@@ -148,11 +149,13 @@ Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	open		
+ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	open		
 PasswordManager.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	open		
 PsMgr.c	done	560f1c8e	claude-review
+RPN.c	done	067c9ca7	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	done	2c53e424	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
@@ -176,7 +179,7 @@ SpudUI.c	done	30432b25	claude-review
 StartupMessages.c	done	0006c90c	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review
 StreamManager.c	done	7511d865	claude-review
-SunFlr.c	open		
+SunFlr.c	done	4f2a75e4	claude-review
 SunFlr_Gc.c	done	2f287aa6	claude-review
 SwapDisc.c	done	a7aa7545	claude-review
 Swing.c	open		

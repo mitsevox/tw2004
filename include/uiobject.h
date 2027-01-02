@@ -19,14 +19,14 @@ typedef struct UIObjSettings {
 LAYOUT_ASSERT(UIObjSettings, 0x38);
 
 extern UIObjSettings gUIObjSettings[2];
-extern TexBank*   gpUIObjTexBank; // the bank of the textures below
-extern TexEntry*  gpUIObjRingTexture; // "ring"
-extern TexEntry*  gpUIObjBoostTexture; // } "toball", both
-extern TexEntry*  gpUIObjBaseTexture; // }
+extern TX_STextureGroup* gpUIObjTexBank;             // the bank of the textures below
+extern TX_STextureGroupTexture* gpUIObjRingTexture;  // "ring"
+extern TX_STextureGroupTexture* gpUIObjBoostTexture; // } "toball", both
+extern TX_STextureGroupTexture* gpUIObjBaseTexture;  // }
 extern f32        gUIObjBoostRingSize[8];
 extern TObject*   gpUIObjModel; // made from the 'TEO ' object 10003
 extern CA_SCamera*   gpUIObjLens; // the objects' lens (CA_spCreateCamera)
-extern LightGroup gUIObjLights; // their lights
+extern LI_SLightingEnvironment gUIObjLights; // their lights
 extern f32        gUIObjLightRed; // } the light's colour (red, green, blue: UI_Obj_DrawSpinModel)
 extern f32        gUIObjLightGreen; // }   0.05
 extern f32        gUIObjLightBlue; // }   0.476

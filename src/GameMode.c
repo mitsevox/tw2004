@@ -935,7 +935,7 @@ void GM_MovePlayerToBall(int nPlayer) {
     f32         fHigh;
     TGD_TerrainInfo* pCourse;
     f32         f;
-    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
+    vec4flt_Copy3(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
     LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].PreShotBallPos);
     pCourse = Ter_GetTGD();
     if (pCourse) {
@@ -951,29 +951,29 @@ void GM_MovePlayerToBall(int nPlayer) {
     }
 }
 
-// A human's buttons while setting up a shot. Outside the green morph: buttons 9, 10 and 30 fire
-// events 0xD-0xF and show the HUD (in modes 22 and 26 they end the check); then the zoom camera,
-// the elevator camera (modes without bTargetCycling) or, with bTargetCycling, the re-plan button 47
-// when the mode allows it (pfnPickTarget: a fresh default target and shot), the next alternate
-// swing camera, or the mid-hole flyover (unless cameras are skipped). Held buttons 11-14 fire
-// events 0x12-0x15; any of that, or the target's momentum moving, updates the golfer's emotion.
+// A human's buttons while setting up a shot. Outside the green morph: the club and shot-type buttons
+// fire events 0xD-0xF and show the HUD (in modes 22 and 26 they end the check); then the zoom camera,
+// the elevator camera (modes without bTargetCycling) or, with bTargetCycling, INPUT_ALT_SWING_CAM
+// as the re-plan button when the mode allows it (pfnPickTarget: a fresh default target and shot),
+// the next alternate swing camera, or the mid-hole flyover (unless cameras are skipped). The aim buttons held
+// fire events 0x12-0x15; any of that, or the target's momentum moving, updates the golfer's emotion.
 void GM_CheckForShotChanges(int nPlayer) {
     u8 bChanged = 0;
     if (PLR_IsAIPlayer(nPlayer)) {
         return;
     }
     if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_GREEN_MORPH) {
-        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(9, 0)) {
+        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_NEXT_CLUB, 0)) {
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) return;
             EVENT_Trigger(nPlayer, 0xD, 0, -1);
             GUI_ToggleUI(nPlayer, 1);
             bChanged = 1;
-        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(10, 0)) {
+        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PREV_CLUB, 0)) {
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) return;
             EVENT_Trigger(nPlayer, 0xE, 0, -1);
             GUI_ToggleUI(nPlayer, 1);
             bChanged = 1;
-        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x1E, 0)) {
+        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_SHOT_TYPE, 0)) {
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) return;
             EVENT_Trigger(nPlayer, 0xF, 0, -1);
             GUI_ToggleUI(nPlayer, 1);
@@ -985,7 +985,7 @@ void GM_CheckForShotChanges(int nPlayer) {
             GOLFERSTATE_Push(GS_ELEVATOR, nPlayer);
         } else if (gpGame->bTargetCycling
                    && (Input_ReadControlPad(gPlayers[nPlayer].Controller)
-                       & Input_uiMap(0x2F, 0))) {
+                       & Input_uiMap(INPUT_ALT_SWING_CAM, 0))) {
             if (gpGame->pfnPickTarget(nPlayer)) {
                 AI_DefaultTarget(nPlayer);
                 AIBrain_SetupShot(nPlayer, 1);
@@ -1007,17 +1007,17 @@ void GM_CheckForShotChanges(int nPlayer) {
             GOLFERSTATE_Push(GS_MID_HOLE_FLY_BY, nPlayer);
         }
     }
-    if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0xB, 1)) {
+    if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_LEFT, 1)) {
         EVENT_Trigger(nPlayer, 0x12, 0, -1);
         bChanged = 1;
-    } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0xC, 1)) {
+    } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_RIGHT, 1)) {
         EVENT_Trigger(nPlayer, 0x13, 0, -1);
         bChanged = 1;
     }
-    if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0xD, 1)) {
+    if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_FORWARD, 1)) {
         EVENT_Trigger(nPlayer, 0x14, 0, -1);
         bChanged = 1;
-    } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0xE, 1)) {
+    } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_BACK, 1)) {
         EVENT_Trigger(nPlayer, 0x15, 0, -1);
         bChanged = 1;
     }
@@ -1033,10 +1033,10 @@ void GM_CheckForShotChanges(int nPlayer) {
 // ends once the view has faded out (colour fade held, state 4). While a UI message is queued
 // nothing else happens. With no post-shot display holding the player: faded out ends the turn; not
 // fading starts a fade to half black. While one holds, a human (PLR_IsHumanPlayer) on one screen
-// may take a mulligan (button 25; not in a replay or after a tap-in) or watch the replay (button
-// 24, when one was recorded, the mode allows it, the hole was not conceded and the UI flag
-// GUI_IsAwardUIAnimating reads is clear), and button 0 moves the display on (in split screen too);
-// for a CPU, button 0 on any pad does.
+// may take a mulligan (INPUT_MULLIGAN; not in a replay or after a tap-in) or watch the replay
+// (INPUT_REPLAY, when one was recorded, the mode allows it, the hole was not conceded and the UI flag
+// GUI_IsAwardUIAnimating reads is clear), and any button moves the display on (in split screen too);
+// for a CPU, any button on any pad does.
 void GM_DoPostShotInHoleUI(int nPlayer) {
     View* pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     f32   vOffset[4] = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -1064,7 +1064,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
     }
     if (PLR_IsHumanPlayer(nPlayer) && gSession.nSplitScreen == 0) {
         if (gSession.bReplay == 0
-            && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x19, 0)) &&
+            && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_MULLIGAN, 0)) &&
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
             if (GM_PlayerTakeMulligan(nPlayer)) {
                 fn_80062D0C(nPlayer);
@@ -1072,7 +1072,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             return;
         }
         if (gReplayData.bShotSaved
-            && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x18, 0)) &&
+            && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_REPLAY, 0)) &&
             gpGame->bAllowReplays && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED
                     && !GUI_IsAwardUIAnimating() &&
             !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & 0x40)) {
@@ -1081,17 +1081,17 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             GOLFERSTATE_Switch(GS_REPLAY_SWING, nPlayer);
             return;
         }
-        if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0))
+        if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ANY, 0))
             && !OnlineGolf_bIsOnlineGame()) {
             GUI_AdvancePostShotUI(nPlayer);
         }
     } else if (PLR_IsHumanPlayer(nPlayer)) {
         if (!OnlineGolf_bIsOnlineGame()
-            && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0, 0))) {
+            && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ANY, 0))) {
             GUI_AdvancePostShotUI(nPlayer);
         }
     } else if (PLR_IsAIPlayer(nPlayer) && !OnlineGolf_bIsOnlineGame()
-               && Input_AnyPadPressed(Input_uiMap(0, 0))) {
+               && Input_AnyPadPressed(Input_uiMap(INPUT_ANY, 0))) {
         GUI_AdvancePostShotUI(nPlayer);
     }
 }
@@ -1278,15 +1278,15 @@ void GM_SetupCustomHoleSelection(void) {
     }
 }
 
-// Whether button 8 was tapped: released after 2 to 5 frames of holding (the count is kept by
+// Whether INPUT_ZOOM_CAM was tapped: released after 2 to 5 frames of holding (the count is kept by
 // GM_bIsZoomButtonPressed), which asks for the mid-hole flyover; only when the mode has one
 // (bDoMidholeFlyBy). A tap resets the count.
 static u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
     if (!gpGame->bDoMidholeFlyBy) {
         return 0;
     }
-    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(8, 0)) ||
-        (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(8, 1))) {
+    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ZOOM_CAM, 0)) ||
+        (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ZOOM_CAM, 1))) {
         return 0;
     }
     if (gpGame->nFlybyButtonCounter[nPlayer] <= 1) {
@@ -1300,15 +1300,15 @@ static u8 GM_bIsMidholeFlybyButtonPressed(int nPlayer) {
     return 0;
 }
 
-// Whether button 8 has been held for the zoom camera: a press starts the player's count
+// Whether INPUT_ZOOM_CAM has been held for the zoom camera: a press starts the player's count
 // (nFlybyButtonCounter), each frame it stays held adds the frames that passed (FRAME_RATE a second,
 // rounded), and at 6 the count resets and the answer is yes.
 static u8 GM_bIsZoomButtonPressed(int nPlayer) {
-    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(8, 0))
+    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ZOOM_CAM, 0))
         && gpGame->nFlybyButtonCounter[nPlayer] == 0) {
         gpGame->nFlybyButtonCounter[nPlayer]++;
     } else if (gpGame->nFlybyButtonCounter[nPlayer] > 0) {
-        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(8, 1)) {
+        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ZOOM_CAM, 1)) {
             gpGame->nFlybyButtonCounter[nPlayer] += (int)(FRAME_RATE * gSession.fFrameTime + 0.5f);
             if (gpGame->nFlybyButtonCounter[nPlayer] >= 6) {
                 gpGame->nFlybyButtonCounter[nPlayer] = 0;
@@ -1321,12 +1321,12 @@ static u8 GM_bIsZoomButtonPressed(int nPlayer) {
     return 0;
 }
 
-// Whether button 47 was tapped: released after 2 to 19 frames of holding (the count
+// Whether INPUT_ALT_SWING_CAM was tapped: released after 2 to 19 frames of holding (the count
 // nAltCameraCounter is kept by GM_bIsElevatorCamButtonPressed), which switches to the next
 // alternate swing camera. A tap resets the count.
 static u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
-    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x2F, 0)) ||
-        (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x2F, 1))) {
+    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ALT_SWING_CAM, 0)) ||
+        (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ALT_SWING_CAM, 1))) {
         return 0;
     }
     if (gpGame->nAltCameraCounter[nPlayer] <= 1) {
@@ -1340,14 +1340,14 @@ static u8 GM_bIsAltSwingButtonPressed(int nPlayer) {
     return 0;
 }
 
-// Whether button 47 has been held for the elevator camera: counted as in GM_bIsZoomButtonPressed
+// Whether INPUT_ALT_SWING_CAM has been held for the elevator camera: counted as in GM_bIsZoomButtonPressed
 // (in nAltCameraCounter), yes at 20 frames.
 static u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
-    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x2F, 0))
+    if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ALT_SWING_CAM, 0))
         && gpGame->nAltCameraCounter[nPlayer] == 0) {
         gpGame->nAltCameraCounter[nPlayer]++;
     } else if (gpGame->nAltCameraCounter[nPlayer] > 0) {
-        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x2F, 1)) {
+        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ALT_SWING_CAM, 1)) {
             gpGame->nAltCameraCounter[nPlayer] += (int)(FRAME_RATE * gSession.fFrameTime + 0.5f);
             if (gpGame->nAltCameraCounter[nPlayer] >= 20) {
                 gpGame->nAltCameraCounter[nPlayer] = 0;

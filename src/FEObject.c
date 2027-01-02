@@ -12,7 +12,7 @@
 TObject* gpFEObjBallModel;          // the ball
 TObject* gpFEObjBallLogoModel;      // } its logo, drawn only while the ball has one
 TObject* gpFEObjBallLogoSideModel;  // }
-TexBank* gpFEObjBallTexBank;        // the 'BALF' bank of ball logos (FEObj_LoadBallTexfromStream)
+TX_STextureGroup* gpFEObjBallTexBank; // the 'BALF' bank of ball logos (FEObj_LoadBallTexfromStream)
 void* gpFEObjUnsetMem;              // always NULL, so FEObj_CloseModule never frees it
 
 // A fixed position for the ball. FEObj_ObjectRender starts from it, but the ball bone's position
@@ -209,9 +209,9 @@ void FEObj_ObjectRender(u8 bOffscreen) {
 void FEObj_UploadBallLogoTexture(const char* texName) {
     u64       ballTexID;
     u64       defaultBallTexID;
-    TexBank*  pDefaultBank;
-    TexEntry* pDefaultTex;
-    TexEntry* pBallTex;
+    TX_STextureGroup* pDefaultBank;
+    TX_STextureGroupTexture* pDefaultTex;
+    TX_STextureGroupTexture* pBallTex;
     int       ballTexNum;
     int       i;
 

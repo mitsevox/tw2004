@@ -73,7 +73,7 @@ u8 DynObj_FindBallHit(int nPlayer, f32* pTo, f32* pFrom, f32* pHit, f32* pNormal
             LLMath_AddScale3(vCenter, vNormal, fRadius, pHit);
         }
         if (pNormal != NULL) {
-            Vec3Copy(vNormal, pNormal);
+            vec4flt_Copy3(vNormal, pNormal);
         }
         if (ppObj != NULL) {
             *ppObj = pBest;
