@@ -877,9 +877,9 @@ f32 gGolfCamAxisZ[4] = {0.0f, 0.0f, 1.0f, 0.0f};                // the z axis
 
 // Speed golf's run to the ball, in first person, every frame: the eye at BPtargetPos (the running
 // golfer), 1.4 over it (0.1 in water, blending by 0.1 a frame), bobbing and swaying in steps as long
-// as three times vMoveStep's x and z, with a rumble on each step for a human player. It looks ahead
-// along BProtation, up or down with the pad's stick (BProtationX). The color fade steps on while
-// the game is not paused.
+// as three times vMoveStep (sideways and forward), with a rumble on each step for a human player. It
+// looks ahead along BProtation, up or down with the pad's stick (BProtationX). The color fade steps on
+// while the game is not paused.
 void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
     f32 vOld[4];
     f32 fAbove;
@@ -946,7 +946,7 @@ void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
                 Input_vVibrateBuzz(gPlayers[nPlayer].Controller, 0);
             }
             if (nClass != SURFCLASS_WATER_e) {
-                // the step: the length of three times vMoveStep's x and z, per 60th of a second
+                // the step: the length of three times vMoveStep (sideways and forward), per 60th of a second
                 fStep = (f32)Math_Sqrt((f32)(pow(3.0f * gPlayers[nPlayer].vMoveStep[2], 2.0)
                                                 + pow(3.0f * gPlayers[nPlayer].vMoveStep[0], 2.0)))
                         / (FRAME_RATE / 60.0f);

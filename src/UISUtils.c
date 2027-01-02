@@ -601,7 +601,8 @@ void UISProcessHint(UISInfoT* pInfo, u32 Hint, u32 nParms, s32* pParam) {
     if ((pInfo->CriticalRegions & UISINFO_SENDING_EVENT)
         || (pInfo->CriticalRegions & UISINFO_RUNNING_RATEFNCS)) {
         ThreadInfo.GenericInfo.Data[0] = Hint;
-        UISAddThreadAction(-1, -1, pInfo, UISThreadAction_HINT, &ThreadInfo, nParms, pParam);
+        UISAddThreadAction(UISSCREEN_NONE, UISSCREEN_NONE, pInfo, UISThreadAction_HINT, &ThreadInfo, nParms,
+                           pParam);
     } else {
         UISDoHint(pInfo, Hint, nParms, pParam);
     }
