@@ -17,6 +17,7 @@
 
 #define MC_NUM_PORTS 2              // GameCube card slots A and B
 #define MC_NUM_SLOTS 1              // multitap slots per port
+#define MC_SECTOR_SIZE 0x2000       // the only sector size the start-up check accepts (startUp.c)
 
 // What MC_Gc.c knows about the card in one port and slot (0x98 bytes).
 typedef struct MCCardState {
@@ -223,11 +224,12 @@ void MC_Disconnect(void);
 s32  MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind);
 s32  MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot);
 s32  MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot);
-s32  fn_8009D50C(s32 nPort, s32 nSlot);     // new files an EA Sports Bio save needs (0 or 1)
+s32  MC_GetEASBioFilesNeeded(s32 nPort, s32 nSlot); // new files an EA Sports Bio save needs (0 or 1)
 s32  MC_FileExists(s32 nPort, s32 nSlot, const char* pName);
 s32  MC_MountCard(s32 nPort, s32 nSlot);     // mount the card; 0, or -22 when it was mounted already
 s32  MC_UnmountCard(s32 nPort, s32 nSlot);     // unmount it
-void fn_8009DCEC(s32 nPort, s32 nSlot);
+// Mounts the card to note afresh what is there (gMCCards), and unmounts it.
+void MC_RefreshCardState(s32 nPort, s32 nSlot);
 s32  MC_GotoDirectory(s32 nPort, s32 nSlot, const char* pName);
 s32  MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen);  // read a file
 // Fill in the file's comment strings (szGameName, szComment), banner and icon.
@@ -239,7 +241,9 @@ s32  MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName);
 s32  fn_8009E918(s32 nPort, s32 nSlot);     // format the card
 void MC_RegisterStreamClients(void);
 void MC_UnRegisterStreamClients(void);
-s32  fn_8009EE28(s32 nPort, s32 nSlot);
+// Checks the save file and its backup: 0 when there is a good save. A good backup takes the place of a
+// save that is bad or missing. MC_ERR_BADDATA when one is there but neither is good.
+s32  MC_CheckSaveGame(s32 nPort, s32 nSlot);
 u32  fn_8009EF90(void);
 void fn_8009F02C(void);             // bring the images back, the first one from ARAM (MC_ParkSaveImages)
 // Up to nMax names of the card's files whose name holds pPattern, into apName; how many in pnFound.

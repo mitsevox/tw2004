@@ -112,7 +112,7 @@ void MC_Connect(void) {
     gbMCCardIOError[0] = 0;
     gbMCCardIOError[1] = 0;
     for (i = 0; i < MC_NUM_PORTS; i++) {
-        fn_8009DCEC(i, 0);
+        MC_RefreshCardState(i, 0);
     }
 }
 
@@ -124,7 +124,7 @@ void MC_Disconnect(void) {
 // Looks at the card in nPort, nSlot once (mounts it, notes the result, unmounts it) so its noted
 // state is fresh; the menus call it before a card operation.
 void MC_ConnectCard(s32 nPort, s32 nSlot) {
-    fn_8009DCEC(nPort, nSlot);
+    MC_RefreshCardState(nPort, nSlot);
 }
 
 // Rename file pOldName on the card to pNewName.
@@ -320,7 +320,7 @@ s32 MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot) {
 
 // How many new files a save of the EA Sports Bio needs on the card: 1 when there is no "EASB" file
 // yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
-s32 fn_8009D50C(s32 nPort, s32 nSlot) {
+s32 MC_GetEASBioFilesNeeded(s32 nPort, s32 nSlot) {
     u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     if (nPort == -1 && nSlot == -1) return 1;
@@ -555,7 +555,7 @@ static void fn_8009DCE8(void) {
 }
 
 // Mount the card to see what is there, note the result, and unmount it.
-void fn_8009DCEC(s32 nPort, s32 nSlot) {
+void MC_RefreshCardState(s32 nPort, s32 nSlot) {
     s32 nResult = MC_MountCard(nPort, nSlot);
     fn_8009DC80(nPort, nSlot, nResult);
     MC_UnmountCard(nPort, nSlot);
@@ -996,7 +996,7 @@ static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBac
 
 // Mount the card, load and check the save file and its backup (fn_8009ED34), and unmount it again
 // if this mounted it. When the card's state is bad (MC_CheckCardReady) the card is left mounted.
-s32 fn_8009EE28(s32 nPort, s32 nSlot) {
+s32 MC_CheckSaveGame(s32 nPort, s32 nSlot) {
     s32 nMount;
     s32 nResult;
     nMount = MC_MountCard(nPort, nSlot);

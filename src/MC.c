@@ -9,6 +9,7 @@
 #include "charstate.h"
 #include "gx.h"
 #include "core/memcard.h"
+#include "core/startup.h"
 #include "frontend/fe.h"
 #include "game/earnings.h"
 #include "game/frontend.h"
@@ -140,8 +141,8 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
 }
 
 // At boot: find the save file on a card and read it into the second image; if it is good, take its
-// options and records into the game. Message 0x85 tells the front end which card is being read,
-// 0x86 that none was found.
+// options and records into the game. The front end is told which card is being read, or that none was
+// found (STARTUP_HINT_LOADING, STARTUP_HINT_NO_SAVE).
 s32 MC_LoadOptionsFromFirstCardFound(void) {
     s32 nMount;
     u8 bFound;
@@ -154,7 +155,7 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
     bFound = 0;
     for (nPort = 0; nPort < MC_NUM_PORTS && !bFound; nPort++) {
         for (nSlot = 0; nSlot < MC_NUM_SLOTS && !bFound; nSlot++) {
-            if (fn_8009EE28(nPort, nSlot) != 0) continue;
+            if (MC_CheckSaveGame(nPort, nSlot) != 0) continue;
             nMount = MC_MountCard(nPort, nSlot);
             if (nMount != 0 && nMount != MC_ERR_MOUNTED) continue;
             if (MC_CheckCardReady(nPort, nSlot) == 0) {
@@ -164,7 +165,7 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
                         Mem_set(args, 0, sizeof(args));
                         args[0].i = nPort;
                         args[1].i = nSlot;
-                        UISDoHint(gpFrontEnd->pHandler, 0x85, 2, (s32*)args);
+                        UISDoHint(gpFrontEnd->pHandler, STARTUP_HINT_LOADING, 2, (s32*)args);
                     }
                     nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE);
                     if (nResult == 0) {
@@ -196,7 +197,7 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
         MC_ParkSaveImages();
     } else if (gpFrontEnd != NULL) {
         Mem_set(&arg, 0, sizeof(arg));
-        UISDoHint(gpFrontEnd->pHandler, 0x86, 1, (s32*)&arg);
+        UISDoHint(gpFrontEnd->pHandler, STARTUP_HINT_NO_SAVE, 1, (s32*)&arg);
     }
     return nResult;
 }
@@ -1289,17 +1290,17 @@ s32 MC_GetNumEATitles(void) {
 
 // Op 3 of this file's gMCFileTypeOps, one per save kind (fn_800A2630 options, fn_800A26A0 user,
 // fn_800A2668 replay), all three the same test: whether the save file on the card is bad data
-// (MC_ERR_BADDATA from fn_8009EE28, which mounts the card and checks the file and its backup).
+// (MC_ERR_BADDATA from MC_CheckSaveGame, which mounts the card and checks the file and its backup).
 static s32 fn_800A2630(MCCardPos* pPos) {
-    return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+    return MC_CheckSaveGame(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
 static s32 fn_800A2668(MCCardPos* pPos) {
-    return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+    return MC_CheckSaveGame(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
 static s32 fn_800A26A0(MCCardPos* pPos) {
-    return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+    return MC_CheckSaveGame(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
 // Op 4 of this file's gMCFileTypeOps, one per save kind: the blocks that kind of save needs on the card.

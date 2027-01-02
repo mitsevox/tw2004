@@ -4843,10 +4843,10 @@ static void GM_vGetGameName(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 317: 1 when the save on the card in port pArgs[0], slot pArgs[1] is bad data
-// (fn_8009EE28 loads and checks the save file and its backup: MC_ERR_BADDATA), else 0, also when
+// (MC_CheckSaveGame loads and checks the save file and its backup: MC_ERR_BADDATA), else 0, also when
 // there is no card or no save. The round's GM_vIG_MCIsSaveCorrupt runs it.
 void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult) {
-    if (fn_8009EE28(pArgs[0].i, pArgs[1].i) == MC_ERR_BADDATA) {
+    if (MC_CheckSaveGame(pArgs[0].i, pArgs[1].i) == MC_ERR_BADDATA) {
         pResult->i = 1;
     } else {
         pResult->i = 0;
@@ -5104,11 +5104,11 @@ void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 766: GM_vMCGetSaveNeeds for the EA Sports Bio: the new files its save needs
-// (fn_8009D50C: 1 when there is no "EASB" file on the card yet) into *pArgs[2], and its blocks
+// (MC_GetEASBioFilesNeeded: 1 when there is no "EASB" file on the card yet) into *pArgs[2], and its blocks
 // (MC_BlocksNeededForSave) into *pArgs[3].
 static void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[2].p = fn_8009D50C(pArgs[0].i, pArgs[1].i);
+    *(s32*)pArgs[2].p = MC_GetEASBioFilesNeeded(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, MC_FILETYPE_EASBIO);
     MC_Disconnect();
 }

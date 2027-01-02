@@ -131,18 +131,18 @@ static void GM_vStartupFormatCard(MsgArg* pArgs, MsgArg* pResult) {
     Startup_FormatCard(pArgs[0].i, pArgs[1].i);
 }
 
-// Message 8: the status of the next port not reported yet (0 when it is empty), 4 when every port has
-// been, 5 when there is no card in either. The port and its slot go to the addresses in pArgs[0] and
-// pArgs[1].
+// Message 8: the status (STARTUP_CARD_*) of the next port not reported yet, STARTUP_CARD_ALL_REPORTED when
+// every port has been, STARTUP_CARD_ALL_EMPTY when there is no card in either. The port and its slot go to
+// the addresses in pArgs[0] and pArgs[1].
 static void GM_vStartupGetNextCardStatus(MsgArg* pArgs, MsgArg* pResult) {
     MC_Connect();
     pResult->i = Startup_GetNextCardStatus(pArgs[0].p, pArgs[1].p);
     MC_Disconnect();
 }
 
-// Message 9: the status, read again, of the port that message 1, 2, 3, 8 or 20 reached last, 5 when there
-// is no card in either. When none is reached it does what message 8 does. The port and its slot go to
-// the addresses in pArgs[0] and pArgs[1].
+// Message 9: the status, read again, of the port that message 1, 2, 3, 8 or 20 reached last, or
+// STARTUP_CARD_ALL_EMPTY when there is no card in either. When none is reached it does what message 8
+// does. The port and its slot go to the addresses in pArgs[0] and pArgs[1].
 static void GM_vStartupGetCurrentCardStatus(MsgArg* pArgs, MsgArg* pResult) {
     MC_Connect();
     pResult->i = Startup_GetCurrentCardStatus(pArgs[0].p, pArgs[1].p);

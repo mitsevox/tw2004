@@ -855,7 +855,7 @@ void GO_vRunMainLoop(void) {
             CharacterTex_TextureLoader();
         }
         if (gSession.nGameType == GAMESTATE_STARTUP) {
-            Startup_Update();
+            Startup_Update_Empty();
         } else {
             STATEMAIN_Update();
         }

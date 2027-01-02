@@ -12,7 +12,6 @@
 #include "game/modes/pgatoursim.h"
 #include "game/modes/rte.h"
 #include "core/memcard.h"
-#include "core/startup.h"
 #include "frontend/fe.h"
 #include "breakline.h"
 #include "core/gameaudio.h"
@@ -1428,7 +1427,7 @@ static void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
 // card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType)
 // and their memory-required one asked (MC_CallActionFnMemoryRequired).
 static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
-    CardPos pos;
+    MCCardPos pos;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
@@ -1718,7 +1717,7 @@ static void GM_vIG_MCLookAtCard(MsgArg* pArgs, MsgArg* pResult) {
 // The same as GM_vIG_MCMemforReplay (command 76), under command 112: the space a replay save still
 // needs on the card in port pArgs[0], slot pArgs[1].
 static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
-    CardPos pos;
+    MCCardPos pos;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
