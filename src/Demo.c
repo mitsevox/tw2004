@@ -53,7 +53,7 @@ void DEMO_Start(void) {
     gSession.aCharacterStyles[0].nShirt = 0;
     gSession.options.nWeather = WEATHER_OPTION_CLEAR;
     GM_SetCurrentCourse(gDemoCourses[gDemoNextSetup]);
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(HOLESELECT_NONE);
     GM_SelectSingleHole(gDemoHoles[gDemoNextSetup]);
     nSetup = gDemoNextSetup;
     while (!DiscCheck_IsCourseOnDisc()) {
@@ -83,7 +83,7 @@ void DEMO_Start(void) {
             gSession.nGolfer[0] = GOLFER_SUPERTIGER_e;
             break;
         }
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(HOLESELECT_NONE);
         switch (gDemoNextSetup) {
         case 0:
             GM_SetCurrentCourse(COURSE_PINEHURST_NO_2);

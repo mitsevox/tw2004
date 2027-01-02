@@ -201,7 +201,7 @@ static void Lessons_Reset(void) {
 // continue / stop answers cleared.
 static void Lessons_StartGamePreData(void) {
     GM_SetCurrentCourse(COURSE_SPYGLASS_HILL);
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(HOLESELECT_NONE);
     gpGame->bHoleSelected[13] = 1;
     GM_InitializeCurrentHoleToFirstSelected();
     gSession.nTeeSet[0] = 0;

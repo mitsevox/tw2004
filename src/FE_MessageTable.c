@@ -370,8 +370,8 @@ static void GM_vSetPlayerCreatedGolfer(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vClearBackupRows(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vClearBackupRow(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vIsWaveBird(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vGetFEStateB10(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vSetFEStateB10(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vGetMenuScriptFlag(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vSetMenuScriptFlag(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vFEMessage338_Empty(MsgArg* pArgs, MsgArg* pResult);
@@ -822,8 +822,8 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[330] = GM_vClearBackupRows;
     gFEMessageHandlers[331] = GM_vClearBackupRow;
     gFEMessageHandlers[332] = GM_vIsWaveBird;
-    gFEMessageHandlers[333] = GM_vGetFEStateB10;
-    gFEMessageHandlers[334] = GM_vSetFEStateB10;
+    gFEMessageHandlers[333] = GM_vGetMenuScriptFlag;
+    gFEMessageHandlers[334] = GM_vSetMenuScriptFlag;
     gFEMessageHandlers[335] = GM_vMCHadIOError;
     gFEMessageHandlers[336] = GM_vFEMessage336_Return0;
     gFEMessageHandlers[337] = GM_vMCGetSaveNeeds;
@@ -1163,7 +1163,7 @@ static void GM_vSetCourse(MsgArg* pArgs, MsgArg* pResult) {
 
 // FE message 13: only hole pArgs[0] (1..18) of the course is played.
 static void GM_vSelectSingleHole(MsgArg* pArgs, MsgArg* pResult) {
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(HOLESELECT_NONE);
     GM_SelectSingleHole((u8)pArgs[0].i - 1);
 }
 
@@ -4488,7 +4488,7 @@ static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 306: player slot pArgs[0] has no profile any more.
+// FE message 306: takes the profile out of player slot pArgs[0].
 static void GM_vEmptyProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].bActive = 0;
     gFEState.aLoaded[pArgs[0].i] = 0;
@@ -4523,22 +4523,18 @@ static void GM_vGetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
     ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szTitle;
 }
 
-// Front-end message 315: picks player slot pArgs[0] as the one whose saved custom round the menus
-// edit (gpFEProfile->nCustomRoundSlot; the round is gpFEProfile->nCustomRound), as the hole-par
-// message GM_vGetHolePar reads it.
+// FE message 315: the custom round the menus edit is one of profile pArgs[0]'s.
 static void GM_vSetCustomRoundSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nCustomRoundSlot = pArgs[0].i;
 }
 
-// Front-end message 316: the game's title, "TIGER WOODS PGA TOUR(R) 2004": the string pArgs[0] is
-// pointed at it (the round's GM_vIG_GetGameName is the same).
+// FE message 316: the text pArgs[0] becomes the game's title.
 static void GM_vGetGameName(MsgArg* pArgs, MsgArg* pResult) {
     ((MsgString*)pArgs[0].p)->pStr = "TIGER WOODS PGA TOUR\xAE 2004";
 }
 
-// Front-end message 317: 1 when the save on the card in port pArgs[0], slot pArgs[1] is bad data
-// (fn_8009EE28 loads and checks the save file and its backup: MC_ERR_BADDATA), else 0, also when
-// there is no card or no save. The round's GM_vIG_MCIsSaveCorrupt runs it.
+// FE message 317: 1 when the game's save on the memory card in port pArgs[0], slot pArgs[1] is damaged,
+// else 0, also with no card or no save.
 void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult) {
     if (fn_8009EE28(pArgs[0].i, pArgs[1].i) == MC_ERR_BADDATA) {
         pResult->i = 1;
@@ -4547,24 +4543,23 @@ void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 318: deletes the game's save from the card in port pArgs[0], slot pArgs[1]
-// (MC_DeleteSaveGame). Answers 1 once it is gone, else MC_DeleteSaveGame's error. The round's
-// GM_vIG_MCDeleteSave runs it.
+// FE message 318: deletes the game's save from the memory card in port pArgs[0], slot pArgs[1]: 1, or an
+// error below 0.
 void GM_vMCDeleteSave(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
-    s32 n;
+    s32 nAnswer;
 
     nError = MC_DeleteSaveGame(pArgs[0].i, pArgs[1].i);
-    n = 1;
+    nAnswer = 1;
     if (nError != 0) {
-        n = nError;
+        nAnswer = nError;
     }
-    pResult->i = n;
+    pResult->i = nAnswer;
 }
 
-// Front-end message 319: the music options as the menus' choices: each of the four music rows'
-// switches (gSession.options.abRowOn) into *pArgs[0..3] as 1 on or 2 off, option bEATraxOption the
-// same way into *pArgs[4], and option nEATraxOption into *pArgs[5].
+// FE message 319: the music options: whether each of the four music lists (message 310) is played, into
+// *pArgs[0] to *pArgs[3], 1 on, 2 off, and two options nothing in the game goes by, into *pArgs[4], 1 on,
+// 2 off, and *pArgs[5].
 static void GM_vGetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
@@ -4582,10 +4577,8 @@ static void GM_vGetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[5].p = gSession.options.nEATraxOption;
 }
 
-// Front-end message 320: sets the music options from the menus' choices: the four music rows' switches
-// (gSession.options.abRowOn) from pArgs[0..3] (1 on, 2 off; any other value leaves the row as it is),
-// option bEATraxOption from pArgs[4] (1 on) and option nEATraxOption from pArgs[5]; then the music is
-// picked again (Gaud_SetStreamingContext).
+// FE message 320: sets the options of message 319 from pArgs[0] to pArgs[5]. The music starts or stops to
+// fit.
 static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
@@ -4604,85 +4597,80 @@ static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_SetStreamingContext();
 }
 
-// Front-end message 321: whether choice pArgs[0] can be picked: 1 always; 2 once a loaded profile
-// or a cheat code (gpPasswordUnlocks) has course unlock 21, 3 the same for course unlock 22
-// (GM_Earnings_CheckUnlockCourses buys them with prices 23 and 21; the "ALLTHETRACKS" code sets
-// both); any other choice 0.
+// FE message 321: whether choice pArgs[0] of the course menu is open: always for 1, and for 2 and 3
+// (Tiger's Dream 18) too, as they are unlocked from the start; 0 for any other.
 static void GM_vIsCourseChoiceUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     s32 nChoice = pArgs[0].i;
-    int b = 0;
+    int bUnlocked = 0;
     int i;
 
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
         switch (nChoice) {
         case 1:
-            b = 1;
+            bUnlocked = 1;
             break;
         case 2:
             if (gpSaveData[i].bActive != 0 && gpSaveData[i].aCourseUnlocked[COURSE_NA] != 0) {
-                b = 1;
+                bUnlocked = 1;
             }
             if (gpPasswordUnlocks->aCourseUnlocked[COURSE_NA] != 0) {
-                b = 1;
+                bUnlocked = 1;
             }
             break;
         case 3:
             if (gpSaveData[i].bActive != 0 && gpSaveData[i].aCourseUnlocked[COURSE_TIGERS_DREAM_18] != 0) {
-                b = 1;
+                bUnlocked = 1;
             }
             if (gpPasswordUnlocks->aCourseUnlocked[COURSE_TIGERS_DREAM_18] != 0) {
-                b = 1;
+                bUnlocked = 1;
             }
             break;
         }
     }
-    pResult->i = b;
+    pResult->i = bUnlocked;
 }
 
-// Front-end message 323: for the current ladder event (GameMode4_GetCurrentEvent, its challenge in
-// PlayNowMode's list), the most a single opponent's skins are worth over the holes played
-// (GameMode4_GetCurrentEventHoles: 1 all 18, 2 the front nine, 3 the back nine; each hole's skin
-// from gEarningsTable.aSkins at the opponent's money rating). Then each opponent playing the same
-// golfer model as the player's own golfer gets the look after the player's
-// (gSession.aCharacterStyles[].nShirt, 0..3, wrapping).
+// FE message 323: the money all the skins of the current ladder event are worth against its most valuable
+// opponent. An opponent with the same golfer model as the player's own also changes shirt, to the one
+// after the player's.
 static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     int  nChallenge = GameMode4_GetCurrentEvent() - 1;
     s32  nOpponents = PlayNow_GetNumOpponents(nChallenge);
     s32  nMax = 0;
-    s32  nHoles = GameMode4_GetCurrentEventHoles();
+    s32  nHoleSet = GameMode4_GetCurrentEventHoles();
     s32  nGolfer;
     s32  nSum;
-    s32  nLook;
+    s32  nShirt;
     s32  i;
-    s32  h;
-    GolferData_t* pRecord;
-    GolferData_t* pOther;
+    s32  nHole;
+    GolferData_t* pGolfer;
+    GolferData_t* pOpponent;
 
     for (i = 0; i < nOpponents; i++) {
         nGolfer = PlayNow_GetOpponent(nChallenge, i);
         nSum = 0;
-        for (h = 0; h < 6; h++) {
-            if (nHoles == 2 || nHoles == 1) {
+        for (nHole = 0; nHole < 6; nHole++) {
+            if (nHoleSet == HOLESELECT_FRONT_NINE || nHoleSet == HOLESELECT_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[0];
             }
         }
-        for (h = 6; h < 9; h++) {
-            if (nHoles == 2 || nHoles == 1) {
+        for (nHole = 6; nHole < 9; nHole++) {
+            if (nHoleSet == HOLESELECT_FRONT_NINE || nHoleSet == HOLESELECT_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[1];
             }
         }
-        for (h = 9; h < 12; h++) {
-            if (nHoles == 3 || nHoles == 1) {
+        for (nHole = 9; nHole < 12; nHole++) {
+            if (nHoleSet == HOLESELECT_BACK_NINE || nHoleSet == HOLESELECT_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[1];
             }
         }
-        for (h = 12; h < 17; h++) {
-            if (nHoles == 3 || nHoles == 1) {
+        for (nHole = 12; nHole < 17; nHole++) {
+            if (nHoleSet == HOLESELECT_BACK_NINE || nHoleSet == HOLESELECT_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[2];
             }
         }
-        for (h = 17; h < 18; h++) {
-            if (nHoles == 3 || nHoles == 1) {
+        for (nHole = 17; nHole < 18; nHole++) {
+            if (nHoleSet == HOLESELECT_BACK_NINE || nHoleSet == HOLESELECT_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[3];
             }
         }
@@ -4690,27 +4678,25 @@ static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     }
     pResult->i = nMax;
 
-    pRecord = FE_spGetGolfer(gSession.nGolfer[gpFEProfile->nSlot]);
+    pGolfer = FE_spGetGolfer(gSession.nGolfer[gpFEProfile->nSlot]);
     for (i = 0; i < nOpponents; i++) {
-        pOther = FE_spGetGolfer(PlayNow_GetOpponent(nChallenge, i));
-        if (pRecord->modelID == pOther->modelID) {
-            nLook = gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt + 1;
-            if (nLook == NUM_SHIRTS) {
-                nLook = 0;
+        pOpponent = FE_spGetGolfer(PlayNow_GetOpponent(nChallenge, i));
+        if (pGolfer->modelID == pOpponent->modelID) {
+            nShirt = gSession.aCharacterStyles[gpFEProfile->nSlot].nShirt + 1;
+            if (nShirt == NUM_SHIRTS) {
+                nShirt = 0;
             }
-            gSession.aCharacterStyles[i + 1].nShirt = nLook;
+            gSession.aCharacterStyles[i + 1].nShirt = nShirt;
         }
     }
 }
 
-// Front-end message 324: empty.
+// FE message 324: does nothing.
 static void GM_vFEMessage324_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 327: queues a movie (FE_movieGetFreeEntry; FE_movieFade fades to black and plays it):
-// the credits when pArgs[0] is -1, else a bio movie; the music stops (Gaud_StopMusic). pArgs[0] is
-// not stored as the bio's number: nothing writes FEMovie.nBio, so a bio movie always
-// plays bios/bio01.
+// FE message 327: plays a movie next, without the music: the credits when pArgs[0] is -1, else a golfer's
+// bio, which is always the first one.
 static void GM_vQueueMovie(MsgArg* pArgs, MsgArg* pResult) {
     FEMovie* pMovie;
 
@@ -4722,27 +4708,25 @@ static void GM_vQueueMovie(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_StopMusic();
 }
 
-// Front-end message 704: stops the music (Gaud_StopMusic).
+// FE message 704: stops the music.
 static void GM_vStopMusic(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_StopMusic();
 }
 
-// Front-end message 328: always answers 0.
+// FE message 328: always answers 0.
 static void GM_vFEMessage328_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 329: player pArgs[0] plays the created golfer of the same slot (its
-// gSession.nGolfer becomes FIRST_CREATED_GOLFER plus the player's number).
+// FE message 329: player pArgs[0] plays the created golfer of the profile in the same slot.
 static void GM_vSetPlayerCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
-    s32 n;
+    s32 nPlayer;
 
-    n = pArgs[0].i;
-    gSession.nGolfer[n] = (u8)(n + FIRST_CREATED_GOLFER);
+    nPlayer = pArgs[0].i;
+    gSession.nGolfer[nPlayer] = (u8)(nPlayer + FIRST_CREATED_GOLFER);
 }
 
-// Front-end message 330: player slots 0..3 lose their backup rows (gFEState.aBackup -1; slot
-// 4's is left).
+// FE message 330: player slots 0 to 3 give up their rows in the backups.
 static void GM_vClearBackupRows(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aBackup[0] = -1;
     gFEState.aBackup[1] = -1;
@@ -4750,12 +4734,12 @@ static void GM_vClearBackupRows(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aBackup[3] = -1;
 }
 
-// Front-end message 331: player slot pArgs[0] loses its backup row (gFEState.aBackup -1).
+// FE message 331: player slot pArgs[0] gives up its row in the backups.
 static void GM_vClearBackupRow(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aBackup[pArgs[0].i] = -1;
 }
 
-// Front-end message 332: 1 when the controller in port pArgs[0] is a WaveBird, else 0.
+// FE message 332: 1 when the controller in port pArgs[0] is a WaveBird, else 0.
 static void GM_vIsWaveBird(MsgArg* pArgs, MsgArg* pResult) {
     if (Input_iGetPadType(pArgs[0].i) == SI_GC_WAVEBIRD) {
         pResult->i = 1;
@@ -4764,32 +4748,30 @@ static void GM_vIsWaveBird(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 333: the front end's flag gFEState.bMenuScriptFlag (1 after the front end's set-up,
-// FE_vOpenONCE; slot 334 sets it; nothing else reads it).
-static void GM_vGetFEStateB10(MsgArg* pArgs, MsgArg* pResult) {
+// FE message 333: the flag message 334 keeps for the menus.
+static void GM_vGetMenuScriptFlag(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.bMenuScriptFlag;
 }
 
-// Front-end message 334: sets the front end's flag gFEState.bMenuScriptFlag (read by slot 333).
-static void GM_vSetFEStateB10(MsgArg* pArgs, MsgArg* pResult) {
+// FE message 334: keeps the flag pArgs[0] for the menus, 1 when the front end starts. Only message 333
+// reads it.
+static void GM_vSetMenuScriptFlag(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.bMenuScriptFlag = pArgs[0].i;
 }
 
-// Front-end message 335, also the round's command 164: whether the card in port pArgs[0] has had an
-// I/O error (fn_8009F728: gbMCCardIOError, set on CARD_RESULT_IOERROR).
+// FE message 335: whether the memory card in port pArgs[0] has had an I/O error.
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_8009F728(pArgs[0].i);
 }
 
-// Front-end message 336: always answers 0.
+// FE message 336: always answers 0.
 static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 337: for the card in port pArgs[0], slot pArgs[1] (connected for the look), the
-// new files a save of the game needs (MC_GetSaveFilesNeeded: 1 when the save file or its backup is
-// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave: 40
-// when the file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
+// FE message 337: what the game's save still needs on the memory card in port pArgs[0], slot pArgs[1]: new
+// files into *pArgs[2], 1 when the save or its backup is missing, else 0, and blocks into *pArgs[3], 0
+// when the save is there.
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = MC_GetSaveFilesNeeded(pArgs[0].i, pArgs[1].i);
@@ -4797,9 +4779,7 @@ void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Front-end message 766: GM_vMCGetSaveNeeds for the EA Sports Bio: the new files its save needs
-// (fn_8009D50C: 1 when there is no "EASB" file on the card yet) into *pArgs[2], and its blocks
-// (MC_BlocksNeededForSave) into *pArgs[3].
+// FE message 766: message 337's answers for the EA Sports Bio.
 static void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = fn_8009D50C(pArgs[0].i, pArgs[1].i);
@@ -4807,35 +4787,33 @@ static void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Front-end message 338: empty.
+// FE message 338: does nothing.
 static void GM_vFEMessage338_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 339: always answers 0.
+// FE message 339: always answers 0.
 static void GM_vFEMessage339_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 340: always answers 0.
+// FE message 340: always answers 0.
 static void GM_vFEMessage340_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 341: gives player pArgs[0] its golfer's clubs (gSession.uBag, a bit per club):
-// a created golfer's own bag (GolferData_t.clubAvailable), any other golfer BAG_STANDARD.
+// FE message 341: player pArgs[0] gets its golfer's clubs: a created golfer's own, or the standard bag.
 static void GM_vSetPlayerBag(MsgArg* pArgs, MsgArg* pResult) {
     s32 nPlayer = pArgs[0].i;
-    GolferData_t* pRecord = FE_spGetGolfer(gSession.nGolfer[nPlayer]);
+    GolferData_t* pGolfer = FE_spGetGolfer(gSession.nGolfer[nPlayer]);
 
     if (gSession.nGolfer[nPlayer] < FIRST_CREATED_GOLFER) {
         gSession.uBag[nPlayer] = BAG_STANDARD;
         return;
     }
-    gSession.uBag[nPlayer] = pRecord->clubAvailable;
+    gSession.uBag[nPlayer] = pGolfer->clubAvailable;
 }
 
-// Front-end message 342: empties profile pArgs[0]'s saved custom round pArgs[1]: every hole none
-// (nHoleNum -1, nCourse 0), and the round no longer in use (nMin 0).
+// FE message 342: empties profile pArgs[0]'s custom round pArgs[1].
 static void GM_vClearSavedRound(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
@@ -4846,129 +4824,126 @@ static void GM_vClearSavedRound(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].aSavedRound[pArgs[1].i].bInUse = 0;
 }
 
-// Front-end message 343: sets whether profile pArgs[0]'s saved custom round pArgs[1] is in use
-// (SavedRound.bInUse = pArgs[2]).
+// FE message 343: whether profile pArgs[0]'s custom round pArgs[1] is used, pArgs[2].
 static void GM_vSetSavedRoundInUse(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].aSavedRound[pArgs[1].i].bInUse = pArgs[2].i;
 }
 
-// Front-end message 344: always answers 150.
+// FE message 344: always answers 150.
 static void GM_vFEMessage344_Return150(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 150;
 }
 
-// Front-end message 345: empty.
+// FE message 345: does nothing.
 static void GM_vFEMessage345_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 346: empty.
+// FE message 346: does nothing.
 static void GM_vFEMessage346_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 347: empty.
+// FE message 347: does nothing.
 static void GM_vFEMessage347_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 348: empty.
+// FE message 348: does nothing.
 static void GM_vFEMessage348_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 349: empty.
+// FE message 349: does nothing.
 static void GM_vFEMessage349_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 350: empty.
+// FE message 350: does nothing.
 static void GM_vFEMessage350_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 351: empty.
+// FE message 351: does nothing.
 static void GM_vFEMessage351_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 352: empty.
+// FE message 352: does nothing.
 static void GM_vFEMessage352_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 353: empty.
+// FE message 353: does nothing.
 static void GM_vFEMessage353_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 354: empty.
+// FE message 354: does nothing.
 static void GM_vFEMessage354_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 355: compares the strings pArgs[0] and pArgs[1] (strcmp: 0 when equal, below 0
-// when the first sorts first, above 0 when it sorts after).
+// FE message 355: 0 when the texts pArgs[0] and pArgs[1] are the same, below 0 when the first comes first
+// in the alphabet, above 0 when the second does. Capitals come before small letters.
 static void GM_vCompareStrings(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = strcmp(((MsgString*)pArgs[0].p)->pStr, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// Front-end message 356: empty.
+// FE message 356: does nothing.
 static void GM_vFEMessage356_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 357: empty.
+// FE message 357: does nothing.
 static void GM_vFEMessage357_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 358: empty.
+// FE message 358: does nothing.
 static void GM_vFEMessage358_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 359: empty.
+// FE message 359: does nothing.
 static void GM_vFEMessage359_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 360: empty.
+// FE message 360: does nothing.
 static void GM_vFEMessage360_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 361: empty.
+// FE message 361: does nothing.
 static void GM_vFEMessage361_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 362: empty.
+// FE message 362: does nothing.
 static void GM_vFEMessage362_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 363: empty.
+// FE message 363: does nothing.
 static void GM_vFEMessage363_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 364: empty.
+// FE message 364: does nothing.
 static void GM_vFEMessage364_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 365: empty.
+// FE message 365: does nothing.
 static void GM_vFEMessage365_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 366: empty.
+// FE message 366: does nothing.
 static void GM_vFEMessage366_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 367: empty.
+// FE message 367: does nothing.
 static void GM_vFEMessage367_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 368: the working profile's created golfer is left-handed when pArgs[0] is set
-// (FE_SetProfileLeftHanded).
+// FE message 368: whether the created golfer being worked on is left-handed, pArgs[0].
 static void GM_vSetLeftHanded(MsgArg* pArgs, MsgArg* pResult) {
     FE_SetProfileLeftHanded(gpFEProfile->nSlot, pArgs[0].i);
 }
 
-// Front-end message 369: answers 0.0 (as a float).
+// FE message 369: always answers 0.0 (a float).
 static void GM_vFEMessage369_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 0.0f;
 }
 
-// Front-end message 370: empty.
+// FE message 370: does nothing.
 static void GM_vFEMessage370_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 371: three values out through the words pArgs[4], pArgs[5] and pArgs[6] point
-// at: two are 50, and the one pArgs[2] % 3 picks (0, 1, 2) is a level of 25..250, (pArgs[3] % 10 +
-// 1) * 25. What the menus use the three for is not known.
+// FE message 371: three levels, into *pArgs[4] to *pArgs[6]: 50 each, but the one pArgs[2] picks (0 to 2,
+// then from 0 again) is one of 25, 50 and so on to 250, by pArgs[3].
 static void GM_vGetThreeLevelsOneRaised(MsgArg* pArgs, MsgArg* pResult) {
     s32 nWhich;
     s32 nLevel;
@@ -4994,15 +4969,15 @@ static void GM_vGetThreeLevelsOneRaised(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 372: empty.
+// FE message 372: does nothing.
 static void GM_vFEMessage372_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 380: empty.
+// FE message 380: does nothing.
 static void GM_vFEMessage380_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 399: the string pArgs[0] becomes pArgs[1] asterisks (a hidden entry).
+// FE message 399: the text pArgs[0] becomes pArgs[1] asterisks, to hide what is typed.
 static void GM_vMaskString(MsgArg* pArgs, MsgArg* pResult) {
     char szStars[64] = "";
     int i;
@@ -5016,15 +4991,13 @@ static void GM_vMaskString(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[0].p)->pStr, szStars);
 }
 
-// Front-end message 518: the two-player long-drive race's (game mode 26) target score is pArgs[0]
-// (GameMode26_SetTargetScore; 10000 until set).
+// FE message 518: the points that win the two-player long-drive race, pArgs[0]; 10000 until it is sent.
 static void GM_vSetLongDriveTargetScore(MsgArg* pArgs, MsgArg* pResult) {
     GameMode26_SetTargetScore(pArgs[0].i);
 }
 
-// Front-end message 465: asks for the other disc (DiscCheck_RequestOtherDisc: in the menus the menu golfer's
-// streaming stops and pauses and the disc change is started later by DiscCheck_StartPendingChange).
-// Always answers 0.
+// FE message 465: asks for the game's other disc. The change starts on a later frame; message 473 tells
+// how it goes. Always answers 0.
 static void GM_vSwapDisc(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
     if (pResult->i == 0) {
@@ -5032,12 +5005,10 @@ static void GM_vSwapDisc(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 472: starts the current game mode's event: the lesson (mode 11), the Play Now
-// challenge (5), the PGA TOUR tee-off (23), the long-drive race (26), the long-drive contest (22) or
-// the real-time event (24). In modes 11 and 5 player 0 first gets golfer 0, or, with profile 0 loaded,
-// row 0 of pProfileBackups (gFEState.aBackup[0]) and the created golfer (FIRST_CREATED_GOLFER; not
-// when the working profile's bGolferPicked is set). Answers whether the course is on the disc in the
-// drive (DiscCheck_IsCourseOnDisc, its hole-file check turned on while it runs).
+// FE message 472: sets up the game mode's event: a lesson, a Play Now challenge, a PGA TOUR round, the
+// long-drive race or contest, or a real-time event. 1 when its course is on the disc in the drive, 0 when
+// the disc must be changed. In a lesson or a challenge player 0 is the profile's created golfer, unless
+// another was picked, or Tiger Woods with no profile.
 static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_Lessons_mode) {
         if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
@@ -5078,11 +5049,9 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     DiscCheck_SetCheckHoleFile(0);
 }
 
-// Front-end message 473: the state of the disc change the menus asked for (DVDGetCommandBlockStatus
-// of SwapDisc.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
-// IG_vGetDiscDriveStatus numbers the drive's: motor stopped 0 (disc 2 in the drive) or 1 (disc 1),
-// wrong disc 2 (disc 2) or 3 (disc 1), busy 4, anything else 5; 100 once the disc change has
-// finished (DiscCheck_IsChangeDone).
+// FE message 473: how the disc change is going: 0 or 1 the drive has stopped, 2 or 3 the wrong disc is in
+// it (0 and 2 when the last disc read was disc 2, 1 and 3 for disc 1), 4 it is busy, 5 anything else, 100
+// the change is over.
 void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult) {
     switch (DVDGetCommandBlockStatus(DiscCheck_GetCommandBlock())) {
     case DVD_STATE_MOTOR_STOPPED:
@@ -5111,44 +5080,34 @@ void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 592: starts the Game Boy Advance link: the link code is set up (Gba_Init:
-// the disc's ID, the start tick, GBAInit) and the link state goes to 0, from which Gba_UpdateLinkState
-// starts looking for a GBA.
+// FE message 592: starts looking for a Game Boy Advance on the controller ports.
 static void GM_vGbaStartLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_Init();
     Gba_SetState(GBALINK_START);
 }
 
-// Front-end message 593: link state 6: Gba_UpdateLinkState then takes the amount message 624 set
-// (Gba_GetCashToMove, request 0x90) from the Game Boy Advance into the current profile, has the GBA
-// save its cash and goes to state 7.
+// FE message 593: the profile takes the cash message 624 set from the Game Boy Advance.
 static void GM_vGbaTakeCash(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_TAKE_CASH);
 }
 
-// Front-end message 594: link state 8: Gba_UpdateLinkState then swaps stats with the Game Boy Advance (the
-// best round, holes in one, longest drive and longest putt, the better of each kept in the current
-// profile), has it save them and goes to state 9.
+// FE message 594: swaps stats with the Game Boy Advance. The profile gets the lower best round, the longer
+// longest drive and longest putt, and the Game Boy Advance's holes in one on top of its own.
 static void GM_vGbaSwapStats(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_SWAP_STATS);
 }
 
-// Front-end message 595: empty.
+// FE message 595: does nothing.
 static void GM_vFEMessage595_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 611: puts the Game Boy Advance link in state 18 (0x12), the state a failed
-// command leaves it in: Gba_UpdateLinkState stops working the link. Its undo of a pending request
-// never runs (gGbaCashUnsaved and gGbaStatsUnsaved are only ever set to 0).
+// FE message 611: gives up the Game Boy Advance link, as if it had failed.
 static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_FAILED);
 }
 
-// Front-end message 629: the Game Boy Advance link's unlocks, once per profile. When bit 1 of the
-// current profile's aUserFlags is still clear (the bit also unlocks the Create-A-Player items of
-// lock kind 2, FE_Manager.c FE_CrAP_IsItemLocked): the last course (22) and rewards 0..17 are
-// unlocked (Gba_UnlockProfileRewards), gbacable.c's gGbaUnlocksGranted is set
-// (Gba_MarkUnlocksGranted), the bit is set and the answer is 1. Else 0.
+// FE message 629: gives the profile what linking a Game Boy Advance unlocks, the first 18 rewards and some
+// create-a-player items. 1, or 0 when it has them already.
 static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
@@ -5162,15 +5121,15 @@ static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 630: answers 0.
+// FE message 630: always answers 0.
 static void GM_vFEMessage630_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 612: the Game Boy Advance link's state (Gba_GetState) as the menus number it: 0
-// looking for a GBA (state 1), 1 linked (5), 3 moving cash or stats (6, 8), 4 done moving them (7,
-// 9), 6 the GBA's context could not be read (3), 7 the contexts differ (16), 8 no GBA answered in
-// time (17), 9 a command failed (18). Other states leave the result as it was.
+// FE message 612: how the Game Boy Advance link is going: 0 looking for one, 1 linked, 3 moving cash or
+// stats, 4 they are moved, 6 its link record can't be read, 7 its link record is not ours, 8 none was
+// found in time, 9 the link failed. Left unset before the look starts and while one just found is being
+// linked.
 static void GM_vGbaGetLinkState(MsgArg* pArgs, MsgArg* pResult) {
     switch (Gba_GetState()) {
     case GBALINK_SEARCHING:
@@ -5202,13 +5161,9 @@ static void GM_vGbaGetLinkState(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 623: reads what the Game Boy Advance holds into the words pArgs[0..4] point at:
-// its cash (request 0x70, GbaChannel.uGbaCash), then its four stats (requests 0xB0 with 0..3: the
-// best round, holes in one, longest drive, longest putt; GbaChannel.nGbaStat). It stops once a
-// command fails (link state 18) or no link state is set (-1). Then gbacable.c's gGbaReadPending is
-// cleared, and if gGbaUndoTransfer is set a link state of 7 becomes 12 (send the cash back) and 9
-// becomes 13 (copy the stats into the profile) and gGbaUndoTransfer is cleared; nothing in this
-// build sets gGbaUndoTransfer.
+// FE message 623: asks the Game Boy Advance for its cash, into *pArgs[0], and its best round, holes in
+// one, longest drive and longest putt, into *pArgs[1] to *pArgs[4]. They are left unset from the first one
+// that fails.
 static void GM_vGbaReadCashAndStats(MsgArg* pArgs, MsgArg* pResult) {
     u32 i;
 
@@ -5234,39 +5189,35 @@ static void GM_vGbaReadCashAndStats(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 624: adds the word pArgs[0] points at to the cash to move between the Game Boy
-// Advance and the profile (GbaChannel.nCashToMove of the port in use) and answers the new amount.
+// FE message 624: *pArgs[0] more cash is to be taken from the Game Boy Advance. Answers how much that is
+// now.
 static void GM_vGbaAddCashToMove(MsgArg* pArgs, MsgArg* pResult) {
-    s32 n;
+    s32 nCash;
 
-    n = *(s32*)pArgs[0].p;
-    pResult->i = n + Gba_GetCashToMove();
+    nCash = *(s32*)pArgs[0].p;
+    pResult->i = nCash + Gba_GetCashToMove();
     Gba_SetCashToMove(pResult->i);
 }
 
-// Front-end message 618: empty.
+// FE message 618: does nothing.
 static void GM_vFEMessage618_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 619: empty.
+// FE message 619: does nothing.
 static void GM_vFEMessage619_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 633: answers gbacable.c's flag gGbaReadPending (Gba_IsReadPending).
-// GM_vGbaReadCashAndStats clears it after reading the Game Boy Advance, and nothing
-// sets it, so the answer is always 0.
+// FE message 633: always answers 0: a flag that message 623 clears and nothing sets.
 static void GM_vGbaIsReadPending(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Gba_IsReadPending();
 }
 
-// Front-end message 653: the cash the Game Boy Advance holds, as last read (GbaChannel.uGbaCash of
-// the port in use).
+// FE message 653: the cash the Game Boy Advance held when it was last asked.
 static void GM_vGbaGetGbaCash(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Gba_GetCashOnGba();
 }
 
-// Front-end message 654: 1 when the Game Boy Advance link is in state 18 (0x12: a command failed,
-// or GM_vGbaCancelLink), else 0.
+// FE message 654: 1 when the Game Boy Advance link failed or was given up, else 0.
 static void GM_vGbaIsLinkFailed(MsgArg* pArgs, MsgArg* pResult) {
     if (Gba_GetState() == GBALINK_FAILED) {
         pResult->i = 1;

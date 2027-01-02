@@ -31,7 +31,7 @@ typedef struct Challenge {
     s32 nGroup;                 // 0x08  challenges with the same group are played together
     s32 nMode;                  // 0x0C  the game mode it is played as (GM_SetModeType)
     s32 nCourse;                // 0x10
-    s32 nType;                  // 0x14  0 one hole, 1 all 18, 2/3 a nine, 4/5/6 the par 5s/4s/3s
+    s32 nType;                  // 0x14  a GM_HoleSelectType_t; HOLESELECT_NONE for one hole
     s32 nHole;                  // 0x18  1-based
     s32 nTeeSet;                // 0x1C  for every player
     s32 nPins;                  // 0x20  the pin set plus 1 (gSession.nPinSet; 0 = leave it)

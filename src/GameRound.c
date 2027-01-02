@@ -316,54 +316,53 @@ void GM_ClearDataForNewGame(void) {
     gpGame->bPlayoffFullRound = 0;
 }
 
-// Selects the round's holes by preset nPreset: 0 none, 1 all 18, 2 the front nine, 3 the back nine,
-// 4/5/6 only the par 5s/4s/3s, 7 all 18; then makes the first selected hole the current one.
-void GM_SelectHoleSet(int nPreset) {
+// Selects the round's holes, then makes the first selected one the current hole.
+void GM_SelectHoleSet(GM_HoleSelectType_t selection) {
     int i;
     for (i = 0; i < 18; i++) {
-        switch (nPreset) {
-        case 0:
+        switch (selection) {
+        case HOLESELECT_NONE:
             gpGame->bHoleSelected[i] = 0;
             break;
-        case 1:
+        case HOLESELECT_ALL:
             gpGame->bHoleSelected[i] = 1;
             break;
-        case 2:
+        case HOLESELECT_FRONT_NINE:
             if (i < 9) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 3:
+        case HOLESELECT_BACK_NINE:
             if (i >= 9) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 4:
+        case HOLESELECT_PAR5S:
             if (GM_GetHoleIndexPar(i) == 5) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 5:
+        case HOLESELECT_PAR4S:
             if (GM_GetHoleIndexPar(i) == 4) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 6:
+        case HOLESELECT_PAR3S:
             if (GM_GetHoleIndexPar(i) == 3) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 7:
+        case HOLESELECT_ALL_7:
             gpGame->bHoleSelected[i] = 1;
             break;
         }
@@ -1007,12 +1006,12 @@ void GM_Pick_PlayOffHole(void) {
         }
     }
     if (n == 0) {
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(HOLESELECT_NONE);
         GM_SetCurrentHole(nCur);
         GM_SelectSingleHole(nCur);
         return;
     }
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(HOLESELECT_NONE);
     nCur = nHoles[Misc_RandFunc(RANDOM_GAME) % n];
     GM_SetCurrentHole(nCur);
     GM_SelectSingleHole(nCur);
