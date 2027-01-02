@@ -104,6 +104,8 @@ typedef struct PGATourSeason_EventData {
 #define PGA_USER_ENTRANT    0       // the player's entrant number, when in a tournament's field
 #define PGA_MAX_ENTRANTS    128     // the table of a tournament's field
 #define PGA_MIN_ENTRANTS    100     // the smallest field
+#define PGA_CUT_PLACE       70      // the last place that makes the cut, ties included
+#define PGA_NUM_PAID_PLACES 70      // the places with a share of the purse
 
 // One golfer's season counts, from which each tour statistic is worked out (0x58 bytes). The
 // profile keeps one per tour golfer (PGATourSimulation.c simulates the pros'); the player's round

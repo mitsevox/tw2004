@@ -31,56 +31,56 @@ static void CalcScoreRankings(PlayerNumber_t userID);
 static void CalcScoreRankingsForCutEntrants(PlayerNumber_t userID);
 static void CalcScoreRankingsIfDirty(PlayerNumber_t userID);
 static void CalcRankingsForStat(PlayerNumber_t userID, GM_Pga_StatTypes_t statType);
-static void CalcSimplePlayerStats(PlayerNumber_t nPlayer, int nGolfer);
-static void CalcAllSimpleStats(PlayerNumber_t nPlayer);
-static void CalcAllSimpleRankings(PlayerNumber_t nPlayer);
-static void CalcComplex1PlayerStats(int nGolfer);
+static void CalcSimplePlayerStats(PlayerNumber_t userID, int golferID);
+static void CalcAllSimpleStats(PlayerNumber_t userID);
+static void CalcAllSimpleRankings(PlayerNumber_t userID);
+static void CalcComplex1PlayerStats(int golferID);
 static void CalcAllComplex1Stats(void);
-static void CalcAllComplex1Rankings(PlayerNumber_t nPlayer);
-static void CalcComplex2PlayerStats(int nGolfer);
+static void CalcAllComplex1Rankings(PlayerNumber_t userID);
+static void CalcComplex2PlayerStats(int golferID);
 static void CalcAllComplex2Stats(void);
-static void CalcAllComplex2Rankings(PlayerNumber_t nPlayer);
-static void CalcAllStats(PlayerNumber_t nPlayer);
-static u8   CalcDrivingDistance(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   SafeDivide(u32 nCount, u32 nOutOf, f32* pfValue);
-static u8   CalcAccuracy(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   SafeDividePct(u32 nCount, u32 nOutOf, f32* pfValue);
-static u8   CalcGIR(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPuttsPerRound(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPuttingAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcSandSave(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcScrambling(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcBounceBack(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcHolesPerEagle(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcBirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPar3BirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPar4BirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPar5BirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcBirdieConversion(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcParBreakers(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPar3ScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPar4ScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPar5ScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcLongestDrive(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcLongestPutt(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcTotalEagles(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcTotalBirdies(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcConsecutiveCuts(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcSeasonWinnings(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcCareerWinnings(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcRounds(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static u8   CalcPlayerOfYearPoints(GM_Pga_StatCounts* pCounts, f32* pfValue);
-static void CalcAllAroundScore(int nGolfer, f32* pfValue);
-static void CalcTotalDriving(int nGolfer, f32* pfValue);
-static void CalcBallStriking(int nGolfer, f32* pfValue);
-static void SplitWinnings(PlayerNumber_t nPlayer, s32 nTotal, s32 nFirstRow, s32 nCount);
-static void GM_PgaTourSim_DistributeWinnings(PlayerNumber_t nPlayer, int nPurse, int nFirstPrize);
-static s32  StatRankIncreasing(const void* pA, const void* pB);
-static s32  StatRankDecreasing(const void* pA, const void* pB);
-static s32  TournamentRankIncreasing(const void* pA, const void* pB);
-static s32  TournamentRankIncreasingForCutEntrants(const void* pA, const void* pB);
-static void PlayPGAAwardVideo(int nMovie, int nNumRandom);
+static void CalcAllComplex2Rankings(PlayerNumber_t userID);
+static void CalcAllStats(PlayerNumber_t userID);
+static u8   CalcDrivingDistance(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   SafeDivide(u32 top, u32 bottom, f32* pVal);
+static u8   CalcAccuracy(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   SafeDividePct(u32 top, u32 bottom, f32* pVal);
+static u8   CalcGIR(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPuttsPerRound(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPuttingAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcSandSave(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcScrambling(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcBounceBack(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcHolesPerEagle(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcBirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPar3BirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPar4BirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPar5BirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcBirdieConversion(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcParBreakers(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPar3ScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPar4ScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPar5ScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcLongestDrive(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcLongestPutt(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcTotalEagles(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcTotalBirdies(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcConsecutiveCuts(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcSeasonWinnings(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcCareerWinnings(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcRounds(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static u8   CalcPlayerOfYearPoints(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+static void CalcAllAroundScore(int golferID, f32* pVal);
+static void CalcTotalDriving(int golferID, f32* pVal);
+static void CalcBallStriking(int golferID, f32* pVal);
+static void SplitWinnings(PlayerNumber_t userID, int cash, int splitStart, int splitNWays);
+static void GM_PgaTourSim_DistributeWinnings(PlayerNumber_t userID, int purse, int firstPrize);
+static s32  StatRankIncreasing(const void* arg1, const void* arg2);
+static s32  StatRankDecreasing(const void* arg1, const void* arg2);
+static s32  TournamentRankIncreasing(const void* arg1, const void* arg2);
+static s32  TournamentRankIncreasingForCutEntrants(const void* arg1, const void* arg2);
+static void PlayPGAAwardVideo(int movieIndex, int numRandom);
 
 // The statistic and the player the statistic sort comparisons read, set around each ranking's qsort
 // (nStat GM_PGA_STAT_NONE outside one).
@@ -99,7 +99,7 @@ s32 gPgaUserPlayoffScore;       // the player's strokes on the playoff hole bein
 u8  gbPgaUserQuit;              // the player quit the tour round (GM_PgaTourSim_DidUserQuit)
 
 // Per simple statistic: the function that works it out from one golfer's season counts.
-u8 (*gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT])(GM_Pga_StatCounts* pCounts, f32* pfValue) = {
+CalcStat gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT] = {
     CalcDrivingDistance, CalcAccuracy, CalcGIR, CalcPuttsPerRound, CalcPuttingAvg, CalcSandSave,
     CalcScrambling, CalcBounceBack, CalcHolesPerEagle, CalcBirdieAvg, CalcPar3BirdieAvg,
     CalcPar4BirdieAvg, CalcPar5BirdieAvg, CalcBirdieConversion, CalcScoringAvg, CalcParBreakers,
@@ -109,7 +109,7 @@ u8 (*gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT])(GM_Pga_StatCounts* pCounts, 
 };
 // Per statistic: its ranking's sort comparison, StatRankDecreasing where higher is better,
 // StatRankIncreasing where lower is (GM_PgaTourSim_IsLeaderForStat compares the same way).
-s32 (*gPgaStatCompares[GM_PGA_STAT_COUNT])(const void* pA, const void* pB) = {
+s32 (*gPgaStatCompares[GM_PGA_STAT_COUNT])(const void* arg1, const void* arg2) = {
     StatRankDecreasing, StatRankDecreasing, StatRankDecreasing, StatRankIncreasing, StatRankIncreasing,
     StatRankDecreasing, StatRankDecreasing, StatRankDecreasing, StatRankIncreasing, StatRankDecreasing,
     StatRankDecreasing, StatRankDecreasing, StatRankDecreasing, StatRankDecreasing, StatRankIncreasing,
@@ -972,8 +972,8 @@ s32 GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(PlayerNumber_t userID, int
     return pEntrant_MC->nWinnings;
 }
 
-// The first row of the score order that misses the cut: the top 70 and ties play on. With no one below
-// 70th place it is the last row.
+// The first row of the score order that misses the cut: PGA_CUT_PLACE and ties play on. With no one placed
+// below that it is the last row.
 static s32 CalculateCutRow(PlayerNumber_t userID) {
     s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
     s32 result = nEntrants - 1;
@@ -983,7 +983,7 @@ static s32 CalculateCutRow(PlayerNumber_t userID) {
     CalcScoreRankingsIfDirty(userID);
     for (i = 0; i < nEntrants; i++) {
         entrantID = gPgaScoreRanking.aEntrants[i];
-        if (gPgaScoreRanking.aRanks[entrantID] > 70) {
+        if (gPgaScoreRanking.aRanks[entrantID] > PGA_CUT_PLACE) {
             result = i;
             break;
         }
@@ -1516,508 +1516,484 @@ static void CalcRankingsForStat(PlayerNumber_t userID, GM_Pga_StatTypes_t statTy
     }
 }
 
-// Works out a golfer's 28 simple statistics from the golfer's season counts in the player's profile
-// (the Calc functions of lbl_80193F88; their return is not used), each with its text
-// (GM_PgaTourSim_GetStatValString).
-static void CalcSimplePlayerStats(PlayerNumber_t nPlayer, int nGolfer) {
-    GM_Pga_StatTypes_t nStat;
+// Works out a golfer's simple statistics from the golfer's season counts, each with its text.
+static void CalcSimplePlayerStats(PlayerNumber_t userID, int golferID) {
+    GM_Pga_StatTypes_t i;
+    CalcStat fn;
 
-    for (nStat = 0; nStat < GM_PGA_STAT_SIMPLE_COUNT; nStat++) {
-        gPgaSimpleStatCalcs[nStat](&gpSaveData[nPlayer].tour.aStats[nGolfer],
-                            &gPgaStatRankings[nStat].aValues[nGolfer].fValue);
-        GM_PgaTourSim_GetStatValString(nStat, gPgaStatRankings[nStat].aValues[nGolfer].fValue,
-                                       gPgaStatRankings[nStat].aValues[nGolfer].szValue);
+    for (i = 0; i < GM_PGA_STAT_SIMPLE_COUNT; i++) {
+        fn = gPgaSimpleStatCalcs[i];
+        fn(&gpSaveData[userID].tour.aStats[golferID], &gPgaStatRankings[i].aValues[golferID].fValue);
+        GM_PgaTourSim_GetStatValString(i, gPgaStatRankings[i].aValues[golferID].fValue,
+                                       gPgaStatRankings[i].aValues[golferID].szValue);
     }
 }
 
-// The simple statistics of every tour golfer and the player (CalcSimplePlayerStats).
-static void CalcAllSimpleStats(PlayerNumber_t nPlayer) {
-    s32 nGolfer;
+static void CalcAllSimpleStats(PlayerNumber_t userID) {
+    s32 i;
 
-    for (nGolfer = 0; nGolfer < PGA_NUM_GOLFERS; nGolfer++) {
-        CalcSimplePlayerStats(nPlayer, nGolfer);
+    for (i = 0; i < PGA_NUM_GOLFERS; i++) {
+        CalcSimplePlayerStats(userID, i);
     }
 }
 
-// Every simple statistic's ranking (CalcRankingsForStat), which the combined statistics add up.
-static void CalcAllSimpleRankings(PlayerNumber_t nPlayer) {
-    s32 nStat;
+static void CalcAllSimpleRankings(PlayerNumber_t userID) {
+    s32 i;
 
-    for (nStat = 0; nStat < GM_PGA_STAT_SIMPLE_COUNT; nStat++) {
-        CalcRankingsForStat(nPlayer, nStat);
+    for (i = 0; i < GM_PGA_STAT_SIMPLE_COUNT; i++) {
+        CalcRankingsForStat(userID, i);
     }
 }
 
-// Works out a golfer's two first combined statistics, all-around (CalcAllAroundScore) and total
-// driving (CalcTotalDriving), from the simple statistics' rankings, each with its text.
-static void CalcComplex1PlayerStats(int nGolfer) {
-    CalcAllAroundScore(nGolfer, &gPgaStatRankings[GM_PGA_STAT_ALLAROUND].aValues[nGolfer].fValue);
-    CalcTotalDriving(nGolfer, &gPgaStatRankings[GM_PGA_STAT_TOTALDRIVING].aValues[nGolfer].fValue);
+// Works out a golfer's all-around and total driving statistics, each with its text. They add up the
+// golfer's places in simple statistics, so those must be ranked first.
+static void CalcComplex1PlayerStats(int golferID) {
+    CalcAllAroundScore(golferID, &gPgaStatRankings[GM_PGA_STAT_ALLAROUND].aValues[golferID].fValue);
+    CalcTotalDriving(golferID, &gPgaStatRankings[GM_PGA_STAT_TOTALDRIVING].aValues[golferID].fValue);
     GM_PgaTourSim_GetStatValString(GM_PGA_STAT_ALLAROUND,
-                                   gPgaStatRankings[GM_PGA_STAT_ALLAROUND].aValues[nGolfer].fValue,
-                                   gPgaStatRankings[GM_PGA_STAT_ALLAROUND].aValues[nGolfer].szValue);
+                                   gPgaStatRankings[GM_PGA_STAT_ALLAROUND].aValues[golferID].fValue,
+                                   gPgaStatRankings[GM_PGA_STAT_ALLAROUND].aValues[golferID].szValue);
     GM_PgaTourSim_GetStatValString(GM_PGA_STAT_TOTALDRIVING,
-                                   gPgaStatRankings[GM_PGA_STAT_TOTALDRIVING].aValues[nGolfer].fValue,
-                                   gPgaStatRankings[GM_PGA_STAT_TOTALDRIVING].aValues[nGolfer].szValue);
+                                   gPgaStatRankings[GM_PGA_STAT_TOTALDRIVING].aValues[golferID].fValue,
+                                   gPgaStatRankings[GM_PGA_STAT_TOTALDRIVING].aValues[golferID].szValue);
 }
 
-// Every tour golfer's all-around and total driving statistics (CalcComplex1PlayerStats); the simple
-// rankings must be made first.
 static void CalcAllComplex1Stats(void) {
-    s32 nGolfer;
+    s32 i;
 
-    for (nGolfer = 0; nGolfer < PGA_NUM_GOLFERS; nGolfer++) {
-        CalcComplex1PlayerStats(nGolfer);
+    for (i = 0; i < PGA_NUM_GOLFERS; i++) {
+        CalcComplex1PlayerStats(i);
     }
 }
 
-// The all-around and total driving rankings (CalcRankingsForStat).
-static void CalcAllComplex1Rankings(PlayerNumber_t nPlayer) {
-    s32 nStat;
+static void CalcAllComplex1Rankings(PlayerNumber_t userID) {
+    s32 i;
 
-    for (nStat = GM_PGA_STAT_SIMPLE_COUNT; nStat < GM_PGA_STAT_COMPLEX1_COUNT; nStat++) {
-        CalcRankingsForStat(nPlayer, nStat);
+    for (i = GM_PGA_STAT_SIMPLE_COUNT; i < GM_PGA_STAT_COMPLEX1_COUNT; i++) {
+        CalcRankingsForStat(userID, i);
     }
 }
 
-// Works out a golfer's ball striking statistic (CalcBallStriking), which adds up the total driving
-// ranking, with its text.
-static void CalcComplex2PlayerStats(int nGolfer) {
-    CalcBallStriking(nGolfer, &gPgaStatRankings[GM_PGA_STAT_BALLSTRIKING].aValues[nGolfer].fValue);
+// Works out a golfer's ball striking statistic, with its text. It adds in the golfer's place in total
+// driving, so that must be ranked first.
+static void CalcComplex2PlayerStats(int golferID) {
+    CalcBallStriking(golferID, &gPgaStatRankings[GM_PGA_STAT_BALLSTRIKING].aValues[golferID].fValue);
     GM_PgaTourSim_GetStatValString(GM_PGA_STAT_BALLSTRIKING,
-                                   gPgaStatRankings[GM_PGA_STAT_BALLSTRIKING].aValues[nGolfer].fValue,
-                                   gPgaStatRankings[GM_PGA_STAT_BALLSTRIKING].aValues[nGolfer].szValue);
+                                   gPgaStatRankings[GM_PGA_STAT_BALLSTRIKING].aValues[golferID].fValue,
+                                   gPgaStatRankings[GM_PGA_STAT_BALLSTRIKING].aValues[golferID].szValue);
 }
 
-// Every tour golfer's ball striking statistic (CalcComplex2PlayerStats); the total driving ranking
-// must be made first.
 static void CalcAllComplex2Stats(void) {
-    s32 nGolfer;
+    s32 i;
 
-    for (nGolfer = 0; nGolfer < PGA_NUM_GOLFERS; nGolfer++) {
-        CalcComplex2PlayerStats(nGolfer);
+    for (i = 0; i < PGA_NUM_GOLFERS; i++) {
+        CalcComplex2PlayerStats(i);
     }
 }
 
-// The ball striking ranking, the only statistic of the second combined level.
-static void CalcAllComplex2Rankings(PlayerNumber_t nPlayer) {
-    CalcRankingsForStat(nPlayer, GM_PGA_STAT_BALLSTRIKING);
+static void CalcAllComplex2Rankings(PlayerNumber_t userID) {
+    CalcRankingsForStat(userID, GM_PGA_STAT_BALLSTRIKING);
 }
 
-// Works out and ranks every statistic of every tour golfer, level by level: the simple ones from
-// the counts, then all-around and total driving from the simple rankings, then ball striking from
-// the total driving ranking.
-static void CalcAllStats(PlayerNumber_t nPlayer) {
-    CalcAllSimpleStats(nPlayer);
-    CalcAllSimpleRankings(nPlayer);
+// Works out and ranks every statistic of every tour golfer. The combined statistics add up places in others,
+// so those others are ranked before them.
+static void CalcAllStats(PlayerNumber_t userID) {
+    CalcAllSimpleStats(userID);
+    CalcAllSimpleRankings(userID);
     CalcAllComplex1Stats();
-    CalcAllComplex1Rankings(nPlayer);
+    CalcAllComplex1Rankings(userID);
     CalcAllComplex2Stats();
-    CalcAllComplex2Rankings(nPlayer);
+    CalcAllComplex2Rankings(userID);
 }
-
-// The simple tour statistics. Each takes a golfer's season counts and puts the statistic in
-// *pfValue; lbl_80193F88 lists them in this order, one per statistic. A ratio with nothing to
-// divide by is 0 and returns 0; every other value returns 1 (CalcSimplePlayerStats does not look).
 
 // Yards per drive: all drives' distance over the number of drives.
-static u8 CalcDrivingDistance(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->totalDriveDistance, pCounts->nDrives, pfValue);
+static u8 CalcDrivingDistance(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->totalDriveDistance, pStatCounts->nDrives, pVal);
 }
 
-// *pfValue = nCount / nOutOf as a float, and returns 1; when nOutOf is 0, *pfValue = 0 and returns
-// 0 (a golfer with nothing counted yet).
-static u8 SafeDivide(u32 nCount, u32 nOutOf, f32* pfValue) {
-    if (nOutOf == 0) {
-        *pfValue = 0.0f;
-        return 0;
+// Divides into *pVal. With nothing to divide by, a golfer with none of the thing counted yet, it gives 0 and
+// returns 0.
+static u8 SafeDivide(u32 top, u32 bottom, f32* pVal) {
+    u8 result;
+
+    if (bottom == 0) {
+        *pVal = 0.0f;
+        result = 0;
+    } else {
+        *pVal = (f32)top / (f32)bottom;
+        result = 1;
     }
-    *pfValue = (f32)nCount / (f32)nOutOf;
-    return 1;
+    return result;
 }
 
 // Driving accuracy: the percent of fairways hit (the par 4s and 5s).
-static u8 CalcAccuracy(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nFairwaysHit, pCounts->nFairwaysPossible, pfValue);
+static u8 CalcAccuracy(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nFairwaysHit, pStatCounts->nFairwaysPossible, pVal);
 }
 
-// SafeDivide as a percentage: *pfValue = 100 * nCount / nOutOf, and returns 1; when nOutOf is 0,
-// *pfValue = 0 and returns 0.
-static u8 SafeDividePct(u32 nCount, u32 nOutOf, f32* pfValue) {
-    if (nOutOf == 0) {
-        *pfValue = 0.0f;
-        return 0;
+// SafeDivide, as a percentage.
+static u8 SafeDividePct(u32 top, u32 bottom, f32* pVal) {
+    u8 result;
+
+    if (bottom == 0) {
+        *pVal = 0.0f;
+        result = 0;
+    } else {
+        *pVal = 100.0f * ((f32)top / (f32)bottom);
+        result = 1;
     }
-    *pfValue = 100.0f * ((f32)nCount / (f32)nOutOf);
-    return 1;
+    return result;
 }
 
 // Greens in regulation: the percent of holes on which the green was hit in regulation.
-static u8 CalcGIR(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nGreensHit, pCounts->nHoles, pfValue);
+static u8 CalcGIR(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nGreensHit, pStatCounts->nHoles, pVal);
 }
 
 // Putts per round.
-static u8 CalcPuttsPerRound(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nPutts, pCounts->nRounds, pfValue);
+static u8 CalcPuttsPerRound(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nPutts, pStatCounts->nRounds, pVal);
 }
 
 // Putting average: putts per green hit in regulation.
-static u8 CalcPuttingAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nGIRPutts, pCounts->nGreensHit, pfValue);
+static u8 CalcPuttingAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nGIRPutts, pStatCounts->nGreensHit, pVal);
 }
 
-// Sand saves: the percent of holes with a bunker in them that the golfer still finished in par or
-// better.
-static u8 CalcSandSave(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nBunkerSaves, pCounts->nBunkers, pfValue);
+// Sand saves: of the holes on which the golfer was in a bunker, the percent finished in par or better.
+static u8 CalcSandSave(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nBunkerSaves, pStatCounts->nBunkers, pVal);
 }
 
-// Scrambling: the percent of greens missed in regulation on which the golfer still made par or
-// better.
-static u8 CalcScrambling(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nNonGIRPars, pCounts->nHoles - pCounts->nGreensHit, pfValue);
+// Scrambling: of the greens missed in regulation, the percent on which the golfer still made par or better.
+static u8 CalcScrambling(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nNonGIRPars, pStatCounts->nHoles - pStatCounts->nGreensHit, pVal);
 }
 
-// Bounce back: the birdies or better made right after a bogey or worse, as a percent of the bogeys
-// or worse.
-static u8 CalcBounceBack(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nBirdiesAfterBogey, pCounts->nBogeysOrWorse, pfValue);
+// Bounce back: the birdies or better made on the hole after a bogey or worse, as a percent of the bogeys or
+// worse.
+static u8 CalcBounceBack(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nBirdiesAfterBogey, pStatCounts->nBogeysOrWorse, pVal);
 }
 
 // Holes played per eagle (0 while the golfer has none).
-static u8 CalcHolesPerEagle(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nHoles, pCounts->nEagles, pfValue);
+static u8 CalcHolesPerEagle(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nHoles, pStatCounts->nEagles, pVal);
 }
 
 // Birdie average: birdies or better per round.
-static u8 CalcBirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nBirdies, pCounts->nRounds, pfValue);
+static u8 CalcBirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nBirdies, pStatCounts->nRounds, pVal);
 }
 
-// The percent of par 3s played that the golfer birdied.
-static u8 CalcPar3BirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nPar3Birdies, pCounts->nPar3Holes, pfValue);
+// The percent of the par 3s played that the golfer finished under par.
+static u8 CalcPar3BirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nPar3Birdies, pStatCounts->nPar3Holes, pVal);
 }
 
-// The percent of par 4s played that the golfer birdied.
-static u8 CalcPar4BirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nPar4Birdies, pCounts->nPar4Holes, pfValue);
+// The percent of the par 4s played that the golfer finished under par.
+static u8 CalcPar4BirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nPar4Birdies, pStatCounts->nPar4Holes, pVal);
 }
 
-// The percent of par 5s played that the golfer birdied.
-static u8 CalcPar5BirdieAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nPar5Birdies, pCounts->nPar5Holes, pfValue);
+// The percent of the par 5s played that the golfer finished under par.
+static u8 CalcPar5BirdieAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nPar5Birdies, pStatCounts->nPar5Holes, pVal);
 }
 
-// Birdie conversion: the percent of greens hit in regulation on which the golfer made birdie or
-// better.
-static u8 CalcBirdieConversion(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nGIRBirdies, pCounts->nGreensHit, pfValue);
+// Birdie conversion: of the greens hit in regulation, the percent on which the golfer made birdie or better.
+static u8 CalcBirdieConversion(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nGIRBirdies, pStatCounts->nGreensHit, pVal);
 }
 
 // Scoring average: strokes per round.
-static u8 CalcScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nStrokes, pCounts->nRounds, pfValue);
+static u8 CalcScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nStrokes, pStatCounts->nRounds, pVal);
 }
 
 // Par breakers: birdies plus eagles as a percent of the holes played. nBirdies counts every hole under
 // par, eagles included, so each eagle counts twice.
-static u8 CalcParBreakers(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDividePct(pCounts->nBirdies + pCounts->nEagles, pCounts->nHoles, pfValue);
+static u8 CalcParBreakers(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDividePct(pStatCounts->nBirdies + pStatCounts->nEagles, pStatCounts->nHoles, pVal);
 }
 
 // Par 3 performance: strokes per par 3.
-static u8 CalcPar3ScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nPar3Strokes, pCounts->nPar3Holes, pfValue);
+static u8 CalcPar3ScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nPar3Strokes, pStatCounts->nPar3Holes, pVal);
 }
 
 // Par 4 performance: strokes per par 4.
-static u8 CalcPar4ScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nPar4Strokes, pCounts->nPar4Holes, pfValue);
+static u8 CalcPar4ScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nPar4Strokes, pStatCounts->nPar4Holes, pVal);
 }
 
 // Par 5 performance: strokes per par 5.
-static u8 CalcPar5ScoringAvg(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    return SafeDivide(pCounts->nPar5Strokes, pCounts->nPar5Holes, pfValue);
+static u8 CalcPar5ScoringAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    return SafeDivide(pStatCounts->nPar5Strokes, pStatCounts->nPar5Holes, pVal);
 }
 
-static u8 CalcLongestDrive(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->longestDrive;
+static u8 CalcLongestDrive(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->longestDrive;
     return 1;
 }
 
-static u8 CalcLongestPutt(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->longestPutt;
+static u8 CalcLongestPutt(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->longestPutt;
     return 1;
 }
 
-static u8 CalcTotalEagles(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->nEagles;
+static u8 CalcTotalEagles(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->nEagles;
     return 1;
 }
 
-static u8 CalcTotalBirdies(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->nBirdies;
+static u8 CalcTotalBirdies(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->nBirdies;
     return 1;
 }
 
-static u8 CalcConsecutiveCuts(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->nConsecutiveCuts;
+static u8 CalcConsecutiveCuts(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->nConsecutiveCuts;
     return 1;
 }
 
-static u8 CalcSeasonWinnings(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->seasonWinnings;
+static u8 CalcSeasonWinnings(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->seasonWinnings;
     return 1;
 }
 
-static u8 CalcCareerWinnings(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->careerWinnings;
+static u8 CalcCareerWinnings(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->careerWinnings;
     return 1;
 }
 
-static u8 CalcRounds(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->nRounds;
+static u8 CalcRounds(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->nRounds;
     return 1;
 }
 
-static u8 CalcPlayerOfYearPoints(GM_Pga_StatCounts* pCounts, f32* pfValue) {
-    *pfValue = pCounts->playerOfYearPoints;
+static u8 CalcPlayerOfYearPoints(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
+    *pVal = pStatCounts->playerOfYearPoints;
     return 1;
 }
 
-// The combined statistics add up a golfer's places in others (lower is better), like the real
-// tour's: all-around over eight statistics, total driving over distance and accuracy, ball
-// striking over total driving and greens in regulation.
-
+// The golfer's place in a statistic's ranking. The combined statistics below are sums of these, so in them
+// lower is better.
 static inline f32 StatRank(GM_Pga_StatTypes_t nStat, int nGolfer) {
     return gPgaStatRankings[nStat].aRanks[nGolfer];
 }
 
-// All-around: the sum of the golfer's places in driving distance, driving accuracy, greens in
-// regulation, putting average, sand saves, holes per eagle, birdie average and scoring average
-// (lower is better).
-static void CalcAllAroundScore(int nGolfer, f32* pfValue) {
-    *pfValue = StatRank(GM_PGA_STAT_DRIVING, nGolfer) + StatRank(GM_PGA_STAT_FAIRWAYS, nGolfer)
-             + StatRank(GM_PGA_STAT_GIR, nGolfer) + StatRank(GM_PGA_STAT_PUTTING, nGolfer)
-             + StatRank(GM_PGA_STAT_SAVES, nGolfer) + StatRank(GM_PGA_STAT_HOLESPEREAGLE, nGolfer)
-             + StatRank(GM_PGA_STAT_BIRDIESPERROUND, nGolfer) + StatRank(GM_PGA_STAT_SCORING, nGolfer);
+static void CalcAllAroundScore(int golferID, f32* pVal) {
+    *pVal = StatRank(GM_PGA_STAT_DRIVING, golferID) + StatRank(GM_PGA_STAT_FAIRWAYS, golferID)
+          + StatRank(GM_PGA_STAT_GIR, golferID) + StatRank(GM_PGA_STAT_PUTTING, golferID)
+          + StatRank(GM_PGA_STAT_SAVES, golferID) + StatRank(GM_PGA_STAT_HOLESPEREAGLE, golferID)
+          + StatRank(GM_PGA_STAT_BIRDIESPERROUND, golferID) + StatRank(GM_PGA_STAT_SCORING, golferID);
 }
 
-// Total driving: the golfer's place in driving distance plus the place in driving accuracy (lower
-// is better).
-static void CalcTotalDriving(int nGolfer, f32* pfValue) {
-    *pfValue = StatRank(GM_PGA_STAT_DRIVING, nGolfer) + StatRank(GM_PGA_STAT_FAIRWAYS, nGolfer);
+static void CalcTotalDriving(int golferID, f32* pVal) {
+    *pVal = StatRank(GM_PGA_STAT_DRIVING, golferID) + StatRank(GM_PGA_STAT_FAIRWAYS, golferID);
 }
 
-// Ball striking: the golfer's place in total driving plus the place in greens in regulation (lower
-// is better).
-static void CalcBallStriking(int nGolfer, f32* pfValue) {
-    *pfValue = StatRank(GM_PGA_STAT_TOTALDRIVING, nGolfer) + StatRank(GM_PGA_STAT_GIR, nGolfer);
+static void CalcBallStriking(int golferID, f32* pVal) {
+    *pVal = StatRank(GM_PGA_STAT_TOTALDRIVING, golferID) + StatRank(GM_PGA_STAT_GIR, golferID);
 }
 
-// Pays one place's prize money: nTotal (the prizes of the score rows the place fills, added up) is
-// split evenly among the nCount entrants from score row nFirstRow, the share cut to a whole number.
-// Each share becomes the entrant's leader board winnings (PgaTourSim_Entrant_MC_t.nWinnings) and is added to
-// the golfer's month, season and career winnings; the player's share is also paid into the profile
-// (GameModeDriverPGATour_AwardMoney). nCount 0 pays nothing.
-static void SplitWinnings(PlayerNumber_t nPlayer, s32 nTotal, s32 nFirstRow, s32 nCount) {
+// Pays the prize money of one place: cash, the prizes of the rows it fills, is split evenly between the
+// splitNWays entrants who share it, from row splitStart of the score order on. Each share, in whole dollars,
+// is added to its golfer's month, season and career winnings. The player's is also kept for the prize
+// cheque shown after the tournament (GameModeDriverPGATour_AwardMoney).
+static void SplitWinnings(PlayerNumber_t userID, int cash, int splitStart, int splitNWays) {
     int i;
-    s32 nShare;
+    s32 splitCash;
 
-    if (nCount == 0) {
+    if (splitNWays == 0) {
         return;
     }
-    nShare = (f32)nTotal / (f32)nCount;
-    for (i = 0; i < nCount; i++) {
-        int nEntrant = gPgaScoreRanking.aEntrants[nFirstRow + i];
-        GetEntrantMCPtr(nPlayer, nEntrant)->nWinnings = nShare;
-        gpSaveData[nPlayer].tour.aStats[GM_PgaTourSim_GetGolferIDFromEntrantID(nPlayer, nEntrant)]
-            .monthlyWinnings += nShare;
-        gpSaveData[nPlayer].tour.aStats[GM_PgaTourSim_GetGolferIDFromEntrantID(nPlayer, nEntrant)]
-            .seasonWinnings += nShare;
-        gpSaveData[nPlayer].tour.aStats[GM_PgaTourSim_GetGolferIDFromEntrantID(nPlayer, nEntrant)]
-            .careerWinnings += nShare;
-        if (GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrant)) {
-            GameModeDriverPGATour_AwardMoney(nPlayer, nShare);
+    splitCash = (f32)cash / (f32)splitNWays;
+    for (i = 0; i < splitNWays; i++) {
+        int entrantID = gPgaScoreRanking.aEntrants[splitStart + i];
+        PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+
+        pEntrant_MC->nWinnings = splitCash;
+        gpSaveData[userID].tour.aStats[GM_PgaTourSim_GetGolferIDFromEntrantID(userID, entrantID)]
+            .monthlyWinnings += splitCash;
+        gpSaveData[userID].tour.aStats[GM_PgaTourSim_GetGolferIDFromEntrantID(userID, entrantID)]
+            .seasonWinnings += splitCash;
+        gpSaveData[userID].tour.aStats[GM_PgaTourSim_GetGolferIDFromEntrantID(userID, entrantID)]
+            .careerWinnings += splitCash;
+        if (GM_PgaTourSim_IsEntrantUser(userID, entrantID)) {
+            GameModeDriverPGATour_AwardMoney(userID, splitCash);
         }
     }
 }
 
-// The tournament's prize money paid down the score order at its end
-// (GM_PgaTourSim_SimTournamentWinner): each of the first 70 score rows is worth
-// GM_Earnings_TournamentPayout(nPurse, nFirstPrize, row), and the entrants tied on a place split
-// the rows they fill (SplitWinnings). The cut entrants, who sort last, get nothing.
-static void GM_PgaTourSim_DistributeWinnings(PlayerNumber_t nPlayer, int nPurse, int nFirstPrize) {
-    s32 nRow;
-    s32 nRank = -1;
-    s32 nPool = 0;
-    s32 nFirstRow = 0;
-    s32 nTied = 0;
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 nEntrant;
+// Pays out the purse at the tournament's end. Each of the first PGA_NUM_PAID_PLACES rows of the score order
+// is worth a prize, and entrants who share a place split the prizes of the rows they fill. The entrants who
+// were cut come last and get nothing.
+static void GM_PgaTourSim_DistributeWinnings(PlayerNumber_t userID, int purse, int firstPrize) {
+    s32 i;
+    s32 lastRank = -1;
+    s32 cash = 0;
+    s32 splitStart = 0;
+    s32 splitNWays = 0;
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 entrantID;
 
-    CalcScoreRankingsIfDirty(nPlayer);
-    for (nRow = 0; nRow < nEntrants; nRow++) {
-        nEntrant = gPgaScoreRanking.aEntrants[nRow];
-        if (gPgaScoreRanking.aRanks[nEntrant] != nRank && nRow < 70) {
-            SplitWinnings(nPlayer, nPool, nFirstRow, nTied);
-            nRank = gPgaScoreRanking.aRanks[nEntrant];
-            nFirstRow = nRow;
-            nTied = 0;
-            nPool = 0;
+    CalcScoreRankingsIfDirty(userID);
+    for (i = 0; i < nEntrants; i++) {
+        entrantID = gPgaScoreRanking.aEntrants[i];
+        if (gPgaScoreRanking.aRanks[entrantID] != lastRank && i < PGA_NUM_PAID_PLACES) {
+            SplitWinnings(userID, cash, splitStart, splitNWays);
+            lastRank = gPgaScoreRanking.aRanks[entrantID];
+            splitStart = i;
+            splitNWays = 0;
+            cash = 0;
         }
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, nEntrant)) {
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(userID, entrantID)) {
             break;
         }
-        if (nRow < 70) {
-            nPool += GM_Earnings_TournamentPayout(nPurse, nFirstPrize, nRow);
+        if (i < PGA_NUM_PAID_PLACES) {
+            cash += GM_Earnings_TournamentPayout(purse, firstPrize, i);
         }
-        // after row 70 no new place starts: an entrant below it who made the cut is counted into
-        // the last paid place
-        nTied++;
+        // an entrant below the paid rows who made the cut is counted into the last paid place
+        splitNWays++;
     }
-    SplitWinnings(nPlayer, nPool, nFirstRow, nTied);
+    SplitWinnings(userID, cash, splitStart, splitNWays);
 }
 
-// The statistic sort comparisons (gPgaStatCompares). Golfers whose values print differently go by
-// value, a golfer with no value (0) last; the same printed value goes by name.
+// Sorts golfers for a statistic where lower is better. A golfer with no value (0) comes after every golfer
+// with one. Golfers whose values read the same as text go by name.
+static s32 StatRankIncreasing(const void* arg1, const void* arg2) {
+    s32 golferID0 = *(const s32*)arg1;
+    s32 golferID1 = *(const s32*)arg2;
+    s32 result;
+    PlayerNumber_t userID = gPgaStatSort.nPlayer;
+    f32 statVal0 = gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID0].fValue;
+    f32 statVal1 = gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID1].fValue;
 
-// The statistic sort (qsort over golfer ids; lbl_80281840 gives the statistic and the player) for
-// the statistics where lower is better: putts, putting and scoring averages, holes per eagle, the
-// par 3, 4 and 5 averages and the combined rankings. Lower values first, but a golfer with no value
-// (0) after every golfer with one; golfers whose values print the same go by name.
-static s32 StatRankIncreasing(const void* pA, const void* pB) {
-    s32 nGolferA = *(const s32*)pA;
-    s32 nGolferB = *(const s32*)pB;
-    s32 nRet;
-    int nPlayer = gPgaStatSort.nPlayer;
-    f32 fA = gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferA].fValue;
-    f32 fB = gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferB].fValue;
-
-    if (strcmp(gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferA].szValue,
-               gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferB].szValue) != 0) {
-        if (fA < fB) {
-            if (0.0f == fA) {
-                nRet = 1;
+    if (strcmp(gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID0].szValue,
+               gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID1].szValue) != 0) {
+        if (statVal0 < statVal1) {
+            if (0.0f == statVal0) {
+                result = 1;
             } else {
-                nRet = -1;
+                result = -1;
             }
-        } else if (fA > fB) {
-            if (0.0f == fB) {
-                nRet = -1;
+        } else if (statVal0 > statVal1) {
+            if (0.0f == statVal1) {
+                result = -1;
             } else {
-                nRet = 1;
+                result = 1;
             }
         }
     } else {
-        nRet = strcmp(GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferA),
-                      GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferB));
+        result = strcmp(GM_PgaTourSim_GetNameFromGolferID(userID, golferID0),
+                        GM_PgaTourSim_GetNameFromGolferID(userID, golferID1));
     }
-    return nRet;
+    return result;
 }
 
-// The statistic sort (as StatRankIncreasing) for the statistics where higher is better: higher
-// values first; golfers whose values print the same go by name. GM_PgaTourSim_IsLeaderForStat tells
-// the two kinds apart by this function.
-static s32 StatRankDecreasing(const void* pA, const void* pB) {
-    s32 nGolferA = *(const s32*)pA;
-    s32 nGolferB = *(const s32*)pB;
-    s32 nRet;
-    int nPlayer = gPgaStatSort.nPlayer;
-    f32 fA = gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferA].fValue;
-    f32 fB = gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferB].fValue;
+// Sorts golfers for a statistic where higher is better. Golfers whose values read the same as text go by
+// name.
+static s32 StatRankDecreasing(const void* arg1, const void* arg2) {
+    s32 golferID0 = *(const s32*)arg1;
+    s32 golferID1 = *(const s32*)arg2;
+    s32 result;
+    PlayerNumber_t userID = gPgaStatSort.nPlayer;
+    f32 statVal0 = gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID0].fValue;
+    f32 statVal1 = gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID1].fValue;
 
-    if (strcmp(gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferA].szValue,
-               gPgaStatRankings[gPgaStatSort.nStat].aValues[nGolferB].szValue) != 0) {
-        if (fA > fB) {
-            nRet = -1;
-        } else if (fA < fB) {
-            nRet = 1;
+    if (strcmp(gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID0].szValue,
+               gPgaStatRankings[gPgaStatSort.nStat].aValues[golferID1].szValue) != 0) {
+        if (statVal0 > statVal1) {
+            result = -1;
+        } else if (statVal0 < statVal1) {
+            result = 1;
         }
     } else {
-        nRet = strcmp(GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferA),
-                      GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolferB));
+        result = strcmp(GM_PgaTourSim_GetNameFromGolferID(userID, golferID0),
+                        GM_PgaTourSim_GetNameFromGolferID(userID, golferID1));
     }
-    return nRet;
+    return result;
 }
 
-// The score sort comparisons (gPgaScoreSort.nPlayer is the player). Lower scores first, then by name.
+// Sorts entrants for the score order: the tournament's winner first, then the lowest score to par over the
+// holes finished, and those who were cut last. Entrants level on that go by their golfers' names.
+static s32 TournamentRankIncreasing(const void* arg1, const void* arg2) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC0;
+    PgaTourSim_Entrant_MC_t* pEntrant_MC1;
+    int entrantID0;
+    int entrantID1;
+    s32 relScore0;
+    s32 relScore1;
+    s32 result;
+    PlayerNumber_t userID;
 
-// The score sort of CalcScoreRankings (qsort over entrant numbers; gPgaScoreSort gives the player):
-// lower score to par first, counting the holes each entrant has finished; a cut entrant sorts as
-// the worst score, the winner as the best; the same score goes by the golfer's name.
-static s32 TournamentRankIncreasing(const void* pA, const void* pB) {
-    PgaTourSim_Entrant_MC_t* pEntrantA;
-    PgaTourSim_Entrant_MC_t* pEntrantB;
-    int nEntrantA;
-    int nEntrantB;
-    s32 nScoreA;
-    s32 nScoreB;
-    int nPlayer;
-
-    nEntrantA = *(const s32*)pA;
-    nEntrantB = *(const s32*)pB;
-    nPlayer = gPgaScoreSort.nPlayer;
-    pEntrantA = GetEntrantMCPtr(nPlayer, nEntrantA);
-    pEntrantB = GetEntrantMCPtr(nPlayer, nEntrantB);
-    nScoreA = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrantA, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrantA));
-    if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, nEntrantA)) {
-        nScoreA = PGA_SCORE_CUT;
-    } else if (nEntrantA == gpSaveData[nPlayer].tour.field.nWinner) {
-        nScoreA = PGA_SCORE_WINNER;
+    entrantID0 = *(const s32*)arg1;
+    entrantID1 = *(const s32*)arg2;
+    userID = gPgaScoreSort.nPlayer;
+    pEntrant_MC0 = GetEntrantMCPtr(userID, entrantID0);
+    pEntrant_MC1 = GetEntrantMCPtr(userID, entrantID1);
+    relScore0 = GM_PgaTourSim_GetRelativeScoreFromEntrantID(
+        userID, entrantID0, !GM_PgaTourSim_IsEntrantUser(userID, entrantID0));
+    if (GM_PgaTourSim_GetWasCutFromEntrantID(userID, entrantID0)) {
+        relScore0 = PGA_SCORE_CUT;
+    } else if (entrantID0 == gpSaveData[userID].tour.field.nWinner) {
+        relScore0 = PGA_SCORE_WINNER;
     }
-    nScoreB = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrantB, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrantB));
-    if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, nEntrantB)) {
-        nScoreB = PGA_SCORE_CUT;
-    } else if (nEntrantB == gpSaveData[nPlayer].tour.field.nWinner) {
-        nScoreB = PGA_SCORE_WINNER;
+    relScore1 = GM_PgaTourSim_GetRelativeScoreFromEntrantID(
+        userID, entrantID1, !GM_PgaTourSim_IsEntrantUser(userID, entrantID1));
+    if (GM_PgaTourSim_GetWasCutFromEntrantID(userID, entrantID1)) {
+        relScore1 = PGA_SCORE_CUT;
+    } else if (entrantID1 == gpSaveData[userID].tour.field.nWinner) {
+        relScore1 = PGA_SCORE_WINNER;
     }
-    if (nScoreA < nScoreB) {
-        return -1;
+    if (relScore0 < relScore1) {
+        result = -1;
+    } else if (relScore0 > relScore1) {
+        result = 1;
+    } else {
+        result = strcmp(GM_PgaTourSim_GetNameFromGolferID(userID, pEntrant_MC0->nGolfer),
+                        GM_PgaTourSim_GetNameFromGolferID(userID, pEntrant_MC1->nGolfer));
     }
-    if (nScoreA > nScoreB) {
-        return 1;
-    }
-    return strcmp(GM_PgaTourSim_GetNameFromGolferID(nPlayer, pEntrantA->nGolfer),
-                  GM_PgaTourSim_GetNameFromGolferID(nPlayer, pEntrantB->nGolfer));
+    return result;
 }
 
-// The score sort of CalcScoreRankingsForCutEntrants: the cut entrants by their real score to par
-// (no cut or winner override), then by the golfer's name.
-static s32 TournamentRankIncreasingForCutEntrants(const void* pA, const void* pB) {
-    int nEntrantA = *(const s32*)pA;
-    int nEntrantB = *(const s32*)pB;
-    int nPlayer = gPgaScoreSort.nPlayer;
-    PgaTourSim_Entrant_MC_t* pEntrantA = GetEntrantMCPtr(nPlayer, nEntrantA);
-    PgaTourSim_Entrant_MC_t* pEntrantB = GetEntrantMCPtr(nPlayer, nEntrantB);
-    s32 nScoreA = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrantA, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrantA));
-    s32 nScoreB = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrantB, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrantB));
+// Sorts the entrants who were cut among themselves: the lowest score to par first, then by their golfers'
+// names.
+static s32 TournamentRankIncreasingForCutEntrants(const void* arg1, const void* arg2) {
+    int entrantID0 = *(const s32*)arg1;
+    int entrantID1 = *(const s32*)arg2;
+    PlayerNumber_t userID = gPgaScoreSort.nPlayer;
+    PgaTourSim_Entrant_MC_t* pEntrant_MC0 = GetEntrantMCPtr(userID, entrantID0);
+    PgaTourSim_Entrant_MC_t* pEntrant_MC1 = GetEntrantMCPtr(userID, entrantID1);
+    s32 relScore0 = GM_PgaTourSim_GetRelativeScoreFromEntrantID(
+        userID, entrantID0, !GM_PgaTourSim_IsEntrantUser(userID, entrantID0));
+    s32 relScore1 = GM_PgaTourSim_GetRelativeScoreFromEntrantID(
+        userID, entrantID1, !GM_PgaTourSim_IsEntrantUser(userID, entrantID1));
+    s32 result;
 
-    if (nScoreA < nScoreB) {
-        return -1;
+    if (relScore0 < relScore1) {
+        result = -1;
+    } else if (relScore0 > relScore1) {
+        result = 1;
+    } else {
+        result = strcmp(GM_PgaTourSim_GetNameFromGolferID(userID, pEntrant_MC0->nGolfer),
+                        GM_PgaTourSim_GetNameFromGolferID(userID, pEntrant_MC1->nGolfer));
     }
-    if (nScoreA > nScoreB) {
-        return 1;
-    }
-    return strcmp(GM_PgaTourSim_GetNameFromGolferID(nPlayer, pEntrantA->nGolfer),
-                  GM_PgaTourSim_GetNameFromGolferID(nPlayer, pEntrantB->nGolfer));
+    return result;
 }
 
-// Empty. GM_PgaTourSim_CheckEndOfTournamentAward calls it each time the player wins
-// an award, with a movie number and a count.
-static void PlayPGAAwardVideo(int nMovie, int nNumRandom) {
+// Empty: no movie plays for the player's tour awards.
+static void PlayPGAAwardVideo(int movieIndex, int numRandom) {
 }
 
-// Sets gbStatsDirty: 1 makes the next statistic getter work every statistic out again
-// (CalcAllStatsIfDirty). FE message 742 sets it.
-void GM_PgaTourSim_SetStatsDirty(u8 bDirty) {
-    gbStatsDirty = bDirty;
+// Has every statistic worked out again the next time one is asked for (val 1, the only value passed).
+void GM_PgaTourSim_SetStatsDirty(u8 val) {
+    gbStatsDirty = val;
 }
 
-// Sets gbScoresDirty: 1 makes the next score getter sort the field again
-// (CalcScoreRankingsIfDirty). FE message 743 sets it.
-void GM_PgaTourSim_SetScoresDirty(u8 bDirty) {
-    gbScoresDirty = bDirty;
+// Has the score order made again the next time it is asked for (val 1, the only value passed).
+void GM_PgaTourSim_SetScoresDirty(u8 val) {
+    gbScoresDirty = val;
 }

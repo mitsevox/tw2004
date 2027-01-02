@@ -75,8 +75,8 @@ s32 gAwardMessageIds[SAVE_NUM_AWARDS] = {
     9, 17, 2,
 };
 
-// Per finishing place 1..70, its share of a tournament's purse (GM_Earnings_TournamentPayout).
-f32 gTournamentPayoutShares[70] = {
+// Per finishing place from first on, its share of a tournament's purse (GM_Earnings_TournamentPayout).
+f32 gTournamentPayoutShares[PGA_NUM_PAID_PLACES] = {
     0.18f, 0.108f, 0.068f, 0.048f, 0.04f, 0.036f, 0.0335f, 0.031f, 0.029f, 0.027f,
     0.025f, 0.023f, 0.021f, 0.019f, 0.018f, 0.017f, 0.016f, 0.015f, 0.014f, 0.013f,
     0.012f, 0.0112f, 0.0104f, 0.0096f, 0.0088f, 0.008f, 0.0077f, 0.0074f, 0.0071f, 0.0068f,
@@ -157,9 +157,9 @@ static f32 Earnings_StrippedFn(f32 x) {
 }
 
 // A PGA TOUR tournament's prize for finishing place nRow (0 the winner;
-// GM_PgaTourSim_DistributeWinnings pays places 0..69 and splits ties). The winner gets n, the first
-// prize, as it is. Any other place gets its share of the purse nTotal (lbl_80191AA4[nRow]: 18% for
-// first down to 0.2% for 70th) times (1 - n / nTotal) / (1 - 18%), so the other places share what
+// GM_PgaTourSim_DistributeWinnings pays PGA_NUM_PAID_PLACES places and splits ties). The winner gets n,
+// the first prize, as it is. Any other place gets its share of the purse nTotal (lbl_80191AA4[nRow]: 18% for
+// first down to 0.2% for the last) times (1 - n / nTotal) / (1 - 18%), so the other places share what
 // the given first prize leaves as the table shares it; rounded to the nearest $10.
 s32 GM_Earnings_TournamentPayout(int nTotal, int n, int nRow) {
     f32 f;
