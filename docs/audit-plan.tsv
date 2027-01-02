@@ -156,7 +156,7 @@ order	area	file	task	scope	state
 154	The round	GameModeCore.c	whole-file review	the whole file	done
 155	The round	GameUI.c	pass	the whole file	done
 156	The round	GameEffects.c	pass	the whole file	done
-157	The round	GameMode.c	chunk 1/2	GM_OrderConstants .. GM_ShowPostShotAnimation	open
+157	The round	GameMode.c	chunk 1/2	GM_OrderConstants .. GM_ShowPostShotAnimation	done
 158	The round	GameMode.c	chunk 2/2	GM_ShowPostShotCrowdFlyby .. LLMath_Subtract3	open
 159	The round	GameMode.c	whole-file review	the whole file	open
 160	Game modes	GameMode6.c	pass	the whole file	done
