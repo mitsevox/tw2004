@@ -245,7 +245,8 @@ void CharacterRender_PreRender(Character* pCharacter, u32 flags) {
         pClub = pCharacter->pClubSet->apSkins[pCharacter->nClubClass];
         if (pClub != NULL) {
             SKN_BuildMatrices(pClub, pCharacter->pModel,
-                              SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
+                              SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER)
+                                  - SKEL_BONE_IGDRIVER,
                               SKEL_BONE_IGDRIVER, pCharacter->nView);
             SKN_SetChannelMatrices(pClub, pCharacter->nView);
         }
