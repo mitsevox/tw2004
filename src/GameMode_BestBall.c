@@ -313,8 +313,8 @@ static void GameModeBestBall_EndGame(void) {
                     cpuscore += GM_GetPlayerRoundScore(nCPUPartner);
                     if (playerscore < cpuscore) {
                         strokesAhead = cpuscore - playerscore;
-                        if (strokesAhead > 5) {
-                            strokesAhead = 5;
+                        if (strokesAhead > EARNINGS_MAX_MARGIN) {
+                            strokesAhead = EARNINGS_MAX_MARGIN;
                         }
                         rank1 = GM_Earnings_RateGolfer(plr3);
                         rank2 = GM_Earnings_RateGolfer(nCPUPartner);

@@ -5,6 +5,7 @@
 #include "golfer.h"
 #include "game.h"
 #include "game/save.h"
+#include "game/earnings.h"
 #include "frontend/fe.h"
 
 #define HOLECONTEST_PRIZE             2500      // for the longest drive or closest to the pin

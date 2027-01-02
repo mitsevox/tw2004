@@ -17,7 +17,7 @@ static u8   GameModeReplay_GameFinished(u8 predict);
 static void GameModeReplay_EndGame(void);
 
 // Game mode 10, a replay, starts (GM_SetModeType): this file's callbacks and one player. No
-// statistics, round goals, planning the shot again as the swing begins, mulligans, flyovers or caddie
+// statistics, game rules, planning the shot again as the swing begins, mulligans, flyovers or caddie
 // tips.
 void GameModeReplay_Init(void) {
     gpGame->pfnInit = GameModeReplay_Init;
@@ -28,7 +28,7 @@ void GameModeReplay_Init(void) {
     gpGame->pfnEndGame = GameModeReplay_EndGame;
     gpGame->pfnLoadHole = GameModeReplay_LoadHole;
     gpGame->pfnRestartHole = GameModeReplay_RestartHole;
-    gpGame->bPayRoundGoals = 0;
+    gpGame->bPayGameBonus = 0;
     gpGame->bAIPreshotSetup = 0;
     gpGame->bRecordShotStats = 0;
     gpGame->bRecordHoleStats = 0;
@@ -72,7 +72,7 @@ static void GameModeReplay_StartGamePreData(void) {
     gSession.bReplay = 1;
     gSession.options.nWeather = gReplayData.nWeather;
     if (gSession.options.nWeather == WEATHER_OPTION_RAIN) {
-        PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
+        PlayNow_ForceRain(gReplayData.nWeatherAmount / 100.0f);
     }
     gSession.nTeeSet[0] = gReplayData.nTeeSet;
     gSession.nPinSet = gReplayData.nPinSet;
@@ -147,7 +147,7 @@ static void GameModeReplay_SetupNextGolfer(void) {
 static void GameModeReplay_RestoreWeather(void) {
     if (gReplayData.nWeather == WEATHER_OPTION_RANDOM ||
         gReplayData.nWeather == WEATHER_OPTION_CHANGING || gReplayData.nWeather == WEATHER_OPTION_RAIN) {
-        PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
+        PlayNow_ForceRain(gReplayData.nWeatherAmount / 100.0f);
     }
 }
 

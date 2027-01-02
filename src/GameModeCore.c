@@ -68,7 +68,7 @@ void GM_SetModeType(int mode) {
     gpGame->bShowYardage = 1;
     gpGame->bBallHitToggleUI = 1;
     gpGame->bStrokeLimit = 1;
-    gpGame->bPayRoundGoals = 1;
+    gpGame->bPayGameBonus = 1;
     gpGame->bDefaultScorecard = 1;
     gpGame->bDisplayScorecard = 1;
     gpGame->bAIPreshotSetup = 1;
@@ -263,7 +263,7 @@ void GM_ClearDataForNewGame(void) {
         pPlayer->longestputt = 0;
         pPlayer->roundEventFlag = 0;
         pPlayer->nSGPoints = PLAYER_SG_START_POINTS;
-        pPlayer->nSGFlags = 0;
+        pPlayer->uSGFlags = 0;
         pPlayer->uSGEventFlags = 0;
         for (j = 0; j < 18; j++) {
             pPlayer->nSGHoleScore[j] = 0;

@@ -33,11 +33,12 @@ typedef enum ChallengeScoreKind {
     CHALLENGESCORE_LEAD = 7,        // against player 1: holes up in match play. In stroke play a medal
                                     // compares the strokes; the start is player 0's strokes over par, with
                                     // the opponents on par
-    CHALLENGESCORE_SKINS = 8,       // more skins than anyone else, in so many playoff holes at most
+    CHALLENGESCORE_SKINS = 8,       // more skins money than anyone else, in so many playoff holes at most
     CHALLENGESCORE_POINTS = 9       // points in a target game
 } ChallengeScoreKind;
 
-// Challenge.nMedalScope: the play the medals judge.
+// Challenge.nMedalScope: the play whose strokes and par the medals judge (and, for the group, the time). A
+// lead at match play, skins and points come from the players' totals instead.
 #define CHALLENGESCOPE_GROUP 0      // the group's challenges so far, together
 #define CHALLENGESCOPE_HOLE  1      // the current hole
 
@@ -113,21 +114,21 @@ void  PlayNow_SetChallengeList(Challenge* pChallenges, s32 nNumChallenges);
 u8    PlayNow_IsChallengeRunning(void);
 int   PlayNow_GetMedal(void);
 u8    PlayNow_IsSpeedGolf(void);
-s32   PlayNow_GetMedalMark(int k);
+s32   PlayNow_GetMedalMark(int nRank);
 void  PlayNow_OnPause(void);
-int   PlayNow_GetScoreToTarget(void);
+int   PlayNow_GetScore(void);
 char* PlayNow_GetGroupName(int nGroup);
 char* PlayNow_GetGroupDescription(int nGroup);
 int   PlayNow_GetHolesLeft(void);
 u8    PlayNow_IsIntroPending(void);
 void  PlayNow_ClearIntroPending(void);
 void  PlayNow_Restart(void);
-void  PlayNow_GetRewards(int i, s32* pThird, s32* pSecond, s32* pBest);
-s32   PlayNow_GetNumOpponents(int i);
-s32   PlayNow_GetOpponent(int i, int k);
+void  PlayNow_GetRewards(int nChallenge, s32* pBronze, s32* pSilver, s32* pGold);
+s32   PlayNow_GetNumOpponents(int nChallenge);
+s32   PlayNow_GetOpponent(int nChallenge, int nOpponent);
 void  PlayNow_SetSpecialChallenge(u8 bOn);
 u8    PlayNow_IsSpecialChallenge(void);
-void  PlayNow_ForceWeather(f32 fAmount);
-void  PlayNow_SendMessage18(s32 nPlayer);
+void  PlayNow_ForceRain(f32 fStrength);
+void  PlayNow_RequestTimer(s32 nPlayer);
 
 #endif

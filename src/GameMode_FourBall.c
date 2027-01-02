@@ -7,6 +7,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "game/earnings.h"
 
 static u8   GameModeFourBall_TeamDone(int teamNum);
 static u8   GameModeFourBall_TeamConceded(int teamNum);

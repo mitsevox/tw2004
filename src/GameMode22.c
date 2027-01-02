@@ -5,6 +5,7 @@
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "game/earnings.h"
 #include "game/modes/longdrive.h"
 #include "game/modes/mode22.h"
 #include "game/modes/mode26.h"

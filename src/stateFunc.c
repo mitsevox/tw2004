@@ -640,7 +640,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             TARGET_SetupTarget(nPlayer);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
+                GUI_UpdateSplitScreenShot(gPlayers[nPlayer].nUISlot, 1);
             }
             TARGET_ResetMomentums(nPlayer);
             CameraController_ResetAimMarkerInSwingCamera(
@@ -1197,7 +1197,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
+                GUI_UpdateSplitScreenShot(gPlayers[nPlayer].nUISlot, 1);
             }
         }
         gpGame->pfnResetShot(nPlayer);
@@ -1524,9 +1524,9 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
                 return;
             }
         }
-        fn_80062B78(nPlayer);
-        fn_80062B74(nPlayer);
-        fn_80062B70();
+        STATEFUNC_OnPostShotUIDone_Empty(nPlayer);
+        STATEFUNC_OnPostShotUIDone2_Empty(nPlayer);
+        STATEFUNC_OnPostShotUIDone3_Empty();
         if (GM_CanPlayerTapIn(nPlayer)) {
             GOLFERSTATE_Switch(GS_FADE_TO_TAP_IN, nPlayer);
         } else {
@@ -2067,9 +2067,8 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
 
 // State 22 every frame. INPUT_DROP_BALL with the "ball can be placed" flag: the ball is dropped at the
 // placement point (the tee box gets Physics_InitBall too), Pos follows it, and it is state
-// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire
-// kEventID_PlaceBallRotateLeft to kEventID_PlaceBallMoveTargetBack, and INPUT_MULLIGAN off the tee takes a
-// mulligan (if allowed).
+// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire the kEventID_PlaceBall
+// events, and INPUT_MULLIGAN off the tee takes a mulligan (if allowed).
 static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_DROP_BALL, 0)) {
         PhysicsBall_t*   pBall;
@@ -2125,13 +2124,13 @@ static void fn_80062B68(int nPlayer) {
 static void fn_80062B6C(int nPlayer) {
 }
 
-void fn_80062B70(void) {
+void STATEFUNC_OnPostShotUIDone3_Empty(void) {
 }
 
-void fn_80062B74(int nPlayer) {
+void STATEFUNC_OnPostShotUIDone2_Empty(int nPlayer) {
 }
 
-void fn_80062B78(int nPlayer) {
+void STATEFUNC_OnPostShotUIDone_Empty(int nPlayer) {
 }
 
 static u8 fn_80062B7C(void) {
@@ -2206,10 +2205,10 @@ void GUI_ToggleTargetInfo(int screen, u8 show) {
     GameMsg_Send2Ints(GAMEMSG_TOGGLE_TARGET_INFO, screen, show);
 }
 
-// Game message 20 with a HUD slot (Player.nUISlot) and a byte. Every caller sends 1: in split screen when
-// the club, the kind of shot or the target changes, and as the countdown to speed golf starts.
-void GUI_SendMessage20(int nUISlot, u8 nValue) {
-    GameMsg_Send2Ints(20, nUISlot, nValue);
+// Tells a player's HUD (Player.nUISlot) that the shot was set up, or its club or kind changed; sent in split
+// screen and by speed golf's countdown, always with 1.
+void GUI_UpdateSplitScreenShot(int nSlot, u8 bUpdate) {
+    GameMsg_Send2Ints(GAMEMSG_SPLIT_SCREEN_SHOT, nSlot, bUpdate);
 }
 
 void GUI_ShowReplayLogo(u8 show) {

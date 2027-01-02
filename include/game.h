@@ -99,8 +99,8 @@ typedef struct GolferStateFunctionList_t {
 } GolferStateFunctionList_t;
 LAYOUT_ASSERT(GolferStateFunctionList_t, 0xC);
 
-// One row per golfer state (stateFunc.c); speed golf puts its own callbacks in rows 12 and 24..26
-// while it runs (SpeedGolf_SetGolferStates) and takes them out after.
+// One row per golfer state (stateFunc.c); speed golf puts its own callbacks in the rows of GS_SIMULATE and
+// GS_SPEED_GOLF_* while it runs (SpeedGolf_SetGolferStates) and takes them out after.
 extern GolferStateFunctionList_t sGolferStateEngineTable[GS_NUM];
 
 #define GOLFERSTATE_NUM_STACKS  5   // gGolferStacks: one per player slot
@@ -156,13 +156,13 @@ f32  SW_vGetShotPower(int PlayerID);         // the swing's shot power
 void STATEFUNC_SimulateInit(int nPlayer);
 void STATEFUNC_SimulateUpdate(int nPlayer);
 void STATEFUNC_SimulateExit(int nPlayer);
-void fn_80062B70(void);
-void fn_80062B74(int nPlayer);
-void fn_80062B78(int nPlayer);
+void STATEFUNC_OnPostShotUIDone3_Empty(void);
+void STATEFUNC_OnPostShotUIDone2_Empty(int nPlayer);
+void STATEFUNC_OnPostShotUIDone_Empty(int nPlayer);
 void GUI_UpdateShotUIData(void);
 void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
-void GUI_SendMessage20(int nUISlot, u8 nValue);
+void GUI_UpdateSplitScreenShot(int nSlot, u8 bUpdate);
 void GUI_ShowReplayLogo(u8 show);
 void GUI_HidePostShotUI(int PlayerID);
 void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
@@ -197,7 +197,7 @@ typedef struct WE_sWeatherMgr {
     u8  unk15[3];
     f32 fStrength;              // 0x18  how hard it rains; Weather_ApplyFlags keeps it to
                                 //       0.1..1 for the rain it starts
-    u8  bForceRain;             // 0x1C  the next hole is rainy at fStrength (PlayNow_ForceWeather)
+    u8  bForceRain;             // 0x1C  the next hole is rainy at fStrength (PlayNow_ForceRain)
 } WE_sWeatherMgr;
 LAYOUT_ASSERT(WE_sWeatherMgr, 0x20);
 extern WE_sWeatherMgr* gpWeatherMgr;
@@ -314,7 +314,7 @@ s32  GameAnalysis_GetPotentialHoleResult(int playerID);              // a GM_Hol
 
 u8   GameAnalysis_IsPredictedBallRecord(int playerID);
 u8   GameAnalysis_IsPredictedBallTrophy(int playerID);
-u32  GameAnalysis_IsShotForRecord(int playerID);                     // a bit per HighScoreRecord
+u32  GameAnalysis_IsShotForRecord(int playerID);                     // a bit per HSR_RecordTypes_t
 u32  GameAnalysis_IsShotForTrophyBall(int playerID);                 // a bit per trophy ball
 int  GameAnalysis_GetPotentailRoundParScore(int playerID);
 f32  GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID);  // in yards
@@ -332,8 +332,15 @@ u8   GameAnalysis_LastHoleWasTied(void);
 u32  GameAnalysis_GetInitialStartingLie(int PlayerID);               // a SurfaceClass_t
 u8   GameAnalysis_CurrentShotGIR(int PlayerID, u8 underGIR, u8 predicted);
 u8   GameAnalysis_GetFairwayDrive(int PlayerID);
-#define RELATIVESCORE_HOLE_IN_ONE (-5)  // as relativeScore below: counts only holes in one, since no
-                                        // score is 5 under par
+// A hole's score against par. No score is 5 under: the counts below take that for a hole in one.
+#define RELATIVESCORE_HOLE_IN_ONE  (-5)
+#define RELATIVESCORE_ALBATROSS    (-3)
+#define RELATIVESCORE_EAGLE        (-2)
+#define RELATIVESCORE_BIRDIE       (-1)
+#define RELATIVESCORE_PAR          0
+#define RELATIVESCORE_BOGEY        1
+#define RELATIVESCORE_DOUBLE_BOGEY 2
+#define RELATIVESCORE_TRIPLE_BOGEY 3
 int  GameAnalysis_CountTotalHoleScores(int PlayerID, int relativeScore);
 int  GameAnalysis_CountBogeysOrWorse(int PlayerID);
 int  GameAnalysis_CountStreakHoleScores(int PlayerID, int relativeScore);
@@ -366,31 +373,6 @@ void CalDate_GetNextMonth(s32 curMonth, s32 curYear, s32* nextMonth, s32* nextYe
 void CalDate_ToString(CalendarDate date, char* s);       // a date as "month/day/year"
 void CalDate_ToStringMD(CalendarDate date, char* s);     // a date as "month/day"
 CalendarDate CalDate_GetToday(void);                     // today's date from the console clock
-s32  GM_Earnings_TournamentPayout(int nTotal, int n, int nRow);  // Earnings.c: the prize for a finishing row
-void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney);   // pMoney may be NULL
-int  GM_Earnings_GetStrokeWinnings(int nWinner, int nLoser, int nMargin, int* pPrize);
-int  GM_Earnings_GetStrokeWinningsTeam(int nWinner, int nLoser, int nMargin, int* pPrize);
-int  GM_Earnings_RateGolfer(int nPlayer);          // the player's earnings rating, 0..25
-s32  GM_Earnings_ComputeBonusModifiers(s32 nPoints, int nPlayer, u8 bCourse, u8 bTee, u8 bHole,
-                                       CourseMoneyTracking* pMoney);
-int  GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTracking* pMoney);
-// One of GameEffects' GameBreaker checks.
-s32  Earnings_CheckShotAwards(int nPlayer, PhysicsBall_t* pBall, u8 b);
-s32  Earnings_CheckPuttAwards(int nPlayer, PhysicsBall_t* pBall, u8 b);   // the same through
-                                                                 // GM_Earnings_CheckPuttGoals (pBall unused)
-u8   HighScoreRecords_CheckRecordGameSetting(int nKind);    // Earnings.c: whether records of a kind count now
-// Earnings.c: the shot's check.
-void GM_Earnings_CheckShotGoals(int nPlayer, PhysicsBall_t* pBall, u8 bPreview);
-void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview);                // the putt's
-void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver); // the hole's
-void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver);               // the round's payout
-s32  Earnings_GetNumAwards(void);                 // gNumAwards: the entries in the three lists below
-s32  Earnings_GetShotAwardId(s32 i);                // gShotAwards[i]
-s32  Earnings_GetPuttAwardId(s32 i);                // gPuttAwards[i]
-s32  Earnings_GetHoleAwardId(s32 i);                // gHoleAwards[i]
-int  HighScoreRecords_GetEndOfShotRecord(int nPlayer, PhysicsBall_t* pBall, int a, u8 bCountStroke, u8 bAll);
-// The putt record check.
-int  HighScoreRecords_GetEndOfHoleRecord(int nPlayer, PhysicsBall_t* pBall, int a, u8 bCountStroke, u8 bAll);
 s32  GM_GetScoringType(void);                 // GameUICommands.c
 s32  GM_GetNumHolesRemainingInRound(void);                 // GameUICommands.c: the round's holes left, the
                                                            // current one included
@@ -534,22 +516,22 @@ u8   GM_ShowPostShotCrowdFlyby(void);
 void GM_FlyByMode_Init(void);
 void GM_Update(void);
 void GM_RestartHole(void);
-f32  GM_GetGolferDistanceToPin(int nPlayer);
-void GM_ReplaceOOBBall(int nPlayer);
-void GM_ReplaceLateralHazardBall(int nPlayer);
-void GM_GolferConcede_Hole(int nPlayer);
-void GM_MovePlayerToBall(int nPlayer);
-void GM_CheckForShotChanges(int nPlayer);
-void GM_DoPostShotInHoleUI(int nPlayer);
-int  GM_ChooseRemoveBallState(int nPlayer);
-void GM_SimulateBallMovement(int nPlayer);
+f32  GM_GetGolferDistanceToPin(int PlayerID);
+void GM_ReplaceOOBBall(int PlayerID);
+void GM_ReplaceLateralHazardBall(int PlayerID);
+void GM_GolferConcede_Hole(int PlayerID);
+void GM_MovePlayerToBall(int PlayerID);
+void GM_CheckForShotChanges(int PlayerID);
+void GM_DoPostShotInHoleUI(int PlayerID);
+int  GM_ChooseRemoveBallState(int PlayerID);
+void GM_SimulateBallMovement(int PlayerID);
 void GM_CheckControllerPulled(void);
 void GM_SetupCustomHoleSelection(void);
 int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
 f32  GM_GetBonusProgress(SaveProfile* pProfile);
-void GM_SetNeedToBuildPlayoffHoleList(u8 v);
-void GUI_ToggleReplay(int a);
-void GUI_ToggleMulligan(int a);
+void GM_SetNeedToBuildPlayoffHoleList(u8 needToBuild);
+void GUI_ToggleReplay(int bOn);
+void GUI_ToggleMulligan(int bOn);
 
 // GameModeCore.c
 void GM_SetModeType(int mode);
@@ -629,11 +611,11 @@ typedef enum GUI_PostShotMessage {
 
 // The queues of messages the HUD shows one at a time (GUI_QueUIMessageMessage).
 typedef enum GUI_MessageQue_t {
-    GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a goal's own message, the amount
-    GUI_QUEUE_RECORD = 1,           // a record (2 the course's best, 4 the all-time best) or a hole
-                                    // contest's result
+    GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a bonus rule's own message, the amount
+    GUI_QUEUE_RECORD = 1,           // a record (its HSR_RecordTypes_t and HSR_RecordSetTypes_t)
+                                    // or a hole contest's result
     GUI_QUEUE_TROPHY = 2,           // a trophy ball, its money
-    GUI_QUEUE_UNLOCK = 3,           // a course or another reward
+    GUI_QUEUE_UNLOCK = 3,           // a course (its number, 0) or a GUI_UNLOCK_*
     GUI_QUEUE_GOLFER_UNLOCK = 4,    // the golfer
     GUI_QUEUE_MOVIE = 5,            // movies for a tour win or a region's final; never shown
     GUI_QUEUE_TOUR_AWARD = 6,       // a PGA TOUR award
@@ -644,7 +626,7 @@ typedef enum GUI_MessageQue_t {
     GUI_QUEUE_LADDER = 11           // a region's final is won
 } GUI_MessageQue_t;
 
-// GUI_QUEUE_PRIZE's messages for what a mode pays. The goals' own are in the earnings table.
+// GUI_QUEUE_PRIZE's messages for what a mode pays. The bonus rules' own are in the earnings table.
 #define GUI_PRIZE_TOUR_CARD      99     // plus the TOUR card level reached
 #define GUI_PRIZE_STROKE_PLAY    106
 #define GUI_PRIZE_MATCH_PLAY     107    // the other head-to-head modes too
@@ -657,6 +639,13 @@ typedef enum GUI_MessageQue_t {
 #define GUI_PRIZE_HOLE_IN_ONE    116
 #define GUI_PRIZE_STABLEFORD     117
 #define GUI_PRIZE_BEST_BALL      118
+
+// GUI_QUEUE_UNLOCK's messages besides the courses' own.
+#define GUI_UNLOCK_COURSE_SLOT   7      // with a GUI_COURSE_SLOT_*; with 0 it is the course of this number
+#define GUI_UNLOCK_LADDER_REWARD 22     // the reward's number, from 1
+
+#define GUI_COURSE_SLOT_TIGERS_DREAM_18 2
+#define GUI_COURSE_SLOT_21              3   // course slot 21 (COURSE_NA)
 
 // GUI_QUEUE_RECORD's messages from here up are the hole contests' results, below it records.
 #define GUI_RECORD_LONGEST_DRIVE_CONTEST  10
@@ -789,8 +778,11 @@ typedef enum GameMessage {
     GAMEMSG_TROPHY = 13,
     GAMEMSG_SCORECARD = 14,                 // a GUI_ScoreCardType_t, whether it is the mode's own card
     GAMEMSG_LESSON_SWING_HINT = 15,         // shown or not, the hint
-    GAMEMSG_SPEED_GOLF_COUNTDOWN = 16,      // 1 ready, 2 go
-    GAMEMSG_TIMER = 17,                     // the clock of the timed modes
+    GAMEMSG_SPEED_GOLF_COUNTDOWN = 16,      // SGCOUNTDOWN_* (GameMode8.c)
+    GAMEMSG_TIMER = 17,                     // the clock: frames left, or speed golf's SPEED_GOLF_CLOCK_*
+    GAMEMSG_REQUEST_TIMER = 18,             // the player; the HUD hands the clock's time back
+    GAMEMSG_SPEED_GOLF_HOLE_STARTED = 19,   // Player.nUISlot, 1
+    GAMEMSG_SPLIT_SCREEN_SHOT = 20,         // Player.nUISlot, 1: that player's shot is set up or changed
     GAMEMSG_SPEED_GOLF_POINTS = 21,
     GAMEMSG_SPEED_GOLF_POINTS_GAIN = 22,
     GAMEMSG_SPEED_GOLF_EVENT = 23,
@@ -804,11 +796,11 @@ typedef enum GameMessage {
     GAMEMSG_SPECIAL_HUD = 33,               // a GUI_SpecialHudStats_t
     GAMEMSG_CADDIE_TIP = 34,                // CADDIETIP_*, a CaddieTip_StringIndex_t
     GAMEMSG_REPLAY_LOGO = 35,               // shown or not
-    GAMEMSG_SPEED_GOLF_BALL_DIRECTION = 37,
+    GAMEMSG_SPEED_GOLF_BALL_DIRECTION = 37, // Player.nUISlot, an SGBallDirection (GameMode8.c)
     GAMEMSG_LESSON_HIGHLIGHT = 38,          // a HUD item, highlighted or not
     GAMEMSG_PAUSE_MENU_CLOSED = 39,
     GAMEMSG_LESSON_ASK_CONTINUE = 40,
-    GAMEMSG_SPEED_GOLF_RUN_TIP = 41,
+    GAMEMSG_SPEED_GOLF_RUN_TIP = 41,        // Player.nUISlot, an SGRunTip (GameMode8.c)
     GAMEMSG_ADVANCE_POST_SHOT = 42,         // the player counted from 1
     GAMEMSG_LESSON_HINT_PHASE = 43,
     GAMEMSG_SPEED_GOLF_STOP_BALL = 44,
@@ -933,8 +925,6 @@ void GameModeMatch_EndHole(void);
 
 void GameModePractice_ReadPlaceBallSticks(int nPlayer);          // GameMode_Practice.c
 void GameModePractice_FinishHole(void);
-void GameModeDriverPGATour_FreeStreamMemory(void);                 // GameModeDriverPGATour.c
-u8   GM_Currently_PgaTourMode(void);                 // GameModeDriverPGATour.c
 void GameModeDriverRTE_StartEvent(void);                 // GameModeDriver_RealTimeEvents.c
 void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriver_RealTimeEvents.c
 u8   GM_Currently_RealtimeMode(void);                 // GameModeDriver_RealTimeEvents.c
@@ -1136,6 +1126,10 @@ s8   GameModeSkillZoneHorse_GetCurrentLeaderRing(void);
 s32  GameModeSkillZoneHorse_GetLastShotExceeded(void);
 void GameModeSkillZoneTimed_TimerOut(void);                          // GameMode_SkillZoneTimed.c
 void GameModeSkillZoneTimed_SetHudClock(s32 nTime);                  // GameMode_SkillZoneTimed.c
+// What speed golf sends for the time: a player is done with the hole, the countdown is over, it starts.
+#define SPEED_GOLF_CLOCK_DONE  0
+#define SPEED_GOLF_CLOCK_GO    2
+#define SPEED_GOLF_CLOCK_READY 3
 void GameModeSkillZoneTimed_TenSecWarning(void);
 s32  GameModeSkins_CurrentHoleValue(void);                 // GameMode_Skins.c: the money at stake
 s32  SpeedGolf_GetFirstSelectedHole(void);             // GameMode_Skins.c: the first selected hole (-1: none)
@@ -1148,45 +1142,46 @@ void SpeedGolf_LoadHole(void);
 void SpeedGolf_StartGamePreData(void);
 
 // GameMode8.c (modes 6, 7 and 8 share it)
-extern u8  gSpeedGolfFirstHoleTips;
-extern s32 gSpeedGolfEventLogCount;              // the next entry of the event log gSpeedGolfEventLog (0..99)
+extern u8  gbSpeedGolfFirstHoleTips;
+extern s32 gSpeedGolfEventLogCount;              // the next entry of gSpeedGolfEventLog
 
-// One entry of the event log: the last 100 events (GameMode8.c writes it, a menu command reads it).
+// One of the events given on the hole (GameMode8.c; GM_vGetSpeedGolfLogEntry hands them to the UI).
 typedef struct SGLog {
     s32 nEvent;
     s32 nPlayer;
 } SGLog;
-extern SGLog gSpeedGolfEventLog[100];
+#define SPEED_GOLF_MAX_LOG_EVENTS 100
+extern SGLog gSpeedGolfEventLog[SPEED_GOLF_MAX_LOG_EVENTS];
 extern s32 gSpeedGolfUnused;
 void SpeedGolf_Shutdown(void);
 void SpeedGolf_SetGolferStates(void);
 void SpeedGolf_SetupNextGolfer(void);
-s32  SpeedGolf_GetHonors(int nPlayer);
-u8   SpeedGolfMatch_HoleFinished(int nPlayer, u8 bCheck);
+s32  SpeedGolf_GetHonors(int ignore);
+u8   SpeedGolfMatch_HoleFinished(int PlayerID, u8 predict);
 void SpeedGolfMatch_EndHole(void);
-u8   SpeedGolfMatch_GameFinished(u8 bCheck);
+u8   SpeedGolfMatch_GameFinished(u8 predict);
 void SpeedGolfMatch_EndGame(void);
-u8   SpeedGolfMatch_GoToPlayoff(u8 bCheck);
-u8   SpeedGolfPoints_HoleFinished(int nPlayer, u8 bCheck);
-u8   SpeedGolfPoints_GameFinished(u8 bCheck);
-u8   SpeedGolf_GoToPlayoff(u8 bCheck);
+u8   SpeedGolfMatch_GoToPlayoff(u8 predict);
+u8   SpeedGolfPoints_HoleFinished(int PlayerID, u8 predict);
+u8   SpeedGolfPoints_GameFinished(u8 predict);
+u8   SpeedGolf_GoToPlayoff(u8 predict);
 void SpeedGolfPoints_EndHole(void);
 void SpeedGolf_EndGame(void);
+s32  SpeedGolf_GetTotalTimeScore(int nPlayer);
 void SpeedGolf_StartHole(void);
 void SpeedGolfPoints_ClearStartFlags(int nPlayer);
-void SpeedGolf_SetHoleTime(int nPlayer, int nFrames);
-void SpeedGolf_Update(void);
-u8   SpeedGolf_RenderBallTarget(int nPlayer);
-u8   SpeedGolf_CheckControllerPulled(void);
-s32  SpeedGolf_GetTotalTimeScore(int nPlayer);
 u8   SpeedGolf_IsStartXYHeld(int nPlayer);
 s32  SpeedGolf_IsRunning(int nPlayer);
 s32  SpeedGolf_GetHoleScore(int nPlayer, int nHole, s32* pWon);
 s32  SpeedGolfPoints_GetNamesAndPoints(char* szName1, s32* pPoints1, char* szName2, s32* pPoints2);
+void SpeedGolf_SetHoleTime(int nPlayer, int nFrames);
 void SpeedGolf_TimerOut(void);
 void SpeedGolf_GetPrizeScores(s32* pLimit1000, s32* pLimit2500, s32* pLimit5000);
 s32  SpeedGolf_GetWinner(s32* pMoney);
 s32  SpeedGolf_GetRoundScore(char* szPlayer, s32* pSeconds, s32* pStrokes, s32* pScore);
+void SpeedGolf_Update(void);
+u8   SpeedGolf_RenderBallTarget(int nPlayer);
+u8   SpeedGolf_CheckControllerPulled(void);
 
 // GameMode_Stroke.c: stroke play (mode 0)
 void GameModeStroke_SetupNextGolfer(void);

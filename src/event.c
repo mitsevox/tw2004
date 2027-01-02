@@ -176,7 +176,7 @@ static void EVENT_NextClub(int PlayerID, EVENTID_e eventID, void* position_p, in
     Character_InitNewClubAndShotType(PlayerID);
     gPlayers[PlayerID].preferredClub[gPlayers[PlayerID].type] = gPlayers[PlayerID].club;
     if (gSession.nSplitScreen) {
-        GUI_SendMessage20(gPlayers[PlayerID].nUISlot, 1);
+        GUI_UpdateSplitScreenShot(gPlayers[PlayerID].nUISlot, 1);
     }
 }
 
@@ -221,7 +221,7 @@ static void EVENT_PrevClub(int PlayerID, EVENTID_e eventID, void* position_p, in
     Character_InitNewClubAndShotType(PlayerID);
     gPlayers[PlayerID].preferredClub[gPlayers[PlayerID].type] = gPlayers[PlayerID].club;
     if (gSession.nSplitScreen) {
-        GUI_SendMessage20(gPlayers[PlayerID].nUISlot, 1);
+        GUI_UpdateSplitScreenShot(gPlayers[PlayerID].nUISlot, 1);
     }
 }
 
@@ -231,7 +231,7 @@ static void EVENT_NextShotType(int PlayerID, EVENTID_e eventID, void* position_p
         || GM_GetModeType() == GM_LongDrive_mode) return;
     NextShotType(PlayerID);
     if (gSession.nSplitScreen) {
-        GUI_SendMessage20(gPlayers[PlayerID].nUISlot, 1);
+        GUI_UpdateSplitScreenShot(gPlayers[PlayerID].nUISlot, 1);
     }
 }
 

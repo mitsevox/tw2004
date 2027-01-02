@@ -7,6 +7,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "game/earnings.h"
 
 u8 gAltShotTeamHonors[2] = {0, 0};      // per team: 1 when the second partner (1 or 3) hits next
 
