@@ -3,7 +3,7 @@
 
 // EA's UI Studio library: the runtime the menu screens are built on. It keeps the loaded screens, a stack of
 // pending actions, and "rate functions" that move a screen variable towards a target over a set time. The
-// comments in the UIS sources call a control (UISControlT) a node.
+// comments in UIStudio.c and UISUtils.c call a control (UISControlT) a node.
 
 #include "game_types.h"
 #include "platform.h"
@@ -47,6 +47,13 @@ enum {
 };
 
 #define UISSCREEN_NONE 0xFFFF       // as a screen's GroupID and ScreenID: no screen
+
+// A script names a screen with one word, its GroupID in the low half and its ScreenID in the high half.
+#define UISSCREEN_THIS 0xFFFF       // as the GroupID there: the script's own screen, for UIS_UNLOAD_SCREEN
+                                    // and UIS_SET_SCREEN_ACTIVE
+#define UISPACKID_NONE 0xFFFFFFFF   // no screen: UIS_GOTONEXTSCREEN then loads nothing
+
+#define UISSCREEN_ALL_CONTROLLERS (-1)  // as a screen's ControllerDisable: it ignores every controller
 
 // What UISUpdateVisibility's target is.
 enum {
@@ -103,7 +110,7 @@ enum {
     UIS_ACTION_MULTIPLY_BLUE = 39,
 };
 
-// The script interpreter's opcodes (UISStack.c). 0x79-0x7E have no names here.
+// The script interpreter's opcodes (UISStack.c).
 typedef enum {
     UIS_NOOP = 1,
     UIS_LOAD_SCREEN = 2,
@@ -221,13 +228,19 @@ typedef enum {
     UIS_HINT = 118,
     UIS_ISINGROUP = 119,
     UIS_GET_ACTIVE_SCREEN = 120,
+    UIS_STR_GETSIZE = 121,
+    UIS_STR_TOUPPER = 122,
+    UIS_STR_TOLOWER = 123,
+    UIS_STR_REPLACE = 124,
+    UIS_SCREEN_DRAW_DEBUG = 125,
+    UIS_ACTIVATE_CONTROL = 126,
 } UISStackOpCode;
 
 // A text buffer the studio formats into and reads from (UISStringFormat, UISSprintf); a screen
 // file's string table (Strings) holds them too.
 typedef struct UISString_t {
     u32 ID;                         // 0x00
-    u32 length;                     // 0x04: the buffer's size
+    u32 length;                     // 0x04: the most characters the library puts before the final 0
     char* ptr;                      // 0x08
 } UISStringT;
 LAYOUT_ASSERT(UISStringT, 0xC);
@@ -497,7 +510,8 @@ typedef struct UISModalStack_t {
     UISControlInfoT* pControlInfo;  // 0x14: the control whose script paused
     UISScreenT* pScreen;            // 0x18: the screen whose script paused; UISMoveScreenDrawPosition
                                     //       keeps it pointing at the same screen when screens move
-    s32* pRestoreStack;             // 0x1C: UISStackProcess's second argument; also a stack top
+    s32* pRestoreStack;             // 0x1C: where the paused script's words start on the stack, whose
+                                    //       top goes back there when the script ends
     UISStackInfoT* pRestoreState;   // 0x20: the live frame
     u16 ScreenID;                   // 0x24: with GroupID, the screen the script waits for
     u16 GroupID;                    // 0x26
@@ -577,7 +591,6 @@ void UISLoadAdvRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pC
 u32 UISFindRateFnc(UISInfoT* pInfo, UISControlInfoT* pControlInfo, u32 RateFncID);
 
 // UISStack.c
-// Runs a screen's script from pStackState (a bytecode interpreter).
 s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState, UISScreenT* pScreen,
                    UISControlInfoT* pControlInfo);
 

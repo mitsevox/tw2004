@@ -1,5 +1,5 @@
 // ChecksumCRC32.c: the CRC32 checksum of EA's shared file library. The tag file checks each record of
-// the EA Sports Bio save and its map of records with it, and EASBStorage.c the save's banner and icon.
+// the EA Sports Bio save and its map of records with it, and EASBStorage.c the save's comment and icon.
 
 #include "Common/SharedFileIO.h"
 #include "Common/TibExtMem.h"

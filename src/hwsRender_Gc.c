@@ -413,7 +413,7 @@ void HwsRender_DrawOption(int nPart, int nVariant, int nOption) {
     if (nPart >= pDesc->nParts || nVariant >= pDesc->pParts[nPart].nVariants) {
         return;
     }
-    nOptionIndex = nOption + pDesc->pVariants[nVariant + pDesc->pParts[nPart].nFirst].nFirstOption;
+    nOptionIndex = nOption + pDesc->pVariants[nVariant + pDesc->pParts[nPart].nFirstVariant].nFirstOption;
     nCount = pDesc->pOptions[nOptionIndex].nGeoms;
     nFirst = pDesc->pOptions[nOptionIndex].nFirstGeomIndex;
     for (i = 0; i < nCount; i++) {

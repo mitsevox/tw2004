@@ -271,7 +271,7 @@ static void HwsBurn_MarkVariant(HwsBurn* pBurn, int nPart, int nVariant) {
 
             nOption = pLink->nOption;
             nChosen = pBurn->aVariants[nLinkedPart];
-            nFirstVariant = pBurn->pDesc->pParts[nLinkedPart].nFirst;
+            nFirstVariant = pBurn->pDesc->pParts[nLinkedPart].nFirstVariant;
             for (j = 0; j < pBurn->pDesc->pParts[nLinkedPart].nVariants; j++) {
                 if ((nChosen == -1 || nChosen == j) && nOption >= 0) {
                     pLinkedVariant = &pBurn->pDesc->pVariants[nFirstVariant + j];
@@ -746,7 +746,7 @@ SkinDesc* HwsBurn_Burn(HwsBurn* pBurn) {
         nChosen = pBurn->aVariants[i];
         for (j = 0; j < pDesc->pParts[i].nVariants; j++) {
             if (nChosen == -1 || j == nChosen) {
-                HwsBurn_MarkVariant(pBurn, i, j + pDesc->pParts[i].nFirst);
+                HwsBurn_MarkVariant(pBurn, i, j + pDesc->pParts[i].nFirstVariant);
             }
         }
     }

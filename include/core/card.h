@@ -25,6 +25,11 @@
 #define CARD_RESULT_CANCELED        -14
 #define CARD_RESULT_FATAL_ERROR     -128
 
+#define CARD_MAX_FILE       127     // the files a card can hold: its directory entries
+#define CARD_WORKAREA_SIZE  (5 * 8 * 1024)  // the memory CARDMountAsync needs, for the card's 5 system blocks
+#define CARD_COMMENT_SIZE   64      // a file's two comment lines, 32 characters each
+#define CARD_ENCODE_ANSI    0       // CARDGetEncoding's answer for a card formatted for ANSI text
+
 // A file's attributes: who may use it.
 #define CARD_ATTR_PUBLIC            0x04    // every game
 #define CARD_ATTR_COMPANY           0x40    // the games of the same company

@@ -1543,10 +1543,10 @@ void GolfCamera_ProcessPreShotCamera(CameraController_t* pCameraController, int 
 // The shot is likewise the one the shot already has (pSwingShot, or its alternate); else the sequence's
 // own, with an alternate in its place, where there is one, for a human's target over 10 above or below the
 // golfer, and for a ball in the rough on a hole with grass (not with CLUB_DRIVER3_e). A shot in which
-// something would hide the golfer gives way to a CAMSTATE_SWING_OBSTRUCTED one. Split screen and bSkipFancyPreshotCams go straight to the
-// last shot before one that waits for the flight or the downswing. The shot starts with a cut, unless it
-// comes from the shot set-up camera in a CAMPLAYER_HUMAN sequence. A tap-in then takes the sequence or shot
-// paired with its animation instead.
+// something would hide the golfer gives way to a CAMSTATE_SWING_OBSTRUCTED one. Split screen and
+// bSkipFancyPreshotCams go straight to the last shot before one that waits for the flight or the downswing.
+// The shot starts with a cut, unless it comes from the shot set-up camera in a CAMPLAYER_HUMAN sequence. A
+// tap-in then takes the sequence or shot paired with its animation instead.
 void GolfCamera_InitSwingCamera(CameraController_t* pCameraController, int ePlayerID) {
     int interpType;
     f32 interpTime;
@@ -1765,7 +1765,7 @@ void GolfCamera_ProcessSwingCamera(CameraController_t* pCameraController, int eP
         || pCameraController->script.nInterpType == CAMINTERP_ARC_ON_DOWNSWING) {
         pCameraController->script.pNextShot = pCameraController->script.pShot->pNext;
     }
-    if (gPlayers[ePlayerID].swing.nState == SW_DOWN_SWING) {
+    if (gPlayers[ePlayerID].swing.state == SW_DOWN_SWING) {
         if (pCameraController->script.nInterpType == CAMINTERP_LERP_ON_DOWNSWING) {
             pCameraController->script.nInterpType = CAMINTERP_LERP;
             pCameraController->script.fCamTime = 0.0f;
@@ -2326,8 +2326,10 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pCameraController, i
                             || interpType == CAMINTERP_CUT) {
                             CameraScript_UpdateLandingEstimate(&pCameraController->script, ePlayerID);
                         }
-                        if (timeTriggerTime > Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim)) {
-                            timeTriggerTime = Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim);
+                        if (timeTriggerTime
+                            > Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim)) {
+                            timeTriggerTime =
+                                    Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim);
                         }
                         if (DynamicCam_ChoosePairedSequenceOrCamera(ePlayerID, 0, &pairedSeq, &pairedLink)) {
                             if (pairedLink == NULL) {
@@ -2429,7 +2431,8 @@ void GolfCamera_InitPostShotCamera(CameraController_t* pCameraController, int eP
                 newLink =
                         StaticCam_ChooseScript(ePlayerID, STATICCAM_EVENT_POST_SHOT, 1,
                                                pCameraController->script.pShot);
-                if (newLink != NULL && Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim) < 1.0f) {
+                if (newLink != NULL
+                    && Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim) < 1.0f) {
                     pCameraController->script.nModeState = 1;
                 }
                 if (newLink == NULL || newLink->nLookAtKind == CAMPOINT_GOLFER_WAIST_LAGGED) {
@@ -2485,7 +2488,8 @@ void GolfCamera_ProcessPostShotCamera(CameraController_t* pCameraController, int
             pCameraController->script.pShot->vPos[1] += 0.01f;
         }
     }
-    if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim) || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
+    if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim)
+         || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
         && CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REACTION
         && (pCameraController->script.pShot == NULL
             || (pCameraController->script.pShot->bShowGolfer
@@ -2575,7 +2579,8 @@ void GolfCamera_ProcessInHoleCamera(CameraController_t* pCameraController, int e
     if (pCameraController->script.nModeStep != 1) {
         GolfCamera_InitInHoleCamera(pCameraController, ePlayerID);
     }
-    if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim) || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
+    if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim)
+         || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
         && (CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REACTION
             || CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REMOVE_BALL)
         && (pCameraController->script.pShot == NULL || pCameraController->script.pShot->bShowGolfer)
@@ -2776,8 +2781,8 @@ void GolfCamera_ProcessFECamera(CameraController_t* pCameraController, int ePlay
 
 // The create-a-player screen's camera goes to the shot called camName (for a female golfer also by that
 // name with an f for its first letter), else to one for idleState (FE_eCrAPCameraState; zoom makes
-// CRAP_CAMERA_IDLE and CRAP_CAMERA_IDLE_2 his face). interp blends to it from the camera as it is, else it is a cut.
-// undoInterp is not read.
+// CRAP_CAMERA_IDLE and CRAP_CAMERA_IDLE_2 his face). interp blends to it from the camera as it is, else it
+// is a cut. undoInterp is not read.
 void GolfCamera_SwitchCrAPCamera(CameraController_t* pCameraController, char* camName, int idleState,
                                  u8 interp, u8 zoom, int undoInterp) {
     f32* pCameraOrigin;
@@ -2844,7 +2849,7 @@ void GolfCamera_InitGolferBoneCamera(CameraController_t* pCameraController, int 
     CameraController_StartScriptOfKind(pCameraController, ePlayerID, CAMSTATE_ANY_SECOND_VIEW);
 }
 
-// The golfer bone camera's frame: looks at the golfer's head (bone 10) from half a unit off along the
+// The golfer bone camera's frame: looks at the golfer's head (SKEL_BONE_HEAD) from half a unit off along the
 // bone's z axis, both 0.1 up its y axis. The script does not run.
 void GolfCamera_ProcessGolferBoneCamera(CameraController_t* pCameraController, int ePlayerID) {
     f32* pCameraOrigin;
@@ -2852,7 +2857,7 @@ void GolfCamera_ProcessGolferBoneCamera(CameraController_t* pCameraController, i
     f32 (*boneMatrix)[4];
     pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
     pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
-    boneMatrix = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 10);
+    boneMatrix = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD);
     LLMath_CopyVec(boneMatrix[3], pCameraLookPoint);
     LLMath_AddScale3(pCameraLookPoint, boneMatrix[1], 0.1f, pCameraLookPoint);
     Vec3_Scale(0.5f, boneMatrix[2], pCameraOrigin);

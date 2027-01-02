@@ -97,7 +97,7 @@ typedef enum CameraShotState_e {
     CAMSTATE_MATRIX_SWING = 34, // the matrix camera's shot (GolfCamera_CreateMatrixCamera) and the
                                 // slow-motion replay swing's (GolfCamera_CreateReplayCamera)
     CAMSTATE_FE_GOLFER = 35,    // } the menu camera's shots, by the screen showing the golfer
-    CAMSTATE_FE_SCREEN_1 = 36,  // } (FEScreenKind; GolfCamera_ProcessFECamera)
+    CAMSTATE_FE_SCREEN_1 = 36,  // } (CrAPState.nScreenKind; GolfCamera_ProcessFECamera)
     CAMSTATE_FE_SCREEN_2 = 37,  // }
     CAMSTATE_STATIC = 38,       // a static camera
     CAMSTATE_COMIC_3SCREEN = 40, // the comic camera's three panels side by side: 40..42, one each
@@ -160,11 +160,11 @@ typedef enum CameraTracking_e {
     CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.Pos)
     CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
     CAMPOINT_GOLFER_FEET_LAGGED = 3,    // look-at only: the same, trailed (CameraScript_LagTargetPoint)
-    CAMPOINT_GOLFER_WAIST = 4,  // the golfer's waist (bone 1)
+    CAMPOINT_GOLFER_WAIST = 4,  // the golfer's hips (SKEL_BONE_ROOT)
     CAMPOINT_GOLFER_WAIST_LAGGED = 5,   // look-at only: the same, trailed
-    CAMPOINT_GOLFER_HEAD = 6,   // the golfer's head (bone 10)
+    CAMPOINT_GOLFER_HEAD = 6,   // the golfer's head (SKEL_BONE_HEAD)
     CAMPOINT_GOLFER_HEAD_LAGGED = 7,    // look-at only: the same, trailed
-    CAMPOINT_GOLFER_CHEST = 8,  // camera only: the golfer's chest (bone 7)
+    CAMPOINT_GOLFER_CHEST = 8,  // camera only: the golfer's chest (SKEL_BONE_S4)
     CAMPOINT_AIM = 9,           // the aim: Player.originalTargetPos for the camera, Player.bouncePos
                                 // (trailed, CameraScript_LagAimMarker) for the look-at
     CAMPOINT_PIN = 10,          // the pin
@@ -224,8 +224,8 @@ typedef enum CameraHeightTracking_e {
     CAMHEIGHT_NONE = 0,         // the camera keeps the height its tracking gave it (fHeightOffset is not
                                 // added)
     CAMHEIGHT_GOLFER_FEET = 1,  // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
-    CAMHEIGHT_GOLFER_WAIST = 2, // the golfer's waist (bone 1)
-    CAMHEIGHT_GOLFER_HEAD = 3,  // the golfer's head (bone 10)
+    CAMHEIGHT_GOLFER_WAIST = 2, // the golfer's hips (SKEL_BONE_ROOT)
+    CAMHEIGHT_GOLFER_HEAD = 3,  // the golfer's head (SKEL_BONE_HEAD)
     CAMHEIGHT_ORIG_HEIGHT = 4,  // the camera's height before its tracking moved it this frame
     CAMHEIGHT_BALL = 5,         // the ball (DynamicCam_GetSmoothBallLocation)
     CAMHEIGHT_PIN = 6,          // the pin (left as it is without course data)
@@ -547,8 +547,10 @@ typedef struct CameraScriptSettings_t {
     f32  vLookAt[4];            // 0x20  where the current shot's camera looks (CamScript_GetLookAtPoint)
     f32  vNextLookAt[4];        // 0x30  where the next shot's looks
     f32  vFadeColor[4];         // 0x40  the screen fade's color, its alpha [3] the most it reaches
-    f32  vLandingEstimate[4];   // 0x50  the ball-flight camera: where the shot should land (the aim, at
-                                //       the club's full distance)
+    f32  vLandingEstimate[4];   // 0x50  the ball-flight camera: where the shot should land. It starts
+                                //       towards the target at the shot's reach (club, lie and power);
+                                //       CameraScript_UpdateLandingEstimate then works it out from the
+                                //       ball
     f32  vCamMove[4];           // 0x60  CamScript_RunScript: how far the camera moved this frame (0 when
                                 //       CameraScript_SnapToScript holds)
     f32  vLastBallPos[4];       // 0x70  the ball's position as CamScript_RunScript last kept it
@@ -875,8 +877,9 @@ typedef struct sCameraTuningVars {
                                 //        product of its level direction to the ball with the camera's
                                 //        is below this
     f32  fUnread1;              // 0x0F8  never read
-    f32  fDefaultSwingCamMinDot; // 0x0FC  CameraScript_IsDefaultSwingCam: the least dot product of the
-                                //        camera's and the aim's level directions from the ball
+    f32  fDefaultSwingCamMinDot; // 0x0FC  CameraScript_IsDefaultSwingCam: the dot product of the level
+                                //        directions from the camera to the ball's spot and from there
+                                //        to the aim must be above this
     f32  fFairwayCamMoveDist;   // 0x100  the fairway camera (CamScript_UpdateFairwayCam) moves on only
                                 //        from this level distance to the spot by the ball ...
     f32  fFairwayCamMinTime;    // 0x104  ... after this long on the camera ...
@@ -1048,16 +1051,60 @@ LAYOUT_ASSERT(GolfCamManager_t, 0x200);
 // of CRAP_NUM_GOLFERS slots (the code is written for more than one; the game uses one).
 #define CRAP_NUM_GOLFERS 1
 
+// CrAPState.nScreenKind: how the menu screen that is up shows its golfer.
+enum {
+    CRAP_SCREEN_CYCLE = 0,      // golfers in turn (gFEGolferCycle), a new one after each animation
+    CRAP_SCREEN_DIMMABLE = 1,   // one golfer, a created one left- or right-handed as his profile says;
+                                // the only kind that lights him with zeros while bDimmed is set
+    CRAP_SCREEN_PLAIN = 2,      // one golfer
+    CRAP_SCREEN_EDIT = 3,       // the create-a-player screen
+    CRAP_SCREEN_NO_RELOAD = 4   // one golfer, handed as on kind 1; clearing the golfer cache leaves
+                                // nobody to load
+};
+
+// CrAPState.nRenderState: what the create-a-player screen shows.
+typedef enum FE_eCrapRenderState {
+    CRAP_RENDER_GOLFER = 0,
+    CRAP_RENDER_CLUBS = 1,      // a close-up of his club
+    CRAP_RENDER_BALL = 2        // a close-up of the ball
+} FE_eCrapRenderState;
+
+// The create-a-player camera's shots (GolfCamera_SwitchCrAPCamera). The first three are also the
+// camera's idle states (CrAPState.nCamIdleState).
+typedef enum FE_eCrAPCameraState {
+    CRAP_CAMERA_IDLE = 0,
+    CRAP_CAMERA_FACE = 1,       // also what the other two idle states zoom in to
+    CRAP_CAMERA_IDLE_2 = 2,     // a second idle shot, with idle clips of its own
+    CRAP_CAMERA_CLUBS = 3,
+    CRAP_CAMERA_BALL = 4
+} FE_eCrAPCameraState;
+
+// CrAPState.nTexSwapState: how far the golfer's texture swap has got.
+typedef enum FE_CrapTextureSwap_e {
+    CRAP_TEXSWAP_DONE = 0,
+    CRAP_TEXSWAP_LOADING = 1,
+    CRAP_TEXSWAP_LOADED = 2     // waiting to be switched in
+} FE_CrapTextureSwap_e;
+
+// CrAPState.nQueuedState: how far the create-a-player screen's queued animation has got.
+enum {
+    CRAP_QUEUE_WAITING = 0,     // for the current animation to come near its end
+    CRAP_QUEUE_FADE_OUT = 1,    // for half a second, then the animation starts
+    CRAP_QUEUE_PLAYING = 2,
+    CRAP_QUEUE_FADE_IN = 3,     // the idle animation is back
+    CRAP_QUEUE_NONE = 4
+};
+
 typedef struct CrAPGolfer {
     struct CrAPGolfer* pPrev;   // 0x00  } the ring
     struct CrAPGolfer* pNext;   // 0x04  }
     struct Character* pChar;    // 0x08  the golfer being edited (character.h)
-    s32  nGolferId;             // 0x0C  the golfer's id (-1: none)
+    s32  nGolferId;             // 0x0C  the golfer (-1: none): his model number, used as his
+                                //       gGolferTable row too
     s32  nIndex;                // 0x10  its slot number (FE_CharMgrInit); the
                                 //       gSession.bClothesUpdateFE entry
                                 //       Character_RequestClothesUpdateFE sets for it
-    s32  nStreamedId;           // 0x14  nGolferId once its stream was opened
-                                //       (FE_StreamFunc_SkinInit), -1 none
+    s32  nStreamedId;           // 0x14  nGolferId once his file's stream was opened, -1 none
     u8   bLoaded;               // 0x18  loaded and ready to show (set once its textures are in;
                                 //       the CrAP camera script runs only then)
     u8   bFree;                 // 0x19  its character is to be freed (FE_vFreeUnusedCharacters)
@@ -1066,35 +1113,14 @@ typedef struct CrAPGolfer {
                                 //       set him up for; -1 none
 } CrAPGolfer;
 
-// The menu screens that show the golfer (CrAPState.nScreenKind): each has its own camera shots
-// (GolfCamera_ProcessFECamera) and its own set-up of him (FE_SetupCharState).
-typedef enum FEScreenKind {
-    CRAP_SCREEN_CYCLE = 0,  // the golfers of gFEGolferCycle in turn
-    CRAP_SCREEN_DIMMABLE = 1,             // shows him with the profile's handedness
-    CRAP_SCREEN_PLAIN = 2,
-    CRAP_SCREEN_EDIT = 3,          // the create-a-player screen
-    CRAP_SCREEN_NO_RELOAD = 4              // as CRAP_SCREEN_DIMMABLE, but starts with no golfer loaded
-} FEScreenKind;
-
-// What the create-a-player camera frames (GolfCamera_SwitchCrAPCamera).
-typedef enum FE_eCrAPCameraState {
-    CRAP_CAMERA_IDLE = 0,           // the golfer (CAMSTATE_CRAP_IDLE)
-    CRAP_CAMERA_FACE = 1,           // his face
-    CRAP_CAMERA_IDLE_2 = 2,              // a CAMSTATE_CRAP_2 shot
-    CRAP_CAMERA_CLUBS = 3,
-    CRAP_CAMERA_BALL = 4
-} FE_eCrAPCameraState;
-
 typedef struct CrAPState {
-    s32  nScreenKind;           // 0x000  the menu screen showing the golfer (FEScreenKind; a menu
-                                //        message sets it)
-    s32  nCamIdleState;         // 0x004  the create-a-player camera while the golfer idles
-                                //        (FE_eCrAPCameraState); it also picks the idle clip
-                                //        (FE_CrapGetIdleAnim)
-    s32  nRenderState;          // 0x008  what the CrAP screen shows: 0 the golfer, 1 his clubs, 2
-                                //        the ball (FE_SetCrapRenderState)
+    s32  nScreenKind;           // 0x000  CRAP_SCREEN_*, set by a menu message; also picks the
+                                //        menu camera's shot (GolfCamera_ProcessFECamera)
+    s32  nCamIdleState;         // 0x004  CRAP_CAMERA_*: the camera's shot and the golfer's clips
+                                //        while nothing else plays (FE_SetCrAPCameraIdleState)
+    s32  nRenderState;          // 0x008  CRAP_RENDER_* (FE_SetCrapRenderState)
     s32  nTempRenderState;      // 0x00C  a render state for the queued animation only: it takes
-                                //        over when that starts, and 0 comes back when it ends
+                                //        over when that starts; the golfer comes back when it ends
                                 //        (FE_SetTempCrapRenderState)
     char szCurAnim[0x10];       // 0x010  the animation FE_vTriggerCrAPAnimAndCamera started ("":
                                 //        the idle one took over)
@@ -1104,24 +1130,22 @@ typedef struct CrAPState {
                                 //        one (FE_SetAnimRepeatCount)
     char szQueuedBall[0x20];    // 0x054  the ball texture the queued animation puts on
                                 //        (FE_QueueBallChange)
-    s32  nTexSwapState;         // 0x074  the texture swap: 1 loading, 2 loaded and waiting, 0 done
-                                //        (FE_SetTextureSwapState)
+    s32  nTexSwapState;         // 0x074  CRAP_TEXSWAP_* (FE_SetTextureSwapState)
     u8   bDelayTexSwap;         // 0x078  a loaded swap waits for the queued animation,
                                 //        fTexSwapDelay seconds into it (FE_SetDelayTextureSwap)
     u8   unk79[3];
     f32  fTexSwapDelay;         // 0x07C
     u8   bTempRenderState;      // 0x080  nTempRenderState is set
-    u8   bNewTextures;          // 0x081  new textures are on the golfer (FE_SetNewTexturesFlag);
-                                //        not read
+    u8   bUnreadNewTextures;    // 0x081  new textures are on the golfer (FE_SetNewTexturesFlag)
     u8   bNextClipStarted;      // 0x082  the clip after the current one has been started
                                 //        (FE_vUpdateGolferAll)
     u8   bDimmed;               // 0x083  the golfer is dimmed (GM_vSetGolferDimmed): alpha at most
-                                //        gFEDimAlphaMax, darker lighting (FEgolferanim.c)
+                                //        gFEDimAlphaMax, no light on CRAP_SCREEN_DIMMABLE
     u8   bUnread1;              // 0x084
-    u8   bPinnedToSpot;         // 0x085  FE_CharPositionOverwrite holds the golfer at a set spot
+    u8   bPinnedToSpot;         // 0x085  FE_CharPositionOverwrite keeps the golfer on his spot
     u8   bHidden;               // 0x086  the golfer is not updated or drawn (a menu message sets
                                 //        it; a change on CRAP_SCREEN_EDIT calls
-                                //        FE_OnGolferHiddenChanged)
+                                //        FE_OnGolferHiddenChanged_Empty)
     u8   bRefreshGolfer;        // 0x087  the golfer's ball logo and textures are to be put on again
                                 //        (FE_setupStreaming sets it)
     u8   bDrawDisabled;         // 0x088  the golfer is not drawn; nothing sets it
@@ -1129,7 +1153,8 @@ typedef struct CrAPState {
     u8   bClearCache;           // 0x08A  FE_vClearGolferCache asked for the golfers to be freed;
                                 //        FE_vFreeUnusedCharacters does it once the loader is idle
     u8   unk8B;
-    s32  nStreamingGolferId;    // 0x08C  the golfer id whose stream was opened last (-1: none)
+    s32  nStreamingGolferId;    // 0x08C  the golfer whose file was opened last, -1 once his
+                                //        textures are in or given up
     u8   bFreeAllBeforeLoad;    // 0x090  every golfer is freed before the next one loads
                                 //        (FE_StreamManageCRaPMemory)
     u8   bCycleGolfers;         // 0x091  the next golfer of gFEGolferCycle is shown when the animation ends
@@ -1144,10 +1169,11 @@ typedef struct CrAPState {
     f32  vUnreadCamLook[4];     // 0x110
     f32  vUnreadScreenVector1[4]; // 0x120  } constants picked by the screen kind (FE_SetupCamera)
     f32  vUnreadScreenVector2[4]; // 0x130  }
-    f32  fUnreadRed;            // 0x140  } 0.1 while bDimmed is set, else 0.5
+    f32  fUnreadRed;            // 0x140  } gFEDimBrightness while bDimmed is set, else 0.5
     f32  fUnreadGreen;          // 0x144  }
     f32  fUnreadBlue;           // 0x148  }
-    f32  fAlpha;                // 0x14C  the golfer display's fade, 0..0.5 (FE_vUpdateGolferAll)
+    f32  fAlpha;                // 0x14C  the golfer's fade, 0..0.5 (FE_vUpdateGolferAll); only
+                                //        seen on CRAP_SCREEN_CYCLE (FE_DrawGolferTexture)
     u8   unk150[0x18C - 0x150];
     u8   bUnreadDrawnOffscreen; // 0x18C
     u8   unk18D[3];
@@ -1159,18 +1185,16 @@ typedef struct CrAPState {
     u8   unk1A4[0x1B0 - 0x1A4];
     u8   bUnread3;              // 0x1B0
     u8   unk1B1[3];
-    s32  nIdleCount;            // 0x1B4  idle clips played in a row (FE_vLoadNextCrAPAnim: after
-                                //        the fifth he turns to the front; -1 then)
+    s32  nIdleCount;            // 0x1B4  idle clips played in a row; -1 while the special one
+                                //        that follows them plays (FE_vLoadNextCrAPAnim)
     s32  nClub;                 // 0x1B8  the club he holds, a gClubPartNames class (FE_SetCrapClub)
     s32  nTempClub;             // 0x1BC  the club for the queued animation only (-1: his own)
-    s32  nQueuedState;          // 0x1C0  the queued animation: 0 waits for the current one's end,
-                                //        1 fades out (fFadeOutTime) and starts, 2 plays, 3 fades
-                                //        back in, 4 none (FE_QueueCrAPAnim, FE_vUpdateGolferAll)
+    s32  nQueuedState;          // 0x1C0  CRAP_QUEUE_* (FE_QueueCrAPAnim, FE_vUpdateGolferAll)
     s32  nUnlockState;          // 0x1C4  } the pad cannot turn or zoom the golfer while bPadLocked;
-    u8   bPadLocked;            // 0x1C8  } it unlocks when nQueuedState reaches nUnlockState (or 4)
+    u8   bPadLocked;            // 0x1C8  } it unlocks when nQueuedState is nUnlockState or CRAP_QUEUE_NONE
     u8   unk1C9[3];
     f32  fFadeOutTime;          // 0x1CC  seconds of fade left before the queued animation starts
-    u8   bFadeAtEnd;            // 0x1D0  the queued animation fades out at its end and back in (0:
+    u8   bFadeAtEnd;            // 0x1D0  fAlpha goes down at the queued animation's end and back up (0:
                                 //        fAlpha stays 0.5)
     u8   bClubStatesAllowed;    // 0x1D1  FE_SetClubStatesAllowed
     u8   bTexSwapDue;           // 0x1D2  a loaded texture swap is to be switched in
@@ -1178,7 +1202,7 @@ typedef struct CrAPState {
     u8   unk1D3;
     s32  nLastAsset;            // 0x1D4  the slider asset last shown (-1: none;
                                 //        FE_SetLastCrAPAsset)
-    s32  nLastCategory;         // 0x1D8  the part of the asset last put on (-1: none;
+    s32  nLastCategory;         // 0x1D8  the category of the last asset shown unqueued (-1: none;
                                 //        FE_SetLastCrAPCategory)
     u8   bZoom;                 // 0x1DC  the CrAP camera is zoomed in (FE_ZoomCrAPModel)
     u8   unk1DD[3];
@@ -1303,11 +1327,11 @@ u8     CamScript_DoesScriptTrackGolfer(CameraChainLink* script);
 // vLastBallPos follows the ball).
 void   DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CameraChainLink* script,
                                         int ePlayerID, f32* position, u8 set);
-// Whether camera offsets are mirrored: for a left-handed golfer outside the front end.
-u8     CameraScript_FlipCameraForLefty(int ePlayerID, CameraChainLink* pCameraScript);
 
 // ---- the camera scripts (GoCamScripts.c) ----------------------------------------
 
+// Whether camera offsets are mirrored: for a left-handed golfer outside the front end.
+u8       CameraScript_FlipCameraForLefty(int ePlayerID, CameraChainLink* pCameraScript);
 f32      CamScript_GetBallToPinPercent(int ePlayerID, CameraScriptSettings_t* settings);
 // cameraOrigin and lookAt are the camera's position and the point it looks at, moved in place. For
 // CamScript_RunFlybyCamera lookAt holds the camera's look angles instead.

@@ -69,7 +69,7 @@ void TARGET_RenderMarker(int PlayerID) {
         && !GUI_IsCaddieTipWindowOpen()
         && (currentState == GS_SHOT_SETUP || currentState == GS_ZOOM || currentState == GS_ELEVATOR
             || currentState == GS_KNEE_CAM || currentState == GS_SWING || currentState == GS_GREEN_MORPH)
-        && gPlayers[PlayerID].swing.nState == SW_IDLE_SWING) {
+        && gPlayers[PlayerID].swing.state == SW_IDLE_SWING) {
         TARGET_RenderBallTarget(PlayerID);
     }
 }

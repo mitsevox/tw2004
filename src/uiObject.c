@@ -202,7 +202,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
 
-    fBoostFactor = (f32)gPlayers[PlayerID].swing.nPowerBoost / SWING_MAX_POWER_BOOST;
+    fBoostFactor = (f32)gPlayers[PlayerID].swing.iPowerBoost / SWING_MAX_POWER_BOOST;
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(1);
     PR_vSetCurrentUsage(PR_USAGE_3D);
@@ -230,8 +230,8 @@ void UI_Obj_RenderBoostUI(int viewport) {
     }
     RenderState_SetBankTexture(gpUIObjTexBank, gpUIObjBoostTexture);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
-    if (gPlayers[PlayerID].swing.nPowerBoost > 0) {
-        vec4flt_Copy3(gBoostLevelColors[gPlayers[PlayerID].swing.nPowerBoost - 1], ballColorFG);
+    if (gPlayers[PlayerID].swing.iPowerBoost > 0) {
+        vec4flt_Copy3(gBoostLevelColors[gPlayers[PlayerID].swing.iPowerBoost - 1], ballColorFG);
     }
     PR_vSetCurrentColor(ballColorFG);
     RenderState_Flush();
@@ -242,7 +242,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
     RenderState_Flush();
     fBoostRingMaxSize = gUIObjSettings[0].fBoostRingMaxSize;
     fBoostRingMaxSizeNoAlpha = gUIObjSettings[0].fBoostRingFadeSize;
-    for (i = 0; i < gPlayers[PlayerID].swing.nPowerBoost; i++) {
+    for (i = 0; i < gPlayers[PlayerID].swing.iPowerBoost; i++) {
         if (!(gUIObjBoostRingSizes[i] > fBoostRingMaxSize)) {
             for (j = 0; j < 4; j++) {
                 ballVerts[j][0] = ballVertData[j][0] * gUIObjBoostRingSizes[i]
@@ -272,7 +272,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
     }
 
     // the spin
-    if (gPlayers[PlayerID].swing.nSpinBoost > 0) {
+    if (gPlayers[PlayerID].swing.iSpinBoost > 0) {
         SW_vGetCurrentSpin(PlayerID, &spinSpeedSide, &spinSpeedForward);
         if (spinSpeedSide != 0.0f || spinSpeedForward != 0.0f) {
             dirVec[0] = spinSpeedForward;

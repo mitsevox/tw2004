@@ -88,7 +88,7 @@ void GameMode26_Init(void) {
     gpGame->nMaxGolfers = 2;
     gpGame->nCurrentRound = 0;
     gpGame->nScoringType = GM_SCORING_STROKES;
-    gSession.nSplitScreen = gSplitScreen;
+    gSession.nSplitScreen = gbSplitScreen;
     gbUnreadGameMode26SplitShot = 0;
     gGameMode26LongestDrive = 0.0f;
     gGameMode26LongestDriver = PLAYER_NONE;

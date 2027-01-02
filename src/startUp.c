@@ -791,20 +791,20 @@ void BootSound_Play(u8 nSound) {
 }
 
 // Start-up message 19's work: skip the boot-time load (Startup_LoadFromCard then only sends hint
-// 0x86) until the next card check (Startup_ReadCardStatus) sets gbStartupCardLoad again.
+// STARTUP_HINT_NO_SAVE) until the next card check (Startup_ReadCardStatus) sets gbStartupCardLoad again.
 void Startup_SkipCardLoad(void) {
     gbStartupCardLoad = 0;
 }
 
 // Start-up message 6's work, the boot-time load: when Startup_SkipCardLoad has cleared
-// gbStartupCardLoad, only send hint 0x86 (the one MC_LoadOptionsFromFirstCardFound sends when it finds
-// no save); else load the options from the first card with a good save, then the last user
+// gbStartupCardLoad, only send hint STARTUP_HINT_NO_SAVE (the one MC_LoadOptionsFromFirstCardFound sends
+// when it finds no save); else load the options from the first card with a good save, then the last user
 // (MC_LoadInitialUser; its answer goes to gbStartupCardUserLoaded, which nothing reads).
 void Startup_LoadFromCard(void) {
     MsgArg arg;
     if (!gbStartupCardLoad) {
         Mem_set(&arg, 0, sizeof(arg));
-        UISDoHint(gpFrontEnd->pHandler, 0x86, 1, (s32*)&arg);
+        UISDoHint(gpFrontEnd->pHandler, STARTUP_HINT_NO_SAVE, 1, (s32*)&arg);
         return;
     }
     MC_Connect();
@@ -814,24 +814,24 @@ void Startup_LoadFromCard(void) {
 }
 
 // The status of the card in nPort, nSlot for the status table (gStartupCardStatus): 0 no card, 7 not a
-// memory card, 6 a sector size other than 0x2000, 8 an I/O error, 9 broken, 1 unformatted or with
-// an encoding error, 10 its save file is damaged (fn_8009EE28 answers MC_ERR_BADDATA), 3 when it
-// has the free blocks and directory entries a save needs (the game's save and the EA Sports Bio:
-// save kinds 0 and 3, and the new files MC_GetSaveFilesNeeded and fn_8009D50C count), else 2. Also
-// sets gbStartupCardLoad (the boot-time load goes ahead).
+// memory card, 6 a sector size other than MC_SECTOR_SIZE, 8 an I/O error, 9 broken, 1 unformatted or with
+// an encoding error, 10 its save file is damaged (MC_CheckSaveGame_WithRestore answers MC_ERR_BADDATA),
+// 3 when it has the free blocks and directory entries a save needs (the game's save and the EA Sports Bio:
+// MC_FILETYPE_OPTIONS and MC_FILETYPE_EASBIO, and the new files MC_GetSaveFilesNeeded and
+// MC_GetEASBFilesNeeded count), else 2. Also sets gbStartupCardLoad (the boot-time load goes ahead).
 static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
-    MCCardState card;
-    CardPos pos;
+    GolfMemCard_t card;
+    MC_ArgsMemoryRequiredT pos;
     s32 nStatus = 0;
     s32 nBlocks;
     s32 nBlocks3;
     s32 nFiles;
     gbStartupCardLoad = 1;
-    MC_GetMC(&card, nPort, nSlot);
+    card = MC_GetMC(nPort, nSlot);
     if (card.uFlags & MC_CARD_PRESENT) {
         if (card.uFlags & MC_CARD_WRONGDEVICE) {
             nStatus = 7;
-        } else if (card.nSectorSize != 0x2000) {
+        } else if (card.nSectorSize != MC_SECTOR_SIZE) {
             nStatus = 6;
         } else if (card.uFlags & MC_CARD_IOERROR) {
             nStatus = 8;
@@ -850,8 +850,8 @@ static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
                 nBlocks3 = MC_CallActionFnMemoryRequired(&pos);
                 MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
                 nBlocks += nBlocks3;
-                nFiles = fn_8009D50C(nPort, nSlot) + MC_GetSaveFilesNeeded(nPort, nSlot);
-                if (fn_8009EE28(nPort, nSlot) == MC_ERR_BADDATA) {
+                nFiles = MC_GetEASBFilesNeeded(nPort, nSlot) + MC_GetSaveFilesNeeded(nPort, nSlot);
+                if (MC_CheckSaveGame_WithRestore(nPort, nSlot) == MC_ERR_BADDATA) {
                     nStatus = 10;
                 } else if (card.nFreeBlocks >= nBlocks && card.nFreeFiles >= nFiles) {
                     nStatus = 3;
@@ -982,7 +982,7 @@ done:
 
 // The messages below have no values: their one value is cleared and not counted.
 
-// Hint 0x87 to the front end: the card's sector size is not 0x2000 (status 6).
+// Hint 0x87 to the front end: the card's sector size is not MC_SECTOR_SIZE (status 6).
 static void Startup_HintCardWrongSectorSize(void) {
     MsgArg arg;
     Mem_set(&arg, 0, sizeof(arg));
@@ -1209,25 +1209,25 @@ int Startup_FindFirstCardWithStatus(s32* pnPort, s32* pnSlot) {
     return Startup_FindNextCardWithStatus(pnPort, pnSlot);
 }
 
-// Format the card at a port and slot (MC_FormatCard), look at it again (fn_8009DCEC) and send the
+// Format the card at a port and slot (MC_FormatCard), look at it again (MC_RefreshCardState) and send the
 // result to the start-up UI as message 0x84 (0 when it worked, else a negative error code).
 // Start-up command 7.
 void Startup_FormatCard(s32 nPort, s32 nSlot) {
     MsgArg arg;
     s32 nResult = MC_FormatCard(nPort, nSlot);
-    fn_8009DCEC(nPort, nSlot);
+    MC_RefreshCardState(nPort, nSlot);
     Mem_set(&arg, 0, sizeof(arg));
     arg.i = nResult;
     UISDoHint(gpFrontEnd->pHandler, 0x84, 1, (s32*)&arg);
 }
 
 // Delete the game's save from the card at a port and slot (MC_DeleteSaveGame), look at the card
-// again (fn_8009DCEC) and send the result to the start-up UI as message 0x8D (0 when it worked,
+// again (MC_RefreshCardState) and send the result to the start-up UI as message 0x8D (0 when it worked,
 // else a negative error code). Start-up command 17.
 void Startup_DeleteSaveGame(s32 nPort, s32 nSlot) {
     MsgArg arg;
     s32 nResult = MC_DeleteSaveGame(nPort, nSlot);
-    fn_8009DCEC(nPort, nSlot);
+    MC_RefreshCardState(nPort, nSlot);
     Mem_set(&arg, 0, sizeof(arg));
     arg.i = nResult;
     UISDoHint(gpFrontEnd->pHandler, 0x8D, 1, (s32*)&arg);

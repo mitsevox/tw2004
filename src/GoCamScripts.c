@@ -44,7 +44,7 @@ static void CamScript_ArcCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
 static void CamScript_CircleCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep);
 static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* lookAt, f32* position,
-                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep);
+                                     CameraScriptSettings_t* settings, f32* origPosition, f32 timeStep);
 static void CameraScript_GoToNewScript(CameraScriptSettings_t* settings, CameraChainLink* newLink,
                                        int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                        CameraChainLink* linkStorage);
@@ -1310,7 +1310,7 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* settings, f32* lo
 // (CameraScript_FlipCameraForLefty). The shoulder shake of the last frame is taken off first, and this
 // frame's added last.
 static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* lookAt, f32* position,
-                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep) {
+                                     CameraScriptSettings_t* settings, f32* origPosition, f32 timeStep) {
     f32 ballPosition[4];
     f32 camToDest[4];
     f32 leftFootPos[4];
@@ -1356,7 +1356,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
             CameraScript_OffsetLookVector(lookAt, position, link->fLookUpOffset, link->fLookSideOffset);
             settings->fLagAngle = gpCamTuning->fBallLagAngle;
         } else {
-            CameraScript_LagBallFlight(ePlayerID, lookAt, position, link, settings, origPos, timeStep);
+            CameraScript_LagBallFlight(ePlayerID, lookAt, position, link, settings, origPosition, timeStep);
         }
         break;
     case CAMPOINT_BALL_AHEAD:
@@ -1433,7 +1433,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_WAIST:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT, waistPos);
         vec4flt_Copy3(waistPos, lookAt);
         if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {
             CameraScript_OffsetLookVector(lookAt, position, link->fLookUpOffset, -link->fLookSideOffset);
@@ -1442,7 +1442,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_WAIST_LAGGED:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT, waistPos);
         if (CameraScript_SnapToScript(settings, link)) {
             vec4flt_Copy3(waistPos, lookAt);
             if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {
@@ -1456,7 +1456,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_HEAD:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD, headPos);
         vec4flt_Copy3(headPos, lookAt);
         if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {
             CameraScript_OffsetLookVector(lookAt, position, link->fLookUpOffset, -link->fLookSideOffset);
@@ -1465,7 +1465,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_HEAD_LAGGED:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD, headPos);
         if (CameraScript_SnapToScript(settings, link)) {
             vec4flt_Copy3(headPos, lookAt);
             if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {
@@ -1889,7 +1889,8 @@ void CameraScript_RecordCurrentCam(CameraChainLink* link, f32* origin, f32* look
 // in flight it is where a straight line from it (from further along its velocity while it climbs), bent
 // down by its height, meets the ground, brought back to the shot's reach (club, lie and power) when more
 // than 50 past it. For a ball in any other state it is a little way along its velocity, on the ground.
-// Where there is no ground the estimate stays as it was.
+// When the brought-back spot has no ground, the place the line met the ground is kept. Where no ground is
+// found at all the estimate stays as it was.
 void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int ePlayerID) {
     f32 estimatedCollision[4];
     f32 surfaceNormal[4];
@@ -2074,11 +2075,12 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* settings, CameraC
 
 // Starts newLink on the script. CAMINTERP_EASE_IN starts it at once, but counts as CAMINTERP_CUT when there
 // is no current shot or a swing shot that has no pPrev or is not the default swing camera. Any other move
-// with an interpTime makes it the next shot, reached from the current one; when another next shot was
-// waiting, from the camera as it is instead (pRecordShot), unless one of the three shots is pRecordShot.
-// The move takes longer when it would go faster than maxSpeed. Without an interpTime it starts at once, its
-// follow-on next. timeTrigger is the event the script asks for after timeTriggerTime. In single view the
-// shot's time mode sets half time, double time and the camera matrix mode.
+// with an interpTime and a current shot makes it the next shot, reached from the current one; when another
+// next shot was waiting, from the camera as it is instead (pRecordShot), unless one of the three shots is
+// pRecordShot. The move takes longer when it would go faster than maxSpeed. Without an interpTime or a
+// current shot it starts at once, its follow-on next. timeTrigger is the event the script asks for after
+// timeTriggerTime. In single view the time mode of the shot that is then current (newLink only if it
+// started at once) sets half time, double time and the camera matrix mode.
 void CameraScript_InterpToNewScript(CameraScriptSettings_t* settings, CameraChainLink* newLink,
                                     int ePlayerID, f32* cameraOrigin, f32* lookAt, int interpType,
                                     f32 interpTime, f32 maxSpeed, int timeTrigger,

@@ -1,7 +1,7 @@
 // CalendarScreen.c: the front end's career calendar screen. Its message handlers fill the month grid,
 // the lines around it and the day-details popup, move between months and play the selected day, each
 // through the current driver's functions (the gCalendar* tables, by CalendarState.nDriver). The last
-// four handlers are not the calendar's: a square root, a cheat code and a Play Now flag.
+// four handlers are not the calendar's: a square root, a cheat code and the special Play Now challenge.
 
 #include "engine.h"
 #include "game.h"
@@ -183,13 +183,12 @@ void FE_IsSherwoodTargetEntered(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PasswordManager_IsPasswordEntered(PASSWORD_SHERWOOD_TARGET);
 }
 
-// FE message 694: sets the Play Now flag that changes the round's loading screen, hole contests and
-// medals (PlayNow_GetCalendarFlag) to pArgs[0].
-void FE_SetPlayNowCalendarFlag(MsgArg* pArgs, MsgArg* pResult) {
-    PlayNow_SetCalendarFlag(pArgs[0].i);
+// FE message 694: sets whether the Play Now challenge is the special one (PlayNow_IsSpecialChallenge).
+void FE_SetPlayNowSpecialChallenge(MsgArg* pArgs, MsgArg* pResult) {
+    PlayNow_SetSpecialChallenge(pArgs[0].i);
 }
 
-// FE message 695: that flag.
-void FE_GetPlayNowCalendarFlag(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = PlayNow_GetCalendarFlag();
+// FE message 695: whether it is.
+void FE_IsPlayNowSpecialChallenge(MsgArg* pArgs, MsgArg* pResult) {
+    pResult->i = PlayNow_IsSpecialChallenge();
 }

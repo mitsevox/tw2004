@@ -183,8 +183,8 @@ typedef struct Ball {
                                 //       (Physics_CheckDynObjCollisions)
     s32  nPlayer;               // 0x94  -1 when nobody's
     u8   bHoled;                // 0x98
-    u8   bLanded;               // 0x99  first bounce on a solid surface done (event 0x1D); 1 from the
-                                //       start for a putt or a placed ball
+    u8   bLanded;               // 0x99  first bounce on a solid surface done (kEventID_FirstBounce);
+                                //       1 from the start for a putt or a placed ball
     u8   bHitTopArc;            // 0x9A  set when the ball starts coming down (a putt starts with it
                                 //       set)
     u8   bSpinApplied;          // 0x9B  the spin-stick input went into the spin at that bounce
@@ -305,6 +305,9 @@ TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, 
 // Target.c: placing the ball
 u8   PlaceBall_CheckInBounds(f32* vec);             // inside the hole's placement outline or in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
+
+// GoCamScripts.c: the height of the ground a camera (or a target) would stand on at pos, and its surface
+// in pMaterialInfo unless that is NULL; TER_NO_GROUND with no ground there
 f32  CamScript_GuessBestPlayableHeight(f32* pos, const TGD_MaterialInfo** pMaterialInfo);
 
 // TerrainGround.c: the ground under a quad or a point

@@ -78,13 +78,13 @@ static void FEtm_vLoadScreenStreamCallback(TStreamData* xpStreamData_p) {
 }
 
 // When the front end ends for a round, before the loading screen shows: streams its picture, file
-// nFile of data/Load/Load%d.gcb. File 2 while the calendar screen's flag is set; 0 for the lessons,
-// the Play Now challenges, four of the five target games, and Random 18, custom and regional
-// rounds; 21 for Tiger's Dream 18; otherwise the course's own (0 for a course without one).
+// nFile of data/Load/Load%d.gcb. File 2 for the special Play Now challenge; 0 for the lessons,
+// the Play Now challenges, four of the five target games, and Random 18, custom rounds and
+// compilation courses; 21 for Tiger's Dream 18; otherwise the course's own (0 for a course without one).
 void FEtm_StreamLoadScreen(void) {
     int nFile;
 
-    if (PlayNow_GetCalendarFlag()) {
+    if (PlayNow_IsSpecialChallenge()) {
         nFile = 2;
     } else if (GM_GetModeType() == GM_Lessons_mode || GM_GetModeType() == GM_PlayNow_mode ||
                PlayNow_IsChallengeRunning()) {
@@ -94,7 +94,7 @@ void FEtm_StreamLoadScreen(void) {
                GM_GetModeType() == GM_SkillZoneTarget_mode ||
                GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         nFile = 0;
-    } else if (gpGame->bRandom18 || gpGame->bCustomRound || gpGame->nRegionalRound) {
+    } else if (gpGame->bRandom18 || gpGame->bCustomRound || gpGame->nCompilation) {
         nFile = 0;
     } else if (gpGame->bDream18) {
         nFile = 21;
@@ -105,21 +105,21 @@ void FEtm_StreamLoadScreen(void) {
         case COURSE_SAWGRASS: nFile = 4; break;
         case COURSE_BLACK_ROCK_COVE: nFile = 5; break;
         case COURSE_ROYAL_BIRKDALE: nFile = 6; break;
-        case 10: nFile = 7;  break;     // Spyglass Hill
-        case 11: nFile = 8;  break;     // Poppy Hills
-        case 12: nFile = 9;  break;     // The Highlands
-        case 13: nFile = 10; break;     // TPC of Scottsdale
+        case COURSE_SPYGLASS_HILL: nFile = 7; break;
+        case COURSE_POPPY_HILLS: nFile = 8; break;
+        case COURSE_THE_HIGHLANDS: nFile = 9; break;
+        case COURSE_SCOTTSDALE: nFile = 10; break;
         case COURSE_SAINTANDREWS: nFile = 11; break;
         case COURSE_TORREY_PINES: nFile = 12; break;
-        case 9:  nFile = 13; break;     // The Predator
+        case COURSE_THE_PREDATOR: nFile = 13; break;
         case COURSE_PENGUIN_FALLS: nFile = 20; break;
-        case 5:  nFile = 22; break;     // Bethpage Black
-        case 8:  nFile = 14; break;     // Bay Hill Club
-        case 16: nFile = 16; break;     // Sahalee CC
-        case 17: nFile = 19; break;     // Emerald Dragon
+        case COURSE_BETHPAGE_BLACK: nFile = 22; break;
+        case COURSE_BAY_HILL: nFile = 14; break;
+        case COURSE_SAHALEE: nFile = 16; break;
+        case COURSE_JAPAN: nFile = 19; break;
         case COURSE_WALLABY_CREEK: nFile = 15; break;
-        case 19: nFile = 18; break;     // Kapalua Plantation
-        case 20: nFile = 17; break;     // Pinehurst No. 2
+        case COURSE_KAPALUA: nFile = 18; break;
+        case COURSE_PINEHURST: nFile = 17; break;
         default: nFile = 0;  break;
         }
     }
