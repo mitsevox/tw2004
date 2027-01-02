@@ -229,7 +229,7 @@ order	area	file	task	scope	state
 227	Save data	Common/Checksum/ChecksumCRC32.c	pass	the whole file	done
 228	Save data	TibExt.c	pass	the whole file	done
 228	Save data	SharedFileIOCallbacks.c	pass	the whole file	done
-229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	open
+229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	done
 230	Save data	EASB.c	pass	the whole file	open
 231	Save data	Common/TagFile/TagFile.c	pass	the whole file	open
 232	Save data	MC.c	chunk 1/2	MC_LoadInitialUser .. MC_SaveUser	open
