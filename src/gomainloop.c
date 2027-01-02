@@ -562,7 +562,8 @@ static u8 GO_vSwitchGameMode(void) {
 
 // Whether the golfer a view follows is drawn in it: in practice, unless the ball is being placed; in
 // the other modes, not while the game is paused, nor in two of the speed golf modes while the golfer runs
-// to the ball (the view is first person) or once the hole is over for that player.
+// to the ball (the view is first person), nor, in the one played for points, once the hole is over for
+// that player.
 static u8 GO_drawCharacterInViewPortTest(int viewport) {
     int PlayerID = ViewController_GetActivePlayerNumber(viewport);
 
@@ -715,7 +716,8 @@ static void GO_vRenderInGame(void) {
             TARGET_RenderMarker(ViewController_GetActivePlayerNumber(viewport));
         }
         GO_RunViewResumeHooks();
-        // the sun and the other glows show when it is dry, and in the rain on the last hole of its spell
+        // The glows are updated and drawn when it is dry, and in the rain on the last hole of its spell. None
+        // shows: nothing draws the sun's flare, and nothing adds to the other glows.
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS
             && (!Weather_IsRaining() || (Weather_IsRaining() && Weather_IsLastHoleOfSpell()))) {
             GLW_vUpdateGlows(viewport);
@@ -762,8 +764,9 @@ static void GO_vRenderStartup(void) {
     PostFx_DrawPostFx();
 }
 
-// The front end's frame. The menu golfer is drawn before the interface, but only to be copied into a
-// texture and cleared off the screen again; once the interface is drawn, the copy is laid over it.
+// The front end's frame. The menu golfer ends up over the interface. On the screens that show the golfers in
+// turn, the golfer is first drawn before the interface, copied into a texture and cleared off the screen
+// again, and the copy is laid over the interface; on the others the golfer is drawn straight over it.
 static void GO_vRenderFE(void) {
     u8 bRenderGolfer;
 
