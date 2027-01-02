@@ -15,7 +15,7 @@ typedef struct AXVPB {
     u8   unk20[0x146 - 0x20];
     u16  state;                 // 0x146  AX_PB_STATE_*
     u8   unk148[0x1A6 - 0x148];
-    u16  loopFlag;              // 0x1A6  Voice 0x08..0x53 is copied here when it starts
+    u16  loopFlag;              // 0x1A6  Voice.bLoop to nLoopYn1 are copied here when it starts
     u8   unk1A8[0x1AE - 0x1A8];
     u16  endAddressHi;          // 0x1AE  } where the sound ends, in 4-bit units, as two halves
     u16  endAddressLo;          // 0x1B0  }
@@ -30,7 +30,7 @@ typedef struct AXVPB {
 // AXVPB.sync
 #define AX_SYNC_FLAG_COPYADDR      (1 << 12)    // the loop flag, format and addresses
 #define AX_SYNC_FLAG_COPYADPCM     (1 << 17)    // the decoder's state
-#define AX_SYNC_FLAG_COPYSRC       (1 << 18)    // the playback rate
+#define AX_SYNC_FLAG_COPYSRC       (1 << 18)    // the playback rate, start fraction and last samples
 #define AX_SYNC_FLAG_COPYADPCMLOOP (1 << 20)    // the decoder's state to loop back to
 
 #define AX_PRIORITY_LOWEST 1            // AXAcquireVoice: voices of a higher priority may take this one's
@@ -76,6 +76,7 @@ void   MIXUpdateSettings(void);         // MIX: pass the settings to the hardwar
 
 #define NUM_VOICES 50
 #define VOLUME_MIN (-904)               // -90.4 dB: silent
+#define VOLUME_MAX 0x3FFF               // full volume, on the scale the volumes are set in (from 0)
 #define HWVOICE_REACQUIRE_DELAY 0xFF    // mixer passes before a lost voice asks for a new hardware voice
 #define HWVOICE_MAX_LEFT 0x40000        // a playing voice with more 4-bit units than this to its end is out
                                         // of bounds; a movie's ring, the longest buffer, is 0x3BB00
@@ -156,8 +157,8 @@ typedef struct SoundHeader {
 } SoundHeader;
 LAYOUT_ASSERT(SoundHeader, 0x38);
 
-// One of our voices. 0x08..0x53 is copied word by word into the hardware voice, from AXVPB.loopFlag on,
-// when the voice starts.
+// One of our voices. bLoop to nLoopYn1 is copied word by word into the hardware voice, from AXVPB.loopFlag
+// on, when the voice starts.
 typedef struct Voice {
     AXVPB*        pVpb;         // 0x00  its hardware voice
     VoiceFlagWord flags;        // 0x04
@@ -174,11 +175,12 @@ typedef struct Voice {
     u32           uRate;        // 0x40  the playback rate, 16.16 fixed point, 1.0 being 32000 Hz
     u16           nStartFraction;   // 0x44  the start's fraction of a sample, always 0
     u16           aLastSamples[4];  // 0x46  the resampler's last samples, always 0
-    u16           unk4E;
+    u16           nStartLoopPredScale;  // 0x4E  never set, always 0; the copy at the start puts it where
+                                //       the hardware has the loop's frame header
     u16           nLoopPredScale;   // 0x50  the frame header to use when it loops
     u16           nLoopYn1;     // 0x52  } the last two samples to use when it loops
     u16           nLoopYn2;     // 0x54  }
-    s16           nVolume;      // 0x56  0..0x3FFF
+    s16           nVolume;      // 0x56  0..VOLUME_MAX
     s16           nVolumeDb;    // 0x58  nVolume in dB x 10
     s16           nAuxA;        // 0x5A  aux A (reverb) level, dB x 10
     u8            nPan;         // 0x5C  0 left .. 127 right

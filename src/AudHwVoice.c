@@ -87,7 +87,7 @@ static void HwVoice_MixerCallback(void) {
                 if (pVoice->flags.b.bStreamed && !pVoice->flags.b.bAdpcmSet) {
                     HwVoice_Reset(i);
                 } else {
-                    // the addresses, decoder state, rate and loop state, bLoop to unk4E
+                    // the addresses, decoder state, rate and loop state, bLoop to nLoopYn1
                     pDst = (u32*)&pVpb->loopFlag;
                     pSrc = (u32*)&pVoice->bLoop;
                     pDst[0] = pSrc[0];
@@ -279,7 +279,8 @@ u8 HwVoice_IsFree(u16 nVoice) {
            !pVoice->flags.b.bLost;
 }
 
-// With bOn starts a voice that has been set up; without, lets a started one fade out.
+// With bOn starts a voice that has been set up; without, lets a started one fade out. One that is
+// paused or has not begun to play is reset on the next pass instead.
 void HwVoice_StartOrRelease(u16 nVoice, u8 bOn) {
     Voice* pVoice = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
@@ -359,19 +360,19 @@ void HwVoice_SetSound(u16 nVoice, SoundHeader* pHdr) {
     OSRestoreInterrupts(bEnabled);
 }
 
-// A voice's volume as last set (0..0x3FFF). nUnused is not read.
+// A voice's volume as last set (0..VOLUME_MAX). nUnused is not read.
 s16 HwVoice_GetVolume(u16 nVoice, int nUnused) {
     return gpHwVoices[nVoice].nVolume;
 }
 
-// Sets a voice's volume (0..0x3FFF, clamped). nUnused and bPlaying are not read.
+// Sets a voice's volume (0..VOLUME_MAX, clamped). nUnused and bPlaying are not read.
 void HwVoice_SetVolume(u16 nVoice, s16 nVolume, int nUnused, int bPlaying) {
     Voice* pVoice = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
     if (nVolume < 0) {
         nVolume = 0;
-    } else if (nVolume > 0x3FFF) {
-        nVolume = 0x3FFF;
+    } else if (nVolume > VOLUME_MAX) {
+        nVolume = VOLUME_MAX;
     }
     if (pVoice->nVolume != nVolume) {
         pVoice->nVolume = nVolume;
@@ -381,15 +382,15 @@ void HwVoice_SetVolume(u16 nVoice, s16 nVolume, int nUnused, int bPlaying) {
     OSRestoreInterrupts(bEnabled);
 }
 
-// A volume (0..0x3FFF) in tenths of a dB, for the mixer: 6 dB down for each halving, full volume itself at
-// -6 dB. 0 and 1 give VOLUME_MIN.
+// A volume (0..VOLUME_MAX) in tenths of a dB, for the mixer: 6 dB down for each halving, full volume
+// itself at -6 dB. 0 and 1 give VOLUME_MIN.
 static s16 HwVoice_VolumeToDb(s16 nVolume) {
     s16 nDb;
     f32 fDb;
     nVolume >>= 1;
     if (nVolume <= 0) return VOLUME_MIN;
-    if (nVolume >= 0x3FFF) return 0;
-    fDb = 16383.0f;
+    if (nVolume >= VOLUME_MAX) return 0;
+    fDb = VOLUME_MAX;
     fDb /= nVolume;
     fDb = logf(fDb);
     fDb *= -86.5617f;

@@ -9,7 +9,7 @@
 
 // A voice's volume and pans.
 typedef struct TVocVolumes {
-    s16  nVolume;               // 0x0    0..0x3FFF
+    s16  nVolume;               // 0x0    0..VOLUME_MAX
     u8   nUnreadPan;            // 0x2    0x40, the center
     u8   nUnreadSPan;           // 0x3    0x7F
 } TVocVolumes;

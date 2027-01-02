@@ -243,7 +243,7 @@ static void PrimeStreamer(TPerf* pperf) {
     if (plist == NULL || pperf->nState == PERF_STATE_FILLED) return;
     if (pperf->u.stm.pStream == NULL) return;
     vocalloc.flags.n = 0;
-    vocalloc.vols.nVolume = 0x3FFF;
+    vocalloc.vols.nVolume = VOLUME_MAX;
     vocalloc.nStealLevel = VOC_STEAL_NEVER;
     vocalloc.pfnCallback = Trk_VoiceEndCB;
     vocalloc.flags.b.bNoReverb = 1;
