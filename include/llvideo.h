@@ -74,8 +74,8 @@ LAYOUT_ASSERT(VideoSlots, 0x28);
 #define VIDEO_DARKEN_FADE   0x2     // a fade to black first
 #define VIDEO_DARKEN_AFTER  0x4     // after the movie (not tested)
 
-// Play the movie file pName; pfnStop(pVideo, nArg) nonzero stops it early. nFlags: VIDEO_DARKEN_FADE, or 0.
-void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg, int nFlags);
+// Play the movie file szPath; pfnStop(pVideo, nArg) nonzero stops it early. uFlags: VIDEO_DARKEN_FADE, or 0.
+void LLVideo_PlayFile(const char* szPath, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg, int uFlags);
 void LLVideo_HandleChunk(VideoChunk* pChunk);   // UStream.c hands it each MPG2 chunk
 void LLVideo_InitModule(void);
 

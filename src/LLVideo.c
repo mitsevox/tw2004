@@ -115,7 +115,7 @@ static VideoChunk* LLVideo_RemoveFromQueue(VideoQueue* pQueue) {
 // marked starved and it returns NULL.
 static MadChunk* LLVideo_ReadNextMadChunk(void* pArg) {
     Video* pVideo = pArg;
-    VideoChunk* apChunk[VIDEO_MAX_CHUNK_PIECES];
+    VideoChunk* apChunks[VIDEO_MAX_CHUNK_PIECES];
     u8* pData;
     int i;
     u8* pDst;
@@ -123,37 +123,37 @@ static MadChunk* LLVideo_ReadNextMadChunk(void* pArg) {
     int nChunks;
     int j;
 
-    apChunk[0] = LLVideo_RemoveFromQueue(&pVideo->queue);
-    if (apChunk[0] == NULL) {
+    apChunks[0] = LLVideo_RemoveFromQueue(&pVideo->queue);
+    if (apChunks[0] == NULL) {
         pVideo->bStarved = 1;
         return NULL;
     }
-    nSize = apChunk[0]->uSize;
-    nChunks = apChunk[0]->nMoreChunks + 1;
+    nSize = apChunks[0]->uSize;
+    nChunks = apChunks[0]->nMoreChunks + 1;
     for (i = 1; i < nChunks; i++) {
-        apChunk[i] = LLVideo_RemoveFromQueue(&pVideo->queue);
-        if (apChunk[i] == NULL) {
+        apChunks[i] = LLVideo_RemoveFromQueue(&pVideo->queue);
+        if (apChunks[i] == NULL) {
             pVideo->bStarved = 1;
             for (j = 0; j < i; j++) {
-                LLVideo_ReleaseChunkBufferRef(apChunk[j]);
+                LLVideo_ReleaseChunkBufferRef(apChunks[j]);
             }
             return NULL;
         }
-        nSize += apChunk[i]->uSize;
+        nSize += apChunks[i]->uSize;
     }
     pData = Circular_MemAllocFunc(nSize, MEMTYPE_HIGH, 32, "LLVideo.c", 964);
     pDst = pData;
     for (i = 0; i < nChunks; i++) {
-        memcpy(pDst, apChunk[i]->aData, apChunk[i]->uSize);
-        pDst += apChunk[i]->uSize;
-        LLVideo_ReleaseChunkBufferRef(apChunk[i]);
+        memcpy(pDst, apChunks[i]->aData, apChunks[i]->uSize);
+        pDst += apChunks[i]->uSize;
+        LLVideo_ReleaseChunkBufferRef(apChunks[i]);
     }
     return (MadChunk*)pData;
 }
 
 // Darkens the screen before and after a movie: draws a half transparent black quad over all of it, for two
 // frames before a movie and one after. With VIDEO_DARKEN_FADE it first fades to black over 30 frames.
-static void LLVideo_DarkenScreen(int nFlags) {
+static void LLVideo_DarkenScreen(int uFlags) {
     f32 aCorners[8];
     f32 vColor[4];
     int bFade;
@@ -161,7 +161,7 @@ static void LLVideo_DarkenScreen(int nFlags) {
     int i;
     int nFrames;
 
-    bFade = nFlags & VIDEO_DARKEN_FADE;
+    bFade = uFlags & VIDEO_DARKEN_FADE;
     vColor[0] = 0.0f;
     vColor[1] = 0.0f;
     vColor[2] = 0.0f;
@@ -173,9 +173,9 @@ static void LLVideo_DarkenScreen(int nFlags) {
     if (bFade) {
         nFrames = 30;
     } else {
-        nFrames = (nFlags & VIDEO_DARKEN_BEFORE) ? 2 : 1;
+        nFrames = (uFlags & VIDEO_DARKEN_BEFORE) ? 2 : 1;
     }
-    bBefore = nFlags & VIDEO_DARKEN_BEFORE;
+    bBefore = uFlags & VIDEO_DARKEN_BEFORE;
     for (i = 0; i < nFrames; i++) {
         if (bFade && i >= nFrames - 2) {
             vColor[3] = 0.5f;
@@ -456,9 +456,9 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
     LLVideo_WaitAfterPlayback();
 }
 
-// Plays the movie file pName full screen until it ends or pfnStop(pVideo, nArg), if given, says so. nFlags is
+// Plays the movie file szPath full screen until it ends or pfnStop(pVideo, nArg), if given, says so. uFlags is
 // VIDEO_DARKEN_FADE to fade the screen out first, or 0.
-void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg, int nFlags) {
+void LLVideo_PlayFile(const char* szPath, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg, int uFlags) {
     int nStream;
     Video* pVideo;
 
@@ -467,8 +467,8 @@ void LLVideo_PlayFile(const char* pName, u8 (*pfnStop)(Video* pVideo, int nArg),
         Displ_FrameEnd();
     }
     UI_EATraxShowSong(0, 0);
-    LLVideo_DarkenScreen(nFlags | VIDEO_DARKEN_BEFORE);
-    nStream = Stream_OpenStreamFile(pName);
+    LLVideo_DarkenScreen(uFlags | VIDEO_DARKEN_BEFORE);
+    nStream = Stream_OpenStreamFile(szPath);
     if (nStream != -1) {
         UStream_SetAutoRead(1);
         pVideo = LLVideo_Create();
