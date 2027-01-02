@@ -8,7 +8,7 @@ order	area	file	task	scope	state
 7	Cameras	GoDynamicCam.c	chunk 3/3	DynamicCam_MatchHeightDiff .. GameEffects_IsLetterboxOn	done
 8	Cameras	GoDynamicCam.c	whole-file review	the whole file	done
 9	Cameras	GoComicCam.c	pass	the whole file	done
-10	Cameras	GoCamCont.c	pass	the whole file	open
+10	Cameras	GoCamCont.c	pass	the whole file	done
 11	Cameras	gocamscripts.c	chunk 1/4	gocamscripts_StrippedFn .. CamScript_LerpCameras	open
 12	Cameras	gocamscripts.c	chunk 2/4	CameraScript_GetSmoothTimeParam .. CamScript_GetLookAtPoint	open
 13	Cameras	gocamscripts.c	chunk 3/4	CameraScript_CalculateShoulderShake .. CameraScript_KeepPointInView	open
