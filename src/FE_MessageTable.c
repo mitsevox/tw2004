@@ -2142,10 +2142,10 @@ static void GM_vSetCreatedGolferAttribute(MsgArg* pArgs, MsgArg* pResult) {
 // the fade to black, the golfers put away and set up again and the menu music restarted, with no
 // movie.
 static void GM_vQueueMovieKind2(MsgArg* pArgs, MsgArg* pResult) {
-    FEMovie* pMovie;
+    FE_MovieInfoEntry* pMovie;
 
     pMovie = FE_movieGetFreeEntry();
-    pMovie->nKind = 2;
+    pMovie->nType = FE_MOVIE_EMPTY_2;
     Gaud_StopMusic();
 }
 
@@ -3605,10 +3605,10 @@ static void GM_vGetPar5EagleDate(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 205: queues the credits movie (FE_movieGetFreeEntry, kind FE_MOVIE_CREDITS) and stops
 // the music (Gaud_StopMusic).
 static void GM_vPlayCredits(MsgArg* pArgs, MsgArg* pResult) {
-    FEMovie* pMovie;
+    FE_MovieInfoEntry* pMovie;
 
     pMovie = FE_movieGetFreeEntry();
-    pMovie->nKind = FE_MOVIE_CREDITS;
+    pMovie->nType = FE_MOVIE_CREDITS;
     Gaud_StopMusic();
 }
 
@@ -5025,15 +5025,15 @@ static void GM_vFEMessage324_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 327: queues a movie (FE_movieGetFreeEntry; FE_movieFade fades to black and plays it):
 // the credits when pArgs[0] is -1, else a bio movie; the music stops (Gaud_StopMusic). pArgs[0] is
-// not stored as the bio's number: nothing writes FEMovie.nBio, so a bio movie always
+// not stored as the bio's number: nothing writes FE_MovieInfoEntry.nBio, so a bio movie always
 // plays bios/bio01.
 static void GM_vQueueMovie(MsgArg* pArgs, MsgArg* pResult) {
-    FEMovie* pMovie;
+    FE_MovieInfoEntry* pMovie;
 
     pMovie = FE_movieGetFreeEntry();
-    pMovie->nKind = FE_MOVIE_BIO;
+    pMovie->nType = FE_MOVIE_BIO;
     if (pArgs[0].i == -1) {
-        pMovie->nKind = FE_MOVIE_CREDITS;
+        pMovie->nType = FE_MOVIE_CREDITS;
     }
     Gaud_StopMusic();
 }
@@ -5462,8 +5462,8 @@ static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 629: the Game Boy Advance link's unlocks, once per profile. When bit 1 of the
 // current profile's aUserFlags is still clear (the bit also unlocks the Create-A-Player items of
-// lock kind 2, FE_Manager.c FE_CrAP_IsItemLocked): the last course (22) and rewards 0..17 are
-// unlocked (Gba_UnlockProfileRewards), gbacable.c's gGbaUnlocksGranted is set
+// lock mode CRAP_LOCK_GBA_LINK, FE_Manager.c FE_CrAP_IsItemLocked): the last course (22) and rewards
+// 0..17 are unlocked (Gba_UnlockProfileRewards), gbacable.c's gGbaUnlocksGranted is set
 // (Gba_MarkUnlocksGranted), the bit is set and the answer is 1. Else 0.
 static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();

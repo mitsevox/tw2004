@@ -483,7 +483,7 @@ typedef struct SaveProfile {
                                 //          when last checked
     u32  aAssetOwned[CRAP_NUM_ASSET_WORDS];     // 0x0B1CC  owned: set for the level-0 assets and when bought
                                 //          (GM_vPurchaseCrAPItem), cleared when sold; an asset of
-                                //          lock kind 0 stays locked until the bit its
+                                //          lock mode CRAP_LOCK_OWNED stays locked until the bit its
                                 //          FE_CrAP_GetPartGMLockValByAssetNum names is set
     u32  aAssetNew[CRAP_NUM_ASSET_WORDS];       // 0x0B344  unlocked since it was last seen
                                 //          (GM_vCheckCrAPUnlocks)
@@ -496,8 +496,8 @@ typedef struct SaveProfile {
     u8   unk10546[0x10548 - 0x10546];
     u32  aUserFlags[1];         // 0x10548  USERFLAG_* bits; the menus set and read bits by number too
     SponsorSlot aSponsor[PGA_NUM_SPONSORSHIPS];     // 0x1054C  the sponsorship slots; cleared by the
-                                //          profile setup; FE_CrAP_IsItemLocked's lock kinds 10 (a sponsor
-                                //          signed) and 11 (so many slots signed) read them
+                                //          profile setup; FE_CrAP_IsItemLocked's CRAP_LOCK_SPONSOR (a sponsor
+                                //          signed) and CRAP_LOCK_NUM_SPONSORS (so many slots) read them
     u8   bPar5EagledExtra[SAVE_NUM_EXTRA_PAR5S];    // 0x10578  } the last par 5s, as bPar5Eagled and
     s32  nPar5EagleDateExtra[SAVE_NUM_EXTRA_PAR5S]; // 0x1057C  } nPar5EagleDate
     u8   unk1058C[0x10600 - 0x1058C];

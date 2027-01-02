@@ -376,8 +376,8 @@ order	area	file	task	scope	state
 369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	open
 370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	open
 371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	open
-372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	open
-373	Front end and UI	FE_Manager.c	chunk 2/2	FE_DateToInt .. FE_IsHiddenAttribute	open
+372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	done
+373	Front end and UI	FE_Manager.c	chunk 2/2	FE_DateToInt .. FE_IsHiddenAttribute	done
 374	Front end and UI	FE_Manager.c	whole-file review	the whole file	open
 375	Front end and UI	FE_MessageTable.c	chunk 1/8	FE_RunGameMessage .. FE_InitGameMessages	open
 376	Front end and UI	FE_MessageTable.c	chunk 2/8	GM_vGetMinPlayersForMode .. GM_vGetBioLines	open
