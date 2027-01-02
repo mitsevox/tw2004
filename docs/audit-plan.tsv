@@ -380,7 +380,7 @@ order	area	file	task	scope	state
 372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	open
 373	Front end and UI	FE_Manager.c	chunk 2/2	FE_DateToInt .. FE_IsHiddenAttribute	open
 374	Front end and UI	FE_Manager.c	whole-file review	the whole file	open
-375	Front end and UI	FE_MessageTable.c	chunk 1/8	FE_RunGameMessage .. FE_InitGameMessages	open
+375	Front end and UI	FE_MessageTable.c	chunk 1/8	FE_RunGameMessage .. FE_InitGameMessages	done
 376	Front end and UI	FE_MessageTable.c	chunk 2/8	GM_vGetMinPlayersForMode .. GM_vGetBioLines	open
 377	Front end and UI	FE_MessageTable.c	chunk 3/8	GM_vSaveGolferModel .. GM_vSetVibration	open
 378	Front end and UI	FE_MessageTable.c	chunk 4/8	FE_GetRecordEntry .. GM_vSaveCreatedPlayerToSlot	open
