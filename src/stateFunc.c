@@ -255,7 +255,8 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
                     Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos);
                 }
             } else {
-                Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].ball.vPos);
+                Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim,
+                                                  gPlayers[nPlayer].ball.vPos);
                 bInHand = 1;
             }
         }
@@ -506,15 +507,15 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     gPlayers[nPlayer].delayTime = 0.0f;
     if (gPlayers[nPlayer].usedMulligan == 0 && gpGame->bAllowCaddieTips != 0 && !PLR_IsAIPlayer(nPlayer)) {
         if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsLongestDriveHole()) {
-            GUI_ShowHoleContestIntro(0);
+            GUI_ShowHoleContestIntro(GUI_HOLE_CONTEST_LONGEST_DRIVE);
             GUI_ToggleUI(nPlayer, 0);
             GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsClosestToPinHole()) {
-            GUI_ShowHoleContestIntro(1);
+            GUI_ShowHoleContestIntro(GUI_HOLE_CONTEST_CLOSEST_TO_PIN);
             GUI_ToggleUI(nPlayer, 0);
             GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsHoleInOneHole()) {
-            GUI_ShowHoleContestIntro(2);
+            GUI_ShowHoleContestIntro(GUI_HOLE_CONTEST_HOLE_IN_ONE);
             GUI_ToggleUI(nPlayer, 0);
             GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else {
@@ -533,7 +534,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
         PlayNow_ClearIntroPending();
     }
     AICore_CreatePhantom(nPlayer);
-    fn_80062C5C();
+    GUI_UpdateLieUIData();
     if (gPlayers[nPlayer].ball.nLie == 0) {
         DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 1);
         for (i = 0; i < gSession.nNumPlayers; i++) {
@@ -714,10 +715,10 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
     } else {
         GameEffects_ResetGameEffectTimeSettings();
     }
-    GameEffects_SetSuperSlowMo(1, nPlayer, GolfCamera_ReplaySwingSpeed(pV));
+    GameEffects_SetSuperSlowMo(1, GolfCamera_ReplaySwingSpeed(pV), nPlayer);
     gPlayers[nPlayer].ball.nState = 0;
     if (gSession.bReplay != 0) {
-        fn_80062CE0(1);
+        GUI_ShowReplayLogo(1);
     }
 }
 
@@ -729,10 +730,10 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
 static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     u8    bSpecial = 0;
-    GameEffects_SetSuperSlowMo(1, nPlayer,
-                               GolfCamera_ReplaySwingSpeed(
-                                       ViewController_GetCameraControl(
-                                               gPlayers[nPlayer].viewControllerID[0])));
+    GameEffects_SetSuperSlowMo(1,
+                               GolfCamera_ReplaySwingSpeed(ViewController_GetCameraControl(
+                                       gPlayers[nPlayer].viewControllerID[0])),
+                               nPlayer);
     if (!Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT) ||
         Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT)
                 < gPlayers[nPlayer].pCharacterAnim->anim.fTime) {
@@ -748,7 +749,7 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
             GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
         } else {
             GolfCamera_PickNextSwingReplayCam(pV, nPlayer);
-            GameEffects_SetSuperSlowMo(1, nPlayer, GolfCamera_ReplaySwingSpeed(pV));
+            GameEffects_SetSuperSlowMo(1, GolfCamera_ReplaySwingSpeed(pV), nPlayer);
             if (GolfCamera_NumCompletedReplayCams(pV) >= GolfCamera_HowManyReplaySwings(pV)) {
                 bSpecial = GolfCamera_ChooseSuperSwing(pV, nPlayer);
             }
@@ -776,7 +777,7 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
 
 static void STATEFUNC_ReplaySwingExit(int nPlayer) {
     GameEffects_SetHalfTime(0, nPlayer);
-    GameEffects_SetSuperSlowMo(0, nPlayer, 0.0f);
+    GameEffects_SetSuperSlowMo(0, 0.0f, nPlayer);
     GolfCamera_DisableSlowMoSingCam();
     if (gSession.bReplay != 0) {
         EVENT_Trigger(nPlayer, 0x3B, 0, 0);
@@ -795,13 +796,13 @@ static void STATEFUNC_ZoomInit(int nPlayer) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 1, nPlayer, nView);
     }
-    GameMsg_Send2Ints(0x62, 1, nPlayer);
+    GameMsg_Send2Ints(GAMEMSG_ZOOM_CAMERA, 1, nPlayer);
     lbl_80281E11 = 1;
 }
 
 // State 3: held while button 8 is down (the phantom keeps working). Buttons 9/10, 30 and 11..14
 // fire events 0xD/0xE, 0xF and 0x12..0x15; once GolfCamera_IsZoomCamDone reports (flag from the
-// enter) message 0x67 is posted, once.
+// enter) the UI is told, once.
 static void STATEFUNC_ZoomUpdate(int nPlayer) {
     AICore_PhantomThink(nPlayer);
     if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(8, 1))) {
@@ -836,7 +837,7 @@ static void STATEFUNC_ZoomUpdate(int nPlayer) {
     if (lbl_80281E11 != 0) {
         if (GolfCamera_IsZoomCamDone(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
                                      nPlayer)) {
-            GameMsg_SendInt(0x67, nPlayer);
+            GameMsg_SendInt(GAMEMSG_ZOOM_CAMERA_DONE, nPlayer);
             lbl_80281E11 = 0;
         }
     }
@@ -852,7 +853,7 @@ static void STATEFUNC_ZoomExit(int nPlayer) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0, nPlayer, nView);
     }
-    GameMsg_SetPending(0x10);
+    GameMsg_SetPending(GAMEMSG_PENDING_ZOOM_CAMERA_OFF);
     GameMsg_SetPendingValue(nPlayer);
 }
 
@@ -1327,7 +1328,7 @@ void STATEFUNC_SimulateExit(int nPlayer) {
     GameEffects_SetDoubleTime(0, nPlayer);
     GameEffects_SetHalfTime(0, nPlayer);
     REPLAY_RecordStop();
-    fn_80062CE0(0);
+    GUI_ShowReplayLogo(0);
     SW_KillVibration(nPlayer);
     GolfCamera_TurnOffComicCam(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
                                nPlayer);
@@ -1500,7 +1501,7 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         if (gSession.bReplay == 0) {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x19, 0)) {
                 if (!GM_PlayerTakeMulligan(nPlayer)) return;
-                fn_80062D0C(nPlayer);
+                GUI_HidePostShotUI(nPlayer);
                 return;
             }
         }
@@ -1512,7 +1513,7 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
                 !GUI_IsAwardUIAnimating() &&
                 !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & 0x40)) {
                 lbl_80281E10 = 1;
-                fn_80062D0C(nPlayer);
+                GUI_HidePostShotUI(nPlayer);
                 REPLAY_Play(nPlayer);
                 GOLFERSTATE_Switch(GS_REPLAY_SWING, nPlayer);
                 return;
@@ -2145,34 +2146,33 @@ f32 fn_80062C28(Character* pChar) {
 }
 
 void GUI_UpdateShotUIData(void) {
-    GameMsg_Send(7);
+    GameMsg_Send(GAMEMSG_UPDATE_SHOT);
 }
 
-void fn_80062C5C(void) {
-    GameMsg_Send(8);
+void GUI_UpdateLieUIData(void) {
+    GameMsg_Send(GAMEMSG_UPDATE_LIE);
 }
 
 void GUI_ToggleTargetInfo(int screen, u8 show) {
-    GameMsg_Send2Ints(0x1E, screen, show);
+    GameMsg_Send2Ints(GAMEMSG_TOGGLE_TARGET_INFO, screen, show);
 }
 
 void fn_80062CB0(int a, u8 b) {
     GameMsg_Send2Ints(0x14, a, b);
 }
 
-void fn_80062CE0(u8 a) {
-    GameMsg_SendInt(0x23, a);
+void GUI_ShowReplayLogo(u8 show) {
+    GameMsg_SendInt(GAMEMSG_REPLAY_LOGO, show);
 }
 
-void fn_80062D0C(int nPlayer) {
-    GameMsg_SendInt(9, nPlayer + 1);
+void GUI_HidePostShotUI(int PlayerID) {
+    GameMsg_SendInt(GAMEMSG_HIDE_POST_SHOT, PlayerID + 1);
 }
 
-void GameMsg_Send2Ints(int nMsg, int nA, int nB) {
-    GameMsg_Send2(nMsg, 0, &nA, &nB);
+void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2) {
+    GameMsg_Send2(nMsg, 0, &nValue1, &nValue2);
 }
 
-// Sends front-end message nMsg with one int value.
 void GameMsg_SendInt(int nMsg, int nValue) {
     GameMsg_Send1(nMsg, 0, &nValue);
 }

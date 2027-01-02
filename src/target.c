@@ -211,7 +211,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
         fTilt = 3.0f * fRise;
         fStep = 36.0f * fRise;
     }
-    GUI_UpdateTargetInfo(nPlayer, fDist, fTilt, fStep, fShare);
+    GUI_UpdateTargetInfo(fDist, fTilt, fStep, fShare, nPlayer);
 
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x7F);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -1167,7 +1167,7 @@ static f32 FO_fGetLineHeight(FO_SFont* pFont) {
 
 // Tells the HUD to read the wind again (game message 32).
 void GUI_UpdateWindUIData(void) {
-    GameMsg_Send(32);
+    GameMsg_Send(GAMEMSG_UPDATE_WIND);
 }
 
 // A point given as fractions of the camera's view (0..1) into the view's screen rectangle.

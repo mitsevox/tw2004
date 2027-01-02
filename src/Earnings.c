@@ -345,7 +345,7 @@ static int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
     if (gpSaveData[nProfile].nTotalCash >= gEarningsTable.aCoursePrice[21].nPrice
         && !UserInfo_IsTigersDream18Unlocked(nProfile)) {
         UserInfo_UnlockTigersDream18(nProfile);
-        GUI_QueueMessage(3, 7, 2, nProfile);
+        GUI_QueUIMessageMessage(GUI_QUEUE_UNLOCK, 7, 2, nProfile);
         if (gEarningsTable.aCoursePrice[21].nBio != -1) {
             EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aCoursePrice[21].nBio].szName,
                                      gEarningsTable.aBio[gEarningsTable.aCoursePrice[21].nBio].nValue);
@@ -354,7 +354,7 @@ static int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
     if (gpSaveData[nProfile].nTotalCash >= gEarningsTable.aCoursePrice[23].nPrice
         && !UserInfo_IsCourseSlot21Unlocked(nProfile)) {
         UserInfo_UnlockCourseSlot21(nProfile);
-        GUI_QueueMessage(3, 7, 3, nProfile);
+        GUI_QueUIMessageMessage(GUI_QUEUE_UNLOCK, 7, 3, nProfile);
         if (gEarningsTable.aCoursePrice[23].nBio != -1) {
             EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aCoursePrice[23].nBio].szName,
                                      gEarningsTable.aBio[gEarningsTable.aCoursePrice[23].nBio].nValue);
@@ -363,7 +363,7 @@ static int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
     if (bMessage) {
         for (i = 0; i < n; i++) {
             // fake match: the cast gives the original's copy of nProfile for this loop
-            GUI_QueueMessage(3, gUnlockedCourses[i], 0, (u32)nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_UNLOCK, gUnlockedCourses[i], 0, (u32)nProfile);
         }
     }
     return n;
@@ -456,23 +456,25 @@ void GM_Earnings_PayShotGoals(int nPlayer) {
     for (i = 0; i < gNumRecordHits; i++) {
         nKind = gShotRecordResults[i];
         if (nKind == 2 || nKind == 4) {
-            GUI_QueueMessage(1, gShotRecordKinds[i], nKind, nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_RECORD, gShotRecordKinds[i], nKind, nProfile);
         }
     }
     GM_Earnings_CheckShotGoals(nPlayer, &gPlayers[nPlayer].ball, 0);
     GM_Earnings_CopyGoalResults();
     for (i = 0; i < gPayNumPrizes; i++) {
         if (gPayShotPrizes[i] != 0) {
-            GUI_QueueMessage(0, gPayShotPrizeMsgs[i], gPayShotPrizes[i], nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, gPayShotPrizeMsgs[i], gPayShotPrizes[i], nProfile);
             GM_Earnings_AwardMoney(nPlayer, gPayShotPrizes[i], &gPayPrizeBreakdowns[i]);
         }
     }
     for (i = 0; i < gPayNumAwards; i++) {
         if (GM_Earnings_AwardTrophyBall(nPlayer, gPayShotAwards[i])) {
             if (GM_Earnings_IsTourAward(gPayShotAwards[i])) {
-                GUI_QueueMessage(6, Earnings_GetAwardMessageId(gPayShotAwards[i]), 0, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, Earnings_GetAwardMessageId(gPayShotAwards[i]),
+                                        0, nProfile);
             } else {
-                GUI_QueueMessage(2, Earnings_GetAwardMessageId(gPayShotAwards[i]), gPayShotAwardMoney[i],
+                GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayShotAwards[i]),
+                                        gPayShotAwardMoney[i],
                                  nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gPayShotAwardMoney[i], NULL);
@@ -513,23 +515,25 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
     for (i = 0; i < gNumRecordHits; i++) {
         nKind = gPuttRecordResults[i];
         if (nKind == 2 || nKind == 4) {
-            GUI_QueueMessage(1, gPuttRecordKinds[i], nKind, nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_RECORD, gPuttRecordKinds[i], nKind, nProfile);
         }
     }
     GM_Earnings_CheckPuttGoals(nPlayer, 0);
     GM_Earnings_CopyGoalResults();
     for (i = 0; i < gPayNumPrizes; i++) {
         if (gPayPuttPrizes[i] != 0) {
-            GUI_QueueMessage(0, gPayPuttPrizeMsgs[i], gPayPuttPrizes[i], nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, gPayPuttPrizeMsgs[i], gPayPuttPrizes[i], nProfile);
             GM_Earnings_AwardMoney(nPlayer, gPayPuttPrizes[i], &gPayPrizeBreakdowns[i]);
         }
     }
     for (i = 0; i < gPayNumAwards; i++) {
         if (GM_Earnings_AwardTrophyBall(nPlayer, gPayPuttAwards[i])) {
             if (GM_Earnings_IsTourAward(gPayPuttAwards[i])) {
-                GUI_QueueMessage(6, Earnings_GetAwardMessageId(gPayPuttAwards[i]), 0, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, Earnings_GetAwardMessageId(gPayPuttAwards[i]),
+                                        0, nProfile);
             } else {
-                GUI_QueueMessage(2, Earnings_GetAwardMessageId(gPayPuttAwards[i]), gPayPuttAwardMoney[i],
+                GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayPuttAwards[i]),
+                                        gPayPuttAwardMoney[i],
                                  nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gPayPuttAwardMoney[i], NULL);
@@ -545,16 +549,18 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
     GM_Earnings_CopyGoalResults();
     for (i = 0; i < gPayNumPrizes; i++) {
         if (gPayHolePrizes[i] != 0) {
-            GUI_QueueMessage(0, gPayHolePrizeMsgs[i], gPayHolePrizes[i], nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, gPayHolePrizeMsgs[i], gPayHolePrizes[i], nProfile);
             GM_Earnings_AwardMoney(nPlayer, gPayHolePrizes[i], &gPayPrizeBreakdowns[i]);
         }
     }
     for (i = 0; i < gPayNumAwards; i++) {
         if (GM_Earnings_AwardTrophyBall(nPlayer, gHoleAwards[i])) {
             if (GM_Earnings_IsTourAward(gPayHoleAwards[i])) {
-                GUI_QueueMessage(6, Earnings_GetAwardMessageId(gPayHoleAwards[i]), 0, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, Earnings_GetAwardMessageId(gPayHoleAwards[i]),
+                                        0, nProfile);
             } else {
-                GUI_QueueMessage(2, Earnings_GetAwardMessageId(gPayHoleAwards[i]), gPayHoleAwardMoney[i],
+                GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayHoleAwards[i]),
+                                        gPayHoleAwardMoney[i],
                                  nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gPayHoleAwardMoney[i], NULL);
@@ -590,7 +596,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
         for (i = 0; i < gNumRecordHits; i++) {
             nKind = gRoundRecordResults[i];
             if (nKind == 2 || nKind == 4) {
-                GUI_QueueMessage(1, gRoundRecordKinds[i], nKind, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_RECORD, gRoundRecordKinds[i], nKind, nProfile);
             }
         }
     }
@@ -598,16 +604,18 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
     GM_Earnings_CopyGoalResults();
     for (i = 0; i < gPayNumPrizes; i++) {
         if (gHolePrizes[i] != 0) {
-            GUI_QueueMessage(0, gHolePrizeMsgs[i], gHolePrizes[i], nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, gHolePrizeMsgs[i], gHolePrizes[i], nProfile);
             GM_Earnings_AwardMoney(nPlayer, gHolePrizes[i], &gPayPrizeBreakdowns[i]);
         }
     }
     for (i = 0; i < gPayNumAwards; i++) {
         if (GM_Earnings_AwardTrophyBall(nPlayer, gHoleAwards[i])) {
             if (GM_Earnings_IsTourAward(gPayHoleAwards[i])) {
-                GUI_QueueMessage(6, Earnings_GetAwardMessageId(gPayHoleAwards[i]), 0, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, Earnings_GetAwardMessageId(gPayHoleAwards[i]),
+                                        0, nProfile);
             } else {
-                GUI_QueueMessage(2, Earnings_GetAwardMessageId(gPayHoleAwards[i]), gPayHoleAwardMoney[i],
+                GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayHoleAwards[i]),
+                                        gPayHoleAwardMoney[i],
                                  nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gHoleAwardMoney[i], NULL);
@@ -628,7 +636,8 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
     }
     if (gpSaveData[nProfile].nTourCardLevel < nLevel) {
         gpSaveData[nProfile].nTourCardLevel = nLevel;
-        GUI_QueueMessage(0, gpSaveData[nProfile].nTourCardLevel + 99, 0, nProfile);
+        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_TOUR_CARD + gpSaveData[nProfile].nTourCardLevel,
+                                0, nProfile);
     }
 }
 
@@ -1792,9 +1801,9 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     }
     nPar = GM_GetCurrentHolePar();
     nClass = gSurfaceTypes[pBall->nStartSurface].lieID;
-    if (HighScoreRecords_CheckRecordGameSetting(1) && (nPar == 4 || nPar == 5) && nClass == SURFCLASS_TEE_e
-        && !GM_IsBallOOB(nPlayer, pBall)) {
-        nResult = HighScoreRecords_CheckRecord(1, (s32)fDist, a, szName, nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_DRIVE) && (nPar == 4 || nPar == 5)
+        && nClass == SURFCLASS_TEE_e && !GM_IsBallOOB(nPlayer, pBall)) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_LONGEST_DRIVE, (s32)fDist, a, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gShotRecordResults[gNumRecordHits] = nResult;
             gShotRecordKinds[gNumRecordHits] = 1;
@@ -1841,8 +1850,8 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
     fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
-    if (HighScoreRecords_CheckRecordGameSetting(2) && gPlayers[nPlayer].club == 25) {
-        nResult = HighScoreRecords_CheckRecord(2, (s32)(3.0f * fDist), a, szName, nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_PUTT) && gPlayers[nPlayer].club == 25) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_LONGEST_PUTT, (s32)(3.0f * fDist), a, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gPuttRecordResults[gNumRecordHits] = nResult;
             gPuttRecordKinds[gNumRecordHits] = 2;
@@ -1887,8 +1896,9 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         strcpy(szName, gpSaveData[nProfile].szName);
     }
     if (GM_GetModeType() == GM_LongDrive_mode) {
-        if (HighScoreRecords_CheckRecordGameSetting(9)) {
-            nResult = HighScoreRecords_CheckRecord(9, gPlayers[nPlayer].nDriveScore, bSave, szName, nPlayer);
+        if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONG_DRIVE)) {
+            nResult = HighScoreRecords_CheckRecord(RECORD_LONG_DRIVE, gPlayers[nPlayer].nDriveScore, bSave,
+                                                   szName, nPlayer);
             if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
                 gRoundRecordResults[gNumRecordHits] = nResult;
                 gRoundRecordKinds[gNumRecordHits] = 9;
@@ -1898,9 +1908,9 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         return gNumRecordHits;
     }
     if (GM_Currently_SkillZoneMode()) {
-        if (HighScoreRecords_CheckRecordGameSetting(8)) {
-            nResult = HighScoreRecords_CheckRecord(8, gPlayers[nPlayer].totalMoney, bSave, szName,
-                                                   nPlayer);
+        if (HighScoreRecords_CheckRecordGameSetting(RECORD_SKILLZONE)) {
+            nResult = HighScoreRecords_CheckRecord(RECORD_SKILLZONE, gPlayers[nPlayer].totalMoney, bSave,
+                                                   szName, nPlayer);
             if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
                 gRoundRecordResults[gNumRecordHits] = nResult;
                 gRoundRecordKinds[gNumRecordHits] = 8;
@@ -1914,26 +1924,26 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
     }
     nValue = GM_GetPlayerRoundStrokes(nPlayer);
-    if (HighScoreRecords_CheckRecordGameSetting(0)) {
-        nResult = HighScoreRecords_CheckRecord(0, nValue, bSave, szName, nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LOW_ROUND)) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_LOW_ROUND, nValue, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
             gRoundRecordKinds[gNumRecordHits] = 0;
             gNumRecordHits++;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(3)) {
-        nResult = HighScoreRecords_CheckRecord(3, GameAnalysis_CountTotalGIRs(nPlayer, 0), bSave, szName,
-                                               nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_GREENS)) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_GREENS, GameAnalysis_CountTotalGIRs(nPlayer, 0), bSave,
+                                               szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
             gRoundRecordKinds[gNumRecordHits] = 3;
             gNumRecordHits++;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(5)) {
-        nResult = HighScoreRecords_CheckRecord(5, GameAnalysis_CountTotalFairways(nPlayer), bSave, szName,
-                                               nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_FAIRWAYS)) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_FAIRWAYS, GameAnalysis_CountTotalFairways(nPlayer),
+                                               bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
             gRoundRecordKinds[gNumRecordHits] = 5;
@@ -1946,8 +1956,8 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
             nValue++;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(7)) {
-        nResult = HighScoreRecords_CheckRecord(7, nValue, bSave, szName, nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_BIRDIES)) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_BIRDIES, nValue, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
             gRoundRecordKinds[gNumRecordHits] = 7;
@@ -1960,8 +1970,8 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
             nEagles++;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(6)) {
-        nResult = HighScoreRecords_CheckRecord(6, nEagles, bSave, szName, nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_EAGLES)) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_EAGLES, nEagles, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
             gRoundRecordKinds[gNumRecordHits] = 6;
@@ -1972,8 +1982,8 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     for (i = 0; i < 18; i++) {
         nPutts += gPlayers[nPlayer].putts[i];
     }
-    if (HighScoreRecords_CheckRecordGameSetting(4)) {
-        nResult = HighScoreRecords_CheckRecord(4, nPutts, bSave, szName, nPlayer);
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_FEWEST_PUTTS)) {
+        nResult = HighScoreRecords_CheckRecord(RECORD_FEWEST_PUTTS, nPutts, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
             gRoundRecordKinds[gNumRecordHits] = 4;
@@ -2043,17 +2053,17 @@ u8 HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, 
 // (its putts) go low, the others (1..3, 5..9) high; 0 for any other kind.
 static u8 HighScoreRecords_IsEqualOrBetter(int nKind, int nValue, int nRecord) {
     switch (nKind) {
-    case 0:
-    case 4:
+    case RECORD_LOW_ROUND:
+    case RECORD_FEWEST_PUTTS:
         return nValue <= nRecord;
-    case 1:
-    case 2:
-    case 3:
-    case 5:
-    case 6:
-    case 7:
-    case 8:
-    case 9:
+    case RECORD_LONGEST_DRIVE:
+    case RECORD_LONGEST_PUTT:
+    case RECORD_GREENS:
+    case RECORD_FAIRWAYS:
+    case RECORD_EAGLES:
+    case RECORD_BIRDIES:
+    case RECORD_SKILLZONE:
+    case RECORD_LONG_DRIVE:
         return nRecord <= nValue;
     }
     return 0;
@@ -2280,34 +2290,34 @@ u8 HighScoreRecords_CheckRecordGameSetting(int nKind) {
     if (GM_GetModeType() == GM_Practice_mode || GM_GetModeType() == GM_Lessons_mode) return 0;
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     switch (nKind) {
-    case 0:
+    case RECORD_LOW_ROUND:
         if (PlayNow_IsChallengeRunning() || !GM_FullRoundOfGolf() || GM_GetScoringType()) return 0;
         return 1;
-    case 1:
+    case RECORD_LONGEST_DRIVE:
         if (PlayNow_IsChallengeRunning()) return 0;
         return 1;
-    case 2:
+    case RECORD_LONGEST_PUTT:
         if (PlayNow_IsChallengeRunning()) return 0;
         return 1;
-    case 3:
+    case RECORD_GREENS:
         if (PlayNow_IsChallengeRunning() || !GM_FullRoundOfGolf() || GM_GetScoringType()) return 0;
         return 1;
-    case 4:
+    case RECORD_FEWEST_PUTTS:
         if (PlayNow_IsChallengeRunning() || !GM_FullRoundOfGolf() || GM_GetScoringType()) return 0;
         return 1;
-    case 5:
+    case RECORD_FAIRWAYS:
         if (PlayNow_IsChallengeRunning() || !GM_FullRoundOfGolf() || GM_GetScoringType()) return 0;
         return 1;
-    case 6:
+    case RECORD_EAGLES:
         if (PlayNow_IsChallengeRunning() || !GM_FullRoundOfGolf() || GM_GetScoringType()) return 0;
         return 1;
-    case 7:
+    case RECORD_BIRDIES:
         if (PlayNow_IsChallengeRunning() || !GM_FullRoundOfGolf() || GM_GetScoringType()) return 0;
         return 1;
-    case 8:
+    case RECORD_SKILLZONE:
         if (PlayNow_IsChallengeRunning() || !GM_Currently_SkillZoneMode()) return 0;
         return 1;
-    case 9:
+    case RECORD_LONG_DRIVE:
         if (PlayNow_IsChallengeRunning() || GM_GetModeType() != GM_LongDrive_mode) return 0;
         return 1;
     }
@@ -2688,7 +2698,7 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
 }
 
 // The message index of award i (gAwardMessageIds): awards 0..22 are their own; the PGA TOUR awards
-// 23..38 index the tour awards' message list (GUI_QueueMessage kind 6).
+// 23..38 index the tour awards' message list (GUI_QUEUE_TOUR_AWARD).
 static s32 Earnings_GetAwardMessageId(s32 i) {
     return gAwardMessageIds[i];
 }

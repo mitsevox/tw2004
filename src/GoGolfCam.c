@@ -1811,7 +1811,7 @@ void GolfCamera_InitHeartBeatCamera(View* pView, int nPlayer) {
              * (gpCamTuning->fBeatFadeInTime * (gpCamTuning->nBeatFrames * (gpCamTuning->nBeats + 1))
                        + (gpCamTuning->nBeats * gpCamTuning->fBeatFadeOutTime
                           + gpCamTuning->nBeats * gpCamTuning->fBeatHoldTime)));
-    GameEffects_SetSuperSlowMo(1, nPlayer, fRate);
+    GameEffects_SetSuperSlowMo(1, fRate, nPlayer);
     gGolfCamState->fHeartBeatSlowMo = fRate;
 }
 
@@ -1883,7 +1883,7 @@ void GolfCamera_InitShutterCamera(View* pView, int nPlayer) {
     pView->script.fModeMeasure = 0.0f;
     gGolfCamState->bShutterCam = 1;
     pView->script.fModeMeasure = 0.0f;
-    GameEffects_SetSuperSlowMo(1, nPlayer, 1.0f);
+    GameEffects_SetSuperSlowMo(1, 1.0f, nPlayer);
 }
 
 // Camera 22, the shutter camera: around script.fModeProgress 0 the shutter (black overlays,

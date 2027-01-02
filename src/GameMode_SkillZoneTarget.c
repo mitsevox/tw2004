@@ -163,7 +163,7 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
         }
         if (gPlayers[PlayerID].greensHit[greenIndex] > SKILLZONE_MAX_TARGET_HITS - 1) {
             gTargetShotPoints = 0;
-            GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_CLOSED_OUT, 1);
+            GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, SKILLZONE_TEXT_CLOSED_OUT, 1);
             Gaud_TargetClosedOut();
             commentID = 2;
         } else {
@@ -178,7 +178,8 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
                 GM_Earnings_AwardMoney(PlayerID, gTargetShotPoints, NULL);
                 gPlayers[PlayerID].holeCollisions[GM_GetCurrentHoleIndex()]++;
                 gPlayers[PlayerID].totalMoney += gTargetShotPoints;
-                GameMsg_Send5Ints(0x33, gTargetShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTargetShotPoints, 0, 0,
+                                  SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTargetShotPoints = 0;
                 if (gPlayers[PlayerID].allTargetsHit == 0) {
                     gPlayers[PlayerID].allTargetsHit = 1;
@@ -239,7 +240,7 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
                     }
                     break;
                 }
-                GameMsg_Send5Ints(0x33, 0, 0, 0, collisionSurfaceID, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, collisionSurfaceID, 1);
             }
         }
     } else {
@@ -265,7 +266,7 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
         } else {
             gTargetShotPoints = 0;
             if (commentID == -1) {
-                GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_SHORT_DRIVE, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, SKILLZONE_TEXT_SHORT_DRIVE, 1);
                 switch (Misc_RandFunc(RANDOM_GAME) & 3) {
                 case 0:
                     commentID = 0x2F;
@@ -301,9 +302,10 @@ static void GameModeSkillZoneTarget_CheckShotAwards(int PlayerID) {
             gPlayers[PlayerID].totalMoney = 0;
         } else if (!gSession.bReplay) {
             if (GameModeSkillZoneBase_IsLongDrive(PlayerID, distance)) {
-                GameMsg_Send5Ints(0x33, gTargetShotPoints, 0, 0, SKILLZONE_TEXT_LONG_DRIVE, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTargetShotPoints, 0, 0,
+                                  SKILLZONE_TEXT_LONG_DRIVE, 1);
             } else {
-                GameMsg_Send5Ints(0x33, gTargetShotPoints, 0, 0, collisionSurfaceID, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTargetShotPoints, 0, 0, collisionSurfaceID, 1);
             }
             if (gTargetShotPoints > 0 && collisionSurfaceID < SURFACE_TARGET_FIRST) {
                 Gaud_MoneyAward();
@@ -355,7 +357,7 @@ static void GameModeSkillZoneTarget_ClearPerHoleData(void) {
 // Tells the front end, every frame, that the player's swing is under way.
 static void GameModeSkillZoneTarget_UpdateSwingUI(int PlayerID) {
     if (gPlayers[PlayerID].swing.nState != SW_IDLE_SWING) {
-        GameMsg_Send(0x36);
+        GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }
 

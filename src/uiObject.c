@@ -170,7 +170,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     if (gGameEffects.bGameBreaker == 0) {
         fY = -0.23f;
     } else {
-        fY = (0.23f - 0.17f) * (GameEffects_GetLetterboxHeight() / 0.15f) + -0.23f;
+        fY = (0.23f - 0.17f) * (GameEffects_GetLetterboxHeight() / GB_LETTERBOX_HEIGHT) + -0.23f;
     }
     gUIObjSettings[nObj].aPlacementSettings[1] = fY;
     vPos[0] = gUIObjSettings[nObj].aPlacementSettings[0];

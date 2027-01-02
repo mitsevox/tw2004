@@ -1906,8 +1906,18 @@ typedef enum EVENTID_e {
     EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
     EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion
+    kEventID_SlowMotionStart = 53,  // half time, or super slow motion below the normal speed
+    kEventID_SlowMotionEnd = 54,
+    kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above
+    kEventID_FastMotionEnd = 56,
+    kEventID_ScriptedGameBreakerStarted = 61,   // also as a pause of one ends (GameEffects.c)
+    kEventID_ScriptedGameBreakerEnd = 62,       // also as it is paused
+    kEventID_PredictedGameBreakerStarted = 63,
+    kEventID_PredictedGameBreakerEnd = 64,
+    kEventID_LeaderboardDisplay = 65,       // a mode's own scorecard is shown (GameUI.c)
     EVENT_UNLOCKED_NEW_CHARACTER = 66,
     EVENT_UNLOCKED_NEW_COURSE = 67,
+    kEventID_ScoreCardDone = 70,            // the end-of-hole scorecard was closed (GameUI.c)
     kEventID_NewAnimationPlayed = 72,   // a golfer starts a clip (char_state.c); nArg: eIGSkaStates
     EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
 } EVENTID_e;
@@ -1924,7 +1934,7 @@ u8   PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed);   // 0 when the placeme
 void PlaceBall_SetupTarget(int nPlayer);
 
 void GR_ResetGreenGrid(int nView);
-void fn_8009EF98(void);
+void MC_ParkSaveImages(void);
 void Gaud_StopShotClock(void);
 void Gaud_InitTopOfArcBuildup(void);
 void Gaud_ExitTopOfArcBuildup(void);

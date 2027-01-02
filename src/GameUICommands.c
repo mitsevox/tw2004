@@ -1074,7 +1074,8 @@ static void GM_vLeaderboard_Tied(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vLeaderboard_Score(MsgArg* pArgs, MsgArg* pResult) {
     int nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
-    pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nEntrant, !GM_PgaTourSim_IsEntrantUser(0, nEntrant));
+    pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nEntrant,
+            !GM_PgaTourSim_IsEntrantUser(0, nEntrant));
 }
 
 // Message 47: the hole the golfer on leaderboard row pArgs[0] is on.
@@ -1086,7 +1087,9 @@ static void GM_vLeaderboard_Hole(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 48: the score of the golfer on leaderboard row pArgs[0] in round pArgs[1].
 static void GM_vLeaderboard_RoundScore(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(0, GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i), pArgs[1].i);
+    pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(0,
+                                                          GM_PgaTourSim_GetEntrantIDFromScoreRow(0,
+                                                                  pArgs[0].i), pArgs[1].i);
 }
 
 // Message 49: the player's place on the PGA TOUR leaderboard (entrant 0).
@@ -1808,7 +1811,8 @@ static void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
 // Whether the round (game type 6) is paused for a pulled controller (gSession.nPaused 2, or 3,
 // which nothing sets) (command 120).
 static void GM_vIsPausedForController(MsgArg* pArgs, MsgArg* pResult) {
-    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && (gSession.nPaused == 2 || gSession.nPaused == 3)) {
+    if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE
+        && (gSession.nPaused == SESSION_PAUSED_FOR_CONTROLLER || gSession.nPaused == 3)) {
         pResult->i = 1;
         return;
     }
@@ -2256,7 +2260,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 // (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
-        if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
+        if (gpGame->nCurCourse == COURSE_SKILLZ || GM_GetCurrentHoleIndex() >= 15) {
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
             return;
         }
@@ -2302,7 +2306,7 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
     }
-    if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
+    if (gpGame->nCurCourse == COURSE_SKILLZ || GM_GetCurrentHoleIndex() >= 15) {
         strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
         return;
     }
@@ -2438,9 +2442,9 @@ static void GM_vRewardDisplayStarting(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Command 163: the scorecard is up: the game's sounds go quiet as for the scorecard
-// (GUI_MuteForScoreCard).
+// (GUI_ScorecardForced).
 static void IG_vMuteForScoreCard(MsgArg* pArgs, MsgArg* pResult) {
-    GUI_MuteForScoreCard();
+    GUI_ScorecardForced();
 }
 
 // Command 166: for the card in port pArgs[0], slot pArgs[1], the new files and the blocks a game
@@ -2687,7 +2691,8 @@ static void IG_v_PGATour_GetCheckInfo(MsgArg* pArgs, MsgArg* pResult) {
     ((MsgString*)pArgs[1].p)->pStr[0] = '$';
     UI_GetMoneyString(pTour->nWinnings, ((MsgString*)pArgs[1].p)->pStr + 1);
     strcpy(((MsgString*)pArgs[2].p)->pStr, GameModeDriverPGATour_GetName(gpSaveData->tour.nEvent));
-    CalDate_ToString(GameModeDriverPGATour_GetEndDate(gpSaveData->tour.nEvent), ((MsgString*)pArgs[3].p)->pStr);
+    CalDate_ToString(GameModeDriverPGATour_GetEndDate(gpSaveData->tour.nEvent),
+                     ((MsgString*)pArgs[3].p)->pStr);
     nPlace = pTour->nPosition;
     if (nPlace > 100) {
         nPlace = pTour->nPosition % 100;
@@ -2923,14 +2928,14 @@ static void IG_vPGATour_EndofHole_message(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 208: sets (pArgs[0] nonzero) or clears the HUD flag GUI_SetUnreadFlag keeps; nothing
+// Command 208: sets (pArgs[0] nonzero) or clears the HUD flag GUI_EnableKeyPop keeps; nothing
 // reads it.
 static void IG_vKeypopEnabled(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 0) {
-        GUI_SetUnreadFlag(0);
+        GUI_EnableKeyPop(0);
         return;
     }
-    GUI_SetUnreadFlag(1);
+    GUI_EnableKeyPop(1);
 }
 
 // Command 209: whether a real-time event is being played (GM_Currently_RealtimeMode).

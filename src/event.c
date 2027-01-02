@@ -953,7 +953,7 @@ static void NextShotType(int nPlayer) {
 // Tells the front end the player's club changed (front-end message 58). Called by EVENT_NextClub,
 // EVENT_PrevClub and TARGET_UpdateMomentums.
 void GUI_ClubSelected(void) {
-    GameMsg_Send(58);
+    GameMsg_Send(GAMEMSG_CLUB_SELECTED);
 }
 
 // Empty. EVENT_FirstBounce calls it for a player who is not online.
@@ -972,13 +972,12 @@ static void EVENT_BallStopDefault(int nPlayer) {
 static void EVENT_BallStopOnline(int nPlayer) {
 }
 
-// The reason the running GameBreaker started: the lowest of bits 0..23 set in gGameEffects.uFlags
-// (GameEffects.c sets exactly one, 1 << reason), 0 if none.
+// What the scripted GameBreaker that is up is for (GameBreakerTrigger_e), 0 if none.
 static int GameEffects_GetCurrentTriggerType(void) {
     int i;
 
-    for (i = 0; i < 24; i++) {
-        if (gGameEffects.uFlags & (1 << i)) {
+    for (i = 0; i < NUM_GB_TRIGGERS; i++) {
+        if (gGameEffects.uTriggers & (1 << i)) {
             return i;
         }
     }

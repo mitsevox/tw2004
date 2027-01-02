@@ -280,30 +280,32 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
     if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
-    if (HighScoreRecords_CheckRecordGameSetting(0) && !gpGame->bInPlayoff && GM_GetCurrentHoleIndex() == 17) {
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LOW_ROUND) && !gpGame->bInPlayoff
+        && GM_GetCurrentHoleIndex() == 17) {
         if (GM_GetPlayerRoundStrokes(nPlayer) + 1
-            < gSession.aCourseRecord[Game_GetCourse()].aRecord[0][0].nValue) {
+            < gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_LOW_ROUND][0].nValue) {
             uFlags |= 0x1;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(1) && pBall->nLie == LIE_TEE_e) {
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_DRIVE) && pBall->nLie == LIE_TEE_e) {
         uFlags |= 0x2;
     }
-    if (HighScoreRecords_CheckRecordGameSetting(2)
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_PUTT)
         && (pBall->nLie == LIE_GREEN_e || pBall->nLie == LIE_FRINGE_e) &&
         3.0f * gPlayers[nPlayer].distanceToPin
-                > gSession.aCourseRecord[Game_GetCourse()].aRecord[2][0].nValue) {
+                > gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_LONGEST_PUTT][0].nValue) {
         uFlags |= 0x4;
     }
-    if (HighScoreRecords_CheckRecordGameSetting(3) && !gpGame->bInPlayoff && pBall->nLie != LIE_GREEN_e
-        && pBall->nLie != LIE_FRINGE_e &&
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_GREENS) && !gpGame->bInPlayoff
+        && pBall->nLie != LIE_GREEN_e && pBall->nLie != LIE_FRINGE_e &&
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 2) {
         if (GameAnalysis_CountTotalGIRs(nPlayer, 0) + 1
-            > gSession.aCourseRecord[Game_GetCourse()].aRecord[3][0].nValue) {
+            > gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_GREENS][0].nValue) {
             uFlags |= 0x8;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(4) && !gpGame->bInPlayoff && GM_GetCurrentHoleIndex() == 17) {
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_FEWEST_PUTTS) && !gpGame->bInPlayoff
+        && GM_GetCurrentHoleIndex() == 17) {
         nPutts = 0;
         for (i = 0; i < 18; i++) {
             nPutts += pPlayer->putts[i];
@@ -311,28 +313,28 @@ u32 GameAnalysis_IsShotForRecord(int nPlayer) {
         if (pBall->nLie == LIE_GREEN_e || pBall->nLie == LIE_FRINGE_e) {
             nPutts++;
         }
-        if (nPutts < gSession.aCourseRecord[Game_GetCourse()].aRecord[4][0].nValue) {
+        if (nPutts < gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_FEWEST_PUTTS][0].nValue) {
             uFlags |= 0x10;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(5) && !gpGame->bInPlayoff && pBall->nLie == LIE_TEE_e
-        && GM_GetCurrentHolePar() >= 4) {
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_FAIRWAYS) && !gpGame->bInPlayoff
+        && pBall->nLie == LIE_TEE_e && GM_GetCurrentHolePar() >= 4) {
         if (GameAnalysis_CountTotalFairways(nPlayer) + 1
-            > gSession.aCourseRecord[Game_GetCourse()].aRecord[5][0].nValue) {
+            > gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_FAIRWAYS][0].nValue) {
             uFlags |= 0x20;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(6) && !gpGame->bInPlayoff &&
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_EAGLES) && !gpGame->bInPlayoff &&
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 2) {
         if (GameAnalysis_NumEaglesSoFarThisRound(nPlayer, 0, 0) + 1
-            > gSession.aCourseRecord[Game_GetCourse()].aRecord[6][0].nValue) {
+            > gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_EAGLES][0].nValue) {
             uFlags |= 0x40;
         }
     }
-    if (HighScoreRecords_CheckRecordGameSetting(7) && !gpGame->bInPlayoff &&
+    if (HighScoreRecords_CheckRecordGameSetting(RECORD_BIRDIES) && !gpGame->bInPlayoff &&
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 <= GM_GetCurrentHolePar() - 1) {
         if (GameAnalysis_NumBirdiesSoFarThisRound(nPlayer, 0, 0) + 1
-            > gSession.aCourseRecord[Game_GetCourse()].aRecord[7][0].nValue) {
+            > gSession.aCourseRecord[Game_GetCourse()].aRecord[RECORD_BIRDIES][0].nValue) {
             uFlags |= 0x80;
         }
     }

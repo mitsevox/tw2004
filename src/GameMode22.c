@@ -162,7 +162,7 @@ static void GameMode22_Update(void) {
     }
     if (gGameMode22LengthCheckFrames-- <= 0) {
         nLength = GameAnalysis_GetCurrentBallFlightDistance(gCurrentPlayer);
-        GameMsg_Send2Ints(0x4D, 0, nLength);
+        GameMsg_Send2Ints(GAMEMSG_DRIVE_LENGTH, 0, nLength);
         if (nLength != 0 && nLength != gGameMode22LastLength) {
             if (!gbGameMode22LengthSoundOn) {
                 Gaud_LongDriveUi_Play(0, 1, 0, 1, 0);
@@ -423,7 +423,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
         if (nLength > gGameMode22.fLongestDrive) {
             if (gGameMode22.fLongestDrive != 0.0f) {
                 if (nPlayer != gGameMode22.nLongestDriver && gGameMode22.nLongestDriver != PLAYER_NONE) {
-                    GameMsg_Send2Ints(0x4C, nLength, nPlayer);
+                    GameMsg_Send2Ints(GAMEMSG_LONGEST_DRIVE, nLength, nPlayer);
                     LONGDRIVE_ADD_LINE(aLines, nNumLines, 0xB);
                     if (nPlayer == 0) {
                         LONGDRIVE_ADD_LINE(aLines, nNumLines, 5);
@@ -484,7 +484,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
         pPlayer->nBestDrive = nLength;
         LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vUnreadBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
-            GameMsg_Send2Ints(0x4C, nLength, nPlayer);
+            GameMsg_Send2Ints(GAMEMSG_LONGEST_DRIVE, nLength, nPlayer);
             Gaud_LongDriveUi_Play(0, 0, 0, 0, 0);
         }
     }

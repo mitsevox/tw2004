@@ -191,7 +191,7 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
         if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
             MC_MergeRecords(&gpMCWriteImage->records);
         }
-        fn_8009EF98();
+        MC_ParkSaveImages();
     } else if (gpFrontEnd != NULL) {
         Mem_set(&arg, 0, sizeof(arg));
         UISDoHint(gpFrontEnd->pHandler, 0x86, 1, (s32*)&arg);

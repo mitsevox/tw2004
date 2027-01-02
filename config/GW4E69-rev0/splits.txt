@@ -1094,12 +1094,12 @@ GameHoleContests.c:
 	.sdata2     start:0x80284560 end:0x80284578
 
 GameEffects.c:
-	.text       start:0x800DAE44 end:0x800DCAD8
+	.text       start:0x800DAE44 end:0x800DCBA8
 	.bss        start:0x80202898 end:0x802028F0
 	.sdata2     start:0x80284578 end:0x802845C0
 
 GameMode.c:
-	.text       start:0x800DCAD8 end:0x800E0AF0
+	.text       start:0x800DCBA8 end:0x800E0AF0
 	.rodata     start:0x80184D30 end:0x80184D40
 	.data       start:0x80192010 end:0x80192030
 	.sdata2     start:0x802845C0 end:0x80284610
@@ -1114,7 +1114,7 @@ GameRound.c:
 	.sdata2     start:0x80284610 end:0x80284628
 
 GameUI.c:
-	.text       start:0x800E3B28 end:0x800E4FFC
+	.text       start:0x800E3B28 end:0x800E53F0
 	.rodata     start:0x80184D90 end:0x80184DA0
 	.data       start:0x80192558 end:0x80192588
 	.bss        start:0x80202B88 end:0x80203138
@@ -1123,7 +1123,7 @@ GameUI.c:
 	.sdata2     start:0x80284628 end:0x80284630
 
 GameMessages.c:
-	.text       start:0x800E4FFC end:0x800E5DA0
+	.text       start:0x800E53F0 end:0x800E5DA0
 	.sbss       start:0x802822E0 end:0x802822E8
 	.sdata2     start:0x80284630 end:0x80284638
 
