@@ -299,9 +299,10 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
-// Bits of Player.nSGFlags. Mode 13 sets PLAYER_SG_TIME_OUT too.
-#define PLAYER_SG_RUNNING  0x1          // speed golf: the player is running to the ball
-#define PLAYER_SG_TIME_OUT 0x4000000    // the hole's time ran out before the shot
+// Bits of Player.nSGFlags.
+#define PLAYER_SG_RUNNING   0x1         // the golfer is running to the ball, in first person
+#define PLAYER_SG_HOLE_OVER 0x2000000   // the hole is over for the player (mode 7 only)
+#define PLAYER_SG_TIME_OUT  0x4000000   // the hole's time ran out before the shot; mode 13 sets it too
 
 // Player.roundEventFlag.
 #define ROUNDEVENT_DROVE_GREEN 0x1  // drove the green of a par 4 or longer
@@ -428,8 +429,8 @@ typedef struct Player {
     u8   unkC34[4];
     s32  nRunDelay;             // 0xC38  speed golf: frames left before the player may run, -1 when over
                                 //        (SpeedGolf_TickRunDelay)
-    s32  nSGFlags;              // 0xC3C  speed golf's state bits (GameMode8.c: the countdown, the
-                                //        run, drive measured, tips, out / won)
+    s32  nSGFlags;              // 0xC3C  speed golf's state bits (GameMode8.c: PLAYER_SG_*, the
+                                //        countdown, drive measured, tips, out / won)
     s32  nRunStartLie;          // 0xC40  the ball's lie as the run starts (SpeedGolf_RunInit);
                                 //        never read
     s32  nSGPoints;             // 0xC44  speed golf mode 7: 3000 at the start of a round; 0 loses

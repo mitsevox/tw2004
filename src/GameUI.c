@@ -625,7 +625,7 @@ void GUI_BetweenHolesScorecard(u8 bModeCard) {
         GameEffects_ResetGameEffectSettings();
         if (bModeCard) {
             GameMsg_Send2Ints(GAMEMSG_SCORECARD, GUI_SCORECARD_END_OF_HOLE, 1);
-            EVENT_Trigger(0xFF, kEventID_LeaderboardDisplay, 0, -1);
+            EVENT_Trigger(EVENT_NO_PLAYER, kEventID_LeaderboardDisplay, 0, -1);
             return;
         }
         GameMsg_Send2Ints(GAMEMSG_SCORECARD, GUI_SCORECARD_END_OF_HOLE, 0);
@@ -667,7 +667,7 @@ void GUI_EndOfGameScorecard(u8 bModeCard) {
         }
         if (bModeCard) {
             GameMsg_Send2Ints(GAMEMSG_SCORECARD, GUI_SCORECARD_END_OF_GAME, 1);
-            EVENT_Trigger(0xFF, kEventID_LeaderboardDisplay, 0, -1);
+            EVENT_Trigger(EVENT_NO_PLAYER, kEventID_LeaderboardDisplay, 0, -1);
             return;
         }
         GameMsg_Send2Ints(GAMEMSG_SCORECARD, GUI_SCORECARD_END_OF_GAME, 0);
