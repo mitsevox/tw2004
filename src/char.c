@@ -131,7 +131,7 @@ CharModelDefs gCharModelDefsSplit = { gIKChainDefsSplit, 2 };   // the same in s
 s32 gMaxBlendClips = 3;         // the most clips a blend node mixes (6, 4 in split screen, in game)
 CharSkinSet* gClubSkinSets[2] = { NULL, NULL };  // the clubs: one set, or one per view in split screen
 
-u64 gClubBoneIds[NUM_CLUB_BONES];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
+u64 gClubBoneIds[NUM_CLUB_BONES];   // the club bones' packed names ("IGdriver", -, "IGputter", ...)
 Character* gCharacters[5];      // every character made (Character_Add)
 CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTex_TakePoolEntries)
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point

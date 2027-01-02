@@ -908,7 +908,8 @@ typedef struct Character {
     s32   nClubHeadBone;        // 0x16A0  bone 0x53's index: the club head (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
     s32   nWristBone;           // 0x16A8  bone 0x15's index, the right wrist (CharModel_GetBoneIndexMapped):
-                                //         the grip bone's parent (Character_UpdateClubAttachment restores it after CHARACTER_CLUB_ON_ROOT)
+                                //         the grip bone's parent, except with CHARACTER_CLUB_ON_ROOT
+                                //         (Character_UpdateClubAttachment)
     f32   qGripFromRoot[4];     // 0x16AC  } the grip bone's rotation and offset from the root while
     f32   vGripFromRoot[4];     // 0x16BC  } CHARACTER_CLUB_ON_ROOT holds it (Character_UpdateClubAttachment)
     s32   nClub;                // 0x16CC  the club (Character_SelectGameClub)

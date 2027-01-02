@@ -1156,7 +1156,6 @@ static void FE_CharPositionOverwrite(void) {
     if (ballExists) {
         FE_Vec4Sub(ballBone->vLocalPos, waistBone->vLocalPos, ballPos);
     }
-    // Each value minus itself: zero.
     if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
         clubBone->vLocalPos[0] -= clubBone->vLocalPos[0];
         clubBone->vLocalPos[2] -= clubBone->vLocalPos[2];
